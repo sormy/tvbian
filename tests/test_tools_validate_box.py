@@ -408,6 +408,18 @@ class CryptoRsaTest(unittest.TestCase):
         self.assertFalse(box.rsa_all_verified("not run: no openssl"))
 
 
+class GpuFollowsTest(unittest.TestCase):
+    def test_judged_on_the_rate_reached(self) -> None:
+        for value, verdict in (
+            ("800 of 800 MHz, chosen while idle", None),
+            ("300 of 800 MHz, chosen while idle", "FAIL"),
+            ("700 of 700 MHz, chosen while busy", None),
+            ("not run: no glmark2", "UNTESTED"),
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(box.verdict("gpu.follows.performance", value), verdict)
+
+
 class PhyHotTest(unittest.TestCase):
     def test_judged_on_both_switches(self) -> None:
         judge = next(f for k, f in box.RULES if k.startswith(r"eth\..*\.hot"))

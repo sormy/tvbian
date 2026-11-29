@@ -124,3 +124,5 @@ Test report marking each side by side; a number that differs between them is a f
       After a hash is made to time out or wedge the engine, the next one runs (`crypto.recovery.*`,
       in a debug build). An engine's RSA signs with fresh keys, every signature verified, at a rate
       shown beside the CPU's (`crypto.rsa.<driver>`)
+- [ ] **S33** The GPU reaches the rate each governor chooses: chosen while the GPU idles, powered
+      down by runtime PM, and read while it renders (`gpu.follows.*`)

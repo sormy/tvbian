@@ -228,6 +228,7 @@ RULES: list[tuple[str, Callable[[str], bool]]] = [
     # a rate off by more than 1.5% plays audibly sharp or flat
     (r"audio\..*\.2s", lambda v: v != "refused" and 1.97 <= float(v) <= 2.03),
     (r"glmark2\.score", lambda v: v.isdigit()),
+    (r"gpu\.follows\..*", lambda v: gpu_reached(v)),
     (r"wake\.remote", lambda v: not re.match(r"0 of [1-9]", v)),
     (r"boot\.startup", lambda v: v == "running"),
     (r"boot\.seconds", lambda v: bool(re.fullmatch(r"[\d.]+", v))),
@@ -256,6 +257,10 @@ FIO_LAYOUT_S = 120  # fio writes its file first: 512 MB on a slow SD card takes 
 BUSY_WAIT_S = 900  # how long a box waits for the iperf3 server other boxes are using
 JACK_WAIT_S = 15  # a forced status reaches the output by DRM's 10 s connector poll at worst
 JACK_POLL_S = 0.2
+GPU_IDLE_WAIT_S = 5  # lima suspends an idle GPU within its autosuspend delay, under a second
+GPU_RATE_WAIT_S = 10  # how long a rendering GPU may take to reach the rate its governor chose
+GPU_POLL_S = 0.2
+GPU_LOAD = "-b build:duration=30"  # one scene, longer than GPU_RATE_WAIT_S
 
 
 @dataclass(frozen=True)
@@ -1632,7 +1637,8 @@ def disabled_routes(card: str) -> str:
 
 def gpu_ladder() -> str:
     """The GPU's devfreq rates, each with its rail's voltage where a regulator supplies the GPU
-    alone to scale: system.md S25, read against stock's ladder."""
+    alone to scale, read while it renders: an idle GPU is powered down, its rate left for later.
+    Read against stock's ladder."""
     found = [d for d in sorted(glob.glob("/sys/class/devfreq/*")) if "gpu" in Path(d).name]
     if not found:
         return "no GPU devfreq"
@@ -1643,21 +1649,91 @@ def gpu_ladder() -> str:
     governor = read(f"{dev}/governor")
     if not rails or "userspace" not in read(f"{dev}/available_governors"):
         return f"{' '.join(str(int(r) // 1000000) for r in rates)} MHz, the rail fixed"
+    if not have("glmark2-es2-drm"):
+        return "not run: no glmark2"
     steps = []
-    with contextlib.suppress(OSError):
+    with screen(), gpu_rendering(), contextlib.suppress(OSError):
         Path(f"{dev}/governor").write_text("userspace")
         for rate in rates:
             Path(f"{dev}/userspace/set_freq").write_text(rate)
-            time.sleep(0.5)
-            steps.append(
-                f"{int(rate) // 1000000}@{int(read(f'{rails[0]}/microvolts') or 0) // 1000}"
-            )
+            got = gpu_rate_reached(dev, int(rate))
+            steps.append(f"{got // 1000000}@{int(read(f'{rails[0]}/microvolts') or 0) // 1000}")
     Path(f"{dev}/governor").write_text(governor)
     return " ".join(steps) or NONE
 
 
+def gpu_reached(value: str) -> bool:
+    """A gpu.follows line whose GPU reached the rate its governor chose."""
+    found = re.match(r"(\d+) of (\d+) MHz", value)
+    return found is not None and found.group(1) == found.group(2)
+
+
+def gpu_suspended(dev: str) -> bool:
+    """Whether the idle GPU powers down, runtime-suspended, within GPU_IDLE_WAIT_S."""
+    status = f"{dev}/device/power/runtime_status"
+    end = time.monotonic() + GPU_IDLE_WAIT_S
+    while read(status) != "suspended" and time.monotonic() < end:
+        time.sleep(GPU_POLL_S)
+    return read(status) == "suspended"
+
+
+@contextlib.contextmanager
+def gpu_rendering() -> Iterator[None]:
+    """glmark2 rendering for the time, so the GPU is awake."""
+    load = subprocess.Popen(
+        ["glmark2-es2-drm", "--off-screen", *GPU_LOAD.split()],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        yield
+    finally:
+        load.terminate()
+        load.wait()
+
+
+def gpu_rate_reached(dev: str, want: int) -> int:
+    """The GPU's rate once it reads want, or as it reads at GPU_RATE_WAIT_S."""
+    end = time.monotonic() + GPU_RATE_WAIT_S
+    while (rate := int(read(f"{dev}/cur_freq") or 0)) != want and time.monotonic() < end:
+        time.sleep(GPU_POLL_S)
+    return rate
+
+
+def gpu_follows() -> Iterator[Line]:
+    """Each governor's rate, chosen while the GPU idles, powered down by runtime PM, and read
+    while it renders: a rate left for the GPU's power-up must reach it then."""
+    found = [d for d in sorted(glob.glob("/sys/class/devfreq/*")) if "gpu" in Path(d).name]
+    if not found or not have("glmark2-es2-drm"):
+        yield "gpu.follows", "not run: " + ("no glmark2" if found else "no GPU devfreq")
+        return
+    dev = found[0]
+    rates = sorted(int(r) for r in read(f"{dev}/available_frequencies").split())
+    governors = read(f"{dev}/available_governors").split()
+    cases = [("performance", None, rates[-1])] if "performance" in governors else []
+    if "userspace" in governors:
+        cases += [("userspace", rate, rate) for rate in rates]
+    original = read(f"{dev}/governor")
+    with screen():
+        try:
+            for governor, rate, want in cases:
+                idle = "idle" if gpu_suspended(dev) else "busy"
+                Path(f"{dev}/governor").write_text(governor)
+                if rate is not None:
+                    Path(f"{dev}/userspace/set_freq").write_text(str(rate))
+                with gpu_rendering():
+                    got = gpu_rate_reached(dev, want)
+                key = governor if rate is None else f"{governor}.{rate // 1000000}"
+                yield f"gpu.follows.{key}", (
+                    f"{got // 1000000} of {want // 1000000} MHz, chosen while {idle}"
+                )
+        finally:
+            Path(f"{dev}/governor").write_text(original)
+
+
 def gpu() -> Iterator[Line]:
     yield "gpu.ladder", gpu_ladder()
+    yield from gpu_follows()
     if not have("glmark2-es2-drm"):
         yield "glmark2", "no glmark2"
         return

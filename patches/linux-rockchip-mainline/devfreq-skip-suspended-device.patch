@@ -1,27 +1,29 @@
 From: Artem Butusov <art.sormy@gmail.com>
 Subject: [PATCH] PM / devfreq: Leave a suspended device's frequency for its resume
 
-A min_freq or max_freq written while a device is suspended reaches the
-driver at once: the QoS notifier reevaluates the target, and the
-driver's target() sets the clock of a block whose power domain may be
-off. On the RK3528, lima's GPU clock set to 800 MHz this way, with its
-domain down, resets the SoC.
+Runtime PM suspends an idle device on its own, lima's GPU between
+frames. A min_freq or max_freq written meanwhile reaches the driver at
+once: the QoS notifier reevaluates the target, and the driver's
+target() sets the clock of a block whose power domain may be off. On
+the RK3528, lima's GPU clock set to 800 MHz this way, with its domain
+down, resets the SoC.
 
 devfreq_suspend_device() already parks the device at its suspend
-frequency, and devfreq_resume_device() restores it and resumes the
-governor, which reevaluates the target. Leave the frequency alone in
-between.
+frequency. Leave the frequency alone in between, and reevaluate the
+target once the device resumes: devfreq_resume_device() restores only
+the frequency saved at suspend, and of the governors only those that
+poll look again, so the performance and userspace governors' target,
+set while the device was suspended, was never applied.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
- drivers/devfreq/devfreq.c | 4 ++++
- 1 file changed, 4 insertions(+)
+ drivers/devfreq/devfreq.c | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
 
 diff --git a/drivers/devfreq/devfreq.c b/drivers/devfreq/devfreq.c
-index 82dd9a4..e06e2dd 100644
 --- a/drivers/devfreq/devfreq.c
 +++ b/drivers/devfreq/devfreq.c
-@@ -408,6 +408,10 @@ int devfreq_update_target(struct devfreq *devfreq, unsigned long freq)
+@@ -408,6 +408,10 @@
  	if (!devfreq->governor)
  		return -EINVAL;
  
@@ -32,3 +34,17 @@ index 82dd9a4..e06e2dd 100644
  	/* Reevaluate the proper frequency */
  	err = devfreq->governor->get_target_freq(devfreq, &freq);
  	if (err)
+@@ -1204,6 +1208,13 @@
+ 					DEVFREQ_GOV_RESUME, NULL);
+ 		if (ret)
+ 			return ret;
++
++		/* the target asked for while suspended, which no governor resumes */
++		mutex_lock(&devfreq->lock);
++		ret = update_devfreq(devfreq);
++		mutex_unlock(&devfreq->lock);
++		if (ret)
++			return ret;
+ 	}
+ 
+ 	return 0;

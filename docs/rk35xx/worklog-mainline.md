@@ -2005,3 +2005,31 @@ Read: "RK3528 Datasheet", Rev 1.4, © 2025 Rockchip, pages 6-15 (features), from
   `ccm-experiment.patch` moved to
   `patches/linux-rockchip-mainline/crypto-rockchip-rk2-ccm-experiment.patch`, in no kernel conf. The
   earlier entries' `research/` paths name where they were.
+
+## 2026-11-29 — the GPU stuck at 300 MHz (issue #12)
+
+- The issue, on the H96 Max 3518 and the released 7.3.6-1: the GPU at 300 MHz under every governor,
+  `set_freq` ignored. Reproduced on HEAD's next2: idle, no transition; under glmark2 on a synthetic
+  screen, `simple_ondemand` reached 800 MHz and a `userspace` rate set while rendering took, but
+  `performance` held 300 throughout. `scmi_clk_gpu` in `clk_summary` agreed with `cur_freq` each
+  time.
+- Cause: `devfreq-skip-suspended-device.patch` drops a target while the device is suspended, and
+  runtime PM suspends lima's idle GPU on its own, within a second. `devfreq_resume_device()`
+  restores only the rate saved at suspend, then sends the governor `DEVFREQ_GOV_RESUME`, which
+  `performance` and `userspace` ignore; only a polling governor looked again. No system sleep is
+  involved: on an idle desktop the GPU is suspended nearly all the time, so a governor or rate
+  chosen then never applied.
+- Folded into the patch: `devfreq_resume_device()` reevaluates the target, `update_devfreq()` under
+  the devfreq lock, after the governor resumes. `checkpatch.pl --strict` clean.
+- `box.py`'s new `gpu.follows`: each governor's rate chosen while the GPU idles powered down, read
+  under glmark2. `gpu.ladder` now steps under the same load and prints the rate read back, not the
+  one asked for; idle, it had printed 300/700/800 while the GPU stayed at 300.
+- The 3518, by kexec from 6.1, each kernel with its own module packages:
+
+  | Check                       | 7.3.5, before | 7.3.6, the fix          |
+  | --------------------------- | ------------- | ----------------------- |
+  | `gpu.follows.performance`   | 300 of 800 ❌ | 800 of 800              |
+  | `gpu.follows.userspace.700` | 300 of 700 ❌ | 700 of 700              |
+  | `gpu.follows.userspace.800` | 300 of 800 ❌ | 800 of 800              |
+  | `gpu.ladder`                | 300 300 800   | 300@900 700@928 800@928 |
+  | `glmark2.score`             | 197           | 199                     |

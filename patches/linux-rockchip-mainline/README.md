@@ -159,7 +159,7 @@ Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on th
 | `pmdomain-rockchip-skip-qos-idle-only.patch`               | Idle-only domains: no QoS, posted                                                                               |
 | `devfreq-rockchip-dfi-rk3528.patch`                        | RK3528 DDR monitor                                                                                              |
 | `devfreq-rockchip-dfi-ddr3.patch`                          | The DFI counts DDR3                                                                                             |
-| `devfreq-skip-suspended-device.patch`                      | No rate change while suspended                                                                                  |
+| `devfreq-skip-suspended-device.patch`                      | No rate change while suspended; the chosen one set at resume                                                    |
 | `devfreq-rk3528-dmc.patch`                                 | RK3528 DDR scaling                                                                                              |
 
 The media, thermal, display and original binding patches were imported from
