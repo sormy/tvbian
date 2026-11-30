@@ -157,6 +157,8 @@ from the stock firmware's key layout. Not yet submitted.
 | `0039`                 | gpiolib: a hog on the line the chip's xlate names |
 | `0721`                 | the ACx00 EPHY on 7.3's autonomous-EEE hook       |
 
+`0021` stays out of `-next`: 7.3.7's stable branch carries the same probe unwinding.
+
 ## LibreELEC's series and ours
 
 `0001`–`0033` and `0100`–`0903` are LibreELEC's `projects/Allwinner/patches/linux` at LibreELEC.tv
