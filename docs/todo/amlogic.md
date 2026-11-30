@@ -175,3 +175,31 @@ both cores at 667 MHz.
 
 Deep suspend has no reference: the stock kernel fails it too, "gxbb_pm: get system suspend level
 fail!".
+
+## Appendix: what another Amlogic SoC inherits
+
+No board here runs these SoCs, so nothing below is tested: a block is the datasheet's (the S905,
+S905X and S905X3's are in `datasheets/`, gitignored), and a driver's reach is its match table in the
+`meson64` tree. The family by mainline's names: GXBB (S905), GXL (S905X, S905W, S905D), GXM (S912),
+GXLX2 (S905L3, ours), G12A (S905X2, S905Y2), G12B (S922X, A311D), SM1 (S905X3, S905D3). SC2 (S905X4)
+matches no driver.
+
+Every chip `vdec` matches (GXBB, GXL, GXLX, GXM, G12A, G12B, SM1) takes the decoder's flow fixes
+(`meson-codecs` `0006`–`0042` outside the format tables): drains, seeks, source changes, canvases,
+CMA bounds, the IDR and width fixes, the stop that gives buffers back. Every GX and G12 chip takes
+HDMI's `Colorspace` (`linux-meson` `0006`, `0007`). The GXLX2's own stay its own: the G12A-class
+setup (`0001`), HEVC to 4096x2304 (`0018`), the GXLX2 HDMI match and the encoders.
+
+| Block                                    | SoCs our patches miss      | Size        |
+| ---------------------------------------- | -------------------------- | ----------- |
+| MPEG-4, MJPEG, VC-1, FBC capture entries | GXL, GXM                   | small       |
+| The same with G12-class microcode        | G12A, G12B, SM1            | medium      |
+| H.264 and HEVC encoders (`meson-venc`)   | every chip but the GXLX2   | medium each |
+| `gxl-crypto`                             | G12A, G12B, SM1            | small       |
+| GE2D                                     | every GX, G12 and SM1 chip | medium      |
+| HDMI 2.1, Dolby Vision                   | SM1                        | large       |
+
+The format tables hold our codec ports, `0009`, `0010`, `0012` and `0025`, in `vdec_formats_gxlx`
+alone, on GXL microcode (`gxl_mpeg4_5.bin`, `gxl_mjpeg.bin`, `gxl_vc1.bin`). The GXL and GXM take
+the same microcode; the G12 and SM1 cores need their own. The S905X3's datasheet lists an H.265
+encoder to 1080p60 beside H.264's, VP9 Profile 2 to 8K24 and HDMI 2.1, no AV1.

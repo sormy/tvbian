@@ -177,3 +177,41 @@ three IV layouts on the GCM path, chosen by `rk_crypto2.ccm_iv`:
 Layout 2 gives the right ciphertext and tag on the first request, and the next request times out. A
 soft reset before each job and clearing `TAG_VALID` after each change nothing. Next: find which wait
 times out, the DMA's or the tag's; the patch logs "tag never valid" when it is the tag.
+
+## Appendix: what another Rockchip SoC inherits
+
+No board here runs these SoCs, so nothing below is tested: a block is the datasheet's, in
+`datasheets/` (gitignored), and a driver's reach is its match table in next2's 7.3 tree. A change
+for one of them lands once a board is here to test it on.
+
+Every Rockchip SoC takes the IOMMU recovery and attach-only, the videobuf2, mem2mem and AFBC format
+work, devfreq's resume fix, the PWM regulator, the dw-wdt stop at power-off, BL31's sleep and
+virtual power-off, and the DFI counting DDR3. VP1 and the TVE, the Esmart line buffers, cursor and
+regions, SDR to PQ and HLG, the FE PHY, PVTM, the DMC, the eMMC taps and the RK3528's measured caps
+stay the RK3528's, keyed by its compatible or variant data.
+
+| Block                          | SoCs our patches miss                  | Size         |
+| ------------------------------ | -------------------------------------- | ------------ |
+| Crypto engine compatible       | RK3588 family, RK3576, RK3562, RK3506J | small        |
+| IEP2 compatible                | RK3566, RK3568, RK3588 family          | small        |
+| VDPP variant data              | RK3576, RK3572                         | small–medium |
+| VOP2 and dw-hdmi opt-ins       | RK3566, RK3568                         | small each   |
+| VDPU346, the 4K decoder        | RK3566, RK3568                         | large        |
+| `dw-hdmi-qp` colour, depth, 3D | RK3576, RK3572, RK3588 family          | medium       |
+| VEPU580 and VEPU510 encoders   | RK3588 family; RK3576                  | large each   |
+| NPU                            | RK3566, RK3568, RK3562, RK3576, RK3572 | large        |
+| A first bring-up               | RK3562, RK3572, RK3506J                | large        |
+
+The RK3588 family is the RK3588, RK3588S and RK3582. What each takes as it stands, by the match
+tables:
+
+- **RK3566, RK3568**: Hantro VDPU2's MPEG-1, MPEG-4, H.263 and recovery; the RGA2 fixes; the VEPU540
+  encoder's base; the JPEG decoder's fixes; the whole crypto series, written on its engine;
+  dw-hdmi's deep colour, colour format and frame packing once it opts in; VOP2's generic fixes.
+- **RK3588, RK3588S, RK3582**: the VDPU381 decoder work (AFBC, VP9, compressed colmv, the SRAM,
+  run-next), VDPU381 being its decoder; the RGA2 fixes; the JPEG decoder; VOP2's generic fixes. Its
+  NPU is mainline's own `rocket`, not ours.
+- **RK3576**: rkvdec's generic patches, its VDPU383 having its own back end; the SAI patches, the
+  driver being its; VOP2, the linear Y-mirror patch among them.
+- **RK3572, RK3562, RK3506J**: no driver in next2 matches them. The RK3506J has no video, GPU or
+  NPU; its SAI and crypto, an RSA PKA among it, need compatibles.

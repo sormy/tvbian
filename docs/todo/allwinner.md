@@ -70,3 +70,30 @@ a patch: each gives the register sequences a port follows. Paths are on the 5.4 
 | SmartColor             | `drivers/video/fbdev/sunxi/disp2/disp/de/lowlevel_v2x/de_enhance.c`  |
 | SmartColor's stages    | `de_fce.c`, `de_ase.c`, `de_lti.c`, `de_bws.c`, `de_fcc.c`           |
 | AVS, AVS2, MVC         | none in the kernel: the BSP decodes in userspace, `libcedarc`        |
+
+## Appendix: what another Allwinner SoC inherits
+
+No board here runs these SoCs, so nothing below is tested: a driver's reach is its match table in
+the `sunxi64` tree. The H618, H700 and T507 are the H616's die and take all of it; the X98H is an
+H618.
+
+| Driver            | Matches, beside the H616                          | What ours gives them                                   |
+| ----------------- | ------------------------------------------------- | ------------------------------------------------------ |
+| Cedrus            | A10, A13, A20, A33, H3, H5, A64, R40, V3s, H6, D1 | MPEG-4, H.263, VC-1, VP8, JPEG, H.264 encode, pitches  |
+| Cedrus, H6        | H6                                                | also VP9, P010, scaled CAPTURE, HEVC 10-bit            |
+| dw-hdmi           | H6                                                | HDR in 10 bits, 4:2:2, HDR10+, HDMI or DVI             |
+| dw-hdmi, HDMI 1.4 | H3, H5, A64, through A83T's                       | HDMI or DVI from the connector                         |
+| mixer             | H3, H5, A64, A83T, R40, V3s, H6, D1               | the planes' AFBC check, the VI scaler's edge mode      |
+| `sunxi-mmc`       | A10, A13, A20, A64, A83T, A100, H5, D1            | the vendor's DDR output phase, the tree's sample delay |
+| IOMMU             | H6                                                | a master's port reset, page sizes to 1 MiB             |
+| TV encoder        | A10, H3, H5                                       | none: `0089` is the H616's                             |
+| `sunxi_wdt`       | A10, A23, A31, D1, A523                           | timeouts past 16 s, armed through sleep                |
+
+Cedrus gates each feature on its variant's capabilities, so an older engine takes only what it has:
+VP9, 10-bit and AFBC are the H6 and H616 engines'. Ours stay the H616's where the block is: the
+DI300 (the H3, H5 and A64 have `sun8i-di`), DE33's CDC LUT, 10-bit output and line-buffer limit (the
+H6's display engine is DE3), the TV encoder, the audio hub and its HDMI rewinds, the clock rounding
+and the H616 PHY.
+
+The A523, A527 and T527 (`sun55i`) match only the watchdog: a first bring-up. The crypto engine's
+missing modes, above, are missing on every chip `sun8i-ce` serves.
