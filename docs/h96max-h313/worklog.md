@@ -647,3 +647,19 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 - The trees phase said to start from the closest board's patch; the TX1's OPPs, rails, remote and
   recovery key came along.
 - The eMMC was left at DDR52 (75.5 MB/s) without trying stock's HS200; SD and SDIO alike.
+
+## 2026-11-29 — the H616 against its user manual and BSP
+
+- The H616 User Manual V1.0, §2.2, from
+  `https://www.scs.stanford.edu/~zyedidia/docs/allwinner/h616.pdf`, in `datasheets/` (gitignored);
+  linux-sunxi.org, which hosts the datasheet, returned 521.
+- `probe.py` on 6.18.65: Cedrus decode (`JPEG MG2S MG4S MJPG S264 S265 SVC1 VP8F VP9F`) and encode
+  (H.264, JPEG), DI300, 4096x2160@60 taken, the CDC 3D LUT on plane 0, `HDR10PLUS_VSIF`, writeback,
+  composite, 100 DMA channels, `sunxi-ir`, the CE's TRNG, `sunxi-wdt`, three I2C buses, Ethernet
+  10/100 with its offloads. HDMI audio 2 channels at 32 to 48 kHz; no colour-format property, no
+  HDCP; `mem_sleep` `s2idle` only.
+- On the box: `sun8i-ce` serves `ecb`/`cbc` AES and TDES, MD5 and SHA-1 to SHA-512, so `probe.py`'s
+  "crypto engine: does not work" is the probe's error. Four thermal zones (GPU, VE, CPU, DDR),
+  `30f0000.iommu`, one PWM chip, the eMMC at HS200 100 MHz, the SD at high speed 50 MHz; no G2D
+  device; no `vulkaninfo` or `clinfo` installed.
+- The BSP's crypto driver builds `v3` for `sun50iw9`. The gaps went to `docs/todo/allwinner.md`.

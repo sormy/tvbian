@@ -129,3 +129,49 @@ What spans the family's boards.
 - [ ] **A JPEG encoder on the S905L3**: the factory `video_ucode.bin` carries `gxl_jpeg_enc`.
 - [ ] **"Buffer N done but it doesn't exist in m2m_ctx"** still once in 15 MJPEG and MPEG-4 drains
       and restarts after `0037`: another path completes a buffer twice.
+- [ ] **The crypto engine in full, as the S905X's datasheet lists it**: mainline's `gxl-crypto`
+      offers `ecb(aes)` and `cbc(aes)` only, of AES ECB/CBC/CTR, DES/TDES, HMAC
+      SHA-1/SHA-224/SHA-256 and CRC. The S905L3 has no public datasheet, and its vendor kernel
+      drives no crypto engine at all.
+- [ ] **Every decoder the vendor drives on the GXLX2**: AVS and AVS+, AVS2, RealVideo 8/9/10, H.264
+      MVC, and VC-1 Simple and Main have no V4L2 driver here. The vendor's chip table gives the
+      GXLX2 AVS, MVC and AVS2, and the stock kernel loads `amvdec_real`.
+- [ ] **HDMI 4096x2160@60 and YCbCr 4:2:0 on request**: mainline `meson` refuses the DCI 4K mode,
+      and offers no colour-format property, so a client cannot ask for 4:2:0 to reach 4K60 at 10
+      bits.
+- [ ] **GE2D, the 2D blit and scaling engine**, through V4L2 mem2mem: mainline's `meson-ge2d` drives
+      the AXG's only.
+- [ ] **Deep suspend, woken by a remote**: the GXLX2 offers `s2idle` only.
+- [ ] **U-Boot's framebuffer handed over when `meson-drm` binds**: on the M20 a `simpledrm` card for
+      the 720x576 composite framebuffer stays registered beside it, its `Unknown-1` connector read
+      as connected.
+- [ ] **`probe.py` reads an Amlogic SoC's PLLs and DMA**: its checks look for Rockchip's names, so
+      they read "does not work" on the M20 whatever the kernel does.
+
+## Appendix: CoreELEC's vendor code as the reference
+
+CoreELEC publishes Amlogic's kernel and drivers under GPL-2.0: `linux-amlogic` (`amlogic-4.9-20`,
+the stock 4.9.113's generation, and 5.15), `common_drivers` and `media_modules-aml`. None applies to
+our mainline drivers as a patch: each gives the register sequences, per-chip data and firmware a
+port follows.
+
+| Gap                         | Reference                                                         |
+| --------------------------- | ----------------------------------------------------------------- |
+| AES CTR, TDES, SHA and HMAC | `common_drivers` `drivers/crypto/aml-{aes,tdes,sha}-dma.c`        |
+| The crypto engine's DMA     | `aml-dma.c`, `amlogic,aml_gxl_dma`                                |
+| AVS and AVS+                | `media_modules-aml` `drivers/frame_provider/decoder/avs_multi/`   |
+| AVS2                        | `.../decoder/avs2/`, on the HEVC core                             |
+| H.264 MVC                   | `.../decoder/h264_mvc/`                                           |
+| VC-1 Simple and Main        | `.../decoder/vc1/`                                                |
+| RealVideo                   | the 4.9 branch, if anywhere; the stock kernel loads `amvdec_real` |
+| HDMI 4:2:0, 4096x2160@60    | `common_drivers` `drivers/media/vout/hdmitx20/hw/hdmi_tx_hw.c`    |
+| GE2D                        | `drivers/media/common/ge2d/`; `ge2d_reg.h` names the GXLX2        |
+| JPEG encoder                | `media_modules-aml` `drivers/frame_sink/encoder/jpeg/`            |
+| H.264 encode: CAVLC, CBR    | `.../encoder/h264/`                                               |
+
+`media_modules-aml` `drivers/common/chips/decoder_cpu_ver_info.c` is the vendor's table of what each
+chip decodes: the GXLX2, `0x2a`, takes `FMT_VDEC_ALL | FMT_HEVC_VP9_AVS2`, HEVC to level 5.1, 4K on
+both cores at 667 MHz.
+
+Deep suspend has no reference: the stock kernel fails it too, "gxbb_pm: get system suspend level
+fail!".

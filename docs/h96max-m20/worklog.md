@@ -1797,10 +1797,34 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - U-Boot rewrites `memory@0`'s `reg` at boot (0x7fe5b000 live), so one tree serves any RAM size.
   `board-upstream.dts` on our S905L3 dtsi, proven: 389 lines; every Amlogic reference board, all
   GXL, gives 477 or more.
-- `validate.sh` and `reboots.sh` 5 on 6.18.63 and 7.3.4, tree `4e810b69`: 43 lines each. BLE scan
-  15 and 16; the card plays at both rates; HDMI not connected. A `simpledrm` card, U-Boot's framebuffer,
-  stays registered beside meson's on both kernels (its `Unknown-1` reads connected): to look into; no MMC error, failed unit
-  or IOMMU fault; every reboot back. No throughput: the box has no `iperf3`, which `validate.sh`
-  now says. Wi-Fi associates in 17–18 s every boot.
+- `validate.sh` and `reboots.sh` 5 on 6.18.63 and 7.3.4, tree `4e810b69`: 43 lines each. BLE scan 15
+  and 16; the card plays at both rates; HDMI not connected. A `simpledrm` card, U-Boot's
+  framebuffer, stays registered beside meson's on both kernels (its `Unknown-1` reads connected): to
+  look into; no MMC error, failed unit or IOMMU fault; every reboot back. No throughput: the box has
+  no `iperf3`, which `validate.sh` now says. Wi-Fi associates in 17–18 s every boot.
 - A first pass lost a reboot on 7.3.4: the box was up, but avahi lost a name race and took
   `h96max-m20-2.local`, so `.local` stopped resolving. The bare name reached it.
+
+## 2026-11-29 — the S905L3 against a datasheet and its vendor kernel
+
+- No S905L3 datasheet is public. The nearest, the S905X's rev 0.2 (GXL), is in `datasheets/`
+  (gitignored), from `https://www.scs.stanford.edu/~zyedidia/docs/amlogic/s905x.pdf`.
+- The vendor's own capability table is CoreELEC's `media_modules-aml`,
+  `drivers/common/chips/decoder_cpu_ver_info.c`: GXLX2 is `0x2a`, decoders at 667 MHz, 4K on both
+  cores, `FMT_VDEC_ALL | FMT_HEVC_VP9_AVS2` (MPEG-1/2, MPEG-4, H.264, MJPEG, VC-1, MVC, AVS; HEVC to
+  level 5.1, VP9, AVS2) and H.264 MMU. GXL's entry is the same but for AVS2. No VP8 on either.
+  CoreELEC's `linux-amlogic` carries Amlogic's kernel (`amlogic-4.9-20`, the stock 4.9.113's
+  generation, and 5.15).
+- The stock kernel (`stock/h96max-m20/`): decoders `amvdec_avs`, `_avs2`, `_h264`, `_h264mvc`,
+  `_h265`, `_mavs`, `_mh264`, `_mjpeg`, `_mmjpeg`, `_mmpeg12`, `_mmpeg4`, `_mpeg12`, `_mpeg4`,
+  `_real`, `_vc1`, `_vp9`; GE2D, the deinterlacer, `vdin`, `cvbs_out`, S/PDIF, HDCP's init and the
+  demux probe. No crypto driver; `hdr10_tmo_alg` fails to load on a symbol version; deep suspend
+  fails, "gxbb_pm: get system suspend level fail!".
+- `probe.py` on 7.3.5: AES ECB/CBC on `gxl-crypto`, the RNG, watchdog, one I2C bus, SAR ADC, two PWM
+  chips and `efuse0`; the three codec nodes with H.264, HEVC, VP9, MPEG-1/2, MPEG-4, VC-1 and JPEG;
+  no MVC, VP8 or AV1. 4096x2160@60 refused on HDMI, no colour-format property; `max bpc`,
+  `HDR_OUTPUT_METADATA` and `Colorspace` present. The HDMI card offers 2 to 8 channels to 192 kHz.
+  `mem_sleep` `s2idle` only. Its PLL and DMA lines look for Rockchip's names.
+- A `simpledrm` card for U-Boot's 720x576 composite framebuffer is still registered beside
+  `meson-drm` after 4 days up, its `Unknown-1` connector read connected.
+- The gaps went to `docs/todo/amlogic.md`.

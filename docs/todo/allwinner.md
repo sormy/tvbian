@@ -33,3 +33,40 @@
       references; stock's `libawh264` has no compressed ones to follow, as H.265 and VP9 had.
 - [ ] **VC-1 Main's B pictures on Cedrus** decode exact: SMPTE's SMM0005 gives them at 37 to 58 dB,
       I and P bit-exact, so `0815` refuses a Main sequence with B pictures. Its P pictures use 4MV.
+- [ ] **The H616's crypto engine in full, as the datasheet lists it**: mainline's `sun8i-ce` serves
+      AES and TDES in ECB and CBC, MD5, SHA-1 to SHA-512 and the TRNG. Missing: AES CTS, CTR, CFB,
+      OFB, CBC-MAC and XTS; single DES; DES and TDES in CTR and CBC-MAC; HMAC-SHA1 and HMAC-SHA256;
+      RSA to 4096 bits; ECC to 521 bits; the PRNG.
+- [ ] **HDMI audio as the datasheet lists it**: 8 channels of L-PCM to 192 kHz and IEC 61937
+      passthrough; the H313's HDMI card offers 2 channels at 32 to 48 kHz.
+- [ ] **SD and SDIO at SDR104**, 150 MHz at 1.8 V: mainline's `sunxi-mmc` has no `execute_tuning`,
+      so an SD slot or a Wi-Fi bus stock runs at SDR104 runs high speed at 50 MHz. A board's own
+      rail switching stays on its page.
+- [ ] **G2D, the 2D blit, rotation and format engine**, through V4L2 mem2mem: no mainline driver.
+- [ ] **HDMI YCbCr 4:2:0 on request**: the connector offers no colour-format property.
+- [ ] **AVS and AVS+, AVS2 and H.264 MVC decode**, as the datasheet lists: Linux has no stateless
+      interface for them.
+- [ ] **The display engine's SmartColor**: detail, colour and contrast enhancement and de-noise, as
+      plane or CRTC properties.
+- [ ] **`probe.py` reads the H616 right**: its crypto line takes `sun8i-ce` for the CPU's own
+      instructions, its VC-1 line misses Cedrus's `SVC1`, and its PLL line looks for Rockchip's
+      names.
+
+## Appendix: Allwinner's BSP as the reference
+
+Allwinner's H616 BSP (`sun50iw9`) is in Orange Pi's `orangepi-xunlong/linux-orangepi`, branches
+`orange-pi-4.9-sun50iw9`, `-5.4-sun50iw9` and `-6.1-sun50iw9`. None applies to mainline's drivers as
+a patch: each gives the register sequences a port follows. Paths are on the 5.4 branch at
+`3a4a29414d558664847202f4d8919b8ab8bcf4a8`, the commit
+`tools/dtcx/bases/kernel-h616-vendor-5.4.conf` pins.
+
+| Gap                    | Reference                                                            |
+| ---------------------- | -------------------------------------------------------------------- |
+| Crypto modes, RSA, ECC | `drivers/crypto/sunxi-ce/sunxi_ce.c`, `v3/`, which `sun50iw9` builds |
+| HDMI audio, 8 channels | `sound/soc/sunxi_v2/snd_sunxi_hdmi.c`, `ahub/`                       |
+| SD and SDIO tuning     | `drivers/mmc/host/sunxi-mmc*.c`, the tuning mainline lacks           |
+| G2D                    | `drivers/char/sunxi_g2d/g2d_bsp_v2.c`, `g2d_rcq/`                    |
+| HDMI 4:2:0             | `drivers/video/fbdev/sunxi/disp2/hdmi2/hdmi_core/`                   |
+| SmartColor             | `drivers/video/fbdev/sunxi/disp2/disp/de/lowlevel_v2x/de_enhance.c`  |
+| SmartColor's stages    | `de_fce.c`, `de_ase.c`, `de_lti.c`, `de_bws.c`, `de_fcc.c`           |
+| AVS, AVS2, MVC         | none in the kernel: the BSP decodes in userspace, `libcedarc`        |
