@@ -41,6 +41,7 @@ our boxes. A board's key names its model (`h96max-m20`), never its SoC.
 | `package/`          | the steps building `tvb-<board>`, `tvb-firmware-<chip>`, `tvb-base` and `tvb-archive-keyring`  |
 | `extras/<package>/` | a Debian package we shadow until Debian ships the fix, or an upstream one beside Debian's      |
 | `va-driver/`        | our VA-API driver: its source, every backend in one build, the step building `tvb-va-driver`   |
+| `src/<library>/`    | a userspace library of our own: its source, its tests, the step building them                  |
 | `session/<name>/`   | a session: Debian's programs as its depends, our defaults for them, `tvb-<name>`               |
 | `image/`            | the image step, its package list, and the image's own state: locale, root's first SSH login    |
 | `release/`          | the release plan, the signed `apt` repo, and the upload to GitHub                              |
@@ -120,6 +121,7 @@ another, so nothing rots when one is rewritten.
 | `docs/<chip>/worklog.md`                 | a Wi-Fi/BT chip's driver, on every board that carries it             |
 | `tools/dtcx/README.md`                   | a blob decompiled as its vendor wrote it: named constants, decimal   |
 | `tools/amlcmd/README.md`                 | the Amlogic burning-mode client we wrote, and its worklog            |
+| `src/rkhdrvivid/README.md`               | the RK3528's HDR curves, ported from the stock library and checked   |
 | `tools/validate/README.md`               | a running box against the bring-up criteria, one script a component  |
 | `patches/dtc/README.md`                  | the patched `dtc` that round-trips a vendor blob with `&label`s      |
 | `patches/u-boot/README.md`               | U-Boot's pylibfdt build off Linux; the MAC from vendor storage       |

@@ -1,0 +1,16 @@
+# kernel-like: tabs of 8, 100 columns
+BasedOnStyle: LLVM
+IndentWidth: 8
+TabWidth: 8
+UseTab: Always
+ColumnLimit: 100
+BreakBeforeBraces: Linux
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+IndentCaseLabels: false
+SortIncludes:
+  Enabled: false
+AlignConsecutiveMacros:
+  Enabled: true
+  AcrossComments: true

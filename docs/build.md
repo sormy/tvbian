@@ -54,10 +54,15 @@ do the tools they need: `./build.sh tool <name>` builds one from `tools/<name>/`
 ./build.sh va-driver                    # host: tvb-va-driver, every backend in one driver
 ./build.sh va-driver check              # host: the driver, then its tests on the host
 ./build.sh session desktop              # host: tvb-desktop, from session/desktop/
+./build.sh rkhdrvivid                   # host: src/rkhdrvivid's make all tests, for a box
 ./build.sh debs                         # host: all of the above, every kernel and board
 ./build.sh image h96max-m20             # host: build/out/images/, from build/out/debs/
 ./build.sh test                         # host: tests/, in the build container
 ```
+
+`src/rkhdrvivid` tests against the 3518D's stock `libhdr_params_parser.so`, kept in
+`build/vendor-blobs/rk3528-hdr/`:
+`make -C src/rkhdrvivid OUT=../../build/out/rkhdrvivid check TARGET=root@<box> STOCK=../../build/vendor-blobs/rk3528-hdr/libhdr_params_parser.so`.
 
 An extra outranks Debian's package on a box by `tvb-base`'s apt pin on our repo, until the release
 plan retires it once Debian carries its patches.

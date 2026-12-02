@@ -32,6 +32,7 @@
 #          ./build.sh board-dtbs | uboot-dtbs | loaders   the same, for every board that has the input
 #          ./build.sh boards                  all three plurals, then whether boards/ drifted from git
 #          ./build.sh test                    tests/, in the build container
+#          ./build.sh rkhdrvivid              src/rkhdrvivid/: its image tool and its tests, for a box
 #   env:   TVB_BUILD_CPUS (all cores), TVB_BUILD_MEMORY (8g), TVB_BUILD_SUITE (Debian stable),
 #          TVB_BUILD_REVISION (0~local), TVB_BUILD_CACHE (1; 0: clean), TVB_BUILD_CCACHE_SIZE (5G),
 #          TVB_BUILD_DEBUG (0; 1: a kernel's DEBUG_PATCHES too),
@@ -95,7 +96,7 @@ boards_files() {
 
 usage() { awk 'NR > 2 { if (!/^#/) exit; sub(/^# ?/, ""); print }' "$0"; exit 1; }
 case "${1:-}" in
-  kernel | uboot | board | firmware | base | keyring | extra | va-driver | session | session-check | test | debs | image | images | plan | repo | assemble | release) ;;
+  kernel | uboot | board | firmware | base | keyring | extra | va-driver | rkhdrvivid | session | session-check | test | debs | image | images | plan | repo | assemble | release) ;;
   serve) cd "$OUT" && exec python3 -m http.server 8000 ;;
   publish) exec bash release/publish.sh ;;
   tool)
@@ -202,6 +203,7 @@ case "$1" in
   keyring) run bash package/keyring.sh ;;
   extra) run bash extras/build.sh "${2:?usage: ./build.sh extra <name>}" ;;
   va-driver) run bash va-driver/build.sh "${2:-}" ;;
+  rkhdrvivid) run make -C /repo/src/rkhdrvivid OUT=/out/rkhdrvivid all tests ;;
   session) run bash package/session.sh "${2:?usage: ./build.sh session <name>}" ;;
   session-check) run python3 tests/session_check.py "${2:?usage: ./build.sh session-check <name>}" ;;
   debs)
