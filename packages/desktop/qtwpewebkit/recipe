@@ -1,0 +1,4 @@
+Source: src/qtwpewebkit
+Mode: path
+Kind: own
+Held: video in Falkon is not watchable yet: the desktop's GPU path is too slow on Mali-450

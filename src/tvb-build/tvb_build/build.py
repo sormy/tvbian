@@ -8,6 +8,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from tvb_build import build_depends
 from tvb_build.config import Config
 from tvb_build.plan import INPUTS_FIELD
 from tvb_build.recipe import GIT, Recipe, tracked_files
@@ -83,6 +84,7 @@ def deb_names(recipe: Recipe, version: str, architecture: str) -> list[str]:
 
 def build(recipe: Recipe, version: str, key: str, config: Config) -> None:
     tree = stage(recipe, version, key, config)
+    build_depends.install(tree, config)
     subprocess.run(
         ["dpkg-buildpackage", "-b", "-uc", "-us"], cwd=tree, env=environment(config), check=True
     )

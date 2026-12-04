@@ -5,9 +5,11 @@
 set -euo pipefail
 EXTRAS=$(dirname "$0")
 
+# an entry naming no extra is a packages/ recipe, which tvb-build builds
 deps() {
   # shellcheck source=/dev/null
-  (. "$EXTRAS/$1/extra.conf"; for entry in ${BUILD_WITH:-}; do echo "${entry%%:*}"; done) | sort -u
+  (. "$EXTRAS/$1/extra.conf"; for e in ${BUILD_WITH:-}; do echo "${e%%:*}"; done) | sort -u |
+    while read -r dep; do [ ! -f "$EXTRAS/$dep/extra.conf" ] || echo "$dep"; done
 }
 
 ordered=()

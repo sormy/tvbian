@@ -1,0 +1,15 @@
+#!/usr/bin/make -f
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+%:
+	dh $@ --buildsystem=cmake+ninja
+
+override_dh_auto_configure:
+	dh_auto_configure -- -DCMAKE_BUILD_TYPE=Release
+
+# no ABI tracked yet: a program built against it needs its version or newer; modules are not linked
+override_dh_makeshlibs:
+	dh_makeshlibs -V -X/qtwpewebkit/ -X/gstreamer-1.0/
+
+# its tests run against QtWebEngine inside a compositor, not in a package build
+override_dh_auto_test:

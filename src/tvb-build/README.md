@@ -13,7 +13,8 @@ python3 -m tvb_build debs <packages/group/name> <version>
 
 - `plan`: a line a recipe, `package <dir> <version> new|published`, or `held: <why>`. A published
   recipe's debs are fetched into `debs`.
-- `build`: `dpkg-buildpackage -b`, debs into `debs`. Without a version: `<upstream>-<revision>`.
+- `build`: installs `Build-Depends`, preferring the debs in `debs` over Debian's, then runs
+  `dpkg-buildpackage -b`, debs into `debs`. Without a version: `<upstream>-<revision>`.
 - `debs`: the files `build` makes.
 
 A recipe is published when a deb in the index carries its input hash as `X-Tvb-Inputs`. The hash
@@ -21,7 +22,7 @@ covers the recipe's folder, its source as git tracks it, this tool, the architec
 `suite`, `debug` and `maintainer`, and the compiler for a package not `Architecture: all`.
 
 A recipe builds our own code (`Kind: own`) from a folder in the repo (`Mode: path`), without patches
-(`series`); its version is its Makefile's `VERSION`.
+(`series`); its version is its Makefile's `VERSION`, or its CMakeLists' `project(… VERSION …)`.
 
 ## Settings
 

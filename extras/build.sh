@@ -41,7 +41,7 @@ install_build_with() {
         "$(dpkg-deb -f "$deb" Version)" || continue
       deb=$f
     done
-    [ -n "$deb" ] || { echo "✗ $NAME builds with $p: build its extra first" >&2; exit 1; }
+    [ -n "$deb" ] || { echo "✗ $NAME builds with $p: build it first" >&2; exit 1; }
     debs+=("$deb")
   done
   [ ${#debs[@]} -gt 0 ] || return 0

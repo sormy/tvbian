@@ -1,0 +1,3 @@
+usr/lib/*/libqtwpewebkit.so.*
+usr/lib/*/qtwpewebkit
+usr/lib/*/gstreamer-1.0/libgsttvbvideoplane.so

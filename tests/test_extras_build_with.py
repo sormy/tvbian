@@ -10,9 +10,11 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 
-# browser builds with toolkit and engine, toolkit with engine; codec stands alone
+# browser builds with toolkit, engine and widget, a packages/ recipe; toolkit with engine; codec
+# stands alone
 CONFS = {
-    "browser": 'BUILD_WITH="toolkit:libtoolkit0 engine:libengine-dev toolkit:libtoolkit-dev"',
+    "browser": 'BUILD_WITH="toolkit:libtoolkit0 engine:libengine-dev toolkit:libtoolkit-dev'
+    ' widget:libwidget0"',
     "codec": "PACKAGE=codec",
     "engine": "PACKAGE=libengine1",
     "toolkit": 'BUILD_WITH="engine:libengine1 engine:libengine-dev"',

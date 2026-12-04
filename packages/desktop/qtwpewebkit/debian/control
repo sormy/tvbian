@@ -1,0 +1,40 @@
+Source: qtwpewebkit
+Section: libs
+Priority: optional
+Maintainer: TVBian <archive@tvbian.com>
+Build-Depends: debhelper-compat (= 13),
+               cmake,
+               ninja-build,
+               pkg-config,
+               qt6-base-dev,
+               qt6-base-private-dev,
+               qt6-webchannel-dev,
+               libwpewebkit-2.0-dev (>= 2.54),
+               libegl-dev,
+               libgles-dev,
+               libwayland-dev,
+               wayland-protocols,
+               libgstreamer1.0-dev,
+               libgstreamer-plugins-base1.0-dev
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: libqtwpewebkit0
+Architecture: any
+Multi-Arch: same
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: QtWebEngine's API over WPE WebKit
+ A Qt web engine for GLES 2 GPUs: WPE WebKit drawn in a QOpenGLWidget, its video
+ shown on the display's planes.
+
+Package: libqtwpewebkit-dev
+Section: libdevel
+Architecture: any
+Multi-Arch: same
+Depends: libqtwpewebkit0 (= ${binary:Version}),
+         libwpewebkit-2.0-dev,
+         qt6-base-dev,
+         ${misc:Depends}
+Description: QtWebEngine's API over WPE WebKit: headers and CMake package
+ QtWebEngine's classes by name, so an application ports to WPE WebKit by a
+ build switch.

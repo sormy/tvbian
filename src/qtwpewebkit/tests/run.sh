@@ -1,8 +1,8 @@
 #!/bin/bash
 # Runs every test function once against QtWebEngine and once against qtwpewebkit, each in its own process,
-# prints both results side by side and fails when qtwpewebkit fails where QtWebEngine passes, unless known-gaps.txt expects it.
+# prints both results side by side and fails when qtwpewebkit fails where QtWebEngine passes.
 #
-# usage: run.sh [BUILD_DIR] [TEST...]     e.g. run.sh /d/qtwpewebkit-tests-build navigation widget
+# usage: run.sh [BUILD_DIR] [TEST...]     e.g. run.sh build navigation widget
 # env:   QTWPEWEBKIT_TEST_TIMEOUT (seconds per function, default 300), QTWPEWEBKIT_TEST_OUT (result directory)
 set -u
 
@@ -85,12 +85,7 @@ result()
     fi
 }
 
-known_gap()
-{
-    grep -E "^$1[[:space:]]" "$here/known-gaps.txt" 2>/dev/null | head -1 | sed -E 's/^[^[:space:]]+[[:space:]]+//'
-}
-
-unexpected=0 passed=0 total=0 known=0 fixed=0
+unexpected=0 passed=0 total=0
 printf '%-58s %-12s %-12s %s\n' "test" "QtWebEngine" "qtwpewebkit" "note"
 for name in "${names[@]}"; do
     for status in "$out/$name".*.qtwpewebkit.status; do
@@ -98,33 +93,22 @@ for name in "${names[@]}"; do
         function=${status#"$out/$name."}
         function=${function%.qtwpewebkit.status}
         [[ $function == initTestCase || $function == cleanupTestCase ]] && continue
-        id="tst_$name::$function"
         reference=$(result "$out/$name.$function.qtwebengine")
         actual=$(result "$out/$name.$function.qtwpewebkit")
-        gap=$(known_gap "$id")
         note=""
         total=$((total + 1))
         if [ "${actual%% *}" = PASS ] || [ "$actual" = SKIP ]; then
             passed=$((passed + 1))
-            if [[ $gap == container:* ]]; then
-                note="passes here, as it does with a GPU"
-            elif [ -n "$gap" ]; then
-                note="passes now: drop it from known-gaps.txt"
-                fixed=$((fixed + 1))
-            fi
-        elif [ -n "$gap" ]; then
-            note="known: $gap"
-            known=$((known + 1))
         elif [ "${reference%% *}" = PASS ] || [ "$reference" = - ]; then
             note="UNEXPECTED ${actual#* }"
             unexpected=$((unexpected + 1))
         else
             note="fails on QtWebEngine too: test to fix"
         fi
-        printf '%-58s %-12s %-12s %s\n' "$id" "${reference%% *}" "${actual%% *}" "$note"
+        printf '%-58s %-12s %-12s %s\n' "tst_$name::$function" "${reference%% *}" "${actual%% *}" "$note"
     done
 done
 echo
-echo "qtwpewebkit: $passed/$total pass, $known known gaps, $unexpected unexpected failures, $fixed known gaps fixed"
+echo "qtwpewebkit: $passed/$total pass, $unexpected unexpected failures"
 echo "logs: $out"
 [ "$unexpected" -eq 0 ]

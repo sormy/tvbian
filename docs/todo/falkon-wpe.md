@@ -209,9 +209,6 @@ to probe:
 - [ ] **A redirected main frame told on plain HTTP**: without fetch metadata a request is the main
       frame when its URL is the page's, which a redirect's target is not yet; a block on it then
       neither shows as the main frame's nor fails the load. Tell it by the navigation in flight.
-- [ ] **One packaging helper for the extras**: `extras/librice/build.sh` and
-      `extras/qtwpewebkit/build.sh` each carry `depends_of` and `deb`, near copies; qtwpewebkit's
-      debs lack the copyright file librice's have. One helper under `extras/`, sourced by both.
 - [ ] **The faster colour conversion, per board**: WebKit's GL sink turns each NV12 picture into an
       RGBA texture on the GPU (`glupload`, `glcolorconvert`); `WEBKIT_GST_DISABLE_GL_SINK=1` gives
       its fallback sink, `videoconvert` on the CPU with ORC's NEON. A weak GPU (Mali-450 on the M20)
@@ -257,7 +254,7 @@ to probe:
 
 ## Release
 
-- [ ] **Packages**: `extras/qtwpewebkit` and `extras/falkon` build `libqtwpewebkit0`,
+- [ ] **Packages**: `packages/desktop/qtwpewebkit` and `extras/falkon` build `libqtwpewebkit0`,
       `libqtwpewebkit-dev` and Falkon as Debian's `falkon` on them; shipped once YouTube plays on
       every family, before the desktop that recommends Falkon.
 - [ ] **`extras/wpewebkit` built in CI** with a compiler cache that holds WebKit: about 30 minutes

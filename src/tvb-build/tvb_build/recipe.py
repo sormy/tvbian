@@ -15,7 +15,11 @@ RECIPE = "recipe"
 GIT = ["git", "-c", "safe.directory=*"]
 MODES = {"path"}
 KINDS = {"own"}
-MAKEFILE_VERSION = re.compile(r"^VERSION\s*[:?]?=\s*(\S+)\s*$", re.MULTILINE)
+# where a source states its version; the first found wins
+VERSIONS = [
+    ("Makefile", re.compile(r"^VERSION\s*[:?]?=\s*(\S+)\s*$", re.MULTILINE)),
+    ("CMakeLists.txt", re.compile(r"^project\(\S+\s+VERSION\s+([0-9.]+)", re.MULTILINE)),
+]
 
 
 class RecipeError(Exception):
@@ -70,11 +74,13 @@ class Recipe:
         return any(b.get("Architecture") != "all" for b in self.binaries)
 
     def upstream_version(self) -> str:
-        makefile = self.source_tree / "Makefile"
-        found = MAKEFILE_VERSION.search(makefile.read_text()) if makefile.is_file() else None
-        if not found:
-            raise RecipeError(f"{self.relative}: no VERSION in {makefile.relative_to(self.repo)}")
-        return found.group(1)
+        for name, pattern in VERSIONS:
+            file = self.source_tree / name
+            found = pattern.search(file.read_text()) if file.is_file() else None
+            if found:
+                return found.group(1)
+        names = " or ".join(name for name, _ in VERSIONS)
+        raise RecipeError(f"{self.relative}: no version in {self.source['Source']}'s {names}")
 
 
 def load(repo: Path, folder: Path) -> Recipe:

@@ -17,6 +17,8 @@ a tiny distro on one GitHub account's free runners. It aims to be:
 - [ ] A failing package is carried; everything else still builds.
 - [ ] Every release rehearses the upgrade from the last one.
 - [ ] No shell but `debian/rules` and maintainer scripts.
+- [ ] Falkon in `packages/desktop`: `extras/build-with.sh` then stops skipping a `packages/` recipe
+      its `BUILD_WITH` names.
 - [ ] `release/repo.sh` publishes `tvb-va-driver` and a session once unheld: today it copies no
       `va-driver` or `session` debs into the repo.
 
@@ -45,13 +47,12 @@ packages/{group}/{name}/
 Builds and tests from a sparse checkout of its prefix alone: its own Make, Meson or CMake, deps by
 `pkg-config`, no packaging.
 
-| Today            | Moves to          | Loses                                |
-| ---------------- | ----------------- | ------------------------------------ |
-| `va-driver/`     | `src/va-driver`   | `deb/`, its own MPP and FFmpeg       |
-| `tools/amlcmd`   | `src/amlcmd`      | `build.sh`, for a Makefile           |
-| `tools/dtcx`     | `src/dtcx`        |                                      |
-| `qtwpewebkit/`   | `src/qtwpewebkit` | README paths outside it              |
-| `tools/validate` | `src/board-test`  | its host half, to `tools/regression` |
+| Today            | Moves to         | Loses                                |
+| ---------------- | ---------------- | ------------------------------------ |
+| `va-driver/`     | `src/va-driver`  | `deb/`, its own MPP and FFmpeg       |
+| `tools/amlcmd`   | `src/amlcmd`     | `build.sh`, for a Makefile           |
+| `tools/dtcx`     | `src/dtcx`       |                                      |
+| `tools/validate` | `src/board-test` | its host half, to `tools/regression` |
 
 `tvb-board-test` comes last, after a refactor splits the suite: what runs on the box reads only the
 kernel's interfaces and the skips it is handed; the host half keeps the boards, the history and the
@@ -210,6 +211,8 @@ Each checked by a payload diff against today's build; its scripts go with it.
 
 0. ✅ `src/tvb-build` builds `packages/` in the release beside the scripts: `plan`, `build`, `debs`;
    `Mode: path`, `Kind: own`, no series. `packages/media/rkhdrvivid` its first package.
+   `packages/desktop/qtwpewebkit` next, held: a CMake version, and `Build-Depends` from our built
+   debs before Debian's.
 
 1. Files: firmware, `base`, keyring, session.
 2. U-Boot, then boards.

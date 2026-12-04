@@ -26,3 +26,10 @@ class Load(RepoTestCase):
         self.write("src/lib/Makefile", "all:\n")
         with self.assertRaises(recipe.RecipeError):
             self.load().upstream_version()
+
+
+class CMakeVersion(RepoTestCase):
+    def test_from_project(self) -> None:
+        (self.root / "src/lib/Makefile").unlink()
+        self.write("src/lib/CMakeLists.txt", "project(lib VERSION 1.2.3 LANGUAGES C)\n")
+        self.assertEqual(self.load().upstream_version(), "1.2.3")

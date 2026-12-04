@@ -1,0 +1,3 @@
+usr/include/qtwpewebkit
+usr/lib/*/libqtwpewebkit.so
+usr/lib/*/cmake/QtWpeWebKit

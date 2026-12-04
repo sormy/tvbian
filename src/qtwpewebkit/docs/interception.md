@@ -15,8 +15,8 @@ the profile's interceptor and then the page's, as QtWebEngine does.
   with any C++ logic. The rule-set alternative (the UI process pushes data, the extension applies
   it) needs a QtWpeWebKit-specific API per kind of decision, and an existing interceptor would never
   run.
-- Interceptors run on a QtWpeWebKit thread, as QtWebEngine 5 ran them on its IO thread. On the
-  Mali-450 box the UI thread was busy enough to keep each request waiting 6–9 ms. On a separate
+- Interceptors run on a QtWpeWebKit thread, as QtWebEngine 5 ran them on its IO thread. On a
+  Mali-450 board the UI thread was busy enough to keep each request waiting 6–9 ms. On a separate
   thread the wait is the interceptor's own time.
 - The socket lives in a private directory that is mounted into WebKit's bubblewrap sandbox, which
   has its own `/tmp`.
@@ -29,7 +29,7 @@ a DFA that it matches inside the web process. The compiled list is cached by con
 `$XDG_CACHE_HOME/<app>/qtwpewebkit-content-filters` (`compat/src/contentfilter.cpp`).
 
 - Speed. Falkon's own matcher scans EasyList's 48,000 `||domain^` rules linearly, which took about
-  20 ms per request on the box. WebKit's DFA takes microseconds.
+  20 ms per request on that board. WebKit's DFA takes microseconds.
 - Cost. EasyList, NoCoin and custom rules make 76,000 WebKit rules. Converting them takes about 7 s
   on a background thread, and WebKit compiles them in about 35 s in the background, once per change
   to the lists. After that, a cached copy loads in about 1 ms. Until the first compilation finishes,
