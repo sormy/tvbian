@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The GPU draws right, not only fast: Mesa CI's GLES conformance.
 
-From the host, in the repo checkout, after ./build.sh extra deqp, which makes the deqp package
-this installs on the box:
+From the host, in the repo checkout, after ./build.sh package packages/display/deqp, which makes
+the deqp package this installs on the box:
 
     python3 tools/validate/gpu.py --box root@<box> --gpu g52 [--fraction 20]
 
@@ -83,6 +83,12 @@ def suite_toml(suite, fraction):
     return "\n".join(entries)
 
 
+def installed_deqp(box: str) -> str:
+    """Its version as its file name has it: dpkg leaves the epoch out."""
+    version = ssh(box, "dpkg-query -W -f '${Version}' deqp 2>/dev/null", check=False)
+    return version.partition(":")[2] or version
+
+
 def main():
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -95,20 +101,20 @@ def main():
     args = ap.parse_args()
     debs = sorted(OUT.glob("deqp_*_arm64.deb"))
     if not debs:
-        sys.exit("no deqp package: run ./build.sh extra deqp")
+        sys.exit("no deqp package: run ./build.sh package packages/display/deqp")
     deb = debs[-1]
 
     version = ssh(args.box, "dpkg-query -W -f '${Version}' libgbm1").split("-")[0]
     print(f"Mesa {version}, baseline {args.gpu}, every {args.fraction}th case")
     want = deb.name.split("_")[1]
-    if ssh(args.box, "dpkg-query -W -f '${Version}' deqp 2>/dev/null", check=False) != want:
+    if installed_deqp(args.box) != want:
         subprocess.run(["scp", "-q", *SSH, str(deb), f"{args.box}:/var/tmp/"], check=True)
         installed = ssh(
             args.box,
             f"apt-get install -y -qq --allow-downgrades /var/tmp/{deb.name} 2>&1 | tail -3",
             check=False,
         )
-        if ssh(args.box, "dpkg-query -W -f '${Version}' deqp 2>/dev/null", check=False) != want:
+        if installed_deqp(args.box) != want:
             print(f"FAIL deqp: the package did not install\n{installed}")
             return 1
         print(f"installed {want}")

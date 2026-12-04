@@ -1,0 +1,8 @@
+# Mesa CI's GLES conformance tests, VK-GL-CTS and deqp-runner, which Debian does not package: what
+# tools/validate/gpu.py runs on a box
+Source: https://github.com/KhronosGroup/VK-GL-CTS.git
+Mode: git
+Matching-Pattern: refs/tags/opengl-es-cts-(3\.2\.11\.0)
+Kind: own
+# above 3.2.11.0+tvb<n>, which it was published at as an extra
+Epoch: 1

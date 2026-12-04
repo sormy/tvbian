@@ -1,0 +1,29 @@
+Source: deqp
+Section: misc
+Priority: optional
+Maintainer: TVBian <archive@tvbian.com>
+Build-Depends: debhelper-compat (= 13),
+               cmake,
+               ninja-build,
+               pkgconf,
+               python3,
+               python3-lxml,
+               libegl-dev,
+               libgles-dev,
+               libgbm-dev,
+               libpng-dev,
+               zlib1g-dev,
+               cargo,
+               git,
+               ca-certificates
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+Homepage: https://github.com/KhronosGroup/VK-GL-CTS
+
+Package: deqp
+Architecture: any
+# the surfaceless target opens libEGL and libGLESv2 by name, so no shlibs see them
+Depends: ${shlibs:Depends}, ${misc:Depends}, libegl1, libgles2
+Description: GLES conformance tests for TVBian validation
+ VK-GL-CTS's dEQP GLES 2, 3, 3.1 and Khronos test programs, with their
+ must-pass lists, and deqp-runner, as Mesa 25.0.7's CI runs them.

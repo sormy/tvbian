@@ -1,0 +1,40 @@
+#!/usr/bin/make -f
+include /usr/share/dpkg/architecture.mk
+include /usr/share/dpkg/buildopts.mk
+export CARGO_HOME = $(CURDIR)/debian/cargo
+
+GLES_MODULES = gles2 gles3 gles31
+RUNNER_VERSION = 0.20.3
+MUSTPASS = external/openglcts/data/gl_cts/data/mustpass/gles
+BUILD = obj-$(DEB_HOST_GNU_TYPE)
+DEST = debian/deqp/usr/lib/deqp
+
+%:
+	dh $@ --buildsystem=cmake+ninja
+
+# CTS fetches its third-party sources at the commits its tag pins
+override_dh_auto_configure:
+	python3 external/fetch_sources.py
+	dh_auto_configure -- -DDEQP_TARGET=surfaceless -DCMAKE_BUILD_TYPE=Release
+
+override_dh_auto_build:
+	dh_auto_build -- $(addprefix deqp-,$(GLES_MODULES)) glcts
+	cargo install -q --locked --root $(CARGO_HOME) --version $(RUNNER_VERSION) \
+	  -j$(or $(DEB_BUILD_OPTION_PARALLEL),1) deqp-runner
+
+# each module beside its data: the build's copy where it made one, else the source's
+override_dh_auto_install:
+	for m in $(GLES_MODULES); do \
+	  mkdir -p $(DEST)/$$m && cp $(BUILD)/modules/$$m/deqp-$$m $(DEST)/$$m/ && \
+	  { cp -r $(BUILD)/modules/$$m/$$m $(DEST)/$$m/ 2>/dev/null || cp -r data/$$m $(DEST)/$$m/; }; \
+	done
+	mkdir -p $(DEST)/glcts $(DEST)/mustpass $(DEST)/lib
+	cp $(BUILD)/external/openglcts/modules/glcts $(DEST)/glcts/
+	cp -r $(BUILD)/external/openglcts/modules/gl_cts $(DEST)/glcts/ 2>/dev/null || true
+	cp $(MUSTPASS)/aosp_mustpass/main/*.txt $(MUSTPASS)/khronos_mustpass/main/*.txt $(DEST)/mustpass/
+	cp $(CARGO_HOME)/bin/deqp-runner $(DEST)/
+	ln -s /usr/lib/$(DEB_HOST_MULTIARCH)/libEGL.so.1 $(DEST)/lib/libEGL.so
+	ln -s /usr/lib/$(DEB_HOST_MULTIARCH)/libGLESv2.so.2 $(DEST)/lib/libGLESv2.so
+
+# the tests are what gpu.py runs on a box
+override_dh_auto_test:

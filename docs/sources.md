@@ -60,6 +60,7 @@ AIC8800 set comes from Radxa's tree at the driver's commit and moves with the dr
 | shadows in `packages/`                 | Debian's newest source, our patches over |
 | FFmpeg, for `ffmpeg9`                  | pinned release, by its SHA-256           |
 | Rockchip MPP, for `ffmpeg9`            | pinned release tag                       |
+| VK-GL-CTS and deqp-runner, for `deqp`  | pinned release tag and version           |
 | the build container                    | `debian:<stable>`, rebuilt as it changes |
 | `dtc`, `e2tools`                       | pinned release tag                       |
 | `rkdeveloptool`, `gxlimg`, `sunxi-fel` | pinned commit                            |

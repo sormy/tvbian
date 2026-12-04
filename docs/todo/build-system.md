@@ -233,6 +233,7 @@ Each checked by a payload diff against today's build; its scripts go with it.
    its `Build-Depends`, a cache of its own and none in CI (`Ccache`), its rules changed by a patch.
    Then `falkon`, on qtwpewebkit: its `debian/` changed by a patch too.
 4. Our extras and `src/`: `ffmpeg9` first, FFmpeg's release (`Mode: http`) on `rkmpp`, its `Epoch`
-   above the extra's `+tvb` versions.
+   above the extra's `+tvb` versions. Then `deqp`, on VK-GL-CTS's tag.
+
 5. Modules, then kernels.
 6. Release: snapshot, carry, no step down, rehearsal, publish.

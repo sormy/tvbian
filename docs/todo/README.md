@@ -214,8 +214,10 @@ below.
 - [ ] **`tools/validate/`: JSON out.** `box.py`'s sub-suites and `regression.py`, the one runner,
       are done; left: each line tied to its `docs/bring-up/` check ID, JSON out with `report` and
       `matrix` for a board's `board.md`, as `video.py` has.
-- [ ] **`regression.py deploy` gives every box the deqp runner**: with no `deqp` deb in
-      `build/out/debs/` it ships none, and the step fails as a GPU fault (`exit 127`).
+- [ ] **The test tools from the apt repo**: `regression.py` and `gpu.py` take `deqp` from the box's
+      apt alone, and `ffmpeg9` too unless a local build is asked for; today both ship them from
+      `build/out/debs/`, and with no `deqp` there the regression's step fails as a GPU fault
+      (`exit 127`).
 - [ ] **What every box gets, in `tvb-base`**: `tvb-install`, `led-sleep`, `led-shutdown`, and
       `powerkey.conf` if it is generic, out of `boards/common/`, with `Replaces` and `Breaks`
       against each board package that ships them now.

@@ -24,7 +24,8 @@ screen, a speaker or a cable, is the list in the same doc.
 ## Build the box tools
 
 The box needs `ffmpeg9`, the patched FFmpeg: `./build.sh package packages/media/ffmpeg9` on the
-host, then `apt install ./ffmpeg9_*.deb` on the box.
+host, then `apt install ./ffmpeg9_*.deb` on the box. `gpu.py` installs `deqp`, Mesa CI's GLES
+conformance tests, itself, once `./build.sh package packages/display/deqp` has built it.
 
 ## video.py
 
