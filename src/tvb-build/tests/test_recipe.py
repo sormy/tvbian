@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from unittest import mock
 
 from tests.repo_fixture import RECIPE, RepoTestCase
 from tvb_build import recipe, source
@@ -11,6 +12,12 @@ class Load(RepoTestCase):
         for name, text in [
             ("recipe", RECIPE.replace("path", "git")),
             ("recipe", RECIPE + "Matching-Pattern: v(1)\n"),
+            ("recipe", RECIPE + "Suite: sid\n"),
+            ("recipe", RECIPE + "Build-Depends: librice-dev\n"),
+            ("recipe", RECIPE + "Ccache: 12\n"),
+            ("recipe", RECIPE + "Ccache: ci on\n"),
+            ("recipe", RECIPE + "Ccache: home 12G\n"),
+            ("recipe", RECIPE + "Ccache: ci off, ci 2G\n"),
             ("recipe", RECIPE.replace("path", "git") + "Matching-Pattern: v(1)\\.(2)\n"),
             ("recipe", RECIPE.replace("own", "shadow")),
             ("recipe", RECIPE.replace("path", "debian")),
@@ -24,6 +31,25 @@ class Load(RepoTestCase):
                     self.load()
                 (self.folder / "series").unlink(missing_ok=True)
                 self.write("packages/media/lib/recipe", RECIPE)
+
+    def test_a_shadow_from_its_suite(self) -> None:
+        (self.folder / "debian/control").unlink()
+        self.write("packages/media/lib/recipe", "Source: lib\nMode: debian\nKind: shadow\n")
+        self.assertEqual(self.load().upstream, source.DebianSource("lib"))
+        self.write(
+            "packages/media/lib/recipe", "Source: lib\nMode: debian\nKind: shadow\nSuite: sid\n"
+        )
+        self.assertEqual(self.load().upstream, source.DebianSource("lib", "sid"))
+
+    def test_a_shadows_build_depends_added_to_debians(self) -> None:
+        recipe = self.load()
+        debian = mock.Mock(spec=source.DebianSource)
+        debian.control.return_value = [
+            {"Source": "lib", "Build-Depends": "debhelper-compat (= 13)"}
+        ]
+        fields = {**recipe.fields, "Kind": "shadow", "Build-Depends": "librice-dev"}
+        shadow = replace(recipe, fields=fields, upstream=debian)
+        self.assertEqual(shadow.build_depends, {"librice-dev", "debhelper-compat"})
 
     def test_version_from_the_makefile(self) -> None:
         self.assertEqual(self.load().upstream.version(), "0.3")
@@ -47,6 +73,21 @@ class Versions(RepoTestCase):
         shadow = replace(own, fields={**own.fields, "Kind": "shadow"})
         self.assertEqual(own.version("2"), "0.3-2")
         self.assertEqual(shadow.version("2"), "0.3+tvb2")
+
+
+class Ccache(RepoTestCase):
+    def test_ccache_for_both_each_place_overriding(self) -> None:
+        recipe = self.load()
+        for fields, local, ci in [
+            ({}, None, None),
+            ({"Ccache": "12G"}, "12G", "12G"),
+            ({"Ccache": "ci off, local 12G"}, "12G", "off"),
+            ({"Ccache": "12G, ci off"}, "12G", "off"),
+            ({"Ccache": "local off"}, "off", None),
+        ]:
+            with self.subTest(fields=fields):
+                both = replace(recipe, fields={**recipe.fields, **fields})
+                self.assertEqual((both.ccache(ci=False), both.ccache(ci=True)), (local, ci))
 
 
 class Patches(RepoTestCase):

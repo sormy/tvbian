@@ -23,7 +23,7 @@ below.
       kernel release or commit (`kernel/*.conf`). Wanted: one command that lists each pin against
       its upstream's newest, and a bump that rebuilds the extra, checks its patches still apply,
       runs its tests and the box checks it touches, before anything is committed; then run on a
-      schedule, its findings as to-dos. The extras that follow Debian (`wpewebkit` from sid) are in
+      schedule, its findings as to-dos. The recipes that follow Debian (`wpewebkit` from sid) are in
       it too: they take the suite's newest source at build time, so the process notices the suite
       moving, rebuilds, drops what upstream now carries (`0002` at WebKit 2.56) and checks the rest
       still apply.

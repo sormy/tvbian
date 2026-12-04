@@ -103,20 +103,13 @@ for e in $(bash extras/build-with.sh --order); do
     continue
   fi
   debian=$(bash extras/version.sh "$e")
-  if [ "$(bash extras/separator.sh "$e")" = "~tvb" ]; then
-    suite=$(bash extras/version.sh --suite "$e")
-    if dpkg --compare-versions "$suite" ge "$debian" && bash extras/carried.sh "$e" "$suite"; then
-      echo "extra $e retired: Debian's $TVB_BUILD_SUITE has $suite, the backport's $debian, and its patches; delete extras/$e/" >>"$REL/plan"
-      continue
-    fi
-  fi
   if bash extras/carried.sh "$e" "$debian"; then
     echo "extra $e retired: Debian's $debian carries its patches; delete extras/$e/" >>"$REL/plan"
     continue
   fi
   # shellcheck source=/dev/null
   plan extra "$e" "$(. "$c"; echo "$PACKAGE")" "$(bash release/inputs.sh extra "$e" "$debian")" \
-    "$debian" "$(bash extras/separator.sh "$e")" "$(. "$c"; echo "${SOURCE:-$PACKAGE}")"
+    "$debian" +tvb "$(. "$c"; echo "${SOURCE:-$PACKAGE}")"
 done
 reason=$(held va-driver/va-driver.conf)
 if [ -n "$reason" ]; then

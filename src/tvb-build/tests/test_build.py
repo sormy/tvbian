@@ -8,7 +8,7 @@ from unittest import mock
 from tests.repo_fixture import CONTROL, RepoTestCase
 from tvb_build import build
 from tvb_build.config import Config
-from tvb_build.recipe import RecipeError
+from tvb_build.recipe import Recipe, RecipeError
 
 CONFIG = Config(
     suite="trixie",
@@ -16,6 +16,7 @@ CONFIG = Config(
     revision="0~local",
     cpus=2,
     cache=True,
+    ci=False,
     ccache_dir=Path("/work/ccache"),
     ccache_size="5G",
     stage=Path("/build"),
@@ -76,6 +77,17 @@ class Stage(RepoTestCase):
         with self.assertRaises(RecipeError):
             build.stage(self.load(), "0.3-1", "aaaa", replace(CONFIG, stage=self.root / "stage"))
 
+    def test_build_depends_added_to(self) -> None:
+        text = (
+            "Source: lib\nBuild-Depends: debhelper-compat (= 13),\n gcc\nBuild-Depends-Indep: doc\n"
+        )
+        self.assertEqual(
+            build.add_build_depends(text, "librice-dev"),
+            text.replace("Build-Depends:", "Build-Depends: librice-dev,", 1),
+        )
+        with self.assertRaises(RecipeError):
+            build.add_build_depends("Source: lib\n", "librice-dev")
+
     def test_a_control_template_stamped_too(self) -> None:
         self.write("packages/media/lib/debian/control.in", CONTROL)
         tree = build.stage(self.load(), "0.3-1", "aaaa", replace(CONFIG, stage=self.root / "stage"))
@@ -96,23 +108,47 @@ class Stage(RepoTestCase):
         self.assertIn(" -- Us <us@example.org>  ", changelog)
 
 
-class Environment(unittest.TestCase):
+class Environment(RepoTestCase):
     def test_cases(self) -> None:
-        cases: list[tuple[str, Config, dict[str, str], str | None]] = [
-            ("cache", CONFIG, {}, "/work/ccache"),
-            ("a mounted cache wins", CONFIG, {"CCACHE_DIR": "/ccache"}, "/ccache"),
-            ("no cache", replace(CONFIG, cache=False), {}, None),
+        shared, own = self.load(), self.load()
+        own = replace(own, fields={**own.fields, "Ccache": "12G, ci off"})
+        no_cache, ci = replace(CONFIG, cache=False), replace(CONFIG, ci=True)
+        cases: list[tuple[str, Recipe, Config, dict[str, str], str | None, str | None]] = [
+            ("cache", shared, CONFIG, {}, "/work/ccache", "5G"),
+            ("a mounted cache wins", shared, CONFIG, {"CCACHE_DIR": "/ccache"}, "/ccache", "5G"),
+            ("CI's shared", shared, ci, {"CCACHE_DIR": "/ccache"}, "/ccache", "5G"),
+            ("off in CI", own, ci, {"CCACHE_DIR": "/ccache"}, "/ccache", None),
+            (
+                "both by Ccache",
+                replace(own, fields={**own.fields, "Ccache": "2G"}),
+                ci,
+                {},
+                "/work/ccache/own/lib",
+                "2G",
+            ),
+            (
+                "its own, never the mounted one",
+                own,
+                CONFIG,
+                {"CCACHE_DIR": "/c"},
+                "/work/ccache/own/lib",
+                "12G",
+            ),
+            ("no cache", shared, no_cache, {}, None, None),
             (
                 "no cache, CCACHE_DIR passed through",
-                replace(CONFIG, cache=False),
+                own,
+                no_cache,
                 {"CCACHE_DIR": "/c"},
                 "/c",
+                None,
             ),
         ]
-        for name, config, environ, ccache_dir in cases:
+        for name, recipe, config, environ, ccache_dir, size in cases:
             only = {"PATH": "/usr/bin", **environ}
             with self.subTest(name), mock.patch.dict("os.environ", only, clear=True):
-                env = build.environment(config)
+                env = build.environment(recipe, config)
                 self.assertEqual(env["DEB_BUILD_OPTIONS"], "noautodbgsym parallel=2")
                 self.assertEqual(env.get("CCACHE_DIR"), ccache_dir)
-                self.assertEqual(env["PATH"].startswith("/usr/lib/ccache:"), config.cache)
+                self.assertEqual(env.get("CCACHE_MAXSIZE"), size)
+                self.assertEqual(env["PATH"].startswith("/usr/lib/ccache:"), size is not None)

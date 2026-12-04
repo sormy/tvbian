@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import email.utils
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -11,15 +12,17 @@ from pathlib import Path
 from tvb_build import build_depends
 from tvb_build.config import Config
 from tvb_build.plan import INPUTS_FIELD
-from tvb_build.recipe import Recipe, RecipeError
+from tvb_build.recipe import CCACHE_OFF, Recipe, RecipeError
 from tvb_build.source import git
 
 # the only source format whose debian/patches/series dpkg-source applies
 QUILT = "3.0 (quilt)"
+BUILD_DEPENDS_LINE = re.compile(r"^Build-Depends:", re.MULTILINE)
 # the template too, where a package regenerates its control from one at build time
 CONTROLS = ["debian/control", "debian/control.in"]
-# a tree staged fresh each build: its files are new, their contents are not
-CCACHE_SLOPPINESS = "include_file_mtime,include_file_ctime,time_macros"
+# a tree staged fresh each build: its files are new, their contents are not; and files built with
+# precompiled headers, which the cache otherwise refuses
+CCACHE_SLOPPINESS = "include_file_mtime,include_file_ctime,time_macros,pch_defines"
 
 
 def stamp_control(text: str, key: str) -> str:
@@ -28,6 +31,14 @@ def stamp_control(text: str, key: str) -> str:
     return "\n".join(
         line + ("\n" + field if line.startswith("Package:") else "") for line in text.splitlines()
     )
+
+
+def add_build_depends(text: str, added: str) -> str:
+    """The source paragraph's Build-Depends, added to."""
+    listed, found = BUILD_DEPENDS_LINE.subn(f"Build-Depends: {added},", text, count=1)
+    if not found:
+        raise RecipeError(f"no Build-Depends to add {added} to")
+    return listed
 
 
 def changed_at(recipe: Recipe) -> int:
@@ -71,27 +82,36 @@ def stage(recipe: Recipe, version: str, key: str, config: Config) -> Path:
         add_patches(tree, recipe.patches)
     for control in (tree / name for name in CONTROLS):
         if control.is_file():
-            control.write_text(stamp_control(control.read_text(), key) + "\n")
+            text = stamp_control(control.read_text(), key) + "\n"
+            added = recipe.added_build_depends
+            control.write_text(text if added is None else add_build_depends(text, added))
     log = tree / "debian/changelog"
     earlier = "\n" + log.read_text() if log.is_file() else ""
     log.write_text(changelog(recipe, version, config) + earlier)
     return tree
 
 
-def environment(config: Config) -> dict[str, str]:
-    """dpkg-buildpackage's, through ccache unless cache is off."""
+def environment(recipe: Recipe, config: Config) -> dict[str, str]:
+    """dpkg-buildpackage's, through ccache unless cache or the recipe's is off. A recipe's own cache
+    is in ccache_dir, never the one CCACHE_DIR names, which a CI keeps."""
     env = dict(os.environ, DEB_BUILD_OPTIONS=f"noautodbgsym parallel={config.cpus}")
-    if config.cache:
-        env.update(
-            # set by whoever mounts a cache that outlives the build
-            CCACHE_DIR=env.get("CCACHE_DIR", str(config.ccache_dir)),
-            CCACHE_MAXSIZE=config.ccache_size,
-            CCACHE_BASEDIR=str(config.stage),
-            CCACHE_SLOPPINESS=CCACHE_SLOPPINESS,
-            PATH=f"/usr/lib/ccache:{env['PATH']}",
-            CC="gcc",
-            CXX="g++",
-        )
+    own = recipe.ccache(config.ci)
+    if not config.cache or own == CCACHE_OFF:
+        return env
+    if own is None:
+        # set by whoever mounts a cache that outlives the build
+        ccache_dir, size = env.get("CCACHE_DIR", str(config.ccache_dir)), config.ccache_size
+    else:
+        ccache_dir, size = str(config.ccache_dir / "own" / recipe.name), own
+    env.update(
+        CCACHE_DIR=ccache_dir,
+        CCACHE_MAXSIZE=size,
+        CCACHE_BASEDIR=str(config.stage),
+        CCACHE_SLOPPINESS=CCACHE_SLOPPINESS,
+        PATH=f"/usr/lib/ccache:{env['PATH']}",
+        CC="gcc",
+        CXX="g++",
+    )
     return env
 
 
@@ -115,7 +135,10 @@ def build(recipe: Recipe, version: str, key: str, config: Config) -> None:
     tree = stage(recipe, version, key, config)
     build_depends.install(tree, config)
     subprocess.run(
-        ["dpkg-buildpackage", "-b", "-uc", "-us"], cwd=tree, env=environment(config), check=True
+        ["dpkg-buildpackage", "-b", "-uc", "-us"],
+        cwd=tree,
+        env=environment(recipe, config),
+        check=True,
     )
     config.debs.mkdir(parents=True, exist_ok=True)
     for deb in sorted(tree.parent.glob("*.deb")):

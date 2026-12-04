@@ -18,6 +18,13 @@ OWN_CONTROL = "debian/control"
 # that version, as apt only upgrades
 SEPARATORS = {"own": "-", "shadow": "+tvb"}
 BUILD_DEPENDS = ["Build-Depends", "Build-Depends-Arch", "Build-Depends-Indep"]
+# a shadow's, added to Debian's: what our patches build with
+ADDED_BUILD_DEPENDS = "Build-Depends"
+# a recipe's compiler cache, off or its own of a size: "12G" for both, then a place's: "12G, ci off"
+CCACHE = "Ccache"
+CCACHE_ITEM = re.compile(r"(?:(ci|local) )?(off|\d+[KMGT])")
+CCACHE_BOTH = ""
+CCACHE_OFF = "off"
 PACKAGE_NAME = re.compile(r"[a-z0-9][a-z0-9+.-]+")
 
 
@@ -44,11 +51,24 @@ class Recipe:
     def held(self) -> str:
         return self.fields.get("Held", "")
 
+    def ccache(self, ci: bool) -> str | None:
+        """Its cache in CI or locally: off, the size of its own, or None to share one."""
+        places = ccache_places(self.fields.get(CCACHE, ""))
+        return places.get("ci" if ci else "local", places.get(CCACHE_BOTH))
+
+    @property
+    def added_build_depends(self) -> str | None:
+        return self.fields.get(ADDED_BUILD_DEPENDS)
+
     @cached_property
     def control(self) -> list[Paragraph]:
-        if isinstance(self.upstream, DebianSource):
-            return self.upstream.control()
-        return deb822.parse((self.folder / OWN_CONTROL).read_text())
+        if not isinstance(self.upstream, DebianSource):
+            return deb822.parse((self.folder / OWN_CONTROL).read_text())
+        source, *binaries = self.upstream.control()
+        if self.added_build_depends is not None:
+            debian = source.get("Build-Depends", "")
+            source = {**source, "Build-Depends": f"{self.added_build_depends}, {debian}"}
+        return [source, *binaries]
 
     @property
     def source_package(self) -> str:
@@ -81,15 +101,31 @@ class Recipe:
         return f"{self.upstream.version()}{SEPARATORS[self.fields['Kind']]}{revision}"
 
 
+def ccache_places(text: str) -> dict[str, str]:
+    """Each place's value; CCACHE_BOTH's where an item names none."""
+    places: dict[str, str] = {}
+    for item in filter(None, (part.strip() for part in text.split(","))):
+        found = CCACHE_ITEM.fullmatch(item)
+        if found is None:
+            raise RecipeError(f"{CCACHE}: {item!r} is not 'off' or a size, for ci or local")
+        place = found.group(1) or CCACHE_BOTH
+        if place in places:
+            raise RecipeError(f"{CCACHE}: {item!r} sets its place twice")
+        places[place] = found.group(2)
+    return places
+
+
 def upstream(repo: Path, relative: Path, fields: Paragraph) -> Source:
     mode, source = fields.get("Mode"), fields.get("Source", "")
-    pattern = fields.get("Matching-Pattern")
+    pattern, suite = fields.get("Matching-Pattern"), fields.get("Suite")
     if mode in {"path", "debian"} and pattern is not None:
         raise RecipeError(f"{relative}: Matching-Pattern given to a {mode} source")
+    if mode != "debian" and suite is not None:
+        raise RecipeError(f"{relative}: Suite given to a {mode} source")
     if mode == "path":
         return PathSource(repo / source, source)
     if mode == "debian":
-        return DebianSource(source)
+        return DebianSource(source, suite)
     if mode == "git":
         if pattern is None or re.compile(pattern).groups != 1:
             raise RecipeError(f"{relative}: Matching-Pattern needs one group, the version")
@@ -112,6 +148,12 @@ def load(repo: Path, folder: Path) -> Recipe:
         raise RecipeError(f"{relative}: Kind shadow, and only it, takes Mode debian")
     if (kind == "own") != (folder / OWN_CONTROL).is_file():
         raise RecipeError(f"{relative}: Kind own brings its debian/, a shadow takes Debian's")
+    if kind == "own" and ADDED_BUILD_DEPENDS in fields:
+        raise RecipeError(f"{relative}: {ADDED_BUILD_DEPENDS} is in its debian/control")
+    try:
+        ccache_places(fields.get(CCACHE, ""))
+    except RecipeError as error:
+        raise RecipeError(f"{relative}: {error}") from error
     recipe = Recipe(folder, repo, fields, upstream(repo, relative, fields))
     for patch in recipe.patches:
         if not patch.is_file():

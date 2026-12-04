@@ -1,8 +1,7 @@
 #!/bin/bash
 # Build an extra: Debian's own source package with our patches over it, every binary it makes,
-# versioned <Debian's version>+tvb<revision> so apt prefers it over the version it rebuilds, or
-# ~tvb<revision> for a backport from SOURCE_SUITE, so Debian's own of that version replaces it; or
-# an upstream release beside Debian's, by the extra's own build.sh, at <VERSION>+tvb<revision>.
+# versioned <Debian's version>+tvb<revision> so apt prefers it over the version it rebuilds; or an
+# upstream release beside Debian's, by the extra's own build.sh, at <VERSION>+tvb<revision>.
 #   build.sh <name>, from extras/<name>/extra.conf
 set -euo pipefail
 
@@ -12,17 +11,11 @@ EXTRA=/repo/extras/$NAME
 . "$EXTRA/extra.conf"
 
 UPSTREAM_VERSION=$(bash /repo/extras/version.sh "$NAME")
-PACKAGE_VERSION=$UPSTREAM_VERSION$(bash /repo/extras/separator.sh "$NAME")$TVB_BUILD_REVISION
+PACKAGE_VERSION=$UPSTREAM_VERSION+tvb$TVB_BUILD_REVISION
 INPUTS=$(bash /repo/release/inputs.sh extra "$NAME" "$UPSTREAM_VERSION")
 OUT=/out/debs
 # shellcheck source=/dev/null
 . /repo/build-env/ccache.sh
-# an extra too big to share the cache (CCACHE_SIZE) keeps one of its own, out of the kernels' reach
-if [ -n "${CCACHE_DIR:-}" ] && [ -n "${CCACHE_SIZE:-}" ]; then
-  export CCACHE_DIR=$CCACHE_DIR/extras/$NAME CCACHE_MAXSIZE=$CCACHE_SIZE
-  # such a build's precompiled headers, which the cache otherwise refuses to share
-  export CCACHE_SLOPPINESS=$CCACHE_SLOPPINESS,pch_defines,time_macros
-fi
 # the build's own hits and misses, at its end
 if [ -n "${CCACHE_DIR:-}" ]; then
   ccache -z >/dev/null

@@ -76,6 +76,8 @@ env:
   # each of the 8 caches, 7 kernels and the release job's, stays under GitHub's 10 GB per repo; one
   # cache per kernel, since two families' objects almost never match (their configs differ)
   TVB_BUILD_CCACHE_SIZE: 1G
+  # a recipe's Ccache for ci applies, not for local
+  TVB_BUILD_CI: 1
   TVB_RELEASE_GUARD: ${{ inputs.unguarded && '0' || '1' }}
   # only these two events publish, so only they sign
   PUBLISH: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}

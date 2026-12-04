@@ -7,7 +7,7 @@ import re
 import shutil
 import subprocess
 from dataclasses import dataclass
-from functools import cached_property
+from functools import cache, cached_property
 from pathlib import Path
 
 from tvb_build import deb822, debversion
@@ -23,6 +23,10 @@ VERSIONS = [
 # ls-remote's line for the commit an annotated tag names
 PEELED = "^{}"
 DEBIAN_SOURCES = Path("/etc/apt/sources.list.d/debian.sources")
+DEBIAN_ARCHIVE = "http://deb.debian.org/debian"
+DEBIAN_KEYRING = "/usr/share/keyrings/debian-archive-keyring.pgp"
+# another suite's source packages, apart from the build's apt so they never reach its installs
+SUITES_APT = Path("/var/lib/tvb-build/suites")
 
 
 class SourceError(Exception):
@@ -168,17 +172,40 @@ def with_debian_sources() -> None:
     subprocess.run(["apt-get", "-qq", "update"], check=True)
 
 
+@cache
+def suite_apt(suite: str) -> tuple[str, ...]:
+    """apt's options to see the suite's source packages alone, listed afresh once a run."""
+    root = SUITES_APT / suite
+    (root / "lists/partial").mkdir(parents=True, exist_ok=True)
+    sources = root / "sources.list"
+    sources.write_text(f"deb-src [signed-by={DEBIAN_KEYRING}] {DEBIAN_ARCHIVE} {suite} main\n")
+    options = (
+        *("-o", f"Dir::Etc::SourceList={sources}"),
+        *("-o", "Dir::Etc::SourceParts=/dev/null"),
+        *("-o", f"Dir::State::Lists={root / 'lists'}"),
+    )
+    subprocess.run(["apt-get", "-qq", *options, "update"], check=True)
+    return options
+
+
 @dataclass(frozen=True)
 class DebianSource:
-    """Debian's newest source package of this name in the build's suite."""
+    """Debian's newest source package of this name, in the build's suite or the one named."""
 
     package: str
+    suite: str | None = None
+
+    @cached_property
+    def apt(self) -> tuple[str, ...]:
+        if self.suite is not None:
+            return suite_apt(self.suite)
+        with_debian_sources()
+        return ()
 
     @cached_property
     def record(self) -> Paragraph:
-        with_debian_sources()
         listed = subprocess.run(
-            ["apt-cache", "showsrc", "--only-source", self.package],
+            ["apt-cache", *self.apt, "showsrc", "--only-source", self.package],
             capture_output=True,
             text=True,
             check=False,
@@ -202,7 +229,10 @@ class DebianSource:
         download = into.parent / "debian-source"
         download.mkdir(parents=True)
         subprocess.run(
-            ["apt-get", "source", "-qq", "--only-source", f"{self.package}={self.version()}"],
+            [
+                *("apt-get", *self.apt, "source", "-qq", "--only-source"),
+                f"{self.package}={self.version()}",
+            ],
             cwd=download,
             check=True,
         )

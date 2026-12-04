@@ -1,0 +1,11 @@
+# Debian's own source from sid, rebuilt for trixie, whose 2.48 has no WPEPlatform and no security
+# support: Rockchip's MPP let into the web process's sandbox, QtWebEngine's behaviour where
+# qtwpewebkit needs it, and WebRTC
+Source: wpewebkit
+Mode: debian
+Kind: shadow
+Suite: sid
+Build-Depends: librice-dev
+# too big to share the compiler cache; off in CI until a rebuild shows a kept one would hit
+Ccache: 12G, ci off
+Held: video in Falkon is not watchable yet: the desktop's GPU path is too slow on Mali-450

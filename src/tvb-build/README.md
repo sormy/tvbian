@@ -40,11 +40,19 @@ A recipe's `Source` is where its source comes from, by `Mode`:
   `project(… VERSION …)`.
 - `git`: a repository's newest ref its `Matching-Pattern` matches, whose one group is the version. A
   build refuses a ref that moves while it fetches.
-- `debian`: the newest source package of that name in the build's suite.
+- `debian`: the newest source package of that name in the build's suite, or in its `Suite`, such as
+  `sid`; that suite gives the source alone, never a package the build installs. A shadow's own
+  `Build-Depends`, the packages our patches build with, are added to Debian's.
 
 A `series` beside the recipe lists patches, one path under the repo's `patches/` a line, applied
 after any the source carries; a `#` starts a comment. They need source format `3.0 (quilt)`; a build
 refuses any other.
+
+A recipe's `Ccache` sets its compiler cache: `12G, ci off`. A value alone sets both places; one
+after `ci` or `local` sets that place, overriding it. A value is `off`, or a size: a cache of its
+own, so a large build evicts nothing else's, in `<ccache_dir>/own/<name>`, never the one
+`CCACHE_DIR` names. A place unset shares the cache: the one `CCACHE_DIR` names where set, which a CI
+keeps, otherwise `ccache_dir`. The `ci` setting says which place a build is in.
 
 ## Settings
 
@@ -58,6 +66,7 @@ boolean is `true`/`false` or `1`/`0`.
 | `revision`    | our revision of a build given no version                |
 | `cpus`        | parallel jobs; `all`: every core                        |
 | `cache`       | builds through ccache                                   |
+| `ci`          | a build in CI: a recipe's `Ccache` for `ci` applies     |
 | `ccache_dir`  | its cache, unless `CCACHE_DIR` is set                   |
 | `ccache_size` | its size limit                                          |
 | `stage`       | where a recipe builds, `<stage>/<name>/src`             |

@@ -22,6 +22,10 @@ a tiny distro on one GitHub account's free runners. It aims to be:
 - [ ] The test boxes off what was removed from the `apt` repo by hand: `gst-plugins-bad1.0` onto
       Debian's, `whitesur-theme` removed.
 - [ ] A release builds the commit or `.dsc` its plan resolved, not one the build resolves again.
+- [ ] A recipe too long for the release job builds in a job of its own, as a kernel does, with the
+      recipes it builds with: WebKit first, librice and GStreamer with it. Its debs go to the
+      release job. WebKit takes about 30 minutes and 24 GB of memory cold on the host; GitHub's
+      arm64 runner has 4 cores and 16 GB.
 - [ ] A shadow whose patches Debian's version carries, every one applying in reverse, fails the
       plan: "retired: Debian's <version> carries its patches; delete the recipe"
 - [ ] `release/repo.sh` publishes `tvb-va-driver` and a session once unheld: today it copies no
@@ -86,18 +90,19 @@ Matching-Pattern: refs/tags/v(2\.14)
 
 From `watch`: `Source`, `Mode` (`git`, `http`), `Matching-Pattern`, `Component`, `Git-Mode`.
 
-| Ours      | Holds                                          |
-| --------- | ---------------------------------------------- |
-| `Mode`    | also `debian` and `path`                       |
-| `Commit`  | a pinned commit, instead of a pattern          |
-| `Sha256`  | a tarball's                                    |
-| `Suite`   | a `debian` source's suite                      |
-| `Subdirs` | paths of a git source, fetched blob-less       |
-| `Kind`    | `own`, `backport`, `shadow`                    |
-| `Kernels` | kernels a module builds for                    |
-| `Extends` | a recipe this one inherits, as `-next` kernels |
-| `Held`    | why it stays out of releases                   |
-| `Ccache`  | `own`: a separate cache                        |
+| Ours            | Holds                                          |
+| --------------- | ---------------------------------------------- |
+| `Mode`          | also `debian` and `path`                       |
+| `Commit`        | a pinned commit, instead of a pattern          |
+| `Sha256`        | a tarball's                                    |
+| `Suite`         | a `debian` source's suite                      |
+| `Build-Depends` | a shadow's, added to Debian's                  |
+| `Subdirs`       | paths of a git source, fetched blob-less       |
+| `Kind`          | `own`, `backport`, `shadow`                    |
+| `Kernels`       | kernels a module builds for                    |
+| `Extends`       | a recipe this one inherits, as `-next` kernels |
+| `Held`          | why it stays out of releases                   |
+| `Ccache`        | `off` or its own's size; `ci`, `local` each    |
 
 The pattern's group is the version, the newest match wins: one version pins, a wildcard floats.
 
@@ -131,15 +136,17 @@ point release. A `Commit` without a version in its source is `0~git<date>.<short
 | Kind       | Built from                   | Version           | Retires            |
 | ---------- | ---------------------------- | ----------------- | ------------------ |
 | `own`      | upstream                     | upstream's `-N`   | recipe deleted     |
-| `backport` | a pinned version             | that, `~tvbN`     | when Debian has it |
+| `backport` | another suite's, no patches  | that, `~tvbN`     | when Debian has it |
 | `shadow`   | Debian's newest, our patches | Debian's, `+tvbN` | recipe deleted     |
 
 - A shadow sorts above Debian's build of the same version: apt only upgrades, so a box with Debian's
   copy installed takes ours, and none ever steps down. No pin: ours stay at 990.
 - Debian's next upload outranks a shadow until the next release rebuilds on it.
 - A retired shadow leaves the repo; boxes keep it until Debian's next upload.
-- A backport retires when Debian's suite has its version and its patches apply in reverse; retired
-  earlier, Debian's version is pinned at 1001 until the suite passes ours.
+- A shadow takes another suite's source by `Suite`; once that suite's version carries all its
+  patches, it becomes a backport. The switch comes with Debian's new version, so it never steps
+  down.
+- A backport's `~` lets Debian's build of the same version replace it, on the next stable; no pin.
 
 ### The weekly release
 
@@ -187,9 +194,11 @@ ccache, for what does rebuild:
 
 - One fixed path a recipe, `<stage>/<name>/src`, and `CCACHE_BASEDIR=<stage>`: a version bump keeps
   every path.
-- Sloppiness `include_file_mtime,include_file_ctime,time_macros`: trees are unpacked fresh.
+- Sloppiness `include_file_mtime,include_file_ctime,time_macros`: trees are unpacked fresh; and
+  `pch_defines`, so files built with precompiled headers are cached.
 - `/usr/lib/ccache` first in `PATH`, `CC=gcc`, `CXX=g++`.
-- `Ccache: own` for WebKit and Mesa, so they do not evict the kernels.
+- WebKit's `Ccache: 12G, ci off`: its own, so it does not evict the kernels; off on GitHub until a
+  rebuild shows a kept one would hit. One build's is about 0.44 GB.
 - Hits per build from its own `stats_log`.
 - Sizes by profile: `local` large, `remote` within CI's quota.
 
@@ -220,7 +229,8 @@ Each checked by a payload diff against today's build; its scripts go with it.
 2. U-Boot, then boards.
 3. Debian's sources, `libliftoff` first: `Mode: debian`, `Kind: shadow`, a series; held. Then
    `wlroots` and `labwc`: recipes in their `Build-Depends` order. Then `gstreamer`, and `mesa`: its
-   `debian/control.in` stamped too.
+   `debian/control.in` stamped too. Then `wpewebkit`: sid's source (`Suite`), our librice added to
+   its `Build-Depends`, a cache of its own and none in CI (`Ccache`), its rules changed by a patch.
 4. Our extras and `src/`.
 5. Modules, then kernels.
 6. Release: snapshot, carry, no step down, rehearsal, publish.

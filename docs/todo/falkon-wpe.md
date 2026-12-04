@@ -257,23 +257,21 @@ to probe:
 - [ ] **Packages**: `packages/desktop/qtwpewebkit` and `extras/falkon` build `libqtwpewebkit0`,
       `libqtwpewebkit-dev` and Falkon as Debian's `falkon` on them; shipped once YouTube plays on
       every family, before the desktop that recommends Falkon.
-- [ ] **`extras/wpewebkit` built in CI** with a compiler cache that holds WebKit: about 30 minutes
-      and 24 GB of memory cold.
 - [ ] **`patches/wpewebkit` upstream, first of all**: each one carried is a WebKit build ours to
-      keep warm; the extra retires with the last. `0001` and `0003` to `0009`, so the extra retires
-      once Debian ships them; `0002` is WebKit 2.56's already. Each first checked against WebKit's
-      main branch, then sent as a bug with a layout or API test. Likely taken: `0001` (MPP's devices
-      bound as the sandbox binds `/dev/mali`), `0005` and `0006` (they tighten security), `0007` and
-      `0008` (one window per user activation, as the spec and Chromium). A new API needs its use:
-      `0004`. Doubtful: `0003`, a script's DOM node as an empty object, QtWebEngine's behaviour
-      rather than a bug. `0009` goes as a bug report, its fix the floor found from the stream
-      (above), not 32 MiB. Falkon's own (`patches/falkon`: the `FALKON_WPE` build switch, AdBlock
-      through content blockers) go to KDE next, so Debian's Falkon builds on qtwpewebkit without
-      ours. Against WebKit's main, 20 November 2026: `0009` is fixed upstream another way, pause at
-      20 MiB and resume at 2 MiB (bug 322499, PR 72408): drop ours, backport it, check the H313's
-      4K. `0008` is half fixed by PR 75999 (a forced gesture no longer revokes the user's): backport
-      it, then see whether ours is still needed. `0001` goes as a follow-up to bug 311007 (V4L2 in
-      the sandbox), rebased. `0004` as "is-popup too late in create", after bug 325290, with a
-      `TestUIClient.cpp` test. `0007` with a layout test on bug 248767. `0003`, `0005`, `0006`
-      reverse upstream choices (JS handles; bug 271345; Apple's reverted CORS enforcement): opt-in
-      API, or kept in qtwpewebkit instead.
+      keep; the recipe retires with the last. `0001` and `0003` to `0009`, so it retires once Debian
+      ships them; `0002` is WebKit 2.56's already. Each first checked against WebKit's main branch,
+      then sent as a bug with a layout or API test. Likely taken: `0001` (MPP's devices bound as the
+      sandbox binds `/dev/mali`), `0005` and `0006` (they tighten security), `0007` and `0008` (one
+      window per user activation, as the spec and Chromium). A new API needs its use: `0004`.
+      Doubtful: `0003`, a script's DOM node as an empty object, QtWebEngine's behaviour rather than
+      a bug. `0009` goes as a bug report, its fix the floor found from the stream (above), not 32
+      MiB. Falkon's own (`patches/falkon`: the `FALKON_WPE` build switch, AdBlock through content
+      blockers) go to KDE next, so Debian's Falkon builds on qtwpewebkit without ours. Against
+      WebKit's main, 20 November 2026: `0009` is fixed upstream another way, pause at 20 MiB and
+      resume at 2 MiB (bug 322499, PR 72408): drop ours, backport it, check the H313's 4K. `0008` is
+      half fixed by PR 75999 (a forced gesture no longer revokes the user's): backport it, then see
+      whether ours is still needed. `0001` goes as a follow-up to bug 311007 (V4L2 in the sandbox),
+      rebased. `0004` as "is-popup too late in create", after bug 325290, with a `TestUIClient.cpp`
+      test. `0007` with a layout test on bug 248767. `0003`, `0005`, `0006` reverse upstream choices
+      (JS handles; bug 271345; Apple's reverted CORS enforcement): opt-in API, or kept in
+      qtwpewebkit instead.

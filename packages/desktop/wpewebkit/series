@@ -1,0 +1,16 @@
+wpewebkit/0001-GTK-WPE-Let-Rockchip-s-MPP-video-decoder-into-the-sandbox.patch
+wpewebkit/0002-GLib-Add-FrameInfo-API.patch
+wpewebkit/0003-GLib-Return-a-DOM-node-as-an-empty-object.patch
+wpewebkit/0004-GLib-Add-webkit_navigation_action_is_popup.patch
+wpewebkit/0005-GLib-A-scheme-handler-scheme-is-not-secure-by-itself.patch
+wpewebkit/0006-GLib-Fetch-a-scheme-handler-scheme-only-when-CORS-enabled.patch
+wpewebkit/0007-A-gesture-opens-one-window.patch
+wpewebkit/0008-WPE-An-application-s-script-is-not-the-user-s-gesture.patch
+wpewebkit/0009-GStreamer-A-media-download-pauses-no-lower-than-32MiB.patch
+wpewebkit/0010-Skia-A-whole-target-repaint-clears-the-target-first.patch
+wpewebkit/0011-Skia-Blur-larger-shadows-at-half-resolution-sooner.patch
+wpewebkit/0012-Skia-A-composited-frame-has-no-depth-or-stencil-buffer.patch
+wpewebkit/0013-Skia-A-leaf-layer-blends-each-draw-without-a-surface-of-its-own.patch
+wpewebkit/0014-Skia-A-BT.709-video-frame-is-shown-in-the-screen-s-sRGB.patch
+wpewebkit/0015-GStreamer-A-hole-punch-quirk-hands-video-frames-to-the-embedder.patch
+wpewebkit/0016-debian-Build-WebRTC-on-librice-without-spell-checking.patch

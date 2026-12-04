@@ -5,6 +5,7 @@ debug = false
 revision = "0~local"
 cpus = "all"
 cache = true
+ci = false
 ccache_dir = "/work/ccache"
 ccache_size = "5G"
 stage = "/build"

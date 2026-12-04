@@ -25,6 +25,7 @@ class Config:
     revision: str
     cpus: int
     cache: bool
+    ci: bool
     ccache_dir: Path
     ccache_size: str
     stage: Path
@@ -76,6 +77,7 @@ def load(repo: Path, environ: Mapping[str, str]) -> Config:
         revision=layers.text("revision"),
         cpus=layers.cpus("cpus"),
         cache=layers.flag("cache"),
+        ci=layers.flag("ci"),
         ccache_dir=layers.path("ccache_dir"),
         ccache_size=layers.text("ccache_size"),
         stage=layers.path("stage"),
