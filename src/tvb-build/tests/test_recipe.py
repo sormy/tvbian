@@ -54,3 +54,40 @@ class Patches(RepoTestCase):
         self.write("patches/lib/0001-a.patch", "a")
         self.write("packages/media/lib/series", "lib/0001-a.patch\n")
         self.assertEqual(self.load().patches, [self.root / "patches/lib/0001-a.patch"])
+
+
+APP_CONTROL = """Source: app
+Build-Depends: debhelper-compat (= 13), liblib-dev (>= 0.3) [arm64] | libother,
+ pkg-config:native <!nocheck>
+
+Package: app
+Architecture: any
+Description: an application
+"""
+
+
+class BuildOrder(RepoTestCase):
+    """packages/desktop/app sorts first by path, and builds with packages/media/lib's liblib-dev."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("packages/desktop/app/recipe", RECIPE.replace("src/lib", "src/app"))
+        self.write("packages/desktop/app/debian/control", APP_CONTROL)
+        self.write("src/app/Makefile", "VERSION = 1.0\n")
+
+    def test_build_depends_names_alone(self) -> None:
+        app = recipe.load(self.root, self.root / "packages/desktop/app")
+        expected = {"debhelper-compat", "liblib-dev", "libother", "pkg-config"}
+        self.assertEqual(app.build_depends, expected)
+
+    def test_a_recipe_after_those_it_builds_with(self) -> None:
+        names = [r.relative for r in recipe.every(self.root)]
+        self.assertEqual(names, ["packages/media/lib", "packages/desktop/app"])
+
+    def test_a_cycle_is_refused(self) -> None:
+        self.write(
+            "packages/media/lib/debian/control",
+            "Source: lib\nBuild-Depends: app\n\nPackage: liblib-dev\n",
+        )
+        with self.assertRaises(recipe.RecipeError):
+            recipe.every(self.root)

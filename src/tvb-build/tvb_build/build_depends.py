@@ -14,11 +14,6 @@ PREFERENCES = Path("/etc/apt/preferences.d/tvb-build")
 PIN = 'Package: *\nPin: origin ""\nPin-Priority: 1001\n'
 
 
-def satisfied(tree: Path) -> bool:
-    checked = subprocess.run(["dpkg-checkbuilddeps"], cwd=tree, capture_output=True, check=False)
-    return checked.returncode == 0
-
-
 def index_debs(config: Config) -> Path:
     """The built debs as a flat apt repository in the stage."""
     repo = config.stage / ".apt"
@@ -38,8 +33,7 @@ def index_debs(config: Config) -> Path:
 
 
 def install(tree: Path, config: Config) -> None:
-    if satisfied(tree):
-        return
+    """Every time: one already installed may be Debian's where a recipe makes ours."""
     repo = index_debs(config)
     SOURCE_LIST.write_text(f"deb [trusted=yes] file:{repo} ./\n")
     PREFERENCES.write_text(PIN)

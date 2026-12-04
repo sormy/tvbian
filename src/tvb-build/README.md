@@ -11,10 +11,12 @@ python3 -m tvb_build build [<packages/group/name> [<version>]]
 python3 -m tvb_build debs <packages/group/name> <version>
 ```
 
-- `plan`: a line a recipe, `package <dir> <version> new|published`, or `held: <why>`. A published
-  recipe's debs are fetched into `debs`.
-- `build`: installs `Build-Depends`, preferring the debs in `debs` over Debian's, then runs
-  `dpkg-buildpackage -b`, debs into `debs`. Without a version: the `revision` setting's.
+- `plan`: a line a recipe, `package <dir> <version> new|published`, or `held: <why>`, in build
+  order: each recipe after those making a package its `Build-Depends` names. A published recipe's
+  debs are fetched into `debs`.
+- `build`: every recipe in build order, or the one named. It installs `Build-Depends`, the debs in
+  `debs` over Debian's even where Debian's are installed, then runs `dpkg-buildpackage -b`, debs
+  into `debs`. Without a version: the `revision` setting's.
 - `debs`: the files `build` makes.
 
 A recipe is published when a deb in the index carries its input hash as `X-Tvb-Inputs`. The hash

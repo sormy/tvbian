@@ -92,10 +92,19 @@ def environment(config: Config) -> dict[str, str]:
     return env
 
 
+def file_architecture(listed: str, architecture: str) -> str | None:
+    """A binary's architecture in its file name, or None where this architecture builds none."""
+    if listed == "all":
+        return "all"
+    builds = {"any", "linux-any", architecture, f"linux-{architecture}", f"any-{architecture}"}
+    return architecture if builds & set(listed.split()) else None
+
+
 def deb_names(recipe: Recipe, version: str, architecture: str) -> list[str]:
     return [
-        f"{b['Package']}_{version}_{'all' if b.get('Architecture') == 'all' else architecture}.deb"
+        f"{b['Package']}_{version}_{built}.deb"
         for b in recipe.binaries
+        if (built := file_architecture(b.get("Architecture", "any"), architecture))
     ]
 
 

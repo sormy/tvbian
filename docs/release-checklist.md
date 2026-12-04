@@ -4,6 +4,36 @@ What a package needs to build, take its version and publish, through `./build.sh
 and the `Release` workflow in CI. A package that misses one builds on a Mac and never ships, or
 ships and never rebuilds.
 
+## Every package
+
+- [ ] A path it ships that another package shipped before gets `Replaces` and `Breaks` on it;
+      `./build.sh release` runs the guard that fails otherwise.
+- [ ] An image that should carry it lists it in `base/package.list` or the board's own.
+
+## A recipe
+
+A package in `packages/<group>/<name>/`, built by `src/tvb-build`: our own code or an upstream's
+(`Kind: own`), or Debian's source with our patches (`Kind: patched`). The plan and CI find every
+`packages/*/*/recipe` themselves. A new package starts here, not in `extras/`.
+
+- [ ] `recipe` names `Source`, `Mode` and `Kind`; `Held:` with the reason keeps it out of releases.
+- [ ] An `own` package brings its `debian/`; a `patched` one has none, Debian's source brings it.
+- [ ] Every patch is in `series`, one path under `patches/` a line. The version moves when the
+      recipe's folder, its source or a listed patch does.
+- [ ] A package it builds with that another recipe makes is in its `Build-Depends`: that orders the
+      builds.
+- [ ] The plan sees it:
+
+  ```sh
+  ./build.sh plan    # host: a line "package packages/<group>/<name> <version> new"
+  ```
+
+- [ ] It builds alone:
+
+  ```sh
+  ./build.sh package packages/<group>/<name>    # host: its debs in build/out/debs/
+  ```
+
 ## An extra
 
 A Debian package rebuilt with our patches, or an upstream release beside Debian's, in
@@ -29,9 +59,6 @@ A Debian package rebuilt with our patches, or an upstream release beside Debian'
   ./build.sh extra <name>    # host: its debs in build/out/debs/
   ```
 
-- [ ] A path it ships that another package shipped before gets `Replaces` and `Breaks` on it;
-      `./build.sh release` runs the guard that fails otherwise.
-- [ ] An image that should carry it lists it in `base/package.list` or the board's own.
 - [ ] Once Debian carries every patch, the plan writes `extra <name> retired`: delete
       `extras/<name>/`.
 

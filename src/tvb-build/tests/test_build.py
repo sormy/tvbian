@@ -27,13 +27,25 @@ CONFIG = Config(
 
 
 class DebNames(RepoTestCase):
-    def test_architecture_any_and_all(self) -> None:
+    def test_architecture_any_and_all_and_none_for_another(self) -> None:
         tools_for_all = CONTROL.replace("any\nDescription: its", "all\nDescription: its")
-        self.write("packages/media/lib/debian/control", tools_for_all)
+        x86_only = "\nPackage: lib-x86\nArchitecture: amd64 i386\nDescription: x86 only\n"
+        self.write("packages/media/lib/debian/control", tools_for_all + x86_only)
         self.assertEqual(
             build.deb_names(self.load(), "0.3-1", "arm64"),
             ["liblib-dev_0.3-1_arm64.deb", "lib-tools_0.3-1_all.deb"],
         )
+
+    def test_file_architecture(self) -> None:
+        for listed, expected in [
+            ("all", "all"),
+            ("any", "arm64"),
+            ("linux-any", "arm64"),
+            ("amd64 arm64", "arm64"),
+            ("amd64 i386", None),
+        ]:
+            with self.subTest(listed=listed):
+                self.assertEqual(build.file_architecture(listed, "arm64"), expected)
 
 
 class StampControl(unittest.TestCase):

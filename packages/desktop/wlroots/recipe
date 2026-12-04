@@ -1,0 +1,6 @@
+# Debian's own 0.18.2 with 0.18.3's DRM fixes, libliftoff's plane search given time, and output
+# layers under the composited output: a video on a plane, an AFBC one the GPU cannot sample included
+Source: wlroots
+Mode: debian
+Kind: patched
+Held: video in Falkon is not watchable yet: the desktop's GPU path is too slow on Mali-450

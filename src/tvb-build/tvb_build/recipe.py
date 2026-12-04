@@ -17,6 +17,8 @@ OWN_CONTROL = "debian/control"
 # what joins the upstream version and our revision: ours from upstream, or a shadow of Debian's,
 # below Debian's own build of that version, which replaces it once we stop publishing
 SEPARATORS = {"own": "-", "patched": "~tvb"}
+BUILD_DEPENDS = ["Build-Depends", "Build-Depends-Arch", "Build-Depends-Indep"]
+PACKAGE_NAME = re.compile(r"[a-z0-9][a-z0-9+.-]+")
 
 
 class RecipeError(Exception):
@@ -55,6 +57,13 @@ class Recipe:
     @property
     def binaries(self) -> list[Paragraph]:
         return self.control[1:]
+
+    @property
+    def build_depends(self) -> set[str]:
+        """The packages its build needs, alternatives included, without versions."""
+        text = ",".join(self.control[0].get(field, "") for field in BUILD_DEPENDS)
+        names = (PACKAGE_NAME.match(part.strip()) for part in re.split(r"[,|]", text))
+        return {name.group() for name in names if name}
 
     @property
     def compiled(self) -> bool:
@@ -109,5 +118,25 @@ def load(repo: Path, folder: Path) -> Recipe:
     return recipe
 
 
+def build_order(recipes: list[Recipe]) -> list[Recipe]:
+    """Each recipe after those making a package it builds with; otherwise in the order given."""
+    makers = {b["Package"]: r.relative for r in recipes for b in r.binaries}
+    waits = {
+        r.relative: {makers[n] for n in r.build_depends if n in makers} - {r.relative}
+        for r in recipes
+    }
+    ordered: list[Recipe] = []
+    done: set[str] = set()
+    while len(ordered) < len(recipes):
+        ready = [r for r in recipes if r.relative not in done and waits[r.relative] <= done]
+        if not ready:
+            raise RecipeError(f"a build dependency cycle among {sorted(set(waits) - done)}")
+        ordered.append(ready[0])
+        done.add(ready[0].relative)
+    return ordered
+
+
 def every(repo: Path) -> list[Recipe]:
-    return [load(repo, path.parent) for path in sorted(repo.glob(f"packages/*/*/{RECIPE}"))]
+    """Every recipe, in build order."""
+    paths = sorted(repo.glob(f"packages/*/*/{RECIPE}"))
+    return build_order([load(repo, path.parent) for path in paths])

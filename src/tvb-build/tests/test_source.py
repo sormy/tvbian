@@ -69,6 +69,8 @@ Package-List:
  libliftoff-dev deb libdevel optional arch=any
  libliftoff0 deb libs optional arch=any
  libliftoff-doc deb doc optional arch=all
+ libliftoff-x86 deb libs optional arch=amd64,i386
+ libliftoff-udeb udeb debian-installer optional arch=any
 Checksums-Sha256:
  aaaa 1 libliftoff_0.5.0.orig.tar.gz
  bbbb 2 libliftoff_0.5.0-1.dsc
@@ -99,5 +101,6 @@ class Debian(unittest.TestCase):
                 {"Package": "libliftoff-dev", "Architecture": "any"},
                 {"Package": "libliftoff0", "Architecture": "any"},
                 {"Package": "libliftoff-doc", "Architecture": "all"},
+                {"Package": "libliftoff-x86", "Architecture": "amd64 i386"},
             ],
         )

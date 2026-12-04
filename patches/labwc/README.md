@@ -3,7 +3,7 @@
 On the Mali-450 at 2256×1504, compositing a browser's page costs labwc 17 ms of a frame's GPU time,
 and the page scrolls at 29 fps. The display hardware can show that buffer on an overlay plane and
 scale it there; with `0001`, Falkon scrolls a plain page at 57 fps and a rich one at 42 fps on the
-H96 Max M2 Plus. `extras/labwc` rebuilds Debian's `labwc` with it.
+H96 Max M2 Plus. `packages/desktop/labwc` rebuilds Debian's `labwc` with it.
 
 | Patch  | Does                                                              | Upstream |
 | ------ | ----------------------------------------------------------------- | -------- |

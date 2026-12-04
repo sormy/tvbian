@@ -145,12 +145,14 @@ def dsc_sha256(record: Paragraph) -> str:
 
 
 def binaries(record: Paragraph) -> list[Paragraph]:
-    """Each binary package's name and whether it is built for every architecture or one."""
+    """Each binary deb's name and architectures, as debian/control has them; no installer udebs."""
     packages: list[Paragraph] = []
     for line in filter(None, record["Package-List"].splitlines()):
-        name, *fields = line.split()
-        all_architectures = "arch=all" in fields
-        packages.append({"Package": name, "Architecture": "all" if all_architectures else "any"})
+        name, package_type, *fields = line.split()
+        if package_type != "deb":
+            continue
+        listed = next((f.removeprefix("arch=") for f in fields if f.startswith("arch=")), "any")
+        packages.append({"Package": name, "Architecture": listed.replace(",", " ")})
     return packages
 
 
@@ -193,7 +195,8 @@ class DebianSource:
         return [f"source={dsc_sha256(self.record)}"]
 
     def control(self) -> list[Paragraph]:
-        return [{"Source": self.package}, *binaries(self.record)]
+        relations = {k: v for k, v in self.record.items() if k.startswith("Build-Depends")}
+        return [{"Source": self.package, **relations}, *binaries(self.record)]
 
     def unpack(self, into: Path) -> None:
         download = into.parent / "debian-source"

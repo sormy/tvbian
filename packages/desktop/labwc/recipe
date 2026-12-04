@@ -1,0 +1,6 @@
+# Debian's own source, a client's large buffer shown on a hardware plane instead of composited; its
+# planes stack a video under the composited output through our wlroots' underlay layers
+Source: labwc
+Mode: debian
+Kind: patched
+Held: video in Falkon is not watchable yet: the desktop's GPU path is too slow on Mali-450

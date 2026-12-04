@@ -4,7 +4,7 @@ libliftoff tries plane allocations by atomic test commits and gives up after 1 m
 on its vendor kernel needs more for one test than that, so the search ends before the overlay plane
 and every output layer is composited. `0003` takes the budget from `WLR_DRM_LIBLIFTOFF_TIMEOUT_MS`;
 16 lets labwc's planes (`patches/labwc`) through, with no misses. A search runs only when the layers
-change, so the budget costs little. `extras/wlroots` rebuilds Debian's `wlroots` with it.
+change, so the budget costs little. `packages/desktop/wlroots` rebuilds Debian's `wlroots` with it.
 
 | Patch  | Does                                                                        | Upstream                       |
 | ------ | --------------------------------------------------------------------------- | ------------------------------ |
