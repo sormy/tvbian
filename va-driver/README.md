@@ -25,8 +25,8 @@ a box of each family known here; no image installs it yet.
   (`MOZ_DISABLE_RDD_SANDBOX`), which opens `/dev/video*` alone. It ships the browsers' VA defaults
   too, each leaving VA off unless told: Firefox's decode, Chromium's decode and encode.
 - **Linking:** libmpp is linked in statically; the driver exports `__vaDriverInit_1_22` alone, so
-  the library's symbols meet no other copy in a process. `patches/mpp/` makes MPP's platform probe a
-  call, made only where `/dev/mpp_service` is.
+  the library's symbols meet no other copy in a process. `patches/mpp/` starts MPP's platform probe
+  on its first use, which the driver makes only where `/dev/mpp_service` is.
 - **Vendor string:** `TVBian VA-API driver: <backend>`.
 - **megi's driver:** I read megi's GPL-3.0 `libva-v4l2_request` to learn how VA maps onto the
   stateless controls. None of its code is used.

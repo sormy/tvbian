@@ -587,3 +587,14 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
   to `DMA_DRM` caps plays in 4.2 s without it and never ends with it; HEVC 4K too. Played in real
   time into `fakevideosink` with QoS, neither the build before the stall fix nor after shows a late
   picture: GStreamer decodes ahead of its sink, so a slow call hides in its queue.
+
+## 2026-12-04 — MPP probing on first use
+
+- MPP's `0001` rewritten so no caller changes: the SoC, platform, runtime and server services start
+  from their getters under `pthread_once`, and the HAL registries keep every HAL and match the SoC
+  at lookup. The old `0001` made `mpp_singleton_init()` the caller's, which FFmpeg's `rkmpp` codecs
+  never call. A container off Rockchip loading MPP, static or shared, logs nothing; vanilla logged
+  the SoC and platform probes. The M20: `ffmpeg9 -version` printed "can not found match soc name"
+  before, nothing from MPP after. The M2 Plus: H.264 and HEVC decode through `h264_rkmpp` and
+  `hevc_rkmpp`, 30 of 30 frames each; `vainfo` names the `rkmpp` backend; a VA decode of H.264 runs
+  all 30 frames. The driver's host check passes.

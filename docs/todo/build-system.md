@@ -66,8 +66,7 @@ kernel's interfaces and the skips it is handed; the host half keeps the boards, 
 report. Installed, it is the suite `regression.py` runs and a user's bug report.
 
 MPP: one `rkmpp` recipe, `own` (Debian has none), builds it static into `librockchip-mpp-dev`,
-build-only; `ffmpeg9` links it in. `va-driver` moves onto it once it carries `0001`, which leaves
-the platform probe to the program: FFmpeg's `rkmpp` codecs must call it first.
+build-only, with both `patches/mpp/`; `ffmpeg9` links it in, and `va-driver` moves onto it.
 
 ### The recipe
 

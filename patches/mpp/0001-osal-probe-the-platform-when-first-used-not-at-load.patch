@@ -1,0 +1,389 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Fri, 4 Dec 2026 00:00:00 +0000
+Subject: [PATCH] osal: probe the platform when first used, not at load
+
+A library linked into a program that may run on other SoCs probed the
+platform as it loaded: every process read the device tree and, off
+Rockchip, logged "can not found match soc name". Constructors started
+the SoC, platform, runtime and server services, and each HAL's
+registration matched the SoC to keep only its own.
+
+Each service now starts once, from its getter, the first time it is
+asked for; and the HAL registries keep every HAL, matching the SoC at
+lookup. Nothing changes for a caller: a process that loads MPP but
+never calls it probes nothing.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ mpp/hal/mpp_enc_hal.c    | 75 ++++++++++++++++--------------------------------
+ mpp/hal/mpp_hal.c        | 75 ++++++++++++++++--------------------------------
+ osal/driver/mpp_server.c |  9 +++---
+ osal/mpp_platform.c      |  9 +++---
+ osal/mpp_runtime.c       |  9 +++---
+ osal/mpp_soc.c           |  9 +++---
+ 6 files changed, 68 insertions(+), 118 deletions(-)
+
+diff --git a/mpp/hal/mpp_enc_hal.c b/mpp/hal/mpp_enc_hal.c
+index f5af9d5..fd0cea7 100644
+--- a/mpp/hal/mpp_enc_hal.c
++++ b/mpp/hal/mpp_enc_hal.c
+@@ -43,8 +43,9 @@ typedef struct MppEncHalImpl_t {
+     HalTaskGroup        tasks;
+ } MppEncHalImpl;
+ 
+-/* max 32 coding type and max 2 apis on each soc for each coding type hardware encoder */
+-static const MppEncHalApi *venc_apis[32][2] = {{ 0 }};
++/* every HAL built in: the SoC is matched at lookup, so loading the library probes nothing */
++static const MppEncHalApi *venc_apis[64];
++static RK_S32 venc_apis_cnt;
+ 
+ RK_U32 hal_h265e_debug = 0;
+ RK_U32 hal_h264e_debug = 0;
+@@ -53,66 +54,38 @@ RK_U32 hal_vp8e_debug = 0;
+ 
+ MPP_RET mpp_enc_hal_api_register(const MppEncHalApi *api)
+ {
+-    RockchipSocType soc_type = mpp_get_soc_type();
+-    const char *soc_name = mpp_get_soc_name();
+-    RK_S32 soc_match = 0;
+-    RK_S32 index;
+-    RK_S32 i;
+-
+-    enc_hal_dbg_api("api %s adding coding %d client %d\n",
+-                    api->name, api->coding, api->client);
+-
+-    for (i = 0; api->soc_type[i] != ROCKCHIP_SOC_BUTT; i++)
+-        if (api->soc_type[i] == soc_type) {
+-            enc_hal_dbg_api("api %s match soc %d %s success\n",
+-                            api->name, soc_type, soc_name);
+-            soc_match = 1;
+-            break;
+-        }
++    enc_hal_dbg_api("api %s adding coding %d client %d\n", api->name, api->coding, api->client);
+ 
+-    if (!soc_match) {
+-        enc_hal_dbg_api("api %s match soc %d %s failed\n",
+-                        api->name, soc_type, soc_name);
+-        return MPP_NOK;
+-    }
+-
+-    index = mpp_coding_to_index(api->coding);
+-    if (index < 0 || index >= MPP_ARRAY_ELEMS_S(venc_apis))
+-        return MPP_NOK;
+-
+-    if (NULL == venc_apis[index][0])
+-        venc_apis[index][0] = api;
+-    else if (NULL == venc_apis[index][1])
+-        venc_apis[index][1] = api;
+-    else
++    if (venc_apis_cnt >= MPP_ARRAY_ELEMS_S(venc_apis))
+         return MPP_NOK;
+ 
++    venc_apis[venc_apis_cnt++] = api;
+     return MPP_OK;
+ }
+ 
+-const MppEncHalApi *mpp_enc_hal_api_get(MppCodingType coding, MppClientType type)
++static RK_S32 soc_matches(const MppEncHalApi *api, RockchipSocType soc_type)
+ {
+-    RK_S32 index = mpp_coding_to_index(coding);
+-    const MppEncHalApi *api;
++    RK_S32 i;
+ 
+-    if (index < 0 || index >= MPP_ARRAY_ELEMS_S(venc_apis))
+-        return NULL;
++    for (i = 0; api->soc_type[i] != ROCKCHIP_SOC_BUTT; i++)
++        if (api->soc_type[i] == soc_type)
++            return 1;
+ 
+-    api = venc_apis[index][0];
+-    if (!api)
+-        return NULL;
++    return 0;
++}
+ 
+-    if (api->client == type) {
+-        enc_hal_dbg_api("found api %s for coding %d client %d\n",
+-                        api->name, coding, type);
+-        return api;
+-    }
++const MppEncHalApi *mpp_enc_hal_api_get(MppCodingType coding, MppClientType type)
++{
++    RockchipSocType soc_type = mpp_get_soc_type();
++    RK_S32 i;
+ 
+-    api = venc_apis[index][1];
+-    if (api && api->client == type) {
+-        enc_hal_dbg_api("found api %s for coding %d client %d\n",
+-                        api->name, coding, type);
+-        return api;
++    for (i = 0; i < venc_apis_cnt; i++) {
++        const MppEncHalApi *api = venc_apis[i];
++
++        if (api->coding == coding && api->client == type && soc_matches(api, soc_type)) {
++            enc_hal_dbg_api("found api %s for coding %d client %d\n", api->name, coding, type);
++            return api;
++        }
+     }
+ 
+     return NULL;
+diff --git a/mpp/hal/mpp_hal.c b/mpp/hal/mpp_hal.c
+index ed66210..11d898b 100644
+--- a/mpp/hal/mpp_hal.c
++++ b/mpp/hal/mpp_hal.c
+@@ -56,8 +56,9 @@ typedef struct MppHalImpl_t {
+     HalTaskGroup    tasks;
+ } MppHalImpl;
+ 
+-/* max 32 coding type and max 2 apis on each soc for each coding type hardware decoder */
+-static const MppHalApi *vdec_apis[32][2] = {{ 0 }};
++/* every HAL built in: the SoC is matched at lookup, so loading the library probes nothing */
++static const MppHalApi *vdec_apis[64];
++static RK_S32 vdec_apis_cnt;
+ 
+ RK_U32 hal_h265d_debug = 0;
+ RK_U32 hal_h264d_debug = 0;
+@@ -73,66 +74,38 @@ RK_U32 hal_av1d_debug = 0;
+ 
+ MPP_RET mpp_hal_api_register(const MppHalApi *api)
+ {
+-    RockchipSocType soc_type = mpp_get_soc_type();
+-    const char *soc_name = mpp_get_soc_name();
+-    RK_S32 soc_match = 0;
+-    RK_S32 index;
+-    RK_S32 i;
+-
+-    dec_hal_dbg_api("api %s adding coding %d type %d client %d\n",
+-                    api->name, api->coding, api->type, api->client);
+-
+-    for (i = 0; api->soc_type[i] != ROCKCHIP_SOC_BUTT; i++)
+-        if (api->soc_type[i] == soc_type) {
+-            dec_hal_dbg_api("api %s match soc %d %s success\n",
+-                            api->name, soc_type, soc_name);
+-            soc_match = 1;
+-            break;
+-        }
++    dec_hal_dbg_api("api %s adding coding %d client %d\n", api->name, api->coding, api->client);
+ 
+-    if (!soc_match) {
+-        dec_hal_dbg_api("api %s match soc %d %s failed\n",
+-                        api->name, soc_type, soc_name);
+-        return MPP_NOK;
+-    }
+-
+-    index = mpp_coding_to_index(api->coding);
+-    if (index < 0 || index >= MPP_ARRAY_ELEMS_S(vdec_apis))
+-        return MPP_NOK;
+-
+-    if (NULL == vdec_apis[index][0])
+-        vdec_apis[index][0] = api;
+-    else if (NULL == vdec_apis[index][1])
+-        vdec_apis[index][1] = api;
+-    else
++    if (vdec_apis_cnt >= MPP_ARRAY_ELEMS_S(vdec_apis))
+         return MPP_NOK;
+ 
++    vdec_apis[vdec_apis_cnt++] = api;
+     return MPP_OK;
+ }
+ 
+-const MppHalApi *mpp_dec_hal_api_get(MppCodingType coding, MppClientType type)
++static RK_S32 soc_matches(const MppHalApi *api, RockchipSocType soc_type)
+ {
+-    RK_S32 index = mpp_coding_to_index(coding);
+-    const MppHalApi *api;
++    RK_S32 i;
+ 
+-    if (index < 0 || index >= MPP_ARRAY_ELEMS_S(vdec_apis))
+-        return NULL;
++    for (i = 0; api->soc_type[i] != ROCKCHIP_SOC_BUTT; i++)
++        if (api->soc_type[i] == soc_type)
++            return 1;
+ 
+-    api = vdec_apis[index][0];
+-    if (!api)
+-        return NULL;
++    return 0;
++}
+ 
+-    if (api->client == type) {
+-        dec_hal_dbg_api("found api %s for coding %d client %d\n",
+-                        api->name, coding, type);
+-        return api;
+-    }
++const MppHalApi *mpp_dec_hal_api_get(MppCodingType coding, MppClientType type)
++{
++    RockchipSocType soc_type = mpp_get_soc_type();
++    RK_S32 i;
+ 
+-    api = vdec_apis[index][1];
+-    if (api && api->client == type) {
+-        dec_hal_dbg_api("found api %s for coding %d client %d\n",
+-                        api->name, coding, type);
+-        return api;
++    for (i = 0; i < vdec_apis_cnt; i++) {
++        const MppHalApi *api = vdec_apis[i];
++
++        if (api->coding == coding && api->client == type && soc_matches(api, soc_type)) {
++            dec_hal_dbg_api("found api %s for coding %d client %d\n", api->name, coding, type);
++            return api;
++        }
+     }
+ 
+     return NULL;
+diff --git a/osal/driver/mpp_server.c b/osal/driver/mpp_server.c
+index 1e49ae3..1b65e2b 100644
+--- a/osal/driver/mpp_server.c
++++ b/osal/driver/mpp_server.c
+@@ -9,6 +9,7 @@
+ #include <fcntl.h>
+ #include <errno.h>
+ #include <string.h>
++#include <pthread.h>
+ 
+ #include "mpp_env.h"
+ #include "mpp_list.h"
+@@ -54,9 +55,7 @@
+ #define get_srv_server() \
+     ({ \
+         MppDevServer *__tmp; \
+-        if (!srv_server) { \
+-            mpp_server_init(); \
+-        } \
++        pthread_once(&server_once, mpp_server_init); \
+         __tmp = srv_server; \
+         if (!__tmp || !__tmp->inited) { \
+             mpp_err("mpp server srv not init for %s at %s\n", \
+@@ -185,6 +184,8 @@ typedef struct MppDevServer_t {
+ } MppDevServer;
+ 
+ static MppDevServer *srv_server = NULL;
++/* started by its first caller, not at load: a process never calling MPP probes nothing */
++static pthread_once_t server_once = PTHREAD_ONCE_INIT;
+ static rk_u32 mpp_server_debug = 0;
+ 
+ static void batch_reset(MppDevBatTask *batch)
+@@ -938,4 +939,4 @@ rk_s32 mpp_server_wait_task(MppDev ctx, rk_s64 timeout)
+     return ret;
+ }
+ 
+-MPP_SINGLETON(MPP_SGLN_SERVER, mpp_server, mpp_server_init, mpp_server_deinit)
++MPP_SINGLETON(MPP_SGLN_SERVER, mpp_server, NULL, mpp_server_deinit)
+diff --git a/osal/mpp_platform.c b/osal/mpp_platform.c
+index a7c2c5f..33292a3 100644
+--- a/osal/mpp_platform.c
++++ b/osal/mpp_platform.c
+@@ -6,6 +6,7 @@
+ #define MODULE_TAG "mpp_platform"
+ 
+ #include <string.h>
++#include <pthread.h>
+ 
+ #include "mpp_env.h"
+ #include "mpp_mem.h"
+@@ -18,9 +19,7 @@
+ #define get_srv_platform() \
+     ({ \
+         MppPlatformService *__tmp; \
+-        if (!srv_platform) { \
+-            mpp_plat_srv_init(); \
+-        } \
++        pthread_once(&platform_once, mpp_plat_srv_init); \
+         if (srv_platform) { \
+             __tmp = srv_platform; \
+         } else { \
+@@ -41,6 +40,8 @@ typedef struct MppPlatformService_t {
+ } MppPlatformService;
+ 
+ static MppPlatformService *srv_platform = NULL;
++/* started by its first caller, not at load: a process never calling MPP probes nothing */
++static pthread_once_t platform_once = PTHREAD_ONCE_INIT;
+ 
+ static MppKernelVersion check_kernel_version(void)
+ {
+@@ -239,4 +240,4 @@ rk_u32 mpp_get_vcodec_type(void)
+     return vcodec_type;
+ }
+ 
+-MPP_SINGLETON(MPP_SGLN_PLATFORM, mpp_platform, mpp_plat_srv_init, mpp_plat_srv_deinit)
++MPP_SINGLETON(MPP_SGLN_PLATFORM, mpp_platform, NULL, mpp_plat_srv_deinit)
+diff --git a/osal/mpp_runtime.c b/osal/mpp_runtime.c
+index bca906e..c48a851 100644
+--- a/osal/mpp_runtime.c
++++ b/osal/mpp_runtime.c
+@@ -9,6 +9,7 @@
+ #include <stdio.h>
+ #include <string.h>
+ #include <unistd.h>
++#include <pthread.h>
+ 
+ #include "mpp_env.h"
+ #include "mpp_mem.h"
+@@ -32,9 +33,7 @@
+ #define get_srv_runtime() \
+     ({ \
+         MppRuntimeSrv *__tmp; \
+-        if (!srv_runtime) { \
+-            mpp_rt_srv_init(); \
+-        } \
++        pthread_once(&runtime_once, mpp_rt_srv_init); \
+         if (srv_runtime) { \
+             __tmp = srv_runtime; \
+         } else { \
+@@ -75,6 +74,8 @@ typedef struct MppRuntimeService_t {
+ } MppRuntimeSrv;
+ 
+ static MppRuntimeSrv *srv_runtime;
++/* started by its first caller, not at load: a process never calling MPP probes nothing */
++static pthread_once_t runtime_once = PTHREAD_ONCE_INIT;
+ 
+ static const char *mpp_rw_candidate_paths[] = {
+     "/data",          /* Android primary */
+@@ -294,4 +295,4 @@ const char *mpp_rt_get_rw_path(void)
+     return NULL != srv ? srv->rw_path : NULL;
+ }
+ 
+-MPP_SINGLETON(MPP_SGLN_RUNTIME, mpp_runtime, mpp_rt_srv_init, mpp_rt_srv_deinit)
++MPP_SINGLETON(MPP_SGLN_RUNTIME, mpp_runtime, NULL, mpp_rt_srv_deinit)
+diff --git a/osal/mpp_soc.c b/osal/mpp_soc.c
+index fffd1ee..911f083 100644
+--- a/osal/mpp_soc.c
++++ b/osal/mpp_soc.c
+@@ -9,6 +9,7 @@
+ #include <errno.h>
+ #include <fcntl.h>
+ #include <string.h>
++#include <pthread.h>
+ 
+ #include "mpp_env.h"
+ #include "mpp_mem.h"
+@@ -24,9 +25,7 @@
+ #define get_srv_soc() \
+     ({ \
+         MppSocSrv *__tmp; \
+-        if (!srv_soc) { \
+-            mpp_soc_srv_init(); \
+-        } \
++        pthread_once(&soc_once, mpp_soc_srv_init); \
+         if (srv_soc) { \
+             __tmp = srv_soc; \
+         } else { \
+@@ -1161,6 +1160,8 @@ typedef struct MppSocSrv_t {
+ } MppSocSrv;
+ 
+ static MppSocSrv *srv_soc = NULL;
++/* started by its first caller, not at load: a process never calling MPP probes nothing */
++static pthread_once_t soc_once = PTHREAD_ONCE_INIT;
+ 
+ static void mpp_soc_srv_init()
+ {
+@@ -1297,4 +1298,4 @@ const MppDecHwCap* mpp_get_dec_hw_info_by_client_type(MppClientType client_type)
+     return hw_info;
+ }
+ 
+-MPP_SINGLETON(MPP_SGLN_SOC, mpp_soc, mpp_soc_srv_init, mpp_soc_srv_deinit)
++MPP_SINGLETON(MPP_SGLN_SOC, mpp_soc, NULL, mpp_soc_srv_deinit)
+-- 
+2.47.0
+
