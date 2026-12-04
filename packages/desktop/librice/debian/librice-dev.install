@@ -1,0 +1,3 @@
+usr/include/rice
+usr/lib/*/librice-*.so
+usr/lib/*/pkgconfig/rice-*.pc

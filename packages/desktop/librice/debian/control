@@ -1,0 +1,31 @@
+Source: librice
+Section: libs
+Priority: optional
+Maintainer: TVBian <archive@tvbian.com>
+Build-Depends: debhelper-compat (= 13),
+               cargo,
+               rustc,
+               cargo-c,
+               ca-certificates,
+               pkg-config,
+               libssl-dev
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+Homepage: https://github.com/ystreet/librice
+
+Package: librice0
+Architecture: any
+Multi-Arch: same
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: ICE (RFC 8445) in Rust: the rice-proto and rice-io C libraries
+ Interactive Connectivity Establishment: the candidates a peer-to-peer
+ connection, such as a WebRTC call, gathers and checks.
+
+Package: librice-dev
+Section: libdevel
+Architecture: any
+Multi-Arch: same
+Depends: librice0 (= ${binary:Version}), ${misc:Depends}
+Description: ICE (RFC 8445) in Rust: headers and pkg-config files
+ Interactive Connectivity Establishment: the candidates a peer-to-peer
+ connection, such as a WebRTC call, gathers and checks.

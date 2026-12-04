@@ -11,7 +11,8 @@ from pathlib import Path
 from tvb_build import build_depends
 from tvb_build.config import Config
 from tvb_build.plan import INPUTS_FIELD
-from tvb_build.recipe import GIT, Recipe, tracked_files
+from tvb_build.recipe import Recipe
+from tvb_build.source import git
 
 # a tree staged fresh each build: its files are new, their contents are not
 CCACHE_SLOPPINESS = "include_file_mtime,include_file_ctime,time_macros"
@@ -27,13 +28,8 @@ def stamp_control(text: str, key: str) -> str:
 
 def changed_at(recipe: Recipe) -> int:
     """The last commit to its inputs: the changelog's date, and so SOURCE_DATE_EPOCH."""
-    inputs = [str(recipe.folder), str(recipe.source_tree)]
-    stamp = subprocess.run(
-        [*GIT, "-C", str(recipe.repo), "log", "-1", "--format=%ct", "--", *inputs],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
+    inputs = [str(path) for path in [recipe.folder, *recipe.upstream.history()]]
+    stamp = git("-C", str(recipe.repo), "log", "-1", "--format=%ct", "--", *inputs).strip()
     return int(stamp or 0)
 
 
@@ -48,9 +44,7 @@ def changelog(recipe: Recipe, version: str, config: Config) -> str:
 def stage(recipe: Recipe, version: str, key: str, config: Config) -> Path:
     tree = config.stage / recipe.name / "src"
     shutil.rmtree(tree.parent, ignore_errors=True)
-    for name in tracked_files(recipe.source_tree):
-        (tree / name).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(recipe.source_tree / name, tree / name)
+    recipe.upstream.unpack(tree)
     shutil.copytree(recipe.folder / "debian", tree / "debian")
     control = tree / "debian/control"
     control.write_text(stamp_control(control.read_text(), key) + "\n")

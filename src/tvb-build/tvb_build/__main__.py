@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from tvb_build import build, config, plan, recipe
+from tvb_build import build, config, plan, recipe, source
 from tvb_build.config import Config
 from tvb_build.plan import Settings
 from tvb_build.recipe import Recipe
@@ -50,7 +50,7 @@ def build_all(recipes: list[Recipe], version: str | None, current: Config) -> No
     build_settings = settings(current)
     for r in recipes:
         key = plan.inputs_key(r, build_settings)
-        build.build(r, version or f"{r.upstream_version()}-{current.revision}", key, current)
+        build.build(r, version or f"{r.upstream.version()}-{current.revision}", key, current)
 
 
 def parser() -> argparse.ArgumentParser:
@@ -80,7 +80,7 @@ def main(argv: list[str]) -> int:
         else:
             chosen = [recipe.load(repo, args.folder)] if args.folder else recipe.every(repo)
             build_all(chosen, args.version, current)
-    except (config.ConfigError, recipe.RecipeError) as error:
+    except (config.ConfigError, recipe.RecipeError, source.SourceError) as error:
         print(f"✗ {error}", file=sys.stderr)
         return 1
     return 0

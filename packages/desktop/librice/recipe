@@ -1,0 +1,7 @@
+# ICE in Rust, which Debian does not package; WebKit's WebRTC gathers its candidates with it through
+# the network process, so a call connects from inside the web process's sandbox
+Source: https://github.com/ystreet/librice.git
+Mode: git
+Matching-Pattern: refs/tags/v(0\.4\.3)
+Kind: own
+Held: video in Falkon is not watchable yet: the desktop's GPU path is too slow on Mali-450

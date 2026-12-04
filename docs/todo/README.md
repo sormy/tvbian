@@ -17,16 +17,16 @@ below.
 - [ ] **Our patches upstream before new ones**: what we carry we rebuild, keep warm and bump.
       WebKit's (`docs/todo/falkon-wpe.md`) first, its builds the dearest; then Falkon's, FFmpeg's
       request decoders and the kernels' codec patches, each as its upstream takes them.
-- [ ] **Pinned upstreams bumped by a process, not by hand**: each extra and kernel pins what it
-      builds from: a release (`ffmpeg9` 9.0.2, `librice` 0.4.3 with its SHA-256, `deqp`,
-      `whitesur`), a tool or library inside a build (cbindgen 0.29.4, MPP 1.1.0, the deqp runner,
-      the cursors commit), a kernel release or commit (`kernel/*.conf`). Wanted: one command that
-      lists each pin against its upstream's newest, and a bump that rebuilds the extra, checks its
-      patches still apply, runs its tests and the box checks it touches, before anything is
-      committed; then run on a schedule, its findings as to-dos. The extras that follow Debian
-      (`wpewebkit` from sid) are in it too: they take the suite's newest source at build time, so
-      the process notices the suite moving, rebuilds, drops what upstream now carries (`0002` at
-      WebKit 2.56) and checks the rest still apply.
+- [ ] **Pinned upstreams bumped by a process, not by hand**: each extra, recipe and kernel pins what
+      it builds from: a release (`ffmpeg9` 9.0.2, `librice` 0.4.3, `deqp`, `whitesur`), a tool or
+      library inside a build (cbindgen 0.29.4, MPP 1.1.0, the deqp runner, the cursors commit), a
+      kernel release or commit (`kernel/*.conf`). Wanted: one command that lists each pin against
+      its upstream's newest, and a bump that rebuilds the extra, checks its patches still apply,
+      runs its tests and the box checks it touches, before anything is committed; then run on a
+      schedule, its findings as to-dos. The extras that follow Debian (`wpewebkit` from sid) are in
+      it too: they take the suite's newest source at build time, so the process notices the suite
+      moving, rebuilds, drops what upstream now carries (`0002` at WebKit 2.56) and checks the rest
+      still apply.
 - [ ] **Kernel configs normalized across families**: every kernel builds one common set of generic
       options (filesystems, USB and Bluetooth devices, networking, input), each family adding only
       its SoC's; today they build from 4066 generic options (`rk35xx-next`) to 6524 (`meson64`), and

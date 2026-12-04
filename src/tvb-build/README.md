@@ -3,7 +3,7 @@
 Builds `packages/<group>/<name>/` into debs. Each is a Debian source package; its `recipe` names the
 source.
 
-Run from a repo's root, on Debian with `dpkg-dev`, `debhelper`, `git` and `gcc`:
+Run from a repo's root, as root on Debian with `dpkg-dev`, `debhelper`, `git` and `gcc`:
 
 ```sh
 python3 -m tvb_build plan
@@ -18,11 +18,16 @@ python3 -m tvb_build debs <packages/group/name> <version>
 - `debs`: the files `build` makes.
 
 A recipe is published when a deb in the index carries its input hash as `X-Tvb-Inputs`. The hash
-covers the recipe's folder, its source as git tracks it, this tool, the architecture, the settings
-`suite`, `debug` and `maintainer`, and the compiler for a package not `Architecture: all`.
+covers the recipe's folder, its source (a folder's files as git tracks them, or a commit), this
+tool, the architecture, the settings `suite`, `debug` and `maintainer`, and the compiler for a
+package not `Architecture: all`.
 
-A recipe builds our own code (`Kind: own`) from a folder in the repo (`Mode: path`), without patches
-(`series`); its version is its Makefile's `VERSION`, or its CMakeLists' `project(… VERSION …)`.
+A recipe builds a package Debian lacks (`Kind: own`), without patches (`series`), from either:
+
+- a folder in the repo, `Mode: path`: its version is its Makefile's `VERSION`, or its CMakeLists'
+  `project(… VERSION …)`;
+- a git repository, `Mode: git`: the newest ref its `Matching-Pattern` matches, whose one group is
+  the version. A build refuses a ref that moves while it fetches.
 
 ## Settings
 

@@ -10,7 +10,8 @@ from pathlib import Path
 from typing import Literal
 
 from tvb_build import deb822
-from tvb_build.recipe import RECIPE, Recipe, tracked_files
+from tvb_build.recipe import RECIPE, Recipe
+from tvb_build.source import digest, tracked_files
 
 INPUTS_FIELD = "X-Tvb-Inputs"
 # the key length every deb in the published index carries, whatever built it
@@ -44,21 +45,15 @@ class Decision:
     state: Literal["new", "published"]
 
 
-def digest(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def inputs_key(recipe: Recipe, settings: Settings) -> str:
     """The recipe's fields, not its comments or order; every file's content."""
-    lines = [" ".join(f"{k}={v}" for k, v in sorted(recipe.source.items()))]
+    lines = [" ".join(f"{k}={v}" for k, v in sorted(recipe.fields.items()))]
     lines += [
         f"package/{f} {digest(recipe.folder / f)}"
         for f in tracked_files(recipe.folder)
         if f != Path(RECIPE)
     ]
-    lines += [
-        f"source/{f} {digest(recipe.source_tree / f)}" for f in tracked_files(recipe.source_tree)
-    ]
+    lines += recipe.upstream.inputs()
     lines += [f"tool/{f.name} {digest(f)}" for f in sorted(TOOL.glob("*.py"))]
     lines += [f"suite={settings.suite}", f"architecture={settings.architecture}"]
     lines += [f"debug={settings.debug}", f"maintainer={settings.maintainer}"]
@@ -87,7 +82,7 @@ def decide(recipe: Recipe, key: str, published: list[Published]) -> Decision:
     matching = [p for p in mine if p.inputs == key]
     if matching:
         return Decision(matching[-1].version, "published")
-    upstream = recipe.upstream_version()
+    upstream = recipe.upstream.version()
     revision = re.compile(re.escape(upstream) + r"-(\d+)")
     revisions = [int(m.group(1)) for p in mine if (m := revision.fullmatch(p.version))]
     return Decision(f"{upstream}-{max(revisions, default=0) + 1}", "new")

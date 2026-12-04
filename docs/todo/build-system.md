@@ -212,7 +212,7 @@ Each checked by a payload diff against today's build; its scripts go with it.
 0. ✅ `src/tvb-build` builds `packages/` in the release beside the scripts: `plan`, `build`, `debs`;
    `Mode: path`, `Kind: own`, no series. `packages/media/rkhdrvivid` its first package.
    `packages/desktop/qtwpewebkit` next, held: a CMake version, and `Build-Depends` from our built
-   debs before Debian's.
+   debs before Debian's. `packages/desktop/librice`, held: `Mode: git`, its commit in the key.
 
 1. Files: firmware, `base`, keyring, session.
 2. U-Boot, then boards.

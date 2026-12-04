@@ -1,0 +1,37 @@
+#!/usr/bin/make -f
+include /usr/share/dpkg/architecture.mk
+include /usr/share/dpkg/buildopts.mk
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+export CARGO_HOME = $(CURDIR)/debian/cargo
+
+CRATES = rice-proto rice-io
+# the first to read Rust 2024's #[unsafe(no_mangle)]: cargo-c's own 0.27 writes empty headers
+CBINDGEN_VERSION = 0.29.4
+CBINDGEN = $(CARGO_HOME)/bin/cbindgen
+DESTDIR = $(CURDIR)/debian/tmp
+HEADERS = $(DESTDIR)/usr/include/rice
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	cargo install -q cbindgen --version $(CBINDGEN_VERSION) --locked
+
+override_dh_auto_install: $(addprefix install-,$(CRATES))
+
+# cbindgen's declarations under cargo-c's version macros, which WebKit checks
+install-%:
+	cargo cinstall --locked --release -j$(or $(DEB_BUILD_OPTION_PARALLEL),1) -p $* \
+	  --library-type=cdylib --prefix=/usr --libdir=/usr/lib/$(DEB_HOST_MULTIARCH) --destdir=$(DESTDIR)
+	$(CBINDGEN) --quiet --config $*/cbindgen.toml --crate $* --output debian/$*.h
+	awk -v macros="$$(grep -E '^#define RICE_[A-Z]+_(MAJOR|MINOR|PATCH) ' $(HEADERS)/$*.h)" \
+	  '{ print } /^#define LIBRICE_[A-Z_]+_H$$/ { print ""; print macros }' \
+	  debian/$*.h >$(HEADERS)/$*.h
+	grep -q '^#define RICE_' $(HEADERS)/$*.h && grep -q 'rice_' $(HEADERS)/$*.h
+
+# upstream's CI runs its tests
+override_dh_auto_test:
+
+# no ABI tracked yet: a program built against it needs its version or newer
+override_dh_makeshlibs:
+	dh_makeshlibs -V
