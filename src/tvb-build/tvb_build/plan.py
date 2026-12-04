@@ -54,6 +54,7 @@ def inputs_key(recipe: Recipe, settings: Settings) -> str:
         if f != Path(RECIPE)
     ]
     lines += recipe.upstream.inputs()
+    lines += [f"patch/{p.relative_to(recipe.repo)} {digest(p)}" for p in recipe.patches]
     lines += [f"tool/{f.name} {digest(f)}" for f in sorted(TOOL.glob("*.py"))]
     lines += [f"suite={settings.suite}", f"architecture={settings.architecture}"]
     lines += [f"debug={settings.debug}", f"maintainer={settings.maintainer}"]
@@ -82,10 +83,9 @@ def decide(recipe: Recipe, key: str, published: list[Published]) -> Decision:
     matching = [p for p in mine if p.inputs == key]
     if matching:
         return Decision(matching[-1].version, "published")
-    upstream = recipe.upstream.version()
-    revision = re.compile(re.escape(upstream) + r"-(\d+)")
+    revision = re.compile(re.escape(recipe.version("")) + r"(\d+)")
     revisions = [int(m.group(1)) for p in mine if (m := revision.fullmatch(p.version))]
-    return Decision(f"{upstream}-{max(revisions, default=0) + 1}", "new")
+    return Decision(recipe.version(str(max(revisions, default=0) + 1)), "new")
 
 
 def fetch(recipe: Recipe, version: str, published: list[Published], apt: str, debs: Path) -> None:

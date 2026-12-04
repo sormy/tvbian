@@ -5,7 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tvb_build.source import GitSource, SourceError
+from tvb_build import deb822
+from tvb_build.source import GitSource, SourceError, binaries, dsc_sha256, newest_record
 
 
 class Git(unittest.TestCase):
@@ -60,3 +61,43 @@ class Git(unittest.TestCase):
         self.git("tag", "-f", "v0.9", "v0.10^{commit}")
         with self.assertRaises(SourceError):
             source.unpack(self.root / "stage/src")
+
+
+SHOWSRC = """Package: libliftoff
+Version: 0.5.0-1
+Package-List:
+ libliftoff-dev deb libdevel optional arch=any
+ libliftoff0 deb libs optional arch=any
+ libliftoff-doc deb doc optional arch=all
+Checksums-Sha256:
+ aaaa 1 libliftoff_0.5.0.orig.tar.gz
+ bbbb 2 libliftoff_0.5.0-1.dsc
+
+Package: libliftoff
+Version: 0.5.0-1+deb13u1
+Package-List:
+ libliftoff0 deb libs optional arch=any
+Checksums-Sha256:
+ cccc 3 libliftoff_0.5.0-1+deb13u1.dsc
+"""
+
+
+class Debian(unittest.TestCase):
+    def test_newest_record_by_debian_order(self) -> None:
+        record = newest_record(SHOWSRC)
+        self.assertEqual(record and record["Version"], "0.5.0-1+deb13u1")
+
+    def test_no_record(self) -> None:
+        self.assertIsNone(newest_record(""))
+
+    def test_dsc_sha256_and_binaries(self) -> None:
+        record = deb822.parse(SHOWSRC)[0]
+        self.assertEqual(dsc_sha256(record), "bbbb")
+        self.assertEqual(
+            binaries(record),
+            [
+                {"Package": "libliftoff-dev", "Architecture": "any"},
+                {"Package": "libliftoff0", "Architecture": "any"},
+                {"Package": "libliftoff-doc", "Architecture": "all"},
+            ],
+        )

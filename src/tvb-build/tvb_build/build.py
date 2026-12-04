@@ -11,9 +11,11 @@ from pathlib import Path
 from tvb_build import build_depends
 from tvb_build.config import Config
 from tvb_build.plan import INPUTS_FIELD
-from tvb_build.recipe import Recipe
+from tvb_build.recipe import Recipe, RecipeError
 from tvb_build.source import git
 
+# the only source format whose debian/patches/series dpkg-source applies
+QUILT = "3.0 (quilt)"
 # a tree staged fresh each build: its files are new, their contents are not
 CCACHE_SLOPPINESS = "include_file_mtime,include_file_ctime,time_macros"
 
@@ -28,7 +30,7 @@ def stamp_control(text: str, key: str) -> str:
 
 def changed_at(recipe: Recipe) -> int:
     """The last commit to its inputs: the changelog's date, and so SOURCE_DATE_EPOCH."""
-    inputs = [str(path) for path in [recipe.folder, *recipe.upstream.history()]]
+    inputs = [str(path) for path in [recipe.folder, *recipe.upstream.history(), *recipe.patches]]
     stamp = git("-C", str(recipe.repo), "log", "-1", "--format=%ct", "--", *inputs).strip()
     return int(stamp or 0)
 
@@ -41,14 +43,35 @@ def changelog(recipe: Recipe, version: str, config: Config) -> str:
     )
 
 
+def add_patches(tree: Path, patches: list[Path]) -> None:
+    """After any the source carries: dpkg-source applies them before the build."""
+    folder = tree / "debian/patches"
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder / "series").open("a") as series:
+        for patch in patches:
+            shutil.copy2(patch, folder / patch.name)
+            series.write(patch.name + "\n")
+
+
 def stage(recipe: Recipe, version: str, key: str, config: Config) -> Path:
+    """The source, its debian/ (ours, or Debian's for a shadow) and the patches, stamped."""
     tree = config.stage / recipe.name / "src"
     shutil.rmtree(tree.parent, ignore_errors=True)
     recipe.upstream.unpack(tree)
-    shutil.copytree(recipe.folder / "debian", tree / "debian")
+    own = recipe.folder / "debian"
+    if own.is_dir():
+        shutil.copytree(own, tree / "debian")
+    if recipe.patches:
+        source_format = tree / "debian/source/format"
+        found = source_format.read_text().strip() if source_format.is_file() else "1.0"
+        if found != QUILT:
+            raise RecipeError(f"{recipe.relative}: patches need source format {QUILT}, not {found}")
+        add_patches(tree, recipe.patches)
     control = tree / "debian/control"
     control.write_text(stamp_control(control.read_text(), key) + "\n")
-    (tree / "debian/changelog").write_text(changelog(recipe, version, config))
+    log = tree / "debian/changelog"
+    earlier = "\n" + log.read_text() if log.is_file() else ""
+    log.write_text(changelog(recipe, version, config) + earlier)
     return tree
 
 

@@ -13,6 +13,11 @@ def published(package: str, version: str, inputs: str, source: str = "lib") -> p
 
 
 class InputsKey(RepoTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("patches/lib/0001-a.patch", "a")
+        self.write("packages/media/lib/series", "lib/0001-a.patch\n")
+
     def test_recipe_comments_and_field_order_move_nothing(self) -> None:
         before = self.key()
         self.write("packages/media/lib/recipe", "# ours\nKind: own\nMode: path\nSource: src/lib\n")
@@ -23,6 +28,7 @@ class InputsKey(RepoTestCase):
             ("src/lib/lib.c", "int lib2;\n"),
             ("packages/media/lib/debian/rules", "%:\n\tdh $@\n"),
             ("packages/media/lib/recipe", RECIPE + "Held: not yet\n"),
+            ("patches/lib/0001-a.patch", "b"),
         ]:
             with self.subTest(name=name):
                 before = self.key()

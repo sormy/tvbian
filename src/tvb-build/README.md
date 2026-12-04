@@ -14,20 +14,34 @@ python3 -m tvb_build debs <packages/group/name> <version>
 - `plan`: a line a recipe, `package <dir> <version> new|published`, or `held: <why>`. A published
   recipe's debs are fetched into `debs`.
 - `build`: installs `Build-Depends`, preferring the debs in `debs` over Debian's, then runs
-  `dpkg-buildpackage -b`, debs into `debs`. Without a version: `<upstream>-<revision>`.
+  `dpkg-buildpackage -b`, debs into `debs`. Without a version: the `revision` setting's.
 - `debs`: the files `build` makes.
 
 A recipe is published when a deb in the index carries its input hash as `X-Tvb-Inputs`. The hash
-covers the recipe's folder, its source (a folder's files as git tracks them, or a commit), this
-tool, the architecture, the settings `suite`, `debug` and `maintainer`, and the compiler for a
-package not `Architecture: all`.
+covers the recipe's folder, its source (a folder's files as git tracks them, a commit, or a `.dsc`),
+its patches, this tool, the architecture, the settings `suite`, `debug` and `maintainer`, and the
+compiler for a package not `Architecture: all`.
 
-A recipe builds a package Debian lacks (`Kind: own`), without patches (`series`), from either:
+A recipe's `Kind` says what it builds and how its version reads:
 
-- a folder in the repo, `Mode: path`: its version is its Makefile's `VERSION`, or its CMakeLists'
-  `project(… VERSION …)`;
-- a git repository, `Mode: git`: the newest ref its `Matching-Pattern` matches, whose one group is
-  the version. A build refuses a ref that moves while it fetches.
+| `Kind`    | Builds                                 | Version             |
+| --------- | -------------------------------------- | ------------------- |
+| `own`     | a package Debian lacks, with `debian/` | `<upstream>-<N>`    |
+| `patched` | Debian's source package, its `debian/` | `<Debian's>~tvb<N>` |
+
+A `patched` package shadows Debian's: its `~` sorts it below Debian's own build of the same version,
+which replaces it once we stop publishing it.
+
+A recipe's `Source` is where its source comes from, by `Mode`:
+
+- `path`: a folder in the repo; its version is its Makefile's `VERSION`, or its CMakeLists'
+  `project(… VERSION …)`.
+- `git`: a repository's newest ref its `Matching-Pattern` matches, whose one group is the version. A
+  build refuses a ref that moves while it fetches.
+- `debian`: the newest source package of that name in the build's suite.
+
+A `series` beside the recipe lists patches, one path under the repo's `patches/` a line, applied
+after any the source carries. They need source format `3.0 (quilt)`; a build refuses any other.
 
 ## Settings
 
@@ -38,7 +52,7 @@ boolean is `true`/`false` or `1`/`0`.
 | ------------- | ------------------------------------------------------- |
 | `suite`       | the Debian codename in the changelog and the input hash |
 | `debug`       | part of the input hash                                  |
-| `revision`    | the Debian revision of a build given no version         |
+| `revision`    | our revision of a build given no version                |
 | `cpus`        | parallel jobs; `all`: every core                        |
 | `cache`       | builds through ccache                                   |
 | `ccache_dir`  | its cache, unless `CCACHE_DIR` is set                   |

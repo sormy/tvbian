@@ -50,7 +50,7 @@ def build_all(recipes: list[Recipe], version: str | None, current: Config) -> No
     build_settings = settings(current)
     for r in recipes:
         key = plan.inputs_key(r, build_settings)
-        build.build(r, version or f"{r.upstream.version()}-{current.revision}", key, current)
+        build.build(r, version or r.version(current.revision), key, current)
 
 
 def parser() -> argparse.ArgumentParser:

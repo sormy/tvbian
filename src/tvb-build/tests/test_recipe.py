@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 from tests.repo_fixture import RECIPE, RepoTestCase
 from tvb_build import recipe, source
 
@@ -11,7 +13,9 @@ class Load(RepoTestCase):
             ("recipe", RECIPE + "Matching-Pattern: v(1)\n"),
             ("recipe", RECIPE.replace("path", "git") + "Matching-Pattern: v(1)\\.(2)\n"),
             ("recipe", RECIPE.replace("own", "patched")),
-            ("series", "a.patch\n"),
+            ("recipe", RECIPE.replace("path", "debian")),
+            ("recipe", "Source: lib\nMode: debian\nKind: patched\n"),
+            ("series", "lib/missing.patch\n"),
             ("recipe", RECIPE + "\n" + RECIPE),
         ]:
             with self.subTest(text=text):
@@ -35,3 +39,18 @@ class CMakeVersion(RepoTestCase):
         (self.root / "src/lib/Makefile").unlink()
         self.write("src/lib/CMakeLists.txt", "project(lib VERSION 1.2.3 LANGUAGES C)\n")
         self.assertEqual(self.load().upstream.version(), "1.2.3")
+
+
+class Versions(RepoTestCase):
+    def test_by_kind(self) -> None:
+        own = self.load()
+        patched = replace(own, fields={**own.fields, "Kind": "patched"})
+        self.assertEqual(own.version("2"), "0.3-2")
+        self.assertEqual(patched.version("2"), "0.3~tvb2")
+
+
+class Patches(RepoTestCase):
+    def test_series_names_paths_under_patches(self) -> None:
+        self.write("patches/lib/0001-a.patch", "a")
+        self.write("packages/media/lib/series", "lib/0001-a.patch\n")
+        self.assertEqual(self.load().patches, [self.root / "patches/lib/0001-a.patch"])

@@ -8,6 +8,7 @@ from unittest import mock
 from tests.repo_fixture import CONTROL, RepoTestCase
 from tvb_build import build
 from tvb_build.config import Config
+from tvb_build.recipe import RecipeError
 
 CONFIG = Config(
     suite="trixie",
@@ -43,6 +44,26 @@ class StampControl(unittest.TestCase):
 
 
 class Stage(RepoTestCase):
+    def test_patches_appended_and_changelog_entry_prepended(self) -> None:
+        self.write("patches/lib/0001-a.patch", "a")
+        self.write("packages/media/lib/series", "lib/0001-a.patch\n")
+        self.write("packages/media/lib/debian/patches/series", "debian.patch\n")
+        self.write("packages/media/lib/debian/source/format", "3.0 (quilt)\n")
+        self.write("packages/media/lib/debian/changelog", "lib (0.3-0) trixie; urgency=medium\n")
+        tree = build.stage(self.load(), "0.3-1", "aaaa", replace(CONFIG, stage=self.root / "stage"))
+        series = (tree / "debian/patches/series").read_text()
+        self.assertEqual(series, "debian.patch\n0001-a.patch\n")
+        self.assertTrue((tree / "debian/patches/0001-a.patch").is_file())
+        changelog = (tree / "debian/changelog").read_text()
+        self.assertTrue(changelog.startswith("lib (0.3-1) trixie"))
+        self.assertTrue(changelog.endswith("\nlib (0.3-0) trixie; urgency=medium\n"))
+
+    def test_patches_refused_where_dpkg_source_would_ignore_them(self) -> None:
+        self.write("patches/lib/0001-a.patch", "a")
+        self.write("packages/media/lib/series", "lib/0001-a.patch\n")
+        with self.assertRaises(RecipeError):
+            build.stage(self.load(), "0.3-1", "aaaa", replace(CONFIG, stage=self.root / "stage"))
+
     def test_source_debian_and_changelog(self) -> None:
         self.write("src/lib/.gitignore", "build/\n")
         self.write("src/lib/build/lib.o", "object")

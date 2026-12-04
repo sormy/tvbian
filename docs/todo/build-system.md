@@ -19,6 +19,9 @@ a tiny distro on one GitHub account's free runners. It aims to be:
 - [ ] No shell but `debian/rules` and maintainer scripts.
 - [ ] Falkon in `packages/desktop`: `extras/build-with.sh` then stops skipping a `packages/` recipe
       its `BUILD_WITH` names.
+- [ ] A shadow's source pinned at 1001 before the first is published, so it replaces a Debian copy
+      already installed.
+- [ ] A release builds the commit or `.dsc` its plan resolved, not one the build resolves again.
 - [ ] `release/repo.sh` publishes `tvb-va-driver` and a session once unheld: today it copies no
       `va-driver` or `session` debs into the repo.
 
@@ -216,7 +219,7 @@ Each checked by a payload diff against today's build; its scripts go with it.
 
 1. Files: firmware, `base`, keyring, session.
 2. U-Boot, then boards.
-3. Shadows, `libliftoff` first.
+3. Shadows, `libliftoff` first: `Mode: debian`, `Kind: patched`, a series; held.
 4. Our extras and `src/`.
 5. Modules, then kernels.
 6. Release: snapshot, carry, no step down, rehearsal, publish.

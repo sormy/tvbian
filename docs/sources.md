@@ -94,6 +94,18 @@ upstream as it is. Once every patch applies in reverse to Debian's newest source
 (`extras/carried.sh`), the plan builds nothing for the extra and says so: "retired … delete
 `extras/<package>/`"; Debian's version then reaches boxes as it is.
 
+## Recipes
+
+A package in `packages/`, built by `src/tvb-build`, versions by its recipe's `Kind`:
+
+| Kind      | Names    | Version             |
+| --------- | -------- | ------------------- |
+| `own`     | our own  | `<upstream>-<n>`    |
+| `patched` | Debian's | `<Debian's>~tvb<n>` |
+
+A `patched` package sorts below Debian's own build of the same version, which replaces it once we
+stop publishing it.
+
 ## When a floating source breaks
 
 A floating source whose new release breaks our patches fails that week's build, and nothing

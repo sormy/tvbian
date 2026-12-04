@@ -1,0 +1,14 @@
+libliftoff/0001-Build-error-fix-for-Werror-sign-conversion.patch
+libliftoff/0002-bench-Add-options-for-composition-and-debug-logs.patch
+libliftoff/0003-Best-possible-score-with-more-planes-than-layers.patch
+libliftoff/0004-Break-ASAP-if-best-possible-score-is-hit.patch
+libliftoff/0005-test-Disable-alloc-deadline-on-tests.patch
+libliftoff/0006-plane-fix-memory-leaks-on-failure-paths-in-plane-creation.patch
+libliftoff/0007-alloc-fix-memory-leaks-in-liftoff_output_apply-on-early-returns.patch
+libliftoff/0008-device-fix-memory-leak-on-plane-creation-failure.patch
+libliftoff/0009-Ignore-composition-layer-for-needs_composition.patch
+libliftoff/0010-alloc-optimise-calculate_best_possible_score.patch
+libliftoff/0011-alloc-Speed-up-is_layer_allocated.patch
+libliftoff/0012-readme-drop-CI-badge.patch
+libliftoff/0013-Document-why-HOTSPOT_-X-Y-properties-can-t-be-discarded.patch
+libliftoff/0014-alloc-planes-with-a-mutable-zpos-stack-as-their-layers.patch

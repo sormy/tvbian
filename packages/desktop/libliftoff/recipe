@@ -1,0 +1,6 @@
+# Debian's own 0.5.0 with upstream's fixes since, its allocation faster on few planes, and layers
+# stacked on planes whose zpos the driver lets change
+Source: libliftoff
+Mode: debian
+Kind: patched
+Held: video in Falkon is not watchable yet: the desktop's GPU path is too slow on Mali-450

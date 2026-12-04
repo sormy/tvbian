@@ -1,4 +1,4 @@
-"""Where a recipe's source comes from: a folder in the repo, or an upstream git repository."""
+"""Where a recipe's source comes from: a folder in the repo, an upstream git repository, Debian."""
 
 from __future__ import annotations
 
@@ -10,6 +10,9 @@ from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 
+from tvb_build import deb822, debversion
+from tvb_build.deb822 import Paragraph
+
 # the repo is mounted into the build container owned by another user
 GIT = ["git", "-c", "safe.directory=*"]
 # where a folder states its version; the first found wins
@@ -19,6 +22,7 @@ VERSIONS = [
 ]
 # ls-remote's line for the commit an annotated tag names
 PEELED = "^{}"
+DEBIAN_SOURCES = Path("/etc/apt/sources.list.d/debian.sources")
 
 
 class SourceError(Exception):
@@ -89,10 +93,6 @@ def remote_refs(url: str) -> dict[str, str]:
     }
 
 
-def version_order(version: str) -> list[int]:
-    return [int(number) for number in re.findall(r"\d+", version)]
-
-
 @dataclass(frozen=True)
 class GitSource:
     """An upstream's ref, the newest whose name the pattern matches; its group is the version."""
@@ -110,7 +110,7 @@ class GitSource:
         ]
         if not matching:
             raise SourceError(f"{self.url}: no ref matches {self.pattern}")
-        return max(matching, key=lambda ref: version_order(ref.version))
+        return max(matching, key=lambda ref: debversion.sort_key(ref.version))
 
     def version(self) -> str:
         return self.ref.version
@@ -133,4 +133,81 @@ class GitSource:
         return []
 
 
-Source = PathSource | GitSource
+def newest_record(showsrc: str) -> Paragraph | None:
+    records = deb822.parse(showsrc)
+    return max(records, key=lambda r: debversion.sort_key(r["Version"])) if records else None
+
+
+def dsc_sha256(record: Paragraph) -> str:
+    return next(
+        line.split()[0] for line in record["Checksums-Sha256"].splitlines() if line.endswith(".dsc")
+    )
+
+
+def binaries(record: Paragraph) -> list[Paragraph]:
+    """Each binary package's name and whether it is built for every architecture or one."""
+    packages: list[Paragraph] = []
+    for line in filter(None, record["Package-List"].splitlines()):
+        name, *fields = line.split()
+        all_architectures = "arch=all" in fields
+        packages.append({"Package": name, "Architecture": "all" if all_architectures else "any"})
+    return packages
+
+
+def with_debian_sources() -> None:
+    """Debian's source packages listed beside its binaries."""
+    text = DEBIAN_SOURCES.read_text()
+    if "deb-src" in text:
+        return
+    listed = text.replace("Types: deb\n", "Types: deb deb-src\n")
+    if listed == text:
+        raise SourceError(f"{DEBIAN_SOURCES}: no 'Types: deb' to add deb-src to")
+    DEBIAN_SOURCES.write_text(listed)
+    subprocess.run(["apt-get", "-qq", "update"], check=True)
+
+
+@dataclass(frozen=True)
+class DebianSource:
+    """Debian's newest source package of this name in the build's suite."""
+
+    package: str
+
+    @cached_property
+    def record(self) -> Paragraph:
+        with_debian_sources()
+        listed = subprocess.run(
+            ["apt-cache", "showsrc", "--only-source", self.package],
+            capture_output=True,
+            text=True,
+            check=False,
+        ).stdout
+        record = newest_record(listed)
+        if record is None:
+            raise SourceError(f"{self.package}: no such source in Debian")
+        return record
+
+    def version(self) -> str:
+        return self.record["Version"]
+
+    def inputs(self) -> list[str]:
+        return [f"source={dsc_sha256(self.record)}"]
+
+    def control(self) -> list[Paragraph]:
+        return [{"Source": self.package}, *binaries(self.record)]
+
+    def unpack(self, into: Path) -> None:
+        download = into.parent / "debian-source"
+        download.mkdir(parents=True)
+        subprocess.run(
+            ["apt-get", "source", "-qq", "--only-source", f"{self.package}={self.version()}"],
+            cwd=download,
+            check=True,
+        )
+        (unpacked,) = [path for path in download.iterdir() if path.is_dir()]
+        unpacked.rename(into)
+
+    def history(self) -> list[Path]:
+        return []
+
+
+Source = PathSource | GitSource | DebianSource
