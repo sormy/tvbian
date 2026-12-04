@@ -1,0 +1,4 @@
+# Debian's own source, with upstream's fixes it does not carry yet
+Source: mesa
+Mode: debian
+Kind: shadow

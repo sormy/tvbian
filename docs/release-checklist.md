@@ -13,11 +13,11 @@ ships and never rebuilds.
 ## A recipe
 
 A package in `packages/<group>/<name>/`, built by `src/tvb-build`: our own code or an upstream's
-(`Kind: own`), or Debian's source with our patches (`Kind: patched`). The plan and CI find every
+(`Kind: own`), or Debian's source with our patches (`Kind: shadow`). The plan and CI find every
 `packages/*/*/recipe` themselves. A new package starts here, not in `extras/`.
 
 - [ ] `recipe` names `Source`, `Mode` and `Kind`; `Held:` with the reason keeps it out of releases.
-- [ ] An `own` package brings its `debian/`; a `patched` one has none, Debian's source brings it.
+- [ ] An `own` package brings its `debian/`; the others have none, Debian's source brings it.
 - [ ] Every patch is in `series`, one path under `patches/` a line. The version moves when the
       recipe's folder, its source or a listed patch does.
 - [ ] A package it builds with that another recipe makes is in its `Build-Depends`: that orders the

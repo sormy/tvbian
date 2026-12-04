@@ -13,15 +13,17 @@ a tiny distro on one GitHub account's free runners. It aims to be:
 - [ ] Every package a Debian source package under `packages/{group}/{name}/`.
 - [ ] Our code in `src/{name}`, each buildable alone; patches stay in `patches/<upstream>/`.
 - [ ] A package rebuilds when its own inputs change, not when only Debian or the build image moved.
-- [ ] A shadow wins while published, Debian once we stop.
+- [ ] A shadow wins over Debian's same version while published; Debian's next upload once we stop.
 - [ ] A failing package is carried; everything else still builds.
 - [ ] Every release rehearses the upgrade from the last one.
 - [ ] No shell but `debian/rules` and maintainer scripts.
 - [ ] Falkon in `packages/desktop`: `extras/build-with.sh` then stops skipping a `packages/` recipe
       its `BUILD_WITH` names.
-- [ ] A shadow's source pinned at 1001 before the first is published, so it replaces a Debian copy
-      already installed.
+- [ ] The test boxes off what was removed from the `apt` repo by hand: `gst-plugins-bad1.0` onto
+      Debian's, `whitesur-theme` removed.
 - [ ] A release builds the commit or `.dsc` its plan resolved, not one the build resolves again.
+- [ ] A shadow whose patches Debian's version carries, every one applying in reverse, fails the
+      plan: "retired: Debian's <version> carries its patches; delete the recipe"
 - [ ] `release/repo.sh` publishes `tvb-va-driver` and a session once unheld: today it copies no
       `va-driver` or `session` debs into the repo.
 
@@ -91,7 +93,7 @@ From `watch`: `Source`, `Mode` (`git`, `http`), `Matching-Pattern`, `Component`,
 | `Sha256`  | a tarball's                                    |
 | `Suite`   | a `debian` source's suite                      |
 | `Subdirs` | paths of a git source, fetched blob-less       |
-| `Kind`    | `own`, `backport`, `patched`                   |
+| `Kind`    | `own`, `backport`, `shadow`                    |
 | `Kernels` | kernels a module builds for                    |
 | `Extends` | a recipe this one inherits, as `-next` kernels |
 | `Held`    | why it stays out of releases                   |
@@ -130,29 +132,26 @@ point release. A `Commit` without a version in its source is `0~git<date>.<short
 | ---------- | ---------------------------- | ----------------- | ------------------ |
 | `own`      | upstream                     | upstream's `-N`   | recipe deleted     |
 | `backport` | a pinned version             | that, `~tvbN`     | when Debian has it |
-| `patched`  | Debian's newest, our patches | Debian's, `~tvbN` | recipe deleted     |
+| `shadow`   | Debian's newest, our patches | Debian's, `+tvbN` | recipe deleted     |
 
-- A shadow sorts below Debian's build of the same version: once we stop publishing, Debian's
-  replaces it.
-- A shadow's source is pinned at 1001 (`Package: src:<name>`): ours wins over Debian's newer and
-  replaces an installed Debian one. Our own packages stay at 990.
-- A retired shadow leaves the pin and the repo in the same run.
+- A shadow sorts above Debian's build of the same version: apt only upgrades, so a box with Debian's
+  copy installed takes ours, and none ever steps down. No pin: ours stay at 990.
+- Debian's next upload outranks a shadow until the next release rebuilds on it.
+- A retired shadow leaves the repo; boxes keep it until Debian's next upload.
 - A backport retires when Debian's suite has its version and its patches apply in reverse; retired
   earlier, Debian's version is pinned at 1001 until the suite passes ours.
 
-❓ `src:` in apt preferences: check with `apt-cache policy` on a box.
-
 ### The weekly release
 
-| Debian                       | Breaks                      | Guard                    |
-| ---------------------------- | --------------------------- | ------------------------ |
-| uploads a shadow's newer     | ours replaced, unpatched    | 1001 pin                 |
-| moves past our patches       | the release, for everyone   | carry                    |
-| updates mid-run              | builds see two Debians      | one snapshot             |
-| numbers a version below ours | every box downgrades        | no step down             |
-| drops a package we need      | `full-upgrade` removes ours | rehearsal                |
-| releases a new stable        | boxes drift                 | a codename, not `stable` |
-| moves sid under a backport   | an unasked major            | backports pinned         |
+| Debian                       | Breaks                      | Guard                     |
+| ---------------------------- | --------------------------- | ------------------------- |
+| uploads a newer one we patch | ours replaced, unpatched    | the next release rebuilds |
+| moves past our patches       | the release, for everyone   | carry                     |
+| updates mid-run              | builds see two Debians      | one snapshot              |
+| numbers a version below ours | every box downgrades        | no step down              |
+| drops a package we need      | `full-upgrade` removes ours | rehearsal                 |
+| releases a new stable        | boxes drift                 | a codename, not `stable`  |
+| moves sid under a backport   | an unasked major            | backports pinned          |
 
 - **Carry**: a package that fails publishes its last debs again; the notes list it, and a GitHub
   issue stays open until it builds. Never published, it stays out.
@@ -219,8 +218,9 @@ Each checked by a payload diff against today's build; its scripts go with it.
 
 1. Files: firmware, `base`, keyring, session.
 2. U-Boot, then boards.
-3. Shadows, `libliftoff` first: `Mode: debian`, `Kind: patched`, a series; held. Then `wlroots` and
-   `labwc`: recipes in their `Build-Depends` order. Then `gstreamer`.
+3. Debian's sources, `libliftoff` first: `Mode: debian`, `Kind: shadow`, a series; held. Then
+   `wlroots` and `labwc`: recipes in their `Build-Depends` order. Then `gstreamer`, and `mesa`: its
+   `debian/control.in` stamped too.
 4. Our extras and `src/`.
 5. Modules, then kernels.
 6. Release: snapshot, carry, no step down, rehearsal, publish.

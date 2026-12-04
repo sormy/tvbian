@@ -27,7 +27,7 @@ One suggested setup, light enough for a Mali-450:
 | Font            | Inter                                                                          | close to the macOS system font                              |
 | Login           | `greetd` with a graphical greeter                                              | Wayland-native                                              |
 | Audio           | PipeWire                                                                       | Debian's default                                            |
-| 3D              | our Mesa (`extras/mesa`)                                                       | Debian's is a third of Panfrost's speed                     |
+| 3D              | our Mesa (`packages/display/mesa`)                                             | Debian's is a third of Panfrost's speed                     |
 | Video in apps   | our VA-API driver (`tvb-va-driver`)                                            | browsers and players decode in hardware                     |
 | Browser, player | Falkon, mpv, with VA-API on                                                    | Falkon draws on every GPU; Firefox and Chromium need GLES 3 |
 | Apps            | foot, pcmanfm, featherpad, lximage-qt, qpdfview, xarchiver, galculator, lxtask | light; Qt ones share Falkon's Qt                            |
@@ -62,7 +62,7 @@ The GPU and decoder of each SoC:
       `hwdec-current`), not assumed.
 - [ ] **Encode in hardware** where the SoC has an encoder: `ffmpeg -c:v h264_v4l2m2m` or the MPP
       encoder from a webcam, measured.
-- [ ] **Our Mesa and VA-API driver are published** in the repo, so `apt` picks ours over Debian's.
+- [ ] **Our VA-API driver is published** in the repo, so `apt` picks ours over Debian's.
 - [ ] **Falkon on WPE as the desk's `falkon`** (`falkon-wpe.md`): Debian's, on Qt WebEngine, draws
       on Lima yet decodes video on the CPU.
 - [ ] **Hardware video in WebKit on `rk35xx`**: its sandbox hides `/dev/mpp_service` and the device

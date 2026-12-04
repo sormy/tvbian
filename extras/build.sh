@@ -71,12 +71,8 @@ add_patches() {
   done
 }
 
-# into the template too where the package regenerates its control from one, as mesa does
 stamp_inputs() {
-  local f
-  for f in debian/control debian/control.in; do
-    [ ! -f "$f" ] || sed -i "/^Package: $PACKAGE\$/a XB-X-Tvb-Inputs: $INPUTS" "$f"
-  done
+  sed -i "/^Package: $PACKAGE\$/a XB-X-Tvb-Inputs: $INPUTS" debian/control
   grep -q "^XB-X-Tvb-Inputs: " debian/control ||
     { echo "✗ $PACKAGE: no such package in $SOURCE" >&2; exit 1; }
 }

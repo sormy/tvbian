@@ -98,13 +98,13 @@ upstream as it is. Once every patch applies in reverse to Debian's newest source
 
 A package in `packages/`, built by `src/tvb-build`, versions by its recipe's `Kind`:
 
-| Kind      | Names    | Version             |
-| --------- | -------- | ------------------- |
-| `own`     | our own  | `<upstream>-<n>`    |
-| `patched` | Debian's | `<Debian's>~tvb<n>` |
+| Kind     | Names    | Version             |
+| -------- | -------- | ------------------- |
+| `own`    | our own  | `<upstream>-<n>`    |
+| `shadow` | Debian's | `<Debian's>+tvb<n>` |
 
-A `patched` package sorts below Debian's own build of the same version, which replaces it once we
-stop publishing it.
+A `shadow` sorts above Debian's own build of the same version, as apt only upgrades; Debian's next
+upload outranks it until our next release rebuilds on it.
 
 ## When a floating source breaks
 

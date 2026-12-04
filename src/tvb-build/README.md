@@ -26,13 +26,13 @@ compiler for a package not `Architecture: all`.
 
 A recipe's `Kind` says what it builds and how its version reads:
 
-| `Kind`    | Builds                                 | Version             |
-| --------- | -------------------------------------- | ------------------- |
-| `own`     | a package Debian lacks, with `debian/` | `<upstream>-<N>`    |
-| `patched` | Debian's source package, its `debian/` | `<Debian's>~tvb<N>` |
+| `Kind`   | Builds                                 | Version             |
+| -------- | -------------------------------------- | ------------------- |
+| `own`    | a package Debian lacks, with `debian/` | `<upstream>-<N>`    |
+| `shadow` | Debian's source package, its `debian/` | `<Debian's>+tvb<N>` |
 
-A `patched` package shadows Debian's: its `~` sorts it below Debian's own build of the same version,
-which replaces it once we stop publishing it.
+A `shadow`'s `+` sorts it above Debian's own build of the same version: apt only upgrades, so a box
+with Debian's copy installed takes ours, and none ever steps down.
 
 A recipe's `Source` is where its source comes from, by `Mode`:
 
@@ -43,7 +43,8 @@ A recipe's `Source` is where its source comes from, by `Mode`:
 - `debian`: the newest source package of that name in the build's suite.
 
 A `series` beside the recipe lists patches, one path under the repo's `patches/` a line, applied
-after any the source carries. They need source format `3.0 (quilt)`; a build refuses any other.
+after any the source carries; a `#` starts a comment. They need source format `3.0 (quilt)`; a build
+refuses any other.
 
 ## Settings
 

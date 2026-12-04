@@ -43,9 +43,6 @@ below.
       reached a box that upgraded). Wanted: `tvb-bootloader <disk>`, writing the installed
       `u-boot.bin` with the family's layout, the one `image/build.sh` uses, run by hand and by
       `tvb-install` on its target; upgrades stay sector-free.
-- [ ] **Our Mesa in the published repo**: `extras/mesa` is unreleased, so a box installing Mesa gets
-      Debian's, a third of Panfrost's on-screen speed at 2256×1504. Ours outranks Debian's by
-      version once published.
 
 - [ ] **To consider: `board.dts` that includes the factory tree, in place of `board.patch`** (and
       `uboot.dts` for `uboot.patch`): `#include "factory_board_translated.dts"`, then the board's

@@ -2,5 +2,5 @@
 # with the WPE WebKit path it speeds up
 Source: gstreamer1.0
 Mode: debian
-Kind: patched
+Kind: shadow
 Held: video in Falkon is not watchable yet: the desktop's GPU path is too slow on Mali-450

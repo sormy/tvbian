@@ -16,6 +16,8 @@ from tvb_build.source import git
 
 # the only source format whose debian/patches/series dpkg-source applies
 QUILT = "3.0 (quilt)"
+# the template too, where a package regenerates its control from one at build time
+CONTROLS = ["debian/control", "debian/control.in"]
 # a tree staged fresh each build: its files are new, their contents are not
 CCACHE_SLOPPINESS = "include_file_mtime,include_file_ctime,time_macros"
 
@@ -54,7 +56,7 @@ def add_patches(tree: Path, patches: list[Path]) -> None:
 
 
 def stage(recipe: Recipe, version: str, key: str, config: Config) -> Path:
-    """The source, its debian/ (ours, or Debian's for a shadow) and the patches, stamped."""
+    """The source, its debian/ (ours, or Debian's) and the patches, stamped."""
     tree = config.stage / recipe.name / "src"
     shutil.rmtree(tree.parent, ignore_errors=True)
     recipe.upstream.unpack(tree)
@@ -67,8 +69,9 @@ def stage(recipe: Recipe, version: str, key: str, config: Config) -> Path:
         if found != QUILT:
             raise RecipeError(f"{recipe.relative}: patches need source format {QUILT}, not {found}")
         add_patches(tree, recipe.patches)
-    control = tree / "debian/control"
-    control.write_text(stamp_control(control.read_text(), key) + "\n")
+    for control in (tree / name for name in CONTROLS):
+        if control.is_file():
+            control.write_text(stamp_control(control.read_text(), key) + "\n")
     log = tree / "debian/changelog"
     earlier = "\n" + log.read_text() if log.is_file() else ""
     log.write_text(changelog(recipe, version, config) + earlier)

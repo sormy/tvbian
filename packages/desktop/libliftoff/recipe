@@ -2,5 +2,5 @@
 # stacked on planes whose zpos the driver lets change
 Source: libliftoff
 Mode: debian
-Kind: patched
+Kind: shadow
 Held: video in Falkon is not watchable yet: the desktop's GPU path is too slow on Mali-450

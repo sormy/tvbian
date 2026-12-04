@@ -76,6 +76,12 @@ class Stage(RepoTestCase):
         with self.assertRaises(RecipeError):
             build.stage(self.load(), "0.3-1", "aaaa", replace(CONFIG, stage=self.root / "stage"))
 
+    def test_a_control_template_stamped_too(self) -> None:
+        self.write("packages/media/lib/debian/control.in", CONTROL)
+        tree = build.stage(self.load(), "0.3-1", "aaaa", replace(CONFIG, stage=self.root / "stage"))
+        template = (tree / "debian/control.in").read_text()
+        self.assertEqual(template.count("XB-X-Tvb-Inputs: aaaa"), 2)
+
     def test_source_debian_and_changelog(self) -> None:
         self.write("src/lib/.gitignore", "build/\n")
         self.write("src/lib/build/lib.o", "object")
@@ -84,6 +90,7 @@ class Stage(RepoTestCase):
         self.assertTrue((tree / "lib.c").is_file())
         self.assertFalse((tree / "build").exists())
         self.assertIn("XB-X-Tvb-Inputs: aaaa", (tree / "debian/control").read_text())
+        self.assertFalse((tree / "debian/control.in").exists())
         changelog = (tree / "debian/changelog").read_text()
         self.assertTrue(changelog.startswith("lib (0.3-1) trixie; urgency=medium\n"))
         self.assertIn(" -- Us <us@example.org>  ", changelog)

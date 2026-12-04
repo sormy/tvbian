@@ -1,0 +1,5 @@
+mesa/0001-panfrost-panvk-spread-hierarchy-mask-bits-out-when-max_levels-8.patch
+mesa/0002-treewide-Make-exported-DRM-FDs-read-write.patch
+# out until the desktop's video path is done: the experiment that takes a decoder's frame to a plane
+# mesa/0003-gbm-report-YUV-formats-a-driver-can-import.patch
+# mesa/0004-lima-import-AFBC-dma-bufs-for-a-display-plane.patch

@@ -2,7 +2,8 @@
 
 Debian trixie ships `25.0.7-2+deb13u1`. Each patch applies to it with `git am`; each but `0003` and
 `0004` is an upstream commit backported, so the shadow ends when Debian ships the release that
-carries it.
+carries it. `0003` and `0004` serve the desktop's video path, not finished: they stay here, out of
+the build.
 
 | Patch  | Fixes                                                 | Upstream                 |
 | ------ | ----------------------------------------------------- | ------------------------ |

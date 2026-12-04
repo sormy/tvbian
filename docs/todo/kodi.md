@@ -91,7 +91,7 @@ Each phase ends in something that runs; the next starts from it.
 `UPSTREAM`, `TAG` or `TAGS`, `VERSION`, `AFTER`, and `extras/<name>/debian/`, through `version.sh`,
 `carried.sh`, `build.sh`, `inputs.sh` and `plan.sh`.
 
-- [ ] The scripts, with a Debian extra's path left as it is: mesa's inputs hash unchanged.
+- [ ] The scripts, with a Debian extra's path left as it is: its inputs hash unchanged.
 - [ ] `tests/` for both kinds.
 - [ ] `docs/sources.md` and `docs/build.md`; the `extras/` row of the tree table in `AGENTS.md`.
 

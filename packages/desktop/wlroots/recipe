@@ -2,5 +2,5 @@
 # layers under the composited output: a video on a plane, an AFBC one the GPU cannot sample included
 Source: wlroots
 Mode: debian
-Kind: patched
+Kind: shadow
 Held: video in Falkon is not watchable yet: the desktop's GPU path is too slow on Mali-450

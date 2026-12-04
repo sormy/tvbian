@@ -12,9 +12,9 @@ class Load(RepoTestCase):
             ("recipe", RECIPE.replace("path", "git")),
             ("recipe", RECIPE + "Matching-Pattern: v(1)\n"),
             ("recipe", RECIPE.replace("path", "git") + "Matching-Pattern: v(1)\\.(2)\n"),
-            ("recipe", RECIPE.replace("own", "patched")),
+            ("recipe", RECIPE.replace("own", "shadow")),
             ("recipe", RECIPE.replace("path", "debian")),
-            ("recipe", "Source: lib\nMode: debian\nKind: patched\n"),
+            ("recipe", "Source: lib\nMode: debian\nKind: shadow\n"),
             ("series", "lib/missing.patch\n"),
             ("recipe", RECIPE + "\n" + RECIPE),
         ]:
@@ -44,15 +44,22 @@ class CMakeVersion(RepoTestCase):
 class Versions(RepoTestCase):
     def test_by_kind(self) -> None:
         own = self.load()
-        patched = replace(own, fields={**own.fields, "Kind": "patched"})
+        shadow = replace(own, fields={**own.fields, "Kind": "shadow"})
         self.assertEqual(own.version("2"), "0.3-2")
-        self.assertEqual(patched.version("2"), "0.3~tvb2")
+        self.assertEqual(shadow.version("2"), "0.3+tvb2")
 
 
 class Patches(RepoTestCase):
     def test_series_names_paths_under_patches(self) -> None:
         self.write("patches/lib/0001-a.patch", "a")
         self.write("packages/media/lib/series", "lib/0001-a.patch\n")
+        self.assertEqual(self.load().patches, [self.root / "patches/lib/0001-a.patch"])
+
+    def test_comments_and_blank_lines_skipped(self) -> None:
+        self.write("patches/lib/0001-a.patch", "a")
+        self.write("patches/lib/0002-b.patch", "b")
+        series = "# kept out: an experiment\n# lib/0002-b.patch\n\nlib/0001-a.patch  # the fix\n"
+        self.write("packages/media/lib/series", series)
         self.assertEqual(self.load().patches, [self.root / "patches/lib/0001-a.patch"])
 
 

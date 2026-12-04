@@ -14,9 +14,9 @@ from tvb_build.source import DebianSource, GitSource, PathSource, Source
 RECIPE = "recipe"
 SERIES = "series"
 OWN_CONTROL = "debian/control"
-# what joins the upstream version and our revision: ours from upstream, or a shadow of Debian's,
-# below Debian's own build of that version, which replaces it once we stop publishing
-SEPARATORS = {"own": "-", "patched": "~tvb"}
+# what joins the upstream version and our revision; a shadow's sorts above Debian's own build of
+# that version, as apt only upgrades
+SEPARATORS = {"own": "-", "shadow": "+tvb"}
 BUILD_DEPENDS = ["Build-Depends", "Build-Depends-Arch", "Build-Depends-Indep"]
 PACKAGE_NAME = re.compile(r"[a-z0-9][a-z0-9+.-]+")
 
@@ -71,10 +71,11 @@ class Recipe:
 
     @property
     def patches(self) -> list[Path]:
-        """The series' patches, each a path under the repo's patches/."""
+        """The series' patches, each a path under the repo's patches/; a # starts a comment."""
         series = self.folder / SERIES
-        names = series.read_text().split() if series.is_file() else []
-        return [self.repo / "patches" / name for name in names]
+        lines = series.read_text().splitlines() if series.is_file() else []
+        names = (line.partition("#")[0].strip() for line in lines)
+        return [self.repo / "patches" / name for name in names if name]
 
     def version(self, revision: str) -> str:
         return f"{self.upstream.version()}{SEPARATORS[self.fields['Kind']]}{revision}"
@@ -107,10 +108,10 @@ def load(repo: Path, folder: Path) -> Recipe:
     kind = fields.get("Kind")
     if kind not in SEPARATORS:
         raise RecipeError(f"{relative}: Kind {kind!r} unsupported")
-    if (kind == "patched") != (fields.get("Mode") == "debian"):
-        raise RecipeError(f"{relative}: Kind patched, and only it, takes Mode debian")
+    if (kind == "shadow") != (fields.get("Mode") == "debian"):
+        raise RecipeError(f"{relative}: Kind shadow, and only it, takes Mode debian")
     if (kind == "own") != (folder / OWN_CONTROL).is_file():
-        raise RecipeError(f"{relative}: Kind own brings its debian/, patched takes Debian's")
+        raise RecipeError(f"{relative}: Kind own brings its debian/, a shadow takes Debian's")
     recipe = Recipe(folder, repo, fields, upstream(repo, relative, fields))
     for patch in recipe.patches:
         if not patch.is_file():
