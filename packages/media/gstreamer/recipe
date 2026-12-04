@@ -1,0 +1,6 @@
+# Debian's own source, its plugin registry not rescanned each time a device is used: out of releases
+# with the WPE WebKit path it speeds up
+Source: gstreamer1.0
+Mode: debian
+Kind: patched
+Held: video in Falkon is not watchable yet: the desktop's GPU path is too slow on Mali-450

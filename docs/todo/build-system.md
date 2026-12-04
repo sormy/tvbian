@@ -220,7 +220,7 @@ Each checked by a payload diff against today's build; its scripts go with it.
 1. Files: firmware, `base`, keyring, session.
 2. U-Boot, then boards.
 3. Shadows, `libliftoff` first: `Mode: debian`, `Kind: patched`, a series; held. Then `wlroots` and
-   `labwc`: recipes in their `Build-Depends` order.
+   `labwc`: recipes in their `Build-Depends` order. Then `gstreamer`.
 4. Our extras and `src/`.
 5. Modules, then kernels.
 6. Release: snapshot, carry, no step down, rehearsal, publish.

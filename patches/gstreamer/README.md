@@ -6,7 +6,7 @@ Plugins that probe hardware (`va` on `/dev/dri/renderD*`, `v4l2codecs` on `/dev/
 updates a node's times as the device is used, so any program opening the GPU makes `va` stale: the
 next process to start GStreamer rescans it and rewrites the whole registry, about 0.5 s of every WPE
 WebKit and Falkon start on the M2 Plus. `0001` hashes a device node by its device number, which
-names the device. `extras/gstreamer` rebuilds Debian's `gstreamer1.0` with it.
+names the device. `packages/media/gstreamer` rebuilds Debian's `gstreamer1.0` with it.
 
 | Patch  | Fixes                                                 | Upstream |
 | ------ | ----------------------------------------------------- | -------- |
