@@ -1,0 +1,78 @@
+from __future__ import annotations
+
+import unittest
+from dataclasses import replace
+from pathlib import Path
+from unittest import mock
+
+from tests.repo_fixture import CONTROL, RepoTestCase
+from tvb_build import build
+from tvb_build.config import Config
+
+CONFIG = Config(
+    suite="trixie",
+    debug=False,
+    revision="0~local",
+    cpus=2,
+    cache=True,
+    ccache_dir=Path("/work/ccache"),
+    ccache_size="5G",
+    stage=Path("/build"),
+    debs=Path("/out/debs"),
+    index=Path("/out/release/Packages.published"),
+    apt_url="https://example.org/apt",
+    maintainer="Us <us@example.org>",
+)
+
+
+class DebNames(RepoTestCase):
+    def test_architecture_any_and_all(self) -> None:
+        tools_for_all = CONTROL.replace("any\nDescription: its", "all\nDescription: its")
+        self.write("packages/media/lib/debian/control", tools_for_all)
+        self.assertEqual(
+            build.deb_names(self.load(), "0.3-1", "arm64"),
+            ["liblib-dev_0.3-1_arm64.deb", "lib-tools_0.3-1_all.deb"],
+        )
+
+
+class StampControl(unittest.TestCase):
+    def test_every_binary_carries_the_key(self) -> None:
+        stamped = build.stamp_control(CONTROL, "aaaa")
+        self.assertEqual(stamped.count("XB-X-Tvb-Inputs: aaaa"), 2)
+        self.assertNotIn("Source: lib\nXB-", stamped)
+
+
+class Stage(RepoTestCase):
+    def test_source_debian_and_changelog(self) -> None:
+        self.write("src/lib/.gitignore", "build/\n")
+        self.write("src/lib/build/lib.o", "object")
+        tree = build.stage(self.load(), "0.3-1", "aaaa", replace(CONFIG, stage=self.root / "stage"))
+        self.assertEqual(tree, self.root / "stage/lib/src")
+        self.assertTrue((tree / "lib.c").is_file())
+        self.assertFalse((tree / "build").exists())
+        self.assertIn("XB-X-Tvb-Inputs: aaaa", (tree / "debian/control").read_text())
+        changelog = (tree / "debian/changelog").read_text()
+        self.assertTrue(changelog.startswith("lib (0.3-1) trixie; urgency=medium\n"))
+        self.assertIn(" -- Us <us@example.org>  ", changelog)
+
+
+class Environment(unittest.TestCase):
+    def test_cases(self) -> None:
+        cases: list[tuple[str, Config, dict[str, str], str | None]] = [
+            ("cache", CONFIG, {}, "/work/ccache"),
+            ("a mounted cache wins", CONFIG, {"CCACHE_DIR": "/ccache"}, "/ccache"),
+            ("no cache", replace(CONFIG, cache=False), {}, None),
+            (
+                "no cache, CCACHE_DIR passed through",
+                replace(CONFIG, cache=False),
+                {"CCACHE_DIR": "/c"},
+                "/c",
+            ),
+        ]
+        for name, config, environ, ccache_dir in cases:
+            only = {"PATH": "/usr/bin", **environ}
+            with self.subTest(name), mock.patch.dict("os.environ", only, clear=True):
+                env = build.environment(config)
+                self.assertEqual(env["DEB_BUILD_OPTIONS"], "noautodbgsym parallel=2")
+                self.assertEqual(env.get("CCACHE_DIR"), ccache_dir)
+                self.assertEqual(env["PATH"].startswith("/usr/lib/ccache:"), config.cache)

@@ -41,7 +41,8 @@ our boxes. A board's key names its model (`h96max-m20`), never its SoC.
 | `package/`          | the steps building `tvb-<board>`, `tvb-firmware-<chip>`, `tvb-base` and `tvb-archive-keyring`  |
 | `extras/<package>/` | a Debian package we shadow until Debian ships the fix, or an upstream one beside Debian's      |
 | `va-driver/`        | our VA-API driver: its source, every backend in one build, the step building `tvb-va-driver`   |
-| `src/<library>/`    | a userspace library of our own: its source, its tests, the step building them                  |
+| `src/<library>/`    | a userspace library of our own: its source, its tests, its own build and install               |
+| `packages/<group>/` | a package in the new layout: its recipe and `debian/`, built from `src/` or upstream           |
 | `session/<name>/`   | a session: Debian's programs as its depends, our defaults for them, `tvb-<name>`               |
 | `image/`            | the image step, its package list, and the image's own state: locale, root's first SSH login    |
 | `release/`          | the release plan, the signed `apt` repo, and the upload to GitHub                              |
@@ -121,7 +122,8 @@ another, so nothing rots when one is rewritten.
 | `docs/<chip>/worklog.md`                 | a Wi-Fi/BT chip's driver, on every board that carries it             |
 | `tools/dtcx/README.md`                   | a blob decompiled as its vendor wrote it: named constants, decimal   |
 | `tools/amlcmd/README.md`                 | the Amlogic burning-mode client we wrote, and its worklog            |
-| `src/rkhdrvivid/README.md`               | the RK3528's HDR curves, ported from the stock library and checked   |
+| `src/tvb-build/README.md`                | `packages/` built into debs; the release plan's `package` lines      |
+| `src/rkhdrvivid/README.md`               | Rockchip's HDR Vivid curves, ported from the stock library, checked  |
 | `tools/validate/README.md`               | a running box against the bring-up criteria, one script a component  |
 | `patches/dtc/README.md`                  | the patched `dtc` that round-trips a vendor blob with `&label`s      |
 | `patches/u-boot/README.md`               | U-Boot's pylibfdt build off Linux; the MAC from vendor storage       |
@@ -317,6 +319,12 @@ any other tree is a carried patch. `docs/sources.md` lists each source and why.
 **A `kernel/*.conf` lists every patch and fragment it applies, one path a line**: no loops, globs,
 `$(…)` or `${…}`. A `-next` conf sources its base for the rest. Where a patch comes from is its
 directory's README, never its path.
+
+**A `src/<name>` project stands alone, code and docs**: it builds, tests and installs from a
+checkout of its own folder, with only the dependencies its build declares, and its README reads
+complete there. Nothing in it names a path outside it: no `../`, no `build.sh`, no other tree or
+doc, not even in a comment. What makes it a package lives in `packages/`; a tool that works on the
+repo takes the repo as its input.
 
 **All code is clean, readable and maintainable**, read top to bottom by a human. Settings first,
 named: paths, versions, URLs, limits. One step a line, each stage a named function; logic that needs

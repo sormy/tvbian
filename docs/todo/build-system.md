@@ -1,0 +1,219 @@
+# One build system for every package
+
+One tool, `tvb-build` (`src/tvb-build`), in Python, builds every package from one recipe format, for
+a tiny distro on one GitHub account's free runners. It aims to be:
+
+- **Useful**: a box gets working hardware, not a showcase.
+- **Not breaking others**: close to Debian; we shadow only what we must, and pin only what we
+  shadow.
+- **Reliable**: a box upgrades from any earlier release, whether Debian is ahead of us or behind.
+- **Scalable to the box zoo**: a new board is data, a new package a recipe; neither rebuilds the
+  rest.
+
+- [ ] Every package a Debian source package under `packages/{group}/{name}/`.
+- [ ] Our code in `src/{name}`, each buildable alone; patches stay in `patches/<upstream>/`.
+- [ ] A package rebuilds when its own inputs change, not when only Debian or the build image moved.
+- [ ] A shadow wins while published, Debian once we stop.
+- [ ] A failing package is carried; everything else still builds.
+- [ ] Every release rehearses the upgrade from the last one.
+- [ ] No shell but `debian/rules` and maintainer scripts.
+- [ ] `release/repo.sh` publishes `tvb-va-driver` and a session once unheld: today it copies no
+      `va-driver` or `session` debs into the repo.
+
+## Appendix: the design
+
+### Layout
+
+```
+src/{name}/                  our code
+patches/<upstream>/          patches to upstream code, README with upstream status
+packages/tvb-build.toml      the tool's settings, each overridden by TVB_BUILD_<KEY>
+packages/{group}/{name}/
+  recipe                     the source, and what debian/ has no field for
+  series, debug.series       patches applied, paths under patches/
+  debian/                    control, rules, <pkg>.install, .postinst, .service, …
+  files/                     installed, not built
+```
+
+- A program is ours (`src/`, changed by commit) or upstream's (patched), never both.
+- One patch serves every recipe on its upstream.
+- Groups are for people; the tool ignores them: `kernel`, `boot`, `board`, `wireless`, `media`
+  (players, FFmpeg, the libraries and codecs under them), `display`, `desktop`, `base`, `misc`.
+
+### `src/{name}`
+
+Builds and tests from a sparse checkout of its prefix alone: its own Make, Meson or CMake, deps by
+`pkg-config`, no packaging.
+
+| Today            | Moves to          | Loses                                |
+| ---------------- | ----------------- | ------------------------------------ |
+| `va-driver/`     | `src/va-driver`   | `deb/`, its own MPP and FFmpeg       |
+| `tools/amlcmd`   | `src/amlcmd`      | `build.sh`, for a Makefile           |
+| `tools/dtcx`     | `src/dtcx`        |                                      |
+| `qtwpewebkit/`   | `src/qtwpewebkit` | README paths outside it              |
+| `tools/validate` | `src/board-test`  | its host half, to `tools/regression` |
+
+`tvb-board-test` comes last, after a refactor splits the suite: what runs on the box reads only the
+kernel's interfaces and the skips it is handed; the host half keeps the boards, the history and the
+report. Installed, it is the suite `regression.py` runs and a user's bug report.
+
+MPP: one `rkmpp` recipe, `own` (Debian has none), builds it static with both our patches into
+`librockchip-mpp-dev`, build-only. `va-driver` and `ffmpeg9` link it with its symbols hidden: no
+runtime package, and inert on a box without `/dev/mpp_service`.
+
+### The recipe
+
+deb822 with `debian/watch` v5 fields for the source. A further source is a paragraph named by
+`Component`.
+
+```
+Source: https://github.com/u-boot/u-boot.git
+Mode: git
+Matching-Pattern: refs/tags/v(2026\.10)
+Kind: own
+
+Component: tf-a
+Source: https://github.com/ARM-software/arm-trusted-firmware.git
+Mode: git
+Matching-Pattern: refs/tags/v(2\.14)
+```
+
+From `watch`: `Source`, `Mode` (`git`, `http`), `Matching-Pattern`, `Component`, `Git-Mode`.
+
+| Ours      | Holds                                          |
+| --------- | ---------------------------------------------- |
+| `Mode`    | also `debian` and `path`                       |
+| `Commit`  | a pinned commit, instead of a pattern          |
+| `Sha256`  | a tarball's                                    |
+| `Suite`   | a `debian` source's suite                      |
+| `Subdirs` | paths of a git source, fetched blob-less       |
+| `Kind`    | `own`, `backport`, `patched`                   |
+| `Kernels` | kernels a module builds for                    |
+| `Extends` | a recipe this one inherits, as `-next` kernels |
+| `Held`    | why it stays out of releases                   |
+| `Ccache`  | `own`: a separate cache                        |
+
+The pattern's group is the version, the newest match wins: one version pins, a wildcard floats.
+
+| Today                | `Matching-Pattern`                        |
+| -------------------- | ----------------------------------------- |
+| `TAG=v2026.10`       | `refs/tags/v(2026\.10)`                   |
+| `BRANCH=develop-6.1` | `heads/develop-6.1`                       |
+| `BRANCH=develop-*`   | `heads/develop-(\d+\.\d+)`                |
+| `FOLLOW=stable`      | `refs/tags/v(\d+\.\d+\.\d+)`              |
+| `FOLLOW=longterm`    | `refs/tags/v(6\.18\.\d+)`, bumped by hand |
+| `COMMIT=<sha>`       | `Commit: <sha>`                           |
+| a tarball            | `ffmpeg-(9\.0\.2)\.tar\.xz`, `Sha256`     |
+
+A pattern over branches is ours; `watch` takes one branch. `stable` takes a kernel at its first
+point release. A `Commit` without a version in its source is `0~git<date>.<short>`.
+
+### The package
+
+- `debian/rules` is `dh $@`; a builder is an override, `tvb-build kmod`, Python in the build image.
+- `debian/<pkg>.install` places `files/`; renames by `dh-exec`, modes from git.
+- `debian/changelog` is generated, never committed; `noautodbgsym` for every build: no `-dbgsym`
+  packages in our repo.
+- A per-kernel package has `debian/control.in` with `@KERNEL@`.
+- A shadow has no `debian/`; Debian's source brings it.
+- `Build-Depends` is the dependency graph between recipes.
+- `series` lines take `component:` and `dir:` prefixes; the tool copies the patches into
+  `debian/patches/`. `tvb-build patch <recipe>` gives the patched tree.
+
+### Versions and shadows
+
+| Kind       | Built from                   | Version           | Retires            |
+| ---------- | ---------------------------- | ----------------- | ------------------ |
+| `own`      | upstream                     | upstream's `-N`   | recipe deleted     |
+| `backport` | a pinned version             | that, `~tvbN`     | when Debian has it |
+| `patched`  | Debian's newest, our patches | Debian's, `~tvbN` | recipe deleted     |
+
+- A shadow sorts below Debian's build of the same version: once we stop publishing, Debian's
+  replaces it.
+- A shadow's source is pinned at 1001 (`Package: src:<name>`): ours wins over Debian's newer and
+  replaces an installed Debian one. Our own packages stay at 990.
+- A retired shadow leaves the pin and the repo in the same run.
+- A backport retires when Debian's suite has its version and its patches apply in reverse; retired
+  earlier, Debian's version is pinned at 1001 until the suite passes ours.
+
+❓ `src:` in apt preferences: check with `apt-cache policy` on a box.
+
+### The weekly release
+
+| Debian                       | Breaks                      | Guard                    |
+| ---------------------------- | --------------------------- | ------------------------ |
+| uploads a shadow's newer     | ours replaced, unpatched    | 1001 pin                 |
+| moves past our patches       | the release, for everyone   | carry                    |
+| updates mid-run              | builds see two Debians      | one snapshot             |
+| numbers a version below ours | every box downgrades        | no step down             |
+| drops a package we need      | `full-upgrade` removes ours | rehearsal                |
+| releases a new stable        | boxes drift                 | a codename, not `stable` |
+| moves sid under a backport   | an unasked major            | backports pinned         |
+
+- **Carry**: a package that fails publishes its last debs again; the notes list it, and a GitHub
+  issue stays open until it builds. Never published, it stays out.
+- **Build everything that can**: a failure blocks only what builds on it. Every deb and ccache entry
+  built is kept, the run failed or not, so a retry rebuilds only what failed; on CI the cache save
+  is a step that always runs.
+- **One snapshot**: every Debian input at `snapshot.debian.org/archive/debian/<plan start>/`.
+- **No step down**: a version below the published one is refused and carried.
+- **Rehearsal**, before signing: last release's packages in a `debian:<codename>` container, then
+  `apt-get -s upgrade` and `full-upgrade` to this one. Anything removed or ours held stops the run.
+
+A failure in the guard, the rehearsal or signing publishes nothing.
+
+### Inputs and caches
+
+A package rebuilds only when its key changes. The key hashes:
+
+- the recipe folder, comments and field order ignored;
+- each patch its series names;
+- the source by content: a commit, a tarball's or a `.dsc`'s SHA-256;
+- the builder's code;
+- each build dependency's key, ours only;
+- the compiler's upstream version, for a compiled package;
+- the architecture, and the settings `suite`, `debug` and `maintainer`.
+
+Not in it, for now: the snapshot, the build image, Debian's `-dev` packages; `dpkg-shlibdeps`
+already states the library versions a deb needs. A key matching a published deb reuses it.
+
+The build sees only its inputs, offline after the fetch; `tvb-build verify` builds twice to find an
+undeclared one.
+
+ccache, for what does rebuild:
+
+- One fixed path a recipe, `<stage>/<name>/src`, and `CCACHE_BASEDIR=<stage>`: a version bump keeps
+  every path.
+- Sloppiness `include_file_mtime,include_file_ctime,time_macros`: trees are unpacked fresh.
+- `/usr/lib/ccache` first in `PATH`, `CC=gcc`, `CXX=g++`.
+- `Ccache: own` for WebKit and Mesa, so they do not evict the kernels.
+- Hits per build from its own `stats_log`.
+- Sizes by profile: `local` large, `remote` within CI's quota.
+
+### Commands
+
+- `tvb-build plan`: each package new, reused or carried, and the input that moved.
+- `tvb-build why <recipe>`: what made it rebuild.
+- `tvb-build check`: pins against upstream's newest, patches against upstream, backports against
+  Debian.
+- `tvb-build patch`, `tvb-build verify`.
+- Every build's files diffed against the last.
+
+### Outside `tvb-build`
+
+- Host tools: `./build.sh tool`.
+- Board trees and loaders: `./build.sh boards`, committed.
+
+### Steps
+
+Each checked by a payload diff against today's build; its scripts go with it.
+
+0. ✅ `src/tvb-build` builds `packages/` in the release beside the scripts: `plan`, `build`, `debs`;
+   `Mode: path`, `Kind: own`, no series. `packages/media/rkhdrvivid` its first package.
+
+1. Files: firmware, `base`, keyring, session.
+2. U-Boot, then boards.
+3. Shadows, `libliftoff` first.
+4. Our extras and `src/`.
+5. Modules, then kernels.
+6. Release: snapshot, carry, no step down, rehearsal, publish.

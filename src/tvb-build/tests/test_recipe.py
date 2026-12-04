@@ -1,0 +1,28 @@
+from __future__ import annotations
+
+from tests.repo_fixture import RECIPE, RepoTestCase
+from tvb_build import recipe
+
+
+class Load(RepoTestCase):
+    def test_refuses_the_unsupported(self) -> None:
+        for name, text in [
+            ("recipe", RECIPE.replace("path", "git")),
+            ("recipe", RECIPE.replace("own", "patched")),
+            ("series", "a.patch\n"),
+            ("recipe", RECIPE + "\n" + RECIPE),
+        ]:
+            with self.subTest(text=text):
+                self.write(f"packages/media/lib/{name}", text)
+                with self.assertRaises(recipe.RecipeError):
+                    self.load()
+                (self.folder / "series").unlink(missing_ok=True)
+                self.write("packages/media/lib/recipe", RECIPE)
+
+    def test_version_from_the_makefile(self) -> None:
+        self.assertEqual(self.load().upstream_version(), "0.3")
+
+    def test_no_version_is_an_error(self) -> None:
+        self.write("src/lib/Makefile", "all:\n")
+        with self.assertRaises(recipe.RecipeError):
+            self.load().upstream_version()

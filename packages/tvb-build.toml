@@ -1,0 +1,14 @@
+# src/tvb-build's settings, each overridden by TVB_BUILD_<KEY>: its README says what each sets
+
+suite = "trixie"
+debug = false
+revision = "0~local"
+cpus = "all"
+cache = true
+ccache_dir = "/work/ccache"
+ccache_size = "5G"
+stage = "/build"
+debs = "/out/debs"
+index = "/out/release/Packages.published"
+apt_url = "https://github.com/sormy/tvbian/releases/download/apt"
+maintainer = "TVBian <archive@tvbian.com>"

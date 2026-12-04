@@ -263,6 +263,8 @@ int get_three_spline_curve0(struct spline_func_param *sp)
 #define K_SAT_SCALE	 bits(0x44800000) /* 1024 */
 
 enum { GRID = 1024, TONE_TAB = 257, SAT_MAX = 0x3ff };
+/* a tone register's tone, below its saturation */
+#define TONE_MASK 0x1fffu
 
 /* SMPTE ST 2084 inverse EOTF, nits to PQ */
 static float pq_from_nits(float nits)
@@ -1990,4 +1992,15 @@ int rkhdrvivid_regs(const struct rkhdrvivid_input *in, uint8_t regs[RKHDRVIVID_I
 		run_static(m, obj[OB_SDR_TO_HLG], &m7, &s2, regs);
 	}
 	return 0;
+}
+
+void rkhdrvivid_tone_points(const uint8_t image[RKHDRVIVID_IMAGE_SIZE],
+			    double points[RKHDRVIVID_TONE_POINTS])
+{
+	for (int k = 0; k < RKHDRVIVID_TONE_POINTS; k++) {
+		uint32_t w;
+
+		memcpy(&w, image + REG_TONE_SCA + 4 * k, sizeof(w));
+		points[k] = (double)(w & TONE_MASK) / K_TONE_SCALE;
+	}
 }

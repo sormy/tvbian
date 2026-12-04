@@ -1,10 +1,18 @@
 # The library, its image tool and its tests. OUT is where they go.
 #   make                    librkhdrvivid.a and rkhdrvivid-image
+#   make example            every case example.c sets up, built and run
 #   make tests              the tests and bionic's shims, built for the target (Linux arm64)
 #   make check TARGET=<user@host> STOCK=<libhdr_params_parser.so>
 #                           both tests on the target over ssh, against the stock library,
 #                           then cleaned off it
+#   make install DESTDIR=<root> PREFIX=<prefix> LIBDIR=<libdir>
+#                           the library, its header and pkg-config file, the image tool
+VERSION = 0.1
 OUT ?= build
+PREFIX ?= /usr/local
+BINDIR ?= $(PREFIX)/bin
+LIBDIR ?= $(PREFIX)/lib
+INCLUDEDIR ?= $(PREFIX)/include
 CC ?= gcc
 CFLAGS ?= -O2 -Wall
 # the port matches the stock library bit for bit only without fused multiply-adds
@@ -23,13 +31,29 @@ $(OUT):
 	mkdir -p $@
 
 $(OUT)/rkhdrvivid.o: rkhdrvivid.c rkhdrvivid.h tables.h | $(OUT)
-	$(CC) $(CFLAGS) -c -o $@ $<
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
 
 $(LIB): $(OUT)/rkhdrvivid.o
 	$(AR) rcs $@ $^
 
 $(OUT)/rkhdrvivid-image: rkhdrvivid-image.c $(LIB)
-	$(CC) $(CFLAGS) -o $@ $^ -lm
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $^ -lm
+
+$(OUT)/example: example.c $(LIB)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $^ -lm
+
+example: $(OUT)/example
+	$<
+
+$(OUT)/rkhdrvivid.pc: rkhdrvivid.pc.in | $(OUT)
+	sed -e 's|@VERSION@|$(VERSION)|' -e 's|@LIBDIR@|$(LIBDIR)|' -e 's|@INCLUDEDIR@|$(INCLUDEDIR)|' \
+		$< >$@
+
+install: all $(OUT)/rkhdrvivid.pc
+	install -Dm644 rkhdrvivid.h $(DESTDIR)$(INCLUDEDIR)/rkhdrvivid.h
+	install -Dm644 $(LIB) $(DESTDIR)$(LIBDIR)/librkhdrvivid.a
+	install -Dm644 $(OUT)/rkhdrvivid.pc $(DESTDIR)$(LIBDIR)/pkgconfig/rkhdrvivid.pc
+	install -Dm755 $(TOOLS) $(DESTDIR)$(BINDIR)/rkhdrvivid-image
 
 $(OUT)/units: test/units.c rkhdrvivid.c rkhdrvivid.h tables.h | $(OUT)
 	$(CC) $(CFLAGS) -o $@ $< -ldl -lm
@@ -67,4 +91,4 @@ check:
 		LD_LIBRARY_PATH=. ./units && LD_LIBRARY_PATH=. ./end_to_end; \
 		status=$$?; rm -rf $(REMOTE); exit $$status'
 
-.PHONY: all tests check clean
+.PHONY: all example tests install check clean

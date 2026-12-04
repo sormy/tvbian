@@ -1,0 +1,8 @@
+libdir=@LIBDIR@
+includedir=@INCLUDEDIR@
+
+Name: rkhdrvivid
+Description: Tone-mapping curves for Rockchip's HDR Vivid engine
+Version: @VERSION@
+Libs: -L${libdir} -lrkhdrvivid -lm
+Cflags: -I${includedir}

@@ -27,8 +27,9 @@ static void put(uint8_t *p, int off, const void *v)
 
 int main(int argc, char **argv)
 {
-	if (argc != 4) {
-		fprintf(stderr, "usage: rkhdrvivid-image <master nits> <display nits> <gamma>\n");
+	if (argc != 4 && !(argc == 5 && !strcmp(argv[4], "tone"))) {
+		fprintf(stderr,
+			"usage: rkhdrvivid-image <master nits> <display nits> <gamma> [tone]\n");
 		return 2;
 	}
 	uint32_t st[RKHDRVIVID_STATIC_WORDS] = {PRIMARIES_BT2020, PRIMARIES_BT2020,
@@ -50,6 +51,14 @@ int main(int argc, char **argv)
 	if (rkhdrvivid_regs(&in, image) < 0) {
 		fprintf(stderr, "rkhdrvivid-image: the library's path refuses these\n");
 		return 1;
+	}
+	if (argc == 5) {
+		double points[RKHDRVIVID_TONE_POINTS];
+
+		rkhdrvivid_tone_points(image, points);
+		for (int k = 0; k < RKHDRVIVID_TONE_POINTS; k++)
+			printf("%.9f\n", points[k]);
+		return 0;
 	}
 	fwrite(image, 1, sizeof(image), stdout);
 	return 0;

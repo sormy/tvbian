@@ -1,0 +1,22 @@
+[project]
+name = "tvb-build"
+version = "0.1"
+description = "Build a repo's packages/ into debs, and plan which a release needs"
+requires-python = ">=3.13"
+dependencies = []
+
+[dependency-groups]
+dev = ["black", "pyright", "ruff"]
+
+[tool.black]
+line-length = 100
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "RET", "PTH", "PL", "FURB", "RUF"]
+
+[tool.pyright]
+include = ["tvb_build", "tests"]
+typeCheckingMode = "strict"

@@ -136,4 +136,5 @@ for c in session/*/session.conf; do
 done
 plan base - tvb-base "$(bash release/inputs.sh base)"
 plan keyring - tvb-archive-keyring "$(bash release/inputs.sh keyring)"
+TVB_BUILD_APT_URL=$APT PYTHONPATH=src/tvb-build python3 -m tvb_build plan >>"$REL/plan"
 cat "$REL/plan"

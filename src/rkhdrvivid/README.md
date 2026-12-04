@@ -1,6 +1,6 @@
 # rkhdrvivid
 
-Computes the tone-mapping curves for the RK3528's HDR engine, so HDR video plays right on Linux.
+Computes the tone-mapping curves for Rockchip's HDR Vivid engine, so HDR video plays right on Linux.
 
 ## Why it exists
 
@@ -32,31 +32,108 @@ FFmpeg's `AVDynamicHDRVivid`), what the TV says it can show, and the user's sett
 the full set of engine registers: tone and saturation tables, gamma curve, colour matrices. The
 layout is the one Rockchip's own kernel takes as `HDR_EXT_DATA`.
 
-It handles every case the original does:
+Every case, by the film and what the TV takes:
 
-| Film                        | Shown as      | Mode |
-| --------------------------- | ------------- | ---- |
-| HDR10                       | SDR           | 7    |
-| HDR10                       | HDR           | 6    |
-| HLG                         | HDR           | 4    |
-| HLG                         | SDR           | 5    |
-| HDR Vivid                   | either        | 0–3  |
-| SDR planes beside HDR video | matched to it | all  |
+| Film           | TV  | Mode              |
+| -------------- | --- | ----------------- |
+| HDR10          | SDR | 7                 |
+| HDR10          | PQ  | 6, passed through |
+| HDR10          | HLG | 6, passed through |
+| HLG            | PQ  | 4                 |
+| HLG            | HLG | 6, passed through |
+| HLG            | SDR | 5                 |
+| HDR Vivid, PQ  | PQ  | 0                 |
+| HDR Vivid, PQ  | SDR | 1                 |
+| HDR Vivid, HLG | PQ  | 2                 |
+| HDR Vivid, HLG | SDR | 3                 |
+| HDR Vivid      | HLG | refused           |
+| SDR            | PQ  | 100               |
+| SDR            | HLG | 101               |
+
+The SDR rows are SDR planes beside HDR video, matched to it.
+
+`example.c` sets up each, and `make example` builds and runs it. Its `film()` fills the film's
+static metadata, `tv()` the TV's transfer function and peak and the user's gamma; HDR Vivid adds one
+scene's dynamic metadata:
+
+```c
+int main(void)
+{
+	struct rkhdrvivid_input in;
+	uint32_t meta[RKHDRVIVID_STATIC_WORDS];
+	int failed = 0;
+
+	memset(&in, 0, sizeof(in));
+	film(&in, meta, RKHDRVIVID_TRC_PQ, 1000);
+	tv(&in, RKHDRVIVID_EOTF_SDR, 300, 2.2f);
+	failed |= show("HDR10 on an SDR TV", &in);
+
+	tv(&in, RKHDRVIVID_EOTF_PQ, 1000, 2.2f);
+	failed |= show("HDR10 on a PQ TV", &in);
+
+	tv(&in, RKHDRVIVID_EOTF_HLG, 1000, 2.2f);
+	failed |= show("HDR10 on an HLG TV", &in);
+
+	film(&in, meta, RKHDRVIVID_TRC_HLG, 1000);
+	tv(&in, RKHDRVIVID_EOTF_PQ, 1000, 2.2f);
+	failed |= show("HLG on a PQ TV", &in);
+
+	tv(&in, RKHDRVIVID_EOTF_HLG, 1000, 2.2f);
+	failed |= show("HLG on an HLG TV", &in);
+
+	tv(&in, RKHDRVIVID_EOTF_SDR, 300, 2.2f);
+	failed |= show("HLG on an SDR TV", &in);
+
+	film(&in, meta, RKHDRVIVID_TRC_PQ, 1000);
+	in.format = RKHDRVIVID_FORMAT_VIVID;
+	in.dynamic = &scene;
+	tv(&in, RKHDRVIVID_EOTF_PQ, 1000, 2.2f);
+	failed |= show("HDR Vivid, PQ, on a PQ TV", &in);
+
+	tv(&in, RKHDRVIVID_EOTF_SDR, 300, 2.2f);
+	failed |= show("HDR Vivid, PQ, on an SDR TV", &in);
+
+	meta[STATIC_TRC] = RKHDRVIVID_TRC_HLG;
+	tv(&in, RKHDRVIVID_EOTF_PQ, 1000, 2.2f);
+	failed |= show("HDR Vivid, HLG, on a PQ TV", &in);
+
+	tv(&in, RKHDRVIVID_EOTF_SDR, 300, 2.2f);
+	failed |= show("HDR Vivid, HLG, on an SDR TV", &in);
+
+	/* SDR planes beside HDR video: no metadata, the TV in PQ or HLG for the video */
+	memset(&in, 0, sizeof(in));
+	in.dataspace = DATASPACE_SDR;
+	tv(&in, RKHDRVIVID_EOTF_PQ, 1000, 2.2f);
+	failed |= show("SDR on a PQ TV", &in);
+
+	tv(&in, RKHDRVIVID_EOTF_HLG, 1000, 2.2f);
+	failed |= show("SDR on an HLG TV", &in);
+
+	return failed;
+}
+```
 
 One deliberate difference: in HDR Vivid's Delta mode 7 the original computes no basic curve and uses
 whatever is left in memory. This library uses CUVA's default curve there.
 
-`rkhdrvivid-image <film peak nits> <TV peak nits> <gamma>` writes the registers for an HDR10 film on
-an SDR TV to stdout, as binary: handy for a quick look.
+For a DRM driver that takes the tone map as a "1D LUT Luminance" colorop, `rkhdrvivid_tone_points()`
+gives its 257 points from 0 to 1; each times `0xffffffff` is one LUT entry's red.
+
+`rkhdrvivid-image <film peak nits> <TV peak nits> <gamma> [tone]` writes the registers for an HDR10
+film on an SDR TV to stdout, as binary, or with `tone` the tone map's points as text: handy for a
+quick look.
 
 ## Building
 
 ```sh
 make                                  # librkhdrvivid.a and rkhdrvivid-image, into build/
+make example                          # every case in example.c, built and run
 make tests CC=aarch64-linux-gnu-gcc   # the tests, built for an arm64 Linux device
+make install PREFIX=/usr              # the library, header, pkg-config file and tool
 ```
 
-`OUT=<dir>` builds somewhere else.
+`OUT=<dir>` builds somewhere else; `DESTDIR` and `LIBDIR` place an install. A program finds the
+library with `pkg-config --cflags --libs rkhdrvivid`.
 
 ## Testing against the original
 

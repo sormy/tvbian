@@ -10,6 +10,7 @@
 #          ./build.sh va-driver               tvb-va-driver, every backend in one driver;
 #                                             check: the driver, then the host's tests
 #          ./build.sh session <name>          tvb-<name>, from session/<name>/
+#          ./build.sh package [<dir>]         a packages/ recipe's debs, or every one's
 #          ./build.sh session-check <name>    that package in a clean Debian, its labwc run headless
 #          ./build.sh debs                    all of the above
 #          ./build.sh image <board>           its image, from build/out/debs/
@@ -32,14 +33,14 @@
 #          ./build.sh board-dtbs | uboot-dtbs | loaders   the same, for every board that has the input
 #          ./build.sh boards                  all three plurals, then whether boards/ drifted from git
 #          ./build.sh test                    tests/, in the build container
-#          ./build.sh rkhdrvivid              src/rkhdrvivid/: its image tool and its tests, for a box
 #   env:   TVB_BUILD_CPUS (all cores), TVB_BUILD_MEMORY (8g), TVB_BUILD_SUITE (Debian stable),
 #          TVB_BUILD_REVISION (0~local), TVB_BUILD_CACHE (1; 0: clean), TVB_BUILD_CCACHE_SIZE (5G),
 #          TVB_BUILD_DEBUG (0; 1: a kernel's DEBUG_PATCHES too),
 #          TVB_RELEASE_GUARD (1; 0: skip the guard on paths changing package),
 #          TVB_APT_KEEP_DAYS (183: how long apt keeps a version after a newer one replaced it),
 #          TVB_BUILD_CCACHE_DIR (in the work volume; a host directory for CI's cache to keep,
-#          slow on macOS, where a bind mount is a file share)
+#          slow on macOS, where a bind mount is a file share),
+#          TVB_BUILD_<KEY> (any other of src/tvb-build's settings: TVB_BUILD_STAGE=/out/stage)
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -96,7 +97,7 @@ boards_files() {
 
 usage() { awk 'NR > 2 { if (!/^#/) exit; sub(/^# ?/, ""); print }' "$0"; exit 1; }
 case "${1:-}" in
-  kernel | uboot | board | firmware | base | keyring | extra | va-driver | rkhdrvivid | session | session-check | test | debs | image | images | plan | repo | assemble | release) ;;
+  kernel | uboot | board | firmware | base | keyring | extra | va-driver | session | session-check | package | test | debs | image | images | plan | repo | assemble | release) ;;
   serve) cd "$OUT" && exec python3 -m http.server 8000 ;;
   publish) exec bash release/publish.sh ;;
   tool)
@@ -162,6 +163,15 @@ run() {  # run a command inside the image, the repo read-only at /repo
   local holder
   holder=$(work_holder)
   [ -z "$holder" ] || { echo "$holder is building in $WORK: wait for it" >&2; exit 1; }
+  # any other TVB_BUILD_<KEY>: one of src/tvb-build's settings
+  local settings=() v
+  for v in $(compgen -e | grep '^TVB_BUILD_'); do
+    case $v in
+      TVB_BUILD_CPUS | TVB_BUILD_REVISION | TVB_BUILD_CACHE | TVB_BUILD_CCACHE_SIZE | TVB_BUILD_DEBUG) ;;
+      TVB_BUILD_SUITE | TVB_BUILD_MEMORY | TVB_BUILD_CCACHE_DIR) ;;
+      *) settings+=(-e "$v=${!v}") ;;
+    esac
+  done
   # Apple container does not forward a signal to the container: stop it by name
   local name=tvb-$$
   trap '"$RT" stop "$name" >/dev/null 2>&1; exit 130' INT TERM
@@ -169,7 +179,7 @@ run() {  # run a command inside the image, the repo read-only at /repo
     --cpus "$CPUS" --memory "$MEMORY" -e TVB_BUILD_CPUS="$CPUS" -e TVB_BUILD_REVISION="${TVB_BUILD_REVISION:-0~local}" \
     -e TVB_BUILD_CACHE="${TVB_BUILD_CACHE:-1}" -e TVB_BUILD_CCACHE_SIZE="${TVB_BUILD_CCACHE_SIZE:-5G}" \
     -e TVB_BUILD_DEBUG="${TVB_BUILD_DEBUG:-0}" \
-    -e TVB_BUILD_SUITE="$SUITE" -e TVB_APT_KEEP_DAYS="${TVB_APT_KEEP_DAYS:-183}" \
+    -e TVB_BUILD_SUITE="$SUITE" -e TVB_APT_KEEP_DAYS="${TVB_APT_KEEP_DAYS:-183}" ${settings[@]+"${settings[@]}"} \
     -v "$WORK:/work" -v "$PWD:/repo:ro$rel" -v "$PWD/$OUT:/out${rel:+:${rel#,}}" ${ccache[@]+"${ccache[@]}"} \
     -w /repo "$IMAGE" "$@" </dev/null
 }
@@ -183,6 +193,9 @@ boards() {
   done
   return 0
 }
+# packages/, built by src/tvb-build
+TVB_BUILD=(env PYTHONPATH=src/tvb-build python3 -m tvb_build)
+
 firmwares() { for c in firmware/*/firmware.conf; do [ -f "$c" ] && basename "$(dirname "$c")"; done; return 0; }
 extras() { for c in extras/*/extra.conf; do [ -f "$c" ] && basename "$(dirname "$c")"; done; return 0; }
 sessions() { for c in session/*/session.conf; do [ -f "$c" ] && basename "$(dirname "$c")"; done; return 0; }
@@ -199,12 +212,14 @@ case "$1" in
   board) board "${2:?usage: ./build.sh board <board>}" ;;
   firmware) run bash package/firmware.sh "${2:?usage: ./build.sh firmware <dir>}" ;;
   base) run bash package/base.sh ;;
-  test) run python3 -m unittest discover -s /repo/tests -v ;;
+  test)
+    run python3 -m unittest discover -s /repo/tests -v
+    run python3 -m unittest discover -s /repo/src/tvb-build/tests -t /repo/src/tvb-build -v ;;
   keyring) run bash package/keyring.sh ;;
   extra) run bash extras/build.sh "${2:?usage: ./build.sh extra <name>}" ;;
   va-driver) run bash va-driver/build.sh "${2:-}" ;;
-  rkhdrvivid) run make -C /repo/src/rkhdrvivid OUT=/out/rkhdrvivid all tests ;;
   session) run bash package/session.sh "${2:?usage: ./build.sh session <name>}" ;;
+  package) run "${TVB_BUILD[@]}" build ${2:+"$2"} ;;
   session-check) run python3 tests/session_check.py "${2:?usage: ./build.sh session-check <name>}" ;;
   debs)
     for k in kernel/*.conf; do run bash kernel/build.sh "$k"; done
@@ -214,7 +229,8 @@ case "$1" in
     run bash package/keyring.sh
     for e in $(extras); do run bash extras/build.sh "$e"; done
     run bash va-driver/build.sh
-    for s in $(sessions); do run bash package/session.sh "$s"; done ;;
+    for s in $(sessions); do run bash package/session.sh "$s"; done
+    run "${TVB_BUILD[@]}" build ;;
   image) run bash image/build.sh "${2:?usage: ./build.sh image <board>}" ;;
   images) for b in $(boards); do run bash image/build.sh "$b"; done ;;
   plan)
@@ -241,6 +257,7 @@ case "$1" in
           extra) TVB_BUILD_REVISION=${version##*[+~]tvb} run bash extras/build.sh "$arg" ;;
           va-driver) TVB_BUILD_REVISION=$version run bash va-driver/build.sh ;;
           session) TVB_BUILD_REVISION=$version run bash package/session.sh "$arg" ;;
+          package) run "${TVB_BUILD[@]}" build "$arg" "$version" ;;
         esac
       done <"$OUT/release/plan"
       if [ "${TVB_RELEASE_GUARD:-1}" = 0 ]; then

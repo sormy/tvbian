@@ -62,4 +62,10 @@ struct rkhdrvivid_input {
 /* the register image for a film, a display and the user; negative where the library refuses */
 int rkhdrvivid_regs(const struct rkhdrvivid_input *in, uint8_t image[RKHDRVIVID_IMAGE_SIZE]);
 
+enum { RKHDRVIVID_TONE_POINTS = 257 };
+/* the image's tone map on luminance, its points from 0 to 1: what a DRM "1D LUT Luminance" colorop
+ * takes, each point times 0xffffffff in its entry's red */
+void rkhdrvivid_tone_points(const uint8_t image[RKHDRVIVID_IMAGE_SIZE],
+			    double points[RKHDRVIVID_TONE_POINTS]);
+
 #endif

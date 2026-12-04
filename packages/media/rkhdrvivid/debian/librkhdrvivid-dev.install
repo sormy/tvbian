@@ -1,0 +1,3 @@
+usr/include/rkhdrvivid.h
+usr/lib/*/librkhdrvivid.a
+usr/lib/*/pkgconfig/rkhdrvivid.pc

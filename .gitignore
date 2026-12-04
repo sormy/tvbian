@@ -15,6 +15,8 @@
 /.claude/
 # python bytecode from the host-side build helpers
 __pycache__/
+# a uv project's environment
+.venv/
 # the archive signing key: only the public half is committed
 /keyring/private*
 /keyring/*.key
