@@ -1,0 +1,3 @@
+usr/include/rockchip
+usr/lib/*/librockchip_mpp.a
+usr/lib/*/pkgconfig/rockchip_mpp.pc

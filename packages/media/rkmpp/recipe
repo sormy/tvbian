@@ -1,0 +1,6 @@
+# Rockchip's Media Process Platform, which Debian does not package: built static, linked into what
+# drives the video engines through it, so no box installs it
+Source: https://github.com/rockchip-linux/mpp.git
+Mode: git
+Matching-Pattern: refs/tags/(1\.1\.0)
+Kind: own

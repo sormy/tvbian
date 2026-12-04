@@ -1,8 +1,9 @@
 # gst-plugins-good — VC-1 through V4L2 on GStreamer 1.26.2
 
 GStreamer maps no caps to `V4L2_PIX_FMT_VC1_ANNEX_G` before 1.26.6: `v4l2vc1dec` registers, and
-every stream fails with "Invalid caps". Debian trixie ships 1.26.2. `0001` is the 1.26.6 change; the
-recipe rebuilds trixie's v4l2 plugin with it and puts it in place of the packaged one.
+every stream fails with "Invalid caps". Debian trixie ships 1.26.2. `0001` is the 1.26.6 change; no
+build applies it: on a box, by hand, it rebuilds trixie's v4l2 plugin and puts it in place of the
+packaged one.
 
 | Patch  | Fixes                                                 |
 | ------ | ----------------------------------------------------- |

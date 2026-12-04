@@ -1,0 +1,17 @@
+Source: rkmpp
+Section: libdevel
+Priority: optional
+Maintainer: TVBian <archive@tvbian.com>
+Build-Depends: debhelper-compat (= 13),
+               cmake
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+Homepage: https://github.com/rockchip-linux/mpp
+
+Package: librockchip-mpp-dev
+Architecture: any
+Depends: ${misc:Depends}
+Description: Rockchip Media Process Platform, static
+ Rockchip's library driving the video decoders, encoders and deinterlacer
+ of its SoCs through /dev/mpp_service, as a static library to link into a
+ program, with its headers and pkg-config file.

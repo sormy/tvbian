@@ -88,12 +88,12 @@ The GPU and decoder of each SoC:
 
 ## TV: `tvb-kodi`, `tvb-fuseamp`
 
-| Part    | Choice                        | Why                                         |
-| ------- | ----------------------------- | ------------------------------------------- |
-| Player  | Kodi, ours; FuseAmp           | 4K in hardware, decoder scaling, AFBC       |
-| Session | starts the player at boot     | no desktop between the remote and the TV    |
-| Remote  | IR, BLE, CEC from the TV      | every box's handset                         |
-| Video   | our FFmpeg (`extras/ffmpeg9`) | the hardware decoders Debian's FFmpeg lacks |
+| Part    | Choice                    | Why                                         |
+| ------- | ------------------------- | ------------------------------------------- |
+| Player  | Kodi, ours; FuseAmp       | 4K in hardware, decoder scaling, AFBC       |
+| Session | starts the player at boot | no desktop between the remote and the TV    |
+| Remote  | IR, BLE, CEC from the TV  | every box's handset                         |
+| Video   | our FFmpeg (`ffmpeg9`)    | the hardware decoders Debian's FFmpeg lacks |
 
 - [ ] **`tvb-kodi` exists**, Kodi built on our FFmpeg with our patches, booting straight into it on
       every family.

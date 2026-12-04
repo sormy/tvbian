@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
-from tvb_build import deb822
+from tvb_build import deb822, source
 from tvb_build.source import GitSource, SourceError, binaries, dsc_sha256, newest_record
 
 
@@ -82,6 +83,38 @@ Package-List:
 Checksums-Sha256:
  cccc 3 libliftoff_0.5.0-1+deb13u1.dsc
 """
+
+
+class Http(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root)
+        release = self.root / "lib-0.3"
+        release.mkdir()
+        (release / "lib.c").write_text("int lib;\n")
+        self.tarball = self.root / "lib-0.3.tar.xz"
+        subprocess.run(
+            ["tar", "-cJf", str(self.tarball), "-C", str(self.root), "lib-0.3"], check=True
+        )
+
+    def source(self, sha256: str) -> source.HttpSource:
+        return source.HttpSource(self.tarball.as_uri(), r"lib-(.+)\.tar\.xz", sha256)
+
+    def test_unpacked_without_its_top_folder(self) -> None:
+        tree = self.root / "stage/src"
+        tree.parent.mkdir()
+        self.source(source.digest(self.tarball)).unpack(tree)
+        self.assertEqual((tree / "lib.c").read_text(), "int lib;\n")
+
+    def test_another_tarball_is_refused(self) -> None:
+        tree = self.root / "stage/src"
+        tree.parent.mkdir()
+        with self.assertRaises(source.SourceError):
+            self.source("0" * 64).unpack(tree)
+
+    def test_a_name_the_pattern_misses(self) -> None:
+        with self.assertRaises(source.SourceError):
+            source.HttpSource("https://example.org/other.zip", r"lib-(.+)\.tar\.xz", "").version()
 
 
 class Debian(unittest.TestCase):

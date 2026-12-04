@@ -1,0 +1,2 @@
+mpp/0002-vproc-preserve-iep2-boundary-fields.patch
+# not 0001: it leaves the platform probe to the program, and FFmpeg's rkmpp codecs never call it

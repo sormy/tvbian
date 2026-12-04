@@ -6,6 +6,11 @@ from unittest import mock
 from tests.repo_fixture import RECIPE, RepoTestCase
 from tvb_build import recipe, source
 
+HTTP = (
+    "Source: https://example.org/lib-0.3.tar.xz\nMode: http\nKind: own\n"
+    "Matching-Pattern: lib-(.+)\\.tar\\.xz\nSha256: " + "0" * 64 + "\n"
+)
+
 
 class Load(RepoTestCase):
     def test_refuses_the_unsupported(self) -> None:
@@ -24,6 +29,12 @@ class Load(RepoTestCase):
             ("recipe", "Source: lib\nMode: debian\nKind: shadow\n"),
             ("series", "lib/missing.patch\n"),
             ("recipe", RECIPE + "\n" + RECIPE),
+            ("recipe", RECIPE + "Epoch: one\n"),
+            ("recipe", "Source: lib\nMode: debian\nKind: shadow\nEpoch: 1\n"),
+            ("recipe", RECIPE + "Sha256: " + "0" * 64 + "\n"),
+            ("recipe", HTTP.replace("Sha256: " + "0" * 64, "Sha256: 0")),
+            ("recipe", HTTP.replace("Sha256: " + "0" * 64 + "\n", "")),
+            ("recipe", HTTP.replace("Matching-Pattern: lib-(.+)\\.tar\\.xz\n", "")),
         ]:
             with self.subTest(text=text):
                 self.write(f"packages/media/lib/{name}", text)
@@ -51,6 +62,15 @@ class Load(RepoTestCase):
         shadow = replace(recipe, fields=fields, upstream=debian)
         self.assertEqual(shadow.build_depends, {"librice-dev", "debhelper-compat"})
 
+    def test_a_release_tarball(self) -> None:
+        self.write("packages/media/lib/recipe", HTTP)
+        tarball = source.HttpSource(
+            "https://example.org/lib-0.3.tar.xz", r"lib-(.+)\.tar\.xz", "0" * 64
+        )
+        self.assertEqual(self.load().upstream, tarball)
+        self.assertEqual(tarball.version(), "0.3")
+        self.assertEqual(tarball.inputs(), ["source=" + "0" * 64])
+
     def test_version_from_the_makefile(self) -> None:
         self.assertEqual(self.load().upstream.version(), "0.3")
 
@@ -73,6 +93,10 @@ class Versions(RepoTestCase):
         shadow = replace(own, fields={**own.fields, "Kind": "shadow"})
         self.assertEqual(own.version("2"), "0.3-2")
         self.assertEqual(shadow.version("2"), "0.3+tvb2")
+
+    def test_an_epoch(self) -> None:
+        self.write("packages/media/lib/recipe", RECIPE + "Epoch: 1\n")
+        self.assertEqual(self.load().version("2"), "1:0.3-2")
 
 
 class Ccache(RepoTestCase):

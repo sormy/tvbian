@@ -32,7 +32,10 @@ A recipe's `Kind` says what it builds and how its version reads:
 | `shadow` | Debian's source package, its `debian/` | `<Debian's>+tvb<N>` |
 
 A `shadow`'s `+` sorts it above Debian's own build of the same version: apt only upgrades, so a box
-with Debian's copy installed takes ours, and none ever steps down.
+with Debian's copy installed takes ours, and none ever steps down. An `own` recipe's `Epoch` goes
+before its version, `1:<upstream>-<N>`, to sort above a version it was published at before.
+
+An `own` recipe's `debian/` replaces any its upstream ships.
 
 A recipe's `Source` is where its source comes from, by `Mode`:
 
@@ -40,13 +43,16 @@ A recipe's `Source` is where its source comes from, by `Mode`:
   `project(… VERSION …)`.
 - `git`: a repository's newest ref its `Matching-Pattern` matches, whose one group is the version. A
   build refuses a ref that moves while it fetches.
+- `http`: a release tarball's URL; its `Matching-Pattern`'s one group, on the file name, is the
+  version, and its `Sha256` pins it. A build refuses another file.
 - `debian`: the newest source package of that name in the build's suite, or in its `Suite`, such as
   `sid`; that suite gives the source alone, never a package the build installs. A shadow's own
   `Build-Depends`, the packages our patches build with, are added to Debian's.
 
 A `series` beside the recipe lists patches, one path under the repo's `patches/` a line, applied
 after any the source carries, before the control is stamped, so a patch may change `debian/`; a `#`
-starts a comment. They need source format `3.0 (quilt)`; a build refuses any other.
+starts a comment. They need source format `3.0 (quilt)`; a build refuses any other, and a series
+that does not apply without fuzz.
 
 A recipe's `Ccache` sets its compiler cache: `12G, ci off`. A value alone sets both places; one
 after `ci` or `local` sets that place, overriding it. A value is `off`, or a size: a cache of its

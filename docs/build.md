@@ -48,7 +48,6 @@ do the tools they need: `./build.sh tool <name>` builds one from `tools/<name>/`
 ./build.sh firmware swt6621s            # host: tvb-firmware-swt6621s, from firmware/swt6621s/
 ./build.sh base                         # host: tvb-base, what every box gets
 ./build.sh keyring                      # host: tvb-archive-keyring
-./build.sh extra ffmpeg9                # host: ffmpeg9, FFmpeg 9 with patches/ffmpeg/, beside Debian's
 ./build.sh extra deqp                   # host: deqp, Mesa CI's GLES conformance tests, for gpu.py
 ./build.sh va-driver                    # host: tvb-va-driver, every backend in one driver
 ./build.sh va-driver check              # host: the driver, then its tests on the host

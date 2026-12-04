@@ -1,0 +1,9 @@
+# FFmpeg 9 beside Debian's 7.1: V4L2 request, mem2mem, Rockchip MPP and VA-API decoders, ours on top
+Source: https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
+Mode: http
+Matching-Pattern: ffmpeg-(.+)\.tar\.xz
+# signed by FFmpeg's release key, FCF986EA15E6E293A5644F10B4322F04D67658D8
+Sha256: 8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e
+Kind: own
+# above 9.0.2+tvb<n>, which it was published at as an extra
+Epoch: 1

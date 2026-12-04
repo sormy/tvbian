@@ -14,23 +14,19 @@ decoder one picture per packet, as the other hardware wrappers ask.
  libavcodec/v4l2_m2m_dec.c | 2 +-
  2 files changed, 2 insertions(+), 1 deletion(-)
 
-diff --git a/configure b/configure
-index c9e07fa..37c9cb6 100755
 --- a/configure
 +++ b/configure
-@@ -3723,6 +3723,7 @@ mpeg4_mediacodec_encoder_deps="mediacodec"
- mpeg4_mediacodec_encoder_select="extract_extradata_bsf"
- mpeg4_mmal_decoder_deps="mmal"
+@@ -3730,6 +3730,7 @@ mpeg4_mmal_decoder_deps="mmal"
+ mpeg4_rkmpp_decoder_deps="rkmpp"
+ mpeg4_rkmpp_decoder_select="mpeg4_unpack_bframes_bsf"
  mpeg4_v4l2m2m_decoder_deps="v4l2_m2m mpeg4_v4l2_m2m"
 +mpeg4_v4l2m2m_decoder_select="mpeg4_unpack_bframes_bsf"
  mjpeg_v4l2m2m_decoder_deps="v4l2_m2m mjpeg_v4l2_m2m"
  mpeg4_v4l2m2m_encoder_deps="v4l2_m2m mpeg4_v4l2_m2m"
  vc1_cuvid_decoder_deps="cuvid"
-diff --git a/libavcodec/v4l2_m2m_dec.c b/libavcodec/v4l2_m2m_dec.c
-index 9311547..3b86fd9 100644
 --- a/libavcodec/v4l2_m2m_dec.c
 +++ b/libavcodec/v4l2_m2m_dec.c
-@@ -405,7 +405,7 @@ M2MDEC(h264,  "H.264", AV_CODEC_ID_H264,       "h264_mp4toannexb");
+@@ -405,7 +405,7 @@ M2MDEC(h264,  "H.264", AV_CODEC_ID_H264,
  M2MDEC(hevc,  "HEVC",  AV_CODEC_ID_HEVC,       "hevc_mp4toannexb");
  M2MDEC(mpeg1, "MPEG1", AV_CODEC_ID_MPEG1VIDEO, NULL);
  M2MDEC(mpeg2, "MPEG2", AV_CODEC_ID_MPEG2VIDEO, NULL);
@@ -39,6 +35,3 @@ index 9311547..3b86fd9 100644
  M2MDEC(mjpeg, "MJPEG", AV_CODEC_ID_MJPEG,      NULL);
  M2MDEC(h263,  "H.263", AV_CODEC_ID_H263,       NULL);
  M2MDEC(vc1 ,  "VC1",   AV_CODEC_ID_VC1,        NULL);
--- 
-2.55.0
-

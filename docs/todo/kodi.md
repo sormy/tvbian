@@ -82,29 +82,46 @@ where Panfrost's AFBC YUV import is ❓ and Lima has none.
 - LibreELEC's `appliance-gbm.xml` turns DRM PRIME decode on, direct to a plane; Kodi's default is
   off, so without it nothing reaches a hardware decoder.
 
+## Kodi's packaging, ours
+
+`packages/media/kodi`: an `own` recipe on upstream's tag, its `debian/` ours, under the package
+names Debian's `kodi` uses. Debian's upload of the same release outranks it (`2:22.0-1` <
+`2:22.0+dfsg-1`).
+
+| Package           | Holds                                                                      |
+| ----------------- | -------------------------------------------------------------------------- |
+| `kodi-bin`        | `/usr/lib/kodi`, the binary, FFmpeg static                                 |
+| `kodi-data`       | `/usr/share/kodi`, `Architecture: all`                                     |
+| `kodi`            | depends on both                                                            |
+| `kodi-addons-dev` | headers and CMake files; binary addons build on it, boxes never install it |
+
+Debian's `kodi` provides a `kodi-api-<part> (= <version>)` per addon API, and its binary addons
+depend on a range of one (`kodi-api-inputstream (>= 3.3.0), (<< 3.4.0)`). Ours provides Kodi 22's,
+generated from `xbmc/addons/kodi-dev-kit/include/kodi/versions.h`: a Debian addon built for 21 then
+installs only where Kodi's own API versions call it compatible.
+
 ## Plan
 
 Each phase ends in something that runs; the next starts from it.
 
-### 1. Extras take an upstream release
+### 1. tvb-build takes Kodi's source
 
-`UPSTREAM`, `TAG` or `TAGS`, `VERSION`, `AFTER`, and `extras/<name>/debian/`, through `version.sh`,
-`carried.sh`, `build.sh`, `inputs.sh` and `plan.sh`.
+- [ ] `watch`'s `Uversion-Mangle` on the pattern's group: tag `22.0rc1-Piers` is `22.0~rc1`.
+- [ ] Kodi's internal libraries, which its CMake downloads, each pinned by SHA-512 in its `VERSION`
+      file: fetched with the source, so the build runs offline.
+- [ ] A series line's `dir:` prefix: `patches/ffmpeg/` reach Kodi's internal FFmpeg through `0002`.
 
-- [ ] The scripts, with a Debian extra's path left as it is: its inputs hash unchanged.
-- [ ] `tests/` for both kinds.
-- [ ] `docs/sources.md` and `docs/build.md`; the `extras/` row of the tree table in `AGENTS.md`.
+### 2. `packages/media/kodi`, built
 
-### 2. `extras/kodi`, built
-
-- [ ] `extra.conf` pinned on `22.0rc1-Piers`, `VERSION=2:22.0~rc1`, `PATCHES` `0001`–`0004`.
-- [ ] `debian/control`: `kodi`, `kodi-bin`, `kodi-data`, `kodi-addons-dev`; Build-Depends Debian's
-      own plus `meson`, `ninja-build`, `bison`, `libshairplay-dev`, `libdav1d-dev`; `kodi` provides
-      `kodi-api-*` from `versions.h`.
+- [ ] `recipe`: `Mode: git`, `Matching-Pattern: refs/tags/(22\.0rc1)-Piers`, `Kind: own`,
+      `Epoch: 2`, as Debian's `kodi`, to sort above trixie's 21; `series` `0001`–`0004`.
+- [ ] `debian/control`: the packages above; Build-Depends Debian's own plus `meson`, `ninja-build`,
+      `bison`, `libshairplay-dev`, `libdav1d-dev`; `kodi` provides `kodi-api-*` from `versions.h`.
 - [ ] `debian/rules`: the configure line above, internal FFmpeg with its flags,
       `-DENABLE_VAAPI=OFF -DENABLE_VDPAU=OFF`, `-DCMAKE_BUILD_TYPE=Release`, the split by path. Kodi
       22's VAAPI code needs pixel formats Debian's FFmpeg 7.1 lacks; these boxes have none.
-- [ ] `./build.sh extra kodi`: build time and the debs' installed size here.
+- [ ] `./build.sh package packages/media/kodi`: build time and the debs' installed size here.
+- [ ] Build time on CI's arm64 runner: past the release job's share, a job of its own, as WebKit.
 - [ ] Installs on a box over `image/packages.list`; `kodi --windowing=gbm` reaches the home screen;
       the remote moves it.
 - [ ] FFmpeg in `kodi-bin` lists `v4l2request` among its hwaccels.
@@ -124,8 +141,8 @@ Each phase ends in something that runs; the next starts from it.
 
 ### 4. Binary addons
 
-- [ ] `extras/kodi-inputstream-adaptive` and `extras/kodi-peripheral-joystick`: upstream extras on
-      their `Piers` tags, `AFTER=kodi`, Debian's package names.
+- [ ] `packages/media/kodi-inputstream-adaptive` and `packages/media/kodi-peripheral-joystick`:
+      `own` recipes on their `Piers` tags, `Build-Depends: kodi-addons-dev`, Debian's package names.
 - [ ] YouTube through `plugin.video.youtube` on VP9; a gamepad drives the menus.
 
 ### 5. The Kodi image

@@ -37,6 +37,12 @@ class DebNames(RepoTestCase):
             ["liblib-dev_0.3-1_arm64.deb", "lib-tools_0.3-1_all.deb"],
         )
 
+    def test_without_the_epoch(self) -> None:
+        self.write("packages/media/lib/debian/control", CONTROL)
+        self.assertEqual(
+            build.deb_names(self.load(), "1:0.3-1", "arm64")[0], "liblib-dev_0.3-1_arm64.deb"
+        )
+
     def test_file_architecture(self) -> None:
         for listed, expected in [
             ("all", "all"),
@@ -63,7 +69,15 @@ class Stage(RepoTestCase):
         self.write("packages/media/lib/debian/patches/series", "debian.patch\n")
         self.write("packages/media/lib/debian/source/format", "3.0 (quilt)\n")
         self.write("packages/media/lib/debian/changelog", "lib (0.3-0) trixie; urgency=medium\n")
+        applied = "stage/lib/src/.pc/applied-patches"
+
+        def dpkg_source(command: list[str], **_: object) -> object:
+            if command[0] == "dpkg-source":
+                self.write(applied, "0001-a.patch\n")
+            return mock.DEFAULT
+
         with mock.patch("tvb_build.build.subprocess.run") as run:
+            run.side_effect = dpkg_source
             tree = build.stage(
                 self.load(), "0.3-1", "aaaa", replace(CONFIG, stage=self.root / "stage")
             )
@@ -74,6 +88,13 @@ class Stage(RepoTestCase):
         changelog = (tree / "debian/changelog").read_text()
         self.assertTrue(changelog.startswith("lib (0.3-1) trixie"))
         self.assertTrue(changelog.endswith("\nlib (0.3-0) trixie; urgency=medium\n"))
+
+    def test_a_series_dpkg_source_skipped_is_refused(self) -> None:
+        self.write("patches/lib/0001-a.patch", "a")
+        self.write("packages/media/lib/series", "lib/0001-a.patch\n")
+        self.write("packages/media/lib/debian/source/format", "3.0 (quilt)\n")
+        with mock.patch("tvb_build.build.subprocess.run"), self.assertRaises(RecipeError):
+            build.stage(self.load(), "0.3-1", "aaaa", replace(CONFIG, stage=self.root / "stage"))
 
     def test_patches_refused_where_dpkg_source_would_ignore_them(self) -> None:
         self.write("patches/lib/0001-a.patch", "a")
@@ -99,6 +120,7 @@ class Stage(RepoTestCase):
         self.assertEqual(template.count("XB-X-Tvb-Inputs: aaaa"), 2)
 
     def test_source_debian_and_changelog(self) -> None:
+        self.write("src/lib/debian/rules", "upstream's\n")
         self.write("src/lib/.gitignore", "build/\n")
         self.write("src/lib/build/lib.o", "object")
         tree = build.stage(self.load(), "0.3-1", "aaaa", replace(CONFIG, stage=self.root / "stage"))
@@ -107,6 +129,7 @@ class Stage(RepoTestCase):
         self.assertFalse((tree / "build").exists())
         self.assertIn("XB-X-Tvb-Inputs: aaaa", (tree / "debian/control").read_text())
         self.assertFalse((tree / "debian/control.in").exists())
+        self.assertFalse((tree / "debian/rules").exists())
         changelog = (tree / "debian/changelog").read_text()
         self.assertTrue(changelog.startswith("lib (0.3-1) trixie; urgency=medium\n"))
         self.assertIn(" -- Us <us@example.org>  ", changelog)

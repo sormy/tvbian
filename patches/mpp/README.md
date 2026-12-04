@@ -12,4 +12,5 @@ after it finds `/dev/mpp_service`. `va-driver/build.sh` applies it to MPP at the
 
 `0002`: IEP2 deinterlace gives two pictures for each interlaced one, but stock MPP lost the first
 field, the last picture's two, and the last picture before a format change. The patch deinterlaces
-those spatially and drains before the new format. The `ffmpeg9` build applies it to MPP 1.1.0.
+those spatially and drains before the new format. `packages/media/rkmpp` applies it to MPP 1.1.0,
+which `ffmpeg9` links in.

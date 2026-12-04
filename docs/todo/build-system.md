@@ -65,9 +65,9 @@ Builds and tests from a sparse checkout of its prefix alone: its own Make, Meson
 kernel's interfaces and the skips it is handed; the host half keeps the boards, the history and the
 report. Installed, it is the suite `regression.py` runs and a user's bug report.
 
-MPP: one `rkmpp` recipe, `own` (Debian has none), builds it static with both our patches into
-`librockchip-mpp-dev`, build-only. `va-driver` and `ffmpeg9` link it with its symbols hidden: no
-runtime package, and inert on a box without `/dev/mpp_service`.
+MPP: one `rkmpp` recipe, `own` (Debian has none), builds it static into `librockchip-mpp-dev`,
+build-only; `ffmpeg9` links it in. `va-driver` moves onto it once it carries `0001`, which leaves
+the platform probe to the program: FFmpeg's `rkmpp` codecs must call it first.
 
 ### The recipe
 
@@ -101,6 +101,7 @@ From `watch`: `Source`, `Mode` (`git`, `http`), `Matching-Pattern`, `Component`,
 | `Extends`       | a recipe this one inherits, as `-next` kernels |
 | `Held`          | why it stays out of releases                   |
 | `Ccache`        | `off` or its own's size; `ci`, `local` each    |
+| `Epoch`         | an `own` package's, above an earlier scheme    |
 
 The pattern's group is the version, the newest match wins: one version pins, a wildcard floats.
 
@@ -231,6 +232,7 @@ Each checked by a payload diff against today's build; its scripts go with it.
    `debian/control.in` stamped too. Then `wpewebkit`: sid's source (`Suite`), our librice added to
    its `Build-Depends`, a cache of its own and none in CI (`Ccache`), its rules changed by a patch.
    Then `falkon`, on qtwpewebkit: its `debian/` changed by a patch too.
-4. Our extras and `src/`.
+4. Our extras and `src/`: `ffmpeg9` first, FFmpeg's release (`Mode: http`) on `rkmpp`, its `Epoch`
+   above the extra's `+tvb` versions.
 5. Modules, then kernels.
 6. Release: snapshot, carry, no step down, rehearsal, publish.

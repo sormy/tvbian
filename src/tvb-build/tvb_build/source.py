@@ -6,6 +6,7 @@ import hashlib
 import re
 import shutil
 import subprocess
+import urllib.request
 from dataclasses import dataclass
 from functools import cache, cached_property
 from pathlib import Path
@@ -137,6 +138,42 @@ class GitSource:
         return []
 
 
+@dataclass(frozen=True)
+class HttpSource:
+    """An upstream's release tarball, at a pinned SHA-256; the pattern's group on its name is the
+    version."""
+
+    url: str
+    pattern: str
+    sha256: str
+
+    @property
+    def file_name(self) -> str:
+        return self.url.rsplit("/", 1)[-1]
+
+    def version(self) -> str:
+        found = re.fullmatch(self.pattern, self.file_name)
+        if found is None:
+            raise SourceError(f"{self.url}: its name does not match {self.pattern}")
+        return found.group(1)
+
+    def inputs(self) -> list[str]:
+        return [f"source={self.sha256}"]
+
+    def unpack(self, into: Path) -> None:
+        tarball = into.parent / self.file_name
+        into.mkdir(parents=True)
+        urllib.request.urlretrieve(self.url, tarball)
+        if digest(tarball) != self.sha256:
+            raise SourceError(f"{self.url}: not the SHA-256 its recipe pins")
+        subprocess.run(
+            ["tar", "-xf", str(tarball), "-C", str(into), "--strip-components=1"], check=True
+        )
+
+    def history(self) -> list[Path]:
+        return []
+
+
 def newest_record(showsrc: str) -> Paragraph | None:
     records = deb822.parse(showsrc)
     return max(records, key=lambda r: debversion.sort_key(r["Version"])) if records else None
@@ -243,4 +280,4 @@ class DebianSource:
         return []
 
 
-Source = PathSource | GitSource | DebianSource
+Source = PathSource | GitSource | HttpSource | DebianSource

@@ -66,6 +66,16 @@ def add_patches(tree: Path, patches: list[Path]) -> None:
             series.write(patch.name + "\n")
 
 
+def check_applied(tree: Path, recipe: Recipe) -> None:
+    """dpkg-source takes a series whose first patch fails without fuzz for one already applied, and
+    builds without it."""
+    applied = tree / ".pc/applied-patches"
+    names = applied.read_text().split() if applied.is_file() else []
+    missing = [p.name for p in recipe.patches if p.name not in names]
+    if missing:
+        raise RecipeError(f"{recipe.relative}: not applied without fuzz, from {missing[0]}")
+
+
 def stage(recipe: Recipe, version: str, key: str, config: Config) -> Path:
     """The source, its debian/ (ours, or Debian's) and the patches, stamped."""
     tree = config.stage / recipe.name / "src"
@@ -73,6 +83,8 @@ def stage(recipe: Recipe, version: str, key: str, config: Config) -> Path:
     recipe.upstream.unpack(tree)
     own = recipe.folder / "debian"
     if own.is_dir():
+        # in place of any upstream ships
+        shutil.rmtree(tree / "debian", ignore_errors=True)
         shutil.copytree(own, tree / "debian")
     if recipe.patches:
         source_format = tree / "debian/source/format"
@@ -86,6 +98,7 @@ def stage(recipe: Recipe, version: str, key: str, config: Config) -> Path:
     if recipe.patches:
         # applied before the stamps, so a patch to debian/control matches it as Debian wrote it
         subprocess.run(["dpkg-source", "--before-build", str(tree)], check=True)
+        check_applied(tree, recipe)
     for control in (tree / name for name in CONTROLS):
         if control.is_file():
             text = stamp_control(control.read_text(), key) + "\n"
@@ -127,8 +140,10 @@ def file_architecture(listed: str, architecture: str) -> str | None:
 
 
 def deb_names(recipe: Recipe, version: str, architecture: str) -> list[str]:
+    """dpkg's file names, which leave the epoch out."""
+    unnumbered = version.partition(":")[2] or version
     return [
-        f"{b['Package']}_{version}_{built}.deb"
+        f"{b['Package']}_{unnumbered}_{built}.deb"
         for b in recipe.binaries
         if (built := file_architecture(b.get("Architecture", "any"), architecture))
     ]

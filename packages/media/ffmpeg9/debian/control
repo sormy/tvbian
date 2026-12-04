@@ -1,0 +1,19 @@
+Source: ffmpeg9
+Section: video
+Priority: optional
+Maintainer: TVBian <archive@tvbian.com>
+Build-Depends: debhelper-compat (= 13),
+               pkgconf,
+               libdrm-dev,
+               libudev-dev,
+               libva-dev,
+               librockchip-mpp-dev
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+Homepage: https://ffmpeg.org
+
+Package: ffmpeg9
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: FFmpeg 9 with V4L2 request, mem2mem and Rockchip MPP codecs
+ ffmpeg9 and ffprobe9, beside Debian's ffmpeg.

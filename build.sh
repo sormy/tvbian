@@ -6,7 +6,7 @@
 #          ./build.sh firmware <dir>          tvb-firmware-<chip>, from firmware/<dir>/
 #          ./build.sh base                    tvb-base, what every box gets, from base/
 #          ./build.sh keyring                 tvb-archive-keyring
-#          ./build.sh extra <name>            extras/<name>: Debian's or upstream's, our patches
+#          ./build.sh extra <name>            extras/<name>: an upstream release Debian does not ship
 #          ./build.sh va-driver               tvb-va-driver, every backend in one driver;
 #                                             check: the driver, then the host's tests
 #          ./build.sh session <name>          tvb-<name>, from session/<name>/

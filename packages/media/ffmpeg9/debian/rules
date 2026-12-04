@@ -1,0 +1,30 @@
+#!/usr/bin/make -f
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+include /usr/share/dpkg/buildflags.mk
+
+PROGRAMS = ffmpeg ffprobe
+INSTALL_DIR = /usr/lib/ffmpeg9
+
+%:
+	dh $@
+
+# static, its codecs alone; MPP linked in
+override_dh_auto_configure:
+	./configure --prefix=$(INSTALL_DIR) --pkg-config-flags=--static \
+	  --disable-autodetect --disable-doc --disable-debug --disable-stripping \
+	  --enable-libdrm --enable-libudev --enable-v4l2-request --enable-v4l2-m2m --enable-rkmpp \
+	  --enable-vaapi --enable-version3 --enable-static --disable-shared \
+	  --extra-cflags="$(CPPFLAGS) $(CFLAGS)" --extra-ldflags="$(LDFLAGS)"
+
+override_dh_auto_build:
+	dh_auto_build -- $(PROGRAMS)
+
+override_dh_auto_install:
+	install -D -t debian/ffmpeg9$(INSTALL_DIR) $(PROGRAMS)
+
+# FATE needs its samples
+override_dh_auto_test:
+
+# its distclean needs a configured tree
+override_dh_auto_clean:
+	[ ! -f ffbuild/config.mak ] || $(MAKE) distclean

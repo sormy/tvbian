@@ -1,0 +1,4 @@
+# linked in static: no box installs a shared MPP, nor the legacy VPU wrapper
+usr/lib/*/librockchip_mpp.so*
+usr/lib/*/librockchip_vpu.so*
+usr/lib/*/pkgconfig/rockchip_vpu.pc

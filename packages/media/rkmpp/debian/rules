@@ -1,0 +1,12 @@
+#!/usr/bin/make -f
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+%:
+	dh $@ --buildsystem=cmake
+
+override_dh_auto_configure:
+	dh_auto_configure -- -DBUILD_TEST=OFF
+
+# staged apart, so the package takes the static library alone
+override_dh_auto_install:
+	dh_auto_install --destdir=debian/tmp
