@@ -45,8 +45,8 @@ A recipe's `Source` is where its source comes from, by `Mode`:
   `Build-Depends`, the packages our patches build with, are added to Debian's.
 
 A `series` beside the recipe lists patches, one path under the repo's `patches/` a line, applied
-after any the source carries; a `#` starts a comment. They need source format `3.0 (quilt)`; a build
-refuses any other.
+after any the source carries, before the control is stamped, so a patch may change `debian/`; a `#`
+starts a comment. They need source format `3.0 (quilt)`; a build refuses any other.
 
 A recipe's `Ccache` sets its compiler cache: `12G, ci off`. A value alone sets both places; one
 after `ci` or `local` sets that place, overriding it. A value is `off`, or a size: a cache of its

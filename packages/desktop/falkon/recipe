@@ -1,0 +1,7 @@
+# Debian's own source built on WPE WebKit through qtwpewebkit instead of QtWebEngine, so it paints
+# and decodes video on the box's GPU and video engine
+Source: falkon
+Mode: debian
+Kind: shadow
+Build-Depends: libqtwpewebkit-dev
+Held: video in Falkon is not watchable yet: the desktop's GPU path is too slow on Mali-450

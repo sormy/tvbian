@@ -80,14 +80,17 @@ def stage(recipe: Recipe, version: str, key: str, config: Config) -> Path:
         if found != QUILT:
             raise RecipeError(f"{recipe.relative}: patches need source format {QUILT}, not {found}")
         add_patches(tree, recipe.patches)
+    log = tree / "debian/changelog"
+    earlier = "\n" + log.read_text() if log.is_file() else ""
+    log.write_text(changelog(recipe, version, config) + earlier)
+    if recipe.patches:
+        # applied before the stamps, so a patch to debian/control matches it as Debian wrote it
+        subprocess.run(["dpkg-source", "--before-build", str(tree)], check=True)
     for control in (tree / name for name in CONTROLS):
         if control.is_file():
             text = stamp_control(control.read_text(), key) + "\n"
             added = recipe.added_build_depends
             control.write_text(text if added is None else add_build_depends(text, added))
-    log = tree / "debian/changelog"
-    earlier = "\n" + log.read_text() if log.is_file() else ""
-    log.write_text(changelog(recipe, version, config) + earlier)
     return tree
 
 

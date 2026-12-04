@@ -938,7 +938,7 @@ def deb_md5sums(path: Path) -> str:
 
 
 def sha(path: Path) -> str:
-    """A file's content, short: a rebuilt package keeps its version, 0~local, not its hash."""
+    """A file's content, short: a rebuilt package keeps its version, 0+local, not its hash."""
     return full_sha(path)[:12]
 
 

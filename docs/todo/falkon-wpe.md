@@ -254,9 +254,9 @@ to probe:
 
 ## Release
 
-- [ ] **Packages**: `packages/desktop/qtwpewebkit` and `extras/falkon` build `libqtwpewebkit0`,
-      `libqtwpewebkit-dev` and Falkon as Debian's `falkon` on them; shipped once YouTube plays on
-      every family, before the desktop that recommends Falkon.
+- [ ] **Packages**: `packages/desktop/qtwpewebkit` and `packages/desktop/falkon` build
+      `libqtwpewebkit0`, `libqtwpewebkit-dev` and Falkon as Debian's `falkon` on them; shipped once
+      YouTube plays on every family, before the desktop that recommends Falkon.
 - [ ] **`patches/wpewebkit` upstream, first of all**: each one carried is a WebKit build ours to
       keep; the recipe retires with the last. `0001` and `0003` to `0009`, so it retires once Debian
       ships them; `0002` is WebKit 2.56's already. Each first checked against WebKit's main branch,

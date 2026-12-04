@@ -13,7 +13,7 @@ from tvb_build.recipe import Recipe, RecipeError
 CONFIG = Config(
     suite="trixie",
     debug=False,
-    revision="0~local",
+    revision="0+local",
     cpus=2,
     cache=True,
     ci=False,
@@ -63,7 +63,11 @@ class Stage(RepoTestCase):
         self.write("packages/media/lib/debian/patches/series", "debian.patch\n")
         self.write("packages/media/lib/debian/source/format", "3.0 (quilt)\n")
         self.write("packages/media/lib/debian/changelog", "lib (0.3-0) trixie; urgency=medium\n")
-        tree = build.stage(self.load(), "0.3-1", "aaaa", replace(CONFIG, stage=self.root / "stage"))
+        with mock.patch("tvb_build.build.subprocess.run") as run:
+            tree = build.stage(
+                self.load(), "0.3-1", "aaaa", replace(CONFIG, stage=self.root / "stage")
+            )
+        run.assert_any_call(["dpkg-source", "--before-build", str(tree)], check=True)
         series = (tree / "debian/patches/series").read_text()
         self.assertEqual(series, "debian.patch\n0001-a.patch\n")
         self.assertTrue((tree / "debian/patches/0001-a.patch").is_file())

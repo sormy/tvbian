@@ -92,24 +92,20 @@ for c in firmware/*/firmware.conf; do
   d=$(basename "$(dirname "$c")")
   plan firmware "$d" "tvb-firmware-$(sed -n 's/^FIRMWARE_CHIP=//p' "$c")" "$(bash release/inputs.sh firmware "$d")"
 done
-# an extra after those whose packages it builds against
 # held: a group its conf's HELD keeps out of releases, with the reason
 held() { (. "$1"; echo "${HELD:-}"); }
-for e in $(bash extras/build-with.sh --order); do
-  c=extras/$e/extra.conf
+for c in extras/*/extra.conf; do
+  e=$(basename "$(dirname "$c")")
   reason=$(held "$c")
   if [ -n "$reason" ]; then
     echo "extra $e held: $reason" >>"$REL/plan"
     continue
   fi
-  debian=$(bash extras/version.sh "$e")
-  if bash extras/carried.sh "$e" "$debian"; then
-    echo "extra $e retired: Debian's $debian carries its patches; delete extras/$e/" >>"$REL/plan"
-    continue
-  fi
   # shellcheck source=/dev/null
-  plan extra "$e" "$(. "$c"; echo "$PACKAGE")" "$(bash release/inputs.sh extra "$e" "$debian")" \
-    "$debian" +tvb "$(. "$c"; echo "${SOURCE:-$PACKAGE}")"
+  version=$(. "$c"; echo "$VERSION")
+  # shellcheck source=/dev/null
+  plan extra "$e" "$(. "$c"; echo "$PACKAGE")" "$(bash release/inputs.sh extra "$e" "$version")" \
+    "$version" +tvb "$(. "$c"; echo "$PACKAGE")"
 done
 reason=$(held va-driver/va-driver.conf)
 if [ -n "$reason" ]; then

@@ -16,7 +16,7 @@ ROOT=$WORK/root
 NAME=tvbian-$BOARD-$SUITE-$DATE
 rm -rf "$WORK" && mkdir -p "$WORK" /out/images
 
-newest() {  # the last built /out/debs/<package>_*.deb: a release's revision outsorts 0~local
+newest() {  # the last built /out/debs/<package>_*.deb: a release's revision outsorts 0+local
   local deb
   deb=$(find /out/debs -name "$1_*.deb" -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)
   [ -n "$deb" ] || { echo "✗ no $1 in build/out/debs: build it first" >&2; exit 1; }

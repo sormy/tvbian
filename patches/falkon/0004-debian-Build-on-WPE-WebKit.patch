@@ -1,0 +1,59 @@
+Subject: [PATCH] debian: Build on WPE WebKit
+
+The build switched over to WPE WebKit through QtWpeWebKit, and its
+dependencies with it:
+
+- GStreamer's playback plugins in place of QtWebEngine's QML module, which
+  the WPE build does not load: WebKit plays media and calls through
+  GStreamer, VA's decoders and WebRTC in -bad, its zero-copy sink in -gl, a
+  call's connectivity in -nice.
+- Hunspell's dictionaries, which WebKit spellchecks with.
+- Qt's SVG plugins, which QtWebEngine's packages brought along: without
+  them Falkon's own and the theme's SVG icons, the tabs' close and new-tab
+  buttons among them, are blank.
+
+---
+--- a/debian/control
++++ b/debian/control
+@@ -35,20 +35,24 @@
+ Package: falkon
+ Architecture: any
+ Depends: libqt6sql6-sqlite,
+- qml6-module-qtwebengine,
++ qt6-svg-plugins,
++ gstreamer1.0-plugins-base,
++ gstreamer1.0-plugins-good,
++ gstreamer1.0-plugins-bad,
++ gstreamer1.0-gl,
++ gstreamer1.0-nice,
+  ${misc:Depends},
+  ${shlibs:Depends},
+  libkf6archive-data,
+  libkf6coreaddons-data,
+-Suggests:
+- libqt6webenginecore6-bin
+ Recommends:
+- libsvtav1enc0
++ libsvtav1enc0,
++ hunspell-en-us | hunspell-dictionary
+ Conflicts: qupzilla (<< 3.0.0~)
+ Replaces: qupzilla (<< 3.0.0~)
+ Provides: www-browser
+-Description: lightweight web browser based on Qt WebEngine
+- Falkon is a new and very fast Qt Webengine browser. It aims to be a
++Description: lightweight web browser based on WPE WebKit
++ Falkon is a new and very fast WPE WebKit browser. It aims to be a
+  lightweight web browser available through all major platforms.
+  .
+  Falkon has all standard functions you expect from a web browser. It
+--- a/debian/rules
++++ b/debian/rules
+@@ -28,7 +28,7 @@
+ 	:
+ 
+ override_dh_auto_configure:
+-	dh_auto_configure
++	dh_auto_configure -- -DFALKON_WPE=ON
+ 	# create jquery.js and jquery-ui.js as symlinks rather than
+ 	# uglified files
+ 	ln -s jquery-1.12.4.js src/lib/data/html/jquery.js

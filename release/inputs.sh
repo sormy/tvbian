@@ -46,8 +46,7 @@ files() {
       sed -E 's/#.*//' base/package.list | awk 'NF && $1 != "link" {print "base/" $2}' ;;
     keyring) echo keyring/tvb-archive-keyring.gpg package/keyring.sh ;;
     extra)
-      echo "extras/$2/extra.conf" extras/build.sh extras/version.sh extras/carried.sh
-      for f in build.sh debian.sh; do [ ! -f "extras/$2/$f" ] || echo "extras/$2/$f"; done
+      echo "extras/$2/extra.conf" extras/build.sh "extras/$2/build.sh"
       # shellcheck source=/dev/null
       (. "extras/$2/extra.conf"; echo ${PATCHES:-}; [ -z "${SOURCES:-}" ] || find $SOURCES -type f | sort) ;;
     va-driver) echo va-driver/build.sh va-driver/src/* va-driver/deb/* patches/mpp/* ;;

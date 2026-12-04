@@ -57,7 +57,7 @@ AIC8800 set comes from Radxa's tree at the driver's commit and moves with the dr
 | Source                                 | Follows                                  |
 | -------------------------------------- | ---------------------------------------- |
 | Debian packages                        | the stable suite, through `apt`          |
-| Debian packages in `extras/`           | Debian's newest source, our patches over |
+| shadows in `packages/`                 | Debian's newest source, our patches over |
 | the build container                    | `debian:<stable>`, rebuilt as it changes |
 | `dtc`, `e2tools`                       | pinned release tag                       |
 | `rkdeveloptool`, `gxlimg`, `sunxi-fel` | pinned commit                            |
@@ -67,22 +67,9 @@ Host tools carry our patches and touch boards directly; they move by hand.
 
 ## Extras
 
-Two kinds, told apart by `extra.conf`, each with its own lifecycle:
-
-| Kind        | Conf                  | Names    | Version             | Rebuilt when                 | Retired when                     |
-| ----------- | --------------------- | -------- | ------------------- | ---------------------------- | -------------------------------- |
-| New package | `VERSION`, upstream's | our own  | `<upstream>+tvb<n>` | we bump `VERSION`            | we drop it                       |
-| Overlay     | `SOURCE`              | Debian's | `<Debian's>+tvb<n>` | the suite updates its source | Debian's version carries our fix |
-
-A fix Debian does not ship yet ships as an extra, shadowing Debian's package:
-`extras/<package>/extra.conf` names the Debian source, the package the plan tracks, our patches.
-`./build.sh extra <package>` rebuilds Debian's newest version of that source with the patches over
-it, every binary it makes, versioned `<Debian's>+tvb<n>`, so apt takes ours. A newer Debian version
-moves the plan's inputs, and the next release rebuilds the extra on it; until then Debian's wins, so
-a security update is never held back. Each patch is upstream's commit, backported, or written to go
-upstream as it is. Once every patch applies in reverse to Debian's newest source
-(`extras/carried.sh`), the plan builds nothing for the extra and says so: "retired … delete
-`extras/<package>/`"; Debian's version then reaches boxes as it is.
+An extra is an upstream release Debian does not ship, built beside Debian's by its own
+`extras/<name>/build.sh`. Its `extra.conf` names the `VERSION`, `<upstream>+tvb<n>`: rebuilt when we
+bump it, retired when we drop the extra. A fix to a package Debian ships is a recipe's `shadow`.
 
 ## Recipes
 

@@ -6,6 +6,6 @@ Mode: debian
 Kind: shadow
 Suite: sid
 Build-Depends: librice-dev
-# too big to share the compiler cache; off in CI until a rebuild shows a kept one would hit
+# too big to share the compiler cache; none in CI, which rebuilds it only when its source moves
 Ccache: 12G, ci off
 Held: video in Falkon is not watchable yet: the desktop's GPU path is too slow on Mali-450

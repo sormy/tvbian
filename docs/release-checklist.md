@@ -36,17 +36,17 @@ A package in `packages/<group>/<name>/`, built by `src/tvb-build`: our own code 
 
 ## An extra
 
-A Debian package rebuilt with our patches, or an upstream release beside Debian's, in
-`extras/<name>/`. The plan and CI find every `extras/*/extra.conf` themselves.
+An upstream release Debian does not ship, in `extras/<name>/`, built by its own `build.sh`. The plan
+and CI find every `extras/*/extra.conf` themselves.
 
-- [ ] `extra.conf` names `PACKAGE`, the binary the plan looks the extra up by; `SOURCE`, Debian's
-      source package, when it differs; `VERSION` only for an upstream release, which skips Debian's.
+- [ ] `extra.conf` names `PACKAGE`, the binary the plan looks the extra up by, and `VERSION`, the
+      release.
 - [ ] Every patch is in `PATCHES`, one path a line. The version moves when `extra.conf`,
       `extras/<name>/build.sh` or a listed patch does, nothing else: a file the build reads from
       anywhere else changes nothing published.
-- [ ] An upstream release's own `build.sh` writes its runtime libraries into `Depends`, and adds a
-      library it links to both its build and its runtime lists. It stamps its second argument as
-      `X-Tvb-Inputs`, or the plan never finds it published and rebuilds it every run.
+- [ ] Its own `build.sh` writes its runtime libraries into `Depends`, and adds a library it links to
+      both its build and its runtime lists. It stamps its second argument as `X-Tvb-Inputs`, or the
+      plan never finds it published and rebuilds it every run.
 - [ ] The plan sees it:
 
   ```sh
@@ -58,9 +58,6 @@ A Debian package rebuilt with our patches, or an upstream release beside Debian'
   ```sh
   ./build.sh extra <name>    # host: its debs in build/out/debs/
   ```
-
-- [ ] Once Debian carries every patch, the plan writes `extra <name> retired`: delete
-      `extras/<name>/`.
 
 ## A new kind of package
 

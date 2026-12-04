@@ -34,7 +34,7 @@
 #          ./build.sh boards                  all three plurals, then whether boards/ drifted from git
 #          ./build.sh test                    tests/, in the build container
 #   env:   TVB_BUILD_CPUS (all cores), TVB_BUILD_MEMORY (8g), TVB_BUILD_SUITE (Debian stable),
-#          TVB_BUILD_REVISION (0~local), TVB_BUILD_CACHE (1; 0: clean), TVB_BUILD_CCACHE_SIZE (5G),
+#          TVB_BUILD_REVISION (0+local), TVB_BUILD_CACHE (1; 0: clean), TVB_BUILD_CCACHE_SIZE (5G),
 #          TVB_BUILD_DEBUG (0; 1: a kernel's DEBUG_PATCHES too),
 #          TVB_RELEASE_GUARD (1; 0: skip the guard on paths changing package),
 #          TVB_APT_KEEP_DAYS (183: how long apt keeps a version after a newer one replaced it),
@@ -176,7 +176,7 @@ run() {  # run a command inside the image, the repo read-only at /repo
   local name=tvb-$$
   trap '"$RT" stop "$name" >/dev/null 2>&1; exit 130' INT TERM
   "$RT" run ${PLATFORM:+"$PLATFORM"} --rm --name "$name" -l project=tvbian -l tvbian.work="$WORK" \
-    --cpus "$CPUS" --memory "$MEMORY" -e TVB_BUILD_CPUS="$CPUS" -e TVB_BUILD_REVISION="${TVB_BUILD_REVISION:-0~local}" \
+    --cpus "$CPUS" --memory "$MEMORY" -e TVB_BUILD_CPUS="$CPUS" -e TVB_BUILD_REVISION="${TVB_BUILD_REVISION:-0+local}" \
     -e TVB_BUILD_CACHE="${TVB_BUILD_CACHE:-1}" -e TVB_BUILD_CCACHE_SIZE="${TVB_BUILD_CCACHE_SIZE:-5G}" \
     -e TVB_BUILD_DEBUG="${TVB_BUILD_DEBUG:-0}" \
     -e TVB_BUILD_SUITE="$SUITE" -e TVB_APT_KEEP_DAYS="${TVB_APT_KEEP_DAYS:-183}" ${settings[@]+"${settings[@]}"} \
@@ -254,7 +254,7 @@ case "$1" in
           firmware) TVB_BUILD_REVISION=$version run bash package/firmware.sh "$arg" ;;
           base) TVB_BUILD_REVISION=$version run bash package/base.sh ;;
           keyring) TVB_BUILD_REVISION=$version run bash package/keyring.sh ;;
-          extra) TVB_BUILD_REVISION=${version##*[+~]tvb} run bash extras/build.sh "$arg" ;;
+          extra) TVB_BUILD_REVISION=${version##*+tvb} run bash extras/build.sh "$arg" ;;
           va-driver) TVB_BUILD_REVISION=$version run bash va-driver/build.sh ;;
           session) TVB_BUILD_REVISION=$version run bash package/session.sh "$arg" ;;
           package) run "${TVB_BUILD[@]}" build "$arg" "$version" ;;

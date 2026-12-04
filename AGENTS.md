@@ -39,7 +39,7 @@ our boxes. A board's key names its model (`h96max-m20`), never its SoC.
 | `modules/`          | each out-of-tree driver: its pin, our patches, the step packaging it per kernel                |
 | `uboot/`            | each U-Boot a board package ships, and each FEL loader: pin, defconfig, the step building it   |
 | `package/`          | the steps building `tvb-<board>`, `tvb-firmware-<chip>`, `tvb-base` and `tvb-archive-keyring`  |
-| `extras/<package>/` | a Debian package we shadow until Debian ships the fix, or an upstream one beside Debian's      |
+| `extras/<package>/` | an upstream release Debian does not ship, built by its own script                              |
 | `va-driver/`        | our VA-API driver: its source, every backend in one build, the step building `tvb-va-driver`   |
 | `src/<library>/`    | a userspace library of our own: its source, its tests, its own build and install               |
 | `packages/<group>/` | a package in the new layout: its recipe and `debian/`, built from `src/` or upstream           |

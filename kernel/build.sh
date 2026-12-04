@@ -78,7 +78,7 @@ echo "✓ config matches the fragment"
 export SOURCE_DATE_EPOCH=$epoch KBUILD_BUILD_USER=tvbian KBUILD_BUILD_HOST=tvbian
 KDEB_CHANGELOG_DIST=$(sed -n 's/^VERSION_CODENAME=//p' /etc/os-release)
 KBUILD_BUILD_TIMESTAMP=$(date -u -d "@$epoch" '+%Y-%m-%d %H:%M:%S UTC')
-KDEB_PKGVERSION=$(make -s kernelversion)-${TVB_BUILD_REVISION:-0~local}
+KDEB_PKGVERSION=$(make -s kernelversion)-${TVB_BUILD_REVISION:-0+local}
 export KBUILD_BUILD_TIMESTAMP KDEB_PKGVERSION KDEB_CHANGELOG_DIST
 rm -f ../*.deb
 # the plain Image: U-Boot's booti takes it as is, not the Image.gz arm64 installs by default

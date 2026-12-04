@@ -7,7 +7,7 @@ set -euo pipefail
 NAME=$1
 SRC=/repo/session/$NAME
 PACKAGE=tvb-$NAME
-VERSION=${TVB_BUILD_REVISION:-0~local}
+VERSION=${TVB_BUILD_REVISION:-0+local}
 ROOT=/work/package/session/$NAME
 # shellcheck source=/dev/null
 . "$SRC/session.conf"

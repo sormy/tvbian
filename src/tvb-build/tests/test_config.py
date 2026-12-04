@@ -8,7 +8,7 @@ from tvb_build import config
 
 FILE = """suite = "trixie"
 debug = false
-revision = "0~local"
+revision = "0+local"
 cpus = "all"
 cache = true
 ci = false

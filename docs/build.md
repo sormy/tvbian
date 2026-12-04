@@ -69,13 +69,10 @@ make -C src/rkhdrvivid OUT=../../build/out/stage/rkhdrvivid/src/build check TARG
   STOCK=../../build/vendor-blobs/rk3528-hdr/libhdr_params_parser.so      # host
 ```
 
-An extra outranks Debian's package on a box by `tvb-base`'s apt pin on our repo, until the release
-plan retires it once Debian carries its patches.
-
 `./build.sh` alone lists every step and `TVB_BUILD_*` variable. A kernel's out-of-tree drivers,
 `modules/<name>.conf` naming it in `KERNELS`, build in its step into
 `tvb-<name>-modules-<kernelrelease>`; the metapackage depends on them. A local build is versioned
-`0~local`, below every published one. A board builds once `kernel/` has its `BOARD_KERNEL`.
+`0+local`, below every published one. A board builds once `kernel/` has its `BOARD_KERNEL`.
 `TVB_BUILD_SUITE=forky` builds against Debian testing. `TVB_BUILD_DEBUG=1` adds a kernel conf's
 `DEBUG_PATCHES`, test hooks no release ships.
 

@@ -17,8 +17,6 @@ a tiny distro on one GitHub account's free runners. It aims to be:
 - [ ] A failing package is carried; everything else still builds.
 - [ ] Every release rehearses the upgrade from the last one.
 - [ ] No shell but `debian/rules` and maintainer scripts.
-- [ ] Falkon in `packages/desktop`: `extras/build-with.sh` then stops skipping a `packages/` recipe
-      its `BUILD_WITH` names.
 - [ ] The test boxes off what was removed from the `apt` repo by hand: `gst-plugins-bad1.0` onto
       Debian's, `whitesur-theme` removed.
 - [ ] A release builds the commit or `.dsc` its plan resolved, not one the build resolves again.
@@ -197,8 +195,9 @@ ccache, for what does rebuild:
 - Sloppiness `include_file_mtime,include_file_ctime,time_macros`: trees are unpacked fresh; and
   `pch_defines`, so files built with precompiled headers are cached.
 - `/usr/lib/ccache` first in `PATH`, `CC=gcc`, `CXX=g++`.
-- WebKit's `Ccache: 12G, ci off`: its own, so it does not evict the kernels; off on GitHub until a
-  rebuild shows a kept one would hit. One build's is about 0.44 GB.
+- WebKit's `Ccache: 12G, ci off`: its own, so it does not evict the kernels. None on GitHub: CI
+  rebuilds it only when its source or patches change, and a rebuild of the same source with the
+  cache warm hit 44% and saved 3 of 32 minutes, its cache 1.9 GB.
 - Hits per build from its own `stats_log`.
 - Sizes by profile: `local` large, `remote` within CI's quota.
 
@@ -231,6 +230,7 @@ Each checked by a payload diff against today's build; its scripts go with it.
    `wlroots` and `labwc`: recipes in their `Build-Depends` order. Then `gstreamer`, and `mesa`: its
    `debian/control.in` stamped too. Then `wpewebkit`: sid's source (`Suite`), our librice added to
    its `Build-Depends`, a cache of its own and none in CI (`Ccache`), its rules changed by a patch.
+   Then `falkon`, on qtwpewebkit: its `debian/` changed by a patch too.
 4. Our extras and `src/`.
 5. Modules, then kernels.
 6. Release: snapshot, carry, no step down, rehearsal, publish.

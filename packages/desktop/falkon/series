@@ -1,0 +1,4 @@
+falkon/0001-Build-on-WPE-WebKit-through-QtWpeWebKit.patch
+falkon/0002-AdBlock-through-WebKit-content-blockers-on-QtWpeWebKit.patch
+falkon/0003-Spellcheck-languages-of-the-system-s-Hunspell-dictionaries-on-QtWpeWebKit.patch
+falkon/0004-debian-Build-on-WPE-WebKit.patch

@@ -42,20 +42,20 @@ from regression import (  # noqa: E402
 class KernelsTest(unittest.TestCase):
     def test_the_family_s_and_its_next_newest_each(self) -> None:
         debs = [
-            "linux-image-tvb-sunxi64_6.18.62-0~local_arm64.deb",
-            "linux-image-tvb-sunxi64_6.18.63-0~local_arm64.deb",
-            "linux-image-tvb-sunxi64-next_7.3.10-0~local_arm64.deb",
-            "linux-image-tvb-sunxi64-next_7.3.4-0~local_arm64.deb",
-            "linux-image-tvb-meson64_6.18.63-0~local_arm64.deb",
-            "linux-image-6.18.63-tvb-sunxi64_6.18.63-0~local_arm64.deb",
+            "linux-image-tvb-sunxi64_6.18.62-0+local_arm64.deb",
+            "linux-image-tvb-sunxi64_6.18.63-0+local_arm64.deb",
+            "linux-image-tvb-sunxi64-next_7.3.10-0+local_arm64.deb",
+            "linux-image-tvb-sunxi64-next_7.3.4-0+local_arm64.deb",
+            "linux-image-tvb-meson64_6.18.63-0+local_arm64.deb",
+            "linux-image-6.18.63-tvb-sunxi64_6.18.63-0+local_arm64.deb",
         ]
         self.assertEqual(kernels("sunxi64", debs), ["6.18.63-tvb-sunxi64", "7.3.10-tvb-sunxi64"])
 
     def test_the_kernels_option_picks_its_series(self) -> None:
         debs = [
-            "linux-image-tvb-rk35xx_6.1.172-0~local_arm64.deb",
-            "linux-image-tvb-rk35xx-next_6.12.69-0~local_arm64.deb",
-            "linux-image-tvb-rk35xx-next2_7.3.4-0~local_arm64.deb",
+            "linux-image-tvb-rk35xx_6.1.172-0+local_arm64.deb",
+            "linux-image-tvb-rk35xx-next_6.12.69-0+local_arm64.deb",
+            "linux-image-tvb-rk35xx-next2_7.3.4-0+local_arm64.deb",
         ]
         own, nxt, next2 = "6.1.172-tvb-rk35xx", "6.12.69-tvb-rk35xx", "7.3.4-tvb-rk35xx-next2"
         expected = {
@@ -85,7 +85,7 @@ class KernelsTest(unittest.TestCase):
         self.assertIn("{engine}", video[0].command)
 
     def test_a_family_without_next_runs_one(self) -> None:
-        debs = ["linux-image-tvb-rk35xx_6.1.172-0~local_arm64.deb"]
+        debs = ["linux-image-tvb-rk35xx_6.1.172-0+local_arm64.deb"]
         self.assertEqual(kernels("rk35xx", debs), ["6.1.172-tvb-rk35xx"])
 
     def test_a_board_s_family_from_its_conf(self) -> None:
@@ -529,8 +529,8 @@ class InstallTest(unittest.TestCase):
     def test_only_what_changed_is_sent_and_installed(self) -> None:
         debs = Path(tempfile.mkdtemp())
         for name, data in (
-            ("linux-image-6.1.172-tvb-rk35xx_6.1.172-0~local_arm64.deb", b"kernel"),
-            ("tvb-h96max-m2-plus_0~local_arm64.deb", b"board, rebuilt"),
+            ("linux-image-6.1.172-tvb-rk35xx_6.1.172-0+local_arm64.deb", b"kernel"),
+            ("tvb-h96max-m2-plus_0+local_arm64.deb", b"board, rebuilt"),
         ):
             (debs / name).write_bytes(data)
         kernel, board = sorted(p.name for p in debs.iterdir())
