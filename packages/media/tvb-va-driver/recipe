@@ -1,0 +1,5 @@
+# our VA-API driver: every backend in one driver, on our static MPP
+Source: src/va-driver
+Mode: path
+Kind: own
+Held: its use is not proven: no program plays video through it watchably on the desktop yet

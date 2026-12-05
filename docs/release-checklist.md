@@ -39,7 +39,7 @@ A package in `packages/<group>/<name>/`, built by `src/tvb-build`: our own code 
 
 ## A new kind of package
 
-A package that is not a recipe, built by a step of its own, as `va-driver/` is. Everything above
+A package that is not a recipe, built by a step of its own, as a board's is. Everything above
 applies, and the wiring a recipe gets for free has to be added by hand:
 
 - [ ] `build.sh`: the step in the list of steps it accepts, the usage line, the loop of `debs` and

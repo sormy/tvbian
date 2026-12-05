@@ -22,7 +22,6 @@ on:
       - build-env/**
       - kernel/**
       - modules/**
-      - va-driver/**
       - session/**
       - uboot/**
       - patches/**
@@ -44,7 +43,6 @@ on:
       - build-env/**
       - kernel/**
       - modules/**
-      - va-driver/**
       - session/**
       - uboot/**
       - patches/**

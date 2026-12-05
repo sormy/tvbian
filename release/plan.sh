@@ -82,13 +82,5 @@ for c in boards/*/board.conf; do
   [ -n "$k" ] && [ -f "kernel/$k.conf" ] || continue
   plan board "$b" "tvb-$b" "$(bash release/inputs.sh board "$b")"
 done
-# held: a group its conf's HELD keeps out of releases, with the reason
-held() { (. "$1"; echo "${HELD:-}"); }
-reason=$(held va-driver/va-driver.conf)
-if [ -n "$reason" ]; then
-  echo "va-driver held: $reason" >>"$REL/plan"
-else
-  plan va-driver - tvb-va-driver "$(bash release/inputs.sh va-driver)"
-fi
 TVB_BUILD_APT_URL=$APT PYTHONPATH=src/tvb-build python3 -m tvb_build plan >>"$REL/plan"
 cat "$REL/plan"

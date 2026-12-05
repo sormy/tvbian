@@ -1,0 +1,28 @@
+Source: tvb-va-driver
+Section: video
+Priority: optional
+Maintainer: TVBian <archive@tvbian.com>
+Build-Depends: debhelper-compat (= 13),
+ dh-exec,
+ pkgconf,
+ libva-dev,
+ libdrm-dev,
+ librockchip-mpp-dev,
+# make check: the CPU test engine on FFmpeg's decoders, run by the clients a box runs
+ libavcodec-dev <!nocheck>,
+ python3 <!nocheck>,
+ xvfb <!nocheck>,
+ vainfo <!nocheck>,
+ ffmpeg <!nocheck>,
+ mpv <!nocheck>,
+ gstreamer1.0-tools <!nocheck>,
+ gstreamer1.0-plugins-bad <!nocheck>
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: tvb-va-driver
+Architecture: arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: VA-API driver for V4L2 and Rockchip MPP video engines
+ Hardware decode and encode for VA-API programs on a stateless or stateful V4L2 decoder, or
+ Rockchip's MPP, under the names libva looks for on the GPU's render node.

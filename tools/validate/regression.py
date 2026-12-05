@@ -79,11 +79,11 @@ CLIPS = ROOT / "build" / "validate" / "video" / "clips"
 RESULTS = ROOT / "build" / "validate" / "regression"
 INVENTORY = "inventory."  # box.py's device-class lines, which parity compares
 # the VA suite, run against the installed driver, and the session's check, with their clips
-VA_SUITE = ROOT / "va-driver" / "tests"
+VA_SUITE = ROOT / "src" / "va-driver" / "tests"
 VA_FILES = ("vaapi_test.py", "headers.py")
-VA_PROBE = ROOT / "build" / "out" / "va-driver" / "driver" / "va_probe"
-VA_CLIPS = ROOT / "build" / "out" / "va-driver" / "clips"
+VA_CLIPS = ROOT / "build" / "validate" / "va-driver" / "clips"
 DRI_DIR = "/usr/lib/aarch64-linux-gnu/dri"
+VA_PROBE = "/usr/libexec/tvb-va-driver/va_probe"
 # the box's clip folders a new run keeps: only changed clips are sent again
 CLIP_DIRS = {"video": CLIPS, "va-clips": VA_CLIPS}
 BOX_DIR = "/var/lib/tvb-regress"
@@ -364,7 +364,7 @@ def steps(profile: str, family: str, iperf: str, board_family_name: str) -> list
         "--driver-dir",
         DRI_DIR,
         "--probe",
-        f"{BOX_DIR}/va_probe",
+        VA_PROBE,
     ]
     va += ["--clips", f"{BOX_DIR}/va-clips", "--family", board_family_name]
     out.append(Step("va", va, long))
@@ -568,8 +568,8 @@ class Deployment:
             r for r in releases if not any(n.startswith(f"linux-image-{r}_") for n in wanted)
         ]:
             raise NotStarted(f"no linux-image package for {', '.join(missing)} in {DEBS}")
-        if "va" in self.scope and not VA_PROBE.exists():
-            raise NotStarted(f"no {VA_PROBE.relative_to(ROOT)}: ./build.sh va-driver")
+        if "va" in self.scope and not newest("tvb-va-driver_*_arm64.deb"):
+            raise NotStarted("no tvb-va-driver: ./build.sh package packages/media/tvb-va-driver")
         wanted += [
             board.name,
         ]
@@ -642,8 +642,6 @@ class Deployment:
         for name in VA_FILES if "va" in self.scope else ():
             self.box.put(f"{BOX_DIR}/{name}", (VA_SUITE / name).read_bytes())
         if "va" in self.scope:
-            self.box.put(f"{BOX_DIR}/va_probe", VA_PROBE.read_bytes())
-            self.box.run(f"sudo -n chmod +x {BOX_DIR}/va_probe", check=True)
             self.sync_clips("va-clips")
         plan = {
             "board": self.board,

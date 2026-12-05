@@ -29,8 +29,6 @@ a tiny distro on one GitHub account's free runners. It aims to be:
       arm64 runner has 4 cores and 16 GB.
 - [ ] A shadow whose patches Debian's version carries, every one applying in reverse, fails the
       plan: "retired: Debian's <version> carries its patches; delete the recipe"
-- [ ] `release/repo.sh` publishes `tvb-va-driver` once unheld: today it copies no `va-driver` debs
-      into the repo.
 
 ## Appendix: the design
 
@@ -60,7 +58,6 @@ Builds and tests from a sparse checkout of its prefix alone: its own Make, Meson
 
 | Today            | Moves to         | Loses                                |
 | ---------------- | ---------------- | ------------------------------------ |
-| `va-driver/`     | `src/va-driver`  | `deb/`, its own MPP and FFmpeg       |
 | `tools/amlcmd`   | `src/amlcmd`     | `build.sh`, for a Makefile           |
 | `tools/dtcx`     | `src/dtcx`       |                                      |
 | `tools/validate` | `src/board-test` | its host half, to `tools/regression` |
@@ -70,8 +67,7 @@ kernel's interfaces and the skips it is handed; the host half keeps the boards, 
 report. Installed, it is the suite `regression.py` runs and a user's bug report.
 
 MPP: one `rkmpp` recipe, `own` (Debian has none), builds it static into `librockchip-mpp-dev`,
-build-only, with both `patches/mpp/`; `ffmpeg` and `ffmpeg9` link it in, and `va-driver` moves onto
-it.
+build-only, with both `patches/mpp/`; `ffmpeg`, `ffmpeg9` and `tvb-va-driver` link it in.
 
 ### The recipe
 
@@ -236,10 +232,10 @@ Each checked by a payload diff against today's build; its scripts go with it.
    `debian/control.in` stamped too. Then `wpewebkit`: sid's source (`Suite`), our librice added to
    its `Build-Depends`, a cache of its own and none in CI (`Ccache`), its rules changed by a patch.
    Then `falkon`, on qtwpewebkit: its `debian/` changed by a patch too.
-4. Our extras and `src/`: `ffmpeg9` first, FFmpeg's release (`Mode: http`) on `rkmpp`, its `Epoch`
-   above the extra's `+tvb` versions; held once `ffmpeg`, Debian's shadowed with the same patches,
-   carries them. Then `deqp`, on VK-GL-CTS's tag, and `whitesur`, the last extra; `extras/` and its
-   steps removed.
+4. Our extras and `src/`: `src/va-driver` ✅; `ffmpeg9` first, FFmpeg's release (`Mode: http`) on
+   `rkmpp`, its `Epoch` above the extra's `+tvb` versions; held once `ffmpeg`, Debian's shadowed
+   with the same patches, carries them. Then `deqp`, on VK-GL-CTS's tag, and `whitesur`, the last
+   extra; `extras/` and its steps removed.
 
 5. Modules, then kernels: each module's recipe in `packages/modules/`, beside its chip's firmware.
 6. Release: snapshot, carry, no step down, rehearsal, publish.

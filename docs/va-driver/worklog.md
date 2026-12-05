@@ -598,3 +598,17 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
   before, nothing from MPP after. The M2 Plus: H.264 and HEVC decode through `h264_rkmpp` and
   `hevc_rkmpp`, 30 of 30 frames each; `vainfo` names the `rkmpp` backend; a VA decode of H.264 runs
   all 30 frames. The driver's host check passes.
+
+## 2026-12-05 — `src/va-driver` and a recipe
+
+- The driver is a project of its own, `src/va-driver`, with a Makefile: libva, libdrm and MPP by
+  `pkg-config`, MPP from the `rkmpp` recipe's `librockchip-mpp-dev` (1.1.0, the commit pinned
+  before, with `0002` added). The host check's engine is our FFmpeg 7.1.6, its `0039` the
+  `decode_order` the old FFmpeg 9.0.2 build was patched for. `packages/media/tvb-va-driver` packages
+  it, held as before; the probe ships in it, `/usr/libexec/tvb-va-driver/va_probe`.
+- The package's build runs `make check`: 133 pass, 0 FAIL, the 33 UNTESTED GStreamer and VC-1
+  mapping lines as before. Its files are the old step's plus the probe.
+- FFmpeg 9.0.2 on the Mac refused `-top 1` for `mpeg2-interlaced`, an option it no longer has;
+  `setfield=tff` marks the field order instead, on 7.1 and 9.0. The clip probes `tt`.
+- The M2 Plus, vendor 6.1.172, the new package installed, `tools/validate/va_driver.py`: 95 pass, 0
+  FAIL; `va.mpv.vaapi` UNTESTED, no labwc there, as on 2026-12-04; no speed line slower.

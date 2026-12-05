@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """The VA-API driver against Debian's own clients: decode, encode, surface calls.
 
-In the build container, the CPU test engine behind an Xvfb display (./build.sh va-driver check):
+On the build host, the CPU test engine behind an Xvfb display (make check):
     vaapi_test.py unit --driver-dir DIR   the C unit tests, then the rebuilds replayed
     vaapi_test.py host --driver-dir DIR
 On a box, the family's engine behind its render node, with the clips made on the host:
     vaapi_test.py clips --out DIR
-    vaapi_test.py box --driver-dir DIR --clips DIR [--driver-name tvb|v4l2_request]
-        [--device /dev/dri/renderD128]
+    vaapi_test.py box --driver-dir DIR --clips DIR [--probe FILE]
+        [--driver-name tvb|v4l2_request] [--device /dev/dri/renderD128]
 
 Every line is "key value"; "FAIL key" or "UNTESTED key" follows one whose check failed or could
-not run, as tools/validate/box.py prints them. Python's standard library only.
+not run. Python's standard library only.
 """
 
 from __future__ import annotations
@@ -140,7 +140,9 @@ CLIPS: dict[str, Clip] = {
     "vp8-odd": Clip("VP8Version0_3", "webm", VPX8, size=ODD_SIZE),
     "mpeg2": Clip("MPEG2Main", "mpg", MPEG2),
     "mpeg2-odd": Clip("MPEG2Main", "mpg", MPEG2, size=ODD_SIZE),
-    "mpeg2-interlaced": Clip("MPEG2Main", "mpg", MPEG2 + ["-flags", "+ildct+ilme", "-top", "1"]),
+    "mpeg2-interlaced": Clip(
+        "MPEG2Main", "mpg", MPEG2 + ["-flags", "+ildct+ilme", "-vf", "setfield=tff"]
+    ),
     "jpeg": Clip(
         "JPEGBaseline", "avi", ["-c:v", "mjpeg", "-q:v", "3"], frames=JPEG_FRAMES, size=SIZE
     ),
@@ -229,8 +231,8 @@ HELD: dict[str, set[str]] = {
 }
 # FFmpeg's word that the VA hwaccel refused a stream or a picture
 HWACCEL_REFUSED = re.compile(r"Failed to (end picture decode|create decode context)|hwaccel init")
-# 4K clips each client decodes as fast as it can: frames a second and CPU time a frame, compared
-# run to run by tools/validate/va_driver.py
+# 4K clips each client decodes as fast as it can: frames a second and CPU time a frame, to compare
+# run to run
 SPEED_SIZE = "3840x2160"
 # long enough that the engine's start-up, taken off, is small beside it
 SPEED_FRAMES = 600
@@ -1611,7 +1613,7 @@ def main() -> int:
     )
     parser.add_argument("mode", choices=["host", "unit", "box", "clips"])
     parser.add_argument("--driver-dir", type=Path, help="where tvb_drv_video.so is")
-    parser.add_argument("--clips", type=Path, default=Path("/work/va-driver/clips"))
+    parser.add_argument("--clips", type=Path, default=Path("build/clips"))
     parser.add_argument("--driver-name", default="tvb", help="the driver's libva name")
     parser.add_argument("--probe", type=Path, help="va_probe, if not beside the driver")
     parser.add_argument("--out", type=Path, help="clips: where to make them")

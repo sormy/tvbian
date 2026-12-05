@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "va-driver/tests"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vaapi_test  # noqa: E402
 
 

@@ -45,12 +45,10 @@ do the tools they need: `./build.sh tool <name>` builds one from `tools/<name>/`
 ./build.sh board h96max-m20             # host: tvb-h96max-m20, after the U-Boot it ships
 ./build.sh kernel kernel/meson64-next.conf   # host: the same on the next series, opt-in
 ./build.sh kernel kernel/rk35xx-next2.conf   # host: mainline beside the vendor kernels, opt-in
-./build.sh va-driver                    # host: tvb-va-driver, every backend in one driver
-./build.sh va-driver check              # host: the driver, then its tests on the host
 ./build.sh package packages/media/rkhdrvivid   # host: a packages/ recipe, by src/tvb-build
 ./build.sh debs                         # host: all of the above, every kernel and board
 ./build.sh image h96max-m20             # host: build/out/images/, from build/out/debs/
-./build.sh test                         # host: tests/ and src/tvb-build's, in the build container
+./build.sh test                         # host: tests/, src/tvb-build's and src/va-driver's
 ```
 
 A recipe's build installs every deb in `build/out/debs/` over Debian's, its build dependencies'
@@ -96,9 +94,8 @@ revision, `6.18.57-1` then `-2`, or `1` then `2`. Plan and notes land in `build/
 `release` is `plan` then `assemble`; `assemble` builds what the plan calls new, skipping a kernel
 whose debs are already in `build/out/debs/`, then the guard, the images and the repo.
 
-A group's conf can hold it out of releases: `HELD="<reason>"` in `va-driver/va-driver.conf`, or
-`Held: <reason>` in a recipe, keeps it out, the reason in the plan. Local builds are unaffected;
-remove the line to release it.
+`Held: <reason>` in a recipe keeps it out of releases, the reason in the plan. Local builds are
+unaffected; remove the line to release it.
 
 A path that moves between packages needs `Replaces` and `Breaks` on its new owner, versioned below
 the old owner's first release without it; `release/guard.sh` fails the release otherwise, checking

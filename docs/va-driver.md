@@ -10,7 +10,7 @@ A program reaches the video hardware one of three ways:
 - **V4L2, through GStreamer**: Debian's GStreamer already drives the H313's decoder and the
   S905L3's, ranked above software. Nothing to install.
 - **VA-API**: what most players and browsers ask for. TVBian's driver, `tvb-va-driver`
-  (`va-driver/README.md`), answers it on every chip; packaged, no image installs it yet.
+  (`src/va-driver/README.md`), answers it on every chip; packaged, no image installs it yet.
 - **TVBian's `ffmpeg`**: Debian's 7.1 with V4L2 request, mem2mem and MPP decoders, every chip;
   `ffmpeg9`, the same on 9.0.2, is held from releases.
 
@@ -23,9 +23,9 @@ measured · 🟡 the path exists, not tried · 🟠 works with known faults · �
 
 ## What the VA driver decodes and encodes
 
-Measured 2026-11-15 with `va-driver/tests/vaapi_test.py` on `tanix-tx1-v2` and `h96max-h313` (H313),
-`r69-1` (RK3518) and `h96max-m20` (S905L3, `meson-codecs` `0033`–`0036`). Each limit is what the
-engine reports, not a table: the largest picture offered.
+Measured 2026-11-15 with `src/va-driver/tests/vaapi_test.py` on `tanix-tx1-v2` and `h96max-h313`
+(H313), `r69-1` (RK3518) and `h96max-m20` (S905L3, `meson-codecs` `0033`–`0036`). Each limit is what
+the engine reports, not a table: the largest picture offered.
 
 | Decode            | H313                | RK35xx              | S905L3              |
 | ----------------- | ------------------- | ------------------- | ------------------- |

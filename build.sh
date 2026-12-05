@@ -3,8 +3,6 @@
 #   usage: ./build.sh kernel <kernel/*.conf>  its debs and metapackage
 #          ./build.sh uboot <board>           the U-Boot a board package ships
 #          ./build.sh board <board>           tvb-<board>, after its U-Boot
-#          ./build.sh va-driver               tvb-va-driver, every backend in one driver;
-#                                             check: the driver, then the host's tests
 #          ./build.sh package [<dir>]         a packages/ recipe's debs, or every one's
 #          ./build.sh session-check <name>    that package in a clean Debian, its labwc run headless
 #          ./build.sh debs                    all of the above
@@ -92,7 +90,7 @@ boards_files() {
 
 usage() { awk 'NR > 2 { if (!/^#/) exit; sub(/^# ?/, ""); print }' "$0"; exit 1; }
 case "${1:-}" in
-  kernel | uboot | board | va-driver | session-check | package | test | debs | image | images | plan | repo | assemble | release) ;;
+  kernel | uboot | board | session-check | package | test | debs | image | images | plan | repo | assemble | release) ;;
   serve) cd "$OUT" && exec python3 -m http.server 8000 ;;
   publish) exec bash release/publish.sh ;;
   tool)
@@ -204,14 +202,13 @@ case "$1" in
   board) board "${2:?usage: ./build.sh board <board>}" ;;
   test)
     run python3 -m unittest discover -s /repo/tests -v
-    run python3 -m unittest discover -s /repo/src/tvb-build/tests -t /repo/src/tvb-build -v ;;
-  va-driver) run bash va-driver/build.sh "${2:-}" ;;
+    run python3 -m unittest discover -s /repo/src/tvb-build/tests -t /repo/src/tvb-build -v
+    run python3 -m unittest discover -s /repo/src/va-driver/tests -v ;;
   package) run "${TVB_BUILD[@]}" build ${2:+"$2"} ;;
   session-check) run python3 tests/session_check.py "${2:?usage: ./build.sh session-check <name>}" ;;
   debs)
     for k in kernel/*.conf; do run bash kernel/build.sh "$k"; done
     for b in $(boards); do board "$b"; done
-    run bash va-driver/build.sh
     run "${TVB_BUILD[@]}" build ;;
   image) run bash image/build.sh "${2:?usage: ./build.sh image <board>}" ;;
   images) for b in $(boards); do run bash image/build.sh "$b"; done ;;
@@ -233,7 +230,6 @@ case "$1" in
           kernel) [ -f "$OUT/debs/linux-image-tvb-$(basename "$arg" .conf)_${version}_arm64.deb" ] ||
             TVB_BUILD_REVISION=${version##*-} run bash kernel/build.sh "$arg" ;;
           board) TVB_BUILD_REVISION=$version board "$arg" ;;
-          va-driver) TVB_BUILD_REVISION=$version run bash va-driver/build.sh ;;
           package) run "${TVB_BUILD[@]}" build "$arg" "$version" ;;
         esac
       done <"$OUT/release/plan"

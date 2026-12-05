@@ -39,7 +39,6 @@ our boxes. A board's key names its model (`h96max-m20`), never its SoC.
 | `modules/`          | each out-of-tree driver: its pin, our patches, the step packaging it per kernel                |
 | `uboot/`            | each U-Boot a board package ships, and each FEL loader: pin, defconfig, the step building it   |
 | `package/`          | the steps building `tvb-<board>`                                                               |
-| `va-driver/`        | our VA-API driver: its source, every backend in one build, the step building `tvb-va-driver`   |
 | `src/<library>/`    | a userspace library of our own: its source, its tests, its own build and install               |
 | `packages/<group>/` | a package in the new layout: its recipe and `debian/`, from `src/`, upstream or repo files     |
 | `session/<name>/`   | a session's files: our defaults for Debian's programs, `tvb-<name>`'s                          |
@@ -94,8 +93,8 @@ another, so nothing rots when one is rewritten.
 | `docs/video-support.md`                  | each SoC's hardware decode, encode and display formats, by codec     |
 | `docs/rk3528-datasheet.md`               | RK3528, RK3528A, RK3518 on mainline: each block's status and check   |
 | `docs/va-driver.md`                      | Debian's programs in hardware; what the VA driver adds               |
-| `va-driver/README.md`                    | the VA-API driver: what each engine offers, how VA maps onto it      |
-| `va-driver/worklog.md`                   | the VA-API driver's dated history, wrong turns included              |
+| `src/va-driver/README.md`                | the VA-API driver: what each engine offers, how VA maps onto it      |
+| `docs/va-driver/worklog.md`              | the VA-API driver's dated history, wrong turns included              |
 | `session/<name>/worklog.md`              | a session's dated history                                            |
 | `docs/emmc-layout.md`                    | the measured eMMC map: every replicated structure and its sectors    |
 | `docs/build.md`                          | `./build.sh`: hosts, steps, outputs, and making a release            |

@@ -14,19 +14,19 @@ a box of each family known here; no image installs it yet.
 - **Backends:** `src/backend_mpp.c` with libmpp; `src/backend_request.c` and `request_*.c`;
   `backend_v4l2m2m.c`; `backend_lavc.c`, libavcodec, in the host's build alone.
 - **Names:** libva names a driver after the DRM driver of the render node a client opens: the
-  package installs `tvb_drv_video.so` under each GPU's name in `build.sh`'s `GPU_DRIVERS`, and udev
-  links that node as `/dev/dri/va`. The same rule opens `/dev/dma_heap/system` to the `video` group,
-  where a desktop user's surfaces get their own memory. A user-environment generator has GStreamer's
-  `va` plugin load the driver (`GST_VA_ALL_DRIVERS`), ranks GStreamer's own stateless decoders out,
-  every node's, and on meson ranks the `va` decoders out: meson's holds each picture until later
-  packets, which GStreamer, syncing each first, never sends; GStreamer's own V4L2 decoders feed
-  ahead there, and the `va` encoders stay, ranked first, as GStreamer ranks them out. Where the
-  engine is MPP or a stateless decoder, it turns Firefox's decoder sandbox off
+  package installs `tvb_drv_video.so` under each GPU's name in the Makefile's `GPU_DRIVERS`, and
+  udev links that node as `/dev/dri/va`. The same rule opens `/dev/dma_heap/system` to the `video`
+  group, where a desktop user's surfaces get their own memory. A user-environment generator has
+  GStreamer's `va` plugin load the driver (`GST_VA_ALL_DRIVERS`), ranks GStreamer's own stateless
+  decoders out, every node's, and on meson ranks the `va` decoders out: meson's holds each picture
+  until later packets, which GStreamer, syncing each first, never sends; GStreamer's own V4L2
+  decoders feed ahead there, and the `va` encoders stay, ranked first, as GStreamer ranks them out.
+  Where the engine is MPP or a stateless decoder, it turns Firefox's decoder sandbox off
   (`MOZ_DISABLE_RDD_SANDBOX`), which opens `/dev/video*` alone. It ships the browsers' VA defaults
   too, each leaving VA off unless told: Firefox's decode, Chromium's decode and encode.
 - **Linking:** libmpp is linked in statically; the driver exports `__vaDriverInit_1_22` alone, so
-  the library's symbols meet no other copy in a process. `patches/mpp/` starts MPP's platform probe
-  on its first use, which the driver makes only where `/dev/mpp_service` is.
+  the library's symbols meet no other copy in a process. The MPP it links must start its platform
+  probe on its first use, which the driver makes only where `/dev/mpp_service` is, not at load.
 - **Vendor string:** `TVBian VA-API driver: <backend>`.
 - **megi's driver:** I read megi's GPL-3.0 `libva-v4l2_request` to learn how VA maps onto the
   stateless controls. None of its code is used.
@@ -380,32 +380,48 @@ VA carries none of these whole.
 
 ## Build
 
-On the host, in the repo checkout:
+It needs `libva`, `libdrm` and Rockchip's MPP as a static library, found by `pkg-config` as
+`rockchip_mpp`.
 
 ```sh
-./build.sh va-driver          # build/out/debs/tvb-va-driver_<version>_arm64.deb
-./build.sh va-driver check    # the driver and the CPU test engine, then the host's tests
+make                                              # build/tvb_drv_video.so, build/va_probe
+make install DESTDIR=<root> PREFIX=/usr LIBDIR=/usr/lib/<multiarch>
+make check                                        # the unit tests, then the CPU test engine
 ```
 
-The driver lands in `build/out/va-driver/driver/`, beside the probe the tests use. `check` also
-makes the clips, in `build/out/va-driver/clips/`. libmpp is built at the commit `build.sh` pins.
+`install` puts the driver under each GPU's name in `<libdir>/dri`, the probe in
+`<prefix>/libexec/tvb-va-driver`, and the udev rule in `<prefix>/lib/udev/rules.d`.
 
-The host's test engine links FFmpeg 9.0.2, patched with `patches/ffmpeg9/`'s `0039` so its H.264
-decoder hands pictures out in decode order. The host build carries the Cedrus backend too, which
-there writes its controls to a file for the mapping test.
+`check` builds the CPU test engine on libavcodec, found by `pkg-config`, whose H.264 decoder must
+offer the `decode_order` option, to hand pictures out in decode order. The engine carries the Cedrus
+backend too, which there writes its controls to a file for the mapping test. It needs Xvfb,
+`vainfo`, `ffmpeg`, `mpv`, `gstreamer1.0-tools` and `gstreamer1.0-plugins-bad`, and makes the clips
+first.
+
+## Clips
+
+Every clip the suite decodes is made by `make clips`, into `build/clips`, and a clip already there
+is kept. Each is one of two kinds, set in `tests/vaapi_test.py`'s `CLIPS` and `SPEED_CLIPS`:
+
+- **Encoded here**: FFmpeg's `testsrc2` pattern through its encoders (`libx264`, `libx265`,
+  `libvpx`, `mpeg2video`, `mpeg4`, `h263`, `mjpeg`), at the size, profile and tools a clip names.
+  Needs an FFmpeg with those encoders.
+- **Fetched**: VC-1, which FFmpeg cannot encode, as samples from its FATE suite,
+  `https://fate-suite.ffmpeg.org/`, each checked against its SHA-256.
 
 ## Test on a box
 
-On the host, after `./build.sh va-driver check`, with the box's SSH key in place:
+The suite drives Debian's own clients on a box with the driver installed: install
+`vainfo ffmpeg mpv gstreamer1.0-tools gstreamer1.0-plugins-bad` there first. A box running a local
+Mesa build needs that build's `libglx-mesa0` installed beside them. Make the clips on the host, copy
+them with `tests/vaapi_test.py` and `tests/headers.py` to the box, and there, as root:
 
 ```sh
-python3 tools/validate/va_driver.py --box root@<box>.local --family <family>
+python3 vaapi_test.py box --driver-dir /usr/lib/<multiarch>/dri \
+  --probe /usr/libexec/tvb-va-driver/va_probe --clips <clips> --family <family>
 ```
 
-It copies the driver, the suite and the clips to a private directory under the box's `/var/tmp`,
-runs the suite as root, and removes the directory. The suite drives Debian's own clients: install
-`vainfo ffmpeg mpv gstreamer1.0-tools gstreamer1.0-plugins-bad` on the box first. A box running a
-local Mesa build needs that build's `libglx-mesa0` installed beside them. Exit status 1 on any FAIL.
+Exit status 1 on any FAIL.
 
 ## Tests
 
@@ -446,12 +462,11 @@ local Mesa build needs that build's `libglx-mesa0` installed beside them. Exit s
 
 ## Results
 
-✅ the host, 2026-11-15, `./build.sh va-driver check`: exit 0. 40 rebuilds bit-exact against their
-clips; 39 clips decode identical to software; every Cedrus mapping and probe passes. UNTESTED:
-GStreamer, which needs a render node, and the mapping of interlaced VC-1 pictures, which
-`headers.py` does not read.
+✅ the host, 2026-11-15, the check: exit 0. 40 rebuilds bit-exact against their clips; 39 clips
+decode identical to software; every Cedrus mapping and probe passes. UNTESTED: GStreamer, which
+needs a render node, and the mapping of interlaced VC-1 pictures, which `headers.py` does not read.
 
-On a box of each family, 2026-11-15, `tools/validate/va_driver.py`:
+On a box of each family, 2026-11-15, the box suite:
 
 | Family       | Box            | Fails                             |
 | ------------ | -------------- | --------------------------------- |

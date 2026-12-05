@@ -1,6 +1,6 @@
 #!/bin/bash
 # Print the X-Tvb-Inputs hash of one package group: what the plan compares with the published deb.
-#   inputs.sh kernel <kernel/*.conf> <ref> | board <board> | va-driver
+#   inputs.sh kernel <kernel/*.conf> <ref> | board <board>
 # Beside the files, the versions of the tools that shape the group's bytes: none for copied files,
 # so a build image changed for another step rebuilds nothing it does not touch.
 set -euo pipefail
@@ -37,7 +37,6 @@ files() {
       [ ! -f "boards/$2/factory_boot0.bin" ] || echo "boards/$2/factory_boot0.bin"
       [ ! -f "boards/$2/next2/board.dtb" ] ||
         echo "boards/$2/next2/board.dtb" "boards/$2/next2/board.conf" package/board-fdt.postinst package/board-fdt.postrm ;;
-    va-driver) echo va-driver/build.sh va-driver/src/* va-driver/deb/* patches/mpp/* ;;
   esac
 }
 # settings <group> <arg>: what a conf sets, sorted, so a comment or a reordering moves nothing
@@ -54,7 +53,7 @@ settings() {
 }
 tools() {
   case $1 in
-    kernel | va-driver) gcc -dumpfullversion; ld --version | head -1 ;;
+    kernel) gcc -dumpfullversion; ld --version | head -1 ;;
     board)
       # shellcheck source=/dev/null
       (. "boards/$2/board.conf"; [ -z "${BOARD_UBOOT:-}" ] || { gcc -dumpfullversion; ld --version | head -1; }) ;;

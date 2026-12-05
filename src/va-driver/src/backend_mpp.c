@@ -18,9 +18,8 @@
 #include <rockchip/mpp_log.h>
 #include <rockchip/rk_mpi.h>
 #include <rockchip/rk_venc_cfg.h>
-
-/* MPP's own per-SoC table, not installed: linked statically, at a pinned commit */
-#include <mpp_soc.h>
+/* MPP's own per-SoC table, linked in statically */
+#include <rockchip/mpp_soc.h>
 
 #include "driver.h"
 #include "settings.h"
