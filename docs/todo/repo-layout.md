@@ -22,8 +22,8 @@ A board is a folder with a `board.conf`: no loop lists `boards/` by name.
 
 **A package's install files list its paths**, over a tree laid out at install paths: Debian's
 `debian/<package>.install`, renames by `dh-exec`, and `.links`, one flat file each, modes from git.
-They replace `package.list` as each package moves to its recipe, `tvb-base` and the firmware first.
-Decided 2026-12-05; `package.list` was kept for the same reasons on 2026-10-23.
+They replace `package.list` as each package moves to its recipe, `tvb-base`, the firmware and the
+session first. Decided 2026-12-05; `package.list` was kept for the same reasons on 2026-10-23.
 
 **On the box: vanilla Debian plus packages.** A default goes under `/usr/lib` where the program
 reads it, an `/etc` conffile only where it does not, and never into a file another package owns.

@@ -1,0 +1,57 @@
+Source: tvb-desktop
+Section: x11
+Priority: optional
+Maintainer: TVBian <archive@tvbian.com>
+Build-Depends: debhelper-compat (= 13), dh-exec
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: tvb-desktop
+Architecture: all
+# PipeWire through its PulseAudio server, not pipewire-alsa: ALSA's default stays the hardware for
+# a player beside the session
+Depends: ${misc:Depends},
+ labwc,
+ waybar,
+ greetd,
+ gtkgreet,
+ swaybg,
+ swayidle,
+ swaylock,
+ fuzzel,
+ mako-notifier,
+ lxpolkit,
+ pipewire-pulse,
+ wireplumber,
+ libspa-0.2-bluetooth,
+ fonts-inter,
+ fonts-font-awesome,
+ whitesur-theme,
+ libglib2.0-bin,
+ dconf-gsettings-backend,
+ librsvg2-common,
+ qt6-gtk-platformtheme,
+ wlr-randr,
+ kanshi,
+ grim,
+ slurp,
+ tvb-va-driver
+# each app a recommend, so each can be removed alone: install it with --install-recommends, as
+# tvb-base turns recommends off
+Recommends: foot,
+ pcmanfm,
+ falkon,
+ mpv,
+ featherpad,
+ lximage-qt,
+ qpdfview,
+ xarchiver,
+ galculator,
+ lxtask,
+ wdisplays,
+ blueman,
+ pavucontrol-qt,
+ network-manager-gnome
+Description: TVBian's desktop: labwc with a menu bar and a dock, video through VA-API
+ Its programs are Debian's own; this package adds their system-wide defaults, which a user's own
+ configuration overrides.

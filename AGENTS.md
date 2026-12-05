@@ -38,11 +38,11 @@ our boxes. A board's key names its model (`h96max-m20`), never its SoC.
 | `build-env/`        | the build environment: one container image every `./build.sh` step runs in                     |
 | `modules/`          | each out-of-tree driver: its pin, our patches, the step packaging it per kernel                |
 | `uboot/`            | each U-Boot a board package ships, and each FEL loader: pin, defconfig, the step building it   |
-| `package/`          | the steps building `tvb-<board>` and the sessions                                              |
+| `package/`          | the steps building `tvb-<board>`                                                               |
 | `va-driver/`        | our VA-API driver: its source, every backend in one build, the step building `tvb-va-driver`   |
 | `src/<library>/`    | a userspace library of our own: its source, its tests, its own build and install               |
 | `packages/<group>/` | a package in the new layout: its recipe and `debian/`, from `src/`, upstream or repo files     |
-| `session/<name>/`   | a session: Debian's programs as its depends, our defaults for them, `tvb-<name>`               |
+| `session/<name>/`   | a session's files: our defaults for Debian's programs, `tvb-<name>`'s                          |
 | `image/`            | the image step, its package list, and the image's own state: locale, root's first SSH login    |
 | `release/`          | the release plan, the signed `apt` repo, and the upload to GitHub                              |
 | `site/`             | the public page and the script that builds it                                                  |

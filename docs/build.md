@@ -47,7 +47,6 @@ do the tools they need: `./build.sh tool <name>` builds one from `tools/<name>/`
 ./build.sh kernel kernel/rk35xx-next2.conf   # host: mainline beside the vendor kernels, opt-in
 ./build.sh va-driver                    # host: tvb-va-driver, every backend in one driver
 ./build.sh va-driver check              # host: the driver, then its tests on the host
-./build.sh session desktop              # host: tvb-desktop, from session/desktop/
 ./build.sh package packages/media/rkhdrvivid   # host: a packages/ recipe, by src/tvb-build
 ./build.sh debs                         # host: all of the above, every kernel and board
 ./build.sh image h96max-m20             # host: build/out/images/, from build/out/debs/
@@ -97,9 +96,9 @@ revision, `6.18.57-1` then `-2`, or `1` then `2`. Plan and notes land in `build/
 `release` is `plan` then `assemble`; `assemble` builds what the plan calls new, skipping a kernel
 whose debs are already in `build/out/debs/`, then the guard, the images and the repo.
 
-A group's conf can hold it out of releases: `HELD="<reason>"` in a session's `session.conf` or
-`va-driver/va-driver.conf`, or `Held: <reason>` in a recipe, keeps it out, the reason in the plan.
-Local builds are unaffected; remove the line to release it.
+A group's conf can hold it out of releases: `HELD="<reason>"` in `va-driver/va-driver.conf`, or
+`Held: <reason>` in a recipe, keeps it out, the reason in the plan. Local builds are unaffected;
+remove the line to release it.
 
 A path that moves between packages needs `Replaces` and `Breaks` on its new owner, versioned below
 the old owner's first release without it; `release/guard.sh` fails the release otherwise, checking
@@ -130,12 +129,12 @@ a Mac's alike; `verify.py` also runs alone, on the host.
 `.github/workflows/release.yml` splits the same steps into jobs, on `ubuntu-24.04-arm`: native
 arm64, GitHub's hosted runners, free for a public repo.
 
-| Job     | Count        | Does                                                               |
-| ------- | ------------ | ------------------------------------------------------------------ |
-| plan    | 1            | each group's version, `new` or `published`, as an artifact         |
-| kernel  | one a kernel | that kernel's debs, unless already published; as artifacts         |
-| test    | 1            | `tests/`, on the runner; the release waits on it                   |
-| release | 1            | boards, sessions, VA driver, recipes, guard, images, repo; publish |
+| Job     | Count        | Does                                                       |
+| ------- | ------------ | ---------------------------------------------------------- |
+| plan    | 1            | each group's version, `new` or `published`, as an artifact |
+| kernel  | one a kernel | that kernel's debs, unless already published; as artifacts |
+| test    | 1            | `tests/`, on the runner; the release waits on it           |
+| release | 1            | boards, VA driver, recipes, guard, images, repo; publish   |
 
 | Trigger                   | Builds                | Publishes |
 | ------------------------- | --------------------- | --------- |

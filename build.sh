@@ -5,7 +5,6 @@
 #          ./build.sh board <board>           tvb-<board>, after its U-Boot
 #          ./build.sh va-driver               tvb-va-driver, every backend in one driver;
 #                                             check: the driver, then the host's tests
-#          ./build.sh session <name>          tvb-<name>, from session/<name>/
 #          ./build.sh package [<dir>]         a packages/ recipe's debs, or every one's
 #          ./build.sh session-check <name>    that package in a clean Debian, its labwc run headless
 #          ./build.sh debs                    all of the above
@@ -93,7 +92,7 @@ boards_files() {
 
 usage() { awk 'NR > 2 { if (!/^#/) exit; sub(/^# ?/, ""); print }' "$0"; exit 1; }
 case "${1:-}" in
-  kernel | uboot | board | va-driver | session | session-check | package | test | debs | image | images | plan | repo | assemble | release) ;;
+  kernel | uboot | board | va-driver | session-check | package | test | debs | image | images | plan | repo | assemble | release) ;;
   serve) cd "$OUT" && exec python3 -m http.server 8000 ;;
   publish) exec bash release/publish.sh ;;
   tool)
@@ -192,7 +191,6 @@ boards() {
 # packages/, built by src/tvb-build
 TVB_BUILD=(env PYTHONPATH=src/tvb-build python3 -m tvb_build)
 
-sessions() { for c in session/*/session.conf; do [ -f "$c" ] && basename "$(dirname "$c")"; done; return 0; }
 
 board() {
   ! grep -q '^BOARD_UBOOT=' "boards/$1/board.conf" || [ -f "$OUT/uboot/$1/u-boot.bin" ] ||
@@ -208,14 +206,12 @@ case "$1" in
     run python3 -m unittest discover -s /repo/tests -v
     run python3 -m unittest discover -s /repo/src/tvb-build/tests -t /repo/src/tvb-build -v ;;
   va-driver) run bash va-driver/build.sh "${2:-}" ;;
-  session) run bash package/session.sh "${2:?usage: ./build.sh session <name>}" ;;
   package) run "${TVB_BUILD[@]}" build ${2:+"$2"} ;;
   session-check) run python3 tests/session_check.py "${2:?usage: ./build.sh session-check <name>}" ;;
   debs)
     for k in kernel/*.conf; do run bash kernel/build.sh "$k"; done
     for b in $(boards); do board "$b"; done
     run bash va-driver/build.sh
-    for s in $(sessions); do run bash package/session.sh "$s"; done
     run "${TVB_BUILD[@]}" build ;;
   image) run bash image/build.sh "${2:?usage: ./build.sh image <board>}" ;;
   images) for b in $(boards); do run bash image/build.sh "$b"; done ;;
@@ -238,7 +234,6 @@ case "$1" in
             TVB_BUILD_REVISION=${version##*-} run bash kernel/build.sh "$arg" ;;
           board) TVB_BUILD_REVISION=$version board "$arg" ;;
           va-driver) TVB_BUILD_REVISION=$version run bash va-driver/build.sh ;;
-          session) TVB_BUILD_REVISION=$version run bash package/session.sh "$arg" ;;
           package) run "${TVB_BUILD[@]}" build "$arg" "$version" ;;
         esac
       done <"$OUT/release/plan"

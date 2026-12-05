@@ -29,8 +29,8 @@ a tiny distro on one GitHub account's free runners. It aims to be:
       arm64 runner has 4 cores and 16 GB.
 - [ ] A shadow whose patches Debian's version carries, every one applying in reverse, fails the
       plan: "retired: Debian's <version> carries its patches; delete the recipe"
-- [ ] `release/repo.sh` publishes `tvb-va-driver` and a session once unheld: today it copies no
-      `va-driver` or `session` debs into the repo.
+- [ ] `release/repo.sh` publishes `tvb-va-driver` once unheld: today it copies no `va-driver` debs
+      into the repo.
 
 ## Appendix: the design
 
@@ -229,7 +229,7 @@ Each checked by a payload diff against today's build; its scripts go with it.
    `packages/desktop/qtwpewebkit` next, held: a CMake version, and `Build-Depends` from our built
    debs before Debian's. `packages/desktop/librice`, held: `Mode: git`, its commit in the key.
 
-1. Files: ✅ firmware, `base` and keyring; session.
+1. ✅ Files: firmware, `base`, keyring, session.
 2. U-Boot, then boards.
 3. Debian's sources, `libliftoff` first: `Mode: debian`, `Kind: shadow`, a series; held. Then
    `wlroots` and `labwc`: recipes in their `Build-Depends` order. Then `gstreamer`, and `mesa`: its

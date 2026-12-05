@@ -1,0 +1,5 @@
+# Debian's desktop programs as its depends and recommends, our defaults for them
+Source: session/desktop
+Mode: files
+Kind: own
+Held: video in Falkon is not watchable yet: the desktop's GPU path is too slow on Mali-450

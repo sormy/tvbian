@@ -90,15 +90,5 @@ if [ -n "$reason" ]; then
 else
   plan va-driver - tvb-va-driver "$(bash release/inputs.sh va-driver)"
 fi
-for c in session/*/session.conf; do
-  [ -f "$c" ] || continue
-  s=$(basename "$(dirname "$c")")
-  reason=$(held "$c")
-  if [ -n "$reason" ]; then
-    echo "session $s held: $reason" >>"$REL/plan"
-    continue
-  fi
-  plan session "$s" "tvb-$s" "$(bash release/inputs.sh session "$s")"
-done
 TVB_BUILD_APT_URL=$APT PYTHONPATH=src/tvb-build python3 -m tvb_build plan >>"$REL/plan"
 cat "$REL/plan"

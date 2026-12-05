@@ -1,0 +1,6 @@
+#!/usr/bin/make -f
+%:
+	dh $@
+
+# greetd's drop-in is not a unit of ours: greetd stays as Debian enables it
+override_dh_installsystemd:

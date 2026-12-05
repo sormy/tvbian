@@ -1,3 +1,7 @@
+#!/bin/sh
+set -e
+# the drop-ins this package adds: a running box sees them now
+[ ! -d /run/systemd/system ] || systemctl daemon-reload
 # the first account, if the config script asked for one; its password never stays in debconf
 . /usr/share/debconf/confmodule
 db_get tvb-desktop/user-name
@@ -22,3 +26,5 @@ fi
 if [ "$1" = configure ] && [ -z "$2" ]; then
   systemctl disable greetd.service >/dev/null 2>&1 || true
 fi
+
+#DEBHELPER#

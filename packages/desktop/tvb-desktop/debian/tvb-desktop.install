@@ -1,0 +1,50 @@
+#!/usr/bin/dh-exec
+# greetd: gtkgreet under a labwc of its own, starting labwc; Debian's /etc/greetd/config.toml left as it is
+greetd.toml => usr/share/tvb-desktop/greetd.toml
+greeter.sh => usr/libexec/tvb-desktop/greeter
+session.sh => usr/libexec/tvb-desktop/session
+greeter/rc.xml => usr/share/tvb-desktop/greeter/rc.xml
+greeter/menu.xml => usr/share/tvb-desktop/greeter/menu.xml
+greeter.css => usr/share/tvb-desktop/greeter.css
+greetd.service.conf => usr/lib/systemd/system/greetd.service.d/50-tvb-desktop.conf
+environments => etc/greetd/environments
+greeter-hotplug.rules => usr/lib/udev/rules.d/70-tvb-desktop-greeter.rules
+# labwc: its system-wide config
+rc.xml => etc/xdg/labwc/rc.xml
+menu.xml => etc/xdg/labwc/menu.xml
+autostart => etc/xdg/labwc/autostart
+environment => etc/xdg/labwc/environment
+# each screen in its preferred mode and scaled to its density, whenever one is plugged in
+scale-outputs => usr/libexec/tvb-desktop/scale-outputs
+kanshi.conf => usr/share/tvb-desktop/kanshi.conf
+# the look: WhiteSur, dark by default, light or dark by tvb-appearance
+gschema.override => usr/share/glib-2.0/schemas/50-tvb-desktop.gschema.override
+labwc-theme/themerc => usr/share/themes/TVBian/labwc/themerc
+labwc-theme/themerc-light => usr/share/themes/TVBian/labwc/themerc-light
+labwc-theme/close-active.svg => usr/share/themes/TVBian/labwc/close-active.svg
+labwc-theme/close-inactive.svg => usr/share/themes/TVBian/labwc/close-inactive.svg
+labwc-theme/iconify-active.svg => usr/share/themes/TVBian/labwc/iconify-active.svg
+labwc-theme/iconify-inactive.svg => usr/share/themes/TVBian/labwc/iconify-inactive.svg
+labwc-theme/max-active.svg => usr/share/themes/TVBian/labwc/max-active.svg
+labwc-theme/max-inactive.svg => usr/share/themes/TVBian/labwc/max-inactive.svg
+labwc-theme/max_toggled-active.svg => usr/share/themes/TVBian/labwc/max_toggled-active.svg
+labwc-theme/max_toggled-inactive.svg => usr/share/themes/TVBian/labwc/max_toggled-inactive.svg
+labwc-theme/close_hover-active.svg => usr/share/themes/TVBian/labwc/close_hover-active.svg
+labwc-theme/close_hover-inactive.svg => usr/share/themes/TVBian/labwc/close_hover-inactive.svg
+labwc-theme/iconify_hover-active.svg => usr/share/themes/TVBian/labwc/iconify_hover-active.svg
+labwc-theme/iconify_hover-inactive.svg => usr/share/themes/TVBian/labwc/iconify_hover-inactive.svg
+labwc-theme/max_hover-active.svg => usr/share/themes/TVBian/labwc/max_hover-active.svg
+labwc-theme/max_hover-inactive.svg => usr/share/themes/TVBian/labwc/max_hover-inactive.svg
+labwc-theme/max_toggled_hover-active.svg => usr/share/themes/TVBian/labwc/max_toggled_hover-active.svg
+labwc-theme/max_toggled_hover-inactive.svg => usr/share/themes/TVBian/labwc/max_toggled_hover-inactive.svg
+tvb-appearance => usr/bin/tvb-appearance
+wallpaper.svg => usr/share/tvb-desktop/wallpaper.svg
+# waybar as a menu bar and a dock, beside Debian's /etc/xdg/waybar
+panels => usr/libexec/tvb-desktop/panels
+waybar/bar.jsonc => usr/share/tvb-desktop/waybar/bar.jsonc
+waybar/dock.jsonc => usr/share/tvb-desktop/waybar/dock.jsonc
+waybar/base.css => usr/share/tvb-desktop/waybar/base.css
+waybar/dark.css => usr/share/tvb-desktop/waybar/dark.css
+waybar/light.css => usr/share/tvb-desktop/waybar/light.css
+# video through the VA driver
+mpv.conf => etc/mpv/mpv.conf
