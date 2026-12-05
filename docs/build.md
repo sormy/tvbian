@@ -47,7 +47,6 @@ do the tools they need: `./build.sh tool <name>` builds one from `tools/<name>/`
 ./build.sh kernel kernel/rk35xx-next2.conf   # host: mainline beside the vendor kernels, opt-in
 ./build.sh firmware swt6621s            # host: tvb-firmware-swt6621s, from firmware/swt6621s/
 ./build.sh base                         # host: tvb-base, what every box gets
-./build.sh keyring                      # host: tvb-archive-keyring
 ./build.sh va-driver                    # host: tvb-va-driver, every backend in one driver
 ./build.sh va-driver check              # host: the driver, then its tests on the host
 ./build.sh session desktop              # host: tvb-desktop, from session/desktop/

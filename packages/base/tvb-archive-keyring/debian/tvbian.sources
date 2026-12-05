@@ -1,0 +1,4 @@
+Types: deb
+URIs: https://github.com/sormy/tvbian/releases/download/apt/
+Suites: ./
+Signed-By: /usr/share/keyrings/tvb-archive-keyring.gpg

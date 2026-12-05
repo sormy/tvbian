@@ -1,0 +1,4 @@
+# the key that signs TVBian's apt repository, and the source that names it
+Source: keyring/tvb-archive-keyring.gpg
+Mode: files
+Kind: own

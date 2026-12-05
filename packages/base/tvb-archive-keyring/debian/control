@@ -1,0 +1,13 @@
+Source: tvb-archive-keyring
+Section: misc
+Priority: optional
+Maintainer: TVBian <archive@tvbian.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: tvb-archive-keyring
+Architecture: all
+Depends: ${misc:Depends}
+Description: TVBian archive signing key and apt source
+ The key that signs TVBian's apt repository, and the source that names it.

@@ -1,0 +1,2 @@
+tvb-archive-keyring.gpg usr/share/keyrings/
+debian/tvbian.sources etc/apt/sources.list.d/
