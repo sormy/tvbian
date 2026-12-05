@@ -93,7 +93,7 @@ From `watch`: `Source`, `Mode` (`git`, `http`), `Matching-Pattern`, `Component`,
 
 | Ours            | Holds                                          |
 | --------------- | ---------------------------------------------- |
-| `Mode`          | also `debian` and `path`                       |
+| `Mode`          | also `debian`, `path` and `files`              |
 | `Commit`        | a pinned commit, instead of a pattern          |
 | `Sha256`        | a tarball's                                    |
 | `Suite`         | a `debian` source's suite                      |

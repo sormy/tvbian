@@ -17,6 +17,7 @@ class Load(RepoTestCase):
         for name, text in [
             ("recipe", RECIPE.replace("path", "git")),
             ("recipe", RECIPE + "Matching-Pattern: v(1)\n"),
+            ("recipe", RECIPE.replace("path", "files") + "Matching-Pattern: v(1)\n"),
             ("recipe", RECIPE + "Suite: sid\n"),
             ("recipe", RECIPE + "Build-Depends: librice-dev\n"),
             ("recipe", RECIPE + "Ccache: 12\n"),
@@ -100,6 +101,11 @@ class Versions(RepoTestCase):
         self.assertEqual(own.version("0+local"), "0.3-0+local")
         self.assertEqual(shadow.version("0+local"), "0.3~0+local")
         self.assertEqual(shadow.version(""), "0.3+tvb")
+
+    def test_files_have_no_upstream_version(self) -> None:
+        self.write("packages/media/lib/recipe", "Source: src/lib\nMode: files\nKind: own\n")
+        self.assertEqual(self.load().version("2"), "2")
+        self.assertEqual(self.load().version("0+local"), "0+local")
 
     def test_an_epoch(self) -> None:
         self.write("packages/media/lib/recipe", RECIPE + "Epoch: 1\n")

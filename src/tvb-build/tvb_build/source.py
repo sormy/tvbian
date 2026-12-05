@@ -50,32 +50,46 @@ def tracked_files(tree: Path) -> list[Path]:
 
 
 @dataclass(frozen=True)
-class PathSource:
-    """Our own code, from a folder in the repo."""
+class FilesSource:
+    """Files from the repo with no upstream version: a folder, or one file."""
 
-    tree: Path
+    path: Path
     name: str
 
     def version(self) -> str:
+        return ""
+
+    def files(self) -> list[Path]:
+        return [Path(self.path.name)] if self.path.is_file() else tracked_files(self.path)
+
+    @property
+    def root(self) -> Path:
+        return self.path.parent if self.path.is_file() else self.path
+
+    def inputs(self) -> list[str]:
+        return [f"source/{f} {digest(self.root / f)}" for f in self.files()]
+
+    def unpack(self, into: Path) -> None:
+        for name in self.files():
+            (into / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(self.root / name, into / name)
+
+    def history(self) -> list[Path]:
+        return [self.path]
+
+
+@dataclass(frozen=True)
+class PathSource(FilesSource):
+    """Our own code, from a folder in the repo."""
+
+    def version(self) -> str:
         for file_name, pattern in VERSIONS:
-            file = self.tree / file_name
+            file = self.path / file_name
             found = pattern.search(file.read_text()) if file.is_file() else None
             if found:
                 return found.group(1)
         names = " or ".join(file_name for file_name, _ in VERSIONS)
         raise SourceError(f"no version in {self.name}'s {names}")
-
-    def inputs(self) -> list[str]:
-        return [f"source/{f} {digest(self.tree / f)}" for f in tracked_files(self.tree)]
-
-    def unpack(self, into: Path) -> None:
-        for name in tracked_files(self.tree):
-            (into / name).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(self.tree / name, into / name)
-
-    def history(self) -> list[Path]:
-        """The repo paths whose last commit dates the build."""
-        return [self.tree]
 
 
 @dataclass(frozen=True)
@@ -280,4 +294,4 @@ class DebianSource:
         return []
 
 
-Source = PathSource | GitSource | HttpSource | DebianSource
+Source = PathSource | FilesSource | GitSource | HttpSource | DebianSource

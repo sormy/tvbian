@@ -9,7 +9,7 @@ from pathlib import Path
 
 from tvb_build import deb822
 from tvb_build.deb822 import Paragraph
-from tvb_build.source import DebianSource, GitSource, HttpSource, PathSource, Source
+from tvb_build.source import DebianSource, FilesSource, GitSource, HttpSource, PathSource, Source
 
 RECIPE = "recipe"
 SERIES = "series"
@@ -103,10 +103,13 @@ class Recipe:
 
     def version(self, revision: str) -> str:
         epoch = f"{self.fields[EPOCH]}:" if EPOCH in self.fields else ""
+        upstream = self.upstream.version()
+        if not upstream:  # files: the revision is the whole version
+            return f"{epoch}{revision}"
         # a release's revision is a number; the plan reads the version before it with none
         released = revision == "" or revision.isdigit()
         separator = (SEPARATORS if released else LOCAL_SEPARATORS)[self.fields["Kind"]]
-        return f"{epoch}{self.upstream.version()}{separator}{revision}"
+        return f"{epoch}{upstream}{separator}{revision}"
 
 
 def ccache_places(text: str) -> dict[str, str]:
@@ -126,7 +129,7 @@ def ccache_places(text: str) -> dict[str, str]:
 def upstream(repo: Path, relative: Path, fields: Paragraph) -> Source:
     mode, source = fields.get("Mode"), fields.get("Source", "")
     pattern, suite = fields.get("Matching-Pattern"), fields.get("Suite")
-    if mode in {"path", "debian"} and pattern is not None:
+    if mode in {"path", "files", "debian"} and pattern is not None:
         raise RecipeError(f"{relative}: Matching-Pattern given to a {mode} source")
     if mode != "debian" and suite is not None:
         raise RecipeError(f"{relative}: Suite given to a {mode} source")
@@ -134,6 +137,8 @@ def upstream(repo: Path, relative: Path, fields: Paragraph) -> Source:
         raise RecipeError(f"{relative}: Sha256 pins an http source, and only it")
     if mode == "path":
         return PathSource(repo / source, source)
+    if mode == "files":
+        return FilesSource(repo / source, source)
     if mode == "debian":
         return DebianSource(source, suite)
     if mode in {"git", "http"} and (pattern is None or re.compile(pattern).groups != 1):

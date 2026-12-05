@@ -92,6 +92,11 @@ class Decide(RepoTestCase):
             with self.subTest(name):
                 self.assertEqual(plan.decide(self.load(), "aaaa", index), expected)
 
+    def test_files_continue_the_published_count(self) -> None:
+        self.write("packages/media/lib/recipe", "Source: src/lib/lib.c\nMode: files\nKind: own\n")
+        index = [published("liblib-dev", "7", "cccc"), published("liblib-dev", "8", "dddd")]
+        self.assertEqual(plan.decide(self.load(), "aaaa", index), plan.Decision("9", "new"))
+
     def test_parse_index_reads_source_and_inputs(self) -> None:
         text = (
             "Package: liblib-dev\nSource: lib (0.3-1)\nVersion: 0.3-1\nFilename: ./a.deb\n"

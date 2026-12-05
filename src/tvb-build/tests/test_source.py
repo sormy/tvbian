@@ -137,3 +137,26 @@ class Debian(unittest.TestCase):
                 {"Package": "libliftoff-x86", "Architecture": "amd64 i386"},
             ],
         )
+
+
+class Files(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        (self.root / "keys").mkdir()
+        (self.root / "keys/a.gpg").write_text("key")
+        (self.root / "keys/README.md").write_text("doc")
+        subprocess.run(["git", "-C", str(self.root), "init", "-q"], check=True)
+
+    def test_one_file_or_a_folder(self) -> None:
+        for path, names in [("keys/a.gpg", ["a.gpg"]), ("keys", ["README.md", "a.gpg"])]:
+            with self.subTest(path):
+                files = source.FilesSource(self.root / path, path)
+                self.assertEqual(files.version(), "")
+                self.assertEqual(
+                    [i.split()[0] for i in files.inputs()], [f"source/{n}" for n in names]
+                )
+                into = self.root / "unpacked" / path
+                files.unpack(into)
+                self.assertEqual(sorted(p.name for p in into.iterdir()), names)

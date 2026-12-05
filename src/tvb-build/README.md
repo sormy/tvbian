@@ -45,6 +45,8 @@ A recipe's `Source` is where its source comes from, by `Mode`:
 
 - `path`: a folder in the repo; its version is its Makefile's `VERSION`, or its CMakeLists'
   `project(… VERSION …)`.
+- `files`: a folder or one file in the repo with no version of its own: the package's version is the
+  revision alone, counting on from the last one published.
 - `git`: a repository's newest ref its `Matching-Pattern` matches, whose one group is the version. A
   build refuses a ref that moves while it fetches.
 - `http`: a release tarball's URL; its `Matching-Pattern`'s one group, on the file name, is the
