@@ -38,10 +38,10 @@ Co-Authored-By: Jernej Skrabec <jernej.skrabec@gmail.com>
  create mode 100644 libavcodec/vc1-ctrls.h
 
 diff --git a/configure b/configure
-index 3d4009f3480d..171b03cfa6ac 100755
+index 1a7cbaf..20dd21f 100755
 --- a/configure
 +++ b/configure
-@@ -3475,6 +3475,8 @@ vc1_nvdec_hwaccel_deps="nvdec"
+@@ -3274,6 +3274,8 @@ vc1_nvdec_hwaccel_deps="nvdec"
  vc1_nvdec_hwaccel_select="vc1_decoder"
  vc1_vaapi_hwaccel_deps="vaapi"
  vc1_vaapi_hwaccel_select="vc1_decoder"
@@ -50,7 +50,7 @@ index 3d4009f3480d..171b03cfa6ac 100755
  vc1_vdpau_hwaccel_deps="vdpau"
  vc1_vdpau_hwaccel_select="vc1_decoder"
  vp8_nvdec_hwaccel_deps="nvdec"
-@@ -3511,6 +3513,7 @@ wmv3_d3d12va_hwaccel_select="vc1_d3d12va_hwaccel"
+@@ -3306,6 +3308,7 @@ wmv3_d3d12va_hwaccel_select="vc1_d3d12va_hwaccel"
  wmv3_dxva2_hwaccel_select="vc1_dxva2_hwaccel"
  wmv3_nvdec_hwaccel_select="vc1_nvdec_hwaccel"
  wmv3_vaapi_hwaccel_select="vc1_vaapi_hwaccel"
@@ -59,10 +59,10 @@ index 3d4009f3480d..171b03cfa6ac 100755
  
  # hardware-accelerated codecs
 diff --git a/libavcodec/Makefile b/libavcodec/Makefile
-index c6735d32a511..7ee3efb9bd30 100644
+index 985eaa6..f147488 100644
 --- a/libavcodec/Makefile
 +++ b/libavcodec/Makefile
-@@ -1102,6 +1102,7 @@ OBJS-$(CONFIG_VC1_DXVA2_HWACCEL)          += dxva2_vc1.o
+@@ -1057,6 +1057,7 @@ OBJS-$(CONFIG_VC1_DXVA2_HWACCEL)          += dxva2_vc1.o
  OBJS-$(CONFIG_VC1_D3D12VA_HWACCEL)        += dxva2_vc1.o d3d12va_vc1.o
  OBJS-$(CONFIG_VC1_NVDEC_HWACCEL)          += nvdec_vc1.o
  OBJS-$(CONFIG_VC1_QSV_HWACCEL)            += qsvdec.o
@@ -71,10 +71,10 @@ index c6735d32a511..7ee3efb9bd30 100644
  OBJS-$(CONFIG_VC1_VDPAU_HWACCEL)          += vdpau_vc1.o
  OBJS-$(CONFIG_VP8_NVDEC_HWACCEL)          += nvdec_vp8.o
 diff --git a/libavcodec/hwaccels.h b/libavcodec/hwaccels.h
-index 7b6f67330a3c..0249ebb7cecc 100644
+index 55bc3f2..68f13dc 100644
 --- a/libavcodec/hwaccels.h
 +++ b/libavcodec/hwaccels.h
-@@ -79,6 +79,7 @@ extern const struct FFHWAccel ff_vc1_d3d11va2_hwaccel;
+@@ -74,6 +74,7 @@ extern const struct FFHWAccel ff_vc1_d3d11va2_hwaccel;
  extern const struct FFHWAccel ff_vc1_d3d12va_hwaccel;
  extern const struct FFHWAccel ff_vc1_dxva2_hwaccel;
  extern const struct FFHWAccel ff_vc1_nvdec_hwaccel;
@@ -82,7 +82,7 @@ index 7b6f67330a3c..0249ebb7cecc 100644
  extern const struct FFHWAccel ff_vc1_vaapi_hwaccel;
  extern const struct FFHWAccel ff_vc1_vdpau_hwaccel;
  extern const struct FFHWAccel ff_vp8_nvdec_hwaccel;
-@@ -100,6 +101,7 @@ extern const struct FFHWAccel ff_wmv3_d3d11va2_hwaccel;
+@@ -93,6 +94,7 @@ extern const struct FFHWAccel ff_wmv3_d3d11va2_hwaccel;
  extern const struct FFHWAccel ff_wmv3_d3d12va_hwaccel;
  extern const struct FFHWAccel ff_wmv3_dxva2_hwaccel;
  extern const struct FFHWAccel ff_wmv3_nvdec_hwaccel;
@@ -92,7 +92,7 @@ index 7b6f67330a3c..0249ebb7cecc 100644
  
 diff --git a/libavcodec/v4l2_request_vc1.c b/libavcodec/v4l2_request_vc1.c
 new file mode 100644
-index 000000000000..4bac45e45ca8
+index 0000000..33aee8e
 --- /dev/null
 +++ b/libavcodec/v4l2_request_vc1.c
 @@ -0,0 +1,639 @@
@@ -737,7 +737,7 @@ index 000000000000..4bac45e45ca8
 +};
 diff --git a/libavcodec/vc1-ctrls.h b/libavcodec/vc1-ctrls.h
 new file mode 100644
-index 000000000000..698dbbffc9dc
+index 0000000..698dbbf
 --- /dev/null
 +++ b/libavcodec/vc1-ctrls.h
 @@ -0,0 +1,169 @@
@@ -911,7 +911,7 @@ index 000000000000..698dbbffc9dc
 +
 +#endif
 diff --git a/libavcodec/vc1dec.c b/libavcodec/vc1dec.c
-index 12b1e0941571..38ea35384e82 100644
+index 2c314e7..258a521 100644
 --- a/libavcodec/vc1dec.c
 +++ b/libavcodec/vc1dec.c
 @@ -66,6 +66,9 @@ static const enum AVPixelFormat vc1_hwaccel_pixfmt_list_420[] = {
@@ -924,7 +924,7 @@ index 12b1e0941571..38ea35384e82 100644
  #if CONFIG_VC1_VAAPI_HWACCEL
      AV_PIX_FMT_VAAPI,
  #endif
-@@ -1417,6 +1420,9 @@ const FFCodec ff_vc1_decoder = {
+@@ -1421,6 +1424,9 @@ const FFCodec ff_vc1_decoder = {
  #if CONFIG_VC1_NVDEC_HWACCEL
                          HWACCEL_NVDEC(vc1),
  #endif
@@ -934,7 +934,7 @@ index 12b1e0941571..38ea35384e82 100644
  #if CONFIG_VC1_VAAPI_HWACCEL
                          HWACCEL_VAAPI(vc1),
  #endif
-@@ -1456,6 +1462,9 @@ const FFCodec ff_wmv3_decoder = {
+@@ -1460,6 +1466,9 @@ const FFCodec ff_wmv3_decoder = {
  #if CONFIG_WMV3_NVDEC_HWACCEL
                          HWACCEL_NVDEC(wmv3),
  #endif
@@ -944,6 +944,3 @@ index 12b1e0941571..38ea35384e82 100644
  #if CONFIG_WMV3_VAAPI_HWACCEL
                          HWACCEL_VAAPI(wmv3),
  #endif
--- 
-2.43.0
-

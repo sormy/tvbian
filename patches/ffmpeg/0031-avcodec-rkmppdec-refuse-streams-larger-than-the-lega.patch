@@ -10,12 +10,14 @@ frames; the decoder now fails to open, so a player picks another.
 The limit is the RK3528 family's, where it was measured, read from the
 device tree's compatible; on other chips MPP decides.
 ---
- libavcodec/rkmpp_soc.h | 47 +++++++++++++++++++++++++++++++++++++++++++++++
- libavcodec/rkmppdec.c  | 21 +++++++++++++++++++++
+ libavcodec/rkmpp_soc.h | 47 ++++++++++++++++++++++++++++++++++++++++++
+ libavcodec/rkmppdec.c  | 21 +++++++++++++++++++
  2 files changed, 68 insertions(+)
+ create mode 100644 libavcodec/rkmpp_soc.h
 
 diff --git a/libavcodec/rkmpp_soc.h b/libavcodec/rkmpp_soc.h
 new file mode 100644
+index 0000000..539a2ac
 --- /dev/null
 +++ b/libavcodec/rkmpp_soc.h
 @@ -0,0 +1,47 @@
@@ -67,6 +69,7 @@ new file mode 100644
 +
 +#endif /* AVCODEC_RKMPP_SOC_H */
 diff --git a/libavcodec/rkmppdec.c b/libavcodec/rkmppdec.c
+index 8c4b051..2ba7cd7 100644
 --- a/libavcodec/rkmppdec.c
 +++ b/libavcodec/rkmppdec.c
 @@ -31,6 +31,7 @@
@@ -74,7 +77,7 @@ diff --git a/libavcodec/rkmppdec.c b/libavcodec/rkmppdec.c
  #include "decode_bsf.h"
  #include "hwconfig.h"
 +#include "rkmpp_soc.h"
- #include "libavutil/refstruct.h"
+ #include "refstruct.h"
  #include "libavutil/buffer.h"
  #include "libavutil/common.h"
 @@ -84,6 +85,19 @@ static MppCodingType rkmpp_get_codingtype(AVCodecContext *avctx)

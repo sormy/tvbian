@@ -5,9 +5,14 @@ The path of an ftp URL is percent-encoded (RFC 1738), as its user and
 password are, which ftp already decodes: a file named "a b#1.mkv" is
 ftp://host/a%20b%231.mkv, and was asked of the server as "a%20b%231.mkv".
 ---
+ libavformat/ftp.c | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/libavformat/ftp.c b/libavformat/ftp.c
+index 6cd46e7..2b075d2 100644
 --- a/libavformat/ftp.c
 +++ b/libavformat/ftp.c
-@@ -697,7 +697,7 @@
+@@ -697,7 +697,7 @@ static int ftp_connect(URLContext *h, const char *url)
  {
      char proto[10], path[MAX_URL_SIZE], credentials[MAX_URL_SIZE], hostname[MAX_URL_SIZE];
      const char *tok_user = NULL, *tok_pass = NULL;
@@ -16,7 +21,7 @@ ftp://host/a%20b%231.mkv, and was asked of the server as "a%20b%231.mkv".
      int err;
      FTPContext *s = h->priv_data;
  
-@@ -750,7 +750,11 @@
+@@ -750,7 +750,11 @@ static int ftp_connect(URLContext *h, const char *url)
      if ((err = ftp_current_dir(s)) < 0)
          return err;
  

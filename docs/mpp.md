@@ -80,14 +80,15 @@ timeout 150 mpi_dec_test -t 7 -i clip.264 -n 30
 
 ## Playing video to the screen
 
-Debian's `ffmpeg` and `mpv` cannot use this hardware. There is **no `/dev/video*`**: the vendor
+Debian's own `ffmpeg` and `mpv` cannot use this hardware. There is **no `/dev/video*`**: the vendor
 kernel ships `CONFIG_ROCKCHIP_MPP_SERVICE` / `CONFIG_ROCKCHIP_MPP_RKVDEC2`, not
 `CONFIG_VIDEO_ROCKCHIP_RKVDEC`, so the decoder speaks the MPP ABI on `/dev/mpp_service` and no V4L2
 M2M device exists for `h264_v4l2m2m` to bind. Software decode is hopeless — 14 fps for 1080p60
 H.264, 6 fps for 4K60 VP9, on four A53s at 1.4 GHz.
 
-TVBian's FFmpeg, 9.0.2 with `patches/ffmpeg/`, has the `*_rkmpp` decoders and encoders; it is built
-by hand for now. On the box, a decode with its frames left in the decoder's buffers:
+TVBian's `ffmpeg`, Debian's 7.1 with `patches/ffmpeg/`, has the `*_rkmpp` decoders and encoders;
+`ffmpeg9`, 9.0.2 with `patches/ffmpeg9/`, has them too, held from releases. On the box, a decode
+with its frames left in the decoder's buffers:
 
 ```sh
 ffmpeg -hide_banner -c:v hevc_rkmpp -i clip.mp4 -f null -

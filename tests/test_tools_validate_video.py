@@ -84,7 +84,7 @@ class FieldDecodeTest(unittest.TestCase):
                 mock.patch.object(video, "kernel_errors", return_value=[]),
             ):
                 result = video.field_decode_verdict(
-                    "ffmpeg9", engine, "clip.mp4", engine["decode"]("h264i"), 1, []
+                    "ffmpeg", engine, "clip.mp4", engine["decode"]("h264i"), 1, []
                 )
                 self.assertEqual(result["frames_hw"], 2)
                 self.assertEqual(result["verdict"], verdict)
@@ -278,7 +278,7 @@ class RecoveryTest(unittest.TestCase):
                 dmesg_lines=mock.Mock(return_value=0),
                 kernel_errors=mock.Mock(return_value=[]),
             ):
-                r = video.deinterlace_case("ffmpeg9", "rkvdec", codec, "clip.mp4")
+                r = video.deinterlace_case("ffmpeg", "rkvdec", codec, "clip.mp4")
                 self.assertEqual(r["verdict"], verdict)
                 self.assertEqual(r["psnr_uv"], min(u, 40.0))
                 command = sh.call_args.args[0]
@@ -306,7 +306,7 @@ class RecoveryTest(unittest.TestCase):
                 dmesg_lines=mock.Mock(return_value=0),
                 kernel_errors=mock.Mock(return_value=[]),
             ):
-                r = video.deinterlace_case("ffmpeg9", "rkvdec", "h264i", "clip.mp4", rate)
+                r = video.deinterlace_case("ffmpeg", "rkvdec", "h264i", "clip.mp4", rate)
                 self.assertEqual(r["verdict"], verdict)
                 command = " ".join(sh.call_args.args[0])
                 self.assertIn(f"bwdif=mode=send_{rate}", command)
@@ -322,7 +322,7 @@ class RecoveryTest(unittest.TestCase):
         ):
             sh = mock.Mock(side_effect=[(0, log, 0.0) for log in logs])
             with self.subTest(out=out, verdict=verdict), mock.patch.object(video, "sh", sh):
-                r = video.scale_case("ffmpeg9", "rkvdec", "h264", "h264-3840x2160.mp4", 540)
+                r = video.scale_case("ffmpeg", "rkvdec", "h264", "h264-3840x2160.mp4", 540)
                 self.assertEqual(r["verdict"], verdict)
                 self.assertIn("capture_max_height=540", " ".join(sh.call_args_list[0].args[0]))
 

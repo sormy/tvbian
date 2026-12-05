@@ -12,7 +12,7 @@ encoder, 4096 wide at most, aborted ffmpeg at 5120x2880.
  1 file changed, 10 insertions(+)
 
 diff --git a/libavcodec/v4l2_m2m_enc.c b/libavcodec/v4l2_m2m_enc.c
-index 4d8286a..33c3c7a 100644
+index 618dedc..4dc50d6 100644
 --- a/libavcodec/v4l2_m2m_enc.c
 +++ b/libavcodec/v4l2_m2m_enc.c
 @@ -476,6 +476,16 @@ static av_cold int v4l2_encode_init(AVCodecContext *avctx)
@@ -32,6 +32,3 @@ index 4d8286a..33c3c7a 100644
      ret = v4l2_prepare_encoder(s);
      if (ret || !(avctx->flags & AV_CODEC_FLAG_GLOBAL_HEADER))
          return ret;
--- 
-2.47.3
-

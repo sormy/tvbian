@@ -1,0 +1,41 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andreas Rheinhardt <andreas.rheinhardt@outlook.com>
+Date: Thu, 6 Mar 2025 18:28:57 +0100
+Subject: [PATCH] avcodec: Mark init and close functions as av_cold
+
+(cherry picked from commit 5ad86d5fbc46b2399b20c21275a3d8a8a997950a; rkmppdec.c alone; context adapted to 7.1's ff_refstruct)
+---
+ libavcodec/rkmppdec.c | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/libavcodec/rkmppdec.c b/libavcodec/rkmppdec.c
+index 47b076d..080c7f7 100644
+--- a/libavcodec/rkmppdec.c
++++ b/libavcodec/rkmppdec.c
+@@ -123,7 +123,7 @@ static int rkmpp_write_data(AVCodecContext *avctx, uint8_t *buffer, int size, in
+     return ret;
+ }
+ 
+-static int rkmpp_close_decoder(AVCodecContext *avctx)
++static av_cold int rkmpp_close_decoder(AVCodecContext *avctx)
+ {
+     RKMPPDecodeContext *rk_context = avctx->priv_data;
+     ff_refstruct_unref(&rk_context->decoder);
+@@ -149,7 +149,7 @@ static void rkmpp_release_decoder(FFRefStructOpaque unused, void *obj)
+     av_buffer_unref(&decoder->device_ref);
+ }
+ 
+-static int rkmpp_init_decoder(AVCodecContext *avctx)
++static av_cold int rkmpp_init_decoder(AVCodecContext *avctx)
+ {
+     RKMPPDecodeContext *rk_context = avctx->priv_data;
+     RKMPPDecoder *decoder = NULL;
+@@ -517,7 +517,7 @@ static int rkmpp_receive_frame(AVCodecContext *avctx, AVFrame *frame)
+     return rkmpp_retrieve_frame(avctx, frame);
+ }
+ 
+-static void rkmpp_flush(AVCodecContext *avctx)
++static av_cold void rkmpp_flush(AVCodecContext *avctx)
+ {
+     RKMPPDecodeContext *rk_context = avctx->priv_data;
+     RKMPPDecoder *decoder = rk_context->decoder;

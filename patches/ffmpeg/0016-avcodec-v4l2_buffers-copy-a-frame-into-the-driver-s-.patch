@@ -11,18 +11,18 @@ rawvideo frame landed sheared in a buffer with a 1376-byte stride.
  1 file changed, 32 insertions(+), 12 deletions(-)
 
 diff --git a/libavcodec/v4l2_buffers.c b/libavcodec/v4l2_buffers.c
-index 5ade828..992008e 100644
+index bf9de00..fec5e95 100644
 --- a/libavcodec/v4l2_buffers.c
 +++ b/libavcodec/v4l2_buffers.c
-@@ -32,6 +32,7 @@
- #include "libavutil/attributes.h"
+@@ -31,6 +31,7 @@
+ #include "libavcodec/avcodec.h"
  #include "libavutil/hwcontext.h"
  #include "libavutil/pixdesc.h"
 +#include "libavutil/imgutils.h"
- #include "libavutil/refstruct.h"
+ #include "refstruct.h"
  #include "v4l2_context.h"
  #include "v4l2_buffers.h"
-@@ -551,22 +552,41 @@ static int v4l2_buffer_swframe_to_buf(const AVFrame *frame, V4L2Buffer *out)
+@@ -527,22 +528,41 @@ static int v4l2_buffer_swframe_to_buf(const AVFrame *frame, V4L2Buffer *out)
  
      if (!is_planar_format) {
          const AVPixFmtDescriptor *desc = av_pix_fmt_desc_get(frame->format);
@@ -76,6 +76,3 @@ index 5ade828..992008e 100644
          }
          return 0;
      }
--- 
-2.47.3
-

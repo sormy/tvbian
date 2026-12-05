@@ -113,8 +113,8 @@ are claimed by the capability word but stay 🟡 — no encoder exists to make a
 
 The R69 measures within noise of every number above — same silicon, so neither box is an outlier.
 
-**Through FFmpeg ✅** — 9.0.2 with `patches/ffmpeg/` on MPP `1.1.0`, `-c:v h264_rkmpp` and the like,
-DRM PRIME out; `tools/validate/video.py`, 2026-10-31, fps the engine's alone at 3840×2160:
+**Through FFmpeg ✅** — 9.0.2 with `patches/ffmpeg9/` on MPP `1.1.0`, `-c:v h264_rkmpp` and the
+like, DRM PRIME out; `tools/validate/video.py`, 2026-10-31, fps the engine's alone at 3840×2160:
 
 | Codec         |   Largest | 4K fps | Against software                    |
 | ------------- | --------: | -----: | ----------------------------------- |

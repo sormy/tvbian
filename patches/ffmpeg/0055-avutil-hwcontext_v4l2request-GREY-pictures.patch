@@ -6,10 +6,14 @@ Subject: [PATCH] avutil/hwcontext_v4l2request: GREY pictures
 A decoder handing out a 4:0:0 picture as it is, GREY, had no pixel
 format here. Map it to GRAY8 over DRM's R8, one plane.
 ---
+ libavutil/hwcontext_v4l2request.c | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
 diff --git a/libavutil/hwcontext_v4l2request.c b/libavutil/hwcontext_v4l2request.c
+index 43bd2ff..8752ccf 100644
 --- a/libavutil/hwcontext_v4l2request.c
 +++ b/libavutil/hwcontext_v4l2request.c
-@@ -104,6 +104,7 @@
+@@ -104,6 +104,7 @@ static const struct {
      uint32_t bit_depth;
  } v4l2request_capture_pixelformats[] = {
      { V4L2_PIX_FMT_NV12, AV_PIX_FMT_NV12, DRM_FORMAT_NV12, DRM_FORMAT_MOD_LINEAR, 8 },
@@ -17,7 +21,7 @@ diff --git a/libavutil/hwcontext_v4l2request.c b/libavutil/hwcontext_v4l2request
  #if defined(V4L2_PIX_FMT_NV12_32L32)
      { V4L2_PIX_FMT_NV12_32L32, AV_PIX_FMT_YUV420P, DRM_FORMAT_NV12, DRM_FORMAT_MOD_ALLWINNER_TILED, 8 },
  #endif
-@@ -205,8 +206,9 @@
+@@ -205,8 +206,9 @@ static int v4l2request_set_drm_descriptor(AVDRMFrameDescriptor *desc,
                               format->fmt.pix_mp.plane_fmt[0].bytesperline :
                               format->fmt.pix.bytesperline;
  

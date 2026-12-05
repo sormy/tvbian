@@ -149,7 +149,8 @@ another, so nothing rots when one is rewritten.
 | `patches/gstreamer/README.md`            | GStreamer's plugin registry not rescanned each time a device is used |
 | `patches/wpewebkit/README.md`            | WPE WebKit's sandbox letting Rockchip's MPP in                       |
 | `patches/mpp/README.md`                  | Rockchip's MPP: its probe a call; IEP2 keeping every field           |
-| `patches/ffmpeg/README.md`               | FFmpeg 9.0.2: V4L2 request, mem2mem and Rockchip MPP codecs          |
+| `patches/ffmpeg/README.md`               | Debian's FFmpeg 7.1: V4L2 request, mem2mem and Rockchip MPP codecs   |
+| `patches/ffmpeg9/README.md`              | FFmpeg 9.0.2: V4L2 request, mem2mem and Rockchip MPP codecs          |
 | `patches/kodi/README.md`                 | Kodi 22 on GBM: handing the screen to another program                |
 | `patches/mesa/README.md`                 | Panfrost fixes on Debian's Mesa, backported from upstream            |
 | `patches/gxlimg/README.md`               | the Amlogic boot-image tool, built on macOS                          |

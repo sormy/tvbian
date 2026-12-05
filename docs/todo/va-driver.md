@@ -11,9 +11,6 @@ settings.
 - [ ] **Survey, one box a family**: what Debian's GStreamer and FFmpeg 7.1 already decode; whether
       Debian's arm64 Chromium is built with VA-API; whether Firefox and Chromium list modifiers at
       surface creation.
-- [ ] **Debian's `libavcodec` stays stock on trixie**: our series on 9.0.2 is a port to 7.1, not a
-      backport, redone on each of its security updates. Our patches go upstream; forky's FFmpeg is
-      the next look.
 - [ ] **Interlaced MPEG-4 through `tvb-va-driver`** on `sunxi-h616` and `rk35xx`, and interlaced
       MPEG-2 on `rk35xx` with MPP: refused now, as `ffmpeg9` fails them too.
 - [ ] **`ffmpeg9 -hwaccel vaapi` on `meson-gxl` ends MPEG-2 and MPEG-4 with every picture**: the
@@ -27,13 +24,14 @@ settings.
       through `ffmpeg9`'s own path, and `tvb-va-driver` offers it not, there or on the M2 Plus.
 - [ ] **Smooth from the first picture**: decoders stutter for the first seconds of a play, seen by
       eye, not measured; a warm-up before the first picture shows, a short delay in place of drops.
-      Kernel or driver is not known: the first pictures' times, through VA and `ffmpeg9`'s own path,
-      on each family, tell which; on `meson-gxl` the kernel's first HEVC sessions are one cause.
-- [ ] **Every family at `ffmpeg9`'s native rate through VA-API**, decoding only, frames left on the
-      GPU: `rk35xx` HEVC Main 10 at 88 to 89% when narrowed by the CPU; as P010 not measured.
+      Kernel or driver is not known: the first pictures' times, through VA and our `ffmpeg`'s own
+      path, on each family, tell which; on `meson-gxl` the kernel's first HEVC sessions are one
+      cause.
+- [ ] **Every family at our `ffmpeg`'s native rate through VA-API**, decoding only, frames left on
+      the GPU: `rk35xx` HEVC Main 10 at 88 to 89% when narrowed by the CPU; as P010 not measured.
 - [ ] **`meson-gxl` VP9 4K without a copy**: the decoder grants only the 16 CAPTURE buffers it holds
       itself, so every picture is copied out for the surfaces to hold.
-- [ ] **The suite times VA against `ffmpeg9`'s native path**, clip by clip, not only against the
+- [ ] **The suite times VA against our `ffmpeg`'s native path**, clip by clip, not only against the
       box's last run.
 - [ ] **4K in Debian's programs**: linear frames carry 1080p; 4K needs AFBC end to end, which a
       program gets only by listing the modifier at surface creation, and only Panfrost samples.
@@ -65,7 +63,7 @@ settings.
 - [ ] **Held pictures detected**: `backend_v4l2m2m.c` assumes them by codec; a decoder seen holding
       one should switch the workaround on.
 - [ ] **Standalone build**: `build.sh` reads repo paths, and the host engine needs
-      `patches/ffmpeg/0039`; a meson build of its own, and no licence yet.
+      `patches/ffmpeg9/0039`; a meson build of its own, and no licence yet.
 - [ ] **Chromium's sandbox**: every engine's device opened in `vaInitialize`, before the sandbox
       closes; today each opens at its first context.
 - [ ] **AFBC for the client that lists it, on MPP**: Cedrus and `rkvdec` give AFBC to a client

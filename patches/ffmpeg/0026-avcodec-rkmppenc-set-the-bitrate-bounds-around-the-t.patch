@@ -28,6 +28,3 @@ index 09501f0..f88f7f1 100644
          if (avctx->rc_buffer_size >= avctx->bit_rate) {
              int seconds = round((double)avctx->rc_buffer_size / avctx->bit_rate);
              // 60 is the upper bound from the doc
--- 
-2.47.3
-

@@ -12,10 +12,16 @@ B-frame never left the decoder at all.
 decode_order hands every picture out in decode order, unreordered. It
 is off by default: a player wants display order.
 ---
+ libavcodec/h264_slice.c | 5 +++++
+ libavcodec/h264dec.c    | 1 +
+ libavcodec/h264dec.h    | 1 +
+ 3 files changed, 7 insertions(+)
+
 diff --git a/libavcodec/h264_slice.c b/libavcodec/h264_slice.c
---- a/libavcodec/h264_slice.c	2026-11-13 15:06:28.907391458 +0000
-+++ b/libavcodec/h264_slice.c	2026-11-13 15:06:28.910784750 +0000
-@@ -1306,6 +1306,11 @@
+index 1d57209..22fee1e 100644
+--- a/libavcodec/h264_slice.c
++++ b/libavcodec/h264_slice.c
+@@ -1306,6 +1306,11 @@ static int h264_select_output_frame(H264Context *h)
      H264Picture *cur = h->cur_pic_ptr;
      int i, pics, out_of_order, out_idx;
  
@@ -28,9 +34,10 @@ diff --git a/libavcodec/h264_slice.c b/libavcodec/h264_slice.c
      h->mmco_reset = 0;
  
 diff --git a/libavcodec/h264dec.c b/libavcodec/h264dec.c
---- a/libavcodec/h264dec.c	2026-11-13 15:06:28.906623958 +0000
-+++ b/libavcodec/h264dec.c	2026-11-13 15:06:28.909103458 +0000
-@@ -1096,6 +1096,7 @@
+index a5e89eb..d290476 100644
+--- a/libavcodec/h264dec.c
++++ b/libavcodec/h264dec.c
+@@ -1111,6 +1111,7 @@ static const AVOption h264_options[] = {
      { "x264_build", "Assume this x264 version if no x264 version found in any SEI", OFFSET(x264_build), AV_OPT_TYPE_INT, {.i64 = -1}, -1, INT_MAX, VD },
      { "skip_gray", "Do not return gray gap frames", OFFSET(skip_gray), AV_OPT_TYPE_BOOL, {.i64 = 0}, 0, 1, VD },
      { "noref_gray", "Avoid using gray gap frames as references", OFFSET(noref_gray), AV_OPT_TYPE_BOOL, {.i64 = 1}, 0, 1, VD },
@@ -39,9 +46,10 @@ diff --git a/libavcodec/h264dec.c b/libavcodec/h264dec.c
  };
  
 diff --git a/libavcodec/h264dec.h b/libavcodec/h264dec.h
---- a/libavcodec/h264dec.h	2026-11-13 15:06:28.905728333 +0000
-+++ b/libavcodec/h264dec.h	2026-11-13 15:06:28.908598708 +0000
-@@ -579,6 +579,7 @@
+index 71cbb0e..2b9ba92 100644
+--- a/libavcodec/h264dec.h
++++ b/libavcodec/h264dec.h
+@@ -582,6 +582,7 @@ typedef struct H264Context {
      int non_gray;                       ///< Did we encounter a intra frame after a gray gap frame
      int noref_gray;
      int skip_gray;

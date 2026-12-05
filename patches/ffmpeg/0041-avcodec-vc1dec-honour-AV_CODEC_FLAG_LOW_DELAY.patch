@@ -7,10 +7,14 @@ it now hands every picture out once decoded, as the MPEG-1/2 and
 MPEG-4 Part 2 decoders already do, so a low-latency caller gets the
 same behaviour across the codecs.
 ---
+ libavcodec/vc1dec.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
 diff --git a/libavcodec/vc1dec.c b/libavcodec/vc1dec.c
+index 258a521..d5a9822 100644
 --- a/libavcodec/vc1dec.c
 +++ b/libavcodec/vc1dec.c
-@@ -1014,7 +1014,8 @@
+@@ -1011,7 +1011,8 @@ static int vc1_decode_frame(AVCodecContext *avctx, AVFrame *pict,
          if (ret < 0)
              goto err;
  

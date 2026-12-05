@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andreas Rheinhardt <andreas.rheinhardt@outlook.com>
+Date: Sat, 13 Sep 2025 11:59:01 +0200
+Subject: [PATCH] avcodec/rkmppdec: Close decoder generically on init failure
+
+(cherry picked from commit bdb81d93474ecfc575a88b4028151940b6c8e3c8; applied as is)
+---
+ libavcodec/rkmppdec.c | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/libavcodec/rkmppdec.c b/libavcodec/rkmppdec.c
+index 4758295..7f4f397 100644
+--- a/libavcodec/rkmppdec.c
++++ b/libavcodec/rkmppdec.c
+@@ -257,7 +257,6 @@ static av_cold int rkmpp_init_decoder(AVCodecContext *avctx)
+ 
+ fail:
+     av_log(avctx, AV_LOG_ERROR, "Failed to initialize RKMPP decoder.\n");
+-    rkmpp_close_decoder(avctx);
+     return ret;
+ }
+ 
+@@ -563,7 +562,7 @@ static const AVCodecHWConfigInternal *const rkmpp_hw_configs[] = {
+         .hw_configs     = rkmpp_hw_configs, \
+         .bsfs           = BSFS, \
+         .p.wrapper_name = "rkmpp", \
+-        .caps_internal  = FF_CODEC_CAP_NOT_INIT_THREADSAFE, \
++        .caps_internal  = FF_CODEC_CAP_INIT_CLEANUP | FF_CODEC_CAP_NOT_INIT_THREADSAFE, \
+     };
+ 
+ RKMPP_DEC(h264,  AV_CODEC_ID_H264,          "h264_mp4toannexb")

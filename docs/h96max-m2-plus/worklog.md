@@ -901,3 +901,21 @@ MPP 1.1.0's `osal/mpp_soc.c`, the `rk3528` entry, against `patches/ffmpeg/`; not
   `tvb-desktop` now installs it. Under `display.py`'s synthetic screen (`hdr_sink`, HDMI
   `connected`), `systemctl start greetd`: after 25 s greetd active, labwc and gtkgreet running, 0
   restarts. The greeter's exits needed a disconnected screen, on vendor 6.1 as on next2.
+
+## 2026-12-04 — Debian's FFmpeg 7.1 with our patches
+
+- The `ffmpeg` shadow (`packages/media/ffmpeg`, `patches/ffmpeg/`) installed over Debian's: `ffmpeg`
+  and the runtime libraries, `libavcodec-extra61` in place of `libavcodec61`. 18 `rkmpp` and
+  `v4l2m2m` decoders, `v4l2request` among the hwaccels.
+- `video.py --engine rkmpp --ffmpeg ffmpeg` against the 7.1 trial build's run: equal but for gray
+  H.264 4K scaling, `full` before, `broken` now. By hand: both builds and `ffmpeg9` alike, asked for
+  540 lines, MPP times the decoder out each frame (`mpp_rkvdec2 … timeout`, `resetting`,
+  `reset done`) and FFmpeg exits 69. `full` was the scale check reading the stream's declared size
+  from a run that failed; it now reads the exit code. Asked for 2160 lines, it decodes in full.
+- 4:2:2 H.264 scaled (9.7 dB) and HEVC 10-bit HDR scaled (no PSNR) read `broken` in every run since
+  the first, every build. Onto `docs/todo/video.md`.
+- VA suite, `vaapi_test.py` with Debian's `ffmpeg` now the shadow, against the trial build: no
+  failure either way, no client slower.
+- MPP moved from the extra build into every build, under version 3, so a box gets it with any
+  program pulling `libavcodec61`. Installed over `libavcodec-extra61`, which apt removed: 222 cases,
+  every verdict as before. The M20's and H313's 1080p cases unchanged.

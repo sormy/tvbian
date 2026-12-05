@@ -23,10 +23,10 @@ Signed-off-by: Jonas Karlman <jonas@kwiboo.se>
  create mode 100644 libavcodec/v4l2_request_vp8.c
 
 diff --git a/configure b/configure
-index f86e5a3597ef..3546fffa5233 100755
+index f588a0f..73fac6b 100755
 --- a/configure
 +++ b/configure
-@@ -3477,6 +3477,8 @@ vc1_vdpau_hwaccel_deps="vdpau"
+@@ -3276,6 +3276,8 @@ vc1_vdpau_hwaccel_deps="vdpau"
  vc1_vdpau_hwaccel_select="vc1_decoder"
  vp8_nvdec_hwaccel_deps="nvdec"
  vp8_nvdec_hwaccel_select="vp8_decoder"
@@ -35,7 +35,7 @@ index f86e5a3597ef..3546fffa5233 100755
  vp8_vaapi_hwaccel_deps="vaapi"
  vp8_vaapi_hwaccel_select="vp8_decoder"
  vp9_d3d11va_hwaccel_deps="d3d11va DXVA_PicParams_VP9"
-@@ -7605,6 +7607,7 @@ if enabled v4l2_request; then
+@@ -7241,6 +7243,7 @@ if enabled v4l2_request; then
      check_cc hevc_v4l2_request linux/videodev2.h "int i = V4L2_CID_STATELESS_HEVC_SPS"
      check_cc mpeg2_v4l2_request linux/videodev2.h "int i = V4L2_CID_STATELESS_MPEG2_SEQUENCE"
      check_cc v4l2_m2m_hold_capture_buf linux/videodev2.h "int i = V4L2_BUF_FLAG_M2M_HOLD_CAPTURE_BUF"
@@ -44,10 +44,10 @@ index f86e5a3597ef..3546fffa5233 100755
      check_pkg_config libudev libudev libudev.h udev_new
      check_struct linux/videodev2.h "struct v4l2_ctrl_hevc_decode_params" num_delta_pocs_of_ref_rps_idx
 diff --git a/libavcodec/Makefile b/libavcodec/Makefile
-index 1605237f14c9..5eee5e92a264 100644
+index 6be2de5..d9fda0b 100644
 --- a/libavcodec/Makefile
 +++ b/libavcodec/Makefile
-@@ -1104,6 +1104,7 @@ OBJS-$(CONFIG_VC1_QSV_HWACCEL)            += qsvdec.o
+@@ -1059,6 +1059,7 @@ OBJS-$(CONFIG_VC1_QSV_HWACCEL)            += qsvdec.o
  OBJS-$(CONFIG_VC1_VAAPI_HWACCEL)          += vaapi_vc1.o
  OBJS-$(CONFIG_VC1_VDPAU_HWACCEL)          += vdpau_vc1.o
  OBJS-$(CONFIG_VP8_NVDEC_HWACCEL)          += nvdec_vp8.o
@@ -56,10 +56,10 @@ index 1605237f14c9..5eee5e92a264 100644
  OBJS-$(CONFIG_VP9_D3D11VA_HWACCEL)        += dxva2_vp9.o
  OBJS-$(CONFIG_VP9_DXVA2_HWACCEL)          += dxva2_vp9.o
 diff --git a/libavcodec/hwaccels.h b/libavcodec/hwaccels.h
-index f4bad689130e..e60ec2a49878 100644
+index ad145fc..cb2cdb3 100644
 --- a/libavcodec/hwaccels.h
 +++ b/libavcodec/hwaccels.h
-@@ -81,6 +81,7 @@ extern const struct FFHWAccel ff_vc1_nvdec_hwaccel;
+@@ -76,6 +76,7 @@ extern const struct FFHWAccel ff_vc1_nvdec_hwaccel;
  extern const struct FFHWAccel ff_vc1_vaapi_hwaccel;
  extern const struct FFHWAccel ff_vc1_vdpau_hwaccel;
  extern const struct FFHWAccel ff_vp8_nvdec_hwaccel;
@@ -69,7 +69,7 @@ index f4bad689130e..e60ec2a49878 100644
  extern const struct FFHWAccel ff_vp9_d3d11va2_hwaccel;
 diff --git a/libavcodec/v4l2_request_vp8.c b/libavcodec/v4l2_request_vp8.c
 new file mode 100644
-index 000000000000..3fb23951dff1
+index 0000000..3fb2395
 --- /dev/null
 +++ b/libavcodec/v4l2_request_vp8.c
 @@ -0,0 +1,242 @@
@@ -316,7 +316,7 @@ index 000000000000..3fb23951dff1
 +    .caps_internal      = HWACCEL_CAP_ASYNC_SAFE,
 +};
 diff --git a/libavcodec/vp8.c b/libavcodec/vp8.c
-index 9010e19e6b74..8a1e3425cac8 100644
+index 3826123..472f459 100644
 --- a/libavcodec/vp8.c
 +++ b/libavcodec/vp8.c
 @@ -184,6 +184,9 @@ static enum AVPixelFormat get_pixel_format(VP8Context *s)
@@ -329,7 +329,7 @@ index 9010e19e6b74..8a1e3425cac8 100644
  #endif
          AV_PIX_FMT_YUV420P,
          AV_PIX_FMT_NONE,
-@@ -2975,6 +2978,9 @@ const FFCodec ff_vp8_decoder = {
+@@ -2983,6 +2986,9 @@ const FFCodec ff_vp8_decoder = {
  #endif
  #if CONFIG_VP8_NVDEC_HWACCEL
                                 HWACCEL_NVDEC(vp8),
@@ -339,4 +339,3 @@ index 9010e19e6b74..8a1e3425cac8 100644
  #endif
                                 NULL
                             },
-

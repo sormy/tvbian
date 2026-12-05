@@ -14,7 +14,7 @@ Signed-off-by: Jonas Karlman <jonas@kwiboo.se>
  1 file changed, 33 insertions(+), 7 deletions(-)
 
 diff --git a/libavutil/hwcontext_v4l2request.c b/libavutil/hwcontext_v4l2request.c
-index f99eea6eaeb8..59abb94b148c 100644
+index f99eea6..59abb94 100644
 --- a/libavutil/hwcontext_v4l2request.c
 +++ b/libavutil/hwcontext_v4l2request.c
 @@ -85,6 +85,28 @@ static const struct {
@@ -78,4 +78,3 @@ index f99eea6eaeb8..59abb94b148c 100644
  
  #if defined(V4L2_PIX_FMT_NV12MT_COL128) && defined(V4L2_PIX_FMT_NV12MT_10_COL128)
      // Raspberry Pi formats need special handling
-

@@ -18,10 +18,10 @@ and a flush clears both.
  1 file changed, 11 insertions(+), 6 deletions(-)
 
 diff --git a/libavcodec/rkmppdec.c b/libavcodec/rkmppdec.c
-index 797eae9..3e0baaa 100644
+index e3e0b49..2ffe74d 100644
 --- a/libavcodec/rkmppdec.c
 +++ b/libavcodec/rkmppdec.c
-@@ -52,6 +52,7 @@ typedef struct {
+@@ -53,6 +53,7 @@ typedef struct {
      MppBufferGroup frame_group;
  
      char first_packet;
@@ -29,7 +29,7 @@ index 797eae9..3e0baaa 100644
      char eos_reached;
  
      AVBufferRef *frames_ref;
-@@ -409,7 +410,7 @@ static int rkmpp_send_packet(AVCodecContext *avctx, const AVPacket *avpkt)
+@@ -410,7 +411,7 @@ static int rkmpp_send_packet(AVCodecContext *avctx, const AVPacket *avpkt)
      // handle EOF
      if (!avpkt->size) {
          av_log(avctx, AV_LOG_DEBUG, "End of stream.\n");
@@ -38,7 +38,7 @@ index 797eae9..3e0baaa 100644
          ret = rkmpp_write_data(avctx, NULL, 0, 0);
          if (ret)
              av_log(avctx, AV_LOG_ERROR, "Failed to send EOS to decoder (code = %d)\n", ret);
-@@ -485,7 +486,7 @@ static int rkmpp_retrieve_frame(AVCodecContext *avctx, AVFrame *frame)
+@@ -486,7 +487,7 @@ static int rkmpp_retrieve_frame(AVCodecContext *avctx, AVFrame *frame)
              // here decoder is fully initialized, we need to feed it again with data
              ret = AVERROR(EAGAIN);
              goto fail;
@@ -47,7 +47,7 @@ index 797eae9..3e0baaa 100644
              av_log(avctx, AV_LOG_DEBUG, "Received a EOS frame.\n");
              decoder->eos_reached = 1;
              ret = AVERROR_EOF;
-@@ -500,8 +501,9 @@ static int rkmpp_retrieve_frame(AVCodecContext *avctx, AVFrame *frame)
+@@ -501,8 +502,9 @@ static int rkmpp_retrieve_frame(AVCodecContext *avctx, AVFrame *frame)
              goto fail;
          }
  
@@ -58,7 +58,7 @@ index 797eae9..3e0baaa 100644
  
          // setup general frame fields
          frame->format           = AV_PIX_FMT_DRM_PRIME;
-@@ -637,7 +639,7 @@ static int rkmpp_receive_frame(AVCodecContext *avctx, AVFrame *frame)
+@@ -638,7 +640,7 @@ static int rkmpp_receive_frame(AVCodecContext *avctx, AVFrame *frame)
      int ret = MPP_NOK;
      RK_S32 usedslots, freeslots;
  
@@ -67,7 +67,7 @@ index 797eae9..3e0baaa 100644
          // we get the available slots in decoder
          ret = decoder->mpi->control(decoder->ctx, MPP_DEC_GET_STREAM_COUNT, &usedslots);
          if (ret != MPP_OK) {
-@@ -670,13 +672,14 @@ static int rkmpp_receive_frame(AVCodecContext *avctx, AVFrame *frame)
+@@ -671,13 +673,14 @@ static int rkmpp_receive_frame(AVCodecContext *avctx, AVFrame *frame)
          }
  
          // make sure we keep decoder full
@@ -84,7 +84,7 @@ index 797eae9..3e0baaa 100644
  
      return ret;
  }
-@@ -692,6 +695,8 @@ static av_cold void rkmpp_flush(AVCodecContext *avctx)
+@@ -693,6 +696,8 @@ static av_cold void rkmpp_flush(AVCodecContext *avctx)
      ret = decoder->mpi->reset(decoder->ctx);
      if (ret == MPP_OK) {
          decoder->first_packet = 1;
@@ -93,6 +93,3 @@ index 797eae9..3e0baaa 100644
      } else
          av_log(avctx, AV_LOG_ERROR, "Failed to reset MPI (code = %d)\n", ret);
  }
--- 
-2.55.0
-

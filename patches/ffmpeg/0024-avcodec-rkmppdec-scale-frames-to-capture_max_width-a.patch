@@ -22,7 +22,7 @@ frame after an info change, at the size frames are exported at.
  1 file changed, 127 insertions(+), 33 deletions(-)
 
 diff --git a/libavcodec/rkmppdec.c b/libavcodec/rkmppdec.c
-index 9e5ffc5..38e1311 100644
+index 89de88a..ec4e897 100644
 --- a/libavcodec/rkmppdec.c
 +++ b/libavcodec/rkmppdec.c
 @@ -40,6 +40,7 @@
@@ -42,7 +42,7 @@ index 9e5ffc5..38e1311 100644
  } RKMPPDecodeContext;
  
  typedef struct {
-@@ -163,12 +166,87 @@ static void rkmpp_release_decoder(AVRefStructOpaque unused, void *obj)
+@@ -163,12 +166,87 @@ static void rkmpp_release_decoder(FFRefStructOpaque unused, void *obj)
      av_buffer_unref(&decoder->device_ref);
  }
  
@@ -247,7 +247,7 @@ index 9e5ffc5..38e1311 100644
              framecontext->frame = mppframe;
 @@ -472,6 +548,12 @@ static int rkmpp_retrieve_frame(AVCodecContext *avctx, AVFrame *frame)
              }
-             framecontext->decoder_ref = av_refstruct_ref(rk_context->decoder);
+             framecontext->decoder_ref = ff_refstruct_ref(rk_context->decoder);
  
 +            if (!decoder->frames_ref &&
 +                (ret = rkmpp_init_frames(avctx, frame->width, frame->height, mppformat)) < 0) {
@@ -280,6 +280,3 @@ index 9e5ffc5..38e1311 100644
          .version    = LIBAVUTIL_VERSION_INT, \
      };
  
--- 
-2.47.3
-

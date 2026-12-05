@@ -8,10 +8,10 @@ Subject: [PATCH 8/9] libavcodec: v4l2m2m: implement flush
  1 file changed, 36 insertions(+)
 
 diff --git a/libavcodec/v4l2_m2m_dec.c b/libavcodec/v4l2_m2m_dec.c
-index 3ec484b37a6a..0dc848fb1cbe 100644
+index 0d252b7..c4c5e63 100644
 --- a/libavcodec/v4l2_m2m_dec.c
 +++ b/libavcodec/v4l2_m2m_dec.c
-@@ -254,6 +254,41 @@ static av_cold int v4l2_decode_close(AVCodecContext *avctx)
+@@ -296,6 +296,41 @@ static av_cold int v4l2_decode_close(AVCodecContext *avctx)
      return ff_v4l2_m2m_codec_end(avctx->priv_data);
  }
  
@@ -53,7 +53,7 @@ index 3ec484b37a6a..0dc848fb1cbe 100644
  #define OFFSET(x) offsetof(V4L2m2mPriv, x)
  #define FLAGS AV_OPT_FLAG_VIDEO_PARAM | AV_OPT_FLAG_DECODING_PARAM
  
-@@ -290,6 +325,7 @@ static const AVCodecHWConfigInternal *v4l2_m2m_hw_configs[] = {
+@@ -332,6 +367,7 @@ static const AVCodecHWConfigInternal *v4l2_m2m_hw_configs[] = {
          .init           = v4l2_decode_init, \
          FF_CODEC_RECEIVE_FRAME_CB(v4l2_receive_frame), \
          .close          = v4l2_decode_close, \
@@ -61,4 +61,3 @@ index 3ec484b37a6a..0dc848fb1cbe 100644
          .bsfs           = bsf_name, \
          .p.capabilities = AV_CODEC_CAP_HARDWARE | AV_CODEC_CAP_DELAY | AV_CODEC_CAP_AVOID_PROBING, \
          .caps_internal  = FF_CODEC_CAP_NOT_INIT_THREADSAFE | \
-

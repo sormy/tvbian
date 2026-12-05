@@ -14,7 +14,7 @@ asked for a frame with no packet too.
  1 file changed, 4 insertions(+)
 
 diff --git a/libavcodec/v4l2_m2m_dec.c b/libavcodec/v4l2_m2m_dec.c
-index 585ca73..79ab615 100644
+index 0aeb185..0abcb6d 100644
 --- a/libavcodec/v4l2_m2m_dec.c
 +++ b/libavcodec/v4l2_m2m_dec.c
 @@ -204,6 +204,10 @@ static int v4l2_receive_frame(AVCodecContext *avctx, AVFrame *frame)
@@ -28,6 +28,3 @@ index 585ca73..79ab615 100644
              if (ret == AVERROR(EAGAIN))
                  return ff_v4l2_context_dequeue_frame(capture, frame, 0);
              else if (ret != AVERROR_EOF)
--- 
-2.55.0
-

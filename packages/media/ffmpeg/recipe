@@ -1,0 +1,5 @@
+# Debian's own source with V4L2 request, mem2mem and Rockchip MPP codecs
+Source: ffmpeg
+Mode: debian
+Kind: shadow
+Build-Depends: libudev-dev, librockchip-mpp-dev

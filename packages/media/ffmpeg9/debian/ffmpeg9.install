@@ -1,0 +1,2 @@
+usr/lib/ffmpeg9/bin/* usr/lib/ffmpeg9
+usr/lib/ffmpeg9/lib/*.so.*

@@ -42,7 +42,7 @@ V5:
  5 files changed, 212 insertions(+), 11 deletions(-)
 
 diff --git a/libavcodec/v4l2_buffers.c b/libavcodec/v4l2_buffers.c
-index 077c1ee9449d..863877ce2bb8 100644
+index 99c241d..5a7a7c6 100644
 --- a/libavcodec/v4l2_buffers.c
 +++ b/libavcodec/v4l2_buffers.c
 @@ -21,6 +21,7 @@
@@ -53,16 +53,16 @@ index 077c1ee9449d..863877ce2bb8 100644
  #include <linux/videodev2.h>
  #include <sys/ioctl.h>
  #include <sys/mman.h>
-@@ -29,6 +30,7 @@
+@@ -28,6 +29,7 @@
+ #include <fcntl.h>
  #include <poll.h>
  #include "libavcodec/avcodec.h"
- #include "libavutil/attributes.h"
 +#include "libavutil/hwcontext.h"
  #include "libavutil/pixdesc.h"
- #include "libavutil/refstruct.h"
+ #include "refstruct.h"
  #include "v4l2_context.h"
-@@ -234,6 +236,78 @@ static void v4l2_get_interlacing(AVFrame *frame, V4L2Buffer *buf)
-     }
+@@ -210,6 +212,78 @@ static enum AVColorTransferCharacteristic v4l2_get_color_trc(V4L2Buffer *buf)
+     return AVCOL_TRC_UNSPECIFIED;
  }
  
 +static uint8_t * v4l2_get_drm_frame(V4L2Buffer *avbuf)
@@ -140,7 +140,7 @@ index 077c1ee9449d..863877ce2bb8 100644
  static void v4l2_free_buffer(void *opaque, uint8_t *unused)
  {
      V4L2Buffer* avbuf = opaque;
-@@ -258,6 +332,36 @@ static void v4l2_free_buffer(void *opaque, uint8_t *unused)
+@@ -234,6 +308,36 @@ static void v4l2_free_buffer(void *opaque, uint8_t *unused)
      }
  }
  
@@ -177,7 +177,7 @@ index 077c1ee9449d..863877ce2bb8 100644
  static int v4l2_buf_increase_ref(V4L2Buffer *in)
  {
      V4L2m2mContext *s = buf_to_m2mctx(in);
-@@ -276,6 +380,24 @@ static int v4l2_buf_increase_ref(V4L2Buffer *in)
+@@ -252,6 +356,24 @@ static int v4l2_buf_increase_ref(V4L2Buffer *in)
      return 0;
  }
  
@@ -202,7 +202,7 @@ index 077c1ee9449d..863877ce2bb8 100644
  static int v4l2_buf_to_bufref(V4L2Buffer *in, int plane, AVBufferRef **buf)
  {
      int ret;
-@@ -325,13 +447,24 @@ static int v4l2_buffer_buf_to_swframe(AVFrame *frame, V4L2Buffer *avbuf)
+@@ -301,13 +423,24 @@ static int v4l2_buffer_buf_to_swframe(AVFrame *frame, V4L2Buffer *avbuf)
  
      frame->format = avbuf->context->av_pix_fmt;
  
@@ -231,7 +231,7 @@ index 077c1ee9449d..863877ce2bb8 100644
      }
  
      /* fixup special cases */
-@@ -567,9 +700,6 @@ int ff_v4l2_buffer_initialize(V4L2Buffer* avbuf, int index)
+@@ -548,9 +681,6 @@ int ff_v4l2_buffer_initialize(V4L2Buffer* avbuf, int index)
  
      avbuf->status = V4L2BUF_AVAILABLE;
  
@@ -241,7 +241,7 @@ index 077c1ee9449d..863877ce2bb8 100644
      if (V4L2_TYPE_IS_MULTIPLANAR(ctx->type)) {
          avbuf->buf.m.planes = avbuf->planes;
          avbuf->buf.length   = avbuf->num_planes;
-@@ -579,6 +709,15 @@ int ff_v4l2_buffer_initialize(V4L2Buffer* avbuf, int index)
+@@ -560,6 +690,15 @@ int ff_v4l2_buffer_initialize(V4L2Buffer* avbuf, int index)
          avbuf->buf.length    = avbuf->planes[0].length;
      }
  
@@ -258,7 +258,7 @@ index 077c1ee9449d..863877ce2bb8 100644
  }
  
 diff --git a/libavcodec/v4l2_buffers.h b/libavcodec/v4l2_buffers.h
-index e35b16130944..b83f22152c67 100644
+index e35b161..b83f221 100644
 --- a/libavcodec/v4l2_buffers.h
 +++ b/libavcodec/v4l2_buffers.h
 @@ -29,6 +29,7 @@
@@ -280,10 +280,10 @@ index e35b16130944..b83f22152c67 100644
       * of how many context-refs we are holding.
       * This pointer is a RefStruct reference. */
 diff --git a/libavcodec/v4l2_context.c b/libavcodec/v4l2_context.c
-index be1df3785b28..4673d025c52d 100644
+index 302fe47..feb635f 100644
 --- a/libavcodec/v4l2_context.c
 +++ b/libavcodec/v4l2_context.c
-@@ -446,22 +446,54 @@ static int v4l2_release_buffers(V4L2Context* ctx)
+@@ -449,22 +449,54 @@ static int v4l2_release_buffers(V4L2Context* ctx)
      struct v4l2_requestbuffers req = {
          .memory = V4L2_MEMORY_MMAP,
          .type = ctx->type,
@@ -343,10 +343,10 @@ index be1df3785b28..4673d025c52d 100644
  
  static inline int v4l2_try_raw_format(V4L2Context* ctx, enum AVPixelFormat pixfmt)
 diff --git a/libavcodec/v4l2_m2m.h b/libavcodec/v4l2_m2m.h
-index 4ba33dc33593..76ddbf1a26a2 100644
+index fc3f2d5..6287439 100644
 --- a/libavcodec/v4l2_m2m.h
 +++ b/libavcodec/v4l2_m2m.h
-@@ -66,6 +66,9 @@ typedef struct V4L2m2mContext {
+@@ -76,6 +76,9 @@ typedef struct V4L2m2mContext {
  
      /* reference back to V4L2m2mPriv */
      void *priv;
@@ -357,7 +357,7 @@ index 4ba33dc33593..76ddbf1a26a2 100644
  
  typedef struct V4L2m2mPriv {
 diff --git a/libavcodec/v4l2_m2m_dec.c b/libavcodec/v4l2_m2m_dec.c
-index ba1fe769e0fe..08cfb4e5a49f 100644
+index 1501147..2333854 100644
 --- a/libavcodec/v4l2_m2m_dec.c
 +++ b/libavcodec/v4l2_m2m_dec.c
 @@ -23,6 +23,9 @@
@@ -380,7 +380,7 @@ index ba1fe769e0fe..08cfb4e5a49f 100644
  #include "v4l2_context.h"
  #include "v4l2_m2m.h"
  #include "v4l2_fmt.h"
-@@ -205,6 +211,15 @@ static av_cold int v4l2_decode_init(AVCodecContext *avctx)
+@@ -247,6 +253,15 @@ static av_cold int v4l2_decode_init(AVCodecContext *avctx)
      capture->av_codec_id = AV_CODEC_ID_RAWVIDEO;
      capture->av_pix_fmt = avctx->pix_fmt;
  
@@ -396,7 +396,7 @@ index ba1fe769e0fe..08cfb4e5a49f 100644
      s->avctx = avctx;
      ret = ff_v4l2_m2m_codec_init(priv);
      if (ret) {
-@@ -230,6 +245,11 @@ static const AVOption options[] = {
+@@ -272,6 +287,11 @@ static const AVOption options[] = {
      { NULL},
  };
  
@@ -408,7 +408,7 @@ index ba1fe769e0fe..08cfb4e5a49f 100644
  #define M2MDEC_CLASS(NAME) \
      static const AVClass v4l2_m2m_ ## NAME ## _dec_class = { \
          .class_name = #NAME "_v4l2m2m_decoder", \
-@@ -255,6 +275,9 @@ static const AVOption options[] = {
+@@ -297,6 +317,9 @@ static const AVOption options[] = {
          .caps_internal  = FF_CODEC_CAP_NOT_INIT_THREADSAFE | \
                            FF_CODEC_CAP_INIT_CLEANUP, \
          .p.wrapper_name = "v4l2m2m", \
@@ -418,4 +418,3 @@ index ba1fe769e0fe..08cfb4e5a49f 100644
      }
  
  M2MDEC(h264,  "H.264", AV_CODEC_ID_H264,       "h264_mp4toannexb");
-

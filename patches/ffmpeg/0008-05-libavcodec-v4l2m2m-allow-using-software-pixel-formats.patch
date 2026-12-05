@@ -8,10 +8,10 @@ Subject: [PATCH 5/9] libavcodec: v4l2m2m: allow using software pixel formats
  1 file changed, 10 insertions(+), 1 deletion(-)
 
 diff --git a/libavcodec/v4l2_m2m_dec.c b/libavcodec/v4l2_m2m_dec.c
-index 08cfb4e5a49f..a500cad0b38b 100644
+index 2333854..0b0abb9 100644
 --- a/libavcodec/v4l2_m2m_dec.c
 +++ b/libavcodec/v4l2_m2m_dec.c
-@@ -217,8 +217,16 @@ static av_cold int v4l2_decode_init(AVCodecContext *avctx)
+@@ -259,8 +259,16 @@ static av_cold int v4l2_decode_init(AVCodecContext *avctx)
       *   - the DRM frame format is passed in the DRM frame descriptor layer.
       *       check the v4l2_get_drm_frame function.
       */
@@ -29,7 +29,7 @@ index 08cfb4e5a49f..a500cad0b38b 100644
  
      s->avctx = avctx;
      ret = ff_v4l2_m2m_codec_init(priv);
-@@ -276,6 +284,7 @@ static const AVCodecHWConfigInternal *v4l2_m2m_hw_configs[] = {
+@@ -318,6 +326,7 @@ static const AVCodecHWConfigInternal *v4l2_m2m_hw_configs[] = {
                            FF_CODEC_CAP_INIT_CLEANUP, \
          .p.wrapper_name = "v4l2m2m", \
          .p.pix_fmts     = (const enum AVPixelFormat[]) { AV_PIX_FMT_DRM_PRIME, \
@@ -37,4 +37,3 @@ index 08cfb4e5a49f..a500cad0b38b 100644
                                                           AV_PIX_FMT_NONE}, \
          .hw_configs     = v4l2_m2m_hw_configs, \
      }
-

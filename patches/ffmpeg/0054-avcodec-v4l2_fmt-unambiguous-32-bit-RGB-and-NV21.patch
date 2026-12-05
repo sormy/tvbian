@@ -10,10 +10,14 @@ mapping at all, so a V4L2 encoder took none of them. Map the four
 32-bit layouts to XBGR32, RGBX32, XRGB32 and BGRX32 ahead of the old
 two, and NV21 to NV21.
 ---
+ libavcodec/v4l2_fmt.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
 diff --git a/libavcodec/v4l2_fmt.c b/libavcodec/v4l2_fmt.c
+index 2172334..bddf54a 100644
 --- a/libavcodec/v4l2_fmt.c
 +++ b/libavcodec/v4l2_fmt.c
-@@ -40,6 +40,10 @@
+@@ -40,6 +40,10 @@ static const struct fmt_conversion {
      { AV_FMT(RGB565BE),    AV_CODEC(RAWVIDEO),    V4L2_FMT(RGB565X) },
      { AV_FMT(BGR24),       AV_CODEC(RAWVIDEO),    V4L2_FMT(BGR24) },
      { AV_FMT(RGB24),       AV_CODEC(RAWVIDEO),    V4L2_FMT(RGB24) },
@@ -24,7 +28,7 @@ diff --git a/libavcodec/v4l2_fmt.c b/libavcodec/v4l2_fmt.c
      { AV_FMT(BGR0),        AV_CODEC(RAWVIDEO),    V4L2_FMT(BGR32) },
      { AV_FMT(0RGB),        AV_CODEC(RAWVIDEO),    V4L2_FMT(RGB32) },
      { AV_FMT(GRAY8),       AV_CODEC(RAWVIDEO),    V4L2_FMT(GREY) },
-@@ -51,6 +55,7 @@
+@@ -51,6 +55,7 @@ static const struct fmt_conversion {
      { AV_FMT(YUV410P),     AV_CODEC(RAWVIDEO),    V4L2_FMT(YUV410) },
      { AV_FMT(YUV410P),     AV_CODEC(RAWVIDEO),    V4L2_FMT(YVU410) },
      { AV_FMT(NV12),        AV_CODEC(RAWVIDEO),    V4L2_FMT(NV12) },

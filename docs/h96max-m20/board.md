@@ -143,7 +143,7 @@ encoder's rounding, which ffmpeg's software decoder imitates and the microcode d
 a few pictures in 300 below 40 dB. One ffmpeg-encoded clip stalls the microcode at its 44th picture.
 
 ffmpeg's `*_v4l2m2m` reach every codec the driver decodes, and both encoders, with five patches to
-9.0.2, `patches/ffmpeg/` `0003`–`0007`: pts for raw streams, `extradata` for MPEG-1/2, MPEG-4 and
+9.0.2, `patches/ffmpeg9/` `0003`–`0007`: pts for raw streams, `extradata` for MPEG-1/2, MPEG-4 and
 VC-1, an `mjpeg_v4l2m2m` decoder, encoder `extradata` for Matroska and MP4, and a drain that waits
 for a CAPTURE buffer. Another, `0011`, makes its decoders ask for a scaled CAPTURE:
 `-capture_max_width` and `-capture_max_height`; `0012`, `0013` and `0030` carry a decode across a
@@ -157,8 +157,8 @@ change inside an H.264 stream passes fed at a player's pace; one inside the fina
 file queued, stops it at the change.
 
 **Compressed to the display.** HEVC and VP9 hand the display Amlogic FBC instead of NV12 when the
-client asks, `meson-codecs` `0025`: ffmpeg's `-afbc 8,10` (`patches/ffmpeg/` `0028`) gives DRM PRIME
-frames `YU08` or `YU10` with `DRM_FORMAT_MOD_AMLOGIC_FBC`, scatter, which only the video plane
+client asks, `meson-codecs` `0025`: ffmpeg's `-afbc 8,10` (`patches/ffmpeg9/` `0028`) gives DRM
+PRIME frames `YU08` or `YU10` with `DRM_FORMAT_MOD_AMLOGIC_FBC`, scatter, which only the video plane
 reads. 10-bit stays 10-bit, and no NV12 copy is written: 4K HEVC decodes at 85 fps so, against 28 to
 NV12, Main10 at 72, VP9 at 82. Every frame passes AddFB2 and an atomic TEST_ONLY on
 `meson_overlay`'s plane, 1080p and 4K, 8 and 10 bits; 🟡 on screen, not watched.
@@ -346,7 +346,7 @@ It copies the stick to the eMMC, all but what TVBian does not replace: the facto
 | HDMI                 | ✅ `meson-dw-hdmi` in-tree: KMS; TV, PC monitor, hotplug             |
 | GPU                  | ✅ lima, Mesa `Mali450`, devfreq 125-744 MHz                         |
 | Kernel 7.2 (edge)    | ✅ boots; drivers, codecs, Wi-Fi, BT, HDMI and audio as on 6.18      |
-| ffmpeg `v4l2m2m`     | ✅ all on patched 9.0.2; stock 7.1.5 ❌ MPEG-4, VC-1, MKV encode     |
+| ffmpeg `v4l2m2m`     | ✅ patched 7.1.5, 9.0.2; stock 7.1.5 ❌ MPEG-4, VC-1, MKV encode     |
 | Other decoders       | not implemented: AVS, RealVideo                                      |
 | HDMI audio           | ✅ 2-channel LPCM at 44.1, 48 and 96 kHz                             |
 | CEC                  | ✅ `meson-ao-cec`: `/dev/cec0`, physical address from the EDID       |

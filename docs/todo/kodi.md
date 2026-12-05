@@ -5,9 +5,9 @@ decoding to DRM PRIME frames scaled to the screen and compressed where the plane
 
 ## Why our own
 
-- trixie ships `kodi` 21.2 on Debian's FFmpeg 7.1: no `v4l2request`, none of `patches/ffmpeg/`. sid
-  has 21.3; no Kodi 22 is packaged.
-- Kodi 22.0rc1 (`22.0rc1-Piers`) pins FFmpeg 9.0.2, the release `patches/ffmpeg/` sits on.
+- trixie ships `kodi` 21.2 on Debian's FFmpeg 7.1, which our shadow carries `patches/ffmpeg/` onto;
+  whether 21.2 drives its hardware decoders is not tested. sid has 21.3; no Kodi 22 is packaged.
+- Kodi 22.0rc1 (`22.0rc1-Piers`) pins FFmpeg 9.0.2, the release `patches/ffmpeg9/` sits on.
 - GBM draws on KMS and reads input through libinput: no X11 or Wayland libraries. Debian's 21.2
   pulls 251 packages, 568 MiB; ours, with Mesa without LLVM, 🟡 200–250 MiB.
 
@@ -29,7 +29,7 @@ cmake <kodi> -DCORE_PLATFORM_NAME=gbm -DAPP_RENDER_SYSTEM=gles \
 - `FindFFMPEG.cmake` enables libva whenever it finds it, whatever `-DENABLE_VAAPI` says: hence
   `--disable-vaapi`.
 - FFmpeg static inside Kodi: no second `libav*` beside Debian's. `patches/kodi/0002` applies
-  `patches/ffmpeg/` before Kodi's own `001` and `008`; `0001`–`0018` apply cleanly with them ✅,
+  `patches/ffmpeg9/` before Kodi's own `001` and `008`; `0001`–`0018` apply cleanly with them ✅,
   `0019`–`0035` not yet tried.
 - Debian's shared libraries stay shared: Mesa's driver, binary addons and Python modules load into
   Kodi, and their security updates come from Debian.
@@ -109,7 +109,7 @@ Each phase ends in something that runs; the next starts from it.
 - [ ] `watch`'s `Uversion-Mangle` on the pattern's group: tag `22.0rc1-Piers` is `22.0~rc1`.
 - [ ] Kodi's internal libraries, which its CMake downloads, each pinned by SHA-512 in its `VERSION`
       file: fetched with the source, so the build runs offline.
-- [ ] A series line's `dir:` prefix: `patches/ffmpeg/` reach Kodi's internal FFmpeg through `0002`.
+- [ ] A series line's `dir:` prefix: `patches/ffmpeg9/` reach Kodi's internal FFmpeg through `0002`.
 
 ### 2. `packages/media/kodi`, built
 

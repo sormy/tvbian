@@ -86,7 +86,8 @@ In order: each stage is the way back for the next.
   writes it.
 - **A missing rail only shows on the box**: an MMC host without `vmmc-supply` reports no card
   voltage, a GPU without a supply runs unscaled. Boot the translated tree on both kernels, and run
-  `video.py` against each kernel's last run (`ffmpeg9` on the box), before trimming a board's patch.
+  `video.py` against each kernel's last run (TVBian's `ffmpeg` on the box), before trimming a
+  board's patch.
 
 ## Check
 

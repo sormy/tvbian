@@ -14,11 +14,14 @@ On an RK3528 decoding 4K H.264 through V4L2 requests, a three-frame clip
 looped 200 times took 12.2 s and 3.5 s of CPU; the same 600 frames with
 no flush took 10.3 s and 1.0 s.
 ---
+ libavcodec/h264dec.c | 3 ---
+ 1 file changed, 3 deletions(-)
+
 diff --git a/libavcodec/h264dec.c b/libavcodec/h264dec.c
-index a88ce95..a735b3e 100644
+index d290476..2de35fc 100644
 --- a/libavcodec/h264dec.c
 +++ b/libavcodec/h264dec.c
-@@ -491,9 +491,6 @@ static av_cold void h264_decode_flush(AVCodecContext *avctx)
+@@ -498,9 +498,6 @@ static void h264_decode_flush(AVCodecContext *avctx)
      h->mb_y = 0;
      h->non_gray = 0;
  

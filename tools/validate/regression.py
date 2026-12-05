@@ -205,6 +205,18 @@ done)
 # --reinstall: a local build keeps its version, 0~local, and apt would skip it
 apt-get install -y -qq --reinstall $missing "$@"
 """
+# our FFmpeg, the shadow of Debian's, by package name less its soname
+FFMPEG = (
+    "ffmpeg",
+    "libavcodec[0-9]*",
+    "libavdevice[0-9]*",
+    "libavfilter[0-9]*",
+    "libavformat[0-9]*",
+    "libavutil[0-9]*",
+    "libpostproc[0-9]*",
+    "libswresample[0-9]*",
+    "libswscale[0-9]*",
+)
 PACKAGES = "/var/tmp/regress"  # the box's copy of what it was given, kept to skip what is unchanged
 # --released: what the box's apt gives the suite beside its tools and the family's kernels
 RELEASED = ("deqp",)
@@ -553,8 +565,8 @@ class Deployment:
             raise NotStarted(f"no {VA_PROBE.relative_to(ROOT)}: ./build.sh va-driver")
         wanted += [
             board.name,
-            *[d.name for d in sorted(DEBS.glob("ffmpeg9_*_arm64.deb"))[-1:]],
         ]
+        wanted += [d.name for p in FFMPEG for d in sorted(DEBS.glob(f"{p}_*_arm64.deb"))[-1:]]
         # what every box gets, from this tree as the board's package is
         wanted += [d.name for d in sorted(DEBS.glob("tvb-base_*.deb"))[-1:]]
         wanted += [d.name for d in sorted(DEBS.glob("deqp_*_arm64.deb"))[-1:]]
@@ -592,7 +604,7 @@ class Deployment:
             or (sums := deb_md5sums(DEBS / n))
             and installed.get(package[n]) != sums
         ]
-        tools = sorted(TEST_TOOLS - {"ffmpeg9"})
+        tools = sorted(TEST_TOOLS - {n.split("_")[0] for n in wanted})
         said = self.box.root(INSTALL, " ".join(tools), *[f"{PACKAGES}/{n}" for n in todo])
         if todo:
             marks = " ".join(f"{shlex.quote(n)}.installed" for n in todo)

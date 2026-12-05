@@ -1,0 +1,3 @@
+usr/lib/ffmpeg9/include
+usr/lib/ffmpeg9/lib/*.so
+usr/lib/ffmpeg9/lib/pkgconfig

@@ -2,8 +2,8 @@
 
 Which Debian 13 programs decode video in hardware on a TVBian box, and how they reach the chip.
 `video-support.md` lists what each chip decodes; this page lists which programs get to use it. Read
-from Debian's packaging and the upstream source Debian builds (2026-11-13); `ffmpeg9` and the VA
-driver are measured on a box.
+from Debian's packaging and the upstream source Debian builds (2026-11-13); TVBian's `ffmpeg` and
+`ffmpeg9` and the VA driver are measured on a box.
 
 A program reaches the video hardware one of three ways:
 
@@ -11,11 +11,12 @@ A program reaches the video hardware one of three ways:
   S905L3's, ranked above software. Nothing to install.
 - **VA-API**: what most players and browsers ask for. TVBian's driver, `tvb-va-driver`
   (`va-driver/README.md`), answers it on every chip; packaged, no image installs it yet.
-- **`ffmpeg9`**: TVBian's FFmpeg, every chip, the command line.
+- **TVBian's `ffmpeg`**: Debian's 7.1 with V4L2 request, mem2mem and MPP decoders, every chip;
+  `ffmpeg9`, the same on 9.0.2, is held from releases.
 
-Debian ships no VA-API driver for these chips: Mesa's cover AMD, NVIDIA and virgl only. Its `ffmpeg`
-has no `v4l2request` for the H313 and no `rkmpp` for the RK3518 and RK3528 (RK35xx below), and its
-V4L2 decoders copy every frame to memory.
+Debian ships no VA-API driver for these chips: Mesa's cover AMD, NVIDIA and virgl only. Its own
+`ffmpeg` has no `v4l2request` for the H313 and no `rkmpp` for the RK3518 and RK3528 (RK35xx below),
+and its V4L2 decoders copy every frame to memory.
 
 The chip columns are Debian as installed, without the VA driver; the last column, with it. ✅
 measured · 🟡 the path exists, not tried · 🟠 works with known faults · ❓ unknown · ➖ no path.
@@ -66,7 +67,8 @@ decoded back.
 - **S905L3 H.264 encode** writes Main streams; it is offered as High too, which FFmpeg asks first.
 - **Rate control** is what each encoder lists: a fixed QP, VBR and CBR on the H313 and RK35xx; a
   fixed QP and VBR on the S905L3.
-- **H.264 10-bit** has no VA profile FFmpeg 7.1 uses: RK35xx decodes it through `ffmpeg9` only.
+- **H.264 10-bit** has no VA profile FFmpeg 7.1 uses: RK35xx decodes it through TVBian's `ffmpeg`
+  and `ffmpeg9` only.
 
 ## Players
 
@@ -118,7 +120,8 @@ decoded back.
 | Program                    | Asks for           | H313 | RK35xx | S905L3 | With the VA driver |
 | -------------------------- | ------------------ | ---- | ------ | ------ | ------------------ |
 | [ffmpeg 7.1][ffmpeg]       | VA-API, V4L2       | ➖   | ➖     | 🟠     | every chip         |
-| `ffmpeg9`, TVBian's        | V4L2, MPP, VA-API  | ✅   | ✅     | ✅     | not needed         |
+| `ffmpeg`, TVBian's         | V4L2, MPP, VA-API  | ✅   | ✅     | ✅     | not needed         |
+| `ffmpeg9`, TVBian's, held  | V4L2, MPP, VA-API  | ✅   | ✅     | ✅     | not needed         |
 | GStreamer pipelines        | V4L2, VA-API       | 🟡   | ➖     | 🟡     | adds RK35xx        |
 | [Kdenlive 24.12][kdenlive] | VA-API             | ➖   | ➖     | ➖     | every chip         |
 | [Shotcut 25.03][shotcut]   | VA-API             | ➖   | ➖     | ➖     | every chip         |
@@ -134,7 +137,7 @@ decoded back.
   ([Rockchip page][jf-rk]).
 - **OBS** does not start: it needs OpenGL 3.3, and the boxes' GPUs give 3.1 (Panfrost) and 2.1
   (Lima) ([gl-subsystem.c][obs-gl], [panfrost.rst][mesa-panfrost], [lima.rst][mesa-lima]).
-- **Gerbera** transcodes with the command it is given: `ffmpeg9` on every chip.
+- **Gerbera** transcodes with the command it is given: TVBian's `ffmpeg` on every chip.
 - **minidlna** serves files as they are: nothing to decode.
 
 ## Audio

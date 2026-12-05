@@ -1828,3 +1828,25 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - A `simpledrm` card for U-Boot's 720x576 composite framebuffer is still registered beside
   `meson-drm` after 4 days up, its `Unknown-1` connector read connected.
 - The gaps went to `docs/todo/amlogic.md`.
+
+## 2026-12-04 — a decoding session the driver ends, and FFmpeg 7.1
+
+- `video.py` scored H.264 High 10 and 4:2:2 scaling at 4K "full" under an FFmpeg 7.1 build: the
+  scale case read the output stream's size, which FFmpeg prints with no frame decoded. The kernel
+  refuses both ("H.264 3840x2160 at 10 bits: past the decoder's 3840x2160 at 8", then "Aborting
+  decoding session!"); a failed run now scores broken.
+- `ffmpeg9` on the same streams never returned, past SIGTERM: its mem2mem decoder polled a capture
+  queue that would get no picture. `amvdec_abort` errors both queues; FFmpeg took the capture
+  queue's EIO for a lack of memory and asked for its buffers again, which clears the error, or the
+  abort came before that request. Which order a run takes is a race: 6 of 10 one way. 7.1 only
+  escaped through its error-rate check.
+- `patches/ffmpeg9/0070`: an EIO from queueing a packet or a capture buffer ends the session; each
+  packet after it is an error, the input's end ends the stream. 10 of 10 runs end in 1 to 2 s, both
+  orders, on 9 and 7.1. The video suite after it: no case worse; the 4:2:2 scaling cases read broken
+  on every run, where they flipped between full and broken before.
+
+- The `ffmpeg` shadow (`patches/ffmpeg/`) installed over Debian's, `libavcodec-extra61` in place of
+  `libavcodec61`: `video.py --engine meson --ffmpeg ffmpeg` against `ffmpeg9` with `0070`, 174
+  cases, nothing worse, every verdict the same. VP9 8192² went unrecorded in the run and was
+  `memory` in `ffmpeg9`'s (1152 MB needed, 1649 free); alone, `broken` through both. The box reset
+  three times during the run (boots at 01:04, 01:07 and 01:12 UTC), the `video` step's known resets.

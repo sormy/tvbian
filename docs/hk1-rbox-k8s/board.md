@@ -120,7 +120,7 @@ a driver reload: 185 Mb/s up, 198 down.
 Encode fps at 1920×1080: H.264 High 52.9, HEVC Main 60.0. The encoder is 8-bit: Rockchip's MPP and
 next2's driver take 8-bit sources only, and a 10-bit one comes out 8-bit Main.
 
-Interlaced H.264 uses the patched MPP bundled with `ffmpeg9`.
+Interlaced H.264 uses the patched MPP linked into TVBian's `libavcodec61`.
 
 Decode speed, the engine alone (`tools/validate/video.py` decode), the DDR at 786 MHz:
 

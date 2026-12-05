@@ -23,10 +23,10 @@ Signed-off-by: Jonas Karlman <jonas@kwiboo.se>
  create mode 100644 libavcodec/v4l2_request_vp9.c
 
 diff --git a/configure b/configure
-index 3546fffa5233..06e86082c05e 100755
+index 73fac6b..f94fcce 100755
 --- a/configure
 +++ b/configure
-@@ -3491,6 +3491,8 @@ vp9_dxva2_hwaccel_deps="dxva2 DXVA_PicParams_VP9"
+@@ -3290,6 +3290,8 @@ vp9_dxva2_hwaccel_deps="dxva2 DXVA_PicParams_VP9"
  vp9_dxva2_hwaccel_select="vp9_decoder"
  vp9_nvdec_hwaccel_deps="nvdec"
  vp9_nvdec_hwaccel_select="vp9_decoder"
@@ -35,7 +35,7 @@ index 3546fffa5233..06e86082c05e 100755
  vp9_vaapi_hwaccel_deps="vaapi VADecPictureParameterBufferVP9_bit_depth"
  vp9_vaapi_hwaccel_select="vp9_decoder"
  vp9_vdpau_hwaccel_deps="vdpau VdpPictureInfoVP9"
-@@ -7608,6 +7610,7 @@ if enabled v4l2_request; then
+@@ -7244,6 +7246,7 @@ if enabled v4l2_request; then
      check_cc mpeg2_v4l2_request linux/videodev2.h "int i = V4L2_CID_STATELESS_MPEG2_SEQUENCE"
      check_cc v4l2_m2m_hold_capture_buf linux/videodev2.h "int i = V4L2_BUF_FLAG_M2M_HOLD_CAPTURE_BUF"
      check_cc vp8_v4l2_request linux/videodev2.h "int i = V4L2_CID_STATELESS_VP8_FRAME"
@@ -44,10 +44,10 @@ index 3546fffa5233..06e86082c05e 100755
      check_pkg_config libudev libudev libudev.h udev_new
      check_struct linux/videodev2.h "struct v4l2_ctrl_hevc_decode_params" num_delta_pocs_of_ref_rps_idx
 diff --git a/libavcodec/Makefile b/libavcodec/Makefile
-index 5eee5e92a264..5f977bed12f4 100644
+index d9fda0b..53e9b0d 100644
 --- a/libavcodec/Makefile
 +++ b/libavcodec/Makefile
-@@ -1110,6 +1110,7 @@ OBJS-$(CONFIG_VP9_D3D11VA_HWACCEL)        += dxva2_vp9.o
+@@ -1065,6 +1065,7 @@ OBJS-$(CONFIG_VP9_D3D11VA_HWACCEL)        += dxva2_vp9.o
  OBJS-$(CONFIG_VP9_DXVA2_HWACCEL)          += dxva2_vp9.o
  OBJS-$(CONFIG_VP9_D3D12VA_HWACCEL)        += dxva2_vp9.o d3d12va_vp9.o
  OBJS-$(CONFIG_VP9_NVDEC_HWACCEL)          += nvdec_vp9.o
@@ -56,10 +56,10 @@ index 5eee5e92a264..5f977bed12f4 100644
  OBJS-$(CONFIG_VP9_VDPAU_HWACCEL)          += vdpau_vp9.o
  OBJS-$(CONFIG_VP9_VIDEOTOOLBOX_HWACCEL)   += videotoolbox_vp9.o
 diff --git a/libavcodec/hwaccels.h b/libavcodec/hwaccels.h
-index e60ec2a49878..ca47a3c90605 100644
+index cb2cdb3..8571cc7 100644
 --- a/libavcodec/hwaccels.h
 +++ b/libavcodec/hwaccels.h
-@@ -88,6 +88,7 @@ extern const struct FFHWAccel ff_vp9_d3d11va2_hwaccel;
+@@ -83,6 +83,7 @@ extern const struct FFHWAccel ff_vp9_d3d11va2_hwaccel;
  extern const struct FFHWAccel ff_vp9_d3d12va_hwaccel;
  extern const struct FFHWAccel ff_vp9_dxva2_hwaccel;
  extern const struct FFHWAccel ff_vp9_nvdec_hwaccel;
@@ -69,7 +69,7 @@ index e60ec2a49878..ca47a3c90605 100644
  extern const struct FFHWAccel ff_vp9_videotoolbox_hwaccel;
 diff --git a/libavcodec/v4l2_request_vp9.c b/libavcodec/v4l2_request_vp9.c
 new file mode 100644
-index 000000000000..e93937daf227
+index 0000000..e93937d
 --- /dev/null
 +++ b/libavcodec/v4l2_request_vp9.c
 @@ -0,0 +1,530 @@
@@ -604,35 +604,34 @@ index 000000000000..e93937daf227
 +    .caps_internal      = HWACCEL_CAP_ASYNC_SAFE,
 +};
 diff --git a/libavcodec/vp9.c b/libavcodec/vp9.c
-index 1f34197a283e..fd2c1c43a064 100644
+index ba4e403..8872d27 100644
 --- a/libavcodec/vp9.c
 +++ b/libavcodec/vp9.c
-@@ -168,6 +168,7 @@ static int update_size(AVCodecContext *avctx, int w, int h)
+@@ -163,6 +163,7 @@ static int update_size(AVCodecContext *avctx, int w, int h)
                       CONFIG_VP9_D3D11VA_HWACCEL * 2 + \
                       CONFIG_VP9_D3D12VA_HWACCEL + \
                       CONFIG_VP9_NVDEC_HWACCEL + \
 +                     CONFIG_VP9_V4L2REQUEST_HWACCEL + \
                       CONFIG_VP9_VAAPI_HWACCEL + \
                       CONFIG_VP9_VDPAU_HWACCEL + \
-                      CONFIG_VP9_VIDEOTOOLBOX_HWACCEL + \
-@@ -213,6 +214,9 @@ static int update_size(AVCodecContext *avctx, int w, int h)
+                      CONFIG_VP9_VIDEOTOOLBOX_HWACCEL)
+@@ -204,6 +205,9 @@ static int update_size(AVCodecContext *avctx, int w, int h)
  #endif
- #if CONFIG_VP9_VULKAN_HWACCEL
-             *fmtp++ = AV_PIX_FMT_VULKAN;
+ #if CONFIG_VP9_VIDEOTOOLBOX_HWACCEL
+             *fmtp++ = AV_PIX_FMT_VIDEOTOOLBOX;
 +#endif
 +#if CONFIG_VP9_V4L2REQUEST_HWACCEL
 +            *fmtp++ = AV_PIX_FMT_DRM_PRIME;
  #endif
              break;
          case AV_PIX_FMT_YUV420P12:
-@@ -1959,6 +1963,9 @@ const FFCodec ff_vp9_decoder = {
+@@ -1876,6 +1880,9 @@ const FFCodec ff_vp9_decoder = {
  #endif
- #if CONFIG_VP9_VULKAN_HWACCEL
-                                HWACCEL_VULKAN(vp9),
+ #if CONFIG_VP9_VIDEOTOOLBOX_HWACCEL
+                                HWACCEL_VIDEOTOOLBOX(vp9),
 +#endif
 +#if CONFIG_VP9_V4L2REQUEST_HWACCEL
 +                               HWACCEL_V4L2REQUEST(vp9),
  #endif
                                 NULL
                             },
-

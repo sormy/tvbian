@@ -66,7 +66,8 @@ kernel's interfaces and the skips it is handed; the host half keeps the boards, 
 report. Installed, it is the suite `regression.py` runs and a user's bug report.
 
 MPP: one `rkmpp` recipe, `own` (Debian has none), builds it static into `librockchip-mpp-dev`,
-build-only, with both `patches/mpp/`; `ffmpeg9` links it in, and `va-driver` moves onto it.
+build-only, with both `patches/mpp/`; `ffmpeg` and `ffmpeg9` link it in, and `va-driver` moves onto
+it.
 
 ### The recipe
 
@@ -232,7 +233,8 @@ Each checked by a payload diff against today's build; its scripts go with it.
    its `Build-Depends`, a cache of its own and none in CI (`Ccache`), its rules changed by a patch.
    Then `falkon`, on qtwpewebkit: its `debian/` changed by a patch too.
 4. Our extras and `src/`: `ffmpeg9` first, FFmpeg's release (`Mode: http`) on `rkmpp`, its `Epoch`
-   above the extra's `+tvb` versions. Then `deqp`, on VK-GL-CTS's tag.
+   above the extra's `+tvb` versions; held once `ffmpeg`, Debian's shadowed with the same patches,
+   carries them. Then `deqp`, on VK-GL-CTS's tag.
 
 5. Modules, then kernels.
 6. Release: snapshot, carry, no step down, rehearsal, publish.

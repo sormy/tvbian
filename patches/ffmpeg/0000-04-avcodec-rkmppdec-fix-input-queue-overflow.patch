@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Zhao Zhili <zhilizhao@tencent.com>
+Date: Sat, 13 Sep 2025 12:26:08 +0800
+Subject: [PATCH] avcodec/rkmppdec: fix input queue overflow
+
+(cherry picked from commit 0773343ed769d4b14d58803cf2957223f93e1b4f; applied as is)
+---
+ libavcodec/rkmppdec.c | 23 +++++++++++++++--------
+ 1 file changed, 15 insertions(+), 8 deletions(-)
+
+diff --git a/libavcodec/rkmppdec.c b/libavcodec/rkmppdec.c
+index 7f4f397..80f151d 100644
+--- a/libavcodec/rkmppdec.c
++++ b/libavcodec/rkmppdec.c
+@@ -484,7 +484,6 @@ static int rkmpp_receive_frame(AVCodecContext *avctx, AVFrame *frame)
+     RKMPPDecodeContext *rk_context = avctx->priv_data;
+     RKMPPDecoder *decoder = rk_context->decoder;
+     int ret = MPP_NOK;
+-    AVPacket pkt = {0};
+     RK_S32 usedslots, freeslots;
+ 
+     if (!decoder->eos_reached) {
+@@ -497,17 +496,25 @@ static int rkmpp_receive_frame(AVCodecContext *avctx, AVFrame *frame)
+ 
+         freeslots = INPUT_MAX_PACKETS - usedslots;
+         if (freeslots > 0) {
+-            ret = ff_decode_get_packet(avctx, &pkt);
+-            if (ret < 0 && ret != AVERROR_EOF) {
+-                return ret;
+-            }
++            AVPacket *const pkt = avctx->internal->in_pkt;
+ 
+-            ret = rkmpp_send_packet(avctx, &pkt);
+-            av_packet_unref(&pkt);
++            if (!pkt->size) {
++                ret = ff_decode_get_packet(avctx, pkt);
++                if (ret < 0 && ret != AVERROR_EOF) {
++                    return ret;
++                }
++            }
+ 
+-            if (ret < 0) {
++            ret = rkmpp_send_packet(avctx, pkt);
++            if (ret < 0 && ret != AVERROR(EAGAIN)) {
++                av_packet_unref(pkt);
+                 av_log(avctx, AV_LOG_ERROR, "Failed to send packet to decoder (code = %d)\n", ret);
+                 return ret;
++            } else if (ret == AVERROR(EAGAIN)) {
++                // Input queue is full, don't queue more packet.
++                freeslots = 0;
++            } else {
++                av_packet_unref(pkt);
+             }
+         }
+ 

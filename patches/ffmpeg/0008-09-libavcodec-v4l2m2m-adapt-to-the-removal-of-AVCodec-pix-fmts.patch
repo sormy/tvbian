@@ -16,7 +16,7 @@ ff_get_format() call in v4l2_decode_init().
  1 file changed, 8 insertions(+), 4 deletions(-)
 
 diff --git a/libavcodec/v4l2_m2m_dec.c b/libavcodec/v4l2_m2m_dec.c
-index 0dc848f..3d6a3a5 100644
+index c4c5e63..f4588f1 100644
 --- a/libavcodec/v4l2_m2m_dec.c
 +++ b/libavcodec/v4l2_m2m_dec.c
 @@ -41,6 +41,12 @@
@@ -32,7 +32,7 @@ index 0dc848f..3d6a3a5 100644
  static int v4l2_try_start(AVCodecContext *avctx)
  {
      V4L2m2mContext *s = ((V4L2m2mPriv*)avctx->priv_data)->context;
-@@ -218,7 +224,7 @@ static av_cold int v4l2_decode_init(AVCodecContext *avctx)
+@@ -260,7 +266,7 @@ static av_cold int v4l2_decode_init(AVCodecContext *avctx)
       *   - the DRM frame format is passed in the DRM frame descriptor layer.
       *       check the v4l2_get_drm_frame function.
       */
@@ -41,7 +41,7 @@ index 0dc848f..3d6a3a5 100644
      case AV_PIX_FMT_DRM_PRIME:
          s->output_drm = 1;
          break;
-@@ -331,9 +337,7 @@ static const AVCodecHWConfigInternal *v4l2_m2m_hw_configs[] = {
+@@ -373,9 +379,7 @@ static const AVCodecHWConfigInternal *v4l2_m2m_hw_configs[] = {
          .caps_internal  = FF_CODEC_CAP_NOT_INIT_THREADSAFE | \
                            FF_CODEC_CAP_INIT_CLEANUP, \
          .p.wrapper_name = "v4l2m2m", \

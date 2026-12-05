@@ -38,6 +38,3 @@ index f47a33b..07a9cb6 100644
      }
  
      output_frame_1->pts = first_pts;
--- 
-2.47.3
-

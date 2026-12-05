@@ -15,7 +15,7 @@ in number.
  1 file changed, 9 insertions(+)
 
 diff --git a/libavutil/hwcontext_drm.c b/libavutil/hwcontext_drm.c
-index 565c02d..22c962f 100644
+index 0847db0..2f33872 100644
 --- a/libavutil/hwcontext_drm.c
 +++ b/libavutil/hwcontext_drm.c
 @@ -130,6 +130,15 @@ static int drm_map_frame(AVHWFramesContext *hwfc,
@@ -34,6 +34,3 @@ index 565c02d..22c962f 100644
      map = av_mallocz(sizeof(*map));
      if (!map)
          return AVERROR(ENOMEM);
--- 
-2.47.3
-

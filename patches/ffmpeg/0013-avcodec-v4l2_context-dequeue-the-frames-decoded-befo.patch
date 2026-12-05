@@ -17,7 +17,7 @@ buffer or EPIPE outside a drain hands over to it.
  1 file changed, 30 insertions(+), 22 deletions(-)
 
 diff --git a/libavcodec/v4l2_context.c b/libavcodec/v4l2_context.c
-index a5023f8..aeaaa0f 100644
+index 3b38eeb..d576b3a 100644
 --- a/libavcodec/v4l2_context.c
 +++ b/libavcodec/v4l2_context.c
 @@ -229,6 +229,16 @@ static int v4l2_handle_event(V4L2Context *ctx)
@@ -104,6 +104,3 @@ index a5023f8..aeaaa0f 100644
          }
  
          avbuf = &ctx->buffers[buf.index];
--- 
-2.55.0
-

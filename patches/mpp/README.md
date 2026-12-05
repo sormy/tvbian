@@ -4,8 +4,8 @@ MPP probed the platform from constructors as it loaded: every process linking it
 tree, and off Rockchip each logged "can not found match soc name". `0001` starts each platform
 service the first time it is asked for, and matches a HAL to the SoC when a codec looks it up, not
 when it registers. A process that loads MPP but never calls it probes nothing; callers are
-unchanged. `packages/media/rkmpp` applies both patches to MPP 1.1.0, which `ffmpeg9` links in;
-`va-driver/build.sh` applies `0001` at the commit it pins.
+unchanged. `packages/media/rkmpp` applies both patches to MPP 1.1.0, which `ffmpeg` and `ffmpeg9`
+link in; `va-driver/build.sh` applies `0001` at the commit it pins.
 
 | Patch  | Fixes                                                | Upstream |
 | ------ | ---------------------------------------------------- | -------- |

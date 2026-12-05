@@ -2,25 +2,46 @@
 export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 include /usr/share/dpkg/buildflags.mk
 
-PROGRAMS = ffmpeg ffprobe
 INSTALL_DIR = /usr/lib/ffmpeg9
+# Debian's ffmpeg 7.1's configure, past its paths, other architectures' options, those 9 dropped
+# and libplacebo, as 9 needs an API trixie lacks
+DEBIAN_CONFIG = --enable-gpl --disable-stripping --disable-libmfx --enable-gnutls \
+  --enable-libaom --enable-libass --enable-libbs2b --enable-libcdio --enable-libcodec2 \
+  --enable-libdav1d --enable-libflite --enable-libfontconfig --enable-libfreetype \
+  --enable-libfribidi --enable-libgme --enable-libgsm --enable-libharfbuzz \
+  --enable-libmp3lame --enable-libmysofa --enable-libopenjpeg --enable-libopenmpt \
+  --enable-libopus --enable-librubberband --enable-libshine --enable-libsnappy --enable-libsoxr \
+  --enable-libspeex --enable-libtheora --enable-libtwolame --enable-libvidstab --enable-libvorbis \
+  --enable-libvpx --enable-libwebp --enable-libx265 --enable-libxml2 --enable-libxvid \
+  --enable-libzimg --enable-openal --enable-opencl --enable-opengl --disable-sndio \
+  --disable-libvpl --enable-libdc1394 --enable-libdrm --enable-libiec61883 --enable-chromaprint \
+  --enable-frei0r --enable-ladspa --enable-libbluray --enable-libcaca --enable-libdvdnav \
+  --enable-libdvdread --enable-libjack --enable-libpulse --enable-librabbitmq --enable-librist \
+  --enable-libsrt --enable-libssh --enable-libsvtav1 --enable-libx264 --enable-libzmq \
+  --enable-libzvbi --enable-lv2 --enable-sdl2 --enable-librav1e \
+  --enable-pocketsphinx --enable-librsvg --enable-libjxl --enable-shared
+# ours: the hardware codecs; MPP is Apache-2.0, which needs version 3
+OUR_CONFIG = --enable-libudev --enable-v4l2-request --enable-v4l2-m2m --enable-vaapi \
+  --enable-rkmpp --enable-version3
 
 %:
 	dh $@
 
-# static, its codecs alone; MPP linked in
+# its libraries beside Debian's, found by rpath
 override_dh_auto_configure:
-	./configure --prefix=$(INSTALL_DIR) --pkg-config-flags=--static \
-	  --disable-autodetect --disable-doc --disable-debug --disable-stripping \
-	  --enable-libdrm --enable-libudev --enable-v4l2-request --enable-v4l2-m2m --enable-rkmpp \
-	  --enable-vaapi --enable-version3 --enable-static --disable-shared \
+	./configure --prefix=$(INSTALL_DIR) --enable-rpath --toolchain=hardened --disable-doc \
+	  --disable-static \
+	  $(DEBIAN_CONFIG) $(OUR_CONFIG) \
 	  --extra-cflags="$(CPPFLAGS) $(CFLAGS)" --extra-ldflags="$(LDFLAGS)"
 
-override_dh_auto_build:
-	dh_auto_build -- $(PROGRAMS)
-
 override_dh_auto_install:
-	install -D -t debian/ffmpeg9$(INSTALL_DIR) $(PROGRAMS)
+	dh_auto_install --destdir=debian/tmp
+
+# private libraries: no shlibs for others to depend on
+override_dh_makeshlibs:
+
+override_dh_shlibdeps:
+	dh_shlibdeps -l$(CURDIR)/debian/ffmpeg9$(INSTALL_DIR)/lib
 
 # FATE needs its samples
 override_dh_auto_test:

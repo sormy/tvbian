@@ -17,10 +17,17 @@ buffer is queued with the dma-bufs of the frame decoded into it. It is
 off by default: the decoder's own buffers stay the zero-copy path for
 callers that export them.
 ---
+ libavcodec/v4l2_request.c                  | 29 +++++++++++++++-------
+ libavcodec/v4l2_request.h                  |  2 ++
+ libavutil/hwcontext_v4l2request.c          | 15 +++++++++--
+ libavutil/hwcontext_v4l2request_internal.h |  6 +++++
+ 4 files changed, 41 insertions(+), 11 deletions(-)
 
+diff --git a/libavcodec/v4l2_request.c b/libavcodec/v4l2_request.c
+index 123ef31..76d3f55 100644
 --- a/libavcodec/v4l2_request.c
 +++ b/libavcodec/v4l2_request.c
-@@ -128,15 +128,23 @@
+@@ -128,15 +128,23 @@ int ff_v4l2_request_set_controls(AVCodecContext *avctx,
  }
  
  static int v4l2_request_queue_buffer(V4L2RequestContext *ctx,
@@ -46,7 +53,7 @@ callers that export them.
      }
  
      // Queue the buffer
-@@ -153,14 +161,15 @@
+@@ -153,14 +161,15 @@ static int v4l2_request_queue_buffer(V4L2RequestContext *ctx,
  }
  
  static int v4l2_request_queue_capture_buffer(V4L2RequestContext *ctx,
@@ -66,7 +73,7 @@ callers that export them.
  }
  
  static int v4l2_request_queue_output_buffer(V4L2RequestContext *ctx,
-@@ -176,7 +185,7 @@
+@@ -176,7 +185,7 @@ static int v4l2_request_queue_output_buffer(V4L2RequestContext *ctx,
          .request_fd = output->request_fd,
          .flags = V4L2_BUF_FLAG_REQUEST_FD | flags,
      };
@@ -75,7 +82,7 @@ callers that export them.
  }
  
  static int v4l2_request_dequeue_buffer(V4L2RequestContext *ctx,
-@@ -185,7 +194,8 @@
+@@ -185,7 +194,8 @@ static int v4l2_request_dequeue_buffer(V4L2RequestContext *ctx,
      struct v4l2_plane planes[V4L2_PLANES_MAX] = {};
      struct v4l2_buffer buffer = {
          .type = type,
@@ -85,7 +92,7 @@ callers that export them.
      };
  
      if (V4L2_TYPE_IS_MULTIPLANAR(buffer.type)) {
-@@ -438,7 +448,7 @@
+@@ -438,7 +448,7 @@ static int v4l2_request_queue_decode(AVCodecContext *avctx,
           * current request, otherwise frames may be output in wrong order or
           * wrong CAPTURE buffer could get used as a reference frame.
           */
@@ -94,7 +101,7 @@ callers that export them.
          if (ret < 0) {
              av_log(ctx, AV_LOG_ERROR, "Failed to queue CAPTURE buffer %d for request %d: %s (%d)\n",
                     pic->capture_index, pic->output->request_fd, strerror(errno), errno);
-@@ -557,6 +567,7 @@
+@@ -557,6 +567,7 @@ int ff_v4l2_request_start_frame(AVCodecContext *avctx,
  
      // CAPTURE buffer used for current frame
      pic->capture_index = index;
@@ -102,6 +109,8 @@ callers that export them.
  
      return 0;
  }
+diff --git a/libavcodec/v4l2_request.h b/libavcodec/v4l2_request.h
+index 53759f2..6ffaac2 100644
 --- a/libavcodec/v4l2_request.h
 +++ b/libavcodec/v4l2_request.h
 @@ -24,6 +24,7 @@
@@ -112,7 +121,7 @@ callers that export them.
  #include "libavutil/log.h"
  #include "libavutil/thread.h"
  #include "avcodec.h"
-@@ -57,6 +58,7 @@
+@@ -57,6 +58,7 @@ typedef struct V4L2RequestContext {
  typedef struct V4L2RequestPictureContext {
      V4L2RequestOutputBuffer *output;
      uint32_t capture_index;
@@ -120,9 +129,11 @@ callers that export them.
  } V4L2RequestPictureContext;
  
  uint64_t ff_v4l2_request_get_capture_timestamp(AVFrame *frame);
+diff --git a/libavutil/hwcontext_v4l2request.c b/libavutil/hwcontext_v4l2request.c
+index 1f35000..52e4bd8 100644
 --- a/libavutil/hwcontext_v4l2request.c
 +++ b/libavutil/hwcontext_v4l2request.c
-@@ -65,6 +65,9 @@
+@@ -65,6 +65,9 @@ typedef struct V4L2RequestDeviceContext {
  
      // CAPTURE buffers CPU-cacheable, for a CPU that reads the pictures
      int cacheable;
@@ -132,7 +143,7 @@ callers that export them.
  } V4L2RequestDeviceContext;
  
  typedef struct V4L2RequestFramesContext {
-@@ -254,6 +257,8 @@
+@@ -254,6 +257,8 @@ static int v4l2request_device_create(AVHWDeviceContext *hwdev, const char *devic
  
      if ((entry = av_dict_get(opts, "cacheable", NULL, 0)))
          hwctx->cacheable = strtol(entry->value, NULL, 10);
@@ -141,7 +152,7 @@ callers that export them.
  
      // TODO: enumerate V4L2 Request API capable video decoders
      //       and fill hwctx->decoders and hwctx->nb_decoders,
-@@ -830,6 +835,9 @@
+@@ -830,6 +835,9 @@ static AVBufferRef *v4l2request_v4l2_buffer_alloc(AVHWFramesContext *hwfc,
      uint8_t num_planes;
      AVBufferRef *ref;
  
@@ -151,7 +162,7 @@ callers that export them.
      num_planes = V4L2_TYPE_IS_MULTIPLANAR(format->type) ?
                   format->fmt.pix_mp.num_planes : 0;
  
-@@ -847,7 +855,7 @@
+@@ -847,7 +855,7 @@ static AVBufferRef *v4l2request_v4l2_buffer_alloc(AVHWFramesContext *hwfc,
      }
  
      // the driver syncs a non-coherent buffer at QBUF and DQBUF, so it is only asked for a CPU reader
@@ -160,7 +171,7 @@ callers that export them.
          (fctxi->capture.capabilities & V4L2_BUF_CAP_SUPPORTS_MMAP_CACHE_HINTS))
          buffers.flags = V4L2_MEMORY_FLAG_NON_COHERENT;
  
-@@ -950,7 +958,9 @@
+@@ -950,7 +958,9 @@ static AVBufferRef *v4l2request_frame_alloc(void *opaque, size_t size)
      desc->base.nb_objects = V4L2_TYPE_IS_MULTIPLANAR(format->type) ?
                              format->fmt.pix_mp.num_planes : 1;
      av_assert0(desc->base.nb_objects <= AV_DRM_MAX_PLANES);
@@ -171,7 +182,7 @@ callers that export them.
          struct v4l2_exportbuffer exportbuffer = {
              .type = buffer->type,
              .index = buffer->index,
-@@ -988,6 +998,7 @@
+@@ -988,6 +998,7 @@ static int v4l2request_frames_init(AVHWFramesContext *hwfc)
      hwctx->p.internal = fctxi;
      fctxi->media_fd = -1;
      fctxi->video_fd = -1;
@@ -179,18 +190,20 @@ callers that export them.
  
      // Locate and open a capable video decoder device
      ret = v4l2request_open_decoder(hwfc);
+diff --git a/libavutil/hwcontext_v4l2request_internal.h b/libavutil/hwcontext_v4l2request_internal.h
+index 20436b2..e92b45f 100644
 --- a/libavutil/hwcontext_v4l2request_internal.h
 +++ b/libavutil/hwcontext_v4l2request_internal.h
-@@ -42,6 +42,12 @@
+@@ -41,6 +41,12 @@ struct AVV4L2RequestFramesContextInternal {
+      */
      int video_fd;
  
-     /**
++    /**
 +     * CAPTURE buffers are V4L2_MEMORY_DMABUF: each frame's caller fills its
 +     * AVDRMFrameDescriptor objects with the dma-bufs to decode into.
 +     */
 +    int import_capture;
 +
-+    /**
+     /**
       * Details of the initialized CAPTURE and OUTPUT queues.
       */
-     struct {

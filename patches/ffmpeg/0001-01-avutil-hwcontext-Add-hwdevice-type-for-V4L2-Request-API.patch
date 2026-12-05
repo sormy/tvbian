@@ -34,34 +34,36 @@ Signed-off-by: Jonas Karlman <jonas@kwiboo.se>
  create mode 100644 libavutil/hwcontext_v4l2request.h
  create mode 100644 libavutil/hwcontext_v4l2request_internal.h
 
+diff --git a/configure b/configure
+index cec6384..03980d7 100755
 --- a/configure
 +++ b/configure
-@@ -364,6 +364,7 @@ External library support:
-   --disable-nvenc          disable Nvidia video encoding code [autodetect]
+@@ -359,6 +359,7 @@ External library support:
+   --enable-omx-rpi         enable OpenMAX IL code for Raspberry Pi [no]
    --enable-rkmpp           enable Rockchip Media Process Platform code [no]
    --disable-v4l2-m2m       disable V4L2 mem2mem code [autodetect]
 +  --enable-v4l2-request    enable V4L2 Request API code [no]
    --disable-vaapi          disable Video Acceleration API (mainly Unix/Intel) code [autodetect]
    --disable-vdpau          disable Nvidia Video Decode and Presentation API for Unix code [autodetect]
    --disable-videotoolbox   disable VideoToolbox code [autodetect]
-@@ -2200,6 +2201,7 @@ HWACCEL_LIBRARY_LIST="
-     libvpl
+@@ -2027,6 +2028,7 @@ HWACCEL_LIBRARY_LIST="
      mmal
+     omx
      opencl
 +    v4l2_request
  "
  
  DOCUMENT_LIST="
-@@ -3398,6 +3400,8 @@ dxva2_deps="dxva2api_h DXVA2_ConfigPictu
+@@ -3150,6 +3152,8 @@ dxva2_deps="dxva2api_h DXVA2_ConfigPictureDecode ole32 user32"
  ffnvcodec_deps_any="libdl LoadLibrary"
- mediacodec_deps="android mediandk pthreads"
+ mediacodec_deps="android mediandk"
  nvdec_deps="ffnvcodec"
 +v4l2_request_deps="linux_media_h v4l2_timeval_to_ns libdrm"
 +v4l2_request_suggest="libdrm"
  vaapi_x11_deps="xlib_x11"
  videotoolbox_hwaccel_deps="videotoolbox pthreads"
  videotoolbox_hwaccel_extralibs="-framework QuartzCore"
-@@ -7651,6 +7655,10 @@ if enabled v4l2_m2m; then
+@@ -7224,6 +7228,10 @@ if enabled v4l2_m2m; then
      check_cc vp9_v4l2_m2m linux/videodev2.h "int i = V4L2_PIX_FMT_VP9;"
  fi
  
@@ -72,26 +74,28 @@ Signed-off-by: Jonas Karlman <jonas@kwiboo.se>
  check_headers sys/videoio.h
  test_code cc sys/videoio.h "struct v4l2_frmsizeenum vfse; vfse.discrete.width = 0;" && enable_sanitized struct_v4l2_frmivalenum_discrete
  
+diff --git a/libavutil/Makefile b/libavutil/Makefile
+index 6e6fa8d..34c4838 100644
 --- a/libavutil/Makefile
 +++ b/libavutil/Makefile
-@@ -52,6 +52,7 @@ HEADERS = adler32.h
+@@ -48,6 +48,7 @@ HEADERS = adler32.h                                                     \
+           hwcontext_qsv.h                                               \
            hwcontext_mediacodec.h                                        \
            hwcontext_opencl.h                                            \
-           hwcontext_oh.h                                                \
 +          hwcontext_v4l2request.h                                       \
            hwcontext_vaapi.h                                             \
            hwcontext_videotoolbox.h                                      \
            hwcontext_vdpau.h                                             \
-@@ -216,6 +217,7 @@ OBJS-$(CONFIG_MEDIACODEC)
- OBJS-$(CONFIG_OHCODEC)                  += hwcontext_oh.o
+@@ -201,6 +202,7 @@ OBJS-$(CONFIG_MACOS_KPERF)              += macos_kperf.o
+ OBJS-$(CONFIG_MEDIACODEC)               += hwcontext_mediacodec.o
  OBJS-$(CONFIG_OPENCL)                   += hwcontext_opencl.o
  OBJS-$(CONFIG_QSV)                      += hwcontext_qsv.o
 +OBJS-$(CONFIG_V4L2_REQUEST)             += hwcontext_v4l2request.o
  OBJS-$(CONFIG_VAAPI)                    += hwcontext_vaapi.o
  OBJS-$(CONFIG_VIDEOTOOLBOX)             += hwcontext_videotoolbox.o
  OBJS-$(CONFIG_VDPAU)                    += hwcontext_vdpau.o
-@@ -247,6 +249,8 @@ SKIPHEADERS-$(CONFIG_AMF)              +
-                                           hwcontext_amf_internal.h
+@@ -222,6 +224,8 @@ SKIPHEADERS-$(CONFIG_D3D12VA)          += hwcontext_d3d12va.h
+ SKIPHEADERS-$(CONFIG_DXVA2)            += hwcontext_dxva2.h
  SKIPHEADERS-$(CONFIG_QSV)              += hwcontext_qsv.h
  SKIPHEADERS-$(CONFIG_OPENCL)           += hwcontext_opencl.h
 +SKIPHEADERS-$(CONFIG_V4L2_REQUEST)     += hwcontext_v4l2request.h       \
@@ -99,19 +103,21 @@ Signed-off-by: Jonas Karlman <jonas@kwiboo.se>
  SKIPHEADERS-$(CONFIG_VAAPI)            += hwcontext_vaapi.h
  SKIPHEADERS-$(CONFIG_VIDEOTOOLBOX)     += hwcontext_videotoolbox.h
  SKIPHEADERS-$(CONFIG_VDPAU)            += hwcontext_vdpau.h
+diff --git a/libavutil/hwcontext.c b/libavutil/hwcontext.c
+index fa99a0d..7fae938 100644
 --- a/libavutil/hwcontext.c
 +++ b/libavutil/hwcontext.c
-@@ -72,6 +72,9 @@ static const HWContextType * const hw_ta
- #if CONFIG_OHCODEC
-     &ff_hwcontext_type_oh,
+@@ -65,6 +65,9 @@ static const HWContextType * const hw_table[] = {
  #endif
+ #if CONFIG_VULKAN
+     &ff_hwcontext_type_vulkan,
++#endif
 +#if CONFIG_V4L2_REQUEST
 +    &ff_hwcontext_type_v4l2request,
-+#endif
+ #endif
      NULL,
  };
- 
-@@ -83,6 +86,7 @@ static const char *const hw_type_names[]
+@@ -77,6 +80,7 @@ static const char *const hw_type_names[] = {
      [AV_HWDEVICE_TYPE_D3D12VA] = "d3d12va",
      [AV_HWDEVICE_TYPE_OPENCL] = "opencl",
      [AV_HWDEVICE_TYPE_QSV]    = "qsv",
@@ -119,19 +125,23 @@ Signed-off-by: Jonas Karlman <jonas@kwiboo.se>
      [AV_HWDEVICE_TYPE_VAAPI]  = "vaapi",
      [AV_HWDEVICE_TYPE_VDPAU]  = "vdpau",
      [AV_HWDEVICE_TYPE_VIDEOTOOLBOX] = "videotoolbox",
+diff --git a/libavutil/hwcontext.h b/libavutil/hwcontext.h
+index bac30de..8cf50dd 100644
 --- a/libavutil/hwcontext.h
 +++ b/libavutil/hwcontext.h
-@@ -41,6 +41,7 @@ enum AVHWDeviceType {
-     AV_HWDEVICE_TYPE_AMF,
-     /* OpenHarmony Codec device */
-     AV_HWDEVICE_TYPE_OHCODEC,
+@@ -38,6 +38,7 @@ enum AVHWDeviceType {
+     AV_HWDEVICE_TYPE_MEDIACODEC,
+     AV_HWDEVICE_TYPE_VULKAN,
+     AV_HWDEVICE_TYPE_D3D12VA,
 +    AV_HWDEVICE_TYPE_V4L2REQUEST,
  };
  
  /**
+diff --git a/libavutil/hwcontext_internal.h b/libavutil/hwcontext_internal.h
+index e32b786..fd0cf29 100644
 --- a/libavutil/hwcontext_internal.h
 +++ b/libavutil/hwcontext_internal.h
-@@ -158,6 +158,7 @@ extern const HWContextType ff_hwcontext_
+@@ -158,6 +158,7 @@ extern const HWContextType ff_hwcontext_type_drm;
  extern const HWContextType ff_hwcontext_type_dxva2;
  extern const HWContextType ff_hwcontext_type_opencl;
  extern const HWContextType ff_hwcontext_type_qsv;
@@ -139,6 +149,9 @@ Signed-off-by: Jonas Karlman <jonas@kwiboo.se>
  extern const HWContextType ff_hwcontext_type_vaapi;
  extern const HWContextType ff_hwcontext_type_vdpau;
  extern const HWContextType ff_hwcontext_type_videotoolbox;
+diff --git a/libavutil/hwcontext_v4l2request.c b/libavutil/hwcontext_v4l2request.c
+new file mode 100644
+index 0000000..3d92b63
 --- /dev/null
 +++ b/libavutil/hwcontext_v4l2request.c
 @@ -0,0 +1,617 @@
@@ -759,6 +772,9 @@ Signed-off-by: Jonas Karlman <jonas@kwiboo.se>
 +        AV_PIX_FMT_NONE
 +    },
 +};
+diff --git a/libavutil/hwcontext_v4l2request.h b/libavutil/hwcontext_v4l2request.h
+new file mode 100644
+index 0000000..ec6bead
 --- /dev/null
 +++ b/libavutil/hwcontext_v4l2request.h
 @@ -0,0 +1,70 @@
@@ -832,6 +848,9 @@ Signed-off-by: Jonas Karlman <jonas@kwiboo.se>
 +} AVV4L2RequestFramesContext;
 +
 +#endif /* AVUTIL_HWCONTEXT_V4L2REQUEST_H */
+diff --git a/libavutil/hwcontext_v4l2request_internal.h b/libavutil/hwcontext_v4l2request_internal.h
+new file mode 100644
+index 0000000..20436b2
 --- /dev/null
 +++ b/libavutil/hwcontext_v4l2request_internal.h
 @@ -0,0 +1,67 @@

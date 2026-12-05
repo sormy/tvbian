@@ -1,0 +1,26 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: James Almer <jamrial@gmail.com>
+Date: Tue, 7 Oct 2025 15:39:34 -0300
+Subject: [PATCH] avcodec/hevc/refs: don't unconditionally discard non-IRAP frames if no IRAP frame was seen before
+
+Should fix issue #20661
+
+Signed-off-by: James Almer <jamrial@gmail.com>
+
+(cherry picked from commit 4377affc28d92f759d1de15ac68ce07b1aa48810)
+---
+ libavcodec/hevc/refs.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/libavcodec/hevc/refs.c b/libavcodec/hevc/refs.c
+index 2d8be5c..eea8e27 100644
+--- a/libavcodec/hevc/refs.c
++++ b/libavcodec/hevc/refs.c
+@@ -206,6 +206,7 @@ int ff_hevc_set_new_ref(HEVCContext *s, HEVCLayerContext *l, int poc)
+                             s->layers[0].cur_frame - s->layers[0].DPB : -1;
+ 
+     no_output = !IS_IRAP(s) && (s->poc < s->recovery_poc) &&
++                HEVC_IS_RECOVERING(s) &&
+                 !(s->avctx->flags & AV_CODEC_FLAG_OUTPUT_CORRUPT) &&
+                 !(s->avctx->flags2 & AV_CODEC_FLAG2_SHOW_ALL);
+     if (s->sh.pic_output_flag && !no_output)

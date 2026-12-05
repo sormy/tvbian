@@ -1,0 +1,87 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andreas Rheinhardt <andreas.rheinhardt@outlook.com>
+Date: Wed, 11 Jun 2025 15:53:18 +0200
+Subject: [PATCH] avcodec/amfdec,rkmppdec: Use correct extradata with BSFs
+
+(cherry picked from commit ecd7c9244d9e8966ff167d5875f878cdd4ed0c98; rkmppdec.c and decode_bsf.h alone; context adapted to 7.1's ff_refstruct)
+---
+ libavcodec/decode_bsf.h | 42 +++++++++++++++++++++++++++++++++++++++++
+ libavcodec/rkmppdec.c   |  9 ++++++---
+ 2 files changed, 48 insertions(+), 3 deletions(-)
+ create mode 100644 libavcodec/decode_bsf.h
+
+diff --git a/libavcodec/decode_bsf.h b/libavcodec/decode_bsf.h
+new file mode 100644
+index 0000000..9ea9ab7
+--- /dev/null
++++ b/libavcodec/decode_bsf.h
+@@ -0,0 +1,42 @@
++/*
++ * This file is part of FFmpeg.
++ *
++ * FFmpeg is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * FFmpeg is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with FFmpeg; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
++ */
++
++#ifndef AVCODEC_DECODE_BSF_H
++#define AVCODEC_DECODE_BSF_H
++
++#include <stdint.h>
++
++#include "avcodec.h"
++#include "bsf.h"
++#include "internal.h"
++
++/**
++ * Helper function for decoders that may use a BSF that changes extradata.
++ * This function will get the extradata from the BSF.
++ */
++static inline void ff_decode_get_extradata(const AVCodecContext *avctx,
++                                           const uint8_t **extradata,
++                                           int *extradata_size)
++{
++    // Given that we unconditionally insert a null BSF when no BSF is
++    // explicitly requested, we can just use the BSF's par_out here.
++    *extradata      = avctx->internal->bsf->par_out->extradata;
++    *extradata_size = avctx->internal->bsf->par_out->extradata_size;
++}
++
++#endif /* AVCODEC_DECODE_BSF_H */
+diff --git a/libavcodec/rkmppdec.c b/libavcodec/rkmppdec.c
+index 080c7f7..4758295 100644
+--- a/libavcodec/rkmppdec.c
++++ b/libavcodec/rkmppdec.c
+@@ -29,6 +29,7 @@
+ #include "avcodec.h"
+ #include "codec_internal.h"
+ #include "decode.h"
++#include "decode_bsf.h"
+ #include "hwconfig.h"
+ #include "refstruct.h"
+ #include "libavutil/buffer.h"
+@@ -279,9 +280,11 @@ static int rkmpp_send_packet(AVCodecContext *avctx, const AVPacket *avpkt)
+     // on first packet, send extradata
+     if (decoder->first_packet) {
+         if (avctx->extradata_size) {
+-            ret = rkmpp_write_data(avctx, avctx->extradata,
+-                                            avctx->extradata_size,
+-                                            avpkt->pts);
++            const uint8_t *extradata;
++            int extradata_size;
++            ff_decode_get_extradata(avctx, &extradata, &extradata_size);
++            ret = rkmpp_write_data(avctx, (uint8_t*)extradata, extradata_size,
++                                   avpkt->pts);
+             if (ret) {
+                 av_log(avctx, AV_LOG_ERROR, "Failed to write extradata to decoder (code = %d)\n", ret);
+                 return ret;

@@ -17,7 +17,7 @@ them back. `System.Exec`, which does not wait, is unchanged. Compiles on arm64 t
 on a box ❓.
 
 `0002`: `-DFFMPEG_PATCHES`, a `;` list of absolute paths, applied to Kodi's internal FFmpeg before
-its own `001`, `002` and `008`: how `patches/ffmpeg/` reaches `kodi-gbm`.
+its own `001`, `002` and `008`: how `patches/ffmpeg9/` reaches `kodi-gbm`.
 
 `0003`: libcec builds static, with `HAVE_LINUX_API`, which it defaults off and without which it
 never opens `/dev/cec0`, and without X11 RandR. libdvdnav, libdvdread and libdvdcss link in instead

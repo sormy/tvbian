@@ -1141,6 +1141,9 @@ def scale_case(ff, engine, codec, clip, lines):
     )
     if re.search(eng["fallback"], log):
         return {"verdict": "refused"}
+    # its output stream's size is printed even when no frame decoded
+    if rc:
+        return {"verdict": "broken"}
     m = re.findall(r"Stream #0:0.*?Video: .*?(\d{3,5}x\d{3,5})", log)
     out = m[-1] if m else None
     if not out:
@@ -2260,7 +2263,7 @@ def main():
     for name in ("run", "box"):
         p = sub.add_parser(name)
         p.add_argument("--engine", choices=ENGINES, required=True)
-        p.add_argument("--ffmpeg", default="ffmpeg9")
+        p.add_argument("--ffmpeg", default="ffmpeg")
         suites = "decode,scale,conceal,failure,encode,input,afbc,deinterlace,refusal,convert,fields,readback,hdr"
         p.add_argument("--suite", default=suites)
         p.add_argument("--only", help="a regex over <codec>-<size>")

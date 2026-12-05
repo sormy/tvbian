@@ -11,10 +11,14 @@ immediate_out sets MPP_DEC_SET_IMMEDIATE_OUT, which MPP reads as its
 parser starts, so it is set before mpp_init(). It is off by default:
 with B-frames the pictures come out in decode order.
 ---
+ libavcodec/rkmppdec.c | 14 ++++++++++++++
+ 1 file changed, 14 insertions(+)
+
 diff --git a/libavcodec/rkmppdec.c b/libavcodec/rkmppdec.c
+index 6d3ce0f..e415a85 100644
 --- a/libavcodec/rkmppdec.c
 +++ b/libavcodec/rkmppdec.c
-@@ -66,6 +66,7 @@
+@@ -67,6 +67,7 @@ typedef struct {
      int capture_max_height;
      int afbc;
      int cacheable;
@@ -22,7 +26,7 @@ diff --git a/libavcodec/rkmppdec.c b/libavcodec/rkmppdec.c
  } RKMPPDecodeContext;
  
  typedef struct {
-@@ -313,6 +314,17 @@
+@@ -314,6 +315,17 @@ static av_cold int rkmpp_init_decoder(AVCodecContext *avctx)
          goto fail;
      }
  
@@ -40,7 +44,7 @@ diff --git a/libavcodec/rkmppdec.c b/libavcodec/rkmppdec.c
      // initialize mpp
      ret = mpp_init(decoder->ctx, MPP_CTX_DEC, codectype);
      if (ret != MPP_OK) {
-@@ -722,6 +734,8 @@
+@@ -723,6 +735,8 @@ static const AVOption rkmpp_options[] = {
          OFFSET(afbc), AV_OPT_TYPE_BOOL, { .i64 = 0 }, 0, 1, VD },
      { "cacheable", "Allocate frames CPU-cacheable; a CPU reader brackets its reads with DMA_BUF_IOCTL_SYNC",
          OFFSET(cacheable), AV_OPT_TYPE_BOOL, { .i64 = 0 }, 0, 1, VD },

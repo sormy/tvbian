@@ -14,10 +14,10 @@ them.
  3 files changed, 24 insertions(+), 7 deletions(-)
 
 diff --git a/configure b/configure
-index b7481a3..feda70f 100755
+index a985b21..86a853a 100755
 --- a/configure
 +++ b/configure
-@@ -3732,6 +3732,7 @@ mpeg4_rkmpp_decoder_select="mpeg4_unpack_bframes_bsf"
+@@ -3448,6 +3448,7 @@ mpeg4_rkmpp_decoder_select="mpeg4_unpack_bframes_bsf"
  mpeg4_v4l2m2m_decoder_deps="v4l2_m2m mpeg4_v4l2_m2m"
  mpeg4_v4l2m2m_decoder_select="mpeg4_unpack_bframes_bsf"
  mjpeg_v4l2m2m_decoder_deps="v4l2_m2m mjpeg_v4l2_m2m"
@@ -26,10 +26,10 @@ index b7481a3..feda70f 100755
  vc1_cuvid_decoder_deps="cuvid"
  vc1_mmal_decoder_deps="mmal"
 diff --git a/libavcodec/allcodecs.c b/libavcodec/allcodecs.c
-index 1512ac5..571f3eb 100644
+index aa98228..1086330 100644
 --- a/libavcodec/allcodecs.c
 +++ b/libavcodec/allcodecs.c
-@@ -209,6 +209,7 @@ extern const FFCodec ff_mpeg2video_decoder;
+@@ -208,6 +208,7 @@ extern const FFCodec ff_mpeg2video_decoder;
  extern const FFCodec ff_mpeg4_encoder;
  extern const FFCodec ff_mpeg4_decoder;
  extern const FFCodec ff_mjpeg_v4l2m2m_decoder;
@@ -38,7 +38,7 @@ index 1512ac5..571f3eb 100644
  extern const FFCodec ff_mpeg4_v4l2m2m_decoder;
  extern const FFCodec ff_mpeg4_mmal_decoder;
 diff --git a/libavcodec/v4l2_m2m_enc.c b/libavcodec/v4l2_m2m_enc.c
-index 33c3c7a..a7c3ae6 100644
+index 4dc50d6..a1a4f6e 100644
 --- a/libavcodec/v4l2_m2m_enc.c
 +++ b/libavcodec/v4l2_m2m_enc.c
 @@ -197,6 +197,20 @@ static int v4l2_prepare_encoder(V4L2m2mContext *s)
@@ -93,6 +93,3 @@ index 33c3c7a..a7c3ae6 100644
 +M2MENC(hevc, "HEVC",  options,       AV_CODEC_ID_HEVC,  AVCOL_RANGE_MPEG);
 +M2MENC(mjpeg,"MJPEG", options,       AV_CODEC_ID_MJPEG, AVCOL_RANGE_JPEG);
 +M2MENC(vp8,  "VP8",   options,       AV_CODEC_ID_VP8,   AVCOL_RANGE_MPEG);
--- 
-2.47.3
-

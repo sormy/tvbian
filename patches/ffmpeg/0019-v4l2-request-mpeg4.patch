@@ -30,19 +30,19 @@ streams that may carry B-VOPs, which Cedrus refuses.
  create mode 100644 libavcodec/v4l2_request_mpeg4.c
 
 diff --git a/configure b/configure
-index c9e07fa..ee049f8 100755
+index 569d47f..a526b40 100755
 --- a/configure
 +++ b/configure
-@@ -3436,6 +3436,8 @@ dpx_vulkan_hwaccel_deps="vulkan spirv_compiler"
- dpx_vulkan_hwaccel_select="dpx_decoder"
- ffv1_vulkan_hwaccel_deps="vulkan spirv_compiler"
- ffv1_vulkan_hwaccel_select="ffv1_decoder"
+@@ -3180,6 +3180,8 @@ av1_vdpau_hwaccel_deps="vdpau VdpPictureInfoAV1"
+ av1_vdpau_hwaccel_select="av1_decoder"
+ av1_vulkan_hwaccel_deps="vulkan"
+ av1_vulkan_hwaccel_select="av1_decoder"
 +h263_v4l2request_hwaccel_deps="v4l2_request"
 +h263_v4l2request_hwaccel_select="h263_decoder"
  h263_vaapi_hwaccel_deps="vaapi"
  h263_vaapi_hwaccel_select="h263_decoder"
  h263_videotoolbox_hwaccel_deps="videotoolbox"
-@@ -3510,6 +3512,8 @@ mpeg2_videotoolbox_hwaccel_deps="videotoolbox"
+@@ -3254,6 +3256,8 @@ mpeg2_videotoolbox_hwaccel_deps="videotoolbox"
  mpeg2_videotoolbox_hwaccel_select="mpeg2video_decoder"
  mpeg4_nvdec_hwaccel_deps="nvdec"
  mpeg4_nvdec_hwaccel_select="mpeg4_decoder"
@@ -52,18 +52,18 @@ index c9e07fa..ee049f8 100755
  mpeg4_vaapi_hwaccel_select="mpeg4_decoder"
  mpeg4_vdpau_hwaccel_deps="vdpau"
 diff --git a/libavcodec/Makefile b/libavcodec/Makefile
-index ee45dec..5f2aa3f 100644
+index f147488..748bffb 100644
 --- a/libavcodec/Makefile
 +++ b/libavcodec/Makefile
-@@ -1056,6 +1056,7 @@ OBJS-$(CONFIG_AV1_VIDEOTOOLBOX_HWACCEL)   += videotoolbox_av1.o
+@@ -1013,6 +1013,7 @@ OBJS-$(CONFIG_AV1_V4L2REQUEST_HWACCEL)    += v4l2_request_av1.o
+ OBJS-$(CONFIG_AV1_VAAPI_HWACCEL)          += vaapi_av1.o
+ OBJS-$(CONFIG_AV1_VDPAU_HWACCEL)          += vdpau_av1.o
  OBJS-$(CONFIG_AV1_VULKAN_HWACCEL)         += vulkan_decode.o vulkan_av1.o
- OBJS-$(CONFIG_DPX_VULKAN_HWACCEL)         += vulkan_decode.o vulkan_dpx.o
- OBJS-$(CONFIG_FFV1_VULKAN_HWACCEL)        += vulkan_decode.o ffv1_vulkan.o vulkan_ffv1.o
 +OBJS-$(CONFIG_H263_V4L2REQUEST_HWACCEL)   += v4l2_request_mpeg4.o
  OBJS-$(CONFIG_H263_VAAPI_HWACCEL)         += vaapi_mpeg4.o
  OBJS-$(CONFIG_H263_VIDEOTOOLBOX_HWACCEL)  += videotoolbox.o
  OBJS-$(CONFIG_H264_D3D11VA_HWACCEL)       += dxva2_h264.o
-@@ -1092,6 +1093,7 @@ OBJS-$(CONFIG_MPEG2_VAAPI_HWACCEL)        += vaapi_mpeg2.o
+@@ -1049,6 +1050,7 @@ OBJS-$(CONFIG_MPEG2_VAAPI_HWACCEL)        += vaapi_mpeg2.o
  OBJS-$(CONFIG_MPEG2_VDPAU_HWACCEL)        += vdpau_mpeg12.o
  OBJS-$(CONFIG_MPEG2_VIDEOTOOLBOX_HWACCEL) += videotoolbox.o
  OBJS-$(CONFIG_MPEG4_NVDEC_HWACCEL)        += nvdec_mpeg4.o
@@ -72,10 +72,10 @@ index ee45dec..5f2aa3f 100644
  OBJS-$(CONFIG_MPEG4_VDPAU_HWACCEL)        += vdpau_mpeg4.o
  OBJS-$(CONFIG_MPEG4_VIDEOTOOLBOX_HWACCEL) += videotoolbox.o
 diff --git a/libavcodec/h263dec.c b/libavcodec/h263dec.c
-index 23fd16b..1ac23dc 100644
+index 5eefdc4..aa28c1e 100644
 --- a/libavcodec/h263dec.c
 +++ b/libavcodec/h263dec.c
-@@ -59,6 +59,9 @@ static const enum AVPixelFormat h263_hwaccel_pixfmt_list_420[] = {
+@@ -58,6 +58,9 @@ static const enum AVPixelFormat h263_hwaccel_pixfmt_list_420[] = {
  #if CONFIG_MPEG4_VDPAU_HWACCEL
      AV_PIX_FMT_VDPAU,
  #endif
@@ -85,7 +85,7 @@ index 23fd16b..1ac23dc 100644
  #if CONFIG_H263_VIDEOTOOLBOX_HWACCEL || CONFIG_MPEG4_VIDEOTOOLBOX_HWACCEL
      AV_PIX_FMT_VIDEOTOOLBOX,
  #endif
-@@ -662,6 +665,9 @@ frame_end:
+@@ -697,6 +700,9 @@ frame_end:
  }
  
  static const AVCodecHWConfigInternal *const h263_hw_config_list[] = {
@@ -96,18 +96,18 @@ index 23fd16b..1ac23dc 100644
      HWACCEL_VAAPI(h263),
  #endif
 diff --git a/libavcodec/hwaccels.h b/libavcodec/hwaccels.h
-index 78c9ab2..1673cf6 100644
+index 68f13dc..d51e244 100644
 --- a/libavcodec/hwaccels.h
 +++ b/libavcodec/hwaccels.h
-@@ -32,6 +32,7 @@ extern const struct FFHWAccel ff_av1_videotoolbox_hwaccel;
+@@ -28,6 +28,7 @@ extern const struct FFHWAccel ff_av1_v4l2request_hwaccel;
+ extern const struct FFHWAccel ff_av1_vaapi_hwaccel;
+ extern const struct FFHWAccel ff_av1_vdpau_hwaccel;
  extern const struct FFHWAccel ff_av1_vulkan_hwaccel;
- extern const struct FFHWAccel ff_dpx_vulkan_hwaccel;
- extern const struct FFHWAccel ff_ffv1_vulkan_hwaccel;
 +extern const struct FFHWAccel ff_h263_v4l2request_hwaccel;
  extern const struct FFHWAccel ff_h263_vaapi_hwaccel;
  extern const struct FFHWAccel ff_h263_videotoolbox_hwaccel;
  extern const struct FFHWAccel ff_h264_d3d11va_hwaccel;
-@@ -69,6 +70,7 @@ extern const struct FFHWAccel ff_mpeg2_vaapi_hwaccel;
+@@ -65,6 +66,7 @@ extern const struct FFHWAccel ff_mpeg2_vaapi_hwaccel;
  extern const struct FFHWAccel ff_mpeg2_vdpau_hwaccel;
  extern const struct FFHWAccel ff_mpeg2_videotoolbox_hwaccel;
  extern const struct FFHWAccel ff_mpeg4_nvdec_hwaccel;
@@ -234,10 +234,10 @@ index 0000000..ed9ab31
 +
 +#endif
 diff --git a/libavcodec/mpeg4videodec.c b/libavcodec/mpeg4videodec.c
-index 9cfb3cd..37375d2 100644
+index debcafc..a66383e 100644
 --- a/libavcodec/mpeg4videodec.c
 +++ b/libavcodec/mpeg4videodec.c
-@@ -4102,6 +4102,9 @@ const FFCodec ff_mpeg4_decoder = {
+@@ -3855,6 +3855,9 @@ const FFCodec ff_mpeg4_decoder = {
  #if CONFIG_MPEG4_NVDEC_HWACCEL
                                 HWACCEL_NVDEC(mpeg4),
  #endif
@@ -725,6 +725,3 @@ index 0000000..412f0db
 +    .caps_internal      = HWACCEL_CAP_ASYNC_SAFE,
 +};
 +#endif
--- 
-2.47.3
-

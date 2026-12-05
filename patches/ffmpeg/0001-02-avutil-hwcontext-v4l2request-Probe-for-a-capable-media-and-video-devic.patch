@@ -27,10 +27,10 @@ Signed-off-by: Jonas Karlman <jonas@kwiboo.se>
  2 files changed, 517 insertions(+), 5 deletions(-)
 
 diff --git a/configure b/configure
-index 7d851aa13d29..d6dbe3734ead 100755
+index 03980d7..16d8801 100755
 --- a/configure
 +++ b/configure
-@@ -2098,6 +2098,7 @@ EXTERNAL_LIBRARY_LIST="
+@@ -1968,6 +1968,7 @@ EXTERNAL_LIBRARY_LIST="
      libtorch
      libtwolame
      libuavs3d
@@ -38,9 +38,9 @@ index 7d851aa13d29..d6dbe3734ead 100755
      libv4l2
      libvmaf
      libvorbis
-@@ -3343,8 +3344,8 @@ dxva2_deps="dxva2api_h DXVA2_ConfigPictureDecode ole32 user32"
+@@ -3152,8 +3153,8 @@ dxva2_deps="dxva2api_h DXVA2_ConfigPictureDecode ole32 user32"
  ffnvcodec_deps_any="libdl LoadLibrary"
- mediacodec_deps="android mediandk pthreads"
+ mediacodec_deps="android mediandk"
  nvdec_deps="ffnvcodec"
 -v4l2_request_deps="linux_media_h v4l2_timeval_to_ns libdrm"
 -v4l2_request_suggest="libdrm"
@@ -49,16 +49,16 @@ index 7d851aa13d29..d6dbe3734ead 100755
  vaapi_x11_deps="xlib_x11"
  videotoolbox_hwaccel_deps="videotoolbox pthreads"
  videotoolbox_hwaccel_extralibs="-framework QuartzCore"
-@@ -4313,7 +4314,7 @@ shader_compression_suggest="zlib"
+@@ -4054,7 +4055,7 @@ swscale_suggest="libm stdatomic"
  
- avcodec_extralibs="pthreads_extralibs iconv_extralibs dxva2_extralibs liblcevc_dec_extralibs lcms2_extralibs"
+ avcodec_extralibs="pthreads_extralibs iconv_extralibs dxva2_extralibs lcms2_extralibs"
  avfilter_extralibs="pthreads_extralibs"
 -avutil_extralibs="d3d11va_extralibs d3d12va_extralibs mediacodec_extralibs nanosleep_extralibs pthreads_extralibs vaapi_drm_extralibs vaapi_x11_extralibs vaapi_win32_extralibs vdpau_x11_extralibs"
 +avutil_extralibs="d3d11va_extralibs d3d12va_extralibs mediacodec_extralibs nanosleep_extralibs pthreads_extralibs v4l2_request_extralibs vaapi_drm_extralibs vaapi_x11_extralibs vaapi_win32_extralibs vdpau_x11_extralibs"
  
  # programs
  ffmpeg_deps="avcodec avfilter avformat threads"
-@@ -7594,6 +7595,8 @@ fi
+@@ -7230,6 +7231,8 @@ fi
  
  if enabled v4l2_request; then
      check_func_headers "linux/media.h linux/videodev2.h" v4l2_timeval_to_ns
@@ -68,7 +68,7 @@ index 7d851aa13d29..d6dbe3734ead 100755
  
  check_headers sys/videoio.h
 diff --git a/libavutil/hwcontext_v4l2request.c b/libavutil/hwcontext_v4l2request.c
-index 3d92b633675b..f99eea6eaeb8 100644
+index 3d92b63..f99eea6 100644
 --- a/libavutil/hwcontext_v4l2request.c
 +++ b/libavutil/hwcontext_v4l2request.c
 @@ -26,6 +26,7 @@
@@ -623,4 +623,3 @@ index 3d92b633675b..f99eea6eaeb8 100644
  }
  
  static AVBufferRef *v4l2request_v4l2_buffer_alloc(AVHWFramesContext *hwfc,
-

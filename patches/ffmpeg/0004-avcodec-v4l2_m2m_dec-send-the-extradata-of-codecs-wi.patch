@@ -29,7 +29,7 @@ index f8b92f0..c874a87 100644
      AVFrame *frame;
  
 diff --git a/libavcodec/v4l2_m2m_dec.c b/libavcodec/v4l2_m2m_dec.c
-index ba1fe76..af12486 100644
+index aa2d759..ec61803 100644
 --- a/libavcodec/v4l2_m2m_dec.c
 +++ b/libavcodec/v4l2_m2m_dec.c
 @@ -133,6 +133,40 @@ static int v4l2_prepare_decoder(V4L2m2mContext *s)
@@ -88,6 +88,3 @@ index ba1fe76..af12486 100644
      ret = ff_v4l2_context_enqueue_packet(output, &s->buf_pkt);
      if (ret < 0 && ret != AVERROR(EAGAIN))
          goto fail;
--- 
-2.55.0
-

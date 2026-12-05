@@ -663,3 +663,24 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   `30f0000.iommu`, one PWM chip, the eMMC at HS200 100 MHz, the SD at high speed 50 MHz; no G2D
   device; no `vulkaninfo` or `clinfo` installed.
 - The BSP's crypto driver builds `v3` for `sun50iw9`. The gaps went to `docs/todo/allwinner.md`.
+
+## 2026-12-05 — Debian's FFmpeg 7.1 with our patches
+
+- The `ffmpeg` shadow (`patches/ffmpeg/`) installed over Debian's, `libavcodec-extra61` in place of
+  `libavcodec61`; its first build depended on `libplacebo387`, a sid build left in
+  `build/out/debs/`, and apt refused it here. Rebuilt on trixie's `libplacebo349`.
+- `video.py --engine sunxi` on 6.18.66, `ffmpeg9` then the shadow: every VP9 and VP9 profile 2 case
+  broken, the first segfaulting in `ff_vpx_init_range_decoder` (gdb, the unstripped trial build).
+  7.1's VP9 calls the hwaccel's `start_frame` with no buffer and hands the frame to `decode_slice`;
+  ours read the compressed header in `start_frame`. Read in `decode_slice` (`9999`): VP9 1080p frame
+  for frame as `ffmpeg9`, and the 98 VP9 and HEVC cases as `ffmpeg9`'s but two.
+- Those two, damaged HEVC 8- and 10-bit: 7.1's software decoder gets 2 frames, 9's 1; through Cedrus
+  7.1 hands the broken picture on, Cedrus times out and recovers, 1 frame. Onto
+  `docs/todo/video.md`.
+- The rebuilt package, the whole suite against `ffmpeg9`'s run: 256 cases, every verdict the same
+  but damaged HEVC 8- and 10-bit; no reset.
+- 7.1 lacks upstream's `output_corrupt` handling for HEVC: a picture whose reference is lost was
+  decoded against a generated one, a buffer Cedrus never wrote. Upstream's four commits backported
+  (`0000-07`–`0000-10`): damaged HEVC 8- and 10-bit pass, 1 frame through Cedrus as in software, no
+  Cedrus line; the whole suite, 256 cases, every verdict as `ffmpeg9`'s. Software HEVC drops such a
+  picture now, as FFmpeg 8 and 9 do; `-flags output_corrupt` keeps it.

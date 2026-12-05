@@ -12,10 +12,10 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
  1 file changed, 6 insertions(+), 1 deletion(-)
 
 diff --git a/libavcodec/rkmppdec.c b/libavcodec/rkmppdec.c
-index 724dd70..cb01053 100644
+index e415a85..97b9194 100644
 --- a/libavcodec/rkmppdec.c
 +++ b/libavcodec/rkmppdec.c
-@@ -110,6 +110,8 @@ static uint32_t rkmpp_get_frameformat(MppFrameFormat mppformat)
+@@ -111,6 +111,8 @@ static uint32_t rkmpp_get_frameformat(MppFrameFormat mppformat)
      switch (mppformat & MPP_FRAME_FMT_MASK) {
      case MPP_FMT_YUV420SP:          return afbc ? DRM_FORMAT_YUV420_8BIT : DRM_FORMAT_NV12;
      case MPP_FMT_YUV420SP_10BIT:    return afbc ? DRM_FORMAT_YUV420_10BIT : DRM_FORMAT_NV15;
@@ -24,7 +24,7 @@ index 724dd70..cb01053 100644
      default:                        return 0;
      }
  }
-@@ -120,6 +122,8 @@ static enum AVPixelFormat rkmpp_get_swformat(MppFrameFormat mppformat)
+@@ -121,6 +123,8 @@ static enum AVPixelFormat rkmpp_get_swformat(MppFrameFormat mppformat)
      case MPP_FMT_YUV420SP:          return AV_PIX_FMT_NV12;
      // NV15 has no AVPixelFormat; this one names its samples
      case MPP_FMT_YUV420SP_10BIT:    return AV_PIX_FMT_YUV420P10;
@@ -33,7 +33,7 @@ index 724dd70..cb01053 100644
      default:                        return AV_PIX_FMT_NONE;
      }
  }
-@@ -588,7 +592,8 @@ static int rkmpp_retrieve_frame(AVCodecContext *avctx, AVFrame *frame)
+@@ -589,7 +593,8 @@ static int rkmpp_retrieve_frame(AVCodecContext *avctx, AVFrame *frame)
              desc->nb_layers = 1;
              layer = &desc->layers[0];
              layer->format = drmformat;

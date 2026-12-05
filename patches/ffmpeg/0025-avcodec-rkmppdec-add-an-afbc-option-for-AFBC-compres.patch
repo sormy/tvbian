@@ -19,7 +19,7 @@ RK3528's decoder timed out on HEVC and gave no frames on 1080p H.264.
  1 file changed, 41 insertions(+), 12 deletions(-)
 
 diff --git a/libavcodec/rkmppdec.c b/libavcodec/rkmppdec.c
-index 38e1311..76b0968 100644
+index ec4e897..8c4b051 100644
 --- a/libavcodec/rkmppdec.c
 +++ b/libavcodec/rkmppdec.c
 @@ -63,6 +63,7 @@ typedef struct {
@@ -118,7 +118,7 @@ index 38e1311..76b0968 100644
              layer->planes[0].object_index = 0;
              layer->planes[0].offset = y_offset;
 @@ -549,7 +575,8 @@ static int rkmpp_retrieve_frame(AVCodecContext *avctx, AVFrame *frame)
-             framecontext->decoder_ref = av_refstruct_ref(rk_context->decoder);
+             framecontext->decoder_ref = ff_refstruct_ref(rk_context->decoder);
  
              if (!decoder->frames_ref &&
 -                (ret = rkmpp_init_frames(avctx, frame->width, frame->height, mppformat)) < 0) {
@@ -136,6 +136,3 @@ index 38e1311..76b0968 100644
      { NULL },
  };
  
--- 
-2.47.3
-

@@ -15,11 +15,14 @@ Where the caller leaves the thread count to FFmpeg and hands the decoder
 a V4L2 request device, decode on one thread. A count the caller sets is
 kept.
 ---
+ libavcodec/decode.c | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
 diff --git a/libavcodec/decode.c b/libavcodec/decode.c
-index ba6ff8a..29ded4c 100644
+index 0ab0f4b..4dfee28 100644
 --- a/libavcodec/decode.c
 +++ b/libavcodec/decode.c
-@@ -2039,6 +2039,14 @@ av_cold int ff_decode_preinit(AVCodecContext *avctx)
+@@ -1985,6 +1985,14 @@ int ff_decode_preinit(AVCodecContext *avctx)
              dc->initial_pict_type = AV_PICTURE_TYPE_I;
      }
  

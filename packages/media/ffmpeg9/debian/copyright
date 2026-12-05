@@ -4,10 +4,10 @@ Source: https://ffmpeg.org
 
 Files: *
 Copyright: the FFmpeg developers
-License: LGPL-3+
- Built with --enable-version3 and without --enable-gpl. On Debian systems,
- the GNU Lesser General Public License version 3 is in
- /usr/share/common-licenses/LGPL-3.
+License: GPL-3+
+ Built with --enable-gpl, as Debian's ffmpeg is, and --enable-version3, which
+ Rockchip's MPP needs. On Debian systems, the GNU General Public License
+ version 3 is in /usr/share/common-licenses/GPL-3.
 Comment: Rockchip's MPP is linked in: Apache-2.0 or MIT, some files
  Apache-2.0 alone, Copyright Rockchip Electronics Co., Ltd.
 

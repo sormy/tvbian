@@ -108,7 +108,7 @@ scaler, at 1080p or less here. On the box, as root:
     echo 1920 > /sys/module/meson_vdec/parameters/capture_max_width
     echo 1080 > /sys/module/meson_vdec/parameters/capture_max_height
 
-`patches/ffmpeg/` `0011` makes FFmpeg ask: its decoders' `-capture_max_width` and
+`patches/ffmpeg9/` `0011` makes FFmpeg ask: its decoders' `-capture_max_width` and
 `-capture_max_height`.
 
 ## 0021-0024
@@ -136,7 +136,7 @@ stays 10-bit, and there is no second, uncompressed write.
 
 A request for either answers with the stream's bit depth once the headers are parsed, and a queue of
 the other depth is not ready for the stream, so the client learns it from the source change.
-`bytesperline` is 0: the layout has no pitch. `patches/ffmpeg/` `0028` asks for it with `-afbc`.
+`bytesperline` is 0: the layout has no pitch. `patches/ffmpeg9/` `0028` asks for it with `-afbc`.
 
 GXLX2 hangs the SoC when its references are written compressed but contiguous, the basic layout: the
 watchdog resets the box.
@@ -146,7 +146,7 @@ watchdog resets the box.
 A seek streams OUTPUT off and on, and the decoder restarts in between. `0026` keeps the pictures it
 completes then from carrying LAST, which made every later DQBUF return EPIPE. `0028` maps a canvas
 to every allocated CAPTURE buffer in vb2 order, queued or not, and keeps them across the restart:
-the microcode numbers its buffers so, and recycles by that number. `patches/ffmpeg/` `0029` sends
+the microcode numbers its buffers so, and recycles by that number. `patches/ffmpeg9/` `0029` sends
 the stream headers again after the flush, which MPEG-4 and VC-1 carry only in `extradata`.
 
 A client that streams CAPTURE on early raced its own source change: STREAMON resumed the decoder,

@@ -17,10 +17,10 @@ them; defined here where its headers lack them.
  5 files changed, 40 insertions(+)
 
 diff --git a/configure b/configure
-index 257f9ce..874bef6 100755
+index db90cfa..c6e7796 100755
 --- a/configure
 +++ b/configure
-@@ -3502,6 +3502,8 @@ mpeg2_dxva2_hwaccel_deps="dxva2"
+@@ -3246,6 +3246,8 @@ mpeg2_dxva2_hwaccel_deps="dxva2"
  mpeg2_dxva2_hwaccel_select="mpeg2video_decoder"
  mpeg2_nvdec_hwaccel_deps="nvdec"
  mpeg2_nvdec_hwaccel_select="mpeg2video_decoder"
@@ -30,10 +30,10 @@ index 257f9ce..874bef6 100755
  mpeg2_v4l2request_hwaccel_select="mpeg2video_decoder"
  mpeg2_vaapi_hwaccel_deps="vaapi"
 diff --git a/libavcodec/Makefile b/libavcodec/Makefile
-index 98e66aa..507a40d 100644
+index edb27fc..0a52558 100644
 --- a/libavcodec/Makefile
 +++ b/libavcodec/Makefile
-@@ -1090,6 +1090,7 @@ OBJS-$(CONFIG_MPEG2_DXVA2_HWACCEL)        += dxva2_mpeg2.o
+@@ -1047,6 +1047,7 @@ OBJS-$(CONFIG_MPEG2_DXVA2_HWACCEL)        += dxva2_mpeg2.o
  OBJS-$(CONFIG_MPEG2_D3D12VA_HWACCEL)      += dxva2_mpeg2.o d3d12va_mpeg2.o
  OBJS-$(CONFIG_MPEG2_NVDEC_HWACCEL)        += nvdec_mpeg12.o
  OBJS-$(CONFIG_MPEG2_QSV_HWACCEL)          += qsvdec.o
@@ -42,10 +42,10 @@ index 98e66aa..507a40d 100644
  OBJS-$(CONFIG_MPEG2_VAAPI_HWACCEL)        += vaapi_mpeg2.o
  OBJS-$(CONFIG_MPEG2_VDPAU_HWACCEL)        += vdpau_mpeg12.o
 diff --git a/libavcodec/hwaccels.h b/libavcodec/hwaccels.h
-index 1673cf6..7a232b6 100644
+index d51e244..e83b028 100644
 --- a/libavcodec/hwaccels.h
 +++ b/libavcodec/hwaccels.h
-@@ -59,6 +59,7 @@ extern const struct FFHWAccel ff_mjpeg_nvdec_hwaccel;
+@@ -55,6 +55,7 @@ extern const struct FFHWAccel ff_mjpeg_nvdec_hwaccel;
  extern const struct FFHWAccel ff_mjpeg_vaapi_hwaccel;
  extern const struct FFHWAccel ff_mpeg1_nvdec_hwaccel;
  extern const struct FFHWAccel ff_mpeg1_vdpau_hwaccel;
@@ -54,10 +54,10 @@ index 1673cf6..7a232b6 100644
  extern const struct FFHWAccel ff_mpeg2_d3d11va_hwaccel;
  extern const struct FFHWAccel ff_mpeg2_d3d11va2_hwaccel;
 diff --git a/libavcodec/mpeg12dec.c b/libavcodec/mpeg12dec.c
-index ac9eb64..10e8839 100644
+index af8ffa5..2941e64 100644
 --- a/libavcodec/mpeg12dec.c
 +++ b/libavcodec/mpeg12dec.c
-@@ -793,6 +793,9 @@ static const enum AVPixelFormat mpeg1_hwaccel_pixfmt_list_420[] = {
+@@ -812,6 +812,9 @@ static const enum AVPixelFormat mpeg1_hwaccel_pixfmt_list_420[] = {
  #endif
  #if CONFIG_MPEG1_VDPAU_HWACCEL
      AV_PIX_FMT_VDPAU,
@@ -67,7 +67,7 @@ index ac9eb64..10e8839 100644
  #endif
      AV_PIX_FMT_YUV420P,
      AV_PIX_FMT_NONE
-@@ -2656,6 +2659,9 @@ const FFCodec ff_mpeg1video_decoder = {
+@@ -2612,6 +2615,9 @@ const FFCodec ff_mpeg1video_decoder = {
  #endif
  #if CONFIG_MPEG1_VIDEOTOOLBOX_HWACCEL
                                 HWACCEL_VIDEOTOOLBOX(mpeg1),

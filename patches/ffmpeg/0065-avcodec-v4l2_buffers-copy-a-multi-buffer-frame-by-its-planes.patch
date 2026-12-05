@@ -13,14 +13,14 @@ driver's stride.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
-  libavcodec/v4l2_buffers.c | 15 ++++++++++++---
-  1 file changed, 12 insertions(+), 3 deletions(-)
+ libavcodec/v4l2_buffers.c | 15 ++++++++++++---
+ 1 file changed, 12 insertions(+), 3 deletions(-)
 
 diff --git a/libavcodec/v4l2_buffers.c b/libavcodec/v4l2_buffers.c
-index 4f9e5da..888c036 100644
+index 291b0bd..00dea3d 100644
 --- a/libavcodec/v4l2_buffers.c
 +++ b/libavcodec/v4l2_buffers.c
-@@ -648,10 +648,19 @@ static int v4l2_buffer_swframe_to_buf(const AVFrame *frame, V4L2Buffer *out)
+@@ -624,10 +624,19 @@ static int v4l2_buffer_swframe_to_buf(const AVFrame *frame, V4L2Buffer *out)
          return 0;
      }
  

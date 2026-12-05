@@ -44,7 +44,7 @@ screen in a player, before any one stage is judged.
   maps decoded pictures, and an uncached buffer took 99 ms a 4K picture here against 24 ms cached.
 - **Test as a normal user**: the nodes ship `0600`, and root hides a missing udev rule.
 - **Ancient and regional codecs** (RealVideo, AVS) are worth little effort. ffmpeg patches that
-  validate or fix a codec live in `patches/ffmpeg/`.
+  validate or fix a codec live in `patches/ffmpeg9/`.
 - **AVS, AVS+ and AVS2 are skipped on a mainline kernel**: Linux has no stateless controls for them,
   so C1 passes without them there; on a vendor kernel MPP decodes them.
 

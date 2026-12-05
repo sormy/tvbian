@@ -8,16 +8,16 @@ DRM_FORMAT_NV42.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
-  libavcodec/v4l2_buffers.c | 13 +++++++++----
-  libavcodec/v4l2_fmt.c     |  4 ++++
-  2 files changed, 13 insertions(+), 4 deletions(-)
+ libavcodec/v4l2_buffers.c | 13 +++++++++----
+ libavcodec/v4l2_fmt.c     |  4 ++++
+ 2 files changed, 13 insertions(+), 4 deletions(-)
 
 diff --git a/libavcodec/v4l2_buffers.c b/libavcodec/v4l2_buffers.c
-index d729d76..4f9e5da 100644
+index a555f70..291b0bd 100644
 --- a/libavcodec/v4l2_buffers.c
 +++ b/libavcodec/v4l2_buffers.c
-@@ -237,11 +237,13 @@ static void v4l2_get_interlacing(AVFrame *frame, V4L2Buffer *buf)
-     }
+@@ -213,11 +213,13 @@ static enum AVColorTransferCharacteristic v4l2_get_color_trc(V4L2Buffer *buf)
+     return AVCOL_TRC_UNSPECIFIED;
  }
  
 -/* NV24 interleaves full-width chroma: twice the luma's row */
@@ -32,7 +32,7 @@ index d729d76..4f9e5da 100644
  }
  
  static uint8_t * v4l2_get_drm_frame(V4L2Buffer *avbuf)
-@@ -297,9 +299,11 @@ static uint8_t * v4l2_get_drm_frame(V4L2Buffer *avbuf)
+@@ -273,9 +275,11 @@ static uint8_t * v4l2_get_drm_frame(V4L2Buffer *avbuf)
  
      case AV_PIX_FMT_NV16:
      case AV_PIX_FMT_NV24:
@@ -46,7 +46,7 @@ index d729d76..4f9e5da 100644
  
          if (avbuf->num_planes > 1)
              break;
-@@ -546,6 +550,7 @@ static int v4l2_buffer_buf_to_swframe(AVFrame *frame, V4L2Buffer *avbuf)
+@@ -522,6 +526,7 @@ static int v4l2_buffer_buf_to_swframe(AVFrame *frame, V4L2Buffer *avbuf)
  
      case AV_PIX_FMT_NV16:
      case AV_PIX_FMT_NV24:

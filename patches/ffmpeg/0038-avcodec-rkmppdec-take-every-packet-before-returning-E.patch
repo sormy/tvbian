@@ -15,10 +15,14 @@ wait for a frame, as after the end of stream.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
+ libavcodec/rkmppdec.c | 63 ++++++++++++++++++++++---------------------
+ 1 file changed, 32 insertions(+), 31 deletions(-)
+
 diff --git a/libavcodec/rkmppdec.c b/libavcodec/rkmppdec.c
+index 5ef3954..6d3ce0f 100644
 --- a/libavcodec/rkmppdec.c
 +++ b/libavcodec/rkmppdec.c
-@@ -640,50 +640,51 @@ static int rkmpp_receive_frame(AVCodecCo
+@@ -641,50 +641,51 @@ static int rkmpp_receive_frame(AVCodecContext *avctx, AVFrame *frame)
  {
      RKMPPDecodeContext *rk_context = avctx->priv_data;
      RKMPPDecoder *decoder = rk_context->decoder;

@@ -13,7 +13,7 @@ Signed-off-by: Jonas Karlman <jonas@kwiboo.se>
  1 file changed, 25 insertions(+)
 
 diff --git a/libavutil/hwcontext_v4l2request.c b/libavutil/hwcontext_v4l2request.c
-index 59abb94b148c..b6633d9081bc 100644
+index 59abb94..b6633d9 100644
 --- a/libavutil/hwcontext_v4l2request.c
 +++ b/libavutil/hwcontext_v4l2request.c
 @@ -107,6 +107,12 @@ static const struct {

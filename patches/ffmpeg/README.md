@@ -1,13 +1,19 @@
-# ffmpeg — V4L2 request, mem2mem and Rockchip MPP on FFmpeg 9.0.2
+# ffmpeg — V4L2 request, mem2mem and Rockchip MPP on Debian's FFmpeg 7.1
 
-FFmpeg has no hwaccel for stateless V4L2 decoders such as Cedrus, and its `v4l2_m2m` wrappers for
-stateful ones such as the Amlogic decoder stumble on raw streams, resolution changes and draining;
-its `rkmpp` codecs for Rockchip's MPP lack 10-bit, scaling and AFBC. One set on FFmpeg 9.0.2, the
-newest release, carries all three, applied in name order. They ship as the `ffmpeg9` package,
-`ffmpeg9` and `ffprobe9` beside Debian's FFmpeg: `./build.sh package packages/media/ffmpeg9`.
+Debian's FFmpeg has no hwaccel for stateless V4L2 decoders such as Cedrus, and its `v4l2_m2m`
+wrappers for stateful ones such as the Amlogic decoder stumble on raw streams, resolution changes
+and draining; its `rkmpp` decoder lacks 10-bit, scaling, AFBC and an encoder. This series carries
+all three onto trixie's source, applied in name order: `debian/rules` configuring them first, then
+upstream's later `rkmpp` and HEVC work, then ours, then one patch for what 7.1's internals name
+differently. They ship as the `ffmpeg` shadow, Debian's packages at a version above Debian's:
+`./build.sh package packages/media/ffmpeg`. Each of ours has the same name and change as on FFmpeg
+9.0.2, `0012` and `0014` in 7.1's names; the hunks are 7.1's, and apply without fuzz.
 
 | Patch               | Adds                                                                                         | From      |
 | ------------------- | -------------------------------------------------------------------------------------------- | --------- |
+| `0000-00`           | `debian/`: V4L2 request, mem2mem and MPP in every build, under version 3                     | ours      |
+| `0000-01`–`0000-06` | `rkmpp` from upstream since 7.1: the decoder's fixes, the H.264 and HEVC encoders            | FFmpeg    |
+| `0000-07`–`0000-10` | HEVC drops a picture whose reference is lost, unless `output_corrupt` or `showall` asks      | FFmpeg    |
 | `0001-01`–`0001-13` | `v4l2request`: MPEG-2, H.264, HEVC, VP8, VP9, AV1 hwaccels                                   | LibreELEC |
 | `0002`              | `v4l2request` VC-1                                                                           | LibreELEC |
 | `0003`              | raw elementary streams: unstamped packets came back all at pts 0                             | ours      |
@@ -76,130 +82,6 @@ newest release, carries all three, applied in name order. They ship as the `ffmp
 | `0066`              | `v4l2request`: NV15 and NV20 frames downloaded as P010 and P210                              | ours      |
 | `0067`              | `rkmpp` encoders: a frame past 8192x8192 refused at open; past it the encoder wedges         | ours      |
 | `0068`              | deinterlace_v4l2m2m: `rate=frame`, a frame a frame by the driver's control                   | ours      |
-
-`0001`, `0002` and `0014` are LibreELEC's `packages/multimedia/ffmpeg/patches/v4l2-request` and
-`vf-deinterlace-v4l2m2m` at LibreELEC.tv `96d9f0f`: Jonas Karlman's request-API series, posted to
-ffmpeg-devel (v2, 2024-08-06, unmerged), with VP9 and VC-1 on top. `0003`–`0013` came from
-`research/ffmpeg-v4l2m2m/`, where their findings stay. `0008` is LibreELEC's `v4l2-drmprime` at
-LibreELEC.tv `cd0c6aa`, made for FFmpeg 9.0.2 by Lukas Rusak and Rudi Heitbaum. Debian's source
-format refuses a patch that changes a file twice, and applies none with fuzz: a series that came as
-one file is split a commit a file, and `0001-01`, `0001-05`, `0012` and `0027` have their context
-refreshed, their changes as written.
-
-`0019` takes the private controls of `linux-sunxi/0805`: it finds the video packets and H.263 GOB
-headers in the VOP itself and queues one request each. A stream the driver refuses at the VOL probe,
-or with H.263 annexes or interlaced B-VOPs, decodes in software.
-
-`0020`–`0026` extend FFmpeg's own `rkmppdec` and `rkmppenc`, which output DRM PRIME frames: they are
-chosen with `-c:v h264_rkmpp` and the like, not `-hwaccel`. Unpatched, a 10-bit frame stopped
-ffmpeg, MPEG-2 frames came out of order on MPP's microsecond parser, and `-b:v 8M` encoded at MPP's
-2.5 Mbit/s default. MPP writes the ½ picture after the full one in the same buffer; AFBC is never
-asked together with it, as MPP times out there. H.264 and HEVC AFBC frames are 4 lines taller,
-`crop_top` 4.
-
-`0036`'s `cacheable` is for a CPU that reads the frames: MPP's group is uncached by default, and a
-1080p NV15 frame read from it on the RK3528 took 73 ms against 4.3 ms from the cached system heap.
-The reader brackets its reads with `DMA_BUF_IOCTL_SYNC`; the decoder and the display reach the
-frames through their IOMMUs either way.
-
-`0037`'s `cacheable` does the same for `v4l2request`'s CAPTURE buffers, where the queue offers cache
-hints (Cedrus with `linux-sunxi/0813`, rkvdec and Hantro on `rk35xx-next2`): the driver syncs them
-at QBUF and DQBUF, so a picture read between dequeue and requeue is coherent; `DMA_BUF_IOCTL_SYNC`
-syncs them only on `rk35xx-next2`, whose videobuf2 carries the fix.
-
-`0027`–`0030` serve the Amlogic decoder through the `*_v4l2m2m` wrappers. `0028`'s `afbc` takes the
-bit depths as `0018`'s and `0025`'s do, and asks DRM PRIME frames in the decoder's own compressed
-format, Amlogic FBC in its scatter layout: `DRM_FORMAT_YUV420_8BIT` or `_10BIT` with
-`DRM_FORMAT_MOD_AMLOGIC_FBC`, which only the display's video plane reads.
-
-`0044` is for VA-API, which `ffmpeg9` is built with too: a decoder that hands a picture out only
-once more of the stream has come, as the Amlogic microcode does for MPEG-1/2/4, VC-1 and H.264, gets
-that stream before a frame is downloaded with `-hwaccel_output_delay`: 1 for H.264 and HEVC, 4 for
-MPEG-4, measured on the S905L3. Players that queue frames need nothing.
-
-`v4l2request` registers its own device type, `AV_HWDEVICE_TYPE_V4L2REQUEST`; Kodi accepts it from
-Kodi 22 (`xbmc/xbmc` PR #25467).
-
-## Build
-
-A static `ffmpeg` beside Debian's, replacing nothing; on Debian trixie arm64, as root, in the repo
-checkout:
-
-```bash
-apt-get install -y --no-install-recommends build-essential pkg-config curl xz-utils nasm libdrm-dev libudev-dev
-curl -fsSL https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz | tar -xJ
-for p in patches/ffmpeg/0*.patch; do patch -d ffmpeg-9.0.2 -p1 < $p; done
-cd ffmpeg-9.0.2 && ./configure --disable-autodetect --disable-doc --enable-libdrm --enable-libudev --enable-v4l2-request --enable-v4l2-m2m --enable-vaapi --enable-static --disable-shared
-make -j$(nproc) ffmpeg && ./ffmpeg -hide_banner -hwaccels
-```
-
-`-hwaccels` lists `v4l2request`. ✅ built 2026-10-25 in the trixie build container.
-
-On Rockchip, MPP first, from its `1.1.0` tag, then the same steps with `rkmpp` configured in; MPP is
-Apache-2.0, so the build is LGPLv3:
-
-```bash
-apt-get install -y --no-install-recommends cmake git
-git clone --depth 1 -b 1.1.0 https://github.com/rockchip-linux/mpp
-cmake -S mpp -B mpp/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
-make -C mpp/build -j$(nproc) install && ldconfig
-cd ffmpeg-9.0.2 && PKG_CONFIG_PATH=/usr/local/lib/pkgconfig ./configure --disable-autodetect --disable-doc --enable-libdrm --enable-libudev --enable-v4l2-request --enable-v4l2-m2m --enable-rkmpp --enable-vaapi --enable-version3 --enable-static --disable-shared
-```
-
-## Decode test
-
-On the box:
-
-```bash
-./ffmpeg -hide_banner -hwaccel v4l2request -hwaccel_output_format drm_prime -i clip.mkv -f null -
-```
-
-Scaled by the decoder to fit 1080 lines, on a kernel with `linux-sunxi/0094`:
-
-```bash
-./ffmpeg -hide_banner -init_hw_device v4l2request=v4:,capture_max_height=1080 -hwaccel v4l2request -hwaccel_device v4 -hwaccel_output_format drm_prime -i clip.mkv -f null -
-```
-
-The hardware path logs `Using V4L2 media driver cedrus (6.18.x) for S264` (`S265` HEVC, `MG2S`
-MPEG-2, `VP8F` VP8, `VP9F` VP9, `SVC1` VC-1, `MG4S` MPEG-4 and H.263); `-loglevel verbose` adds the
-CAPTURE format, `P010` for 10-bit. Without the line, ffmpeg fell back to software. Correctness
-against the software decode converts both, at 10 bits for a 10-bit stream:
-
-```bash
-./ffmpeg -hide_banner -hwaccel v4l2request -i clip.mkv -i clip.mkv -lavfi "[0:v]format=yuv420p10le[a];[1:v]format=yuv420p10le[b];[a][b]psnr" -f null -
-```
-
-## Encode test
-
-On the box, `h264_v4l2m2m` on Cedrus:
-
-```bash
-./ffmpeg -hide_banner -f lavfi -i testsrc2=size=1920x1080:rate=30 -frames:v 300 -pix_fmt nv12 -c:v h264_v4l2m2m out.mp4
-```
-
-"Failed to set header mode" is expected: the encoder takes headers with the first frame.
-
-## Results
-
-Tanix TX1 V2.0 (H313), 2026-10-25, the kernel with `linux-sunxi/0051`–`0066`: one video-engine
-interrupt per frame, PSNR against the software decode.
-
-| Codec                | Size       | fps | Against the software decode        |
-| -------------------- | ---------- | --- | ---------------------------------- |
-| VP9                  | 1920×1080  | 140 | identical                          |
-| VP9                  | 3840×2160  | 28  | identical                          |
-| HEVC Main10, P010    | 1920×1080  | 89  | identical at 10 bits               |
-| HEVC Main10, P010    | 3840×2160  | 18  | identical at 10 bits               |
-| VC-1 Advanced        | 1280×720   | 304 | identical                          |
-| VC-1 Advanced, 1080i | 1920×1080  | 64  | identical                          |
-| VC-1 Main (WMV3)     | 1440×1080  | 33  | software: the hwaccel refuses Main |
-| MPEG-4 ASP, B-VOPs   | 1920×1080  | 143 | luma ≥ 64 dB, IDCT only            |
-| H.263 baseline       | 704×576    | 304 | luma ≥ 65 dB, IDCT only            |
-| Deinterlace, DI300   | 1920×1080i | 121 | moving edges solid, combing gone   |
-
-The deinterlacer, `-vf deinterlace_v4l2m2m` after a `drm_prime` decode, gives a frame per field;
-`deinterlace_v4l2m2m=rate=frame` a frame per frame, where the driver has a "Frame per Frame"
-control.
-
-The MPEG-4 and H.263 rows are 2026-10-31's, with `linux-sunxi/0805`–`0806`: the engine's IDCT is not
-FFmpeg's, so they compare by PSNR, not bit for bit.
+| `0069`              | `v4l2request` HEVC: the SPS's reference picture sets, where the decoder takes them           | ours      |
+| `0070`              | mem2mem decoders stop once the driver ends the session, not stream on a dead one             | ours      |
+| `9999`              | the series' code on 7.1's internals: refstruct, hwaccel and filter types, decoder fields     | ours      |

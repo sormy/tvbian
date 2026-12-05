@@ -20,7 +20,7 @@ exporting a layer without one.
  1 file changed, 18 insertions(+), 6 deletions(-)
 
 diff --git a/libavcodec/rkmppdec.c b/libavcodec/rkmppdec.c
-index a6bc565..e69efe1 100644
+index ced4230..47d8940 100644
 --- a/libavcodec/rkmppdec.c
 +++ b/libavcodec/rkmppdec.c
 @@ -80,15 +80,23 @@ static MppCodingType rkmpp_get_codingtype(AVCodecContext *avctx)
@@ -69,6 +69,3 @@ index a6bc565..e69efe1 100644
              hwframes->width     = avctx->width;
              hwframes->height    = avctx->height;
              ret = av_hwframe_ctx_init(decoder->frames_ref);
--- 
-2.47.3
-

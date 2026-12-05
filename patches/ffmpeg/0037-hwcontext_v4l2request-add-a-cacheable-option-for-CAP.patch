@@ -59,6 +59,3 @@ index c2cb3d9..1f35000 100644
      // Create the buffer
      if (ioctl(fctxi->video_fd, VIDIOC_CREATE_BUFS, &buffers) < 0) {
          av_log(hwfc, AV_LOG_ERROR, "Failed to create buffer of type %d: %s (%d)\n",
--- 
-2.55.0
-

@@ -23,9 +23,10 @@ screen, a speaker or a cable, is the list in the same doc.
 
 ## Build the box tools
 
-The box needs `ffmpeg9`, the patched FFmpeg: `./build.sh package packages/media/ffmpeg9` on the
-host, then `apt install ./ffmpeg9_*.deb` on the box. `gpu.py` installs `deqp`, Mesa CI's GLES
-conformance tests, itself, once `./build.sh package packages/display/deqp` has built it.
+The box needs TVBian's `ffmpeg`, Debian's patched: `./build.sh package packages/media/ffmpeg` on the
+host, then on the box `apt install` its `ffmpeg` and runtime libraries. `gpu.py` installs `deqp`,
+Mesa CI's GLES conformance tests, itself, once `./build.sh package packages/display/deqp` has built
+it.
 
 ## video.py
 
@@ -57,10 +58,9 @@ python3 tools/validate/video.py compare <before>.json <after>.json
 ```
 
 `--engine` is `sunxi` (Cedrus through `v4l2request`), `rkmpp` (Rockchip's MPP) or `meson`
-(`meson_vdec` through `v4l2m2m`); `--ffmpeg` the FFmpeg to run, `ffmpeg9` by default. `vaapi` runs
-the same matrix through the box's `tvb-va-driver`, with `ffmpeg9` or with Debian's FFmpeg
-(`--ffmpeg ffmpeg`), `--suite decode,encode`: the package installed, and `vainfo` among its clients.
-`--only` takes a regex over `<codec>-<size>`, `--suite` any of
+(`meson_vdec` through `v4l2m2m`); `--ffmpeg` the FFmpeg to run, `ffmpeg` by default. `vaapi` runs
+the same matrix through the box's `tvb-va-driver`, `--suite decode,encode`: the package installed,
+and `vainfo` among its clients. `--only` takes a regex over `<codec>-<size>`, `--suite` any of
 `decode,scale,conceal,encode,input,afbc,deinterlace,refusal,convert`: `input` codes the test picture
 from each source layout FFmpeg hands a V4L2 encoder, against that picture through the same layout;
 `conceal` decodes each codec's 1080p clip with a span zeroed mid-stream, frames out against the

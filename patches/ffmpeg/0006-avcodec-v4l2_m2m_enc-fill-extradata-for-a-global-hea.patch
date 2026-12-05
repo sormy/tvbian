@@ -29,7 +29,7 @@ index c874a87..fc3f2d5 100644
      AVFrame *frame;
  
 diff --git a/libavcodec/v4l2_m2m_enc.c b/libavcodec/v4l2_m2m_enc.c
-index 93703cc..4d8286a 100644
+index 5770e87..618dedc 100644
 --- a/libavcodec/v4l2_m2m_enc.c
 +++ b/libavcodec/v4l2_m2m_enc.c
 @@ -26,8 +26,11 @@
@@ -176,6 +176,3 @@ index 93703cc..4d8286a 100644
  }
  
  static av_cold int v4l2_encode_close(AVCodecContext *avctx)
--- 
-2.55.0
-

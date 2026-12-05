@@ -110,7 +110,6 @@ TEST_TOOLS = {
     "glmark2-es2-drm",
     "iperf3",
     "iputils-ping",
-    "ffmpeg9",
     "drm-info",
     "cec-utils",
     "fio",
@@ -940,13 +939,22 @@ def unowned_firmware() -> str:
 
 
 def added_packages() -> str:
-    """Packages installed by hand since the image: dpkg's log, less ours and this suite's tools."""
+    """Packages installed by hand since the image: dpkg's log, less ours, our shadows of Debian's
+    included, and this suite's tools."""
     log = "\n".join(
         read(f) for f in sorted(glob.glob("/var/log/dpkg.log*")) if not f.endswith(".gz")
     )
     installed = {m.split(":")[0] for m in re.findall(r" install (\S+)", log)}
     manual = set(sh("apt-mark showmanual").split())
-    added = {p for p in (installed & manual) - TEST_TOOLS if not p.startswith(("tvb-", "linux-"))}
+    versions = dict(
+        line.split(" ", 1)
+        for line in sh("dpkg-query -W -f '${Package} ${Version}\\n'").splitlines()
+    )
+    added = {
+        p
+        for p in (installed & manual) - TEST_TOOLS
+        if not p.startswith(("tvb-", "linux-")) and "+tvb" not in versions.get(p, "")
+    }
     return " ".join(sorted(added)) or NONE
 
 

@@ -12,11 +12,11 @@ Signed-off-by: Alex Bee <knaerzche@gmail.com>
  create mode 100644 libavfilter/vf_deinterlace_v4l2m2m.c
 
 diff --git a/libavfilter/Makefile b/libavfilter/Makefile
-index a530cfae29be..155ea9127f1c 100644
+index 91487af..84adb9b 100644
 --- a/libavfilter/Makefile
 +++ b/libavfilter/Makefile
-@@ -279,6 +279,7 @@ OBJS-$(CONFIG_DEFLICKER_FILTER)              += vf_deflicker.o
- OBJS-$(CONFIG_DEINTERLACE_D3D12_FILTER)      += vf_deinterlace_d3d12.o
+@@ -272,6 +272,7 @@ OBJS-$(CONFIG_DEFLATE_FILTER)                += vf_neighbor.o
+ OBJS-$(CONFIG_DEFLICKER_FILTER)              += vf_deflicker.o
  OBJS-$(CONFIG_DEINTERLACE_QSV_FILTER)        += vf_vpp_qsv.o
  OBJS-$(CONFIG_DEINTERLACE_VAAPI_FILTER)      += vf_deinterlace_vaapi.o vaapi_vpp.o
 +OBJS-$(CONFIG_DEINTERLACE_V4L2M2M_FILTER)    += vf_deinterlace_v4l2m2m.o
@@ -24,20 +24,20 @@ index a530cfae29be..155ea9127f1c 100644
  OBJS-$(CONFIG_DELOGO_FILTER)                 += vf_delogo.o
  OBJS-$(CONFIG_DENOISE_VAAPI_FILTER)          += vf_misc_vaapi.o vaapi_vpp.o
 diff --git a/libavfilter/allfilters.c b/libavfilter/allfilters.c
-index e26859e15914..e037f8ab647f 100644
+index 9819f0f..c6d9334 100644
 --- a/libavfilter/allfilters.c
 +++ b/libavfilter/allfilters.c
-@@ -253,6 +253,7 @@ extern const FFFilter ff_vf_deflate;
- extern const FFFilter ff_vf_deflicker;
- extern const FFFilter ff_vf_deinterlace_qsv;
- extern const FFFilter ff_vf_deinterlace_d3d12;
-+extern const FFFilter ff_vf_deinterlace_v4l2m2m;
- extern const FFFilter ff_vf_deinterlace_vaapi;
- extern const FFFilter ff_vf_dejudder;
- extern const FFFilter ff_vf_delogo;
+@@ -248,6 +248,7 @@ extern const AVFilter ff_vf_dedot;
+ extern const AVFilter ff_vf_deflate;
+ extern const AVFilter ff_vf_deflicker;
+ extern const AVFilter ff_vf_deinterlace_qsv;
++extern const AVFilter ff_vf_deinterlace_v4l2m2m;
+ extern const AVFilter ff_vf_deinterlace_vaapi;
+ extern const AVFilter ff_vf_dejudder;
+ extern const AVFilter ff_vf_delogo;
 diff --git a/libavfilter/vf_deinterlace_v4l2m2m.c b/libavfilter/vf_deinterlace_v4l2m2m.c
 new file mode 100644
-index 000000000000..ef015bb76453
+index 0000000..f47a33b
 --- /dev/null
 +++ b/libavfilter/vf_deinterlace_v4l2m2m.c
 @@ -0,0 +1,1037 @@

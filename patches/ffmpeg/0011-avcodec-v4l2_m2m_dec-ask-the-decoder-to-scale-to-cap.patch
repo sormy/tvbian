@@ -20,13 +20,13 @@ made before the CAPTURE buffers and again after a source change.
  3 files changed, 71 insertions(+)
 
 diff --git a/libavcodec/v4l2_m2m.c b/libavcodec/v4l2_m2m.c
-index 07c7500..1033470 100644
+index 15415cf..7ac4e8b 100644
 --- a/libavcodec/v4l2_m2m.c
 +++ b/libavcodec/v4l2_m2m.c
 @@ -33,6 +33,7 @@
  #include "libavutil/imgutils.h"
  #include "libavutil/pixfmt.h"
- #include "libavutil/refstruct.h"
+ #include "refstruct.h"
 +#include "decode.h"
  #include "v4l2_context.h"
  #include "v4l2_fmt.h"
@@ -134,7 +134,7 @@ index 4c9b9e2..32f8c49 100644
  
  /**
 diff --git a/libavcodec/v4l2_m2m_dec.c b/libavcodec/v4l2_m2m_dec.c
-index d73cb9c..9311547 100644
+index 3d4f80c..86f327d 100644
 --- a/libavcodec/v4l2_m2m_dec.c
 +++ b/libavcodec/v4l2_m2m_dec.c
 @@ -100,6 +100,16 @@ static int v4l2_try_start(AVCodecContext *avctx)

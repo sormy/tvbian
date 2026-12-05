@@ -11,10 +11,10 @@ Subject: [PATCH 7/9] libavcodec: v4l2m2m: add option to specify pixel format
  3 files changed, 12 insertions(+)
 
 diff --git a/libavcodec/v4l2_context.c b/libavcodec/v4l2_context.c
-index 4673d025c52d..1f1fd6d98255 100644
+index feb635f..59cd085 100644
 --- a/libavcodec/v4l2_context.c
 +++ b/libavcodec/v4l2_context.c
-@@ -522,6 +522,8 @@ static inline int v4l2_try_raw_format(V4L2Context* ctx, enum AVPixelFormat pixfm
+@@ -525,6 +525,8 @@ static inline int v4l2_try_raw_format(V4L2Context* ctx, enum AVPixelFormat pixfm
  
  static int v4l2_get_raw_format(V4L2Context* ctx, enum AVPixelFormat *p)
  {
@@ -23,7 +23,7 @@ index 4673d025c52d..1f1fd6d98255 100644
      enum AVPixelFormat pixfmt = ctx->av_pix_fmt;
      struct v4l2_fmtdesc fdesc;
      int ret;
-@@ -540,6 +542,13 @@ static int v4l2_get_raw_format(V4L2Context* ctx, enum AVPixelFormat *p)
+@@ -543,6 +545,13 @@ static int v4l2_get_raw_format(V4L2Context* ctx, enum AVPixelFormat *p)
          if (ret)
              return AVERROR(EINVAL);
  
@@ -38,7 +38,7 @@ index 4673d025c52d..1f1fd6d98255 100644
          ret = v4l2_try_raw_format(ctx, pixfmt);
          if (ret){
 diff --git a/libavcodec/v4l2_m2m.h b/libavcodec/v4l2_m2m.h
-index 47dfe0905fd1..7b020e237387 100644
+index 4f37158..4c9b9e2 100644
 --- a/libavcodec/v4l2_m2m.h
 +++ b/libavcodec/v4l2_m2m.h
 @@ -30,6 +30,7 @@
@@ -49,7 +49,7 @@ index 47dfe0905fd1..7b020e237387 100644
  #include "v4l2_context.h"
  
  #define container_of(ptr, type, member) ({ \
-@@ -80,6 +81,7 @@ typedef struct V4L2m2mPriv {
+@@ -90,6 +91,7 @@ typedef struct V4L2m2mPriv {
  
      int num_output_buffers;
      int num_capture_buffers;
@@ -58,10 +58,10 @@ index 47dfe0905fd1..7b020e237387 100644
  
  /**
 diff --git a/libavcodec/v4l2_m2m_dec.c b/libavcodec/v4l2_m2m_dec.c
-index 3512928895f0..3ec484b37a6a 100644
+index ffd1ad2..0d252b7 100644
 --- a/libavcodec/v4l2_m2m_dec.c
 +++ b/libavcodec/v4l2_m2m_dec.c
-@@ -261,6 +261,7 @@ static const AVOption options[] = {
+@@ -303,6 +303,7 @@ static const AVOption options[] = {
      V4L_M2M_DEFAULT_OPTS,
      { "num_capture_buffers", "Number of buffers in the capture context",
          OFFSET(num_capture_buffers), AV_OPT_TYPE_INT, {.i64 = 20}, 2, INT_MAX, FLAGS },
@@ -69,4 +69,3 @@ index 3512928895f0..3ec484b37a6a 100644
      { NULL},
  };
  
-

@@ -14,7 +14,7 @@ other codecs carry the value through unchanged.
  1 file changed, 5 insertions(+)
 
 diff --git a/libavcodec/rkmppdec.c b/libavcodec/rkmppdec.c
-index e69efe1..20586f3 100644
+index 47d8940..3ac21f2 100644
 --- a/libavcodec/rkmppdec.c
 +++ b/libavcodec/rkmppdec.c
 @@ -111,6 +111,9 @@ static int rkmpp_write_data(AVCodecContext *avctx, uint8_t *buffer, int size, in
@@ -36,6 +36,3 @@ index e69efe1..20586f3 100644
          frame->color_range      = mpp_frame_get_color_range(mppframe);
          frame->color_primaries  = mpp_frame_get_color_primaries(mppframe);
          frame->color_trc        = mpp_frame_get_color_trc(mppframe);
--- 
-2.47.3
-

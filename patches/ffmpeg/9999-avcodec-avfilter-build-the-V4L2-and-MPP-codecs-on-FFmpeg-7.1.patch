@@ -1,0 +1,459 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Fri, 4 Dec 2026 15:23:49 -0500
+Subject: [PATCH] avcodec, avfilter: build the V4L2 and MPP codecs on FFmpeg
+ 7.1
+
+start_frame without its buffer reference, FrameDecodeData behind an
+AVBufferRef, refstruct as FFRefStruct, the MPEG-4 and VC-1 decoders'
+fields in MpegEncContext, VP9's segmentation update_data kept in its
+header and its compressed header read in decode_slice, which alone gets
+the frame on 7.1, AVCodec.pix_fmts and AVFilter as 7.1 has them.
+---
+ libavcodec/rkmppenc.c                |  4 +--
+ libavcodec/v4l2_m2m_dec.c            |  2 +-
+ libavcodec/v4l2_request.c            |  4 +--
+ libavcodec/v4l2_request_av1.c        |  3 +-
+ libavcodec/v4l2_request_h264.c       |  1 -
+ libavcodec/v4l2_request_hevc.c       |  3 +-
+ libavcodec/v4l2_request_mpeg2.c      |  1 -
+ libavcodec/v4l2_request_mpeg4.c      | 44 +++++++++++++---------------
+ libavcodec/v4l2_request_vc1.c        | 13 ++++----
+ libavcodec/v4l2_request_vp8.c        |  1 -
+ libavcodec/v4l2_request_vp9.c        | 12 ++++----
+ libavcodec/vp9.c                     |  3 +-
+ libavcodec/vp9shared.h               |  1 +
+ libavfilter/vf_deinterlace_v4l2m2m.c |  8 ++---
+ 14 files changed, 47 insertions(+), 53 deletions(-)
+
+diff --git a/libavcodec/rkmppenc.c b/libavcodec/rkmppenc.c
+index f5ee81e..13fa050 100644
+--- a/libavcodec/rkmppenc.c
++++ b/libavcodec/rkmppenc.c
+@@ -225,7 +225,7 @@ static av_cold int rkmpp_init_encoder(AVCodecContext *avctx)
+         codectype = MPP_VIDEO_CodingHEVC;
+         break;
+     default:
+-        av_unreachable("Invalid codec_id");
++        return AVERROR_BUG;
+     }
+ 
+     /* past this the RK3528's VEPU540C wedges at times rather than failing the frame */
+@@ -610,7 +610,7 @@ static const AVClass rkmpp_enc_class = {
+         .p.capabilities = AV_CODEC_CAP_DR1 | AV_CODEC_CAP_DELAY | \
+                           AV_CODEC_CAP_HARDWARE | AV_CODEC_CAP_ENCODER_FLUSH, \
+         .priv_data_size = sizeof(RKMPPEncoderContext), \
+-        CODEC_PIXFMTS_ARRAY(rkmpp_pix_fmts), \
++        .p.pix_fmts     = rkmpp_pix_fmts, \
+         .color_ranges   = AVCOL_RANGE_MPEG | AVCOL_RANGE_JPEG, \
+         .init           = rkmpp_init_encoder, \
+         FF_CODEC_RECEIVE_PACKET_CB(rkmpp_receive), \
+diff --git a/libavcodec/v4l2_m2m_dec.c b/libavcodec/v4l2_m2m_dec.c
+index 3cfefd7..198c352 100644
+--- a/libavcodec/v4l2_m2m_dec.c
++++ b/libavcodec/v4l2_m2m_dec.c
+@@ -418,7 +418,7 @@ static const AVCodecHWConfigInternal *v4l2_m2m_hw_configs[] = {
+         .caps_internal  = FF_CODEC_CAP_NOT_INIT_THREADSAFE | \
+                           FF_CODEC_CAP_INIT_CLEANUP, \
+         .p.wrapper_name = "v4l2m2m", \
+-        CODEC_PIXFMTS_ARRAY(v4l2_m2m_pix_fmts), \
++        .p.pix_fmts     = v4l2_m2m_pix_fmts, \
+         .hw_configs     = v4l2_m2m_hw_configs, \
+     }
+ 
+diff --git a/libavcodec/v4l2_request.c b/libavcodec/v4l2_request.c
+index 8b002f0..f106723 100644
+--- a/libavcodec/v4l2_request.c
++++ b/libavcodec/v4l2_request.c
+@@ -541,7 +541,7 @@ static void v4l2_request_offset_frame(V4L2RequestContext *ctx, AVFrame *frame)
+ static int v4l2_request_post_process(void *logctx, AVFrame *frame)
+ {
+     uint32_t index = v4l2_request_frameindex(frame);
+-    FrameDecodeData *fdd = frame->private_ref;
++    FrameDecodeData *fdd = (FrameDecodeData *)frame->private_ref->data;
+     V4L2RequestContext *ctx = fdd->hwaccel_priv;
+ 
+     v4l2_request_scale_frame(logctx, frame);
+@@ -576,7 +576,7 @@ int ff_v4l2_request_start_frame(AVCodecContext *avctx,
+ {
+     V4L2RequestContext *ctx = v4l2_request_context(avctx);
+     uint32_t index = v4l2_request_frameindex(frame);
+-    FrameDecodeData *fdd = frame->private_ref;
++    FrameDecodeData *fdd = (FrameDecodeData *)frame->private_ref->data;
+     int ret;
+ 
+     // Get next OUTPUT buffer from circular queue
+diff --git a/libavcodec/v4l2_request_av1.c b/libavcodec/v4l2_request_av1.c
+index 2b03ac7..5e3fee4 100644
+--- a/libavcodec/v4l2_request_av1.c
++++ b/libavcodec/v4l2_request_av1.c
+@@ -452,7 +452,6 @@ static void fill_film_grain(struct v4l2_ctrl_av1_film_grain *ctrl,
+ }
+ 
+ static int v4l2_request_av1_start_frame(AVCodecContext *avctx,
+-                                        av_unused const AVBufferRef *buf_ref,
+                                         av_unused const uint8_t *buffer,
+                                         av_unused uint32_t size)
+ {
+@@ -560,7 +559,7 @@ static int v4l2_request_av1_end_frame(AVCodecContext *avctx)
+     return ff_v4l2_request_decode_frame(avctx, &controls->pic, control, count);
+ }
+ 
+-static void v4l2_request_av1_free_frame_priv(AVRefStructOpaque hwctx, void *data)
++static void v4l2_request_av1_free_frame_priv(FFRefStructOpaque hwctx, void *data)
+ {
+     V4L2RequestControlsAV1 *controls = data;
+ 
+diff --git a/libavcodec/v4l2_request_h264.c b/libavcodec/v4l2_request_h264.c
+index 5ffa691..dc242d2 100644
+--- a/libavcodec/v4l2_request_h264.c
++++ b/libavcodec/v4l2_request_h264.c
+@@ -227,7 +227,6 @@ static void fill_pps(struct v4l2_ctrl_h264_pps *ctrl, const H264Context *h)
+ }
+ 
+ static int v4l2_request_h264_start_frame(AVCodecContext *avctx,
+-                                         av_unused const AVBufferRef *buf_ref,
+                                          av_unused const uint8_t *buffer,
+                                          av_unused uint32_t size)
+ {
+diff --git a/libavcodec/v4l2_request_hevc.c b/libavcodec/v4l2_request_hevc.c
+index 5efb9c8..00a5cc2 100644
+--- a/libavcodec/v4l2_request_hevc.c
++++ b/libavcodec/v4l2_request_hevc.c
+@@ -425,7 +425,6 @@ static void fill_sps(struct v4l2_ctrl_hevc_sps *ctrl, const HEVCContext *h)
+ }
+ 
+ static int v4l2_request_hevc_start_frame(AVCodecContext *avctx,
+-                                         av_unused const AVBufferRef *buf_ref,
+                                          av_unused const uint8_t *buffer,
+                                          av_unused uint32_t size)
+ {
+@@ -706,7 +705,7 @@ static int v4l2_request_hevc_end_frame(AVCodecContext *avctx)
+     return v4l2_request_hevc_queue_decode(avctx, true);
+ }
+ 
+-static void v4l2_request_hevc_free_frame_priv(AVRefStructOpaque hwctx, void *data)
++static void v4l2_request_hevc_free_frame_priv(FFRefStructOpaque hwctx, void *data)
+ {
+     V4L2RequestControlsHEVC *controls = data;
+ 
+diff --git a/libavcodec/v4l2_request_mpeg2.c b/libavcodec/v4l2_request_mpeg2.c
+index 90a0881..b77645e 100644
+--- a/libavcodec/v4l2_request_mpeg2.c
++++ b/libavcodec/v4l2_request_mpeg2.c
+@@ -39,7 +39,6 @@ typedef struct V4L2RequestControlsMPEG2 {
+ } V4L2RequestControlsMPEG2;
+ 
+ static int v4l2_request_mpeg2_start_frame(AVCodecContext *avctx,
+-                                          av_unused const AVBufferRef *buf_ref,
+                                           av_unused const uint8_t *buffer,
+                                           av_unused uint32_t size)
+ {
+diff --git a/libavcodec/v4l2_request_mpeg4.c b/libavcodec/v4l2_request_mpeg4.c
+index daeb092..99ce1dc 100644
+--- a/libavcodec/v4l2_request_mpeg4.c
++++ b/libavcodec/v4l2_request_mpeg4.c
+@@ -66,9 +66,9 @@ static int mpeg4_intra_dc_vlc_thr(const Mpeg4DecContext *ctx)
+ static void v4l2_request_mpeg4_fill_vol(AVCodecContext *avctx,
+                                         struct v4l2_ctrl_mpeg4_vol *vol)
+ {
+-    const H263DecContext *h = avctx->priv_data;
++    const MpegEncContext *h = avctx->priv_data;
+     const Mpeg4DecContext *ctx = avctx->priv_data;
+-    const MPVContext *s = &h->c;
++    const MpegEncContext *s = h;
+ 
+     *vol = (struct v4l2_ctrl_mpeg4_vol) {
+         .width = s->width,
+@@ -97,7 +97,7 @@ static void v4l2_request_mpeg4_fill_vol(AVCodecContext *avctx,
+ 
+     if (!s->progressive_sequence)
+         vol->flags |= V4L2_MPEG4_VOL_FLAG_INTERLACED;
+-    if (ctx->mpeg_quant)
++    if (ctx->m.mpeg_quant)
+         vol->flags |= V4L2_MPEG4_VOL_FLAG_QUANT_TYPE;
+     if (s->quarter_sample)
+         vol->flags |= V4L2_MPEG4_VOL_FLAG_QUARTER_SAMPLE;
+@@ -114,28 +114,27 @@ static void v4l2_request_mpeg4_fill_vol(AVCodecContext *avctx,
+ /* Tools outside H.263 baseline and MPEG-4 Advanced Simple the controls cannot carry */
+ static bool v4l2_request_mpeg4_unsupported(AVCodecContext *avctx)
+ {
+-    const H263DecContext *h = avctx->priv_data;
++    const MpegEncContext *h = avctx->priv_data;
+     const Mpeg4DecContext *ctx = avctx->priv_data;
+ 
+     // the driver refuses interlaced B-VOPs
+     if (avctx->codec_id == AV_CODEC_ID_MPEG4)
+         return ctx->shape != RECT_SHAPE || ctx->new_pred || ctx->scalability ||
+-               (!h->c.progressive_sequence && !h->c.low_delay);
++               (!h->progressive_sequence && !h->low_delay);
+ 
+-    return h->h263_long_vectors || h->c.obmc || h->pb_frame || h->umvplus ||
+-           h->c.h263_aic || h->loop_filter || h->h263_slice_structured ||
++    return h->h263_long_vectors || h->obmc || h->pb_frame || h->umvplus ||
++           h->h263_aic || h->loop_filter || h->h263_slice_structured ||
+            h->alt_inter_vlc || h->modified_quant || h->custom_pcf ||
+-           h->c.no_rounding;
++           h->no_rounding;
+ }
+ 
+ static int v4l2_request_mpeg4_start_frame(AVCodecContext *avctx,
+-                                          av_unused const AVBufferRef *buf_ref,
+                                           av_unused const uint8_t *buffer,
+                                           av_unused uint32_t size)
+ {
+-    const H263DecContext *h = avctx->priv_data;
++    const MpegEncContext *h = avctx->priv_data;
+     const Mpeg4DecContext *ctx = avctx->priv_data;
+-    const MPVContext *s = &h->c;
++    const MpegEncContext *s = h;
+     V4L2RequestControlsMPEG4 *controls = s->cur_pic.ptr->hwaccel_picture_private;
+     struct v4l2_ctrl_mpeg4_vop *vop = &controls->vop;
+     int ret;
+@@ -158,7 +157,7 @@ static int v4l2_request_mpeg4_start_frame(AVCodecContext *avctx,
+     case AV_PICTURE_TYPE_B:
+         if (s->next_pic.ptr)
+             vop->backward_ref_ts = ff_v4l2_request_get_capture_timestamp(s->next_pic.ptr->f);
+-        av_fallthrough;
++        /* fallthrough */
+     case AV_PICTURE_TYPE_P:
+     case AV_PICTURE_TYPE_S:
+         if (s->last_pic.ptr)
+@@ -178,8 +177,8 @@ static int v4l2_request_mpeg4_start_frame(AVCodecContext *avctx,
+         if (ref)
+             vop->last_ref_coding_type = ref->f->pict_type - AV_PICTURE_TYPE_I;
+     }
+-    vop->vop_fcode_forward = ctx->f_code;
+-    vop->vop_fcode_backward = ctx->b_code;
++    vop->vop_fcode_forward = ctx->m.f_code;
++    vop->vop_fcode_backward = ctx->m.b_code;
+     vop->trb = s->pb_time;
+     vop->trd = s->pp_time;
+     vop->trb_field = s->pb_field_time;
+@@ -214,9 +213,8 @@ static int mpeg4_next_packet(AVCodecContext *avctx, const uint8_t *buffer,
+                              int size, int from, MPEG4Run *run)
+ {
+     const Mpeg4DecContext *ctx = avctx->priv_data;
+-    const MPVContext *s = &ctx->h.c;
+-    int zeros = ff_mpeg4_get_video_packet_prefix_length(s->pict_type,
+-                                                        ctx->f_code, ctx->b_code);
++    const MpegEncContext *s = &ctx->m;
++    int zeros = ff_mpeg4_get_video_packet_prefix_length((MpegEncContext *)s);
+     int mb_bits = av_log2(s->mb_num - 1) + 1;
+ 
+     for (int i = from; i < size; i++) {
+@@ -269,8 +267,8 @@ static int mpeg4_next_packet(AVCodecContext *avctx, const uint8_t *buffer,
+ static int h263_next_gob(AVCodecContext *avctx, const uint8_t *buffer,
+                          int size, int from, MPEG4Run *run)
+ {
+-    const H263DecContext *h = avctx->priv_data;
+-    const MPVContext *s = &h->c;
++    const MpegEncContext *h = avctx->priv_data;
++    const MpegEncContext *s = h;
+ 
+     // 16 zeros and a one span a whole zero byte, and start in the 8 bits before its end
+     for (int i = from / 8 + 1; i < size; i++) {
+@@ -312,7 +310,7 @@ static int h263_next_gob(AVCodecContext *avctx, const uint8_t *buffer,
+ 
+ static int v4l2_request_mpeg4_queue(AVCodecContext *avctx, bool last_slice)
+ {
+-    const MPVContext *s = avctx->priv_data;
++    const MpegEncContext *s = avctx->priv_data;
+     V4L2RequestControlsMPEG4 *controls = s->cur_pic.ptr->hwaccel_picture_private;
+     struct v4l2_ext_control control[] = {
+         {
+@@ -349,7 +347,7 @@ static int v4l2_request_mpeg4_queue(AVCodecContext *avctx, bool last_slice)
+ static int v4l2_request_mpeg4_append(AVCodecContext *avctx, const uint8_t *buffer,
+                                      const MPEG4Run *run, int end, int mb_end)
+ {
+-    const MPVContext *s = avctx->priv_data;
++    const MpegEncContext *s = avctx->priv_data;
+     V4L2RequestControlsMPEG4 *controls = s->cur_pic.ptr->hwaccel_picture_private;
+     int start = run->bit / 8;
+ 
+@@ -369,8 +367,8 @@ static int v4l2_request_mpeg4_append(AVCodecContext *avctx, const uint8_t *buffe
+ static int v4l2_request_mpeg4_decode_slice(AVCodecContext *avctx,
+                                            const uint8_t *buffer, uint32_t size)
+ {
+-    const H263DecContext *h = avctx->priv_data;
+-    const MPVContext *s = &h->c;
++    const MpegEncContext *h = avctx->priv_data;
++    const MpegEncContext *s = h;
+     V4L2RequestControlsMPEG4 *controls = s->cur_pic.ptr->hwaccel_picture_private;
+     bool mpeg4 = avctx->codec_id == AV_CODEC_ID_MPEG4;
+     bool packets = mpeg4 ? ((const Mpeg4DecContext *)avctx->priv_data)->resync_marker : true;
+diff --git a/libavcodec/v4l2_request_vc1.c b/libavcodec/v4l2_request_vc1.c
+index 5511d99..fa799ee 100644
+--- a/libavcodec/v4l2_request_vc1.c
++++ b/libavcodec/v4l2_request_vc1.c
+@@ -257,7 +257,6 @@ static inline void vc1_pack_bitplanes(uint8_t *bitplane, const uint8_t *source,
+ }
+ 
+ static int v4l2_request_vc1_start_frame(AVCodecContext *avctx,
+-                                        av_unused const AVBufferRef *buf_ref,
+                                         const uint8_t *buffer,
+                                         av_unused uint32_t size)
+ {
+@@ -354,7 +353,7 @@ static int v4l2_request_vc1_start_frame(AVCodecContext *avctx,
+             .lumshift = vc1_get_LUMSHIFT(v),
+             .lumscale2 = vc1_get_LUMSCALE2(v),
+             .lumshift2 = vc1_get_LUMSHIFT2(v),
+-            .mvtab = v->mv_table_index,
++            .mvtab = v->s.mv_table_index,
+             .cbptab = v->cbptab,
+             .intcompfield = vc1_get_INTCOMPFIELD(v),
+             .dmvrange = v->dmvrange,
+@@ -401,7 +400,7 @@ static int v4l2_request_vc1_start_frame(AVCodecContext *avctx,
+         entrypoint->flags |= V4L2_VC1_ENTRYPOINT_HEADER_FLAG_PANSCAN;
+     if (v->refdist_flag)
+         entrypoint->flags |= V4L2_VC1_ENTRYPOINT_HEADER_FLAG_REFDIST;
+-    if (v->loop_filter)
++    if (v->s.loop_filter)
+         entrypoint->flags |= V4L2_VC1_ENTRYPOINT_HEADER_FLAG_LOOPFILTER;
+     if (v->fastuvmc)
+         entrypoint->flags |= V4L2_VC1_ENTRYPOINT_HEADER_FLAG_FASTUVMC;
+@@ -425,7 +424,7 @@ static int v4l2_request_vc1_start_frame(AVCodecContext *avctx,
+         picture->flags |= V4L2_VC1_PICTURE_LAYER_FLAG_HALFQP;
+     if (v->pquantizer)
+         picture->flags |= V4L2_VC1_PICTURE_LAYER_FLAG_PQUANTIZER;
+-    if (v->dc_table_index)
++    if (v->s.dc_table_index)
+         picture->flags |= V4L2_VC1_PICTURE_LAYER_FLAG_TRANSDCTAB;
+     if (v->tff)
+         picture->flags |= V4L2_VC1_PICTURE_LAYER_FLAG_TFF;
+@@ -482,7 +481,7 @@ static int v4l2_request_vc1_start_frame(AVCodecContext *avctx,
+         case AV_PICTURE_TYPE_B:
+             if (s->next_pic.ptr)
+                 controls->slice_params.backward_ref_ts = ff_v4l2_request_get_capture_timestamp(s->next_pic.ptr->f);
+-            av_fallthrough;
++            /* fallthrough */
+         case AV_PICTURE_TYPE_P:
+             if (s->last_pic.ptr)
+                 controls->slice_params.forward_ref_ts = ff_v4l2_request_get_capture_timestamp(s->last_pic.ptr->f);
+@@ -584,9 +583,9 @@ static int v4l2_request_vc1_decode_slice(AVCodecContext *avctx, const uint8_t *b
+             buffer += 4;
+             size -= 4;
+         }
+-        controls->slice_params.data_bit_offset = get_bits_count(&v->gb);
++        controls->slice_params.data_bit_offset = get_bits_count(&v->s.gb);
+     } else if (v->pic_header_flag) {
+-        return v4l2_request_vc1_append_bare_slice(avctx, controls, s->mb_y, v->gb);
++        return v4l2_request_vc1_append_bare_slice(avctx, controls, s->mb_y, v->s.gb);
+     }
+ 
+     return ff_v4l2_request_append_output(avctx, &controls->pic, buffer, size);
+diff --git a/libavcodec/v4l2_request_vp8.c b/libavcodec/v4l2_request_vp8.c
+index 582e9a5..7703ee6 100644
+--- a/libavcodec/v4l2_request_vp8.c
++++ b/libavcodec/v4l2_request_vp8.c
+@@ -29,7 +29,6 @@ typedef struct V4L2RequestControlsVP8 {
+ } V4L2RequestControlsVP8;
+ 
+ static int v4l2_request_vp8_start_frame(AVCodecContext *avctx,
+-                                        av_unused const AVBufferRef *buf_ref,
+                                         const uint8_t *buffer,
+                                         av_unused uint32_t size)
+ {
+diff --git a/libavcodec/v4l2_request_vp9.c b/libavcodec/v4l2_request_vp9.c
+index 3650774..3499d08 100644
+--- a/libavcodec/v4l2_request_vp9.c
++++ b/libavcodec/v4l2_request_vp9.c
+@@ -349,7 +349,7 @@ static void fill_frame(struct v4l2_ctrl_vp9_frame *ctrl, AVCodecContext *avctx)
+     if (s->s.h.segmentation.temporal)
+         ctrl->seg.flags |= V4L2_VP9_SEGMENTATION_FLAG_TEMPORAL_UPDATE;
+ 
+-    if (s->frame_header->segmentation_update_data)
++    if (s->s.h.segmentation.update_data)
+         ctrl->seg.flags |= V4L2_VP9_SEGMENTATION_FLAG_UPDATE_DATA;
+ 
+     if (s->s.h.segmentation.absolute_vals)
+@@ -408,13 +408,11 @@ static void fill_frame(struct v4l2_ctrl_vp9_frame *ctrl, AVCodecContext *avctx)
+ }
+ 
+ static int v4l2_request_vp9_start_frame(AVCodecContext *avctx,
+-                                        av_unused const AVBufferRef *buf_ref,
+                                         const uint8_t *buffer,
+                                         uint32_t size)
+ {
+     const VP9SharedContext *h = avctx->priv_data;
+     const VP9Frame *f = &h->frames[CUR_FRAME];
+-    V4L2RequestContextVP9 *ctx = avctx->internal->hwaccel_priv_data;
+     V4L2RequestControlsVP9 *controls = f->hwaccel_picture_private;
+     int ret;
+ 
+@@ -424,9 +422,6 @@ static int v4l2_request_vp9_start_frame(AVCodecContext *avctx,
+ 
+     fill_frame(&controls->frame, avctx);
+ 
+-    if (ctx->has_compressed_hdr)
+-        fill_compressed_hdr(&controls->compressed_hdr, buffer, size, avctx);
+-
+     return 0;
+ }
+ 
+@@ -434,8 +429,13 @@ static int v4l2_request_vp9_decode_slice(AVCodecContext *avctx,
+                                          const uint8_t *buffer, uint32_t size)
+ {
+     const VP9SharedContext *h = avctx->priv_data;
++    V4L2RequestContextVP9 *ctx = avctx->internal->hwaccel_priv_data;
+     V4L2RequestControlsVP9 *controls = h->frames[CUR_FRAME].hwaccel_picture_private;
+ 
++    /* 7.1's VP9 hands the frame to decode_slice alone */
++    if (ctx->has_compressed_hdr)
++        fill_compressed_hdr(&controls->compressed_hdr, buffer, size, avctx);
++
+     return ff_v4l2_request_append_output(avctx, &controls->pic, buffer, size);
+ }
+ 
+diff --git a/libavcodec/vp9.c b/libavcodec/vp9.c
+index 8872d27..2c220d3 100644
+--- a/libavcodec/vp9.c
++++ b/libavcodec/vp9.c
+@@ -707,7 +707,7 @@ static int decode_frame_header(AVCodecContext *avctx,
+                                          get_bits(&s->gb, 8) : 255;
+         }
+ 
+-        if (get_bits1(&s->gb)) {
++        if ((s->s.h.segmentation.update_data = get_bits1(&s->gb))) {
+             s->s.h.segmentation.absolute_vals = get_bits1(&s->gb);
+             for (i = 0; i < 8; i++) {
+                 if ((s->s.h.segmentation.feat[i].q_enabled = get_bits1(&s->gb)))
+@@ -725,6 +725,7 @@ static int decode_frame_header(AVCodecContext *avctx,
+         // if segmentation is disabled.
+         s->s.h.segmentation.temporal = 0;
+         s->s.h.segmentation.update_map = 0;
++        s->s.h.segmentation.update_data = 0;
+     }
+ 
+     // set qmul[] based on Y/UV, AC/DC and segmentation Q idx deltas
+diff --git a/libavcodec/vp9shared.h b/libavcodec/vp9shared.h
+index 8a450c2..5cb896f 100644
+--- a/libavcodec/vp9shared.h
++++ b/libavcodec/vp9shared.h
+@@ -135,6 +135,7 @@ typedef struct VP9BitstreamHeader {
+         uint8_t enabled;
+         uint8_t temporal;
+         uint8_t absolute_vals;
++        uint8_t update_data;
+         uint8_t update_map;
+         uint8_t prob[7];
+         uint8_t pred_prob[3];
+diff --git a/libavfilter/vf_deinterlace_v4l2m2m.c b/libavfilter/vf_deinterlace_v4l2m2m.c
+index d7fad54..e257b3a 100644
+--- a/libavfilter/vf_deinterlace_v4l2m2m.c
++++ b/libavfilter/vf_deinterlace_v4l2m2m.c
+@@ -1101,10 +1101,10 @@ static const AVFilterPad deint_v4l2m2m_outputs[] = {
+     },
+ };
+ 
+-const FFFilter ff_vf_deinterlace_v4l2m2m = {
+-    .p.name           = "deinterlace_v4l2m2m",
+-    .p.description    = NULL_IF_CONFIG_SMALL("V4L2 M2M deinterlacer"),
+-    .p.priv_class     = &deinterlace_v4l2m2m_class,
++const AVFilter ff_vf_deinterlace_v4l2m2m = {
++    .name             = "deinterlace_v4l2m2m",
++    .description      = NULL_IF_CONFIG_SMALL("V4L2 M2M deinterlacer"),
++    .priv_class       = &deinterlace_v4l2m2m_class,
+     .priv_size      = sizeof(DeintV4L2M2MContext),
+     .init           = &deint_v4l2m2m_init,
+     .uninit         = &deint_v4l2m2m_uninit,

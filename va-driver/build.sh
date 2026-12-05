@@ -27,7 +27,7 @@ MPP_PATCH=/repo/patches/mpp/0001-osal-probe-the-platform-when-first-used-not-at-
 FRONT_END="driver picture surface pixels encode vpp bitstream settings h264 hevc vp8 vp9 mpeg2 jpeg mpeg4 vc1"
 # the host's test engine: FFmpeg's release, its H.264 decoder able to hand out in decode order
 FFMPEG_VERSION=9.0.2
-FFMPEG_PATCH=/repo/patches/ffmpeg/0039-avcodec-h264dec-add-a-decode_order-option.patch
+FFMPEG_PATCH=/repo/patches/ffmpeg9/0039-avcodec-h264dec-add-a-decode_order-option.patch
 FFMPEG_DECODERS=h264,hevc,vp8,vp9,mpeg2video,mjpeg,mpeg4,h263,vc1,wmv3
 FFMPEG_ENCODERS=libx264,libx265,mjpeg
 FFMPEG_PREFIX=$WORK/ffmpeg-prefix

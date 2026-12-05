@@ -2,11 +2,88 @@ Source: ffmpeg9
 Section: video
 Priority: optional
 Maintainer: TVBian <archive@tvbian.com>
+# Debian's ffmpeg 7.1's, less its extra profile, docs, vendor SDKs and libplacebo; glslang's tools,
+# which 9 compiles its shaders with; then ours
 Build-Depends: debhelper-compat (= 13),
                pkgconf,
+               nasm,
+               glslang-tools,
+               spirv-headers,
+               flite1-dev,
+               frei0r-plugins-dev,
+               ladspa-sdk,
+               libaom-dev,
+               libass-dev,
+               libbluray-dev,
+               libbs2b-dev,
+               libbz2-dev,
+               libcaca-dev,
+               libcdio-paranoia-dev,
+               libchromaprint-dev,
+               libcodec2-dev,
+               libdav1d-dev,
+               libdvdnav-dev,
+               libdvdread-dev,
+               libdc1394-dev,
                libdrm-dev,
-               libudev-dev,
+               libfontconfig-dev,
+               libfreetype-dev,
+               libfribidi-dev,
+               libgl-dev,
+               libgme-dev,
+               libgnutls28-dev,
+               libgsm1-dev,
+               libharfbuzz-dev,
+               libiec61883-dev,
+               libavc1394-dev,
+               libjack-jackd2-dev,
+               libjxl-dev,
+               liblilv-dev,
+               liblzma-dev,
+               libmp3lame-dev,
+               libmysofa-dev,
+               libopenal-dev,
+               libopenjp2-7-dev,
+               libopenmpt-dev,
+               libopus-dev,
+               libpocketsphinx-dev,
+               libpulse-dev,
+               librabbitmq-dev,
+               librav1e-dev,
+               librist-dev,
+               librubberband-dev,
+               librsvg2-dev,
+               libsdl2-dev,
+               libshine-dev,
+               libsnappy-dev,
+               libsoxr-dev,
+               libspeex-dev,
+               libsrt-gnutls-dev,
+               libssh-dev,
+               libsvtav1enc-dev,
+               libtheora-dev,
+               libtwolame-dev,
                libva-dev,
+               libvdpau-dev,
+               libvidstab-dev,
+               libvorbis-dev,
+               libvpx-dev,
+               libvulkan-dev,
+               libwebp-dev,
+               libx264-dev,
+               libx265-dev,
+               libxcb-shape0-dev,
+               libxcb-shm0-dev,
+               libxcb-xfixes0-dev,
+               libxml2-dev,
+               libxv-dev,
+               libxvidcore-dev,
+               libzimg-dev,
+               libzmq3-dev,
+               libzvbi-dev,
+               ocl-icd-opencl-dev,
+               zlib1g-dev,
+               libudev-dev,
                librockchip-mpp-dev
 Standards-Version: 4.7.0
 Rules-Requires-Root: no
@@ -16,4 +93,14 @@ Package: ffmpeg9
 Architecture: any
 Depends: ${shlibs:Depends}, ${misc:Depends}
 Description: FFmpeg 9 with V4L2 request, mem2mem and Rockchip MPP codecs
- ffmpeg9 and ffprobe9, beside Debian's ffmpeg.
+ Debian's FFmpeg build at version 9, with our hardware codecs and fixes:
+ ffmpeg9, ffprobe9 and ffplay9, and their libraries in /usr/lib/ffmpeg9,
+ beside Debian's ffmpeg.
+
+Package: libffmpeg9-dev
+Section: libdevel
+Architecture: any
+Depends: ${misc:Depends}, ffmpeg9 (= ${binary:Version})
+Description: FFmpeg 9's headers and pkg-config files
+ For a program built on ffmpeg9's libraries, beside Debian's libav*-dev:
+ PKG_CONFIG_PATH=/usr/lib/ffmpeg9/lib/pkgconfig.

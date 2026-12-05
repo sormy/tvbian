@@ -80,9 +80,12 @@ FFmpeg's, and what no chip has measured yet.
 
 ## FFmpeg
 
-- [ ] A package: `patches/ffmpeg/` on 9.0.2 is built by hand today (`research/ffmpeg-v4l2m2m/`); an
-      `extras/` package built by `./build.sh` and deployed as a deb, MPP linked static for Rockchip,
-      the research build retired. Then the patches sent upstream.
+- [ ] `ffmpeg9` follows the newest 9.x release, its signature checked, before its hold is lifted;
+      held, it stays pinned.
+- [ ] The patches sent upstream, from `patches/ffmpeg9/`.
+- [ ] `rkmpp` scales 4:0:0 and 4:2:2 pictures right or refuses to: on the M2 Plus at 4K, a gray
+      H.264 asked for 540 lines times the decoder out each frame (rkvdec2 reset, FFmpeg exits 69), a
+      4:2:2 one comes out at 9.7 dB, and HEVC 10-bit HDR's scaled picture is never measured.
 - [ ] `*_v4l2m2m` decoders take a coded size the driver clamped: the H313's JPEG past 24 Mpixel
       fails every frame instead of refusing at open, and `mjpeg_v4l2m2m` then segfaults; the box is
       unharmed. `0032` refuses it for the encoders.

@@ -9,6 +9,10 @@ request hwaccel returned it as any other frame. Set
 FF_DECODE_ERROR_INVALID_BITSTREAM on it, as the mem2mem decoders do, so
 a player can tell a failing decoder from a decoded picture.
 ---
+ libavcodec/v4l2_request.c | 18 +++++++++++++++---
+ libavcodec/v4l2_request.h |  2 ++
+ 2 files changed, 17 insertions(+), 3 deletions(-)
+
 diff --git a/libavcodec/v4l2_request.c b/libavcodec/v4l2_request.c
 index 0e00de3..8b002f0 100644
 --- a/libavcodec/v4l2_request.c

@@ -9,10 +9,10 @@ Subject: [PATCH 2/9] libavcodec: v4l2m2m: depends on libdrm
  2 files changed, 2 insertions(+), 1 deletion(-)
 
 diff --git a/configure b/configure
-index 17596942749a..25f05fd2f2a6 100755
+index 16474df..569d47f 100755
 --- a/configure
 +++ b/configure
-@@ -4081,6 +4081,7 @@ sndio_indev_deps="sndio"
+@@ -3774,6 +3774,7 @@ sndio_indev_deps="sndio"
  sndio_outdev_deps="sndio"
  v4l2_indev_deps_any="linux_videodev2_h sys_videoio_h"
  v4l2_indev_suggest="libv4l2"
@@ -21,7 +21,7 @@ index 17596942749a..25f05fd2f2a6 100755
  v4l2_outdev_suggest="libv4l2"
  vfwcap_indev_deps="vfw32 vfwcap_defines"
 diff --git a/libavcodec/v4l2_buffers.c b/libavcodec/v4l2_buffers.c
-index 863877ce2bb8..b6b1c6b586e2 100644
+index 5a7a7c6..e45a44d 100644
 --- a/libavcodec/v4l2_buffers.c
 +++ b/libavcodec/v4l2_buffers.c
 @@ -21,7 +21,7 @@
@@ -33,4 +33,3 @@ index 863877ce2bb8..b6b1c6b586e2 100644
  #include <linux/videodev2.h>
  #include <sys/ioctl.h>
  #include <sys/mman.h>
-

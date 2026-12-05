@@ -215,7 +215,7 @@ below.
       are done; left: each line tied to its `docs/bring-up/` check ID, JSON out with `report` and
       `matrix` for a board's `board.md`, as `video.py` has.
 - [ ] **The test tools from the apt repo**: `regression.py` and `gpu.py` take `deqp` from the box's
-      apt alone, and `ffmpeg9` too unless a local build is asked for; today both ship them from
+      apt alone, and our `ffmpeg` too unless a local build is asked for; today both ship them from
       `build/out/debs/`, and with no `deqp` there the regression's step fails as a GPU fault
       (`exit 127`).
 - [ ] **What every box gets, in `tvb-base`**: `tvb-install`, `led-sleep`, `led-shutdown`, and

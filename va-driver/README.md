@@ -390,7 +390,7 @@ On the host, in the repo checkout:
 The driver lands in `build/out/va-driver/driver/`, beside the probe the tests use. `check` also
 makes the clips, in `build/out/va-driver/clips/`. libmpp is built at the commit `build.sh` pins.
 
-The host's test engine links FFmpeg 9.0.2, patched with `patches/ffmpeg/`'s `0039` so its H.264
+The host's test engine links FFmpeg 9.0.2, patched with `patches/ffmpeg9/`'s `0039` so its H.264
 decoder hands pictures out in decode order. The host build carries the Cedrus backend too, which
 there writes its controls to a file for the mapping test.
 

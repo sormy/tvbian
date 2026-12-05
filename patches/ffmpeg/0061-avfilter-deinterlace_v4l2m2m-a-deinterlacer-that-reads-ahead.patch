@@ -16,8 +16,8 @@ V4L2_BUF_FLAG_LAST, through an activate callback. Each field keeps its
 time: the first between the previous frame and its own, the second at
 its own.
 ---
-  libavfilter/vf_deinterlace_v4l2m2m.c | 202 ++++++++++++++++++++---------------
-  1 file changed, 115 insertions(+), 87 deletions(-)
+ libavfilter/vf_deinterlace_v4l2m2m.c | 202 +++++++++++++++------------
+ 1 file changed, 115 insertions(+), 87 deletions(-)
 
 diff --git a/libavfilter/vf_deinterlace_v4l2m2m.c b/libavfilter/vf_deinterlace_v4l2m2m.c
 index 07a9cb6..7367bf8 100644

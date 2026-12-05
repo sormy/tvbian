@@ -1,17 +1,10 @@
-# ffmpeg 9 with V4L2 mem2mem on the H96 Max M20
+# FFmpeg's V4L2 mem2mem on the H96 Max M20
 
-ffmpeg 9.0.2 with `patches/ffmpeg/` `0003`-`0007` drives every hardware decoder and both encoders on
-the S905L3 the way GStreamer does, with `patches/meson-codecs/` `0014` and `0015`; `0011` asks for a
-scaled CAPTURE, with `0017`; `0012` and `0013` carry a decode across a resolution change. Not
-shipped: a static build into `/opt/ffmpeg-9`, beside Debian's ffmpeg.
-
-## Build
-
-On the box, as root, about 26 minutes:
-
-```bash
-sh research/ffmpeg-v4l2m2m/build.sh
-```
+FFmpeg 9.0.2 with `patches/ffmpeg9/` `0003`-`0007` drives every hardware decoder and both encoders
+on the S905L3 the way GStreamer does, with `patches/meson-codecs/` `0014` and `0015`; `0011` asks
+for a scaled CAPTURE, with `0017`; `0012` and `0013` carry a decode across a resolution change. They
+began here as a static build by hand; they ship in `ffmpeg`, Debian's 7.1, and `ffmpeg9`, under the
+same names.
 
 ## Patches
 
@@ -28,8 +21,6 @@ sh research/ffmpeg-v4l2m2m/build.sh
 | `0011` | `-capture_max_height`: a COMPOSE request for a scaled CAPTURE      |
 | `0012` | a reinit no longer waits for the user to free its frames           |
 | `0013` | the frames before a resolution change are dequeued, not dropped    |
-
-`0008` makes `v4l2_m2m` depend on libdrm, so the build enables it.
 
 `0011` sizes the request from the visible picture the decoder reports as `CROP`, with
 `V4L2_SEL_FLAG_LE`, before the CAPTURE buffers and again after a source change.

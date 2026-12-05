@@ -10,9 +10,11 @@ never came AFBC. The device option "afbc" lists the bit depths ("8",
 offers one; refused, the driver's default as before. The formats are
 defined where the kernel's headers predate them.
 ---
- libavutil/hwcontext_v4l2request.c | 44 ++++++++++++++++++++++++++++++++++++++++++++
+ libavutil/hwcontext_v4l2request.c | 44 +++++++++++++++++++++++++++++++
  1 file changed, 44 insertions(+)
 
+diff --git a/libavutil/hwcontext_v4l2request.c b/libavutil/hwcontext_v4l2request.c
+index cdfbc31..c2cb3d9 100644
 --- a/libavutil/hwcontext_v4l2request.c
 +++ b/libavutil/hwcontext_v4l2request.c
 @@ -19,6 +19,7 @@

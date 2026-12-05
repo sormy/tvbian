@@ -12,7 +12,7 @@ nothing after the seek.
  1 file changed, 2 insertions(+)
 
 diff --git a/libavcodec/v4l2_m2m_dec.c b/libavcodec/v4l2_m2m_dec.c
-index 42d05c8..585ca73 100644
+index 6ac8dd2..0aeb185 100644
 --- a/libavcodec/v4l2_m2m_dec.c
 +++ b/libavcodec/v4l2_m2m_dec.c
 @@ -347,6 +347,8 @@ static void v4l2_decode_flush(AVCodecContext *avctx)
@@ -24,6 +24,3 @@ index 42d05c8..585ca73 100644
      output->done = 0;
      capture->done = 0;
  }
--- 
-2.55.0
-

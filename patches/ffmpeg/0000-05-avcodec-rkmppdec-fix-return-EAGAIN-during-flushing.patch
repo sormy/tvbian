@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Zhao Zhili <zhilizhao@tencent.com>
+Date: Sat, 13 Sep 2025 13:31:17 +0800
+Subject: [PATCH] avcodec/rkmppdec: fix return EAGAIN during flushing
+
+(cherry picked from commit 9e3c07f2dfaaf55690a83b173778487ce5c9a484; applied as is)
+---
+ libavcodec/rkmppdec.c | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/libavcodec/rkmppdec.c b/libavcodec/rkmppdec.c
+index 80f151d..ced4230 100644
+--- a/libavcodec/rkmppdec.c
++++ b/libavcodec/rkmppdec.c
+@@ -519,11 +519,15 @@ static int rkmpp_receive_frame(AVCodecContext *avctx, AVFrame *frame)
+         }
+ 
+         // make sure we keep decoder full
+-        if (freeslots > 1)
++        if (freeslots > 1 && !decoder->eos_reached)
+             return AVERROR(EAGAIN);
+     }
+ 
+-    return rkmpp_retrieve_frame(avctx, frame);
++    do {
++        ret = rkmpp_retrieve_frame(avctx, frame);
++    } while (decoder->eos_reached && ret == AVERROR(EAGAIN));
++
++    return ret;
+ }
+ 
+ static av_cold void rkmpp_flush(AVCodecContext *avctx)

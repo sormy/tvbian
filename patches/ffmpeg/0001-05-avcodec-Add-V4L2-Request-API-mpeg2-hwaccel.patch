@@ -20,10 +20,12 @@ Signed-off-by: Jonas Karlman <jonas@kwiboo.se>
  5 files changed, 197 insertions(+), 2 deletions(-)
  create mode 100644 libavcodec/v4l2_request_mpeg2.c
 
+diff --git a/configure b/configure
+index 87dd9e2..b10ad21 100755
 --- a/configure
 +++ b/configure
-@@ -364,7 +364,7 @@ External library support:
-   --disable-nvenc          disable Nvidia video encoding code [autodetect]
+@@ -359,7 +359,7 @@ External library support:
+   --enable-omx-rpi         enable OpenMAX IL code for Raspberry Pi [no]
    --enable-rkmpp           enable Rockchip Media Process Platform code [no]
    --disable-v4l2-m2m       disable V4L2 mem2mem code [autodetect]
 -  --enable-v4l2-request    enable V4L2 Request API code [no]
@@ -31,7 +33,7 @@ Signed-off-by: Jonas Karlman <jonas@kwiboo.se>
    --disable-vaapi          disable Video Acceleration API (mainly Unix/Intel) code [autodetect]
    --disable-vdpau          disable Nvidia Video Decode and Presentation API for Unix code [autodetect]
    --disable-videotoolbox   disable VideoToolbox code [autodetect]
-@@ -2182,6 +2182,7 @@ HWACCEL_AUTODETECT_LIBRARY_LIST="
+@@ -2008,6 +2008,7 @@ HWACCEL_AUTODETECT_LIBRARY_LIST="
      videotoolbox
      vulkan
      v4l2_m2m
@@ -39,15 +41,15 @@ Signed-off-by: Jonas Karlman <jonas@kwiboo.se>
  "
  
  # catchall list of things that require external libs to link
-@@ -2202,7 +2203,6 @@ HWACCEL_LIBRARY_LIST="
-     libvpl
+@@ -2029,7 +2030,6 @@ HWACCEL_LIBRARY_LIST="
      mmal
+     omx
      opencl
 -    v4l2_request
  "
  
  DOCUMENT_LIST="
-@@ -3493,6 +3493,8 @@ mpeg2_dxva2_hwaccel_deps="dxva2"
+@@ -3237,6 +3237,8 @@ mpeg2_dxva2_hwaccel_deps="dxva2"
  mpeg2_dxva2_hwaccel_select="mpeg2video_decoder"
  mpeg2_nvdec_hwaccel_deps="nvdec"
  mpeg2_nvdec_hwaccel_select="mpeg2video_decoder"
@@ -56,7 +58,7 @@ Signed-off-by: Jonas Karlman <jonas@kwiboo.se>
  mpeg2_vaapi_hwaccel_deps="vaapi"
  mpeg2_vaapi_hwaccel_select="mpeg2video_decoder"
  mpeg2_vdpau_hwaccel_deps="vdpau"
-@@ -7657,6 +7659,7 @@ if enabled v4l2_m2m; then
+@@ -7230,6 +7232,7 @@ if enabled v4l2_m2m; then
  fi
  
  if enabled v4l2_request; then
@@ -64,9 +66,11 @@ Signed-off-by: Jonas Karlman <jonas@kwiboo.se>
      check_cc v4l2_m2m_hold_capture_buf linux/videodev2.h "int i = V4L2_BUF_FLAG_M2M_HOLD_CAPTURE_BUF"
      check_func_headers "linux/media.h linux/videodev2.h" v4l2_timeval_to_ns
      check_pkg_config libudev libudev libudev.h udev_new
+diff --git a/libavcodec/Makefile b/libavcodec/Makefile
+index 10e9282..948f87d 100644
 --- a/libavcodec/Makefile
 +++ b/libavcodec/Makefile
-@@ -1084,6 +1084,7 @@ OBJS-$(CONFIG_MPEG2_DXVA2_HWACCEL)
+@@ -1041,6 +1041,7 @@ OBJS-$(CONFIG_MPEG2_DXVA2_HWACCEL)        += dxva2_mpeg2.o
  OBJS-$(CONFIG_MPEG2_D3D12VA_HWACCEL)      += dxva2_mpeg2.o d3d12va_mpeg2.o
  OBJS-$(CONFIG_MPEG2_NVDEC_HWACCEL)        += nvdec_mpeg12.o
  OBJS-$(CONFIG_MPEG2_QSV_HWACCEL)          += qsvdec.o
@@ -74,9 +78,11 @@ Signed-off-by: Jonas Karlman <jonas@kwiboo.se>
  OBJS-$(CONFIG_MPEG2_VAAPI_HWACCEL)        += vaapi_mpeg2.o
  OBJS-$(CONFIG_MPEG2_VDPAU_HWACCEL)        += vdpau_mpeg12.o
  OBJS-$(CONFIG_MPEG2_VIDEOTOOLBOX_HWACCEL) += videotoolbox.o
+diff --git a/libavcodec/hwaccels.h b/libavcodec/hwaccels.h
+index 5171e4c..0cba7c7 100644
 --- a/libavcodec/hwaccels.h
 +++ b/libavcodec/hwaccels.h
-@@ -61,6 +61,7 @@ extern const struct FFHWAccel ff_mpeg2_d
+@@ -57,6 +57,7 @@ extern const struct FFHWAccel ff_mpeg2_d3d11va2_hwaccel;
  extern const struct FFHWAccel ff_mpeg2_d3d12va_hwaccel;
  extern const struct FFHWAccel ff_mpeg2_dxva2_hwaccel;
  extern const struct FFHWAccel ff_mpeg2_nvdec_hwaccel;
@@ -84,28 +90,33 @@ Signed-off-by: Jonas Karlman <jonas@kwiboo.se>
  extern const struct FFHWAccel ff_mpeg2_vaapi_hwaccel;
  extern const struct FFHWAccel ff_mpeg2_vdpau_hwaccel;
  extern const struct FFHWAccel ff_mpeg2_videotoolbox_hwaccel;
+diff --git a/libavcodec/mpeg12dec.c b/libavcodec/mpeg12dec.c
+index 4f78461..af8ffa5 100644
 --- a/libavcodec/mpeg12dec.c
 +++ b/libavcodec/mpeg12dec.c
-@@ -821,6 +821,9 @@ static const enum AVPixelFormat mpeg2_hw
+@@ -839,6 +839,9 @@ static const enum AVPixelFormat mpeg2_hwaccel_pixfmt_list_420[] = {
+ #endif
  #if CONFIG_MPEG2_VIDEOTOOLBOX_HWACCEL
      AV_PIX_FMT_VIDEOTOOLBOX,
- #endif
++#endif
 +#if CONFIG_MPEG2_V4L2REQUEST_HWACCEL
 +    AV_PIX_FMT_DRM_PRIME,
-+#endif
+ #endif
      AV_PIX_FMT_YUV420P,
      AV_PIX_FMT_NONE
- };
-@@ -2728,6 +2731,9 @@ const FFCodec ff_mpeg2video_decoder = {
+@@ -2681,6 +2684,9 @@ const FFCodec ff_mpeg2video_decoder = {
+ #endif
  #if CONFIG_MPEG2_VIDEOTOOLBOX_HWACCEL
                          HWACCEL_VIDEOTOOLBOX(mpeg2),
- #endif
++#endif
 +#if CONFIG_MPEG2_V4L2REQUEST_HWACCEL
 +                        HWACCEL_V4L2REQUEST(mpeg2),
-+#endif
+ #endif
                          NULL
                      },
- };
+diff --git a/libavcodec/v4l2_request_mpeg2.c b/libavcodec/v4l2_request_mpeg2.c
+new file mode 100644
+index 0000000..5d89b71
 --- /dev/null
 +++ b/libavcodec/v4l2_request_mpeg2.c
 @@ -0,0 +1,184 @@

@@ -21,11 +21,23 @@ the held frame leaves when the decoder has no more, and a flush drops
 it. The V4L2 request hwaccels
 set it.
 ---
+ libavcodec/decode.c             | 55 ++++++++++++++++++++++++++++++++-
+ libavcodec/hwaccel_internal.h   |  6 ++++
+ libavcodec/v4l2_request_av1.c   |  2 +-
+ libavcodec/v4l2_request_h264.c  |  2 +-
+ libavcodec/v4l2_request_hevc.c  |  2 +-
+ libavcodec/v4l2_request_mpeg2.c |  4 +--
+ libavcodec/v4l2_request_mpeg4.c |  4 +--
+ libavcodec/v4l2_request_vc1.c   |  4 +--
+ libavcodec/v4l2_request_vp8.c   |  2 +-
+ libavcodec/v4l2_request_vp9.c   |  2 +-
+ 10 files changed, 71 insertions(+), 12 deletions(-)
+
 diff --git a/libavcodec/decode.c b/libavcodec/decode.c
-index 29ded4c..2588709 100644
+index 4dfee28..15f261f 100644
 --- a/libavcodec/decode.c
 +++ b/libavcodec/decode.c
-@@ -85,6 +85,13 @@ typedef struct DecodeContext {
+@@ -81,6 +81,13 @@ typedef struct DecodeContext {
       */
      int draining_started;
  
@@ -39,7 +51,7 @@ index 29ded4c..2588709 100644
      int64_t pts_correction_num_faulty_pts; /// Number of incorrect PTS values so far
      int64_t pts_correction_num_faulty_dts; /// Number of incorrect DTS values so far
      int64_t pts_correction_last_pts;       /// PTS of the last frame
-@@ -658,6 +665,44 @@ int ff_decode_receive_frame_internal(AVCodecContext *avctx, AVFrame *frame)
+@@ -657,6 +664,44 @@ int ff_decode_receive_frame_internal(AVCodecContext *avctx, AVFrame *frame)
      return ret;
  }
  
@@ -81,10 +93,10 @@ index 29ded4c..2588709 100644
 +    return ret;
 +}
 +
- static int decode_receive_frame_internal(AVCodecContext *avctx, AVFrame *frame,
-                                          unsigned flags)
+ static int decode_receive_frame_internal(AVCodecContext *avctx, AVFrame *frame)
  {
-@@ -670,6 +715,9 @@ static int decode_receive_frame_internal(AVCodecContext *avctx, AVFrame *frame,
+     AVCodecInternal *avci = avctx->internal;
+@@ -668,6 +713,9 @@ static int decode_receive_frame_internal(AVCodecContext *avctx, AVFrame *frame)
      else
          ret = ff_decode_receive_frame_internal(avctx, frame);
  
@@ -94,7 +106,7 @@ index 29ded4c..2588709 100644
      /* preserve ret */
      ok = detect_colorspace(avctx, frame);
      if (ok < 0) {
-@@ -2388,6 +2436,9 @@ av_cold void ff_decode_flush_buffers(AVCodecContext *avctx)
+@@ -2337,6 +2385,9 @@ void ff_decode_flush_buffers(AVCodecContext *avctx)
  
      dc->nb_draining_errors = 0;
      dc->draining_started   = 0;
@@ -103,10 +115,10 @@ index 29ded4c..2588709 100644
 +        av_frame_unref(dc->delayed);
  }
  
- av_cold AVCodecInternal *ff_decode_internal_alloc(void)
-@@ -2413,10 +2464,12 @@ av_cold void ff_decode_internal_sync(AVCodecContext *dst, const AVCodecContext *
+ AVCodecInternal *ff_decode_internal_alloc(void)
+@@ -2358,10 +2409,12 @@ void ff_decode_internal_sync(AVCodecContext *dst, const AVCodecContext *src)
  
- av_cold void ff_decode_internal_uninit(AVCodecContext *avctx)
+ void ff_decode_internal_uninit(AVCodecContext *avctx)
  {
 -#if CONFIG_LIBLCEVC_DEC
      AVCodecInternal *avci = avctx->internal;
@@ -115,11 +127,11 @@ index 29ded4c..2588709 100644
 +    av_frame_free(&dc->delayed);
 +    av_frame_free(&dc->delayed_swap);
 +#if CONFIG_LIBLCEVC_DEC
-     av_refstruct_unref(&dc->lcevc.ctx);
+     ff_refstruct_unref(&dc->lcevc.ctx);
  #endif
  }
 diff --git a/libavcodec/hwaccel_internal.h b/libavcodec/hwaccel_internal.h
-index 7224406..7c86e7e 100644
+index b0cc22b..1642e05 100644
 --- a/libavcodec/hwaccel_internal.h
 +++ b/libavcodec/hwaccel_internal.h
 @@ -30,6 +30,12 @@

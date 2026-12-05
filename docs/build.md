@@ -57,6 +57,10 @@ do the tools they need: `./build.sh tool <name>` builds one from `tools/<name>/`
 ./build.sh test                         # host: tests/ and src/tvb-build's, in the build container
 ```
 
+A recipe's build installs every deb in `build/out/debs/` over Debian's, its build dependencies'
+included: a recipe removed or moved to another suite has its debs deleted from there with it, or the
+next build links them, and its packages depend on what Debian does not ship.
+
 `src/rkhdrvivid` tests against the 3518D's stock `libhdr_params_parser.so`, kept in
 `build/vendor-blobs/rk3528-hdr/`. Its package build leaves the tests where `TVB_BUILD_STAGE` says,
 and `make check` runs them on a box:

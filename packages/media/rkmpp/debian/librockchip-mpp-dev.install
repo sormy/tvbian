@@ -1,3 +1,5 @@
 usr/include/rockchip
 usr/lib/*/librockchip_mpp.a
 usr/lib/*/pkgconfig/rockchip_mpp.pc
+osal/inc/mpp_soc.h usr/include/rockchip
+osal/inc/mpp_dev_defs.h usr/include/rockchip
