@@ -45,7 +45,6 @@ do the tools they need: `./build.sh tool <name>` builds one from `tools/<name>/`
 ./build.sh board h96max-m20             # host: tvb-h96max-m20, after the U-Boot it ships
 ./build.sh kernel kernel/meson64-next.conf   # host: the same on the next series, opt-in
 ./build.sh kernel kernel/rk35xx-next2.conf   # host: mainline beside the vendor kernels, opt-in
-./build.sh firmware swt6621s            # host: tvb-firmware-swt6621s, from firmware/swt6621s/
 ./build.sh va-driver                    # host: tvb-va-driver, every backend in one driver
 ./build.sh va-driver check              # host: the driver, then its tests on the host
 ./build.sh session desktop              # host: tvb-desktop, from session/desktop/
@@ -92,15 +91,15 @@ kernel's own `modules.dep` drops a driver whose package ran `depmod` before it.
 ./build.sh publish                            # host: gh, a clean and pushed tree
 ```
 
-The plan looks up each group's `X-Tvb-Inputs`, from `release/inputs.sh`, in the published
-`Packages`: a match is fetched, anything else builds at the next revision, `6.18.57-1` then `-2`, or
-`1` then `2`. Plan and notes land in `build/out/release/`. `release` is `plan` then `assemble`;
-`assemble` builds what the plan calls new, skipping a kernel whose debs are already in
-`build/out/debs/`, then the guard, the images and the repo.
+The plan looks up each group's `X-Tvb-Inputs`, from `release/inputs.sh` or a recipe's from
+`tvb-build`, in the published `Packages`: a match is fetched, anything else builds at the next
+revision, `6.18.57-1` then `-2`, or `1` then `2`. Plan and notes land in `build/out/release/`.
+`release` is `plan` then `assemble`; `assemble` builds what the plan calls new, skipping a kernel
+whose debs are already in `build/out/debs/`, then the guard, the images and the repo.
 
 A group's conf can hold it out of releases: `HELD="<reason>"` in a session's `session.conf` or
-`va-driver/va-driver.conf` keeps it out, the reason in the plan. Local builds are unaffected; remove
-the line to release it.
+`va-driver/va-driver.conf`, or `Held: <reason>` in a recipe, keeps it out, the reason in the plan.
+Local builds are unaffected; remove the line to release it.
 
 A path that moves between packages needs `Replaces` and `Breaks` on its new owner, versioned below
 the old owner's first release without it; `release/guard.sh` fails the release otherwise, checking
@@ -131,12 +130,12 @@ a Mac's alike; `verify.py` also runs alone, on the host.
 `.github/workflows/release.yml` splits the same steps into jobs, on `ubuntu-24.04-arm`: native
 arm64, GitHub's hosted runners, free for a public repo.
 
-| Job     | Count        | Does                                                                      |
-| ------- | ------------ | ------------------------------------------------------------------------- |
-| plan    | 1            | each group's version, `new` or `published`, as an artifact                |
-| kernel  | one a kernel | that kernel's debs, unless already published; as artifacts                |
-| test    | 1            | `tests/`, on the runner; the release waits on it                          |
-| release | 1            | firmware, boards, base, keyring, VA drivers, guard, images, repo; publish |
+| Job     | Count        | Does                                                               |
+| ------- | ------------ | ------------------------------------------------------------------ |
+| plan    | 1            | each group's version, `new` or `published`, as an artifact         |
+| kernel  | one a kernel | that kernel's debs, unless already published; as artifacts         |
+| test    | 1            | `tests/`, on the runner; the release waits on it                   |
+| release | 1            | boards, sessions, VA driver, recipes, guard, images, repo; publish |
 
 | Trigger                   | Builds                | Publishes |
 | ------------------------- | --------------------- | --------- |
@@ -234,7 +233,7 @@ The rest, a user, the timezone, the locale and Wi-Fi, is `docs/first-login.md`.
 ### Firmware
 
 The vendor's, from the board's stock image, unless a newer build or one that runs on our driver
-replaces it: each file's origin and version is in its package's `README.md`. No Debian firmware
+replaces it: each file's origin and version is in `firmware/<chip>/README.md`. No Debian firmware
 package is a dependency: `firmware-mediatek` is 46 MB for one file, `firmware-misc-nonfree` 13 MB
 for two, both older than or identical to the stock builds.
 
@@ -242,7 +241,7 @@ for two, both older than or identical to the stock builds.
 | ----------------- | -------------------------- | ----------------------- |
 | Seekwave SWT6621S | 3518, 3518D stock          | `tvb-firmware-swt6621s` |
 | MT7668            | M20 stock                  | `tvb-firmware-mt7668`   |
-| AIC8800D80        | armbian/firmware           | `tvb-firmware-aic8800`  |
+| AIC8800D80        | radxa-pkg/aic8800          | `tvb-firmware-aic8800`  |
 | meson vdec, venc  | M20 stock; WAVE420L, newer | `tvb-firmware-amlogic`  |
 
 The meson H.264 file is the factory's newer GXL build and shadows Debian's on any Amlogic box. Three

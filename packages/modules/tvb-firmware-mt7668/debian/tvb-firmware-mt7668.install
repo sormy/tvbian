@@ -1,0 +1,4 @@
+mt7668_patch_e2_hdr.bin usr/lib/firmware/updates/mediatek/
+WIFI_RAM_CODE_MT7668.bin usr/lib/firmware/updates/mediatek/
+WIFI_RAM_CODE2_SDIO_MT7668.bin usr/lib/firmware/updates/mediatek/
+EEPROM_MT7668.bin usr/lib/firmware/updates/mediatek/

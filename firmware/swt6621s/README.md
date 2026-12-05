@@ -1,8 +1,8 @@
 # Seekwave SWT6621S firmware
 
-Shared by every board carrying this radio. `package.list` here builds `tvb-firmware-swt6621s` with
-both NV variants, and each board's package links `SWT6621S_NV_SDIO.<compatible>.bin`, the name the
-driver asks for first, to its antenna's.
+Shared by every board carrying this radio. `packages/modules/tvb-firmware-swt6621s` builds
+`tvb-firmware-swt6621s` from this folder with both NV variants, and each board's package links
+`SWT6621S_NV_SDIO.<compatible>.bin`, the name the driver asks for first, to its antenna's.
 
 | File                                  | Origin                                                 |
 | ------------------------------------- | ------------------------------------------------------ |

@@ -1,0 +1,4 @@
+# the Meson video engines' microcode, shared by every Amlogic board
+Source: firmware/amlogic
+Mode: files
+Kind: own

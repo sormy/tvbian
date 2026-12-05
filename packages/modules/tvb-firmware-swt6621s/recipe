@@ -1,0 +1,4 @@
+# Seekwave SWT6621S's firmware, shared by every board carrying it
+Source: firmware/swt6621s
+Mode: files
+Kind: own

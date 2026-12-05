@@ -13,7 +13,7 @@ Subject folders at the root, the pipeline's steps beside them; one mechanism per
 | `base/`             | `tvb-base`'s files: what every box gets                               |
 | `boards/<board>/`   | `board.conf`, trees, loaders, and the `package.list` installing files |
 | `boards/common/`    | mechanism some boards share, each picking it in its `package.list`    |
-| `firmware/<chip>/`  | a chip's blobs, its driver's options, and its `package.list`          |
+| `firmware/<chip>/`  | a chip's blobs and its driver's options                               |
 | `modules/`          | out-of-tree driver pins, and the step packaging them                  |
 | `patches/<target>/` | every deviation from an upstream, its README saying what upstream has |
 | `tools/<tool>/`     | host tools; `tools/board/` for the board generators                   |
@@ -22,8 +22,8 @@ A board is a folder with a `board.conf`: no loop lists `boards/` by name.
 
 **A package's install files list its paths**, over a tree laid out at install paths: Debian's
 `debian/<package>.install`, renames by `dh-exec`, and `.links`, one flat file each, modes from git.
-They replace `package.list` as each package moves to its recipe, `tvb-base` first. Decided
-2026-12-05; `package.list` was kept for the same reasons on 2026-10-23.
+They replace `package.list` as each package moves to its recipe, `tvb-base` and the firmware first.
+Decided 2026-12-05; `package.list` was kept for the same reasons on 2026-10-23.
 
 **On the box: vanilla Debian plus packages.** A default goes under `/usr/lib` where the program
 reads it, an `/etc` conffile only where it does not, and never into a file another package owns.

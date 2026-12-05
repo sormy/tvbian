@@ -1,0 +1,15 @@
+aic_powerlimit_8800d80.txt usr/lib/firmware/aic8800_fw/SDIO/aic8800D80/
+aic_userconfig_8800d80.txt usr/lib/firmware/aic8800_fw/SDIO/aic8800D80/
+fmacfw_8800d80_h_u02_ipc.bin usr/lib/firmware/aic8800_fw/SDIO/aic8800D80/
+fmacfw_8800d80_h_u02.bin usr/lib/firmware/aic8800_fw/SDIO/aic8800D80/
+fmacfw_8800d80_u02_ipc.bin usr/lib/firmware/aic8800_fw/SDIO/aic8800D80/
+fmacfw_8800d80_u02.bin usr/lib/firmware/aic8800_fw/SDIO/aic8800D80/
+fmacfwbt_8800d80_h_u02.bin usr/lib/firmware/aic8800_fw/SDIO/aic8800D80/
+fmacfwbt_8800d80_u02.bin usr/lib/firmware/aic8800_fw/SDIO/aic8800D80/
+fw_adid_8800d80_u02.bin usr/lib/firmware/aic8800_fw/SDIO/aic8800D80/
+fw_patch_8800d80_u02_ext0.bin usr/lib/firmware/aic8800_fw/SDIO/aic8800D80/
+fw_patch_8800d80_u02.bin usr/lib/firmware/aic8800_fw/SDIO/aic8800D80/
+fw_patch_8800d80_u04.bin usr/lib/firmware/aic8800_fw/SDIO/aic8800D80/
+fw_patch_table_8800d80_u02.bin usr/lib/firmware/aic8800_fw/SDIO/aic8800D80/
+fw_patch_table_8800d80_u04.bin usr/lib/firmware/aic8800_fw/SDIO/aic8800D80/
+lmacfw_rf_8800d80_u02.bin usr/lib/firmware/aic8800_fw/SDIO/aic8800D80/

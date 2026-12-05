@@ -1,0 +1,8 @@
+#!/usr/bin/dh-exec
+SWT6621S_DRAM_SDIO.bin => usr/lib/firmware/updates/SWT6621S_DRAM_SDIO.bin
+SWT6621S_IRAM_SDIO.bin => usr/lib/firmware/updates/SWT6621S_IRAM_SDIO.bin
+SWT6621S_SEEKWAVE_R00001.bin => usr/lib/firmware/updates/SWT6621S_SEEKWAVE_R00001.bin
+sv6160lite.nvbin => usr/lib/firmware/updates/sv6160lite.nvbin
+SWT6621S_NV_SDIO_STANDALONE_FDD.bin => usr/lib/firmware/updates/swt6621s/SWT6621S_NV_SDIO_STANDALONE_FDD.bin
+SWT6621S_NV_SDIO_SHARED_TDD.bin => usr/lib/firmware/updates/swt6621s/SWT6621S_NV_SDIO_SHARED_TDD.bin
+skwbt-options.conf => usr/lib/modprobe.d/tvb-skwbt.conf

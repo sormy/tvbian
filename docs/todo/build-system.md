@@ -49,8 +49,9 @@ packages/{group}/{name}/
 
 - A program is ours (`src/`, changed by commit) or upstream's (patched), never both.
 - One patch serves every recipe on its upstream.
-- Groups are for people; the tool ignores them: `kernel`, `boot`, `board`, `wireless`, `media`
-  (players, FFmpeg, the libraries and codecs under them), `display`, `desktop`, `base`, `misc`.
+- Groups are for people; the tool ignores them: `kernel` (the kernels), `modules` (out-of-tree
+  drivers and every firmware), `boot`, `board`, `media` (userspace: players, FFmpeg, the libraries
+  and codecs under them), `display`, `desktop`, `base`, `misc`.
 
 ### `src/{name}`
 
@@ -228,7 +229,7 @@ Each checked by a payload diff against today's build; its scripts go with it.
    `packages/desktop/qtwpewebkit` next, held: a CMake version, and `Build-Depends` from our built
    debs before Debian's. `packages/desktop/librice`, held: `Mode: git`, its commit in the key.
 
-1. Files: firmware, `base`, keyring, session.
+1. Files: ✅ firmware, `base` and keyring; session.
 2. U-Boot, then boards.
 3. Debian's sources, `libliftoff` first: `Mode: debian`, `Kind: shadow`, a series; held. Then
    `wlroots` and `labwc`: recipes in their `Build-Depends` order. Then `gstreamer`, and `mesa`: its
@@ -240,5 +241,5 @@ Each checked by a payload diff against today's build; its scripts go with it.
    carries them. Then `deqp`, on VK-GL-CTS's tag, and `whitesur`, the last extra; `extras/` and its
    steps removed.
 
-5. Modules, then kernels.
+5. Modules, then kernels: each module's recipe in `packages/modules/`, beside its chip's firmware.
 6. Release: snapshot, carry, no step down, rehearsal, publish.

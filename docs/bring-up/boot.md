@@ -18,11 +18,11 @@ From loaders to an installed system, and how a running box is changed without lo
    - `package.list`: mode, repo file, install path, at Debian's paths; `link <target> <dest>` makes
      a symlink.
    - **Firmware is per chip, the SoC's blocks counted**: `tvb-firmware-<chip>` from
-     `firmware/<chip>/`, the vendor's from the stock image, assumed the same on every board. A file
-     keeps its stock name, mapped by `package.list` to what the driver asks for; settings variants
-     (Seekwave's RF NV by antenna) ship in the chip package, the board picking one with a `link`.
-     Firmware only one board needs goes in its own package, at `/usr/lib/tvb/firmware`, searched
-     first.
+     `firmware/<chip>/`, by its recipe in `packages/`, the vendor's from the stock image, assumed
+     the same on every board. A file keeps its stock name, mapped by its recipe's `.install` file to
+     what the driver asks for; settings variants (Seekwave's RF NV by antenna) ship in the chip
+     package, the board picking one with a `link`. Firmware only one board needs goes in its own
+     package, at `/usr/lib/tvb/firmware`, searched first.
 2. **The loaders**, by family:
 
    | Family    | Factory, kept           | Ours                                           |

@@ -1,0 +1,13 @@
+Source: tvb-firmware-mt7668
+Section: non-free-firmware/kernel
+Priority: optional
+Maintainer: TVBian <archive@tvbian.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: tvb-firmware-mt7668
+Architecture: all
+Depends: ${misc:Depends}
+Description: MediaTek MT7668 firmware for TVBian
+ The chip's code and settings every board carrying it loads alike.

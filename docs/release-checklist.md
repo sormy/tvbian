@@ -19,6 +19,8 @@ A package in `packages/<group>/<name>/`, built by `src/tvb-build`: our own code 
 
 - [ ] `recipe` names `Source`, `Mode` and `Kind`; `Held:` with the reason keeps it out of releases.
 - [ ] An `own` package brings its `debian/`; the others have none, Debian's source brings it.
+- [ ] A `Source` in the repo outside `packages/` and `src/` is in both `paths` lists of
+      `.github/workflows/release.yml`: missing there, a change to it alone starts no run.
 - [ ] Every patch is in `series`, one path under `patches/` a line. The version moves when the
       recipe's folder, its source or a listed patch does.
 - [ ] A package it builds with that another recipe makes is in its `Build-Depends`: that orders the

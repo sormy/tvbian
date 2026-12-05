@@ -1,7 +1,7 @@
 # MediaTek MT7668 firmware
 
-`package.list` here builds `tvb-firmware-mt7668`, for mt76 and `btmtksdio`, under
-`/usr/lib/firmware/updates/mediatek/`.
+`packages/modules/tvb-firmware-mt7668` builds `tvb-firmware-mt7668` from this folder, for mt76 and
+`btmtksdio`, under `/usr/lib/firmware/updates/mediatek/`.
 
 | File                             | Origin    | Version                   |
 | -------------------------------- | --------- | ------------------------- |

@@ -1,0 +1,4 @@
+# MediaTek MT7668's firmware, shared by every board carrying it
+Source: firmware/mt7668
+Mode: files
+Kind: own

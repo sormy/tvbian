@@ -1,0 +1,13 @@
+Source: tvb-firmware-swt6621s
+Section: non-free-firmware/kernel
+Priority: optional
+Maintainer: TVBian <archive@tvbian.com>
+Build-Depends: debhelper-compat (= 13), dh-exec
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: tvb-firmware-swt6621s
+Architecture: all
+Depends: ${misc:Depends}
+Description: Seekwave SWT6621S firmware for TVBian
+ The chip's code and settings every board carrying it loads alike.

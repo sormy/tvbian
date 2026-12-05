@@ -1,8 +1,9 @@
 # Amlogic video codec firmware
 
-`package.list` here builds `tvb-firmware-amlogic`. `vdec/` and `venc/` install under
-`/usr/lib/firmware/updates/meson/`, ahead of Debian's; `gxlx2/` holds GXLX2's builds of names Debian
-builds for other chips, which only a GXLX2 board links into `/usr/lib/tvb/firmware`.
+`packages/modules/tvb-firmware-amlogic` builds `tvb-firmware-amlogic` from this folder. `vdec/` and
+`venc/` install under `/usr/lib/firmware/updates/meson/`, ahead of Debian's; `gxlx2/` holds GXLX2's
+builds of names Debian builds for other chips, which only a GXLX2 board links into
+`/usr/lib/tvb/firmware`.
 
 M20 stock means the entry of that name in the M20's factory `video_ucode.bin`, version
 `v0.2.287de0d` of 2021-01-27, in `stock/h96max-m20/firmware/video/`: per blob a 512-byte `EDOC`

@@ -1,9 +1,9 @@
 # AIC8800D80 firmware
 
-`package.list` here builds `tvb-firmware-aic8800`: radxa-pkg/aic8800's D80 set at `fce8802`, U02 to
-U04 and the H variant (radxa ships no U01 set), under
-`/usr/lib/firmware/aic8800_fw/SDIO/aic8800D80/`, where its driver, `modules/aic8800.conf`, reads
-them by these names. They are the names the R69's stock image uses.
+`packages/modules/tvb-firmware-aic8800` builds `tvb-firmware-aic8800` from this folder:
+radxa-pkg/aic8800's D80 set at `fce8802`, U02 to U04 and the H variant (radxa ships no U01 set),
+under `/usr/lib/firmware/aic8800_fw/SDIO/aic8800D80/`, where its driver, `modules/aic8800.conf`,
+reads them by these names. They are the names the R69's stock image uses.
 
 | Files                                 | Origin                                 | Version                    |
 | ------------------------------------- | -------------------------------------- | -------------------------- |

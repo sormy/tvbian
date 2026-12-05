@@ -82,10 +82,6 @@ for c in boards/*/board.conf; do
   [ -n "$k" ] && [ -f "kernel/$k.conf" ] || continue
   plan board "$b" "tvb-$b" "$(bash release/inputs.sh board "$b")"
 done
-for c in firmware/*/firmware.conf; do
-  d=$(basename "$(dirname "$c")")
-  plan firmware "$d" "tvb-firmware-$(sed -n 's/^FIRMWARE_CHIP=//p' "$c")" "$(bash release/inputs.sh firmware "$d")"
-done
 # held: a group its conf's HELD keeps out of releases, with the reason
 held() { (. "$1"; echo "${HELD:-}"); }
 reason=$(held va-driver/va-driver.conf)

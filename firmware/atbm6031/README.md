@@ -1,6 +1,7 @@
 # AltoBeam ATBM6031 firmware
 
-`package.list` here builds `tvb-firmware-atbm6031`, for `atbm6031`, at the name its build asks for.
+`packages/modules/tvb-firmware-atbm6031` builds `tvb-firmware-atbm6031` from this folder, for
+`atbm6031`, at the name its build asks for.
 
 | File                  | Origin                                                  | Version                   |
 | --------------------- | ------------------------------------------------------- | ------------------------- |

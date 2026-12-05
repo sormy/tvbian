@@ -11,8 +11,9 @@ goes on in `research/`.
 ## Do
 
 1. A driver, best first: in-tree, the chip vendor's, another board's vendor SDK. None is research.
-2. Its firmware from the stock image, as `tvb-firmware-<chip>` from `firmware/<chip>/`; a newer or
-   working build wins, the package's `README.md` saying which.
+2. Its firmware from the stock image, as `tvb-firmware-<chip>` from `firmware/<chip>/`, built by its
+   recipe `packages/modules/tvb-firmware-<chip>`; a newer or working build wins, the package's
+   `README.md` saying which.
 3. Iterate against `network.md`'s Wi-Fi and Bluetooth lines on both kernels.
 4. **A fault that needs hours to show** gets a forcing scenario first, the README's procedure for an
    intermittent fault, then its own `research/<chip>-<fault>/`. Its workaround ships as a switch,
