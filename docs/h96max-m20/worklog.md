@@ -1850,3 +1850,16 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   cases, nothing worse, every verdict the same. VP9 8192² went unrecorded in the run and was
   `memory` in `ffmpeg9`'s (1152 MB needed, 1649 free); alone, `broken` through both. The box reset
   three times during the run (boots at 01:04, 01:07 and 01:12 UTC), the `video` step's known resets.
+
+## 2026-12-05 — the `gst-plugins-good` shadow, dropped
+
+- `packages/media/gst-plugins-good`, held: Debian's 1.26.2 with `0001`, in place of the on-box
+  rebuild and the parked extra. It builds; `0001` applies without fuzz.
+- On 7.3.7, the conformance clip `SA20021` (VC-1 Advanced, 704x480, 60 pictures) remuxed to
+  Matroska: Debian's plugin fails at preroll; the shadow's negotiates `video/x-wmv` and an `NM12`
+  CAPTURE and decodes no frame, to `fakesink` or through `videoconvert`, mmap or DMABUF, no kernel
+  line. `vc1_v4l2m2m` decodes the same file, 32 frames. Debian's plugin reinstalled.
+- Dropped, patch and recipe: nothing plays VC-1 through GStreamer, the route decodes nothing with
+  the patch, and FFmpeg reaches the decoder. GStreamer 1.26.2's VA plugin has no VC-1 decoder
+  (`vah264dec`, `vah265dec`, `vah266dec`, `vaav1dec`, `vavp8dec`, `vavp9dec`, `vampeg2dec`,
+  `vajpegdec`).

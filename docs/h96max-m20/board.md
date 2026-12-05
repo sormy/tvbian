@@ -133,9 +133,8 @@ H.264 encoder stops at 1920x1088.
 MJPEG decodes to I420 only: its microcode writes three planes. VC-1 is the Advanced profile. A
 skipped picture, a 1-byte P, yields none; at a stream's start the B-pictures after one come out
 ahead of their I and are dropped, and the last two pictures of a stream stay in the microcode: 1442
-of 1451 on a WMV clip, each bit-exact and in order. GStreamer configures a V4L2 VC-1 decoder from
-1.26.6; trixie ships 1.26.2, and `patches/gst-plugins-good/README.md` rebuilds its plugin with the
-fix.
+of 1451 on a WMV clip, each bit-exact and in order. VC-1 plays through FFmpeg: GStreamer configures
+a V4L2 VC-1 decoder only from 1.26.6, trixie ships 1.26.2, and its VA plugin has no VC-1 decoder.
 
 MPEG-4 Advanced Simple decodes B-frames, quarter-pel and GMC: Xvid and DivX AVIs come out whole and
 in order, packed B-frames once ffmpeg unpacks them. Quarter-pel from DivX 5.1 sits at 33 dB, its
