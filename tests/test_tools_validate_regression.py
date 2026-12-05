@@ -7,6 +7,7 @@ import hashlib
 import argparse
 import io
 import json
+import os
 import subprocess
 import sys
 import tarfile
@@ -692,6 +693,20 @@ class ProbeTableTest(unittest.TestCase):
     def test_no_probe_output_is_no_table(self) -> None:
         with tempfile.TemporaryDirectory() as root:
             self.assertEqual(regression.probe_table(Path(root)), "")
+
+
+class NewestTest(unittest.TestCase):
+    def test_the_last_built_whatever_its_version_sorts_as(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(regression, "DEBS", Path(tmp)):
+            for built, name in [
+                (1, "tvb-base_9_all.deb"),
+                (2, "tvb-base_10_all.deb"),
+                (3, "tvb-base_0+local_all.deb"),
+            ]:
+                (Path(tmp) / name).write_text("")
+                os.utime(Path(tmp) / name, (built, built))
+            self.assertEqual(regression.newest("tvb-base_*.deb"), ["tvb-base_0+local_all.deb"])
+            self.assertEqual(regression.newest("deqp_*.deb"), [])
 
 
 if __name__ == "__main__":

@@ -267,6 +267,13 @@ def kernels(family: str, debs: list[str], which: str = "all") -> list[str]:
     return out
 
 
+def newest(pattern: str) -> list[str]:
+    """The last built deb matching pattern, as the image takes it: by name, a local build sorts below
+    a release the plan fetched, and version 10 below 9."""
+    found = list(DEBS.glob(pattern))
+    return [max(found, key=lambda d: d.stat().st_mtime).name] if found else []
+
+
 def upstream_args(board: str) -> list[str]:
     """upstream.py's arguments for the board's kernel tree, as build-dtb.sh gives them."""
     text = (ROOT / "boards" / board / "board.conf").read_text()
@@ -566,12 +573,12 @@ class Deployment:
         wanted += [
             board.name,
         ]
-        wanted += [d.name for p in FFMPEG for d in sorted(DEBS.glob(f"{p}_*_arm64.deb"))[-1:]]
+        wanted += [name for p in FFMPEG for name in newest(f"{p}_*_arm64.deb")]
         # what every box gets, from this tree as the board's package is
-        wanted += [d.name for d in sorted(DEBS.glob("tvb-base_*.deb"))[-1:]]
-        wanted += [d.name for d in sorted(DEBS.glob("deqp_*_arm64.deb"))[-1:]]
+        wanted += newest("tvb-base_*.deb")
+        wanted += newest("deqp_*_arm64.deb")
         # the VA driver, ours where built
-        wanted += [d.name for d in sorted(DEBS.glob("tvb-va-driver_*_arm64.deb"))[-1:]]
+        wanted += newest("tvb-va-driver_*_arm64.deb")
         tree = ROOT / "boards" / self.board / "board.dtb"
         self.inputs = [f"{n.split('_')[0]} {sha(DEBS / n)}" for n in wanted]
         self.inputs.append(f"board.dtb {sha(tree)}")
