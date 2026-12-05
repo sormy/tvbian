@@ -10,7 +10,7 @@ Subject folders at the root, the pipeline's steps beside them; one mechanism per
 
 | Folder              | Holds                                                                 |
 | ------------------- | --------------------------------------------------------------------- |
-| `base/`             | `tvb-base`: what every box gets, and its `package.list`               |
+| `base/`             | `tvb-base`'s files: what every box gets                               |
 | `boards/<board>/`   | `board.conf`, trees, loaders, and the `package.list` installing files |
 | `boards/common/`    | mechanism some boards share, each picking it in its `package.list`    |
 | `firmware/<chip>/`  | a chip's blobs, its driver's options, and its `package.list`          |
@@ -20,8 +20,10 @@ Subject folders at the root, the pipeline's steps beside them; one mechanism per
 
 A board is a folder with a `board.conf`: no loop lists `boards/` by name.
 
-**`package.list` stays**, over a tree laid out at install paths: one flat file names every install
-path, reaches across folders, and states a symlink as a `link` line. Decided 2026-10-23.
+**A package's install files list its paths**, over a tree laid out at install paths: Debian's
+`debian/<package>.install`, renames by `dh-exec`, and `.links`, one flat file each, modes from git.
+They replace `package.list` as each package moves to its recipe, `tvb-base` first. Decided
+2026-12-05; `package.list` was kept for the same reasons on 2026-10-23.
 
 **On the box: vanilla Debian plus packages.** A default goes under `/usr/lib` where the program
 reads it, an `/etc` conffile only where it does not, and never into a file another package owns.

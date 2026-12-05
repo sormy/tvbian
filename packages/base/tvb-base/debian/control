@@ -1,0 +1,13 @@
+Source: tvb-base
+Section: admin
+Priority: optional
+Maintainer: TVBian <archive@tvbian.com>
+Build-Depends: debhelper-compat (= 13), dh-exec
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: tvb-base
+Architecture: all
+Depends: ${misc:Depends}, systemd-zram-generator
+Description: TVBian's settings for every box
+ The watchdog, the journal in RAM, swap in RAM, the console, Wi-Fi, apt and the remote's keymap.

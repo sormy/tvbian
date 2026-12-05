@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+# base-files' /etc/issue moves aside before ours unpacks, and comes back when tvb-base goes
+[ "$1" != install ] && [ "$1" != upgrade ] ||
+  dpkg-divert --package tvb-base --add --rename --divert /etc/issue.debian /etc/issue
+#DEBHELPER#

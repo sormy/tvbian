@@ -1,0 +1,40 @@
+#!/usr/bin/dh-exec
+# hardware watchdog: systemd pings it, the SoC resets the box if it stops
+watchdog.conf => usr/lib/systemd/system.conf.d/zz-tvb-watchdog.conf
+console-loglevel.conf => usr/lib/sysctl.d/50-tvb-console-loglevel.conf
+# the journal in RAM, batched to the eMMC: full, daily, at shutdown
+journal.conf => usr/lib/systemd/journald.conf.d/50-tvb-journal.conf
+journal-spill => usr/lib/tvb/journal-spill
+tvb-journal-ram.service => usr/lib/systemd/system/tvb-journal-ram.service
+tvb-journal-spill.service => usr/lib/systemd/system/tvb-journal-spill.service
+tvb-journal-spill.timer => usr/lib/systemd/system/tvb-journal-spill.timer
+# swap in RAM
+zram.conf => usr/lib/systemd/zram-generator.conf.d/50-tvb.conf
+
+# stable names for the inputs, and the bundled BLE remote's keymap
+input-names.rules => usr/lib/udev/rules.d/60-tvb-input-names.rules
+bt-remote.hwdb => usr/lib/udev/hwdb.d/60-tvb-bt-remote.hwdb
+pair-remote => usr/bin/tvb-pair-remote
+
+# Wi-Fi without power save, on the chip's own MAC
+tvb-wifi.conf => usr/lib/NetworkManager/conf.d/tvb-wifi.conf
+
+# the console: the boot log stays under the login prompt, and the banners
+getty-tty1.conf => usr/lib/systemd/system/getty@tty1.service.d/50-tvb.conf
+# /etc/issue in place of base-files', which the preinst diverts to /etc/issue.debian
+issue => etc/issue
+motd => etc/update-motd.d/10-tvbian
+
+# apt: no Recommends, no translations
+apt-lean.conf => etc/apt/apt.conf.d/90-tvb-lean
+# apt: no board package for another SoC family than the eMMC's loader
+apt-board-check.conf => etc/apt/apt.conf.d/50-tvb-board-check
+# apt: our repo's build of a package wins over Debian's while we carry it
+apt-pin.pref => etc/apt/preferences.d/tvb
+board-check => usr/lib/tvb/board-check
+# a front-panel display's clock, started where the panel's driver binds
+front-panel.rules => usr/lib/udev/rules.d/70-tvb-front-panel.rules
+front-panel.service => usr/lib/systemd/system/tvb-front-panel.service
+front-panel.timer => usr/lib/systemd/system/tvb-front-panel.timer
+front-panel => usr/lib/tvb/front-panel
+front-panel-sleep => usr/lib/systemd/system-sleep/tvb-front-panel

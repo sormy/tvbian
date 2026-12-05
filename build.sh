@@ -4,7 +4,6 @@
 #          ./build.sh uboot <board>           the U-Boot a board package ships
 #          ./build.sh board <board>           tvb-<board>, after its U-Boot
 #          ./build.sh firmware <dir>          tvb-firmware-<chip>, from firmware/<dir>/
-#          ./build.sh base                    tvb-base, what every box gets, from base/
 #          ./build.sh va-driver               tvb-va-driver, every backend in one driver;
 #                                             check: the driver, then the host's tests
 #          ./build.sh session <name>          tvb-<name>, from session/<name>/
@@ -95,7 +94,7 @@ boards_files() {
 
 usage() { awk 'NR > 2 { if (!/^#/) exit; sub(/^# ?/, ""); print }' "$0"; exit 1; }
 case "${1:-}" in
-  kernel | uboot | board | firmware | base | va-driver | session | session-check | package | test | debs | image | images | plan | repo | assemble | release) ;;
+  kernel | uboot | board | firmware | va-driver | session | session-check | package | test | debs | image | images | plan | repo | assemble | release) ;;
   serve) cd "$OUT" && exec python3 -m http.server 8000 ;;
   publish) exec bash release/publish.sh ;;
   tool)
@@ -208,7 +207,6 @@ case "$1" in
   uboot) run bash uboot/build.sh "${2:?usage: ./build.sh uboot <board> [boot|loader]}" "${3:-boot}" ;;
   board) board "${2:?usage: ./build.sh board <board>}" ;;
   firmware) run bash package/firmware.sh "${2:?usage: ./build.sh firmware <dir>}" ;;
-  base) run bash package/base.sh ;;
   test)
     run python3 -m unittest discover -s /repo/tests -v
     run python3 -m unittest discover -s /repo/src/tvb-build/tests -t /repo/src/tvb-build -v ;;
@@ -220,7 +218,6 @@ case "$1" in
     for k in kernel/*.conf; do run bash kernel/build.sh "$k"; done
     for f in $(firmwares); do run bash package/firmware.sh "$f"; done
     for b in $(boards); do board "$b"; done
-    run bash package/base.sh
     run bash va-driver/build.sh
     for s in $(sessions); do run bash package/session.sh "$s"; done
     run "${TVB_BUILD[@]}" build ;;
@@ -245,7 +242,6 @@ case "$1" in
             TVB_BUILD_REVISION=${version##*-} run bash kernel/build.sh "$arg" ;;
           board) TVB_BUILD_REVISION=$version board "$arg" ;;
           firmware) TVB_BUILD_REVISION=$version run bash package/firmware.sh "$arg" ;;
-          base) TVB_BUILD_REVISION=$version run bash package/base.sh ;;
           va-driver) TVB_BUILD_REVISION=$version run bash va-driver/build.sh ;;
           session) TVB_BUILD_REVISION=$version run bash package/session.sh "$arg" ;;
           package) run "${TVB_BUILD[@]}" build "$arg" "$version" ;;

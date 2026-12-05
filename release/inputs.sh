@@ -1,6 +1,6 @@
 #!/bin/bash
 # Print the X-Tvb-Inputs hash of one package group: what the plan compares with the published deb.
-#   inputs.sh kernel <kernel/*.conf> <ref> | board <board> | firmware <dir> | base |
+#   inputs.sh kernel <kernel/*.conf> <ref> | board <board> | firmware <dir> |
 #             va-driver | session <name>
 # Beside the files, the versions of the tools that shape the group's bytes: none for copied files,
 # so a build image changed for another step rebuilds nothing it does not touch.
@@ -41,9 +41,6 @@ files() {
     firmware)
       echo "firmware/$2/firmware.conf" "firmware/$2/package.list" package/firmware.sh package/install-list.sh
       sed -E 's/#.*//' "firmware/$2/package.list" | awk 'NF && $1 != "link" {print "firmware/" $2}' ;;
-    base)
-      echo base/package.list package/base.sh package/install-list.sh
-      sed -E 's/#.*//' base/package.list | awk 'NF && $1 != "link" {print "base/" $2}' ;;
     va-driver) echo va-driver/build.sh va-driver/src/* va-driver/deb/* patches/mpp/* ;;
     session)
       echo "session/$2/session.conf" "session/$2/package.list" package/session.sh \

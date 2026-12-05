@@ -24,7 +24,7 @@ our boxes. A board's key names its model (`h96max-m20`), never its SoC.
 | ------------------- | ---------------------------------------------------------------------------------------------- |
 | `boards/<board>/`   | `board.conf`, the factory trees, the patches on them and their output, loaders, `package.list` |
 | `boards/common/`    | mechanism some boards share, each picking it in its `package.list`                             |
-| `base/`             | `tvb-base`: what every box gets, and its `package.list`                                        |
+| `base/`             | `tvb-base`'s files: what every box gets                                                        |
 | `firmware/<chip>/`  | a chip's firmware, packaged as `tvb-firmware-<chip>`                                           |
 | `docs/<board>/`     | `worklog.md` (history), `dtb.md` (tree changes), `board.md` (usage)                            |
 | `docs/<family>/`    | `worklog.md`: the family's work no single box owns                                             |
@@ -38,7 +38,7 @@ our boxes. A board's key names its model (`h96max-m20`), never its SoC.
 | `build-env/`        | the build environment: one container image every `./build.sh` step runs in                     |
 | `modules/`          | each out-of-tree driver: its pin, our patches, the step packaging it per kernel                |
 | `uboot/`            | each U-Boot a board package ships, and each FEL loader: pin, defconfig, the step building it   |
-| `package/`          | the steps building `tvb-<board>`, `tvb-firmware-<chip>` and `tvb-base`                         |
+| `package/`          | the steps building `tvb-<board>` and `tvb-firmware-<chip>`                                     |
 | `va-driver/`        | our VA-API driver: its source, every backend in one build, the step building `tvb-va-driver`   |
 | `src/<library>/`    | a userspace library of our own: its source, its tests, its own build and install               |
 | `packages/<group>/` | a package in the new layout: its recipe and `debian/`, from `src/`, upstream or repo files     |

@@ -1,0 +1,4 @@
+# what every box gets: the watchdog, the journal and swap in RAM, the console, Wi-Fi, apt, the remote
+Source: base
+Mode: files
+Kind: own

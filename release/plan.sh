@@ -104,6 +104,5 @@ for c in session/*/session.conf; do
   fi
   plan session "$s" "tvb-$s" "$(bash release/inputs.sh session "$s")"
 done
-plan base - tvb-base "$(bash release/inputs.sh base)"
 TVB_BUILD_APT_URL=$APT PYTHONPATH=src/tvb-build python3 -m tvb_build plan >>"$REL/plan"
 cat "$REL/plan"

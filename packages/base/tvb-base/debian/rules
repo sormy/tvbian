@@ -1,0 +1,11 @@
+#!/usr/bin/make -f
+%:
+	dh $@
+
+# the units are enabled by the package's own .wants links, as on every box before
+override_dh_installsystemd:
+
+# /etc/issue is diverted from base-files: a conffile there dpkg would purge
+override_dh_installdeb:
+	dh_installdeb
+	sed -i '\|^/etc/issue$$|d' debian/tvb-base/DEBIAN/conffiles

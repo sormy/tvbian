@@ -8,7 +8,8 @@ ships and never rebuilds.
 
 - [ ] A path it ships that another package shipped before gets `Replaces` and `Breaks` on it;
       `./build.sh release` runs the guard that fails otherwise.
-- [ ] An image that should carry it lists it in `base/package.list` or the board's own.
+- [ ] An image that should carry it lists it in `image/packages.list`, or a board in its
+      `BOARD_DEPENDS`.
 
 ## A recipe
 

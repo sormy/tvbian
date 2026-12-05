@@ -1,0 +1,7 @@
+#!/bin/sh
+set -e
+case "$1" in
+  remove | abort-install | disappear)
+    dpkg-divert --package tvb-base --remove --rename --divert /etc/issue.debian /etc/issue ;;
+esac
+#DEBHELPER#
