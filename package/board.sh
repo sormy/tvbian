@@ -11,7 +11,7 @@ BOARDS_DIR=/repo/boards
 [ "${BOARD_ID:-}" = "$BOARD" ] || { echo "boards/$BOARD/board.conf: BOARD_ID=${BOARD_ID:-} is not its directory" >&2; exit 1; }
 # shellcheck source=/dev/null
 . "$BOARDS_DIR/common/cmdline.conf"
-VERSION=${TVB_BUILD_REVISION:-0+local}
+VERSION=${TVB_BUILD_REVISION:-0~local}
 ROOT=/work/package/$BOARD
 LIB=$ROOT/usr/lib/tvb
 rm -rf "$ROOT" && mkdir -p "$ROOT/DEBIAN" "$LIB"

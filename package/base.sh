@@ -3,7 +3,7 @@
 #   base.sh   -> /out/debs/tvb-base_<revision>_all.deb
 set -euo pipefail
 BASE=/repo/base
-VERSION=${TVB_BUILD_REVISION:-0+local}
+VERSION=${TVB_BUILD_REVISION:-0~local}
 ROOT=/work/package/base
 rm -rf "$ROOT" && mkdir -p "$ROOT/DEBIAN"
 bash /repo/package/install-list.sh "$BASE/package.list" "$BASE" "$ROOT"

@@ -6,7 +6,7 @@ FW=/repo/firmware
 DIR=$FW/$1
 # shellcheck source=/dev/null  # FIRMWARE_CHIP, FIRMWARE_NAME
 . "$DIR/firmware.conf"
-VERSION=${TVB_BUILD_REVISION:-0+local}
+VERSION=${TVB_BUILD_REVISION:-0~local}
 ROOT=/work/package/firmware-$FIRMWARE_CHIP
 rm -rf "$ROOT" && mkdir -p "$ROOT/DEBIAN"
 bash /repo/package/install-list.sh "$DIR/package.list" "$FW" "$ROOT"
