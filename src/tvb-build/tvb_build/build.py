@@ -110,7 +110,8 @@ def stage(recipe: Recipe, version: str, key: str, config: Config) -> Path:
 def environment(recipe: Recipe, config: Config) -> dict[str, str]:
     """dpkg-buildpackage's, through ccache unless cache or the recipe's is off. A recipe's own cache
     is in ccache_dir, never the one CCACHE_DIR names, which a CI keeps."""
-    env = dict(os.environ, DEB_BUILD_OPTIONS=f"noautodbgsym parallel={config.cpus}")
+    symbols = "" if config.debug else "noautodbgsym "
+    env = dict(os.environ, DEB_BUILD_OPTIONS=f"{symbols}parallel={config.cpus}")
     own = recipe.ccache(config.ci)
     if not config.cache or own == CCACHE_OFF:
         return env

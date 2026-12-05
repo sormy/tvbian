@@ -179,3 +179,9 @@ class Environment(RepoTestCase):
                 self.assertEqual(env.get("CCACHE_DIR"), ccache_dir)
                 self.assertEqual(env.get("CCACHE_MAXSIZE"), size)
                 self.assertEqual(env["PATH"].startswith("/usr/lib/ccache:"), size is not None)
+
+    def test_a_debug_build_keeps_its_debug_symbols(self) -> None:
+        for debug, options in ((False, "noautodbgsym parallel=2"), (True, "parallel=2")):
+            with self.subTest(debug=debug):
+                env = build.environment(self.load(), replace(CONFIG, debug=debug))
+                self.assertEqual(env["DEB_BUILD_OPTIONS"], options)
