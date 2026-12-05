@@ -84,4 +84,5 @@ differently. They ship as the `ffmpeg` shadow, Debian's packages at a version ab
 | `0068`              | deinterlace_v4l2m2m: `rate=frame`, a frame a frame by the driver's control                   | ours      |
 | `0069`              | `v4l2request` HEVC: the SPS's reference picture sets, where the decoder takes them           | ours      |
 | `0070`              | mem2mem decoders stop once the driver ends the session, not stream on a dead one             | ours      |
+| `0071`              | `v4l2request`: a picture no OUTPUT buffer was free for is refused, not crashed on            | ours      |
 | `9999`              | the series' code on 7.1's internals: refstruct, hwaccel and filter types, decoder fields     | ours      |

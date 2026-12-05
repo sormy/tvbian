@@ -1,0 +1,73 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sat, 5 Dec 2026 05:00:00 -0500
+Subject: [PATCH] avcodec/v4l2request: a picture without an OUTPUT buffer is
+ refused
+
+When no OUTPUT buffer frees up in time, after a job the driver timed out
+on, the picture is left without one. H.264 and HEVC took the next one for
+a slice without looking whether they got it, and MPEG-4's codec ends the
+frame after a slice failed: the decode then waited on a request through
+the missing buffer and crashed. Refuse such a picture where it is filled
+and queued, and stop at the slice that found no buffer.
+---
+ libavcodec/v4l2_request.c      | 7 +++++++
+ libavcodec/v4l2_request_h264.c | 4 +++-
+ libavcodec/v4l2_request_hevc.c | 4 +++-
+ 3 files changed, 13 insertions(+), 2 deletions(-)
+
+diff --git a/libavcodec/v4l2_request.c b/libavcodec/v4l2_request.c
+index 8b002f0..c89841e 100644
+--- a/libavcodec/v4l2_request.c
++++ b/libavcodec/v4l2_request.c
+@@ -354,6 +354,9 @@ int ff_v4l2_request_append_output(AVCodecContext *avctx,
+ {
+     V4L2RequestContext *ctx = v4l2_request_context(avctx);
+ 
++    if (!pic->output)
++        return AVERROR(EINVAL);
++
+     // Append data to OUTPUT buffer and ensure there is enough space for padding
+     if (pic->output->bytesused + size + AV_INPUT_BUFFER_PADDING_SIZE <= pic->output->size) {
+         memcpy(pic->output->addr + pic->output->bytesused, data, size);
+@@ -376,6 +379,10 @@ static int v4l2_request_queue_decode(AVCodecContext *avctx,
+     uint32_t flags;
+     int ret;
+ 
++    // no OUTPUT buffer was free for the picture: it is not decoded
++    if (!pic->output)
++        return AVERROR(EINVAL);
++
+     if (first_slice) {
+         /*
+          * Wait on dequeue of the target CAPTURE buffer. Otherwise V4L2 decoder
+diff --git a/libavcodec/v4l2_request_h264.c b/libavcodec/v4l2_request_h264.c
+index 5ffa691..efa0492 100644
+--- a/libavcodec/v4l2_request_h264.c
++++ b/libavcodec/v4l2_request_h264.c
+@@ -374,7 +374,9 @@ static int v4l2_request_h264_decode_slice(AVCodecContext *avctx,
+         if (ret)
+             return ret;
+ 
+-        ff_v4l2_request_reset_picture(avctx, &controls->pic);
++        ret = ff_v4l2_request_reset_picture(avctx, &controls->pic);
++        if (ret)
++            return ret;
+         controls->first_slice = 0;
+     }
+ 
+diff --git a/libavcodec/v4l2_request_hevc.c b/libavcodec/v4l2_request_hevc.c
+index 5efb9c8..6ada1d0 100644
+--- a/libavcodec/v4l2_request_hevc.c
++++ b/libavcodec/v4l2_request_hevc.c
+@@ -661,7 +661,9 @@ static int v4l2_request_hevc_decode_slice(AVCodecContext *avctx,
+         if (ret)
+             return ret;
+ 
+-        ff_v4l2_request_reset_picture(avctx, &controls->pic);
++        ret = ff_v4l2_request_reset_picture(avctx, &controls->pic);
++        if (ret)
++            return ret;
+         slice = controls->num_slice_params = 0;
+         controls->num_entry_point_offsets = 0;
+         controls->first_slice = false;

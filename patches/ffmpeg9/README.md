@@ -79,6 +79,7 @@ Debian's FFmpeg: `./build.sh package packages/media/ffmpeg9`.
 | `0068`              | deinterlace_v4l2m2m: `rate=frame`, a frame a frame by the driver's control                   | ours      |
 | `0069`              | `v4l2request` HEVC: the SPS's reference picture sets, where the decoder takes them           | ours      |
 | `0070`              | mem2mem decoders stop once the driver ends the session, not stream on a dead one             | ours      |
+| `0071`              | `v4l2request`: a picture no OUTPUT buffer was free for is refused, not crashed on            | ours      |
 
 `0001`, `0002` and `0014` are LibreELEC's `packages/multimedia/ffmpeg/patches/v4l2-request` and
 `vf-deinterlace-v4l2m2m` at LibreELEC.tv `96d9f0f`: Jonas Karlman's request-API series, posted to
