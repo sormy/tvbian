@@ -684,3 +684,42 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   (`0000-07`–`0000-10`): damaged HEVC 8- and 10-bit pass, 1 frame through Cedrus as in software, no
   Cedrus line; the whole suite, 256 cases, every verdict as `ffmpeg9`'s. Software HEVC drops such a
   picture now, as FFmpeg 8 and 9 do; `-flags output_corrupt` keeps it.
+
+## 2026-12-05 — FFmpeg's crash on damaged H.264 and MPEG-4; the s2idle hang is the SDIO card
+
+- With the `corrupt` suite counting a crash as a signal (exit `-11`): H.264 and interlaced H.264 1
+  to 5 SIGSEGV in 25 damaged decodes, MPEG-4 22 to 25; software none; ffmpeg9 the same on the MPEG-4
+  clips. A `TVB_BUILD_DEBUG=1` build's backtrace: after an engine stall no OUTPUT buffer frees up,
+  `ff_v4l2_request_reset_picture` leaves the picture without one, and the frame's end queues it,
+  `v4l2_request_wait_on_request(output=NULL)`. `0071` in both FFmpeg trees refuses such a picture: 0
+  crashes in 300 damaged decodes, every H.264 case passing.
+- s2idle with async resume, on a kernel with `CONFIG_PM_ADVANCED_DEBUG`: of the 60 devices that
+  resume async, neither half alone hangs and all 60 hang only sometimes, so it is a race, not a
+  fixed order. With `pm_print_times`, `console_suspend=N` and the pstore console, three hangs each
+  stop in the same callback: `mmc mmc3:390b: PM: calling mmc_bus_resume`, the AIC8800's SDIO card,
+  never returning; every other device resumed. Taken out of async, either the MMC hosts or the
+  PMIC's `i2c-0` and `0-0036` woke.
+- Ruled out: `hstimer@3005000`, new in the translated tree, disabled, still hangs. The tree's device
+  links differ from `d3bb7be`'s: no consumer links to the PMIC (`0-0036`), and HDMI's supply is the
+  dummy, not `vcc1v8`.
+- The hung-task detector prints nothing: its thread stays frozen until resume ends. Tracepoints
+  printed to the console (`tp_printk`, MMC and regulator events) made the next sleep hang with no
+  watchdog reset, the box dead until power-cycled; five plain hangs before it reset in about 2
+  minutes.
+
+## 2026-12-05 — s2idle with async resume: cfg80211's disconnect held the SDIO host
+
+- A test kernel with `CONFIG_DPM_WATCHDOG` (a stack at 10 s, a panic at 30 s): the first sleep hung,
+  and pstore held `mmc mmc3:390b: PM: **** DPM device timeout ****`, the card's resume in
+  `mmc_sdio_resume` → `__mmc_claim_host`.
+- A debug print of the claim's holder after 5 s: `cfg80211_event_work` → `__cfg80211_disconnected` →
+  `rwnx_cfg80211_del_key` → `cmd_mgr_queue` → `aicwf_sdio_writeb` → `mmc_wait_for_req_done`. The
+  disconnect, run from cfg80211's workqueue during resume, wrote to a card and host still suspended,
+  held the claim, and the card's resume waited on it. Not the PMIC: the earlier exclusions were
+  single runs of a race.
+- `aic8800/100` closes the driver's commands from suspend to resume, but the box ran the 2026-12-04
+  03:31 module, built before it. With the package built with `100`: 25 of 25 sleeps wake on 6.18.66
+  and on 7.3.7 by kexec, `pm_async=1`, Wi-Fi associated throughout, 189 disconnects and reconnects;
+  still connected, pinging.
+- `pm_async=off` dropped from `BOARD_CMDLINE`: the board package installed, a normal boot, 10 of 10
+  sleeps wake.

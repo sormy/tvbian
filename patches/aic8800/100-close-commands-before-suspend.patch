@@ -1,0 +1,126 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] aic8800_fdrv: send no command once the SDIO bus is about to suspend
+
+A box without WoWLAN disconnects on suspend, and the disconnect goes on
+in commands that the firmware's answers start, after the interface's
+suspend has returned. Where the card suspends right after its interface,
+as once its MMC host has been re-probed by a reload, such a command goes
+out after the card's suspend: its answer is never read, and its timeout
+writes to the suspended host, which locks the box up until the watchdog
+resets it.
+
+Close the command queue at the card's suspend, so a new command fails
+without touching the bus, and wait up to a command's timeout for the
+answers to those already sent; refuse the suspend if one does not come.
+Resume opens the queue again.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/src/SDIO/driver_fw/driver/aic8800/aic8800_fdrv/aicwf_sdio.c b/src/SDIO/driver_fw/driver/aic8800/aic8800_fdrv/aicwf_sdio.c
+index dcbf326..83b1eae 100644
+--- a/src/SDIO/driver_fw/driver/aic8800/aic8800_fdrv/aicwf_sdio.c
++++ b/src/SDIO/driver_fw/driver/aic8800/aic8800_fdrv/aicwf_sdio.c
+@@ -1001,6 +1001,19 @@ static int aicwf_wakeup_lock_status(struct rwnx_hw *rwnx_hw)
+ }
+ #endif
+ 
++/* Waits out the firmware's answers to the commands already sent */
++static bool aicwf_sdio_cmds_drained(struct aic_sdio_dev *sdiodev)
++{
++	unsigned long end = jiffies + msecs_to_jiffies(RWNX_80211_CMD_TIMEOUT_MS);
++
++	while (READ_ONCE(sdiodev->cmd_mgr.queue_sz)) {
++		if (time_after(jiffies, end))
++			return false;
++		msleep(20);
++	}
++	return true;
++}
++
+ static int aicwf_sdio_suspend(struct device *dev)
+ {
+ 	int ret = 0;
+@@ -1011,6 +1024,13 @@ static int aicwf_sdio_suspend(struct device *dev)
+ 
+ 	sdio_dbg("%s enter\n", __func__);
+ 
++	/* cfg80211's disconnect goes on in commands the firmware's answers start */
++	atomic_set(&sdiodev->cmds_closed, 1);
++	if (!aicwf_sdio_cmds_drained(sdiodev)) {
++		atomic_set(&sdiodev->cmds_closed, 0);
++		return -EBUSY;
++	}
++
+ 	list_for_each_entry_safe(rwnx_vif, tmp, &sdiodev->rwnx_hw->vifs, list) {
+ 		if (rwnx_vif->ndev)
+ 			netif_device_detach(rwnx_vif->ndev);
+@@ -1018,10 +1038,12 @@ static int aicwf_sdio_suspend(struct device *dev)
+ 
+ 	sdio_flags = sdio_get_host_pm_caps(sdiodev->func);
+ 	if (!(sdio_flags & MMC_PM_KEEP_POWER)) {
++		atomic_set(&sdiodev->cmds_closed, 0);
+ 		return -EINVAL;
+ 	}
+ 	ret = sdio_set_host_pm_flags(sdiodev->func, MMC_PM_KEEP_POWER);
+ 	if (ret) {
++		atomic_set(&sdiodev->cmds_closed, 0);
+ 		return ret;
+ 	}
+ 
+@@ -1168,6 +1190,7 @@ static int aicwf_sdio_resume(struct device *dev)
+ 	}
+ #endif
+     atomic_set(&sdiodev->is_bus_suspend, 0);
++    atomic_set(&sdiodev->cmds_closed, 0);
+ //    smp_mb();
+ 	#ifdef CONFIG_WIFI_SUSPEND_FOR_LINUX
+ 	rwnx_set_wifi_suspend('0');
+diff --git a/src/SDIO/driver_fw/driver/aic8800/aic8800_fdrv/aicwf_sdio.h b/src/SDIO/driver_fw/driver/aic8800/aic8800_fdrv/aicwf_sdio.h
+index 2667848..c8ffcfd 100644
+--- a/src/SDIO/driver_fw/driver/aic8800/aic8800_fdrv/aicwf_sdio.h
++++ b/src/SDIO/driver_fw/driver/aic8800/aic8800_fdrv/aicwf_sdio.h
+@@ -157,6 +157,8 @@ struct aic_sdio_dev {
+ 	spinlock_t wslock;//AIDEN test
+ 	bool oob_enable;
+     atomic_t is_bus_suspend;
++    /* set while suspending: a new command would reach a bus about to suspend */
++    atomic_t cmds_closed;
+ 
+ #ifdef CONFIG_TEMP_CONTROL
+ 	spinlock_t tx_flow_lock;
+diff --git a/src/SDIO/driver_fw/driver/aic8800/aic8800_fdrv/rwnx_cmds.c b/src/SDIO/driver_fw/driver/aic8800/aic8800_fdrv/rwnx_cmds.c
+index 36e2cb4..3ca9860 100644
+--- a/src/SDIO/driver_fw/driver/aic8800/aic8800_fdrv/rwnx_cmds.c
++++ b/src/SDIO/driver_fw/driver/aic8800/aic8800_fdrv/rwnx_cmds.c
+@@ -62,9 +62,18 @@ static void cmd_complete(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
+ 
+ int cmd_mgr_queue_force_defer(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
+ {
++#ifdef AICWF_SDIO_SUPPORT
++	struct aic_sdio_dev *sdiodev = container_of(cmd_mgr, struct aic_sdio_dev, cmd_mgr);
++#endif
+ 	bool defer_push = false;
+ 
+ 	RWNX_DBG(RWNX_FN_ENTRY_STR);
++#ifdef AICWF_SDIO_SUPPORT
++	if (atomic_read(&sdiodev->cmds_closed)) {
++		cmd->result = -EBUSY;
++		return -EBUSY;
++	}
++#endif
+ #ifdef CREATE_TRACE_POINTS
+ 	trace_msg_send(cmd->id);
+ #endif
+@@ -136,6 +145,12 @@ static int cmd_mgr_queue(struct rwnx_cmd_mgr *cmd_mgr, struct rwnx_cmd *cmd)
+ 	u8_l empty = 0;
+ 
+ 	//RWNX_DBG(RWNX_FN_ENTRY_STR);
++#ifdef AICWF_SDIO_SUPPORT
++	if (atomic_read(&sdiodev->cmds_closed)) {
++		cmd->result = -EBUSY;
++		return -EBUSY;
++	}
++#endif
+ #ifdef CREATE_TRACE_POINTS
+ 	trace_msg_send(cmd->id);
+ #endif

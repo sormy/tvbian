@@ -14,6 +14,7 @@ Selected kernels: `rk35xx`, `rk35xx-next`, `rk35xx-next2`, `sunxi64`, `sunxi64-n
 | `97`      | ours: power-off re-probes the MMC host where no platform hook does                |
 | `98`      | ours: two bare `printk()`s, one per management frame, deleted                     |
 | `99`      | ours: the MAC from vendor storage, efuse, the device tree or the SoC's serial     |
+| `100`     | ours: no command once the card suspends; those already sent answered first        |
 
 `10` drops the default log level from every debug class to errors only. `99` is the old driver's
 stable-MAC patch, rebased: with it, the R69 keeps `8a:00:33:65:64:b6` across boots.
