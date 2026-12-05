@@ -14,7 +14,7 @@ ships and never rebuilds.
 
 A package in `packages/<group>/<name>/`, built by `src/tvb-build`: our own code or an upstream's
 (`Kind: own`), or Debian's source with our patches (`Kind: shadow`). The plan and CI find every
-`packages/*/*/recipe` themselves. A new package starts here, not in `extras/`.
+`packages/*/*/recipe` themselves. A new package starts here.
 
 - [ ] `recipe` names `Source`, `Mode` and `Kind`; `Held:` with the reason keeps it out of releases.
 - [ ] An `own` package brings its `debian/`; the others have none, Debian's source brings it.
@@ -34,35 +34,10 @@ A package in `packages/<group>/<name>/`, built by `src/tvb-build`: our own code 
   ./build.sh package packages/<group>/<name>    # host: its debs in build/out/debs/
   ```
 
-## An extra
-
-An upstream release Debian does not ship, in `extras/<name>/`, built by its own `build.sh`. The plan
-and CI find every `extras/*/extra.conf` themselves.
-
-- [ ] `extra.conf` names `PACKAGE`, the binary the plan looks the extra up by, and `VERSION`, the
-      release.
-- [ ] Every patch is in `PATCHES`, one path a line. The version moves when `extra.conf`,
-      `extras/<name>/build.sh` or a listed patch does, nothing else: a file the build reads from
-      anywhere else changes nothing published.
-- [ ] Its own `build.sh` writes its runtime libraries into `Depends`, and adds a library it links to
-      both its build and its runtime lists. It stamps its second argument as `X-Tvb-Inputs`, or the
-      plan never finds it published and rebuilds it every run.
-- [ ] The plan sees it:
-
-  ```sh
-  ./build.sh plan    # host: a line "extra <name> <version> new" in build/out/release/plan
-  ```
-
-- [ ] It builds alone:
-
-  ```sh
-  ./build.sh extra <name>    # host: its debs in build/out/debs/
-  ```
-
 ## A new kind of package
 
-A package that is not an extra, built by a step of its own, as `va-driver/` is. Everything above
-applies, and the wiring an extra gets for free has to be added by hand:
+A package that is not a recipe, built by a step of its own, as `va-driver/` is. Everything above
+applies, and the wiring a recipe gets for free has to be added by hand:
 
 - [ ] `build.sh`: the step in the list of steps it accepts, the usage line, the loop of `debs` and
       the `case` of `assemble` that builds what the plan calls new.

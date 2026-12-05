@@ -1,0 +1,17 @@
+Source: whitesur-theme
+Section: x11
+Priority: optional
+Maintainer: TVBian <archive@tvbian.com>
+Build-Depends: debhelper-compat (= 13),
+               curl,
+               ca-certificates,
+               xz-utils,
+               libgtk-3-bin
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: whitesur-theme
+Architecture: all
+Depends: ${misc:Depends}
+Description: WhiteSur GTK, icon and cursor themes, light and dark
+ vinceliuice's WhiteSur: GTK 2, 3 and 4 themes, icons and cursors.

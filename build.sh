@@ -6,7 +6,6 @@
 #          ./build.sh firmware <dir>          tvb-firmware-<chip>, from firmware/<dir>/
 #          ./build.sh base                    tvb-base, what every box gets, from base/
 #          ./build.sh keyring                 tvb-archive-keyring
-#          ./build.sh extra <name>            extras/<name>: an upstream release Debian does not ship
 #          ./build.sh va-driver               tvb-va-driver, every backend in one driver;
 #                                             check: the driver, then the host's tests
 #          ./build.sh session <name>          tvb-<name>, from session/<name>/
@@ -97,7 +96,7 @@ boards_files() {
 
 usage() { awk 'NR > 2 { if (!/^#/) exit; sub(/^# ?/, ""); print }' "$0"; exit 1; }
 case "${1:-}" in
-  kernel | uboot | board | firmware | base | keyring | extra | va-driver | session | session-check | package | test | debs | image | images | plan | repo | assemble | release) ;;
+  kernel | uboot | board | firmware | base | keyring | va-driver | session | session-check | package | test | debs | image | images | plan | repo | assemble | release) ;;
   serve) cd "$OUT" && exec python3 -m http.server 8000 ;;
   publish) exec bash release/publish.sh ;;
   tool)
@@ -197,7 +196,6 @@ boards() {
 TVB_BUILD=(env PYTHONPATH=src/tvb-build python3 -m tvb_build)
 
 firmwares() { for c in firmware/*/firmware.conf; do [ -f "$c" ] && basename "$(dirname "$c")"; done; return 0; }
-extras() { for c in extras/*/extra.conf; do [ -f "$c" ] && basename "$(dirname "$c")"; done; return 0; }
 sessions() { for c in session/*/session.conf; do [ -f "$c" ] && basename "$(dirname "$c")"; done; return 0; }
 
 board() {
@@ -216,7 +214,6 @@ case "$1" in
     run python3 -m unittest discover -s /repo/tests -v
     run python3 -m unittest discover -s /repo/src/tvb-build/tests -t /repo/src/tvb-build -v ;;
   keyring) run bash package/keyring.sh ;;
-  extra) run bash extras/build.sh "${2:?usage: ./build.sh extra <name>}" ;;
   va-driver) run bash va-driver/build.sh "${2:-}" ;;
   session) run bash package/session.sh "${2:?usage: ./build.sh session <name>}" ;;
   package) run "${TVB_BUILD[@]}" build ${2:+"$2"} ;;
@@ -227,7 +224,6 @@ case "$1" in
     for b in $(boards); do board "$b"; done
     run bash package/base.sh
     run bash package/keyring.sh
-    for e in $(extras); do run bash extras/build.sh "$e"; done
     run bash va-driver/build.sh
     for s in $(sessions); do run bash package/session.sh "$s"; done
     run "${TVB_BUILD[@]}" build ;;
@@ -254,7 +250,6 @@ case "$1" in
           firmware) TVB_BUILD_REVISION=$version run bash package/firmware.sh "$arg" ;;
           base) TVB_BUILD_REVISION=$version run bash package/base.sh ;;
           keyring) TVB_BUILD_REVISION=$version run bash package/keyring.sh ;;
-          extra) TVB_BUILD_REVISION=${version##*+tvb} run bash extras/build.sh "$arg" ;;
           va-driver) TVB_BUILD_REVISION=$version run bash va-driver/build.sh ;;
           session) TVB_BUILD_REVISION=$version run bash package/session.sh "$arg" ;;
           package) run "${TVB_BUILD[@]}" build "$arg" "$version" ;;

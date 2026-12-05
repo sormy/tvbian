@@ -22,7 +22,6 @@ on:
       - build-env/**
       - kernel/**
       - modules/**
-      - extras/**
       - va-driver/**
       - session/**
       - uboot/**
@@ -45,7 +44,6 @@ on:
       - build-env/**
       - kernel/**
       - modules/**
-      - extras/**
       - va-driver/**
       - session/**
       - uboot/**
@@ -188,7 +186,7 @@ jobs:
           pattern: debs-*
           path: build/out/debs
           merge-multiple: true
-      # U-Boot, the extras and the driver modules compile through ccache, as the kernels do
+      # U-Boot and the driver modules compile through ccache, as the kernels do
       - uses: actions/cache@v6
         if: env.TVB_BUILD_CACHE == '1'
         with:

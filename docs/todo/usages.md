@@ -23,7 +23,7 @@ One suggested setup, light enough for a Mali-450:
 | Compositor      | `labwc`                                                                        | stacking, no animations; Raspberry Pi OS's                  |
 | Top bar         | `waybar`                                                                       | a macOS-like menu bar                                       |
 | Dock            | `waybar`                                                                       | a macOS-like dock                                           |
-| Theme           | WhiteSur, dark or light                                                        | the macOS look; `extras/whitesur`                           |
+| Theme           | WhiteSur, dark or light                                                        | the macOS look; `packages/desktop/whitesur`                 |
 | Font            | Inter                                                                          | close to the macOS system font                              |
 | Login           | `greetd` with a graphical greeter                                              | Wayland-native                                              |
 | Audio           | PipeWire                                                                       | Debian's default                                            |

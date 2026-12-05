@@ -236,7 +236,8 @@ Each checked by a payload diff against today's build; its scripts go with it.
    Then `falkon`, on qtwpewebkit: its `debian/` changed by a patch too.
 4. Our extras and `src/`: `ffmpeg9` first, FFmpeg's release (`Mode: http`) on `rkmpp`, its `Epoch`
    above the extra's `+tvb` versions; held once `ffmpeg`, Debian's shadowed with the same patches,
-   carries them. Then `deqp`, on VK-GL-CTS's tag.
+   carries them. Then `deqp`, on VK-GL-CTS's tag, and `whitesur`, the last extra; `extras/` and its
+   steps removed.
 
 5. Modules, then kernels.
 6. Release: snapshot, carry, no step down, rehearsal, publish.

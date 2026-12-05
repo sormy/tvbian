@@ -1,0 +1,34 @@
+#!/usr/bin/make -f
+# the icons at the GTK theme's tag; the cursors' repository has no tags
+ICONS_URL = https://github.com/vinceliuice/WhiteSur-icon-theme/archive/refs/tags/2026-09-10.tar.gz
+ICONS_SHA256 = 406c9cd59705583f1754b0eaca96cc48bafda042b88ef143f16d8ae1820ecd95
+CURSORS_URL = https://github.com/vinceliuice/WhiteSur-cursors/archive/e190baf618ed95ee217d2fd45589bd309b37672b.tar.gz
+CURSORS_SHA256 = 35c817c2c26bc4d2c06801cfe6c924a068ad771d3846c5203b04d1c893dd5664
+GTK_VARIANTS = WhiteSur-Dark WhiteSur-Light
+FETCHED = $(CURDIR)/debian/fetched
+ROOT = $(CURDIR)/debian/whitesur-theme
+
+# fetch <name>,<url>,<sha256>: a tarball into debian/fetched/<name>, its hash checked
+define fetch
+mkdir -p $(FETCHED)/$(1)
+curl -fsSL -o $(FETCHED)/$(1).tar.gz $(2)
+echo "$(3)  $(FETCHED)/$(1).tar.gz" | sha256sum -c --quiet
+tar -xzf $(FETCHED)/$(1).tar.gz -C $(FETCHED)/$(1) --strip-components=1
+endef
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	$(call fetch,icons,$(ICONS_URL),$(ICONS_SHA256))
+	$(call fetch,cursors,$(CURSORS_URL),$(CURSORS_SHA256))
+
+# the GTK themes prebuilt in the tag's release/; the icons' blue default, plain, light and dark
+override_dh_auto_install:
+	mkdir -p $(ROOT)/usr/share/themes $(ROOT)/usr/share/icons
+	for v in $(GTK_VARIANTS); do tar -xJf release/$$v.tar.xz -C $(ROOT)/usr/share/themes; done
+	cd $(FETCHED)/icons && bash ./install.sh -d $(ROOT)/usr/share/icons -t default >/dev/null
+	cp -R $(FETCHED)/cursors/dist $(ROOT)/usr/share/icons/WhiteSur-cursors
+
+override_dh_auto_clean:
+	rm -rf $(FETCHED)

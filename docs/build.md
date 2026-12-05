@@ -100,9 +100,9 @@ The plan looks up each group's `X-Tvb-Inputs`, from `release/inputs.sh`, in the 
 `assemble` builds what the plan calls new, skipping a kernel whose debs are already in
 `build/out/debs/`, then the guard, the images and the repo.
 
-A group's conf can hold it out of releases: `HELD="<reason>"` in an extra's `extra.conf`, a
-session's `session.conf` or `va-driver/va-driver.conf` keeps it out, the reason in the plan. Local
-builds are unaffected; remove the line to release it.
+A group's conf can hold it out of releases: `HELD="<reason>"` in a session's `session.conf` or
+`va-driver/va-driver.conf` keeps it out, the reason in the plan. Local builds are unaffected; remove
+the line to release it.
 
 A path that moves between packages needs `Replaces` and `Breaks` on its new owner, versioned below
 the old owner's first release without it; `release/guard.sh` fails the release otherwise, checking
@@ -133,12 +133,12 @@ a Mac's alike; `verify.py` also runs alone, on the host.
 `.github/workflows/release.yml` splits the same steps into jobs, on `ubuntu-24.04-arm`: native
 arm64, GitHub's hosted runners, free for a public repo.
 
-| Job     | Count        | Does                                                                              |
-| ------- | ------------ | --------------------------------------------------------------------------------- |
-| plan    | 1            | each group's version, `new` or `published`, as an artifact                        |
-| kernel  | one a kernel | that kernel's debs, unless already published; as artifacts                        |
-| test    | 1            | `tests/`, on the runner; the release waits on it                                  |
-| release | 1            | firmware, boards, base, keyring, extras, VA drivers, guard, images, repo; publish |
+| Job     | Count        | Does                                                                      |
+| ------- | ------------ | ------------------------------------------------------------------------- |
+| plan    | 1            | each group's version, `new` or `published`, as an artifact                |
+| kernel  | one a kernel | that kernel's debs, unless already published; as artifacts                |
+| test    | 1            | `tests/`, on the runner; the release waits on it                          |
+| release | 1            | firmware, boards, base, keyring, VA drivers, guard, images, repo; publish |
 
 | Trigger                   | Builds                | Publishes |
 | ------------------------- | --------------------- | --------- |

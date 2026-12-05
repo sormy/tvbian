@@ -50,13 +50,9 @@ fetch() {  # fetch <package> <version>: its published deb, into /out/debs
   file=$(stanzas 'pkg == p && ver == v' -v p="$1" -v v="$2" | awk '{print $4}' | sed 's|^\./||')
   curl -fsSL "$APT/$file" -o "/out/debs/$file"
 }
-source_packages() {  # source_packages <source> <version>: every published package built from it
-  stanzas 'src == s && ver == v' -v s="$1" -v v="$2" | awk '{print $1}'
-}
-# plan <step> <argument> <package> <inputs> <upstream> [separator, -]: the next version counts revisions
-# per upstream
+# plan <step> <argument> <package> <inputs> [upstream]: the next version counts revisions per upstream
 plan() {
-  local had next sep=${6:--}
+  local had next
   # the newest match: the index lists a package's versions oldest first
   had=$(field "$3" Version "$4" | tail -1)
   if [ -n "$had" ]; then
@@ -69,12 +65,10 @@ plan() {
         case $dep in linux-image-*) fetch "linux-headers-${dep#linux-image-}" "$had" ;; esac
       done
     fi
-    # an extra is every package its source built
-    [ "$1" != extra ] || for p in $(source_packages "$7" "$had"); do [ "$p" = "$3" ] || fetch "$p" "$had"; done
     return
   fi
-  next=$(field "$3" Version | sed -n "s/^${5:+$5$sep}\([0-9]*\)$/\1/p" | sort -n | tail -1)
-  echo "$1 $2 ${5:+$5$sep}$((${next:-0} + 1)) new" >>"$REL/plan"
+  next=$(field "$3" Version | sed -n "s/^${5:+$5-}\([0-9]*\)$/\1/p" | sort -n | tail -1)
+  echo "$1 $2 ${5:+$5-}$((${next:-0} + 1)) new" >>"$REL/plan"
 }
 
 for conf in kernel/*.conf; do
@@ -94,19 +88,6 @@ for c in firmware/*/firmware.conf; do
 done
 # held: a group its conf's HELD keeps out of releases, with the reason
 held() { (. "$1"; echo "${HELD:-}"); }
-for c in extras/*/extra.conf; do
-  e=$(basename "$(dirname "$c")")
-  reason=$(held "$c")
-  if [ -n "$reason" ]; then
-    echo "extra $e held: $reason" >>"$REL/plan"
-    continue
-  fi
-  # shellcheck source=/dev/null
-  version=$(. "$c"; echo "$VERSION")
-  # shellcheck source=/dev/null
-  plan extra "$e" "$(. "$c"; echo "$PACKAGE")" "$(bash release/inputs.sh extra "$e" "$version")" \
-    "$version" +tvb "$(. "$c"; echo "$PACKAGE")"
-done
 reason=$(held va-driver/va-driver.conf)
 if [ -n "$reason" ]; then
   echo "va-driver held: $reason" >>"$REL/plan"

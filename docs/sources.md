@@ -68,12 +68,6 @@ AIC8800 set comes from Radxa's tree at the driver's commit and moves with the dr
 
 Host tools carry our patches and touch boards directly; they move by hand.
 
-## Extras
-
-An extra is an upstream release Debian does not ship, built beside Debian's by its own
-`extras/<name>/build.sh`. Its `extra.conf` names the `VERSION`, `<upstream>+tvb<n>`: rebuilt when we
-bump it, retired when we drop the extra. A fix to a package Debian ships is a recipe's `shadow`.
-
 ## Recipes
 
 A package in `packages/`, built by `src/tvb-build`, versions by its recipe's `Kind`:

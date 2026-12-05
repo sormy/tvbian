@@ -24,8 +24,8 @@ Please add these to `docs/<board>/`, cropped, sharp and under 200 KB each, and a
 full-resolution originals to this PR:
 
 - [ ] `image1`: the box with its remote
-- [ ] `image1_alt1`, `image1_alt2`…: the same box in another colour, if sold so (another name is
-      an alias, `docs/bring-up/alias.md`)
+- [ ] `image1_alt1`, `image1_alt2`…: the same box in another colour, if sold so (another name is an
+      alias, `docs/bring-up/alias.md`)
 - [ ] `image2`: the ports
 - [ ] `image3`: everything in the package, retail box too
 - [ ] `pcb-top`, `pcb-bottom`, with the heat sink off
@@ -39,7 +39,7 @@ A fix for one board can break others, so tell us what it touches:
 - [ ] Only this board's files
 - [ ] A kernel patch
 - [ ] A family's U-Boot
-- [ ] An extra: FFmpeg, VA-API, Mesa, other: …
+- [ ] A package: FFmpeg, VA-API, Mesa, other: …
 - [ ] A driver other boards use
 
 Which families does it reach, and where did you run it on each? …

@@ -39,7 +39,6 @@ our boxes. A board's key names its model (`h96max-m20`), never its SoC.
 | `modules/`          | each out-of-tree driver: its pin, our patches, the step packaging it per kernel                |
 | `uboot/`            | each U-Boot a board package ships, and each FEL loader: pin, defconfig, the step building it   |
 | `package/`          | the steps building `tvb-<board>`, `tvb-firmware-<chip>`, `tvb-base` and `tvb-archive-keyring`  |
-| `extras/<package>/` | an upstream release Debian does not ship, built by its own script                              |
 | `va-driver/`        | our VA-API driver: its source, every backend in one build, the step building `tvb-va-driver`   |
 | `src/<library>/`    | a userspace library of our own: its source, its tests, its own build and install               |
 | `packages/<group>/` | a package in the new layout: its recipe and `debian/`, built from `src/` or upstream           |
@@ -100,7 +99,7 @@ another, so nothing rots when one is rewritten.
 | `session/<name>/worklog.md`              | a session's dated history                                            |
 | `docs/emmc-layout.md`                    | the measured eMMC map: every replicated structure and its sectors    |
 | `docs/build.md`                          | `./build.sh`: hosts, steps, outputs, and making a release            |
-| `docs/release-checklist.md`              | what a new package needs to build and publish: extras, new steps     |
+| `docs/release-checklist.md`              | what a new package needs to build and publish: recipes, new steps    |
 | `site/README.md`                         | the public page: one HTML file from the repo, deployed on a release  |
 | `docs/sources.md`                        | every upstream we build from: what floats, what is pinned, and why   |
 | `docs/migrate.md`                        | moving a box off the overlay: in place on Rockchip, or a reinstall   |

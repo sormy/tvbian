@@ -17,3 +17,13 @@
   experimental. The suite's system step fails a display manager enabled at boot (`units.autostart`).
   greetd disabled on the M2 Plus; greetd and gtkgreet purged on the M20 and the H313, left over from
   `tvb-desktop`'s removal.
+
+## 2026-12-05 — WhiteSur a recipe
+
+- `extras/whitesur` moved to `packages/desktop/whitesur`, held as the desktop is: the GTK theme's
+  tag the source, the icons at the same tag and the cursors at their commit fetched by
+  `debian/rules`, each hash checked; `Epoch: 1` above `2026.09.10+tvb2`, the extra's last
+  publication. The last extra: `extras/`, its build, plan and repo steps and its test removed.
+- Its payload against the M2 Plus's installed `2026.09.10+tvb2`: the same 21229 files at the same
+  paths; 28 PNGs of the Dark theme's `unity/` differ in their `tIME` chunk alone, the image data
+  identical.

@@ -1,0 +1,8 @@
+# WhiteSur's GTK, icon and cursor themes, light and dark, which Debian does not package
+Source: https://github.com/vinceliuice/WhiteSur-gtk-theme.git
+Mode: git
+Matching-Pattern: refs/tags/(2026-09-10)
+Kind: own
+# above 2026.09.10+tvb<n>, which it was published at as an extra
+Epoch: 1
+Held: video in Falkon is not watchable yet: the desktop's GPU path is too slow on Mali-450

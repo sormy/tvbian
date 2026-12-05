@@ -17,11 +17,11 @@ below.
 - [ ] **Our patches upstream before new ones**: what we carry we rebuild, keep warm and bump.
       WebKit's (`docs/todo/falkon-wpe.md`) first, its builds the dearest; then Falkon's, FFmpeg's
       request decoders and the kernels' codec patches, each as its upstream takes them.
-- [ ] **Pinned upstreams bumped by a process, not by hand**: each extra, recipe and kernel pins what
-      it builds from: a release (`ffmpeg9` 9.0.2, `librice` 0.4.3, `deqp`, `whitesur`), a tool or
+- [ ] **Pinned upstreams bumped by a process, not by hand**: each recipe and kernel pins what it
+      builds from: a release (`ffmpeg9` 9.0.2, `librice` 0.4.3, `deqp`, `whitesur`), a tool or
       library inside a build (cbindgen 0.29.4, MPP 1.1.0, the deqp runner, the cursors commit), a
       kernel release or commit (`kernel/*.conf`). Wanted: one command that lists each pin against
-      its upstream's newest, and a bump that rebuilds the extra, checks its patches still apply,
+      its upstream's newest, and a bump that rebuilds the package, checks its patches still apply,
       runs its tests and the box checks it touches, before anything is committed; then run on a
       schedule, its findings as to-dos. The recipes that follow Debian (`wpewebkit` from sid) are in
       it too: they take the suite's newest source at build time, so the process notices the suite
@@ -32,7 +32,7 @@ below.
       its SoC's; today they build from 4066 generic options (`rk35xx-next`) to 6524 (`meson64`), and
       their default CPU governors differ.
 - [ ] **Orphaned packages retired from the repo**: `release/expire.py` keeps every package's newest
-      version for good, so a package no release publishes any more (an extra dropped, as
+      version for good, so a package no release publishes any more (a package dropped, as
       `gst-plugins-bad`, or a package renamed) stays in the index forever and boxes keep it
       installed. Wanted: expiry notices a package no run's plan names and retires it
       `TVB_APT_KEEP_DAYS` after its last publication, the policy older versions follow; the
@@ -99,7 +99,7 @@ below.
       virtual RTC, the vendor's SPI); the RK3528 stays vendor.
 
 - [ ] **Every script reads as `AGENTS.md` asks**: settings named at the top, one step a line, Python
-      where it parses. `extras/` already does.
+      where it parses.
 
 - [ ] **A package's install keeps the boot menu's default**: installing a board package regenerates
       `extlinux.conf` and its default goes back to the first entry, next2's.

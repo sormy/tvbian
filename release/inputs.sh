@@ -1,7 +1,7 @@
 #!/bin/bash
 # Print the X-Tvb-Inputs hash of one package group: what the plan compares with the published deb.
 #   inputs.sh kernel <kernel/*.conf> <ref> | board <board> | firmware <dir> | base | keyring |
-#             extra <name> <Debian's version> | va-driver | session <name>
+#             va-driver | session <name>
 # Beside the files, the versions of the tools that shape the group's bytes: none for copied files,
 # so a build image changed for another step rebuilds nothing it does not touch.
 set -euo pipefail
@@ -45,10 +45,6 @@ files() {
       echo base/package.list package/base.sh package/install-list.sh
       sed -E 's/#.*//' base/package.list | awk 'NF && $1 != "link" {print "base/" $2}' ;;
     keyring) echo keyring/tvb-archive-keyring.gpg package/keyring.sh ;;
-    extra)
-      echo "extras/$2/extra.conf" extras/build.sh "extras/$2/build.sh"
-      # shellcheck source=/dev/null
-      (. "extras/$2/extra.conf"; echo ${PATCHES:-}; [ -z "${SOURCES:-}" ] || find $SOURCES -type f | sort) ;;
     va-driver) echo va-driver/build.sh va-driver/src/* va-driver/deb/* patches/mpp/* ;;
     session)
       echo "session/$2/session.conf" "session/$2/package.list" package/session.sh \
