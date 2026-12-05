@@ -12,7 +12,7 @@ differently. They ship as the `ffmpeg` shadow, Debian's packages at a version ab
 | Patch               | Adds                                                                                         | From      |
 | ------------------- | -------------------------------------------------------------------------------------------- | --------- |
 | `0000-00`           | `debian/`: V4L2 request, mem2mem and MPP in every build, under version 3                     | ours      |
-| `0000-01`–`0000-06` | `rkmpp` from upstream since 7.1: the decoder's fixes, the H.264 and HEVC encoders            | FFmpeg    |
+| `0000-01`–`0000-06` | `rkmpp` from upstream since 7.1: decoder fixes, the encoders; `-04`, `-05` now in 7.1.6      | FFmpeg    |
 | `0000-07`–`0000-10` | HEVC drops a picture whose reference is lost, unless `output_corrupt` or `showall` asks      | FFmpeg    |
 | `0001-01`–`0001-13` | `v4l2request`: MPEG-2, H.264, HEVC, VP8, VP9, AV1 hwaccels                                   | LibreELEC |
 | `0002`              | `v4l2request` VC-1                                                                           | LibreELEC |

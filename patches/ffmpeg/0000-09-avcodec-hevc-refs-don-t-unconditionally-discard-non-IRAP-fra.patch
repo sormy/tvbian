@@ -13,7 +13,7 @@ Signed-off-by: James Almer <jamrial@gmail.com>
  1 file changed, 1 insertion(+)
 
 diff --git a/libavcodec/hevc/refs.c b/libavcodec/hevc/refs.c
-index 2d8be5c..eea8e27 100644
+index 7dcd507..7439be6 100644
 --- a/libavcodec/hevc/refs.c
 +++ b/libavcodec/hevc/refs.c
 @@ -206,6 +206,7 @@ int ff_hevc_set_new_ref(HEVCContext *s, HEVCLayerContext *l, int poc)

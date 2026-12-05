@@ -9,7 +9,7 @@ Subject: [PATCH] avcodec: Mark init and close functions as av_cold
  1 file changed, 3 insertions(+), 3 deletions(-)
 
 diff --git a/libavcodec/rkmppdec.c b/libavcodec/rkmppdec.c
-index 47b076d..080c7f7 100644
+index a8b3fb0..0743462 100644
 --- a/libavcodec/rkmppdec.c
 +++ b/libavcodec/rkmppdec.c
 @@ -123,7 +123,7 @@ static int rkmpp_write_data(AVCodecContext *avctx, uint8_t *buffer, int size, in
@@ -30,8 +30,8 @@ index 47b076d..080c7f7 100644
  {
      RKMPPDecodeContext *rk_context = avctx->priv_data;
      RKMPPDecoder *decoder = NULL;
-@@ -517,7 +517,7 @@ static int rkmpp_receive_frame(AVCodecContext *avctx, AVFrame *frame)
-     return rkmpp_retrieve_frame(avctx, frame);
+@@ -528,7 +528,7 @@ static int rkmpp_receive_frame(AVCodecContext *avctx, AVFrame *frame)
+     return ret;
  }
  
 -static void rkmpp_flush(AVCodecContext *avctx)

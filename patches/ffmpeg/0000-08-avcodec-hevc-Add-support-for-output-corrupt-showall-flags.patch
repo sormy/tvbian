@@ -18,10 +18,10 @@ Signed-off-by: Zhao Zhili <zhilizhao@tencent.com>
  6 files changed, 54 insertions(+), 4 deletions(-)
 
 diff --git a/libavcodec/hevc/hevcdec.c b/libavcodec/hevc/hevcdec.c
-index d345e51..a513b99 100644
+index 475a626..82be993 100644
 --- a/libavcodec/hevc/hevcdec.c
 +++ b/libavcodec/hevc/hevcdec.c
-@@ -3223,9 +3223,19 @@ static int hevc_frame_start(HEVCContext *s, HEVCLayerContext *l,
+@@ -3234,9 +3234,19 @@ static int hevc_frame_start(HEVCContext *s, HEVCLayerContext *l,
      s->first_nal_type    = s->nal_unit_type;
      s->poc               = s->sh.poc;
  
@@ -42,7 +42,7 @@ index d345e51..a513b99 100644
  
      /* 8.3.1 */
      if (s->temporal_id == 0 &&
-@@ -3601,6 +3611,12 @@ fail:
+@@ -3622,6 +3632,12 @@ fail:
      return ret;
  }
  
@@ -55,7 +55,7 @@ index d345e51..a513b99 100644
  static int decode_nal_units(HEVCContext *s, const uint8_t *buf, int length)
  {
      int i, ret = 0;
-@@ -3611,6 +3627,8 @@ static int decode_nal_units(HEVCContext *s, const uint8_t *buf, int length)
+@@ -3632,6 +3648,8 @@ static int decode_nal_units(HEVCContext *s, const uint8_t *buf, int length)
      s->last_eos = s->eos;
      s->eos = 0;
      s->slice_initialized = 0;
@@ -64,7 +64,7 @@ index d345e51..a513b99 100644
  
      for (int i = 0; i < FF_ARRAY_ELEMS(s->layers); i++) {
          HEVCLayerContext *l = &s->layers[i];
-@@ -3632,6 +3650,7 @@ static int decode_nal_units(HEVCContext *s, const uint8_t *buf, int length)
+@@ -3653,6 +3671,7 @@ static int decode_nal_units(HEVCContext *s, const uint8_t *buf, int length)
              s->pkt.nals[i].type == HEVC_NAL_EOS_NUT) {
              if (eos_at_start) {
                  s->last_eos = 1;
@@ -72,7 +72,7 @@ index d345e51..a513b99 100644
              } else {
                  s->eos = 1;
              }
-@@ -4007,6 +4026,7 @@ static int hevc_update_thread_context(AVCodecContext *dst,
+@@ -4029,6 +4048,7 @@ static int hevc_update_thread_context(AVCodecContext *dst,
      s->sei.common.content_light        = s0->sei.common.content_light;
      s->sei.tdrdi                       = s0->sei.tdrdi;
      s->sei.recovery_point              = s0->sei.recovery_point;
@@ -81,7 +81,7 @@ index d345e51..a513b99 100644
      return 0;
  }
 diff --git a/libavcodec/hevc/hevcdec.h b/libavcodec/hevc/hevcdec.h
-index 473709b..00de598 100644
+index 582c818..1ab2536 100644
 --- a/libavcodec/hevc/hevcdec.h
 +++ b/libavcodec/hevc/hevcdec.h
 @@ -78,6 +78,10 @@
@@ -112,7 +112,7 @@ index 473709b..00de598 100644
      // NoRaslOutputFlag associated with the last IRAP frame
      int no_rasl_output_flag;
 diff --git a/libavcodec/hevc/refs.c b/libavcodec/hevc/refs.c
-index 24fea34..2d8be5c 100644
+index 7f220ae..7dcd507 100644
 --- a/libavcodec/hevc/refs.c
 +++ b/libavcodec/hevc/refs.c
 @@ -34,6 +34,8 @@
@@ -122,8 +122,8 @@ index 24fea34..2d8be5c 100644
 +    if (!(frame->flags & ~HEVC_FRAME_FLAG_CORRUPT))
 +        frame->flags = 0;
      if (!frame->flags) {
-         ff_progress_frame_unref(&frame->tf);
-         av_frame_unref(frame->frame_grain);
+         ff_refstruct_unref(&frame->hwaccel_picture_private);
+ 
 @@ -179,6 +181,7 @@ int ff_hevc_set_new_ref(HEVCContext *s, HEVCLayerContext *l, int poc)
  {
      HEVCFrame *ref;
