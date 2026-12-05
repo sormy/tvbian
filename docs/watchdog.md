@@ -35,6 +35,10 @@ sleeps as long as it likes; one that does not resets a box asleep past its windo
 | `dmesg-ramoops-N`   | a panic or oops: the kernel's last log                          |
 | `console-ramoops-N` | the boot before's console, kept on any warm reboot; not a crash |
 
+A `dmesg-ramoops-N` starting `DPM device timeout` names a device stuck 60 s in its suspend or resume
+callback: the kernel panics with its stack before the hardware's window runs out, which leaves no
+record. A device stuck in its noirq callbacks is past it, left to the hardware.
+
 ## Turn it off
 
 On the box, `RuntimeWatchdogSec=off` in the same drop-in, then:

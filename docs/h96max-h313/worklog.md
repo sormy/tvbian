@@ -723,3 +723,18 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   still connected, pinging.
 - `pm_async=off` dropped from `BOARD_CMDLINE`: the board package installed, a normal boot, 10 of 10
   sleeps wake.
+
+## 2026-12-05 — the DPM watchdog: a stuck suspend or resume callback panics with its stack
+
+- `CONFIG_DPM_WATCHDOG` times each device's suspend and resume callback, not the noirq, late or
+  early ones, and panics past its limit with the callback's stack in pstore. Its default, 120 s,
+  never fires here: `base/watchdog.conf` arms the hardware watchdog at 80 s, and a box hung in
+  resume has a frozen systemd that stops pinging it. Every family's fragment now sets 60 s.
+- A test hook stalling 200 s in its suspend callback, on 6.18.66: the stall at 238.1 s,
+  `PM: **** DPM device timeout ****` with `sleep_stall_suspend` on the stack at 298.25 s, the panic
+  in pstore, the box back 99 s after the sleep began, by ping.
+- The AIC8800 module from before `aic8800/100` loaded by hand on the same kernel: one sleep hung and
+  the box came back after 203 s with no new pstore record: the hardware watchdog's reset, a hang
+  outside the callbacks the DPM watchdog times.
+- Not this todo item: a device stuck in its noirq suspend is outside the DPM watchdog, and
+  `tools/validate/sleep-stall` still needs the hardware watchdog to end it.

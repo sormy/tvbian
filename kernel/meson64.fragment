@@ -14,6 +14,11 @@ CONFIG_DMABUF_HEAPS_CMA=y
 # every family: a panic reboots, and leaves its log in pstore
 CONFIG_PSTORE_RAM=y
 CONFIG_PANIC_TIMEOUT=10
+# every family: a device stuck in suspend or resume panics, its stack in pstore, before
+# base/watchdog.conf's 80 s hardware watchdog resets the box without one
+CONFIG_PM_DEBUG=y
+CONFIG_DPM_WATCHDOG=y
+CONFIG_DPM_WATCHDOG_TIMEOUT=60
 # every family: a kernel that preempts anywhere, at a tick 50 and 60 Hz frames both divide; the UI and
 # audio threads wait on no kernel loop
 CONFIG_PREEMPT=y

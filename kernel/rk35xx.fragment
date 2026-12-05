@@ -18,6 +18,11 @@ CONFIG_FONT_TER16x32=y
 # every family: a panic reboots, and leaves its log in pstore
 CONFIG_PSTORE_RAM=y
 CONFIG_PANIC_TIMEOUT=10
+# every family: a device stuck in suspend or resume panics, its stack in pstore, before
+# base/watchdog.conf's 80 s hardware watchdog resets the box without one
+CONFIG_PM_DEBUG=y
+CONFIG_DPM_WATCHDOG=y
+CONFIG_DPM_WATCHDOG_TIMEOUT=60
 # a kernel under test entered by kexec, past the bootloader and the firmware's reset
 CONFIG_KEXEC=y
 CONFIG_KEXEC_FILE=y
