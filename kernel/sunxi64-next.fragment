@@ -7,3 +7,7 @@ CONFIG_BOOTPARAM_SOFTLOCKUP_PANIC=1
 CONFIG_NTFS3_FS=m
 # LibreELEC's AC200 core and PHY both build as ac200.ko: the core built in
 CONFIG_MFD_AC200=y
+# tcrypt, which validate's crypto bench times each driver with
+CONFIG_CRYPTO_BENCHMARK=m
+# the kernel's self-tests check each algorithm it registers, their verdict in /proc/crypto
+CONFIG_CRYPTO_SELFTESTS=y

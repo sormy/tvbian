@@ -1,0 +1,168 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] crypto: sun8i-ce - Add AES CTS on the H616
+
+The H616's crypto engine lists CTS among its AES modes. Offer
+cts(cbc(aes)) on the H616, each request marked the last package of its
+message as the vendor's driver marks it; every other variant marks CTS
+unsupported.
+
+A CTS request takes any length past one block, where the other modes
+take whole blocks; one block or less goes to the fallback, as a length
+the engine's word-sized DMA does not cover already does.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/drivers/crypto/allwinner/sun8i-ce/sun8i-ce-cipher.c b/drivers/crypto/allwinner/sun8i-ce/sun8i-ce-cipher.c
+index 68fb656..e412384 100644
+--- a/drivers/crypto/allwinner/sun8i-ce/sun8i-ce-cipher.c
++++ b/drivers/crypto/allwinner/sun8i-ce/sun8i-ce-cipher.c
+@@ -60,7 +60,9 @@ static int sun8i_ce_cipher_need_fallback(struct skcipher_request *areq)
+ 	if (algt->ce_blockmode == CE_ID_OP_XTS && op->keylen == 2 * AES_KEYSIZE_192)
+ 		return true;
+ 
+-	if (areq->cryptlen % 16) {
++	/* CTS steals from the block before a partial last one: past one block */
++	if (algt->ce_blockmode == CE_ID_OP_CTS ? areq->cryptlen <= AES_BLOCK_SIZE :
++	    areq->cryptlen % 16) {
+ 		if (IS_ENABLED(CONFIG_CRYPTO_DEV_SUN8I_CE_DEBUG))
+ 			algt->stat_fb_mod16++;
+ 
+@@ -222,6 +224,9 @@ static int sun8i_ce_cipher_prepare(struct skcipher_request *areq,
+ 	if (algt->ce_blockmode == CE_ID_OP_CTR)
+ 		sym |= crypto_skcipher_ivsize(tfm) == AES_BLOCK_SIZE ?
+ 		       CE_CTR_128BITS : CE_CTR_64BITS;
++	/* a request is a whole CTS message, its last package */
++	if (algt->ce_blockmode == CE_ID_OP_CTS)
++		sym |= CE_CTS_LAST;
+ 	/* a request is a whole XTS sequence, its first block and its last */
+ 	if (algt->ce_blockmode == CE_ID_OP_XTS)
+ 		sym |= CE_XTS_FIRST | CE_XTS_LAST;
+diff --git a/drivers/crypto/allwinner/sun8i-ce/sun8i-ce-core.c b/drivers/crypto/allwinner/sun8i-ce/sun8i-ce-core.c
+index 8f99c79..19d2311 100644
+--- a/drivers/crypto/allwinner/sun8i-ce/sun8i-ce-core.c
++++ b/drivers/crypto/allwinner/sun8i-ce/sun8i-ce-core.c
+@@ -41,7 +41,7 @@ static const struct ce_variant ce_h3_variant = {
+ 	.alg_hash = { CE_ALG_MD5, CE_ALG_SHA1, CE_ALG_SHA224, CE_ALG_SHA256,
+ 		CE_ALG_SHA384, CE_ALG_SHA512
+ 	},
+-	.op_mode = { CE_OP_ECB, CE_OP_CBC, CE_ID_NOTSUPP, CE_ID_NOTSUPP
++	.op_mode = { CE_OP_ECB, CE_OP_CBC, CE_ID_NOTSUPP, CE_ID_NOTSUPP, CE_ID_NOTSUPP
+ 	},
+ 	.ce_clks = {
+ 		{ "bus", 0, 200000000 },
+@@ -57,7 +57,7 @@ static const struct ce_variant ce_h5_variant = {
+ 	.alg_hash = { CE_ALG_MD5, CE_ALG_SHA1, CE_ALG_SHA224, CE_ALG_SHA256,
+ 		CE_ID_NOTSUPP, CE_ID_NOTSUPP
+ 	},
+-	.op_mode = { CE_OP_ECB, CE_OP_CBC, CE_ID_NOTSUPP, CE_ID_NOTSUPP
++	.op_mode = { CE_OP_ECB, CE_OP_CBC, CE_ID_NOTSUPP, CE_ID_NOTSUPP, CE_ID_NOTSUPP
+ 	},
+ 	.ce_clks = {
+ 		{ "bus", 0, 200000000 },
+@@ -73,7 +73,7 @@ static const struct ce_variant ce_h6_variant = {
+ 	.alg_hash = { CE_ALG_MD5, CE_ALG_SHA1, CE_ALG_SHA224, CE_ALG_SHA256,
+ 		CE_ALG_SHA384, CE_ALG_SHA512
+ 	},
+-	.op_mode = { CE_OP_ECB, CE_OP_CBC, CE_ID_NOTSUPP, CE_ID_NOTSUPP
++	.op_mode = { CE_OP_ECB, CE_OP_CBC, CE_ID_NOTSUPP, CE_ID_NOTSUPP, CE_ID_NOTSUPP
+ 	},
+ 	.cipher_t_dlen_in_bytes = true,
+ 	.hash_t_dlen_in_bits = true,
+@@ -93,7 +93,7 @@ static const struct ce_variant ce_h616_variant = {
+ 	.alg_hash = { CE_ALG_MD5, CE_ALG_SHA1, CE_ALG_SHA224, CE_ALG_SHA256,
+ 		CE_ALG_SHA384, CE_ALG_SHA512
+ 	},
+-	.op_mode = { CE_OP_ECB, CE_OP_CBC, CE_OP_CTR, CE_OP_XTS
++	.op_mode = { CE_OP_ECB, CE_OP_CBC, CE_OP_CTR, CE_OP_XTS, CE_OP_CTS
+ 	},
+ 	.cipher_t_dlen_in_bytes = true,
+ 	.hash_t_dlen_in_bits = true,
+@@ -115,7 +115,7 @@ static const struct ce_variant ce_a64_variant = {
+ 	.alg_hash = { CE_ALG_MD5, CE_ALG_SHA1, CE_ALG_SHA224, CE_ALG_SHA256,
+ 		CE_ID_NOTSUPP, CE_ID_NOTSUPP
+ 	},
+-	.op_mode = { CE_OP_ECB, CE_OP_CBC, CE_ID_NOTSUPP, CE_ID_NOTSUPP
++	.op_mode = { CE_OP_ECB, CE_OP_CBC, CE_ID_NOTSUPP, CE_ID_NOTSUPP, CE_ID_NOTSUPP
+ 	},
+ 	.ce_clks = {
+ 		{ "bus", 0, 200000000 },
+@@ -131,7 +131,7 @@ static const struct ce_variant ce_d1_variant = {
+ 	.alg_hash = { CE_ALG_MD5, CE_ALG_SHA1, CE_ALG_SHA224, CE_ALG_SHA256,
+ 		CE_ALG_SHA384, CE_ALG_SHA512
+ 	},
+-	.op_mode = { CE_OP_ECB, CE_OP_CBC, CE_ID_NOTSUPP, CE_ID_NOTSUPP
++	.op_mode = { CE_OP_ECB, CE_OP_CBC, CE_ID_NOTSUPP, CE_ID_NOTSUPP, CE_ID_NOTSUPP
+ 	},
+ 	.ce_clks = {
+ 		{ "bus", 0, 200000000 },
+@@ -149,7 +149,7 @@ static const struct ce_variant ce_r40_variant = {
+ 	.alg_hash = { CE_ALG_MD5, CE_ALG_SHA1, CE_ALG_SHA224, CE_ALG_SHA256,
+ 		CE_ID_NOTSUPP, CE_ID_NOTSUPP
+ 	},
+-	.op_mode = { CE_OP_ECB, CE_OP_CBC, CE_ID_NOTSUPP, CE_ID_NOTSUPP
++	.op_mode = { CE_OP_ECB, CE_OP_CBC, CE_ID_NOTSUPP, CE_ID_NOTSUPP, CE_ID_NOTSUPP
+ 	},
+ 	.ce_clks = {
+ 		{ "bus", 0, 200000000 },
+@@ -321,6 +321,37 @@ static struct sun8i_ce_alg_template ce_algs[] = {
+ 		.do_one_request = sun8i_ce_cipher_do_one,
+ 	},
+ },
++{
++	.type = CRYPTO_ALG_TYPE_SKCIPHER,
++	.ce_algo_id = CE_ID_CIPHER_AES,
++	.ce_blockmode = CE_ID_OP_CTS,
++	.alg.skcipher.base = {
++		.base = {
++			.cra_name = "cts(cbc(aes))",
++			.cra_driver_name = "cts-cbc-aes-sun8i-ce",
++			.cra_priority = 400,
++			.cra_blocksize = AES_BLOCK_SIZE,
++			.cra_flags = CRYPTO_ALG_TYPE_SKCIPHER |
++				CRYPTO_ALG_ASYNC |
++				CRYPTO_ALG_NEED_FALLBACK,
++			.cra_ctxsize = sizeof(struct sun8i_cipher_tfm_ctx),
++			.cra_module = THIS_MODULE,
++			.cra_alignmask = 0xf,
++			.cra_init = sun8i_ce_cipher_init,
++			.cra_exit = sun8i_ce_cipher_exit,
++		},
++		.min_keysize	= AES_MIN_KEY_SIZE,
++		.max_keysize	= AES_MAX_KEY_SIZE,
++		.ivsize		= AES_BLOCK_SIZE,
++		.walksize	= 2 * AES_BLOCK_SIZE,
++		.setkey		= sun8i_ce_aes_setkey,
++		.encrypt	= sun8i_ce_skencrypt,
++		.decrypt	= sun8i_ce_skdecrypt,
++	},
++	.alg.skcipher.op = {
++		.do_one_request = sun8i_ce_cipher_do_one,
++	},
++},
+ {
+ 	.type = CRYPTO_ALG_TYPE_SKCIPHER,
+ 	.ce_algo_id = CE_ID_CIPHER_RAES,
+diff --git a/drivers/crypto/allwinner/sun8i-ce/sun8i-ce.h b/drivers/crypto/allwinner/sun8i-ce/sun8i-ce.h
+index 9e34c84..5513dd9 100644
+--- a/drivers/crypto/allwinner/sun8i-ce/sun8i-ce.h
++++ b/drivers/crypto/allwinner/sun8i-ce/sun8i-ce.h
+@@ -47,7 +47,9 @@
+ #define CE_OP_ECB	0
+ #define CE_OP_CBC	(1 << 8)
+ #define CE_OP_CTR	(2 << 8)
++#define CE_OP_CTS	(3 << 8)
+ #define CE_OP_XTS	(9 << 8)
++#define CE_CTS_LAST	BIT(16)
+ #define CE_XTS_FIRST	BIT(12)
+ #define CE_XTS_LAST	BIT(13)
+ /* CTR mode's counter width: the whole block, as ctr() counts */
+@@ -89,7 +91,8 @@
+ #define CE_ID_OP_CBC	1
+ #define CE_ID_OP_CTR	2
+ #define CE_ID_OP_XTS	3
+-#define CE_ID_OP_MAX	4
++#define CE_ID_OP_CTS	4
++#define CE_ID_OP_MAX	5
+ 
+ /* Used in CE registers */
+ #define CE_ERR_ALGO_NOTSUP	BIT(0)

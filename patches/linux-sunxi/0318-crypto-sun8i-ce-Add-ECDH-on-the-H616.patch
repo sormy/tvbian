@@ -1,0 +1,522 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] crypto: sun8i-ce - Add ECDH on the H616
+
+The H616's crypto engine multiplies a point by a scalar: method 0x21,
+point multiplication in the asymmetric control with the width in
+words, and the prime, the scalar, a and the point read, little-endian
+and in that order, from the source; the product's x and y follow in the
+destination. Offer ecdh-nist-p192, -p256 and -p384 on the H616, the
+key generated, checked and the peer's point validated as the generic
+code does them; only the multiplications run on the engine.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/drivers/crypto/allwinner/Kconfig b/drivers/crypto/allwinner/Kconfig
+index f8a6bac..4b39971 100644
+--- a/drivers/crypto/allwinner/Kconfig
++++ b/drivers/crypto/allwinner/Kconfig
+@@ -79,6 +79,14 @@ config CRYPTO_DEV_SUN8I_CE_RSA
+ 	  Say y to raise to a power modulo on the H616's crypto engine, for
+ 	  RSA with a 512, 1024, 2048 or 4096-bit modulus.
+ 
++config CRYPTO_DEV_SUN8I_CE_ECDH
++	bool "Support for ECDH on sun8i-ce"
++	depends on CRYPTO_DEV_SUN8I_CE
++	select CRYPTO_ECDH
++	help
++	  Say y to multiply points on the H616's crypto engine, for ECDH on
++	  the NIST P-192, P-256 and P-384 curves.
++
+ config CRYPTO_DEV_SUN8I_CE_TRNG
+ 	bool "Support for Allwinner Crypto Engine TRNG"
+ 	depends on CRYPTO_DEV_SUN8I_CE
+diff --git a/drivers/crypto/allwinner/sun8i-ce/Makefile b/drivers/crypto/allwinner/sun8i-ce/Makefile
+index 8e8e0b6..ff9889c 100644
+--- a/drivers/crypto/allwinner/sun8i-ce/Makefile
++++ b/drivers/crypto/allwinner/sun8i-ce/Makefile
+@@ -3,3 +3,4 @@ sun8i-ce-y += sun8i-ce-core.o sun8i-ce-cipher.o
+ sun8i-ce-$(CONFIG_CRYPTO_DEV_SUN8I_CE_HASH) += sun8i-ce-hash.o
+ sun8i-ce-$(CONFIG_CRYPTO_DEV_SUN8I_CE_TRNG) += sun8i-ce-trng.o
+ sun8i-ce-$(CONFIG_CRYPTO_DEV_SUN8I_CE_RSA) += sun8i-ce-rsa.o
++sun8i-ce-$(CONFIG_CRYPTO_DEV_SUN8I_CE_ECDH) += sun8i-ce-ecdh.o
+diff --git a/drivers/crypto/allwinner/sun8i-ce/sun8i-ce-core.c b/drivers/crypto/allwinner/sun8i-ce/sun8i-ce-core.c
+index ec2a8cf..78ca947 100644
+--- a/drivers/crypto/allwinner/sun8i-ce/sun8i-ce-core.c
++++ b/drivers/crypto/allwinner/sun8i-ce/sun8i-ce-core.c
+@@ -116,6 +116,7 @@ static const struct ce_variant ce_h616_variant = {
+ 	.esr = ESR_H6,
+ 	.trng = CE_ALG_TRNG_V2,
+ 	.has_rsa = true,
++	.has_ecc = true,
+ };
+ 
+ static const struct ce_variant ce_a64_variant = {
+@@ -997,6 +998,77 @@ static struct sun8i_ce_alg_template ce_algs[] = {
+ 	},
+ },
+ #endif
++#ifdef CONFIG_CRYPTO_DEV_SUN8I_CE_ECDH
++{
++	.type = CRYPTO_ALG_TYPE_KPP,
++	.ce_algo_id = ECC_CURVE_NIST_P192,
++	.alg.kpp.base = {
++		.set_secret = sun8i_ce_ecdh_set_secret,
++		.generate_public_key = sun8i_ce_ecdh_compute,
++		.compute_shared_secret = sun8i_ce_ecdh_compute,
++		.max_size = sun8i_ce_ecdh_max_size,
++		.init = sun8i_ce_ecdh_init,
++		.exit = sun8i_ce_ecdh_exit,
++		.base = {
++			.cra_name = "ecdh-nist-p192",
++			.cra_driver_name = "ecdh-nist-p192-sun8i-ce",
++			.cra_priority = 400,
++			.cra_flags = CRYPTO_ALG_ASYNC,
++			.cra_ctxsize = sizeof(struct sun8i_ce_ecdh_ctx),
++			.cra_module = THIS_MODULE,
++		},
++	},
++	.alg.kpp.op = {
++		.do_one_request = sun8i_ce_ecdh_run,
++	},
++},
++{
++	.type = CRYPTO_ALG_TYPE_KPP,
++	.ce_algo_id = ECC_CURVE_NIST_P256,
++	.alg.kpp.base = {
++		.set_secret = sun8i_ce_ecdh_set_secret,
++		.generate_public_key = sun8i_ce_ecdh_compute,
++		.compute_shared_secret = sun8i_ce_ecdh_compute,
++		.max_size = sun8i_ce_ecdh_max_size,
++		.init = sun8i_ce_ecdh_init,
++		.exit = sun8i_ce_ecdh_exit,
++		.base = {
++			.cra_name = "ecdh-nist-p256",
++			.cra_driver_name = "ecdh-nist-p256-sun8i-ce",
++			.cra_priority = 400,
++			.cra_flags = CRYPTO_ALG_ASYNC,
++			.cra_ctxsize = sizeof(struct sun8i_ce_ecdh_ctx),
++			.cra_module = THIS_MODULE,
++		},
++	},
++	.alg.kpp.op = {
++		.do_one_request = sun8i_ce_ecdh_run,
++	},
++},
++{
++	.type = CRYPTO_ALG_TYPE_KPP,
++	.ce_algo_id = ECC_CURVE_NIST_P384,
++	.alg.kpp.base = {
++		.set_secret = sun8i_ce_ecdh_set_secret,
++		.generate_public_key = sun8i_ce_ecdh_compute,
++		.compute_shared_secret = sun8i_ce_ecdh_compute,
++		.max_size = sun8i_ce_ecdh_max_size,
++		.init = sun8i_ce_ecdh_init,
++		.exit = sun8i_ce_ecdh_exit,
++		.base = {
++			.cra_name = "ecdh-nist-p384",
++			.cra_driver_name = "ecdh-nist-p384-sun8i-ce",
++			.cra_priority = 400,
++			.cra_flags = CRYPTO_ALG_ASYNC,
++			.cra_ctxsize = sizeof(struct sun8i_ce_ecdh_ctx),
++			.cra_module = THIS_MODULE,
++		},
++	},
++	.alg.kpp.op = {
++		.do_one_request = sun8i_ce_ecdh_run,
++	},
++},
++#endif
+ #ifdef CONFIG_CRYPTO_DEV_SUN8I_CE_RSA
+ {
+ 	.type = CRYPTO_ALG_TYPE_AKCIPHER,
+@@ -1088,6 +1160,14 @@ static int sun8i_ce_debugfs_show(struct seq_file *seq, void *v)
+ 				   ce_algs[i].alg.akcipher.base.base.cra_name,
+ 				   ce_algs[i].stat_req);
+ 			break;
++#endif
++#ifdef CONFIG_CRYPTO_DEV_SUN8I_CE_ECDH
++		case CRYPTO_ALG_TYPE_KPP:
++			seq_printf(seq, "%s %s reqs=%lu\n",
++				   ce_algs[i].alg.kpp.base.base.cra_driver_name,
++				   ce_algs[i].alg.kpp.base.base.cra_name,
++				   ce_algs[i].stat_req);
++			break;
+ #endif
+ 		}
+ 	}
+@@ -1343,6 +1423,23 @@ static int sun8i_ce_register_algs(struct sun8i_ce_dev *ce)
+ 				return err;
+ 			}
+ 			break;
++#endif
++#ifdef CONFIG_CRYPTO_DEV_SUN8I_CE_ECDH
++		case CRYPTO_ALG_TYPE_KPP:
++			if (!ce->variant->has_ecc) {
++				ce_algs[i].ce = NULL;
++				break;
++			}
++			dev_info(ce->dev, "Register %s\n",
++				 ce_algs[i].alg.kpp.base.base.cra_name);
++			err = crypto_engine_register_kpp(&ce_algs[i].alg.kpp);
++			if (err) {
++				dev_err(ce->dev, "ERROR: Fail to register %s\n",
++					ce_algs[i].alg.kpp.base.base.cra_name);
++				ce_algs[i].ce = NULL;
++				return err;
++			}
++			break;
+ #endif
+ 		default:
+ 			ce_algs[i].ce = NULL;
+@@ -1374,6 +1471,11 @@ static void sun8i_ce_unregister_algs(struct sun8i_ce_dev *ce)
+ 		case CRYPTO_ALG_TYPE_AKCIPHER:
+ 			crypto_engine_unregister_akcipher(&ce_algs[i].alg.akcipher);
+ 			break;
++#endif
++#ifdef CONFIG_CRYPTO_DEV_SUN8I_CE_ECDH
++		case CRYPTO_ALG_TYPE_KPP:
++			crypto_engine_unregister_kpp(&ce_algs[i].alg.kpp);
++			break;
+ #endif
+ 		}
+ 	}
+diff --git a/drivers/crypto/allwinner/sun8i-ce/sun8i-ce-ecdh.c b/drivers/crypto/allwinner/sun8i-ce/sun8i-ce-ecdh.c
+new file mode 100644
+index 0000000..9fa2db9
+--- /dev/null
++++ b/drivers/crypto/allwinner/sun8i-ce/sun8i-ce-ecdh.c
+@@ -0,0 +1,246 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * sun8i-ce-ecdh.c - ECDH on the Allwinner H616 crypto engine
++ *
++ * The engine multiplies a point by a scalar on a short Weierstrass curve, its
++ * operands little-endian: the prime, the scalar, a, then the point.
++ */
++#include <crypto/internal/kpp.h>
++#include <linux/dma-mapping.h>
++#include <linux/pm_runtime.h>
++#include <linux/scatterlist.h>
++#include <linux/slab.h>
++#include "sun8i-ce.h"
++
++/* the engine's point multiplication */
++#define CE_ECC_OP_MULT		(2 << 16)
++#define CE_ECC_MULT_OPERANDS	5
++
++static struct sun8i_ce_ecdh_ctx *sun8i_ce_ecdh_ctx(struct crypto_kpp *tfm)
++{
++	return kpp_tfm_ctx(tfm);
++}
++
++static unsigned int sun8i_ce_ecdh_ndigits(struct crypto_kpp *tfm)
++{
++	return sun8i_ce_ecdh_ctx(tfm)->curve->g.ndigits;
++}
++
++int sun8i_ce_ecdh_set_secret(struct crypto_kpp *tfm, const void *buf,
++			     unsigned int len)
++{
++	struct sun8i_ce_ecdh_ctx *ctx = sun8i_ce_ecdh_ctx(tfm);
++	unsigned int ndigits = sun8i_ce_ecdh_ndigits(tfm);
++	struct ecdh params;
++
++	if (crypto_ecdh_decode_key(buf, len, &params) < 0 ||
++	    params.key_size > sizeof(u64) * ndigits)
++		return -EINVAL;
++
++	memset(ctx->private_key, 0, sizeof(ctx->private_key));
++	if (!params.key || !params.key_size)
++		return ecc_gen_privkey(ctx->curve_id, ndigits, ctx->private_key);
++
++	ecc_digits_from_bytes(params.key, params.key_size, ctx->private_key,
++			      ndigits);
++	if (ecc_is_key_valid(ctx->curve_id, ndigits, ctx->private_key,
++			     params.key_size) < 0) {
++		memzero_explicit(ctx->private_key, params.key_size);
++		return -EINVAL;
++	}
++	return 0;
++}
++
++unsigned int sun8i_ce_ecdh_max_size(struct crypto_kpp *tfm)
++{
++	/* the public key, both coordinates */
++	return 2 * (sun8i_ce_ecdh_ndigits(tfm) << ECC_DIGITS_TO_BYTES_SHIFT);
++}
++
++int sun8i_ce_ecdh_compute(struct kpp_request *req)
++{
++	struct sun8i_ce_ecdh_ctx *ctx = sun8i_ce_ecdh_ctx(crypto_kpp_reqtfm(req));
++	struct sun8i_ce_ecdh_reqctx *rctx = kpp_request_ctx(req);
++	struct sun8i_ce_dev *ce = ctx->ce;
++
++	rctx->flow = sun8i_ce_get_engine_number(ce);
++	return crypto_transfer_kpp_request_to_engine(ce->chanlist[rctx->flow].engine,
++						     req);
++}
++
++static void sun8i_ce_ecdh_le(u8 *dst, const u64 *digits, unsigned int ndigits)
++{
++	unsigned int i;
++
++	for (i = 0; i < ndigits; i++)
++		put_unaligned_le64(digits[i], dst + 8 * i);
++}
++
++static void sun8i_ce_ecdh_be(u8 *dst, const u8 *le, unsigned int bytes)
++{
++	unsigned int i;
++
++	for (i = 0; i < bytes; i++)
++		dst[i] = le[bytes - 1 - i];
++}
++
++/* k * (x, y) on the engine, the product little-endian into out */
++static int sun8i_ce_ecdh_mult(struct sun8i_ce_ecdh_ctx *ctx, int flow,
++			      const u64 *x, const u64 *y, u8 *out)
++{
++	const struct ecc_curve *curve = ctx->curve;
++	unsigned int nd = curve->g.ndigits, w = nd << ECC_DIGITS_TO_BYTES_SHIFT;
++	struct sun8i_ce_dev *ce = ctx->ce;
++	struct ce_task *cet = ce->chanlist[flow].tl;
++	unsigned int len = CE_ECC_MULT_OPERANDS * w;
++	dma_addr_t addr;
++	u8 *buf;
++	int err;
++
++	buf = kzalloc(len + 2 * w, GFP_KERNEL);
++	if (!buf)
++		return -ENOMEM;
++	sun8i_ce_ecdh_le(buf, curve->p, nd);
++	sun8i_ce_ecdh_le(buf + w, ctx->private_key, nd);
++	sun8i_ce_ecdh_le(buf + 2 * w, curve->a, nd);
++	sun8i_ce_ecdh_le(buf + 3 * w, x, nd);
++	sun8i_ce_ecdh_le(buf + 4 * w, y, nd);
++
++	addr = dma_map_single(ce->dev, buf, len + 2 * w, DMA_BIDIRECTIONAL);
++	if (dma_mapping_error(ce->dev, addr)) {
++		err = -EFAULT;
++		goto free;
++	}
++
++	memset(cet, 0, sizeof(*cet));
++	cet->t_id = cpu_to_le32(flow);
++	cet->t_common_ctl = cpu_to_le32(CE_ALG_ECC | CE_COMM_INT);
++	cet->t_asym_ctl = cpu_to_le32(CE_ECC_OP_MULT | (w / 4));
++	cet->t_dlen = cpu_to_le32(len);
++	cet->t_src[0].addr = desc_addr_val_le32(ce, addr);
++	cet->t_src[0].len = cpu_to_le32(len / 4);
++	cet->t_dst[0].addr = desc_addr_val_le32(ce, addr + len);
++	cet->t_dst[0].len = cpu_to_le32(2 * w / 4);
++
++	err = sun8i_ce_run_task(ce, flow, "ecdh");
++	dma_unmap_single(ce->dev, addr, len + 2 * w, DMA_BIDIRECTIONAL);
++	if (!err)
++		memcpy(out, buf + len, 2 * w);
++free:
++	kfree_sensitive(buf);
++	return err;
++}
++
++static bool sun8i_ce_ecdh_is_zero(const u8 *le, unsigned int bytes)
++{
++	return !memchr_inv(le, 0, bytes);
++}
++
++int sun8i_ce_ecdh_run(struct crypto_engine *engine, void *areq)
++{
++	struct kpp_request *req = container_of(areq, struct kpp_request, base);
++	struct sun8i_ce_ecdh_ctx *ctx = sun8i_ce_ecdh_ctx(crypto_kpp_reqtfm(req));
++	struct sun8i_ce_ecdh_reqctx *rctx = kpp_request_ctx(req);
++	const struct ecc_curve *curve = ctx->curve;
++	unsigned int nd = curve->g.ndigits, w = nd << ECC_DIGITS_TO_BYTES_SHIFT;
++	u64 *peer = NULL;
++	u8 *product, *out;
++	size_t nbytes, copied;
++	int err = -ENOMEM;
++
++	if (IS_ENABLED(CONFIG_CRYPTO_DEV_SUN8I_CE_DEBUG)) {
++		struct sun8i_ce_alg_template *algt;
++
++		algt = container_of(crypto_kpp_alg(crypto_kpp_reqtfm(req)),
++				    struct sun8i_ce_alg_template, alg.kpp.base);
++		algt->stat_req++;
++	}
++
++	product = kzalloc(4 * w, GFP_KERNEL);
++	if (!product)
++		goto finalize;
++	out = product + 2 * w;
++
++	if (req->src) {
++		struct ecc_point pk;
++		u8 *raw;
++
++		peer = kcalloc(2 * nd, sizeof(u64), GFP_KERNEL);
++		raw = kmalloc(2 * w, GFP_KERNEL);
++		err = -ENOMEM;
++		if (!peer || !raw) {
++			kfree(raw);
++			goto free;
++		}
++		err = -EINVAL;
++		copied = req->src_len == 2 * w ?
++			 sg_copy_to_buffer(req->src, sg_nents_for_len(req->src, 2 * w),
++					   raw, 2 * w) : 0;
++		if (copied == 2 * w) {
++			ecc_swap_digits(raw, peer, nd);
++			ecc_swap_digits(raw + w, peer + nd, nd);
++			pk = ECC_POINT_INIT(peer, peer + nd, nd);
++			err = ecc_is_pubkey_valid_partial(curve, &pk);
++		}
++		kfree(raw);
++		if (err)
++			goto free;
++		err = sun8i_ce_ecdh_mult(ctx, rctx->flow, peer, peer + nd, product);
++		nbytes = w;
++	} else {
++		err = sun8i_ce_ecdh_mult(ctx, rctx->flow, curve->g.x, curve->g.y,
++					 product);
++		nbytes = 2 * w;
++	}
++	if (err)
++		goto free;
++	/* the point at infinity: no key */
++	if (sun8i_ce_ecdh_is_zero(product, 2 * w)) {
++		err = -EFAULT;
++		goto free;
++	}
++
++	sun8i_ce_ecdh_be(out, product, w);
++	sun8i_ce_ecdh_be(out + w, product + w, w);
++	nbytes = min_t(size_t, nbytes, req->dst_len);
++	copied = sg_copy_from_buffer(req->dst, sg_nents_for_len(req->dst, nbytes),
++				     out, nbytes);
++	if (copied != nbytes)
++		err = -EINVAL;
++free:
++	kfree(peer);
++	kfree_sensitive(product);
++finalize:
++	local_bh_disable();
++	crypto_finalize_kpp_request(engine, req, err);
++	local_bh_enable();
++	return 0;
++}
++
++int sun8i_ce_ecdh_init(struct crypto_kpp *tfm)
++{
++	struct sun8i_ce_ecdh_ctx *ctx = sun8i_ce_ecdh_ctx(tfm);
++	struct kpp_alg *alg = crypto_kpp_alg(tfm);
++	struct sun8i_ce_alg_template *algt;
++	int err;
++
++	algt = container_of(alg, struct sun8i_ce_alg_template, alg.kpp.base);
++	ctx->ce = algt->ce;
++	ctx->curve_id = algt->ce_algo_id;
++	ctx->curve = ecc_get_curve(ctx->curve_id);
++	if (!ctx->curve)
++		return -EINVAL;
++	kpp_set_reqsize(tfm, sizeof(struct sun8i_ce_ecdh_reqctx));
++
++	/* the engine stays powered while a key may be used on it */
++	err = pm_runtime_resume_and_get(ctx->ce->dev);
++	return err < 0 ? err : 0;
++}
++
++void sun8i_ce_ecdh_exit(struct crypto_kpp *tfm)
++{
++	struct sun8i_ce_ecdh_ctx *ctx = sun8i_ce_ecdh_ctx(tfm);
++
++	memzero_explicit(ctx->private_key, sizeof(ctx->private_key));
++	pm_runtime_put_sync_suspend(ctx->ce->dev);
++}
+diff --git a/drivers/crypto/allwinner/sun8i-ce/sun8i-ce.h b/drivers/crypto/allwinner/sun8i-ce/sun8i-ce.h
+index a7eac70..adb1e1e 100644
+--- a/drivers/crypto/allwinner/sun8i-ce/sun8i-ce.h
++++ b/drivers/crypto/allwinner/sun8i-ce/sun8i-ce.h
+@@ -8,6 +8,11 @@
+ #include <crypto/aes.h>
+ #include <crypto/des.h>
+ #include <crypto/akcipher.h>
++#include <crypto/kpp.h>
++#include <crypto/ecdh.h>
++/* ecc.h's ECC_MAX_DIGITS divides with it, and includes nothing for it */
++#include <linux/math.h>
++#include <crypto/internal/ecc.h>
+ #include <crypto/engine.h>
+ #include <crypto/skcipher.h>
+ #include <linux/atomic.h>
+@@ -78,6 +83,7 @@
+ #define CE_ALG_TRNG		48
+ #define CE_ALG_TRNG_V2		0x1c
+ #define CE_ALG_RSA		0x20
++#define CE_ALG_ECC		0x21
+ 
+ /* the asymmetric control's operation, past its width in words */
+ #define CE_RSA_OP_MODEXP	(0 << 16)
+@@ -167,6 +173,7 @@ struct ce_clock {
+  * @esr:	The type of error register
+  * @trng:	The CE_ALG_XXX value for the TRNG
+  * @has_rsa:	the engine raises to a power modulo, for RSA
++ * @has_ecc:	the engine multiplies a point on a NIST curve, for ECDH
+  */
+ struct ce_variant {
+ 	char alg_cipher[CE_ID_CIPHER_MAX];
+@@ -180,6 +187,7 @@ struct ce_variant {
+ 	int esr;
+ 	unsigned char trng;
+ 	bool has_rsa;
++	bool has_ecc;
+ };
+ 
+ struct sginfo {
+@@ -403,6 +411,28 @@ struct sun8i_ce_rsa_reqctx {
+ 	struct akcipher_request fallback_req;
+ };
+ 
++/*
++ * struct sun8i_ce_ecdh_ctx - an ECDH key on a NIST curve
++ * @ce:		the device
++ * @curve_id:	ECC_CURVE_NIST_P*
++ * @curve:	the curve's parameters
++ * @private_key:	the scalar, native digits
++ */
++struct sun8i_ce_ecdh_ctx {
++	struct sun8i_ce_dev *ce;
++	unsigned int curve_id;
++	const struct ecc_curve *curve;
++	u64 private_key[ECC_MAX_DIGITS];
++};
++
++/*
++ * struct sun8i_ce_ecdh_reqctx - an ECDH request
++ * @flow:	the flow it runs on
++ */
++struct sun8i_ce_ecdh_reqctx {
++	int flow;
++};
++
+ struct sun8i_ce_alg_template {
+ 	u32 type;
+ 	u32 ce_algo_id;
+@@ -412,6 +442,7 @@ struct sun8i_ce_alg_template {
+ 		struct skcipher_engine_alg skcipher;
+ 		struct ahash_engine_alg hash;
+ 		struct akcipher_engine_alg akcipher;
++		struct kpp_engine_alg kpp;
+ 	} alg;
+ 	unsigned long stat_req;
+ 	unsigned long stat_fb;
+@@ -473,3 +504,10 @@ int sun8i_ce_rsa_decrypt(struct akcipher_request *req);
+ int sun8i_ce_rsa_init(struct crypto_akcipher *tfm);
+ void sun8i_ce_rsa_exit(struct crypto_akcipher *tfm);
+ int sun8i_ce_rsa_run(struct crypto_engine *engine, void *areq);
++int sun8i_ce_ecdh_set_secret(struct crypto_kpp *tfm, const void *buf,
++			     unsigned int len);
++unsigned int sun8i_ce_ecdh_max_size(struct crypto_kpp *tfm);
++int sun8i_ce_ecdh_compute(struct kpp_request *req);
++int sun8i_ce_ecdh_init(struct crypto_kpp *tfm);
++void sun8i_ce_ecdh_exit(struct crypto_kpp *tfm);
++int sun8i_ce_ecdh_run(struct crypto_engine *engine, void *areq);

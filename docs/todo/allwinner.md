@@ -33,10 +33,6 @@
       references; stock's `libawh264` has no compressed ones to follow, as H.265 and VP9 had.
 - [ ] **VC-1 Main's B pictures on Cedrus** decode exact: SMPTE's SMM0005 gives them at 37 to 58 dB,
       I and P bit-exact, so `0815` refuses a Main sequence with B pictures. Its P pictures use 4MV.
-- [ ] **The H616's crypto engine in full, as the datasheet lists it**: mainline's `sun8i-ce` serves
-      AES and TDES in ECB and CBC, MD5, SHA-1 to SHA-512 and the TRNG. Missing: AES CTS, CTR, CFB,
-      OFB, CBC-MAC and XTS; single DES; DES and TDES in CTR and CBC-MAC; HMAC-SHA1 and HMAC-SHA256;
-      RSA to 4096 bits; ECC to 521 bits; the PRNG.
 - [ ] **HDMI audio as the datasheet lists it**: 8 channels of L-PCM to 192 kHz and IEC 61937
       passthrough; the H313's HDMI card offers 2 channels at 32 to 48 kHz.
 - [ ] **SD and SDIO at SDR104**, 150 MHz at 1.8 V: mainline's `sunxi-mmc` has no `execute_tuning`,
@@ -95,5 +91,4 @@ DI300 (the H3, H5 and A64 have `sun8i-di`), DE33's CDC LUT, 10-bit output and li
 H6's display engine is DE3), the TV encoder, the audio hub and its HDMI rewinds, the clock rounding
 and the H616 PHY.
 
-The A523, A527 and T527 (`sun55i`) match only the watchdog: a first bring-up. The crypto engine's
-missing modes, above, are missing on every chip `sun8i-ce` serves.
+The A523, A527 and T527 (`sun55i`) match only the watchdog: a first bring-up.

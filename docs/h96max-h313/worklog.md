@@ -738,3 +738,80 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   outside the callbacks the DPM watchdog times.
 - Not this todo item: a device stuck in its noirq suspend is outside the DPM watchdog, and
   `tools/validate/sleep-stall` still needs the hardware watchdog to end it.
+
+## 2026-12-04 — HMAC on the crypto engine
+
+- Probes at the driver's probe, on 6.18.66. Plain SHA-1 with bit 15 and a length word: the engine
+  pads to that length, in bits; SHA-1 of "Hi There" exact. HMAC: given the key at the counter's
+  address, it returns H((K ^ opad) || H(data)), the inner hash over the data alone; the IV field is
+  not read. All four digests of the earlier probe fit that; the vendor's layout, the message as the
+  data, is no HMAC.
+- `0314`: the data led by K ^ ipad, the length counting it. Its length is 64 bits: a 32-bit word
+  with stale bytes after it gave a wrong digest until written as 64. Both kernels: 19 algorithms
+  pass the self-tests; on 6.18.66 by AF_ALG, HMAC-SHA1 and HMAC-SHA256 at keys of 16, 20, 64 and 100
+  bytes and messages of 4 to 4096 bytes, none wrong, the 100-byte keys on the fallback.
+
+## 2026-12-04 — CBC-MAC on the crypto engine
+
+- Probe: AES-128, mode 6, the MAC's length in bits at common control bits 24:17, a zero IV, a
+  16-byte destination: the last block of the CBC encryption, as `openssl enc` gives it. A 32-byte
+  destination fails the task (`-14`) and leaves the engine wedged until a reset.
+- `0315`: `cbcmac(aes)`, `cbcmac(des)`, `cbcmac(des3_ede)` on the H616; a partial last block to the
+  fallback. The DES and TDES ones failed their first tfm with `-EINVAL`: the ahash core asks the
+  `cbcmac` template for its fallback as an ahash taking virtual addresses, and `cbcmac_create`
+  refused both bits; AES escaped because `ccm(aes)`'s self-test had made the instance. `0316` checks
+  only the hash type bits. `ccm` is a module: a `--kernel` test loads the build's `ccm.ko`.
+- 6.18.66, by AF_ALG against `cbc(<cipher>-generic)`'s last block: AES with 16, 24 and 32-byte keys
+  21 cases, DES 7, TDES 7, none wrong, first use included. 7.3.7: 22 algorithms pass the self-tests,
+  but its self-test requests take virtual addresses and go to the core's fallback, and AF_ALG
+  reaches no async driver there: the engine path is checked on 6.18.66 only.
+
+## 2026-12-04 — RSA on the crypto engine
+
+- Probe, 512 bits, 3 to the power 2 modulo all ones: method `0x20`, the asymmetric control's width
+  in words, one source of the exponent, the modulus and the base, little-endian and in that order,
+  as the manual has it: 8. The vendor's layout, the exponent at the key's address and the modulus at
+  the IV's, fails the task.
+- `0317`: `rsa`, the key parsed and the payload refused as `rsa-generic` does, 512, 1024, 2048 and
+  4096-bit moduli on the engine, any other on the fallback; `next/0317` for 7.3's `sun8i-ce`
+  context. A tfm holds the engine's runtime PM, as the cipher and hash tfms do: without it a key
+  used on an idle engine timed out on 7.3.7.
+- Both kernels: 24 algorithms pass the self-tests, 17 RSA vectors on the engine. Through the
+  keyring, an X.509 certificate and a PKCS#8 key from `openssl` at 1024, 2048, 3072 and 4096 bits:
+  the kernel verifies `openssl`'s PKCS#1 SHA-256 signature, rejects a tampered one, and signs byte
+  for byte as `openssl` does; 3072 on the fallback.
+
+## 2026-12-04 — ECDH on the crypto engine
+
+- Probe on P-256: method `0x21`, point multiplication (`2 << 16`) with the width in words, one
+  source of p, the scalar, a and the point, little-endian: 2G exact, x then y in the destination.
+  Point verification (`3 << 16`) on p, a, G and b returns 1.
+- `0318`: `ecdh-nist-p192`, `-p256`, `-p384`; the key generated, checked and the peer's point
+  validated by the generic ECC code, the two multiplications on the engine. P-192 runs too, though
+  the manual lists 160, 224, 256, 384 and 521 bits. `next/0318` for 7.3.
+- Both kernels: 27 algorithms pass the self-tests, the ECDH vectors on the engine (7.3.7: 2, 5 and 2
+  requests). No userspace interface reaches ECDH.
+
+## 2026-12-04 — ECDSA verification on the crypto engine
+
+- Probe on P-256 with a signature made in Python: method `0x21`, signature verification (`7 << 16`),
+  one source of n, s, e, r, p, a, G, the public key, n and r, little-endian: a word of 1 across a
+  destination of the width when it holds, 0 for another e; a shorter destination fails the task.
+- `0319`: `ecdsa-nist-p192` to `-p521`. `crypto_sig` is synchronous: the check reaches the crypto
+  engines through an internal akcipher carrying the operands, the verifier waiting on it. Its first
+  build failed P-256 to P-521's fourth self-test with `-ENOSPC`, an engine queue full while the
+  self-tests run at once: the request now backlogs. `next/0319` for 7.3.
+- Both kernels: 32 algorithms pass the self-tests, the four curves among them, 19 checks on the
+  engine. On 6.18.66 through the keyring, certificates and signatures from `openssl` on P-192,
+  P-256, P-384 and P-521 verify, and each is rejected against another digest.
+- Every mode the manual lists that Linux has an interface for now runs on the engine. Linux has none
+  for AES OFB and CFB, removed from its crypto API, nor for the engine's ECC encryption, decryption
+  and signing.
+
+## 2026-12-04 — the crypto engine recovers from a failed task
+
+- A task the engine refuses, or one that never ends, wedged it: every later task timed out until the
+  next reboot. `0320` pulses its reset after either, as Allwinner's driver does on a timeout.
+- A probe at the driver's probe, 6.18.66: a CBC-MAC with too long a destination
+  (`data length error`), then a good CBC-MAC, `d31723d8…` exact; an HMAC without its last flag
+  (timeout), then a good CBC-MAC, exact again. Both kernels: 32 algorithms pass the self-tests.

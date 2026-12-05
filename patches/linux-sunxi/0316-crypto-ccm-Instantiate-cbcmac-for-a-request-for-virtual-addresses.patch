@@ -1,0 +1,53 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] crypto: ccm - Instantiate cbcmac for an ahash request
+
+An ahash driver that needs a fallback gets one from the ahash core:
+crypto_alloc_ahash() of the driver's own algorithm name, for a
+synchronous hash taking virtual addresses. A cbcmac instance already
+registered serves it, but where cbcmac must be instantiated for it,
+crypto_check_attr_type() compares the ahash type and the REQ_VIRT bit
+with the plain shash type and refuses, so the driver's first tfm fails
+with -EINVAL until something else has instantiated cbcmac over that
+cipher.
+
+Accept any hash type, and ignore the request's other bits, as a shash
+instance serves both.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/crypto/ccm.c b/crypto/ccm.c
+index 916441e..ef410d6 100644
+--- a/crypto/ccm.c
++++ b/crypto/ccm.c
+@@ -844,17 +844,28 @@ static void cbcmac_exit_tfm(struct crypto_tfm *tfm)
+ 	crypto_free_cipher(ctx->child);
+ }
+ 
++/* the type bits shash and ahash share, as ahash's lookups mask them */
++#define CBCMAC_HASH_TYPE_MASK	0x0000000e
++
+ static int cbcmac_create(struct crypto_template *tmpl, struct rtattr **tb)
+ {
++	struct crypto_attr_type *algt;
+ 	struct shash_instance *inst;
+ 	struct crypto_cipher_spawn *spawn;
+ 	struct crypto_alg *alg;
+ 	u32 mask;
+ 	int err;
+ 
+-	err = crypto_check_attr_type(tb, CRYPTO_ALG_TYPE_SHASH, &mask);
+-	if (err)
+-		return err;
++	algt = crypto_get_attr_type(tb);
++	if (IS_ERR(algt))
++		return PTR_ERR(algt);
++
++	/* a shash instance serves an ahash request, and one for virtual addresses */
++	if ((algt->type ^ CRYPTO_ALG_TYPE_SHASH) & algt->mask &
++	    CBCMAC_HASH_TYPE_MASK)
++		return -EINVAL;
++
++	mask = crypto_algt_inherited_mask(algt);
+ 
+ 	inst = kzalloc(sizeof(*inst) + sizeof(*spawn), GFP_KERNEL);
+ 	if (!inst)

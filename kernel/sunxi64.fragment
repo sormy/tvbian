@@ -17,6 +17,12 @@ CONFIG_VIDEO_SUN50I_DI300=y
 CONFIG_IR_SUNXI=m
 # built in, its TRNG seeds the entropy pool during probe; systemd-random-seed waited 1.5 s for it
 CONFIG_CRYPTO_DEV_SUN8I_CE=y
+# RSA on the H616's crypto engine (patch 0317)
+CONFIG_CRYPTO_DEV_SUN8I_CE_RSA=y
+# ECDH on the H616's crypto engine (patch 0318)
+CONFIG_CRYPTO_DEV_SUN8I_CE_ECDH=y
+# ECDSA verification on the H616's crypto engine (patch 0319)
+CONFIG_CRYPTO_DEV_SUN8I_CE_ECDSA=y
 # a hung task logs; the watchdog, not a panic nothing reboots from, ends a real hang
 # CONFIG_BOOTPARAM_HUNG_TASK_PANIC is not set
 # the console font fbcon prefers on a TV, as meson64's: 8x16 at 1080p is 240 columns
@@ -150,3 +156,7 @@ CONFIG_PWM_SUN20I=y
 CONFIG_XPOWERS_ACX00_PHY=y
 # the bring-up's lockup checks load it; nothing else does
 CONFIG_TEST_LOCKUP=m
+# tcrypt, which validate's crypto bench times each driver with
+CONFIG_CRYPTO_BENCHMARK=m
+# the kernel's self-tests check each algorithm it registers, their verdict in /proc/crypto
+CONFIG_CRYPTO_SELFTESTS=y

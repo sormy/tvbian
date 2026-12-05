@@ -1,0 +1,39 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] crypto: sun8i-ce - Reset the engine after a task fails
+
+A task the engine refuses, or one that never ends, leaves the engine
+wedged: every later task on it times out until the next reboot. Reset
+it after either, as Allwinner's own driver does on a timeout, so the
+next task runs.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/drivers/crypto/allwinner/sun8i-ce/sun8i-ce-core.c b/drivers/crypto/allwinner/sun8i-ce/sun8i-ce-core.c
+index 7bfb7a8..4e3eb73 100644
+--- a/drivers/crypto/allwinner/sun8i-ce/sun8i-ce-core.c
++++ b/drivers/crypto/allwinner/sun8i-ce/sun8i-ce-core.c
+@@ -192,6 +192,15 @@ int sun8i_ce_get_engine_number(struct sun8i_ce_dev *ce)
+ 	return atomic_inc_return(&ce->flow) % (MAXFLOW - 1);
+ }
+ 
++/* A task that failed or never ended leaves the engine wedged: reset it for the next */
++static void sun8i_ce_reset(struct sun8i_ce_dev *ce)
++{
++	mutex_lock(&ce->mlock);
++	reset_control_assert(ce->reset);
++	reset_control_deassert(ce->reset);
++	mutex_unlock(&ce->mlock);
++}
++
+ int sun8i_ce_run_task(struct sun8i_ce_dev *ce, int flow, const char *name)
+ {
+ 	u32 v;
+@@ -286,6 +295,8 @@ int sun8i_ce_run_task(struct sun8i_ce_dev *ce, int flow, const char *name)
+ 		break;
+ 	}
+ 
++	if (err)
++		sun8i_ce_reset(ce);
+ 	return err;
+ }
+ 
