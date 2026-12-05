@@ -16,6 +16,8 @@ a tiny distro on one GitHub account's free runners. It aims to be:
 - [ ] A shadow wins over Debian's same version while published; Debian's next upload once we stop.
 - [ ] A failing package is carried; everything else still builds.
 - [ ] Every release rehearses the upgrade from the last one.
+- [ ] Nothing builds on a box; a doc installs a package instead. Built on boxes today: MPP's
+      `mpi_dec_test` and `mpi_enc_test`, and `gstreamer-rockchip` (`docs/mpp.md`).
 - [ ] No shell but `debian/rules` and maintainer scripts.
 - [ ] The test boxes off what was removed from the `apt` repo by hand: `gst-plugins-bad1.0` onto
       Debian's, `whitesur-theme` removed.
