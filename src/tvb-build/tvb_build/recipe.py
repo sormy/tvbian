@@ -14,9 +14,10 @@ from tvb_build.source import DebianSource, GitSource, HttpSource, PathSource, So
 RECIPE = "recipe"
 SERIES = "series"
 OWN_CONTROL = "debian/control"
-# what joins the upstream version and our revision; a shadow's sorts above Debian's own build of
-# that version, as apt only upgrades
+# what joins the upstream version and our revision; a released shadow sorts above Debian's own build
+# of that version, as apt only upgrades, and a local one below it, so an upgrade brings that back
 SEPARATORS = {"own": "-", "shadow": "+tvb"}
+LOCAL_SEPARATORS = {"own": "-", "shadow": "~"}
 BUILD_DEPENDS = ["Build-Depends", "Build-Depends-Arch", "Build-Depends-Indep"]
 # a shadow's, added to Debian's: what our patches build with
 ADDED_BUILD_DEPENDS = "Build-Depends"
@@ -102,7 +103,10 @@ class Recipe:
 
     def version(self, revision: str) -> str:
         epoch = f"{self.fields[EPOCH]}:" if EPOCH in self.fields else ""
-        return f"{epoch}{self.upstream.version()}{SEPARATORS[self.fields['Kind']]}{revision}"
+        # a release's revision is a number; the plan reads the version before it with none
+        released = revision == "" or revision.isdigit()
+        separator = (SEPARATORS if released else LOCAL_SEPARATORS)[self.fields["Kind"]]
+        return f"{epoch}{self.upstream.version()}{separator}{revision}"
 
 
 def ccache_places(text: str) -> dict[str, str]:

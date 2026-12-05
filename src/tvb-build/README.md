@@ -35,6 +35,10 @@ A `shadow`'s `+` sorts it above Debian's own build of the same version: apt only
 with Debian's copy installed takes ours, and none ever steps down. An `own` recipe's `Epoch` goes
 before its version, `1:<upstream>-<N>`, to sort above a version it was published at before.
 
+A local build's revision, `0+local`, sorts below every release: `<upstream>-0+local` for an `own`,
+`<Debian's>~0+local` for a `shadow`, below Debian's own build too. `apt install --allow-downgrades`
+installs one over the archive's, and `apt upgrade` brings the archive's back.
+
 An `own` recipe's `debian/` replaces any its upstream ships.
 
 A recipe's `Source` is where its source comes from, by `Mode`:

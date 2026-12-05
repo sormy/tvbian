@@ -94,6 +94,13 @@ class Versions(RepoTestCase):
         self.assertEqual(own.version("2"), "0.3-2")
         self.assertEqual(shadow.version("2"), "0.3+tvb2")
 
+    def test_a_local_build(self) -> None:
+        own = self.load()
+        shadow = replace(own, fields={**own.fields, "Kind": "shadow"})
+        self.assertEqual(own.version("0+local"), "0.3-0+local")
+        self.assertEqual(shadow.version("0+local"), "0.3~0+local")
+        self.assertEqual(shadow.version(""), "0.3+tvb")
+
     def test_an_epoch(self) -> None:
         self.write("packages/media/lib/recipe", RECIPE + "Epoch: 1\n")
         self.assertEqual(self.load().version("2"), "1:0.3-2")
