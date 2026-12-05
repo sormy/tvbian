@@ -19,8 +19,9 @@ a tiny distro on one GitHub account's free runners. It aims to be:
 - [ ] Nothing builds on a box; a doc installs a package instead. Built on boxes today: MPP's
       `mpi_dec_test` and `mpi_enc_test`, and `gstreamer-rockchip` (`docs/mpp.md`).
 - [ ] No shell but `debian/rules` and maintainer scripts.
-- [ ] The test boxes off what was removed from the `apt` repo by hand: `gst-plugins-bad1.0` onto
-      Debian's, `whitesur-theme` removed.
+- [ ] A rebuild that changes nothing a box gets is not published: same installed files, same control
+      fields but `Version`. Today an edit to a build script that leaves the packages alone, or a
+      group's move to a recipe, publishes a new version of the same packages.
 - [ ] A release builds the commit or `.dsc` its plan resolved, not one the build resolves again.
 - [ ] A recipe too long for the release job builds in a job of its own, as a kernel does, with the
       recipes it builds with: WebKit first, librice and GStreamer with it. Its debs go to the
