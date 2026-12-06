@@ -1,0 +1,48 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] crypto: rockchip: rk2: HMAC over SM3 in the engine
+
+HMAC_VERSION's bit 4 reports the engine's HMAC over SM3, the last in
+Rockchip's order of SHA1, SHA256, SHA512, MD5 and SM3; the RK3528 reads
+0x1b, the bit set. Offer hmac(sm3) where it is, keyed as the other
+HMACs are.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+  drivers/crypto/rockchip/rk2_crypto.c | 4 ++++
+  drivers/crypto/rockchip/rk2_crypto.h | 1 +
+  2 files changed, 5 insertions(+)
+
+diff --git a/drivers/crypto/rockchip/rk2_crypto.c b/drivers/crypto/rockchip/rk2_crypto.c
+index dbd4417cc..017f00162 100644
+--- a/drivers/crypto/rockchip/rk2_crypto.c
++++ b/drivers/crypto/rockchip/rk2_crypto.c
+@@ -299,6 +299,8 @@ static const struct rk2_crypto_template rk2_crypto_algs_template[] = {
+ 		 struct sha1_state, SHA1_BLOCK_SIZE),
+ 	RK2_HMAC(RK2_CRYPTO_SHA256, "hmac(sha256)", "rk2-hmac-sha256", SHA256_DIGEST_SIZE,
+ 		 struct sha256_state, SHA256_BLOCK_SIZE),
++	RK2_HMAC(RK2_CRYPTO_SM3, "hmac(sm3)", "rk2-hmac-sm3", SM3_DIGEST_SIZE,
++		 struct sm3_ctx, SM3_BLOCK_SIZE),
+ 	RK2_HMAC(RK2_CRYPTO_SHA512, "hmac(sha512)", "rk2-hmac-sha512", SHA512_DIGEST_SIZE,
+ 		 struct sha512_state, SHA512_BLOCK_SIZE),
+ 	RK2_AES(RK2_CRYPTO_MODE_CTR, "ctr(aes)", "ctr-aes-rk2", 1),
+@@ -754,6 +756,8 @@ static bool rk2_hmac_offered(u32 hmac, u32 mode)
+ 		return hmac & CRYPTO_HMAC_SHA512_FLAG;
+ 	case RK2_CRYPTO_MD5:
+ 		return hmac & CRYPTO_HMAC_MD5_FLAG;
++	case RK2_CRYPTO_SM3:
++		return hmac & CRYPTO_HMAC_SM3_FLAG;
+ 	}
+ 	return false;
+ }
+diff --git a/drivers/crypto/rockchip/rk2_crypto.h b/drivers/crypto/rockchip/rk2_crypto.h
+index e593fe2c4..d9a189d31 100644
+--- a/drivers/crypto/rockchip/rk2_crypto.h
++++ b/drivers/crypto/rockchip/rk2_crypto.h
+@@ -167,6 +167,7 @@
+ #define CRYPTO_HMAC_SHA256_FLAG		BIT(1)
+ #define CRYPTO_HMAC_SHA512_FLAG		BIT(2)
+ #define CRYPTO_HMAC_MD5_FLAG		BIT(3)
++#define CRYPTO_HMAC_SM3_FLAG		BIT(4)
+ #define CRYPTO_RNG_VERSION		0x0694
+ #define CRYPTO_PKA_VERSION		0x0698
+ #define CRYPTO_CRYPTO_VERSION		0x06F0

@@ -1,0 +1,283 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] crypto: rockchip: rk2 - Add CCM for AES
+
+The engine's mode 7 is CCM. Its associated data is CCM's first block
+B0 and the length-prefixed data, padded to a block, and its IV the
+counter block A0; it computes the tag itself.
+
+The engine's CCM takes whole blocks. A text ending in part of a block
+completes, but the next CCM job reads its input and never writes, its
+DMA busy until it times out; a soft or CRU reset does not clear it. So
+the text is padded with zeros to a block. The engine's MAC then covers
+the padded plaintext: right when encrypting, where the padding is the
+plaintext's, and wrong when decrypting, where it is the ciphertext's
+decrypted. A decryption's tag is that of its plaintext encrypted again,
+a second job, the plaintext written first, as the generic CCM does.
+
+Associated data of 0xff00 bytes or more, which CCM encodes in 6 bytes,
+and requests GCM falls back on, go to the fallback.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ drivers/crypto/rockchip/rk2_crypto.c      |  13 ++--
+ drivers/crypto/rockchip/rk2_crypto.h      |   1 +
+ drivers/crypto/rockchip/rk2_crypto_aead.c | 109 ++++++++++++++++++++++++------
+ 3 files changed, 97 insertions(+), 26 deletions(-)
+
+diff --git a/drivers/crypto/rockchip/rk2_crypto.c b/drivers/crypto/rockchip/rk2_crypto.c
+index 6c248d0..da9cfba 100644
+--- a/drivers/crypto/rockchip/rk2_crypto.c
++++ b/drivers/crypto/rockchip/rk2_crypto.c
+@@ -246,10 +246,10 @@ static irqreturn_t rk2_crypto_irq_handle(int irq, void *dev_id)
+ 		     SM4_KEY_SIZE, SM4_KEY_SIZE, (mode) ? SM4_BLOCK_SIZE : 0, SM4_BLOCK_SIZE,	\
+ 		     rk2_sm4_setkey)
+ 
+-/* GCM, the engine computing the tag */
+-#define RK2_GCM(cipher, name, driver) {					\
++/* An AEAD the engine computes the tag of */
++#define RK2_AEAD(cipher, mode, name, driver, iv) {				\
+ 	.type = CRYPTO_ALG_TYPE_AEAD,						\
+-	.rk2_mode = (cipher) | RK2_CRYPTO_GCM,					\
++	.rk2_mode = (cipher) | (mode),						\
+ 	.alg.aead.base = {							\
+ 		.base.cra_name = name,						\
+ 		.base.cra_driver_name = driver,					\
+@@ -264,7 +264,7 @@ static irqreturn_t rk2_crypto_irq_handle(int irq, void *dev_id)
+ 		.setauthsize = rk2_aead_setauthsize,				\
+ 		.encrypt = rk2_aead_encrypt,					\
+ 		.decrypt = rk2_aead_decrypt,					\
+-		.ivsize = GCM_AES_IV_SIZE,					\
++		.ivsize = iv,							\
+ 		.maxauthsize = AES_BLOCK_SIZE,					\
+ 	},									\
+ 	.alg.aead.op.do_one_request = rk2_aead_run,				\
+@@ -290,8 +290,9 @@ static const struct rk2_crypto_template rk2_crypto_algs_template[] = {
+ 		},
+ 	},
+ 	},
+-	RK2_GCM(RK2_CRYPTO_AES, "gcm(aes)", "gcm-aes-rk2"),
+-	RK2_GCM(RK2_CRYPTO_SM4, "gcm(sm4)", "gcm-sm4-rk2"),
++	RK2_AEAD(RK2_CRYPTO_AES, RK2_CRYPTO_GCM, "gcm(aes)", "gcm-aes-rk2", GCM_AES_IV_SIZE),
++	RK2_AEAD(RK2_CRYPTO_SM4, RK2_CRYPTO_GCM, "gcm(sm4)", "gcm-sm4-rk2", GCM_AES_IV_SIZE),
++	RK2_AEAD(RK2_CRYPTO_AES, RK2_CRYPTO_CCM, "ccm(aes)", "ccm-aes-rk2", AES_BLOCK_SIZE),
+ 	RK2_HMAC(RK2_CRYPTO_MD5, "hmac(md5)", "rk2-hmac-md5", MD5_DIGEST_SIZE,
+ 		 struct md5_state, MD5_HMAC_BLOCK_SIZE),
+ 	RK2_HMAC(RK2_CRYPTO_SHA1, "hmac(sha1)", "rk2-hmac-sha1", SHA1_DIGEST_SIZE,
+diff --git a/drivers/crypto/rockchip/rk2_crypto.h b/drivers/crypto/rockchip/rk2_crypto.h
+index d9a189d..161ebb5 100644
+--- a/drivers/crypto/rockchip/rk2_crypto.h
++++ b/drivers/crypto/rockchip/rk2_crypto.h
+@@ -85,6 +85,7 @@
+ #define RK2_CRYPTO_MODE_CTR		(3 << 4)
+ #define RK2_CRYPTO_MODE_MASK		(0xf << 4)
+ #define RK2_CRYPTO_XTS			(6 << 4)
++#define RK2_CRYPTO_CCM			(7 << 4)
+ #define RK2_CRYPTO_GCM			(8 << 4)
+ 
+ #define RK2_CRYPTO_HASH_CTL		0x0048
+diff --git a/drivers/crypto/rockchip/rk2_crypto_aead.c b/drivers/crypto/rockchip/rk2_crypto_aead.c
+index ccfad72..581718e 100644
+--- a/drivers/crypto/rockchip/rk2_crypto_aead.c
++++ b/drivers/crypto/rockchip/rk2_crypto_aead.c
+@@ -1,10 +1,16 @@
+ // SPDX-License-Identifier: GPL-2.0
+ /*
+- * GCM on the Rockchip crypto v2 engine: AES and SM4.
++ * GCM on the Rockchip crypto v2 engine, AES and SM4, and CCM, AES.
+  *
+  * The engine takes a request's associated data and its text as one list of two items, the
+- * associated data first, and computes the tag itself from the 12-byte IV. Both are copied into
+- * one buffer the engine reads and writes, so a request is one list whatever its scatterlists.
++ * associated data first, and computes the tag itself. Both are copied into one buffer the engine
++ * reads and writes, so a request is one list whatever its scatterlists.
++ *
++ * CCM's associated data is its first block B0 and the length-prefixed data, padded to a block,
++ * and its IV the counter block A0. The engine's CCM takes whole blocks: a text ending in part of
++ * one completes, but the next CCM job never writes, so the text is padded with zeros. Its MAC
++ * covers the padded plaintext, right encrypting and wrong decrypting, so a decryption's tag is
++ * that of the plaintext encrypted again.
+  */
+ 
+ #include <crypto/aes.h>
+@@ -21,11 +27,35 @@
+ /* the text's offset in the buffer, past the associated data, as the engine's DMA aligns */
+ #define RK2_AEAD_ALIGN		64
+ #define RK2_TAG_POLL_US		50000
++/* B0 and the associated data's 2-byte length, which holds less than 0xff00 */
++#define RK2_CCM_B0_LEN		(AES_BLOCK_SIZE + 2)
++#define RK2_CCM_AAD_MAX		0xfeff
++
++static bool rk2_aead_is_ccm(struct crypto_aead *tfm)
++{
++	struct rk2_crypto_template *algt =
++		container_of(crypto_aead_alg(tfm), struct rk2_crypto_template, alg.aead.base);
++
++	return (algt->rk2_mode & RK2_CRYPTO_MODE_MASK) == RK2_CRYPTO_CCM;
++}
++
++/* The associated data as the engine reads it: CCM's carries B0 and its length, padded */
++static unsigned int rk2_aead_aad_len(struct aead_request *req)
++{
++	if (!rk2_aead_is_ccm(crypto_aead_reqtfm(req)))
++		return req->assoclen;
++	return ALIGN(RK2_CCM_B0_LEN + req->assoclen, AES_BLOCK_SIZE);
++}
+ 
+ static bool rk2_aead_need_fallback(struct aead_request *req, unsigned int text)
+ {
++	/* CCM's first IV byte is its length field's size less one, 1 to 7 */
++	if (rk2_aead_is_ccm(crypto_aead_reqtfm(req)) &&
++	    (req->iv[0] < 1 || req->iv[0] > 7 || req->assoclen > RK2_CCM_AAD_MAX))
++		return true;
+ 	return !req->assoclen || !text ||
+-	       ALIGN(req->assoclen, RK2_AEAD_ALIGN) + text > RK2_AEAD_BUF_SIZE;
++	       ALIGN(rk2_aead_aad_len(req), RK2_AEAD_ALIGN) + ALIGN(text, AES_BLOCK_SIZE) >
++	       RK2_AEAD_BUF_SIZE;
+ }
+ 
+ static int rk2_aead_fallback(struct aead_request *req, bool dec)
+@@ -100,7 +130,12 @@ int rk2_aead_setkey(struct crypto_aead *tfm, const u8 *key, unsigned int keylen)
+ int rk2_aead_setauthsize(struct crypto_aead *tfm, unsigned int authsize)
+ {
+ 	struct rk2_aead_ctx *ctx = crypto_aead_ctx(tfm);
+-	int err = crypto_gcm_check_authsize(authsize);
++	int err;
++
++	if (rk2_aead_is_ccm(tfm))
++		err = authsize < 4 || authsize > AES_BLOCK_SIZE || authsize & 1 ? -EINVAL : 0;
++	else
++		err = crypto_gcm_check_authsize(authsize);
+ 
+ 	return err ?: crypto_aead_setauthsize(ctx->fallback, authsize);
+ }
+@@ -117,8 +152,8 @@ static u32 rk2_aead_key_bits(unsigned int keylen)
+ 	}
+ }
+ 
+-/* The engine's list: the associated data, then the text, written back where it was read */
+-static void rk2_aead_list(struct rk2_crypto_dev *rkc, unsigned int assoclen, unsigned int text)
++/* The engine's list: the associated data, then len of text, written back where it was read */
++static void rk2_aead_list(struct rk2_crypto_dev *rkc, unsigned int assoclen, unsigned int len)
+ {
+ 	struct rk2_crypto_lli *aad = &rkc->tl[0], *pc = &rkc->tl[1];
+ 	dma_addr_t at = rkc->aead_phy + ALIGN(assoclen, RK2_AEAD_ALIGN);
+@@ -131,9 +166,9 @@ static void rk2_aead_list(struct rk2_crypto_dev *rkc, unsigned int assoclen, uns
+ 	aad->next = cpu_to_le32(lower_32_bits(rkc->t_phy + sizeof(*aad)));
+ 
+ 	pc->src_addr = cpu_to_le32(lower_32_bits(at));
+-	pc->src_len = cpu_to_le32(text);
++	pc->src_len = cpu_to_le32(len);
+ 	pc->dst_addr = cpu_to_le32(lower_32_bits(at));
+-	pc->dst_len = cpu_to_le32(text);
++	pc->dst_len = cpu_to_le32(len);
+ 	pc->user = cpu_to_le32(RK2_LLI_STRING_FIRST | RK2_LLI_STRING_LAST);
+ 	pc->dma_ctrl = cpu_to_le32(RK2_LLI_DMA_CTRL_DST_INT | RK2_LLI_DMA_CTRL_LAST |
+ 				   RK2_LLI_DMA_CTRL_LIST_INT);
+@@ -143,25 +178,37 @@ static void rk2_aead_list(struct rk2_crypto_dev *rkc, unsigned int assoclen, uns
+ static int rk2_aead_engine(struct rk2_crypto_dev *rkc, struct aead_request *req, u32 mode,
+ 			   unsigned int text, u8 *tag)
+ {
+-	struct rk2_aead_ctx *ctx = crypto_aead_ctx(crypto_aead_reqtfm(req));
++	struct crypto_aead *tfm = crypto_aead_reqtfm(req);
++	struct rk2_aead_ctx *ctx = crypto_aead_ctx(tfm);
++	unsigned int aad = rk2_aead_aad_len(req), len = text;
++	unsigned int ivlen = crypto_aead_ivsize(tfm);
++	u8 iv[AES_BLOCK_SIZE];
+ 	u32 valid;
+ 	int err, i;
+ 
++	memcpy(iv, req->iv, ivlen);
++	if (rk2_aead_is_ccm(tfm)) {
++		/* A0: the counter field zeroed */
++		memset(iv + AES_BLOCK_SIZE - 1 - iv[0], 0, iv[0] + 1);
++		len = ALIGN(text, AES_BLOCK_SIZE);
++		memset(rkc->aead_buf + ALIGN(aad, RK2_AEAD_ALIGN) + text, 0, len - text);
++	}
++
+ 	if ((mode & RK2_CRYPTO_CIPHER_MASK) == RK2_CRYPTO_AES)
+ 		mode |= rk2_aead_key_bits(ctx->keylen);
+ 	writel(mode | RK2_CRYPTO_ENABLE | 0xffff0000, rkc->reg + RK2_CRYPTO_BC_CTL);
+ 
+ 	for (i = 0; i < ctx->keylen / 4; i++)
+ 		writel(get_unaligned_be32(ctx->key + i * 4), rkc->reg + RK2_CRYPTO_KEY0 + i * 4);
+-	for (i = 0; i < GCM_AES_IV_SIZE / 4; i++)
+-		writel(get_unaligned_be32(req->iv + i * 4), rkc->reg + RK2_CRYPTO_CH0_IV_0 + i * 4);
+-	writel(GCM_AES_IV_SIZE, rkc->reg + RK2_CRYPTO_CH0_IV_LEN);
++	for (i = 0; i < ivlen / 4; i++)
++		writel(get_unaligned_be32(iv + i * 4), rkc->reg + RK2_CRYPTO_CH0_IV_0 + i * 4);
++	writel(ivlen, rkc->reg + RK2_CRYPTO_CH0_IV_LEN);
+ 	writel(text, rkc->reg + RK2_CRYPTO_CH0_PC_LEN_0);
+ 	writel(0, rkc->reg + RK2_CRYPTO_CH0_PC_LEN_0 + 4);
+-	writel(req->assoclen, rkc->reg + RK2_CRYPTO_CH0_AAD_LEN_0);
++	writel(aad, rkc->reg + RK2_CRYPTO_CH0_AAD_LEN_0);
+ 	writel(0, rkc->reg + RK2_CRYPTO_CH0_AAD_LEN_0 + 4);
+ 
+-	rk2_aead_list(rkc, req->assoclen, text);
++	rk2_aead_list(rkc, aad, len);
+ 	writel(RK2_CRYPTO_DMA_INT_ALL_MASK, rkc->reg + RK2_CRYPTO_DMA_INT_ST);
+ 	writel(RK2_CRYPTO_DMA_INT_ENABLE_ALL, rkc->reg + RK2_CRYPTO_DMA_INT_EN);
+ 	writel(lower_32_bits(rkc->t_phy), rkc->reg + RK2_CRYPTO_DMA_LLI_ADDR);
+@@ -194,6 +241,20 @@ static int rk2_aead_engine(struct rk2_crypto_dev *rkc, struct aead_request *req,
+ 	return 0;
+ }
+ 
++/* B0, from the IV's nonce, the tag's and text's lengths, then the associated data's length */
++static void rk2_aead_ccm_b0(u8 *b, struct aead_request *req, unsigned int authsize,
++			    unsigned int text)
++{
++	unsigned int l = req->iv[0] + 1, aad = rk2_aead_aad_len(req), i;
++
++	b[0] = 0x40 | ((authsize - 2) / 2) << 3 | req->iv[0];
++	memcpy(b + 1, req->iv + 1, AES_BLOCK_SIZE - 1 - l);
++	for (i = 0; i < l; i++)
++		b[AES_BLOCK_SIZE - 1 - i] = i < sizeof(text) ? text >> (8 * i) : 0;
++	put_unaligned_be16(req->assoclen, b + AES_BLOCK_SIZE);
++	memset(b + RK2_CCM_B0_LEN + req->assoclen, 0, aad - RK2_CCM_B0_LEN - req->assoclen);
++}
++
+ int rk2_aead_run(struct crypto_engine *engine, void *async_req)
+ {
+ 	struct aead_request *req = container_of(async_req, struct aead_request, base);
+@@ -203,13 +264,16 @@ int rk2_aead_run(struct crypto_engine *engine, void *async_req)
+ 		container_of(crypto_aead_alg(tfm), struct rk2_crypto_template, alg.aead.base);
+ 	struct rk2_crypto_dev *rkc = algt->dev;
+ 	unsigned int authsize = crypto_aead_authsize(tfm);
+-	bool dec = rctx->mode & RK2_CRYPTO_DEC;
++	bool dec = rctx->mode & RK2_CRYPTO_DEC, ccm = rk2_aead_is_ccm(tfm);
+ 	unsigned int text = req->cryptlen - (dec ? authsize : 0);
+-	u8 *at = rkc->aead_buf + ALIGN(req->assoclen, RK2_AEAD_ALIGN);
++	u8 *at = rkc->aead_buf + ALIGN(rk2_aead_aad_len(req), RK2_AEAD_ALIGN);
++	u8 *ad = ccm ? rkc->aead_buf + RK2_CCM_B0_LEN : rkc->aead_buf;
+ 	u8 tag[AES_BLOCK_SIZE], sent[AES_BLOCK_SIZE];
+ 	int err;
+ 
+-	scatterwalk_map_and_copy(rkc->aead_buf, req->src, 0, req->assoclen, 0);
++	if (ccm)
++		rk2_aead_ccm_b0(rkc->aead_buf, req, authsize, text);
++	scatterwalk_map_and_copy(ad, req->src, 0, req->assoclen, 0);
+ 	scatterwalk_map_and_copy(at, req->src, req->assoclen, text, 0);
+ 
+ 	err = pm_runtime_resume_and_get(rkc->dev);
+@@ -218,6 +282,10 @@ int rk2_aead_run(struct crypto_engine *engine, void *async_req)
+ 	atomic_long_inc(&algt->stat_req);
+ 	atomic_long_inc(&rkc->nreq);
+ 	err = rk2_aead_engine(rkc, req, rctx->mode, text, tag);
++	if (!err && ccm && dec) {
++		scatterwalk_map_and_copy(at, req->dst, req->assoclen, text, 1);
++		err = rk2_aead_engine(rkc, req, rctx->mode & ~RK2_CRYPTO_DEC, text, tag);
++	}
+ 	writel(0xffff0000, rkc->reg + RK2_CRYPTO_BC_CTL);
+ 	pm_runtime_mark_last_busy(rkc->dev);
+ 	pm_runtime_put_autosuspend(rkc->dev);
+@@ -232,8 +300,9 @@ int rk2_aead_run(struct crypto_engine *engine, void *async_req)
+ 		}
+ 	}
+ 	if (req->src != req->dst)
+-		scatterwalk_map_and_copy(rkc->aead_buf, req->dst, 0, req->assoclen, 1);
+-	scatterwalk_map_and_copy(at, req->dst, req->assoclen, text, 1);
++		scatterwalk_map_and_copy(ad, req->dst, 0, req->assoclen, 1);
++	if (!(ccm && dec))
++		scatterwalk_map_and_copy(at, req->dst, req->assoclen, text, 1);
+ 	if (!dec)
+ 		scatterwalk_map_and_copy(tag, req->dst, req->assoclen + text, authsize, 1);
+ 

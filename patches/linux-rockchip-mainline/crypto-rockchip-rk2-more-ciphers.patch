@@ -68,7 +68,7 @@ index d590ac6..9e906fd 100644
 +		     rk2_aes_setkey)
 +#define RK2_SM4(mode, name, driver, bs)						\
 +	RK2_SKCIPHER(RK2_CRYPTO_SM4 | (mode), name, driver, bs,			\
-+		     SM4_KEY_SIZE, SM4_KEY_SIZE, SM4_BLOCK_SIZE, SM4_BLOCK_SIZE,		\
++		     SM4_KEY_SIZE, SM4_KEY_SIZE, (mode) ? SM4_BLOCK_SIZE : 0, SM4_BLOCK_SIZE,	\
 +		     rk2_sm4_setkey)
 +
  static const struct rk2_crypto_template rk2_crypto_algs_template[] = {

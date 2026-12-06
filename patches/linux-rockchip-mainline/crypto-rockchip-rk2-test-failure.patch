@@ -7,8 +7,8 @@ and which wedges its engine (2). The parameter clears itself.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
-  drivers/crypto/rockchip/rk2_crypto_ahash.c | 24 +++++++++++++++++++++---
-  1 file changed, 21 insertions(+), 3 deletions(-)
+ drivers/crypto/rockchip/rk2_crypto_ahash.c | 24 +++++++++++++++++++++---
+ 1 file changed, 21 insertions(+), 3 deletions(-)
 
 diff --git a/drivers/crypto/rockchip/rk2_crypto_ahash.c b/drivers/crypto/rockchip/rk2_crypto_ahash.c
 index 771df66..59b7525 100644

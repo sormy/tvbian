@@ -21,15 +21,15 @@ faster, so it ranks under generic RSA, there for a caller that names it.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
-  drivers/crypto/Kconfig                   |   2 +
-  drivers/crypto/rockchip/Makefile         |   3 +-
-  drivers/crypto/rockchip/rk2_crypto.c     |  37 +++
-  drivers/crypto/rockchip/rk2_crypto.h     |  18 ++
-  drivers/crypto/rockchip/rk2_crypto_pka.c | 491 +++++++++++++++++++++++++++++++
-  5 files changed, 550 insertions(+), 1 deletion(-)
+ drivers/crypto/Kconfig                   |   2 +
+ drivers/crypto/rockchip/Makefile         |   3 +-
+ drivers/crypto/rockchip/rk2_crypto.c     |  37 +++
+ drivers/crypto/rockchip/rk2_crypto.h     |  18 ++
+ drivers/crypto/rockchip/rk2_crypto_pka.c | 491 +++++++++++++++++++++++++++++++
+ 5 files changed, 550 insertions(+), 1 deletion(-)
 
 diff --git a/drivers/crypto/Kconfig b/drivers/crypto/Kconfig
-index 1e9eca725..70434d30d 100644
+index 1e9eca7..70434d3 100644
 --- a/drivers/crypto/Kconfig
 +++ b/drivers/crypto/Kconfig
 @@ -690,6 +690,8 @@ config CRYPTO_DEV_ROCKCHIP2
@@ -42,7 +42,7 @@ index 1e9eca725..70434d30d 100644
  	select CRYPTO_GCM
  	select CRYPTO_HASH
 diff --git a/drivers/crypto/rockchip/Makefile b/drivers/crypto/rockchip/Makefile
-index 0be9b8a17..4172e12ed 100644
+index 0be9b8a..4172e12 100644
 --- a/drivers/crypto/rockchip/Makefile
 +++ b/drivers/crypto/rockchip/Makefile
 @@ -8,4 +8,5 @@ obj-$(CONFIG_CRYPTO_DEV_ROCKCHIP2) += rk_crypto2.o
@@ -53,19 +53,19 @@ index 0be9b8a17..4172e12ed 100644
 +		   rk2_crypto_aead.o \
 +		   rk2_crypto_pka.o
 diff --git a/drivers/crypto/rockchip/rk2_crypto.c b/drivers/crypto/rockchip/rk2_crypto.c
-index 61dde2e0f..dbd4417cc 100644
+index a9adfda..a534ac2 100644
 --- a/drivers/crypto/rockchip/rk2_crypto.c
 +++ b/drivers/crypto/rockchip/rk2_crypto.c
-@@ -180,6 +180,8 @@ static irqreturn_t rk2_crypto_irq_handle(int irq, void *dev_id)
-  */
- #define RK2_PRIORITY			300
- #define RK2_PRIORITY_BELOW_CPU		200
+@@ -181,6 +181,8 @@ static irqreturn_t rk2_crypto_irq_handle(int irq, void *dev_id)
+ #define RK2_PRIORITY			400
+ /* over hmac() on a CPU hash, which ranks 100 above the hash */
+ #define RK2_PRIORITY_HMAC		500
 +/* the PKA exponentiates without CRT: under generic RSA's 100, which signs faster on the CPU */
 +#define RK2_PRIORITY_RSA		50
  
  /* A block cipher mode beyond AES's ECB, CBC and XTS, the engine's where it says so */
- #define RK2_SKCIPHER(mode, name, driver, prio, bs, key_min, key_max, iv, chunk, set) { \
-@@ -270,6 +272,25 @@ static irqreturn_t rk2_crypto_irq_handle(int irq, void *dev_id)
+ #define RK2_SKCIPHER(mode, name, driver, bs, key_min, key_max, iv, chunk, set) { \
+@@ -271,6 +273,25 @@ static irqreturn_t rk2_crypto_irq_handle(int irq, void *dev_id)
  }
  
  static const struct rk2_crypto_template rk2_crypto_algs_template[] = {
@@ -88,10 +88,10 @@ index 61dde2e0f..dbd4417cc 100644
 +		},
 +	},
 +	},
- 	RK2_GCM(RK2_CRYPTO_AES, "gcm(aes)", "gcm-aes-rk2", RK2_PRIORITY_BELOW_CPU),
- 	RK2_GCM(RK2_CRYPTO_SM4, "gcm(sm4)", "gcm-sm4-rk2", RK2_PRIORITY),
+ 	RK2_GCM(RK2_CRYPTO_AES, "gcm(aes)", "gcm-aes-rk2"),
+ 	RK2_GCM(RK2_CRYPTO_SM4, "gcm(sm4)", "gcm-sm4-rk2"),
  	RK2_HMAC(RK2_CRYPTO_MD5, "hmac(md5)", "rk2-hmac-md5", MD5_DIGEST_SIZE,
-@@ -743,6 +764,10 @@ static bool rk2_crypto_offered(struct rk2_crypto_dev *rkc,
+@@ -748,6 +769,10 @@ static bool rk2_crypto_offered(struct rk2_crypto_dev *rkc,
  {
  	u32 hash = readl(rkc->reg + CRYPTO_HASH_VERSION);
  
@@ -102,7 +102,7 @@ index 61dde2e0f..dbd4417cc 100644
  	/* a cipher's version register has a bit for each mode, at the mode's code */
  	if (t->type == CRYPTO_ALG_TYPE_SKCIPHER || t->type == CRYPTO_ALG_TYPE_AEAD) {
  		u32 cipher = t->rk2_mode & RK2_CRYPTO_CIPHER_MASK;
-@@ -778,6 +803,8 @@ static bool rk2_crypto_offered(struct rk2_crypto_dev *rkc,
+@@ -783,6 +808,8 @@ static bool rk2_crypto_offered(struct rk2_crypto_dev *rkc,
  /* A mode only an engine's version registers offer: untested where none says */
  static bool rk2_crypto_beyond_rk3568(const struct rk2_crypto_template *t)
  {
@@ -111,7 +111,7 @@ index 61dde2e0f..dbd4417cc 100644
  	if (t->type != CRYPTO_ALG_TYPE_SKCIPHER)
  		return t->rk2_mode & RK2_CRYPTO_HMAC;
  	return t->rk2_mode != RK2_CRYPTO_AES_ECB && t->rk2_mode != RK2_CRYPTO_AES_CBC &&
-@@ -808,6 +835,9 @@ static void rk2_crypto_unregister_one(struct rk2_crypto_template *t)
+@@ -813,6 +840,9 @@ static void rk2_crypto_unregister_one(struct rk2_crypto_template *t)
  	case CRYPTO_ALG_TYPE_AEAD:
  		crypto_engine_unregister_aead(&t->alg.aead);
  		break;
@@ -121,7 +121,7 @@ index 61dde2e0f..dbd4417cc 100644
  	}
  }
  
-@@ -827,6 +857,9 @@ static int rk2_crypto_register(struct rk2_crypto_dev *rkc)
+@@ -832,6 +862,9 @@ static int rk2_crypto_register(struct rk2_crypto_dev *rkc)
  		case CRYPTO_ALG_TYPE_AEAD:
  			err = crypto_engine_register_aead(&rkc->algs[i].alg.aead);
  			break;
@@ -131,7 +131,7 @@ index 61dde2e0f..dbd4417cc 100644
  		}
  		if (err)
  			goto err_cipher_algs;
-@@ -892,6 +925,10 @@ static int rk2_crypto_probe(struct platform_device *pdev)
+@@ -897,6 +930,10 @@ static int rk2_crypto_probe(struct platform_device *pdev)
  	if (!rkc->tl)
  		return -ENOMEM;
  
@@ -143,7 +143,7 @@ index 61dde2e0f..dbd4417cc 100644
  	if (!rkc->aead_buf) {
  		err = -ENOMEM;
 diff --git a/drivers/crypto/rockchip/rk2_crypto.h b/drivers/crypto/rockchip/rk2_crypto.h
-index de1a8e56f..8602f36ca 100644
+index b8f3cbf..e6ad5f8 100644
 --- a/drivers/crypto/rockchip/rk2_crypto.h
 +++ b/drivers/crypto/rockchip/rk2_crypto.h
 @@ -12,6 +12,7 @@
@@ -154,7 +154,7 @@ index de1a8e56f..8602f36ca 100644
  #include <crypto/internal/hash.h>
  #include <crypto/internal/skcipher.h>
  #include <crypto/md5.h>
-@@ -218,6 +219,8 @@ struct rk2_crypto_dev {
+@@ -219,6 +220,8 @@ struct rk2_crypto_dev {
  	/* a GCM request's associated data and text, which the engine reads and writes in place */
  	u8 *aead_buf;
  	dma_addr_t aead_phy;
@@ -163,7 +163,7 @@ index de1a8e56f..8602f36ca 100644
  	struct rk2_crypto_template *algs;
  	int num_algs;
  #ifdef CONFIG_CRYPTO_DEV_ROCKCHIP2_DEBUG
-@@ -252,6 +255,13 @@ struct rk2_cipher_ctx {
+@@ -253,6 +256,13 @@ struct rk2_cipher_ctx {
  /* the largest GCM request the engine takes, its data and text; a larger one is software's */
  #define RK2_AEAD_BUF_SIZE		SZ_64K
  
@@ -177,7 +177,7 @@ index de1a8e56f..8602f36ca 100644
  struct rk2_aead_ctx {
  	unsigned int keylen;
  	u8 key[AES_MAX_KEY_SIZE];
-@@ -280,6 +290,7 @@ struct rk2_crypto_template {
+@@ -281,6 +291,7 @@ struct rk2_crypto_template {
  		struct skcipher_engine_alg skcipher;
  		struct ahash_engine_alg hash;
  		struct aead_engine_alg aead;
@@ -185,7 +185,7 @@ index de1a8e56f..8602f36ca 100644
  	} alg;
  	atomic_long_t stat_req;
  	atomic_long_t stat_fb;
-@@ -293,6 +304,13 @@ void rk2_crypto_soft_reset(struct rk2_crypto_dev *rkc);
+@@ -294,6 +305,13 @@ void rk2_crypto_soft_reset(struct rk2_crypto_dev *rkc);
  int rk2_cipher_run(struct crypto_engine *engine, void *async_req);
  int rk2_hash_run(struct crypto_engine *engine, void *breq);
  int rk2_aead_run(struct crypto_engine *engine, void *async_req);
@@ -201,6 +201,7 @@ index de1a8e56f..8602f36ca 100644
  int rk2_aead_setkey(struct crypto_aead *tfm, const u8 *key, unsigned int keylen);
 diff --git a/drivers/crypto/rockchip/rk2_crypto_pka.c b/drivers/crypto/rockchip/rk2_crypto_pka.c
 new file mode 100644
+index 0000000..d66a3d1
 --- /dev/null
 +++ b/drivers/crypto/rockchip/rk2_crypto_pka.c
 @@ -0,0 +1,491 @@

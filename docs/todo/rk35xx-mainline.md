@@ -58,8 +58,7 @@ small unless marked (medium).
 
 ## Crypto
 
-- [ ] (medium) AES CCM and CMAC on the engine (CCM runs one job, then times out), and RSA faster
-      than the CPU's (4% behind today). What was tried: the AES CCM appendix.
+- [ ] (medium) AES CMAC on the engine, and RSA faster than the CPU's (4% behind today).
 
 ## Trees and patches
 
@@ -161,22 +160,6 @@ register images show what each engine stage does, so each colorop can be named a
 2. Run the library on a box with the shim, for Mode 6's and Mode 7's register images.
 3. Feed those images through `HDR_EXT_DATA` on the vendor kernel, checked by writeback, before next2
    takes them.
-
-## Appendix: AES CCM on the engine
-
-The engine's mode 7 is CCM. Rockchip's kernel defines `CRYPTO_BC_CCM` but never uses it.
-`patches/linux-rockchip-mainline/crypto-rockchip-rk2-ccm-experiment.patch`, in no kernel conf, tries
-three IV layouts on the GCM path, chosen by `rk_crypto2.ccm_iv`:
-
-| `ccm_iv` | Fed to the engine                                                   | Self-test, vector 0     |
-| -------- | ------------------------------------------------------------------- | ----------------------- |
-| 0        | the 16-byte IV as Linux passes it, the associated data as is        | wrong result            |
-| 1        | the nonce alone, its length as `IV_LEN`                             | wrong result            |
-| 2        | IV as the counter block A0; B0 and the length-prefixed data, padded | right once, then `-110` |
-
-Layout 2 gives the right ciphertext and tag on the first request, and the next request times out. A
-soft reset before each job and clearing `TAG_VALID` after each change nothing. Next: find which wait
-times out, the DMA's or the tag's; the patch logs "tag never valid" when it is the tag.
 
 ## Appendix: what another Rockchip SoC inherits
 

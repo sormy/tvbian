@@ -1,0 +1,26 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] crypto: rockchip: rk2: SM3's hash mode is 6
+
+HASH_CTL's algorithm field takes 6 for SM3, as Rockchip's own crypto v2
+driver has it (CRYPTO_SM3, _SBF(4, 0x06)); 4 is none of its codes. Plain
+SM3 passed its self-test on the RK3528 with 4, but the engine's HMAC
+over SM3 gave a wrong digest until the field was 6.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+  drivers/crypto/rockchip/rk2_crypto.h | 2 +-
+  1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/crypto/rockchip/rk2_crypto.h b/drivers/crypto/rockchip/rk2_crypto.h
+index 461103e1d..e593fe2c4 100644
+--- a/drivers/crypto/rockchip/rk2_crypto.h
++++ b/drivers/crypto/rockchip/rk2_crypto.h
+@@ -96,7 +96,7 @@
+ #define RK2_CRYPTO_SHA256		(2 << 4)
+ #define RK2_CRYPTO_SHA384		(9 << 4)
+ #define RK2_CRYPTO_SHA512		(8 << 4)
+-#define RK2_CRYPTO_SM3			(4 << 4)
++#define RK2_CRYPTO_SM3			(6 << 4)
+ 
+ #define RK2_CRYPTO_AES_ECB		(RK2_CRYPTO_AES | RK2_CRYPTO_MODE_ECB)
+ #define RK2_CRYPTO_AES_CBC		(RK2_CRYPTO_AES | RK2_CRYPTO_MODE_CBC)

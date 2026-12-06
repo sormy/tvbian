@@ -101,13 +101,15 @@ Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on th
 | `media-rkvdec-test-failure.patch`                          | rkvdec: `fail_next_job`, a test parameter: the next job times out (1) or faults (2), debug builds only          |
 | `dt-bindings-crypto-rockchip-rk3568.patch`                 | crypto engine binding: Dawid Olesinski's v3, 2026-08-16, in review                                              |
 | `crypto-rockchip-rk3568-offloader.patch`                   | crypto engine driver: the same series, patch 2/4                                                                |
+| `crypto-rockchip-rk2-sm3-mode.patch`                       | crypto v2: SM3's hash mode 6, as Rockchip's driver; the base had 4                                              |
 | `dt-bindings-crypto-rockchip-rk3528.patch`                 | the RK3528's crypto engine in the binding                                                                       |
 | `crypto-rockchip-rk3528.patch`                             | the RK3528's engine: only what its version registers flag                                                       |
 | `crypto-rockchip-rk2-more-ciphers.patch`                   | crypto: CTR AES, SM4, DES/3DES, where the engine reports them                                                   |
 | `crypto-rockchip-rk2-hmac.patch`                           | crypto: HMAC MD5/SHA1/SHA256/SHA512 in the engine                                                               |
+| `crypto-rockchip-rk2-hmac-sm3.patch`                       | crypto v2: HMAC over SM3 in the engine, by HMAC_VERSION's bit 4                                                 |
 | `crypto-rockchip-rk2-recover-timeout.patch`                | crypto: a failed job resets the engine itself, not by the CRU                                                   |
 | `crypto-rockchip-rk2-hash-fallback-flags.patch`            | crypto: the hash fallback no longer reads past the caller's stack                                               |
-| `crypto-rockchip-rk2-priority.patch`                       | crypto: AES and hashes rank under the CPU's faster drivers                                                      |
+| `crypto-rockchip-rk2-priority.patch`                       | crypto: every algorithm ranks over the CPU's drivers, as other offload engines                                  |
 | `arm64-dts-rk3528-crypto.patch`                            | the RK3528's crypto engine node                                                                                 |
 | `drm-rockchip-vop2-cluster-linear-ymirror.patch`           | Cluster Y mirror for linear buffers, RK3528/RK3576                                                              |
 | `media-rockchip-vdpp-dmsr.patch`                           | VDPP: DMSR as the sharpness control                                                                             |
@@ -127,8 +129,8 @@ Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on th
 | `crypto-rockchip-rk2-gcm.patch`                            | crypto v2: GCM for AES and SM4, the engine computing the tag                                                    |
 | `crypto-rockchip-rk2-xts-sm4-cts.patch`                    | crypto v2: XTS for SM4 and CTS for AES, as the engine's version registers offer                                 |
 | `crypto-rockchip-rk2-rsa.patch`                            | crypto v2: raw RSA on the public key accelerator, under generic RSA's priority                                  |
-| `crypto-rockchip-rk2-rsa-crt.patch`                        | crypto v2: RSA private keys by the CRT, the two exponentiations on the PKA                                      |
-| `crypto-rockchip-rk2-ccm-experiment.patch`                 | experiment: CCM for AES in three IV layouts, `ccm_iv`; in no conf                                               |
+| `crypto-rockchip-rk2-rsa-crt.patch`                        | crypto v2: RSA private keys by the CRT on the PKA; ranked over generic RSA                                      |
+| `crypto-rockchip-rk2-ccm.patch`                            | CCM for AES: whole blocks to the engine, a decryption's tag by a second pass                                    |
 | `dt-bindings-rockchip-pm-config.patch`                     | The board's sleep configuration node                                                                            |
 | `soc-rockchip-pm-config.patch`                             | BL31's sleep mode, wake sources and PWM regulators from the tree                                                |
 | `dt-bindings-rockchip-pm-config-virtual-poweroff.patch`    | `rockchip,virtual-poweroff` in that node                                                                        |

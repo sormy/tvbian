@@ -10,15 +10,40 @@ RSA does; a key without them keeps the full exponent.
 
 On an RK3518, PKCS#1 SHA-256 signing by keyctl now runs 24.1 times a
 second at 2048 bits and 4.7 at 4096, from 9.1 and 1.4; generic RSA's
-CRT runs 28.9 and 5.3, so the engine still ranks under it.
+CRT runs 28.9 and 5.3. The PKA's waits sleep, so the CPU is free while
+it works: rank it with the engine's other algorithms, over generic RSA.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
-  drivers/crypto/rockchip/rk2_crypto.h     |   3 +
-  drivers/crypto/rockchip/rk2_crypto_pka.c | 137 ++++++++++++++++++++++++++++++-
-  2 files changed, 137 insertions(+), 3 deletions(-)
+ drivers/crypto/rockchip/rk2_crypto.c     |   4 +-
+ drivers/crypto/rockchip/rk2_crypto.h     |   3 +
+ drivers/crypto/rockchip/rk2_crypto_pka.c | 137 ++++++++++++++++++++++++++++++-
+ 3 files changed, 138 insertions(+), 6 deletions(-)
 
+diff --git a/drivers/crypto/rockchip/rk2_crypto.c b/drivers/crypto/rockchip/rk2_crypto.c
+index a534ac2..6c248d0 100644
+--- a/drivers/crypto/rockchip/rk2_crypto.c
++++ b/drivers/crypto/rockchip/rk2_crypto.c
+@@ -181,8 +181,6 @@ static irqreturn_t rk2_crypto_irq_handle(int irq, void *dev_id)
+ #define RK2_PRIORITY			400
+ /* over hmac() on a CPU hash, which ranks 100 above the hash */
+ #define RK2_PRIORITY_HMAC		500
+-/* the PKA exponentiates without CRT: under generic RSA's 100, which signs faster on the CPU */
+-#define RK2_PRIORITY_RSA		50
+ 
+ /* A block cipher mode beyond AES's ECB, CBC and XTS, the engine's where it says so */
+ #define RK2_SKCIPHER(mode, name, driver, bs, key_min, key_max, iv, chunk, set) { \
+@@ -286,7 +284,7 @@ static const struct rk2_crypto_template rk2_crypto_algs_template[] = {
+ 		.base = {
+ 			.cra_name = "rsa",
+ 			.cra_driver_name = "rsa-rk2",
+-			.cra_priority = RK2_PRIORITY_RSA,
++			.cra_priority = RK2_PRIORITY,
+ 			.cra_module = THIS_MODULE,
+ 			.cra_ctxsize = sizeof(struct rk2_rsa_ctx),
+ 		},
 diff --git a/drivers/crypto/rockchip/rk2_crypto.h b/drivers/crypto/rockchip/rk2_crypto.h
+index e6ad5f8..d9a189d 100644
 --- a/drivers/crypto/rockchip/rk2_crypto.h
 +++ b/drivers/crypto/rockchip/rk2_crypto.h
 @@ -8,6 +8,7 @@
@@ -29,7 +54,7 @@ diff --git a/drivers/crypto/rockchip/rk2_crypto.h b/drivers/crypto/rockchip/rk2_
  #include <linux/bitfield.h>
  #include <crypto/aes.h>
  #include <crypto/engine.h>
-@@ -260,6 +261,8 @@ struct rk2_rsa_ctx {
+@@ -261,6 +262,8 @@ struct rk2_rsa_ctx {
  	u32 *n, *e, *d;
  	unsigned int words, e_words, d_words;
  	unsigned int key_bytes;
@@ -39,6 +64,7 @@ diff --git a/drivers/crypto/rockchip/rk2_crypto.h b/drivers/crypto/rockchip/rk2_
  
  struct rk2_aead_ctx {
 diff --git a/drivers/crypto/rockchip/rk2_crypto_pka.c b/drivers/crypto/rockchip/rk2_crypto_pka.c
+index d66a3d1..524e1be 100644
 --- a/drivers/crypto/rockchip/rk2_crypto_pka.c
 +++ b/drivers/crypto/rockchip/rk2_crypto_pka.c
 @@ -329,8 +329,134 @@ static bool rk2_rsa_less(const u32 *a, const u32 *b, unsigned int words)

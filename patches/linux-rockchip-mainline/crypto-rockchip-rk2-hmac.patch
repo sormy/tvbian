@@ -6,8 +6,7 @@ is written as big-endian words from KEY0, zero-padded to the hash's
 block. Offer hmac(md5), (sha1), (sha256) and (sha512) where HMAC_VERSION
 reports them: one bit each, in the order Rockchip's own driver lists
 them, SHA1, SHA256, SHA512, MD5, SM3. The RK3528 reads 0x1b, SHA512
-clear as in HASH_VERSION. Its bit for SM3 is set, but hmac(sm3) fails
-its self-test on a wrong digest, so it is not offered.
+clear as in HASH_VERSION.
 
 A key longer than the block, and an empty message, go to the software
 fallback, which holds the same key.
