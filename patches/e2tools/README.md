@@ -1,7 +1,9 @@
 # e2tools — patches
 
 Stock e2tools cannot safely edit an ext4 image. `./build.sh tool e2tools` fetches e2tools `v0.1.2`,
-applies these, builds to `build/tools/e2tools/`, and gates the result.
+applies these, builds to `build/tools/e2tools/`, and gates the result. A box or a Linux host gets
+the same as Debian's `e2tools`: trixie's 0.1.2 rebuilt with these patches
+(`packages/tools/e2tools`).
 
 | Patch  | Fixes                                                        |
 | ------ | ------------------------------------------------------------ |

@@ -1,0 +1,3 @@
+e2tools/0001-rm-do-not-free-blocks-for-inodes-without-block-pointers.patch
+e2tools/0002-rm-free-directories-and-keep-link-counts-correct.patch
+e2tools/0003-ln-implement-s.patch

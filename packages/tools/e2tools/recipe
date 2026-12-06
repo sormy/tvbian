@@ -1,0 +1,5 @@
+# Debian's own source, the 0.1.2 our patches are on: e2rm that leaves an image as e2fsck finds it,
+# and ln -s
+Source: e2tools
+Mode: debian
+Kind: shadow
