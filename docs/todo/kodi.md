@@ -44,6 +44,11 @@ cmake <kodi> -DCORE_PLATFORM_NAME=gbm -DAPP_RENDER_SYSTEM=gles \
   decoder the box has, picked.
 - Kodi switches the display mode at playback when "Adjust display refresh rate" is on: a mode larger
   than the GUI's leaves `0004`'s bound stale.
+- **HDR on an SDR screen, RK3528:** an HDR10 or HDR Vivid film on the video plane through next2's PQ
+  to SDR color pipeline, its "1D LUT Luminance" from `src/rkhdrvivid` (`rkhdrvivid_regs()`,
+  `rkhdrvivid_tone_points()`) per film, and per frame for HDR Vivid, from the frame's mastering,
+  light-level and HDR Vivid side data, which our FFmpeg attaches. With its test: a film played, the
+  plane read back by writeback against the curve.
 
 ## Per family
 

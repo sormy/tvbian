@@ -78,6 +78,13 @@ FFmpeg's, and what no chip has measured yet.
       repeats passed.
 - [ ] Every size past 3840x2160.
 
+## Players
+
+- [ ] **mpv's `drm` output tone-maps HDR on an RK3528's SDR screen:** the PQ to SDR color pipeline's
+      "1D LUT Luminance" from `src/rkhdrvivid` per film, and per frame for HDR Vivid, from the side
+      data our FFmpeg attaches to each frame. With its test, an HDR10 film played and read back by
+      writeback.
+
 ## FFmpeg
 
 - [ ] `ffmpeg9` follows the newest 9.x release, its signature checked, before its hold is lifted;
