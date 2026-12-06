@@ -142,6 +142,7 @@ static int mpeg2_build_packet(void *state, const struct picture *pic, struct ann
     if (!pp || !pic->num_slices)
         return -EINVAL;
     info->predicted = pp->picture_coding_type != PICTURE_I;
+    info->bidirectional = pp->picture_coding_type == PICTURE_B;
     info->headerless = true;
     if (pp->picture_coding_extension.bits.is_first_field) {
         write_sequence(&bw, pp);

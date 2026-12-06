@@ -271,6 +271,7 @@ static int mpeg4_build_packet(void *state, const struct picture *pic, struct ann
     if (!pp || !sp)
         return -EINVAL;
     info->predicted = pp->vop_fields.bits.vop_coding_type != 0;
+    info->bidirectional = pp->vop_fields.bits.vop_coding_type == VOP_B;
     info->hidden = false;
     const struct slice *s = &pic->slices[0];
     /* FFmpeg reads H.263's VOL fields from a context that has none: only these count */
@@ -284,8 +285,11 @@ static int mpeg4_build_packet(void *state, const struct picture *pic, struct ann
                                   (8 - (bw.bits + end - sp->macroblock_offset) % 8) % 8, 0);
     }
     /* sprites and GMC need their trajectories coded back: not done */
-    if (pp->vol_fields.bits.sprite_enable || pp->vop_fields.bits.vop_coding_type == VOP_S)
+    if (pp->vol_fields.bits.sprite_enable)
         return -ENOTSUP;
+    /* a sprite picture its sequence does not allow: damage */
+    if (pp->vop_fields.bits.vop_coding_type == VOP_S)
+        return -EINVAL;
     write_vol(&bw, pp, pic->iq_matrix);
     info->headerless = pp->vop_fields.bits.vop_coding_type != 0 && bw.bits == st->sent_vol.bits &&
                        !memcmp(bw.data, st->sent_vol.data, bw_bytes(&bw));

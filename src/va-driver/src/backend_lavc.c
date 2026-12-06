@@ -279,7 +279,10 @@ static int lavc_sync(struct driver *drv, struct context *ctx, VASurfaceID id, bo
         return -EIO;
     int ret = bind_frames(drv, l);
     avcodec_flush_buffers(l->avctx);
-    return ret == AVERROR_EOF ? 0 : ret;
+    if (ret != AVERROR_EOF)
+        return ret;
+    const struct surface *wanted = id == VA_INVALID_ID ? NULL : surface_of(drv, id);
+    return wanted && !wanted->delivered ? -ENODATA : 0;
 }
 
 static enum AVPixelFormat input_format(enum codec_kind codec)

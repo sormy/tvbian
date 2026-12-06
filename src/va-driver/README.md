@@ -45,8 +45,11 @@ MPP, beside any GPU Mesa drives. A rule the code does not meet yet is an open to
 - **Offer what the engine shows; refuse what it cannot show.** A stream or picture the engine would
   get wrong fails at its context or its picture; it never comes out broken.
 - **A damaged picture is shown, marked, never lost**: one the engine decoded with errors is handed
-  out, its `vaSyncSurface` returning `VA_STATUS_ERROR_DECODING_ERROR`. Garbage is the last resort,
-  and better than a client that crashes, hangs, or freezes longer than a viewer accepts.
+  out, its `vaSyncSurface` returning `VA_STATUS_ERROR_DECODING_ERROR`. One the engine failed or
+  lost, or MPP would drop after a reset for want of its references, comes out black, marked the
+  same; `vaEndPicture` fails only a picture the driver does not take. A surface a client reads
+  undecoded reads black. Garbage is the last resort, and better than a client that crashes, hangs,
+  or freezes longer than a viewer accepts.
 - **Mainline interfaces first.** Stateless controls and stateful mem2mem as the kernel documents
   them. A control not yet upstream (MPEG-4, VC-1, Cedrus's AFBC) is detected at run time, and its
   header names the kernel patch it needs.
@@ -487,10 +490,11 @@ Exit status 1 on any FAIL.
 - **A VP9 key frame of another size in one context**, as GStreamer keeps it: the stateless session
   is closed and opened anew at it, as a new context's is.
 - **Damage**: one clip a codec, damaged five times each by FFmpeg's `noise` filter: its first packet
-  hit hard, bytes flipped thinly or thickly, a packet dropped. Each decodes through VA within 20 s,
-  the kernel logs no fault, and the clean clip then decodes as before. A clip with a key frame every
-  10 pictures, its first packet hit, decodes from its second key frame on identical to software's
-  decode of the same damage.
+  hit hard, bytes flipped thinly or thickly, a packet dropped. Each decodes through VA, every
+  picture read back as a player reads it, within 3 s of the clean clip and with as many pictures as
+  FFmpeg's software decode of the same damage; the kernel logs no fault, and the clean clip then
+  decodes as before. A clip with a key frame every 10 pictures, its first packet hit, decodes from
+  its second key frame on identical to software's decode of the same damage.
 - **Rebuilds** are replayed from each clip's captured VA buffers (`VAAPI_CAPTURE`) and compared by
   FFmpeg's `trace_headers`; MPEG-4, H.263 and VC-1, which it cannot trace, by `tests/headers.py`.
   The coded data is compared byte for byte.

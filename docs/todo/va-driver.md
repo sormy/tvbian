@@ -6,10 +6,11 @@ settings.
 
 ## Open
 
-- [ ] **Debian's FFmpeg past a picture marked damaged**: 7.1.5's `hwdownload` takes
-      `VA_STATUS_ERROR_DECODING_ERROR` at `vaSyncSurface` as fatal and ends the decode, so HEVC or
-      VP9 whose first packet is damaged gives no picture on `rk35xx` with MPP; ours reads it marked,
-      `patches/ffmpeg` `0073`.
+- [ ] **A lost picture out without a second's wait**: with MPP, a picture lost when nothing later
+      has come out yet waits the sync's full second before it is given up black.
+- [ ] **A damaged JPEG through VA as through software**: FFmpeg's MJPEG decoder, its Huffman tables
+      not parsing, ends a picture before `vaBeginPicture` that its software path still decodes; the
+      damage test exempts JPEG's count (`SHORT_BY_FFMPEG`) until our FFmpeg hands it to VA.
 - [ ] **GStreamer's VP9 on `rk35xx` next2 as fast as FFmpeg's**: on the M2 Plus, `vavp9dec` decodes
       at 36.2 fps and 15.5 ms of CPU a frame, FFmpeg through the same driver at 81.6 fps and 4.7 ms.
 - [ ] **A test suite a person can maintain**: a module a concern now; still, shared steps once and

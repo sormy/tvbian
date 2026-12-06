@@ -33,8 +33,9 @@
 #define MAX_COMMITTED 64
 /* refused packets, each after a frame wait, before a decode gives up */
 #define MAX_PUT_TRIES 10
-/* frame waits for a picture at end of stream, after MPP was told it ended */
-#define MAX_DRAIN_TRIES 10
+#define B_REFERENCES 2
+/* B pictures in a row, more than any stream sends between two references */
+#define B_RUN_LIMIT 4096
 /* MPP's AFBC (MPP_FRAME_FBC_AFBC_V2), as mpp_buf_slot.c sizes it on a Linux build */
 #define MPP_AFBC DRM_FORMAT_MOD_ARM_AFBC(AFBC_FORMAT_MOD_BLOCK_SIZE_16x16 | AFBC_FORMAT_MOD_SPARSE)
 #define AFBC_HDR_ALIGN 64
@@ -86,6 +87,14 @@ struct mpp_decoder {
     struct backing_layout layout;
     /* MPP's end-of-stream frame came: nothing more will */
     bool ended;
+    /* pictures MPP may predict from since its last reset, up to a B picture's two */
+    unsigned references;
+    /* pictures in the order MPP hands them out: a reference after the one before it, a B picture
+     * between the two references it is shown between; one placed before the latest out and not
+     * out itself is lost */
+    uint64_t references_sent;
+    uint64_t b_since_reference;
+    uint64_t latest_out;
     unsigned refs;
 };
 
@@ -292,6 +301,7 @@ static int mpp_decoder_open(struct driver *drv, struct context *ctx)
     if (!d)
         return -ENOMEM;
     d->refs = 1;
+    d->references = B_REFERENCES;
     ctx->engine = d;
     /* 10-bit comes out as NV15, which no surface takes as it is */
     d->into_surfaces = ctx->config->offer->profile != VAProfileVP9Profile2 &&
@@ -625,6 +635,8 @@ static int take_frame(struct driver *drv, struct mpp_decoder *d, VASurfaceID wan
     }
     *got |= id == wanted;
     s->damaged = damaged;
+    if (s->out_order > d->latest_out)
+        d->latest_out = s->out_order;
     int ret = surface_bind_picture(s, p);
     return ret < 0 ? ret : 1;
 }
@@ -727,6 +739,20 @@ static bool resized(const struct context *ctx)
            (pp->frame_width != ctx->width || pp->frame_height != ctx->height);
 }
 
+/* a picture's place in MPP's output: a B picture shown before the reference sent ahead of it */
+static int place_in_out_order(struct mpp_decoder *d, struct surface *s, bool bidirectional)
+{
+    if (!bidirectional) {
+        d->b_since_reference = 0;
+        s->out_order = ++d->references_sent * B_RUN_LIMIT;
+        return 0;
+    }
+    if (++d->b_since_reference == B_RUN_LIMIT)
+        return -EINVAL;
+    s->out_order = (d->references_sent - 1) * B_RUN_LIMIT + d->b_since_reference;
+    return 0;
+}
+
 static int mpp_decode(struct driver *drv, struct context *ctx, const struct annexb *au)
 {
     struct mpp_decoder *d = ctx->engine;
@@ -738,6 +764,12 @@ static int mpp_decode(struct driver *drv, struct context *ctx, const struct anne
         return -ENOTSUP;
     if (ctx->config->codec->kind == CODEC_JPEG)
         return decode_jpeg(drv, d, ctx, au);
+    /* failed at once where MPP would drop it without a word, holding less than it predicts from */
+    if (ctx->packet.predicted && d->references < (ctx->packet.bidirectional ? B_REFERENCES : 1))
+        return -ENODATA;
+    if (!ctx->packet.bidirectional && d->references < B_REFERENCES)
+        d->references++;
+
     if (resized(ctx)) {
         const VADecPictureParameterBufferVP9 *pp = ctx->pic.picture_param;
         mpp_sync(drv, ctx, VA_INVALID_ID, true);
@@ -749,6 +781,8 @@ static int mpp_decode(struct driver *drv, struct context *ctx, const struct anne
         d = ctx->engine;
     }
     struct surface *target = surface_of(drv, ctx->target);
+    if (target && (ret = place_in_out_order(d, target, ctx->packet.bidirectional)) < 0)
+        return ret;
     if (d->into_surfaces) {
         if (!target)
             return -EINVAL;
@@ -788,6 +822,9 @@ static int mpp_sync(struct driver *drv, struct context *ctx, VASurfaceID id, boo
     for (int taken = 0; !got && (ret = take_frame(drv, d, id, &got)) > 0; taken++)
         if (taken == MAX_TAKES)
             return -EIO;
+    const struct surface *wanted = id == VA_INVALID_ID ? NULL : surface_of(drv, id);
+    if (ret >= 0 && !got && wanted && !wanted->delivered && wanted->out_order < d->latest_out)
+        return -ENODATA;
     if (ret < 0 || got || !last)
         return ret < 0 ? ret : 0;
     if (mpp_packet_init(&end, NULL, 0) != MPP_OK)
@@ -797,9 +834,15 @@ static int mpp_sync(struct driver *drv, struct context *ctx, VASurfaceID id, boo
     mpp_packet_deinit(&end);
     set_wait(d, OUTPUT_TIMEOUT_MS);
     d->ended = false;
-    for (int tries = 0; ret >= 0 && !got && !d->ended && tries < MAX_DRAIN_TRIES; tries++)
-        ret = take_frame(drv, d, id, &got);
+    /* a frame wait that brings nothing: MPP holds no more */
+    for (int taken = 0; ret >= 0 && !got && !d->ended && taken < MAX_TAKES; taken++)
+        if ((ret = take_frame(drv, d, id, &got)) == 0)
+            break;
     d->mpi->reset(d->ctx);
+    d->references = 0;
+    /* a picture lost: the reset took the others still pending with it */
+    if (id != VA_INVALID_ID)
+        surfaces_give_up(drv, ctx);
     if (ctx->config->codec->restart)
         ctx->config->codec->restart(ctx->codec_state);
     return ret < 0 ? ret : got ? 0 : -ETIMEDOUT;

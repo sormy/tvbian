@@ -743,3 +743,59 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
   lines, each key and verdict as the build before; the M2 Plus's run each key and verdict as its
   last. `rebuild_case` and `gstreamer_decode_case`, 72 and 57 lines, are now a verdict over shorter
   steps: the host's run again as before, 38 rebuilds passing.
+
+## 2026-12-06 — damaged pictures out marked, not frozen or ended
+
+- The 3518D, MPEG-2 with its first packet damaged: 32 s for 30 pictures, against 2.2 s clean, the
+  same without this day's MPP wait change. A libva trace: each `vaSyncSurface` 1.0 s, returning
+  `DECODING_ERROR`. MPP lost the damaged picture; the sync's patience ran out, it drained and reset
+  MPP, and MPP's MPEG-2 parser drops every P and B picture after a reset until an I (`resetFlag`),
+  and a B until it holds two references: each cost the next second and the next reset, until the
+  stream's next I.
+- A picture MPP would so drop is not sent: the backend counts the references since its reset, and
+  MPEG-2 marks its B pictures (`packet_info.bidirectional`). Failing it at `vaEndPicture`, the first
+  try, ended FFmpeg's decode after seven. It now comes out black, marked damaged, as does any other
+  picture an engine fails or a reset loses: `vaEndPicture` fails only a feature the driver does not
+  take. A reset at a lost picture gives up every picture still pending in the context: FFmpeg's
+  MPEG-4 frame threads had five in flight, each then waiting its own second (7.3 s).
+- A picture handed out with nothing behind it could not be read:
+  `Failed to read image from surface`, and FFmpeg ended the decode. The black picture is the
+  surface's own memory, painted; a surface a client reads undecoded, as FFmpeg after its own parser
+  drops a picture, reads black too.
+- The 3518D, five seeds of first-packet damage: MPEG-2 at most 3.4 s, MPEG-4 3.3 s, each as many
+  pictures as software; the black pictures read Y 16.
+- The damage case missed all of it: it decoded with `-f null`, so no picture was ever synced. It now
+  reads every picture back, as a player does, and fails a decode more than 3 s past the clean clip
+  or with fewer pictures than FFmpeg's software decode of the same damage. An exit status is no
+  measure: FFmpeg ends with no picture written whenever its `hwdownload` never saw one, software
+  too.
+- A size change in GStreamer's VP9, one context throughout, synced with no picture named: the first
+  give-up painted the target picture of the new size black, `gstreamer.vp9-switch` 2 frames off.
+  Only a sync for a lost picture gives the others up now.
+- The 3518D, H.264 with thin damage: every case of the new test over its limit, 4.6 s against 2.2 s
+  clean. A trace: each sync 0.2 s, the first 1.0 s, waiting for a picture MPP had dropped while it
+  handed out later ones. The driver numbers each picture as it is sent, and MPP hands them out in
+  that order: one sent before a picture already out, and not out itself, is lost at once. 2.1 s, 30
+  pictures as software's 30.
+- The host, the lavc engine: MPEG-2 over 3.1 s, each picture FFmpeg's decoder dropped waiting out
+  its second, although the CPU's sync drains everything at once. Its sync now says the picture lost:
+  0.1 s, as clean.
+- MPEG-4, a damaged picture coded as a sprite (`S`) in a sequence without sprites: refused as
+  unsupported, so FFmpeg lost it. It is damage, so it comes out black and marked; a sequence that
+  enables sprites is still refused.
+- The 3518D, MPEG-2 dense damage: 4.2 s in five runs of six, against 1.1 s clean. Each picture timed
+  as it came out: one 3.0 s gap before the last three, black. The lost picture's sync waited its
+  second, then told MPP the stream ended and waited ten times 200 ms for a word MPP never sent. A
+  drain now ends at the first wait that brings nothing: 2.4 to 2.5 s in six runs of six, 12 pictures
+  as software's 12.
+- Debian's own FFmpeg 7.1 ends a decode at `VA_STATUS_ERROR_DECODING_ERROR`, the mark libva
+  documents for a damaged picture and Intel's driver sends; our `ffmpeg` shadow reads it (`0073`).
+  Nothing more is needed to keep the two paired: `tvb-base` pins our repository at 990 against
+  Debian's 500, so apt keeps the shadow's `+tvb` build even once Debian's own version is newer.
+- The full suite on the 3518D after the give-up by send order: clean MPEG-2 and MPEG-4 ASP at 21 dB,
+  their last picture black. MPP's MPEG-2 and MPEG-4 parsers show a B picture before the reference
+  sent ahead of it, so at a clip's end the held P was taken for lost. Draining at once instead
+  brought it back, but cost H.264 4.7 to 6.1 s on thin damage, each drain resetting MPP. The backend
+  now places each picture in MPP's own output order, a B picture between the two references it is
+  shown between, and MPEG-4 marks its B pictures: every clean picture as software's, H.264 thin
+  damage 2.1 s, MPEG-2 dense 2.4 s.

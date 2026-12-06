@@ -65,6 +65,8 @@ struct packet_info {
     bool predicted;
     /* carries no sequence header: an engine learns no picture size from it */
     bool headerless;
+    /* predicted from a picture either side: an engine holding fewer than two cannot decode it */
+    bool bidirectional;
 };
 
 /* A codec's VA parameter buffers turned back into the bitstream an engine takes. */
@@ -173,6 +175,8 @@ struct surface {
     bool exported;
     unsigned images;
     bool submitted;
+    /* its place in the order its engine hands pictures out, where the engine keeps one */
+    uint64_t out_order;
     /* its picture came, held as is or copied into its own memory */
     bool delivered;
     /* its picture came out of the engine with errors: shown, and reported at its sync */
@@ -338,6 +342,11 @@ int surface_adopt_backing(struct surface *s, int fd, const struct backing_layout
 void surface_drop_unseen_backing(struct surface *s);
 /* its picture decoded straight into its own memory */
 void surface_mark_decoded(struct surface *s);
+/* a picture lost: black, marked damaged, so that a client reads neither a failure nor what the
+ * surface held before */
+void surface_give_up(struct surface *s);
+/* each picture still pending in the context, lost to its engine's reset */
+void surfaces_give_up(struct driver *drv, const struct context *c);
 uint64_t monotonic_ms(void);
 int dmabuf_alloc(size_t size);
 /* the memory mapped for the CPU; NULL where it cannot be */

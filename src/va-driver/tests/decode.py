@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import math
 import re
+import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -41,6 +42,15 @@ DAMAGE = {
 }
 DAMAGE_REPEATS = 5
 DAMAGE_TIMEOUT = 20
+# clips whose damaged pictures FFmpeg's own decoder drops before VA sees them, its software
+# decoder keeping them: their count is not the driver's
+SHORT_BY_FFMPEG = {
+    "jpeg": "MJPEG's Huffman tables that do not parse end the picture before vaBeginPicture",
+}
+# a picture's line in FFmpeg's framemd5 output: its checksum
+FRAME_MD5 = re.compile(r"(?:\d+,\s*){5}([0-9a-f]{32})$", re.M)
+# what a damaged clip, read back, may take beyond the clean one: a viewer's longest freeze
+DAMAGE_STALL_S = 3
 # a status line's "timeout 0" or "timeout=0" is a flag reading none: Rockchip's vendor decoder
 # prints it as it resets after a bad picture, its recovery
 KERNEL_FAULTS = re.compile(
@@ -70,7 +80,7 @@ def decode_args(setup: Setup) -> list[str]:
 
 def framemd5(cmd: list[str], env: dict[str, str]) -> tuple[list[str], str]:
     rc, out = run(cmd + ["-f", "framemd5", "-"], env=env)
-    return re.findall(r"(?:\d+,\s*){5}([0-9a-f]{32})$", out, re.M), out
+    return FRAME_MD5.findall(out), out
 
 
 def refusal_case(setup: Setup, key: str, path: Path) -> Iterator[Line]:
@@ -177,41 +187,60 @@ def damage_case(setup: Setup, name: str, clip: Clip, offers: set[str]) -> Iterat
 
 
 def damage_verdict(setup: Setup, name: str, clip: Clip, offers: set[str]) -> str:
-    """The clip damaged every DAMAGE way, each decoded through VA: none takes past DAMAGE_TIMEOUT or
-    crashes, the kernel logs no fault, and the clean clip then decodes to the same pictures as before.
+    """The clip damaged every DAMAGE way, each decoded through VA and read back as a player reads it:
+    none stalls past DAMAGE_STALL_S beyond the clean clip, crashes, or gives fewer pictures than
+    FFmpeg's software decode of the same damage, the kernel logs no fault, and the clean clip then
+    decodes to the same pictures as before.
     """
     path = setup.clips / f"{name}.{clip.container}"
     if f"{clip.profile}/VLD" not in offers or name in REFUSED.get(setup.family, set()):
         return "unoffered"
     if not path.exists():
         return "no clip"
-    clean, log, _ = hardware_frames(setup, path, clip)
+    clean, log, download = hardware_frames(setup, path, clip)
     if not clean:
         return f"not run: the clean clip decodes no picture: {last_line(log)}"
+    _, clean_s, _, _ = read_back(setup, path, download)
     kernel_before = len(kernel_log())
-    statuses = damaged_decodes(setup, path, name)
-    if isinstance(statuses, str):
-        return statuses
-    slow = [damage for damage, rc in statuses.items() if rc == TIMED_OUT]
-    crashed = [damage for damage, rc in statuses.items() if rc < 0 and rc != TIMED_OUT]
+    decodes = damaged_decodes(setup, path, name, download)
+    if isinstance(decodes, str):
+        return decodes
+    limit = clean_s + DAMAGE_STALL_S
+    slow = [d for d, (rc, took, *_) in decodes.items() if rc == TIMED_OUT or took > limit]
+    crashed = [d for d, (rc, *_) in decodes.items() if rc < 0 and rc != TIMED_OUT]
+    short = [
+        d
+        for d, (rc, _, _, out, software) in decodes.items()
+        if rc >= 0 and out < software and name not in SHORT_BY_FFMPEG
+    ]
     faults = [line for line in kernel_log()[kernel_before:] if KERNEL_FAULTS.search(line)]
     after, _, _ = hardware_frames(setup, path, clip)
-    problems = [f"over {DAMAGE_TIMEOUT} s on {', '.join(slow)}"] if slow else []
+    problems = [f"over {limit:.1f} s on {', '.join(slow)}"] if slow else []
     problems += [f"crashed on {', '.join(crashed)}"] if crashed else []
+    if short:
+        _, _, log, out, software = decodes[short[0]]
+        problems.append(
+            f"fewer pictures than software on {', '.join(short)}, {out} of {software}:"
+            f" {why_ended(log)}"
+        )
     problems += [f"kernel: {faults[0][:100]}"] if faults else []
     problems += [] if after == clean else ["the clean clip decodes otherwise after"]
-    decodes = len(statuses)
+    worst = max(took for _, took, *_ in decodes.values())
     return (
-        f"failed: {', '.join(problems)}, of {decodes}"
+        f"failed: {', '.join(problems)}, of {len(decodes)}"
         if problems
-        else f"pass: {decodes} decodes, none slow or crashed, the kernel quiet, the clip unchanged"
+        else f"pass: {len(decodes)} decodes, the slowest {worst:.1f} s against the clean"
+        f" {clean_s:.1f} s, none crashed or short of software's pictures, the kernel quiet, the clip"
+        " unchanged"
     )
 
 
-def damaged_decodes(setup: Setup, path: Path, name: str) -> dict[str, int] | str:
-    """Each damage's decode through VA, by "damage repeat", its exit status; or why the clip could
-    not be damaged."""
-    statuses: dict[str, int] = {}
+def damaged_decodes(
+    setup: Setup, path: Path, name: str, download: str
+) -> dict[str, tuple[int, float, str, int, int]] | str:
+    """Each damage's decode through VA, read back, by "damage repeat": its exit status, seconds, log
+    and pictures, and the software decode's pictures; or why the clip could not be damaged."""
+    decodes: dict[str, tuple[int, float, str, int, int]] = {}
     for damage, bsf in DAMAGE.items():
         for r in range(DAMAGE_REPEATS):
             damaged = setup.work / f"damaged-{name}-{damage}-{r}.mkv"
@@ -221,15 +250,35 @@ def damaged_decodes(setup: Setup, path: Path, name: str) -> dict[str, int] | str
             )
             if rc != 0:
                 return f"failed: could not damage it {damage}: {last_line(log)}"
-            statuses[f"{damage} {r}"], _ = run(
-                ["ffmpeg", "-nostdin", "-v", "error"]
-                + decode_args(setup)
-                + ["-i", str(damaged), "-f", "null", "-"],
-                env=setup.env(),
-                timeout=DAMAGE_TIMEOUT,
+            _, software = run(
+                ["ffmpeg", "-nostdin", "-v", "error", "-i", str(damaged), "-f", "framemd5", "-"]
+            )
+            decodes[f"{damage} {r}"] = (
+                *read_back(setup, damaged, download),
+                len(FRAME_MD5.findall(software)),
             )
             damaged.unlink()
-    return statuses
+    return decodes
+
+
+def why_ended(log: str) -> str:
+    """FFmpeg's first failure in a log: its last lines only say the decode ended."""
+    failed = [line for line in log.splitlines() if "Failed" in line]
+    return failed[0][:160] if failed else last_line(log)
+
+
+def read_back(setup: Setup, path: Path, download: str) -> tuple[int, float, str, int]:
+    """The clip decoded through VA, each picture synced and read as a player's: exit status,
+    seconds, log and pictures."""
+    start = time.monotonic()
+    rc, log = run(
+        ["ffmpeg", "-nostdin", "-v", "error"]
+        + decode_args(setup)
+        + ["-i", str(path), "-vf", download, "-f", "framemd5", "-"],
+        env=setup.env(),
+        timeout=DAMAGE_TIMEOUT,
+    )
+    return rc, time.monotonic() - start, log, len(FRAME_MD5.findall(log))
 
 
 def recovery_case(setup: Setup, name: str, clip: Clip, offers: set[str]) -> Iterator[Line]:

@@ -24,6 +24,10 @@
 #define USEC_PER_MSEC 1000
 #define MS_PER_SECOND 1000
 #define NS_PER_MS 1000000
+#define BITS_PER_BYTE 8
+/* limited-range black */
+#define BLACK_LUMA 16
+#define NEUTRAL_CHROMA 128
 
 uint64_t monotonic_ms(void)
 {
@@ -214,6 +218,54 @@ void surface_mark_decoded(struct surface *s)
 {
     release_picture(s);
     s->delivered = true;
+}
+
+/* rows of one 8-bit value, or P010's same level */
+static void fill_rows(uint8_t *plane, unsigned pitch, unsigned rows, unsigned samples,
+                      uint8_t value, bool ten_bit)
+{
+    uint16_t sample = (uint16_t)(value << BITS_PER_BYTE);
+    for (unsigned row = 0; row < rows; row++) {
+        uint8_t *line = plane + (size_t)row * pitch;
+        if (!ten_bit)
+            memset(line, value, samples);
+        else
+            for (unsigned i = 0; i < samples; i++)
+                memcpy(line + i * sizeof(sample), &sample, sizeof(sample));
+    }
+}
+
+static int surface_show_black(struct surface *s)
+{
+    release_picture(s);
+    int ret = surface_ensure_backing(s);
+    if (ret)
+        return ret;
+    struct nv12_planes p = planes_of_backing(s);
+    if (!p.luma || s->backing->modifier != DRM_FORMAT_MOD_LINEAR)
+        return -ENOTSUP;
+    sync_backing(s->backing, DMA_BUF_SYNC_START);
+    fill_rows(p.luma, p.luma_pitch, p.height, p.width, BLACK_LUMA, p.ten_bit);
+    fill_rows(p.chroma, p.chroma_pitch, (p.height + 1) / 2, (p.width + 1) & ~1u, NEUTRAL_CHROMA,
+              p.ten_bit);
+    sync_backing(s->backing, DMA_BUF_SYNC_END);
+    s->delivered = true;
+    return 0;
+}
+
+void surface_give_up(struct surface *s)
+{
+    if (surface_show_black(s) == 0)
+        s->damaged = true;
+}
+
+void surfaces_give_up(struct driver *drv, const struct context *c)
+{
+    for (unsigned i = 0; i < drv->surfaces.capacity; i++) {
+        struct surface *s = drv->surfaces.items[i];
+        if (s && s->context == c && s->submitted && !s->delivered && !s->hidden)
+            surface_give_up(s);
+    }
 }
 
 static uint32_t drm_format_of(uint32_t fourcc)
@@ -456,11 +508,16 @@ static VAStatus sync_surface(VADriverContextP ctx, VASurfaceID id)
         pthread_mutex_lock(&drv->lock);
         bool lost = s->submitted && !s->delivered && !s->hidden;
         bool engine = lost && s->context && drv->backend->sync;
+        int synced = engine ? drv->backend->sync(drv, s->context, id, last) : 0;
         if (engine)
-            lost = drv->backend->sync(drv, s->context, id, last) < 0 || !s->delivered;
+            lost = synced < 0 || !s->delivered;
+        /* -ENODATA: the engine knows the picture lost, so no patience is due */
+        bool done = !lost || !engine || last || synced == -ENODATA;
+        if (lost && done)
+            surface_give_up(s);
         bool damaged = s->damaged;
         pthread_mutex_unlock(&drv->lock);
-        if (!lost || !engine || last)
+        if (done)
             return lost || damaged ? VA_STATUS_ERROR_DECODING_ERROR : VA_STATUS_SUCCESS;
         usleep(SYNC_POLL_MS * USEC_PER_MSEC);
     }
@@ -755,6 +812,9 @@ static VAStatus get_image(VADriverContextP ctx, VASurfaceID surface_id, int x, i
         return VA_STATUS_ERROR_INVALID_PARAMETER;
     struct nv12_planes dst = planes_of_image(image, b->data);
     pthread_mutex_lock(&drv->lock);
+    /* never decoded, as a picture a client began and dropped: black, not a failed read */
+    if (!s->backing && !s->picture)
+        surface_show_black(s);
     if (s->backing) {
         struct nv12_planes src = planes_of_backing(s);
         dst.width = min_of(min_of(width, dst.width), s->width - x);

@@ -521,6 +521,17 @@ static VAStatus apply_scaling(struct driver *drv, struct context *c, const struc
     return VA_STATUS_ERROR_INVALID_PARAMETER;
 }
 
+/* a picture the engine failed: out black, marked damaged, for the client to judge rather than its
+ * stream ended; one the driver does not take at all is refused */
+static VAStatus decoded(struct surface *s, int ret)
+{
+    if (ret == -ENOTSUP)
+        return VA_STATUS_ERROR_UNIMPLEMENTED;
+    if (ret < 0)
+        surface_give_up(s);
+    return VA_STATUS_SUCCESS;
+}
+
 static VAStatus decode_end_picture(struct driver *drv, struct context *c)
 {
     struct surface *s = handle_get(drv, &drv->surfaces, c->target);
@@ -535,18 +546,18 @@ static VAStatus decode_end_picture(struct driver *drv, struct context *c)
         pthread_mutex_lock(&drv->lock);
         s->submitted = true;
         s->context = c;
-        int ret = drv->backend->decode_picture(drv, c, &c->pic);
+        VAStatus status = decoded(s, drv->backend->decode_picture(drv, c, &c->pic));
         pthread_mutex_unlock(&drv->lock);
-        return ret == -ENOTSUP ? VA_STATUS_ERROR_UNIMPLEMENTED
-               : ret < 0       ? VA_STATUS_ERROR_DECODING_ERROR
-                               : VA_STATUS_SUCCESS;
+        return status;
     }
     c->bitstream.size = 0;
     int ret = c->config->codec->build_packet(c->codec_state, &c->pic, &c->bitstream, &info);
-    if (ret == -ENOTSUP)
-        return VA_STATUS_ERROR_UNIMPLEMENTED;
-    if (ret)
-        return VA_STATUS_ERROR_DECODING_ERROR;
+    if (ret) {
+        pthread_mutex_lock(&drv->lock);
+        VAStatus status = decoded(s, ret);
+        pthread_mutex_unlock(&drv->lock);
+        return status;
+    }
     /* a first field the codec holds for its second */
     if (!c->bitstream.size)
         return VA_STATUS_SUCCESS;
@@ -555,11 +566,9 @@ static VAStatus decode_end_picture(struct driver *drv, struct context *c)
     s->hidden = info.hidden;
     s->context = c;
     c->packet = info;
-    ret = drv->backend->decode(drv, c, &c->bitstream);
+    VAStatus status = decoded(s, drv->backend->decode(drv, c, &c->bitstream));
     pthread_mutex_unlock(&drv->lock);
-    return ret == -ENOTSUP ? VA_STATUS_ERROR_UNIMPLEMENTED
-           : ret < 0       ? VA_STATUS_ERROR_DECODING_ERROR
-                           : VA_STATUS_SUCCESS;
+    return status;
 }
 
 static VAStatus end_picture(VADriverContextP ctx, VAContextID context_id)
