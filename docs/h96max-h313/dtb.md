@@ -44,3 +44,6 @@ on TWI3, so the tree has no TWI3 and no AC200 node.
   those OPPs, 900–1120 mV; DCDC1 and DCDC3 keep the vendor's span, so their boot voltages stand.
 - Bluetooth host wake, PG16, is not wired; nothing wakes on it yet.
 - The remote's keys need validation.
+- Ports A and L name no supply, as on mainline's H616 boards: the H616 has no VCC-PA or VCC-PL pin
+  (`PIO_POW_MOD_SEL` lists PC, PG, PI and VCC-IO with PF and PH), port A going to the co-packaged
+  AC200/AC300. `vcc-pl-supply = <&reg_dldo1>` hung the box at boot: the PMIC is on port L's I2C.

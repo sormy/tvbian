@@ -893,3 +893,152 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   and HDMI rate 2.000 s.
 - A wrong turn: a grid of rates first showed 96 kHz at half speed too. My script's nested
   `hdr_sink()` had put a stereo, 48 kHz screen back, and `aplay -q` hid the rate it was given.
+
+## 2026-12-03 — port supplies and USB0's VBUS
+
+- `vcc-pl-supply = <&reg_dldo1>` on the R_PIO, installed through the board package then entered by
+  kexec: no boot. The PMIC sits on port L's I2C, so port L waits on a regulator that waits on port
+  L. The installed tree is what a reset boots, so recovery went by FEL: `e2cp` of the committed
+  `board.dtb` beside the bad one, read back, `e2mv` over it. A tree under test now enters by
+  `kexec_once.py --tree=<file>`.
+- Neither port A nor port L has a supply pin on the H616: the manual's PIO power registers list
+  VCC-PC, VCC-PG, VCC-PI and VCC-IO for PF and PH; port A goes to the co-packaged AC200/AC300.
+  Mainline's H616, H618 and H313 boards name neither. The dummy regulators stay.
+- `usb_phy_generic`'s "dummy supplies not allowed (id=vbus)" is the MUSB glue's own PHY, registered
+  without a tree node; its `vbus` is the gadget's charging draw, not USB0's VBUS, and `-ENODEV`
+  leaves it unset. `musb-sunxi` binds `5100000.usb`. No tree change reaches it.
+
+## 2026-12-03 — writeback of every format
+
+- The writeback's failures were `display.py`'s: it read every format but four as XRGB8888. Decoded
+  by each format's DRM layout, and NV21 and YU12 given their planes, all 15 formats the connector
+  lists pass at 1920x1080 on 6.18.66 and 7.3.7, the RGB ones exact.
+- The engine's Y'CbCr is BT.709 limited at 1080p, the vendor's choice above 736x576 (BT.601 at or
+  below); its R2Y table is the vendor's word for word. AYUV's codes are the ideal cut to 8 bits,
+  NV12's rounded: both within a code. A Y'CbCr capture is now judged in its codes, within one.
+
+## 2026-12-03 — Bluetooth on 7.3 by kexec
+
+- `hci0` DOWN RAW on 7.3 with the firmware's made-up address (`0B:3B:22:AC:88:20`, the I/G bit set),
+  UP on 6.18: the 6.18 boots were cold, the 7.3 ones by kexec. U-Boot writes `local-bd-address` on
+  the `bluetooth0` node (`patches/u-boot` `0006`), `0040` takes it over the made-up one, and
+  `kexec_once.py` copied the Ethernet addresses alone: without the property the core leaves the
+  controller unconfigured.
+- `kexec_once.py` now copies `local-bd-address` as it does `local-mac-address`. 7.3.7 by kexec:
+  `bt.hci0` `88:00:D4:D4:3A:B3 UP RUNNING`, `bt.find` 54.
+- A wrong turn first: the platform driver loads the BT patch after `hci_uart` starts on 7.3, so a
+  `softdep hci_uart pre: aic8800_bsp` was tried; it orders the modules but not the download, and a
+  re-bind long after still read the made-up address. Dropped.
+
+## 2026-12-03 — 7.3's lockups and OPPs
+
+- One CPU locked with interrupts off (`test_lockup disable_irq=1`), 7.3.7 by kexec: CPU1 reports
+  CPU2's hard lockup 14 s in, "Kernel panic - not syncing: Hard LOCKUP", the record in pstore, the
+  box back on its own.
+- Every CPU locked (`all_cpus=1`): the watchdog resets the box about 30 s in, no record. The GIC is
+  a GICv2, with no pseudo-NMI: the buddy detector runs from a CPU's timer interrupt, and none runs.
+- 7.3.7's OPPs are 6.18's: 480–1344 MHz at 900–1120 mV, `cpufreq-dt`.
+- A soft lockup (`test_lockup disable_preempt=1`) on 7.3.7, three runs: at `watchdog_thresh` 10,
+  "soft lockup - CPU#2 stuck for 26s", a panic and its record; again at 10, a reset 32 s in with no
+  record; at 6, "stuck for 15s", a panic and its record. The hardware's 16 s never fired before a
+  panic was due: the watchdog core's pings ran on.
+- `probe.py` reads the H616 right: `sun8i-ce` no longer taken for the CPU's Crypto Extensions (its
+  `-ce` suffix), VC-1 found by Cedrus's `SVC1`, and the PLLs by `pll-` as well as `pll_`. On
+  6.18.66: the engine's AES, TDES, MD5 and SHA, `codec VC-1: works (cedrus-dec)`, every PLL listed.
+- The H616 codec's line out on at first boot: `boards/common/alsa-h616-codec.conf`, an
+  `alsa-restore` drop-in each H616 board's package carries, sets the DAC to 0 dB and Line Out to
+  −7.5 dB, unmuted, only where no mixer state is stored. On the H313: muted, the state removed, the
+  service started, both on at those levels; a stored mute then restored stays muted.
+- CEC's physical address under the synthetic EDID (HDMI VSDB 1.0.0.0, forced on): `f.f.f.f` on
+  6.18.66 and 7.3.7 alike. dw-hdmi sets it from the EDID it reads over DDC; an override never takes
+  that path, so the 6.18 gap seen with a monitor needs a monitor.
+- `RCQ sync timed out` is gone: none in the kernel journal's 57 boots since 2026-11-19, 6.18 and
+  7.3, cold and by kexec, nor in a cold 6.18.66 boot and a kexec'd 7.3.7 boot today.
+- `dt-validate` on 6.18's bindings: upstream's H616 SRAM bindings backported (`0039` `775c75e4ae2b`,
+  `0041` `5b7f39687b17`, Chen-Yu Tsai, as 7.3.6 has them), and the `allwinner,sample-delay` binding
+  7.3 already carried (`next/0043`) added to 6.18's conf. The H313, the Tanix TX1 and the X98H now
+  report their own board compatible alone.
+- `screen.py` renders on a synthetic 1080p screen, then a 4K one, setting the mode itself: the 4K
+  EDID alone leaves the console's 1080p. H313 on 6.18.66: both pass, the 4K frames at 3840x2160
+  captured at half, identical to llvmpipe, no GPU fault. The 3518 on next2 passes both; on vendor
+  6.1, which captures 4K whole, a capture now and then holds the frame before
+  (`docs/todo/rk35xx.md`).
+
+## 2026-12-04 — 4K video on the screen
+
+- 10 s of 4K30 `testsrc2`, H.264 High 25 Mbit/s and VP8, by GStreamer: `v4l2sl*dec`, `kmssink` on
+  the NV12 video plane, `fpsdisplaysink` counting. `kmssink force-modesetting` cannot take 4K: it
+  sets the mode with an NV12 buffer on the primary plane, a UI plane without NV12, `EINVAL`. With
+  `video=HDMI-A-1:3840x2160@60D` and no EDID the connector offers up to 1024x768, so the frames are
+  scaled down onto that mode.
+- VP8: 286 shown, 0 dropped, 30.04 fps, no underrun. H.264: decoding alone 290 frames at 27.98 fps
+  (`fakesink`); shown synced, 8 of 300, the sink dropping late frames. The buffers import without a
+  copy (`gst_kms_sink_import_dmabuf`). So H.264 at 4K30 falls short in decoding, by 7 %.
+- Where H.264 4K's 36 ms a picture goes, by kprobes on Cedrus's job path (6.18.66, our FFmpeg at
+  27-28 fps, the CPU idle): setup 0.2 ms, the gap to the next job 0.08 ms, the engine the rest. The
+  engine by picture type, 10 Mbit/s: I 19.6 ms, P 24.7 ms, B 40.3 ms; 10 or 40 Mbit/s decode alike.
+  Motion compensation's reference reads are the cost. `0810` measured 38.5 ms linear against 33 ms
+  tiled on a scaled picture; a full-size one still references its linear output.
+- `0822`: full-size 8-bit H.264 reconstructed and referenced in hidden 32x32 tiles behind the linear
+  picture the secondary output writes. 6.18.66 by `--kernel`: I 19.6 → 22.0 ms (the extra write,
+  nothing to gain), P 24.7 → 23.7, B 40.3 → 38.7; the 4K30 clip 27 → 29 fps, toggling
+  `tiled_reference` at run time. Bit-exact to software both ways, 40 frames of two clips.
+- DRAM at stock's 600 MHz, MBUS at 400 MHz; the H616's tree has no MBUS node (`0900` disables the
+  H3's and R40's only).
+- `0822` on 7.3.7 by `--kernel`: I 22.0, P 23.8, B 38.6 ms; 28 → 29 fps; 40/40 bit-exact.
+  `video.py run --only '^h264'` against the morning's run on the released 7.3.7: nothing worse;
+  H.264 to 4096x2304, interlaced H.264, and 4K scaled to 540 and 270 lines all pass.
+- The last 3 % for H.264 4K30, two leads closed: the manual gives `PLL_VE` 192-600 MHz and stock
+  already runs the engine at 624 MHz (`0817`), so no higher clock; the DRAM and MBUS are set by the
+  factory boot0, as on stock.
+- IEC 61937 passthrough at dw-hdmi: IEC958 subframes, the card's channel status set non-audio by
+  `iecset`, give `AUD_CONF1` 0x15 (BPCUV) and `AUD_CONF2` NLPCM in stereo, HBR at 8 channels and 192
+  kHz with all four lanes (`0500`); marked audio, 0. Now `display.py`'s `hdmi audio` checks both, in
+  real time. The local 6.18.66 with `0522`: all six cases pass; the installed one plays 8 channels
+  at 192 kHz in 6.1 s, PCM and HBR alike, `0522` not in it. The 3518 on vendor 6.1 passes all six.
+- `0294`: a DE33 mixer of three or more channels types its last UI channel the cursor plane, the
+  CRTC's cursor. The H313's mixers: planes 45 and 63 (47 on 7.3). `display.py`'s new `cursor` check,
+  64x64 ARGB over a desktop by writeback, on the screen and half past each corner: passes on 6.18.66
+  and 7.3.7 by `--kernel`, with the plane and writeback checks, 21 passed, 0 failed. The 3518's
+  vendor 6.1 already has a cursor plane and passes it.
+- Four more soft lockups on 7.3.7 by kexec: each panics at 26 s and keeps its record; six of seven
+  in all. The one lost record has not come back.
+- `0310`: `ctr(aes)` on the H616's crypto engine, mode `0010` with the 128-bit counter, from the
+  manual's task descriptor; other variants mark CTR unsupported. Its first version left the
+  descriptor's counter address at zero: the engine writes the next counter there, and `tcrypt` at
+  256 bytes and up hit `DMA timeout`, error -14. Fixed as the vendor's driver does: a coherent
+  counter buffer per flow, the next IV read from it.
+- The sunxi kernels built neither `tcrypt` nor the crypto self-tests: the bench never timed an
+  Allwinner engine, and `/proc/crypto`'s "selftest: passed" was given unrun. Both fragments now set
+  `CONFIG_CRYPTO_BENCHMARK=m` and `CONFIG_CRYPTO_SELFTESTS=y`, as next2's does; `box.py` reports a
+  kernel with no `tcrypt`. 7.3 masks async drivers from AF_ALG (`AF_ALG_CRYPTOAPI_MASK`).
+- `0310` fixed, both kernels by `--kernel`: every `sun8i-ce` algorithm passes the self-tests run;
+  `ctr(aes)` 250-255 MB/s at 4 KiB, the preferred default, no DMA timeout; dm-crypt
+  `aes-ctr-plain64` with 4 KiB sectors, 1024 sectors against `openssl enc`, none differ; on 6.18
+  AF_ALG, one request and three chained, match.
+- `0311`: `ecb(des)`, `cbc(des)`, `ctr(des)` and `ctr(des3_ede)` on the H616, single DES marked
+  unsupported elsewhere; CTR's counter the whole block, 64 bits for DES. Both kernels by `--kernel`:
+  the 15 `sun8i-ce` algorithms pass the self-tests. Their DES vectors, 8 or 24 bytes, fall back, and
+  `cbc(des)` and `ctr(des)` reached the engine in none; so dm-crypt with 4 KiB sectors, each mode by
+  the engine's driver against the kernel's generic C on 1 MiB: DES ECB, CBC, CTR, TDES CBC, CTR, and
+  AES CTR, CBC all the same, about 280 engine requests each.
+- `box.py`'s `crypto.dmcrypt.<algorithm>`: each block-cipher mode an engine serves, zeros through
+  dm-crypt in 4 KiB sectors by its driver and by the CPU's best, the same bytes or a failure. The
+  H313's installed 6.18.66: AES and TDES ECB and CBC the same. The 3518 on next2: all twelve `rk2`
+  modes, XTS and SM4 included, the same. The vendor 6.1 kernels register no engine.
+- `0312`: `xts(aes)` on the H616, as the vendor's driver runs it: RAES (`0x30`), the key size field
+  from each half, each request its sequence's first and last block; two AES-192 keys fall back. Both
+  kernels by `--kernel`: 16 algorithms pass the self-tests; `crypto.dmcrypt` all ten modes the same
+  as the CPU's, XTS against `xts-aes-ce`, with 32 and 64-byte keys; the engine served 906 XTS
+  requests.
+- `0313`: `cts(cbc(aes))` on the H616, each request its message's last package; past one block any
+  length goes to the engine. The engine's CTS is Linux's CS3: 6.18.66 by AF_ALG, lengths 20 to 4100,
+  whole and partial last blocks, against CBC by `openssl enc` with the last two blocks swapped and
+  cut, and decrypted back: none wrong, 20 engine requests. Both kernels: 17 algorithms pass the
+  self-tests; `crypto.dmcrypt` now takes CTS, the same as `cts-cbc-aes-ce` on 7.3.7.
+- HMAC-SHA1 and HMAC-SHA256 on the engine, as the vendor's driver lays the task out: 6.18.66's
+  self-tests fail, HMAC-SHA1 on its first vector and HMAC-SHA256 on its second. A probe at the
+  driver's probe ran HMAC-SHA1's first vector in 18 layouts: the digest is deterministic and changes
+  with the key, the length word and the message, but is no HMAC or hash of them searched for. The
+  patch is dropped; the todo's appendix has the layout. After one task timed out, every later one on
+  the flow timed out too, until the reboot.

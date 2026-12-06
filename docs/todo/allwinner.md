@@ -11,8 +11,8 @@
 
 - [ ] **H616 display: no `RCQ sync timed out`.** `sun50i-planes` logged it once at 1080i60 on 7.3.7,
       the mode otherwise kept at pace (`display.py`'s `rating`).
-- [ ] **H616 on 7.3: a one-CPU lockup resets by the hardware watchdog**, at 16 s, with no lockup
-      panic or pstore record; 6.18's soft-lockup detector panics first and keeps the oops.
+- [ ] **H616 on 7.3: every lockup panic keeps its record.** Hard and soft lockups panic and leave
+      one; one soft-lockup run of seven, on the H313, reset with none, not seen again in four.
 
 - [ ] **H616 on 6.18: CEC reads no physical address** where 7.3 reads `1.0.0.0` from the same
       monitor.
