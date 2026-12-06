@@ -1,0 +1,58 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] media: v4l2-mem2mem: let a driver end a job it queued in hardware
+
+A device that queues jobs in hardware takes a job's buffers off the
+m2m queues when it runs it, and can take the next job while this one
+decodes. v4l2_m2m_job_finish() would end the job, but warns where the
+queue holds capture buffers across slices, though the driver handles
+that case itself. Add v4l2_m2m_job_queued(): the job is no longer the
+current one, and the next may be scheduled.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+  drivers/media/v4l2-core/v4l2-mem2mem.c | 18 ++++++++++++++++++
+  include/media/v4l2-mem2mem.h           |  2 ++
+  2 files changed, 20 insertions(+)
+
+diff --git a/drivers/media/v4l2-core/v4l2-mem2mem.c b/drivers/media/v4l2-core/v4l2-mem2mem.c
+index 66fd21a58..5fbba6044 100644
+--- a/drivers/media/v4l2-core/v4l2-mem2mem.c
++++ b/drivers/media/v4l2-core/v4l2-mem2mem.c
+@@ -503,6 +503,24 @@ void v4l2_m2m_job_finish(struct v4l2_m2m_dev *m2m_dev,
+ }
+ EXPORT_SYMBOL(v4l2_m2m_job_finish);
+ 
++/*
++ * The job's buffers are off its queues and in the device's own queue: the
++ * instance may run its next job while the device works on this one.
++ */
++void v4l2_m2m_job_queued(struct v4l2_m2m_dev *m2m_dev, struct v4l2_m2m_ctx *m2m_ctx)
++{
++	unsigned long flags;
++	bool schedule_next;
++
++	spin_lock_irqsave(&m2m_dev->job_spinlock, flags);
++	schedule_next = _v4l2_m2m_job_finish(m2m_dev, m2m_ctx);
++	spin_unlock_irqrestore(&m2m_dev->job_spinlock, flags);
++
++	if (schedule_next)
++		v4l2_m2m_schedule_next_job(m2m_dev, m2m_ctx);
++}
++EXPORT_SYMBOL_GPL(v4l2_m2m_job_queued);
++
+ void v4l2_m2m_buf_done_and_job_finish(struct v4l2_m2m_dev *m2m_dev,
+ 				      struct v4l2_m2m_ctx *m2m_ctx,
+ 				      enum vb2_buffer_state state)
+diff --git a/include/media/v4l2-mem2mem.h b/include/media/v4l2-mem2mem.h
+index 84af910de..e696bc8e1 100644
+--- a/include/media/v4l2-mem2mem.h
++++ b/include/media/v4l2-mem2mem.h
+@@ -197,6 +197,8 @@ void v4l2_m2m_try_schedule(struct v4l2_m2m_ctx *m2m_ctx);
+  * This function has to be called only after &v4l2_m2m_ops->device_run
+  * callback has been called on the driver.
+  */
++void v4l2_m2m_job_queued(struct v4l2_m2m_dev *m2m_dev, struct v4l2_m2m_ctx *m2m_ctx);
++
+ void v4l2_m2m_job_finish(struct v4l2_m2m_dev *m2m_dev,
+ 			 struct v4l2_m2m_ctx *m2m_ctx);
+ 

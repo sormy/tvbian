@@ -1,0 +1,140 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sat, 5 Dec 2026 19:30:00 -0500
+Subject: [PATCH] media: rkvdec: rk3528: raise H.265 stream errors
+
+Damaged H.265 slice data stalled the RK3528's decoder until the
+driver's watchdog ended the job: 245 stalls in 200 damaged decodes.
+Rockchip's MPP enables the decoder's CABAC error checks, its error
+modes and its header and colocated-MV fill on VDPU382, and sets its
+timeout to 0x3ffff cycles whatever the picture's size, so a damaged
+stream raises the error or timeout interrupt instead. Do the same on
+the RK3528, the watchdog kept on the picture's own budget.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ .../platform/rockchip/rkvdec/rkvdec-vdpu381-hevc.c | 37 +++++++++++++++++++---
+ .../platform/rockchip/rkvdec/rkvdec-vdpu381-regs.h |  3 +-
+ drivers/media/platform/rockchip/rkvdec/rkvdec.c    |  2 +-
+ drivers/media/platform/rockchip/rkvdec/rkvdec.h    |  2 ++
+ 4 files changed, 37 insertions(+), 7 deletions(-)
+
+diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-hevc.c b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-hevc.c
+index 233620561..9fcff59e1 100644
+--- a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-hevc.c
++++ b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-hevc.c
+@@ -137,6 +137,8 @@ struct rkvdec_hevc_ctx {
+ 	struct v4l2_ctrl_hevc_scaling_matrix	scaling_matrix_cache[RKVDEC_LINK_JOBS];
+ 	struct v4l2_ctrl_hevc_ext_sps_st_rps	st_cache[RKVDEC_LINK_JOBS];
+ 	struct rkvdec_vdpu381_regs_hevc		regs;
++	/* the picture's budget, the watchdog's measure where the hardware's limit is MPP's */
++	u32					watchdog_threshold;
+ };
+ 
+ /* The parameter table the job being prepared uses: its own where jobs queue */
+@@ -409,6 +411,25 @@ static void rkvdec_write_regs(struct rkvdec_ctx *ctx)
+ 			   sizeof(hevc_ctx->regs.hevc_highpoc));
+ }
+ 
++/* Rockchip MPP's CABAC error checks for H.265 on VDPU382 */
++#define VDPU382_HEVC_CABAC_ERRORS_LOW	0xffffdfff
++#define VDPU382_HEVC_CABAC_ERRORS_HIGH	0x3ffbf9ff
++/* MPP's limit on VDPU382, whatever the picture's size */
++#define VDPU382_HEVC_TIMEOUT		0x3ffff
++
++static void vdpu381_hevc_set_stream_errors(struct rkvdec_vdpu381_regs_hevc *regs)
++{
++	regs->common.reg011_important_en.err_head_fill_e = 1;
++	regs->common.reg011_important_en.err_colmv_fill_e = 1;
++	regs->common.reg013_en_mode_set.error_mode = 1;
++	regs->common.reg021_error_ctrl_set.error_deb_en = 1;
++	regs->common.reg021_error_ctrl_set.error_intra_mode = 1;
++	regs->common.reg024_cabac_error_en_lowbits.cabac_err_en_lowbits =
++		VDPU382_HEVC_CABAC_ERRORS_LOW;
++	regs->common.reg025_cabac_error_en_highbits.cabac_err_en_highbits =
++		VDPU382_HEVC_CABAC_ERRORS_HIGH;
++}
++
+ static void config_registers(struct rkvdec_ctx *ctx,
+ 			     struct rkvdec_hevc_run *run)
+ {
+@@ -441,6 +462,9 @@ static void config_registers(struct rkvdec_ctx *ctx,
+ 	regs->common.reg011_important_en.dec_timeout_e = 1;
+ 	regs->common.reg011_important_en.pix_range_det_e = 1;
+ 
++	if (ctx->dev->variant->quirks & RKVDEC_QUIRK_STREAM_ERRORS)
++		vdpu381_hevc_set_stream_errors(regs);
++
+ 	/* Set IDR flag */
+ 	regs->common.reg013_en_mode_set.cur_pic_is_idr =
+ 		!!(dec_params->flags & V4L2_HEVC_DECODE_PARAM_FLAG_IDR_PIC);
+@@ -475,13 +499,16 @@ static void config_registers(struct rkvdec_ctx *ctx,
+ 	/* Set timeout threshold */
+ 	pixels = dst_fmt->height * dst_fmt->width;
+ 	if (pixels < RKVDEC_1080P_PIXELS)
+-		regs->common.reg032_timeout_threshold = RKVDEC_TIMEOUT_1080p;
++		hevc_ctx->watchdog_threshold = RKVDEC_TIMEOUT_1080p;
+ 	else if (pixels < RKVDEC_4K_PIXELS)
+-		regs->common.reg032_timeout_threshold = RKVDEC_TIMEOUT_4K;
++		hevc_ctx->watchdog_threshold = RKVDEC_TIMEOUT_4K;
+ 	else if (pixels < RKVDEC_8K_PIXELS)
+-		regs->common.reg032_timeout_threshold = RKVDEC_TIMEOUT_8K;
++		hevc_ctx->watchdog_threshold = RKVDEC_TIMEOUT_8K;
+ 	else
+-		regs->common.reg032_timeout_threshold = RKVDEC_TIMEOUT_MAX;
++		hevc_ctx->watchdog_threshold = RKVDEC_TIMEOUT_MAX;
++	regs->common.reg032_timeout_threshold =
++		ctx->dev->variant->quirks & RKVDEC_QUIRK_STREAM_ERRORS ?
++		VDPU382_HEVC_TIMEOUT : hevc_ctx->watchdog_threshold;
+ 
+ 	/* Set POC val */
+ 	regs->hevc_param.reg065_cur_top_poc = dec_params->pic_order_cnt_val;
+@@ -720,7 +747,7 @@ static int rkvdec_hevc_run(struct rkvdec_ctx *ctx)
+ 
+ 	config_registers(ctx, &run);
+ 
+-	rkvdec_schedule_watchdog(rkvdec, hevc_ctx->regs.common.reg032_timeout_threshold);
++	rkvdec_schedule_watchdog(rkvdec, hevc_ctx->watchdog_threshold);
+ 
+ 	/* Start decoding! */
+ 	if (rkvdec_link_this(ctx))
+diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-regs.h b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-regs.h
+index ee2f78322..667735cf8 100644
+--- a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-regs.h
++++ b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-regs.h
+@@ -102,7 +102,8 @@ struct rkvdec_vdpu381_regs_common {
+ 		u32 reserved3			: 9;
+ 		u32 softrst_en_p		: 1;
+ 		u32 force_softreset_valid	: 1;
+-		u32 reserved4			: 2;
++		u32 err_head_fill_e		: 1;
++		u32 err_colmv_fill_e		: 1;
+ 		u32 pix_range_det_e		: 1;
+ 		u32 reserved5			: 7;
+ 	} reg011_important_en;
+diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec.c b/drivers/media/platform/rockchip/rkvdec/rkvdec.c
+index a73a1cd2a..dc7aa516f 100644
+--- a/drivers/media/platform/rockchip/rkvdec/rkvdec.c
++++ b/drivers/media/platform/rockchip/rkvdec/rkvdec.c
+@@ -2045,7 +2045,7 @@ static const struct rkvdec_variant rk3528_variant = {
+ 	.num_rcb_sizes = ARRAY_SIZE(vdpu381_rcb_sizes),
+ 	.rcb_sram_order = vdpu381_rcb_sram_order,
+ 	.ops = &vdpu381_variant_ops,
+-	.quirks = RKVDEC_QUIRK_NO_MBAFF_422,
++	.quirks = RKVDEC_QUIRK_NO_MBAFF_422 | RKVDEC_QUIRK_STREAM_ERRORS,
+ 	/* a quarter wrote no picture, whatever its ratio code */
+ 	.scale_shift_max = 1,
+ };
+diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec.h b/drivers/media/platform/rockchip/rkvdec/rkvdec.h
+index dc07cb232..355f7a071 100644
+--- a/drivers/media/platform/rockchip/rkvdec/rkvdec.h
++++ b/drivers/media/platform/rockchip/rkvdec/rkvdec.h
+@@ -31,6 +31,8 @@
+ #define RKVDEC_QUIRK_DISABLE_QOS	BIT(0)
+ /* 4:2:2 in MBAFF: the decoder's chroma is wrong */
+ #define RKVDEC_QUIRK_NO_MBAFF_422	BIT(1)
++/* Stream errors raise the error interrupt, as Rockchip's MPP sets them on VDPU382 */
++#define RKVDEC_QUIRK_STREAM_ERRORS	BIT(2)
+ 
+ /* the scaled picture's stride and height, and the full picture's start after it */
+ #define RKVDEC_SCALED_ALIGN		16

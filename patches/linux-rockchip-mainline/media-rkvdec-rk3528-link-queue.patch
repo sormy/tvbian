@@ -1,0 +1,457 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] media: rkvdec: queue RK3528 HEVC jobs in the decoder's link mode
+
+The RK3528's VDPU382 can walk a list of jobs in memory, each a table of
+its registers, and start the next the moment one ends. Started one at a
+time, the decoder idles between jobs while the interrupt is handled and
+the next job written: on 4K HEVC that idle time is a few percent of the
+frame rate. Rockchip's driver links them, and with that switched off
+its decode slows by as much.
+
+Queue HEVC jobs in link mode where the decoder has its link block: two
+jobs at a time, each with its own register table and parameter table.
+A job's buffers come off the m2m queues when it is queued, and the m2m
+job ends at once so the next can be prepared; the interrupt completes
+the oldest job. Registers go into the table alone, never to the busy
+decoder; a job done before the list's last reports done without ready.
+A job holding its capture buffer for the next slice runs as before. Each
+parameter table keeps its own scaling list and reference sets, each
+written when it differs from what that table holds.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+  .../rockchip/rkvdec/rkvdec-vdpu381-hevc.c        | 128 +++++++++++++++++--
+  .../rockchip/rkvdec/rkvdec-vdpu381-regs.h        |  16 +++
+  drivers/media/platform/rockchip/rkvdec/rkvdec.c  |  63 ++++++++-
+  drivers/media/platform/rockchip/rkvdec/rkvdec.h  |  29 +++++
+  4 files changed, 226 insertions(+), 10 deletions(-)
+
+diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-hevc.c b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-hevc.c
+index eaf1cd379..233620561 100644
+--- a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-hevc.c
++++ b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-hevc.c
+@@ -114,20 +114,51 @@ struct rkvdec_hevc_priv_tbl {
+ 	u8 cabac_table[27456];
+ };
+ 
++/* The VDPU382 link table: the slices of the register file it carries, as Rockchip's driver */
++static const struct { u16 tb, reg, n; } rkvdec_link_w[] = {
++	{ 4, 8, 28 }, { 32, 64, 52 }, { 84, 128, 16 }, { 100, 160, 48 }, { 148, 224, 16 },
++	{ 164, 256, 16 },
++};
++
++#define RKVDEC_LINK_TB_WORDS	222
++/* the table's words: the next table's address, where the decoder writes back, and from 180 that */
++#define RKVDEC_LINK_TB_NEXT	0
++#define RKVDEC_LINK_TB_READBACK	1
++#define RKVDEC_LINK_TB_READ	180
++/* the register file the table's slices are copied from, by register number */
++#define RKVDEC_LINK_REGS	288
++
+ struct rkvdec_hevc_ctx {
+ 	struct rkvdec_aux_buf			priv_tbl;
+-	struct v4l2_ctrl_hevc_scaling_matrix	scaling_matrix_cache;
+-	struct v4l2_ctrl_hevc_ext_sps_st_rps	st_cache;
++	/* with link mode: a table and a parameter table per queued job */
++	struct rkvdec_aux_buf			priv_tbls[RKVDEC_LINK_JOBS];
++	struct rkvdec_aux_buf			link_tb[RKVDEC_LINK_JOBS];
++	/* what each parameter table holds, the first alone without link mode */
++	struct v4l2_ctrl_hevc_scaling_matrix	scaling_matrix_cache[RKVDEC_LINK_JOBS];
++	struct v4l2_ctrl_hevc_ext_sps_st_rps	st_cache[RKVDEC_LINK_JOBS];
+ 	struct rkvdec_vdpu381_regs_hevc		regs;
+ };
+ 
++/* The parameter table the job being prepared uses: its own where jobs queue */
++static unsigned int rkvdec_hevc_slot(struct rkvdec_ctx *ctx)
++{
++	return ctx->link ? rkvdec_link_next(ctx->dev) : 0;
++}
++
++static struct rkvdec_aux_buf *rkvdec_hevc_tbl(struct rkvdec_ctx *ctx)
++{
++	struct rkvdec_hevc_ctx *hevc_ctx = ctx->priv;
++
++	return ctx->link ? &hevc_ctx->priv_tbls[rkvdec_hevc_slot(ctx)] : &hevc_ctx->priv_tbl;
++}
++
+ static void assemble_hw_pps(struct rkvdec_ctx *ctx,
+ 			    struct rkvdec_hevc_run *run)
+ {
+ 	struct rkvdec_hevc_ctx *hevc_ctx = ctx->priv;
+ 	const struct v4l2_ctrl_hevc_sps *sps = run->sps;
+ 	const struct v4l2_ctrl_hevc_pps *pps = run->pps;
+-	struct rkvdec_hevc_priv_tbl *priv_tbl = hevc_ctx->priv_tbl.cpu;
++	struct rkvdec_hevc_priv_tbl *priv_tbl = rkvdec_hevc_tbl(ctx)->cpu;
+ 	struct rkvdec_sps_pps_packet *hw_ps;
+ 	bool tiles_enabled;
+ 	s32 max_cu_width;
+@@ -385,7 +416,7 @@ static void config_registers(struct rkvdec_ctx *ctx,
+ 	const struct v4l2_hevc_dpb_entry *dpb = dec_params->dpb;
+ 	struct rkvdec_hevc_ctx *hevc_ctx = ctx->priv;
+ 	struct rkvdec_vdpu381_regs_hevc *regs = &hevc_ctx->regs;
+-	dma_addr_t priv_start_addr = hevc_ctx->priv_tbl.dma;
++	dma_addr_t priv_start_addr = rkvdec_hevc_tbl(ctx)->dma;
+ 	const struct v4l2_pix_format_mplane *dst_fmt;
+ 	struct vb2_v4l2_buffer *src_buf = run->base.bufs.src;
+ 	struct vb2_v4l2_buffer *dst_buf = run->base.bufs.dst;
+@@ -511,7 +542,9 @@ static void config_registers(struct rkvdec_ctx *ctx,
+ 	offset = offsetof(struct rkvdec_hevc_priv_tbl, scaling_list);
+ 	regs->hevc_addr.reg181_scanlist_addr = priv_start_addr + offset;
+ 
+-	rkvdec_write_regs(ctx);
++	/* queued, the registers go in the job's table: the decoder may be busy with another */
++	if (!rkvdec_link_this(ctx))
++		rkvdec_write_regs(ctx);
+ }
+ 
+ static int rkvdec_hevc_validate_sps(struct rkvdec_ctx *ctx,
+@@ -569,6 +602,27 @@ static int rkvdec_hevc_start(struct rkvdec_ctx *ctx)
+ 	memcpy(priv_tbl->cabac_table, rkvdec_hevc_cabac_table,
+ 	       sizeof(rkvdec_hevc_cabac_table));
+ 
++	ctx->link = !!rkvdec->link;
++	if (ctx->link) {
++		unsigned int i;
++
++		for (i = 0; i < RKVDEC_LINK_JOBS; i++) {
++			struct rkvdec_aux_buf *t = &hevc_ctx->priv_tbls[i];
++			struct rkvdec_aux_buf *l = &hevc_ctx->link_tb[i];
++
++			t->size = sizeof(*priv_tbl);
++			t->cpu = dma_alloc_coherent(rkvdec->dev, t->size, &t->dma, GFP_KERNEL);
++			l->size = RKVDEC_LINK_TB_WORDS * sizeof(u32);
++			l->cpu = dma_alloc_coherent(rkvdec->dev, l->size, &l->dma, GFP_KERNEL);
++			if (!t->cpu || !l->cpu) {
++				ctx->link = false;
++				break;
++			}
++			memcpy(((struct rkvdec_hevc_priv_tbl *)t->cpu)->cabac_table,
++			       rkvdec_hevc_cabac_table, sizeof(rkvdec_hevc_cabac_table));
++		}
++	}
++
+ 	ctx->priv = hevc_ctx;
+ 	return 0;
+ 
+@@ -581,23 +635,76 @@ static void rkvdec_hevc_stop(struct rkvdec_ctx *ctx)
+ {
+ 	struct rkvdec_hevc_ctx *hevc_ctx = ctx->priv;
+ 	struct rkvdec_dev *rkvdec = ctx->dev;
++	unsigned int i;
++
++	for (i = 0; i < RKVDEC_LINK_JOBS; i++) {
++		struct rkvdec_aux_buf *b[] = { &hevc_ctx->priv_tbls[i], &hevc_ctx->link_tb[i] };
++		unsigned int k;
+ 
++		for (k = 0; k < ARRAY_SIZE(b); k++)
++			if (b[k]->cpu)
++				dma_free_coherent(rkvdec->dev, b[k]->size, b[k]->cpu, b[k]->dma);
++	}
+ 	dma_free_coherent(rkvdec->dev, hevc_ctx->priv_tbl.size,
+ 			  hevc_ctx->priv_tbl.cpu, hevc_ctx->priv_tbl.dma);
+ 	kfree(hevc_ctx);
+ }
+ 
++/* The job's registers into its link table, the table into the decoder's list */
++static void rkvdec_hevc_link_queue(struct rkvdec_ctx *ctx)
++{
++	struct rkvdec_dev *rkvdec = ctx->dev;
++	struct rkvdec_hevc_ctx *hevc_ctx = ctx->priv;
++	struct rkvdec_vdpu381_regs_hevc *regs = &hevc_ctx->regs;
++	unsigned int slot = rkvdec_link_next(rkvdec);
++	struct rkvdec_aux_buf *tb = &hevc_ctx->link_tb[slot];
++	u32 *t = tb->cpu, img[RKVDEC_LINK_REGS] = {};
++	unsigned int i;
++
++	memcpy(&img[8], &regs->common, sizeof(regs->common));
++	memcpy(&img[64], &regs->hevc_param, sizeof(regs->hevc_param));
++	memcpy(&img[128], &regs->common_addr, sizeof(regs->common_addr));
++	memcpy(&img[160], &regs->hevc_addr, sizeof(regs->hevc_addr));
++	memcpy(&img[200], &regs->hevc_highpoc, sizeof(regs->hevc_highpoc));
++	img[VDPU381_REG_DEC_E / 4] |= VDPU381_DEC_E_BIT;
++	img[VDPU382_LINK_REG_WAIT_RESET] |= VDPU382_LINK_WAIT_RESET;
++	img[VDPU382_LINK_REG_ERR_MODE] |= VDPU382_LINK_ERR_MODE;
++
++	memset(t, 0, tb->size);
++	for (i = 0; i < ARRAY_SIZE(rkvdec_link_w); i++)
++		memcpy(&t[rkvdec_link_w[i].tb], &img[rkvdec_link_w[i].reg],
++		       rkvdec_link_w[i].n * sizeof(u32));
++	t[RKVDEC_LINK_TB_NEXT] = hevc_ctx->link_tb[(slot + 1) % RKVDEC_LINK_JOBS].dma;
++	t[RKVDEC_LINK_TB_READBACK] = tb->dma + RKVDEC_LINK_TB_READ * sizeof(u32);
++
++	/* a running list takes the job on; an idle one starts from it, as Rockchip's driver */
++	if (rkvdec->link_count) {
++		writel(1 | VDPU382_LINK_MODE_ADD, rkvdec->link + VDPU382_LINK_MODE);
++		writel(VDPU382_LINK_CFG_DONE, rkvdec->link + VDPU382_LINK_CFG_CTRL);
++		return;
++	}
++	writel(0, rkvdec->link + VDPU382_LINK_EN);
++	writel(0, rkvdec->link + VDPU382_LINK_MODE);
++	writel(VDPU382_LINK_CFG_DONE, rkvdec->link + VDPU382_LINK_CFG_CTRL);
++	writel(VDPU382_LINK_EN_BIT, rkvdec->link + VDPU382_LINK_EN);
++	writel(tb->dma, rkvdec->link + VDPU382_LINK_CFG_ADDR);
++	writel(1, rkvdec->link + VDPU382_LINK_MODE);
++	writel(VDPU382_LINK_CFG_DONE, rkvdec->link + VDPU382_LINK_CFG_CTRL);
++	writel(VDPU382_LINK_EN_BIT, rkvdec->link + VDPU382_LINK_EN);
++}
++
+ static int rkvdec_hevc_run(struct rkvdec_ctx *ctx)
+ {
+ 	struct rkvdec_dev *rkvdec = ctx->dev;
+ 	struct rkvdec_hevc_run run;
+ 	struct rkvdec_hevc_ctx *hevc_ctx = ctx->priv;
+-	struct rkvdec_hevc_priv_tbl *tbl = hevc_ctx->priv_tbl.cpu;
++	struct rkvdec_hevc_priv_tbl *tbl = rkvdec_hevc_tbl(ctx)->cpu;
++	unsigned int slot = rkvdec_hevc_slot(ctx);
+ 
+ 	rkvdec_hevc_run_preamble(ctx, &run);
+ 
+ 	rkvdec_hevc_assemble_hw_scaling_list(ctx, &run, &tbl->scaling_list,
+-					     &hevc_ctx->scaling_matrix_cache);
++					     &hevc_ctx->scaling_matrix_cache[slot]);
+ 	assemble_hw_pps(ctx, &run);
+ 
+ 	/*
+@@ -608,7 +715,7 @@ static int rkvdec_hevc_run(struct rkvdec_ctx *ctx)
+ 	    (!ctx->has_sps_st_rps && run.sps->num_short_term_ref_pic_sets)) {
+ 		dev_warn_ratelimited(rkvdec->dev, "Long and short term RPS not set\n");
+ 	} else {
+-		rkvdec_hevc_assemble_hw_rps(&run, &tbl->rps, &hevc_ctx->st_cache);
++		rkvdec_hevc_assemble_hw_rps(&run, &tbl->rps, &hevc_ctx->st_cache[slot]);
+ 	}
+ 
+ 	config_registers(ctx, &run);
+@@ -616,7 +723,10 @@ static int rkvdec_hevc_run(struct rkvdec_ctx *ctx)
+ 	rkvdec_schedule_watchdog(rkvdec, hevc_ctx->regs.common.reg032_timeout_threshold);
+ 
+ 	/* Start decoding! */
+-	writel(VDPU381_DEC_E_BIT, rkvdec->regs + VDPU381_REG_DEC_E);
++	if (rkvdec_link_this(ctx))
++		rkvdec_hevc_link_queue(ctx);
++	else
++		writel(VDPU381_DEC_E_BIT, rkvdec->regs + VDPU381_REG_DEC_E);
+ 
+ 	rkvdec_run_postamble(ctx, &run.base);
+ 
+diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-regs.h b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-regs.h
+index a832c7619..ee2f78322 100644
+--- a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-regs.h
++++ b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-regs.h
+@@ -41,10 +41,26 @@
+ 
+ #define VDPU381_REG_STA_INT		0x380
+ #define VDPU381_STA_INT_DEC_RDY_STA	BIT(2)
++/* in link mode, a job done before the list's last: this bit without ready */
++#define VDPU381_STA_INT_LINK_DONE	BIT(0)
+ #define VDPU381_STA_INT_ERROR		BIT(4)
+ #define VDPU381_STA_INT_TIMEOUT		BIT(5)
+ #define VDPU381_STA_INT_SOFTRESET_RDY	BIT(9)
+ 
++/* The VDPU382's link block, at the decoder's "link" registers: it walks a list of jobs */
++#define VDPU382_LINK_CFG_ADDR		0x04
++#define VDPU382_LINK_MODE		0x08
++#define VDPU382_LINK_MODE_ADD		BIT(31)
++#define VDPU382_LINK_CFG_CTRL		0x0c
++#define VDPU382_LINK_CFG_DONE		BIT(0)
++#define VDPU382_LINK_EN			0x18
++#define VDPU382_LINK_EN_BIT		BIT(0)
++/* a linked job's error handling, as Rockchip's driver sets it: wait for reset, the error mode */
++#define VDPU382_LINK_REG_WAIT_RESET	12
++#define VDPU382_LINK_WAIT_RESET		BIT(7)
++#define VDPU382_LINK_REG_ERR_MODE	13
++#define VDPU382_LINK_ERR_MODE		(BIT(18) | BIT(9))
++
+ /* base: OFFSET_COMMON_REGS */
+ struct rkvdec_vdpu381_regs_common {
+ 	struct {
+diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec.c b/drivers/media/platform/rockchip/rkvdec/rkvdec.c
+index 87ae1052a..a73a1cd2a 100644
+--- a/drivers/media/platform/rockchip/rkvdec/rkvdec.c
++++ b/drivers/media/platform/rockchip/rkvdec/rkvdec.c
+@@ -1274,6 +1274,9 @@ static void rkvdec_stop_streaming(struct vb2_queue *q)
+ {
+ 	struct rkvdec_ctx *ctx = vb2_get_drv_priv(q);
+ 
++	/* the jobs still in the decoder hold this context's tables and buffers */
++	wait_event_timeout(ctx->dev->link_wq, !ctx->dev->link_count, msecs_to_jiffies(2000));
++
+ 	if (V4L2_TYPE_IS_OUTPUT(q->type)) {
+ 		const struct rkvdec_coded_fmt_desc *desc = ctx->coded_fmt_desc;
+ 
+@@ -1332,11 +1335,36 @@ static void rkvdec_job_finish_no_pm(struct rkvdec_ctx *ctx,
+ 					 result);
+ }
+ 
++/* The oldest queued job is done: its buffers back, its power reference dropped */
++static void rkvdec_link_complete(struct rkvdec_dev *rkvdec, enum vb2_buffer_state result)
++{
++	struct rkvdec_link_job *job = &rkvdec->link_jobs[rkvdec->link_head];
++	struct rkvdec_ctx *ctx = job->ctx;
++
++	if (ctx->coded_fmt_desc->ops->done)
++		ctx->coded_fmt_desc->ops->done(ctx, job->src, job->dst, result);
++	v4l2_m2m_buf_done(job->src, result);
++	v4l2_m2m_buf_done(job->dst, result);
++	rkvdec->link_head = (rkvdec->link_head + 1) % RKVDEC_LINK_JOBS;
++	if (!--rkvdec->link_count)
++		writel(0, rkvdec->link + VDPU382_LINK_EN);
++	else
++		schedule_delayed_work(&rkvdec->watchdog_work, msecs_to_jiffies(2000));
++	pm_runtime_put_autosuspend(rkvdec->dev);
++	wake_up(&rkvdec->link_wq);
++	/* a context job_ready refused while the ring was full is queued again */
++	v4l2_m2m_try_schedule(ctx->fh.m2m_ctx);
++}
++
+ static void rkvdec_job_finish(struct rkvdec_ctx *ctx,
+ 			      enum vb2_buffer_state result)
+ {
+ 	struct rkvdec_dev *rkvdec = ctx->dev;
+ 
++	if (rkvdec->link_count) {
++		rkvdec_link_complete(rkvdec, result);
++		return;
++	}
+ 	pm_runtime_put_autosuspend(rkvdec->dev);
+ 	rkvdec_job_finish_no_pm(ctx, result);
+ }
+@@ -1415,6 +1443,18 @@ static void rkvdec_device_run(void *priv)
+ 	reinit_completion(&rkvdec->run_done);
+ 	pm = pm_runtime_resume_and_get(rkvdec->dev);
+ 	ret = pm < 0 ? pm : desc->ops->run(ctx);
++	if (!ret && pm >= 0 && rkvdec_link_this(ctx)) {
++		struct rkvdec_link_job *job = &rkvdec->link_jobs[rkvdec_link_next(rkvdec)];
++
++		job->ctx = ctx;
++		job->src = v4l2_m2m_src_buf_remove(ctx->fh.m2m_ctx);
++		job->dst = v4l2_m2m_dst_buf_remove(ctx->fh.m2m_ctx);
++		rkvdec->link_count++;
++		complete_all(&rkvdec->run_done);
++		/* queued in hardware: the next job may be prepared behind it */
++		v4l2_m2m_job_queued(rkvdec->m2m_dev, ctx->fh.m2m_ctx);
++		return;
++	}
+ 	complete_all(&rkvdec->run_done);
+ 
+ 	if (pm < 0)
+@@ -1423,8 +1463,21 @@ static void rkvdec_device_run(void *priv)
+ 		rkvdec_job_finish(ctx, VB2_BUF_STATE_ERROR);
+ }
+ 
++/* A queued context waits while the ring is full, any other while it holds jobs */
++static int rkvdec_job_ready(void *priv)
++{
++	struct rkvdec_ctx *ctx = priv;
++	struct rkvdec_dev *rkvdec = ctx->dev;
++
++	if (!rkvdec->link_count)
++		return 1;
++	return ctx->link && rkvdec->link_count < RKVDEC_LINK_JOBS &&
++	       rkvdec->link_jobs[rkvdec->link_head].ctx == ctx;
++}
++
+ static const struct v4l2_m2m_ops rkvdec_m2m_ops = {
+ 	.device_run = rkvdec_device_run,
++	.job_ready = rkvdec_job_ready,
+ };
+ 
+ static int rkvdec_queue_init(void *priv,
+@@ -1711,6 +1764,10 @@ static irqreturn_t vdpu381_irq_handler(struct rkvdec_ctx *ctx)
+ 
+ 	status = readl(rkvdec->regs + VDPU381_REG_STA_INT);
+ 	writel(0, rkvdec->regs + VDPU381_REG_STA_INT);
++	/* in link mode a job done before the list's last reads bit 0 alone, without ready */
++	if (rkvdec->link_count && (status & VDPU381_STA_INT_LINK_DONE) &&
++	    !(status & (VDPU381_STA_INT_ERROR | VDPU381_STA_INT_TIMEOUT)))
++		status |= VDPU381_STA_INT_DEC_RDY_STA;
+ 
+ 	if (status & VDPU381_STA_INT_DEC_RDY_STA) {
+ 		state = VB2_BUF_STATE_DONE;
+@@ -1768,6 +1825,8 @@ static irqreturn_t rkvdec_irq_handler(int irq, void *priv)
+ 	irqreturn_t ret;
+ 
+ 	wait_for_completion(&rkvdec->run_done);
++	if (rkvdec->link_count)
++		ctx = rkvdec->link_jobs[rkvdec->link_head].ctx;
+ 	ret = variant->ops->irq_handler(ctx);
+ 	/* The decoder idles until the next job: start it here, not from a worker */
+ 	v4l2_m2m_run_next(rkvdec->m2m_dev);
+@@ -1854,7 +1913,8 @@ static void rkvdec_watchdog_func(struct work_struct *work)
+ 	rkvdec = container_of(to_delayed_work(work), struct rkvdec_dev,
+ 			      watchdog_work);
+ 	wait_for_completion(&rkvdec->run_done);
+-	ctx = v4l2_m2m_get_curr_priv(rkvdec->m2m_dev);
++	ctx = rkvdec->link_count ? rkvdec->link_jobs[rkvdec->link_head].ctx :
++				   v4l2_m2m_get_curr_priv(rkvdec->m2m_dev);
+ 	if (ctx) {
+ 		dev_err(rkvdec->dev, "Frame processing timed out!\n");
+ 		writel(RKVDEC_IRQ_DIS, rkvdec->regs + RKVDEC_REG_INTERRUPT);
+@@ -2072,6 +2132,7 @@ static int rkvdec_probe(struct platform_device *pdev)
+ 	INIT_DELAYED_WORK(&rkvdec->watchdog_work, rkvdec_watchdog_func);
+ 	init_completion(&rkvdec->run_done);
+ 	complete_all(&rkvdec->run_done);
++	init_waitqueue_head(&rkvdec->link_wq);
+ 
+ 	ret = rkvdec_disable_multicore(rkvdec);
+ 	if (ret)
+diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec.h b/drivers/media/platform/rockchip/rkvdec/rkvdec.h
+index 7d0ca353d..dc07cb232 100644
+--- a/drivers/media/platform/rockchip/rkvdec/rkvdec.h
++++ b/drivers/media/platform/rockchip/rkvdec/rkvdec.h
+@@ -153,6 +153,15 @@ struct rkvdec_coded_fmt_desc {
+ 	u32 subsystem_flags;
+ };
+ 
++/* Jobs the decoder's link mode holds at once: one decoding, the next waiting behind it */
++#define RKVDEC_LINK_JOBS	2
++
++struct rkvdec_link_job {
++	struct rkvdec_ctx *ctx;
++	struct vb2_v4l2_buffer *src;
++	struct vb2_v4l2_buffer *dst;
++};
++
+ struct rkvdec_dev {
+ 	struct v4l2_device v4l2_dev;
+ 	struct media_device mdev;
+@@ -174,6 +183,10 @@ struct rkvdec_dev {
+ 	struct iommu_domain *iommu_domain;
+ 	struct iommu_domain *empty_domain;
+ 	const struct rkvdec_variant *variant;
++	struct rkvdec_link_job link_jobs[RKVDEC_LINK_JOBS];
++	unsigned int link_head;
++	unsigned int link_count;
++	wait_queue_head_t link_wq;
+ };
+ 
+ /*
+@@ -232,6 +245,8 @@ struct rkvdec_ctx {
+ 	void *priv;
+ 	u8 has_sps_st_rps: 1;
+ 	u8 has_sps_lt_rps: 1;
++	/* its jobs go through the decoder's link mode, queued */
++	u8 link: 1;
+ };
+ 
+ /* The shift the capture buffers are scaled down by, 0 when they hold the full picture */
+@@ -240,6 +255,20 @@ static inline unsigned int rkvdec_scaled_shift(const struct rkvdec_ctx *ctx)
+ 	return ctx->layout.picture_offset ? ctx->scale_shift : 0;
+ }
+ 
++/* Whether this job queues: a source holding its capture buffer for the next slice does not */
++static inline bool rkvdec_link_this(struct rkvdec_ctx *ctx)
++{
++	struct vb2_v4l2_buffer *src = v4l2_m2m_next_src_buf(ctx->fh.m2m_ctx);
++
++	return ctx->link && src && !(src->flags & V4L2_BUF_FLAG_M2M_HOLD_CAPTURE_BUF);
++}
++
++/* The ring slot the next queued job takes */
++static inline unsigned int rkvdec_link_next(const struct rkvdec_dev *rkvdec)
++{
++	return (rkvdec->link_head + rkvdec->link_count) % RKVDEC_LINK_JOBS;
++}
++
+ static inline struct rkvdec_ctx *file_to_rkvdec_ctx(struct file *filp)
+ {
+ 	return container_of(file_to_v4l2_fh(filp), struct rkvdec_ctx, fh);

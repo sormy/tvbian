@@ -1,0 +1,298 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] media: rockchip: rkvenc: The VEPU540C's grey source
+
+The VEPU540C takes a YUV400 source (format code 10), and codes it 4:0:0
+when SRC_FMT's out_fmt bit is clear, as Rockchip's MPP sets it for
+H.264; with the bit set, as for every other source, it reads chroma a
+grey buffer does not have and can hang. Offer GREY. H.264 codes it so:
+the bit clear, both chroma addresses the luma's and its stride 0, as for
+any one-plane source, and the SPS saying chroma_format_idc 0 under High.
+
+HEVC Main has no 4:0:0, and the JPEG core with the bit clear lays out a
+one-component scan's blocks wrong. For those, grey is coded as 4:2:0
+from a plane of mid-grey chroma the driver holds for the stream, the
+size of the source's chroma at its stride: a stream any decoder takes,
+showing the same picture.
+
+Grey is taken as full range, as FFmpeg and capture software hand it,
+unless its format says limited, and H.264's and HEVC's VUI say so: full
+range, no colour description.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+  .../media/platform/rockchip/rkvenc/rkvenc-h264.c |  5 ++
+  .../media/platform/rockchip/rkvenc/rkvenc-hevc.c |  1 +
+  .../media/platform/rockchip/rkvenc/rkvenc-nal.c  | 24 +++++++--
+  .../media/platform/rockchip/rkvenc/rkvenc-v4l2.c | 54 +++++++++++++++++++-
+  .../platform/rockchip/rkvenc/rkvenc-vepu540c.c   |  6 ++-
+  .../platform/rockchip/rkvenc/rkvenc-vepu541.h    |  4 ++
+  drivers/media/platform/rockchip/rkvenc/rkvenc.h  |  5 ++
+  7 files changed, 91 insertions(+), 8 deletions(-)
+
+diff --git a/drivers/media/platform/rockchip/rkvenc/rkvenc-h264.c b/drivers/media/platform/rockchip/rkvenc/rkvenc-h264.c
+index 64df86bcf..31f3c5c2d 100644
+--- a/drivers/media/platform/rockchip/rkvenc/rkvenc-h264.c
++++ b/drivers/media/platform/rockchip/rkvenc/rkvenc-h264.c
+@@ -44,6 +44,10 @@ int rkvenc_h264_setup(struct rkvenc_ctx *ctx)
+ 	seq->width = ctx->width;
+ 	seq->height = ctx->height;
+ 	seq->profile_idc = rkvenc_h264_profile_idc(ctx->c.profile);
++	seq->mono = ctx->src_pix.pixelformat == V4L2_PIX_FMT_GREY;
++	/* 4:0:0 is a High profile tool */
++	if (seq->mono)
++		seq->profile_idc = 100;
+ 	seq->level_idc = rkvenc_h264_level(ctx->c.level);
+ 	seq->log2_max_frame_num_m4 = 4;
+ 	seq->log2_max_poc_lsb_m4 = 5;
+@@ -58,6 +62,7 @@ int rkvenc_h264_setup(struct rkvenc_ctx *ctx)
+ 	seq->timing = true;
+ 	seq->fps = ctx->fps ?: 30;
+ 	seq->bt601_signal = rkvenc_rgb_source(ctx);
++	seq->grey_full = rkvenc_grey_full_range(ctx);
+ 
+ 	return rkvenc_h264_headers_write(seq, ctx->hdr, RKVENC_HDR_MAX);
+ }
+diff --git a/drivers/media/platform/rockchip/rkvenc/rkvenc-hevc.c b/drivers/media/platform/rockchip/rkvenc/rkvenc-hevc.c
+index e22e3596f..d557c297b 100644
+--- a/drivers/media/platform/rockchip/rkvenc/rkvenc-hevc.c
++++ b/drivers/media/platform/rockchip/rkvenc/rkvenc-hevc.c
+@@ -44,6 +44,7 @@ int rkvenc_hevc_setup(struct rkvenc_ctx *ctx)
+ 	seq->tc_offset = ctx->c.hevc_tc_offset;
+ 	seq->strong_intra_smoothing = ctx->c.hevc_strong_intra;
+ 	seq->bt601_signal = rkvenc_rgb_source(ctx);
++	seq->grey_full = rkvenc_grey_full_range(ctx);
+ 	seq->cabac_init_present = ctx->c.hevc_cabac_init;
+ 
+ 	return rkvenc_hevc_headers_write(seq, ctx->hdr, RKVENC_HDR_MAX);
+diff --git a/drivers/media/platform/rockchip/rkvenc/rkvenc-nal.c b/drivers/media/platform/rockchip/rkvenc/rkvenc-nal.c
+index 0c7ac2fd5..121654609 100644
+--- a/drivers/media/platform/rockchip/rkvenc/rkvenc-nal.c
++++ b/drivers/media/platform/rockchip/rkvenc/rkvenc-nal.c
+@@ -107,12 +107,22 @@ static void vui_bt601_write(struct nal_bw *bw)
+ 	bw_put(bw, VUI_MATRIX_BT601, 8);
+ }
+ 
++/* video_signal_type: full range, no colour description; a grey source as it came */
++static void vui_grey_full_write(struct nal_bw *bw)
++{
++	bw_put(bw, VUI_VIDEO_FORMAT_UNSPECIFIED, 3);
++	bw_put(bw, 1, 1);
++	bw_put(bw, 0, 1);
++}
++
+ static void h264_vui_write(struct nal_bw *bw, const struct rkvenc_h264_seq *seq)
+ {
+ 	bw_put(bw, 0, 2);
+-	bw_put(bw, seq->bt601_signal, 1);
++	bw_put(bw, seq->bt601_signal || seq->grey_full, 1);
+ 	if (seq->bt601_signal)
+ 		vui_bt601_write(bw);
++	else if (seq->grey_full)
++		vui_grey_full_write(bw);
+ 	bw_put(bw, 0, 1);
+ 	bw_put(bw, seq->timing, 1);
+ 	if (seq->timing) {
+@@ -149,7 +159,7 @@ static void h264_sps_write(struct nal_bw *bw, const struct rkvenc_h264_seq *seq)
+ 	bw_put(bw, seq->level_idc, 8);
+ 	bw_ue(bw, 0);
+ 	if (seq->profile_idc == H264_PROFILE_HIGH) {
+-		bw_ue(bw, 1);
++		bw_ue(bw, seq->mono ? 0 : 1);
+ 		bw_ue(bw, 0);
+ 		bw_ue(bw, 0);
+ 		bw_put(bw, 0, 2);
+@@ -300,11 +310,15 @@ static void hevc_sps_write(struct nal_bw *bw, const struct rkvenc_hevc_seq *seq)
+ 	bw_put(bw, 0, 1);
+ 	bw_put(bw, 0, 1);
+ 	bw_put(bw, seq->strong_intra_smoothing, 1);
+-	bw_put(bw, seq->bt601_signal, 1);	/* vui_parameters_present_flag */
+-	if (seq->bt601_signal) {
++	/* vui_parameters_present_flag */
++	bw_put(bw, seq->bt601_signal || seq->grey_full, 1);
++	if (seq->bt601_signal || seq->grey_full) {
+ 		bw_put(bw, 0, 2);
+ 		bw_put(bw, 1, 1);
+-		vui_bt601_write(bw);
++		if (seq->bt601_signal)
++			vui_bt601_write(bw);
++		else
++			vui_grey_full_write(bw);
+ 		/* no chroma location, field or window, timing or restriction */
+ 		bw_put(bw, 0, 7);
+ 	}
+diff --git a/drivers/media/platform/rockchip/rkvenc/rkvenc-v4l2.c b/drivers/media/platform/rockchip/rkvenc/rkvenc-v4l2.c
+index 518355928..581a6565c 100644
+--- a/drivers/media/platform/rockchip/rkvenc/rkvenc-v4l2.c
++++ b/drivers/media/platform/rockchip/rkvenc/rkvenc-v4l2.c
+@@ -28,6 +28,8 @@ struct rkvenc_fmt {
+ 
+ /* NV12 first: an encoder without any_source takes those alone */
+ #define RKVENC_STRIDE_ALIGN	16
++/* chroma at 128 is no colour */
++#define RKVENC_GREY_CHROMA	0x80
+ #define RKVENC_NV12_FMTS	2
+ 
+ static const struct rkvenc_fmt rkvenc_output_fmts[] = {
+@@ -58,6 +60,7 @@ static const struct rkvenc_fmt rkvenc_output_fmts[] = {
+ 	{ V4L2_PIX_FMT_NV42, RKVENC_CFMT_YUV444SP, true },
+ 	{ V4L2_PIX_FMT_YUV444M, RKVENC_CFMT_YUV444P, true },
+ 	{ V4L2_PIX_FMT_YVU444M, RKVENC_CFMT_YUV444P },
++	{ V4L2_PIX_FMT_GREY, RKVENC_CFMT_YUV400 },
+ };
+ 
+ static const struct rkvenc_fmt rkvenc_capture_fmts[] = {
+@@ -92,6 +95,13 @@ bool rkvenc_rgb_source(const struct rkvenc_ctx *ctx)
+ 	return info && info->pixel_enc == V4L2_PIXEL_ENC_RGB;
+ }
+ 
++/* grey taken as full range, as FFmpeg and capture software hand it, unless its format says not */
++bool rkvenc_grey_full_range(const struct rkvenc_ctx *ctx)
++{
++	return ctx->src_pix.pixelformat == V4L2_PIX_FMT_GREY &&
++	       ctx->src_pix.quantization != V4L2_QUANTIZATION_LIM_RANGE;
++}
++
+ static unsigned int rkvenc_num_capture_fmts(struct rkvenc_dev *dev)
+ {
+ 	if (dev->variant->h264_only)
+@@ -278,6 +288,37 @@ static void rkvenc_update_blocks(struct rkvenc_ctx *ctx)
+  * and chroma strides, its format and swaps. A semi-planar source gives the
+  * chroma plane again as the third.
+  */
++/* H.264 codes grey as 4:0:0; HEVC and JPEG as 4:2:0 with mid-grey chroma */
++static bool rkvenc_grey_as_420(const struct rkvenc_ctx *ctx)
++{
++	return ctx->src_pix.pixelformat == V4L2_PIX_FMT_GREY &&
++	       ctx->codec != RKVENC_CODEC_H264;
++}
++
++static int rkvenc_grey_chroma_alloc(struct rkvenc_ctx *ctx)
++{
++	if (!rkvenc_grey_as_420(ctx))
++		return 0;
++
++	ctx->grey_chroma_size = ctx->src_pix.plane_fmt[0].bytesperline *
++				DIV_ROUND_UP(ctx->src_pix.height, 2);
++	ctx->grey_chroma = dma_alloc_coherent(ctx->dev->dev, ctx->grey_chroma_size,
++					      &ctx->grey_chroma_dma, GFP_KERNEL);
++	if (!ctx->grey_chroma)
++		return -ENOMEM;
++	memset(ctx->grey_chroma, RKVENC_GREY_CHROMA, ctx->grey_chroma_size);
++	return 0;
++}
++
++static void rkvenc_grey_chroma_free(struct rkvenc_ctx *ctx)
++{
++	if (!ctx->grey_chroma)
++		return;
++	dma_free_coherent(ctx->dev->dev, ctx->grey_chroma_size, ctx->grey_chroma,
++			  ctx->grey_chroma_dma);
++	ctx->grey_chroma = NULL;
++}
++
+ static void rkvenc_src_setup(struct rkvenc_ctx *ctx, struct vb2_buffer *vb,
+ 			     struct rkvenc_src *s)
+ {
+@@ -315,6 +356,13 @@ static void rkvenc_src_setup(struct rkvenc_ctx *ctx, struct vb2_buffer *vb,
+ 	}
+ 	for (; i < ARRAY_SIZE(s->plane); i++)
+ 		s->plane[i] = s->plane[i - 1];
++
++	if (rkvenc_grey_as_420(ctx)) {
++		s->cfmt = RKVENC_CFMT_YUV420SP;
++		s->stride[1] = s->stride[0];
++		s->plane[1] = lower_32_bits(ctx->grey_chroma_dma);
++		s->plane[2] = s->plane[1];
++	}
+ }
+ 
+ static u32 rkvenc_capture_size(struct rkvenc_ctx *ctx)
+@@ -477,8 +525,11 @@ static int rkvenc_start_streaming(struct vb2_queue *q, unsigned int count)
+ 	rkvenc_update_blocks(ctx);
+ 	rkvenc_refresh_header(ctx);
+ 
+-	ret = ctx->codec == RKVENC_CODEC_JPEG ? 0 : rkvenc_ref_alloc(ctx);
++	ret = rkvenc_grey_chroma_alloc(ctx);
++	if (!ret && ctx->codec != RKVENC_CODEC_JPEG)
++		ret = rkvenc_ref_alloc(ctx);
+ 	if (ret) {
++		rkvenc_grey_chroma_free(ctx);
+ 		rkvenc_return_dst_bufs(ctx);
+ 		return ret;
+ 	}
+@@ -510,6 +561,7 @@ static void rkvenc_stop_streaming(struct vb2_queue *q)
+ 			v4l2_m2m_buf_done(vbuf, VB2_BUF_STATE_ERROR);
+ 
+ 		rkvenc_ref_free(ctx);
++		rkvenc_grey_chroma_free(ctx);
+ 	}
+ }
+ 
+diff --git a/drivers/media/platform/rockchip/rkvenc/rkvenc-vepu540c.c b/drivers/media/platform/rockchip/rkvenc/rkvenc-vepu540c.c
+index 61368671f..cdf38cb0b 100644
+--- a/drivers/media/platform/rockchip/rkvenc/rkvenc-vepu540c.c
++++ b/drivers/media/platform/rockchip/rkvenc/rkvenc-vepu540c.c
+@@ -275,8 +275,10 @@ static void vepu540c_src_build(const struct rkvenc_src *src,
+ 			       struct rkvenc_vepu540c_img *img)
+ {
+ 	unsigned int i;
+-	u32 fmt = FIELD_PREP(VEPU540C_SRC_FMT_CFMT, src->cfmt) |
+-		  VEPU540C_SRC_FMT_OUT_FMT;
++	u32 fmt = FIELD_PREP(VEPU540C_SRC_FMT_CFMT, src->cfmt);
++
++	if (src->cfmt != RKVENC_CFMT_YUV400)
++		fmt |= VEPU540C_SRC_FMT_OUT_FMT;
+ 
+ 	if (src->alpha_swap)
+ 		fmt |= VEPU540C_SRC_FMT_ALPHA_SWAP;
+diff --git a/drivers/media/platform/rockchip/rkvenc/rkvenc-vepu541.h b/drivers/media/platform/rockchip/rkvenc/rkvenc-vepu541.h
+index ed4e5acb7..6477f86be 100644
+--- a/drivers/media/platform/rockchip/rkvenc/rkvenc-vepu541.h
++++ b/drivers/media/platform/rockchip/rkvenc/rkvenc-vepu541.h
+@@ -35,6 +35,7 @@ enum rkvenc_cfmt {
+ 	RKVENC_CFMT_YUV420P = 7,
+ 	RKVENC_CFMT_YUYV422 = 8,
+ 	RKVENC_CFMT_UYVY422 = 9,
++	RKVENC_CFMT_YUV400 = 10,
+ 	RKVENC_CFMT_YUV444SP = 12,
+ 	RKVENC_CFMT_YUV444P = 13,
+ };
+@@ -90,6 +91,8 @@ struct rkvenc_h264_seq {
+ 	bool timing;
+ 	u32 fps;
+ 	bool bt601_signal;
++	bool mono;
++	bool grey_full;
+ };
+ 
+ struct rkvenc_h264_pic {
+@@ -116,6 +119,7 @@ struct rkvenc_hevc_seq {
+ 	bool strong_intra_smoothing;
+ 	bool cabac_init_present;
+ 	bool bt601_signal;
++	bool grey_full;
+ };
+ 
+ struct rkvenc_hevc_pic {
+diff --git a/drivers/media/platform/rockchip/rkvenc/rkvenc.h b/drivers/media/platform/rockchip/rkvenc/rkvenc.h
+index 1e7da4e0a..2bc2bb74a 100644
+--- a/drivers/media/platform/rockchip/rkvenc/rkvenc.h
++++ b/drivers/media/platform/rockchip/rkvenc/rkvenc.h
+@@ -167,6 +167,10 @@ struct rkvenc_ctx {
+ 	struct mutex vlock;
+ 
+ 	struct v4l2_pix_format_mplane src_pix;
++	/* a grey source's chroma, all mid-grey, for the codecs that code 4:2:0 */
++	void *grey_chroma;
++	dma_addr_t grey_chroma_dma;
++	size_t grey_chroma_size;
+ 	u32 coded_fourcc;
+ 	enum rkvenc_codec codec;
+ 	u32 width;
+@@ -262,5 +266,6 @@ void rkvenc_hevc_build_pic(struct rkvenc_ctx *ctx,
+ int rkvenc_jpeg_setup(struct rkvenc_ctx *ctx, u32 quality);
+ 
+ bool rkvenc_rgb_source(const struct rkvenc_ctx *ctx);
++bool rkvenc_grey_full_range(const struct rkvenc_ctx *ctx);
+ 
+ #endif /* RKVENC_H */

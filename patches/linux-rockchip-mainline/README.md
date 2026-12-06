@@ -28,6 +28,9 @@ Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on th
 | `media-rkvdec-rk3528.patch`                                | VDPU382 decoder match                                                                                           |
 | `media-rkvdec-rk3528-refuse-mbaff-422.patch`               | rkvdec: 4:2:2 H.264 in MBAFF refused on the RK3528 until its chroma decodes right                               |
 | `media-rkvdec-rk3528-scale-down.patch`                     | rkvdec: the RK3528's picture scaled down by half through COMPOSE                                                |
+| `media-v4l2-mem2mem-job-queued.patch`                      | mem2mem: a driver ends a job it queued in hardware, its next prepared meanwhile                                 |
+| `media-rkvdec-rk3528-link-queue.patch`                     | RK3528 HEVC jobs queued in the decoder's link mode: no idle between jobs                                        |
+| `media-rkvdec-rk3528-hevc-stream-errors.patch`             | rkvdec: the RK3528 raises H.265 stream errors and MPP's timeout, not a stall                                    |
 | `media-rkvdec-vdpu381-hevc-afbc.patch`                     | HEVC AFBC output, 8-bit and 10-bit                                                                              |
 | `media-rkvdec-vdpu381-h264-vp9-afbc.patch`                 | H.264 and VP9 AFBC output                                                                                       |
 | `media-rkvdec-vdpu381-colmv-compress.patch`                | Collocated MVs compressed                                                                                       |
@@ -86,6 +89,7 @@ Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on th
 | `drm-rockchip-vop2-rk3528-cluster-rotate.patch`            | Cluster0 rotates AFBC by 90 and 270                                                                             |
 | `media-rkvenc-rk3528-source-formats.patch`                 | rkvenc: YUV and RGB sources on the RK3528; grey refused                                                         |
 | `media-rkvenc-rk3528-more-sources.patch`                   | rkvenc: 4:4:4 sources; its 16-bit RGB hangs, refused                                                            |
+| `media-rkvenc-rk3528-grey.patch`                           | rkvenc: grey, H.264 4:0:0, HEVC and JPEG 4:2:0 from mid-grey chroma                                             |
 | `media-rockchip-vdpp-formats.patch`                        | VDPP: NV21 in and out, NV24 and NV42 out                                                                        |
 | `drm-bridge-dw-hdmi-frame-packing.patch`                   | dw-hdmi: frame-packed 3D modes                                                                                  |
 | `drm-rockchip-dw-hdmi-rk3528-frame-packing.patch`          | RK3528: 3D frame packing                                                                                        |

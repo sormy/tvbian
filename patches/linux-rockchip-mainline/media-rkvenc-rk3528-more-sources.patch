@@ -8,7 +8,7 @@ YVU444M; the encoder takes the chroma stride in bytes, twice the luma's
 for NV24.
 
 MPP also lists ARGB1555 (3) and ARGB4444 (14), but never drives them:
-an RGB555 source hung an RK3528 past its watchdog, so neither is
+a source in either hung an RK3518 past its watchdog, so neither is
 offered.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>

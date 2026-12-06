@@ -604,7 +604,7 @@ index 04b06e351..764dfb335 100644
 --- a/drivers/media/platform/rockchip/rkvdec/rkvdec.h
 +++ b/drivers/media/platform/rockchip/rkvdec/rkvdec.h
 @@ -32,6 +32,10 @@
- /* 4:2:2 in MBAFF: chroma not yet decoded right */
+ /* 4:2:2 in MBAFF: the decoder's chroma is wrong */
  #define RKVDEC_QUIRK_NO_MBAFF_422	BIT(1)
  
 +/* the scaled picture's stride and height, and the full picture's start after it */

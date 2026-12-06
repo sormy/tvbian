@@ -5,7 +5,9 @@ An H.264 High 4:2:2 stream coded with macroblock-adaptive frame/field
 decodes on the RK3528 with its luma exact and its chroma mispredicted:
 U at 15 dB and V at 10 dB against FFmpeg's software decode, intra
 frames and CAVLC alike. 4:2:2 interlaced without MBAFF and 4:2:0 in
-MBAFF are exact. Until the driver programs it right, give the RK3528
+MBAFF are exact. Rockchip's MPP, programming the decoder as this
+driver does, gets the same chroma, and the datasheet lists H.264 up to
+High profile, not High 4:2:2: the decoder's own limit. Give the RK3528
 its own variant and refuse such a sequence parameter set, so a player
 decodes it on the CPU instead of showing the wrong colours.
 
@@ -69,7 +71,7 @@ index 74345c822..04b06e351 100644
  #include <media/videobuf2-dma-contig.h>
  
  #define RKVDEC_QUIRK_DISABLE_QOS	BIT(0)
-+/* 4:2:2 in MBAFF: chroma not yet decoded right */
++/* 4:2:2 in MBAFF: the decoder's chroma is wrong */
 +#define RKVDEC_QUIRK_NO_MBAFF_422	BIT(1)
  
  #define RKVDEC_1080P_PIXELS		(1920 * 1088)
