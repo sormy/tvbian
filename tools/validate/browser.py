@@ -102,9 +102,8 @@ HEADLESS = {
     "WLR_LIBINPUT_NO_DEVICES": "1",
     "NO_AT_BRIDGE": "1",
 }
+# VA's own prefs left to the ones tvb-va-driver ships, the defaults a user gets
 FIREFOX_PREFS = {
-    "media.ffmpeg.vaapi.enabled": "true",
-    "media.hardware-video-decoding.force-enabled": "true",
     "media.autoplay.default": "0",
     "media.autoplay.blocking_policy": "0",
     "browser.shell.checkDefaultBrowser": "false",
