@@ -37,6 +37,8 @@ SSH = [
     "-o", "ServerAliveCountMax=3",
 ]  # fmt: skip
 SUITE_TIMEOUT = 3600
+# the suite's process group, its shell's PID over ssh: stopped whole if the run ends early
+SUITE_PID = "suite.pid"
 RESULTS = REPO / "build/validate/va-driver"
 SPEED = re.compile(r"^va\.speed\.(\S+) pass: ([\d.]+) fps, ([\d.]+) ms CPU a frame$", re.M)
 # run to run noise on a quiet box: past these, a speed line is a regression
@@ -128,14 +130,20 @@ def main() -> int:
     try:
         send(args.box, box_dir)
         suite = (
-            f"TMPDIR={box_dir} python3 {box_dir}/vaapi_test.py box --driver-dir {DRI_DIR}"
+            f"echo $$ >{box_dir}/{SUITE_PID} && exec env TMPDIR={box_dir}"
+            f" python3 {box_dir}/vaapi_test.py box --driver-dir {DRI_DIR}"
             f" --probe {PROBE} --clips {box_dir}/clips --family {args.family}"
         )
         rc, report = run_suite(args.box, suite)
         regressed = compare(args.box, report)
         return rc or regressed
     finally:
-        remote(args.box, f"rm -rf -- {box_dir}", timeout=30)
+        # only while its leader is still this run's suite: a PID is reused once it ends
+        stop = (
+            f"pid=$(cat {box_dir}/{SUITE_PID} 2>/dev/null) &&"
+            f" grep -qF {box_dir} /proc/$pid/cmdline 2>/dev/null && kill -KILL -- -$pid"
+        )
+        remote(args.box, f"{stop}; rm -rf -- {box_dir}", timeout=30)
 
 
 if __name__ == "__main__":

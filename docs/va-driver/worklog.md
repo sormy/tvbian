@@ -709,3 +709,12 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
   context setup shares. VP9 profile 2 offered; a 1080p 10-bit clip 90 of 90 pictures identical to
   software. The suite: 100 pass, the four `vp9-p2` cases among them; FAIL only `h264-mbaff`, decode
   and GStreamer.
+
+## 2026-12-06 — a stopped run's leftovers
+
+- `tools/validate/va_driver.py` deleted the suite's directory on the box when a run ended early, and
+  left the suite and its running FFmpeg going there until their next write failed. It now kills the
+  suite's process group first, the remote shell's PID written beside the suite, while that leader's
+  command line still names the run's directory. R69-1, a run interrupted at 60 s: no directory, no
+  process left. The committed runner, interrupted twice, left nothing at once either: the window is
+  the case running when the run ends.

@@ -44,7 +44,6 @@ settings.
 - [ ] **AV1 ranked `NONE` for the browser alone**: `tvb-va-driver` hides GStreamer's software AV1
       box-wide, so YouTube in WebKit picks VP9, and AV1 files play in no GStreamer player; the line
       moves to the browser's launcher once it is packaged.
-- [ ] **The suite leaves no process behind**: that FFmpeg outlived its run and its directory.
 - [ ] **`mpv --hwdec=vaapi` on `rk35xx` and `meson-gxl`**: through Wayland, as on `sunxi-h616`. On
       `meson-gxl`, with the system heap, VP9 and HEVC play with no copy; H.264 stops after about 11
       pictures, mpv waiting on one meson holds, and the drain losing its references.
