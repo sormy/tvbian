@@ -670,3 +670,30 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
 - The 3518D, `tools/validate/va_driver.py`, our FFmpeg 7.1.6 and this driver: 108 pass, 0 FAIL,
   `va.mpv.vaapi` UNTESTED as before; all 15 offered damage cases pass, the three recoveries
   included; no speed line slower.
+
+## 2026-12-06 — the request backend's damaged pictures; mpv, Firefox and Kodi
+
+- R69-1, vendor 6.1.172, MPP, our FFmpeg 7.1.6: 108 pass, 0 FAIL, `va.mpv.vaapi` UNTESTED; the three
+  recoveries pass.
+- The M2 Plus, next2 7.3.7, `v4l2-request`: 95 pass. FAIL `h264-mbaff`, decode and GStreamer, 29 of
+  30 pictures; `vp9-recover`, 12 of 20 out, none identical; GStreamer's VP9 36.2 fps against
+  FFmpeg's 81.6. FFmpeg's own `-hwaccel v4l2request` recovered the damaged VP9 clip, 20 of 20
+  identical: ours failed it, 13 `Failed to end picture decode issue: 23`. A buffer `rkvdec` dequeues
+  with `V4L2_BUF_FLAG_ERROR` failed its request, and `reset_queues` cancelled the requests behind
+  it.
+- The backend now delivers that picture marked damaged, `vaSyncSurface` returning
+  `VA_STATUS_ERROR_DECODING_ERROR`, and resets the queues only on an ioctl's failure. The M2 Plus:
+  the three recoveries 20 of 20 identical, VP9 with 9 marked; the suite 96 pass, FAIL only
+  `h264-mbaff`, decode and GStreamer.
+- `mpv.conf` moved from the desktop session to `clients/`: `tvb-va-driver` ships `/etc/mpv/mpv.conf`
+  byte for byte as `tvb-desktop` did.
+- Firefox on the H313, `browser.py`, the test's own VA prefs dropped, `tvb-va-driver.js` alone: the
+  video engine's interrupts move in every playback case; UNTESTED for no screen. The call FAIL is
+  November's, the same log.
+- trixie's Kodi 21.2 on the 3518D, on GBM, a forced HDMI output: software decode. Kodi gives libva
+  the display's device, `card0`, the VOP having no render node: libva looks for `rockchip`, and
+  cannot authenticate a primary node Kodi holds as master; `vainfo` on `card0` fails while Kodi
+  runs. libva gives up in `vaGetDriverNames`, before any driver loads. `patches/libva` `0001` goes
+  on there; the driver is linked under `rockchip`, `sun4i-drm` and `meson` too. With both, Kodi's
+  codec reads `ff-h264-vaapi`, its EGL interop test passes, `rkvdec` takes 432 interrupts in 30 s.
+  The shadow is held until a person has watched it.

@@ -1,0 +1,5 @@
+# Debian's own source: a VA display on a DRM primary node the client holds as master
+Source: libva
+Mode: debian
+Kind: shadow
+Held: until a person has tested it well: every VA client on a box loads it

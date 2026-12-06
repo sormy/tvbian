@@ -151,6 +151,7 @@ another, so nothing rots when one is rewritten.
 | `patches/ffmpeg9/README.md`              | FFmpeg 9.0.2: V4L2 request, mem2mem and Rockchip MPP codecs          |
 | `patches/kodi/README.md`                 | Kodi 22 on GBM: handing the screen to another program                |
 | `patches/mesa/README.md`                 | Panfrost fixes on Debian's Mesa, backported from upstream            |
+| `patches/libva/README.md`                | libva: a VA display on a primary node its client holds as master     |
 | `patches/gxlimg/README.md`               | the Amlogic boot-image tool, built on macOS                          |
 | `keyring/README.md`                      | the archive signing key: fingerprint, secret, rotation               |
 | `kernel/regdb-certs/README.md`           | the regulatory database's signing keys our kernels trust             |

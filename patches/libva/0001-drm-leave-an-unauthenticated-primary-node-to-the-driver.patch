@@ -1,0 +1,33 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] drm: leave an unauthenticated primary node to the driver
+
+On a primary node libva authenticates its handle with drmAuthMagic on
+that same handle, which only the DRM master may call. A program that
+holds the master itself, as Kodi on GBM does, then gets no VA display at
+all: vaInitialize fails in vaGetDriverNames before any driver is loaded.
+
+A driver that decodes through its own devices, never touching the DRM
+handle, needs no authentication. Go on when it fails, and leave the
+handle to the driver; one that needs authentication fails at its first
+ioctl that requires it.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ va/drm/va_drm.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/va/drm/va_drm.c b/va/drm/va_drm.c
+index edfd8f2..761874a 100644
+--- a/va/drm/va_drm.c
++++ b/va/drm/va_drm.c
+@@ -59,8 +59,8 @@ static VAStatus va_DisplayContextConnect(
+         if (ret < 0)
+             return VA_STATUS_ERROR_OPERATION_FAILED;
+ 
+-        if (!va_drm_authenticate(drm_state->fd, magic))
+-            return VA_STATUS_ERROR_OPERATION_FAILED;
++        /* A driver that never uses the DRM device needs no authentication */
++        va_drm_authenticate(drm_state->fd, magic);
+     }
+ 
+     drm_state->auth_type = VA_DRM_AUTH_CUSTOM;

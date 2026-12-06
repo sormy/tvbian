@@ -106,6 +106,12 @@ depend on a range of one (`kodi-api-inputstream (>= 3.3.0), (<< 3.4.0)`). Ours p
 generated from `xbmc/addons/kodi-dev-kit/include/kodi/versions.h`: a Debian addon built for 21 then
 installs only where Kodi's own API versions call it compatible.
 
+## Debian's Kodi meanwhile
+
+- [ ] 👤 trixie's `kodi` 21.2 through `tvb-va-driver` watched on a TV, the `libva` shadow installed:
+      films in H.264, HEVC and VP9 play smooth and clean, seeking included. Then `libva`'s `Held:`
+      goes.
+
 ## Plan
 
 Each phase ends in something that runs; the next starts from it.
@@ -164,3 +170,18 @@ Each phase ends in something that runs; the next starts from it.
 - [ ] `0001` on a box: Firefox up under `cage`, Kodi back with its remote, no stray keys.
 - [ ] The NetworkManager addon: Wi-Fi, and the hotspot a phone completes a portal through.
 - [ ] The Firefox wrapper: ends itself once NetworkManager reports full connectivity.
+
+## Appendix: Debian's Kodi and VA-API
+
+Measured 2026-12-05 on the 3518D, vendor kernel, `kodi` 2:21.2+dfsg-4 on GBM, a forced HDMI output:
+
+- Kodi opens libva on the display's device. `rockchip-drm` has no render node, so Kodi falls back to
+  its primary node, `card0`, and libva asks for a driver named `rockchip`, which `tvb-va-driver`
+  does not link.
+- With that link added, libva still fails (`vaGetDriverNames() failed with operation failed`): a
+  primary node needs DRM authentication, and Kodi holds `card0` as master. `vainfo` on `card0` fails
+  the same way while Kodi runs, and succeeds once it exits.
+- `tvb-va-driver` never uses libva's DRM handle. `patches/libva` `0001` goes on where libva cannot
+  authenticate, and `tvb-va-driver` is linked under the display drivers' names. With both, Kodi's
+  codec reads `ff-h264-vaapi`, its EGL interop test passes, and `rkvdec` takes 432 interrupts in a
+  30 s run; three `VAAPI::FFGetBuffer - no surface available` warnings, no picture seen.

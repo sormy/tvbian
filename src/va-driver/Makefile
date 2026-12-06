@@ -24,8 +24,10 @@ CFLAGS ?= -O2
 CFLAGS += -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Werror
 PKG_CONFIG ?= pkg-config
 
-# libva names a driver after the DRM driver of the node a client opens: the GPUs it may open
+# libva names a driver after the DRM driver of the node a client opens: the GPUs it may open, and
+# the displays, a client on GBM opening the display's primary node where it has no render node
 GPU_DRIVERS = lima panfrost panthor etnaviv v3d msm
+DISPLAY_DRIVERS = rockchip sun4i-drm meson
 FRONT_END = driver picture surface pixels encode vpp bitstream settings h264 hevc vp8 vp9 mpeg2 \
 	jpeg mpeg4 vc1
 REQUEST = backend_request request_h264 request_hevc request_vp8 request_vp9 vp9_header \
@@ -97,7 +99,7 @@ $(OUT)/70-tvb-va-driver.rules:
 # Chromium does; the system heap for the video group: a surface's memory, exported to the compositor
 install: all $(OUT)/70-tvb-va-driver.rules $(OUT)/environment.sh
 	install -Dm644 $(OUT)/tvb_drv_video.so $(DESTDIR)$(DRIDIR)/tvb_drv_video.so
-	for gpu in $(GPU_DRIVERS); do ln -sf tvb_drv_video.so $(DESTDIR)$(DRIDIR)/$${gpu}_drv_video.so; done
+	for gpu in $(GPU_DRIVERS) $(DISPLAY_DRIVERS); do ln -sf tvb_drv_video.so $(DESTDIR)$(DRIDIR)/$${gpu}_drv_video.so; done
 	install -Dm755 $(OUT)/va_probe $(DESTDIR)$(LIBEXECDIR)/va_probe
 	install -Dm644 $(OUT)/70-tvb-va-driver.rules $(DESTDIR)$(UDEVDIR)/70-tvb-va-driver.rules
 	install -Dm755 clients/environment-generator $(DESTDIR)$(GENERATOR)
