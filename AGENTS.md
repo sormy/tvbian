@@ -460,6 +460,10 @@ guess, a test or another board's tree.
 - **A question blocks only its own item.** Work waiting on a person's answer is set aside, the ask
   on its todo page; the rest of the work goes on. A loop ends when no item can move, not at the
   first ask.
+- **A fix starts from its bug reproduced, and is confirmed by the same reproduction**: the bug shown
+  without the fix, then gone with it, by the same steps. Never a blind fix: one whose bug cannot be
+  made to happen is not staged. The hardware reproduces it, unattended; a person in the loop is the
+  last resort.
 - **Bring-up and fixes run unattended.** Exhaust the box's readback, the repo and `backup/` before
   asking a person to look, listen or plug in. Make the ask one step, and add the test it shows is
   missing. When the ask is timed, a person watching or acting soon after the agent starts something
