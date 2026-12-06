@@ -46,6 +46,8 @@ static int vp9_build_packet(void *state, const struct picture *pic, struct annex
         if ((ret = annexb_append_raw(out, pic->slices[i].data, pic->slices[i].size)))
             return ret;
     info->hidden = !pp->pic_fields.bits.show_frame;
+    /* a frame sized from its references gives no size of its own */
+    info->headerless = pp->pic_fields.bits.frame_type && !pp->pic_fields.bits.intra_only;
     return 0;
 }
 

@@ -765,7 +765,8 @@ static int mpp_decode(struct driver *drv, struct context *ctx, const struct anne
     for (int tries = 0; ret >= 0 && d->mpi->decode_put_packet(d->ctx, packet) != MPP_OK; tries++)
         ret = tries < MAX_PUT_TRIES ? take_frame(drv, d, ctx->target, &got) : -ETIMEDOUT;
     mpp_packet_deinit(&packet);
-    if (ret >= 0 && d->into_surfaces)
+    /* MPP lays a stream out from its headers: a packet without one brings no layout to wait for */
+    if (ret >= 0 && d->into_surfaces && (d->layout.size || !ctx->packet.headerless))
         ret = release_when_laid_out(drv, d, target, ctx->target, &got);
     /* what is out already; a picture MPP still holds is sync's to wait for */
     set_wait(d, 0);

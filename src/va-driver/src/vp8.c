@@ -20,6 +20,7 @@ static int vp8_build_packet(void *state, const struct picture *pic, struct annex
     /* VA's first partition size leaves out the header bits the client already read */
     uint32_t first_part_size = sp->partition_size[0] + (sp->macroblock_offset + 7) / 8;
     bool key_frame = !pp->pic_fields.bits.key_frame;
+    info->headerless = !key_frame;
     /* VA has no show_frame: a hidden frame is output too, bound to a surface nobody shows */
     uint32_t tag = pp->pic_fields.bits.key_frame | pp->pic_fields.bits.version << VERSION_SHIFT |
                    1u << SHOW_FRAME_BIT | first_part_size << FIRST_PART_SIZE_SHIFT;

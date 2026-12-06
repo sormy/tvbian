@@ -142,10 +142,13 @@ static int mpeg2_build_packet(void *state, const struct picture *pic, struct ann
     if (!pp || !pic->num_slices)
         return -EINVAL;
     info->predicted = pp->picture_coding_type != PICTURE_I;
+    info->headerless = true;
     if (pp->picture_coding_extension.bits.is_first_field) {
         write_sequence(&bw, pp);
-    if (pp->picture_coding_type == PICTURE_I || bw.bits != st->sent_sequence.bits ||
-            memcmp(bw.data, st->sent_sequence.data, bw_bytes(&bw))) {
+        info->headerless = pp->picture_coding_type != PICTURE_I &&
+                           bw.bits == st->sent_sequence.bits &&
+                           !memcmp(bw.data, st->sent_sequence.data, bw_bytes(&bw));
+        if (!info->headerless) {
             if ((ret = annexb_append_raw(out, bw.data, bw_bytes(&bw))))
                 return ret;
             st->sent_sequence = bw;

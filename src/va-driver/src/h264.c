@@ -246,7 +246,8 @@ static int h264_build_packet(void *state, const struct picture *pic, struct anne
 
     bool idr = first.nal_unit_type == NAL_IDR_SLICE;
     write_sps(&sps, pp);
-    if (idr || !same_rbsp(&sps, &st->sent_sps)) {
+    info->headerless = !idr && same_rbsp(&sps, &st->sent_sps);
+    if (!info->headerless) {
         if ((ret = annexb_append_rbsp(out, &(uint8_t){ NAL_REF_IDC_HIGHEST | NAL_SPS }, 1, &sps)))
             return ret;
         st->sent_sps = sps;

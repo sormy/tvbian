@@ -718,3 +718,20 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
   command line still names the run's directory. R69-1, a run interrupted at 60 s: no directory, no
   process left. The committed runner, interrupted twice, left nothing at once either: the window is
   the case running when the run ends.
+
+## 2026-12-06 — MPP's layout wait at a headerless packet
+
+- The MPP backend waited up to 200 ms after each packet for MPP's layout, so a stream MPP cannot
+  parse waited at every packet. A wait once a context, tried on 2026-12-05, broke recovery. MPP lays
+  a stream out from its sequence header alone: a packet now says whether it carries one
+  (`packet_info.headerless`), and a headerless packet, no layout known yet, is not waited for. H.264
+  and HEVC set it where the front end leaves its SPS out, MPEG-2 and MPEG-4 where they leave the
+  sequence header or VOL out, VP8 at any frame but a key frame, VP9 at an inter frame. VC-1 keeps
+  the wait: its headers hang on field pairs and its profile's container.
+- The 3518D, the suite's header damage, five seeds, before and after: H.264's worst 7.5 s to 1.5 s,
+  HEVC's 4.2 s to 2.5 s; 1.5 s is a clean run's floor there. Software decodes none of these streams
+  either: the damage breaks the first packet's NAL length. VP9, VP8 and MPEG-4, three seeds of
+  first-packet damage: within 0.1 s of a clean decode.
+- The suite on the 3518D, Debian's FFmpeg 7.1.5: 106 pass, FAIL `hevc-recover` and `vp9-recover`, no
+  picture out. Debian's `hwdownload` ends the decode at the first picture marked damaged. Our FFmpeg
+  7.1.6 with `0073`, the four codecs marked too: 108 pass, the three recoveries 20 of 20 identical.

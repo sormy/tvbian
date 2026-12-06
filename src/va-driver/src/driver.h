@@ -63,6 +63,8 @@ struct packet_info {
     bool hidden;
     /* predicted from earlier pictures: an engine that lost its references cannot decode it */
     bool predicted;
+    /* carries no sequence header: an engine learns no picture size from it */
+    bool headerless;
 };
 
 /* A codec's VA parameter buffers turned back into the bitstream an engine takes. */

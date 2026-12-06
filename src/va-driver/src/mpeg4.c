@@ -287,8 +287,9 @@ static int mpeg4_build_packet(void *state, const struct picture *pic, struct ann
     if (pp->vol_fields.bits.sprite_enable || pp->vop_fields.bits.vop_coding_type == VOP_S)
         return -ENOTSUP;
     write_vol(&bw, pp, pic->iq_matrix);
-    if (pp->vop_fields.bits.vop_coding_type == 0 || bw.bits != st->sent_vol.bits ||
-        memcmp(bw.data, st->sent_vol.data, bw_bytes(&bw))) {
+    info->headerless = pp->vop_fields.bits.vop_coding_type != 0 && bw.bits == st->sent_vol.bits &&
+                       !memcmp(bw.data, st->sent_vol.data, bw_bytes(&bw));
+    if (!info->headerless) {
         if ((ret = annexb_append_raw(out, bw.data, bw_bytes(&bw))))
             return ret;
         st->sent_vol = bw;

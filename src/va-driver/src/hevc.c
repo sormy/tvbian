@@ -445,8 +445,10 @@ static int hevc_build_packet(void *state, const struct picture *pic, struct anne
             if ((ret = append_parameter_set(out, NAL_VPS, &bw, &st->sent_vps, irap)))
                 return ret;
             write_sps(&bw, pp, pic->iq_matrix);
+            size_t before_sps = out->size;
             if ((ret = append_parameter_set(out, NAL_SPS, &bw, &st->sent_sps, irap)))
                 return ret;
+            info->headerless = out->size == before_sps;
             write_pps(&bw, sh.pps_id, pp);
             if ((ret = append_parameter_set(out, NAL_PPS, &bw, &st->sent_pps,
                                             irap || st->sent_pps_id != (int)sh.pps_id)))

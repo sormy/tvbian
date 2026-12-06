@@ -6,14 +6,18 @@ settings.
 
 ## Open
 
+- [ ] **Debian's FFmpeg past a picture marked damaged**: 7.1.5's `hwdownload` takes
+      `VA_STATUS_ERROR_DECODING_ERROR` at `vaSyncSurface` as fatal and ends the decode, so HEVC or
+      VP9 whose first packet is damaged gives no picture on `rk35xx` with MPP; ours reads it marked,
+      `patches/ffmpeg` `0073`.
 - [ ] **GStreamer's VP9 on `rk35xx` next2 as fast as FFmpeg's**: on the M2 Plus, `vavp9dec` decodes
       at 36.2 fps and 15.5 ms of CPU a frame, FFmpeg through the same driver at 81.6 fps and 4.7 ms.
 - [ ] **A test suite a person can maintain**: `tests/vaapi_test.py` is 1823 lines and 64 functions
       in one file: clips, each client's cases, the Cedrus mapping and the speed runs together. One
       module a concern, shared steps once, each case short enough to read whole.
-- [ ] **A stream MPP cannot parse costs no wait a packet**: on `rk35xx` each packet whose picture
-      has no layout yet waits 200 ms for one, 7.1 s for 30 header-damaged H.264 pictures, while a
-      stream that recovers needs that wait at its first good key frame.
+- [ ] **A VC-1 stream MPP cannot parse costs no wait a packet**: on `rk35xx` each VC-1 packet whose
+      picture has no layout yet waits 200 ms for one; every other codec waits only at a packet
+      carrying a sequence header.
 - [ ] **A desktop suite in the regression, off by default**: composited punch-hole video rendering,
       and Chromium playing 4K60 through `tvb-va-driver`.
 - [ ] **Survey, one box a family**: what Debian's GStreamer and FFmpeg 7.1 already decode; whether
