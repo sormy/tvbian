@@ -86,5 +86,6 @@ differently. They ship as the `ffmpeg` shadow, Debian's packages at a version ab
 | `0069`              | `v4l2request` HEVC: the SPS's reference picture sets, where the decoder takes them           | ours      |
 | `0070`              | mem2mem decoders stop once the driver ends the session, not stream on a dead one             | ours      |
 | `0071`              | `v4l2request`: a picture no OUTPUT buffer was free for is refused, not crashed on            | ours      |
+| `0072`              | mem2mem decoders drain on past a resolution change, never answering EAGAIN to a flush        | ours      |
 | `0073`              | a VA surface decoded with errors mapped and read, its frame flagged corrupt                  | ours      |
 | `9999`              | the series' code on 7.1's internals: refstruct, hwaccel and filter types, decoder fields     | ours      |

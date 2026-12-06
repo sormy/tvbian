@@ -99,5 +99,6 @@ ffmpeg/0068-avfilter-deinterlace_v4l2m2m-a-frame-a-frame-by-a-rate-option.patch
 ffmpeg/0069-avcodec-v4l2_request_hevc-send-the-SPS-s-reference-picture-sets.patch
 ffmpeg/0070-avcodec-v4l2_m2m_dec-stop-once-the-driver-ends-the-session.patch
 ffmpeg/0071-avcodec-v4l2request-a-picture-without-an-OUTPUT-buffer-is-refused.patch
+ffmpeg/0072-avcodec-v4l2_m2m_dec-a-drain-goes-on-past-a-resolution-change.patch
 ffmpeg/0073-avutil-hwcontext_vaapi-map-a-surface-decoded-with-errors-marked-corrupt.patch
 ffmpeg/9999-avcodec-avfilter-build-the-V4L2-and-MPP-codecs-on-FFmpeg-7.1.patch
