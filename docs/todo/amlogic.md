@@ -2,6 +2,9 @@
 
 What spans the family's boards.
 
+- [ ] **The Mali's fragment jobs at full speed after a kexec**: on the M20 they take 4.9 ms against
+      1.17 ms after a boot through U-Boot, either kernel, the GPU at 744 MHz both ways; something
+      U-Boot sets for the GPU the kernel does not.
 - [ ] **A hardware cursor plane**: the second graphics layer, OSD2, as a cursor plane, if the S905L3
       has one usable; mainline `meson` drives OSD1 only.
 - [ ] **Keep an Amlogic board's Ethernet address, as `LAN_MAC` is kept on Rockchip.** It is the

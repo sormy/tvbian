@@ -1705,8 +1705,10 @@ def hdmi_jack_follows(card: str) -> str:
 
 
 def hdmi_connected() -> bool:
+    """A screen with its EDID: 6.18 still reads connected after a synthetic one is gone."""
     return any(
-        read(f"{c}/status") == "connected" for c in glob.glob("/sys/class/drm/card*-HDMI-A-*")
+        read(f"{c}/status") == "connected" and Path(f"{c}/edid").read_bytes()
+        for c in glob.glob("/sys/class/drm/card*-HDMI-A-*")
     )
 
 

@@ -13,7 +13,6 @@ The board's open items.
       `h264i422:sparse` once, not on its rerun.
 - [ ] **A clean HEVC decode is bit-exact after any damaged run on 6.18**: once, late in a full
       `video.py --suite corrupt`, clean HEVC failed 4 of 5 and MPEG-4 once; not reproduced since.
-- [ ] **glmark2 on 6.18** as on 7.3.
 - [ ] **Sluggish.** Idle, zram and CMA sat unused for 8 h 26 min, 2026-10-20, which says nothing
       about load. Play 4K and watch `vmstat 1` and `CmaFree` together.
 

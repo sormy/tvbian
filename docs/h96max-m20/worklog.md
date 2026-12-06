@@ -1981,3 +1981,16 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   synthetic screen hot-plugged at 37 s, then NV12 at 3840x2160 on the overlay alone, the primary
   plane untouched: the primary holds no buffer (`fb=0`) and the commit takes. Not this cause; not
   reproduced this way.
+
+## 2026-12-06 — glmark2 on 6.18: a stale screen, then kexec's slow GPU
+
+- `box.py --suite gpu` on 6.18.66: `glmark2.score failed`. glmark2 by hand scored 290. Under
+  `box.py`'s `screen()`, 6 runs: 3 failed, alternately, `Failed to find a suitable connector`.
+- The sysfs status still read `connected` after the synthetic screen left, while a probe found
+  nothing: `screen()` took that for a real screen and skipped the synthetic one. It now asks for an
+  EDID as well; the same 6 runs: 6 pass.
+- The suite then gave 103 on 6.18.66 by kexec against 294 on 7.3.7 booted. The GPU clock is not it:
+  devfreq at 744 MHz under load, and `HHI_MALI_CLK_CNTL` and the GP0 PLL read alike on both. The
+  scheduler's tracepoints over 3 s: GP jobs 0.7 ms on both; PP jobs 4.9 ms against 1.17 ms.
+- 7.3.7 by kexec: PP jobs 4.88 ms, as slow. 6.18.66 through U-Boot (`boot_once.py`): PP jobs 1.17
+  ms, glmark2 319. After a kexec the Mali's fragment jobs run four times slower, either kernel.

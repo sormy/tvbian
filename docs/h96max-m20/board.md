@@ -70,6 +70,7 @@ Kernel 6.18.44, image of 2026-09-17. `fio --direct=1`, `iperf3` to a wired host.
 | HDMI                               | 2256x1504 @ 60.00 Hz, the panel's native mode ✅         |
 | GPU, `kmscube`                     | 60.0 fps vsync-locked, Mali-450 at 744 MHz ✅            |
 | GPU, `glmark2-es2-drm`             | **64** at 2256x1504 on screen, no artifacts ✅           |
+| GPU, `glmark2` off-screen 1080p    | 319 on 6.18.66, 294 on 7.3.7, booted through U-Boot ✅   |
 
 The eMMC write figures were taken in the last 128 MiB, outside the factory partitions, and the
 region was saved and restored byte-identical afterwards.
