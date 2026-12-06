@@ -1138,3 +1138,12 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   run, 204–210 after. `box.py --suite throughput`:
   `wifi.sdio-fault 2 stops unanswered, phase restored True`, then 201 up and 209 down.
 - 7.3.8 floated in meanwhile; both sides of the comparison were built from it.
+
+## 2026-12-06 — the Tanix's bus modes on the new `sunxi-mmc`
+
+- The Tanix TX1 is not here; the H313, the same SoC and host nodes, ran its modes: a tree with the
+  eMMC at DDR52 (HS200 dropped, 50 MHz) and the Wi-Fi at 50 MHz high speed (UHS dropped), entered by
+  kexec `--tree` on 6.18.66 without LibreELEC's series and `0107`, then with them.
+- Both: eMMC `DRV_DL` `0x00030000`, `NTSR` `0x00000000`; Wi-Fi `DRV_DL` `0x00010000`, `NTSR`
+  `0x81710000`; DDR52 and high speed taken, no MMC error. `0107`'s table leaves the phases to 50 MHz
+  as they were.
