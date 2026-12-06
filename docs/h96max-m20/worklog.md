@@ -1994,3 +1994,10 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   scheduler's tracepoints over 3 s: GP jobs 0.7 ms on both; PP jobs 4.9 ms against 1.17 ms.
 - 7.3.7 by kexec: PP jobs 4.88 ms, as slow. 6.18.66 through U-Boot (`boot_once.py`): PP jobs 1.17
   ms, glmark2 319. After a kexec the Mali's fragment jobs run four times slower, either kernel.
+
+## 2026-12-06 — 4K decode on 7.3 and 6.18, cold and by kexec
+
+- `ffmpeg9`'s `v4l2m2m`, the suite's 4K clips looped to 180 frames, two runs each: 7.3.7 through
+  U-Boot VP9 61–62 fps, HEVC 51–52; 7.3.7 by kexec 59–60 and 52; 6.18.66 by kexec 58–60 and 54–56.
+  Kexec does not slow the decoder, as it does the GPU.
+- The todo's 7.3 VP9 4K at 15.6 fps against 6.18's 46 is gone; HEVC 4K on 7.3 is about 6% behind.

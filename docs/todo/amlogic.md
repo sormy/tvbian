@@ -25,9 +25,8 @@ What spans the family's boards.
 - [ ] **The factory microcode our decoder does not drive**: the M20's `video_ucode.bin` also holds
       `gxl_h263` (an H.263 decoder), `gxl_xvid_multi`, `gxl_mjpeg_multi` and the AVS builds. Whether
       the multi-instance MPEG-4 decodes interlaced and quarter-pel MPEG-4 closer to software.
-- [ ] **7.3 decodes 4K slower than 6.18 outside the decoder**: `ffmpeg9`'s `v4l2m2m` on the M20 gets
-      VP9 4K 15.6 fps without `0038`'s compressed references (6.18: 46) at the same 19 ms a picture
-      in the decoder, and HEVC 4K 47 with them (6.18: 53).
+- [ ] **7.3 decodes HEVC 4K as fast as 6.18**: `ffmpeg9`'s `v4l2m2m` on the M20 gets 51–52 fps on
+      7.3.7 against 54–56 on 6.18.66; VP9 4K is alike, 59–62 and 58–60.
 - [ ] **The S905L3 decodes HEVC 4K60 for a CPU reader**: 62 fps when the reader skips the CAPTURE
       cache syncs (`V4L2_BUF_FLAG_NO_CACHE_INVALIDATE`, `_CLEAN`), 53 with them (`ffmpeg9`'s
       `v4l2m2m`): the 12 MB invalidate runs in the interrupt thread while the decoder waits. Moved
