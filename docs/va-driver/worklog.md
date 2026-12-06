@@ -735,3 +735,11 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
 - The suite on the 3518D, Debian's FFmpeg 7.1.5: 106 pass, FAIL `hevc-recover` and `vp9-recover`, no
   picture out. Debian's `hwdownload` ends the decode at the first picture marked damaged. Our FFmpeg
   7.1.6 with `0073`, the four codecs marked too: 108 pass, the three recoveries 20 of 20 identical.
+
+## 2026-12-06 — the suite in modules
+
+- `tests/vaapi_test.py`, 1842 lines, split a module a concern by a script that moves each
+  definition's text: 147 definitions before and after, each unchanged as parsed. The host's run: 244
+  lines, each key and verdict as the build before; the M2 Plus's run each key and verdict as its
+  last. `rebuild_case` and `gstreamer_decode_case`, 72 and 57 lines, are now a verdict over shorter
+  steps: the host's run again as before, 38 rebuilds passing.

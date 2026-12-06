@@ -1,0 +1,393 @@
+"""Decoding each clip through VA against the CPU: whole, damaged, scaled."""
+
+from __future__ import annotations
+
+import contextlib
+import math
+import re
+from collections.abc import Callable, Iterator
+from pathlib import Path
+
+from common import CLIP_RATE, Line, REFUSED, Setup, TIMED_OUT, last_line, run
+from clips import CLIPS, Clip, RECOVERY_GOP
+
+LOSSY_FLOOR_DB = 50.0
+# per engine, the interrupts that prove the hardware decoded
+ENGINE_IRQS = r"cedrus|vdpu|rkvdec|vdec|esparser|jpegd|video-codec"
+TEN_BIT_SURFACES = ["p010le", "nv12"]
+# 10-bit clips a client that shows 8-bit alone turns to NV12 by video processing, as mpv does
+VPP_CLIPS = ["hevc-main10", "vp9-p2"]
+VPP_TO_NV12 = "scale_vaapi=format=nv12,hwdownload,format=nv12,"
+# clips whose last pictures a family's engine holds until more stream comes: FFmpeg's command line
+# syncs each before sending the next, and the driver refuses what the drain cost its references.
+# What comes out must be right.
+HELD: dict[str, set[str]] = {
+    "meson-gxl": {
+        "mpeg2",
+        "mpeg2-odd",
+        "mpeg2-interlaced",
+        "mpeg4-sp",
+        "mpeg4-odd",
+        "mpeg4-packets",
+    }
+    | {"mpeg4-asp", "mpeg4-matrix", "mpeg4-interlaced", "vc1-ap", "vc1-ap-slices"}
+    | {"vc1-ap-interlaced"},
+}
+DAMAGE = {
+    "header": r"noise=amount=if(eq(n\,0)\,{r}+20\,0)",
+    "sparse": "noise=amount={r}+5000",
+    "dense": "noise=amount={r}+50",
+    "lost": r"noise=drop=eq(n\,1+mod({r}\,2))",
+}
+DAMAGE_REPEATS = 5
+DAMAGE_TIMEOUT = 20
+# a status line's "timeout 0" or "timeout=0" is a flag reading none: Rockchip's vendor decoder
+# prints it as it resets after a bad picture, its recovery
+KERNEL_FAULTS = re.compile(
+    r"fault|timed out|time out|timeout(?![ =]0\b)|oops|BUG|WARNING|Call trace", re.I
+)
+# FFmpeg's word that the VA hwaccel refused a stream or a picture
+HWACCEL_REFUSED = re.compile(r"Failed to (end picture decode|create decode context)|hwaccel init")
+
+
+# decode
+
+
+def irq_count() -> int:
+    with contextlib.suppress(OSError):
+        lines = Path("/proc/interrupts").read_text().splitlines()
+        return sum(
+            sum(int(n) for n in line.split()[1:] if n.isdigit())
+            for line in lines
+            if re.search(ENGINE_IRQS, line)
+        )
+    return 0
+
+
+def decode_args(setup: Setup) -> list[str]:
+    return ["-hwaccel", "vaapi", "-hwaccel_output_format", "vaapi", "-hwaccel_device", setup.device]
+
+
+def framemd5(cmd: list[str], env: dict[str, str]) -> tuple[list[str], str]:
+    rc, out = run(cmd + ["-f", "framemd5", "-"], env=env)
+    return re.findall(r"(?:\d+,\s*){5}([0-9a-f]{32})$", out, re.M), out
+
+
+def refusal_case(setup: Setup, key: str, path: Path) -> Iterator[Line]:
+    """A clip the engine cannot decode: the driver refuses it, and no picture comes out of it.
+
+    Judged by the pictures out, not the engine's interrupts: other work on a shared box moves those.
+    """
+    frames, log = framemd5(
+        ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error"]
+        + decode_args(setup)
+        + ["-i", str(path)],
+        setup.env(),
+    )
+    refused = HWACCEL_REFUSED.search(log)
+    yield key, (
+        "pass: refused"
+        if refused and not frames
+        else f"failed: {len(frames)} pictures out, {'refused' if refused else 'not refused'}"
+    )
+
+
+def psnr_y(setup: Setup, decoded: list[str], chain: str, clip: Path, sample: str) -> float | None:
+    return psnr_and_log(setup, decoded, chain, clip, sample)[0]
+
+
+def psnr_and_log(
+    setup: Setup, decoded: list[str], chain: str, clip: Path, sample: str
+) -> tuple[float | None, str]:
+    """Luma PSNR of the decoded input, through the chain, against the clip's software decode."""
+    # one timebase for both, as psnr pairs pictures by time and the inputs' timebases differ
+    pace = "settb=AVTB,setpts=N"
+    graph = f"[0:v]{chain}format={sample},{pace}[a];[1:v]format={sample},{pace}[b];[a][b]psnr"
+    rc, log = run(
+        ["ffmpeg", "-nostdin", "-hide_banner"]
+        + decoded
+        + ["-i", str(clip), "-filter_complex", graph, "-f", "null", "-"],
+        env=setup.env(),
+    )
+    found = re.search(r"PSNR y:(inf|[\d.]+)", log)
+    if not found:
+        return None, log
+    return float("inf") if found.group(1) == "inf" else float(found.group(1)), log
+
+
+def decode_case(setup: Setup, name: str, clip: Clip, offers: set[str]) -> Iterator[Line]:
+    path = setup.clips / f"{name}.{clip.container}"
+    key = f"decode.{name}"
+    if f"{clip.profile}/VLD" not in offers:
+        yield key, "unoffered"
+        return
+    if not path.exists():
+        yield key, "no clip"
+        return
+    if name in REFUSED.get(setup.family, set()):
+        refusal = list(refusal_case(setup, key, path))
+        if refusal[0][1] == "pass: refused":
+            yield from refusal
+            return
+    if name in HELD.get(setup.family, set()):
+        yield from held_case(setup, key, path)
+        return
+    sample = sample_format(clip)
+    software = software_frames(setup, path, sample)
+    irqs = irq_count()
+    hardware, log, download = hardware_frames(setup, path, clip)
+    engine_ran = not setup.on_box or irq_count() > irqs
+    decoded = decode_args(setup) + ["-i", str(path)]
+    yield key, judged(
+        hardware,
+        software,
+        engine_ran,
+        log,
+        lambda: psnr_y(setup, decoded, f"{download},", path, sample),
+    )
+
+
+def hardware_frames(setup: Setup, path: Path, clip: Clip) -> tuple[list[str], str, str]:
+    """The pictures decoded through VA and downloaded, FFmpeg's log, and the download filter."""
+    sample = sample_format(clip)
+    hardware: list[str] = []
+    log = download = ""
+    # a 10-bit config's surfaces are P010, or NV12 for a client that asks it
+    for surface_format in TEN_BIT_SURFACES if clip.ten_bit else ["nv12"]:
+        download = f"hwdownload,format={surface_format}"
+        hardware, log = framemd5(
+            ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error"]
+            + decode_args(setup)
+            + ["-i", str(path), "-vf", f"{download},format={sample}", "-noautoscale"],
+            setup.env(),
+        )
+        if hardware:
+            break
+    return hardware, log, download
+
+
+def kernel_log() -> list[str]:
+    """The kernel's log lines, or none where it cannot be read."""
+    rc, out = run(["dmesg"])
+    return out.splitlines() if rc == 0 else []
+
+
+def damage_case(setup: Setup, name: str, clip: Clip, offers: set[str]) -> Iterator[Line]:
+    yield f"damage.{name}", damage_verdict(setup, name, clip, offers)
+
+
+def damage_verdict(setup: Setup, name: str, clip: Clip, offers: set[str]) -> str:
+    """The clip damaged every DAMAGE way, each decoded through VA: none takes past DAMAGE_TIMEOUT or
+    crashes, the kernel logs no fault, and the clean clip then decodes to the same pictures as before.
+    """
+    path = setup.clips / f"{name}.{clip.container}"
+    if f"{clip.profile}/VLD" not in offers or name in REFUSED.get(setup.family, set()):
+        return "unoffered"
+    if not path.exists():
+        return "no clip"
+    clean, log, _ = hardware_frames(setup, path, clip)
+    if not clean:
+        return f"not run: the clean clip decodes no picture: {last_line(log)}"
+    kernel_before = len(kernel_log())
+    statuses = damaged_decodes(setup, path, name)
+    if isinstance(statuses, str):
+        return statuses
+    slow = [damage for damage, rc in statuses.items() if rc == TIMED_OUT]
+    crashed = [damage for damage, rc in statuses.items() if rc < 0 and rc != TIMED_OUT]
+    faults = [line for line in kernel_log()[kernel_before:] if KERNEL_FAULTS.search(line)]
+    after, _, _ = hardware_frames(setup, path, clip)
+    problems = [f"over {DAMAGE_TIMEOUT} s on {', '.join(slow)}"] if slow else []
+    problems += [f"crashed on {', '.join(crashed)}"] if crashed else []
+    problems += [f"kernel: {faults[0][:100]}"] if faults else []
+    problems += [] if after == clean else ["the clean clip decodes otherwise after"]
+    decodes = len(statuses)
+    return (
+        f"failed: {', '.join(problems)}, of {decodes}"
+        if problems
+        else f"pass: {decodes} decodes, none slow or crashed, the kernel quiet, the clip unchanged"
+    )
+
+
+def damaged_decodes(setup: Setup, path: Path, name: str) -> dict[str, int] | str:
+    """Each damage's decode through VA, by "damage repeat", its exit status; or why the clip could
+    not be damaged."""
+    statuses: dict[str, int] = {}
+    for damage, bsf in DAMAGE.items():
+        for r in range(DAMAGE_REPEATS):
+            damaged = setup.work / f"damaged-{name}-{damage}-{r}.mkv"
+            rc, log = run(
+                ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(path), "-c", "copy"]
+                + ["-bsf:v", bsf.format(r=r), str(damaged)]
+            )
+            if rc != 0:
+                return f"failed: could not damage it {damage}: {last_line(log)}"
+            statuses[f"{damage} {r}"], _ = run(
+                ["ffmpeg", "-nostdin", "-v", "error"]
+                + decode_args(setup)
+                + ["-i", str(damaged), "-f", "null", "-"],
+                env=setup.env(),
+                timeout=DAMAGE_TIMEOUT,
+            )
+            damaged.unlink()
+    return statuses
+
+
+def recovery_case(setup: Setup, name: str, clip: Clip, offers: set[str]) -> Iterator[Line]:
+    """The clip's first packet damaged, decoded through VA: from its second key frame on, every
+    picture as software decodes the same damaged clip."""
+    path = setup.clips / f"{name}.{clip.container}"
+    key = f"damage.{name}"
+    if f"{clip.profile}/VLD" not in offers or name in REFUSED.get(setup.family, set()):
+        yield key, "unoffered"
+        return
+    if not path.exists():
+        yield key, "no clip"
+        return
+    damaged = setup.work / f"damaged-{name}.mkv"
+    rc, log = run(
+        ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(path), "-c", "copy"]
+        + ["-bsf:v", DAMAGE["header"].format(r=0), str(damaged)]
+    )
+    if rc != 0:
+        yield key, f"failed: could not damage it: {last_line(log)}"
+        return
+    # by timestamp, so a picture the engine drops before the key frame shifts none after it; half a
+    # picture early, as Matroska's millisecond timestamps put the key frame just before its time
+    recovered = f"select=gte(t\\,({RECOVERY_GOP}-0.5)/{CLIP_RATE})"
+    passthrough = ["-fps_mode", "passthrough"]
+    hardware, log = framemd5(
+        ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error"]
+        + decode_args(setup)
+        + ["-i", str(damaged), "-vf", f"hwdownload,format=nv12,format=yuv420p,{recovered}"]
+        + passthrough,
+        setup.env(),
+    )
+    software, _ = framemd5(
+        ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error", "-threads", "1", "-i", str(damaged)]
+        + ["-vf", f"format=yuv420p,{recovered}"]
+        + passthrough,
+        setup.env(),
+    )
+    damaged.unlink()
+    expected = clip.frames - RECOVERY_GOP
+    if len(software) != expected:
+        yield key, f"not run: software recovers {len(software)} of {expected} pictures"
+    elif hardware == software:
+        yield key, f"pass: {expected} pictures from the second key frame identical to software"
+    else:
+        same = sum(h == w for h, w in zip(hardware, software))
+        yield key, f"failed: {len(hardware)} of {expected} out, {same} identical: {last_line(log)}"
+
+
+def sample_format(clip: Clip) -> str:
+    return "yuv420p10le" if clip.ten_bit else "yuv420p"
+
+
+def software_frames(setup: Setup, path: Path, sample: str) -> list[str]:
+    # one thread, as the test engine runs: FFmpeg's MPEG-4 decoder predicts interlaced B-VOPs
+    # otherwise when frame-threaded
+    # -noautoscale: each picture at its own size, as a switch clip changes it
+    frames, _ = framemd5(
+        ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error", "-threads", "1"]
+        + ["-i", str(path), "-pix_fmt", sample, "-noautoscale"],
+        setup.env(),
+    )
+    return frames
+
+
+def vpp_case(setup: Setup, offers: set[str]) -> Iterator[Line]:
+    """A 10-bit decode turned to NV12 on its surfaces, against the clip's software decode."""
+    for name in VPP_CLIPS:
+        clip = CLIPS[name]
+        path = setup.clips / f"{name}.{clip.container}"
+        key = f"vpp.{name}"
+        if f"{clip.profile}/VLD" not in offers or "None/VideoProc" not in offers:
+            yield key, "unoffered"
+            continue
+        decoded = decode_args(setup) + ["-i", str(path)]
+        y, log = psnr_and_log(setup, decoded, VPP_TO_NV12, path, "yuv420p")
+        if y is None:
+            yield key, f"failed: {last_line(log)}"
+        else:
+            yield key, f"{'pass' if y >= LOSSY_FLOOR_DB else 'failed'}: Y PSNR {y} dB"
+
+
+def judged(
+    hardware: list[str],
+    software: list[str],
+    engine_ran: bool,
+    log: str,
+    psnr: Callable[[], float | None],
+) -> str:
+    """A decode's verdict: identical to software, or close enough by luma PSNR."""
+    if not hardware:
+        return f"failed: no frames: {last_line(log)}"
+    if len(hardware) != len(software):
+        return f"failed: {len(hardware)} of {len(software)} frames"
+    if not engine_ran:
+        return "failed: decoded, but the engine's interrupts did not move"
+    if hardware == software:
+        return f"pass: {len(hardware)} of {len(software)} identical"
+    y = psnr()
+    verdict = "pass" if y is not None and y >= LOSSY_FLOOR_DB else "failed"
+    return f"{verdict}: {len(hardware)} frames, Y PSNR {y} dB"
+
+
+def luma_by_pts(
+    setup: Setup, decode: list[str], path: Path, chain: str, size: int
+) -> dict[str, bytes]:
+    """Each picture's luma, keyed by its timestamp, as showinfo saw it go out."""
+    raw = setup.work / "luma.raw"
+    raw.unlink(missing_ok=True)
+    rc, log = run(
+        ["ffmpeg", "-nostdin", "-hide_banner", "-v", "info"]
+        + decode
+        + [
+            "-i",
+            str(path),
+            "-vf",
+            f"{chain}format=gray,showinfo",
+            "-f",
+            "rawvideo",
+            "-y",
+            str(raw),
+        ],
+        env=setup.env(),
+    )
+    data = raw.read_bytes() if raw.exists() else b""
+    stamps = re.findall(r"\bn:\s*\d+\s+pts:\s*(-?\d+)", log)
+    return {pts: data[i * size : (i + 1) * size] for i, pts in enumerate(stamps)}
+
+
+def luma_psnr(a: bytes, b: bytes) -> float:
+    squares = sum((x - y) * (x - y) for x, y in zip(a, b))
+    return float("inf") if not squares else 10 * math.log10(255 * 255 * len(a) / squares)
+
+
+def held_case(setup: Setup, key: str, path: Path) -> Iterator[Line]:
+    rc, probe = run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height"]
+        + ["-of", "csv=s=x:p=0", str(path)]
+    )
+    size = re.search(r"(\d+)x(\d+)", probe)
+    if not size:
+        yield key, f"failed: no size from ffprobe: {last_line(probe)}"
+        return
+    width, height = int(size.group(1)), int(size.group(2))
+    software = luma_by_pts(setup, ["-threads", "1"], path, "", width * height)
+    hardware = luma_by_pts(
+        setup, decode_args(setup), path, "hwdownload,format=nv12,", width * height
+    )
+    if not hardware:
+        yield key, "failed: no frames"
+        return
+    unknown = [pts for pts in hardware if pts not in software]
+    if unknown:
+        yield key, f"failed: pictures at {unknown[:4]} that software never shows"
+        return
+    worst = min(luma_psnr(hardware[pts], software[pts]) for pts in hardware)
+    verdict = "pass" if worst >= LOSSY_FLOOR_DB else "failed"
+    yield key, (
+        f"{verdict}: {len(hardware)} of {len(software)} out, the rest refused; "
+        f"worst Y PSNR {worst:.1f} dB"
+    )

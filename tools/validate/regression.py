@@ -82,7 +82,8 @@ RESULTS = ROOT / "build" / "validate" / "regression"
 INVENTORY = "inventory."  # box.py's device-class lines, which parity compares
 # the VA suite, run against the installed driver, and the session's check, with their clips
 VA_SUITE = ROOT / "src" / "va-driver" / "tests"
-VA_FILES = ("vaapi_test.py", "headers.py")
+# the suite's modules; its unit tests stay on the host
+VA_FILES = tuple(sorted(p.name for p in VA_SUITE.glob("*.py") if not p.name.startswith("test_")))
 VA_CLIPS = ROOT / "build" / "validate" / "va-driver" / "clips"
 DRI_DIR = "/usr/lib/aarch64-linux-gnu/dri"
 VA_PROBE = "/usr/libexec/tvb-va-driver/va_probe"

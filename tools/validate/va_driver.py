@@ -26,7 +26,8 @@ TESTS = REPO / "src/va-driver/tests"
 CLIPS = REPO / "build/validate/va-driver/clips"
 DRI_DIR = "/usr/lib/aarch64-linux-gnu/dri"
 PROBE = "/usr/libexec/tvb-va-driver/va_probe"
-SUITE_FILES = ["vaapi_test.py", "headers.py"]
+# the suite's modules; its unit tests stay on the host
+SUITE_FILES = sorted(p.name for p in TESTS.glob("*.py") if not p.name.startswith("test_"))
 SSH = [
     "ssh",
     "-o", "StrictHostKeyChecking=no",

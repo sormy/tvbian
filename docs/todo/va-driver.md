@@ -12,9 +12,9 @@ settings.
       `patches/ffmpeg` `0073`.
 - [ ] **GStreamer's VP9 on `rk35xx` next2 as fast as FFmpeg's**: on the M2 Plus, `vavp9dec` decodes
       at 36.2 fps and 15.5 ms of CPU a frame, FFmpeg through the same driver at 81.6 fps and 4.7 ms.
-- [ ] **A test suite a person can maintain**: `tests/vaapi_test.py` is 1823 lines and 64 functions
-      in one file: clips, each client's cases, the Cedrus mapping and the speed runs together. One
-      module a concern, shared steps once, each case short enough to read whole.
+- [ ] **A test suite a person can maintain**: a module a concern now; still, shared steps once and
+      each case short enough to read whole: `headers.py`'s `mpeg4_vol` runs 58 lines, `rebuild.py`'s
+      `compare_parsed` 55.
 - [ ] **A VC-1 stream MPP cannot parse costs no wait a packet**: on `rk35xx` each VC-1 packet whose
       picture has no layout yet waits 200 ms for one; every other codec waits only at a packet
       carrying a sequence header.

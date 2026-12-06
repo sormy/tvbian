@@ -417,7 +417,7 @@ first.
 ## Clips
 
 Every clip the suite decodes is made by `make clips`, into `build/clips`, and a clip already there
-is kept. Each is one of two kinds, set in `tests/vaapi_test.py`'s `CLIPS`, `SPEED_CLIPS` and
+is kept. Each is one of two kinds, set in `tests/clips.py`'s `CLIPS`, `SPEED_CLIPS` and
 `RECOVERY_CLIPS`:
 
 - **Encoded here**: FFmpeg's `testsrc2` pattern through its encoders (`libx264`, `libx265`,
@@ -431,7 +431,7 @@ is kept. Each is one of two kinds, set in `tests/vaapi_test.py`'s `CLIPS`, `SPEE
 The suite drives Debian's own clients on a box with the driver installed: install
 `vainfo ffmpeg mpv gstreamer1.0-tools gstreamer1.0-plugins-bad` there first. A box running a local
 Mesa build needs that build's `libglx-mesa0` installed beside them. Make the clips on the host, copy
-them with `tests/vaapi_test.py` and `tests/headers.py` to the box, and there, as root:
+them with every `tests/*.py` but the unit tests, `test_*.py`, to the box, and there, as root:
 
 ```sh
 python3 vaapi_test.py box --driver-dir /usr/lib/<multiarch>/dri \
@@ -443,7 +443,21 @@ Exit status 1 on any FAIL.
 ## Tests
 
 `tests/vaapi_test.py` prints `va.<check> value` lines, with `FAIL va.<check>` or
-`UNTESTED va.<check>` after any that failed or could not run.
+`UNTESTED va.<check>` after any that failed or could not run. Its checks live a module a concern:
+
+| Module          | Holds                                                        |
+| --------------- | ------------------------------------------------------------ |
+| `common.py`     | the settings every check shares, the box's setup, `run`      |
+| `clips.py`      | the clips: made with FFmpeg's encoders, or fetched from FATE |
+| `elementary.py` | a clip's elementary stream, FFmpeg's trace of its headers    |
+| `vainfo.py`     | what the driver offers, what its package installs            |
+| `decode.py`     | each clip through VA against the CPU: whole, damaged, scaled |
+| `encode.py`     | encoding through VA, read back against the source            |
+| `clients.py`    | GStreamer, mpv, the surface probe, the speed runs            |
+| `cedrus.py`     | the Cedrus mapping against FFmpeg's own parse                |
+| `rebuild.py`    | the rebuilds, replayed from captures under the sanitizers    |
+| `headers.py`    | the MPEG-4, H.263 and VC-1 headers FFmpeg cannot trace       |
+| `vaapi_test.py` | the command line: which checks run, and the verdicts         |
 
 | Check            | What it compares                                                   |
 | ---------------- | ------------------------------------------------------------------ |
@@ -480,8 +494,8 @@ Exit status 1 on any FAIL.
 - **Rebuilds** are replayed from each clip's captured VA buffers (`VAAPI_CAPTURE`) and compared by
   FFmpeg's `trace_headers`; MPEG-4, H.263 and VC-1, which it cannot trace, by `tests/headers.py`.
   The coded data is compared byte for byte.
-- **Rebuilt otherwise, by design,** and so not compared: `tests/vaapi_test.py`'s `REBUILT_OTHERWISE`
-  and `PARSED_OTHERWISE` give each element and its reason.
+- **Rebuilt otherwise, by design,** and so not compared: `tests/rebuild.py`'s `REBUILT_OTHERWISE`
+  and `tests/elementary.py`'s `PARSED_OTHERWISE` give each element and its reason.
 
 ## Results
 
