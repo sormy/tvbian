@@ -13,8 +13,6 @@ Highest first: a tier, then its items in order of reach.
 - [ ] **HEVC 1080p60 in WebKit on `rk35xx-next2` now and then decodes nothing**: one Falkon file run
       of several, the others at full rate; GStreamer's `vah265dec` into DMA-BUF alone, 30 runs of 30
       whole.
-- [ ] **VP9 dense damage on `rk35xx-next2` within 3 s of the clean clip**: on the M2 Plus,
-      `vp9-p2`'s fifth dense seed takes longer, the damage test's one failure there.
 - [ ] **A lost picture out without a second's wait**: with MPP, a picture lost when nothing later
       has come out yet waits the sync's full second before it is given up black.
 - [ ] **A VC-1 stream MPP cannot parse costs no wait a packet**: on `rk35xx` each VC-1 packet whose

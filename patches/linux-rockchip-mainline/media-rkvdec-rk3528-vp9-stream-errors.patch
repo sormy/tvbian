@@ -1,0 +1,81 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sun, 6 Dec 2026 13:45:00 -0500
+Subject: [PATCH] media: rkvdec: rk3528: VP9 stream errors raised at once
+
+A damaged VP9 picture ran the RK3528's decoder to its timeout, which
+grows with the picture's size: 130 to 245 ms a picture against 1 to
+3 ms for a clean one. Rockchip's MPP fills a damaged header and
+colocated MVs on VDPU382 and sets the timeout to 0x3ffff cycles
+whatever the picture's size, as it does for H.265. Do the same on the
+RK3528, the watchdog kept on the picture's own budget.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ .../rockchip/rkvdec/rkvdec-vdpu381-vp9.c      | 22 ++++++++++++++-----
+ 1 file changed, 17 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-vp9.c b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-vp9.c
+index bb21af2..b659638 100644
+--- a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-vp9.c
++++ b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-vp9.c
+@@ -99,6 +99,9 @@ struct rkvdec_vp9_frame_info {
+ 	struct v4l2_vp9_loop_filter lf;
+ };
+ 
++/* MPP's limit on VDPU382, whatever the picture's size */
++#define VDPU382_VP9_TIMEOUT	0x3ffff
++
+ struct rkvdec_vp9_ctx {
+ 	struct rkvdec_aux_buf priv_tbl;
+ 	struct rkvdec_aux_buf count_tbl;
+@@ -109,6 +112,8 @@ struct rkvdec_vp9_ctx {
+ 	struct rkvdec_vp9_frame_info cur;
+ 	struct rkvdec_vp9_frame_info last;
+ 	struct rkvdec_vdpu381_regs_vp9 regs;
++	/* the picture's budget, the watchdog's measure where the hardware's limit is MPP's */
++	u32 watchdog_threshold;
+ };
+ 
+ static void init_intra_only_probs(struct rkvdec_ctx *ctx,
+@@ -488,6 +493,10 @@ static void config_registers(struct rkvdec_ctx *ctx,
+ 	regs->common.reg012_secondary_en.colmv_compress_en = 1;
+ 	regs->common.reg011_important_en.dec_clkgate_e = 1;
+ 	regs->common.reg011_important_en.dec_timeout_e = 1;
++	if (ctx->dev->variant->quirks & RKVDEC_QUIRK_STREAM_ERRORS) {
++		regs->common.reg011_important_en.err_head_fill_e = 1;
++		regs->common.reg011_important_en.err_colmv_fill_e = 1;
++	}
+ 
+ 	aligned_height = round_up(ctx->layout.picture.height, 64);
+ 
+@@ -519,13 +528,16 @@ static void config_registers(struct rkvdec_ctx *ctx,
+ 
+ 	/* Set timeout threshold */
+ 	if (pixels < RKVDEC_1080P_PIXELS)
+-		regs->common.reg032_timeout_threshold = RKVDEC_TIMEOUT_1080p;
++		vp9_ctx->watchdog_threshold = RKVDEC_TIMEOUT_1080p;
+ 	else if (pixels < RKVDEC_4K_PIXELS)
+-		regs->common.reg032_timeout_threshold = RKVDEC_TIMEOUT_4K;
++		vp9_ctx->watchdog_threshold = RKVDEC_TIMEOUT_4K;
+ 	else if (pixels < RKVDEC_8K_PIXELS)
+-		regs->common.reg032_timeout_threshold = RKVDEC_TIMEOUT_8K;
++		vp9_ctx->watchdog_threshold = RKVDEC_TIMEOUT_8K;
+ 	else
+-		regs->common.reg032_timeout_threshold = RKVDEC_TIMEOUT_MAX;
++		vp9_ctx->watchdog_threshold = RKVDEC_TIMEOUT_MAX;
++	regs->common.reg032_timeout_threshold =
++		ctx->dev->variant->quirks & RKVDEC_QUIRK_STREAM_ERRORS ?
++		VDPU382_VP9_TIMEOUT : vp9_ctx->watchdog_threshold;
+ 
+ 	/*
+ 	 * Reset count buffer, because decoder only output intra related syntax
+@@ -778,7 +790,7 @@ static int rkvdec_vp9_run(struct rkvdec_ctx *ctx)
+ 	/* Configure hardware registers. */
+ 	config_registers(ctx, &run);
+ 
+-	u64 timeout_threshold = vp9_ctx->regs.common.reg032_timeout_threshold;
++	u64 timeout_threshold = vp9_ctx->watchdog_threshold;
+ 	unsigned long axi_rate = clk_get_rate(rkvdec->axi_clk);
+ 
+ 	if (axi_rate)

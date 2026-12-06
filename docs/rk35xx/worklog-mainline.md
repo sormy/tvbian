@@ -2852,3 +2852,17 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
   `clk_get(dev, NULL)` naming it first: not the clock. Rockchip's 6.1 `pwm-regulator` has no
   `pwm_regulator_reach_min()`; its 900 mV is a 35% duty, 899.95 mV, where next2 now measures: not
   the rail. Left: the PVTPLL's ring setting as BL31 programs it for 800 MHz on each kernel.
+
+## 2026-12-06 — damaged VP9 ran `rkvdec` to its timeout on the RK3528
+
+- The M2 Plus, 7.3.7: `vp9-p2` with dense damage 4.4 to 4.5 s through VA against 0.9 s clean, the VA
+  damage test over its limit. Each picture timed from its OUTPUT queue to its CAPTURE dequeue
+  (`dev_debug`): clean 1 to 3 ms, damaged 130 to 145 ms, the last 244, each flagged error. The
+  timeout grows with the picture, `0xefffff` cycles below 1080p; MPP sets `0x3ffff` on VDPU382
+  whatever the size, and fills a damaged header and colocated MVs, as for H.265.
+- `media-rkvdec-rk3528-vp9-stream-errors.patch` does the same under the RK3528's stream-errors
+  quirk, the watchdog on the picture's own budget. 7.3.8 with it, entered by kexec: damaged pictures
+  5 to 15 ms, the last 199; the clip 2.1 s, 22 pictures as before; the clean clip identical to
+  software; no watchdog. The before ran on 7.3.7, the after on 7.3.8: stable's step leaves `rkvdec`,
+  V4L2's core and videobuf2 unchanged. The VA suite on 7.3.8: `vp9-p2`'s damage case 2.1 s against
+  1.0 s clean; only `h264-mbaff` fails, as on 7.3.7.

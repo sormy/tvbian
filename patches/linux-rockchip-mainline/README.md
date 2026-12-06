@@ -33,6 +33,7 @@ Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on th
 | `media-v4l2-mem2mem-job-queued.patch`                      | mem2mem: a driver ends a job it queued in hardware, its next prepared meanwhile                                 |
 | `media-rkvdec-rk3528-link-queue.patch`                     | RK3528 HEVC jobs queued in the decoder's link mode: no idle between jobs                                        |
 | `media-rkvdec-rk3528-hevc-stream-errors.patch`             | rkvdec: the RK3528 raises H.265 stream errors and MPP's timeout, not a stall                                    |
+| `media-rkvdec-rk3528-vp9-stream-errors.patch`              | rkvdec: the RK3528 raises VP9 stream errors at MPP's timeout, not its own                                       |
 | `drm-colorop-1d-lut-luminance.patch`                       | DRM colorop: a 1D LUT on luminance, chromaticity kept: a tone map                                               |
 | `drm-rockchip-vop2-rk3528-tone-map.patch`                  | RK3528 PQ to SDR: the HDR engine's tone table as that colorop                                                   |
 | `media-rkvdec-vdpu381-hevc-afbc.patch`                     | HEVC AFBC output, 8-bit and 10-bit                                                                              |
