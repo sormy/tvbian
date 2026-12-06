@@ -11,6 +11,7 @@ it from upstream.
 | `0005` | `dw-hdmi`: the regmap ends at the DWC        | not sent                     |
 | `0006` | `dw-hdmi`: AVI colorimetry from `Colorspace` | `linux-sunxi/0260`'s half    |
 | `0007` | meson HDMI: the `Colorspace` property        | not sent                     |
+| `0011` | `gx-card`: the FIFO starts after the encoder | not sent; 7.3 only           |
 
 ## 0001
 
@@ -43,3 +44,10 @@ dw-hdmi's BT.601/BT.709 colorimetry: EC 0, and a TV may show BT.2020 pictures as
 Jernej Skrabec's `linux-sunxi/0260` without its sun8i half: dw-hdmi takes the colorimetry from the
 property once userspace sets it. `0007` attaches it beside HDR_OUTPUT_METADATA and takes a change as
 a mode change. PQ and HLG now send EC 6, BT.2020.
+
+## 0011
+
+7.3's AIU I2S encoder sets the FIFO's channel mode in `AIU_I2S_SOURCE_DESC` when its formatter
+starts, at trigger time; the FIFO, the DPCM front end, started first. A stream whose channel count
+differed from the last one ran a moment in the old mode and stalled: 7 plays of 8 alternating 2 and
+8 channels. `0011` starts the back end first. 6.18 sets the mode in `hw_params` and needs none.

@@ -2016,3 +2016,15 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   line; HEVC's and VP9's switch clips 5 of 5 each. The switch handling went: not needed.
 - 6.18.67 by `--kernel`, built with and without `0047`: without it 10 runs of 10 lose 1 to 6 frames,
   all in the 1280x720 part; with it 10 of 10 at 90 of 90.
+
+## 2026-12-06 — HDMI audio on 7.3: passthrough tried, a stall found
+
+- `display.py`'s `hdmi audio` on 7.3.7: 20 of 28 LPCM plays pass, 8 stop part-way with
+  `write error: Input/output error`, S16 and S24, 2 and 8 channels; 6.18.66 passes 28 of 28. One
+  case right after a boot stalled on its first play three times; later runs, 6 and then 6 more,
+  never. With the sound core's debug on it does not stall.
+- `rmmod snd_soc_meson_gx_sound_card` oopsed: NULL dereference in `meson_card_clean_references`.
+  Modules swapped instead from a boot that loads none of the three, by a modprobe blacklist.
+- IEC 958 passthrough over I2S, `linux-sunxi/0500` with an AIU part after `0502`, built as modules:
+  NLPCM at 44.1 to 192 kHz plays, set right; 32 kHz stalls in 2 of 3 rounds and HBR in 3 of 3, at
+  0.55 s. Not staged.

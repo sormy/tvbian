@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sun, 6 Dec 2026 15:00:00 -0500
+Subject: [PATCH] ASoC: meson: gx-card: start the FIFO after the encoder
+
+The AIU I2S encoder sets the FIFO's channel mode in AIU_I2S_SOURCE_DESC
+when its formatter starts, at trigger time. With the default trigger
+order the FIFO starts first, so a stream with a channel count other than
+the last one ran with the old mode for a moment and stalled: from 2 to 8
+channels and back, 7 plays of 8 stopped with a write error. Start the
+back end first, as the encoder did when it set the mode in hw_params.
+
+---
+diff --git a/sound/soc/meson/gx-card.c b/sound/soc/meson/gx-card.c
+index 932be0a..3fb1210 100644
+--- a/sound/soc/meson/gx-card.c
++++ b/sound/soc/meson/gx-card.c
+@@ -96,8 +96,11 @@ static int gx_card_add_link(struct snd_soc_card *card, struct device_node *np,
+ 	if (ret)
+ 		return ret;
+ 
+-	if (gx_card_cpu_identify(dai_link->cpus, "FIFO"))
++	if (gx_card_cpu_identify(dai_link->cpus, "FIFO")) {
++		/* the encoder sets the FIFO's channel mode: it starts before the FIFO */
++		dai_link->trigger[SNDRV_PCM_STREAM_PLAYBACK] = SND_SOC_DPCM_TRIGGER_POST;
+ 		return  meson_card_set_fe_link(card, dai_link, np, true);
++	}
+ 
+ 	ret = meson_card_set_be_link(card, dai_link, np);
+ 	if (ret)
