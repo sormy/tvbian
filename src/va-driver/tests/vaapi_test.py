@@ -19,6 +19,7 @@ import argparse
 import contextlib
 import grp
 import hashlib
+import http.client
 import math
 import os
 import re
@@ -88,6 +89,9 @@ MPEG2 = ["-c:v", "mpeg2video", "-q:v", "3", "-bf", "2"]
 MPEG4 = ["-c:v", "mpeg4", "-q:v", "3"]
 H263_SIZE = "352x288"
 FATE = "https://fate-suite.ffmpeg.org/"
+# the FATE server resets or refuses a connection now and then, for seconds
+FETCH_TRIES = 3
+FETCH_PAUSE_S = 5
 # up and down, as a site's player switches; widths whose I420 rows GStreamer writes unpadded, so
 # its checksums meet FFmpeg's
 SWITCH_SIZES = ("640x360", "1280x720", "640x360")
@@ -401,12 +405,24 @@ def make_switch(clip: Clip, path: Path) -> str:
     return "made"
 
 
+def download(url: str) -> bytes | str:
+    """The file's bytes, or the last try's error."""
+    error = ""
+    for attempt in range(FETCH_TRIES):
+        if attempt:
+            time.sleep(FETCH_PAUSE_S)
+        try:
+            with urllib.request.urlopen(url, timeout=CASE_TIMEOUT) as response:
+                return response.read()
+        except (OSError, http.client.HTTPException) as failure:
+            error = str(failure)
+    return error
+
+
 def fetch(url: str, sha256: str, path: Path) -> str:
-    try:
-        with urllib.request.urlopen(url, timeout=CASE_TIMEOUT) as response:
-            data = response.read()
-    except OSError as error:
-        return f"no clip: {url}: {error}"
+    data = download(url)
+    if isinstance(data, str):
+        return f"no clip: {url}, {FETCH_TRIES} tries: {data}"
     if hashlib.sha256(data).hexdigest() != sha256:
         return f"failed: {url} is not the sample pinned"
     path.write_bytes(data)
@@ -1601,6 +1617,9 @@ def rebuild_case(setup: Setup, unit_dir: Path, name: str, clip: Clip) -> Iterato
     path = setup.clips / f"{name}.{clip.container}"
     captured, replayed = setup.work / f"{name}.capture", setup.work / f"{name}.replayed"
     original, rebuilt = setup.work / f"{name}.original", setup.work / f"{name}.rebuilt"
+    if not path.exists():
+        yield key, "no clip"
+        return
     failure = capture(setup, path, captured)
     if failure:
         yield key, f"failed: {failure}"
