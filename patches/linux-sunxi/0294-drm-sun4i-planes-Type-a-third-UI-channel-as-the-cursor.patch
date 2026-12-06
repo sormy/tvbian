@@ -1,0 +1,32 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] drm/sun4i: planes: Type a third UI channel as the cursor
+
+A DE33 mixer with three or more channels typed the second the primary and
+every other an overlay, so a compositor had no cursor plane and drew the
+cursor into the desktop's buffer. Type the last UI channel of such a
+mixer as the cursor plane; the CRTC takes it as its cursor.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ drivers/gpu/drm/sun4i/sun50i_planes.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/drivers/gpu/drm/sun4i/sun50i_planes.c b/drivers/gpu/drm/sun4i/sun50i_planes.c
+--- a/drivers/gpu/drm/sun4i/sun50i_planes.c
++++ b/drivers/gpu/drm/sun4i/sun50i_planes.c
+@@ -93,8 +93,15 @@ sun50i_planes_setup(struct device *dev, struct drm_device *drm,
+ 		struct sun8i_layer *layer;
+ 		enum drm_plane_type type;
+ 
++		/*
++		 * The second channel the desktop's; with three or more, the last
++		 * UI channel the cursor's, as compositors take a cursor plane.
++		 */
+ 		if ((i == 0 && map->num_ch == 1) || i == 1)
+ 			type = DRM_PLANE_TYPE_PRIMARY;
++		else if (map->num_ch >= 3 && i == map->num_ch - 1 &&
++			 phy_ch >= UI_PLANE_OFFSET)
++			type = DRM_PLANE_TYPE_CURSOR;
+ 		else
+ 			type = DRM_PLANE_TYPE_OVERLAY;
+ 
