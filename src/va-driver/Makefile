@@ -5,7 +5,8 @@
 #   make check              the unit tests, the suite's own, then the driver on the CPU test
 #                           engine behind Xvfb
 #   make install DESTDIR=<root> PREFIX=<prefix> LIBDIR=<libdir>
-#                           the driver under each GPU's name, the probe, the udev rule
+#                           the driver under each GPU's name, the probe, the udev rule, and
+#                           the clients' settings in clients/
 VERSION = 0.1
 OUT ?= build
 PREFIX ?= /usr/local
@@ -13,6 +14,11 @@ LIBDIR ?= $(PREFIX)/lib
 DRIDIR ?= $(LIBDIR)/dri
 LIBEXECDIR ?= $(PREFIX)/libexec/tvb-va-driver
 UDEVDIR ?= $(PREFIX)/lib/udev/rules.d
+SYSCONFDIR ?= /etc
+GENERATOR ?= $(PREFIX)/lib/systemd/user-environment-generators/60-tvb-va-driver
+PROFILEDIR ?= $(SYSCONFDIR)/profile.d
+CHROMIUMDIR ?= $(SYSCONFDIR)/chromium.d
+FIREFOXDIR ?= $(PREFIX)/lib/firefox-esr/defaults/pref
 CC ?= gcc
 CFLAGS ?= -O2
 CFLAGS += -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Werror
@@ -77,6 +83,10 @@ check: unit $(OUT)/host/tvb_drv_video.so $(OUT)/host/va_probe
 	unit=$$?; python3 tests/vaapi_test.py host --driver-dir $(OUT)/host --clips $(OUT)/clips && \
 	exit $$unit
 
+$(OUT)/environment.sh: clients/environment.sh
+	mkdir -p $(@D)
+	sed 's|@GENERATOR@|$(GENERATOR)|' $< >$@
+
 $(OUT)/70-tvb-va-driver.rules:
 	mkdir -p $(@D)
 	{ for gpu in $(GPU_DRIVERS); do \
@@ -85,11 +95,15 @@ $(OUT)/70-tvb-va-driver.rules:
 
 # /dev/dri/va: the GPU's render node, for a program that opens only the node it is named, as
 # Chromium does; the system heap for the video group: a surface's memory, exported to the compositor
-install: all $(OUT)/70-tvb-va-driver.rules
+install: all $(OUT)/70-tvb-va-driver.rules $(OUT)/environment.sh
 	install -Dm644 $(OUT)/tvb_drv_video.so $(DESTDIR)$(DRIDIR)/tvb_drv_video.so
 	for gpu in $(GPU_DRIVERS); do ln -sf tvb_drv_video.so $(DESTDIR)$(DRIDIR)/$${gpu}_drv_video.so; done
 	install -Dm755 $(OUT)/va_probe $(DESTDIR)$(LIBEXECDIR)/va_probe
 	install -Dm644 $(OUT)/70-tvb-va-driver.rules $(DESTDIR)$(UDEVDIR)/70-tvb-va-driver.rules
+	install -Dm755 clients/environment-generator $(DESTDIR)$(GENERATOR)
+	install -Dm644 $(OUT)/environment.sh $(DESTDIR)$(PROFILEDIR)/tvb-va-driver.sh
+	install -Dm644 clients/chromium $(DESTDIR)$(CHROMIUMDIR)/tvb-va-driver
+	install -Dm644 clients/firefox.js $(DESTDIR)$(FIREFOXDIR)/tvb-va-driver.js
 
 clean:
 	rm -rf $(OUT)

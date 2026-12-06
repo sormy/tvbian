@@ -1,7 +1,0 @@
-#!/usr/bin/dh-exec
-# GStreamer's va plugin passes over an unknown driver: told for the user manager and login shells
-debian/gst-va-generator => usr/lib/systemd/user-environment-generators/60-tvb-va-driver
-debian/gst-va.sh => etc/profile.d/tvb-va-driver.sh
-# the browsers leave VA off unless told
-debian/firefox.js => usr/lib/firefox-esr/defaults/pref/tvb-va-driver.js
-debian/chromium => etc/chromium.d/tvb-va-driver
