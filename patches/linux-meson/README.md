@@ -3,16 +3,17 @@
 Applied to the `meson64` kernel through `kernel/meson64.conf`; each leaves on the bump that brings
 it from upstream.
 
-| Patch  | Holds                                        | Upstream                     |
-| ------ | -------------------------------------------- | ---------------------------- |
-| `0001` | `meson-gx-socinfo`: GXLX2 `0x2a`, S905L3     | not sent; linux-amlogic list |
-| `0002` | staging `vdec` from meson-sm1-codecs         | not for upstream             |
-| `0003` | `venc`: DMT modes up to 3840x2160            | `26ce0b87a815`, 6.19         |
-| `0005` | `dw-hdmi`: the regmap ends at the DWC        | not sent                     |
-| `0006` | `dw-hdmi`: AVI colorimetry from `Colorspace` | `linux-sunxi/0260`'s half    |
-| `0007` | meson HDMI: the `Colorspace` property        | not sent                     |
-| `0011` | `gx-card`: the FIFO starts after the encoder | not sent; 7.3 only           |
-| `0012` | AIU: IEC958 subframes to HDMI over I2S       | not sent; `7.3/` for 7.3     |
+| Patch  | Holds                                            | Upstream                     |
+| ------ | ------------------------------------------------ | ---------------------------- |
+| `0001` | `meson-gx-socinfo`: GXLX2 `0x2a`, S905L3         | not sent; linux-amlogic list |
+| `0002` | staging `vdec` from meson-sm1-codecs             | not for upstream             |
+| `0003` | `venc`: DMT modes up to 3840x2160                | `26ce0b87a815`, 6.19         |
+| `0005` | `dw-hdmi`: the regmap ends at the DWC            | not sent                     |
+| `0006` | `dw-hdmi`: AVI colorimetry from `Colorspace`     | `linux-sunxi/0260`'s half    |
+| `0007` | meson HDMI: the `Colorspace` property            | not sent                     |
+| `0011` | `gx-card`: the FIFO starts after the encoder     | not sent; 7.3 only           |
+| `0012` | AIU: IEC958 subframes to HDMI over I2S           | not sent; `7.3/` for 7.3     |
+| `0013` | `card-utils`: the card from the device at remove | not sent; both kernels       |
 
 ## 0001
 
@@ -60,3 +61,11 @@ component `.copy` moves each subframe into the word dw-hdmi samples: B, P, C, U 
 then the 16-bit payload. mmap is refused for the format. With `linux-sunxi/0500`, the dw-hdmi I2S
 side, and on 6.18 `linux-sunxi/0037`, the subframe definitions: AC-3, DTS and E-AC-3 as NLPCM at 32
 to 192 kHz, TrueHD and DTS-HD MA as HBR at 8 channels and 192 kHz.
+
+## 0013
+
+`meson_card_probe()` sets the platform drvdata to its `struct meson_card`, then
+`devm_snd_soc_register_card()` sets it to the card; `meson_card_remove()` read the card as the
+`meson_card`, 8 bytes off. Unloading the card module oopsed in `meson_card_clean_references()` and
+left it loaded, on 6.18 and 7.3. `0013` takes the card from the drvdata and the `meson_card` from
+the card's own.

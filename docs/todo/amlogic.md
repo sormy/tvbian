@@ -145,8 +145,6 @@ What spans the family's boards.
       display-management cores is open, and Amlogic's driver wants Dolby's `dovi.ko`, which only a
       box's own firmware may supply. Meanwhile `video.py` checks Dolby Vision profile 8.1 as its
       HDR10 base layer and refuses or flags profile 5, whose base is IPTPQc2.
-- [ ] **The meson sound card unloads**: `rmmod snd_soc_meson_gx_sound_card` on 7.3.7 oopses in
-      `meson_card_clean_references`, and the module stays loaded.
 - [ ] **6-channel LPCM to HDMI**, as the vendor offers it: the I2S encoder takes 2 or 8 channels.
 - [ ] **HDMI 4096x2160@60 and YCbCr 4:2:0 on request**: mainline `meson` refuses the DCI 4K mode,
       and offers no colour-format property, so a client cannot ask for 4:2:0 to reach 4K60 at 10

@@ -2040,3 +2040,14 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - `linux-sunxi/0037` and `0500` and `linux-meson/0012` on 6.18, `0500`, `7.3/0011` and `7.3/0012` on
   7.3, kernels built with them, by `--kernel`: 6.18.67 and 7.3.8 each pass 34 of 34, LPCM, NLPCM at
   32 to 192 kHz, HBR at 8 channels and 192 kHz, in real time.
+
+## 2026-12-06 — the sound card unloads
+
+- `rmmod snd_soc_meson_gx_sound_card` oopsed on 7.3.7 and on 6.18.66, the module left loaded, at
+  `meson_card_clean_references+0x54`: a load of `link->cpus` from a pointer of about 3.
+  `snd_soc_register_card()` had made the card the device's drvdata, which `meson_card_remove()` read
+  as its `meson_card`. `linux-meson/0013` takes the card from the drvdata.
+- With it, load, play, unload, three rounds: 7.3.7 with the module built against its headers, and
+  6.18.67 built with it, by `--kernel`: 3 of 3 each, no kernel line.
+- A kexec into 6.18.66 with the card and `card-utils` modules blacklisted in `modprobe.d` reset the
+  box twice, no pstore record; without the file it boots.
