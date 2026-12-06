@@ -1,0 +1,6 @@
+# Debian's own source from sid, which trixie lacks: Amlogic GXL boot images made, signed and read
+# back
+Source: gxlimg
+Mode: debian
+Kind: shadow
+Suite: sid

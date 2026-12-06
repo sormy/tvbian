@@ -32,7 +32,8 @@ On the host:
 ./build.sh tool gxlimg       # -> build/bin/gxlimg
 ```
 
-The patch is guarded by `__APPLE__`, so Linux builds the same tree unchanged.
+The patch is guarded by `__APPLE__`, so Linux builds the same tree unchanged. A box or a Linux host
+gets Debian's `gxlimg`: sid's, rebuilt for trixie, which lacks it (`packages/tools/gxlimg`).
 
 ## Feeding it an eMMC dump
 
