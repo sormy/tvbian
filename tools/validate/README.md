@@ -11,12 +11,12 @@ screen, a speaker or a cable, is the list in the same doc.
 | `box.py`        | on the box, a sub-suite a bring-up phase: system to soak                    |
 | `reboots.sh`    | warm reboots from the host, each proven by its `boot_id`                    |
 | `kexec_once.py` | on the box: a test kernel entered by kexec, the menu untouched              |
-| `boot_once.py`  | on the box: a test kernel boots once, the menu back before root mounts      |
+| `boot_once.py`  | on the box, no kexec: a test kernel boots once, the menu back in its initrd |
 | `video.py`      | the hardware video matrix: decode, scale, encode                            |
 | `display.py`    | the display: planes, composition, pacing, colour stages, HDMI, composite    |
 | `probe.py`      | each datasheet option, by the kernel's interfaces: works or not, no verdict |
 | `gpu.py`        | GLES conformance: dEQP against Mesa CI's expectations, from the host        |
-| `screen.py`     | the GPU's frames at the display's mode, by writeback, against llvmpipe's    |
+| `screen.py`     | the GPU's frames at 1080p and 4K, by writeback, against llvmpipe's          |
 | `va_driver.py`  | the VA driver's suite on a box: every clip, both clients, its speed         |
 | `desktop.py`    | a session on a box: its defaults and switch, and the session a user runs    |
 | `browser.py`    | each browser on a box: synthetic clips, frames presented, decoded where     |
@@ -88,6 +88,11 @@ kernel and date; `compare` lists every case that got worse and exits 1 if any di
   capture after the switch back to HDMI.
 - **SDR to HDR:** a short `HDR_EXT_DATA` refused; seven colours to PQ and HLG within two codes of
   BT.2408 (gamma 2.2, BT.709 to BT.2020, white at 203 nits).
+- **Color pipelines:** a plane's SDR to PQ and to HLG against BT.2408, within two codes; the bottom
+  plane's PQ to SDR, greys and colours against PQ decoded to a 100-nit white and gamma 2.2, within
+  two codes, and a half-transparent plane over it source-over; a bottom plane with no pipeline
+  beneath planes mapped to PQ, unchanged; each refusal the driver owes, partly bypassed, out of
+  range or on the wrong plane.
 - **Scope:** which planes each stage maps: the interface left alone, or the whole output, recorded.
 - **Pacing:** 60 s of player-paced nonblocking commits, an idle plane in each: none refused.
 - **HDMI:** SDR, PQ and HLG at each `max bpc` the connector allows: the DRM InfoFrame with HDR only,

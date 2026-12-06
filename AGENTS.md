@@ -325,6 +325,8 @@ complete there. Nothing in it names a path outside it: no `../`, no `build.sh`, 
 doc, not even in a comment. What makes it a package lives in `packages/`; a tool that works on the
 repo takes the repo as its input.
 
+**Python is `black -l 100`**: no config names the length, and black's default rewraps a file at 88.
+
 **All code is clean, readable and maintainable**, read top to bottom by a human. Settings first,
 named: paths, versions, URLs, limits. One step a line, each stage a named function; logic that needs
 decoding gets a name. No literal buried in a command. Shell runs steps; once a script parses,
@@ -433,11 +435,19 @@ guess, a test or another board's tree.
   the program writing it runs, and a failed program then leaves the box nothing to boot.
 - **Enter a kernel or tree under test by kexec, not a reboot**, starting from the known-good default
   and leaving the boot menu alone: use `tools/validate/kexec_once.py`, never a bare `kexec -l`,
-  which on arm64 boots the running kernel's tree whatever `--dtb` says. Any reset, by the watchdog
-  (armed across the kexec) or a power cycle, boots the default again, wherever the new kernel hangs.
-  Where the running kernel has no kexec, `tools/validate/boot_once.py` boots the test kernel once
-  and restores the menu before root mounts. Reboot only for what kexec skips: the bootloader, the
-  boot menu, or a block's state across a reset.
+  which on arm64 boots the running kernel's tree whatever `--dtb` says. A tree or kernel under test
+  is copied to the box and named by `--tree=<file>` or `--kernel=<file>`; its package installs it
+  only once it has booted and passed, since the installed files are what every reset boots. Any
+  reset, by the watchdog (armed across the kexec) or a power cycle, boots the default again,
+  wherever the new kernel hangs. Where the running kernel has no kexec,
+  `tools/validate/boot_once.py` boots the test kernel once and restores the menu before root mounts;
+  a kernel that hangs before its initramfs leaves the menu on it, and only the box's storage brings
+  the default back. Reboot only for what kexec skips: the bootloader, the boot menu, or a block's
+  state across a reset.
+- **kexec never tests a kernel's boot through U-Boot**: the state U-Boot leaves (a block in reset,
+  DRAM at its trained rate) is not what a running kernel leaves. A kernel is booted once through
+  U-Boot on a box with its serial console attached, picked at U-Boot's menu with the default
+  untouched, before any other box boots it that way.
 - **Test everything unattended, and fast.** Synthetic EDIDs, emulators and writeback stand in for
   screens and people; a suite fails fast and runs in minutes.
 - **A test waits on events, each wait bounded by a timeout, not on sleeps**: a socket appearing, a
@@ -460,6 +470,9 @@ guess, a test or another board's tree.
   `printf`: the kernel refuses `echo`'s newline. `reset` and `unspecified` undo both. A result on a
   connector whose `status` reads `disconnected` proves nothing: check it first.
 - **A box's `/tmp` is RAM**: big files go to `/var/tmp`; remove what you wrote.
+- **A job that has hung a box once is retried only where a damaged eMMC can be restored**: the box's
+  maskrom path proven and its backup in `backup/`. A block's runaway DMA can take the bus the MMC
+  hosts share down with it, the root file system included.
 - **A `cma=` in `BOARD_CMDLINE`, where the tree's pool is wrong, covers the worst case**, the
   largest uncompressed picture, a seek, a resolution change and the interface up, plus a margin,
   measured with `/sys/kernel/debug/cma/*/used`. A decoder behind an IOMMU uses none.

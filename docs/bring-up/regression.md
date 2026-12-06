@@ -15,9 +15,9 @@ tools: a line that differs from the board's last run is a finding.
    the suite, waits, collects the results and reports.
 
    - `--power-switch CMD` names the command that switches the box's outlet, `{state}` standing for
-     on or off. After the on-box run, the host boots each tested kernel and holds the box asleep,
-     then off. A kernel that answers before the hold ends fails. The host then power-cycles the box
-     back.
+     on or off. After the on-box run, the host enters each tested kernel by kexec and holds the box
+     asleep, then off. A kernel that answers before the hold ends fails. The host then power-cycles
+     the box back.
    - `--disable STEP` skips a step; `--enable STEP` runs one that is off by default, such as the
      experimental `va`.
 
@@ -33,8 +33,9 @@ tools: a line that differs from the board's last run is a finding.
    - The host checks what needs the repo: that the box runs the repo's tree, and that its upstream
      view proves.
    - It copies the suite to the box and starts it; a systemd unit runs `onbox.py` at every boot.
-   - The box boots each kernel the profile names, the family's and its `-next`, with a guard that
-     brings the default back if a kernel brings no network up (`boot.md`).
+   - The box enters each kernel the profile names, the family's and its `-next`, by kexec, its boot
+     menu untouched: a reset, a panic or a reboot step brings the default back, from which the
+     kernel is entered again, and a guard reboots a kernel that brings no network up (`boot.md`).
    - On each kernel it runs every check unattended, whatever the change touched: the `box.py`
      phases, a soak, `display.py`, `screen.py`, `video.py`'s decode suite, the VA driver's suite
      through FFmpeg and GStreamer, dEQP against Mesa CI's lists, a panic, an unpinged watchdog and

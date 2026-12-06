@@ -27,6 +27,10 @@ Checks, each skipped where the box lacks what it needs:
     seven colours to PQ and to HLG within two 8-bit codes of BT.2408's mapping, by writeback;
   - colorop: a plane's SDR-to-PQ and SDR-to-HLG color pipeline against BT.2408's SDR in HDR by
     writeback, and its refusals: part bypassed, a negative coefficient, two planes' pipelines apart;
+    then the bottom plane's PQ-to-SDR pipeline on greys and colours against PQ decoded to a 100-nit
+    display and gamma 2.2, and its refusals: part bypassed, a multiplier past the gain's range, on a
+    plane above; an interface at half alpha over it, source-over; then, there, a bottom plane with
+    no pipeline passed unmapped beneath an SDR plane mapped to PQ;
   - scope: each stage under the interface, the planes it maps: its own alone, or the whole output;
   - pacing: a minute of nonblocking commits, each after the last flip event, the video plane
     scaled and an idle plane in every commit, as a player makes them: none refused;
@@ -51,6 +55,7 @@ import ctypes
 import errno
 import fcntl
 import glob
+import itertools
 import math
 import mmap
 import os
@@ -277,6 +282,31 @@ S31_32_ONE, S31_32_SIGN = 1 << 32, 1 << 63
 # a plane's SDR-to-HDR pipeline, then its last curve by target
 SDR_TO_HDR = ("Gamma 2.2", "3x4 Matrix", "Multiplier")
 HDR_CURVES = {"PQ": "PQ 125 Inverse EOTF", "HLG": "HLG Inverse EOTF"}
+# a plane's PQ-to-SDR pipeline; the display's white it maps to, in nits; a multiplier past the
+# gain's range; an interface colour and its alpha laid over it; its signals, PQ codes: greys and
+# colours, saturated ones beside
+PQ_TO_SDR = ("PQ 125 EOTF", "3x4 Matrix", "Multiplier", "Gamma 2.2 Inverse")
+# where the kernel offers a tone map: its luminance LUT after the EOTF
+PQ_TO_SDR_TONE = PQ_TO_SDR[:1] + ("1D LUT Luminance",) + PQ_TO_SDR[1:]
+# the PQ to SDR tone map: its points, a halving and a compressing curve y = x / (1 + k x), on the
+# luma of the PQ code values as BT.2020 weighs them
+PQ2SDR_TONE_POINTS = 257
+PQ2SDR_TONE_HALF = 0.5
+PQ2SDR_TONE_K = 50
+BT2020_LUMA = (0.2627, 0.6780, 0.0593)
+LUT32_ONE = (1 << 32) - 1
+PQ2SDR_WHITE_NITS = 100
+PQ2SDR_MULT_PAST = 10
+# a coefficient that rounds to 32 in Q10, past the engine's signed 16 bits
+PQ2SDR_CSC_PAST = ((31.9999, 0, 0), (0, 1, 0), (0, 0, 1))
+PQ2SDR_OVER, PQ2SDR_OVER_ALPHA = (200, 30, 30), 128
+PQ2SDR_SIGNALS = tuple((v, v, v) for v in (0, 32, 64, 96, 128, 160, 255)) + (
+    (224, 64, 0),
+    (64, 224, 128),
+    (0, 96, 224),
+    (255, 160, 64),
+)
+IDENTITY3 = ((1, 0, 0), (0, 1, 0), (0, 0, 1))
 FC_VSDPAYLOAD0, FC_VSDPAYLOAD1, FC_INVACTV0, FC_INVACTV1 = 0x1032, 0x1033, 0x1005, 0x1006
 FRAME_PACKING_PAYLOAD = (0x40, 0x00)
 # dw-hdmi's packetizer: the 4:2:2 packing, 16, 20 or 24 bits
@@ -293,8 +323,23 @@ COLOR_FORMAT_CASES = [
 ]
 # dw-hdmi's audio: I2S lanes enabled, AVI-style channel count, sample packet layout
 AUD_CONF0, FC_AUDICONF0, FC_AUDSCONF = 0x3100, 0x1025, 0x1063
-# (channels, Hz) to a screen taking 8-channel LPCM: stereo, 5.1, 7.1, and 7.1 at the top rate
-HDMI_AUDIO_CASES = [(2, 48000), (6, 48000), (8, 48000), (8, 192000)]
+# every LPCM combination HDMI carries to a screen taking 8 channels: its rates, stereo, 5.1 and 7.1,
+# and each sample container
+HDMI_RATES = (32000, 44100, 48000, 88200, 96000, 176400, 192000)
+HDMI_CHANNELS = (2, 6, 8)
+LPCM_SAMPLES = ("S16_LE", "S24_LE", "S32_LE")
+# aplay's words for a combination the card does not take, or plays at another rate
+NOT_OFFERED = re.compile(r"non available|not available|not accurate|invalid argument", re.I)
+# IEC 61937 passthrough as IEC958 subframes, non-audio: (channels, Hz, the AUD_CONF2 mode dw-hdmi
+# takes it in): stereo NLPCM at AC-3 and DTS rates and at four times them for E-AC-3 and DTS-HD HRA,
+# and 8 channels at 192 kHz as HBR for TrueHD and DTS-HD MA; AUD_CONF1 its width
+AUD_CONF1, AUD_CONF2, AUD_CONF1_BPCUV = 0x3101, 0x3103, 0x15
+NLPCM, HBR = 0x02, 0x01
+PASSTHROUGH_CASES = [(2, rate, NLPCM) for rate in (32000, 44100, 48000, 176400, 192000)] + [
+    (8, 192000, HBR)
+]
+# a cursor: its side, its colour, and the desktop's under it
+CURSOR_SIDE, CURSOR_RGB, DESKTOP_RGB = 64, (220, 30, 30), (40, 40, 40)
 PLAY_SECONDS = 3
 PLAY_SLACK = 0.3
 # where the driver picks the bus format itself, the check is judged; elsewhere recorded
@@ -339,11 +384,36 @@ PLANE_STATE_LINE = re.compile(r"^plane\[(\d+)\]: (\S+)", re.M)
 EBUSY = 16
 XRGB8888, ARGB8888, NV12, P010 = 0x34325258, 0x34325241, 0x3231564E, 0x30313050
 RGB888, RGB565 = 0x34324752, 0x36314752
-PACKED_BPP = {RGB888: 24, RGB565: 16}
-# the writeback's YCbCr of an RGB output, measured: no property says it
-WRITEBACK_RGB_TO_YUV = 601
+
+
+def fourcc(code):
+    return int.from_bytes(code.encode(), "little")
+
+
+BGR888, NV21, YUV420, AYUV = fourcc("BG24"), fourcc("NV21"), fourcc("YU12"), fourcc("AYUV")
+PACKED_BPP = {RGB888: 24, BGR888: 24, RGB565: 16}
+# a 32-bit RGB format's channel shifts, R, G, B, and the bits a channel
+PACKED_RGB = {
+    fourcc(code): layout
+    for codes, layout in (
+        (("XR24", "AR24"), (16, 8, 0, 8)),
+        (("XB24", "AB24"), (0, 8, 16, 8)),
+        (("RX24", "RA24"), (24, 16, 8, 8)),
+        (("BX24", "BA24"), (8, 16, 24, 8)),
+        (("XR30", "AR30"), (20, 10, 0, 10)),
+        (("XB30", "AB30"), (0, 10, 20, 10)),
+    )
+    for code in codes
+}
+# 4:2:0 with 8-bit codes: its chroma planes, as (plane, byte) offsets of Cb and Cr
+CHROMA_420 = {NV12: ((1, 0), (1, 1)), NV21: ((1, 1), (1, 0)), YUV420: ((1, 0), (2, 0))}
+YCBCR_CAPTURES = (AYUV, *CHROMA_420)
+# the matrices an engine may write an RGB output's Y'CbCr in: no property says which
+WRITEBACK_MATRICES = (601, 709)
 LUT_POINTS = 17
 TOLERANCE = 2
+# a Y'CbCr capture's codes: an engine's 10-bit result rounded or cut to 8 bits
+YCBCR_TOLERANCE = 1
 # a 5-bit channel read back: half a step of the 8-bit code it stands for
 RGB565_TOLERANCE = TOLERANCE + 255 // 31 // 2
 
@@ -461,26 +531,51 @@ class Buffer:
         """unpadded: rows width pixels apart, as a writeback engine without a stride writes them,
         inside the dumb buffer, whose rows are at least as long."""
         self.drm = drm
-        yuv = fourcc in (NV12, P010)
-        bpp = 16 if fourcc == P010 else 8 if fourcc == NV12 else PACKED_BPP.get(fourcc, 32)
+        yuv = fourcc in (P010, *CHROMA_420)
+        bpp = 16 if fourcc == P010 else 8 if yuv else PACKED_BPP.get(fourcc, 32)
         d = drm.call(
             "dumb", CreateDumb(height=height * 3 // 2 if yuv else height, width=width, bpp=bpp)
         )
         self.handle = d.handle
         pitch = width * bpp // 8 if unpadded else d.pitch
         self.width, self.height, self.pitch, self.format = width, height, pitch, fourcc
-        handles, pitches, offsets = (
-            [d.handle, d.handle if yuv else 0],
-            [pitch, pitch if yuv else 0],
-            [0, pitch * height if yuv else 0],
-        )
+        self.layout = self.plane_layout(pitch)
         cmd = FbCmd2(width=width, height=height, pixel_format=fourcc)
-        for i in range(2):
-            cmd.handles[i], cmd.pitches[i], cmd.offsets[i] = handles[i], pitches[i], offsets[i]
+        for i, (offset, plane_pitch) in enumerate(self.layout):
+            cmd.handles[i], cmd.pitches[i], cmd.offsets[i] = d.handle, plane_pitch, offset
         self.fb = drm.call("addfb2", cmd).fb_id
         offset = drm.call("map", MapDumb(handle=d.handle)).offset
         self.map = mmap.mmap(
             drm.fd, d.size, mmap.MAP_SHARED, mmap.PROT_READ | mmap.PROT_WRITE, offset=offset
+        )
+
+    def plane_layout(self, pitch):
+        """Each plane's offset and pitch in the one dumb buffer."""
+        luma = pitch * self.height
+        if self.format == YUV420:
+            return [
+                (0, pitch),
+                (luma, pitch // 2),
+                (luma + pitch // 2 * self.height // 2, pitch // 2),
+            ]
+        if self.format in (P010, *CHROMA_420):
+            return [(0, pitch), (luma, pitch)]
+        return [(0, pitch)]
+
+    def codes(self, x, y):
+        """A Y'CbCr capture's 8-bit Y', Cb and Cr at a pixel."""
+        if self.format == AYUV:  # A, Y, Cb, Cr from the top byte down
+            (value,) = struct.unpack_from("<I", self.map, y * self.pitch + x * 4)
+            return value >> 16 & 255, value >> 8 & 255, value & 255
+        (cb_plane, cb_byte), (cr_plane, cr_byte) = CHROMA_420[self.format]
+        step = 2 if self.format != YUV420 else 1
+        at = lambda plane, byte: (
+            self.layout[plane][0] + y // 2 * self.layout[plane][1] + x // 2 * step + byte
+        )
+        return (
+            self.map[y * self.pitch + x],
+            self.map[at(cb_plane, cb_byte)],
+            self.map[at(cr_plane, cr_byte)],
         )
 
     def __del__(self):
@@ -534,21 +629,20 @@ class Buffer:
                 self.map[row * self.pitch : row * self.pitch + len(chroma)] = chroma
 
     def pixel(self, x, y, matrix=709):
-        """R'G'B' 8-bit; an NV12 capture read as limited range by matrix, BT.709 for a YCbCr output."""
-        if self.format == NV12:
-            luma = self.map[y * self.pitch + x]
-            chroma = (self.height + y // 2) * self.pitch + x // 2 * 2
-            codes = (luma, self.map[chroma], self.map[chroma + 1])
-            return to8(yuv_to_rgb([c * 4 / 1023 for c in codes], matrix))
-        if self.format == RGB888:  # memory order B, G, R
+        """R'G'B' 8-bit, by the format's DRM definition; a Y'CbCr capture read as limited range by
+        matrix, BT.709 for a YCbCr output."""
+        if self.format in YCBCR_CAPTURES:
+            return to8(yuv_to_rgb([c * 4 / 1023 for c in self.codes(x, y)], matrix))
+        if self.format in (RGB888, BGR888):  # memory order B, G, R; BGR888's R, G, B
             b, g, r = self.map[y * self.pitch + x * 3 : y * self.pitch + x * 3 + 3]
-            return r, g, b
+            return (r, g, b) if self.format == RGB888 else (b, g, r)
         if self.format == RGB565:
             (value,) = struct.unpack_from("<H", self.map, y * self.pitch + x * 2)
             r, g, b = value >> 11, value >> 5 & 63, value & 31
             return r << 3 | r >> 2, g << 2 | g >> 4, b << 3 | b >> 2
         (value,) = struct.unpack_from("<I", self.map, y * self.pitch + x * 4)
-        return value >> 16 & 255, value >> 8 & 255, value & 255
+        *shifts, bits = PACKED_RGB.get(self.format, PACKED_RGB[XRGB8888])
+        return tuple((value >> shift & (1 << bits) - 1) >> bits - 8 for shift in shifts)
 
 
 # ---- colour, enough to build tone-mapping tables a display engine applies
@@ -568,6 +662,15 @@ def pq_oetf(nits):
     m1, m2, c1, c2, c3 = 0.1593017578125, 78.84375, 0.8359375, 18.8515625, 18.6875
     y = (max(nits, 0.0) / 10000) ** m1
     return ((c1 + c2 * y) / (1 + c3 * y)) ** m2
+
+
+def pq_tone_mapped(signal, curve, white):
+    """A PQ pixel tone-mapped as the RK3528's engine does and shown at white with gamma 2.2: the curve
+    maps the luma of its PQ codes, and its light scales by what that does to the luma's light."""
+    codes = [c / 255 for c in signal]
+    luma = sum(w * c for w, c in zip(BT2020_LUMA, codes))
+    scale = pq_eotf(curve(luma)) / pq_eotf(luma) if pq_eotf(luma) else 0
+    return to8([(pq_eotf(c) * scale / white) ** (1 / 2.2) for c in codes])
 
 
 def hlg_eotf(e, peak=1000.0):
@@ -1026,18 +1129,21 @@ def hdr_edid(
 
 
 def hdmi_sound_card():
-    for card in sorted(glob.glob("/proc/asound/card[0-9]*")):
-        if "hdmi" in Path(f"{card}/id").read_text().lower():
-            return card.removeprefix("/proc/asound/card")
-    return None
+    """The card whose own name says HDMI, or else the one card with a sink's ELD: an Amlogic box's
+    single card carries HDMI among its links."""
+    cards = sorted(glob.glob("/proc/asound/card[0-9]*"))
+    named = [c for c in cards if "hdmi" in Path(f"{c}/id").read_text().lower()]
+    with_eld = [c for c in cards if glob.glob(f"{c}/eld#*")]
+    found = named or with_eld
+    return found[0].removeprefix("/proc/asound/card") if found else None
 
 
-def play_reading(card, channels, rate, read, timeout=5.0):
+def play_reading(card, channels, rate, read, timeout=5.0, sample="S32_LE"):
     """PLAY_SECONDS of silence, read() once the stream runs: (seconds, aplay's error, read())."""
     started = time.monotonic()
     play = subprocess.Popen(
         ["aplay", "-q", "-D", f"hw:{card},0", "-c", str(channels), "-r", str(rate)]
-        + ["-f", "S32_LE", "-d", str(PLAY_SECONDS), "/dev/zero"],
+        + ["-f", sample, "-d", str(PLAY_SECONDS), "/dev/zero"],
         stderr=subprocess.PIPE,
         text=True,
     )
@@ -1049,6 +1155,17 @@ def play_reading(card, channels, rate, read, timeout=5.0):
     seen = read() or {}
     error = play.communicate(timeout=timeout + PLAY_SECONDS)[1].strip().split("\n")[0]
     return time.monotonic() - started, error, seen
+
+
+@contextlib.contextmanager
+def non_audio(card):
+    """The card's IEC958 channel status marked non-audio, as a player passing a bitstream through
+    sets it; audio again after."""
+    subprocess.run(["iecset", "-c", str(card), "audio", "off"], capture_output=True, check=True)
+    try:
+        yield
+    finally:
+        subprocess.run(["iecset", "-c", str(card), "audio", "on"], capture_output=True)
 
 
 def unit_state(unit):
@@ -1593,33 +1710,60 @@ class Box:
         pattern = Buffer(self.drm, width, height, XRGB8888)
         pattern.fill_quadrants(QUADRANT_RGB)
         diff = lambda a, b: max(abs(x - y) for x, y in zip(a, b))
+
+        def wrong_quadrants(capture, matrix):
+            """Each quadrant whose centre the capture has wrong: its R'G'B', or a Y'CbCr capture's
+            codes against the quadrant's by matrix."""
+            centre = lambda q: (
+                (2 * q[0] + 1) * capture.width // 4,
+                (2 * q[1] + 1) * capture.height // 4,
+            )
+            if capture.format not in YCBCR_CAPTURES:
+                seen = {q: capture.pixel(*centre(q)) for q in QUADRANT_RGB}
+                want = QUADRANT_RGB
+            else:
+                seen = {q: capture.codes(*centre(q)) for q in QUADRANT_RGB}
+                want = {
+                    q: [c * 1023 / 4 for c in rgb_to_yuv([v / 255 for v in rgb], matrix)]
+                    for q, rgb in QUADRANT_RGB.items()
+                }
+            return [(q, seen[q]) for q in QUADRANT_RGB if diff(seen[q], want[q]) > tolerance]
+
         for (fourcc,) in struct.iter_unpack("<I", data):
             name = fourcc.to_bytes(4, "little").decode()
-            tolerance = RGB565_TOLERANCE if fourcc == RGB565 else TOLERANCE
+            tolerance = (
+                YCBCR_TOLERANCE
+                if fourcc in YCBCR_CAPTURES
+                else RGB565_TOLERANCE if fourcc == RGB565 else TOLERANCE
+            )
+            capture, error = None, 0
             for scale in (1, 2):
-                capture = Buffer(self.drm, width // scale, height // scale, fourcc, unpadded=True)
+                try:
+                    capture = Buffer(
+                        self.drm, width // scale, height // scale, fourcc, unpadded=True
+                    )
+                except OSError as refused:  # listed, yet no framebuffer of it: the format fails
+                    capture, error = None, refused.errno
+                    continue
                 error = self.compose(
                     [(self.planes[0], pattern, (0, 0, width, height), {})], capture
                 )
                 if not error:
                     break
-            wrong = [
-                (quadrant, seen)
-                for quadrant, rgb in QUADRANT_RGB.items()
-                if diff(
-                    seen := capture.pixel(
-                        (2 * quadrant[0] + 1) * capture.width // 4,
-                        (2 * quadrant[1] + 1) * capture.height // 4,
-                        WRITEBACK_RGB_TO_YUV,
-                    ),
-                    rgb,
-                )
-                > tolerance
-            ]
+            if capture is None:
+                self.check(f"writeback: {name}", False, f"(no framebuffer, errno {error})")
+                continue
+            ycbcr = fourcc in YCBCR_CAPTURES
+            matrices = WRITEBACK_MATRICES if ycbcr else WRITEBACK_MATRICES[:1]
+            wrong, matrix = min(
+                ((wrong_quadrants(capture, matrix), matrix) for matrix in matrices),
+                key=lambda found: len(found[0]),
+            )
+            how = f", BT.{matrix}" if ycbcr else ""
             self.check(
                 f"writeback: {name}",
                 not error and not wrong,
-                f"({capture.width}x{capture.height}, errno {error}, wrong {wrong})",
+                f"({capture.width}x{capture.height}{how}, errno {error}, wrong {wrong})",
             )
 
     def rotation(self):
@@ -2167,13 +2311,13 @@ class Box:
                 self.drm.unblob(blob)
             self.show(plane, rgb, 0)
 
-    def color_pipelines(self):
-        """Each plane offering SDR to PQ as a color pipeline: its first colorop, and the chain's ids;
-        none where the kernel predates the client cap."""
+    def color_pipelines(self, ops=SDR_TO_HDR + (HDR_CURVES["PQ"],)):
+        """Each plane offering a color pipeline of ops: the chain's colorop ids; none where the
+        kernel predates the client cap or its driver offers none."""
         try:
             self.drm.call("cap", ClientCap(capability=CAP_COLOR_PIPELINE, value=1))
-        except OSError as error:
-            if error.errno != errno.EINVAL:
+        except OSError as error:  # a kernel before the cap, or a driver without pipelines
+            if error.errno not in (errno.EINVAL, errno.EOPNOTSUPP):
                 raise
             return {}
         found = {}
@@ -2186,7 +2330,6 @@ class Box:
                 while op:
                     chain.append(op)
                     op = self.drm.props(op, OBJ_COLOROP)["NEXT"][1]
-                ops = SDR_TO_HDR + (HDR_CURVES["PQ"],)
                 if len(chain) == len(ops) and all(map(self.colorop_offers, chain, ops)):
                     found[plane] = chain
         return found
@@ -2201,26 +2344,48 @@ class Box:
 
     def sdr_to_hdr(self, chain, target="PQ", matrix=BT709_TO_2020, white=SDR_WHITE, bypass=()):
         """The colorops' {property id: value} for SDR to the target: white in thousands of nits,
-        each op of bypass left out."""
+        each op named in bypass left out."""
+        # HLG's 1.0 is its 1000-nit peak
+        unit = PQ_125_UNIT_NITS / 1000 if target == "PQ" else 1
+        ops = SDR_TO_HDR + (HDR_CURVES[target],)
+        return self.pipeline_objects(chain, ops, matrix, white / unit, bypass)
+
+    def pq_to_sdr_pipelines(self):
+        """The planes' PQ to SDR pipelines and their ops: with a tone map where the kernel has
+        one, else without."""
+        for ops in (PQ_TO_SDR_TONE, PQ_TO_SDR):
+            if pipelines := self.color_pipelines(ops):
+                return pipelines, ops
+        return {}, PQ_TO_SDR
+
+    def pipeline_objects(self, chain, ops, matrix, mult, bypass=(), tone=None):
+        """The colorops' {property id: value}, each set by its kind: a curve, the matrix, the
+        multiplier, and a luminance tone map from tone's points (bypassed without them); each op
+        of bypass left out."""
         ctm = []
         for row in matrix:
             for c in list(row) + [0]:
                 ctm.append(round(abs(c) * S31_32_ONE) | (S31_32_SIGN if c < 0 else 0))
-        blob = self.drm.blob(struct.pack("<12Q", *ctm))
-        # HLG's 1.0 is its 1000-nit peak
-        unit = PQ_125_UNIT_NITS / 1000 if target == "PQ" else 1
-        mult = round(white / unit * S31_32_ONE)
-        settings = [{}, {"DATA": blob}, {"MULTIPLIER": mult}, {}]
+        settings = {
+            "3x4 Matrix": {"DATA": self.drm.blob(struct.pack("<12Q", *ctm))},
+            "Multiplier": {"MULTIPLIER": round(mult * S31_32_ONE)},
+            "1D LUT Luminance": {"DATA": self.tone_blob(tone)} if tone else {"BYPASS": 1},
+        }
         objects = {}
-        for i, (op, extra) in enumerate(zip(chain, settings)):
+        for i, (op, name) in enumerate(zip(chain, ops)):
             props = self.drm.props(op, OBJ_COLOROP)
-            values = dict(extra, BYPASS=int(i in bypass))
+            values = {"BYPASS": int(name in bypass), **settings.get(name, {})}
             if "CURVE_1D_TYPE" in props:
-                values["CURVE_1D_TYPE"] = self.drm.enum_value(
-                    props["CURVE_1D_TYPE"][2], (SDR_TO_HDR + (HDR_CURVES[target],))[i]
-                )
+                values["CURVE_1D_TYPE"] = self.drm.enum_value(props["CURVE_1D_TYPE"][2], name)
             objects[op] = {props[k][0]: v for k, v in values.items()}
         return objects
+
+    def tone_blob(self, points):
+        """A tone map's points, 0 to 1, as drm_color_lut32 entries with the value in red."""
+        lut = b"".join(
+            struct.pack("<4I", round(min(max(v, 0), 1) * LUT32_ONE), 0, 0, 0) for v in points
+        )
+        return self.drm.blob(lut)
 
     def colorop(self):
         """SDR to PQ and to HLG by a plane's color pipeline, against BT.2408's SDR in HDR by
@@ -2258,7 +2423,7 @@ class Box:
         negative = [list(BT709_TO_2020[0]), list(BT709_TO_2020[1]), list(BT709_TO_2020[2])]
         negative[0][1] = -negative[0][1]
         refusals = {
-            "part bypassed": [self.sdr_to_hdr(chain, bypass=(3,))],
+            "part bypassed": [self.sdr_to_hdr(chain, bypass=(HDR_CURVES["PQ"],))],
             "a negative coefficient": [self.sdr_to_hdr(chain, matrix=negative)],
         }
         for case, objects in refusals.items():
@@ -2266,6 +2431,8 @@ class Box:
                 [layer(plane, 0)], objects=objects[0], flags=TEST_ONLY | ALLOW_MODESET
             )
             self.check(f"colorop: {case} refused", error in REFUSED, f"(errno {error})")
+        self.colorop_pq_to_sdr(capture, rgb)
+        self.colorop_hdr_beneath(capture, rgb, pipelines)
         if len(pipelines) < 2:
             print("SKIP colorop: one plane offers SDR to PQ, none to share it")
             return
@@ -2282,6 +2449,175 @@ class Box:
                 (error in REFUSED) if refused else not error,
                 f"(errno {error})",
             )
+
+    def colorop_pq_to_sdr(self, capture, rgb):
+        """The bottom plane's PQ to SDR pipeline against PQ decoded to the display's white and
+        gamma 2.2, the matrix at identity; part bypassed, a multiplier past range and the pipeline
+        on a plane above refused."""
+        pipelines, ops = self.pq_to_sdr_pipelines()
+        if not pipelines:
+            print("SKIP colorop: no plane offers PQ to SDR")
+            return
+        width, height = self.mode.hdisplay, self.mode.vdisplay
+        (plane, chain), *above = pipelines.items()
+        full = (0, 0, width, height)
+        on = {"COLOR_PIPELINE": chain[0]}
+        mult = PQ_125_UNIT_NITS / PQ2SDR_WHITE_NITS
+        objects = self.pipeline_objects(chain, ops, IDENTITY3, mult)
+        worst, error, seen = 0, 0, []
+        for signal in PQ2SDR_SIGNALS:
+            rgb.fill_rgb(signal)
+            error = error or self.compose([(plane, rgb, full, on)], capture, objects=objects)
+            want = to8([(pq_eotf(c / 255) / PQ2SDR_WHITE_NITS) ** (1 / 2.2) for c in signal])
+            got = capture.pixel(width // 2, height // 2)[:3]
+            seen.append(f"{signal}->{tuple(got)}")
+            worst = max([worst] + [abs(a - b) for a, b in zip(got, want)])
+        print("  PQ to SDR: " + " ".join(seen))
+        self.check(
+            f"colorop: PQ to SDR at {PQ2SDR_WHITE_NITS} nits, {len(PQ2SDR_SIGNALS)} signals",
+            not error and worst <= TOLERANCE,
+            f"max {worst}" if not error else f"(errno {error})",
+        )
+        if above:
+            self.colorop_over_pq_to_sdr(capture, rgb, plane, objects, on, above[0][0], ops)
+        if "1D LUT Luminance" in ops:
+            self.colorop_tone_map(capture, rgb, plane, chain, on, mult)
+        else:
+            print("SKIP colorop: PQ to SDR has no tone map on this kernel")
+        refusals = {
+            "part bypassed": (
+                [(plane, rgb, full, on)],
+                self.pipeline_objects(chain, ops, IDENTITY3, mult, bypass=("Gamma 2.2 Inverse",)),
+            ),
+            "a multiplier past range": (
+                [(plane, rgb, full, on)],
+                self.pipeline_objects(chain, ops, IDENTITY3, PQ2SDR_MULT_PAST),
+            ),
+            "a coefficient past Q10's range": (
+                [(plane, rgb, full, on)],
+                self.pipeline_objects(chain, ops, PQ2SDR_CSC_PAST, mult),
+            ),
+        }
+        if above:
+            top, top_chain = above[0]
+            refusals["on a plane above"] = (
+                [
+                    (plane, rgb, full, {"zpos": 0}),
+                    (top, rgb, full, {"zpos": 1, "COLOR_PIPELINE": top_chain[0]}),
+                ],
+                self.pipeline_objects(top_chain, ops, IDENTITY3, mult),
+            )
+        for case, (layers, objects) in refusals.items():
+            error = self.compose(layers, objects=objects, flags=TEST_ONLY | ALLOW_MODESET)
+            self.check(f"colorop: PQ to SDR {case} refused", error in REFUSED, f"(errno {error})")
+
+    def colorop_tone_map(self, capture, rgb, plane, chain, on, mult):
+        """The PQ to SDR tone map: an identity table as the table bypassed; a halving and a
+        compressing curve as the engine maps them, on the luma of the PQ codes."""
+        width, height = self.mode.hdisplay, self.mode.vdisplay
+        full = (0, 0, width, height)
+        n = PQ2SDR_TONE_POINTS
+        ramp = [i / (n - 1) for i in range(n)]
+
+        def shown(signal, tone):
+            rgb.fill_rgb(signal)
+            objects = self.pipeline_objects(chain, PQ_TO_SDR_TONE, IDENTITY3, mult, tone=tone)
+            error = self.compose([(plane, rgb, full, on)], capture, objects=objects)
+            return error, capture.pixel(width // 2, height // 2)[:3]
+
+        worst, error = 0, 0
+        for signal in PQ2SDR_SIGNALS:
+            e1, bypassed = shown(signal, None)
+            e2, identity = shown(signal, ramp)
+            error = error or e1 or e2
+            worst = max([worst] + [abs(a - b) for a, b in zip(bypassed, identity)])
+        self.check(
+            "colorop: PQ to SDR tone map at identity as bypassed",
+            not error and worst <= TOLERANCE,
+            f"max {worst}" if not error else f"(errno {error})",
+        )
+        curves = {
+            "halving": lambda x: PQ2SDR_TONE_HALF * x,
+            f"compressing at k {PQ2SDR_TONE_K}": lambda x: x / (1 + PQ2SDR_TONE_K * x),
+        }
+        for name, curve in curves.items():
+            worst, error, seen = 0, 0, []
+            for signal in PQ2SDR_SIGNALS:
+                e, got = shown(signal, [curve(x) for x in ramp])
+                error = error or e
+                want = pq_tone_mapped(signal, curve, PQ2SDR_WHITE_NITS)
+                seen.append(f"{signal}->{tuple(got)}")
+                worst = max([worst] + [abs(a - b) for a, b in zip(got, want)])
+            print(f"  tone map {name}: " + " ".join(seen))
+            self.check(
+                f"colorop: PQ to SDR tone map {name}, on the PQ codes' luma",
+                not error and worst <= TOLERANCE,
+                f"max {worst}" if not error else f"(errno {error})",
+            )
+
+    def colorop_over_pq_to_sdr(self, capture, rgb, plane, objects, on, top, ops):
+        """A half-transparent interface plane over the PQ to SDR plane blends as source-over,
+        premultiplied, on its half; the other half shows the mapped plane alone."""
+        width, height = self.mode.hdisplay, self.mode.vdisplay
+        overlay = Buffer(self.drm, 256, 256, ARGB8888)
+        a = PQ2SDR_OVER_ALPHA / 255
+        overlay.fill_rgb(tuple(round(c * a) for c in PQ2SDR_OVER), PQ2SDR_OVER_ALPHA)
+        grey = PQ2SDR_SIGNALS[2]
+        rgb.fill_rgb(grey)
+        layers = [
+            (plane, rgb, (0, 0, width, height), {**on, "zpos": 0}),
+            (top, overlay, (width // 2, 0, width - width // 2, height), {"zpos": 1}),
+        ]
+        error = self.compose(layers, capture, objects=objects)
+        mapped = to8([(pq_eotf(c / 255) / PQ2SDR_WHITE_NITS) ** (1 / 2.2) for c in grey])
+        want = tuple(round(o * a + (1 - a) * m) for o, m in zip(PQ2SDR_OVER, mapped))
+        beneath = capture.pixel(width // 4, height // 2)[:3]
+        over = capture.pixel(3 * width // 4, height // 2)[:3]
+        worst = max(abs(x - y) for x, y in zip(beneath + over, mapped + want))
+        self.check(
+            f"colorop: an interface at alpha {PQ2SDR_OVER_ALPHA} over PQ to SDR",
+            not error and worst <= TOLERANCE,
+            (
+                f"{tuple(over)} want {want}, beneath {tuple(beneath)}"
+                if not error
+                else f"(errno {error})"
+            ),
+        )
+
+    def colorop_hdr_beneath(self, capture, rgb, pipelines):
+        """Where the bottom plane offers PQ to SDR: that plane with no pipeline comes out as it went
+        in, beside a plane above mapped SDR to PQ."""
+        if not self.pq_to_sdr_pipelines()[0] or len(pipelines) < 2:
+            print("SKIP colorop: no HDR engine, or no two planes offering SDR to PQ")
+            return
+        width, height = self.mode.hdisplay, self.mode.vdisplay
+        (bottom, _), (top, chain) = list(pipelines.items())[:2]
+        layers = [
+            (bottom, rgb, (0, 0, width, height), {"zpos": 0}),
+            (
+                top,
+                rgb,
+                (width // 2, 0, width - width // 2, height),
+                {"zpos": 1, "COLOR_PIPELINE": chain[0]},
+            ),
+        ]
+        worst, error = 0, 0
+        for signal in SDR2HDR_SIGNALS:
+            rgb.fill_rgb(signal)
+            error = error or self.compose(layers, capture, objects=self.sdr_to_hdr(chain))
+            beneath = capture.pixel(width // 4, height // 2)[:3]
+            above = capture.pixel(3 * width // 4, height // 2)[:3]
+            want = to8(sdr_to_hdr([c / 255 for c in signal], "PQ"))
+            worst = max(
+                [worst]
+                + [abs(a - b) for a, b in zip(beneath, signal)]
+                + [abs(a - b) for a, b in zip(above, want)]
+            )
+        self.check(
+            "colorop: a plane passed beneath SDR to PQ, 7 colours",
+            not error and worst <= TOLERANCE,
+            f"max {worst}" if not error else f"(errno {error})",
+        )
 
     def sdr2hdr(self):
         props = self.drm.props(self.crtc, OBJ_CRTC)
@@ -2512,21 +2848,45 @@ class Box:
         self.set_mode(mode)
 
     def hdmi_audio(self):
-        """Against a screen taking 8-channel LPCM: each case plays in real time, and the controller
-        takes a lane per channel pair, the channel count, and the multichannel layout past two."""
+        """Against a screen taking 8-channel LPCM: every rate, channel count and sample container the
+        card offers plays in real time, the controller set to a lane per channel pair, the channel
+        count and the multichannel layout past two; what it does not offer, listed."""
         card = hdmi_sound_card()
         if card is None or self.crtc is None or self.hdmi_registers() is None:
             print("SKIP hdmi audio: no HDMI sound card, mode, or dw-hdmi register map")
             return
-        for channels, rate in HDMI_AUDIO_CASES:
-            took, error, regs = play_reading(card, channels, rate, self.hdmi_registers)
+        for rate, channels, sample in itertools.product(HDMI_RATES, HDMI_CHANNELS, LPCM_SAMPLES):
+            name = f"hdmi audio: {channels} channels at {rate} Hz, {sample}"
+            took, error, regs = play_reading(
+                card, channels, rate, self.hdmi_registers, sample=sample
+            )
+            if NOT_OFFERED.search(error):
+                print(f"SKIP {name}: not offered ({error.strip()})")
+                continue
             got = (regs.get(AUD_CONF0, 0) & 0xF, regs.get(FC_AUDICONF0, 0) >> 4 & 7)
             got += (regs.get(FC_AUDSCONF, 0) & 1,)
             want = ((1 << math.ceil(channels / 2)) - 1, channels - 1, int(channels > 2))
             self.check(
-                f"hdmi audio: {channels} channels at {rate} Hz",
+                name,
                 not error and abs(took - PLAY_SECONDS) <= PLAY_SLACK and got == want,
                 f"({took:.2f} s, lanes {got[0]:#x}, CC {got[1]}, layout {got[2]}) {error}",
+            )
+        for channels, rate, mode in PASSTHROUGH_CASES:
+            name = f"hdmi audio: IEC 61937 passthrough, {channels} channels at {rate} Hz"
+            with non_audio(card):
+                took, error, regs = play_reading(
+                    card, channels, rate, self.hdmi_registers, sample="IEC958_SUBFRAME_LE"
+                )
+            if NOT_OFFERED.search(error):
+                print(f"SKIP {name}: not offered ({error.strip()})")
+                continue
+            got = (regs.get(AUD_CONF1, 0), regs.get(AUD_CONF2, 0))
+            self.check(
+                name,
+                not error
+                and abs(took - PLAY_SECONDS) <= PLAY_SLACK
+                and got == (AUD_CONF1_BPCUV, mode),
+                f"({took:.2f} s, AUD_CONF1 {got[0]:#x}, AUD_CONF2 {got[1]:#x}) {error}",
             )
 
     def sinks(self, name, eotfs):
@@ -2620,6 +2980,50 @@ class Box:
         )
         self.drm.commit({self.crtc: {prop: 0}, self.hdmi_connector: {bpc: before}})
         self.drm.unblob(blob)
+
+    def cursor(self):
+        """The CRTC's cursor plane over the desktop: a CURSOR_SIDE square shows where it is put, on
+        the screen and half past each corner, the desktop beside it."""
+        types = {p: self.plane_info(p)["type"] for p in self.planes}
+        cursors = [p for p, t in types.items() if t == "cursor"]
+        primary = next((p for p, t in types.items() if t == "primary"), None)
+        capture = self.capture_buffer() if self.writeback and cursors and primary else None
+        if capture is None:
+            print("SKIP cursor: no cursor plane, primary plane or writeback capture")
+            return
+        width, height = self.mode.hdisplay, self.mode.vdisplay
+        desktop = Buffer(self.drm, width, height, XRGB8888)
+        desktop.fill_rgb(DESKTOP_RGB)
+        cursor = Buffer(self.drm, CURSOR_SIDE, CURSOR_SIDE, ARGB8888)
+        cursor.fill_rgb(CURSOR_RGB)
+        half = CURSOR_SIDE // 2
+        scale = capture.width / width
+        diff = lambda a, b: max(abs(x - y) for x, y in zip(a, b))
+        for name, (x, y) in (
+            ("on the screen", (width // 4, height // 4)),
+            ("past the bottom right", (width - half, height - half)),
+            ("past the top left", (-half, -half)),
+        ):
+            error = self.compose(
+                [
+                    (primary, desktop, (0, 0, width, height), {}),
+                    (cursors[0], cursor, (x, y, CURSOR_SIDE, CURSOR_SIDE), {}),
+                ],
+                capture,
+            )
+            inside = (
+                (max(x, 0) + min(x + CURSOR_SIDE, width)) // 2,
+                (max(y, 0) + min(y + CURSOR_SIDE, height)) // 2,
+            )
+            beside = (inside[0], y - 8 if y > 8 else y + CURSOR_SIDE + 8)
+            seen = [capture.pixel(int(px * scale), int(py * scale)) for px, py in (inside, beside)]
+            self.check(
+                f"cursor: {name}",
+                not error
+                and diff(seen[0], CURSOR_RGB) <= TOLERANCE
+                and diff(seen[1], DESKTOP_RGB) <= TOLERANCE,
+                f"(errno {error}, cursor {seen[0]}, beside {seen[1]})",
+            )
 
     def underruns(self):
         counters = glob.glob("/sys/kernel/debug/dri/*/crtc-*/underruns")
@@ -3019,6 +3423,7 @@ def run(synthetic_sink):
     box.pacing()
     box.hdmi()
     box.hdr10plus()
+    box.cursor()
     box.underruns()
     box.record_maps()
     os.close(box.drm.fd)

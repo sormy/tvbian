@@ -3,11 +3,12 @@
 
     python3 screen.py
 
-Renders deterministic frames at the display's mode with GLES2 on GBM, each about 48,000 small
-triangles over the whole screen, puts each on a plane by an atomic commit and captures the scanout
-by writeback; then renders the same frames with llvmpipe the same way. Checks, frame by frame:
-the GPU's capture matches llvmpipe's, each frame differs from the one before, and the kernel logs
-no GPU job timeout or fault. Exit 0 all passed, 1 a failure, 77 nothing to check.
+On a synthetic 1080p screen, then a 4K one, renders deterministic frames at its mode with GLES2 on
+GBM, each about 48,000 small triangles over the whole screen, puts each on a plane by an atomic
+commit and captures the scanout by writeback; then renders the same frames with llvmpipe the same
+way. Checks, frame by frame: the GPU's capture matches llvmpipe's, each frame differs from the one
+before, and the kernel logs no GPU job timeout or fault. A screen whose mode the box does not set is
+skipped. Exit 0 all passed, 1 a failure, 77 nothing to check.
 """
 
 import ctypes
@@ -151,12 +152,17 @@ class Scanout:
         self.fb = box.drm.call("addfb2", cmd).fb_id
 
 
-def render(tag):
-    """One renderer's captures, a file a frame, under OUT."""
+def render(tag, width):
+    """One renderer's captures at a mode width wide, a file a frame, under OUT."""
     box = display.Box()
     if box.crtc is None or not box.writeback:
         print("SKIP screen: no active CRTC or no writeback connector")
         return 77
+    if box.mode.hdisplay != width:
+        offered = [m for m in box.connector_modes() if m.hdisplay == width]
+        if not offered or box.set_mode(offered[0]):
+            print(f"SKIP screen: no mode {width} wide set")
+            return 77
     width, height = box.mode.hdisplay, box.mode.vdisplay
     capture = box.capture_buffer()
     if capture is None:
@@ -172,7 +178,7 @@ def render(tag):
         )
         (OUT / f"{tag}-{k}.raw").write_bytes(bytes(capture.map) if not error else b"")
         gbm.release(bo)
-    (OUT / "size").write_text(f"{capture.width} {capture.height}")
+    (OUT / "size").write_text(f"{capture.width} {capture.height} {width} {height}")
     print(f"{tag}: {renderer}, {width}x{height}, capture {capture.width}x{capture.height}")
     return 0
 
@@ -207,19 +213,42 @@ def where(a, b, width):
     return f"{off}, in {len(tiles)} tiles over {span}"
 
 
+# a synthetic screen by name, its EDID and the mode width it sets: 1080p, and 4K for a framebuffer
+# wider than a 2048-pixel tiler bin
+SCREENS = {"1080p": (display.hdr_edid, 1920), "4K": (lambda: display.hdr_edid(ladder=True), 3840)}
+RUNS = {"gpu": {}, "llvmpipe": {"MESA_LOADER_DRIVER_OVERRIDE": "kms_swrast"}}
+
+
 def main():
     if len(sys.argv) > 1:
-        return render(sys.argv[1])
+        return render(sys.argv[1], int(sys.argv[2]))
     OUT.mkdir(parents=True, exist_ok=True)
     before = subprocess.run(["dmesg"], capture_output=True, text=True).stdout.count("\n")
-    runs = {"gpu": {}, "llvmpipe": {"MESA_LOADER_DRIVER_OVERRIDE": "kms_swrast"}}
-    # with no screen plugged in, a synthetic one stands in, so the box needs nobody
-    with display.hdr_sink():
-        for tag, env in runs.items():
-            child = [sys.executable, __file__, tag]
+    checked = [on_screen(name, edid(), width) for name, (edid, width) in SCREENS.items()]
+    failures = sum(f for f in checked if f is not None)
+    new = subprocess.run(["dmesg"], capture_output=True, text=True).stdout.splitlines()[before:]
+    faults = [line for line in new if re.search(r"panfrost.*(timeout|fault)", line, re.I)]
+    failures += bool(faults)
+    print(f"{'PASS' if not faults else 'FAIL'} screen: no GPU job timeout or fault ({len(faults)})")
+    if all(f is None for f in checked) and not faults:
+        return 77
+    return 1 if failures else 0
+
+
+def on_screen(name, edid, width):
+    """The GPU's frames against llvmpipe's on a synthetic screen, any screen attached aside, so the
+    box needs nobody; the failures, None where the screen was not checked."""
+    with display.hdr_sink(edid):
+        for tag, env in RUNS.items():
+            child = [sys.executable, __file__, tag, str(width)]
             rc = subprocess.run(child, env={**os.environ, **env}).returncode
             if rc:
-                return rc
+                print(f"SKIP screen {name}: the {tag} run returned {rc}")
+                return None if rc == 77 else 1
+    mode_width = int((OUT / "size").read_text().split()[2])
+    if mode_width != width:
+        print(f"SKIP screen {name}: the box set a mode {mode_width} wide")
+        return None
     failures = 0
     for k in range(FRAMES):
         gpu, ref = (OUT / f"gpu-{k}.raw").read_bytes(), (OUT / f"llvmpipe-{k}.raw").read_bytes()
@@ -227,22 +256,21 @@ def main():
         ok = same >= SAME_FLOOR
         failures += not ok
         print(
-            f"{'PASS' if ok else 'FAIL'} screen: frame {k} against llvmpipe, {same:.4%} the same, {db:.1f} dB"
+            f"{'PASS' if ok else 'FAIL'} screen {name}: frame {k} against llvmpipe, {same:.4%} the"
+            f" same, {db:.1f} dB"
         )
         if not ok:
-            width = int((OUT / "size").read_text().split()[0])
-            print(f"RECORD screen: frame {k} against llvmpipe: {where(gpu, ref, width)}")
+            capture_width = int((OUT / "size").read_text().split()[0])
+            print(f"RECORD screen {name}: frame {k}: {where(gpu, ref, capture_width)}")
         if k:
             moved = compare(gpu, (OUT / f"gpu-{k - 1}.raw").read_bytes())[0] < SAME_FLOOR
             failures += not moved
-            print(f"{'PASS' if moved else 'FAIL'} screen: frame {k} differs from frame {k - 1}")
-    new = subprocess.run(["dmesg"], capture_output=True, text=True).stdout.splitlines()[before:]
-    faults = [line for line in new if re.search(r"panfrost.*(timeout|fault)", line, re.I)]
-    failures += bool(faults)
-    print(f"{'PASS' if not faults else 'FAIL'} screen: no GPU job timeout or fault ({len(faults)})")
+            print(
+                f"{'PASS' if moved else 'FAIL'} screen {name}: frame {k} differs from frame {k - 1}"
+            )
     for f in OUT.glob("*.raw"):
         f.unlink()
-    return 1 if failures else 0
+    return failures
 
 
 if __name__ == "__main__":

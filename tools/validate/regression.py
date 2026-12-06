@@ -13,8 +13,10 @@ From the host, in the repo checkout:
 deploy installs the board's kernels, tools and its package built fresh from this tree, checks on
 the host what needs the repo (the box runs the repo's tree, its upstream view proves), then copies
 the suite to the box with its plan and starts it: onbox.py, run by a systemd unit at every boot,
-switches to each kernel of the board's family and its -next, with a guard that brings the default
-back if a kernel brings no network up, and runs the profile's steps:
+enters each kernel of the board's family and its -next by kexec_once.py, the boot menu untouched,
+so any reset, a crash, the watchdog or a reboot step, brings the default back, from which the
+kernel is entered again; a guard reboots a kernel that brings no network up; and runs the
+profile's steps:
 
     every profile runs every step: box.py's phases, a soak, display.py, screen.py, video decode,
     dEQP, a panic, an unpinged watchdog and warm reboots. short samples; default runs it all;
@@ -64,7 +66,7 @@ import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from box import PROFILES as SCOPES, TEST_TOOLS, crypto_default_fastest
+from box import PROFILES as SCOPES, TEST_TOOLS, crypto_default_preferred
 from onbox import Step
 from gpu import GLES2, SUITE, expectations, suite_toml
 from results import Verdicts
@@ -103,7 +105,7 @@ ON_BOX = (
     "v4l2_request.py",
     "results.py",
     "known.conf",
-    "boot_once.py",
+    "kexec_once.py",
 )
 # per kernel family: video.py's engine and the Mesa CI GPU nearest the box's
 ENGINE = {"sunxi64": "sunxi", "rk35xx": "rkmpp", "meson64": "meson"}
@@ -202,8 +204,9 @@ missing=$(for t in $tools; do
 done)
 [ -z "$missing" ] || apt-get update -qq
 [ -n "$missing$*" ] || exit 0
-# --reinstall: a local build keeps its version, 0~local, and apt would skip it
-apt-get install -y -qq --reinstall $missing "$@"
+# --reinstall: a local build keeps its version, 0+local, and apt would skip it; and over a released
+# box that build is older than what it has
+apt-get install -y -qq --reinstall --allow-downgrades $missing "$@"
 """
 # our FFmpeg, the shadow of Debian's, by package name less its soname
 FFMPEG = (
@@ -265,6 +268,28 @@ def kernels(family: str, debs: list[str], which: str = "all") -> list[str]:
             newest = max(versions, key=lambda v: [int(p) for p in v.split(".")])
             out.append(f"{newest}-tvb-{family}{release}")
     return out
+
+
+def kernel_debs(
+    debs: list[Path], releases: list[str], families: list[str], metas: tuple[str, ...] = ()
+) -> list[str]:
+    """Each release's newest-built kernel image and, of its very version, the out-of-tree modules
+    of each family the box has and each kernel metapackage it has, whose release pins its image's
+    version: one build of each, where several sit side by side."""
+    wanted, names = [], {d.name for d in debs}
+    for release in releases:
+        images = [d for d in debs if d.name.startswith(f"linux-image-{release}_")]
+        if not images:
+            continue
+        image = max(images, key=lambda d: d.stat().st_mtime)
+        version = image.name.split("_")[1]
+        wanted.append(image.name)
+        for family in {f.split("-modules-")[0] for f in families}:
+            module = f"{family}-modules-{release}_{version}_arm64.deb"
+            if any(d.name == module for d in debs):
+                wanted.append(module)
+        wanted += [n for meta in metas if (n := f"{meta}_{version}_arm64.deb") in names]
+    return wanted
 
 
 def newest(pattern: str) -> list[str]:
@@ -463,9 +488,11 @@ class NotStarted(Exception):
 # lacking one a run's steps need is refused before the run, not reported untested at its end
 BOX_COMMANDS = {
     "aplay": ("alsa-utils", ("audio", "probe", "display-full")),
+    "iecset": ("alsa-utils", ("display-full",)),
     "btmgmt": ("bluez", ("network",)),
     "cec-ctl": ("v4l-utils", ("display",)),
     "drm_info": ("drm-info", ("display",)),
+    "dmsetup": ("dmsetup", ("crypto",)),
     "ethtool": ("ethtool", ("probe",)),
     "fio": ("fio", ("storage",)),
     "glmark2-es2-drm": ("glmark2-es2-drm", ("gpu", "soak")),
@@ -555,15 +582,9 @@ class Deployment:
         suite's tools: each sent and installed only when the box lacks that very file.
         """
         board = max(DEBS.glob(f"tvb-{self.board}_*.deb"), key=lambda d: d.stat().st_mtime)
-        names = [d.name for d in DEBS.glob("*.deb")]
         families = self.box.run("dpkg-query -W -f '${Package}\\n' 'tvb-*-modules-*'").split()
-        wanted = [
-            n
-            for n in names
-            for r in releases
-            if n.startswith(f"linux-image-{r}_")
-            or any(n.startswith(f"{f.split('-modules-')[0]}-modules-{r}_") for f in families)
-        ]
+        metas = self.box.run("dpkg-query -W -f '${Package}\\n' 'linux-image-tvb-*'").split()
+        wanted = kernel_debs(list(DEBS.glob("*.deb")), releases, families, tuple(metas))
         if missing := [
             r for r in releases if not any(n.startswith(f"linux-image-{r}_") for n in wanted)
         ]:
@@ -909,7 +930,9 @@ def run(args: argparse.Namespace) -> int:
     if ended == "done" and args.power_switch:
         switch = PowerSwitch(board, box, args.power_switch)
         switch.record(switch.run(kernels))
-    report(argparse.Namespace(dir=str(fetch([args.box]))))
+    collected = fetch([args.box])
+    if collected.is_dir():  # a box that never answered left nothing to report
+        report(argparse.Namespace(dir=str(collected)))
     return 0 if ended == "done" else 1
 
 
@@ -1341,7 +1364,7 @@ def probe_table(folder: Path) -> str:
 
 
 def crypto_table(folder: Path) -> str:
-    """box.py's crypto lines: each driver's MB/s, the one the kernel uses and the fastest, and
+    """box.py's crypto lines: each driver's MB/s, the one the kernel uses and the preferred, and
     the engine's recovery from a failed job."""
     path = folder / "crypto.txt"
     if not path.exists():
@@ -1352,8 +1375,8 @@ def crypto_table(folder: Path) -> str:
         if line.startswith(("crypto.bench.", "crypto.recovery."))
     ]
     benched = [line for line in lines if " MB/s; " in line]
-    slower = sum(not crypto_default_fastest(line) for line in benched)
-    summary = f"crypto: {len(benched)} algorithms, {slower} defaults not the fastest"
+    wrong = sum(not crypto_default_preferred(line) for line in benched)
+    summary = f"crypto: {len(benched)} algorithms, {wrong} defaults not the preferred"
     body = "\n".join(f"    {line}" for line in lines)
     return f"\n<details><summary>{summary}</summary>\n\n{body}\n</details>"
 

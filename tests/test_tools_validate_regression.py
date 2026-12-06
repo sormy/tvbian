@@ -104,6 +104,80 @@ class KernelsTest(unittest.TestCase):
         )
 
 
+class KernelDebsTest(unittest.TestCase):
+    RELEASE = "7.3.7-tvb-rk35xx-next2"
+
+    def debs(self, names_by_age: list[str]) -> list[Path]:
+        """The files named, each built a second after the one before it."""
+        folder = Path(tempfile.mkdtemp())
+        paths = []
+        for age, name in enumerate(names_by_age):
+            path = folder / name
+            path.write_bytes(b"")
+            os.utime(path, (age, age))
+            paths.append(path)
+        return paths
+
+    def test_one_build_each_the_newest_and_its_modules_alone(self) -> None:
+        r = self.RELEASE
+        debs = self.debs(
+            [
+                f"linux-image-{r}_7.3.7-0+local_arm64.deb",
+                f"tvb-aic8800-modules-{r}_7.3.7-0+local_arm64.deb",
+                f"linux-image-{r}_7.3.7-0~dbg9_arm64.deb",
+                f"tvb-aic8800-modules-{r}_7.3.7-0~dbg9_arm64.deb",
+                f"tvb-tm16xx-modules-{r}_7.3.7-0~dbg9_arm64.deb",
+            ]
+        )
+        families = [f"tvb-aic8800-modules-{r}", f"tvb-tm16xx-modules-{r}"]
+        self.assertEqual(
+            sorted(regression.kernel_debs(debs, [r], families)),
+            [
+                f"linux-image-{r}_7.3.7-0~dbg9_arm64.deb",
+                f"tvb-aic8800-modules-{r}_7.3.7-0~dbg9_arm64.deb",
+                f"tvb-tm16xx-modules-{r}_7.3.7-0~dbg9_arm64.deb",
+            ],
+        )
+
+    def test_a_release_without_an_image_gives_nothing(self) -> None:
+        debs = self.debs([f"tvb-aic8800-modules-{self.RELEASE}_7.3.7-0+local_arm64.deb"])
+        families = [f"tvb-aic8800-modules-{self.RELEASE}"]
+        self.assertEqual(regression.kernel_debs(debs, [self.RELEASE], families), [])
+
+    def test_a_metapackage_the_box_has_comes_at_its_images_version(self) -> None:
+        """The box's metapackage pins its image's version: the local image needs the local one."""
+        r = self.RELEASE
+        meta = "linux-image-tvb-rk35xx-next2"
+        debs = self.debs(
+            [
+                f"linux-image-{r}_7.3.7-0+local_arm64.deb",
+                f"{meta}_7.3.7-0+local_arm64.deb",
+                f"{meta}_7.3.6-0+local_arm64.deb",
+                "linux-image-tvb-rk35xx_7.3.7-0+local_arm64.deb",
+            ]
+        )
+        self.assertEqual(
+            sorted(regression.kernel_debs(debs, [r], [], (meta,))),
+            [f"linux-image-{r}_7.3.7-0+local_arm64.deb", f"{meta}_7.3.7-0+local_arm64.deb"],
+        )
+        self.assertEqual(
+            regression.kernel_debs(debs, [r], []), [f"linux-image-{r}_7.3.7-0+local_arm64.deb"]
+        )
+
+    def test_a_module_of_another_version_is_left(self) -> None:
+        r = self.RELEASE
+        debs = self.debs(
+            [
+                f"tvb-aic8800-modules-{r}_7.3.7-0~dbg1_arm64.deb",
+                f"linux-image-{r}_7.3.7-0+local_arm64.deb",
+            ]
+        )
+        self.assertEqual(
+            regression.kernel_debs(debs, [r], [f"tvb-aic8800-modules-{r}"]),
+            [f"linux-image-{r}_7.3.7-0+local_arm64.deb"],
+        )
+
+
 class StepsTest(unittest.TestCase):
     @staticmethod
     def deb(control: dict[str, bytes], data: dict[str, bytes]) -> bytes:

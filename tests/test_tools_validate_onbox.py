@@ -80,13 +80,35 @@ class OnboxTest(unittest.TestCase):
         with (
             mock.patch.object(onbox.os, "uname", return_value=running),
             mock.patch.object(onbox, "boot_id", return_value="boot-a"),
-            mock.patch.object(onbox, "reboot") as reboot,
+            mock.patch.object(onbox, "reboot"),
+            mock.patch.object(onbox.subprocess, "run"),
+            mock.patch.object(onbox, "kexec_into") as kexec_into,
         ):
             onbox.step()
-        reboot.assert_called_once()
-        pending = onbox.State.load().pending
-        self.assertEqual(pending.kind if pending else None, "switch")
-        self.assertEqual(onbox.default_entry(), "l1")
+        kexec_into.assert_called_once_with("6.18.63-tvb-sunxi64")
+        self.assertEqual(onbox.default_entry(), "l1")  # entered by kexec, the menu untouched
+
+    def test_a_box_back_on_its_default_enters_the_kernel_again(self) -> None:
+        """A reset that came back on the default: the kernel entered again, its steps not run on
+        the default; a kexec that comes back fails the kernel, and the run goes on."""
+        onbox.HERE, onbox.RESULTS = self.dir, self.dir / "results"
+        after = onbox.Step("video", ["sh", "-c", "touch ran"], 30)
+        plan = {"board": "tanix-tx1-v2", "kernels": ["7.3.4-tvb-sunxi64"], "reboots": 0}
+        plan["steps"] = [vars(after)]
+        (self.dir / "plan.json").write_text(json.dumps(plan))
+        onbox.State(default="l1", booted=True).save()
+        running = SimpleNamespace(release="6.18.63-tvb-sunxi64")
+        with (
+            mock.patch.object(onbox.os, "uname", return_value=running),
+            mock.patch.object(onbox, "reboot"),
+            mock.patch.object(onbox.subprocess, "run"),
+            mock.patch.object(onbox, "kexec_into") as kexec_into,
+        ):
+            onbox.step()
+        kexec_into.assert_called_once_with("7.3.4-tvb-sunxi64")
+        self.assertFalse((self.dir / "ran").exists())
+        boot = self.dir / "results" / "7.3.4-tvb-sunxi64" / "boot.txt"
+        self.assertIn("FAIL boot: 7.3.4-tvb-sunxi64 did not come up", boot.read_text())
 
     def planned(self, known: str) -> Path:
         """A plan whose system step fails a check, then a video step: its folder."""
@@ -168,7 +190,9 @@ class OnboxTest(unittest.TestCase):
         (self.dir / "plan.json").write_text(json.dumps(plan))
         (self.dir / "known.conf").write_text("")
         onbox.State(default="l1", booted=True).save()
+        running = SimpleNamespace(release="6.18.63-tvb-sunxi64")
         with (
+            mock.patch.object(onbox.os, "uname", return_value=running),
             mock.patch.object(onbox, "boot_id", return_value="boot-a"),
             mock.patch.object(onbox, "reboot"),
             mock.patch.object(onbox.subprocess, "run"),

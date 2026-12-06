@@ -49,7 +49,7 @@ class KexecOnceTest(unittest.TestCase):
                     ],
                 )
 
-    def test_the_running_tree_s_memory_serial_and_ethernet_address(self) -> None:
+    def test_the_running_tree_s_memory_serial_and_addresses(self) -> None:
         live = Path(tempfile.mkdtemp())
         (live / "memory-controller").mkdir()  # next2 names a node so; it is no memory
         (live / "memory").mkdir()
@@ -58,7 +58,11 @@ class KexecOnceTest(unittest.TestCase):
         for node in ("ethernet@ffbd0000", "ethernet@ffbe0000"):
             (live / node).mkdir()
             (live / node / "local-mac-address").write_bytes(bytes.fromhex("00ef004a43a6"))
-        paths = ["/", "/soc", "/soc/ethernet@ffbd0000"]
+        (live / "serial@5000c00/bluetooth").mkdir(parents=True)
+        (live / "serial@5000c00/bluetooth/local-bd-address").write_bytes(
+            bytes.fromhex("b33ad4d40088")
+        )
+        paths = ["/", "/soc", "/soc/ethernet@ffbd0000", "/soc/serial@5000c00/bluetooth"]
         self.assertEqual(
             kexec_once.boot_fixups(live, paths),
             [
@@ -66,6 +70,12 @@ class KexecOnceTest(unittest.TestCase):
                 ("x", "/memory", "reg", ["0x0", "0x200000", "0x0", "0x7fe00000"]),
                 ("s", "/", "serial-number", ["6a97e688395beb4d"]),
                 ("bx", "/soc/ethernet@ffbd0000", "local-mac-address", "00 ef 00 4a 43 a6".split()),
+                (
+                    "bx",
+                    "/soc/serial@5000c00/bluetooth",
+                    "local-bd-address",
+                    "b3 3a d4 d4 00 88".split(),
+                ),
             ],
         )
 
@@ -74,6 +84,18 @@ class KexecOnceTest(unittest.TestCase):
             kexec_once.fdtput_command(Path("t.dtb"), "x", "/memory", "reg", ["0x0"]),
             ["fdtput", "-p", "-t", "x", "t.dtb", "/memory", "reg", "0x0"],
         )
+
+    def test_files_under_test_replace_the_entrys_and_leave_the_words(self) -> None:
+        own = {"linux": "/boot/vmlinuz-r", "fdt": "/usr/lib/tvb/fdt/r/board.dtb", "append": "ro"}
+        for args, want in (
+            ([], (own, [])),
+            (
+                ["--tree=/var/tmp/new.dtb", "loglevel=8", "--kernel=/var/tmp/Image"],
+                ({**own, "fdt": "/var/tmp/new.dtb", "linux": "/var/tmp/Image"}, ["loglevel=8"]),
+            ),
+        ):
+            with self.subTest(args=args):
+                self.assertEqual(kexec_once.entry_under_test(args, own), want)
 
 
 if __name__ == "__main__":

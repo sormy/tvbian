@@ -377,6 +377,58 @@ class RecoveryTest(unittest.TestCase):
                 self.assertEqual(self.recovery(takes, kernel, log, after)["verdict"], verdict)
 
 
+class CorruptTest(unittest.TestCase):
+    """A clip damaged and decoded CORRUPT_REPEATS times, then the clean clip."""
+
+    def corrupt(self, rc: int, line: str, made: int, before: str, after: str) -> dict:
+        log: list[str] = []
+        verdicts = iter([before, after])
+
+        def sh(cmd: list[str], timeout: float | None = None) -> tuple[int, str, float]:
+            if "-bsf:v" in cmd:
+                Path(cmd[-1]).touch()
+                return made, "", 0.0
+            log.append(line)
+            return rc, "", 0.0
+
+        with tempfile.TemporaryDirectory() as root, mock.patch.multiple(
+            video,
+            BOX_DIR=root,
+            CORRUPT_REPEATS=2,
+            sh=mock.Mock(side_effect=sh),
+            dmesg_lines=mock.Mock(side_effect=lambda: list(log)),
+            decode_case=mock.Mock(side_effect=lambda *_, **__: {"verdict": next(verdicts)}),
+        ):
+            return video.corrupt_case("ffmpeg", "sunxi", "hevc", "1920x1080", "c.mp4", [], "dense")
+
+    def test_the_verdict(self) -> None:
+        fault = "sun50i-iommu 30f0000.iommu: Page fault for 0xf8f01000 (master 3, dir rd)"
+        refusal = "cedrus 1c0e000.video-codec: failed to configure engine job: -61"
+        timeout = "cedrus 1c0e000.video-codec: frame processing timed out!"
+        for rc, line, made, before, after, verdict in (
+            (0, "", 0, "pass", "pass", "pass"),
+            (0, refusal, 0, "pass", "pass", "pass"),
+            (124, "", 0, "pass", "pass", "broken"),
+            (-11, "", 0, "pass", "pass", "broken"),
+            (255, "", 0, "pass", "pass", "pass"),
+            (0, fault, 0, "pass", "pass", "broken"),
+            (0, timeout, 0, "pass", "pass", "broken"),
+            (0, "", 0, "pass", "broken", "broken"),
+            (0, "", 0, "broken", "broken", "pass"),
+            (0, "", 1, "pass", "pass", "skipped"),
+            (0, "", 0, "refused", "refused", "refused"),
+        ):
+            with self.subTest(rc=rc, line=line, made=made, before=before, after=after):
+                rec = self.corrupt(rc, line, made, before, after)
+                self.assertEqual(rec["verdict"], verdict)
+
+    def test_every_decode_and_kernel_line_is_counted(self) -> None:
+        fault = "sun50i-iommu 30f0000.iommu: Page fault for 0xf8f01000 (master 3, dir rd)"
+        rec = self.corrupt(124, fault, 0, "pass", "pass")
+        self.assertEqual((rec["decodes"], rec["hangs"], rec["fault"]), (2, 2, 2))
+        self.assertEqual(rec["kernel"][0], fault)
+
+
 class HardwareOnlyTest(unittest.TestCase):
     def test_every_hwaccel_refuses_the_cpu_and_says_so_as_a_fallback(self) -> None:
         for engine, eng in video.ENGINES.items():

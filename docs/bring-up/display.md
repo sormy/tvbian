@@ -75,8 +75,11 @@
 - [ ] **H4** 👤 Optional: the refresh follows the content's frame rate; VRR, QMS and ALLM where
       offered
 - [ ] **H5** Every sound card plays 2 s of audio in 2 s, at every rate it offers
-- [ ] **H6** 2, 6 and 8 channels, and 8 at 192 kHz, play in real time to a synthetic 7.1 screen, the
-      controller set to one lane per channel pair and to the stream's channel count (`hdmi audio`)
+- [ ] **H6** Every LPCM rate from 32 to 192 kHz, at 2, 6 and 8 channels and in 16-, 24- and 32-bit
+      containers, plays in real time to a synthetic 7.1 screen, the controller set to one lane per
+      channel pair and to the stream's channel count, a combination not offered listed; IEC 61937
+      passthrough, as IEC958 subframes marked non-audio, plays in real time as NLPCM in stereo at
+      32, 44.1, 48, 176.4 and 192 kHz and as HBR at 8 channels and 192 kHz (`hdmi audio`)
 - [ ] **H7** 👤 Optional: AC3 and DTS pass through to a receiver
 - [ ] **H8** `cec-ctl` shows a physical address
 - [ ] **H9** `ddcutil getvcp 10` reads a monitor's brightness
@@ -104,4 +107,9 @@
       writeback after gamma; the plane checks after it still pass (`gamma`)
 - [ ] **H26** A plane's SDR-to-PQ and SDR-to-HLG color pipeline matches BT.2408's SDR in HDR by
       writeback; one partly bypassed, or set apart from another plane's where the stage is shared,
-      is refused (`colorop`)
+      is refused. Where the bottom plane offers PQ to SDR, it matches PQ decoded to a 100-nit
+      display and gamma 2.2, an interface plane over it blends source-over, and a bottom plane with
+      no pipeline passes unmapped beneath planes mapped to PQ; partly bypassed, a multiplier past
+      range or on a plane above, refused (`colorop`)
+- [ ] **H27** A cursor plane where the CRTC has one: a small ARGB square shows where it is put, on
+      the screen and half past each corner, the desktop beside it (`cursor`)

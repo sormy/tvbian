@@ -47,7 +47,7 @@ CODECS = {
     "MPEG-1/2": ("MPG1", "MPG2", "MG2S"),
     "MPEG-4, H.263": ("MPG4", "MG4S", "H263"),
     "VP8": ("VP80", "VP8F"),
-    "VC-1": ("VC1G", "VC1L"),
+    "VC-1": ("VC1G", "VC1L", "SVC1"),
     "JPEG": ("JPEG", "MJPG"),
 }
 # DRM
@@ -69,7 +69,7 @@ RATES += (176400, 192000)
 PROBE_SAMPLES = 64
 # a crypto driver that is software or the CPU's own instructions, by its name
 SOFTWARE_CRYPTO = re.compile(
-    r"generic|-ce\b|-neon|arm64|-lib|cipher_null|-scomp|cprng"
+    r"generic|(?<!sun8i)-ce\b|-neon|arm64|-lib|cipher_null|-scomp|cprng"
     r"|^(drbg|jitter|cryptd|pkcs|hmac|ecdh|ecdsa|rsa|lzo|lz4|zstd|deflate|zlib)"
     r"|\("
 )
@@ -99,7 +99,7 @@ def system() -> Iterator[Line]:
     on = [d[0] for d in domains if d[1] == "on"]
     yield "power domains", bool(domains), f"{len(domains)} domains, on: {' '.join(on) or 'none'}"
     clocks = read("/sys/kernel/debug/clk/clk_summary").splitlines()
-    plls = [c.split() for c in clocks if re.match(r"^\s*pll_\S+\s", c)]
+    plls = [c.split() for c in clocks if re.match(r"^\s*pll[_-]\S+\s", c)]
     yield "PLLs", bool(plls), " ".join(f"{p[0]} {int(p[4]) // 1000000} MHz" for p in plls)
     channels = glob.glob("/sys/class/dma/dma*chan*")
     busy = sum(read(f"{c}/in_use") == "1" for c in channels)

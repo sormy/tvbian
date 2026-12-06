@@ -5,8 +5,9 @@ profile, across the reboots the run makes itself. regression.py deploys it and c
     python3 onbox.py step     what tvb-regress.service runs at every boot
 
 plan.json, beside this file, is what to run; state.json, how far it got; results/<kernel>/, what
-each step printed, and results/run.log, when. A step that reboots the box (a kernel switch, a
-panic, the watchdog, a reboot) records what it began, and the next boot records how it ended.
+each step printed, and results/run.log, when. Each kernel is entered by kexec, the boot menu
+untouched: a step that resets the box (a panic, the watchdog, a reboot) records what it began, the
+default boots, records how it ended, and enters the kernel again.
 When the plan is done the boot default comes back, the unit is disabled and results/done is
 written.
 """
@@ -150,8 +151,26 @@ def entry_for(release: str) -> str | None:
 
 
 def set_default(entry: str) -> None:
+    """The menu booting entry by default, written beside it and moved over it: U-Boot reads it."""
     text = re.sub(r"^default .*$", f"default {entry}", EXTLINUX.read_text(), flags=re.MULTILINE)
-    EXTLINUX.write_text(text)
+    if text == EXTLINUX.read_text():
+        return
+    new = EXTLINUX.with_suffix(".conf.new")
+    with new.open("w") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(new, EXTLINUX)
+    subprocess.run(["sync"], check=False)
+
+
+def kexec_into(release: str) -> None:
+    """Release entered by kexec, the boot menu untouched: any reset boots the default. Returns
+    only where the kexec failed."""
+    subprocess.run(["sync"], check=False)
+    loaded = subprocess.run([sys.executable, str(HERE / "kexec_once.py"), release], check=False)
+    if loaded.returncode == 0:
+        time.sleep(600)  # kexec_once.py's kexec ends the process
 
 
 def reboot() -> None:
@@ -288,6 +307,8 @@ def step() -> int:
     plan, state = Plan.load(), State.load()
     if not state.default:
         state.default = (entry_for(plan.default) if plan.default else None) or default_entry()
+        set_default(state.default)  # the installs moved it to the newest kernel
+        state.save()
     return run_kernels(plan, state)
 
 
@@ -302,30 +323,36 @@ def run_kernels(plan: Plan, state: State) -> int:
         ended(state, out)
         if switched and os.uname().release == release:
             state.booted = True
-        if not state.booted:  # booted even when already running it: the install takes effect
+        elif state.booted and os.uname().release != release:
+            # a reboot, a panic or the watchdog brings the default back: release entered again
+            state.booted = False
+        if not state.booted:
             entry = entry_for(release)
-            if entry is None or switched:  # no entry, or the guard brought the default back
+            if entry is None or switched:  # no entry, or its kexec came back to the default
                 log(f"{release}: {'no extlinux entry' if entry is None else 'did not boot'}")
                 record(out, "boot", [f"FAIL boot: {release} did not come up"])
-                state.kernel += 1
-                state.save()
+                next_kernel(state)
                 continue
             state.begin("switch", release)
-            set_default(entry)
-            log(f"{release}: booting {entry}")
-            reboot()
-            return 0
+            log(f"{release}: entering {entry} by kexec")
+            kexec_into(release)
+            log(f"{release}: the kexec failed")
+            continue
         if not carry_on(plan, state, out):
             return 0  # a step rebooted the box; the next boot resumes
-        state.kernel, state.steps_done, state.reboots_done, state.recovery, state.booted = (
-            state.kernel + 1,
-            [],
-            0,
-            0,
-            False,
-        )
-        state.save()
+        next_kernel(state)
     return finish(state, "done", "the default back")
+
+
+def next_kernel(state: State) -> None:
+    state.kernel, state.steps_done, state.reboots_done, state.recovery, state.booted = (
+        state.kernel + 1,
+        [],
+        0,
+        0,
+        False,
+    )
+    state.save()
 
 
 def finish(state: State, marker: str, why: str) -> int:

@@ -20,8 +20,8 @@ SETTLE_S = 10  # the command's own shutdown, before the hold is timed
 OFF_S = 5  # the outlet off, for the box to lose its power
 BOOT_S = 300  # a box back from the switch's power cycle within this, or a failure
 STARTUP_S = 300  # how long a just-booted box's startup may take before a test asks anything of it
-BOOT_ONCE_S = 180  # boot_once.py's initramfs, which a box just up builds slower than an idle one
-BOOT_ONCE = "/var/lib/tvb-regress/boot_once.py"
+KEXEC_ONCE_S = 60  # kexec_once.py loading the kernel; its kexec follows on its own
+KEXEC_ONCE = "/var/lib/tvb-regress/kexec_once.py"
 BOARD_ID = "/usr/lib/tvb/board-id"
 RESULTS = "/var/lib/tvb-regress/results"
 
@@ -72,11 +72,12 @@ class PowerSwitch:
         return self.wait_back()
 
     def hold(self, test: str, kernel: str) -> list[str]:
-        """kernel booted once, then the test's command: the box must stay silent the whole hold."""
+        """kernel entered by kexec, the boot menu untouched, then the test's command: the box must
+        stay silent the whole hold, and the switch's power cycle brings back the default."""
         self.started()
-        # boot_once.py rebuilds the kernel's initramfs: cut short, it leaves no reboot and a torn file
-        self.box.raw(f"python3 {BOOT_ONCE} {shlex.quote(kernel)}", seconds=BOOT_ONCE_S, check=True)
-        self.box.raw("systemctl reboot", seconds=15)
+        self.box.raw(
+            f"python3 {KEXEC_ONCE} {shlex.quote(kernel)}", seconds=KEXEC_ONCE_S, check=True
+        )
         self.sleep(SETTLE_S)
         if not self.wait_back(kernel):
             return [f"UNTESTED power.{test}: {kernel} did not boot", *self.recover(test)]

@@ -39,9 +39,30 @@ class CryptoTest(unittest.TestCase):
     def test_an_engine_driver_is_found_beside_the_cpu_and_software(self) -> None:
         self.assertEqual(self.probe(CRYPTO), ("crypto engine", True, "ecb-aes-rk: ecb(aes)"))
 
+    def test_allwinner_s_engine_is_no_cpu_extension(self) -> None:
+        text = "name         : ecb(aes)\ndriver       : ecb-aes-sun8i-ce\nmodule       : kernel\n"
+        self.assertEqual(
+            self.probe(CRYPTO.split("\n\nname         : ecb")[0] + "\n\n" + text),
+            ("crypto engine", True, "ecb-aes-sun8i-ce: ecb(aes)"),
+        )
+
     def test_only_cpu_and_software_is_no_engine(self) -> None:
         name, works, _ = self.probe(CRYPTO.split("\n\nname         : ecb")[0])
         self.assertFalse(works)
+
+
+class PllTest(unittest.TestCase):
+    SUMMARY = """   clock  count  protect  ...  rate
+    pll_apll  1  0  0  1416000000  0  0  50000  Y
+    pll-cpux  1  0  0  1344000000  0  0  50000  Y
+    osc24M  2  0  0  24000000  0  0  50000  Y
+"""
+
+    def test_rockchip_s_and_allwinner_s_names(self) -> None:
+        paths = {"/sys/kernel/debug/clk/clk_summary": self.SUMMARY}
+        with mock.patch.object(probe, "read", side_effect=lambda path: paths.get(path, "")):
+            pll = next(line for line in probe.system() if line[0] == "PLLs")
+        self.assertEqual(pll, ("PLLs", True, "pll_apll 1416 MHz pll-cpux 1344 MHz"))
 
 
 class ModifiersTest(unittest.TestCase):

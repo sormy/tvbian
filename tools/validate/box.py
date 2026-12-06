@@ -201,7 +201,8 @@ RULES: list[tuple[str, Callable[[str], bool]]] = [
     (r"pstore\.backend|cpu\.supply|planes\.formats|ir\.node", lambda v: v != "none"),
     (r"ram\.verify", lambda v: "verified" in v),
     (r"crypto\.selftests", lambda v: v == "none" or v.endswith("failed: none")),
-    (r"crypto\.bench\..*", lambda v: crypto_default_fastest(v)),
+    (r"crypto\.bench\..*", lambda v: crypto_default_preferred(v)),
+    (r"crypto\.dmcrypt\..*", lambda v: " the same as " in v),
     (r"crypto\.recovery\..*", lambda v: crypto_recovered(v)),
     (r"crypto\.rsa\..*", lambda v: rsa_all_verified(v)),
     (r"hwrng", lambda v: v == "none" or int(v.split(": ")[1].split()[0]) >= 200),
@@ -678,7 +679,7 @@ def after_marker(log: list[str], marker: str) -> list[str]:
 
 
 def bench_line(algs: list[CryptoAlg], name: str) -> str:
-    """Each driver's MB/s at each size, the default's, and the fastest at a page."""
+    """Each driver's MB/s at each size, the default, and the driver it should be."""
     logs = {a.driver: (a, tcrypt_log(a, a.driver)) for a in contenders(algs, name)}
     rates = {d: tcrypt_rates(log, a.kind) for d, (a, log) in logs.items()}
     shown = ", ".join(
@@ -693,15 +694,26 @@ def bench_line(algs: list[CryptoAlg], name: str) -> str:
             f"not run: {len(page)} of {len(rates)} drivers timed at {JUDGED_BYTES} B; {shown} MB/s"
             f"; {why}"
         )
-    fastest = max(page, key=lambda d: page[d])
-    if default in page and page[default] >= FASTEST_SLACK * page[fastest]:
-        fastest = default
-    return f"{shown} MB/s; default {default}, fastest {fastest}"
+    best = preferred_driver(page)
+    engine = lambda d: bool(re.search(CRYPTO_ENGINE, d))
+    # close enough between two of a kind; an engine preferred is never a CPU driver's to take
+    if default in page and engine(default) == engine(best):
+        if page[default] >= FASTEST_SLACK * page[best]:
+            best = default
+    return f"{shown} MB/s; default {default}, preferred {best}"
 
 
-def crypto_default_fastest(value: str) -> bool:
-    default, _, fastest = value.rpartition("; default ")[2].partition(", fastest ")
-    return default == fastest
+def preferred_driver(page: dict[str, float]) -> str:
+    """The driver a default should be: the fastest engine at a page, as mainline ranks offload
+    engines over the CPU, which stays cooler and free; with no engine, the fastest."""
+    engines = {d: rate for d, rate in page.items() if re.search(CRYPTO_ENGINE, d)}
+    pool = engines or page
+    return max(pool, key=lambda d: pool[d])
+
+
+def crypto_default_preferred(value: str) -> bool:
+    default, _, wanted = value.rpartition("; default ")[2].partition(", preferred ")
+    return default == wanted
 
 
 def crypto_recovered(value: str) -> bool:
@@ -856,10 +868,84 @@ def crypto_bench() -> Iterator[Line]:
     if not served:
         yield "crypto.bench", NONE
         return
+    if subprocess.run(["modinfo", "tcrypt"], capture_output=True).returncode:
+        yield "crypto.bench", "not run: the kernel has no tcrypt module"
+        return
     for name in served:
         yield f"crypto.bench.{name}", bench_line(algs, name)
+    yield from crypto_dmcrypt(algs)
     yield from crypto_recovery(algs)
     yield from crypto_rsa()
+
+
+# a block-cipher mode dm-crypt takes, the bytes it writes and the sector each request is
+DMCRYPT_MODE = re.compile(r"^(ecb|cbc|ctr|xts|cts)\(")
+DMCRYPT_BYTES, DMCRYPT_SECTOR = 1 << 20, 4096
+
+
+def crypto_dmcrypt(algs: list[CryptoAlg]) -> Iterator[Line]:
+    """Each block-cipher mode an engine serves, its driver against the CPU's: zeros written through
+    dm-crypt in 4 KiB sectors, a size an engine takes, where the self-tests' short vectors may
+    reach only its fallback."""
+    names = sorted(
+        {
+            a.name
+            for a in algs
+            if is_engine(a.driver) and a.kind == "skcipher" and DMCRYPT_MODE.match(a.name)
+        }
+    )
+    if not names:
+        return
+    if not (have("dmsetup") and have("losetup")):
+        yield "crypto.dmcrypt", "not run: no dmsetup or losetup"
+        return
+    for name in names:
+        drivers = contenders(algs, name)
+        engine = next((a for a in drivers if is_engine(a.driver)), None)
+        cpu = [a for a in drivers if not is_engine(a.driver)]
+        if engine is None or not cpu:
+            continue
+        reference = max(cpu, key=lambda a: a.priority)
+        key = os.urandom(engine.keysize)
+        try:
+            same = dmcrypt_zeros(engine.driver, key) == dmcrypt_zeros(reference.driver, key)
+        except (OSError, subprocess.CalledProcessError) as error:
+            yield f"crypto.dmcrypt.{name}", f"not run: {error}"
+            continue
+        verdict = "the same as" if same else "DIFFERENT from"
+        yield f"crypto.dmcrypt.{name}", f"{engine.driver} {verdict} {reference.driver}, 1 MiB"
+
+
+def dmcrypt_zeros(driver: str, key: bytes) -> bytes:
+    """DMCRYPT_BYTES of zeros written through dm-crypt by driver: the bytes it stored."""
+    with tempfile.NamedTemporaryFile(dir="/var/tmp") as backing:
+        backing.truncate(DMCRYPT_BYTES)
+        loop = sh(f"losetup -f --show {backing.name}").strip()
+        if not loop:
+            raise OSError("no loop device")
+        try:
+            table = (
+                f"0 {DMCRYPT_BYTES // 512} crypt capi:{driver}-plain64 {key.hex()} 0 {loop} 0 1"
+                f" sector_size:{DMCRYPT_SECTOR}"
+            )
+            subprocess.run(
+                ["dmsetup", "create", "tvb-dmcrypt"],
+                input=table,
+                text=True,
+                check=True,
+                capture_output=True,
+            )
+            try:
+                with open("/dev/mapper/tvb-dmcrypt", "r+b", buffering=0) as mapped:
+                    mapped.write(bytes(DMCRYPT_BYTES))
+                    os.fsync(mapped.fileno())
+            finally:
+                subprocess.run(
+                    ["dmsetup", "remove", "--retry", "tvb-dmcrypt"], check=True, capture_output=True
+                )
+        finally:
+            subprocess.run(["losetup", "-d", loop], capture_output=True)
+        return Path(backing.name).read_bytes()
 
 
 def hwrng() -> str:
@@ -1587,13 +1673,57 @@ def offered_rates(card: str) -> list[int]:
     return offered
 
 
+# the window the codec's rate is measured over, and the play around it
+RATE_WINDOW_S = 2
+RATE_PLAY_S = 6
+RUNNING_TIMEOUT_S = 3  # for the stream to run and its pointer to move
+STATUS_POLL_S = 0.001
+
+
 def rate_seconds(card: str, rate: int, sample: str = "S16_LE") -> str:
-    """How long 2 s of audio at rate takes to play: a 3 s play less a 1 s one, so the silence that
-    pads the last period, constant, cancels out."""
-    short, long = timed_play(card, rate, 2, 1, sample), timed_play(card, rate, 2, 3, sample)
-    if "refused" in (short, long):
+    """How long 2 s of audio at rate takes to play: the frames the codec consumes a second, a line
+    fitted through its hardware pointer's moves over a window, so aplay's start, its padding of the
+    last period and one late read stay out of the measure."""
+    status = Path(f"/proc/asound/card{card}/pcm0p/sub0/status")
+    play = subprocess.Popen(
+        ["aplay", "-q", "-D", f"hw:{card},0", "-r", str(rate), "-f", sample, "-c", "2"]
+        + ["-d", str(RATE_PLAY_S), "/dev/zero"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        moves = pointer_moves(status, RUNNING_TIMEOUT_S, RATE_WINDOW_S)
+    finally:
+        play.wait()
+    if len(moves) < 2:
         return "refused"
-    return f"{float(long) - float(short):.3f}"
+    return f"{2 * rate / slope(moves):.3f}"
+
+
+def pointer_moves(status: Path, timeout: float, window: float) -> list[tuple[float, int]]:
+    """Each move of a stream's hardware pointer over a window from when it runs, and its moment:
+    a driver may report the pointer only at a period's end. Empty if it does not run and move by
+    timeout."""
+    moves: list[tuple[float, int]] = []
+    last, end = None, time.monotonic() + timeout
+    while time.monotonic() < end:
+        fields = dict(re.findall(r"^(\w+)\s*:\s*(\S+)", read(str(status)), re.M))
+        if fields.get("state") == "RUNNING" and "hw_ptr" in fields:
+            pointer = int(fields["hw_ptr"])
+            if last is not None and pointer != last:
+                if not moves:
+                    end = time.monotonic() + window
+                moves.append((time.monotonic(), pointer))
+            last = pointer
+        time.sleep(STATUS_POLL_S)
+    return moves
+
+
+def slope(points: list[tuple[float, int]]) -> float:
+    """The least-squares slope of y over x."""
+    n = len(points)
+    mx, my = sum(x for x, _ in points) / n, sum(y for _, y in points) / n
+    return sum((x - mx) * (y - my) for x, y in points) / sum((x - mx) ** 2 for x, _ in points)
 
 
 def timed_play(

@@ -174,6 +174,10 @@ if __name__ == "__main__":
 class CapturePixelTest(unittest.TestCase):
     """A writeback capture's pixel, read back by its DRM format's memory layout."""
 
+    def assertNear(self, seen: tuple[int, ...], want: tuple[int, ...]) -> None:
+        """Within a Y'CbCr round trip's rounding of 8-bit codes."""
+        self.assertLessEqual(max(abs(a - b) for a, b in zip(seen, want)), 1, seen)
+
     def buffer(self, fourcc: int, data: bytes, pitch: int) -> display.Buffer:
         buf = display.Buffer.__new__(display.Buffer)
         buf.format, buf.map, buf.pitch, buf.width, buf.height = fourcc, bytearray(data), pitch, 1, 1
@@ -189,6 +193,36 @@ class CapturePixelTest(unittest.TestCase):
                 (206, 40, 41),
             ),
             ("XRGB8888", display.XRGB8888, (0x00C82828).to_bytes(4, "little"), (200, 40, 40)),
+            ("BGR888, R first in memory", display.BGR888, bytes((200, 40, 40)), (200, 40, 40)),
+            *(
+                (code, display.fourcc(code), value.to_bytes(4, "little"), (200, 40, 40))
+                for code, value in (
+                    ("XB24", 0x002828C8),
+                    ("AB24", 0xFF2828C8),
+                    ("RX24", 0xC8282800),
+                    ("RA24", 0xC82828FF),
+                    ("BX24", 0x2828C800),
+                    ("BA24", 0x2828C8FF),
+                    ("XR30", 200 << 22 | 40 << 12 | 40 << 2),
+                    ("XB30", 40 << 22 | 40 << 12 | 200 << 2),
+                )
+            ),
+            # BT.601 limited: red 200, 40, 40 is Y 91, Cb 104, Cr 198
+            ("AYUV", display.AYUV, (0xFF5B68C6).to_bytes(4, "little"), (200, 40, 40)),
         ):
             with self.subTest(name):
-                self.assertEqual(self.buffer(fourcc, data, len(data)).pixel(0, 0), want)
+                self.assertNear(self.buffer(fourcc, data, len(data)).pixel(0, 0, 601), want)
+
+    def test_each_420_layout_reads_red(self) -> None:
+        """A 2x2 picture, its one chroma sample red's: Y 91, Cb 104, Cr 198 in BT.601."""
+        for fourcc, chroma in (
+            (display.NV12, bytes((104, 198))),
+            (display.NV21, bytes((198, 104))),
+            (display.YUV420, bytes((104, 198))),
+        ):
+            buf = display.Buffer.__new__(display.Buffer)
+            buf.format, buf.width, buf.height, buf.pitch = fourcc, 2, 2, 2
+            buf.layout = buf.plane_layout(2)
+            buf.map = bytearray(bytes((91,)) * 4 + chroma)
+            with self.subTest(fourcc=fourcc.to_bytes(4, "little").decode()):
+                self.assertNear(buf.pixel(1, 1, 601), (200, 40, 40))

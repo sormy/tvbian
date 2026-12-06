@@ -64,17 +64,33 @@ HEADER_PACKETS = 1
 SCALE_FLOOR_DB = 30.0
 ENCODE_FLOOR_DB = 30.0
 SCALE_FROM = "3840x2160"
-# the encoder's source layouts, as FFmpeg hands them to V4L2: YUV 4:2:0 and 4:2:2 semi-planar,
-# planar and packed, and 32-, 24- and 16-bit RGB; each coded once at this size
+# the encoder's source layouts, as FFmpeg hands them to V4L2: YUV 4:2:0, 4:2:2 and 4:4:4
+# semi-planar, planar and packed, 32-, 24- and 16-bit RGB, and grey; each coded once at this size
 ENCODE_INPUTS = ["nv12", "nv21", "yuv420p", "nv16", "yuv422p", "yuyv422", "uyvy422"]
 ENCODE_INPUTS += ["bgr0", "rgb0", "0rgb", "0bgr", "bgr24", "rgb24", "rgb565le"]
-ENCODE_INPUTS += ["nv24", "nv42", "yuv444p"]
+ENCODE_INPUTS += ["nv24", "nv42", "yuv444p", "gray"]
 ENCODE_INPUT_SIZE = "1280x720"
-# every layout through H.264; one RGB layout through the codecs that signal or range RGB apart
-ENCODE_INPUT_CODECS = {"h264": ENCODE_INPUTS, "hevc": ["bgr0"], "mjpeg": ["bgr0"]}
+# every layout through H.264; one RGB layout through the codecs that signal or range RGB apart, and
+# grey, which they code as 4:2:0
+ENCODE_INPUT_CODECS = {"h264": ENCODE_INPUTS, "hevc": ["bgr0", "gray"], "mjpeg": ["bgr0", "gray"]}
 # error concealment: the clip size damaged, and how much of it, from its middle
 CONCEAL_SIZE = "1920x1080"
 CONCEAL_SPAN = 4096
+# corrupted media: FFmpeg's noise filter on the clip's packets, {r} the repeat, each damage made
+# anew a repeat; a decode past CORRUPT_TIMEOUT s hung
+CORRUPT_DAMAGE = {
+    "header": r"noise=amount=if(eq(n\,0)\,{r}+20\,0)",
+    "sparse": "noise=amount={r}+5000",
+    "dense": "noise=amount={r}+50",
+    "lost": r"noise=drop=eq(n\,1+mod({r}\,2))",
+}
+CORRUPT_REPEATS = 25
+CORRUPT_TIMEOUT = 20
+CORRUPT_LINES = {
+    "fault": r"fault",
+    "timeout": r"timed out|task timeout",
+    "oops": r"oops|BUG|WARNING|Call trace",
+}
 # the scaled picture's lines asked of SCALE_FROM: a half, a quarter and an eighth
 SCALE_LINES = (1080, 540, 270)
 AFBC_SIZES = ["1920x1080", "3840x2160"]
@@ -295,6 +311,7 @@ BASE_CODEC = {
     "h264gray": "h264",
     "hevc10": "hevc",
     "hevc10hdr": "hevc",
+    "hevcsps": "hevc",
     "vp9p2": "vp9",
     **{f"mjpeg{sampling}": "mjpeg" for sampling in JPEG_SAMPLINGS},
 }
@@ -306,6 +323,11 @@ def base_codec(codec: str) -> str:
 
 # name: container, encoder arguments, sizes, whether the decode must be bit exact
 X265 = ["-preset", "ultrafast", "-x265-params", "log-level=0"]
+# x265 keeps its common reference picture sets in the SPS only from a second pass
+X265_SPS_RPS = (
+    ["-b:v", "8M"] + X265[:-1] + ["log-level=0:multi-pass-opt-rps=1:pass={pass}:stats={stats}"]
+)
+X265_PASSES = 2
 VPX = ["-deadline", "realtime", "-cpu-used", "8", "-row-mt", "1"]
 CODECS = {
     "h264": (
@@ -398,6 +420,12 @@ CODECS = {
     ),
     "hevc": ("mp4", ["-pix_fmt", "yuv420p", "-c:v", "libx265"] + X265, LADDER, True),
     "hevc10": ("mp4", ["-pix_fmt", "yuv420p10le", "-c:v", "libx265"] + X265, LADDER, True),
+    "hevcsps": (
+        "mp4",
+        ["-pix_fmt", "yuv420p", "-c:v", "libx265"] + X265_SPS_RPS,
+        ["3840x2160"],
+        True,
+    ),
     "hevc10hdr": (
         "mp4",
         ["-pix_fmt", "yuv420p10le", "-c:v", "libx265", "-preset", "ultrafast"]
@@ -629,7 +657,8 @@ ENGINES["rkvdec"] = {
     # VDPU2 hangs on a VOP whose time increment resolution is 0, unless the driver refuses it
     "mpeg4_device": "vpu-dec",
     # rkvenc: H.264 at most 2 macroblocks wide and over 1 high hangs the encoder
-    "refused_encodes": {"h264": "32x64"},
+    # codec, size, source: H.264 two MBs wide hangs
+    "refused_encodes": [("h264", "32x64", "nv12")],
     "converter_fail_next_job": {
         "rockchip-vdpp": "/sys/module/rockchip_vdpp/parameters/fail_next_job",
     },
@@ -740,9 +769,18 @@ def reference_md5(path):
 
 
 def make_clip(source, enc, path):
-    """FRAMES of source, encoded by the host's FFmpeg; its exit status."""
+    """FRAMES of source, encoded by the host's FFmpeg, in each pass its arguments name; its exit
+    status."""
     cmd = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", source, "-frames:v", str(FRAMES)]
-    return sh(cmd + enc + [str(path)])[0]
+    stats = path.with_suffix(".stats")
+    passes = X265_PASSES if any("{pass}" in arg for arg in enc) else 1
+    rc = 0
+    for n in range(1, passes + 1):
+        args = [arg.format(**{"pass": n, "stats": stats}) for arg in enc] if passes > 1 else enc
+        rc = rc or sh(cmd + args + [str(path)])[0]
+    for leftover in path.parent.glob(f"{stats.name}*"):
+        leftover.unlink()
+    return rc
 
 
 def make_jpeg(source, flags, path):
@@ -1192,6 +1230,46 @@ def conceal_case(ff, engine, codec, clip):
     return dict(r, verdict="pass" if hw and hw >= sw and not errs else "broken")
 
 
+def corrupt_case(ff, engine, codec, size, clip, ref, damage):
+    """clip damaged CORRUPT_REPEATS ways as damage says, each decoded: none hangs, crashes or leaves
+    a fault, timeout or oops in the kernel log, and the clean clip then decodes as it did before."""
+    eng = ENGINES[engine]
+    opts = eng["decode"](codec)
+    if opts is None:
+        return {"verdict": "unoffered"}
+    before = decode_case(ff, engine, codec, size, clip, ref, timed=False)["verdict"]
+    if before == "refused":
+        return {"verdict": "refused"}
+    bad = str(Path(BOX_DIR) / f"corrupt-{Path(clip).name}")
+    counts = dict.fromkeys(["decodes", "hangs", "crashes", *CORRUPT_LINES], 0)
+    kernel: list[str] = []
+    exits: dict[int, int] = {}
+    for r in range(CORRUPT_REPEATS):
+        bsf = CORRUPT_DAMAGE[damage].format(r=r)
+        made = sh(
+            [ff, "-v", "error", "-nostdin", "-y", "-i", clip, "-c", "copy", "-bsf:v", bsf, bad]
+        )[0]
+        if made:
+            return {"verdict": "skipped", "why": f"{bsf} cannot be written"}
+        lines = dmesg_lines()
+        cmd = [ff, "-hide_banner", "-nostdin", "-v", "quiet", *opts, "-i", bad, "-f", "null", "-"]
+        rc = sh(cmd, timeout=CORRUPT_TIMEOUT)[0]
+        counts["decodes"] += 1
+        counts["hangs"] += rc == 124
+        counts["crashes"] += rc < 0  # killed by a signal: run without a shell
+        exits[rc] = exits.get(rc, 0) + 1
+        new = dmesg_lines()[len(lines) :]
+        for name, pattern in CORRUPT_LINES.items():
+            hits = [l for l in new if re.search(pattern, l)]
+            counts[name] += len(hits)
+            kernel += hits
+    os.remove(bad)
+    after = decode_case(ff, engine, codec, size, clip, ref, timed=False)["verdict"]
+    clean = not any(counts[k] for k in ("hangs", "crashes", *CORRUPT_LINES))
+    verdict = "pass" if clean and after == before else "broken"
+    return dict(counts, exits=exits, before=before, after=after, kernel=kernel[:3], verdict=verdict)
+
+
 FAILURES = {"timeout": 1, "fault": 2}
 
 
@@ -1373,14 +1451,14 @@ def vop_refusal_case(engine):
     }
 
 
-def encode_refusal_case(ff, engine, codec, size):
+def encode_refusal_case(ff, engine, codec, size, pix_fmt):
     """An encode the encoder refuses fails, and leaves nothing in the kernel log."""
     encoder = ENGINES[engine]["encoders"][codec]
     before = dmesg_lines()
     rc, log, _ = sh(
         [ff, "-hide_banner", "-nostdin", "-v", "error", "-f", "lavfi"]
         + ["-i", f"testsrc2=size={size}:rate=30", "-frames:v", str(FRAMES)]
-        + ["-pix_fmt", "nv12", "-c:v", encoder, "-f", "null", "-"]
+        + ["-pix_fmt", pix_fmt, "-c:v", encoder, "-f", "null", "-"]
     )
     errs = kernel_errors(before)
     return {
@@ -1842,6 +1920,18 @@ def cmd_box(args):
                     size=CONCEAL_SIZE,
                 )
             )
+        for damage in CORRUPT_DAMAGE if "corrupt" in args.suite else ():
+            for size in runnable("corrupt", codec, conceal):
+                start("corrupt", f"{codec}:{damage}")(size)
+                ref = manifest[f"{codec}-{size}.{ext}"]["framemd5"]
+                emit(
+                    dict(
+                        corrupt_case(ff, args.engine, codec, size, clip(size), ref, damage),
+                        suite="corrupt",
+                        codec=f"{codec}:{damage}",
+                        size=size,
+                    )
+                )
         fails = codec in eng.get("fail_next_job", {}) and runnable("failure", codec, conceal)
         for failure in FAILURES if "failure" in args.suite and fails else ():
             start("failure", codec)(CONCEAL_SIZE)
@@ -1935,14 +2025,14 @@ def cmd_box(args):
                     size="vop-zero-resolution",
                 )
             )
-        for codec, size in eng.get("refused_encodes", {}).items():
-            start("refusal", codec)(size)
+        for codec, size, pix_fmt in eng.get("refused_encodes", []):
+            start("refusal", codec)(f"{size}-{pix_fmt}")
             emit(
                 dict(
-                    encode_refusal_case(ff, args.engine, codec, size),
+                    encode_refusal_case(ff, args.engine, codec, size, pix_fmt),
                     suite="refusal",
                     codec=codec,
-                    size=size,
+                    size=f"{size}-{pix_fmt}",
                 )
             )
     if "failure" in args.suite and "encoder_fail_next_job" in eng:

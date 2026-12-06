@@ -5,6 +5,7 @@ from __future__ import annotations
 import subprocess
 import sys
 import struct
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -337,18 +338,116 @@ class CryptoBenchTest(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertEqual(box.verdict("crypto.recovery.wedge", value), judged)
 
-    def test_the_default_must_be_the_fastest(self) -> None:
+    def test_the_default_must_be_the_preferred(self) -> None:
         key = "crypto.bench.cbc(aes)"
         for value, judged in (
             (
-                "cbc-aes-ce 900/1100, cbc-aes-rk2 200/800 MB/s; default cbc-aes-rk2, "
-                "fastest cbc-aes-ce",
+                "cbc-aes-ce 900/1100, cbc-aes-rk2 200/800 MB/s; default cbc-aes-ce, "
+                "preferred cbc-aes-rk2",
                 "FAIL",
             ),
-            ("cbc-aes-ce 900/1100 MB/s; default cbc-aes-ce, fastest cbc-aes-ce", None),
+            ("cbc-aes-ce 900/1100 MB/s; default cbc-aes-ce, preferred cbc-aes-ce", None),
+            ("sm3-lib 68/103, rk2-sm3 5/79 MB/s; default rk2-sm3, preferred rk2-sm3", None),
+            ("sm3-lib 68/103, rk2-sm3 5/79 MB/s; default sm3-lib, preferred rk2-sm3", "FAIL"),
         ):
             with self.subTest(value=value):
                 self.assertEqual(box.verdict(key, value), judged)
+
+    def test_a_cpu_default_never_stands_for_a_preferred_engine(self) -> None:
+        """The CPU's driver 5% faster at a page, its default within the slack: the engine is
+        preferred, so the line fails."""
+        alg = lambda driver, kind: box.CryptoAlg("sm3", driver, kind, 300, 0, 0, 32)
+        algs = [alg("sm3-lib", "shash"), alg("rk2-sm3", "ahash")]
+        rates = {"sm3-lib": {256: 70.0, 4096: 100.0}, "rk2-sm3": {256: 6.0, 4096: 95.0}}
+        with (
+            mock.patch.object(box, "contenders", return_value=algs),
+            mock.patch.object(box, "tcrypt_log", side_effect=lambda a, driver: driver),
+            mock.patch.object(box, "tcrypt_rates", side_effect=lambda log, kind: rates[log]),
+            mock.patch.object(box, "default_driver", return_value="sm3-lib"),
+        ):
+            line = box.bench_line(algs, "sm3")
+        self.assertIn("default sm3-lib, preferred rk2-sm3", line)
+        self.assertEqual(box.verdict("crypto.bench.sm3", line), "FAIL")
+
+    def test_an_engine_is_preferred_over_the_cpu(self) -> None:
+        for page, wanted in (
+            ({"sm3-lib": 103.0, "rk2-sm3": 79.0}, "rk2-sm3"),
+            ({"cbc-aes-ce": 890.0, "cbc-aes-rk2": 219.0}, "cbc-aes-rk2"),
+            ({"cbc-aes-ce": 890.0, "cbc-aes-neonbs": 400.0}, "cbc-aes-ce"),
+            ({"sm3-lib": 77.0, "rk2-sm3": 97.0}, "rk2-sm3"),
+            ({"md5-lib": 184.0}, "md5-lib"),
+        ):
+            with self.subTest(page=page):
+                self.assertEqual(box.preferred_driver(page), wanted)
+
+
+class PointerMovesTest(unittest.TestCase):
+    """A stream's hardware pointer from its proc status, where it moves; the rate fitted to it."""
+
+    STATUS = (
+        "state: {state}\nowner_pid   : 812\ntrigger_time: 120.000000000\n"
+        "tstamp      : 0.000000000\ndelay       : 4096\n-----\nhw_ptr      : {pointer}\n"
+    )
+
+    def test_each_move_while_it_runs(self) -> None:
+        pointers = [None, 96000, 96000, 97024, 97024, 98048]
+        texts = iter(
+            self.STATUS.format(state="SETUP" if p is None else "RUNNING", pointer=p or 0)
+            for p in pointers
+        )
+        with (
+            mock.patch.object(box, "read", side_effect=lambda path: next(texts, "")),
+            mock.patch.object(box, "STATUS_POLL_S", 0),
+        ):
+            moves = box.pointer_moves(Path("status"), 0.05, 0.05)
+        self.assertEqual([pointer for _, pointer in moves], [97024, 98048])
+
+    def test_a_stream_that_never_runs(self) -> None:
+        with (
+            mock.patch.object(
+                box, "read", return_value=self.STATUS.format(state="SETUP", pointer=0)
+            ),
+            mock.patch.object(box, "STATUS_POLL_S", 0),
+        ):
+            self.assertEqual(box.pointer_moves(Path("status"), 0.01, 0.01), [])
+
+    def test_the_slope_through_a_late_read(self) -> None:
+        points = [(t / 100, 480 * t) for t in range(100)]
+        points[50] = (0.53, 480 * 50)
+        self.assertAlmostEqual(box.slope(points), 48000, delta=48000 * 0.002)
+
+
+class CryptoDmcryptTest(unittest.TestCase):
+    """dm-crypt's zeros by an engine's mode against the CPU's best driver of it."""
+
+    ALGS = [
+        box.CryptoAlg("ctr(aes)", "ctr-aes-sun8i-ce", "skcipher", 400, 16, 16, 0),
+        box.CryptoAlg("ctr(aes)", "ctr-aes-ce", "skcipher", 300, 16, 16, 0),
+        box.CryptoAlg("ctr(aes)", "ctr-aes-neonbs", "skcipher", 250, 16, 16, 0),
+        box.CryptoAlg("sha256", "sha256-sun8i-ce", "ahash", 400, 0, 0, 32),
+    ]
+
+    def lines(self, written: dict[str, bytes]) -> list[tuple[str, str]]:
+        with (
+            mock.patch.object(box, "have", return_value=True),
+            mock.patch.object(
+                box,
+                "socket_drivers",
+                side_effect=lambda algs, name: [a for a in algs if a.name == name],
+            ),
+            mock.patch.object(
+                box, "dmcrypt_zeros", side_effect=lambda driver, key: written[driver]
+            ),
+        ):
+            return list(box.crypto_dmcrypt(self.ALGS))
+
+    def test_the_engine_against_the_cpus_best_driver(self) -> None:
+        for engine, verdict in ((b"same", None), (b"other", "FAIL")):
+            with self.subTest(engine=engine):
+                found = self.lines({"ctr-aes-sun8i-ce": engine, "ctr-aes-ce": b"same"})
+                self.assertEqual([k for k, _ in found], ["crypto.dmcrypt.ctr(aes)"])
+                self.assertIn("ctr-aes-ce", found[0][1])
+                self.assertEqual(box.verdict(*found[0]), verdict)
 
 
 class HdmiJackFollowsTest(unittest.TestCase):

@@ -67,6 +67,9 @@ Test report marking each side by side; a number that differs between them is a f
 
 - **No userspace bring-up**: no MAC-pinning service and no `hciattach`. A small kernel patch does it
   instead, so `hci0` and the addresses exist as soon as the driver probes.
+- **A crypto mode Linux removed is not ported**: an engine's CFB and OFB, for AES, SM4, DES or TDES,
+  which Linux dropped from its crypto API, have nothing in the kernel to use them, so S32 passes
+  without them.
 - **A lean image**, close to minimal Debian; GitHub caps a release file's size.
 - **No user preferences in the image**: a `video=` pin for one monitor caps every 4K TV.
 - **Heat shows as errors before it shows as throttling**: eMMC CRC errors, Wi-Fi drops, a DRAM fault
@@ -120,9 +123,11 @@ Test report marking each side by side; a number that differs between them is a f
 - [ ] **S31** No display manager starts at boot (`units.autostart`); one would take the screen from
       the display checks mid-run
 - [ ] **S32** Each crypto algorithm an engine serves passes its self-test (`crypto.selftests`). The
-      one the kernel picks is the fastest at 4 KiB, engine or CPU (`crypto.bench.<algorithm>`).
-      After a hash is made to time out or wedge the engine, the next one runs (`crypto.recovery.*`,
-      in a debug build). An engine's RSA signs with fresh keys, every signature verified, at a rate
-      shown beside the CPU's (`crypto.rsa.<driver>`)
+      one the kernel picks is the engine's, else the fastest at 4 KiB (`crypto.bench.<algorithm>`).
+      Each block-cipher mode an engine serves writes through dm-crypt in 4 KiB sectors what the
+      CPU's driver writes (`crypto.dmcrypt.<algorithm>`). After a hash is made to time out or wedge
+      the engine, the next one runs (`crypto.recovery.*`, in a debug build). An engine's RSA signs
+      with fresh keys, every signature verified, at a rate shown beside the CPU's
+      (`crypto.rsa.<driver>`)
 - [ ] **S33** The GPU reaches the rate each governor chooses: chosen while the GPU idles, powered
       down by runtime PM, and read while it renders (`gpu.follows.*`)

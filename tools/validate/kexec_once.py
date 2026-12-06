@@ -2,11 +2,12 @@
 """Enter a kernel by kexec, on the box, as root: the boot menu never changes, so any reset, the
 watchdog's or a power cycle's, boots the menu's default again.
 
-    python3 kexec_once.py <release> [word ...]   # loads it from the menu's entry, then jumps
+    python3 kexec_once.py <release> [--tree=<file>] [--kernel=<file>] [word ...]
 Each word is added to the entry's command line, for this boot alone.
 
-The kernel gets its entry's own tree, with what U-Boot adds to a tree it boots taken from the
-running one: the memory, the serial number, each Ethernet address.
+The menu's entry for release boots: its kernel and tree, or the ones under test --kernel and --tree
+name, the installed ones left as they are. The tree gets what U-Boot adds to a tree it boots, taken
+from the running one: the memory, the serial number, each Ethernet and Bluetooth address.
 """
 
 import shutil
@@ -72,9 +73,13 @@ def node_paths(tree: Path) -> list[str]:
     return paths
 
 
+# the addresses U-Boot writes into the tree it boots
+ADDRESSES = ("local-mac-address", "local-bd-address")
+
+
 def boot_fixups(live: Path, paths: list[str]) -> list[tuple[str, str, str, list[str]]]:
     """The running tree's boot-time additions, as fdtput's type, node, property and values; an
-    Ethernet address goes to the node of the same name."""
+    Ethernet or Bluetooth address goes to the node of the same name."""
     memory = next(n for n in live.iterdir() if n.name.partition("@")[0] == "memory")
     puts = [
         ("s", "/memory", "device_type", ["memory"]),
@@ -83,10 +88,11 @@ def boot_fixups(live: Path, paths: list[str]) -> list[tuple[str, str, str, list[
     serial = live / "serial-number"
     if serial.exists():
         puts.append(("s", "/", "serial-number", [serial.read_text().rstrip("\0")]))
-    for mac in sorted(live.rglob("local-mac-address")):
-        target = next((p for p in paths if p.rsplit("/", 1)[-1] == mac.parent.name), None)
+    for address in sorted(a for prop in ADDRESSES for a in live.rglob(prop)):
+        target = next((p for p in paths if p.rsplit("/", 1)[-1] == address.parent.name), None)
         if target:
-            puts.append(("bx", target, "local-mac-address", [f"{b:02x}" for b in mac.read_bytes()]))
+            values = [f"{b:02x}" for b in address.read_bytes()]
+            puts.append(("bx", target, address.name, values))
     return puts
 
 
@@ -102,8 +108,24 @@ def kexec_watchdog_armed() -> bool:
     return out not in ("", "0", "infinity")
 
 
+# an option naming a file under test, and the entry's line it replaces
+UNDER_TEST = {"--tree=": "fdt", "--kernel=": "linux"}
+
+
+def entry_under_test(args: list[str], lines: dict[str, str]) -> tuple[dict[str, str], list[str]]:
+    """The entry with the files under test in place of its own; and the command line's words left."""
+    entry, words = dict(lines), []
+    for arg in args:
+        option = next((o for o in UNDER_TEST if arg.startswith(o)), None)
+        if option:
+            entry[UNDER_TEST[option]] = arg.removeprefix(option)
+        else:
+            words.append(arg)
+    return entry, words
+
+
 def main() -> None:
-    release, extra = sys.argv[1], sys.argv[2:]
+    release = sys.argv[1]
     lines = entry_of(MENU.read_text(), release)
     if lines is None or "fdt" not in lines:
         sys.exit(f"no entry boots {release} with its own tree")
@@ -113,11 +135,15 @@ def main() -> None:
         sys.exit(
             "systemd stops the watchdog before a kexec: a hang would not reset; set KExecWatchdogSec"
         )
+    lines, extra = entry_under_test(sys.argv[2:], lines)
     shutil.copyfile(lines["fdt"], KEXEC_TREE)
     for put in boot_fixups(LIVE_TREE, node_paths(KEXEC_TREE)):
         subprocess.run(fdtput_command(KEXEC_TREE, *put), check=True)
     subprocess.run(kexec_load_command(lines, KEXEC_TREE, extra), check=True)
-    print(f"{release} loaded with its own tree; kexec now, the menu unchanged")
+    print(
+        f"{lines['linux']} loaded with {lines['fdt']}; kexec now, the menu and installed files"
+        " unchanged"
+    )
     subprocess.Popen(["sh", "-c", "sleep 2; systemctl kexec"], start_new_session=True)
 
 
