@@ -1,0 +1,6 @@
+# Debian's own source from sid, whose 1.8.1 our patches are on, rebuilt for trixie: a vendor tree's
+# phandles printed as labels, and its round trip byte for byte
+Source: device-tree-compiler
+Mode: debian
+Kind: shadow
+Suite: sid

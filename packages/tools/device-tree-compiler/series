@@ -1,0 +1,7 @@
+dtc/0000-debian-build-with-trixie-s-debhelper.patch
+dtc/0001-dtc-print-phandle-references-as-labels.patch
+dtc/0002-dtc-sort-node-labels-under-s.patch
+dtc/0003-dtc-preserve-label-order-from-symbols.patch
+dtc/0004-dtc-add-n-to-drop-symbols-from-output.patch
+dtc/0005-dtc-add-stmmac-queue-config-phandle-props.patch
+dtc/0006-dtc-add-thermal-trip-phandle-prop.patch

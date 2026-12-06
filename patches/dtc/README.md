@@ -1,12 +1,19 @@
 # dtc: patches to round-trip a vendor DTB
 
-Vanilla `dtc` v1.8.1 plus six patches, built by `./build.sh tool dtc` into `build/bin/dtc`. Plain
-dtc decompiles references as raw numbers; the patched one prints labels:
+Vanilla `dtc` v1.8.1 plus six patches. `./build.sh tool dtc` builds it on the host into
+`build/bin/dtc`. A box gets the same as Debian's `device-tree-compiler`: sid's 1.8.1, rebuilt for
+trixie with these patches (`packages/tools/device-tree-compiler`). `0000` is that package's alone:
+trixie's debhelper offers compat 13, not sid's 14.
+
+Plain dtc decompiles references as raw numbers; the patched one prints labels:
 
 ```
 dtc  :  clocks = <0x02 0xaf>;
 dtc  :  clocks = <&cru 0xaf>;          # -P
 ```
+
+`tools/dtcx` decompiles with `-P` and `-n`: it names an argument's constant only where `-P` has
+marked where each entry starts, and vanilla dtc fails the round trip on six of our trees.
 
 ```sh
 ./build.sh tool dtc          # fetch, patch, build, then run the gate
@@ -23,14 +30,14 @@ dtc  :  clocks = <&cru 0xaf>;          # -P
 
 The blob has what is needed: `__symbols__` gives the label names, and each target's
 `#<specifier>-cells` gives the argument count. The patch marks references in a fixed list of
-properties (`clocks`, `*-gpios`, `pinctrl-N`, `*-supply`, `resets`, `power-domains`,
-`rockchip,pins` and others), and dtc's writer prints the marks as labels.
+properties (`clocks`, `*-gpios`, `pinctrl-N`, `*-supply`, `resets`, `power-domains`, `rockchip,pins`
+and others), and dtc's writer prints the marks as labels.
 
-A property is marked only if its whole value decodes; otherwise (`interrupt-map`, a target without
-its `#*-cells`) it stays numeric. The list must be declared, because a value alone cannot tell a
-phandle from a number like `bus-width = <4>`. Every name in it is also in
-`tools/dtcx/references.py`; `tests/test_tools_dtcx_references.py` fails if they disagree, so add a
-new name to both.
+A 0 where a phandle is due is an empty entry, one cell. A property is marked only if its whole value
+decodes; otherwise (`interrupt-map`, a target without its `#*-cells`) it stays numeric. The list
+must be declared, because a value alone cannot tell a phandle from a number like `bus-width = <4>`.
+Every name in it is also in `tools/dtcx/references.py`; `tests/test_tools_dtcx_references.py` fails
+if they disagree, so add a new name to both.
 
 Mistakes in the list are silent either way:
 

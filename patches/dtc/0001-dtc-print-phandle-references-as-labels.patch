@@ -86,10 +86,10 @@ index 473552e..2d3c90d 100644
  void generate_fixups_tree(struct dt_info *dti, const char *name);
  void fixup_phandles(struct dt_info *dti, const char *name);
 diff --git a/livetree.c b/livetree.c
-index 5d72abc..fbc3cda 100644
+index 5d72abc..de5036e 100644
 --- a/livetree.c
 +++ b/livetree.c
-@@ -1112,6 +1112,193 @@ static int generate_local_fixups_tree_internal(struct dt_info *dti,
+@@ -1112,6 +1112,261 @@ static int generate_local_fixups_tree_internal(struct dt_info *dti,
  	return ret;
  }
  
@@ -129,7 +129,26 @@ index 5d72abc..fbc3cda 100644
 +	{ "cooling-device",		"#cooling-cells" },
 +	{ "hwlocks",			"#hwlock-cells" },
 +	{ "gpios",			"#gpio-cells" },
++	{ "io-channels",		"#io-channel-cells" },
 +	{ "interrupt-parent",		NULL },
++	{ "cpu-idle-states",		NULL },
++	{ "interrupt-affinity",		NULL },
++	{ "devfreq-events",		NULL },
++	{ "extcon",			NULL },
++	{ "shmem",			NULL },
++	/* rockchip vendor trees reach syscons by bare phandle */
++	{ "rockchip,grf",		NULL },
++	{ "rockchip,pipe-grf",		NULL },
++	{ "rockchip,pipe-phy-grf",	NULL },
++	{ "rockchip,usbgrf",		NULL },
++	{ "rockchip,sram",		NULL },
++	{ "rockchip,cpu",		NULL },
++	{ "rockchip,srv",		NULL },
++	{ "connect",			NULL },
++	{ "ports",			NULL },
++	{ "pm_qos",			NULL },
++	{ "gpio",			"#gpio-cells" },
++	{ "rockchip,codec",		NULL },
 +	{ "memory-region",		NULL },
 +	{ "mmc-pwrseq",			NULL },
 +	{ "operating-points-v2",	NULL },
@@ -152,6 +171,11 @@ index 5d72abc..fbc3cda 100644
 +			return true;
 +		}
 +
++	/* fixed layout, no #*-cells to consult: <&pinctrl gpio-off pin-off count> */
++	if (streq(name, "gpio-ranges")) {
++		*cells_prop = "";
++		return true;
++	}
 +	if (len > 7 && streq(name + len - 7, "-supply")) {
 +		*cells_prop = NULL;
 +		return true;
@@ -202,20 +226,36 @@ index 5d72abc..fbc3cda 100644
 +	if (prop->val.len == 0 || prop->val.len % 4)
 +		return false;
 +
++	/*
++	 * Claim the whole value as one uint32 group. add_type_markers()
++	 * inserts a 4-byte TYPE_UINT32 per REF_PHANDLE otherwise, which splits
++	 * "clocks = <&cru 1>" into "<&cru>, <1>"; it bails out when the
++	 * property is already type-marked.
++	 */
++	if (apply)
++		property_add_marker(prop, TYPE_UINT32, 0, NULL);
++
 +	while (off < (unsigned int)prop->val.len) {
 +		struct node *target;
 +		struct property *cp;
 +		unsigned int ncells = 0;
 +		cell_t ph = propval_cell_n(prop, off / 4);
 +
-+		if (ph == 0 || ph == (cell_t)-1)
++		/* a 0 phandle is an empty entry: one cell, no arguments */
++		if (ph == 0) {
++			off += 4;
++			continue;
++		}
++		if (ph == (cell_t)-1)
 +			return false;
 +
 +		target = get_node_by_phandle(dti->dt, ph);
 +		if (!target)
 +			return false;
 +
-+		if (cells_prop) {
++		if (cells_prop && !cells_prop[0]) {
++			ncells = 3;			/* gpio-ranges */
++		} else if (cells_prop) {
 +			cp = get_property(target, cells_prop);
 +			if (!cp || cp->val.len != 4)
 +				return false;
@@ -225,20 +265,9 @@ index 5d72abc..fbc3cda 100644
 +		if (off + 4 + ncells * 4 > (unsigned int)prop->val.len)
 +			return false;
 +
-+		if (apply) {
-+			/*
-+			 * Claim the whole value as one uint32 group before the
-+			 * first reference. add_type_markers() inserts a 4-byte
-+			 * TYPE_UINT32 per REF_PHANDLE otherwise, which splits
-+			 * "clocks = <&cru 1>" into "<&cru>, <1>"; it bails out
-+			 * when the property is already type-marked.
-+			 */
-+			if (off == 0)
-+				property_add_marker(prop, TYPE_UINT32, 0, NULL);
-+
++		if (apply)
 +			property_add_marker(prop, REF_PHANDLE, off,
 +					    xstrdup(phandle_ref_name(target)));
-+		}
 +
 +		off += 4 + ncells * 4;
 +	}
@@ -246,112 +275,6 @@ index 5d72abc..fbc3cda 100644
 +	return true;
 +}
 +
-+static void generate_phandle_refs_node(struct dt_info *dti, struct node *node)
-+{
-+	struct property *prop;
-+	struct node *child;
-+
-+	/* __symbols__, __fixups__, __local_fixups__ hold paths, not phandles */
-+	if (node->name && node->name[0] == '_' && node->name[1] == '_')
-+		return;
-+
-+	for_each_property(node, prop) {
-+		const char *cells_prop;
-+
-+		if (streq(prop->name, "phandle") ||
-+		    streq(prop->name, "linux,phandle"))
-+			continue;
-+		if (prop->val.markers)
-+			continue;
-+		if (!phandle_prop_lookup(prop->name, &cells_prop))
-+			continue;
-+		if (!phandle_refs_walk(dti, prop, cells_prop, false))
-+			continue;
-+
-+		phandle_refs_walk(dti, prop, cells_prop, true);
-+	}
-+
-+	for_each_child(node, child)
-+		generate_phandle_refs_node(dti, child);
-+}
-+
-+void generate_phandle_refs(struct dt_info *dti)
-+{
-+	generate_phandle_refs_node(dti, dti->dt);
-+}
-+
- void generate_labels_from_tree(struct dt_info *dti, const char *name)
- {
- 	struct node *an;
-diff --git a/livetree.c b/livetree.c
-index 8496181..75f0bd9 100644
---- a/livetree.c
-+++ b/livetree.c
-@@ -1188,7 +1188,21 @@ static const struct phandle_prop phandle_props[] = {
- 	{ "cooling-device",		"#cooling-cells" },
- 	{ "hwlocks",			"#hwlock-cells" },
- 	{ "gpios",			"#gpio-cells" },
-+	{ "io-channels",		"#io-channel-cells" },
- 	{ "interrupt-parent",		NULL },
-+	{ "cpu-idle-states",		NULL },
-+	{ "interrupt-affinity",		NULL },
-+	{ "devfreq-events",		NULL },
-+	{ "extcon",			NULL },
-+	{ "shmem",			NULL },
-+	/* rockchip vendor trees reach syscons by bare phandle */
-+	{ "rockchip,grf",		NULL },
-+	{ "rockchip,pipe-grf",		NULL },
-+	{ "rockchip,pipe-phy-grf",	NULL },
-+	{ "rockchip,usbgrf",		NULL },
-+	{ "rockchip,sram",		NULL },
-+	{ "rockchip,cpu",		NULL },
-+	{ "rockchip,codec",		NULL },
- 	{ "memory-region",		NULL },
- 	{ "mmc-pwrseq",			NULL },
- 	{ "operating-points-v2",	NULL },
-@@ -1211,6 +1227,11 @@ static bool phandle_prop_lookup(const char *name, const char **cells_prop)
- 			return true;
- 		}
- 
-+	/* fixed layout, no #*-cells to consult: <&pinctrl gpio-off pin-off count> */
-+	if (streq(name, "gpio-ranges")) {
-+		*cells_prop = "";
-+		return true;
-+	}
- 	if (len > 7 && streq(name + len - 7, "-supply")) {
- 		*cells_prop = NULL;
- 		return true;
-@@ -1274,7 +1295,9 @@ static bool phandle_refs_walk(struct dt_info *dti, struct property *prop,
- 		if (!target)
- 			return false;
- 
--		if (cells_prop) {
-+		if (cells_prop && !cells_prop[0]) {
-+			ncells = 3;			/* gpio-ranges */
-+		} else if (cells_prop) {
- 			cp = get_property(target, cells_prop);
- 			if (!cp || cp->val.len != 4)
- 				return false;
-diff --git a/livetree.c b/livetree.c
-index 75f0bd9..cd646d0 100644
---- a/livetree.c
-+++ b/livetree.c
-@@ -1200,6 +1200,11 @@ static const struct phandle_prop phandle_props[] = {
- 	{ "rockchip,usbgrf",		NULL },
- 	{ "rockchip,sram",		NULL },
- 	{ "rockchip,cpu",		NULL },
-+	{ "rockchip,srv",		NULL },
-+	{ "connect",			NULL },
-+	{ "ports",			NULL },
-+	{ "pm_qos",			NULL },
-+	{ "gpio",			"#gpio-cells" },
- 	{ "rockchip,codec",		NULL },
- 	{ "memory-region",		NULL },
- 	{ "mmc-pwrseq",			NULL },
-@@ -1328,6 +1333,40 @@ static bool phandle_refs_walk(struct dt_info *dti, struct property *prop,
- 	return true;
- }
- 
 +/*
 + * rockchip,pins is <bank pin func &pcfg>: a fixed four-cell group whose phandle sits last, so the
 + * generic walk (phandle first, width from #*-cells) cannot express it.
@@ -386,18 +309,45 @@ index 75f0bd9..cd646d0 100644
 +	return true;
 +}
 +
- static void generate_phandle_refs_node(struct dt_info *dti, struct node *node)
- {
- 	struct property *prop;
-@@ -1345,6 +1384,11 @@ static void generate_phandle_refs_node(struct dt_info *dti, struct node *node)
- 			continue;
- 		if (prop->val.markers)
- 			continue;
++static void generate_phandle_refs_node(struct dt_info *dti, struct node *node)
++{
++	struct property *prop;
++	struct node *child;
++
++	/* __symbols__, __fixups__, __local_fixups__ hold paths, not phandles */
++	if (node->name && node->name[0] == '_' && node->name[1] == '_')
++		return;
++
++	for_each_property(node, prop) {
++		const char *cells_prop;
++
++		if (streq(prop->name, "phandle") ||
++		    streq(prop->name, "linux,phandle"))
++			continue;
++		if (prop->val.markers)
++			continue;
 +		if (streq(prop->name, "rockchip,pins")) {
 +			if (phandle_refs_pins(dti, prop, false))
 +				phandle_refs_pins(dti, prop, true);
 +			continue;
 +		}
- 		if (!phandle_prop_lookup(prop->name, &cells_prop))
- 			continue;
- 		if (!phandle_refs_walk(dti, prop, cells_prop, false))
++		if (!phandle_prop_lookup(prop->name, &cells_prop))
++			continue;
++		if (!phandle_refs_walk(dti, prop, cells_prop, false))
++			continue;
++
++		phandle_refs_walk(dti, prop, cells_prop, true);
++	}
++
++	for_each_child(node, child)
++		generate_phandle_refs_node(dti, child);
++}
++
++void generate_phandle_refs(struct dt_info *dti)
++{
++	generate_phandle_refs_node(dti, dti->dt);
++}
++
+ void generate_labels_from_tree(struct dt_info *dti, const char *name)
+ {
+ 	struct node *an;

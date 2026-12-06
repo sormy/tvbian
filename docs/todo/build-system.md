@@ -231,7 +231,8 @@ Each checked by a payload diff against today's build; its scripts go with it.
    `wlroots` and `labwc`: recipes in their `Build-Depends` order. Then `gstreamer`, and `mesa`: its
    `debian/control.in` stamped too. Then `wpewebkit`: sid's source (`Suite`), our librice added to
    its `Build-Depends`, a cache of its own and none in CI (`Ccache`), its rules changed by a patch.
-   Then `falkon`, on qtwpewebkit: its `debian/` changed by a patch too.
+   Then `falkon`, on qtwpewebkit: its `debian/` changed by a patch too. `device-tree-compiler`:
+   sid's 1.8.1, the series the host's `dtc` carries, its `debian/control` at compat 13 by a patch.
 4. Our extras and `src/`: `src/va-driver`, `src/amlcmd` ✅; `ffmpeg9` first, FFmpeg's release
    (`Mode: http`) on `rkmpp`, its `Epoch` above the extra's `+tvb` versions; held once `ffmpeg`,
    Debian's shadowed with the same patches, carries them. Then `deqp`, on VK-GL-CTS's tag, and

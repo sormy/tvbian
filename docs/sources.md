@@ -62,7 +62,7 @@ AIC8800 set comes from Radxa's tree at the driver's commit and moves with the dr
 | Rockchip MPP, for `ffmpeg` and `ffmpeg9` | pinned release tag                       |
 | VK-GL-CTS and deqp-runner, for `deqp`    | pinned release tag and version           |
 | the build container                      | `debian:<stable>`, rebuilt as it changes |
-| `dtc`, `e2tools`                         | pinned release tag                       |
+| `dtc`, `e2tools` on the host             | pinned release tag                       |
 | `rkdeveloptool`, `gxlimg`, `sunxi-fel`   | pinned commit                            |
 | dt-bindings headers                      | pinned commit, per `tools/dtcx/bases/`   |
 

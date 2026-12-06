@@ -1,0 +1,16 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] debian: build with trixie's debhelper, compat 13
+
+Trixie's debhelper offers compat levels up to 13; nothing in this package's rules depends on 14.
+---
+--- a/debian/control
++++ b/debian/control
+@@ -4,7 +4,7 @@
+ Maintainer: Héctor Orón Martínez <zumbi@debian.org>
+ Uploaders: Vagrant Cascadian <vagrant@debian.org>
+ Standards-Version: 4.7.0
+-Build-Depends: debhelper-compat (= 14),
++Build-Depends: debhelper-compat (= 13),
+  meson,
+  ninja-build,
+  dh-python,

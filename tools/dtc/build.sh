@@ -56,7 +56,7 @@ fi
 git -C "$BUILD" checkout --quiet --force
 git -C "$BUILD" clean -qfd
 
-for p in "$PATCHES"/*.patch; do
+for p in "$PATCHES"/*-dtc-*.patch; do
 	echo "  PATCH $(basename "$p")"
 	git -C "$BUILD" apply "$p" || { echo "patch did not apply — dtc $DTC_VERSION may have moved"; exit 1; }
 done
@@ -66,5 +66,5 @@ done
 make -C "$BUILD" NO_PYTHON=1 NO_YAML=1 dtc >"$BUILD/build.log" 2>&1 || { tail -20 "$BUILD/build.log"; exit 1; }
 install -m 755 "$BUILD/dtc" "$OUT/dtc"
 
-echo "built: build/tools/dtc/dtc  (dtc $DTC_VERSION + $(ls -1 "$PATCHES"/*.patch | wc -l | tr -d ' ') patches)"
+echo "built: build/tools/dtc/dtc  (dtc $DTC_VERSION + $(ls -1 "$PATCHES"/*-dtc-*.patch | wc -l | tr -d ' ') patches)"
 selftest
