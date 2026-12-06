@@ -86,6 +86,7 @@ for its API, and rewrites of top-level ones it takes in their place (`0103`, `02
 | `0822`         | Cedrus: full-size H.264 references in 32x32 tiles                                   |
 | `0823`         | Cedrus: an H.265 slice refused whose reference holds no picture                     |
 | `0824`         | Cedrus: the engine reset after a picture it fails                                   |
+| `0825`         | `v4l2-jpeg`: a scan refused that selects a Huffman table past 1                     |
 | `0522`         | audio hub: its clock high enough for 8 ch at 192 kHz                                |
 | `0523`         | sunxi-hdmi: the HDMI jack                                                           |
 | `0904`         | audio hub: rewinds for ordinary HDMI PCM                                            |

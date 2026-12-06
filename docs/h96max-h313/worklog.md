@@ -1079,3 +1079,25 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 
 - 7.3.7, 03:11, the boot's only display line, nothing else failing:
   `sun50i-planes 1100000.planes: RCQ sync timed out`. Not gone: rare, on 7.3.
+
+## 2026-12-05 — damaged media on every codec: a JPEG oops, engine stalls
+
+- `video.py`'s new `corrupt` suite on 7.3.7 with `0823` and `0824`: each codec's 1080p clip damaged
+  four ways by FFmpeg's `noise` filter (the first packet, 1 byte in 5000, 1 in 50, a packet
+  dropped), 25 decodes each, then the clean clip.
+- JPEG, 1 byte in 50: `Unable to handle kernel NULL pointer dereference` in
+  `cedrus_dec_jpeg_job_configure`, the decoder's thread stuck after it. The scan header's DC and AC
+  table selectors, 0 to 15, index Cedrus's four Huffman tables unchecked. A valid JPEG with its
+  first DC selector set to 5 oopses 6.18.66 the same way.
+- `0825`: `v4l2-jpeg` refuses a scan selecting a table past 1, the only tables it parses. 6.18.66:
+  that JPEG refused at once (`failed to configure engine job: -22`), a valid one decoded before and
+  after.
+- `0825` on 7.3.7 by `--kernel`: the suite's 20 JPEG damage cases, 25 decodes each, pass; 292 scans
+  refused with `-22`, no oops.
+- HEVC 8- and 10-bit, VP9 profiles 0 and 2: 15 to 44 Cedrus timeouts in 25 decodes of each byte
+  damage, the watchdog recovering every one; a dropped packet none. MPEG-2 dense 1, MPEG-4 sparse
+  and dense 34 and 28. VP8 none. Stock waits as long: its library hands `IOCTL_WAIT_VE_DE` a timeout
+  in seconds, then `IOCTL_RESET_VE`.
+- Wrong turn: the suite first counted an exit code past 128 as a crash, but FFmpeg runs without a
+  shell and exits 254 or 255 on its own errors; a crash is a negative code. Its H.264 "crashes" are
+  being rerun.

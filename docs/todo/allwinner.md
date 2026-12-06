@@ -24,6 +24,8 @@
       stays on its page.
 - [ ] **`sunxi-mmc` recovers a bus whose stop command fails**: the SDIO card stays dead until a
       power cycle.
+- [ ] **Cedrus ends a picture it stalls on in milliseconds, not the 2 s watchdog**: damaged HEVC,
+      VP9, MPEG-2 and MPEG-4 slice data hang the engine, recovered by the reset, as stock does.
 - [ ] **G2D, the 2D blit, rotation and format engine**, through V4L2 mem2mem: no mainline driver.
 - [ ] **HDMI YCbCr 4:2:0 on request**: the connector offers no colour-format property.
 - [ ] **AVS and AVS+, AVS2 and H.264 MVC decode**, as the datasheet lists: Linux has no stateless
@@ -87,3 +89,15 @@ The A523, A527 and T527 (`sun55i`) match only the watchdog: a first bring-up.
 - Stock runs SDR104 with data driven and sampled at 180° in the 2x mode (`sunxi-dly-208M`).
 - SDR50, 100 MHz, the same load: box to host 121–159 Mb/s, host to box 77–113 Mb/s, on both kernels,
   no SDIO error; host to box varies 30% between runs minutes apart, on one kernel.
+
+## Appendix: Cedrus stalling on damaged data
+
+- `video.py --suite corrupt` on the H313: per 25 damaged decodes, HEVC and VP9 at 8 and 10 bits 15
+  to 44 timeouts, MPEG-4 22 to 99, MPEG-2 1; H.264, VP8 and JPEG none.
+- MPEG-4 while stalled: `VE_DEC_MPEG_STATUS` `0x0001f000` (motion compensation and scale-down busy,
+  no error), the current macroblock 1; its forward reference queued and decoded.
+- No overtime limit is known: mainline's VE top registers hold resets only; the H.265 block has an
+  `OVER_TIME` status bit, its limit register unknown. Stock's kernel driver is a shim: its library
+  waits `IOCTL_WAIT_VE_DE` seconds, then `IOCTL_RESET_VE`.
+- Short of a hardware limit, a watchdog scaled to the slowest real job per codec, measured at each
+  codec's largest picture.
