@@ -114,9 +114,6 @@ below.
 - [ ] **A package's install keeps the boot menu's default**: installing a board package regenerates
       `extlinux.conf` and its default goes back to the first entry, next2's.
 
-- [ ] **`ffmpeg9` quiet off Rockchip**: Rockchip's MPP library prints `can not found match soc name`
-      at every start on an Allwinner or Amlogic box.
-
 - [ ] **A `tools/validate/` test shows decoded AFBC and scaled frames on a plane**, unattended.
 
 - [ ] **Blu-ray 3D plays in 3D on a 3D TV.** Today only its 2D view.

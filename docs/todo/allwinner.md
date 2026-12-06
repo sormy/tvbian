@@ -6,19 +6,13 @@
 - [ ] **Reboot into FEL from Linux, parked.** Stock writes "boot efex" to `misc` and its U-Boot
       jumps to the boot ROM's FEL; ours needs a flag Linux leaves and our U-Boot reads.
 
-- [ ] **H616 display: `RCQ sync timed out`.** `sun50i-planes` logs it at boot; find the commit that
-      misses its window.
-
-- [ ] **H616 display: no `RCQ sync timed out`.** `sun50i-planes` logged it once at 1080i60 on 7.3.7,
-      the mode otherwise kept at pace (`display.py`'s `rating`).
+- [ ] **H616 display: no `RCQ sync timed out`.** `sun50i-planes` logs it on 7.3.7 now and then: at
+      1080i60, the mode otherwise kept at pace (`display.py`'s `rating`), and on 2026-12-06 alone.
 - [ ] **H616 on 7.3: every lockup panic keeps its record.** Hard and soft lockups panic and leave
       one; one soft-lockup run of seven, on the H313, reset with none, not seen again in four.
 
 - [ ] **H616 on 6.18: CEC reads no physical address** where 7.3 reads `1.0.0.0` from the same
-      monitor.
-
-- [ ] **`screen.py` at 1080p and 4K whatever the panel**: an EDID override pins the mode, so the
-      on-screen GPU check reaches the framebuffer sizes the tiler bug needs.
+      monitor. 👤 a real screen: an EDID override reaches neither kernel's CEC.
 
 - [ ] **H616: H.264 4K30 in real time**, as the datasheet lists ("HP@L4.2 up to 4K@30fps"): 29 fps
       with tiled references, a B picture 38.7 ms. The engine runs at stock's 624 MHz, above the
@@ -36,9 +30,6 @@
       interface for them.
 - [ ] **The display engine's SmartColor**: detail, colour and contrast enhancement and de-noise, as
       plane or CRTC properties.
-- [ ] **`probe.py` reads the H616 right**: its crypto line takes `sun8i-ce` for the CPU's own
-      instructions, its VC-1 line misses Cedrus's `SVC1`, and its PLL line looks for Rockchip's
-      names.
 
 ## Appendix: Allwinner's BSP as the reference
 

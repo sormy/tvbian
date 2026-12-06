@@ -1074,3 +1074,8 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 - `0824`: an error interrupt resets the engine and its IOMMU master, as the watchdog does.
 - 500 decodes of the damaged 8- and 10-bit clips: 0 faults, 0 timeouts on 6.18.66 and on 7.3.7; the
   clean clip's 3 frames match software; 25 HEVC decode and concealment cases pass, nothing worse.
+
+## 2026-12-06 — `RCQ sync timed out` again
+
+- 7.3.7, 03:11, the boot's only display line, nothing else failing:
+  `sun50i-planes 1100000.planes: RCQ sync timed out`. Not gone: rare, on 7.3.
