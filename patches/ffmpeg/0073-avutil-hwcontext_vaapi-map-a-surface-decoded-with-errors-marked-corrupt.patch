@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sat, 5 Dec 2026 23:30:00 -0500
+Subject: [PATCH] avutil/hwcontext_vaapi: map a surface decoded with errors,
+ marked corrupt
+
+A driver whose engine decodes after vaEndPicture learns of a damaged
+picture only at vaSyncSurface, and reports it there with
+VA_STATUS_ERROR_DECODING_ERROR. Its picture is there, concealed by the
+engine, as a software decoder shows one. Mapping or downloading it
+failed, and a transfer error ends ffmpeg's decode: the stream never
+reached its next key frame. Map it, flag the frame corrupt, and warn.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/libavutil/hwcontext_vaapi.c b/libavutil/hwcontext_vaapi.c
+index 92b7048..bc5adf6 100644
+--- a/libavutil/hwcontext_vaapi.c
++++ b/libavutil/hwcontext_vaapi.c
+@@ -840,7 +840,11 @@ static int vaapi_map_frame(AVHWFramesContext *hwfc,
+     map->image.image_id = VA_INVALID_ID;
+ 
+     vas = vaSyncSurface(hwctx->display, surface_id);
+-    if (vas != VA_STATUS_SUCCESS) {
++    if (vas == VA_STATUS_ERROR_DECODING_ERROR) {
++        av_log(hwfc, AV_LOG_WARNING, "Surface %#x decoded with errors.\n",
++               surface_id);
++        dst->flags |= AV_FRAME_FLAG_CORRUPT;
++    } else if (vas != VA_STATUS_SUCCESS) {
+         av_log(hwfc, AV_LOG_ERROR, "Failed to sync surface "
+                "%#x: %d (%s).\n", surface_id, vas, vaErrorStr(vas));
+         err = AVERROR(EIO);
+@@ -1357,7 +1361,11 @@ static int vaapi_map_to_drm_esh(AVHWFramesContext *hwfc, AVFrame *dst,
+         export_flags |= VA_EXPORT_SURFACE_READ_ONLY;
+ 
+         vas = vaSyncSurface(hwctx->display, surface_id);
+-        if (vas != VA_STATUS_SUCCESS) {
++        if (vas == VA_STATUS_ERROR_DECODING_ERROR) {
++            av_log(hwfc, AV_LOG_WARNING, "Surface %#x decoded with errors.\n",
++                   surface_id);
++            dst->flags |= AV_FRAME_FLAG_CORRUPT;
++        } else if (vas != VA_STATUS_SUCCESS) {
+             av_log(hwfc, AV_LOG_ERROR, "Failed to sync surface "
+                    "%#x: %d (%s).\n", surface_id, vas, vaErrorStr(vas));
+             return AVERROR(EIO);

@@ -9,6 +9,7 @@ Debian's FFmpeg: `./build.sh package packages/media/ffmpeg9`.
 
 | Patch               | Adds                                                                                         | From      |
 | ------------------- | -------------------------------------------------------------------------------------------- | --------- |
+| `0000-01`           | VP9: a hwaccel error ends the frame, never a frame thread waiting on it for ever             | FFmpeg    |
 | `0001-01`–`0001-13` | `v4l2request`: MPEG-2, H.264, HEVC, VP8, VP9, AV1 hwaccels                                   | LibreELEC |
 | `0002`              | `v4l2request` VC-1                                                                           | LibreELEC |
 | `0003`              | raw elementary streams: unstamped packets came back all at pts 0                             | ours      |
@@ -80,6 +81,7 @@ Debian's FFmpeg: `./build.sh package packages/media/ffmpeg9`.
 | `0069`              | `v4l2request` HEVC: the SPS's reference picture sets, where the decoder takes them           | ours      |
 | `0070`              | mem2mem decoders stop once the driver ends the session, not stream on a dead one             | ours      |
 | `0071`              | `v4l2request`: a picture no OUTPUT buffer was free for is refused, not crashed on            | ours      |
+| `0073`              | a VA surface decoded with errors mapped and read, its frame flagged corrupt                  | ours      |
 
 `0001`, `0002` and `0014` are LibreELEC's `packages/multimedia/ffmpeg/patches/v4l2-request` and
 `vf-deinterlace-v4l2m2m` at LibreELEC.tv `96d9f0f`: Jonas Karlman's request-API series, posted to

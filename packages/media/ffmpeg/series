@@ -7,6 +7,7 @@ ffmpeg/0000-07-avcodec-hevc-Parse-recovery-point-SEI.patch
 ffmpeg/0000-08-avcodec-hevc-Add-support-for-output-corrupt-showall-flags.patch
 ffmpeg/0000-09-avcodec-hevc-refs-don-t-unconditionally-discard-non-IRAP-fra.patch
 ffmpeg/0000-10-lavc-hevc-Always-generate-missing-refs-for-foll-pictures.patch
+ffmpeg/0000-11-avcodec-vp9-reset-the-CBS-fragment-on-every-error-after-reading-the-packet.patch
 ffmpeg/0001-01-avutil-hwcontext-Add-hwdevice-type-for-V4L2-Request-API.patch
 ffmpeg/0001-02-avutil-hwcontext-v4l2request-Probe-for-a-capable-media-and-video-devic.patch
 ffmpeg/0001-03-avcodec-Add-common-V4L2-Request-API-code.patch
@@ -98,4 +99,5 @@ ffmpeg/0068-avfilter-deinterlace_v4l2m2m-a-frame-a-frame-by-a-rate-option.patch
 ffmpeg/0069-avcodec-v4l2_request_hevc-send-the-SPS-s-reference-picture-sets.patch
 ffmpeg/0070-avcodec-v4l2_m2m_dec-stop-once-the-driver-ends-the-session.patch
 ffmpeg/0071-avcodec-v4l2request-a-picture-without-an-OUTPUT-buffer-is-refused.patch
+ffmpeg/0073-avutil-hwcontext_vaapi-map-a-surface-decoded-with-errors-marked-corrupt.patch
 ffmpeg/9999-avcodec-avfilter-build-the-V4L2-and-MPP-codecs-on-FFmpeg-7.1.patch
