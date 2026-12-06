@@ -1842,6 +1842,12 @@ prop allwinner,pull flag 1:bias-pull-up 2:bias-pull-down
 prop pinctrl-names pinctrl
 # read with pinctrl-names
 prop pinctrl-{n} none
+# kept on a host the vendor runs at 1.8 V
+prop sd-uhs-sdr50 same-with sdio-used-1v8
+# no fixed 1.8 V rail for it
+prop sd-uhs-* none
+# read with sd-uhs-sdr50
+prop sdio-used-1v8 none
 """
 
 
@@ -1867,6 +1873,24 @@ class Bsp54Test(unittest.TestCase):
         self.assertEqual(both["drive-strength"], "<30>")
         self.assertIn("bias-pull-up", both)
         self.assertNotIn("bias-pull-down", both)
+
+    def host(self, extra: str) -> dict[str, str]:
+        dts = BSP54.replace(
+            "\t\t\tpinctrl-0 = <&both &legacy &named>;\n",
+            "\t\t\tpinctrl-0 = <&both &legacy &named>;\n" + extra,
+        )
+        source, _ = translate(
+            Source.parse(dts),
+            Vocabulary.parse(BSP54_VOCABULARY),
+            Mainline(Source.parse(MAINLINE)),
+            base(),
+        )
+        return values(dict(walk(source.root))["/soc/mmc@4020000"])
+
+    def test_a_property_kept_with_another_is_kept_only_beside_it(self) -> None:
+        both = "\t\t\tsd-uhs-sdr50;\n\t\t\tsdio-used-1v8;\n"
+        self.assertIn("sd-uhs-sdr50", self.host(both))
+        self.assertNotIn("sd-uhs-sdr50", self.host("\t\t\tsd-uhs-sdr50;\n"))
 
     def test_a_legacy_group_alone_still_translates(self) -> None:
         legacy = self.group("sdc0-b-pins")

@@ -146,6 +146,7 @@ The conf maps every vendor token to one outcome. Syntax:
 | `withhold`      | drop it from the vendor's node and mainline's; OPPs' cooling maps too          |
 | `supply-name`   | a supply by regulator name: drop when no vendor regulator has it               |
 | `shadowed-by`   | `<props…>`: drop where the node has one of them, else the next rule applies    |
+| `same-with`     | `<props…>`: keep where the node has one of them, else the next rule applies    |
 | `unresolved`    | a question for the board's bring-up                                            |
 | `unsupported`   | no mainline binding exists: listed, not written                                |
 

@@ -35,9 +35,11 @@
       I and P bit-exact, so `0815` refuses a Main sequence with B pictures. Its P pictures use 4MV.
 - [ ] **HDMI audio as the datasheet lists it**: 8 channels of L-PCM to 192 kHz and IEC 61937
       passthrough; the H313's HDMI card offers 2 channels at 32 to 48 kHz.
-- [ ] **SD and SDIO at SDR104**, 150 MHz at 1.8 V: mainline's `sunxi-mmc` has no `execute_tuning`,
-      so an SD slot or a Wi-Fi bus stock runs at SDR104 runs high speed at 50 MHz. A board's own
-      rail switching stays on its page.
+- [ ] **SD and SDIO at SDR104**, 150 MHz at 1.8 V, as stock runs the H313's Wi-Fi: writes fail
+      there, so the bus runs SDR50, which carries the Wi-Fi as fast. A board's own rail switching
+      stays on its page.
+- [ ] **`sunxi-mmc` recovers a bus whose stop command fails**: the SDIO card stays dead until a
+      power cycle.
 - [ ] **G2D, the 2D blit, rotation and format engine**, through V4L2 mem2mem: no mainline driver.
 - [ ] **HDMI YCbCr 4:2:0 on request**: the connector offers no colour-format property.
 - [ ] **AVS and AVS+, AVS2 and H.264 MVC decode**, as the datasheet lists: Linux has no stateless
@@ -92,3 +94,15 @@ H6's display engine is DE3), the TV encoder, the audio hub and its HDMI rewinds,
 and the H616 PHY.
 
 The A523, A527 and T527 (`sun55i`) match only the watchdog: a first bring-up.
+
+## Appendix: SDR104 on the H616
+
+- Tried, a `sunxi-mmc` patch: the 2x mode, the BSP's drive phases past 50 MHz, the sample phase
+  tuned over its three settings. Reads tune; writes have no tuning. On 6.18 it needs LibreELEC's
+  `sunxi-mmc` series (`0014`, `0019`–`0033`, `next/0043`, `next/0044`), which 7.3 already runs.
+- The H313 at SDR104 on 6.18.66: a 20 s box-to-host iperf3 passed once, then failed twice, the
+  second time on the first run after boot: `data error, sending stop command`,
+  `send stop command failed`, the AIC8800's `aicwf_sdio_send_pkt fail-110`, and the bus dead.
+- Stock runs SDR104 with data driven and sampled at 180° in the 2x mode (`sunxi-dly-208M`).
+- SDR50, 100 MHz, the same load: box to host 121–159 Mb/s, host to box 77–113 Mb/s, on both kernels,
+  no SDIO error; host to box varies 30% between runs minutes apart, on one kernel.

@@ -18,6 +18,8 @@ WRAPPER = "wrapper"
 WITHHOLD = "withhold"
 # a property its driver reads only where the node lacks the ones named
 SHADOWED = "shadowed-by"
+# a property kept only where the node also has one of those named
+KEPT_WITH = "same-with"
 # what a rule can do with a property, beside dropping it or asking
 CONVERSIONS = (
     "same",
@@ -34,6 +36,7 @@ CONVERSIONS = (
     "implies",
     "supply-name",
     "used-as",
+    KEPT_WITH,
 )
 # what a rule leaves out or leaves open, which a comment above it must explain
 NEEDS_COMMENT = (

@@ -73,7 +73,7 @@ In the bring-up checklist's order, each kernel's mark side by side; numbers read
 | Bluetooth               | ✅  | ✅  | `hci0` LE only, errors 0; scan finds 117           |
 | addresses               | ✅  | ✅  | sticker on the PCB; BT Wi-Fi + 1                   |
 | eMMC read               | ✅  | ❓  | HS200: 88.9 MB/s, 3815 IOPS, read-only             |
-| MMC bus modes           | 🟠  | 🟡  | eMMC HS200 100 MHz; SD, SDIO high-speed            |
+| MMC bus modes           | 🟠  | 🟠  | eMMC HS200 100 MHz; SDIO SDR50; SD high-speed      |
 | SD card                 | ✅  | ❓  | 20.9 / 22.3 MB/s, 1536 IOPS; no UHS                |
 | USB 1.1                 | ✅  | ✅  | 12M receiver enumerates                            |
 | USB 2.0 480M            | ❓  | ❓  | 👤 a stick in each USB-A port; `fio`               |
@@ -116,6 +116,8 @@ In the bring-up checklist's order, each kernel's mark side by side; numbers read
 | End-of-check sensor max    | 55.5 °C                   | `ram-first-60s.log`              |
 | Ethernet, host to box      | 94.0 Mb/s, 10 s           | iperf3, 2026-11-08               |
 | Ethernet, box to host      | 91.5 Mb/s, 10 s           | iperf3, 2026-11-08               |
+| Wi-Fi 5 GHz, host to box   | 77–113 Mb/s, 20 s, SDR50  | iperf3, both kernels, 2026-12-05 |
+| Wi-Fi 5 GHz, box to host   | 121–159 Mb/s, 20 s, SDR50 | iperf3, both kernels, 2026-12-05 |
 
 ## Backup
 

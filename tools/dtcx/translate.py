@@ -27,6 +27,7 @@ from mainline import Mainline, patched_soc, pin_functions
 from vocabulary import (
     BUILT,
     DROPPED,
+    KEPT_WITH,
     MAINLINE,
     SHADOWED,
     UNRESOLVED,
@@ -142,7 +143,7 @@ class Translator:
                     continue
                 numbers = rule.pattern.match(token)
                 if numbers is not None and not (
-                    rule.action == SHADOWED and not self.shadowed(rule)
+                    rule.action in (SHADOWED, KEPT_WITH) and not self.shadowed(rule)
                 ):
                     return rule, numbers
         return None
@@ -402,7 +403,7 @@ class Translator:
         if rule.action == UNRESOLVED:
             self.report.add("unresolved", f"property {rule.text}", f"{path} = {value}")
             return []
-        if rule.action == "same":
+        if rule.action in ("same", KEPT_WITH):
             return [Prop(prop.name, statement)]
         if rule.action == "pinctrl":
             return self.pin_states(prop, path)

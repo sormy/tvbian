@@ -815,3 +815,57 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 - A probe at the driver's probe, 6.18.66: a CBC-MAC with too long a destination
   (`data length error`), then a good CBC-MAC, `d31723d8…` exact; an HMAC without its last flag
   (timeout), then a good CBC-MAC, exact again. Both kernels: 32 algorithms pass the self-tests.
+
+## 2026-12-04 — the Wi-Fi's SDIO bus at SDR50
+
+- Port G and the Wi-Fi host's `vqmmc` were already on ALDO1, 1.8 V; the bus ran high-speed at 50
+  MHz: the 4.9 translation rules dropped every `sd-uhs-*`. Stock lists SDR50, DDR50 and SDR104 at
+  150 MHz.
+- `sd-uhs-sdr50` by kexec `--tree`: `mmc3: new UHS-I speed SDR50 SDIO card`, 100 MHz. iperf3 on 5
+  GHz, 286.7 Mbit/s HE: 130/117 Mbit/s at high speed, 147/141 at SDR50 over 60 s, no SDIO error; on
+  7.3.7 147/142. A 10 s s2idle on each kernel resumes at SDR50, the link back.
+- The translator keeps `sd-uhs-sdr50` where the vendor node has `sdio-used-1v8` (`same-with`, new):
+  only the H313 changes; the X98H's and the Tanix's trees build the same.
+
+## 2026-12-04 — the Wi-Fi's SDIO bus at SDR104
+
+- LibreELEC's `0033` tunes the A523 in the 1x mode, scanning the delay chain. Given to the H616
+  (`can_tune`, the vendor's phase table): the card enumerates at SDR104, 150 MHz, but box to host
+  falls to 11 Mbit/s, and a resume left the box dead; data driven at 180° there, it never came up.
+  Reads tune, writes do not: the 1x mode's output timing is not the registers'.
+- Stock stays in the 2x mode, data driven and both lines sampled at 180° (`sunxi-dly-208M`): fixed
+  so, 148/149 Mbit/s.
+- `0107`: the 2x mode, the BSP's drive phases past 50 MHz, the sample phase tuned over its three
+  settings, 20 reads of the tuning block each; to 50 MHz the phases are unchanged. `NTSR`
+  `0x81710110`: phase 1, 180°, chosen. 6.18 takes LibreELEC's `sunxi-mmc` series with it.
+- By kexec, the SDR104 tree: 6.18.66 148/153 Mbit/s, 7.3.7 144/140, each with a 10 s s2idle back at
+  SDR104 and the eMMC at HS200, 256 MB written and read back equal, no MMC error. Once, on 7.3.7 at
+  boot, `aicbsp: Interrupt but no data`; not on the default boot nor on 6.18.66.
+- The translator keeps `sd-uhs-sdr104` beside `sd-uhs-sdr50` where `sdio-used-1v8` is set; DDR50
+  stays out. Only the H313's tree changes.
+
+## 2026-12-05 — SDR104 fails writes; the Wi-Fi bus at SDR50
+
+- The SDR104 tree installed, 6.18.66 up 3 h: the first 20 s box-to-host iperf3 never ended and the
+  box left the network, Wi-Fi its only link. The serial console still gave a login prompt; SysRq
+  over serial was not taken. The RAM journal lost the boot; no pstore record.
+- After a power cycle, the serial console recording, the first box-to-host run again:
+  `sunxi-mmc 4021000.mmc: data error, sending stop command`, `send stop command failed`,
+  `aicwf_sdio_send_pkt fail-110`, the bus dead until a power cycle.
+- The tree without `sd-uhs-sdr104`, by kexec `--tree`, SDR50 at 100 MHz, 20 s runs:
+
+  | Kernel             | Box to host, Mb/s       | Host to box, Mb/s       | CPU    |
+  | ------------------ | ----------------------- | ----------------------- | ------ |
+  | 6.18.66            | 138, 142, 147, 159, 151 | 106, 113, 112, 113, 103 | 11–15% |
+  | 7.3.7              | 130, 134, 121, 130, 121 | 81, 81, 75, 82, 83      | 6–15%  |
+  | 7.3.7, performance | 134, 133                | 81, 82                  | 4–10%  |
+  | 6.18.66, again     | 138, 142                | 77, 77                  | 9–16%  |
+
+  No SDIO error. The same link throughout (HE-MCS 10–11, −31 dBm), the same TCP and queue settings
+  on both kernels, the same SDIO interrupts per megabit: the 7.3 gap was the radio, 6.18 at 77 Mb/s
+  host to box half an hour after 113.
+
+- The translator keeps `sd-uhs-sdr50` alone where `sdio-used-1v8` is set; `0107` and 6.18's
+  `sunxi-mmc` series stay out of the confs. The SDR50 tree installed on the box.
+- Booted through U-Boot by a power cycle: `mmc3: new UHS-I speed SDR50 SDIO card`. A 30 min soak, 60
+  s iperf3 runs alternating: box to host 116–149 Mbit/s, host to box 74–98, no SDIO error.
