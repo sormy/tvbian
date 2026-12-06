@@ -52,8 +52,9 @@ build/bin/rkdeveloptool rd 3  # only if it said Loader
 build/bin/rkdeveloptool ld    # must now say Maskrom
 ```
 
-> ⚠️ **Never work from the factory `Loader`** — the vendor's rockusb is broken in several ways, the
-> worst being a silent 32 MB read cap that returns `0xCC` while still printing `100%`.
+> ⚠️ **Avoid working from the factory `Loader`**: it may cap a transfer at a 32 MB window, and past
+> it a read returns `0xCC` while still printing `100%`. Switch it to `Maskrom` (`rd 3`) and upload
+> the board's loader first.
 
 **Every route known here.** A route is served by one stage and dies with it — which is why `ctrl+b`
 outlives the button, and why the lower the stage, the more it survives:

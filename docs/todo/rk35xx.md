@@ -22,14 +22,22 @@
       frames, against an LPDDR3 box. The 8K line today is the engine alone; bandwidth is what DDR3
       lacks.
 - [ ] **MJPEG decodes in hardware through our FFmpeg.**
+- [ ] **A damaged VP8 header never stalls an MPP decode**: on 6.1.172 and 6.12.69 one decode of 25
+      never finished, killed at 20 s; the clean clip decoded after it.
 - [ ] **Optional: every codec the hardware decodes or encodes reaches our FFmpeg**, AVS, AVS+, AVS2
       and VC-1 included where the chip has them. For completeness more than use.
 
 ## Vendor kernels
 
+- [ ] Vendor 6.1 on the 3518d binds the GPU, crypto, OP-TEE and `rkvtunnel`, which it leaves unbound
+      today, and `mtd_vendor_storage`, deferred; 6.12's `screen.py` finds an XRGB8888 GBM config.
 - [ ] **6.12: the chip's PVTM bin applied.** Every chip runs 900 mV today, below stock's for bins
       0-4.
 - [ ] **6.12: HDMI writeback after composite.** Commits still succeed, but a capture is refused.
+- [ ] **6.1: writeback at 4K captures the frame shown.** It writes 3840x2160 whole, but a capture
+      now and then holds the frame before: `screen 4K: frame differs from frame` fails.
+- [ ] **6.1: writeback in BGR888 as listed.** The VOP writes RGB888's byte order for it: red and
+      blue swapped (`writeback: BG24`).
 - [ ] **6.12: no `_regulator_put` WARNING in the USB2 PHY's deferred probe**, seen now and then on
       the 3518D and the R69. The probe fails `IRQ index 0 not found` after
       `vcc5v0_host: could not add device link ... -ENOENT`, and its cleanup puts the regulator. The

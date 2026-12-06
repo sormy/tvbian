@@ -62,13 +62,15 @@ at 1500000 baud, 3.3 V.
 
 ## Measured
 
-| Check                | Result | Evidence                                                  |
-| -------------------- | ------ | --------------------------------------------------------- |
-| RAM                  | ✅     | 3921 MiB available to Linux, 3 GiB verified for 60 s      |
-| CPU stress           | ✅     | 62.7 °C over 300 s, no cooling state engaged              |
-| Combined load        | ✅     | 68.9 °C in 120 s, CPU, RAM and GPU; DDR at 786 MHz        |
-| RAM STREAM read      | ✅     | 1253 MB/s with one worker, 2794 with four; DDR at 786 MHz |
-| eMMC sequential read | ✅     | 242 MB/s, 512 MiB direct I/O                              |
+| Check                | Result | Evidence                                                   |
+| -------------------- | ------ | ---------------------------------------------------------- |
+| RAM                  | ✅     | 3921 MiB available to Linux, 3 GiB verified for 60 s       |
+| CPU stress           | ✅     | 62.7 °C over 300 s, no cooling state engaged               |
+| Combined load        | ✅     | 68.9 °C in 120 s, CPU, RAM and GPU; DDR at 786 MHz         |
+| RAM STREAM read      | ✅     | 1253 MB/s with one worker, 2794 with four; DDR at 786 MHz  |
+| eMMC sequential read | ✅     | 242 MB/s, 512 MiB direct I/O                               |
+| PVTM bins, next2     | 🟠     | CPU 1414 L4, GPU 817 L4; vendor 6.1: 1413 bin 4, 808 bin 3 |
+| SM3 at 4 KiB         | ✅     | CPU 103 MB/s, engine 79: the CPU's the faster here         |
 
 Wi-Fi TCP throughput on vendor 6.1, measured 2026-11-21 with `iperf3 --bind-dev wlan0`; 5 GHz after
 a driver reload: 185 Mb/s up, 198 down.
@@ -153,16 +155,16 @@ HDMI writeback rejects capture after a composite test. HDMI display commits stil
 
 ## Mainline 7.3 test
 
-| Check                        | Result | Evidence                                     |
-| ---------------------------- | ------ | -------------------------------------------- |
-| SD boot                      | ✅     | 7.3.5 reached SSH, vendor menu restored      |
-| Wi-Fi association and upload | ✅     | DHCP and 120 Mb/s at 2.4 GHz                 |
-| Wi-Fi download at 2.4 GHz    | ❌     | Four runs: nothing twice, 13.1 and 74.7 Mb/s |
-| Wi-Fi download at 5 GHz      | ✅     | 209 Mb/s over six seconds                    |
-| eMMC at HS400ES, 148.5 MHz   | ✅     | 102 MiB/s read; `boot0` writes verified      |
-| Bluetooth discovery          | ✅     | UART2 H4, 8 found, no HCI errors             |
-| HDMI scanout, synthetic 4K60 | ✅     | 601 flips, none late or refused              |
-| Composite writeback          | ✅     | PAL and NTSC keep six colour bars            |
+| Check                        | Result | Evidence                                    |
+| ---------------------------- | ------ | ------------------------------------------- |
+| SD boot                      | ✅     | 7.3.5 reached SSH, vendor menu restored     |
+| Wi-Fi association and upload | ✅     | DHCP and 120 Mb/s at 2.4 GHz                |
+| Wi-Fi download at 2.4 GHz    | ✅     | 66–71 Mb/s, four of four; vendor 69–72 Mb/s |
+| Wi-Fi download at 5 GHz      | ✅     | 209 Mb/s over six seconds                   |
+| eMMC at HS400ES, 148.5 MHz   | ✅     | 102 MiB/s read; `boot0` writes verified     |
+| Bluetooth discovery          | ✅     | UART2 H4, 8 found, no HCI errors            |
+| HDMI scanout, synthetic 4K60 | ✅     | 601 flips, none late or refused             |
+| Composite writeback          | ✅     | PAL and NTSC keep six colour bars           |
 
 ## Video on mainline 7.3
 

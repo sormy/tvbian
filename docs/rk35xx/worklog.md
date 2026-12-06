@@ -15,3 +15,9 @@ The vendor kernel, 6.1: its patches and fixes.
   power-off before; the strip brought it back. lima loaded with no error and its devfreq present
   (`drm-lima-devfreq-rockchip-opp.patch`, until now tested on the HK1 alone).
 - Installing the image reset the menu default to the newest kernel, next2: put back to 6.1 by hand.
+- `display.py` reads each writeback format by its DRM layout: vendor 6.1 on the 3518 lists BGR888
+  but writes RGB888's byte order, red and blue swapped; it failed before too, misread. next2 passes
+  RGB888, ARGB8888, RGB565 and NV12, NV12 within a code of BT.601.
+- `screen.py` at 4K on the 3518: vendor 6.1 captures 3840x2160 whole, and a capture now and then
+  holds the frame before, the GPU's in one run, llvmpipe's in another (99.92 % of bytes the same
+  over three frames that recolour every triangle). next2 captures at half and passes, twice.

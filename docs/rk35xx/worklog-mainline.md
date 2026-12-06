@@ -2033,3 +2033,807 @@ Read: "RK3528 Datasheet", Rev 1.4, © 2025 Rockchip, pages 6-15 (features), from
   | `gpu.follows.userspace.800` | 300 of 800 ❌ | 800 of 800              |
   | `gpu.ladder`                | 300 300 800   | 300@900 700@928 800@928 |
   | `glmark2.score`             | 197           | 199                     |
+
+## 2026-12-01 — kexec from next2 into next2: the GPU left in reset
+
+- The HK1, every box on the last release first, the next2 7.3.7 local build: 6.1 into next2 boots,
+  next2 into next2 resets by the watchdog, as on the 3518. next2 into 6.1 boots, all four CPUs and
+  SCMI up: the first kernel's state is not the trouble for every kernel, only for next2's boot.
+- pstore does survive a watchdog reset here: a sysrq panic with `kernel.panic=0`, the watchdog's
+  reset 80 s on, read back on 6.1, panic record and console both. A failed jump's console record
+  surfaces one boot late, so the earlier "dies before ramoops" was a record not yet read.
+- The failed second kernel's console: it runs to 2.9 s and stops between the CPU's PVTM line and the
+  GPU's. Keeping the GPU runtime-active before the jump (`power/control` `on`), next2 boots;
+  `earlycon` dropped or `clk_ignore_unused` added changes nothing.
+- Breadcrumbs in a debug build: the GPU domain powers on, the bus and core clocks enable, the rate
+  and voltage set, then `regmap_read` of the GPU GRF never returns. The same read at run time, the
+  GPU woken and at 800 MHz, returns 816.
+- Wrong turns, each a debug build that still hung: QoS restored only once saved (a domain found off
+  writes zeros on its first power-on, but that is not it); the voltage raised before the rate
+  (`vdd_logic` idles at 875 mV, the measure asks 900).
+- Cause: lima's runtime suspend asserts `SRST_A_GPU` before gating its clocks, and a kexec keeps the
+  CRU's reset state. The second kernel's PVTM powers the domain and enables the clocks but leaves
+  the GPU in reset, and the GPU GRF stalls a read in reset. After U-Boot the reset is released.
+- Folded into `cpufreq-rockchip-pvtm.patch`: the GPU's shared reset (`resets` on its node, as lima
+  takes it) deasserted around the measurement, as lima's resume does. `checkpatch.pl --strict`
+  clean.
+- The HK1, three jumps next2 into next2 with the GPU suspended: 3 of 3 up in 45 s, GPU PVTM 816 (bin
+  L4), CPU 1378 (L3), as a menu boot gives; lima probes. `box.py --suite gpu` on the last of them:
+  every `gpu.follows` rate reached, `glmark2.score` 119 (the 2026-11-27 regression's menu boot,
+  116).
+
+## 2026-12-01 — HDR Vivid: the stock library's curves, ported
+
+- `libhdr_params_parser.so` and `hwcomposer.rk30board.so` are aarch64, not 32-bit as first noted:
+  the library runs on our boxes. Under glibc it needs bionic's symbol version `LIBC` (a shim
+  `libc.so` and `libm.so` forwarding each symbol as `name@LIBC`), and its `.init_array`'s one entry,
+  an unrelocated null bionic skips, kept from glibc (`DT_INIT_ARRAYSZ` 0 in a copy). Its stack
+  canary sits at `TPIDR_EL0 + 0x28`, inside the executable's TLS under glibc: a pad there keeps it
+  still. At log level 0 ten runs gave one image byte for byte; at levels 2 and 4 a run crashed at
+  the canary's compare, its log formatting overrunning the frame.
+- HDR10 into a 100-nit SDR display (dataspace 2, EOTF 0): mode 7, 0xc1c bytes of register image,
+  `hdrvivid_ctrl` 0x14b. Into a PQ display (EOTF 2): mode 6. The target display's luminance words
+  are min then max, at `0x28` and `0x2c` of its 48 bytes.
+- The curves are CUVA's: `getBasicCurve0` makes the basic curve's p (piecewise in the average and
+  the source peak, knees 0.1/0.3/0.6 and 0.67/0.75/0.9), m 2.4, a and b; `getOneSplineCurve0` and
+  `getThreeSplineCurve0` the low segments; `toneCurveMappingHDR10` samples 1024 points, ST 2084's
+  constants for nits to PQ. Mode 7 adds a 131-point gamma curve, 17 low-end points from `exp2`, and
+  the BT.2020 to BT.709 matrix in Q10 (1700, -602, -75 / -128, 1160, -9 / -19, -103, 1146).
+- `tools/hdrvivid/`: each function ported in the library's own float32 order, `fmaf` where it fuses,
+  constants by bit pattern. Two wrong turns, each caught by the unit test: 0.9 typed a hex digit
+  short, and 0.0225 (0x10f44) read as -0.45 (0x10f48). `units`, 20000 random cases a function: 0
+  differences in `basic_curve`, `getBasicCurve0`, `getOneSplineCurve0`, `getThreeSplineCurve0`; 1000
+  cases each of `Generate_hdr10_curve`, `Mode7` and `Sdr2Hdr10`, 0.
+- `end_to_end`: `hdr_parser` builds its object on its own stack, so a `run()` exported from the test
+  (the library calls it through its PLT) copies the object and calls the library's. 400 inputs on
+  the M2 Plus, the display's range and gamma random: 300 took mode 7, their register images from
+  `sdr2hdr_ctrl` through the AXI tables identical to the library's; 100 took mode 6, not ported.
+- Mode 6, HDR10 into a PQ display: its hardware block stays as `cfg()` zeroed it, path mode 6, the
+  SDR planes' tables as in mode 7. `end_to_end`, 400 inputs: 300 in mode 7 and 100 in mode 6, every
+  image identical to the library's.
+- HLG content (dataspace 3) and an HLG display (EOTF 3) added to `end_to_end`, 800 inputs: HLG takes
+  mode 4 to a PQ display and 5 otherwise; HDR10 to an HLG display takes mode 6 with `Sdr2Hlg` for
+  the SDR planes. `Sdr2Hlg` is `Sdr2Hdr10` with HLG's terms (`dstmode` 1, -171, 4094, 0.203 and 850
+  in the scale), the ones writeback found for next2's SDR to HLG. Mode 4 computes no curve: path 4
+  and the HLG r_fix 205 and scale factor 1020. Ported, `units` 0 differences; `end_to_end` 600 cases
+  in modes 4, 6 and 7, every image identical; the 200 in mode 5 not ported.
+- Mode 5, HLG to SDR: HLG's inverse OETF as a three-piece fit over 256 points (linear to 0.5247, a
+  cubic to 0.7518, 0.6383 above), a gain `1024.5 - 1024 * 10^(-0.012549 i)`, 13 `exp2` low points, a
+  163-point inverse-gamma curve, and BT.2020 to BT.709 in Q13 (13603, -4814, -597 / -1020, 9280, -68
+  / -149, -824, 9165), all in a block of its own the packer reads for path 5. Three misses on the
+  way, each one register word: the scratch block too short for that block, the low points written
+  before the curve whose last entry they overwrite, and the AXI tone table copied from the block's
+  start, an `add` the first reading of `run()` filtered out. `end_to_end`, 800 inputs: every image
+  in modes 4 to 7 identical to the library's.
+- Toward modes 0 to 3, the dynamic metadata's adjusters: `adjBasicCurve1` takes the metadata's basic
+  curve, a and b rescaled to the display's range over the metadata's target peak, and p moved by
+  `sqrt(100 |L(display) - L(target)|)` times a strength, held to 3 to 7.5 (L the ST 2084 EOTF);
+  `adjBasicCurve2` blends `getBasicCurve0`'s curve toward the metadata's by the same distance, then
+  makes a again. `correctMaxLum` weighs three luminances 0.2, 0.8, 0.4 and holds the result to
+  0.5081 and a floor. Ported: `units`, 20000 cases each, 0 differences.
+- `adjOneSplineCurve0`: when the basic curve is a plain one (m 2.35 to 2.45, n 0.95 to 1.05) and its
+  a passes a threshold falling with p (0.99 under 2.5, lines to 0.54 over 7.5), the one spline's
+  slope and intercept rise toward the display's peak, never down and held at 1, and the basic
+  curve's b goes to 0. Ported: `units`, 20000 cases across p's thresholds, 0 differences.
+- `getThreeSplineCurve1`: the three spline from the metadata's own thresholds (two deltas and a
+  strength, through a pointer at `0x18` of `SplineFuncParam_t`), each value past its threshold held
+  there unless the curve's kind (a u16 at `0x20` of the basic curve) is 2, 3 or 6. Ported: `units`,
+  20000 cases across the eight kinds, 0 differences.
+- `getThreeSplineCurve2`: the metadata's second segment, from three thresholds after the first
+  segment's end; below that end it flags the segment and stops. Its end is the basic curve's, the
+  display's peak or an override by the metadata's mode (1 to 3) and the curve's kind; its end slope
+  the basic curve's, less the metadata's offset, or a blend of the chord and a 0.1 share of it by
+  the metadata's strength. Ported: `units`, 20000 cases across the modes and kinds, 16919 of them
+  through the whole solve, 0 differences. Every spline builder is now ported.
+- `toneCurveMapping`, the sampler for dynamic metadata: without a second segment it is the HDR10
+  sampler; with one, past the first segment the basic curve to the second's start, its two cubics,
+  then the basic curve again, or with `this[0x21f1]` clear a straight tail from the last cubic's
+  value and slope, which it leaves at `0xc` and `0x10` of the one spline. Ported: `units`, 1000
+  cases across both, 0 differences.
+- `Generate_ToneCurve_LUT` (the 1024-point grid through mode 7's sampler or the dynamic one, into
+  `this[0x310]`) and `getOneSplineCurve1` (the metadata's own line): ported, `units` 0 differences.
+  Left for modes 0 to 3: `Generate_pq_curve`, which reads the source's PQ statistics at `0x3c` to
+  `0x48` and two 0x80-byte tone-mapping groups from `0x50`, and per group takes CUVA's default
+  curve, the metadata's own or an adjuster by the curve's kind; then modes 1 and 3, and the SEI
+  parser for the end-to-end test.
+- `Generate_pq_curve`, modes 0 and 2's curves: the source peak corrected from the PQ statistics
+  (`correctMaxLum`'s weights inline, held to the display's peak); per metadata group whose target
+  code agrees with the display's (0x820 either both or neither), the metadata's own basic curve,
+  `adjBasicCurve1` (kinds 0, 2, 4, 6) or `adjBasicCurve2` (1, 5), else CUVA's default; the one and
+  three splines, then each of the matched group's up to two spline entries (mode 0
+  `getThreeSplineCurve1`, 1 to 3 `getThreeSplineCurve2`); the 1024 samples; a saturation curve from
+  the display's peak, held to 0.8 to 1. Its working blocks at `0x2100` and `0x21b8` are
+  `BaseFuncParam_t` and `SplineFuncParam_t`, so the port overlays them. Two misses: the saturation's
+  source is the mastering peak spilled before its correction, and the clamps compare unsigned, a
+  negative tone becoming 0x1fff. `units`, 1000 random objects: tables, samples and state identical.
+- Modes 0 to 3: `run()` gives mode 0 and 2 `Generate_pq_curve` alone (2 with HLG's 205 and 1020, the
+  object's mode zeroed for it); `Mode1` adds mode 7's gamma section, its range from 0, and the
+  BT.2020 to BT.709 matrix always; `Mode3` fixes gamma at 2.2 (its rodata's 1/2.2 and 2.2), its low
+  points a constant table, runs `Generate_pq_curve` as mode 1. Ported: `units` runs the library's
+  `run()` on 1000 objects of random metadata across the four modes, every register image identical.
+  Every mode is now ported; the SEI parser that fills the metadata is not.
+- `rk_hdrvivid_updateDynamicParames`, CUVA's syntax values to the curves' units: the PQ statistics
+  over 4095; per tone-mapping item the target's code and ratio (refused at 80 nits or under), the
+  basic curve (p times 10/16383, m and n tenths, a over 1023, b over 4092, K1 to K3 range-checked),
+  the delta over 127 (negated in its modes 2 and 6), the spline entries' thresholds, strength
+  (1.1/255 or 1/63 by mode) and offset (`e/127.5 - 1`, fused); the saturation gains over 128. Three
+  of its constants first written from their nominal values, not the library's bits: 10/16383,
+  1.1/255, and the 1/4095 built from `movk` immediates. Ported: `units`, 20000 random syntax values,
+  18194 through the whole conversion and the rest through its refusals, every output and return
+  identical.
+- FFmpeg's `AVDynamicHDRVivid` holds CUVA's syntax integers as its numerators, counts with their +1
+  as the library's parser stores them, so `raw_from_vivid` maps it onto `RkDynamicMeta_tag`; a
+  disabled three spline the parser still leaves as one entry of mode 0. `units` writes 20000 random
+  SEIs in FFmpeg's syntax: the library parses every one without error, into the block the mapping
+  makes. `end_to_end` now sends HDR Vivid through `hdr_parser` as MPP's messages carry it (static
+  payload, then the SEI): 400 inputs, 248 in modes 0 to 3 across all four, every register image
+  identical to the port's, from the object `run()` receives.
+- The rest of `hdr_parser` ported, `hdrvivid_regs()`: the target's HDMI metadata (a zero primary the
+  EOTF's default, max times 0.01, min times 100; any EOTF but 0 and 2 refused and the refusal
+  ignored), the static metadata's units, the user's settings clamped, the path table (format, codec,
+  which payloads, the dynamic parse's status, the film's transfer 16/18 or AVS's 12/14, the
+  display's EOTF), the static colour space reset, `cfg()`, and modes 100 and 101 for SDR into an HDR
+  display. `end_to_end` against `hdr_parser`, nothing of the library's in the port's path: 800
+  inputs without metadata, 251 of HDR Vivid, every image identical. The 26 others carry Delta mode
+  7: it matches none of `Generate_pq_curve`'s branches, so the library tone-maps with whatever its
+  stack held from an earlier call; the port takes CUVA's default curve there, and the test counts
+  them apart.
+- The port's image on the vendor kernel: `hdrvivid-image 1000 100 2.2` (an HDR10 film mastered at
+  1000 nits into a 100-nit SDR display, mode 7) as the CRTC's `HDR_EXT_DATA`, a full-screen XRGB8888
+  plane of PQ code values with `EOTF` 2, read back by writeback on the M2 Plus, vendor 6.1, a
+  synthetic HDR sink. Grey 0/32/64/96/128/160/192/224/255 in: bypass gives them back; the image
+  gives 0/12/40/83/134/192/255/255/255, monotonic, black kept, white from code 192 (about 1000 nits,
+  the master's peak) on. The vendor driver takes the tone table from the AXI copy, by DMA, and loads
+  the gamma curve, its low points, the CSC and the PQ and HLG words from the image.
+- The engine's stages, each varied from the port's mode-7 image (`hdrvivid-image 1000 100 2.2`) on
+  the vendor kernel, greys and four colours read back by writeback, the M2 Plus:
+
+  | Change                     | Greys 0, 32, 64, 96, 128, 160 → | Colours                   |
+  | -------------------------- | ------------------------------- | ------------------------- |
+  | none, the port's image     | 0, 12, 40, 83, 134, 192         | desaturated toward grey   |
+  | tone table the identity    | 0, 25, 66, 135, 247, 255        | as the port's             |
+  | and saturation table all 0 | the same                        | pure: (255, 0, 0) for red |
+  | saturation table all 1023  | the same                        | grey                      |
+  | tone table halved          | 0, 11, 25, 43, 66, 96           | darker                    |
+  | `pq_gamma` k doubled       | 0, 49, 131, 255, 255, 255       | each output doubled       |
+
+  The identity's greys are PQ to nits over the display's 100, then `x^(1/2.2)`, within 2 codes (96:
+  25 nits, 135 predicted, 135 read). So the tone table maps PQ to PQ, the engine then applies the PQ
+  EOTF; the gamma curve encodes linear light; k is a gain after it, the range to the display's peak;
+  the saturation table scales chroma by `1 - s/1024` per luminance. As colorops: a 1D LUT, the PQ
+  EOTF, the BT.2020 to BT.709 matrix, a multiplier, an inverse gamma curve; the saturation stage has
+  none, and at 0 changes nothing.
+
+- What next2 needs to drive the engine, read from the vendor's `rockchip_drm_vop2.c` and
+  `rockchip_vop2_reg.c`: on the RK3528 the engine takes the bottom window (`vop2_zpos[0]`), no
+  window select; `OVL_CTRL` (0x600) bit 4 enables it; `HDRVIVID_CTRL` (0x2040) holds enable (bit 0),
+  bypass (2) and the path (3 to 5, mode 7 written as 1); the tone table goes by the LUT DMA, its
+  address in `HDR_LUT_MST` (0x2004), `HDR_LUT_CTRL` (0x2000) mode bit 1 and update bit 0, VP0's read
+  ID 14 in `SYS_AXI_LUT_CTRL` (0x024) bits 4 to 7, bit 0 its enable; the gamma curve, its low
+  points, the CSC and the PQ and HLG words are registers. Mainline defines those addresses; nothing
+  drives the LUT DMA yet.
+- The port moved from `tools/hdrvivid/` to `src/rkhdrvivid/`, a userspace library: `rkhdrvivid.h`
+  its interface (`rkhdrvivid_regs()`, the inputs as FFmpeg and MPP hold them), the image tool
+  `rkhdrvivid-image`, the tests under `test/`; built by `./build.sh rkhdrvivid`. The earlier
+  entries' `tools/hdrvivid/` and `hdrvivid-image` name it as it was. Both tests as before, every
+  image identical.
+- The engine's tone table is applied on luminance in linear light, not per channel: with the matrix
+  at identity and saturation 0, the table halved shows (224, 64, 0) as (255, 20, 0) where each
+  channel through the grey response gives (184, 25, 0); with the table at identity the two agree on
+  every colour tried. No DRM colorop describes a luminance tone map, so next2's HDR plane offers the
+  stages that are per channel (PQ EOTF, matrix, multiplier, gamma 2.2 inverse) with the table at
+  identity; the tone map waits for an interface.
+- The library's gamma curve is 160 points; its 161st, read past the curve's end, is the gain `k`
+  (1038 for 100 nits, 630 for 300). `k` = round(128 × (10000 / display nits)^(1 / 2.2)) for every
+  display tried (100, 200, 300, 500 nits, masters 1000 and 4000); the 160 points and the 9 low
+  points depend on the gamma alone.
+- PQ to SDR on next2: `drm-rockchip-vop2-rk3528-pq2sdr.patch` offers a second color pipeline on each
+  plane, "PQ to SDR": PQ 125 EOTF, 3x4 matrix (no offsets, Q10, under 32), multiplier (1/125 to 3.5)
+  and gamma 2.2 inverse; taken on VP0's bottom plane alone, not beside SDR to HDR. The gain is found
+  by a search on `intlog2`, equal to the library's for 23 to 10000 nits but for 7 values within
+  0.001 of a rounding tie. The tone table goes to `HDR_TONE_SCA` (0x213c) by register with
+  `HDR_LUT_CTRL` mode 0, no DMA, at identity; saturation 0. The SDR windows wait 23 cycles
+  (`hdrvivid_dly` 29 less the layer mixer's 6), the HDR mix takes the layer mix's alpha.
+- The first build wrote `OVL_CTRL` in each stage, read-modify-write: SDR to PQ and HLG then failed
+  by 119 and 134 codes, the 0~dbg4 kernel passing them within 1 on the same HK1. A read returns the
+  active value, so the second write dropped the first's path bit; one write of both bits after both
+  stages fixed it.
+- The HK1 on it: `display.py` colorop PQ to SDR at 100 nits, 11 signals within 1 code of PQ decoded
+  to 100 nits and gamma 2.2, the greys identical to the vendor kernel's with the port's image and
+  the tone table at identity (0, 25, 66, 135, 247, 255 for 0 to 160); its three refusals; SDR to PQ
+  and HLG within 1; the suite 80/0. The BT.2020 to BT.709 matrix takes (0, 96, 224) to green 56, the
+  float model 41: Q10's −8/1024 for −0.0083, against a blue 32 times white, predicts 54.
+- The HDR bypass on next2, in the same patch: a bottom plane with no pipeline beneath planes mapped
+  SDR to HDR goes through the engine's bypass, `HDRVIVID_CTRL` `0x236` (the library's mode-6 word
+  `0x233`, enable cleared and bypass set, as the vendor's driver does), the bottom window waiting 26
+  cycles (layer mix 6 and SDR to HDR 21 against the bypass's 1).
+- Its first run added the planes above to the bottom one: SDR to PQ over it came back as the sum,
+  and so did any plane over PQ to SDR ((200, 30, 30) over a grey mapped to 66 gave (255, 96, 96)),
+  which the one-plane checks had missed. A debug build overriding the HDR mix's four words showed
+  the mix taking the layer mixers' output as source and the HDR window as destination, and no alpha
+  arriving: per-pixel, ARGB at 128 gave 166 for an expected 133. Mainline leaves the mixers above
+  the top plane at zero, which passes no alpha; the vendor sets them to pass it. Doing that while
+  the HDR path is on: ARGB at 128 gives (132, 47, 47) for (133, 48, 48), 0 and 255 exact.
+- The HK1 on it: `display.py` colorop 12 checks, the bypass exact beneath and within 1 above, an
+  interface at alpha 128 over PQ to SDR within 2; the suite 82/0.
+- VP1's underflow, counted: on the 3518 every composite mode set on next2 storms `POST_BUF_EMPTY`,
+  about 30,000 interrupts in 1.15 s (one each ~38 µs), starting about 1 s before VP1's first frame
+  start; `display.py composite` takes 29,000 to 90,000 VOP interrupts a run, the rate-limited log
+  hiding it as "10 lines" in some runs and none in others. A build without the P2I patch below
+  storms alike; the vendor's 6.1 on the same box takes about 20 VOP interrupts a run, its
+  `POST_BUF_EMPTY` enabled at the port's enable as ours is. The HK1 takes 15 and never storms. Next:
+  what next2 starts before VP1's clock or the TV encoder runs.
+- `drm-rockchip-vop2-rk3528-vp1-p2i-resync.patch`: the vendor's recovery, P2I off a frame from the
+  frame start after a `POST_BUF_EMPTY` and on at the next, done in the interrupt handler. The
+  composite checks pass with it, 5 of 5 on 12 runs; the field order it restores shows only on a TV
+  (the todo's 👤 item), so its effect is unverified.
+- The storm, narrowed on the 3518: a single composite enable without writeback stormed alike (about
+  30,000 interrupts across the 1.04 s commit, PAL and NTSC, 4 of 4), so writeback is not its cause.
+  The commit enables the CRTC, then the encoder, whose `TVE_SETTLE_MS` sleeps 1000 ms before the DAC
+  (the vendor's encoder sleeps the same), then updates the plane: the storm spans that second, VP1
+  running before its plane is programmed. An hour later the same script and `display.py composite`
+  gave 76 to 90 interrupts per enable, none storming, with the HDMI connector reading disconnected
+  (the TV on it asleep) and under a synthetic EDID alike. What state the storm needs is open;
+  `dclk_vop1` takes GPLL through `dclk_vop_src1` at 108 MHz.
+- PVTM a bin low, same box and temperature: the 3518 alternating by kexec, vendor 6.1 read 1565 and
+  1560 (bin 5) at 41–45 °C, next2 1477 and 1479 (L3) at 46–47 °C. The CPU's PVTPLL registers in
+  `core_grf` (0xff300000) are the same on both: `0x00` 0x103, `0x04` 7, `0x08` 0x18, `0x0c` 0x40000;
+  `0x2c` differs, 0xefe0 vendor and 0xef30 next2.
+- Not the rail's settling: a debug build sampling the count after the measuring voltage, 100 µs to
+  50 ms, read 1466 at 100 µs and 1480 to 1488 from 250 µs on (the tree's settling time, 250 µs). The
+  GPU's count, on the same rail, kept rising: 888 to 5 ms, 917 at 50 ms, bin L4 against L6.
+- The live count at a pinned OPP (userspace governor, register `0x18`): vendor 1193 at 1200 MHz and
+  1354 at 1416, both at a reported 900.7 mV; next2 1215 and 1456 (928 mV). A second next2 boot with
+  `rockchip_cpufreq_pvtm.apply=0`: 1083 at 1200 MHz and the same reported 900.7 mV, 1516 at 1416 MHz
+  and 964.4 mV. Two next2 boots 11% apart at one reported voltage and rate: the voltage reported is
+  not the rail's, or the count follows something besides voltage, rate and temperature. Open.
+- A read of the vendor's `core_grf` regmap file past its first page (`grep -c .`, `sed -n 7p`) hung
+  the 3518 until the watchdog reset it into 6.1; `head` of the first lines does not.
+- The count is the PVTPLL's, read against Rockchip's TF-A for the RK3576 and the 2025 `clk-pvtpll`
+  series: firmware sets each rate's ring select and length, the calibration window 24 cycles of 24
+  MHz (1 µs), so `0x18` counts the ring's frequency over the window. On the 3518 `core_grf` `0x04`
+  is the ring length firmware picks per rate: 7 at 1416 MHz on both kernels, 0x16 or 0x19 at 1200
+  MHz by boot, the count following (0x348 against 0x313). At 1416 MHz the two kernels read alike
+  (0x550 against 0x546). Vendor's `rockchip_pvtpll_calibrate_opp` needs
+  `rockchip,pvtpll-avg-offset`, which the factory tree lacks: not run there either.
+- With the ring fixed, next2's count at 1416 MHz still moved between boots (1456 at a reported 928
+  mV, 1350 on another): the rail's real voltage is the suspect, the PWM regulator's output against
+  what it reports. Next: the PWM's state per boot from its debugfs, never `/dev/mem` (next2 gates
+  `pclk_pwm0`).
+- The rail is not it either: at 1416 MHz pinned and a reported 900.7 mV, next2 counted 1351 and
+  vendor 1352 and 1353, the PWM's actual duty 1709 ns against vendor's 1700
+  (`/sys/kernel/debug/pwm`).
+- next2's boot read across entries, rate first as committed: from 6.1, 1515 and 1517 (L4); from
+  next2, 1558 and 1561 (L5, vendor's). Voltage first instead: 1479 to 1484 (L3) from either, so
+  reverted. A debug build logging `core_grf` around each step, rate first again: ring 0x2e before
+  from 6.1 and 7 from next2, 7 after the rate in both, the count 0x547 to 0x5cb on the voltage step,
+  1485 and 1484: the earlier 1558 not repeated. One procedure gives 1477 to 1561 on this box by
+  boot, more than the gap to vendor; the vendor's boot-time conditions are what remain unknown.
+- HMAC-SM3: Rockchip's crypto v2 driver keys every HMAC as ours does, the key zero-padded to the
+  block from `CH0_KEY_0`, `HMAC_ENABLE` set, and registers `hmac(sm3)`. A debug build offering the
+  engine's as `rkhmacsm3dbg` bound with `ENOENT` through AF_ALG, as software `hmac(sm3)` did: 7.3's
+  `algif_hash` serves only its allowlist (the HMACs and hashes iwd and bluez use: MD4, MD5, SHA-1,
+  SHA-2, `cmac(aes)`), no SM3 among them. SM3 and its HMAC are the kernel's alone, tested by their
+  self-tests at registration.
+- CFB and OFB stay off the engine: Linux removed both from its crypto API, so nothing in the kernel
+  would use them.
+- The owner's call: a cipher mode Linux dropped is not ported, as AVS and MVC are not; `system.md`
+  says so beside S32.
+- The engine's `hmac(sm3)` under its own name, three key layouts by `rk_crypto2.sm3_layout`, the
+  3518 by kexec: big-endian words as the other HMACs, little-endian words, the words reversed. Each
+  fails `testmgr`'s vector 0 ("wrong result"), while `hmac(sm3-lib)` registers and passes beside it.
+  Not the key's layout; the engine's SM3 HMAC is wrong on this chip by every keying tried, its plain
+  SM3 and the other HMACs right. No vendor kernel here runs `hmac(sm3)` to compare.
+- VP9 profile 2 at 2160p, frame to frame, the 3518 on next2 by kexec: the CAPTURE queue's
+  `v4l2_dqbuf` trace events over 121 passes of the 3-frame clip, `drm_prime` out, 352 intervals past
+  start-up: 15.68 ms mean (63.8 fps), median 14.92, p95 17.61, worst 17.83; 117 past 16.67 ms, none
+  past 33.3. 2160p60 holds with a frame decoded ahead, about 6% to spare. The difference of 121 and
+  61 passes gives the same, 64.1 and 63.7 fps.
+- The same clip copied to system memory, the decoder's NV15 unpacked to P010 by the CPU: 0.5 fps
+  from its uncached buffers, 14.5 fps with `cacheable=1`; a player keeps the frame in hardware.
+- `drm-rockchip-vop2-rk3528-pq2sdr.patch`, reviewed: a matrix coefficient was bounded below 32
+  before its rounding to Q10, so one from 31.9995 rounded to 32768 and went to the engine as −32768.
+  Now the rounded value is bounded by `S16_MAX`. The 3518 on next2 by kexec: 31.9 taken, 31.9999 and
+  32 refused; `display.py` colorop's 13 checks pass there, the first run on that box, with "a
+  coefficient past Q10's range refused" new.
+- The next2 patches read for upstream, the result in `patches/linux-rockchip-mainline/README.md`'s
+  Upstream section. `checkpatch.pl --strict` given a patch's path read some as source files (1142
+  "trailing whitespace" errors, each a diff's blank context line); on stdin 120 of 162 are clean,
+  the rest a `MAINTAINERS` entry or a lore link, the imports aside. What blocks the most: W132D's
+  RK3528 display, media, codec and thermal base has no `Signed-off-by` and was never posted, and
+  every VOP2, HDMI, codec and media patch of ours for the RK3528 sits on it.
+- The decoder's ¼ and ⅛ downscale is no gap: the RK3528 datasheet (Rev 1.0, §1.2.5) lists no
+  downscale at all, and MPP's `vdpu382_setup_down_scale` writes ratio 2 alone; the todo had read MPP
+  as offering them. ½ stays, the others stay refused, the datasheet table marks them ➖.
+- The same datasheet lists HMAC of SM3 among the engine's (§1.2.4, "Support HMAC of SHA-1, SHA-256,
+  MD5, SM3 with hardware padding"): the engine's wrong `hmac(sm3)` is our driver's to fix.
+- VDPP's 4:2:2 is the module's, not its scaler's: the datasheet (§1.2.7) lists YUV422 in and out for
+  the "VDPP module", de-interlace among its parts; MPP's VDPP v1 says "vep only support yuv420", and
+  the scaler read 4:2:2 as 4:2:0 and failed every 4:2:2 output code. The IEP2 takes and gives 4:2:2
+  (`video.py` deinterlace, 42.3 and 38.7 dB): the module's 4:2:2 is there. The scaler's rows are ➖,
+  the todo item gone.
+- VDPP's BT.601/709 conversion, which the datasheet lists for the module: MPP gives the RK3528
+  `vdpp_ver` 1, and its v1 register map (`vdpp_reg.h`) and IEP2 code carry no colour-conversion
+  field; v2's (RK3576) has only `sw_dci_csc_range`. Still ❓.
+- rkvenc's grey source, back: MPP's VEPU540C H.264 HAL sets `src_fmt.out_fmt` 0 for YUV400 and 1 for
+  every other source (`hal_h264e_vepu540c.c`), and points both chroma addresses at the luma buffer,
+  offset 0. Our driver set the bit for every source, so a grey source was coded 4:2:0 from chroma it
+  has not: the likely hang of 2026-11-26. `media-rkvenc-rk3528-grey.patch`: GREY as code 10, the bit
+  clear, the SPS's `chroma_format_idc` 0 under High; HEVC and JPEG, whose headers here say 4:2:0,
+  refuse it at stream start. The 3518 by kexec: four grey encodes (720p and three of 120 frames at
+  1080p) without a hang; `video.py` input `gray` 35.30 dB beside every other layout's 35–46; refusal
+  `hevc` and `mjpeg` from `gray` refused, nothing in the kernel log; the input suite gains `gray`,
+  the refusal suite a source format per case.
+- MPP sets ARGB1555 (3) and ARGB4444 (14) with `rbuv_swap` 1 and the output bit set; plain RGB555
+  and RGB444 it leaves unsupported (`VEPU5xx_FMT_BUTT`).
+- The encoder's RGB555 with MPP's ARGB1555 settings (code 3, the red-blue swap, the output bit set),
+  a debug build on the 3518 by kexec: the first job came back failed ("capture driver encode error",
+  FFmpeg's EIO), the box up; then `dmesg`, `ps` and a new NV12 encode each stopped answering, load
+  10, tasks in the kernel. Strip port 3 brought it back on 6.1, no pstore record, the journal in
+  RAM. ARGB1555 stays refused. The driver's recovery covers a timeout and a fault, not this failed
+  job, after which its waiters stay blocked: a reboot to recover, against the rule.
+- FFmpeg maps `rgb555le` to V4L2's `RGB555` and nothing to a 4444 format, so ARGB4444 needs a V4L2
+  test of its own before it can be tried.
+- The RGB555 encode again, `dmesg -w` streamed to the host, a debug build giving a failed job the
+  timeout's full reset (core, then the IOMMU through an empty domain): within 1.1 s of the job's
+  start both MMC hosts failed, the SDIO Wi-Fi (`ffc20000`, CMD53 timeouts) and the eMMC (`ffc30000`,
+  "tried to HW reset card, got error -110", read errors, ext4 errors on the root); the encoder timed
+  out three times and recovered, an NV12 encode after it finished. The earlier "blocked tasks" were
+  the root file system gone, not the encoder. A power cycle: the root `clean`, no ext4 error count,
+  the journal replayed. An ARGB1555 job on the VEPU540C takes the bus the MMC hosts share: refused
+  for good, never tried again on a box whose root is on its eMMC. The failed-job reset went untried
+  (these jobs timed out, they did not fail), so it stays out of the series.
+- The owner's call: a box with its maskrom path proven and its eMMC backed up takes such a risk, a
+  damaged eMMC being restorable; the rule in `AGENTS.md` says so in place of "root not on eMMC".
+- HMAC-SM3 found: the base driver (Olesinski's) set `HASH_CTL`'s algorithm to 4 for SM3, a code
+  Rockchip's crypto v2 header (`rk_crypto_v2_reg.h`) does not have; its `CRYPTO_SM3` is 6. Plain SM3
+  passed its self-test with 4; the engine's HMAC over it gave a wrong digest whatever the key
+  layout, and with 6 both pass. `crypto-rockchip-rk2-sm3-mode.patch` sets 6, a review comment for
+  Olesinski's series; `crypto-rockchip-rk2-hmac-sm3.patch` offers `hmac(sm3)` by HMAC_VERSION's bit
+  4, which the RK3528's `0x1b` sets.
+- A grey JPEG, a debug build on the 3518 by kexec: the source as YUV400 with `out_fmt` 0, the header
+  one component (SOF and SOS). No hang; a valid 1280x720 grey JPEG, its picture 5 dB from the
+  source: the core does not lay a one-component scan's blocks out with the bit clear. MPP never
+  codes a grey JPEG (`out_fmt` 1 for every source). Next for HEVC and JPEG: grey coded as 4:2:0 from
+  a neutral chroma plane the driver supplies, a stream any decoder takes.
+- Grey for HEVC and JPEG, folded into `media-rkvenc-rk3528-grey.patch`: coded as 4:2:0 from a plane
+  of 128s the driver allocates at stream start (the source's luma stride by half its height) and
+  frees at stop; the encoder reads it as NV12's chroma. The 3518 by kexec, decoded back: chroma 128
+  on every row for both, HEVC luma 42.3 dB of the source. `video.py` input first had HEVC grey at
+  27.8 dB: its stream said nothing of range, read as limited and stretched. Grey is now taken as
+  full range unless its format says limited, and H.264's and HEVC's VUI say so (no colour
+  description). The input suite: H.264 grey 35.30, HEVC 35.46, JPEG 35.54, every other layout as
+  before; refusals pass.
+- The JPEG decoder against the vendor's MPP, the 3518: a 4K MJPEG stream of 60 frames (FFmpeg's
+  software `mjpeg`, q 3). Vendor 6.1, MPP 1.1.0's `mpi_dec_test -t 8`: it takes the stream as one
+  packet and decodes its first picture again and again, 75.5 fps without output, that picture
+  identical to FFmpeg's software decode. next2 by kexec, `mjpeg_v4l2m2m`: all 60 frames identical to
+  software (77.4 dB minimum, range kept), and 600 frames against 60 give 11.9 ms a frame, 84 fps.
+  The GRF memory bits: only stock's closed Android kernel reads `rockchip,grf-mem-*`, the open
+  `develop-6.1` has no reader; they wait for a TRM.
+- The translation's dropped properties, the 3518: the eMMC runs HS200 at 100 MHz, 8-bit, 1.8 V on
+  vendor 6.1 as on next2 (99 MHz actual), no HS400 or enhanced strobe on either; a 400 MiB direct
+  read 87.6 MB/s vendor, 87.9 next2: `use-v2-tuning` and enhanced strobe dropped at no cost. VOP2's
+  `rockchip,grf`, which the vendor uses for RGB and BT.656 clock inversion: composite passes on
+  next2 without it. The xHCI quirks wait for a USB 3 device; none is in the port.
+- next2 had no reboot mode at all: the translation drops the vendor's whole GRF node
+  (`rockchip,rk3528-grf none`) and with it its `syscon-reboot-mode` child, so `reboot loader` never
+  reached the Loader. `arm64-dts-rk3528-reboot-mode.patch` gives the PMU GRF (now `simple-mfd`, its
+  binding folded into `dt-bindings-rockchip-grf-rk3528-pmu.patch`) a reboot-mode child at 0x200, the
+  vendor's register, with mainline's modes; `rockchip,boot-mode.h` joins the board base's headers.
+  Every next2 board tree now has it.
+- One-shot boot, the first parts: `patches/u-boot/0009` adds `BOOT_ONCE` (0x5242c30f) to
+  `setup_boot_mode()`, setting `pxe_label_override` to `once`; the 3518's U-Boot builds with it.
+  `arm64-dts-rk3528-reboot-mode-ours.patch`, downstream, gives the reboot-mode node `mode-once` and
+  `mode-maskrom` (0xef08a53c, as every vendor board tree here has it) and the GRF binding their
+  names. `boot_once.py` uses the mode where the running tree offers it: a `once` label, the default
+  untouched, `/run/systemd/reboot-param` set. Left: our U-Boot with `0009` on a box.
+- 3518, next2 7.3.7 by kexec: `syscon-reboot-mode` binds `ff370000.syscon:reboot-mode`.
+  `systemctl reboot --reboot-argument=loader` boots straight back: mainline U-Boot's
+  `setup_boot_mode()` acts on fastboot and UMS only, never `BOOT_BL_DOWNLOAD`.
+  `--reboot-argument=maskrom` leaves the box silent past 140 s; a power cycle on the strip brings
+  6.1 back in 29 s. The Mac had no USB link to see the Maskrom device. systemd 257's
+  `systemctl reboot` takes no argument ("Too many arguments"): it goes by `--reboot-argument`.
+
+## 2026-12-01 — DDR rate changes hang on both kernels; next2 holds the loader's rate
+
+3518, our U-Boot with BL31 v1.21 (rkbin's newest), no screen attached, `userspace` governor, one
+change a second, each step logged and synced before its write (`/var/tmp/ddrstep-*.log`):
+
+| Kernel         | Rates cycled (MHz) | Hung at change | Change    |
+| -------------- | ------------------ | -------------- | --------- |
+| next2 7.3.7    | 324, 528, 786      | 6th            | 528 → 786 |
+| next2 7.3.7    | 324, 528, 786      | 5th            | 324 → 528 |
+| vendor 6.1.172 | 324, 528, 786      | 6th            | 528 → 786 |
+| vendor 6.1.172 | 324, 528           | 3rd            | 528 → 324 |
+
+- Every hang is the whole SoC, watchdog reset, nothing in pstore: the DRAM itself stops.
+- Ruled out: CPU idle (no cpuidle driver on either kernel: CPUs 0 and 1 name a disabled state), the
+  center rail (every DMC row votes 900 mV), the display (none attached), power-domain switches (the
+  driver already holds `rockchip_pmu_block()`), the top rate (the 324/528 run hung too), the MCU
+  firmware (Rockchip's own `RK3528TRUST.ini` marks it disabled).
+- The fault is the firmware's change, on any kernel; the vendor never changes the rate in use.
+  `devfreq-rk3528-dmc-hold-rate.patch` offers the loader's rate alone, so no governor or sysfs write
+  reaches the firmware. The DMC driver stays as sent, for a BL31 that changes the rate safely.
+- The 3518's eMMC FIT still names its tree `fdt-rk3528-h96max-h313`: written before the board key's
+  rename, harmless.
+
+## 2026-12-01 — the encoder's ARGB4444 source: the bus down, as ARGB1555
+
+- A debug build on the 3518 by kexec: `V4L2_PIX_FMT_ARGB444` as code 14 with MPP's red-blue swap and
+  the output bit, and the RGB-to-YUV matrix programmed for it, which the ARGB1555 run lacked. Fed by
+  `v4l2-ctl`, ten 640x368 colour-bar frames. The control, the same bars as RGB565, coded at 33.19 dB
+  against the reference.
+- ARGB4444, the root frozen (`fsfreeze`) for the job: no answer from that moment, no ping (the
+  network is the SDIO Wi-Fi), no watchdog reset in 180 s. Strip port 3 brought 6.1 back; the root
+  `clean` after its journal replay, no ext4 error count, nothing in pstore.
+- ARGB4444 is refused as ARGB1555 is; the matrix was not the cause. Freezing the root before a job
+  that may take the MMC hosts down left nothing to repair.
+
+## 2026-12-01 — PVTM: the shared rail ruled out at the vendor's boot read
+
+- Rockchip's `rockchip_get_pvtm_pvtpll` (develop-6.1) reads as ours does: the rate, then
+  `regulator_set_voltage(volt, INT_MAX)`, one sample after `pvtm-sample-time`, the factory tree's
+  `pvtm-temp-prop` `<0 0>` adding nothing.
+- Vendor 6.1 on the 3518: `vdd_cpu` registers at 950 mV (11.26 s, from `regulator-init-microvolt`
+  953000), the CPU's read follows at 11.34 s (1558, bin 5), the GPU and DMC requesting only later.
+  next2 the same day: 1490 at a reported 950750 µV (L3). So no other consumer holds the rail higher
+  when the vendor samples. From the pinned counts (both kernels about 1352 at 900.7 mV, next2 1490
+  at 950.75 and 1516 at 964.4 mV), 1560 would want near 980 mV. Still open.
+
+## 2026-12-01 — the HK1's boot loop: the regression run's default; `boot_once.py` without the mode
+
+- The HK1 looped since the regression run: the kernel install moved `default` to `l0`, 7.3.7 next2
+  (`0~local`), which never came up, and every reset booted it again; the no-network guard never ran.
+  What stopped it is unknown: its pstore holds a hard lockup on CPU 1 at 16 s, but from a debug
+  7.3.7 build (`0~dbg1`), not that one. Fixed over Maskrom from the H313: the root's `extlinux.conf`
+  found with `debugfs -c` on a sparse image of the blocks it needed, one byte written (`default l4`,
+  6.1.172), read back. The box boots 6.1, its root `clean`.
+- `onbox.py` now enters each kernel, and arms each reboot, panic and watchdog step, through
+  `boot_once.py`, so the default never moves; the first step puts back the default the installs
+  moved; a box back on another kernel after a reboot fails that kernel and goes on. `boot_once.py`
+  rebuilds the initramfs only when it predates the hook.
+- `boot_once.py`'s reboot-mode path is out: next2's tree names `mode-once` while no box's U-Boot
+  reads it, so the test kernel would never boot; and a panic or watchdog reset passes no mode.
+
+## 2026-12-01 — the VP1 storm: POST_BUF_EMPTY from the first plane
+
+- The storm back on the 3518, next2 7.3.7 by kexec: `display.py composite`, three runs, 30237, 90129
+  and 90718 VOP interrupts.
+- Rockchip's driver enables POST_BUF_EMPTY at CRTC enable as ours did, and handles it alike
+  (counted, P2I re-synced); its `post_buf_empty_dsp_vcnt_en` exists on the RK3572 alone. The
+  interrupts are VP1 underflowing every line through the encoder's one-second settle, before any
+  plane: no fault.
+- `drm-rockchip-vop2-post-buf-empty-with-a-plane.patch`: the interrupt on at the first flush with a
+  plane, the P2I field order then taken as underflowed and re-synced once. Three runs: 218, 1046,
+  496 interrupts; PAL and NTSC writeback bars pass; the full `display.py` 85 pass, 0 fail.
+
+## 2026-12-01 — the FE PHY's long-cable tuning
+
+- Read from Rockchip's `rk630phy.c` (develop-6.1), its T22 service task: a signal with no link tries
+  ADC `0x555e` (page 6, 0x10) at 5 s and returns to `0x5540` at 10 s; a link that received fewer
+  than 3 frames, or lost over 15% to CRC errors (page 9, 0x1b–0x1e), in its first 10 s tries
+  `0x555e`, kept unless the next 10 s receive too few; no signal resets it. Its 10BASE-T transmit
+  bit with the long setting is left to our link handler, which sets it on every 10 Mb/s link.
+- `net-phy-rockchip-rk3528-fephy-long-cable.patch` does the same from the PHY's existing poll, 500
+  ms while tuning, 1 s otherwise, logging each change. HK1, next2 7.3.7 by kexec, its short cable:
+  100 full, `iperf3` to `plex` 94.0 Mb/s each way, 0 retransmits; no ADC change logged. `eth0` down
+  15 s: no change either, the PHY reporting no signal with the interface down. The setting's gain
+  waits on a long cable: the by-hand item.
+
+## 2026-12-01 — AES CCM: the DMA's wait times out
+
+- `crypto-rockchip-rk2-ccm-experiment.patch` rebased onto today's series (its algorithm table),
+  still in no conf. A debug build on the 3518 with `rk_crypto2.ccm_iv=2` and a state dump after each
+  AEAD job: the first CCM job right, the engine idle after it (`DMA_ST` 0, `DMA_STATE` 0); a GCM
+  job; the next CCM job "DMA timeout" with `DMA_ST` 1, `DMA_STATE` 2, `DMA_INT_ST` 0, the tag never
+  reached; GCM jobs after it complete. The appendix carries the next step.
+- H.264 4:2:2 in MBAFF stays refused: mainline's driver carries `RKVDEC_QUIRK_NO_MBAFF_422`, MPP
+  fails it too, and no reference decodes it to diff against.
+- CCM, two more debug builds on the 3518: no GCM registered, the second CCM job's DMA times out
+  alike (vector 0, "in-place (two sglists)"); a CRU reset pulsed before each CCM job, the engine
+  idle then, the same timeout. Neither GCM nor state the engine keeps; the request's own layout
+  next.
+- CCM, two more builds: each job's two descriptors, the first 48 bytes of the bounce buffer, the IV
+  and the lengths dumped, identical for the job that completes and the one that stalls (aad 32, text
+  23, B0 `59 00 00 00 03 02 01 00 a0 a1 a2 a3 a4 a5 00 17`); 10 ms slept before each CCM job, the
+  same stall. With the sleep inside the engine's queue a GCM vector also came out wrong (vector 3):
+  the experiment's, in no conf.
+
+## 2026-12-01 — 4K HEVC: the mem2mem worker on a high-priority queue gains nothing
+
+- The 3518, `/var/tmp/long-hevc.mkv` (4K HEVC, 600 frames) decoded to null by ffmpeg9 through
+  `v4l2request`, timed by the shell, FFmpeg's start-up included: next2 7.3.7 111.6–112.4 fps over
+  five runs. With mem2mem's next job queued on `system_highpri_wq` instead of the system workqueue
+  (the 66 µs hop measured before): 111.4–112.5 over five, the box settled. No gain; dropped. The two
+  outliers right after the kexec (104.9, 21.6) came while the boot settled. Link mode stays the way.
+- Link mode's size: the RK3528's decoder has it (the vendor tree's `link` registers at `0xff740000`,
+  `task-capacity` 16), driven by Rockchip's `mpp_rkvdec2_link.c` (2803 lines, a VDPU382 table among
+  its variants). V4L2 mem2mem runs one job per device at a time, so a port needs a second job queued
+  while one runs: a mem2mem change or the driver's own two-deep queue.
+- CCM against Rockchip's U-Boot `crypto_v2.c`, which drives CCM on this engine: each of its
+  differences tried alone on the second job, which still stalls: no `AAD_LEN`/`PC_LEN` (U-Boot sets
+  them for GCM only); `FIFO_CTL` `0x00030003`; the text descriptor ending on its write
+  (`DST_DONE | LAST`, no list-done, the job complete on `DST_ITEM_DONE`). A destination on the AAD
+  descriptor stalls the first job too.
+- The tree's `SRST_CORE_CRYPTO` alone does not reset the register file: `CH0_AAD_LEN` read the same
+  through the pulse. With `SRST_A_CRYPTO` and `SRST_H_CRYPTO` added (a kexec tree) it reads 0, and
+  the second job stalls all the same; so too with the clocks gated across the reset. A kernel booted
+  after one that suspended the engine under all three resets, its own tree naming the core reset
+  alone, found the version registers 0 and registered RSA only: the bus resets left asserted.
+
+## 2026-12-01 — link mode is the 4K HEVC gap, measured
+
+- Rockchip's `mpp_rkvdec2.c` runs the RK3528's decoder in link mode only when the tree's
+  `rockchip,task-capacity` is over 1 (the factory tree: 16); at 1 each job is written and started
+  alone (`rkvdec_vdpu38x_run`).
+- The 3518, `/var/tmp/long-hevc.mkv` (4K HEVC, 600 frames) to null, timed by the shell, five runs
+  after a warm-up: vendor 6.1 through MPP (`hevc_rkmpp`) 117.1–117.2 fps; the same kernel kexec'd
+  with `task-capacity` 1, link mode off, 112.7–113.5; next2 7.3.7 through `v4l2request` 111.6–112.4.
+  Link mode is 3.5% of the vendor's rate; without it the two kernels are within 1%.
+- Link mode, one job: a debug build (`zz-debug-rkvdec-link-test`, `rockchip_vdec.link_test`) builds
+  one 222-word table from next2's HEVC register blocks (the image at registers 8, 64, 128, 160, 200,
+  start bit set; words 8 and 9 the error mode; 0 and 1 the next table and the readback) and starts
+  it through the link block's idle sequence. A 4K HEVC clip, 3 frames: link 3 of 3 matching FFmpeg's
+  software decode, plain start 3 of 3 before it. After a link run the plain start times out every
+  frame: the block stays in link mode until `0x18` is cleared. The link interrupt register read 0;
+  completion came through the decoder's own interrupt.
+- Link mode queued, a debug patch (`zz-debug-rkvdec-link-queue`, `rockchip_vdec.link_queue`): two
+  jobs in a ring per context, each with its own link table and parameter table; `device_run` takes
+  the job's buffers and ends the m2m job at once (`v4l2_m2m_job_queued`, a mem2mem helper without
+  the hold-capture warning); the interrupt completes the oldest job and queues the context again.
+  What it took: no direct register writes while queued (the next job's overwrote the running one's,
+  status `0x1123`); a job done before the list's last reads `0x7` or `0x3`, the last `0x107`; the
+  table's readback word stayed 0; a context `job_ready` refused had to be scheduled again.
+- The 3518, 4K HEVC 600 frames, five runs: queued 113.1–113.6 fps, unqueued 111.3–112.1; 584 of the
+  jobs logged were appended to a running list, none started idle; the 3-frame clip matches software;
+  no timeouts. The decoder's read cache set as the vendor does (`0x51c`, `0x510`, `0x518`): no
+  change either way. MPP's `hevc_rkmpp` writes linear frames too (`afbc` false). With the decoder
+  never idle, the vendor's 117.2 means its decode itself is faster per frame: the next measure.
+- Steady state, `(t600 - t60) / 540`, FFmpeg's start-up out: vendor 6.1 (link on) 8327 µs a frame,
+  next2 queued 8451–8498, unqueued 8548–8585; most of the earlier gap was start-up. Clocks alike on
+  both (`aclk_rkvdec` 339.4 MHz, `clk_hevc_ca` 594, `hclk_rkvdec` 198, DDR 786). Registers of the
+  same frames diffed (vendor through `rk_vcodec.mpp_dev_debug=0x1000`, link mode off): 13–15 differ
+  outside the addresses, among them the cabac error enables (24, 25), auto gating (26), error modes
+  (11, 13, 21), the timeout (32) and the AXI statistic and QoS block (256, 257, 270). The QoS block
+  set as vendor (`270 = 0x331100ff`, `257 = 1`): 8455–8482 µs against 8449–8488, no change.
+
+## 2026-12-02 — `src/rkhdrvivid` builds with make
+
+- A `Makefile` builds `librkhdrvivid.a` and `rkhdrvivid-image` (`make`), and the tests and bionic
+  shims (`make tests`), into `OUT`; `build.sh` is that `make` in the build container.
+  `test/loadable.py` is `test/loadable.c`, run on the box: the host needs no Python for the tests.
+  Rebuilt from an empty `build/out/rkhdrvivid`, the 3518 against the stock library: `units` 0
+  differences, `end_to_end` 0 across modes 4–7 (800 cases), standalone (800), HDR Vivid 0–3 (222)
+  and standalone Vivid (251).
+- No scripts left: `./build.sh rkhdrvivid` runs the `make` itself, and `test/test.sh` is
+  `make check BOX=<box>`; on the 3518 the same 0 differences.
+
+## 2026-12-02 — HEVC link mode as patches; what the last 1.6% is not
+
+- The SRAM's choice: the inter row in it instead of SAO, 8478–8576 µs against 8448–8509; SAO is
+  worth more, and the vendor's spill of part of the inter row into SRAM would gain less still.
+- Every non-address register set as MPP writes it (11, 13, 21, 24–26, 30–32, 256, 257, 270):
+  8466–8495 µs against 8462–8520. The registers are not it; the buffers' placement is what remains.
+- The debug queue made into two patches: `media-v4l2-mem2mem-job-queued.patch` (mem2mem's
+  `v4l2_m2m_job_queued()`) and `media-rkvdec-rk3528-link-queue.patch` (named link registers, plain
+  `writel()` ordering the table before each start, no module parameter: on wherever the decoder has
+  its link block). `media-rkvdec-test-failure.patch` follows: a linked HEVC job's failure goes into
+  the registers its table is built from. A debug build: 3 of 3 against software, steady 8447–8487 µs
+  a frame.
+
+## 2026-12-02 — the HDR engine's tone map as a DRM colorop
+
+- No mainline driver has a tone-map interface: AMD and Intel give the compositor 1D and 3D LUTs;
+  meson and dw-hdmi pass `HDR_OUTPUT_METADATA` only. A per-channel 1D LUT does not describe the
+  RK3528's luminance map, so `drm-colorop-1d-lut-luminance.patch` adds
+  `DRM_COLOROP_1D_LUT_LUMINANCE` beside `DRM_COLOROP_1D_LUT`, its SIZE, interpolation and DATA
+  alike, the entries' red the output.
+- `drm-rockchip-vop2-rk3528-tone-map.patch`: PQ to SDR becomes PQ EOTF, the luminance LUT (257, the
+  table's points), matrix, multiplier, gamma 2.2; bypassed, the table stays at identity.
+- Measured on the 3518 by writeback (`display.py`): an identity LUT as bypassed, max 1. A halving
+  LUT gave grey 128 at 66 where halved light would be 181: the table works on PQ codes. Fitted on 11
+  signals and two curves: the engine's luminance is the BT.2020 luma of the PQ code values (0.2627,
+  0.6780, 0.0593), each entry maps code to code, the light scales by the two codes' light; red 160
+  under y = x / (1 + 50x) predicted 39, read 39. The model in `pq_tone_mapped()`; 88 pass, 0 fail.
+- `rkhdrvivid_tone_points()` gives a film's table as the LUT's 257 points; through a LUT entry and
+  the driver's scaling it comes back to the library's table bit for bit.
+
+## 2026-12-02 — PVTM's boot count: other cores' load on the shared rail
+
+- `core_grf` `0x2c` is read-only: written `0xefe0` from the command line, it kept `0xef00`, and the
+  count did not move (1479, 1485).
+- Sampled every 10 ms for 250 ms after the measuring voltage, on the 3518: 1484 for 60 ms, 1515 for
+  30 ms, then 1567 held, the vendor's 1560. The steps came at the same moments with the rail already
+  at 950 mV before the kexec, so not the rail's settling. `0x2c` gained bits 5 to 7 with each step,
+  `0xefe0` at 1567; at runtime they did not follow a pinned busy loop core by core, so they are no
+  per-core signal. The load is: at runtime, 1458 idle, 1438 with one core busy, 1425 with three.
+- `cpufreq-rockchip-pvtm.patch`: the count is the quietest moment of a 200 ms window, each moment
+  the least of three samples, so noise only lowers a bin. On the 3518, four boots, two from next2
+  and two cold from 6.1: CPU 1568 to 1570 (L5), GPU 917 and 918 (L6), the vendor's bins both.
+
+## 2026-12-02 — AES CCM on the engine
+
+- Logged the DMA's addresses on the CCM job that times out (`ccm_iv` 2, the 3518): source
+  `0x7ea40057`, the text's end, destination `0x7ea40040`, the text's start. The engine read the
+  whole request and wrote nothing. A destination for the associated data item broke the first job
+  too.
+- Test vector 0's text is 23 bytes. The text's DMA padded to a block with zeros: every job of the
+  self-tests completed, 136 with `PC_LEN` the true length or the padded one. Encryption passed and
+  decryption failed its tag: the engine's MAC covers the padded block of its output, zeros when
+  encrypting, the decrypted padding when decrypting.
+- `crypto-rockchip-rk2-ccm.patch` replaces the experiment: B0 and the length-prefixed data as the
+  associated data, A0 as the IV, the text padded, a decryption's tag from encrypting its plaintext
+  again. Self-test passed; with `CRYPTO_SELFTESTS_FULL` and `CRYPTO_CCM=y` (the generic built in for
+  the comparison) and `cryptomgr.fuzz_iterations=2000`, passed against the generic.
+- The full self-tests' other findings, on the todo: `cts-cbc-aes-rk2` wrong or timing out on a
+  16-byte decryption, and `ecb-sm4-rk2`'s 16-byte IV.
+
+## 2026-12-02 — H.264 4:2:2 in MBAFF: the decoder's limit
+
+- MPP's VDPU382 H.264 code (`hal_h264d_vdpu382.c`, read as text) sets no register by chroma format
+  or MBAFF. Its SPS packing matches ours field for field, the height the frame's, which we tried.
+  Its row-buffer sizes are the same for 4:2:0 and 4:2:2 MBAFF (intra `width * 44`), since 4:2:2
+  subsamples chroma horizontally as 4:2:0 does; 400% buffers changed nothing.
+- The errors start every 32 chroma rows, one MBAFF pair in 4:2:2, and intra prediction carries them:
+  the decoder's neighbour rows for a field pair are wrong in 4:2:2, inside the block.
+- MPP decodes the same clip with the same chroma, and the datasheets list H.264 to High profile, not
+  High 4:2:2. The refusal stays as the decoder's limit; its comment no longer says "not yet". FFmpeg
+  decodes such a stream on the CPU after the refusal.
+
+## 2026-12-02 — the full crypto self-tests' two findings
+
+- `ecb-sm4-rk2` declared SM4's 16-byte IV, ECB having none: `RK2_SM4` gives ECB (mode 0) an IV of 0,
+  folded into `crypto-rockchip-rk2-more-ciphers.patch`, the line's context in `-priority`, `-gcm`
+  and `-ccm` with it.
+- `cts-cbc-aes-rk2` on a one-block text wrong or timing out: a block has no block before it to steal
+  from, so one block goes to the fallback, as less than one did, folded into
+  `crypto-rockchip-rk2-xts-sm4-cts.patch`.
+- The 3518, `CRYPTO_SELFTESTS_FULL`, `CRYPTO_CCM=y` and `cryptomgr.fuzz_iterations=2000`: all 17
+  engine algorithms passed, no DMA timeout.
+- The release kernel with link mode, the tone map, PVTM's window and CCM: 4K HEVC at 8439 to 8474 µs
+  a frame (118 fps); bins L5 and L6.
+
+## 2026-12-02 — the decoder's QoS; link mode and HEVC with the SPS's reference sets
+
+- The 3518d, a 4K HEVC Main clip from the Mac's VideoToolbox (testsrc2 with noise, 40 Mbit/s): the
+  decoder's QoS block (`0xff250000`, read during a decode) is `0x202` priority, mode 3, bandwidth
+  `0x100`, saturation `0x40` on vendor 6.1 and on next2 alike. Not the HEVC gap; nothing to write.
+- The same clip on next2: every frame "Frame processing timed out!". FFmpeg sent no `EXT_SPS_ST_RPS`
+  (the clip's SPS holds 4 sets), and the kernel warns and runs anyway. FFmpeg `0069` sends them; the
+  timeouts stayed.
+- Bisected over the debug builds: dbg54 to dbg72 decode it, dbg73 on, the first with link mode
+  always on, time out. A debug switch, `link=N`, decodes it; `link=Y` stalls with status `0x1123`
+  (the decoder's own timeout, the stream consumed). The cause: the scaling list and reference set
+  caches were one per context, so with a parameter table per queued job the second table never got
+  them. `media-rkvdec-rk3528-link-queue.patch` keeps one per table. 60 frames bit-exact against
+  software, link on and off.
+- x265 writes its reference sets in the slice header unless two-pass with `multi-pass-opt-rps`:
+  `video.py` gains `hevcsps`, 4K, so made. On dbg86 (link, one cache) its decode is broken; with the
+  fix it passes, 117 fps.
+- The 3518's regression (default, next2) on the release kernel before this fix: the box left the
+  network mid-run and stays off it after three power cycles; a 👤 item on the todo.
+- The release kernel with the fix on the 3518d, `video.py --only '^hevc'`: every HEVC case as
+  before, `hevcsps` included. Readback's cached-buffer timing came back empty once ("broken"); two
+  reruns of that case passed, 46 fps cached and bit-exact. A one-off, not explained.
+
+## 2026-12-02 — next2's unattended steps on the 3518d, by kexec
+
+- The regression's runner left out: after the 3518 went silent, its steps ran by hand on the 3518d
+  in 7.3.7 entered by kexec, the boot menu untouched; the panic, unpinged watchdog and warm reboots,
+  which reboot the box, not run. Against its last full run, 7.3.6:
+  - Better: glmark2 104 to 122, Wi-Fi 209 to 394 Mbit/s down, soak ping loss 0.19 to 0.03 %; the
+    system step finished (killed past 300 s on 7.3.6); `display.py` 79 pass and `screen.py` 6, as
+    before.
+  - fio random write 13.5 to 10.3 MB/s and H.263 176x144 3181 to 2707 fps: three reruns each, 12.3
+    to 14.0 MB/s and 3182 to 3570 fps, noise. `settled.after.s` 2 to 8: started a minute after the
+    kexec, startup not yet idle.
+  - `crypto.bench.hmac(sm3)` failed: the engine's 94 MB/s at a page against the CPU's 82, the CPU's
+    the default. The library's HMACs register at 400, over the engine's 300 and 200: HMAC-SM3 now
+    ranks at 500 (`crypto-rockchip-rk2-priority.patch`); passed, the engine's the default.
+- `onbox.set_default` wrote the boot menu in place, unsynced, at every run's start since this week's
+  change: now beside it, synced and moved over it.
+
+## 2026-12-02 — the regression's boxes lost: next2 cold-booted, boot-once gone
+
+- The next2 regression on the 3518d, HK1, R69-1 and M2 Plus: all four left the network after their
+  runs started, as the 3518 had. Its SD, read on the Mac: menu default `l0` (7.3.7 next2),
+  `/var/lib/tvb-boot-once/pending` from 08:17, `state.json` a switch to 7.3.7 with `booted` false,
+  no journal after 08:17, `run.log` last "booting l0 once". The runner rebooted into next2 7.3.7
+  through U-Boot with the tree the deploy had just installed (`board-next2.dtb`, the working tree's,
+  its reboot-mode node new), and it never reached its root: the boot-once hook, in the initramfs,
+  never ran, so the menu stayed on next2 and every power cycle booted it again. Every next2 test
+  before had entered it by kexec, mostly with the box's older tree.
+- Which of the two hangs, the 7.3.7 build or the tree, is not yet split.
+- The runner now enters each kernel by `kexec_once.py`, the menu never changed: a reset, a panic,
+  the watchdog or a reboot step brings the default back, and the kernel is entered again; a kexec
+  that comes back fails the kernel. `boot_once.py` is out of the bundle; U-Boot's `0009` (the `once`
+  label) and the tree's `mode-once` are dropped, `mode-maskrom` kept.
+- `regression.py`'s deploy installs a stale `tvb-base` (`0~local`, 11-27) over a box's released 8:
+  it drops the journal's RAM units. To fix.
+
+## 2026-12-02 — next2's cold-boot lockup: PVTM put the GPU back in reset
+
+- The HK1's console on the FTDI behind the H313, U-Boot's menu answered over it (`conboot.py`), the
+  default left on 6.1: a boot that locks up resets into 6.1 by itself.
+- The released next2 7.3.7-1 cold-boots; the local build did not, every time: PVTM's bins at 3 s,
+  then "Watchdog detected hard LOCKUP" on CPUs 1 and 2 (or 0 and 3) at 16 s, the cores not answering
+  the NMI, a panic and a reset. Kept from starting one at a time on the command line, the DMC
+  driver, PVTM's bins (`apply=0`), crypto, the decoder and encoder, VOP2 and the PHY driver left it
+  as it was; the PVTM driver kept out (`initcall_blacklist=rockchip_pvtm_init`) booted.
+- Measuring the CPU at its PVTM point for the whole 200 ms window, then for 3 ms a time across it,
+  both locked up: the measuring point was not it. The GPU's measurement put the GPU's resets back
+  after it (`reset_control_assert`), its bus live and no PMU idle request: the reset pulsed under a
+  live bus, which AGENTS.md names as a SoC hang. Left out of reset, three cold boots of three came
+  up on the HK1. `cpufreq-rockchip-pvtm.patch` keeps the brief measurements, the GPU out of reset.
+- A kexec from 6.1 never showed it: the vendor kernel leaves the GPU in a state where the assert
+  does no harm, or idles it.
+- The regression's runner, kexec now: `kexec_once.py` loads and returns, its kexec two seconds
+  later, and `kexec_into` took the return for a failure and ran a step into the kexec. It waits for
+  the kexec now; on the HK1 the run entered next2 by kexec and `system` and `cpu` passed.
+
+## 2026-12-03 — the regression on every board, the boxes at the release first
+
+- Every box at the release's packages first, then this tree's builds by the deploy: the deploy sends
+  each kernel's local metapackage where the box has the released one (apt refused the local image
+  under it), and `tvb-base` is built fresh. `fdtput` and `kexec` back on the H313 and M20, which the
+  cleanup's autoremove had taken.
+- next2 7.3.7 against 7.3.6 (11-27): the 3518, 3518d, M2 Plus and R69-1, 0 FAIL; three fixed. The
+  HK1's run ended on the box; its collection and the power switch's checks wait on the strip, out of
+  Bluetooth reach.
+- The 3518d's 6.1 and 6.12 against 11-27: 6.12 as it was; 6.1's two new FAILs are checks added since
+  (`dmesg.deferred`, `drivers.unbound`), on the RK35xx todo.
+- The H313 (sunxi 6.18.66, 7.3.7) and M20 (meson 6.18.66, 7.3.7) against 11-15: no FAIL from this
+  session's work; the new ones are checks added since (the codec's 2 s clips, writeback of every
+  listed format, HDMI audio and jack) and the M20's `video` reset, on their todo pages.
+- `display.py`: a writeback format the connector lists but takes no framebuffer of fails, not
+  crashes; `EOPNOTSUPP` on the color pipeline cap (sunxi 7.3) means none, as `EINVAL` does; the PQ
+  to SDR chain matched with and without the tone map; a bypassed op named, not counted.
+- `power_switch.py` enters its kernel by `kexec_once.py`, as the runner does.
+- The HK1's next2 run collected once the strip answered again: against 7.3.6, `crypto.bench.sm3` as
+  before and `crypto.bench.hmac(sm3)` new: its CPU outruns the engine at SM3 (103 and 99 MB/s at a
+  page against 79), where the RK3518 boxes' engine wins; on the todo, a priority per chip.
+- The power switch's checks, by kexec, the HK1, 3518 and R69-1 on next2, the H313 on sunxi 7.3.7 and
+  the 3518d on 6.1 and 6.12: every sleep held 190 s and every poweroff 310 s, each box back on its
+  default from the switch's power cycle.
+- Crypto's default rule, the owner's: an engine within a quarter of the CPU's speed at a page is the
+  default: the CPU stays cooler and free for the rest of the system. `box.py`'s bench names it the
+  preferred driver (`ENGINE_SHARE` 0.75); the HK1's SM3 engine, 79 MB/s against the CPU's 103, is
+  the right default.
+- A tree change on the H313 (`vcc-pl-supply` on the R_PIO, DLDO1) went in through the board package,
+  then by kexec: the box never came back, and the installed tree is what its resets boot, so FEL.
+  Likely a probe loop: the PMIC is on port L's I2C, and port L then waits on the PMIC. Reverted.
+  `kexec_once.py` takes `--tree=<file>`, the installed tree untouched; AGENTS.md has a tree under
+  test go in that way, the package carrying it only once it booted.
+- Crypto ranking follows mainline's convention instead of a speed share: other offload engines
+  (`sun8i-ce`, `amlogic-gxl`, `ccree`) register at 400, over the arm64 instructions' 300. The rk2
+  priority patch now registers every algorithm at 400 and every HMAC at 500 (over `hmac()` on a CPU
+  hash, 100 above the hash), the per-algorithm priority argument gone; RSA stays at 50 in the PKA
+  patch, three times slower without CRT, and joins the rest at 400 in the CRT one (24.1 signs/s
+  against the CPU's 28.9, its waits sleeping). On the 3518 by kexec: all 27 algorithms the engine
+  offers are the default, every self-test passed. mac80211 masks `CRYPTO_ALG_ASYNC`, so Wi-Fi's CCMP
+  never reaches the engine. `box.py`'s preferred driver is the fastest engine, else the fastest;
+  `ENGINE_SHARE` and the old "fastest" line format gone.
+
+## 2026-12-05 — damaged H.265 stalled `rkvdec` on the RK3528
+
+- `video.py --suite corrupt` on the M2 Plus, 7.3.7-next2: every codec passed but H.265, 8 and 10
+  bits: 245 `Frame processing timed out!` in 200 damaged decodes, each job ended by the driver's
+  watchdog, the clean clip sound after.
+- Rockchip's MPP for the VDPU382 (`hal_h265d_vdpu382.c`, `vdpu382_com.h`) sets the CABAC error
+  enables `0xffffdfff`/`0x3ffbf9ff`, `h26x_error_mode`, `error_deb_en`, `error_intra_mode`,
+  `err_head_fill_e` and `err_colmv_fill_e`, and a timeout of `0x3ffff` cycles for any size; mainline
+  set none and `0xefffff` at 1080p, its watchdog at twice that. The VDPU382 moves the timeout enable
+  to `reg205` (`dec_timeout_dis`): mainline's `dec_timeout_e` at `reg011` bit 5 is the VDPU382's
+  `dec_line_irq_dis`.
+- `media-rkvdec-rk3528-hevc-stream-errors`, the RK3528 alone (`RKVDEC_QUIRK_STREAM_ERRORS`): the
+  error enables brought the stalls to 4; MPP's timeout, the watchdog kept on the picture's own
+  budget, to none. Every damaged case passes; clean H.265 at every size to 8192x8192, 28 cases,
+  bit-exact. The vendor kernel through MPP stalled on none.
+
+## 2026-12-05 — PVTM's bins on the HK1 since the quietest-moment count
+
+- The HK1, vendor 6.1.172: CPU `pvtm=1413`, `pvtm-volt-sel=4`; GPU `pvtm=808`, `pvtm-volt-sel=3`.
+  Next2 7.3.7 by kexec from it: CPU 1414, bin L4, as the vendor's; GPU 817, bin L4, one over: the
+  tree's GPU table splits 791–810 (3) from 811–830 (4). The GPU runs a step under the vendor's
+  voltage. The count is the highest of brief samples, where the vendor takes one of 1100 µs.

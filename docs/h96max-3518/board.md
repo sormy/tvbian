@@ -50,6 +50,8 @@ Not a spec — one box, one kernel. If yours lands in the same ballpark, nothing
 | Wi-Fi (5 GHz, ax)  | **414 Mbit/s down / 380 Mbit/s up** to a wired peer, −34 dBm            |
 | eMMC sequential    | **91.6 MB/s read · 44.0 MB/s write** (read is the HS200 ceiling)        |
 | RAM read           | **1124 / 2626 MB/s** on 1 / 4 cores, 786 MHz                            |
+| PVTM bins, next2   | CPU **1568–1570, bin L5**, GPU **917–918, L6**: the vendor's bins       |
+| 4K HEVC, next2     | **8439–8474 µs a frame** (118 fps), jobs linked; vendor MPP 8327        |
 | eMMC random 4K     | **3,016 read / 3,783 write IOPS**                                       |
 | SD, SDR104         | **60.0 MB/s** raw sequential read, 148.5 MHz, 1.8 V                     |
 | SD, high speed     | **22.8 MB/s read · 19.7 write**, 1913/393 IOPS: the 50 MHz bus          |
@@ -57,6 +59,8 @@ Not a spec — one box, one kernel. If yours lands in the same ballpark, nothing
 | USB 3 random 4K    | **9,120 read / 8,380 write IOPS** (35.6 / 32.7 MB/s)                    |
 | GPU                | **glmark2 41** at 1080p (lima, Mali-450)                                |
 | 4K read by the CPU | next2: **11.6 fps** uncached · **49 fps** with `cacheable=1`, bit-exact |
+| 4K VP9 profile 2   | next2: **63.8 fps**, frame to frame 14.9 ms median, 17.8 ms worst       |
+| 4K JPEG decode     | next2: **84 fps**, every frame bit-exact · vendor MPP 75.5 fps          |
 | Thermals           | 49 °C idle · **60 °C peak** after 5 min 4-core load (95 °C trip)        |
 | Boot               | **~12 s** from eMMC · **18.0 s** from SD (5.3 kernel + 12.7 userspace)  |
 

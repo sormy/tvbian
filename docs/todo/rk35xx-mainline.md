@@ -5,26 +5,29 @@ small unless marked (medium).
 
 ## Video
 
-- [ ] VP9 profile 2 at 2160p60 measured frame to frame (65 fps linear, 83 AFBC today).
-- [ ] (medium) 4K HEVC as fast as the vendor's MPP; we are 1% behind, about 110 µs idle between
-      frames. The VDPU381's link mode queues jobs in hardware and would close it.
-- [ ] The JPEG decoder compared with the vendor's MPP; ffmpeg9 has no MPP JPEG decoder.
-- [ ] H.264 4:2:2 in MBAFF decoded correctly; its chroma is wrong today, so it is refused.
+- [ ] (medium) 4K HEVC as fast as the vendor's MPP: 8460 µs a frame against 8327 on the 3518, with
+      jobs linked. Clocks, every non-address register, the decoder's QoS and the SRAM's choice are
+      the vendor's; the buffers' placement in DDR and their IOMMU mapping are what remain.
 - [ ] H.264 4:2:2 field pictures (PAFF) tested; no encoder at hand writes them.
-- [ ] The encoder taking grey, ARGB1555 and ARGB4444 sources; grey and RGB555 hung the SoC, so all
-      three are refused.
+- [ ] The encoder's ARGB1555 and ARGB4444 sources, as MPP sets them. Each so set stops the SoC's
+      buses, the MMC hosts with them, past the watchdog, so both are refused.
+- [ ] A failed encoder job given the timeout's full reset, core and IOMMU, tested on a job that
+      fails rather than times out.
 - [ ] JPEG decode by region, as the datasheet lists; its register is unknown.
-- [ ] What the GRF memory bits for VDPU2, RGA and VDPP that Android sets do; they stay unset.
-- [ ] (medium) HDR Vivid, as the datasheet lists: the HDR engine's curves set from each frame's
-      metadata. What is known: the HDR Vivid appendix.
+- [ ] What the GRF memory bits for VDPU2, RGA and VDPP that Android sets do; they stay unset. No
+      open source reads them and no TRM is at hand.
 - [ ] No MPP once every Rockchip board runs mainline: video through `rkvdec` and Hantro by V4L2, and
       what exists only for MPP retired: `tvb-va-driver`'s MPP backend and its `libmpp`,
       `patches/mpp`, `patches/wpewebkit` `0001`, and our FFmpeg's `*_rkmpp` decoders.
 
 ## Display
 
-- [ ] No VP1 underflow when composite starts. Today a plain start underflows about 1 in 12 times,
-      and every time with PAL and NV12 writeback. The vendor resets p2i after one.
+- [ ] HDMI passthrough on next2: the M2 Plus's HDMI card takes IEC958 subframes and plays them in
+      real time, yet dw-hdmi sends them as LPCM (`AUD_CONF1` 0x18, `AUD_CONF2` 0x4, not BPCUV with
+      NLPCM or HBR): `linux-sunxi/0500` and the I2S side, as the H313 has them; `display.py`'s
+      `hdmi audio` checks each transport.
+- [ ] next2 booting every time: the HK1 did not come up on 7.3.7 after the regression's install, and
+      pstore holds hard lockups at 16 s on CPU 1 (HK1, a debug 7.3.7) and CPU 0 (3518, 7.3.6).
 - [ ] Esmart regions seen on a screen; so far only by writeback.
 - [ ] Composite cable detection through the VDAC, which the datasheet lists.
 - [ ] The H96 Max RK3528 booting with the VOP IOMMU on, which next2's `cma=16M` assumes; the box is
@@ -32,12 +35,11 @@ small unless marked (medium).
 
 ## Power and thermal
 
-- [ ] DDR rate changes that never hang the SoC; today any change can, on the vendor kernel too, so
-      the DDR rate stays fixed and has no cooling device.
+- [ ] DDR rate changes that never hang the SoC, and a cooling device on them. BL31 v1.21, rkbin's
+      newest, hangs within a few changes on both kernels, so the driver offers the loader's rate
+      alone.
 - [ ] (medium) PVTM's floor below 10 °C (900 mV). It changes nothing where the GPU shares `vdd_cpu`;
       on a board where the GPU has its own rail, the GPU runs at 875 mV.
-- [ ] PVTM matching the vendor's bin; its counts read 2.5–4% low, one bin lower, and the CPU rail
-      sits about 4.4 mV under the vendor's.
 - [ ] PVTM's per-chip floor (`mbist-vmin`) and OTP's voltage offset (`opp-info`) applied; both are
       no-ops on every chip read here.
 - [ ] Idle temperature compared with the vendor beside an idle reference box; shelf drift hides the
@@ -51,20 +53,14 @@ small unless marked (medium).
 ## Storage, network and audio
 
 - [ ] (medium) SDR104 working with the M2 Plus's SD card; the vendor uses `rockchip,use-v2-tuning`.
-- [ ] The FE PHY's long-cable tuning, as the vendor sets it from link and CRC counts.
-- [ ] The HK1's Wi-Fi download at 2.4 GHz on every run; two of four runs got nothing.
 - [ ] HDMI audio's SAI clocks kept running between streams, as the vendor's are; whether a stream's
       start is clipped is untested.
 
 ## Crypto
 
 - [ ] (medium) AES CMAC on the engine, and RSA faster than the CPU's (4% behind today).
-
-## Trees and patches
-
-- [ ] The RK3528 translation's dropped properties shown safe on a box: VOP2's `rockchip,grf`, the
-      xHCI quirks, eMMC `use-v2-tuning` and enhanced strobe, the boot logo, `system-monitor`'s
-      floors.
+- [ ] The RK3528 translation's dropped xHCI quirks shown safe with a USB 3 device in the port; the
+      boot logo, and `system-monitor`'s floors (PVTM's low-temperature item above).
 - [ ] Every mainline patch sendable upstream as it stands: `patches/linux-rockchip-mainline`, the
       RK3528 dtsi changes among them, one change each, checkpatch `--strict` clean, each property in
       a binding. Not there yet: PVTM binning, vendor properties, and a cpufreq module that measures
@@ -72,15 +68,22 @@ small unless marked (medium).
 
 ## Testing
 
-- [ ] kexec from next2 into next2 working; the second kernel dies silently every time. Try next2
-      into 6.1 next.
-- [ ] A kernel that hangs before its initramfs booted only once, through a one-shot label in U-Boot;
-      today `boot_once.py` boots it again after each reset.
+- [ ] A test kernel's boot through U-Boot checked unattended on every board, its default untouched;
+      today only the HK1's, picked at U-Boot's menu over its serial console.
 
 ## On hold
 
 Not worked on until the owner says, like AVS: HDCP (no keys on any box here), VC-1 (no vendor code
 drives it) and H.264 MVC (its second view is only for 3D).
+
+- [ ] HEVC on VDPU381 and VDPU382 refused where the SPS carries reference picture sets the player
+      did not send (`EXT_SPS_ST_RPS`/`LT_RPS`), as the VDPU383 does; today it runs and decodes
+      wrong.
+
+- [ ] PVTM's GPU bin as the vendor's on the HK1: 817 for L4 against the vendor's 808 for bin 3, the
+      boundary at 810, so next2 runs the GPU a step under the vendor's voltage; the CPU matches,
+      1414 and 1413 for bin 4.
+- [ ] `regression.py` deploys `tvb-base` built fresh, never an older one over a box's.
 
 ## 👤 By hand
 
@@ -105,6 +108,35 @@ drives it) and H.264 MVC (its second view is only for 3D).
       its root on the eMMC since.
 - [ ] Bluetooth on next2 with a real device: audio streamed and a keyboard on the HK1 and the R69-1,
       now that UART2 has RTS; no H4 errors in the log.
+- [ ] The FE PHY's long-cable tuning on a long or poor cable, on next2: a 50 m or worse cable on the
+      HK1's Ethernet, then `dmesg | grep "ADC set"` and `iperf3` both ways against 6.1's.
+
+## Appendix: decoder link mode
+
+The VDPU382 walks a list of jobs in memory, so a job starts the moment the last ends. Rockchip's
+`mpp_rkvdec2_link.c`, its VDPU382 table:
+
+| Table words | Holds                                                      |
+| ----------- | ---------------------------------------------------------- |
+| 0, 1        | the next table's address; the readback's                   |
+| 4–181       | six slices of the register file: 8, 64, 128, 160, 224, 256 |
+| 180–221     | what the hardware writes back: 224–235 and 258–287         |
+
+A table is 222 words. The link block sits at the decoder's `link` registers (`0xff740000`):
+
+| Offset | Register                                           |
+| ------ | -------------------------------------------------- |
+| `0x04` | the first table's address                          |
+| `0x08` | the jobs given: a count, bit 31 adding to the list |
+| `0x0c` | config done, bit 0                                 |
+| `0x10` | jobs decoded; `0x14` jobs given                    |
+| `0x18` | link enable, bit 0                                 |
+| `0x1c` | the next table's address; `0x00` the interrupt     |
+
+Rockchip's enqueue: an idle block takes count 0, config done, enable, the table's address, count 1,
+config done; a running one count 1 with bit 31, then config done. Each table's word 0 already names
+the next. The driver keeps one register set and one table buffer per context: a queued job needs its
+own of each.
 
 ## Appendix: HDR Vivid
 
@@ -112,30 +144,49 @@ The HDR engine in the RK3528's VOP2 gets all its parameters from userspace, thro
 `HDR_EXT_DATA` blob (`struct hdrvivid_regs` in the vendor kernel's `rockchip_drm_vop.h`). On the
 stock Android image the composer fills that blob; nothing on TVBian does.
 
-next2 already does SDR to PQ, whose constants are known. The HDR half needs the tables: tone mapping
-an HDR layer to SDR, and passing it through beneath SDR planes.
+next2 does SDR to PQ and HLG on every plane, and PQ to SDR on the bottom plane with the engine's
+tone table and saturation at identity: a "PQ to SDR" colorop pipeline, the PQ 125 EOTF, a matrix, a
+multiplier and the gamma 2.2 inverse. A bottom plane with no pipeline beneath planes mapped SDR to
+HDR passes the engine's bypass unmapped.
 
 | File                      | What it is                                                         |
 | ------------------------- | ------------------------------------------------------------------ |
 | `libhdr_params_parser.so` | version "RKHDRPARSER_0.0.1.0.202304241501", `rkvop_pq_hdrvivid_sw` |
 | `hwcomposer.rk30board.so` | the stock composer, a `drm_hwcomposer` fork, which calls it        |
 
-Both come from the 3518D's stock `vendor` partition, `lib/` and `lib/hw/` (32-bit). They are kept
+Both come from the 3518D's stock `vendor` partition, `lib/` and `lib/hw/` (aarch64). They are kept
 out of the repo, in `build/vendor-blobs/rk3528-hdr/`.
 
 ### Known
 
-- **No stored tables.** No other binary on the stock image holds HDR tables: every partition in
-  `super` was listed, and `vendor_dlkm` holds only Wi-Fi drivers and `rkvtunnel`. The library
-  computes every curve at run time: its `.rodata` is 8 KiB of constants and strings. Its `.data` has
-  step tables (runs of 2 to 7, from `0x23088`), likely how the engine splits each curve into
-  segments.
-- **Entry points.** `GenerateHardWareParams_Mode0` to `Mode7` build one register set each, numbered
-  as the vendor kernel's modes: 6 is `HDR_BYPASS`, 7 is `HDR102SDR`. `hdr_parser()` and
-  `hdr_format_parser()` fill `rk_hdr_reg_t` through 126 field setters
-  (`set_hdrvivid_ctrl_path_mode`, `set_hdr_csc_coe*`, ...); `run()` builds the curves.
-- **Loadable on Linux.** The library needs nothing from Android but `__system_property_get`, and its
-  relocations are plain `RELA`, so glibc can load it with a one-function shim.
+- **No stored tables.** The library computes every curve at run time: CUVA's basic curve and its
+  one- and three-spline segments, in PQ (SMPTE ST 2084) space, sampled into the engine's tables. An
+  HDR10 film gets the same curves, their parameters made from its mastering peak, an average of 0.5
+  and the display's range. Its only tables are BT.1886 inverse-gamma steps and gamut matrices.
+- **Ported.** `src/rkhdrvivid/`'s `rkhdrvivid_regs()` is the library's `hdr_parser`, every mode, bit
+  for bit, from the film's metadata (FFmpeg's `AVDynamicHDRVivid` for HDR Vivid), the display's and
+  the user's, but for Delta mode 7: there the library uses a stale curve, the port the default.
+- **The engine takes it.** On the vendor kernel the image as `HDR_EXT_DATA` and a plane's `EOTF` of
+  2 tone-map HDR10 to SDR, read back by writeback; `rkhdrvivid-image` makes it.
+- **Loadable on Linux.** glibc loads it given a shim `libc.so` and `libm.so` whose symbols carry
+  bionic's version `LIBC`, and a copy whose `DT_INIT_ARRAYSZ` is 0: its one `.init_array` entry is
+  an unrelocated null, which bionic skips. It then runs deterministically at log level 0; above
+  that, its log formatting overruns a stack frame.
+- **Its parameters**, `rk_hdr_parser_params_t`:
+
+  | Offset | Holds                                                          |
+  | ------ | -------------------------------------------------------------- |
+  | `0x00` | codec metadata present                                         |
+  | `0x08` | MPP's metadata chain                                           |
+  | `0x14` | Android dataspace when there is none: 0 SDR, 2 HDR10, 3 HLG    |
+  | `0x1c` | target display: type, EOTF, primaries, white, min, max         |
+  | `0x4c` | user: log level `0x4d`, max Y mode, gamma, S2H ratios, colours |
+  | `0x60` | `rk_hdr_reg_t`: type, size, then `struct hdrvivid_regs`        |
+
+- **Its modes.** HDR10 to an SDR display (EOTF 0) is mode 7; to a PQ or HLG display, mode 6. HLG
+  content takes mode 4 to a PQ display and mode 5 otherwise.
+- **The tone table works on luminance** in linear light and keeps chroma, not per channel; no DRM
+  colorop describes it.
 - **A possible refusal.** The composer logs "RK3528 TV unsupport HDR2SDR" next to its `gIsRK3528`
   check, so the stock TV image may not do HDR to SDR in the VOP at all. That branch is not yet read.
 - **Its input** is MPP's per-frame metadata (`inc/rk_hdr_meta_com.h`,
@@ -143,23 +194,23 @@ out of the repo, in `build/vendor-blobs/rk3528-hdr/`.
   header holds magic 318 (`0x13e`), the size including the header, the message count and index, a
   version, `hdr_format` (5 for HDR Vivid), the payload type (0 static, 1 dynamic) and the codec (1
   for HEVC). The first payload is `HdrStaticMeta`, 19 words: colour space, primaries, transfer,
-  mastering display, MaxCLL, MaxFALL. The dynamic metadata follows as the SEI carried it.
-- **Its parameters.** `hdr_parser()` reads the metadata through the pointer at offset 8, and checks
-  its magic and that its size is over 31. The byte at offset 0 enables it; the byte at `0x4d` is the
-  log level.
+  mastering display, MaxCLL, MaxFALL. The dynamic metadata follows as the SEI carried it, parsed by
+  the library itself (`ParsingDynamicMeta`).
 
 ### Plan
 
-next2 exposes HDR Vivid as DRM colorops on the HDR plane: a curve, a matrix and custom 1D LUTs. The
-curves are computed in userspace from FFmpeg's `AV_FRAME_DATA_DYNAMIC_HDR_VIVID`. The library's
-register images show what each engine stage does, so each colorop can be named after its stage.
+A colorop type for a luminance tone map, its curve and a saturation curve as 1D tables, added to
+DRM's color pipeline API, then placed in the PQ to SDR pipeline before its EOTF. Its tables come
+from the port in userspace, from FFmpeg's `AV_FRAME_DATA_DYNAMIC_HDR_VIVID` or an HDR10 film's
+static metadata.
 
-### Next
-
-1. Work out the layouts of the structs the entry points take, from the disassembly.
-2. Run the library on a box with the shim, for Mode 6's and Mode 7's register images.
-3. Feed those images through `HDR_EXT_DATA` on the vendor kernel, checked by writeback, before next2
-   takes them.
+What mainline's drivers expose for HDR, 7.3: no tone-map interface of its own anywhere. AMD and
+Intel give the compositor a plane colour pipeline with a 1D LUT (`DRM_COLOROP_1D_LUT`) and a 3D LUT,
+and it computes the tone curve from each frame's metadata; Amlogic's meson and the dw-hdmi bridge
+pass `HDR_OUTPUT_METADATA` to the sink only. The way in that mimics them: the HDR engine's curves as
+a `DRM_COLOROP_1D_LUT` in the "PQ to SDR" pipeline, filled per frame by the player from
+`rkhdrvivid_regs()`. Open: whether `HDR_TONE_SCA` scales by luminance, which a per-channel LUT does
+not express.
 
 ## Appendix: what another Rockchip SoC inherits
 

@@ -189,9 +189,10 @@ decoder patch selects VDPU381 operations for VDPU382; the video matrix checks it
 `cpufreq-rockchip-pvtm.patch` is ours and not sendable as it stands: it reads the vendor's
 `rockchip,pvtm-*` properties, which no mainline binding has, from the CPU OPP table the translation
 keeps them in. It sets the CPU, then the GPU, to the measuring rate and voltage, reads each PVTPLL
-count from the GRF and runs each at the bin it maps to; `apply=0` only logs it. It reads what the
-vendor kernel does: the R69-1's CPU 1553 against 1552, bin 5; the M2 Plus's 1351 against 1361, bin
-L2. The M2 Plus's GPU reads 1170-1175, bin L8.
+count from the GRF, the highest of brief measurements across 200 ms, as other cores' load lowers it,
+the GPU left out of reset after, and runs each at the bin it maps to; `apply=0` only logs it. It
+reads what the vendor kernel does: the R69-1's CPU 1553 against 1552, bin 5; the M2 Plus's 1351
+against 1361, bin L2. The M2 Plus's GPU reads 1170-1175, bin L8.
 
 `media-hantro-vdpu2-mpeg1.patch` is ours: VDPU2 decodes MPEG-1 in a mode of its own, as MPP drives
 it. A sequence flag selects it and two picture flags carry MPEG-1's full-pel vectors; these extend
@@ -222,3 +223,113 @@ leaves taint at zero and produces no `__clk_put` warning.
 which 7.3.4's `v4l2_fill_pixfmt_mp` wraps. Its split 16x16 formats are Cedrus's; reviewing it,
 Nicolas Dufresne left the plain 16x16 names to RK35xx rkvdec's non-split output, which
 `media-v4l2-afbc-nonsplit-formats.patch` adds.
+
+## Upstream
+
+Every patch in `kernel/rk35xx-next2.conf`, by what stands between it and a mailing list, read
+2026-12-01. Fed to `checkpatch.pl --strict` on stdin, 120 of the 162 are clean; the rest want a
+`MAINTAINERS` entry for a new file or a lore link, bar the imports named below. A dependency is read
+from the series order and confirmed when the patch is prepared.
+
+**Send now**: ours, one change each, on mainline alone.
+
+- videobuf2 and mem2mem: `media-videobuf2-dma-contig-noncoherent-attrs`,
+  `media-videobuf2-dma-contig-dmabuf-cpu-access-sync`, `media-v4l2-mem2mem-run-next` with
+  `media-rkvdec-run-next-from-irq-thread`
+- rkvdec on the VDPU381: `media-rkvdec-cache-hints`, `media-rkvdec-vdpu381-colmv-compress`,
+  `media-rkvdec-vdpu381-rcb-sram-priority`, `media-rkvdec-vdpu381-start-before-request-complete`,
+  `media-rkvdec-h264-grey`
+- Hantro: `media-hantro-cache-hints`, `media-hantro-recover-timeout`,
+  `media-verisilicon-vdpu2-done-only-when-ready`, `media-hantro-vdpu2-mpeg1`
+- RGA: `media-rga-shared-irq`, `media-rga-mirror-axes`, `media-rga-recover-timeout`,
+  `media-rga-csc-quantization`
+- dw-hdmi and its PHY: `drm-dw-hdmi-dblclk`, `drm-bridge-dw-hdmi-select-bus-format`,
+  `drm-bridge-dw-hdmi-colorspace`, `drm-bridge-dw-hdmi-color-format`,
+  `drm-bridge-dw-hdmi-frame-packing`, `phy-inno-hdmi-27027khz`
+- VOP2 on the SoCs mainline has: `drm-rockchip-vop2-reset` with `dt-bindings-rockchip-vop2-resets`,
+  `drm-rockchip-vop2-cluster-mirror-afbc-only`, `drm-rockchip-vop2-cluster-linear-ymirror` (its
+  RK3576 half)
+- IOMMU: `iommu-rockchip-reset-a-bank-stuck-on-a-fault`, `iommu-rockchip-attach-only` with
+  `dt-bindings-rockchip-iommu-dlr`
+- Power, clocks, devfreq: `pmdomain-clear-failed-clock`, `devfreq-skip-suspended-device`,
+  `devfreq-rockchip-dfi-ddr3`, `drm-lima-devfreq-cooling-energy-model`,
+  `regulator-pwm-reach-the-requested-minimum`
+- Sound: `asoc-hdmi-codec-jack-type`, `asoc-simple-card-link-jacks`, `asoc-rockchip-sai-tdm-lanes`,
+  `asoc-rockchip-sai-12k-24k`
+- RK3528 blocks mainline already describes: `arm64-dts-rk3528-reboot-mode`,
+  `mmc-sdhci-of-dwcmshc-rk3528-taps`, `arm64-dts-rk3528-emmc-txclk-tapnum`,
+  `net-phy-rockchip-rk3528-fephy`, `devfreq-rockchip-dfi-rk3528` with
+  `dt-bindings-devfreq-rockchip-dfi-rk3528`, `dt-bindings-rockchip-grf-rk3528-pmu` and
+  `arm64-dts-rk3528-dfi`
+- Bluetooth: `bluetooth-hci-h4-serdev` (a generic H:4 serdev binding, likely questioned)
+
+**After the RK3528 display base**: ours, on W132D's `drm-rk3528`, which has no `Signed-off-by` and
+was never posted, so it cannot be sent for them. The base is ours to write (VOP2's RK3528 data, its
+HDMI and PHY), or W132D's to post; until then everything on it waits:
+
+- `drm-rk3528-vop2-vp1`, `-bt656`, `drm-rk3528-tve`, `drm-rk3528-vop2-writeback`, `-afbc`,
+  `-esmart-lb-mode`, `-cursor-plane`
+- `drm-rockchip-vop2-rk3528-aclk-gating`, `-gamma-lut` (with its binding and node),
+  `drm-rockchip-vop2-lut-port-sel-fields`, `-cluster-rotate`, `-esmart-regions`, `-sdr2hdr-colorop`,
+  `-sdr2hlg` with `drm-colorop-hlg-inv-eotf` (DRM takes a curve with its user), `-pq2sdr`,
+  `-vp1-p2i-resync`
+- `drm-rk3528-hdmi-dblclk`, `drm-rockchip-dw-hdmi-rk3528-deep-colour`, `-frame-packing`,
+  `phy-rockchip-inno-hdmi-rk3528-scaled-pre-pll`
+
+**After the RK3528 media, codec and thermal base**: W132D's `dt-bindings-rk3528`, `-audio`,
+`media-rkvdec-rk3528`, `thermal-rk3528`, `asoc-rk3528-codec` and `arm64-dts-rk3528-media-display`,
+unsigned as above, and missing from them `checkpatch`'s sign-off, commit separator and SPDX tags. On
+them: `media-rkvdec-rk3528-refuse-mbaff-422`, `media-hantro-rk3528` with its binding,
+`media-hantro-rk3528-vdpu2-area-limit`, `media-rga-rk3528`, `-formats`, `dt-bindings-rk3528-rga`,
+`asoc-rk3528-codec-12k-24k`, `arm64-dts-rk3528-sai0-sai1`, `dt-bindings-rk3528-gpu-grf` with
+`arm64-dts-rk3528-gpu-grf`, `dt-bindings-rk3528-core-grf`.
+
+**After another author's series**: ours, on a posting still in review; each goes to its thread as a
+follow-up, and a fix to the base as a review comment.
+
+| Base                                            | Ours on it                                                             |
+| ----------------------------------------------- | ---------------------------------------------------------------------- |
+| Olesinski's crypto v2 offloader (v3, in review) | `crypto-rockchip-rk3528` and the `rk2` ones, its binding, node         |
+| Hauer's `rkjpegd` (posted v7)                   | `media-rkjpegd-queue-memory`, `-native-422-444`                        |
+| Golle's rkvenc RFC                              | `media-rkvenc-*`: VEPU540C, its HEVC and JPEG, sources, grey, recovery |
+| Darbha's VP9 for the VDPU381 (posted 2026-07)   | `media-rkvdec-vdpu381-h264-vp9-afbc`                                   |
+| Gaignard's AFBC formats (RFC v2)                | `media-v4l2-afbc-nonsplit-formats`, `media-rkvdec-vdpu381-hevc-afbc`   |
+| Bozeman's QoS skip (posted)                     | none: carried as posted                                                |
+
+The bases are carried as their authors posted them, not ours to send:
+`dt-bindings-crypto-rockchip-rk3568` and `crypto-rockchip-rk3568-offloader`, `media-rkjpegd-v7-*`,
+`media-rkvenc-rfc-*`, `media-rkvdec-vp9-rename-get-ref-buf`, `media-rkvdec-vp9-common`,
+`media-rkvdec-vdpu381-vp9`, `media-v4l2-afbc-formats`, `pmdomain-rockchip-skip-qos-idle-only`.
+
+`crypto-rockchip-rk2-hash-fallback-flags` fixes the base's own fallback reading past the caller's
+stack, and `crypto-rockchip-rk2-sm3-mode` its SM3 mode, 4 for 6: review comments on Olesinski's
+series first.
+
+**New uAPI or a new driver**: an RFC with its userspace, and a binding review.
+
+- `0805-media-Add-MPEG-4-Part-2-parsed-slice` with `media-hantro-vdpu2-mpeg4`: new stateless
+  controls, FFmpeg's patch the user
+- `0422-media-Add-VC-1-parsed-slice`: Skrabec's, carried; not ours to send
+- `media-rockchip-iep2` with its binding and `-frame-per-frame` (a driver control)
+- `media-rockchip-vdpp` with its binding, `-formats`, `-dmsr`, `-recover`
+- `media-rkvdec-rk3528-scale-down`: scaling through `COMPOSE` on a decoder, a semantic to agree
+
+**Needs rework first**:
+
+- `cpufreq-rockchip-pvtm`: reads the vendor's OPP-table properties, which no binding has; mainline
+  bins by `opp-supported-hw` from nvmem, and its bins are one off the vendor's (the todo's)
+- `soc-rockchip-pm-config`, `-virtual-poweroff` and their bindings: BL31's vendor SIP sleep
+  interface, which mainline has not taken; `watchdog-dw-wdt-stop-at-power-off` rests on it
+- `devfreq-rk3528-dmc` with its binding and node, and `drm-rockchip-vop2-scanout` for it: a DDR rate
+  change can hang the SoC
+- `arm64-dts-rk3528-gpu-bus-clock`: a rate set in the tree, to be argued from the datasheet
+- `bluetooth-hci-h4-aic8800-bdaddr`: for a chip whose driver is out of tree
+
+**Stays downstream**: `arm64-dts-rk3528-reboot-mode-ours`, codes mainline does not name;
+`devfreq-rk3528-dmc-hold-rate`, a firmware fault's workaround; boards stay downstream (`AGENTS.md`):
+`media-rc-keymaps-h96max-m2-plus`, `-r69-1`, `-hk1-rbox-k8s`; and
+`dt-bindings-vendor-prefixes-seekwave` with `dt-bindings-seekwave`, a binding for an out-of-tree
+driver.
+
+**Never**: test hooks in `DEBUG_PATCHES` alone (`*-test-failure`, `mmc-sdhci-of-dwcmshc-test-taps`,
+`net-phy-rockchip-rk3528-fephy-test-hot`).

@@ -873,3 +873,10 @@
   duty 3250 of 5000 ns, the GPU bound and suspended, never used. Before the patch, 5000 of 5000,
   1006 mV. Entered by kexec from 6.1, lima again failed `gpmmu dte write test fail`, the box's own
   tree loaded.
+
+## 2026-12-01 — 2.4 GHz downloads on next2 hold
+
+- next2 7.3.7 by kexec, Wi-Fi forced to `bg` (2437 MHz, -36 dBm), `iperf3 -R --bind-dev wlan0`
+  against the host, 10 s each: 65.6, 71.1, 67.3, 66.4 Mb/s, every run.
+- Vendor 6.1 straight after, same setup: 69.1, 71.4, 71.5, 69.1 Mb/s. Parity; the 113 Mb/s of
+  2026-11-21 was another hour's air. The band restored to automatic after each.
