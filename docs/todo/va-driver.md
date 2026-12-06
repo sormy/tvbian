@@ -50,8 +50,6 @@ Highest first: a tier, then its items in order of reach.
       switch that every 8-bit H.264, HEVC and VP9 client then gets, CPU readers refused.
 - [ ] **Chromium lists the AFBC modifier**, so the switch goes: it creates surfaces with no list.
       With the switch, YouTube 4K60 VP9 on the M2 Plus shows 56.8 of 60 pictures a second.
-- [ ] **GStreamer's VP9 on `rk35xx` next2 as fast as FFmpeg's**: on the M2 Plus, `vavp9dec` decodes
-      at 36.2 fps and 15.5 ms of CPU a frame, FFmpeg through the same driver at 81.6 fps and 4.7 ms.
 - [ ] **GStreamer on `rk35xx`**: an MPP plugin package; AirPlay mirroring (`uxplay`) needs it.
 - [ ] **Every family at our `ffmpeg`'s native rate through VA-API**, decoding only, frames left on
       the GPU: `rk35xx` HEVC Main 10 at 88 to 89% when narrowed by the CPU; as P010 not measured.
@@ -100,8 +98,6 @@ Highest first: a tier, then its items in order of reach.
       interval. A real-time sink does not show it, as GStreamer decodes ahead of the sink: no late
       picture at 4K60 VP9 before the stall fix or after. Nor does libvpx's test pattern, which MPP
       decodes too easily to stall.
-- [ ] **The suite times VA against our `ffmpeg`'s native path**, clip by clip, not only against the
-      box's last run.
 - [ ] **A clip as a site encodes it**: VP9 and AV1 with alt-refs, show-existing frames and the rate
       control a site uses, beside libvpx's real-time clips.
 - [ ] **The suite through GStreamer's DMA path**: every clip to `DMA_DRM` caps, as WebKit takes

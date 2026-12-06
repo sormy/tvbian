@@ -67,8 +67,9 @@ MPP, beside any GPU Mesa drives. A rule the code does not meet yet is an open to
   environment are the distribution's; the driver's own settings are one conf file and environment
   variables, each with a working default.
 - **Every client, against software.** FFmpeg and GStreamer decode every clip, frame by frame or by
-  luma PSNR against FFmpeg's software decode; speed is held against the box's previous run; the CPU
-  engine runs the suite on the host before any box.
+  luma PSNR against FFmpeg's software decode; speed is held against the box's previous run and
+  against FFmpeg's own decoder for the engine; the CPU engine runs the suite on the host before any
+  box.
 - **Standalone.** libva, libdrm, the kernel's headers and, for Rockchip, MPP: no path or tool of the
   repo it is built in, and one exported symbol.
 

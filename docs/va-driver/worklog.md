@@ -802,3 +802,17 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
 - WebKit's empty HEVC 1080p60 run on `rk35xx-next2`, outside WebKit: a 10 s 1080p60 HEVC clip
   through `vah265dec` into DMA-BUF caps, as WebKit takes it, 30 runs on the M2 Plus, each 600
   pictures of 600 in 1.6 s. Not GStreamer's VA path alone.
+- GStreamer's VP9 at half FFmpeg's rate on next2 was the speed test's sink: `fakesink` takes no
+  video meta, so `vavp9dec` copied each picture to system memory, 40% of its time in
+  `gst_video_frame_copy_plane`; FFmpeg's side keeps its pictures in VA surfaces. Into
+  `fakevideosink`, pictures left as `VAMemory`, 4K, GStreamer against FFmpeg: the M2 Plus H.264
+  48.4/48.6 fps, HEVC 104.0/101.5, VP9 80.8/80.3; the 3518D 45.0/45.9, 94.1/91.5, 76.3/75.1;
+  GStreamer's CPU a frame below FFmpeg's on every one.
+- The speed runs time our `ffmpeg`'s own decoder beside VA, `speed.native.<codec>`: MPP's
+  `<codec>_rkmpp`, `v4l2request` on a stateless driver, `<codec>_v4l2m2m` on `meson-vdec`. 4K, VA's
+  share of it: the M2 Plus on next2 H.264 100%, HEVC 98%, VP9 99%; the 3518D 100%, 96%, 98%. HEVC
+  Main 10 on the 3518D, 4K60, 240 pictures: VA 51.0 fps against `hevc_rkmpp`'s 58.1, the M2 Plus
+  67.8 against 69.2. On the 3518D, `perf` and `perf probe` with a symbolized build: 9 of 60 pictures
+  unpacked from NV15 into the one surface FFmpeg derives at start, and every picture's
+  `mpp_get_frame` syncing MPP's cached buffer for the CPU, 9% of the samples. MPP's group uncached
+  instead: 25.4 fps on the GPU, 3.0 read by the CPU, against the cached 50.7 and 16.0; kept cached.

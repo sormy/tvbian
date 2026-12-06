@@ -39,6 +39,12 @@ COMPOSITOR = "labwc"
 COMPOSITOR_START_S = 10
 # the best of these: other work on a box only ever makes a run slower
 SPEED_RUNS = 3
+# our ffmpeg's own path to each engine, as the box's driver lists it, beside VA's speed
+MPP_SERVICE = Path("/dev/mpp_service")
+PLATFORM_DRIVERS = Path("/sys/bus/platform/drivers")
+STATELESS_DRIVERS = ("cedrus", "rkvdec", "hantro-vpu")
+STATEFUL_DRIVER = "meson-vdec"
+V4L2_REQUEST = ["-hwaccel", "v4l2request", "-hwaccel_output_format", "drm_prime"]
 # GStreamer's va decoder for each VA profile family: it has none for MPEG-4, H.263 or VC-1
 GST_DECODERS = {
     "H264": "vah264dec",
@@ -286,8 +292,11 @@ def timed(cmd: list[str], env: dict[str, str]) -> tuple[int, str, float, float]:
     return rc, log, time.monotonic() - start, child_cpu_s() - cpu
 
 
-def speed(whole: list[str], first: list[str], frames: int, env: dict[str, str]) -> str:
-    """The best rate past start-up: the whole clip's cost less its first picture's."""
+def best_rate(
+    whole: list[str], first: list[str], frames: int, env: dict[str, str]
+) -> tuple[float, float] | str:
+    """The best rate past start-up, frames a second and CPU ms a frame: the whole clip's cost less
+    its first picture's; a failure's verdict."""
     best: tuple[float, float] | None = None
     for _ in range(SPEED_RUNS):
         rc, log, wall, cpu = timed(whole, env)
@@ -300,7 +309,31 @@ def speed(whole: list[str], first: list[str], frames: int, env: dict[str, str]) 
         run = (decoded / (wall - start_wall), (cpu - start_cpu) / decoded * 1000)
         best = run if best is None or run[0] > best[0] else best
     assert best is not None
-    return f"pass: {best[0]:.1f} fps, {best[1]:.2f} ms CPU a frame"
+    return best
+
+
+def speed(rate: tuple[float, float] | str) -> str:
+    return (
+        rate if isinstance(rate, str) else f"pass: {rate[0]:.1f} fps, {rate[1]:.2f} ms CPU a frame"
+    )
+
+
+def native_args(codec: str) -> list[str] | None:
+    """Our ffmpeg's own decoder for the box's engine, as the driver picks its backend."""
+    if MPP_SERVICE.exists():
+        return ["-c:v", f"{codec}_rkmpp"]
+    if any((PLATFORM_DRIVERS / driver).is_dir() for driver in STATELESS_DRIVERS):
+        return V4L2_REQUEST
+    if (PLATFORM_DRIVERS / STATEFUL_DRIVER).is_dir():
+        return ["-c:v", f"{codec}_v4l2m2m"]
+    return None
+
+
+def native_speed(va: tuple[float, float] | str, native: tuple[float, float] | str) -> str:
+    """The native path's rate, and VA's share of it."""
+    if isinstance(native, str) or isinstance(va, str):
+        return speed(native)
+    return f"{speed(native)}; VA at {va[0] / native[0]:.0%} of it"
 
 
 def speed_case(setup: Setup, name: str, clip: Clip, offers: set[str]) -> Iterator[Line]:
@@ -314,21 +347,29 @@ def speed_case(setup: Setup, name: str, clip: Clip, offers: set[str]) -> Iterato
     if not path.exists():
         yield f"speed.ffmpeg.{codec}", "no clip"
         return
-    ffmpeg = ["ffmpeg", "-nostdin", "-v", "error"] + decode_args(setup) + ["-i", str(path)]
-    yield f"speed.ffmpeg.{codec}", speed(
-        ffmpeg + ["-f", "null", "-"],
-        ffmpeg + ["-frames:v", "1", "-f", "null", "-"],
-        clip.frames,
-        setup.env(),
-    )
+    ffmpeg = ["ffmpeg", "-nostdin", "-v", "error"]
+    whole, first = ["-f", "null", "-"], ["-frames:v", "1", "-f", "null", "-"]
+    va_input = ffmpeg + decode_args(setup) + ["-i", str(path)]
+    va = best_rate(va_input + whole, va_input + first, clip.frames, setup.env())
+    yield f"speed.ffmpeg.{codec}", speed(va)
+    native = native_args(codec)
+    if native is None:
+        yield f"speed.native.{codec}", "not run: no native path to this engine"
+    else:
+        native_input = ffmpeg + native + ["-i", str(path)]
+        yield f"speed.native.{codec}", native_speed(
+            va, best_rate(native_input + whole, native_input + first, clip.frames, setup.env())
+        )
     element = gst_decoder(clip.profile)
     if element is None or not gst_element(setup, element):
         yield f"speed.gstreamer.{codec}", "not run: no GStreamer va decoder for it"
         return
     gst = ["gst-launch-1.0", "-q", "filesrc", f"location={path}", "!", "parsebin", "!", element]
-    sink = ["!", "fakesink", "sync=false"]
+    sink = ["!", "fakevideosink", "sync=false"]
     yield f"speed.gstreamer.{codec}", speed(
-        gst + sink, gst + ["!", "identity", "eos-after=1"] + sink, clip.frames, setup.env()
+        best_rate(
+            gst + sink, gst + ["!", "identity", "eos-after=1"] + sink, clip.frames, setup.env()
+        )
     )
 
 
