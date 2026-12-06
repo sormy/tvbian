@@ -1,0 +1,216 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sun, 6 Dec 2026 15:00:00 -0500
+Subject: [PATCH] ASoC: meson: aiu: carry IEC958 subframes to HDMI over I2S
+
+Offer IEC958_SUBFRAME_LE on the I2S FIFO, the I2S encoder and the HDMI
+codec control, so IEC 61937 streams reach dw-hdmi over I2S. The AIU FIFO
+is no dmaengine: a component copy moves each subframe into the word the
+Synopsys controller samples, B, P, C, U and V from bit 31, then the
+16-bit payload, B from the Z preamble. mmap is refused for the format,
+since it would bypass the copy.
+
+---
+diff --git a/sound/soc/meson/aiu-codec-ctrl.c b/sound/soc/meson/aiu-codec-ctrl.c
+index ee0ef63..63b282c 100644
+--- a/sound/soc/meson/aiu-codec-ctrl.c
++++ b/sound/soc/meson/aiu-codec-ctrl.c
+@@ -88,7 +88,7 @@ static const struct snd_soc_dai_ops aiu_codec_ctrl_output_ops = {
+ #define AIU_CODEC_CTRL_FORMATS					\
+ 	(SNDRV_PCM_FMTBIT_S16_LE | SNDRV_PCM_FMTBIT_S20_3LE |	\
+ 	 SNDRV_PCM_FMTBIT_S24_3LE | SNDRV_PCM_FMTBIT_S24_LE |	\
+-	 SNDRV_PCM_FMTBIT_S32_LE)
++	 SNDRV_PCM_FMTBIT_S32_LE | SNDRV_PCM_FMTBIT_IEC958_SUBFRAME_LE)
+ 
+ #define AIU_CODEC_CTRL_STREAM(xname, xsuffix)			\
+ {								\
+diff --git a/sound/soc/meson/aiu-fifo-i2s.c b/sound/soc/meson/aiu-fifo-i2s.c
+index eccbc16..8bf78b0 100644
+--- a/sound/soc/meson/aiu-fifo-i2s.c
++++ b/sound/soc/meson/aiu-fifo-i2s.c
+@@ -30,7 +30,7 @@ static const struct snd_pcm_hardware fifo_i2s_pcm = {
+ 		 SNDRV_PCM_INFO_MMAP |
+ 		 SNDRV_PCM_INFO_MMAP_VALID |
+ 		 SNDRV_PCM_INFO_PAUSE),
+-	.formats = AIU_FORMATS,
++	.formats = AIU_I2S_FORMATS,
+ 	.rate_min = 5512,
+ 	.rate_max = 192000,
+ 	.channels_min = 2,
+diff --git a/sound/soc/meson/aiu-fifo.c b/sound/soc/meson/aiu-fifo.c
+index b222bde..91aab6b 100644
+--- a/sound/soc/meson/aiu-fifo.c
++++ b/sound/soc/meson/aiu-fifo.c
+@@ -6,6 +6,8 @@
+ #include <linux/bitfield.h>
+ #include <linux/clk.h>
+ #include <linux/dma-mapping.h>
++#include <linux/uio.h>
++#include <sound/asoundef.h>
+ #include <sound/pcm_params.h>
+ #include <sound/soc.h>
+ #include <sound/soc-dai.h>
+@@ -55,6 +57,85 @@ static void aiu_fifo_enable(struct snd_soc_dai *dai, bool enable)
+ 				      en_mask, enable ? en_mask : 0);
+ }
+ 
++/*
++ * The HDMI controller samples IEC 958 over I2S as B, P, C, U and V from bit 31
++ * down, then a 16-bit IEC 61937 payload: ALSA's subframe moves into that word.
++ */
++#define AIU_HDMI_IEC958_B		BIT(31)
++#define AIU_HDMI_IEC958_PAYLOAD		GENMASK(27, 12)
++#define AIU_HDMI_IEC958_PCUV		(IEC958_SUBFRAME_PARITY |	\
++					 IEC958_SUBFRAME_CHANNEL_STATUS | \
++					 IEC958_SUBFRAME_USER_DATA |	\
++					 IEC958_SUBFRAME_VALIDITY)
++/* ALSA's Z preamble: a block's first frame */
++#define AIU_IEC958_PREAMBLE_Z		0x8
++
++static void aiu_fifo_iec958_to_hdmi(__le32 *word, unsigned long count)
++{
++	for (; count; count--, word++) {
++		u32 sample = le32_to_cpu(*word);
++		u32 hdmi = (sample & AIU_HDMI_IEC958_PAYLOAD) >> 1 |
++			   (sample & AIU_HDMI_IEC958_PCUV) >> 1;
++
++		if ((sample & IEC958_SUBFRAME_PREAMBLE_MASK) ==
++		    AIU_IEC958_PREAMBLE_Z)
++			hdmi |= AIU_HDMI_IEC958_B;
++		*word = cpu_to_le32(hdmi);
++	}
++}
++
++int aiu_fifo_copy(struct snd_soc_component *component,
++		  struct snd_pcm_substream *substream, int channel,
++		  unsigned long pos, struct iov_iter *iter,
++		  unsigned long bytes)
++{
++	struct snd_pcm_runtime *runtime = substream->runtime;
++	void *dst = runtime->dma_area + pos;
++
++	if (copy_from_iter(dst, bytes, iter) != bytes)
++		return -EFAULT;
++	if (runtime->format == SNDRV_PCM_FORMAT_IEC958_SUBFRAME_LE)
++		aiu_fifo_iec958_to_hdmi(dst, bytes / sizeof(__le32));
++	return 0;
++}
++
++/* IEC 958 subframes are rewritten as they are copied in: no mmap may skip it */
++static int aiu_fifo_rule_access(struct snd_pcm_hw_params *params,
++				struct snd_pcm_hw_rule *rule)
++{
++	const struct snd_mask *format =
++		hw_param_mask_c(params, SNDRV_PCM_HW_PARAM_FORMAT);
++	struct snd_mask *access = hw_param_mask(params, SNDRV_PCM_HW_PARAM_ACCESS);
++	struct snd_mask allowed;
++
++	if (!snd_mask_single(format) ||
++	    !snd_mask_test_format(format, SNDRV_PCM_FORMAT_IEC958_SUBFRAME_LE))
++		return 0;
++
++	snd_mask_copy(&allowed, access);
++	snd_mask_reset(&allowed, SNDRV_PCM_ACCESS_MMAP_INTERLEAVED);
++	snd_mask_reset(&allowed, SNDRV_PCM_ACCESS_MMAP_NONINTERLEAVED);
++	snd_mask_reset(&allowed, SNDRV_PCM_ACCESS_MMAP_COMPLEX);
++	return snd_mask_refine(access, &allowed);
++}
++
++static int aiu_fifo_rule_format(struct snd_pcm_hw_params *params,
++				struct snd_pcm_hw_rule *rule)
++{
++	const struct snd_mask *access =
++		hw_param_mask_c(params, SNDRV_PCM_HW_PARAM_ACCESS);
++	struct snd_mask *format = hw_param_mask(params, SNDRV_PCM_HW_PARAM_FORMAT);
++	struct snd_mask allowed;
++
++	if (snd_mask_test(access, SNDRV_PCM_ACCESS_RW_INTERLEAVED))
++		return 0;
++
++	snd_mask_copy(&allowed, format);
++	snd_mask_reset(&allowed,
++		       (__force unsigned int)SNDRV_PCM_FORMAT_IEC958_SUBFRAME_LE);
++	return snd_mask_refine(format, &allowed);
++}
++
+ int aiu_fifo_trigger(struct snd_pcm_substream *substream, int cmd,
+ 		     struct snd_soc_dai *dai)
+ {
+@@ -153,6 +234,18 @@ int aiu_fifo_startup(struct snd_pcm_substream *substream,
+ 	if (ret)
+ 		return ret;
+ 
++	ret = snd_pcm_hw_rule_add(substream->runtime, 0, SNDRV_PCM_HW_PARAM_ACCESS,
++				  aiu_fifo_rule_access, NULL,
++				  SNDRV_PCM_HW_PARAM_FORMAT, -1);
++	if (ret)
++		return ret;
++
++	ret = snd_pcm_hw_rule_add(substream->runtime, 0, SNDRV_PCM_HW_PARAM_FORMAT,
++				  aiu_fifo_rule_format, NULL,
++				  SNDRV_PCM_HW_PARAM_ACCESS, -1);
++	if (ret)
++		return ret;
++
+ 	ret = clk_prepare_enable(fifo->pclk);
+ 	if (ret)
+ 		return ret;
+diff --git a/sound/soc/meson/aiu-fifo.h b/sound/soc/meson/aiu-fifo.h
+index b02cfcc..e96a591 100644
+--- a/sound/soc/meson/aiu-fifo.h
++++ b/sound/soc/meson/aiu-fifo.h
+@@ -31,6 +31,10 @@ int aiu_fifo_dai_remove(struct snd_soc_dai *dai);
+ snd_pcm_uframes_t aiu_fifo_pointer(struct snd_soc_component *component,
+ 				   struct snd_pcm_substream *substream);
+ 
++int aiu_fifo_copy(struct snd_soc_component *component,
++		  struct snd_pcm_substream *substream, int channel,
++		  unsigned long pos, struct iov_iter *iter,
++		  unsigned long bytes);
+ int aiu_fifo_trigger(struct snd_pcm_substream *substream, int cmd,
+ 		     struct snd_soc_dai *dai);
+ int aiu_fifo_prepare(struct snd_pcm_substream *substream,
+diff --git a/sound/soc/meson/aiu.c b/sound/soc/meson/aiu.c
+index f289011..761d7c5 100644
+--- a/sound/soc/meson/aiu.c
++++ b/sound/soc/meson/aiu.c
+@@ -101,6 +101,7 @@ static const struct snd_soc_component_driver aiu_cpu_component = {
+ 	.num_dapm_routes	= ARRAY_SIZE(aiu_cpu_dapm_routes),
+ 	.of_xlate_dai_name	= aiu_cpu_of_xlate_dai_name,
+ 	.pointer		= aiu_fifo_pointer,
++	.copy			= aiu_fifo_copy,
+ 	.probe			= aiu_cpu_component_probe,
+ 	.remove			= aiu_cpu_component_remove,
+ #ifdef CONFIG_DEBUG_FS
+@@ -118,7 +119,7 @@ static struct snd_soc_dai_driver aiu_cpu_dai_drv[] = {
+ 			.rates		= SNDRV_PCM_RATE_CONTINUOUS,
+ 			.rate_min	= 5512,
+ 			.rate_max	= 192000,
+-			.formats	= AIU_FORMATS,
++			.formats	= AIU_I2S_FORMATS,
+ 		},
+ 		.ops		= &aiu_fifo_i2s_dai_ops,
+ 	},
+@@ -142,7 +143,7 @@ static struct snd_soc_dai_driver aiu_cpu_dai_drv[] = {
+ 			.channels_min = 2,
+ 			.channels_max = 8,
+ 			.rates = SNDRV_PCM_RATE_8000_192000,
+-			.formats = AIU_FORMATS,
++			.formats = AIU_I2S_FORMATS,
+ 		},
+ 		.ops = &aiu_encoder_i2s_dai_ops,
+ 	},
+diff --git a/sound/soc/meson/aiu.h b/sound/soc/meson/aiu.h
+index 0f94c8b..44c86d2 100644
+--- a/sound/soc/meson/aiu.h
++++ b/sound/soc/meson/aiu.h
+@@ -43,6 +43,9 @@ struct aiu {
+ 		     SNDRV_PCM_FMTBIT_S20_LE |	\
+ 		     SNDRV_PCM_FMTBIT_S24_LE)
+ 
++/* IEC 958 subframes go to HDMI, which takes them over I2S */
++#define AIU_I2S_FORMATS (AIU_FORMATS | SNDRV_PCM_FMTBIT_IEC958_SUBFRAME_LE)
++
+ int aiu_of_xlate_dai_name(struct snd_soc_component *component,
+ 			  const struct of_phandle_args *args,
+ 			  const char **dai_name,

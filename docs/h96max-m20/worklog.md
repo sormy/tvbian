@@ -2028,3 +2028,15 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - IEC 958 passthrough over I2S, `linux-sunxi/0500` with an AIU part after `0502`, built as modules:
   NLPCM at 44.1 to 192 kHz plays, set right; 32 kHz stalls in 2 of 3 rounds and HBR in 3 of 3, at
   0.55 s. Not staged.
+
+## 2026-12-06 — the 7.3 stall is a change of channel count; passthrough plays
+
+- Alternating 2 and 8 channels, S16 at 48 kHz, on 7.3.7: 7 plays of 8 stop with the write error; the
+  same channel count every time, none. 7.3's encoder writes the channel mode when its formatter
+  starts, after the FIFO, the front end, has started. `linux-meson/7.3/0011` starts the FIFO last:
+  10 of 10, and the HDMI audio grid 28 of 28.
+- With it, 32 kHz and HBR passthrough pass: their failures were this stall, `display.py` playing
+  each case once, right after another channel count.
+- `linux-sunxi/0037` and `0500` and `linux-meson/0012` on 6.18, `0500`, `7.3/0011` and `7.3/0012` on
+  7.3, kernels built with them, by `--kernel`: 6.18.67 and 7.3.8 each pass 34 of 34, LPCM, NLPCM at
+  32 to 192 kHz, HBR at 8 channels and 192 kHz, in real time.

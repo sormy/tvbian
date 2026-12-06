@@ -12,6 +12,7 @@ it from upstream.
 | `0006` | `dw-hdmi`: AVI colorimetry from `Colorspace` | `linux-sunxi/0260`'s half    |
 | `0007` | meson HDMI: the `Colorspace` property        | not sent                     |
 | `0011` | `gx-card`: the FIFO starts after the encoder | not sent; 7.3 only           |
+| `0012` | AIU: IEC958 subframes to HDMI over I2S       | not sent; `7.3/` for 7.3     |
 
 ## 0001
 
@@ -51,3 +52,11 @@ a mode change. PQ and HLG now send EC 6, BT.2020.
 starts, at trigger time; the FIFO, the DPCM front end, started first. A stream whose channel count
 differed from the last one ran a moment in the old mode and stalled: 7 plays of 8 alternating 2 and
 8 channels. `0011` starts the back end first. 6.18 sets the mode in `hw_params` and needs none.
+
+## 0012
+
+The AIU offers `IEC958_SUBFRAME_LE` on the I2S FIFO, the I2S encoder and the HDMI control, and a
+component `.copy` moves each subframe into the word dw-hdmi samples: B, P, C, U and V from bit 31,
+then the 16-bit payload. mmap is refused for the format. With `linux-sunxi/0500`, the dw-hdmi I2S
+side, and on 6.18 `linux-sunxi/0037`, the subframe definitions: AC-3, DTS and E-AC-3 as NLPCM at 32
+to 192 kHz, TrueHD and DTS-HD MA as HBR at 8 channels and 192 kHz.

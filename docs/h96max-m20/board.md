@@ -348,7 +348,7 @@ It copies the stick to the eMMC, all but what TVBian does not replace: the facto
 | Kernel 7.2 (edge)    | ✅ boots; drivers, codecs, Wi-Fi, BT, HDMI and audio as on 6.18      |
 | ffmpeg `v4l2m2m`     | ✅ patched 7.1.5, 9.0.2; stock 7.1.5 ❌ MPEG-4, VC-1, MKV encode     |
 | Other decoders       | not implemented: AVS, RealVideo                                      |
-| HDMI audio           | ✅ LPCM, 2 or 8 channels, 32–192 kHz, 16 or 24 bits; no passthrough  |
+| HDMI audio           | ✅ LPCM, 2 or 8 channels, 32–192 kHz; NLPCM and HBR passthrough      |
 | CEC                  | ✅ `meson-ao-cec`: `/dev/cec0`, physical address from the EDID       |
 | CEC messages         | ❓ this panel has no CEC to answer                                   |
 | DDC/CI               | ✅ `ddcutil -b 0`: volume and brightness read, brightness set        |
