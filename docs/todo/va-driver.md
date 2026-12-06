@@ -28,8 +28,6 @@ settings.
       about one run in three, on either driver build.
 - [ ] **`meson-gxl` VC-1 with slices refuses every wrong picture after a drain**: `vc1-ap-slices`
       lets one through at 17 dB.
-- [ ] **VP9 profile 2 offered on `rk35xx-next2`**: `rkvdec` decodes it, 2160p at about 61 fps
-      through `ffmpeg9`'s own path, and `tvb-va-driver` offers it not, there or on the M2 Plus.
 - [ ] **Smooth from the first picture**: decoders stutter for the first seconds of a play, seen by
       eye, not measured; a warm-up before the first picture shows, a short delay in place of drops.
       Kernel or driver is not known: the first pictures' times, through VA and our `ffmpeg`'s own

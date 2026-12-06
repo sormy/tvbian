@@ -697,3 +697,15 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
   on there; the driver is linked under `rockchip`, `sun4i-drm` and `meson` too. With both, Kodi's
   codec reads `ff-h264-vaapi`, its EGL interop test passes, `rkvdec` takes 432 interrupts in 30 s.
   The shadow is held until a person has watched it.
+
+## 2026-12-06 — VP9 profile 2 on next2
+
+- The M2 Plus, next2 7.3.7: `rkvdec`'s VP9 profile menu lists 2, and `tvb-va-driver` offered only
+  profile 0. The 10-bit probe set a 10-bit header for HEVC alone; set for VP9 too, still not
+  offered. `strace` of `vainfo`: the frame header taken, CAPTURE still NV12 and `AN68`. The probe's
+  context was never set to its coded format, so `rkvdec` read the header as HEVC's, its default, and
+  kept 8 bits. HEVC Main 10 was offered only because HEVC is the default.
+- The probe now sets the coded format first, through `v4l2_set_coded`, which the request backend's
+  context setup shares. VP9 profile 2 offered; a 1080p 10-bit clip 90 of 90 pictures identical to
+  software. The suite: 100 pass, the four `vp9-p2` cases among them; FAIL only `h264-mbaff`, decode
+  and GStreamer.

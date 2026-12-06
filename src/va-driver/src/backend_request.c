@@ -600,15 +600,7 @@ static int open_coded_at(uint32_t pixelformat, unsigned width, unsigned height, 
     int fd = v4l2_open_coded(pixelformat, true, mplane, &flags);
     if (fd < 0)
         return -1;
-    struct v4l2_format format = { .type = *mplane ? V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE
-                                                  : V4L2_BUF_TYPE_VIDEO_OUTPUT };
-    if (*mplane)
-        format.fmt.pix_mp = (struct v4l2_pix_format_mplane){ .width = width, .height = height,
-                                                             .pixelformat = pixelformat };
-    else
-        format.fmt.pix = (struct v4l2_pix_format){ .width = width, .height = height,
-                                                   .pixelformat = pixelformat };
-    if (!ioctl(fd, VIDIOC_S_FMT, &format))
+    if (v4l2_set_coded(fd, *mplane, pixelformat, width, height))
         return fd;
     close(fd);
     return -1;

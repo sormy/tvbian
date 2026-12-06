@@ -120,6 +120,18 @@ int v4l2_open_coded(uint32_t pixelformat, bool decode, bool *mplane, uint32_t *f
     return ask.fd;
 }
 
+bool v4l2_set_coded(int fd, bool mplane, uint32_t pixelformat, unsigned width, unsigned height)
+{
+    struct v4l2_format format = { .type = coded_queue(true, mplane) };
+    if (mplane)
+        format.fmt.pix_mp = (struct v4l2_pix_format_mplane){ .width = width, .height = height,
+                                                             .pixelformat = pixelformat };
+    else
+        format.fmt.pix = (struct v4l2_pix_format){ .width = width, .height = height,
+                                                   .pixelformat = pixelformat };
+    return !ioctl(fd, VIDIOC_S_FMT, &format);
+}
+
 /* the largest size the device lists for the format; false when it lists none */
 static bool largest_size(int fd, uint32_t pixelformat, unsigned *width, unsigned *height)
 {
@@ -192,6 +204,8 @@ static void size_limit(int fd, bool decode, bool mplane, uint32_t pixelformat, s
 #define PROBE_SIZE 64
 #define TEN_BIT_DEPTH_MINUS8 2
 #define CHROMA_420 1
+#define TEN_BITS 10
+#define VP9_PROFILE_TEN_BIT 2
 
 #ifndef V4L2_PIX_FMT_NV15
 #define V4L2_PIX_FMT_NV15 v4l2_fourcc('N', 'V', '1', '5')
@@ -204,22 +218,41 @@ static bool lists_ten_bit(int fd, enum v4l2_buf_type type)
            v4l2_queue_takes(fd, type, V4L2_PIX_FMT_NV15, &flags);
 }
 
-/* a 10-bit format listed, at once or once the device's SPS says 10 bits, as rkvdec's HEVC wants */
-static bool captures_ten_bit(int fd, bool mplane, uint32_t pixelformat)
+/* the stream's header set to 10 bits: rkvdec lists its 10-bit format only after one */
+static bool says_ten_bit(int fd, uint32_t pixelformat)
 {
-    enum v4l2_buf_type type = coded_queue(false, mplane);
-    if (lists_ten_bit(fd, type) || pixelformat != V4L2_PIX_FMT_HEVC_SLICE)
-        return lists_ten_bit(fd, type);
     struct v4l2_ctrl_hevc_sps sps = { .pic_width_in_luma_samples = PROBE_SIZE,
                                       .pic_height_in_luma_samples = PROBE_SIZE,
                                       .bit_depth_luma_minus8 = TEN_BIT_DEPTH_MINUS8,
                                       .bit_depth_chroma_minus8 = TEN_BIT_DEPTH_MINUS8,
                                       .chroma_format_idc = CHROMA_420 };
-    struct v4l2_ext_control control = { .id = V4L2_CID_STATELESS_HEVC_SPS, .size = sizeof(sps),
-                                        .ptr = &sps };
+    struct v4l2_ctrl_vp9_frame frame = { .frame_width_minus_1 = PROBE_SIZE - 1,
+                                         .frame_height_minus_1 = PROBE_SIZE - 1,
+                                         .flags = V4L2_VP9_FRAME_FLAG_X_SUBSAMPLING |
+                                                  V4L2_VP9_FRAME_FLAG_Y_SUBSAMPLING,
+                                         .bit_depth = TEN_BITS,
+                                         .profile = VP9_PROFILE_TEN_BIT };
+    struct v4l2_ext_control control;
+    if (pixelformat == V4L2_PIX_FMT_HEVC_SLICE)
+        control = (struct v4l2_ext_control){ .id = V4L2_CID_STATELESS_HEVC_SPS,
+                                             .size = sizeof(sps), .ptr = &sps };
+    else if (pixelformat == V4L2_PIX_FMT_VP9_FRAME)
+        control = (struct v4l2_ext_control){ .id = V4L2_CID_STATELESS_VP9_FRAME,
+                                             .size = sizeof(frame), .ptr = &frame };
+    else
+        return false;
     struct v4l2_ext_controls set = { .which = V4L2_CTRL_WHICH_CUR_VAL, .count = 1,
                                      .controls = &control };
-    return !ioctl(fd, VIDIOC_S_EXT_CTRLS, &set) && lists_ten_bit(fd, type);
+    return !ioctl(fd, VIDIOC_S_EXT_CTRLS, &set);
+}
+
+/* a 10-bit format listed, at once or once the stream's header says 10 bits */
+static bool captures_ten_bit(int fd, bool mplane, uint32_t pixelformat)
+{
+    enum v4l2_buf_type type = coded_queue(false, mplane);
+    return lists_ten_bit(fd, type) ||
+           (v4l2_set_coded(fd, mplane, pixelformat, PROBE_SIZE, PROBE_SIZE) &&
+            says_ten_bit(fd, pixelformat) && lists_ten_bit(fd, type));
 }
 
 /* whether the device has the menu and lists the item */

@@ -84,8 +84,9 @@ An encoder takes a fixed QP, and on V4L2 the bitrate modes its `V4L2_CID_MPEG_VI
 menu lists; MPP all three. `TRY_FMT` is asked three sizes, very wide, very tall and both: a clamp
 that trims by area, as Cedrus's JPEG does, says so only in the last.
 
-A device with no profile menu offers every profile of a format it takes; a 10-bit profile on Cedrus
-needs a 10-bit CAPTURE format, and is sized by the 10-bit headers its context takes
+A device with no profile menu offers every profile of a format it takes. A 10-bit profile needs a
+10-bit CAPTURE format, listed at once or, as `rkvdec` lists it, once the context is set to the coded
+format and its header says 10 bits. On Cedrus it is sized by the 10-bit headers its context takes
 (`VIDIOC_TRY_EXT_CTRLS` on a context of its own), as Cedrus checks a 10-bit size there alone. Sizes
 are rounded up to whole macroblocks, as VA sizes a context. The table is what each family's box
 reports here:
