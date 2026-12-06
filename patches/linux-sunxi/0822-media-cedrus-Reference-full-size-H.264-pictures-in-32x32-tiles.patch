@@ -1,0 +1,139 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] media: cedrus: Reference full-size H.264 pictures in 32x32
+ tiles
+
+A scaled H.264 picture is reconstructed and referenced in hidden 32x32
+tiles, which motion compensation reads faster than linear rows; a
+full-size one is still referenced from the linear picture the engine
+writes for the application. On the H616 a 4K High profile stream takes
+the engine 19.6 ms an I picture, 24.7 ms a P and 40.3 ms a B, so 4K at
+30 fps decodes at 27 to 28.
+
+On an engine whose secondary output writes H.264 pictures, reconstruct
+a full-size 8-bit picture in hidden tiles too, behind the linear one
+the secondary output writes at full size, as H.265 and VP9 reference
+their AFBC reconstruction. tiled_reference=0 keeps the linear path.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus.c b/drivers/staging/media/sunxi/cedrus/cedrus.c
+index ae39352..d916265 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus.c
+@@ -24,6 +24,11 @@
+ 
+ #include "cedrus.h"
+ 
++bool cedrus_tiled_reference = true;
++module_param_named(tiled_reference, cedrus_tiled_reference, bool, 0644);
++MODULE_PARM_DESC(tiled_reference,
++		 "Reconstruct 8-bit H.264 references in 32x32 tiles behind NV12 pictures");
++
+ bool cedrus_afbc_reference = true;
+ module_param_named(afbc_reference, cedrus_afbc_reference, bool, 0644);
+ MODULE_PARM_DESC(afbc_reference,
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus.h b/drivers/staging/media/sunxi/cedrus/cedrus.h
+index 1f0b539..f08f180 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus.h
++++ b/drivers/staging/media/sunxi/cedrus/cedrus.h
+@@ -272,23 +272,43 @@ static inline unsigned int cedrus_picture_recon_afbc_size(struct cedrus_context
+ 	return size;
+ }
+ 
++extern bool cedrus_tiled_reference;
++
+ /*
+- * The secondary output writes the visible picture, P010, scaled or behind an
+- * AFBC reconstruction, at the start of the buffer; the engine reconstructs
+- * into a hidden one after it.
++ * An 8-bit H.264 picture the engine reconstructs into and references in
++ * hidden 32x32 tiles, which motion compensation reads faster than linear
++ * rows: a scaled one, or on an engine whose secondary output writes the
++ * linear picture at full size.
+  */
+-static inline bool cedrus_picture_is_secondary(struct cedrus_context *ctx)
++static inline bool cedrus_picture_recon_tiled_for(struct cedrus_context *ctx,
++						  u32 pixelformat)
+ {
+-	return cedrus_picture_is_p010(ctx) || cedrus_picture_is_scaled(ctx) ||
+-	       cedrus_picture_recon_is_afbc(ctx);
++	struct cedrus_device *dev = ctx->proc->dev;
++
++	if (ctx->v4l2.format_coded.fmt.pix.pixelformat != V4L2_PIX_FMT_H264_SLICE ||
++	    pixelformat != V4L2_PIX_FMT_NV12 || ctx->bit_depth_coded > 8)
++		return false;
++
++	return cedrus_picture_scale_shift(ctx, pixelformat) ||
++	       (cedrus_tiled_reference &&
++		cedrus_capabilities_check(dev, CEDRUS_CAPABILITY_H265_10_DEC));
+ }
+ 
+-/* H.264 motion compensation reads 32x32 tiles faster than linear rows. */
+ static inline bool cedrus_picture_recon_is_tiled(struct cedrus_context *ctx)
+ {
+-	return cedrus_picture_is_scaled(ctx) &&
+-	       ctx->v4l2.format_coded.fmt.pix.pixelformat ==
+-	       V4L2_PIX_FMT_H264_SLICE;
++	return cedrus_picture_recon_tiled_for(ctx,
++		ctx->v4l2.format_picture.fmt.pix.pixelformat);
++}
++
++/*
++ * The secondary output writes the visible picture, P010, scaled or behind an
++ * AFBC or tiled reconstruction, at the start of the buffer; the engine
++ * reconstructs into a hidden one after it.
++ */
++static inline bool cedrus_picture_is_secondary(struct cedrus_context *ctx)
++{
++	return cedrus_picture_is_p010(ctx) || cedrus_picture_is_scaled(ctx) ||
++	       cedrus_picture_recon_is_afbc(ctx) || cedrus_picture_recon_is_tiled(ctx);
+ }
+ 
+ /*
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_dec.c b/drivers/staging/media/sunxi/cedrus/cedrus_dec.c
+index 53f29eb..67ad3c2 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_dec.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_dec.c
+@@ -277,8 +277,8 @@ static int cedrus_dec_format_picture_prepare(struct cedrus_context *ctx,
+ 		sizeimage = cedrus_picture_visible_size(bytesperline, height) +
+ 			    cedrus_picture_recon_afbc_size(ctx, width, height);
+ 
+-	/* The full-size reconstruction, linear or tiled, follows the scaled picture. */
+-	if (shift)
++	/* The full-size reconstruction, linear or tiled, follows the visible picture. */
++	if (shift || cedrus_picture_recon_tiled_for(ctx, pix_format->pixelformat))
+ 		sizeimage = cedrus_picture_visible_size(bytesperline, height) +
+ 			    ALIGN(pix_format_coded->width, 32) *
+ 			    ALIGN(pix_format_coded->height, 64) * 3 / 2;
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_dec_h264.c b/drivers/staging/media/sunxi/cedrus/cedrus_dec_h264.c
+index aeaabc2..e29c2c9 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_dec_h264.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_dec_h264.c
+@@ -710,7 +710,7 @@ static void cedrus_set_params(struct cedrus_context *ctx)
+ 	value = VE_H264_CTRL_SLICE_DECODE_INT |
+ 		VE_H264_CTRL_DECODE_ERR_INT |
+ 		VE_H264_CTRL_VLD_DATA_REQ_INT;
+-	if (cedrus_picture_is_scaled(ctx))
++	if (cedrus_picture_is_secondary(ctx))
+ 		value |= VE_H264_CTRL_SDROT_EN;
+ 	cedrus_write(dev, VE_H264_CTRL, value);
+ }
+@@ -728,7 +728,7 @@ static int cedrus_dec_h264_job_configure(struct cedrus_context *cedrus_ctx)
+ 				     (sps->pic_height_in_map_units_minus1 + 1) * 16 * fields))
+ 		return -EINVAL;
+ 
+-	if (cedrus_picture_is_scaled(cedrus_ctx)) {
++	if (cedrus_picture_is_secondary(cedrus_ctx)) {
+ 		dma_addr_t luma_addr, chroma_addr;
+ 
+ 		cedrus_dec_picture_secondary_output_set(cedrus_ctx, &luma_addr,
+@@ -736,7 +736,8 @@ static int cedrus_dec_h264_job_configure(struct cedrus_context *cedrus_ctx)
+ 		cedrus_write(dev, VE_H264_SDROT_LUMA, luma_addr);
+ 		cedrus_write(dev, VE_H264_SDROT_CHROMA, chroma_addr);
+ 		cedrus_write(dev, VE_H264_SDROT_CTRL,
+-			     VE_SDRT_SCALE(cedrus_ctx->v4l2.scale_shift));
++			     VE_SDRT_SCALE(cedrus_picture_is_scaled(cedrus_ctx) ?
++					   cedrus_ctx->v4l2.scale_shift : 0));
+ 	} else {
+ 		cedrus_write(dev, VE_H264_SDROT_CTRL, 0);
+ 	}

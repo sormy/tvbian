@@ -1,0 +1,57 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] media: cedrus: Reset the engine after a picture it fails
+
+An H.265 picture whose slice data is damaged raises the engine's error
+interrupt within a few milliseconds, yet the engine goes on reading the
+context's neighbour information: when the context is released, freeing
+that buffer, the IOMMU faults on its reads ("Page fault for 0x...1000
+(master 3, dir rd)"), once in some hundred such pictures.
+
+Reset the engine and its IOMMU master on an error interrupt, as the
+watchdog already does on a timeout.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus.c b/drivers/staging/media/sunxi/cedrus/cedrus.c
+index d9162652d..d4dc0557e 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus.c
+@@ -160,6 +160,13 @@ static void cedrus_v4l2_cleanup(struct cedrus_device *cedrus_dev)
+ 
+ /* Platform */
+ 
++/* an engine that failed or hung keeps reading its buffers until reset */
++static void cedrus_engine_reset(struct cedrus_device *cedrus_dev)
++{
++	reset_control_reset(cedrus_dev->reset);
++	sun50i_iommu_reset_master(cedrus_dev->dev);
++}
++
+ static void cedrus_watchdog(struct work_struct *work)
+ {
+ 	struct cedrus_device *cedrus_dev =
+@@ -173,8 +180,7 @@ static void cedrus_watchdog(struct work_struct *work)
+ 		return;
+ 
+ 	v4l2_err(v4l2_dev, "frame processing timed out!\n");
+-	reset_control_reset(cedrus_dev->reset);
+-	sun50i_iommu_reset_master(cedrus_dev->dev);
++	cedrus_engine_reset(cedrus_dev);
+ 
+ 	cedrus_context_job_finish(ctx, VB2_BUF_STATE_ERROR);
+ }
+@@ -243,10 +249,12 @@ static irqreturn_t cedrus_irq(int irq, void *private)
+ 
+ 	cedrus_irq_disable_clear(ctx);
+ 
+-	if (status == CEDRUS_IRQ_ERROR)
++	if (status == CEDRUS_IRQ_ERROR) {
++		cedrus_engine_reset(cedrus_dev);
+ 		state = VB2_BUF_STATE_ERROR;
+-	else
++	} else {
+ 		state = VB2_BUF_STATE_DONE;
++	}
+ 
+ 	cedrus_context_job_finish(ctx, state);
+ 

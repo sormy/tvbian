@@ -83,6 +83,9 @@ for its API, and rewrites of top-level ones it takes in their place (`0103`, `02
 | `0813`         | Cedrus: cache hints on the capture queue                                            |
 | `0814`         | Cedrus: VC-1 lines at a 32-byte pitch                                               |
 | `0815`         | Cedrus: VC-1 Main without B pictures                                                |
+| `0822`         | Cedrus: full-size H.264 references in 32x32 tiles                                   |
+| `0823`         | Cedrus: an H.265 slice refused whose reference holds no picture                     |
+| `0824`         | Cedrus: the engine reset after a picture it fails                                   |
 | `0522`         | audio hub: its clock high enough for 8 ch at 192 kHz                                |
 | `0523`         | sunxi-hdmi: the HDMI jack                                                           |
 | `0904`         | audio hub: rewinds for ordinary HDMI PCM                                            |

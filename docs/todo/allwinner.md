@@ -20,10 +20,9 @@
 - [ ] **`screen.py` at 1080p and 4K whatever the panel**: an EDID override pins the mode, so the
       on-screen GPU check reaches the framebuffer sizes the tiler bug needs.
 
-- [ ] **H616: 4K H.264 and VP8 on the screen**, linear frames as their decoder writes them: count
-      underflows and frames shown, then settle the READMEs' "to 4K" mark.
-- [ ] **H616: H.264 4K60**: the engine takes 24 ms a 4K picture, a 41 fps ceiling, with linear
-      references; stock's `libawh264` has no compressed ones to follow, as H.265 and VP9 had.
+- [ ] **H616: H.264 4K30 in real time**, as the datasheet lists ("HP@L4.2 up to 4K@30fps"): 29 fps
+      with tiled references, a B picture 38.7 ms. The engine runs at stock's 624 MHz, above the
+      manual's 600 MHz `PLL_VE` range; the factory boot0 sets the MBUS as stock.
 - [ ] **VC-1 Main's B pictures on Cedrus** decode exact: SMPTE's SMM0005 gives them at 37 to 58 dB,
       I and P bit-exact, so `0815` refuses a Main sequence with B pictures. Its P pictures use 4MV.
 - [ ] **SD and SDIO at SDR104**, 150 MHz at 1.8 V, as stock runs the H313's Wi-Fi: writes fail

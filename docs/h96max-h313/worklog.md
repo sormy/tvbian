@@ -1042,3 +1042,35 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   with the key, the length word and the message, but is no HMAC or hash of them searched for. The
   patch is dropped; the todo's appendix has the layout. After one task timed out, every later one on
   the flow timed out too, until the reboot.
+
+## 2026-12-04 — an H.265 reference with no picture stalled Cedrus
+
+- A damaged 1080p HEVC clip through `v4l2request`: FFmpeg 7.1 stood in a picture for the one lost
+  and handed Cedrus its buffer, never decoded into; the job timed out
+  (`frame processing timed out!`), no IOMMU fault. The same with a packet dropped cleanly
+  (`noise=drop=eq(n\,1)`) and `-flags output_corrupt`.
+- Wrong turn: that buffer has no motion vectors yet, allocated at a picture's first decode, so it
+  looked like a read of address 0. Pointing such a reference at the picture being decoded, as `0820`
+  does for one not queued, timed out the same: the engine stalls on any reference it reads that
+  holds no picture.
+- `0823`: a slice whose L0 or L1 list names a reference not queued or never decoded is refused
+  before the engine starts (`failed to configure engine job: -61`), its picture an error at once. An
+  entry no list reads keeps `0820`'s fallback.
+- Both kernels: either clip with `output_corrupt` gives 2 frames, as software, no timeout; by
+  default 1 frame, no kernel line; the clean clip's 3 frames match software; 25 HEVC decode and
+  concealment cases pass, `compare` against the day's full run: nothing worse.
+
+## 2026-12-05 — Cedrus kept reading after a picture it failed
+
+- A damaged 1080p HEVC clip, decoded in a loop on 6.18.66:
+  `sun50i-iommu: Page fault for 0x...f01000 (master 3, dir rd)` about once in a hundred decodes,
+  master 3 the video engine.
+- A `trace_printk` of each job's buffers put the address one page into the context's neighbour
+  information, 794 KiB and still allocated when the job ran. A function trace timed it: the job's
+  interrupt at 3 ms, its status an error (a kretprobe on `cedrus_dec_h265_irq_status`: every damaged
+  decode 1, the clean clip's 3 pictures 2); 190 ms later FFmpeg stops streaming, the cleanup frees
+  the buffer, and the fault follows 88 µs after. The engine read on after its error interrupt, and
+  only the watchdog reset it.
+- `0824`: an error interrupt resets the engine and its IOMMU master, as the watchdog does.
+- 500 decodes of the damaged 8- and 10-bit clips: 0 faults, 0 timeouts on 6.18.66 and on 7.3.7; the
+  clean clip's 3 frames match software; 25 HEVC decode and concealment cases pass, nothing worse.

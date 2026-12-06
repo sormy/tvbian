@@ -1,0 +1,103 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] media: cedrus: Refuse an H.265 slice whose reference holds no
+ picture
+
+A slice whose reference list names a picture not queued, or a buffer
+never decoded into, stalls the engine until the job times out: the
+missing picture's own buffer, the fallback for a reference not queued,
+times out as well. FFmpeg hands such a reference when it stands one in
+for a picture missing from a damaged stream.
+
+Refuse the slice before the engine starts: its picture is marked an
+error at once. An entry no list of the slice reads still names the
+picture being decoded.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_dec_h265.c b/drivers/staging/media/sunxi/cedrus/cedrus_dec_h265.c
+index c6e7fd133..dd5778475 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_dec_h265.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_dec_h265.c
+@@ -316,6 +316,57 @@ cedrus_dec_h265_frame_info_write_single(struct cedrus_context *ctx,
+ 	cedrus_dec_h265_sram_data_write(dev, &frame_info, sizeof(frame_info));
+ }
+ 
++/* motion vectors are stored for a picture only once it is decoded */
++static bool cedrus_dec_h265_buffer_decoded(struct cedrus_buffer *cedrus_buffer)
++{
++	struct cedrus_dec_h265_buffer *h265_buffer =
++		cedrus_buffer->engine_buffer;
++
++	return h265_buffer->mv_col_buf_size;
++}
++
++static bool cedrus_dec_h265_ref_decoded(struct cedrus_context *ctx,
++					const struct v4l2_hevc_dpb_entry *dpb)
++{
++	struct cedrus_buffer *buffer =
++		cedrus_buffer_picture_find(ctx, dpb->timestamp);
++
++	return buffer && cedrus_dec_h265_buffer_decoded(buffer);
++}
++
++static bool cedrus_dec_h265_list_decoded(struct cedrus_context *ctx,
++					 const struct v4l2_hevc_dpb_entry *dpb,
++					 const u8 *ref_idx, unsigned int count)
++{
++	unsigned int i;
++
++	for (i = 0; i < count; i++)
++		if (!cedrus_dec_h265_ref_decoded(ctx, &dpb[ref_idx[i]]))
++			return false;
++
++	return true;
++}
++
++/* the engine stalls on a reference it reads that holds no picture */
++static bool
++cedrus_dec_h265_refs_decoded(struct cedrus_context *ctx,
++			     const struct v4l2_ctrl_hevc_slice_params *slice_params,
++			     const struct v4l2_hevc_dpb_entry *dpb)
++{
++	if (slice_params->slice_type == V4L2_HEVC_SLICE_TYPE_I)
++		return true;
++
++	if (!cedrus_dec_h265_list_decoded(ctx, dpb, slice_params->ref_idx_l0,
++					  slice_params->num_ref_idx_l0_active_minus1 + 1))
++		return false;
++
++	if (slice_params->slice_type != V4L2_HEVC_SLICE_TYPE_B)
++		return true;
++
++	return cedrus_dec_h265_list_decoded(ctx, dpb, slice_params->ref_idx_l1,
++					    slice_params->num_ref_idx_l1_active_minus1 + 1);
++}
++
+ static void
+ cedrus_dec_h265_frame_info_write_dpb(struct cedrus_context *ctx,
+ 				     const struct v4l2_hevc_dpb_entry *dpb,
+@@ -327,10 +378,10 @@ cedrus_dec_h265_frame_info_write_dpb(struct cedrus_context *ctx,
+ 		struct cedrus_buffer *buffer =
+ 			cedrus_buffer_picture_find(ctx, dpb[i].timestamp);
+ 
+-		/* a reference the queue no longer holds reads the picture being decoded */
+-		if (!buffer) {
++		/* an entry no list reads, not queued or never decoded, names the picture */
++		if (!buffer || !cedrus_dec_h265_buffer_decoded(buffer)) {
+ 			dev_dbg_ratelimited(ctx->proc->dev->dev,
+-					    "reference %llu not queued\n",
++					    "reference %llu not decoded\n",
+ 					    dpb[i].timestamp);
+ 			buffer = cedrus_job_buffer_picture(ctx);
+ 		}
+@@ -612,6 +663,10 @@ static int cedrus_dec_h265_job_configure(struct cedrus_context *cedrus_ctx)
+ 				     sps->pic_height_in_luma_samples))
+ 		return -EINVAL;
+ 
++	if (!cedrus_dec_h265_refs_decoded(cedrus_ctx, slice_params,
++					  decode_params->dpb))
++		return -ENODATA;
++
+ 	cedrus_buffer_picture = cedrus_job_buffer_picture(cedrus_ctx);
+ 	h265_buffer_picture = cedrus_buffer_picture->engine_buffer;
+ 
