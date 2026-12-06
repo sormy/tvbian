@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The GPU draws right, not only fast: Mesa CI's GLES conformance.
 
-From the host, in the repo checkout, after ./build.sh package packages/display/deqp, which makes
+From the host, in the repo checkout, after ./build.sh package packages/tools/deqp, which makes
 the deqp package this installs on the box:
 
     python3 tools/validate/gpu.py --box root@<box> --gpu g52 [--fraction 20]
@@ -101,7 +101,7 @@ def main():
     args = ap.parse_args()
     debs = sorted(OUT.glob("deqp_*_arm64.deb"))
     if not debs:
-        sys.exit("no deqp package: run ./build.sh package packages/display/deqp")
+        sys.exit("no deqp package: run ./build.sh package packages/tools/deqp")
     deb = debs[-1]
 
     version = ssh(args.box, "dpkg-query -W -f '${Version}' libgbm1").split("-")[0]

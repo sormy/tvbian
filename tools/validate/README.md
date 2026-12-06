@@ -25,7 +25,7 @@ screen, a speaker or a cable, is the list in the same doc.
 
 The box needs TVBian's `ffmpeg`, Debian's patched: `./build.sh package packages/media/ffmpeg` on the
 host, then on the box `apt install` its `ffmpeg` and runtime libraries. `gpu.py` installs `deqp`,
-Mesa CI's GLES conformance tests, itself, once `./build.sh package packages/display/deqp` has built
+Mesa CI's GLES conformance tests, itself, once `./build.sh package packages/tools/deqp` has built
 it.
 
 ## video.py
