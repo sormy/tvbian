@@ -119,7 +119,8 @@ another, so nothing rots when one is rewritten.
 | `docs/<family>/worklog*.md`              | a family's kernels, translator rules, SoC blocks; split by topic     |
 | `docs/<chip>/worklog.md`                 | a Wi-Fi/BT chip's driver, on every board that carries it             |
 | `tools/dtcx/README.md`                   | a blob decompiled as its vendor wrote it: named constants, decimal   |
-| `tools/amlcmd/README.md`                 | the Amlogic burning-mode client we wrote, and its worklog            |
+| `src/amlcmd/README.md`                   | the Amlogic burning-mode client we wrote: verbs, protocol, dead ends |
+| `docs/amlcmd/worklog.md`                 | `amlcmd`'s dated history, wrong turns included                       |
 | `src/tvb-build/README.md`                | `packages/` built into debs; the release plan's `package` lines      |
 | `src/rkhdrvivid/README.md`               | Rockchip's HDR Vivid curves, ported from the stock library, checked  |
 | `tools/validate/README.md`               | a running box against the bring-up criteria, one script a component  |

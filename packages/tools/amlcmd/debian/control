@@ -1,0 +1,15 @@
+Source: amlcmd
+Section: utils
+Priority: optional
+Maintainer: TVBian <archive@tvbian.com>
+Build-Depends: debhelper-compat (= 13), pkgconf, libusb-1.0-0-dev
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: amlcmd
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: Amlogic burning-mode client over USB
+ Backs up and restores an Amlogic box's eMMC, reads and writes its U-Boot
+ environment and runs U-Boot commands over the box's OTG port, through U-Boot's
+ burning gadget or the mask ROM behind it.

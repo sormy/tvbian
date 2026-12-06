@@ -14,7 +14,7 @@
 #          ./build.sh release [--key <file>]  plan, then assemble: what CI runs, in one go
 #          ./build.sh serve                   build/out/ on port 8000
 #          ./build.sh publish                 upload a release to GitHub
-#          ./build.sh tool <name> [args]      a host tool from tools/<name>/, built natively; its
+#          ./build.sh tool <name> [args]      a host tool from tools/ or src/, built natively; its
 #                                             executables linked into build/bin/
 #          ./build.sh tools                   every host tool
 #          ./build.sh board-dtb <board>       factory_board.dts, board.dts, board.dtb from
@@ -68,9 +68,16 @@ EOF
   exit 1
 }
 
+# the host tools built from a src/ project's Makefile, not a tools/<name>/build.sh
+SRC_TOOLS="amlcmd"
+src_tool() { [[ " $SRC_TOOLS " == *" $1 "* ]]; }
 tool() {
   local f
-  bash "tools/$1/build.sh" "${@:2}"
+  if src_tool "$1"; then
+    make -s -C "src/$1" OUT="$PWD/build/tools/$1"
+  else
+    bash "tools/$1/build.sh" "${@:2}"
+  fi
   mkdir -p build/bin
   for f in "build/tools/$1"/*; do
     if [ -f "$f" ] && [ -x "$f" ]; then ln -sf "../tools/$1/${f##*/}" build/bin/; fi
@@ -94,9 +101,12 @@ case "${1:-}" in
   serve) cd "$OUT" && exec python3 -m http.server 8000 ;;
   publish) exec bash release/publish.sh ;;
   tool)
-    [ -f "tools/${2:-}/build.sh" ] || usage
+    [ -f "tools/${2:-}/build.sh" ] || src_tool "${2:-}" || usage
     tool "${@:2}"; exit ;;
-  tools) for t in tools/*/build.sh; do t=${t%/build.sh}; tool "${t##*/}"; done; exit ;;
+  tools)
+    for t in tools/*/build.sh; do t=${t%/build.sh}; tool "${t##*/}"; done
+    for t in $SRC_TOOLS; do tool "$t"; done
+    exit ;;
   board-dtb | board-dtbs) exec bash tools/board/build-dtb.sh kernel "${@:2}" ;;
   uboot-dtb | uboot-dtbs) exec bash tools/board/build-dtb.sh uboot "${@:2}" ;;
   loader | loaders) exec bash tools/board/build-loader.sh "${@:2}" ;;

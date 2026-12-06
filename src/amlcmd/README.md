@@ -14,24 +14,15 @@ behind it, in one C file against libusb.
 
 ## Install
 
-On the host:
+It needs libusb 1.0, found by `pkg-config`, on macOS or Linux:
 
 ```sh
-./build.sh tool amlcmd       # needs libusb
+make                                      # build/amlcmd
+make install DESTDIR=<root> PREFIX=/usr   # amlcmd and its udev rule
 ```
 
-❓ Only macOS has run it so far.
-
-Linux needs write access to the device, as root or with a rule:
-
-```sh
-echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="1b8e", MODE="0660", TAG+="uaccess"' \
-  | sudo tee /etc/udev/rules.d/70-amlogic-usbburn.rules
-sudo udevadm control --reload
-```
-
-The procedure, entering the gadget, backup, restore, the mask ROM and recovering, is
-`docs/amlogic-burning-mode.md`; this page is the tool.
+On Linux the udev rule, `70-amlcmd.rules`, gives the user at the seat the box's USB device; without
+it, run `amlcmd` as root. ❓ Only macOS has run it so far.
 
 ## Verbs, and everything else
 

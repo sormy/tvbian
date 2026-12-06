@@ -645,3 +645,14 @@ that pyamlboot lacks the protocol.
   transfer shorter than one 512-byte packet times out on this gadget. It now fetches the whole
   sector the size sits at the start of; `probe` finds 30777344 sectors at dev 1, and `backup` reads
   the saved environment back before and after the recipe.
+
+## 2026-12-05 — `src/amlcmd` and a package
+
+- `amlcmd` moved from `tools/amlcmd` to `src/amlcmd`: a Makefile in place of `build.sh`, libusb by
+  `pkg-config`, and Homebrew's libusb found without the old `PKG_CONFIG_PATH`, as it is not
+  keg-only. `./build.sh tool amlcmd` builds it on the host as before, into `build/bin/amlcmd`.
+- `packages/tools/amlcmd` packages it, unheld: `/usr/bin/amlcmd` and `70-amlcmd.rules`, the udev
+  rule the README told a Linux user to write by hand. The plan reads
+  `package packages/tools/amlcmd 0.1-1 new`.
+- The 3518D, the package installed: `--help` prints the verbs, `udevadm verify` passes the rule, and
+  `status` with no box attached says "no box". It has not yet driven a box from Linux.

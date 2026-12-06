@@ -49,7 +49,8 @@ packages/{group}/{name}/
 - One patch serves every recipe on its upstream.
 - Groups are for people; the tool ignores them: `kernel` (the kernels), `modules` (out-of-tree
   drivers and every firmware), `boot`, `board`, `media` (userspace: players, FFmpeg, the libraries
-  and codecs under them), `display`, `desktop`, `base`, `misc`.
+  and codecs under them), `display`, `desktop`, `base`, `tools` (host tools: flashing and recovery),
+  `misc`.
 
 ### `src/{name}`
 
@@ -58,7 +59,6 @@ Builds and tests from a sparse checkout of its prefix alone: its own Make, Meson
 
 | Today            | Moves to         | Loses                                |
 | ---------------- | ---------------- | ------------------------------------ |
-| `tools/amlcmd`   | `src/amlcmd`     | `build.sh`, for a Makefile           |
 | `tools/dtcx`     | `src/dtcx`       |                                      |
 | `tools/validate` | `src/board-test` | its host half, to `tools/regression` |
 
@@ -232,10 +232,10 @@ Each checked by a payload diff against today's build; its scripts go with it.
    `debian/control.in` stamped too. Then `wpewebkit`: sid's source (`Suite`), our librice added to
    its `Build-Depends`, a cache of its own and none in CI (`Ccache`), its rules changed by a patch.
    Then `falkon`, on qtwpewebkit: its `debian/` changed by a patch too.
-4. Our extras and `src/`: `src/va-driver` ✅; `ffmpeg9` first, FFmpeg's release (`Mode: http`) on
-   `rkmpp`, its `Epoch` above the extra's `+tvb` versions; held once `ffmpeg`, Debian's shadowed
-   with the same patches, carries them. Then `deqp`, on VK-GL-CTS's tag, and `whitesur`, the last
-   extra; `extras/` and its steps removed.
+4. Our extras and `src/`: `src/va-driver`, `src/amlcmd` ✅; `ffmpeg9` first, FFmpeg's release
+   (`Mode: http`) on `rkmpp`, its `Epoch` above the extra's `+tvb` versions; held once `ffmpeg`,
+   Debian's shadowed with the same patches, carries them. Then `deqp`, on VK-GL-CTS's tag, and
+   `whitesur`, the last extra; `extras/` and its steps removed.
 
 5. Modules, then kernels: each module's recipe in `packages/modules/`, beside its chip's firmware.
 6. Release: snapshot, carry, no step down, rehearsal, publish.
