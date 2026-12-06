@@ -10,6 +10,9 @@ small unless marked (medium).
       the vendor's; the buffers' placement in DDR and their IOMMU mapping are what remain.
 - [ ] H.264 MBAFF decoded whole on next2: the VA suite's `h264-mbaff` comes out 29 of 30 pictures
       through `tvb-va-driver` on the M2 Plus, FFmpeg's and GStreamer's alike; MPP decodes all 30.
+- [ ] A decoder timeout during `stop_streaming` recovered without a kernel warning: on 7.3.7 the
+      watchdog finished a job whose buffer videobuf2 had already returned, a WARN in
+      `vb2_buffer_done` from `rkvdec_watchdog_func`, under the VA suite's sparse HEVC damage.
 - [ ] H.264 4:2:2 field pictures (PAFF) tested; no encoder at hand writes them.
 - [ ] The encoder's ARGB1555 and ARGB4444 sources, as MPP sets them. Each so set stops the SoC's
       buses, the MMC hosts with them, past the watchdog, so both are refused.
