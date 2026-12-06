@@ -799,3 +799,6 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
   now places each picture in MPP's own output order, a B picture between the two references it is
   shown between, and MPEG-4 marks its B pictures: every clean picture as software's, H.264 thin
   damage 2.1 s, MPEG-2 dense 2.4 s.
+- WebKit's empty HEVC 1080p60 run on `rk35xx-next2`, outside WebKit: a 10 s 1080p60 HEVC clip
+  through `vah265dec` into DMA-BUF caps, as WebKit takes it, 30 runs on the M2 Plus, each 600
+  pictures of 600 in 1.6 s. Not GStreamer's VA path alone.
