@@ -308,6 +308,53 @@ def resync_zeros(vop_type: int, forward: int, backward: int) -> int:
     return forward + RESYNC_ZEROS - 1
 
 
+MACROBLOCK_PIXELS = 16
+
+
+def mpeg4_vop_header(bits: Bits, vol: Fields, values: Values) -> tuple[int, int, int] | None:
+    """A coded VOP's header up to its f_codes, its values recorded: its type and its forward and
+    backward f_code; None for a VOP not coded."""
+    vop_type = bits.read(2)
+    while bits.read(1):
+        pass
+    resolution = vol["vop_time_increment_resolution"]
+    bits.read(2 + max(1, (resolution - 1).bit_length()))
+    if not bits.read(1):
+        return None
+    if vop_type == VOP_P:
+        bits.read(1)
+    values.setdefault("vop_coding_type", []).append(vop_type)
+    values.setdefault("intra_dc_vlc_thr", []).append(bits.read(3))
+    if vol["interlaced"]:
+        bits.read(2)
+    quant = bits.read(vol["quant_precision"])
+    forward = bits.read(3) if vop_type != VOP_I else 0
+    backward = bits.read(3) if vop_type == VOP_B else 0
+    if vop_type != VOP_I:
+        values.setdefault("vop_fcode_forward", []).append(forward)
+    values.setdefault("macroblock_number", []).append(0)
+    values.setdefault("quant_scale", []).append(quant)
+    return vop_type, forward, backward
+
+
+def mpeg4_video_packets(
+    payload: bytes, start: int, vol: Fields, zeros: int, values: Values
+) -> None:
+    """Each video packet after the VOP's first, found by its resync marker on a byte boundary:
+    its first macroblock and quantiser."""
+    stream = bit_string(payload)
+    width = -(-vol["video_object_layer_width"] // MACROBLOCK_PIXELS)
+    height = -(-vol["video_object_layer_height"] // MACROBLOCK_PIXELS)
+    number_bits = max(1, (width * height - 1).bit_length())
+    for byte in range(-(-start // 8), len(payload)):
+        one = stream.find("1", byte * 8)
+        if payload[byte] or one - byte * 8 != zeros:
+            continue
+        values["macroblock_number"].append(int(stream[one + 1 : one + 1 + number_bits], 2))
+        at = one + 1 + number_bits
+        values["quant_scale"].append(int(stream[at : at + vol["quant_precision"]], 2))
+
+
 def mpeg4_mapping(data: bytes) -> Values:
     """Each VOP's type, DC threshold and forward f_code; each video packet's first macroblock and
     quantiser, the VOP's own first."""
@@ -319,41 +366,10 @@ def mpeg4_mapping(data: bytes) -> Values:
         if code != MPEG4_VOP or not vol:
             continue
         bits = Bits(payload)
-        vop_type = bits.read(2)
-        while bits.read(1):
-            pass
-        resolution = vol["vop_time_increment_resolution"]
-        bits.read(2 + max(1, (resolution - 1).bit_length()))
-        if not bits.read(1):
+        coded = mpeg4_vop_header(bits, vol, values)
+        if coded is None or vol["resync_marker_disable"]:
             continue
-        if vop_type == VOP_P:
-            bits.read(1)
-        values.setdefault("vop_coding_type", []).append(vop_type)
-        values.setdefault("intra_dc_vlc_thr", []).append(bits.read(3))
-        if vol["interlaced"]:
-            bits.read(2)
-        quant = bits.read(vol["quant_precision"])
-        forward = bits.read(3) if vop_type != VOP_I else 0
-        backward = bits.read(3) if vop_type == VOP_B else 0
-        if vop_type != VOP_I:
-            values.setdefault("vop_fcode_forward", []).append(forward)
-        values.setdefault("macroblock_number", []).append(0)
-        values.setdefault("quant_scale", []).append(quant)
-        if vol["resync_marker_disable"]:
-            continue
-        stream = bit_string(payload)
-        macroblocks = -(-vol["video_object_layer_width"] // 16) * -(
-            -vol["video_object_layer_height"] // 16
-        )
-        number_bits = max(1, (macroblocks - 1).bit_length())
-        zeros = resync_zeros(vop_type, forward, backward)
-        for byte in range(-(-bits.at // 8), len(payload)):
-            one = stream.find("1", byte * 8)
-            if payload[byte] or one - byte * 8 != zeros:
-                continue
-            values["macroblock_number"].append(int(stream[one + 1 : one + 1 + number_bits], 2))
-            at = one + 1 + number_bits
-            values["quant_scale"].append(int(stream[at : at + vol["quant_precision"]], 2))
+        mpeg4_video_packets(payload, bits.at, vol, resync_zeros(*coded), values)
     return values
 
 

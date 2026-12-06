@@ -130,7 +130,7 @@ def x_server(display: str) -> Iterator[None]:
         server.terminate()
 
 
-def main() -> int:
+def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -143,47 +143,53 @@ def main() -> int:
     parser.add_argument("--device", default="/dev/dri/renderD128", help="box: the render node")
     parser.add_argument("--family", default="", help="box: the board family, for its refusals")
     args = parser.parse_args()
+    if args.mode != "clips" and not args.driver_dir:
+        parser.error("--driver-dir is needed")
+    return args
 
+
+def setup_of(args: argparse.Namespace, work: Path, on_box: bool) -> Setup:
+    return Setup(
+        args.driver_dir,
+        args.probe or args.driver_dir / "va_probe",
+        args.driver_name,
+        args.family if on_box else "",
+        args.device if on_box else HOST_DISPLAY,
+        args.clips,
+        work,
+        on_box=on_box,
+    )
+
+
+def run_box(args: argparse.Namespace, work: Path) -> int:
+    """The installed driver against the box's engine, on clips made on the host."""
+    driver = args.driver_dir / f"{args.driver_name}{DRIVER_SUFFIX}"
+    if not driver.exists():
+        print(f"no {driver}: the driver is not installed")
+        return NOTHING_TO_TEST
+    return 1 if emit(suite(setup_of(args, work, on_box=True))) else 0
+
+
+def run_host(args: argparse.Namespace, work: Path) -> int:
+    """The CPU test engine behind an Xvfb display: the unit suite, or the clients' suite."""
+    if not shutil.which("Xvfb"):
+        sys.exit("the host suite needs Xvfb: libva's DRM display needs a render node")
+    setup = setup_of(args, work, on_box=False)
+    with x_server(HOST_DISPLAY):
+        failures = emit(make_clips(args.clips))
+        if args.mode == "unit":
+            failures += emit(unit_suite(setup, args.driver_dir / "unit"))
+        else:
+            failures += emit(suite(setup))
+    return 1 if failures else 0
+
+
+def main() -> int:
+    args = parse_args()
     if args.mode == "clips":
         return emit(make_clips(args.out or args.clips))
-    if not args.driver_dir:
-        parser.error("--driver-dir is needed")
     with tempfile.TemporaryDirectory() as work:
-        if args.mode == "box":
-            driver = args.driver_dir / f"{args.driver_name}{DRIVER_SUFFIX}"
-            if not driver.exists():
-                print(f"no {driver}: the driver is not installed")
-                return NOTHING_TO_TEST
-            setup = Setup(
-                args.driver_dir,
-                args.probe or args.driver_dir / "va_probe",
-                args.driver_name,
-                args.family,
-                args.device,
-                args.clips,
-                Path(work),
-                on_box=True,
-            )
-            return 1 if emit(suite(setup)) else 0
-        if not shutil.which("Xvfb"):
-            sys.exit("the host suite needs Xvfb: libva's DRM display needs a render node")
-        setup = Setup(
-            args.driver_dir,
-            args.probe or args.driver_dir / "va_probe",
-            args.driver_name,
-            "",
-            HOST_DISPLAY,
-            args.clips,
-            Path(work),
-            on_box=False,
-        )
-        with x_server(HOST_DISPLAY):
-            failures = emit(make_clips(args.clips))
-            if args.mode == "unit":
-                failures += emit(unit_suite(setup, args.driver_dir / "unit"))
-            else:
-                failures += emit(suite(setup))
-        return 1 if failures else 0
+        return (run_box if args.mode == "box" else run_host)(args, Path(work))
 
 
 if __name__ == "__main__":

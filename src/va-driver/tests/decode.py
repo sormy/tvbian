@@ -205,24 +205,9 @@ def damage_verdict(setup: Setup, name: str, clip: Clip, offers: set[str]) -> str
     decodes = damaged_decodes(setup, path, name, download)
     if isinstance(decodes, str):
         return decodes
-    limit = clean_s + DAMAGE_STALL_S
-    slow = [d for d, (rc, took, *_) in decodes.items() if rc == TIMED_OUT or took > limit]
-    crashed = [d for d, (rc, *_) in decodes.items() if rc < 0 and rc != TIMED_OUT]
-    short = [
-        d
-        for d, (rc, _, _, out, software) in decodes.items()
-        if rc >= 0 and out < software and name not in SHORT_BY_FFMPEG
-    ]
+    problems = decode_problems(decodes, name, clean_s + DAMAGE_STALL_S)
     faults = [line for line in kernel_log()[kernel_before:] if KERNEL_FAULTS.search(line)]
     after, _, _ = hardware_frames(setup, path, clip)
-    problems = [f"over {limit:.1f} s on {', '.join(slow)}"] if slow else []
-    problems += [f"crashed on {', '.join(crashed)}"] if crashed else []
-    if short:
-        _, _, log, out, software = decodes[short[0]]
-        problems.append(
-            f"fewer pictures than software on {', '.join(short)}, {out} of {software}:"
-            f" {why_ended(log)}"
-        )
     problems += [f"kernel: {faults[0][:100]}"] if faults else []
     problems += [] if after == clean else ["the clean clip decodes otherwise after"]
     worst = max(took for _, took, *_ in decodes.values())
@@ -235,9 +220,33 @@ def damage_verdict(setup: Setup, name: str, clip: Clip, offers: set[str]) -> str
     )
 
 
+# a damaged decode: its exit status, seconds, log, pictures read back, and software's pictures
+DamagedDecode = tuple[int, float, str, int, int]
+
+
+def decode_problems(decodes: dict[str, DamagedDecode], name: str, limit: float) -> list[str]:
+    """Each way the damaged decodes failed: too slow, crashed, or short of software's pictures."""
+    slow = [d for d, (rc, took, *_) in decodes.items() if rc == TIMED_OUT or took > limit]
+    crashed = [d for d, (rc, *_) in decodes.items() if rc < 0 and rc != TIMED_OUT]
+    short = [
+        d
+        for d, (rc, _, _, out, software) in decodes.items()
+        if rc >= 0 and out < software and name not in SHORT_BY_FFMPEG
+    ]
+    problems = [f"over {limit:.1f} s on {', '.join(slow)}"] if slow else []
+    problems += [f"crashed on {', '.join(crashed)}"] if crashed else []
+    if short:
+        _, _, log, out, software = decodes[short[0]]
+        problems.append(
+            f"fewer pictures than software on {', '.join(short)}, {out} of {software}:"
+            f" {why_ended(log)}"
+        )
+    return problems
+
+
 def damaged_decodes(
     setup: Setup, path: Path, name: str, download: str
-) -> dict[str, tuple[int, float, str, int, int]] | str:
+) -> dict[str, DamagedDecode] | str:
     """Each damage's decode through VA, read back, by "damage repeat": its exit status, seconds, log
     and pictures, and the software decode's pictures; or why the clip could not be damaged."""
     decodes: dict[str, tuple[int, float, str, int, int]] = {}
@@ -281,25 +290,9 @@ def read_back(setup: Setup, path: Path, download: str) -> tuple[int, float, str,
     return rc, time.monotonic() - start, log, len(FRAME_MD5.findall(log))
 
 
-def recovery_case(setup: Setup, name: str, clip: Clip, offers: set[str]) -> Iterator[Line]:
-    """The clip's first packet damaged, decoded through VA: from its second key frame on, every
-    picture as software decodes the same damaged clip."""
-    path = setup.clips / f"{name}.{clip.container}"
-    key = f"damage.{name}"
-    if f"{clip.profile}/VLD" not in offers or name in REFUSED.get(setup.family, set()):
-        yield key, "unoffered"
-        return
-    if not path.exists():
-        yield key, "no clip"
-        return
-    damaged = setup.work / f"damaged-{name}.mkv"
-    rc, log = run(
-        ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(path), "-c", "copy"]
-        + ["-bsf:v", DAMAGE["header"].format(r=0), str(damaged)]
-    )
-    if rc != 0:
-        yield key, f"failed: could not damage it: {last_line(log)}"
-        return
+def recovered_pictures(setup: Setup, damaged: Path) -> tuple[list[str], list[str], str]:
+    """The damaged clip's pictures from its second key frame, through VA and in software, and VA's
+    log."""
     # by timestamp, so a picture the engine drops before the key frame shifts none after it; half a
     # picture early, as Matroska's millisecond timestamps put the key frame just before its time
     recovered = f"select=gte(t\\,({RECOVERY_GOP}-0.5)/{CLIP_RATE})"
@@ -317,15 +310,37 @@ def recovery_case(setup: Setup, name: str, clip: Clip, offers: set[str]) -> Iter
         + passthrough,
         setup.env(),
     )
+    return hardware, software, log
+
+
+def recovery_verdict(setup: Setup, name: str, clip: Clip, offers: set[str]) -> str:
+    """The clip's first packet damaged, decoded through VA: from its second key frame on, every
+    picture as software decodes the same damaged clip."""
+    path = setup.clips / f"{name}.{clip.container}"
+    if f"{clip.profile}/VLD" not in offers or name in REFUSED.get(setup.family, set()):
+        return "unoffered"
+    if not path.exists():
+        return "no clip"
+    damaged = setup.work / f"damaged-{name}.mkv"
+    rc, log = run(
+        ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(path), "-c", "copy"]
+        + ["-bsf:v", DAMAGE["header"].format(r=0), str(damaged)]
+    )
+    if rc != 0:
+        return f"failed: could not damage it: {last_line(log)}"
+    hardware, software, log = recovered_pictures(setup, damaged)
     damaged.unlink()
     expected = clip.frames - RECOVERY_GOP
     if len(software) != expected:
-        yield key, f"not run: software recovers {len(software)} of {expected} pictures"
-    elif hardware == software:
-        yield key, f"pass: {expected} pictures from the second key frame identical to software"
-    else:
-        same = sum(h == w for h, w in zip(hardware, software))
-        yield key, f"failed: {len(hardware)} of {expected} out, {same} identical: {last_line(log)}"
+        return f"not run: software recovers {len(software)} of {expected} pictures"
+    if hardware == software:
+        return f"pass: {expected} pictures from the second key frame identical to software"
+    same = sum(h == w for h, w in zip(hardware, software))
+    return f"failed: {len(hardware)} of {expected} out, {same} identical: {last_line(log)}"
+
+
+def recovery_case(setup: Setup, name: str, clip: Clip, offers: set[str]) -> Iterator[Line]:
+    yield f"damage.{name}", recovery_verdict(setup, name, clip, offers)
 
 
 def sample_format(clip: Clip) -> str:
