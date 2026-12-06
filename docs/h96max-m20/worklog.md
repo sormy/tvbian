@@ -2051,3 +2051,5 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   6.18.67 built with it, by `--kernel`: 3 of 3 each, no kernel line.
 - A kexec into 6.18.66 with the card and `card-utils` modules blacklisted in `modprobe.d` reset the
   box twice, no pstore record; without the file it boots.
+- The same kexec from three clean boots, the blacklist in place: 6.18.66 came up each time. The
+  blacklist is not the cause of the two resets; what is, is open.

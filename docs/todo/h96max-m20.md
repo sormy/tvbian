@@ -8,9 +8,8 @@ The board's open items.
       then time a band switch, which `0013` costs about 6 s.
 
 - [ ] **The `video` step without a reset**, on 6.18 and 7.3 alike; pstore holds the record.
-- [ ] **6.18 boots with the sound card's modules blacklisted**: a kexec into 6.18.66 with
-      `snd_soc_meson_gx_sound_card` and `snd_soc_meson_card_utils` in a `modprobe.d` blacklist reset
-      the box twice, no pstore record; without the file it boots.
+- [ ] **Every kexec into 6.18 comes up**: twice in a row, after the sound card's unload oops, a
+      kexec from 7.3.7 into 6.18.66 reset the box with no pstore record; three later tries booted.
 - [ ] **No damaged stream hangs the box**: with `meson-codecs/0043` the suite's damaged 10-bit HEVC
       still hung it once, about 2 h into a run, and not since in 175 tries; with `0045` on 7.3.7,
       `h264i422:sparse` once, not on its rerun.
