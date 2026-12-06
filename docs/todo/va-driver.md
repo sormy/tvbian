@@ -51,7 +51,7 @@ Highest first: a tier, then its items in order of reach.
       With the switch, YouTube 4K60 VP9 on the M2 Plus shows 56.8 of 60 pictures a second.
 - [ ] **GStreamer on `rk35xx`**: an MPP plugin package; AirPlay mirroring (`uxplay`) needs it.
 - [ ] **Every family at our `ffmpeg`'s native rate through VA-API**, decoding only, frames left on
-      the GPU: `rk35xx` HEVC Main 10 with MPP at 88%, left on the GPU as P010 too: the appendix.
+      the GPU: `rk35xx` HEVC Main 10 with MPP at 94%: the appendix.
 - [ ] **AV1 ranked `NONE` for the browser alone**: `tvb-va-driver` hides GStreamer's software AV1
       box-wide, so YouTube in WebKit picks VP9, and AV1 files play in no GStreamer player; the line
       moves to the browser's launcher once it is packaged.
@@ -154,5 +154,7 @@ Highest first: a tier, then its items in order of reach.
   run: 9 pictures unpacked from NV15 to P010 (`nv15_unpack`, 21% of the samples), each into the one
   surface FFmpeg derives at start, which keeps its memory after; and every picture's `mpp_get_frame`
   syncing MPP's cached buffer for the CPU (9%), which nothing then reads. An uncached group,
-  measured: 25.4 fps on the GPU and 3.0 read by the CPU, against the cached 50.7 and 16.0. Left: the
-  9 unpacks into the derived surface, and MPP's own decode beside `hevc_rkmpp`'s.
+  measured: 25.4 fps on the GPU and 3.0 read by the CPU, against the cached 50.7 and 16.0; kept.
+- A picture MPP decodes into its own buffer is held there, the memory of a surface no client has
+  seen dropped: the unpacks into the derived surface gone, 54.8 fps, 94%. Left: MPP's own decode
+  beside `hevc_rkmpp`'s.

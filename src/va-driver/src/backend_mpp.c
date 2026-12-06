@@ -637,6 +637,10 @@ static int take_frame(struct driver *drv, struct mpp_decoder *d, VASurfaceID wan
     s->damaged = damaged;
     if (s->out_order > d->latest_out)
         d->latest_out = s->out_order;
+    /* held where MPP put it: memory no client has seen is dropped, not written, and a reader
+     * converts the picture then */
+    if (!d->into_surfaces)
+        surface_drop_unseen_backing(s);
     int ret = surface_bind_picture(s, p);
     return ret < 0 ? ret : 1;
 }

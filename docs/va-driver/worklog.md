@@ -821,3 +821,8 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
   unpacked from NV15 into the one surface FFmpeg derives at start, and every picture's
   `mpp_get_frame` syncing MPP's cached buffer for the CPU, 9% of the samples. MPP's group uncached
   instead: 25.4 fps on the GPU, 3.0 read by the CPU, against the cached 50.7 and 16.0; kept cached.
+- A 10-bit picture, which MPP decodes into its own buffer, was copied into a surface that had memory
+  of its own: the one FFmpeg derives at start kept it, and each picture after landed there unpacked
+  from NV15. Held where MPP put it now, that memory dropped while no client has seen it; a reader
+  converts the picture then. The 3518D, 4K60 Main 10: 50.8 to 54.8 fps on the GPU, 15.9 to 16.8 read
+  by the CPU, the first 60 pictures' MD5 unchanged; the suite 111 pass, none failing or slower.
