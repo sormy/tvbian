@@ -402,13 +402,15 @@ static int wait_request(int request_fd)
     return ready > 0 ? 0 : ready ? -errno : -ETIMEDOUT;
 }
 
-static int dequeue(const struct request_ctx *rq, enum v4l2_buf_type type)
+/* a buffer the engine flagged is no failure: its picture is shown, marked damaged */
+static int dequeue(struct request_ctx *rq, enum v4l2_buf_type type)
 {
     struct v4l2_plane plane;
     struct v4l2_buffer buffer = buffer_of(rq, type, 0, &plane);
     if (ioctl(rq->video_fd, VIDIOC_DQBUF, &buffer) < 0)
         return -errno;
-    return buffer.flags & V4L2_BUF_FLAG_ERROR ? -EIO : 0;
+    rq->damaged |= (buffer.flags & V4L2_BUF_FLAG_ERROR) != 0;
+    return 0;
 }
 
 /* after a request that failed or never completed: both queues stopped, which cancels it, and
@@ -416,6 +418,7 @@ static int dequeue(const struct request_ctx *rq, enum v4l2_buf_type type)
 static void reset_queues(struct request_ctx *rq)
 {
     stream_both(rq, false);
+    rq->damaged = false;
     for (unsigned i = 0; i < REQUEST_SLOTS; i++) {
         ioctl(rq->slots[i].request_fd, MEDIA_REQUEST_IOC_REINIT);
         rq->slots[i].busy = false;
@@ -474,8 +477,11 @@ static void deliver(struct request_ctx *rq, const struct request_slot *slot)
 {
     const struct capture_buffer *c = &rq->captures[slot->capture];
     struct surface *s = surface_of(rq->drv, slot->surface);
+    bool damaged = rq->damaged;
+    rq->damaged = false;
     if (!s || c->surface != slot->surface || c->timestamp != slot->timestamp)
         return;
+    s->damaged = damaged;
     if (slot->picture < 0) {
         surface_mark_decoded(s);
         return;

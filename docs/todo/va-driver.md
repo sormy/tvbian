@@ -6,6 +6,8 @@ settings.
 
 ## Open
 
+- [ ] **GStreamer's VP9 on `rk35xx` next2 as fast as FFmpeg's**: on the M2 Plus, `vavp9dec` decodes
+      at 36.2 fps and 15.5 ms of CPU a frame, FFmpeg through the same driver at 81.6 fps and 4.7 ms.
 - [ ] **A test suite a person can maintain**: `tests/vaapi_test.py` is 1823 lines and 64 functions
       in one file: clips, each client's cases, the Cedrus mapping and the speed runs together. One
       module a concern, shared steps once, each case short enough to read whole.

@@ -59,6 +59,8 @@ struct request_ctx {
     /* the context the session is for, to set it up again */
     const struct context *ctx;
     struct request_slot slots[REQUEST_SLOTS];
+    /* the engine flagged an error in a request of the picture now being completed */
+    bool damaged;
     /* the slot the next request takes, and the oldest still in flight */
     unsigned next_slot;
     unsigned oldest_slot;

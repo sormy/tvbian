@@ -8,6 +8,8 @@ small unless marked (medium).
 - [ ] (medium) 4K HEVC as fast as the vendor's MPP: 8460 µs a frame against 8327 on the 3518, with
       jobs linked. Clocks, every non-address register, the decoder's QoS and the SRAM's choice are
       the vendor's; the buffers' placement in DDR and their IOMMU mapping are what remain.
+- [ ] H.264 MBAFF decoded whole on next2: the VA suite's `h264-mbaff` comes out 29 of 30 pictures
+      through `tvb-va-driver` on the M2 Plus, FFmpeg's and GStreamer's alike; MPP decodes all 30.
 - [ ] H.264 4:2:2 field pictures (PAFF) tested; no encoder at hand writes them.
 - [ ] The encoder's ARGB1555 and ARGB4444 sources, as MPP sets them. Each so set stops the SoC's
       buses, the MMC hosts with them, past the watchdog, so both are refused.
