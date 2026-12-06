@@ -42,6 +42,9 @@ MPP, beside any GPU Mesa drives. A rule the code does not meet yet is an open to
   behaviour.
 - **Offer what the engine shows; refuse what it cannot show.** A stream or picture the engine would
   get wrong fails at its context or its picture; it never comes out broken.
+- **A damaged picture is shown, marked, never lost**: one the engine decoded with errors is handed
+  out, its `vaSyncSurface` returning `VA_STATUS_ERROR_DECODING_ERROR`. Garbage is the last resort,
+  and better than a client that crashes, hangs, or freezes longer than a viewer accepts.
 - **Mainline interfaces first.** Stateless controls and stateful mem2mem as the kernel documents
   them. A control not yet upstream (MPEG-4, VC-1, Cedrus's AFBC) is detected at run time, and its
   header names the kernel patch it needs.
@@ -315,8 +318,8 @@ VA carries none of these whole.
     surface's.
   - 10-bit pictures go to buffers MPP allocates; a picture a surface holds keeps its buffer, and the
     decoder lives until the last such picture is released.
-  - A picture still held when a client syncs on it is drained by an end-of-stream packet, and MPP
-    reset.
+  - A picture still held when a client syncs on it is drained by an end-of-stream packet, up to
+    MPP's end-of-stream frame, and MPP reset.
   - A VP9 key frame of another size in one context, as GStreamer keeps it, gets a decoder anew, the
     pictures still in MPP taken first.
   - JPEG goes through MPP's task API: the coded picture in an MPP buffer, an output buffer handed
@@ -410,7 +413,8 @@ first.
 ## Clips
 
 Every clip the suite decodes is made by `make clips`, into `build/clips`, and a clip already there
-is kept. Each is one of two kinds, set in `tests/vaapi_test.py`'s `CLIPS` and `SPEED_CLIPS`:
+is kept. Each is one of two kinds, set in `tests/vaapi_test.py`'s `CLIPS`, `SPEED_CLIPS` and
+`RECOVERY_CLIPS`:
 
 - **Encoded here**: FFmpeg's `testsrc2` pattern through its encoders (`libx264`, `libx265`,
   `libvpx`, `mpeg2video`, `mpeg4`, `h263`, `mjpeg`), at the size, profile and tools a clip names.
@@ -446,6 +450,7 @@ Exit status 1 on any FAIL.
 | `encode.*`       | `*_vaapi`, decoded back: every frame, Y PSNR ≥ 30 dB, its size     |
 | `mpv.*`          | `--hwdec=vaapi-copy`; `--hwdec=vaapi` on a headless `labwc`        |
 | `gstreamer.*`    | Debian's `va` elements on every `decode.*` clip and encode         |
+| `damage.*`       | damaged clips: none slow or crashing; a recovery like software's   |
 | `probe.*`        | `tests/va_probe.c`: Kodi's, VLC's and Chromium's surface calls     |
 | `node.*`         | box: `/dev/dri/va` is the GPU's render node, and `renderD128`      |
 | `package.*`      | box: the heap open to `video`; the browsers' VA defaults           |
@@ -463,6 +468,11 @@ Exit status 1 on any FAIL.
   value before buffers, as `rkvdec` sets its pictures up from it.
 - **A VP9 key frame of another size in one context**, as GStreamer keeps it: the stateless session
   is closed and opened anew at it, as a new context's is.
+- **Damage**: one clip a codec, damaged five times each by FFmpeg's `noise` filter: its first packet
+  hit hard, bytes flipped thinly or thickly, a packet dropped. Each decodes through VA within 20 s,
+  the kernel logs no fault, and the clean clip then decodes as before. A clip with a key frame every
+  10 pictures, its first packet hit, decodes from its second key frame on identical to software's
+  decode of the same damage.
 - **Rebuilds** are replayed from each clip's captured VA buffers (`VAAPI_CAPTURE`) and compared by
   FFmpeg's `trace_headers`; MPEG-4, H.263 and VC-1, which it cannot trace, by `tests/headers.py`.
   The coded data is compared byte for byte.

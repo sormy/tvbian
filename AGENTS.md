@@ -374,7 +374,9 @@ the datasheet lists has a bug; the hardware is not limited. Our driver makes the
 until it does, it refuses it. The refusal is a todo, not a finding.
 
 **A driver refuses what it cannot show** rather than show garbage: an atomic check that fails is a
-player's cue to take another route; a picture that breaks is not.
+player's cue to take another route; a picture that breaks is not. **Garbage is the last resort, and
+better than a crash, a hang, or a picture frozen longer than a viewer accepts**: a picture the
+engine decoded with errors is handed out, marked damaged, for the client to judge.
 
 **A driver's limit is the hardware's, measured**: a size or rate cap is set only where the hardware
 fails past it, and its patch names the test that shows it, at the limit and one step past.

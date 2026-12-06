@@ -84,6 +84,8 @@ struct mpp_decoder {
     struct committed *released;
     /* MPP's pictures', as its last size change gave it: none taken before that */
     struct backing_layout layout;
+    /* MPP's end-of-stream frame came: nothing more will */
+    bool ended;
     unsigned refs;
 };
 
@@ -587,6 +589,7 @@ static int take_frame(struct driver *drv, struct mpp_decoder *d, VASurfaceID wan
     MppFrame frame = NULL;
     if (d->mpi->decode_get_frame(d->ctx, &frame) != MPP_OK || !frame)
         return 0;
+    d->ended |= mpp_frame_get_eos(frame);
     if (mpp_frame_get_info_change(frame)) {
         unsigned pitch = mpp_frame_get_hor_stride(frame);
         d->layout = (struct backing_layout){ .pitch = pitch,
@@ -610,7 +613,10 @@ static int take_frame(struct driver *drv, struct mpp_decoder *d, VASurfaceID wan
     VASurfaceID id = (VASurfaceID)mpp_frame_get_pts(frame);
     struct surface *s = surface_of(drv, id);
     MppFrameFormat format = mpp_frame_get_fmt(frame) & MPP_FRAME_FMT_MASK;
-    bool usable = s && !mpp_frame_get_errinfo(frame) && !mpp_frame_get_discard(frame) &&
+    /* a picture MPP decoded with errors is shown, marked damaged: its loss would end a client's
+     * stream */
+    bool damaged = mpp_frame_get_errinfo(frame) != 0;
+    bool usable = s && !mpp_frame_get_discard(frame) &&
                   (format == MPP_FMT_YUV420SP || format == MPP_FMT_YUV420SP_10BIT);
     struct engine_picture *p = usable ? picture_of(d, frame, format == MPP_FMT_YUV420SP_10BIT) : NULL;
     if (!p) {
@@ -618,6 +624,7 @@ static int take_frame(struct driver *drv, struct mpp_decoder *d, VASurfaceID wan
         return 1;
     }
     *got |= id == wanted;
+    s->damaged = damaged;
     int ret = surface_bind_picture(s, p);
     return ret < 0 ? ret : 1;
 }
@@ -776,7 +783,7 @@ static int mpp_sync(struct driver *drv, struct context *ctx, VASurfaceID id, boo
     MppPacket end = NULL;
     bool got = false;
     int ret = 0;
-    set_wait(d, last ? OUTPUT_TIMEOUT_MS : 0);
+    set_wait(d, 0);
     for (int taken = 0; !got && (ret = take_frame(drv, d, id, &got)) > 0; taken++)
         if (taken == MAX_TAKES)
             return -EIO;
@@ -787,7 +794,9 @@ static int mpp_sync(struct driver *drv, struct context *ctx, VASurfaceID id, boo
     mpp_packet_set_eos(end);
     ret = d->mpi->decode_put_packet(d->ctx, end) == MPP_OK ? 0 : -EIO;
     mpp_packet_deinit(&end);
-    for (int tries = 0; ret >= 0 && !got && tries < MAX_DRAIN_TRIES; tries++)
+    set_wait(d, OUTPUT_TIMEOUT_MS);
+    d->ended = false;
+    for (int tries = 0; ret >= 0 && !got && !d->ended && tries < MAX_DRAIN_TRIES; tries++)
         ret = take_frame(drv, d, id, &got);
     d->mpi->reset(d->ctx);
     if (ctx->config->codec->restart)

@@ -464,6 +464,7 @@ static VAStatus begin_picture(VADriverContextP ctx, VAContextID context_id, VASu
         surface_bind_picture(s, NULL);
         s->submitted = false;
         s->delivered = false;
+        s->damaged = false;
         s->hidden = false;
         pthread_mutex_unlock(&drv->lock);
     }

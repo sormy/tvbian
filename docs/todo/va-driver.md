@@ -6,6 +6,9 @@ settings.
 
 ## Open
 
+- [ ] **A stream MPP cannot parse costs no wait a packet**: on `rk35xx` each packet whose picture
+      has no layout yet waits 200 ms for one, 7.1 s for 30 header-damaged H.264 pictures, while a
+      stream that recovers needs that wait at its first good key frame.
 - [ ] **A desktop suite in the regression, off by default**: composited punch-hole video rendering,
       and Chromium playing 4K60 through `tvb-va-driver`.
 - [ ] **Survey, one box a family**: what Debian's GStreamer and FFmpeg 7.1 already decode; whether

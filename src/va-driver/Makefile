@@ -19,7 +19,6 @@ GENERATOR ?= $(PREFIX)/lib/systemd/user-environment-generators/60-tvb-va-driver
 PROFILEDIR ?= $(SYSCONFDIR)/profile.d
 CHROMIUMDIR ?= $(SYSCONFDIR)/chromium.d
 FIREFOXDIR ?= $(PREFIX)/lib/firefox-esr/defaults/pref
-CC ?= gcc
 CFLAGS ?= -O2
 CFLAGS += -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Werror
 PKG_CONFIG ?= pkg-config

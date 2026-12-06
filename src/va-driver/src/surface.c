@@ -458,9 +458,10 @@ static VAStatus sync_surface(VADriverContextP ctx, VASurfaceID id)
         bool engine = lost && s->context && drv->backend->sync;
         if (engine)
             lost = drv->backend->sync(drv, s->context, id, last) < 0 || !s->delivered;
+        bool damaged = s->damaged;
         pthread_mutex_unlock(&drv->lock);
         if (!lost || !engine || last)
-            return lost ? VA_STATUS_ERROR_DECODING_ERROR : VA_STATUS_SUCCESS;
+            return lost || damaged ? VA_STATUS_ERROR_DECODING_ERROR : VA_STATUS_SUCCESS;
         usleep(SYNC_POLL_MS * USEC_PER_MSEC);
     }
 }

@@ -40,7 +40,10 @@ Line = tuple[str, str]
 HERE = Path(__file__).resolve().parent
 HOST_DISPLAY = ":9"
 CASE_TIMEOUT = 120
+# run()'s exit status for a command that outlived its timeout
+TIMED_OUT = -1000
 FRAMES = 30
+CLIP_RATE = 30
 SIZE = "640x360"
 # not a multiple of any block size: the crop and the padding both get exercised
 ODD_SIZE = "642x362"
@@ -229,6 +232,40 @@ HELD: dict[str, set[str]] = {
     | {"mpeg4-asp", "mpeg4-matrix", "mpeg4-interlaced", "vc1-ap", "vc1-ap-slices"}
     | {"vc1-ap-interlaced"},
 }
+# one clip a codec and profile, each damaged DAMAGE_REPEATS ways by FFmpeg's noise filter, as
+# video.py's corrupt suite does: the first packet hit hard, bytes flipped thin or thick, one dropped
+DAMAGE_CLIPS = ["h264-high", "hevc-main", "hevc-main10", "vp9-p0", "vp9-p2", "vp8", "mpeg2"]
+DAMAGE_CLIPS += ["mpeg4-sp", "h263", "vc1-ap", "vc1-main", "jpeg"]
+DAMAGE = {
+    "header": r"noise=amount=if(eq(n\,0)\,{r}+20\,0)",
+    "sparse": "noise=amount={r}+5000",
+    "dense": "noise=amount={r}+50",
+    "lost": r"noise=drop=eq(n\,1+mod({r}\,2))",
+}
+DAMAGE_REPEATS = 5
+# a closed key frame every RECOVERY_GOP pictures: a start damaged recovers at the second
+RECOVERY_GOP = 10
+GOP = [str(RECOVERY_GOP)]
+RECOVERY_CLIPS: dict[str, Clip] = {
+    "h264-recover": Clip(
+        "H264High",
+        "mp4",
+        X264 + ["-bf", "2", "-g", *GOP, "-keyint_min", *GOP, "-sc_threshold", "0"],
+    ),
+    "hevc-recover": Clip(
+        "HEVCMain",
+        "mp4",
+        X265[:-1]
+        + [f"log-level=0:keyint={RECOVERY_GOP}:min-keyint={RECOVERY_GOP}:scenecut=0:open-gop=0"],
+    ),
+    "vp9-recover": Clip("VP9Profile0", "webm", VPX9 + ["-g", *GOP, "-keyint_min", *GOP]),
+}
+DAMAGE_TIMEOUT = 20
+# a status line's "timeout 0" or "timeout=0" is a flag reading none: Rockchip's vendor decoder
+# prints it as it resets after a bad picture, its recovery
+KERNEL_FAULTS = re.compile(
+    r"fault|timed out|time out|timeout(?![ =]0\b)|oops|BUG|WARNING|Call trace", re.I
+)
 # FFmpeg's word that the VA hwaccel refused a stream or a picture
 HWACCEL_REFUSED = re.compile(r"Failed to (end picture decode|create decode context)|hwaccel init")
 # 4K clips each client decodes as fast as it can: frames a second and CPU time a frame, to compare
@@ -305,7 +342,7 @@ def run(
             cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, timeout=timeout
         )
     except subprocess.TimeoutExpired:
-        return -1, "timed out"
+        return TIMED_OUT, "timed out"
     except FileNotFoundError:
         return -2, f"no {cmd[0]}"
     return done.returncode, done.stdout.decode(errors="replace")
@@ -321,7 +358,7 @@ def last_line(text: str) -> str:
 
 def make_clips(out: Path) -> Iterator[Line]:
     out.mkdir(parents=True, exist_ok=True)
-    for name, clip in {**CLIPS, **SPEED_CLIPS}.items():
+    for name, clip in {**CLIPS, **SPEED_CLIPS, **RECOVERY_CLIPS}.items():
         path = out / f"{name}.{clip.container}"
         if path.exists():
             continue
@@ -334,7 +371,7 @@ def make_clips(out: Path) -> Iterator[Line]:
         pix_fmt = "yuv420p10le" if clip.ten_bit else "yuvj420p" if name == "jpeg" else "yuv420p"
         rc, log = run(
             ["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi"]
-            + ["-i", f"testsrc2=size={clip.size}:rate=30", "-frames:v", str(clip.frames)]
+            + ["-i", f"testsrc2=size={clip.size}:rate={CLIP_RATE}", "-frames:v", str(clip.frames)]
             + ["-pix_fmt", pix_fmt]
             + clip.encoder
             + [str(path)]
@@ -350,7 +387,7 @@ def make_switch(clip: Clip, path: Path) -> str:
         part = path.with_suffix(f".{i}.{clip.container}")
         rc, log = run(
             ["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi"]
-            + ["-i", f"testsrc2=size={size}:rate=30", "-frames:v", str(clip.frames)]
+            + ["-i", f"testsrc2=size={size}:rate={CLIP_RATE}", "-frames:v", str(clip.frames)]
             + ["-pix_fmt", "yuv420p"]
             + clip.encoder
             + [str(part)]
@@ -538,22 +575,9 @@ def decode_case(setup: Setup, name: str, clip: Clip, offers: set[str]) -> Iterat
         yield from held_case(setup, key, path)
         return
     sample = sample_format(clip)
-    base = ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error"]
     software = software_frames(setup, path, sample)
     irqs = irq_count()
-    # a 10-bit config's surfaces are P010, or NV12 for a client that asks it
-    hardware: list[str] = []
-    log = download = ""
-    for surface_format in TEN_BIT_SURFACES if clip.ten_bit else ["nv12"]:
-        download = f"hwdownload,format={surface_format}"
-        hardware, log = framemd5(
-            base
-            + decode_args(setup)
-            + ["-i", str(path), "-vf", f"{download},format={sample}", "-noautoscale"],
-            setup.env(),
-        )
-        if hardware:
-            break
+    hardware, log, download = hardware_frames(setup, path, clip)
     engine_ran = not setup.on_box or irq_count() > irqs
     decoded = decode_args(setup) + ["-i", str(path)]
     yield key, judged(
@@ -563,6 +587,134 @@ def decode_case(setup: Setup, name: str, clip: Clip, offers: set[str]) -> Iterat
         log,
         lambda: psnr_y(setup, decoded, f"{download},", path, sample),
     )
+
+
+def hardware_frames(setup: Setup, path: Path, clip: Clip) -> tuple[list[str], str, str]:
+    """The pictures decoded through VA and downloaded, FFmpeg's log, and the download filter."""
+    sample = sample_format(clip)
+    hardware: list[str] = []
+    log = download = ""
+    # a 10-bit config's surfaces are P010, or NV12 for a client that asks it
+    for surface_format in TEN_BIT_SURFACES if clip.ten_bit else ["nv12"]:
+        download = f"hwdownload,format={surface_format}"
+        hardware, log = framemd5(
+            ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error"]
+            + decode_args(setup)
+            + ["-i", str(path), "-vf", f"{download},format={sample}", "-noautoscale"],
+            setup.env(),
+        )
+        if hardware:
+            break
+    return hardware, log, download
+
+
+def kernel_log() -> list[str]:
+    """The kernel's log lines, or none where it cannot be read."""
+    rc, out = run(["dmesg"])
+    return out.splitlines() if rc == 0 else []
+
+
+def damage_case(setup: Setup, name: str, clip: Clip, offers: set[str]) -> Iterator[Line]:
+    """The clip damaged every DAMAGE way, each decoded through VA: none takes past DAMAGE_TIMEOUT or
+    crashes, the kernel logs no fault, and the clean clip then decodes to the same pictures as before.
+    """
+    path = setup.clips / f"{name}.{clip.container}"
+    key = f"damage.{name}"
+    if f"{clip.profile}/VLD" not in offers or name in REFUSED.get(setup.family, set()):
+        yield key, "unoffered"
+        return
+    if not path.exists():
+        yield key, "no clip"
+        return
+    clean, log, _ = hardware_frames(setup, path, clip)
+    if not clean:
+        yield key, f"not run: the clean clip decodes no picture: {last_line(log)}"
+        return
+    kernel_before = len(kernel_log())
+    slow: list[str] = []
+    crashed: list[str] = []
+    decodes = 0
+    for damage, bsf in DAMAGE.items():
+        for r in range(DAMAGE_REPEATS):
+            damaged = setup.work / f"damaged-{name}-{damage}-{r}.mkv"
+            rc, log = run(
+                ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(path), "-c", "copy"]
+                + ["-bsf:v", bsf.format(r=r), str(damaged)]
+            )
+            if rc != 0:
+                yield key, f"failed: could not damage it {damage}: {last_line(log)}"
+                return
+            rc, _ = run(
+                ["ffmpeg", "-nostdin", "-v", "error"]
+                + decode_args(setup)
+                + ["-i", str(damaged), "-f", "null", "-"],
+                env=setup.env(),
+                timeout=DAMAGE_TIMEOUT,
+            )
+            damaged.unlink()
+            decodes += 1
+            if rc == TIMED_OUT:
+                slow.append(f"{damage} {r}")
+            elif rc < 0:
+                crashed.append(f"{damage} {r}")
+    faults = [line for line in kernel_log()[kernel_before:] if KERNEL_FAULTS.search(line)]
+    after, _, _ = hardware_frames(setup, path, clip)
+    problems = [f"over {DAMAGE_TIMEOUT} s on {', '.join(slow)}"] if slow else []
+    problems += [f"crashed on {', '.join(crashed)}"] if crashed else []
+    problems += [f"kernel: {faults[0][:100]}"] if faults else []
+    problems += [] if after == clean else ["the clean clip decodes otherwise after"]
+    yield key, (
+        f"failed: {', '.join(problems)}, of {decodes}"
+        if problems
+        else f"pass: {decodes} decodes, none slow or crashed, the kernel quiet, the clip unchanged"
+    )
+
+
+def recovery_case(setup: Setup, name: str, clip: Clip, offers: set[str]) -> Iterator[Line]:
+    """The clip's first packet damaged, decoded through VA: from its second key frame on, every
+    picture as software decodes the same damaged clip."""
+    path = setup.clips / f"{name}.{clip.container}"
+    key = f"damage.{name}"
+    if f"{clip.profile}/VLD" not in offers or name in REFUSED.get(setup.family, set()):
+        yield key, "unoffered"
+        return
+    if not path.exists():
+        yield key, "no clip"
+        return
+    damaged = setup.work / f"damaged-{name}.mkv"
+    rc, log = run(
+        ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(path), "-c", "copy"]
+        + ["-bsf:v", DAMAGE["header"].format(r=0), str(damaged)]
+    )
+    if rc != 0:
+        yield key, f"failed: could not damage it: {last_line(log)}"
+        return
+    # by timestamp, so a picture the engine drops before the key frame shifts none after it; half a
+    # picture early, as Matroska's millisecond timestamps put the key frame just before its time
+    recovered = f"select=gte(t\\,({RECOVERY_GOP}-0.5)/{CLIP_RATE})"
+    passthrough = ["-fps_mode", "passthrough"]
+    hardware, log = framemd5(
+        ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error"]
+        + decode_args(setup)
+        + ["-i", str(damaged), "-vf", f"hwdownload,format=nv12,format=yuv420p,{recovered}"]
+        + passthrough,
+        setup.env(),
+    )
+    software, _ = framemd5(
+        ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error", "-threads", "1", "-i", str(damaged)]
+        + ["-vf", f"format=yuv420p,{recovered}"]
+        + passthrough,
+        setup.env(),
+    )
+    damaged.unlink()
+    expected = clip.frames - RECOVERY_GOP
+    if len(software) != expected:
+        yield key, f"not run: software recovers {len(software)} of {expected} pictures"
+    elif hardware == software:
+        yield key, f"pass: {expected} pictures from the second key frame identical to software"
+    else:
+        same = sum(h == w for h, w in zip(hardware, software))
+        yield key, f"failed: {len(hardware)} of {expected} out, {same} identical: {last_line(log)}"
 
 
 def sample_format(clip: Clip) -> str:
@@ -689,7 +841,7 @@ def encode_case(setup: Setup, name: str, offers: set[str], rate: list[str]) -> I
         yield key, "unoffered"
         return
     out = setup.work / f"{name}{'-cbr' if rate else ''}.{extension}"
-    source = f"testsrc2=size={SIZE}:rate=30"
+    source = f"testsrc2=size={SIZE}:rate={CLIP_RATE}"
     rc, log = run(
         ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error", "-y"]
         + ["-init_hw_device", f"vaapi=va:{setup.device}", "-filter_hw_device", "va"]
@@ -934,7 +1086,7 @@ def gstreamer_encode_case(setup: Setup, name: str, offers: set[str]) -> Iterator
     if not gst_element(setup, element):
         yield key, f"no {element}: none listed for this driver"
         return
-    source = f"testsrc2=size={SIZE}:rate=30"
+    source = f"testsrc2=size={SIZE}:rate={CLIP_RATE}"
     raw, out = setup.work / "gst-source.yuv", setup.work / f"gst-{name}.mkv"
     run(
         ["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", source]
@@ -944,7 +1096,7 @@ def gstreamer_encode_case(setup: Setup, name: str, offers: set[str]) -> Iterator
     out.unlink(missing_ok=True)
     rc, log = run(
         ["gst-launch-1.0", "-q", "filesrc", f"location={raw}", "!", "rawvideoparse"]
-        + [f"width={width}", f"height={height}", "format=nv12", "framerate=30/1", "!"]
+        + [f"width={width}", f"height={height}", "format=nv12", f"framerate={CLIP_RATE}/1", "!"]
         + [element, "!", parser, "!", "matroskamux", "!", "filesink", f"location={out}"],
         env=setup.env(),
     )
@@ -1554,6 +1706,10 @@ def suite(setup: Setup) -> Iterator[Line]:
         return
     for name, clip in CLIPS.items():
         yield from decode_case(setup, name, clip, offers)
+    for name in DAMAGE_CLIPS:
+        yield from damage_case(setup, name, CLIPS[name], offers)
+    for name, clip in RECOVERY_CLIPS.items():
+        yield from recovery_case(setup, name, clip, offers)
     yield from vpp_case(setup, offers)
     for name in ENCODES:
         yield from encode_case(setup, name, offers, [])

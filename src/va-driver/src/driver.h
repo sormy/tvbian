@@ -173,6 +173,8 @@ struct surface {
     bool submitted;
     /* its picture came, held as is or copied into its own memory */
     bool delivered;
+    /* its picture came out of the engine with errors: shown, and reported at its sync */
+    bool damaged;
     bool hidden;
     /* the context its picture is due from, while that context lives */
     struct context *context;

@@ -612,3 +612,61 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
   `setfield=tff` marks the field order instead, on 7.1 and 9.0. The clip probes `tt`.
 - The M2 Plus, vendor 6.1.172, the new package installed, `tools/validate/va_driver.py`: 95 pass, 0
   FAIL; `va.mpv.vaapi` UNTESTED, no labwc there, as on 2026-12-04; no speed line slower.
+
+## 2026-12-05 — damaged streams
+
+- The suite gains `damage.*`: one clip a codec and profile, each damaged five times in each of four
+  ways by FFmpeg's `noise` filter (the first packet hit hard, bytes flipped thin or thick, a packet
+  dropped), decoded through VA with a 20 s limit; then the kernel log and the clean clip's decode
+  are checked.
+- The host, the CPU engine: every clip passes but `vp9-p2`, past 20 s on dense damage, repeat 3, on
+  both runs; its cause is not known yet.
+- The 3518D, vendor 6.1.172, `rkmpp`: `h264-high`, `hevc-main` and `hevc-main10` past 20 s on most
+  of their 20 decodes, `vp9-p0` and `vp9-p2` on 3 and 6 with an `mpp_rkvdec2` line in the kernel
+  log, `mpeg2` and `mpeg4-sp` on one each; VP8, H.263 and JPEG pass. The clean clip decodes
+  identically after every one. Without the limit, header-damaged H.264 ends in 25.3 s and HEVC in
+  23.1 s: not hung, about 0.8 s a picture, the backend's 200 ms waits for pictures MPP never
+  returns. FFmpeg's own `rkmpp` path, the same damage, 25 times each, on the 3518 and the M2 Plus:
+  no hang and no task timeout, as it stops at the first errors.
+- The host's hang is FFmpeg's: with frame threads, its VP9 decoder returns on a hwaccel error
+  without reporting the frame's progress, and a frame thread waiting on that frame waits for ever.
+  One thread or slice threads end at once. 7.1.6 and 9.0.2 have it, master has `goto fail`.
+- A failed picture reported at `vaSyncSurface`, `vaEndPicture` returning success, ended the hang
+  (0.05 s), and broke every client that downloads: FFmpeg's `hwdownload` fails, and FFmpeg stops the
+  decode there. A VP9 clip with a key frame every 10 pictures, its first packet damaged: 1 picture
+  of 21; the committed driver, its error at `vaEndPicture`, 21 of 21 identical to software, FFmpeg
+  dropping the damaged picture and recovering at the key frame. Reverted: the hang is FFmpeg's to
+  fix.
+- The MPP backend's 0.8 s a picture, traced: a stream whose header MPP cannot parse never gives a
+  layout, and each packet waited 200 ms for one; each surface's drain at the end waited 2 s, past
+  MPP's end-of-stream frame. A drain now ends at that frame. Waiting for a layout once a context,
+  tried first, took header-damaged H.264 on the 3518D to 1.3 s from 25.3, and broke recovery: a clip
+  with a key frame every 10 pictures, its first packet damaged, came out 77 of 80 pictures, 30
+  identical to software, against 80 identical with the committed driver, its first good picture sent
+  to MPP before the memory it lands in. Dropped: the never-recovering clip takes 7.1 s, every
+  recovering picture identical. The suite gains that case, `damage.*-recover`.
+- The 3518D's kernel line was `timeout 0 abort 0 force_dequeue 1`: the vendor `rkvdec2` link stopped
+  at a bad task and reset, its recovery, also seen through FFmpeg's `rkmpp`; the box logged no real
+  MPP timeout. The suite's fault pattern no longer takes a 0 flag for one.
+- With both, the once-only wait still in: the host's suite, all 12 `damage.*` pass. The 3518D,
+  `tools/validate/va_driver.py`: 105 pass, 0 FAIL, `va.mpv.vaapi` UNTESTED as before; every offered
+  damage case passes; no speed line slower. The M20, 6.18.66 with `meson-codecs` 0043–0045, before
+  the fixes: every offered damage case passes.
+- FFmpeg's VP9 hang, backported: master's `goto fail` on a hwaccel error, `bcce32320166`, as
+  `ffmpeg/0000-11` and `ffmpeg9/0000-01`. On the host, our FFmpeg 7.1.6 with it and the committed
+  driver: all 15 `damage.*` pass, `vp9-recover` included.
+- The 3518D on our FFmpeg, the committed driver's error handling: 106 pass, 2 FAIL, `hevc-recover`
+  and `vp9-recover`, no picture out. The committed driver fails them the same way. MPP decodes the
+  damaged first HEVC or VP9 picture and hands it out with `errinfo`; the backend dropped it,
+  `vaSyncSurface` failed, and FFmpeg's `hwdownload` ends the decode. H.264 passed only because MPP
+  skips its damaged picture, `discard`. Failing the picture at `vaEndPicture` when no layout came in
+  200 ms changed nothing: MPP had given one.
+- A picture MPP decoded with errors is now handed out, marked: its surface's `vaSyncSurface` returns
+  `VA_STATUS_ERROR_DECODING_ERROR`. Handed out unmarked, the three recovery clips ran to the end,
+  every picture from the second key frame identical to software, HEVC and VP9's damaged ones MPP's
+  concealment. FFmpeg's `hwcontext_vaapi` took any failed sync as fatal: `0073`, in both series,
+  maps a surface whose sync says `DECODING_ERROR`, flags the frame corrupt and warns. With both: the
+  same, 10 warnings each for HEVC and VP9, the damaged picture and the 9 that depend on it.
+- The 3518D, `tools/validate/va_driver.py`, our FFmpeg 7.1.6 and this driver: 108 pass, 0 FAIL,
+  `va.mpv.vaapi` UNTESTED as before; all 15 offered damage cases pass, the three recoveries
+  included; no speed line slower.
