@@ -46,10 +46,6 @@ What spans the family's boards.
       picture on `HEVC_DECPIC_DATA_DONE`; whether this microcode raises it on a stream is to be
       found. Through `tvb-va-driver`, reading one VP9 picture back drains, and the drain ends the
       stream with an internal decoding error.
-- [ ] **H.264 switching size mid-stream**: 640x360, 1280x720, 640x360 through `h264_v4l2m2m` on
-      7.3.5 loses pictures or hangs, run to run (84 of 90; a hang; 90 with 3 wrong; 14), with
-      "Buffer N done but it doesn't exist in m2m_ctx" and "Unexpected H264 ISR" in the log. VP9's
-      switch decodes bit-identical since `0040`, HEVC's always did.
 - [ ] **HEVC 4K wrong once, then never again**: `hevc_v4l2m2m` on `hevc-4k30.mp4` (Main, B-frames)
       gave 0 of 60 frames right with "Missing L0 reference POC 8, using POC 10/12", after a run of
       VA and native HEVC 4K decodes and speed tests; fresh, and after VP9 4K decodes, 60 of 60 with

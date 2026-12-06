@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sun, 6 Dec 2026 13:30:00 -0500
+Subject: [PATCH] media: meson: vdec: a capture stop drops the returns queued
+ for the firmware
+
+Buffers the client queues back while the decoder runs wait on a list
+for the firmware to take them. A resolution change stops the CAPTURE
+queue and frees its buffers, but the list kept them: once the new
+queue resumed, the firmware was handed indexes of the old one through
+freed buffers, lost or damaged pictures of the new size, and on H.264
+hung. Empty the list when the CAPTURE queue stops, as a full stop does.
+
+---
+ vdec/vdec.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/vdec/vdec.c b/vdec/vdec.c
+index 85a024e..2f01bd2 100644
+--- a/vdec/vdec.c
++++ b/vdec/vdec.c
+@@ -1039,6 +1039,10 @@ lock_hardware:
+ 		vdec_return_active_bufs(q);
+ 
+ 		amvdec_free_canvases(sess);
++		/* returns queued for the firmware name buffers this queue no longer holds */
++		mutex_lock(&sess->bufs_recycle_lock);
++		vdec_reset_bufs_recycle(sess);
++		mutex_unlock(&sess->bufs_recycle_lock);
+ 		sess->streamon_cap = 0;
+ 	}
+ 

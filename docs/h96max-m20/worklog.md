@@ -2001,3 +2001,18 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   U-Boot VP9 61–62 fps, HEVC 51–52; 7.3.7 by kexec 59–60 and 52; 6.18.66 by kexec 58–60 and 54–56.
   Kexec does not slow the decoder, as it does the GPU.
 - The todo's 7.3 VP9 4K at 15.6 fps against 6.18's 46 is gone; HEVC 4K on 7.3 is about 6% behind.
+
+## 2026-12-06 — H.264 switching size mid-stream: stale buffer returns
+
+- The VA suite's switch clip built alike, 640x360, 1280x720 and 640x360, 30 frames each with
+  B-frames, through `ffmpeg9`'s `h264_v4l2m2m`, frame checksums against software. 7.3.7 with
+  `0043`–`0046`: 3 to 6 runs of 10 hang; the rest give 85–87 of 90 right, every bad frame in the
+  1280x720 part, with `Buffer N done but it doesn't exist in m2m_ctx` and `Unexpected H264 ISR: 3`.
+- Command 3 is the microcode's stream switch: the vendor's `vh264.c` holds the buffer returns and
+  clears `AV_SCRATCH_7` and `8` before it acks. Done so here: no hang, but 82–87 of 90 still.
+- Buffers the client queues back wait on `bufs_recycle` for the firmware; a CAPTURE stop freed them
+  and left the list, so the new size's firmware got the old queue's indexes. `0047` empties the list
+  at a CAPTURE stop. Alone, without the switch handling: 7.3.7 30 runs of 30 at 90 of 90, no kernel
+  line; HEVC's and VP9's switch clips 5 of 5 each. The switch handling went: not needed.
+- 6.18.67 by `--kernel`, built with and without `0047`: without it 10 runs of 10 lose 1 to 6 frames,
+  all in the 1280x720 part; with it 10 of 10 at 90 of 90.

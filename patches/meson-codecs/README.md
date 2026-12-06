@@ -53,6 +53,7 @@ in-tree: `patches/linux-meson/` `0002` puts meson-sm1-codecs's decoder under
 | `0044` | H.264: a drain the decoder cannot finish ends with an empty LAST    |
 | `0045` | VDEC1: a pipeline still busy reset before power-off                 |
 | `0046` | a picture under the smallest CAPTURE format fits it                 |
+| `0047` | a CAPTURE stop drops the buffer returns queued for the firmware     |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |
