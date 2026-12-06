@@ -1,0 +1,343 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sat, 5 Dec 2026 07:30:00 -0500
+Subject: [PATCH] media: meson: vdec: the DMC port closed before a decoder powers off
+
+A session closed while its decoder is stuck, its DRAM requests in
+flight, powered the decoder off under them: the bus locked, the box hung
+silently until its watchdog reset it. Damaged H.264 left such a session
+on the GXLX2 when FFmpeg was killed.
+
+As the vendor does (dec_dmc_port_ctrl()), close the decoder's DMC port
+and wait for it to go idle before a VDEC1 or HEVC power-off, and open it
+again at power-on. The DMC and the port bits per SoC are platform data,
+MPEG-1/2's reset among their users. The GXLX2's DMC is GX's, 16 ports:
+the vendor's bit 21 for it, which MPEG-1/2 used too, does not exist
+there, and its status never read idle.
+---
+diff --git a/vdec/codec_mpeg12_multi.c b/vdec/codec_mpeg12_multi.c
+index 2404a67c8..5dc6b91e3 100644
+--- a/vdec/codec_mpeg12_multi.c
++++ b/vdec/codec_mpeg12_multi.c
+@@ -49,11 +49,6 @@
+ #define MB_INFO			0x30b0
+ #define REC_CANVAS_ADDR		0x26c8
+ #define ANC2_CANVAS_ADDR	0x2648
+-#define DMC_REQ_CTRL		0x00
+-#define DMC_CHAN_STS		0xc8
+-#define DMC_DOS_VDEC		BIT(21)
+-#define DMC_BASE_GX		0xc8838000
+-#define DMC_BASE_G12A		0xff638000
+ 
+ #define BUFFEROUT_PIC_DONE	1
+ #define BUFFEROUT_DATA_EMPTY	2
+@@ -77,7 +72,6 @@ struct codec_mpeg12m {
+ 	struct amvdec_session *sess;
+ 	struct mutex lock;		/* refs, picture state, restart */
+ 	struct work_struct restart_work;
+-	void __iomem *dmc;
+ 
+ 	void *ws_vaddr, *cc_vaddr, *swap_vaddr;
+ 	dma_addr_t ws_paddr, cc_paddr, swap_paddr;
+@@ -259,20 +253,12 @@ static void mpeg12m_swap_save(struct codec_mpeg12m *m)
+ static void mpeg12m_reset_core(struct codec_mpeg12m *m)
+ {
+ 	struct amvdec_core *core = m->sess->core;
+-	u32 v;
+ 
+-	if (m->dmc) {
+-		writel(readl(m->dmc + DMC_REQ_CTRL) & ~DMC_DOS_VDEC,
+-		       m->dmc + DMC_REQ_CTRL);
+-		readl_poll_timeout(m->dmc + DMC_CHAN_STS, v, v & DMC_DOS_VDEC,
+-				   1, 1000);
+-	}
++	amvdec_dmc_close(core, core->platform->dmc_vdec_1);
+ 	amvdec_write_dos(core, DOS_SW_RESET0,
+ 			 BIT(3) | BIT(4) | BIT(5) | BIT(7) | BIT(8) | BIT(9));
+ 	amvdec_write_dos(core, DOS_SW_RESET0, 0);
+-	if (m->dmc)
+-		writel(readl(m->dmc + DMC_REQ_CTRL) | DMC_DOS_VDEC,
+-		       m->dmc + DMC_REQ_CTRL);
++	amvdec_dmc_open(core, core->platform->dmc_vdec_1);
+ }
+ 
+ #define PARSER_VIDEO_WP		0x88
+@@ -455,9 +441,6 @@ static int codec_mpeg12m_start(struct amvdec_session *sess)
+ 		ret = -ENOMEM;
+ 		goto free;
+ 	}
+-	m->dmc = ioremap(core->platform->revision == VDEC_REVISION_GXLX2 ?
+-			 DMC_BASE_GX : DMC_BASE_G12A, 0x400);
+-
+ 	/* until every CAPTURE buffer is queued, next_run() maps the canvases */
+ 	if (mpeg12m_capture_complete(sess)) {
+ 		ret = amvdec_set_canvases(sess, (u32[]){ ANC0_CANVAS_ADDR, 0 },
+@@ -478,8 +461,6 @@ static int codec_mpeg12m_start(struct amvdec_session *sess)
+ 	return 0;
+ 
+ free:
+-	if (m->dmc)
+-		iounmap(m->dmc);
+ 	if (m->swap_vaddr)
+ 		dma_free_coherent(core->dev, SWAP_SIZE, m->swap_vaddr, m->swap_paddr);
+ 	if (m->cc_vaddr)
+@@ -499,8 +480,6 @@ static int codec_mpeg12m_stop(struct amvdec_session *sess)
+ 		return 0;
+ 	cancel_work_sync(&m->restart_work);
+ 	cancel_delayed_work_sync(&m->retry_work);
+-	if (m->dmc)
+-		iounmap(m->dmc);
+ 	dma_free_coherent(core->dev, SWAP_SIZE, m->swap_vaddr, m->swap_paddr);
+ 	dma_free_coherent(core->dev, CCBUF_SIZE, m->cc_vaddr, m->cc_paddr);
+ 	dma_free_coherent(core->dev, WORKSPACE_SIZE, m->ws_vaddr, m->ws_paddr);
+diff --git a/vdec/vdec.c b/vdec/vdec.c
+index 5f4441699..2964c7098 100644
+--- a/vdec/vdec.c
++++ b/vdec/vdec.c
+@@ -34,6 +34,8 @@ struct dummy_buf {
+ 
+ /* 16 MiB for parsed bitstream swap exchange */
+ #define SIZE_VIFIFO SZ_16M
++/* the DMC's request control through its channel status */
++#define DMC_SIZE 0x100
+ #define VDEC_INACTIVE_TIMEOUT_MS 1000
+ /* what the decoder takes from CMA when it starts, beside CAPTURE: HEVC at 4K, 25 MiB */
+ #define VDEC_START_CMA SZ_32M
+@@ -1825,6 +1827,7 @@ static int vdec_probe(struct platform_device *pdev)
+ 	mutex_init(&core->hw_lock);
+ 	mutex_init(&core->parser_lock);
+ 	spin_lock_init(&core->irq_lock);
++	spin_lock_init(&core->dmc_lock);
+ 	platform_set_drvdata(pdev, core);
+ 
+ 	core->dos_base = devm_platform_ioremap_resource_byname(pdev, "dos");
+@@ -1850,6 +1853,11 @@ static int vdec_probe(struct platform_device *pdev)
+ 	of_id = of_match_node(vdec_dt_match, dev->of_node);
+ 	core->platform = of_id->data;
+ 
++	/* shared with the canvas block: mapped, not claimed */
++	core->dmc_base = devm_ioremap(dev, core->platform->dmc_base, DMC_SIZE);
++	if (!core->dmc_base)
++		return -ENOMEM;
++
+ 	if (vdec_has_hevcf_clk(core->platform->revision)) {
+ 		core->vdec_hevcf_clk = devm_clk_get(dev, "vdec_hevcf");
+ 		if (IS_ERR(core->vdec_hevcf_clk))
+diff --git a/vdec/vdec.h b/vdec/vdec.h
+index ed7eb287b..fa66d1bf0 100644
+--- a/vdec/vdec.h
++++ b/vdec/vdec.h
+@@ -139,6 +139,8 @@ struct amvdec_core {
+ 	struct mutex lock;
+ 	struct mutex hw_lock; /* Serializes hardware ownership changes. */
+ 	spinlock_t irq_lock; /* Protects cur_sess for IRQ handlers. */
++	void __iomem *dmc_base;
++	spinlock_t dmc_lock; /* the DMC's request control, shared by both decoders */
+ 	int irqs[AMVDEC_NUM_IRQS];
+ };
+ 
+diff --git a/vdec/vdec_1.c b/vdec/vdec_1.c
+index 7e8e7bab6..1c03b8984 100644
+--- a/vdec/vdec_1.c
++++ b/vdec/vdec_1.c
+@@ -306,6 +306,8 @@ static void vdec_1_power_off(struct amvdec_session *sess)
+ {
+ 	struct amvdec_core *core = sess->core;
+ 
++	amvdec_dmc_close(core, core->platform->dmc_vdec_1);
++
+ 	amvdec_write_dos(core, DOS_SW_RESET0, BIT(12) | BIT(11));
+ 	amvdec_write_dos(core, DOS_SW_RESET0, 0);
+ 	amvdec_read_dos(core, DOS_SW_RESET0);
+@@ -457,6 +459,7 @@ static int vdec_1_start(struct amvdec_session *sess)
+ 	else
+ 		regmap_update_bits(core->regmap_ao, AO_RTI_GEN_PWR_ISO0,
+ 				   GEN_PWR_VDEC_1_ISO, 0);
++	amvdec_dmc_open(core, core->platform->dmc_vdec_1);
+ 
+ 	ret = vdec_1_resume(sess, true);
+ 	if (!ret)
+diff --git a/vdec/vdec_helpers.c b/vdec/vdec_helpers.c
+index aa9792084..f415f68aa 100644
+--- a/vdec/vdec_helpers.c
++++ b/vdec/vdec_helpers.c
+@@ -5,6 +5,7 @@
+  */
+ 
+ #include <linux/gcd.h>
++#include <linux/iopoll.h>
+ #include <media/v4l2-mem2mem.h>
+ #include <media/v4l2-event.h>
+ #include <media/videobuf2-dma-contig.h>
+@@ -15,6 +16,41 @@
+ #define NUM_CANVAS_NV12 2
+ #define NUM_CANVAS_YUV420 3
+ 
++#define DMC_REQ_CTRL	0x00
++#define DMC_CHAN_STS	0xc8
++#define DMC_IDLE_US	1000
++
++/*
++ * Vendor dec_dmc_port_ctrl(): a decoder powered off or reset with DRAM
++ * requests in flight locks the bus. Its port is closed first, then waited on.
++ */
++void amvdec_dmc_close(struct amvdec_core *core, u32 port)
++{
++	unsigned long flags;
++	u32 v;
++
++	spin_lock_irqsave(&core->dmc_lock, flags);
++	writel(readl(core->dmc_base + DMC_REQ_CTRL) & ~port,
++	       core->dmc_base + DMC_REQ_CTRL);
++	spin_unlock_irqrestore(&core->dmc_lock, flags);
++
++	if (readl_poll_timeout(core->dmc_base + DMC_CHAN_STS, v, v & port, 1,
++			       DMC_IDLE_US))
++		dev_warn(core->dev, "DMC port %#x did not go idle\n", port);
++}
++EXPORT_SYMBOL_GPL(amvdec_dmc_close);
++
++void amvdec_dmc_open(struct amvdec_core *core, u32 port)
++{
++	unsigned long flags;
++
++	spin_lock_irqsave(&core->dmc_lock, flags);
++	writel(readl(core->dmc_base + DMC_REQ_CTRL) | port,
++	       core->dmc_base + DMC_REQ_CTRL);
++	spin_unlock_irqrestore(&core->dmc_lock, flags);
++}
++EXPORT_SYMBOL_GPL(amvdec_dmc_open);
++
+ u32 amvdec_read_dos(struct amvdec_core *core, u32 reg)
+ {
+ 	return readl_relaxed(core->dos_base + reg);
+diff --git a/vdec/vdec_helpers.h b/vdec/vdec_helpers.h
+index c51dbec32..484acaab3 100644
+--- a/vdec/vdec_helpers.h
++++ b/vdec/vdec_helpers.h
+@@ -23,6 +23,8 @@ void amvdec_free_canvases(struct amvdec_session *sess);
+ void amvdec_restore_canvases(struct amvdec_session *sess);
+ 
+ /* Helpers to read/write to the various IPs (DOS, PARSER) */
++void amvdec_dmc_close(struct amvdec_core *core, u32 port);
++void amvdec_dmc_open(struct amvdec_core *core, u32 port);
+ u32 amvdec_read_dos(struct amvdec_core *core, u32 reg);
+ void amvdec_write_dos(struct amvdec_core *core, u32 reg, u32 val);
+ void amvdec_write_dos_bits(struct amvdec_core *core, u32 reg, u32 val);
+diff --git a/vdec/vdec_hevc.c b/vdec/vdec_hevc.c
+index ec3944632..590057b1c 100644
+--- a/vdec/vdec_hevc.c
++++ b/vdec/vdec_hevc.c
+@@ -217,6 +217,8 @@ static void vdec_hevc_power_off(struct amvdec_session *sess)
+ {
+ 	struct amvdec_core *core = sess->core;
+ 
++	amvdec_dmc_close(core, core->platform->dmc_hevc);
++
+ 	/* Enable VDEC_HEVC Isolation */
+ 	if (core->platform->revision == VDEC_REVISION_SM1)
+ 		regmap_update_bits(core->regmap_ao, AO_RTI_GEN_PWR_ISO0,
+@@ -336,6 +338,7 @@ static int __vdec_hevc_start(struct amvdec_session *sess)
+ 	else
+ 		regmap_update_bits(core->regmap_ao, AO_RTI_GEN_PWR_ISO0,
+ 				   0xc00, 0);
++	amvdec_dmc_open(core, core->platform->dmc_hevc);
+ 
+ 	ret = vdec_hevc_init(sess, true);
+ 	if (!ret)
+diff --git a/vdec/vdec_platform.c b/vdec/vdec_platform.c
+index d22fd8dfe..1ec7fa773 100644
+--- a/vdec/vdec_platform.c
++++ b/vdec/vdec_platform.c
+@@ -379,46 +379,76 @@ static const struct amvdec_format vdec_formats_sm1[] = {
+ 	},
+ };
+ 
++/* vendor dec_dmc_port_ctrl(): its DOS VDEC and HEVC ports, G12A's and later ones moved */
++#define DMC_BASE_GX		0xc8838000
++#define DMC_BASE_G12A		0xff638000
++#define DMC_VDEC_1_GX		BIT(13)
++#define DMC_VDEC_1_G12A		BIT(21)
++#define DMC_HEVC_GX		BIT(4)
++#define DMC_HEVC_G12A		(BIT(4) | BIT(8))
++
+ const struct vdec_platform vdec_platform_gxbb = {
+ 	.formats = vdec_formats_gxbb,
+ 	.num_formats = ARRAY_SIZE(vdec_formats_gxbb),
+ 	.revision = VDEC_REVISION_GXBB,
++	.dmc_base = DMC_BASE_GX,
++	.dmc_vdec_1 = DMC_VDEC_1_GX,
++	.dmc_hevc = DMC_HEVC_GX,
+ };
+ 
+ const struct vdec_platform vdec_platform_gxl = {
+ 	.formats = vdec_formats_gxl,
+ 	.num_formats = ARRAY_SIZE(vdec_formats_gxl),
+ 	.revision = VDEC_REVISION_GXL,
++	.dmc_base = DMC_BASE_GX,
++	.dmc_vdec_1 = DMC_VDEC_1_GX,
++	.dmc_hevc = DMC_HEVC_GX,
+ };
+ 
+ const struct vdec_platform vdec_platform_gxlx = {
+ 	.formats = vdec_formats_gxlx,
+ 	.num_formats = ARRAY_SIZE(vdec_formats_gxlx),
+ 	.revision = VDEC_REVISION_GXLX2,
++	/* G12A-class to the vendor, but its DMC is GX's: 16 ports, bit 21 absent */
++	.dmc_base = DMC_BASE_GX,
++	.dmc_vdec_1 = DMC_VDEC_1_GX,
++	.dmc_hevc = DMC_HEVC_GX,
+ };
+ 
+ const struct vdec_platform vdec_platform_gxm = {
+ 	.formats = vdec_formats_gxm,
+ 	.num_formats = ARRAY_SIZE(vdec_formats_gxm),
+ 	.revision = VDEC_REVISION_GXM,
++	.dmc_base = DMC_BASE_GX,
++	.dmc_vdec_1 = DMC_VDEC_1_GX,
++	.dmc_hevc = DMC_HEVC_GX,
+ };
+ 
+ const struct vdec_platform vdec_platform_g12a = {
+ 	.formats = vdec_formats_g12ab,
+ 	.num_formats = ARRAY_SIZE(vdec_formats_g12ab),
+ 	.revision = VDEC_REVISION_G12A,
++	.dmc_base = DMC_BASE_G12A,
++	.dmc_vdec_1 = DMC_VDEC_1_G12A,
++	.dmc_hevc = DMC_HEVC_G12A,
+ };
+ 
+ const struct vdec_platform vdec_platform_g12b = {
+ 	.formats = vdec_formats_g12ab,
+ 	.num_formats = ARRAY_SIZE(vdec_formats_g12ab),
+ 	.revision = VDEC_REVISION_G12B,
++	.dmc_base = DMC_BASE_G12A,
++	.dmc_vdec_1 = DMC_VDEC_1_G12A,
++	.dmc_hevc = DMC_HEVC_G12A,
+ };
+ 
+ const struct vdec_platform vdec_platform_sm1 = {
+ 	.formats = vdec_formats_sm1,
+ 	.num_formats = ARRAY_SIZE(vdec_formats_sm1),
+ 	.revision = VDEC_REVISION_SM1,
++	.dmc_base = DMC_BASE_G12A,
++	.dmc_vdec_1 = DMC_VDEC_1_G12A,
++	.dmc_hevc = DMC_HEVC_G12A,
+ };
+ 
+ MODULE_FIRMWARE("meson/vdec/g12a_h264.bin");
+diff --git a/vdec/vdec_platform.h b/vdec/vdec_platform.h
+index 84d357df9..211d3ddd0 100644
+--- a/vdec/vdec_platform.h
++++ b/vdec/vdec_platform.h
+@@ -26,6 +26,10 @@ struct vdec_platform {
+ 	const struct amvdec_format *formats;
+ 	const u32 num_formats;
+ 	enum vdec_revision revision;
++	/* the DMC carrying the decoder's DRAM requests, its VDEC1 and HEVC ports' bits */
++	phys_addr_t dmc_base;
++	u32 dmc_vdec_1;
++	u32 dmc_hevc;
+ };
+ 
+ extern const struct vdec_platform vdec_platform_gxbb;

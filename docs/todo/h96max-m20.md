@@ -7,6 +7,12 @@ The board's open items.
       radio, and with no `bgscan` nothing re-picks once joined. Next: the SSID alone plus `bgscan`,
       then time a band switch, which `0013` costs about 6 s.
 
+- [ ] **The `video` step without a reset**, on 6.18 and 7.3 alike; pstore holds the record.
+- [ ] **No damaged stream hangs the box**: with `meson-codecs/0043` the suite's damaged 10-bit HEVC
+      still hung it once, about 2 h into a run, and not since in 175 tries; with `0045` on 7.3.7,
+      `h264i422:sparse` once, not on its rerun.
+- [ ] **A clean HEVC decode is bit-exact after any damaged run on 6.18**: once, late in a full
+      `video.py --suite corrupt`, clean HEVC failed 4 of 5 and MPEG-4 once; not reproduced since.
 - [ ] **Every HD mode on 6.18**: entered by kexec, 6.18.66 refuses every mode from 720p50 up with
       `EINVAL` (`display.py`'s `rating`), 576p50 and 480p60 kept; 7.3.7 sustains each broadcast
       mode.

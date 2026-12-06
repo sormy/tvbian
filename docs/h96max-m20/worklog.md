@@ -1873,3 +1873,94 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - 6.18.66 by kexec, a synthetic 7.1 screen: 2 and 8 channels at every rate, 16 and 24 bits, in real
   time, lanes, channel count and layout set; 6 channels not offered (the I2S encoder takes 2 or 8),
   32-bit not offered, IEC958 subframes not offered.
+
+## 2026-12-05 — a stuck decoder powered off under its DRAM requests hung the box
+
+- `video.py --suite corrupt` on 7.3.7, damaged H.264 (`noise` on the first packet): the box went
+  silent, no netconsole line, no pstore record, and the watchdog reset it; the run's `video.py` on
+  the box came back full of zeros. The pattern, twice: a decode left stuck, FFmpeg's decoder thread
+  in `ppoll` on the device forever, then that session killed. Killing a stuck one hung the box at
+  once; killing running ones, 20 rounds, did not.
+- Vendor `media_modules-aml` closes the decoder's port at the DMC (`dec_dmc_port_ctrl()`) and waits
+  for it idle before a power-off. Our driver did not, except MPEG-1/2's core reset.
+- `meson-codecs/0043`: the DMC port closed and waited on before a VDEC1 or HEVC power-off, opened at
+  power-on, per SoC from platform data. Its first build used the vendor's bit 21, the vendor's
+  choice for a chip numbered past G12A: the next decode after a kill still hung, and
+  `DMC port 0x200000 did not go idle` followed every power-off. Read on the box: `REQ_CTRL`
+  `0000ffff`, `CHAN_STS` `000affff`, bit 21 absent: the GXLX2's DMC is GX's, VDEC1 bit 13, HEVC
+  bit 4. MPEG-1/2's gating used bit 21 too, a no-op.
+- With bits 13 and 4, `meson-vdec` loaded by hand on 7.3.7: 75 damaged decodes, six stuck and
+  killed, the box up throughout, no idle warning.
+- Left: the stuck decode itself, and FFmpeg's SIGABRT on damaged H.264 (9 of 25 in one case).
+- The corrupt suite with `0043` loaded: no hang through every H.264 case, its stuck decodes killed;
+  then one silent hang, the watchdog's reset, at `hevc10:dense`, about 2 h into the run. Not
+  reproduced since: 100 dense-damaged 10-bit HEVC decodes alone, with and without the driver's debug
+  prints, and 75 more after 12 stuck H.264 sessions killed; the HEVC stalls among them end in the
+  driver's own "made no LCU/input progress for 500 ms; aborting session".
+
+## 2026-12-05 — a damaged H.264 decode stuck at its drain
+
+- Seeds 1 and 7 of the header damage stuck every time: FFmpeg sent `V4L2_DEC_CMD_STOP` and waited in
+  `ppoll` until killed. A debug print at the stop: no source buffer left, 3 in the parser, no job
+  running, no source change pending. The GXL's single-instance `codec_h264` queues its end code and
+  waits for the decoder to reach it; the decoder stalled on the damage never did, and with no
+  `.drain` nothing returned a LAST buffer.
+- `meson-codecs/0044`: `codec_h264`'s drain is `amvdec_drain_empty_last`, as MPEG-4, MJPEG and
+  VC-1's: an empty LAST once the end code's wait is over, unless the decode already ended the
+  stream. Loaded by hand on 7.3.7: 50 decodes of the 25 damaged clips, none stuck; seed 24 still
+  aborts FFmpeg, the drain's EAGAIN `0072` answers.
+
+## 2026-12-05 — a stopped decoder powered off with its pipelines busy
+
+- `video.py --suite corrupt` on 7.3.7, FFmpeg 7.1.6 with `0072`, `meson-vdec` with `0043` and
+  `0044`: 81 cases, 76 pass, 4 refused (VP8: the clean clip does not decode either), no hang, abort,
+  timeout or oops.
+- The same on 6.18.66: at `h264i:dense` five stops in a row logged
+  `VDEC1 deblock pipeline did not become idle` and
+  `VDEC1 motion-compensation pipeline did not become idle`, then the box hung hard: the watchdog's
+  reset, no pstore record, the DMC port closed each time.
+- The vendor's `amvdec_pg_enable(false)` waits 100 ms for each pipeline and resets the one still
+  busy: `MDEC_PIC_DC_CTRL` bit 0 pulsed, `DBLK_CTRL` 3 then 0, `MC_CTRL1` 0x9 set and cleared. Ours
+  waited 10 ms and powered off. `0045` does as the vendor.
+- `0045` on 6.18.66, `meson-vdec` with `0043`, `0044` and `0045`: `video.py --suite corrupt`, 81
+  cases, 72 pass, 4 refused (VP8), no hang, abort, timeout or oops; 21 pipeline resets, each decode
+  after one sound. The `h264i:dense` case that hung the box passes.
+- Four cases failed on the clean clip before or after the damage, not on it: HEVC three times,
+  MPEG-4 once. Not reproduced since: on a fresh boot clean HEVC passed 11 of 11 with either module;
+  after the four HEVC damage cases 5 of 5; after the H.264 damage cases, 611 pipeline resets, 5
+  of 5.
+- A module swap does not reopen the DMC ports: 6.18.66's own module after ours failed every HEVC
+  firmware load, `Firmware load fail (DMA hang?)`, until a reboot. A comparison runs from a reboot.
+- `tvb-va-driver` on 6.18.66: with `0043`–`0045` after 611 pipeline resets, `mpeg4-packets` came out
+  at 22.7 dB and `vc1-ap` with no picture; with `0043` and `0044` alone both pass, as with 6.18's
+  own module. Not reproduced since with `0045`: `mpeg4-packets` through VA 68.6 dB, before and after
+  27 fresh pipeline resets, and `vc1-ap` 6 of 60 out as before; no reset on a clean decode.
+
+## 2026-12-06 — `0045` on 7.3.7; a damaged VP9 header stalls its drain
+
+- `video.py --suite corrupt` on 7.3.7, `meson-vdec` with `0043`–`0045`, FFmpeg 7.1.6 with `0072`: at
+  `h264i422:sparse`, about 15 min in, the box hung hard: no pstore record, the journal in RAM. That
+  case again alone, the kernel log streamed to the host: all four pass, 250 pipeline resets. The
+  rest of the suite: every case passes but VP8, refused as before, and `vp9:header`; 866 pipeline
+  resets, no box hang.
+- `vp9:header`, 25 damaged decodes a run: 1, 1 and 2 never end, killed at the suite's limit (exit
+  124), with `0045`; 2 and 3 with `0043` and `0044` alone, from a reboot. No kernel line. Not
+  `0045`'s: the VP9 decoder's drain, as H.264's before `0044`.
+
+## 2026-12-06 — a damaged VP9 header under 256 wide deadlocked the drain
+
+- `vp9:header`'s second damaged clip declares 224x1080. With FFmpeg's `timeout 20` its decode ran 50
+  min; SIGTERM did not end it, its threads in futex waits and one in `poll` on the decoder.
+- ftrace and the driver's debug lines: one interrupt, `Res. changed (224x1080)`, the source change
+  queued, then STOP and a second decoder command, START; `vdec_m2m_job_ready` refused the queued
+  input every time after.
+- `TRY_FMT` raises a CAPTURE format to at least 256x144: FFmpeg's queue was 256x1080. The source
+  change compared 224 with 256 and waited for the queue to be set up again; FFmpeg compared
+  `G_FMT`'s 224 with its own 224, saw no change, and sent START, which resumes only a fitting queue.
+- `0046`: both sizes raised to the smallest format before the comparison. Modules built against
+  7.3.7's headers from one tree, each from a reboot: without it, 4 of that clip's 12 decodes hung;
+  with it, 0 of 12. The suite's VP9 damage cases, twice: all pass, `vp9:header` included.
+- 6.18.67 by `--kernel`, built with and without `0046`, each from a reboot: 3 of 12 hung without it,
+  0 of 12 with it.
+- 7.3.7's decode suite, every codec, each module from a reboot: 77 of 79 verdicts alike; H.264 4K
+  flaky 3 of 3 without `0046`, 1 of 3 with it. No box reset in either run.

@@ -1,0 +1,89 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sat, 5 Dec 2026 16:00:00 -0500
+Subject: [PATCH] media: meson: vdec: vdec_1: a pipeline still busy is reset
+ before power-off
+
+Damaged H.264 left VDEC1's deblock and motion-compensation pipelines
+busy when a session stopped. The driver waited 10 ms, warned and
+powered the core off with them mid-transfer; after a few such stops the
+GXLX2 hung hard. The vendor's amvdec_pg_enable(false) waits 100 ms for
+each and resets the one still busy. Do the same.
+---
+ vdec/vdec_1.c | 49 ++++++++++++++++++++++++++-----------------------
+ 1 file changed, 26 insertions(+), 23 deletions(-)
+
+diff --git a/vdec/vdec_1.c b/vdec/vdec_1.c
+index 1c03b8984..1fe97dc1f 100644
+--- a/vdec/vdec_1.c
++++ b/vdec/vdec_1.c
+@@ -26,7 +26,7 @@
+ #define VDEC_1_QUIESCE_RETRIES	2000
+ #define VDEC_1_DMA_TIMEOUT_US	100000
+ #define VDEC_1_WRRSP_TIMEOUT_US	50000
+-#define VDEC_1_PIPELINE_TIMEOUT_US 10000
++#define VDEC_1_PIPELINE_TIMEOUT_US 100000
+ 
+ static void vdec_1_wait_dma_idle(struct amvdec_core *core)
+ {
+@@ -55,35 +55,38 @@ static void vdec_1_wait_dma_idle(struct amvdec_core *core)
+ 		dev_warn(dev, "VDEC1 LMEM write response did not become idle\n");
+ }
+ 
++static bool vdec_1_busy(struct amvdec_core *core, u32 status, u32 busy)
++{
++	u32 value;
++
++	return read_poll_timeout(amvdec_read_dos, value, !(value & busy), 10,
++				 VDEC_1_PIPELINE_TIMEOUT_US, false, core, status);
++}
++
++/* Vendor amvdec_pg_enable(false): a pipeline still busy is reset, never powered off mid-transfer */
+ static void vdec_1_wait_pipeline_idle(struct amvdec_core *core)
+ {
+ 	struct device *dev = core->dev_dec;
+-	u32 value;
+-	int ret;
+ 
+-	/* Match the bounded pipeline waits in vendor amvdec_pg_enable(false). */
+-	ret = read_poll_timeout(amvdec_read_dos, value, !value, 10,
+-				VDEC_1_PIPELINE_TIMEOUT_US, false, core,
+-				MDEC_PIC_DC_STATUS);
+-	if (ret)
+-		dev_warn(dev, "VDEC1 picture write pipeline did not become idle\n");
++	if (vdec_1_busy(core, MDEC_PIC_DC_STATUS, GENMASK(31, 0))) {
++		amvdec_write_dos_bits(core, MDEC_PIC_DC_CTRL, BIT(0));
++		amvdec_clear_dos_bits(core, MDEC_PIC_DC_CTRL, BIT(0));
++		dev_warn(dev, "VDEC1 picture write pipeline stuck, reset\n");
++	}
+ 
+-	ret = read_poll_timeout(amvdec_read_dos, value, !(value & BIT(0)), 10,
+-				VDEC_1_PIPELINE_TIMEOUT_US, false, core,
+-				DBLK_STATUS);
+-	if (ret)
+-		dev_warn(dev, "VDEC1 deblock pipeline did not become idle\n");
++	if (vdec_1_busy(core, DBLK_STATUS, BIT(0))) {
++		amvdec_write_dos(core, DBLK_CTRL, BIT(1) | BIT(0));
++		amvdec_write_dos(core, DBLK_CTRL, 0);
++		dev_warn(dev, "VDEC1 deblock pipeline stuck, reset\n");
++	}
+ 
+-	ret = read_poll_timeout(amvdec_read_dos, value, !(value & BIT(0)), 10,
+-				VDEC_1_PIPELINE_TIMEOUT_US, false, core,
+-				MC_STATUS0);
+-	if (ret)
+-		dev_warn(dev, "VDEC1 motion-compensation pipeline did not become idle\n");
++	if (vdec_1_busy(core, MC_STATUS0, BIT(0))) {
++		amvdec_write_dos_bits(core, MC_CTRL1, BIT(3) | BIT(0));
++		amvdec_clear_dos_bits(core, MC_CTRL1, BIT(3) | BIT(0));
++		dev_warn(dev, "VDEC1 motion-compensation pipeline stuck, reset\n");
++	}
+ 
+-	ret = read_poll_timeout(amvdec_read_dos, value, !(value & BIT(15)), 10,
+-				VDEC_1_PIPELINE_TIMEOUT_US, false, core,
+-				DCAC_DMA_CTRL);
+-	if (ret)
++	if (vdec_1_busy(core, DCAC_DMA_CTRL, BIT(15)))
+ 		dev_warn(dev, "VDEC1 DCAC DMA did not become idle\n");
+ }
+ 

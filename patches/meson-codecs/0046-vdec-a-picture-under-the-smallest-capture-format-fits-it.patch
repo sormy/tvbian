@@ -1,0 +1,67 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sun, 6 Dec 2026 03:30:00 -0500
+Subject: [PATCH] media: meson: vdec: a picture under the smallest capture
+ format fits it
+
+TRY_FMT raises a CAPTURE format to at least 256x144, so a stream whose
+header says 224x1080 has a 256x1080 queue. The source change compared
+the picture's own 224 with that 256, took the queue for unfit, and
+waited for the client to set it up again. The client, reading 224 from
+G_FMT as it had set it, saw no change and sent START, which resumes
+only a fitting queue: neither moved, and a drain never ended. Compare
+both sizes raised to the same smallest format.
+
+---
+ vdec/vdec.c         | 4 ++--
+ vdec/vdec_helpers.c | 6 +++++-
+ vdec/vdec_helpers.h | 4 ++++
+ 3 files changed, 11 insertions(+), 3 deletions(-)
+
+diff --git a/vdec/vdec.c b/vdec/vdec.c
+index 2964c70..85a024e 100644
+--- a/vdec/vdec.c
++++ b/vdec/vdec.c
+@@ -1133,8 +1133,8 @@ vdec_try_fmt_common(struct amvdec_session *sess, u32 size,
+ 		return NULL;
+ 	}
+ 
+-	pixmp->width  = clamp(pixmp->width,  (u32)256, fmt_out->max_width);
+-	pixmp->height = clamp(pixmp->height, (u32)144, fmt_out->max_height);
++	pixmp->width  = clamp(pixmp->width,  (u32)AMVDEC_MIN_WIDTH, fmt_out->max_width);
++	pixmp->height = clamp(pixmp->height, (u32)AMVDEC_MIN_HEIGHT, fmt_out->max_height);
+ 	output_size = get_output_size(fmt_out->codec_ops,
+ 				      pixmp->width, pixmp->height);
+ 
+diff --git a/vdec/vdec_helpers.c b/vdec/vdec_helpers.c
+index f415f68..37edb54 100644
+--- a/vdec/vdec_helpers.c
++++ b/vdec/vdec_helpers.c
+@@ -788,7 +788,11 @@ void amvdec_src_change(struct amvdec_session *sess, u32 width,
+ 
+ 	v4l2_ctrl_s_ctrl(sess->ctrl_min_buf_capture, dpb_size);
+ 
+-	capture_ready = sess->width == width && sess->height == height &&
++	/* a picture under the smallest format fits the CAPTURE queue set up for it */
++	capture_ready = max_t(u32, sess->width, AMVDEC_MIN_WIDTH) ==
++				max_t(u32, width, AMVDEC_MIN_WIDTH) &&
++			max_t(u32, sess->height, AMVDEC_MIN_HEIGHT) ==
++				max_t(u32, height, AMVDEC_MIN_HEIGHT) &&
+ 			(!sess->bitdepth || sess->bitdepth == bitdepth) &&
+ 			dpb_size <= sess->num_dst_bufs;
+ 	/* a compressed CAPTURE names its bit depth: the client must learn it */
+diff --git a/vdec/vdec_helpers.h b/vdec/vdec_helpers.h
+index 484acaa..2a09513 100644
+--- a/vdec/vdec_helpers.h
++++ b/vdec/vdec_helpers.h
+@@ -7,6 +7,10 @@
+ #ifndef __MESON_VDEC_HELPERS_H_
+ #define __MESON_VDEC_HELPERS_H_
+ 
++/* the smallest CAPTURE format set up, whatever the stream's picture */
++#define AMVDEC_MIN_WIDTH	256
++#define AMVDEC_MIN_HEIGHT	144
++
+ #include "vdec.h"
+ 
+ /**
