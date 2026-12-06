@@ -30,6 +30,7 @@ import contextlib
 import ctypes
 import glob
 import hashlib
+import mmap
 import os
 import random
 import re
@@ -1330,6 +1331,82 @@ def throughputs(iperf: str) -> Iterator[Line]:
             yield from loaded(tag, iperf, wifi)
         if driver in MODES:
             yield "wifi.restored", reload(driver, "", wifi)
+        yield from sdio_fault("wifi", iperf, wifi)
+
+
+@dataclass(frozen=True)
+class PhaseBit:
+    """The register bit that sets an SDIO host's data drive phase."""
+
+    offset: int
+    bit: int
+
+
+# hosts whose data drive phase is known: a flip under load makes the stop the card leaves
+# unanswered, which the host must recover from without a power cycle
+SDIO_DRIVE_PHASE = {"allwinner,sun50i-h616-mmc": PhaseBit(offset=0x140, bit=17)}
+SDIO_FAULT_HOLD_S = 1.0
+SDIO_FAULT_AT_S = 3.0
+STOP_UNANSWERED = "send stop command failed"
+
+
+def sdio_host(interface: str) -> tuple[int, PhaseBit] | None:
+    """The register base and drive phase bit of the SDIO host interface's card sits on, if known."""
+    node = Path(os.path.realpath(f"/sys/class/net/{interface}/device"))
+    for host in node.parents:
+        compatible = read(f"{host}/of_node/compatible").split()
+        known = [SDIO_DRIVE_PHASE[c] for c in compatible if c in SDIO_DRIVE_PHASE]
+        if known:
+            cells = int.from_bytes(Path(f"{host}/of_node/../#address-cells").read_bytes(), "big")
+            reg = Path(f"{host}/of_node/reg").read_bytes()
+            return int.from_bytes(reg[: cells * 4], "big"), known[0]
+    return None
+
+
+def register(mem: mmap.mmap, at: int) -> int:
+    return int.from_bytes(mem[at : at + 4], "little")
+
+
+def set_register(mem: mmap.mmap, at: int, value: int) -> None:
+    mem[at : at + 4] = value.to_bytes(4, "little")
+
+
+def flip_drive_phase(base: int, phase: PhaseBit, hold_s: float) -> bool:
+    """Flip the data drive phase for hold_s, then put it back; whether it reads back as it was."""
+    page = os.sysconf("SC_PAGE_SIZE")
+    fd = os.open("/dev/mem", os.O_RDWR | os.O_SYNC)
+    try:
+        with mmap.mmap(fd, page, offset=base - base % page) as mem:
+            at = base % page + phase.offset
+            before = register(mem, at)
+            set_register(mem, at, before ^ 1 << phase.bit)
+            time.sleep(hold_s)
+            set_register(mem, at, before)
+            return register(mem, at) == before
+    finally:
+        os.close(fd)
+
+
+def sdio_fault(tag: str, server: str, interface: str) -> Iterator[Line]:
+    """chip X8: the data drive phase knocked off under load; the bus back, carrying traffic."""
+    host = sdio_host(interface)
+    if not host:
+        yield f"{tag}.sdio-fault", "not run: no known drive phase for this host"
+        return
+    stops = sh("dmesg").count(STOP_UNANSWERED)
+    load = subprocess.Popen(
+        ["iperf3", "-c", server, "-t", str(PROFILE.iperf_s * 2), "--bind-dev", interface],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    time.sleep(SDIO_FAULT_AT_S)
+    restored = flip_drive_phase(*host, SDIO_FAULT_HOLD_S)
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        load.wait(timeout=PROFILE.iperf_s * 4)
+    load.kill()
+    unanswered = sh("dmesg").count(STOP_UNANSWERED) - stops
+    yield f"{tag}.sdio-fault", f"{unanswered} stops unanswered, phase restored {restored}"
+    yield from throughput(f"{tag}.sdio-fault.after", server, interface)
 
 
 def loaded(tag: str, iperf: str, interface: str) -> Iterator[Line]:

@@ -1101,3 +1101,40 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 - Wrong turn: the suite first counted an exit code past 128 as a crash, but FFmpeg runs without a
   shell and exits 254 or 255 on its own errors; a crash is a negative code. Its H.264 "crashes" are
   being rerun.
+
+## 2026-12-05 — SDR104 on 7.3 with the controller reset
+
+- Allwinner's driver keeps SDR104 by recovering, not by never failing: `ctl-spec-caps = <0x08>`
+  (`SUNXI_SC_EN_RETRY`) resets the controller after a data error and resends the request, stepping
+  the drive and sample phases (`sunxi_mmc_judge_retry_v4p1x`). Drive strength matches ours, 40 mA.
+- `0108`: a stop the card does not answer resets and reinitialises the controller and resyncs the
+  card clock. 7.3.7 with `0107` and `0108` by kexec `--kernel` and `--tree`, SDR104 at 150 MHz: 20
+  runs of 60 s alternating, box to host 114–132 Mbit/s, host to box 71–82, no SDIO error, so no
+  reset taken.
+- Against `plex`, wired, not this Mac, which moves about the house: every Wi-Fi rate above taken
+  against the Mac measured the Mac's place as much as the box. SDR104, `0107` and `0108`, 30 s
+  iperf3 runs, the kernels alternated by kexec: 6.18.66 box to host 189–201 Mbit/s, host to box
+  167–205; 7.3.7 on one boot 135–142 and 138, on the next 184–196 and 179–196.
+- Six more 7.3.7 boots by kexec, 20 s runs: box to host 186–204, host to box 175–212; the SDIO
+  interrupt on CPU 0 each time, the AIC8800 threads on varying CPUs, 1008 or 1344 MHz, HE-MCS 286.7
+  Mbit/s: 7.3 as fast as 6.18. The slow boot was not seen again. No MMC data error in any run, so
+  `0108` was not exercised.
+- SDR50, the installed kernels and tree, against `plex`, the kernels alternated: a boot whose link
+  holds HE-MCS 11, 286.7 Mbit/s each way, gives box to host 178–190, host to box 177–212, as SDR104
+  does: at this link rate the bus is not the limit. One boot of each kernel linked at HE-MCS 7–10,
+  signal −24 dBm, and gave 128–143 both ways; the next boot, either kernel, linked at full rate
+  again.
+
+## 2026-12-06 — `0108` shown needed: a bus error forced, without it and with it
+
+- The fault on demand: the Wi-Fi host's data drive phase (`DRV_DL` bit 17) flipped for 1 s under
+  box-to-`plex` iperf3, at SDR104 by `--tree`. `box.py`'s `wifi.sdio-fault` does it unattended.
+- 7.3.8 with `0107`, without `0108`, twice: `data error, sending stop command`,
+  `send stop command failed`, `aicwf_sdio_send_pkt fail-84`, and the bus dead until a power cycle, 2
+  min later. After the failed stop the host took no write: `DRV_DL` stayed flipped.
+- 7.3.8 with `0108`, 3 of 3: the same lines, about 2 s of failed retunes, then the bus back, 180–193
+  Mbit/s over the run, 201–207 after it. The reset keeps the phase registers.
+- 6.18.66 with LibreELEC's `sunxi-mmc` series, `0107` and `0108`, 3 of 3: 186–198 Mbit/s over the
+  run, 204–210 after. `box.py --suite throughput`:
+  `wifi.sdio-fault 2 stops unanswered, phase restored True`, then 201 up and 209 down.
+- 7.3.8 floated in meanwhile; both sides of the comparison were built from it.

@@ -1,0 +1,69 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sat, 5 Dec 2026 20:30:00 -0500
+Subject: [PATCH] mmc: sunxi: reset the controller when a stop goes unanswered
+
+A write the AIC8800 did not take at SDR104 raised a data error, and
+the CMD52 abort sent after it went unanswered too. The controller's
+state machine stayed busy and every later command on the bus failed,
+so the Wi-Fi was gone until a power cycle. Allwinner's driver resets
+the controller after such an error and restores its registers. Do the
+same when the stop fails: reinitialise the host and resync the card
+clock, so the next command finds it idle.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ drivers/mmc/host/sunxi-mmc.c | 12 ++++++++++--
+ 1 file changed, 10 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/mmc/host/sunxi-mmc.c b/drivers/mmc/host/sunxi-mmc.c
+index 9560d69..e9c28c5 100644
+--- a/drivers/mmc/host/sunxi-mmc.c
++++ b/drivers/mmc/host/sunxi-mmc.c
+@@ -504,7 +504,7 @@ static void sunxi_mmc_start_dma(struct sunxi_mmc_host *host,
+ 		   SDXC_IDMAC_FIX_BURST | SDXC_IDMAC_IDMA_ON);
+ }
+ 
+-static void sunxi_mmc_send_manual_stop(struct sunxi_mmc_host *host,
++static bool sunxi_mmc_send_manual_stop(struct sunxi_mmc_host *host,
+ 				       struct mmc_request *req)
+ {
+ 	u32 arg, cmd_val, ri;
+@@ -536,6 +536,7 @@ static void sunxi_mmc_send_manual_stop(struct sunxi_mmc_host *host,
+ 					    "send stop command failed\n");
+ 		if (req->stop)
+ 			req->stop->error = -ETIMEDOUT;
++		return false;
+ 	} else {
+ 		if (req->stop) {
+ 			req->stop->resp[0] = mmc_readl(host, REG_RESP0);
+@@ -544,6 +545,8 @@ static void sunxi_mmc_send_manual_stop(struct sunxi_mmc_host *host,
+ 	}
+ 
+ 	mmc_writel(host, REG_RINTR, 0xffff);
++
++	return true;
+ }
+ 
+ static void sunxi_mmc_dump_errinfo(struct sunxi_mmc_host *host)
+@@ -704,6 +707,8 @@ static irqreturn_t sunxi_mmc_irq(int irq, void *dev_id)
+ 	return ret;
+ }
+ 
++static int sunxi_mmc_oclk_onoff(struct sunxi_mmc_host *host, u32 oclk_en);
++
+ static irqreturn_t sunxi_mmc_handle_manual_stop(int irq, void *dev_id)
+ {
+ 	struct sunxi_mmc_host *host = dev_id;
+@@ -733,7 +738,10 @@ static irqreturn_t sunxi_mmc_handle_manual_stop(int irq, void *dev_id)
+ 	 * Additionally we have wait states within this function
+ 	 * so having it in a lock is a very bad idea.
+ 	 */
+-	sunxi_mmc_send_manual_stop(host, mrq);
++	/* a stop left unanswered keeps the controller's state machine busy: reset it, as the BSP does */
++	if (!sunxi_mmc_send_manual_stop(host, mrq) &&
++	    (sunxi_mmc_init_host(host) || sunxi_mmc_oclk_onoff(host, 1)))
++		dev_err(mmc_dev(host->mmc), "controller reset failed\n");
+ 
+ 	spin_lock_irqsave(&host->lock, iflags);
+ 	host->manual_stop_mrq = NULL;

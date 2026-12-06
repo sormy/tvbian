@@ -19,7 +19,6 @@ for its API, and rewrites of top-level ones it takes in their place (`0103`, `02
 | `0040`         | `hci_h4`: an AIC8800 without eFuse, the tree's address                              |
 | `0042`         | `sunxi_wdt`: timeouts past its 16 s                                                 |
 | `0043`         | `sunxi-mmc`: the vendor's output phase in DDR                                       |
-| `0044`         | `sunxi-mmc`: the sample delay from the tree                                         |
 | `0045`         | Cedrus: the H616 on the H6 variant                                                  |
 | `0046`         | upstream's H616 SRAM regions, several per device                                    |
 | `0047`         | `sun50i-iommu`: a master's port reset, exported                                     |
@@ -44,6 +43,8 @@ for its API, and rewrites of top-level ones it takes in their place (`0103`, `02
 | `0097`         | Cedrus: 10-bit H.265 scaled as P010                                                 |
 | `0098`         | TCON-TOP: the H616's TV1 gate at bit 21                                             |
 | `0099`         | VI scaler: edge-directed only to enlarge                                            |
+| `0107`         | `sunxi-mmc`: the H616's UHS modes, the sample phase tuned                           |
+| `0108`         | `sunxi-mmc`: a stop left unanswered resets the controller                           |
 | `0276`         | DE33: the CDC 3D LUT on the VI planes                                               |
 | `0277`         | TCON: FIFO underflows counted in debugfs                                            |
 | `0278`         | DE33: 10-bit RGB and YCbCr 4:2:2 out                                                |
@@ -115,6 +116,12 @@ does, and the watchdog core pings in between. Not yet submitted.
 a board's tuned sample delay as `allwinner,sample-delay`, where mainline samples at 0. On the Tanix
 TX1 V2.0's eMMC in DDR52 the two together end the data errors and the hang in recovery; whether
 `0044` alone does is untested. Not yet submitted: the binding needs a schema.
+
+`0107` and `0108` are ours, after Allwinner's driver. `0107` drives past 50 MHz at the BSP's phases
+in the 2x mode and tunes the sample phase over its three settings: SDR104 at 150 MHz. `0108` resets
+the controller when a stop goes unanswered, which leaves its state machine busy and the bus dead
+until a power cycle. On 6.18 both ride on LibreELEC's `sunxi-mmc` series, `0014` and `0019`–`0033`,
+with `next/0044` in place of `0044`, as on 7.3. Not yet submitted.
 
 `0045` is Jernej Škrabec's, as Armbian's `sunxi-6.18` carries it; upstream, v2 of "arm64: allwinner:
 h616: Support Video Engine" (2026-07). `0046` is the H616 SRAM series as 7.2 applied it, so a tree

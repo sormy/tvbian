@@ -19,11 +19,6 @@
       manual's 600 MHz `PLL_VE` range; the factory boot0 sets the MBUS as stock.
 - [ ] **VC-1 Main's B pictures on Cedrus** decode exact: SMPTE's SMM0005 gives them at 37 to 58 dB,
       I and P bit-exact, so `0815` refuses a Main sequence with B pictures. Its P pictures use 4MV.
-- [ ] **SD and SDIO at SDR104**, 150 MHz at 1.8 V, as stock runs the H313's Wi-Fi: writes fail
-      there, so the bus runs SDR50, which carries the Wi-Fi as fast. A board's own rail switching
-      stays on its page.
-- [ ] **`sunxi-mmc` recovers a bus whose stop command fails**: the SDIO card stays dead until a
-      power cycle.
 - [ ] **Cedrus ends a picture it stalls on in milliseconds, not the 2 s watchdog**: damaged HEVC,
       VP9, MPEG-2 and MPEG-4 slice data hang the engine, recovered by the reset, as stock does.
 - [ ] **G2D, the 2D blit, rotation and format engine**, through V4L2 mem2mem: no mainline driver.
@@ -77,18 +72,6 @@ H6's display engine is DE3), the TV encoder, the audio hub and its HDMI rewinds,
 and the H616 PHY.
 
 The A523, A527 and T527 (`sun55i`) match only the watchdog: a first bring-up.
-
-## Appendix: SDR104 on the H616
-
-- Tried, a `sunxi-mmc` patch: the 2x mode, the BSP's drive phases past 50 MHz, the sample phase
-  tuned over its three settings. Reads tune; writes have no tuning. On 6.18 it needs LibreELEC's
-  `sunxi-mmc` series (`0014`, `0019`–`0033`, `next/0043`, `next/0044`), which 7.3 already runs.
-- The H313 at SDR104 on 6.18.66: a 20 s box-to-host iperf3 passed once, then failed twice, the
-  second time on the first run after boot: `data error, sending stop command`,
-  `send stop command failed`, the AIC8800's `aicwf_sdio_send_pkt fail-110`, and the bus dead.
-- Stock runs SDR104 with data driven and sampled at 180° in the 2x mode (`sunxi-dly-208M`).
-- SDR50, 100 MHz, the same load: box to host 121–159 Mb/s, host to box 77–113 Mb/s, on both kernels,
-  no SDIO error; host to box varies 30% between runs minutes apart, on one kernel.
 
 ## Appendix: Cedrus stalling on damaged data
 

@@ -42,3 +42,5 @@ goes on in `research/`.
 - [ ] **X5** The firmware's origin is in its package's `README.md`
 - [ ] **X6** A firmware hang or a command timeout, forced, recovers on its own: no reload, no reboot
 - [ ] **X7** 👤 Bluetooth audio: headphones or a speaker pair and play, a stream lasting minutes
+- [ ] **X8** A bus error under load, forced on the radio's SDIO host, recovers on its own: traffic
+      flows after it, no reload, no reboot

@@ -1023,6 +1023,7 @@
 			no-mmc;
 			no-sd;
 			sd-uhs-sdr50;
+			sd-uhs-sdr104;
 			mmc-pwrseq = <&wifi_pwrseq>;
 			non-removable;
 			vmmc-supply = <&reg_dldo1>;

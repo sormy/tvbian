@@ -1,0 +1,147 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] mmc: sunxi: tune the H616's sample phase past 50 MHz
+
+The H616's SD and SDIO hosts select their drive and sample phases in
+registers, as the A523's do. Allwinner's BSP drives the command line at
+180 degrees and, from 50 MHz, the data lines too, and samples both at a
+phase each board's tree sets. Without tuning, a card the host could run
+at SDR104 runs untuned or not at all.
+
+Give the H616 those drive phases and tune its sample phase: in the 2x
+timing mode, where its delay chain is not connected, each of the three
+phases reads the card's tuning block back twenty times, and the middle
+one of those that do is kept for every clock past 50 MHz. The eMMC host
+is the A100's and keeps its own timings.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/drivers/mmc/host/sunxi-mmc.c b/drivers/mmc/host/sunxi-mmc.c
+index 7c5a9bf..9560d69 100644
+--- a/drivers/mmc/host/sunxi-mmc.c
++++ b/drivers/mmc/host/sunxi-mmc.c
+@@ -286,6 +286,9 @@ struct sunxi_mmc_cfg {
+ 	const struct sunxi_mmc_timing *timings;
+ 	bool can_tune;
+ 
++	/* tunes the sample phase in the 2x mode, where the delay chain is not connected */
++	bool can_tune_phase;
++
+ 	/* does the IP block support autocalibration? */
+ 	bool can_calibrate;
+ 
+@@ -340,6 +343,8 @@ struct sunxi_mmc_host {
+ 
+ 	u32		sample_delay;
+ 	bool		tuning;
++	/* the sample phase tuning chose past 50 MHz, or -1 */
++	int		sample_phase;
+ 
+ 	/* timings */
+ 	bool		use_new_timings;
+@@ -846,6 +851,16 @@ static int sunxi_mmc_clk_set_phase(struct sunxi_mmc_host *host,
+ 			     host->cfg->clk_delays[index].output);
+ }
+ 
++static void sunxi_mmc_set_sample_phase(struct sunxi_mmc_host *host, u32 phase)
++{
++	u32 rval = mmc_readl(host, REG_SD_NTSR);
++
++	rval &= ~(SDXC_STIMING_CMD_PH | SDXC_STIMING_DAT_PH);
++	rval |= FIELD_PREP(SDXC_STIMING_CMD_PH, phase) |
++		FIELD_PREP(SDXC_STIMING_DAT_PH, phase);
++	mmc_writel(host, REG_SD_NTSR, rval);
++}
++
+ static void sunxi_mmc_set_timing_phase(struct sunxi_mmc_host *host,
+ 				       struct mmc_ios *ios, u32 rate)
+ {
+@@ -865,6 +880,12 @@ static void sunxi_mmc_set_timing_phase(struct sunxi_mmc_host *host,
+ 		rval |= SDXC_DAT_DRV_PH_SEL;
+ 	mmc_writel(host, REG_DRV_DL, rval);
+ 
++	if (sunxi_mmc_clk_mode(ios, rate) == SDXC_CLK_HIGH_SPEED &&
++	    host->sample_phase >= 0) {
++		sunxi_mmc_set_sample_phase(host, host->sample_phase);
++		return;
++	}
++
+ 	rval = mmc_readl(host, REG_SD_NTSR);
+ 	rval &= ~(SDXC_STIMING_CMD_PH | SDXC_STIMING_DAT_PH);
+ 	rval |= FIELD_PREP(SDXC_STIMING_CMD_PH, timing->cmd_sample_phase);
+@@ -1368,6 +1389,38 @@ static int sunxi_mmc_execute_tuning(struct mmc_host *mmc, u32 opcode)
+ 	return 0;
+ }
+ 
++/* The 2x mode's sample phases, 90, 180 and 270 degrees; the fourth is reserved */
++#define SUNXI_MMC_SAMPLE_PHASES		3
++
++static int sunxi_mmc_execute_phase_tuning(struct mmc_host *mmc, u32 opcode)
++{
++	struct sunxi_mmc_host *host = mmc_priv(mmc);
++	u32 passed[SUNXI_MMC_SAMPLE_PHASES];
++	unsigned int phase, count = 0;
++
++	host->tuning = true;
++	for (phase = 0; phase < SUNXI_MMC_SAMPLE_PHASES; phase++) {
++		sunxi_mmc_set_sample_phase(host, phase);
++		if (sunxi_mmc_test_delay(mmc, opcode))
++			passed[count++] = phase;
++	}
++	host->tuning = false;
++
++	if (!count) {
++		host->sample_phase = -1;
++		dev_err(mmc_dev(mmc), "no sample phase reads back at %u Hz\n",
++			mmc->actual_clock);
++		return -EIO;
++	}
++
++	host->sample_phase = passed[count / 2];
++	sunxi_mmc_set_sample_phase(host, host->sample_phase);
++	dev_dbg(mmc_dev(mmc), "sampling at phase %d, %u of %u phases read back\n",
++		host->sample_phase, count, SUNXI_MMC_SAMPLE_PHASES);
++
++	return 0;
++}
++
+ static const struct mmc_host_ops sunxi_mmc_ops = {
+ 	.request	 = sunxi_mmc_request,
+ 	.set_ios	 = sunxi_mmc_set_ios,
+@@ -1450,12 +1503,25 @@ static const struct sunxi_mmc_cfg sun50i_a64_emmc_cfg = {
+ 	.needs_new_timings = true,
+ };
+ 
++/* to 50 MHz, the phases this host has always run at; past it, the BSP's */
++static const struct sunxi_mmc_timing sun50i_h616_timings[SDXC_CLK_MODES] = {
++	[SDXC_CLK_400K]		= { .cmd_drv_phase = 1 },
++	[SDXC_CLK_25M]		= { .cmd_drv_phase = 1 },
++	[SDXC_CLK_50M]		= { .cmd_drv_phase = 1 },
++	[SDXC_CLK_50M_DDR]	= { .cmd_drv_phase = 1, .dat_drv_phase = 1 },
++	[SDXC_CLK_50M_DDR_8BIT]	= { .cmd_drv_phase = 1, .dat_drv_phase = 1 },
++	[SDXC_CLK_HIGH_SPEED]	= { .cmd_drv_phase = 1, .dat_drv_phase = 1,
++				    .cmd_sample_phase = 1, .dat_sample_phase = 1 },
++};
++
+ static const struct sunxi_mmc_cfg sun50i_h616_cfg = {
+ 	.idma_des_size_bits = 16,
+ 	.idma_des_shift = 2,
+ 	.can_calibrate = true,
+ 	.mask_data0 = true,
+ 	.needs_new_timings = true,
++	.timings = sun50i_h616_timings,
++	.can_tune_phase = true,
+ };
+ 
+ static const struct sunxi_mmc_timing sun55i_a523_timings[SDXC_CLK_MODES] = {
+@@ -1703,8 +1769,11 @@ static int sunxi_mmc_probe(struct platform_device *pdev)
+ 	}
+ 
+ 	host->ops = sunxi_mmc_ops;
++	host->sample_phase = -1;
+ 	if (host->cfg->can_tune)
+ 		host->ops.execute_tuning = sunxi_mmc_execute_tuning;
++	else if (host->cfg->can_tune_phase)
++		host->ops.execute_tuning = sunxi_mmc_execute_phase_tuning;
+ 	mmc->ops		= &host->ops;
+ 	mmc->max_blk_count	= 8192;
+ 	mmc->max_blk_size	= 4096;

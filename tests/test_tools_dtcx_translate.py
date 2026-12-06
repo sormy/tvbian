@@ -1843,7 +1843,7 @@ prop pinctrl-names pinctrl
 # read with pinctrl-names
 prop pinctrl-{n} none
 # kept on a host the vendor runs at 1.8 V
-prop sd-uhs-sdr50 same-with sdio-used-1v8
+prop sd-uhs-sdr50 sd-uhs-sdr104 same-with sdio-used-1v8
 # no fixed 1.8 V rail for it
 prop sd-uhs-* none
 # read with sd-uhs-sdr50
@@ -1888,9 +1888,11 @@ class Bsp54Test(unittest.TestCase):
         return values(dict(walk(source.root))["/soc/mmc@4020000"])
 
     def test_a_property_kept_with_another_is_kept_only_beside_it(self) -> None:
-        both = "\t\t\tsd-uhs-sdr50;\n\t\t\tsdio-used-1v8;\n"
-        self.assertIn("sd-uhs-sdr50", self.host(both))
-        self.assertNotIn("sd-uhs-sdr50", self.host("\t\t\tsd-uhs-sdr50;\n"))
+        uhs = "\t\t\tsd-uhs-sdr50;\n\t\t\tsd-uhs-sdr104;\n"
+        self.assertLessEqual(
+            {"sd-uhs-sdr50", "sd-uhs-sdr104"}, set(self.host(uhs + "\t\t\tsdio-used-1v8;\n"))
+        )
+        self.assertFalse({"sd-uhs-sdr50", "sd-uhs-sdr104"} & set(self.host(uhs)))
 
     def test_a_legacy_group_alone_still_translates(self) -> None:
         legacy = self.group("sdc0-b-pins")
