@@ -228,6 +228,9 @@ below.
 - [ ] **What every box gets, in `tvb-base`**: `tvb-install`, `led-sleep`, `led-shutdown`, and
       `powerkey.conf` if it is generic, out of `boards/common/`, with `Replaces` and `Breaks`
       against each board package that ships them now.
+- [ ] **Ethernet first, in `tvb-base`**: with a cable in, everything to and from the box goes over
+      Ethernet, Wi-Fi idle, as on an Apple TV and most TV boxes; the cable out, Wi-Fi takes over in
+      seconds. Known so far: the appendix.
 - [ ] **A composite grabber**: a USB composite capture stick on a host, so composite's picture is
       checked unattended, not only its writeback and encoder registers.
 
@@ -263,3 +266,12 @@ below.
 | `docs/todo/aic8800.md`          | the AIC8800 Wi-Fi/BT: what is left          |
 | `docs/todo/website.md`          | tvbian.com: what the page still lacks       |
 | `docs/todo/repo-layout.md`      | folders, patches, tools and docs, regrouped |
+
+## Appendix: Ethernet first
+
+- NetworkManager's defaults already rank a wired route above Wi-Fi's (metric 100 against 600), the
+  default route and the local subnet's both.
+- Avahi publishes every interface's address, so a client resolving `<box>.local` may still reach the
+  box over Wi-Fi.
+- Apple TV and most Android TV boxes turn Wi-Fi off while Ethernet is up.
+- Not yet seen on a box with both connected: the 3518D, the M2 Plus and R69-1 run on Wi-Fi alone.
