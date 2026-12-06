@@ -85,10 +85,16 @@ def mpeg4_matrix(bits: Bits) -> list[int]:
     return values + [values[-1]] * (MATRIX_SIZE - len(values))
 
 
-def mpeg4_vol(payload: bytes) -> Fields:
-    """video_object_layer() up to the scalability flag, rectangular shape only."""
-    bits = Bits(payload)
-    f: Fields = {"random_accessible_vol": bits.read(1)}
+# aspect_ratio_info's escape to an explicit pixel aspect ratio
+MPEG4_EXTENDED_PAR = 15
+# vbv_parameters(): first_half_bit_rate through latter_half_vbv_occupancy, markers included
+MPEG4_VBV_PARAMETER_BITS = 79
+MPEG4_DEFAULT_QUANT_PRECISION = 5
+
+
+def mpeg4_vol_identity(bits: Bits, f: Fields) -> int:
+    """The layer's type, aspect ratio and control parameters; its verid, 1 unless named."""
+    f["random_accessible_vol"] = bits.read(1)
     f["video_object_type_indication"] = bits.read(8)
     f["is_object_layer_identifier"] = bits.read(1)
     version = 1
@@ -96,14 +102,19 @@ def mpeg4_vol(payload: bytes) -> Fields:
         version = f["video_object_layer_verid"] = bits.read(4)
         f["video_object_layer_priority"] = bits.read(3)
     f["aspect_ratio_info"] = bits.read(4)
-    if f["aspect_ratio_info"] == 15:
+    if f["aspect_ratio_info"] == MPEG4_EXTENDED_PAR:
         f["par_width"], f["par_height"] = bits.read(8), bits.read(8)
     f["vol_control_parameters"] = bits.read(1)
     if f["vol_control_parameters"]:
         f["chroma_format"], f["low_delay"] = bits.read(2), bits.read(1)
         f["vbv_parameters"] = bits.read(1)
         if f["vbv_parameters"]:
-            bits.read(79)
+            bits.read(MPEG4_VBV_PARAMETER_BITS)
+    return version
+
+
+def mpeg4_vol_timing_and_size(bits: Bits, f: Fields) -> None:
+    """Shape, time base and picture size, each field after a marker bit."""
     f["video_object_layer_shape"] = bits.read(2)
     bits.read(1)
     f["vop_time_increment_resolution"] = bits.read(16)
@@ -117,21 +128,26 @@ def mpeg4_vol(payload: bytes) -> Fields:
     bits.read(1)
     f["video_object_layer_height"] = bits.read(13)
     bits.read(1)
-    f["interlaced"], f["obmc_disable"] = bits.read(1), bits.read(1)
-    f["sprite_enable"] = bits.read(1 if version == 1 else 2)
+
+
+def mpeg4_vol_quantisation(bits: Bits, f: Fields) -> None:
+    """Sample depth and the quantiser matrices, in scan order, a default where none is loaded."""
     f["not_8_bit"] = bits.read(1)
-    f["quant_precision"] = 5
+    f["quant_precision"] = MPEG4_DEFAULT_QUANT_PRECISION
     if f["not_8_bit"]:
         f["quant_precision"], f["bits_per_pixel"] = bits.read(4), bits.read(4)
     f["quant_type"] = bits.read(1)
-    if f["quant_type"]:
-        # in scan order, a matrix not loaded as its default
-        for matrix in MPEG4_DEFAULT_MATRICES:
-            loaded = bits.read(1)
-            default = MPEG4_DEFAULT_MATRICES[matrix]
-            values = mpeg4_matrix(bits) if loaded else [default[z] for z in ZIGZAG]
-            for i, value in enumerate(values):
-                f[f"{matrix}_quant_mat[{i}]"] = value
+    if not f["quant_type"]:
+        return
+    for matrix, default in MPEG4_DEFAULT_MATRICES.items():
+        loaded = bits.read(1)
+        values = mpeg4_matrix(bits) if loaded else [default[z] for z in ZIGZAG]
+        for i, value in enumerate(values):
+            f[f"{matrix}_quant_mat[{i}]"] = value
+
+
+def mpeg4_vol_tools(bits: Bits, f: Fields, version: int) -> None:
+    """The coding tools after the matrices, up to the scalability flag."""
     f["quarter_sample"] = bits.read(1) if version != 1 else 0
     f["complexity_estimation_disable"] = bits.read(1)
     if not f["complexity_estimation_disable"]:
@@ -142,6 +158,18 @@ def mpeg4_vol(payload: bytes) -> Fields:
     if version != 1:
         f["newpred_enable"], f["reduced_resolution_vop_enable"] = bits.read(1), bits.read(1)
     f["scalability"] = bits.read(1)
+
+
+def mpeg4_vol(payload: bytes) -> Fields:
+    """video_object_layer() up to the scalability flag, rectangular shape only."""
+    bits = Bits(payload)
+    f: Fields = {}
+    version = mpeg4_vol_identity(bits, f)
+    mpeg4_vol_timing_and_size(bits, f)
+    f["interlaced"], f["obmc_disable"] = bits.read(1), bits.read(1)
+    f["sprite_enable"] = bits.read(1 if version == 1 else 2)
+    mpeg4_vol_quantisation(bits, f)
+    mpeg4_vol_tools(bits, f, version)
     return f
 
 

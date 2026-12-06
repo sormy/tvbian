@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 import headers
@@ -180,60 +180,86 @@ def compare_fields(
     return "", compared
 
 
+# our VC-1 Simple and Main unit: STRUCT_C's 4 bytes, then the frame
+RCV_STRUCT_C_BYTES = 4
+# a codec's headers compared: the first failure, the elements compared, and the coded pictures,
+# the clip's then ours, compared after
+HeaderComparison = tuple[str, int, tuple[Sequence[object], Sequence[object]]]
+
+
+def compare_mpeg4(original: bytes, units: list[bytes]) -> HeaderComparison:
+    theirs = headers.start_code_units(original)
+    ours = headers.start_code_units(b"".join(units))
+    vol = range(headers.MPEG4_VOL_FIRST, headers.MPEG4_VOL_LAST + 1)
+    failure, compared = compare_fields(
+        "MPEG4", "VOL",
+        [headers.mpeg4_vol(p) for c, p in ours if c in vol],
+        [headers.mpeg4_vol(p) for c, p in theirs if c in vol],
+    )  # fmt: skip
+    vops = [[p for c, p in stream if c == headers.MPEG4_VOP] for stream in (theirs, ours)]
+    return failure, compared, (vops[0], vops[1])
+
+
+def compare_h263(original: bytes, units: list[bytes]) -> HeaderComparison:
+    theirs = [headers.h263_picture(p) for p in headers.h263_pictures(original)]
+    ours = [headers.h263_picture(u) for u in units]
+    failure, compared = compare_fields(
+        "H263", "picture", [f for f, *_ in ours], [f for f, *_ in theirs]
+    )
+    coded = [[tuple(data) for _, *data in pictures] for pictures in (theirs, ours)]
+    return failure, compared, (coded[0], coded[1])
+
+
+def compare_vc1_advanced(original: bytes, units: list[bytes]) -> HeaderComparison:
+    """Sequence headers, then entry points, read with their sequence's leaky buckets."""
+    theirs = headers.start_code_units(original)
+    ours = headers.start_code_units(b"".join(units))
+    sequences, entry_points = [], []
+    for stream in (ours, theirs):
+        sequence = [headers.vc1_sequence(p) for c, p in stream if c == headers.VC1_SEQUENCE]
+        buckets = sequence[0]["HRD_NUM_LEAKY_BUCKETS"] if sequence else 0
+        sequences.append(sequence)
+        entry_points.append(
+            [headers.vc1_entry_point(p, buckets) for c, p in stream if c == headers.VC1_ENTRY_POINT]
+        )
+    failure, compared = compare_fields("VC1", "sequence", *sequences)
+    if not failure:
+        failure, more = compare_fields("VC1", "entry point", *entry_points)
+        compared += more
+    coded = [
+        [(c, p) for c, p in stream if c in headers.VC1_PICTURE_UNITS] for stream in (theirs, ours)
+    ]
+    return failure, compared, (coded[0], coded[1])
+
+
+def compare_vc1_simple_main(original: bytes, units: list[bytes]) -> HeaderComparison:
+    """STRUCT_C, the RCV header's sequence; each of our units carries the frame after its own."""
+    struct_c, frames = headers.rcv(original)
+    failure, compared = compare_fields(
+        "VC1", "STRUCT_C",
+        [headers.vc1_struct_c(u) for u in units],
+        [headers.vc1_struct_c(struct_c)],
+    )  # fmt: skip
+    return failure, compared, (frames, [u[RCV_STRUCT_C_BYTES:] for u in units])
+
+
 def compare_parsed(codec: str, profile: str, original: bytes, units: list[bytes]) -> str:
     """The rebuilt headers element by element, the coded pictures byte for byte."""
-    rebuilt = b"".join(units)
     if codec == "MPEG4":
-        theirs, ours = headers.start_code_units(original), headers.start_code_units(rebuilt)
-        vol = range(headers.MPEG4_VOL_FIRST, headers.MPEG4_VOL_LAST + 1)
-        failure, compared = compare_fields(
-            codec, "VOL",
-            [headers.mpeg4_vol(p) for c, p in ours if c in vol],
-            [headers.mpeg4_vol(p) for c, p in theirs if c in vol],
-        )  # fmt: skip
-        coded = [[p for c, p in units_ if c == headers.MPEG4_VOP] for units_ in (theirs, ours)]
+        failure, compared, (theirs, ours) = compare_mpeg4(original, units)
     elif codec == "H263":
-        theirs_h263 = [headers.h263_picture(p) for p in headers.h263_pictures(original)]
-        ours_h263 = [headers.h263_picture(u) for u in units]
-        failure, compared = compare_fields(
-            codec, "picture", [f for f, *_ in ours_h263], [f for f, *_ in theirs_h263]
-        )
-        coded = [[tuple(data) for _, *data in pictures] for pictures in (theirs_h263, ours_h263)]
+        failure, compared, (theirs, ours) = compare_h263(original, units)
     elif profile == "VC1Advanced":
-        theirs, ours = headers.start_code_units(original), headers.start_code_units(rebuilt)
-        sequences, entry_points = [], []
-        for stream in (ours, theirs):
-            sequence = [headers.vc1_sequence(p) for c, p in stream if c == headers.VC1_SEQUENCE]
-            buckets = sequence[0]["HRD_NUM_LEAKY_BUCKETS"] if sequence else 0
-            sequences.append(sequence)
-            entry_points.append(
-                [
-                    headers.vc1_entry_point(p, buckets)
-                    for c, p in stream
-                    if c == headers.VC1_ENTRY_POINT
-                ]
-            )
-        failure, compared = compare_fields(codec, "sequence", *sequences)
-        if not failure:
-            failure, more = compare_fields(codec, "entry point", *entry_points)
-            compared += more
-        coded = [
-            [(c, p) for c, p in units_ if c in headers.VC1_PICTURE_UNITS]
-            for units_ in (theirs, ours)
-        ]
+        failure, compared, (theirs, ours) = compare_vc1_advanced(original, units)
     else:
-        struct_c, frames = headers.rcv(original)
-        failure, compared = compare_fields(
-            codec, "STRUCT_C",
-            [headers.vc1_struct_c(u) for u in units],
-            [headers.vc1_struct_c(struct_c)],
-        )  # fmt: skip
-        coded = [frames, [u[4:] for u in units]]
+        failure, compared, (theirs, ours) = compare_vc1_simple_main(original, units)
     if failure:
         return failure
-    if coded[0] != coded[1]:
-        differ = next((i for i, (a, b) in enumerate(zip(*coded)) if a != b), min(map(len, coded)))
-        return f"failed: {len(coded[1])} coded pictures, the clip's {len(coded[0])}, differ from {differ}"
+    if theirs != ours:
+        differ = next(
+            (i for i, (a, b) in enumerate(zip(theirs, ours)) if a != b), min(len(theirs), len(ours))
+        )
+        return f"failed: {len(ours)} coded pictures, the clip's {len(theirs)}, differ from {differ}"
     return f"pass: {len(units)} pictures, {compared} elements, every coded picture bit-exact"
 
 
