@@ -32,13 +32,18 @@ What spans the family's boards.
 - [ ] **Pictures in decode order on request**, so GStreamer's va decoders run on the M20:
       `V4L2_CID_MPEG_VIDEO_DEC_DISPLAY_DELAY` 0 in `codec_hevc`'s and `codec_h264_g12a`'s output,
       which the driver decides. H.264 on the GXLX2 runs the legacy microcode, whose DPB reorders by
-      itself: it first needs the multi-instance one the factory `amvdec_mh264.ko` drove.
+      itself: it first needs the multi-instance one the factory `amvdec_mh264.ko` drove. Through
+      `tvb-va-driver` today, GStreamer's `vah264dec` times out with no frame and `vah265dec` comes
+      out at 6 to 9 dB: GStreamer maps each picture before it feeds the next packet, and each sync
+      drains. FFmpeg reading 4K H.264 and HEVC back drains the same way, past its reorder delay, and
+      ends after 1 to 9 pictures.
 - [ ] **A VP9 picture out once decoded**, not at the next one's header: `codec_vp9` handles only
       `VP9_HEAD_PARSER_DONE`, so `codec_vp9_show_frame` returns picture N when packet N+1 arrives. A
       client that waits for each picture before the next packet, as GStreamer's `vavp9dec` does,
       stalls: "No dst buffer available", then a dropped frame. The vendor's VP9 driver ends a
       picture on `HEVC_DECPIC_DATA_DONE`; whether this microcode raises it on a stream is to be
-      found.
+      found. Through `tvb-va-driver`, reading one VP9 picture back drains, and the drain ends the
+      stream with an internal decoding error.
 - [ ] **H.264 switching size mid-stream**: 640x360, 1280x720, 640x360 through `h264_v4l2m2m` on
       7.3.5 loses pictures or hangs, run to run (84 of 90; a hang; 90 with 3 wrong; 14), with
       "Buffer N done but it doesn't exist in m2m_ctx" and "Unexpected H264 ISR" in the log. VP9's

@@ -32,8 +32,6 @@ settings.
       cause.
 - [ ] **Every family at our `ffmpeg`'s native rate through VA-API**, decoding only, frames left on
       the GPU: `rk35xx` HEVC Main 10 at 88 to 89% when narrowed by the CPU; as P010 not measured.
-- [ ] **`meson-gxl` VP9 4K without a copy**: the decoder grants only the 16 CAPTURE buffers it holds
-      itself, so every picture is copied out for the surfaces to hold.
 - [ ] **The suite times VA against our `ffmpeg`'s native path**, clip by clip, not only against the
       box's last run.
 - [ ] **4K in Debian's programs**: linear frames carry 1080p; 4K needs AFBC end to end, which a
@@ -43,18 +41,6 @@ settings.
 - [ ] **AV1 ranked `NONE` for the browser alone**: `tvb-va-driver` hides GStreamer's software AV1
       box-wide, so YouTube in WebKit picks VP9, and AV1 files play in no GStreamer player; the line
       moves to the browser's launcher once it is packaged.
-- [ ] **GStreamer's `va` decoders on `meson-gxl`**: H.264 and VP9 time out with no frame, HEVC comes
-      out at 6 dB; FFmpeg decodes the same clips through the same driver. GStreamer maps each
-      picture in the thread that feeds the decoder, and meson holds it until later packets: every
-      sync drains, its references lost. H.264's legacy microcode reorders by DPB fullness alone;
-      HEVC's and VP9's drivers could output in decode order behind
-      `V4L2_CID_MPEG_VIDEO_DEC_DISPLAY_DELAY`. VP9's driver hands a picture out only on the next
-      packet's header, a lag VA cannot cover: the driver has no next packet at a sync.
-- [ ] **4K H.264 and HEVC read back on `meson-gxl`**: FFmpeg reads a picture after its own reorder
-      delay, which meson's DPB exceeds at 4K, so the sync drains and the stream ends after 1 to 9
-      pictures; 1080p and 4K left on the GPU decode whole.
-- [ ] **A sync on one VP9 picture on `meson-gxl`**: reading a picture back drains, and the drain
-      ends the stream with an internal decoding error.
 - [ ] **The suite leaves no process behind**: that FFmpeg outlived its run and its directory.
 - [ ] **`mpv --hwdec=vaapi` on `rk35xx` and `meson-gxl`**: through Wayland, as on `sunxi-h616`. On
       `meson-gxl`, with the system heap, VP9 and HEVC play with no copy; H.264 stops after about 11
