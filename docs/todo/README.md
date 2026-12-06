@@ -17,6 +17,16 @@ below.
 - [ ] **Our patches upstream before new ones**: what we carry we rebuild, keep warm and bump.
       WebKit's (`docs/todo/falkon-wpe.md`) first, its builds the dearest; then Falkon's, FFmpeg's
       request decoders and the kernels' codec patches, each as its upstream takes them.
+- [ ] **Damaged media in the release check**: `video.py --suite corrupt` on each family's boxes, in
+      the regression's extended profile; it found hangs and oopses no clean decode reached.
+- [ ] **Damaged input never hangs a crypto engine**: a suite, as `video.py --suite corrupt` is for
+      decoders, feeds every hardware algorithm bad tags, invalid RSA and ECC operands, odd lengths
+      and cut-off requests, on each family's crypto driver; it counts hangs, oopses and wrong
+      results, and checks a clean request after.
+- [ ] **A film's audio, tested on every box**: AC-3, E-AC-3, TrueHD, DTS and DTS-HD MA decoded by
+      our FFmpeg in real time with CPU to spare, Atmos and DTS:X as their base channels; and each
+      passed through to HDMI bit-exact, framed by FFmpeg's `spdif` muxer, where the HDMI path offers
+      IEC 61937, so a receiver renders Atmos and DTS:X. Only passthrough keeps them.
 - [ ] **Pinned upstreams bumped by a process, not by hand**: each recipe and kernel pins what it
       builds from: a release (`ffmpeg9` 9.0.2, `librice` 0.4.3, `deqp`, `whitesur`), a tool or
       library inside a build (cbindgen 0.29.4, MPP 1.1.0, the deqp runner, the cursors commit), a

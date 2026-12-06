@@ -141,6 +141,16 @@ What spans the family's boards.
 - [ ] **Every decoder the vendor drives on the GXLX2**: AVS and AVS+, AVS2, RealVideo 8/9/10, H.264
       MVC, and VC-1 Simple and Main have no V4L2 driver here. The vendor's chip table gives the
       GXLX2 AVS, MVC and AVS2, and the stock kernel loads `amvdec_real`.
+- [ ] **Dolby Vision where the SoC renders it**: the M20's stock lists
+      `ro.vendor.platform.support.dolbyvision` true and starts `amdolby_vision`, yet reports
+      `vendor.system.support.dolbyvision` false; whether the GXLX2 has the composer and
+      display-management cores is open, and Amlogic's driver wants Dolby's `dovi.ko`, which only a
+      box's own firmware may supply. Meanwhile `video.py` checks Dolby Vision profile 8.1 as its
+      HDR10 base layer and refuses or flags profile 5, whose base is IPTPQc2.
+- [ ] **HDMI audio as the vendor drives it**: IEC 61937 passthrough, AC-3, E-AC-3 and DTS as stereo
+      NLPCM, TrueHD and DTS-HD as HBR, through the I2S and SPDIF interfaces the M20's factory tree
+      feeds HDMI from (`aml-i2s-dai`, `aml-spdif-dai`), and 6-channel LPCM; LPCM at 2 and 8
+      channels, 32–192 kHz, plays. `display.py`'s `hdmi audio` checks it unattended.
 - [ ] **HDMI 4096x2160@60 and YCbCr 4:2:0 on request**: mainline `meson` refuses the DCI 4K mode,
       and offers no colour-format property, so a client cannot ask for 4:2:0 to reach 4K60 at 10
       bits.
@@ -208,3 +218,17 @@ The format tables hold our codec ports, `0009`, `0010`, `0012` and `0025`, in `v
 alone, on GXL microcode (`gxl_mpeg4_5.bin`, `gxl_mjpeg.bin`, `gxl_vc1.bin`). The GXL and GXM take
 the same microcode; the G12 and SM1 cores need their own. The S905X3's datasheet lists an H.265
 encoder to 1080p60 beside H.264's, VP9 Profile 2 to 8K24 and HDMI 2.1, no AV1.
+
+## Appendix: HDMI passthrough on the GXL
+
+- The M20's card is DPCM: one front end, `fe.dai-link-0`, the I2S FIFO; the I2S encoder and the
+  codec control behind it, `hdmi-audio-codec` among the back ends. The SPDIF FIFO and encoder exist
+  and no link uses them.
+- The HDMI source mux (`aiu-codec-ctrl.c`, `AIU_HDMI_CLK_DATA_CTRL`) offers DISABLED, PCM and I2S.
+- The I2S route, as the H313 takes it: `linux-sunxi/0500` (dw-hdmi I2S sampler for BPCUV, NLPCM and
+  HBR) applies to meson's 7.3 tree as it stands; the AIU needs `0502`'s part: IEC958 subframes
+  offered when a back end is `hdmi-codec`, mmap refused for them, and each subframe moved to the
+  Synopsys BPCUV layout in a component `.copy`, since the AIU FIFO is no dmaengine. Open: where the
+  AIU I2S encoder puts a 32-bit word's bits on the wire.
+- The vendor's route: the factory tree feeds HDMI from `aml-spdif-dai` for raw streams; whether the
+  GXL's dw-hdmi takes SPDIF in, and how its glue selects it, is open.

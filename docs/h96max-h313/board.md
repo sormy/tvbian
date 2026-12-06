@@ -116,8 +116,8 @@ In the bring-up checklist's order, each kernel's mark side by side; numbers read
 | End-of-check sensor max    | 55.5 °C                   | `ram-first-60s.log`              |
 | Ethernet, host to box      | 94.0 Mb/s, 10 s           | iperf3, 2026-11-08               |
 | Ethernet, box to host      | 91.5 Mb/s, 10 s           | iperf3, 2026-11-08               |
-| Wi-Fi 5 GHz, host to box   | 77–113 Mb/s, 20 s, SDR50  | iperf3, both kernels, 2026-12-05 |
-| Wi-Fi 5 GHz, box to host   | 121–159 Mb/s, 20 s, SDR50 | iperf3, both kernels, 2026-12-05 |
+| Wi-Fi 5 GHz, host to box   | 177–212 Mb/s, 30 s, SDR50 | iperf3 to `plex`, 2026-12-05     |
+| Wi-Fi 5 GHz, box to host   | 178–190 Mb/s, 30 s, SDR50 | iperf3 to `plex`, 2026-12-05     |
 
 ## Backup
 

@@ -1863,3 +1863,13 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   the patch, and FFmpeg reaches the decoder. GStreamer 1.26.2's VA plugin has no VC-1 decoder
   (`vah264dec`, `vah265dec`, `vah266dec`, `vaav1dec`, `vavp8dec`, `vavp9dec`, `vampeg2dec`,
   `vajpegdec`).
+
+## 2026-12-05 — HDMI audio, every combination
+
+- `display.py`'s `hdmi audio` skipped the M20: it found an HDMI card by its name, and the M20's one
+  card is `H96MAXM20`; it now also takes the card with a sink's ELD. It played 32-bit containers
+  only, which the AIU does not offer; it now plays every rate from 32 to 192 kHz at 2, 6 and 8
+  channels in 16-, 24- and 32-bit containers, a combination not offered listed.
+- 6.18.66 by kexec, a synthetic 7.1 screen: 2 and 8 channels at every rate, 16 and 24 bits, in real
+  time, lanes, channel count and layout set; 6 channels not offered (the I2S encoder takes 2 or 8),
+  32-bit not offered, IEC958 subframes not offered.

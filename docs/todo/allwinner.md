@@ -18,6 +18,8 @@
 - [ ] **H616 display: `RCQ sync timed out`.** `sun50i-planes` logs it at boot; find the commit that
       misses its window.
 
+- [ ] **H616 display: no `RCQ sync timed out`.** `sun50i-planes` logged it once at 1080i60 on 7.3.7,
+      the mode otherwise kept at pace (`display.py`'s `rating`).
 - [ ] **H616 on 7.3: a one-CPU lockup resets by the hardware watchdog**, at 16 s, with no lockup
       panic or pstore record; 6.18's soft-lockup detector panics first and keeps the oops.
 
