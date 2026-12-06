@@ -6,6 +6,9 @@ settings.
 
 ## Open
 
+- [ ] **A test suite a person can maintain**: `tests/vaapi_test.py` is 1823 lines and 64 functions
+      in one file: clips, each client's cases, the Cedrus mapping and the speed runs together. One
+      module a concern, shared steps once, each case short enough to read whole.
 - [ ] **A stream MPP cannot parse costs no wait a packet**: on `rk35xx` each packet whose picture
       has no layout yet waits 200 ms for one, 7.1 s for 30 header-damaged H.264 pictures, while a
       stream that recovers needs that wait at its first good key frame.
