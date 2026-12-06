@@ -1990,6 +1990,16 @@ class Box:
         )
         return list(modes[: c.count_modes])
 
+    def detach_planes(self):
+        """Every plane off the CRTC: a buffer left from before, the console's, may not cover the next
+        mode, which a plane that must cover the CRTC refuses."""
+        return self.drm.commit(
+            {
+                p: {self.prop(p, OBJ_PLANE, "FB_ID"): 0, self.prop(p, OBJ_PLANE, "CRTC_ID"): 0}
+                for p in self.planes
+            }
+        )
+
     def set_mode(self, mode):
         blob = self.drm.blob(bytes(mode))
         error = self.drm.commit(
@@ -2038,7 +2048,7 @@ class Box:
                 continue
             tried.add(name)
             log, counter = kernel_log(), underrun_count()
-            error = self.set_mode(mode)
+            error = self.detach_planes() or self.set_mode(mode)
             time.sleep(0.5)
             r = (
                 self.pace(RUNG_SECONDS, (min(ha, 3840), min(va, 2160)))

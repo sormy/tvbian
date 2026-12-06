@@ -1964,3 +1964,20 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   0 of 12 with it.
 - 7.3.7's decode suite, every codec, each module from a reboot: 77 of 79 verdicts alike; H.264 4K
   flaky 3 of 3 without `0046`, 1 of 3 with it. No box reset in either run.
+
+## 2026-12-06 — 6.18's HD modes: the console's buffer, not the kernel
+
+- `display.py --sinks sdr` on 6.18.66 by kexec: the rating refused every mode from 720p50 up, errno
+  22; 576p50 and 480p60 kept.
+- One 720p60 commit alone, DRM's debug on: `Plane must cover entire CRTC`, dst 720x576 against a
+  1280x720 CRTC. The primary plane held fbcon's 1024x768 buffer; meson's primary plane takes no
+  position, on 6.18 and 7.3 alike, and the rating's commit set the mode alone.
+- 7.3.7, the same commit alone: errno 22 too. Its full run passed only because the checks before the
+  rating, which 6.18 skips for want of writeback at the boot's mode, had replaced that buffer.
+- `display.py`'s rating takes every plane off the CRTC before each mode, as a player's commit would
+  bring its own: 720p60 alone on 7.3.7 then takes, and 6.18.66 keeps pace at every mode it offers,
+  4K60 to 480p60, 0 refused, 0 late.
+- The overlay's NV12 refusal after a fresh boot, tried as the same cause: 7.3.7 from a reboot, the
+  synthetic screen hot-plugged at 37 s, then NV12 at 3840x2160 on the overlay alone, the primary
+  plane untouched: the primary holds no buffer (`fb=0`) and the commit takes. Not this cause; not
+  reproduced this way.
