@@ -82,7 +82,8 @@ drives it) and H.264 MVC (its second view is only for 3D).
 
 - [ ] PVTM's GPU bin as the vendor's on the HK1: 813 for L4 against the vendor's 807 for bin 3, the
       boundary at 810, so next2 runs the GPU a step under the vendor's voltage; the CPU matches,
-      1415 and 1413 for bin 4. The rail and the method are ruled out; the measuring moment is not.
+      1415 and 1413 for bin 4. The rail, the method, the moment and the clock are ruled out; the
+      PVTPLL's ring setting at the read is not.
 - [ ] `regression.py` deploys `tvb-base` built fresh, never an older one over a box's.
 
 ## 👤 By hand

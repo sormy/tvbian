@@ -2847,3 +2847,8 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
   clock (`scmi_clk_gpu`) and BL31 as next2: the measuring moment is what is left, 13.8 s into the
   vendor's boot against 1.9 s into a kexec. The 3518 with the fix: CPU 1564 (L5), GPU 916 (L6), the
   vendor's bins as before.
+- Measured 15 s in, by a debug build: GPU 813 at 16.7 s, the SoC at 41.4 °C (the vendor's 807 at
+  13.8 s, 43.8 °C): not the moment. Both kernels set `SCMI_CLK_GPU` to 800 MHz, the vendor's
+  `clk_get(dev, NULL)` naming it first: not the clock. Rockchip's 6.1 `pwm-regulator` has no
+  `pwm_regulator_reach_min()`; its 900 mV is a 35% duty, 899.95 mV, where next2 now measures: not
+  the rail. Left: the PVTPLL's ring setting as BL31 programs it for 800 MHz on each kernel.
