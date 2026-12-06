@@ -23,8 +23,8 @@ a box of each family known here; no image installs it yet.
   decoders feed ahead there, and the `va` encoders stay, ranked first, as GStreamer ranks them out.
   Where the engine is MPP or a stateless decoder, it turns Firefox's decoder sandbox off
   (`MOZ_DISABLE_RDD_SANDBOX`), which opens `/dev/video*` alone. It ships the browsers' VA defaults
-  too, each leaving VA off unless told: Firefox's decode, Chromium's decode and encode. Each is a
-  file in `clients/`, to read or copy for a client set up by hand.
+  too, each leaving VA off unless told: Firefox's decode, Chromium's decode and encode, and mpv's
+  defaults. Each is a file in `clients/`, to read or copy for a client set up by hand.
 - **Linking:** libmpp is linked in statically; the driver exports `__vaDriverInit_1_22` alone, so
   the library's symbols meet no other copy in a process. The MPP it links must start its platform
   probe on its first use, which the driver makes only where `/dev/mpp_service` is, not at load.
@@ -403,6 +403,7 @@ settings go where Debian's programs read them, each its own variable:
 | `environment.sh`        | `<PROFILEDIR>/tvb-va-driver.sh`, the generator's for a login shell |
 | `chromium`              | `<CHROMIUMDIR>/tvb-va-driver`, Chromium's flags                    |
 | `firefox.js`            | `<FIREFOXDIR>/tvb-va-driver.js`, Firefox ESR's prefs               |
+| `mpv.conf`              | `<MPVDIR>/mpv.conf`, mpv's system-wide defaults                    |
 
 `check` builds the CPU test engine on libavcodec, found by `pkg-config`, whose H.264 decoder must
 offer the `decode_order` option, to hand pictures out in decode order. The engine carries the Cedrus

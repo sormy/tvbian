@@ -46,5 +46,3 @@ waybar/dock.jsonc => usr/share/tvb-desktop/waybar/dock.jsonc
 waybar/base.css => usr/share/tvb-desktop/waybar/base.css
 waybar/dark.css => usr/share/tvb-desktop/waybar/dark.css
 waybar/light.css => usr/share/tvb-desktop/waybar/light.css
-# video through the VA driver
-mpv.conf => etc/mpv/mpv.conf

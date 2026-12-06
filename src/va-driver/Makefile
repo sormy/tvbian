@@ -19,6 +19,7 @@ GENERATOR ?= $(PREFIX)/lib/systemd/user-environment-generators/60-tvb-va-driver
 PROFILEDIR ?= $(SYSCONFDIR)/profile.d
 CHROMIUMDIR ?= $(SYSCONFDIR)/chromium.d
 FIREFOXDIR ?= $(PREFIX)/lib/firefox-esr/defaults/pref
+MPVDIR ?= $(SYSCONFDIR)/mpv
 CFLAGS ?= -O2
 CFLAGS += -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Werror
 PKG_CONFIG ?= pkg-config
@@ -103,6 +104,7 @@ install: all $(OUT)/70-tvb-va-driver.rules $(OUT)/environment.sh
 	install -Dm644 $(OUT)/environment.sh $(DESTDIR)$(PROFILEDIR)/tvb-va-driver.sh
 	install -Dm644 clients/chromium $(DESTDIR)$(CHROMIUMDIR)/tvb-va-driver
 	install -Dm644 clients/firefox.js $(DESTDIR)$(FIREFOXDIR)/tvb-va-driver.js
+	install -Dm644 clients/mpv.conf $(DESTDIR)$(MPVDIR)/mpv.conf
 
 clean:
 	rm -rf $(OUT)

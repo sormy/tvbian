@@ -36,8 +36,9 @@ One suggested setup, light enough for a Mali-450:
 Two toolkits, each by role: GTK 3 for the shell, which waybar and gtkgreet are, and Qt 6 for apps,
 which Falkon brings and the rest share nearly free; no GTK 4 and no Python but blueman's.
 `apt install --install-recommends tvb-desktop` installs it: the session's own parts are its depends,
-its apps recommends, each removable alone. Apps leave hardware decode off by default, so the session
-also ships the system-wide defaults that send each one's video through VA-API:
+its apps recommends, each removable alone. Apps leave hardware decode off by default, so
+`tvb-va-driver`, one of its depends, ships the system-wide defaults that send each one's video
+through VA-API:
 
 | App       | Where               | What                                            |
 | --------- | ------------------- | ----------------------------------------------- |
