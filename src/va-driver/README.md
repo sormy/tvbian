@@ -4,12 +4,12 @@ One VA front end and one build with every backend: each backend's init declines 
 hardware, and the first that finds hardware serves. Built, packaged as `tvb-va-driver` and tested on
 a box of each family known here; no image installs it yet.
 
-| Backend        | Engine                        | Known here on                     |
-| -------------- | ----------------------------- | --------------------------------- |
-| `rkmpp`        | Rockchip's MPP                | RK3528, RK3518                    |
-| `v4l2-request` | a stateless V4L2 decoder      | Cedrus (H616, H313)               |
-| `v4l2m2m`      | a stateful V4L2 codec         | S905L3; Cedrus's JPEG and encoder |
-| `lavc`         | the CPU, for the tests, named | the host                          |
+| Backend        | Engine                        | Known here on                         |
+| -------------- | ----------------------------- | ------------------------------------- |
+| `rkmpp`        | Rockchip's MPP                | RK3528, RK3518: vendor kernel         |
+| `v4l2-request` | a stateless V4L2 decoder      | Cedrus (H616, H313); RK3528, mainline |
+| `v4l2m2m`      | a stateful V4L2 codec         | S905L3; Cedrus's JPEG and encoder     |
+| `lavc`         | the CPU, for the tests, named | the host                              |
 
 - **Backends:** `src/backend_mpp.c` with libmpp; `src/backend_request.c` and `request_*.c`;
   `backend_v4l2m2m.c`; `backend_lavc.c`, libavcodec, in the host's build alone.

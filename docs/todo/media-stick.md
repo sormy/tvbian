@@ -36,18 +36,17 @@ One stick, HDMI into whatever screen is to hand, everything else over Wi-Fi. Mea
 
 ## What decides the design
 
-- **The display path is the ceiling.** 4K HEVC decodes at 117 fps through `hevc_rkmpp` (on the H96
-  Max H313, the same chip); through `/dev/fb0`, every frame a CPU copy, it reached the screen at 27.
-  The fix: import the dmabuf as a DRM framebuffer and page-flip it onto `Cluster0-win0`, DRM plane
-  266, vp0's only overlay taking NV12 and NV15. Kodi, AirPlay mirroring and Remote Play all wait on
-  it.
-- **The decoder speaks MPP, not V4L2.** `/dev/mpp_service`, no `/dev/video*`; a player reaches it
-  through an ffmpeg with `rkmpp`, or GStreamer's rockchip elements. The packaged
-  `libgstrockchipmpp.so` is 1.14.4 against a 1.26.2 core and fails every pipeline. Kodi links our
-  FFmpeg, which has the `*_rkmpp` decoders; Kodi picking them is the one unproven link.
-- **V4L2 is the alternative, not the plan.** `CONFIG_VIDEO_ROCKCHIP_VDEC=m` in the fragment selects
-  the request API; RK3528's VDPU382 then needs a port from its mainline neighbours, H.264 first. It
-  buys stock GStreamer, Kodi and Chromium, not speed, and takes the decoder from MPP.
+- **The display path is the ceiling.** 4K HEVC decodes at 117 fps through `hevc_rkmpp`, 112 through
+  `v4l2request` on mainline (on the H96 Max 3518, the same chip); through `/dev/fb0`, every frame a
+  CPU copy, it reached the screen at 27. The fix: import the dmabuf as a DRM framebuffer and
+  page-flip it onto `Cluster0-win0`, DRM plane 266, vp0's only overlay taking NV12 and NV15. Kodi,
+  AirPlay mirroring and Remote Play all wait on it.
+- **The decoder speaks MPP on the vendor kernel, V4L2 on mainline.** On the vendor kernel,
+  `/dev/mpp_service` and no `/dev/video*`: a player reaches it through an ffmpeg with `rkmpp`, or
+  GStreamer's rockchip elements, whose packaged `libgstrockchipmpp.so` is 1.14.4 against a 1.26.2
+  core and fails every pipeline. On the mainline 7.x kernel, `rkvdec` and Hantro are stateless V4L2
+  decoders, reached by `v4l2request` as Cedrus is, and by stock GStreamer. Kodi links our FFmpeg,
+  which has both.
 - **2 GB of RAM, GLES 2.0, a 4096 px limit.** GUI at 1080p, video on the plane; no Chromium UI.
 - **Widevine is L3:** Netflix, Prime and Disney+ cap at SD/720p. Local files, Kodi, Jellyfin, Plex
   and YouTube are unaffected.

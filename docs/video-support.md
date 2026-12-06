@@ -13,6 +13,9 @@ FFmpeg change:
 | Rockchip RK3528A | RK3528 | MPP, `-c:v h264_rkmpp` and the like            |
 | Amlogic S905L3   | GXLX2  | `meson_vdec`, `-c:v h264_v4l2m2m` and the like |
 
+The RK3528 rows are the vendor kernel's. On the mainline 7.x kernel its decoders are V4L2 stateless
+instead, `rkvdec` and Hantro, reached by `-hwaccel v4l2request` as Cedrus is.
+
 Sizes are the largest that worked here, from a ladder of 1920×1080, 2560×1440, 3840×2160, 4096×2160,
 4096×2304, 4080×4080, 5120×2880, 6144×3456, 7680×4320, 8192×4320, 8192×8192 and 16384×8640. A file
 larger than the size shown plays on the CPU where the decoder refuses it; the S905L3's, and the

@@ -74,8 +74,8 @@ still on writes.
 
 ## Hardware video
 
-RK3528-class VPU via `/dev/mpp_service` — **8K decode and 8K HEVC encode**, past what the box is
-sold as.
+RK3528-class VPU. On the vendor kernel, via `/dev/mpp_service`, **8K decode and 8K HEVC encode**,
+past what the box is sold as; on next2 the decoders are V4L2, `rkvdec` and Hantro.
 
 **This board needed a device-tree graft to get here.** The factory tree named the SoC only
 `rockchip,rk3518`, which no MPP release contains, so the library fell through to "unknown SoC":

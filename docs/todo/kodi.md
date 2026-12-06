@@ -47,11 +47,12 @@ cmake <kodi> -DCORE_PLATFORM_NAME=gbm -DAPP_RENDER_SYSTEM=gles \
 
 ## Per family
 
-| Family    | Decoder | Kodi reaches it through    | State                      |
-| --------- | ------- | -------------------------- | -------------------------- |
-| Allwinner | Cedrus  | `v4l2request`, `0004`      | ✅ AFBC to the plane, 6.18 |
-| Amlogic   | GXLX2   | `*_v4l2m2m`, `0005` `0006` | ❓                         |
-| Rockchip  | MPP     | `*_rkmpp`, `0005` `0006`   | ❓                         |
+| Family             | Decoder          | Kodi reaches it through    | State                      |
+| ------------------ | ---------------- | -------------------------- | -------------------------- |
+| Allwinner          | Cedrus           | `v4l2request`, `0004`      | ✅ AFBC to the plane, 6.18 |
+| Amlogic            | GXLX2            | `*_v4l2m2m`, `0005` `0006` | ❓                         |
+| Rockchip, vendor   | MPP              | `*_rkmpp`, `0005` `0006`   | ❓                         |
+| Rockchip, mainline | `rkvdec`, Hantro | `v4l2request`, `0004`      | ❓                         |
 
 A frame goes to a plane only when one advertises its format and modifier; otherwise through GLES,
 where Panfrost's AFBC YUV import is ❓ and Lima has none.

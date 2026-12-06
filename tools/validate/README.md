@@ -57,7 +57,8 @@ python3 tools/validate/video.py matrix build/validate/video/<box>-<kernel>.json
 python3 tools/validate/video.py compare <before>.json <after>.json
 ```
 
-`--engine` is `sunxi` (Cedrus through `v4l2request`), `rkmpp` (Rockchip's MPP) or `meson`
+`--engine` is `sunxi` (Cedrus through `v4l2request`), `rkmpp` (Rockchip's MPP, the vendor kernel),
+`rkvdec` (Rockchip's `rkvdec` and Hantro through `v4l2request`, the mainline kernel) or `meson`
 (`meson_vdec` through `v4l2m2m`); `--ffmpeg` the FFmpeg to run, `ffmpeg` by default. `vaapi` runs
 the same matrix through the box's `tvb-va-driver`, `--suite decode,encode`: the package installed,
 and `vainfo` among its clients. `--only` takes a regex over `<codec>-<size>`, `--suite` any of

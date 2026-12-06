@@ -18,6 +18,9 @@ Debian ships no VA-API driver for these chips: Mesa's cover AMD, NVIDIA and virg
 `ffmpeg` has no `v4l2request` for the H313 and no `rkmpp` for the RK3518 and RK3528 (RK35xx below),
 and its V4L2 decoders copy every frame to memory.
 
+RK35xx below is the vendor kernel, its engines behind MPP. On the mainline 7.x kernel they are V4L2
+stateless decoders, `rkvdec` and Hantro, reached as the H313's Cedrus is.
+
 The chip columns are Debian as installed, without the VA driver; the last column, with it. ✅
 measured · 🟡 the path exists, not tried · 🟠 works with known faults · ❓ unknown · ➖ no path.
 

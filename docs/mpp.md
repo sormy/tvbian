@@ -1,8 +1,9 @@
 # MPP — reaching the video engines
 
-`librockchip_mpp` is the only way in: the vendor kernel exposes the VPU as `/dev/mpp_service`, its
-own ABI, not V4L2. Debian doesn't package it, so build it — that also yields the `mpi_dec_test` /
-`mpi_enc_test` used below.
+On the vendor kernel `librockchip_mpp` is the only way in: it exposes the VPU as `/dev/mpp_service`,
+its own ABI, not V4L2. The mainline 7.x kernel drives the same engines by V4L2 instead, `rkvdec` and
+Hantro, and MPP has no part there. Debian doesn't package it, so build it — that also yields the
+`mpi_dec_test` / `mpi_enc_test` used below.
 
 ```sh
 sudo apt install -y cmake build-essential git      # a bare TVBian image has no compiler

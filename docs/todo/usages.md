@@ -65,8 +65,8 @@ The GPU and decoder of each SoC:
 - [ ] **Our VA-API driver is published** in the repo, so `apt` picks ours over Debian's.
 - [ ] **Falkon on WPE as the desk's `falkon`** (`falkon-wpe.md`): Debian's, on Qt WebEngine, draws
       on Lima yet decodes video on the CPU.
-- [ ] **Hardware video in WebKit on `rk35xx`**: its sandbox hides `/dev/mpp_service` and the device
-      tree that MPP reads, so `cog` decodes in software.
+- [ ] **Hardware video in WebKit on `rk35xx`'s vendor kernel**: its sandbox hides `/dev/mpp_service`
+      and the device tree that MPP reads, so `cog` decodes in software.
 - [ ] **YouTube in mpv out of the box**: Debian's `yt-dlp` is too old for YouTube.
 - [ ] **A screen plugged in after login gets its scale**: `scale-outputs` runs at login only.
 - [ ] **`scale-outputs` picks the scale by the panel's shape**, not by its pixel count alone.

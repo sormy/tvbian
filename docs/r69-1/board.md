@@ -93,9 +93,9 @@ scenes are what fall over.
 
 ## Hardware video
 
-RK3528-class VPU via `/dev/mpp_service`. **8K decode** and **8K HEVC encode** both work. No
-device-tree work needed: the factory tree already says `rockchip,rk3528a`, which `librockchip_mpp`
-matches.
+RK3528-class VPU. On the vendor kernel, via `/dev/mpp_service`, **8K decode** and **8K HEVC encode**
+both work; on next2 the decoders are V4L2, `rkvdec` and Hantro. No device-tree work needed: the
+factory tree already says `rockchip,rk3528a`, which `librockchip_mpp` matches.
 
 **Decode ✅ — fps, measured here, 30-frame runs as a normal user:**
 
