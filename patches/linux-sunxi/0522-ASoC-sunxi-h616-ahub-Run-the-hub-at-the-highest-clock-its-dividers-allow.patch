@@ -1,0 +1,42 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] ASoC: sunxi: h616-ahub: Run the hub at the highest clock its
+ dividers allow
+
+The hub's module clock carries every channel of a stream through the hub,
+not only the bit clock one transmit line needs. The rate search took the
+lowest multiple of the nominal audio clock the dividers allow, 24.576 MHz
+for 192 kHz, and eight channels at 192 kHz played at half speed towards
+HDMI: 369112 frames in 3.88 s. Two channels at 192 kHz and eight at
+48 kHz played at their rate.
+
+Search from the highest multiple down, as the vendor driver runs the hub
+at 98.304 or 90.3168 MHz. Every rate the hub offers still reaches its bit
+and master clock dividers from there.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ sound/soc/sunxi/sun50i-h616-ahub.c | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/sound/soc/sunxi/sun50i-h616-ahub.c b/sound/soc/sunxi/sun50i-h616-ahub.c
+--- a/sound/soc/sunxi/sun50i-h616-ahub.c
++++ b/sound/soc/sunxi/sun50i-h616-ahub.c
+@@ -301,6 +301,9 @@ static bool sun50i_ahub_oversample_is_valid(unsigned int oversample)
+ /*
+  * The audio PLL runs at a multiple of the nominal audio clock, so that the
+  * dividers can reach both the bit clock and the master clock of a stream.
++ * The hub's clock also carries every channel of a stream through the hub,
++ * so the highest multiple the dividers allow is taken: eight channels at
++ * 192 kHz need twice the nominal clock.
+  */
+ static int sun50i_ahub_set_clk_rate(struct snd_soc_dai *dai, unsigned int rate,
+ 				    unsigned int slots, unsigned int slot_width)
+@@ -350,7 +353,7 @@ static int sun50i_ahub_set_clk_rate(struct snd_soc_dai *dai, unsigned int rate,
+ 
+ 	bclk_rate = rate * slots * slot_width;
+ 
+-	for (mult = 1; mult <= 4; mult *= 2) {
++	for (mult = 4; mult; mult /= 2) {
+ 		clk_rate = base_rate * mult;
+ 
+ 		if (clk_rate % bclk_rate)

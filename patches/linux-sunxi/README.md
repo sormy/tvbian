@@ -81,8 +81,14 @@ for its API, and rewrites of top-level ones it takes in their place (`0103`, `02
 | `0813`        | Cedrus: cache hints on the capture queue                            |
 | `0814`        | Cedrus: VC-1 lines at a 32-byte pitch                               |
 | `0815`        | Cedrus: VC-1 Main without B pictures                                |
+| `0522`        | audio hub: its clock high enough for 8 ch at 192 kHz                |
+| `0523`        | sunxi-hdmi: the HDMI jack                                           |
 | `0904`        | audio hub: rewinds for ordinary HDMI PCM                            |
 | `0905`        | sunxi-ng: a gated PLL not waited on to relock                       |
+
+`0522` runs the audio hub at the highest clock its dividers allow, 98.304 or 90.3168 MHz as the
+vendor's: at 24.576 MHz eight channels at 192 kHz played at half speed towards HDMI. `0523` gives
+the HDMI card its jack, which `hdmi-codec` reports a screen's arrival to. Not yet submitted.
 
 The display stack is 7.2's on both kernels. `0034` takes 7.2.12's `drivers/gpu/drm/sun4i`,
 `bridge/synopsys`, `ccu-sun8i-de2.c`, `sun50i-iommu.c` and `dw_hdmi.h` as they are; LibreELEC's

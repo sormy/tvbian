@@ -12,9 +12,6 @@
       (`allwinner,sun50i-h616-ve-sram`, `sun50i-h616-sram-c`) on every H616 board; they need a
       `dt-bindings:` patch.
 
-- [ ] **H616 analog audio on by default.** Line out and the DAC boot muted; the AV jack plays
-      nothing until set by hand.
-
 - [ ] **H616 display: `RCQ sync timed out`.** `sun50i-planes` logs it at boot; find the commit that
       misses its window.
 
@@ -35,8 +32,6 @@
       references; stock's `libawh264` has no compressed ones to follow, as H.265 and VP9 had.
 - [ ] **VC-1 Main's B pictures on Cedrus** decode exact: SMPTE's SMM0005 gives them at 37 to 58 dB,
       I and P bit-exact, so `0815` refuses a Main sequence with B pictures. Its P pictures use 4MV.
-- [ ] **HDMI audio as the datasheet lists it**: 8 channels of L-PCM to 192 kHz and IEC 61937
-      passthrough; the H313's HDMI card offers 2 channels at 32 to 48 kHz.
 - [ ] **SD and SDIO at SDR104**, 150 MHz at 1.8 V, as stock runs the H313's Wi-Fi: writes fail
       there, so the bus runs SDR50, which carries the Wi-Fi as fast. A board's own rail switching
       stays on its page.

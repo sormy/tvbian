@@ -1,0 +1,57 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] ASoC: sunxi-hdmi: Report the HDMI jack
+
+The card had no jack, so a sound server could not tell whether a screen
+was there to take its audio. hdmi-codec reports the plugged state to a
+jack its machine driver hands it; create an "HDMI Jack" line out and hand
+it over, as the Rockchip HDMI machine drivers do.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ sound/soc/sunxi/sunxi-hdmi.c | 18 ++++++++++++++++--
+ 1 file changed, 16 insertions(+), 2 deletions(-)
+
+diff --git a/sound/soc/sunxi/sunxi-hdmi.c b/sound/soc/sunxi/sunxi-hdmi.c
+--- a/sound/soc/sunxi/sunxi-hdmi.c
++++ b/sound/soc/sunxi/sunxi-hdmi.c
+@@ -9,6 +9,7 @@
+ #include <linux/of.h>
+ #include <linux/platform_device.h>
+ 
++#include <sound/jack.h>
+ #include <sound/pcm_params.h>
+ #include <sound/soc.h>
+ 
+@@ -18,6 +19,7 @@ struct sunxi_hdmi {
+ 
+ struct sunxi_hdmi {
+ 	struct snd_soc_card card;
++	struct snd_soc_jack jack;
+ 	struct snd_soc_dai_link link;
+ 	struct snd_soc_dai_link_component components[3];
+ 	struct device_node *cpu_node;
+@@ -41,10 +43,22 @@ static const struct snd_soc_ops sunxi_hdmi_ops = {
+ 
+ static int sunxi_hdmi_init(struct snd_soc_pcm_runtime *rtd)
+ {
++	struct sunxi_hdmi *hdmi = container_of(rtd->card, struct sunxi_hdmi, card);
+ 	struct snd_soc_dai *cpu_dai = snd_soc_rtd_to_cpu(rtd, 0);
++	struct snd_soc_component *codec = snd_soc_rtd_to_codec(rtd, 0)->component;
++	int ret;
+ 
+-	return snd_soc_dai_set_tdm_slot(cpu_dai, 0, 0, SUNXI_HDMI_SLOTS,
+-					SUNXI_HDMI_SLOT_WIDTH);
++	ret = snd_soc_dai_set_tdm_slot(cpu_dai, 0, 0, SUNXI_HDMI_SLOTS,
++				       SUNXI_HDMI_SLOT_WIDTH);
++	if (ret)
++		return ret;
++
++	ret = snd_soc_card_jack_new(rtd->card, "HDMI Jack", SND_JACK_LINEOUT,
++				    &hdmi->jack);
++	if (ret)
++		return ret;
++
++	return snd_soc_component_set_jack(codec, &hdmi->jack, NULL);
+ }
+ 
+ static void sunxi_hdmi_put_nodes(void *data)

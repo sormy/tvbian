@@ -3,6 +3,7 @@
 # board shares.
 0644 common/powerkey.conf          /usr/lib/systemd/logind.conf.d/zz-tvb-powerkey.conf
 0644 common/s2idle.conf            /usr/lib/systemd/sleep.conf.d/tvb-s2idle.conf
+0644 common/alsa-h616-codec.conf     /usr/lib/systemd/system/alsa-restore.service.d/zz-tvb-h616-codec.conf
 
 # tvb-install, and what it never writes on the eMMC: the family's preserve list
 0755 common/tvb-install                   /usr/sbin/tvb-install

@@ -869,3 +869,27 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   `sunxi-mmc` series stay out of the confs. The SDR50 tree installed on the box.
 - Booted through U-Boot by a power cycle: `mmc3: new UHS-I speed SDR50 SDIO card`. A 30 min soak, 60
   s iperf3 runs alternating: box to host 116–149 Mbit/s, host to box 74–98, no SDIO error.
+
+## 2026-12-03 — the codec's rate
+
+- The codec plays at its rate; `box.py` mismeasured it. Its 3 s play less a 1 s one assumed aplay's
+  padding of the last period the same in both, true only where a second is whole periods: 8000 and
+  16000 Hz. The clocks read nominal (`pll-audio-1x` 24.576 and 22.5792 MHz).
+- `rate_seconds` now fits a line through the hardware pointer's moves over a 2 s window, each move
+  stamped when seen, as 7.3's codec reports the pointer only at a period's end. Two runs a kernel:
+  every rate of the codec and HDMI 1.999 to 2.004 s on 6.18.66 and 7.3.7; the 3518 on 6.1 and the
+  M20 on 7.3.7 at 1.999 to 2.000.
+
+## 2026-12-03 — HDMI audio at 8 channels and 192 kHz, the jack
+
+- Against the synthetic 8-channel screen: 2 channels at 192 kHz and 8 at 48 kHz played in real time,
+  8 at 192 kHz at half speed (369112 frames in 3.88 s). The hub's I2S dividers read right (CLKD
+  `0x132` at 96 kHz); its module clock, 24.576 MHz, carries every channel through the hub. The
+  vendor runs it at 98.304 or 90.3168 MHz. `0522` searches the multiples from the highest.
+- The `sunxihdmi` card had no jack. `0523` hands `hdmi-codec` an "HDMI Jack".
+- 6.18.66 by `kexec_once.py --kernel=` (its release the default's, so not installed) and 7.3.7 by
+  kexec: `hdmi audio` 2, 6 and 8 channels at 48 kHz and 8 at 192 kHz in 3.03 to 3.05 s, lanes,
+  channel count and layout right; `hdmi-jack.follows` "on with a screen, off without"; every codec
+  and HDMI rate 2.000 s.
+- A wrong turn: a grid of rates first showed 96 kHz at half speed too. My script's nested
+  `hdr_sink()` had put a stereo, 48 kHz screen back, and `aplay -q` hid the rate it was given.

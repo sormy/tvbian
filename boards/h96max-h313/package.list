@@ -3,3 +3,4 @@
 0755 common/led-sleep /usr/lib/systemd/system-sleep/tvb-led
 0755 common/tvb-install /usr/sbin/tvb-install
 0644 common/preserve-sectors.sunxi-h616 /usr/lib/tvb/preserve-sectors
+0644 common/alsa-h616-codec.conf /usr/lib/systemd/system/alsa-restore.service.d/zz-tvb-h616-codec.conf
