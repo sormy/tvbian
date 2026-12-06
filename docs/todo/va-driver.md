@@ -156,5 +156,7 @@ Highest first: a tier, then its items in order of reach.
   syncing MPP's cached buffer for the CPU (9%), which nothing then reads. An uncached group,
   measured: 25.4 fps on the GPU and 3.0 read by the CPU, against the cached 50.7 and 16.0; kept.
 - A picture MPP decodes into its own buffer is held there, the memory of a surface no client has
-  seen dropped: the unpacks into the derived surface gone, 54.8 fps, 94%. Left: MPP's own decode
-  beside `hevc_rkmpp`'s.
+  seen dropped: the unpacks into the derived surface gone, 54.8 fps, 94%.
+- MPP's sync of each picture out of its cached group gone, the 10-bit path decoding into the
+  driver's own memory as 8-bit does: CPU a frame 6.59 to 5.22 ms, `hevc_rkmpp` 2.55; the rate
+  unchanged, the engine its limit. Left: the CPU's other 2.7 ms a frame.

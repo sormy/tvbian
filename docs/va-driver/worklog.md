@@ -826,3 +826,12 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
   from NV15. Held where MPP put it now, that memory dropped while no client has seen it; a reader
   converts the picture then. The 3518D, 4K60 Main 10: 50.8 to 54.8 fps on the GPU, 15.9 to 16.8 read
   by the CPU, the first 60 pictures' MD5 unchanged; the suite 111 pass, none failing or slower.
+- MPP syncs every picture it hands out of a cacheable group for the CPU (`mpp.c`'s
+  `mpp_buffer_sync_ro_begin`, skipped only on an uncached buffer), and the 10-bit path decoded into
+  MPP's own cached group: 12.2% of the 3518D's samples in `dcache_inval_poc` under `mpp_get_frame`,
+  on pictures no CPU read. Every codec but JPEG now decodes into memory the driver allocates and
+  commits to an external group, as 8-bit already did; MPP takes it for uncached and leaves it alone,
+  and the driver syncs before its own reads. A 4K60 Main 10 clip, 240 pictures: CPU a frame 6.59 to
+  5.22 ms (`hevc_rkmpp` 2.55), the GPU's rate unchanged at 72.0 against 72.4 fps (`hevc_rkmpp`
+  75.8), 18.3 read by the CPU against 18.2, the MD5 software's; `dcache_inval_poc` gone from the
+  profile. The suite 111 pass, none failing.

@@ -61,8 +61,8 @@
 
 /* shared with the pictures it handed out, whose buffers MPP owns: they may outlive the context */
 /* memory committed to MPP's group, all held by the driver but the one MPP is to decode the next
- * picture into: the target surface's, or a spare where MPP still reads the target's memory, and
- * the target then gets a copy */
+ * picture into: the target surface's, or a spare where MPP still reads the target's memory or no
+ * surface takes MPP's layout */
 struct committed {
     int fd;
     struct backing_layout layout;
@@ -315,7 +315,9 @@ static int mpp_decoder_open(struct driver *drv, struct context *ctx)
         d->mpi->control(d->ctx, MPP_DEC_SET_PARSER_SPLIT_MODE, &split) != MPP_OK ||
         mpp_init(d->ctx, MPP_CTX_DEC, coding_of(ctx->config->offer->profile)) != MPP_OK ||
         d->mpi->control(d->ctx, MPP_SET_OUTPUT_TIMEOUT, &timeout) != MPP_OK ||
-        (d->into_surfaces
+        /* MPP syncs each picture out of a cached group of its own for the CPU; the driver's
+         * memory it leaves alone, and a reader syncs it */
+        (ctx->config->codec->kind != CODEC_JPEG
              ? mpp_buffer_group_get_external(&d->group, MPP_BUFFER_TYPE_EXT_DMA)
              : mpp_buffer_group_get_internal(&d->group,
                                              MPP_BUFFER_TYPE_DRM | MPP_BUFFER_FLAGS_CACHABLE)) !=
@@ -534,6 +536,8 @@ static int ensure_mpp_backing(const struct driver *drv, const struct mpp_decoder
  * out as MPP lays out pictures */
 static int release_target(const struct driver *drv, struct mpp_decoder *d, struct surface *s)
 {
+    if (!d->into_surfaces)
+        return release_spare(d, d->layout.size);
     int ret = ensure_mpp_backing(drv, d, s);
     if (ret)
         return ret;
@@ -787,14 +791,12 @@ static int mpp_decode(struct driver *drv, struct context *ctx, const struct anne
     struct surface *target = surface_of(drv, ctx->target);
     if (target && (ret = place_in_out_order(d, target, ctx->packet.bidirectional)) < 0)
         return ret;
-    if (d->into_surfaces) {
-        if (!target)
-            return -EINVAL;
-        if ((ret = hold_taken(drv, d, ctx->target, &got)) < 0)
-            return ret;
-        if (d->layout.size && (ret = release_target(drv, d, target)) < 0)
-            return ret;
-    }
+    if (!target)
+        return -EINVAL;
+    if ((ret = hold_taken(drv, d, ctx->target, &got)) < 0)
+        return ret;
+    if (d->layout.size && (ret = release_target(drv, d, target)) < 0)
+        return ret;
     if (mpp_packet_init(&packet, au->data, au->size) != MPP_OK)
         return -ENOMEM;
     mpp_packet_set_pts(packet, ctx->target);
@@ -804,7 +806,7 @@ static int mpp_decode(struct driver *drv, struct context *ctx, const struct anne
         ret = tries < MAX_PUT_TRIES ? take_frame(drv, d, ctx->target, &got) : -ETIMEDOUT;
     mpp_packet_deinit(&packet);
     /* MPP lays a stream out from its headers: a packet without one brings no layout to wait for */
-    if (ret >= 0 && d->into_surfaces && (d->layout.size || !ctx->packet.headerless))
+    if (ret >= 0 && (d->layout.size || !ctx->packet.headerless))
         ret = release_when_laid_out(drv, d, target, ctx->target, &got);
     /* what is out already; a picture MPP still holds is sync's to wait for */
     set_wait(d, 0);
