@@ -146,6 +146,7 @@ What spans the family's boards.
       box's own firmware may supply. Meanwhile `video.py` checks Dolby Vision profile 8.1 as its
       HDR10 base layer and refuses or flags profile 5, whose base is IPTPQc2.
 - [ ] **6-channel LPCM to HDMI**, as the vendor offers it: the I2S encoder takes 2 or 8 channels.
+      See the appendix.
 - [ ] **HDMI 4096x2160@60 and YCbCr 4:2:0 on request**: mainline `meson` refuses the DCI 4K mode,
       and offers no colour-format property, so a client cannot ask for 4:2:0 to reach 4K60 at 10
       bits.
@@ -213,3 +214,11 @@ The format tables hold our codec ports, `0009`, `0010`, `0012` and `0025`, in `v
 alone, on GXL microcode (`gxl_mpeg4_5.bin`, `gxl_mjpeg.bin`, `gxl_vc1.bin`). The GXL and GXM take
 the same microcode; the G12 and SM1 cores need their own. The S905X3's datasheet lists an H.265
 encoder to 1080p60 beside H.264's, VP9 Profile 2 to 8K24 and HDMI 2.1, no AV1.
+
+## Appendix: 6-channel LPCM on the AIU
+
+- `AIU_MEM_I2S_MASKS` holds which channels exist in memory and which are read, which could place 6
+  channels in an 8-slot frame; the vendor's `audio_hw.c` notes that split mode, the interleaved
+  layout mainline uses, has no mask control and needs `0xffff`.
+- The vendor's `i2s.c` (CoreELEC `linux-amlogic` `amlogic-4.9-20`) copies 2 or 8 channels only, so
+  its 6 channels are an upmix above the driver, in Android's audio HAL.
