@@ -65,6 +65,10 @@
  *     &rkvenc, &rkvenc_mmu, &hdmi, &hdmiphy, &sai3, &tsadc, &display_subsystem
  *   patches/linux-rockchip-mainline/arm64-dts-rk3528-dfi.patch:
  *     &pmu_grf, &dfi
+ *   patches/linux-rockchip-mainline/arm64-dts-rk3528-reboot-mode.patch:
+ *     &pmu_grf compatible, &reboot_mode
+ *   patches/linux-rockchip-mainline/arm64-dts-rk3528-reboot-mode-ours.patch:
+ *     &reboot_mode mode-maskrom
  *   patches/linux-rockchip-mainline/arm64-dts-rk3528-gpu-grf.patch:
  *     &gpu_grf
  *   patches/linux-rockchip-mainline/arm64-dts-rk3528-gpu-bus-clock.patch:

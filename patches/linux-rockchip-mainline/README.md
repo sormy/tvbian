@@ -20,6 +20,8 @@ Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on th
 | `dt-bindings-rockchip-rk3528-dmc.patch`                    | RK3528 DMC binding                                                                                              |
 | `arm64-dts-rk3528-media-display.patch`                     | SoC block descriptions                                                                                          |
 | `arm64-dts-rk3528-dfi.patch`                               | PMU GRF and DDR monitor nodes                                                                                   |
+| `arm64-dts-rk3528-reboot-mode.patch`                       | The PMU GRF's reboot-mode child, with mainline's modes                                                          |
+| `arm64-dts-rk3528-reboot-mode-ours.patch`                  | Downstream: `reboot maskrom`                                                                                    |
 | `arm64-dts-rk3528-gpu-grf.patch`                           | The GPU GRF node                                                                                                |
 | `arm64-dts-rk3528-gpu-bus-clock.patch`                     | GPU bus at 498 MHz                                                                                              |
 | `arm64-dts-rk3528-dmc.patch`                               | The DMC node and its table                                                                                      |
@@ -154,6 +156,7 @@ Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on th
 | `asoc-simple-card-link-jacks.patch`                        | simple-card: jacks for link codecs                                                                              |
 | `asoc-rockchip-sai-tdm-lanes.patch`                        | SAI TDM: the lanes the channels need; 8-ch HDMI                                                                 |
 | `net-phy-rockchip-rk3528-fephy.patch`                      | Integrated Ethernet PHY tuning                                                                                  |
+| `net-phy-rockchip-rk3528-fephy-long-cable.patch`           | The long-cable ADC setting tried from link and CRC counts, as Rockchip's driver                                 |
 | `net-phy-rockchip-rk3528-fephy-test-hot.patch`             | test hook: the FEPHY's 85 °C threshold as `hot_mc`, debug builds only                                           |
 | `media-rkjpegd-v7-bindings.patch`                          | JPEG decoder binding, posted v7                                                                                 |
 | `media-rkjpegd-v7-driver.patch`                            | JPEG decoder driver, posted v7                                                                                  |
@@ -172,6 +175,7 @@ Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on th
 | `devfreq-rockchip-dfi-ddr3.patch`                          | The DFI counts DDR3                                                                                             |
 | `devfreq-skip-suspended-device.patch`                      | No rate change while suspended; the chosen one set at resume                                                    |
 | `devfreq-rk3528-dmc.patch`                                 | RK3528 DDR scaling                                                                                              |
+| `devfreq-rk3528-dmc-hold-rate.patch`                       | Downstream: the loader's DDR rate alone, until a BL31 changes it safely                                         |
 
 The media, thermal, display and original binding patches were imported from
 [W132D Linux](https://github.com/zte-cloud-computer/w132d-linux-mainline), commit

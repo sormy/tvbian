@@ -1,0 +1,189 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] net: phy: rockchip: tune the RK3528 FEPHY for a long cable
+
+Rockchip's driver tries a second ADC setting where a long cable may be
+the problem: a signal on the wire with no link after 5 s, or a link
+that received fewer than 3 frames, or lost over 15% to CRC errors, in
+its first 10 s. It keeps that setting unless the next window receives
+too few frames, and goes back to the default once the signal is gone.
+Do the same from the PHY's existing poll, every 500 ms while tuning.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+  drivers/net/phy/rockchip.c | 125 +++++++++++++++++++++++++++++++++++++++--
+  1 file changed, 121 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/net/phy/rockchip.c b/drivers/net/phy/rockchip.c
+index 5d2ca8bca..018db54b7 100644
+--- a/drivers/net/phy/rockchip.c
++++ b/drivers/net/phy/rockchip.c
+@@ -184,7 +184,25 @@ static int rockchip_phy_resume(struct phy_device *phydev)
+ #define RK3528_AFE_RX_DETECT_HIGH		BIT(6)
+ /* over this the receive detect drops to 160 mV, as Rockchip's driver does */
+ #define RK3528_HOT_MC				85000
+-#define RK3528_HOT_POLL_MS			1000
++/* the poll: fast while a cable is being tuned, slow once idle or settled */
++#define RK3528_POLL_MS				500
++#define RK3528_IDLE_POLL_MS			1000
++/* page 6 register 0x10: the ADC's setting for a short cable, and for a long one */
++#define RK3528_AFE_ADC				0x10
++#define RK3528_ADC_SHORT			0x5540
++#define RK3528_ADC_LONG				0x555e
++/* page 0: a signal on the wire with no link; page 9: received and CRC-failed frame counts */
++#define RK3528_SIGNAL				0x19
++#define RK3528_SIGNAL_NONE			BIT(15)
++#define RK3528_PAGE_COUNTS			9
++#define RK3528_RX_FRAMES			0x1b
++#define RK3528_RX_CRC_ERRORS			0x1d
++/* polls into a signal with no link, or a link, at which each setting is judged */
++#define RK3528_TRY_POLLS			(5000 / RK3528_POLL_MS)
++#define RK3528_LINKED_TRY_POLLS			(10000 / RK3528_POLL_MS)
++/* a window of fewer frames than this, or more lost in percent, is a poor link */
++#define RK3528_MIN_FRAMES			3
++#define RK3528_MAX_LOST_PERCENT			15
+ #define RK3528_THERMAL_ZONE			"soc-thermal"
+ #define RK3528_TX_LEVEL_100M			0x2d
+ #define RK3528_TX_LEVEL_10M			0x32
+@@ -193,6 +211,13 @@ struct rk3528_ephy {
+ 	struct phy_device *phydev;
+ 	struct delayed_work hot_work;
+ 	bool hot;
++	/* the long-cable ADC setting, tried as Rockchip's driver does */
++	bool adc_long;
++	bool tuned;
++	bool linked;
++	unsigned int polls;
++	u32 frames;
++	u32 crc_errors;
+ 	u8 tx_level_100m;
+ 	u8 tx_level_10m;
+ };
+@@ -200,16 +225,104 @@ struct rk3528_ephy {
+ static int rk3528_hot_mc = RK3528_HOT_MC;
+ module_param_named(hot_mc, rk3528_hot_mc, int, 0644);
+ 
+-/* The SoC's temperature, polled: over RK3528_HOT_MC the receive detect at 160 mV */
++static void rk3528_ephy_set_adc(struct rk3528_ephy *priv, bool adc_long)
++{
++	if (adc_long == priv->adc_long)
++		return;
++	if (!phy_write_paged(priv->phydev, RK3528_PAGE_AFE, RK3528_AFE_ADC,
++			     adc_long ? RK3528_ADC_LONG : RK3528_ADC_SHORT)) {
++		priv->adc_long = adc_long;
++		phydev_info(priv->phydev, "ADC set for a %s cable\n", adc_long ? "long" : "short");
++	}
++}
++
++static u32 rk3528_ephy_count(struct phy_device *phydev, u32 reg)
++{
++	int hi = phy_read_paged(phydev, RK3528_PAGE_COUNTS, reg);
++	int lo = phy_read_paged(phydev, RK3528_PAGE_COUNTS, reg + 1);
++
++	return hi < 0 || lo < 0 ? 0 : (u32)hi << 16 | lo;
++}
++
++/* The frames received, and of them failing their CRC, since the last call */
++static void rk3528_ephy_window(struct rk3528_ephy *priv, u32 *got, u32 *lost)
++{
++	u32 frames = rk3528_ephy_count(priv->phydev, RK3528_RX_FRAMES);
++	u32 crc_errors = rk3528_ephy_count(priv->phydev, RK3528_RX_CRC_ERRORS);
++
++	*got = frames - priv->frames;
++	*lost = crc_errors - priv->crc_errors;
++	priv->frames = frames;
++	priv->crc_errors = crc_errors;
++}
++
++/*
++ * A signal with no link, or a poor link, may be a long cable: try the long-cable ADC setting
++ * for a while, and keep it unless the link it gives receives too few frames.
++ */
++static unsigned int rk3528_ephy_tune_cable(struct rk3528_ephy *priv)
++{
++	struct phy_device *phydev = priv->phydev;
++	u32 got, lost;
++	int signal;
++
++	if (phydev->link != priv->linked) {
++		priv->linked = phydev->link;
++		priv->polls = 0;
++		if (priv->linked)
++			rk3528_ephy_window(priv, &got, &lost);
++	}
++
++	if (phydev->link) {
++		if (priv->tuned)
++			return RK3528_IDLE_POLL_MS;
++		if (++priv->polls == RK3528_LINKED_TRY_POLLS) {
++			rk3528_ephy_window(priv, &got, &lost);
++			if (got < RK3528_MIN_FRAMES || lost * 100 / got > RK3528_MAX_LOST_PERCENT)
++				rk3528_ephy_set_adc(priv, true);
++		} else if (priv->polls == 2 * RK3528_LINKED_TRY_POLLS) {
++			rk3528_ephy_window(priv, &got, &lost);
++			if (got < RK3528_MIN_FRAMES)
++				rk3528_ephy_set_adc(priv, false);
++			priv->tuned = true;
++		}
++		return RK3528_POLL_MS;
++	}
++
++	signal = phy_read_paged(phydev, 0, RK3528_SIGNAL);
++	if (signal < 0 || signal & RK3528_SIGNAL_NONE) {
++		priv->polls = 0;
++		priv->tuned = false;
++		rk3528_ephy_set_adc(priv, false);
++		return RK3528_IDLE_POLL_MS;
++	}
++	if (priv->tuned)
++		return RK3528_IDLE_POLL_MS;
++	if (++priv->polls == RK3528_TRY_POLLS) {
++		rk3528_ephy_set_adc(priv, true);
++	} else if (priv->polls == 2 * RK3528_TRY_POLLS) {
++		rk3528_ephy_set_adc(priv, false);
++		priv->tuned = true;
++	}
++	return RK3528_POLL_MS;
++}
++
++/*
++ * The cable's tuning, and the SoC's temperature: over RK3528_HOT_MC the receive detect at
++ * 160 mV
++ */
+ static void rk3528_ephy_hot_work(struct work_struct *work)
+ {
+ 	struct rk3528_ephy *priv = container_of(to_delayed_work(work), struct rk3528_ephy,
+ 						 hot_work);
+ 	struct phy_device *phydev = priv->phydev;
+ 	struct thermal_zone_device *tz;
++	unsigned int poll_ms;
+ 	int temp, ret;
+ 	bool hot;
+ 
++	poll_ms = rk3528_ephy_tune_cable(priv);
++
+ 	tz = thermal_zone_get_zone_by_name(RK3528_THERMAL_ZONE);
+ 	if (!IS_ERR(tz) && !thermal_zone_get_temp(tz, &temp)) {
+ 		hot = temp > rk3528_hot_mc;
+@@ -224,7 +337,7 @@ static void rk3528_ephy_hot_work(struct work_struct *work)
+ 			}
+ 		}
+ 	}
+-	schedule_delayed_work(&priv->hot_work, msecs_to_jiffies(RK3528_HOT_POLL_MS));
++	schedule_delayed_work(&priv->hot_work, msecs_to_jiffies(poll_ms));
+ }
+ 
+ static int rk3528_ephy_read_page(struct phy_device *phydev)
+@@ -326,8 +439,12 @@ static int rk3528_ephy_config_init(struct phy_device *phydev)
+ 
+ 	phy_disable_eee(phydev);
+ 
+-	/* the init above set 260 mV: the poll starts from there */
++	/* the init above set 260 mV and the short-cable ADC: the poll starts from there */
+ 	priv->hot = false;
++	priv->adc_long = false;
++	priv->tuned = false;
++	priv->linked = false;
++	priv->polls = 0;
+ 	mod_delayed_work(system_wq, &priv->hot_work, 0);
+ 
+ 	return 0;

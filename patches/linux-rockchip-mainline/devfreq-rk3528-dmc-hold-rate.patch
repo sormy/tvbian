@@ -1,0 +1,54 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] PM / devfreq: rk3528: Hold the DDR at the loader's rate (downstream)
+
+On an RK3518 with BL31 v1.21, rkbin's newest, a DDR rate change hangs
+the SoC within three to six changes a second apart, between any two
+trained rates, on the vendor kernel as on this driver; nothing is
+logged. The vendor never changes the rate in use. Offer the rate the
+loader set alone, so no governor or sysfs write can change it, and keep
+voting its row's voltage. Drop this once a BL31 changes the rate safely.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+  drivers/devfreq/rk3528_dmc.c | 21 +++++++++++++++++++++
+  1 file changed, 21 insertions(+)
+
+diff --git a/drivers/devfreq/rk3528_dmc.c b/drivers/devfreq/rk3528_dmc.c
+index a6d828107..bee5b8f0d 100644
+--- a/drivers/devfreq/rk3528_dmc.c
++++ b/drivers/devfreq/rk3528_dmc.c
+@@ -222,6 +222,24 @@ static int rk3528_dmc_get_dev_status(struct device *dev,
+ 	return 0;
+ }
+ 
++/* Offer the rate the loader set alone: BL31 v1.21 can hang the SoC on a change */
++static int rk3528_dmc_hold_rate(struct device *dev, unsigned long rate)
++{
++	struct dev_pm_opp *opp;
++	unsigned long freq;
++	int ret;
++
++	for (freq = 0; !IS_ERR(opp = dev_pm_opp_find_freq_ceil(dev, &freq)); freq++) {
++		dev_pm_opp_put(opp);
++		if (freq == rate)
++			continue;
++		ret = dev_pm_opp_disable(dev, freq);
++		if (ret)
++			return ret;
++	}
++	return 0;
++}
++
+ static int rk3528_dmc_get_cur_freq(struct device *dev, unsigned long *freq)
+ {
+ 	struct rk3528_dmc *dmc = dev_get_drvdata(dev);
+@@ -366,6 +384,9 @@ static int rk3528_dmc_probe(struct platform_device *pdev)
+ 	ret = rk3528_dmc_vote(dmc, &dmc->supply);
+ 	if (ret)
+ 		return dev_err_probe(dev, ret, "cannot vote the center rail\n");
++	ret = rk3528_dmc_hold_rate(dev, dmc->rate);
++	if (ret)
++		return dev_err_probe(dev, ret, "cannot hold the DDR rate\n");
+ 
+ 	cpu_latency_qos_add_request(&dmc->qos, PM_QOS_DEFAULT_VALUE);
+ 	ret = devfreq_event_enable_edev(dmc->edev);

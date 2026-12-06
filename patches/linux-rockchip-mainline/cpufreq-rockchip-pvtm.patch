@@ -6,18 +6,29 @@ vendor kernel picks the bin by each block's PVTPLL count at a set rate
 and voltage. Measure the CPU's and the GPU's the same way, from the
 vendor's own OPP table properties, and name each bin's opp-
 microvolt-L<n> columns before cpufreq-dt and the GPU's driver read their
-OPPs. The GPU is measured with its power domain on and its rate restored
-before the domain powers down. As the vendor's kernel, each is sampled
-once at the bins' voltage or above it. No count gives no bin, and so does
-apply=0: each OPP then keeps opp-microvolt, the highest bin's.
+OPPs. The GPU is measured with its power domain on, out of reset, and
+its rate restored before the domain powers down, and left out of reset:
+asserted with its bus live, outside the PMU's idle request, the reset
+locks the CPUs up on a cold boot. Each is measured at the
+bins' voltage or above it. Other cores' load drops the shared rail and
+the count with it: on an RK3518 one sample at boot read 1477 to 1561 by
+boot, three bins, and settled at the vendor's 1567 once boot's work left
+the other cores, within 100 ms. So measurements repeat across a 200 ms
+window and the highest counts, each the least of three samples. The
+measuring point is below what a loaded core needs, 1608 MHz at 900 mV on
+an RK3528A: held for the window, it locked up the HK1's cores on every
+cold boot, so each measurement enters it for its samples alone and
+leaves it between. No count gives no
+bin, and so does apply=0: each OPP then keeps opp-microvolt, the highest
+bin's.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
   drivers/cpufreq/Kconfig.arm             |  13 ++
   drivers/cpufreq/Makefile                |   1 +
   drivers/cpufreq/cpufreq-dt-platdev.c    |   2 +
-  drivers/cpufreq/rockchip-cpufreq-pvtm.c | 287 ++++++++++++++++++++++++++++++++
-  4 files changed, 303 insertions(+)
+  drivers/cpufreq/rockchip-cpufreq-pvtm.c | 324 ++++++++++++++++++++++++++++++++
+  4 files changed, 340 insertions(+)
 
 diff --git a/drivers/cpufreq/Kconfig.arm b/drivers/cpufreq/Kconfig.arm
 index a441668..bb78807 100644
@@ -73,7 +84,7 @@ new file mode 100644
 index 0000000..637fd1c
 --- /dev/null
 +++ b/drivers/cpufreq/rockchip-cpufreq-pvtm.c
-@@ -0,0 +1,287 @@
+@@ -0,0 +1,324 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Rockchip PVTM bin selection for cpufreq-dt and the GPU: reads each PVTPLL
@@ -86,7 +97,9 @@ index 0000000..637fd1c
 +#include <linux/cpu.h>
 +#include <linux/delay.h>
 +#include <linux/err.h>
++#include <linux/ktime.h>
 +#include <linux/mfd/syscon.h>
++#include <linux/minmax.h>
 +#include <linux/module.h>
 +#include <linux/of.h>
 +#include <linux/of_platform.h>
@@ -95,8 +108,11 @@ index 0000000..637fd1c
 +#include <linux/pm_opp.h>
 +#include <linux/regmap.h>
 +#include <linux/regulator/consumer.h>
++#include <linux/reset.h>
 +
 +#define PVTM_SEL_CELLS 3	/* low, high, bin */
++#define PVTM_WINDOW_MS 200	/* twice boot's busiest stretch on an RK3518 */
++#define PVTM_GAP_MS 10		/* between measurements, at the old rate and voltage */
 +
 +static struct platform_device *cpufreq_dt_pdev, *pvtm_pdev;
 +static int gpu_token;
@@ -105,14 +121,46 @@ index 0000000..637fd1c
 +module_param(apply, bool, 0444);
 +MODULE_PARM_DESC(apply, "run each OPP at the measured bin's voltage (default: on)");
 +
++/*
++ * One measurement as the vendor's: the measuring rate, then its voltage, the least of three
++ * samples so that noise lowers a bin and never raises it, then the old voltage and rate. The
++ * point is below what a loaded core needs: it is held for the samples alone.
++ */
++static int rockchip_pvtm_once(struct regmap *grf, u32 offset, u32 sample_us, struct clk *clk,
++			      struct regulator *reg, u32 freq_khz, u32 volt_uv, u32 *value)
++{
++	unsigned long old_rate = clk_get_rate(clk);
++	int old_volt = regulator_get_voltage(reg);
++	u32 run[3];
++	int ret, i;
++
++	ret = clk_set_rate(clk, freq_khz * 1000UL);
++	if (ret)
++		return ret;
++	ret = regulator_set_voltage(reg, volt_uv, INT_MAX);
++	for (i = 0; !ret && i < ARRAY_SIZE(run); i++) {
++		usleep_range(sample_us, sample_us + 100);
++		ret = regmap_read(grf, offset, &run[i]);
++	}
++	if (!ret)
++		*value = min3(run[0], run[1], run[2]);
++	regulator_set_voltage(reg, old_volt, old_volt);
++	clk_set_rate(clk, old_rate);
++	return ret;
++}
++
++/*
++ * Other cores' load drops the shared rail and the count with it, as boot's does: the count is
++ * the highest of measurements across a window, the measuring point left between them.
++ */
 +static int rockchip_pvtm_read(struct device *dev, struct device_node *np,
 +			      struct clk *clk, const char *supply, u32 *value)
 +{
-+	u32 offset, freq_khz, volt_uv, sample_us;
++	ktime_t end = ktime_add_ms(ktime_get(), PVTM_WINDOW_MS);
++	u32 offset, freq_khz, volt_uv, sample_us, got;
 +	struct regulator *reg;
-+	unsigned long old_rate;
 +	struct regmap *grf;
-+	int old_volt, ret;
++	int ret;
 +
 +	if (of_property_read_u32(np, "rockchip,pvtm-offset", &offset) ||
 +	    of_property_read_u32(np, "rockchip,pvtm-freq", &freq_khz) ||
@@ -128,25 +176,16 @@ index 0000000..637fd1c
 +	if (IS_ERR(reg))
 +		return PTR_ERR(reg);
 +
-+	old_rate = clk_get_rate(clk);
-+	old_volt = regulator_get_voltage(reg);
-+
-+	/* The vendor's order: the rate first, then the measuring voltage */
-+	ret = clk_set_rate(clk, freq_khz * 1000UL);
-+	if (ret)
-+		goto put_reg;
-+
-+	/* At the bins' voltage or above, one sample, as the vendor's bins were made */
-+	ret = regulator_set_voltage(reg, volt_uv, INT_MAX);
-+	if (!ret) {
-+		usleep_range(sample_us, sample_us + 100);
-+		ret = regmap_read(grf, offset, value);
-+		dev_info(dev, "pvtm %u at %lu kHz, %d uV\n", *value,
-+			 clk_get_rate(clk) / 1000, regulator_get_voltage(reg));
-+		regulator_set_voltage(reg, old_volt, old_volt);
-+	}
-+	clk_set_rate(clk, old_rate);
-+put_reg:
++	*value = 0;
++	do {
++		ret = rockchip_pvtm_once(grf, offset, sample_us, clk, reg, freq_khz, volt_uv, &got);
++		if (ret)
++			break;
++		*value = max(*value, got);
++		msleep(PVTM_GAP_MS);
++	} while (ktime_before(ktime_get(), end));
++	if (!ret)
++		dev_info(dev, "pvtm %u at %u kHz, %u uV\n", *value, freq_khz, volt_uv);
 +	regulator_put(reg);
 +	return ret;
 +}
@@ -191,15 +230,19 @@ index 0000000..637fd1c
 +}
 +
 +/*
-+ * The GPU is measured powered, as its driver runs it, and back at its old
-+ * rate before its domain powers down: a rate change with the domain off
-+ * resets the RK3528. Its bin is named before the GPU's driver reads its OPPs.
++ * The GPU is measured powered and out of reset, as its driver runs it, and
++ * back at its old rate before its domain powers down: a rate change with the
++ * domain off resets the RK3528, and its GRF stalls a read while in reset, as
++ * after a kexec. It is left out of reset: asserted outside the PMU's idle
++ * request, with the bus live, the reset locks the CPUs up. Its bin is named
++ * before the GPU's driver reads its OPPs.
 + */
 +static void rockchip_pvtm_gpu(struct device *dev)
 +{
 +	struct device_node *np = of_find_compatible_node(NULL, NULL, "rockchip,rk3528-mali");
 +	struct dev_pm_opp_config config = {};
 +	struct platform_device *gpu;
++	struct reset_control *rst;
 +	struct clk *bus, *core;
 +	char name[8];
 +	int bin, ret;
@@ -212,7 +255,8 @@ index 0000000..637fd1c
 +
 +	bus = clk_get(&gpu->dev, "bus");
 +	core = clk_get(&gpu->dev, "core");
-+	if (IS_ERR(bus) || IS_ERR(core)) {
++	rst = of_reset_control_array_get_optional_shared(gpu->dev.of_node);
++	if (IS_ERR(bus) || IS_ERR(core) || IS_ERR(rst)) {
 +		bin = -ENODEV;
 +		goto put_clk;
 +	}
@@ -224,7 +268,9 @@ index 0000000..637fd1c
 +	if (!bin) {
 +		bin = clk_prepare_enable(core);
 +		if (!bin) {
-+			bin = rockchip_pvtm_measure(&gpu->dev, core, "mali", &value);
++			bin = reset_control_deassert(rst);
++			if (!bin)
++				bin = rockchip_pvtm_measure(&gpu->dev, core, "mali", &value);
 +			clk_disable_unprepare(core);
 +		}
 +		clk_disable_unprepare(bus);
@@ -243,6 +289,8 @@ index 0000000..637fd1c
 +		dev_warn(dev, "GPU PVTM bin %d not applied: OPPs at their defaults\n", bin);
 +	}
 +put_clk:
++	if (!IS_ERR(rst))
++		reset_control_put(rst);
 +	if (!IS_ERR(core))
 +		clk_put(core);
 +	if (!IS_ERR(bus))
