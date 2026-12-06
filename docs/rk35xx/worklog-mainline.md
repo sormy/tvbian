@@ -2837,3 +2837,13 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
   Next2 7.3.7 by kexec from it: CPU 1414, bin L4, as the vendor's; GPU 817, bin L4, one over: the
   tree's GPU table splits 791–810 (3) from 811–830 (4). The GPU runs a step under the vendor's
   voltage. The count is the highest of brief samples, where the vendor takes one of 1100 µs.
+- A debug build logging each pass, the HK1: the GPU counts 817 or 818 in every pass, so no choice of
+  samples moves it; the CPU's passes span 1371–1415 with load. The rail under the GPU's measurement
+  read 902.98 mV: `vdd_logic` is an inverted PWM regulator, mainline's `pwm-rockchip` rounds the
+  duty down and so the voltage up a step, where Rockchip's rounds to the nearest
+  (`DIV_ROUND_CLOSEST_ULL`). `cpufreq-rockchip-pvtm.patch` now takes the nearer step: 899.95 mV, the
+  GPU 813, still bin L4 against the vendor's 807. The vendor's RK3528 read
+  (`rockchip_get_pvtm_pvtpll`) is one sample after the clock's set to 800 MHz, through the same SCMI
+  clock (`scmi_clk_gpu`) and BL31 as next2: the measuring moment is what is left, 13.8 s into the
+  vendor's boot against 1.9 s into a kexec. The 3518 with the fix: CPU 1564 (L5), GPU 916 (L6), the
+  vendor's bins as before.

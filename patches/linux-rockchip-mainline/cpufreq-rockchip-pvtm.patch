@@ -18,8 +18,11 @@ window and the highest counts, each the least of three samples. The
 measuring point is below what a loaded core needs, 1608 MHz at 900 mV on
 an RK3528A: held for the window, it locked up the HK1's cores on every
 cold boot, so each measurement enters it for its samples alone and
-leaves it between. No count gives no
-bin, and so does apply=0: each OPP then keeps opp-microvolt, the highest
+leaves it between. A PWM rail rounds its duty down, a step over the
+voltage asked on an inverted one, where Rockchip's PWM driver rounds to
+the nearest step: the HK1's GPU counted 817 at 902.98 mV against the
+vendor's 808, a bin over. Its voltage is taken at the nearer step. No
+count gives no bin, and so does apply=0: each OPP then keeps opp-microvolt, the highest
 bin's.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
@@ -81,10 +84,10 @@ index 371ca1f..c828889 100644
  	{ .compatible = "st,stih418", },
 diff --git a/drivers/cpufreq/rockchip-cpufreq-pvtm.c b/drivers/cpufreq/rockchip-cpufreq-pvtm.c
 new file mode 100644
-index 0000000..637fd1c
+index 000000000..592f44f2e
 --- /dev/null
 +++ b/drivers/cpufreq/rockchip-cpufreq-pvtm.c
-@@ -0,0 +1,324 @@
+@@ -0,0 +1,340 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Rockchip PVTM bin selection for cpufreq-dt and the GPU: reads each PVTPLL
@@ -126,6 +129,22 @@ index 0000000..637fd1c
 + * samples so that noise lowers a bin and never raises it, then the old voltage and rate. The
 + * point is below what a loaded core needs: it is held for the samples alone.
 + */
++/*
++ * A PWM rail rounds its duty down, a step over the voltage asked on an inverted one; Rockchip's
++ * driver rounds to the nearest step, and the bins assume it.
++ */
++static int rockchip_pvtm_set_volt(struct regulator *reg, int volt_uv)
++{
++	int ret = regulator_set_voltage(reg, volt_uv, INT_MAX);
++	int over = ret ? 0 : regulator_get_voltage(reg) - volt_uv;
++
++	if (over <= 0 || regulator_set_voltage(reg, volt_uv - over, INT_MAX))
++		return ret;
++	if (abs(regulator_get_voltage(reg) - volt_uv) > over)
++		return regulator_set_voltage(reg, volt_uv, INT_MAX);
++	return 0;
++}
++
 +static int rockchip_pvtm_once(struct regmap *grf, u32 offset, u32 sample_us, struct clk *clk,
 +			      struct regulator *reg, u32 freq_khz, u32 volt_uv, u32 *value)
 +{
@@ -137,7 +156,7 @@ index 0000000..637fd1c
 +	ret = clk_set_rate(clk, freq_khz * 1000UL);
 +	if (ret)
 +		return ret;
-+	ret = regulator_set_voltage(reg, volt_uv, INT_MAX);
++	ret = rockchip_pvtm_set_volt(reg, volt_uv);
 +	for (i = 0; !ret && i < ARRAY_SIZE(run); i++) {
 +		usleep_range(sample_us, sample_us + 100);
 +		ret = regmap_read(grf, offset, &run[i]);

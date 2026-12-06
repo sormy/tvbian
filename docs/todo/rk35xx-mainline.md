@@ -80,9 +80,9 @@ drives it) and H.264 MVC (its second view is only for 3D).
       did not send (`EXT_SPS_ST_RPS`/`LT_RPS`), as the VDPU383 does; today it runs and decodes
       wrong.
 
-- [ ] PVTM's GPU bin as the vendor's on the HK1: 817 for L4 against the vendor's 808 for bin 3, the
+- [ ] PVTM's GPU bin as the vendor's on the HK1: 813 for L4 against the vendor's 807 for bin 3, the
       boundary at 810, so next2 runs the GPU a step under the vendor's voltage; the CPU matches,
-      1414 and 1413 for bin 4.
+      1415 and 1413 for bin 4. The rail and the method are ruled out; the measuring moment is not.
 - [ ] `regression.py` deploys `tvb-base` built fresh, never an older one over a box's.
 
 ## 👤 By hand
