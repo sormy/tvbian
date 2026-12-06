@@ -1,0 +1,66 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] drm/rockchip: vop2: Report POST_BUF_EMPTY once a port has a plane
+
+A video port enabled before its first plane underflows on every line
+until the plane arrives. With an encoder that settles before the plane
+is committed, as the RK3528's TV encoder does for a second, that is
+tens of thousands of POST_BUF_EMPTY interrupts per enable, none of them
+a fault. Enable the interrupt at the first flush that carries a plane,
+and take the RK3528 VP1's field order as underflowed then, so it is
+re-synced once.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+  drivers/gpu/drm/rockchip/rockchip_drm_vop2.c | 11 +++++++++--
+  drivers/gpu/drm/rockchip/rockchip_drm_vop2.h |  2 ++
+  2 files changed, 11 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+index 10dfe9059..74f33ff2d 100644
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+@@ -1195,6 +1195,7 @@ static void vop2_crtc_atomic_disable(struct drm_crtc *crtc,
+ 		vop2_wb_cancel(vp);
+ 	drm_crtc_vblank_off(crtc);
+ 	vop2_crtc_disable_irq(vp, VP_INT_POST_BUF_EMPTY);
++	vp->underflow_irq = false;
+ 
+ 	/*
+ 	 * Vop standby will take effect at end of current frame,
+@@ -1992,8 +1993,6 @@ static void vop2_crtc_atomic_enable(struct drm_crtc *crtc,
+ 
+ 	vcstate->yuv_overlay = is_yuv_output(vcstate->bus_format);
+ 
+-	vop2_crtc_enable_irq(vp, VP_INT_POST_BUF_EMPTY);
+-
+ 	polflags = 0;
+ 	if (vcstate->bus_flags & DRM_BUS_FLAG_PIXDATA_DRIVE_NEGEDGE)
+ 		polflags |= POLFLAG_DCLK_INV;
+@@ -2697,6 +2696,14 @@ static void vop2_crtc_atomic_flush(struct drm_crtc *crtc,
+ 	if (vop2->data->wb)
+ 		vop2_wb_commit(vp, state);
+ 
++	/* A port with no plane yet underflows every line: no error until it has one */
++	if (!vp->underflow_irq && crtc_state->plane_mask) {
++		vop2_crtc_enable_irq(vp, VP_INT_POST_BUF_EMPTY);
++		vp->underflow_irq = true;
++		/* it ran unwatched: an underflow then may have flipped the field order */
++		vp->p2i_resync = VOP2_P2I_UNDERFLOWED;
++	}
++
+ 	vop2_cfg_done(vp);
+ 
+ 	vop2_crtc_queue_event(crtc);
+diff --git a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.h b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.h
+index f08be7444..23ae252a3 100644
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.h
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.h
+@@ -311,6 +311,8 @@ struct vop2_video_port {
+ 	struct clk *dclk_src;
+ 	/* This port owns a dclk reference and a share of the VOP resources. */
+ 	bool enabled;
++	/* POST_BUF_EMPTY reported: from the first flush with a plane on */
++	bool underflow_irq;
+ 	unsigned int id;
+ 	const struct vop2_video_port_data *data;
+ 

@@ -1,0 +1,101 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] drm/rockchip: vop2: RK3528 VP1 P2I re-synced after an underflow
+
+The RK3528's VP1 drives the TV encoder, always interlaced. An underflow
+there, POST_BUF_EMPTY, leaves the line parity out of step, and odd and
+even lines go out in the wrong order until the port is set again. Do as
+Rockchip's driver does: from the next frame start turn P2I off for a
+frame, and on again at the one after, which re-syncs the parity.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+  drivers/gpu/drm/rockchip/rockchip_drm_vop2.c | 35 ++++++++++++++++++++++++
+  drivers/gpu/drm/rockchip/rockchip_drm_vop2.h |  8 ++++++
+  2 files changed, 43 insertions(+)
+
+diff --git a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+index 25eecd4d7..e13ef94f7 100644
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+@@ -2989,6 +2989,39 @@ static const struct drm_crtc_funcs vop2_crtc_funcs = {
+ 	.late_register = vop2_crtc_late_register,
+ };
+ 
++/*
++ * An underflow on the RK3528's VP1, whose output is always interlaced, leaves
++ * the line parity out of step and the fields in the wrong order. As Rockchip's
++ * driver does, P2I goes off for a frame from the next frame start and back on
++ * at the one after, which re-syncs the parity.
++ */
++static void rk3528_vop2_p2i_resync(struct vop2_video_port *vp, u32 irqs)
++{
++	struct vop2 *vop2 = vp->vop2;
++	u32 dsp_ctrl;
++
++	if (vop2->version != VOP_VERSION_RK3528 || vp->id != 1)
++		return;
++	if (irqs & VP_INT_POST_BUF_EMPTY && vp->p2i_resync == VOP2_P2I_SYNCED)
++		vp->p2i_resync = VOP2_P2I_UNDERFLOWED;
++	if (!(irqs & VP_INT_FS_FIELD) || vp->p2i_resync == VOP2_P2I_SYNCED)
++		return;
++
++	dsp_ctrl = vop2_vp_read(vp, RK3568_VP_DSP_CTRL);
++	if (!(dsp_ctrl & RK3568_VP_DSP_CTRL__DSP_INTERLACE)) {
++		vp->p2i_resync = VOP2_P2I_SYNCED;
++		return;
++	}
++	if (vp->p2i_resync == VOP2_P2I_UNDERFLOWED) {
++		vop2_vp_write(vp, RK3568_VP_DSP_CTRL, dsp_ctrl & ~RK3568_VP_DSP_CTRL__P2I_EN);
++		vp->p2i_resync = VOP2_P2I_OFF;
++	} else {
++		vop2_vp_write(vp, RK3568_VP_DSP_CTRL, dsp_ctrl | RK3568_VP_DSP_CTRL__P2I_EN);
++		vp->p2i_resync = VOP2_P2I_SYNCED;
++	}
++	vop2_cfg_done(vp);
++}
++
+ static irqreturn_t rk3576_vp_isr(int irq, void *data)
+ {
+ 	struct vop2_video_port *vp = data;
+@@ -3029,6 +3062,7 @@ static irqreturn_t rk3576_vp_isr(int irq, void *data)
+ 		drm_err_ratelimited(vop2->drm, "POST_BUF_EMPTY irq err at vp%d\n", vp->id);
+ 		ret = IRQ_HANDLED;
+ 	}
++	rk3528_vop2_p2i_resync(vp, irqs);
+ 
+ 	pm_runtime_put(vop2->dev);
+ 
+@@ -3130,6 +3164,7 @@ static irqreturn_t vop2_isr(int irq, void *data)
+ 						    vp->id);
+ 				ret = IRQ_HANDLED;
+ 			}
++			rk3528_vop2_p2i_resync(vp, irqs);
+ 		}
+ 	}
+ 
+diff --git a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.h b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.h
+index 2b3cd37ce..f08be7444 100644
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.h
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.h
+@@ -290,6 +290,13 @@ int vop2_pq2sdr_of(struct drm_atomic_commit *state, const struct drm_plane_state
+ int vop2_sdr2hdr_of(struct drm_atomic_commit *state, const struct drm_plane_state *pstate,
+ 		    struct vop2_sdr2hdr *s2h);
+ 
++/* VP1's P2I on the RK3528, re-synced across the frames after an underflow */
++enum vop2_p2i_resync {
++	VOP2_P2I_SYNCED,
++	VOP2_P2I_UNDERFLOWED,
++	VOP2_P2I_OFF,
++};
++
+ struct vop2_video_port {
+ 	struct drm_crtc crtc;
+ 	struct vop2 *vop2;
+@@ -299,6 +306,7 @@ struct vop2_video_port {
+ 	bool pq2sdr;
+ 	/* the bottom plane passes the HDR engine unmapped, beneath SDR to HDR */
+ 	bool hdr_bypass;
++	enum vop2_p2i_resync p2i_resync;
+ 	struct clk *dclk;
+ 	struct clk *dclk_src;
+ 	/* This port owns a dclk reference and a share of the VOP resources. */

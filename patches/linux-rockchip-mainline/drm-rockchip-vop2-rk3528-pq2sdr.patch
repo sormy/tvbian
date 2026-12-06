@@ -1,0 +1,713 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] drm/rockchip: vop2: RK3528 PQ to SDR and HDR bypass on the bottom plane
+
+VP0's HDR engine takes the port's bottom window from PQ to SDR: the PQ
+EOTF, a 3x3 matrix, gamma 2.2 encoding and a gain after it that sets
+SDR white. Offer these as a second color pipeline on each plane, "PQ to
+SDR": the PQ 125 EOTF, a 3x4 matrix with no offsets, a multiplier and
+the gamma 2.2 inverse, all in use or none. The atomic check takes it on
+the bottom plane of a port with the engine alone, and not beside SDR to
+HDR.
+
+The engine maps luminance through its tone table in linear light and
+keeps each pixel's chroma, which no colorop describes; the table and
+the saturation stage are left at identity. The gain is the Q7
+(125 * multiplier)^(1 / 2.2), the gamma curve's 160 points and low
+points those Rockchip's library computes for gamma 2.2, its 161st the
+gain, as the library writes it. The windows above the bottom one wait
+for the engine's 29 cycles in place of the layer mixer's.
+
+Where the bottom plane asks for no pipeline and a plane above for SDR to
+HDR, pass the bottom plane through the engine's bypass, unmapped, as
+Rockchip's driver does for HDR video beneath SDR planes: its control
+word that of Rockchip's library with the engine disabled and the bypass
+set, the bottom window waiting for the SDR planes' path, its one cycle
+against the layer mixer's and SDR to HDR's.
+
+The HDR mix blends the layer mixers' output over the bottom window by its
+alpha. Set the mixers above the top plane to pass that alpha on, as
+Rockchip's driver does; left at zero they pass none, and the planes above
+were added to the bottom one rather than laid over it.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+  drivers/gpu/drm/rockchip/rockchip_drm_vop2.c | 188 ++++++++++++++++++--
+  drivers/gpu/drm/rockchip/rockchip_drm_vop2.h |  35 ++++
+  drivers/gpu/drm/rockchip/rockchip_vop2_reg.c | 212 +++++++++++++++++++++--
+  3 files changed, 404 insertions(+), 31 deletions(-)
+
+diff --git a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+index 59a6b6d..d023b29 100644
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+@@ -2374,7 +2374,9 @@ static int vop2_region_normalize_zpos(struct drm_atomic_commit *state,
+ 
+ /*
+  * The SDR to HDR stage is the port's, not a plane's: every plane on the port
+- * asks for it alike, or none does, and the output stays RGB.
++ * asks for it alike, or none does, and the output stays RGB. Where the port has
++ * an HDR engine, the bottom plane may pass beneath it unmapped, through the
++ * engine's bypass.
+  */
+ static int vop2_crtc_atomic_check_sdr2hdr(struct vop2_video_port *vp,
+ 					  struct drm_atomic_commit *state,
+@@ -2391,6 +2393,8 @@ static int vop2_crtc_atomic_check_sdr2hdr(struct vop2_video_port *vp,
+ 		ret = vop2_sdr2hdr_of(state, pstate, &s2h);
+ 		if (ret)
+ 			return ret;
++		if (!s2h.on && !pstate->normalized_zpos && vp->data->pq2sdr_dly)
++			continue;
+ 		if (seen && memcmp(&first, &s2h, sizeof(s2h)))
+ 			return -EINVAL;
+ 		first = s2h;
+@@ -2403,6 +2407,42 @@ static int vop2_crtc_atomic_check_sdr2hdr(struct vop2_video_port *vp,
+ 	return 0;
+ }
+ 
++/*
++ * The PQ to SDR stage takes the port's bottom plane alone, and not beside the
++ * SDR to HDR stage.
++ */
++static int vop2_crtc_atomic_check_pq2sdr(struct vop2_video_port *vp,
++					 struct drm_atomic_commit *state,
++					 struct drm_crtc_state *crtc_state)
++{
++	const struct drm_plane_state *pstate;
++	struct vop2_sdr2hdr s2h = {};
++	struct vop2_pq2sdr p2s;
++	struct drm_plane *plane;
++	bool on = false;
++	int ret;
++
++	drm_atomic_crtc_state_for_each_plane_state(plane, pstate, crtc_state) {
++		ret = vop2_pq2sdr_of(state, pstate, &p2s);
++		if (ret)
++			return ret;
++		if (!p2s.on)
++			continue;
++		if (pstate->normalized_zpos || !vp->data->pq2sdr_dly)
++			return -EINVAL;
++		on = true;
++	}
++	if (!on)
++		return 0;
++
++	drm_atomic_crtc_state_for_each_plane_state(plane, pstate, crtc_state) {
++		vop2_sdr2hdr_of(state, pstate, &s2h);
++		if (s2h.on)
++			return -EINVAL;
++	}
++	return 0;
++}
++
+ static int vop2_crtc_atomic_check(struct drm_crtc *crtc,
+ 				  struct drm_atomic_commit *state)
+ {
+@@ -2420,6 +2460,10 @@ static int vop2_crtc_atomic_check(struct drm_crtc *crtc,
+ 	if (ret)
+ 		return ret;
+ 
++	ret = vop2_crtc_atomic_check_pq2sdr(vp, state, crtc_state);
++	if (ret)
++		return ret;
++
+ 	ret = vop2_wb_check_output(vp, state, crtc_state);
+ 	if (ret)
+ 		return ret;
+@@ -3124,6 +3168,20 @@ static irqreturn_t vop2_isr(int irq, void *data)
+ #define VOP2_S2H_OPS			4
+ #define S31_32_SIGN			BIT_ULL(63)
+ 
++/*
++ * The PQ to SDR stage's terms: Q10 matrix coefficients under 32; a Q7 gain
++ * after gamma 2.2, (125 * multiplier)^(1 / 2.2), from 1 to 15.9 for the
++ * multiplier from 1/125 to 3.5.
++ */
++#define VOP2_P2S_CSC_SHIFT		22
++#define VOP2_P2S_MULT_MIN		DIV_ROUND_UP_ULL(BIT_ULL(32), 125)
++#define VOP2_P2S_MULT_MAX		(7ULL << 31)
++#define VOP2_P2S_PQ_125_PEAK		125
++#define VOP2_P2S_GAIN_SHIFT		7
++#define VOP2_P2S_GAIN_MAX		2047
++#define VOP2_P2S_GAMMA_X10		22
++#define LOG2_Q24(n)			((s64)(n) << 24)
++
+ static const struct drm_colorop_funcs vop2_colorop_funcs = {
+ 	.destroy = drm_colorop_destroy,
+ };
+@@ -3158,10 +3216,10 @@ int vop2_sdr2hdr_of(struct drm_atomic_commit *state, const struct drm_plane_stat
+ 		ops[i] = vop2_colorop_state(state, colorop);
+ 		bypassed += ops[i]->bypass;
+ 	}
+-	if (bypassed == VOP2_S2H_OPS)
+-		return 0;
+-	if (bypassed || !ops[1]->data ||
++	if (bypassed == VOP2_S2H_OPS ||
+ 	    ops[0]->curve_1d_type != DRM_COLOROP_1D_CURVE_GAMMA22)
++		return 0;
++	if (bypassed || !ops[1]->data)
+ 		return -EINVAL;
+ 	s2h->hlg = ops[3]->curve_1d_type == DRM_COLOROP_1D_CURVE_HLG_INV_EOTF;
+ 
+@@ -3198,8 +3256,75 @@ int vop2_sdr2hdr_of(struct drm_atomic_commit *state, const struct drm_plane_stat
+ 	return 0;
+ }
+ 
++/* the Q7 gain nearest (125 * mult)^(1 / 2.2), the first whose half step up passes it */
++static u16 vop2_pq2sdr_gain(u64 mult)
++{
++	s64 want = 10 * (intlog2((VOP2_P2S_PQ_125_PEAK * mult) >> 16) - LOG2_Q24(16));
++	u32 lo = 1, hi = VOP2_P2S_GAIN_MAX, k;
++
++	while (lo < hi) {
++		k = (lo + hi) / 2;
++		if (VOP2_P2S_GAMMA_X10 * (intlog2(2 * k + 1) -
++					  LOG2_Q24(VOP2_P2S_GAIN_SHIFT + 1)) >= want)
++			hi = k;
++		else
++			lo = k + 1;
++	}
++	return lo;
++}
++
++/*
++ * The PQ to SDR stage as the plane's pipeline asks: PQ decoded, a 3x3 matrix,
++ * a multiplier setting SDR white, gamma 2.2 encoded, all in use or none.
++ */
++int vop2_pq2sdr_of(struct drm_atomic_commit *state, const struct drm_plane_state *pstate,
++		   struct vop2_pq2sdr *p2s)
++{
++	const struct drm_colorop_state *ops[VOP2_S2H_OPS];
++	struct drm_colorop *colorop = pstate->color_pipeline;
++	const struct drm_color_ctm_3x4 *ctm;
++	unsigned int i, bypassed = 0;
++	u64 v, mag;
++
++	memset(p2s, 0, sizeof(*p2s));
++	for (i = 0; i < VOP2_S2H_OPS; i++, colorop = colorop->next) {
++		if (!colorop)
++			return 0;
++		ops[i] = vop2_colorop_state(state, colorop);
++		bypassed += ops[i]->bypass;
++	}
++	if (bypassed == VOP2_S2H_OPS ||
++	    ops[0]->curve_1d_type != DRM_COLOROP_1D_CURVE_PQ_125_EOTF)
++		return 0;
++	if (bypassed || !ops[1]->data)
++		return -EINVAL;
++
++	ctm = ops[1]->data->data;
++	for (i = 0; i < ARRAY_SIZE(ctm->matrix); i++) {
++		v = ctm->matrix[i];
++		mag = v & ~S31_32_SIGN;
++		if (i % 4 == 3) {
++			if (mag)
++				return -EINVAL;
++			continue;
++		}
++		mag = (mag + BIT_ULL(VOP2_P2S_CSC_SHIFT - 1)) >> VOP2_P2S_CSC_SHIFT;
++		if (mag > S16_MAX)
++			return -EINVAL;
++		p2s->csc[i - i / 4] = v & S31_32_SIGN ? -(s16)mag : (s16)mag;
++	}
++
++	v = ops[2]->multiplier;
++	if (v < VOP2_P2S_MULT_MIN || v > VOP2_P2S_MULT_MAX)
++		return -EINVAL;
++	p2s->gain = vop2_pq2sdr_gain(v);
++	p2s->on = true;
++	return 0;
++}
++
+ static int vop2_colorop_init(struct vop2 *vop2, struct drm_colorop *colorop,
+-			     struct drm_plane *plane, unsigned int i)
++			     struct drm_plane *plane, unsigned int i,
++			     u64 first_curves, u64 last_curves)
+ {
+ 	const struct drm_colorop_funcs *funcs = &vop2_colorop_funcs;
+ 	const u32 flags = DRM_COLOROP_FLAG_ALLOW_BYPASS;
+@@ -3207,29 +3332,30 @@ static int vop2_colorop_init(struct vop2 *vop2, struct drm_colorop *colorop,
+ 	switch (i) {
+ 	case 0:
+ 		return drm_plane_colorop_curve_1d_init(vop2->drm, colorop, plane, funcs,
+-						       BIT(DRM_COLOROP_1D_CURVE_GAMMA22), flags);
++						       first_curves, flags);
+ 	case 1:
+ 		return drm_plane_colorop_ctm_3x4_init(vop2->drm, colorop, plane, funcs, flags);
+ 	case 2:
+ 		return drm_plane_colorop_mult_init(vop2->drm, colorop, plane, funcs, flags);
+ 	default:
+ 		return drm_plane_colorop_curve_1d_init(vop2->drm, colorop, plane, funcs,
+-						       BIT(DRM_COLOROP_1D_CURVE_PQ_125_INV_EOTF) |
+-						       BIT(DRM_COLOROP_1D_CURVE_HLG_INV_EOTF),
+-						       flags);
++						       last_curves, flags);
+ 	}
+ }
+ 
+-static int vop2_plane_init_color_pipeline(struct vop2 *vop2, struct drm_plane *plane)
++/* a curve, a matrix, a multiplier and a curve: the shape of both HDR stages */
++static int vop2_color_pipeline_init(struct vop2 *vop2, struct drm_plane *plane,
++				    const char *name, u64 first_curves, u64 last_curves,
++				    struct drm_prop_enum_list *pipeline)
+ {
+ 	struct drm_colorop *ops[VOP2_S2H_OPS] = {};
+-	struct drm_prop_enum_list pipeline = {};
+ 	unsigned int i;
+ 	int ret = 0;
+ 
+ 	for (i = 0; i < VOP2_S2H_OPS && !ret; i++) {
+ 		ops[i] = kzalloc_obj(*ops[i]);
+-		ret = ops[i] ? vop2_colorop_init(vop2, ops[i], plane, i) : -ENOMEM;
++		ret = ops[i] ? vop2_colorop_init(vop2, ops[i], plane, i, first_curves,
++						 last_curves) : -ENOMEM;
+ 		if (ret) {
+ 			kfree(ops[i]);
+ 			ops[i] = NULL;
+@@ -3239,12 +3365,10 @@ static int vop2_plane_init_color_pipeline(struct vop2 *vop2, struct drm_plane *p
+ 	}
+ 
+ 	if (!ret) {
+-		pipeline.type = ops[0]->base.id;
+-		pipeline.name = kasprintf(GFP_KERNEL, "SDR to HDR %d", ops[0]->base.id);
+-		ret = -ENOMEM;
+-		if (pipeline.name)
+-			ret = drm_plane_create_color_pipeline_property(plane, &pipeline, 1);
+-		kfree(pipeline.name);
++		pipeline->type = ops[0]->base.id;
++		pipeline->name = kasprintf(GFP_KERNEL, "%s %d", name, ops[0]->base.id);
++		if (!pipeline->name)
++			ret = -ENOMEM;
+ 	}
+ 	if (ret)
+ 		for (i = 0; i < VOP2_S2H_OPS && ops[i]; i++)
+@@ -3252,6 +3376,34 @@ static int vop2_plane_init_color_pipeline(struct vop2 *vop2, struct drm_plane *p
+ 	return ret;
+ }
+ 
++static int vop2_plane_init_color_pipeline(struct vop2 *vop2, struct drm_plane *plane)
++{
++	struct drm_prop_enum_list pipelines[2] = {};
++	unsigned int n = 0, i;
++	int ret;
++
++	ret = vop2_color_pipeline_init(vop2, plane, "SDR to HDR",
++				       BIT(DRM_COLOROP_1D_CURVE_GAMMA22),
++				       BIT(DRM_COLOROP_1D_CURVE_PQ_125_INV_EOTF) |
++				       BIT(DRM_COLOROP_1D_CURVE_HLG_INV_EOTF),
++				       &pipelines[n]);
++	if (!ret)
++		n++;
++	if (!ret && vop2->data->vp[0].pq2sdr_dly) {
++		ret = vop2_color_pipeline_init(vop2, plane, "PQ to SDR",
++					       BIT(DRM_COLOROP_1D_CURVE_PQ_125_EOTF),
++					       BIT(DRM_COLOROP_1D_CURVE_GAMMA22_INV),
++					       &pipelines[n]);
++		if (!ret)
++			n++;
++	}
++	if (!ret)
++		ret = drm_plane_create_color_pipeline_property(plane, pipelines, n);
++	for (i = 0; i < n; i++)
++		kfree(pipelines[i].name);
++	return ret;
++}
++
+ static int vop2_plane_init(struct vop2 *vop2, struct vop2_win *win,
+ 			   unsigned long possible_crtcs)
+ {
+diff --git a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.h b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.h
+index 7187c68..2b3cd37 100644
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.h
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.h
+@@ -247,6 +247,16 @@ struct vop2_video_port_data {
+ 	 * the port has none
+ 	 */
+ 	u8 sdr2hdr_dly;
++	/**
++	 * @pq2sdr_dly: the delay the PQ to SDR stage adds to the bottom window;
++	 * 0 where the port has none
++	 */
++	u8 pq2sdr_dly;
++	/**
++	 * @hdr_bypass_dly: the delay the HDR engine's bypass adds to the bottom
++	 * window
++	 */
++	u8 hdr_bypass_dly;
+ };
+ 
+ /**
+@@ -263,6 +273,20 @@ struct vop2_sdr2hdr {
+ 	s16 white;
+ };
+ 
++/**
++ * struct vop2_pq2sdr - the PQ to SDR stage, as the bottom plane's colorop pipeline asks
++ * @on: the pipeline is in use
++ * @csc: the BT.2020 to BT.709 matrix, Q10, row by row
++ * @gain: the gain after gamma encoding that sets SDR white, Q7
++ */
++struct vop2_pq2sdr {
++	bool on;
++	s16 csc[9];
++	u16 gain;
++};
++
++int vop2_pq2sdr_of(struct drm_atomic_commit *state, const struct drm_plane_state *pstate,
++		   struct vop2_pq2sdr *p2s);
+ int vop2_sdr2hdr_of(struct drm_atomic_commit *state, const struct drm_plane_state *pstate,
+ 		    struct vop2_sdr2hdr *s2h);
+ 
+@@ -271,6 +295,10 @@ struct vop2_video_port {
+ 	struct vop2 *vop2;
+ 	/* the SDR to HDR stage runs, its planes' colorop pipelines in use */
+ 	bool sdr2hdr;
++	/* the PQ to SDR stage runs on the bottom plane */
++	bool pq2sdr;
++	/* the bottom plane passes the HDR engine unmapped, beneath SDR to HDR */
++	bool hdr_bypass;
+ 	struct clk *dclk;
+ 	struct clk *dclk_src;
+ 	/* This port owns a dclk reference and a share of the VOP resources. */
+@@ -519,6 +547,12 @@ enum dst_factor_mode {
+ #define RK3528_SDR_CFG_COE1			0x2018
+ #define RK3528_SDR_CSC_COE00_01			0x201c
+ #define RK3528_HDRVIVID_CTRL			0x2040
++#define RK3528_HDR_PQ_GAMMA			0x2044
++#define RK3528_HDR_PQ_GAMMA__GAIN			GENMASK(26, 16)
++#define RK3528_HDR_CSC_COE00_01			0x2054
++#define RK3528_HDR_TONE_SCA			0x213c
++#define RK3528_HDRGAMMA_CURVE			0x2540
++#define RK3528_HDRGAMMA_MDFVALUE		0x2690
+ #define RK3528_SDRINVGAMMA_CURVE		0x2700
+ #define RK3528_SDRINVGAMMA_STARTIDX		0x2820
+ #define RK3528_SDRINVGAMMA_CHANGEIDX		0x2840
+@@ -890,6 +924,7 @@ enum dst_factor_mode {
+ #define RK3528_OVL_SYS_ESMART0_CTRL__DLY_NUM		GENMASK(7, 0)
+ 
+ #define RK3576_OVL_CTRL__YUV_MODE			BIT(0)
++#define RK3576_OVL_CTRL__HDR_PATH			BIT(4)
+ #define RK3576_OVL_CTRL__SDR2HDR_PATH			BIT(5)
+ #define RK3576_OVL_BG_MIX_CTRL__BG_DLY			GENMASK(31, 24)
+ 
+diff --git a/drivers/gpu/drm/rockchip/rockchip_vop2_reg.c b/drivers/gpu/drm/rockchip/rockchip_vop2_reg.c
+index 12d7b8d..ea8b3a9 100644
+--- a/drivers/gpu/drm/rockchip/rockchip_vop2_reg.c
++++ b/drivers/gpu/drm/rockchip/rockchip_vop2_reg.c
+@@ -1961,6 +1961,40 @@ static void vop2_setup_cluster_alpha(struct vop2 *vop2, struct vop2_win *main_wi
+ 	vop2_writel(vop2, dst_alpha_ctrl_reg + offset, alpha.dst_alpha_ctrl.val);
+ }
+ 
++/*
++ * The mixers above the top plane pass its alpha on, as the HDR mix after them
++ * blends with it; left at zero they pass none.
++ */
++static void vop2_setup_alpha_unused_mixers(struct vop2_video_port *vp, int mixer_id,
++					   u32 src_color_ctrl_reg, u32 dst_color_ctrl_reg,
++					   u32 src_alpha_ctrl_reg, u32 dst_alpha_ctrl_reg)
++{
++	struct vop2_alpha_config alpha_config = {
++		.src_premulti_en = true,
++		.dst_premulti_en = true,
++		.dst_pixel_alpha_en = true,
++		.src_glb_alpha_value = DRM_BLEND_ALPHA_OPAQUE,
++		.dst_glb_alpha_value = DRM_BLEND_ALPHA_OPAQUE,
++	};
++	struct vop2 *vop2 = vp->vop2;
++	struct drm_plane *plane;
++	struct vop2_alpha alpha;
++	unsigned int zpos = 0;
++	u32 offset;
++
++	drm_atomic_crtc_for_each_plane(plane, &vp->crtc)
++		zpos = max(zpos, plane->state->normalized_zpos + 1);
++
++	vop2_parse_alpha(&alpha_config, &alpha);
++	for (; zpos < vp->data->nlayers; zpos++) {
++		offset = (mixer_id + zpos - 1) * 0x10;
++		vop2_writel(vop2, src_color_ctrl_reg + offset, alpha.src_alpha_ctrl.val);
++		vop2_writel(vop2, dst_color_ctrl_reg + offset, alpha.dst_color_ctrl.val);
++		vop2_writel(vop2, src_alpha_ctrl_reg + offset, alpha.src_alpha_ctrl.val);
++		vop2_writel(vop2, dst_alpha_ctrl_reg + offset, alpha.dst_alpha_ctrl.val);
++	}
++}
++
+ static void vop2_setup_alpha(struct vop2_video_port *vp)
+ {
+ 	struct vop2 *vop2 = vp->vop2;
+@@ -2066,6 +2100,10 @@ static void vop2_setup_alpha(struct vop2_video_port *vp)
+ 		vop2_writel(vop2, dst_alpha_ctrl_reg + offset, alpha.dst_alpha_ctrl.val);
+ 	}
+ 
++	if (vp->pq2sdr || vp->hdr_bypass)
++		vop2_setup_alpha_unused_mixers(vp, mixer_id, src_color_ctrl_reg, dst_color_ctrl_reg,
++					       src_alpha_ctrl_reg, dst_alpha_ctrl_reg);
++
+ 	if (vp->id == 0) {
+ 		if (vop2->version <= VOP_VERSION_RK3588) {
+ 			src_color_ctrl_reg = RK3568_HDR0_SRC_COLOR_CTRL;
+@@ -2079,9 +2117,9 @@ static void vop2_setup_alpha(struct vop2_video_port *vp)
+ 			dst_alpha_ctrl_reg = RK3576_OVL_HDR_DST_ALPHA_CTRL(vp->id);
+ 		}
+ 
+-		if (bottom_layer_alpha_en) {
++		if (bottom_layer_alpha_en || vp->pq2sdr || vp->hdr_bypass) {
+ 			/* Transfer pixel alpha to hdr mix */
+-			alpha_config.src_premulti_en = gpremulti_en;
++			alpha_config.src_premulti_en = bottom_layer_alpha_en ? gpremulti_en : true;
+ 			alpha_config.dst_premulti_en = true;
+ 			alpha_config.src_pixel_alpha_en = true;
+ 			alpha_config.src_glb_alpha_value = DRM_BLEND_ALPHA_OPAQUE;
+@@ -2475,6 +2513,12 @@ static void rk3568_vop2_setup_bg_dly(struct vop2_video_port *vp)
+ 	vop2_vp_write(vp, RK3568_VP_PRE_SCAN_HTIMING, pre_scan_dly);
+ }
+ 
++/* the windows above the bottom one wait for it through the PQ to SDR stage */
++static u8 rk3528_pq2sdr_sdr_dly(struct vop2_video_port *vp)
++{
++	return vp->data->pq2sdr_dly - vp->data->pre_scan_max_dly[VOP2_DLY_LAYER_MIX];
++}
++
+ static void rk3576_vop2_setup_bg_dly(struct vop2_video_port *vp)
+ {
+ 	struct drm_crtc *crtc = &vp->crtc;
+@@ -2487,7 +2531,8 @@ static void rk3576_vop2_setup_bg_dly(struct vop2_video_port *vp)
+ 	bg_dly = vp->data->pre_scan_max_dly[VOP2_DLY_WIN] +
+ 		 vp->data->pre_scan_max_dly[VOP2_DLY_LAYER_MIX] +
+ 		 vp->data->pre_scan_max_dly[VOP2_DLY_HDR_MIX] +
+-		 (vp->sdr2hdr ? vp->data->sdr2hdr_dly : 0);
++		 (vp->sdr2hdr ? vp->data->sdr2hdr_dly : 0) +
++		 (vp->pq2sdr ? rk3528_pq2sdr_sdr_dly(vp) : 0);
+ 
+ 	vop2_writel(vp->vop2, RK3576_OVL_BG_MIX_CTRL(vp->id),
+ 		    FIELD_PREP(RK3576_OVL_BG_MIX_CTRL__BG_DLY, bg_dly));
+@@ -2587,14 +2632,19 @@ static const struct {
+ 	  RK3528_OVL_SYS_ESMART3_CTRL },
+ };
+ 
+-static u32 rk3528_ovl_sys_route(struct vop2 *vop2, unsigned int phys_id, u32 vp_id, u32 port_sel)
++/* a cluster delays both its windows, a byte each */
++#define RK3528_OVL_SYS_CLUSTER_DLY(dly)	((dly) * 0x101)
++
++static u32 rk3528_ovl_sys_route(struct vop2 *vop2, struct vop2_win *win, u32 vp_id,
++				u32 port_sel, u8 dly)
+ {
+ 	unsigned int i;
+ 
+ 	for (i = 0; i < ARRAY_SIZE(rk3528_ovl_sys_win); i++) {
+-		if (rk3528_ovl_sys_win[i].phys_id != phys_id)
++		if (rk3528_ovl_sys_win[i].phys_id != win->data->phys_id)
+ 			continue;
+-		vop2_writel(vop2, rk3528_ovl_sys_win[i].ctrl, 0);
++		vop2_writel(vop2, rk3528_ovl_sys_win[i].ctrl,
++			    vop2_cluster_window(win) ? RK3528_OVL_SYS_CLUSTER_DLY(dly) : dly);
+ 		port_sel &= ~rk3528_ovl_sys_win[i].port_sel;
+ 		return port_sel | field_prep(rk3528_ovl_sys_win[i].port_sel, vp_id);
+ 	}
+@@ -2653,7 +2703,7 @@ static void rk3528_vop2_setup_sdr2hdr(struct vop2_video_port *vp)
+ 	struct vop2 *vop2 = vp->vop2;
+ 	struct vop2_sdr2hdr s2h = {};
+ 	struct drm_plane *plane;
+-	u32 ovl_ctrl, csc[5];
++	u32 csc[5];
+ 	unsigned int i;
+ 
+ 	if (!vp->data->sdr2hdr_dly)
+@@ -2661,14 +2711,12 @@ static void rk3528_vop2_setup_sdr2hdr(struct vop2_video_port *vp)
+ 
+ 	drm_atomic_crtc_for_each_plane(plane, &vp->crtc) {
+ 		vop2_sdr2hdr_of(NULL, plane->state, &s2h);
+-		break;
++		if (s2h.on)
++			break;
+ 	}
+ 	vp->sdr2hdr = s2h.on;
+ 
+-	ovl_ctrl = vop2_readl(vop2, RK3576_OVL_CTRL(vp->id));
+ 	if (!s2h.on) {
+-		vop2_writel(vop2, RK3576_OVL_CTRL(vp->id),
+-			    ovl_ctrl & ~RK3576_OVL_CTRL__SDR2HDR_PATH);
+ 		vop2_writel(vop2, RK3528_SDR2HDR_CTRL, RK3528_SDR2HDR_CTRL__AUTO_GATING);
+ 		return;
+ 	}
+@@ -2692,18 +2740,147 @@ static void rk3528_vop2_setup_sdr2hdr(struct vop2_video_port *vp)
+ 	vop2_writel(vop2, RK3528_HDRVIVID_CTRL, RK3528_HDRVIVID_CTRL_S2H);
+ 	vop2_writel(vop2, RK3528_SDR2HDR_CTRL,
+ 		    RK3528_SDR2HDR_CTRL__EN | (s2h.hlg ? RK3528_SDR2HDR_CTRL__HLG : 0));
+-	vop2_writel(vop2, RK3576_OVL_CTRL(vp->id), ovl_ctrl | RK3576_OVL_CTRL__SDR2HDR_PATH);
++}
++
++/* the PQ to SDR stage's fixed terms, as Rockchip's library sets them for gamma 2.2 */
++#define RK3528_HDRVIVID_CTRL_P2S	0x14b
++#define RK3528_HDRVIVID_CTRL_BYPASS	0x236
++#define RK3528_HDR_LUT_CTRL__UPDATE	BIT(0)
++#define RK3528_HDR_TONE_POINTS		257
++#define RK3528_HDR_TONE_GRID		1023
++#define RK3528_HDR_TONE_ONE		8184
++#define RK3528_HDR_CSC_WORDS		5
++
++static const u32 rk3528_hdr_gamma22[] = {
++	0x00800000, 0x00d300af, 0x010a00f0, 0x01360121, 0x015c0149, 0x017d016d,
++	0x019b018c, 0x01b601a9, 0x01f401c3, 0x0246021f, 0x02ad026b, 0x031e02e8,
++	0x03aa0350, 0x044503fb, 0x0506048a, 0x05da0575, 0x068f0638, 0x073006e2,
++	0x07c1077a, 0x08460805, 0x08fd0885, 0x09d9096e, 0x0aa00a3f, 0x0b570afd,
++	0x0c010bad, 0x0ca00c51, 0x0d360cec, 0x0dc50d7f, 0x0e4d0e0a, 0x0ed00e8f,
++	0x0f4d0f0f, 0x0fc50f8a, 0x103a1000, 0x10aa1072, 0x111710e1, 0x1181114d,
++	0x11e811b5, 0x124d121b, 0x12af127e, 0x130e12df, 0x136b133d, 0x13c71399,
++	0x142013f3, 0x1477144c, 0x14cd14a2, 0x152114f7, 0x1574154b, 0x15c5159d,
++	0x163c15ed, 0x16d6168a, 0x176c1722, 0x17fd17b5, 0x188a1844, 0x191418cf,
++	0x199a1957, 0x1a1d19dc, 0x1a9c1a5d, 0x1b191adb, 0x1b941b57, 0x1c0c1bd0,
++	0x1c811c47, 0x1cf51cbb, 0x1d661d2d, 0x1dd51d9e, 0x1ee31e0c, 0x0035207d,
++	0x00630049, 0x00bb0088, 0x015e0100, 0x029201e0, 0x04d40386, 0x0911069e,
++	0x11060c6c, 0x1ff81754, 0x06a40001, 0x3fb53da6, 0x04883f80, 0x3fed3ff7,
++	0x047a3f99, 0x00000101,
++};
++
++static const u32 rk3528_hdr_gamma22_low[] = {
++	0x00490035, 0x00880063, 0x010000bb, 0x01e0015e, 0x03860292, 0x069e04d4,
++	0x0c6c0911, 0x17541106, 0x00001ff8,
++};
++
++/*
++ * What VP0's HDR engine does to the bottom plane: PQ to SDR as its pipeline
++ * asks, or the bypass where it asks for nothing and a plane above for SDR to HDR.
++ */
++static void rk3528_vop2_find_hdr(struct vop2_video_port *vp, struct vop2_pq2sdr *p2s)
++{
++	struct vop2_sdr2hdr s2h;
++	struct drm_plane *plane;
++	bool bottom_s2h = false, above_s2h = false;
++
++	memset(p2s, 0, sizeof(*p2s));
++	vp->hdr_bypass = false;
++	if (!vp->data->pq2sdr_dly)
++		return;
++	drm_atomic_crtc_for_each_plane(plane, &vp->crtc) {
++		vop2_sdr2hdr_of(NULL, plane->state, &s2h);
++		if (plane->state->normalized_zpos) {
++			above_s2h |= s2h.on;
++			continue;
++		}
++		bottom_s2h = s2h.on;
++		vop2_pq2sdr_of(NULL, plane->state, p2s);
++	}
++	vp->hdr_bypass = above_s2h && !bottom_s2h && !p2s->on;
++}
++
++/* the bottom window waits for the planes above through SDR to HDR */
++static u8 rk3528_hdr_bypass_dly(struct vop2_video_port *vp)
++{
++	return vp->data->pre_scan_max_dly[VOP2_DLY_LAYER_MIX] + vp->data->sdr2hdr_dly -
++	       vp->data->hdr_bypass_dly;
++}
++
++/*
++ * VP0's PQ to SDR stage on its bottom plane: PQ decoded, the matrix, the gain
++ * after gamma 2.2; its luminance tone map and saturation left at identity.
++ */
++static void rk3528_vop2_setup_pq2sdr(struct vop2_video_port *vp, const struct vop2_pq2sdr *p2s)
++{
++	struct vop2 *vop2 = vp->vop2;
++	u32 csc[RK3528_HDR_CSC_WORDS];
++	unsigned int i;
++
++	if (!vp->data->pq2sdr_dly)
++		return;
++
++	if (vp->hdr_bypass) {
++		vop2_writel(vop2, RK3528_HDRVIVID_CTRL, RK3528_HDRVIVID_CTRL_BYPASS);
++		return;
++	}
++	if (!p2s->on) {
++		if (!vp->sdr2hdr)
++			vop2_writel(vop2, RK3528_HDRVIVID_CTRL, 0);
++		return;
++	}
++
++	for (i = 0; i < ARRAY_SIZE(csc); i++)
++		csc[i] = (u16)p2s->csc[2 * i] | (2 * i + 1 < ARRAY_SIZE(p2s->csc) ?
++						 (u16)p2s->csc[2 * i + 1] << 16 : 0);
++	rk3528_vop2_write_words(vop2, RK3528_HDR_CSC_COE00_01, csc, ARRAY_SIZE(csc));
++	for (i = 0; i < RK3528_HDR_TONE_POINTS; i++)
++		vop2_writel(vop2, RK3528_HDR_TONE_SCA + i * sizeof(u32),
++			    min_t(u32, DIV_ROUND_CLOSEST(4 * i * RK3528_HDR_TONE_ONE,
++							 RK3528_HDR_TONE_GRID),
++				  RK3528_HDR_TONE_ONE));
++	rk3528_vop2_write_words(vop2, RK3528_HDRGAMMA_CURVE, rk3528_hdr_gamma22,
++				ARRAY_SIZE(rk3528_hdr_gamma22));
++	/* the curve's last point is the gain, as Rockchip's library writes it */
++	vop2_writel(vop2, RK3528_HDRGAMMA_CURVE + ARRAY_SIZE(rk3528_hdr_gamma22) * sizeof(u32),
++		    p2s->gain);
++	rk3528_vop2_write_words(vop2, RK3528_HDRGAMMA_MDFVALUE, rk3528_hdr_gamma22_low,
++				ARRAY_SIZE(rk3528_hdr_gamma22_low));
++	vop2_writel(vop2, RK3528_HDR_PQ_GAMMA, FIELD_PREP(RK3528_HDR_PQ_GAMMA__GAIN, p2s->gain));
++	vop2_writel(vop2, RK3568_HDR_LUT_CTRL, RK3528_HDR_LUT_CTRL__UPDATE);
++	vop2_writel(vop2, RK3528_HDRVIVID_CTRL, RK3528_HDRVIVID_CTRL_P2S);
++}
++
++/* the port's paths through its HDR stages, in one write: a read returns the active value */
++static void rk3528_vop2_setup_hdr_paths(struct vop2_video_port *vp)
++{
++	struct vop2 *vop2 = vp->vop2;
++	u32 ovl_ctrl;
++
++	if (!vp->data->sdr2hdr_dly && !vp->data->pq2sdr_dly)
++		return;
++
++	ovl_ctrl = vop2_readl(vop2, RK3576_OVL_CTRL(vp->id)) &
++		   ~(RK3576_OVL_CTRL__HDR_PATH | RK3576_OVL_CTRL__SDR2HDR_PATH);
++	if (vp->sdr2hdr)
++		ovl_ctrl |= RK3576_OVL_CTRL__SDR2HDR_PATH;
++	if (vp->pq2sdr || vp->hdr_bypass)
++		ovl_ctrl |= RK3576_OVL_CTRL__HDR_PATH;
++	vop2_writel(vop2, RK3576_OVL_CTRL(vp->id), ovl_ctrl);
+ }
+ 
+ static void rk3528_vop2_setup_overlay(struct vop2_video_port *vp)
+ {
+ 	struct vop2 *vop2 = vp->vop2;
+ 	struct drm_crtc *crtc = &vp->crtc;
++	struct vop2_pq2sdr p2s;
+ 	struct drm_plane *plane;
+ 	u32 port_sel;
++	u8 dly;
+ 
+ 	vp->win_mask = 0;
+ 	port_sel = vop2_readl(vop2, RK3528_OVL_SYS_PORT_SEL_IMD);
++	rk3528_vop2_find_hdr(vp, &p2s);
++	vp->pq2sdr = p2s.on;
+ 
+ 	drm_atomic_crtc_for_each_plane(plane, crtc) {
+ 		struct vop2_win *win = to_vop2_win(plane);
+@@ -2713,7 +2890,12 @@ static void rk3528_vop2_setup_overlay(struct vop2_video_port *vp)
+ 		if (vop2_cluster_window(win))
+ 			vop2_setup_cluster_alpha(vop2, win);
+ 
+-		port_sel = rk3528_ovl_sys_route(vop2, win->data->phys_id, vp->id, port_sel);
++		dly = 0;
++		if (vp->pq2sdr && plane->state->normalized_zpos)
++			dly = rk3528_pq2sdr_sdr_dly(vp);
++		else if (vp->hdr_bypass && !plane->state->normalized_zpos)
++			dly = rk3528_hdr_bypass_dly(vp);
++		port_sel = rk3528_ovl_sys_route(vop2, win, vp->id, port_sel, dly);
+ 	}
+ 
+ 	if (!vp->win_mask)
+@@ -2723,6 +2905,8 @@ static void rk3528_vop2_setup_overlay(struct vop2_video_port *vp)
+ 	rk3576_vop2_setup_layer_mixer(vp);
+ 	vop2_setup_alpha(vp);
+ 	rk3528_vop2_setup_sdr2hdr(vp);
++	rk3528_vop2_setup_pq2sdr(vp, &p2s);
++	rk3528_vop2_setup_hdr_paths(vp);
+ }
+ 
+ static const struct vop2_ops rk3528_vop_ops = {
+@@ -2742,6 +2926,8 @@ static const struct vop2_video_port_data rk3528_vop_video_ports[] = {
+ 		.pixel_rate = 1,
+ 		.nlayers = 4,
+ 		.sdr2hdr_dly = 21,
++		.pq2sdr_dly = 29,
++		.hdr_bypass_dly = 1,
+ 		.gamma_lut_len = 1024,
+ 	}, {
+ 		.id = 1,

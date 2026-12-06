@@ -31,6 +31,8 @@ Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on th
 | `media-v4l2-mem2mem-job-queued.patch`                      | mem2mem: a driver ends a job it queued in hardware, its next prepared meanwhile                                 |
 | `media-rkvdec-rk3528-link-queue.patch`                     | RK3528 HEVC jobs queued in the decoder's link mode: no idle between jobs                                        |
 | `media-rkvdec-rk3528-hevc-stream-errors.patch`             | rkvdec: the RK3528 raises H.265 stream errors and MPP's timeout, not a stall                                    |
+| `drm-colorop-1d-lut-luminance.patch`                       | DRM colorop: a 1D LUT on luminance, chromaticity kept: a tone map                                               |
+| `drm-rockchip-vop2-rk3528-tone-map.patch`                  | RK3528 PQ to SDR: the HDR engine's tone table as that colorop                                                   |
 | `media-rkvdec-vdpu381-hevc-afbc.patch`                     | HEVC AFBC output, 8-bit and 10-bit                                                                              |
 | `media-rkvdec-vdpu381-h264-vp9-afbc.patch`                 | H.264 and VP9 AFBC output                                                                                       |
 | `media-rkvdec-vdpu381-colmv-compress.patch`                | Collocated MVs compressed                                                                                       |
@@ -139,6 +141,9 @@ Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on th
 | `drm-rockchip-vop2-rk3528-sdr2hdr-colorop.patch`           | RK3528: SDR planes to PQ, a colorop pipeline                                                                    |
 | `drm-colorop-hlg-inv-eotf.patch`                           | DRM colorops: BT.2100's HLG inverse EOTF as a fixed curve                                                       |
 | `drm-rockchip-vop2-rk3528-sdr2hlg.patch`                   | RK3528 VP0: SDR to HLG, the HLG curve beside PQ's                                                               |
+| `drm-rockchip-vop2-rk3528-pq2sdr.patch`                    | RK3528 VP0: the bottom plane from PQ to SDR, a colorop pipeline                                                 |
+| `drm-rockchip-vop2-rk3528-vp1-p2i-resync.patch`            | RK3528 VP1: P2I re-synced after an underflow, as the vendor does                                                |
+| `drm-rockchip-vop2-post-buf-empty-with-a-plane.patch`      | POST_BUF_EMPTY on from a port's first plane: no storm while VP1's encoder settles                               |
 | `iommu-rockchip-attach-only.patch`                         | An IOMMU only its master enables                                                                                |
 | `iommu-rockchip-reset-a-bank-stuck-on-a-fault.patch`       | IOMMU: an idle bank stuck on a replayed fault reset unstalled, not left wedged                                  |
 | `media-rc-keymaps-h96max-m2-plus.patch`                    | The M2 Plus's IR remote keymap                                                                                  |
