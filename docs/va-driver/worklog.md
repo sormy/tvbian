@@ -802,6 +802,11 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
 - WebKit's empty HEVC 1080p60 run on `rk35xx-next2`, outside WebKit: a 10 s 1080p60 HEVC clip
   through `vah265dec` into DMA-BUF caps, as WebKit takes it, 30 runs on the M2 Plus, each 600
   pictures of 600 in 1.6 s. Not GStreamer's VA path alone.
+- The first pictures on `rk35xx`: a 10 s 1080p60 HEVC clip, each of its first 30 pictures timed as
+  FFmpeg hands it out, three runs a path. The 3518D: VA first at 1.0 s, worst gap 17 to 22 ms;
+  `hevc_rkmpp` first at 0.94 to 0.98 s, worst 7 ms. The M2 Plus on next2: VA first at 1.9 s on the
+  boot's first run, then 0.84 to 0.88 s, worst 10 ms; `v4l2request` 0.79 to 0.80 s, worst 6 ms. The
+  decoder keeps pace from the first picture; a stutter seen by eye lies past it.
 - GStreamer's VP9 at half FFmpeg's rate on next2 was the speed test's sink: `fakesink` takes no
   video meta, so `vavp9dec` copied each picture to system memory, 40% of its time in
   `gst_video_frame_copy_plane`; FFmpeg's side keeps its pictures in VA surfaces. Into

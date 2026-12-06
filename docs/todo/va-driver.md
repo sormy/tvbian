@@ -14,18 +14,14 @@ Highest first: a tier, then its items in order of reach.
       of several, the others at full rate; GStreamer's `vah265dec` into DMA-BUF alone, 30 runs of 30
       whole.
 - [ ] **A lost picture out without a second's wait**: with MPP, a picture lost when nothing later
-      has come out yet waits the sync's full second before it is given up black.
+      has come out yet waits the sync's full second before it is given up black. Known so far: the
+      appendix.
 - [ ] **A VC-1 stream MPP cannot parse costs no wait a packet**: on `rk35xx` each VC-1 packet whose
       picture has no layout yet waits 200 ms for one; every other codec waits only at a packet
       carrying a sequence header.
 - [ ] **Smooth from the first picture**: decoders stutter for the first seconds of a play, seen by
       eye, not measured; a warm-up before the first picture shows, a short delay in place of drops.
-      Kernel or driver is not known: the first pictures' times, through VA and our `ffmpeg`'s own
-      path, on each family, tell which; on `meson-gxl` the kernel's first HEVC sessions are one
-      cause.
-- [ ] **MPP's AFBC layout refused when it differs from the plan**: the driver plans it from MPP
-      1.1.0's own sizing, checked on the RK3528; a mismatch now lands in spare buffers it cannot
-      copy.
+      On `rk35xx` the decoder keeps pace from its first picture, both kernels: the appendix.
 - [ ] **`meson-gxl` MPEG-4 Simple now and then wrong**: `mpeg4-sp` gives one picture at 22.8 dB in
       about one run in three, on either driver build.
 - [ ] **`meson-gxl` VC-1 with slices refuses every wrong picture after a drain**: `vc1-ap-slices`
@@ -40,11 +36,14 @@ Highest first: a tier, then its items in order of reach.
       `meson-gxl`, with the system heap, VP9 and HEVC play with no copy; H.264 stops after about 11
       pictures, mpv waiting on one meson holds, and the drain losing its references.
 - [ ] **Chromium's sandbox**: every engine's device opened in `vaInitialize`, before the sandbox
-      closes; today each opens at its first context.
+      closes; today each opens at its first context. Not yet reproduced: the appendix.
 - [ ] **Chromium's linear YouTube 4K60 VP9 on the M2 Plus**: decode calls p99 216 ms, 10 pictures a
       second shown, where AFBC shows 56.8.
 - [ ] **4K in Debian's programs**: linear frames carry 1080p; 4K needs AFBC end to end, which a
       program gets only by listing the modifier at surface creation, and only Panfrost samples.
+- [ ] **MPP's AFBC layout refused when it differs from the plan**: the driver plans it from MPP
+      1.1.0's own sizing, checked on the RK3528; a mismatch now lands in spare buffers it cannot
+      copy. Reached only under the switch below, and never yet seen: first a size where they differ.
 - [ ] **AFBC for the client that lists it, on MPP**: Cedrus and `rkvdec` give AFBC to a client
       listing the modifier at `vaCreateSurfaces`; MPP only under `TVB_VA_AFBC`, a box-wide test
       switch that every 8-bit H.264, HEVC and VP9 client then gets, CPU readers refused.
@@ -52,7 +51,7 @@ Highest first: a tier, then its items in order of reach.
       With the switch, YouTube 4K60 VP9 on the M2 Plus shows 56.8 of 60 pictures a second.
 - [ ] **GStreamer on `rk35xx`**: an MPP plugin package; AirPlay mirroring (`uxplay`) needs it.
 - [ ] **Every family at our `ffmpeg`'s native rate through VA-API**, decoding only, frames left on
-      the GPU: `rk35xx` HEVC Main 10 at 88 to 89% when narrowed by the CPU; as P010 not measured.
+      the GPU: `rk35xx` HEVC Main 10 with MPP at 88%, left on the GPU as P010 too: the appendix.
 - [ ] **AV1 ranked `NONE` for the browser alone**: `tvb-va-driver` hides GStreamer's software AV1
       box-wide, so YouTube in WebKit picks VP9, and AV1 files play in no GStreamer player; the line
       moves to the browser's launcher once it is packaged.
@@ -118,3 +117,42 @@ Highest first: a tier, then its items in order of reach.
       `compare_parsed` 55.
 - [ ] **Standalone build**: `build.sh` reads repo paths, and the host engine needs
       `patches/ffmpeg9/0039`; a meson build of its own, and no licence yet.
+
+## Appendix: a lost picture out without a second's wait
+
+- Damaged clips on the 3518D now take 1 to 1.3 s beyond the clean clip, about that one second.
+- MPP 1.1.0's `MPP_DEC_QUERY` counts packets taken in (`dec_in_pkt_cnt`) and hardware runs done
+  (`dec_hw_run_cnt`), both zeroed at a reset: a picture its parser dropped never runs, one it holds
+  for reordering has. Neither count names a picture, so with two pending and one run missing the
+  lost one is not known; taking the wrong one paints a held, good picture black.
+
+## Appendix: smooth from the first picture
+
+- 1080p60 HEVC, each of the first 30 pictures timed as FFmpeg hands it out, three runs a path:
+  through VA and our `ffmpeg`'s own path every gap is within a 60 Hz frame, the 3518D's VA path
+  aside, 1 to 3 gaps of 29 at 17 to 22 ms. The first picture comes 0.8 to 1.0 s in on either path,
+  FFmpeg's own start; on the M2 Plus the first VA run of a boot 1.9 s.
+- Left: the player's and the compositor's first seconds; `meson-gxl`'s first HEVC sessions in its
+  kernel; `sunxi-h616`.
+
+## Appendix: Chromium's sandbox
+
+- No backend holds a device from `vaInitialize`: MPP, the stateful and the request backends each
+  open their nodes at a decoder context, so a sandbox already closed would refuse them.
+- Chromium 156 played YouTube through the driver on the M2 Plus with its sandbox on, so its broker
+  let the nodes in there; which nodes it allows, and on which engines, is not known.
+- Reproducing needs Chromium in a Wayland session: `--headless=new` on the M2 Plus gets no GPU
+  process (ANGLE wants an X display, or ES 3.0, which Lima lacks), so the video never reaches VA.
+
+## Appendix: HEVC Main 10 at the native rate
+
+- 4K60 Main 10, 240 pictures, best of three, pictures left where the decoder put them: the 3518D
+  through VA 51.0 fps against `hevc_rkmpp`'s 58.1 (88%); the M2 Plus on next2 67.8 against
+  `v4l2request`'s 69.2 (98%).
+- `perf` on the 3518D's VA run: 10% in `dma_sync_sg_for_cpu`'s cache invalidation and 10% in the
+  driver's own code, with no picture read by the CPU. With symbols and `perf probe`, a 60-picture
+  run: 9 pictures unpacked from NV15 to P010 (`nv15_unpack`, 21% of the samples), each into the one
+  surface FFmpeg derives at start, which keeps its memory after; and every picture's `mpp_get_frame`
+  syncing MPP's cached buffer for the CPU (9%), which nothing then reads. An uncached group,
+  measured: 25.4 fps on the GPU and 3.0 read by the CPU, against the cached 50.7 and 16.0. Left: the
+  9 unpacks into the derived surface, and MPP's own decode beside `hevc_rkmpp`'s.
