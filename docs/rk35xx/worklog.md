@@ -21,3 +21,11 @@ The vendor kernel, 6.1: its patches and fixes.
 - `screen.py` at 4K on the 3518: vendor 6.1 captures 3840x2160 whole, and a capture now and then
   holds the frame before, the GPU's in one run, llvmpipe's in another (99.92 % of bytes the same
   over three frames that recolour every triangle). next2 captures at half and passes, twice.
+
+## 2026-12-06 — warm reboots: the stranded box closed
+
+- The todo's "a warm reboot strands a box" blamed a watchdog count carried over a reboot; no log
+  shows one. The strands came from a box running its root from SD, the SD and SDIO cards failing
+  their first init after a reboot, since fixed in the trees.
+- The regression's reboot steps on the 3518, 3518D, M2 Plus, HK1 and R69, every kernel, 71 runs: 330
+  warm reboots, 330 back.

@@ -2,43 +2,40 @@
 
 What spans the family's boards.
 
-- [ ] **The Mali's fragment jobs at full speed after a kexec**: on the M20 they take 4.9 ms against
-      1.17 ms after a boot through U-Boot, either kernel, the GPU at 744 MHz both ways; something
-      U-Boot sets for the GPU the kernel does not.
-- [ ] **A hardware cursor plane**: the second graphics layer, OSD2, as a cursor plane, if the S905L3
-      has one usable; mainline `meson` drives OSD1 only.
-- [ ] **Keep an Amlogic board's Ethernet address, as `LAN_MAC` is kept on Rockchip.** It is the
-      unifykey `mac` slot, encrypted, so only the vendor U-Boot reads it (`keyman read mac`); the
-      stock env hands it to Android as `mac=`. Our `aml_autoscript` runs in that U-Boot: read it,
-      then `env export -t` `ethaddr` to fixed RAM for `boot.scr` to `env import` in the chained
-      U-Boot, which sets `local-mac-address`. ❓ `env export` in this U-Boot; a RAM address neither
-      relocates over.
+In order: bugs, a hang, a reset or a wrong picture first, those reproduced before those seen once;
+then missing features, the most used first; then performance short of stock or the vendor's.
 
-- [ ] **A TV remote's keys over HDMI CEC as input events.** `CONFIG_MEDIA_CEC_RC` cannot be set in
-      `meson64` or `meson64-next`: it needs `RC_CORE` built in where `CEC_CORE` is.
-- [ ] **No kernel self-tests in meson64.** 146 of its 4433 modules are KUnit and test modules, from
-      Armbian's config: off in `kernel/meson64.fragment` (`CONFIG_KUNIT`), then a boot on the M20.
-      The rest of its breadth stays: USB Wi-Fi, tuners and cameras are why a box is general.
-- [ ] **VC-1 and interlaced MPEG-4 decode exact**: SMPTE's SA00040 (176×144), SA00050 and SA10143
-      (interlaced fields) differ from software in every picture, and the last two miss one and
-      three; interlaced MPEG-4 comes out at 44 dB.
-- [ ] **The factory microcode our decoder does not drive**: the M20's `video_ucode.bin` also holds
-      `gxl_h263` (an H.263 decoder), `gxl_xvid_multi`, `gxl_mjpeg_multi` and the AVS builds. Whether
-      the multi-instance MPEG-4 decodes interlaced and quarter-pel MPEG-4 closer to software.
-- [ ] **7.3 decodes HEVC 4K as fast as 6.18**: `ffmpeg9`'s `v4l2m2m` on the M20 gets 51–52 fps on
-      7.3.7 against 54–56 on 6.18.66; VP9 4K is alike, 59–62 and 58–60.
-- [ ] **The S905L3 decodes HEVC 4K60 for a CPU reader**: 62 fps when the reader skips the CAPTURE
-      cache syncs (`V4L2_BUF_FLAG_NO_CACHE_INVALIDATE`, `_CLEAN`), 53 with them (`ffmpeg9`'s
-      `v4l2m2m`): the 12 MB invalidate runs in the interrupt thread while the decoder waits. Moved
-      to DQBUF it waits on the queue lock instead; completing pictures from a worker would hide it.
-- [ ] **Pictures in decode order on request**, so GStreamer's va decoders run on the M20:
-      `V4L2_CID_MPEG_VIDEO_DEC_DISPLAY_DELAY` 0 in `codec_hevc`'s and `codec_h264_g12a`'s output,
-      which the driver decides. H.264 on the GXLX2 runs the legacy microcode, whose DPB reorders by
-      itself: it first needs the multi-instance one the factory `amvdec_mh264.ko` drove. Through
-      `tvb-va-driver` today, GStreamer's `vah264dec` times out with no frame and `vah265dec` comes
-      out at 6 to 9 dB: GStreamer maps each picture before it feeds the next packet, and each sync
-      drains. FFmpeg reading 4K H.264 and HEVC back drains the same way, past its reorder delay, and
-      ends after 1 to 9 pictures.
+## Bugs
+
+- [ ] **H.264 pictures handed out while still references, on `meson-vdec`**: the GXLX2 runs
+      mainline's single-instance `codec_h264` with `gxl_h264.bin`, whose firmware keeps its
+      references in the client's CAPTURE buffers and gives a picture back when its own order allows.
+      A client that waits on each picture before sending more (mpv through VA, FFmpeg's
+      `hwdownload`) stalls after a few, and the drain that would free them ends the session
+      ("Missing L0 reference POC"). VP9 and HEVC keep their references apart and write the client's
+      picture as a second copy, which is why they play. The way out, from Amlogic's own driver
+      (media_modules `h264_multi/vmh264.c`): its MDEC double write before T7 only points a second
+      canvas at the picture (`MDEC_DOUBLEW_CFG1`) and is meant for a scaled-down copy, its 1:1
+      setting left out; what keeps H.264's references apart on G12A-class chips is its MMU mode,
+      references compressed in the decoder's own memory and the client's picture written by the HEVC
+      core's SAO stage (`hevc_sao_set_pic_buffer`), as our VP9 and HEVC already do. Chosen on 19
+      November: that port. Amlogic's driver allows it on the GXLX2 (`0x2a`, at least TXLX and not
+      GXLX), and the M20's factory `video_ucode.bin` carries its firmware, `g12a_h264_multi_mmu.bin`
+      and `gxl_h264_multi_mmu.bin`, run on the HEVC core beside MDEC's H.264. Steps: unpack the
+      firmware as the others are (done, from the factory file as its neighbours are); bring up the
+      multi-instance decoder (`codec_h264_g12a`, the factory's `g12a_h264_multi.bin`) on the GXLX2,
+      as Amlogic's driver runs it, which as it stands does not start there (19 November: its source
+      restarts with `search_valid=0`, no picture decoded; the firmware is the right one, Amlogic's
+      loader taking for the GXLX2 the newest at or below it, G12A's, so the parser, power or
+      clocking our driver gives the GXLX2 is what to compare); bring up the HEVC core's MMU and SAO
+      for H.264 from `codec_hevc_common.c`, references in its compressed buffers; then CAPTURE
+      buffers as output only, so `codec_h264_multi_queue_frame` hands each picture out at the
+      stream's reorder depth. The multi-instance firmware it needs, `gxlx2/g12a_h264_multi.bin` and
+      `g12a_h264_multi_mmu.bin` from the M20's stock, ships in the firmware package since 23
+      November, loaded by nothing until the port runs.
+- [ ] **MPEG-4 decodes after a drain**: `meson-vdec` takes the frames a START lets in, but decodes
+      none; the drain's end-of-sequence code leaves the firmware stopped. `video.py`'s `drain` suite
+      shows it.
 - [ ] **A VP9 picture out once decoded**, not at the next one's header: `codec_vp9` handles only
       `VP9_HEAD_PARSER_DONE`, so `codec_vp9_show_frame` returns picture N when packet N+1 arrives. A
       client that waits for each picture before the next packet, as GStreamer's `vavp9dec` does,
@@ -46,17 +43,15 @@ What spans the family's boards.
       picture on `HEVC_DECPIC_DATA_DONE`; whether this microcode raises it on a stream is to be
       found. Through `tvb-va-driver`, reading one VP9 picture back drains, and the drain ends the
       stream with an internal decoding error.
-- [ ] **HEVC 4K wrong once, then never again**: `hevc_v4l2m2m` on `hevc-4k30.mp4` (Main, B-frames)
-      gave 0 of 60 frames right with "Missing L0 reference POC 8, using POC 10/12", after a run of
-      VA and native HEVC 4K decodes and speed tests; fresh, and after VP9 4K decodes, 60 of 60 with
-      CMA near 400 MB free. When it shows again: the CMA free, the CAPTURE count and what ran
-      before.
-- [ ] **VC-1 Advanced profile**: through `tvb-va-driver` 6 of 60 pictures arrive, the rest held or
-      refused; `ffmpeg9`'s `vc1_v4l2m2m` decodes the same stream at 18.9 dB Y, `vc1-ap-slices`
-      at 17.
-- [ ] **`0040` on a built kernel**: tested as a module built outside the kernel tree on 7.3.5, which
-      also failed MPEG-4 and VC-1 that the installed module passes; to show on a kernel built with
-      it that only VP9 changed.
+- [ ] **NV12 on the M20's overlay from the first commit after boot**: on a fresh boot, with the
+      stand-in screen hot-plugged just before, the meson overlay refuses every NV12 commit (EINVAL)
+      for a stretch, the decoder's dma-bufs and dumb buffers alike, then takes them (fuseamp, 19
+      November). The refusal once taken for a CPU map of the picture was this one, the first display
+      use after an idle. It needs the boot's first mode set followed at once by NV12: with the
+      screen up 20 s first, a fresh boot's first NV12 play is taken whole, and a later re-plug and
+      play is too. Something of the plane's or VPU's setup finishing after that first mode set.
+      Traced: while every commit was refused the CRTC gave 2 vblank events in 30 s, and 58 a second
+      once they were taken; the display was not scanning out yet after the first mode set.
 - [ ] **`meson-vdec`'s first HEVC decode after idle at its rate**: twice, 51 ms a picture for the
       first 20 seconds and normal after, not from the page cache; a clock or the firmware's load is
       to look at. On a fresh boot with `0041` (no abort) the first 1080p24 HEVC play still drops 230
@@ -85,54 +80,74 @@ What spans the family's boards.
       reference" ending each stall is the player's: over 0.5 s behind it skips to the next CRA,
       whose RASL pictures reference what it skipped (fuseamp fixes that). So the decoder is sound
       here; the cause is the display not scanning out after its first mode set, the item below.
-- [ ] **VP9 pictures lent in place by `meson-vdec`**: its VP9 CAPTURE queue grants only the 16
-      buffers the decoder holds, so `tvb-va-driver` copies every picture out on the CPU. A few above
-      its minimum, as its H.264 and HEVC queues take, would let it lend them; CPU only, VP9 4K
-      through VA already plays at 99% of native.
-- [ ] **NV12 on the M20's overlay from the first commit after boot**: on a fresh boot, with the
-      stand-in screen hot-plugged just before, the meson overlay refuses every NV12 commit (EINVAL)
-      for a stretch, the decoder's dma-bufs and dumb buffers alike, then takes them (fuseamp, 19
-      November). The refusal once taken for a CPU map of the picture was this one, the first display
-      use after an idle. It needs the boot's first mode set followed at once by NV12: with the
-      screen up 20 s first, a fresh boot's first NV12 play is taken whole, and a later re-plug and
-      play is too. Something of the plane's or VPU's setup finishing after that first mode set.
-      Traced: while every commit was refused the CRTC gave 2 vblank events in 30 s, and 58 a second
-      once they were taken; the display was not scanning out yet after the first mode set.
-- [ ] **H.264 pictures handed out while still references, on `meson-vdec`**: the GXLX2 runs
-      mainline's single-instance `codec_h264` with `gxl_h264.bin`, whose firmware keeps its
-      references in the client's CAPTURE buffers and gives a picture back when its own order allows.
-      A client that waits on each picture before sending more (mpv through VA, FFmpeg's
-      `hwdownload`) stalls after a few, and the drain that would free them ends the session
-      ("Missing L0 reference POC"). VP9 and HEVC keep their references apart and write the client's
-      picture as a second copy, which is why they play. The way out, from Amlogic's own driver
-      (media_modules `h264_multi/vmh264.c`): its MDEC double write before T7 only points a second
-      canvas at the picture (`MDEC_DOUBLEW_CFG1`) and is meant for a scaled-down copy, its 1:1
-      setting left out; what keeps H.264's references apart on G12A-class chips is its MMU mode,
-      references compressed in the decoder's own memory and the client's picture written by the HEVC
-      core's SAO stage (`hevc_sao_set_pic_buffer`), as our VP9 and HEVC already do. Chosen on 19
-      November: that port. Amlogic's driver allows it on the GXLX2 (`0x2a`, at least TXLX and not
-      GXLX), and the M20's factory `video_ucode.bin` carries its firmware, `g12a_h264_multi_mmu.bin`
-      and `gxl_h264_multi_mmu.bin`, run on the HEVC core beside MDEC's H.264. Steps: unpack the
-      firmware as the others are (done, from the factory file as its neighbours are); bring up the
-      multi-instance decoder (`codec_h264_g12a`, the factory's `g12a_h264_multi.bin`) on the GXLX2,
-      as Amlogic's driver runs it, which as it stands does not start there (19 November: its source
-      restarts with `search_valid=0`, no picture decoded; the firmware is the right one, Amlogic's
-      loader taking for the GXLX2 the newest at or below it, G12A's, so the parser, power or
-      clocking our driver gives the GXLX2 is what to compare); bring up the HEVC core's MMU and SAO
-      for H.264 from `codec_hevc_common.c`, references in its compressed buffers; then CAPTURE
-      buffers as output only, so `codec_h264_multi_queue_frame` hands each picture out at the
-      stream's reorder depth. The multi-instance firmware it needs, `gxlx2/g12a_h264_multi.bin` and
-      `g12a_h264_multi_mmu.bin` from the M20's stock, ships in the firmware package since 23
-      November, loaded by nothing until the port runs.
+- [ ] **VC-1 Advanced profile**: through `tvb-va-driver` 6 of 60 pictures arrive, the rest held or
+      refused; `ffmpeg9`'s `vc1_v4l2m2m` decodes the same stream at 18.9 dB Y, `vc1-ap-slices`
+      at 17.
+- [ ] **VC-1 and interlaced MPEG-4 decode exact**: SMPTE's SA00040 (176×144), SA00050 and SA10143
+      (interlaced fields) differ from software in every picture, and the last two miss one and
+      three; interlaced MPEG-4 comes out at 44 dB.
+- [ ] **U-Boot's framebuffer handed over when `meson-drm` binds**: on the M20 a `simpledrm` card for
+      the 720x576 composite framebuffer stays registered beside it, its `Unknown-1` connector read
+      as connected.
+- [ ] **`0040` on a built kernel**: tested as a module built outside the kernel tree on 7.3.5, which
+      also failed MPEG-4 and VC-1 that the installed module passes; to show on a kernel built with
+      it that only VP9 changed.
+- [ ] **`probe.py` reads an Amlogic SoC's PLLs and DMA**: its checks look for Rockchip's names, so
+      they read "does not work" on the M20 whatever the kernel does.
+- [ ] **`video.py` on `meson-vdec` without a reset**, on 6.18 and 7.3 alike; the M20's pstore holds
+      the record.
+- [ ] **No damaged stream hangs `meson-vdec`**: on the M20, with `meson-codecs/0043` the suite's
+      damaged 10-bit HEVC still hung it once, about 2 h into a run, and not since in 175 tries; with
+      `0045` on 7.3.7, `h264i422:sparse` once, not on its rerun.
+- [ ] **A clean HEVC decode is bit-exact after any damaged run on 6.18**: once on the M20, late in a
+      full `video.py --suite corrupt`, clean HEVC failed 4 of 5 and MPEG-4 once; not reproduced
+      since.
+- [ ] **HEVC 4K wrong once, then never again**: `hevc_v4l2m2m` on `hevc-4k30.mp4` (Main, B-frames)
+      gave 0 of 60 frames right with "Missing L0 reference POC 8, using POC 10/12", after a run of
+      VA and native HEVC 4K decodes and speed tests; fresh, and after VP9 4K decodes, 60 of 60 with
+      CMA near 400 MB free. When it shows again: the CMA free, the CAPTURE count and what ran
+      before.
+
+## Missing features
+
+- [ ] **Pictures in decode order on request**, so GStreamer's va decoders run on the M20:
+      `V4L2_CID_MPEG_VIDEO_DEC_DISPLAY_DELAY` 0 in `codec_hevc`'s and `codec_h264_g12a`'s output,
+      which the driver decides. H.264 on the GXLX2 runs the legacy microcode, whose DPB reorders by
+      itself: it first needs the multi-instance one the factory `amvdec_mh264.ko` drove. Through
+      `tvb-va-driver` today, GStreamer's `vah264dec` times out with no frame and `vah265dec` comes
+      out at 6 to 9 dB: GStreamer maps each picture before it feeds the next packet, and each sync
+      drains. FFmpeg reading 4K H.264 and HEVC back drains the same way, past its reorder delay, and
+      ends after 1 to 9 pictures.
+- [ ] **Keep an Amlogic board's Ethernet address, as `LAN_MAC` is kept on Rockchip.** It is the
+      unifykey `mac` slot, encrypted, so only the vendor U-Boot reads it (`keyman read mac`); the
+      stock env hands it to Android as `mac=`. Our `aml_autoscript` runs in that U-Boot: read it,
+      then `env export -t` `ethaddr` to fixed RAM for `boot.scr` to `env import` in the chained
+      U-Boot, which sets `local-mac-address`. ❓ `env export` in this U-Boot; a RAM address neither
+      relocates over.
+- [ ] **A TV remote's keys over HDMI CEC as input events.** `CONFIG_MEDIA_CEC_RC` cannot be set in
+      `meson64` or `meson64-next`: it needs `RC_CORE` built in where `CEC_CORE` is.
 - [ ] **Constrained baseline from `meson-venc`'s H.264**: it encodes with the CABAC microcode
       (`ga_h264_enc_cabac`), so Main only, and a WebKit call, which asks for constrained baseline,
       cannot use it. The tree also names a CAVLC microcode (`gxl_h264_enc`), untried on the GXLX2.
 - [ ] **CBR from `meson-venc`'s H.264**: it lists VBR only, and lands 15 to 28% under its target at
       2 to 4 Mbit/s; WebKit's WebRTC asks `vah264enc` for CBR, which then fails to set on the M20.
+- [ ] **6-channel LPCM to HDMI**, as the vendor offers it: the I2S encoder takes 2 or 8 channels.
+      See the appendix.
+- [ ] **HDMI 4096x2160@60 and YCbCr 4:2:0 on request**: mainline `meson` refuses the DCI 4K mode,
+      and offers no colour-format property, so a client cannot ask for 4:2:0 to reach 4K60 at 10
+      bits.
+- [ ] **An underrun count for the VPU.** Without one the rating's 4K60 is unmeasured, and 4K60 NV12
+      video is known to glitch. `VIU_OSD1_FIFO_CTRL_STAT` bit 20 moves only when memory is starved,
+      but it is no sticky flag: a screen, to tie it to what shows, or the register's documentation.
+- [ ] **Deep suspend, woken by a remote**: the GXLX2 offers `s2idle` only.
+- [ ] **A hardware cursor plane**: the second graphics layer, OSD2, as a cursor plane, if the S905L3
+      has one usable; mainline `meson` drives OSD1 only.
 - [ ] **A JPEG encoder on the S905L3**: the factory `video_ucode.bin` carries `gxl_jpeg_enc`.
-- [ ] **MPEG-4 decodes after a drain**: `meson-vdec` takes the frames a START lets in, but decodes
-      none; the drain's end-of-sequence code leaves the firmware stopped. `video.py`'s `drain` suite
-      shows it.
+- [ ] **GE2D, the 2D blit and scaling engine**, through V4L2 mem2mem: mainline's `meson-ge2d` drives
+      the AXG's only.
+- [ ] **The factory microcode our decoder does not drive**: the M20's `video_ucode.bin` also holds
+      `gxl_h263` (an H.263 decoder), `gxl_xvid_multi`, `gxl_mjpeg_multi` and the AVS builds. Whether
+      the multi-instance MPEG-4 decodes interlaced and quarter-pel MPEG-4 closer to software.
 - [ ] **The crypto engine in full, as the S905X's datasheet lists it**: mainline's `gxl-crypto`
       offers `ecb(aes)` and `cbc(aes)` only, of AES ECB/CBC/CTR, DES/TDES, HMAC
       SHA-1/SHA-224/SHA-256 and CRC. The S905L3 has no public datasheet, and its vendor kernel
@@ -146,19 +161,25 @@ What spans the family's boards.
       display-management cores is open, and Amlogic's driver wants Dolby's `dovi.ko`, which only a
       box's own firmware may supply. Meanwhile `video.py` checks Dolby Vision profile 8.1 as its
       HDR10 base layer and refuses or flags profile 5, whose base is IPTPQc2.
-- [ ] **6-channel LPCM to HDMI**, as the vendor offers it: the I2S encoder takes 2 or 8 channels.
-      See the appendix.
-- [ ] **HDMI 4096x2160@60 and YCbCr 4:2:0 on request**: mainline `meson` refuses the DCI 4K mode,
-      and offers no colour-format property, so a client cannot ask for 4:2:0 to reach 4K60 at 10
-      bits.
-- [ ] **GE2D, the 2D blit and scaling engine**, through V4L2 mem2mem: mainline's `meson-ge2d` drives
-      the AXG's only.
-- [ ] **Deep suspend, woken by a remote**: the GXLX2 offers `s2idle` only.
-- [ ] **U-Boot's framebuffer handed over when `meson-drm` binds**: on the M20 a `simpledrm` card for
-      the 720x576 composite framebuffer stays registered beside it, its `Unknown-1` connector read
-      as connected.
-- [ ] **`probe.py` reads an Amlogic SoC's PLLs and DMA**: its checks look for Rockchip's names, so
-      they read "does not work" on the M20 whatever the kernel does.
+- [ ] **No kernel self-tests in meson64.** 146 of its 4433 modules are KUnit and test modules, from
+      Armbian's config: off in `kernel/meson64.fragment` (`CONFIG_KUNIT`), then a boot on the M20.
+      The rest of its breadth stays: USB Wi-Fi, tuners and cameras are why a box is general.
+
+## Performance
+
+- [ ] **7.3 decodes HEVC 4K as fast as 6.18**: `ffmpeg9`'s `v4l2m2m` on the M20 gets 51–52 fps on
+      7.3.7 against 54–56 on 6.18.66; VP9 4K is alike, 59–62 and 58–60.
+- [ ] **The S905L3 decodes HEVC 4K60 for a CPU reader**: 62 fps when the reader skips the CAPTURE
+      cache syncs (`V4L2_BUF_FLAG_NO_CACHE_INVALIDATE`, `_CLEAN`), 53 with them (`ffmpeg9`'s
+      `v4l2m2m`): the 12 MB invalidate runs in the interrupt thread while the decoder waits. Moved
+      to DQBUF it waits on the queue lock instead; completing pictures from a worker would hide it.
+- [ ] **VP9 pictures lent in place by `meson-vdec`**: its VP9 CAPTURE queue grants only the 16
+      buffers the decoder holds, so `tvb-va-driver` copies every picture out on the CPU. A few above
+      its minimum, as its H.264 and HEVC queues take, would let it lend them; CPU only, VP9 4K
+      through VA already plays at 99% of native.
+- [ ] **The Mali's fragment jobs at full speed after a kexec**: on the M20 they take 4.9 ms against
+      1.17 ms after a boot through U-Boot, either kernel, the GPU at 744 MHz both ways; something
+      U-Boot sets for the GPU the kernel does not.
 
 ## Appendix: CoreELEC's vendor code as the reference
 

@@ -1,80 +1,70 @@
 # Rockchip on mainline: what is left
 
-What the RK3528 and RK3518 still need on mainline before it replaces the vendor kernel. Each item is
-small unless marked (medium).
+What the RK3528 and RK3518 still need on mainline before it replaces the vendor kernel.
 
-## Video
+In order: bugs, a hang, a reset or a wrong picture first, those reproduced before those seen once;
+then missing features, the most used first; then performance short of stock or the vendor's.
 
-- [ ] (medium) 4K HEVC as fast as the vendor's MPP: 8460 µs a frame against 8327 on the 3518, with
-      jobs linked. Clocks, every non-address register, the decoder's QoS and the SRAM's choice are
-      the vendor's; the buffers' placement in DDR and their IOMMU mapping are what remain.
-- [ ] H.264 MBAFF decoded whole on next2: the VA suite's `h264-mbaff` comes out 29 of 30 pictures
-      through `tvb-va-driver` on the M2 Plus, FFmpeg's and GStreamer's alike; MPP decodes all 30.
+## Bugs
+
+- [ ] DDR rate changes that never hang the SoC, and a cooling device on them. BL31 v1.21, rkbin's
+      newest, hangs within a few changes on both kernels, so the driver offers the loader's rate
+      alone.
 - [ ] A decoder timeout during `stop_streaming` recovered without a kernel warning: on 7.3.7 the
       watchdog finished a job whose buffer videobuf2 had already returned, a WARN in
       `vb2_buffer_done` from `rkvdec_watchdog_func`, under the VA suite's sparse HEVC damage.
-- [ ] H.264 4:2:2 field pictures (PAFF) tested; no encoder at hand writes them.
-- [ ] The encoder's ARGB1555 and ARGB4444 sources, as MPP sets them. Each so set stops the SoC's
-      buses, the MMC hosts with them, past the watchdog, so both are refused.
 - [ ] A failed encoder job given the timeout's full reset, core and IOMMU, tested on a job that
       fails rather than times out.
-- [ ] JPEG decode by region, as the datasheet lists; its register is unknown.
-- [ ] What the GRF memory bits for VDPU2, RGA and VDPP that Android sets do; they stay unset. No
-      open source reads them and no TRM is at hand.
-- [ ] No MPP once every Rockchip board runs mainline: video through `rkvdec` and Hantro by V4L2, and
-      what exists only for MPP retired: `tvb-va-driver`'s MPP backend and its `libmpp`,
-      `patches/mpp`, `patches/wpewebkit` `0001`, and our FFmpeg's `*_rkmpp` decoders.
+- [ ] H.264 MBAFF decoded whole on next2: the VA suite's `h264-mbaff` comes out 29 of 30 pictures
+      through `tvb-va-driver` on the M2 Plus, FFmpeg's and GStreamer's alike; MPP decodes all 30.
+- [ ] A test kernel's boot through U-Boot checked unattended on every board, its default untouched;
+      today only the HK1's, picked at U-Boot's menu over its serial console.
+- [ ] The RK3528 translation's dropped xHCI quirks shown safe with a USB 3 device in the port; the
+      boot logo, and `system-monitor`'s floors (PVTM's low-temperature item above).
+- [ ] The H96 Max RK3528 booting with the VOP IOMMU on, which next2's `cma=16M` assumes; the box is
+      away.
+- [ ] next2 booting every time: the HK1 did not come up on 7.3.7 after the regression's install, and
+      pstore holds hard lockups at 16 s on CPU 1 (HK1, a debug 7.3.7) and CPU 0 (3518, 7.3.6).
 
-## Display
+## Missing features
 
 - [ ] HDMI passthrough on next2: the M2 Plus's HDMI card takes IEC958 subframes and plays them in
       real time, yet dw-hdmi sends them as LPCM (`AUD_CONF1` 0x18, `AUD_CONF2` 0x4, not BPCUV with
       NLPCM or HBR): `linux-sunxi/0500` and the I2S side, as the H313 has them; `display.py`'s
       `hdmi audio` checks each transport.
-- [ ] next2 booting every time: the HK1 did not come up on 7.3.7 after the regression's install, and
-      pstore holds hard lockups at 16 s on CPU 1 (HK1, a debug 7.3.7) and CPU 0 (3518, 7.3.6).
-- [ ] Esmart regions seen on a screen; so far only by writeback.
-- [ ] Composite cable detection through the VDAC, which the datasheet lists.
-- [ ] The H96 Max RK3528 booting with the VOP IOMMU on, which next2's `cma=16M` assumes; the box is
-      away.
-
-## Power and thermal
-
-- [ ] DDR rate changes that never hang the SoC, and a cooling device on them. BL31 v1.21, rkbin's
-      newest, hangs within a few changes on both kernels, so the driver offers the loader's rate
-      alone.
-- [ ] (medium) PVTM's floor below 10 °C (900 mV). It changes nothing where the GPU shares `vdd_cpu`;
-      on a board where the GPU has its own rail, the GPU runs at 875 mV.
-- [ ] PVTM's per-chip floor (`mbist-vmin`) and OTP's voltage offset (`opp-info`) applied; both are
-      no-ops on every chip read here.
-- [ ] Idle temperature compared with the vendor beside an idle reference box; shelf drift hides the
-      difference today.
-
-## Wake and input
-
+- [ ] SDR104 working with the M2 Plus's SD card; the vendor uses `rockchip,use-v2-tuning`.
 - [ ] The TV's power key over CEC waking the box, as the vendor's `hdmi_cec_key` does.
 - [ ] A Bluetooth remote's key waking the box, as the vendor's `bt-powerkey` does.
-
-## Storage, network and audio
-
-- [ ] (medium) SDR104 working with the M2 Plus's SD card; the vendor uses `rockchip,use-v2-tuning`.
 - [ ] HDMI audio's SAI clocks kept running between streams, as the vendor's are; whether a stream's
       start is clipped is untested.
-
-## Crypto
-
-- [ ] (medium) AES CMAC on the engine, and RSA faster than the CPU's (4% behind today).
-- [ ] The RK3528 translation's dropped xHCI quirks shown safe with a USB 3 device in the port; the
-      boot logo, and `system-monitor`'s floors (PVTM's low-temperature item above).
+- [ ] The encoder's ARGB1555 and ARGB4444 sources, as MPP sets them. Each so set stops the SoC's
+      buses, the MMC hosts with them, past the watchdog, so both are refused.
+- [ ] Composite cable detection through the VDAC, which the datasheet lists.
+- [ ] AES CMAC on the engine, and RSA faster than the CPU's (4% behind today).
+- [ ] PVTM's floor below 10 °C (900 mV). It changes nothing where the GPU shares `vdd_cpu`; on a
+      board where the GPU has its own rail, the GPU runs at 875 mV.
+- [ ] PVTM's per-chip floor (`mbist-vmin`) and OTP's voltage offset (`opp-info`) applied; both are
+      no-ops on every chip read here.
 - [ ] Every mainline patch sendable upstream as it stands: `patches/linux-rockchip-mainline`, the
       RK3528 dtsi changes among them, one change each, checkpatch `--strict` clean, each property in
       a binding. Not there yet: PVTM binning, vendor properties, and a cpufreq module that measures
       the GPU. Board trees stay downstream.
+- [ ] No MPP once every Rockchip board runs mainline: video through `rkvdec` and Hantro by V4L2, and
+      what exists only for MPP retired: `tvb-va-driver`'s MPP backend and its `libmpp`,
+      `patches/mpp`, `patches/wpewebkit` `0001`, and our FFmpeg's `*_rkmpp` decoders.
+- [ ] H.264 4:2:2 field pictures (PAFF) tested; no encoder at hand writes them.
+- [ ] Esmart regions seen on a screen; so far only by writeback.
+- [ ] JPEG decode by region, as the datasheet lists; its register is unknown.
+- [ ] What the GRF memory bits for VDPU2, RGA and VDPP that Android sets do; they stay unset. No
+      open source reads them and no TRM is at hand.
+- [ ] Idle temperature compared with the vendor beside an idle reference box; shelf drift hides the
+      difference today.
 
-## Testing
+## Performance
 
-- [ ] A test kernel's boot through U-Boot checked unattended on every board, its default untouched;
-      today only the HK1's, picked at U-Boot's menu over its serial console.
+- [ ] 4K HEVC as fast as the vendor's MPP: 8460 µs a frame against 8327 on the 3518, with jobs
+      linked. Clocks, every non-address register, the decoder's QoS and the SRAM's choice are the
+      vendor's; the buffers' placement in DDR and their IOMMU mapping are what remain.
 
 ## On hold
 
