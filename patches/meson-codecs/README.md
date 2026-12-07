@@ -56,6 +56,7 @@ in-tree: `patches/linux-meson/` `0002` puts meson-sm1-codecs's decoder under
 | `0047` | a CAPTURE stop drops the buffer returns queued for the firmware     |
 | `0048` | a START waits for the drain to stop the queue                       |
 | `0049` | a START after a drain restarts the decoder                          |
+| `0050` | a size found while the decoder starts is taken once it has started  |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |

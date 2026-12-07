@@ -1,0 +1,91 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 7 Dec 2026 02:00:00 -0500
+Subject: [PATCH] media: meson: vdec: a size found while the decoder starts is
+ taken once started
+
+MJPEG, MPEG-4 and VC-1 take their size from the OUTPUT format and report
+it from the codec's start. A client that started CAPTURE before its first
+frame, as these formats allow, got the CAPTURE queue resumed from inside
+that start: the firmware was rebooted while it was still being loaded,
+and the stream's first pictures never came. Mark the session starting
+around the power-on, and resume the CAPTURE queue once it is done.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ vdec/vdec.c         | 10 ++++++++++
+ vdec/vdec.h         |  2 ++
+ vdec/vdec_helpers.c | 10 ++++++++--
+ 3 files changed, 20 insertions(+), 2 deletions(-)
+
+diff --git a/vdec/vdec.c b/vdec/vdec.c
+index d7ec84a..8a8504c 100644
+--- a/vdec/vdec.c
++++ b/vdec/vdec.c
+@@ -890,7 +890,17 @@ static int vdec_start_decoder(struct amvdec_session *sess)
+ 		disable_irq(irq);
+ 		vdec_set_current_session(core, sess);
+ 
++		sess->starting = true;
+ 		ret = vdec_poweron(sess);
++		sess->starting = false;
++		if (!ret && sess->status == STATUS_NEEDS_RESUME && sess->changed_format) {
++			ret = vdec_resume_capture(sess);
++			if (ret) {
++				vdec_stop_hardware(sess);
++				if (codec_ops->release && sess->priv)
++					codec_ops->release(sess);
++			}
++		}
+ 		if (ret) {
+ 			vdec_set_current_session(core, NULL);
+ 			enable_irq(irq);
+diff --git a/vdec/vdec.h b/vdec/vdec.h
+index 17c1529..ff5f44a 100644
+--- a/vdec/vdec.h
++++ b/vdec/vdec.h
+@@ -385,6 +385,8 @@ struct amvdec_session {
+ 	struct mutex drain_lock;
+ 	/* held by a STOP's drain until the queue is stopped: a START waits for it */
+ 	struct mutex stop_lock;
++	/* the decoder is starting: a size it finds then is taken once it has started */
++	bool starting;
+ 	/* CAPTURE is the decoded picture divided by this each way: 1, 2 or 4 */
+ 	u32 dw_ratio;
+ 	/* a COMPOSE selection's rectangle; 0x0 takes the module parameters */
+diff --git a/vdec/vdec_helpers.c b/vdec/vdec_helpers.c
+index 37edb54..b86401c 100644
+--- a/vdec/vdec_helpers.c
++++ b/vdec/vdec_helpers.c
+@@ -778,6 +778,7 @@ void amvdec_src_change(struct amvdec_session *sess, u32 width,
+ 		       u32 height, u32 dpb_size, u8 bitdepth)
+ {
+ 	bool capture_ready;
++	bool defer;
+ 
+ 	/* CAPTURE buffers sized for no picture would be refused by videobuf2 */
+ 	if (!width || !height) {
+@@ -801,8 +802,13 @@ void amvdec_src_change(struct amvdec_session *sess, u32 width,
+ 		capture_ready = false;
+ 	sess->bitdepth = bitdepth;
+ 
++	/* the decoder starting: its start resumes the CAPTURE queue once it is done */
++	defer = sess->streamon_cap && capture_ready && sess->starting;
+ 	/* Keep decoding if the active capture queue can hold the new format. */
+-	if (sess->streamon_cap && capture_ready) {
++	if (defer) {
++		sess->status = STATUS_NEEDS_RESUME;
++		sess->changed_format = true;
++	} else if (sess->streamon_cap && capture_ready) {
+ 		if (!sess->fmt_out->codec_ops->resume(sess)) {
+ 			sess->status = STATUS_RUNNING;
+ 			WRITE_ONCE(sess->source_change_pending, false);
+@@ -829,7 +835,7 @@ void amvdec_src_change(struct amvdec_session *sess, u32 width,
+ 	 * CAPTURE, which powers the decoder off and drops the reference state
+ 	 * of codecs without context switching (VP9 lost its first keyframe).
+ 	 */
+-	if (sess->status != STATUS_RUNNING)
++	if (sess->status != STATUS_RUNNING && !defer)
+ 		v4l2_event_queue_fh(&sess->fh, &amvdec_src_change_event);
+ }
+ EXPORT_SYMBOL_GPL(amvdec_src_change);

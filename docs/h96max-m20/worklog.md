@@ -2090,3 +2090,20 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - The decode suite with `0049` against `0048`, 7.3.7 and 6.18.66: the same verdicts case for case,
   but MJPEG 48x48 on 6.18. It came out flaky, no picture in 60 s, and is so with `0048` too: one of
   five with `0049`, three of five with `0048`.
+
+## 2026-12-07 — CAPTURE set up before the first frame
+
+- The `drain` suite runs each codec twice, CAPTURE set up before the first frame and after it.
+- Before, on 7.3.7 with `0049`: MJPEG and MPEG-4 gave 140 of 150 pictures, the first round lost; the
+  four codecs that find their size in the stream passed.
+- Traced: MJPEG reports its size from its own start. With CAPTURE already streaming, that resumed
+  the queue there, and the resume rebooted the firmware inside `vdec_1_resume` while it was still
+  loading it. MPEG-4 and VC-1 report from the same place.
+- `0050`: the session marks the power-on as starting; a size found then is taken once it is done, by
+  the resume STREAMON uses. All twelve cases pass on 7.3.7: 150 of 150, no kernel line.
+- Its first version held the size event back whenever the decoder was starting, not only when it
+  deferred the resume: MJPEG 48x48 failed 6 of 10 decodes against 2 of 10 without `0050`. Held back
+  only when deferred, it fails 2 of 10, the flake on the todo.
+- 6.18.66: with `0049`, MJPEG and MPEG-4 gave 140 of 150 with CAPTURE first; with `0050`, 150.
+- The 6.18 suite run with `0050` stopped at MPEG-2's drain, the box reset, no pstore record. The
+  same case ten times on its own, both orders, `0050` loaded: 150 of 150 each, no reset.

@@ -1468,9 +1468,10 @@ DRAIN_CODECS = {
 }
 
 
-def drain_case(ff, device, codec):
+def drain_case(ff, device, codec, capture_first):
     """DRAIN_ROUNDS times the stream from its start, a STOP and a START: every frame comes out
-    once, a LAST ends each drain, and the kernel logs nothing."""
+    once, a LAST ends each drain, and the kernel logs nothing; CAPTURE set up before the first
+    frame, or as FFmpeg does."""
     fourcc, enc = DRAIN_CODECS[codec]
     width, height = DRAIN_SIZE
     stream = Path(f"{BOX_DIR}/drain.{codec}")
@@ -1482,7 +1483,13 @@ def drain_case(ff, device, codec):
     )
     before = dmesg_lines()
     got = v4l2_drain.drain_restart(
-        device, fourcc, stream.read_bytes(), DRAIN_SIZE, DRAIN_ROUNDS, DRAIN_WAIT_MS
+        device,
+        fourcc,
+        stream.read_bytes(),
+        DRAIN_SIZE,
+        DRAIN_ROUNDS,
+        DRAIN_WAIT_MS,
+        capture_first,
     )
     stream.unlink()
     kernel = kernel_errors(before)
@@ -2124,9 +2131,10 @@ def cmd_box(args):
     if "drain" in args.suite and "drain_decoder" in eng:
         device = converter_device(eng["drain_decoder"])
         for codec in DRAIN_CODECS:
-            start("drain", codec)("1080")
-            rec = drain_case(ff, device, codec) if device else {"verdict": "unoffered"}
-            emit(dict(rec, suite="drain", codec=codec, size="1080"))
+            for capture_first, size in ((False, "1080"), (True, "1080-capture-first")):
+                start("drain", codec)(size)
+                rec = drain_case(ff, device, codec, capture_first) if device else {}
+                emit(dict(rec or {"verdict": "unoffered"}, suite="drain", codec=codec, size=size))
     if "fields" in args.suite:
         for device in frame_per_frame_devices():
             start("fields", os.path.basename(device))("1080")

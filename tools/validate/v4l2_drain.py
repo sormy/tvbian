@@ -140,7 +140,9 @@ def dynamic_resolution(fd: int, pixelformat: int) -> bool:
 class Decoder:
     """One session: OUTPUT buffers mapped for writing, CAPTURE pictures and LAST buffers counted."""
 
-    def __init__(self, path: str, fourcc: str, width: int, height: int, wait_ms: int):
+    def __init__(
+        self, path: str, fourcc: str, width: int, height: int, wait_ms: int, capture_first: bool
+    ):
         self.fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
         self.wait_ms = wait_ms
         self.progress = time.monotonic()
@@ -159,6 +161,8 @@ class Decoder:
         self.capture_planes = 0
         self.pictures = self.lasts = 0
         self.announces_size = dynamic_resolution(self.fd, pixelformat)
+        if capture_first:
+            self.start_capture()
 
     def close(self) -> None:
         for m in self.maps:
@@ -270,11 +274,18 @@ class Decoder:
 
 
 def drain_restart(
-    device: str, fourcc: str, stream: bytes, size: tuple[int, int], rounds: int, wait_ms: int
+    device: str,
+    fourcc: str,
+    stream: bytes,
+    size: tuple[int, int],
+    rounds: int,
+    wait_ms: int,
+    capture_first: bool,
 ) -> Drained:
-    """rounds of: the stream's frames sent from its start, then a drain and a restart."""
+    """rounds of: the stream's frames sent from its start, then a drain and a restart; CAPTURE set
+    up before the first frame, or as FFmpeg does, at the size event or after the first frame."""
     frames = frames_of(stream, fourcc)
-    dec = Decoder(device, fourcc, *size, wait_ms)
+    dec = Decoder(device, fourcc, *size, wait_ms, capture_first)
     sent, hung = 0, ""
     try:
         for _ in range(rounds):

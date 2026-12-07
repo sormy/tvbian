@@ -68,9 +68,9 @@ layout; `conceal` decodes each codec's 1080p clip with a span zeroed mid-stream,
 the software decoder's; `refusal` sends what a driver must refuse, a header that hangs the engine or
 an encode past its limits, and `convert` puts a frame through each mem2mem converter, a 1:1 copy
 exact and a scale near FFmpeg's. `drain` stops and restarts a stateful decoder 15 times over 10
-frames of each codec it takes: every frame out once, a LAST each stop. `--skip` takes a regex over
-`<suite>:<codec>-<size>` for the cases known to hang a box its watchdog does not reset: recorded as
-skipped, never run, so the pass finishes.
+frames of each codec it takes, CAPTURE set up before the first frame and after it: every frame out
+once, a LAST each stop. `--skip` takes a regex over `<suite>:<codec>-<size>` for the cases known to
+hang a box its watchdog does not reset: recorded as skipped, never run, so the pass finishes.
 
 `report` gives the largest passing size per codec, its frame rate, the largest that runs at 24 fps,
 and what failed past it; `matrix` the whole grid, the table a board's `board.md` publishes with its
