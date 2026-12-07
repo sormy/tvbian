@@ -24,3 +24,11 @@
   runs, 0 to 5.6 decoded a second, one run of the 160 px window holding 60. No play judged: flips
   are counted only in a logged-in desktop session, and a forced connector does not change that. The
   call failed below rate, 22.5 to 25.5 fps sent, on WebRTC's software encoder.
+- By hand on the M2 Plus, logged in as `art`, Chromium `.129` patched, YouTube:
+  - 6.1.172: the quality menu stops at 720p; every video is a slideshow, 360p too; a video left by
+    navigating to another page keeps playing on its plane.
+  - 7.3.8 next2, entered by kexec: 1080p by default, 4K60 offered; windowed and full screen both
+    play; 4K60 at a few frames a second, silent; the whole desktop, cursor included, freezes while a
+    video plays. Other videos play sound once HDMI is the default output.
+  - Both kernels: the hardware cursor over a full-screen picture smears its right side horizontally;
+    at the top of the screen it does not.

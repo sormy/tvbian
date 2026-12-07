@@ -4,4 +4,4 @@ Source: src/chromium-gles2
 Mode: path
 Ignore-Inputs: **/*.md tests
 Kind: own
-Held: no person has used it as a desk browser yet; YouTube 4K60 windowed plays at 40 fps
+Held: on YouTube a playing video freezes the desktop, and 4K60 plays at a few fps
