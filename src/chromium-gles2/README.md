@@ -1,0 +1,91 @@
+# Chromium on GLES 2, video on Wayland overlays
+
+Debian's arm64 Chromium draws in software on a GLES 2 GPU such as the Mali-450 (`lima`), and puts no
+video on a hardware plane. `patch.py` rewrites a copy of the binary in seven places, rather than
+rebuilding Chromium: a build with Debian's profile-guided optimisation takes hours on a large
+machine, compute a small distribution cannot spend on each upgrade, and without it the binary loses
+that optimisation. Patching keeps Debian's build, its optimisation and its security updates, and
+takes seconds on the box.
+
+1. **The GPU probe allows no ES 2.0 fallback**: `gpu/config/gpu_info_collector.cc`'s
+   `InitializeGLContext` sets `attribs.allow_es_version_fallback = false`, the one place in Chromium
+   that does. Its attributes are loaded from an 8-byte constant; the patch loads them from another
+   constant identical but for the fallback's byte.
+2. **ANGLE's per-stage sampler limit** (`UniformLinker::flattenUniformsAndCheckCapsForShader` in
+   `src/libANGLE/ProgramLinkedResources.cpp`) rejects every Skia program with "VERTEX shader texture
+   image units count exceeds MAX_VERTEX_TEXTURE_IMAGE_UNITS(0)", though the vertex shaders sample
+   nothing. The patch removes that branch; Mesa still enforces the driver's own limit.
+3. **`WaylandOverlayManager::CanHandleCandidate` refuses any candidate with a `clip_rect`**, and web
+   content always carries its window's clip, so no video reaches a plane. A code cave refuses the
+   candidate only when the clip does not hold its display rect, the clip grown by 0.01 px so that
+   float rounding at a fractional scale does not count as clipping.
+4. **No AV1 unless the hardware decodes it.** `RenderMediaClient` asks
+   `IsDefaultDecoderSupportedVideoType` once the GPU's decoders have declined a type; its codec
+   switch now answers false for AV1, so a site serves a codec the hardware decodes. A box whose VA
+   driver offers AV1 still gets it.
+5. **Overlays with fractional scaling**: `WaylandConnection::ShouldUseOverlayDelegation`, inlined in
+   four places, refuses delegation when `wp_fractional_scale_manager_v1` is bound. Without
+   fractional scaling Chromium renders at the next integer scale (2 on a 1.5 screen, 78% more
+   pixels) and the plane scales it down. The patch drops that condition, so the page renders at the
+   output's scale.
+6. **Whole pixels**: `CanHandleCandidate`'s last check refuses a display rect off whole pixels, as
+   most are at a fractional scale. It now accepts them; the subsurface lands on whole logical
+   pixels, within 2/3 of a device pixel.
+7. **Rounded corners**: `OverlayCandidateFactory::FromDrawQuadResource` refuses a quad with rounded
+   corners where the strategy cannot mask them, so a page's rounded video is composited. It now
+   takes it square, as a plane shows it.
+
+`patches/` holds a change's C form, for reference, where one is written: `0001` is patch 3's, the
+form sent upstream.
+
+## Use
+
+`patch.py` needs Python 3.13, `numpy` and `pyelftools`:
+
+```sh
+python3 patch.py /usr/lib/chromium/chromium chromium.patched
+```
+
+It prints each word it changes and the cave, and copies the binary's mode. A site not found exactly
+once ends it with the reason and nothing written. Patching Debian's 300 MB binary takes 13 s on a
+Cortex-A53 and at most 1 GB of memory, of which the mapped binary's pages are the kernel's to drop.
+
+## Tests
+
+```sh
+make check                                # black, pyright and the tests, with uv
+make test CHROMIUM=/usr/lib/chromium/chromium    # the tests with the system's Python
+```
+
+The unit tests round-trip each instruction encoder through its decoder. With `CHROMIUM` set, a whole
+binary is patched: every site found, no other word changed, the result executable. Where Python is
+an ELF, patching it writes nothing.
+
+## Locating the sites
+
+Each site is found from anchors that survive a rebuild:
+
+| Patch | Anchor                                                                                     |
+| ----- | ------------------------------------------------------------------------------------------ |
+| 1     | the trace event `gpu_info_collector::InitializeGLContext`; then the load of `00000001…`    |
+| 2     | the function formatting `s count exceeds `; its call with `mov w1, #1`; the `b.hi` there   |
+| 3, 6  | `s0 = 0.01f` before a tail call, after an `ldrb`/`tbnz` on `x19` to `return false`         |
+| 4     | the `base::Location` `IsDecoderSupportedVideoType`; its callee comparing the codec with 10 |
+| 5     | the `WaylandOverlayDelegation` feature, by its name's relocation; each `IsEnabled`         |
+| 7     | `mov w0, #kFailMaskFilterNotSupported` beside a `b`, and the `b.ne` testing the mask bit   |
+
+Struct offsets (the clip, the display rect) are read from the function's own loads. Patch 3's cave
+goes in the longest run of zero words in `.text`, the alignment before V8's embedded blob, once no
+branch is found to land in it. The `brk #0; hlt #0` runs that look like padding elsewhere are the
+targets of failed `CHECK`s.
+
+| Debian build               | Result                                               |
+| -------------------------- | ---------------------------------------------------- |
+| `156.0.8078.129-1~deb13u1` | every site                                           |
+| `156.0.8078.114-1~deb13u1` | every site                                           |
+| `156.0.8078.108-1~deb13u1` | patches 1–6; 7 not tried                             |
+| `156.0.8078.79-1~deb13u1`  | patches 1–6; 7 not tried                             |
+| `150.0.7871.100-1~deb12u1` | refused: patch 1's attributes are built on the stack |
+
+For a build whose shapes differ, `xref.py BINARY STRING` lists the code taking a string's address
+and `callers.py BINARY ADDRESS` the calls to a function.

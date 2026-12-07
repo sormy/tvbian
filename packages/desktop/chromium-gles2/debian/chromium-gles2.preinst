@@ -1,0 +1,7 @@
+#!/bin/sh
+set -e
+# Debian's binary moves aside; postinst puts the patched one in its place
+[ "$1" != install ] && [ "$1" != upgrade ] ||
+  dpkg-divert --package chromium-gles2 --add --rename \
+    --divert /usr/lib/chromium/chromium.debian /usr/lib/chromium/chromium
+#DEBHELPER#

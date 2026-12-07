@@ -1,0 +1,23 @@
+Source: chromium-gles2
+Section: web
+Priority: optional
+Maintainer: TVBian <archive@tvbian.com>
+Build-Depends: debhelper-compat (= 13),
+               python3,
+               python3-numpy,
+               python3-pyelftools
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: chromium-gles2
+Architecture: arm64
+Depends: chromium,
+         python3,
+         python3-numpy,
+         python3-pyelftools,
+         ${misc:Depends}
+Description: Debian's Chromium on GLES 2 GPUs, video on Wayland overlays
+ Debian's Chromium binary moved aside and patched into its place, again as
+ each upgrade lands: its GPU process on a GLES 2.0 context, video on hardware
+ planes in a clipped or fractionally scaled window, and AV1 only where the
+ hardware decodes it. A build the patcher cannot place runs unpatched.

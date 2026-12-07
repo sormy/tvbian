@@ -21,9 +21,7 @@ def main(path: str, needle: bytes) -> None:
         ]
 
     def vaddr(offset: int) -> int:
-        return next(
-            v + offset - o for o, v, size, _ in segments if o <= offset < o + size
-        )
+        return next(v + offset - o for o, v, size, _ in segments if o <= offset < o + size)
 
     targets = []
     start = data.find(needle + b"\0")
@@ -38,9 +36,7 @@ def main(path: str, needle: bytes) -> None:
         words = np.frombuffer(data, dtype="<u4", count=size // 4, offset=offset)
         pcs = base + 4 * np.arange(len(words), dtype=np.int64)
         adrp = (words & ADRP_MASK) == ADRP_BITS
-        imm = ((words >> 5) & 0x7FFFF).astype(np.int64) << 2 | (
-            (words >> 29) & 3
-        ).astype(np.int64)
+        imm = ((words >> 5) & 0x7FFFF).astype(np.int64) << 2 | ((words >> 29) & 3).astype(np.int64)
         imm = np.where(imm & (1 << 20), imm - (1 << 21), imm) << 12
         pages = (pcs & ~0xFFF) + imm
         for target in targets:

@@ -1,0 +1,21 @@
+#!/bin/sh
+set -e
+DEBIAN=/usr/lib/chromium/chromium.debian
+BINARY=/usr/lib/chromium/chromium
+
+# written beside it, then moved over it: a failed patch leaves Debian's binary, linked
+place() {
+  if python3 /usr/lib/chromium-gles2/patch.py "$DEBIAN" "$BINARY.new" >/dev/null; then
+    mv "$BINARY.new" "$BINARY"
+  else
+    echo "chromium-gles2: this Chromium is not patched; it runs as Debian built it" >&2
+    rm -f "$BINARY.new"
+    ln -f "$DEBIAN" "$BINARY.new"
+    mv "$BINARY.new" "$BINARY"
+  fi
+}
+
+case "$1" in
+  configure | triggered) [ ! -e "$DEBIAN" ] || place ;;
+esac
+#DEBHELPER#

@@ -1,0 +1,2 @@
+# a Chromium upgrade writes its binary to the diverted name, under this directory
+interest-noawait /usr/lib/chromium

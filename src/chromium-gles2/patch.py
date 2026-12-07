@@ -16,6 +16,8 @@ found exactly once, or nothing is written.
    (kFailMaskFilterNotSupported), so a page's rounded video is composited: take it square instead, as a plane shows it.
 """
 
+import mmap
+import shutil
 import struct
 import sys
 from collections.abc import Iterator
@@ -27,6 +29,7 @@ from elftools.elf.elffile import ELFFile
 from elftools.elf.sections import Section
 
 Words = npt.NDArray[np.int64]
+Instructions = npt.NDArray[np.uint32]
 Patches = dict[int, tuple[int, int]]  # pc: (instruction, replacement)
 
 NOP, RET, PACIASP, BR_X16 = 0xD503201F, 0xD65F03C0, 0xD503233F, 0xD61F0200
@@ -120,9 +123,7 @@ def ends_flow(word: int) -> bool:
 def branch_target(pc: int, word: int) -> int:
     if word & 0x7C000000 == 0x14000000:  # b, bl
         return pc + 4 * signed(word & 0x3FFFFFF, 26)
-    if (
-        word & 0xFF000010 == 0x54000000 or word & 0x7E000000 == 0x34000000
-    ):  # b.cond, cbz, cbnz
+    if word & 0xFF000010 == 0x54000000 or word & 0x7E000000 == 0x34000000:  # b.cond, cbz, cbnz
         return pc + 4 * signed((word >> 5) & 0x7FFFF, 19)
     if word & 0x7E000000 == 0x36000000:  # tbz, tbnz
         return pc + 4 * signed((word >> 5) & 0x3FFF, 14)
@@ -130,9 +131,7 @@ def branch_target(pc: int, word: int) -> int:
 
 
 def page(pc: int, word: int) -> int:
-    return (pc & ~0xFFF) + (
-        signed(((word >> 5) & 0x7FFFF) << 2 | (word >> 29) & 3, 21) << 12
-    )
+    return (pc & ~0xFFF) + (signed(((word >> 5) & 0x7FFFF) << 2 | (word >> 29) & 3, 21) << 12)
 
 
 def low_offset(word: int, base: int) -> int | None:
@@ -151,6 +150,23 @@ def extend(values: Words, bits: int) -> Words:
     return np.where(values & (1 << (bits - 1)), values - (1 << bits), values)
 
 
+def is_branch(word: int) -> bool:
+    return (
+        word & 0x7C000000 == 0x14000000
+        or word & 0xFF000010 == 0x54000000
+        or word & 0x7E000000 in (0x34000000, 0x36000000)
+    )
+
+
+# a branch's kind as a mask and value on its word, and its offset field's shift and width
+BRANCH_KINDS = (
+    (0x7C000000, 0x14000000, 0, 26),  # b, bl
+    (0xFF000010, 0x54000000, 5, 19),  # b.cond
+    (0x7E000000, 0x34000000, 5, 19),  # cbz, cbnz
+    (0x7E000000, 0x36000000, 5, 14),  # tbz, tbnz
+)
+
+
 def section(elf: ELFFile, name: str) -> Section:
     found = elf.get_section_by_name(name)
     if found is None:
@@ -160,8 +176,9 @@ def section(elf: ELFFile, name: str) -> Section:
 
 class Binary:
     def __init__(self, path: str) -> None:
-        self.data = bytearray(open(path, "rb").read())
         with open(path, "rb") as stream:
+            # mapped, not read: the kernel may drop its pages under pressure and read them again
+            self.data = mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ)
             elf = ELFFile(stream)
             self.segments = [
                 (s["p_offset"], s["p_vaddr"], s["p_filesz"])
@@ -179,49 +196,58 @@ class Binary:
         for at, value in zip(relative["offset"].tolist(), relative["addend"].tolist()):
             self.pointers.setdefault(value, []).append(at)
         self.text = text["sh_addr"]
-        self.words: Words = np.frombuffer(
+        # searched in place: every patch is written only once all are found
+        self.words: Instructions = np.frombuffer(
             self.data, "<u4", text["sh_size"] // 4, self.offset(self.text)
-        ).astype(np.int64)
-        w = self.words
-        self.pcs: Words = self.text + 4 * np.arange(len(w), dtype=np.int64)
-        self.bl = (w & 0xFC000000) == 0x94000000
-        unconditional = (w & 0x7C000000) == 0x14000000
-        conditional = ((w & 0xFF000010) == 0x54000000) | (
-            (w & 0x7E000000) == 0x34000000
         )
-        test = (w & 0x7E000000) == 0x36000000
-        self.branch_to: Words = np.select(
-            [unconditional, conditional, test],
-            [
-                self.pcs + 4 * extend(w & 0x3FFFFFF, 26),
-                self.pcs + 4 * extend((w >> 5) & 0x7FFFF, 19),
-                self.pcs + 4 * extend((w >> 5) & 0x3FFF, 14),
-            ],
-            -1,
-        )
-        self.pages: Words = self.pcs & ~0xFFF
-        adrps = (w & 0x9F000000) == 0x90000000
-        self.pages[~adrps] = -1
-        self.pages[adrps] += (
-            extend(((w[adrps] >> 5) & 0x7FFFF) << 2 | (w[adrps] >> 29) & 3, 21) << 12
+        scratch: Instructions = np.empty_like(self.words)
+        branches = self.branches(scratch)
+        adrps = self.indices_where(scratch, 0x9F000000, 0x90000000)
+        del scratch
+        self.branch_pcs = np.concatenate([pcs for pcs, _ in branches])
+        self.branch_targets: Words = np.concatenate([targets for _, targets in branches])
+        del branches
+        self.branch_is_bl = (
+            self.words[(self.branch_pcs - self.text) // 4] & 0xFC000000
+        ) == 0x94000000
+        self.adrp_pcs: Words = self.pc_of(adrps)
+        w = self.words[adrps].astype(np.int64)
+        self.adrp_pages: Words = (self.adrp_pcs & ~0xFFF) + (
+            extend(((w >> 5) & 0x7FFFF) << 2 | (w >> 29) & 3, 21) << 12
         )
 
+    def pc_of(self, indices: Words) -> Words:
+        return self.text + 4 * indices.astype(np.int64)
+
+    def pcs_where(self, mask: npt.NDArray[np.bool_]) -> list[int]:
+        return self.pc_of(np.nonzero(mask)[0]).tolist()
+
+    def indices_where(self, scratch: Instructions, mask: int, value: int) -> Words:
+        """The words whose bits under mask are value, masked into scratch, not a new array."""
+        np.bitwise_and(self.words, mask, out=scratch)
+        return np.nonzero(scratch == value)[0]
+
+    def branches(self, scratch: Instructions) -> list[tuple[Words, Words]]:
+        """Each kind of branch's pcs and targets."""
+        found = []
+        for mask, value, shift, bits in BRANCH_KINDS:
+            at = self.indices_where(scratch, mask, value)
+            field = (self.words[at].astype(np.int64) >> shift) & ((1 << bits) - 1)
+            pcs = self.pc_of(at)
+            found.append((pcs, pcs + 4 * extend(field, bits)))
+        return found
+
     def offset(self, vaddr: int) -> int:
-        return next(
-            o + vaddr - v for o, v, size in self.segments if v <= vaddr < v + size
-        )
+        return next(o + vaddr - v for o, v, size in self.segments if v <= vaddr < v + size)
 
     def word(self, pc: int) -> int:
         return struct.unpack_from("<I", self.data, self.offset(pc))[0]
 
-    def put(self, pc: int, word: int) -> None:
-        struct.pack_into("<I", self.data, self.offset(pc), word)
-
     def branches_to(self, target: int) -> list[int]:
-        return self.pcs[(self.branch_to == target) & ~self.bl].tolist()
+        return self.branch_pcs[(self.branch_targets == target) & ~self.branch_is_bl].tolist()
 
     def calls_to(self, target: int) -> set[int]:
-        return set(self.pcs[(self.branch_to == target) & self.bl].tolist())
+        return set(self.branch_pcs[(self.branch_targets == target) & self.branch_is_bl].tolist())
 
     def strings(self, text: str) -> list[int]:
         """Where text ends a string, alone or as the tail the linker merged into a longer one."""
@@ -247,7 +273,7 @@ class Binary:
         return [
             pc
             for target in targets
-            for pc in self.pcs[self.pages == target & ~0xFFF].tolist()
+            for pc in self.adrp_pcs[self.adrp_pages == target & ~0xFFF].tolist()
             if any(use == target for _, use in self.uses(pc))
         ]
 
@@ -270,23 +296,20 @@ class Binary:
         if is_b(self.word(target)):
             return branch_target(target, self.word(target))
         if is_adrp(self.word(target)) and self.word(target + 8) == BR_X16:
-            return page(target, self.word(target)) + (
-                low_offset(self.word(target + 4), 16) or 0
-            )
+            return page(target, self.word(target)) + (low_offset(self.word(target + 4), 16) or 0)
         return target
 
     def padding(self, length: int) -> int:
         """The longest run of zero words in .text, after a function's end and with no branch into it."""
         zero = (self.words == 0).astype(np.int8)
-        edges = np.diff(np.concatenate(([0], zero, [0])))
+        edge = np.zeros(1, np.int8)
+        edges = np.diff(np.concatenate((edge, zero, edge)))
         starts, ends = np.nonzero(edges == 1)[0], np.nonzero(edges == -1)[0]
         longest = int(np.argmax(ends - starts))
-        start, end = self.text + 4 * int(starts[longest]), self.text + 4 * int(
-            ends[longest]
-        )
+        start, end = self.text + 4 * int(starts[longest]), self.text + 4 * int(ends[longest])
         if end - start < 4 * length or not ends_flow(self.word(start - 4)):
             fail(f"no padding for a {length}-word cave")
-        if np.any((self.branch_to >= start) & (self.branch_to < end)):
+        if np.any((self.branch_targets >= start) & (self.branch_targets < end)):
             fail(f"a branch lands in the padding at {start:#x}")
         return start
 
@@ -317,18 +340,13 @@ def es_fallback(binary: Binary) -> Patches:
 
 
 def sampler_limit(binary: Binary) -> Patches:
-    message = only(
-        binary.references(*binary.strings("s count exceeds ")), "ANGLE's limit message"
-    )
+    message = only(binary.references(*binary.strings("s count exceeds ")), "ANGLE's limit message")
     reports = binary.calls_to(binary.function_start(message))
     blocks = [
         pc - 4
-        for pc in binary.pcs[binary.words == MOV_W1_1].tolist()
+        for pc in binary.pcs_where(binary.words == MOV_W1_1)
         if is_b(binary.word(pc + 4))
-        and any(
-            branch_target(pc + 4, binary.word(pc + 4)) + 4 * i in reports
-            for i in range(4)
-        )
+        and any(branch_target(pc + 4, binary.word(pc + 4)) + 4 * i in reports for i in range(4))
     ]
     block = only(blocks, "ANGLE's texture image units report")
     check = only(binary.branches_to(block), "ANGLE's texture image units check")
@@ -343,7 +361,7 @@ class OverlayCheck:
     def __init__(self, binary: Binary) -> None:
         sites = [
             site
-            for pc in binary.pcs[binary.words == MOV_W8_ONE_HUNDREDTH_LOW].tolist()
+            for pc in binary.pcs_where(binary.words == MOV_W8_ONE_HUNDREDTH_LOW)
             for site in self.sites(binary, pc)
         ]
         self.clip_check, self.pixel_check, self.tail_call, start = only(
@@ -379,9 +397,7 @@ class OverlayCheck:
         if MOVK_W8_ONE_HUNDREDTH_HIGH not in tail[:6] or FMOV_S0_W8 not in tail:
             return
         pixel_check = pc + 4 * tail.index(FMOV_S0_W8)
-        calls = [
-            p for p in range(pixel_check, pixel_check + 16, 4) if is_b(binary.word(p))
-        ]
+        calls = [p for p in range(pixel_check, pixel_check + 16, 4) if is_b(binary.word(p))]
         if not calls:
             return
         start = binary.function_start(pc)
@@ -441,9 +457,7 @@ class OverlayCheck:
 
 def no_av1(binary: Binary) -> Patches:
     source = set(
-        binary.references(
-            *binary.strings("../../content/renderer/media/render_media_client.cc")
-        )
+        binary.references(*binary.strings("../../content/renderer/media/render_media_client.cc"))
     )
     anchor = only(
         [
@@ -464,15 +478,12 @@ def no_av1(binary: Binary) -> Patches:
                 continue
             codec = word & 0x1F
             unknown = [
-                i
-                for i in range(load + 1, 64)
-                if words[i] & 0xFF00001F == 0x34000000 | codec
+                i for i in range(load + 1, 64) if words[i] & 0xFF00001F == 0x34000000 | codec
             ]
             av1 = [
                 i + 1
                 for i in range(load + 1, 63)
-                if words[i]
-                == 0x7100001F | VIDEO_CODEC_AV1 << 10 | codec << 5  # cmp wN, #kAV1
+                if words[i] == 0x7100001F | VIDEO_CODEC_AV1 << 10 | codec << 5  # cmp wN, #kAV1
                 and words[i + 1] & 0xFF00001F == 0x54000000 | EQ
             ]
             if unknown and av1:
@@ -499,21 +510,13 @@ def fractional_overlays(binary: Binary) -> Patches:
     fields = set()
     for reference in binary.references(feature):
         enabled = next(
-            (
-                pc
-                for pc in range(reference, reference + 4 * 24, 4)
-                if is_bl(binary.word(pc))
-            ),
+            (pc for pc in range(reference, reference + 4 * 24, 4) if is_bl(binary.word(pc))),
             None,
         )
-        if (
-            enabled is None or binary.word(enabled + 4) & 0xFFF8001F != 0x36000000
-        ):  # tbz w0, #0
+        if enabled is None or binary.word(enabled + 4) & 0xFFF8001F != 0x36000000:  # tbz w0, #0
             continue
         load, first, second = (binary.word(enabled + 8 + 4 * i) for i in range(3))
-        if (
-            load & 0xFFC00000 != 0xF9400000
-        ):  # ldr xM, [xN, #fractional_scale_manager_v1_]
+        if load & 0xFFC00000 != 0xF9400000:  # ldr xM, [xN, #fractional_scale_manager_v1_]
             continue
         manager = load & 0x1F
         if first == 0xF100001F | manager << 5 and second & 0xFFFFFFE0 == 0x1A9F17E0:
@@ -521,43 +524,36 @@ def fractional_overlays(binary: Binary) -> Patches:
                 second,
                 0x52800020 | second & 0x1F,
             )  # cset wD, eq -> mov wD, #1
-        elif (
-            first & 0xFFFFFFE0 == 0x2A1F03E0
-            and second & 0xFF00001F == 0xB5000000 | manager
-        ):
+        elif first & 0xFFFFFFE0 == 0x2A1F03E0 and second & 0xFF00001F == 0xB5000000 | manager:
             patches[enabled + 16] = (second, NOP)  # mov wD, wzr; cbnz xM, false
         else:
             continue
         fields.add((load >> 10) & 0xFFF)
     if not patches or len(fields) != 1:
-        fail(
-            f"ShouldUseOverlayDelegation's checks: {len(patches)} sites on fields {fields}"
-        )
+        fail(f"ShouldUseOverlayDelegation's checks: {len(patches)} sites on fields {fields}")
     return patches
 
 
 def square_rounded_overlays(binary: Binary) -> Patches:
-    w, pcs = binary.words, binary.pcs
     sites = []
-    for k in np.nonzero(w[:-3] == MOV_W0_MASK_FILTER_NOT_SUPPORTED)[0].tolist():
-        exit_ = int(binary.branch_to[k + 1])
+    for fail_pc in binary.pcs_where(binary.words[:-3] == MOV_W0_MASK_FILTER_NOT_SUPPORTED):
+        exit_, success, rejoin = fail_pc + 4, fail_pc + 8, fail_pc + 12
         if not (
-            is_b(int(w[k + 1]))
-            and int(w[k + 2]) == MOV_W0_WZR
-            and int(binary.branch_to[k + 3]) == exit_
+            is_b(binary.word(exit_))
+            and binary.word(success) == MOV_W0_WZR
+            and is_branch(binary.word(rejoin))
+            and branch_target(rejoin, binary.word(rejoin))
+            == branch_target(exit_, binary.word(exit_))
         ):
             continue
-        fail_pc, success = int(pcs[k]), int(pcs[k + 2])
         for test in binary.branches_to(fail_pc):
             word = binary.word(test)
             ldrb = binary.word(test - 8)
             if (
                 word & 0xFF00001F == 0x54000000 | NE
                 and binary.word(test - 4) == CMP_W8_1
-                and ldrb & 0xFFC0001F
-                == 0x39400008  # ldrb w8, [xN, #supports_mask_filter]
-                and binary.word(test - 12) & 0xFFF8001F
-                == 0x36000000  # tbz w0, #0, success
+                and ldrb & 0xFFC0001F == 0x39400008  # ldrb w8, [xN, #supports_mask_filter]
+                and binary.word(test - 12) & 0xFFF8001F == 0x36000000  # tbz w0, #0, success
                 and branch_target(test - 12, binary.word(test - 12)) == success
             ):
                 sites.append((test, word, success))
@@ -577,15 +573,19 @@ def main(source: str, destination: str) -> None:
         | fractional_overlays(binary)
         | square_rounded_overlays(binary)
     )
-    for pc, (instruction, replacement) in patches.items():
+    for pc, (instruction, _) in patches.items():
         if binary.word(pc) != instruction:
             fail(f"{pc:#x} changed under the patch")
-        binary.put(pc, replacement)
+    words = {pc: replacement for pc, (_, replacement) in patches.items()}
+    words |= {cave + 4 * i: instruction for i, instruction in enumerate(overlay.cave(cave))}
+    shutil.copy(source, destination)
+    with open(destination, "r+b") as out:
+        for pc, word in words.items():
+            out.seek(binary.offset(pc))
+            out.write(struct.pack("<I", word))
+    for pc, (instruction, replacement) in patches.items():
         print(f"{pc:#x}: {instruction:#010x} -> {replacement:#010x}")
-    for i, instruction in enumerate(overlay.cave(cave)):
-        binary.put(cave + 4 * i, instruction)
     print(f"cave at {cave:#x}, {CLIP_CAVE_LENGTH} words")
-    open(destination, "wb").write(binary.data)
 
 
 if __name__ == "__main__":

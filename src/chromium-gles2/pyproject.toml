@@ -1,0 +1,15 @@
+[project]
+name = "chromium-gles2"
+version = "0.1"
+description = "Debian's arm64 Chromium patched for GLES 2 GPUs and video on Wayland overlays"
+requires-python = ">=3.13"
+dependencies = ["numpy", "pyelftools"]
+
+[dependency-groups]
+dev = ["black", "pyright"]
+
+[tool.black]
+line-length = 100
+
+[tool.pyright]
+include = ["patch.py", "xref.py", "callers.py", "tests"]

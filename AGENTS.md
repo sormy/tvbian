@@ -95,6 +95,7 @@ another, so nothing rots when one is rewritten.
 | `docs/va-driver.md`                      | Debian's programs in hardware; what the VA driver adds               |
 | `src/va-driver/README.md`                | the VA-API driver: what each engine offers, how VA maps onto it      |
 | `docs/va-driver/worklog.md`              | the VA-API driver's dated history, wrong turns included              |
+| `docs/chromium-gles2/worklog.md`         | the patched Chromium's dated history                                 |
 | `session/<name>/worklog.md`              | a session's dated history                                            |
 | `docs/emmc-layout.md`                    | the measured eMMC map: every replicated structure and its sectors    |
 | `docs/build.md`                          | `./build.sh`: hosts, steps, outputs, and making a release            |
@@ -123,6 +124,7 @@ another, so nothing rots when one is rewritten.
 | `docs/amlcmd/worklog.md`                 | `amlcmd`'s dated history, wrong turns included                       |
 | `src/tvb-build/README.md`                | `packages/` built into debs; the release plan's `package` lines      |
 | `src/rkhdrvivid/README.md`               | Rockchip's HDR Vivid curves, ported from the stock library, checked  |
+| `src/chromium-gles2/README.md`           | Debian's Chromium patched for GLES 2 and video planes, and why       |
 | `tools/validate/README.md`               | a running box against the bring-up criteria, one script a component  |
 | `patches/dtc/README.md`                  | the patched `dtc` that round-trips a vendor blob with `&label`s      |
 | `patches/u-boot/README.md`               | U-Boot's pylibfdt build off Linux; the MAC from vendor storage       |

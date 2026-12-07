@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+# the binary postinst made goes, and Debian's comes back to its name
+case "$1" in
+  remove | abort-install | disappear)
+    rm -f /usr/lib/chromium/chromium /usr/lib/chromium/chromium.new
+    dpkg-divert --package chromium-gles2 --remove --rename \
+      --divert /usr/lib/chromium/chromium.debian /usr/lib/chromium/chromium ;;
+esac
+#DEBHELPER#

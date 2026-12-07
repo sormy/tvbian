@@ -10,7 +10,7 @@ On the host:
 The clips are made once by the host's FFmpeg into build/validate/browser/clips; this script and the
 clips go to a private directory under the box's /var/tmp, which goes on exit. Falkon plays by
 default; Chromium and Firefox, references, when --browsers names them, and only on a GPU with
-GLES 3; WPE's MiniBrowser only when named, to debug WebKit without qtwpewebkit. Each browser runs in a headless labwc, the desktop's compositor, at
+GLES 3, or with chromium-gles2 installed, Chromium on GLES 2; WPE's MiniBrowser only when named, to debug WebKit without qtwpewebkit. Each browser runs in a headless labwc, the desktop's compositor, at
 1920x1080, as the user logged into the box unless --user names one. Exit 1 on any FAIL.
 """
 
@@ -95,6 +95,8 @@ MINIBROWSER_PATH = Path("/usr/lib/aarch64-linux-gnu/wpe-webkit-2.0/MiniBrowser")
 BROWSERS = (FALKON, "chromium", "firefox", MINIBROWSER)
 # GPU drivers with no GLES 3, which Firefox's and Chromium's renderers need: there they are not run
 GLES2_ONLY_DRIVERS = {"lima"}
+# where chromium-gles2 moved Debian's Chromium, patching it into its place for GLES 2
+CHROMIUM_GLES2_DIVERSION = Path("/usr/lib/chromium/chromium.debian")
 HEADLESS = {
     "WLR_BACKENDS": "headless",
     "WLR_RENDERER": "gles2",
@@ -448,7 +450,8 @@ def browsers(profiles: Path, falkon_root: Path | None, names: frozenset[str]) ->
         (profile / "user.js").write_text(prefs)
         command = ["firefox-esr", "--kiosk", "--no-remote", "--profile", str(profile)]
         found.append(Browser("firefox", command, {"MOZ_ENABLE_WAYLAND": "1"}))
-    if "chromium" in names and gles3() and shutil.which("chromium"):
+    chromium_gpu = gles3() or CHROMIUM_GLES2_DIVERSION.exists()
+    if "chromium" in names and chromium_gpu and shutil.which("chromium"):
         command = ["chromium", "--ozone-platform=wayland", "--kiosk", "--no-first-run"]
         command += [f"--user-data-dir={profiles / 'chromium'}"]
         command += ["--autoplay-policy=no-user-gesture-required"]

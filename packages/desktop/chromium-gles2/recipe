@@ -1,0 +1,6 @@
+# Debian's Chromium on GLES 2 GPUs, video on Wayland overlays: its binary patched as each upgrade
+# lands
+Source: src/chromium-gles2
+Mode: path
+Kind: own
+Held: no person has used it as a desk browser yet; YouTube 4K60 windowed plays at 40 fps

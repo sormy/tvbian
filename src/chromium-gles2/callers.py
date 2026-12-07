@@ -23,9 +23,7 @@ def main(path: str, target: int) -> None:
         pcs = base + 4 * np.arange(len(words), dtype=np.int64)
         imm = (words & 0x3FFFFFF).astype(np.int64)
         imm = np.where(imm & (1 << 25), imm - (1 << 26), imm) * 4
-        for index in np.nonzero(((words & BL_MASK) == BL_BITS) & (pcs + imm == target))[
-            0
-        ]:
+        for index in np.nonzero(((words & BL_MASK) == BL_BITS) & (pcs + imm == target))[0]:
             print(f"call at {int(pcs[index]):#x}")
 
 
