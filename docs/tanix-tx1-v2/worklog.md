@@ -1812,3 +1812,12 @@ gain, the unit's own DRAM init on the eMMC, is not worth it; the install keeps w
 - The tree names the eMMC `mmc2` since `c748986`, so a U-Boot built from it would not boot from the
   eMMC; `0008` fixes that. The U-Boot on this eMMC is older and unaffected.
 - `0007`: PH9 held at power-on enters FEL. Not tried here.
+
+## 2026-12-06 — `0035` out: 6.18.67 carries it
+
+- Release run 47719788699 failed `sunxi64`: stable v6.18.67 backports upstream a9da24732aaa,
+  "drm/gem-dma: Support dedicated DMA device for allocation and mapping", the change `0035` took
+  from 7.2, on the same four sites: allocation, freeing, the sg table, mmap. `0035` is dropped; the
+  other 267 patches apply to v6.18.67 with GNU patch, 8 with fuzz.
+- Apple's `patch` 2.0 fails nine `cedrus` patches on the same tree: a check of a series runs GNU
+  patch (`gpatch` on macOS).

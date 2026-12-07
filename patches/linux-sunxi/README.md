@@ -9,7 +9,6 @@ for its API, and rewrites of top-level ones it takes in their place (`0103`, `02
 | Patch          | Holds                                                                               |
 | -------------- | ----------------------------------------------------------------------------------- |
 | `0034`         | 7.2.12's display drivers                                                            |
-| `0035`         | `drm_gem_dma`: through the DRM DMA device                                           |
 | `0036`         | 7.2's display drivers on 6.18's API                                                 |
 | `0037`         | 7.2's IEC958 subframe definitions                                                   |
 | `0038`         | the H616 audio hub on 6.18's ASoC API                                               |
@@ -100,13 +99,11 @@ the HDMI card its jack, which `hdmi-codec` reports a screen's arrival to. Not ye
 The display stack is 7.2's on both kernels. `0034` takes 7.2.12's `drivers/gpu/drm/sun4i`,
 `bridge/synopsys`, `ccu-sun8i-de2.c`, `sun50i-iommu.c` and `dw_hdmi.h` as they are; LibreELEC's
 display patches then apply unchanged: `0100`–`0106`, `0200`–`0275` less `0236`, a tree change, and
-`0409`, `0500`, `0901`, `0902`. `0035` backports 7.2's `drm_gem_dma` allocating through the device
-`drm_dev_set_dma_dev()` names; without it the console's framebuffer gets a physical address, which
-the planes read through the IOMMU, faulting each frame. `0036` is 7.2's API on 6.18:
-`struct drm_atomic_state` under its old name, the color-format bits, `of_drm_find_bridge()`,
-`hpd_notify()`'s arguments, `field_prep()`. The H616 dtsi takes `-next`'s nodes, `0424`–`0725`,
-after `0436`–`0439`, 7.x's NAND, timer, SRAM and hstimer nodes: both kernels' H616 dtsi are the same
-file. 6.18 binds the timer by its A23 fallback; its hstimer and NAND nodes bind nothing there.
+`0409`, `0500`, `0901`, `0902`. `0036` is 7.2's API on 6.18: `struct drm_atomic_state` under its old
+name, the color-format bits, `of_drm_find_bridge()`, `hpd_notify()`'s arguments, `field_prep()`. The
+H616 dtsi takes `-next`'s nodes, `0424`–`0725`, after `0436`–`0439`, 7.x's NAND, timer, SRAM and
+hstimer nodes: both kernels' H616 dtsi are the same file. 6.18 binds the timer by its A23 fallback;
+its hstimer and NAND nodes bind nothing there.
 
 `0042` is ours: the watchdog's hardware stops at 16 s and the driver refused any longer timeout, so
 systemd's 80 s left it unarmed. It now declares 16 s as its hardware heartbeat, as `meson_gxbb_wdt`
