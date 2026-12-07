@@ -49,7 +49,7 @@ def build_all(repo: Path, folder: Path | None, version: str | None, current: Con
     """The recipe in folder, or every one."""
     recipes = recipe.every(repo)
     keys = plan.keys(recipes, settings(current))
-    ours = set(recipe.makers(recipes))
+    ours = recipe.released(recipes)
     chosen = [recipe.load(repo, folder)] if folder else recipes
     for r in chosen:
         build.check_static(r, ours, current.debs, architecture())

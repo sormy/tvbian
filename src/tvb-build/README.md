@@ -77,7 +77,8 @@ that does not apply without fuzz.
 A recipe's `Static-Build-Depends` names the build dependencies of ours it links statically, whose
 change rebuilds it; a dynamic one does not, its soname and `Depends` carrying the change. A build
 refuses the field when it leaves out one of ours shipping a library only as an archive, or names one
-shipping it shared, and refuses one of ours its build installs whose debs are not in `debs` yet.
+shipping it shared, and refuses one of ours its build installs whose debs are not in `debs` yet; a
+held recipe's packages are Debian's, never ours.
 
 A recipe's `Ccache` sets its compiler cache: `12G, ci off`. A value alone sets both places; one
 after `ci` or `local` sets that place, overriding it. A value is `off`, or a size: a cache of its

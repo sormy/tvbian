@@ -244,7 +244,9 @@ case "$1" in
           kernel) [ -f "$OUT/debs/linux-image-tvb-$(basename "$arg" .conf)_${version}_arm64.deb" ] ||
             TVB_BUILD_REVISION=${version##*-} run bash kernel/build.sh "$arg" ;;
           board) TVB_BUILD_REVISION=$version board "$arg" ;;
-          package) run "${TVB_BUILD[@]}" build "$arg" "$version" && rebuilt+=("$arg") ;;
+          package)
+            run "${TVB_BUILD[@]}" build "$arg" "$version"
+            rebuilt+=("$arg") ;;
         esac
       done <"$OUT/release/plan"
       if [ "${TVB_RELEASE_TEST:-0}" = 1 ] && [ ${#rebuilt[@]} -gt 0 ]; then

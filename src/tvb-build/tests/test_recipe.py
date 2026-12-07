@@ -171,6 +171,10 @@ class BuildOrder(RepoTestCase):
         names = [r.relative for r in recipe.every(self.root)]
         self.assertEqual(names, ["packages/media/lib", "packages/desktop/app"])
 
+    def test_a_held_recipe_s_packages_are_debian_s(self) -> None:
+        self.write("packages/media/lib/recipe", RECIPE + "Held: untested\n")
+        self.assertEqual(recipe.released(recipe.every(self.root)), {"app"})
+
     def test_a_cycle_is_refused(self) -> None:
         self.write(
             "packages/media/lib/debian/control",

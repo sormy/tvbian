@@ -329,6 +329,11 @@ def makers(recipes: list[Recipe]) -> dict[str, str]:
     return {b["Package"]: r.relative for r in recipes for b in r.binaries}
 
 
+def released(recipes: list[Recipe]) -> set[str]:
+    """Each package a release makes: a held recipe's comes from Debian."""
+    return set(makers([r for r in recipes if not r.held]))
+
+
 def build_order(recipes: list[Recipe]) -> list[Recipe]:
     """Each recipe after those making a package it builds with; otherwise in the order given."""
     made = makers(recipes)
