@@ -11,6 +11,7 @@ between: the drain then sends a second empty LAST, stops the queue
 again, and no job runs on the frames that follow. Hold a lock from the
 drain's start until the queue is stopped, and take it in START.
 
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
  vdec/vdec.c | 6 ++++++
  vdec/vdec.h | 2 ++

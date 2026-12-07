@@ -2073,3 +2073,20 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   for case, H.264 and HEVC 1080p rates within run-to-run noise.
 - A segfault in the first suite run was the script's: a CAPTURE buffer's plane array freed before
   its `QBUF`.
+
+## 2026-12-07 — a START after a drain restarts the decoder
+
+- The `drain` suite takes every codec `meson-vdec` decodes with a stream at hand: MJPEG, MPEG-2,
+  MPEG-4, H.264, HEVC and VP9, H.264 and HEVC cut at their access unit delimiters, VP9 from IVF.
+- A format without the size event (MPEG-2, MPEG-4, MJPEG) gets its CAPTURE queue from the OUTPUT
+  format. Started before the first frame, MJPEG found its size and decoded nothing; started after
+  it, as FFmpeg does, it decodes. That first order is on the todo.
+- With `0048` alone, 7.3.7 and 6.18.66: MPEG-4 and H.264 gave the first round's 10 pictures of 150,
+  every later round's frames taken and none decoded; MPEG-2 never gave its second LAST. MJPEG, HEVC
+  and VP9 passed. The drain's end-of-sequence code stops the firmware for good.
+- `0049`: a START after a drain stops and starts the decoder, as STREAMOFF and STREAMON of OUTPUT
+  do, the CAPTURE queue kept. HEVC switches contexts and passed without it, so it is left out. All
+  six codecs, both kernels: 150 frames in, 150 pictures out, 15 LAST, no kernel line.
+- The decode suite with `0049` against `0048`, 7.3.7 and 6.18.66: the same verdicts case for case,
+  but MJPEG 48x48 on 6.18. It came out flaky, no picture in 60 s, and is so with `0048` too: one of
+  five with `0049`, three of five with `0048`.

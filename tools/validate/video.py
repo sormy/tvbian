@@ -1453,14 +1453,18 @@ def vop_refusal_case(engine):
     }
 
 
-# a stateful decoder drained and restarted: each codec's frames, encoded as FFmpeg muxes them raw
+# a stateful decoder drained and restarted: each codec's frames, raw as FFmpeg muxes them, VP9 in IVF
 DRAIN_SIZE = (1920, 1080)
 DRAIN_FRAMES = 10
 DRAIN_ROUNDS = 15
 DRAIN_WAIT_MS = 5000
 DRAIN_CODECS = {
     "mjpeg": ("MJPG", ["-c:v", "mjpeg", "-pix_fmt", "yuvj420p", "-f", "mjpeg"]),
+    "mpeg2": ("MPG2", ["-c:v", "mpeg2video", "-f", "mpeg2video"]),
     "mpeg4": ("MPG4", ["-c:v", "mpeg4", "-f", "m4v"]),
+    "h264": ("H264", ["-c:v", "libx264", "-x264-params", "aud=1", "-f", "h264"]),
+    "hevc": ("HEVC", ["-c:v", "libx265", "-x265-params", "aud=1:log-level=error", "-f", "hevc"]),
+    "vp9": ("VP90", ["-c:v", "libvpx-vp9", "-deadline", "realtime", "-f", "ivf"]),
 }
 
 

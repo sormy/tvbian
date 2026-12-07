@@ -1,0 +1,345 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 7 Dec 2026 00:30:00 -0500
+Subject: [PATCH] media: meson: vdec: a start after a drain restarts the
+ decoder
+
+A drain ends the stream with the codec's end-of-sequence code, which
+stops the MPEG-1/2, MPEG-4 and H.264 firmware: after a START they took
+the frames that followed but decoded none, and MPEG-2 never gave the
+next drain its LAST buffer. Restart the decoder at that START, as a
+STREAMOFF and STREAMON of the OUTPUT queue does, keeping the CAPTURE
+queue: the stream's size matches it, so decoding goes on in it. The
+decoder's stop and start move out of the stream callbacks to be shared.
+HEVC switches contexts and decodes on after a drain: it is left alone.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ vdec/vdec.c | 232 +++++++++++++++++++++++++++++++++++-------------------------
+ 1 file changed, 135 insertions(+), 97 deletions(-)
+
+diff --git a/vdec/vdec.c b/vdec/vdec.c
+index 2dcd012..d7ec84a 100644
+--- a/vdec/vdec.c
++++ b/vdec/vdec.c
+@@ -788,57 +788,76 @@ static int vdec_resume_capture(struct amvdec_session *sess)
+ 	return 0;
+ }
+ 
+-static int vdec_start_streaming(struct vb2_queue *q, unsigned int count)
++static void vdec_reset_timestamps(struct amvdec_session *sess)
++{
++	struct amvdec_timestamp *tmp, *n;
++
++	list_for_each_entry_safe(tmp, n, &sess->timestamps, list) {
++		list_del(&tmp->list);
++		kfree(tmp);
++	}
++}
++
++static void vdec_reset_bufs_recycle(struct amvdec_session *sess)
++{
++	struct amvdec_buffer *tmp, *n;
++
++	list_for_each_entry_safe(tmp, n, &sess->bufs_recycle, list) {
++		list_del(&tmp->list);
++		kfree(tmp);
++	}
++	bitmap_zero(sess->last_unused, VIDEO_MAX_FRAME);
++}
++
++/* Called with hw_lock held and the session's interrupt disabled. */
++static void vdec_stop_decoder(struct amvdec_session *sess)
+ {
+-	struct amvdec_session *sess = vb2_get_drv_priv(q);
+ 	struct amvdec_codec_ops *codec_ops = sess->fmt_out->codec_ops;
+ 	struct amvdec_core *core = sess->core;
+-	struct vb2_v4l2_buffer *buf;
+-	int irq = vdec_session_irq(sess);
+-	int ret;
++	struct amvdec_session **hw_slot = &core->hw_sess[sess->fmt_out->vdec_ops->hw];
+ 
+-	mutex_lock(&core->hw_lock);
+-	if (irq < 0) {
+-		ret = irq;
+-		goto bufs_done;
++	if (vdec_codec_needs_recycle(sess))
++		kthread_stop(sess->recycle_thread);
++
++	if (*hw_slot == sess) {
++		if (amvdec_session_is_current(sess)) {
++			vdec_set_current_session(core, NULL);
++			vdec_poweroff(sess);
++		} else {
++			vdec_poweroff_suspended(sess);
++		}
++		*hw_slot = NULL;
++	} else if (codec_ops->release && sess->priv) {
++		codec_ops->release(sess);
+ 	}
+ 
+-	if (q->type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE)
+-		sess->streamon_out = 1;
++	if (codec_ops->context_switching)
++		core->context_switching_sessions--;
+ 	else
+-		sess->streamon_cap = 1;
+-
+-	if (!sess->streamon_out)
+-		goto unlock_ok;
++		core->exclusive_sess = NULL;
+ 
+-	/*
+-	 * A source change the client has not read yet may still make it
+-	 * reallocate: STREAMOFF of a running decoder powers it off. It answers
+-	 * with this STREAMON again, or keeps the queue with DEC_CMD_START.
+-	 */
+-	if (sess->status == STATUS_NEEDS_RESUME &&
+-	    q->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE &&
+-	    sess->changed_format && !v4l2_event_pending(&sess->fh)) {
+-		ret = vdec_resume_capture(sess);
+-		if (ret)
+-			goto bufs_done;
+-		goto unlock_ok;
+-	}
++	dma_free_coherent(sess->core->dev, sess->vififo_size,
++			  sess->vififo_vaddr, sess->vififo_paddr);
++	vdec_reset_timestamps(sess);
++	vdec_reset_bufs_recycle(sess);
++	kfree(sess->priv);
++	sess->priv = NULL;
++	sess->status = STATUS_STOPPED;
++}
+ 
+-	if (sess->status == STATUS_RUNNING ||
+-	    sess->status == STATUS_NEEDS_RESUME ||
+-	    sess->status == STATUS_INIT)
+-		goto unlock_ok;
++/* Called with hw_lock held. */
++static int vdec_start_decoder(struct amvdec_session *sess)
++{
++	struct amvdec_codec_ops *codec_ops = sess->fmt_out->codec_ops;
++	struct amvdec_core *core = sess->core;
++	int irq = vdec_session_irq(sess);
++	int ret;
+ 
+ 	if (codec_ops->context_switching) {
+-		if (core->exclusive_sess) {
+-			ret = -EBUSY;
+-			goto bufs_done;
+-		}
+-	} else if (core->exclusive_sess ||
+-		   core->context_switching_sessions) {
+-		ret = -EBUSY;
+-		goto bufs_done;
++		if (core->exclusive_sess)
++			return -EBUSY;
++	} else if (core->exclusive_sess || core->context_switching_sessions) {
++		return -EBUSY;
+ 	}
+ 
+ 	sess->vififo_size = SIZE_VIFIFO;
+@@ -847,8 +866,7 @@ static int vdec_start_streaming(struct vb2_queue *q, unsigned int count)
+ 				   &sess->vififo_paddr, GFP_KERNEL);
+ 	if (!sess->vififo_vaddr) {
+ 		dev_err(sess->core->dev, "Failed to request VIFIFO buffer\n");
+-		ret = -ENOMEM;
+-		goto bufs_done;
++		return -ENOMEM;
+ 	}
+ 	sess->vififo_context_valid = false;
+ 
+@@ -877,7 +895,7 @@ static int vdec_start_streaming(struct vb2_queue *q, unsigned int count)
+ 			vdec_set_current_session(core, NULL);
+ 			enable_irq(irq);
+ 			sess->status = STATUS_STOPPED;
+-			goto vififo_free;
++			goto free_vififo;
+ 		}
+ 		*hw_slot = sess;
+ 		enable_irq(irq);
+@@ -891,13 +909,78 @@ static int vdec_start_streaming(struct vb2_queue *q, unsigned int count)
+ 		core->context_switching_sessions++;
+ 	else
+ 		core->exclusive_sess = sess;
+-	goto unlock_ok;
++	return 0;
+ 
+-vififo_free:
++free_vififo:
+ 	kfree(sess->priv);
+ 	sess->priv = NULL;
+ 	dma_free_coherent(sess->core->dev, sess->vififo_size,
+ 			  sess->vififo_vaddr, sess->vififo_paddr);
++	return ret;
++}
++
++/* A drain's end-of-sequence code stops the firmware: a START begins the stream anew. */
++static int vdec_restart_decoder(struct amvdec_session *sess)
++{
++	struct amvdec_core *core = sess->core;
++	int irq = vdec_session_irq(sess);
++	int ret;
++
++	disable_irq(irq);
++	mutex_lock(&core->hw_lock);
++	vdec_stop_decoder(sess);
++	ret = vdec_start_decoder(sess);
++	mutex_unlock(&core->hw_lock);
++	enable_irq(irq);
++	return ret;
++}
++
++static int vdec_start_streaming(struct vb2_queue *q, unsigned int count)
++{
++	struct amvdec_session *sess = vb2_get_drv_priv(q);
++	struct amvdec_core *core = sess->core;
++	struct vb2_v4l2_buffer *buf;
++	int irq = vdec_session_irq(sess);
++	int ret;
++
++	mutex_lock(&core->hw_lock);
++	if (irq < 0) {
++		ret = irq;
++		goto bufs_done;
++	}
++
++	if (q->type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE)
++		sess->streamon_out = 1;
++	else
++		sess->streamon_cap = 1;
++
++	if (!sess->streamon_out)
++		goto unlock_ok;
++
++	/*
++	 * A source change the client has not read yet may still make it
++	 * reallocate: STREAMOFF of a running decoder powers it off. It answers
++	 * with this STREAMON again, or keeps the queue with DEC_CMD_START.
++	 */
++	if (sess->status == STATUS_NEEDS_RESUME &&
++	    q->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE &&
++	    sess->changed_format && !v4l2_event_pending(&sess->fh)) {
++		ret = vdec_resume_capture(sess);
++		if (ret)
++			goto bufs_done;
++		goto unlock_ok;
++	}
++
++	if (sess->status == STATUS_RUNNING ||
++	    sess->status == STATUS_NEEDS_RESUME ||
++	    sess->status == STATUS_INIT)
++		goto unlock_ok;
++
++	ret = vdec_start_decoder(sess);
++	if (ret)
++		goto bufs_done;
++	goto unlock_ok;
++
+ bufs_done:
+ 	while ((buf = v4l2_m2m_src_buf_remove(sess->m2m_ctx)))
+ 		v4l2_m2m_buf_done(buf, VB2_BUF_STATE_QUEUED);
+@@ -917,27 +1000,6 @@ unlock_ok:
+ 	return 0;
+ }
+ 
+-static void vdec_reset_timestamps(struct amvdec_session *sess)
+-{
+-	struct amvdec_timestamp *tmp, *n;
+-
+-	list_for_each_entry_safe(tmp, n, &sess->timestamps, list) {
+-		list_del(&tmp->list);
+-		kfree(tmp);
+-	}
+-}
+-
+-static void vdec_reset_bufs_recycle(struct amvdec_session *sess)
+-{
+-	struct amvdec_buffer *tmp, *n;
+-
+-	list_for_each_entry_safe(tmp, n, &sess->bufs_recycle, list) {
+-		list_del(&tmp->list);
+-		kfree(tmp);
+-	}
+-	bitmap_zero(sess->last_unused, VIDEO_MAX_FRAME);
+-}
+-
+ /*
+  * The decoder takes buffers off the m2m queues as it uses them: references
+  * and input the parser holds. Give back every one still active once the
+@@ -961,12 +1023,10 @@ static void vdec_stop_streaming(struct vb2_queue *q)
+ 	struct amvdec_codec_ops *codec_ops = sess->fmt_out->codec_ops;
+ 	struct amvdec_core *core = sess->core;
+ 	struct vb2_v4l2_buffer *buf;
+-	struct amvdec_session **hw_slot;
+ 	bool decoder_active;
+ 	bool irq_disabled;
+ 	int irq = vdec_session_irq(sess);
+ 
+-	hw_slot = &core->hw_sess[sess->fmt_out->vdec_ops->hw];
+ 	sess->output_flush = q->type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE;
+ 
+ 	decoder_active = sess->status == STATUS_RUNNING ||
+@@ -995,35 +1055,8 @@ lock_hardware:
+ 		goto lock_hardware;
+ 	}
+ 
+-	if (decoder_active) {
+-		if (vdec_codec_needs_recycle(sess))
+-			kthread_stop(sess->recycle_thread);
+-
+-		if (*hw_slot == sess) {
+-			if (amvdec_session_is_current(sess)) {
+-				vdec_set_current_session(core, NULL);
+-				vdec_poweroff(sess);
+-			} else {
+-				vdec_poweroff_suspended(sess);
+-			}
+-			*hw_slot = NULL;
+-		} else if (codec_ops->release && sess->priv) {
+-			codec_ops->release(sess);
+-		}
+-
+-		if (codec_ops->context_switching)
+-			core->context_switching_sessions--;
+-		else
+-			core->exclusive_sess = NULL;
+-
+-		dma_free_coherent(sess->core->dev, sess->vififo_size,
+-				  sess->vififo_vaddr, sess->vififo_paddr);
+-		vdec_reset_timestamps(sess);
+-		vdec_reset_bufs_recycle(sess);
+-		kfree(sess->priv);
+-		sess->priv = NULL;
+-		sess->status = STATUS_STOPPED;
+-	}
++	if (decoder_active)
++		vdec_stop_decoder(sess);
+ 
+ 	if (q->type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE) {
+ 		while ((buf = v4l2_m2m_src_buf_remove(sess->m2m_ctx)))
+@@ -1401,6 +1434,7 @@ vdec_decoder_cmd(struct file *file, void *fh, struct v4l2_decoder_cmd *cmd)
+ 	struct amvdec_session *sess = file_to_amvdec_session(file);
+ 	struct amvdec_codec_ops *codec_ops = sess->fmt_out->codec_ops;
+ 	struct device *dev = sess->core->dev;
++	bool ended;
+ 	int ret;
+ 
+ 	ret = v4l2_m2m_ioctl_try_decoder_cmd(file, fh, cmd);
+@@ -1412,12 +1446,16 @@ vdec_decoder_cmd(struct file *file, void *fh, struct v4l2_decoder_cmd *cmd)
+ 
+ 	if (cmd->cmd == V4L2_DEC_CMD_START) {
+ 		mutex_lock(&sess->stop_lock);
++		ended = sess->should_stop && !codec_ops->context_switching &&
++			sess->status != STATUS_STOPPED;
+ 		v4l2_m2m_clear_state(sess->m2m_ctx);
+ 		vb2_clear_last_buffer_dequeued(v4l2_m2m_get_dst_vq(sess->m2m_ctx));
+ 		sess->should_stop = 0;
+ 		sess->last_pending = false;
+ 		sess->draining = false;
+ 		mutex_unlock(&sess->stop_lock);
++		if (ended)
++			return vdec_restart_decoder(sess);
+ 		/* the client keeps its CAPTURE queue across a source change */
+ 		mutex_lock(&sess->core->hw_lock);
+ 		if (sess->status == STATUS_NEEDS_RESUME && sess->changed_format)

@@ -33,9 +33,11 @@ then missing features, the most used first; then performance short of stock or t
       stream's reorder depth. The multi-instance firmware it needs, `gxlx2/g12a_h264_multi.bin` and
       `g12a_h264_multi_mmu.bin` from the M20's stock, ships in the firmware package since 23
       November, loaded by nothing until the port runs.
-- [ ] **MPEG-4 decodes after a drain**: `meson-vdec` takes the frames a START lets in, but decodes
-      none; the drain's end-of-sequence code leaves the firmware stopped. `video.py`'s `drain` suite
-      shows it.
+- [ ] **MJPEG 48x48 decodes every time on 6.18**: now and then no picture comes in 60 s, with or
+      without `0049`; on 7.3.7 it passes, once after 65 s.
+- [ ] **MJPEG decodes when the client starts CAPTURE before its first frame**: `meson-vdec` finds
+      the size, then decodes nothing, though MJPEG's format promises no size event to wait for.
+      Started after the first frame, as FFmpeg does, it decodes.
 - [ ] **A VP9 picture out once decoded**, not at the next one's header: `codec_vp9` handles only
       `VP9_HEAD_PARSER_DONE`, so `codec_vp9_show_frame` returns picture N when packet N+1 arrives. A
       client that waits for each picture before the next packet, as GStreamer's `vavp9dec` does,

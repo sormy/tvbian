@@ -36,7 +36,17 @@ EVENT_SOURCE_CHANGE = 5
 DEC_CMD_START, DEC_CMD_STOP = 0, 1
 BUF_FLAG_LAST = 0x00100000
 NV12M = int.from_bytes(b"NM12", "little")
-FRAME_START = {"MJPG": b"\xff\xd8", "MPG4": b"\x00\x00\x01\xb6"}
+FMT_FLAG_DYN_RESOLUTION = 0x8
+# where each frame starts: a picture's start code, or H.264's and HEVC's access unit delimiter
+FRAME_START = {
+    "MJPG": b"\xff\xd8",
+    "MPG2": b"\x00\x00\x01\x00",
+    "MPG4": b"\x00\x00\x01\xb6",
+    "H264": b"\x00\x00\x00\x01\x09",
+    "HEVC": b"\x00\x00\x00\x01\x46",
+}
+IVF_MAGIC = b"DKIF"
+IVF_FRAME_HEADER = 12
 
 
 class Event(C.Structure):
@@ -60,10 +70,23 @@ class EventSubscription(C.Structure):
     ]
 
 
+class FmtDesc(C.Structure):
+    _fields_ = [
+        ("index", C.c_uint32),
+        ("type", C.c_uint32),
+        ("flags", C.c_uint32),
+        ("description", C.c_char * 32),
+        ("pixelformat", C.c_uint32),
+        ("mbus_code", C.c_uint32),
+        ("reserved", C.c_uint32 * 3),
+    ]
+
+
 class DecoderCmd(C.Structure):
     _fields_ = [("cmd", C.c_uint32), ("flags", C.c_uint32), ("raw", C.c_uint32 * 16)]
 
 
+ENUM_FMT = ioc(READ_WRITE, "V", 2, C.sizeof(FmtDesc))
 G_FMT = ioc(READ_WRITE, "V", 4, C.sizeof(Format))
 DQEVENT = ioc(READ, "V", 89, C.sizeof(Event))
 SUBSCRIBE_EVENT = ioc(WRITE, "V", 90, C.sizeof(EventSubscription))
@@ -83,10 +106,35 @@ class Drained:
 
 
 def frames_of(data: bytes, fourcc: str) -> list[bytes]:
-    """Each coded frame; the stream headers before the first ride with it."""
+    """Each coded frame: an IVF file's, or a raw stream's, its headers riding with the first."""
+    if data.startswith(IVF_MAGIC):
+        return ivf_frames(data)
     starts = [m.start() for m in re.finditer(re.escape(FRAME_START[fourcc]), data)]
     starts[0] = 0
     return [data[a:b] for a, b in zip(starts, starts[1:] + [len(data)])]
+
+
+def ivf_frames(data: bytes) -> list[bytes]:
+    frames, at = [], int.from_bytes(data[6:8], "little")
+    while at < len(data):
+        size = int.from_bytes(data[at : at + 4], "little")
+        frames.append(data[at + IVF_FRAME_HEADER : at + IVF_FRAME_HEADER + size])
+        at += IVF_FRAME_HEADER + size
+    return frames
+
+
+def dynamic_resolution(fd: int, pixelformat: int) -> bool:
+    """Whether the decoder finds the picture size in the stream, and says so by an event."""
+    index = 0
+    while True:
+        desc = FmtDesc(index=index, type=OUTPUT)
+        try:
+            fcntl.ioctl(fd, ENUM_FMT, desc)
+        except OSError:
+            return False
+        if desc.pixelformat == pixelformat:
+            return bool(desc.flags & FMT_FLAG_DYN_RESOLUTION)
+        index += 1
 
 
 class Decoder:
@@ -96,8 +144,9 @@ class Decoder:
         self.fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
         self.wait_ms = wait_ms
         self.progress = time.monotonic()
+        pixelformat = int.from_bytes(fourcc.encode(), "little")
         f = Format(type=OUTPUT)
-        f.fmt.pix_mp.pixelformat = int.from_bytes(fourcc.encode(), "little")
+        f.fmt.pix_mp.pixelformat = pixelformat
         f.fmt.pix_mp.width, f.fmt.pix_mp.height = width, height
         f.fmt.pix_mp.num_planes = 1
         f.fmt.pix_mp.plane_fmt[0].sizeimage = OUTPUT_BYTES
@@ -109,6 +158,7 @@ class Decoder:
         fcntl.ioctl(self.fd, STREAMON, C.c_int(OUTPUT))
         self.capture_planes = 0
         self.pictures = self.lasts = 0
+        self.announces_size = dynamic_resolution(self.fd, pixelformat)
 
     def close(self) -> None:
         for m in self.maps:
@@ -137,7 +187,10 @@ class Decoder:
         plane = Plane(bytesused=len(frame))
         buf = Buffer(index=i, type=OUTPUT, memory=MMAP, planes=C.addressof(plane), length=1)
         fcntl.ioctl(self.fd, QBUF, buf)
-        self.service(0)
+        # without the event, CAPTURE takes the OUTPUT format's size once a frame is in, as FFmpeg does
+        if not self.announces_size and not self.capture_planes:
+            self.start_capture()
+        self.service()
 
     def reclaim_output(self) -> None:
         plane = Plane()
@@ -147,16 +200,22 @@ class Decoder:
             self.free.append(buf.index)
             self.progress = time.monotonic()
         except BlockingIOError:
-            self.service(0)
+            self.service()
             self.wait(select.POLLOUT | select.POLLIN | select.POLLPRI, "an OUTPUT buffer back")
 
-    def service(self, ready: int) -> None:
-        """The source change starting CAPTURE, then every picture ready."""
-        if (ready & select.POLLPRI or not self.capture_planes) and self.event():
-            if not self.capture_planes:
-                self.start_capture()
+    def service(self) -> None:
+        """A source change answered, then every picture ready."""
+        if self.event():
+            self.answer_source_change()
         while self.capture_planes and self.take_picture():
             pass
+
+    def answer_source_change(self) -> None:
+        """CAPTURE set up, or the queue already there kept, as the size is the OUTPUT format's."""
+        if self.capture_planes:
+            fcntl.ioctl(self.fd, DECODER_CMD, DecoderCmd(cmd=DEC_CMD_START))
+        else:
+            self.start_capture()
 
     def event(self) -> bool:
         try:
@@ -205,7 +264,8 @@ class Decoder:
         fcntl.ioctl(self.fd, DECODER_CMD, DecoderCmd(cmd=DEC_CMD_STOP))
         self.progress = time.monotonic()
         while self.lasts == lasts:
-            self.service(self.wait(select.POLLIN | select.POLLPRI, f"LAST {lasts + 1}"))
+            self.wait(select.POLLIN | select.POLLPRI, f"LAST {lasts + 1}")
+            self.service()
         fcntl.ioctl(self.fd, DECODER_CMD, DecoderCmd(cmd=DEC_CMD_START))
 
 
