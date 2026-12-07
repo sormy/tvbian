@@ -2053,3 +2053,23 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   box twice, no pstore record; without the file it boots.
 - The same kexec from three clean boots, the blacklist in place: 6.18.66 came up each time. The
   blacklist is not the cause of the two resets; what is, is open.
+
+## 2026-12-06 — a drain's START, and the second LAST
+
+- `tools/validate/v4l2_drain.py`, a new `drain` suite in `video.py`: 15 rounds of 10 1080p frames
+  from the stream's start, STOP, pictures to the LAST, START.
+- Plain decodes, 15 runs of MJPEG and MPEG-4 on 7.3.7, logged no buffer completed twice: the item
+  needs a drain and a restart.
+- Without the fix, 7.3.7 and 6.18.66 with `0047`: both codecs hang at the second round's LAST. The
+  m2m core logs "Device has stopped" on every frame after the START.
+- Debug prints: the client's START lands while the drain's work item still runs. START clears the
+  stopped state; the drain's `amvdec_drain_empty_last` then sees it clear, sends a second empty LAST
+  and stops the queue again. A flag deferring the stop missed that second LAST.
+- `0048`: a lock held from the drain's start until the queue is stopped, taken by START. MJPEG on
+  7.3.7 and 6.18.66: 150 frames in, 150 pictures out, 15 LAST, no kernel line.
+- MPEG-4 with `0048` gets its 15 LAST but 10 pictures, all from the first round, headers resent or
+  not: the end-of-sequence code the drain queues leaves the firmware stopped. On the todo.
+- The decode suite with and without `0048`, the installed 7.3.7 and 6.18.66: the same verdicts case
+  for case, H.264 and HEVC 1080p rates within run-to-run noise.
+- A segfault in the first suite run was the script's: a CAPTURE buffer's plane array freed before
+  its `QBUF`.

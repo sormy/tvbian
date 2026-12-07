@@ -62,13 +62,15 @@ python3 tools/validate/video.py compare <before>.json <after>.json
 (`meson_vdec` through `v4l2m2m`); `--ffmpeg` the FFmpeg to run, `ffmpeg` by default. `vaapi` runs
 the same matrix through the box's `tvb-va-driver`, `--suite decode,encode`: the package installed,
 and `vainfo` among its clients. `--only` takes a regex over `<codec>-<size>`, `--suite` any of
-`decode,scale,conceal,encode,input,afbc,deinterlace,refusal,convert`: `input` codes the test picture
-from each source layout FFmpeg hands a V4L2 encoder, against that picture through the same layout;
-`conceal` decodes each codec's 1080p clip with a span zeroed mid-stream, frames out against the
-software decoder's; `refusal` sends what a driver must refuse, a header that hangs the engine or an
-encode past its limits, and `convert` puts a frame through each mem2mem converter, a 1:1 copy exact
-and a scale near FFmpeg's. `--skip` takes a regex over `<suite>:<codec>-<size>` for the cases known
-to hang a box its watchdog does not reset: recorded as skipped, never run, so the pass finishes.
+`decode,scale,conceal,encode,input,afbc,deinterlace,refusal,convert,drain`: `input` codes the test
+picture from each source layout FFmpeg hands a V4L2 encoder, against that picture through the same
+layout; `conceal` decodes each codec's 1080p clip with a span zeroed mid-stream, frames out against
+the software decoder's; `refusal` sends what a driver must refuse, a header that hangs the engine or
+an encode past its limits, and `convert` puts a frame through each mem2mem converter, a 1:1 copy
+exact and a scale near FFmpeg's. `drain` stops and restarts a stateful decoder 15 times over 10
+frames of MJPEG and MPEG-4: every frame out once, a LAST each stop. `--skip` takes a regex over
+`<suite>:<codec>-<size>` for the cases known to hang a box its watchdog does not reset: recorded as
+skipped, never run, so the pass finishes.
 
 `report` gives the largest passing size per codec, its frame rate, the largest that runs at 24 fps,
 and what failed past it; `matrix` the whole grid, the table a board's `board.md` publishes with its

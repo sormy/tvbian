@@ -54,6 +54,7 @@ in-tree: `patches/linux-meson/` `0002` puts meson-sm1-codecs's decoder under
 | `0045` | VDEC1: a pipeline still busy reset before power-off                 |
 | `0046` | a picture under the smallest CAPTURE format fits it                 |
 | `0047` | a CAPTURE stop drops the buffer returns queued for the firmware     |
+| `0048` | a START waits for the drain to stop the queue                       |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |

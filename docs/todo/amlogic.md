@@ -130,8 +130,9 @@ What spans the family's boards.
 - [ ] **CBR from `meson-venc`'s H.264**: it lists VBR only, and lands 15 to 28% under its target at
       2 to 4 Mbit/s; WebKit's WebRTC asks `vah264enc` for CBR, which then fails to set on the M20.
 - [ ] **A JPEG encoder on the S905L3**: the factory `video_ucode.bin` carries `gxl_jpeg_enc`.
-- [ ] **"Buffer N done but it doesn't exist in m2m_ctx"** still once in 15 MJPEG and MPEG-4 drains
-      and restarts after `0037`: another path completes a buffer twice.
+- [ ] **MPEG-4 decodes after a drain**: `meson-vdec` takes the frames a START lets in, but decodes
+      none; the drain's end-of-sequence code leaves the firmware stopped. `video.py`'s `drain` suite
+      shows it.
 - [ ] **The crypto engine in full, as the S905X's datasheet lists it**: mainline's `gxl-crypto`
       offers `ecb(aes)` and `cbc(aes)` only, of AES ECB/CBC/CTR, DES/TDES, HMAC
       SHA-1/SHA-224/SHA-256 and CRC. The S905L3 has no public datasheet, and its vendor kernel

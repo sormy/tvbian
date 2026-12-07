@@ -104,6 +104,7 @@ ON_BOX = (
     "screen.py",
     "video.py",
     "v4l2_request.py",
+    "v4l2_drain.py",
     "results.py",
     "known.conf",
     "kexec_once.py",

@@ -1,0 +1,81 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sun, 6 Dec 2026 23:30:00 -0500
+Subject: [PATCH] media: meson: vdec: a start waits for the drain to stop the
+ queue
+
+A STOP while frames are still queued drains from a work item. Its LAST
+buffer reaches the client before the drain marks the queue stopped, and
+a client that answers with START at once clears the stopped state in
+between: the drain then sends a second empty LAST, stops the queue
+again, and no job runs on the frames that follow. Hold a lock from the
+drain's start until the queue is stopped, and take it in START.
+
+---
+ vdec/vdec.c | 6 ++++++
+ vdec/vdec.h | 2 ++
+ 2 files changed, 8 insertions(+)
+
+diff --git a/vdec/vdec.c b/vdec/vdec.c
+index 2f01bd2..2dcd012 100644
+--- a/vdec/vdec.c
++++ b/vdec/vdec.c
+@@ -463,6 +463,7 @@ static bool vdec_m2m_finish_drain(struct amvdec_session *sess)
+ 	if (cmpxchg(&sess->draining, 1U, 0U) != 1U)
+ 		return false;
+ 
++	mutex_lock(&sess->stop_lock);
+ 	sess->should_stop = 1;
+ 	if (codec_ops->eos_sequence) {
+ 		u32 len;
+@@ -482,6 +483,7 @@ static bool vdec_m2m_finish_drain(struct amvdec_session *sess)
+ 		sess->eos_drain = false;
+ 	}
+ 	v4l2_m2m_mark_stopped(sess->m2m_ctx);
++	mutex_unlock(&sess->stop_lock);
+ 
+ 	return true;
+ }
+@@ -1409,11 +1411,13 @@ vdec_decoder_cmd(struct file *file, void *fh, struct v4l2_decoder_cmd *cmd)
+ 		return 0;
+ 
+ 	if (cmd->cmd == V4L2_DEC_CMD_START) {
++		mutex_lock(&sess->stop_lock);
+ 		v4l2_m2m_clear_state(sess->m2m_ctx);
+ 		vb2_clear_last_buffer_dequeued(v4l2_m2m_get_dst_vq(sess->m2m_ctx));
+ 		sess->should_stop = 0;
+ 		sess->last_pending = false;
+ 		sess->draining = false;
++		mutex_unlock(&sess->stop_lock);
+ 		/* the client keeps its CAPTURE queue across a source change */
+ 		mutex_lock(&sess->core->hw_lock);
+ 		if (sess->status == STATUS_NEEDS_RESUME && sess->changed_format)
+@@ -1703,6 +1707,7 @@ static int vdec_open(struct file *file)
+ 	atomic_set(&sess->m2m_job_running, AMVDEC_M2M_JOB_IDLE);
+ 	mutex_init(&sess->lock);
+ 	mutex_init(&sess->drain_lock);
++	mutex_init(&sess->stop_lock);
+ 	mutex_init(&sess->bufs_recycle_lock);
+ 	spin_lock_init(&sess->ts_spinlock);
+ 
+@@ -1734,6 +1739,7 @@ static int vdec_close(struct file *file)
+ 
+ 	mutex_destroy(&sess->lock);
+ 	mutex_destroy(&sess->drain_lock);
++	mutex_destroy(&sess->stop_lock);
+ 	mutex_destroy(&sess->bufs_recycle_lock);
+ 
+ 	kfree(sess);
+diff --git a/vdec/vdec.h b/vdec/vdec.h
+index fa66d1b..17c1529 100644
+--- a/vdec/vdec.h
++++ b/vdec/vdec.h
+@@ -383,6 +383,8 @@ struct amvdec_session {
+ 	bool output_flush;
+ 	/* the end-of-stream drain and a stop's drain walk the same frames */
+ 	struct mutex drain_lock;
++	/* held by a STOP's drain until the queue is stopped: a START waits for it */
++	struct mutex stop_lock;
+ 	/* CAPTURE is the decoded picture divided by this each way: 1, 2 or 4 */
+ 	u32 dw_ratio;
+ 	/* a COMPOSE selection's rectangle; 0x0 takes the module parameters */

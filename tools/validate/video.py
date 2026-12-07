@@ -25,6 +25,7 @@ import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 
+import v4l2_drain
 import v4l2_request
 from pathlib import Path
 
@@ -627,6 +628,7 @@ ENGINES = {
         "fallback": r"Could not find a valid device|can't configure decoder",
         "irq": r"vdec|esparser|venc|hcodec",
         "encoders": {"h264": "h264_v4l2m2m", "hevc": "hevc_v4l2m2m"},
+        "drain_decoder": "meson-video-decoder",
     },
 }
 # mainline Rockchip: stateless V4L2 decode as on sunxi, through rkvdec; stateful encode, rkvenc
@@ -1451,6 +1453,46 @@ def vop_refusal_case(engine):
     }
 
 
+# a stateful decoder drained and restarted: each codec's frames, encoded as FFmpeg muxes them raw
+DRAIN_SIZE = (1920, 1080)
+DRAIN_FRAMES = 10
+DRAIN_ROUNDS = 15
+DRAIN_WAIT_MS = 5000
+DRAIN_CODECS = {
+    "mjpeg": ("MJPG", ["-c:v", "mjpeg", "-pix_fmt", "yuvj420p", "-f", "mjpeg"]),
+    "mpeg4": ("MPG4", ["-c:v", "mpeg4", "-f", "m4v"]),
+}
+
+
+def drain_case(ff, device, codec):
+    """DRAIN_ROUNDS times the stream from its start, a STOP and a START: every frame comes out
+    once, a LAST ends each drain, and the kernel logs nothing."""
+    fourcc, enc = DRAIN_CODECS[codec]
+    width, height = DRAIN_SIZE
+    stream = Path(f"{BOX_DIR}/drain.{codec}")
+    sh(
+        [ff, "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=size={width}x{height}:rate=30"]
+        + ["-frames:v", str(DRAIN_FRAMES)]
+        + enc
+        + [str(stream)]
+    )
+    before = dmesg_lines()
+    got = v4l2_drain.drain_restart(
+        device, fourcc, stream.read_bytes(), DRAIN_SIZE, DRAIN_ROUNDS, DRAIN_WAIT_MS
+    )
+    stream.unlink()
+    kernel = kernel_errors(before)
+    ok = not got.hung and got.pictures == got.sent and got.lasts == DRAIN_ROUNDS and not kernel
+    return {
+        "sent": got.sent,
+        "pictures": got.pictures,
+        "lasts": got.lasts,
+        "hung": got.hung,
+        "kernel": kernel[:3],
+        "verdict": "pass" if ok else "broken",
+    }
+
+
 def encode_refusal_case(ff, engine, codec, size, pix_fmt):
     """An encode the encoder refuses fails, and leaves nothing in the kernel log."""
     encoder = ENGINES[engine]["encoders"][codec]
@@ -2075,6 +2117,12 @@ def cmd_box(args):
                 start("convert", name)(case.name)
                 rec = convert_case(ff, device, case) if device else {"verdict": "unoffered"}
                 emit(dict(rec, suite="convert", codec=name, size=case.name))
+    if "drain" in args.suite and "drain_decoder" in eng:
+        device = converter_device(eng["drain_decoder"])
+        for codec in DRAIN_CODECS:
+            start("drain", codec)("1080")
+            rec = drain_case(ff, device, codec) if device else {"verdict": "unoffered"}
+            emit(dict(rec, suite="drain", codec=codec, size="1080"))
     if "fields" in args.suite:
         for device in frame_per_frame_devices():
             start("fields", os.path.basename(device))("1080")
@@ -2126,7 +2174,11 @@ def cmd_run(args):
             subprocess.run(scp + send + [f"{args.box}:{BOX_DIR}/"], check=True)
         here = Path(__file__).parent
         subprocess.run(
-            scp + [__file__, str(here / "v4l2_request.py"), f"{args.box}:{BOX_DIR}/"], check=True
+            scp
+            + [__file__]
+            + [str(here / f) for f in ("v4l2_request.py", "v4l2_drain.py")]
+            + [f"{args.box}:{BOX_DIR}/"],
+            check=True,
         )
         records, after = [], []
         RESULTS.mkdir(parents=True, exist_ok=True)
@@ -2354,7 +2406,7 @@ def main():
         p = sub.add_parser(name)
         p.add_argument("--engine", choices=ENGINES, required=True)
         p.add_argument("--ffmpeg", default="ffmpeg")
-        suites = "decode,scale,conceal,failure,encode,input,afbc,deinterlace,refusal,convert,fields,readback,hdr"
+        suites = "decode,scale,conceal,failure,encode,input,afbc,deinterlace,refusal,convert,drain,fields,readback,hdr"
         p.add_argument("--suite", default=suites)
         p.add_argument("--only", help="a regex over <codec>-<size>")
         p.add_argument(
