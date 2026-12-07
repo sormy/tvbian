@@ -154,7 +154,7 @@ jobs:
       - uses: actions/checkout@v7
       # the tests need dpkg, dpkg-deb and cc, and the runner has them
       - run: python3 -m unittest discover -s tests -v
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - run: make -C src/tvb-build check
 
   release:
