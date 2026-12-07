@@ -15,7 +15,7 @@ below.
 - [ ] **One remote's IR power suspends only its box**: every RK35xx tree takes 9–11 remotes' codes,
       most shared, so one press suspends every box in sight. A per-box setting, off by default.
 - [ ] **Our patches upstream before new ones**: what we carry we rebuild, keep warm and bump.
-      WebKit's (`docs/todo/falkon-wpe.md`) first, its builds the dearest; then Falkon's, FFmpeg's
+      WebKit's (`docs/todo/desktop.md`) first, its builds the dearest; then Falkon's, FFmpeg's
       request decoders and the kernels' codec patches, each as its upstream takes them.
 - [ ] **Damaged media in the release check**: `video.py --suite corrupt` on each family's boxes, in
       the regression's extended profile; it found hangs and oopses no clean decode reached.
@@ -118,8 +118,10 @@ below.
 
 - [ ] **Blu-ray 3D plays in 3D on a 3D TV.** Today only its 2D view.
 
-- [ ] **Three uses on one image**: server (the minimal image), desk (`tvb-desktop`: labwc, a
-      macOS-like theme, 3D and video in hardware) and TV (`tvb-kodi`, `tvb-fuseamp`). Its own page.
+- [ ] **Three uses on one image**: server (the minimal image as it ships), desk (`tvb-desktop`,
+      `desktop.md`) and TV (`tvb-kodi`, `kodi.md`). Switching use is installing another session, the
+      old one removed with no leftover service; each session's install is tested by the regression
+      on one box per family.
 
 - [ ] **FFmpeg, Kodi and Fuseamp install as `tvb-*` packages**, Fuseamp once it is ready for
       release.
@@ -245,8 +247,7 @@ below.
 | ------------------------------- | ------------------------------------------- |
 | `docs/todo/video.md`            | hardware video: what is left, every SoC     |
 | `docs/todo/va-driver.md`        | `tvb-va-driver`: video in Debian's programs |
-| `docs/todo/usages.md`           | server, desk and TV on one image            |
-| `docs/todo/falkon-wpe.md`       | Falkon on WPE WebKit: the desk's browser    |
+| `docs/todo/desktop.md`          | the desk: `tvb-desktop` and its apps        |
 | `docs/todo/media-stick.md`      | the universal media stick                   |
 | `docs/todo/kodi.md`             | Kodi 22 on our FFmpeg, built on trixie      |
 | `docs/todo/build-system.md`     | one build system for every package          |

@@ -112,6 +112,12 @@ installs only where Kodi's own API versions call it compatible.
       films in H.264, HEVC and VP9 play smooth and clean, seeking included. Then `libva`'s `Held:`
       goes.
 
+## `tvb-kodi`, the TV session
+
+- [ ] Installing it boots the box straight into Kodi, on every family.
+- [ ] The remote drives it from boot: IR, BLE, and the TV's own remote over CEC.
+- [ ] 4K HDR plays in hardware on each family that decodes it.
+
 ## Plan
 
 Each phase ends in something that runs; the next starts from it.

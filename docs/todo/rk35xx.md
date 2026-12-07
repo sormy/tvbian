@@ -13,6 +13,9 @@ then missing features, the most used first; then performance short of stock or t
       screen. The VOP then underruns until a reboot.
 - [ ] **A damaged VP8 header never stalls an MPP decode**: on 6.1.172 and 6.12.69 one decode of 25
       never finished, killed at 20 s; the clean clip decoded after it.
+- [ ] **The hardware cursor over a full-screen video leaves the picture whole.** On the M2 Plus, 6.1
+      and next2, in Chromium on YouTube, the cursor over the picture smears its right side
+      horizontally; at the top of the screen it does not.
 - [ ] **The R69's Wi-Fi comes back after every warm reboot.**
 - [ ] **6.12: the chip's PVTM bin applied.** Every chip runs 900 mV today, below stock's for bins
       0-4.

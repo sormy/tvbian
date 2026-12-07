@@ -1,10 +1,107 @@
-# Falkon on WPE WebKit: the desk's browser on GLES 2
+# The desk: `tvb-desktop`
 
-Falkon on WPE WebKit through `qtwpewebkit` is the browser where Firefox and Chromium paint on the
-CPU: every `lima` box. It is worth shipping only as a browser that decodes video, and encodes a
-call's, in hardware on every family. What it still lacks.
+One suggested setup, light enough for a Mali-450:
 
-## Video
+| Part            | Choice                                                                         | Why                                                   |
+| --------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------- |
+| Compositor      | `labwc`                                                                        | stacking, no animations; Raspberry Pi OS's            |
+| Top bar         | `waybar`                                                                       | a macOS-like menu bar                                 |
+| Dock            | `waybar`                                                                       | a macOS-like dock                                     |
+| Theme           | WhiteSur, dark or light                                                        | the macOS look; `packages/desktop/whitesur`           |
+| Font            | Inter                                                                          | close to the macOS system font                        |
+| Login           | `greetd` with a graphical greeter                                              | Wayland-native                                        |
+| Audio           | PipeWire                                                                       | Debian's default                                      |
+| 3D              | our Mesa (`packages/display/mesa`)                                             | Debian's is a third of Panfrost's speed               |
+| Video in apps   | our VA-API driver (`tvb-va-driver`)                                            | browsers and players decode in hardware               |
+| Browser, player | Falkon, mpv, with VA-API on                                                    | Firefox needs GLES 3; Chromium it or `chromium-gles2` |
+| Apps            | foot, pcmanfm, featherpad, lximage-qt, qpdfview, xarchiver, galculator, lxtask | light; Qt ones share Falkon's Qt                      |
+| Settings        | pavucontrol-qt, wdisplays, blueman, nm-applet, from the bar                    | audio, screens, Bluetooth, Wi-Fi                      |
+
+Two toolkits, each by role: GTK 3 for the shell, which waybar and gtkgreet are, and Qt 6 for apps,
+which Falkon brings and the rest share nearly free; no GTK 4 and no Python but blueman's.
+`apt install --install-recommends tvb-desktop` installs it: the session's own parts are its depends,
+its apps recommends, each removable alone. Apps leave hardware decode off by default, so
+`tvb-va-driver`, one of its depends, ships the system-wide defaults that send each one's video
+through VA-API:
+
+| App       | Where               | What                                            |
+| --------- | ------------------- | ----------------------------------------------- |
+| mpv       | `/etc/mpv/mpv.conf` | `hwdec=vaapi`, `vo=dmabuf-wayland`, H.264 sites |
+| GStreamer | `tvb-va-driver`     | `GST_VA_ALL_DRIVERS=1` everywhere but meson     |
+
+The GPU and decoder of each SoC:
+
+| SoC family  | GPU, Mesa driver     | Decoder            | VA-API backend |
+| ----------- | -------------------- | ------------------ | -------------- |
+| RK3528      | Mali-450, `lima`     | rkvdec through MPP | MPP            |
+| H616, H313  | Mali-G31, `panfrost` | Cedrus, stateless  | V4L2 request   |
+| GXLX2 (M20) | Mali-450, `lima`     | Amlogic, stateful  | V4L2 stateful  |
+
+- [ ] **`tvb-desktop` on every family**: it installs onto the minimal image and logs in.
+- [ ] **The desktop runs at 1080p on every family**, idle CPU under 5 %, no dropped frames moving a
+      window; 4K output only where the GPU holds it.
+- [ ] **3D in hardware**: `glmark2-es2-wayland` runs on the GPU, not `llvmpipe`, on both kernels.
+- [ ] **Video in hardware in the desk's apps**: Falkon and mpv play H.264 and HEVC 1080p through
+      VA-API, CPU under 30 %, on each family.
+- [ ] **The defaults above, shipped by `tvb-desktop`**, each checked by the app's own report (mpv's
+      `hwdec-current`), not assumed.
+- [ ] **Encode in hardware** where the SoC has an encoder: `ffmpeg -c:v h264_v4l2m2m` or the MPP
+      encoder from a webcam, measured.
+- [ ] **Our VA-API driver is published** in the repo, so `apt` picks ours over Debian's.
+- [ ] **Hardware video in WebKit on `rk35xx`'s vendor kernel**: its sandbox hides `/dev/mpp_service`
+      and the device tree that MPP reads, so `cog` decodes in software.
+- [ ] **YouTube in mpv out of the box**: Debian's `yt-dlp` is too old for YouTube.
+- [ ] **A screen plugged in after login gets its scale**: `scale-outputs` runs at login only.
+- [ ] **`scale-outputs` picks the scale by the panel's shape**, not by its pixel count alone.
+- [ ] **A greeter without the session chooser**: one session installed, nothing to choose; the login
+      screen in the desktop's own look.
+- [ ] **The bar's status as icons**: display, Bluetooth and volume drawn as icons; Wi-Fi as its
+      signal, without the network's name.
+- [ ] **The desktop fluid at the screen's own resolution on Mali-450**: at 4K, `wdisplays` and a
+      moved window are a slideshow on the M2 Plus.
+- [ ] **Lean on the M2 Plus**: only what the desk needs started at login, measured against the 1080p
+      row above.
+- [ ] **Falkon finished as an app**: blank icons (`qt6-svg-plugins` missing), tabs without a close
+      button, 10 s to its first window, Qt's own theme in place of the system's.
+- [ ] **The desk's sound outputs named, HDMI first**: on the M2 Plus PipeWire lists HDMI, S/PDIF and
+      analog all as "Built-in Audio Stereo" (no ALSA UCM profile for these cards, so the fallback)
+      and `art`'s default was analog; set to HDMI by hand, YouTube plays sound on next2.
+- [ ] **Measured on a `lima` box and a `panfrost` box**: frame rate of the desktop, a 1080p video in
+      Falkon, memory after login.
+- [ ] **Every window's buttons as Chromium draws them**: its three title buttons, on the left, in
+      labwc's frames, in place of our hand-drawn `session/desktop/labwc-theme/*.svg`.
+
+## Chromium
+
+Debian's Chromium, patched by `chromium-gles2`, plays video through `tvb-va-driver` onto a display
+plane. Each item was seen in Chromium; its cause may lie below it, in the kernel's display or
+decoder driver or in the VA driver.
+
+- [ ] **The patched Chromium as a desk browser**: `chromium-gles2` out of held, its overlay and
+      VA-API switches in `tvb-va-driver`'s Chromium file.
+- [ ] **The patched Chromium's video plane goes with its page**: on YouTube on the M2 Plus on 6.1, a
+      video left by navigating to another page keeps playing on its plane.
+- [ ] **The patched Chromium plays video smoothly on 6.1**: on YouTube on the M2 Plus every video is
+      a slideshow, a 360p one too, seen by eye; the validator's runs on next2 decoded 1080p60 at
+      full rate.
+- [ ] **The desktop keeps moving while a video plays**: on the M2 Plus on next2 the whole screen,
+      cursor included, freezes during YouTube play.
+- [ ] **YouTube 4K60 at 60 fps, windowed and full screen**: on the M2 Plus on next2 it plays at a
+      few frames a second, and without sound; an earlier windowed run held 40, decode starved by the
+      page's CPU.
+- [ ] **YouTube offers 1080p and 4K60 in the patched Chromium**: on the M2 Plus on 6.1 its quality
+      menu stops at 720p.
+
+## Falkon on WPE WebKit: the desk's browser on GLES 2
+
+Falkon on WPE WebKit through `qtwpewebkit` is a browser that draws on a GLES 2 GPU, `lima`'s, where
+Firefox and Debian's own Chromium paint on the CPU. It is worth shipping only as a browser that
+decodes video, and encodes a call's, in hardware on every family. What it still lacks.
+
+- [ ] **Falkon on WPE as the desk's `falkon`**: Debian's, on Qt WebEngine, draws on Lima yet decodes
+      video on the CPU.
+
+### Video
 
 - [ ] **Hardware decoding in Falkon on every family, for every codec a site sends**: H.264, HEVC and
       VP9, as a file and through Media Source Extensions as video sites stream it.
@@ -89,7 +186,7 @@ call's, in hardware on every family. What it still lacks.
       from the stream's bitrate (its size over its duration, or the demuxer's), keep some seconds of
       media ahead, bounded by the box's memory; then send that, not the constant, upstream.
 
-## Calls
+### Calls
 
 - [ ] **A camera in a call**: with `vivid` on the M20 as a camera (1280x720, GStreamer captures it),
       WebKit lists no device: its web process enumerates inside the sandbox, which binds
@@ -118,7 +215,7 @@ call's, in hardware on every family. What it still lacks.
       and WebKit captures through GStreamer, so `vajpegdec` through `tvb-va-driver` takes it where
       its JPEG decode works; Chromium and Firefox decode it on the CPU.
 
-## Page start-up
+### Page start-up
 
 YouTube's home page on the M2 Plus settles 22 s after Enter cold and 13 to 18 s warm (22 November):
 9 s to the server's skeleton, then 13 s booting about 10 MB of script on one Cortex-A53 core,
@@ -157,7 +254,7 @@ to probe:
       a preload at idle after login would hide even the first boot. Costs a few hundred MB of the 4
       GB and a design for where the page lives.
 
-## Falkon
+### Falkon
 
 - [ ] **The ad-blocker's generic hiding at its cost**: EasyList's 13,636 `##selector` rules become
       `css-display-none` on every page and frame, one stylesheet each style recalculation checks;
@@ -180,7 +277,7 @@ to probe:
 - [ ] **Speed-dial thumbnails**, rendered through QtWebEngineQuick's QML today.
 - [ ] **PyFalkon's plugins**, bound to PySide's WebEngine types.
 
-## `qtwpewebkit`
+### `qtwpewebkit`
 
 - [ ] **A page frame on screen without a copy of its own**: `WebWidget` is a `QOpenGLWidget`, so
       each frame WebKit composited is drawn again into the widget's framebuffer, and Qt composes
@@ -252,7 +349,7 @@ to probe:
       d-pointer, as Qt keeps it, so a fix never changes a class's size; soname 1 frozen, and the
       tests checking the exported symbols and class sizes against it.
 
-## Release
+### Release
 
 - [ ] **Packages**: `packages/desktop/qtwpewebkit` and `packages/desktop/falkon` build
       `libqtwpewebkit0`, `libqtwpewebkit-dev` and Falkon as Debian's `falkon` on them; shipped once

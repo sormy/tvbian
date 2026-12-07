@@ -27,3 +27,15 @@
 - Its payload against the M2 Plus's installed `2026.09.10+tvb2`: the same 21229 files at the same
   paths; 28 PNGs of the Dark theme's `unity/` differ in their `tIME` chunk alone, the image data
   identical.
+
+## 2026-12-06 — the M2 Plus as a desk, by hand
+
+- `tvb-desktop`, our `labwc`, `wlroots`, `libliftoff` and `whitesur-theme` installed by `apt-get`:
+  no app the menu lists came with them, `foot` included, since `tvb-base` turns recommends off;
+  `apt-get install --install-recommends`, as the control file says, brings them.
+- Two Chromium entries in `art`'s `~/.local/share/applications`, from November tests, launched
+  copies in `/var/tmp` long gone; deleted.
+- PipeWire lists HDMI, S/PDIF and the analog codec all as "Built-in Audio Stereo", the
+  `stereo-fallback` profile: no ALSA UCM profile for these cards, `alsa-ucm-conf` not installed.
+  `art`'s default was the analog output; `wpctl set-default` to HDMI, and YouTube plays sound.
+- Chromium's own three title buttons, on the left, liked over the hand-drawn labwc theme's.
