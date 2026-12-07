@@ -10,8 +10,10 @@ On the host:
 The clips are made once by the host's FFmpeg into build/validate/browser/clips; this script and the
 clips go to a private directory under the box's /var/tmp, which goes on exit. Falkon plays by
 default; Chromium and Firefox, references, when --browsers names them, and only on a GPU with
-GLES 3, or with chromium-gles2 installed, Chromium on GLES 2; WPE's MiniBrowser only when named, to debug WebKit without qtwpewebkit. Each browser runs in a headless labwc, the desktop's compositor, at
-1920x1080, as the user logged into the box unless --user names one. Exit 1 on any FAIL.
+GLES 3, or with chromium-gles2 installed, Chromium on GLES 2; WPE's MiniBrowser only when named, to
+debug WebKit without qtwpewebkit. Each browser runs as the user logged into the box unless --user
+names one: in that user's labwc on a screen, where its flips are counted, or else in a headless
+labwc at 1920x1080, where a play is not judged. Exit 1 on any FAIL.
 """
 
 from __future__ import annotations
