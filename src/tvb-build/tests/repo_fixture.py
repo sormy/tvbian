@@ -14,7 +14,6 @@ SETTINGS = plan.Settings(
     architecture="arm64",
     debug=False,
     maintainer="Us <us@example.org>",
-    compiler="14.2.0",
 )
 RECIPE = "Source: src/lib\nMode: path\nKind: own\n"
 CONTROL = """Source: lib
@@ -54,4 +53,4 @@ class RepoTestCase(unittest.TestCase):
         return recipe.load(self.root, self.folder)
 
     def key(self, settings: plan.Settings = SETTINGS) -> str:
-        return plan.inputs_key(self.load(), settings)
+        return plan.inputs_key(self.load(), settings, {})

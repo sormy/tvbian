@@ -4,6 +4,7 @@
 #          ./build.sh uboot <board>           the U-Boot a board package ships
 #          ./build.sh board <board>           tvb-<board>, after its U-Boot
 #          ./build.sh package [<dir>]         a packages/ recipe's debs, or every one's
+#          ./build.sh package-test [<dir>…]   our own code's whole folder built, its tests run
 #          ./build.sh session-check <name>    that package in a clean Debian, its labwc run headless
 #          ./build.sh debs                    all of the above
 #          ./build.sh image <board>           its image, from build/out/debs/
@@ -30,6 +31,7 @@
 #          TVB_BUILD_REVISION (0+local), TVB_BUILD_CACHE (1; 0: clean), TVB_BUILD_CCACHE_SIZE (5G),
 #          TVB_BUILD_DEBUG (0; 1: a kernel's DEBUG_PATCHES too),
 #          TVB_RELEASE_GUARD (1; 0: skip the guard on paths changing package),
+#          TVB_RELEASE_TEST (0; 1: the tests of our own code a release rebuilds),
 #          TVB_APT_KEEP_DAYS (183: how long apt keeps a version after a newer one replaced it),
 #          TVB_BUILD_CCACHE_DIR (in the work volume; a host directory for CI's cache to keep,
 #          slow on macOS, where a bind mount is a file share),
@@ -97,7 +99,7 @@ boards_files() {
 
 usage() { awk 'NR > 2 { if (!/^#/) exit; sub(/^# ?/, ""); print }' "$0"; exit 1; }
 case "${1:-}" in
-  kernel | uboot | board | session-check | package | test | debs | image | images | plan | repo | assemble | release) ;;
+  kernel | uboot | board | session-check | package | package-test | test | debs | image | images | plan | repo | assemble | release) ;;
   serve) cd "$OUT" && exec python3 -m http.server 8000 ;;
   publish) exec bash release/publish.sh ;;
   tool)
@@ -215,6 +217,7 @@ case "$1" in
     run python3 -m unittest discover -s /repo/src/tvb-build/tests -t /repo/src/tvb-build -v
     run python3 -m unittest discover -s /repo/src/va-driver/tests -v ;;
   package) run "${TVB_BUILD[@]}" build ${2:+"$2"} ;;
+  package-test) run "${TVB_BUILD[@]}" test "${@:2}" ;;
   session-check) run python3 tests/session_check.py "${2:?usage: ./build.sh session-check <name>}" ;;
   debs)
     for k in kernel/*.conf; do run bash kernel/build.sh "$k"; done
@@ -233,6 +236,7 @@ case "$1" in
     [ "$1" != release ] || "$0" plan
     if [ "$1" != repo ]; then
       [ -s "$OUT/release/plan" ] || { echo "✗ no plan in $OUT/release: ./build.sh plan first" >&2; exit 1; }
+      rebuilt=()
       while read -r step arg version state; do
         [ "$state" = new ] || continue
         case $step in
@@ -240,9 +244,12 @@ case "$1" in
           kernel) [ -f "$OUT/debs/linux-image-tvb-$(basename "$arg" .conf)_${version}_arm64.deb" ] ||
             TVB_BUILD_REVISION=${version##*-} run bash kernel/build.sh "$arg" ;;
           board) TVB_BUILD_REVISION=$version board "$arg" ;;
-          package) run "${TVB_BUILD[@]}" build "$arg" "$version" ;;
+          package) run "${TVB_BUILD[@]}" build "$arg" "$version" && rebuilt+=("$arg") ;;
         esac
       done <"$OUT/release/plan"
+      if [ "${TVB_RELEASE_TEST:-0}" = 1 ] && [ ${#rebuilt[@]} -gt 0 ]; then
+        run "${TVB_BUILD[@]}" test "${rebuilt[@]}"
+      fi
       if [ "${TVB_RELEASE_GUARD:-1}" = 0 ]; then
         echo "⚠ release guard skipped: TVB_RELEASE_GUARD=0" >&2
       else

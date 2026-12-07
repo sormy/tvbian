@@ -7,19 +7,26 @@ import os
 import re
 import shutil
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 from tvb_build import build_depends
 from tvb_build.config import Config
 from tvb_build.plan import INPUTS_FIELD
-from tvb_build.recipe import CCACHE_OFF, Recipe, RecipeError
-from tvb_build.source import git
+from tvb_build.recipe import CCACHE_OFF, Recipe, RecipeError, names_architecture
+from tvb_build.source import PathSource, git
 
 # the only source format whose debian/patches/series dpkg-source applies
 QUILT = "3.0 (quilt)"
 BUILD_DEPENDS_LINE = re.compile(r"^Build-Depends:", re.MULTILINE)
 # the template too, where a package regenerates its control from one at build time
 CONTROLS = ["debian/control", "debian/control.in"]
+# Debian's: the option skips dh_auto_test, the profile the build dependencies only tests need
+NOCHECK = "nocheck"
+SHARED_LIBRARY = re.compile(r"\.so(\.\d+)*$")
+# dpkg-deb --contents' columns before a path: mode, owner/group, size, date, time
+CONTENTS_COLUMNS = 5
+SYMLINK_ARROW = " -> "
 # a tree staged fresh each build: its files are new, their contents are not; and files built with
 # precompiled headers, which the cache otherwise refuses
 CCACHE_SLOPPINESS = "include_file_mtime,include_file_ctime,time_macros,pch_defines"
@@ -107,11 +114,13 @@ def stage(recipe: Recipe, version: str, key: str, config: Config) -> Path:
     return tree
 
 
-def environment(recipe: Recipe, config: Config) -> dict[str, str]:
+def environment(recipe: Recipe, config: Config, profiles: list[str]) -> dict[str, str]:
     """dpkg-buildpackage's, through ccache unless cache or the recipe's is off. A recipe's own cache
     is in ccache_dir, never the one CCACHE_DIR names, which a CI keeps."""
-    symbols = "" if config.debug else "noautodbgsym "
-    env = dict(os.environ, DEB_BUILD_OPTIONS=f"{symbols}parallel={config.cpus}")
+    options = [*profiles, *([] if config.debug else ["noautodbgsym"]), f"parallel={config.cpus}"]
+    env = dict(
+        os.environ, DEB_BUILD_OPTIONS=" ".join(options), DEB_BUILD_PROFILES=" ".join(profiles)
+    )
     own = recipe.ccache(config.ci)
     if not config.cache or own == CCACHE_OFF:
         return env
@@ -136,8 +145,7 @@ def file_architecture(listed: str, architecture: str) -> str | None:
     """A binary's architecture in its file name, or None where this architecture builds none."""
     if listed == "all":
         return "all"
-    builds = {"any", "linux-any", architecture, f"linux-{architecture}", f"any-{architecture}"}
-    return architecture if builds & set(listed.split()) else None
+    return architecture if names_architecture(architecture) & set(listed.split()) else None
 
 
 def deb_names(recipe: Recipe, version: str, architecture: str) -> list[str]:
@@ -150,15 +158,67 @@ def deb_names(recipe: Recipe, version: str, architecture: str) -> list[str]:
     ]
 
 
-def build(recipe: Recipe, version: str, key: str, config: Config) -> None:
+def build_tree(recipe: Recipe, version: str, key: str, config: Config, profiles: list[str]) -> Path:
     tree = stage(recipe, version, key, config)
-    build_depends.install(tree, config)
+    build_depends.install(tree, config, profiles)
     subprocess.run(
         ["dpkg-buildpackage", "-b", "-uc", "-us"],
         cwd=tree,
-        env=environment(recipe, config),
+        env=environment(recipe, config, profiles),
         check=True,
     )
+    return tree
+
+
+def profiles(recipe: Recipe) -> list[str]:
+    """Our own code's package build skips its tests, which test() runs."""
+    return [NOCHECK] if recipe.tested_apart else []
+
+
+def deb_paths(deb: Path) -> list[str]:
+    listing = subprocess.run(["dpkg-deb", "--contents", str(deb)], check=True, capture_output=True)
+    return contents_paths(listing.stdout.decode())
+
+
+def contents_paths(listing: str) -> list[str]:
+    """dpkg-deb --contents' paths: each line's after its mode, owner, size, date and time, a
+    symlink's target cut off, so a name may hold a space."""
+    paths = [line.split(maxsplit=CONTENTS_COLUMNS)[-1] for line in listing.splitlines()]
+    return [path.split(SYMLINK_ARROW)[0] for path in paths]
+
+
+def static_only(paths: list[str]) -> bool:
+    """A library as an archive alone, so whatever builds with it carries a copy."""
+    archives = any(p.endswith(".a") for p in paths)
+    return archives and not any(SHARED_LIBRARY.search(p) for p in paths)
+
+
+def check_static(recipe: Recipe, ours: set[str], debs: Path, architecture: str) -> None:
+    """Static-Build-Depends names exactly the build dependencies of ours that ship a library only
+    as an archive: one left out would not rebuild what links it."""
+    installed = recipe.build_depends_under(profiles(recipe), architecture)
+    for name in sorted(installed & ours):
+        found = sorted(debs.glob(f"{name}_*.deb"))
+        if not found:
+            raise RecipeError(f"{recipe.relative}: {name} is ours and unbuilt: build it first")
+        paths = [p for deb in found for p in deb_paths(deb)]
+        if static_only(paths) != (name in recipe.static):
+            raise RecipeError(
+                f"{recipe.relative}: Static-Build-Depends must name {name} only if it is static"
+            )
+
+
+def build(recipe: Recipe, version: str, key: str, config: Config) -> None:
+    """The debs, into config.debs; our own code's without its tests, which test() runs."""
+    tree = build_tree(recipe, version, key, config, profiles(recipe))
     config.debs.mkdir(parents=True, exist_ok=True)
     for deb in sorted(tree.parent.glob("*.deb")):
         shutil.copy2(deb, config.debs / deb.name)
+
+
+def test(recipe: Recipe, version: str, key: str, config: Config) -> None:
+    """Our own code's whole folder built, its tests run; its debs kept nowhere."""
+    if not isinstance(recipe.upstream, PathSource):
+        raise RecipeError(f"{recipe.relative}: only our own code is tested apart from its build")
+    whole = replace(recipe, upstream=recipe.upstream.whole())
+    build_tree(whole, version, key, config, [])

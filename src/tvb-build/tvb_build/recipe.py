@@ -3,13 +3,23 @@
 from __future__ import annotations
 
 import re
+import shlex
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 
 from tvb_build import deb822
 from tvb_build.deb822 import Paragraph
-from tvb_build.source import DebianSource, FilesSource, GitSource, HttpSource, PathSource, Source
+from tvb_build.source import (
+    EVERY_FILE,
+    EXCLUDED,
+    DebianSource,
+    FilesSource,
+    GitSource,
+    HttpSource,
+    PathSource,
+    Source,
+)
 
 RECIPE = "recipe"
 SERIES = "series"
@@ -19,8 +29,25 @@ OWN_CONTROL = "debian/control"
 SEPARATORS = {"own": "-", "shadow": "+tvb"}
 LOCAL_SEPARATORS = {"own": "-", "shadow": "~"}
 BUILD_DEPENDS = ["Build-Depends", "Build-Depends-Arch", "Build-Depends-Indep"]
+# a build dependency's architecture list, [amd64 arm64] or [!armel]
+ARCHITECTURE_LIST = re.compile(r"\[([^\]]*)\]")
+# a build dependency's restriction list, <nocheck> or <!nocheck !cross>
+RESTRICTION_LIST = re.compile(r"<([^>]*)>")
+# a path source's files that are not inputs, as .gitignore names them; every other file is one
+IGNORE_INPUTS = "Ignore-Inputs"
+# a .gitignore line's mark taking back what lines above it ignore
+TAKEN_BACK = "!"
+# build dependencies of ours linked in statically: a change to one rebuilds what links it
+STATIC = "Static-Build-Depends"
+INSTALL_LISTS = "debian/*.install"
+# dh-exec's "source => destination"; dh_install's "source... destination" or "source"
+DH_EXEC_ARROW = "=>"
+# dh-exec's architecture filters, variables and commands
+DH_EXEC_UNREAD = ("[", "${", "$(")
 # a shadow's, added to Debian's: what our patches build with
 ADDED_BUILD_DEPENDS = "Build-Depends"
+# why a recipe stays out of releases
+HELD = "Held"
 # a recipe's compiler cache, off or its own of a size: "12G" for both, then a place's: "12G, ci off"
 CCACHE = "Ccache"
 CCACHE_ITEM = re.compile(r"(?:(ci|local) )?(off|\d+[KMGT])")
@@ -34,6 +61,28 @@ SHA256 = re.compile(r"[0-9a-f]{64}")
 
 class RecipeError(Exception):
     pass
+
+
+def names_architecture(architecture: str) -> set[str]:
+    """What an architecture field may name to take in this architecture, on Linux."""
+    return {"any", "linux-any", architecture, f"linux-{architecture}", f"any-{architecture}"}
+
+
+def architectures_hold(listed: str, architecture: str) -> bool:
+    """An architecture list, all names or all !names, takes in this architecture; none, every."""
+    terms = listed.split()
+    if not terms:
+        return True
+    named = {term.removeprefix("!") for term in terms} & names_architecture(architecture)
+    return not named if terms[0].startswith("!") else bool(named)
+
+
+def holds(restrictions: str, profiles: list[str]) -> bool:
+    """Every term of one restriction list: a profile active, or !one inactive."""
+    return all(
+        (term.removeprefix("!") in profiles) != term.startswith("!")
+        for term in restrictions.split()
+    )
 
 
 @dataclass(frozen=True)
@@ -53,7 +102,7 @@ class Recipe:
 
     @property
     def held(self) -> str:
-        return self.fields.get("Held", "")
+        return self.fields.get(HELD, "")
 
     def ccache(self, ci: bool) -> str | None:
         """Its cache in CI or locally: off, the size of its own, or None to share one."""
@@ -84,14 +133,48 @@ class Recipe:
 
     @property
     def build_depends(self) -> set[str]:
-        """The packages its build needs, alternatives included, without versions."""
+        """The packages its build needs under any profile, alternatives included."""
+        return {name for group in self.build_depends_groups() for name, _, _ in group}
+
+    def build_depends_under(self, profiles: list[str], architecture: str) -> set[str]:
+        """The packages a build under these profiles, on this architecture, installs, as dpkg
+        reduces them: each alternative whose architecture list, [a b] or [!c], names this one and
+        whose restriction formula, <a !b> <c>, admits it stays, and of each group the first."""
+        installed: set[str] = set()
+        for group in self.build_depends_groups():
+            admitted = [
+                name
+                for name, arches, lists in group
+                if architectures_hold(arches, architecture)
+                and (not lists or any(holds(r, profiles) for r in lists))
+            ]
+            installed |= set(admitted[:1])
+        return installed
+
+    def build_depends_groups(self) -> list[list[tuple[str, str, list[str]]]]:
+        """Each group of alternatives: every alternative's name, without its version, its
+        architecture list and its restriction lists."""
         text = ",".join(self.control[0].get(field, "") for field in BUILD_DEPENDS)
-        names = (PACKAGE_NAME.match(part.strip()) for part in re.split(r"[,|]", text))
-        return {name.group() for name in names if name}
+        groups: list[list[tuple[str, str, list[str]]]] = []
+        for group in text.split(","):
+            alternatives: list[tuple[str, str, list[str]]] = []
+            for part in group.split("|"):
+                name = PACKAGE_NAME.match(part.strip())
+                if name:
+                    arches = ARCHITECTURE_LIST.search(part)
+                    listed = arches.group(1) if arches else ""
+                    alternatives.append((name.group(), listed, RESTRICTION_LIST.findall(part)))
+            groups.append(alternatives)
+        return groups
 
     @property
-    def compiled(self) -> bool:
-        return any(b.get("Architecture") != "all" for b in self.binaries)
+    def static(self) -> set[str]:
+        return set(re.split(r"[,\s]+", self.fields.get(STATIC, "").strip())) - {""}
+
+    @property
+    def tested_apart(self) -> bool:
+        """Our own code, tested by a build of its whole folder: a package build skips its tests."""
+        return isinstance(self.upstream, PathSource)
 
     @property
     def patches(self) -> list[Path]:
@@ -126,6 +209,56 @@ def ccache_places(text: str) -> dict[str, str]:
     return places
 
 
+def install_sources(folder: Path) -> tuple[str, ...]:
+    """What a package's install lists take from its source, its own debian/ left out."""
+    found: list[str] = []
+    for listing in sorted(folder.glob(INSTALL_LISTS)):
+        for line in map(str.strip, listing.read_text().splitlines()):
+            if not line or line.startswith("#"):
+                continue
+            unread = [form for form in DH_EXEC_UNREAD if form in line]
+            if unread:
+                raise RecipeError(
+                    f"{listing}: {line!r} uses dh-exec's {unread}, which no input reads"
+                )
+            sources = install_line_sources(listing, line)
+            found += [s for s in sources if not s.startswith("debian/")]
+    return tuple(found)
+
+
+def install_line_sources(listing: Path, line: str) -> list[str]:
+    """A line's sources: before dh-exec's arrow, or every word but a destination after two."""
+    if DH_EXEC_ARROW in line:
+        words = [line.partition(DH_EXEC_ARROW)[0].strip()]
+    else:
+        words = line.split()
+        words = words[:-1] or words
+    return [normal_pattern(listing, w) for w in words]
+
+
+def ignored_patterns(relative: Path, text: str) -> tuple[str, ...]:
+    """Ignore-Inputs' lines as the source's input globs, in order: each ignores what it names, one
+    after ! takes it back; split as a shell would, so a name with a space is quoted."""
+    try:
+        words = shlex.split(text)
+    except ValueError as error:
+        raise RecipeError(f"{relative}: {IGNORE_INPUTS}: {error}") from error
+    patterns: list[str] = []
+    for word in words:
+        glob = normal_pattern(relative, word.removeprefix(TAKEN_BACK))
+        patterns.append(glob if word.startswith(TAKEN_BACK) else EXCLUDED + glob)
+    return tuple(patterns)
+
+
+def normal_pattern(relative: Path, pattern: str) -> str:
+    """A glob from a folder's root, one way written: ./src, src/ and src//a as src and src/a; an
+    empty, absolute or .. one refused."""
+    parts = [part for part in pattern.split("/") if part not in {"", "."}]
+    if not parts or pattern.startswith("/") or ".." in parts:
+        raise RecipeError(f"{relative}: {pattern!r} is no path inside its folder")
+    return "/".join(parts)
+
+
 def upstream(repo: Path, relative: Path, fields: Paragraph) -> Source:
     mode, source = fields.get("Mode"), fields.get("Source", "")
     pattern, suite = fields.get("Matching-Pattern"), fields.get("Suite")
@@ -135,10 +268,16 @@ def upstream(repo: Path, relative: Path, fields: Paragraph) -> Source:
         raise RecipeError(f"{relative}: Suite given to a {mode} source")
     if (mode == "http") != ("Sha256" in fields):
         raise RecipeError(f"{relative}: Sha256 pins an http source, and only it")
+    if mode != "path" and IGNORE_INPUTS in fields:
+        raise RecipeError(f"{relative}: {IGNORE_INPUTS} names a path source's files, and only its")
     if mode == "path":
-        return PathSource(repo / source, source)
+        ignored = ignored_patterns(relative, fields.get(IGNORE_INPUTS, ""))
+        return PathSource(repo / source, source, (EVERY_FILE, *ignored))
     if mode == "files":
-        return FilesSource(repo / source, source)
+        named = install_sources(repo / relative)
+        if not named and (repo / source).is_dir():
+            raise RecipeError(f"{relative}: no install list names a file of {source}")
+        return FilesSource(repo / source, source, named)
     if mode == "debian":
         return DebianSource(source, suite)
     if mode in {"git", "http"} and (pattern is None or re.compile(pattern).groups != 1):
@@ -185,12 +324,16 @@ def load(repo: Path, folder: Path) -> Recipe:
     return recipe
 
 
+def makers(recipes: list[Recipe]) -> dict[str, str]:
+    """Each package our recipes make, and the folder of the recipe making it."""
+    return {b["Package"]: r.relative for r in recipes for b in r.binaries}
+
+
 def build_order(recipes: list[Recipe]) -> list[Recipe]:
     """Each recipe after those making a package it builds with; otherwise in the order given."""
-    makers = {b["Package"]: r.relative for r in recipes for b in r.binaries}
+    made = makers(recipes)
     waits = {
-        r.relative: {makers[n] for n in r.build_depends if n in makers} - {r.relative}
-        for r in recipes
+        r.relative: {made[n] for n in r.build_depends if n in made} - {r.relative} for r in recipes
     }
     ordered: list[Recipe] = []
     done: set[str] = set()

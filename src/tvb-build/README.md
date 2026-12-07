@@ -8,6 +8,7 @@ Run from a repo's root, as root on Debian with `dpkg-dev`, `debhelper`, `git` an
 ```sh
 python3 -m tvb_build plan
 python3 -m tvb_build build [<packages/group/name> [<version>]]
+python3 -m tvb_build test [<packages/group/name>…]
 python3 -m tvb_build debs <packages/group/name> <version>
 ```
 
@@ -16,13 +17,22 @@ python3 -m tvb_build debs <packages/group/name> <version>
   debs are fetched into `debs`.
 - `build`: every recipe in build order, or the one named. It installs `Build-Depends`, the debs in
   `debs` over Debian's even where Debian's are installed, then runs `dpkg-buildpackage -b`, debs
-  into `debs`. Without a version: the `revision` setting's.
+  into `debs`. Without a version: the `revision` setting's. Our own code, a `path` source, builds
+  with Debian's `nocheck` option and profile: its tests are not its inputs.
+- `test`: our own code's whole folder, tests included, built with its tests run, for the recipes
+  named or every one a release ships; its debs are kept nowhere. Another recipe named is skipped:
+  its tests ran in its package build.
 - `debs`: the files `build` makes.
 
 A recipe is published when a deb in the index carries its input hash as `X-Tvb-Inputs`. The hash
-covers the recipe's folder, its source (a folder's files as git tracks them, a commit, or a `.dsc`),
-its patches, this tool, the architecture, the settings `suite`, `debug` and `maintainer`, and the
-compiler for a package not `Architecture: all`.
+covers the recipe's folder and its fields but `Held` and `Ccache`, their layout ignored, its source
+(a folder's inputs, a commit, or a `.dsc`), its patches, the hashes of our recipes its
+`Static-Build-Depends` names, this tool's build format, the architecture, and the settings `suite`,
+`debug` and `maintainer`. The build format is a number in `plan.py`, never the tool's code: it is
+bumped by hand for a change that changes what a deb holds, and only that rebuilds every package. A
+folder's inputs are all its build gets: a file it needs and nobody named fails the build, and one
+nobody named never moves the hash. An untracked file counts unless git ignores it, and editors',
+patch's and the OS's leftovers never do. A package's changelog is dated by its inputs' last commit.
 
 A recipe's `Kind` says what it builds and how its version reads:
 
@@ -44,9 +54,13 @@ An `own` recipe's `debian/` replaces any its upstream ships.
 A recipe's `Source` is where its source comes from, by `Mode`:
 
 - `path`: a folder in the repo; its version is its Makefile's `VERSION`, or its CMakeLists'
-  `project(… VERSION …)`.
+  `project(… VERSION …)`, which must be an input. Every file in it is an input but those its
+  `Ignore-Inputs` ignores, as `.gitignore` does: globs from the folder's root, `*`, `**`, `?` and
+  `[…]`, a folder taking every file under it, `!` taking back, the last match deciding; a name with
+  a space is quoted, `"my file.c"`. A line that changes nothing is refused.
 - `files`: a folder or one file in the repo with no version of its own: the package's version is the
-  revision alone, counting on from the last one published.
+  revision alone, counting on from the last one published. A folder's inputs are the sources its
+  `debian/*.install` name; a line with dh-exec's `[arch]`, `${…}` or `$(…)` is refused.
 - `git`: a repository's newest ref its `Matching-Pattern` matches, whose one group is the version. A
   build refuses a ref that moves while it fetches.
 - `http`: a release tarball's URL; its `Matching-Pattern`'s one group, on the file name, is the
@@ -59,6 +73,11 @@ A `series` beside the recipe lists patches, one path under the repo's `patches/`
 after any the source carries, before the control is stamped, so a patch may change `debian/`; a `#`
 starts a comment. They need source format `3.0 (quilt)`; a build refuses any other, and a series
 that does not apply without fuzz.
+
+A recipe's `Static-Build-Depends` names the build dependencies of ours it links statically, whose
+change rebuilds it; a dynamic one does not, its soname and `Depends` carrying the change. A build
+refuses the field when it leaves out one of ours shipping a library only as an archive, or names one
+shipping it shared, and refuses one of ours its build installs whose debs are not in `debs` yet.
 
 A recipe's `Ccache` sets its compiler cache: `12G, ci off`. A value alone sets both places; one
 after `ci` or `local` sets that place, overriding it. A value is `off`, or a size: a cache of its

@@ -10,13 +10,28 @@ from pathlib import Path
 from typing import Literal
 
 from tvb_build import deb822
-from tvb_build.recipe import RECIPE, Recipe
+from tvb_build.recipe import (
+    CCACHE,
+    HELD,
+    IGNORE_INPUTS,
+    RECIPE,
+    STATIC,
+    Recipe,
+    RecipeError,
+    build_order,
+    makers,
+)
 from tvb_build.source import digest, tracked_files
 
 INPUTS_FIELD = "X-Tvb-Inputs"
 # the key length every deb in the published index carries, whatever built it
 KEY_LENGTH = 16
-TOOL = Path(__file__).resolve().parent
+# how tvb-build turns a recipe into debs: bumped by hand when a change to it changes what a deb
+# holds, never for one that leaves the debs alone, so only such a change rebuilds every package
+BUILD_FORMAT = 1
+# a recipe's fields no deb's content depends on, whether it is released and its compiler cache,
+# or whose effect the key holds already: the files it builds from, the keys of what it links
+UNHASHED = {HELD, CCACHE, IGNORE_INPUTS, STATIC}
 
 
 @dataclass(frozen=True)
@@ -27,7 +42,6 @@ class Settings:
     architecture: str
     debug: bool
     maintainer: str
-    compiler: str
 
 
 @dataclass(frozen=True)
@@ -45,9 +59,12 @@ class Decision:
     state: Literal["new", "published"]
 
 
-def inputs_key(recipe: Recipe, settings: Settings) -> str:
-    """The recipe's fields, not its comments or order; every file's content."""
-    lines = [" ".join(f"{k}={v}" for k, v in sorted(recipe.fields.items()))]
+def inputs_key(recipe: Recipe, settings: Settings, linked: dict[str, str]) -> str:
+    """The recipe's fields that shape a deb, not their comments, order or layout; every input
+    file's content; the keys of the recipes of ours it links in statically, by folder."""
+    built = {k: " ".join(v.split()) for k, v in recipe.fields.items() if k not in UNHASHED}
+    lines = [" ".join(f"{k}={v}" for k, v in sorted(built.items()))]
+    lines += [f"linked/{folder} {key}" for folder, key in sorted(linked.items())]
     lines += [
         f"package/{f} {digest(recipe.folder / f)}"
         for f in tracked_files(recipe.folder)
@@ -55,12 +72,25 @@ def inputs_key(recipe: Recipe, settings: Settings) -> str:
     ]
     lines += recipe.upstream.inputs()
     lines += [f"patch/{p.relative_to(recipe.repo)} {digest(p)}" for p in recipe.patches]
-    lines += [f"tool/{f.name} {digest(f)}" for f in sorted(TOOL.glob("*.py"))]
+    lines.append(f"build-format={BUILD_FORMAT}")
     lines += [f"suite={settings.suite}", f"architecture={settings.architecture}"]
     lines += [f"debug={settings.debug}", f"maintainer={settings.maintainer}"]
-    if recipe.compiled:
-        lines.append(f"compiler={settings.compiler}")
     return hashlib.sha256("\n".join(lines).encode()).hexdigest()[:KEY_LENGTH]
+
+
+def keys(recipes: list[Recipe], settings: Settings) -> dict[str, str]:
+    """Each recipe's key by folder. One of ours it links in statically rebuilds it when it changes;
+    one it links dynamically does not, its soname and its Depends version carrying the change."""
+    made = makers(recipes)
+    found: dict[str, str] = {}
+    for r in build_order(recipes):
+        unknown = r.static - (r.build_depends & made.keys())
+        if unknown:
+            raise RecipeError(
+                f"{r.relative}: Static-Build-Depends names no build dependency of ours: {unknown}"
+            )
+        found[r.relative] = inputs_key(r, settings, {made[n]: found[made[n]] for n in r.static})
+    return found
 
 
 def parse_index(text: str) -> list[Published]:

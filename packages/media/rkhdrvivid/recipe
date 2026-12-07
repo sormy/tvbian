@@ -1,3 +1,4 @@
 Source: src/rkhdrvivid
 Mode: path
+Ignore-Inputs: **/*.md test example.c
 Kind: own

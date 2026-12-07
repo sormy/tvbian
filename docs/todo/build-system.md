@@ -20,8 +20,9 @@ a tiny distro on one GitHub account's free runners. It aims to be:
       `mpi_dec_test` and `mpi_enc_test`, and `gstreamer-rockchip` (`docs/mpp.md`).
 - [ ] No shell but `debian/rules` and maintainer scripts.
 - [ ] A rebuild that changes nothing a box gets is not published: same installed files, same control
-      fields but `Version`. Today an edit to a build script that leaves the packages alone, or a
-      group's move to a recipe, publishes a new version of the same packages.
+      fields but `Version`. Today an edit to a build script that leaves the packages alone, a
+      `BUILD_FORMAT` bump that changes nothing, or a group's move to a recipe, publishes a new
+      version of the same packages.
 - [ ] A release builds the commit or `.dsc` its plan resolved, not one the build resolves again.
 - [ ] A recipe too long for the release job builds in a job of its own, as a kernel does, with the
       recipes it builds with: WebKit first, librice and GStreamer with it. Its debs go to the
@@ -175,12 +176,12 @@ A failure in the guard, the rehearsal or signing publishes nothing.
 
 A package rebuilds only when its key changes. The key hashes:
 
-- the recipe folder, comments and field order ignored;
+- the recipe folder, comments and field order ignored, `Held` and `Ccache` left out;
 - each patch its series names;
 - the source by content: a commit, a tarball's or a `.dsc`'s SHA-256;
-- the builder's code;
-- each build dependency's key, ours only;
-- the compiler's upstream version, for a compiled package;
+- the builder's build format, a number bumped by hand when its debs would change;
+- a folder source's inputs, all its build gets: every file but those `Ignore-Inputs` names;
+- the key of each recipe of ours it links statically, as `Static-Build-Depends` names them;
 - the architecture, and the settings `suite`, `debug` and `maintainer`.
 
 Not in it, for now: the snapshot, the build image, Debian's `-dev` packages; `dpkg-shlibdeps`

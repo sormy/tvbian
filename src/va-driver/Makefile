@@ -55,7 +55,7 @@ $(OUT)/tvb_drv_video.so: $(DRIVER_SOURCES) $(HEADERS)
 		$(shell $(PKG_CONFIG) --cflags $(VA) rockchip_mpp) $(SHARED) $(LDFLAGS) -o $@ \
 		$(DRIVER_SOURCES) $(shell $(PKG_CONFIG) --libs $(VA) rockchip_mpp) -lstdc++ -lm -lpthread
 
-$(OUT)/va_probe $(OUT)/host/va_probe: tests/va_probe.c
+$(OUT)/va_probe $(OUT)/host/va_probe: tools/va_probe.c
 	mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $< \
 		$(shell $(PKG_CONFIG) --cflags --libs libva libva-drm libdrm) -ldl

@@ -1,4 +1,5 @@
 # amlcmd: an Amlogic box's eMMC, environment and U-Boot over its OTG port
 Source: src/amlcmd
 Mode: path
+Ignore-Inputs: **/*.md
 Kind: own

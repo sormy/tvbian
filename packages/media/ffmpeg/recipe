@@ -3,3 +3,4 @@ Source: ffmpeg
 Mode: debian
 Kind: shadow
 Build-Depends: libudev-dev, librockchip-mpp-dev
+Static-Build-Depends: librockchip-mpp-dev

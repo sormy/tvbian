@@ -2,10 +2,8 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from tests.repo_fixture import CONTROL, RECIPE, SETTINGS, RepoTestCase
+from tests.repo_fixture import RECIPE, SETTINGS, RepoTestCase
 from tvb_build import plan
-
-NEWER_COMPILER = replace(SETTINGS, compiler="14.3.0")
 
 
 def published(package: str, version: str, inputs: str, source: str = "lib") -> plan.Published:
@@ -20,14 +18,17 @@ class InputsKey(RepoTestCase):
 
     def test_recipe_comments_and_field_order_move_nothing(self) -> None:
         before = self.key()
-        self.write("packages/media/lib/recipe", "# ours\nKind: own\nMode: path\nSource: src/lib\n")
+        self.write(
+            "packages/media/lib/recipe",
+            "# ours\nKind: own\nMode: path\nSource: src/lib\n",
+        )
         self.assertEqual(self.key(), before)
 
     def test_moved_by(self) -> None:
         for name, text in [
             ("src/lib/lib.c", "int lib2;\n"),
             ("packages/media/lib/debian/rules", "%:\n\tdh $@\n"),
-            ("packages/media/lib/recipe", RECIPE + "Held: not yet\n"),
+            ("packages/media/lib/recipe", RECIPE + "Epoch: 1\n"),
             ("patches/lib/0001-a.patch", "b"),
         ]:
             with self.subTest(name=name):
@@ -50,11 +51,6 @@ class InputsKey(RepoTestCase):
         before = self.key()
         self.write("src/lib/build/lib.o", "object")
         self.assertEqual(self.key(), before)
-
-    def test_compiler_counts_only_for_a_compiled_package(self) -> None:
-        self.assertNotEqual(self.key(NEWER_COMPILER), self.key())
-        self.write("packages/media/lib/debian/control", CONTROL.replace("any", "all"))
-        self.assertEqual(self.key(NEWER_COMPILER), self.key())
 
 
 class Decide(RepoTestCase):

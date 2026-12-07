@@ -32,11 +32,13 @@ def index_debs(config: Config) -> Path:
     return repo
 
 
-def install(tree: Path, config: Config) -> None:
+def install(tree: Path, config: Config, profiles: list[str]) -> None:
     """Every time: one already installed may be Debian's where a recipe makes ours."""
     repo = index_debs(config)
     SOURCE_LIST.write_text(f"deb [trusted=yes] file:{repo} ./\n")
     PREFERENCES.write_text(PIN)
     env = dict(os.environ, DEBIAN_FRONTEND="noninteractive")
     subprocess.run(["apt-get", "-qq", "update"], check=True, env=env)
-    subprocess.run(["apt-get", "-qq", "--yes", "build-dep", str(tree)], check=True, env=env)
+    chosen = [f"--build-profiles={','.join(profiles)}"] if profiles else []
+    command = ["apt-get", "-qq", "--yes", *chosen, "build-dep", str(tree)]
+    subprocess.run(command, check=True, env=env)

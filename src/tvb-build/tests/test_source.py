@@ -149,10 +149,10 @@ class Files(unittest.TestCase):
         (self.root / "keys/README.md").write_text("doc")
         subprocess.run(["git", "-C", str(self.root), "init", "-q"], check=True)
 
-    def test_one_file_or_a_folder(self) -> None:
-        for path, names in [("keys/a.gpg", ["a.gpg"]), ("keys", ["README.md", "a.gpg"])]:
+    def test_one_file_or_a_folder_s_named_inputs(self) -> None:
+        for path, names in [("keys/a.gpg", ["a.gpg"]), ("keys", ["a.gpg"])]:
             with self.subTest(path):
-                files = source.FilesSource(self.root / path, path)
+                files = source.FilesSource(self.root / path, path, ("*.gpg",))
                 self.assertEqual(files.version(), "")
                 self.assertEqual(
                     [i.split()[0] for i in files.inputs()], [f"source/{n}" for n in names]

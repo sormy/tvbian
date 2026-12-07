@@ -7,9 +7,10 @@ import re
 import shutil
 import subprocess
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache, cached_property
 from pathlib import Path
+from typing import Self
 
 from tvb_build import deb822, debversion
 from tvb_build.deb822 import Paragraph
@@ -23,6 +24,11 @@ VERSIONS = [
 ]
 # ls-remote's line for the commit an annotated tag names
 PEELED = "^{}"
+# every file under a folder: where a path source's inputs start, and a test build's whole folder
+EVERY_FILE = "**"
+# an input glob's mark leaving out what it names; as in .gitignore, the last glob naming a file
+# decides
+EXCLUDED = "!"
 DEBIAN_SOURCES = Path("/etc/apt/sources.list.d/debian.sources")
 DEBIAN_ARCHIVE = "http://deb.debian.org/debian"
 DEBIAN_KEYRING = "/usr/share/keyrings/debian-archive-keyring.pgp"
@@ -42,25 +48,64 @@ def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+# never an input, whatever a tree's .gitignore leaves out: editors', patch's and the OS's leftovers
+JUNK = (
+    "**/.DS_Store",
+    "**/*~",
+    "**/*.sw?",
+    "**/.#*",
+    "**/#*#",
+    "**/*.orig",
+    "**/*.rej",
+    "**/*.bak",
+    "**/*.tmp",
+    "**/__pycache__/**",
+    "**/*.py[co]",
+)
+
+
 def tracked_files(tree: Path) -> list[Path]:
     """The tree's files git tracks or would track, relative to it: never a build's output."""
     listing = git("-C", str(tree), "ls-files", "-z", "--cached", "--others", "--exclude-standard")
     names = sorted({name for name in listing.split("\0") if name})
-    return [Path(name) for name in names if (tree / name).is_file()]
+    files = [Path(name) for name in names if (tree / name).is_file()]
+    return [f for f in files if not any(f.full_match(junk) for junk in JUNK)]
+
+
+def named_by(file: Path, pattern: str) -> bool:
+    """A glob from the folder's root names a file, or a folder and every file under it."""
+    return file.full_match(pattern) or file.full_match(f"{pattern}/**")
 
 
 @dataclass(frozen=True)
 class FilesSource:
-    """Files from the repo with no upstream version: a folder, or one file."""
+    """Files from the repo with no upstream version: one file, or a folder's inputs, the files its
+    globs name. The build gets those alone, so a file it needs and nobody named fails it."""
 
     path: Path
     name: str
+    inputs_named: tuple[str, ...]
 
     def version(self) -> str:
         return ""
 
     def files(self) -> list[Path]:
-        return [Path(self.path.name)] if self.path.is_file() else tracked_files(self.path)
+        if self.path.is_file():
+            return [Path(self.path.name)]
+        tracked = tracked_files(self.path)
+        chosen: set[Path] = set()
+        for pattern in self.inputs_named:
+            named = {f for f in tracked if named_by(f, pattern.removeprefix(EXCLUDED))}
+            changed = named & chosen if pattern.startswith(EXCLUDED) else named - chosen
+            if not changed:
+                raise SourceError(f"{self.name}: {pattern} changes none of its inputs")
+            chosen ^= changed
+        if not chosen:
+            raise SourceError(f"{self.name}: no input is left")
+        return sorted(chosen)
+
+    def whole(self) -> Self:
+        return replace(self, inputs_named=(EVERY_FILE,))
 
     @property
     def root(self) -> Path:
@@ -75,7 +120,7 @@ class FilesSource:
             shutil.copy2(self.root / name, into / name)
 
     def history(self) -> list[Path]:
-        return [self.path]
+        return [self.root / f for f in self.files()]
 
 
 @dataclass(frozen=True)
@@ -83,9 +128,12 @@ class PathSource(FilesSource):
     """Our own code, from a folder in the repo."""
 
     def version(self) -> str:
+        """From the first version file found, an input: the version is in every deb."""
         for file_name, pattern in VERSIONS:
             file = self.path / file_name
             found = pattern.search(file.read_text()) if file.is_file() else None
+            if found and Path(file_name) not in self.files():
+                raise SourceError(f"{self.name}: its version's {file_name} is not an input")
             if found:
                 return found.group(1)
         names = " or ".join(file_name for file_name, _ in VERSIONS)

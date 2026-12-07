@@ -473,7 +473,7 @@ Exit status 1 on any FAIL.
 | `mpv.*`          | `--hwdec=vaapi-copy`; `--hwdec=vaapi` on a headless `labwc`        |
 | `gstreamer.*`    | Debian's `va` elements on every `decode.*` clip and encode         |
 | `damage.*`       | damaged clips: none slow or crashing; a recovery like software's   |
-| `probe.*`        | `tests/va_probe.c`: Kodi's, VLC's and Chromium's surface calls     |
+| `probe.*`        | `tools/va_probe.c`: Kodi's, VLC's and Chromium's surface calls     |
 | `node.*`         | box: `/dev/dri/va` is the GPU's render node, and `renderD128`      |
 | `package.*`      | box: the heap open to `video`; the browsers' VA defaults           |
 

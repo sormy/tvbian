@@ -8,3 +8,4 @@ Kind: own
 Held: the hardware patches ship in the shadow of Debian's FFmpeg 7.1; this is their series on 9
 # above 9.0.2+tvb<n>, which it was published at as an extra
 Epoch: 1
+Static-Build-Depends: librockchip-mpp-dev

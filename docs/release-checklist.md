@@ -19,10 +19,22 @@ A package in `packages/<group>/<name>/`, built by `src/tvb-build`: our own code 
 
 - [ ] `recipe` names `Source`, `Mode` and `Kind`; `Held:` with the reason keeps it out of releases.
 - [ ] An `own` package brings its `debian/`; the others have none, Debian's source brings it.
+- [ ] A `Mode: path` source's `Ignore-Inputs` names, as `.gitignore` does, what its build never
+      reads, such as `**/*.md tests`; a `Mode: files` folder's `debian/*.install` name its inputs.
+      The build sees nothing else.
+- [ ] `Static-Build-Depends` names each build dependency of ours it links statically; the build
+      refuses one wrong.
+- [ ] Our own code's tests are guarded by `nocheck` in its `debian/rules` and its `<!nocheck>` build
+      dependencies, and pass a test build:
+
+  ```sh
+  ./build.sh package-test packages/<group>/<name>   # host: its whole folder, tests run
+  ```
+
 - [ ] A `Source` in the repo outside `packages/` and `src/` is in both `paths` lists of
       `.github/workflows/release.yml`: missing there, a change to it alone starts no run.
 - [ ] Every patch is in `series`, one path under `patches/` a line. The version moves when the
-      recipe's folder, its source or a listed patch does.
+      recipe's folder, its source's inputs or a listed patch does.
 - [ ] A package it builds with that another recipe makes is in its `Build-Depends`: that orders the
       builds.
 - [ ] The plan sees it:

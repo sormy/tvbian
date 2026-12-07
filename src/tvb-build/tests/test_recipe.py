@@ -104,6 +104,7 @@ class Versions(RepoTestCase):
 
     def test_files_have_no_upstream_version(self) -> None:
         self.write("packages/media/lib/recipe", "Source: src/lib\nMode: files\nKind: own\n")
+        self.write("packages/media/lib/debian/lib.install", "lib.c usr/share/lib/\n")
         self.assertEqual(self.load().version("2"), "2")
         self.assertEqual(self.load().version("0+local"), "0+local")
 
@@ -159,6 +160,7 @@ class BuildOrder(RepoTestCase):
         self.write("packages/desktop/app/recipe", RECIPE.replace("src/lib", "src/app"))
         self.write("packages/desktop/app/debian/control", APP_CONTROL)
         self.write("src/app/Makefile", "VERSION = 1.0\n")
+        self.write("src/app/app.c", "int app;\n")
 
     def test_build_depends_names_alone(self) -> None:
         app = recipe.load(self.root, self.root / "packages/desktop/app")

@@ -76,7 +76,8 @@ class Stage(RepoTestCase):
                 self.write(applied, "0001-a.patch\n")
             return mock.DEFAULT
 
-        with mock.patch("tvb_build.build.subprocess.run") as run:
+        with mock.patch("tvb_build.build.subprocess") as build_subprocess:
+            run = build_subprocess.run
             run.side_effect = dpkg_source
             tree = build.stage(
                 self.load(), "0.3-1", "aaaa", replace(CONFIG, stage=self.root / "stage")
@@ -93,7 +94,7 @@ class Stage(RepoTestCase):
         self.write("patches/lib/0001-a.patch", "a")
         self.write("packages/media/lib/series", "lib/0001-a.patch\n")
         self.write("packages/media/lib/debian/source/format", "3.0 (quilt)\n")
-        with mock.patch("tvb_build.build.subprocess.run"), self.assertRaises(RecipeError):
+        with mock.patch("tvb_build.build.subprocess"), self.assertRaises(RecipeError):
             build.stage(self.load(), "0.3-1", "aaaa", replace(CONFIG, stage=self.root / "stage"))
 
     def test_patches_refused_where_dpkg_source_would_ignore_them(self) -> None:
@@ -174,7 +175,7 @@ class Environment(RepoTestCase):
         for name, recipe, config, environ, ccache_dir, size in cases:
             only = {"PATH": "/usr/bin", **environ}
             with self.subTest(name), mock.patch.dict("os.environ", only, clear=True):
-                env = build.environment(recipe, config)
+                env = build.environment(recipe, config, [])
                 self.assertEqual(env["DEB_BUILD_OPTIONS"], "noautodbgsym parallel=2")
                 self.assertEqual(env.get("CCACHE_DIR"), ccache_dir)
                 self.assertEqual(env.get("CCACHE_MAXSIZE"), size)
@@ -183,5 +184,5 @@ class Environment(RepoTestCase):
     def test_a_debug_build_keeps_its_debug_symbols(self) -> None:
         for debug, options in ((False, "noautodbgsym parallel=2"), (True, "parallel=2")):
             with self.subTest(debug=debug):
-                env = build.environment(self.load(), replace(CONFIG, debug=debug))
+                env = build.environment(self.load(), replace(CONFIG, debug=debug), [])
                 self.assertEqual(env["DEB_BUILD_OPTIONS"], options)

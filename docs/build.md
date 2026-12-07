@@ -47,6 +47,7 @@ do the tools they need: `./build.sh tool <name>` builds one from `tools/<name>/`
 ./build.sh kernel kernel/meson64-next.conf   # host: the same on the next series, opt-in
 ./build.sh kernel kernel/rk35xx-next2.conf   # host: mainline beside the vendor kernels, opt-in
 ./build.sh package packages/media/rkhdrvivid   # host: a packages/ recipe, by src/tvb-build
+./build.sh package-test packages/media/rkhdrvivid   # host: its whole folder, tests run
 ./build.sh debs                         # host: all of the above, every kernel and board
 ./build.sh image h96max-m20             # host: build/out/images/, from build/out/debs/
 ./build.sh test                         # host: tests/, src/tvb-build's and src/va-driver's
@@ -93,7 +94,8 @@ The plan looks up each group's `X-Tvb-Inputs`, from `release/inputs.sh` or a rec
 `tvb-build`, in the published `Packages`: a match is fetched, anything else builds at the next
 revision, `6.18.57-1` then `-2`, or `1` then `2`. Plan and notes land in `build/out/release/`.
 `release` is `plan` then `assemble`; `assemble` builds what the plan calls new, skipping a kernel
-whose debs are already in `build/out/debs/`, then the guard, the images and the repo.
+whose debs are already in `build/out/debs/`, then the guard, the images and the repo. A package
+build skips our own code's tests; `TVB_RELEASE_TEST=1` runs those of what it rebuilt.
 
 `Held: <reason>` in a recipe keeps it out of releases, the reason in the plan. Local builds are
 unaffected; remove the line to release it.
