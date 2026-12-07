@@ -1468,36 +1468,76 @@ DRAIN_CODECS = {
 }
 
 
-def drain_case(ff, device, codec, capture_first):
-    """DRAIN_ROUNDS times the stream from its start, a STOP and a START: every frame comes out
-    once, a LAST ends each drain, and the kernel logs nothing; CAPTURE set up before the first
-    frame, or as FFmpeg does."""
-    fourcc, enc = DRAIN_CODECS[codec]
+# a picture's wait in lockstep: a 1080p picture decodes in well under it
+STEP_WAIT_MS = 2000
+# the same streams in lockstep, nothing reordered: no B pictures, no hidden VP9 frames
+STEP_CODECS = {
+    "mjpeg": DRAIN_CODECS["mjpeg"],
+    "mpeg2": ("MPG2", ["-c:v", "mpeg2video", "-bf", "0", "-f", "mpeg2video"]),
+    "mpeg4": ("MPG4", ["-c:v", "mpeg4", "-bf", "0", "-f", "m4v"]),
+    "h264": ("H264", ["-c:v", "libx264", "-bf", "0", "-x264-params", "aud=1", "-f", "h264"]),
+    "hevc": (
+        "HEVC",
+        ["-c:v", "libx265", "-x265-params", "aud=1:bframes=0:log-level=error", "-f", "hevc"],
+    ),
+    "vp9": (
+        "VP90",
+        ["-c:v", "libvpx-vp9", "-deadline", "realtime", "-auto-alt-ref", "0", "-lag-in-frames", "0"]
+        + ["-f", "ivf"],
+    ),
+}
+
+
+def coded_stream(ff, codec, enc):
+    """DRAIN_FRAMES of the test picture at DRAIN_SIZE, encoded on the box as enc says."""
     width, height = DRAIN_SIZE
-    stream = Path(f"{BOX_DIR}/drain.{codec}")
+    stream = Path(f"{BOX_DIR}/stream.{codec}")
     sh(
         [ff, "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=size={width}x{height}:rate=30"]
         + ["-frames:v", str(DRAIN_FRAMES)]
         + enc
         + [str(stream)]
     )
+    data = stream.read_bytes()
+    stream.unlink()
+    return data
+
+
+def drain_case(ff, device, codec, capture_first):
+    """DRAIN_ROUNDS times the stream from its start, a STOP and a START: every frame comes out
+    once, a LAST ends each drain, and the kernel logs nothing; CAPTURE set up before the first
+    frame, or as FFmpeg does."""
+    fourcc, enc = DRAIN_CODECS[codec]
+    data = coded_stream(ff, codec, enc)
     before = dmesg_lines()
     got = v4l2_drain.drain_restart(
-        device,
-        fourcc,
-        stream.read_bytes(),
-        DRAIN_SIZE,
-        DRAIN_ROUNDS,
-        DRAIN_WAIT_MS,
-        capture_first,
+        device, fourcc, data, DRAIN_SIZE, DRAIN_ROUNDS, DRAIN_WAIT_MS, capture_first
     )
-    stream.unlink()
     kernel = kernel_errors(before)
     ok = not got.hung and got.pictures == got.sent and got.lasts == DRAIN_ROUNDS and not kernel
     return {
         "sent": got.sent,
         "pictures": got.pictures,
         "lasts": got.lasts,
+        "hung": got.hung,
+        "kernel": kernel[:3],
+        "verdict": "pass" if ok else "broken",
+    }
+
+
+def lockstep_case(ff, device, codec):
+    """Each frame's picture out before the next frame is sent, as a client that waits on each
+    picture needs; none lost, and the kernel logs nothing."""
+    fourcc, enc = STEP_CODECS[codec]
+    data = coded_stream(ff, codec, enc)
+    before = dmesg_lines()
+    got = v4l2_drain.lockstep(device, fourcc, data, DRAIN_SIZE, STEP_WAIT_MS)
+    kernel = kernel_errors(before)
+    ok = not got.hung and not got.late and got.pictures == got.sent and not kernel
+    return {
+        "sent": got.sent,
+        "pictures": got.pictures,
+        "late": got.late,
         "hung": got.hung,
         "kernel": kernel[:3],
         "verdict": "pass" if ok else "broken",
@@ -2135,6 +2175,12 @@ def cmd_box(args):
                 start("drain", codec)(size)
                 rec = drain_case(ff, device, codec, capture_first) if device else {}
                 emit(dict(rec or {"verdict": "unoffered"}, suite="drain", codec=codec, size=size))
+    if "lockstep" in args.suite and "drain_decoder" in eng:
+        device = converter_device(eng["drain_decoder"])
+        for codec in STEP_CODECS:
+            start("lockstep", codec)("1080")
+            rec = lockstep_case(ff, device, codec) if device else {"verdict": "unoffered"}
+            emit(dict(rec, suite="lockstep", codec=codec, size="1080"))
     if "fields" in args.suite:
         for device in frame_per_frame_devices():
             start("fields", os.path.basename(device))("1080")
@@ -2418,7 +2464,7 @@ def main():
         p = sub.add_parser(name)
         p.add_argument("--engine", choices=ENGINES, required=True)
         p.add_argument("--ffmpeg", default="ffmpeg")
-        suites = "decode,scale,conceal,failure,encode,input,afbc,deinterlace,refusal,convert,drain,fields,readback,hdr"
+        suites = "decode,scale,conceal,failure,encode,input,afbc,deinterlace,refusal,convert,drain,lockstep,fields,readback,hdr"
         p.add_argument("--suite", default=suites)
         p.add_argument("--only", help="a regex over <codec>-<size>")
         p.add_argument(

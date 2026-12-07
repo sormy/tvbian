@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 7 Dec 2026 04:00:00 -0500
+Subject: [PATCH] media: meson: vdec: an idle decoder drains as a busy one does
+
+A STOP with nothing queued or running took a path of its own: it
+marked the queue stopped first, then queued the end-of-sequence code
+and called the codec's drain without eos_drain set, so an empty LAST
+was never sent and the client waited forever. A decoder that gives out
+every picture as it is decoded is idle at the end of every stream. The
+asynchronous drain handles an idle decoder already: take it for every
+STOP of a codec that drains asynchronously.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ vdec/vdec.c | 10 +++++-----
+ 1 file changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/vdec/vdec.c b/vdec/vdec.c
+index ad853f4..0af6e63 100644
+--- a/vdec/vdec.c
++++ b/vdec/vdec.c
+@@ -1483,11 +1483,11 @@ vdec_decoder_cmd(struct file *file, void *fh, struct v4l2_decoder_cmd *cmd)
+ 
+ 	dev_dbg(dev, "Received V4L2_DEC_CMD_STOP\n");
+ 
+-	if ((codec_ops->context_switching || codec_ops->async_drain) &&
+-	    (v4l2_m2m_num_src_bufs_ready(sess->m2m_ctx) ||
+-	     atomic_read(&sess->esparser_queued_bufs) ||
+-	     (codec_ops->async_drain &&
+-	      atomic_read(&sess->m2m_job_running) != AMVDEC_M2M_JOB_IDLE))) {
++	/* an idle decoder drains the same way: its LAST comes from the drain's end */
++	if (codec_ops->async_drain ||
++	    (codec_ops->context_switching &&
++	     (v4l2_m2m_num_src_bufs_ready(sess->m2m_ctx) ||
++	      atomic_read(&sess->esparser_queued_bufs)))) {
+ 		WRITE_ONCE(sess->draining, 1);
+ 		/* the drain waits on decoding, which needs this ioctl's caller */
+ 		schedule_work(&sess->drain_work);

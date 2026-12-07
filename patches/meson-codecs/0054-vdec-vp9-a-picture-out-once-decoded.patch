@@ -1,0 +1,330 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 7 Dec 2026 04:00:00 -0500
+Subject: [PATCH] media: meson: vdec: vp9: a picture out once decoded
+
+The VP9 ucode raises no interrupt when a picture is done, only at the
+next frame's header, and the driver also held each frame's decode
+until the next one was in the VIFIFO, against a header search reading
+stale bytes past the data. A client that waits on each picture before
+sending more, as GStreamer's vavp9dec does, stalled on every frame.
+
+The packet padding now covers that read-ahead: decode each frame as its
+header comes, and poll the status the ucode leaves DECODE_SLICE for
+once the picture is done, handing it out then. A drain keeps its own
+end. The poll stops before the HEVC block is quiesced, through a new
+codec op. The frame count kept only for the deferral goes.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ vdec/codec_vp9.c | 89 ++++++++++++++++++++++++++++----------------------------
+ vdec/esparser.c  |  9 ++----
+ vdec/vdec.c      |  4 ---
+ vdec/vdec.h      |  6 ++--
+ vdec/vdec_hevc.c |  3 ++
+ 5 files changed, 52 insertions(+), 59 deletions(-)
+
+diff --git a/vdec/codec_vp9.c b/vdec/codec_vp9.c
+index 34093b2..30e9b08 100644
+--- a/vdec/codec_vp9.c
++++ b/vdec/codec_vp9.c
+@@ -17,6 +17,8 @@
+ #define VP9_DEC_STATUS_REG	HEVC_ASSIST_SCRATCH_0
+ 	#define VP9_10B_DECODE_SLICE	5
+ 	#define VP9_HEAD_PARSER_DONE	0xf0
++/* past this, a picture is handed out at the next header's interrupt */
++#define VP9_DECODE_POLL_MS	100
+ #define VP9_RPM_BUFFER		HEVC_ASSIST_SCRATCH_1
+ #define VP9_SHORT_TERM_RPS	HEVC_ASSIST_SCRATCH_2
+ #define VP9_ADAPT_PROB_REG	HEVC_ASSIST_SCRATCH_3
+@@ -460,10 +462,10 @@ struct codec_vp9 {
+ 	struct list_head ref_frames_list;
+ 	u32 frames_num;
+ 
+-	/* Frame headers parsed, against sess->es_frames written */
+-	u32 headers;
+-	/* The current frame waits for the next one to be in the VIFIFO */
+-	bool decode_deferred;
++	struct amvdec_session *sess;
++	/* polls for the current picture's end, which raises no interrupt */
++	struct delayed_work decoded_work;
++	unsigned long decode_started;
+ 
+ 	/* In case of downsampling (decoding with FBC but outputting in NV12M),
+ 	 * we need to allocate additional buffers for FBC.
+@@ -789,6 +791,8 @@ static void codec_vp9_setup_workspace(struct amvdec_session *sess,
+ 	}
+ }
+ 
++static void codec_vp9_decoded_work(struct work_struct *work);
++
+ static int codec_vp9_start(struct amvdec_session *sess)
+ {
+ 	struct amvdec_core *core = sess->core;
+@@ -800,7 +804,8 @@ static int codec_vp9_start(struct amvdec_session *sess)
+ 	vp9 = kzalloc(sizeof(*vp9), GFP_KERNEL);
+ 	if (!vp9)
+ 		return -ENOMEM;
+-	sess->es_frames = 0;
++	vp9->sess = sess;
++	INIT_DELAYED_WORK(&vp9->decoded_work, codec_vp9_decoded_work);
+ 
+ 	ret = codec_vp9_alloc_workspace(core, vp9);
+ 	if (ret)
+@@ -873,6 +878,13 @@ free_vp9:
+ 	return ret;
+ }
+ 
++static void codec_vp9_quiesce(struct amvdec_session *sess)
++{
++	struct codec_vp9 *vp9 = sess->priv;
++
++	cancel_delayed_work_sync(&vp9->decoded_work);
++}
++
+ static int codec_vp9_stop(struct amvdec_session *sess)
+ {
+ 	struct amvdec_core *core = sess->core;
+@@ -1313,55 +1325,46 @@ static void codec_vp9_rm_noshow_frame(struct amvdec_session *sess)
+ }
+ 
+ /*
+- * Ask the ucode to decode the current frame, after which it searches the
+- * VIFIFO for the next frame header. The stream fetch reads ahead: searching
+- * right at the end of what has been written, it can take in stale bytes
+- * where the next packet is about to land, miss that header and skip the
+- * frame (one in a few runs under memory load). So the last written frame
+- * waits until the next one, or the EOS padding, is in the VIFIFO.
+- * Called with vp9->lock held.
++ * Ask the ucode to decode the current frame. It raises no interrupt when the
++ * picture is done, only at the next frame's header, so the picture is handed
++ * out once its status leaves DECODE_SLICE. Called with vp9->lock held.
+  */
+ static void codec_vp9_decode(struct amvdec_session *sess)
+ {
+ 	struct codec_vp9 *vp9 = sess->priv;
+ 
+-	if (!sess->should_stop &&
+-	    (s32)(READ_ONCE(sess->es_frames) - vp9->headers) <= 0) {
+-		vp9->decode_deferred = true;
+-		return;
+-	}
+-
+-	vp9->decode_deferred = false;
+ 	amvdec_write_dos(sess->core, VP9_DEC_STATUS_REG, VP9_10B_DECODE_SLICE);
+-}
+-
+-static void codec_vp9_input_queued(struct amvdec_session *sess,
+-				   u32 payload_size)
+-{
+-	struct codec_vp9 *vp9 = sess->priv;
+-
+-	if (!vp9)
++	/* a drain's end hands out its last pictures and the LAST */
++	if (sess->should_stop)
+ 		return;
+-
+-	mutex_lock(&vp9->lock);
+-	if (vp9->decode_deferred)
+-		codec_vp9_decode(sess);
+-	mutex_unlock(&vp9->lock);
++	vp9->decode_started = jiffies;
++	schedule_delayed_work(&vp9->decoded_work, 1);
+ }
+ 
+-static void codec_vp9_eos_queued(struct amvdec_session *sess)
++static void codec_vp9_decoded_work(struct work_struct *work)
+ {
+-	struct codec_vp9 *vp9 = sess->priv;
+-
+-	if (!vp9)
+-		return;
++	struct codec_vp9 *vp9 = container_of(to_delayed_work(work),
++					     struct codec_vp9, decoded_work);
++	struct amvdec_session *sess = vp9->sess;
++	struct vp9_frame *cur;
+ 
+ 	mutex_lock(&vp9->lock);
+-	if (vp9->decode_deferred) {
+-		/* the core then waits for this decode to go idle */
+-		sess->last_irq_jiffies = get_jiffies_64();
+-		codec_vp9_decode(sess);
++	if (sess->should_stop)
++		goto unlock;
++	if (amvdec_read_dos(sess->core, VP9_DEC_STATUS_REG) == VP9_10B_DECODE_SLICE) {
++		if (time_before(jiffies, vp9->decode_started +
++					 msecs_to_jiffies(VP9_DECODE_POLL_MS)))
++			schedule_delayed_work(&vp9->decoded_work, 1);
++		goto unlock;
+ 	}
++
++	cur = vp9->cur_frame;
++	if (cur && cur->show && !cur->done) {
++		amvdec_dst_buf_done(sess, cur->vbuf, V4L2_FIELD_NONE, 0);
++		cur->done = 1;
++		vp9->frames_num--;
++	}
++unlock:
+ 	mutex_unlock(&vp9->lock);
+ }
+ 
+@@ -2243,7 +2246,6 @@ static irqreturn_t codec_vp9_threaded_isr(struct amvdec_session *sess)
+ 
+ 	pr_debug("ISR: %08X;%08X\n", dec_status, prob_status);
+ 	sess->keyframe_found = 1;
+-	vp9->headers++;
+ 
+ 	if ((prob_status & 0xff) == 0xfd && vp9->cur_frame) {
+ 		/* VP9_REQ_ADAPT_PROB */
+@@ -2327,6 +2329,7 @@ static irqreturn_t codec_vp9_isr(struct amvdec_session *sess)
+ struct amvdec_codec_ops codec_vp9_ops = {
+ 	.start = codec_vp9_start,
+ 	.stop = codec_vp9_stop,
++	.quiesce = codec_vp9_quiesce,
+ 	.isr = codec_vp9_isr,
+ 	.threaded_isr = codec_vp9_threaded_isr,
+ 	.num_pending_bufs = codec_vp9_num_pending_bufs,
+@@ -2334,7 +2337,5 @@ struct amvdec_codec_ops codec_vp9_ops = {
+ 	.downscale = true,
+ 	.drain = codec_vp9_drain,
+ 	.eos_sequence = codec_vp9_eos_sequence,
+-	.eos_queued = codec_vp9_eos_queued,
+-	.input_queued = codec_vp9_input_queued,
+ 	.resume = codec_vp9_resume,
+ };
+diff --git a/vdec/esparser.c b/vdec/esparser.c
+index 48b4e73..aba8d3c 100644
+--- a/vdec/esparser.c
++++ b/vdec/esparser.c
+@@ -75,8 +75,7 @@ static irqreturn_t esparser_isr(int irq, void *dev)
+  * VP9 frame headers need to be appended by a 16-byte long
+  * Amlogic custom header
+  */
+-static int vp9_update_header(struct amvdec_core *core, struct vb2_buffer *buf,
+-			     u32 *frames)
++static int vp9_update_header(struct amvdec_core *core, struct vb2_buffer *buf)
+ {
+ 	u8 *dp;
+ 	u8 marker;
+@@ -179,7 +178,6 @@ static int vp9_update_header(struct amvdec_core *core, struct vb2_buffer *buf,
+ 		old_header = fdata;
+ 	}
+ 
+-	*frames = num_frames;
+ 	return new_frame_size;
+ }
+ 
+@@ -310,7 +308,6 @@ esparser_queue_locked(struct amvdec_session *sess,
+ 	u32 payload_size = vb2_get_plane_payload(vb, 0);
+ 	dma_addr_t phy = vb2_dma_contig_plane_dma_addr(vb, 0);
+ 	u32 num_dst_bufs = 0;
+-	u32 vp9_frames = 0;
+ 	u32 offset;
+ 	u32 pad_size;
+ 	if (codec_ops->can_queue_input &&
+@@ -375,7 +372,7 @@ esparser_queue_locked(struct amvdec_session *sess,
+ 	vbuf->sequence = sess->sequence_out++;
+ 
+ 	if (sess->fmt_out->pixfmt == V4L2_PIX_FMT_VP9) {
+-		payload_size = vp9_update_header(core, vb, &vp9_frames);
++		payload_size = vp9_update_header(core, vb);
+ 
+ 		/* If unable to alter buffer to add headers */
+ 		if (payload_size == 0) {
+@@ -421,8 +418,6 @@ esparser_queue_locked(struct amvdec_session *sess,
+ 	}
+ 
+ 	atomic_inc(&sess->esparser_queued_bufs);
+-	/* before input_queued(), which may decode a frame waiting for this */
+-	WRITE_ONCE(sess->es_frames, sess->es_frames + vp9_frames);
+ 	*input_queued = true;
+ 	*queued_payload_size = payload_size;
+ 	*queued_parser_size = payload_size + pad_size;
+diff --git a/vdec/vdec.c b/vdec/vdec.c
+index 0af6e63..f65fd82 100644
+--- a/vdec/vdec.c
++++ b/vdec/vdec.c
+@@ -473,8 +473,6 @@ static bool vdec_m2m_finish_drain(struct amvdec_session *sess)
+ 		esparser_queue_eos(sess->core, data, len);
+ 		/* the quiet that ends the drain starts now, not at the last interrupt */
+ 		sess->last_irq_jiffies = get_jiffies_64();
+-		if (codec_ops->eos_queued)
+-			codec_ops->eos_queued(sess);
+ 		vdec_wait_eos_decoded(sess, len);
+ 	}
+ 	if (codec_ops->drain) {
+@@ -1506,8 +1504,6 @@ vdec_decoder_cmd(struct file *file, void *fh, struct v4l2_decoder_cmd *cmd)
+ 		const u8 *data = codec_ops->eos_sequence(&len);
+ 
+ 		esparser_queue_eos(sess->core, data, len);
+-		if (codec_ops->eos_queued)
+-			codec_ops->eos_queued(sess);
+ 		vdec_wait_inactive(sess);
+ 	}
+ 
+diff --git a/vdec/vdec.h b/vdec/vdec.h
+index ff5f44a..cf879ca 100644
+--- a/vdec/vdec.h
++++ b/vdec/vdec.h
+@@ -183,6 +183,7 @@ struct amvdec_ops {
+  * @downscale: CAPTURE can take the decoder's copy scaled by 2 or 4 each way
+  * @stop: mandatory call when the codec needs to stop
+  * @release: optional call to release session resources after hardware stop
++ * @quiesce: optional call before the block is quiesced: work reading it stops
+  * @irq: mailbox interrupt used by the codec firmware
+  * @context_switching: the codec can save and restore its hardware context
+  * @canvas_height_align: optional capture canvas height alignment
+@@ -204,7 +205,6 @@ struct amvdec_ops {
+  *		  for flush. Mutually exclusive with @drain, except for
+  *		  @async_drain codecs: it is queued after the last input,
+  *		  before @drain.
+- * @eos_queued: optional call after the @eos_sequence entered the VIFIFO
+  * @isr: mandatory call when the ISR triggers
+  * @threaded_isr: mandatory call for the threaded ISR
+  */
+@@ -221,6 +221,7 @@ struct amvdec_codec_ops {
+ 	bool downscale;
+ 	int (*stop)(struct amvdec_session *sess);
+ 	void (*release)(struct amvdec_session *sess);
++	void (*quiesce)(struct amvdec_session *sess);
+ 	enum amvdec_irq irq;
+ 	bool context_switching;
+ 	u32 canvas_height_align;
+@@ -240,7 +241,6 @@ struct amvdec_codec_ops {
+ 	const u8 * (*eos_sequence)(u32 *len);
+ 	u32 (*wrap_input)(struct amvdec_session *sess, struct vb2_buffer *vb,
+ 			  u32 size);
+-	void (*eos_queued)(struct amvdec_session *sess);
+ 	irqreturn_t (*isr)(struct amvdec_session *sess);
+ 	irqreturn_t (*threaded_isr)(struct amvdec_session *sess);
+ };
+@@ -308,7 +308,6 @@ enum amvdec_m2m_job_state {
+  * @xfer_func: current transfer function
+  * @pixelaspect: Pixel Aspect Ratio reported by the decoder
+  * @esparser_queued_bufs: number of buffers currently queued into ESPARSER
+- * @es_frames: VP9 frames (superframe parts count each) written to the VIFIFO
+  * @esparser_queue_work: work struct for the ESPARSER to process src buffers
+  * @m2m_job_running: current state of this context in the m2m scheduler
+  * @streamon_cap: stream on flag for capture queue
+@@ -376,7 +375,6 @@ struct amvdec_session {
+ 	struct v4l2_fract pixelaspect;
+ 
+ 	atomic_t esparser_queued_bufs;
+-	u32 es_frames;
+ 	struct work_struct esparser_queue_work;
+ 	struct work_struct drain_work;
+ 	/* OUTPUT streams off, a seek: the frames it drains end nothing */
+diff --git a/vdec/vdec_hevc.c b/vdec/vdec_hevc.c
+index 590057b..fe48910 100644
+--- a/vdec/vdec_hevc.c
++++ b/vdec/vdec_hevc.c
+@@ -193,6 +193,9 @@ static void vdec_hevc_suspend(struct amvdec_session *sess)
+ 	else
+ 		amvdec_write_dos(core, HEVC_ASSIST_MBOX1_MASK, 0);
+ 
++	if (codec_ops->quiesce && sess->priv)
++		codec_ops->quiesce(sess);
++
+ 	/*
+ 	 * A context-switching codec may poll live HEVC registers from delayed
+ 	 * work.  Stop that owner before quiescing or powering down the block.

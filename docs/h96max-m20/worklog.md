@@ -2107,3 +2107,28 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - 6.18.66: with `0049`, MJPEG and MPEG-4 gave 140 of 150 with CAPTURE first; with `0050`, 150.
 - The 6.18 suite run with `0050` stopped at MPEG-2's drain, the box reset, no pstore record. The
   same case ten times on its own, both orders, `0050` loaded: 150 of 150 each, no reset.
+
+## 2026-12-07 — pictures in lockstep
+
+- `video.py`'s `lockstep` suite: each frame sent, its own picture awaited before the next, on
+  streams with no B pictures and no hidden VP9 frames. 6.18.66 with `0050`: every codec but HEVC
+  late on all 10 frames.
+- MJPEG: the first frame waited for the next QBUF, since a START that resumes after a source change
+  scheduled nothing (`0051`); then each picture came out only when the next packet reached the
+  parser, VDEC1's fetch reading ahead into data not yet there; 4 KiB of zeros behind each packet, as
+  the HEVC core gets, ends that (`0053`). Picture on time, the drain at the end of a stream then
+  never ended: a STOP with nothing pending took a path that sends no LAST (`0052`).
+- VP9: the driver held each frame's decode until the next frame was in the VIFIFO, and the ucode
+  raises no interrupt at a picture's end, only at the next header. Its status register leaves
+  `DECODE_SLICE` for `0xff` about 3 ms after the slice decode starts at 1080p: `0054` polls it and
+  hands the picture out then; a drain keeps its own end, since the poll handing out its last picture
+  beside it sent a second LAST.
+- The vendor's single-instance low-latency mode (`DECODE_MODE_SINGLE_LOW_LATENCY`, `0xa` at each
+  picture's end) raises no interrupt at all with `g12a_vp9.bin`, the stock ucode.
+- MPEG-1/2, MPEG-4 and H.264 stay one picture late: an end marker after each packet (user data, an
+  AUD) changes nothing, nor does a `low_delay` MPEG-2 stream. The legacy ucode holds it.
+- 6.18.66 with `0051` to `0054`: lockstep passes MJPEG, HEVC and VP9; the 12 drain cases pass; the
+  decode suite the same verdicts case for case as before, 31 broken, VP9 4K at 73.6 fps.
+- VP9 without the deferral under memory load (`stress-ng --vm 2`, 40% of RAM): 1080p and 4K, 8 and
+  10 bits, 10 runs, 40 of 40 exact. The skipped frame the deferral guarded against shows with
+  neither build.

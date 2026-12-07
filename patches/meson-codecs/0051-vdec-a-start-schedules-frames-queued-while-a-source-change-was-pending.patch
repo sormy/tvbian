@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 7 Dec 2026 04:00:00 -0500
+Subject: [PATCH] media: meson: vdec: a start schedules frames queued while a source
+ change was pending
+
+A source change holds back the m2m job until the client answers it.
+A client that keeps its CAPTURE queue answers with V4L2_DEC_CMD_START,
+which resumes the decoder, but the m2m core only tries to schedule on
+the next QBUF or STREAMON: the frames already queued waited for the
+next one. A client that waits on each picture before sending more, as
+GStreamer's VA decoders do, stalled on its first frame. Schedule once
+START has resumed the decoder.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ vdec/vdec.c | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/vdec/vdec.c b/vdec/vdec.c
+index 8a8504c..ad853f4 100644
+--- a/vdec/vdec.c
++++ b/vdec/vdec.c
+@@ -1471,6 +1471,9 @@ vdec_decoder_cmd(struct file *file, void *fh, struct v4l2_decoder_cmd *cmd)
+ 		if (sess->status == STATUS_NEEDS_RESUME && sess->changed_format)
+ 			ret = vdec_resume_capture(sess);
+ 		mutex_unlock(&sess->core->hw_lock);
++		/* frames queued while the source change was pending wait on no other call */
++		if (!ret)
++			v4l2_m2m_try_schedule(sess->m2m_ctx);
+ 		return ret;
+ 	}
+ 

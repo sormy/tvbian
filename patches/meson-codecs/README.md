@@ -57,6 +57,10 @@ in-tree: `patches/linux-meson/` `0002` puts meson-sm1-codecs's decoder under
 | `0048` | a START waits for the drain to stop the queue                       |
 | `0049` | a START after a drain restarts the decoder                          |
 | `0050` | a size found while the decoder starts is taken once it has started  |
+| `0051` | a START schedules frames queued while a source change was pending   |
+| `0052` | an idle decoder drains as a busy one does                           |
+| `0053` | every packet padded against the stream fetch reading ahead          |
+| `0054` | VP9: a picture out once decoded                                     |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |

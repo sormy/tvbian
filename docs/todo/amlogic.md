@@ -35,13 +35,6 @@ then missing features, the most used first; then performance short of stock or t
       November, loaded by nothing until the port runs.
 - [ ] **MJPEG 48x48 decodes every time on 6.18**: now and then no picture comes in 60 s, with or
       without `0049`; on 7.3.7 it passes, once after 65 s.
-- [ ] **A VP9 picture out once decoded**, not at the next one's header: `codec_vp9` handles only
-      `VP9_HEAD_PARSER_DONE`, so `codec_vp9_show_frame` returns picture N when packet N+1 arrives. A
-      client that waits for each picture before the next packet, as GStreamer's `vavp9dec` does,
-      stalls: "No dst buffer available", then a dropped frame. The vendor's VP9 driver ends a
-      picture on `HEVC_DECPIC_DATA_DONE`; whether this microcode raises it on a stream is to be
-      found. Through `tvb-va-driver`, reading one VP9 picture back drains, and the drain ends the
-      stream with an internal decoding error.
 - [ ] **NV12 on the M20's overlay from the first commit after boot**: on a fresh boot, with the
       stand-in screen hot-plugged just before, the meson overlay refuses every NV12 commit (EINVAL)
       for a stretch, the decoder's dma-bufs and dumb buffers alike, then takes them (fuseamp, 19
@@ -116,7 +109,8 @@ then missing features, the most used first; then performance short of stock or t
       `tvb-va-driver` today, GStreamer's `vah264dec` times out with no frame and `vah265dec` comes
       out at 6 to 9 dB: GStreamer maps each picture before it feeds the next packet, and each sync
       drains. FFmpeg reading 4K H.264 and HEVC back drains the same way, past its reorder delay, and
-      ends after 1 to 9 pictures.
+      ends after 1 to 9 pictures. MPEG-1/2 and MPEG-4 hold one picture back the same way,
+      `low_delay` streams too: `video.py`'s `lockstep` suite shows each.
 - [ ] **Keep an Amlogic board's Ethernet address, as `LAN_MAC` is kept on Rockchip.** It is the
       unifykey `mac` slot, encrypted, so only the vendor U-Boot reads it (`keyman read mac`); the
       stock env hands it to Android as `mac=`. Our `aml_autoscript` runs in that U-Boot: read it,

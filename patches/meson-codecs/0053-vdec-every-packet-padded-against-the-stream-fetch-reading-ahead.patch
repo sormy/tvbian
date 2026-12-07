@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 7 Dec 2026 04:00:00 -0500
+Subject: [PATCH] media: meson: vdec: every packet padded against the stream fetch
+ reading ahead
+
+VDEC1's stream fetch reads ahead of the data as the HEVC core's does:
+without 4 KiB of zeros behind it, a packet's tail stays unread until
+the next packet arrives, and MJPEG held each picture until then. Pad
+every codec's packet, not only the HEVC core's.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ vdec/esparser.c | 18 ++++++++----------
+ 1 file changed, 8 insertions(+), 10 deletions(-)
+
+diff --git a/vdec/esparser.c b/vdec/esparser.c
+index 9a82e7d..48b4e73 100644
+--- a/vdec/esparser.c
++++ b/vdec/esparser.c
+@@ -400,17 +400,15 @@ esparser_queue_locked(struct amvdec_session *sess,
+ 	}
+ 
+ 	/*
+-	 * The HEVC-core stream fetch reads ahead of the data. When a picture
+-	 * is decoded before the next packet arrives (frame-based HEVC always,
+-	 * VP9 when userspace feeds just in time), its tail is only covered by
+-	 * whatever follows in the FIFO: keep 4 KiB of zeros behind each packet
+-	 * (vendor VLD_PADDING_SIZE is 1 KiB; that was not enough here).
+-	 * HEVC: DECODE_BUFEMPTY short of HEVC_DECODE_SIZE; VP9 under FFmpeg:
+-	 * a random picture decoded from stale FIFO data.
++	 * The stream fetch reads ahead of the data. When a picture is decoded
++	 * before the next packet arrives, its tail is only covered by whatever
++	 * follows in the FIFO: keep 4 KiB of zeros behind each packet (vendor
++	 * VLD_PADDING_SIZE is 1 KiB; that was not enough here). HEVC:
++	 * DECODE_BUFEMPTY short of HEVC_DECODE_SIZE; VP9 under FFmpeg: a random
++	 * picture decoded from stale FIFO data; MJPEG: each picture held until
++	 * the next packet.
+ 	 */
+-	pad_size = esparser_pad_start_code(core, vb, payload_size,
+-		(sess->fmt_out->codec_ops->input_queued_buf ||
+-		 sess->fmt_out->pixfmt == V4L2_PIX_FMT_VP9) ? SZ_4K : 0);
++	pad_size = esparser_pad_start_code(core, vb, payload_size, SZ_4K);
+ 	ret = esparser_write_data(core, phy, payload_size + pad_size);
+ 
+ 	if (ret <= 0) {

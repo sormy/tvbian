@@ -1,6 +1,7 @@
-"""A stateful decoder drained and restarted again and again, as a player ending a segment or a VA
-client syncing a picture does: STOP, every picture out to the LAST buffer, START, the next pictures.
-Each frame sent comes out once."""
+"""A stateful decoder driven as players drive it. Drained and restarted again and again, as a player
+ending a segment or a VA client syncing a picture does: STOP, every picture out to the LAST buffer,
+START, the next pictures; each frame sent comes out once. In lockstep, as GStreamer's VA decoders
+do: a frame, then its picture before the next frame."""
 
 import ctypes as C
 import fcntl
@@ -102,6 +103,14 @@ class Drained:
     sent: int
     pictures: int
     lasts: int
+    hung: str
+
+
+@dataclass
+class Stepped:
+    sent: int
+    pictures: int
+    late: int
     hung: str
 
 
@@ -262,6 +271,17 @@ class Decoder:
         self.queue_capture(buf.index)
         return True
 
+    def await_pictures(self, count: int) -> bool:
+        """Whether count pictures in all came out within the wait."""
+        self.progress = time.monotonic()
+        try:
+            while self.pictures < count:
+                self.wait(select.POLLIN | select.POLLPRI, "a picture")
+                self.service()
+        except Hung:
+            return False
+        return True
+
     def drain(self) -> None:
         """STOP, pictures until the LAST one, START."""
         lasts = self.lasts
@@ -298,3 +318,23 @@ def drain_restart(
     finally:
         dec.close()
     return Drained(sent, dec.pictures, dec.lasts, hung)
+
+
+def lockstep(
+    device: str, fourcc: str, stream: bytes, size: tuple[int, int], wait_ms: int
+) -> Stepped:
+    """Each frame of a stream with no reordering, then its own picture awaited before the next
+    frame; a drain gives back what came late."""
+    frames = frames_of(stream, fourcc)
+    dec = Decoder(device, fourcc, *size, wait_ms, False)
+    late, hung = 0, ""
+    try:
+        for sent, frame in enumerate(frames, 1):
+            dec.send(frame)
+            late += not dec.await_pictures(sent)
+        dec.drain()
+    except Hung as wait:
+        hung = str(wait)
+    finally:
+        dec.close()
+    return Stepped(len(frames), dec.pictures, late, hung)
