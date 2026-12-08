@@ -1263,3 +1263,15 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   4K decode suite, 35 cases: no lockup or RCU stall reported.
 - The M20's `meson_gxbb_wdt` stops at 65.5 s, pinged every 32 s, past the default detector's 26 s;
   the 3518's `dw_wdt` covers its 89 s timeout itself.
+
+## 2026-12-08 — the AIC8800's progress at info (`aic8800/101`)
+
+- A boot's `dmesg -l warn,err`, 6.18.66: 77 lines, some 70 of them the AIC8800's bare `printk()`s,
+  742 in its source. `101` gives a bare one the info level through a header every file includes; one
+  that names its level keeps it.
+- Built from each kernel's own driver tree, installed over the packaged modules: 6.18.66 9 lines,
+  dummy supplies, the GPIO base and the taint; the driver's 57 lines at info; Wi-Fi associated.
+  7.3.8 by kexec: 18 lines, the driver's gone; six are `sun4i-drm`'s "pixel format with alpha
+  exposed but blend mode not setup", one a plane.
+- `Bluetooth: hci0: command 0x0c03 tx timeout` on every boot through U-Boot today, with the packaged
+  module as with `101`, and on no boot by kexec; the controller comes up powered all the same.
