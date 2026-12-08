@@ -88,6 +88,9 @@ then missing features, the most used first; then performance short of stock or t
       no run from before it to compare.
 - [ ] **`video.py` on `meson-vdec` without a reset**, on 6.18 and 7.3 alike; the M20's pstore holds
       the record.
+- [ ] **`meson-vdec` loads its firmware after a module reload**: on 7.3.7, the stock module reloaded
+      after another, its first decode hours later logged "Firmware load fail (DMA hang?)", 55 times,
+      every codec refused, until a reboot. Seen once.
 - [ ] **No damaged stream hangs `meson-vdec`**: on the M20, with `meson-codecs/0043` the suite's
       damaged 10-bit HEVC still hung it once, about 2 h into a run, and not since in 175 tries; with
       `0045` on 7.3.7, `h264i422:sparse` once, not on its rerun.

@@ -92,3 +92,5 @@ ffmpeg9/0070-avcodec-v4l2_m2m_dec-stop-once-the-driver-ends-the-session.patch
 ffmpeg9/0071-avcodec-v4l2request-a-picture-without-an-OUTPUT-buffer-is-refused.patch
 ffmpeg9/0072-avcodec-v4l2_m2m_dec-a-drain-goes-on-past-a-resolution-change.patch
 ffmpeg9/0073-avutil-hwcontext_vaapi-map-a-surface-decoded-with-errors-marked-corrupt.patch
+ffmpeg9/0074-avcodec-v4l2_m2m-a-decoder-s-picture-format-chosen-for-its-stream.patch
+ffmpeg9/0075-avcodec-v4l2_buffers-planar-4-1-1-frames-in-one-V4L2-plane.patch

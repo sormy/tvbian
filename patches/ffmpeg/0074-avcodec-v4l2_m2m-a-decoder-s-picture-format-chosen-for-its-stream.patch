@@ -1,0 +1,91 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Tue, 8 Dec 2026 02:00:00 -0500
+Subject: [PATCH 1/2] avcodec/v4l2_m2m: a decoder's picture format chosen for
+ its stream
+
+A stateful decoder can list the pictures a coded format gives only once
+that format is set, yet the capture format was chosen while probing,
+before it was: Cedrus offers planar 4:1:1 for a JPEG alone, and FFmpeg
+took NV12, which a 4:1:1 picture does not fit. Choose it again once the
+output format is set.
+
+The stream's own format, as probed, is tried first: a JPEG's full-range
+format as its limited-range twin, which V4L2 names. A tried format
+counts only if the driver kept it, in any of its fourccs: one it does
+not offer is answered with one it does, which was taken as the format
+asked for.
+---
+ libavcodec/v4l2_context.c | 23 ++++++++++++++++++++++-
+ libavcodec/v4l2_m2m.c     |  9 +++++++++
+ 2 files changed, 31 insertions(+), 1 deletion(-)
+
+diff --git a/libavcodec/v4l2_context.c b/libavcodec/v4l2_context.c
+index e00133e..ca81fdb 100644
+--- a/libavcodec/v4l2_context.c
++++ b/libavcodec/v4l2_context.c
+@@ -518,9 +518,27 @@ static inline int v4l2_try_raw_format(V4L2Context* ctx, enum AVPixelFormat pixfm
+     if (ret)
+         return AVERROR(EINVAL);
+ 
++    /* a driver answers a format it does not offer with one it does */
++    if (ff_v4l2_format_v4l2_to_avfmt(V4L2_TYPE_IS_MULTIPLANAR(ctx->type) ?
++                                     fmt->fmt.pix_mp.pixelformat : fmt->fmt.pix.pixelformat,
++                                     AV_CODEC_ID_RAWVIDEO) != pixfmt)
++        return AVERROR(EINVAL);
++
+     return 0;
+ }
+ 
++/* a JPEG's full-range format is its limited-range twin's layout */
++static enum AVPixelFormat v4l2_layout_of(enum AVPixelFormat pixfmt)
++{
++    switch (pixfmt) {
++    case AV_PIX_FMT_YUVJ411P: return AV_PIX_FMT_YUV411P;
++    case AV_PIX_FMT_YUVJ420P: return AV_PIX_FMT_YUV420P;
++    case AV_PIX_FMT_YUVJ422P: return AV_PIX_FMT_YUV422P;
++    case AV_PIX_FMT_YUVJ444P: return AV_PIX_FMT_YUV444P;
++    default:                  return pixfmt;
++    }
++}
++
+ static int v4l2_get_raw_format(V4L2Context* ctx, enum AVPixelFormat *p)
+ {
+     V4L2m2mContext* s = ctx_to_m2mctx(ctx);
+@@ -533,9 +551,12 @@ static int v4l2_get_raw_format(V4L2Context* ctx, enum AVPixelFormat *p)
+     fdesc.type = ctx->type;
+ 
+     if (pixfmt != AV_PIX_FMT_NONE) {
++        pixfmt = v4l2_layout_of(pixfmt);
+         ret = v4l2_try_raw_format(ctx, pixfmt);
+-        if (!ret)
++        if (!ret) {
++            *p = pixfmt;
+             return 0;
++        }
+     }
+ 
+     for (;;) {
+diff --git a/libavcodec/v4l2_m2m.c b/libavcodec/v4l2_m2m.c
+index c9d70bb..ea9294c 100644
+--- a/libavcodec/v4l2_m2m.c
++++ b/libavcodec/v4l2_m2m.c
+@@ -193,6 +193,15 @@ static av_cold int v4l2_configure_contexts(V4L2m2mContext *s)
+         goto error;
+     }
+ 
++    /* a decoder lists the pictures its coded format gives only once that is set */
++    if (s->avctx && av_codec_is_decoder(s->avctx->codec)) {
++        ret = ff_v4l2_context_get_format(&s->capture, 0);
++        if (ret) {
++            av_log(log_ctx, AV_LOG_ERROR, "no v4l2 capture format for this stream\n");
++            goto error;
++        }
++    }
++
+     v4l2_m2m_set_fbc(s);
+     ret = ff_v4l2_context_set_format(&s->capture);
+     if (ret) {
+-- 
+2.47.3
+

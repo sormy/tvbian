@@ -1,0 +1,65 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Tue, 8 Dec 2026 02:00:00 -0500
+Subject: [PATCH 2/2] avcodec/v4l2_buffers: planar 4:1:1 frames in one V4L2
+ plane
+
+A JPEG decoder writes a 4:1:1 picture as V4L2_PIX_FMT_YUV411P, its two
+chroma planes a quarter as wide as luma and as tall, one after the
+other. Map it as YUV420P is, with chroma's line a quarter of luma's.
+---
+ libavcodec/v4l2_buffers.c | 16 +++++++++++-----
+ 1 file changed, 11 insertions(+), 5 deletions(-)
+
+diff --git a/libavcodec/v4l2_buffers.c b/libavcodec/v4l2_buffers.c
+index 888c036..b3dec4b 100644
+--- a/libavcodec/v4l2_buffers.c
++++ b/libavcodec/v4l2_buffers.c
+@@ -317,8 +317,10 @@ static uint8_t * v4l2_get_drm_frame(V4L2Buffer *avbuf)
+         break;
+ 
+     case AV_PIX_FMT_YUV420P:
++    case AV_PIX_FMT_YUV411P:
+ 
+-        layer->format = DRM_FORMAT_YUV420;
++        layer->format = avbuf->context->av_pix_fmt == AV_PIX_FMT_YUV420P ?
++            DRM_FORMAT_YUV420 : DRM_FORMAT_YUV411;
+ 
+         if (avbuf->num_planes > 1)
+             break;
+@@ -328,13 +330,14 @@ static uint8_t * v4l2_get_drm_frame(V4L2Buffer *avbuf)
+         layer->planes[1].object_index = 0;
+         layer->planes[1].offset = avbuf->plane_info[0].bytesperline *
+             avbuf->context->format.fmt.pix.height;
+-        layer->planes[1].pitch = avbuf->plane_info[0].bytesperline >> 1;
++        layer->planes[1].pitch = avbuf->plane_info[0].bytesperline >>
++            (avbuf->context->av_pix_fmt == AV_PIX_FMT_YUV411P ? 2 : 1);
+ 
+         layer->planes[2].object_index = 0;
+         layer->planes[2].offset = layer->planes[1].offset +
+             ((avbuf->plane_info[0].bytesperline *
+               avbuf->context->format.fmt.pix.height) >> 2);
+-        layer->planes[2].pitch = avbuf->plane_info[0].bytesperline >> 1;
++        layer->planes[2].pitch = layer->planes[1].pitch;
+         break;
+ 
+     default:
+@@ -558,10 +561,13 @@ static int v4l2_buffer_buf_to_swframe(AVFrame *frame, V4L2Buffer *avbuf)
+         break;
+ 
+     case AV_PIX_FMT_YUV420P:
++    case AV_PIX_FMT_YUV411P:
+         if (avbuf->num_planes > 1)
+             break;
+-        frame->linesize[1] = avbuf->plane_info[0].bytesperline >> 1;
+-        frame->linesize[2] = avbuf->plane_info[0].bytesperline >> 1;
++        /* 4:2:0's chroma planes are half as wide, 4:1:1's a quarter */
++        frame->linesize[1] = avbuf->plane_info[0].bytesperline >>
++                             (avbuf->context->av_pix_fmt == AV_PIX_FMT_YUV411P ? 2 : 1);
++        frame->linesize[2] = frame->linesize[1];
+         frame->data[1] = frame->buf[0]->data + avbuf->plane_info[0].bytesperline * avbuf->context->format.fmt.pix_mp.height;
+         frame->data[2] = frame->data[1] + ((avbuf->plane_info[0].bytesperline * avbuf->context->format.fmt.pix_mp.height) >> 2);
+         break;
+-- 
+2.47.3
+

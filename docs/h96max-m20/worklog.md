@@ -2174,3 +2174,13 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   decodes after it, by hand, after a module reload, or in two suite runs.
 - Lockstep MPEG-2, MPEG-4 and H.264 at 1080 read broken on 7.3.7 with the module built from `0054`,
   with and without `0055`.
+
+## 2026-12-08 — FFmpeg's capture format chosen per stream (`ffmpeg/0074`, `0075`)
+
+- First cut of `0074` refused every decoder here: its check compared fourccs, and `meson-vdec`
+  answers NV12 as `NV12M`. Fixed to compare the pixel format either maps to.
+- "Firmware load fail (DMA hang?)" from 01:41 UTC, 55 times, every codec refused, the stock 7.3.7
+  module reloaded after the VC-1 tests hours before; a reboot cleared it. Not `0074`: the drain
+  suite, which drives the device without FFmpeg, met it first.
+- After the reboot, 7.3.7, `video.py --suite decode` at 1080, 7.1.6 without and with `0074` and
+  `0075`: the same verdict in all 30 cases.

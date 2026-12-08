@@ -88,4 +88,6 @@ differently. They ship as the `ffmpeg` shadow, Debian's packages at a version ab
 | `0071`              | `v4l2request`: a picture no OUTPUT buffer was free for is refused, not crashed on            | ours      |
 | `0072`              | mem2mem decoders drain on past a resolution change, never answering EAGAIN to a flush        | ours      |
 | `0073`              | a VA surface decoded with errors mapped and read, its frame flagged corrupt                  | ours      |
+| `0074`              | mem2mem decoders take the stream's picture format, chosen once the codec is set              | ours      |
+| `0075`              | planar 4:1:1 frames in one V4L2 plane: a JPEG decoder's 4:1:1                                | ours      |
 | `9999`              | the series' code on 7.1's internals: refstruct, hwaccel and filter types, decoder fields     | ours      |
