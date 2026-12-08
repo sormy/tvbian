@@ -1,0 +1,64 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] media: cedrus: Size the watchdog to the picture
+
+Damaged HEVC and VP9 slice data stalls the engine with no interrupt;
+the watchdog ends the job, after 2 s whatever the picture. On the H616,
+25 damaged 1080p HEVC decodes took 29 to 48 such waits.
+
+The slowest picture measured, any codec and size, takes 5 ns a pixel
+(H.264; HEVC 2.3, VP9 3): give a decoding job ten times that, at least
+100 ms and at most the 2 s it had. A 1080p stall then ends in about a
+tenth of a second. Encoding jobs, not measured, keep 2 s.
+
+The long wait also let the stalled engine fault the IOMMU, reading
+unmapped memory: 200 damaged HEVC and VP9 decodes gave 21 page faults
+with 2 s, 600 gave none with this.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ drivers/staging/media/sunxi/cedrus/cedrus_context.c | 25 ++++++++++++++++++++++++-
+ 1 file changed, 24 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_context.c b/drivers/staging/media/sunxi/cedrus/cedrus_context.c
+index 4c00343..b4a849b 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_context.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_context.c
+@@ -248,6 +248,29 @@ void cedrus_context_job_finish(struct cedrus_context *ctx, int state)
+ 	v4l2_m2m_buf_done_and_job_finish(m2m_dev, m2m_ctx, state);
+ }
+ 
++/*
++ * A damaged picture can stall the engine with no interrupt. A job's time
++ * scales with its pixels: at most 5 ns a pixel (H.264, the slowest measured),
++ * so ten times that ends a stall without cutting a slow picture short.
++ */
++#define CEDRUS_WATCHDOG_NS_PER_PIXEL	50
++#define CEDRUS_WATCHDOG_MIN_MS		100
++#define CEDRUS_WATCHDOG_MAX_MS		2000
++
++static unsigned int cedrus_context_watchdog_ms(struct cedrus_context *ctx)
++{
++	struct v4l2_pix_format_mplane *coded = &ctx->v4l2.format_coded.fmt.pix_mp;
++	u64 ms;
++
++	/* the encoder's jobs were not measured */
++	if (ctx->proc != &ctx->proc->dev->dec)
++		return CEDRUS_WATCHDOG_MAX_MS;
++
++	ms = div_u64((u64)coded->width * coded->height *
++		     CEDRUS_WATCHDOG_NS_PER_PIXEL, NSEC_PER_MSEC);
++	return clamp_t(u64, ms, CEDRUS_WATCHDOG_MIN_MS, CEDRUS_WATCHDOG_MAX_MS);
++}
++
+ int cedrus_context_job_run(struct cedrus_context *ctx)
+ {
+ 	struct cedrus_proc *proc = ctx->proc;
+@@ -341,7 +364,7 @@ int cedrus_context_job_run(struct cedrus_context *ctx)
+ 	/* Schedule the global watchdog. */
+ 
+ 	schedule_delayed_work(&cedrus_dev->watchdog_work,
+-			      msecs_to_jiffies(2000));
++			      msecs_to_jiffies(cedrus_context_watchdog_ms(ctx)));
+ 
+ 	/* Trigger engine job. */
+ 

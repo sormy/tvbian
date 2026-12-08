@@ -1147,3 +1147,25 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 - Both: eMMC `DRV_DL` `0x00030000`, `NTSR` `0x00000000`; Wi-Fi `DRV_DL` `0x00010000`, `NTSR`
   `0x81710000`; DDR52 and high speed taken, no MMC error. `0107`'s table leaves the phases to 50 MHz
   as they were.
+
+## 2026-12-07 — Cedrus's watchdog sized to the picture
+
+- `video.py --suite corrupt` on 6.18.66: damaged HEVC, 10-bit HEVC, VP9 and VP9 Profile 2 at 1080p,
+  29 to 48 "frame processing timed out!" per 25 decodes, each the watchdog's 2 s; 465 in the run.
+  MPEG-4 none, MPEG-2 one under dense damage.
+- The slowest job, instrumented, over the clean decode suite: H.264 about 5 ns a pixel (44 ms at
+  4096x2160), HEVC 2.3 (70 ms at 8192x4320), VP9 3 (87 ms at 8192x4320). MPEG-1/2/4, VC-1 and JPEG
+  not reached: the log's 32 slots filled first.
+- `0826`: a decoding job's watchdog at 50 ns a pixel, 100 ms to 2 s; 104 ms at 1080p.
+- 6.18.66: damaged HEVC, VP9 and MPEG-2, 786 s for what took about twice that, 182 timeouts at some
+  100 ms each. The clean decode suite twice, on a fresh boot and after 111 damaged-HEVC timeouts: no
+  timeout, the verdicts as without it.
+- Once, the clean suite run straight after the damaged HEVC, VP9 and MPEG-2 logged 5 timeouts; run
+  again, and its five broken cases alone, none. Not reproduced.
+- 7.3.8, damaged HEVC: 111 timeouts, 494 s without `0826`, 279 s with it.
+- IOMMU faults, damaged HEVC and VP9 at 1080p, 6.18.66: 21 page faults in 200 decodes without
+  `0826`, none in 600 with it; the stalled engine read unmapped memory while the 2 s ran.
+- 7.3.8 with `0826`, the clean decode suite: no timeout; broken only MPEG-1 and MJPEG at 4:0:0 and
+  4:1:1, as without it.
+- Broken on 6.18.66 without `0826` as with it: MPEG-1 at 720p and 1080p, MJPEG at 4:0:0 and 4:1:1, 5
+  to 6 dB; on the todo, with the IOMMU faults damaged HEVC and VP9 raise.
