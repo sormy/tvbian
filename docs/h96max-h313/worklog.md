@@ -1200,3 +1200,25 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   "Error submitting packet to decoder: Invalid argument" and no picture; `video.py`'s sunxi fallback
   takes that line as a refusal.
 - 6.18.66 and 7.3.8: 4:0:0 and 4:1:1 refused, 4:2:0, 4:2:2 and 4:4:4 at 1080p pass as before.
+
+## 2026-12-08 — a 4:1:1 JPEG on Cedrus (`0829`)
+
+- Allwinner's JPEG library in the stock dump, `libawmjpeg.so`, disassembled: its formats, the
+  trigger's top byte `format << 3 | 3`, force-4:2:0 for 4:2:2 and 4:4:4 alone.
+- 4:1:1 in its own mode, no force, into NV12: luma exact to row 540, then an IOMMU read fault past
+  the buffer and a timeout. The engine writes chroma as coded, a quarter wide and full height.
+- With room for it, in the secondary output's planar mode at a quarter of the luma stride: Y 79.2
+  dB, Cb 77.1, Cr 77.0 against software's `yuv411p`, no fault, the whole picture. Cr starts where
+  the chroma length set says, one plane on.
+- `0829` offers `YUV411P` to JPEG and MJPEG. 6.18.66 and 7.3.8: 4:1:1 into it as above; 4:1:1 into
+  NV12 and 4:2:0 into `YUV411P` refused at QBUF; NV12 75.7 dB chroma, as before.
+- FFmpeg chose the capture format while probing, before the coded format was set, so NV12 for
+  everything. `ffmpeg9/0074` chooses it once JPEG is set, trying the stream's own format, `yuvj411p`
+  as `yuv411p`; `0075` maps planar 4:1:1 in one plane. FFmpeg 9.0.2 built with both, the MJPEG suite
+  on 6.18.66: `mjpeg411` passes 79.0 dB, the rest as before, 4:0:0 refused.
+- `./build.sh package` for both series, each applying both patches. FFmpeg 7.1.6 on 7.3.8 with
+  `0829`, no option given: the MJPEG suite as with 9.0.2, `mjpeg411` 79.0 dB.
+- Tested on the way, and false: NV21, YU12 and YV12 for JPEG. The JPEG engines offer NV12 alone;
+  `S_FMT` answered NV12, which the test script did not check.
+- 4:0:0 in its mode, format 5: done after one MCU, nothing read or written. Left refused; the todo's
+  appendix holds the registers.

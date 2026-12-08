@@ -16,6 +16,8 @@ then missing features, the most used first; then performance short of stock or t
 
 - [ ] **VC-1 Main's B pictures on Cedrus** decode exact: SMPTE's SMM0005 gives them at 37 to 58 dB,
       I and P bit-exact, so `0815` refuses a Main sequence with B pictures. Its P pictures use 4MV.
+- [ ] **MJPEG at 4:0:0 on Cedrus**, refused at QBUF today: the engine has a 4:0:0 mode, which ends
+      after one MCU without reading the picture's data. See the appendix.
 - [ ] **Reboot into FEL from Linux, parked.** Stock writes "boot efex" to `misc` and its U-Boot
       jumps to the boot ROM's FEL; ours needs a flag Linux leaves and our U-Boot reads.
 - [ ] **HDMI YCbCr 4:2:0 on request**: the connector offers no colour-format property.
@@ -51,6 +53,22 @@ a patch: each gives the register sequences a port follows. Paths are on the 5.4 
 | SmartColor             | `drivers/video/fbdev/sunxi/disp2/disp/de/lowlevel_v2x/de_enhance.c`  |
 | SmartColor's stages    | `de_fce.c`, `de_ase.c`, `de_lti.c`, `de_bws.c`, `de_fcc.c`           |
 | AVS, AVS2, MVC         | none in the kernel: the BSP decodes in userspace, `libcedarc`        |
+
+## Appendix: Cedrus and a 4:0:0 JPEG
+
+- Allwinner's `libawmjpeg.so` (`/vendor/lib`, the H313's stock dump), `SetJpegFormat`: sampling
+  factors `0x110000`, one component, are format 5; `InitJpegHw` writes the trigger's top byte as
+  `format << 3 | 3`, so `0x2b`. 4:2:0 is 0, 4:1:1 1, 4:2:2 2, 4:4:4 3, 4:2:2 vertical 4; any other,
+  refused.
+- The vendor forces 4:2:0 for 4:2:2 and 4:4:4 alone, and writes the same registers for 4:0:0 as for
+  the rest: the size in 8x8 MCUs, both Huffman sets from the one component's tables, the control
+  `0x180` with the interrupts.
+- Cedrus with format 5, the H313 on 6.18.66, a 1920x1080 gray JPEG: status `0xc001`, done; the MCU
+  position `0x00000001`, the VLD offset still the scan's start, bit 2624; the picture untouched. The
+  same with the vendor's `MC_NO_WRITEBACK` and `ROTATE_SCALE_OUT_EN`.
+- Varied one at a time and together, on 6.18.66: the size in 16x16 MCUs, force-4:2:0 on, the VLD
+  length past the headers alone, the second Huffman set from tables 1 and 3, the vendor's control
+  bits. Every one ends the same: done, MCU 1, the VLD offset unmoved.
 
 ## Appendix: what another Allwinner SoC inherits
 
