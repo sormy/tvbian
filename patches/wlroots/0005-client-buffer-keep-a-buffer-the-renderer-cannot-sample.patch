@@ -10,11 +10,35 @@ scan the new one out.
 
 Keep the client buffer without a texture instead. The scene already
 handles one, as after its renderer is destroyed: a plane may still show
-it, and composition skips it.
+it, and composition skips it. A texture holds its source buffer until it
+is no longer shown; without one, hold it as long, or the client takes
+it back while a plane still scans it out, and writes the next picture
+into it.
 ---
+--- a/include/wlr/types/wlr_buffer.h
++++ b/include/wlr/types/wlr_buffer.h
+@@ -154,6 +154,8 @@
+ 	struct wl_listener renderer_destroy;
+ 
+ 	size_t n_ignore_locks;
++	// held without a texture, which otherwise holds it, until the buffer is no longer shown
++	bool source_locked;
+ };
+ 
+ /**
 --- a/types/buffer/client.c
 +++ b/types/buffer/client.c
-@@ -66,10 +66,10 @@
+@@ -27,6 +27,9 @@
+ 	wl_list_remove(&client_buffer->source_destroy.link);
+ 	wl_list_remove(&client_buffer->renderer_destroy.link);
+ 	wlr_texture_destroy(client_buffer->texture);
++	if (client_buffer->source_locked) {
++		wlr_buffer_unlock(client_buffer->source);
++	}
+ 	free(client_buffer);
+ }
+ 
+@@ -66,10 +69,10 @@
  
  struct wlr_client_buffer *wlr_client_buffer_create(struct wlr_buffer *buffer,
  		struct wlr_renderer *renderer) {
@@ -27,7 +51,7 @@ it, and composition skips it.
  	}
  
  	struct wlr_client_buffer *client_buffer = calloc(1, sizeof(*client_buffer));
-@@ -78,14 +78,14 @@
+@@ -78,14 +81,18 @@
  		return NULL;
  	}
  	wlr_buffer_init(&client_buffer->base, &client_buffer_impl,
@@ -35,6 +59,10 @@ it, and composition skips it.
 +		buffer->width, buffer->height);
  	client_buffer->source = buffer;
  	client_buffer->texture = texture;
++	client_buffer->source_locked = texture == NULL;
++	if (client_buffer->source_locked) {
++		wlr_buffer_lock(buffer);
++	}
  
  	wl_signal_add(&buffer->events.destroy, &client_buffer->source_destroy);
  	client_buffer->source_destroy.notify = client_buffer_handle_source_destroy;

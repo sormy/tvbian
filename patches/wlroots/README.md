@@ -17,9 +17,11 @@ change, so the budget costs little. `packages/desktop/wlroots` rebuilds Debian's
 | `0007` | a synchronized subsurface's damage scaled by its viewport                   | master, `fba00c4a`, backported |
 
 `0005` lets a video decoded to AFBC, which the Mali-450 cannot sample, reach the plane that reads
-it: without it wlroots drops the buffer at commit, and the surface keeps its previous one. `0006`
-lets Chromium's AFBC video, which it can only call NV12, reach mainline VOP2's Cluster0, which reads
-AFBC 4:2:0 only as `YUV420_8BIT`; an experiment while AFBC is tried end to end.
+it: without it wlroots drops the buffer at commit, and the surface keeps its previous one. A texture
+holds its buffer until it is no longer shown, so `0005` holds one it keeps without a texture as
+long: else the client has it back at commit and decodes into the picture on screen. `0006` lets
+Chromium's AFBC video, which it can only call NV12, reach mainline VOP2's Cluster0, which reads AFBC
+4:2:0 only as `YUV420_8BIT`; an experiment while AFBC is tried end to end.
 
 `0007` is Kenny Levinsen's, authorship and message kept. A synchronized subsurface's commit is
 cached with only what it changed, so its damage was converted without the viewport set earlier: a
