@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 7 Dec 2026 00:00:00 +0000
+Subject: [PATCH] render/gles2: scissor each draw to the region it covers
+
+Each draw is clipped by its geometry, one quad per rectangle of its
+region, with the scissor test off. A tiling GPU's driver sizes its
+render job by the scissor: without one, every tile of the target is
+loaded, shaded and written back. On a Mali-450 under lima, a 40x19
+damaged rectangle on a 2256x1504 output costs a 20 ms job.
+
+Scissoring each draw to its region's extents bounds the job by the
+damage.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ render/gles2/pass.c | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/render/gles2/pass.c b/render/gles2/pass.c
+index 9177b0a..0b46538 100644
+--- a/render/gles2/pass.c
++++ b/render/gles2/pass.c
+@@ -63,6 +63,11 @@ static void render(const struct wlr_box *box, const pixman_region32_t *clip, GLi
+ 		return;
+ 	}
+ 
++	/* A tiling GPU renders only the tiles in the scissor, without one all of them */
++	const pixman_box32_t *extents = pixman_region32_extents(&region);
++	glEnable(GL_SCISSOR_TEST);
++	glScissor(extents->x1, extents->y1, extents->x2 - extents->x1, extents->y2 - extents->y1);
++
+ 	glEnableVertexAttribArray(attrib);
+ 
+ 	for (int i = 0; i < rects_len;) {
+@@ -93,6 +98,7 @@ static void render(const struct wlr_box *box, const pixman_region32_t *clip, GLi
+ 	}
+ 
+ 	glDisableVertexAttribArray(attrib);
++	glDisable(GL_SCISSOR_TEST);
+ 
+ 	pixman_region32_fini(&region);
+ }
+-- 
+2.56.1
+
