@@ -1222,3 +1222,25 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   `S_FMT` answered NV12, which the test script did not check.
 - 4:0:0 in its mode, format 5: done after one MCU, nothing read or written. Left refused; the todo's
   appendix holds the registers.
+
+## 2026-12-08 — the November failures again: noirq hang, s2idle, Wi-Fi country
+
+- `tools/validate/sleep-stall`, 200 s in its noirq suspend, in an RTC-timed s2idle; the watchdog
+  armed at 80 s by systemd. 6.18.66, from a normal boot: the box rebooted by itself, the next boot 2
+  min 3 s after the stalled one began, no power cycle. 7.3.8 by kexec: back after 100 s, in the
+  default 6.18.66. On 6.18.63 the same stall had left the box dead until power-cycled.
+- s2idle with an RTC wake, the same boot after: 6.18.66 100 s; 7.3.8 20 s and 100 s; Wi-Fi
+  associated on waking each time. The 100 s reset on 6.18 was the AIC8800's resume, fixed by
+  `aic8800/100` on 2026-12-05.
+- The regulatory domain, 6.18.66 and 7.3.8: `custregd` `N`, `iw reg set DE` moves the global domain
+  and `phy#0` to DE, `US` back, Wi-Fi associated throughout; `aic8800/96`.
+
+## 2026-12-08 — the 7.3 column: the eMMC under `fio`, the GPU's score
+
+- The box runs from its eMMC, `/dev/mmcblk2p1`, HS200 at 100 MHz; the SD slot is empty.
+- The bring-up's `fio`, the device read-only, a 1 GB file for writes: 6.18.66 88.8 MB/s and 4243
+  IOPS read, 36.4 MB/s and 3444 IOPS write; 7.3.8 89.0 MB/s, 4188 IOPS, 42.7 MB/s, 3623 IOPS. No MMC
+  CRC or timeout.
+- `glmark2-es2-drm`, full suite, on the forced 2256×1504 EDID, 7.3.8, Mesa `25.0.7-2+deb13u1+tvb3`:
+  122, as 6.18 scored. The connector's sysfs `status` still read `disconnected` 2 s after `force`;
+  the surface was the EDID's 2256×1504.

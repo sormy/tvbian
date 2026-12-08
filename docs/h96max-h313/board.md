@@ -69,10 +69,10 @@ In the bring-up checklist's order, each kernel's mark side by side; numbers read
 | Ethernet rate             | ✅  | ✅  | 93.9 / 93.3 idle, 93.8 / 89.4 loaded               |
 | Wi-Fi bands               | ✅  | ✅  | scan: 9 on 2.4 GHz, 20 on 5 GHz                    |
 | Wi-Fi rate                | ✅  | ✅  | Wi-Fi 6 5 GHz: 113 / 93 idle and loaded            |
-| Wi-Fi country             | ❌  | ❌  | self-managed at `00`, `iw reg set` ignored         |
+| Wi-Fi country             | ✅  | ✅  | `iw reg set DE`: the phy follows, link kept        |
 | Bluetooth                 | ✅  | ✅  | `hci0` LE only, errors 0; scan finds 117           |
 | addresses                 | ✅  | ✅  | sticker on the PCB; BT Wi-Fi + 1                   |
-| eMMC read                 | ✅  | ❓  | HS200: 88.9 MB/s, 3815 IOPS, read-only             |
+| eMMC read                 | ✅  | ✅  | HS200: 89 MB/s, 4.2k IOPS; write 36 / 43 MB/s      |
 | MMC bus modes             | 🟠  | 🟠  | eMMC HS200 100 MHz; SDIO SDR104; SD high-speed     |
 | SD card                   | ✅  | ❓  | 20.9 / 22.3 MB/s, 1536 IOPS; no UHS                |
 | USB 1.1                   | ✅  | ✅  | 12M receiver enumerates                            |
@@ -80,8 +80,8 @@ In the bring-up checklist's order, each kernel's mark side by side; numbers read
 | OTG port host             | ❓  | ❓  | 👤 a stick in the port nearest the SD slot         |
 | input names               | ✅  | ✅  | `recovery-button`, `cec-remote`, `ir-remote`       |
 | IR keymap                 | ✅  | ✅  | `rc-h96max-h313`, 22 keys, NEC                     |
-| s2idle 20 s               | ✅  | ❓  | RTC wake, same boot                                |
-| s2idle 100 s              | ❌  | ❓  | resets with no record                              |
+| s2idle 20 s               | ✅  | ✅  | RTC wake, same boot                                |
+| s2idle 100 s              | ✅  | ✅  | RTC wake, same boot, Wi-Fi associated              |
 | s2idle after Wi-Fi reload | ✅  | ✅  | 3 of 3 after a full reload, Wi-Fi back each time   |
 | deep suspend              | ❌  | ❌  | H616: no SCPI; s2idle only                         |
 | RTC                       | ✅  | ✅  | `sun6i-rtc` keeps time                             |
@@ -96,7 +96,7 @@ In the bring-up checklist's order, each kernel's mark side by side; numbers read
 | AV picture                | 🟡  | ✅  | PAL bars; 6.18 registers match                     |
 | AV sound                  | ✅  | ✅  | line out, heard; board swaps L/R                   |
 | GPU correctness           | ✅  | ✅  | dEQP 1/20: 4980 pass, 0 unexpected                 |
-| GPU speed                 | ✅  | ❓  | glmark2 on screen, 2256×1504: 122                  |
+| GPU speed                 | ✅  | ✅  | glmark2 on screen, 2256×1504: 122 / 122            |
 | video decode              | ✅  | ✅  | Tanix's Cedrus profile, nothing worse              |
 | AFBC decode               | ✅  | ✅  | HEVC, VP9 8- and 10-bit                            |
 | deinterlace               | ✅  | ✅  | a frame per field, 27 dB to bwdif                  |
