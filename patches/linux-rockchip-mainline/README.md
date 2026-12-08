@@ -92,6 +92,7 @@ Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on th
 | `drm-rockchip-vop2-rk3528-gamma-lut.patch`                 | VP0's gamma LUT                                                                                                 |
 | `drm-rockchip-vop2-lut-port-sel-fields.patch`              | gamma port select keeps the line-buffer split                                                                   |
 | `drm-rockchip-vop2-rk3528-cluster-rotate.patch`            | Cluster0 rotates AFBC by 90 and 270                                                                             |
+| `drm-rockchip-vop2-rk3528-cluster-prescale.patch`          | Cluster0 pre-scales a wide source, as its scaler needs                                                          |
 | `media-rkvenc-rk3528-source-formats.patch`                 | rkvenc: YUV and RGB sources on the RK3528; grey refused                                                         |
 | `media-rkvenc-rk3528-more-sources.patch`                   | rkvenc: 4:4:4 sources; its 16-bit RGB hangs, refused                                                            |
 | `media-rkvenc-rk3528-grey.patch`                           | rkvenc: grey, H.264 4:0:0, HEVC and JPEG 4:2:0 from mid-grey chroma                                             |
@@ -273,7 +274,7 @@ HDMI and PHY), or W132D's to post; until then everything on it waits:
 - `drm-rockchip-vop2-rk3528-aclk-gating`, `-gamma-lut` (with its binding and node),
   `drm-rockchip-vop2-lut-port-sel-fields`, `-cluster-rotate`, `-esmart-regions`, `-sdr2hdr-colorop`,
   `-sdr2hlg` with `drm-colorop-hlg-inv-eotf` (DRM takes a curve with its user), `-pq2sdr`,
-  `-vp1-p2i-resync`
+  `-vp1-p2i-resync`, `-cluster-prescale`
 - `drm-rk3528-hdmi-dblclk`, `drm-rockchip-dw-hdmi-rk3528-deep-colour`, `-frame-packing`,
   `phy-rockchip-inno-hdmi-rk3528-scaled-pre-pll`
 

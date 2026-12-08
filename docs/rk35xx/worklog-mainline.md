@@ -2866,3 +2866,22 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
   software; no watchdog. The before ran on 7.3.7, the after on 7.3.8: stable's step leaves `rkvdec`,
   V4L2's core and videobuf2 unchanged. The VA suite on 7.3.8: `vp9-p2`'s damage case 2.1 s against
   1.0 s clean; only `h264-mbaff` fails, as on 7.3.7.
+
+## 2026-12-07 — Cluster0 showed nothing between 2.67 and 6 times down
+
+- The M2 Plus, 7.3.8: Chromium's video on a watch page, 4K AFBC on Cluster0 at 1490x839 (2.58× down)
+  under a transparent page, showed black. `display.py --only afbc_video` on a 1080p mode, two thirds
+  of the width added to its sizes: 2× and 8× hold; 1440x810, 1280x720, 960x540 and 640x360 fail,
+  VOP2's interrupt at 26,000 to 65,000 a second.
+- Rockchip's `develop-6.1` `vop2_setup_scale` pre-scales on the RK3528, which scales two pixels a
+  cycle: the width averaged down by 2 or 4 when the source is that much wider (`xavg_en`,
+  `xgt_mode`), lines from 1.54× and 2.86× down when it is still wider than 1920, averaged for AFBC
+  (`vsd_avg2`, `vsd_avg4`). Mainline skips lines from 2× and 4×, the width never.
+- `drm-rockchip-vop2-rk3528-cluster-prescale.patch` does the same. Its `rockchipdrm.ko` loaded in
+  place of the installed one (`rmmod`, `insmod`): every size holds, alone and under the primary
+  plane, the busiest interrupt the timer's at about 340 a second, a green bar on screen at each
+  size. The test's picture is all zero, green however it decodes: that the scaled picture is right
+  is not shown.
+- Filling it with 0x80, for a grey any byte order keeps, showed garbage, and writeback read black at
+  every size, 2× included: the picture's uncompressed superblocks are not what the decoder reads,
+  and writeback does not see Cluster0's AFBC. Taken back out.

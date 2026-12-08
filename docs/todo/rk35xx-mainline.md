@@ -7,6 +7,9 @@ then missing features, the most used first; then performance short of stock or t
 
 ## Bugs
 
+- [ ] **`display.py`'s AFBC video checks the picture it scales**, a decoder's own AFBC frame of a
+      known colour read back by writeback at each size: today it counts underruns and interrupts, on
+      an all-zero picture writeback reads as black.
 - [ ] DDR rate changes that never hang the SoC, and a cooling device on them. BL31 v1.21, rkbin's
       newest, hangs within a few changes on both kernels, so the driver offers the loader's rate
       alone.

@@ -19,6 +19,9 @@ Checks, each skipped where the box lacks what it needs:
     plane over another, by writeback;
   - rotation: each transform a plane offers puts a quadrant pattern's colours where it should,
     by writeback, or is refused;
+  - afbc-video: a decoder's 4K AFBC picture on each plane taking it, full screen and in smaller
+    windows down to a quarter of the screen's width: refused, or held with no underrun and no
+    interrupt storm;
   - lut: a plane's SUNXI_CDC_LUT3D refuses malformed blobs, and tables (identity, a channel mix,
     an inversion switched while active, held across flips, then the tone mappings HDR10 to SDR,
     HLG to SDR, SDR to PQ and HLG to PQ on 64 YUV patches) come back by writeback within two 8-bit
@@ -370,6 +373,18 @@ AFBC_16X16 = 0x08 << 56 | 1
 AFBC_SIDE, AFBC_BLOCK, AFBC_HEADER_BYTES, AFBC_UNCOMPRESSED = 256, 16, 16, 1
 # lines of it shown, as a player crops 1080 from 1088: not a whole number of superblocks
 AFBC_CROPPED_LINES = 240
+# a decoder's 4K picture in AFBC, as rkvdec writes it: 16x16 superblocks, sparse, YUV 4:2:0 in 12
+# bits a pixel
+YUV420_8BIT = 0x38305559
+AFBC_SPARSE = 1 << 6
+AFBC_VIDEO_SIZE = (3840, 2160)
+AFBC_YUV420_BPP = 12
+# the picture's width as a share of the screen's: full screen, then the windows a player asks
+# 2.5× and 2.86× down on a 1080p mode: either side of where Rockchip's RK3528 starts to drop lines
+VIDEO_SHARES = (1.0, 0.8, 0.75, 0.7, 2 / 3, 0.5, 1 / 3, 0.25)
+VIDEO_HOLD_SECONDS = 3
+# an interrupt line this busy is a storm: no display block needs one this often
+IRQ_STORM_PER_SECOND = 10000
 FB_MODIFIERS = 1 << 1
 PACING_SECONDS = 60
 # a session's units, in the order they let the display go: the display manager, then the seat
@@ -1314,6 +1329,46 @@ class AfbcQuadrants(Buffer):
         self.fb = drm.call("addfb2", cmd).fb_id
 
 
+class AfbcPicture:
+    """A 4K AFBC YUV420_8BIT picture of uncompressed superblocks, laid out as the kernel sizes one:
+    what it shows does not matter, only what the plane fetches."""
+
+    def __init__(self, drm, modifier):
+        self.drm, self.handle, self.fb = drm, 0, 0
+        self.width, self.height = AFBC_VIDEO_SIZE
+        self.format, self.pitch = YUV420_8BIT, self.width * AFBC_YUV420_BPP // 8
+        superblocks = self.width * self.height // (AFBC_BLOCK * AFBC_BLOCK)
+        header = superblocks * AFBC_HEADER_BYTES
+        body = AFBC_BLOCK * AFBC_BLOCK * AFBC_YUV420_BPP // 8
+        size = header + superblocks * body
+        d = drm.call("dumb", CreateDumb(height=-(-size // self.width), width=self.width, bpp=8))
+        self.handle = d.handle
+        offset = drm.call("map", MapDumb(handle=d.handle)).offset
+        self.map = mmap.mmap(
+            drm.fd, d.size, mmap.MAP_SHARED, mmap.PROT_READ | mmap.PROT_WRITE, offset=offset
+        )
+        sizes = sum(AFBC_UNCOMPRESSED << (6 * i) for i in range(16)).to_bytes(12, "little")
+        self.map[:header] = b"".join(
+            struct.pack("<I", header + n * body) + sizes for n in range(superblocks)
+        )
+        cmd = FbCmd2(
+            width=self.width, height=self.height, pixel_format=YUV420_8BIT, flags=FB_MODIFIERS
+        )
+        cmd.handles[0], cmd.pitches[0], cmd.modifier[0] = d.handle, self.pitch, modifier
+        self.fb = drm.call("addfb2", cmd).fb_id
+
+
+def busiest_irq_lines():
+    """Each interrupt line's count over every CPU, by its name."""
+    counts = {}
+    with open("/proc/interrupts") as f:
+        for line in f.readlines()[1:]:
+            fields = line.split()
+            numbers = list(itertools.takewhile(str.isdigit, fields[1:]))
+            counts[" ".join(fields[len(numbers) + 1 :])] = sum(map(int, numbers))
+    return counts
+
+
 class Box:
     def __init__(self):
         self.drm = Drm(display_card())
@@ -1640,6 +1695,62 @@ class Box:
         blob = self.drm.getblob(props["IN_FORMATS"][1])
         count, offset = struct.unpack_from("<2I", blob, 16)
         return [struct.unpack_from("<Q", blob, offset + 16 + 24 * i)[0] for i in range(count)]
+
+    def afbc_video(self):
+        """A decoder's 4K AFBC picture on each plane taking it, full screen and in each window a
+        player asks, alone and under a transparent primary plane as a compositor's underlay:
+        refused, or held with no underrun and no interrupt storm."""
+        width, height = self.mode.hdisplay, self.mode.vdisplay
+        primary = next(
+            (
+                p
+                for p in self.planes
+                if self.plane_info(p)["type"] == "primary"
+                and ARGB8888 in self.plane_info(p)["formats"]
+            ),
+            None,
+        )
+        for plane in self.planes:
+            modifiers = self.modifiers(self.drm.props(plane, OBJ_PLANE))
+            if YUV420_8BIT not in self.plane_info(plane)["formats"] or AFBC_16X16 not in modifiers:
+                continue
+            sparse = AFBC_16X16 | AFBC_SPARSE
+            picture = AfbcPicture(self.drm, sparse if sparse in modifiers else AFBC_16X16)
+            interface = Buffer(self.drm, width, height, ARGB8888)
+            interface.fill_rgb((0, 0, 0), alpha=0)
+            for share in VIDEO_SHARES:
+                w = round(width * share) & ~1
+                h = min(height, w * picture.height // picture.width) & ~1
+                rect = ((width - w) // 2, (height - h) // 2, w, h)
+                label = f"afbc-video: plane {plane} {picture.width}x{picture.height} at {w}x{h}"
+                self.held(label, [(plane, picture, rect, {})])
+                if primary is not None and primary != plane:
+                    under = [
+                        (plane, picture, rect, {"zpos": 0}),
+                        (primary, interface, (0, 0, width, height), {"zpos": 1}),
+                    ]
+                    self.held(f"{label} under plane {primary}", under)
+
+    def held(self, label, layers):
+        """The layers shown for a while: refused, or held with no underrun and no storm."""
+        underruns, irqs, start = underrun_count(), busiest_irq_lines(), time.monotonic()
+        error = self.compose(layers)
+        if error in REFUSED:
+            print(f"{label} refused")
+            return
+        time.sleep(VIDEO_HOLD_SECONDS)
+        seconds = time.monotonic() - start
+        line, rate = max(
+            ((n, (c - irqs.get(n, 0)) / seconds) for n, c in busiest_irq_lines().items()),
+            key=lambda item: item[1],
+        )
+        now = underrun_count()
+        missed = None if underruns is None or now is None else now - underruns
+        self.check(
+            label,
+            not error and not missed and rate < IRQ_STORM_PER_SECOND,
+            f"(errno {error}, {missed} underruns, busiest interrupt {line} {rate:.0f}/s)",
+        )
 
     def regions(self):
         """Each window with region planes by writeback: the window and its regions in turn, each a
@@ -3410,7 +3521,7 @@ def against(box, edid, check):
         return True
 
 
-def run(synthetic_sink):
+def run(synthetic_sink, only=()):
     box = Box()
     box.synthetic_sink = synthetic_sink
     if box.crtc is None:
@@ -3420,11 +3531,17 @@ def run(synthetic_sink):
         f"CRTC {box.crtc} {box.mode.hdisplay}x{box.mode.vdisplay}, LUT planes {box.lut_planes}, writeback {box.writeback}"
     )
     box.planes_record()
+    if only:
+        for check in only:
+            getattr(box, check)()
+        os.close(box.drm.fd)
+        return box
     box.gamma()  # first: a gamma table set must leave every plane check after it passing
     box.compose_check()
     box.planes_all()
     box.writeback_formats()
     box.rotation()
+    box.afbc_video()
     box.regions()
     box.lut()
     box.sdr2hdr()
@@ -3450,8 +3567,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="the display, unattended")
     parser.add_argument("--sinks", default=",".join(SINKS), help=f"of {', '.join(SINKS)}")
     parser.add_argument("--no-ladder", action="store_true", help="skip the rating's mode ladder")
+    parser.add_argument(
+        "--only", default="", help="Box checks alone, comma-separated, as afbc_video"
+    )
     with display_free():
         if sys.argv[1:] == ["composite"]:
             sys.exit(composite_only())
         args = parser.parse_args()
+        if args.only:
+            with hdr_sink() as synthetic:
+                box = run(synthetic, args.only.split(","))
+            sys.exit(1 if box is None or box.failures else 0)
         sys.exit(main(args.sinks.split(","), not args.no_ladder))

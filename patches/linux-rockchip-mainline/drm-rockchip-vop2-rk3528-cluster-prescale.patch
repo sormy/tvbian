@@ -1,0 +1,139 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] drm/rockchip: vop2: Pre-scale on the RK3528's Cluster as its scaler needs
+
+The RK3528's Cluster scales two pixels a cycle. Asked to take a 4K
+picture down 2.67 to 6 times, it starves the video port: an AFBC
+picture held at 1440x810 to 640x360 on a 1080p mode raises 64,000
+interrupts a second and shows nothing, while 2 and 8 times hold.
+
+Pre-scale as the vendor's kernel does on this SoC: average a source
+more than twice the window's width down by 2 or 4 first, and drop
+lines from 1.54 and 2.86 times down when the source is still wider
+than 1920. An AFBC picture's lines are averaged, as its decoder
+cannot skip them.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --color -ru '--color=never' a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c	2026-12-07 20:29:43.820039000 -0500
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c	2026-12-07 20:29:43.828698000 -0500
+@@ -577,10 +577,52 @@
+ 	return fac;
+ }
+ 
++/*
++ * The RK3528's Cluster scales two pixels a cycle: a source more than twice
++ * its window's width is averaged down to it first, and one wider than 1920
++ * drops lines from a smaller ratio, or the window starves the video port.
++ * Averages its lines for AFBC, where it cannot skip them.
++ */
++static bool vop2_rk3528_cluster_prescale(struct vop2 *vop2, const struct vop2_win *win,
++					 u32 *src_w, u32 *src_h, u32 dst_w, u32 dst_h,
++					 bool afbc)
++{
++	u8 xavg2 = 0, xavg4 = 0, y2 = 0, y4 = 0;
++
++	if (vop2->version != VOP_VERSION_RK3528 || !vop2_cluster_window(win))
++		return false;
++
++	if (*src_w >= 4 * dst_w) {
++		xavg4 = 1;
++		*src_w >>= 2;
++	} else if (*src_w >= 2 * dst_w) {
++		xavg2 = 1;
++		*src_w >>= 1;
++	}
++
++	if (*src_w > 1920 ? 35 * *src_h >= 100 * dst_h : *src_h >= 4 * dst_h) {
++		y4 = 1;
++		*src_h >>= 2;
++	} else if (*src_w > 1920 ? 65 * *src_h >= 100 * dst_h : *src_h >= 2 * dst_h) {
++		y2 = 1;
++		*src_h >>= 1;
++	}
++
++	vop2_win_write(win, VOP2_WIN_XAVG_EN, xavg2 || xavg4);
++	vop2_win_write(win, VOP2_WIN_XGT_MODE, xavg4);
++	vop2_win_write(win, VOP2_WIN_VSD_YRGB_GT4, afbc ? 0 : y4);
++	vop2_win_write(win, VOP2_WIN_VSD_YRGB_GT2, afbc ? 0 : y2);
++	vop2_win_write(win, VOP2_WIN_VSD_AVG4, afbc ? y4 : 0);
++	vop2_win_write(win, VOP2_WIN_VSD_AVG2, afbc ? y2 : 0);
++
++	return true;
++}
++
+ static void vop2_setup_scale(struct vop2 *vop2, const struct vop2_win *win,
+ 			     u32 src_w, u32 src_h, u32 dst_w,
+-			     u32 dst_h, u32 pixel_format)
++			     u32 dst_h, u32 pixel_format, bool afbc)
+ {
++	bool prescaled;
+ 	const struct drm_format_info *info;
+ 	u16 hor_scl_mode, ver_scl_mode;
+ 	u16 hscl_filter_mode, vscl_filter_mode;
+@@ -592,10 +634,12 @@
+ 
+ 	info = drm_format_info(pixel_format);
+ 
+-	if (src_h >= (4 * dst_h)) {
++	prescaled = vop2_rk3528_cluster_prescale(vop2, win, &src_w, &src_h,
++						 dst_w, dst_h, afbc);
++	if (!prescaled && src_h >= (4 * dst_h)) {
+ 		gt4 = 1;
+ 		src_h >>= 2;
+-	} else if (src_h >= (2 * dst_h)) {
++	} else if (!prescaled && src_h >= (2 * dst_h)) {
+ 		gt2 = 1;
+ 		src_h >>= 1;
+ 	}
+@@ -630,8 +674,10 @@
+ 	val = vop2_scale_factor(src_h, dst_h);
+ 	vop2_win_write(win, VOP2_WIN_SCALE_YRGB_Y, val);
+ 
+-	vop2_win_write(win, VOP2_WIN_VSD_YRGB_GT4, gt4);
+-	vop2_win_write(win, VOP2_WIN_VSD_YRGB_GT2, gt2);
++	if (!prescaled) {
++		vop2_win_write(win, VOP2_WIN_VSD_YRGB_GT4, gt4);
++		vop2_win_write(win, VOP2_WIN_VSD_YRGB_GT2, gt2);
++	}
+ 
+ 	vop2_win_write(win, VOP2_WIN_YRGB_HOR_SCL_MODE, hor_scl_mode);
+ 	vop2_win_write(win, VOP2_WIN_YRGB_VER_SCL_MODE, ver_scl_mode);
+@@ -1665,7 +1711,8 @@
+ 		vop2_win_write(win, VOP2_WIN_UV_MST, uv_mst);
+ 	}
+ 
+-	vop2_setup_scale(vop2, win, src_w, src_h, dsp_w, dsp_h, fb->format->format);
++	vop2_setup_scale(vop2, win, src_w, src_h, dsp_w, dsp_h, fb->format->format,
++			 afbc_en);
+ 	if (!vop2_cluster_window(win))
+ 		vop2_plane_setup_color_key(plane, 0);
+ 	vop2_win_write(win, VOP2_WIN_ACT_INFO, act_info);
+diff --color -ru '--color=never' a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.h b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.h
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.h	2026-12-07 20:29:43.820178000 -0500
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.h	2026-12-07 20:29:43.828843000 -0500
+@@ -135,6 +135,10 @@
+ 	VOP2_WIN_VSD_CBCR_GT4,
+ 	VOP2_WIN_VSD_YRGB_GT2,
+ 	VOP2_WIN_VSD_YRGB_GT4,
++	VOP2_WIN_VSD_AVG2,
++	VOP2_WIN_VSD_AVG4,
++	VOP2_WIN_XAVG_EN,
++	VOP2_WIN_XGT_MODE,
+ 	VOP2_WIN_BIC_COE_SEL,
+ 
+ 	/* cluster regs */
+diff --color -ru '--color=never' a/drivers/gpu/drm/rockchip/rockchip_vop2_reg.c b/drivers/gpu/drm/rockchip/rockchip_vop2_reg.c
+--- a/drivers/gpu/drm/rockchip/rockchip_vop2_reg.c	2026-12-07 20:29:43.820313000 -0500
++++ b/drivers/gpu/drm/rockchip/rockchip_vop2_reg.c	2026-12-07 20:29:43.828979000 -0500
+@@ -450,6 +450,10 @@
+ 	[VOP2_WIN_YRGB_HOR_SCL_MODE] = REG_FIELD(RK3568_CLUSTER_WIN_CTRL1, 22, 23),
+ 	[VOP2_WIN_VSD_YRGB_GT2] = REG_FIELD(RK3568_CLUSTER_WIN_CTRL1, 28, 28),
+ 	[VOP2_WIN_VSD_YRGB_GT4] = REG_FIELD(RK3568_CLUSTER_WIN_CTRL1, 29, 29),
++	[VOP2_WIN_VSD_AVG2] = REG_FIELD(RK3568_CLUSTER_WIN_CTRL1, 18, 18),
++	[VOP2_WIN_VSD_AVG4] = REG_FIELD(RK3568_CLUSTER_WIN_CTRL1, 19, 19),
++	[VOP2_WIN_XAVG_EN] = REG_FIELD(RK3568_CLUSTER_WIN_CTRL1, 27, 27),
++	[VOP2_WIN_XGT_MODE] = REG_FIELD(RK3568_CLUSTER_WIN_CTRL1, 25, 26),
+ 
+ 	/* cluster regs */
+ 	[VOP2_WIN_AFBC_ENABLE] = REG_FIELD(RK3568_CLUSTER_CTRL, 1, 1),
