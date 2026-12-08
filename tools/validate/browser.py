@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Each installed browser playing synthetic clips on a box, as a file and through Media Source
-Extensions as video sites stream: the frames it presents, by requestVideoFrameCallback, whether the
+Extensions as video sites stream, at the window's size, in a site's small player, under a player's
+control bar, and in HTML full screen with that bar, entered by a key `wtype` presses: the frames it
+presents, by requestVideoFrameCallback, whether the
 video engine decoded them, and the decoder WebKit made. Then a call between two peers in one page:
 its codec, the frames encoded and received, and whether the box's encoder encoded them.
 
 On the host:
   browser.py run --box root@<box> [--only REGEX] [--browsers falkon-wpe,chromium,...]
                 [--falkon-root DIR] [--user NAME] [--demote FEATURE:NONE,...]
-The clips are made once by the host's FFmpeg into build/validate/browser/clips; this script and the
-clips go to a private directory under the box's /var/tmp, which goes on exit. Falkon plays by
+The clips are made once by the host's FFmpeg into build/validate/browser/clips, and kept on the box
+in /var/tmp/tvb-browser-clips, each sent only where the box lacks it; this script goes to a private
+directory under the box's /var/tmp, which goes on exit. Falkon plays by
 default; Chromium and Firefox, references, when --browsers names them, and only on a GPU with
 GLES 3, or with chromium-gles2 installed, Chromium on GLES 2; WPE's MiniBrowser only when named, to
 debug WebKit without qtwpewebkit. Each browser runs as the user logged into the box unless --user
@@ -42,6 +45,8 @@ from urllib.parse import parse_qs, urlencode, urlparse
 
 REPO = Path(__file__).resolve().parents[2]
 CLIPS = REPO / "build/validate/browser/clips"
+# the clips kept on the box between runs: a run sends only those it lacks at their size
+BOX_CLIPS = "/var/tmp/tvb-browser-clips"
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
 REPORT_PREFIX = "browser."
 CLIP_SECONDS = 20
@@ -84,9 +89,15 @@ LOAD_TIMEOUT_S = 90
 RESULT_MARGIN_S = 30
 STOP_TIMEOUT_S = 5
 PASS_SHARE = 0.95
-# the video's widths: the window's, and a site's small player
+# the video's layouts: the window's size, a site's small player, a player's control bar over the
+# video, and that player in HTML full screen
 FULL_WIDTH = "full"
-WIDTHS = (FULL_WIDTH, "160px")
+OVERLAY = "overlay"
+FULL_SCREEN = "fullscreen"
+IN_PAGE = "page"
+LAYOUTS = (FULL_WIDTH, "160px", OVERLAY, FULL_SCREEN, IN_PAGE)
+# the key the page enters full screen on: a browser grants full screen to a user's input alone
+FULL_SCREEN_KEY = "f"
 ENGINE_IRQS = r"cedrus|vdpu|rkvdec|vdec|esparser|video-codec"
 VA_PROFILE = Path("/etc/profile.d/tvb-va-driver.sh")
 # WebKit's own browser on WPE: the same engine and media pipeline as Falkon's, drawn without Qt
@@ -116,13 +127,72 @@ FIREFOX_PREFS = {
     "browser.aboutwelcome.enabled": "false",
 }
 # the page: plays ?src muted and looped, and after a warm-up reports the frames presented in a window
-PAGE = """<!doctype html><meta charset=utf-8><title>browser check</title>
+PAGE = (
+    """<!doctype html><meta charset=utf-8><title>browser check</title>
 <body style="margin:0;background:#000">
-<video id=v muted autoplay playsinline loop style="width:100vw;height:100vh"></video>
+<!-- a block: inline, its line overflows into a scrollbar clipping the video off a plane -->
+<video id=v muted autoplay playsinline loop style="display:block;width:100vw;height:100vh"></video>
 <script>
 const params = new URLSearchParams(location.search);
 const video = document.getElementById("v");
 if (params.get("width")) Object.assign(video.style, {width: params.get("width"), height: "auto"});
+// a player: the video in a box, a control bar over it, its time changing as a player's does
+const player = document.createElement("div");
+if (params.get("layout")) {
+  player.style.cssText = "position:relative;width:100vw;height:100vh";
+  video.replaceWith(player);
+  player.append(video);
+  video.style.cssText = "display:block;width:100%;height:100%";
+  const bar = document.createElement("div");
+  bar.style.cssText = "position:absolute;left:0;right:0;bottom:0;height:48px;padding:14px;" +
+    "background:rgba(0,0,0,.6);color:#fff;font:16px sans-serif";
+  player.append(bar);
+  setInterval(() => { bar.textContent = `${video.currentTime.toFixed(1)} s`; }, 250);
+}
+// a site's watch page: the player two thirds wide, a heading above, a column beside, text below
+if (params.get("layout") === "IN_PAGE") {
+  document.body.style.cssText = "margin:0;background:#fff;color:#111;font:16px sans-serif;" +
+    "overflow:hidden";
+  player.style.cssText = "position:relative;float:left;width:66vw;height:calc(66vw * 9 / 16);" +
+    "margin:0 24px 16px 24px";
+  const text = (tag, line, times) => {
+    const node = document.createElement(tag);
+    node.textContent = Array(times).fill(line).join(" ");
+    return node;
+  };
+  const words = "A paragraph of the page around the video, as a site lays one out.";
+  document.body.prepend(text("h1", "A video on a watch page", 1));
+  const column = text("div", words, 12);
+  column.style.cssText = "overflow:hidden;padding-right:24px";
+  player.after(column, text("p", words, 20));
+}
+// which play this is, for a person watching: the screen's top right in every layout, in the
+// player where there is one, which full screen shows alone
+if (params.get("label")) {
+  // heard as well as seen: the browsers run with autoplay allowed
+  video.muted = false;
+  const label = document.createElement("div");
+  label.style.cssText = "position:fixed;right:8px;top:8px;padding:4px 8px;z-index:1;" +
+    "background:rgba(0,0,0,.6);color:#fff;font:16px monospace";
+  label.textContent = params.get("label");
+  (params.get("layout") ? player : document.body).append(label);
+  // the last second's pictures, as the player counts them: decoded, and dropped of those
+  let last = video.getVideoPlaybackQuality();
+  setInterval(() => {
+    const now = video.getVideoPlaybackQuality();
+    const decoded = now.totalVideoFrames - last.totalVideoFrames;
+    const dropped = now.droppedVideoFrames - last.droppedVideoFrames;
+    label.textContent = `${params.get("label")}  ${decoded} decoded, ${dropped} dropped /s`;
+    last = now;
+  }, 1000);
+}
+if (params.get("layout") === "FULL_SCREEN") {
+  addEventListener("keydown", () => document.fullscreenElement || player.requestFullscreen());
+  const askKey = () => document.fullscreenElement ||
+    fetch("/key?" + new URLSearchParams({tag: params.get("tag")}));
+  askKey();
+  setInterval(askKey, 2000);
+}
 const report = fields => fetch("/report?" + new URLSearchParams({tag: params.get("tag"), ...fields}));
 video.onerror = () => report({error: `code ${video.error.code} ${video.error.message}`});
 // as a player streams: a piece at a time, a few seconds ahead of the playhead, and what has played
@@ -205,10 +275,15 @@ setTimeout(() => {
   report({fps: frames / seconds, media: played / seconds, size: `${video.videoWidth}x${video.videoHeight}`,
     decoded: (last.totalVideoFrames - firstQuality.totalVideoFrames) / seconds,
     dropped: (last.droppedVideoFrames - firstQuality.droppedVideoFrames) / seconds,
-    clock: (video.currentTime - firstClock) / seconds, waits, waited: (waited + (waitingSince === null ? 0 : performance.now() - waitingSince)) / 1000});
+    clock: (video.currentTime - firstClock) / seconds, waits,
+    fullscreen: !!document.fullscreenElement, waited: (waited + (waitingSince === null ? 0 : performance.now() - waitingSince)) / 1000});
 }, (WARMUP + WINDOW) * 1000);
 </script>
-""".replace("WARMUP", str(WARMUP_S)).replace("WINDOW", str(WINDOW_S))
+""".replace("WARMUP", str(WARMUP_S))
+    .replace("WINDOW", str(WINDOW_S))
+    .replace("FULL_SCREEN", FULL_SCREEN)
+    .replace("IN_PAGE", IN_PAGE)
+)
 
 # a call: a moving canvas streamed between two peers in the page, H.264 preferred, as a call's
 # camera is; after a warm-up, the frames encoded and received in a window, the codec and the encoder
@@ -216,7 +291,8 @@ CALL_SIZE = (1280, 720)
 CALL_RATE = 30
 CALL_PAGE = """<!doctype html><meta charset=utf-8><title>call check</title>
 <body style="margin:0;background:#000">
-<video id=v muted autoplay playsinline style="width:100vw;height:100vh"></video>
+<!-- a block: inline, its line overflows into a scrollbar clipping the video off a plane -->
+<video id=v muted autoplay playsinline style="display:block;width:100vw;height:100vh"></video>
 <script>
 const params = new URLSearchParams(location.search);
 const video = document.getElementById("v");
@@ -358,14 +434,23 @@ class Server(ThreadingHTTPServer):
     the run ranks down."""
 
     def __init__(
-        self, root: Path, demote: str = "", gst_debug: str = "", extra_env: str = ""
+        self,
+        root: Path,
+        demote: str = "",
+        gst_debug: str = "",
+        extra_env: str = "",
+        label: bool = False,
     ) -> None:
         self.root = root
         self.demote = demote
         self.gst_debug = gst_debug
         # KEY=VALUE,... given to every browser, to try a setting
         self.extra_env = dict(e.split("=", 1) for e in extra_env.split(",") if "=" in e)
+        self.label = label
+        # the plays so far, each one's number on its label for a person to name it by
+        self.plays = 0
         self.reports: dict[str, dict[str, str]] = {}
+        self.keys_wanted: set[str] = set()
         self.reported_at: dict[str, float] = {}
         # the logged-in desktop the browsers open in, on its real screen; None: a headless labwc
         self.screen: dict[str, str] | None = None
@@ -408,11 +493,16 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self) -> None:
         url = urlparse(self.path)
-        if url.path != "/report":
+        if url.path not in ("/report", "/key"):
             return super().do_GET()
         fields = {k: v[0] for k, v in parse_qs(url.query).items()}
         assert isinstance(self.server, Server)
         tag = fields.pop("tag", "")
+        if url.path == "/key":
+            self.server.keys_wanted.add(tag)
+            self.send_response(204)
+            self.end_headers()
+            return
         self.server.reports[tag] = fields
         self.server.reported_at[tag] = time.monotonic()
         self.send_response(204)
@@ -501,6 +591,9 @@ def irq_count() -> int:
     return sum(int(n) for line in engine for n in line.split()[1:] if n.isdigit())
 
 
+LOCKER = "swaylock"
+# the kernel's process name, as pgrep matches it
+PROCESS_NAME_MAX = 15
 TRACE = Path("/sys/kernel/tracing")
 # each one a new picture sent to the screen
 FLIP_EVENT = TRACE / "events/drm/drm_vblank_event_delivered/enable"
@@ -523,8 +616,28 @@ def flips_per_second(start: float, end: float) -> float:
     return sum(start <= t <= end for t in stamps) / (end - start)
 
 
+DISPLAY_MANAGER = "greetd"
+
+
+def desktop_locked(user: str) -> bool:
+    """A lock screen covers the desktop, and every window under it goes unshown."""
+    return subprocess.run(["pgrep", "-x", "-u", user, LOCKER], capture_output=True).returncode == 0
+
+
+def desktop_hidden(user: str) -> str:
+    """What covers the screen where a desktop runs but not the user's, unlocked; "" where none
+    runs, and the browsers play headless."""
+    if subprocess.run(["systemctl", "is-active", "--quiet", DISPLAY_MANAGER]).returncode:
+        return ""
+    if desktop_locked(user):
+        return "the desktop is locked"
+    return f"{user} is not logged in: the screen shows {DISPLAY_MANAGER}'s login"
+
+
 def desktop_session(user: str) -> dict[str, str] | None:
-    """The user's labwc on a real screen, as its own programs see it; None without one."""
+    """The user's labwc on a real screen, unlocked, as its own programs see it; None without one."""
+    if desktop_locked(user):
+        return None
     listing = subprocess.run(["pgrep", "-x", "-u", user, "labwc"], capture_output=True, text=True)
     for pid in listing.stdout.split():
         environ = Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
@@ -603,11 +716,15 @@ def open_page(
     if server.screen:
         start_flips()
     process = subprocess.Popen(command, stdout=log, stderr=log, start_new_session=True)
+
+    def done() -> bool:
+        if tag in server.keys_wanted:
+            server.keys_wanted.discard(tag)
+            press_key(user, env)
+        return until() if until else tag in server.reports
+
     try:
-        wait_for(
-            until or (lambda: tag in server.reports),
-            LOAD_TIMEOUT_S + WARMUP_S + WINDOW_S + RESULT_MARGIN_S,
-        )
+        wait_for(done, LOAD_TIMEOUT_S + WARMUP_S + WINDOW_S + RESULT_MARGIN_S)
     finally:
         stop(process)
         log.close()
@@ -621,6 +738,12 @@ def open_page(
         flips = flips_per_second(end - WINDOW_S, end)
     log_text = log_path.read_text(errors="replace")
     return Opened(server.reports.get(tag), log_text, irq_count() - irqs, flips)
+
+
+def press_key(user: str, env: dict[str, str]) -> None:
+    """The full-screen key typed into the focused window, as the user's keyboard would."""
+    typed = ["runuser", "-u", user, "--", "env", *[f"{k}={v}" for k, v in env.items()]]
+    subprocess.run([*typed, "wtype", FULL_SCREEN_KEY], check=False, capture_output=True)
 
 
 # Falkon's default for the camera on a site it has no setting for; 1 allows
@@ -665,8 +788,14 @@ def play(
     beside them."""
     tag = f"{browser.name}-{clip.stem}{'-mse' if mse else ''}-{width}"
     query = {"src": f"clips/{clip.name}"}
-    if width != FULL_WIDTH:
+    if width in (OVERLAY, FULL_SCREEN, IN_PAGE):
+        query["layout"] = width
+    elif width != FULL_WIDTH:
         query["width"] = width
+    server.plays += 1
+    if server.label:
+        env = [f"{k}={v}" for k, v in server.extra_env.items()]
+        query["label"] = " ".join([str(server.plays), "", tag, *env])
     if mse:
         for part, type in MSE_TYPES[clip.stem.split("-", 1)[0]].items():
             query[part] = f"clips/mse/{mse_part(clip, part).name}"
@@ -676,6 +805,8 @@ def play(
         return f"failed: the page never reported; {last_line(opened.log)}"
     if "error" in opened.report:
         return f"failed: {opened.report['error']}"
+    if width == FULL_SCREEN and opened.report.get("fullscreen") != "true":
+        return "failed: the page was not in full screen at its report"
     fps, media = float(opened.report["fps"]), float(opened.report["media"])
     decoders = "+".join(sorted(set(DECODER.findall(opened.log)))) or "decoder unknown"
     measured = f"{fps:.1f} fps, {media:.2f}x, {opened.report['size']}, {decoders}"
@@ -738,6 +869,15 @@ def last_line(log: str) -> str:
     return lines[-1] if lines else "the browser printed nothing"
 
 
+def close_own_browsers(user: str, found: list[Browser]) -> None:
+    """The user's own windows of each browser played, closed as a window manager would: a play
+    under them is hidden, and their video takes the plane."""
+    for name in {Path(b.command[0]).name[:PROCESS_NAME_MAX] for b in found}:
+        subprocess.run(["pkill", "-TERM", "-x", "-u", user, name], check=False)
+        gone = lambda: subprocess.run(["pgrep", "-x", "-u", user, name]).returncode != 0
+        wait_for(gone, STOP_TIMEOUT_S)
+
+
 def stop(process: subprocess.Popen[bytes]) -> None:
     """The browser's whole session: the compositor, the bus and every process they started."""
     os.killpg(process.pid, signal.SIGTERM)
@@ -757,6 +897,7 @@ def check(
     demote: str,
     gst_debug: str,
     extra_env: str,
+    label: bool,
 ) -> Iterator[Line]:
     user = user or logged_in_user()
     if not user:
@@ -768,7 +909,7 @@ def check(
     home = Path(tempfile.mkdtemp(prefix="tvb-browser-"))
     try:
         yield from play_all(
-            run_dir, home, user, only, names, falkon_root, demote, gst_debug, extra_env
+            run_dir, home, user, only, names, falkon_root, demote, gst_debug, extra_env, label
         )
     finally:
         shutil.rmtree(home, ignore_errors=True)
@@ -784,14 +925,22 @@ def play_all(
     demote: str,
     gst_debug: str,
     extra_env: str,
+    label: bool,
 ) -> Iterator[Line]:
     shutil.chown(home, user)
     if not browsers(home / "probe", falkon_root, names):
         yield "browsers", "UNTESTED: no browser installed"
         return
-    server = Server(run_dir, demote, gst_debug, extra_env)
+    server = Server(run_dir, demote, gst_debug, extra_env, label)
     server.screen = desktop_session(user)
-    warm_falkon(server, user, home, falkon_root)
+    hidden = "" if server.screen else desktop_hidden(user)
+    if hidden:
+        yield "screen", f"failed: {hidden}"
+        return
+    if server.screen:
+        close_own_browsers(user, browsers(home / "probe", falkon_root, names))
+    if FALKON in names:
+        warm_falkon(server, user, home, falkon_root)
     clips = sorted(
         c for c in (run_dir / "clips").iterdir() if c.is_file() and re.search(only, c.stem)
     )
@@ -807,9 +956,10 @@ def play_all(
                 shutil.copytree(warm_lists, profiles / FALKON_ADBLOCK, dirs_exist_ok=True)
             for browser in browsers(profiles, falkon_root, names):
                 subprocess.run(["chown", "-R", user, str(profiles)], check=False)
-                for width in WIDTHS:
+                for width in LAYOUTS:
                     key = f"{browser.name}.{clip.stem}{'.mse' if mse else ''}.{width}"
-                    yield key, play(server, user, home, browser, clip, mse, width)
+                    result = play(server, user, home, browser, clip, mse, width)
+                    yield key, f"{result}, play {server.plays}" if server.label else result
     for camera in (False, True):
         name = f"call{'-camera' if camera else ''}"
         if not re.search(only, name):
@@ -835,6 +985,7 @@ def on_box(args: argparse.Namespace) -> int:
         args.demote,
         args.gst_debug,
         args.env,
+        args.label,
     ):
         print(f"{REPORT_PREFIX}{key} {result}", flush=True)
         if result.startswith("failed"):
@@ -852,6 +1003,36 @@ def remote(
     return subprocess.run(SSH + [box, command], text=True, capture_output=capture, timeout=timeout)
 
 
+def clip_sizes(root: Path) -> dict[str, int]:
+    return {str(f.relative_to(root)): f.stat().st_size for f in root.rglob("*") if f.is_file()}
+
+
+def clips_missing(here: dict[str, int], there: dict[str, int]) -> list[str]:
+    """The clips the box lacks, or holds at another size."""
+    return sorted(name for name, size in here.items() if there.get(name) != size)
+
+
+def box_clip_sizes(box: str) -> dict[str, int]:
+    listing = remote(
+        box, f"mkdir -p {BOX_CLIPS} && find {BOX_CLIPS} -type f -printf '%P %s\\n'", capture=True
+    )
+    return {
+        name: int(size)
+        for name, size in (line.rsplit(" ", 1) for line in listing.stdout.splitlines())
+    }
+
+
+def send(box: str, dest: str, files: list[tuple[Path, str]]) -> bool:
+    """Each file to dest on the box, at its name there, in one stream."""
+    untar = subprocess.Popen(SSH + [box, f"tar -x -C {dest}"], stdin=subprocess.PIPE)
+    assert untar.stdin
+    with tarfile.open(fileobj=untar.stdin, mode="w|") as tar:
+        for path, name in files:
+            tar.add(path, name)
+    untar.stdin.close()
+    return untar.wait() == 0
+
+
 def from_host(args: argparse.Namespace) -> int:
     make_clips()
     made = remote(args.box, "mktemp -d /var/tmp/tvb-browser.XXXXXX", capture=True)
@@ -859,14 +1040,11 @@ def from_host(args: argparse.Namespace) -> int:
     if made.returncode != 0 or not box_dir:
         sys.exit(f"could not reach {args.box}")
     try:
-        untar = subprocess.Popen(SSH + [args.box, f"tar -x -C {box_dir}"], stdin=subprocess.PIPE)
-        assert untar.stdin
-        with tarfile.open(fileobj=untar.stdin, mode="w|") as tar:
-            tar.add(__file__, "browser.py")
-            tar.add(CLIPS, "clips")
-        untar.stdin.close()
-        if untar.wait() != 0:
+        missing = clips_missing(clip_sizes(CLIPS), box_clip_sizes(args.box))
+        sent = send(args.box, BOX_CLIPS, [(CLIPS / name, name) for name in missing])
+        if not sent or not send(args.box, box_dir, [(Path(__file__), "browser.py")]):
             sys.exit(f"could not copy the check to {args.box}")
+        remote(args.box, f"ln -s {BOX_CLIPS} {box_dir}/clips")
         command = f"python3 {box_dir}/browser.py box --dir {box_dir} --only {json.dumps(args.only)}"
         command += f" --browsers {args.browsers}"
         if args.falkon_root:
@@ -879,6 +1057,8 @@ def from_host(args: argparse.Namespace) -> int:
             command += f" --gst-debug {args.gst_debug}"
         if args.env:
             command += f" --env {shlex.quote(args.env)}"
+        if args.label:
+            command += " --label"
         returncode = remote(args.box, command).returncode
         logs = CLIPS.parent / "logs" / args.box.split("@")[-1]
         logs.mkdir(parents=True, exist_ok=True)
@@ -930,6 +1110,11 @@ def main() -> int:
             help="a Falkon build's install root on the box, its files under usr/; else the packaged",
         )
         p.add_argument("--user", help="who runs the browsers: by default, who is logged in")
+        p.add_argument(
+            "--label",
+            action="store_true",
+            help="each play's name in a corner, for a person watching",
+        )
     sub.choices["run"].add_argument("--box", required=True, help="the box, as ssh reaches it")
     sub.choices["box"].add_argument("--dir", required=True)
     args = parser.parse_args()
