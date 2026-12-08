@@ -1190,3 +1190,13 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 - FFmpeg 7.1.6, `./build.sh package packages/media/ffmpeg`, on the H313: none of the 25 crashes, the
   clean clip's frames as before; `video.py`'s four MPEG-4 damages pass, `dense` broken before, and
   its decode cases pass 1920x1080 to 4080x2160.
+
+## 2026-12-07 — a JPEG Cedrus cannot decode, refused at QBUF
+
+- MJPEG at 4:0:0 and 4:1:1 came out at 5 dB: Cedrus refused the job only once it ran ("failed to
+  configure engine job: -22"), and the CAPTURE buffer came back flagged with what it held.
+- The engine's 4:1:1 mode, with the forced 4:2:0 output, timed out and faulted the IOMMU.
+- `0828`: the header checked at QBUF, as coda's JPEG decoder does. FFmpeg's `mjpeg_v4l2m2m` gets
+  "Error submitting packet to decoder: Invalid argument" and no picture; `video.py`'s sunxi fallback
+  takes that line as a refusal.
+- 6.18.66 and 7.3.8: 4:0:0 and 4:1:1 refused, 4:2:0, 4:2:2 and 4:4:4 at 1080p pass as before.

@@ -571,8 +571,9 @@ ENGINES = {
         ],
         "afbc_formats": r"\b(AS12|AS01)\b",
         "deinterlace": "deinterlace_v4l2m2m",
+        # a JPEG Cedrus does not decode is refused at QBUF
         "fallback": r"Failed setup for format|hwaccel initialisation returned error|Failed to get a hw"
-        r"|-sw_fallback is off",
+        r"|-sw_fallback is off|Error submitting packet to decoder: Invalid argument",
         "irq": r"cedrus",
         "encoders": {"h264": "h264_v4l2m2m", "mjpeg": "mjpeg_v4l2m2m"},
         # the decoder asked for its largest frame per coded format

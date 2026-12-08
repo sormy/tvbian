@@ -1,0 +1,124 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] media: cedrus: Refuse a JPEG the engine cannot decode when it is
+ queued
+
+A JPEG the engine does not decode, 4:1:1 or 4:0:0, was refused only when
+its job was configured: the job then ended in error and the CAPTURE
+buffer came back flagged with whatever it held, which a client shows as
+a damaged picture. Check the header as the buffer is queued, as coda's
+JPEG decoder does, so that QBUF fails and no picture comes out.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ drivers/staging/media/sunxi/cedrus/cedrus_context.c  |  4 ++++
+ drivers/staging/media/sunxi/cedrus/cedrus_dec_jpeg.c | 47 +++++++++++++++++++++++++++++++++++++++--------
+ drivers/staging/media/sunxi/cedrus/cedrus_engine.h   |  2 ++
+ 3 files changed, 45 insertions(+), 8 deletions(-)
+
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_context.c b/drivers/staging/media/sunxi/cedrus/cedrus_context.c
+index b4a849b..b127d56 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_context.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_context.c
+@@ -532,6 +532,10 @@ static int cedrus_context_buffer_prepare(struct vb2_buffer *vb2_buffer)
+ 	if (vb2_plane_size(vb2_buffer, 0) < pix_format->sizeimage)
+ 		return -EINVAL;
+ 
++	if (format_type == CEDRUS_FORMAT_TYPE_CODED &&
++	    ctx->engine->ops->buffer_prepare)
++		return ctx->engine->ops->buffer_prepare(ctx, vb2_buffer);
++
+ 	/* The picture buffer bytesused is always from the driver side. */
+ 	if (format_type == CEDRUS_FORMAT_TYPE_PICTURE)
+ 		vb2_set_plane_payload(vb2_buffer, 0, pix_format->sizeimage);
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_dec_jpeg.c b/drivers/staging/media/sunxi/cedrus/cedrus_dec_jpeg.c
+index f2bddbd..7506a40 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_dec_jpeg.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_dec_jpeg.c
+@@ -185,6 +185,20 @@ static int cedrus_dec_jpeg_subsampling(const struct v4l2_jpeg_frame_header *fram
+ /* The largest picture measured to decode; 6144x6144 hangs the SoC. */
+ #define CEDRUS_DEC_JPEG_MAX_PIXELS	(6000 * 4000)
+ 
++/* What the engine decodes: baseline 8-bit YCbCr, within the coded format's size */
++static int cedrus_dec_jpeg_frame_check(const struct v4l2_jpeg_header *header,
++				       const struct v4l2_pix_format *pix_format,
++				       u32 *subsampling)
++{
++	if (header->frame.precision != 8 || header->frame.num_components != 3 ||
++	    header->frame.width > pix_format->width ||
++	    header->frame.height > pix_format->height ||
++	    header->frame.width * header->frame.height > CEDRUS_DEC_JPEG_MAX_PIXELS)
++		return -EINVAL;
++
++	return cedrus_dec_jpeg_subsampling(&header->frame, subsampling);
++}
++
+ /* Format */
+ 
+ static int cedrus_dec_jpeg_format_prepare(struct cedrus_context *ctx,
+@@ -200,6 +214,28 @@ static int cedrus_dec_jpeg_format_prepare(struct cedrus_context *ctx,
+ 	return ret;
+ }
+ 
++/* Buffer */
++
++/* refused at QBUF, before any picture, so that the client takes another route */
++static int cedrus_dec_jpeg_buffer_prepare(struct cedrus_context *ctx,
++					  struct vb2_buffer *buffer)
++{
++	struct v4l2_jpeg_header header = { };
++	void *data = vb2_plane_vaddr(buffer, 0);
++	u32 subsampling;
++	int ret;
++
++	if (!data)
++		return -EFAULT;
++
++	ret = v4l2_jpeg_parse_header(data, vb2_get_plane_payload(buffer, 0), &header);
++	if (ret < 0)
++		return ret;
++
++	return cedrus_dec_jpeg_frame_check(&header, &ctx->v4l2.format_coded.fmt.pix,
++					   &subsampling);
++}
++
+ /* Job */
+ 
+ static int cedrus_dec_jpeg_job_configure(struct cedrus_context *ctx)
+@@ -233,14 +269,7 @@ static int cedrus_dec_jpeg_job_configure(struct cedrus_context *ctx)
+ 	if (ret < 0)
+ 		return ret;
+ 
+-	/* Baseline 8-bit YCbCr, within the buffers the coded format sized. */
+-	if (header.frame.precision != 8 || header.frame.num_components != 3 ||
+-	    header.frame.width > pix_format->width ||
+-	    header.frame.height > pix_format->height ||
+-	    header.frame.width * header.frame.height > CEDRUS_DEC_JPEG_MAX_PIXELS)
+-		return -EINVAL;
+-
+-	ret = cedrus_dec_jpeg_subsampling(&header.frame, &job->subsampling);
++	ret = cedrus_dec_jpeg_frame_check(&header, pix_format, &job->subsampling);
+ 	if (ret)
+ 		return ret;
+ 
+@@ -358,6 +387,8 @@ static const struct cedrus_engine_ops cedrus_dec_jpeg_ops = {
+ 	.format_prepare		= cedrus_dec_jpeg_format_prepare,
+ 	.format_configure	= cedrus_dec_format_coded_configure,
+ 
++	.buffer_prepare		= cedrus_dec_jpeg_buffer_prepare,
++
+ 	.job_configure		= cedrus_dec_jpeg_job_configure,
+ 	.job_trigger		= cedrus_dec_jpeg_job_trigger,
+ 
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_engine.h b/drivers/staging/media/sunxi/cedrus/cedrus_engine.h
+index 25ab06d..17510ca 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_engine.h
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_engine.h
+@@ -31,6 +31,8 @@ struct cedrus_engine_ops {
+ 
+ 	int (*buffer_setup)(struct cedrus_context *ctx,
+ 			    struct cedrus_buffer *buffer);
++	int (*buffer_prepare)(struct cedrus_context *ctx,
++			      struct vb2_buffer *buffer);
+ 	void (*buffer_cleanup)(struct cedrus_context *ctx,
+ 			       struct cedrus_buffer *buffer);
+ 

@@ -89,6 +89,7 @@ for its API, and rewrites of top-level ones it takes in their place (`0103`, `02
 | `0825`         | `v4l2-jpeg`: a scan refused that selects a Huffman table past 1                     |
 | `0826`         | Cedrus: the watchdog sized to the picture                                           |
 | `0827`         | Cedrus: MPEG-1 decoded in its own mode, its full-pel vectors taken                  |
+| `0828`         | Cedrus: a JPEG it cannot decode refused at QBUF                                     |
 | `0522`         | audio hub: its clock high enough for 8 ch at 192 kHz                                |
 | `0523`         | sunxi-hdmi: the HDMI jack                                                           |
 | `0904`         | audio hub: rewinds for ordinary HDMI PCM                                            |
