@@ -24,8 +24,8 @@ streams that may carry B-VOPs, which Cedrus refuses.
  libavcodec/hwaccels.h           |   2 +
  libavcodec/mpeg4-ctrls.h        | 112 ++++++++
  libavcodec/mpeg4videodec.c      |   3 +
- libavcodec/v4l2_request_mpeg4.c | 472 ++++++++++++++++++++++++++++++++
- 7 files changed, 601 insertions(+)
+ libavcodec/v4l2_request_mpeg4.c | 476 ++++++++++++++++++++++++++++++++
+ 7 files changed, 605 insertions(+)
  create mode 100644 libavcodec/mpeg4-ctrls.h
  create mode 100644 libavcodec/v4l2_request_mpeg4.c
 
@@ -252,7 +252,7 @@ new file mode 100644
 index 0000000..412f0db
 --- /dev/null
 +++ b/libavcodec/v4l2_request_mpeg4.c
-@@ -0,0 +1,472 @@
+@@ -0,0 +1,476 @@
 +/*
 + * This file is part of FFmpeg.
 + *
@@ -600,6 +600,10 @@ index 0000000..412f0db
 +    const MPVContext *s = avctx->priv_data;
 +    V4L2RequestControlsMPEG4 *controls = s->cur_pic.ptr->hwaccel_picture_private;
 +    int start = run->bit / 8;
++
++    /* damaged resync markers can place a run outside its packet */
++    if (end <= start)
++        return AVERROR_INVALIDDATA;
 +
 +    controls->slice = (struct v4l2_ctrl_mpeg4_slice) {
 +        .bit_size = (end - start) * 8,

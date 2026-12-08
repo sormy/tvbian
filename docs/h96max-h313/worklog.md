@@ -1177,3 +1177,16 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 - `0827`: the MPEG-1 trigger mode for that flag, the full-pel vector bits in `MP12HDR`, and the
   three flags in the UAPI header, as the Rockchip patch defines them.
 - 6.18.66 and 7.3.8: MPEG-1 1280x720 to 3840x2160 pass, 74.8 to 76.4 dB; MPEG-2 as before.
+
+## 2026-12-07 — FFmpeg's MPEG-4 hwaccel on damaged packets
+
+- `mpeg4:dense` crashed FFmpeg 2 of 25 times, the same two damages each run (`noise=amount=55` and
+  `66`), in 7.1.6 and 9.0.2 alike: SIGSEGV in `memcpy` from `ff_v4l2_request_append_output`, called
+  by our MPEG-4 hwaccel's `decode_slice` (an unstripped `ffmpeg_g` under `gdb`).
+- A resync marker in damaged data put a run's start past its end: the negative length, unsigned,
+  wrapped the OUTPUT buffer's room check. `0019`, in both series, refuses such a run as invalid
+  data.
+- FFmpeg 9.0.2 rebuilt with it: none of the 25 crashes, the clean 1080p clip's frames as before.
+- FFmpeg 7.1.6, `./build.sh package packages/media/ffmpeg`, on the H313: none of the 25 crashes, the
+  clean clip's frames as before; `video.py`'s four MPEG-4 damages pass, `dense` broken before, and
+  its decode cases pass 1920x1080 to 4080x2160.
