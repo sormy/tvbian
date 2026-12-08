@@ -1,0 +1,74 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] media: cedrus: Decode MPEG-1
+
+The engine decodes MPEG-1 in a mode of its own, which its trigger
+selects, and takes a picture's full-pel vectors, which only MPEG-1 has,
+in its picture header. Cedrus decoded every stream as MPEG-2: an
+MPEG-1 picture through the MPEG-2 controls came out as noise, 5 to 6 dB
+against software.
+
+Take the sequence flag that marks MPEG-1 and the two full-pel picture
+flags, as the stateless MPEG-2 controls are extended for VDPU2.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ drivers/staging/media/sunxi/cedrus/cedrus_dec_mpeg2.c | 14 +++++++++++---
+ 1 file changed, 11 insertions(+), 3 deletions(-)
+ include/uapi/linux/v4l2-controls.h | 3 +++
+
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_dec_mpeg2.c b/drivers/staging/media/sunxi/cedrus/cedrus_dec_mpeg2.c
+index c2139dd..3570cb6 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_dec_mpeg2.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_dec_mpeg2.c
+@@ -93,8 +93,13 @@ static int cedrus_dec_mpeg2_job_configure(struct cedrus_context *ctx)
+ 	check = pic->flags & V4L2_MPEG2_PIC_FLAG_ALT_SCAN;
+ 	value |= VE_DEC_MPEG_MP12HDR_ALTERNATE_SCAN(check);
+ 
+-	value |= VE_DEC_MPEG_MP12HDR_FULL_PEL_FORWARD_VECTOR(0);
+-	value |= VE_DEC_MPEG_MP12HDR_FULL_PEL_BACKWARD_VECTOR(0);
++	/* whole-pixel vectors exist in MPEG-1 alone */
++	check = seq->flags & V4L2_MPEG2_SEQ_FLAG_MPEG1 &&
++		pic->flags & V4L2_MPEG2_PIC_FLAG_FULL_PEL_FORWARD;
++	value |= VE_DEC_MPEG_MP12HDR_FULL_PEL_FORWARD_VECTOR(check);
++	check = seq->flags & V4L2_MPEG2_SEQ_FLAG_MPEG1 &&
++		pic->flags & V4L2_MPEG2_PIC_FLAG_FULL_PEL_BACKWARD;
++	value |= VE_DEC_MPEG_MP12HDR_FULL_PEL_BACKWARD_VECTOR(check);
+ 
+ 	cedrus_write(dev, VE_DEC_MPEG_MP12HDR, value);
+ 
+@@ -177,10 +182,13 @@ static int cedrus_dec_mpeg2_job_configure(struct cedrus_context *ctx)
+ static void cedrus_dec_mpeg2_job_trigger(struct cedrus_context *ctx)
+ {
+ 	struct cedrus_device *dev = ctx->proc->dev;
++	struct cedrus_dec_mpeg2_job *job = ctx->engine_job;
++	bool mpeg1 = job->sequence->flags & V4L2_MPEG2_SEQ_FLAG_MPEG1;
+ 
+ 	cedrus_write(dev, VE_DEC_MPEG_TRIGGER,
+ 		     VE_DEC_MPEG_TRIGGER_HW_MPEG_VLD |
+-		     VE_DEC_MPEG_TRIGGER_MPEG2 |
++		     (mpeg1 ? VE_DEC_MPEG_TRIGGER_MPEG1 :
++			      VE_DEC_MPEG_TRIGGER_MPEG2) |
+ 		     VE_DEC_MPEG_TRIGGER_MB_BOUNDARY);
+ }
+ 
+diff --git a/include/uapi/linux/v4l2-controls.h b/include/uapi/linux/v4l2-controls.h
+index affec0a..01c3985 100644
+--- a/include/uapi/linux/v4l2-controls.h
++++ b/include/uapi/linux/v4l2-controls.h
+@@ -1986,6 +1986,7 @@ struct v4l2_ctrl_vp8_frame {
+ /* Stateless MPEG-2 controls */
+ 
+ #define V4L2_MPEG2_SEQ_FLAG_PROGRESSIVE	0x01
++#define V4L2_MPEG2_SEQ_FLAG_MPEG1	0x02
+ 
+ #define V4L2_CID_STATELESS_MPEG2_SEQUENCE (V4L2_CID_CODEC_STATELESS_BASE+220)
+ /**
+@@ -2034,6 +2035,8 @@ struct v4l2_ctrl_mpeg2_sequence {
+ #define V4L2_MPEG2_PIC_FLAG_ALT_SCAN			0x0020
+ #define V4L2_MPEG2_PIC_FLAG_REPEAT_FIRST		0x0040
+ #define V4L2_MPEG2_PIC_FLAG_PROGRESSIVE			0x0080
++#define V4L2_MPEG2_PIC_FLAG_FULL_PEL_FORWARD		0x0100
++#define V4L2_MPEG2_PIC_FLAG_FULL_PEL_BACKWARD		0x0200
+ 
+ #define V4L2_CID_STATELESS_MPEG2_PICTURE (V4L2_CID_CODEC_STATELESS_BASE+221)
+ /**

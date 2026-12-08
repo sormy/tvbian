@@ -5,8 +5,6 @@ FFmpeg's, and what no chip has measured yet.
 
 ## Allwinner H313
 
-- [ ] MPEG-1: the engine's MPEG-1 mode (`VE_DEC_MPEG_TRIGGER_MPEG1`) needs a flag in the MPEG-2
-      controls telling an MPEG-1 stream apart, and an `mpeg1_v4l2request` hwaccel.
 - [ ] VC-1 Main: chroma drifts on the SMPTE conformance streams with B pictures, luma too with
       FASTUVMC; the vendor's register writes for Main against ours.
 - [ ] VC-1 Simple: a Simple profile file to decode.

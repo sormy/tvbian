@@ -1169,3 +1169,11 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   4:1:1, as without it.
 - Broken on 6.18.66 without `0826` as with it: MPEG-1 at 720p and 1080p, MJPEG at 4:0:0 and 4:1:1, 5
   to 6 dB; on the todo, with the IOMMU faults damaged HEVC and VP9 raise.
+
+## 2026-12-07 — MPEG-1 on Cedrus
+
+- MPEG-1 came out at 5 to 6 dB on both kernels: our FFmpeg sends it through the MPEG-2 controls with
+  the sequence flag and full-pel picture flags VDPU2 takes, and Cedrus decoded it as MPEG-2.
+- `0827`: the MPEG-1 trigger mode for that flag, the full-pel vector bits in `MP12HDR`, and the
+  three flags in the UAPI header, as the Rockchip patch defines them.
+- 6.18.66 and 7.3.8: MPEG-1 1280x720 to 3840x2160 pass, 74.8 to 76.4 dB; MPEG-2 as before.

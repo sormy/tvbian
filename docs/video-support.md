@@ -39,37 +39,36 @@ the CPU instead, on its own.
 | H.264 8-bit            | ✅ 4096×2304   | ✅ 8192×8192 | ✅ 8192×8192      | ✅ 3840×2160    |
 | H.264 10-bit           | ➖             | ✅ 8192×8192 | ✅ 8192×8192      | ➖              |
 | HEVC Main              | ✅ 8192×4320   | ✅ 8192×8192 | ✅ 8192×8192      | ✅ 4096×2304    |
-| HEVC Main10            | ✅ 6144×3456   | ✅ 8192×8192 | ✅ 8192×8192      | 🟠 3840×2160 ⁷  |
-| VP9 profile 0          | ✅ 8192×4320   | ✅ 8192×4320 | ✅ 8192×4320 ¹²   | 🟠 3840×2160 ¹⁰ |
-| VP9 profile 2 (10-bit) | ✅ 6144×3456   | ✅ 8192×4320 | 🟠 8192×4320 ⁷ ¹² | 🟠 3840×2160 ⁷  |
+| HEVC Main10            | ✅ 6144×3456   | ✅ 8192×8192 | ✅ 8192×8192      | 🟠 3840×2160 ⁶  |
+| VP9 profile 0          | ✅ 8192×4320   | ✅ 8192×4320 | ✅ 8192×4320 ¹¹   | 🟠 3840×2160 ⁹  |
+| VP9 profile 2 (10-bit) | ✅ 6144×3456   | ✅ 8192×4320 | 🟠 8192×4320 ⁶ ¹¹ | 🟠 3840×2160 ⁶  |
 | VP8                    | ✅ 4096×2304   | ✅ 1920×1080 | ✅ 1920×1080      | ➖              |
 | AV1                    | ➖             | ➖           | ➖                | ➖              |
-| MPEG-1                 | ❌ ³           | ✅ 1920×1080 | ✅ 1920×1080      | ✅ 1920×1080    |
+| MPEG-1                 | ✅ 3840×2160   | ✅ 1920×1080 | ✅ 1920×1080      | ✅ 1920×1080    |
 | MPEG-2                 | ✅ 4000×2250   | ✅ 1920×1080 | ✅ 1920×1080      | ✅ 1920×1080    |
-| MPEG-4 (DivX, Xvid)    | 🟠 4080×2160 ¹ | ✅ 1920×1080 | ✅ 1920×1080      | 🟠 1920×1080 ⁸  |
-| H.263                  | 🟠 1408×1152 ² | ✅ 1408×1152 | ✅ 1408×1152      | ❌ ⁹            |
-| VC-1 Advanced          | ✅ 1920×1080   | ❓           | ❓                | 🟠 1920×1080 ¹¹ |
-| VC-1 Simple            | 🟡 ⁴           | ❓           | ❓                | ❌ ⁹            |
-| VC-1 Main (WMV9)       | 🟠 720×576 ⁵   | ❓           | ❓                | ❌ ⁹            |
-| JPEG, MJPEG            | ✅ 24 Mpixel   | ❌ ⁶         | ❌ ⁶              | ✅ 1920×1080    |
-| AVS, AVS+              | ❌             | ❌ ⁶         | ❌ ⁶              | ❌ ⁹            |
-| RealVideo 8, 9         | ❓             | ❓           | ❓                | ❌ ⁹            |
+| MPEG-4 (DivX, Xvid)    | 🟠 4080×2160 ¹ | ✅ 1920×1080 | ✅ 1920×1080      | 🟠 1920×1080 ⁷  |
+| H.263                  | 🟠 1408×1152 ² | ✅ 1408×1152 | ✅ 1408×1152      | ❌ ⁸            |
+| VC-1 Advanced          | ✅ 1920×1080   | ❓           | ❓                | 🟠 1920×1080 ¹⁰ |
+| VC-1 Simple            | 🟡 ³           | ❓           | ❓                | ❌ ⁸            |
+| VC-1 Main (WMV9)       | 🟠 720×576 ⁴   | ❓           | ❓                | ❌ ⁸            |
+| JPEG, MJPEG            | ✅ 24 Mpixel   | ❌ ⁵         | ❌ ⁵              | ✅ 1920×1080    |
+| AVS, AVS+              | ❌             | ❌ ⁵         | ❌ ⁵              | ❌ ⁸            |
+| RealVideo 8, 9         | ❓             | ❓           | ❓                | ❌ ⁸            |
 
 1. Files using quarter-pixel or global motion show slight differences from the CPU's picture;
    interlaced files with B-frames play on the CPU.
 2. Plain H.263 only; files using its later extensions play on the CPU.
-3. The engine has an MPEG-1 mode; our FFmpeg's hardware path takes MPEG-2 only.
-4. Our driver takes it; no Simple profile file has been tried.
-5. Files without B-frames only; the hardware's B-frames come out slightly off, so files with them
+3. Our driver takes it; no Simple profile file has been tried.
+4. Files without B-frames only; the hardware's B-frames come out slightly off, so files with them
    play on the CPU.
-6. MPP decodes it; our FFmpeg's `rkmpp` decoders do not take it yet.
-7. Plays as 8-bit, or at 10 bits as compressed frames for the display.
-8. Files using quarter-pixel or global motion show slight differences from the CPU's picture.
-9. The chip's microcode for it is on hand; our driver has no decoder for it yet.
-10. At 3840×2160, decoding while a large file is written can freeze the box, and the first decode
-    after a boot fails.
-11. A skipped picture yields none: the player shows the picture before it longer.
-12. MPP gives VP9 to the RK3528A alone: a board's tree names the chip `rockchip,rk3528a`.
+5. MPP decodes it; our FFmpeg's `rkmpp` decoders do not take it yet.
+6. Plays as 8-bit, or at 10 bits as compressed frames for the display.
+7. Files using quarter-pixel or global motion show slight differences from the CPU's picture.
+8. The chip's microcode for it is on hand; our driver has no decoder for it yet.
+9. At 3840×2160, decoding while a large file is written can freeze the box, and the first decode
+   after a boot fails.
+10. A skipped picture yields none: the player shows the picture before it longer.
+11. MPP gives VP9 to the RK3528A alone: a board's tree names the chip `rockchip,rk3528a`.
 
 The S905L3's microcode decodes MJPEG into at most 4 pictures and MPEG-4 into 8, the canvas registers
 it reads: a player holding more pictures than that copies them out. Its MPEG-1/2, MPEG-4 and VC-1
