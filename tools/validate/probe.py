@@ -32,6 +32,8 @@ ENUM_FMT = v4l2.ioc(v4l2.READ_WRITE, "V", 2, ENUM_FMT_SIZE)
 QUERYCAP_SIZE = 104
 QUERYCAP = v4l2.ioc(v4l2.READ, "V", 0, QUERYCAP_SIZE)
 SELECTION_SIZE = 64
+# a PLL's clock: Rockchip and Allwinner name it pll_* or pll-*, Amlogic *_pll
+PLL_NAME = re.compile(r"^\s*(pll[_-]\S+|\S+_pll)\s")
 # copies dmatest makes through a DMA engine, each its own buffer
 DMATEST_ITERATIONS = 20
 DMATEST = Path("/sys/module/dmatest/parameters")
@@ -99,7 +101,7 @@ def system() -> Iterator[Line]:
     on = [d[0] for d in domains if d[1] == "on"]
     yield "power domains", bool(domains), f"{len(domains)} domains, on: {' '.join(on) or 'none'}"
     clocks = read("/sys/kernel/debug/clk/clk_summary").splitlines()
-    plls = [c.split() for c in clocks if re.match(r"^\s*pll[_-]\S+\s", c)]
+    plls = [c.split() for c in clocks if PLL_NAME.match(c)]
     yield "PLLs", bool(plls), " ".join(f"{p[0]} {int(p[4]) // 1000000} MHz" for p in plls)
     channels = glob.glob("/sys/class/dma/dma*chan*")
     busy = sum(read(f"{c}/in_use") == "1" for c in channels)
@@ -208,7 +210,7 @@ def video() -> Iterator[Line]:
                 fcntl.ioctl(fd, G_SELECTION, arg)
                 yield f"{card} decode crop (ROI)", True, "G_SELECTION crop answered"
             except OSError as error:
-                why = f"G_SELECTION crop: {os.strerror(error.errno)}"
+                why = f"G_SELECTION crop: {error.strerror}"
                 yield f"{card} decode crop (ROI)", False, why
     yield from vendor_media()
     for codec, codes in CODECS.items():
@@ -242,7 +244,7 @@ def afbc_buffer(box: display.Box, modifier: int) -> int:
     return box.drm.call("addfb2", cmd).fb_id
 
 
-def plane_test(box: display.Box, plane: int, fb: int, extra: dict[str, int]) -> int:
+def plane_test(box: display.Box, plane: int, fb: int, extra: dict[str, int]) -> int | None:
     """errno of a test-only commit showing fb full screen on plane with extra properties."""
     props = box.drm.props(plane, display.OBJ_PLANE)
     w, h = box.mode.hdisplay, box.mode.vdisplay
@@ -383,7 +385,7 @@ AREAS: dict[str, Callable[[], Iterator[Line]]] = {
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     parser.add_argument("--area", default=",".join(AREAS), help=f"of {', '.join(AREAS)}")
     args = parser.parse_args()
     for area in args.area.split(","):

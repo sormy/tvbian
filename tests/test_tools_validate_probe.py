@@ -55,14 +55,19 @@ class PllTest(unittest.TestCase):
     SUMMARY = """   clock  count  protect  ...  rate
     pll_apll  1  0  0  1416000000  0  0  50000  Y
     pll-cpux  1  0  0  1344000000  0  0  50000  Y
+    sys_pll_dco  0  0  0  1200000000  0  0  50000  Y
+    sys_pll  0  0  0  1200000000  0  0  50000  Y
+    mpll0  0  0  0  294909641  0  0  50000  Y
     osc24M  2  0  0  24000000  0  0  50000  Y
 """
 
-    def test_rockchip_s_and_allwinner_s_names(self) -> None:
+    def test_each_family_s_names(self) -> None:
         paths = {"/sys/kernel/debug/clk/clk_summary": self.SUMMARY}
         with mock.patch.object(probe, "read", side_effect=lambda path: paths.get(path, "")):
             pll = next(line for line in probe.system() if line[0] == "PLLs")
-        self.assertEqual(pll, ("PLLs", True, "pll_apll 1416 MHz pll-cpux 1344 MHz"))
+        self.assertEqual(
+            pll, ("PLLs", True, "pll_apll 1416 MHz pll-cpux 1344 MHz sys_pll 1200 MHz")
+        )
 
 
 class ModifiersTest(unittest.TestCase):

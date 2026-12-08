@@ -2132,3 +2132,23 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - VP9 without the deferral under memory load (`stress-ng --vm 2`, 40% of RAM): 1080p and 4K, 8 and
   10 bits, 10 runs, 40 of 40 exact. The skipped frame the deferral guarded against shows with
   neither build.
+- 7.3.7 with `0051` to `0054`: lockstep as on 6.18, the 12 drain cases pass, the decode suite the
+  same verdicts case for case.
+
+## 2026-12-07 — U-Boot's framebuffer, NV12 after boot
+
+- A boot through U-Boot registers `simpledrm` on `/chosen/framebuffer@7fe5b000`, which our chained
+  U-Boot adds, at 9.3 s; `meson-drm`, built in, removed conflicting framebuffers at 3 s. The card's
+  `Unknown-1` reads connected.
+- A kexec into stock 7.3.8 with the live tree, the node in it: no `simpledrm` card. With
+  `CONFIG_DRM_SIMPLEDRM=y`, the same kexec did not come up and the watchdog reset the box to 7.3.7.
+- `display.py` the moment SSH answered after a reboot, 7.3.7: pacing 3599 NV12 commits, 0 refused.
+  The refused stretch after the first mode set did not show.
+
+## 2026-12-07 — `0040` on a built kernel
+
+- 7.3.7, built on 30 November with `0040` (17 November), its own module: VP9 and VP9 Profile 2 pass
+  1920x1080 to 3840x2160; MPEG-4 1920x1080 passes. The module built outside the tree on 7.3.5 failed
+  MPEG-4.
+- VC-1 conformance on it: `ilaced_twomv` passes, SA00040, SA00050, SA10091, SA10143 and SA20021
+  broken, as in the 3 December regression; no run before `0040` to compare.

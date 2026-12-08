@@ -79,13 +79,11 @@ then missing features, the most used first; then performance short of stock or t
       (interlaced fields) differ from software in every picture, and the last two miss one and
       three; interlaced MPEG-4 comes out at 44 dB.
 - [ ] **U-Boot's framebuffer handed over when `meson-drm` binds**: on the M20 a `simpledrm` card for
-      the 720x576 composite framebuffer stays registered beside it, its `Unknown-1` connector read
-      as connected.
-- [ ] **`0040` on a built kernel**: tested as a module built outside the kernel tree on 7.3.5, which
-      also failed MPEG-4 and VC-1 that the installed module passes; to show on a kernel built with
-      it that only VP9 changed.
-- [ ] **`probe.py` reads an Amlogic SoC's PLLs and DMA**: its checks look for Rockchip's names, so
-      they read "does not work" on the M20 whatever the kernel does.
+      U-Boot's `/chosen/framebuffer@7fe5b000` stays registered beside it, its `Unknown-1` connector
+      read as connected. See the appendix.
+- [ ] **`0040` changes VC-1 conformance nowhere**: on 7.3.7, built with it, VP9 to 3840x2160 and
+      MPEG-4 at 1080p pass, as the module built outside the tree did not; VC-1's SMPTE streams have
+      no run from before it to compare.
 - [ ] **`video.py` on `meson-vdec` without a reset**, on 6.18 and 7.3 alike; the M20's pstore holds
       the record.
 - [ ] **No damaged stream hangs `meson-vdec`**: on the M20, with `meson-codecs/0043` the suite's
@@ -132,6 +130,8 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **An underrun count for the VPU.** Without one the rating's 4K60 is unmeasured, and 4K60 NV12
       video is known to glitch. `VIU_OSD1_FIFO_CTRL_STAT` bit 20 moves only when memory is starved,
       but it is no sticky flag: a screen, to tie it to what shows, or the register's documentation.
+- [ ] **A DMA engine on the GXL**: `probe.py` finds no DMA channel on the M20; the SoC's DMA block,
+      which the vendor's `aml-dma.c` (`amlogic,aml_gxl_dma`) drives, has no mainline driver.
 - [ ] **Deep suspend, woken by a remote**: the GXLX2 offers `s2idle` only.
 - [ ] **A hardware cursor plane**: the second graphics layer, OSD2, as a cursor plane, if the S905L3
       has one usable; mainline `meson` drives OSD1 only.
@@ -237,3 +237,13 @@ encoder to 1080p60 beside H.264's, VP9 Profile 2 to 8K24 and HDMI 2.1, no AV1.
   layout mainline uses, has no mask control and needs `0xffff`.
 - The vendor's `i2s.c` (CoreELEC `linux-amlogic` `amlogic-4.9-20`) copies 2 or 8 channels only, so
   its 6 channels are an upmix above the driver, in Android's audio HAL.
+
+## Appendix: U-Boot's framebuffer
+
+- Our chained U-Boot adds `/chosen/framebuffer@7fe5b000` (`amlogic,simple-framebuffer`), enabled.
+  `meson-drm` is built in and removes conflicting framebuffers as it binds, at 3 s; `simpledrm` is a
+  module (`CONFIG_DRM_SIMPLEDRM=m`, `meson64.defconfig`) and binds at 9 s, after the removal.
+- A kexec with the live tree, U-Boot's node in it, does not reproduce it: stock 7.3.8 registers no
+  `simpledrm` card then.
+- `CONFIG_DRM_SIMPLEDRM=y` on 7.3.8, entered by kexec with that tree, did not come up: the watchdog
+  reset the box to its default. Untested through U-Boot: the M20 has no serial console now.
