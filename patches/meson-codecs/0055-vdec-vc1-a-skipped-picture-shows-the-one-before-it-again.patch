@@ -1,0 +1,568 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 7 Dec 2026 16:30:00 -0500
+Subject: [PATCH] media: meson: vdec: vc1: a skipped picture shows the one
+ before it again
+
+A VC-1 frame whose picture type is skipped (PTYPE 1111) carries no
+picture: the decoder shows the previous one again. The ucode decodes
+nothing for it and raises no interrupt, so its timestamp was dropped
+and the picture lost, 8 of 15 in SA00040.
+
+Mark such a packet when it is queued, and when the picture before it
+is done, hand that picture out again for each, copied into a CAPTURE
+buffer past the four the ucode owns, held for the purpose. VC-1 takes
+up to eight buffers. A picture waits behind repeats still short of a
+spare, and their source is kept from the ucode until they are copied;
+the copy runs in a work item, not the ISR. A set of canvases stops at
+its slots, leaving the spares out.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ vdec/codec_vc1.c     |  59 ++++++++++-
+ vdec/esparser.c      |   3 +
+ vdec/vdec.c          |  14 ++-
+ vdec/vdec.h          |  34 +++++++
+ vdec/vdec_helpers.c  | 226 +++++++++++++++++++++++++++++++++++++++++--
+ vdec/vdec_helpers.h  |   5 +
+ vdec/vdec_platform.c |   3 +-
+ 7 files changed, 333 insertions(+), 11 deletions(-)
+
+diff --git a/vdec/codec_vc1.c b/vdec/codec_vc1.c
+index 2f10aa4..69a5f67 100644
+--- a/vdec/codec_vc1.c
++++ b/vdec/codec_vc1.c
+@@ -29,12 +29,18 @@
+ #define BOTTOM_FIELD_FIRST_FLAG	BIT(6)
+ 
+ #define SC_FRAME		0x0d
++#define SC_SEQUENCE		0x0f
++/* the firmware's CAPTURE buffers; the queue's others show skipped pictures */
++#define VC1_FW_BUFFERS		4
++/* Advanced profile sequence header: INTERLACE follows these bits */
++#define SEQ_INTERLACE_BIT	41
+ 
+ struct codec_vc1 {
+ 	void	  *workspace_vaddr;
+ 	dma_addr_t workspace_paddr;
+ 	bool	   input_seen;
+ 	bool	   i_seen;
++	bool	   interlace;
+ };
+ 
+ static const u8 frame_start_code[] = { 0x00, 0x00, 0x01, SC_FRAME };
+@@ -81,6 +87,55 @@ static u32 codec_vc1_wrap_input(struct amvdec_session *sess,
+ 	return size + sizeof(frame_start_code);
+ }
+ 
++static bool bit_at(const u8 *data, u32 bit)
++{
++	return data[bit / 8] & BIT(7 - bit % 8);
++}
++
++/*
++ * A frame whose picture type is skipped (PTYPE 1111) shows the picture
++ * before it again; the firmware decodes nothing for it. A field picture
++ * cannot be skipped.
++ */
++static bool codec_vc1_repeats_previous(struct amvdec_session *sess,
++				       const u8 *data, u32 size)
++{
++	struct codec_vc1 *vc1 = sess->priv;
++	u32 i, bit = 0;
++
++	for (i = 0; i + 4 < size; i++) {
++		if (!is_start_code(data + i))
++			continue;
++		if (data[i + 3] == SC_SEQUENCE && i + 4 + SEQ_INTERLACE_BIT / 8 < size)
++			vc1->interlace = bit_at(data + i + 4, SEQ_INTERLACE_BIT);
++		if (data[i + 3] == SC_FRAME)
++			break;
++	}
++	if (i + 5 > size)
++		return false;
++
++	data += i + 4;
++	size -= i + 4;
++	/* FCM: 0 progressive, 10 frame interlace, 11 field interlace */
++	if (vc1->interlace && bit_at(data, bit++)) {
++		if (bit_at(data, bit++))
++			return false;
++	}
++	return bit + 4 <= size * 8 && bit_at(data, bit) && bit_at(data, bit + 1) &&
++	       bit_at(data, bit + 2) && bit_at(data, bit + 3);
++}
++
++/*
++ * A buffer past the firmware's is kept for a skipped picture shown again; a
++ * picture still being copied for one is kept from the firmware until it is.
++ */
++static bool codec_vc1_hold_capture_buf(struct amvdec_session *sess,
++				       struct vb2_v4l2_buffer *vbuf)
++{
++	return amvdec_capture_returned(sess, vbuf,
++				       vbuf->vb2_buf.index >= VC1_FW_BUFFERS);
++}
++
+ static int codec_vc1_can_recycle(struct amvdec_core *core)
+ {
+ 	return !amvdec_read_dos(core, MREG_BUFFERIN);
+@@ -101,7 +156,7 @@ static int codec_vc1_resume(struct amvdec_session *sess)
+ 	}
+ 
+ 	ret = amvdec_set_canvases(sess, (u32[]){ AV_SCRATCH_0, 0 },
+-				  (u32[]){ 4, 0 });
++				  (u32[]){ VC1_FW_BUFFERS, 0 });
+ 	if (ret)
+ 		return ret;
+ 
+@@ -194,6 +249,8 @@ struct amvdec_codec_ops codec_vc1_ops = {
+ 	.start = codec_vc1_start,
+ 	.stop = codec_vc1_stop,
+ 	.isr = codec_vc1_isr,
++	.repeats_previous = codec_vc1_repeats_previous,
++	.hold_capture_buf = codec_vc1_hold_capture_buf,
+ 	.can_recycle = codec_vc1_can_recycle,
+ 	.recycle = codec_vc1_recycle,
+ 	.resume = codec_vc1_resume,
+diff --git a/vdec/esparser.c b/vdec/esparser.c
+index aba8d3c..9cff88c 100644
+--- a/vdec/esparser.c
++++ b/vdec/esparser.c
+@@ -395,6 +395,9 @@ esparser_queue_locked(struct amvdec_session *sess,
+ 			return 0;
+ 		}
+ 	}
++	if (codec_ops->repeats_previous &&
++	    codec_ops->repeats_previous(sess, vb2_plane_vaddr(vb, 0), payload_size))
++		amvdec_mark_last_ts_repeat(sess);
+ 
+ 	/*
+ 	 * The stream fetch reads ahead of the data. When a picture is decoded
+diff --git a/vdec/vdec.c b/vdec/vdec.c
+index f65fd82..9d329d8 100644
+--- a/vdec/vdec.c
++++ b/vdec/vdec.c
+@@ -729,6 +729,14 @@ static int vdec_queue_setup(struct vb2_queue *q, unsigned int *num_buffers,
+ 	return 0;
+ }
+ 
++/* a CAPTURE buffer a codec held, given back as the queue would have taken it */
++void vdec_requeue_capture(struct amvdec_session *sess, struct vb2_v4l2_buffer *vbuf)
++{
++	v4l2_m2m_buf_queue(sess->m2m_ctx, vbuf);
++	if (sess->streamon_cap && vdec_codec_needs_recycle(sess))
++		vdec_queue_recycle(sess, &vbuf->vb2_buf);
++}
++
+ static void vdec_vb2_buf_queue(struct vb2_buffer *vb)
+ {
+ 	struct vb2_v4l2_buffer *vbuf = to_vb2_v4l2_buffer(vb);
+@@ -762,7 +770,7 @@ static void vdec_vb2_buf_queue(struct vb2_buffer *vb)
+ 	    atomic_read(&sess->m2m_job_running) == AMVDEC_M2M_JOB_RUNNING)
+ 		schedule_work(&sess->esparser_queue_work);
+ 
+-	if (sess->streamon_cap &&
++	if (sess->streamon_cap && !held &&
+ 	    vb->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE &&
+ 	    vdec_codec_needs_recycle(sess) &&
+ 	    !(vb->index < VIDEO_MAX_FRAME &&
+@@ -1082,6 +1090,8 @@ lock_hardware:
+ 		vdec_return_active_bufs(q);
+ 
+ 		amvdec_free_canvases(sess);
++		/* the held pictures and spares came back with the other active buffers */
++		amvdec_out_reset(sess);
+ 		/* returns queued for the firmware name buffers this queue no longer holds */
+ 		mutex_lock(&sess->bufs_recycle_lock);
+ 		vdec_reset_bufs_recycle(sess);
+@@ -1749,6 +1759,7 @@ static int vdec_open(struct file *file)
+ 
+ 	INIT_LIST_HEAD(&sess->timestamps);
+ 	INIT_LIST_HEAD(&sess->bufs_recycle);
++	amvdec_out_init(sess);
+ 	INIT_WORK(&sess->esparser_queue_work, esparser_queue_all_src);
+ 	INIT_WORK(&sess->drain_work, vdec_m2m_drain_work);
+ 	atomic_set(&sess->m2m_job_running, AMVDEC_M2M_JOB_IDLE);
+@@ -1781,6 +1792,7 @@ static int vdec_close(struct file *file)
+ 	v4l2_m2m_ctx_release(sess->m2m_ctx);
+ 	mutex_unlock(&sess->lock);
+ 	cancel_work_sync(&sess->esparser_queue_work);
++	cancel_work_sync(&sess->out_work);
+ 	v4l2_fh_del(&sess->fh, file);
+ 	v4l2_fh_exit(&sess->fh);
+ 
+diff --git a/vdec/vdec.h b/vdec/vdec.h
+index cf879ca..f91b255 100644
+--- a/vdec/vdec.h
++++ b/vdec/vdec.h
+@@ -54,6 +54,24 @@ struct amvdec_timestamp {
+ 	u32 end;
+ 	u32 flags;
+ 	u32 used_count;
++	/* the packet shows the picture before it again: a skipped picture */
++	bool repeat;
++};
++
++/* a picture leaving, or a skipped picture shown again after it */
++struct amvdec_out {
++	struct list_head list;
++	struct vb2_v4l2_buffer *vbuf;
++	struct v4l2_timecode tc;
++	u64 ts;
++	u32 flags;
++	u32 field;
++	u32 type;
++	bool repeat;
++	/* its packet counts in esparser_queued_bufs */
++	bool queued;
++	/* a picture handed out, its repeats still waiting for spares */
++	bool done;
+ };
+ 
+ struct amvdec_timestamp_info {
+@@ -193,6 +211,8 @@ struct amvdec_ops {
+  *		     a new OUTPUT buffer
+  * @job_ready: optional call to check whether a pending codec job can run
+  * @num_pending_bufs: optional call to get the number of dst buffers on hold
++ * @repeats_previous: optional call telling a packet that only shows the
++ *		      picture before it again, which the firmware gives no picture for
+  * @hold_capture_buf: optional call to hold a returned capture buffer while it
+  *		     remains referenced by the decoder
+  * @can_recycle: optional call to know if the codec is ready to recycle
+@@ -232,6 +252,8 @@ struct amvdec_codec_ops {
+ 	bool (*has_pending_job)(struct amvdec_session *sess);
+ 	bool (*job_ready)(struct amvdec_session *sess);
+ 	u32 (*num_pending_bufs)(struct amvdec_session *sess);
++	bool (*repeats_previous)(struct amvdec_session *sess, const u8 *data,
++				 u32 size);
+ 	bool (*hold_capture_buf)(struct amvdec_session *sess,
+ 				 struct vb2_v4l2_buffer *vbuf);
+ 	int (*can_recycle)(struct amvdec_core *core);
+@@ -434,6 +456,16 @@ struct amvdec_session {
+ 	u32 last_offset;
+ 	u32 wrap_count;
+ 	u32 fw_idx_to_vb2_idx[32];
++	/* CAPTURE buffers past the firmware's, held for repeated pictures */
++	struct list_head repeat_bufs;
++	/* pictures waiting for their repeats' spares, in decode order */
++	struct list_head out_wait;
++	/* guards repeat_bufs, out_wait and repeat_source */
++	spinlock_t out_spinlock;
++	struct work_struct out_work;
++	/* the picture the waiting repeats copy, kept from the firmware once returned */
++	struct vb2_v4l2_buffer *repeat_source;
++	bool repeat_source_held;
+ 	/* CAPTURE buffers sent as an empty LAST: still free in the microcode */
+ 	DECLARE_BITMAP(last_unused, VIDEO_MAX_FRAME);
+ 
+@@ -480,4 +512,6 @@ extern unsigned int amvdec_capture_max_height;
+ 
+ #define VDEC_MAX_DW_RATIO 4
+ 
++void vdec_requeue_capture(struct amvdec_session *sess, struct vb2_v4l2_buffer *vbuf);
++
+ #endif
+diff --git a/vdec/vdec_helpers.c b/vdec/vdec_helpers.c
+index b86401c..1c3cbc3 100644
+--- a/vdec/vdec_helpers.c
++++ b/vdec/vdec_helpers.c
+@@ -311,10 +311,9 @@ int amvdec_set_canvases(struct amvdec_session *sess,
+ 
+ 	for (i = 0; i < vb2_get_num_buffers(q); i++) {
+ 		vb = vb2_get_buffer(q, i);
+-		if (!reg_base[reg_base_cur]) {
+-			ret = -EINVAL;
+-			goto free_canvases;
+-		}
++		/* buffers past the slots are not the firmware's */
++		if (!reg_base[reg_base_cur])
++			break;
+ 		if (sess->canvas_reg_count >= MAX_CANVAS_REGS) {
+ 			ret = -ENOSPC;
+ 			goto free_canvases;
+@@ -430,6 +429,18 @@ int amvdec_add_ts(struct amvdec_session *sess, u64 ts,
+ }
+ EXPORT_SYMBOL_GPL(amvdec_add_ts);
+ 
++void amvdec_mark_last_ts_repeat(struct amvdec_session *sess)
++{
++	unsigned long flags;
++
++	spin_lock_irqsave(&sess->ts_spinlock, flags);
++	if (!list_empty(&sess->timestamps))
++		list_last_entry(&sess->timestamps, struct amvdec_timestamp,
++				list)->repeat = true;
++	spin_unlock_irqrestore(&sess->ts_spinlock, flags);
++}
++EXPORT_SYMBOL_GPL(amvdec_mark_last_ts_repeat);
++
+ void amvdec_remove_ts(struct amvdec_session *sess, u64 ts)
+ {
+ 	struct amvdec_timestamp *tmp;
+@@ -652,6 +663,183 @@ void amvdec_dst_buf_done(struct amvdec_session *sess,
+ }
+ EXPORT_SYMBOL_GPL(amvdec_dst_buf_done);
+ 
++static struct v4l2_m2m_buffer *amvdec_take_spare(struct amvdec_session *sess)
++{
++	struct v4l2_m2m_buffer *spare;
++	unsigned long flags;
++
++	spin_lock_irqsave(&sess->out_spinlock, flags);
++	spare = list_first_entry_or_null(&sess->repeat_bufs, struct v4l2_m2m_buffer, list);
++	if (spare)
++		list_del(&spare->list);
++	spin_unlock_irqrestore(&sess->out_spinlock, flags);
++	return spare;
++}
++
++static void amvdec_out_hand(struct amvdec_session *sess, struct amvdec_out *out,
++			    struct vb2_v4l2_buffer *vbuf)
++{
++	dst_buf_done(sess, vbuf, out->field, out->type, out->ts, out->tc,
++		     out->flags, false);
++	if (out->queued)
++		atomic_dec(&sess->esparser_queued_bufs);
++	out->done = true;
++}
++
++static void amvdec_out_remove(struct amvdec_session *sess, struct amvdec_out *out)
++{
++	unsigned long flags;
++
++	spin_lock_irqsave(&sess->out_spinlock, flags);
++	list_del(&out->list);
++	spin_unlock_irqrestore(&sess->out_spinlock, flags);
++	kfree(out);
++}
++
++static void amvdec_copy_picture(struct vb2_v4l2_buffer *dst, struct vb2_v4l2_buffer *src)
++{
++	unsigned int plane;
++
++	for (plane = 0; plane < src->vb2_buf.num_planes; plane++)
++		memcpy(vb2_plane_vaddr(&dst->vb2_buf, plane),
++		       vb2_plane_vaddr(&src->vb2_buf, plane),
++		       vb2_plane_size(&src->vb2_buf, plane));
++}
++
++/*
++ * Pictures leave in decode order, each followed by its skipped pictures shown
++ * again, each copied into a held spare CAPTURE buffer as one comes back. The
++ * next picture waits for them; the picture they copy is kept from the
++ * firmware meanwhile. Only this work hands out what waits, and an entry
++ * leaves the list once handed out, so the ISR appends behind it in order.
++ */
++static void amvdec_out_work(struct work_struct *work)
++{
++	struct amvdec_session *sess = container_of(work, struct amvdec_session, out_work);
++	struct amvdec_out *pic, *next;
++	struct v4l2_m2m_buffer *spare;
++	struct vb2_v4l2_buffer *held;
++	unsigned long flags;
++
++	for (;;) {
++		spin_lock_irqsave(&sess->out_spinlock, flags);
++		pic = list_first_entry_or_null(&sess->out_wait, struct amvdec_out, list);
++		next = pic && !list_is_last(&pic->list, &sess->out_wait) ?
++		       list_next_entry(pic, list) : NULL;
++		if (next && !next->repeat)
++			next = NULL;
++		if (pic && next && !pic->done)
++			sess->repeat_source = pic->vbuf;
++		spin_unlock_irqrestore(&sess->out_spinlock, flags);
++		if (!pic)
++			return;
++
++		/* a repeat with no picture before it has nothing to show */
++		if (pic->repeat) {
++			if (pic->queued)
++				atomic_dec(&sess->esparser_queued_bufs);
++			amvdec_out_remove(sess, pic);
++			continue;
++		}
++		if (!pic->done)
++			amvdec_out_hand(sess, pic, pic->vbuf);
++		if (next) {
++			spare = amvdec_take_spare(sess);
++			if (!spare)
++				return;
++			amvdec_copy_picture(&spare->vb, pic->vbuf);
++			amvdec_out_hand(sess, next, &spare->vb);
++			amvdec_out_remove(sess, next);
++			continue;
++		}
++
++		spin_lock_irqsave(&sess->out_spinlock, flags);
++		held = sess->repeat_source == pic->vbuf && sess->repeat_source_held ?
++		       pic->vbuf : NULL;
++		if (sess->repeat_source == pic->vbuf) {
++			sess->repeat_source = NULL;
++			sess->repeat_source_held = false;
++		}
++		spin_unlock_irqrestore(&sess->out_spinlock, flags);
++		amvdec_out_remove(sess, pic);
++		if (held)
++			vdec_requeue_capture(sess, held);
++	}
++}
++
++static void amvdec_out_add(struct amvdec_session *sess, struct vb2_v4l2_buffer *vbuf,
++			   const struct amvdec_timestamp *ts, u32 field, u32 type,
++			   bool queued)
++{
++	struct amvdec_out *out = kzalloc(sizeof(*out), GFP_ATOMIC);
++
++	if (!out) {
++		if (vbuf)
++			v4l2_m2m_buf_done(vbuf, VB2_BUF_STATE_ERROR);
++		if (queued)
++			atomic_dec(&sess->esparser_queued_bufs);
++		return;
++	}
++	out->vbuf = vbuf;
++	out->ts = ts->ts;
++	out->tc = ts->tc;
++	out->flags = ts->flags;
++	out->field = field;
++	out->type = type;
++	out->repeat = ts->repeat;
++	out->queued = queued;
++	list_add_tail(&out->list, &sess->out_wait);
++}
++
++bool amvdec_capture_returned(struct amvdec_session *sess, struct vb2_v4l2_buffer *vbuf,
++			     bool spare)
++{
++	unsigned long flags;
++	bool hold = spare;
++
++	spin_lock_irqsave(&sess->out_spinlock, flags);
++	if (spare)
++		list_add_tail(&container_of(vbuf, struct v4l2_m2m_buffer, vb)->list,
++			      &sess->repeat_bufs);
++	else if (vbuf == sess->repeat_source) {
++		sess->repeat_source_held = true;
++		hold = true;
++	}
++	spin_unlock_irqrestore(&sess->out_spinlock, flags);
++	if (spare)
++		schedule_work(&sess->out_work);
++	return hold;
++}
++EXPORT_SYMBOL_GPL(amvdec_capture_returned);
++
++void amvdec_out_init(struct amvdec_session *sess)
++{
++	INIT_LIST_HEAD(&sess->repeat_bufs);
++	INIT_LIST_HEAD(&sess->out_wait);
++	spin_lock_init(&sess->out_spinlock);
++	INIT_WORK(&sess->out_work, amvdec_out_work);
++}
++EXPORT_SYMBOL_GPL(amvdec_out_init);
++
++/* the queue took its buffers back: what waited is gone with them */
++void amvdec_out_reset(struct amvdec_session *sess)
++{
++	struct amvdec_out *out, *n;
++	unsigned long flags;
++
++	cancel_work_sync(&sess->out_work);
++	spin_lock_irqsave(&sess->out_spinlock, flags);
++	list_for_each_entry_safe(out, n, &sess->out_wait, list) {
++		list_del(&out->list);
++		kfree(out);
++	}
++	INIT_LIST_HEAD(&sess->repeat_bufs);
++	sess->repeat_source = NULL;
++	sess->repeat_source_held = false;
++	spin_unlock_irqrestore(&sess->out_spinlock, flags);
++}
++EXPORT_SYMBOL_GPL(amvdec_out_reset);
++
+ void amvdec_dst_buf_done_offset(struct amvdec_session *sess,
+ 				struct vb2_v4l2_buffer *vbuf,
+ 				u32 offset, u32 field, u32 type, bool allow_drop)
+@@ -660,6 +848,7 @@ void amvdec_dst_buf_done_offset(struct amvdec_session *sess,
+ 	struct amvdec_timestamp *match = NULL;
+ 	struct amvdec_timestamp *tmp, *n;
+ 	struct v4l2_timecode timecode = { 0 };
++	LIST_HEAD(repeats);
+ 	u64 timestamp = 0;
+ 	u32 vbuf_flags = 0;
+ 	unsigned long flags;
+@@ -698,15 +887,36 @@ void amvdec_dst_buf_done_offset(struct amvdec_session *sess,
+ 		timestamp = match->ts;
+ 		timecode = match->tc;
+ 		vbuf_flags = match->flags;
++		/* the skipped pictures right behind it show it again */
++		tmp = match;
++		list_for_each_entry_safe_continue(tmp, n, &sess->timestamps, list) {
++			if (!tmp->repeat)
++				break;
++			list_move_tail(&tmp->list, &repeats);
++		}
+ 		list_del(&match->list);
+ 		kfree(match);
+ 	}
+ 	spin_unlock_irqrestore(&sess->ts_spinlock, flags);
+ 
+-	dst_buf_done(sess, vbuf, field, type, timestamp, timecode, vbuf_flags,
+-		     false);
+-	if (match)
+-		atomic_dec(&sess->esparser_queued_bufs);
++	spin_lock_irqsave(&sess->out_spinlock, flags);
++	if (list_empty(&repeats) && list_empty(&sess->out_wait)) {
++		spin_unlock_irqrestore(&sess->out_spinlock, flags);
++		dst_buf_done(sess, vbuf, field, type, timestamp, timecode,
++			     vbuf_flags, false);
++		if (match)
++			atomic_dec(&sess->esparser_queued_bufs);
++		return;
++	}
++	amvdec_out_add(sess, vbuf, &(struct amvdec_timestamp){ .ts = timestamp,
++		       .tc = timecode, .flags = vbuf_flags }, field, type, match);
++	list_for_each_entry_safe(tmp, n, &repeats, list) {
++		amvdec_out_add(sess, NULL, tmp, field, type, true);
++		list_del(&tmp->list);
++		kfree(tmp);
++	}
++	spin_unlock_irqrestore(&sess->out_spinlock, flags);
++	schedule_work(&sess->out_work);
+ }
+ EXPORT_SYMBOL_GPL(amvdec_dst_buf_done_offset);
+ 
+diff --git a/vdec/vdec_helpers.h b/vdec/vdec_helpers.h
+index 2a09513..0028941 100644
+--- a/vdec/vdec_helpers.h
++++ b/vdec/vdec_helpers.h
+@@ -84,6 +84,11 @@ int amvdec_add_ts(struct amvdec_session *sess, u64 ts,
+ int amvdec_take_ts(struct amvdec_session *sess,
+ 		   struct amvdec_timestamp_info *timestamp);
+ void amvdec_remove_ts(struct amvdec_session *sess, u64 ts);
++void amvdec_mark_last_ts_repeat(struct amvdec_session *sess);
++bool amvdec_capture_returned(struct amvdec_session *sess, struct vb2_v4l2_buffer *vbuf,
++			     bool spare);
++void amvdec_out_init(struct amvdec_session *sess);
++void amvdec_out_reset(struct amvdec_session *sess);
+ 
+ /**
+  * amvdec_set_par_from_dar() - Set Pixel Aspect Ratio from Display Aspect Ratio
+diff --git a/vdec/vdec_platform.c b/vdec/vdec_platform.c
+index 1ec7fa7..37feb41 100644
+--- a/vdec/vdec_platform.c
++++ b/vdec/vdec_platform.c
+@@ -193,7 +193,8 @@ static const struct amvdec_format vdec_formats_gxlx[] = {
+ 	}, {
+ 		.pixfmt = V4L2_PIX_FMT_VC1_ANNEX_G,
+ 		.min_buffers = 4,
+-		.max_buffers = 4,
++		/* the firmware's 4, and 4 for skipped pictures shown again */
++		.max_buffers = 8,
+ 		.max_width = 1920,
+ 		.max_height = 1088,
+ 		.vdec_ops = &vdec_1_ops,
+-- 
+2.56.1
+

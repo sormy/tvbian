@@ -67,7 +67,7 @@ the CPU instead, on its own.
 8. The chip's microcode for it is on hand; our driver has no decoder for it yet.
 9. At 3840×2160, decoding while a large file is written can freeze the box, and the first decode
    after a boot fails.
-10. A skipped picture yields none: the player shows the picture before it longer.
+10. Some files come out wrong in their bottom rows.
 11. MPP gives VP9 to the RK3528A alone: a board's tree names the chip `rockchip,rk3528a`.
 
 The S905L3's microcode decodes MJPEG into at most 4 pictures and MPEG-4 into 8, the canvas registers

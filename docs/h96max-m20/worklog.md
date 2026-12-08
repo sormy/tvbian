@@ -2152,3 +2152,25 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   MPEG-4.
 - VC-1 conformance on it: `ilaced_twomv` passes, SA00040, SA00050, SA10091, SA10143 and SA20021
   broken, as in the 3 December regression; no run before `0040` to compare.
+
+## 2026-12-07 — VC-1 skipped pictures shown again (`meson-codecs/0055`)
+
+- A skipped picture's packet is 5 bytes, `00 00 01 0D` and PTYPE 1111; the ucode gives no picture
+  for it. Frames by hand, `vc1_v4l2m2m` against software, 7.3.7, before: SA00040 7 of 15, SA00050 15
+  of 30, SA10091 14 of 30, SA20021 32 of 60.
+- First cut, the copy into a spare buffer in the ISR, a picture handed out at once: 6 spares gave
+  SA00040 11 of 15, 8 gave 13 of 15. The client returns the spares no faster than the pictures, so a
+  repeat had none free. Pictures now wait for their repeats' spares.
+- Second cut, that wait under a mutex in the ISR: `BUG: scheduling while atomic` from
+  `amvdec_dst_buf_done_offset`, and the watchdog reset the box. The copy and the hand-out moved to a
+  work item, the lists under a spinlock.
+- With it, 7.3.7 and 6.18.66: SA00040 15 of 15, SA00050 30 of 30, SA10091 30 of 30, SA20021 60 of
+  60; SA10091, SA20021 and `ilaced_twomv` pass `video.py --suite conformance`. The repeats fall
+  where software's do: SA00040's frame checksums repeat on the same frames.
+- SA00040 and SA00050 still differ from software: SA00040's first picture from row 120 of 144 down,
+  every 8x8 block there, the same bytes without the patch. SA10143 29 of 30, as without it.
+- 6.18.66, `--suite decode` at 1920x1080, without and with: the same verdict for each of 20 codecs.
+- Once, SA00040 gave no picture in the first `video.py` run after the kexec to 6.18.66; not in 13
+  decodes after it, by hand, after a module reload, or in two suite runs.
+- Lockstep MPEG-2, MPEG-4 and H.264 at 1080 read broken on 7.3.7 with the module built from `0054`,
+  with and without `0055`.

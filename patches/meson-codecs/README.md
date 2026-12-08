@@ -61,6 +61,7 @@ in-tree: `patches/linux-meson/` `0002` puts meson-sm1-codecs's decoder under
 | `0052` | an idle decoder drains as a busy one does                           |
 | `0053` | every packet padded against the stream fetch reading ahead          |
 | `0054` | VP9: a picture out once decoded                                     |
+| `0055` | VC-1: a skipped picture shows the one before it again               |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |

@@ -75,9 +75,11 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **VC-1 Advanced profile**: through `tvb-va-driver` 6 of 60 pictures arrive, the rest held or
       refused; `ffmpeg9`'s `vc1_v4l2m2m` decodes the same stream at 18.9 dB Y, `vc1-ap-slices`
       at 17.
-- [ ] **VC-1 and interlaced MPEG-4 decode exact**: SMPTE's SA00040 (176×144), SA00050 and SA10143
-      (interlaced fields) differ from software in every picture, and the last two miss one and
-      three; interlaced MPEG-4 comes out at 44 dB.
+- [ ] **VC-1 and interlaced MPEG-4 decode exact**: SMPTE's SA00040 (176×144) and SA00050 differ from
+      software at the bottom of every picture, SA00040's first from row 120; SA10143 (interlaced
+      fields) comes out one picture short; interlaced MPEG-4 at 44 dB.
+- [ ] **Every VC-1 decode gives its pictures**: on 6.18.66 with `0055`, SA00040 once gave none, in
+      the first `video.py` run after a kexec; not in 13 decodes since.
 - [ ] **U-Boot's framebuffer handed over when `meson-drm` binds**: on the M20 a `simpledrm` card for
       U-Boot's `/chosen/framebuffer@7fe5b000` stays registered beside it, its `Unknown-1` connector
       read as connected. See the appendix.
