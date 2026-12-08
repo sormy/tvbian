@@ -1244,3 +1244,22 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 - `glmark2-es2-drm`, full suite, on the forced 2256×1504 EDID, 7.3.8, Mesa `25.0.7-2+deb13u1+tvb3`:
   122, as 6.18 scored. The connector's sysfs `status` still read `disconnected` 2 s after `force`;
   the surface was the EDID's 2256×1504.
+
+## 2026-12-08 — a lockup on the watchdog pinger's CPU kept no record
+
+- The bring-up's `modprobe test_lockup disable_preempt=1` locks nothing: without `time_secs` it lets
+  go in 10 µs. Four runs that way never reset; with `time_secs=60` they do.
+- Soft lockups on 7.3.8 by kexec, `watchdog_thresh` 10: 3 of 10 reset with no record, each back
+  about 20 s sooner than the seven that panicked at 26 s.
+- `sunxi_wdt`'s hardware stops at 16 s, so the watchdog core pings it every 8 s from `watchdogd`, a
+  FIFO thread its timer wakes on its own CPU. Pinned there by `taskset`, the lockup lost its record
+  4 of 4 times; pinned to another CPU, 0 of 4. The pings stop, and the hardware resets the box 8 to
+  16 s in, before the detector's panic.
+- `boards/common/watchdog-thresh.sunxi-h616`, `kernel.watchdog_thresh = 2`, in each H616 board's
+  package. Installed as the package puts it, after a reboot, on `watchdogd`'s CPU: 6.18.66 3 of 3
+  and 7.3.8 3 of 3 panicked at 5 to 6 s with their record. 7.3.8 at 2: soft lockups on another CPU
+  at 5 s, hard lockups at 3 s, every record kept.
+- At 2 on 6.18.66: 120 s of `stress-ng` on four CPUs, I/O and 256 MiB of memory, then the 1080p and
+  4K decode suite, 35 cases: no lockup or RCU stall reported.
+- The M20's `meson_gxbb_wdt` stops at 65.5 s, pinged every 32 s, past the default detector's 26 s;
+  the 3518's `dw_wdt` covers its 89 s timeout itself.

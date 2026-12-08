@@ -1,0 +1,3 @@
+# The watchdog's 16 s hardware is pinged by one thread every 8 s: a lockup on that thread's CPU
+# stops the pings. Report a lockup within 6 s, before the hardware resets the box without a record.
+kernel.watchdog_thresh = 2

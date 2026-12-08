@@ -8,3 +8,4 @@
 # tvb-install, and what it never writes on the eMMC: the family's preserve list
 0755 common/tvb-install                   /usr/sbin/tvb-install
 0644 common/preserve-sectors.sunxi-h616   /usr/lib/tvb/preserve-sectors
+0644 common/watchdog-thresh.sunxi-h616 /usr/lib/sysctl.d/tvb-watchdog-thresh.conf

@@ -60,7 +60,7 @@ In the bring-up checklist's order, each kernel's mark side by side; numbers read
 | ten warm reboots          | ✅  | ❓  | every device back each time                        |
 | watchdog reset            | ✅  | ✅  | 30 s set: reset at 30 s, not 16 s                  |
 | forced panic              | ✅  | ✅  | reboots; oops in pstore                            |
-| lockup panic              | ✅  | ✅  | panics in 14 s, a record in pstore                 |
+| lockup panic              | ✅  | ✅  | soft 5 s, hard 3 s, a record in pstore every time  |
 | all-CPU lockup            | ✅  | ✅  | watchdog reset; no record, GICv2 has no NMI        |
 | OPP table                 | ✅  | ✅  | stock's ladder: 480–1344 MHz, 1120 mV top          |
 | crypto engine             | ✅  | ✅  | every mode Linux offers; AES CTR 250 MB/s at 4 KiB |

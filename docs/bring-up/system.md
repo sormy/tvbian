@@ -58,8 +58,9 @@ Test report marking each side by side; a number that differs between them is a f
   kernel's soft and hard lockup detectors turn that into a panic, the panic stops the pings, and the
   panic timeout or the watchdog resets the box. The watchdog's timeout must outlast a whole reboot:
   shutdown, the loader, and the boot up to systemd.
-- **A real hang is `modprobe test_lockup`**, the kernel's own: `disable_preempt=1`, `disable_irq=1`,
-  `all_cpus=1`. The RCU stall timeout stays above the soft-lockup threshold.
+- **A real hang is `modprobe test_lockup`**, the kernel's own, with `time_secs` past the detector's
+  threshold (`60`): `disable_preempt=1`, `disable_irq=1`, `all_cpus=1`. The RCU stall timeout stays
+  above the soft-lockup threshold.
 - **A panic must reboot the box and leave a record**: after `echo c > /proc/sysrq-trigger` the box
   comes back on its own, with the oops in `/sys/fs/pstore/`, which systemd archives to
   `/var/lib/systemd/pstore/`. A watchdog reset keeps the ramoops region; a power cycle loses it. If

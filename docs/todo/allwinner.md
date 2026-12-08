@@ -9,8 +9,6 @@ then missing features, the most used first; then performance short of stock or t
       1080i60, the mode otherwise kept at pace (`display.py`'s `rating`), and on 2026-12-06 alone.
 - [ ] **H616 on 6.18: CEC reads no physical address** where 7.3 reads `1.0.0.0` from the same
       monitor. 👤 a real screen: an EDID override reaches neither kernel's CEC.
-- [ ] **H616 on 7.3: every lockup panic keeps its record.** Hard and soft lockups panic and leave
-      one; one soft-lockup run of seven, on the H313, reset with none, not seen again in four.
 
 ## Missing features
 
