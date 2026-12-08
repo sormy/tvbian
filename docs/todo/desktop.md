@@ -55,6 +55,9 @@ The GPU and decoder of each SoC:
 - [ ] **`scale-outputs` picks the scale by the panel's shape**, not by its pixel count alone.
 - [ ] **A greeter without the session chooser**: one session installed, nothing to choose; the login
       screen in the desktop's own look.
+- [ ] **The dock's icons sharp after the screen's scale changes**: on the M2 Plus they were blurred
+      after `wlr-randr --scale 1.5` mid-session, and sharp in a session started at 1.5; waybar keeps
+      the scale it started with.
 - [ ] **The bar's status as icons**: display, Bluetooth and volume drawn as icons; Wi-Fi as its
       signal, without the network's name.
 - [ ] **The desktop fluid at the screen's own resolution on Mali-450**: at 4K, `wdisplays` and a
@@ -86,9 +89,25 @@ decoder driver or in the VA driver.
       full rate.
 - [ ] **The desktop keeps moving while a video plays**: on the M2 Plus on next2 the whole screen,
       cursor included, freezes during YouTube play.
-- [ ] **YouTube 4K60 at 60 fps, windowed and full screen**: on the M2 Plus on next2 it plays at a
-      few frames a second, and without sound; an earlier windowed run held 40, decode starved by the
-      page's CPU.
+- [ ] **YouTube 4K60 at 60 fps, windowed and full screen**: Big Buck Bunny, `youtube.py`. On the M2
+      Plus on next2 the best run kept the clock at 0.97× and decoded 53 a second, but showed 8.
+      Known so far, in the appendix.
+- [ ] **YouTube plays past a minute signed out on the M2 Plus**: the player stalls at 60 s and shows
+      "Something went wrong", in the patched Chromium and in Firefox ESR alike.
+- [ ] **`browser.py` says when the desktop locks mid-run**: a play under swaylock reports 0.0 on
+      screen as an ordinary failure, not that the screen was locked.
+- [ ] **An EDID override's reset gives the screen its own EDID back**: on the M2 Plus on next2 the
+      connector kept no EDID after `reset`, ran 1024x768 under a 2256x1504 desktop, and stayed dark.
+- [ ] **`browser.py` fails a play the display controller underran**: flips are counted while VOP2
+      logs `POST_BUF_EMPTY` and the screen is dark.
+- [ ] **An AFBC picture is never drawn by the Mali-450**: Chromium composites a video it does not
+      promote, and AFBC shows on the M2 Plus as green noise; it must go on a plane or be refused.
+- [ ] **Chromium's full-screen bubble whole over the video**: on the M2 Plus half of it is hidden
+      where the video goes under the page.
+- [ ] **No black screens while Chromium plays 4K60**: the owner saw some during Big Buck Bunny.
+- [ ] **VP9 4K60 at 27 Mbps decodes at 60**: Big Buck Bunny's VP9 decodes 56 to 58 a second.
+- [ ] **A video file plays on a plane in the patched Chromium**: a file's video, unlike MSE's, is
+      never an overlay candidate, so a 4K60 file in a full window is composited at about 18 fps.
 - [ ] **YouTube offers 1080p and 4K60 in the patched Chromium**: on the M2 Plus on 6.1 its quality
       menu stops at 720p.
 
@@ -372,3 +391,30 @@ to probe:
       test. `0007` with a layout test on bug 248767. `0003`, `0005`, `0006` reverse upstream choices
       (JS handles; bug 271345; Apple's reverted CORS enforcement): opt-in API, or kept in
       qtwpewebkit instead.
+
+- [ ] **`browser.py` plays Chromium in a window**, the panel's bar visible, as a person uses it;
+      `--kiosk` stays for the full-screen layouts.
+- [ ] **`browser.py` reads the screen back and fails a broken picture**: black, a whole frame of
+      noise or blocks in the video's rectangle, through the display controller's writeback, where
+      flip counts pass all three.
+
+- [ ] **`browser.py`'s page plays as YouTube does**: MSE switching resolution mid-play (1080p to 4K
+      and back), controls fading over the video, the page scrolled, theatre mode and full screen, at
+      YouTube's codecs and bitrates; the owner's YouTube shows faults the page does not.
+- [ ] **`browser.py` fails a play whose buffer comes back while shown**: Chromium's `WAYLAND_DEBUG`
+      read for a release before the next commit, as wlroots `0005` once allowed.
+- [ ] **The cursor smooth while a video stutters**: the owner sees both at once.
+- [ ] **Chromium's video at 60 with its controls over it**: each change of a player's bar redraws
+      Chromium's whole page on the Mali-450, 16 to 38 ms, and the video's flip waits on it.
+- [ ] **Chromium's 4K video in a window on a plane**, never drawn green by the GPU.
+
+## Appendix: YouTube 4K60 on the M2 Plus
+
+- The plane path needs labwc's libliftoff (`tvb-desktop`'s environment now sets it), Chromium's
+  `WaylandOverlayDelegation` (set by nothing yet) and Mesa `0003`.
+- 4K60 needs AFBC: linear is more than the memory carries, and has no plane while the desktop holds
+  Esmart0, the one 4K Esmart line buffer. AFBC reaches Cluster0 with the VA driver's `TVB_VA_AFBC=1`
+  and Mesa `0004`.
+- Full screen, the video on Cluster0 at first, then off it, composited, at 8 flips a second.
+- Over QUIC the network service's IO thread takes 80% of a core and the buffer runs dry; with
+  `--disable-quic` the clock keeps up.
