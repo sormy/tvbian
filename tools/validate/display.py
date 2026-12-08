@@ -15,6 +15,9 @@ Checks, each skipped where the box lacks what it needs:
   - planes: every plane the CRTC offers, listed (type, zpos, alpha, modifiers, formats), a YUV
     video plane with an interface plane that can sit above it;
   - compose: the interface over the scaled video plane, opaque and transparent, by writeback;
+  - blend: the interface at half alpha over the video plane in each pixel blend mode, by writeback:
+    premultiplied colours in Pre-multiplied and straight ones in Coverage blend source-over, None
+    shows the colour opaque; a plane without the property blends as Pre-multiplied, KMS's default;
   - planes-all: every plane at once, each in its own cell and zpos, the YUV ones scaled, then a YUV
     plane over another, by writeback;
   - rotation: each transform a plane offers puts a quadrant pattern's colours where it should,
@@ -303,6 +306,8 @@ PQ2SDR_MULT_PAST = 10
 # a coefficient that rounds to 32 in Q10, past the engine's signed 16 bits
 PQ2SDR_CSC_PAST = ((31.9999, 0, 0), (0, 1, 0), (0, 0, 1))
 PQ2SDR_OVER, PQ2SDR_OVER_ALPHA = (200, 30, 30), 128
+# the blend check's interface colour and alpha, over the video plane
+BLEND_RGB, BLEND_ALPHA = (200, 100, 0), 128
 PQ2SDR_SIGNALS = tuple((v, v, v) for v in (0, 32, 64, 96, 128, 160, 255)) + (
     (224, 64, 0),
     (64, 224, 128),
@@ -1473,8 +1478,9 @@ class Box:
 
     def compose(self, layers, capture=None, crtc=None, flags=ALLOW_MODESET, objects=None):
         """layers: (plane, buffer, (x, y, w, h), {property: value or enum name}); every other plane off.
-        A plane's EOTF goes back to SDR, its rotation to none, its color pipeline to bypass, unless
-        a layer sets it; objects: other objects' {property id: value}, as colorops'."""
+        A plane's EOTF goes back to SDR, its rotation to none, its color pipeline to bypass, its
+        pixel blend mode to KMS's default, unless a layer sets it; objects: other objects'
+        {property id: value}, as colorops'."""
         changes = {
             p: {self.prop(p, OBJ_PLANE, "FB_ID"): 0, self.prop(p, OBJ_PLANE, "CRTC_ID"): 0}
             for p in self.planes + self.region_planes
@@ -1502,6 +1508,8 @@ class Box:
                 )
             if "COLOR_PIPELINE" in props:
                 values["COLOR_PIPELINE"] = 0
+            if "pixel blend mode" in props:
+                values["pixel blend mode"] = "Pre-multiplied"
             values.update(extra)
             for name in OPTIONAL_PLANE_PROPS - set(props):
                 values.pop(name, None)
@@ -1632,7 +1640,15 @@ class Box:
                     return capture
         return None
 
-    def video_and_interface(self, video_extra=None, crtc=None, capture=None, ui_rgb=(40, 200, 40)):
+    def video_and_interface(
+        self,
+        video_extra=None,
+        crtc=None,
+        capture=None,
+        ui_rgb=(40, 200, 40),
+        ui_alpha=255,
+        ui_extra=None,
+    ):
         """The video plane scaled to the screen, NV12 BT.709 limited; the interface over its top half,
         transparent below. Returns (error, interface pixel, video pixel, expected video colour)."""
         width, height = self.mode.hdisplay, self.mode.vdisplay
@@ -1640,7 +1656,7 @@ class Box:
         video = Buffer(self.drm, 640, 360, NV12)
         video.fill_yuv(code)
         ui = Buffer(self.drm, width, height, ARGB8888)
-        ui.fill_rgb(ui_rgb, 255, range(height // 2))
+        ui.fill_rgb(ui_rgb, ui_alpha, range(height // 2))
         ui.fill_rgb((0, 0, 0), 0, range(height // 2, height))
         layers = [
             (
@@ -1654,7 +1670,12 @@ class Box:
                     **(video_extra or {}),
                 ),
             ),
-            (self.ui_plane, ui, (0, 0, width, height), self.layer_zpos(self.ui_plane, 1)),
+            (
+                self.ui_plane,
+                ui,
+                (0, 0, width, height),
+                {**self.layer_zpos(self.ui_plane, 1), **(ui_extra or {})},
+            ),
         ]
         error = self.compose(layers, capture, crtc)
         want = to8(
@@ -1687,6 +1708,36 @@ class Box:
             not error and diff(ui, (40, 200, 40)) <= TOLERANCE and diff(video, want) <= TOLERANCE,
             f"(errno {error}, interface {ui}, video {video} want {want})",
         )
+
+    def blend_check(self):
+        """The interface at half alpha over the video plane, in each pixel blend mode it offers."""
+        if not (self.video_plane and self.ui_plane) or not self.writeback:
+            print("SKIP blend: no video and interface planes, or no writeback connector")
+            return
+        capture = self.capture_buffer()
+        if not capture:
+            print("SKIP blend: the writeback takes no capture at this mode")
+            return
+        a = BLEND_ALPHA / 255
+        premultiplied = tuple(round(c * a) for c in BLEND_RGB)
+        cases = [("Pre-multiplied", premultiplied), ("Coverage", BLEND_RGB), ("None", BLEND_RGB)]
+        if "pixel blend mode" not in self.drm.props(self.ui_plane, OBJ_PLANE):
+            cases = [(None, premultiplied)]
+        diff = lambda p, q: max(abs(x - y) for x, y in zip(p, q))
+        for mode, rgb in cases:
+            extra = {"pixel blend mode": mode} if mode else {}
+            error, ui, _, want = self.video_and_interface(
+                capture=capture, ui_rgb=rgb, ui_alpha=BLEND_ALPHA, ui_extra=extra
+            )
+            if mode == "None":
+                expect = BLEND_RGB
+            else:
+                expect = tuple(round(c * a + w * (1 - a)) for c, w in zip(BLEND_RGB, want))
+            self.check(
+                f"blend: {mode or 'no property, KMS default'}",
+                not error and diff(ui, expect) <= TOLERANCE,
+                f"(errno {error}, interface {ui} want {expect})",
+            )
 
     def modifiers(self, props):
         """The format modifiers a plane's IN_FORMATS lists."""
@@ -3538,6 +3589,7 @@ def run(synthetic_sink, only=()):
         return box
     box.gamma()  # first: a gamma table set must leave every plane check after it passing
     box.compose_check()
+    box.blend_check()
     box.planes_all()
     box.writeback_formats()
     box.rotation()

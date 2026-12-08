@@ -55,7 +55,7 @@ In the bring-up checklist's order, each kernel's mark side by side; numbers read
 | SD boot                   | ✅  | ✅  | root media SD; 6.18 the default                    |
 | boot time                 | ✅  | ✅  | 16.0 s / 12.7 s                                    |
 | failed units              | ✅  | ✅  | 0 / 0                                              |
-| dmesg accounted           | ✅  | 🟠  | 7.3: planes with alpha and no blend mode           |
+| dmesg accounted           | ✅  | ✅  | dummy supplies, the GPIO base, the taint           |
 | RAM                       | ✅  | ✅  | 1976 MiB; `stress-ng --vm --verify`, 0 failed      |
 | ten warm reboots          | ✅  | ❓  | every device back each time                        |
 | watchdog reset            | ✅  | ✅  | 30 s set: reset at 30 s, not 16 s                  |

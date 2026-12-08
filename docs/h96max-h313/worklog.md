@@ -1275,3 +1275,24 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   exposed but blend mode not setup", one a plane.
 - `Bluetooth: hci0: command 0x0c03 tx timeout` on every boot through U-Boot today, with the packaged
   module as with `101`, and on no boot by kexec; the controller comes up powered all the same.
+
+## 2026-12-08 — the planes' pixel blend mode (`0295`)
+
+- 7.3's DRM core warns of each plane showing a format with alpha and no "pixel blend mode": six on
+  the H313. Without the property KMS assumes premultiplied pixels; the mixer blended every plane as
+  straight alpha.
+- `display.py`'s new `blend` check, the interface at alpha 128 over the video plane by writeback,
+  unpatched, no property: premultiplied (200, 100, 0) came out (177, 37, 0) against source-over's
+  (227, 62, 0), on 6.18.66 and 7.3.8.
+- `0295` exposes None, Pre-multiplied and Coverage on the UI planes and DE3's VI planes; the layer's
+  premultiplied mode and the blender's premultiply bit per pipe, the registers Roman Stratiienko's
+  2022 patch set. Both kernels: Pre-multiplied and Coverage (227, 62, 0), None (200, 100, 0), the
+  compose check as before; 7.3.8's six warnings gone.
+- The full `display.py` after `blend`: `compose` and `scope` showed the video plane black. DRM keeps
+  a plane's properties across programs, and `blend` ended on None, the interface's transparent half
+  opaque. `compose()` now sets Pre-multiplied unless a layer sets the mode, as it resets EOTF and
+  rotation.
+- 6.18.66, unpatched: 44 checks pass, `blend` fails. With `0295`: 50 pass in two full runs; one run
+  before them failed `planes-all`, each plane's colour in another's cell, passing alone 3 of 3 and
+  after `gamma`, `compose` and `blend` 2 of 2.
+- 7.3.8 with `0295`: 50 pass in two full runs.

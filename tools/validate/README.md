@@ -83,6 +83,9 @@ kernel and date; `compare` lists every case that got worse and exits 1 if any di
 - **Planes:** every plane listed; a YUV video plane and an interface plane that can sit above it.
 - **Compose:** the interface, opaque over the top half and transparent below, over a scaled video
   plane, by writeback.
+- **Blend:** the interface at half alpha over the video plane, by writeback: premultiplied colours
+  in Pre-multiplied and straight ones in Coverage blend source-over, None shows them opaque; a plane
+  without the property blends as Pre-multiplied, as KMS assumes.
 - **Planes at once:** every plane in its own cell at its own zpos, the YUV ones scaled, then a YUV
   plane over another, by writeback.
 - **LUT:** malformed blobs refused; tables applied while active and held over 60 flips; HDR10 to

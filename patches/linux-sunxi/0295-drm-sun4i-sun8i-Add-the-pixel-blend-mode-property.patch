@@ -1,0 +1,159 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] drm/sun4i: sun8i: Add the pixel blend mode property
+
+DE2 and DE3 blend a plane's pixels as coded, or as already multiplied by
+their alpha, set per channel and per blender pipe. The driver never set
+it: the blender took every plane's pixels as straight alpha, coverage,
+while KMS assumes premultiplied pixels on a plane without a "pixel blend
+mode" property. A premultiplied client's translucent pixels came out
+darker, multiplied by their alpha twice, and the DRM core warns of each
+plane that shows alpha with no blend mode.
+
+Expose the property on the UI planes, and on DE3's VI planes, which have
+pixel alpha: None, Pre-multiplied and Coverage. None takes the plane's
+alpha alone; Pre-multiplied sets the channel's premultiplied mode and
+its pipe's bit in the blender's premultiply register.
+
+Based on Roman Stratiienko's patch, which set the same registers.
+
+Link: https://lore.kernel.org/all/20220605154731.17362-1-roman.o.stratiienko@globallogic.com/
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/drivers/gpu/drm/sun4i/sun8i_ui_layer.c
++++ b/drivers/gpu/drm/sun4i/sun8i_ui_layer.c
+@@ -45,12 +45,14 @@
+ 	sun8i_mixer_drm_format_to_hw(fmt->format, &hw_fmt);
+ 
+ 	val = SUN8I_MIXER_CHAN_UI_LAYER_ATTR_ALPHA(state->alpha >> 8);
+-	if (!fmt->has_alpha)
++	if (!fmt->has_alpha || state->pixel_blend_mode == DRM_MODE_BLEND_PIXEL_NONE)
+ 		val |= SUN8I_MIXER_CHAN_UI_LAYER_ATTR_ALPHA_MODE_LAYER;
+ 	else if (state->alpha == DRM_BLEND_ALPHA_OPAQUE)
+ 		val |= SUN8I_MIXER_CHAN_UI_LAYER_ATTR_ALPHA_MODE_PIXEL;
+ 	else
+ 		val |= SUN8I_MIXER_CHAN_UI_LAYER_ATTR_ALPHA_MODE_COMBINED;
++	if (state->pixel_blend_mode == DRM_MODE_BLEND_PREMULTI)
++		val |= SUN8I_MIXER_CHAN_UI_LAYER_ATTR_BLEND_PREMULTI;
+ 	val |= hw_fmt << SUN8I_MIXER_CHAN_UI_LAYER_ATTR_FBFMT_OFFSET;
+ 	val |= SUN8I_MIXER_CHAN_UI_LAYER_ATTR_EN;
+ 
+@@ -321,6 +323,13 @@
+ 		return ERR_PTR(ret);
+ 	}
+ 
++	ret = drm_plane_create_blend_mode_property(&layer->plane,
++						   SUN8I_MIXER_BLEND_MODES);
++	if (ret) {
++		dev_err(drm->dev, "Couldn't add blend mode property\n");
++		return ERR_PTR(ret);
++	}
++
+ 	ret = drm_plane_create_zpos_property(&layer->plane, index,
+ 					     0, plane_cnt - 1);
+ 	if (ret) {
+--- a/drivers/gpu/drm/sun4i/sun8i_vi_layer.c
++++ b/drivers/gpu/drm/sun4i/sun8i_vi_layer.c
+@@ -50,12 +50,15 @@
+ 	val |= SUN8I_MIXER_CHAN_VI_LAYER_ATTR_EN;
+ 	if (layer->cfg->de_type >= SUN8I_MIXER_DE3) {
+ 		val |= SUN50I_MIXER_CHAN_VI_LAYER_ATTR_ALPHA(state->alpha >> 8);
+-		if (!fmt->has_alpha)
++		if (!fmt->has_alpha ||
++		    state->pixel_blend_mode == DRM_MODE_BLEND_PIXEL_NONE)
+ 			val |= SUN50I_MIXER_CHAN_VI_LAYER_ATTR_ALPHA_MODE_LAYER;
+ 		else if (state->alpha == DRM_BLEND_ALPHA_OPAQUE)
+ 			val |= SUN50I_MIXER_CHAN_VI_LAYER_ATTR_ALPHA_MODE_PIXEL;
+ 		else
+ 			val |= SUN50I_MIXER_CHAN_VI_LAYER_ATTR_ALPHA_MODE_COMBINED;
++		if (state->pixel_blend_mode == DRM_MODE_BLEND_PREMULTI)
++			val |= SUN50I_MIXER_CHAN_VI_LAYER_ATTR_BLEND_PREMULTI;
+ 	}
+ 
+ 	sun8i_rdma_write(layer->layer_rdma,
+@@ -656,6 +659,15 @@
+ 			return ERR_PTR(ret);
+ 		}
+ 	}
++
++	if (layer->cfg->de_type >= SUN8I_MIXER_DE3) {
++		ret = drm_plane_create_blend_mode_property(&layer->plane,
++							   SUN8I_MIXER_BLEND_MODES);
++		if (ret) {
++			dev_err(drm->dev, "Couldn't add blend mode property\n");
++			return ERR_PTR(ret);
++		}
++	}
+ 
+ 	ret = drm_plane_create_zpos_property(&layer->plane, index,
+ 					     0, plane_cnt - 1);
+--- a/drivers/gpu/drm/sun4i/sun8i_mixer.c
++++ b/drivers/gpu/drm/sun4i/sun8i_mixer.c
+@@ -20,6 +20,7 @@
+ 
+ #include <drm/drm_atomic.h>
+ #include <drm/drm_atomic_helper.h>
++#include <drm/drm_blend.h>
+ #include <drm/drm_crtc.h>
+ #include <drm/drm_framebuffer.h>
+ #include <drm/drm_gem_dma_helper.h>
+@@ -308,7 +309,7 @@
+ 	struct sun8i_mixer *mixer = engine_to_sun8i_mixer(engine);
+ 	struct drm_plane_state *plane_state;
+ 	struct drm_plane *plane;
+-	u32 route = 0, pipe_en = 0;
++	u32 route = 0, pipe_en = 0, premultiply = 0;
+ 
+ 	DRM_DEBUG_DRIVER("Committing changes\n");
+ 
+@@ -341,6 +342,8 @@
+ 		/* Route layer to pipe based on zpos */
+ 		route |= layer->index << SUN8I_MIXER_BLEND_ROUTE_PIPE_SHIFT(zpos);
+ 		pipe_en |= SUN8I_MIXER_BLEND_PIPE_CTL_EN(zpos);
++		if (plane_state->pixel_blend_mode == DRM_MODE_BLEND_PREMULTI)
++			premultiply |= SUN8I_MIXER_BLEND_PREMULTIPLY_EN(zpos);
+ 
+ 		sun8i_rdma_write(mixer->blender_rdma,
+ 				 SUN8I_MIXER_BLEND_ATTR_COORD(zpos),
+@@ -353,6 +356,8 @@
+ 	sun8i_rdma_write(mixer->blender_rdma,
+ 			 SUN8I_MIXER_BLEND_ROUTE, route);
+ 	sun8i_rdma_write(mixer->blender_rdma,
++			 SUN8I_MIXER_BLEND_PREMULTIPLY, premultiply);
++	sun8i_rdma_write(mixer->blender_rdma,
+ 			 SUN8I_MIXER_BLEND_PIPE_CTL,
+ 			 pipe_en | SUN8I_MIXER_BLEND_PIPE_CTL_FC_EN(0));
+ 
+--- a/drivers/gpu/drm/sun4i/sun8i_ui_layer.h
++++ b/drivers/gpu/drm/sun4i/sun8i_ui_layer.h
+@@ -42,6 +42,7 @@
+ #define SUN8I_MIXER_CHAN_UI_LAYER_ATTR_ALPHA_MODE_PIXEL		((0) << 1)
+ #define SUN8I_MIXER_CHAN_UI_LAYER_ATTR_ALPHA_MODE_LAYER		((1) << 1)
+ #define SUN8I_MIXER_CHAN_UI_LAYER_ATTR_ALPHA_MODE_COMBINED	((2) << 1)
++#define SUN8I_MIXER_CHAN_UI_LAYER_ATTR_BLEND_PREMULTI	((2) << 16)
+ 
+ struct sun8i_mixer;
+ struct sun8i_layer;
+--- a/drivers/gpu/drm/sun4i/sun8i_vi_layer.h
++++ b/drivers/gpu/drm/sun4i/sun8i_vi_layer.h
+@@ -41,6 +41,7 @@
+ #define SUN50I_MIXER_CHAN_VI_LAYER_ATTR_ALPHA_MODE_PIXEL	((0) << 1)
+ #define SUN50I_MIXER_CHAN_VI_LAYER_ATTR_ALPHA_MODE_LAYER	((1) << 1)
+ #define SUN50I_MIXER_CHAN_VI_LAYER_ATTR_ALPHA_MODE_COMBINED	((2) << 1)
++#define SUN50I_MIXER_CHAN_VI_LAYER_ATTR_BLEND_PREMULTI	((2) << 16)
+ 
+ #define SUN8I_MIXER_CHAN_VI_DS_N(x)			((x) << 16)
+ #define SUN8I_MIXER_CHAN_VI_DS_M(x)			((x) << 0)
+--- a/drivers/gpu/drm/sun4i/sun8i_mixer.h
++++ b/drivers/gpu/drm/sun4i/sun8i_mixer.h
+@@ -75,6 +75,11 @@
+ #define SUN8I_MIXER_BLEND_ROUTE_PIPE_MSK(n)	(0xf << ((n) << 2))
+ #define SUN8I_MIXER_BLEND_ROUTE_PIPE_SHIFT(n)	((n) << 2)
+ 
++#define SUN8I_MIXER_BLEND_PREMULTIPLY_EN(pipe)	BIT(pipe)
++#define SUN8I_MIXER_BLEND_MODES			(BIT(DRM_MODE_BLEND_PIXEL_NONE) | \
++						 BIT(DRM_MODE_BLEND_PREMULTI) | \
++						 BIT(DRM_MODE_BLEND_COVERAGE))
++
+ #define SUN8I_MIXER_BLEND_OUTCTL_INTERLACED	BIT(1)
+ 
+ #define SUN50I_MIXER_BLEND_CSC_CTL_EN(ch)	BIT(ch)
