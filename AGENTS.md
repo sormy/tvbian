@@ -381,6 +381,9 @@ player's cue to take another route; a picture that breaks is not. **Garbage is t
 better than a crash, a hang, or a picture frozen longer than a viewer accepts**: a picture the
 engine decoded with errors is handed out, marked damaged, for the client to judge.
 
+**Behaviour the hardware leaves to the driver follows established practice**: what mainline's other
+drivers and FFmpeg's own decoders do, such as a skipped picture shown again.
+
 **A driver's limit is the hardware's, measured**: a size or rate cap is set only where the hardware
 fails past it, and its patch names the test that shows it, at the limit and one step past.
 
