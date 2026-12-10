@@ -835,3 +835,46 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
   5.22 ms (`hevc_rkmpp` 2.55), the GPU's rate unchanged at 72.0 against 72.4 fps (`hevc_rkmpp`
   75.8), 18.3 read by the CPU against 18.2, the MD5 software's; `dcache_inval_poc` gone from the
   profile. The suite 111 pass, none failing.
+
+## 2026-12-09: AFBC listed for a codec Cedrus does not compress
+
+- On the H313 (7.3.8) Chromium got no context: `vaCreateContext failed`, the clip decoded on the
+  CPU, the video engine's interrupts still. Chromium's file sets `TVB_VA_AFBC=1`; with it FFmpeg's
+  VA decode of H.264 1080p60 fails the same way, without it decodes at 139 a second. Cedrus lists
+  `AS12` for an H.264 stream and `VIDIOC_S_FMT` keeps NV12 (its AFBC covers VP9 and H.265); the
+  request backend refused the format it did not ask for.
+- The backend now drops compression where the engine keeps its plain format: H.264 at 139 a second
+  with the switch on, VP9 still `AS12`.
+
+## 2026-12-09: H.264 High encode written as Main on `rkvenc`
+
+- `video.py --engine vaapi --suite profile` on the 3518 (7.3.8 next2, `rkvenc`): High `broken`, its
+  stream read back as Main; Constrained Baseline and Main pass at 53.6 dB. The v4l2m2m backend set
+  the encoder's Main for VA's High on every engine, for `meson-gxl`, whose menu ends at Main;
+  `rkvenc`'s lists High.
+- High is offered on the encoder's High where its menu lists it, on Main where not; the profile set
+  is the first the device takes. The same suite: High passes at 53.6 dB, the other two unchanged.
+- The M20 (7.3.7, `meson-venc-h264`, menu Main alone), the same suite: High written as Main, as
+  designed, which the suite counts `broken`; Main `software`, the encoder's interrupt not among
+  `/proc/interrupts`' lines at rest, so the suite sees no hardware; both as before the change, whose
+  only Main candidate is unchanged.
+- Tried: High not offered where the menu ends at Main. On the M20 (7.3.7) FFmpeg 7.1's `h264_vaapi`
+  with no `-profile` then fails, "No usable encoding entrypoint found for profile
+  VAProfileH264High": it asks High and takes no other. Main's fallback for High is back.
+- With the fallback back, the M20 (7.3.7): `h264_vaapi` with no `-profile` writes 30 frames, Main;
+  the suite's Main passes at 50.4 dB, High is `broken`, a Main stream where High was asked.
+- `video.py`'s profile check now counts a stream of a lower profile that the asked one's decoder
+  plays (Constrained Baseline, Main, High) as `unoffered`: High on the M20 (7.3.8, `meson-venc` with
+  Constrained Baseline and Main) reads `unoffered`, Main written, 50.4 dB.
+
+## 2026-12-09: a call's encoder handed surfaces laid out for a decoder
+
+- Chromium's call on the M2 Plus (6.1, MPP, `TVB_VA_AFBC=1`) left the hardware encoder for OpenH264
+  in 3 runs of 5. At each resolution change MPP refused the input:
+  `invalid set w:h [960:540] stride [1440:0]`. The surfaces were the driver's own, in the AFBC
+  layout (pitch 12 bits a pixel, no chroma offset): new surfaces took the newest decode config's
+  layout, and the call's receiving decoder shares Chromium's VA display with its encoder. With AFBC
+  off, 3 runs of 3 kept the hardware.
+- A config that does not decode now clears that profile. The same call, AFBC on: hardware in 5 runs
+  of 5, 29.7 to 30.0 sent, no stride error. 4K60 H.264 and VP9 in Chromium, every layout: 57.5 to
+  60.0 on screen.

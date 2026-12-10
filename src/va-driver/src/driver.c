@@ -232,8 +232,7 @@ static VAStatus create_config(VADriverContextP ctx, VAProfile profile, VAEntrypo
         free(config);
         return VA_STATUS_ERROR_ALLOCATION_FAILED;
     }
-    if (entrypoint == VAEntrypointVLD)
-        DRIVER(ctx)->decoding = profile;
+    DRIVER(ctx)->decoding = entrypoint == VAEntrypointVLD ? profile : VAProfileNone;
     return VA_STATUS_SUCCESS;
 }
 

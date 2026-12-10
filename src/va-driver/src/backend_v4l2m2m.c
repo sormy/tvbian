@@ -127,7 +127,9 @@ static const struct v4l2_candidate m2m_candidates[] = {
       V4L2_MPEG_VIDEO_H264_PROFILE_CONSTRAINED_BASELINE, false },
     { VAProfileH264Main, ENC, V4L2_PIX_FMT_H264, H264_PROFILE,
       V4L2_MPEG_VIDEO_H264_PROFILE_MAIN, false },
-    /* a Main stream is a High one: clients ask High first */
+    { VAProfileH264High, ENC, V4L2_PIX_FMT_H264, H264_PROFILE,
+      V4L2_MPEG_VIDEO_H264_PROFILE_HIGH, false },
+    /* where the menu ends at Main: a Main stream is a High one, and FFmpeg's default is High */
     { VAProfileH264High, ENC, V4L2_PIX_FMT_H264, H264_PROFILE,
       V4L2_MPEG_VIDEO_H264_PROFILE_MAIN, false },
     { VAProfileHEVCMain, ENC, V4L2_PIX_FMT_HEVC, HEVC_PROFILE,
@@ -580,19 +582,21 @@ static int service(struct driver *drv, struct m2m *m, VASurfaceID wanted, bool f
     return 0;
 }
 
-static void set_control(int fd, uint32_t id, int value)
+static bool set_control(int fd, uint32_t id, int value)
 {
     struct v4l2_control control = { .id = id, .value = value };
-    ioctl(fd, VIDIOC_S_CTRL, &control);
+    return !ioctl(fd, VIDIOC_S_CTRL, &control);
 }
 
-/* the client's H.264 profile, which the device writes into the SPS: its default is its own */
+/* the client's H.264 profile, which the device writes into the SPS: its default is its own; the
+ * first the device takes, as offered */
 static void h264_profile(int fd, VAProfile profile)
 {
     for (unsigned i = 0; i < sizeof(m2m_candidates) / sizeof(m2m_candidates[0]); i++)
         if (m2m_candidates[i].profile == profile && m2m_candidates[i].entrypoint != VLD &&
-            m2m_candidates[i].menu == H264_PROFILE)
-            set_control(fd, H264_PROFILE, m2m_candidates[i].item);
+            m2m_candidates[i].menu == H264_PROFILE &&
+            set_control(fd, H264_PROFILE, m2m_candidates[i].item))
+            return;
 }
 
 /* the longest GOP the device takes: the client marks every IDR it wants, and a forced key frame

@@ -831,6 +831,11 @@ static int configure_session(struct request_ctx *rq, const struct request_codec 
         return -errno;
     if ((ret = one_plane(rq, &rq->capture, &rq->picture)) < 0)
         return ret;
+    /* an engine may list AFBC it does not write for this codec, and keep its plain format */
+    if (rq->picture.pixelformat != wanted && rq->compressed_modifier) {
+        rq->compressed_modifier = 0;
+        wanted = capture_format(rq, ten_bit);
+    }
     /* a format the driver did not keep would be read as one it is not */
     if (rq->picture.pixelformat != wanted)
         return -ENOTSUP;

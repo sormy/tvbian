@@ -123,8 +123,9 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
 - **`meson-gxl` 10-bit:** the decoder writes HEVC Main 10 and VP9 profile 2 as 8-bit NV12; a P010
   surface gets each sample widened, by the CPU, when it is read.
 - **MPP's 8K class** is 8192×4320: a taller stream, which the RK3528 decodes, is refused.
-- **H.264 High encode** is offered where the encoder's menu lists Main: a Main stream is a High one,
-  and FFmpeg asks High first.
+- **H.264 High encode** writes High where the encoder's menu lists it, and Main where the menu ends
+  at Main: a Main stream is a High one, and FFmpeg's `h264_vaapi` asks High by default, failing
+  where it is not offered.
 - **`rk35xx` 10-bit, NV15:** MPP's only 10-bit output, which VA cannot name. The driver lists NV12
   for a 10-bit config, and a surface the client makes so gets each picture unpacked by the CPU. A
   client that asks for P010 surfaces gets MPP's NV15 as it is: exported as one `DRM_FORMAT_NV15`

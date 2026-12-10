@@ -296,7 +296,8 @@ struct driver {
     struct handle_table images;
     /* a surface was exported: a client may take its layout for every surface's */
     bool layout_seen;
-    /* the profile of the newest decode config, which surfaces made next are for */
+    /* the profile of the newest config if it decodes, which surfaces made next are for; none after
+     * an encode or video-processing config, whose surfaces a decoder's layout would not suit */
     VAProfile decoding;
 };
 
