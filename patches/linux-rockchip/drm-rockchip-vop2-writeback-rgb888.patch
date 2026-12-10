@@ -1,0 +1,33 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] drm/rockchip: vop2: Offer the writeback's 24-bit format as RGB888
+
+The writeback engine's "BGR888" writes blue first in memory, which is
+DRM's RGB888; offered as BGR888, a capture comes back with red and blue
+exchanged. Offer it as what it writes.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+@@ -2859,7 +2859,7 @@
+ 	switch (format) {
+ 	case DRM_FORMAT_ARGB8888:
+ 		return VOP2_WB_ARGB8888;
+-	case DRM_FORMAT_BGR888:
++	case DRM_FORMAT_RGB888:
+ 		return VOP2_WB_BGR888;
+ 	case DRM_FORMAT_RGB565:
+ 		return VOP2_WB_RGB565;
+diff --git a/drivers/gpu/drm/rockchip/rockchip_vop2_reg.c b/drivers/gpu/drm/rockchip/rockchip_vop2_reg.c
+--- a/drivers/gpu/drm/rockchip/rockchip_vop2_reg.c
++++ b/drivers/gpu/drm/rockchip/rockchip_vop2_reg.c
+@@ -240,7 +240,7 @@
+ };
+ 
+ static const u32 formats_wb[] = {
+-	DRM_FORMAT_BGR888,
++	DRM_FORMAT_RGB888,
+ 	DRM_FORMAT_ARGB8888,
+ 	DRM_FORMAT_RGB565,
+ 	DRM_FORMAT_NV12,

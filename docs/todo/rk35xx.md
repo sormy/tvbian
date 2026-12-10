@@ -25,8 +25,6 @@ then missing features, the most used first; then performance short of stock or t
       today, and `mtd_vendor_storage`, deferred; 6.12's `screen.py` finds an XRGB8888 GBM config.
 - [ ] **6.1: writeback at 4K captures the frame shown.** It writes 3840x2160 whole, but a capture
       now and then holds the frame before: `screen 4K: frame differs from frame` fails.
-- [ ] **6.1: writeback in BGR888 as listed.** The VOP writes RGB888's byte order for it: red and
-      blue swapped (`writeback: BG24`).
 - [ ] **6.12: HDMI writeback after composite.** Commits still succeed, but a capture is refused.
 - [ ] **Composite writeback captures the picture, or is refused.** On the RK3528 it signals each
       capture done but leaves the buffer unwritten, at a field's height or a frame's.

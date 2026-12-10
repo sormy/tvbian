@@ -10,6 +10,7 @@ the branch tip Rockchip has fixed part of two, so those carry only the rest.
 | `net-stmmac-skip-absent-mdio-reset-gpio`            | a WARN + ~416 lines of trace at every boot; Rockchip fixed one call site    |
 | `bluetooth-hci-h4-serdev`                           | serdev `hci_h4`: BT with no `hciattach`, once it answers steadily           |
 | `bluetooth-hci-h4-aic8800-bdaddr`                   | the AIC8800's BT on a made-up address: Wi-Fi's + 1 instead                  |
+| `drm-rockchip-vop2-writeback-rgb888`                | writeback's 24-bit format offered as RGB888, the byte order it writes       |
 | `drm-rockchip-tve-unknown-connector`                | the AV jack, never sensed, seen as connected: the console 720x576 on HDMI   |
 | `drm-rockchip-tve-composite-connector`              | the AV jack as `TV-1`, not `Composite-1` as on every other SoC              |
 | `drm-rockchip-vop2-esmart-lb-mode-param`            | the Esmart line buffers' split from the command line, over the tree's       |

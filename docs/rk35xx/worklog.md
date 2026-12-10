@@ -44,3 +44,12 @@ The vendor kernel, 6.1: its patches and fixes.
   Not the power domain: the PMU reads it on and not idle. next2's tree gives the GPU `SRST_A_GPU`,
   which mainline Lima asserts on runtime suspend; 6.1's tree names no reset, so its Lima never
   releases it. Fixed on next2's side, below.
+
+## 2026-12-08 — vendor writeback's 24-bit format as the byte order it writes
+
+- The 3518, 6.1.172, `display.py --only writeback_formats`: `BG24` failed, red and blue exchanged;
+  `AR24`, `RG16`, `NV12` passed. The engine's "BGR888" mode writes blue first in memory, DRM's
+  `RGB888`, as mainline's table already lists it.
+- `drm-rockchip-vop2-writeback-rgb888.patch`, on 6.1 and 6.12: `formats_wb` and the mode's mapping
+  say `RGB888`. 6.1.172 and 6.12.69 rebuilt, each image entered by kexec: `RG24`, `AR24`, `RG16`,
+  `NV12` pass.
