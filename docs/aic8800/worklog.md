@@ -118,3 +118,20 @@
   three 10 s `rtcwake -m freeze`: H313 6.18.66 6 of 6 (two reloads) and 7.3.7 3 of 3, Wi-Fi back
   each time; without it 13 of 15 reset. HK1, whose suspend needs its remote: on 6.1.172, 6.12.69 and
   7.3.7 next2 the patched driver loads after a full reload and associates, 5 pings of 5.
+
+## 2026-12-09 — every chip's firmware packaged
+
+- An H96 Max RK3528 unit carries `5449:0145`, the driver's `SDIO_DEVICE_ID_AIC8801`, where stock's
+  log on another unit shows the D80. The driver asked for `aic8800/fw_patch_table_u03.bin`, absent,
+  and powered the card off.
+- That board's stock image ships the AIC8800, DC and D80 sets: the vendor fits any of them.
+- `tvb-firmware-aic8800` now carries radxa's whole `fw/` tree at `fce8802`, one directory per chip,
+  as patch 16 maps each chip ID: `aic8800`, `aic8800DC`, `aic8800D80`, `aic8800D80N`,
+  `aic8800D80X2`. The D80 files equal those shipped before. Built, not run: no AIC8800, DC, D80N or
+  D80X2 box here.
+- No antenna setting in the driver: `ant_div` is diversity, `module0_`/`module1_` in the AIC8800's
+  config follow `vendor_info`, an efuse byte the module maker burns, `module0` when unset. A board's
+  antenna shows only as its image's `txpwr_loss` and `ofst_*` values.
+- The H96 Max RK3528's stock image: its AIC8800 and DC userconfigs equal radxa's key for key; its
+  D80 one is the older key layout, the same power levels, loss and offsets off. Nothing tuned for
+  the board.

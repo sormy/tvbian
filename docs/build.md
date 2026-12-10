@@ -240,7 +240,7 @@ for two, both older than or identical to the stock builds.
 | ----------------- | -------------------------- | ----------------------- |
 | Seekwave SWT6621S | 3518, 3518D stock          | `tvb-firmware-swt6621s` |
 | MT7668            | M20 stock                  | `tvb-firmware-mt7668`   |
-| AIC8800D80        | radxa-pkg/aic8800          | `tvb-firmware-aic8800`  |
+| AIC8800 family    | radxa-pkg/aic8800          | `tvb-firmware-aic8800`  |
 | meson vdec, venc  | M20 stock; WAVE420L, newer | `tvb-firmware-amlogic`  |
 
 The meson H.264 file is the factory's newer GXL build and shadows Debian's on any Amlogic box. Three

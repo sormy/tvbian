@@ -262,6 +262,7 @@ below.
 | `docs/todo/x98h.md`             | the X98H: what is left                      |
 | `docs/todo/h96max-m20.md`       | the H96 Max M20: what is left               |
 | `docs/todo/h96max-m2-plus.md`   | the H96 Max M2 Plus: what is left           |
+| `docs/todo/h96max-rk3528.md`    | the H96 Max RK3528: what is left            |
 | `docs/todo/hk1-rbox-k8s.md`     | HK1 RBOX K8S                                |
 | `docs/todo/swt6621s.md`         | the SWT6621S Wi-Fi/BT: what is left         |
 | `docs/todo/website.md`          | tvbian.com: what the page still lacks       |

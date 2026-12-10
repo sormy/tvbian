@@ -81,3 +81,16 @@
 - `boards/h96max-rk3528/next2/board.dts` regenerated: `vdec_mmu` without
   `rockchip,disable-mmu-reset`, `CLK_HEVC_CA_RKVDEC` its third clock, as on every RK3528 next2 tree.
   Untested on this box; the 3518, 3518D, R69-1 and HK1 carry it.
+
+## 2026-12-09 — an owner's report: the radio is an AIC8800, not the D80
+
+The owner's unit, installed to the eMMC and upgraded, on the vendor 6.1.172 kernel: Ethernet up at
+100 Mbit, suspend from the remote's power key and IR wake work (`PM: suspend entry (deep)`, then
+resume, in their dmesg). Wi-Fi and Bluetooth down.
+
+- Its card reads `vid:0x5449 did:0x0145`, `SDIO_DEVICE_ID_AIC8801` in the driver; stock's log
+  (Daninet's) shows `0xC8A1:0x0082`, the D80. One PCB, two radios.
+- The driver asked for `aic8800/fw_patch_table_u03.bin`, which `tvb-firmware-aic8800` lacked, and
+  powered the card off; Bluetooth's `0x0c03` timeouts follow from that.
+- The stock image ships the AIC8800, DC and D80 sets. Fix: the package carries every chip's set.
+  Built, not run.

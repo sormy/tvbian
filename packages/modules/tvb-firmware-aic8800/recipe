@@ -1,4 +1,4 @@
-# AIC8800D80's firmware, shared by every board carrying it
+# the AIC8800 family's firmware, every chip's, shared by every board carrying one
 Source: firmware/aic8800
 Mode: files
 Kind: own

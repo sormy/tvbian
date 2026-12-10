@@ -13,7 +13,7 @@
 | SoC           | RK3528; factory tree, stock package chip `3528`                                |
 | RAM marking   | 8× Samsung K4B4G0446B DDR3, 4 per side; an owner's photos                      |
 | Storage       | Samsung `KLMCG2KETM-B041`, 64 GB; an owner's unit                              |
-| Radio         | AIC8800D80, rev 7, sub-ID 2, on SDIO; Bluetooth on `uart2`                     |
+| Radio         | AIC8800D80 (stock's log) or AIC8800 (an owner's unit), SDIO; BT on `uart2`     |
 | Radio marking | `SKYWB8800 / SG-WB800E` by its owner; the photo reads `WB8800D80`              |
 | Ethernet      | 10/100, the SoC's internal PHY; H81601S magnetics                              |
 | Ports         | HDMI, USB-A 3.0, USB-A 2.0, LAN, microSD, AV, SPDIF, IR, DC 5 V                |
@@ -119,7 +119,7 @@ for the AIC8800D80 at the same revision and sub-ID.
 | `mtest` over RAM                | ❓   | Not run                                                |
 | Boots from microSD              | ✅   | An owner's unit, by email                              |
 | Boots from a USB stick          | ❓   | Not run                                                |
-| Network and `ssh`               | ❓   | Not run                                                |
+| Network and `ssh`               | ✅   | An owner's unit: Ethernet, `apt upgrade`               |
 | Loaders at sectors 64 and 16384 | ✅   | The image's: the stock idblock, our U-Boot             |
 | `board.dtb` installed as built  | ✅   | Byte-identical in the built image                      |
 | Firmware packaged               | ✅   | `tvb-firmware-aic8800`; its calibration equals stock's |
@@ -191,9 +191,9 @@ for the AIC8800D80 at the same revision and sub-ID.
 
 | Check                        | Mark | Evidence                                             |
 | ---------------------------- | ---- | ---------------------------------------------------- |
-| Ethernet speeds and rate     | 🟡   | The M2 Plus's internal PHY, the same `gmac0`         |
-| Wi-Fi bands and throughput   | 🟡   | The R69-1's AIC8800D80, the same revision and driver |
-| Bluetooth up, scans          | 🟡   | The R69-1's, on `uart2` as stock runs it             |
+| Ethernet speeds and rate     | 🟡   | Links at 100 Mbit on an owner's unit; rate not run   |
+| Wi-Fi bands and throughput   | ❌   | An AIC8800 unit lacked its firmware; added, untested |
+| Bluetooth up, scans          | ❌   | `0x0c03` timeouts, the radio unpowered; as Wi-Fi     |
 | Remote pairs over Bluetooth  | ❓   | Not run                                              |
 | Addresses stable, the unit's | ❓   | Not run                                              |
 | Per-unit firmware named      | ✅   | Calibration equal to stock's in every enabled value  |
