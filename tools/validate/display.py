@@ -3404,18 +3404,22 @@ class Composite:
                 detail if ready else "no frame in 2 s",
             )
             print(f"RECORD composite {name} writeback bars: {seen}")
-        self.drm.commit(
-            {
-                crtc: {self.prop(crtc, OBJ_CRTC, "ACTIVE"): 0},
-                self.connector: {self.prop(self.connector, OBJ_CONNECTOR, "CRTC_ID"): 0},
-                plane: {
-                    self.prop(plane, OBJ_PLANE, "FB_ID"): 0,
-                    self.prop(plane, OBJ_PLANE, "CRTC_ID"): 0,
-                },
+        # the CRTC off whole, the writeback with it: left enabled with the writeback alone, every
+        # later commit moving the writeback is refused
+        off = {
+            crtc: {
+                self.prop(crtc, OBJ_CRTC, "ACTIVE"): 0,
+                self.prop(crtc, OBJ_CRTC, "MODE_ID"): 0,
             },
-            ALLOW_MODESET,
-        )
-        self.detach_writeback()
+            self.connector: {self.prop(self.connector, OBJ_CONNECTOR, "CRTC_ID"): 0},
+            plane: {
+                self.prop(plane, OBJ_PLANE, "FB_ID"): 0,
+                self.prop(plane, OBJ_PLANE, "CRTC_ID"): 0,
+            },
+        }
+        if self.writeback is not None:
+            off[self.writeback] = {self.prop(self.writeback, OBJ_CONNECTOR, "CRTC_ID"): 0}
+        self.drm.commit(off, ALLOW_MODESET)
         if encoder is None:
             print(f"SKIP composite {name} encoder: no TV encoder node, or the output never came on")
             return

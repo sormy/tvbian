@@ -80,3 +80,14 @@ The vendor kernel, 6.1: its patches and fixes.
   3518, FFmpeg 7.1 rebuilt: 6.1 and 6.12.69 `rkmpp` pass all three, 45.6 dB; `vaapi` over MPP all
   three, 54.2 dB. 6.12.69 by kexec from 6.1 had no render node (`gpmmu dte write test fail`, the
   build before the Lima fix); booted once through U-Boot, `vaapi` passed.
+
+## 2026-12-09 — HDMI writeback after composite: the test's teardown
+
+- The 3518, 6.12.69: HDMI writeback passed, then after `display.py composite` every capture failed
+  with EINVAL, at full size and half. DRM's debug:
+  `[CRTC:117:video_port1] enabled/connectors mismatch`. The composite teardown set `ACTIVE` 0 but
+  kept VP1's mode, so VP1 stayed enabled with the writeback connector alone; detaching the writeback
+  after it failed, unchecked, and every later commit moving the writeback was refused.
+- `display.py`'s composite teardown now turns the CRTC off whole, `MODE_ID` 0, and takes the
+  writeback off in the same commit. The same box after it: `AR24`, `RG16`, `NV12` pass after
+  composite (`BG24` waits for the RGB888 patch in this kernel). Not a kernel fault; its todo goes.
