@@ -2983,3 +2983,20 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
 - `opp-leave-a-table-outliving-its-user-as-new.patch`: the current OPP put with the static OPPs,
   `enabled` cleared with the regulators. The 3518, its image by kexec: three `rmmod`/`modprobe`
   rounds, a render node each, no warning; `glmark2-es2-drm` `build` 112 fps after them.
+
+## 2026-12-09 — the VOP's IOMMU disabled at shutdown
+
+- The M2 Plus, 6.1 entered by `kexec_once` from 7.3.8:
+  `rk_iommu ff847e00.iommu: Enable stall request timed out ... status: 0x00018b` and
+  `vp0 failed to attach dma mapping, -110` from boot, then 60 a second through every Chromium play,
+  about 890 a case. `0x18b` is paging on and a page fault active: the attach-only IOMMU, which only
+  its master's detach disables, kept paging through 7.3.8's tables into 6.1, and no detach comes
+  before a kexec.
+- `iommu-rockchip-attach-only.patch` now disables it at shutdown, the VOP shut down first by its
+  device link; `iommu-rockchip-reset-a-bank-stuck-on-a-fault.patch` refreshed on it. Without: 7.3.8
+  then 6.1, 19 errors at boot. With, its image by `kexec_once`: two rounds, 0 each; the VOP's IRQ
+  ran on 7.3.8, HDMI `connected` on 6.1.
+- 6.1 booted cold: no such error. Chromium's VP9 1080p60, three `browser.py` runs: one passed all
+  ten cases, two failed one each (`fullscreen` 56.8, `full` 43.4 on screen), decoding at 60.0, the
+  DDR at 786 MHz throughout. Before, by kexec: `page` 52.1 and 53.4. A GPU held at 800 MHz did not
+  take: `min_freq` 800, `cur_freq` 500.

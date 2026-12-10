@@ -11,16 +11,18 @@ With rockchip,disable-device-link-resume, runtime resume and suspend
 leave the IOMMU alone, and the master's attach and detach, which run
 with the master set up, enable and disable it.
 
+No detach comes before a kexec, so the IOMMU keeps paging through the
+old kernel's tables into the next kernel, which reuses their memory:
+the VOP faults on its first fetch, and a vendor kernel's attach then
+times out on every commit. Disable it at shutdown, the VOP shut down
+first by its device link.
+
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
- drivers/iommu/rockchip-iommu.c | 7 +++++--
- 1 file changed, 5 insertions(+), 2 deletions(-)
-
 diff --git a/drivers/iommu/rockchip-iommu.c b/drivers/iommu/rockchip-iommu.c
-index 21af2f6..228208b 100644
 --- a/drivers/iommu/rockchip-iommu.c
 +++ b/drivers/iommu/rockchip-iommu.c
-@@ -112,6 +112,7 @@ struct rk_iommu {
+@@ -112,6 +112,7 @@
  	struct clk_bulk_data *clocks;
  	int num_clocks;
  	bool reset_disabled;
@@ -28,7 +30,7 @@ index 21af2f6..228208b 100644
  	struct iommu_device iommu;
  	struct list_head node; /* entry in rk_iommu_domain.iommus */
  	struct iommu_domain *domain; /* domain to which iommu is attached */
-@@ -1259,6 +1260,8 @@ static int rk_iommu_probe(struct platform_device *pdev)
+@@ -1259,6 +1260,8 @@
  
  	iommu->reset_disabled = device_property_read_bool(dev,
  					"rockchip,disable-mmu-reset");
@@ -37,7 +39,18 @@ index 21af2f6..228208b 100644
  
  	/*
  	 * Take every clock the devicetree provides.  Most IOMMU instances
-@@ -1332,7 +1335,7 @@ static int __maybe_unused rk_iommu_suspend(struct device *dev)
+@@ -1325,6 +1328,10 @@
+ 		devm_free_irq(iommu->dev, irq, iommu);
+ 	}
+ 
++	/* No detach comes before a kexec: the next kernel must not walk our tables */
++	if (iommu->attach_only && iommu->domain != &rk_identity_domain)
++		rk_iommu_disable(iommu);
++
+ 	pm_runtime_force_suspend(&pdev->dev);
+ }
+ 
+@@ -1332,7 +1339,7 @@
  {
  	struct rk_iommu *iommu = dev_get_drvdata(dev);
  
@@ -46,7 +59,7 @@ index 21af2f6..228208b 100644
  		return 0;
  
  	rk_iommu_disable(iommu);
-@@ -1343,7 +1346,7 @@ static int __maybe_unused rk_iommu_resume(struct device *dev)
+@@ -1343,7 +1350,7 @@
  {
  	struct rk_iommu *iommu = dev_get_drvdata(dev);
  

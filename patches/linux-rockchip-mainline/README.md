@@ -151,7 +151,7 @@ Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on th
 | `drm-rockchip-vop2-rk3528-pq2sdr.patch`                    | RK3528 VP0: the bottom plane from PQ to SDR, a colorop pipeline                                                 |
 | `drm-rockchip-vop2-rk3528-vp1-p2i-resync.patch`            | RK3528 VP1: P2I re-synced after an underflow, as the vendor does                                                |
 | `drm-rockchip-vop2-post-buf-empty-with-a-plane.patch`      | POST_BUF_EMPTY on from a port's first plane: no storm while VP1's encoder settles                               |
-| `iommu-rockchip-attach-only.patch`                         | An IOMMU only its master enables                                                                                |
+| `iommu-rockchip-attach-only.patch`                         | An IOMMU only its master enables, disabled at shutdown for the next kernel                                      |
 | `iommu-rockchip-reset-a-bank-stuck-on-a-fault.patch`       | IOMMU: an idle bank stuck on a replayed fault reset unstalled, not left wedged                                  |
 | `media-rc-keymaps-h96max-m2-plus.patch`                    | The M2 Plus's IR remote keymap                                                                                  |
 | `media-rc-keymaps-r69-1.patch`                             | The R69-1's IR remote keymap                                                                                    |
