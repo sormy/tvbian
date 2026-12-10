@@ -10,6 +10,11 @@ Highest first: a tier, then its items in order of reach.
 
 ### 1. A picture wrong, lost or frozen in a Debian program
 
+- [ ] **`meson-gxl` H.264 1080p60 in Chromium at 60 a second**: on the M20 Chromium decodes 34 to 38
+      a second, where FFmpeg into surfaces does 64.
+- [ ] **`meson-gxl` decode read back by the CPU runs to the end**: on the M20 (7.3.7) FFmpeg's
+      `-hwaccel vaapi` without `-hwaccel_output_format vaapi` stops after 8.5 s of an H.264 1080p60
+      clip with `Input/output error`.
 - [ ] **HEVC 1080p60 in WebKit on `rk35xx-next2` now and then decodes nothing**: one Falkon file run
       of several, the others at full rate; GStreamer's `vah265dec` into DMA-BUF alone, 30 runs of 30
       whole.
@@ -160,3 +165,22 @@ Highest first: a tier, then its items in order of reach.
 - MPP's sync of each picture out of its cached group gone, the 10-bit path decoding into the
   driver's own memory as 8-bit does: CPU a frame 6.59 to 5.22 ms, `hevc_rkmpp` 2.55; the rate
   unchanged, the engine its limit. Left: the CPU's other 2.7 ms a frame.
+
+## Appendix: `meson-gxl` in Chromium
+
+- 2026-12-09, the M20 (7.3.7), H.264 1080p60, 10 s of Chromium's GPU process under `strace`: its
+  decoding thread spends 0.48 s in 635 `VIDIOC_QBUF`, 0.18 s in 1051 `VIDIOC_DQBUF` and 0.59 s in
+  1890 `DMA_BUF_IOCTL_SYNC`; the box is 93% idle. `perf`: its waits are on the V4L2 device's mutex,
+  from `vaEndPicture`. Not CPU-bound: next, how many pictures Chromium keeps in flight against the
+  decoder's latency.
+- The same clip through FFmpeg with CPU readback, which syncs each picture before sending the next:
+  `vaSyncSurface` returns `VA_STATUS_ERROR_DECODING_ERROR` after a 2.1 s wait, 7 pictures in. Into
+  surfaces FFmpeg never syncs and runs at 64 a second. The clip is Baseline,
+  `max_num_reorder_frames` 0, `max_dec_frame_buffering` 1, so no picture is held for reordering: the
+  decoder gives a picture back only once a later packet arrives. Suspected: the stream parser finds
+  a frame's end from the next start code.
+- Confirmed a kernel item, on the Amlogic page as "Pictures in decode order on request": the GXLX2's
+  legacy H.264, MPEG-1/2 and MPEG-4 microcode holds each picture until the next packet; an end
+  marker after each packet does not release it. The driver's drain on a quiet sync is the workaround
+  in place: a client syncing every picture drains and reopens the session per picture, and its
+  references are lost. The fix is the multi-instance microcode.

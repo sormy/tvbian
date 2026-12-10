@@ -454,3 +454,523 @@
   15.9 ms, longest 38.2, 561 ms in all; labwc's 20, 0.1 ms each. Each bar change redraws Chromium's
   whole page; the display commit carrying it, the video's flip with it, waits on that job, and the
   buffer it replaces comes back two frames late.
+
+## 2026-12-08 — YouTube 4K60 on the M2 Plus: the network, then the page
+
+- `youtube.py`, Big Buck Bunny VP9 4K60, next2 7.3.8, as shipped: 12–21 on screen, 21–34 decoded a
+  second, clock 0.41–0.64×, 0.0 s buffered ahead in every play: the video starved.
+- `CHROMIUM_FLAGS=--disable-quic`: 8.8 s buffered, 48–51 decoded a second, yet 12–17 on screen, 36
+  dropped a second, CPU 96%. The video on Cluster0 at 1197x673, not composited.
+- The local VP9 4K60 clip through MSE, `browser.py`: 60 decoded, 53–60 on screen in every layout,
+  full width and 160px passing. The video path carries 4K60; YouTube's page does not leave it CPU.
+- In the YouTube tab's renderer, two main threads at 73–94% each, one its service worker's; about
+  1000 minor faults a second each, no swap, no reclaim: JavaScript, not memory pressure.
+- `--disable-quic` now in `tvb-va-driver`'s Chromium flags; the browser process carries it. Five
+  plays: 45–51 decoded a second, clock 0.61–0.83×, against 21–34 and 0.41–0.64× with QUIC. Two
+  windowed plays still ended with 0.0 s buffered, the decoder at 45–50: the network is not yet out
+  of the way there, the box's Wi-Fi holes a suspect.
+
+## 2026-12-08 — the bar's redraw: Skia's draws unscissored
+
+- `overlay`, H.264 1080p60, next2 7.3.8, labwc with wlroots `0008`, 3 s traced (viz, gpu, the GPU
+  scheduler): 168 frames; viz's damage `0,0 0x0` in 155, `21,1410 59x28` in 12, the bar. The GPU's
+  pixel jobs: labwc's 13, 0.1 ms median; Chromium's 26, of which 13, one per bar update every 250
+  ms, took 13 to 18 ms.
+- Mesa's Gallium trace (`GALLIUM_TRACE`) crashes Chromium's GPU process, exit 139: not usable.
+- `LIMA_DEBUG=dump` over the same play: Chromium's 97 composite jobs cover all 141×94 tiles of its
+  2256×1503 buffer, every draw's scissor the whole buffer; its raster jobs, 2272×128. lima bounds a
+  job by the union of its draws' scissors, the viewport where the scissor is off (`lima_draw.c`),
+  and reloads and writes back every tile in it.
+- Skia crops a quad to a rect clip by geometry and turns the scissor off. Its GL backend passes a
+  pass's content bounds to a tiler only through `GL_QCOM_tiled_rendering`
+  (`GrGLGpu::beginCommandBuffer`), which Mesa does not offer. Next: a `patch.py` change scissoring
+  each draw of a pass to its content bounds, as wlroots `0008` does for labwc.
+- Debian's security build, 156.0.8078.129, carries a newer Skia than 156.0.8078.79, whose debug
+  symbols are the only ones Debian publishes: `onBindPipeline` there sets `fCurrentPipelineBounds`
+  (`this+0x88`) to `{0, 0, width, height}` and scissors an unscissored draw to it, off when it is
+  the whole target. `fContentBounds` is at `this+0x44`, as `onBegin` passes it to
+  `beginCommandBuffer`.
+- `patch.py` 8: those bounds start from the pass's content bounds, `ldur q0, [x22, #0x44]` and
+  `str q0, [x20, #0x88]!` for the two words storing them. On the M2 Plus, the same 3 s trace:
+  Chromium's pixel jobs 0.1 ms median, the longest three 5 to 6 ms, against thirteen of 13 to 18 ms.
+  `browser.py`, H.264 1080p60, every layout passes: `overlay` 59.5 (was 55.6), `fullscreen` 59.2
+  (54.8), `page` 59.0 (55.1), `mse.overlay` 59.7, `mse.fullscreen` 59.2, `mse.page` 59.6. A
+  watch-page screenshot and a long page scrolled twice draw whole, no stale strip.
+
+## 2026-12-08 — a video's plane when its page goes, next2
+
+- H.264 1080p60 on Cluster0 in the patched Chromium, M2 Plus, next2 7.3.8; then the tab navigated to
+  `about:blank`, the playing `<video>` removed from the page, or set `display: none`: each time
+  Cluster0 off within 1 s, Esmart0 alone after, and so once Chromium closed. 6.1's case, a YouTube
+  video still on its plane after navigating, not tried here: 6.1 waits.
+
+## 2026-12-08 — VP9 4K60 at 27 Mbps: MSE's shortfall was the page's timing
+
+- The same 90 s VP9 4K60 at 27 Mbps, M2 Plus, next2 7.3.8, alone through FFmpeg: 75 a second on V4L2
+  request or VA for 30 s; the whole clip through VA 78 linear, 98 AFBC.
+- In Chromium, rkvdec's input queue traced in its own ftrace instance (`v4l2_qbuf`, `v4l2_dqbuf`,
+  minor 6, type 10): 62.5 to 63.2 pictures a second in each play, MSE as file, hidden frames
+  included; the queue never empty. No swap used, 43% of the CPU idle.
+- An MSE play's decoding spanned 10 s, a file play's 14 s: the page fetches the 304 MB part before
+  playing, and its warm-up ran from the page's load, so the window began as playback did. Timed from
+  the first `playing` instead: every MSE play decodes 60.0 a second, its clock 1.00x.
+
+  | Play          | `full` | `160px` | `overlay` | `fullscreen` | `page` |
+  | ------------- | ------ | ------- | --------- | ------------ | ------ |
+  | file, shown   | 20.1   | 60.0    | 56.4      | 56.9         | 57.5   |
+  | file, dropped | 37.3   | 0.2     | 3.7       | 3.2          | 2.5    |
+  | MSE, shown    | 59.4   | 60.0    | 57.9      | 57.0         | 57.5   |
+  | MSE, dropped  | 0.4    | 0.0     | 2.2       | 3.0          | 2.7    |
+
+## 2026-12-08 — VP9 4K60 `full` from a file: the plane refused, the VOP underrunning
+
+- VOP2 planes sampled each 0.5 s over a run: from a file in `full` the video was on Cluster0
+  (3840x2160 AFBC) in 4 of 18 samples, the rest composited; through MSE, 16 of 19. Not the plays'
+  order (MSE first: file `full` 19.7 on screen), not the `loop` attribute (20.1), not the streams'
+  metadata (the same colour fields, aspect, range).
+- labwc `-V` logged to a file through the test session's command: 16 "planes refused a 3840x2160
+  buffer: composited for a while" in a run, and 7,678 `eglCreateImageKHR` `EGL_BAD_MATCH`, Lima
+  importing the AFBC picture to composite it: those frames never show.
+- `drm.debug=0x04` over the file plays: no plane check refused the video, but `POST_BUF_EMPTY` at
+  VP0, over 420,000 suppressed; the storm stops when the plays do. The plane test labwc sees fail is
+  then likely the commit's.
+- H.264 4K60 in the same five layouts underruns as much (1.3 million suppressed each), yet shows
+  59.9 in `full`: the storm is this boot's, not VP9's, and not why VP9's `full` drops.
+- On the pre-scale display module, the storm gone, `full` from a file still shows 8 to 43. Planes
+  sampled: the video off Cluster0 for the play's first 18 s or all of it, without any plane refused
+  by the kernel or labwc. `WAYLAND_DEBUG` on Chromium: no video subsurface the whole play, its only
+  dmabufs the ARGB window and a 223x89 one, 285 commits in 19 s; Chromium draws the video itself.
+  The fetch ruled out: loopback at 4 MB/s after a 100 MB burst. `--vmodule` on overlay code prints
+  nothing in Debian's release build.
+- Chromium 156's source: the file play is decoded by `VaapiVideoDecoder` (its own log), so no
+  software fallback. Viz drops an overlay candidate that is not actively changing or whose power
+  gain is below 0 (`overlay_processor_using_strategy.cc:609-611`); fullscreen is exempt. The page
+  changed to start a file play at `canplaythrough` plus 5 s: `full` 57.9 and 58.4 on screen, the
+  video on Cluster0 for every sample of both plays, where starting at once gave 8 to 43.
+- Patch 9: the constructor of `OverlayProcessorUsingStrategy` at `0xd84135c` in
+  `156.0.8078.129-1~deb13u1` stores `prioritization_config_` as
+  `mov w8, #0x101; strh w8, [x0, #0x48]`, the tracker config's 0.3f and 100 after it; `mov w8, #1`
+  leaves `damage_rate_threshold` off. One byte differs from the 8-patch binary. VP9 4K60 as a file
+  in `full`, the page playing at once: 58.7 and 59.0 shown, the video on Cluster0 through both
+  plays.
+- `browser.py` on the M2 Plus with patch 9, `TVB_VA_AFBC=1`, every clip and layout: 88 pass. Every
+  4K60 file play passes, `full` 59.0 to 60.0 shown; three 4K60 MSE plays at 56.8 in `overlay`,
+  `fullscreen` and `page` fail by the bar, 3.2 dropped a second; `call` at 23.6 sent, the software
+  encoder, as before.
+- The 2 to 4 drops a second in `overlay`, `fullscreen` and `page` follow the player bar's redraws:
+  H.264 4K60 in `overlay`, the bar's clock at 4 a second, 2.7 to 2.9 dropped a second; at 1 a
+  second, 0.8 to 1.0; twice each, file and MSE alike. About 0.7 of a frame lost to each repaint of
+  the window. Chromium's video subsurface is synchronised (`set_sync`): the video's frame waits for
+  its window's commit, which waits for Lima's job.
+- Lima's jobs over the two `overlay` plays (`gpu_scheduler` run and done, by fence): the long ones,
+  16 to 40 ms from labwc and 10 to 35 ms from Chromium, come only as a page loads and ends. Through
+  the steady play each bar repaint costs labwc and Chromium about 0.1 ms of pixel work each: the GPU
+  is not why a frame drops. Chromium's damage is the bar's text alone, `damage(14, 940, 40, 19)` on
+  its window. Next suspect: the CPU's work for a repaint, in the page and Viz, past a refresh.
+- labwc's own commits block: in 1 s of a steady `overlay` play, `function_graph` on
+  `drm_mode_atomic_ioctl` found 26 commits running `commit_tail` and its `wait_for_vblanks` inline,
+  3 `drm_atomic_nonblocking_commit`. Its atomic ioctls take 8 to 14 ms each frame. A commit that
+  changes only the video's plane carries no new composited buffer, and wlroots 0.18 makes only a
+  buffer commit non-blocking: labwc sat in the kernel most of each refresh, and the bar's commit
+  missed the next vblank. Each atomic check also spends 2 ms in
+  `dw_hdmi_bridge_atomic_get_output_bus_fmts`'s `drm_match_cea_mode`.
+- wlroots `0009`, a layers-only commit non-blocking: H.264 4K60 in `overlay` with the bar at 4
+  repaints a second, 60.0 on screen and 0.0 dropped a second, file and MSE, against 57.1 and 2.8.
+- The suite with wlroots `0009`: 91 pass, every 4K60 layout 59.9 to 60.0 on screen, 0.0 to 0.1
+  dropped a second; the MSE 4K60 three, 56.8 before, pass. The call fails as before, 23.1 frames a
+  second sent. Big Buck Bunny's VP9 4K60: `full` 59.9, `overlay` 59.8, `fullscreen` 59.7, `page`
+  60.0, 0.0 to 0.3 dropped a second, against 2 to 4; one earlier `full` run 58.9 with 1.1 dropped.
+- The full-screen bubble half hidden: `WAYLAND_DEBUG` in `fullscreen` shows the bubble a desync
+  subsurface of the window (503×52 at 500, 45, made at 05.77 s) and the video a sync one made after
+  it (1504×846 at 0, 78, at 06.70 s), with no `place_above` or `place_below` from Chromium. Each new
+  subsurface goes on top, so the video covers the bubble's lower third. The planes agree: the video
+  on Cluster0 at `zpos` 1 over the output's Esmart0 through the play. Chromium 156's
+  `wayland_bubble.cc` and `wayland_subsurface.cc` stack the two only within their own kind. No flag
+  changes it, and a fix adds code, more than `patch.py`'s in-place patches to the binary do.
+- The black screens, unattended: Big Buck Bunny's VP9 4K60 in `full`, `overlay`, `fullscreen` and
+  `page`, then `fullscreen` twice more, planes sampled every 0.1 s. The video's plane never leaves
+  mid-play, and `dmesg` has nothing from the display. Not reproduced; the VP0 underrun storm the
+  owner played through is gone with the prescale. One `fullscreen` play showed 46.7 with 16.0
+  dropped a second; the two after it, 59.9 and 59.7.
+- YouTube's menu, `youtube.py` windowed in AFBC on the M2 Plus: on next2 7.3.8 and on 6.1.172 alike
+  it offers `hd2160` down to `tiny`, so the 720p cap seen once on 6.1 is gone. Both plays fail:
+  next2 shows 13.1 a second, 0.2 s buffered ahead, the clock 0.52x, the network dry; 6.1 shows 39.3
+  with 26.5 decoded a second, 20.5 s buffered, the clock 0.83x.
+- 6.1.172 on the M2 Plus, local files: VP9 4K60 in every layout 57.8 to 60.0 on screen, 0.0 to 2.3
+  dropped a second, file and MSE; a 640x360 60 fps VP9 clip 57.0 (file) and 59.9 (MSE). YouTube on
+  6.1, twice: the player at `hd1080` (format 303) still decodes 640x360, 24.3 and 26.5 a second, the
+  engine 27 interrupts a second, the CPU 78%, 12 to 20 s buffered, the clock 0.80x. A small VP9
+  decodes at its rate on 6.1, so YouTube's slideshow is what the local page does not do: YouTube's
+  switch of VP9 size mid-stream is the suspect, next reproduced in `browser.py`'s MSE page.
+- A YouTube-like size switch on 6.1: the MSE page given 640x360 VP9 then 1920x1080 VP9 in one
+  `SourceBuffer`, the second's init segment after the first, moved by `timestampOffset`. Twice: 52.9
+  on screen with 7.1 dropped a second, then 59.6 with 0.4; without the switch 59.4 with 0.6. The
+  play's log has no decoder error. The switch costs frames at times, but YouTube's steady 24 a
+  second at 640x360 is not it. There the engine's 27 interrupts a second match the frames: the
+  engine is fed slowly. The CPU is not held back (`ondemand`, 2016 MHz the limit, 56.6 °C). Next:
+  Chromium's media log on YouTube, its decoder and its stream, through DevTools' `Media` domain.
+- `youtube.py` names the video decoder, from DevTools' `Media` domain (`kVideoDecoderName`). YouTube
+  on 6.1 a third time reached 4K60 VP9 (315): `VaapiVideoDecoder`, 53.4 decoded and 20.2 dropped a
+  second, 37.8 on screen, the clock 0.90x, the CPU 88%, 5.6 s buffered. The engine decodes in
+  hardware, and the same kernel plays a local 4K60 VP9 at 59 and more: the YouTube page's own load
+  is what remains. YouTube's first quality varies run to run, 640x360 twice and 2160p once.
+- YouTube on 6.1, threads sampled 75 s in: the page's renderer main thread 70.8% of a core, its
+  `ThreadPoolServiceThread` (the renderer's IPC and I/O) 47.7 to 61.2%, Viz's compositor 22%, the
+  `Media` thread 17%, labwc 12%. The page's service worker bypassed
+  (`Network.setBypassServiceWorker`) changes nothing: the busy thread is not it. Two of these runs
+  ran dry (0.0 s buffered, 21.7 and 24.0 on screen); YouTube's network side varies run to run, so
+  one run is no measure of a change.
+- The same threads through a local VP9 4K60 run on 6.1 (MSE 60.0 and 59.9 on screen): the renderer's
+  `ThreadPoolServiceThread` never among the busy ones, Viz 21.9%, `Media` 18.8%. Its 48 to 61% on
+  YouTube is YouTube's: its media arrives as a fetch stream in small pieces, where the local page
+  fetches each part whole.
+- The video plane left behind on 6.1, unattended: YouTube played, then left by `Page.navigate` to
+  `about:blank`, then (another run) by a click on YouTube's logo; 3 to 4 s on, `summary` shows only
+  Esmart0, the desktop, both times, and after the logo no `video` element is left in the page. Not
+  reproduced; the item asks the owner's own steps.
+- The desktop freezing during YouTube on next2, measured: a uinput mouse moved at 60 Hz, labwc's
+  atomic ioctls traced. Idle, 3788 in 30 s, the longest gap 19 ms. Through a YouTube play whose
+  clock ran at 0.10x, 82 gaps over 50 ms, the longest 203 ms; inside each, labwc silent 115 to 184
+  ms, then a burst of ioctls before its next commit: it waits, it does not work. Another play at
+  0.94x had no gap over 100 ms. Suspect: the flip waits on a late fence of the video's buffer, the
+  cursor's flip with it; next, the flip events timed inside a stalled play's gaps.
+- The cursor's stalls during YouTube, traced with the flip events and Lima's jobs: in a play at
+  0.79x, 22 commit gaps over 100 ms in 20 s, each gap's flip event delivered only just before
+  labwc's next commit (149 ms gap, flip at 142): the kernel held the flip. In one at 0.66x, three
+  102 ms gaps, the flip at 94 to 98 ms; through each, Chromium's pixel jobs ran back to back, 11 to
+  20 ms each, and labwc's own composition job ran only at 75 ms, 11 to 14 ms long. The flip waits
+  for that job. Next: whether labwc's job queues behind Chromium's or depends on its page buffer.
+- What labwc's late job waits on, with the scheduler's queue and dependency events: queued at the
+  gap's start, it ran 144 to 184 ms later, depending on a fence of Chromium's pixel job (its page
+  buffer, sampled by labwc's composition); Chromium's page jobs ran 50 to 70 ms each, back to back.
+  The commit applied a buffer the GPU had not finished, and the whole output waited on it. Neither
+  wlroots 0.19.2 nor its master waits for a client's buffer; wlroots `0010` does: a commit whose
+  dmabuf has an unsignalled write fence is locked until it signals, the surface showing its last
+  buffer meanwhile.
+- With `0010`, four YouTube plays traced with the mouse moving: 2, 0, 4 and 78 gaps over 50 ms, at
+  clocks 0.87, 0.80, 0.73 and 0.18x; before it, 82 at 0.10x. The 78 are another wait: labwc's job,
+  free of Chromium's fence, queues behind Chromium's pixel jobs, 40 to 85 ms each, one of labwc's
+  own 72 ms. The Mali-450 runs one job at a time, in submission order.
+- The local suite with `0010`, H.264 and VP9 4K60 in every layout: 20 pass, 58.0 to 60.0 on screen,
+  one VP9 MSE play 2.0 dropped a second, the rest 0.0 to 0.1.
+- wlroots `0010` taken out: it does not do what it was for. Under it labwc exports the page's sync
+  file on each commit (395 `EXPORT_SYNC_FILE` in 20 s), yet its composition jobs still list
+  Chromium's pixel jobs among their dependencies (`90/pp`), queued at a gap's start and run 40 to
+  110 ms later. What labwc's job waits on through Chromium's fence is not the commit's buffer, and
+  is not known yet. glmark2's `refract` full screen, 168 to 204 ms a frame, stalls the cursor alike
+  on `0009` and `0010` (106 and 132 gaps over 50 ms in 20 s, up to 216 and 181 ms): a client whose
+  every GPU job is long holds labwc's on the Mali-450 whatever the commit timing.
+- The call on the M2 Plus on next2 sends 23.2 of 30 fps because rkvenc never runs: 0 interrupts on
+  `ff780000.video-codec` across it, 38 ms a frame encoded, the CPU's. rkvenc's H.264 profile menu
+  lists Baseline, Main and High, not Constrained Baseline, so `tvb-va-driver` offers no
+  `VAProfileH264ConstrainedBaseline` encoder, the profile WebRTC asks for. rkvenc's Baseline already
+  writes `constraint_set0` and `constraint_set1`, a Constrained Baseline stream. A scratch driver
+  mapping Constrained Baseline onto the Baseline item, not kept: 427 encoder interrupts, 30.1 fps
+  sent, 12 ms a frame, at 640x360 while WebRTC's bandwidth estimate ramps up; 24.1 fps received. The
+  menu item asked of the kernel's rkvenc patches.
+- `tools/validate/browser.py`: Chromium's canvas call now holds a fake camera
+  (`--use-fake-device-for-media-stream`), as Chromium names its encoder only to a page capturing
+  one; its camera call keeps the real camera. On the M2 Plus on next2, with the scratch driver:
+  pass, 30.1 fps sent, 28.6 received, encoder `VaapiVideoEncodeAccelerator`; the receiver's stats
+  name `VaapiVideoDecoder`, 4.6 ms a frame.
+- rkvenc's Constrained Baseline in the kernel's menu
+  (`media-rkvenc-h264-constrained-baseline.patch`), checked by the same call with the shipped
+  `tvb-va-driver`. Without it, on next2 7.3.8: failed, encoder `OpenH264`, 0 encoder interrupts.
+  With it: pass, 29.9 fps sent, 28.7 received, encoder `VaapiVideoEncodeAccelerator`, 408 encoder
+  interrupts.
+- Chromium's suite on next2 7.3.8 with the day's kernel build (rkvenc Constrained Baseline, the
+  IOMMU tree, Lima's shutdown reset): 92 pass, no failure, the call among them; the camera call
+  untested, the M2 Plus having no camera.
+- `tools/validate/browser.py` names Chromium's decoder: Chromium logs the making of its
+  `VaapiVideoDecoder` or `V4L2VideoDecoder` at `--vmodule` 2, which the play line reads as it reads
+  WebKit's GStreamer decoders. VP9 4K60 on the M2 Plus, every layout, file and MSE: 10 pass, each
+  naming `VaapiVideoDecoder`.
+- Chromium's switches all packaged: `chromium-gles2` installs `/etc/chromium.d/chromium-gles2`,
+  turning on `WaylandOverlayDelegation`, which had come only from a test file on the box. Chromium
+  keeps the last `--enable-features` alone, so it and `tvb-va-driver`'s file each add their features
+  to one already given, in either order. On the M2 Plus with the test file gone: every Chromium
+  process carries one `--enable-features` with all six; H.264 4K60, file and MSE, every layout, 10
+  pass at 60.0 on screen but one at 59.9, `VaapiVideoDecoder`.
+- YouTube on the M2 Plus on next2, with only the packaged switches. 4K60 windowed: 18.6 to 30.5 on
+  screen, 26.5 to 46.3 decoded, clock 0.25 to 0.82×, 10.7 s buffered ahead; four cores 95% busy, the
+  renderer's main thread 81% of a core and YouTube's `ServiceWorker` thread 77%. With service
+  workers bypassed (DevTools `Network.setBypassServiceWorker`): 38.2 and 14.8 on screen, the main
+  thread still 72 to 82%. `perf` over 10 s: no hotspot, the kernel's share spread over context
+  switches. 1440p60 and 1080p60, window and full screen: 53 to 60 decoded, clock 0.75 to 1.00×, 12.7
+  to 21.1 on screen, CPU 69 to 85%. Full screen at 1080p the video leaves Cluster0 and is composited
+  at about 21 a second; hiding YouTube's controls and gradients by a style sheet keeps it off.
+- YouTube 1080p60 windowed on the M2 Plus: the video on Cluster0 for the first samples, then off;
+  Lima's `gp` interrupt at 103 to 273 a second throughout, against 0 to 2 for `browser.py`'s page
+  playing VP9 1080p60. `document.getAnimations()` lists no running animation. A local MSE play
+  switching 360p to 1080p mid-stream: pass, 60.0 on screen. `Browser.getHistograms` finds no overlay
+  histogram. YouTube's embed page never started its player. In the same pass the local VP9 1080p60
+  file play gave 40.0 on screen once, a failure; it passed in the suite before.
+- YouTube 1080p60 off its plane, the causes ruled out on the M2 Plus. Chromium's trace over 4 s:
+  `DirectRenderer::DrawFrame ProcessForOverlays` with 1 candidate in each of 85 frames, the root's
+  damage the video's rectangle (1614x887), 85 `DRAW_AND_SWAP`, 21 a second as on screen. Ambient
+  mode hidden by a style sheet, or off under an emulated light scheme: 25.8 and 27.8 on screen, GPU
+  as busy. `--disable-gpu-rasterization`: 22.0 and 23.0. The player's box clips the video by half a
+  CSS pixel (1047x589 in 1046.5x588.7, `overflow: hidden`, 12 px rounded corners on `ytd-player`);
+  patch 3 with 1.0 px of slack in place of 0.01: 22.6 and 14.1, still off the plane. Lima's `gp`
+  interrupt: 0 a second with the video on Cluster0, 100 to 300 off it.
+- YouTube's video is an underlay: with `WAYLAND_DEBUG=1`, each video subsurface Chromium makes
+  (`wl_surface#61`) is placed below the page's surface (`wl_surface#41`); on `browser.py`'s page the
+  video's subsurface is left on top, in every layout but the in-page one, which places one below
+  once and still passes at 60. Chromium's `IsOccluded` counts a quad whose `visible_rect` is not its
+  `rect` as covered, which drives a video to the underlay strategy; YouTube's video overhangs its
+  clipping box by half a CSS pixel. But removing the box's clip (`overflow: visible`), its rounded
+  corners, and every other child of `#movie_player` still leaves the video below: 24.7 to 29.5 on
+  screen.
+- Why YouTube's video is an underlay, continued. Chromium's ranking keeps the on-top proposal first
+  at equal power gain, so the on-top strategy proposes none: something counts as over the video.
+  DevTools `LayerTree` during a play: two `VIDEO` layers, then `ytp-overlays-container`, the
+  masthead, and a view transition's `::view-transition-old` snapshots over the page and the player.
+  With `startViewTransition` removed before YouTube's scripts run, no view-transition layer is left
+  and the video is still composited: 22.0 on screen. The page keeps tens of small layers
+  (thumbnails, touch-feedback shapes); which of them overlaps the video, not known yet.
+- The layers over YouTube's video, placed by their transforms: of 210, the one that draws over it is
+  `.ytp-overlays-container`. Hidden by a style sheet: 26.3 on screen windowed, 22.0 full screen, the
+  video still off its plane. The search for the page's occluder ends there; the way taken instead is
+  labwc showing an underlay on a plane below the desktop's, which serves any page.
+- Correction: labwc does show YouTube's underlaid video on a plane: VOP2's summary mid-play,
+  Cluster0 at zpos 0 with the AFBC picture at 1197x673, Esmart0's ARGB desktop over it at zpos 1;
+  the earlier "plane 0" samples counted only at moments it was not. The cost is the damage:
+  `OverlayProcessorUsingStrategy::ComputeDamageExcludingOverlays`, for a single overlay without a
+  surface damage index, subtracts the overlay's rectangle only when it is opaque and on top. An
+  underlay's every new picture damages the page over it, so Chromium redraws its hole on the GPU and
+  labwc recomposites the 2256x1504 desktop plane, each of 60 a second, and 19 to 26 reach the
+  screen. Next: why YouTube's video quad has no `overlay_damage_index`.
+- A video quad gets its surface's damage index only on whole device pixels
+  (`SurfaceAggregator::FindQuadWithOverlayDamage`, within 0.01 px), and YouTube's video sits at
+  27.5, 102, 1267.5x712.5 device pixels. Not the difference, though: `browser.py`'s overlay layout
+  with the player at YouTube's 845x475 CSS px, 18.34 px from the left, VP9 1080p60 file and MSE:
+  60.0 on screen. A first run of this never moved the player: the scratch harness read the shift
+  from the host's environment, which its box side does not get. The same flaw voids the earlier
+  local MSE play switching from 360p to 1080p: the switch never ran.
+- Chromium's trace, the local overlay layout shifted, over 11.4 s: 534 frames drawn, the root's
+  damage empty in 482, 2 overlay candidates a frame. YouTube's, from the earlier run: 85 frames in
+  4.0 s, 1 candidate, the root's damage never empty: 1614x887 at 24,146 in 60, wider than the video,
+  and the video's own 1267x713 in 22. Something beside YouTube's video repaints each frame; the
+  local page's damage is taken out.
+- What YouTube's page holds while its 1080p60 plays windowed (25.6 on screen): one `VIDEO`, at 24,80
+  798x449 CSS px, no `canvas` anywhere, no running animation (`document.getAnimations()` empty). The
+  repaint beside the video is no ambient canvas and no CSS animation. DevTools'
+  `LayerTree.layerPainted` sends nothing on this Chromium, so the painting layer cannot be named
+  that way.
+- The earlier YouTube trace no longer stands: traced again from the browser target during a windowed
+  1080p60 play, 122 frames in 3.1 s, 2 overlay candidates in each, the root's damage empty in 115.
+  Chromium's damage is taken out as on the local page, and its display swaps 39 times a second,
+  throttled 63 times a second waiting on labwc.
+- Who queues Lima's jobs, from `gpu_scheduler:drm_sched_job_queue` over 5 s: during YouTube's
+  windowed 1080p60 (26.0 on screen), Chromium's GPU process a gp and pp pair 59.8 times a second,
+  labwc 20.0; during the local overlay layout's VP9 1080p60 (60.0 on screen), 3.2 to 8.0 and 2.0 to
+  4.0. YouTube's GPU process draws on every new picture, the local page's does not.
+- Not that draw's cause, each tried on the local page or YouTube:
+  - a copy by the page: `drawImage`, WebGL texture uploads, `createImageBitmap`, `VideoFrame`,
+    `requestVideoFrameCallback` wrapped for 3 s, none called; one `VIDEO` on the page;
+  - the stream's BT.709 tag: the local clip retagged BT.709, 3.2 pairs a second, 60.0 on screen;
+  - the resolution switch: a local MSE play from 360p to 1080p after 3 s, 60.0 on screen, at most 8
+    pairs a second;
+  - AFBC: YouTube in the linear layout, 20.2 on screen, 72 to 113 gp jobs a second.
+- A `viz,gpu,gpu.service,media` trace during YouTube's play shows Skia finishing a paint pass about
+  20 times a second, a third of the jobs: the rest are GPU work those categories do not record.
+- Whose drawing the GPU process's jobs are, from Chromium's traces during YouTube's windowed
+  1080p60: Skia ops replayed on `CrGpuMain` (`TextureOp`, `Clear`, `FillRectOp`), recorded on the
+  `VizCompositorThread`: the display compositor's own frames, not the page's raster (14 raster tasks
+  in 2.4 s, from 2.5 commits a second). viz's quad snapshots over 1 s: 79 tile quads and 37 coloured
+  quads drawn, in frames whose root damage the overlay pass reports empty. The local page's
+  empty-damage frames cost Lima 3 to 8 job pairs a second; the difference left standing is YouTube's
+  video as an underlay, the local one on top.
+- Not the GPU process's drawing either, Lima job pairs a second over 5 s: the player's 12 px rounded
+  clip removed by a style sheet, 103.0 (25.8 on screen); the video muted, 107.2 (20.5).
+- Underlay alone is cheap: the local overlay layout with a 2% black cover over the whole video, so
+  Chromium places it below (`place_below` once a play under `WAYLAND_DEBUG`), 60.0 on screen, at
+  most 8 job pairs a second.
+- The GPU process's drawing on YouTube is its `.player-container-background-image`, a
+  `YTD-THUMBNAIL` the size of the player under `blur(15px)`, beneath the video. Hidden by a style
+  sheet: Chromium's GPU process 10.2 job pairs a second, labwc 1.0, against about 105 and 11 to 20.
+  The frame rate stays: 24.4 on screen windowed, 13.6 full screen. The GPU load is not what holds
+  YouTube's 1080p60 below 60; what paces Chromium's frames there is still open.
+- What paces YouTube's frames, the blurred thumbnail hidden, windowed 1080p60: labwc's page flips
+  (`drm_vblank_event_delivered`, 4 s) 81, gaps of 1 vblank 8 times, 2 vblanks 22, 3 vblanks 37, 4 or
+  more 13. The box is CPU-bound by YouTube's script: `top -H`, the renderer's main thread 82 to 87%
+  of a core, its `ServiceWorker` thread 78 to 88% even with `Network.setBypassServiceWorker`, the
+  GPU process's main thread 26 to 42%, viz 14 to 19%, labwc 4 to 7%, load average 6.4 to 7.4 on 4
+  cores. Not the CPU load alone: the local overlay layout under `stress-ng --cpu 3`, 58.3 on screen
+  from the file, 59.3 from MSE.
+- Where YouTube's frames wait, Chromium's `WAYLAND_DEBUG` and labwc's atomic ioctls and flips
+  (ftrace on the TAI clock) lined up over 4 s, windowed 1080p60: Chromium commits its page and video
+  surfaces together 21 times a second, a new buffer on each; labwc's frame callbacks come back a
+  median 46 ms after the request. labwc's test and real atomic commits follow Chromium's commit and
+  all succeed, 0.3 ms each; the flip lands a median 46 ms after labwc's commit. The local overlay
+  layout attaches a new page buffer each frame too (890 against the video's 881), at 60.
+- labwc's debug log (`labwc -d`, the session started from a copy through `sh`: `/run` is `noexec`)
+  during the same play: the 7.3.8 kernel offers 13 planes, the Esmart regions among them, and
+  libliftoff's search hits its 16 ms deadline 27 times in about 40 s. The video's layer (1197 px
+  wide) goes to Cluster0 in 17 allocations with the composition on Esmart0 (score 2), and labwc
+  turns it off again every few seconds ("layer enabled or disabled"), its priority falling from 60
+  to 0 between. wlroots logs "Direct scan-out disabled by software cursor" 2791 times: a software
+  cursor, though plane 143 (Esmart1-win0) is a cursor plane. VOP2's summary sampled 20 times in 6 s
+  of the real check's play showed Esmart0 alone each time. 100 ms of search instead of 16 changed
+  nothing (26.5 on screen windowed, 20.0 full screen).
+- The test login after a reboot: greetd runs `initial_session` once per boot unless
+  `/run/greetd.run` goes first.
+- The software cursor is the user's own `~/.config/labwc/environment` on the M2 Plus, not the
+  repo's: `WLR_NO_HARDWARE_CURSORS=1`, its comment keeping Cluster0 free of the cursor. wlroots then
+  refuses direct scan-out on every frame ("Direct scan-out disabled by software cursor"), so labwc
+  composites the page each frame and its flip waits for Lima. labwc run with `-C` on a copy of that
+  folder without the line, plane 143 (Esmart1-win0) carrying the cursor: YouTube's windowed 1080p60
+  38.2 on screen, 20.9 dropped (20 to 26 before); full screen 22.5. libliftoff now misses its 16 ms
+  deadline 365 times in the play, and places composition, cursor and video together (score 3) in 11
+  allocations; VOP2's summary sampled 20 times showed Esmart0 and Esmart1, not Cluster0.
+- The 100 ms search with the hardware cursor: no deadline missed, three layers placed in 13 of 21
+  allocations, 37.4 on screen windowed, 20.9 full screen: the search budget is not the limit. VOP2
+  sampled every 2 s over a whole windowed run: Cluster0 carries the video in 13 of 75 samples, all
+  early, and in none of the last 49.
+- labwc built with a temporary log of its plane choice (`patches/labwc` left as it was; the binary
+  run from `/var/tmp/tvb-dbg/labwc` by the test login), once a second over a windowed play: for 18
+  of 26 s its only candidate is Chromium's whole 1280x720 window, translucent, no video beneath; for
+  8 s the video (1920x1080, 798x449 on the output, covered) goes under. Chromium itself stops
+  handing the video over as a subsurface most of the time. With the player's rounded clip removed by
+  a style sheet: 42.5 on screen, 16.8 dropped, the video no candidate in the last 20 s logged.
+- Chromium's buffers a second, from its `WAYLAND_DEBUG`, over a windowed 1080p60 play with the
+  hardware cursor and no rounded clip: for its first 20 s no video surface, the page alone (a
+  1280x720 ARGB subsurface) 33 to 41 times a second; then a subsurface of AFBC NV12 1920x1080
+  pictures, labwc's log putting it under the page each second; at the end 46 to 49 pictures a
+  second, the page 15. The video's absence from the planes earlier was this opening stretch, not
+  labwc's choice. The shipped `/etc/xdg/labwc/environment` sets neither libliftoff nor the software
+  cursor; `patches/labwc/README.md` now says what a software cursor costs.
+- Page and video both on planes over the composite, instead of the video under it, tried with a
+  temporary switch in labwc's patch: 37.6 on screen windowed, 18.6 full screen, unchanged. labwc's
+  log: Chromium's 1280x720 page never qualifies for a plane: a translucent buffer qualifies only
+  where the video beneath fills its translucent region, and the page's is all of it. Full screen,
+  the video (1806x1016 on the output) is covered by more than one node in 16 of 30 seconds.
+
+- Full-screen YouTube, by Chromium's `WAYLAND_DEBUG`: the video has its own subsurface for the first
+  seconds, then gets `attach(nil)` and Chromium draws it into its 2256x1504 page, 13 to 25 times a
+  second, with no protocol event at the switch. Ruled out there: the controls and gradients, the
+  rounded clip, every `filter` and `backdrop-filter` (all hidden by a style sheet, 13.2 to 13.6),
+  Chromium's power heuristic (patch 9 is in the installed binary: the patcher's output from Debian's
+  binary compares equal), downscale learning (protected video only), copy requests (the checks take
+  no screenshot). Our own 1080p60 clip plays 59.9 to 60.0 full screen in all three layouts, so the
+  fault is the page's.
+- The page's state at the switch: `document.fullscreenElement` is `<html>`, `ytd-app` and the player
+  have dropped their full-screen markers, `ytd-watch-flexy` never took one; the window shows
+  YouTube's ordinary watch page at 2256x1504, the video 1806x1016 at (275, 80), the sidebar beside
+  it (Chromium's own screenshot). The same after a trusted click on the button
+  (`Input.dispatchMouseEvent`, 28.6) and a trusted `f` key (25.2).
+- YouTube's ambient mode (`#cinematics`, two canvases it redraws from the video) hidden by a style
+  sheet: windowed 47.5 on screen, 11.6 dropped (from 38 to 42); full screen 24.9 (from 13). It is a
+  setting in the player's menu.
+- `tools/validate/youtube.py` starts full mode with `--kiosk`: the window already fills the screen,
+  the button brings no `resize`, and `ytd-app` never takes its `fullscreen` attribute. Started at
+  the windowed size instead and the button clicked by `Input.dispatchMouseEvent`: `resize` to
+  2256x1504 at 2.4 s, `ytd-app` `fullscreen` at 8.5 s, but `ytd-watch-flexy` takes none in the next
+  30 s, the video staying 1592x895 at (16, 12) in the watch page: 25.3 on screen, as from the kiosk
+  window.
+
+## 2026-12-09: the M2 Plus on 6.1.172
+
+- Entered by `kexec_once.py`; Lima probes, the vendor VOP2 offers libliftoff 4 planes (7.3.8: 13).
+  greetd is disabled on this box, so a test login from `/run` started the user's labwc, its
+  configuration copied without `WLR_NO_HARDWARE_CURSORS`.
+- `browser.py` for Chromium, H.264, HEVC and VP9 1080p60, ten layouts each: 29 of 30 pass, 59.3 to
+  60.0 on screen. VP9 through MSE in the page layout fails, then passes: 54.3, 43.5 (19.1 dropped a
+  second), 60.0.
+- YouTube 1080p60 windowed, five runs: 25.3, 31.6, 26.1, 36.9, 37.2 on screen. A 100 ms plane search
+  changes nothing. labwc's plane choice, logged: the video goes under the page whenever Chromium
+  hands it over, as on 7.3.8. One run decoded 46.2 a second, the clock at 0.76x; the CPU at 2016 MHz
+  most of the time under `ondemand`, the DRAM at 786 MHz, no transparent huge pages in this kernel.
+- The same VP9 page case on 7.3.8, three runs: 60.0 on screen each.
+- The owner's slideshow on 6.1, with the owner's own labwc configuration, its software cursor
+  included: YouTube 360p30 windowed 19.2 on screen and 9.8 dropped a second; 1080p60 15.3 and 34.9
+  dropped. The same 360p with the hardware cursor: 2.4 dropped.
+- The VP9 page case on 6.1 twice more, the planes sampled each second: 59.3 and 60.0, so two
+  failures in five runs.
+
+## 2026-12-09: the M20, the GPU process lost with hardware video
+
+- On the M20 (7.3.7, a forced EDID) every `browser.py` case ended "Session terminated": Chromium's
+  GPU process exits (code 34, context lost) as a hardware-decoded H.264 1080p60 starts, restarts,
+  and loses it again. No Lima or decoder fault in `dmesg`; no failing ioctl in its `strace`.
+- `--disable-accelerated-video-decode`: no loss. `--disable-features=WaylandOverlayDelegation` with
+  hardware decode: no loss. mpv's VA-API import into Lima of the same clip plays.
+- The loss comes right after `video_decoder_pipeline` sets up its pool of 30 frames, before any
+  frame; the `ProduceOverlay ... non-existent mailbox` and "Invalid mailbox" lines follow it, the
+  restarted process meeting the old frames. libva's trace: Chromium creates a surface, exports it
+  (read-only, separate layers, NV12 1920x1088 in one object), then creates the rest from buffers of
+  its own.
+- libva's trace: every call succeeds; 8 pictures decoded, then the process is gone.
+  `WAYLAND_DEBUG=1`: up to the loss Chromium creates only its window's `AB24` buffers, no NV12: the
+  context is lost inside the GPU process, before the video reaches labwc, whose renderer lists NV12
+  `LINEAR` as texturable. Debian's build logs nothing more with `--vmodule`; the next step needs its
+  symbols, which the M20's free space does not hold.
+- The M20's labwc also failed every commit with libliftoff (as on the H313): the display interrupt
+  still. Restarted without it, the screen flips (4788 to 5541 over 20 s); the loss remains.
+- The loss, by gdb on the GPU process with Debian's `chromium-dbgsym` symbolized on the host: viz's
+  `SkiaOutputSurfaceImplOnGpu::DidSwapBuffersCompleteInternal` marks it on a failed swap; every swap
+  result from the browser succeeds. `GbmSurfacelessWayland::ScheduleOverlayPlane` gets the video's
+  pixmap, a `NativePixmapDmaBuf` that cannot be scheduled: `WaylandSurfaceFactory` makes a
+  `GbmPixmapWayland` only where GBM answers `gbm_device_is_format_supported(NV12, SCANOUT)`, and the
+  released Mesa (`+tvb3`) does not. Our Mesa `0003` does: on the M2 Plus, with the local Mesa, 20
+  frames become `GbmPixmapWayland`.
+- The M20 with the local Mesa (`0003` to `0005`): 10 frames become `GbmPixmapWayland`, a 20 s play
+  loses no context, the display interrupt moves. The released Mesa, the same play: lost every time.
+
+## 2026-12-09: the M2 Plus's 6.1 numbers were taken after a kexec
+
+- The 6.1.172 runs above were entered by `kexec_once` from 7.3.8. 7.3.8's VOP IOMMU kept paging
+  across the kexec, so 6.1 logged `vp0 failed to attach dma mapping` and IOMMU stalls 60 a second
+  through every play. Cold-booted 6.1 has no such error: its numbers are to be taken again.
+
+## 2026-12-09: the M20 under `browser.py`, after the context loss
+
+- Every case timed out unreported: a "Choose password for new keyring" dialog over the desktop,
+  Chromium's new profile asking the test login's keyring, which a passwordless login never unlocks.
+  `browser.py` now starts Chromium with `--password-store=basic`. A password login through greetd
+  unlocks the keyring (`pam_gnome_keyring`).
+- On 7.3.7 labwc also drives U-Boot's framebuffer, `simple-framebuffer` as card1, as a second
+  output, 720x576 left of HDMI; turned off with `wlr-randr` for the run.
+- `--only h264-1080p`, local Mesa: every case reports, every case fails. Decoded 33.9 to 38.2 a
+  second, 19.9 to 29.8 of them dropped; on screen 9.6 to 14.6; the clock at 0.35x to 0.65x.
+
+## 2026-12-09 — the M2 Plus on 6.1, cold-booted
+
+- 6.1.172, rebooted (no kexec), `browser.py` with Chromium: 89 pass, 3 fail, 1 untested (no camera).
+  H.264, HEVC and VP9 at 1080p60 and 4K60, every layout, 57.0 to 60.0 on screen; 4K30 at 29.6 to
+  30.0.
+- Two fail on the display, not the rate: H.264 through MSE and VP9 from a file at 160 px, each 60.0
+  on screen with `POST_BUF_EMPTY` at VP0, 10 kernel messages.
+- The call: hardware in 2 runs of 5 (`VaapiVideoEncodeAccelerator`, 30.0 sent; one of the two
+  received 27.0), OpenH264 in the other 3 (19.2 to 30.1 sent), though `tvb-va-driver` offers
+  Constrained Baseline encode over MPP. rkvenc took 107 interrupts in a run reported as OpenH264.
+- Why the call leaves the hardware encoder, from Chromium's log with a scratch `tvb-va-driver`
+  logging each encode's input (not kept). Below 360p WebRTC falls back by Chromium's rule: "Fallback
+  to SW due to low resolution being less than 360p". At each resolution change, 640x360, 960x540 and
+  1280x720 alike, Chromium hands the encoder a buffer of its own, imported as
+  `VASurfaceAttribExternalBuffers`: NV12, one buffer, pitches 1.5 times the width for both planes,
+  both planes at offset 0. The driver takes it; MPP refuses the strides
+  (`invalid set w:h [960:540] stride [1440:0]`), the frame fails
+  (`hal_h264e_vepu540c_status_check enc not done`), Chromium reports "Failed getting encode result"
+  and WebRTC stays on OpenH264.
+- GBM on the box (Mesa 25.0.7 with our patches, `lima` and `rockchip-drm`) refuses an NV12 buffer on
+  every node, with no usage, scanout or linear: the layout is Chromium's own.
+- Corrected: the buffer was the VA driver's own, in its AFBC layout (`exp_name` system heap, the
+  driver's allocator), not a Chromium fallback; the driver's fix is in its worklog. The call then
+  keeps `VaapiVideoEncodeAccelerator` in 5 runs of 5, 29.7 to 30.0 sent, and fails 4 of them on 24.6
+  to 25.7 received.
+- `browser.py`'s call now reports the receiver's `inbound-rtp`: frames decoded and dropped a second,
+  and the decoder. Three calls on the M2 Plus (6.1): 29.5 to 29.9 decoded by `ExternalDecoder`, 0.0
+  dropped, 24.7 to 26.1 presented by the `<video>` (`requestVideoFrameCallback`): the frames are
+  lost between decode and the screen, while the page redraws its 1280x720 canvas each frame.
+- Not the canvas: the call's source canvas is a CPU canvas outside the page. During a call the box
+  is 79% busy, two Chromium processes at 123% and 90% of a core. A scratch `browser.py` painting the
+  canvas at 30 a second instead of each display frame: 23.7 to 27.0 presented, 27.3 to 29.9 decoded,
+  as before. Next suspect: decoded pictures arriving in bursts, two in one display frame, one never
+  shown.
+- The `<video>`'s callbacks undercount it: a scratch page logging `requestVideoFrameCallback`'s
+  metadata over a call, 199 intervals: `presentedFrames` advanced by 2 in 28, the page rendering 2
+  to 10 display frames apart; `mediaTime` advanced by 2 or 3 frames in 46. `browser.py` now counts
+  `presentedFrames`. Six calls: received 28.2 to 30.1 in five, 24.8 in one; decoded 29.5 to 30.3.
+  One of the six started below 360p and stayed on OpenH264 by Chromium's rule ("Fallback to SW due
+  to low resolution being less than 360p").

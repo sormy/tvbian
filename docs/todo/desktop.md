@@ -2,20 +2,20 @@
 
 One suggested setup, light enough for a Mali-450:
 
-| Part            | Choice                                                                         | Why                                                   |
-| --------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------- |
-| Compositor      | `labwc`                                                                        | stacking, no animations; Raspberry Pi OS's            |
-| Top bar         | `waybar`                                                                       | a macOS-like menu bar                                 |
-| Dock            | `waybar`                                                                       | a macOS-like dock                                     |
-| Theme           | WhiteSur, dark or light                                                        | the macOS look; `packages/desktop/whitesur`           |
-| Font            | Inter                                                                          | close to the macOS system font                        |
-| Login           | `greetd` with a graphical greeter                                              | Wayland-native                                        |
-| Audio           | PipeWire                                                                       | Debian's default                                      |
-| 3D              | our Mesa (`packages/display/mesa`)                                             | Debian's is a third of Panfrost's speed               |
-| Video in apps   | our VA-API driver (`tvb-va-driver`)                                            | browsers and players decode in hardware               |
-| Browser, player | Falkon, mpv, with VA-API on                                                    | Firefox needs GLES 3; Chromium it or `chromium-gles2` |
-| Apps            | foot, pcmanfm, featherpad, lximage-qt, qpdfview, xarchiver, galculator, lxtask | light; Qt ones share Falkon's Qt                      |
-| Settings        | pavucontrol-qt, wdisplays, blueman, nm-applet, from the bar                    | audio, screens, Bluetooth, Wi-Fi                      |
+| Part            | Choice                                                                         | Why                                                |
+| --------------- | ------------------------------------------------------------------------------ | -------------------------------------------------- |
+| Compositor      | `labwc`                                                                        | stacking, no animations; Raspberry Pi OS's         |
+| Top bar         | `waybar`                                                                       | a macOS-like menu bar                              |
+| Dock            | `waybar`                                                                       | a macOS-like dock                                  |
+| Theme           | WhiteSur, dark or light                                                        | the macOS look; `packages/desktop/whitesur`        |
+| Font            | Inter                                                                          | close to the macOS system font                     |
+| Login           | `greetd` with a graphical greeter                                              | Wayland-native                                     |
+| Audio           | PipeWire                                                                       | Debian's default                                   |
+| 3D              | our Mesa (`packages/display/mesa`)                                             | Debian's is a third of Panfrost's speed            |
+| Video in apps   | our VA-API driver (`tvb-va-driver`)                                            | browsers and players decode in hardware            |
+| Browser, player | Chromium, mpv, with VA-API on                                                  | Chromium patched for GLES 2 where the GPU has no 3 |
+| Apps            | foot, pcmanfm, featherpad, lximage-qt, qpdfview, xarchiver, galculator, lxtask | light; Qt ones share Falkon's Qt                   |
+| Settings        | pavucontrol-qt, wdisplays, blueman, nm-applet, from the bar                    | audio, screens, Bluetooth, Wi-Fi                   |
 
 Two toolkits, each by role: GTK 3 for the shell, which waybar and gtkgreet are, and Qt 6 for apps,
 which Falkon brings and the rest share nearly free; no GTK 4 and no Python but blueman's.
@@ -36,6 +36,14 @@ The GPU and decoder of each SoC:
 | RK3528      | Mali-450, `lima`     | rkvdec through MPP | MPP            |
 | H616, H313  | Mali-G31, `panfrost` | Cedrus, stateless  | V4L2 request   |
 | GXLX2 (M20) | Mali-450, `lima`     | Amlogic, stateful  | V4L2 stateful  |
+
+The order to a desk worth announcing, each step done before the next:
+
+1. Chromium on `rk35xx`'s next2: smooth video in every layout, YouTube, calls.
+2. The same on `rk35xx`'s vendor kernel, 6.1.
+3. The same on Amlogic and Allwinner; Allwinner's Mali-G31 runs GLES 3, the unpatched path.
+4. Sunshine on every family, the box's encoder streaming and its decoder playing in one loop: the VA
+   driver's encode side tested with its decode.
 
 - [ ] **`tvb-desktop` on every family**: it installs onto the minimal image and logs in.
 - [ ] **The desktop runs at 1080p on every family**, idle CPU under 5 %, no dropped frames moving a
@@ -66,6 +74,9 @@ The GPU and decoder of each SoC:
       row above.
 - [ ] **Falkon finished as an app**: blank icons (`qt6-svg-plugins` missing), tabs without a close
       button, 10 s to its first window, Qt's own theme in place of the system's.
+- [ ] **A video on a display plane on Allwinner and Amlogic**: on the H313 wlroots' libliftoff
+      interface fails every commit, so `tvb-desktop` turns it on for VOP2 alone; composited, H.264
+      1080p60 in Chromium shows 19 to 46 a second at 2256x1504, VP9 and HEVC 25 to 52.
 - [ ] **The desk's sound outputs named, HDMI first**: on the M2 Plus PipeWire lists HDMI, S/PDIF and
       analog all as "Built-in Audio Stereo" (no ALSA UCM profile for these cards, so the fallback)
       and `art`'s default was analog; set to HDMI by hand, YouTube plays sound on next2.
@@ -80,36 +91,37 @@ Debian's Chromium, patched by `chromium-gles2`, plays video through `tvb-va-driv
 plane. Each item was seen in Chromium; its cause may lie below it, in the kernel's display or
 decoder driver or in the VA driver.
 
-- [ ] **The patched Chromium as a desk browser**: `chromium-gles2` out of held, its overlay and
-      VA-API switches in `tvb-va-driver`'s Chromium file.
-- [ ] **The patched Chromium's video plane goes with its page**: on YouTube on the M2 Plus on 6.1, a
-      video left by navigating to another page keeps playing on its plane.
-- [ ] **The patched Chromium plays video smoothly on 6.1**: on YouTube on the M2 Plus every video is
-      a slideshow, a 360p one too, seen by eye; the validator's runs on next2 decoded 1080p60 at
-      full rate.
-- [ ] **The desktop keeps moving while a video plays**: on the M2 Plus on next2 the whole screen,
-      cursor included, freezes during YouTube play.
+- [ ] **Chromium's own settings in a package of their own**: `--disable-quic`, a browser policy, out
+      of `tvb-va-driver`'s Chromium file into a `chromium-prefs` package.
+- [ ] **The patched Chromium as a desk browser**: `chromium-gles2` out of held.
+- [ ] 👤 On the M2 Plus on 6.1, a YouTube video left for another page, as you left it before:
+      whether its picture stays on screen. Leaving by a page load or by YouTube's logo clears it.
+- [ ] **A video at 160 px on 6.1 without a display underrun**: on the M2 Plus H.264 through MSE and
+      VP9 from a file at 160 px show 60 a second with `POST_BUF_EMPTY` at VP0.
+- [ ] **Chromium's call shown at its received rate on 6.1**: on the M2 Plus 30 a second sent and
+      decoded in hardware, none dropped; the page's video presents 28.2 to 30.1, once 24.8.
+- [ ] **The desktop keeps moving while a video plays**: on the M2 Plus on next2, labwc's frames wait
+      up to 200 ms behind a page's GPU jobs on the Mali-450, the cursor with them.
+- [ ] **The patched Chromium plays hardware video on Amlogic**: on the M20 its GPU process loses its
+      context at every hardware-decoded play with the released Mesa, not with our Mesa `0003`; with
+      it, H.264 1080p60 decodes 34 to 38 a second and shows 10 to 15.
 - [ ] **YouTube 4K60 at 60 fps, windowed and full screen**: Big Buck Bunny, `youtube.py`. On the M2
       Plus on next2 the best run kept the clock at 0.97× and decoded 53 a second, but showed 8.
       Known so far, in the appendix.
+- [ ] **YouTube's script within the CPU**: on the M2 Plus on next2 a 1080p60 play keeps the
+      renderer's main thread at 82 to 87% of a core and its `ServiceWorker` thread at 78 to 88%, the
+      CPU at 2016 MHz 96% of the time; to try: YouTube's TV interface, an ad blocker.
+- [ ] **YouTube's full screen takes its full-screen layout**: on the M2 Plus on next2 its button
+      fills the screen with the watch page, sidebar beside the video, and Chromium composites the
+      video, 25 a second for 1080p60. 👤 Whether a person's click shows the same.
 - [ ] **YouTube plays past a minute signed out on the M2 Plus**: the player stalls at 60 s and shows
       "Something went wrong", in the patched Chromium and in Firefox ESR alike.
-- [ ] **`browser.py` says when the desktop locks mid-run**: a play under swaylock reports 0.0 on
-      screen as an ordinary failure, not that the screen was locked.
 - [ ] **An EDID override's reset gives the screen its own EDID back**: on the M2 Plus on next2 the
       connector kept no EDID after `reset`, ran 1024x768 under a 2256x1504 desktop, and stayed dark.
-- [ ] **`browser.py` fails a play the display controller underran**: flips are counted while VOP2
-      logs `POST_BUF_EMPTY` and the screen is dark.
-- [ ] **An AFBC picture is never drawn by the Mali-450**: Chromium composites a video it does not
-      promote, and AFBC shows on the M2 Plus as green noise; it must go on a plane or be refused.
-- [ ] **Chromium's full-screen bubble whole over the video**: on the M2 Plus half of it is hidden
-      where the video goes under the page.
-- [ ] **No black screens while Chromium plays 4K60**: the owner saw some during Big Buck Bunny.
-- [ ] **VP9 4K60 at 27 Mbps decodes at 60**: Big Buck Bunny's VP9 decodes 56 to 58 a second.
-- [ ] **A video file plays on a plane in the patched Chromium**: a file's video, unlike MSE's, is
-      never an overlay candidate, so a 4K60 file in a full window is composited at about 18 fps.
-- [ ] **YouTube offers 1080p and 4K60 in the patched Chromium**: on the M2 Plus on 6.1 its quality
-      menu stops at 720p.
+- [ ] **Chromium's full-screen bubble whole over the video**: a video whose plane starts after the
+      bubble shows covers the bubble's lower part. Appendix below.
+- [ ] 👤 On the M2 Plus on next2, Big Buck Bunny's VP9 4K60 in Chromium, inline and full screen:
+      whether the screen still goes black at times, as the owner once saw.
 
 ## Falkon on WPE WebKit: the desk's browser on GLES 2
 
@@ -221,9 +233,6 @@ decodes video, and encodes a call's, in hardware on every family. What it still 
       untried without a camera.
 - [ ] **A constrained-baseline H.264 encoder on the M20**: see the Amlogic list; until then a WebKit
       call there has no hardware H.264.
-- [ ] **Chromium's encoder in the call check**: Chromium's stats name no encoder without a camera
-      granted; on the H313 its call sends 29.5 fps through `tvb-va-driver`'s encoder, which only its
-      own log shows.
 - [ ] **Firefox's calls in hardware**: Firefox ESR 153 encodes WebRTC's H.264 with libx264 even when
       hardware encoding is forced, so its calls stay on the CPU.
 - [ ] **Firefox's media sandbox, off for hardware decoding**: Firefox ESR 153 decodes through VA
@@ -404,17 +413,65 @@ to probe:
 - [ ] **`browser.py` fails a play whose buffer comes back while shown**: Chromium's `WAYLAND_DEBUG`
       read for a release before the next commit, as wlroots `0005` once allowed.
 - [ ] **The cursor smooth while a video stutters**: the owner sees both at once.
-- [ ] **Chromium's video at 60 with its controls over it**: each change of a player's bar redraws
-      Chromium's whole page on the Mali-450, 16 to 38 ms, and the video's flip waits on it.
+- [ ] 👤 On the Mac, `sudo ifconfig awdl0 down`, then `tools/validate/stream.py`: whether its 80–100
+      ms losses on Wi-Fi are AWDL's channel hops; `sudo ifconfig awdl0 up` after.
+- [ ] **Sunshine as a package**: `packages/` builds it from its release with `patches/sunshine`, its
+      FFmpeg pinned rather than downloaded at configure, and the box's session starts it.
+- [ ] **wayvnc for using the desk remotely**: Debian's, reachable only through SSH, in
+      `docs/remote-desktop.md` beside Sunshine.
+- [ ] **Sunshine's keyboard and mouse work right after it is installed**: its package loads `uhid`
+      but not `uinput`, so `/dev/uinput` stays root's until a boot.
+- [ ] **Sunshine streams a playing video without aborting**: one `SIGABRT` 70 s into YouTube, no
+      message; its core dump wanted.
+- [ ] **labwc draws again after another client's GPU fault**: after Sunshine's jobs faulted lima,
+      labwc stayed up but completed no capture, and the screen stayed black until restarted.
+- [ ] **A captured screen shows the video on a plane**: labwc composites while a capture holds the
+      output, as wlroots' scene does, and an AFBC video, which it cannot composite, reaches the
+      capture through VOP2's writeback, or leaves AFBC while a capture runs.
+- [ ] **Falkon on Qt WebEngine against Chromium on the M2 Plus**: frames shown and decoder, file and
+      MSE, with Qt WebEngine's VA-API on and off.
+- [ ] **Debian's Falkon on Qt WebEngine decoding through our VA driver**: its Qt WebEngine 6.8.2 is
+      built without VA-API, so only a rebuild of `qt6-webengine` with it brings the driver in.
 - [ ] **Chromium's 4K video in a window on a plane**, never drawn green by the GPU.
 
 ## Appendix: YouTube 4K60 on the M2 Plus
 
 - The plane path needs labwc's libliftoff (`tvb-desktop`'s environment now sets it), Chromium's
-  `WaylandOverlayDelegation` (set by nothing yet) and Mesa `0003`.
+  `WaylandOverlayDelegation` (`chromium-gles2`'s Chromium file) and Mesa `0003`.
 - 4K60 needs AFBC: linear is more than the memory carries, and has no plane while the desktop holds
   Esmart0, the one 4K Esmart line buffer. AFBC reaches Cluster0 with the VA driver's `TVB_VA_AFBC=1`
   and Mesa `0004`.
-- Full screen, the video on Cluster0 at first, then off it, composited, at 8 flips a second.
-- Over QUIC the network service's IO thread takes 80% of a core and the buffer runs dry; with
-  `--disable-quic` the clock keeps up.
+- Full screen, the video on Cluster0 at first, then off it, composited: at 1080p60 and 1440p60 the
+  decoder keeps up (56 to 60 a second, clock 1.00×), the CPU has room, and 13 to 21 reach the
+  screen. Hiding YouTube's controls and gradients keeps it off the plane. Windowed plays show 19 to
+  26 a second as well, and leave the plane too.
+- Off the plane, the GPU composites the video: Lima's `gp` interrupt at 100 to 300 a second, 0 with
+  the video on Cluster0, 0 to 2 for a local page. Chromium's trace: one overlay candidate a frame,
+  the root's damage the video's rectangle, so the candidate is refused. Not the cause: ambient mode
+  (hidden, or the light theme), GPU rasterisation, a clip half a pixel short of the video (patch 3
+  given a whole pixel of slack).
+- Chromium places YouTube's video subsurface below the page's (`place_below`, `WAYLAND_DEBUG`), the
+  underlay strategy; a local page's stays on top, but its in-page layout's once as well. Removing
+  the player's clip and rounded corners and hiding all it draws over the video keeps it below.
+- A view transition's snapshots lay over the player; without view transitions it stays below.
+- labwc does put the underlay on Cluster0 below the desktop's plane. The cost is the damage:
+  Chromium keeps an underlay's damage when its quad has no surface damage index, so each new picture
+  redraws the page's hole and labwc's desktop plane on the GPU. Hiding `.ytp-overlays-container`,
+  the one layer found over the video, kept it below.
+- A local MSE play switching from 360p to 1080p mid-stream, as YouTube's player does, keeps 60.
+- At 4K60 the CPU is the limit besides: the renderer's main thread 72 to 91% of a core, YouTube's
+  service worker 77%, 5 to 14% idle over four cores. Bypassing the service worker frees its share;
+  the plays still fail, 15 to 38 on screen.
+- Over QUIC the network service's IO thread takes 80% of a core and the buffer runs dry;
+  `tvb-va-driver` turns QUIC off. Windowed plays still run dry at times, the decoder keeping up.
+
+## Appendix: Chromium's full-screen bubble under the video
+
+- Chromium makes the bubble a desync subsurface of its window's root surface (`WaylandBubble`, for
+  any bubble with a parent window; no flag picks a popup).
+- A video's overlay subsurface, also a child of the root surface, is added on top of the stack when
+  first made (`WaylandSubsurface`), and restacked only against other overlays, never the bubble.
+- So a video whose subsurface is made after the bubble sits above it. Wayland's stacking says so,
+  and labwc shows it as asked: on the M2 Plus, the bubble at (500, 45), 503×52 logical pixels, and
+  the video from y 78 lose the bubble's lower third.
+- The fix is in Chromium's source: overlay subsurfaces stacked below the window's bubbles.
