@@ -105,6 +105,35 @@ class SwitchTest(unittest.TestCase):
                 self.assertEqual(video.switch_verdict(hw, sw, kernel), verdict)
 
 
+class ProfileTest(unittest.TestCase):
+    def test_an_encode_passes_only_in_the_profile_asked(self) -> None:
+        cb = "Constrained Baseline"
+        cases = [
+            ({"verdict": "pass", "profile": cb}, "pass"),
+            ({"verdict": "pass", "profile": "Baseline", "profile_refused": True}, "unoffered"),
+            ({"verdict": "pass", "profile": "High", "profile_refused": False}, "broken"),
+            ({"verdict": "pass", "profile": None}, "broken"),
+            ({"verdict": "software", "profile": "Main"}, "broken"),
+            ({"verdict": "software", "profile": cb}, "software"),
+            ({"verdict": "refused"}, "refused"),
+            ({"verdict": "broken", "profile": cb}, "broken"),
+        ]
+        for r, verdict in cases:
+            with self.subTest(r=r):
+                self.assertEqual(video.profile_verdict(r, cb), verdict)
+
+    def test_a_lower_profile_a_decoder_of_the_one_asked_plays_is_not_offered(self) -> None:
+        for got, verdict in (
+            ("Main", "unoffered"),
+            ("Constrained Baseline", "unoffered"),
+            ("Baseline", "broken"),
+            ("High", "pass"),
+        ):
+            with self.subTest(got=got):
+                r = {"verdict": "pass", "profile": got, "profile_refused": False}
+                self.assertEqual(video.profile_verdict(r, "High"), verdict)
+
+
 class HwaccelTest(unittest.TestCase):
     def test_a_build_without_the_engine_s_hwaccel_is_named(self) -> None:
         listing = "Hardware acceleration methods:\nvaapi\ndrm\n"

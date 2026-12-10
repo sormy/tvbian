@@ -73,6 +73,16 @@ ENCODE_INPUTS += ["nv24", "nv42", "yuv444p", "gray"]
 ENCODE_INPUT_SIZE = "1280x720"
 # every layout through H.264; one RGB layout through the codecs that signal or range RGB apart, and
 # grey, which they code as 4:2:0
+# each H.264 profile an encoder is asked for: FFmpeg's value, and the name its decoder reads back
+H264_PROFILES = {
+    "constrained_baseline": (578, "Constrained Baseline"),
+    "main": (77, "Main"),
+    "high": (100, "High"),
+}
+# each H.264 profile a decoder of the next one plays
+H264_NESTED = ["Constrained Baseline", "Main", "High"]
+# a V4L2 driver refusing a profile at its control: FFmpeg warns and encodes on in another
+PROFILE_REFUSED = r"Failed to set h264 profile"
 ENCODE_INPUT_CODECS = {"h264": ENCODE_INPUTS, "hevc": ["bgr0", "gray"], "mjpeg": ["bgr0", "gray"]}
 # error concealment: the clip size damaged, and how much of it, from its middle
 CONCEAL_SIZE = "1920x1080"
@@ -693,12 +703,14 @@ ENGINES["vaapi"] = {
     "count_only": TEN_BIT,
     "fallback": r"Failed setup for format vaapi|hwaccel initialisation returned error"
     r"|Failed to create decode context|Failed to end picture decode|-sw_fallback is off",
-    "irq": r"cedrus|vdpu|rkvdec|jpegd|vdec|esparser|venc|hcodec|rkvenc",
+    "irq": r"cedrus|vdpu|rkvdec|jpegd|vdec|esparser|venc|hcodec|rkvenc|video-codec",
     "encoders": {"h264": "h264_vaapi", "hevc": "hevc_vaapi", "mjpeg": "mjpeg_vaapi"},
     # VA encodes surfaces, uploaded; without packed headers a stream has no extradata to mux
     "encode_device": ["-init_hw_device", f"vaapi=va:{RENDER_NODE}", "-filter_hw_device", "va"],
     "encode_input": ["-vf", "format=nv12,hwupload"],
     "encode_raw": True,
+    # a box's VA driver has no CPU encoder, and an encoder may hold its interrupt only while open
+    "encode_hardware_only": True,
     "encode_refused": r"larger than|resolution not supported|No usable encoding profile",
     # every VA engine takes a fixed QP, Cedrus's alone; mjpeg_vaapi reads -global_quality
     "encode_quality": {
@@ -1749,7 +1761,9 @@ def clip_size(clip):
     return found.group(1)
 
 
-def encode_case(ff, engine, codec, encoder, size, time_cpu, timed=True, pix_fmt=None):
+def encode_case(
+    ff, engine, codec, encoder, size, time_cpu, timed=True, pix_fmt=None, codec_args=()
+):
     eng = ENGINES[engine]
     out = f"{BOX_DIR}/enc.{codec}" if eng.get("encode_raw") else f"{BOX_DIR}/enc.mkv"
     before, irqs = dmesg_lines(), irq_count(eng["irq"])
@@ -1757,18 +1771,22 @@ def encode_case(ff, engine, codec, encoder, size, time_cpu, timed=True, pix_fmt=
     quality = ["-q:v", "3"] if codec == "mjpeg" else ["-b:v", "40M"]
     quality = eng.get("encode_quality", {}).get(codec, quality)
     rc, log, secs = sh(
-        [ff, "-hide_banner", "-nostdin", "-v", "error", "-y"]
+        [ff, "-hide_banner", "-nostdin", "-v", "warning" if codec_args else "error", "-y"]
         + eng.get("encode_device", [])
         + src
         + (["-pix_fmt", pix_fmt] if pix_fmt else eng.get("encode_input", ["-pix_fmt", "nv12"]))
-        + ["-c:v", encoder]
+        + ["-c:v", encoder, *codec_args]
         + (["-num_output_buffers", str(V4L2_ENCODE_QUEUE)] if encoder.endswith("_v4l2m2m") else [])
         + quality
         + [out]
     )
     errs = kernel_errors(before)
     # a v4l2m2m encoder has no CPU fallback, and may free its interrupt on close
-    hardware = irq_count(eng["irq"]) != irqs or encoder.endswith("_v4l2m2m")
+    hardware = (
+        irq_count(eng["irq"]) != irqs
+        or encoder.endswith("_v4l2m2m")
+        or eng.get("encode_hardware_only", False)
+    )
     if rc or not os.path.exists(out):
         verdict = (
             "unoffered"
@@ -1785,6 +1803,7 @@ def encode_case(ff, engine, codec, encoder, size, time_cpu, timed=True, pix_fmt=
     got = frames_of(sh([ff, "-hide_banner", "-nostdin", "-i", out, "-f", "null", "-"])[1])
     _, info, _ = sh([ff, "-hide_banner", "-i", out])
     m = re.search(r"Video: .*?(\d{3,5}x\d{3,5})", info)
+    profile = re.search(r"Video: \w+ \(([^)]+)\)", info)
     # raw frames on both sides, each written as decoded: compared by index, as timestamps may
     # pair them wrong and a constant rate would repeat or drop one
     raw = lambda inp, name: sh(
@@ -1843,6 +1862,8 @@ def encode_case(ff, engine, codec, encoder, size, time_cpu, timed=True, pix_fmt=
         "out": m.group(1) if m else None,
         "psnr_y": y,
         "psnr_uv": uv,
+        "profile": profile.group(1) if profile else None,
+        "profile_refused": bool(re.search(PROFILE_REFUSED, log)),
         "kernel": errs[:3],
     }
     if verdict == "pass" and timed:
@@ -1853,6 +1874,17 @@ def encode_case(ff, engine, codec, encoder, size, time_cpu, timed=True, pix_fmt=
             else None
         )
     return r
+
+
+def profile_verdict(r: dict, asked: str) -> str:
+    """An encode asked for a profile: passed only if the stream carries it. One the driver refused
+    at its control, or a lower one a decoder of the profile asked plays, is not offered; any other
+    is broken."""
+    got = r.get("profile")
+    if r["verdict"] not in ("pass", "software") or got == asked:
+        return r["verdict"]
+    lower = got in H264_NESTED and H264_NESTED.index(got) < H264_NESTED.index(asked)
+    return "unoffered" if r.get("profile_refused") or lower else "broken"
 
 
 def ladder(sizes, run, emit, start):
@@ -2158,6 +2190,28 @@ def cmd_box(args):
                     pix_fmt=pix_fmt,
                 )
                 emit(dict(r, suite="input", codec=codec, size=pix_fmt))
+    if "profile" in args.suite and "h264" in eng["encoders"]:
+        for name, (value, reported) in H264_PROFILES.items():
+            start("profile", "h264")(name)
+            r = encode_case(
+                ff,
+                args.engine,
+                "h264",
+                eng["encoders"]["h264"],
+                ENCODE_INPUT_SIZE,
+                False,
+                timed=False,
+                codec_args=["-profile:v", str(value)],
+            )
+            emit(
+                dict(
+                    r,
+                    suite="profile",
+                    codec="h264",
+                    size=name,
+                    verdict=profile_verdict(r, reported),
+                )
+            )
     if "refusal" in args.suite:
         if "mpeg4_device" in eng:
             start("refusal", "mpeg4")("vop-zero-resolution")
@@ -2518,7 +2572,7 @@ def main():
         p = sub.add_parser(name)
         p.add_argument("--engine", choices=ENGINES, required=True)
         p.add_argument("--ffmpeg", default="ffmpeg")
-        suites = "decode,scale,conceal,failure,encode,input,afbc,deinterlace,refusal,convert,drain,lockstep,switch,fields,readback,hdr"
+        suites = "decode,scale,conceal,failure,encode,input,profile,afbc,deinterlace,refusal,convert,drain,lockstep,switch,fields,readback,hdr"
         p.add_argument("--suite", default=suites)
         p.add_argument("--only", help="a regex over <codec>-<size>")
         p.add_argument(

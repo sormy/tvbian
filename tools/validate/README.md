@@ -63,18 +63,20 @@ python3 tools/validate/video.py compare <before>.json <after>.json
 engine's hwaccel stopping the run. `vaapi` runs the same matrix through the box's `tvb-va-driver`,
 `--suite decode,encode`: the package installed, and `vainfo` among its clients. `--only` takes a
 regex over `<codec>-<size>`, `--suite` any of
-`decode,scale,conceal,encode,input,afbc,deinterlace,refusal,convert,drain,lockstep,switch`: `input`
-codes the test picture from each source layout FFmpeg hands a V4L2 encoder, against that picture
-through the same layout; `conceal` decodes each codec's 1080p clip with a span zeroed mid-stream,
-frames out against the software decoder's; `refusal` sends what a driver must refuse, a header that
-hangs the engine or an encode past its limits, and `convert` puts a frame through each mem2mem
-converter, a 1:1 copy exact and a scale near FFmpeg's. `drain` stops and restarts a stateful decoder
-15 times over 10 frames of each codec it takes, CAPTURE set up before the first frame and after it:
-every frame out once, a LAST each stop. `lockstep` sends a frame and waits for its picture before
-the next, as GStreamer's VA decoders do, on streams that reorder nothing. `switch` decodes an H.264
-stream whose SPS turns MBAFF mid-way: each picture the software decoder's, or the stream refused at
-the switch, none damaged. `--skip` takes a regex over `<suite>:<codec>-<size>` for the cases known
-to hang a box its watchdog does not reset: recorded as skipped, never run, so the pass finishes.
+`decode,scale,conceal,encode,input,profile,afbc,deinterlace,refusal,convert,drain,lockstep,switch`:
+`input` codes the test picture from each source layout FFmpeg hands a V4L2 encoder, against that
+picture through the same layout; `profile` encodes H.264 as Constrained Baseline, Main and High,
+each read back in the profile asked, a lower one a decoder of it plays not offered; `conceal`
+decodes each codec's 1080p clip with a span zeroed mid-stream, frames out against the software
+decoder's; `refusal` sends what a driver must refuse, a header that hangs the engine or an encode
+past its limits, and `convert` puts a frame through each mem2mem converter, a 1:1 copy exact and a
+scale near FFmpeg's. `drain` stops and restarts a stateful decoder 15 times over 10 frames of each
+codec it takes, CAPTURE set up before the first frame and after it: every frame out once, a LAST
+each stop. `lockstep` sends a frame and waits for its picture before the next, as GStreamer's VA
+decoders do, on streams that reorder nothing. `switch` decodes an H.264 stream whose SPS turns MBAFF
+mid-way: each picture the software decoder's, or the stream refused at the switch, none damaged.
+`--skip` takes a regex over `<suite>:<codec>-<size>` for the cases known to hang a box its watchdog
+does not reset: recorded as skipped, never run, so the pass finishes.
 
 `report` gives the largest passing size per codec, its frame rate, the largest that runs at 24 fps,
 and what failed past it; `matrix` the whole grid, the table a board's `board.md` publishes with its

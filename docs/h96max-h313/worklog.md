@@ -1308,3 +1308,8 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   H.264 1080p60 clip negotiates NV12 and a VP9 1080p clip `AS12`, both decoded, exit 0.
 - 6.18.67 with `0830`, by kexec: the same lists, and the same NV12 and `AS12` negotiated and
   decoded.
+
+## 2026-12-09 — H.264 profiles on Cedrus's encoder
+
+- `video.py --suite profile`, `sunxi`: 7.3.8 and 6.18.67 by kexec pass Constrained Baseline, Main
+  and High, each read back as asked, 46.7 dB.

@@ -3012,3 +3012,11 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
 - The M2 Plus, the same build (build-system session's run): `tvb-va-driver` unchanged lists
   `VAProfileH264ConstrainedBaseline` `EncSlice`; `browser.py`'s call passes, 29.9 fps sent, 28.7
   received, `VaapiVideoEncodeAccelerator`, 408 encoder interrupts, where it used OpenH264 before.
+
+## 2026-12-09 — `video.py --suite profile` on next2
+
+- The 3518, 7.3.8: rkvenc through `h264_v4l2m2m` passes Constrained Baseline, Main and High, 47.2
+  dB. Through `tvb-va-driver` High came back Main; the VA driver's fix passes all three, 53.6 dB.
+- A VA encode on next2 read "software": rkvenc's IRQ is `ff780000.video-codec`, which the `vaapi`
+  engine's pattern lacked. A box's VA driver has no CPU encoder: `video.py` counts its encodes as
+  hardware.

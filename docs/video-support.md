@@ -98,15 +98,18 @@ playback, not playback itself.
 
 ## Hardware encode
 
-| Codec        | H313         | RK3518         | RK3528A        | S905L3       |
-| ------------ | ------------ | -------------- | -------------- | ------------ |
-| H.264        | ✅ 4096×4096 | ✅ 8192×8192   | ✅ 8192×8192   | ✅ 1920×1088 |
-| HEVC         | ➖           | 🟠 8192×8192 ² | 🟠 8192×8192 ² | ✅ 4096×2304 |
-| JPEG, MJPEG  | ✅ 4096×4096 | ❌ ¹           | ❌ ¹           | ➖           |
-| 10-bit input | ➖           | ❓             | ❓             | ➖           |
+| Codec                      | H313         | RK3518         | RK3528A        | S905L3       |
+| -------------------------- | ------------ | -------------- | -------------- | ------------ |
+| H.264                      | ✅ 4096×4096 | ✅ 8192×8192   | ✅ 8192×8192   | ✅ 1920×1088 |
+| HEVC                       | ➖           | 🟠 8192×8192 ² | 🟠 8192×8192 ² | ✅ 4096×2304 |
+| JPEG, MJPEG                | ✅ 4096×4096 | ❌ ¹           | ❌ ¹           | ➖           |
+| 10-bit input               | ➖           | ❓             | ❓             | ➖           |
+| H.264 Constrained Baseline | ✅           | ✅             | 🟡 ³           | ✅           |
+| H.264 High                 | ✅           | ✅             | 🟡 ³           | ➖           |
 
 1. MPP encodes it; our FFmpeg's `rkmpp` encoders do not take it yet.
 2. Widths between 5120 and 8192 come out garbled in most runs; 5120 and 8192 encode clean.
+3. The RK3518's encoder and MPP; `video.py --suite profile` not run on this SoC.
 
 ## Hardware encode speed at 3840×2160
 
