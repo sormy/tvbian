@@ -1,0 +1,101 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 7 Dec 2026 23:20:32 -0500
+Subject: [PATCH 2/2] video: max_resolution, the largest picture encoded
+
+A client asks the size of its own screen. An encoder that takes it but not at the client's rate, as the RK3528's H.264 at 4K, streams it slowly; max_resolution scales a larger request to fit inside it, keeping its aspect, and the client scales the picture back up.
+---
+ src/config.cpp |  4 +++-
+ src/config.h   |  1 +
+ src/video.cpp  | 27 ++++++++++++++++++++++++++-
+ 3 files changed, 30 insertions(+), 2 deletions(-)
+
+diff --git a/src/config.cpp b/src/config.cpp
+index 81c7965..4865e07 100644
+--- a/src/config.cpp
++++ b/src/config.cpp
+@@ -794,7 +794,8 @@ namespace config {
+     },  // display_device
+ 
+     0,  // max_bitrate
+-    0  // minimum_fps_target (0 = framerate)
++    0,  // minimum_fps_target (0 = framerate)
++    {}  // max_resolution (empty = the client's)
+   };
+ 
+   /**
+@@ -1796,6 +1797,7 @@ namespace config {
+ 
+     int_f(vars, "max_bitrate", video.max_bitrate);
+     double_between_f(vars, "minimum_fps_target", video.minimum_fps_target, {0.0, 1000.0});
++    string_f(vars, "max_resolution", video.max_resolution);
+ 
+     path_f(vars, "pkey", nvhttp.pkey);
+     path_f(vars, "cert", nvhttp.cert);
+diff --git a/src/config.h b/src/config.h
+index f1a8491..f4d53c3 100644
+--- a/src/config.h
++++ b/src/config.h
+@@ -233,6 +233,7 @@ namespace config {
+ 
+     int max_bitrate;  ///< Maximum bitrate ceiling in kbps for bitrate requested from the client.
+     double minimum_fps_target;  ///< Lowest framerate that will be used when streaming. Range 0-1000, 0 = half of client's requested framerate.
++    std::string max_resolution;  ///< Largest picture encoded, as WIDTHxHEIGHT; a larger request is scaled to fit. Empty = the client's.
+   };
+ 
+   /**
+diff --git a/src/video.cpp b/src/video.cpp
+index fb40162..529b9b9 100644
+--- a/src/video.cpp
++++ b/src/video.cpp
+@@ -4,6 +4,7 @@
+  */
+ // standard includes
+ #include <algorithm>
++#include <cstdio>
+ #include <array>
+ #include <atomic>
+ #include <bitset>
+@@ -3255,6 +3256,30 @@ namespace video {
+     }
+   }
+ 
++  /**
++   * @brief Fit the client's picture inside the configured largest one, keeping its aspect.
++   *
++   * @param config Client-requested video configuration.
++   * @return The configuration, its size no larger than `max_resolution`.
++   */
++  config_t fit_max_resolution(config_t config) {
++    int max_width;
++    int max_height;
++    if (std::sscanf(config::video.max_resolution.c_str(), "%dx%d", &max_width, &max_height) != 2 ||
++        (config.width <= max_width && config.height <= max_height)) {
++      return config;
++    }
++    const double scale = std::min(double(max_width) / config.width, double(max_height) / config.height);
++    // the encoders take even sizes only
++    const int width = int(config.width * scale) & ~1;
++    const int height = int(config.height * scale) & ~1;
++    BOOST_LOG(info) << "Encoding "sv << width << 'x' << height << ", within max_resolution, for the "sv
++                    << config.width << 'x' << config.height << " requested"sv;
++    config.width = width;
++    config.height = height;
++    return config;
++  }
++
+   /**
+    * @brief Capture and encode video for a streaming session.
+    *
+@@ -3274,7 +3299,7 @@ namespace video {
+       return;
+     }
+ 
+-    config = resolve_dynamic_range(*encoder, config);
++    config = resolve_dynamic_range(*encoder, fit_max_resolution(config));
+ 
+     idr_events->raise(true);
+     if (encoder->flags & PARALLEL_ENCODING) {
+-- 
+2.56.1
+

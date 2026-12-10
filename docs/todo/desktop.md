@@ -417,8 +417,9 @@ to probe:
 - [ ] **The cursor smooth while a video stutters**: the owner sees both at once.
 - [ ] 👤 On the Mac, `sudo ifconfig awdl0 down`, then `tools/validate/stream.py`: whether its 80–100
       ms losses on Wi-Fi are AWDL's channel hops; `sudo ifconfig awdl0 up` after.
-- [ ] **Sunshine as a package**: `packages/` builds it from its release with `patches/sunshine`, its
-      FFmpeg pinned rather than downloaded at configure, and the box's session starts it.
+- [ ] **Sunshine as a package**: `packages/` builds it with `patches/sunshine` from its newest
+      release, prereleases included, floating; its FFmpeg pinned rather than downloaded at
+      configure, and the box's session starts it.
 - [ ] **wayvnc for using the desk remotely**: Debian's, reachable only through SSH, in
       `docs/remote-desktop.md` beside Sunshine.
 - [ ] **Sunshine's keyboard and mouse work right after it is installed**: its package loads `uhid`

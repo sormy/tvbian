@@ -144,6 +144,7 @@ another, so nothing rots when one is rewritten.
 | `patches/meson-dw-hdmi/README.md`        | mainline HDMI for the GXLX2 (S905L3), in-tree                        |
 | `patches/meson-codecs/README.md`         | the video decoder in-tree and the encoders beside it on the GXLX2    |
 | `patches/labwc/README.md`                | labwc showing a client's large buffer on a hardware plane            |
+| `patches/sunshine/README.md`             | Sunshine streaming on an OpenGL 2.1 GPU, the Mali-450                |
 | `patches/libliftoff/README.md`           | libliftoff: upstream's fixes since 0.5.0, a drop-in for Debian's     |
 | `patches/wlroots/README.md`              | wlroots giving libliftoff's plane search time on slow atomic tests   |
 | `patches/gstreamer/README.md`            | GStreamer's plugin registry not rescanned each time a device is used |

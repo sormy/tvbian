@@ -1,0 +1,486 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 7 Dec 2026 22:42:25 -0500
+Subject: [PATCH 1/2] linux/graphics: OpenGL 2.1 where the GPU has no OpenGL 3
+
+A GLES 2-class GPU, as the Mali-450 under Mesa's lima, offers desktop
+OpenGL 2.1 and no OpenGL 3, so the EGL context Sunshine asks for is
+refused and every encoder fails before it is tried. The conversion it
+does needs nothing OpenGL 3 adds: the hardware renders R8 and RG8
+targets, and texture storage and framebuffer objects come as
+extensions.
+
+When the OpenGL 3 context is refused, ask for the default one, and on
+OpenGL 2.1 point the function table's OpenGL 3 calls at their
+extensions: each plane drawn through the one colour attachment, a clear
+as glClear. The colour matrix is set as plain uniforms, a vertex
+attribute stands in for gl_VertexID, and GLSL 1.20 shaders beside the
+others are read. An OpenGL 3 context takes the path it took before.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ src/platform/linux/graphics.cpp               | 127 +++++++++++++++++-
+ src/platform/linux/graphics.h                 |  57 ++++++++
+ .../assets/shaders/opengl2/ConvertU.frag      |  18 +++
+ .../assets/shaders/opengl2/ConvertUV.frag     |  20 +++
+ .../assets/shaders/opengl2/ConvertUV.vert     |  18 +++
+ .../assets/shaders/opengl2/ConvertV.frag      |  18 +++
+ .../assets/shaders/opengl2/ConvertY.frag      |  18 +++
+ .../linux/assets/shaders/opengl2/Scene.frag   |  10 ++
+ .../linux/assets/shaders/opengl2/Scene.vert   |  14 ++
+ 9 files changed, 297 insertions(+), 3 deletions(-)
+ create mode 100644 src_assets/linux/assets/shaders/opengl2/ConvertU.frag
+ create mode 100644 src_assets/linux/assets/shaders/opengl2/ConvertUV.frag
+ create mode 100644 src_assets/linux/assets/shaders/opengl2/ConvertUV.vert
+ create mode 100644 src_assets/linux/assets/shaders/opengl2/ConvertV.frag
+ create mode 100644 src_assets/linux/assets/shaders/opengl2/ConvertY.frag
+ create mode 100644 src_assets/linux/assets/shaders/opengl2/Scene.frag
+ create mode 100644 src_assets/linux/assets/shaders/opengl2/Scene.vert
+
+diff --git a/src/platform/linux/graphics.cpp b/src/platform/linux/graphics.cpp
+index fd99b1c..b803578 100644
+--- a/src/platform/linux/graphics.cpp
++++ b/src/platform/linux/graphics.cpp
+@@ -57,6 +57,75 @@ using namespace std::literals;
+ 
+ namespace gl {
+   GladGLContext ctx;  ///< Loaded OpenGL function table for the active context.
++  bool legacy = false;  ///< The context is OpenGL 2.1: GL 3's calls run on its extensions.
++
++  namespace {
++    // GL 2.1's own calls, which the stand-ins below forward to
++    PFNGLFRAMEBUFFERTEXTURE2DPROC framebuffer_texture_2d = nullptr;
++    PFNGLREADBUFFERPROC read_buffer = nullptr;
++
++    // A GL 2.1 framebuffer has one colour attachment: each plane is drawn through its own
++    void GLAD_API_PTR framebuffer_texture_on_first(GLenum target, GLenum, GLuint texture, GLint level) {
++      framebuffer_texture_2d(target, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, level);
++    }
++
++    void GLAD_API_PTR draw_buffers_first(GLsizei, const GLenum *) {
++      ctx.DrawBuffer(GL_COLOR_ATTACHMENT0);
++    }
++
++    void GLAD_API_PTR read_buffer_first(GLenum) {
++      read_buffer(GL_COLOR_ATTACHMENT0);
++    }
++
++    void GLAD_API_PTR clear_buffer_fv(GLenum, GLint, const GLfloat *value) {
++      ctx.ClearColor(value[0], value[1], value[2], value[3]);
++      ctx.Clear(GL_COLOR_BUFFER_BIT);
++    }
++
++    void GLAD_API_PTR clear_buffer_uiv(GLenum, GLint, const GLuint *value) {
++      ctx.ClearColor(value[0], value[1], value[2], value[3]);
++      ctx.Clear(GL_COLOR_BUFFER_BIT);
++    }
++
++    // gl_VertexID's 0, 1 and 2 of the full-screen triangle, as GLSL 1.20 has no gl_VertexID
++    constexpr GLuint VERTEX_ID_LOCATION = 0;
++    constexpr GLfloat VERTEX_IDS[] {0.0f, 1.0f, 2.0f};
++  }  // namespace
++
++  bool load_legacy(GLADloadfunc load) {
++    ctx.GenFramebuffers = (PFNGLGENFRAMEBUFFERSPROC) load("glGenFramebuffersEXT");
++    ctx.DeleteFramebuffers = (PFNGLDELETEFRAMEBUFFERSPROC) load("glDeleteFramebuffersEXT");
++    ctx.BindFramebuffer = (PFNGLBINDFRAMEBUFFERPROC) load("glBindFramebufferEXT");
++    ctx.CheckFramebufferStatus = (PFNGLCHECKFRAMEBUFFERSTATUSPROC) load("glCheckFramebufferStatusEXT");
++    ctx.TexStorage2D = (PFNGLTEXSTORAGE2DPROC) load("glTexStorage2D");
++    framebuffer_texture_2d = (PFNGLFRAMEBUFFERTEXTURE2DPROC) load("glFramebufferTexture2DEXT");
++    read_buffer = ctx.ReadBuffer;
++    ctx.FramebufferTexture = framebuffer_texture_on_first;
++    ctx.DrawBuffers = draw_buffers_first;
++    ctx.ReadBuffer = read_buffer_first;
++    ctx.ClearBufferfv = clear_buffer_fv;
++    ctx.ClearBufferuiv = clear_buffer_uiv;
++    if (!ctx.GenFramebuffers || !ctx.DeleteFramebuffers || !ctx.BindFramebuffer ||
++        !ctx.CheckFramebufferStatus || !ctx.TexStorage2D || !framebuffer_texture_2d) {
++      return false;
++    }
++
++    GLuint vertex_ids;
++    ctx.GenBuffers(1, &vertex_ids);
++    ctx.BindBuffer(GL_ARRAY_BUFFER, vertex_ids);
++    ctx.BufferData(GL_ARRAY_BUFFER, sizeof(VERTEX_IDS), VERTEX_IDS, GL_STATIC_DRAW);
++    ctx.VertexAttribPointer(VERTEX_ID_LOCATION, 1, GL_FLOAT, GL_FALSE, 0, nullptr);
++    ctx.EnableVertexAttribArray(VERTEX_ID_LOCATION);
++    return true;
++  }
++
++  std::string shader_path(const char *path) {
++    std::string shader {path};
++    if (legacy) {
++      shader.insert(std::string_view {SUNSHINE_SHADERS_DIR}.size(), "2");
++    }
++    return shader;
++  }
+ 
+   static PFNGLEGLIMAGETARGETTEXTURE2DOESPROC egl_image_target_texture_2d_fn = nullptr;
+ 
+@@ -167,6 +236,11 @@ namespace gl {
+     buffer._size = data.size();
+     buffer._offsets = std::move(offsets);
+ 
++    if (legacy) {
++      buffer._data.assign(data.begin(), data.end());
++      return buffer;
++    }
++
+     ctx.GenBuffers(1, &buffer._buffer.el);
+     ctx.BindBuffer(GL_UNIFORM_BUFFER, buffer.handle());
+     ctx.BufferData(GL_UNIFORM_BUFFER, data.size(), (const std::uint8_t *) data.data(), GL_DYNAMIC_DRAW);
+@@ -183,6 +257,10 @@ namespace gl {
+   }
+ 
+   void buffer_t::update(const std::string_view &view, std::size_t offset) {
++    if (legacy) {
++      std::copy(view.begin(), view.end(), _data.begin() + offset);
++      return;
++    }
+     ctx.BindBuffer(GL_UNIFORM_BUFFER, handle());
+     ctx.BufferSubData(GL_UNIFORM_BUFFER, offset, view.size(), (const void *) view.data());
+   }
+@@ -228,6 +306,9 @@ namespace gl {
+       ctx.DetachShader(p_handle, frag.handle());
+     });
+ 
++    if (legacy) {
++      ctx.BindAttribLocation(program.handle(), VERTEX_ID_LOCATION, "vertex_id");
++    }
+     ctx.LinkProgram(program.handle());
+ 
+     int status = 0;
+@@ -242,12 +323,40 @@ namespace gl {
+ 
+   void program_t::bind(const buffer_t &buffer) {
+     ctx.UseProgram(handle());
++    if (legacy) {
++      // each member a uniform of its own: vec4, or vec2 by its size
++      for (const auto &[name, size, offset] : buffer.members()) {
++        auto location = ctx.GetUniformLocation(handle(), name);
++        auto value = (const GLfloat *) &buffer.data()[offset];
++        if (size == 4 * sizeof(GLfloat)) {
++          ctx.Uniform4fv(location, 1, value);
++        } else {
++          ctx.Uniform2fv(location, 1, value);
++        }
++      }
++      return;
++    }
+     auto i = ctx.GetUniformBlockIndex(handle(), buffer.block());
+ 
+     ctx.BindBufferBase(GL_UNIFORM_BUFFER, i, buffer.handle());
+   }
+ 
+   std::optional<buffer_t> program_t::uniform(const char *block, std::pair<const char *, std::string_view> *members, std::size_t count) {
++    if (legacy) {
++      // the members packed in order, set one by one at each bind
++      util::buffer_t<GLint> offsets {count};
++      std::vector<buffer_t::member_t> layout;
++      std::string data;
++      for (std::size_t x = 0; x < count; ++x) {
++        offsets[x] = data.size();
++        layout.push_back({members[x].first, members[x].second.size(), data.size()});
++        data += members[x].second;
++      }
++      auto buffer = buffer_t::make(std::move(offsets), block, data);
++      buffer.set_members(std::move(layout));
++      return buffer;
++    }
++
+     auto i = ctx.GetUniformBlockIndex(handle(), block);
+     if (i == GL_INVALID_INDEX) {
+       BOOST_LOG(error) << "Couldn't find index of ["sv << block << ']';
+@@ -607,6 +716,11 @@ namespace egl {
+     attr.push_back(EGL_NONE);
+ 
+     EGLContext raw_ctx = egl::privileged_egl_worker::eglCreateContext_privileged(display, conf, EGL_NO_CONTEXT, attr.data(), nice_warning);
++    if (raw_ctx == EGL_NO_CONTEXT) {
++      BOOST_LOG(info) << "EGL: no OpenGL 3 context; trying OpenGL 2.1"sv;
++      attr.erase(attr.begin(), attr.begin() + 2);
++      raw_ctx = egl::privileged_egl_worker::eglCreateContext_privileged(display, conf, EGL_NO_CONTEXT, attr.data(), nice_warning);
++    }
+     if (raw_ctx == EGL_NO_CONTEXT) {
+       return std::nullopt;
+     }
+@@ -631,11 +745,18 @@ namespace egl {
+       return std::nullopt;
+     }
+ 
+-    if (!gladLoadGLContext(&gl::ctx, eglGetProcAddress)) {
++    auto gl_loaded = gladLoadGLContext(&gl::ctx, eglGetProcAddress);
++    if (!gl_loaded) {
+       BOOST_LOG(error) << "Couldn't load OpenGL library"sv;
+       return std::nullopt;
+     }
+ 
++    gl::legacy = GLAD_VERSION_MAJOR(gl_loaded) < 3;
++    if (gl::legacy && !gl::load_legacy((GLADloadfunc) eglGetProcAddress)) {
++      BOOST_LOG(error) << "GL: OpenGL 2.1 lacks framebuffer objects or texture storage"sv;
++      return std::nullopt;
++    }
++
+     gl::egl_image_target_texture_2d_fn =
+       (gl::PFNGLEGLIMAGETARGETTEXTURE2DOESPROC) (GLADapiproc) eglGetProcAddress("glEGLImageTargetTexture2DOES");
+     if (!gl::egl_image_target_texture_2d_fn) {
+@@ -1204,7 +1325,7 @@ namespace egl {
+       for (size_t x = 0; x < count; ++x) {
+         auto &compiled_source = compiled_sources[x];
+ 
+-        compiled_source = gl::shader_t::compile(file_handler::read_file(sources[x]), shader_type[x % 2]);
++        compiled_source = gl::shader_t::compile(file_handler::read_file(gl::shader_path(sources[x]).c_str()), shader_type[x % 2]);
+         gl_drain_errors;
+ 
+         if (compiled_source.has_right()) {
+@@ -1309,7 +1430,7 @@ namespace egl {
+         auto &compiled_source = compiled_sources[x];
+ 
+         int num = x == 0 ? 1 : 0;
+-        compiled_source = gl::shader_t::compile(file_handler::read_file(sources[x]), shader_type[num]);
++        compiled_source = gl::shader_t::compile(file_handler::read_file(gl::shader_path(sources[x]).c_str()), shader_type[num]);
+         gl_drain_errors;
+ 
+         if (compiled_source.has_right()) {
+diff --git a/src/platform/linux/graphics.h b/src/platform/linux/graphics.h
+index e699785..1b62e55 100644
+--- a/src/platform/linux/graphics.h
++++ b/src/platform/linux/graphics.h
+@@ -68,6 +68,23 @@ using frame_t = util::safe_ptr<AVFrame, &free_frame>;
+ 
+ namespace gl {
+   extern GladGLContext ctx;
++  extern bool legacy;
++
++  /**
++   * @brief Point the function table's GL 3 calls at their OpenGL 2.1 extensions.
++   *
++   * @param load The GL loader.
++   * @return Whether every call was found.
++   */
++  bool load_legacy(GLADloadfunc load);
++
++  /**
++   * @brief A shader's file, from the GL 2.1 shaders on a GL 2.1 context.
++   *
++   * @param path The shader's file among the GL 3 shaders.
++   * @return The file to read.
++   */
++  std::string shader_path(const char *path);
+ 
+   // glEGLImageTargetTexture2DOES (GL_OES_EGL_image) is not part of desktop GL —
+   // it is a GLES extension that must be loaded manually via eglGetProcAddress.
+@@ -248,6 +265,42 @@ namespace gl {
+     });
+ 
+   public:
++    /**
++     * @brief A member's uniform on OpenGL 2.1, which has no uniform blocks.
++     */
++    struct member_t {
++      const char *name;  ///< The uniform's name.
++      std::size_t size;  ///< Its size in bytes.
++      std::size_t offset;  ///< Where its value lies in the buffer's bytes.
++    };
++
++    /**
++     * @brief The members, set one by one on OpenGL 2.1.
++     *
++     * @return Each member's name, size and offset.
++     */
++    const std::vector<member_t> &members() const {
++      return _members;
++    }
++
++    /**
++     * @brief The members' values on OpenGL 2.1, kept on the CPU.
++     *
++     * @return The bytes.
++     */
++    const std::string &data() const {
++      return _data;
++    }
++
++    /**
++     * @brief Name the members of an OpenGL 2.1 buffer.
++     *
++     * @param members Each member's name, size and offset.
++     */
++    void set_members(std::vector<member_t> &&members) {
++      _members = std::move(members);
++    }
++
+     /**
+      * @brief Allocate the underlying object and wrap it in the owning handle.
+      *
+@@ -296,6 +349,10 @@ namespace gl {
+     util::buffer_t<GLint> _offsets;
+ 
+     buffer_internal_t _buffer;
++
++    std::vector<member_t> _members;
++
++    std::string _data;
+   };
+ 
+   /**
+diff --git a/src_assets/linux/assets/shaders/opengl2/ConvertU.frag b/src_assets/linux/assets/shaders/opengl2/ConvertU.frag
+new file mode 100644
+index 0000000..951bde1
+--- /dev/null
++++ b/src_assets/linux/assets/shaders/opengl2/ConvertU.frag
+@@ -0,0 +1,18 @@
++#version 120
++
++uniform sampler2D image;
++uniform vec4 color_vec_y;
++uniform vec4 color_vec_u;
++uniform vec4 color_vec_v;
++uniform vec2 range_y;
++uniform vec2 range_uv;
++
++varying vec2 tex;
++
++void main()
++{
++	vec3 rgb = texture2D(image, tex).rgb;
++	float c = dot(color_vec_u.xyz, rgb) + color_vec_u.w;
++
++	gl_FragColor = vec4(c * range_uv.x + range_uv.y, 0.0, 0.0, 1.0);
++}
+diff --git a/src_assets/linux/assets/shaders/opengl2/ConvertUV.frag b/src_assets/linux/assets/shaders/opengl2/ConvertUV.frag
+new file mode 100644
+index 0000000..8bab17f
+--- /dev/null
++++ b/src_assets/linux/assets/shaders/opengl2/ConvertUV.frag
+@@ -0,0 +1,20 @@
++#version 120
++
++uniform sampler2D image;
++uniform vec4 color_vec_y;
++uniform vec4 color_vec_u;
++uniform vec4 color_vec_v;
++uniform vec2 range_y;
++uniform vec2 range_uv;
++
++varying vec3 uuv;
++
++void main()
++{
++	vec3 rgb = (texture2D(image, uuv.xz).rgb + texture2D(image, uuv.yz).rgb) * 0.5;
++
++	float u = dot(color_vec_u.xyz, rgb) + color_vec_u.w;
++	float v = dot(color_vec_v.xyz, rgb) + color_vec_v.w;
++
++	gl_FragColor = vec4(u * range_uv.x + range_uv.y, v * range_uv.x + range_uv.y, 0.0, 1.0);
++}
+diff --git a/src_assets/linux/assets/shaders/opengl2/ConvertUV.vert b/src_assets/linux/assets/shaders/opengl2/ConvertUV.vert
+new file mode 100644
+index 0000000..e8794a0
+--- /dev/null
++++ b/src_assets/linux/assets/shaders/opengl2/ConvertUV.vert
+@@ -0,0 +1,18 @@
++#version 120
++
++uniform float width_i;
++
++attribute float vertex_id;
++
++varying vec3 uuv;
++
++void main()
++{
++	float idHigh = floor(vertex_id / 2.0);
++	float idLow = mod(vertex_id, 2.0);
++
++	float u_right = idHigh * 2.0;
++
++	uuv = vec3(u_right - width_i, u_right, idLow * 2.0);
++	gl_Position = vec4(idHigh * 4.0 - 1.0, idLow * 4.0 - 1.0, 0.0, 1.0);
++}
+diff --git a/src_assets/linux/assets/shaders/opengl2/ConvertV.frag b/src_assets/linux/assets/shaders/opengl2/ConvertV.frag
+new file mode 100644
+index 0000000..8452c14
+--- /dev/null
++++ b/src_assets/linux/assets/shaders/opengl2/ConvertV.frag
+@@ -0,0 +1,18 @@
++#version 120
++
++uniform sampler2D image;
++uniform vec4 color_vec_y;
++uniform vec4 color_vec_u;
++uniform vec4 color_vec_v;
++uniform vec2 range_y;
++uniform vec2 range_uv;
++
++varying vec2 tex;
++
++void main()
++{
++	vec3 rgb = texture2D(image, tex).rgb;
++	float c = dot(color_vec_v.xyz, rgb) + color_vec_v.w;
++
++	gl_FragColor = vec4(c * range_uv.x + range_uv.y, 0.0, 0.0, 1.0);
++}
+diff --git a/src_assets/linux/assets/shaders/opengl2/ConvertY.frag b/src_assets/linux/assets/shaders/opengl2/ConvertY.frag
+new file mode 100644
+index 0000000..ef18925
+--- /dev/null
++++ b/src_assets/linux/assets/shaders/opengl2/ConvertY.frag
+@@ -0,0 +1,18 @@
++#version 120
++
++uniform sampler2D image;
++uniform vec4 color_vec_y;
++uniform vec4 color_vec_u;
++uniform vec4 color_vec_v;
++uniform vec2 range_y;
++uniform vec2 range_uv;
++
++varying vec2 tex;
++
++void main()
++{
++	vec3 rgb = texture2D(image, tex).rgb;
++	float y = dot(color_vec_y.xyz, rgb) + color_vec_y.w;
++
++	gl_FragColor = vec4(y * range_y.x + range_y.y, 0.0, 0.0, 1.0);
++}
+diff --git a/src_assets/linux/assets/shaders/opengl2/Scene.frag b/src_assets/linux/assets/shaders/opengl2/Scene.frag
+new file mode 100644
+index 0000000..915b47a
+--- /dev/null
++++ b/src_assets/linux/assets/shaders/opengl2/Scene.frag
+@@ -0,0 +1,10 @@
++#version 120
++
++uniform sampler2D image;
++
++varying vec2 tex;
++
++void main()
++{
++	gl_FragColor = texture2D(image, tex);
++}
+diff --git a/src_assets/linux/assets/shaders/opengl2/Scene.vert b/src_assets/linux/assets/shaders/opengl2/Scene.vert
+new file mode 100644
+index 0000000..abf4f22
+--- /dev/null
++++ b/src_assets/linux/assets/shaders/opengl2/Scene.vert
+@@ -0,0 +1,14 @@
++#version 120
++
++attribute float vertex_id;
++
++varying vec2 tex;
++
++void main()
++{
++	float idHigh = floor(vertex_id / 2.0);
++	float idLow = mod(vertex_id, 2.0);
++
++	gl_Position = vec4(idHigh * 4.0 - 1.0, idLow * 4.0 - 1.0, 0.0, 1.0);
++	tex = vec2(idHigh * 2.0, idLow * 2.0);
++}
+-- 
+2.56.1
+

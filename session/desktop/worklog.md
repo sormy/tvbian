@@ -40,6 +40,99 @@
   `art`'s default was the analog output; `wpctl set-default` to HDMI, and YouTube plays sound.
 - Chromium's own three title buttons, on the left, liked over the hand-drawn labwc theme's.
 
+## 2026-12-08 — the screen streamed to a Mac
+
+- Sunshine 2026.914, upstream's trixie arm64 deb, on the M2 Plus: it announces itself over Avahi and
+  finds labwc's screencopy, and every encoder fails at its EGL context, `0x3009`: it asks OpenGL 3,
+  and lima offers 2.1. `patches/sunshine/0001` gives it an OpenGL 2.1 path, built in a trixie
+  container: `trying OpenGL 2.1`, then `Found H.264 encoder: h264_vaapi`, our VA driver on rkvenc;
+  HEVC and AV1 are not offered.
+- Moonlight on the Mac listed the box only once Sunshine listened on IPv6 too,
+  `address_family = both`: the box announces a global IPv6 address, and Sunshine took IPv4 alone.
+- Paired through Sunshine's API: `/api/pin` takes the pending pairing's id with the PIN. labwc's
+  `0001` now composites what the GPU can draw while a capture holds the output.
+
+## 2026-12-08 — the stream black after a second
+
+- Moonlight showed the desktop for a second, then black, at 1080p as at 4K. Sunshine's log: every
+  5–10 s `Couldn't import RGB Image: 0000300C`, then the encoder rebuilt. A logged descriptor showed
+  the failing frame's fds as -1: a capture that timed out on the idle screen stayed requested, a
+  second was asked beside it, and their two answers handed the encoder a frame twice.
+- `patches/sunshine/0002` keeps one request outstanding. Moonlight's command line on the Mac,
+  `stream <box> Desktop --resolution 1920x1080 --fps 60`, reproduces it unattended: 34 s with no
+  import failure and one keyframe, against a failure every 5–10 s before.
+- The GPU fault at 4K was the VA driver's: its worklog has it. A labwc that saw it drew no frame
+  until restarted.
+- The encoder takes 4K: the VA driver offers H.264 encode to 7680x8192, and 240 frames of
+  `h264_vaapi` take 4.6 s at 1920x1080, 7.5 s at 2256x1504 and 17.7 s at 3840x2160, 52, 32 and 13.5
+  fps. A 4K60 request streams slowly, not wrongly. `patches/sunshine/0003`'s
+  `max_resolution = 1920x1080`: Moonlight asking 3840x2160 gets 1920x1080
+  (`Encoding 1920x1080, within max_resolution`), its decoder reinitialised to 1920x1088 and scaling
+  up; 25 s, no import failure, one keyframe.
+- Still black with all three patches: the stream's own packets, dumped and decoded, were luma 0. A
+  shader writing a constant showed the draw lands; the capture's own buffer was never filled, as
+  labwc answered no capture at all, `grim` included. `swayidle` had locked the session after 15
+  minutes; while locked labwc answers none, and with `0002` Sunshine waits on its one request,
+  encoding its blank frame. Killing `swaylock` leaves the session locked, as the lock protocol
+  requires: a new login brought captures back, and Moonlight showed the desktop at 1920x1080 for a
+  3840x2160 request. The earlier "labwc after a GPU fault" may have been the same lock: unproven.
+- The stream showed the desktop, but the cursor did not move: `/dev/uinput` was `root` 0600.
+  `uinput` is a module here, unloaded; Sunshine's postinst triggers its udev rule on `/dev/uinput`
+  but loads only `uhid`, so the rule had no device to apply to until a boot. `modprobe uinput` gave
+  it `root:input` 0660 with the user's ACL.
+- Opening YouTube froze the stream: Sunshine sent 119 Mbit/s, the bitrate Moonlight's 4K setting
+  asks, over the box's Wi-Fi (287 Mbit/s link, 12 `setup TXBA failed`), and Moonlight requested a
+  keyframe every 120 frames, `Waiting for IDR frame`. `max_bitrate = 20000` caps it:
+  `Streaming bitrate is 20000000`. Not yet checked under a playing video.
+- YouTube through the stream: the video area came out as noise, Chromium decoding to AFBC
+  (`TVB_VA_AFBC=1`), which stays on its plane where a capture does not see it. Overridden on the box
+  for streaming, `/etc/chromium.d/zzz-tvb-stream` with `TVB_VA_AFBC=0`. Sunshine aborted once
+  (`status=6/ABRT`) 70 s into a YouTube stream, with no message before it; `systemd-coredump` and
+  `gdb` are on the box for the next one.
+- The capture flag moved from Sunshine's Desktop app to labwc, `patches/labwc/0002`: set while
+  screencopy or dmabuf export holds an output's rendering, cleared three seconds after the last
+  frame. A Moonlight stream: present during it, still there 1 s after Moonlight was killed, gone 6 s
+  after (`screen captured` 41.4 s, `no longer captured` 48.4 s), no Sunshine `undo` needed. The
+  session check's `headless.capture-flag` on the box: `cleared 3.0 s after`.
+- Sunshine moved to `v2026.1207.215152`. Upstream since `v2026.914` waits on a capture request that
+  outlived a timeout (`d23354d`), our old `0002`, dropped; it also closes a render-node descriptor
+  ours leaked, 20 held after a few sessions. `0001` applied unchanged; the `max_resolution` cap
+  moved into `capture()`, which now picks the encoder per stream. Its deb's version `0.0.0` sorts
+  below the old build's `0.0.0-63d35f7-dirty`: installed with `--allow-downgrades`. A Moonlight 4K
+  request: `Encoding 1920x1080`, the desktop shown, no import failure, one keyframe.
+
+## 2026-12-08 — Sunshine crashed on a stream with no output left
+
+- Reproduced: Sunshine started with HDMI-A-1, `wlr-randr --output HDMI-A-1 --off` (labwc withdraws
+  the `wl_output`, checked on a headless labwc: 1 to 0), then a Moonlight stream: SIGSEGV, core
+  dumped, the service restarted. `wlr_t::init` read `interface.monitors[0]` of an empty list. With
+  no output at Sunshine's start it exits cleanly instead (`Unable to find display or encoder`).
+- `patches/sunshine/0003` fails the capture where no monitor is left. The same steps: Sunshine's PID
+  unchanged, `No monitor to capture` every 200 ms while Moonlight waits; output on, the next stream
+  `Selected monitor [... (HDMI-A-1)]`.
+
+## 2026-12-08 — the Moonlight round trip as a test
+
+- `tools/validate/stream.py`, from the Mac, on the M2 Plus with a 1080p60 `testsrc2` clip playing
+  full screen in mpv:
+  `received 24.02, decoded 24.02, shown 23.99, network drop % 0.54, host latency ms 39.9, keyframe waits 2; Sunshine keyframe requests 3, import failures 0, rebuilds 0`.
+- Its `output-off` case against Sunshine without `0003`:
+  `failed: Sunshine restarted, pid 18172 then 0`; with it:
+  `pass: refused, Sunshine still pid 19925, HDMI-A-1 back on`.
+
+## 2026-12-08 — the stalls' Wi-Fi holes: the Mac, not the box
+
+- The 120–200-packet holes blamed on the M2 Plus's uplink are the Mac's: the same stream to the M20
+  loses at most four packets at a time, and the 3518 loses holes of the same size to the Mac. The
+  Mac's `awdl0` is active; whether AWDL causes them waits on a run with it down.
+
+## 2026-12-08 — a locked screen streams
+
+- `swaylock -f` over the desktop, labwc with `0001`'s capture fix: `grim` answers at once, its
+  picture the lock's colour, `202040`; `stream.py` with the session locked throughout passes, 29.1
+  shown a second, no import failure. The black stream of the morning was the capture labwc never
+  answered, not the lock.
+
 ## 2026-12-08 — a screenshot never finished while an AFBC video played
 
 - The M2 Plus on next2 7.3.8, Chromium playing an H.264 file on Cluster0 as AFBC: `grim` waited over
@@ -96,3 +189,11 @@
   on screen 19.4 to 30.4 at full size, in full screen and as an overlay, 41.9 and 46.3 at 160 px.
 - The same on VP9 and HEVC 1080p60: decoded 59 to 60 a second in every case; on screen 25.3 to 40.8
   at full size, in full screen and as an overlay, 46.3 to 52.1 at 160 px.
+
+## 2026-12-09 — Sunshine's base: its newest release, floating
+
+- `v2026.1207.215152`, the release the patches were made on, is gone upstream: LizardByte deletes
+  old prereleases, and the stable `v2026.914` lacks a capture fix we rely on. The patches now follow
+  the newest release. `0001` to `0003` apply in order to `v2026.1210.14002`.
+- Still needed there: it asks an OpenGL 3 context (`EGL_CONTEXT_CLIENT_VERSION` 3), and
+  `wlr_t::init` still reads `interface.monitors[0]` unchecked.

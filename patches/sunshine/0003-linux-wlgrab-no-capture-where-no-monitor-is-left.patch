@@ -1,0 +1,33 @@
+From ecf818c5b12a5d8bdd544af64cb1760b0f55253c Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Tue, 8 Dec 2026 09:50:58 -0500
+Subject: [PATCH] linux/wlgrab: no capture where no monitor is left
+
+A hotplug can take the only output between the monitor list Sunshine
+read at start and a stream's capture, and init then read the first of
+no monitors: Sunshine crashed as the stream started. It now fails that
+capture, as it does a missing protocol.
+---
+ src/platform/linux/wlgrab.cpp | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/src/platform/linux/wlgrab.cpp b/src/platform/linux/wlgrab.cpp
+index 810ec64..62caf54 100644
+--- a/src/platform/linux/wlgrab.cpp
++++ b/src/platform/linux/wlgrab.cpp
+@@ -390,6 +390,12 @@ namespace wl {
+       }
+       display.roundtrip();
+ 
++      // An output can go between the monitor list and a stream's start, as a hotplug takes it
++      if (interface.monitors.empty()) {
++        BOOST_LOG(error) << "[wlgrab] No monitor to capture"sv;
++        return -1;
++      }
++
+       auto monitor = interface.monitors[0].get();
+ 
+       if (!display_name.empty()) {
+-- 
+2.56.1
+
