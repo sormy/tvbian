@@ -1,0 +1,36 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] dt-bindings: iommu: rockchip: Allow a clock of the master
+
+The RK3528 decoder's IOMMU resets the decoder with it, and the reset
+completes only while the decoder's HEVC CABAC clock runs: without it the
+FORCE_RESET command times out. The Rockchip BSP lists that clock on the
+IOMMU node. Allow a third clock, one of the master's, which the driver
+already enables with the others.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ .../devicetree/bindings/iommu/rockchip,iommu.yaml          | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/iommu/rockchip,iommu.yaml b/Documentation/devicetree/bindings/iommu/rockchip,iommu.yaml
+--- a/Documentation/devicetree/bindings/iommu/rockchip,iommu.yaml
++++ b/Documentation/devicetree/bindings/iommu/rockchip,iommu.yaml
+@@ -42,14 +42,18 @@ properties:
+     minItems: 1
+ 
+   clocks:
++    minItems: 2
+     items:
+       - description: Core clock
+       - description: Interface clock
++      - description: A clock of the master, which the mmu resets with it
+ 
+   clock-names:
++    minItems: 2
+     items:
+       - const: aclk
+       - const: iface
++      - const: master
+ 
+   "#iommu-cells":
+     const: 0

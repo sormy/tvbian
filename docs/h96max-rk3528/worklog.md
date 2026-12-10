@@ -75,3 +75,9 @@
   makes the bus from `fd655_dev`, and the patch puts the panel on it.
 - No other enabled node holds the two pins: `i2c0m0`, `pwm0m0` and `pwm1m0` stay disabled; the PWM
   regulators use PWM2, 4 and 7. Untested on the box.
+
+## 2026-12-08 — next2: the decoder IOMMU's reset and its CABAC clock
+
+- `boards/h96max-rk3528/next2/board.dts` regenerated: `vdec_mmu` without
+  `rockchip,disable-mmu-reset`, `CLK_HEVC_CA_RKVDEC` its third clock, as on every RK3528 next2 tree.
+  Untested on this box; the 3518, 3518D, R69-1 and HK1 carry it.

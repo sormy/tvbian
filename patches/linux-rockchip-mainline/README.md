@@ -14,6 +14,7 @@ Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on th
 | `dt-bindings-rockchip-vdpp.patch`                          | The VDPP scaler                                                                                                 |
 | `dt-bindings-rockchip-vop2-resets.patch`                   | VOP2 resets in the binding                                                                                      |
 | `dt-bindings-rockchip-iommu-dlr.patch`                     | The IOMMU's attach-only flag                                                                                    |
+| `dt-bindings-rockchip-iommu-master-clock.patch`            | The IOMMU's third clock, one of its master's                                                                    |
 | `dt-bindings-rockchip-grf-rk3528-pmu.patch`                | RK3528 PMU GRF compatible                                                                                       |
 | `dt-bindings-rk3528-gpu-grf.patch`                         | RK3528 GPU GRF compatible                                                                                       |
 | `dt-bindings-devfreq-rockchip-dfi-rk3528.patch`            | RK3528 DDR monitor compatible                                                                                   |
