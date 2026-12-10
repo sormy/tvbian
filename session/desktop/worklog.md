@@ -39,3 +39,25 @@
   `stereo-fallback` profile: no ALSA UCM profile for these cards, `alsa-ucm-conf` not installed.
   `art`'s default was the analog output; `wpctl set-default` to HDMI, and YouTube plays sound.
 - Chromium's own three title buttons, on the left, liked over the hand-drawn labwc theme's.
+
+## 2026-12-09: a box with no input device
+
+- The M20, `tvb-desktop` installed, its HDMI given the panel's EDID: the user's labwc exits at
+  start, "libinput initialization failed, no input devices", "unable to start the wlroots backend";
+  greetd restarts it until systemd's start limit. `WLR_LIBINPUT_NO_DEVICES=1` in
+  `/etc/xdg/labwc/environment` (`session/desktop/environment`): the session starts, both waybars
+  with it.
+
+## 2026-12-09: libliftoff on VOP2 alone
+
+- On the H313 (7.3.8, a forced EDID, no screen) Chromium decoded 60 a second in hardware and showed
+  none: `browser.py` 0.0 on screen, Chromium's "buggy presentation feedback". The TCON's interrupt
+  count stayed at 897: no page flip. labwc's `-d` log: `Failed to commit output HDMI-A-1` on every
+  frame, with `WLR_DRM_FORCE_LIBLIFTOFF=1`. Without the two `WLR_DRM_*` lines the count moves.
+- They leave `environment` for a user environment generator, `60-tvb-desktop`, printing them where
+  `/sys/bus/platform/drivers/rockchip-vop2` exists: the name on 6.1 and in next2's `rockchipdrm.ko`.
+  The M2 Plus prints both, the M20 none.
+- Without them, `browser.py --only h264-1080p` on the H313: decoded 56 to 60 a second in every case,
+  on screen 19.4 to 30.4 at full size, in full screen and as an overlay, 41.9 and 46.3 at 160 px.
+- The same on VP9 and HEVC 1080p60: decoded 59 to 60 a second in every case; on screen 25.3 to 40.8
+  at full size, in full screen and as an overlay, 46.3 to 52.1 at 160 px.

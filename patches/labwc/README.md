@@ -11,5 +11,6 @@ H96 Max M2 Plus. `packages/desktop/labwc` rebuilds Debian's `labwc` with it.
 
 It needs wlroots' libliftoff interface, `WLR_DRM_FORCE_LIBLIFTOFF=1`, the only DRM interface that
 takes output layers, and on the RK3528 a plane search with time to finish (`patches/wlroots`).
-Without the variable labwc behaves as before. A buffer the hardware refuses is composited again from
-the next frame.
+`tvb-desktop` sets both on Rockchip's VOP2 alone: on sun4i's display wlroots fails every commit
+through libliftoff. Without the variable labwc behaves as before. A buffer the hardware refuses is
+composited again from the next frame.

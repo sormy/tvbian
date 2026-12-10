@@ -4,3 +4,5 @@ QT_QPA_PLATFORMTHEME=gtk3
 # labwc draws its own cursor from these, not from gsettings
 XCURSOR_THEME=WhiteSur-cursors
 XCURSOR_SIZE=24
+# a box with nothing plugged in still starts; a device plugged in later is taken
+WLR_LIBINPUT_NO_DEVICES=1
