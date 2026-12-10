@@ -40,6 +40,20 @@
   `art`'s default was the analog output; `wpctl set-default` to HDMI, and YouTube plays sound.
 - Chromium's own three title buttons, on the left, liked over the hand-drawn labwc theme's.
 
+## 2026-12-08 — lima's render targets past their buffers
+
+- A dumb buffer from the display card holds exactly its rows; imported on lima and cleared, its last
+  16-row tile wrote past it. `tools/validate/tiles.py`, a zeroed buffer imported after it, on Mesa
+  25.0.7 with `0001` to `0004`: 1280x721, 73,728 bytes short, 18,432 marker words next door;
+  1920x1080, 61,440 short, 15,360; 1280x720, whole tiles, none. No lima fault either time.
+- labwc's own buffers at 1920x1080 are 8,355,840 bytes, 1088 rows: Mesa's GBM marks them shared, and
+  lima rounds a shared buffer's rows up to whole tiles.
+- `patches/mesa/0005` refuses the render target where its surface is made, not the import: a
+  decoder's picture whose last tile row is short is sampled, never written. With it: 1280x721 and
+  1920x1080 incomplete (`0x8cd6`), the clear `GL_INVALID_FRAMEBUFFER_OPERATION`, nothing next door;
+  1280x720 renders. The desktop at 1920x1080 and 2256x1504 draws whole, nothing refused; Chromium's
+  H.264 1080p60 plays pass in every layout. Its call check fails as before the change, 22 fps sent.
+
 ## 2026-12-09: a box with no input device
 
 - The M20, `tvb-desktop` installed, its HDMI given the panel's EDID: the user's labwc exits at

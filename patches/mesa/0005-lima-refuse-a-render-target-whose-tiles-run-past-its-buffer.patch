@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Tue, 8 Dec 2026 00:00:00 +0000
+Subject: [PATCH] lima: refuse a render target whose tiles run past its buffer
+
+The pixel processor writes whole 16-row tiles, so a render target needs
+its stride times its height rounded up to 16 rows. Lima's own
+allocations are aligned to that, but a dma-buf from another allocator
+may hold only the rows it was asked for, and the import's size check
+counts only those. A 1280x721 buffer from the display's dumb allocator,
+73,728 bytes short of 736 rows, is accepted as a render target, and the
+GPU writes the rest over whatever follows it in its address space.
+
+Refuse such a target where its surface is made. Imports stay accepted,
+as a decoder's picture whose last tile row is short is sampled, never
+written.
+---
+ src/gallium/drivers/lima/lima_resource.c | 17 ++++++++++++++++-
+ 1 file changed, 16 insertions(+), 1 deletion(-)
+
+diff --git a/src/gallium/drivers/lima/lima_resource.c b/src/gallium/drivers/lima/lima_resource.c
+index f058578..a3a4736 100644
+--- a/src/gallium/drivers/lima/lima_resource.c
++++ b/src/gallium/drivers/lima/lima_resource.c
+@@ -571,6 +571,22 @@ lima_surface_create(struct pipe_context *pctx,
+                     struct pipe_resource *pres,
+                     const struct pipe_surface *surf_tmpl)
+ {
++   struct lima_resource *res = lima_resource(pres);
++   unsigned level = surf_tmpl->u.tex.level;
++   struct lima_resource_level *lvl = &res->levels[level];
++   unsigned rows = util_format_get_nblocksy(surf_tmpl->format,
++                                            align(u_minify(pres->height0, level), 16));
++   uint64_t end = lvl->offset + (uint64_t)surf_tmpl->u.tex.first_layer * lvl->layer_stride +
++                  (uint64_t)lvl->stride * rows;
++
++   /* The PP writes whole 16-row tiles: refuse a target whose last tile row
++    * runs past its buffer, rather than write over whatever follows it.
++    */
++   if (end > res->bo->size) {
++      debug_error("render target's tiles end past its buffer\n");
++      return NULL;
++   }
++
+    struct lima_surface *surf = CALLOC_STRUCT(lima_surface);
+ 
+    if (!surf)
+@@ -579,7 +595,6 @@ lima_surface_create(struct pipe_context *pctx,
+    assert(surf_tmpl->u.tex.first_layer == surf_tmpl->u.tex.last_layer);
+ 
+    struct pipe_surface *psurf = &surf->base;
+-   unsigned level = surf_tmpl->u.tex.level;
+ 
+    pipe_reference_init(&psurf->reference, 1);
+    pipe_resource_reference(&psurf->texture, pres);
+-- 
+2.56.1
+

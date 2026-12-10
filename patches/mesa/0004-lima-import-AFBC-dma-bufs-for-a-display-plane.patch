@@ -9,8 +9,9 @@ Wayland. Lima refuses the modifier, so the import fails and the client
 cannot hand the picture on, though the GPU need never read it.
 
 Accept Arm AFBC modifiers on import, external only and untiled. The
-Mali-450 cannot decode AFBC: sampling such a resource reads compressed
-bytes, which a client composites only when no plane takes the picture.
+Mali-450 cannot decode AFBC, so mark the resource compressed: an EGL
+image of it is then refused as a texture, and a compositor that would
+have drawn compressed bytes gets an error instead.
 ---
 --- a/src/gallium/drivers/lima/lima_screen.c
 +++ b/src/gallium/drivers/lima/lima_screen.c
@@ -29,12 +30,14 @@ bytes, which a client composites only when no plane takes the picture.
           if (external_only)
 --- a/src/gallium/drivers/lima/lima_resource.c
 +++ b/src/gallium/drivers/lima/lima_resource.c
-@@ -357,6 +357,10 @@
+@@ -357,6 +357,12 @@
        res->tiled = false;
        break;
     default:
 +      if (lima_is_arm_afbc(handle->modifier)) {
 +         res->tiled = false;
++         /* compressed: an EGL image of it is refused as a texture */
++         pres->compression_rate = PIPE_COMPRESSION_FIXED_RATE_DEFAULT;
 +         break;
 +      }
        fprintf(stderr, "Attempted to import unsupported modifier 0x%llx\n",

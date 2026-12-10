@@ -2,3 +2,4 @@
 Source: mesa
 Mode: debian
 Kind: shadow
+Held: 0003 and 0004, YUV and AFBC through GBM, tested on the M2 Plus and the M20 alone

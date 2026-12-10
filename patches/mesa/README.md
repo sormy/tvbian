@@ -1,16 +1,17 @@
 # mesa — upstream fixes on Mesa 25.0.7
 
-Debian trixie ships `25.0.7-2+deb13u1`. Each patch applies to it with `git am`; each but `0003` and
-`0004` is an upstream commit backported, so the shadow ends when Debian ships the release that
-carries it. `0003` and `0004` serve the desktop's video path, not finished: they stay here, out of
-the build.
+Debian trixie ships `25.0.7-2+deb13u1`. Each patch applies to it with `git am`; each but `0003` to
+`0005` is an upstream commit backported, so the shadow ends when Debian ships the release that
+carries it. `0003` and `0004` are ours: the desktop's video path to a display plane. `0005` is ours
+too.
 
 | Patch  | Fixes                                                 | Upstream                 |
 | ------ | ----------------------------------------------------- | ------------------------ |
 | `0001` | tiler hierarchy on GPUs with < 8 levels               | in 25.2.0, `548f652d101` |
 | `0002` | exported buffers mappable for write                   | in 25.3.0, `4531b8ace44` |
 | `0003` | YUV dma-bufs importable through GBM                   | ours, to propose         |
-| `0004` | AFBC dma-bufs importable on Lima, for a display plane | ours, experiment         |
+| `0004` | AFBC dma-bufs importable on Lima, for a display plane | ours                     |
+| `0005` | no Lima render target overrunning its buffer          | ours, to propose         |
 
 `0001` is Eric R. Smith's, authorship and message kept, moved to `pan_util.h`, where 25.0 keeps the
 function. With too few levels to cover the framebuffer, 25.0 keeps only the coarsest: on a two-level
@@ -30,7 +31,17 @@ before importing a VA-API frame for a hardware overlay, so no decoded frame beco
 import is refused, the swap fails and the GPU process restarts. A format without a visual is now
 answered from the driver's dma-buf list unless the use includes rendering or the cursor.
 
-`0004` is ours, an experiment while AFBC video is tried end to end. Chromium wraps each VA-API frame
-in a GBM buffer before handing it to Wayland, and Lima refuses an AFBC modifier, so a decoder's AFBC
-picture never reaches the plane that reads it. Lima now imports Arm AFBC, external only and untiled;
-the Mali-450 cannot decode it, so a composited frame shows compressed bytes, not the picture.
+`0004` is ours. A 4K60 picture linear is 12 MB a frame, written by the decoder and read by the
+display: more than the RK3528's memory carries beside the desktop, so 4K60 needs AFBC. Chromium
+wraps each VA-API frame in a GBM buffer before handing it to Wayland, and Lima refuses an AFBC
+modifier, so a decoder's AFBC picture never reaches the plane that reads it. Lima now imports Arm
+AFBC, external only and untiled, marked compressed: the Mali-450 cannot decode it, and Mesa refuses
+a compressed EGL image as a texture, so a compositor that would draw it gets `GL_INVALID_OPERATION`
+instead of compressed bytes on screen.
+
+`0005` is ours. The Mali-450's pixel processor writes whole 16-row tiles, and Lima rounds its own
+buffers' rows up to that, but a dma-buf from another allocator holds only the rows asked for. Lima
+imports one as a render target, checking its size against those rows, and a clear of a 1280x721 dumb
+buffer wrote its last tile row, 73,728 bytes, into the buffer after it in the GPU's address space,
+with no fault. A render target whose last tile row ends past its buffer is now refused where its
+surface is made; the import stays, as a decoder's picture is only sampled.

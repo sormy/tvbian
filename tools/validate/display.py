@@ -202,6 +202,7 @@ CreateDumb = S(
 MapDumb = S("MapDumb", [("handle", u32), ("pad", u32), ("offset", u64)])
 FbId = S("FbId", [("fb_id", u32)])
 DestroyDumb = S("DestroyDumb", [("handle", u32)])
+PrimeHandle = S("PrimeHandle", [("handle", u32), ("flags", u32), ("fd", ctypes.c_int32)])
 FbCmd2 = S(
     "FbCmd2",
     [
@@ -252,6 +253,7 @@ IOCTL = {
     "addfb2": iowr(0xB8, FbCmd2),
     "rmfb": iowr(0xAF, FbId),
     "destroy-dumb": iowr(0xB4, DestroyDumb),
+    "prime": iowr(0x2D, PrimeHandle),
     "atomic": iowr(0xBC, Atomic),
 }
 CAP_ATOMIC, CAP_WRITEBACK = 3, 5
