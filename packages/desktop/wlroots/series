@@ -6,3 +6,4 @@ wlroots/0005-client-buffer-keep-a-buffer-the-renderer-cannot-sample.patch
 wlroots/0006-linux-dmabuf-fold-NV12-in-AFBC-into-YUV420_8BIT.patch
 wlroots/0007-wlr_compositor-Apply-state-before-updating-surface_damage.patch
 wlroots/0008-render-gles2-scissor-each-draw-to-the-region-it-covers.patch
+wlroots/0009-backend-drm-commit-output-layers-alone-without-blocking.patch

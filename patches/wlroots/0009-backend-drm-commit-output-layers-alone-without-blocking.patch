@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Tue, 8 Dec 2026 00:00:00 +0000
+Subject: [PATCH] backend/drm: commit output layers alone without blocking
+
+A commit that changes only output layers, a video on a plane with the
+composited buffer kept, is made blocking: the kernel holds the
+compositor's thread until the next vblank, up to a whole refresh. A
+client commit that arrives meanwhile misses that refresh. On a
+Mali-450 box under labwc, a 4K60 video on a plane blocks 8 to 14 ms of
+each 16.7 ms frame, and its player's bar repainting 4 times a second
+costs 3 of the video's 60 frames a second.
+
+Such a commit waits for its frame event as a buffer commit does, since
+output_apply_commit() sets frame_pending for either: it can be
+non-blocking too.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ backend/drm/drm.c | 13 +++++++------
+ 1 file changed, 7 insertions(+), 6 deletions(-)
+
+diff --git a/backend/drm/drm.c b/backend/drm/drm.c
+--- a/backend/drm/drm.c
++++ b/backend/drm/drm.c
+@@ -884,13 +884,14 @@
+ 	drm_connector_state_init(&pending, conn, state);
+ 	struct wlr_drm_device_state pending_dev = {
+ 		.modeset = state->allow_reconfiguration,
+-		// The wlr_output API requires non-modeset commits with a new buffer to
+-		// wait for the frame event. However compositors often perform
+-		// non-modesets commits without a new buffer without waiting for the
+-		// frame event. In that case we need to make the KMS commit blocking,
+-		// otherwise the kernel will error out with EBUSY.
++		// The wlr_output API requires non-modeset commits with a new buffer,
++		// or new output layers, to wait for the frame event. However
++		// compositors often perform non-modesets commits without either
++		// without waiting for the frame event. In that case we need to make
++		// the KMS commit blocking, otherwise the kernel will error out with
++		// EBUSY.
+ 		.nonblock = !state->allow_reconfiguration &&
+-			(state->committed & WLR_OUTPUT_STATE_BUFFER),
++			(state->committed & (WLR_OUTPUT_STATE_BUFFER | WLR_OUTPUT_STATE_LAYERS)),
+ 		.connectors = &pending,
+ 		.connectors_len = 1,
+ 	};

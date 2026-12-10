@@ -3,9 +3,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #define CONFIG_PATH "/etc/tvb-va-driver.conf"
 #define LINE_SIZE 256
+#define CAPTURED_FLAG "tvb-screen-captured"
 
 /* a line's "key = value", blanks around both trimmed; NULL for a comment or another key */
 static char *value_of(char *line, const char *key)
@@ -47,4 +49,17 @@ bool setting_is_on(const char *value)
 const char *setting(const char *env, const char *key)
 {
     return setting_from(CONFIG_PATH, env, key);
+}
+
+bool screen_captured_in(const char *runtime_dir)
+{
+    char path[LINE_SIZE];
+    return runtime_dir &&
+           snprintf(path, sizeof(path), "%s/%s", runtime_dir, CAPTURED_FLAG) < (int)sizeof(path) &&
+           access(path, F_OK) == 0;
+}
+
+bool screen_captured(void)
+{
+    return screen_captured_in(getenv("XDG_RUNTIME_DIR"));
 }

@@ -116,6 +116,9 @@ struct config {
  * client listed */
 #define AFBC_ENV "TVB_VA_AFBC"
 #define AFBC_KEY "afbc"
+/* the setting, unless a stream captures the screen: a GPU composites a capture, and it cannot
+ * read AFBC */
+bool afbc_chosen(void);
 
 /* NV12's two, or three where a decoder writes Y, U and V apart */
 #define PICTURE_PLANES 3

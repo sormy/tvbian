@@ -952,7 +952,7 @@ static int request_decoder_open(struct driver *drv, struct context *ctx)
     rq->ctx = ctx;
     if (!(rq->codec_state = calloc(1, codec->state_size)))
         return -ENOMEM;
-    if (ctx->targets_take_compressed || setting_is_on(setting(AFBC_ENV, AFBC_KEY)))
+    if (ctx->targets_take_compressed || afbc_chosen())
         rq->compressed_modifier = drv->compressed_modifier;
     if (dump)
         return (rq->dump = fopen(dump, "a")) ? 0 : -errno;

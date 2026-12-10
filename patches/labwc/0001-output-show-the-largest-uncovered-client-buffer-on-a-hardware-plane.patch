@@ -10,8 +10,10 @@ On a GPU that can barely composite its screen, as the Mali-450 at
 plane and scale it there, at no GPU cost.
 
 Each frame, the largest opaque dmabuf client buffer that nothing above
-it covers, and that fills at least an eighth of the output, is taken
-out of composition onto an output layer. An opaque rect stands in its
+it covers, and that fills at least an eighth of the output, or that the
+GPU cannot sample at all, as AFBC on a Mali-450, is taken out of
+composition onto an output layer. While a capture holds the output,
+as wlroots' scene does, nothing the GPU can draw goes on a plane. An opaque rect stands in its
 place in the scene, so what lies beneath it, as the window a page is
 part of, damages nothing when it repaints. The surface's commits
 schedule frames and it hears its frames done, as composited ones do.
@@ -36,7 +38,7 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
  #undef LAB_NR_LAYERS
 --- a/include/output-planes.h
 +++ b/include/output-planes.h
-@@ -0,0 +1,33 @@
+@@ -0,0 +1,40 @@
 +/* SPDX-License-Identifier: GPL-2.0-only */
 +#ifndef LABWC_OUTPUT_PLANES_H
 +#define LABWC_OUTPUT_PLANES_H
@@ -61,6 +63,13 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 +void output_planes_prepare(struct output *output, struct wlr_output_state *state);
 +
 +/*
++ * After the frame is built: the plane's surface and the windows it sits in,
++ * which a client asks about though they draw nothing, hear when it is shown;
++ * what the composition drew has heard already
++ */
++void output_planes_mark_presented(struct output *output);
++
++/*
 + * After the frame is committed, when the backend says whether it took the
 + * layer: a refused buffer is composited again from the next frame
 + */
@@ -80,15 +89,30 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
  #include "output-state.h"
  
  struct wlr_surface *
-@@ -101,6 +102,7 @@
+@@ -101,11 +102,21 @@
  		return true;
  	}
  
+-	if (!wlr_scene_output_build_state(scene_output, state, NULL)) {
 +	output_planes_prepare(output, state);
- 	if (!wlr_scene_output_build_state(scene_output, state, NULL)) {
++	/*
++	 * Only a plane's buffer changed: the composited output stays as it is,
++	 * spared a render pass that costs a tiled GPU the whole output. A capture
++	 * waits for a composited buffer, so one is committed while it holds the lock
++	 */
++	bool planes_alone = !(state->committed & ~WLR_OUTPUT_STATE_LAYERS)
++		&& !pixman_region32_not_empty(&scene_output->pending_commit_damage)
++		&& !wants_magnification && wlr_output->attach_render_locks == 0;
++	if (!planes_alone && !wlr_scene_output_build_state(scene_output, state, NULL)) {
  		wlr_log(WLR_ERROR, "Failed to build output state for %s",
  			wlr_output->name);
-@@ -128,6 +130,7 @@
+ 		return false;
+ 	}
++	output_planes_mark_presented(output);
+ 
+ 	if (state->tearing_page_flip) {
+ 		if (!wlr_output_test_state(wlr_output, state)) {
+@@ -128,6 +139,7 @@
  		committed = wlr_output_commit_state(wlr_output, state);
  	}
  	if (committed) {
@@ -108,7 +132,7 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
    'overlay.c',
 --- a/src/output-planes.c
 +++ b/src/output-planes.c
-@@ -0,0 +1,566 @@
+@@ -0,0 +1,600 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +#include "output-planes.h"
 +#include <math.h>
@@ -120,6 +144,7 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 +#include <wlr/types/wlr_compositor.h>
 +#include <wlr/types/wlr_output_layout.h>
 +#include <wlr/types/wlr_output_layer.h>
++#include <wlr/types/wlr_presentation_time.h>
 +#include <wlr/types/wlr_scene.h>
 +#include <wlr/types/wlr_subcompositor.h>
 +#include <wlr/util/box.h>
@@ -225,6 +250,15 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 +	}
 +	struct wlr_box inside;
 +	if (!wlr_box_intersection(&inside, box, output_box) || !wlr_box_equal(&inside, box)) {
++		return false;
++	}
++	/* A buffer the GPU cannot sample, as AFBC on the Mali-450, shows on a plane or not at all */
++	struct wlr_client_buffer *client = wlr_client_buffer_get(buffer->buffer);
++	if (client && !client->texture) {
++		return true;
++	}
++	/* A capture copies what the GPU composites: while one runs, everything else is composited */
++	if (!wlr_output_is_direct_scanout_allowed(planes->output->wlr_output)) {
 +		return false;
 +	}
 +	return (int64_t)box->width * box->height * MIN_OUTPUT_FRACTION
@@ -650,6 +684,32 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 +	wlr_output_update_needs_frame(output->wlr_output);
 +}
 +
++static struct wlr_surface *
++parent_surface(struct wlr_surface *surface)
++{
++	struct wlr_subsurface *subsurface = wlr_subsurface_try_from_wlr_surface(surface);
++	return subsurface ? subsurface->parent : NULL;
++}
++
++void
++output_planes_mark_presented(struct output *output)
++{
++	struct output_planes *planes = output->planes;
++	if (!planes) {
++		return;
++	}
++	for (int i = 0; i < LAYER_COUNT; i++) {
++		if (!planes->layers[i].shown) {
++			continue;
++		}
++		struct wlr_surface *surface =
++			wlr_scene_surface_try_from_buffer(planes->layers[i].shown)->surface;
++		for (; surface; surface = parent_surface(surface)) {
++			wlr_presentation_surface_scanned_out_on_output(surface, output->wlr_output);
++		}
++	}
++}
++
 +void
 +output_planes_send_frame_done(struct output *output, const struct timespec *now)
 +{
@@ -668,10 +728,8 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 +		 */
 +		struct wlr_surface *surface =
 +			wlr_scene_surface_try_from_buffer(planes->layers[i].shown)->surface;
-+		while (surface) {
++		for (; surface; surface = parent_surface(surface)) {
 +			wlr_surface_send_frame_done(surface, now);
-+			struct wlr_subsurface *subsurface = wlr_subsurface_try_from_wlr_surface(surface);
-+			surface = subsurface ? subsurface->parent : NULL;
 +		}
 +	}
 +}

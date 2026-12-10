@@ -8,9 +8,19 @@ H96 Max M2 Plus. `packages/desktop/labwc` rebuilds Debian's `labwc` with it.
 | Patch  | Does                                                              | Upstream |
 | ------ | ----------------------------------------------------------------- | -------- |
 | `0001` | the largest opaque dmabuf that nothing covers, on an output layer | not sent |
+| `0002` | `$XDG_RUNTIME_DIR/tvb-screen-captured` while a client captures    | not sent |
 
 It needs wlroots' libliftoff interface, `WLR_DRM_FORCE_LIBLIFTOFF=1`, the only DRM interface that
 takes output layers, and on the RK3528 a plane search with time to finish (`patches/wlroots`).
 `tvb-desktop` sets both on Rockchip's VOP2 alone: on sun4i's display wlroots fails every commit
-through libliftoff. Without the variable labwc behaves as before. A buffer the hardware refuses is
-composited again from the next frame.
+through libliftoff. Without the variable labwc behaves as before. A software cursor,
+`WLR_NO_HARDWARE_CURSORS=1`, keeps every buffer the GPU can draw off the planes: wlroots refuses
+direct scan-out while it draws one. A buffer the hardware refuses is composited again from the next
+frame. A frame where only a plane's buffer changed skips the composition, except while a capture
+waits: screencopy copies only a commit that carries a composited buffer.
+
+`0002`: a capture copies what the GPU composites, and the Mali-450 cannot read a decoder's AFBC
+picture, which stays on its plane and is missing from the capture. While screencopy or dmabuf export
+holds an output's rendering, and for three seconds after its last frame, labwc keeps
+`$XDG_RUNTIME_DIR/tvb-screen-captured`; the VA driver writes linear pictures while it exists. A
+labwc that crashed leaves it behind, and the next one removes it as it starts.

@@ -148,7 +148,9 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   `/etc/tvb-va-driver.conf`, makes every 8-bit H.264, HEVC and VP9 decode AFBC whatever the client
   listed: the request backend's CAPTURE, and MPP's `MPP_FRAME_FBC_AFBC_V2` decoded into the surfaces
   in place, laid out from MPP's own sizing when the surface is made. A client that reads pictures on
-  the CPU is refused under it.
+  the CPU is refused under it. While `$XDG_RUNTIME_DIR/tvb-screen-captured` exists, as labwc keeps
+  it during a screen capture, a new decoder writes linear instead: the GPU composites a capture, and
+  cannot read AFBC.
 - **`meson-gxl` scaled decode:** a `VAProcPipelineParameterBuffer` on an HEVC or VP9 decode context
   (`VAConfigAttribDecProcessing`) asks the decoder's scaled CAPTURE through the COMPOSE selection
   (`meson-codecs/0017`). Only 1/2 and 1/4 in both directions, as the decoder takes; any other size

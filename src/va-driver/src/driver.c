@@ -8,6 +8,7 @@
 #include <linux/dma-buf.h>
 
 #include "driver.h"
+#include "settings.h"
 
 #define VENDOR "TVBian VA-API driver: "
 #define VENDOR_SIZE 64
@@ -66,6 +67,11 @@ void *handle_take(struct driver *drv, struct handle_table *t, VAGenericID id)
 }
 
 /* configs */
+
+bool afbc_chosen(void)
+{
+    return setting_is_on(setting(AFBC_ENV, AFBC_KEY)) && !screen_captured();
+}
 
 const struct codec *codec_of(VAProfile profile)
 {

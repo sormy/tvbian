@@ -836,6 +836,15 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
   75.8), 18.3 read by the CPU against 18.2, the MD5 software's; `dcache_inval_poc` gone from the
   profile. The suite 111 pass, none failing.
 
+## 2026-12-08 — AFBC off while the screen is captured
+
+- A stream showed Chromium's AFBC video as noise: the GPU composites a capture and cannot read AFBC.
+  `afbc_chosen()`: the AFBC setting, unless `$XDG_RUNTIME_DIR/tvb-screen-captured` exists; with the
+  setting off the flag changes nothing. Chromium's GPU process on the box has no seccomp filter and
+  the system's mount namespace, so it sees the file. Unit tests pass, the flag's two cases included.
+- On the M2 Plus, Sunshine's Desktop app creates the flag as a stream starts: present during one. A
+  decoder chooses its layout as it starts, so a playing video changes at its next decoder.
+
 ## 2026-12-09: AFBC listed for a codec Cedrus does not compress
 
 - On the H313 (7.3.8) Chromium got no context: `vaCreateContext failed`, the clip decoded on the
@@ -878,3 +887,11 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
 - A config that does not decode now clears that profile. The same call, AFBC on: hardware in 5 runs
   of 5, 29.7 to 30.0 sent, no stride error. 4K60 H.264 and VP9 in Chromium, every layout: 57.5 to
   60.0 on screen.
+
+## 2026-12-09 — AFBC off while captured, on MPP
+
+- The M2 Plus on 6.1.172, MPP, H.264 High 1080p with `TVB_VA_AFBC=1`, FFmpeg reading back 30
+  pictures: without `tvb-screen-captured` the decoder writes AFBC and the readback is refused
+  (`Invalid argument`); with it, linear, md5 `7753dfcc`, the same as with `TVB_VA_AFBC=0`.
+- `session.headless.capture-flag` on the box: the flag raised by a `grim` capture, cleared 3.0 s
+  after.

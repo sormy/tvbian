@@ -40,6 +40,27 @@
   `art`'s default was the analog output; `wpctl set-default` to HDMI, and YouTube plays sound.
 - Chromium's own three title buttons, on the left, liked over the hand-drawn labwc theme's.
 
+## 2026-12-08 — a screenshot never finished while an AFBC video played
+
+- The M2 Plus on next2 7.3.8, Chromium playing an H.264 file on Cluster0 as AFBC: `grim` waited over
+  five minutes. labwc's `0001` skipped the composition on a frame where only the plane's buffer
+  changed, and screencopy copies only a commit with a composited buffer (wlroots 0.18.2
+  `wlr_screencopy_v1.c`). A drawable buffer leaves its plane while a capture runs, so composition
+  resumed; an AFBC one stays, so no frame ever carried one.
+- Fixed: the shortcut is not taken while `attach_render_locks` is held, as screencopy holds it.
+  `browser.py`'s new `chromium.capture`: `failed: none within 20 s, planes 0x800000000000041`
+  without the fix, `pass: taken in 1.1 s` with it.
+- Mesa `0004` marks an imported AFBC buffer compressed, so Mesa refuses it as a texture. Chromium
+  drawing the video itself, a 480x270 player at `opacity: 0.9`: 21,993 colours, mostly green
+  `[0, 122, 25]`, before; black under the page's tint (`[0, 0, 25]`, 49 colours) after. The same
+  player without opacity goes on Cluster0 either way: black in a capture, the picture on screen.
+  `chromium.h264-1080p60` on the new Mesa: `full` and `160px` 60.0 on screen; `overlay`,
+  `fullscreen` and `page` 55.5–55.9 with about 4 dropped a second, the drops seen before.
+- A file's video goes on a plane now, AFBC on Cluster0, as labwc takes any buffer the GPU cannot
+  sample. Chromium 4K60 files in a full window: H.264 59.4 and HEVC 59.2 on screen, against about 18
+  when composited; `160px` 60.0. `overlay` and `fullscreen` 53.0–53.3 with about 7 dropped a second,
+  `page` 55.9 with 4: the drops seen with MSE.
+
 ## 2026-12-08 — lima's render targets past their buffers
 
 - A dumb buffer from the display card holds exactly its rows; imported on lima and cleared, its last

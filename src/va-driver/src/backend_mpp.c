@@ -167,7 +167,7 @@ static const struct mpp_candidate {
 /* the experiment's codecs: 8-bit H.264, HEVC and VP9 as AFBC */
 static bool afbc_wanted(VAProfile profile)
 {
-    return setting_is_on(setting(AFBC_ENV, AFBC_KEY)) &&
+    return afbc_chosen() &&
            (profile == VAProfileH264ConstrainedBaseline || profile == VAProfileH264Main ||
             profile == VAProfileH264High || profile == VAProfileHEVCMain ||
             profile == VAProfileVP9Profile0);

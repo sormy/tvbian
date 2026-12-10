@@ -63,6 +63,8 @@ POLL_S = 0.5
 FIRST_UID, LAST_UID = 1000, 60000
 # a picture of the bar, the dock and the gradient: a flat or empty screen has a handful
 MIN_COLOURS = 64
+# what labwc keeps in the runtime directory while a client captures the screen
+CAPTURED_FLAG = "tvb-screen-captured"
 CASE_TIMEOUT = 300
 REPORT_PREFIX = "session."
 SCALE_OUTPUTS = Path("/usr/libexec/tvb-desktop/scale-outputs")
@@ -264,6 +266,23 @@ def screenshot(session: Session) -> Line:
     if not shot.exists():
         return "headless.screenshot", f"failed: {last_line(log)}"
     return "headless.screenshot", f"failed: {colours} colours"
+
+
+def capture_flag(session: Session) -> Line:
+    """The flag a capture raises, gone again once captures stop."""
+    labwc = shutil.which("labwc")
+    if not labwc or CAPTURED_FLAG.encode() not in Path(labwc).read_bytes():
+        return "headless.capture-flag", "skipped: this labwc marks no capture"
+    flag = RUNTIME / CAPTURED_FLAG
+    rc, log = run(["grim", "-t", "ppm", str(RUNTIME / "capture.ppm")], session.env)
+    if rc != 0:
+        return "headless.capture-flag", f"failed: {last_line(log)}"
+    if not flag.exists():
+        return "headless.capture-flag", "failed: no flag after a capture"
+    captured = time.monotonic()
+    if not wait_for(lambda: not flag.exists()):
+        return "headless.capture-flag", f"failed: the flag still there {SETTLE_S} s after"
+    return "headless.capture-flag", f"pass: cleared {time.monotonic() - captured:.1f} s after"
 
 
 class Live:
@@ -503,6 +522,7 @@ def check(name: str, clips: Path | None) -> Iterator[Line]:
         yield panels()
         yield scale(session)
         yield screenshot(session)
+        yield capture_flag(session)
         yield from appearance(session)
     finally:
         errors = session.close()

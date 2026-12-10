@@ -1,0 +1,191 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Tue, 8 Dec 2026 00:15:38 -0500
+Subject: [PATCH] screen-capture: a flag file while a client captures an output
+
+A capture copies what the GPU composites, and a video decoder writing AFBC on the Mali-450 gives the GPU pictures it cannot read: they stay on their plane, missing from the capture. $XDG_RUNTIME_DIR/tvb-screen-captured exists while screencopy or dmabuf export holds an output's rendering, and for three seconds after its last frame; a decoder reads it to write linear pictures instead.
+---
+ include/screen-capture.h | 19 ++++++++++
+ src/meson.build          |  1 +
+ src/output.c             |  2 +
+ src/screen-capture.c     | 81 ++++++++++++++++++++++++++++++++++++++++
+ src/server.c             |  3 ++
+ 5 files changed, 106 insertions(+)
+ create mode 100644 include/screen-capture.h
+ create mode 100644 src/screen-capture.c
+
+diff --git a/include/screen-capture.h b/include/screen-capture.h
+new file mode 100644
+index 0000000..752affd
+--- /dev/null
++++ b/include/screen-capture.h
+@@ -0,0 +1,19 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#ifndef LABWC_SCREEN_CAPTURE_H
++#define LABWC_SCREEN_CAPTURE_H
++
++struct output;
++struct server;
++
++/*
++ * $XDG_RUNTIME_DIR/tvb-screen-captured exists while a client captures an
++ * output, by screencopy or dmabuf export, and for a few seconds after its last
++ * frame: a video decoder reads it to write pictures the GPU can composite.
++ */
++void screen_capture_init(struct server *server);
++void screen_capture_finish(void);
++
++/* Each frame an output renders: captured while a capture holds its rendering */
++void screen_capture_frame(struct output *output);
++
++#endif /* LABWC_SCREEN_CAPTURE_H */
+diff --git a/src/meson.build b/src/meson.build
+index 1d3667d..d390eea 100644
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -22,6 +22,7 @@ labwc_sources = files(
+   'regions.c',
+   'resistance.c',
+   'resize-outlines.c',
++  'screen-capture.c',
+   'seat.c',
+   'server.c',
+   'session-lock.c',
+diff --git a/src/output.c b/src/output.c
+index 1857fa0..72430fd 100644
+--- a/src/output.c
++++ b/src/output.c
+@@ -31,6 +31,7 @@
+ #include "protocols/cosmic-workspaces.h"
+ #include "protocols/ext-workspace.h"
+ #include "regions.h"
++#include "screen-capture.h"
+ #include "view.h"
+ #include "xwayland.h"
+ 
+@@ -116,6 +117,7 @@ output_frame_notify(struct wl_listener *listener, void *data)
+ 	if (!output_is_usable(output)) {
+ 		return;
+ 	}
++	screen_capture_frame(output);
+ 
+ 	/*
+ 	 * skip painting the session when it exists but is not active.
+diff --git a/src/screen-capture.c b/src/screen-capture.c
+new file mode 100644
+index 0000000..b5d9240
+--- /dev/null
++++ b/src/screen-capture.c
+@@ -0,0 +1,81 @@
++// SPDX-License-Identifier: GPL-2.0-only
++#define _POSIX_C_SOURCE 200809L
++#include "screen-capture.h"
++#include <fcntl.h>
++#include <limits.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <unistd.h>
++#include <wlr/types/wlr_output.h>
++#include <wlr/util/log.h>
++#include "labwc.h"
++
++#define CAPTURED_FLAG "tvb-screen-captured"
++/* a stream asks one frame at a time: a pause between two is not its end */
++#define CAPTURE_HOLD_MS 3000
++
++static struct wl_event_source *hold;
++static char flag_path[PATH_MAX];
++static bool marked;
++
++static void
++mark(bool captured)
++{
++	if (captured == marked) {
++		return;
++	}
++	if (captured) {
++		int fd = open(flag_path, O_WRONLY | O_CREAT | O_CLOEXEC, 0644);
++		if (fd < 0) {
++			wlr_log_errno(WLR_ERROR, "unable to create %s", flag_path);
++			return;
++		}
++		close(fd);
++	} else if (unlink(flag_path) < 0) {
++		wlr_log_errno(WLR_ERROR, "unable to remove %s", flag_path);
++	}
++	marked = captured;
++	wlr_log(WLR_DEBUG, "screen %s", captured ? "captured" : "no longer captured");
++}
++
++static int
++handle_hold_expired(void *data)
++{
++	mark(false);
++	return 0;
++}
++
++void
++screen_capture_init(struct server *server)
++{
++	const char *runtime_dir = getenv("XDG_RUNTIME_DIR");
++	if (!runtime_dir || snprintf(flag_path, sizeof(flag_path), "%s/%s",
++			runtime_dir, CAPTURED_FLAG) >= (int)sizeof(flag_path)) {
++		return;
++	}
++	/* a flag a labwc that crashed left behind */
++	unlink(flag_path);
++	hold = wl_event_loop_add_timer(server->wl_event_loop,
++		handle_hold_expired, NULL);
++}
++
++void
++screen_capture_finish(void)
++{
++	if (!hold) {
++		return;
++	}
++	wl_event_source_remove(hold);
++	hold = NULL;
++	mark(false);
++}
++
++void
++screen_capture_frame(struct output *output)
++{
++	if (!hold || !output->wlr_output->attach_render_locks) {
++		return;
++	}
++	mark(true);
++	wl_event_source_timer_update(hold, CAPTURE_HOLD_MS);
++}
+diff --git a/src/server.c b/src/server.c
+index 03fd5cd..5ab80ae 100644
+--- a/src/server.c
++++ b/src/server.c
+@@ -46,6 +46,7 @@
+ #include "output-virtual.h"
+ #include "regions.h"
+ #include "resize-indicator.h"
++#include "screen-capture.h"
+ #include "theme.h"
+ #include "view.h"
+ #include "workspaces.h"
+@@ -708,6 +709,7 @@ server_init(struct server *server)
+ #if HAVE_XWAYLAND
+ 	xwayland_server_init(server, compositor);
+ #endif
++	screen_capture_init(server);
+ }
+ 
+ void
+@@ -742,6 +744,7 @@ server_start(struct server *server)
+ void
+ server_finish(struct server *server)
+ {
++	screen_capture_finish();
+ #if HAVE_XWAYLAND
+ 	xwayland_server_finish(server);
+ #endif
+-- 
+2.56.1
+

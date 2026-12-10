@@ -16,6 +16,7 @@ change, so the budget costs little. `packages/desktop/wlroots` rebuilds Debian's
 | `0006` | NV12 in AFBC taken as YUV420_8BIT, one plane                                | experiment                     |
 | `0007` | a synchronized subsurface's damage scaled by its viewport                   | master, `fba00c4a`, backported |
 | `0008` | each GLES2 draw scissored to the region it covers                           | not sent                       |
+| `0009` | a commit of output layers alone made non-blocking                           | not sent                       |
 
 `0005` lets a video decoded to AFBC, which the Mali-450 cannot sample, reach the plane that reads
 it: without it wlroots drops the buffer at commit, and the surface keeps its previous one. A texture
@@ -33,6 +34,10 @@ repainted only over buffer size ÷ scale (⅔ at 1.5), the rest left stale and f
 the scissor test off, and lima then renders every tile of the output: a 40×19 change, a video
 player's clock, cost labwc a 20 ms job on the Mali-450 at 2256×1504, and the video's flips waited
 behind it. With it the job takes 0.1 ms.
+
+`0009` lets a commit of output layers alone, a video's plane with the composited buffer kept, return
+at once. Made blocking, it held labwc's thread up to a refresh each frame, and a client commit that
+arrived meanwhile missed the next vblank.
 
 Debian packages no 0.18.3 (sid went to 0.19 and 0.20, another ABI, which labwc 0.8 does not build
 against), so its DRM fixes are backported onto Debian's 0.18.2.

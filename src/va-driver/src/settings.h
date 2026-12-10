@@ -10,5 +10,9 @@ const char *setting(const char *env, const char *key);
 const char *setting_from(const char *path, const char *env, const char *key);
 /* a switch's value: on for "1", off for "0", empty or none */
 bool setting_is_on(const char *value);
+/* a stream captures the screen: its flag file exists in the session's runtime directory */
+bool screen_captured(void);
+/* the same, in runtime_dir */
+bool screen_captured_in(const char *runtime_dir);
 
 #endif

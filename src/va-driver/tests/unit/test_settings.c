@@ -47,5 +47,15 @@ int main(void)
     /* a switch is on for 1 alone: 0, empty or none leave it off */
     CHECK(setting_is_on("1") && !setting_is_on("0") && !setting_is_on("") && !setting_is_on(NULL),
           "setting_is_on");
+    /* a capture's flag file in the runtime directory, and none */
+    char dir[] = "/tmp/tvb-runtime-XXXXXX";
+    CHECK(mkdtemp(dir), "mkdtemp");
+    CHECK(!screen_captured_in(dir) && !screen_captured_in(NULL), "captured without its flag");
+    char flag[sizeof(dir) + 32];
+    snprintf(flag, sizeof(flag), "%s/tvb-screen-captured", dir);
+    write_config(flag, "");
+    CHECK(screen_captured_in(dir), "not captured with its flag");
+    unlink(flag);
+    rmdir(dir);
     return unit_report("settings");
 }
