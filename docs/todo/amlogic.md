@@ -35,15 +35,6 @@ then missing features, the most used first; then performance short of stock or t
       November, loaded by nothing until the port runs.
 - [ ] **MJPEG 48x48 decodes every time on 6.18**: now and then no picture comes in 60 s, with or
       without `0049`; on 7.3.7 it passes, once after 65 s.
-- [ ] **NV12 on the M20's overlay from the first commit after boot**: on a fresh boot, with the
-      stand-in screen hot-plugged just before, the meson overlay refuses every NV12 commit (EINVAL)
-      for a stretch, the decoder's dma-bufs and dumb buffers alike, then takes them (fuseamp, 19
-      November). The refusal once taken for a CPU map of the picture was this one, the first display
-      use after an idle. It needs the boot's first mode set followed at once by NV12: with the
-      screen up 20 s first, a fresh boot's first NV12 play is taken whole, and a later re-plug and
-      play is too. Something of the plane's or VPU's setup finishing after that first mode set.
-      Traced: while every commit was refused the CRTC gave 2 vblank events in 30 s, and 58 a second
-      once they were taken; the display was not scanning out yet after the first mode set.
 - [ ] **`meson-vdec`'s first HEVC decode after idle at its rate**: twice, 51 ms a picture for the
       first 20 seconds and normal after, not from the page cache; a clock or the firmware's load is
       to look at. On a fresh boot with `0041` (no abort) the first 1080p24 HEVC play still drops 230
@@ -72,6 +63,8 @@ then missing features, the most used first; then performance short of stock or t
       reference" ending each stall is the player's: over 0.5 s behind it skips to the next CRA,
       whose RASL pictures reference what it skipped (fuseamp fixes that). So the decoder is sound
       here; the cause is the display not scanning out after its first mode set, the item below.
+      2026-12-08, fresh boots, a 1080p HEVC clip of 960 pictures to null: 8.2 s first, 5.7 s next;
+      FFmpeg and the clip read first, 6.1 s then 5.7. A minute idle later, cached: 5.7 s.
 - [ ] **VC-1 Advanced profile**: through `tvb-va-driver` 6 of 60 pictures arrive, the rest held or
       refused; `ffmpeg9`'s `vc1_v4l2m2m` decodes the same stream at 18.9 dB Y, `vc1-ap-slices`
       at 17.
@@ -85,9 +78,10 @@ then missing features, the most used first; then performance short of stock or t
       no run from before it to compare.
 - [ ] **`video.py` on `meson-vdec` without a reset**, on 6.18 and 7.3 alike; the M20's pstore holds
       the record.
-- [ ] **`meson-vdec` loads its firmware after a module reload**: on 7.3.7, the stock module reloaded
-      after another, its first decode hours later logged "Firmware load fail (DMA hang?)", 55 times,
-      every codec refused, until a reboot. Seen once.
+- [ ] **`meson-vdec` decodes after a module reload**: on 7.3.7, twice in three reloads today, the
+      first decode after one wedged the decoder until a reboot: once "Firmware load fail (DMA
+      hang?)", 55 times, every codec refused; once a hang the watchdog reset, in the drain suite's
+      MJPEG case. See the appendix.
 - [ ] **No damaged stream hangs `meson-vdec`**: on the M20, with `meson-codecs/0043` the suite's
       damaged 10-bit HEVC still hung it once, about 2 h into a run, and not since in 175 tries; with
       `0045` on 7.3.7, `h264i422:sparse` once, not on its rerun.
@@ -172,6 +166,16 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **The Mali's fragment jobs at full speed after a kexec**: on the M20 they take 4.9 ms against
       1.17 ms after a boot through U-Boot, either kernel, the GPU at 744 MHz both ways; something
       U-Boot sets for the GPU the kernel does not.
+
+## Appendix: `meson-vdec` after a module reload
+
+- The failure is `vdec_1_load_firmware()`'s instruction-memory DMA (`IMEM_DMA_CTRL` bit 15 never
+  clearing): its clocks, power and DMC port are the session's, set again on each start.
+- Wedged, it stays wedged: 10 more reloads, each first decode 0 frames, 60 failures.
+- Not it, on the M20, 7.3.7: a reload after a fresh boot, 3 of 3 decoding 30 of 30; five rounds of a
+  reload then `video.py --suite decode` at 1080p and 4K, with a module printing the DMA address and
+  the DMC and power bits on a failure, no failure. Both wedges came after hours of module builds
+  swapped in and out.
 
 ## Appendix: CoreELEC's vendor code as the reference
 

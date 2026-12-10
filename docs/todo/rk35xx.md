@@ -14,17 +14,17 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **The hardware cursor over a full-screen video leaves the picture whole.** On the M2 Plus, 6.1
       and next2, in Chromium on YouTube, the cursor over the picture smears its right side
       horizontally; at the top of the screen it does not.
-- [ ] **The R69's Wi-Fi comes back after every warm reboot.**
 - [ ] **6.12: the chip's PVTM bin applied.** Every chip runs 900 mV today, below stock's for bins
       0-4.
 - [ ] **An off-table HDMI mode at its own pixel clock.** 2256x1504 (235.7 MHz) runs the PHY at
       1080p60's 148.5 MHz; it should be computed, as on next2, or refused.
 - [ ] Vendor 6.1 on the 3518d binds the GPU, crypto, OP-TEE and `rkvtunnel`, which it leaves unbound
       today, and `mtd_vendor_storage`, deferred; 6.12's `screen.py` finds an XRGB8888 GBM config.
-- [ ] **6.1: writeback at 4K captures the frame shown.** It writes 3840x2160 whole, but a capture
-      now and then holds the frame before: `screen 4K: frame differs from frame` fails.
+- [ ] **6.1: writeback at 4K captures the frame shown, or refuses the capture.** On the 3518 at
+      3840x2160p30 the capture's size decides it: see the appendix.
 - [ ] **Composite writeback captures the picture, or is refused.** On the RK3528 it signals each
-      capture done but leaves the buffer unwritten, at a field's height or a frame's.
+      capture done but leaves the buffer unwritten, at a field's height or a frame's. See the
+      appendix.
 - [ ] **6.12: no `_regulator_put` WARNING in the USB2 PHY's deferred probe**, seen now and then on
       the 3518D and the R69. The probe fails `IRQ index 0 not found` after
       `vcc5v0_host: could not add device link ... -ENOENT`, and its cleanup puts the regulator. The
@@ -39,6 +39,9 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **`display.py` passes with a real screen attached**, HDR or not.
 - [ ] **Check the `ttyFIQ0` login on a serial header.** Every Rockchip board's console is `ttyFIQ0`,
       seen in `/proc/consoles` with its getty running, but never tried on a cable.
+- [ ] **6.1: every decoded picture of a 1080p60 video reaches the screen.** On the M2 Plus booted
+      cold the decoder keeps 60 a second, but now and then fewer are shown: VP9 43.4 and 56.8, H.264
+      54.8 to 55.9; no kernel message, the DDR at 786 MHz.
 
 ## Missing features
 
@@ -75,3 +78,38 @@ then missing features, the most used first; then performance short of stock or t
 ## 👤 By hand
 
 - [ ] A sibling booted on 6.1 with a screen attached: does HDMI find it.
+
+## Appendix: 6.1's writeback at 4K
+
+- `screen.py` on the 3518, 6.1.172: the 4K screen fails in each run, frames 0.7% to 75% alike to
+  llvmpipe's, or one equal to the frame before.
+- The RK3528 shares the RK3568's writeback data: `max_output` 1920x1080, which checks connector
+  modes alone; a capture of any size the scalers allow is accepted.
+- A four-colour 3840x2160p30 screen on plane 59, `ARGB8888` captures, each quadrant read back:
+  1920x1080, 2560x1080 to 3712x1080 and 1920x2160 right every time (20 of 20, 5 for 1920x2160);
+  3776x1080 19 of 20, 3840x1080 13 of 20; 3520x2160 12 of 20; 3840x2160 never, all black. Not width
+  alone nor pixels alone: 3840x1080, unscaled across, fails where 1920x2160 of the same pixels
+  passes.
+
+## Appendix: composite writeback on 6.1
+
+- The 3518, 6.1.172, `display.py composite`: PAL 720x288 black, NTSC 720x240 a constant
+  `(0, 77, 0)`. next2 7.3.8 on the same box keeps the colour bars in both, at a field's height.
+- Not the field: the source taken as a field's height for an interlaced mode, so a field-high
+  capture enables no vertical scaler, as next2 sizes it. Still black, and HDMI's writeback after it
+  came back black in every format, where stock 6.1 keeps it. Reverted.
+- 6.12.69 refuses an RGB capture of composite outright: `YUV2RGB is not supported by writeback`,
+  BT.656 being a YCbCr output.
+- An NV12 capture on 6.1, no conversion asked: unwritten too, every bar `(0, 77, 0)`. The engine
+  writes nothing on VP1 there in any format. Not a `LUT_PORT_SEL` clobber of the writeback's port:
+  vendor writes its fields masked.
+- Read back during an NV12 capture (vendor by debugfs, next2 by `/dev/mem` at the writeback's
+  registers, the VOP active): `LUT_PORT_SEL` `0x08000100` on both, the writeback on VP1. Vendor sets
+  `WB_CTRL` bit 8 (the 1/2 vertical scaler, `0x70680108`) and a horizontal factor `0x0fff` with that
+  scaler off; next2 neither (`0x70680008`, factor 0).
+- Vendor built to program as next2 does (the field's height as the source, the factor 0 unscaled):
+  its composite capture faulted on the IOMMU and oopsed in `rk_pagefault_done`, a panic; the box
+  came back on 6.1. The engine writes past a field-high buffer under vendor's other settings.
+  Reverted.
+- Stock 6.1 asked a frame's height (720x576, 720x480), so no vertical scaling: unwritten too. Vendor
+  writes nothing of VP1 at a field's height or a frame's, RGB or NV12.

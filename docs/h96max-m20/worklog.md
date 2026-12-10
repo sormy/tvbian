@@ -2185,6 +2185,24 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - After the reboot, 7.3.7, `video.py --suite decode` at 1080, 7.1.6 without and with `0074` and
   `0075`: the same verdict in all 30 cases.
 
+## 2026-12-08 — `0055` under drain and lockstep; a module reload's first decode
+
+- The module built through `0055`, swapped in for 7.3.7's: the drain suite's first case, MJPEG, hung
+  the box, and the watchdog reset it, with no pstore record. The `0054` module swapped in after: the
+  12 drain cases pass. `0055` swapped in again: the 12 pass, then 12 and 12 in two more runs, HEVC
+  with CAPTURE first broken once in the first.
+- Lockstep with `0055`: MPEG-2, MPEG-4 and H.264 a picture late, as with `0054`, the legacy ucode's
+  hold; MJPEG, HEVC and VP9 pass.
+- Today's three module swaps: two wedged the decoder on its first use, the morning's as 55 firmware
+  load failures, this one as a hang; the `0054` swap between them did not.
+
+## 2026-12-08 — NV12 on the overlay from the boot's first mode set
+
+- 7.3.7, two fresh boots, `display.py`'s synthetic SDR screen hot-plugged as soon as SSH answered,
+  the mode set, then a 1080p NV12 dumb buffer committed to the overlay every 0.5 s for 60 s: taken
+  from the first commit, 0.0 s, every commit after. The refusal seen on 19 November does not come
+  back; its todo item is gone.
+
 ## 2026-12-08 — meson64 without KUnit
 
 - `kernel/meson64.fragment`: `# CONFIG_KUNIT is not set`, which takes its suites with it (the

@@ -3020,3 +3020,11 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
 - A VA encode on next2 read "software": rkvenc's IRQ is `ff780000.video-codec`, which the `vaapi`
   engine's pattern lacked. A box's VA driver has no CPU encoder: `video.py` counts its encodes as
   hardware.
+
+## 2026-12-09 — next2 7.3.8 through U-Boot on the HK1, five times
+
+- The release 7.3.8 next2 installed with its module packages, the menu's default put back on
+  6.1.172; five boots of it through U-Boot by `boot_once.py`, a reboot to 6.1 between: 7.3.8 up
+  every time, no failed unit, no new pstore record (four, the newest the 2026-12-03 `sysrq` test).
+  The 7.3.7 that did not come up after the regression's install (2026-12-01) is not repeated; its
+  todo item goes.

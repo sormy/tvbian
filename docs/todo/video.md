@@ -66,9 +66,9 @@ FFmpeg's, and what no chip has measured yet.
 - [ ] One MPEG-4 ASP stream, ffmpeg's own rate-controlled encode, stalls the microcode at its 44th
       picture, `MREG_BUFFERIN` unconsumed with 425 KB in the VIFIFO. Re-encodes and real Xvid and
       DivX samples decode whole.
-- [ ] VC-1: a skipped picture (a 1-byte P) yields none, the B-pictures after one at a stream's start
-      come out ahead of their I and are dropped, and the last two stay in the microcode: 9 of 1451
-      on a WMV clip.
+- [ ] VC-1: the B-pictures after a skipped picture at a stream's start come out ahead of their I and
+      are dropped, and the last two stay in the microcode: 9 of 1451 on a WMV clip. A skipped
+      picture itself now shows the one before it (`meson-codecs/0055`).
 - [ ] FBC for H.264 and the other codecs; HEVC and VP9 have it.
 - [ ] FBC body pages live as long as the decoder's CAPTURE buffers: a plane still showing the last
       frame after the decoder closes reads freed pages.

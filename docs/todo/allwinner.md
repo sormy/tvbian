@@ -7,6 +7,7 @@ then missing features, the most used first; then performance short of stock or t
 
 - [ ] **H616 display: no `RCQ sync timed out`.** `sun50i-planes` logs it on 7.3.7 now and then: at
       1080i60, the mode otherwise kept at pace (`display.py`'s `rating`), and on 2026-12-06 alone.
+      See the appendix.
 - [ ] **H616 on 6.18: CEC reads no physical address** where 7.3 reads `1.0.0.0` from the same
       monitor. 👤 a real screen: an EDID override reaches neither kernel's CEC.
 
@@ -67,6 +68,15 @@ a patch: each gives the register sequences a port follows. Paths are on the 5.4 
 - Varied one at a time and together, on 6.18.66: the size in 16x16 MCUs, force-4:2:0 on, the VLD
   length past the headers alone, the second Huffman set from tables 1 and 3, the vendor's control
   bits. Every one ends the same: done, MCU 1, the VLD offset unmoved.
+
+## Appendix: `RCQ sync timed out`
+
+- `sun8i_rdma_sync()` polls the queue's FINISH bit for 40 ms (`SUN8I_RCQ_FINISH_TIMEOUT_US`); the
+  queue is fetched at a vblank.
+- Not it, on the H313, 7.3.8, a synthetic screen: 400 blocking plane commits back to back at
+  1080p24, 1080p60, 1080i60 and 1080i50 (each waits out its frame or field, 41.7 ms at 24 Hz); 60
+  non-blocking plane commits each followed at once by a mode change, 1080p60 and 1080p50. No RCQ
+  line in any.
 
 ## Appendix: what another Allwinner SoC inherits
 

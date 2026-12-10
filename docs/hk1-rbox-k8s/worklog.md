@@ -880,3 +880,8 @@
   against the host, 10 s each: 65.6, 71.1, 67.3, 66.4 Mb/s, every run.
 - Vendor 6.1 straight after, same setup: 69.1, 71.4, 71.5, 69.1 Mb/s. Parity; the 113 Mb/s of
   2026-11-21 was another hour's air. The band restored to automatic after each.
+
+## 2026-12-09 — next2 7.3.8 boots through U-Boot
+
+- The release 7.3.8 next2 installed beside 6.1.172, the default left on 6.1; five boots of it by
+  `boot_once.py`: up each time, no failed unit, no new pstore record.

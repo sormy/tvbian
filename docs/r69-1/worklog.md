@@ -2263,3 +2263,9 @@ nothing failed. The previous tree is kept at `/root/board.dtb.known-good`.
   of `/var/tmp/extlinux.before` (4847 bytes), its link count raised to 2, both blocks'
   `metadata_csum` checksums recomputed, after the code reproduced the two on disk. 12 bytes written,
   read back alike; the box came up on 6.1.172, default `l4`, the root's fsck clean.
+
+## 2026-12-09 — Wi-Fi after warm reboots, 6.1 and 6.12
+
+- `reboots.sh` 5 on 6.1.172: Wi-Fi associated at 18.3–18.6 s each boot, Bluetooth up, no MMC error.
+- 6.12.69, five boots through U-Boot by `boot_once.py`, back to 6.1 between: associated at 21.6–21.8
+  s each, Bluetooth up, no failed unit. Its todo item goes.

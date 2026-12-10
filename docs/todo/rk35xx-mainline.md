@@ -9,27 +9,23 @@ then missing features, the most used first; then performance short of stock or t
 
 - [ ] **`display.py`'s AFBC video checks the picture it scales**, a decoder's own AFBC frame of a
       known colour read back by writeback at each size: today it counts underruns and interrupts, on
-      an all-zero picture writeback reads as black.
+      an all-zero picture writeback reads as black. See the appendix.
 - [ ] DDR rate changes that never hang the SoC, and a cooling device on them. BL31 v1.21, rkbin's
       newest, hangs within a few changes on both kernels, so the driver offers the loader's rate
       alone.
-- [ ] A decoder timeout during `stop_streaming` recovered without a kernel warning: on 7.3.7 the
-      watchdog finished a job whose buffer videobuf2 had already returned, a WARN in
-      `vb2_buffer_done` from `rkvdec_watchdog_func`, under the VA suite's sparse HEVC damage.
-- [ ] A failed encoder job given the timeout's full reset, core and IOMMU, tested on a job that
-      fails rather than times out.
-- [ ] H.264 MBAFF decoded whole on next2: the VA suite's `h264-mbaff` comes out 29 of 30 pictures
-      through `tvb-va-driver` on the M2 Plus, FFmpeg's and GStreamer's alike; MPP decodes all 30.
+- [ ] A decoder timeout during `stop_streaming` recovered without a kernel warning. On the RK3528
+      link mode's `stop_streaming` waits 2 s for its ring, whose two jobs a watchdog may take 4 s to
+      end; no stream found stalls the current series that long. See the appendix.
+- [ ] rkvdec takes an H.264 SPS turning MBAFF mid-stream, its row buffers given again; today it
+      refuses the SPS with `-EBUSY` and the client restarts the stream.
 - [ ] A test kernel's boot through U-Boot checked unattended on every board, its default untouched;
       today only the HK1's, picked at U-Boot's menu over its serial console.
 - [ ] The RK3528 translation's dropped xHCI quirks shown safe with a USB 3 device in the port; the
       boot logo, and `system-monitor`'s floors (PVTM's low-temperature item above).
 - [ ] The H96 Max RK3528 booting with the VOP IOMMU on, which next2's `cma=16M` assumes; the box is
       away.
-- [ ] next2 booting every time: the HK1 did not come up on 7.3.7 after the regression's install, and
-      pstore holds hard lockups at 16 s on CPU 1 (HK1, a debug 7.3.7) and CPU 0 (3518, 7.3.6).
-
-## Missing features
+- [ ] The R69-1 and the HK1 with our FFmpeg installed: both carry Debian's 7.1.5, without
+      `v4l2request`, so `video.py` stops there and their decoders go untested.
 
 - [ ] HDMI passthrough on next2: the M2 Plus's HDMI card takes IEC958 subframes and plays them in
       real time, yet dw-hdmi sends them as LPCM (`AUD_CONF1` 0x18, `AUD_CONF2` 0x4, not BPCUV with
@@ -248,3 +244,19 @@ tables:
   driver being its; VOP2, the linear Y-mirror patch among them.
 - **RK3572, RK3562, RK3506J**: no driver in next2 matches them. The RK3506J has no video, GPU or
   NPU; its SAI and crypto, an RSA PKA among it, need compatibles.
+
+## Appendix: `display.py`'s AFBC picture
+
+- `AfbcPicture` filled with 0x80, every sample alike (limited-range grey, 130): the 3518's Cluster
+  plane reads (0, 0, 0) by writeback at every size, while a linear XRGB grey on the same plane
+  reads 130. Its header (body after the 518400-byte header, every subblock size 1, uncompressed) is
+  not a picture VOP2 shows: a decoder's AFBC frame is the source to use.
+
+## Appendix: a decoder timeout during `stop_streaming`
+
+- 7.3.7 next2 of 2026-11-30, before link mode, on the 3518: a damaged HEVC decode killed at a random
+  moment while the decoder stalled, `vb2_buffer_done` warned from `rkvdec_watchdog_func` in 38
+  of 150.
+- 7.3.8 next2, link mode and H.265 stream errors raised: the same 150 kills, 0 stalls, 0 warnings.
+  `fail_next_job` ends a job by the core's own timeout interrupt, not the watchdog, so it cannot
+  stall one either.
