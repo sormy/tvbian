@@ -2195,3 +2195,20 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   1080p decoded, 139.9 and 196.2 fps.
 - 6.18.67 meson64 rebuilt with it, the same way: 4305 modules, none of KUnit; no failed unit, the
   same error lines, H.264 and HEVC 1080p decoded, 125.7 and 200.2 fps.
+
+## 2026-12-09 — simpledrm built in, so meson-drm removes it
+
+- 7.3.7 booted through U-Boot: `card0` meson-drm, `card1` simple-framebuffer, `card2` lima. U-Boot's
+  `framebuffer@7fe5b000` node: meson-drm, built in, bound at 3.5 s and removed no framebuffer;
+  simpledrm, a module, bound the node at 9.3 s, a second card over the scan-out memory. Under
+  `kexec_once` the repo's tree has no such node, so neither kernel shows it.
+- labwc on 7.3.7 drove that card as a second output, `Unknown-1` 720x576 at 0,0; Chromium's
+  `--kiosk` window opened there, and `browser.py` timed out in 10 cases of 10.
+- `kernel/meson64.fragment`: `CONFIG_DRM_SIMPLEDRM=y`. 7.3.8 installed with its modules (the GEM
+  shmem helper moves into the image) and booted once through U-Boot by `boot_once.py`: simpledrm at
+  1.7 s, meson-drm's `fb0` at 3.6 s, then `card0` meson-drm and `card1` lima alone; lima loaded, no
+  failed unit.
+- The 2026-12-07 hang with `CONFIG_DRM_SIMPLEDRM=y` was a kexec carrying the live tree, U-Boot's
+  node in it, and the image without its own modules; through U-Boot it came up.
+- 6.18.67, the same way: simpledrm at 1.8 s, meson-drm's `fb0` at 3.5 s, `card0` meson-drm and
+  `card1` lima alone, no failed unit.

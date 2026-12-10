@@ -80,9 +80,6 @@ then missing features, the most used first; then performance short of stock or t
       fields) comes out one picture short; interlaced MPEG-4 at 44 dB.
 - [ ] **Every VC-1 decode gives its pictures**: on 6.18.66 with `0055`, SA00040 once gave none, in
       the first `video.py` run after a kexec; not in 13 decodes since.
-- [ ] **U-Boot's framebuffer handed over when `meson-drm` binds**: on the M20 a `simpledrm` card for
-      U-Boot's `/chosen/framebuffer@7fe5b000` stays registered beside it, its `Unknown-1` connector
-      read as connected. See the appendix.
 - [ ] **`0040` changes VC-1 conformance nowhere**: on 7.3.7, built with it, VP9 to 3840x2160 and
       MPEG-4 at 1080p pass, as the module built outside the tree did not; VC-1's SMPTE streams have
       no run from before it to compare.
@@ -239,13 +236,3 @@ encoder to 1080p60 beside H.264's, VP9 Profile 2 to 8K24 and HDMI 2.1, no AV1.
   layout mainline uses, has no mask control and needs `0xffff`.
 - The vendor's `i2s.c` (CoreELEC `linux-amlogic` `amlogic-4.9-20`) copies 2 or 8 channels only, so
   its 6 channels are an upmix above the driver, in Android's audio HAL.
-
-## Appendix: U-Boot's framebuffer
-
-- Our chained U-Boot adds `/chosen/framebuffer@7fe5b000` (`amlogic,simple-framebuffer`), enabled.
-  `meson-drm` is built in and removes conflicting framebuffers as it binds, at 3 s; `simpledrm` is a
-  module (`CONFIG_DRM_SIMPLEDRM=m`, `meson64.defconfig`) and binds at 9 s, after the removal.
-- A kexec with the live tree, U-Boot's node in it, does not reproduce it: stock 7.3.8 registers no
-  `simpledrm` card then.
-- `CONFIG_DRM_SIMPLEDRM=y` on 7.3.8, entered by kexec with that tree, did not come up: the watchdog
-  reset the box to its default. Untested through U-Boot: the M20 has no serial console now.
