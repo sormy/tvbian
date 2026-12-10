@@ -98,6 +98,7 @@ Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on th
 | `drm-rockchip-vop2-rk3528-cluster-prescale.patch`          | Cluster0 pre-scales a wide source, as its scaler needs                                                          |
 | `media-rkvenc-rk3528-source-formats.patch`                 | rkvenc: YUV and RGB sources on the RK3528; grey refused                                                         |
 | `media-rkvenc-rk3528-more-sources.patch`                   | rkvenc: 4:4:4 sources; its 16-bit RGB hangs, refused                                                            |
+| `media-rkvenc-h264-constrained-baseline.patch`             | rkvenc: H.264 Constrained Baseline offered, the stream its Baseline already is                                  |
 | `media-rkvenc-rk3528-grey.patch`                           | rkvenc: grey, H.264 4:0:0, HEVC and JPEG 4:2:0 from mid-grey chroma                                             |
 | `media-rockchip-vdpp-formats.patch`                        | VDPP: NV21 in and out, NV24 and NV42 out                                                                        |
 | `drm-bridge-dw-hdmi-frame-packing.patch`                   | dw-hdmi: frame-packed 3D modes                                                                                  |

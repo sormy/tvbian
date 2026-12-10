@@ -1,0 +1,21 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] media: rkvenc: Offer H.264's Constrained Baseline profile
+
+The encoder writes profile_idc 66 with constraint_set0 and constraint_set1
+for its Baseline: a Constrained Baseline stream, the profile WebRTC asks
+for. The profile menu left it out, so a client asking for it by name was
+refused. Offer it; it maps to the same stream.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/drivers/media/platform/rockchip/rkvenc/rkvenc-v4l2.c b/drivers/media/platform/rockchip/rkvenc/rkvenc-v4l2.c
+--- a/drivers/media/platform/rockchip/rkvenc/rkvenc-v4l2.c
++++ b/drivers/media/platform/rockchip/rkvenc/rkvenc-v4l2.c
+@@ -781,6 +781,7 @@
+ 			       V4L2_CID_MPEG_VIDEO_H264_PROFILE,
+ 			       V4L2_MPEG_VIDEO_H264_PROFILE_HIGH,
+ 			       ~((1 << V4L2_MPEG_VIDEO_H264_PROFILE_BASELINE) |
++				 (1 << V4L2_MPEG_VIDEO_H264_PROFILE_CONSTRAINED_BASELINE) |
+ 				 (1 << V4L2_MPEG_VIDEO_H264_PROFILE_MAIN) |
+ 				 (1 << V4L2_MPEG_VIDEO_H264_PROFILE_HIGH)),
+ 			       V4L2_MPEG_VIDEO_H264_PROFILE_HIGH);

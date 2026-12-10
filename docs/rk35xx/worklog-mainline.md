@@ -3000,3 +3000,15 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
   ten cases, two failed one each (`fullscreen` 56.8, `full` 43.4 on screen), decoding at 60.0, the
   DDR at 786 MHz throughout. Before, by kexec: `page` 52.1 and 53.4. A GPU held at 800 MHz did not
   take: `min_freq` 800, `cur_freq` 500.
+
+## 2026-12-09 — rkvenc offers H.264 Constrained Baseline
+
+- The profile menu offered Baseline, Main and High; its Baseline is already profile_idc 66 with
+  constraint_set0 and constraint_set1 set, a Constrained Baseline stream, so a client asking for
+  that profile by name (WebRTC in Chromium, through `tvb-va-driver`) encoded on the CPU.
+- `media-rkvenc-h264-constrained-baseline.patch` adds it to the menu. Release next2 7.3.8 on the
+  3518: the menu lists Constrained Baseline; FFmpeg's `h264_v4l2m2m` with `-profile:v 578`, 30
+  frames at 720p, 30 encoder interrupts, `ffprobe` reading Constrained Baseline.
+- The M2 Plus, the same build (build-system session's run): `tvb-va-driver` unchanged lists
+  `VAProfileH264ConstrainedBaseline` `EncSlice`; `browser.py`'s call passes, 29.9 fps sent, 28.7
+  received, `VaapiVideoEncodeAccelerator`, 408 encoder interrupts, where it used OpenH264 before.
