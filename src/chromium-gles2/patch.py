@@ -14,6 +14,11 @@ found exactly once, or nothing is written.
    the subsurface lands on whole logical pixels.
 7. OverlayCandidateFactory::FromDrawQuadResource refuses a quad with rounded corners where the strategy cannot mask
    (kFailMaskFilterNotSupported), so a page's rounded video is composited: take it square instead, as a plane shows it.
+8. Skia's GrGLOpsRenderPass::onBindPipeline bounds a draw by the whole render target, so an unscissored draw turns the
+   scissor off and a tiler such as lima renders every tile for a 59x28 change: bound it by the pass's content bounds.
+9. Viz's overlay prioritisation drops a candidate whose modelled power gain is below 0, as a video composited by a
+   slow GPU after a stuttering start is, and it never climbs back: OverlayProcessorUsingStrategy's constructor
+   leaves damage_rate_threshold off; changing_threshold still keeps a still quad off the planes.
 """
 
 import mmap
@@ -44,6 +49,19 @@ MOV_W0_MASK_FILTER_NOT_SUPPORTED = (
     0x528001E0  # mov w0, #CandidateStatus::kFailMaskFilterNotSupported
 )
 CMP_W8_1 = 0x7100051F
+LDR_X8_DIMENSIONS = 0xF9405908  # ldr x8, [x8, #0xb0]: the render target's width and height
+STP_PIPELINE_BOUNDS = 0xA988A29F  # stp xzr, x8, [x20, #0x88]!: {0, 0, width, height}
+STR_Q0_PIPELINE_BOUNDS = 0x3C888E80  # str q0, [x20, #0x88]!
+MOV_X20_MASK, MOV_X20 = 0xFFE0FFFF, 0xAA0003F4  # mov x20, xN: the pass, as the bounds' base
+LDR_X0_GPU, LDR_W4_ORIGIN, LDRB_W2_MSAA = 0xF9401E60, 0xB9400A64, 0x39410262  # from x19, the pass
+ADD_X3_X19_MASK, ADD_X3_X19 = 0xFFC003FF, 0x91000263  # add x3, x19, #fContentBounds
+PASS_REGISTER_SEARCH = 8
+MOV_W8_BOTH_THRESHOLDS, MOV_W8_CHANGING_ONLY = 0x52802028, 0x52800028  # {changing, damage_rate}
+STRH_W8_X0_MASK, STRH_W8_X0 = 0xFFC003FF, 0x79000008  # strh w8, [x0, #prioritization_config_]
+TRACKER_RATE_LOW, TRACKER_RATE_HIGH = (
+    0xD2933348,
+    0xF2A7D328,
+)  # x8 = 0.3f: the tracker config after it
 NE = 0x1
 ATTRIBUTES_WITHOUT_FALLBACK = bytes.fromhex("0000000100010001")
 ATTRIBUTES_WITH_FALLBACK = bytes.fromhex("0100000100010001")
@@ -92,6 +110,10 @@ def ldr_d(register: int, base: int, offset: int) -> int:
 
 def ldr_w(register: int, base: int, offset: int) -> int:
     return 0xB9400000 | (offset // 4) << 10 | base << 5 | register
+
+
+def ldur_q0(base: int, offset: int) -> int:
+    return 0x3CC00000 | (offset & 0x1FF) << 12 | base << 5
 
 
 def ldp_s(first: int, second: int, base: int, offset: int) -> int:
@@ -561,6 +583,43 @@ def square_rounded_overlays(binary: Binary) -> Patches:
     return {test: (word, b_cond(test, success, NE))}
 
 
+def scissor_to_content_bounds(binary: Binary) -> Patches:
+    bounds = only(
+        [
+            (binary.word(pc + 8) >> 10) & 0xFFF
+            for pc in binary.pcs_where(binary.words == LDR_X0_GPU)
+            if binary.word(pc + 4) == LDR_W4_ORIGIN
+            and binary.word(pc + 8) & ADD_X3_X19_MASK == ADD_X3_X19
+            and binary.word(pc + 12) == LDRB_W2_MSAA
+        ],
+        "GrGLOpsRenderPass::onBegin's content bounds",
+    )
+    sites = [
+        (pc, (binary.word(pc - 4 * k) >> 16) & 0x1F)
+        for pc in binary.pcs_where(binary.words == LDR_X8_DIMENSIONS)
+        if binary.word(pc + 4) == STP_PIPELINE_BOUNDS
+        for k in range(1, PASS_REGISTER_SEARCH + 1)
+        if binary.word(pc - 4 * k) & MOV_X20_MASK == MOV_X20
+    ]
+    load, render_pass = only(sites, "GrGLOpsRenderPass::onBindPipeline's pipeline bounds")
+    return {
+        load: (LDR_X8_DIMENSIONS, ldur_q0(render_pass, bounds)),
+        load + 4: (STP_PIPELINE_BOUNDS, STR_Q0_PIPELINE_BOUNDS),
+    }
+
+
+def keep_composited_videos(binary: Binary) -> Patches:
+    sites = [
+        pc
+        for pc in binary.pcs_where(binary.words == MOV_W8_BOTH_THRESHOLDS)
+        if binary.word(pc + 4) & STRH_W8_X0_MASK == STRH_W8_X0
+        and binary.word(pc + 8) == TRACKER_RATE_LOW
+        and binary.word(pc + 12) == TRACKER_RATE_HIGH
+    ]
+    pc = only(sites, "OverlayProcessorUsingStrategy's prioritization config")
+    return {pc: (MOV_W8_BOTH_THRESHOLDS, MOV_W8_CHANGING_ONLY)}
+
+
 def main(source: str, destination: str) -> None:
     binary = Binary(source)
     overlay = OverlayCheck(binary)
@@ -572,6 +631,8 @@ def main(source: str, destination: str) -> None:
         | no_av1(binary)
         | fractional_overlays(binary)
         | square_rounded_overlays(binary)
+        | scissor_to_content_bounds(binary)
+        | keep_composited_videos(binary)
     )
     for pc, (instruction, _) in patches.items():
         if binary.word(pc) != instruction:

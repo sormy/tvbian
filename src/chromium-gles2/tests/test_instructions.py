@@ -13,6 +13,7 @@ from patch import (
     branch_target,
     is_b,
     is_branch,
+    ldur_q0,
     low_offset,
     page,
     signed,
@@ -51,6 +52,9 @@ class Instructions(unittest.TestCase):
         for target in [PC, PC + 0x1234567, PC - 0x89ABC]:
             with self.subTest(target=target):
                 self.assertEqual(page(PC, adrp(PC, 8, target)), target & ~0xFFF)
+
+    def test_ldur_q0(self) -> None:
+        self.assertEqual(ldur_q0(22, 0x44), 0x3CC442C0)  # llvm-mc: ldur q0, [x22, #68]
 
     def test_low_offset(self) -> None:
         add_x8_x8_0x123, ldr_x0_x8_16 = 0x91048D08, 0xF9400900

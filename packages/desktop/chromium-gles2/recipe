@@ -4,4 +4,4 @@ Source: src/chromium-gles2
 Mode: path
 Ignore-Inputs: **/*.md tests
 Kind: own
-Held: on YouTube a playing video freezes the desktop, and 4K60 plays at a few fps
+Held: a playing video stalls the cursor up to 200 ms, and YouTube's 4K60 shows a few fps

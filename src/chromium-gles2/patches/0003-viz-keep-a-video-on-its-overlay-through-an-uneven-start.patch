@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 09 Dec 2026 23:00:23 -0500
+Subject: [PATCH] viz: keep a video on its overlay through an uneven start
+
+Overlay prioritisation drops a candidate whose modelled power gain is
+below 0: outside full screen, one that updates less than about once in
+three refreshes, scaled by the share of the screen it damages. A video
+whose play starts unevenly falls under it and is composited by the
+GPU; on a slow GPU it then never reaches the rate that would promote
+it again, and a 4K60 video plays at 8 to 43 frames a second.
+
+Leave the damage-rate threshold off. The changing threshold still keeps
+a quad that does not change off the planes.
+---
+  .../display/overlay_processor_using_strategy.h     |    3 ++-
+  1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/components/viz/service/display/overlay_processor_using_strategy.h b/components/viz/service/display/overlay_processor_using_strategy.h
+index 4d788e2..b1456a7 100644
+--- a/components/viz/service/display/overlay_processor_using_strategy.h
++++ b/components/viz/service/display/overlay_processor_using_strategy.h
+@@ -120,7 +120,8 @@ class VIZ_SERVICE_EXPORT OverlayProcessorUsingStrategy
+     // Threshold criteria required for a proposed candidate to be considered for
+     // overlay promotion
+     bool changing_threshold = true;
+-    bool damage_rate_threshold = true;
++    // A video composited after an uneven start would never climb back.
++    bool damage_rate_threshold = false;
+ 
+     // Sorting criteria that determines the relative order of consideration for
+     // a overlay candidate.

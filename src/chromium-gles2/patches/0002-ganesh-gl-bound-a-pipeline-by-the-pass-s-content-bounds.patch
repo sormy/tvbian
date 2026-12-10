@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 09 Dec 2026 23:00:23 -0500
+Subject: [PATCH] ganesh/gl: bound a pipeline by the pass's content bounds
+
+GrGLOpsRenderPass::onBindPipeline starts the pipeline bounds from the
+whole render target. A draw Skia has already cropped by its geometry
+then runs with the scissor test off, and a tiling GPU, which sizes a
+job by the scissor, renders every tile of the target: on a Mali-450
+under lima, a 59x28 px change cost a 13 to 18 ms job.
+
+Everything the pass draws lies within its content bounds, which the
+Vulkan backend already takes as its render area. Start the pipeline
+bounds from them.
+---
+  .../skia/src/gpu/ganesh/gl/GrGLOpsRenderPass.cpp   |    4 +++-
+  1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/third_party/skia/src/gpu/ganesh/gl/GrGLOpsRenderPass.cpp b/third_party/skia/src/gpu/ganesh/gl/GrGLOpsRenderPass.cpp
+index 8311d32..9db5c1f 100644
+--- a/third_party/skia/src/gpu/ganesh/gl/GrGLOpsRenderPass.cpp
++++ b/third_party/skia/src/gpu/ganesh/gl/GrGLOpsRenderPass.cpp
+@@ -102,7 +102,9 @@ bool GrGLOpsRenderPass::onBindPipeline(const GrProgramInfo& programInfo,
+     }
+ 
+     const GrPipeline& pipeline = programInfo.pipeline();
+-    fCurrentPipelineBounds = SkIRect::MakeSize(fRenderTarget->dimensions());
++    // Everything the pass draws lies within its content bounds: a draw left
++    // unscissored then costs a tiling GPU only the tiles it can touch.
++    fCurrentPipelineBounds = fContentBounds;
+     if (pipeline.hasDstReadBounds() &&
+         !fCurrentPipelineBounds.intersect(pipeline.dstReadBounds())) {
+         fCurrentPipelineBounds.setEmpty();

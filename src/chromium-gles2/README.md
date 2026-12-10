@@ -1,7 +1,7 @@
 # Chromium on GLES 2, video on Wayland overlays
 
 Debian's arm64 Chromium draws in software on a GLES 2 GPU such as the Mali-450 (`lima`), and puts no
-video on a hardware plane. `patch.py` rewrites a copy of the binary in seven places, rather than
+video on a hardware plane. `patch.py` rewrites a copy of the binary in nine places, rather than
 rebuilding Chromium: a build with Debian's profile-guided optimisation takes hours on a large
 machine, compute a small distribution cannot spend on each upgrade, and without it the binary loses
 that optimisation. Patching keeps Debian's build, its optimisation and its security updates, and
@@ -34,9 +34,24 @@ takes seconds on the box.
 7. **Rounded corners**: `OverlayCandidateFactory::FromDrawQuadResource` refuses a quad with rounded
    corners where the strategy cannot mask them, so a page's rounded video is composited. It now
    takes it square, as a plane shows it.
+8. **Redraws bounded by their damage.** Skia's `GrGLOpsRenderPass::onBindPipeline` bounds each draw
+   by the whole render target. A draw Skia has cropped by geometry then runs with the scissor off,
+   and a tiling GPU such as the Mali-450 under `lima`, which sizes a job by the scissor, renders
+   every tile: a player's 59×28 px clock cost Chromium a 13 to 18 ms job four times a second, and
+   the video's flip waited on it. The patch bounds each draw by the pass's content bounds, which
+   hold everything the pass draws; Skia's Vulkan backend relies on the same bounds for its render
+   area.
+9. **A video kept on its overlay through a stuttering start.** Viz's overlay prioritisation drops a
+   candidate whose modelled power gain is below 0: outside full screen, under about one new frame in
+   three refreshes, scaled by the share of the screen it damages. A video whose play starts unevenly
+   falls under it, the GPU composites it, at 20 frames a second for 4K on the Mali-450, and it never
+   climbs back: a VP9 4K60 file showed 8 to 43 a second. `OverlayProcessorUsingStrategy`'s
+   constructor now leaves `damage_rate_threshold` off; `changing_threshold` still keeps a quad that
+   does not change off the planes.
 
-`patches/` holds a change's C form, for reference, where one is written: `0001` is patch 3's, the
-form sent upstream.
+Each binary patch has its source form in `patches/`, against Chromium's tree at the release
+`patch.py` targets: `0001` is patch 3's, the form sent upstream; `0002` is patch 8's, `0003` patch
+9's. Patches 1, 2 and 4 to 7 have none yet.
 
 ## Use
 
@@ -49,6 +64,10 @@ python3 patch.py /usr/lib/chromium/chromium chromium.patched
 It prints each word it changes and the cave, and copies the binary's mode. A site not found exactly
 once ends it with the reason and nothing written. Patching Debian's 300 MB binary takes 13 s on a
 Cortex-A53 and at most 1 GB of memory, of which the mapped binary's pages are the kernel's to drop.
+
+`make install` also puts `chromium-flags` in `/etc/chromium.d/chromium-gles2`: it turns on
+`WaylandOverlayDelegation`, the video subsurfaces patches 3, 5, 6, 7 and 9 widen. Chromium keeps
+only the last `--enable-features` it is given, so the file adds the feature to one already set.
 
 ## Tests
 
@@ -73,6 +92,7 @@ Each site is found from anchors that survive a rebuild:
 | 4     | the `base::Location` `IsDecoderSupportedVideoType`; its callee comparing the codec with 10 |
 | 5     | the `WaylandOverlayDelegation` feature, by its name's relocation; each `IsEnabled`         |
 | 7     | `mov w0, #kFailMaskFilterNotSupported` beside a `b`, and the `b.ne` testing the mask bit   |
+| 9     | `mov w8, #0x101; strh w8, [x0, …]` before the tracker's 0.3f, `mov x8, #0x999a; movk …`    |
 
 Struct offsets (the clip, the display rect) are read from the function's own loads. Patch 3's cave
 goes in the longest run of zero words in `.text`, the alignment before V8's embedded blob, once no

@@ -1,0 +1,8 @@
+# video on Wayland subsurfaces, which patches 3, 5, 6, 7 and 9 widen: Chromium keeps the last
+# --enable-features alone, so the feature joins one already given
+case "$CHROMIUM_FLAGS" in
+*--enable-features=*)
+    CHROMIUM_FLAGS=$(printf '%s' "$CHROMIUM_FLAGS" | sed 's/--enable-features=/&WaylandOverlayDelegation,/') ;;
+*) CHROMIUM_FLAGS="$CHROMIUM_FLAGS --enable-features=WaylandOverlayDelegation" ;;
+esac
+export CHROMIUM_FLAGS

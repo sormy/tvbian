@@ -94,6 +94,8 @@ decoder driver or in the VA driver.
 - [ ] **Chromium's own settings in a package of their own**: `--disable-quic`, a browser policy, out
       of `tvb-va-driver`'s Chromium file into a `chromium-prefs` package.
 - [ ] **The patched Chromium as a desk browser**: `chromium-gles2` out of held.
+- [ ] **Each of `chromium-gles2`'s binary patches with its source form**: patches 1, 2 and 4 to 7
+      have none in `src/chromium-gles2/patches/`.
 - [ ] 👤 On the M2 Plus on 6.1, a YouTube video left for another page, as you left it before:
       whether its picture stays on screen. Leaving by a page load or by YouTube's logo clears it.
 - [ ] **A video at 160 px on 6.1 without a display underrun**: on the M2 Plus H.264 through MSE and
