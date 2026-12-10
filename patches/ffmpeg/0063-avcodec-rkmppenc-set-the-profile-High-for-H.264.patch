@@ -5,17 +5,18 @@ MPP writes its default profile unless told one, Constrained Baseline for
 H.264: no CABAC or 8x8 transform, though the encoder offers High. Set the
 profile from avctx->profile, High for H.264 when none is asked, and refuse
 one MPP does not write, such as HEVC Main 10, instead of encoding another.
+Constrained Baseline is MPP's Baseline, which sets constraint_set1.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
- libavcodec/rkmppenc.c | 31 +++++++++++++++++++++++++++++++
- 1 file changed, 31 insertions(+)
+ libavcodec/rkmppenc.c | 34 ++++++++++++++++++++++++++++++++++
+ 1 file changed, 34 insertions(+)
 
 diff --git a/libavcodec/rkmppenc.c b/libavcodec/rkmppenc.c
 index f88f7f1..b37e09f 100644
 --- a/libavcodec/rkmppenc.c
 +++ b/libavcodec/rkmppenc.c
-@@ -179,6 +179,34 @@ out:
+@@ -179,6 +179,37 @@ out:
      return ret;
  }
  
@@ -32,6 +33,9 @@ index f88f7f1..b37e09f 100644
 +
 +    if (profile == AV_PROFILE_UNKNOWN)
 +        profile = AV_PROFILE_H264_HIGH;
++    /* MPP's Baseline sets constraint_set1: it is Constrained Baseline */
++    if (profile == AV_PROFILE_H264_CONSTRAINED_BASELINE)
++        profile = AV_PROFILE_H264_BASELINE;
 +    if (profile != AV_PROFILE_H264_BASELINE && profile != AV_PROFILE_H264_MAIN &&
 +        profile != AV_PROFILE_H264_HIGH)
 +        goto refuse;
@@ -50,7 +54,7 @@ index f88f7f1..b37e09f 100644
  static av_cold int rkmpp_init_encoder(AVCodecContext *avctx)
  {
      RKMPPEncoderContext *ctx = avctx->priv_data;
-@@ -294,6 +322,9 @@ static av_cold int rkmpp_init_encoder(AVCodecContext *avctx)
+@@ -294,6 +325,9 @@ static av_cold int rkmpp_init_encoder(AVCodecContext *avctx)
  
      mpp_enc_cfg_set_u32(cfg, "rc:drop_mode", MPP_ENC_RC_DROP_FRM_DISABLED);
  

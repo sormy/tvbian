@@ -70,3 +70,13 @@ The vendor kernel, 6.1: its patches and fixes.
 - FFmpeg rebuilt on the patched MPP (7.1.6-0+deb13u1~0+local), run beside the installed one by
   `LD_LIBRARY_PATH`: the hanging file exits at once (234, nothing decoded) where the installed one
   is killed; `corrupt` for VP8 passes 3 of 3; the 1080p VP8 decode passes, 59.8 fps.
+
+## 2026-12-09 — H.264 Constrained Baseline through `rkmpp`
+
+- `video.py --suite profile`, a new suite: H.264 encoded as Constrained Baseline, Main and High,
+  each read back. The 3518 on 6.1, `rkmpp`: `-profile:v 578` refused, "Profile 578 is not one MPP
+  encodes", our `0063`; asked Baseline (66), MPP wrote a stream read back as Constrained Baseline.
+- `0063` in `patches/ffmpeg` and `patches/ffmpeg9` takes Constrained Baseline as MPP's Baseline. The
+  3518, FFmpeg 7.1 rebuilt: 6.1 and 6.12.69 `rkmpp` pass all three, 45.6 dB; `vaapi` over MPP all
+  three, 54.2 dB. 6.12.69 by kexec from 6.1 had no render node (`gpmmu dte write test fail`, the
+  build before the Lima fix); booted once through U-Boot, `vaapi` passed.
