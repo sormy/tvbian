@@ -1,0 +1,42 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] OPP: Leave a table outliving its user as a new one
+
+The table keeps a reference to its current OPP, put only when the table
+is released. A table that outlives its static OPPs, held by another
+user's config, so keeps the current OPP listed after
+dev_pm_opp_of_remove_table(): the driver loaded again then finds an OPP
+already there, and dev_pm_opp_set_config() refuses with -EBUSY. Lima on
+the RK3528, its table held by the PVTM's bin, does not load a second
+time. Put the current OPP when the static ones go.
+
+The table also keeps enabled set after its regulators are disabled and
+put, so the next user's first rate never enables them, and its release
+disables them again: "unbalanced disables". Clear it with them.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/drivers/opp/core.c b/drivers/opp/core.c
+--- a/drivers/opp/core.c
++++ b/drivers/opp/core.c
+@@ -1873,6 +1873,12 @@
+ 	}
+ 
+ 	_opp_remove_all(opp_table, false);
++
++	/* The current OPP was among them: its reference would keep it listed */
++	if (opp_table->current_opp && !opp_table->current_opp->dynamic) {
++		dev_pm_opp_put(opp_table->current_opp);
++		opp_table->current_opp = NULL;
++	}
+ 	return true;
+ }
+ 
+@@ -2299,6 +2305,8 @@
+ 	if (opp_table->enabled) {
+ 		for (i = opp_table->regulator_count - 1; i >= 0; i--)
+ 			regulator_disable(opp_table->regulators[i]);
++		/* a table outliving this config enables them again for its next user */
++		opp_table->enabled = false;
+ 	}
+ 
+ 	for (i = opp_table->regulator_count - 1; i >= 0; i--)

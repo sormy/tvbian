@@ -2972,3 +2972,14 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
   6.1.172: Lima initialized, `renderD128`.
 - `rmmod lima` then loading it again on next2 warns in `devm_pm_opp_set_clkname()` and probes
   nothing: a todo.
+
+## 2026-12-09 — Lima loads again after `rmmod`
+
+- After `rmmod lima` the GPU's OPP table kept `opp:300000000`, the rate it idled at: the table holds
+  its current OPP until the table itself is released, and PVTM's bin config keeps the table. The
+  next load's `dev_pm_opp_set_config()` found an OPP already there and refused.
+- The table's `enabled` also stayed set after its regulators were disabled: the second unload
+  disabled `vdd_cpu` again, "unbalanced disables".
+- `opp-leave-a-table-outliving-its-user-as-new.patch`: the current OPP put with the static OPPs,
+  `enabled` cleared with the regulators. The 3518, its image by kexec: three `rmmod`/`modprobe`
+  rounds, a render node each, no warning; `glmark2-es2-drm` `build` 112 fps after them.

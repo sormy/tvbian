@@ -66,6 +66,7 @@ Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on th
 | `media-rockchip-vdpp.patch`                                | VDPP scaler, V4L2 mem2mem                                                                                       |
 | `thermal-rk3528.patch`                                     | TSADC                                                                                                           |
 | `cpufreq-rockchip-pvtm.patch`                              | CPU OPPs at the chip's PVTM bin                                                                                 |
+| `opp-leave-a-table-outliving-its-user-as-new.patch`        | OPP: a table outliving its user keeps no current OPP nor enabled supply; Lima loads again                       |
 | `bluetooth-hci-h4-aic8800-bdaddr.patch`                    | The AIC8800's BT at Wi-Fi's + 1                                                                                 |
 | `drm-lima-devfreq-cooling-energy-model.patch`              | GPU throttled by the power allocator                                                                            |
 | `drm-lima-leave-the-gpu-out-of-reset-at-shutdown.patch`    | Lima: the GPU out of reset at shutdown, for a kernel kexec'd into that knows no GPU reset                       |
