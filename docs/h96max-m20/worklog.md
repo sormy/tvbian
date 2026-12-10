@@ -2212,3 +2212,15 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   node in it, and the image without its own modules; through U-Boot it came up.
 - 6.18.67, the same way: simpledrm at 1.8 s, meson-drm's `fb0` at 3.5 s, `card0` meson-drm and
   `card1` lima alone, no failed unit.
+
+## 2026-12-09 — H.264 Constrained Baseline on the CAVLC microcode (`meson-codecs/0056`)
+
+- `meson-venc`'s H.264 encoder offered Main alone, always on `ga_h264_enc_cabac`. Forced by a test
+  parameter onto `gxl_h264_enc`, the GXL CAVLC microcode in `tvb-firmware-amlogic`, the HCodec
+  encoded 30 frames: `profile_idc` 66, `entropy_coding_mode_flag` 0, one slice group, no weighted
+  prediction, frames only; no `constraint_set` flag.
+- `0056`: Baseline and Constrained Baseline on that microcode, `constraint_set0` and `1` set in its
+  SPS. 7.3.8 and 6.18.67 by kexec, the packaged module: `video.py --suite profile,encode`, `meson`:
+  Constrained Baseline and Main pass, 48.4 dB alike (entropy coding is lossless), High `unoffered`;
+  H.264 1280x720 and 1920x1080 pass as before. `vaapi`: Constrained Baseline passes.
+- `amvenc_avc` requests `enc-irq` per encode and frees it on close: no counter before or after.

@@ -4,7 +4,7 @@ Patches over `meson-sm1-codecs` at `eb7a444`: its out-of-tree decoder (the mainl
 meson-vdec with SM1 work) and its two encoders, ported to the S905L3. On TVBian the decoder is
 in-tree: `patches/linux-meson/` `0002` puts meson-sm1-codecs's decoder under
 `drivers/staging/media/meson/vdec/`, and the `vdec` patches here apply there. The encoders, `0004`,
-`0005`, `0016` and `0019`, build out of tree from the same pin, `modules/meson-venc.conf`.
+`0005`, `0016`, `0019` and `0056`, build out of tree from the same pin, `modules/meson-venc.conf`.
 
 | Patch  | Holds                                                               |
 | ------ | ------------------------------------------------------------------- |
@@ -26,6 +26,7 @@ in-tree: `patches/linux-meson/` `0002` puts meson-sm1-codecs's decoder under
 | `0017` | HEVC and VP9 CAPTURE scaled by 2 or 4, per stream through COMPOSE   |
 | `0018` | HEVC coded up to 4096x2304 on GXLX2                                 |
 | `0019` | the H.264 encoder finds its canvas run past held canvases           |
+| `0056` | H.264 Constrained Baseline on the CAVLC microcode                   |
 | `0020` | one drain at a time: end of stream against a stop's                 |
 | `0021` | the end-of-stream sequence ends with the parser's search pattern    |
 | `0022` | the end-of-stream drain waits while the VIFIFO drains               |

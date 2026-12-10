@@ -1,0 +1,154 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 9 Dec 2026 17:20:00 -0500
+Subject: [PATCH] media: meson: venc-h264: Constrained Baseline on the CAVLC microcode
+
+The encoder offered Main alone: it always loads the CABAC microcode.
+The GXL CAVLC microcode, which the GXLX2's HCodec runs too, writes a
+Baseline stream with one slice group, no weighted prediction and frames
+only, Constrained Baseline's limits. Offer Baseline and Constrained
+Baseline, run an instance asking either on that microcode, and set
+constraint_set0 and constraint_set1 in its SPS.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ru a/venc-h264/encoder.c b/venc-h264/encoder.c
+--- a/venc-h264/encoder.c
++++ b/venc-h264/encoder.c
+@@ -88,6 +88,8 @@
+ #define ENC_CANVAS_OFFSET  0x64
+ 
+ #define UCODE_MODE_FULL 0
++/* the GXL CAVLC microcode, which GXLX2 runs too: Baseline */
++#define UCODE_MODE_CAVLC 1
+ 
+ /* #define ENABLE_IGNORE_FUNCTION */
+ 
+@@ -3809,14 +3811,15 @@
+  * one IDR/NON_IDR request per frame followed by the SUBMIT bookkeeping.
+  * Requests still go through the encode kthread, which owns the hardware.
+  */
+-struct encode_wq_s *avc_k_open(u32 width, u32 height)
++struct encode_wq_s *avc_k_open(u32 width, u32 height, bool cavlc)
+ {
+ 	struct encode_wq_s *wq = avc_instance_open();
+ 
+ 	if (IS_ERR(wq))
+ 		return wq;
+-	/* full ucode, one slice per picture, BT.601 */
+-	if (avc_instance_config(wq, UCODE_MODE_FULL, ALIGN(height, 16) / 16,
++	/* one slice per picture, BT.601 */
++	if (avc_instance_config(wq, cavlc ? UCODE_MODE_CAVLC : UCODE_MODE_FULL,
++				ALIGN(height, 16) / 16,
+ 				width, height, 0)) {
+ 		destroy_encode_work_queue(wq);
+ 		return ERR_PTR(-EINVAL);
+@@ -3855,7 +3858,7 @@
+ /* SPS + PPS into the bitstream buffer */
+ s32 avc_k_headers(struct encode_wq_s *wq, u32 qp, const u8 **data, u32 *len)
+ {
+-	u32 a[56] = { ENCODER_SEQUENCE, UCODE_MODE_FULL, qp,
++	u32 a[56] = { ENCODER_SEQUENCE, wq->ucode_index, qp,
+ 		      AMVENC_FLUSH_FLAG_OUTPUT };
+ 	s32 r = avc_k_run(wq, a, 0, 0);
+ 
+@@ -3879,7 +3882,7 @@
+ 	/* GXTVBB+ always run the ucode in CBR mode: per-MB QP from this table */
+ 	memset(wq->mem.cbr_info_ddr_virt_addr, qp, CBR_TABLE_SIZE);
+ 	a[0] = idr ? ENCODER_IDR : ENCODER_NON_IDR;
+-	a[1] = UCODE_MODE_FULL;
++	a[1] = wq->ucode_index;
+ 	a[2] = DMA_BUFF;
+ 	a[3] = fmt;
+ 	a[5] = ALIGN(w, 32) * ALIGN(h, 16) * 3 / 2;
+diff -ru a/venc-h264/encoder.h b/venc-h264/encoder.h
+--- a/venc-h264/encoder.h
++++ b/venc-h264/encoder.h
+@@ -398,7 +398,7 @@
+ extern s32 destroy_encode_work_queue(struct encode_wq_s *encode_work_queue);
+ 
+ /* in-kernel API (encoder.c) used by the V4L2 wrapper (venc_v4l2.c) */
+-struct encode_wq_s *avc_k_open(u32 width, u32 height);
++struct encode_wq_s *avc_k_open(u32 width, u32 height, bool cavlc);
+ void avc_k_close(struct encode_wq_s *wq);
+ s32 avc_k_headers(struct encode_wq_s *wq, u32 qp, const u8 **data, u32 *len);
+ s32 avc_k_frame(struct encode_wq_s *wq, bool idr, u32 fmt, u32 y, u32 uv,
+diff -ru a/venc-h264/venc_v4l2.c b/venc-h264/venc_v4l2.c
+--- a/venc-h264/venc_v4l2.c
++++ b/venc-h264/venc_v4l2.c
+@@ -55,7 +55,7 @@
+ 	struct venc_dev *vdev;
+ 	struct v4l2_ctrl_handler hdl;
+ 	struct v4l2_ctrl *bitrate, *rc_enable, *gop, *qp_i, *qp_p;
+-	struct v4l2_ctrl *qp_min, *qp_max, *force_key;
++	struct v4l2_ctrl *qp_min, *qp_max, *force_key, *profile;
+ 	struct work_struct work;
+ 	struct mutex done_lock;		/* job completion vs CMD_STOP */
+ 
+@@ -97,6 +97,20 @@
+ 
+ /* ---- encoding ---- */
+ 
++/* the CAVLC microcode's SPS says Baseline; its stream keeps Constrained Baseline's limits */
++static void venc_mark_constrained(u8 *hdr, u32 len)
++{
++	u32 i;
++
++	for (i = 0; i + 5 < len; i++) {
++		if (!hdr[i] && !hdr[i + 1] && hdr[i + 2] == 1 &&
++		    (hdr[i + 3] & 0x1f) == 7) {
++			hdr[i + 5] |= 0xc0;	/* constraint_set0_flag, constraint_set1_flag */
++			return;
++		}
++	}
++}
++
+ static int venc_qp(struct venc_ctx *ctx, bool idr)
+ {
+ 	int qp;
+@@ -162,12 +176,14 @@
+ 	u32 len, y, uv, size = 0;
+ 	u8 *out;
+ 	int qp, ret;
++	bool cavlc;
+ 
+ 	src = v4l2_m2m_next_src_buf(m2m);
+ 	dst = v4l2_m2m_next_dst_buf(m2m);
+ 
+ 	if (!ctx->wq) {
+-		ctx->wq = avc_k_open(ctx->width, ctx->height);
++		cavlc = ctx->profile->val != V4L2_MPEG_VIDEO_H264_PROFILE_MAIN;
++		ctx->wq = avc_k_open(ctx->width, ctx->height, cavlc);
+ 		if (IS_ERR(ctx->wq)) {
+ 			dev_err(ctx->vdev->dev, "encoder instance: %ld\n",
+ 				PTR_ERR(ctx->wq));
+@@ -181,6 +197,8 @@
+ 		}
+ 		memcpy(ctx->hdr, bits, len);
+ 		ctx->hdr_len = len;
++		if (cavlc)
++			venc_mark_constrained(ctx->hdr, len);
+ 		ctx->frame = 0;
+ 		ctx->qp2 = 2 * ctx->qp_i->val;
+ 	}
+@@ -682,12 +700,15 @@
+ 	ctx->force_key = v4l2_ctrl_new_std(hdl, ops,
+ 					   V4L2_CID_MPEG_VIDEO_FORCE_KEY_FRAME,
+ 					   0, 0, 0, 0);
+-	/* fixed by the hardware: no B frames, Main profile, level 4.0 */
++	/* fixed by the hardware: no B frames, level 4.0; Main CABAC, Baseline CAVLC */
+ 	v4l2_ctrl_new_std(hdl, ops, V4L2_CID_MPEG_VIDEO_B_FRAMES, 0, 0, 1, 0);
+-	v4l2_ctrl_new_std_menu(hdl, ops, V4L2_CID_MPEG_VIDEO_H264_PROFILE,
+-			       V4L2_MPEG_VIDEO_H264_PROFILE_MAIN,
+-			       ~BIT(V4L2_MPEG_VIDEO_H264_PROFILE_MAIN),
+-			       V4L2_MPEG_VIDEO_H264_PROFILE_MAIN);
++	ctx->profile = v4l2_ctrl_new_std_menu(hdl, ops,
++			V4L2_CID_MPEG_VIDEO_H264_PROFILE,
++			V4L2_MPEG_VIDEO_H264_PROFILE_MAIN,
++			~(BIT(V4L2_MPEG_VIDEO_H264_PROFILE_BASELINE) |
++			  BIT(V4L2_MPEG_VIDEO_H264_PROFILE_CONSTRAINED_BASELINE) |
++			  BIT(V4L2_MPEG_VIDEO_H264_PROFILE_MAIN)),
++			V4L2_MPEG_VIDEO_H264_PROFILE_MAIN);
+ 	/*
+ 	 * ponytail: any level up to 4.0 is accepted but the ucode's SPS always
+ 	 * says 4.0, which covers every size we encode. GStreamer fixates the
