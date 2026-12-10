@@ -53,3 +53,20 @@ The vendor kernel, 6.1: its patches and fixes.
 - `drm-rockchip-vop2-writeback-rgb888.patch`, on 6.1 and 6.12: `formats_wb` and the mode's mapping
   say `RGB888`. 6.1.172 and 6.12.69 rebuilt, each image entered by kexec: `RG24`, `AR24`, `RG16`,
   `NV12` pass.
+
+## 2026-12-08 — a damaged VP8 header no longer hangs an MPP decode
+
+- The 3518, 6.1.172: `video.py --suite corrupt` through MPP, `vp8:header` broken in 3 of 3 runs, one
+  decode in 25 never ending; the kernel reset the VDPU2 cleanly each time. The process ignored
+  SIGTERM: every thread waited on a condition variable, MPP's parser and HAL among them.
+- MPP logged the damaged key frame's `decoder_frame_header err ret -1007` (its start code), zero
+  strides set on a slot, then `mpp_buffer_get ... size 0`: the key frame counted as found before its
+  header parsed, so the frames after it were set up at 0x0 and waited for a 0-byte buffer. A stream
+  with its key frame dropped hung stock MPP too: the parser set a packet's end of stream only on a
+  frame it decoded, so no EOS frame came.
+- `patches/mpp/0003`: the key frame counts once it parses; the end of stream is set before parsing.
+  `mpi_dec_test` from MPP 1.1.0 and with `0003`: the hanging file and the keyless one killed at 30
+  s, then ending with their EOS frame; the clean clip's 3 frames both.
+- FFmpeg rebuilt on the patched MPP (7.1.6-0+deb13u1~0+local), run beside the installed one by
+  `LD_LIBRARY_PATH`: the hanging file exits at once (234, nothing decoded) where the installed one
+  is killed; `corrupt` for VP8 passes 3 of 3; the 1080p VP8 decode passes, 59.8 fps.

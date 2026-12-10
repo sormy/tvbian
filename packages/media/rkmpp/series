@@ -1,2 +1,3 @@
 mpp/0001-osal-probe-the-platform-when-first-used-not-at-load.patch
 mpp/0002-vproc-preserve-iep2-boundary-fields.patch
+mpp/0003-vp8d-end-a-stream-whose-key-frame-does-not-parse.patch

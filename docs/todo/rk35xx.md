@@ -11,8 +11,6 @@ then missing features, the most used first; then performance short of stock or t
       (`HDR_BYPASS`): the SDR planes map exactly, but the film comes out black with
       `POST_BUF_EMPTY`, with Rockchip's own blob too. The register image is at fault, not the
       screen. The VOP then underruns until a reboot.
-- [ ] **A damaged VP8 header never stalls an MPP decode**: on 6.1.172 and 6.12.69 one decode of 25
-      never finished, killed at 20 s; the clean clip decoded after it.
 - [ ] **The hardware cursor over a full-screen video leaves the picture whole.** On the M2 Plus, 6.1
       and next2, in Chromium on YouTube, the cursor over the picture smears its right side
       horizontally; at the top of the screen it does not.
