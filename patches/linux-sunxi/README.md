@@ -92,6 +92,7 @@ for its API, and rewrites of top-level ones it takes in their place (`0103`, `02
 | `0827`         | Cedrus: MPEG-1 decoded in its own mode, its full-pel vectors taken                  |
 | `0828`         | Cedrus: a JPEG it cannot decode refused at QBUF                                     |
 | `0829`         | Cedrus: a 4:1:1 JPEG decoded into planar 4:1:1                                      |
+| `0830`         | Cedrus: only the picture formats the coded format and its depth produce             |
 | `0522`         | audio hub: its clock high enough for 8 ch at 192 kHz                                |
 | `0523`         | sunxi-hdmi: the HDMI jack                                                           |
 | `0904`         | audio hub: rewinds for ordinary HDMI PCM                                            |

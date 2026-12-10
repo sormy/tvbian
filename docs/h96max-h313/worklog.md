@@ -1296,3 +1296,15 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   before them failed `planes-all`, each plane's colour in another's cell, passing alone 3 of 3 and
   after `gamma`, `compose` and `blend` 2 of 2.
 - 7.3.8 with `0295`: 50 pass in two full runs.
+
+## 2026-12-09 — Cedrus lists only what the coded format can produce (`0830`)
+
+- 7.3.8: after `S_FMT` OUTPUT to `S264`, `S265`, `VP9F` or `MG2S`, `--list-formats` gave the same
+  ten entries: `P010 AS01 NV12 ST12 NV21 YU12 YV12 AS12 AS01 AS12`. `cedrus_proc_enum_fmt()`
+  filtered by type alone; `S_FMT` matches coded format, bit depth and engine, so `AS12` for H.264
+  came back NV12 and the VA driver refused the context.
+- `0830`: the enumeration uses the same match. 7.3.8 by kexec: `S264`, `VP8F`, `MG2S` list
+  `NV12 ST12 NV21 YU12 YV12`; `S265` and `VP9F` add `AS12`. With `TVB_VA_AFBC=1` through VA-API, an
+  H.264 1080p60 clip negotiates NV12 and a VP9 1080p clip `AS12`, both decoded, exit 0.
+- 6.18.67 with `0830`, by kexec: the same lists, and the same NV12 and `AS12` negotiated and
+  decoded.

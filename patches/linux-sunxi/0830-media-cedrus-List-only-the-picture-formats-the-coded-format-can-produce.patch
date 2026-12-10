@@ -1,0 +1,27 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] media: cedrus: List only the picture formats the coded format can produce
+
+The picture format enumeration skips only entries of the other type, so
+it lists every picture format whatever the coded format and its depth:
+P010 and the AFBC formats for an 8-bit H.264 stream, and the AFBC
+formats once per codec that has them. S_FMT checks each entry against
+the coded format, its bit depth and its engine, and falls back to the
+first that passes, so a client choosing from the list gets another
+format than the one it asked for.
+
+Enumerate with the same match S_FMT uses.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_proc.c b/drivers/staging/media/sunxi/cedrus/cedrus_proc.c
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_proc.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_proc.c
+@@ -352,7 +352,7 @@
+ 	for (i = 0; i < proc->formats_count; i++) {
+ 		struct cedrus_format *format = &proc->formats[i];
+ 
+-		if (format->type != format_type)
++		if (!cedrus_proc_format_match(ctx, format, format_type))
+ 			continue;
+ 
+ 		if (fmtdesc->index == index) {
