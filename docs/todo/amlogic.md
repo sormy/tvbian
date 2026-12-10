@@ -159,9 +159,6 @@ then missing features, the most used first; then performance short of stock or t
       display-management cores is open, and Amlogic's driver wants Dolby's `dovi.ko`, which only a
       box's own firmware may supply. Meanwhile `video.py` checks Dolby Vision profile 8.1 as its
       HDR10 base layer and refuses or flags profile 5, whose base is IPTPQc2.
-- [ ] **No kernel self-tests in meson64.** 146 of its 4433 modules are KUnit and test modules, from
-      Armbian's config: off in `kernel/meson64.fragment` (`CONFIG_KUNIT`), then a boot on the M20.
-      The rest of its breadth stays: USB Wi-Fi, tuners and cameras are why a box is general.
 
 ## Performance
 

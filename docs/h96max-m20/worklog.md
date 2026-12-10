@@ -2184,3 +2184,14 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   suite, which drives the device without FFmpeg, met it first.
 - After the reboot, 7.3.7, `video.py --suite decode` at 1080, 7.1.6 without and with `0074` and
   `0075`: the same verdict in all 30 cases.
+
+## 2026-12-08 — meson64 without KUnit
+
+- `kernel/meson64.fragment`: `# CONFIG_KUNIT is not set`, which takes its suites with it (the
+  decoder's own among them). 7.3.8 meson64-next rebuilt: 4254 modules, 164 fewer, none of KUnit;
+  `test_lockup` and the other `CONFIG_TEST_*` modules stay.
+- Installed beside 7.3.7, the menu's default left on it, entered by kexec: no failed unit, the error
+  lines the 7.3.7 boot before it had (`meson-drm` binding, `no regulator (mali)`), H.264 and HEVC
+  1080p decoded, 139.9 and 196.2 fps.
+- 6.18.67 meson64 rebuilt with it, the same way: 4305 modules, none of KUnit; no failed unit, the
+  same error lines, H.264 and HEVC 1080p decoded, 125.7 and 200.2 fps.
