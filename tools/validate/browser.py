@@ -3,8 +3,9 @@
 Extensions as video sites stream, at the window's size, in a site's small player, under a player's
 control bar, and in HTML full screen with that bar, entered by a key `wtype` presses: the frames it
 presents, by requestVideoFrameCallback, whether the
-video engine decoded them, and the decoder WebKit made. Then a call between two peers in one page:
-its codec, the frames encoded and received, and whether the box's encoder encoded them.
+video engine decoded them, the decoder WebKit made, and any underrun the display driver logged. Then a call between two peers in one page:
+its codec, the frames encoded and received, and whether the box's encoder encoded them. On a
+screen, a screenshot taken while a clip plays: it finishes, whatever the display's planes hold.
 
 On the host:
   browser.py run --box root@<box> [--only REGEX] [--browsers falkon-wpe,chromium,...]
@@ -36,7 +37,7 @@ import tarfile
 import threading
 import time
 from collections.abc import Buffer, Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -83,11 +84,24 @@ GST_DECODERS_LOG = "GST_ELEMENT_FACTORY:4"
 DECODER = re.compile(
     r'"((?:va|v4l2|v4l2sl|avdec_|vp8|vp9|dav1d|av1|openh264|libde265)[a-z0-9_]*dec)"'
 )
+# Chromium's hardware decoders, each logging its making at this verbosity
+CHROMIUM_DECODER_LOG = [
+    "--enable-logging=stderr",
+    "--vmodule=vaapi_video_decoder=2,v4l2_video_decoder=2",
+]
+CHROMIUM_DECODER = re.compile(r"\] ((?:Vaapi|V4L2)VideoDecoder)\(\)")
 WARMUP_S = 5
 WINDOW_S = 10
 LOAD_TIMEOUT_S = 90
 RESULT_MARGIN_S = 30
 STOP_TIMEOUT_S = 5
+SCREENSHOT_TIMEOUT_S = 20
+CAPTURE = "capture"
+# every decoder takes it, and a layout that fills the screen puts it on a plane
+CAPTURE_CLIP = "h264-1080p60.mp4"
+DRI_STATES = "/sys/kernel/debug/dri/*/state"
+MODIFIER = re.compile(r"modifier=(0x[0-9a-f]+)")
+LINEAR = "0x0"
 PASS_SHARE = 0.95
 # the video's layouts: the window's size, a site's small player, a player's control bar over the
 # video, and that player in HTML full screen
@@ -269,15 +283,18 @@ video.addEventListener("playing", () => {
 });
 let firstQuality = null;
 let firstClock = 0;
-setTimeout(() => { measuring = true; began = performance.now(); firstQuality = quality(); firstClock = video.currentTime; }, WARMUP * 1000);
-setTimeout(() => {
-  const seconds = (performance.now() - began) / 1000, last = quality();
-  report({fps: frames / seconds, media: played / seconds, size: `${video.videoWidth}x${video.videoHeight}`,
-    decoded: (last.totalVideoFrames - firstQuality.totalVideoFrames) / seconds,
-    dropped: (last.droppedVideoFrames - firstQuality.droppedVideoFrames) / seconds,
-    clock: (video.currentTime - firstClock) / seconds, waits,
-    fullscreen: !!document.fullscreenElement, waited: (waited + (waitingSince === null ? 0 : performance.now() - waitingSince)) / 1000});
-}, (WARMUP + WINDOW) * 1000);
+// timed from playback's start, not the page's: an MSE page first fetches its parts
+video.addEventListener("playing", () => {
+  setTimeout(() => { measuring = true; began = performance.now(); firstQuality = quality(); firstClock = video.currentTime; }, WARMUP * 1000);
+  setTimeout(() => {
+    const seconds = (performance.now() - began) / 1000, last = quality();
+    report({fps: frames / seconds, media: played / seconds, size: `${video.videoWidth}x${video.videoHeight}`,
+      decoded: (last.totalVideoFrames - firstQuality.totalVideoFrames) / seconds,
+      dropped: (last.droppedVideoFrames - firstQuality.droppedVideoFrames) / seconds,
+      clock: (video.currentTime - firstClock) / seconds, waits,
+      fullscreen: !!document.fullscreenElement, waited: (waited + (waitingSince === null ? 0 : performance.now() - waitingSince)) / 1000});
+  }, (WARMUP + WINDOW) * 1000);
+}, {once: true});
 </script>
 """.replace("WARMUP", str(WARMUP_S))
     .replace("WINDOW", str(WINDOW_S))
@@ -333,6 +350,8 @@ const source = async () => params.get("camera")
 let track = null;
 (async () => {
   try {
+    // held for the call: Chromium names its encoder only to a page capturing a camera
+    if (params.get("hold")) window.held = await navigator.mediaDevices.getUserMedia({video: true});
     track = await source();
     const transceiver = sender.addTransceiver(track, {direction: "sendonly"});
     const h264 = (RTCRtpSender.getCapabilities("video")?.codecs || [])
@@ -353,22 +372,39 @@ const outbound = async () => {
       return [stat, stats.get(stat.codecId), stats.get(stat.mediaSourceId)];
   return [null, null, null];
 };
-let frames = 0, measuring = false, began = 0, first = null, firstSource = null;
-const counted = () => { if (measuring) frames++; video.requestVideoFrameCallback(counted); };
+const inbound = async () => {
+  for (const stat of (await receiver.getStats()).values())
+    if (stat.type === "inbound-rtp" && stat.kind === "video") return stat;
+  return null;
+};
+let firstIn = null;
+let frames = 0, measuring = false, began = 0, first = null, firstSource = null, presentedAtStart = null;
+// the compositor's count: a page that renders late gets one callback for frames shown between
+const counted = (now, meta) => {
+  if (measuring) {
+    presentedAtStart ??= meta.presentedFrames;
+    frames = meta.presentedFrames - presentedAtStart;
+  }
+  video.requestVideoFrameCallback(counted);
+};
 video.requestVideoFrameCallback(counted);
 let paintedAtStart = 0;
 setTimeout(async () => {
-  [first, , firstSource] = await outbound(); measuring = true; began = performance.now(); paintedAtStart = tick;
+  [first, , firstSource] = await outbound(); firstIn = await inbound(); measuring = true; began = performance.now(); paintedAtStart = tick;
 },
   WARMUP * 1000);
 setTimeout(async () => {
   const seconds = (performance.now() - began) / 1000;
   const [last, codec, lastSource] = await outbound();
+  const lastIn = await inbound();
+  const rate = key => firstIn && lastIn ? ((lastIn[key] || 0) - (firstIn[key] || 0)) / seconds : -1;
   const ice = `ICE ${sender.iceConnectionState}, candidates ${candidates.sender.length}/` +
     `${candidates.receiver.length}: ${candidates.sender[0] || "none"}`;
   if (!first || !last) return report({error: `no video sent; ${ice}`});
   report({sent: (last.framesEncoded - first.framesEncoded) / seconds, received: frames / seconds,
     painted: (tick - paintedAtStart) / seconds,
+    decoded: rate("framesDecoded"), dropped: rate("framesDropped"),
+    decoder: lastIn ? lastIn.decoderImplementation || "unknown" : "unknown",
     captured: firstSource && lastSource ? (lastSource.frames - firstSource.frames) / seconds : -1,
     codec: codec ? codec.mimeType : "unknown", encoder: last.encoderImplementation || "unknown", ice,
     source: track ? `${track.label} ${track.getSettings().width}x${track.getSettings().height}` +
@@ -382,6 +418,8 @@ CALL_PAGE = CALL_PAGE.replace("WARMUP", str(WARMUP_S)).replace("WINDOW", str(WIN
 # the GStreamer encoders WebKit makes for a call; va and v4l2 ones run on the box's encoder
 ENCODER = re.compile(r'"((?:va|v4l2|x264|openh264|vp8|vp9|mpp|rkmpp)[a-z0-9_]*enc)"')
 HARDWARE_ENCODERS = ("va", "v4l2")
+# Chromium's canvas call holds this camera, so its stats name the encoder
+CHROMIUM_FAKE_CAMERA = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"]
 # encoders a browser names in its own stats (encoderImplementation) that run on the CPU
 SOFTWARE_ENCODERS = ("openh264", "libvpx", "x264", "libaom", "ffmpeg software", "unknown")
 
@@ -545,8 +583,9 @@ def browsers(profiles: Path, falkon_root: Path | None, names: frozenset[str]) ->
     chromium_gpu = gles3() or CHROMIUM_GLES2_DIVERSION.exists()
     if "chromium" in names and chromium_gpu and shutil.which("chromium"):
         command = ["chromium", "--ozone-platform=wayland", "--kiosk", "--no-first-run"]
-        command += [f"--user-data-dir={profiles / 'chromium'}"]
-        command += ["--autoplay-policy=no-user-gesture-required"]
+        # a new profile asks a locked keyring for a password, its dialog over the page
+        command += [f"--user-data-dir={profiles / 'chromium'}", "--password-store=basic"]
+        command += ["--autoplay-policy=no-user-gesture-required", *CHROMIUM_DECODER_LOG]
         found.append(Browser("chromium", command, {}))
     if MINIBROWSER in names and MINIBROWSER_PATH.exists():
         found.append(Browser(MINIBROWSER, [str(MINIBROWSER_PATH)], {"GST_DEBUG": GST_DECODERS_LOG}))
@@ -617,6 +656,36 @@ def flips_per_second(start: float, end: float) -> float:
 
 
 DISPLAY_MANAGER = "greetd"
+KMSG = "/dev/kmsg"
+KMSG_RECORD = 8192
+# what display drivers log when the controller found no pixels in time: VOP2's POST_BUF_EMPTY
+UNDERRUN = re.compile(r"POST_BUF_EMPTY|underrun|underflow", re.IGNORECASE)
+
+
+class KernelLog:
+    """The kernel's messages from now on, read once, without blocking."""
+
+    def __init__(self) -> None:
+        self.fd = os.open(KMSG, os.O_RDONLY | os.O_NONBLOCK)
+        os.lseek(self.fd, 0, os.SEEK_END)
+
+    def read(self) -> list[str]:
+        messages = []
+        while True:
+            try:
+                record = os.read(self.fd, KMSG_RECORD)
+            except BlockingIOError:
+                break
+            except BrokenPipeError:
+                # records overwritten before they were read: the next read resumes at the oldest
+                continue
+            messages.append(record.decode(errors="replace").split(";", 1)[-1].strip())
+        os.close(self.fd)
+        return messages
+
+
+def underruns(messages: list[str]) -> int:
+    return sum(1 for message in messages if UNDERRUN.search(message))
 
 
 def desktop_locked(user: str) -> bool:
@@ -667,13 +736,15 @@ def wait_for(ready: Callable[[], bool], seconds: float) -> bool:
 
 @dataclass
 class Opened:
-    """A page's report, if it made one, the browser's log, the decode engine's interrupts, and the
-    screen's flips a second over the page's window, where it played on a screen."""
+    """A page's report, if it made one, the browser's log, the decode engine's interrupts, the
+    screen's flips a second over the page's window, where it played on a screen, and the display's
+    underrun messages while the page was open."""
 
     report: dict[str, str] | None
     log: str
     engine_irqs: int
     flips: float | None
+    underruns: int = 0
 
 
 def open_page(
@@ -713,6 +784,7 @@ def open_page(
     log_path = home / f"{tag}.log"
     log = log_path.open("w")
     irqs = irq_count()
+    kernel = KernelLog()
     if server.screen:
         start_flips()
     process = subprocess.Popen(command, stdout=log, stderr=log, start_new_session=True)
@@ -737,7 +809,8 @@ def open_page(
         end = server.reported_at[tag]
         flips = flips_per_second(end - WINDOW_S, end)
     log_text = log_path.read_text(errors="replace")
-    return Opened(server.reports.get(tag), log_text, irq_count() - irqs, flips)
+    report = server.reports.get(tag)
+    return Opened(report, log_text, irq_count() - irqs, flips, underruns(kernel.read()))
 
 
 def press_key(user: str, env: dict[str, str]) -> None:
@@ -784,7 +857,7 @@ def play(
     server: Server, user: str, home: Path, browser: Browser, clip: Path, mse: bool, width: str
 ) -> str:
     """One clip in one browser, as a file or through MSE, at a width: the screen's flips against
-    the clip's rate, with the page's own count, the engine's interrupts and the decoder WebKit made
+    the clip's rate, with the page's own count, the engine's interrupts and the decoder the browser made
     beside them."""
     tag = f"{browser.name}-{clip.stem}{'-mse' if mse else ''}-{width}"
     query = {"src": f"clips/{clip.name}"}
@@ -808,7 +881,8 @@ def play(
     if width == FULL_SCREEN and opened.report.get("fullscreen") != "true":
         return "failed: the page was not in full screen at its report"
     fps, media = float(opened.report["fps"]), float(opened.report["media"])
-    decoders = "+".join(sorted(set(DECODER.findall(opened.log)))) or "decoder unknown"
+    made = set(DECODER.findall(opened.log)) | set(CHROMIUM_DECODER.findall(opened.log))
+    decoders = "+".join(sorted(made)) or "decoder unknown"
     measured = f"{fps:.1f} fps, {media:.2f}x, {opened.report['size']}, {decoders}"
     if "decoded" in opened.report:
         measured += f", {float(opened.report['decoded']):.1f} decoded and "
@@ -822,9 +896,50 @@ def play(
     if opened.flips is None:
         return f"UNTESTED: no screen; {measured}"
     measured = f"{opened.flips:.1f} on screen, page {measured}"
+    if opened.underruns:
+        return f"failed: {measured}, the display underran ({opened.underruns} kernel messages)"
     if opened.flips < clip_rate(clip) * PASS_SHARE or media < PASS_SHARE:
         return f"failed: {measured}"
     return f"pass: {measured}"
+
+
+def plane_modifiers() -> str:
+    """The layouts the display's planes scan out now, linear left out."""
+    found = {
+        m for state in Path("/").glob(DRI_STATES[1:]) for m in MODIFIER.findall(state.read_text())
+    }
+    return ", ".join(sorted(found - {LINEAR})) or "linear only"
+
+
+def capture(server: Server, user: str, home: Path, browser: Browser, clip: Path) -> str:
+    """A screenshot while the clip plays, as a stream or a screen recorder takes one."""
+    screen = server.screen
+    if screen is None:
+        return "UNTESTED: no screen"
+    tag = f"{browser.name}-{clip.stem}-{CAPTURE}"
+    shot: list[str] = []
+
+    def screenshot() -> bool:
+        if tag not in server.reports:
+            return False
+        grim = ["runuser", "-u", user, "--", "env", *[f"{k}={v}" for k, v in screen.items()]]
+        grim += ["timeout", str(SCREENSHOT_TIMEOUT_S), "grim", "-t", "ppm", "-"]
+        planes = plane_modifiers()
+        start = time.monotonic()
+        done = subprocess.run(grim, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        took = time.monotonic() - start
+        if done.returncode == 0:
+            shot.append(f"pass: taken in {took:.1f} s, planes {planes}")
+        elif took >= SCREENSHOT_TIMEOUT_S:
+            shot.append(f"failed: none within {SCREENSHOT_TIMEOUT_S} s, planes {planes}")
+        else:
+            shot.append(f"failed: {last_line(done.stderr)}, planes {planes}")
+        return True
+
+    opened = open_page(
+        server, user, home, browser, tag, "page.html", {"src": f"clips/{clip.name}"}, screenshot
+    )
+    return shot[0] if shot else f"failed: the page never reported; {last_line(opened.log)}"
 
 
 def call(server: Server, user: str, home: Path, browser: Browser, camera: bool) -> str:
@@ -832,9 +947,11 @@ def call(server: Server, user: str, home: Path, browser: Browser, camera: bool) 
     against the call's rate, its codec, and whether the encoder WebKit made runs on the box's
     encoder."""
     tag = f"{browser.name}-call{'-camera' if camera else ''}"
-    opened = open_page(
-        server, user, home, browser, tag, "call.html", {"camera": "1"} if camera else {}
-    )
+    params = {"camera": "1"} if camera else {}
+    if browser.name == "chromium" and not camera:
+        browser = replace(browser, command=browser.command + CHROMIUM_FAKE_CAMERA)
+        params = {"hold": "1"}
+    opened = open_page(server, user, home, browser, tag, "call.html", params)
     if opened.report is None:
         return f"failed: the page never reported; {last_line(opened.log)}"
     if opened.report.get("error") == "no camera":
@@ -846,7 +963,11 @@ def call(server: Server, user: str, home: Path, browser: Browser, camera: bool) 
     encoders = sorted(set(ENCODER.findall(opened.log)))
     painted = float(opened.report.get("painted", 0))
     captured = float(opened.report.get("captured", -1))
+    decoded = float(opened.report.get("decoded", -1))
+    dropped = float(opened.report.get("dropped", -1))
     measured = f"painted {painted:.1f}, captured {captured:.1f}, sent {sent:.1f} fps, received {received:.1f} fps, {codec}, "
+    measured += f"decoded {decoded:.1f} and dropped {dropped:.1f} a second by "
+    measured += f"{opened.report.get('decoder', 'unknown')}, "
     measured += f"{opened.report.get('ice', '')}, "
     if camera:
         measured += f"camera {opened.report.get('source', 'unknown')}, "
@@ -959,7 +1080,19 @@ def play_all(
                 for width in LAYOUTS:
                     key = f"{browser.name}.{clip.stem}{'.mse' if mse else ''}.{width}"
                     result = play(server, user, home, browser, clip, mse, width)
+                    if server.screen and desktop_locked(user):
+                        yield key, "UNTESTED: the desktop locked during the play"
+                        yield "screen", "failed: the desktop locked mid-run"
+                        return
                     yield key, f"{result}, play {server.plays}" if server.label else result
+    if server.screen and re.search(only, CAPTURE):
+        profiles = home / f"profiles-{CAPTURE}"
+        profiles.mkdir(exist_ok=True)
+        for browser in browsers(profiles, falkon_root, names):
+            subprocess.run(["chown", "-R", user, str(profiles)], check=False)
+            yield f"{browser.name}.{CAPTURE}", capture(
+                server, user, home, browser, run_dir / "clips" / CAPTURE_CLIP
+            )
     for camera in (False, True):
         name = f"call{'-camera' if camera else ''}"
         if not re.search(only, name):
@@ -1007,9 +1140,14 @@ def clip_sizes(root: Path) -> dict[str, int]:
     return {str(f.relative_to(root)): f.stat().st_size for f in root.rglob("*") if f.is_file()}
 
 
-def clips_missing(here: dict[str, int], there: dict[str, int]) -> list[str]:
-    """The clips the box lacks, or holds at another size."""
-    return sorted(name for name, size in here.items() if there.get(name) != size)
+def clips_missing(here: dict[str, int], there: dict[str, int], only: str) -> list[str]:
+    """The clips only selects, by their name up to its first dot, the box lacks or holds at another
+    size."""
+    return sorted(
+        name
+        for name, size in here.items()
+        if there.get(name) != size and re.search(only, Path(name).name.split(".")[0])
+    )
 
 
 def box_clip_sizes(box: str) -> dict[str, int]:
@@ -1040,7 +1178,7 @@ def from_host(args: argparse.Namespace) -> int:
     if made.returncode != 0 or not box_dir:
         sys.exit(f"could not reach {args.box}")
     try:
-        missing = clips_missing(clip_sizes(CLIPS), box_clip_sizes(args.box))
+        missing = clips_missing(clip_sizes(CLIPS), box_clip_sizes(args.box), args.only)
         sent = send(args.box, BOX_CLIPS, [(CLIPS / name, name) for name in missing])
         if not sent or not send(args.box, box_dir, [(Path(__file__), "browser.py")]):
             sys.exit(f"could not copy the check to {args.box}")
