@@ -30,8 +30,6 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **6.12: HDMI writeback after composite.** Commits still succeed, but a capture is refused.
 - [ ] **Composite writeback captures the picture, or is refused.** On the RK3528 it signals each
       capture done but leaves the buffer unwritten, at a field's height or a frame's.
-- [ ] **lima probes in a kernel entered by kexec.** On the HK1, 6.12 entered from 6.1 fails with
-      `gpmmu dte write test fail`, error -5; booted from the menu, it probes.
 - [ ] **6.12: no `_regulator_put` WARNING in the USB2 PHY's deferred probe**, seen now and then on
       the 3518D and the R69. The probe fails `IRQ index 0 not found` after
       `vcc5v0_host: could not add device link ... -ENOENT`, and its cleanup puts the regulator. The

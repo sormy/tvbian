@@ -1,0 +1,33 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] drm/lima: Hard-reset the MMU before its DTE write test
+
+lima_mmu_init() checks that DTE_ADDR takes a write before the MMU's first
+hard reset, which comes only in lima_mmu_hw_init(). A kernel entered by
+kexec finds the MMU as the kernel before it left it: with paging on,
+DTE_ADDR ignores the write and the probe fails with "dte write test
+fail", leaving the box without its GPU. Reset the MMU first.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ drivers/gpu/drm/lima/lima_mmu.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/drivers/gpu/drm/lima/lima_mmu.c b/drivers/gpu/drm/lima/lima_mmu.c
+--- a/drivers/gpu/drm/lima/lima_mmu.c
++++ b/drivers/gpu/drm/lima/lima_mmu.c
+@@ -97,8 +97,15 @@
+ 	struct lima_device *dev = ip->dev;
+ 	int err;
++	u32 v;
+ 
+ 	if (ip->id == lima_ip_ppmmu_bcast)
+ 		return 0;
+ 
++	/* the kernel that kexec'd into this one may have left paging on: DTE_ADDR then ignores writes */
++	err = lima_mmu_send_command(LIMA_MMU_COMMAND_HARD_RESET,
++				    LIMA_MMU_DTE_ADDR, v, v == 0);
++	if (err)
++		return err;
++
+ 	mmu_write(LIMA_MMU_DTE_ADDR, 0xCAFEBABE);
+ 	if (mmu_read(LIMA_MMU_DTE_ADDR) != 0xCAFEB000) {

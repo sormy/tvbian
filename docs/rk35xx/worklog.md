@@ -29,3 +29,18 @@ The vendor kernel, 6.1: its patches and fixes.
   their first init after a reboot, since fixed in the trees.
 - The regression's reboot steps on the 3518, 3518D, M2 Plus, HK1 and R69, every kernel, 71 runs: 330
   warm reboots, 330 back.
+
+## 2026-12-08 — the GPU after a kexec: Lima's MMU reset before its DTE test
+
+- The HK1, 6.1.172 kexec'd into 6.12.69: `gpmmu dte write test fail`, error -5, no render node;
+  binding again fails the same. `lima_mmu_init()` writes `DTE_ADDR` and reads it back before the
+  MMU's first hard reset, in `lima_mmu_hw_init()`: the MMU is as the kernel before left it.
+- `drm-lima-mmu-hard-reset-before-the-dte-test.patch`, on 6.1 and 6.12: the hard reset first. The
+  same 6.12, the module rebuilt with it: Lima probes, `renderD128`, `glmark2-es2-drm` `build` 130
+  fps on the Mali-450 by a synthetic screen. 6.1.172 kexec'd into 6.1.172: stock fails the same, the
+  patched module probes, `renderD128`.
+- The M2 Plus, next2 7.3.8 kexec'd into 6.1.172: stock fails the same, and so does the patched
+  module: its hard reset reads `DTE_ADDR` 0, the test write still lost, as from an unpowered GPU.
+  Not the power domain: the PMU reads it on and not idle. next2's tree gives the GPU `SRST_A_GPU`,
+  which mainline Lima asserts on runtime suspend; 6.1's tree names no reset, so its Lima never
+  releases it. Fixed on next2's side, below.

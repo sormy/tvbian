@@ -1,0 +1,47 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] drm/lima: Leave the GPU out of reset at shutdown
+
+A runtime-suspended GPU is held in its reset. Shut down that way for a
+kexec, the next kernel finds it there: one whose device tree gives the
+GPU no reset never releases it, and its probe reads only zeros ("dte
+write test fail"). Release the reset at shutdown, as the boot firmware
+leaves it.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ drivers/gpu/drm/lima/lima_drv.c | 13 +++++++++++++
+ 1 file changed, 13 insertions(+)
+
+diff --git a/drivers/gpu/drm/lima/lima_drv.c b/drivers/gpu/drm/lima/lima_drv.c
+--- a/drivers/gpu/drm/lima/lima_drv.c
++++ b/drivers/gpu/drm/lima/lima_drv.c
+@@ -7,6 +7,7 @@
+ #include <linux/uaccess.h>
+ #include <linux/slab.h>
+ #include <linux/pm_runtime.h>
++#include <linux/reset.h>
+ #include <drm/drm_ioctl.h>
+ #include <drm/drm_drv.h>
+ #include <drm/drm_prime.h>
+@@ -485,9 +486,21 @@
+ 	SET_RUNTIME_PM_OPS(lima_device_suspend, lima_device_resume, NULL)
+ };
+ 
++/*
++ * A suspended GPU is held in reset, which a kernel kexec'd into from this one may not
++ * know to release: leave it as the boot firmware does.
++ */
++static void lima_pdev_shutdown(struct platform_device *pdev)
++{
++	struct lima_device *ldev = platform_get_drvdata(pdev);
++
++	reset_control_deassert(ldev->reset);
++}
++
+ static struct platform_driver lima_platform_driver = {
+ 	.probe      = lima_pdev_probe,
+ 	.remove     = lima_pdev_remove,
++	.shutdown   = lima_pdev_shutdown,
+ 	.driver     = {
+ 		.name   = "lima",
+ 		.pm	= &lima_pm_ops,

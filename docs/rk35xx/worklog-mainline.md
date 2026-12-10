@@ -2885,6 +2885,7 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
 - Filling it with 0x80, for a grey any byte order keeps, showed garbage, and writeback read black at
   every size, 2× included: the picture's uncompressed superblocks are not what the decoder reads,
   and writeback does not see Cluster0's AFBC. Taken back out.
+
 ## 2026-12-08 — a decode killed mid-stall, before and after link mode
 
 - On the 3518, a 1080p HEVC clip damaged by FFmpeg's `noise` (1 byte in 50 to 75), decoded with
@@ -2959,3 +2960,15 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
 - Not this change, on the kernel's module too: H.264 8192x8192 `broken`; HEVC 8192x8192 `broken`,
   the OOM killer taking FFmpeg and a 96 MiB `dma alloc` failing.
 
+## 2026-12-08 — next2 leaves the GPU out of reset at shutdown
+
+- The 3518, cold boot into 6.1, kexec to next2 7.3.8, kexec back to 6.1: 6.1's Lima fails
+  `mmu gpmmu dte write test fail`, no render node. The PMU reads the GPU domain on and not idle;
+  next2's Lima holds `SRST_A_GPU` asserted on runtime suspend, and 6.1's tree gives the GPU no
+  reset.
+- `drm-lima-leave-the-gpu-out-of-reset-at-shutdown.patch`: Lima's `.shutdown` releases the reset.
+  The same chain with next2's `lima.ko` built with it (swapped on disk, then restored): 6.1's Lima
+  probes, `renderD128`. The M2 Plus, where it was seen, next2 7.3.8 built with it, kexec'd into
+  6.1.172: Lima initialized, `renderD128`.
+- `rmmod lima` then loading it again on next2 warns in `devm_pm_opp_set_clkname()` and probes
+  nothing: a todo.
