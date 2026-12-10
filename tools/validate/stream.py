@@ -64,6 +64,8 @@ SUNSHINE_EVENTS = {
     "rebuilds": re.compile(r"Creating encoder |Reinitializing capture"),
 }
 NO_MONITOR = "No monitor to capture"
+# encoders made before it are Sunshine probing which it has
+SESSION_START = "New streaming session started"
 
 
 def moonlight_stats(log: str) -> dict[str, float] | None:
@@ -76,9 +78,11 @@ def moonlight_stats(log: str) -> dict[str, float] | None:
 
 
 def sunshine_events(log: str) -> dict[str, int]:
-    """Sunshine's lines that say a stream suffered, counted; the first encoder is not a rebuild."""
+    """Sunshine's lines that say a stream suffered, counted; the stream's first encoder is not a
+    rebuild."""
     counts = {name: len(rule.findall(log)) for name, rule in SUNSHINE_EVENTS.items()}
-    counts["rebuilds"] = max(counts["rebuilds"] - 1, 0)
+    streamed = log.partition(SESSION_START)[2]
+    counts["rebuilds"] = max(len(SUNSHINE_EVENTS["rebuilds"].findall(streamed)) - 1, 0)
     return counts
 
 

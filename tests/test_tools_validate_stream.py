@@ -42,14 +42,17 @@ class MoonlightStatsTest(unittest.TestCase):
 
 class SunshineEventsTest(unittest.TestCase):
     def test_counts(self) -> None:
+        start = "Info: New streaming session started [active sessions: 1]\n"
+        probes = "Info: Creating encoder [h264_vaapi]\nInfo: Creating encoder [hevc_vaapi]\n"
         for log, expected in [
             ("", {"keyframe requests": 0, "import failures": 0, "rebuilds": 0}),
             (
-                "Info: Creating encoder [h264_vaapi]\nDebug: type [IDX_REQUEST_IDR_FRAME]\n",
+                probes + start + "Info: Creating encoder [hevc_vaapi]\n"
+                "Debug: type [IDX_REQUEST_IDR_FRAME]\n",
                 {"keyframe requests": 1, "import failures": 0, "rebuilds": 0},
             ),
             (
-                "Creating encoder [a]\nError: Failed to import DMA-BUF\n"
+                probes + start + "Creating encoder [a]\nError: Failed to import DMA-BUF\n"
                 "Info: Reinitializing capture: plane [1]\nCreating encoder [a]\n",
                 {"keyframe requests": 0, "import failures": 1, "rebuilds": 2},
             ),

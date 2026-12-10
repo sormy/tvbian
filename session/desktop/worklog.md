@@ -197,3 +197,16 @@
   the newest release. `0001` to `0003` apply in order to `v2026.1210.14002`.
 - Still needed there: it asks an OpenGL 3 context (`EGL_CONTEXT_CLIENT_VERSION` 3), and
   `wlr_t::init` still reads `interface.monitors[0]` unchecked.
+
+## 2026-12-09 — Sunshine's newest release on the M2 Plus
+
+- `v2026.1210.14002` with `0001` to `0003`, built by `docs/remote-desktop.md`'s steps, installed
+  over the `v2026.1207.215152` build: `trying OpenGL 2.1`, then H.264 and now HEVC found on
+  `h264_vaapi` and `hevc_vaapi`; Moonlight on the Mac streams HEVC. A new upstream path logs
+  `Couldn't create EGL context in privileged thread` at each encoder probe; streams are unaffected.
+- `stream.py`: `received 23.66, decoded 23.66, shown 23.66`, no import failure, `rebuilds 4`;
+  `output-off` refused, Sunshine's PID unchanged.
+- The four were no rebuilds: Sunshine probes H.264, HEVC and AV1 as each stream starts, before
+  `New streaming session started`, and creates its encoder once after it. `stream.py` now counts
+  rebuilds from the session's start: the same log, 4 before, 0 after. Run again: `received 23.47`,
+  `rebuilds 0`, `output-off` passing.

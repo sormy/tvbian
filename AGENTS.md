@@ -108,6 +108,7 @@ another, so nothing rots when one is rewritten.
 | `docs/amlogic-burning-mode.md`           | the Amlogic burning gadget: entry, backup, restore, the mask ROM     |
 | `docs/allwinner-fel.md`                  | Allwinner's FEL: back up, restore, install over USB                  |
 | `docs/watchdog.md`                       | the watchdog: checking it, rebooting with it armed, crash records    |
+| `docs/remote-desktop.md`                 | a box's screen streamed to a host: Sunshine, Moonlight, pairing      |
 | `docs/hdmi-edid-override.md`             | banning a display mode the panel advertises but nothing should pick  |
 | `docs/remote-keymap.md`                  | validating IR and BLE keymaps separately; the `hwdb` override        |
 | `docs/front-panel.md`                    | a front-panel display's clock: its settings on the box               |
