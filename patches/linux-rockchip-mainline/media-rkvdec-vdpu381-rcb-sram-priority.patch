@@ -16,18 +16,23 @@ PPS at stream start, and the buffers it sizes take the SRAM in MPP's
 order; the rest keep their size, in DDR. H.264 and HEVC size theirs as
 MPP does for the VDPU382, the larger case where the SPS has not said.
 
+A control set while the stream runs is refused with -EBUSY where the
+buffers its new value needs are larger than the ones given at the
+stream's start: an SPS turning MBAFF mid-stream would have the decoder
+write past them.
+
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
-  .../media/platform/rockchip/rkvdec/rkvdec-rcb.c    | 171 +++++++++++++--------
-  .../media/platform/rockchip/rkvdec/rkvdec-rcb.h    |  25 ++-
-  .../platform/rockchip/rkvdec/rkvdec-vdpu381-h264.c |  23 +++
-  .../platform/rockchip/rkvdec/rkvdec-vdpu381-hevc.c |  36 +++++
-  drivers/media/platform/rockchip/rkvdec/rkvdec.c    |  20 ++-
-  drivers/media/platform/rockchip/rkvdec/rkvdec.h    |  19 +++
-  6 files changed, 226 insertions(+), 68 deletions(-)
+  .../media/platform/rockchip/rkvdec/rkvdec-rcb.c | 202 +++++++++++++------
+  .../media/platform/rockchip/rkvdec/rkvdec-rcb.h |  28 ++-
+  .../rockchip/rkvdec/rkvdec-vdpu381-h264.c       |  24 +++
+  .../rockchip/rkvdec/rkvdec-vdpu381-hevc.c       |  37 ++++
+  drivers/media/platform/rockchip/rkvdec/rkvdec.c |  26 ++-
+  drivers/media/platform/rockchip/rkvdec/rkvdec.h |  20 ++
+  6 files changed, 269 insertions(+), 68 deletions(-)
 
 diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec-rcb.c b/drivers/media/platform/rockchip/rkvdec/rkvdec-rcb.c
-index fdcf1f1..e557e3f 100644
+index fdcf1f1..6c4b9ff 100644
 --- a/drivers/media/platform/rockchip/rkvdec/rkvdec-rcb.c
 +++ b/drivers/media/platform/rockchip/rkvdec/rkvdec-rcb.c
 @@ -9,7 +9,7 @@
@@ -39,7 +44,15 @@ index fdcf1f1..e557e3f 100644
  #include <linux/genalloc.h>
  #include <linux/sizes.h>
  #include <linux/types.h>
-@@ -59,9 +59,6 @@ void rkvdec_free_rcb(struct rkvdec_ctx *ctx)
+@@ -17,6 +17,7 @@
+ struct rkvdec_rcb_config {
+ 	struct rkvdec_aux_buf *rcb_bufs;
+ 	size_t rcb_count;
++	u32 width;
+ };
+ 
+ static size_t rkvdec_rcb_size(const struct rcb_size_info *size_info,
+@@ -59,9 +60,6 @@ void rkvdec_free_rcb(struct rkvdec_ctx *ctx)
  		switch (cfg->rcb_bufs[i].type) {
  		case RKVDEC_ALLOC_SRAM:
  			virt_addr = (unsigned long)cfg->rcb_bufs[i].cpu;
@@ -49,7 +62,7 @@ index fdcf1f1..e557e3f 100644
  			gen_pool_free(dev->sram_pool, virt_addr, rcb_size);
  			break;
  		case RKVDEC_ALLOC_DMA:
-@@ -79,14 +76,83 @@ void rkvdec_free_rcb(struct rkvdec_ctx *ctx)
+@@ -79,14 +77,112 @@ void rkvdec_free_rcb(struct rkvdec_ctx *ctx)
  	devm_kfree(dev->dev, cfg);
  }
  
@@ -62,7 +75,36 @@ index fdcf1f1..e557e3f 100644
 +{
 +	const struct rkvdec_coded_fmt_ops *ops = ctx->coded_fmt_desc->ops;
 +
-+	return ops->rcb_bits ? DIV_ROUND_UP(ops->rcb_bits(ctx, id, width), 8) : 0;
++	return ops->rcb_bits ? DIV_ROUND_UP(ops->rcb_bits(ctx, NULL, id, width), 8) : 0;
++}
++
++/*
++ * A control's value for the sizes: the new one where it is the control being
++ * tried, whose handler's lock is held, so the others are read off its list.
++ */
++const void *rkvdec_rcb_ctrl(struct rkvdec_ctx *ctx, const struct v4l2_ctrl *ctrl, u32 id)
++{
++	struct v4l2_ctrl *found;
++
++	if (!ctrl)
++		return v4l2_ctrl_find(&ctx->ctrl_hdl, id)->p_cur.p;
++	list_for_each_entry(found, &ctx->ctrl_hdl.ctrls, node)
++		if (found->id == id)
++			return found == ctrl ? ctrl->p_new.p : found->p_cur.p;
++	return NULL;
++}
++
++/* Whether the buffers sized at the stream's start hold it with the control's new value */
++bool rkvdec_rcb_fits(struct rkvdec_ctx *ctx, const struct v4l2_ctrl *ctrl)
++{
++	const struct rkvdec_coded_fmt_ops *ops = ctx->coded_fmt_desc->ops;
++	struct rkvdec_rcb_config *cfg = ctx->rcb_config;
++	int i;
++
++	for (i = 0; ops->rcb_bits && cfg && i < cfg->rcb_count; i++)
++		if (DIV_ROUND_UP(ops->rcb_bits(ctx, ctrl, i, cfg->width), 8) > cfg->rcb_bufs[i].size)
++			return false;
++	return true;
 +}
 +
 +static void rkvdec_sram_chunk(struct gen_pool *pool,
@@ -136,7 +178,7 @@ index fdcf1f1..e557e3f 100644
  
  	if (!size_info || !rcb_count) {
  		ctx->rcb_config = NULL;
-@@ -100,74 +166,47 @@ int rkvdec_allocate_rcb(struct rkvdec_ctx *ctx,
+@@ -100,80 +196,54 @@ int rkvdec_allocate_rcb(struct rkvdec_ctx *ctx,
  	cfg = ctx->rcb_config;
  
  	cfg->rcb_bufs = devm_kzalloc(rkvdec->dev, sizeof(*cfg->rcb_bufs) * rcb_count, GFP_KERNEL);
@@ -240,9 +282,10 @@ index fdcf1f1..e557e3f 100644
 +			goto err_alloc;
 +		buf->size = size;
  	}
++	cfg->width = width;
  
  	return 0;
-@@ -175,5 +214,5 @@ ram_fallback:
+ 
  err_alloc:
  	rkvdec_free_rcb(ctx);
  
@@ -250,10 +293,10 @@ index fdcf1f1..e557e3f 100644
 +	return -ENOMEM;
  }
 diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec-rcb.h b/drivers/media/platform/rockchip/rkvdec/rkvdec-rcb.h
-index 30e8002..c7e1f39 100644
+index 30e8002..cc124a6 100644
 --- a/drivers/media/platform/rockchip/rkvdec/rkvdec-rcb.h
 +++ b/drivers/media/platform/rockchip/rkvdec/rkvdec-rcb.h
-@@ -6,15 +6,34 @@
+@@ -6,15 +6,35 @@
   *  Detlev Casanova <detlev.casanova@collabora.com>
   */
  
@@ -264,6 +307,7 @@ index 30e8002..c7e1f39 100644
  
  struct rkvdec_ctx;
 +struct rkvdec_dev;
++struct v4l2_ctrl;
 +
 +#define RKVDEC_RCB_ALIGN	64
  
@@ -288,7 +332,7 @@ index 30e8002..c7e1f39 100644
  struct rcb_size_info {
  	u8 multiplier;
  	enum rcb_axis axis;
-@@ -22,8 +41,12 @@ struct rcb_size_info {
+@@ -22,8 +42,14 @@ struct rcb_size_info {
  
  int rkvdec_allocate_rcb(struct rkvdec_ctx *ctx,
  			const struct rcb_size_info *size_info,
@@ -298,23 +342,26 @@ index 30e8002..c7e1f39 100644
  size_t rkvdec_rcb_buf_size(struct rkvdec_ctx *ctx, int id);
  int rkvdec_rcb_buf_count(struct rkvdec_ctx *ctx);
  void rkvdec_free_rcb(struct rkvdec_ctx *ctx);
++const void *rkvdec_rcb_ctrl(struct rkvdec_ctx *ctx, const struct v4l2_ctrl *ctrl, u32 id);
++bool rkvdec_rcb_fits(struct rkvdec_ctx *ctx, const struct v4l2_ctrl *ctrl);
 +void rkvdec_sram_map(struct rkvdec_dev *rkvdec);
 +void rkvdec_sram_unmap(struct rkvdec_dev *rkvdec);
 +
 +#endif /* RKVDEC_RCB_H_ */
 diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-h264.c b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-h264.c
-index d663b3e..85c24c6 100644
+index d663b3e..9d6dd69 100644
 --- a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-h264.c
 +++ b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-h264.c
-@@ -460,7 +460,30 @@ static int rkvdec_h264_try_ctrl(struct rkvdec_ctx *ctx, struct v4l2_ctrl *ctrl)
+@@ -460,7 +460,31 @@ static int rkvdec_h264_try_ctrl(struct rkvdec_ctx *ctx, struct v4l2_ctrl *ctrl)
  	return 0;
  }
  
 +/* Rockchip MPP's sizes for the VDPU382, in bits */
-+static u32 rkvdec_h264_rcb_bits(struct rkvdec_ctx *ctx, enum rkvdec_rcb id, u32 width)
++static u32 rkvdec_h264_rcb_bits(struct rkvdec_ctx *ctx, const struct v4l2_ctrl *ctrl,
++				enum rkvdec_rcb id, u32 width)
 +{
 +	const struct v4l2_ctrl_h264_sps *sps =
-+		v4l2_ctrl_find(&ctx->ctrl_hdl, V4L2_CID_STATELESS_H264_SPS)->p_cur.p;
++		rkvdec_rcb_ctrl(ctx, ctrl, V4L2_CID_STATELESS_H264_SPS);
 +	bool mbaff = !(sps->flags & V4L2_H264_SPS_FLAG_FRAME_MBS_ONLY);
 +	u32 depth = rkvdec_image_fmt_depth(ctx->image_fmt);
 +	u32 planes = rkvdec_image_fmt_grey(ctx->image_fmt) ? 1 : 2;
@@ -338,20 +385,21 @@ index d663b3e..85c24c6 100644
  	.get_image_fmt = rkvdec_h264_get_image_fmt,
  	.start = rkvdec_h264_start,
 diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-hevc.c b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-hevc.c
-index 28e8727..1518b06 100644
+index 28e8727..4b68b98 100644
 --- a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-hevc.c
 +++ b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-hevc.c
-@@ -629,7 +629,43 @@ static int rkvdec_hevc_try_ctrl(struct rkvdec_ctx *ctx, struct v4l2_ctrl *ctrl)
+@@ -629,7 +629,44 @@ static int rkvdec_hevc_try_ctrl(struct rkvdec_ctx *ctx, struct v4l2_ctrl *ctrl)
  	return 0;
  }
  
 +/* Rockchip MPP's sizes for the VDPU382, in bits */
-+static u32 rkvdec_hevc_rcb_bits(struct rkvdec_ctx *ctx, enum rkvdec_rcb id, u32 width)
++static u32 rkvdec_hevc_rcb_bits(struct rkvdec_ctx *ctx, const struct v4l2_ctrl *ctrl,
++				enum rkvdec_rcb id, u32 width)
 +{
 +	const struct v4l2_ctrl_hevc_sps *sps =
-+		v4l2_ctrl_find(&ctx->ctrl_hdl, V4L2_CID_STATELESS_HEVC_SPS)->p_cur.p;
++		rkvdec_rcb_ctrl(ctx, ctrl, V4L2_CID_STATELESS_HEVC_SPS);
 +	const struct v4l2_ctrl_hevc_pps *pps =
-+		v4l2_ctrl_find(&ctx->ctrl_hdl, V4L2_CID_STATELESS_HEVC_PPS)->p_cur.p;
++		rkvdec_rcb_ctrl(ctx, ctrl, V4L2_CID_STATELESS_HEVC_PPS);
 +	u32 log2_ctu = sps->log2_min_luma_coding_block_size_minus3 + 3 +
 +		       sps->log2_diff_max_min_luma_coding_block_size;
 +	bool known = log2_ctu >= 4 && log2_ctu <= 6;
@@ -386,10 +434,23 @@ index 28e8727..1518b06 100644
  	.start = rkvdec_hevc_start,
  	.stop = rkvdec_hevc_stop,
 diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec.c b/drivers/media/platform/rockchip/rkvdec/rkvdec.c
-index e4a9f99..534346a 100644
+index e4a9f99..a7cf695 100644
 --- a/drivers/media/platform/rockchip/rkvdec/rkvdec.c
 +++ b/drivers/media/platform/rockchip/rkvdec/rkvdec.c
-@@ -1155,7 +1155,8 @@ static int rkvdec_start_streaming(struct vb2_queue *q, unsigned int count)
+@@ -160,6 +160,12 @@ static int rkvdec_try_ctrl(struct v4l2_ctrl *ctrl)
+ {
+ 	struct rkvdec_ctx *ctx = container_of(ctrl->handler, struct rkvdec_ctx, ctrl_hdl);
+ 	const struct rkvdec_coded_fmt_desc *desc = ctx->coded_fmt_desc;
++	struct vb2_queue *vq = v4l2_m2m_get_vq(ctx->fh.m2m_ctx,
++					       V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE);
++
++	/* the row buffers are sized at the stream's start: a value they cannot hold waits */
++	if (vb2_is_streaming(vq) && !rkvdec_rcb_fits(ctx, ctrl))
++		return -EBUSY;
+ 
+ 	if (desc->ops->try_ctrl)
+ 		return desc->ops->try_ctrl(ctx, ctrl);
+@@ -1155,7 +1161,8 @@ static int rkvdec_start_streaming(struct vb2_queue *q, unsigned int count)
  	if (WARN_ON(!desc))
  		return -EINVAL;
  
@@ -399,7 +460,7 @@ index e4a9f99..534346a 100644
  	if (ret)
  		return ret;
  
-@@ -1866,6 +1867,20 @@ static const struct rcb_size_info vdpu381_rcb_sizes[] = {
+@@ -1866,6 +1873,20 @@ static const struct rcb_size_info vdpu381_rcb_sizes[] = {
  	{67,	PIC_HEIGHT},	// filtc col
  };
  
@@ -420,7 +481,7 @@ index e4a9f99..534346a 100644
  static const struct rkvdec_variant_ops vdpu381_variant_ops = {
  	.irq_handler = vdpu381_irq_handler,
  	.colmv_size = rkvdec_colmv_size,
-@@ -1877,6 +1892,7 @@ static const struct rkvdec_variant vdpu381_variant = {
+@@ -1877,6 +1898,7 @@ static const struct rkvdec_variant vdpu381_variant = {
  	.num_coded_fmts = ARRAY_SIZE(vdpu381_coded_fmts),
  	.rcb_sizes = vdpu381_rcb_sizes,
  	.num_rcb_sizes = ARRAY_SIZE(vdpu381_rcb_sizes),
@@ -428,7 +489,7 @@ index e4a9f99..534346a 100644
  	.ops = &vdpu381_variant_ops,
  };
  
-@@ -2027,6 +2043,7 @@ static int rkvdec_probe(struct platform_device *pdev)
+@@ -2027,6 +2049,7 @@ static int rkvdec_probe(struct platform_device *pdev)
  			dev_warn(rkvdec->dev, "cannot alloc new empty domain\n");
  		}
  	}
@@ -436,7 +497,7 @@ index e4a9f99..534346a 100644
  
  	return 0;
  
-@@ -2047,6 +2064,7 @@ static void rkvdec_remove(struct platform_device *pdev)
+@@ -2047,6 +2070,7 @@ static void rkvdec_remove(struct platform_device *pdev)
  	pm_runtime_disable(&pdev->dev);
  	pm_runtime_dont_use_autosuspend(&pdev->dev);
  
@@ -445,7 +506,7 @@ index e4a9f99..534346a 100644
  		iommu_domain_free(rkvdec->empty_domain);
  }
 diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec.h b/drivers/media/platform/rockchip/rkvdec/rkvdec.h
-index b0174da..27ef848 100644
+index b0174da..c6c018b 100644
 --- a/drivers/media/platform/rockchip/rkvdec/rkvdec.h
 +++ b/drivers/media/platform/rockchip/rkvdec/rkvdec.h
 @@ -22,6 +22,8 @@
@@ -465,15 +526,16 @@ index b0174da..27ef848 100644
  	const struct rkvdec_variant_ops *ops;
  	bool has_single_reg_region;
  	unsigned int quirks;
-@@ -102,6 +105,7 @@ struct rkvdec_coded_fmt_ops {
+@@ -102,6 +105,8 @@ struct rkvdec_coded_fmt_ops {
  	int (*try_ctrl)(struct rkvdec_ctx *ctx, struct v4l2_ctrl *ctrl);
  	enum rkvdec_image_fmt (*get_image_fmt)(struct rkvdec_ctx *ctx,
  					       struct v4l2_ctrl *ctrl);
-+	u32 (*rcb_bits)(struct rkvdec_ctx *ctx, enum rkvdec_rcb id, u32 width);
++	u32 (*rcb_bits)(struct rkvdec_ctx *ctx, const struct v4l2_ctrl *ctrl,
++			enum rkvdec_rcb id, u32 width);
  };
  
  enum rkvdec_image_fmt {
-@@ -113,6 +117,18 @@ enum rkvdec_image_fmt {
+@@ -113,6 +118,18 @@ enum rkvdec_image_fmt {
  	RKVDEC_IMG_FMT_400_8BIT,
  };
  
@@ -492,7 +554,7 @@ index b0174da..27ef848 100644
  struct rkvdec_decoded_fmt_desc {
  	u32 fourcc;
  	enum rkvdec_image_fmt image_fmt;
-@@ -142,6 +158,9 @@ struct rkvdec_dev {
+@@ -142,6 +159,9 @@ struct rkvdec_dev {
  	struct mutex vdev_lock; /* serializes ioctls */
  	struct delayed_work watchdog_work;
  	struct gen_pool *sram_pool;

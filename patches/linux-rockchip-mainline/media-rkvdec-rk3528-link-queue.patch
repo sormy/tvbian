@@ -20,17 +20,17 @@ written when it differs from what that table holds.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
-  .../rockchip/rkvdec/rkvdec-vdpu381-hevc.c        | 128 +++++++++++++++++--
-  .../rockchip/rkvdec/rkvdec-vdpu381-regs.h        |  16 +++
-  drivers/media/platform/rockchip/rkvdec/rkvdec.c  |  63 ++++++++-
-  drivers/media/platform/rockchip/rkvdec/rkvdec.h  |  29 +++++
-  4 files changed, 226 insertions(+), 10 deletions(-)
+  .../rockchip/rkvdec/rkvdec-vdpu381-hevc.c       | 129 +++++++++++++++++--
+  .../rockchip/rkvdec/rkvdec-vdpu381-regs.h       |  16 +++
+  drivers/media/platform/rockchip/rkvdec/rkvdec.c |  63 ++++++++-
+  drivers/media/platform/rockchip/rkvdec/rkvdec.h |  29 +++++
+  4 files changed, 226 insertions(+), 11 deletions(-)
 
 diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-hevc.c b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-hevc.c
-index eaf1cd379..233620561 100644
+index 484164b..60b7b38 100644
 --- a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-hevc.c
 +++ b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-hevc.c
-@@ -114,20 +114,51 @@ struct rkvdec_hevc_priv_tbl {
+@@ -114,20 +114,50 @@ struct rkvdec_hevc_priv_tbl {
  	u8 cabac_table[27456];
  };
  
@@ -77,7 +77,7 @@ index eaf1cd379..233620561 100644
  static void assemble_hw_pps(struct rkvdec_ctx *ctx,
  			    struct rkvdec_hevc_run *run)
  {
- 	struct rkvdec_hevc_ctx *hevc_ctx = ctx->priv;
+-	struct rkvdec_hevc_ctx *hevc_ctx = ctx->priv;
  	const struct v4l2_ctrl_hevc_sps *sps = run->sps;
  	const struct v4l2_ctrl_hevc_pps *pps = run->pps;
 -	struct rkvdec_hevc_priv_tbl *priv_tbl = hevc_ctx->priv_tbl.cpu;
@@ -85,7 +85,7 @@ index eaf1cd379..233620561 100644
  	struct rkvdec_sps_pps_packet *hw_ps;
  	bool tiles_enabled;
  	s32 max_cu_width;
-@@ -385,7 +416,7 @@ static void config_registers(struct rkvdec_ctx *ctx,
+@@ -385,7 +415,7 @@ static void config_registers(struct rkvdec_ctx *ctx,
  	const struct v4l2_hevc_dpb_entry *dpb = dec_params->dpb;
  	struct rkvdec_hevc_ctx *hevc_ctx = ctx->priv;
  	struct rkvdec_vdpu381_regs_hevc *regs = &hevc_ctx->regs;
@@ -94,7 +94,7 @@ index eaf1cd379..233620561 100644
  	const struct v4l2_pix_format_mplane *dst_fmt;
  	struct vb2_v4l2_buffer *src_buf = run->base.bufs.src;
  	struct vb2_v4l2_buffer *dst_buf = run->base.bufs.dst;
-@@ -511,7 +542,9 @@ static void config_registers(struct rkvdec_ctx *ctx,
+@@ -511,7 +541,9 @@ static void config_registers(struct rkvdec_ctx *ctx,
  	offset = offsetof(struct rkvdec_hevc_priv_tbl, scaling_list);
  	regs->hevc_addr.reg181_scanlist_addr = priv_start_addr + offset;
  
@@ -105,7 +105,7 @@ index eaf1cd379..233620561 100644
  }
  
  static int rkvdec_hevc_validate_sps(struct rkvdec_ctx *ctx,
-@@ -569,6 +602,27 @@ static int rkvdec_hevc_start(struct rkvdec_ctx *ctx)
+@@ -569,6 +601,27 @@ static int rkvdec_hevc_start(struct rkvdec_ctx *ctx)
  	memcpy(priv_tbl->cabac_table, rkvdec_hevc_cabac_table,
  	       sizeof(rkvdec_hevc_cabac_table));
  
@@ -133,16 +133,16 @@ index eaf1cd379..233620561 100644
  	ctx->priv = hevc_ctx;
  	return 0;
  
-@@ -581,23 +635,76 @@ static void rkvdec_hevc_stop(struct rkvdec_ctx *ctx)
+@@ -581,23 +634,76 @@ static void rkvdec_hevc_stop(struct rkvdec_ctx *ctx)
  {
  	struct rkvdec_hevc_ctx *hevc_ctx = ctx->priv;
  	struct rkvdec_dev *rkvdec = ctx->dev;
 +	unsigned int i;
-+
+ 
 +	for (i = 0; i < RKVDEC_LINK_JOBS; i++) {
 +		struct rkvdec_aux_buf *b[] = { &hevc_ctx->priv_tbls[i], &hevc_ctx->link_tb[i] };
 +		unsigned int k;
- 
++
 +		for (k = 0; k < ARRAY_SIZE(b); k++)
 +			if (b[k]->cpu)
 +				dma_free_coherent(rkvdec->dev, b[k]->size, b[k]->cpu, b[k]->dma);
@@ -212,7 +212,7 @@ index eaf1cd379..233620561 100644
  	assemble_hw_pps(ctx, &run);
  
  	/*
-@@ -608,7 +715,7 @@ static int rkvdec_hevc_run(struct rkvdec_ctx *ctx)
+@@ -608,7 +714,7 @@ static int rkvdec_hevc_run(struct rkvdec_ctx *ctx)
  	    (!ctx->has_sps_st_rps && run.sps->num_short_term_ref_pic_sets)) {
  		dev_warn_ratelimited(rkvdec->dev, "Long and short term RPS not set\n");
  	} else {
@@ -221,7 +221,7 @@ index eaf1cd379..233620561 100644
  	}
  
  	config_registers(ctx, &run);
-@@ -616,7 +723,10 @@ static int rkvdec_hevc_run(struct rkvdec_ctx *ctx)
+@@ -616,7 +722,10 @@ static int rkvdec_hevc_run(struct rkvdec_ctx *ctx)
  	rkvdec_schedule_watchdog(rkvdec, hevc_ctx->regs.common.reg032_timeout_threshold);
  
  	/* Start decoding! */
@@ -234,7 +234,7 @@ index eaf1cd379..233620561 100644
  	rkvdec_run_postamble(ctx, &run.base);
  
 diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-regs.h b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-regs.h
-index a832c7619..ee2f78322 100644
+index a832c76..ee2f783 100644
 --- a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-regs.h
 +++ b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-regs.h
 @@ -41,10 +41,26 @@
@@ -265,10 +265,10 @@ index a832c7619..ee2f78322 100644
  struct rkvdec_vdpu381_regs_common {
  	struct {
 diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec.c b/drivers/media/platform/rockchip/rkvdec/rkvdec.c
-index 87ae1052a..a73a1cd2a 100644
+index 4de3295..6a15ba0 100644
 --- a/drivers/media/platform/rockchip/rkvdec/rkvdec.c
 +++ b/drivers/media/platform/rockchip/rkvdec/rkvdec.c
-@@ -1274,6 +1274,9 @@ static void rkvdec_stop_streaming(struct vb2_queue *q)
+@@ -1280,6 +1280,9 @@ static void rkvdec_stop_streaming(struct vb2_queue *q)
  {
  	struct rkvdec_ctx *ctx = vb2_get_drv_priv(q);
  
@@ -278,7 +278,7 @@ index 87ae1052a..a73a1cd2a 100644
  	if (V4L2_TYPE_IS_OUTPUT(q->type)) {
  		const struct rkvdec_coded_fmt_desc *desc = ctx->coded_fmt_desc;
  
-@@ -1332,11 +1335,36 @@ static void rkvdec_job_finish_no_pm(struct rkvdec_ctx *ctx,
+@@ -1338,11 +1341,36 @@ static void rkvdec_job_finish_no_pm(struct rkvdec_ctx *ctx,
  					 result);
  }
  
@@ -315,7 +315,7 @@ index 87ae1052a..a73a1cd2a 100644
  	pm_runtime_put_autosuspend(rkvdec->dev);
  	rkvdec_job_finish_no_pm(ctx, result);
  }
-@@ -1415,6 +1443,18 @@ static void rkvdec_device_run(void *priv)
+@@ -1421,6 +1449,18 @@ static void rkvdec_device_run(void *priv)
  	reinit_completion(&rkvdec->run_done);
  	pm = pm_runtime_resume_and_get(rkvdec->dev);
  	ret = pm < 0 ? pm : desc->ops->run(ctx);
@@ -334,7 +334,7 @@ index 87ae1052a..a73a1cd2a 100644
  	complete_all(&rkvdec->run_done);
  
  	if (pm < 0)
-@@ -1423,8 +1463,21 @@ static void rkvdec_device_run(void *priv)
+@@ -1429,8 +1469,21 @@ static void rkvdec_device_run(void *priv)
  		rkvdec_job_finish(ctx, VB2_BUF_STATE_ERROR);
  }
  
@@ -356,7 +356,7 @@ index 87ae1052a..a73a1cd2a 100644
  };
  
  static int rkvdec_queue_init(void *priv,
-@@ -1711,6 +1764,10 @@ static irqreturn_t vdpu381_irq_handler(struct rkvdec_ctx *ctx)
+@@ -1717,6 +1770,10 @@ static irqreturn_t vdpu381_irq_handler(struct rkvdec_ctx *ctx)
  
  	status = readl(rkvdec->regs + VDPU381_REG_STA_INT);
  	writel(0, rkvdec->regs + VDPU381_REG_STA_INT);
@@ -367,7 +367,7 @@ index 87ae1052a..a73a1cd2a 100644
  
  	if (status & VDPU381_STA_INT_DEC_RDY_STA) {
  		state = VB2_BUF_STATE_DONE;
-@@ -1768,6 +1825,8 @@ static irqreturn_t rkvdec_irq_handler(int irq, void *priv)
+@@ -1774,6 +1831,8 @@ static irqreturn_t rkvdec_irq_handler(int irq, void *priv)
  	irqreturn_t ret;
  
  	wait_for_completion(&rkvdec->run_done);
@@ -376,7 +376,7 @@ index 87ae1052a..a73a1cd2a 100644
  	ret = variant->ops->irq_handler(ctx);
  	/* The decoder idles until the next job: start it here, not from a worker */
  	v4l2_m2m_run_next(rkvdec->m2m_dev);
-@@ -1854,7 +1913,8 @@ static void rkvdec_watchdog_func(struct work_struct *work)
+@@ -1860,7 +1919,8 @@ static void rkvdec_watchdog_func(struct work_struct *work)
  	rkvdec = container_of(to_delayed_work(work), struct rkvdec_dev,
  			      watchdog_work);
  	wait_for_completion(&rkvdec->run_done);
@@ -386,7 +386,7 @@ index 87ae1052a..a73a1cd2a 100644
  	if (ctx) {
  		dev_err(rkvdec->dev, "Frame processing timed out!\n");
  		writel(RKVDEC_IRQ_DIS, rkvdec->regs + RKVDEC_REG_INTERRUPT);
-@@ -2072,6 +2132,7 @@ static int rkvdec_probe(struct platform_device *pdev)
+@@ -2078,6 +2138,7 @@ static int rkvdec_probe(struct platform_device *pdev)
  	INIT_DELAYED_WORK(&rkvdec->watchdog_work, rkvdec_watchdog_func);
  	init_completion(&rkvdec->run_done);
  	complete_all(&rkvdec->run_done);
@@ -395,10 +395,10 @@ index 87ae1052a..a73a1cd2a 100644
  	ret = rkvdec_disable_multicore(rkvdec);
  	if (ret)
 diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec.h b/drivers/media/platform/rockchip/rkvdec/rkvdec.h
-index 7d0ca353d..dc07cb232 100644
+index 04a7549..c0f3799 100644
 --- a/drivers/media/platform/rockchip/rkvdec/rkvdec.h
 +++ b/drivers/media/platform/rockchip/rkvdec/rkvdec.h
-@@ -153,6 +153,15 @@ struct rkvdec_coded_fmt_desc {
+@@ -154,6 +154,15 @@ struct rkvdec_coded_fmt_desc {
  	u32 subsystem_flags;
  };
  
@@ -414,7 +414,7 @@ index 7d0ca353d..dc07cb232 100644
  struct rkvdec_dev {
  	struct v4l2_device v4l2_dev;
  	struct media_device mdev;
-@@ -174,6 +183,10 @@ struct rkvdec_dev {
+@@ -175,6 +184,10 @@ struct rkvdec_dev {
  	struct iommu_domain *iommu_domain;
  	struct iommu_domain *empty_domain;
  	const struct rkvdec_variant *variant;
@@ -425,7 +425,7 @@ index 7d0ca353d..dc07cb232 100644
  };
  
  /*
-@@ -232,6 +245,8 @@ struct rkvdec_ctx {
+@@ -233,6 +246,8 @@ struct rkvdec_ctx {
  	void *priv;
  	u8 has_sps_st_rps: 1;
  	u8 has_sps_lt_rps: 1;
@@ -434,7 +434,7 @@ index 7d0ca353d..dc07cb232 100644
  };
  
  /* The shift the capture buffers are scaled down by, 0 when they hold the full picture */
-@@ -240,6 +255,20 @@ static inline unsigned int rkvdec_scaled_shift(const struct rkvdec_ctx *ctx)
+@@ -241,6 +256,20 @@ static inline unsigned int rkvdec_scaled_shift(const struct rkvdec_ctx *ctx)
  	return ctx->layout.picture_offset ? ctx->scale_shift : 0;
  }
  

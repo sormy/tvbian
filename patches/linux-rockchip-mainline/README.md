@@ -100,7 +100,7 @@ Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on th
 | `drm-bridge-dw-hdmi-frame-packing.patch`                   | dw-hdmi: frame-packed 3D modes                                                                                  |
 | `drm-rockchip-dw-hdmi-rk3528-frame-packing.patch`          | RK3528: 3D frame packing                                                                                        |
 | `media-rkvdec-h264-grey.patch`                             | rkvdec: H.264 4:0:0 as GREY                                                                                     |
-| `media-rkvdec-vdpu381-rcb-sram-priority.patch`             | rkvdec: the SRAM mapped once, packed with the busiest row buffers, sized for the stream                         |
+| `media-rkvdec-vdpu381-rcb-sram-priority.patch`             | rkvdec: the SRAM mapped once, packed with the busiest row buffers, sized for the stream; outgrown, `-EBUSY`     |
 | `media-v4l2-mem2mem-run-next.patch`                        | mem2mem: a driver runs the next job at once, from a context that can sleep                                      |
 | `media-rkvdec-run-next-from-irq-thread.patch`              | rkvdec: the next job started from the interrupt thread, not a worker                                            |
 | `media-rkvdec-vdpu381-start-before-request-complete.patch` | rkvdec: the VDPU381 started before its request's controls complete                                              |

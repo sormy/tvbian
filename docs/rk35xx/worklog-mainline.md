@@ -2885,3 +2885,77 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
 - Filling it with 0x80, for a grey any byte order keeps, showed garbage, and writeback read black at
   every size, 2× included: the picture's uncompressed superblocks are not what the decoder reads,
   and writeback does not see Cluster0's AFBC. Taken back out.
+## 2026-12-08 — a decode killed mid-stall, before and after link mode
+
+- On the 3518, a 1080p HEVC clip damaged by FFmpeg's `noise` (1 byte in 50 to 75), decoded with
+  `-nosw_fallback -hwaccel v4l2request`, killed 0.5 to 3.5 s in, 150 times. 7.3.7 of 2026-11-30: 50
+  timeouts, 38 `vb2_buffer_done` warnings from `rkvdec_watchdog_func`. 7.3.8 next2, installed with
+  its module packages, entered by kexec: 0 timeouts, 0 warnings.
+- Without `-nosw_fallback` FFmpeg decoded on the CPU and no kill reached the decoder.
+
+## 2026-12-08 — a linked HEVC job's failure recovered; the decoder IOMMU's reset
+
+- `video.py --suite failure` on the 3518, debug 7.3.8 next2 by kexec: H.264, both encoders, MJPEG
+  and VDPP pass timeout and fault; HEVC broken in both. Afterwards every linked HEVC job times out,
+  status `0x3123`, the same picture each frame, across a module reload; H.264 on the same box,
+  bit-exact. The IOMMU after the fault: `a bank stuck on a fault, resetting it`, the next encode
+  clean.
+- Ruled out on a wedged box: the link block's interrupt (`0x00`), error flag (`0x24`) and enable
+  (`0x18`) written 0 on an error, alone and together; `WAIT_RESET` left out of the table; the three
+  read caches cleared before an idle start, as Rockchip's `rkvdec2_clear_cache`. The link block's 32
+  registers read alike in a good run and a wedged one.
+- Found by writing registers directly before an idle start, by block then by register: register 32,
+  the timeout threshold, alone brings it back. Read at each interrupt: the forced job leaves 1 in
+  the core, later tables carry `0x3ffff` and the core keeps 1. A table loads under the threshold the
+  core holds, so one cycle aborts every load. Any direct write but 1 (`0x12345`) and the next table
+  loads (`0x3ffff` read back); the decode is bit-exact with software.
+- A real timeout leaves `0x3ffff`, under which the next table loads: the fault is the test hook's.
+  `media-rkvdec-test-failure.patch`: a linked job writes its own threshold to the core first. The
+  kernel's module: HEVC broken in both modes; rebuilt with the change: H.264 and HEVC pass both, 3
+  runs of 3.
+- `rockchip,disable-mmu-reset` on the decoder IOMMU, added 2026-11-17 for a boot-time
+  `FORCE_RESET command timed out`, also skips the reset Rockchip's RK3528 decoder relies on
+  (`rkvdec2_vdpu382_reset`: "rkvdec will reset together when rkvdec_mmu force reset"). The vendor
+  tree gives that IOMMU the decoder's `CLK_HEVC_CA_RKVDEC` too. The 3518's tree by kexec, the
+  property dropped: the timeout at boot; dropped and the clock added: no timeout.
+- The vendor's node made ours: `vdec_mmu` without `rockchip,disable-mmu-reset`, the CABAC clock
+  third (`master`), `dt-bindings-rockchip-iommu-master-clock.patch` allowing it; `rockchip-iommu`
+  takes every clock (`devm_clk_bulk_get_all`). `dt-doc-validate` passes; `dt-validate` on an RK3528
+  tree clean, the old binding refusing the node.
+- By kexec, the old tree against the new: the 3518, 7.3.8 debug: decode twice, `corrupt` and
+  `failure`, the same verdict in every case, HEVC 1080p 510–615 against 490–549 fps, H.264 4K
+  58.5–61.4 against 60.1–60.4. The 3518D, 7.3.7: decode and `corrupt` alike, no `FORCE_RESET`
+  timeout in either.
+- The regenerated trees by kexec: the M2 Plus, 7.3.8 release (build-system session's run): the node
+  as written, no IOMMU line, 1080p60 H.264 and HEVC 535 of 535 frames each against software. The
+  R69-1 and HK1, 7.3.7: booted, the node as written, no `FORCE_RESET` line; their decodes never ran,
+  Debian's FFmpeg 7.1.5 being installed, and `video.py` now stops on an FFmpeg without its engine's
+  hwaccel rather than calling every case `broken`.
+- H.264 8192x8192 `broken` on the 3518 was the OOM killer: through `v4l2request` a decode holds
+  about 24 frames (1237 MB at 8192x4320, 1225 for HEVC, 341 for H.264 at 4K), against the 12
+  `video.py` counted. The rkvdec engine now counts 24: 8192x8192 is `memory` on a 2 GB box, and
+  8192x4320 there too, 1215 MB with the 512 MB headroom against 1723 free.
+
+## 2026-12-08 — an SPS turning MBAFF mid-stream refused
+
+- On the 3518, 7.3.8 next2: 10 progressive pictures then 10 MBAFF at 1920x1080, one H.264 stream,
+  through FFmpeg's `v4l2request`. The kernel's module: 20 pictures, the 10 MBAFF ones differ from
+  software's, no error. The MBAFF half alone: 10 of 10. The SRAM row buffers are sized from the SPS
+  at stream start (`rkvdec_h264_rcb_bits`: an MBAFF intra row 44 bits a pixel against 22, a
+  deblocking row 2 + 12 × depth against 2 + 6 × depth), and the MBAFF pictures write past them.
+- `media-rkvdec-vdpu381-rcb-sram-priority.patch`: `rkvdec_try_ctrl` refuses with `-EBUSY`, while the
+  output queue streams, a value whose buffers would be larger than the ones given. Wrong turn:
+  `v4l2_ctrl_find()` there takes the handler's lock the control framework already holds, and the
+  first `S_EXT_CTRLS` while streaming hung its task; the other controls are now read off the
+  handler's list.
+- `video.py --suite switch`: kernel's module `broken`, 10 of 20 damaged; with the refusal `refused`,
+  FFmpeg's `Device or resource busy` at the switch, 10 pictures, none damaged. The decode suite,
+  H.264 and HEVC, unchanged; `frame_hashes` counted FFmpeg's error lines as frames, now framemd5
+  records only.
+- `media-rkvdec-rk3528-link-queue.patch` left `hevc_ctx` unused in `assemble_hw_pps()`: dropped.
+- The M2 Plus, a release next2 build with both patches, through `tvb-va-driver`, which restarts its
+  session on an SPS change: `h264-mbaff` 30 of 30 and `h264-switch` 90 of 90 identical, FFmpeg and
+  GStreamer; no `-EBUSY` reached the client, no rkvdec message.
+- Not this change, on the kernel's module too: H.264 8192x8192 `broken`; HEVC 8192x8192 `broken`,
+  the OOM killer taking FFmpeg and a 96 MiB `dma alloc` failing.
+

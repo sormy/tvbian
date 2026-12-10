@@ -9,15 +9,19 @@ Add fail_next_job: 1 gives the next job a timeout of one cycle, so the
 core times it out itself; 2 points its output where nothing is mapped,
 so it faults on the IOMMU. The parameter clears itself.
 
+A job queued in link mode writes its own threshold to the core first:
+its table loads under the threshold the core holds, so a timed-out
+job's one cycle would abort every load after it.
+
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
   .../rockchip/rkvdec/rkvdec-vdpu381-h264.c        |  1 +
   .../rockchip/rkvdec/rkvdec-vdpu381-hevc.c        |  5 +++
   .../rockchip/rkvdec/rkvdec-vdpu381-regs.h        |  2 ++
   .../rockchip/rkvdec/rkvdec-vdpu381-vp9.c         |  1 +
-  drivers/media/platform/rockchip/rkvdec/rkvdec.c  | 35 ++++++++++++++++++++
+  drivers/media/platform/rockchip/rkvdec/rkvdec.c  | 39 ++++++++++++++++++++++
   drivers/media/platform/rockchip/rkvdec/rkvdec.h  |  1 +
-  6 files changed, 45 insertions(+)
+  6 files changed, 49 insertions(+)
 
 diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-h264.c b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-h264.c
 index d372aa0f6..07905ea69 100644
@@ -76,7 +80,7 @@ diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec.c b/drivers/media/pla
 index a73a1cd2a..039811e97 100644
 --- a/drivers/media/platform/rockchip/rkvdec/rkvdec.c
 +++ b/drivers/media/platform/rockchip/rkvdec/rkvdec.c
-@@ -1415,6 +1415,41 @@ void rkvdec_memcpy_toio(void __iomem *dst, void *src, size_t len)
+@@ -1415,6 +1415,45 @@ void rkvdec_memcpy_toio(void __iomem *dst, void *src, size_t len)
  #endif
  }
  
@@ -99,6 +103,10 @@ index a73a1cd2a..039811e97 100644
 + */
 +void rkvdec_vdpu381_test_failure(struct rkvdec_dev *rkvdec, u32 *timeout, u32 *decout)
 +{
++	/* a table loads under the core's threshold: a timed-out job's one cycle aborts every load */
++	if (timeout)
++		writel(*timeout, rkvdec->regs + VDPU381_REG_TIMEOUT_THRESHOLD);
++
 +	switch (xchg(&fail_next_job, RKVDEC_TEST_NONE)) {
 +	case RKVDEC_TEST_TIMEOUT:
 +		if (timeout)
