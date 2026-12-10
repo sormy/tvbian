@@ -90,11 +90,40 @@ class FieldDecodeTest(unittest.TestCase):
                 self.assertEqual(result["verdict"], verdict)
 
 
+class SwitchTest(unittest.TestCase):
+    def test_a_switch_decoded_whole_refused_or_damaged(self) -> None:
+        sw = ["a", "b", "c", "d"]
+        cases = [
+            (["a", "b", "c", "d"], [], "pass"),
+            (["a", "b", "b"], [], "refused"),
+            (["a", "b", "x"], [], "broken"),
+            ([], [], "broken"),
+            (["a", "b"], ["rkvdec: fault"], "broken"),
+        ]
+        for hw, kernel, verdict in cases:
+            with self.subTest(hw=hw, kernel=kernel):
+                self.assertEqual(video.switch_verdict(hw, sw, kernel), verdict)
+
+
+class HwaccelTest(unittest.TestCase):
+    def test_a_build_without_the_engine_s_hwaccel_is_named(self) -> None:
+        listing = "Hardware acceleration methods:\nvaapi\ndrm\n"
+        with mock.patch.object(video, "sh", return_value=(0, listing, 0.0)):
+            for opts, missing in (
+                (["-hwaccel", "v4l2request"], "v4l2request"),
+                (["-hwaccel", "vaapi"], None),
+                (["-c:v", "h264_v4l2m2m"], None),
+            ):
+                with self.subTest(opts=opts):
+                    self.assertEqual(video.missing_hwaccel("ffmpeg", opts), missing)
+
+
 class MemoryTest(unittest.TestCase):
     def test_a_decode_s_memory_by_size_and_depth(self) -> None:
         self.assertEqual(video.needed_mb("hevc", "8192x8192"), 1152)
         self.assertEqual(video.needed_mb("hevc10", "8192x8192"), 1440)  # 10-bit, packed in 5/4
         self.assertEqual(video.needed_mb("vp9p2", "7680x4320"), 711)
+        self.assertEqual(video.needed_mb("h264", "8192x8192", held=24), 2304)  # an engine's count
 
 
 class ClampedTest(unittest.TestCase):

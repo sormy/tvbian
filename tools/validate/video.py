@@ -647,6 +647,8 @@ ENGINES["rkvdec"] = {
     "afbc_formats": r"\b(AN68|AN6a)\b",
     "irq": r"video-codec",
     "encoders": {"h264": "h264_v4l2m2m", "hevc": "hevc_v4l2m2m", "mjpeg": "mjpeg_v4l2m2m"},
+    # FFmpeg's v4l2request pool beside a full reference set: 1237 MB at 8192x4320 on the 3518
+    "frames_held": 24,
     "device": "rkvdec",
     # each driver's test parameter: its next job times out (1) or faults on the IOMMU (2)
     "fail_next_job": {
@@ -1086,7 +1088,7 @@ def frame_hashes(ff, opts, clip):
         + opts
         + ["-i", clip, "-pix_fmt", "nv12", "-f", "framemd5", "-"]
     )[1]
-    return [line.split()[-1] for line in out.splitlines() if line and not line.startswith("#")]
+    return md5_lines(out)
 
 
 def field_decode_verdict(ff, eng, clip, opts, source_pictures, before):
@@ -1469,6 +1471,12 @@ DRAIN_CODECS = {
 }
 
 
+# an H.264 stream whose second half is MBAFF at the first half's size, each half a coded_stream
+SWITCH_HALVES = (
+    ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-f", "h264"],
+    ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-x264-params", "interlaced=1", "-f", "h264"],
+)
+
 # a picture's wait in lockstep: a 1080p picture decodes in well under it
 STEP_WAIT_MS = 2000
 # the same streams in lockstep, nothing reordered: no B pictures, no hidden VP9 frames
@@ -1542,6 +1550,36 @@ def lockstep_case(ff, device, codec):
         "hung": got.hung,
         "kernel": kernel[:3],
         "verdict": "pass" if ok else "broken",
+    }
+
+
+def switch_verdict(hw: list[str], sw: list[str], kernel: list[str]) -> str:
+    """Every picture the software decoder's is a pass; fewer of them, the stream refused at the
+    switch; one not among them, none at all, or a kernel message, broken."""
+    if kernel or not hw or any(h not in sw for h in hw):
+        return "broken"
+    return "pass" if hw == sw else "refused"
+
+
+def switch_case(ff, engine):
+    """A stream whose SPS turns MBAFF mid-way: every picture as the software decoder's, or the
+    stream refused at the switch; no picture damaged, and the kernel logs nothing."""
+    opts = ENGINES[engine]["decode"]("h264")
+    if opts is None:
+        return {"verdict": "unoffered"}
+    clip = Path(f"{BOX_DIR}/switch.h264")
+    clip.write_bytes(b"".join(coded_stream(ff, "h264", enc) for enc in SWITCH_HALVES))
+    before = dmesg_lines()
+    hw = frame_hashes(ff, opts, str(clip))
+    sw = frame_hashes(ff, [], str(clip))
+    clip.unlink()
+    kernel = kernel_errors(before)
+    return {
+        "pictures": len(hw),
+        "source": len(sw),
+        "damaged": len([h for h in hw if h not in sw]),
+        "kernel": kernel[:3],
+        "verdict": switch_verdict(hw, sw, kernel),
     }
 
 
@@ -1852,13 +1890,13 @@ FRAMES_HELD = 12
 HEADROOM_MB = 512
 
 
-def needed_mb(codec, size):
+def needed_mb(codec, size, held=FRAMES_HELD):
     """The memory a decode of codec at size takes, by its 4:2:0 frames, 10-bit ones packed in 5/4."""
     width, height = (int(n) for n in size.split("x"))
     frame = width * height * 3 // 2
     if codec.endswith(("10", "p10", "p2")):
         frame = frame * 5 // 4
-    return frame * FRAMES_HELD >> 20
+    return frame * held >> 20
 
 
 def available_mb():
@@ -1892,10 +1930,22 @@ def clamped(out, fourcc):
     return int(size[1]), int(size[2])
 
 
+def missing_hwaccel(ff, opts):
+    """The hwaccel opts name that this FFmpeg lacks, else None: a stock build would fail every case
+    as if the decoder had."""
+    if "-hwaccel" not in opts:
+        return None
+    wanted = opts[opts.index("-hwaccel") + 1]
+    return None if wanted in sh([ff, "-hide_banner", "-hwaccels"])[1].split() else wanted
+
+
 def cmd_box(args):
     global BOX_DIR
     BOX_DIR = args.dir
     ff, root = args.ffmpeg, Path(args.dir)
+    lacking = missing_hwaccel(ff, ENGINES[args.engine]["decode"]("h264") or [])
+    if lacking:
+        sys.exit(f"{ff} has no {lacking} hwaccel: run the suite with the repo's FFmpeg")
     manifest = json.loads((root / "manifest.json").read_text())["clips"]
     only = re.compile(args.only) if args.only else None
     skip = re.compile(args.skip) if args.skip else None
@@ -1908,7 +1958,7 @@ def cmd_box(args):
         most = None if suite == "encode" else largest(ENGINES[args.engine], codec)
         out, past = [], []
         for size in sizes:
-            need = needed_mb(codec, size)
+            need = needed_mb(codec, size, ENGINES[args.engine].get("frames_held", FRAMES_HELD))
             width, height = (int(n) for n in size.split("x"))
             record = {"suite": suite, "codec": codec, "size": size, "verdict": "skipped"}
             if skip and skip.search(f"{suite}:{codec}-{size}"):
@@ -2182,6 +2232,9 @@ def cmd_box(args):
             start("lockstep", codec)("1080")
             rec = lockstep_case(ff, device, codec) if device else {"verdict": "unoffered"}
             emit(dict(rec, suite="lockstep", codec=codec, size="1080"))
+    if "switch" in args.suite:
+        start("switch", "h264")("1080")
+        emit(dict(switch_case(ff, args.engine), suite="switch", codec="h264", size="1080"))
     if "fields" in args.suite:
         for device in frame_per_frame_devices():
             start("fields", os.path.basename(device))("1080")
@@ -2465,7 +2518,7 @@ def main():
         p = sub.add_parser(name)
         p.add_argument("--engine", choices=ENGINES, required=True)
         p.add_argument("--ffmpeg", default="ffmpeg")
-        suites = "decode,scale,conceal,failure,encode,input,afbc,deinterlace,refusal,convert,drain,lockstep,fields,readback,hdr"
+        suites = "decode,scale,conceal,failure,encode,input,afbc,deinterlace,refusal,convert,drain,lockstep,switch,fields,readback,hdr"
         p.add_argument("--suite", default=suites)
         p.add_argument("--only", help="a regex over <codec>-<size>")
         p.add_argument(
