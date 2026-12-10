@@ -3773,10 +3773,10 @@
 		};
 	};
 
-	i2c-display { /* Factory panel uses GPIO4 C3 and C4; the H96 Max panel map. */
+	i2c-display { /* fd655_dev's pins, clock on C4 as stock's driver runs it; the H96 Max panel map. */
 		compatible = "i2c-gpio";
-		sda-gpios = <&gpio4 RK_PC4 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
-		scl-gpios = <&gpio4 RK_PC3 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
+		sda-gpios = <&gpio4 RK_PC3 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
+		scl-gpios = <&gpio4 RK_PC4 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
 		i2c-gpio,delay-us = <5>;
 		#address-cells = <1>;
 		#size-cells = <0>;

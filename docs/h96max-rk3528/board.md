@@ -166,7 +166,7 @@ for the AIC8800D80 at the same revision and sub-ID.
 | AV jack, SPDIF              | ❓   | Not run                                     |
 | GPU under lima              | 🟡   | The M2 Plus's, the same GPU node            |
 | Planes, colour, pacing, HDR | ❓   | Not run                                     |
-| Front clock LCD             | 🟡   | `tm16xx` as FD6551, the H96 Max panel map   |
+| Front clock LCD             | ❌   | No ACK at 0x24; lines swapped, untested     |
 
 ### Power
 
@@ -212,8 +212,9 @@ for the AIC8800D80 at the same revision and sub-ID.
 ## Known gaps
 
 - Nothing here has run on the box: every ❓ above.
-- The front clock LCD's map is the H96 Max boxes' in tm16xx-display's `devices/`, unseen on this
-  one: digits on grids 4 to 1, the symbols on grid 0.
+- The front clock LCD: clock on GPIO4 C4 and data on C3, by stock's driver code; the map is the H96
+  Max boxes' in tm16xx-display's `devices/`, digits on grids 4 to 1, the symbols on grid 0. Unseen
+  lit.
 - The bundled remote is inferred, not pressed: a 12-button handset (power, menu, home, D-pad and OK,
   back, volume, mouse; `image1.jpg`), not the other H96 Max boxes' or the R69's. Of the factory's
   six key tables only `0xfd01` is in no other board's stock, and it holds 12 keys: mapped onto the

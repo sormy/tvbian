@@ -94,3 +94,18 @@ resume, in their dmesg). Wi-Fi and Bluetooth down.
   powered the card off; Bluetooth's `0x0c03` timeouts follow from that.
 - The stock image ships the AIC8800, DC and D80 sets. Fix: the package carries every chip's set.
   Built, not run.
+
+## 2026-12-09 — the front panel's clock on C4
+
+- The owner's unit: `tm16xx-i2c 8-0024: -ENXIO`, no acknowledge, with SCL on line 147 (GPIO4 C3), as
+  the factory node's `clk_pin` names it.
+- Stock's own driver logs `leds_clk = 148`, `leds_dat = 147`: clock on C4. Swapped in `board.patch`
+  and in the dtcx rule that builds next2's bus. Both trees rebuilt, not run.
+- Its code confirms it: `objdump` on the stock `boot.img`'s kernel finds the probe by the address of
+  its `leds_clk = %d` string. The probe never reads `clk_pin` or `dat_pin`; it stores 148 and 147.
+  The byte writer puts each bit on 147 and pulses 148, MSB first.
+
+## 2026-12-09 — import rules from this board
+
+`docs/bring-up/import.md`'s bite: a vendor property's name is not its wiring where its driver's log
+or code disagrees. A built-in vendor driver is read in the stock kernel itself, with `objdump`.

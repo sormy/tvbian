@@ -85,6 +85,30 @@ Allwinner, a PhoenixSuit `IMAGEWTY` image, unencrypted where it starts `IMAGEWTY
 
 Amlogic images are not run yet.
 
+## Reading a vendor driver's code
+
+A driver built into the vendor kernel, with no source, is read in the image's `boot.img`. In the
+build environment's container, which has GNU `grep` and `objdump`, cut the kernel out of `boot.img`
+(its page size is the header's word at byte 36), then find where one of the driver's own log strings
+starts:
+
+```sh
+dd if=boot.img of=kernel bs=2048 skip=1
+grep -aboP '[^\x00]*leds_clk = %d' kernel | cut -d: -f1 | xargs printf '%x\n'
+```
+
+The code loads that address as a page and an offset: for `19995ab`, `adrp` to `0x1999000`, then
+`add` of `#0x5ab`. Find that pair, then disassemble around it:
+
+```sh
+objdump -D -b binary -m aarch64 kernel | grep -A4 'adrp.*0x1999000$' | grep -B4 '#0x5ab$'
+objdump -D -b binary -m aarch64 --start-address=0xdc2600 --stop-address=0xdc2800 kernel
+```
+
+A constant moved into the register `printk` prints is the value the driver used. A Rockchip GPIO
+number is bank × 32 + port × 8 + pin, ports A to D as 0 to 3: 148 is GPIO4 C4. A pin toggled high
+then low per bit is the clock.
+
 ## Bites
 
 - **A download's name is not the board, nor is what its image shares with others**: a DRAM init or a
@@ -93,6 +117,9 @@ Amlogic images are not run yet.
 - **A multi-Wi-Fi image names no chip**: it ships every chip's firmware, and its tree's radio entry
   can be a placeholder. Read the chip from an owner's log, or from the module's marking where it
   reads clearly.
+- **A property's name is not its wiring**: a vendor driver can ignore its node, or name its pins the
+  other way round. Where its log disagrees with the tree, its code decides (above). An unexplained
+  disagreement is a question, never a note the row ships past.
 - **An image can be older than the boards in the field.** Its driver and firmware dates against an
   owner's boot log show it; read a chip's revision from that log, not from what the image supports.
 - **A node is not a part, a name not a use**: every factory tree enables `sdmmc`, slot or not; a
