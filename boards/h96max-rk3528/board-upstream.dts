@@ -306,11 +306,12 @@
 
 	ir_key4 {
 		rockchip,usercode = <0x7f80>;
-		rockchip,key_table = <0xec KEY_REPLY>, <0xd8 KEY_BACK>, <0xc7 KEY_UP>,
+		/* The bundled remote: its photo's twelve buttons, its owner's keys; OK, home and mouse canonical. */
+		rockchip,key_table = <0xec KEY_OK>, <0xd8 KEY_BACK>, <0xc7 KEY_UP>,
 		                     <0xbf KEY_DOWN>, <0xc8 KEY_LEFT>, <0xc6 KEY_RIGHT>,
-		                     <0x8c KEY_HOME>, <0x78 KEY_VOLUMEUP>,
+		                     <0x8c KEY_HOMEPAGE>, <0x78 KEY_VOLUMEUP>,
 		                     <0x76 KEY_VOLUMEDOWN>, <0x7e KEY_POWER>,
-		                     <0x7c KEY_MENU>, <0xb7 KEY_TEXT>;
+		                     <0x7c KEY_MENU>, <0xb7 KEY_TOUCHPAD_TOGGLE>;
 	};
 
 	ir_key5 {
@@ -329,12 +330,11 @@
 
 	ir_key6 {
 		rockchip,usercode = <0xfd01>;
-		/* The bundled remote, the one table no other board's stock has, onto the canonical keymap: OK, home, mouse and menu. */
-		rockchip,key_table = <0x31 KEY_OK>, <0x2f KEY_BACK>, <0x35 KEY_UP>,
+		rockchip,key_table = <0x31 KEY_REPLY>, <0x2f KEY_BACK>, <0x35 KEY_UP>,
 		                     <0x2d KEY_DOWN>, <0x66 KEY_LEFT>, <0x3e KEY_RIGHT>,
-		                     <0x6a KEY_HOMEPAGE>, <0x5e KEY_VOLUMEUP>,
+		                     <0x6a KEY_HOME>, <0x5e KEY_VOLUMEUP>,
 		                     <0x47 KEY_VOLUMEDOWN>, <0x23 KEY_POWER>,
-		                     <0x3a KEY_TOUCHPAD_TOGGLE>, <0x0d KEY_MENU>;
+		                     <0x3a KEY_TEXT>, <0x0d KEY_F6>;
 	};
 };
 

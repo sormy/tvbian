@@ -26,10 +26,10 @@ run.
 6. **Write the trees**: empty patches, then `./build.sh board-dtb <board>` and `uboot-dtb <board>`;
    apply the family's recipe from the closest board's patch. Per-board rows (names, LEDs, remote,
    radio UART, Ethernet) come from this factory tree, the image's files and the photos, each naming
-   its source. A sibling's value is a question, not a row: ask, never guess. Search the tree and the
-   image's settings files before calling a part absent. If no `dtcx` base reads this vendor's
-   kernel, add the base and its translation first (`trees.md`, `family.md` step 7). A remote's
-   keymap uses `docs/remote-keymap.md`'s canonical keys.
+   its source. A sibling's value is a question, not a row: ask, never guess or eliminate. Search the
+   tree and the image's settings files before calling a part absent. If no `dtcx` base reads this
+   vendor's kernel, add the base and its translation first (`trees.md`, `family.md` step 7). A
+   remote's keymap uses `docs/remote-keymap.md`'s canonical keys.
 7. **Build**: `./build.sh loader <board>`, `uboot <board>`, `board <board>`, `image <board>`.
 8. **Review before it ships**, a second pass over everything the image writes: every hunk of the
    patches read against this factory tree, every per-board row against its named source, the loader
@@ -120,6 +120,10 @@ then low per bit is the clock.
 - **A property's name is not its wiring**: a vendor driver can ignore its node, or name its pins the
   other way round. Where its log disagrees with the tree, its code decides (above). An unexplained
   disagreement is a question, never a note the row ships past.
+- **A remote's table is picked by its keys, never by elimination**: the one factory table holding
+  exactly the photo's buttons is normalized, the others stay the factory's. Where several fit, all
+  stay the factory's; the usercode, from the driver's `code_print`, is one owner step on the todo
+  page.
 - **An image can be older than the boards in the field.** Its driver and firmware dates against an
   owner's boot log show it; read a chip's revision from that log, not from what the image supports.
 - **A node is not a part, a name not a use**: every factory tree enables `sdmmc`, slot or not; a

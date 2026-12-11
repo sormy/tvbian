@@ -75,6 +75,8 @@
  *     &gpu assigned-clock-rates
  *   patches/linux-rockchip-mainline/arm64-dts-rk3528-dmc.patch:
  *     &dmc, &dmc_opp_table
+ *   patches/linux-rockchip-mainline/media-rc-keymaps-h96max-rk3528.patch:
+ *     "rc-h96max-rk3528"
  *   patches/linux-rockchip-mainline/asoc-rk3528-codec.patch:
  *     "rockchip,rk3528-codec"
  *   patches/linux-rockchip-mainline/media-rkjpegd-v7-bindings.patch:
@@ -465,6 +467,7 @@
 	ir-receiver {
 		compatible = "gpio-ir-receiver";
 		gpios = <&gpio4 RK_PC6 GPIO_ACTIVE_LOW>;
+		linux,rc-map-name = "rc-h96max-rk3528";
 		pinctrl-names = "default";
 		pinctrl-0 = <&ir_rx_gpio>;
 		wakeup-source;

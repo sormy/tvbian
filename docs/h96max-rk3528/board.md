@@ -204,7 +204,7 @@ for the AIC8800D80 at the same revision and sub-ID.
 | Check                  | Mark | Evidence                                         |
 | ---------------------- | ---- | ------------------------------------------------ |
 | USB 3.0 and 2.0 ports  | ❓   | Not run                                          |
-| Bundled remote over IR | 🟡   | `0xfd01`, canonical keys; pressed ❓ (below)     |
+| Bundled remote over IR | 🟡   | `0x7f80`'s table canonical; usercode not read    |
 | Recovery button        | ❓   | `KEY_VENDOR` from the factory's ADC key; not run |
 | Input device names     | 🟡   | `base/input-names.rules`, every board            |
 | LEDs                   | ➖   | None on the board; the clock LCD instead         |
@@ -215,11 +215,10 @@ for the AIC8800D80 at the same revision and sub-ID.
 - The front clock LCD: clock on GPIO4 C4 and data on C3, by stock's driver code; the map is the H96
   Max boxes' in tm16xx-display's `devices/`, digits on grids 4 to 1, the symbols on grid 0. Unseen
   lit.
-- The bundled remote is inferred, not pressed: a 12-button handset (power, menu, home, D-pad and OK,
-  back, volume, mouse; `image1.jpg`), not the other H96 Max boxes' or the R69's. Of the factory's
-  six key tables only `0xfd01` is in no other board's stock, and it holds 12 keys: mapped onto the
-  canonical keymap (`docs/remote-keymap.md`), its `KEY_F6` the menu button by elimination. Every
-  button pressed, `evtest` on `/dev/input/ir-remote`, settles it.
+- The bundled remote: 12 buttons. `ir_key4` (`0x7f80`) is the one factory table holding exactly
+  those buttons, and an owner's keys match it; its OK, home and mouse are canonical, the other
+  tables the factory's. Its usercode is not yet read. On next2, the kernel keymap `rc-h96max-rk3528`
+  holds the same keys.
 - The U-Boot tree is the M2 Plus's conversion on this board's factory tree: never run.
 - Gigabit Ethernet is an option on H96's listing; this PCB and its image carry 100 Mbit.
 - The image is older than this board's own stock: its radio driver and calibration are from 2023,

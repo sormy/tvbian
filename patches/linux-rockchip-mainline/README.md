@@ -157,6 +157,7 @@ Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on th
 | `media-rc-keymaps-h96max-m2-plus.patch`                    | The M2 Plus's IR remote keymap                                                                                  |
 | `media-rc-keymaps-r69-1.patch`                             | The R69-1's IR remote keymap                                                                                    |
 | `media-rc-keymaps-hk1-rbox-k8s.patch`                      | The HK1's IR remote keymap                                                                                      |
+| `media-rc-keymaps-h96max-rk3528.patch`                     | The H96 Max RK3528's IR remote keymap                                                                           |
 | `asoc-rk3528-codec.patch`                                  | Internal audio codec driver                                                                                     |
 | `asoc-hdmi-codec-jack-type.patch`                          | HDMI codec reports a line-out jack                                                                              |
 | `asoc-simple-card-link-jacks.patch`                        | simple-card: jacks for link codecs                                                                              |
@@ -333,7 +334,7 @@ series first.
 
 **Stays downstream**: `arm64-dts-rk3528-reboot-mode-ours`, codes mainline does not name;
 `devfreq-rk3528-dmc-hold-rate`, a firmware fault's workaround; boards stay downstream (`AGENTS.md`):
-`media-rc-keymaps-h96max-m2-plus`, `-r69-1`, `-hk1-rbox-k8s`; and
+`media-rc-keymaps-h96max-m2-plus`, `-r69-1`, `-hk1-rbox-k8s`, `-h96max-rk3528`; and
 `dt-bindings-vendor-prefixes-seekwave` with `dt-bindings-seekwave`, a binding for an out-of-tree
 driver.
 

@@ -105,7 +105,25 @@ resume, in their dmesg). Wi-Fi and Bluetooth down.
   its `leds_clk = %d` string. The probe never reads `clk_pin` or `dat_pin`; it stores 148 and 147.
   The byte writer puts each bit on 147 and pulses 148, MSB first.
 
+## 2026-12-09 — the bundled remote is not `0xfd01`
+
+- The owner's `evtest`: OK arrives `KEY_REPLY`, home `KEY_HOME`, mouse `KEY_TEXT`, menu `KEY_MENU`:
+  factory codes, and `0xfd01`'s remap did not fire.
+- The twelve keys pressed match `ir_key4` (`0x7f80`) exactly, and fit `0x4040`, `0x1dcc` and
+  `0xfe01` as well. Its usercode, from `code_print`, settles which table to remap.
+- `0xfd01`'s remap, a guess by elimination, dropped.
+- `ir_key4` (`0x7f80`) onto the canonical keymap: of the six tables, only its keys are exactly the
+  photo's twelve buttons. OK `KEY_OK`, home `KEY_HOMEPAGE`, mouse `KEY_TOUCHPAD_TOGGLE`; the others
+  stay the factory's. Tree rebuilt, not run.
+
 ## 2026-12-09 — import rules from this board
 
-`docs/bring-up/import.md`'s bite: a vendor property's name is not its wiring where its driver's log
-or code disagrees. A built-in vendor driver is read in the stock kernel itself, with `objdump`.
+`docs/bring-up/import.md`'s bites: a vendor property's name is not its wiring where its driver's log
+or code disagrees, and a remote's table is picked by its keys, never by elimination. A built-in
+vendor driver is read in the stock kernel itself, with `objdump`.
+
+## 2026-12-10 — the bundled remote on next2
+
+- `media-rc-keymaps-h96max-rk3528.patch`: `rc-h96max-rk3528`, NEC address 0x80, its twelve keys from
+  `ir_key4`, each the vendor code inverted as the HK1's keymap reads its own. next2's receiver names
+  it.
