@@ -2376,6 +2376,17 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   Packaged, both kernels: lockstep, two drain rounds and decode at every size in the limits pass, no
   reset; MPEG-4 3840x2160 broken, past the limit.
 
+## 2026-12-11 — VP9 loses a picture now and then, on both kernels
+
+- `vp9.webm` (1080p, 120 pictures), each run's frame hashes against software: through VA 4 of 30
+  runs inexact on 6.18.67 and 5 of 30 on 7.3.8, through `vp9_v4l2m2m` 1 of 30 on 6.18.67. Each bad
+  run has 119 pictures, one lost at a different place (5, 37), every one after it shifted; nothing
+  in the kernel log. The earlier "7.3.8, 0 of 10" was a short sample.
+- With `-fps_mode passthrough` too, 7.3.8 still hands out 119: the picture is lost, not dropped by
+  FFmpeg for its timestamp. Modules for 7.3.8 swapped by `insmod`: all patches 1 of 25, without
+  `0058`'s VP9 flag 4 of 25, without `0057` to `0061` 1 of 25. Not this session's patches; 7.3.7, 0
+  of 40, is short of proof at that rate.
+
 ## 2026-12-11 — interlaced H.264 on the multi-instance microcode (`meson-codecs/0062`)
 
 - `video.py`'s `h264i` (x264 `--interlaced`, MBAFF, I B P) at 39.8 dB on 7.3.8: I and P exact, the B

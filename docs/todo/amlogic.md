@@ -90,8 +90,11 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **MPEG past the hardware's size refused, not left without a picture**: MPEG-1/2 past 4096x2800
       and MPEG-4 past 21760 macroblocks on the M20 give 5 to 31 dB, the format adjusted and the
       client going on at the stream's size.
-- [ ] **VP9 through `tvb-va-driver` exact on 6.18**: on the M20, 6.18.67, FFmpeg's readback of a
-      1080p VP9 stream is inexact in 1 or 2 runs of 10, with or without `0058`; 7.3.8, 0 of 10.
+- [ ] **VP9 on `meson-vdec` hands out every picture**: on the M20 a 1080p VP9 stream of 120 pictures
+      comes out 119 now and then, one lost anywhere (picture 5, 37), the kernel logging nothing,
+      FFmpeg's timestamps in order. Through VA 4 to 6 runs of 25 to 30, through `vp9_v4l2m2m` 1 of
+      30, on 6.18.67 and 7.3.8; 7.3.8 with `meson-codecs/0057` to `0061` taken out 1 of 25, so not
+      theirs; 7.3.7 0 of 40.
 - [ ] **Keep an Amlogic board's Ethernet address, as `LAN_MAC` is kept on Rockchip.** It is the
       unifykey `mac` slot, encrypted, so only the vendor U-Boot reads it (`keyman read mac`); the
       stock env hands it to Android as `mac=`. Our `aml_autoscript` runs in that U-Boot: read it,
@@ -233,6 +236,14 @@ encoder to 1080p60 beside H.264's, VP9 Profile 2 to 8K24 and HDMI 2.1, no AV1.
 - A 1080p picture takes the firmware about 8 ms from slice to picture done, against the legacy
   microcode's 5.9 ms a frame; the rest of the gap is a run per packet: the job's yield, the
   hardware's suspend and resume, the firmware's repeated sequence request.
+- Traced on 7.3.8, a 60-picture 4K High stream through `h264_v4l2m2m`, a picture every 41 ms: the
+  firmware's decode 32 ms (status 1 to 2), the slice set up 1.2 ms, the picture handed out 1.2 ms,
+  and 5.7 ms median from a picture handed out to the next chunk in the VIFIFO. Of that, 4.5 ms is
+  the yield's round trip through the m2m scheduler and back to the same session; the parser's copy
+  0.6 ms, whatever the chunk's size.
+- Not yielding while the session is alone on the hardware, the next search started in place, on
+  7.3.8 with `0063`: 12, 52, 4 and 12 pictures of 60, each exact, then the watchdog. The resume the
+  yield passes through sets up what the next run needs.
 - The references stay in the client's CAPTURE buffers: a picture goes out while still one, and no
   picture is decoded into a buffer a DPB slot holds. Amlogic's MMU mode, references compressed in
   the decoder's own memory and the client's picture written by the HEVC core's SAO stage, would keep
