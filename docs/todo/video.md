@@ -5,8 +5,9 @@ FFmpeg's, and what no chip has measured yet.
 
 ## Allwinner H313
 
-- [ ] VC-1 Main: chroma drifts on the SMPTE conformance streams with B pictures, luma too with
-      FASTUVMC; the vendor's register writes for Main against ours.
+- [ ] FFmpeg's software VC-1 decoder pulls an anchor's vectors back before direct mode buffers them,
+      in Main profile, as SMPTE 421M's figure 68 has it: in our FFmpeg, and sent upstream. Without
+      it SMPTE's SMM0005 decodes 7 B pictures off.
 - [ ] VC-1 Simple: a Simple profile file to decode.
 - [ ] MPEG-4: interlaced B-VOPs are refused, their field direct mode wrong with every field-distance
       encoding tried at `0x120`. Quarter-sample luma sits 45–57 dB from FFmpeg's, Xvid's 3-point GMC

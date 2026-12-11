@@ -1,22 +1,24 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Artem Butusov <art.sormy@gmail.com>
 Date: Mon, 16 Nov 2026 00:30:00 -0500
-Subject: [PATCH] media: cedrus: Decode VC-1 Main profile without B pictures
+Subject: [PATCH] media: cedrus: Decode VC-1 Main profile
 
 Main profile was refused for chroma drift across P pictures and luma
 errors with FASTUVMC. The drift was the 32-byte reference pitch, fixed
 by "media: cedrus: Lay VC-1 pictures out at a 32-byte pitch"; SMPTE's
-SMM0015, with FASTUVMC and no B pictures, now decodes bit-exact.
+SMM0015, with FASTUVMC, now decodes bit-exact.
 
-B pictures still come out a little off: SMPTE's SMM0005 gives every I
-and P picture bit-exact and its B pictures at 37 to 58 dB. Refuse Main
-profile only where the sequence allows B pictures.
+So does SMM0005, with B pictures: all 24 pictures match a software
+decode that pulls the anchor's motion vectors back before buffering
+them for direct mode, as SMPTE 421M's figure 68 has it for Main
+profile. FFmpeg's software decoder skips that pullback and differs on
+7 of its B pictures; the hardware follows the standard.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
 --- a/drivers/staging/media/sunxi/cedrus/cedrus_dec_vc1.c
 +++ b/drivers/staging/media/sunxi/cedrus/cedrus_dec_vc1.c
-@@ -821,12 +821,8 @@
+@@ -821,12 +821,4 @@
  	if (slice->sequence.profile == V4L2_VC1_PROFILE_COMPLEX)
  		return -EINVAL;
  
@@ -26,8 +28,6 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 -	 * pictures, and luma too with FASTUVMC.
 -	 */
 -	if (slice->sequence.profile == V4L2_VC1_PROFILE_MAIN)
-+	/* Main profile's B pictures decode a little off: SMPTE's SMM0005, 37 dB */
-+	if (slice->sequence.profile == V4L2_VC1_PROFILE_MAIN && slice->metadata.maxbframes)
- 		return -EINVAL;
- 
+-		return -EINVAL;
+-
  	/* Reduced-resolution (multi-res) coding is not supported. */

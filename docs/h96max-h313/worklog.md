@@ -1314,6 +1314,27 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 - `video.py --suite profile`, `sunxi`: 7.3.8 and 6.18.67 by kexec pass Constrained Baseline, Main
   and High, each read back as asked, 46.7 dB.
 
+## 2026-12-10 — VC-1 Main's B pictures, narrowed
+
+- 7.3.8 with `0815`'s Main refusal lifted, by `--kernel`: SMPTE's SMM0005 gives every I and P
+  picture and B 2 to 8 bit-exact, B 10 to 22 at 37 to 59 dB, first at the right edge.
+- FFmpeg 9.0.2's VC-1 decoder rebuilt with one rule changed at a time, against the hardware's
+  pictures: B rounding, the B pullback grid and the 4MV direct-mode vector each break B 2 to 8 and
+  fix nothing. Not the cause. `0815` keeps refusing.
+
+## 2026-12-10 — VC-1 Main's B pictures are right; FFmpeg's software decoder is not
+
+- The hardware's vectors measured: an FFmpeg build adding an offset to one macroblock's vector,
+  every offset tried until the macroblock matched the hardware's picture. Each error chain started
+  at column 42 of 45, its prediction off by -5 to +5 quarter pels.
+- SMPTE 421M, figure 68: in Main profile an anchor's vectors are pulled back before direct mode
+  buffers them. FFmpeg 9.0.2 skips it. With it added, its software decode of SMM0005 matches the
+  hardware's on all 24 pictures; the host's FFmpeg differs on 7 B pictures.
+- `0815` now decodes all of Main. `video.py`'s conformance suite takes SMM0005, against the
+  standard's pictures pinned in `tools/validate/reference/`, and SMM0015.
+- Conformance by `--kernel`: 6.18.67 and 7.3.8 pass all 8 VC-1 streams; the installed 6.18.66, with
+  the old `0815`, refuses SMM0005.
+
 ## 2026-12-10 — a nonblocking commit refused after its flip while capturing (`linux-sunxi/0831`)
 
 - `writeback-stream` on 6.18.67 and 7.3.8: every second commit -EBUSY,

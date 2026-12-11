@@ -50,7 +50,7 @@ the CPU instead, on its own.
 | H.263                  | 🟠 1408×1152 ² | ✅ 1408×1152 | ✅ 1408×1152      | ❌ ⁸            |
 | VC-1 Advanced          | ✅ 1920×1080   | ❓           | ❓                | 🟠 1920×1080 ¹⁰ |
 | VC-1 Simple            | 🟡 ³           | ❓           | ❓                | ❌ ⁸            |
-| VC-1 Main (WMV9)       | 🟠 720×576 ⁴   | ❓           | ❓                | ❌ ⁸            |
+| VC-1 Main (WMV9)       | ✅ 720×576 ⁴   | ❓           | ❓                | ❌ ⁸            |
 | JPEG, MJPEG            | ✅ 24 Mpixel   | ❌ ⁵         | ❌ ⁵              | ✅ 1920×1080    |
 | AVS, AVS+              | ❌             | ❌ ⁵         | ❌ ⁵              | ❌ ⁸            |
 | RealVideo 8, 9         | ❓             | ❓           | ❓                | ❌ ⁸            |
@@ -59,8 +59,8 @@ the CPU instead, on its own.
    interlaced files with B-frames play on the CPU.
 2. Plain H.263 only; files using its later extensions play on the CPU.
 3. Our driver takes it; no Simple profile file has been tried.
-4. Files without B-frames only; the hardware's B-frames come out slightly off, so files with them
-   play on the CPU.
+4. B pictures decode as SMPTE 421M has them; FFmpeg's own software decoder differs from it on some
+   Main profile B pictures.
 5. MPP decodes it; our FFmpeg's `rkmpp` decoders do not take it yet.
 6. Plays as 8-bit, or at 10 bits as compressed frames for the display.
 7. Files using quarter-pixel or global motion show slight differences from the CPU's picture.

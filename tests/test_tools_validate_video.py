@@ -203,6 +203,22 @@ class ConformanceTest(unittest.TestCase):
                 )
                 self.assertRegex(digest, r"^[0-9a-f]{64}$")
 
+    def test_a_pinned_reference_is_used_not_the_hosts_decode(self) -> None:
+        with mock.patch.object(video, "reference_md5", side_effect=AssertionError("decoded")):
+            frames = video.conformance_reference("vc1-SMM0005.rcv", Path("unused"))
+        self.assertEqual(len(frames), 24)
+        self.assertTrue(all(re.fullmatch(r"[0-9a-f]{32}", f) for f in frames))
+
+    def test_a_stream_without_a_pin_is_decoded_on_the_host(self) -> None:
+        with mock.patch.object(video, "reference_md5", return_value=["host"]) as host:
+            self.assertEqual(video.conformance_reference("vc1-SA00040.vc1", Path("clip")), ["host"])
+        host.assert_called_once_with(Path("clip"))
+
+    def test_every_pinned_reference_is_a_conformance_streams(self) -> None:
+        for pinned in video.PINNED_REFERENCE.glob("*.framemd5"):
+            with self.subTest(pinned=pinned.name):
+                self.assertIn(pinned.name.removesuffix(".framemd5"), video.CONFORMANCE)
+
 
 class LadderTest(unittest.TestCase):
     def test_past_a_pass_too_slow_to_play_the_climb_goes_on_untimed(self) -> None:

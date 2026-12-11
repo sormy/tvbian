@@ -75,8 +75,7 @@ Highest first: a tier, then its items in order of reach.
 - [ ] **GStreamer's `va` offers AFBC downstream**: it offers the modifier a plain surface exports.
 - [ ] **Zero copy to the screen on Lima**: a VA-API frame imported without a CPU copy, as Panfrost
       does.
-- [ ] **VC-1 Main on Cedrus** once `linux-sunxi` `0815` ships: offered, and a sequence that allows B
-      pictures (`MAXBFRAMES` above 0) refused at its context, as the kernel refuses it.
+- [ ] **VC-1 Main on Cedrus** once `linux-sunxi` `0815` ships: offered, B pictures included.
 - [ ] **Held pictures detected**: `backend_v4l2m2m.c` assumes them by codec; a decoder seen holding
       one should switch the workaround on.
 - [ ] **A damaged JPEG through VA as through software**: FFmpeg's MJPEG decoder, its Huffman tables

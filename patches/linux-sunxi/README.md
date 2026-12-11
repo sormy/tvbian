@@ -83,7 +83,7 @@ for its API, and rewrites of top-level ones it takes in their place (`0103`, `02
 | `0812`         | Cedrus: H.264 and HEVC lines at a 32-byte pitch                                     |
 | `0813`         | Cedrus: cache hints on the capture queue                                            |
 | `0814`         | Cedrus: VC-1 lines at a 32-byte pitch                                               |
-| `0815`         | Cedrus: VC-1 Main without B pictures                                                |
+| `0815`         | Cedrus: VC-1 Main                                                                   |
 | `0822`         | Cedrus: full-size H.264 references in 32x32 tiles                                   |
 | `0823`         | Cedrus: an H.265 slice refused whose reference holds no picture                     |
 | `0824`         | Cedrus: the engine reset after a picture it fails                                   |
@@ -277,9 +277,10 @@ pictures reads them cached; videobuf2 syncs them at dequeue and queue. Not yet s
 for H.264 and HEVC; its pictures are laid out at 32 bytes, and the chroma no longer drifts across P
 pictures. Not yet submitted.
 
-`0815` is ours: with `0814`, VC-1 Main decodes bit-exact where the sequence has no B pictures,
-SMPTE's SMM0015 among them; its B pictures still come out at 37 to 58 dB, in SMM0005, so a sequence
-that allows them stays refused. Not yet submitted.
+`0815` is ours: with `0814`, VC-1 Main decodes bit-exact, SMPTE's SMM0015 and SMM0005, B pictures
+included. FFmpeg's software decoder differs on 7 of SMM0005's B pictures: it skips SMPTE 421M's
+figure 68, the Main profile pullback of an anchor's vectors before direct mode buffers them. Not yet
+submitted.
 
 `0276` is ours: DE33's VI channel 0 carries a 17-point 3D LUT, CDC, ahead of the channel's CSC, on
 the channel's own signal: Y, Cb, Cr for YUV input in the red, green and blue fields; R, G, B for

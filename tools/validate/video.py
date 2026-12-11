@@ -542,7 +542,19 @@ CONFORMANCE = {
         "vc1/ilaced_twomv.vc1",
         "8052c6f2514d7b9e0e6322b4cde440a590cbf6c7e97487336eafa4145ba74d30",
     ),
+    "vc1-SMM0005.rcv": (
+        "vc1",
+        "vc1/SMM0005.rcv",
+        "2de6e6efe960bb0d93b0bfc0229e0b3b1fcdca72eb4b3e290de5f24fafa456f9",
+    ),
+    "vc1-SMM0015.rcv": (
+        "vc1",
+        "vc1/SMM0015.rcv",
+        "67baabd762ed35f70cd70c492e83e8744d068a5a567d9b19cc509851bf9f1d44",
+    ),
 }
+# a stream FFmpeg's software decoder gets wrong: the standard's pictures, as reference_md5 records
+PINNED_REFERENCE = Path(__file__).parent / "reference"
 
 # a hwaccel that cannot be set up fails the decode: timed, a software fallback would time the CPU
 HARDWARE_ONLY = ["-nosw_fallback"]
@@ -785,6 +797,11 @@ def reference_md5(path):
     return md5_lines(out)
 
 
+def conformance_reference(name, path):
+    pinned = PINNED_REFERENCE / f"{name}.framemd5"
+    return md5_lines(pinned.read_text()) if pinned.exists() else reference_md5(path)
+
+
 def make_clip(source, enc, path):
     """FRAMES of source, encoded by the host's FFmpeg, in each pass its arguments name; its exit
     status."""
@@ -866,7 +883,7 @@ def cmd_clips(args):
         manifest["clips"][name] = (
             known
             if known.get("sha256") == digest
-            else {"sha256": digest, "framemd5": reference_md5(path)}
+            else {"sha256": digest, "framemd5": conformance_reference(name, path)}
         )
     index.write_text(json.dumps(manifest, indent=1))
     print(f"{len(manifest['clips'])} clips in {CORPUS}")

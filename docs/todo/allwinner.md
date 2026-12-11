@@ -17,8 +17,6 @@ then missing features, the most used first; then performance short of stock or t
 
 ## Missing features
 
-- [ ] **VC-1 Main's B pictures on Cedrus** decode exact: SMPTE's SMM0005 gives them at 37 to 58 dB,
-      I and P bit-exact, so `0815` refuses a Main sequence with B pictures. Its P pictures use 4MV.
 - [ ] **MJPEG at 4:0:0 on Cedrus**, refused at QBUF today: the engine has a 4:0:0 mode, which ends
       after one MCU without reading the picture's data. See the appendix.
 - [ ] **Reboot into FEL from Linux, parked.** Stock writes "boot efex" to `misc` and its U-Boot
