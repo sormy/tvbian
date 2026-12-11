@@ -10,6 +10,10 @@ then missing features, the most used first; then performance short of stock or t
       See the appendix.
 - [ ] **H616 on 6.18: CEC reads no physical address** where 7.3 reads `1.0.0.0` from the same
       monitor. 👤 a real screen: an EDID override reaches neither kernel's CEC.
+- [ ] **H616 writeback each frame, at the refresh rate**: `display.py --only writeback_stream`, with
+      `linux-sunxi/0831`, takes every commit but writes 20.5 captures a second at 60 Hz, 119 of 120
+      not written a frame later, `writeback RCQ sync timed out` in the log: each capture is armed
+      only once the one before it is written.
 
 ## Missing features
 

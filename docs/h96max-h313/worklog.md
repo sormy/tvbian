@@ -1313,3 +1313,19 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 
 - `video.py --suite profile`, `sunxi`: 7.3.8 and 6.18.67 by kexec pass Constrained Baseline, Main
   and High, each read back as asked, 46.7 dB.
+
+## 2026-12-10 — a nonblocking commit refused after its flip while capturing (`linux-sunxi/0831`)
+
+- `writeback-stream` on 6.18.67 and 7.3.8: every second commit -EBUSY,
+  `[PLANE:43:plane-1] busy with a previous commit` with `drm.debug=0x10`. Reproduced with a probe:
+  after each flip event, 5 ms or 20 ms on gave EBUSY now and then, 40 ms or the capture's fence
+  never, no capture never.
+- The plane was off before and after: its commit is the state's fake one, whose `flip_done` the
+  helpers complete at `hw_done`; the commit tail reaches `hw_done` only after
+  `sun50i_wb_atomic_commit` has waited for the capture before, a frame on.
+- `0831` completes the fake commit's `flip_done` once the planes are committed, as
+  `drm_atomic_helper_wait_for_flip_done()` does. 6.18.67 and 7.3.8 by `--kernel`: the probe takes
+  every commit in each pattern; 135 display checks pass (compose, blend, rotation, cursor, the three
+  writeback ladders), and a 7.3.8 run of pacing, LUT, scope and underruns too.
+- `writeback-stream` now fails on pace alone: 20 captures a second at 60 Hz, each armed once the one
+  before is written, `writeback RCQ sync timed out` in the log. On the todo.

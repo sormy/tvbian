@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 10 Dec 2026 22:30:00 -0500
+Subject: [PATCH] drm/sun4i: Complete an idle plane's flip before the
+ writeback
+
+A capture armed in a commit waits for the capture before it, a frame
+behind, and hw_done comes only after. A plane off before and after the
+commit rides on the state's fake commit, whose flip_done the helpers
+complete at hw_done. So a nonblocking commit sent on the flip event,
+with that plane in it, found the plane busy and failed with -EBUSY:
+every second frame of a capture each frame, 60 of 60 in display.py's
+writeback-stream on an H616.
+
+Complete the fake commit's flip_done once the planes are committed, as
+drm_atomic_helper_wait_for_flip_done() does once the CRTCs flip. Its
+hw_done stays where it is, so the next commit's tail still waits for
+this one's writeback.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/drivers/gpu/drm/sun4i/sun4i_framebuffer.c
++++ b/drivers/gpu/drm/sun4i/sun4i_framebuffer.c
+@@ -187,6 +187,14 @@
+ 					DRM_PLANE_COMMIT_ACTIVE_ONLY);
+ 	drm_atomic_helper_commit_encoder_bridge_enable(dev, state);
+ 	sun4i_de_commit_infoframes(state);
++	/*
++	 * A plane off before and after has nothing to flip. Its commit is
++	 * the fake one, whose flip_done would wait for hw_done, a frame
++	 * late while a writeback waits for the capture before it: a
++	 * nonblocking commit on the flip event would find it busy.
++	 */
++	if (state->fake_commit)
++		complete_all(&state->fake_commit->flip_done);
+ 	drm_atomic_helper_commit_writebacks(dev, state);
+ 	drm_atomic_helper_fake_vblank(state);
+ 	drm_atomic_helper_commit_hw_done(state);

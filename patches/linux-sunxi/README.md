@@ -93,6 +93,7 @@ for its API, and rewrites of top-level ones it takes in their place (`0103`, `02
 | `0828`         | Cedrus: a JPEG it cannot decode refused at QBUF                                     |
 | `0829`         | Cedrus: a 4:1:1 JPEG decoded into planar 4:1:1                                      |
 | `0830`         | Cedrus: only the picture formats the coded format and its depth produce             |
+| `0831`         | sun4i: an idle plane's flip done before the writeback waits                         |
 | `0522`         | audio hub: its clock high enough for 8 ch at 192 kHz                                |
 | `0523`         | sunxi-hdmi: the HDMI jack                                                           |
 | `0904`         | audio hub: rewinds for ordinary HDMI PCM                                            |
@@ -315,6 +316,12 @@ picture held about every 10 s. `0282` lets an MP clock round to the closest rate
 `CCU_FEATURE_CLOSEST_RATE` is set, as NM, divider and mux clocks already do; `0283` sets it on the
 H616's video PLLs, TV TCONs and HDMI clock: 78 ppm fast at 1080p and 720p 59.94 Hz, 443 ppm slow at
 4K 23.976 and 29.97 Hz, 1000 ppm fast at 4K 59.94 Hz, the 60 Hz rate. Not yet submitted.
+
+`0831` is ours: a commit that arms a writeback waits in its tail for the capture before it, so its
+`hw_done` comes a frame after its flip. A plane off before and after rides on the state's fake
+commit, whose `flip_done` the helpers complete at `hw_done`: a nonblocking commit sent on the flip
+event found that plane busy, `-EBUSY`. Its `flip_done` completes once the planes are committed, as
+`drm_atomic_helper_wait_for_flip_done()` does. Not yet submitted.
 
 `0284` is ours, a fix to `0251`. `0251` lets the writeback interrupt complete a self-timed CRTC's
 flip from its state's event, but the TCON interrupt took that path too: a vblank between a
