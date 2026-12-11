@@ -17,8 +17,6 @@ then missing features, the most used first; then performance short of stock or t
 
 ## Missing features
 
-- [ ] **H616 RGB writeback wider than 2048**, to the BSP's 4096: `sun50i_wb.c` caps every format at
-      2048, right for 4:2:0 alone. See the appendix.
 - [ ] **MJPEG at 4:0:0 on Cedrus**, refused at QBUF today: the engine has a 4:0:0 mode, which ends
       after one MCU without reading the picture's data. See the appendix.
 - [ ] **Reboot into FEL from Linux, parked.** Stock writes "boot efex" to `misc` and its U-Boot
@@ -79,19 +77,6 @@ flip:
   `0x2c` and `ADDR_SWITCH` (`cur_group` bit 0, `auto_switch` bit 16, `manual_group` bit 20), from
   the BSP's `de_wb_type.h`; the BSP itself uses group A only.
 
-## Appendix: H616 writeback past 2048 wide
-
-7.3.8 with the cap lifted to 4096, at 3840x2160p60, the quadrant pattern captured at full height:
-
-| Width            | XRGB8888                         | NV12  |
-| ---------------- | -------------------------------- | ----- |
-| 2048             | right                            | right |
-| 2064, 2560, 3072 | halves swapped left for right    | wrong |
-| 3840, unscaled   | right but the bottom rows, black | wrong |
-
-The BSP (`de_wb.c`, `de_wb_type.h`) caps 4:2:0 at `LINE_BUF_LEN`, 2048, and every format at
-`MAXINWIDTH`, 4096; its scaler setup matches `sun50i_wb_set_scaler`'s, coarse and fine alike.
-
 ## Appendix: Cedrus and a 4:0:0 JPEG
 
 - Allwinner's `libawmjpeg.so` (`/vendor/lib`, the H313's stock dump), `SetJpegFormat`: sampling
@@ -116,6 +101,8 @@ The BSP (`de_wb.c`, `de_wb_type.h`) caps 4:2:0 at `LINE_BUF_LEN`, 2048, and ever
   1080p24, 1080p60, 1080i60 and 1080i50 (each waits out its frame or field, 41.7 ms at 24 Hz); 60
   non-blocking plane commits each followed at once by a mode change, 1080p60 and 1080p50. No RCQ
   line in any.
+- A lead, 2026-12-11: with `linux-sunxi/0833`, the writeback ladder (`display.py`), which visits
+  4K24 and 1080p24, still drew one. A 24 Hz frame, 41.7 ms, outlasts the 40 ms poll.
 
 ## Appendix: what another Allwinner SoC inherits
 

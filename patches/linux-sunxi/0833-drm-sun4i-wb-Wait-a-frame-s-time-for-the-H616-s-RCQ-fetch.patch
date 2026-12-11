@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Fri, 11 Dec 2026 00:45:00 -0500
+Subject: [PATCH] drm/sun4i: wb: Wait a frame's time for the H616's RCQ
+ fetch
+
+The writeback's register command queue is fetched at the next frame's
+start, yet its finish was polled for 20 ms alone: below 50 Hz every
+capture warned "writeback RCQ sync timed out", 10 of 10 at 1920x1080 at
+24 Hz and at 3840x2160 at 30 Hz, none at 60 Hz. Poll for two of the
+mode's frames.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/drivers/gpu/drm/sun4i/sun50i_wb.c
++++ b/drivers/gpu/drm/sun4i/sun50i_wb.c
+@@ -716,6 +716,9 @@
+ 	/* capture starts with the next frame */
+ 	if (wb->cfg->has_rcq) {
+ 		struct sun4i_crtc *scrtc = drm_crtc_to_sun4i_crtc(crtc);
++		/* its RCQ is fetched at the next frame: allow two */
++		u32 timeout_us = 2 * DIV_ROUND_UP(USEC_PER_SEC,
++				max(drm_mode_vrefresh(&crtc->state->mode), 1));
+ 		u32 status;
+ 		int ret;
+ 
+@@ -729,7 +732,7 @@
+ 		sun50i_wb_submit_rcq(wb);
+ 		ret = readl_poll_timeout(wb->rcq + WB_RCQ_STATUS, status,
+ 					 status & WB_RCQ_STATUS_FINISH,
+-					 10, 20000);
++					 10, timeout_us);
+ 		if (ret)
+ 			drm_warn(conn->dev, "writeback RCQ sync timed out\n");
+ 		if (!external_timing)

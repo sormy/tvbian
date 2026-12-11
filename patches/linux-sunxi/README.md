@@ -94,6 +94,8 @@ for its API, and rewrites of top-level ones it takes in their place (`0103`, `02
 | `0829`         | Cedrus: a 4:1:1 JPEG decoded into planar 4:1:1                                      |
 | `0830`         | Cedrus: only the picture formats the coded format and its depth produce             |
 | `0831`         | sun4i: an idle plane's flip done before the writeback waits                         |
+| `0832`         | sun4i writeback: unscaled RGB past the H616's 2048 pixels, to 297 MHz               |
+| `0833`         | sun4i writeback: its RCQ fetch waited for two of the mode's frames                  |
 | `0522`         | audio hub: its clock high enough for 8 ch at 192 kHz                                |
 | `0523`         | sunxi-hdmi: the HDMI jack                                                           |
 | `0904`         | audio hub: rewinds for ordinary HDMI PCM                                            |
@@ -323,6 +325,15 @@ H616's video PLLs, TV TCONs and HDMI clock: 78 ppm fast at 1080p and 720p 59.94 
 commit, whose `flip_done` the helpers complete at `hw_done`: a nonblocking commit sent on the flip
 event found that plane busy, `-EBUSY`. Its `flip_done` completes once the planes are committed, as
 `drm_atomic_helper_wait_for_flip_done()` does. Not yet submitted.
+
+`0832` is ours: the H616's fine scaler holds 2048 pixels a line and wraps past them, swapping a
+scaled capture's first and last pixels; an unscaled RGB capture skips it, right at 3840x2160 at 24
+and 30 Hz, its bottom rows black at 60. Taken wider than 2048 there alone, up to a 297 MHz pixel
+clock. Not yet submitted.
+
+`0833` is ours: the writeback's RCQ is fetched at the next frame's start, but its finish was polled
+for 20 ms, so every capture below 50 Hz warned that it timed out. It waits two of the mode's frames.
+Not yet submitted.
 
 `0284` is ours, a fix to `0251`. `0251` lets the writeback interrupt complete a self-timed CRTC's
 flip from its state's event, but the TCON interrupt took that path too: a vblank between a

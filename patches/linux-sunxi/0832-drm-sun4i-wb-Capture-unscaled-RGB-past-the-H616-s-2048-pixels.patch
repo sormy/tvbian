@@ -1,0 +1,57 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Fri, 11 Dec 2026 00:30:00 -0500
+Subject: [PATCH] drm/sun4i: wb: Capture unscaled RGB past the H616's 2048
+ pixels
+
+The H616 refused every capture wider than 2048 pixels, so a 4K screen
+was captured only scaled down. 2048 is its fine scaler's line buffer:
+lifted, a scaled XRGB8888 capture comes back with its first and last
+W - 2048 pixels of each line swapped, at 2064, 2112, 2560, 3072 and
+3584 wide, and NV12, always through the fine scaler, wrong too.
+
+An unscaled RGB capture skips the fine scaler and comes back right at
+3840x2160 at 24 and 30 Hz, a 297 MHz pixel clock; at 60 Hz, 594 MHz, its
+bottom rows stay black. Take it there, up to that clock.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/drivers/gpu/drm/sun4i/sun50i_wb.c
++++ b/drivers/gpu/drm/sun4i/sun50i_wb.c
+@@ -127,6 +127,7 @@
+ 	const u32 *formats;
+ 	unsigned int format_count;
+ 	unsigned int max_output_width;
++	unsigned int max_unscaled_clock;
+ 	bool has_rcq;
+ };
+ 
+@@ -193,6 +194,7 @@
+ 	.formats = sun50i_h616_wb_formats,
+ 	.format_count = ARRAY_SIZE(sun50i_h616_wb_formats),
+ 	.max_output_width = WB_YUV_MAX_WIDTH,
++	.max_unscaled_clock = 297000,
+ 	.has_rcq = true,
+ };
+ 
+@@ -521,8 +523,18 @@
+ 
+ 	if (fb->width < WB_MIN_WIDTH || fb->height < WB_MIN_HEIGHT ||
+ 	    fb->width > crtc_state->mode.hdisplay ||
+-	    fb->height > crtc_state->mode.vdisplay ||
+-	    fb->width > wb->cfg->max_output_width)
++	    fb->height > crtc_state->mode.vdisplay)
++		return -EINVAL;
++
++	/*
++	 * The fine scaler's line buffer wraps past max_output_width; an
++	 * unscaled RGB capture skips it, if its DMA keeps the pace.
++	 */
++	if (fb->width > wb->cfg->max_output_width &&
++	    (fb->format->is_yuv ||
++	     fb->width != crtc_state->mode.hdisplay ||
++	     fb->height != crtc_state->mode.vdisplay ||
++	     crtc_state->mode.clock > wb->cfg->max_unscaled_clock))
+ 		return -EINVAL;
+ 
+ 	if (fb->format->is_yuv && fb->width > WB_YUV_MAX_WIDTH)

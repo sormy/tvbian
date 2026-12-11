@@ -1370,3 +1370,16 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 - The writeback's 2048-wide cap measured on 7.3.8, lifted to 4096, at 4K60: 2048 right, 2064 and
   past wrong in XRGB8888 and NV12. NV12's matches the BSP's 4:2:0 line buffer; XRGB8888's does not,
   the BSP allowing 4096. On the todo.
+
+## 2026-12-11 — writeback past 2048 wide, and its RCQ wait (`linux-sunxi/0832`, `0833`)
+
+- The capture lifted past 2048, at 4K30, a row's colour changes found: at width W, its first and
+  last W - 2048 pixels swapped, from 2064 to 3584. The fine scaler's line buffer, 2048 pixels.
+- Unscaled XRGB8888 at 3840x2160 skips it: right at 24 and 30 Hz (297 MHz), bottom rows black at 60
+  (594 MHz). `0832` takes an unscaled RGB capture past 2048 up to 297 MHz: RG24, XR24 and XR30 at
+  4K24 and 4K30 right, 4K60 refused at full size and taken at 1920x1080.
+- `writeback RCQ sync timed out` on every capture below 50 Hz: 10 of 10 at 1080p24 and 4K30, none at
+  1080p60; the RCQ is fetched at the next frame, the poll gave 20 ms. `0833` waits two frames: 0 of
+  10 at each.
+- Both kernels, 6.18.67 and 7.3.8, packaged, by `--kernel`: 137 display checks pass each. One
+  `sun50i-planes: RCQ sync timed out` on 7.3.8 remains, the mixer's: on the todo.
