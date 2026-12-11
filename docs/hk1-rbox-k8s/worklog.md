@@ -885,3 +885,14 @@
 
 - The release 7.3.8 next2 installed beside 6.1.172, the default left on 6.1; five boots of it by
   `boot_once.py`: up each time, no failed unit, no new pstore record.
+
+## 2026-12-11 — an encode past the encoder's size, past FFmpeg
+
+- `mpi_enc_test` from the build's MPP, 6.1.172-9: 8192x8192, 2 frames, encode (1.78 fps);
+  16384x8640, 2 frames: `rk_vcodec` times the job out and resets `mpp_rkvenc2`, both frames empty,
+  the box up. The kernel takes the size it cannot encode.
+- The size limit is area, about 73 Mpx: 16384x4400 encodes, 16384x4480 once of twice, 16384x4640 and
+  8704x8704 not; 10240 wide or 16384 tall alone encode. MPP's H.264 VEPU540C HAL sets the watchdog
+  to `0x5ffff` of its 24 bits.
+- Repeated failed jobs wedge the encoder until a reboot, once the box with it (a strip power cycle).
+  Always doing the CRU reset wedged it after the first. On the todo's appendix.

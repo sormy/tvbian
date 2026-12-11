@@ -5,8 +5,12 @@ then missing features, the most used first; then performance short of stock or t
 
 ## Bugs
 
-- [ ] **The encoder refuses a frame too large for it instead of wedging.** A 16384×8640 H.264 encode
-      took the HK1's vendor 6.1 off the network until a power cut, once in three runs.
+- [ ] **The encoder recovers from a job it cannot finish, without a reboot.** On the HK1, vendor
+      6.1, after its CRU reset the encoder never encodes again: every job empty, until a reboot;
+      once the box itself went off the network until a power cut. See the appendix.
+- [ ] **H.264 frames past 73 Mpx encode on the RK3528**: MPP's VEPU540C H.264 HAL sets the encoder's
+      watchdog (`vs_load_thd`, 24 bits) to `0x5ffff`, its HEVC HAL `0x1fffff`, and the kernel times
+      a job out at 500 ms; 16384x4400 encodes, 16384x4480 sometimes, 16384x4640 and 8704x8704 never.
 - [ ] **The film plane in the mixed mode is black.** An HDR film at zpos 0 under SDR planes
       (`HDR_BYPASS`): the SDR planes map exactly, but the film comes out black with
       `POST_BUF_EMPTY`, with Rockchip's own blob too. The register image is at fault, not the
@@ -78,6 +82,20 @@ then missing features, the most used first; then performance short of stock or t
 ## 👤 By hand
 
 - [ ] A sibling booted on 6.1 with a screen attached: does HDMI find it.
+
+## Appendix: the encoder after a job it cannot finish
+
+- `mpi_enc_test` from the build's MPP on the HK1, vendor 6.1.172-9, 2-frame jobs, each followed by a
+  1080p one: a job past about 73 Mpx ends by the hardware watchdog (status `0x100`) or the 500 ms
+  job timeout, and the encoder is reset. Five such jobs leave 1080p encoding; the sixth's reset
+  fails its safe clear, falls back to the CRU reset, and from then on every job is empty (40 bytes),
+  each reset a CRU one. The first wedging timeout's reset also failed the IOMMU's stall and paging
+  disable (status `0x11`).
+- With `rkvenc_reset` doing the CRU reset always, 1080p is empty after the first failed job: the CRU
+  reset itself leaves the encoder unusable. What it clears that the driver does not set again is
+  open; `rkvenc_clk_on` only enables clocks, and `mpp_dev_reset` refreshes the IOMMU after it.
+- Once, six 16384x6144 jobs took the box off the network; a power cycle of the strip brought it
+  back, no pstore record.
 
 ## Appendix: 6.1's writeback at 4K
 
