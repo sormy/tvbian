@@ -101,8 +101,10 @@ flip:
   1080p24, 1080p60, 1080i60 and 1080i50 (each waits out its frame or field, 41.7 ms at 24 Hz); 60
   non-blocking plane commits each followed at once by a mode change, 1080p60 and 1080p50. No RCQ
   line in any.
-- A lead, 2026-12-11: with `linux-sunxi/0833`, the writeback ladder (`display.py`), which visits
-  4K24 and 1080p24, still drew one. A 24 Hz frame, 41.7 ms, outlasts the 40 ms poll.
+- Drawn once each by full `display.py` runs with `linux-sunxi/0833` on 7.3.8 (writeback ladders,
+  compose, blend, rotation, cursor). Not it alone: 180 captures at 1080p60, 1080p24 and 4K24 on
+  6.18.66, and five runs of the writeback ladders on 7.3.8, drew none, though a 24 Hz frame, 41.7
+  ms, outlasts the 40 ms poll.
 
 ## Appendix: what another Allwinner SoC inherits
 
