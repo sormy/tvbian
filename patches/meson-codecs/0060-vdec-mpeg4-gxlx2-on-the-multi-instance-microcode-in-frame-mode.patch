@@ -37,7 +37,7 @@ diff -ruN a/vdec/Makefile b/vdec/Makefile
 diff -ruN a/vdec/codec_mpeg4_multi.c b/vdec/codec_mpeg4_multi.c
 --- a/vdec/codec_mpeg4_multi.c
 +++ b/vdec/codec_mpeg4_multi.c
-@@ -0,0 +1,611 @@
+@@ -0,0 +1,612 @@
 +// SPDX-License-Identifier: GPL-2.0+
 +/*
 + * MPEG-4 decoding with the Amlogic "xvid_multi" firmware, as vmpeg4_multi.c (media_modules) runs
@@ -387,7 +387,8 @@ diff -ruN a/vdec/codec_mpeg4_multi.c b/vdec/codec_mpeg4_multi.c
 +	m->sess = sess;
 +	mutex_init(&m->lock);
 +	INIT_WORK(&m->run_work, mpeg4m_run_work);
-+	m->refs[0] = m->refs[1] = -1;
++	m->refs[0] = -1;
++	m->refs[1] = -1;
 +	m->ws_vaddr = dma_alloc_coherent(core->dev, WORKSPACE_SIZE, &m->ws_paddr, GFP_KERNEL);
 +	if (!m->ws_vaddr) {
 +		kfree(m);

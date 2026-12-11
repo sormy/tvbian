@@ -176,11 +176,14 @@ diff -ru a/vdec/codec_h264_g12a.c b/vdec/codec_h264_g12a.c
  	return 0;
  }
  
-@@ -682,6 +699,13 @@
+@@ -682,6 +699,16 @@
  	return 0;
  }
  
-+/* a replay starts in the zeros ahead: the fetch is past the chunk's start, a search its first code */
++/*
++ * A replay starts in the zeros ahead: the fetch is past the chunk's start,
++ * a search its first code.
++ */
 +static u32 codec_h264_multi_chunk_start(struct amvdec_session *sess)
 +{
 +	return sess->vififo_paddr +
