@@ -1,0 +1,116 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Fri, 11 Dec 2026 02:00:00 -0500
+Subject: [PATCH] media: meson: vdec: h264 multi: an MBAFF frame's co-located
+ vectors
+
+A B picture's direct mode reads L1[0]'s co-located vectors, which the
+hardware lays out two to a macroblock pair in an MBAFF frame. The
+multi-instance codec wrote and read them as a plain frame's and told
+the hardware L1[0] was one (structure 2 in CO_MB_RD_ADDR), so every B
+picture of an MBAFF stream came out wrong: x264's interlaced 1080 at
+38.6 and 41.3 dB in its two fields, I and P exact.
+
+Keep whether each picture is MBAFF, from the DPB's picture structure as
+Amlogic's driver reads it, in its DPB slot; give the write and read
+offsets two entries per pair and CO_MB_RD_ADDR structure 3 for an MBAFF
+L1[0]; measure the reference's field from the frame's POC, the lower of
+its two. The stream now decodes at 68.4 dB, as on the single-instance
+microcode.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/vdec/codec_h264_g12a.c
++++ b/vdec/codec_h264_g12a.c
+@@ -67,6 +67,9 @@
+ #define H264_MULTI_CO_MB_RW_CTL		0x30f4
+ 
+ #define H264_MULTI_CO_MB_SIZE		96
++/* CO_MB_RD_ADDR's structure of L1[0], and the DPB's for an MBAFF frame */
++#define H264_MULTI_CO_FRAME		2
++#define H264_MULTI_MBAFF		3
+ #define H264_MULTI_RUN_READY_MIN_BUFS	2
+ #define H264_MULTI_WATCHDOG_POLL_MS	100
+ #define H264_MULTI_WATCHDOG_STALL_MS	2000
+@@ -1226,8 +1229,10 @@
+ 	size_t slot_size;
+ 	u16 mode_flags;
+ 	u32 value;
++	u8 ref_structure;
+ 	u8 ref_type;
+ 	bool compact;
++	s32 poc;
+ 	int ret;
+ 
+ 	if (!h264->mv_vaddr)
+@@ -1235,7 +1240,9 @@
+ 	mode_flags = h264->lmem.data.params[H264_MULTI_PARAM_MODE_8X8_FLAGS];
+ 	compact = (mode_flags & BIT(2)) && (mode_flags & BIT(1));
+ 	slot_size = h264->mv_slot_size >> (compact ? 2 : 0);
+-	if (check_mul_overflow((size_t)picture->first_mb_in_slice,
++	/* an MBAFF frame's first_mb_in_slice counts pairs: two entries each */
++	if (check_mul_overflow((size_t)picture->first_mb_in_slice *
++			       (picture->mbaff ? 2 : 1),
+ 			       (size_t)(H264_MULTI_CO_MB_SIZE >>
+ 					(compact ? 2 : 0)), &offset) ||
+ 	    offset >= slot_size)
+@@ -1258,13 +1265,14 @@
+ 	if (!ref_slot->active ||
+ 	    ref_slot->buffer_index >= h264->capture_buf_count)
+ 		return -EINVAL;
++	/* fields are refused: L1[0] is a frame, MBAFF or not, read where written */
++	ref_structure = ref_slot->mbaff ? H264_MULTI_MBAFF : H264_MULTI_CO_FRAME;
+ 	addr = h264->mv_paddr + slot_size * ref_slot->buffer_index + offset;
+-	ref_type = abs(h264->pic_state.poc.top -
+-		       ref_slot->top_field_order_cnt) <
+-		   abs(h264->pic_state.poc.top -
+-		       ref_slot->bottom_field_order_cnt) ? 0 : 1;
++	poc = min(h264->pic_state.poc.top, h264->pic_state.poc.bottom);
++	ref_type = abs(poc - ref_slot->top_field_order_cnt) <
++		   abs(poc - ref_slot->bottom_field_order_cnt) ? 0 : 1;
+ 	amvdec_write_dos(core, H264_MULTI_CO_MB_RD_ADDR,
+-			 (2 << 30) | (ref_type << 29) |
++			 ((u32)ref_structure << 30) | (ref_type << 29) |
+ 			 ((addr >> 3) & GENMASK(28, 0)));
+ 
+ 	return 0;
+@@ -2177,6 +2185,9 @@
+ 		return -EINVAL;
+ 	picture->field_pic = picture_structure == 1 || picture_structure == 2;
+ 	picture->bottom_field = picture_structure == 2;
++	picture->mbaff = !picture->field_pic &&
++			 (dpb->picture_structure & H264_MULTI_MBAFF) ==
++			 H264_MULTI_MBAFF;
+ 
+ 	return 0;
+ }
+--- a/vdec/codec_h264_g12a.h
++++ b/vdec/codec_h264_g12a.h
+@@ -90,6 +90,7 @@
+ 	u8 num_ref_idx_l1_active;
+ 	bool field_pic;
+ 	bool bottom_field;
++	bool mbaff;
+ };
+ 
+ int codec_h264_multi_prepare_firmware(struct amvdec_session *sess,
+--- a/vdec/codec_h264_g12a_dpb.c
++++ b/vdec/codec_h264_g12a_dpb.c
+@@ -446,6 +446,7 @@
+ 	slot->top_field_order_cnt = poc->top;
+ 	slot->bottom_field_order_cnt = poc->bottom;
+ 	slot->fields = V4L2_H264_FRAME_REF;
++	slot->mbaff = picture->mbaff;
+ 	if (dpb->current_long_term_frame_idx >= 0) {
+ 		slot->long_term = true;
+ 		slot->long_term_frame_idx = dpb->current_long_term_frame_idx;
+--- a/vdec/codec_h264_g12a_dpb.h
++++ b/vdec/codec_h264_g12a_dpb.h
+@@ -34,6 +34,7 @@
+ 	u8 fields;
+ 	bool active;
+ 	bool long_term;
++	bool mbaff;
+ };
+ 
+ struct h264_multi_dpb {

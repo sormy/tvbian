@@ -2375,3 +2375,19 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   74 dB); 21780 at 46 dB, 21888 at 31 dB; a 2 MiB workspace for the 768 KiB changes nothing.
   Packaged, both kernels: lockstep, two drain rounds and decode at every size in the limits pass, no
   reset; MPEG-4 3840x2160 broken, past the limit.
+
+## 2026-12-11 — interlaced H.264 on the multi-instance microcode (`meson-codecs/0062`)
+
+- `video.py`'s `h264i` (x264 `--interlaced`, MBAFF, I B P) at 39.8 dB on 7.3.8: I and P exact, the B
+  picture wrong in both fields, 38.6 and 41.3 dB.
+- Amlogic's `vmh264.c` gives an MBAFF frame two co-located entries a macroblock pair and tells
+  `CO_MB_RD_ADDR` L1[0]'s structure, 3 for MBAFF; ours wrote and read a plain frame's, structure 2.
+  `0062` keeps each picture's MBAFF flag, from the DPB's picture structure, in its DPB slot.
+- Modules by `insmod`, 7.3.8 and 6.18.67: `h264i` 68.42 dB, the single-instance microcode's;
+  lockstep H.264 in every mode, two drain rounds, decode to 3840x2160 and concealment pass. Every
+  other H.264 verdict on 7.3.8 the same with and without it.
+- The box reset once on 7.3.8 with the module, during a plain decode of `h264i` and a comparison on
+  the CPU, no pstore record; the same decode ten times then, and both suites, did not repeat it.
+- Packaged, both kernels with `0062`, installed, entered by kexec: 7.3.8 and 6.18.67 each `h264i`
+  68.42 dB, lockstep H.264 in every mode, both drain cases, decode to 3840x2160 pass; a 1080p60
+  H.264 clip read back through VA, 300 of 300 pictures bit-exact.
