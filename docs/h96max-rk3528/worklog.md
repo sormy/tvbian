@@ -118,9 +118,9 @@ resume, in their dmesg). Wi-Fi and Bluetooth down.
 
 ## 2026-12-09 — import rules from this board
 
-`docs/bring-up/import.md`'s bites: a vendor property's name is not its wiring where its driver's log
-or code disagrees, and a remote's table is picked by its keys, never by elimination. A built-in
-vendor driver is read in the stock kernel itself, with `objdump`.
+`docs/bring-up/import.md`'s bites: a unit's radio is not the board's, a vendor property's name is
+not its wiring where its driver's log or code disagrees, and a remote's table is picked by its keys,
+never by elimination. A built-in vendor driver is read in the stock kernel itself, with `objdump`.
 
 ## 2026-12-10 — the bundled remote on next2
 

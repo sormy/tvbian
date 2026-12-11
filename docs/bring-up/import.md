@@ -114,9 +114,10 @@ then low per bit is the clock.
 - **A download's name is not the board, nor is what its image shares with others**: a DRAM init or a
   tree built on a vendor's evaluation board can sit on several boards. Match the tree to the photos'
   chips.
-- **A multi-Wi-Fi image names no chip**: it ships every chip's firmware, and its tree's radio entry
-  can be a placeholder. Read the chip from an owner's log, or from the module's marking where it
-  reads clearly.
+- **One unit's radio is not the board's**: a vendor fits whichever module it buys, and its image
+  ships every one's firmware, its tree's radio entry a placeholder. An owner's log or a module's
+  marking names that unit's chip; the board depends on a firmware package that carries every chip
+  the image's firmware directories name.
 - **A property's name is not its wiring**: a vendor driver can ignore its node, or name its pins the
   other way round. Where its log disagrees with the tree, its code decides (above). An unexplained
   disagreement is a question, never a note the row ships past.

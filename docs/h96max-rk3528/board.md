@@ -170,12 +170,12 @@ for the AIC8800D80 at the same revision and sub-ID.
 
 ### Power
 
-| Check                   | Mark | Evidence                          |
-| ----------------------- | ---- | --------------------------------- |
-| Sleep and wake          | ❓   | Not run; IR is a PSCI wake source |
-| `s2idle` or deep        | ❓   | Not run                           |
-| Watchdog across suspend | ❓   | Not run                           |
-| RTC                     | ❓   | Not run                           |
+| Check                   | Mark | Evidence                       |
+| ----------------------- | ---- | ------------------------------ |
+| Sleep and wake          | ✅   | An owner's unit: power key, IR |
+| `s2idle` or deep        | ✅   | Deep, an owner's dmesg         |
+| Watchdog across suspend | ❓   | Not run                        |
+| RTC                     | ❓   | Not run                        |
 
 ### Storage
 
