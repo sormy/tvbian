@@ -91,3 +91,12 @@ The vendor kernel, 6.1: its patches and fixes.
 - `display.py`'s composite teardown now turns the CRTC off whole, `MODE_ID` 0, and takes the
   writeback off in the same commit. The same box after it: `AR24`, `RG16`, `NV12` pass after
   composite (`BG24` waits for the RGB888 patch in this kernel). Not a kernel fault; its todo goes.
+
+## 2026-12-10 — writeback by format, size and scale
+
+- `display.py`'s new writeback ladders on vendor 6.1.172 (the build of 2026-07-29), 3518D and HK1:
+  `AR24`, `RG16` and `NV12` right at 720p to 1080p; `BG24` red and blue swapped at every size, which
+  `drm-rockchip-vop2-writeback-rgb888.patch`, built since, offers as `RG24`. At 4K, `RG16` and
+  `NV12` right, the 32- and 24-bit formats part black.
+- Scale: any width at or below the mode's, height full or half; 3/4, 1/4 and 1/8 of both refused,
+  twice the mode refused. Every `NV12` capture taken was right.

@@ -1335,6 +1335,16 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 - Conformance by `--kernel`: 6.18.67 and 7.3.8 pass all 8 VC-1 streams; the installed 6.18.66, with
   the old `0815`, refuses SMM0005.
 
+## 2026-12-10 — writeback by format, size and scale
+
+- 6.18.66: all 15 listed formats right at 1080p; `AR30`, `XB30`, `AB30` and `RG16`, unlisted,
+  refused. Each 4K mode refused at full size, taken at 1920x1080 in every format but `XR30`, which
+  the driver takes at the mode's size only. 720p and 1080p right in all 15.
+- Scale at 1080p: 3/4 to 1/8, one axis or both, 2/3 by 3/5, right in `RG24` and `NV12`; twice the
+  mode refused.
+- The full `display.py` run this came from also failed `blend` (no property: 177, 37, 0 for 227,
+  62, 0) and `writeback-stream` (60 of 60 commits failed) on 6.18.66: not looked at yet.
+
 ## 2026-12-10 — a nonblocking commit refused after its flip while capturing (`linux-sunxi/0831`)
 
 - `writeback-stream` on 6.18.67 and 7.3.8: every second commit -EBUSY,
@@ -1350,3 +1360,13 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   writeback ladders), and a 7.3.8 run of pacing, LUT, scope and underruns too.
 - `writeback-stream` now fails on pace alone: 20 captures a second at 60 Hz, each armed once the one
   before is written, `writeback RCQ sync timed out` in the log. On the todo.
+
+## 2026-12-10 — writeback each frame: where the time goes
+
+- Traced on 7.3.8 with `0831`: each capture costs three frames, its RCQ fetched at the next vblank
+  and its start a frame late; 20 a second. Direct register writes instead of the RCQ: 31 a second,
+  right, but a self-timed capture breaks every capture after it. Mixed direct and RCQ: wrong
+  pictures, RCQ timeouts. Neither kept; the todo's appendix has the numbers.
+- The writeback's 2048-wide cap measured on 7.3.8, lifted to 4096, at 4K60: 2048 right, 2064 and
+  past wrong in XRGB8888 and NV12. NV12's matches the BSP's 4:2:0 line buffer; XRGB8888's does not,
+  the BSP allowing 4096. On the todo.

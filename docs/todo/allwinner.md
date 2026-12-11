@@ -13,10 +13,12 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **H616 writeback each frame, at the refresh rate**: `display.py --only writeback_stream`, with
       `linux-sunxi/0831`, takes every commit but writes 20.5 captures a second at 60 Hz, 119 of 120
       not written a frame later, `writeback RCQ sync timed out` in the log: each capture is armed
-      only once the one before it is written.
+      only once the one before it is written. See the appendix.
 
 ## Missing features
 
+- [ ] **H616 RGB writeback wider than 2048**, to the BSP's 4096: `sun50i_wb.c` caps every format at
+      2048, right for 4:2:0 alone. See the appendix.
 - [ ] **MJPEG at 4:0:0 on Cedrus**, refused at QBUF today: the engine has a 4:0:0 mode, which ends
       after one MCU without reading the picture's data. See the appendix.
 - [ ] **Reboot into FEL from Linux, parked.** Stock writes "boot efex" to `misc` and its U-Boot
@@ -54,6 +56,41 @@ a patch: each gives the register sequences a port follows. Paths are on the 5.4 
 | SmartColor             | `drivers/video/fbdev/sunxi/disp2/disp/de/lowlevel_v2x/de_enhance.c`  |
 | SmartColor's stages    | `de_fce.c`, `de_ase.c`, `de_lti.c`, `de_bws.c`, `de_fcc.c`           |
 | AVS, AVS2, MVC         | none in the kernel: the BSP decodes in userspace, `libcedarc`        |
+
+## Appendix: H616 writeback each frame
+
+Traced with `trace_printk` and `drm_vblank_event` on 7.3.8 with `0831`, a capture committed on each
+flip:
+
+| Step                           | Cost                                       |
+| ------------------------------ | ------------------------------------------ |
+| the writeback's RCQ submitted  | fetched only at the next vblank: one frame |
+| `RTWB_START` after that vblank | the frame already started is missed: one   |
+| the capture                    | one frame, its interrupt at the vblank     |
+
+50 ms a capture, 20 a second. Tried, none kept:
+
+- Every writeback register written directly, no RCQ: 31 a second, each capture right, all 40 format
+  and scale checks pass. But a self-timed capture (no screen on the CRTC) breaks every capture after
+  it, 110: the self-timed path needs its RCQ.
+- Direct writes with a screen, RCQ self-timed: registers written outside the commit (scaler, bypass)
+  reach only the RCQ's shadow; the stream comes back wrong, then RCQ sync timeouts.
+- 60 a second needs the next capture armed while one is written: group B's addresses at `0x20` to
+  `0x2c` and `ADDR_SWITCH` (`cur_group` bit 0, `auto_switch` bit 16, `manual_group` bit 20), from
+  the BSP's `de_wb_type.h`; the BSP itself uses group A only.
+
+## Appendix: H616 writeback past 2048 wide
+
+7.3.8 with the cap lifted to 4096, at 3840x2160p60, the quadrant pattern captured at full height:
+
+| Width            | XRGB8888                         | NV12  |
+| ---------------- | -------------------------------- | ----- |
+| 2048             | right                            | right |
+| 2064, 2560, 3072 | halves swapped left for right    | wrong |
+| 3840, unscaled   | right but the bottom rows, black | wrong |
+
+The BSP (`de_wb.c`, `de_wb_type.h`) caps 4:2:0 at `LINE_BUF_LEN`, 2048, and every format at
+`MAXINWIDTH`, 4096; its scaler setup matches `sun50i_wb_set_scaler`'s, coarse and fine alike.
 
 ## Appendix: Cedrus and a 4:0:0 JPEG
 

@@ -94,6 +94,13 @@ kernel and date; `compare` lists every case that got worse and exits 1 if any di
   without the property blends as Pre-multiplied, as KMS assumes.
 - **Planes at once:** every plane in its own cell at its own zpos, the YUV ones scaled, then a YUV
   plane over another, by writeback.
+- **Writeback formats:** each format a capture can be read back in: listed, the quadrant pattern
+  right at each quadrant's centre and outer corner, full size or half where the engine scales;
+  unlisted, refused; listed with no reader here, a failure.
+- **Writeback scale:** at the mode, captures from 3/4 to 1/8, one axis or both, in an RGB format and
+  NV12: right where the engine takes the size, recorded where it refuses it; twice the mode refused.
+- **Writeback ladder:** each ladder mode the driver offers, captured in every listed format, full
+  size or half: right, or refused; never taken and left unwritten.
 - **LUT:** malformed blobs refused; tables applied while active and held over 60 flips; HDR10 to
   SDR, HLG to SDR, SDR to PQ and HLG to PQ on 64 YUV patches, within two 8-bit codes of the same
   table on the host. It checks that the hardware applies a table, not how good the table is.

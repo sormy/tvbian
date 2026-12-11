@@ -20,6 +20,12 @@ Checks, each skipped where the box lacks what it needs:
     shows the colour opaque; a plane without the property blends as Pre-multiplied, KMS's default;
   - planes-all: every plane at once, each in its own cell and zpos, the YUV ones scaled, then a YUV
     plane over another, by writeback;
+  - writeback-formats: each format a capture can be read back in: listed, the quadrant pattern
+    comes back right at centres and corners; unlisted, refused;
+  - writeback-scale: the capture at a ladder of sizes below the mode, one axis or both, right where
+    the engine scales, refused where not; one larger than the mode refused;
+  - writeback-ladder: each ladder mode the screen offers, captured in each listed format, full size
+    or half where the engine scales, right, or refused;
   - rotation: each transform a plane offers puts a quadrant pattern's colours where it should,
     by writeback, or is refused;
   - afbc-video: a decoder's 4K AFBC picture on each plane taking it, full screen and in smaller
@@ -430,6 +436,25 @@ PACKED_RGB = {
 # 4:2:0 with 8-bit codes: its chroma planes, as (plane, byte) offsets of Cb and Cr
 CHROMA_420 = {NV12: ((1, 0), (1, 1)), NV21: ((1, 1), (1, 0)), YUV420: ((1, 0), (2, 0))}
 YCBCR_CAPTURES = (AYUV, *CHROMA_420)
+# every format a capture can be read back in, the writeback format ladder
+WRITEBACK_LADDER = (*PACKED_RGB, RGB888, BGR888, RGB565, AYUV, *CHROMA_420)
+# a corner point this far inside the capture: clear of a 4:2:0 chroma sample shared with nothing
+CAPTURE_CORNER_INSET = 2
+# the writeback scale ladder: a capture's width and height as fractions of the mode's
+WRITEBACK_SCALES = {
+    "3/4": (3 / 4, 3 / 4),
+    "1/2": (1 / 2, 1 / 2),
+    "1/4": (1 / 4, 1 / 4),
+    "1/8": (1 / 8, 1 / 8),
+    "1/2 across": (1 / 2, 1),
+    "1/2 down": (1, 1 / 2),
+    "3/4 across": (3 / 4, 1),
+    "3/4 across, 1/2 down": (3 / 4, 1 / 2),
+    "2/3 by 3/5": (2 / 3, 3 / 5),
+    "2x": (2, 2),
+}
+# an engine that scales its writeback, tried where it refuses the mode's size
+HALF_CAPTURE = 2
 # the matrices an engine may write an RGB output's Y'CbCr in: no property says which
 WRITEBACK_MATRICES = (601, 709)
 LUT_POINTS = 17
@@ -1861,74 +1886,179 @@ class Box:
                     f"regions: {window_name} {case} refused", error in REFUSED, f"(errno {error})"
                 )
 
-    def writeback_formats(self):
-        """Each format the writeback connector lists: a quadrant pattern full screen, captured
-        through it, at full size or half where the engine scales its writeback, each quadrant read
-        back."""
-        if not self.writeback:
-            print("SKIP writeback: no writeback connector")
-            return
+    def writeback_listed(self):
+        """The formats the writeback connector lists."""
         blob = self.drm.props(self.writeback, OBJ_CONNECTOR)["WRITEBACK_PIXEL_FORMATS"][1]
-        data = self.drm.getblob(blob)
+        return [f for (f,) in struct.iter_unpack("<I", self.drm.getblob(blob))]
+
+    def capture_wrong(self, capture):
+        """The quadrant pattern's points a capture has wrong, each quadrant's centre and outer corner:
+        R'G'B', or a Y'CbCr capture's codes by the matrix that fits best. Returns (wrong, matrix).
+        """
+        w, h = capture.width, capture.height
+        inset = CAPTURE_CORNER_INSET
+        points = {
+            q: [
+                ((2 * q[0] + 1) * w // 4, (2 * q[1] + 1) * h // 4),
+                (w - 1 - inset if q[0] else inset, h - 1 - inset if q[1] else inset),
+            ]
+            for q in QUADRANT_RGB
+        }
+        ycbcr = capture.format in YCBCR_CAPTURES
+        tolerance = (
+            YCBCR_TOLERANCE
+            if ycbcr
+            else RGB565_TOLERANCE if capture.format == RGB565 else TOLERANCE
+        )
+        diff = lambda a, b: max(abs(x - y) for x, y in zip(a, b))
+
+        def wrong_by(matrix):
+            found = []
+            for q, rgb in QUADRANT_RGB.items():
+                want = (
+                    [c * 1023 / 4 for c in rgb_to_yuv([v / 255 for v in rgb], matrix)]
+                    if ycbcr
+                    else rgb
+                )
+                for x, y in points[q]:
+                    seen = capture.codes(x, y) if ycbcr else capture.pixel(x, y)
+                    if diff(seen, want) > tolerance:
+                        found.append(((x, y), tuple(seen)))
+            return found
+
+        matrices = WRITEBACK_MATRICES if ycbcr else WRITEBACK_MATRICES[:1]
+        return min(((wrong_by(m), m) for m in matrices), key=lambda found: len(found[0]))
+
+    def capture_pattern(self, fourcc, scale=1, size=None):
+        """The quadrant pattern full screen, captured in fourcc at size, or 1/scale of the mode.
+        Returns (capture, errno): ETIMEDOUT where the capture was taken and never written."""
         width, height = self.mode.hdisplay, self.mode.vdisplay
         pattern = Buffer(self.drm, width, height, XRGB8888)
         pattern.fill_quadrants(QUADRANT_RGB)
-        diff = lambda a, b: max(abs(x - y) for x, y in zip(a, b))
+        out_w, out_h = size or (width // scale, height // scale)
+        try:
+            capture = Buffer(self.drm, out_w, out_h, fourcc, unpadded=True)
+        except OSError as refused:
+            return None, refused.errno
+        return capture, self.compose(
+            [(self.planes[0], pattern, (0, 0, width, height), {})], capture
+        )
 
-        def wrong_quadrants(capture, matrix):
-            """Each quadrant whose centre the capture has wrong: its R'G'B', or a Y'CbCr capture's
-            codes against the quadrant's by matrix."""
-            centre = lambda q: (
-                (2 * q[0] + 1) * capture.width // 4,
-                (2 * q[1] + 1) * capture.height // 4,
-            )
-            if capture.format not in YCBCR_CAPTURES:
-                seen = {q: capture.pixel(*centre(q)) for q in QUADRANT_RGB}
-                want = QUADRANT_RGB
-            else:
-                seen = {q: capture.codes(*centre(q)) for q in QUADRANT_RGB}
-                want = {
-                    q: [c * 1023 / 4 for c in rgb_to_yuv([v / 255 for v in rgb], matrix)]
-                    for q, rgb in QUADRANT_RGB.items()
-                }
-            return [(q, seen[q]) for q in QUADRANT_RGB if diff(seen[q], want[q]) > tolerance]
-
-        for (fourcc,) in struct.iter_unpack("<I", data):
+    def writeback_formats(self):
+        """The writeback format ladder, every format a capture can be read back in, at the mode's
+        size: a listed one captures the quadrant pattern right, at full size or half where the
+        engine scales its writeback; an unlisted one is refused; a listed one with no reader here
+        fails, unread."""
+        if not self.writeback:
+            print("SKIP writeback: no writeback connector")
+            return
+        listed = self.writeback_listed()
+        for fourcc in dict.fromkeys(WRITEBACK_LADDER + tuple(listed)):
             name = fourcc.to_bytes(4, "little").decode()
-            tolerance = (
-                YCBCR_TOLERANCE
-                if fourcc in YCBCR_CAPTURES
-                else RGB565_TOLERANCE if fourcc == RGB565 else TOLERANCE
-            )
-            capture, error = None, 0
-            for scale in (1, 2):
-                try:
-                    capture = Buffer(
-                        self.drm, width // scale, height // scale, fourcc, unpadded=True
-                    )
-                except OSError as refused:  # listed, yet no framebuffer of it: the format fails
-                    capture, error = None, refused.errno
-                    continue
-                error = self.compose(
-                    [(self.planes[0], pattern, (0, 0, width, height), {})], capture
-                )
-                if not error:
-                    break
-            if capture is None:
-                self.check(f"writeback: {name}", False, f"(no framebuffer, errno {error})")
+            if fourcc not in WRITEBACK_LADDER:
+                self.check(f"writeback: {name}", False, "(listed, no reader for it here)")
                 continue
-            ycbcr = fourcc in YCBCR_CAPTURES
-            matrices = WRITEBACK_MATRICES if ycbcr else WRITEBACK_MATRICES[:1]
-            wrong, matrix = min(
-                ((wrong_quadrants(capture, matrix), matrix) for matrix in matrices),
-                key=lambda found: len(found[0]),
-            )
-            how = f", BT.{matrix}" if ycbcr else ""
+            if fourcc not in listed:
+                capture, error = self.capture_pattern(fourcc)
+                self.check(
+                    f"writeback: {name} unlisted, refused",
+                    error not in (0, errno.ETIMEDOUT),
+                    f"(errno {error})",
+                )
+                continue
+            capture, error = self.capture_pattern(fourcc)
+            if error not in (0, errno.ETIMEDOUT):
+                print(f"RECORD writeback: {name} refused at full size (errno {error})")
+                capture, error = self.capture_pattern(fourcc, HALF_CAPTURE)
+            if capture is None or error:
+                self.check(f"writeback: {name}", False, f"(errno {error})")
+                continue
+            wrong, matrix = self.capture_wrong(capture)
+            how = f", BT.{matrix}" if fourcc in YCBCR_CAPTURES else ""
             self.check(
                 f"writeback: {name}",
-                not error and not wrong,
-                f"({capture.width}x{capture.height}{how}, errno {error}, wrong {wrong})",
+                not wrong,
+                f"({capture.width}x{capture.height}{how}, wrong {wrong[:4]})",
             )
+
+    def writeback_ladder(self):
+        """The writeback resolution ladder: each RESOLUTION_LADDER mode the driver offers, captured
+        full size, or half where the engine scales its writeback, in each listed format read back
+        here, the quadrant pattern read back; a size the engine cannot write is refused, never
+        written wrong or left unwritten."""
+        if not (self.writeback and self.hdmi_connector and self.crtc is not None):
+            print("SKIP writeback ladder: no writeback connector, HDMI connector or CRTC")
+            return
+        formats = [f for f in self.writeback_listed() if f in WRITEBACK_LADDER]
+        offered = self.connector_modes()
+        captured = 0
+        for name in RESOLUTION_LADDER:
+            _, ha, va, hz = LADDER[name]
+            mode = next(
+                (
+                    m
+                    for m in offered
+                    if (m.hdisplay, m.vdisplay, m.vrefresh) == (ha, va, hz)
+                    and not m.flags & MODE_INTERLACE
+                ),
+                None,
+            )
+            if mode is None:
+                print(f"RECORD writeback ladder: {name} not offered")
+                continue
+            error = self.detach_planes() or self.set_mode(mode)
+            if error:
+                print(f"RECORD writeback ladder: {name} not set (errno {error})")
+                continue
+            for fourcc in formats:
+                label = f"writeback ladder: {name} {fourcc.to_bytes(4, 'little').decode()}"
+                capture, error = self.capture_pattern(fourcc)
+                if error not in (0, errno.ETIMEDOUT):
+                    print(f"RECORD {label} refused at full size (errno {error})")
+                    capture, error = self.capture_pattern(fourcc, HALF_CAPTURE)
+                if error not in (0, errno.ETIMEDOUT):
+                    print(f"RECORD {label} refused (errno {error})")
+                    continue
+                if capture:
+                    label += f" {capture.width}x{capture.height}"
+                wrong = self.capture_wrong(capture)[0] if capture and not error else []
+                self.check(label, not error and not wrong, f"(errno {error}, wrong {wrong[:4]})")
+                captured += not error and not wrong
+        self.check("writeback ladder: a size captured", captured > 0, f"({captured} captures)")
+
+    def writeback_scale(self):
+        """The writeback scale ladder at the mode: each WRITEBACK_SCALES size, in the first listed
+        RGB format and in NV12 where listed, the quadrant pattern read back where the engine takes
+        it, refused where it does not; a capture larger than the mode refused."""
+        if not self.writeback:
+            print("SKIP writeback scale: no writeback connector")
+            return
+        listed = self.writeback_listed()
+        rgb = next((f for f in listed if f in WRITEBACK_LADDER and f not in YCBCR_CAPTURES), None)
+        formats = [f for f in (rgb, NV12 if NV12 in listed else None) if f is not None]
+        width, height = self.mode.hdisplay, self.mode.vdisplay
+        scaled = 0
+        for name, (fw, fh) in WRITEBACK_SCALES.items():
+            # even sides: a 4:2:0 capture's chroma halves them
+            size = (int(width * fw) & ~1, int(height * fh) & ~1)
+            for fourcc in formats:
+                label = (
+                    f"writeback scale: {name} {size[0]}x{size[1]} "
+                    + fourcc.to_bytes(4, "little").decode()
+                )
+                capture, error = self.capture_pattern(fourcc, size=size)
+                if fw > 1 or fh > 1:
+                    self.check(
+                        label + " refused", error not in (0, errno.ETIMEDOUT), f"(errno {error})"
+                    )
+                    continue
+                if error not in (0, errno.ETIMEDOUT):
+                    print(f"RECORD {label} refused (errno {error})")
+                    continue
+                wrong = self.capture_wrong(capture)[0] if capture and not error else []
+                self.check(label, not error and not wrong, f"(errno {error}, wrong {wrong[:4]})")
+                scaled += size != (width, height) and not error and not wrong
+        print(f"RECORD writeback scale: {scaled} scaled captures right")
 
     def rotation(self):
         """Every plane offering rotation, each single transform it lists, a quadrant pattern full
@@ -3541,6 +3671,7 @@ def main(sinks, ladder):
 
     if ladder:
         against(box, hdr_edid(ladder=True), rating)
+        against(box, hdr_edid(ladder=True), Box.writeback_ladder)
     for name in sinks:
         eotfs = SINKS[name]
         if not against(box, hdr_edid(eotfs), lambda b: b.sinks(name, eotfs)):
@@ -3561,6 +3692,10 @@ def main(sinks, ladder):
     return 1 if box.failures else 0 if box.passes else 77
 
 
+# checks needing the ladder screen's modes
+LADDER_CHECKS = ("writeback_ladder",)
+
+
 def against(box, edid, check):
     """check(a Box) against the synthetic screen edid, its results added to box's; False where the
     kernel takes no EDID override."""
@@ -3578,7 +3713,7 @@ def against(box, edid, check):
         return True
 
 
-def run(synthetic_sink, only=()):
+def run(synthetic_sink, only=None):
     box = Box()
     box.synthetic_sink = synthetic_sink
     if box.crtc is None:
@@ -3588,7 +3723,7 @@ def run(synthetic_sink, only=()):
         f"CRTC {box.crtc} {box.mode.hdisplay}x{box.mode.vdisplay}, LUT planes {box.lut_planes}, writeback {box.writeback}"
     )
     box.planes_record()
-    if only:
+    if only is not None:
         for check in only:
             getattr(box, check)()
         os.close(box.drm.fd)
@@ -3598,6 +3733,7 @@ def run(synthetic_sink, only=()):
     box.blend_check()
     box.planes_all()
     box.writeback_formats()
+    box.writeback_scale()
     box.rotation()
     box.afbc_video()
     box.regions()
@@ -3633,7 +3769,11 @@ if __name__ == "__main__":
             sys.exit(composite_only())
         args = parser.parse_args()
         if args.only:
+            only = args.only.split(",")
             with hdr_sink() as synthetic:
-                box = run(synthetic, args.only.split(","))
+                box = run(synthetic, [c for c in only if c not in LADDER_CHECKS])
+            for check in (c for c in only if c in LADDER_CHECKS):
+                if box is not None:
+                    against(box, hdr_edid(ladder=True), getattr(Box, check))
             sys.exit(1 if box is None or box.failures else 0)
         sys.exit(main(args.sinks.split(","), not args.no_ladder))

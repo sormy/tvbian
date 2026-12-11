@@ -90,6 +90,9 @@ then missing features, the most used first; then performance short of stock or t
   3776x1080 19 of 20, 3840x1080 13 of 20; 3520x2160 12 of 20; 3840x2160 never, all black. Not width
   alone nor pixels alone: 3840x1080, unscaled across, fails where 1920x2160 of the same pixels
   passes.
+- `display.py --only writeback_ladder`, 2026-12-10, 3518D and HK1: at 4K60, 4K30 and 4K24 the 32-bit
+  `AR24` and 24-bit captures come back part black; `RG16` and `NV12` are right at all three. The
+  bytes a line takes, not the size.
 
 ## Appendix: composite writeback on 6.1
 

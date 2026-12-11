@@ -226,3 +226,37 @@ class CapturePixelTest(unittest.TestCase):
             buf.map = bytearray(bytes((91,)) * 4 + chroma)
             with self.subTest(fourcc=fourcc.to_bytes(4, "little").decode()):
                 self.assertNear(buf.pixel(1, 1, 601), (200, 40, 40))
+
+
+class CaptureWrongTest(unittest.TestCase):
+    """The quadrant pattern's points a capture has wrong: each quadrant's centre and outer corner."""
+
+    WIDTH, HEIGHT = 16, 8
+
+    def capture(self, rgbs: dict[tuple[int, int], tuple[int, int, int]]) -> display.Buffer:
+        buf = display.Buffer.__new__(display.Buffer)
+        buf.format, buf.width, buf.height = display.XRGB8888, self.WIDTH, self.HEIGHT
+        buf.pitch = self.WIDTH * 4
+        buf.map = bytearray(buf.pitch * self.HEIGHT)
+        buf.fill_quadrants(rgbs)
+        return buf
+
+    def wrong(self, capture: display.Buffer) -> list[tuple[tuple[int, int], tuple[int, ...]]]:
+        return display.Box.capture_wrong(display.Box.__new__(display.Box), capture)[0]
+
+    def test_the_pattern_comes_back_right(self) -> None:
+        self.assertEqual(self.wrong(self.capture(display.QUADRANT_RGB)), [])
+
+    def test_red_and_blue_swapped_are_wrong_where_they_differ(self) -> None:
+        swapped = {q: (b, g, r) for q, (r, g, b) in display.QUADRANT_RGB.items()}
+        points = {point for point, _ in self.wrong(self.capture(swapped))}
+        # green, (1, 0), reads the same either way; every other quadrant's two points do not
+        self.assertEqual(len(points), 6)
+
+    def test_one_wrong_corner_is_named(self) -> None:
+        capture = self.capture(display.QUADRANT_RGB)
+        inset = display.CAPTURE_CORNER_INSET
+        corner = (self.WIDTH - 1 - inset, self.HEIGHT - 1 - inset)
+        at = corner[1] * capture.pitch + corner[0] * 4
+        capture.map[at : at + 4] = (0).to_bytes(4, "little")
+        self.assertEqual(self.wrong(capture), [(corner, (0, 0, 0))])
