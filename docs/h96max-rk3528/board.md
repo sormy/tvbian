@@ -13,7 +13,7 @@
 | SoC           | RK3528; factory tree, stock package chip `3528`                                |
 | RAM marking   | 8× Samsung K4B4G0446B DDR3, 4 per side; an owner's photos                      |
 | Storage       | Samsung `KLMCG2KETM-B041`, 64 GB; an owner's unit                              |
-| Radio         | AIC8800D80 (stock's log) or AIC8800 (an owner's unit), SDIO; BT on `uart2`     |
+| Radio         | AIC8800, SDIO `5449:0145` (an owner's dmesg); BT on `uart2`                    |
 | Radio marking | `SKYWB8800 / SG-WB800E` by its owner; the photo reads `WB8800D80`              |
 | Ethernet      | 10/100, the SoC's internal PHY; H81601S magnetics                              |
 | Ports         | HDMI, USB-A 3.0, USB-A 2.0, LAN, microSD, AV, SPDIF, IR, DC 5 V                |
@@ -53,8 +53,8 @@ Product: <https://h5.h96max.com/products-details/h96-max-rk3528-android-13-8k-uh
 
 ## Test report
 
-Imported, not run. Sisters by block: the H96 Max M2 Plus, an RK3528, for the SoC's blocks; the R69-1
-for the AIC8800D80 at the same revision and sub-ID.
+Imported; run on an owner's unit only. Sister by block: the H96 Max M2 Plus, an RK3528, for the
+SoC's blocks. No board here carries the AIC8800.
 
 ### Contact
 
@@ -62,7 +62,7 @@ for the AIC8800D80 at the same revision and sub-ID.
 | ---------------- | ---- | ---------------------------------------------------- |
 | Listing recorded | ✅   | H96's product page; its box and contents photos      |
 | SoC identified   | ✅   | Factory tree `rockchip,rk3528`; the package's `3528` |
-| Kind decided     | ✅   | Import: `rk35xx`, AIC8800D80, both in the repo       |
+| Kind decided     | ✅   | Import: `rk35xx`, the AIC8800 family, both in repo   |
 | Serial boot log  | ❓   | No box; an owner's stock log is the only one         |
 
 ### Backup
