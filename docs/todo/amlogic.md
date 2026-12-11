@@ -57,10 +57,10 @@ then missing features, the most used first; then performance short of stock or t
       no run from before it to compare.
 - [ ] **`video.py` on `meson-vdec` without a reset**, on 6.18 and 7.3 alike; the M20's pstore holds
       the record. On 7.3.8 with `0057`, twice: MPEG-2 lockstep, MJPEG drain, no record either time.
-- [ ] **`meson-vdec` decodes after a module reload**: on 7.3.7, twice in three reloads today, the
-      first decode after one wedged the decoder until a reboot: once "Firmware load fail (DMA
-      hang?)", 55 times, every codec refused; once a hang the watchdog reset, in the drain suite's
-      MJPEG case. See the appendix.
+- [ ] **`meson-vdec` decodes after a module reload**: the decodes that gave no picture after a
+      reload are fixed (`meson-codecs/0063`). Not seen since: on 7.3.7 a reload once wedged the
+      decoder until a reboot, "Firmware load fail (DMA hang?)", 55 times, every codec refused; once
+      a hang the watchdog reset, in the drain suite's MJPEG case. See the appendix.
 - [ ] **No damaged stream hangs `meson-vdec`**: on the M20, with `meson-codecs/0043` the suite's
       damaged 10-bit HEVC still hung it once, about 2 h into a run, and not since in 175 tries; with
       `0045` on 7.3.7, `h264i422:sparse` once, not on its rerun.

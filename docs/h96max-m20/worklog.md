@@ -2391,3 +2391,23 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - Packaged, both kernels with `0062`, installed, entered by kexec: 7.3.8 and 6.18.67 each `h264i`
   68.42 dB, lockstep H.264 in every mode, both drain cases, decode to 3840x2160 pass; a 1080p60
   H.264 clip read back through VA, 300 of 300 pictures bit-exact.
+
+## 2026-12-11 — decode after a module reload
+
+- 7.3.8, a 60-picture 4K H.264 stream: on a fresh boot 10 of 10 decodes whole and exact; after
+  `rmmod`/`modprobe`, 3 of 12 and 4 of 18 give no picture, "firmware made no progress", the session
+  aborted, the next decode whole. The stall's state: write pointer at the VIFIFO's start, level 0,
+  the chunk's size set: the parser delivered nothing.
+- The replay's 256-byte lead reaches the VIFIFO's tail on a stream's first chunk; capping it at the
+  bytes written moved the search to the start and changed nothing. Not kept.
+- Traced: a resume restoring no VIFIFO context, after `esparser_queue_all_src` finished the job; the
+  stack from `vdec_stop_hardware`. The parser's worker, finding no source buffer, finished the job
+  unless the codec had a job ready; H.264 setting CAPTURE up had input pending but was not ready,
+  and its chunk was lost with the hardware stopped unsaved.
+- `meson-codecs/0063` finishes only when the codec has nothing pending. The same steps, 10 reloads
+  of 2 decodes: stock 2 of 20 with no picture, a yield instead 6 of 20 (the VIFIFO kept, the source
+  change broken), `0063` 0 of 20, twice. All four suites, every codec, 144 cases: the same verdicts
+  as stock.
+- Packaged, both kernels with `0063`, installed, entered by kexec: 7.3.8 and 6.18.67 each 0 of 16
+  decodes after reloads without a picture, lockstep and drain pass, the 1080p60 H.264 clip read back
+  through VA 300 of 300 bit-exact.

@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Fri, 11 Dec 2026 04:30:00 -0500
+Subject: [PATCH] media: meson: vdec: esparser: a codec waiting on CAPTURE
+ keeps its job
+
+When the parser's worker found no source buffer, it finished the m2m job
+unless the codec had a job ready. A context-switching codec with input
+still in the VIFIFO but not ready to run, the H.264 multi-instance one
+setting CAPTURE up at a stream's start, had its hardware stopped with
+the VIFIFO unsaved: the chunk was lost, the firmware searched an empty
+FIFO until its watchdog aborted the session. It shows when the client
+has queued no second packet by then, after a module reload most: 2 to
+4 decodes in 20 gave no picture.
+
+Finish only when the codec has nothing pending, ready to run or
+not; with input pending, its capture_queued goes on with the job. A
+yield instead keeps the VIFIFO but breaks the codec's own source
+change: 6 decodes in 20 lost.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/vdec/esparser.c
++++ b/vdec/esparser.c
+@@ -487,16 +487,15 @@
+ 	struct amvdec_core *core = sess->core;
+ 	struct vb2_v4l2_buffer *vbuf;
+ 	struct amvdec_codec_ops *codec_ops = sess->fmt_out->codec_ops;
+-	bool codec_job = false;
++	bool codec_pending = false;
+ 	int ret;
+ 	bool finish = false;
+ 	bool queue_next = false;
+ 
+ 	if (atomic_read(&sess->m2m_job_running) != AMVDEC_M2M_JOB_RUNNING)
+ 		return;
+-	if (codec_ops->has_pending_job && codec_ops->job_ready)
+-		codec_job = codec_ops->has_pending_job(sess) &&
+-			codec_ops->job_ready(sess);
++	if (codec_ops->has_pending_job)
++		codec_pending = codec_ops->has_pending_job(sess);
+ 
+ 	ret = amvdec_m2m_job_start(sess);
+ 	if (ret == -ECANCELED)
+@@ -518,7 +517,12 @@
+ 	if (sess->should_stop) {
+ 		finish = true;
+ 	} else if (!vbuf) {
+-		finish = !codec_job;
++		/*
++		 * Input still to decode, the codec waiting on CAPTURE: its
++		 * capture_queued goes on with the job, which a finish would
++		 * end with the VIFIFO's chunk lost.
++		 */
++		finish = !codec_pending;
+ 	} else {
+ 		mutex_lock(&core->hw_lock);
+ 		if (atomic_read(&sess->m2m_job_running) !=

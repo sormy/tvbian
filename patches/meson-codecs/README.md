@@ -69,6 +69,7 @@ in-tree: `patches/linux-meson/` `0002` puts meson-sm1-codecs's decoder under
 | `0060` | MPEG-4 on the GXLX2's multi-instance microcode, in frame mode        |
 | `0061` | GXLX2 MPEG-1/2 to 4096x2800, MPEG-4 to 21760 macroblocks, measured   |
 | `0062` | H.264 multi-instance: an MBAFF frame's co-located vectors            |
+| `0063` | the parser keeps a job whose codec still has input to decode         |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |
