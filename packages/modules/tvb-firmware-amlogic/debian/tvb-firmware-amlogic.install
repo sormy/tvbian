@@ -3,6 +3,7 @@ vdec/gxl_h264.bin => usr/lib/firmware/updates/meson/vdec/gxl_h264.bin
 vdec/gxl_xvid.bin => usr/lib/firmware/updates/meson/vdec/gxl_mpeg4_5.bin
 vdec/LICENSE.amlogic_vdec => usr/lib/firmware/updates/meson/vdec/LICENSE.amlogic_vdec
 vdec/gxl_mpeg12_multi.bin => usr/lib/firmware/updates/meson/vdec/gxl_mpeg12_multi.bin
+vdec/gxl_xvid_multi.bin => usr/lib/firmware/updates/meson/vdec/gxl_xvid_multi.bin
 vdec/gxl_vc1.bin => usr/lib/firmware/updates/meson/vdec/gxl_vc1.bin
 venc/gxl_h264_enc.bin => usr/lib/firmware/updates/meson/venc/gxl_h264_enc.bin
 venc/g12a_h264_enc_cabac.bin => usr/lib/firmware/updates/meson/venc/ga_h264_enc_cabac.bin

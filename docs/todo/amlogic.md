@@ -7,32 +7,9 @@ then missing features, the most used first; then performance short of stock or t
 
 ## Bugs
 
-- [ ] **H.264 pictures handed out while still references, on `meson-vdec`**: the GXLX2 runs
-      mainline's single-instance `codec_h264` with `gxl_h264.bin`, whose firmware keeps its
-      references in the client's CAPTURE buffers and gives a picture back when its own order allows.
-      A client that waits on each picture before sending more (mpv through VA, FFmpeg's
-      `hwdownload`) stalls after a few, and the drain that would free them ends the session
-      ("Missing L0 reference POC"). VP9 and HEVC keep their references apart and write the client's
-      picture as a second copy, which is why they play. The way out, from Amlogic's own driver
-      (media_modules `h264_multi/vmh264.c`): its MDEC double write before T7 only points a second
-      canvas at the picture (`MDEC_DOUBLEW_CFG1`) and is meant for a scaled-down copy, its 1:1
-      setting left out; what keeps H.264's references apart on G12A-class chips is its MMU mode,
-      references compressed in the decoder's own memory and the client's picture written by the HEVC
-      core's SAO stage (`hevc_sao_set_pic_buffer`), as our VP9 and HEVC already do. Chosen on 19
-      November: that port. Amlogic's driver allows it on the GXLX2 (`0x2a`, at least TXLX and not
-      GXLX), and the M20's factory `video_ucode.bin` carries its firmware, `g12a_h264_multi_mmu.bin`
-      and `gxl_h264_multi_mmu.bin`, run on the HEVC core beside MDEC's H.264. Steps: unpack the
-      firmware as the others are (done, from the factory file as its neighbours are); bring up the
-      multi-instance decoder (`codec_h264_g12a`, the factory's `g12a_h264_multi.bin`) on the GXLX2,
-      as Amlogic's driver runs it, which as it stands does not start there (19 November: its source
-      restarts with `search_valid=0`, no picture decoded; the firmware is the right one, Amlogic's
-      loader taking for the GXLX2 the newest at or below it, G12A's, so the parser, power or
-      clocking our driver gives the GXLX2 is what to compare); bring up the HEVC core's MMU and SAO
-      for H.264 from `codec_hevc_common.c`, references in its compressed buffers; then CAPTURE
-      buffers as output only, so `codec_h264_multi_queue_frame` hands each picture out at the
-      stream's reorder depth. The multi-instance firmware it needs, `gxlx2/g12a_h264_multi.bin` and
-      `g12a_h264_multi_mmu.bin` from the M20's stock, ships in the firmware package since 23
-      November, loaded by nothing until the port runs.
+- [ ] **H.264 on the multi-instance microcode as fast as the legacy one**: on the M20 (`0057`) 1080p
+      decodes at 87 fps against the legacy microcode's 116 to 169, and 4K at 26.7 against 30, so a
+      4K30 film drops pictures. Interlaced comes out at 39.8 dB against 68.4. See the appendix.
 - [ ] **MJPEG 48x48 decodes every time on 6.18**: now and then no picture comes in 60 s, with or
       without `0049`; on 7.3.7 it passes, once after 65 s.
 - [ ] **`meson-vdec`'s first HEVC decode after idle at its rate**: twice, 51 ms a picture for the
@@ -67,7 +44,9 @@ then missing features, the most used first; then performance short of stock or t
       FFmpeg and the clip read first, 6.1 s then 5.7. A minute idle later, cached: 5.7 s.
 - [ ] **VC-1 Advanced profile**: through `tvb-va-driver` 6 of 60 pictures arrive, the rest held or
       refused; `ffmpeg9`'s `vc1_v4l2m2m` decodes the same stream at 18.9 dB Y, `vc1-ap-slices`
-      at 17.
+      at 17. The fix MPEG had, its picture ended by its own packet, needs multi-instance microcode
+      in frame mode: `gxl_vc1_multi` is in CoreELEC's 2025 pack alone, and the vendor tree drives it
+      nowhere: its `vvc1.c` is single-instance and stream-fed.
 - [ ] **VC-1 and interlaced MPEG-4 decode exact**: SMPTE's SA00040 (176×144) and SA00050 differ from
       software at the bottom of every picture, SA00040's first from row 120; SA10143 (interlaced
       fields) comes out one picture short; interlaced MPEG-4 at 44 dB.
@@ -77,7 +56,7 @@ then missing features, the most used first; then performance short of stock or t
       MPEG-4 at 1080p pass, as the module built outside the tree did not; VC-1's SMPTE streams have
       no run from before it to compare.
 - [ ] **`video.py` on `meson-vdec` without a reset**, on 6.18 and 7.3 alike; the M20's pstore holds
-      the record.
+      the record. On 7.3.8 with `0057`, twice: MPEG-2 lockstep, MJPEG drain, no record either time.
 - [ ] **`meson-vdec` decodes after a module reload**: on 7.3.7, twice in three reloads today, the
       first decode after one wedged the decoder until a reboot: once "Firmware load fail (DMA
       hang?)", 55 times, every codec refused; once a hang the watchdog reset, in the drain suite's
@@ -98,13 +77,21 @@ then missing features, the most used first; then performance short of stock or t
 
 - [ ] **Pictures in decode order on request**, so GStreamer's va decoders run on the M20:
       `V4L2_CID_MPEG_VIDEO_DEC_DISPLAY_DELAY` 0 in `codec_hevc`'s and `codec_h264_g12a`'s output,
-      which the driver decides. H.264 on the GXLX2 runs the legacy microcode, whose DPB reorders by
-      itself: it first needs the multi-instance one the factory `amvdec_mh264.ko` drove. Through
-      `tvb-va-driver` today, GStreamer's `vah264dec` times out with no frame and `vah265dec` comes
-      out at 6 to 9 dB: GStreamer maps each picture before it feeds the next packet, and each sync
-      drains. FFmpeg reading 4K H.264 and HEVC back drains the same way, past its reorder delay, and
-      ends after 1 to 9 pictures. MPEG-1/2 and MPEG-4 hold one picture back the same way,
-      `low_delay` streams too: `video.py`'s `lockstep` suite shows each.
+      which the driver decides. H.264 on the GXLX2 hands each picture out once decoded (`0057`).
+      Through `tvb-va-driver` today, GStreamer's `vah264dec` times out with no frame and `vah265dec`
+      comes out at 6 to 9 dB: GStreamer maps each picture before it feeds the next packet, and each
+      sync drains. FFmpeg reading 4K H.264 and HEVC back drains the same way, past its reorder
+      delay, and ends after 1 to 9 pictures.
+- [ ] **MPEG-4 conceals a damaged picture**: `video.py`'s `conceal` gives 2 pictures of 3 on the
+      M20, with the single-instance and the multi-instance microcode alike: a packet whose VOP
+      decodes to nothing yields no picture.
+- [ ] **MPEG-4 on the multi-instance microcode as fast as the single-instance one**: `0060` decodes
+      1080p at 127 to 176 fps on the M20, the old codec 199; a run per packet.
+- [ ] **MPEG past the hardware's size refused, not left without a picture**: MPEG-1/2 past 4096x2800
+      and MPEG-4 past 21760 macroblocks on the M20 give 5 to 31 dB, the format adjusted and the
+      client going on at the stream's size.
+- [ ] **VP9 through `tvb-va-driver` exact on 6.18**: on the M20, 6.18.67, FFmpeg's readback of a
+      1080p VP9 stream is inexact in 1 or 2 runs of 10, with or without `0058`; 7.3.8, 0 of 10.
 - [ ] **Keep an Amlogic board's Ethernet address, as `LAN_MAC` is kept on Rockchip.** It is the
       unifykey `mac` slot, encrypted, so only the vendor U-Boot reads it (`keyman read mac`); the
       stock env hands it to Android as `mac=`. Our `aml_autoscript` runs in that U-Boot: read it,
@@ -135,8 +122,8 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **GE2D, the 2D blit and scaling engine**, through V4L2 mem2mem: mainline's `meson-ge2d` drives
       the AXG's only.
 - [ ] **The factory microcode our decoder does not drive**: the M20's `video_ucode.bin` also holds
-      `gxl_h263` (an H.263 decoder), `gxl_xvid_multi`, `gxl_mjpeg_multi` and the AVS builds. Whether
-      the multi-instance MPEG-4 decodes interlaced and quarter-pel MPEG-4 closer to software.
+      `gxl_h263` (an H.263 decoder), `gxl_mjpeg_multi` and the AVS builds. Whether `0060`'s
+      multi-instance MPEG-4 decodes interlaced and quarter-pel MPEG-4 closer to software.
 - [ ] **The crypto engine in full, as the S905X's datasheet lists it**: mainline's `gxl-crypto`
       offers `ecb(aes)` and `cbc(aes)` only, of AES ECB/CBC/CTR, DES/TDES, HMAC
       SHA-1/SHA-224/SHA-256 and CRC. The S905L3 has no public datasheet, and its vendor kernel
@@ -240,3 +227,34 @@ encoder to 1080p60 beside H.264's, VP9 Profile 2 to 8K24 and HDMI 2.1, no AV1.
   layout mainline uses, has no mask control and needs `0xffff`.
 - The vendor's `i2s.c` (CoreELEC `linux-amlogic` `amlogic-4.9-20`) copies 2 or 8 channels only, so
   its 6 channels are an upmix above the driver, in Android's audio HAL.
+
+## Appendix: H.264 on the multi-instance microcode
+
+- A 1080p picture takes the firmware about 8 ms from slice to picture done, against the legacy
+  microcode's 5.9 ms a frame; the rest of the gap is a run per packet: the job's yield, the
+  hardware's suspend and resume, the firmware's repeated sequence request.
+- The references stay in the client's CAPTURE buffers: a picture goes out while still one, and no
+  picture is decoded into a buffer a DPB slot holds. Amlogic's MMU mode, references compressed in
+  the decoder's own memory and the client's picture written by the HEVC core's SAO stage, would keep
+  them apart; its firmware, `gxlx2/g12a_h264_multi_mmu.bin`, ships unused.
+
+## Appendix: newer Amlogic microcode
+
+- Builds of the GXL/G12A multi-instance microcode, by payload: the M20's factory pack and ours,
+  `v0.2.287de0d` of 2021-01-27; AOSP's `amlogic-tv-modules/media_modules`, Android 12 and 13 TV,
+  `v0.2.883bee5` of 2021-04-29; CoreELEC's `media_modules-aml` top-level pack (and its T962D4),
+  `v0.4.de.Ifdcbb61.a808511` of 2025-10-15. `gxl_mpeg12_multi`, `gxl_xvid_multi` and
+  `g12a_h264_multi` differ in each; the single-instance `gxl_mpeg12`, `gxl_xvid`, `gxl_vc1` and
+  `g12a_hevc_mmu` are the same in all.
+- The 2025 builds on the M20, 7.3.8, loaded through `firmware_class.path`: H.264 configures, then
+  after the restart searches at `0x83` until the watchdog, `mpc` `0x84`, `0xa4` with the vendor's
+  `M4_CONTROL_REG` bit 13; MPEG-1/2 lockstep gives 9 pictures of 10, each still late. Neither drops
+  in: the 2025 interface is the vendor driver's of that date, not ours.
+- The 2025 pack drops the single-instance `gxl_h264`, `gxl_mjpeg`, `gxl_xvid` and `g12a_hevc_mmu`
+  for multi-instance and "swap" builds; its `gxlx3` builds are another chip (ID `0x3f`, ours
+  `0x2a`). As drop-ins on the M20, 7.3.8, one boot against ours: `g12a_hevc_mmu_swap` for
+  `g12a_hevc_mmu`, every HEVC decode, concealment, drain and lockstep verdict the same, rates within
+  run-to-run spread; `g12a_hevc` breaks 8-bit HEVC (8.86 dB); `g12a_vp9` holds each lockstep
+  picture, breaks DCI 4K, and the box reset once; `gxl_vc1`, the SMPTE results the same to the dB.
+  No drop-in gains: what the pack offers comes through `gxl_xvid_multi` and `gxl_mjpeg_multi`, new
+  codecs here.

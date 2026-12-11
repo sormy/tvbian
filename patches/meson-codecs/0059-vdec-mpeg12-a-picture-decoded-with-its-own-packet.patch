@@ -1,0 +1,230 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 10 Dec 2026 20:00:00 -0500
+Subject: [PATCH] media: meson: vdec: mpeg12: a picture decoded with its own
+ packet
+
+The firmware ends a picture only at the next picture's start code, so
+each picture waited for the next packet, and a drain pushed a sequence
+end to finish the last one: that ended the stream, START restarted the
+decoder, and the pictures after it lost their references.
+
+Write a picture start code behind each packet, as the vendor's frame
+mode does: the firmware finishes the picture with its packet, and skips
+the header written, which the next packet's follows. A drain then hands
+out the reference held for B pictures and ends with an empty LAST, the
+stream going on; it waits for a second DATA_EMPTY, the first after new
+input predating it. A sequence that sets low_delay has no B picture, so
+its pictures go out as decoded.
+
+A picture now ends with its packet, so the first can be decoded before
+the client has queued its CAPTURE buffers: hold the input until every
+one is mapped, as the canvases are. With none requested yet, the set is
+not complete.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ru a/vdec/codec_mpeg12_multi.c b/vdec/codec_mpeg12_multi.c
+--- a/vdec/codec_mpeg12_multi.c
++++ b/vdec/codec_mpeg12_multi.c
+@@ -95,8 +95,10 @@
+ 	bool waiting_buffer;		/* no free CAPTURE buffer for the next run */
+ 	bool waiting_data;		/* DATA_EMPTY: rerun once input arrives */
+ 	bool running;
+-	bool eos;			/* end code written after the last input */
+-	unsigned int eos_empty;		/* DATA_EMPTY count since then */
++	bool shown[MAX_BUFS];		/* handed out since its decode */
++	bool low_delay;			/* the sequence has no B picture */
++	bool drain_pending;		/* a drain waits for the last picture */
++	unsigned int empty_runs;	/* DATA_EMPTY since the last picture or input */
+ };
+ 
+ 
+@@ -323,7 +325,8 @@
+  */
+ static bool mpeg12m_capture_complete(struct amvdec_session *sess)
+ {
+-	return v4l2_m2m_num_dst_bufs_ready(sess->m2m_ctx) >= sess->num_dst_bufs;
++	return sess->num_dst_bufs &&
++	       v4l2_m2m_num_dst_bufs_ready(sess->m2m_ctx) >= sess->num_dst_bufs;
+ }
+ 
+ static void mpeg12m_next_run(struct codec_mpeg12m *m, bool commit)
+@@ -362,6 +365,7 @@
+ 	}
+ 	m->waiting_buffer = false;
+ 	m->rec = idx;
++	m->shown[idx] = false;
+ 
+ 	save = amvdec_read_dos(core, POWER_CTL_VLD);
+ 	amvdec_write_dos(core, DOS_SW_RESET0, 0xfffffff0);
+@@ -507,10 +511,30 @@
+ 	}
+ }
+ 
+-static void mpeg12m_output(struct codec_mpeg12m *m, int index)
++/*
++ * A picture goes out once, however many of its reasons come. A drain goes on with the stream,
++ * so no picture carries the LAST: the empty buffer that ends the drain does.
++ */
++static void mpeg12m_show(struct codec_mpeg12m *m, int index)
+ {
+-	amvdec_dst_buf_done_idx(m->sess, index, m->pic_offset[index],
++	struct amvdec_session *sess = m->sess;
++	bool flush = sess->output_flush;
++
++	if (index < 0 || m->shown[index])
++		return;
++	m->shown[index] = true;
++	sess->output_flush = true;
++	amvdec_dst_buf_done_idx(sess, index, m->pic_offset[index],
+ 				m->pic_field[index], m->pic_type[index]);
++	sess->output_flush = flush;
++}
++
++/* the newest reference waits for B pictures; a drain hands it out */
++static void mpeg12m_finish_drain(struct codec_mpeg12m *m)
++{
++	m->drain_pending = false;
++	mpeg12m_show(m, m->refs[1]);
++	amvdec_dst_buf_done_empty_last(m->sess);
+ }
+ 
+ /* update_reference(): returns the fw index to output now, or -1 */
+@@ -561,25 +585,9 @@
+ 	if (reg == BUFFEROUT_DATA_EMPTY) {
+ 		mpeg12m_stop_cpu(core);
+ 		m->running = false;
+-		/*
+-		 * The first DATA_EMPTY after the EOS write may predate it, so
+-		 * replay once: the end code lets the last picture finish.
+-		 */
+-		if (READ_ONCE(m->eos) && m->eos_empty++) {
+-			/*
+-			 * EOS consumed: flush the held reference. Input that
+-			 * held no picture (headers, the EOS itself) keeps
+-			 * esparser_queued_bufs > 1, so that frame is not
+-			 * flagged LAST: follow it with an empty one.
+-			 */
+-			if (m->refs[0] >= 0)
+-				mpeg12m_output(m, m->refs[1]);
+-			if (m->refs[0] < 0 ||
+-			    atomic_read(&sess->esparser_queued_bufs) > 0)
+-				amvdec_dst_buf_done_empty_last(sess);
+-			m->refs[0] = m->refs[1] = -1;
+-			goto unlock;
+-		}
++		/* the first DATA_EMPTY after new input may predate it: the second ends the drain */
++		if (m->drain_pending && ++m->empty_runs >= 2)
++			mpeg12m_finish_drain(m);
+ 		/* replay this picture from the last committed state */
+ 		m->waiting_data = true;
+ 		schedule_delayed_work(&m->retry_work, msecs_to_jiffies(10));
+@@ -597,6 +605,7 @@
+ 		goto unlock;
+ 	}
+ 	m->dec_num++;
++	m->empty_runs = 0;
+ 	m->frame_w = amvdec_read_dos(core, MREG_PIC_WIDTH);
+ 	m->frame_h = amvdec_read_dos(core, MREG_PIC_HEIGHT);
+ 	if (!m->frame_w || m->frame_w > 1920)
+@@ -619,8 +628,10 @@
+ 		out = m->refs[0] < 0 ? -1 : index;
+ 
+ 	mpeg12m_save_context(m, reg);
+-	if (out >= 0)
+-		mpeg12m_output(m, out);
++	/* no B picture can come before it: it goes out now, not at the next reference */
++	if (m->low_delay && PICINFO_TYPE(info) != 2)
++		out = index;
++	mpeg12m_show(m, out);
+ 
+ 	schedule_work(&m->restart_work);
+ unlock:
+@@ -647,7 +658,10 @@
+ {
+ 	struct codec_mpeg12m *m = sess->priv;
+ 
+-	if (!m || !READ_ONCE(m->waiting_data))
++	if (!m)
++		return;
++	WRITE_ONCE(m->empty_runs, 0);
++	if (!READ_ONCE(m->waiting_data))
+ 		return;
+ 	mutex_lock(&m->lock);
+ 	if (m->waiting_data) {
+@@ -657,7 +671,50 @@
+ 	mutex_unlock(&m->lock);
+ }
+ 
+-static const u8 mpeg12m_eos_sequence[SZ_1K] = { 0x00, 0x00, 0x01, 0xB7 };
++/* the firmware ends a picture at the next one's start code: the vendor writes one behind each */
++static const u8 mpeg12m_picture_end[] = { 0x00, 0x00, 0x01, 0x00 };
++
++/* A sequence extension's low_delay, ahead of a packet's first picture: 1 or 0, -1 if none */
++static int mpeg12m_packet_low_delay(const u8 *data, u32 size)
++{
++	int low_delay = -1;
++	u32 i;
++
++	for (i = 0; i + 9 < size; i++) {
++		if (data[i] || data[i + 1] || data[i + 2] != 1)
++			continue;
++		if (!data[i + 3])		/* a picture: the rest is its data */
++			break;
++		/* extension_start_code, sequence_extension: low_delay is its 41st bit */
++		if (data[i + 3] == 0xb5 && data[i + 4] >> 4 == 1)
++			low_delay = data[i + 9] >> 7;
++	}
++	return low_delay;
++}
++
++static u32 codec_mpeg12m_wrap_input(struct amvdec_session *sess,
++				    struct vb2_buffer *vb, u32 payload_size)
++{
++	struct codec_mpeg12m *m = sess->priv;
++	u8 *data = vb2_plane_vaddr(vb, 0);
++	int low_delay;
++
++	if (!m || !data)
++		return payload_size;
++	low_delay = mpeg12m_packet_low_delay(data, payload_size);
++	if (low_delay >= 0)
++		WRITE_ONCE(m->low_delay, low_delay);
++	if (payload_size + sizeof(mpeg12m_picture_end) > vb2_plane_size(vb, 0))
++		return payload_size;
++	memcpy(data + payload_size, mpeg12m_picture_end, sizeof(mpeg12m_picture_end));
++	return payload_size + sizeof(mpeg12m_picture_end);
++}
++
++/* a picture decodes into the canvases: no input before every CAPTURE buffer is mapped */
++static bool codec_mpeg12m_can_queue_input(struct amvdec_session *sess)
++{
++	return sess->canvas_num || mpeg12m_capture_complete(sess);
++}
+ 
+ /* async_drain: runs once every OUTPUT buffer went through the parser */
+ static void codec_mpeg12m_drain(struct amvdec_session *sess)
+@@ -666,9 +723,10 @@
+ 
+ 	if (!m)
+ 		return;
+-	esparser_queue_eos(sess->core, mpeg12m_eos_sequence,
+-			   sizeof(mpeg12m_eos_sequence));
+-	WRITE_ONCE(m->eos, true);
++	mutex_lock(&m->lock);
++	m->drain_pending = true;
++	m->empty_runs = 0;
++	mutex_unlock(&m->lock);
+ }
+ 
+ struct amvdec_codec_ops codec_mpeg12_multi_ops = {
+@@ -679,5 +737,8 @@
+ 	.capture_queued = codec_mpeg12m_capture_queued,
+ 	.input_queued = codec_mpeg12m_input_queued,
+ 	.async_drain = true,
++	.drain_keeps_stream = true,
+ 	.drain = codec_mpeg12m_drain,
++	.wrap_input = codec_mpeg12m_wrap_input,
++	.can_queue_input = codec_mpeg12m_can_queue_input,
+ };

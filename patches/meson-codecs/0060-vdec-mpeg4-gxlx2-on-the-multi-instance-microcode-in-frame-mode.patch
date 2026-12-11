@@ -1,0 +1,686 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 10 Dec 2026 23:00:00 -0500
+Subject: [PATCH] media: meson: vdec: mpeg4: the GXLX2 on the multi-instance
+ microcode, in frame mode
+
+The single-instance MPEG-4 microcode ends a picture only at the next
+VOP, so each picture waited for the next packet, and a drain pushed a
+sequence end that ended the stream: START restarted the decoder, and
+the pictures after it lost their references.
+
+Decode the GXLX2's MPEG-4 on xvid_multi, as the vendor's vmpeg4_multi
+runs it on frame-based input: one packet a run, the VIFIFO at the
+packet's start and its bit count the packet's size, a VOP start code
+written behind it so the firmware ends the picture there. The parser's
+size for each packet, padding included, gives the next one's place.
+The driver names the references and the reconstruction target, holds
+the newest reference for B pictures, and hands it out at a drain, the
+stream going on; a VOL that sets low_delay has its I and P pictures
+out as decoded. Headers alone are no picture: nothing is written
+behind them, and what the firmware reports for them is dropped.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ruN a/vdec/Makefile b/vdec/Makefile
+--- a/vdec/Makefile
++++ b/vdec/Makefile
+@@ -3,7 +3,7 @@
+ 
+ meson-vdec-objs = esparser.o vdec.o vdec_helpers.o vdec_platform.o
+ meson-vdec-objs += vdec_1.o vdec_hevc.o
+-meson-vdec-objs += codec_mpeg12.o codec_mpeg12_multi.o codec_mpeg4.o codec_mjpeg.o codec_vc1.o codec_h264.o codec_h264_g12a.o
++meson-vdec-objs += codec_mpeg12.o codec_mpeg12_multi.o codec_mpeg4_multi.o codec_mpeg4.o codec_mjpeg.o codec_vc1.o codec_h264.o codec_h264_g12a.o
+ meson-vdec-objs += codec_h264_g12a_dpb.o
+ meson-vdec-objs += codec_hevc_common.o codec_vp9.o codec_hevc.o
+ meson-vdec-$(CONFIG_VIDEO_MESON_VDEC_KUNIT_TEST) += codec_h264_g12a_dpb_test.o
+diff -ruN a/vdec/codec_mpeg4_multi.c b/vdec/codec_mpeg4_multi.c
+--- a/vdec/codec_mpeg4_multi.c
++++ b/vdec/codec_mpeg4_multi.c
+@@ -0,0 +1,611 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * MPEG-4 decoding with the Amlogic "xvid_multi" firmware, as vmpeg4_multi.c (media_modules) runs
++ * it on frame-based input: one packet a run, the VIFIFO at the packet's start and its bit count
++ * the packet's size, the driver naming the references and the reconstruction target.
++ */
++#include <linux/iopoll.h>
++#include <media/v4l2-mem2mem.h>
++#include <media/videobuf2-dma-contig.h>
++
++#include "codec_mpeg4_multi.h"
++#include "dos_regs.h"
++#include "vdec_helpers.h"
++
++/* protocol registers */
++#define MREG_REF0		AV_SCRATCH_1
++#define MREG_REF1		AV_SCRATCH_2
++#define MP4_RATE		AV_SCRATCH_3
++#define MP4_PIC_WH		AV_SCRATCH_7
++#define MREG_INPUT		AV_SCRATCH_8
++#define MREG_BUFFEROUT		AV_SCRATCH_9
++#define MP4_NOT_CODED_CNT	AV_SCRATCH_A
++#define MP4_OFFSET_REG		AV_SCRATCH_C
++#define MEM_OFFSET_REG		AV_SCRATCH_F
++#define MP4_PIC_INFO		AV_SCRATCH_H
++
++#define SLICE_QP		0x3028
++#define RESYNC_MARKER_LENGTH	0x3038
++#define MB_INFO			0x30b0
++#define DC_AC_CTRL		0x3814
++#define REC_CANVAS_ADDR		0x26c8
++#define ANC2_CANVAS_ADDR	0x2648
++#define PARSER_VIDEO_WP		0x88
++
++#define INPUT_FRAME_BASED	BIT(7)
++#define INPUT_CTX_VALID		BIT(6)
++#define BUFFEROUT_DATA_EMPTY	2
++#define BUFFEROUT_TYPE(x)	(((x) >> 3) & 7)	/* 0 I, 1 P, 2 B */
++#define BUFFEROUT_INTERLACED	BIT(7)
++#define BUFFEROUT_TOP_FIRST	BIT(6)
++#define PIC_INFO_HEADER		1		/* a VOL read: its size in MP4_PIC_WH */
++#define B_PICTURE		2
++
++#define WORKSPACE_SIZE		(12 * SZ_64K)
++#define MAX_BUFS		16
++#define MAX_CHUNKS		32
++#define VIFIFO_ALIGN		8
++
++struct mpeg4m_chunk {
++	u32 offset;			/* from the VIFIFO start */
++	u32 stamp;			/* the parser's offset, which its timestamp has */
++	u32 size;			/* the packet, without the start code behind it */
++	bool has_vop;			/* headers alone have none */
++};
++
++struct codec_mpeg4m {
++	struct amvdec_session *sess;
++	struct mutex lock;		/* refs, chunks, picture state, runs */
++	struct work_struct run_work;
++
++	void *ws_vaddr;
++	dma_addr_t ws_paddr;
++
++	int refs[2];			/* [0] older, [1] newer; -1 = none */
++	u8 ref_use[MAX_BUFS];
++	bool shown[MAX_BUFS];		/* handed out since its decode */
++	u32 pic_offset[MAX_BUFS], pic_field[MAX_BUFS], pic_type[MAX_BUFS];
++	int rec;			/* fw index being reconstructed */
++
++	/* firmware state carried from one packet to the next */
++	bool ctx_valid;
++	u32 pic_wh, rate, mpeg1_2, pic_head, vcop, slice_qp, mb_info;
++	u32 dc_ac, iqidct, resync_len, ai_mb_count;
++
++	struct mpeg4m_chunk chunks[MAX_CHUNKS];
++	unsigned int chunk_head, chunk_count;
++	u32 write_offset;		/* where the parser writes the next packet */
++	u32 write_stamp;		/* the same, counted across VIFIFO wraps */
++	bool running;			/* a packet is being decoded */
++	bool waiting_buffer;		/* no free CAPTURE buffer for the next run */
++	bool drain_pending;
++	bool low_delay;			/* the VOL promises no B VOP */
++	bool input_has_vop;		/* wrap_input's verdict on the packet queued next */
++	u32 input_tail;			/* the bytes it wrote behind that packet */
++};
++
++static u32 mpeg4m_spec(struct amvdec_session *sess, int idx)
++{
++	return sess->canvas_values[idx];
++}
++
++static int mpeg4m_spec_to_index(struct amvdec_session *sess, u32 spec)
++{
++	int i;
++
++	for (i = 0; i < sess->canvas_reg_count; i++)
++		if (sess->canvas_values[i] == spec)
++			return i;
++	return -1;
++}
++
++/*
++ * Canvases are mapped once: mapping the first buffers queued leaves too few for two references and
++ * a picture in flight. With none requested yet, the set is not complete.
++ */
++static bool mpeg4m_capture_complete(struct amvdec_session *sess)
++{
++	return sess->num_dst_bufs &&
++	       v4l2_m2m_num_dst_bufs_ready(sess->m2m_ctx) >= sess->num_dst_bufs;
++}
++
++/* lowest fw index whose CAPTURE buffer is queued and is not a reference */
++static int mpeg4m_find_free(struct codec_mpeg4m *m)
++{
++	struct amvdec_session *sess = m->sess;
++	struct v4l2_m2m_buffer *buf;
++	unsigned long flags;
++	int best = -1, i;
++
++	spin_lock_irqsave(&sess->m2m_ctx->cap_q_ctx.rdy_spinlock, flags);
++	v4l2_m2m_for_each_dst_buf(sess->m2m_ctx, buf) {
++		for (i = 0; i < sess->canvas_reg_count; i++) {
++			if (sess->fw_idx_to_vb2_idx[i] != buf->vb.vb2_buf.index)
++				continue;
++			if (m->ref_use[i] || i == m->refs[0] || i == m->refs[1])
++				break;
++			if (best < 0 || i < best)
++				best = i;
++			break;
++		}
++	}
++	spin_unlock_irqrestore(&sess->m2m_ctx->cap_q_ctx.rdy_spinlock, flags);
++	return best;
++}
++
++/* amvdec_stop() */
++static void mpeg4m_stop_cpu(struct amvdec_core *core)
++{
++	u32 v;
++
++	amvdec_write_dos(core, MPSR, 0);
++	amvdec_write_dos(core, CPSR, 0);
++	readl_poll_timeout(core->dos_base + IMEM_DMA_CTRL, v, !(v & BIT(15)), 10, 100000);
++	readl_poll_timeout(core->dos_base + LMEM_DMA_CTRL, v, !(v & BIT(15)), 10, 100000);
++	amvdec_write_dos(core, DOS_SW_RESET0, BIT(12) | BIT(11));
++	amvdec_write_dos(core, DOS_SW_RESET0, 0);
++	amvdec_read_dos(core, DOS_SW_RESET0);
++}
++
++/* vdec_reset_core(): VLD, VLD part, VIFIFO, MC, DBLK, PIC_DC behind the DMC */
++static void mpeg4m_reset_core(struct amvdec_core *core)
++{
++	u32 save = amvdec_read_dos(core, POWER_CTL_VLD);
++
++	amvdec_write_dos(core, DOS_SW_RESET0, 0xfffffff0);
++	amvdec_write_dos(core, DOS_SW_RESET0, 0);
++	amvdec_write_dos(core, POWER_CTL_VLD, save);
++	amvdec_dmc_close(core, core->platform->dmc_vdec_1);
++	amvdec_write_dos(core, DOS_SW_RESET0, BIT(3) | BIT(4) | BIT(5) | BIT(7) | BIT(8) | BIT(9));
++	amvdec_write_dos(core, DOS_SW_RESET0, 0);
++	amvdec_dmc_open(core, core->platform->dmc_vdec_1);
++}
++
++/* vdec_prepare_input() for a frame: the VIFIFO from the packet's aligned start */
++static void mpeg4m_vififo_at(struct codec_mpeg4m *m, const struct mpeg4m_chunk *chunk)
++{
++	struct amvdec_session *sess = m->sess;
++	struct amvdec_core *core = sess->core;
++	u32 start = sess->vififo_paddr + ALIGN_DOWN(chunk->offset, VIFIFO_ALIGN);
++
++	amvdec_write_dos(core, VLD_MEM_VIFIFO_CONTROL, 0);
++	amvdec_write_dos(core, DOS_SW_RESET0, BIT(5) | BIT(4) | BIT(3));
++	amvdec_write_dos(core, DOS_SW_RESET0, 0);
++	amvdec_write_dos(core, POWER_CTL_VLD, BIT(4));
++	amvdec_write_dos(core, VLD_MEM_VIFIFO_START_PTR, sess->vififo_paddr);
++	amvdec_write_dos(core, VLD_MEM_VIFIFO_END_PTR, sess->vififo_paddr + sess->vififo_size - 8);
++	amvdec_write_dos(core, VLD_MEM_VIFIFO_CURR_PTR, start);
++	amvdec_write_dos(core, VLD_MEM_VIFIFO_CONTROL, 1);
++	amvdec_write_dos(core, VLD_MEM_VIFIFO_CONTROL, 0);
++	amvdec_write_dos(core, VLD_MEM_VIFIFO_BUF_CNTL, MEM_BUFCTRL_MANUAL);
++	amvdec_write_dos(core, VLD_MEM_VIFIFO_RP, start);
++	amvdec_write_dos(core, VLD_MEM_VIFIFO_WP, amvdec_read_parser(core, PARSER_VIDEO_WP));
++	amvdec_write_dos(core, VLD_MEM_VIFIFO_CONTROL, (0x11 << 16) | BIT(10));
++	/* back to parser-fed mode: in MANUAL mode the VLD WP stays put */
++	amvdec_write_dos(core, VLD_MEM_VIFIFO_BUF_CNTL, 0);
++	amvdec_write_dos_bits(core, VLD_MEM_VIFIFO_CONTROL, BIT(2) | BIT(1));
++	amvdec_write_dos(core, VIFF_BIT_CNT,
++			 (chunk->size + chunk->offset % VIFIFO_ALIGN) * BITS_PER_BYTE);
++}
++
++/* vmpeg4_hw_ctx_restore() minus the canvas setup done once */
++static void mpeg4m_program_picture(struct codec_mpeg4m *m, u32 input)
++{
++	struct amvdec_session *sess = m->sess;
++	struct amvdec_core *core = sess->core;
++	int ref0 = m->refs[0] < 0 ? m->refs[1] : m->refs[0];
++
++	amvdec_write_dos(core, MREG_REF0, ref0 < 0 ? 0xffffffff : mpeg4m_spec(sess, ref0));
++	amvdec_write_dos(core, MREG_REF1, m->refs[1] < 0 ? 0xffffffff :
++			 mpeg4m_spec(sess, m->refs[1]));
++	amvdec_write_dos(core, REC_CANVAS_ADDR, mpeg4m_spec(sess, m->rec));
++	amvdec_write_dos(core, ANC2_CANVAS_ADDR, mpeg4m_spec(sess, m->rec));
++	amvdec_write_dos(core, MEM_OFFSET_REG, m->ws_paddr);
++	amvdec_write_dos(core, PSCALE_CTRL, 0);
++	amvdec_write_dos(core, MREG_BUFFEROUT, 0x10000);
++	amvdec_write_dos(core, ASSIST_MBOX1_CLR_REG, 1);
++	amvdec_write_dos(core, ASSIST_MBOX1_MASK, 1);
++	amvdec_write_dos(core, MP4_NOT_CODED_CNT, 0);
++	amvdec_write_dos(core, MP4_PIC_INFO, 0);
++	amvdec_write_dos_bits(core, MDEC_PIC_DC_CTRL, BIT(17));	/* NV12 */
++	amvdec_write_dos(core, MDEC_PIC_DC_THRESH, 0x404038aa);
++	amvdec_write_dos(core, MP4_PIC_WH, m->ctx_valid ? m->pic_wh :
++			 (sess->width << 16) | sess->height);
++	amvdec_write_dos(core, MP4_RATE, m->rate);
++	if (m->ctx_valid) {
++		amvdec_write_dos(core, DC_AC_CTRL, m->dc_ac);
++		amvdec_write_dos(core, IQIDCT_CONTROL, m->iqidct);
++		amvdec_write_dos(core, RESYNC_MARKER_LENGTH, m->resync_len);
++		amvdec_write_dos(core, RV_AI_MB_COUNT, m->ai_mb_count);
++	}
++	amvdec_write_dos(core, MPEG1_2_REG, m->ctx_valid ? m->mpeg1_2 : 1);
++	amvdec_write_dos(core, VCOP_CTRL_REG, m->vcop);
++	amvdec_write_dos(core, PIC_HEAD_INFO, m->pic_head);
++	amvdec_write_dos(core, SLICE_QP, m->slice_qp);
++	amvdec_write_dos(core, MB_INFO, m->mb_info);
++	amvdec_write_dos(core, MREG_INPUT, input | (m->ctx_valid ? INPUT_CTX_VALID : 0));
++}
++
++/* vmpeg4_save_hw_context() */
++static void mpeg4m_save_context(struct codec_mpeg4m *m)
++{
++	struct amvdec_core *core = m->sess->core;
++
++	m->mpeg1_2 = amvdec_read_dos(core, MPEG1_2_REG);
++	m->vcop = amvdec_read_dos(core, VCOP_CTRL_REG);
++	m->pic_head = amvdec_read_dos(core, PIC_HEAD_INFO);
++	m->slice_qp = amvdec_read_dos(core, SLICE_QP);
++	m->pic_wh = amvdec_read_dos(core, MP4_PIC_WH);
++	m->rate = amvdec_read_dos(core, MP4_RATE);
++	m->mb_info = amvdec_read_dos(core, MB_INFO);
++	m->dc_ac = amvdec_read_dos(core, DC_AC_CTRL);
++	m->iqidct = amvdec_read_dos(core, IQIDCT_CONTROL);
++	m->resync_len = amvdec_read_dos(core, RESYNC_MARKER_LENGTH);
++	m->ai_mb_count = amvdec_read_dos(core, RV_AI_MB_COUNT);
++	m->ctx_valid = true;
++}
++
++/* amvdec_start() */
++static void mpeg4m_start_cpu(struct amvdec_core *core)
++{
++	amvdec_read_dos(core, DOS_SW_RESET0);
++	amvdec_write_dos(core, DOS_SW_RESET0, BIT(12) | BIT(11));
++	amvdec_write_dos(core, DOS_SW_RESET0, 0);
++	amvdec_read_dos(core, DOS_SW_RESET0);
++	amvdec_write_dos(core, MPSR, 1);
++}
++
++/* A picture goes out once; a drain goes on with the stream, so no picture carries the LAST */
++static void mpeg4m_show(struct codec_mpeg4m *m, int index)
++{
++	struct amvdec_session *sess = m->sess;
++	bool flush = sess->output_flush;
++
++	if (index < 0 || m->shown[index])
++		return;
++	m->shown[index] = true;
++	sess->output_flush = true;
++	amvdec_dst_buf_done_idx(sess, index, m->pic_offset[index], m->pic_field[index],
++				m->pic_type[index]);
++	sess->output_flush = flush;
++}
++
++/* the newest reference waits for B pictures; a drain hands it out */
++static void mpeg4m_finish_drain(struct codec_mpeg4m *m)
++{
++	m->drain_pending = false;
++	mpeg4m_show(m, m->refs[1]);
++	amvdec_dst_buf_done_empty_last(m->sess);
++}
++
++/* run(): the next queued packet, if a CAPTURE buffer is free for it */
++static void mpeg4m_next_run(struct codec_mpeg4m *m)
++{
++	struct amvdec_session *sess = m->sess;
++	struct amvdec_core *core = sess->core;
++	const struct mpeg4m_chunk *chunk;
++	int idx;
++
++	if (m->running)
++		return;
++	if (!m->chunk_count) {
++		if (m->drain_pending)
++			mpeg4m_finish_drain(m);
++		return;
++	}
++	if (!sess->canvas_num &&
++	    (!mpeg4m_capture_complete(sess) ||
++	     amvdec_set_canvases(sess, (u32[]){ ANC0_CANVAS_ADDR, 0 }, (u32[]){ MAX_BUFS, 0 }))) {
++		m->waiting_buffer = true;
++		return;
++	}
++	idx = mpeg4m_find_free(m);
++	if (idx < 0) {
++		m->waiting_buffer = true;
++		return;
++	}
++	m->waiting_buffer = false;
++	m->rec = idx;
++	m->shown[idx] = false;
++
++	chunk = &m->chunks[m->chunk_head];
++	mpeg4m_stop_cpu(core);
++	mpeg4m_reset_core(core);
++	mpeg4m_vififo_at(m, chunk);
++	mpeg4m_program_picture(m, INPUT_FRAME_BASED | (chunk->offset % VIFIFO_ALIGN));
++	mpeg4m_start_cpu(core);
++	m->running = true;
++}
++
++static void mpeg4m_chunk_done(struct codec_mpeg4m *m)
++{
++	mpeg4m_stop_cpu(m->sess->core);
++	amvdec_write_dos(m->sess->core, ASSIST_MBOX1_MASK, 0);
++	m->running = false;
++	m->chunk_head = (m->chunk_head + 1) % MAX_CHUNKS;
++	m->chunk_count--;
++	schedule_work(&m->run_work);
++}
++
++static void mpeg4m_run_work(struct work_struct *work)
++{
++	struct codec_mpeg4m *m = container_of(work, struct codec_mpeg4m, run_work);
++
++	mutex_lock(&m->lock);
++	mpeg4m_next_run(m);
++	mutex_unlock(&m->lock);
++}
++
++static int codec_mpeg4m_start(struct amvdec_session *sess)
++{
++	struct amvdec_core *core = sess->core;
++	struct codec_mpeg4m *m;
++
++	m = kzalloc(sizeof(*m), GFP_KERNEL);
++	if (!m)
++		return -ENOMEM;
++	m->sess = sess;
++	mutex_init(&m->lock);
++	INIT_WORK(&m->run_work, mpeg4m_run_work);
++	m->refs[0] = m->refs[1] = -1;
++	m->ws_vaddr = dma_alloc_coherent(core->dev, WORKSPACE_SIZE, &m->ws_paddr, GFP_KERNEL);
++	if (!m->ws_vaddr) {
++		kfree(m);
++		return -ENOMEM;
++	}
++	sess->keyframe_found = 1;
++	sess->priv = m;
++
++	/* vdec_1 starts the firmware right after: no packet yet, it waits on an empty budget */
++	amvdec_write_dos(core, VIFF_BIT_CNT, 0);
++	mpeg4m_program_picture(m, INPUT_FRAME_BASED);
++	amvdec_write_dos(core, ASSIST_MBOX1_MASK, 0);
++	return 0;
++}
++
++static int codec_mpeg4m_stop(struct amvdec_session *sess)
++{
++	struct codec_mpeg4m *m = sess->priv;
++
++	if (!m)
++		return 0;
++	cancel_work_sync(&m->run_work);
++	dma_free_coherent(sess->core->dev, WORKSPACE_SIZE, m->ws_vaddr, m->ws_paddr);
++	kfree(m);
++	sess->priv = NULL;
++	return 0;
++}
++
++/* update_ref(): returns the fw index to output now, or -1 */
++static int mpeg4m_update_reference(struct codec_mpeg4m *m, int index)
++{
++	int out;
++
++	m->ref_use[index]++;
++	if (m->refs[1] < 0) {
++		m->refs[1] = index;
++		return -1;
++	}
++	if (m->refs[0] >= 0)
++		m->ref_use[m->refs[0]]--;
++	out = m->refs[1];
++	m->refs[0] = m->refs[1];
++	m->refs[1] = index;
++	return out;
++}
++
++static irqreturn_t codec_mpeg4m_threaded_isr(struct amvdec_session *sess)
++{
++	struct codec_mpeg4m *m = sess->priv;
++	struct amvdec_core *core = sess->core;
++	u32 reg, field = V4L2_FIELD_NONE;
++	int index, out;
++
++	if (!m)
++		return IRQ_HANDLED;
++	/* a VOL read: the size is the client's, the run goes on */
++	if (amvdec_read_dos(core, MP4_PIC_INFO) == PIC_INFO_HEADER) {
++		amvdec_write_dos(core, MP4_PIC_INFO, 0);
++		return IRQ_HANDLED;
++	}
++
++	mutex_lock(&m->lock);
++	if (!m->running)
++		goto unlock;
++	reg = amvdec_read_dos(core, MREG_BUFFEROUT);
++	if (reg == BUFFEROUT_DATA_EMPTY || !m->chunks[m->chunk_head].has_vop) {
++		/* a packet with no picture, such as headers alone: their state is kept */
++		mpeg4m_save_context(m);
++		mpeg4m_chunk_done(m);
++		goto unlock;
++	}
++
++	index = mpeg4m_spec_to_index(sess, amvdec_read_dos(core, REC_CANVAS_ADDR));
++	if (index < 0) {
++		dev_err(core->dev, "MPEG-4: unknown REC canvas\n");
++		amvdec_abort(sess);
++		goto unlock;
++	}
++	if (reg & BUFFEROUT_INTERLACED)
++		field = (reg & BUFFEROUT_TOP_FIRST) ? V4L2_FIELD_INTERLACED_TB :
++						      V4L2_FIELD_INTERLACED_BT;
++	m->pic_offset[index] = m->chunks[m->chunk_head].stamp;
++	m->pic_field[index] = field;
++	m->pic_type[index] = BUFFEROUT_TYPE(reg) + 1;	/* I=1 P=2 B=3 */
++	if (BUFFEROUT_TYPE(reg) != B_PICTURE)
++		out = mpeg4m_update_reference(m, index);
++	else					/* B: no reference yet, dropped */
++		out = m->refs[1] < 0 ? -1 : index;
++
++	mpeg4m_save_context(m);
++	/* no B VOP can come before it: it goes out now, not at the next reference */
++	if (m->low_delay && BUFFEROUT_TYPE(reg) != B_PICTURE)
++		out = index;
++	mpeg4m_show(m, out);
++	mpeg4m_chunk_done(m);
++unlock:
++	mutex_unlock(&m->lock);
++	return IRQ_HANDLED;
++}
++
++static irqreturn_t codec_mpeg4m_isr(struct amvdec_session *sess)
++{
++	amvdec_write_dos(sess->core, ASSIST_MBOX1_CLR_REG, 1);
++	return IRQ_WAKE_THREAD;
++}
++
++static void codec_mpeg4m_capture_queued(struct amvdec_session *sess)
++{
++	struct codec_mpeg4m *m = sess->priv;
++
++	if (m && READ_ONCE(m->waiting_buffer))
++		schedule_work(&m->run_work);
++}
++
++/* the firmware ends a picture at the next one's start code: the vendor writes one behind each */
++static const u8 mpeg4m_picture_end[] = { 0x00, 0x00, 0x01, 0xb6 };
++
++struct mpeg4m_bits {
++	const u8 *data;
++	u32 size, pos;			/* in bits */
++};
++
++static u32 mpeg4m_bits(struct mpeg4m_bits *b, unsigned int n)
++{
++	u32 v = 0;
++
++	while (n--) {
++		v <<= 1;
++		if (b->pos < b->size)
++			v |= (b->data[b->pos / 8] >> (7 - b->pos % 8)) & 1;
++		b->pos++;
++	}
++	return v;
++}
++
++/* a VOL's low_delay ahead of the packet's first VOP: 1 or 0, -1 if none (ISO 14496-2 6.2.3) */
++static int mpeg4m_packet_low_delay(const u8 *data, u32 size)
++{
++	struct mpeg4m_bits b;
++	u32 i;
++
++	for (i = 0; i + 4 < size; i++) {
++		if (data[i] || data[i + 1] || data[i + 2] != 1)
++			continue;
++		if (data[i + 3] == 0xb6)		/* a VOP: the rest is its data */
++			break;
++		if ((data[i + 3] & 0xf0) != 0x20)	/* video_object_layer_start_code */
++			continue;
++		b = (struct mpeg4m_bits){ data + i + 4, (size - i - 4) * 8, 0 };
++		mpeg4m_bits(&b, 9);			/* random_accessible_vol, object type */
++		if (mpeg4m_bits(&b, 1))			/* is_object_layer_identifier */
++			mpeg4m_bits(&b, 7);
++		if (mpeg4m_bits(&b, 4) == 15)		/* aspect_ratio_info: extended PAR */
++			mpeg4m_bits(&b, 16);
++		if (!mpeg4m_bits(&b, 1))		/* vol_control_parameters */
++			return -1;
++		mpeg4m_bits(&b, 2);			/* chroma_format */
++		return mpeg4m_bits(&b, 1);
++	}
++	return -1;
++}
++
++static bool mpeg4m_packet_has_vop(const u8 *data, u32 size)
++{
++	u32 i;
++
++	for (i = 0; i + 3 < size; i++)
++		if (!data[i] && !data[i + 1] && data[i + 2] == 1 && data[i + 3] == 0xb6)
++			return true;
++	return false;
++}
++
++static u32 codec_mpeg4m_wrap_input(struct amvdec_session *sess, struct vb2_buffer *vb,
++				   u32 payload_size)
++{
++	struct codec_mpeg4m *m = sess->priv;
++	u8 *data = vb2_plane_vaddr(vb, 0);
++	bool has_vop = !data || mpeg4m_packet_has_vop(data, payload_size);
++
++	int low_delay = data ? mpeg4m_packet_low_delay(data, payload_size) : -1;
++
++	if (m) {
++		m->input_has_vop = has_vop;
++		m->input_tail = 0;
++		if (low_delay >= 0)
++			WRITE_ONCE(m->low_delay, low_delay);
++	}
++	/* behind headers alone, the firmware would take the code for a picture to decode */
++	if (!data || !has_vop ||
++	    payload_size + sizeof(mpeg4m_picture_end) > vb2_plane_size(vb, 0))
++		return payload_size;
++	memcpy(data + payload_size, mpeg4m_picture_end, sizeof(mpeg4m_picture_end));
++	if (m)
++		m->input_tail = sizeof(mpeg4m_picture_end);
++	return payload_size + sizeof(mpeg4m_picture_end);
++}
++
++/* the packet's place in the VIFIFO: each takes its payload and the parser's padding */
++static void codec_mpeg4m_input_queued(struct amvdec_session *sess, struct vb2_v4l2_buffer *vbuf,
++				      u32 payload_size, u32 parser_size)
++{
++	struct codec_mpeg4m *m = sess->priv;
++	struct mpeg4m_chunk *chunk;
++
++	v4l2_m2m_buf_done(vbuf, VB2_BUF_STATE_DONE);
++	if (!m)
++		return;
++	mutex_lock(&m->lock);
++	if (m->chunk_count == MAX_CHUNKS) {
++		dev_err(sess->core->dev, "MPEG-4: too many packets queued\n");
++		amvdec_abort(sess);
++	} else {
++		chunk = &m->chunks[(m->chunk_head + m->chunk_count) % MAX_CHUNKS];
++		chunk->offset = m->write_offset;
++		chunk->stamp = m->write_stamp;
++		chunk->has_vop = m->input_has_vop;
++		chunk->size = payload_size - m->input_tail;
++		m->chunk_count++;
++		mpeg4m_next_run(m);
++	}
++	m->write_offset = (m->write_offset + parser_size) % sess->vififo_size;
++	m->write_stamp += parser_size;
++	mutex_unlock(&m->lock);
++}
++
++/* a packet decodes into the canvases: no input before every CAPTURE buffer is mapped */
++static bool codec_mpeg4m_can_queue_input(struct amvdec_session *sess)
++{
++	struct codec_mpeg4m *m = sess->priv;
++
++	return (sess->canvas_num || mpeg4m_capture_complete(sess)) &&
++	       (!m || READ_ONCE(m->chunk_count) < MAX_CHUNKS);
++}
++
++/* async_drain: runs once every OUTPUT buffer went through the parser */
++static void codec_mpeg4m_drain(struct amvdec_session *sess)
++{
++	struct codec_mpeg4m *m = sess->priv;
++
++	if (!m)
++		return;
++	mutex_lock(&m->lock);
++	m->drain_pending = true;
++	if (!m->running && !m->chunk_count)
++		mpeg4m_finish_drain(m);
++	mutex_unlock(&m->lock);
++}
++
++struct amvdec_codec_ops codec_mpeg4_multi_ops = {
++	.start = codec_mpeg4m_start,
++	.stop = codec_mpeg4m_stop,
++	.isr = codec_mpeg4m_isr,
++	.threaded_isr = codec_mpeg4m_threaded_isr,
++	.capture_queued = codec_mpeg4m_capture_queued,
++	.input_queued_buf = codec_mpeg4m_input_queued,
++	.can_queue_input = codec_mpeg4m_can_queue_input,
++	.wrap_input = codec_mpeg4m_wrap_input,
++	.async_drain = true,
++	.drain_keeps_stream = true,
++	.drain = codec_mpeg4m_drain,
++};
+diff -ruN a/vdec/codec_mpeg4_multi.h b/vdec/codec_mpeg4_multi.h
+--- a/vdec/codec_mpeg4_multi.h
++++ b/vdec/codec_mpeg4_multi.h
+@@ -0,0 +1,9 @@
++/* SPDX-License-Identifier: GPL-2.0+ */
++#ifndef __MESON_VDEC_CODEC_MPEG4_MULTI_H_
++#define __MESON_VDEC_CODEC_MPEG4_MULTI_H_
++
++#include "vdec.h"
++
++extern struct amvdec_codec_ops codec_mpeg4_multi_ops;
++
++#endif
+diff -ruN a/vdec/vdec_platform.c b/vdec/vdec_platform.c
+--- a/vdec/vdec_platform.c
++++ b/vdec/vdec_platform.c
+@@ -14,6 +14,7 @@
+ #include "codec_mjpeg.h"
+ #include "codec_vc1.h"
+ #include "codec_mpeg12_multi.h"
++#include "codec_mpeg4_multi.h"
+ #include "codec_h264.h"
+ #include "codec_h264_g12a.h"
+ #include "codec_hevc.h"
+@@ -175,8 +176,8 @@
+ 		.max_width = 1920,
+ 		.max_height = 1080,
+ 		.vdec_ops = &vdec_1_ops,
+-		.codec_ops = &codec_mpeg4_ops,
+-		.firmware_path = "meson/vdec/gxl_mpeg4_5.bin",
++		.codec_ops = &codec_mpeg4_multi_ops,
++		.firmware_path = "meson/vdec/gxl_xvid_multi.bin",
+ 		.pixfmts_cap = { V4L2_PIX_FMT_NV12M, V4L2_PIX_FMT_YUV420M, 0 },
+ 		.flags = V4L2_FMT_FLAG_COMPRESSED,
+ 	}, {

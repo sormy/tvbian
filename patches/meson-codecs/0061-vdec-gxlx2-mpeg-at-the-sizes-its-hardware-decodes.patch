@@ -1,0 +1,108 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Fri, 11 Dec 2026 01:00:00 -0500
+Subject: [PATCH] media: meson: vdec: the GXLX2's MPEG at the sizes its
+ hardware decodes
+
+The GXLX2 capped MPEG-1/2 and MPEG-4 at 1920x1080, and the MPEG-1/2
+codec at 1920x1088, so a portrait 1080x1920 or a 1920x1200 stream was
+set up at the wrong size and gave no picture. The hardware decodes far
+past that. Measured on an S905L3, 3 pictures each, against software:
+
+  MPEG-1/2: 4080x2800 at 71.8 dB, 4000x2250 at 29.7 fps;
+            4112x2160 and 2048x2816 broken (5 dB).
+  MPEG-4:   any shape to 21760 macroblocks, 2176x2560, 4096x1024 and
+            1024x4096 at 74 dB; 21780 (3520x1584) at 46 dB, 21888
+            (2304x2432) at 31 dB. A larger workspace changes nothing:
+            the limit is the microcode's.
+
+So MPEG-1/2 go to 4096x2800 and MPEG-4 to 4096x4096 within 21760
+macroblocks, a limit the format now carries as max_mbs.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ru a/vdec/codec_mpeg12_multi.c b/vdec/codec_mpeg12_multi.c
+--- a/vdec/codec_mpeg12_multi.c
++++ b/vdec/codec_mpeg12_multi.c
+@@ -608,10 +608,6 @@
+ 	m->empty_runs = 0;
+ 	m->frame_w = amvdec_read_dos(core, MREG_PIC_WIDTH);
+ 	m->frame_h = amvdec_read_dos(core, MREG_PIC_HEIGHT);
+-	if (!m->frame_w || m->frame_w > 1920)
+-		m->frame_w = 1920;
+-	if (!m->frame_h || m->frame_h > 1088)
+-		m->frame_h = 1088;
+ 
+ 	if (!(info & PICINFO_PROG) ||
+ 	    ((seq & SEQINFO_EXT_AVAILABLE) && !(seq & SEQINFO_PROG)))
+diff -ru a/vdec/vdec.c b/vdec/vdec.c
+--- a/vdec/vdec.c
++++ b/vdec/vdec.c
+@@ -1192,6 +1192,11 @@
+ 
+ 	pixmp->width  = clamp(pixmp->width,  (u32)AMVDEC_MIN_WIDTH, fmt_out->max_width);
+ 	pixmp->height = clamp(pixmp->height, (u32)AMVDEC_MIN_HEIGHT, fmt_out->max_height);
++	if (fmt_out->max_mbs) {
++		u32 mb_width = DIV_ROUND_UP(pixmp->width, 16);
++
++		pixmp->height = min(pixmp->height, fmt_out->max_mbs / mb_width * 16);
++	}
+ 	output_size = get_output_size(fmt_out->codec_ops,
+ 				      pixmp->width, pixmp->height);
+ 
+diff -ru a/vdec/vdec.h b/vdec/vdec.h
+--- a/vdec/vdec.h
++++ b/vdec/vdec.h
+@@ -277,6 +277,7 @@
+  * @max_buffers: maximum amount of CAPTURE (dst) buffers
+  * @max_width: maximum picture width supported
+  * @max_height: maximum picture height supported
++ * @max_mbs: most 16x16 macroblocks a picture may have, 0 for no limit past the size's
+  * @flags: enum flags associated with this pixfmt
+  * @vdec_ops: the VDEC operations that support this format
+  * @codec_ops: the codec operations that support this format
+@@ -289,6 +290,7 @@
+ 	u32 max_buffers;
+ 	u32 max_width;
+ 	u32 max_height;
++	u32 max_mbs;
+ 	u32 flags;
+ 
+ 	struct amvdec_ops *vdec_ops;
+diff -ru a/vdec/vdec_platform.c b/vdec/vdec_platform.c
+--- a/vdec/vdec_platform.c
++++ b/vdec/vdec_platform.c
+@@ -151,8 +151,8 @@
+ 		.pixfmt = V4L2_PIX_FMT_MPEG1,
+ 		.min_buffers = 8,
+ 		.max_buffers = 16,
+-		.max_width = 1920,
+-		.max_height = 1080,
++		.max_width = 4096,
++		.max_height = 2800,
+ 		.vdec_ops = &vdec_1_ops,
+ 		.codec_ops = &codec_mpeg12_multi_ops,
+ 		.firmware_path = "meson/vdec/gxl_mpeg12_multi.bin",
+@@ -162,8 +162,8 @@
+ 		.pixfmt = V4L2_PIX_FMT_MPEG2,
+ 		.min_buffers = 8,
+ 		.max_buffers = 16,
+-		.max_width = 1920,
+-		.max_height = 1080,
++		.max_width = 4096,
++		.max_height = 2800,
+ 		.vdec_ops = &vdec_1_ops,
+ 		.codec_ops = &codec_mpeg12_multi_ops,
+ 		.firmware_path = "meson/vdec/gxl_mpeg12_multi.bin",
+@@ -173,8 +173,9 @@
+ 		.pixfmt = V4L2_PIX_FMT_MPEG4,
+ 		.min_buffers = 8,
+ 		.max_buffers = 8,
+-		.max_width = 1920,
+-		.max_height = 1080,
++		.max_width = 4096,
++		.max_height = 4096,
++		.max_mbs = 21760,
+ 		.vdec_ops = &vdec_1_ops,
+ 		.codec_ops = &codec_mpeg4_multi_ops,
+ 		.firmware_path = "meson/vdec/gxl_xvid_multi.bin",

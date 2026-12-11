@@ -2242,3 +2242,136 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   Constrained Baseline and Main pass, 48.4 dB alike (entropy coding is lossless), High `unoffered`;
   H.264 1280x720 and 1920x1080 pass as before. `vaapi`: Constrained Baseline passes.
 - `amvenc_avc` requests `enc-irq` per encode and frees it on close: no counter before or after.
+
+## 2026-12-10 — H.264 on the multi-instance microcode (`meson-codecs/0057`)
+
+- The GXLX2's H.264 moved from `codec_h264` and `gxl_h264.bin` to `codec_h264_g12a` and the
+  factory's `gxlx2/g12a_h264_multi.bin`. First run on 7.3.8: an endless configure, each resume
+  during it restarting the search (`SEARCH_HEAD`), the firmware asking for the sequence again.
+- Fixed one by one, each by its own run: a resume during configure needs nothing; the firmware waits
+  after `CONFIG_DONE` for the DPB's sizes in `AV_SCRATCH_0` (stalled at `mpc 0x4a`), as the vendor's
+  `vh264_set_params` writes them; the run decodes on after `CONFIG_DONE` (a yield made the next run
+  search past the IDR, `0x83` the firmware's `H264_STATE_SEARCH_HEAD`); a run decoding on must not
+  rewind to the SPS (`restore_config_rp`), or every picture decoded twice.
+- The firmware asks for the sequence on every run. As the vendor, a new sequence is a new
+  `seq_info2` or DPB: the repeat reported `chroma_format_idc` 0, and the whole-config compare reset
+  the DPB, `unable to reorder H.264 L0 references` with no reference left.
+- `vdec_1_resume` reset all of DOS (`0xfffffffc`), the assist registers with it; the vendor's
+  `vdec_reset_core` and `amvdec_start` keep them. Kept for a resumed run; a session after another
+  reset afresh, or the box hung on the second session. The vendor mask without the CPUs (bits
+  11, 12) hung the SoC too.
+- Chroma 8 rows low in every frame, luma exact: the G12A entry's single-plane NV12, its chroma
+  offset at the coded 1088 lines. NV12M only, as the legacy entry.
+- A picture goes out once decoded, a reference too: no picture is decoded into a buffer a DPB slot
+  holds. The drain ends with an empty LAST when none is held. An SPS above 8 bits is refused; the
+  legacy codec's reader, shared, now stops at the first slice: scanning whole packets cost 35%.
+- 7.3.8, the module from the patch: `--suite lockstep` H.264 passes, 10 of 10, 0 late, where the
+  legacy microcode was a picture late; `--suite decode` H.264 the same verdict as stock in every
+  case, bit-exact to 3840x2160, 10-bit refused. Four sessions back to back, a module reload among
+  them: no hang.
+- Slower than stock, measured back to back: 1080p 87.4 fps against 116–169, 4K 26.7 against 30–31. A
+  1080p picture takes the firmware about 8 ms, slice to picture done; the rest is the run's restart
+  per packet.
+- Packaged, both kernels built with `0057` and installed, entered by kexec: lockstep H.264, HEVC and
+  VP9 pass; the H.264 decode suite as stock, 1080p 101.6 fps on 6.18.67 and 93.9 on 7.3.8, 4K 27.5
+  and 26.7. 7.3.8: decode and drain at 1080p for MPEG-1/2/4, HEVC, HEVC 10-bit, VP9, MJPEG and H.264
+  all pass.
+- The VA path, reported on 7.3.8: FFmpeg reading each picture back failed at the first one, `0x83`
+  at timeout with 142 bytes queued. Reproduced with lockstep and the first frame's parameter sets in
+  a packet of their own: no picture. The firmware parses them, asks for data, and on the next run
+  reaches the slice without a `CONFIG_REQUEST`. Not the run's `DECODE_SEQINFO` (0 both times) nor
+  `M4_CONTROL_REG` bit 13, the vendor's per chunk. Putting the sets in front of the slice in its
+  packet configures, then stalls after the capture's setup: the first run's state persists. Fixed in
+  `0057`: a packet with no slice waits in the FIFO, the next run covers both, its timestamp dropped.
+  Its own `held` timestamp had kept `input_pending` set, the next packet never queued. `video.py`'s
+  `lockstep` now runs `-apart` for H.264 and HEVC and checks each picture's timestamp: H.264
+  `-apart` fails on the installed `0057` (0 pictures) and passes with the fix; HEVC passes either
+  way; no picture misstamped.
+- MPEG-1/2 one picture late in lockstep even with `low_delay`: the firmware's hold, not the
+  driver's. A driver patch for `low_delay` alone moved nothing and is dropped; the findings are in
+  `docs/todo/amlogic.md`.
+- The packages with that fix: the drain suite hung the box on 7.3.8, H.264 with CAPTURE first, then
+  on a rerun MPEG-4 with CAPTURE first; no ramoops record, the watchdog's reset. H.264's case alone
+  passed 10 times. A/B on 7.3.8, one boot, the drain suite three times: the tree's module without
+  `0057` passed all three; with it, a hang in the first round both times. `0057` had made every new
+  session reload its microcode, for every codec, to keep H.264's assist registers from another
+  session; a reload's DMA is where the decoder hung before. Now the microcode reloads as upstream
+  has it, and H.264 keeps the assist registers only for the session that left them: three drain
+  rounds, lockstep, four H.264 sessions back to back and two at once, three times, pass, nothing in
+  the kernel log.
+- Packaged, both kernels with that `0057`, entered by kexec: two rounds of lockstep and drain each,
+  no reset; all pass but lockstep MPEG-1/2 and MPEG-4, one picture late as before. H.264 1080p 106.6
+  fps on 6.18.67; on 7.3.8 71.0 right after the drain rounds, then 89.3 and 97.2. 4K 26.3 on both.
+- FFmpeg reading each VA picture back still failed at the first one on 7.3.8. Reproduced without the
+  VA driver, step by step: its SPS and PPS ahead of x264's slices failed lockstep, x264's own stream
+  passed, and the difference was the leading AUD, or the SEI. The replay after `CONFIG_DONE` started
+  at `VLD_MEM_VIFIFO_RP` read as the chunk was queued, `0x200` into it, the fetch ahead; then at the
+  parser's write offset, and still failed: the restarted search misses a start code at its first
+  byte, and with the SPS there the firmware's repeat request reported `seq_info2` `0x4078004` for
+  `0x831fe078`. The replay now starts 256 bytes ahead, in zeros: all pass.
+- A drain sent right after a packet, with CAPTURE set up first: one picture, then no LAST. The
+  interrupt path ended the drain with nothing held to carry it; it now gives an empty LAST.
+- `video.py`'s `lockstep` gained `-bare`, packets without AUD or SEI as the VA driver sends them,
+  and `-synced`, CAPTURE first and a drain after each frame: H.264 fails both on the installed
+  `0057`, passes both with the fix. HEVC passes all four. `-synced` fails MPEG-2 (2 pictures of 10),
+  MPEG-4 (11 of 10) and VP9 (aborted after the first) on either module.
+- FFmpeg's readback then ran 5 pictures, to the VA driver's drain and reopen at picture 6, a P
+  picture: no decoder configures there; reported to the VA driver's owner.
+- Packaged, both kernels with these fixes: lockstep H.264 and HEVC pass in every mode on 7.3.8 and
+  6.18.67; FFmpeg's VA readback of a 1080p60 Constrained Baseline stream, 300 pictures of 300, each
+  bit-exact against software decoding, on both. Two resets on 7.3.8 during the suites, MPEG-2
+  lockstep after MJPEG's `-synced` and MJPEG's drain after the lockstep suite; neither pair repeated
+  in three targeted runs each, nor did the suites in two more rounds.
+- The VA driver's owner, on 7.3.8 with these fixes: FFmpeg's readback of a real 1080p60 Constrained
+  Baseline clip, 2137 pictures of 2137 bit-exact against software, 26.1 s, no session aborted, no
+  reset; the same with or without a longer first-picture wait in the VA driver. The reopen at a P
+  picture seen before followed the drain that never ended; the kernel fixes were the whole bug.
+- VP9 `-synced`: one picture, then the session aborted. `DEC_CMD_START` after the drain restarted
+  the decoder, and the next inter frame found no reference (`couldn't find VP9 ref -1`). VP9's end
+  of stream is 4 KiB of padding; nothing ends in the firmware. `meson-codecs/0058`: a codec that
+  says so decodes on at START. With it on 7.3.8, as a module: `-synced` 10 of 10, three times;
+  lockstep and drain suites pass but the known MPEG cases; decode 1080p 215.8 fps, 4K 79.6; VA
+  readback of a VP9 stream, 120 pictures of 120 bit-exact.
+- Packaged, both kernels with `0058`: lockstep, two drain rounds, no reset; all pass but MPEG-2 and
+  MPEG-4 lockstep. Decode H.264 1080p 92.1 fps and 4K 25.5 on 7.3.8, 106.9 and 26.4 on 6.18.67; VP9
+  326.5 and 79.5, 285.4 and 73.7. VA readback bit-exact on both: H.264 300 of 300, VP9 120 of 120.
+- MPEG-4 `-synced` from a fresh boot on 7.3.8 hung the box once, the watchdog's reset, no record;
+  its rerun with the log streamed passed the same way as before, 11 pictures of 10: each drain
+  pushes `0x1b1`, START restarts the decoder, each picture comes out as the first of a new stream.
+- MPEG-1/2 in the vendor's frame mode (`meson-codecs/0059`): a picture start code written behind
+  each packet, `00 00 01 00`, so the firmware ends a picture with its own packet, and skips the
+  header written, the next packet's following it; no sequence end into the stream at a drain, which
+  now hands the held reference out and ends with an empty LAST, the stream going on. Wrong turns,
+  each shown by `pair.py` or FFmpeg's `mpeg2_v4l2m2m` on the M20: `DATA_REQUEST` taken for "all
+  decoded" (it is the fetch running low, the last picture still decoding); the first `DATA_EMPTY`
+  after new input (it predates the input: the second ends the drain); a picture carrying the LAST
+  (START did not resume after it; no picture carries it now); the first picture decoded before
+  FFmpeg queued its CAPTURE buffers, "unknown REC canvas" in 1 run of 10 (input now waits for every
+  buffer mapped, and `mpeg12m_capture_complete()` no longer counts none requested as complete).
+- Packaged, both kernels with `0059`: lockstep MPEG-2 with `low_delay`, plain and `-synced`, pass; a
+  `-bf 0` stream without `low_delay` stays one picture late, its reference held for B pictures as
+  the stream allows. Lockstep, two drain rounds, decode and concealment for MPEG-1/2, H.264 and VP9
+  pass on 7.3.8 and 6.18.67, no reset; FFmpeg's MPEG-1 in a program stream, 0 stalls in 20 on each.
+  VA readback bit-exact but VP9 on 6.18.67, 1 or 2 runs in 10 inexact with or without `0058` and
+  `0059`; 7.3.8 0 in 10.
+- MPEG-4 with a VOP start code (`00 00 01 b6`) behind each packet, as `0059` does for MPEG-1/2, on
+  the single-instance `gxl_mpeg4_5`: lockstep 8 pictures of 10, each late; the decode suite broken.
+  Not the way: MPEG-4 needs the vendor's multi-instance `gxl_xvid_multi`, a codec of its own.
+- MPEG-4 on the multi-instance `gxl_xvid_multi` in frame mode (`meson-codecs/0060`), a codec of its
+  own: one packet a run, the VIFIFO at its aligned start, `VIFF_BIT_CNT` its size, `MREG_INPUT` bit
+  7, each packet's place from the parser's size with padding (`input_queued_buf`), a VOP start code
+  behind it outside the count. On the way: a VOP start code in stream mode, the firmware parsing it,
+  lost the second of two B pictures; behind FFmpeg's header-only first packet it made the firmware
+  report a picture, 11 of 10, and that run, decoding into buffer 0, is the likeliest cause of the
+  one hang seen (none since nothing is written behind headers). The VOL's `low_delay` read: I and P
+  out as decoded.
+- Packaged, both kernels with `0060`, the microcode installed by hand where the package puts it:
+  lockstep all pass for every codec; two drain rounds, no reset; decode MPEG-4 1080p 71.61 dB, as
+  the old codec, at 127.5 fps on 7.3.8 and 140.8 on 6.18.67, against the old codec's 199.3;
+  concealment broken as with the old codec; H.264 and VP9 VA readback bit-exact.
+- MPEG sizes past 1920x1080 (`meson-codecs/0061`): the format's cap lifted, each size encoded by
+  FFmpeg, decoded, PSNR against software. MPEG-1/2: 4080x2800 71.8 dB, 4000x2250 29.7 fps; 4112x2160
+  and 2048x2816 at 5 dB. MPEG-4: any shape to 21760 macroblocks (2176x2560, 4096x1024, 1024x4096 at
+  74 dB); 21780 at 46 dB, 21888 at 31 dB; a 2 MiB workspace for the 768 KiB changes nothing.
+  Packaged, both kernels: lockstep, two drain rounds and decode at every size in the limits pass, no
+  reset; MPEG-4 3840x2160 broken, past the limit.

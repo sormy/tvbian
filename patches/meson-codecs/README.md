@@ -6,63 +6,68 @@ in-tree: `patches/linux-meson/` `0002` puts meson-sm1-codecs's decoder under
 `drivers/staging/media/meson/vdec/`, and the `vdec` patches here apply there. The encoders, `0004`,
 `0005`, `0016`, `0019` and `0056`, build out of tree from the same pin, `modules/meson-venc.conf`.
 
-| Patch  | Holds                                                               |
-| ------ | ------------------------------------------------------------------- |
-| `0001` | the decoder runs GXLX2 as G12A-class, minus two G12A settings       |
-| `0002` | no `EPOLLERR` before CAPTURE streams                                |
-| `0004` | the H.264 encoder (HCodec) on GXLX2                                 |
-| `0005` | the HEVC encoder (WAVE420L) on GXLX2                                |
-| `0006` | MPEG-1/2 canvases mapped once every CAPTURE buffer is queued        |
-| `0007` | CAPTURE formats other than NV12M                                    |
-| `0008` | helpers to reboot a microcode and end a drain with LAST             |
-| `0009` | MPEG-4 Part 2                                                       |
-| `0010` | MJPEG                                                               |
-| `0011` | `wrap_input`: a codec frames its input before the parser            |
-| `0012` | VC-1, Advanced profile                                              |
-| `0013` | the VIFIFO level read while the VLD is reset                        |
-| `0014` | at most 16 CAPTURE buffers above 1080p, for CMA                     |
-| `0015` | the drain on `STOP` runs from a worker, not the ioctl               |
-| `0016` | the HEVC encoder logs errors only, unless `print_level` asks        |
-| `0017` | HEVC and VP9 CAPTURE scaled by 2 or 4, per stream through COMPOSE   |
-| `0018` | HEVC coded up to 4096x2304 on GXLX2                                 |
-| `0019` | the H.264 encoder finds its canvas run past held canvases           |
-| `0056` | H.264 Constrained Baseline on the CAVLC microcode                   |
-| `0020` | one drain at a time: end of stream against a stop's                 |
-| `0021` | the end-of-stream sequence ends with the parser's search pattern    |
-| `0022` | the end-of-stream drain waits while the VIFIFO drains               |
-| `0023` | a CAPTURE plane holds the canvas the decoder writes                 |
-| `0024` | an offset in a packet's padding belongs to the next packet          |
-| `0025` | HEVC and VP9 CAPTURE as Amlogic FBC, scatter layout, 8 or 10 bits   |
-| `0026` | a seek's drained pictures end nothing with LAST                     |
-| `0027` | resume on the client's answer to a source change                    |
-| `0028` | a canvas for every CAPTURE buffer, kept across a seek               |
-| `0029` | HEVC: an IDR or BLA picture releases every earlier reference        |
-| `0030` | H.264 and VP9 past their largest picture refused, H.264 past 8 bits |
-| `0031` | VP9: an interrupt without a parsed header is no error               |
-| `0032` | HEVC: an interrupt before anything is parsed is no error            |
-| `0033` | `V4L2_DEC_CMD_START` clears CAPTURE's last-buffer state             |
-| `0034` | a drain waits for the pictures its end code pushes out              |
-| `0035` | HEVC and VP9 at a width not a multiple of 64                        |
-| `0036` | VC-1: a drain pushes out the two held pictures                      |
-| `0037` | a buffer sent as an empty LAST is not recycled again                |
-| `0038` | HEVC and VP9 reference compressed pictures on G12A                  |
-| `0039` | CAPTURE buffers as many as the free CMA holds                       |
-| `0040` | VP9: a key frame keeps its own size                                 |
-| `0041` | HEVC: an MMU body for a CAPTURE buffer with none, or a short one    |
-| `0042` | a stop gives back every buffer the decoder holds                    |
-| `0043` | the DMC port closed before VDEC1 or HEVC powers off                 |
-| `0044` | H.264: a drain the decoder cannot finish ends with an empty LAST    |
-| `0045` | VDEC1: a pipeline still busy reset before power-off                 |
-| `0046` | a picture under the smallest CAPTURE format fits it                 |
-| `0047` | a CAPTURE stop drops the buffer returns queued for the firmware     |
-| `0048` | a START waits for the drain to stop the queue                       |
-| `0049` | a START after a drain restarts the decoder                          |
-| `0050` | a size found while the decoder starts is taken once it has started  |
-| `0051` | a START schedules frames queued while a source change was pending   |
-| `0052` | an idle decoder drains as a busy one does                           |
-| `0053` | every packet padded against the stream fetch reading ahead          |
-| `0054` | VP9: a picture out once decoded                                     |
-| `0055` | VC-1: a skipped picture shows the one before it again               |
+| Patch  | Holds                                                                |
+| ------ | -------------------------------------------------------------------- |
+| `0001` | the decoder runs GXLX2 as G12A-class, minus two G12A settings        |
+| `0002` | no `EPOLLERR` before CAPTURE streams                                 |
+| `0004` | the H.264 encoder (HCodec) on GXLX2                                  |
+| `0005` | the HEVC encoder (WAVE420L) on GXLX2                                 |
+| `0006` | MPEG-1/2 canvases mapped once every CAPTURE buffer is queued         |
+| `0007` | CAPTURE formats other than NV12M                                     |
+| `0008` | helpers to reboot a microcode and end a drain with LAST              |
+| `0009` | MPEG-4 Part 2                                                        |
+| `0010` | MJPEG                                                                |
+| `0011` | `wrap_input`: a codec frames its input before the parser             |
+| `0012` | VC-1, Advanced profile                                               |
+| `0013` | the VIFIFO level read while the VLD is reset                         |
+| `0014` | at most 16 CAPTURE buffers above 1080p, for CMA                      |
+| `0015` | the drain on `STOP` runs from a worker, not the ioctl                |
+| `0016` | the HEVC encoder logs errors only, unless `print_level` asks         |
+| `0017` | HEVC and VP9 CAPTURE scaled by 2 or 4, per stream through COMPOSE    |
+| `0018` | HEVC coded up to 4096x2304 on GXLX2                                  |
+| `0019` | the H.264 encoder finds its canvas run past held canvases            |
+| `0056` | H.264 Constrained Baseline on the CAVLC microcode                    |
+| `0020` | one drain at a time: end of stream against a stop's                  |
+| `0021` | the end-of-stream sequence ends with the parser's search pattern     |
+| `0022` | the end-of-stream drain waits while the VIFIFO drains                |
+| `0023` | a CAPTURE plane holds the canvas the decoder writes                  |
+| `0024` | an offset in a packet's padding belongs to the next packet           |
+| `0025` | HEVC and VP9 CAPTURE as Amlogic FBC, scatter layout, 8 or 10 bits    |
+| `0026` | a seek's drained pictures end nothing with LAST                      |
+| `0027` | resume on the client's answer to a source change                     |
+| `0028` | a canvas for every CAPTURE buffer, kept across a seek                |
+| `0029` | HEVC: an IDR or BLA picture releases every earlier reference         |
+| `0030` | H.264 and VP9 past their largest picture refused, H.264 past 8 bits  |
+| `0031` | VP9: an interrupt without a parsed header is no error                |
+| `0032` | HEVC: an interrupt before anything is parsed is no error             |
+| `0033` | `V4L2_DEC_CMD_START` clears CAPTURE's last-buffer state              |
+| `0034` | a drain waits for the pictures its end code pushes out               |
+| `0035` | HEVC and VP9 at a width not a multiple of 64                         |
+| `0036` | VC-1: a drain pushes out the two held pictures                       |
+| `0037` | a buffer sent as an empty LAST is not recycled again                 |
+| `0038` | HEVC and VP9 reference compressed pictures on G12A                   |
+| `0039` | CAPTURE buffers as many as the free CMA holds                        |
+| `0040` | VP9: a key frame keeps its own size                                  |
+| `0041` | HEVC: an MMU body for a CAPTURE buffer with none, or a short one     |
+| `0042` | a stop gives back every buffer the decoder holds                     |
+| `0043` | the DMC port closed before VDEC1 or HEVC powers off                  |
+| `0044` | H.264: a drain the decoder cannot finish ends with an empty LAST     |
+| `0045` | VDEC1: a pipeline still busy reset before power-off                  |
+| `0046` | a picture under the smallest CAPTURE format fits it                  |
+| `0047` | a CAPTURE stop drops the buffer returns queued for the firmware      |
+| `0048` | a START waits for the drain to stop the queue                        |
+| `0049` | a START after a drain restarts the decoder                           |
+| `0050` | a size found while the decoder starts is taken once it has started   |
+| `0051` | a START schedules frames queued while a source change was pending    |
+| `0052` | an idle decoder drains as a busy one does                            |
+| `0053` | every packet padded against the stream fetch reading ahead           |
+| `0054` | VP9: a picture out once decoded                                      |
+| `0055` | VC-1: a skipped picture shows the one before it again                |
+| `0057` | H.264 on the GXLX2's multi-instance microcode, pictures out at once  |
+| `0058` | VP9 decodes on after a drain, its references kept                    |
+| `0059` | MPEG-1/2: each picture with its own packet; a drain keeps the stream |
+| `0060` | MPEG-4 on the GXLX2's multi-instance microcode, in frame mode        |
+| `0061` | GXLX2 MPEG-1/2 to 4096x2800, MPEG-4 to 21760 macroblocks, measured   |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |

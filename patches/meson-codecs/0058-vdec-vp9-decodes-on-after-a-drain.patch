@@ -1,0 +1,57 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 10 Dec 2026 18:00:00 -0500
+Subject: [PATCH] media: meson: vdec: vp9: decode on after a drain
+
+DEC_CMD_START after a drain restarted the decoder, as a codec whose
+end of stream ends the firmware's needs. VP9's is padding alone, and
+the restart lost its references: a client that drains to sync on a
+picture had the next inter frame refused and the session aborted.
+
+A codec says so with drain_keeps_stream; START then resumes decoding
+with the references kept, as the V4L2 stateful decoder interface has
+it. VP9 sets it.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ru a/vdec/codec_vp9.c b/vdec/codec_vp9.c
+--- a/vdec/codec_vp9.c
++++ b/vdec/codec_vp9.c
+@@ -2334,6 +2334,7 @@
+ 	.threaded_isr = codec_vp9_threaded_isr,
+ 	.num_pending_bufs = codec_vp9_num_pending_bufs,
+ 	.async_drain = true,
++	.drain_keeps_stream = true,
+ 	.downscale = true,
+ 	.drain = codec_vp9_drain,
+ 	.eos_sequence = codec_vp9_eos_sequence,
+diff -ru a/vdec/vdec.c b/vdec/vdec.c
+--- a/vdec/vdec.c
++++ b/vdec/vdec.c
+@@ -1465,6 +1465,7 @@
+ 	if (cmd->cmd == V4L2_DEC_CMD_START) {
+ 		mutex_lock(&sess->stop_lock);
+ 		ended = sess->should_stop && !codec_ops->context_switching &&
++			!codec_ops->drain_keeps_stream &&
+ 			sess->status != STATUS_STOPPED;
+ 		v4l2_m2m_clear_state(sess->m2m_ctx);
+ 		vb2_clear_last_buffer_dequeued(v4l2_m2m_get_dst_vq(sess->m2m_ctx));
+diff -ru a/vdec/vdec.h b/vdec/vdec.h
+--- a/vdec/vdec.h
++++ b/vdec/vdec.h
+@@ -225,6 +225,7 @@
+  *		  for flush. Mutually exclusive with @drain, except for
+  *		  @async_drain codecs: it is queued after the last input,
+  *		  before @drain.
++ * @drain_keeps_stream: after a drain, DEC_CMD_START decodes on, its references kept
+  * @isr: mandatory call when the ISR triggers
+  * @threaded_isr: mandatory call for the threaded ISR
+  */
+@@ -238,6 +239,7 @@
+ 	bool (*can_queue_input)(struct amvdec_session *sess);
+ 	void (*capture_queued)(struct amvdec_session *sess);
+ 	bool async_drain;
++	bool drain_keeps_stream;
+ 	bool downscale;
+ 	int (*stop)(struct amvdec_session *sess);
+ 	void (*release)(struct amvdec_session *sess);

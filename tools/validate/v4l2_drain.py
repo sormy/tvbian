@@ -46,6 +46,17 @@ FRAME_START = {
     "H264": b"\x00\x00\x00\x01\x09",
     "HEVC": b"\x00\x00\x00\x01\x46",
 }
+# where a frame's picture data starts, behind its parameter sets: H.264 slices, HEVC VCL units
+PICTURE_NAL = {
+    "H264": re.compile(rb"\x00\x00\x01[\x01\x05\x21\x25\x41\x45\x61\x65]"),
+    "HEVC": re.compile(rb"\x00\x00\x01[\x00-\x3f]"),
+}
+# NAL units a VA-API client does not send, by NAL type: shift, mask, types
+LEFT_OUT_NAL = {"H264": (0, 0x1F, {6, 9}), "HEVC": (1, 0x3F, {35, 39, 40})}
+START_CODE = re.compile(rb"\x00\x00\x01")
+# how lockstep sends a stream: as cut; its parameter sets first, alone; without the delimiters and
+# SEI a VA-API client leaves out; or with CAPTURE first and a drain after each frame
+STEP_MODES = ("whole", "apart", "bare", "synced")
 IVF_MAGIC = b"DKIF"
 IVF_FRAME_HEADER = 12
 
@@ -111,6 +122,7 @@ class Stepped:
     sent: int
     pictures: int
     late: int
+    misstamped: int
     hung: str
 
 
@@ -169,6 +181,7 @@ class Decoder:
         fcntl.ioctl(self.fd, STREAMON, C.c_int(OUTPUT))
         self.capture_planes = 0
         self.pictures = self.lasts = 0
+        self.stamps: list[int] = []
         self.announces_size = dynamic_resolution(self.fd, pixelformat)
         if capture_first:
             self.start_capture()
@@ -192,13 +205,14 @@ class Decoder:
             raise Hung(what)
         return ready[0][1]
 
-    def send(self, frame: bytes) -> None:
+    def send(self, frame: bytes, stamp: int = 0) -> None:
         while not self.free:
             self.reclaim_output()
         i = self.free.pop()
         self.maps[i][: len(frame)] = frame
         plane = Plane(bytesused=len(frame))
         buf = Buffer(index=i, type=OUTPUT, memory=MMAP, planes=C.addressof(plane), length=1)
+        buf.timestamp[0] = stamp
         fcntl.ioctl(self.fd, QBUF, buf)
         # without the event, CAPTURE takes the OUTPUT format's size once a frame is in, as FFmpeg does
         if not self.announces_size and not self.capture_planes:
@@ -265,7 +279,9 @@ class Decoder:
             fcntl.ioctl(self.fd, DQBUF, buf)
         except (BlockingIOError, BrokenPipeError):
             return False
-        self.pictures += bool(planes[0].bytesused)
+        if planes[0].bytesused:
+            self.pictures += 1
+            self.stamps.append(buf.timestamp[0])
         self.lasts += bool(buf.flags & BUF_FLAG_LAST)
         self.progress = time.monotonic()
         self.queue_capture(buf.index)
@@ -320,21 +336,51 @@ def drain_restart(
     return Drained(sent, dec.pictures, dec.lasts, hung)
 
 
+def parameter_sets_apart(frame: bytes, fourcc: str) -> list[bytes]:
+    """A frame's parameter sets in a packet of their own, ahead of its picture data, as a VA-API
+    client sends them."""
+    picture = PICTURE_NAL[fourcc].search(frame)
+    if not picture:
+        raise ValueError("a frame with no picture data")
+    return [frame[: picture.start()], frame[picture.start() :]]
+
+
+def bare(frame: bytes, fourcc: str) -> bytes:
+    """A frame without the NAL units a VA-API client leaves out."""
+    shift, mask, left_out = LEFT_OUT_NAL[fourcc]
+    starts = [m.start() for m in START_CODE.finditer(frame)]
+    units = [frame[a:b] for a, b in zip(starts, starts[1:] + [len(frame)])]
+    return b"".join(unit for unit in units if (unit[3] >> shift) & mask not in left_out)
+
+
 def lockstep(
-    device: str, fourcc: str, stream: bytes, size: tuple[int, int], wait_ms: int
+    device: str, fourcc: str, stream: bytes, size: tuple[int, int], wait_ms: int, mode: str
 ) -> Stepped:
     """Each frame of a stream with no reordering, then its own picture awaited before the next
-    frame; a drain gives back what came late."""
+    frame, carrying the frame's timestamp; a drain gives back what came late. STEP_MODES says how
+    the frames go."""
     frames = frames_of(stream, fourcc)
-    dec = Decoder(device, fourcc, *size, wait_ms, False)
-    late, hung = 0, ""
+    if mode == "bare":
+        frames = [bare(frame, fourcc) for frame in frames]
+    packets = [(frame, True) for frame in frames]
+    if mode == "apart":
+        head, picture = parameter_sets_apart(frames[0], fourcc)
+        packets[:1] = [(head, False), (picture, True)]
+    synced = mode == "synced"
+    dec = Decoder(device, fourcc, *size, wait_ms, synced)
+    late, hung, stamps = 0, "", []
     try:
-        for sent, frame in enumerate(frames, 1):
-            dec.send(frame)
-            late += not dec.await_pictures(sent)
+        for stamp, (packet, has_picture) in enumerate(packets):
+            dec.send(packet, stamp)
+            if has_picture:
+                stamps.append(stamp)
+                if synced:
+                    dec.drain()
+                late += not dec.await_pictures(len(stamps))
         dec.drain()
-    except Hung as wait:
+    except (Hung, OSError) as wait:
         hung = str(wait)
     finally:
         dec.close()
-    return Stepped(len(frames), dec.pictures, late, hung)
+    misstamped = sum(got != sent for got, sent in zip(dec.stamps, stamps))
+    return Stepped(len(frames), dec.pictures, late, misstamped, hung)

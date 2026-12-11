@@ -14,6 +14,7 @@ header, `data_size` at offset 200, then the payload.
 | `vdec/gxl_h264.bin`             | M20 stock, repacked: pages 0-3, 4 2 6 3 5 |
 | `vdec/gxl_xvid.bin`             | M20 stock, identical                      |
 | `vdec/gxl_mpeg12_multi.bin`     | M20 stock, zero-padded to 16 KiB          |
+| `vdec/gxl_xvid_multi.bin`       | M20 stock, zero-padded to 16 KiB          |
 | `vdec/gxl_vc1.bin`              | M20 stock, identical                      |
 | `gxlx2/g12a_hevc_mmu.bin`       | M20 stock, identical                      |
 | `gxlx2/g12a_vp9.bin`            | M20 stock, identical                      |

@@ -1511,7 +1511,11 @@ STEP_WAIT_MS = 2000
 # the same streams in lockstep, nothing reordered: no B pictures, no hidden VP9 frames
 STEP_CODECS = {
     "mjpeg": DRAIN_CODECS["mjpeg"],
-    "mpeg2": ("MPG2", ["-c:v", "mpeg2video", "-bf", "0", "-f", "mpeg2video"]),
+    # low_delay: the sequence says no B picture comes, so a picture needs no successor to go out
+    "mpeg2": (
+        "MPG2",
+        ["-c:v", "mpeg2video", "-bf", "0", "-flags", "+low_delay", "-f", "mpeg2video"],
+    ),
     "mpeg4": ("MPG4", ["-c:v", "mpeg4", "-bf", "0", "-f", "m4v"]),
     "h264": ("H264", ["-c:v", "libx264", "-bf", "0", "-x264-params", "aud=1", "-f", "h264"]),
     "hevc": (
@@ -1563,19 +1567,26 @@ def drain_case(ff, device, codec, capture_first):
     }
 
 
-def lockstep_case(ff, device, codec):
+def lockstep_case(ff, device, codec, mode):
     """Each frame's picture out before the next frame is sent, as a client that waits on each
-    picture needs; none lost, and the kernel logs nothing."""
+    picture needs, with its frame's timestamp; none lost, and the kernel logs nothing."""
     fourcc, enc = STEP_CODECS[codec]
     data = coded_stream(ff, codec, enc)
     before = dmesg_lines()
-    got = v4l2_drain.lockstep(device, fourcc, data, DRAIN_SIZE, STEP_WAIT_MS)
+    got = v4l2_drain.lockstep(device, fourcc, data, DRAIN_SIZE, STEP_WAIT_MS, mode)
     kernel = kernel_errors(before)
-    ok = not got.hung and not got.late and got.pictures == got.sent and not kernel
+    ok = (
+        not got.hung
+        and not got.late
+        and not got.misstamped
+        and got.pictures == got.sent
+        and not kernel
+    )
     return {
         "sent": got.sent,
         "pictures": got.pictures,
         "late": got.late,
+        "misstamped": got.misstamped,
         "hung": got.hung,
         "kernel": kernel[:3],
         "verdict": "pass" if ok else "broken",
@@ -2300,9 +2311,15 @@ def cmd_box(args):
     if "lockstep" in args.suite and "drain_decoder" in eng:
         device = converter_device(eng["drain_decoder"])
         for codec in STEP_CODECS:
-            start("lockstep", codec)("1080")
-            rec = lockstep_case(ff, device, codec) if device else {"verdict": "unoffered"}
-            emit(dict(rec, suite="lockstep", codec=codec, size="1080"))
+            fourcc = STEP_CODECS[codec][0]
+            nal = fourcc in v4l2_drain.PICTURE_NAL
+            for mode in (m for m in v4l2_drain.STEP_MODES if nal or m in ("whole", "synced")):
+                size = "1080" if mode == "whole" else f"1080-{mode}"
+                start("lockstep", codec)(size)
+                rec = lockstep_case(ff, device, codec, mode) if device else {}
+                emit(
+                    dict(rec or {"verdict": "unoffered"}, suite="lockstep", codec=codec, size=size)
+                )
     if "switch" in args.suite:
         start("switch", "h264")("1080")
         emit(dict(switch_case(ff, args.engine), suite="switch", codec="h264", size="1080"))

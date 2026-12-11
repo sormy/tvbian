@@ -44,9 +44,9 @@ the CPU instead, on its own.
 | VP9 profile 2 (10-bit) | ✅ 6144×3456   | ✅ 8192×4320 | 🟠 8192×4320 ⁶ ¹¹ | 🟠 3840×2160 ⁶  |
 | VP8                    | ✅ 4096×2304   | ✅ 1920×1080 | ✅ 1920×1080      | ➖              |
 | AV1                    | ➖             | ➖           | ➖                | ➖              |
-| MPEG-1                 | ✅ 3840×2160   | ✅ 1920×1080 | ✅ 1920×1080      | ✅ 1920×1080    |
-| MPEG-2                 | ✅ 4000×2250   | ✅ 1920×1080 | ✅ 1920×1080      | ✅ 1920×1080    |
-| MPEG-4 (DivX, Xvid)    | 🟠 4080×2160 ¹ | ✅ 1920×1080 | ✅ 1920×1080      | 🟠 1920×1080 ⁷  |
+| MPEG-1                 | ✅ 3840×2160   | ✅ 1920×1080 | ✅ 1920×1080      | ✅ 3840×2160    |
+| MPEG-2                 | ✅ 4000×2250   | ✅ 1920×1080 | ✅ 1920×1080      | ✅ 4000×2250    |
+| MPEG-4 (DivX, Xvid)    | 🟠 4080×2160 ¹ | ✅ 1920×1080 | ✅ 1920×1080      | 🟠 2560×1440 ⁷  |
 | H.263                  | 🟠 1408×1152 ² | ✅ 1408×1152 | ✅ 1408×1152      | ❌ ⁸            |
 | VC-1 Advanced          | ✅ 1920×1080   | ❓           | ❓                | 🟠 1920×1080 ¹⁰ |
 | VC-1 Simple            | 🟡 ³           | ❓           | ❓                | ❌ ⁸            |
@@ -70,12 +70,10 @@ the CPU instead, on its own.
 10. Some files come out wrong in their bottom rows.
 11. MPP gives VP9 to the RK3528A alone: a board's tree names the chip `rockchip,rk3528a`.
 
-The S905L3's microcode decodes MJPEG into at most 4 pictures and MPEG-4 into 8, the canvas registers
-it reads: a player holding more pictures than that copies them out. Its MPEG-1/2, MPEG-4 and VC-1
-microcode keeps the last two pictures it decoded until more of the stream arrives, and its H.264
-microcode its reorder depth plus two, three for baseline; only the stream's end lets them out, and
-ends the decode. A player that needs a picture before it sends the next one gets it only by ending
-and restarting the stream, which loses the references until the next keyframe.
+The S905L3's microcode decodes MJPEG into at most 4 pictures, the canvas registers it reads: a
+player holding more pictures than that copies them out. Its VC-1 microcode keeps the last two
+pictures it decoded until more of the stream arrives; only the stream's end lets them out, and ends
+the decode. Its MPEG-4 microcode decodes at most 21760 macroblocks a picture, in any shape.
 
 ## Hardware decode speed at 3840×2160
 
