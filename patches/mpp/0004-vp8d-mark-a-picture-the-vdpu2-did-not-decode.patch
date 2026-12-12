@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sat, 12 Dec 2026 00:00:00 +0000
+Subject: [PATCH] vp8d: mark a picture the vdpu2 did not decode
+
+hal_vp8d_vdpu2_wait() polls the job and reads nothing back, so a job
+the kernel refused or one the engine faulted on gives its picture out
+unmarked, as if decoded. On the RK3528 a 3840x2160 VP8 stream comes out
+30 pictures with errinfo 0, whether the engine faults or, with the
+kernel refusing the size, never runs.
+
+Set the output picture's errinfo when the poll fails or the job did not
+finish with its ready interrupt.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/mpp/hal/vpu/vp8d/hal_vp8d_vdpu2.c b/mpp/hal/vpu/vp8d/hal_vp8d_vdpu2.c
+--- a/mpp/hal/vpu/vp8d/hal_vp8d_vdpu2.c
++++ b/mpp/hal/vpu/vp8d/hal_vp8d_vdpu2.c
+@@ -671,6 +671,7 @@
+     MPP_RET ret = MPP_OK;
+     VP8DHalContext_t *ctx = (VP8DHalContext_t *)hal;
+     MppDev dev = ctx->cfg->dev;
++    VP8DRegSet_t *regs = (VP8DRegSet_t *)ctx->regs;
+ 
+     FUN_T("FUN_IN");
+ 
+@@ -678,7 +679,14 @@
+     if (ret)
+         mpp_err_f("poll cmd failed %d\n", ret);
+ 
+-    (void)task;
++    /* a job refused or not finished ready: the picture is not the stream's */
++    if (ret || !regs->reg55_Interrupt.sw_dec_rdy_int) {
++        MppFrame frame = NULL;
++
++        mpp_buf_slot_get_prop(ctx->cfg->frame_slots, task->dec.output, SLOT_FRAME_PTR, &frame);
++        if (frame)
++            mpp_frame_set_errinfo(frame, 1);
++    }
+     FUN_T("FUN_OUT");
+     return ret;
+ }

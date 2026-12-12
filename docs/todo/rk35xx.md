@@ -8,8 +8,6 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **Each engine refuses a picture past its size, in the kernel.** VDPU2's VP8 is refused past
       the RK3528 and RK3518's 120 by 127 macroblocks, 8160 in all; its MPEG-1/2/4 and H.263 past 1080p are
       refused only by MPP, before the kernel, and their engine limits are unmeasured.
-- [ ] **MPP marks a VP8 picture the hardware did not decode.** `hal_vp8d_vdpu2_wait` reads no
-      interrupt status: a refused job, or one the engine faults on, comes out with `errinfo` 0.
 - [ ] **VDPU2 and rkvdec in their power domains**, `PD_VPU` and `PD_RKVDEC`, as the encoder is:
       their CRU reset is unfenced too, though no soft reset has failed on them yet.
 - [ ] **The encoder recovers from a job it cannot finish, without a reboot.** With its bus interface

@@ -946,3 +946,11 @@
   as done; taking the CRU reset after every timeout, as `rkvdec` does, hangs it sooner.
 - The resets are the RK3528 base's `fix` lines, written `over` the vendor's three. Packaged 6.1.172
   and 6.12.69 with the tree, by kexec: all five reset names, 1080p and 16384x8640 encode, no reset.
+
+## 2026-12-12 — MPP marks a VP8 picture the VDPU2 did not decode
+
+- `mpi_dec_test`, frames it reports with `err`: stock MPP marks none, on the default kernel, where
+  3840x2160 faults on every picture, and on the packaged kernel that refuses it.
+- `mpp/0004`, against the same build: 29 of 30 marked where the engine faults, all refused pictures
+  marked (3840x2160 30 of 30, 1920x1104 10 of 10), 1920x1088 none. On the default kernel 1920x1104
+  stays unmarked: the engine reports it ready, and only the kernel's refusal catches it.
