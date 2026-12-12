@@ -1,0 +1,75 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] video: rockchip: mpp: rkvenc2: Time a job out after its frame
+
+rkvenc_run() gives every job MPP_WORK_TIMEOUT_DELAY, 500 ms, whatever
+its size, while rkvenc2_calc_timeout_thd() gives the hardware up to
+800 ms by resolution. On the RK3528 at its 297 MHz core clock an
+8192x8192 frame takes 478 ms and a 15360x8640 one 946 ms, so the
+software timeout resets the encoder in the middle of every frame past
+about 73 Mpixel. A reset under a busy encoder leaves its safe clear
+stuck, and the encoder never finishes a job again until a reboot.
+
+Past 15360x8640 the table has no entry, the watchdog is set to 0 and
+the job runs into the same timeout. The register takes 16384x16384,
+1.9 s on the RK3528. Add a row for it, and time a job out after its
+own threshold.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvenc2.c b/drivers/video/rockchip/mpp/mpp_rkvenc2.c
+--- a/drivers/video/rockchip/mpp/mpp_rkvenc2.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvenc2.c
+@@ -709,12 +709,13 @@ static const u16 trans_tbl_jpege_osd[] =
+ 	117, 118, 126, 127, 135, 136, 144, 145,
+ };
+ 
+-static const u32 rkvenc2_timeout_thd_by_rsl[5][2] = {
++static const u32 rkvenc2_timeout_thd_by_rsl[][2] = {
+ 	{1920*1088,	50},
+ 	{2560*1440,	100},
+ 	{4096*2304,	200},
+ 	{8192*8192,	400},
+-	{15360*8640,	800}
++	{15360*8640,	800},
++	{16384*16384,	2000}
+ };
+ 
+ static struct mpp_trans_info trans_rkvenc_v2[] = {
+@@ -1453,7 +1454,7 @@ static void rkvenc2_update_dchs(struct r
+ 	spin_unlock_irqrestore(&ccu->lock_dchs, flags);
+ }
+ 
+-static void rkvenc2_calc_timeout_thd(struct mpp_dev *mpp)
++static u32 rkvenc2_calc_timeout_thd(struct mpp_dev *mpp)
+ {
+ 	struct rkvenc_dev *enc = to_rkvenc_dev(mpp);
+ 	struct rkvenc_hw_info *hw = enc->hw_info;
+@@ -1482,6 +1483,8 @@ static void rkvenc2_calc_timeout_thd(str
+ 	timeout_thd |= timeout_ms * (clk_get_rate(enc->core_clk_info.clk) / 256000);
+ 
+ 	mpp_write(mpp, RKVENC_WDG, timeout_thd);
++
++	return timeout_ms;
+ }
+ 
+ static int rkvenc_run(struct mpp_dev *mpp, struct mpp_task *mpp_task)
+@@ -1492,6 +1495,7 @@ static int rkvenc_run(struct mpp_dev *mp
+ 	struct rkvenc_task *task = to_rkvenc_task(mpp_task);
+ 	struct rkvenc_hw_info *hw = enc->hw_info;
+ 	u32 timing_en = mpp->srv->timing_en;
++	u32 timeout_ms;
+ 
+ 	mpp_debug_enter();
+ 
+@@ -1542,9 +1546,9 @@ static int rkvenc_run(struct mpp_dev *mp
+ 	/* init current task */
+ 	mpp->cur_task = mpp_task;
+ 
+-	rkvenc2_calc_timeout_thd(mpp);
++	timeout_ms = rkvenc2_calc_timeout_thd(mpp);
+ 
+-	mpp_task_run_begin(mpp_task, timing_en, MPP_WORK_TIMEOUT_DELAY);
++	mpp_task_run_begin(mpp_task, timing_en, MPP_WORK_TIMEOUT_DELAY + timeout_ms);
+ 
+ 	if (hw->vepu_type == RKVENC_VEPU_510) {
+ 		u32 rec_fbc_dis = task->rec_fbc_dis;
