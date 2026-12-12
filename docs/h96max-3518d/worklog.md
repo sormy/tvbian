@@ -3521,3 +3521,9 @@ driver loads, brings in `skw_sdio_lite`, and the devices it creates bring in the
   16675 ops).
 - One glmark2 off-screen pass takes 329 s on vendor (score 39): longer than the soak, so passes are
   no measure of its GPU work.
+
+## 2026-12-11 — the encoder in its power domain
+
+- `board.dtb` with the RK3528 base's `fix` lines, entered by kexec on 6.1.172: `pm_genpd_summary`
+  lists the encoder and its IOMMU under `pd_rkvenc`; `mpi_enc_test` encodes 1080p and 8192x8192, no
+  reset.

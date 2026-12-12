@@ -2269,3 +2269,9 @@ nothing failed. The previous tree is kept at `/root/board.dtb.known-good`.
 - `reboots.sh` 5 on 6.1.172: Wi-Fi associated at 18.3–18.6 s each boot, Bluetooth up, no MMC error.
 - 6.12.69, five boots through U-Boot by `boot_once.py`, back to 6.1 between: associated at 21.6–21.8
   s each, Bluetooth up, no failed unit. Its todo item goes.
+
+## 2026-12-11 — the encoder in its power domain
+
+- `board.dtb` with the RK3528 base's `fix` lines, entered by kexec on 6.1.172: `pm_genpd_summary`
+  lists the encoder and its IOMMU under `pd_rkvenc`; `mpi_enc_test` encodes 1080p and 8192x8192, no
+  reset.

@@ -2991,3 +2991,18 @@ card once the same DDR blob was on its eMMC. The eMMC's FIT is 2026.10 again.
   `SKW_CMD_GET_STA expect len: 385, recv len: 172`; `drivers.unbound`, `firmware:optee`, no OP-TEE
   behind the tree's node.
 - Not run: `throughput`, no `iperf3` server named; `suspend`, no RTC to wake by.
+
+## 2026-12-11 — the encoder in its power domain
+
+- `board.dtb` with the RK3528 base's `fix` lines, entered by kexec on 6.1.172: `pm_genpd_summary`
+  lists the encoder and its IOMMU under `pd_rkvenc`; `mpi_enc_test` encodes 1080p and 8192x8192, no
+  reset.
+
+## 2026-12-11 — VDPU2's VP8 size, as the RK3528's
+
+- `mpi_dec_test` on 6.1.172 against FFmpeg's software decode: 1920x1088, 1088x1920, 1360x1536 and
+  1024x2032 exact; 1920x1104 wrong with no fault; 1936x1072 and 960x2048 faulting on every picture:
+  the HK1's three limits. Its tree names it `rockchip,rk3518` and `rockchip,rk3528a`.
+- `video-rockchip-mpp-vdpu2-rk3528-vp8-past-its-size-refused`, matching by `cpu_is_rk3528()` or
+  `cpu_is_rk3518()`, packaged 6.1.172 and 6.12.69 by kexec: the four exact, the three refused on
+  every picture with no reset, 1920x1088 exact after them.

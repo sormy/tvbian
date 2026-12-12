@@ -919,3 +919,9 @@ MPP 1.1.0's `osal/mpp_soc.c`, the `rk3528` entry, against `patches/ffmpeg/`; not
 - MPP moved from the extra build into every build, under version 3, so a box gets it with any
   program pulling `libavcodec61`. Installed over `libavcodec-extra61`, which apt removed: 222 cases,
   every verdict as before. The M20's and H313's 1080p cases unchanged.
+
+## 2026-12-11 — the encoder in its power domain
+
+- `board.dtb` with the RK3528 base's `fix` lines, entered by kexec on 6.1.172: `pm_genpd_summary`
+  lists the encoder and its IOMMU under `pd_rkvenc`; `mpi_enc_test` encodes 1080p and 8192x8192, no
+  reset.

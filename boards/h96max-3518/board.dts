@@ -988,6 +988,7 @@
 		rockchip,grf-mem-values = <0x21 0xffff0021>;
 		rockchip,taskqueue-node = <1>;
 		rockchip,resetgroup-node = <1>;
+		power-domains = <&power RK3528_PD_RKVENC>;
 		status = "okay";
 	};
 
@@ -1000,6 +1001,7 @@
 		clock-names = "aclk", "iface";
 		#iommu-cells = <0>;
 		rockchip,shootdown-entire;
+		power-domains = <&power RK3528_PD_RKVENC>;
 		status = "okay";
 	};
 

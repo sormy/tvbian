@@ -127,3 +127,9 @@ never by elimination. A built-in vendor driver is read in the stock kernel itsel
 - `media-rc-keymaps-h96max-rk3528.patch`: `rc-h96max-rk3528`, NEC address 0x80, its twelve keys from
   `ir_key4`, each the vendor code inverted as the HK1's keymap reads its own. next2's receiver names
   it.
+
+## 2026-12-11 — the encoder in its power domain, not run here
+
+- `board.dtb` gains the RK3528 base's `fix` lines: the encoder and its IOMMU in `PD_RKVENC`. Not
+  booted on this box; the same lines passed on the HK1, the H96 Max 3518 and 3518D, the R69-1 and
+  the M2 Plus, the same encoder node on each.

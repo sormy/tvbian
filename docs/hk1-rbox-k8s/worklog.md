@@ -896,3 +896,40 @@
   to `0x5ffff` of its 24 bits.
 - Repeated failed jobs wedge the encoder until a reboot, once the box with it (a strip power cycle).
   Always doing the CRU reset wedged it after the first. On the todo's appendix.
+
+## 2026-12-11 — the encoder past 73 Mpx, and its reset
+
+- The size limit was the kernel's, not MPP's: `rkvenc2_calc_timeout_thd()` writes the watchdog over
+  MPP's `0x5ffff` from a table by resolution (400 ms to 8192x8192, 800 ms to 15360x8640, none past),
+  and the job times out at a flat 500 ms. Frame times at 297 MHz, `mpp_dev_debug=0x100`: 1080p 14
+  ms, 4096x2304 66, 8192x8192 478, 15360x8640 946, 16384x8640 1009, 16384x16384 1913. Frames run
+  past their table row without the watchdog firing.
+- `mpp_pmu_idle_request` returned -22: the tree puts the encoder in no power domain, so the CRU
+  reset ran unfenced. Forced on every failed job: the first left 1080p empty, the second hung the
+  SoC until its watchdog rebooted it. With `power-domains = <&power RK3528_PD_RKVENC>` on the
+  encoder and its IOMMU, fenced, 1080p encoded after 4 of 6 failed jobs; after a safe clear that
+  timed out (-110), not. A kexec keeps that state; a reboot clears it.
+- `video-rockchip-mpp-rkvenc2-job-timeout-past-the-frame` gives a job its row's time plus the 500
+  ms, with a 16384x16384 row (2000 ms); the domain is the RK3528 vendor base's `fix` lines, in every
+  board's tree. Packaged 6.1.172 and 6.12.69, each with the new `board.dtb`, entered by kexec after
+  a reboot: 1080p, 8192x8192, 12288x8192, 16384x8640 and 16384x16384 encode, three rounds of 30
+  16384x8640 frames each followed by 1080p, no reset, the box up.
+
+## 2026-12-11 — VDPU2 past its size
+
+- `mpi_dec_test`, synthetic streams: MPEG-2 and MPEG-4 at 3840x2160 are refused by MPP, no job
+  reaching the kernel; VP8 at 3840x2160 reaches it, and VDPU2 faults and resets on each picture, the
+  pictures handed out unmarked. 1080p decodes after it each time.
+- VP8's limits, 10 pictures each: 1920x1080, 1920x2032, 1280x1936 decode; 1936x1088, 2048x1088,
+  1920x2048, 1280x2160, 640x4096 fault on every picture. 120 macroblocks wide, 127 high.
+- `video-rockchip-mpp-vdpu2-rk3528-vp8-past-its-size-refused` checks register 120 at task setup.
+  Packaged 6.1.172 and 6.12.69 with the new `board.dtb`, by kexec after a reboot: the sizes inside
+  decode, those past are refused on every picture with no reset, 1080p after them, and a 16384x8640
+  encode beside it.
+- That run counted faults, not pictures. Against FFmpeg's software decode, frame by frame:
+  1920x1088, 1088x1920, 1360x1536 and 1024x2032 exact; 1920x1104, 1920x1200, 1600x1600, 1920x1440
+  and 1920x2032 wrong with no fault, 2560x720, 720x2560 and 2048x960 faulting. Three limits: 120
+  macroblocks wide, 127 high, 8160 in all. The patch checks the area too. MPP refuses MPEG-2 and
+  MPEG-4 past a 1920x1088 box in its parsers, on every chip; its VP8 parser checks nothing.
+- Packaged 6.1.172 and 6.12.69 with it: the four sizes inside exact, the five past refused on every
+  picture with no reset, 1920x1088 exact after them.

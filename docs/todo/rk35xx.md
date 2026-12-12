@@ -5,12 +5,17 @@ then missing features, the most used first; then performance short of stock or t
 
 ## Bugs
 
+- [ ] **Each engine refuses a picture past its size, in the kernel.** VDPU2's VP8 is refused past
+      the RK3528 and RK3518's 120 by 127 macroblocks, 8160 in all; its MPEG-1/2/4 and H.263 past 1080p are
+      refused only by MPP, before the kernel, and their engine limits are unmeasured.
+- [ ] **MPP marks a VP8 picture the hardware did not decode.** `hal_vp8d_vdpu2_wait` reads no
+      interrupt status: a refused job, or one the engine faults on, comes out with `errinfo` 0.
+- [ ] **VDPU2 and rkvdec in their power domains**, `PD_VPU` and `PD_RKVDEC`, as the encoder is:
+      their CRU reset is unfenced too, though no soft reset has failed on them yet.
 - [ ] **The encoder recovers from a job it cannot finish, without a reboot.** On the HK1, vendor
-      6.1, after its CRU reset the encoder never encodes again: every job empty, until a reboot;
-      once the box itself went off the network until a power cut. See the appendix.
-- [ ] **H.264 frames past 73 Mpx encode on the RK3528**: MPP's VEPU540C H.264 HAL sets the encoder's
-      watchdog (`vs_load_thd`, 24 bits) to `0x5ffff`, its HEVC HAL `0x1fffff`, and the kernel times
-      a job out at 500 ms; 16384x4400 encodes, 16384x4480 sometimes, 16384x4640 and 8704x8704 never.
+      6.1, a job reset while the encoder is busy leaves its safe clear stuck, and the CRU reset
+      after it, now inside the power domain's idle request, does not revive it: every job empty
+      until a reboot. A frame's own encode no longer gets there. See the appendix.
 - [ ] **The film plane in the mixed mode is black.** An HDR film at zpos 0 under SDR planes
       (`HDR_BYPASS`): the SDR planes map exactly, but the film comes out black with
       `POST_BUF_EMPTY`, with Rockchip's own blob too. The register image is at fault, not the
@@ -86,16 +91,17 @@ then missing features, the most used first; then performance short of stock or t
 ## Appendix: the encoder after a job it cannot finish
 
 - `mpi_enc_test` from the build's MPP on the HK1, vendor 6.1.172-9, 2-frame jobs, each followed by a
-  1080p one: a job past about 73 Mpx ends by the hardware watchdog (status `0x100`) or the 500 ms
-  job timeout, and the encoder is reset. Five such jobs leave 1080p encoding; the sixth's reset
-  fails its safe clear, falls back to the CRU reset, and from then on every job is empty (40 bytes),
-  each reset a CRU one. The first wedging timeout's reset also failed the IOMMU's stall and paging
-  disable (status `0x11`).
-- With `rkvenc_reset` doing the CRU reset always, 1080p is empty after the first failed job: the CRU
-  reset itself leaves the encoder unusable. What it clears that the driver does not set again is
-  open; `rkvenc_clk_on` only enables clocks, and `mpp_dev_reset` refreshes the IOMMU after it.
-- Once, six 16384x6144 jobs took the box off the network; a power cycle of the strip brought it
-  back, no pstore record.
+  1080p one. Past about 73 Mpx the job ran into the kernel's 500 ms job timeout, the frame taking
+  longer (8192x8192 478 ms, 15360x8640 946 ms at 297 MHz), and the encoder was reset mid-frame.
+  `video-rockchip-mpp-rkvenc2-job-timeout-past-the-frame` gives a job its frame's time: every size
+  to 16384x16384 encodes.
+- The RK3528's trees put the encoder in no power domain, so `mpp_pmu_idle_request` returned -22 and
+  the CRU reset ran unfenced: the first left the encoder dead, the second hung the SoC until its
+  watchdog reset it. In `PD_RKVENC` (the base's `fix` lines) the CRU reset revives the encoder after
+  a reset mid-frame 4 times of 6, with 1080p encoding after it.
+- Left: once the safe clear has timed out (-110), the fenced CRU reset does not revive it; a kexec
+  keeps that state, only a reboot clears it. Not reset by the driver: the encoder's bus interface,
+  `SRST_{A,H,P}RESETN_RKVENC_BIU`.
 
 ## Appendix: 6.1's writeback at 4K
 

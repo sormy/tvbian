@@ -12,6 +12,7 @@
 
 #include "rk3518-evb1-ddr4-v10.dts"
 #include <dt-bindings/clock/rk3528-cru.h>
+#include <dt-bindings/power/rk3528-power.h>
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/interrupt-controller/arm-gic.h>
 #include <dt-bindings/interrupt-controller/irq.h>
@@ -342,6 +343,14 @@
 	/* `reboot maskrom` from the OS: the factory SPL reads this register
 	 * on the way up and hands to the BootROM — no button, no serial */
 	mode-maskrom = <0xef08a53c>;
+};
+
+&rkvenc {
+	power-domains = <&power RK3528_PD_RKVENC>;
+};
+
+&rkvenc_mmu {
+	power-domains = <&power RK3528_PD_RKVENC>;
 };
 
 &rockchip_suspend {
