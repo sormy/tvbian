@@ -1383,3 +1383,11 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   10 at each.
 - Both kernels, 6.18.67 and 7.3.8, packaged, by `--kernel`: 137 display checks pass each. One
   `sun50i-planes: RCQ sync timed out` on 7.3.8 remains, the mixer's: on the todo.
+
+## 2026-12-12 — the remote armed as a wake source
+
+- The factory tree's IR node carries `wakeup-source`; the H616 4.9 translation dropped it, written
+  before `linux-sunxi/0083` taught `sunxi-cir` to read it. The rule keeps it now.
+- `board.dtb` with it, by kexec, 6.18.66 and 7.3.8: `rc1`'s `power/wakeup` reads `enabled`, so
+  `wake.remote` counts it armed; `rtcwake -m freeze -s 10` sleeps and resumes as before. The remote
+  pressed during sleep is the 👤 item.

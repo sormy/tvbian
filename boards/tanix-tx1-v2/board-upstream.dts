@@ -359,6 +359,7 @@
 	pinctrl-0 = <&s_cir0_pins_a>;
 	/* the stock remote: the TX3 mini's buttons, as their labels read */
 	linux,rc-map-name = "rc-tanix-tx1-v2";
+	wakeup-source;
 	status = "okay";
 };
 

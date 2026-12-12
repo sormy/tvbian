@@ -1821,3 +1821,9 @@ gain, the unit's own DRAM init on the eMMC, is not worth it; the install keeps w
   other 267 patches apply to v6.18.67 with GNU patch, 8 with fuzz.
 - Apple's `patch` 2.0 fails nine `cedrus` patches on the same tree: a check of a series runs GNU
   patch (`gpatch` on macOS).
+
+## 2026-12-12 — the remote armed as a wake source, not run here
+
+- `board.dtb` gains the factory tree's `wakeup-source` on the IR node, from the H616 4.9
+  translation's rule; not booted on this box, which is off the network. The same line passed on the
+  H96 Max H313.

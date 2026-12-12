@@ -396,6 +396,7 @@
 	pinctrl-0 = <&s_cir0_pins_a>;
 	/* the bundled H96 Max remote, NEC address 0x04, its wake code in the vendor list */
 	linux,rc-map-name = "rc-h96max-h313";
+	wakeup-source;
 	status = "okay";
 };
 

@@ -434,6 +434,7 @@
 			pinctrl-names = "default";
 			pinctrl-0 = <&s_cir0_pins_a>;
 			status = "okay";
+			wakeup-source;
 		};
 
 		rtc: rtc@7000000 {
