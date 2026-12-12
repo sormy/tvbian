@@ -23,6 +23,7 @@ the branch tip Rockchip has fixed part of two, so those carry only the rest.
 | `watchdog-dw-wdt-stop-at-power-off`                         | the watchdog stopped at power-off: the box not back on its own ~80 s later  |
 | `video-rockchip-mpp-rkvenc2-job-timeout-past-the-frame`     | an encode past 73 Mpx reset mid-frame, the encoder dead until a reboot      |
 | `video-rockchip-mpp-vdpu2-rk3528-vp8-past-its-size-refused` | an RK3528 VP8 picture past 120x127 macroblocks or 8160 in all, refused      |
+| `video-rockchip-mpp-rkvenc2-niu-reset`                      | the encoder dead until a reboot after a reset its safe clear failed         |
 | `6.12/devfreq-event-rockchip-dfi-rk3528`                    | 6.12 only: no RK3528 DFI, so the DDR never scales                           |
 | `6.12/regulator-pwm-init-voltage-over-boot-on-duty`         | a PWM rail starts at its init voltage, not its maximum                      |
 | `mmc-dw-mmc-rockchip-per-host-inherit`                      | `static bool inherit` in `dw_mci_v2_execute_tuning()` — **not needed here** |
