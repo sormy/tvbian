@@ -63,7 +63,9 @@ then missing features, the most used first; then performance short of stock or t
       a hang the watchdog reset, in the drain suite's MJPEG case. See the appendix.
 - [ ] **No damaged stream hangs `meson-vdec`**: on the M20, with `meson-codecs/0043` the suite's
       damaged 10-bit HEVC still hung it once, about 2 h into a run, and not since in 175 tries; with
-      `0045` on 7.3.7, `h264i422:sparse` once, not on its rerun.
+      `0045` on 7.3.7, `h264i422:sparse` once, not on its rerun; on 7.3.8, `h264:header` at 1080p
+      once, the box silent for about 15 minutes before its watchdog, then 600 damaged decodes
+      without; on 6.18.67, `h264i422:dense` once of 25 past its 20 s, the box up.
 - [ ] **A clean HEVC decode is bit-exact after any damaged run on 6.18**: once on the M20, late in a
       full `video.py --suite corrupt`, clean HEVC failed 4 of 5 and MPEG-4 once; not reproduced
       since.

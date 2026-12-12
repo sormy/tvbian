@@ -7,8 +7,9 @@ The board's open items.
       radio, and with no `bgscan` nothing re-picks once joined. Next: the SSID alone plus `bgscan`,
       then time a band switch, which `0013` costs about 6 s.
 
-- [ ] **Every kexec into 6.18 comes up**: twice in a row, after the sound card's unload oops, a
-      kexec from 7.3.7 into 6.18.66 reset the box with no pstore record; three later tries booted.
+- [ ] **A kexec into 7.3.8 comes up past SCPI's probe**: a pstore record of unknown date holds a
+      7.3.8 boot's NULL dereference 2.6 s in, `scpi_handle_remote_msg` from
+      `platform_mhu_rx_interrupt`: an SCP message before SCPI's channel is set up.
 - [ ] **Sluggish.** Idle, zram and CMA sat unused for 8 h 26 min, 2026-10-20, which says nothing
       about load. Play 4K and watch `vmstat 1` and `CmaFree` together.
 

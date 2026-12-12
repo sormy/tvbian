@@ -2431,3 +2431,20 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - Modules by `insmod`, 7.3.8 and 6.18.67, H.264 `decode`, `lockstep` and `corrupt`: none of the
   seven traces logged; the 19 decode and lockstep verdicts as in today's earlier runs, the corrupt
   verdicts alike on both kernels but `h264i422:dense` on 6.18.67, one of 25 past its 20 s.
+
+## 2026-12-11 — the kexec resets into 6.18 were the card's unload oops
+
+- From 7.3.7, which lacks `linux-meson/0013`: `rmmod snd_soc_meson_gx_sound_card` oopses, and a
+  kexec into 6.18.67 after it reset the box 3 of 3, no pstore record. The same kexec without the
+  unload came up.
+- From 7.3.8, with `0013`: the unload is clean, and a kexec into 6.18.67 after it came up 3 of 3.
+
+## 2026-12-11 — a damaged H.264 stream hung the box once
+
+- `video.py --suite corrupt` on 7.3.8 entered by kexec: the first case, `h264:header` at 1080p, left
+  the box unreachable for about 15 minutes until its watchdog rebooted it into 7.3.7; no pstore
+  record, the hung boot's journal kept only its first 10 s.
+- Then, `dmesg -w` streamed to the host: six rounds of the H.264 1080p corrupt cases, 600 damaged
+  decodes, every one passing, the box up.
+- 417 of 710 kernel lines in one such run are `linux-meson/0002`'s `dev_info` at each H.264 source
+  resume and hardware start.
