@@ -2461,3 +2461,12 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   give the same 2.6 to 2.9 Mbit/s at 1080p.
 - `video.py --suite rate`, `vaapi`, 720p at 2 Mbit/s: stock CBR unoffered, VBR 110%; with `0066` CBR
   99.5%, VBR 104.7%. `encode` and `profile` for H.264 as before: 48.4 and 48.8 dB.
+
+## 2026-12-12 — SCPI's crash after a kexec, not reproduced
+
+- The pstore record of a 7.3.8 boot: SCPI's version request timed out, then a late SCP reply reached
+  `scpi_handle_remote_msg` with `scpi_info` already NULL. 12 kexecs into 7.3.8: SCPI found its
+  legacy firmware each time.
+- Test kernels of 7.3.8 failing the probe on purpose and sending a request to time out (timeout 0)
+  right before clearing `scpi_info`, then 50 ms: the probe failed as asked, no late reply came, no
+  crash. With the timeout alone at 0, the version check fell back to legacy and passed.

@@ -9,7 +9,7 @@ The board's open items.
 
 - [ ] **A kexec into 7.3.8 comes up past SCPI's probe**: a pstore record of unknown date holds a
       7.3.8 boot's NULL dereference 2.6 s in, `scpi_handle_remote_msg` from
-      `platform_mhu_rx_interrupt`: an SCP message before SCPI's channel is set up.
+      `platform_mhu_rx_interrupt`: an SCP reply after SCPI's probe gave up. See the appendix.
 - [ ] **Sluggish.** Idle, zram and CMA sat unused for 8 h 26 min, 2026-10-20, which says nothing
       about load. Play 4K and watch `vmstat 1` and `CmaFree` together.
 
@@ -27,3 +27,15 @@ The board's open items.
       keeps the card powered only in runtime suspend. The other route is the combo chip's host-wake
       GPIO 100, which needs the chip-side pin for the low-power command. Until one works, the M20's
       keys ignore suspend and poweroff.
+
+## Appendix: SCPI after a kexec
+
+- The record: SCPI's version request timed out (-110, "incorrect or no SCP firmware found"), and an
+  SCP reply landed after `scpi_probe` had set `scpi_info` to NULL but before its devm action freed
+  the channels: `scpi_handle_remote_msg` reads `scpi_info->is_legacy`, the NULL at 0x8.
+- Candidate fix, not staged, the bug not reproduced:
+  `devm_release_action(dev, scpi_free_channels, scpi_drvinfo)` before `scpi_info = NULL` in that
+  error path.
+- Not reproduced: 12 kexecs into 7.3.8 from 7.3.8, SCPI up each time; test kernels failing the probe
+  and sending a request left to time out just before clearing `scpi_info`, then sleeping 50 ms, got
+  no late reply and no crash.
