@@ -22,8 +22,6 @@ then missing features, the most used first; then performance short of stock or t
       horizontally; at the top of the screen it does not.
 - [ ] **6.12: the chip's PVTM bin applied.** Every chip runs 900 mV today, below stock's for bins
       0-4.
-- [ ] **An off-table HDMI mode at its own pixel clock.** 2256x1504 (235.7 MHz) runs the PHY at
-      1080p60's 148.5 MHz; it should be computed, as on next2, or refused.
 - [ ] Vendor 6.1 on the 3518d binds the GPU, crypto, OP-TEE and `rkvtunnel`, which it leaves unbound
       today, and `mtd_vendor_storage`, deferred; 6.12's `screen.py` finds an XRGB8888 GBM config.
 - [ ] **6.1: writeback at 4K captures the frame shown, or refuses the capture.** On the 3518 at

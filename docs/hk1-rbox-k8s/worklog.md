@@ -954,3 +954,10 @@
 - `mpp/0004`, against the same build: 29 of 30 marked where the engine faults, all refused pictures
   marked (3840x2160 30 of 30, 1920x1104 10 of 10), 1920x1088 none. On the default kernel 1920x1104
   stays unmarked: the engine reports it ready, and only the kernel's refusal catches it.
+
+## 2026-12-12 — an off-table HDMI mode at its own pixel clock
+
+- The BOE panel's EDID (`tools/validate/edid-boe-2256x1504.bin`) forced on,
+  `modetest -s <connector>:2256x1504`: 6.1.172 and 6.12.69 alike run `dclk_vop0` at 235700000 Hz
+  from `clk_hdmiphy_pixel_io`, 6.12 logging `set dclk_vop0 to 235700000, get 235700000`. The 148.5
+  MHz the H96 Max 3518 got for it in August is gone; dw-hdmi computes the audio N for the rate.
