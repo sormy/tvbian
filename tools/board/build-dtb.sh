@@ -20,6 +20,7 @@ DTC="$REPO/build/bin/dtc"
 DTCX="$REPO/tools/dtcx/dtcx.py"
 TRANSLATE="$REPO/tools/dtcx/translate.py"
 UPSTREAM="$REPO/tools/dtcx/upstream.py"
+FIXES="$REPO/tools/dtcx/fixes.py"
 CANONICAL="$REPO/tools/dtcx/canonical.py"
 # an explicit phandle as dtc and dtcx write one, a trailing comment allowed
 EXPLICIT_PHANDLE='^\s*(linux,)?phandle\s*=\s*<[^<>]*>;\s*(/\*.*\*/)?\s*$'
@@ -81,7 +82,9 @@ for BOARD in $BOARDS; do
 
 	# -F0: a hunk that only applies with fuzz has landed on the wrong node, and the result still
 	# compiles — refuse it rather than ship a mis-grafted tree
-	patch -s -F0 -p0 --no-backup-if-mismatch -o "$tmp/$NAME.dts" "$PATCH_BASE" < "$DIR/$NAME.patch"
+	patch -s -F0 -p0 --no-backup-if-mismatch -o "$tmp/$NAME.patched.dts" "$PATCH_BASE" < "$DIR/$NAME.patch"
+	# what every tree on the target base carries and its vendor omits, whatever the board
+	python3 "$FIXES" "$TARGET" "$tmp/$NAME.patched.dts" > "$tmp/$NAME.dts" || exit 1
 	grep -qF "/* dt-bindings from $TARGET_SOURCE */" "$tmp/$NAME.dts" ||
 		{ echo "$BOARD: $NAME.patch names another source than $TARGET's"; exit 1; }
 	compile "$tmp/$NAME" || { echo "$BOARD: $NAME.dts does not compile against $TARGET"; exit 1; }

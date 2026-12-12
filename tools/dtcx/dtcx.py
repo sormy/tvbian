@@ -186,6 +186,16 @@ class Cells:
 
 
 @dataclass
+class Fix:
+    """A property every tree on a base carries on a node its vendor writes without it: `node` is a
+    compatible, or a name with its unit address."""
+
+    node: str
+    prop: str
+    value: str
+
+
+@dataclass
 class Base:
     name: str
     source: str
@@ -201,6 +211,7 @@ class Base:
     refs: list[str] = field(default_factory=list)
     soc: str = ""  # the SoC dtsi a board file written against this base includes
     soc_patches: str = ""  # the kernel conf whose patches to that dtsi our kernel applies
+    fixes: list[Fix] = field(default_factory=list)
 
     @property
     def dialect(self) -> Dialect:
@@ -251,6 +262,9 @@ class Base:
                 base.soc = rest
             elif key == "soc-patches":
                 base.soc_patches = rest
+            elif key == "fix":
+                node, prop, value = rest.split(None, 2)
+                base.fixes.append(Fix(node, prop, value))
             elif key == "rules":
                 # a tree moved here from that base still carries its vendor's properties
                 source = Base.load(rest)
