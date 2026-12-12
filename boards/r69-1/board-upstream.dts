@@ -346,6 +346,8 @@
 };
 
 &rkvenc {
+	resets = <&cru SRST_ARESETN_RKVENC>, <&cru SRST_HRESETN_RKVENC>, <&cru SRST_RESETN_CORE_RKVENC>, <&cru SRST_ARESETN_RKVENC_BIU>, <&cru SRST_HRESETN_RKVENC_BIU>;
+	reset-names = "video_a", "video_h", "video_core", "niu_a", "niu_h";
 	power-domains = <&power RK3528_PD_RKVENC>;
 };
 

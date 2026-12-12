@@ -12,10 +12,9 @@ then missing features, the most used first; then performance short of stock or t
       interrupt status: a refused job, or one the engine faults on, comes out with `errinfo` 0.
 - [ ] **VDPU2 and rkvdec in their power domains**, `PD_VPU` and `PD_RKVDEC`, as the encoder is:
       their CRU reset is unfenced too, though no soft reset has failed on them yet.
-- [ ] **The encoder recovers from a job it cannot finish, without a reboot.** On the HK1, vendor
-      6.1, a job reset while the encoder is busy leaves its safe clear stuck, and the CRU reset
-      after it, now inside the power domain's idle request, does not revive it: every job empty
-      until a reboot. A frame's own encode no longer gets there. See the appendix.
+- [ ] **The encoder recovers from a job it cannot finish, without a reboot.** With its bus interface
+      reset too it recovers from each reset its safe clear failed; but frames cut short by the job
+      timeout dozens of times in a row hang the SoC, on 6.1 and 6.12. See the appendix.
 - [ ] **The film plane in the mixed mode is black.** An HDR film at zpos 0 under SDR planes
       (`HDR_BYPASS`): the SDR planes map exactly, but the film comes out black with
       `POST_BUF_EMPTY`, with Rockchip's own blob too. The register image is at fault, not the
@@ -99,9 +98,12 @@ then missing features, the most used first; then performance short of stock or t
   the CRU reset ran unfenced: the first left the encoder dead, the second hung the SoC until its
   watchdog reset it. In `PD_RKVENC` (the base's `fix` lines) the CRU reset revives the encoder after
   a reset mid-frame 4 times of 6, with 1080p encoding after it.
-- Left: once the safe clear has timed out (-110), the fenced CRU reset does not revive it; a kexec
-  keeps that state, only a reboot clears it. Not reset by the driver: the encoder's bus interface,
-  `SRST_{A,H,P}RESETN_RKVENC_BIU`.
+- Once the safe clear had timed out (-110), the fenced CRU reset did not revive it.
+  `video-rockchip-mpp-rkvenc2-niu-reset` pulses the encoder's BIU resets as `niu_a` and `niu_h`,
+  named in every tree by the base's `fix` lines: each such reset then revives it.
+- Left: a test kernel timing every frame past 8192x8192 out at 50 ms, a reset mid-frame each time,
+  hangs the SoC after 38 to 60 resets, the last one logged complete; always taking the CRU reset
+  does not change it.
 
 ## Appendix: 6.1's writeback at 4K
 

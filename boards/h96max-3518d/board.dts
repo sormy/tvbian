@@ -976,10 +976,8 @@
 		clocks = <&cru ACLK_RKVENC>, <&cru HCLK_RKVENC>, <&cru CLK_CORE_RKVENC>;
 		clock-names = "aclk_vcodec", "hclk_vcodec", "clk_core";
 		rockchip,normal-rates = <300000000 0 300000000>;
-		resets = <&cru SRST_ARESETN_RKVENC>,
-		         <&cru SRST_HRESETN_RKVENC>,
-		         <&cru SRST_RESETN_CORE_RKVENC>;
-		reset-names = "video_a", "video_h", "video_core";
+		resets = <&cru SRST_ARESETN_RKVENC>, <&cru SRST_HRESETN_RKVENC>, <&cru SRST_RESETN_CORE_RKVENC>, <&cru SRST_ARESETN_RKVENC_BIU>, <&cru SRST_HRESETN_RKVENC_BIU>;
+		reset-names = "video_a", "video_h", "video_core", "niu_a", "niu_h";
 		assigned-clocks = <&cru ACLK_RKVENC>, <&cru CLK_CORE_RKVENC>;
 		assigned-clock-rates = <300000000>, <300000000>;
 		iommus = <&rkvenc_mmu>;

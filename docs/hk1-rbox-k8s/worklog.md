@@ -933,3 +933,16 @@
   MPEG-4 past a 1920x1088 box in its parsers, on every chip; its VP8 parser checks nothing.
 - Packaged 6.1.172 and 6.12.69 with it: the four sizes inside exact, the five past refused on every
   picture with no reset, 1920x1088 exact after them.
+
+## 2026-12-12 — the encoder's bus interface reset
+
+- Test kernels timing a job out at 50 ms when its frame's watchdog row is 400 ms or more, so every
+  8192x8192 frame is reset mid-frame, each round one followed by a 1080p job. Without the BIU resets
+  the encoder dies at round 3 or 4 on both kernels, once of two the SoC with it. `rkvdec`'s reset
+  pulses `niu_a` and `niu_h`; with the encoder's `SRST_{A,H}RESETN_RKVENC_BIU` under those names and
+  `video-rockchip-mpp-rkvenc2-niu-reset`, 1080p encoded in every round: 6.1 25 rounds over 5 failed
+  safe clears, 6.12 25 over 6.
+- Longer runs of the same test hang the SoC on both kernels, after 38 to 60 resets, the last logged
+  as done; taking the CRU reset after every timeout, as `rkvdec` does, hangs it sooner.
+- The resets are the RK3528 base's `fix` lines, written `over` the vendor's three. Packaged 6.1.172
+  and 6.12.69 with the tree, by kexec: all five reset names, 1080p and 16384x8640 encode, no reset.

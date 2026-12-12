@@ -2275,3 +2275,8 @@ nothing failed. The previous tree is kept at `/root/board.dtb.known-good`.
 - `board.dtb` with the RK3528 base's `fix` lines, entered by kexec on 6.1.172: `pm_genpd_summary`
   lists the encoder and its IOMMU under `pd_rkvenc`; `mpi_enc_test` encodes 1080p and 8192x8192, no
   reset.
+
+## 2026-12-12 — the encoder's bus interface reset in the tree
+
+- `board.dtb` with the RK3528 base's BIU `fix` lines, by kexec on 6.1.172: the encoder's
+  `reset-names` read `video_a video_h video_core niu_a niu_h`; 1080p encodes, no reset.

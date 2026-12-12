@@ -3006,3 +3006,8 @@ card once the same DDR blob was on its eMMC. The eMMC's FIT is 2026.10 again.
 - `video-rockchip-mpp-vdpu2-rk3528-vp8-past-its-size-refused`, matching by `cpu_is_rk3528()` or
   `cpu_is_rk3518()`, packaged 6.1.172 and 6.12.69 by kexec: the four exact, the three refused on
   every picture with no reset, 1920x1088 exact after them.
+
+## 2026-12-12 — the encoder's bus interface reset in the tree
+
+- `board.dtb` with the RK3528 base's BIU `fix` lines, by kexec on 6.1.172: the encoder's
+  `reset-names` read `video_a video_h video_core niu_a niu_h`; 1080p encodes, no reset.

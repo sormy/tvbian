@@ -133,3 +133,8 @@ never by elimination. A built-in vendor driver is read in the stock kernel itsel
 - `board.dtb` gains the RK3528 base's `fix` lines: the encoder and its IOMMU in `PD_RKVENC`. Not
   booted on this box; the same lines passed on the HK1, the H96 Max 3518 and 3518D, the R69-1 and
   the M2 Plus, the same encoder node on each.
+
+## 2026-12-12 — the encoder's bus interface reset, not run here
+
+- `board.dtb` gains the base's BIU `fix` lines; not booted on this box. The same lines passed on the
+  HK1 and its four siblings.
