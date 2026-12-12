@@ -60,7 +60,9 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **`meson-vdec` decodes after a module reload**: the decodes that gave no picture after a
       reload are fixed (`meson-codecs/0063`). Not seen since: on 7.3.7 a reload once wedged the
       decoder until a reboot, "Firmware load fail (DMA hang?)", 55 times, every codec refused; once
-      a hang the watchdog reset, in the drain suite's MJPEG case. See the appendix.
+      a hang the watchdog reset, in the drain suite's MJPEG case. The installed 7.3.7's module lacks
+      `meson-codecs/0043`: kexec'd from 6.18.67 it refused every H.264 and MJPEG decode so, and
+      7.3.8 from the same state decoded them all. See the appendix.
 - [ ] **No damaged stream hangs `meson-vdec`**: on the M20, with `meson-codecs/0043` the suite's
       damaged 10-bit HEVC still hung it once, about 2 h into a run, and not since in 175 tries; with
       `0045` on 7.3.7, `h264i422:sparse` once, not on its rerun; on 7.3.8, `h264:header` at 1080p
