@@ -2470,3 +2470,12 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - Test kernels of 7.3.8 failing the probe on purpose and sending a request to time out (timeout 0)
   right before clearing `scpi_info`, then 50 ms: the probe failed as asked, no late reply came, no
   crash. With the timeout alone at 0, the version check fell back to legacy and passed.
+
+## 2026-12-12 — VP9 4K beside eMMC writeback, no hang
+
+- The todo's SoC hang (VP9 at 3840x2160 while about 1.5 GB went to eMMC): `vp9_v4l2m2m` looping a 4
+  s 3840x2160 clip for 30 s, 600 MB written by `dd` from its first second, five rounds each on 7.3.8
+  and 6.18.67 by kexec and the installed 7.3.7; three more on 7.3.8, 60 s against 1.8 GB rewritten
+  in place (the disk has 600 MB free). The box stayed up in all 18, no kernel error.
+- The first round after each boot ran 1 to 4 decodes, later ones 8 to 17; CMA 507 of 512 MiB free at
+  the start.
