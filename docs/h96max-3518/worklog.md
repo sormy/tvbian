@@ -3011,3 +3011,8 @@ card once the same DDR blob was on its eMMC. The eMMC's FIT is 2026.10 again.
 
 - `board.dtb` with the RK3528 base's BIU `fix` lines, by kexec on 6.1.172: the encoder's
   `reset-names` read `video_a video_h video_core niu_a niu_h`; 1080p encodes, no reset.
+
+## 2026-12-12 — the CPU's PVTM bin on 6.12, as on 6.1
+
+- 6.1.172 reads `pvtm=1556`, bin 5; 6.1.172 and 6.12.69 both run 1200 and 1416 MHz at 900 mV, the
+  RK3518 table's bin-5 value. Stock's 912.5 mV was bin 4, from its reading of 1539.

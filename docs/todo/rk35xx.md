@@ -20,8 +20,6 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **The hardware cursor over a full-screen video leaves the picture whole.** On the M2 Plus, 6.1
       and next2, in Chromium on YouTube, the cursor over the picture smears its right side
       horizontally; at the top of the screen it does not.
-- [ ] **6.12: the chip's PVTM bin applied.** Every chip runs 900 mV today, below stock's for bins
-      0-4.
 - [ ] Vendor 6.1 on the 3518d binds the GPU, crypto, OP-TEE and `rkvtunnel`, which it leaves unbound
       today, and `mtd_vendor_storage`, deferred; 6.12's `screen.py` finds an XRGB8888 GBM config.
 - [ ] **6.1: writeback at 4K captures the frame shown, or refuses the capture.** On the 3518 at

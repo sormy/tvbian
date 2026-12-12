@@ -961,3 +961,10 @@
   `modetest -s <connector>:2256x1504`: 6.1.172 and 6.12.69 alike run `dclk_vop0` at 235700000 Hz
   from `clk_hdmiphy_pixel_io`, 6.12 logging `set dclk_vop0 to 235700000, get 235700000`. The 148.5
   MHz the H96 Max 3518 got for it in August is gone; dw-hdmi computes the audio N for the rate.
+
+## 2026-12-12 — 6.12 applies the CPU's PVTM bin
+
+- 6.12 prints its PVTM reading at debug level: with `dyndbg="file rockchip_opp_select.c +p"` it logs
+  `pvtm=1415`, `pvtm-volt-sel=4`, then calibrates the table. The CPU OPPs' target voltages,
+  `/sys/kernel/debug/opp/cpu0`, are the same on 6.1.172 and 6.12.69: 875 mV to 1200 MHz, 925 at
+  1416, 975 at 1608, 1012 at 1800, 1050 at 2016.
