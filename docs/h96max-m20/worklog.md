@@ -2448,3 +2448,16 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   decodes, every one passing, the box up.
 - 417 of 710 kernel lines in one such run are `linux-meson/0002`'s `dev_info` at each H.264 source
   resume and hardware start.
+
+## 2026-12-12 — CBR from `meson-venc`'s H.264 (`meson-codecs/0066`)
+
+- `h264_vaapi -rc_mode CBR`: "Driver does not support CBR RC mode (supported modes: CQP, VBR)". VBR,
+  `testsrc2` 1080p30 with 0, 4 and 12 temporal noise, 10 s: 103 to 166% of its target at 2, 4 and 8
+  Mbit/s: the frames at the starting QP and the IDRs' allowance never paid back.
+- `0066`: the bytes spent past the bitrate kept, a share taken from each frame's target, over 1 s in
+  CBR and 8 s in VBR; CBR offered. Modules by `insmod`, 7.3.8 and 6.18.67 alike: CBR 99 to 101% at 4
+  and 8 Mbit/s, VBR 103 to 107%; 720p at 2 Mbit/s, CBR 99 to 100%.
+- 1080p at 2 Mbit/s and 720p at 1: 136 to 168% in both modes, the encoder's floor: CQP 45 and 51
+  give the same 2.6 to 2.9 Mbit/s at 1080p.
+- `video.py --suite rate`, `vaapi`, 720p at 2 Mbit/s: stock CBR unoffered, VBR 110%; with `0066` CBR
+  99.5%, VBR 104.7%. `encode` and `profile` for H.264 as before: 48.4 and 48.8 dB.

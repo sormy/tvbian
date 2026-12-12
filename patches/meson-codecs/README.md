@@ -4,7 +4,8 @@ Patches over `meson-sm1-codecs` at `eb7a444`: its out-of-tree decoder (the mainl
 meson-vdec with SM1 work) and its two encoders, ported to the S905L3. On TVBian the decoder is
 in-tree: `patches/linux-meson/` `0002` puts meson-sm1-codecs's decoder under
 `drivers/staging/media/meson/vdec/`, and the `vdec` patches here apply there. The encoders, `0004`,
-`0005`, `0016`, `0019` and `0056`, build out of tree from the same pin, `modules/meson-venc.conf`.
+`0005`, `0016`, `0019`, `0056` and `0066`, build out of tree from the same pin,
+`modules/meson-venc.conf`.
 
 | Patch  | Holds                                                                |
 | ------ | -------------------------------------------------------------------- |
@@ -70,6 +71,7 @@ in-tree: `patches/linux-meson/` `0002` puts meson-sm1-codecs's decoder under
 | `0061` | GXLX2 MPEG-1/2 to 4096x2800, MPEG-4 to 21760 macroblocks, measured   |
 | `0062` | H.264 multi-instance: an MBAFF frame's co-located vectors            |
 | `0063` | the parser keeps a job whose codec still has input to decode         |
+| `0066` | H.264 encoder CBR, and a stream's rate paid back towards its bitrate |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |

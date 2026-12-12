@@ -105,11 +105,9 @@ then missing features, the most used first; then performance short of stock or t
       relocates over.
 - [ ] **A TV remote's keys over HDMI CEC as input events.** `CONFIG_MEDIA_CEC_RC` cannot be set in
       `meson64` or `meson64-next`: it needs `RC_CORE` built in where `CEC_CORE` is.
-- [ ] **Constrained baseline from `meson-venc`'s H.264**: it encodes with the CABAC microcode
-      (`ga_h264_enc_cabac`), so Main only, and a WebKit call, which asks for constrained baseline,
-      cannot use it. The tree also names a CAVLC microcode (`gxl_h264_enc`), untried on the GXLX2.
-- [ ] **CBR from `meson-venc`'s H.264**: it lists VBR only, and lands 15 to 28% under its target at
-      2 to 4 Mbit/s; WebKit's WebRTC asks `vah264enc` for CBR, which then fails to set on the M20.
+- [ ] **`meson-venc`'s H.264 reaches low bitrates**: past QP 45 its stream shrinks no further,
+      `testsrc2` 1080p at QP 45 and 51 alike 2.6 to 2.9 Mbit/s, so 2 Mbit/s there comes out at 136
+      to 166%. The per-MB QP table takes the value; what holds the size is open.
 - [ ] **6-channel LPCM to HDMI**, as the vendor offers it: the I2S encoder takes 2 or 8 channels.
       See the appendix.
 - [ ] **HDMI 4096x2160@60 and YCbCr 4:2:0 on request**: mainline `meson` refuses the DCI 4K mode,

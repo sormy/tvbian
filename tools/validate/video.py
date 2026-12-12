@@ -83,6 +83,13 @@ H264_PROFILES = {
 H264_NESTED = ["Constrained Baseline", "Main", "High"]
 # a V4L2 driver refusing a profile at its control: FFmpeg warns and encodes on in another
 PROFILE_REFUSED = r"Failed to set h264 profile"
+# rate control: a stream at a bitrate the encoder can reach, its average within the tolerance in
+# CBR; VBR's printed beside it
+RATE_SIZE = "1280x720"
+RATE_BITRATE = 2_000_000
+RATE_SECONDS = 10
+RATE_TOLERANCE = 0.10
+RATE_UNOFFERED = r"does not support \w+ RC mode"
 ENCODE_INPUT_CODECS = {"h264": ENCODE_INPUTS, "hevc": ["bgr0", "gray"], "mjpeg": ["bgr0", "gray"]}
 # error concealment: the clip size damaged, and how much of it, from its middle
 CONCEAL_SIZE = "1920x1080"
@@ -724,6 +731,7 @@ ENGINES["vaapi"] = {
     # a box's VA driver has no CPU encoder, and an encoder may hold its interrupt only while open
     "encode_hardware_only": True,
     "encode_refused": r"larger than|resolution not supported|No usable encoding profile",
+    "rate_modes": ["CBR", "VBR"],
     # every VA engine takes a fixed QP, Cedrus's alone; mjpeg_vaapi reads -global_quality
     "encode_quality": {
         "h264": ["-qp", "20"],
@@ -1789,6 +1797,27 @@ def clip_size(clip):
     return found.group(1)
 
 
+def rate_case(ff, engine, encoder, mode):
+    """A RATE_SECONDS stream asked for RATE_BITRATE in mode: its average, as a share of it."""
+    eng = ENGINES[engine]
+    out = f"{BOX_DIR}/rate.h264"
+    src = ["-f", "lavfi", "-i", f"testsrc2=size={RATE_SIZE}:rate=30", "-t", str(RATE_SECONDS)]
+    rc, log, _ = sh(
+        [ff, "-hide_banner", "-nostdin", "-v", "error", "-y"]
+        + eng.get("encode_device", [])
+        + src
+        + eng.get("encode_input", ["-pix_fmt", "nv12"])
+        + ["-c:v", encoder, "-rc_mode", mode, "-b:v", str(RATE_BITRATE), "-f", "h264", out]
+    )
+    if rc or not os.path.exists(out):
+        unoffered = re.search(RATE_UNOFFERED, log)
+        return {"verdict": "unoffered" if unoffered else "broken", "why": log.strip()[-160:]}
+    share = os.path.getsize(out) * 8 / RATE_SECONDS / RATE_BITRATE
+    os.remove(out)
+    held = mode != "CBR" or abs(share - 1) <= RATE_TOLERANCE
+    return {"verdict": "pass" if held else "broken", "rate_percent": round(share * 100, 1)}
+
+
 def encode_case(
     ff, engine, codec, encoder, size, time_cpu, timed=True, pix_fmt=None, codec_args=()
 ):
@@ -2240,6 +2269,11 @@ def cmd_box(args):
                     verdict=profile_verdict(r, reported),
                 )
             )
+    if "rate" in args.suite and "h264" in eng["encoders"]:
+        for mode in eng.get("rate_modes", []):
+            start("rate", "h264")(mode)
+            r = rate_case(ff, args.engine, eng["encoders"]["h264"], mode)
+            emit(dict(r, suite="rate", codec="h264", size=mode))
     if "refusal" in args.suite:
         if "mpeg4_device" in eng:
             start("refusal", "mpeg4")("vop-zero-resolution")
@@ -2606,7 +2640,7 @@ def main():
         p = sub.add_parser(name)
         p.add_argument("--engine", choices=ENGINES, required=True)
         p.add_argument("--ffmpeg", default="ffmpeg")
-        suites = "decode,scale,conceal,failure,encode,input,profile,afbc,deinterlace,refusal,convert,drain,lockstep,switch,fields,readback,hdr"
+        suites = "decode,scale,conceal,failure,encode,input,profile,rate,afbc,deinterlace,refusal,convert,drain,lockstep,switch,fields,readback,hdr"
         p.add_argument("--suite", default=suites)
         p.add_argument("--only", help="a regex over <codec>-<size>")
         p.add_argument(

@@ -1,0 +1,108 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sat, 12 Dec 2026 00:00:00 +0000
+Subject: [PATCH] media: meson: venc-h264: CBR, and a stream's rate paid back
+
+The encoder offered VBR alone, and its frame-level rate control steered
+each frame towards its share of the bitrate without counting what the
+stream had spent: the first frames at the starting QP and every IDR's
+allowance were never paid back, so a 1280x720 stream asked for 2 Mbit/s
+came out at 110%. A client asking for CBR, as WebRTC does through VA-API,
+was refused.
+
+Keep the bytes spent past the bitrate and take a share of them from each
+frame's target: over a second in CBR, eight in VBR. Count the SPS and PPS
+an IDR carries. Offer CBR beside VBR.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ru a/venc-h264/venc_v4l2.c b/venc-h264/venc_v4l2.c
+--- a/venc-h264/venc_v4l2.c
++++ b/venc-h264/venc_v4l2.c
+@@ -55,7 +55,7 @@
+ 	struct venc_dev *vdev;
+ 	struct v4l2_ctrl_handler hdl;
+ 	struct v4l2_ctrl *bitrate, *rc_enable, *gop, *qp_i, *qp_p;
+-	struct v4l2_ctrl *qp_min, *qp_max, *force_key, *profile;
++	struct v4l2_ctrl *qp_min, *qp_max, *force_key, *profile, *bitrate_mode;
+ 	struct work_struct work;
+ 	struct mutex done_lock;		/* job completion vs CMD_STOP */
+ 
+@@ -69,6 +69,7 @@
+ 	u32 hdr_len;
+ 	u32 frame;			/* since the last IDR */
+ 	int qp2;			/* rate control QP, in 1/2 steps */
++	s64 debt;			/* bytes spent past the bitrate since the stream began */
+ 	bool force_idr;
+ };
+ 
+@@ -122,19 +123,30 @@
+ 	return clamp(qp, ctx->qp_min->val, ctx->qp_max->val);
+ }
+ 
++/* seconds over which a frame's share of the debt is paid back */
++#define VENC_CBR_PAYBACK_S	1
++#define VENC_VBR_PAYBACK_S	8
++
+ /*
+- * ponytail: proportional frame-level RC on a log scale (6 QP = 2x bits),
+- * no VBV model, IDRs allowed 4x the budget; the ucode's per-MB CBR tables
+- * could do finer control if ever needed.
++ * Frame-level RC on a log scale (6 QP = 2x bits): each frame's target is its
++ * share of the bitrate less a share of the debt, so the stream's average
++ * converges on the bitrate, within a second for CBR. IDRs are allowed 4x.
+  */
+ static void venc_rc_update(struct venc_ctx *ctx, u32 size, bool idr)
+ {
+-	u64 target = div_u64((u64)ctx->bitrate->val * ctx->fps_den,
+-			     8 * ctx->fps_num);
++	u64 share = div_u64((u64)ctx->bitrate->val * ctx->fps_den,
++			    8 * ctx->fps_num);
++	bool cbr = ctx->bitrate_mode->val == V4L2_MPEG_VIDEO_BITRATE_MODE_CBR;
++	u32 payback = max(1U, (cbr ? VENC_CBR_PAYBACK_S : VENC_VBR_PAYBACK_S) *
++			      ctx->fps_num / ctx->fps_den);
++	s64 target;
+ 	u32 pct;
+ 
+-	if (!ctx->rc_enable->val || !target)
++	if (!ctx->rc_enable->val || !share)
+ 		return;
++	target = clamp_t(s64, (s64)share - div_s64(ctx->debt, payback),
++			 share / 8, share * 8);
++	ctx->debt += (s64)size - share;
+ 	if (idr)
+ 		target *= 4;
+ 	pct = div64_u64((u64)size * 100, target);
+@@ -201,6 +213,7 @@
+ 			venc_mark_constrained(ctx->hdr, len);
+ 		ctx->frame = 0;
+ 		ctx->qp2 = 2 * ctx->qp_i->val;
++		ctx->debt = 0;
+ 	}
+ 
+ 	idr = !ctx->frame || READ_ONCE(ctx->force_idr) ||
+@@ -237,7 +250,7 @@
+ 	if (idr)
+ 		memcpy(out, ctx->hdr, ctx->hdr_len);
+ 	memcpy(out + (idr ? ctx->hdr_len : 0), bits, len);
+-	venc_rc_update(ctx, len, idr);
++	venc_rc_update(ctx, size, idr);
+ 	ctx->frame++;
+ 	state = VB2_BUF_STATE_DONE;
+ 
+@@ -679,10 +692,11 @@
+ 	ctx->rc_enable = v4l2_ctrl_new_std(hdl, ops,
+ 					   V4L2_CID_MPEG_VIDEO_FRAME_RC_ENABLE,
+ 					   0, 1, 1, 1);
+-	v4l2_ctrl_new_std_menu(hdl, ops, V4L2_CID_MPEG_VIDEO_BITRATE_MODE,
+-			       V4L2_MPEG_VIDEO_BITRATE_MODE_VBR,
+-			       ~BIT(V4L2_MPEG_VIDEO_BITRATE_MODE_VBR),
+-			       V4L2_MPEG_VIDEO_BITRATE_MODE_VBR);
++	ctx->bitrate_mode = v4l2_ctrl_new_std_menu(hdl, ops, V4L2_CID_MPEG_VIDEO_BITRATE_MODE,
++					V4L2_MPEG_VIDEO_BITRATE_MODE_CBR,
++					~(BIT(V4L2_MPEG_VIDEO_BITRATE_MODE_VBR) |
++					  BIT(V4L2_MPEG_VIDEO_BITRATE_MODE_CBR)),
++					V4L2_MPEG_VIDEO_BITRATE_MODE_VBR);
+ 	ctx->gop = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_MPEG_VIDEO_GOP_SIZE,
+ 				     0, 65535, 1, 60);
+ 	ctx->qp_i = v4l2_ctrl_new_std(hdl, ops,
