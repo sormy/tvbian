@@ -2422,3 +2422,12 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - Packaged, both kernels with `0063`, installed, entered by kexec: 7.3.8 and 6.18.67 each 0 of 16
   decodes after reloads without a picture, lockstep and drain pass, the 1080p60 H.264 clip read back
   through VA 300 of 300 bit-exact.
+
+## 2026-12-11 — `meson-vdec`'s H.264 traces at debug level
+
+- A Chromium H.264 1080p60 play logged `H.264 source resume` about 28 times a second, `journald` at
+  about 21% of a core. `linux-meson/0002` and `7.2/0002`: the seven H.264 state traces from
+  `dev_info` to `dev_dbg`.
+- Modules by `insmod`, 7.3.8 and 6.18.67, H.264 `decode`, `lockstep` and `corrupt`: none of the
+  seven traces logged; the 19 decode and lockstep verdicts as in today's earlier runs, the corrupt
+  verdicts alike on both kernels but `h264i422:dense` on 6.18.67, one of 25 past its 20 s.

@@ -844,10 +844,10 @@ index 0000000..9bc56c6
 +		return -EPIPE;
 +	}
 +	if (h264->resume_pending) {
-+		dev_info(core->dev,
-+			 "H.264 hardware start pending source resume: status=%u streamon_cap=%u input=%u search_valid=%u\n",
-+			 sess->status, sess->streamon_cap, h264->input_pending,
-+			 h264->config_search_valid);
++		dev_dbg(core->dev,
++			"H.264 hardware start pending source resume: status=%u streamon_cap=%u input=%u search_valid=%u\n",
++			sess->status, sess->streamon_cap, h264->input_pending,
++			h264->config_search_valid);
 +		amvdec_write_dos(core, H264_MULTI_DPB_STATUS, 0);
 +	} else if (h264->initialized) {
 +		amvdec_write_dos(core, H264_MULTI_DPB_STATUS,
@@ -872,10 +872,10 @@ index 0000000..9bc56c6
 +		goto unlock;
 +	if (h264->resume_pending) {
 +		h264->resume_pending = false;
-+		dev_info(sess->core->dev,
-+			 "H.264 firmware source restart: status=%u streamon_cap=%u input=%u search_valid=%u\n",
-+			 sess->status, sess->streamon_cap, h264->input_pending,
-+			 h264->config_search_valid);
++		dev_dbg(sess->core->dev,
++			"H.264 firmware source restart: status=%u streamon_cap=%u input=%u search_valid=%u\n",
++			sess->status, sess->streamon_cap, h264->input_pending,
++			h264->config_search_valid);
 +		codec_h264_multi_watchdog_arm(h264);
 +		amvdec_write_dos(sess->core, H264_MULTI_DPB_STATUS,
 +				 H264_MULTI_ACTION_SEARCH_HEAD);
@@ -993,12 +993,12 @@ index 0000000..9bc56c6
 +	spin_lock_irqsave(&core->irq_lock, flags);
 +	active = core->cur_sess == sess;
 +	spin_unlock_irqrestore(&core->irq_lock, flags);
-+	dev_info(core->dev,
-+		 "H.264 source resume: active=%u configuring=%u status=%u changed=%u stopped=%u streamon_cap=%u config_valid=%u capture=%u allocated=%u\n",
-+		 active, h264->configuring, sess->status, sess->changed_format,
-+		 v4l2_m2m_has_stopped(sess->m2m_ctx), sess->streamon_cap,
-+		 h264->config_valid,
-+		 h264->capture_buf_count, sess->num_dst_bufs);
++	dev_dbg(core->dev,
++		"H.264 source resume: active=%u configuring=%u status=%u changed=%u stopped=%u streamon_cap=%u config_valid=%u capture=%u allocated=%u\n",
++		active, h264->configuring, sess->status, sess->changed_format,
++		v4l2_m2m_has_stopped(sess->m2m_ctx), sess->streamon_cap,
++		h264->config_valid,
++		h264->capture_buf_count, sess->num_dst_bufs);
 +
 +	if (active) {
 +		ret = codec_h264_multi_setup_canvases(sess);
@@ -1173,13 +1173,13 @@ index 0000000..9bc56c6
 +		dev_warn(core->dev,
 +			 "H.264 source change has no capture buffer for empty LAST\n");
 +	if (capture_change)
-+		dev_info(core->dev,
-+			 "H.264 source change queued: status=%u changed=%u stopped=%u pending=%u streamon_cap=%u capture=%u allocated=%u\n",
-+			 sess->status, sess->changed_format,
-+			 v4l2_m2m_has_stopped(sess->m2m_ctx),
-+			 READ_ONCE(sess->source_change_pending),
-+			 sess->streamon_cap, h264->capture_buf_count,
-+			 sess->num_dst_bufs);
++		dev_dbg(core->dev,
++			"H.264 source change queued: status=%u changed=%u stopped=%u pending=%u streamon_cap=%u capture=%u allocated=%u\n",
++			sess->status, sess->changed_format,
++			v4l2_m2m_has_stopped(sess->m2m_ctx),
++			READ_ONCE(sess->source_change_pending),
++			sess->streamon_cap, h264->capture_buf_count,
++			sess->num_dst_bufs);
 +	return 0;
 +}
 +
@@ -1659,11 +1659,11 @@ index 0000000..9bc56c6
 +	struct codec_h264_multi *h264 = sess->priv;
 +	int ret;
 +
-+	dev_info(sess->core->dev,
-+		 "H.264 pending picture resume: frame_num=%u first_mb=%u active=%u pic_done_pending=%u\n",
-+		 h264->pending_picture.frame_num,
-+		 h264->pending_picture.first_mb_in_slice,
-+		 h264->pic_state.active, h264->pic_done_pending);
++	dev_dbg(sess->core->dev,
++		"H.264 pending picture resume: frame_num=%u first_mb=%u active=%u pic_done_pending=%u\n",
++		h264->pending_picture.frame_num,
++		h264->pending_picture.first_mb_in_slice,
++		h264->pic_state.active, h264->pic_done_pending);
 +	ret = codec_h264_multi_process_picture(sess, &h264->pending_picture);
 +	if (!ret)
 +		WRITE_ONCE(h264->slice_pending, false);
@@ -1903,11 +1903,11 @@ index 0000000..9bc56c6
 +		if (!ret && !picture.first_mb_in_slice)
 +			h264->pic_marking = marking;
 +		if (ret == -ENOBUFS) {
-+			dev_info(sess->core->dev,
-+				 "H.264 picture waits for capture: frame_num=%u first_mb=%u active=%u pic_done_pending=%u\n",
-+				 picture.frame_num, picture.first_mb_in_slice,
-+				 h264->pic_state.active,
-+				 h264->pic_done_pending);
++			dev_dbg(sess->core->dev,
++				"H.264 picture waits for capture: frame_num=%u first_mb=%u active=%u pic_done_pending=%u\n",
++				picture.frame_num, picture.first_mb_in_slice,
++				h264->pic_state.active,
++				h264->pic_done_pending);
 +			h264->pending_picture = picture;
 +			WRITE_ONCE(h264->slice_pending, true);
 +			codec_h264_multi_watchdog_disarm(h264);
@@ -1945,12 +1945,12 @@ index 0000000..9bc56c6
 +		int ret;
 +
 +		if (h264->pic_done_pending) {
-+			dev_info(sess->core->dev,
-+				 "H.264 deferred picture done: active=%u frame_num=%u first_mb=%u slice_pending=%u\n",
-+				 h264->pic_state.active,
-+				 h264->pic_state.picture.frame_num,
-+				 h264->pic_state.picture.first_mb_in_slice,
-+				 h264->slice_pending);
++			dev_dbg(sess->core->dev,
++				"H.264 deferred picture done: active=%u frame_num=%u first_mb=%u slice_pending=%u\n",
++				h264->pic_state.active,
++				h264->pic_state.picture.frame_num,
++				h264->pic_state.picture.first_mb_in_slice,
++				h264->slice_pending);
 +			h264->pic_done_pending = false;
 +			h264->input_pending =
 +				codec_h264_multi_has_queued_input(sess);
