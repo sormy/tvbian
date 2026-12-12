@@ -14,6 +14,12 @@ from fixes import fixed  # noqa: E402
 DOMAIN = "<&power RK3528_PD_RKVENC>"
 ENCODER = Fix("rockchip,rkv-encoder-rk3528", "power-domains", DOMAIN)
 IOMMU = Fix("iommu@ff78f000", "power-domains", DOMAIN)
+RESETS = Fix(
+    "rockchip,rkv-encoder-rk3528",
+    "resets",
+    "<&cru SRST_ARESETN_RKVENC>, <&cru SRST_HRESETN_RKVENC>, <&cru SRST_ARESETN_RKVENC_BIU>",
+    "<&cru SRST_ARESETN_RKVENC>, <&cru SRST_HRESETN_RKVENC>",
+)
 
 TREE = """/ {
 \tcompatible = "rockchip,rk3528";
@@ -55,6 +61,17 @@ class Fixes(unittest.TestCase):
     def test_a_fix_matching_no_node_stops(self) -> None:
         with self.assertRaises(SystemExit):
             fixed(TREE, [Fix("rockchip,rkv-decoder-rk3528", "power-domains", DOMAIN)])
+
+    def test_over_the_vendor_value_replaces_its_lines(self) -> None:
+        out = fixed(TREE, [RESETS])
+        self.assertIn(f"\t\tresets = {RESETS.value};\n\t\tstatus", out)
+        self.assertNotIn("SRST_HRESETN_RKVENC>;", out)
+        self.assertEqual(fixed(out, [RESETS]), out)
+
+    def test_over_another_value_stops(self) -> None:
+        other = Fix(RESETS.node, RESETS.prop, RESETS.value, "<&cru SRST_ARESETN_RKVENC>")
+        with self.assertRaises(SystemExit):
+            fixed(TREE, [other])
 
     def test_no_fixes_leaves_the_tree(self) -> None:
         self.assertEqual(fixed(TREE, []), TREE)

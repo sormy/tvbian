@@ -187,12 +187,13 @@ class Cells:
 
 @dataclass
 class Fix:
-    """A property every tree on a base carries on a node its vendor writes without it: `node` is a
-    compatible, or a name with its unit address."""
+    """A property every tree on a base carries on a node its vendor writes without it, or `over`
+    the value its vendor writes: `node` is a compatible, or a name with its unit address."""
 
     node: str
     prop: str
     value: str
+    over: str = ""
 
 
 @dataclass
@@ -264,7 +265,8 @@ class Base:
                 base.soc_patches = rest
             elif key == "fix":
                 node, prop, value = rest.split(None, 2)
-                base.fixes.append(Fix(node, prop, value))
+                value, _, over = value.partition(" over ")
+                base.fixes.append(Fix(node, prop, value.strip(), over.strip()))
             elif key == "rules":
                 # a tree moved here from that base still carries its vendor's properties
                 source = Base.load(rest)

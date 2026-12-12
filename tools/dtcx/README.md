@@ -56,7 +56,7 @@ tree compiles against.
 | `numbers` | properties holding plain numbers, never phandles; printed as read                       |
 | `mask`    | `<property> <pattern>`: print a bitmask as the OR of its one-bit names                  |
 | `rules`   | inherit another base's `decimal`, `gpio` and `ref`, except `ref`s a binding defines     |
-| `fix`     | `<node> <property> <value>`: every tree on this base carries it                         |
+| `fix`     | `<node> <property> <value> [over <vendor value>]`: every tree on this base carries it   |
 
 | Renderer        | Writes                                                              |
 | --------------- | ------------------------------------------------------------------- |
@@ -93,9 +93,10 @@ one address become one node. SoC facts come from mainline, board facts from the 
 Translation never deletes mainline content and never fixes vendor content. A fix every board on a
 base needs is a `fix` line in that base's conf: `fixes.py` writes it into each tree on the base
 after the board's patch, translated or not, on the node a compatible or a name with its unit address
-names. A value already there is kept when it agrees; another value, or a fix matching no node, stops
-the build. A board's own fix goes in its patch. `reg` is converted to mainline's cell counts, and
-`"vendor, name"` reads as `vendor,name`.
+names. A value already there is kept when it agrees; a fix written `over` the vendor's value
+replaces exactly that value; any other value, or a fix matching no node, stops the build. A board's
+own fix goes in its patch. `reg` is converted to mainline's cell counts, and `"vendor, name"` reads
+as `vendor,name`.
 
 The conf maps every vendor token to one outcome. Syntax:
 
