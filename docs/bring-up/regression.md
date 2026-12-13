@@ -44,7 +44,9 @@ tools: a line that differs from the board's last run is a finding.
    `short` samples the checks, `default` runs them all, and `extended` soaks longer. The decode
    suite's clips come from the host's FFmpeg. `video.py`'s conformance streams, pinned from FFmpeg's
    FATE suite, add what its encoders never produce: VC-1, slices, odd widths. Each must decode
-   exactly, the same twice, in a `conformance` step of its own that `short` skips.
+   exactly, the same twice, in a `conformance` step of its own that `short` skips. `extended` adds a
+   `corrupt` step: each codec's clip damaged 25 ways, none of which may hang, crash or log a fault,
+   the clean clip decoding as before after them.
 
    | Scope       | `short`               | `default`              | `extended`               |
    | ----------- | --------------------- | ---------------------- | ------------------------ |
@@ -54,6 +56,7 @@ tools: a line that differs from the board's last run is a finding.
    | Screens     | SDR, HDR10, no ladder | every sink, the ladder | every sink, the ladder   |
    | Video sizes | 4K                    | the whole ladder       | the whole ladder         |
    | dEQP        | 1/2000                | 1/500                  | 1/500                    |
+   | Damaged     | none                  | none                   | every codec              |
 
    `--kernels own|next|next2|both|all` picks the kernels apart from the profile: `next2` the
    mainline series beside the vendor kernels, `all` the three; `both`, own and next, unless named.
@@ -65,7 +68,7 @@ tools: a line that differs from the board's last run is a finding.
    - **`default`, 22 minutes a kernel as measured, every change, one box per hardware block**:
      boards that share a SoC, its kernel and the engine's tree nodes (the 3518, 3518D, R69-1 and M2
      Plus) need it on one; the rest get `short`. A board whose tree changed gets `default` itself.
-   - **`extended`, about an hour a kernel estimated, a release or a kernel series.**
+   - **`extended`, about 100 minutes a kernel estimated, a release or a kernel series.**
 
    The boxes need no session: a driver reload, a reboot or a hang ends nothing. `collect` fetches
    each box's results whenever it answers; the box restores its default and stops when done.

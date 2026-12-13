@@ -19,8 +19,6 @@ below.
 - [ ] **Our patches upstream before new ones**: what we carry we rebuild, keep warm and bump.
       WebKit's (`docs/todo/desktop.md`) first, its builds the dearest; then Falkon's, FFmpeg's
       request decoders and the kernels' codec patches, each as its upstream takes them.
-- [ ] **Damaged media in the release check**: `video.py --suite corrupt` on each family's boxes, in
-      the regression's extended profile; it found hangs and oopses no clean decode reached.
 - [ ] **Damaged input never hangs a crypto engine**: a suite, as `video.py --suite corrupt` is for
       decoders, feeds every hardware algorithm bad tags, invalid RSA and ECC operands, odd lengths
       and cut-off requests, on each family's crypto driver; it counts hangs, oopses and wrong

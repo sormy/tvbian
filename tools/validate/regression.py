@@ -29,6 +29,7 @@ profile's steps:
     screens         SDR, HDR10     every sink, the ladder
     video sizes     4K             the whole ladder
     dEQP            1/2000         1/500
+    damaged media   -              -                  every codec
 
     --kernels picks the kernels apart from the profile: the family's own, its -next, its -next2
     (mainline beside the vendor kernels), own and next (both, the default), or all three.
@@ -128,6 +129,9 @@ PHASES = (
 PHASES += ("power",)
 # tcrypt times each driver of each algorithm an engine serves, a second a size
 CRYPTO_SECONDS = 1800
+# video.py's damaged media, every codec, extended alone: the hangs and oopses no clean decode reaches
+CORRUPT_SECONDS = 3600
+
 # each phase's time on the box: its normal duration in the profile, about doubled
 PHASE_SECONDS = {"short": 120, "default": 300, "extended": 1200}
 COOLING_S = 300  # box.py's COOL_WAIT_S: the system step reads the idle temperature once cooled
@@ -152,7 +156,7 @@ DISPLAY_ARGS = {
     "extended": [],
 }
 # a box's whole run as it usually takes, boots in it; past it, the report flags the run
-BUDGET_MIN = {"short": 12, "default": 40, "extended": 75}  # a kernel's minutes
+BUDGET_MIN = {"short": 12, "default": 40, "extended": 105}  # a kernel's minutes
 STEP_SECONDS = {
     "short": 600,
     "default": 7200,
@@ -384,6 +388,8 @@ def steps(profile: str, family: str, iperf: str, board_family_name: str) -> list
     out.append(Step("video", video, long))
     if profile != "short":
         out.append(Step("conformance", [*video_box, "--suite", "conformance"], long))
+    if profile == "extended":
+        out.append(Step("corrupt", [*video_box, "--suite", "corrupt"], CORRUPT_SECONDS))
     va = [
         "python3",
         "vaapi_test.py",

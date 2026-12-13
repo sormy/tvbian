@@ -227,7 +227,9 @@ class StepsTest(unittest.TestCase):
     def test_every_profile_runs_every_step_but_short_conformance(self) -> None:
         names = {p: [s.name for s in steps(p, "sunxi64", "plex", "sunxi-h616")] for p in PROFILES}
         self.assertEqual(names["short"], [n for n in names["default"] if n != "conformance"])
-        self.assertEqual(names["default"], names["extended"])
+        self.assertEqual(names["default"], [n for n in names["extended"] if n != "corrupt"])
+        self.assertIn("corrupt", names["extended"])
+        self.assertNotIn("corrupt", names["default"])
         self.assertIn("conformance", names["default"])
         for check in ("throughput", "soak", "display-full", "screen", "video", "va"):
             self.assertIn(check, names["short"])
