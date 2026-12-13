@@ -57,12 +57,6 @@ then missing features, the most used first; then performance short of stock or t
       no run from before it to compare.
 - [ ] **`video.py` on `meson-vdec` without a reset**, on 6.18 and 7.3 alike; the M20's pstore holds
       the record. On 7.3.8 with `0057`, twice: MPEG-2 lockstep, MJPEG drain, no record either time.
-- [ ] **`meson-vdec` decodes after a module reload**: the decodes that gave no picture after a
-      reload are fixed (`meson-codecs/0063`). Not seen since: on 7.3.7 a reload once wedged the
-      decoder until a reboot, "Firmware load fail (DMA hang?)", 55 times, every codec refused; once
-      a hang the watchdog reset, in the drain suite's MJPEG case. The installed 7.3.7's module lacks
-      `meson-codecs/0043`: kexec'd from 6.18.67 it refused every H.264 and MJPEG decode so, and
-      7.3.8 from the same state decoded them all. See the appendix.
 - [ ] **No damaged stream hangs `meson-vdec`**: on the M20, with `meson-codecs/0043` the suite's
       damaged 10-bit HEVC still hung it once, about 2 h into a run, and not since in 175 tries; with
       `0045` on 7.3.7, `h264i422:sparse` once, not on its rerun; on 7.3.8, `h264:header` at 1080p
@@ -158,16 +152,6 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **The Mali's fragment jobs at full speed after a kexec**: on the M20 they take 4.9 ms against
       1.17 ms after a boot through U-Boot, either kernel, the GPU at 744 MHz both ways; something
       U-Boot sets for the GPU the kernel does not.
-
-## Appendix: `meson-vdec` after a module reload
-
-- The failure is `vdec_1_load_firmware()`'s instruction-memory DMA (`IMEM_DMA_CTRL` bit 15 never
-  clearing): its clocks, power and DMC port are the session's, set again on each start.
-- Wedged, it stays wedged: 10 more reloads, each first decode 0 frames, 60 failures.
-- Not it, on the M20, 7.3.7: a reload after a fresh boot, 3 of 3 decoding 30 of 30; five rounds of a
-  reload then `video.py --suite decode` at 1080p and 4K, with a module printing the DMA address and
-  the DMC and power bits on a failure, no failure. Both wedges came after hours of module builds
-  swapped in and out.
 
 ## Appendix: CoreELEC's vendor code as the reference
 

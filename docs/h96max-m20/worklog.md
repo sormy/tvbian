@@ -2479,3 +2479,9 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   in place (the disk has 600 MB free). The box stayed up in all 18, no kernel error.
 - The first round after each boot ran 1 to 4 decodes, later ones 8 to 17; CMA 507 of 512 MiB free at
   the start.
+
+## 2026-12-12 — `meson-vdec` after a reload, on today's kernels
+
+- `rmmod meson_vdec && modprobe meson_vdec`, then an H.264 1080p and an MJPEG 720p decode of 30
+  frames each: 7.3.8 10 of 10 reloads and 6.18.67 5 of 5, every decode 30 frames, no "Firmware load
+  fail", no kernel error. The wedge was the installed 7.3.7's module, built before `0043`.
