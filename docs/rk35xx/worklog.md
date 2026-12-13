@@ -266,3 +266,18 @@ The vendor kernel, 6.1: its patches and fixes.
 - With `0007`, the same clips: none handed out, each picture marked and dropped by FFmpeg ("Received
   a errinfo frame"), no engine reset. 1920x1088, at the limit: 10 of 10 at 74.7 dB, as before.
 - The experiment patches removed.
+
+## 2026-12-12 — the USB2 PHY's deferred probe without the VBUS warning
+
+- The M2 Plus, powered by DC, its network over SDIO. Each kernel entered by `kexec_once.py` from a
+  cold boot with `fw_devlink=permissive`, which lets the PHY probe before its supplies; a kexec from
+  a kernel itself entered by kexec hung, and the watchdog brought back the default.
+- 6.12.69 installed: the probe deferred on its own at boot, on the host port's `phy-supply`, and
+  warned at `core.c:2411 _regulator_put` from `devm_phy_consume`. With
+  `phy-rockchip-inno-usb2-supplies-before-vbus`: the same deferral, no warning, `vcc5v0_otg` on with
+  its one user, the USB receiver enumerated.
+- 6.1.172 does not defer at boot. Forced, each step marked in the log: the PHY and `vcc5v0_host`
+  unbound, the PHY bound alone. Installed: its deferral warns at `core.c:2439 _regulator_put`.
+  Patched: it defers with no warning.
+- Unbinding the PHY warns at `_regulator_put` on both, the OTG VBUS put still on: the removal path,
+  another item. Unbinding a regulator in use warns too; only this forced test does that.

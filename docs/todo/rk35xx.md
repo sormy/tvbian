@@ -48,10 +48,9 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **Composite writeback captures the picture, or is refused.** On the RK3528 it signals each
       capture done but leaves the buffer unwritten, at a field's height or a frame's. See the
       appendix.
-- [ ] **6.12: no `_regulator_put` WARNING in the USB2 PHY's deferred probe**, seen now and then on
-      the 3518D and the R69: the OTG port's VBUS, turned on before the probe deferred, put still
-      enabled. Turning it off on the error path cut the 3518D's power, which comes in through either
-      USB socket: the supply must stay on, and the probe must defer before it enables VBUS.
+- [ ] **No `_regulator_put` WARNING when the USB2 PHY is unbound**: its removal puts the OTG port's
+      VBUS still enabled, on 6.1 with the probe's fix too. Its power must stay on where a board is
+      fed through that socket.
 - [ ] **AFBC through a size change.** Only Cluster0 takes AFBC; check whether it refuses an AFBC
       frame mid-play when the stream changes size.
 - [ ] **A 4K display on the R69 and the 3518.** Every RK3528 `board.dts` sets

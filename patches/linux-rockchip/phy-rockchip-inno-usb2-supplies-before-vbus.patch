@@ -1,0 +1,55 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] phy: rockchip: inno-usb2: Get every port's supply before VBUS goes on
+
+The probe creates and initialises each port in turn. On the RK3528 the
+otg port, first, turns its VBUS supply on in its init; the host port's
+devm_phy_create() then gets its phy-supply, and defers while that
+regulator is not yet registered. The cleanup puts the otg port's VBUS
+still enabled: WARN_ON(regulator->enable_count) in _regulator_put().
+Turning VBUS off on that path is no fix: on boards powered through the
+otg socket it cuts the board's own supply.
+
+Create every port's phy first, where the supplies are got and a probe
+defers, and initialise the ports after.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/drivers/phy/rockchip/phy-rockchip-inno-usb2.c
++++ b/drivers/phy/rockchip/phy-rockchip-inno-usb2.c
+@@ -2620,21 +2620,33 @@
+ 		rport->phy = phy;
+ 		phy_set_drvdata(rport->phy, rport);
+ 
++next_child:
++		/* to prevent out of boundary */
++		if (++index >= rphy->phy_cfg->num_ports) {
++			of_node_put(child_np);
++			child_np = NULL;
++			break;
++		}
++	}
++
++	/* every port's supply is got before an otg port turns its vbus on */
++	index = 0;
++	for_each_available_child_of_node(np, child_np) {
++		struct rockchip_usb2phy_port *rport = &rphy->ports[index];
++
+ 		/* initialize otg/host port separately */
+ 		if (of_node_name_eq(child_np, "host-port")) {
+ 			ret = rockchip_usb2phy_host_port_init(rphy, rport,
+ 							      child_np);
+ 			if (ret)
+ 				goto put_child;
+-		} else {
++		} else if (of_node_name_eq(child_np, "otg-port")) {
+ 			ret = rockchip_usb2phy_otg_port_init(rphy, rport,
+ 							     child_np);
+ 			if (ret)
+ 				goto put_child;
+ 		}
+ 
+-next_child:
+-		/* to prevent out of boundary */
+ 		if (++index >= rphy->phy_cfg->num_ports) {
+ 			of_node_put(child_np);
+ 			child_np = NULL;
