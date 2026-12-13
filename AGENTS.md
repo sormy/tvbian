@@ -294,6 +294,10 @@ never seen the box must get through it.
 **Commit and push only when the owner asks**, after showing the change; never as a step of other
 work. A push starts a release.
 
+**Work waiting for the owner's commit never stops a loop.** Finished changes queue in the working
+tree, each its own commit later; the loop goes on to the next item at once. A loop holds only when
+no item can move, never for an answer it does not need to go on.
+
 **Nothing is committed untested**, unless the owner approves it untested. A kernel, tree or driver
 change is tested on the box it targets, on every kernel it ships on.
 
