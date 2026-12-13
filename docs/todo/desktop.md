@@ -420,7 +420,7 @@ to probe:
 - [ ] **The writeback capture on `ext-image-copy-capture-v1`, sendable upstream**: wlroots `0010`
       extends `wlr-screencopy`, and takes a buffer smaller than the frame it announced. Durable: the
       backend's writeback and its capture split, one change each, the sizes a writeback takes
-      announced by the compositor; Sunshine `0004` on the same protocol.
+      announced by the compositor; Sunshine `0004` on the same protocol. Appendix below.
 - [ ] **Sunshine as a package**: `packages/` builds it with `patches/sunshine` from its newest
       release, prereleases included, floating; its FFmpeg pinned rather than downloaded at
       configure, and the box's session starts it.
@@ -482,3 +482,18 @@ to probe:
   and labwc shows it as asked: on the M2 Plus, the bubble at (500, 45), 503×52 logical pixels, and
   the video from y 78 lose the bubble's lower third.
 - The fix is in Chromium's source: overlay subsurfaces stacked below the window's bubbles.
+
+## Appendix: the display's writeback
+
+Measured on the M2 Plus, 6.1.172, by `display.py --only writeback_stream`: an NV12 capture of the
+whole screen, every plane blended, AFBC video included, each frame at 60 Hz, at 3840x2160 as at
+1920x1080 and 2256x1504. Rockchip's table gives 1920x1080 as the largest, held only against the
+writeback connector's modes. A writeback is done a frame after its commit: the capture runs a frame
+behind. On a YCbCr output the video plane's levels come back compressed twice, an item on `rk35xx`'s
+page. Only the display's master commits a writeback job, so Sunshine cannot take one alone while
+labwc holds the screen.
+
+Known here, by connector on the box, 2026-12-10: the RK3528 and RK3518 on the vendor 6.1 have
+`Writeback-1`; the H616 on mainline 7.3 has it through our DE33 writeback, NV12 at most 2048 wide,
+so a 4K screen is captured at half size; the GXLX2 on mainline 7.3 has none, mainline `meson-drm`
+having no driver for the VPU's VDIN loopback. Mainline VOP2 on next2 is unchecked.

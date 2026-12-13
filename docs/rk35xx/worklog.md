@@ -92,6 +92,26 @@ The vendor kernel, 6.1: its patches and fixes.
   writeback off in the same commit. The same box after it: `AR24`, `RG16`, `NV12` pass after
   composite (`BG24` waits for the RGB888 patch in this kernel). Not a kernel fault; its todo goes.
 
+## 2026-12-10 — writeback as a stream's capture
+
+- `display.py --only writeback_stream`, new: the video plane full screen, written back to NV12 each
+  frame for 120 frames, each committed at the last flip while the one before is written back, a luma
+  ramp checked at 64 points. M2 Plus, 6.1.172: 2256x1504 (the panel's EDID, RGB output) 59.6/s,
+  every point right; 3840x2160 and 1920x1080 (the synthetic screen, YCbCr output) 59.6 and 59.4/s,
+  every writeback done a frame later, 11 of 64 points off.
+- The writeback takes the full screen at 3840x2160: Rockchip's `max_output` of 1920x1080 is held
+  only against the writeback connector's own modes, not its framebuffer.
+- Waiting for each writeback's fence before the next commit halves the rate: a writeback is done a
+  frame after its commit.
+- A decoder's 4K HEVC frame, AFBC (`0x800000000000041`, pitch 5760) and linear, each on the Cluster
+  plane and written back to NV12: 60 of 64 points equal, 4 at the clip's centre differ, not
+  explained. `display.py`'s synthetic AFBC picture of uncompressed superblocks comes back black, and
+  MPP's AFBC headers do not hold plain body offsets.
+- On YCbCr output (`overlay_mode[YUV]`), an NV12 video plane comes back as 16 + code × 219/255:
+  limited range compressed again. RGB planes there are right (`writeback_formats` NV12 passes). The
+  writeback copies the blended picture unconverted (`r2y`, `y2r` off), so the compression is in the
+  blending; whether HDMI shows it too is not yet known.
+
 ## 2026-12-10 — writeback by format, size and scale
 
 - `display.py`'s new writeback ladders on vendor 6.1.172 (the build of 2026-07-29), 3518D and HK1:

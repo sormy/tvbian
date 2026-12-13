@@ -13,6 +13,10 @@ then missing features, the most used first; then performance short of stock or t
       stride register and rounds its width down to 16, yet `vop2` accepts any pitch and width, and
       writes rows packed into a buffer laid out otherwise: an NV12 capture 1128 wide, pitch 1152,
       comes back garbage. Its atomic check should refuse a pitch other than the packed row.
+- [ ] **A YUV video plane keeps its levels on a YCbCr output.** On the M2 Plus, 6.1.172, with
+      `overlay_mode[YUV]` an NV12 plane's limited codes come back by writeback as 16 + code ×
+      219/255, compressed again; RGB planes are right. `display.py --only writeback_stream` shows
+      it.
 - [ ] **Each engine refuses a picture past its size, in the kernel.** VDPU2's MPEG-1 and H.263 past
       1080p are refused only by MPP, before the kernel, and their engine limits are unmeasured; its
       VP8, MPEG-2 and MPEG-4 are refused past 120 by 127 macroblocks, 8160 in all.

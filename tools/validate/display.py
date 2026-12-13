@@ -31,6 +31,9 @@ Checks, each skipped where the box lacks what it needs:
   - afbc-video: a decoder's 4K AFBC picture on each plane taking it, full screen and in smaller
     windows down to a quarter of the screen's width: refused, or held with no underrun and no
     interrupt storm;
+  - writeback-stream: the video plane full screen, written back each frame to the largest NV12 the
+    writeback takes at the screen's shape, each written while the next is committed: at the
+    refresh rate, each done a frame later, the video's luma ramp read back where it belongs;
   - lut: a plane's SUNXI_CDC_LUT3D refuses malformed blobs, and tables (identity, a channel mix,
     an inversion switched while active, held across flips, then the tone mappings HDR10 to SDR,
     HLG to SDR, SDR to PQ and HLG to PQ on 64 YUV patches) come back by writeback within two 8-bit
@@ -396,6 +399,17 @@ AFBC_YUV420_BPP = 12
 # 2.5× and 2.86× down on a 1080p mode: either side of where Rockchip's RK3528 starts to drop lines
 VIDEO_SHARES = (1.0, 0.8, 0.75, 0.7, 2 / 3, 0.5, 1 / 3, 0.25)
 VIDEO_HOLD_SECONDS = 3
+# writeback-stream: a stream's capture each frame, the video plane's grey read back
+STREAM_FRAMES = 120
+STREAM_VIDEO_SIZE = (1920, 1080)
+STREAM_LAST_WAIT_SECONDS = 0.1
+WRITEBACK_WAIT_SECONDS = 2
+STREAM_GREY = 128
+STREAM_RAMP_LOW, STREAM_RAMP_SPAN = 48, 160
+STREAM_TOLERANCE = 6
+STREAM_RATE_SHARE = 0.95
+STREAM_CAPTURES = 3
+STREAM_GRID = 8
 # an interrupt line this busy is a storm: no display block needs one this often
 IRQ_STORM_PER_SECOND = 10000
 FB_MODIFIERS = 1 << 1
@@ -1390,6 +1404,19 @@ class AfbcPicture:
         self.fb = drm.call("addfb2", cmd).fb_id
 
 
+def stream_luma(across, down):
+    """writeback-stream's video: luma rising STREAM_RAMP_SPAN codes left to right and as much top to
+    bottom from STREAM_RAMP_LOW, across and down each 0 to 1."""
+    return STREAM_RAMP_LOW + round(STREAM_RAMP_SPAN * (across + down) / 2)
+
+
+def fence_signalled(fence, timeout=0.0):
+    """True once the sync file fence signals within timeout; the fence is closed either way."""
+    ready, _, _ = select.select([fence], [], [], timeout)
+    os.close(fence)
+    return bool(ready)
+
+
 def busiest_irq_lines():
     """Each interrupt line's count over every CPU, by its name."""
     counts = {}
@@ -1503,11 +1530,14 @@ class Box:
         rect = (0, 0, width if buffer.format == XRGB8888 else height, height)
         return self.compose([(plane, buffer, rect, extra)], capture, crtc)
 
-    def compose(self, layers, capture=None, crtc=None, flags=ALLOW_MODESET, objects=None):
+    def compose(
+        self, layers, capture=None, crtc=None, flags=ALLOW_MODESET, objects=None, fences=None
+    ):
         """layers: (plane, buffer, (x, y, w, h), {property: value or enum name}); every other plane off.
         A plane's EOTF goes back to SDR, its rotation to none, its color pipeline to bypass, its
         pixel blend mode to KMS's default, unless a layer sets it; objects: other objects'
-        {property id: value}, as colorops'."""
+        {property id: value}, as colorops'. A capture is waited for, unless fences takes its
+        writeback's fence, to wait on and close."""
         changes = {
             p: {self.prop(p, OBJ_PLANE, "FB_ID"): 0, self.prop(p, OBJ_PLANE, "CRTC_ID"): 0}
             for p in self.planes + self.region_planes
@@ -1563,9 +1593,10 @@ class Box:
         if mode_blob:
             self.drm.unblob(mode_blob)
         if not error and capture:
-            ready, _, _ = select.select([fence.value], [], [], 2)
-            os.close(fence.value)
-            error = 0 if ready else 110
+            if fences is not None:
+                fences.append(fence.value)
+            elif not fence_signalled(fence.value, WRITEBACK_WAIT_SECONDS):
+                error = errno.ETIMEDOUT
         return error
 
     def output_state(self):
@@ -1808,6 +1839,77 @@ class Box:
                         (primary, interface, (0, 0, width, height), {"zpos": 1}),
                     ]
                     self.held(f"{label} under plane {primary}", under)
+
+    def writeback_stream(self):
+        """A stream's capture: the video plane full screen, written back each frame for
+        STREAM_FRAMES to the largest NV12 the writeback takes at the screen's shape, each frame
+        committed at the last flip while the one before it is written back: at the refresh rate,
+        every writeback done a frame later, the video's luma ramp read back where it belongs."""
+        if not self.writeback or not self.video_plane:
+            print("SKIP writeback-stream: no writeback connector, or no video plane")
+            return
+        video = Buffer(self.drm, *STREAM_VIDEO_SIZE, NV12)
+        video.fill_yuv((STREAM_GREY,) * 3)
+        for y in range(video.height):
+            row = bytes(stream_luma(x / video.width, y / video.height) for x in range(video.width))
+            video.map[y * video.pitch : y * video.pitch + video.width] = row
+        layers = [(self.video_plane, video, (0, 0, self.mode.hdisplay, self.mode.vdisplay), {})]
+        captures = self.stream_captures(layers)
+        if not captures:
+            self.check("writeback-stream: an NV12 capture at the screen's shape", False)
+            return
+        failed = late = unwritten = 0
+        pending = None
+        start = time.monotonic()
+        for n in range(STREAM_FRAMES):
+            fences = []
+            capture = captures[n % len(captures)]
+            flags = NONBLOCK | PAGE_FLIP_EVENT
+            failed += bool(self.compose(layers, capture, flags=flags, fences=fences))
+            late += not self.drm.wait_flip()
+            if pending is not None:
+                unwritten += not fence_signalled(pending)
+            pending = fences[0] if fences else None
+        if pending is not None:
+            unwritten += not fence_signalled(pending, STREAM_LAST_WAIT_SECONDS)
+        rate = STREAM_FRAMES / (time.monotonic() - start)
+        points = [
+            (
+                (2 * i + 1) * capture.width // (2 * STREAM_GRID),
+                (2 * j + 1) * capture.height // (2 * STREAM_GRID),
+            )
+            for i in range(STREAM_GRID)
+            for j in range(STREAM_GRID)
+        ]
+        want = lambda x, y: (stream_luma(x / capture.width, y / capture.height), 128, 128)
+        off = [
+            (x, y, capture.codes(x, y), want(x, y))
+            for x, y in points
+            if any(abs(c - w) > STREAM_TOLERANCE for c, w in zip(capture.codes(x, y), want(x, y)))
+        ]
+        self.check(
+            f"writeback-stream: {capture.width}x{capture.height} NV12 each frame",
+            not (failed or late or unwritten)
+            and not off
+            and rate >= STREAM_RATE_SHARE * self.mode.vrefresh,
+            f"({failed} failed, {late} without a flip, {unwritten} not written a frame later,"
+            f" {rate:.1f}/s at {self.mode.vrefresh} Hz, {len(off)} of {len(points)} points off the"
+            f" ramp{", " + str(off) if off else ""})",
+        )
+
+    def stream_captures(self, layers):
+        """STREAM_CAPTURES NV12 buffers of the largest size the writeback takes at the screen's
+        shape, full or half, its width a multiple of 16; none where it takes neither."""
+        width, height = self.mode.hdisplay, self.mode.vdisplay
+        for scale in (1, 2):
+            size = (width // scale & ~15, height // scale)
+            capture = Buffer(self.drm, *size, NV12, unpadded=True)
+            if not self.compose(layers, capture):
+                spares = [
+                    Buffer(self.drm, *size, NV12, unpadded=True) for _ in range(STREAM_CAPTURES - 1)
+                ]
+                return [capture, *spares]
+        return []
 
     def held(self, label, layers):
         """The layers shown for a while: refused, or held with no underrun and no storm."""
@@ -3736,6 +3838,7 @@ def run(synthetic_sink, only=None):
     box.writeback_scale()
     box.rotation()
     box.afbc_video()
+    box.writeback_stream()
     box.regions()
     box.lut()
     box.sdr2hdr()
