@@ -1,0 +1,590 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 10 Dec 2026 00:00:00 +0000
+Subject: [PATCH] screencopy: fill an NV12 buffer through the display's writeback
+
+A screencopy into a dmabuf is a render pass: the output's buffer is
+sampled and drawn into the client's. It sees only the composited
+buffer, so a compositor forces every plane into it while a capture
+runs, and a client wanting YUV, a video encoder, converts on the GPU
+again. On a Mali-450 the two take the stream to 9 frames a second.
+
+A DRM writeback connector blends a CRTC's planes into a buffer, scaled
+to its size, as the display shows them. Where the output's CRTC has
+one, a whole-output frame offers NV12 before its other formats. An
+NV12 dmabuf copied into is tested against the kernel, then attached as
+the writeback's framebuffer to the output's next buffer commit; the
+frame is ready once the job's out-fence signals, a frame later. Planes
+stay planes: the frame takes no render lock. A buffer the writeback
+refuses, a size it cannot scale to, fails the frame rather than the
+client, which may retry in another format.
+
+The writeback connector attaches to the CRTC on the first job and stays
+attached until the output is disabled; the kernel counts the attach as
+a modeset.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ backend/drm/atomic.c                  |  59 +++++++++++++++++++
+ backend/drm/drm.c                     | 102 +++++++++++++++++++++++++++++++++
+ backend/drm/libliftoff.c              |   3 +-
+ backend/drm/properties.c              |   2 +
+ include/backend/drm/drm.h             |  14 +++++
+ include/backend/drm/properties.h      |   2 +
+ include/wlr/backend/drm.h             |  23 ++++++++
+ include/wlr/types/wlr_screencopy_v1.h |   5 ++
+ types/wlr_screencopy_v1.c             | 104 +++++++++++++++++++++++++++++++++-
+ 9 files changed, 312 insertions(+), 2 deletions(-)
+
+diff --git a/backend/drm/atomic.c b/backend/drm/atomic.c
+index df3a6aa..341fd34 100644
+--- a/backend/drm/atomic.c
++++ b/backend/drm/atomic.c
+@@ -1,6 +1,7 @@
+ #include <drm_fourcc.h>
+ #include <stdlib.h>
+ #include <stdio.h>
++#include <unistd.h>
+ #include <wlr/util/log.h>
+ #include <xf86drm.h>
+ #include <xf86drmMode.h>
+@@ -291,6 +292,42 @@ bool drm_atomic_connector_prepare(struct wlr_drm_connector_state *state, bool mo
+ 	return true;
+ }
+ 
++static bool writeback_job(const struct wlr_drm_connector_state *state) {
++	return state->connector->writeback.fb != NULL && state->active &&
++		(state->base->committed & WLR_OUTPUT_STATE_WRITEBACK_FRAME);
++}
++
++bool drm_writeback_add(drmModeAtomicReq *req, const struct wlr_drm_connector_state *state,
++		uint32_t *flags) {
++	struct wlr_drm_writeback *wb = &state->connector->writeback;
++	bool job = writeback_job(state);
++	if (!job && (!wb->attached || state->active)) {
++		return true;
++	}
++	if (job != wb->attached) {
++		*flags |= DRM_MODE_ATOMIC_ALLOW_MODESET;
++	}
++	uint32_t crtc_id = job ? state->connector->crtc->id : 0;
++	if (drmModeAtomicAddProperty(req, wb->id, wb->props.crtc_id, crtc_id) < 0) {
++		return false;
++	}
++	if (!job) {
++		return true;
++	}
++	if (drmModeAtomicAddProperty(req, wb->id, wb->props.writeback_fb_id, wb->fb->id) < 0) {
++		return false;
++	}
++	if (*flags & DRM_MODE_ATOMIC_TEST_ONLY) {
++		return true;
++	}
++	if (wb->fence >= 0) {
++		close(wb->fence);
++		wb->fence = -1;
++	}
++	return drmModeAtomicAddProperty(req, wb->id, wb->props.writeback_out_fence_ptr,
++		(uintptr_t)&wb->fence) >= 0;
++}
++
+ void drm_atomic_connector_apply_commit(struct wlr_drm_connector_state *state) {
+ 	struct wlr_drm_connector *conn = state->connector;
+ 	struct wlr_drm_crtc *crtc = conn->crtc;
+@@ -306,6 +343,13 @@ void drm_atomic_connector_apply_commit(struct wlr_drm_connector_state *state) {
+ 	conn->output.adaptive_sync_status = state->vrr_enabled ?
+ 		WLR_OUTPUT_ADAPTIVE_SYNC_ENABLED : WLR_OUTPUT_ADAPTIVE_SYNC_DISABLED;
+ 
++	if (writeback_job(state)) {
++		conn->writeback.attached = true;
++		drm_fb_clear(&conn->writeback.fb);
++	} else if (!state->active) {
++		conn->writeback.attached = false;
++	}
++
+ 	destroy_blob(drm, state->fb_damage_clips);
+ }
+ 
+@@ -317,6 +361,10 @@ void drm_atomic_connector_rollback_commit(struct wlr_drm_connector_state *state)
+ 	rollback_blob(drm, &crtc->mode_id, state->mode_id);
+ 	rollback_blob(drm, &crtc->gamma_lut, state->gamma_lut);
+ 
++	if (writeback_job(state)) {
++		conn->writeback.fence = -1;
++	}
++
+ 	destroy_blob(drm, state->fb_damage_clips);
+ }
+ 
+@@ -442,6 +490,9 @@ static bool atomic_device_commit(struct wlr_drm_backend *drm,
+ 	if (!test_only && state->nonblock) {
+ 		flags |= DRM_MODE_ATOMIC_NONBLOCK;
+ 	}
++	for (size_t i = 0; i < state->connectors_len && !atom.failed; i++) {
++		atom.failed = !drm_writeback_add(atom.req, &state->connectors[i], &flags);
++	}
+ 
+ 	ok = atomic_commit(&atom, drm, state, page_flip, flags);
+ 	atomic_finish(&atom);
+@@ -471,6 +522,9 @@ bool drm_atomic_reset(struct wlr_drm_backend *drm) {
+ 	struct wlr_drm_connector *conn;
+ 	wl_list_for_each(conn, &drm->connectors, link) {
+ 		atomic_add(&atom, conn->id, conn->props.crtc_id, 0);
++		if (conn->writeback.attached) {
++			atomic_add(&atom, conn->writeback.id, conn->writeback.props.crtc_id, 0);
++		}
+ 	}
+ 
+ 	for (size_t i = 0; i < drm->num_planes; i++) {
+@@ -481,6 +535,11 @@ bool drm_atomic_reset(struct wlr_drm_backend *drm) {
+ 	bool ok = atomic_commit(&atom, drm, NULL, NULL, flags);
+ 	atomic_finish(&atom);
+ 
++	if (ok) {
++		wl_list_for_each(conn, &drm->connectors, link) {
++			conn->writeback.attached = false;
++		}
++	}
+ 	return ok;
+ }
+ 
+diff --git a/backend/drm/drm.c b/backend/drm/drm.c
+index 5ebcc57..b088024 100644
+--- a/backend/drm/drm.c
++++ b/backend/drm/drm.c
+@@ -10,6 +10,7 @@
+ #include <string.h>
+ #include <strings.h>
+ #include <time.h>
++#include <unistd.h>
+ #include <wayland-server-core.h>
+ #include <wayland-util.h>
+ #include <wlr/backend/interface.h>
+@@ -117,6 +118,11 @@ bool check_drm_features(struct wlr_drm_backend *drm) {
+ 	}
+ #endif
+ 
++	if (drm->iface != &legacy_iface &&
++			drmSetClientCap(drm->fd, DRM_CLIENT_CAP_WRITEBACK_CONNECTORS, 1) == 0) {
++		wlr_log(WLR_INFO, "DRM_CLIENT_CAP_WRITEBACK_CONNECTORS supported");
++	}
++
+ 	if (drm->iface == &legacy_iface) {
+ 		drm->supports_tearing_page_flips = drmGetCap(drm->fd, DRM_CAP_ASYNC_PAGE_FLIP, &cap) == 0 && cap == 1;
+ 	} else {
+@@ -1266,6 +1272,92 @@ uint32_t wlr_drm_connector_get_id(struct wlr_output *output) {
+ 	return conn->id;
+ }
+ 
++static bool writeback_taken(struct wlr_drm_backend *drm, uint32_t id) {
++	struct wlr_drm_connector *conn;
++	wl_list_for_each(conn, &drm->connectors, link) {
++		if (conn->writeback.id == id) {
++			return true;
++		}
++	}
++	return false;
++}
++
++static void find_writeback(struct wlr_drm_connector *conn) {
++	struct wlr_drm_backend *drm = conn->backend;
++	drmModeRes *res = drmModeGetResources(drm->fd);
++	if (!res) {
++		return;
++	}
++	for (int i = 0; i < res->count_connectors && conn->writeback.id == 0; i++) {
++		drmModeConnector *drm_conn = drmModeGetConnector(drm->fd, res->connectors[i]);
++		if (!drm_conn) {
++			continue;
++		}
++		struct wlr_drm_writeback *wb = &conn->writeback;
++		if (drm_conn->connector_type == DRM_MODE_CONNECTOR_WRITEBACK &&
++				!writeback_taken(drm, drm_conn->connector_id) &&
++				get_drm_connector_props(drm->fd, drm_conn->connector_id, &wb->props) &&
++				wb->props.writeback_fb_id != 0) {
++			wb->possible_crtcs = drmModeConnectorGetPossibleCrtcs(drm->fd, drm_conn);
++			wb->id = drm_conn->connector_id;
++		}
++		drmModeFreeConnector(drm_conn);
++	}
++	drmModeFreeResources(res);
++}
++
++bool wlr_drm_connector_has_writeback(struct wlr_output *output) {
++	struct wlr_drm_connector *conn = get_drm_connector_from_output(output);
++	struct wlr_drm_backend *drm = conn->backend;
++	if (drm->iface == &legacy_iface || conn->crtc == NULL) {
++		return false;
++	}
++	if (conn->writeback.id == 0) {
++		find_writeback(conn);
++	}
++	return conn->writeback.possible_crtcs & (1 << (conn->crtc - drm->crtcs));
++}
++
++static bool writeback_test(struct wlr_drm_connector *conn, struct wlr_drm_fb *fb) {
++	struct wlr_drm_writeback *wb = &conn->writeback;
++	drmModeAtomicReq *req = drmModeAtomicAlloc();
++	if (!req) {
++		return false;
++	}
++	bool ok = drmModeAtomicAddProperty(req, wb->id, wb->props.crtc_id, conn->crtc->id) >= 0 &&
++		drmModeAtomicAddProperty(req, wb->id, wb->props.writeback_fb_id, fb->id) >= 0 &&
++		drmModeAtomicCommit(conn->backend->fd, req,
++			DRM_MODE_ATOMIC_TEST_ONLY | DRM_MODE_ATOMIC_ALLOW_MODESET, NULL) == 0;
++	drmModeAtomicFree(req);
++	return ok;
++}
++
++bool wlr_drm_connector_writeback(struct wlr_output *output, struct wlr_buffer *buffer) {
++	struct wlr_drm_connector *conn = get_drm_connector_from_output(output);
++	if (conn->writeback.fb != NULL || !wlr_drm_connector_has_writeback(output)) {
++		return false;
++	}
++	struct wlr_drm_fb *fb = NULL;
++	if (!drm_fb_import(&fb, conn->backend, buffer, NULL)) {
++		return false;
++	}
++	if (!writeback_test(conn, fb)) {
++		wlr_drm_conn_log(conn, WLR_DEBUG, "Writeback refuses a %dx%d buffer",
++			buffer->width, buffer->height);
++		drm_fb_clear(&fb);
++		return false;
++	}
++	drm_fb_move(&conn->writeback.fb, &fb);
++	return true;
++}
++
++int wlr_drm_connector_take_writeback_fence(struct wlr_output *output) {
++	struct wlr_drm_connector *conn = get_drm_connector_from_output(output);
++	int fence = conn->writeback.fence;
++	conn->writeback.fence = -1;
++	return fence;
++}
++
+ enum wl_output_transform wlr_drm_connector_get_panel_orientation(
+ 		struct wlr_output *output) {
+ 	struct wlr_drm_connector *conn = get_drm_connector_from_output(output);
+@@ -1498,6 +1590,7 @@ static struct wlr_drm_connector *create_drm_connector(struct wlr_drm_backend *dr
+ 	wlr_conn->backend = drm;
+ 	wlr_conn->status = DRM_MODE_DISCONNECTED;
+ 	wlr_conn->id = drm_conn->connector_id;
++	wlr_conn->writeback.fence = -1;
+ 
+ 	if (!get_drm_connector_props(drm->fd, wlr_conn->id, &wlr_conn->props)) {
+ 		free(wlr_conn);
+@@ -1756,6 +1849,10 @@ void scan_drm_connectors(struct wlr_drm_backend *drm,
+ 			wlr_log_errno(WLR_ERROR, "Failed to get DRM connector");
+ 			continue;
+ 		}
++		if (drm_conn->connector_type == DRM_MODE_CONNECTOR_WRITEBACK) {
++			drmModeFreeConnector(drm_conn);
++			continue;
++		}
+ 
+ 		if (!wlr_conn) {
+ 			wlr_conn = create_drm_connector(drm, drm_conn);
+@@ -2142,6 +2239,11 @@ static void disconnect_drm_connector(struct wlr_drm_connector *conn) {
+ void destroy_drm_connector(struct wlr_drm_connector *conn) {
+ 	disconnect_drm_connector(conn);
+ 
++	drm_fb_clear(&conn->writeback.fb);
++	if (conn->writeback.fence >= 0) {
++		close(conn->writeback.fence);
++	}
++
+ 	wl_list_remove(&conn->link);
+ 	free(conn);
+ }
+diff --git a/backend/drm/libliftoff.c b/backend/drm/libliftoff.c
+index 67389bd..22f0996 100644
+--- a/backend/drm/libliftoff.c
++++ b/backend/drm/libliftoff.c
+@@ -451,7 +451,8 @@ static bool commit(struct wlr_drm_backend *drm,
+ 	}
+ 
+ 	for (size_t i = 0; i < state->connectors_len; i++) {
+-		if (!add_connector(req, &state->connectors[i], state->modeset, &fb_damage_clips_arr)) {
++		if (!add_connector(req, &state->connectors[i], state->modeset, &fb_damage_clips_arr) ||
++				!drm_writeback_add(req, &state->connectors[i], &flags)) {
+ 			goto out;
+ 		}
+ 	}
+diff --git a/backend/drm/properties.c b/backend/drm/properties.c
+index d78bfaf..6b81a9c 100644
+--- a/backend/drm/properties.c
++++ b/backend/drm/properties.c
+@@ -24,6 +24,8 @@ static const struct prop_info connector_info[] = {
+ 	{ "DPMS", INDEX(dpms) },
+ 	{ "EDID", INDEX(edid) },
+ 	{ "PATH", INDEX(path) },
++	{ "WRITEBACK_FB_ID", INDEX(writeback_fb_id) },
++	{ "WRITEBACK_OUT_FENCE_PTR", INDEX(writeback_out_fence_ptr) },
+ 	{ "content type", INDEX(content_type) },
+ 	{ "link-status", INDEX(link_status) },
+ 	{ "max bpc", INDEX(max_bpc) },
+diff --git a/include/backend/drm/drm.h b/include/backend/drm/drm.h
+index 400bbd6..142da16 100644
+--- a/include/backend/drm/drm.h
++++ b/include/backend/drm/drm.h
+@@ -173,6 +173,16 @@ struct wlr_drm_page_flip_connector {
+ 	struct wlr_drm_connector *connector; // may be NULL
+ };
+ 
++/* The writeback connector blending a CRTC's planes into a buffer, found when first asked for */
++struct wlr_drm_writeback {
++	uint32_t id;
++	uint32_t possible_crtcs;
++	struct wlr_drm_connector_props props;
++	bool attached; // its CRTC_ID holds the output's CRTC
++	struct wlr_drm_fb *fb; // the next buffer commit's target
++	int32_t fence; // the last job's, until taken
++};
++
+ struct wlr_drm_connector {
+ 	struct wlr_output output; // only valid if status != DISCONNECTED
+ 
+@@ -201,6 +211,8 @@ struct wlr_drm_connector {
+ 	struct wlr_drm_page_flip *pending_page_flip;
+ 
+ 	int32_t refresh;
++
++	struct wlr_drm_writeback writeback;
+ };
+ 
+ struct wlr_drm_backend *get_drm_backend_from_backend(
+@@ -221,6 +233,8 @@ size_t drm_crtc_get_gamma_lut_size(struct wlr_drm_backend *drm,
+ 	struct wlr_drm_crtc *crtc);
+ void drm_lease_destroy(struct wlr_drm_lease *lease);
+ void drm_page_flip_destroy(struct wlr_drm_page_flip *page_flip);
++bool drm_writeback_add(drmModeAtomicReq *req, const struct wlr_drm_connector_state *state,
++	uint32_t *flags);
+ 
+ struct wlr_drm_layer *get_drm_layer(struct wlr_drm_backend *drm,
+ 	struct wlr_output_layer *layer);
+diff --git a/include/backend/drm/properties.h b/include/backend/drm/properties.h
+index 5707370..420f001 100644
+--- a/include/backend/drm/properties.h
++++ b/include/backend/drm/properties.h
+@@ -22,6 +22,8 @@ struct wlr_drm_connector_props {
+ 	uint32_t panel_orientation; // not guaranteed to exist
+ 	uint32_t content_type; // not guaranteed to exist
+ 	uint32_t max_bpc; // not guaranteed to exist
++	uint32_t writeback_fb_id; // writeback connectors only
++	uint32_t writeback_out_fence_ptr; // writeback connectors only
+ 
+ 	// atomic-modesetting only
+ 
+diff --git a/include/wlr/backend/drm.h b/include/wlr/backend/drm.h
+index 3ca6390..c4ebe61 100644
+--- a/include/wlr/backend/drm.h
++++ b/include/wlr/backend/drm.h
+@@ -52,6 +52,29 @@ struct wlr_backend *wlr_drm_backend_get_parent(struct wlr_backend *backend);
+  */
+ uint32_t wlr_drm_connector_get_id(struct wlr_output *output);
+ 
++/**
++ * Whether a writeback connector can capture the output's CRTC.
++ */
++bool wlr_drm_connector_has_writeback(struct wlr_output *output);
++
++/**
++ * Write the output's next buffer commit, every plane blended, into the buffer, scaled to its size.
++ * False where the kernel refuses the buffer, or a writeback is already queued.
++ */
++bool wlr_drm_connector_writeback(struct wlr_output *output, struct wlr_buffer *buffer);
++
++/**
++ * The fence of the writeback the last commit started, signalled once the buffer holds the frame;
++ * -1 if that commit started none. The caller owns it.
++ */
++int wlr_drm_connector_take_writeback_fence(struct wlr_output *output);
++
++/**
++ * The commits a writeback captures: each that changes the picture, its composited buffer or a
++ * layer on a plane of its own.
++ */
++#define WLR_OUTPUT_STATE_WRITEBACK_FRAME (WLR_OUTPUT_STATE_BUFFER | WLR_OUTPUT_STATE_LAYERS)
++
+ /**
+  * Tries to open non-master DRM FD. The compositor must not call drmSetMaster()
+  * on the returned FD.
+diff --git a/include/wlr/types/wlr_screencopy_v1.h b/include/wlr/types/wlr_screencopy_v1.h
+index c1e990f..d80ae40 100644
+--- a/include/wlr/types/wlr_screencopy_v1.h
++++ b/include/wlr/types/wlr_screencopy_v1.h
+@@ -55,6 +55,11 @@ struct wlr_screencopy_frame_v1 {
+ 	struct wl_listener output_enable;
+ 
+ 	void *data;
++
++	// written by the display's writeback, ready once its fence signals
++	bool writeback;
++	int writeback_fence;
++	struct wl_event_source *writeback_done;
+ };
+ 
+ struct wlr_screencopy_manager_v1 *wlr_screencopy_manager_v1_create(
+diff --git a/types/wlr_screencopy_v1.c b/types/wlr_screencopy_v1.c
+index acd584d..6551029 100644
+--- a/types/wlr_screencopy_v1.c
++++ b/types/wlr_screencopy_v1.c
+@@ -1,5 +1,7 @@
+ #include <assert.h>
+ #include <stdlib.h>
++#include <time.h>
++#include <unistd.h>
+ #include <drm_fourcc.h>
+ #include <wlr/interfaces/wlr_output.h>
+ #include <wlr/render/allocator.h>
+@@ -10,6 +12,10 @@
+ #include <wlr/util/box.h>
+ #include <wlr/util/log.h>
+ #include <wlr/util/transform.h>
++#include <wlr/config.h>
++#if WLR_HAS_DRM_BACKEND
++#include <wlr/backend/drm.h>
++#endif
+ #include "wlr-screencopy-unstable-v1-protocol.h"
+ #include "render/pixel_format.h"
+ #include "render/wlr_renderer.h"
+@@ -137,7 +143,11 @@ static void frame_destroy(struct wlr_screencopy_frame_v1 *frame) {
+ 	if (frame == NULL) {
+ 		return;
+ 	}
+-	if (frame->output != NULL && frame->buffer != NULL) {
++	if (frame->writeback_done != NULL) {
++		wl_event_source_remove(frame->writeback_done);
++		close(frame->writeback_fence);
++	}
++	if (frame->output != NULL && frame->buffer != NULL && !frame->writeback) {
+ 		wlr_output_lock_attach_render(frame->output, false);
+ 		if (frame->cursor_locked) {
+ 			wlr_output_lock_software_cursors(frame->output, false);
+@@ -279,6 +289,37 @@ out:
+ 	return ok;
+ }
+ 
++static int frame_handle_writeback_done(int fd, uint32_t mask, void *data) {
++	struct wlr_screencopy_frame_v1 *frame = data;
++	struct timespec now;
++	clock_gettime(CLOCK_MONOTONIC, &now);
++	zwlr_screencopy_frame_v1_send_flags(frame->resource, 0);
++	frame_send_damage(frame);
++	frame_send_ready(frame, &now);
++	frame_destroy(frame);
++	return 0;
++}
++
++static void frame_wait_writeback(struct wlr_screencopy_frame_v1 *frame) {
++	wl_list_remove(&frame->output_commit.link);
++	wl_list_init(&frame->output_commit.link);
++
++#if WLR_HAS_DRM_BACKEND
++	frame->writeback_fence = wlr_drm_connector_take_writeback_fence(frame->output);
++#endif
++	if (frame->writeback_fence >= 0) {
++		frame->writeback_done = wl_event_loop_add_fd(frame->output->event_loop,
++			frame->writeback_fence, WL_EVENT_READABLE, frame_handle_writeback_done, frame);
++	}
++	if (frame->writeback_done == NULL) {
++		if (frame->writeback_fence >= 0) {
++			close(frame->writeback_fence);
++		}
++		zwlr_screencopy_frame_v1_send_failed(frame->resource);
++		frame_destroy(frame);
++	}
++}
++
+ static void frame_handle_output_commit(struct wl_listener *listener,
+ 		void *data) {
+ 	struct wlr_screencopy_frame_v1 *frame =
+@@ -286,6 +327,15 @@ static void frame_handle_output_commit(struct wl_listener *listener,
+ 	struct wlr_output_event_commit *event = data;
+ 	struct wlr_output *output = frame->output;
+ 
++#if WLR_HAS_DRM_BACKEND
++	if (frame->writeback) {
++		if (event->state->committed & WLR_OUTPUT_STATE_WRITEBACK_FRAME) {
++			frame_wait_writeback(frame);
++		}
++		return;
++	}
++#endif
++
+ 	if (!(event->state->committed & WLR_OUTPUT_STATE_BUFFER)) {
+ 		return;
+ 	}
+@@ -356,6 +406,35 @@ static void frame_handle_output_destroy(struct wl_listener *listener,
+ 	frame_destroy(frame);
+ }
+ 
++static bool frame_whole_output(const struct wlr_screencopy_frame_v1 *frame) {
++	return frame->box.x == 0 && frame->box.y == 0 &&
++		frame->box.width == frame->output->width && frame->box.height == frame->output->height;
++}
++
++static bool output_writeback(struct wlr_output *output) {
++#if WLR_HAS_DRM_BACKEND
++	return wlr_output_is_drm(output) && wlr_drm_connector_has_writeback(output);
++#else
++	return false;
++#endif
++}
++
++/* NV12 is offered on a whole output with a writeback, and only the writeback fills it */
++static bool frame_is_writeback(const struct wlr_screencopy_frame_v1 *frame,
++		struct wlr_buffer *buffer) {
++	struct wlr_dmabuf_attributes dmabuf;
++	return frame_whole_output(frame) && output_writeback(frame->output) &&
++		wlr_buffer_get_dmabuf(buffer, &dmabuf) && dmabuf.format == DRM_FORMAT_NV12;
++}
++
++static bool frame_writeback(struct wlr_screencopy_frame_v1 *frame, struct wlr_buffer *buffer) {
++#if WLR_HAS_DRM_BACKEND
++	return wlr_drm_connector_writeback(frame->output, buffer);
++#else
++	return false;
++#endif
++}
++
+ static void frame_handle_copy(struct wl_client *wl_client,
+ 		struct wl_resource *frame_resource,
+ 		struct wl_resource *buffer_resource) {
+@@ -380,6 +459,25 @@ static void frame_handle_copy(struct wl_client *wl_client,
+ 		return;
+ 	}
+ 
++	if (frame->buffer == NULL && frame_is_writeback(frame, buffer)) {
++		if (!frame_writeback(frame, buffer)) {
++			wlr_buffer_unlock(buffer);
++			zwlr_screencopy_frame_v1_send_failed(frame->resource);
++			frame_destroy(frame);
++			return;
++		}
++		frame->buffer = buffer;
++		frame->buffer_cap = WLR_BUFFER_CAP_DMABUF;
++		frame->writeback = true;
++		frame->writeback_fence = -1;
++		wl_signal_add(&output->events.commit, &frame->output_commit);
++		frame->output_commit.notify = frame_handle_output_commit;
++		wl_signal_add(&output->events.destroy, &frame->output_enable);
++		frame->output_enable.notify = frame_handle_output_enable;
++		wlr_output_update_needs_frame(output);
++		return;
++	}
++
+ 	if (buffer->width != frame->box.width || buffer->height != frame->box.height) {
+ 		wl_resource_post_error(frame->resource,
+ 			ZWLR_SCREENCOPY_FRAME_V1_ERROR_INVALID_BUFFER,
+@@ -603,6 +701,10 @@ static void capture_output(struct wl_client *wl_client,
+ 		buffer_box.width, buffer_box.height, frame->shm_stride);
+ 
+ 	if (version >= 3) {
++		if (frame_whole_output(frame) && output_writeback(output)) {
++			zwlr_screencopy_frame_v1_send_linux_dmabuf(frame->resource, DRM_FORMAT_NV12,
++				buffer_box.width, buffer_box.height);
++		}
+ 		if (frame->dmabuf_format != DRM_FORMAT_INVALID) {
+ 			zwlr_screencopy_frame_v1_send_linux_dmabuf(
+ 					frame->resource, frame->dmabuf_format,

@@ -17,6 +17,7 @@ change, so the budget costs little. `packages/desktop/wlroots` rebuilds Debian's
 | `0007` | a synchronized subsurface's damage scaled by its viewport                   | master, `fba00c4a`, backported |
 | `0008` | each GLES2 draw scissored to the region it covers                           | not sent                       |
 | `0009` | a commit of output layers alone made non-blocking                           | not sent                       |
+| `0010` | an NV12 screencopy filled by the display's writeback                        | not sendable as is             |
 
 `0005` lets a video decoded to AFBC, which the Mali-450 cannot sample, reach the plane that reads
 it: without it wlroots drops the buffer at commit, and the surface keeps its previous one. A texture
@@ -38,6 +39,14 @@ behind it. With it the job takes 0.1 ms.
 `0009` lets a commit of output layers alone, a video's plane with the composited buffer kept, return
 at once. Made blocking, it held labwc's thread up to a refresh each frame, and a client commit that
 arrived meanwhile missed the next vblank.
+
+`0010` captures an output by its DRM writeback connector where its CRTC has one: a whole-output
+screencopy frame offers NV12 first, an NV12 dmabuf is tested against the kernel and written at the
+output's next commit that changes the picture, its composited buffer or a plane, and the frame is
+ready on the job's out-fence. Planes stay planes, so no render lock is taken and labwc's capture
+flag stays down. A buffer the writeback refuses fails the frame, not the client. It accepts a buffer
+smaller than the frame announced, which `wlr-screencopy` does not allow; split in two, the backend's
+writeback and its capture, and written for `ext-image-copy-capture-v1`, it could be sent.
 
 Debian packages no 0.18.3 (sid went to 0.19 and 0.20, another ABI, which labwc 0.8 does not build
 against), so its DRM fixes are backported onto Debian's 0.18.2.

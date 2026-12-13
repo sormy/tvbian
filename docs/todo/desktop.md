@@ -417,6 +417,10 @@ to probe:
 - [ ] **The cursor smooth while a video stutters**: the owner sees both at once.
 - [ ] 👤 On the Mac, `sudo ifconfig awdl0 down`, then `tools/validate/stream.py`: whether its 80–100
       ms losses on Wi-Fi are AWDL's channel hops; `sudo ifconfig awdl0 up` after.
+- [ ] **The writeback capture on `ext-image-copy-capture-v1`, sendable upstream**: wlroots `0010`
+      extends `wlr-screencopy`, and takes a buffer smaller than the frame it announced. Durable: the
+      backend's writeback and its capture split, one change each, the sizes a writeback takes
+      announced by the compositor; Sunshine `0004` on the same protocol.
 - [ ] **Sunshine as a package**: `packages/` builds it with `patches/sunshine` from its newest
       release, prereleases included, floating; its FFmpeg pinned rather than downloaded at
       configure, and the box's session starts it.
