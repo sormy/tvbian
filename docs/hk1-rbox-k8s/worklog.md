@@ -976,3 +976,12 @@
 - `systemctl suspend`: unreachable for the 180 s held, no watchdog return; `systemctl poweroff`: off
   for the 300 s held. Each back on 6.1 by the strip's power cycle. The remote's wake is a hand
   check.
+
+## 2026-12-12 — our FFmpeg, and next2's decoders through it
+
+- Our `ffmpeg` 7.1.6 and its libraries installed over Debian's 7.1.5: `v4l2request` among the
+  hwaccels.
+- `video.py --engine rkvdec --suite decode` on 7.3.8 next2: 112 pass, 9 refused (VDPU2's VP8 and
+  MPEG past the 1080p area, H.264 4:2:2 interlaced), 6 memory, none broken. Against the 3518's 7.3.7
+  next2 run, 116 cases alike: the HK1 better in 7, none worse; 8192x8192 decodes where the 3518 ran
+  short of memory.
