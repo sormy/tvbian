@@ -269,6 +269,22 @@
   60% of the time; Sunshine's (its NV12 conversion) 47.6 a second, median 1.26 ms, 35%. A stream
   that waits for the GPU's work runs at what is left: about 9 pictures a second.
 
+## 2026-12-10 — libliftoff on the H313: the cursor's zpos
+
+- Why labwc fails every commit on the H313 with `WLR_DRM_FORCE_LIBLIFTOFF=1`: a root labwc on tty2,
+  the `wpe` session left on tty7, 15 s idle, `drm.debug=0x14`. 3 commits failed, each
+  `Failed to scan-out cursor plane` (wlroots' `backend/drm/libliftoff.c`), the kernel logging no
+  refused check: libliftoff refused the cursor layer on every plane, "incompatible properties".
+- The cursor layer's zpos was 3: wlroots gives it `wl_list_length(&crtc->layers) + 1`, past every
+  layer it has made on the CRTC, shown or not. The DE3's planes take a zpos of 0 to 2 (`drm_info`),
+  and `0014` wrote the layer's zpos as it was. The kernel normalizes zpos (`normalized-zpos` in the
+  DRM state differs from the value written), so only the order counts.
+- `0014` now writes a layer's rank among the visible layers' zpos values. Its test
+  `prop@mutable-zpos-range` (three planes of range 0 to 2, a hidden layer under a cursor at 3) fails
+  without the change and passes with it; the suite 60 of 60.
+- The same capture with the rebuilt `libliftoff.so.0` on `LD_LIBRARY_PATH`: 0 failed commits, the
+  cursor on the cursor plane (47). Nothing installed on the box changed.
+
 ## 2026-12-10 — a stream captured by the display's writeback
 
 - Sunshine on the M2 Plus with the installed VA driver (2026-12-07): `stream.py` received 22.83,

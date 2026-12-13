@@ -6,34 +6,52 @@ Subject: [PATCH] alloc: planes with a mutable zpos stack as their layers
 libliftoff reads each plane's zpos and keeps layers on planes whose fixed
 order matches theirs. Where the driver lets every plane's zpos change, as
 Rockchip's VOP2 and Allwinner's DE3 do, the plane order is no constraint:
-each plane takes its layer's zpos, so layers stack as they are on
-whichever planes, a layer under the composition layer included. They go
-first by priority, then zpos: the order that settles however they overlap.
-
+each plane takes its layer's rank among the visible layers' zpos values,
+so layers stack as they are on whichever planes, a layer under the
+composition layer included, within however narrow a range the planes take.
+They go first by priority, then zpos: the order that settles however they
+overlap.
 ---
---- a/include/private.h
-+++ b/include/private.h
-@@ -45,6 +45,9 @@
- 
- 	int page_flip_counter;
- 	int test_commit_counter;
-+
-+	/* Some plane's stacking is fixed: zpos is only read, never written */
-+	bool has_fixed_zpos;
- };
- 
- struct liftoff_output {
-@@ -94,6 +97,7 @@
- 	uint32_t possible_crtcs;
- 	uint32_t type;
- 	int zpos; /* greater values mean closer to the eye */
-+	bool zpos_mutable;
- 	struct liftoff_list link; /* liftoff_device.planes */
- 
- 	drmModePropertyRes **props;
+ alloc.c           |  31 ++++++++++++-
+ include/private.h |   7 +++
+ layer.c           |  31 +++++++++++++
+ plane.c           |  17 +++++--
+ test/meson.build  |   2 +
+ test/test_prop.c  | 110 ++++++++++++++++++++++++++++++++++++++++++++++
+ 6 files changed, 193 insertions(+), 5 deletions(-)
+
+diff --git a/alloc.c b/alloc.c
+index c722eec..0276ffc 100644
 --- a/alloc.c
 +++ b/alloc.c
-@@ -322,8 +322,12 @@
+@@ -220,6 +220,7 @@ has_composited_layer_over(struct liftoff_output *output,
+ {
+ 	struct liftoff_layer *other_layer;
+ 	struct liftoff_layer_property *zpos_prop, *other_zpos_prop;
++	struct liftoff_layer_property *composition_zpos_prop;
+ 	int other_layer_id = -1;
+ 
+ 	zpos_prop = layer_get_core_property(layer, LIFTOFF_PROP_ZPOS);
+@@ -227,6 +228,18 @@ has_composited_layer_over(struct liftoff_output *output,
+ 		return false;
+ 	}
+ 
++	/* Where planes take their layers' zpos, what is composited stacks
++	 * with the composition layer: over this one if that is */
++	if (!output->device->has_fixed_zpos &&
++	    output->composition_layer != NULL) {
++		composition_zpos_prop = layer_get_core_property(
++			output->composition_layer, LIFTOFF_PROP_ZPOS);
++		if (composition_zpos_prop != NULL &&
++		    composition_zpos_prop->value > zpos_prop->value) {
++			return false;
++		}
++	}
++
+ 	liftoff_list_for_each(other_layer, &output->layers, link) {
+ 		other_layer_id++;
+ 
+@@ -343,8 +356,12 @@ check_layer_plane_compatible(struct alloc_step *step,
  		return false;
  	}
  
@@ -47,7 +65,7 @@ first by priority, then zpos: the order that settles however they overlap.
  		if ((int)zpos_prop->value > step->last_layer_zpos &&
  		    has_allocated_layer_over(output, step, layer)) {
  			/* This layer needs to be on top of the last
-@@ -754,6 +758,18 @@
+@@ -780,6 +797,18 @@ layer_is_higher_priority(struct liftoff_layer *this, struct liftoff_layer *other
  
  	this_zpos = layer_get_core_property(this, LIFTOFF_PROP_ZPOS);
  	other_zpos = layer_get_core_property(other, LIFTOFF_PROP_ZPOS);
@@ -66,9 +84,85 @@ first by priority, then zpos: the order that settles however they overlap.
  	intersects = layer_intersects(this, other);
  
  	if (this_zpos != NULL && other_zpos != NULL) {
+diff --git a/include/private.h b/include/private.h
+index 14839e9..9d3a66b 100644
+--- a/include/private.h
++++ b/include/private.h
+@@ -45,6 +45,9 @@ struct liftoff_device {
+ 
+ 	int page_flip_counter;
+ 	int test_commit_counter;
++
++	/* Some plane's stacking is fixed: zpos is only read, never written */
++	bool has_fixed_zpos;
+ };
+ 
+ struct liftoff_output {
+@@ -94,6 +97,7 @@ struct liftoff_plane {
+ 	uint32_t possible_crtcs;
+ 	uint32_t type;
+ 	int zpos; /* greater values mean closer to the eye */
++	bool zpos_mutable;
+ 	struct liftoff_list link; /* liftoff_device.planes */
+ 
+ 	drmModePropertyRes **props;
+@@ -150,6 +154,9 @@ layer_reset_candidate_planes(struct liftoff_layer *layer);
+ bool
+ layer_is_visible(struct liftoff_layer *layer);
+ 
++uint64_t
++layer_zpos_rank(struct liftoff_layer *layer, uint64_t zpos);
++
+ int
+ layer_cache_fb_info(struct liftoff_layer *layer);
+ 
+diff --git a/layer.c b/layer.c
+index 54a0b15..dd69271 100644
+--- a/layer.c
++++ b/layer.c
+@@ -293,6 +293,37 @@ layer_has_fb(struct liftoff_layer *layer)
+ 	return fb_id_prop != NULL && fb_id_prop->value != 0;
+ }
+ 
++/* The distinct zpos values the output's visible layers hold under this one:
++ * the same stacking in the fewest values, as a plane's zpos range allows */
++uint64_t
++layer_zpos_rank(struct liftoff_layer *layer, uint64_t zpos)
++{
++	struct liftoff_layer *other, *earlier;
++	struct liftoff_layer_property *other_zpos, *earlier_zpos;
++	uint64_t rank = 0;
++	bool counted;
++
++	liftoff_list_for_each(other, &layer->output->layers, link) {
++		other_zpos = layer_get_core_property(other, LIFTOFF_PROP_ZPOS);
++		if (!layer_is_visible(other) || other_zpos == NULL ||
++		    other_zpos->value >= zpos) {
++			continue;
++		}
++		counted = false;
++		liftoff_list_for_each(earlier, &layer->output->layers, link) {
++			if (earlier == other) {
++				break;
++			}
++			earlier_zpos = layer_get_core_property(earlier, LIFTOFF_PROP_ZPOS);
++			counted |= layer_is_visible(earlier) && earlier_zpos != NULL &&
++				   earlier_zpos->value == other_zpos->value;
++		}
++		rank += !counted;
++	}
++
++	return rank;
++}
++
+ bool
+ layer_is_visible(struct liftoff_layer *layer)
+ {
+diff --git a/plane.c b/plane.c
+index 6cfe7f1..a5ffc0e 100644
 --- a/plane.c
 +++ b/plane.c
-@@ -97,6 +97,7 @@
+@@ -97,6 +97,7 @@ liftoff_plane_create(struct liftoff_device *device, uint32_t id)
  			has_type = true;
  		} else if (strcmp(prop->name, "zpos") == 0) {
  			plane->zpos = value;
@@ -76,7 +170,7 @@ first by priority, then zpos: the order that settles however they overlap.
  			has_zpos = true;
  		} else if (strcmp(prop->name, "IN_FORMATS") == 0) {
  			plane->in_formats_blob = drmModeGetPropertyBlob(device->drm_fd,
-@@ -125,6 +126,9 @@
+@@ -125,6 +126,9 @@ liftoff_plane_create(struct liftoff_device *device, uint32_t id)
  		plane->zpos = guess_plane_zpos_from_type(device, plane->id,
  							 plane->type);
  	}
@@ -86,17 +180,179 @@ first by priority, then zpos: the order that settles however they overlap.
  
  	/* During plane allocation, we will use the plane list order to fill
  	 * planes with FBs. Primary planes need to be filled first, then planes
-@@ -380,9 +384,10 @@
+@@ -372,6 +376,7 @@ plane_apply(struct liftoff_plane *plane, struct liftoff_layer *layer,
+ {
+ 	int cursor, ret;
+ 	size_t i;
++	uint64_t value;
+ 	struct liftoff_layer_property *layer_prop;
+ 	const drmModePropertyRes *plane_prop;
+ 
+@@ -393,10 +398,14 @@ plane_apply(struct liftoff_plane *plane, struct liftoff_layer *layer,
  
  	for (i = 0; i < layer->props_len; i++) {
  		layer_prop = &layer->props[i];
--		if (layer_prop->core_index == LIFTOFF_PROP_ZPOS) {
++		value = layer_prop->value;
+ 		if (layer_prop->core_index == LIFTOFF_PROP_ZPOS) {
 -			/* We don't yet support setting the zpos property. We
 -			 * only use it (read-only) during plane allocation. */
-+		if (layer_prop->core_index == LIFTOFF_PROP_ZPOS &&
-+		    layer->output->device->has_fixed_zpos) {
-+			/* Planes stack as they are: their zpos is only read
-+			 * during plane allocation */
- 			continue;
+-			continue;
++			if (layer->output->device->has_fixed_zpos) {
++				/* Planes stack as they are: their zpos is only
++				 * read during plane allocation */
++				continue;
++			}
++			value = layer_zpos_rank(layer, value);
  		}
  
+ 		plane_prop = plane_get_property(plane, layer_prop);
+@@ -430,7 +439,7 @@ plane_apply(struct liftoff_plane *plane, struct liftoff_layer *layer,
+ 			return -EINVAL;
+ 		}
+ 
+-		ret = plane_set_prop(plane, req, plane_prop, layer_prop->value);
++		ret = plane_set_prop(plane, req, plane_prop, value);
+ 		if (ret != 0) {
+ 			drmModeAtomicSetCursor(req, cursor);
+ 			return ret;
+diff --git a/test/meson.build b/test/meson.build
+index 1b22bef..69eae5b 100644
+--- a/test/meson.build
++++ b/test/meson.build
+@@ -78,6 +78,8 @@ tests = {
+ 		'default-rotation',
+ 		'ignore-alpha',
+ 		'immutable-zpos',
++		'mutable-zpos-range',
++		'underlay-mutable-zpos',
+ 		'unmatched',
+ 		'unset',
+ 		'in-formats',
+diff --git a/test/test_prop.c b/test/test_prop.c
+index 093b581..5f32f92 100644
+--- a/test/test_prop.c
++++ b/test/test_prop.c
+@@ -209,6 +209,112 @@ test_immutable_zpos(void)
+ 	return 0;
+ }
+ 
++static int
++test_mutable_zpos_range(void)
++{
++	struct liftoff_mock_plane *mock_primary, *mock_overlay, *mock_cursor;
++	uint64_t range[] = {0, 2};
++	drmModePropertyRes prop = {0};
++	int drm_fd;
++	struct liftoff_device *device;
++	struct liftoff_output *output;
++	struct liftoff_layer *composition, *video, *hidden, *cursor;
++
++	mock_primary = liftoff_mock_drm_create_plane(DRM_PLANE_TYPE_PRIMARY);
++	mock_overlay = liftoff_mock_drm_create_plane(DRM_PLANE_TYPE_OVERLAY);
++	mock_cursor = liftoff_mock_drm_create_plane(DRM_PLANE_TYPE_CURSOR);
++
++	/* Three planes, each taking a zpos of 0 to 2 */
++	strncpy(prop.name, "zpos", sizeof(prop.name) - 1);
++	prop.flags = DRM_MODE_PROP_RANGE;
++	prop.count_values = 2;
++	prop.values = range;
++	liftoff_mock_plane_add_property(mock_primary, &prop, 0);
++	liftoff_mock_plane_add_property(mock_overlay, &prop, 1);
++	liftoff_mock_plane_add_property(mock_cursor, &prop, 2);
++
++	drm_fd = liftoff_mock_drm_open();
++	device = liftoff_device_create(drm_fd);
++	assert(device != NULL);
++
++	liftoff_device_register_all_planes(device);
++
++	output = liftoff_output_create(device, liftoff_mock_drm_crtc_id);
++	composition = add_layer(output, 0, 0, 1920, 1080);
++	liftoff_output_set_composition_layer(output, composition);
++	video = add_layer(output, 0, 0, 1920, 1080);
++	hidden = liftoff_layer_create(output);
++	cursor = add_layer(output, 100, 100, 64, 64);
++
++	/* The cursor over a hidden layer: past the planes' range, yet third */
++	liftoff_layer_set_property(composition, "zpos", 0);
++	liftoff_layer_set_property(video, "zpos", 1);
++	liftoff_layer_set_property(hidden, "zpos", 2);
++	liftoff_layer_set_property(cursor, "zpos", 3);
++
++	liftoff_mock_plane_add_compatible_layer(mock_primary, composition);
++	liftoff_mock_plane_add_compatible_layer(mock_overlay, video);
++	liftoff_mock_plane_add_compatible_layer(mock_cursor, cursor);
++
++	commit(drm_fd, output);
++	assert(liftoff_mock_plane_get_layer(mock_overlay) == video);
++	assert(liftoff_mock_plane_get_layer(mock_cursor) == cursor);
++
++	liftoff_device_destroy(device);
++	close(drm_fd);
++
++	return 0;
++}
++
++static int
++test_underlay_mutable_zpos(void)
++{
++	struct liftoff_mock_plane *mock_primary, *mock_overlay;
++	drmModePropertyRes prop = {0};
++	int drm_fd;
++	struct liftoff_device *device;
++	struct liftoff_output *output;
++	struct liftoff_layer *composition, *video, *controls;
++
++	mock_primary = liftoff_mock_drm_create_plane(DRM_PLANE_TYPE_PRIMARY);
++	mock_overlay = liftoff_mock_drm_create_plane(DRM_PLANE_TYPE_OVERLAY);
++
++	/* Either plane may stack over the other */
++	strncpy(prop.name, "zpos", sizeof(prop.name) - 1);
++	liftoff_mock_plane_add_property(mock_primary, &prop, 0);
++	liftoff_mock_plane_add_property(mock_overlay, &prop, 1);
++
++	drm_fd = liftoff_mock_drm_open();
++	device = liftoff_device_create(drm_fd);
++	assert(device != NULL);
++
++	liftoff_device_register_all_planes(device);
++
++	output = liftoff_output_create(device, liftoff_mock_drm_crtc_id);
++	composition = add_layer(output, 0, 0, 1920, 1080);
++	liftoff_output_set_composition_layer(output, composition);
++	video = add_layer(output, 0, 0, 1920, 1080);
++	controls = add_layer(output, 0, 1000, 1920, 80);
++
++	/* The video under the composition layer, controls composited over it */
++	liftoff_layer_set_property(video, "zpos", 1);
++	liftoff_layer_set_property(composition, "zpos", 2);
++	liftoff_layer_set_property(controls, "zpos", 3);
++
++	liftoff_mock_plane_add_compatible_layer(mock_primary, composition);
++	liftoff_mock_plane_add_compatible_layer(mock_overlay, video);
++
++	commit(drm_fd, output);
++	assert(liftoff_mock_plane_get_layer(mock_primary) == composition);
++	assert(liftoff_mock_plane_get_layer(mock_overlay) == video);
++	assert(liftoff_layer_needs_composition(controls));
++
++	liftoff_device_destroy(device);
++	close(drm_fd);
++
++	return 0;
++}
++
+ static int
+ test_unmatched_prop(void)
+ {
+@@ -525,6 +631,10 @@ main(int argc, char *argv[])
+ 		return test_ignore_alpha();
+ 	} else if (strcmp(test_name, "immutable-zpos") == 0) {
+ 		return test_immutable_zpos();
++	} else if (strcmp(test_name, "mutable-zpos-range") == 0) {
++		return test_mutable_zpos_range();
++	} else if (strcmp(test_name, "underlay-mutable-zpos") == 0) {
++		return test_underlay_mutable_zpos();
+ 	} else if (strcmp(test_name, "unmatched") == 0) {
+ 		return test_unmatched_prop();
+ 	} else if (strcmp(test_name, "unset") == 0) {
