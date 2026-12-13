@@ -281,3 +281,21 @@ The vendor kernel, 6.1: its patches and fixes.
   Patched: it defers with no warning.
 - Unbinding the PHY warns at `_regulator_put` on both, the OTG VBUS put still on: the removal path,
   another item. Unbinding a regulator in use warns too; only this forced test does that.
+
+## 2026-12-12 — lima no longer wedged by a job timeout or a reload
+
+- The M2 Plus, no desktop running. Timeouts forced with `lima`'s `sched_timeout_ms=10` and a heavy
+  `glmark2-es2-drm` scene; recovery read by `glmark2 --validate` on `build` (its `shading` and
+  `texture` fail validation on a healthy Mali-450 too).
+- The installed 6.1.172-9 predates the tree's `lima` fixes: a reload fails
+  `mmu gpmmu dte write test`, and two timeouts leave `mmu command 2` and `6 timeout`, `resume ip`
+  failed and runtime PM in `error`, every render blank: the wedge seen twice in use.
+- The tree's `lima` passes the DTE test on a reload, then fails `devfreq` init with `-EBUSY`
+  (`opp/core.c:2580`): next2's OPP fix, missing from 6.1 and 6.12. With
+  `opp-leave-a-table-outliving-its-user-as-new` on both, `lima` loads three times running, each
+  rendering, no warning.
+- The timeout wedge is the PP core hard-reset with its bus still busy. Upstream's `a9da58c86e3b`
+  stops the bus first; 6.12 has it, 6.1 not. On the patched 6.1, a fresh boot each: without it the
+  first burst of timeouts wedged the GPU; with it, five bursts, 60 timeouts, `build` validated after
+  each. 6.12 recovered from 53 timeouts.
+- 6.1 still lacks upstream's spurious-timeout check and 10 s job limit: a todo.

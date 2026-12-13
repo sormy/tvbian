@@ -19,6 +19,8 @@ the branch tip Rockchip has fixed part of two, so those carry only the rest.
 | `drm-rockchip-dw-hdmi-max-bpc-deep-colour`              | a player's max bpc 10 gets 10-bit HDMI, BT.2020 as YCbCr                          |
 | `drm-lima-devfreq-rockchip-opp`                         | the GPU on SCMI: no rate set while it is off, which resets the SoC                |
 | `drm-lima-mmu-hard-reset-before-the-dte-test`           | the GPU after a kexec: the MMU reset before its DTE write test                    |
+| `opp-leave-a-table-outliving-its-user-as-new`           | lima loaded again: its OPP table left with no current OPP, `-EBUSY` otherwise     |
+| `drm-lima-set-pp-bus-stop-bit-before-hard-reset`        | 6.1 only, upstream `a9da58c86e3b`: no GPU wedged by a job timeout's reset         |
 | `drm-rockchip-no-render-node`                           | the display on `renderD128`: Mesa's scanout buffers refused, WebKit dies          |
 | `drm-rockchip-vop2-hdr-ext-data-size`                   | a short `HDR_EXT_DATA` blob read past its end; Rockchip's 3108-byte refused       |
 | `watchdog-dw-wdt-stop-at-power-off`                     | the watchdog stopped at power-off: the box not back on its own ~80 s later        |

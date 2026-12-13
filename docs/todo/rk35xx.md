@@ -5,11 +5,9 @@ then missing features, the most used first; then performance short of stock or t
 
 ## Bugs
 
-- [ ] **lima resumes the Mali-450 after a job timeout.** On the M2 Plus, 6.1, a job timeout at 04:17
-      was followed at the next client's start by `mmu command 6 timeout`, `resume ip 2 fail` and
-      runtime PM in `error`: every render since is black. A rebind warns
-      `unbalanced disables     for vdd_gpu` and fails its probe, `mmu gpmmu dte write test fail`:
-      only a reboot recovers. Again on 2026-12-11, Chromium on YouTube while Sunshine streamed.
+- [ ] **6.1's lima times a job out as upstream does**: it lacks upstream's check for a job that
+      finished while its timeout ran (`53cb55b20208`, `d8100caf40a3`) and its 10 s limit
+      (`9e5690a16fc2`), so a heavy page's job is reset at 500 ms.
 - [ ] **Sunshine refuses a stream while the output is off, on the writeback path.** `stream.py`'s
       output-off check failed on the M2 Plus with capture through the writeback: no refusal in 20 s.
 - [ ] **A full-range client gets full-range pictures from the writeback.** It writes limited-range
