@@ -1,5 +1,5 @@
 From: Artem Butusov <art.sormy@gmail.com>
-Subject: [PATCH] video: rockchip: mpp: vdpu2: Refuse an RK3528 VP8 picture past its size
+Subject: [PATCH] video: rockchip: mpp: vdpu2: Refuse an RK3528 picture past its size
 
 The VDPU2 of the RK3528 and the RK3518 decodes VP8 exactly up to 120
 macroblocks wide, 127 high and 8160 in all, the area of 1920x1088:
@@ -8,7 +8,12 @@ macroblocks wide, 127 high and 8160 in all, the area of 1920x1088:
 past the area, 1920x1104, the picture comes out wrong with no fault at
 all. MPP hands such a stream to the kernel unchecked.
 
-Refuse a VP8 task past any of the three when the task is set up, on
+MPEG-2 and MPEG-4 stop at the same three on the RK3518: 1920x1088,
+1360x1536 and 1024x2032 decode as software does; 1936x1088, 1024x2048,
+1920x1104 and 1360x1552 reset the engine on every picture. MPP's own
+parsers refuse past 1920x1088, which a caller of the kernel need not.
+
+Refuse such a task past any of the three when the task is set up, on
 these chips only, where they were measured: mainline rates other chips'
 VDPU2 VP8 to 3840x2160.
 
@@ -34,10 +39,10 @@ diff --git a/drivers/video/rockchip/mpp/mpp_vdpu2.c b/drivers/video/rockchip/mpp
 +					 (((reg) >> 3 & 0x7) << 9))
 +#define VDPU2_PIC_MB_HEIGHT(reg)		((((reg) >> 11) & 0xff) | (((reg) & 0x7) << 8))
 +
-+/* RK3528 and RK3518 VP8: past a side every picture faults, past the area it comes out wrong */
-+#define RK3528_VP8_MAX_MB_WIDTH			120
-+#define RK3528_VP8_MAX_MB_HEIGHT		127
-+#define RK3528_VP8_MAX_MACROBLOCKS		(120 * 68)
++/* RK3528 and RK3518: past a side or the area, a picture faults or comes out wrong */
++#define RK3528_MAX_MB_WIDTH			120
++#define RK3528_MAX_MB_HEIGHT			127
++#define RK3528_MAX_MACROBLOCKS			(120 * 68)
 +
  #define VDPU2_REG_DIR_MV_BASE			0x0f8
  #define VDPU2_REG_DIR_MV_BASE_INDEX		(62)
@@ -46,13 +51,13 @@ diff --git a/drivers/video/rockchip/mpp/mpp_vdpu2.c b/drivers/video/rockchip/mpp
  #endif
  	struct reset_control *rst_a;
  	struct reset_control *rst_h;
-+	u32 vp8_max_mb_width;
-+	u32 vp8_max_mb_height;
-+	u32 vp8_max_macroblocks;
++	u32 max_mb_width;
++	u32 max_mb_height;
++	u32 max_macroblocks;
  };
  
  static struct mpp_hw_info vdpu_v2_hw_info = {
-@@ -297,6 +311,23 @@ static int vdpu_extract_task_msg(struct
+@@ -297,6 +311,29 @@ static int vdpu_extract_task_msg(struct
  	return 0;
  }
  
@@ -62,21 +67,27 @@ diff --git a/drivers/video/rockchip/mpp/mpp_vdpu2.c b/drivers/video/rockchip/mpp
 +	u32 width = VDPU2_PIC_MB_WIDTH(size);
 +	u32 height = VDPU2_PIC_MB_HEIGHT(size);
 +
-+	if (VDPU2_GET_FORMAT(task->reg[VDPU2_REG_SYS_CTRL_INDEX]) != VDPU2_FMT_VP8D ||
-+	    !dec->vp8_max_macroblocks)
++	switch (VDPU2_GET_FORMAT(task->reg[VDPU2_REG_SYS_CTRL_INDEX])) {
++	case VDPU2_FMT_VP8D:
++	case VDPU2_FMT_MPEG2D:
++	case VDPU2_FMT_MPEG4D:
++		break;
++	default:
 +		return 0;
-+	if (width <= dec->vp8_max_mb_width && height <= dec->vp8_max_mb_height &&
-+	    width * height <= dec->vp8_max_macroblocks)
++	}
++	if (!dec->max_macroblocks ||
++	    (width <= dec->max_mb_width && height <= dec->max_mb_height &&
++	     width * height <= dec->max_macroblocks))
 +		return 0;
-+	mpp_err("VP8 %ux%u macroblocks past the engine's %ux%u, %u in all\n", width, height,
-+		dec->vp8_max_mb_width, dec->vp8_max_mb_height, dec->vp8_max_macroblocks);
++	mpp_err("%ux%u macroblocks past the engine's %ux%u, %u in all\n", width, height,
++		dec->max_mb_width, dec->max_mb_height, dec->max_macroblocks);
 +	return -EINVAL;
 +}
 +
  static void *vdpu_alloc_task(struct mpp_session *session,
  			     struct mpp_task_msgs *msgs)
  {
-@@ -319,6 +350,9 @@ static void *vdpu_alloc_task(struct mpp_
+@@ -319,6 +356,9 @@ static void *vdpu_alloc_task(struct mpp_
  	ret = vdpu_extract_task_msg(task, msgs);
  	if (ret)
  		goto fail;
@@ -86,14 +97,14 @@ diff --git a/drivers/video/rockchip/mpp/mpp_vdpu2.c b/drivers/video/rockchip/mpp
  	/* process fd in register */
  	if (!(msgs->flags & MPP_FLAGS_REG_FD_NO_TRANS)) {
  		ret = vdpu_process_reg_fd(session, task, msgs);
-@@ -740,6 +774,11 @@ static int vdpu_probe(struct platform_de
+@@ -740,6 +780,11 @@ static int vdpu_probe(struct platform_de
  
  	dev_info(dev, "probe device\n");
  	dec = devm_kzalloc(dev, sizeof(struct vdpu_dev), GFP_KERNEL);
 +	if (dec && (cpu_is_rk3528() || cpu_is_rk3518())) {
-+		dec->vp8_max_mb_width = RK3528_VP8_MAX_MB_WIDTH;
-+		dec->vp8_max_mb_height = RK3528_VP8_MAX_MB_HEIGHT;
-+		dec->vp8_max_macroblocks = RK3528_VP8_MAX_MACROBLOCKS;
++		dec->max_mb_width = RK3528_MAX_MB_WIDTH;
++		dec->max_mb_height = RK3528_MAX_MB_HEIGHT;
++		dec->max_macroblocks = RK3528_MAX_MACROBLOCKS;
 +	}
  	if (!dec)
  		return -ENOMEM;

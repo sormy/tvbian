@@ -5,9 +5,11 @@ then missing features, the most used first; then performance short of stock or t
 
 ## Bugs
 
-- [ ] **Each engine refuses a picture past its size, in the kernel.** VDPU2's VP8 is refused past
-      the RK3528 and RK3518's 120 by 127 macroblocks, 8160 in all; its MPEG-1/2/4 and H.263 past 1080p are
-      refused only by MPP, before the kernel, and their engine limits are unmeasured.
+- [ ] **Each engine refuses a picture past its size, in the kernel.** VDPU2's MPEG-1 and H.263 past
+      1080p are refused only by MPP, before the kernel, and their engine limits are unmeasured; its
+      VP8, MPEG-2 and MPEG-4 are refused past 120 by 127 macroblocks, 8160 in all.
+- [ ] **A check reaches VDPU2's size refusal through the kernel**: our FFmpeg and MPP refuse those
+      pictures first, so no `tools/validate` check reaches it.
 - [ ] **VDPU2 and rkvdec in their power domains**, `PD_VPU` and `PD_RKVDEC`, as the encoder is:
       their CRU reset is unfenced too, though no soft reset has failed on them yet.
 - [ ] **The encoder recovers from a job it cannot finish, without a reboot.** With its bus interface

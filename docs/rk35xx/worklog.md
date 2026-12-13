@@ -119,3 +119,25 @@ The vendor kernel, 6.1: its patches and fixes.
 - `0006` doubles the buffer, at most 137 KiB at 8192 wide. 3518, FFmpeg 9: every width from 3328 to
   8192 in steps of 256, 16:9, three encodes each, all clean, worst frame 37.78 dB. M2 Plus, FFmpeg
   7.1: 6144, 7168, 7680, 7936 three each, all clean.
+
+## 2026-12-12 — VDPU2's MPEG limit is 1920x1088
+
+- MPP's MPEG-2 and MPEG-4 parsers refuse a picture past 1920x1088, and so does our FFmpeg's
+  `rkmppdec` (`ffmpeg/0031`). Both lifted in an experiment build, the M2 Plus on 6.1.172, 10
+  pictures of each, `mpeg2_rkmpp` and `mpeg4_rkmpp`: 1920x1088 no reset; 1936x1088, 1920x1104,
+  2560x1440 and 3840x2160 a `mpp_vdpu2` reset on every picture, `reset done` each time, the box
+  fine. The datasheet's 1080p is the engine's limit; nothing past it reaches the kernel today.
+- Experiment patches removed, MPP and FFmpeg rebuilt without them.
+
+## 2026-12-12 — VDPU2 refuses MPEG-2 and MPEG-4 past its size, in the kernel
+
+- The M2 Plus, 6.1.172, MPP's and FFmpeg's 1080p checks lifted in a throwaway build, 10 pictures a
+  clip against software: MPEG-2 and MPEG-4 at 1920x1088, 1360x1536 and 1024x2032 decode at 73.7 to
+  74.7 dB; 1936x1088, 1024x2048, 1920x1104 and 1360x1552 reset the engine on every picture. The
+  limits are VP8's: 120 macroblocks wide, 127 high, 8160 in all.
+- `video-rockchip-mpp-vdpu2-rk3528-vp8-past-its-size-refused` extended to MPEG-2 and MPEG-4 and
+  renamed `…-rk3528-past-its-size-refused`. Test `Image`s by `kexec_once.py --kernel=`, 6.1.172 and
+  6.12.69, the same clips plus VP8 1920x1088 and 1936x1088: at the limit every picture as before;
+  past it every picture refused (`past the engine's 120x127, 8160 in all`), no reset. MPEG-2 still
+  hands out a garbage picture after a refused job, as MPP does for any failed one.
+- The experiment patches removed, MPP and FFmpeg rebuilt without them.
