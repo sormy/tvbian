@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+
+# capture by KMS needs CAP_SYS_ADMIN, its threads' priority CAP_SYS_NICE; a deb carries no file
+# capabilities. uinput and uhid now, for the keyboard, mouse and gamepads before the next boot
+if [ "$1" = configure ]; then
+    setcap cap_sys_admin,cap_sys_nice+p /usr/bin/sunshine
+    modprobe -q uinput || true
+    modprobe -q uhid || true
+    udevadm trigger --property-match=DEVNAME=/dev/uinput --property-match=DEVNAME=/dev/uhid || true
+fi
+
+#DEBHELPER#

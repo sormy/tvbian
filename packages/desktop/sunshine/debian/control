@@ -1,0 +1,58 @@
+Source: sunshine
+Section: net
+Priority: optional
+Maintainer: TVBian <archive@tvbian.com>
+Build-Depends: debhelper-compat (= 13),
+               cmake,
+               ninja-build,
+               git,
+               file,
+               pkg-config,
+               ca-certificates,
+               python3,
+               python3-jinja2,
+               python3-venv,
+               nodejs,
+               npm,
+               glslang-tools,
+               libboost-dev,
+               libcap-dev,
+               libcurl4-openssl-dev,
+               libdrm-dev,
+               libegl-dev,
+               libevdev-dev,
+               libgbm-dev,
+               libgl-dev,
+               libminiupnpc-dev,
+               libnuma-dev,
+               libopus-dev,
+               libpipewire-0.3-dev,
+               libpulse-dev,
+               libssl-dev,
+               libsystemd-dev,
+               systemd-dev,
+               libudev-dev,
+               libva-dev,
+               libvulkan-dev,
+               libwayland-dev,
+               wayland-protocols,
+               libx11-dev,
+               libxcb-shm0-dev,
+               libxcb-xfixes0-dev,
+               libxcb1-dev,
+               libxfixes-dev,
+               libxrandr-dev,
+               libxtst-dev,
+               qt6-base-dev,
+               qt6-svg-dev
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+Homepage: https://github.com/LizardByte/Sunshine
+
+Package: sunshine
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, libcap2-bin, qt6-qpa-plugins, tvb-va-driver
+Description: game and desktop streaming host for Moonlight
+ Captures the screen, encodes it in the GPU's or the video engine's
+ hardware and streams it to a Moonlight client, which sends back its
+ keyboard, mouse and gamepads.

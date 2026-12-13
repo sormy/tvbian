@@ -6,7 +6,9 @@ there, software included, at `Couldn't create EGL context` (`0x3009`). `0001` gi
 path; an OpenGL 3 GPU runs upstream's code unchanged.
 
 The patches follow Sunshine's newest release. Upstream marks nearly every release a prerelease and
-deletes old ones, so the newest, prerelease or not, is the base.
+deletes old ones, so the newest, prerelease or not, is the base. `packages/desktop/sunshine` builds
+it so. Its build links LizardByte's own static FFmpeg, which the release pins and its configure step
+downloads.
 
 | Patch  | Does                                                              | Upstream |
 | ------ | ----------------------------------------------------------------- | -------- |
@@ -36,4 +38,6 @@ says `Capturing NV12 at <size> through the display's writeback`.
 `0005`: Linux took the colour logo for its tray, which stood apart from a panel's own icons in
 either scheme. It now names its icons, `sunshine-tray` and its `-playing`, `-pausing` and `-locked`
 states, which the panel resolves in its icon theme, and installs them into `hicolor` in the white
-macOS tray artwork. Notifications keep the colour logo.
+macOS tray artwork. Notifications keep the colour logo. Our package adds copies to both WhiteSur
+themes in their status colours, the badges' outlines in the bar's background, so the icon follows
+the scheme.

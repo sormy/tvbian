@@ -1,0 +1,8 @@
+# the desktop streamed to Moonlight, encoded by the box through the VA driver; Debian lacks it. Its
+# release pins what its build fetches: LizardByte's FFmpeg, Boost and its web interface's modules
+Source: https://github.com/LizardByte/Sunshine.git
+Mode: git
+Matching-Pattern: refs/tags/v(\d+\.\d+\.\d+)
+Submodules: yes
+Kind: own
+Held: it encodes through tvb-va-driver, held itself

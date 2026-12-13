@@ -423,13 +423,14 @@ to probe:
       extends `wlr-screencopy`, and takes a buffer smaller than the frame it announced. Durable: the
       backend's writeback and its capture split, one change each, the sizes a writeback takes
       announced by the compositor; Sunshine `0004` on the same protocol. Appendix below.
-- [ ] **Sunshine as a package**: `packages/` builds it with `patches/sunshine` from its newest
-      release, prereleases included, floating; its FFmpeg pinned rather than downloaded at
-      configure, and the box's session starts it.
+- [ ] **The desktop session reaches `graphical-session.target`**, so the user units it wants start
+      with it, Sunshine's among them: greetd starts labwc outside the systemd user manager.
+- [ ] **Sunshine on our FFmpeg**: its package links LizardByte's prebuilt static FFmpeg 9.1,
+      downloaded unverified at configure; reevaluate building it on ours, `ffmpeg9` with `libcbs`.
 - [ ] **wayvnc for using the desk remotely**: Debian's, reachable only through SSH, in
-      `docs/remote-desktop.md` beside Sunshine.
-- [ ] **Sunshine's keyboard and mouse work right after it is installed**: its package loads `uhid`
-      but not `uinput`, so `/dev/uinput` stays root's until a boot.
+      `docs/sunshine.md` beside Sunshine.
+- [ ] **Sunshine's keyboard and mouse work right after it is installed** where `uinput` is a module,
+      `sunxi64` and `rk35xx-next2`: the postinst loads it now, checked only where it is built in.
 - [ ] **Sunshine streams a playing video without aborting**: one `SIGABRT` 70 s into YouTube, no
       message; its core dump wanted.
 - [ ] **labwc draws again after another client's GPU fault**: after Sunshine's jobs faulted lima,

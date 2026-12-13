@@ -1,0 +1,43 @@
+#!/usr/bin/make -f
+include /usr/share/dpkg/pkg-info.mk
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+# the version it reports, which a source without git cannot tell it
+export BRANCH = master
+export BUILD_VERSION = $(DEB_VERSION_UPSTREAM)
+
+# a compiler of its sources peaks at 1.6 GB (config.cpp, with -g): as many as the build's memory holds
+JOB_MEMORY_KB = 2000000
+MEMORY_JOBS := $(shell awk -v per=$(JOB_MEMORY_KB) '/^MemTotal/ { n = int($$2 / per); print (n > 0 ? n : 1) }' /proc/meminfo)
+
+%:
+	dh $@ --buildsystem=cmake+ninja
+
+# debhelper keeps FetchContent offline; the release's lock names what CPM fetches through it
+override_dh_auto_configure:
+	dh_auto_configure -- -DFETCHCONTENT_FULLY_DISCONNECTED=OFF -DBUILD_DOCS=OFF -DBUILD_TESTS=OFF \
+	  -DSUNSHINE_ASSETS_DIR=share/sunshine -DSUNSHINE_EXECUTABLE_PATH=/usr/bin/sunshine \
+	  -DSUNSHINE_ENABLE_DRM=ON -DSUNSHINE_ENABLE_KWIN=ON -DSUNSHINE_ENABLE_PORTAL=ON \
+	  -DSUNSHINE_ENABLE_WAYLAND=ON -DSUNSHINE_ENABLE_CUDA=OFF
+
+# upstream's CI runs its tests
+override_dh_auto_test:
+
+override_dh_auto_build:
+	dh_auto_build --max-parallel=$(MEMORY_JOBS)
+
+# the tray's icons in each WhiteSur theme's status colour, their badges' black outlines in the bar's
+# background: <theme>:<icon colour>:<bar background>
+WHITESUR_STATUS = /usr/share/icons/WhiteSur-%s/status/symbolic
+WHITESUR_COLOURS = light:363636:f6f6f6 dark:f2f2f2:1e1e20
+TRAY_ICONS = debian/sunshine/usr/share/icons/hicolor/scalable/status/sunshine-tray*.svg
+
+override_dh_auto_install:
+	dh_auto_install
+	for colours in $(WHITESUR_COLOURS); do \
+	  set -- $$(echo $$colours | tr : ' '); \
+	  dir=debian/sunshine$$(printf '$(WHITESUR_STATUS)' $$1); \
+	  mkdir -p $$dir; \
+	  for icon in $(TRAY_ICONS); do \
+	    sed -e "s/#ffffff/#$$2/gI" -e "s/#000000/#$$3/gI" $$icon > $$dir/$$(basename $$icon); \
+	  done; \
+	done

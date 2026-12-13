@@ -15,6 +15,8 @@ Highest first: a tier, then its items in order of reach.
 - [ ] **`meson-gxl` decode read back by the CPU runs to the end**: on the M20 (7.3.7) FFmpeg's
       `-hwaccel vaapi` without `-hwaccel_output_format vaapi` stops after 8.5 s of an H.264 1080p60
       clip with `Input/output error`.
+- [ ] **A Moonlight stream recovers from a loss on MPP, on 6.1 and 6.12**: the IDR it asks for comes
+      with its parameter sets, and the picture is back within a second or two.
 - [ ] **HEVC 1080p60 in WebKit on `rk35xx-next2` now and then decodes nothing**: one Falkon file run
       of several, the others at full rate; GStreamer's `vah265dec` into DMA-BUF alone, 30 runs of 30
       whole.

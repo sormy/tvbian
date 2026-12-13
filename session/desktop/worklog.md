@@ -211,6 +211,22 @@
   rebuilds from the session's start: the same log, 4 before, 0 after. Run again: `received 23.47`,
   `rebuilds 0`, `output-off` passing.
 
+## 2026-12-09 — Sunshine as a package
+
+- `packages/desktop/sunshine`: its newest release tag with its submodules, `patches/sunshine`, and a
+  `debian/` of ours mirroring upstream's deb: the capabilities set in the postinst, and `uinput` and
+  `uhid` loaded there too.
+- debhelper's cmake keeps FetchContent offline (`FETCHCONTENT_FULLY_DISCONNECTED`): CPM's
+  dependencies, `tray` and `libdisplaydevice` among them, were never fetched. Turned off for this
+  package; the release's `package-lock.cmake` names each by tag or commit.
+- Ten compilers in the build's 8 GB: `cc1plus` killed. `config.cpp` with `-g` peaks at 1.6 GB, so
+  `debian/rules` runs one job per 2 GB of memory: 4 here.
+- `2026.1210.14002-0+local` on the M2 Plus over the guide's build, by `apt-get install`: `getcap`
+  `cap_sys_admin,cap_sys_nice=p`, `/dev/uinput` `root:input` 0660 with the user's ACL (built in on
+  6.1), `Sunshine version: 2026.1210.14002`. `stream.py`:
+  `received 23.53, decoded 23.53, shown 23.53`, `import failures 0, rebuilds 0`; `output-off`
+  refused.
+
 ## 2026-12-10 — Sunshine held, and on the VA driver by its unit
 
 - Held as `tvb-va-driver` is, which it now depends on. `tvb-va-driver` ships a drop-in for
@@ -297,3 +313,13 @@ The tray's items had no gap between them: the bar set no `spacing` for it, and w
 none, while every other module's padding leaves 20 px. `bar.jsonc` sets `"tray": { "spacing": 20 }`;
 on the M2 Plus, whose user has a copy of the bar's config, the same line went into that copy, and
 the bar shows the tray's icons as far apart as the others.
+
+## 2026-12-11 — Sunshine's tray icon in both schemes
+
+The white tray artwork nearly vanished on the light bar: waybar draws an application's pixmap as it
+comes, and takes a named icon from the GTK icon theme. Sunshine `0005` now names its tray icons,
+`sunshine-tray` and its states, installed into `hicolor` white; our package adds them to
+WhiteSur-dark in `#f2f2f2` and WhiteSur-light in `#363636`, the badges' black outlines in each bar's
+background. On the M2 Plus the tray item sends `IconName` `sunshine-tray`, and GTK resolves it in
+each theme to that theme's copy. Installing the package under the running Sunshine removed the files
+its previous build loaded, and its icon went blank until Sunshine restarted.
