@@ -3028,3 +3028,16 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
   every time, no failed unit, no new pstore record (four, the newest the 2026-12-03 `sysrq` test).
   The 7.3.7 that did not come up after the regression's install (2026-12-01) is not repeated; its
   todo item goes.
+
+## 2026-12-12 — an H.264 SPS turning MBAFF mid-stream
+
+- The HK1, 7.3.8 next2: x264 1280x736 progressive then `interlaced=1`, 30 frames each, joined, the
+  coded size unchanged; `-hwaccel v4l2request`: "Failed to set 4 control(s) ... Device or resource
+  busy", 30 pictures of 60. `rkvdec_try_ctrl` refused the SPS: the SRAM's row buffers are sized for
+  the stream at its start.
+- `media-rkvdec-grow-row-buffers-a-stream-outgrows.patch`: the control marks the context; its next
+  job waits for link mode's ring to empty, then runs with its request applied and the buffers given
+  again where they no longer fit, a failed allocation failing the job. 60 of 60 bit-exact, the
+  module built by hand and the packaged one; `video.py --suite decode` H.264, HEVC and VP9, 93 cases
+  as before. First placed in `DEBUG_PATCHES` by mistake: the release build left it out, found by the
+  packaged module lacking `rkvdec_rcb_regrow`.

@@ -1,0 +1,109 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] media: rkvdec: Grow the row buffers a stream outgrows
+
+The row buffers are sized for the stream when it starts, and a control
+needing larger ones, an H.264 SPS turning MBAFF mid-stream, was refused
+with -EBUSY: the client had to restart the stream, and FFmpeg's
+v4l2request lost every picture after the switch.
+
+Accept the control and mark the context instead. Its next job waits
+until link mode's ring is empty, since a job in it may still use the
+buffers, then runs with its request's controls applied and the buffers
+given again, larger, where they no longer fit; a failed allocation fails
+the job rather than let the decoder write past the old ones. Jobs queued
+before the control may still fit, so the mark stays until one needs the
+larger buffers.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec-rcb.c b/drivers/media/platform/rockchip/rkvdec/rkvdec-rcb.c
+--- a/drivers/media/platform/rockchip/rkvdec/rkvdec-rcb.c
++++ b/drivers/media/platform/rockchip/rkvdec/rkvdec-rcb.c
+@@ -118,6 +118,28 @@ bool rkvdec_rcb_fits(struct rkvdec_ctx *
+ 	return true;
+ }
+ 
++/*
++ * The buffers given again, larger, once a job's controls no longer fit them.
++ * Called with no job of the context in the decoder; the flag stays until a job
++ * needs them, since jobs queued before the control may still fit.
++ */
++int rkvdec_rcb_regrow(struct rkvdec_ctx *ctx)
++{
++	const struct rkvdec_variant *variant = ctx->dev->variant;
++	struct vb2_v4l2_buffer *src = v4l2_m2m_next_src_buf(ctx->fh.m2m_ctx);
++
++	if (!ctx->rcb_grow)
++		return 0;
++	if (src && src->vb2_buf.req_obj.req)
++		v4l2_ctrl_request_setup(src->vb2_buf.req_obj.req, &ctx->ctrl_hdl);
++	if (rkvdec_rcb_fits(ctx, NULL))
++		return 0;
++	ctx->rcb_grow = false;
++	rkvdec_free_rcb(ctx);
++	return rkvdec_allocate_rcb(ctx, variant->rcb_sizes, variant->num_rcb_sizes,
++				   variant->rcb_sram_order);
++}
++
+ static void rkvdec_sram_chunk(struct gen_pool *pool,
+ 			      struct gen_pool_chunk *chunk, void *data)
+ {
+diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec-rcb.h b/drivers/media/platform/rockchip/rkvdec/rkvdec-rcb.h
+--- a/drivers/media/platform/rockchip/rkvdec/rkvdec-rcb.h
++++ b/drivers/media/platform/rockchip/rkvdec/rkvdec-rcb.h
+@@ -47,6 +47,7 @@ dma_addr_t rkvdec_rcb_buf_dma_addr(struc
+ size_t rkvdec_rcb_buf_size(struct rkvdec_ctx *ctx, int id);
+ int rkvdec_rcb_buf_count(struct rkvdec_ctx *ctx);
+ void rkvdec_free_rcb(struct rkvdec_ctx *ctx);
++int rkvdec_rcb_regrow(struct rkvdec_ctx *ctx);
+ const void *rkvdec_rcb_ctrl(struct rkvdec_ctx *ctx, const struct v4l2_ctrl *ctrl, u32 id);
+ bool rkvdec_rcb_fits(struct rkvdec_ctx *ctx, const struct v4l2_ctrl *ctrl);
+ void rkvdec_sram_map(struct rkvdec_dev *rkvdec);
+diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec.c b/drivers/media/platform/rockchip/rkvdec/rkvdec.c
+--- a/drivers/media/platform/rockchip/rkvdec/rkvdec.c
++++ b/drivers/media/platform/rockchip/rkvdec/rkvdec.c
+@@ -188,9 +188,9 @@ static int rkvdec_try_ctrl(struct v4l2_c
+ 	struct vb2_queue *vq = v4l2_m2m_get_vq(ctx->fh.m2m_ctx,
+ 					       V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE);
+ 
+-	/* the row buffers are sized at the stream's start: a value they cannot hold waits */
++	/* the row buffers are sized at the stream's start: a value they cannot hold grows them */
+ 	if (vb2_is_streaming(vq) && !rkvdec_rcb_fits(ctx, ctrl))
+-		return -EBUSY;
++		ctx->rcb_grow = true;
+ 
+ 	if (desc->ops->try_ctrl)
+ 		return desc->ops->try_ctrl(ctx, ctrl);
+@@ -1448,7 +1448,9 @@ static void rkvdec_device_run(void *priv
+ 	/* A run may start the decoder before it is done: its IRQ waits for it */
+ 	reinit_completion(&rkvdec->run_done);
+ 	pm = pm_runtime_resume_and_get(rkvdec->dev);
+-	ret = pm < 0 ? pm : desc->ops->run(ctx);
++	ret = pm < 0 ? pm : rkvdec_rcb_regrow(ctx);
++	if (!ret)
++		ret = desc->ops->run(ctx);
+ 	if (!ret && pm >= 0 && rkvdec_link_this(ctx)) {
+ 		struct rkvdec_link_job *job = &rkvdec->link_jobs[rkvdec_link_next(rkvdec)];
+ 
+@@ -1477,6 +1479,9 @@ static int rkvdec_job_ready(void *priv)
+ 
+ 	if (!rkvdec->link_count)
+ 		return 1;
++	/* buffers to grow wait for the ring to empty: a job in it may use them */
++	if (ctx->rcb_grow)
++		return 0;
+ 	return ctx->link && rkvdec->link_count < RKVDEC_LINK_JOBS &&
+ 	       rkvdec->link_jobs[rkvdec->link_head].ctx == ctx;
+ }
+diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec.h b/drivers/media/platform/rockchip/rkvdec/rkvdec.h
+--- a/drivers/media/platform/rockchip/rkvdec/rkvdec.h
++++ b/drivers/media/platform/rockchip/rkvdec/rkvdec.h
+@@ -250,6 +250,8 @@ struct rkvdec_ctx {
+ 	u8 has_sps_lt_rps: 1;
+ 	/* its jobs go through the decoder's link mode, queued */
+ 	u8 link: 1;
++	/* a control asked for row buffers larger than the ones given */
++	u8 rcb_grow: 1;
+ };
+ 
+ /* The shift the capture buffers are scaled down by, 0 when they hold the full picture */

@@ -16,8 +16,6 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] A decoder timeout during `stop_streaming` recovered without a kernel warning. On the RK3528
       link mode's `stop_streaming` waits 2 s for its ring, whose two jobs a watchdog may take 4 s to
       end; no stream found stalls the current series that long. See the appendix.
-- [ ] rkvdec takes an H.264 SPS turning MBAFF mid-stream, its row buffers given again; today it
-      refuses the SPS with `-EBUSY` and the client restarts the stream.
 - [ ] A test kernel's boot through U-Boot checked unattended on every board, its default untouched;
       today only the HK1's, picked at U-Boot's menu over its serial console.
 - [ ] The RK3528 translation's dropped xHCI quirks shown safe with a USB 3 device in the port; the
