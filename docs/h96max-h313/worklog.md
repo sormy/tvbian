@@ -1392,6 +1392,23 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   `wake.remote` counts it armed; `rtcwake -m freeze -s 10` sleeps and resumes as before. The remote
   pressed during sleep is the 👤 item.
 
+## 2026-12-12 — Sizes past 4096, decode and encode
+
+- `video.py --engine sunxi --suite decode,encode` on 6.18.66, sizes from 4000 up. HEVC decodes every
+  size to 8192x4320 (18.3 fps at 7680x4320). H.264, VP8 and MPEG-2 pass at 4096x2304 and the driver
+  lists nothing larger; MPEG-4 passes 4080x2160 and refuses 4080x4080. H.264 and JPEG encode
+  4096x4096 clean (47.7 and 56.4 dB) and refuse 7680x4320. What the registers take past these is
+  untested: the driver's caps stop it first.
+
+## 2026-12-12 — Cedrus past 2304 lines: broken, the caps hold
+
+- A 6.18.67 `Image` with MPEG-2's and VP8's `max_height`, `CEDRUS_MPEG4_MAX_HEIGHT` and
+  `CEDRUS_HEIGHT_MAX` raised from 2304 to 4080, by `kexec_once.py --kernel=`;
+  `video.py --suite decode`: VP8 4096x2304 41.7 fps, 4080x4080 broken; MPEG-2 4000x2250 34.6 fps
+  75.6 dB, 4000x3000 5.37 dB, 4080x4080 5.36 dB; MPEG-4 4080x2160 32.8 fps, 4080x4080 broken,
+  `frame processing timed out!` on each picture, Cedrus decoding on after. The registers take 4080
+  lines; the engine does not, so the 2304-line caps stay. Between 2304 and 3000 is not measured.
+
 ## 2026-12-12 — Bluetooth's first command: `hci_uart` after `aic8800_fdrv`
 
 - On a boot through U-Boot, `hci_uart` sent its HCI reset at 11.5 s and `aicbsp` powered the chip at

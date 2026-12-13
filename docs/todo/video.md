@@ -20,8 +20,7 @@ FFmpeg's, and what no chip has measured yet.
       Apple TV's Chroma setting; the color-format property once upstream. Apps offering it is
       theirs.
 - [ ] VP9 at 3840x2160 decodes at 43 fps; the datasheet gives 60.
-- [ ] Sizes not probed: MPEG-2 and MPEG-4 to the registers' 4096x4080, VP8 4096 wide past 2304
-      lines, both encoders past 4096.
+- [ ] The H313's encoders between 4096x4096 and 7680x4320, which they refuse.
 - [ ] Decoder scaling for VP9, VP8, MPEG-2 and JPEG: the register map below.
 - [ ] AFBC for H.264 and the other codecs; HEVC and VP9 have it.
 - [ ] AFBC and the scaled picture together: AFBC is the primary output's mode.
