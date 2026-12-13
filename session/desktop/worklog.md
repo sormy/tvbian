@@ -340,6 +340,13 @@ background. On the M2 Plus the tray item sends `IconName` `sunshine-tray`, and G
 each theme to that theme's copy. Installing the package under the running Sunshine removed the files
 its previous build loaded, and its icon went blank until Sunshine restarted.
 
+## 2026-12-11 — `browser.py` measured Debian's Falkon as ours
+
+On the M2 Plus, with neither `wpewebkit` nor `qtwpewebkit` installed, `browser.py` took Debian's
+Falkon, built on QtWebEngine, as `falkon-wpe`: VP9 4K60 decoded in software, 18 to 21 a second and 3
+on screen. It now takes a Falkon only beside `libqtwpewebkit.so.0`, and reports "no browser
+installed" otherwise. The WebKit items wait on the held WPE stack being installed.
+
 ## 2026-12-13 — the session reaches `graphical-session.target`
 
 - Sunshine's package enables upstream's user unit for `graphical-session.target`, and it never

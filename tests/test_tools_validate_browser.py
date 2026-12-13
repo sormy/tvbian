@@ -1,6 +1,6 @@
 """tools/validate/browser.py: the page server's ranges, reports and key requests, a clip's rate by
 its name, the clips a box lacks, what hides the desktop, a lock that ends a run, a screenshot
-taken during a play, and the display's underrun messages."""
+taken during a play, the display's underrun messages, and which Falkon is ours."""
 
 from __future__ import annotations
 
@@ -16,6 +16,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/validate"))
 import browser  # noqa: E402
 
 CLIP = bytes(range(256)) * 4
+
+
+class FalkonTest(unittest.TestCase):
+    def test_only_a_falkon_beside_qtwpewebkit_is_ours(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        self.assertFalse(browser.is_wpe_falkon(root))
+        library = root / browser.QTWPEWEBKIT
+        library.parent.mkdir(parents=True)
+        library.touch()
+        self.assertTrue(browser.is_wpe_falkon(root))
 
 
 class ServerTest(unittest.TestCase):

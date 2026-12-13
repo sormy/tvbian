@@ -119,6 +119,8 @@ FALKON = "falkon-wpe"
 # WPE's own browser, without qtwpewebkit: to debug, trace and probe WebKit, never a default
 MINIBROWSER = "wpe-minibrowser"
 MINIBROWSER_PATH = Path("/usr/lib/aarch64-linux-gnu/wpe-webkit-2.0/MiniBrowser")
+# what makes a Falkon ours: Debian's own is built on QtWebEngine, Chromium's engine
+QTWPEWEBKIT = Path("usr/lib/aarch64-linux-gnu/libqtwpewebkit.so.0")
 BROWSERS = (FALKON, "chromium", "firefox", MINIBROWSER)
 # GPU drivers with no GLES 3, which Firefox's and Chromium's renderers need: there they are not run
 GLES2_ONLY_DRIVERS = {"lima"}
@@ -591,7 +593,7 @@ def browsers(profiles: Path, falkon_root: Path | None, names: frozenset[str]) ->
         found.append(Browser(MINIBROWSER, [str(MINIBROWSER_PATH)], {"GST_DEBUG": GST_DECODERS_LOG}))
     # the packaged Falkon, unless a build's own install root is named
     falkon_root = falkon_root or (Path("/") if shutil.which("falkon") else None)
-    if FALKON in names and falkon_root:
+    if FALKON in names and falkon_root and is_wpe_falkon(falkon_root):
         usr = falkon_root / "usr"
         libs = f"{usr}/lib:{usr}/lib/aarch64-linux-gnu"
         env = {
@@ -611,6 +613,10 @@ def browsers(profiles: Path, falkon_root: Path | None, names: frozenset[str]) ->
         settings.write_text(f"[Site-Settings]\n{FALKON_CAMERA_SETTING}=1\n")
         found.append(Browser(FALKON, [f"{usr}/bin/falkon", "--no-remote"], env))
     return found
+
+
+def is_wpe_falkon(root: Path) -> bool:
+    return (root / QTWPEWEBKIT).exists()
 
 
 def gles3() -> bool:
