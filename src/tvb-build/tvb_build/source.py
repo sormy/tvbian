@@ -36,6 +36,10 @@ DEBIAN_KEYRING = "/usr/share/keyrings/debian-archive-keyring.pgp"
 SUITES_APT = Path("/var/lib/tvb-build/suites")
 
 
+# a git source's input when its submodules are fetched: their commits are the ref's own
+SUBMODULES_INPUT = "submodules"
+
+
 class SourceError(Exception):
     pass
 
@@ -166,6 +170,8 @@ class GitSource:
 
     url: str
     pattern: str
+    # its submodules too, at the commits the ref pins
+    submodules: bool = False
 
     @cached_property
     def ref(self) -> Ref:
@@ -183,17 +189,25 @@ class GitSource:
         return self.ref.version
 
     def inputs(self) -> list[str]:
-        return [f"source={self.ref.commit}"]
+        return [f"source={self.ref.commit}", *([SUBMODULES_INPUT] if self.submodules else [])]
 
     def unpack(self, into: Path) -> None:
         into.mkdir(parents=True)
         in_tree = ("-C", str(into))
         git(*in_tree, "init", "-q")
-        git(*in_tree, "fetch", "-q", "--depth", "1", self.url, self.ref.name)
+        # origin, which a relative submodule URL is resolved against
+        git(*in_tree, "remote", "add", "origin", self.url)
+        git(*in_tree, "fetch", "-q", "--depth", "1", "origin", self.ref.name)
         fetched = git(*in_tree, "rev-parse", "FETCH_HEAD^{commit}").strip()
         if fetched != self.ref.commit:
             raise SourceError(f"{self.url}: {self.ref.name} moved while fetching")
         git(*in_tree, "checkout", "-q", "FETCH_HEAD")
+        if self.submodules:
+            git(*in_tree, "submodule", "update", "-q", "--init", "--recursive", "--depth", "1")
+            # each submodule's .git, a file naming its history inside the top one
+            for link in into.rglob(".git"):
+                if link.is_file():
+                    link.unlink()
         shutil.rmtree(into / ".git")
 
     def history(self) -> list[Path]:

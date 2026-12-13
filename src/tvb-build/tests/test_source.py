@@ -1,13 +1,22 @@
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tvb_build import deb822, source
 from tvb_build.source import GitSource, SourceError, binaries, dsc_sha256, newest_record
+
+# git refuses a file:// submodule unless told to, as a test's local upstream is
+LOCAL_SUBMODULES = {
+    "GIT_CONFIG_COUNT": "1",
+    "GIT_CONFIG_KEY_0": "protocol.file.allow",
+    "GIT_CONFIG_VALUE_0": "always",
+}
 
 
 class Git(unittest.TestCase):
@@ -55,6 +64,35 @@ class Git(unittest.TestCase):
         GitSource(self.url, r"refs/tags/v(0\.9)").unpack(into)
         self.assertEqual((into / "VERSION").read_text(), "0.9\n")
         self.assertFalse((into / ".git").exists())
+
+    def unpack_with_submodule(self, url: str) -> tuple[Path, GitSource]:
+        """`url` names the root's `inner`, a repository whose head moved past the commit pinned."""
+        inner = self.root / "inner"
+        inner.mkdir()
+        self.git("-C", str(inner), "init", "-q")
+        (inner / "LIB").write_text("pinned\n")
+        self.git("-C", str(inner), "add", ".")
+        self.git("-C", str(inner), "commit", "-qm", "pinned")
+        with mock.patch.dict(os.environ, LOCAL_SUBMODULES):
+            self.git("submodule", "add", "-q", url, "lib")
+            self.git("commit", "-qm", "lib")
+            self.git("tag", "v1.0")
+            (inner / "LIB").write_text("moved on\n")
+            self.git("-C", str(inner), "commit", "-qam", "moved on")
+            into = self.root / "stage/src"
+            fetched = GitSource(self.url, r"refs/tags/v(1\.0)", submodules=True)
+            fetched.unpack(into)
+        return into, fetched
+
+    def test_submodules_at_the_commits_the_ref_pins(self) -> None:
+        into, fetched = self.unpack_with_submodule((self.root / "inner").as_uri())
+        self.assertEqual((into / "lib/LIB").read_text(), "pinned\n")
+        self.assertEqual(list(into.glob("**/.git")), [])
+        self.assertEqual(fetched.inputs()[1:], [source.SUBMODULES_INPUT])
+
+    def test_a_relative_submodule_url_from_the_upstream_s(self) -> None:
+        into, _ = self.unpack_with_submodule("../inner")
+        self.assertEqual((into / "lib/LIB").read_text(), "pinned\n")
 
     def test_a_tag_moved_after_resolving_is_refused(self) -> None:
         source = GitSource(self.url, r"refs/tags/v(0\.9)")

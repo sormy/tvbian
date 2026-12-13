@@ -46,6 +46,9 @@ DH_EXEC_ARROW = "=>"
 DH_EXEC_UNREAD = ("[", "${", "$(")
 # a shadow's, added to Debian's: what our patches build with
 ADDED_BUILD_DEPENDS = "Build-Depends"
+# a git source's submodules fetched with it
+SUBMODULES = "Submodules"
+SUBMODULES_ON = "yes"
 # why a recipe stays out of releases
 HELD = "Held"
 # a recipe's compiler cache, off or its own of a size: "12G" for both, then a place's: "12G, ci off"
@@ -259,17 +262,24 @@ def normal_pattern(relative: Path, pattern: str) -> str:
     return "/".join(parts)
 
 
-def upstream(repo: Path, relative: Path, fields: Paragraph) -> Source:
-    mode, source = fields.get("Mode"), fields.get("Source", "")
-    pattern, suite = fields.get("Matching-Pattern"), fields.get("Suite")
-    if mode in {"path", "files", "debian"} and pattern is not None:
+def refuse_fields_of_other_modes(relative: Path, mode: str | None, fields: Paragraph) -> None:
+    if mode in {"path", "files", "debian"} and "Matching-Pattern" in fields:
         raise RecipeError(f"{relative}: Matching-Pattern given to a {mode} source")
-    if mode != "debian" and suite is not None:
+    if mode != "debian" and "Suite" in fields:
         raise RecipeError(f"{relative}: Suite given to a {mode} source")
     if (mode == "http") != ("Sha256" in fields):
         raise RecipeError(f"{relative}: Sha256 pins an http source, and only it")
+    submodules = fields.get(SUBMODULES)
+    if submodules is not None and (mode != "git" or submodules != SUBMODULES_ON):
+        raise RecipeError(f"{relative}: {SUBMODULES}: {SUBMODULES_ON} is for a git source only")
     if mode != "path" and IGNORE_INPUTS in fields:
         raise RecipeError(f"{relative}: {IGNORE_INPUTS} names a path source's files, and only its")
+
+
+def upstream(repo: Path, relative: Path, fields: Paragraph) -> Source:
+    mode, source = fields.get("Mode"), fields.get("Source", "")
+    pattern, suite = fields.get("Matching-Pattern"), fields.get("Suite")
+    refuse_fields_of_other_modes(relative, mode, fields)
     if mode == "path":
         ignored = ignored_patterns(relative, fields.get(IGNORE_INPUTS, ""))
         return PathSource(repo / source, source, (EVERY_FILE, *ignored))
@@ -283,7 +293,7 @@ def upstream(repo: Path, relative: Path, fields: Paragraph) -> Source:
     if mode in {"git", "http"} and (pattern is None or re.compile(pattern).groups != 1):
         raise RecipeError(f"{relative}: Matching-Pattern needs one group, the version")
     if mode == "git" and pattern is not None:
-        return GitSource(source, pattern)
+        return GitSource(source, pattern, fields.get(SUBMODULES) == SUBMODULES_ON)
     if mode == "http" and pattern is not None:
         sha256 = fields["Sha256"]
         if not SHA256.fullmatch(sha256):

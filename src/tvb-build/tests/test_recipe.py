@@ -12,6 +12,9 @@ HTTP = (
 )
 
 
+GIT = "Source: https://example.org/lib.git\nMode: git\nKind: own\nMatching-Pattern: v(.+)\n"
+
+
 class Load(RepoTestCase):
     def test_refuses_the_unsupported(self) -> None:
         for name, text in [
@@ -36,6 +39,8 @@ class Load(RepoTestCase):
             ("recipe", HTTP.replace("Sha256: " + "0" * 64, "Sha256: 0")),
             ("recipe", HTTP.replace("Sha256: " + "0" * 64 + "\n", "")),
             ("recipe", HTTP.replace("Matching-Pattern: lib-(.+)\\.tar\\.xz\n", "")),
+            ("recipe", HTTP + "Submodules: yes\n"),
+            ("recipe", GIT + "Submodules: no\n"),
         ]:
             with self.subTest(text=text):
                 self.write(f"packages/media/lib/{name}", text)
@@ -71,6 +76,11 @@ class Load(RepoTestCase):
         self.assertEqual(self.load().upstream, tarball)
         self.assertEqual(tarball.version(), "0.3")
         self.assertEqual(tarball.inputs(), ["source=" + "0" * 64])
+
+    def test_a_git_source_with_its_submodules(self) -> None:
+        self.write("packages/media/lib/recipe", GIT + "Submodules: yes\n")
+        expected = source.GitSource("https://example.org/lib.git", "v(.+)", submodules=True)
+        self.assertEqual(self.load().upstream, expected)
 
     def test_version_from_the_makefile(self) -> None:
         self.assertEqual(self.load().upstream.version(), "0.3")

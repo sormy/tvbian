@@ -62,7 +62,8 @@ A recipe's `Source` is where its source comes from, by `Mode`:
   revision alone, counting on from the last one published. A folder's inputs are the sources its
   `debian/*.install` name; a line with dh-exec's `[arch]`, `${…}` or `$(…)` is refused.
 - `git`: a repository's newest ref its `Matching-Pattern` matches, whose one group is the version. A
-  build refuses a ref that moves while it fetches.
+  build refuses a ref that moves while it fetches. `Submodules: yes` fetches its submodules too, at
+  the commits the ref pins, which its commit already names; the field alone is an input.
 - `http`: a release tarball's URL; its `Matching-Pattern`'s one group, on the file name, is the
   version, and its `Sha256` pins it. A build refuses another file.
 - `debian`: the newest source package of that name in the build's suite, or in its `Suite`, such as
