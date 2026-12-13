@@ -968,3 +968,11 @@
   `pvtm=1415`, `pvtm-volt-sel=4`, then calibrates the table. The CPU OPPs' target voltages,
   `/sys/kernel/debug/opp/cpu0`, are the same on 6.1.172 and 6.12.69: 875 mV to 1200 MHz, 925 at
   1416, 975 at 1608, 1012 at 1800, 1050 at 2016.
+
+## 2026-12-12 — next2 sleeps and powers off
+
+- 7.3.8 next2 by kexec: root read-write, no eMMC error. No RTC on the RK3528 on either kernel, so
+  nothing wakes it by timer.
+- `systemctl suspend`: unreachable for the 180 s held, no watchdog return; `systemctl poweroff`: off
+  for the 300 s held. Each back on 6.1 by the strip's power cycle. The remote's wake is a hand
+  check.

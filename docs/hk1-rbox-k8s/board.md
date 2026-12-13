@@ -183,33 +183,33 @@ HDMI writeback rejects capture after a composite test. HDMI display commits stil
 
 ## Hands-on checks
 
-| Check                | 6.1 | next2 | Evidence                                          |
-| -------------------- | --- | ----- | ------------------------------------------------- |
-| The IR remote        | ✅  | ✅    | All 12 keys canonical in `evtest`                 |
-| The BLE remote       | ➖  | ➖    | None comes with the box                           |
-| Bluetooth keyboard   | 🟡  | ❓    | LE scan finds 16, BR/EDR discovery works          |
-| Wi-Fi, owner's       | ✅  | ✅    | Joined on both                                    |
-| Sleep and wake       | ✅  | ❌    | Deep, woken by the remote, the DMC off            |
-| Power off and on     | ✅  | ❌    | Off 5 minutes, then on from the remote            |
-| Reboots by hand      | ✅  | ✅    | 6.1 and 6.12, with the DMC off                    |
-| HDMI on a screen     | ✅  | ✅    | EDID, 23 modes; 6.1 sets 2256×1504 at 60 Hz       |
-| HDMI sound           | ✅  | ❓    | Heard on the screen's speakers                    |
-| The GPU on a screen  | ✅  | ❓    | glmark2 at 60 fps, no artifacts seen              |
-| A player on a screen | ✅  | ❓    | 4K24 HEVC with Dolby, H.264, in Fuseamp           |
-| HDR on an HDR TV     | ✅  | ❓    | 6.1, 6.12: 10-bit YCbCr 4:2:2, BT.2020, PQ        |
-| The AV jack          | ✅  | ❓    | PAL and NTSC bars seen; analog sound heard        |
-| S/PDIF               | ➖  | ➖    | No S/PDIF port                                    |
-| A monitor's DDC/CI   | ✅  | ❓    | Brightness, contrast, volume read; brightness set |
-| Ethernet             | ✅  | ❓    | 10 and 100 Mb/s full duplex at line rate          |
-| USB 3                | ✅  | ❓    | 5000M on `uas`, 360 read, 317 write MB/s          |
-| USB 2                | ✅  | ❓    | The Lexar at 480M, 34.9 read, 32.0 write MB/s     |
-| The OTG port         | ✅  | ❓    | The USB 2 port: a 12M keyboard; the Loader        |
-| The SD slot          | ✅  | ❓    | High speed, stock's mode, 23.9 MB/s; hotplug      |
-| The recovery button  | ✅  | ✅    | Factory Loader on OTG                             |
-| The recovery path    | ✅  | ✅    | Loader and Maskrom on OTG, the eMMC read whole    |
-| Buttons and LEDs     | ➖  | ➖    | No LEDs; the panel only                           |
-| The front panel      | ✅  | ✅    | Clock, time zone and brightness 1 to 8            |
-| The serial pads      | ✅  | ✅    | `GND RX TX` as labelled, 1500000 baud             |
+| Check                | 6.1 | next2 | Evidence                                             |
+| -------------------- | --- | ----- | ---------------------------------------------------- |
+| The IR remote        | ✅  | ✅    | All 12 keys canonical in `evtest`                    |
+| The BLE remote       | ➖  | ➖    | None comes with the box                              |
+| Bluetooth keyboard   | 🟡  | ❓    | LE scan finds 16, BR/EDR discovery works             |
+| Wi-Fi, owner's       | ✅  | ✅    | Joined on both                                       |
+| Sleep and wake       | ✅  | ❓    | Deep, woken by the remote, the DMC off; next2 sleeps |
+| Power off and on     | ✅  | ❓    | Off 5 minutes, then on from the remote; next2 off    |
+| Reboots by hand      | ✅  | ✅    | 6.1 and 6.12, with the DMC off                       |
+| HDMI on a screen     | ✅  | ✅    | EDID, 23 modes; 6.1 sets 2256×1504 at 60 Hz          |
+| HDMI sound           | ✅  | ❓    | Heard on the screen's speakers                       |
+| The GPU on a screen  | ✅  | ❓    | glmark2 at 60 fps, no artifacts seen                 |
+| A player on a screen | ✅  | ❓    | 4K24 HEVC with Dolby, H.264, in Fuseamp              |
+| HDR on an HDR TV     | ✅  | ❓    | 6.1, 6.12: 10-bit YCbCr 4:2:2, BT.2020, PQ           |
+| The AV jack          | ✅  | ❓    | PAL and NTSC bars seen; analog sound heard           |
+| S/PDIF               | ➖  | ➖    | No S/PDIF port                                       |
+| A monitor's DDC/CI   | ✅  | ❓    | Brightness, contrast, volume read; brightness set    |
+| Ethernet             | ✅  | ❓    | 10 and 100 Mb/s full duplex at line rate             |
+| USB 3                | ✅  | ❓    | 5000M on `uas`, 360 read, 317 write MB/s             |
+| USB 2                | ✅  | ❓    | The Lexar at 480M, 34.9 read, 32.0 write MB/s        |
+| The OTG port         | ✅  | ❓    | The USB 2 port: a 12M keyboard; the Loader           |
+| The SD slot          | ✅  | ❓    | High speed, stock's mode, 23.9 MB/s; hotplug         |
+| The recovery button  | ✅  | ✅    | Factory Loader on OTG                                |
+| The recovery path    | ✅  | ✅    | Loader and Maskrom on OTG, the eMMC read whole       |
+| Buttons and LEDs     | ➖  | ➖    | No LEDs; the panel only                              |
+| The front panel      | ✅  | ✅    | Clock, time zone and brightness 1 to 8               |
+| The serial pads      | ✅  | ✅    | `GND RX TX` as labelled, 1500000 baud                |
 
 ## Known gaps
 
