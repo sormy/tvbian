@@ -70,6 +70,8 @@ struct request_ctx {
     /* the picture size the session is set up for */
     unsigned width;
     unsigned height;
+    /* coded as fields or field pairs: an engine sizes its row caches for them as it starts */
+    bool interlaced;
     struct capture_buffer captures[REQUEST_MAX_CAPTURES];
     unsigned num_captures;
     /* the buffer this picture decodes into, and the timestamp its requests carry */
@@ -112,6 +114,8 @@ int request_repeat_reference(struct request_ctx *rq, VASurfaceID reference);
 int request_get_control(struct request_ctx *rq, uint32_t id, int *value);
 /* a control's value for every request after, as a mode the engine reads once */
 int request_set_control(struct request_ctx *rq, uint32_t id, int value);
+/* the session's buffers made anew, its stream announced as it now is */
+int request_restart(struct request_ctx *rq);
 /* a compound control's value for every request after, as rkvdec sets its pictures up from: a
  * device that refuses it while it has buffers gets it with the session set up again after */
 int request_set_compound(struct request_ctx *rq, uint32_t id, const void *value, uint32_t size);

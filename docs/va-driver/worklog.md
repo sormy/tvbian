@@ -927,3 +927,30 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
   Wi-Fi losses: each cost Moonlight 1–2 frames before the IDR it asked for.
 - `encode.<codec>.idr-headers` in the suite: an IDR forced every 10 frames, each checked for its
   parameter sets. On the M2 Plus: `pass: 3 IDRs of 3 forced, 0 without headers`.
+
+## 2026-12-08 — H.264 MBAFF through `rkvdec`: row caches sized for progressive
+
+- The VA suite's `h264-mbaff` on the M2 Plus, next2 7.3.8: 30 pictures through `tvb-va-driver`, none
+  bit-exact with software, luma PSNR 6 to 10 dB; the first macroblock-pair row whole, the rest
+  striped. FFmpeg's `v4l2request` on the same kernel: 30 of 30 exact. On the RK3518 the same clip
+  stops at its second picture with `EIO` (reported by the kernel session).
+- Not the size: FFmpeg creates context and surfaces at 640x384, VA's height 24 macroblocks.
+- Every `VIDIOC_S_EXT_CTRLS` and queued OUTPUT buffer logged through an `LD_PRELOAD` shim, both
+  paths, three pictures: SPS, PPS, scaling matrix and decode parameters equal but `level_idc` (VA
+  carries none; 51 against the stream's 30); the slice bytes equal to the NAL's end.
+- The VA path set two SPS more than pictures: `announce_format`'s, `FRAME_MBS_ONLY`, before
+  streaming. `rkvdec` allocates its row caches at OUTPUT `STREAMON` from the current SPS
+  (`rkvdec_h264_rcb_bits`: intra row `width * 44` for MBAFF against `width * 11 * planes`, deblock
+  `2 + 12 * depth` against `2 + 6 * depth`), so an MBAFF picture overran them.
+- The session now announces the stream's interlacing and starts again when a picture's SPS differs
+  from it. `h264-mbaff` on the M2 Plus: 30 of 30 exact.
+- The RK3518 (`h96max-3518`), 7.3.8 next2 by kexec, a debug build with `fail_next_job` at 0: with
+  the driver before the change one picture, then `internal decoding error`; with it, 30 of 30 exact,
+  the kernel quiet.
+
+## 2026-12-08 — MBAFF under the kernel's row-cache refusal
+
+- The M2 Plus, a release next2 7.3.8 with `media-rkvdec-vdpu381-rcb-sram-priority.patch`, which
+  refuses a mid-stream SPS needing larger row caches with -EBUSY. The installed driver: `h264-mbaff`
+  30 of 30 and `h264-switch` 90 of 90 identical, through FFmpeg and GStreamer, no rkvdec error in
+  `dmesg`. The restart on an interlaced SPS sets it before buffers, so the refusal never reaches it.

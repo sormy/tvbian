@@ -529,11 +529,20 @@ static int h264_prepare(struct request_ctx *rq, const struct picture *pic)
     struct v4l2_ctrl_h264_sps sps;
     if (!pp)
         return -EINVAL;
+    int ret;
+    /* rkvdec sizes its row caches from the SPS it starts with, twice as large for MBAFF */
+    bool interlaced = !pp->seq_fields.bits.frame_mbs_only_flag;
+    if (interlaced != rq->interlaced) {
+        rq->interlaced = interlaced;
+        if ((ret = request_restart(rq)) < 0)
+            return ret;
+        st->current_sps = (struct v4l2_ctrl_h264_sps){ 0 };
+    }
     fill_sps(&sps, pp, rq->profile);
     if (!memcmp(&sps, &st->current_sps, sizeof(sps)))
         return 0;
     st->current_sps = sps;
-    int ret = request_set_compound(rq, V4L2_CID_STATELESS_H264_SPS, &sps, sizeof(sps));
+    ret = request_set_compound(rq, V4L2_CID_STATELESS_H264_SPS, &sps, sizeof(sps));
     /* an engine with no such current value takes the request's alone */
     return ret == -EINVAL ? 0 : ret;
 }

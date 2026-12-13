@@ -546,6 +546,15 @@ static int set_compound(const struct request_ctx *rq, uint32_t id, const void *v
     return ioctl(rq->video_fd, VIDIOC_S_EXT_CTRLS, &controls) < 0 ? -errno : 0;
 }
 
+int request_restart(struct request_ctx *rq)
+{
+    if (rq->dump)
+        return 0;
+    release_buffers(rq);
+    return configure_session(rq, codec_for(rq->ctx->config->codec->kind), rq->ctx, rq->width,
+                             rq->height);
+}
+
 int request_set_compound(struct request_ctx *rq, uint32_t id, const void *value, uint32_t size)
 {
     if (rq->dump)
@@ -721,6 +730,8 @@ static int announce_format(struct request_ctx *rq, enum codec_kind kind, unsigne
                            unsigned height, bool ten_bit)
 {
     unsigned depth_minus8 = ten_bit ? TEN_BIT_DEPTH_MINUS8 : 0;
+    /* an interlaced SPS counts its height in field pairs */
+    unsigned map_unit_rows = rq->interlaced ? 2 * MB_SIZE : MB_SIZE;
     struct v4l2_ctrl_hevc_sps hevc = {
         .pic_width_in_luma_samples = width,
         .pic_height_in_luma_samples = height,
@@ -730,11 +741,12 @@ static int announce_format(struct request_ctx *rq, enum codec_kind kind, unsigne
     };
     struct v4l2_ctrl_h264_sps h264 = {
         .pic_width_in_mbs_minus1 = (width + MB_SIZE - 1) / MB_SIZE - 1,
-        .pic_height_in_map_units_minus1 = (height + MB_SIZE - 1) / MB_SIZE - 1,
+        .pic_height_in_map_units_minus1 = (height + map_unit_rows - 1) / map_unit_rows - 1,
         .bit_depth_luma_minus8 = depth_minus8,
         .bit_depth_chroma_minus8 = depth_minus8,
         .chroma_format_idc = CHROMA_420,
-        .flags = V4L2_H264_SPS_FLAG_FRAME_MBS_ONLY,
+        .flags = rq->interlaced ? V4L2_H264_SPS_FLAG_MB_ADAPTIVE_FRAME_FIELD
+                                : V4L2_H264_SPS_FLAG_FRAME_MBS_ONLY,
     };
     struct v4l2_ctrl_vp9_frame vp9 = {
         .frame_width_minus_1 = width - 1,
