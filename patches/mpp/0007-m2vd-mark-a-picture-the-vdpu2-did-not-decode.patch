@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sat, 12 Dec 2026 00:00:00 +0000
+Subject: [PATCH] m2vd: mark a picture the vdpu2 did not decode
+
+hal_m2vd_vdpu2_wait() reports only the engine's error and buffer
+interrupts, so a job the kernel refused gives its picture out unmarked,
+as if decoded. On the RK3528 an MPEG-2 stream past the engine's size,
+refused by the kernel, comes out at 5 dB with errinfo 0.
+
+Set the output picture's errinfo when the poll fails or the job did not
+finish with its ready interrupt.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/mpp/hal/vpu/m2vd/hal_m2vd_vdpu2.c b/mpp/hal/vpu/m2vd/hal_m2vd_vdpu2.c
+index c2a61a1..eb678a0 100644
+--- a/mpp/hal/vpu/m2vd/hal_m2vd_vdpu2.c
++++ b/mpp/hal/vpu/m2vd/hal_m2vd_vdpu2.c
+@@ -379,7 +379,14 @@ static MPP_RET hal_m2vd_vdpu2_wait(void *hal, HalTaskInfo *task)
+     if (M2VH_DBG_IRQ & hal_m2vd_debug)
+         mpp_log("mpp_device_wait_reg return interrupt:%08x", reg_out->sw55);
+ 
+-    (void)task;
++    /* a job refused or not finished ready: the picture is not the stream's */
++    if (ret || !reg_out->sw55.dec_rdy_int) {
++        MppFrame frame = NULL;
++
++        mpp_buf_slot_get_prop(ctx->cfg->frame_slots, task->dec.output, SLOT_FRAME_PTR, &frame);
++        if (frame)
++            mpp_frame_set_errinfo(frame, 1);
++    }
+     m2vh_dbg_func("leave\n");
+     return ret;
+ }

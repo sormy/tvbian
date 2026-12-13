@@ -249,3 +249,13 @@ The vendor kernel, 6.1: its patches and fixes.
   past it every picture refused (`past the engine's 120x127, 8160 in all`), no reset. MPEG-2 still
   hands out a garbage picture after a refused job, as MPP does for any failed one.
 - The experiment patches removed, MPP and FFmpeg rebuilt without them.
+
+## 2026-12-12 — a refused MPEG-2 job's picture marked: MPP `0007`
+
+- The M2 Plus, 6.1.172 with the VDPU2 size refusal, by `kexec_once.py --kernel=`. MPP's and FFmpeg's
+  1080p checks lifted in a throwaway build, `mpeg2_rkmpp` read back, 10 pictures a clip.
+- Without `0007`: 1936x1088, 1920x1104, 1024x2048 and 1360x1552 each 10 pictures refused by the
+  kernel and 10 handed out, `errinfo` 0; 1936x1088 at 5.1 dB against software.
+- With `0007`, the same clips: none handed out, each picture marked and dropped by FFmpeg ("Received
+  a errinfo frame"), no engine reset. 1920x1088, at the limit: 10 of 10 at 74.7 dB, as before.
+- The experiment patches removed.

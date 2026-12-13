@@ -20,8 +20,10 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **Each engine refuses a picture past its size, in the kernel.** VDPU2's MPEG-1 and H.263 past
       1080p are refused only by MPP, before the kernel, and their engine limits are unmeasured; its
       VP8, MPEG-2 and MPEG-4 are refused past 120 by 127 macroblocks, 8160 in all.
-- [ ] **A check reaches VDPU2's size refusal through the kernel**: our FFmpeg and MPP refuse those
-      pictures first, so no `tools/validate` check reaches it.
+- [ ] **MPP and FFmpeg leave VDPU2's size to the kernel**: MPP's MPEG-2 and MPEG-4 parsers and
+      FFmpeg's `0031` refuse past 1920x1088, though the engine decodes 1360x1536 and 1024x2032 and
+      the kernel refuses past its size. First MPEG-1 and H.263 are measured and refused in the
+      kernel; then `video.py`'s decode suite reaches the kernel's refusal.
 - [ ] **VDPU2 and rkvdec in their power domains**, `PD_VPU` and `PD_RKVDEC`, as the encoder is:
       their CRU reset is unfenced too, though no soft reset has failed on them yet.
 - [ ] **The encoder recovers from a job it cannot finish, without a reboot.** With its bus interface

@@ -15,6 +15,7 @@ unchanged. `packages/media/rkmpp` applies the patches to MPP 1.1.0, which `ffmpe
 | `0004` | a VP8 picture the VDPU2 did not decode given unmarked | not sent |
 | `0005` | the RK3528's scaled picture over a 4:2:2 or 4:0:0 one | not sent |
 | `0006` | HEVC encodes 6144 to 7936 wide garbled on the RK3528  | not sent |
+| `0007` | an MPEG-2 picture the VDPU2 did not decode unmarked   | not sent |
 
 `0002`: IEP2 deinterlace gives two pictures for each interlaced one, but stock MPP lost the first
 field, the last picture's two, and the last picture before a format change. The patch deinterlaces
@@ -38,3 +39,7 @@ decodes full size, its thumbnail flag cleared.
 `0006`: past 3072 wide the RK3528's HEVC encoder keeps lines in an extra buffer, which MPP sized a
 little short: 6144 wide needs 208 to 224 bytes more, 7168 and 7936 1 to 2% more. Short of it, most
 encodes came out at 5 to 16 dB. The need varies unevenly with width, so the buffer is doubled.
+
+`0007`: `0004` for the VDPU2's MPEG-2 layer, whose wait never looked at the job's outcome: a job the
+kernel refused gave its picture out unmarked, at 5 dB against software. The picture is now marked
+when the poll fails or the job ends without its ready interrupt.
