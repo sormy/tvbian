@@ -320,6 +320,8 @@ static int lavc_encoder_open(struct driver *drv, struct context *ctx, const stru
         av_dict_set(&options, "tune", "zerolatency", 0);
         av_dict_set(&options, "preset", "ultrafast", 0);
         av_dict_set(&options, "forced-idr", "1", 0);
+        /* x265 makes a forced IDR a CRA inside an open GOP */
+        av_dict_set(&options, "x265-params", "open-gop=0", 0);
         if (p->rate_control & VA_RC_CQP)
             av_dict_set_int(&options, "qp", p->qp, 0);
         else

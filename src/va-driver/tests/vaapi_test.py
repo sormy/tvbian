@@ -29,7 +29,7 @@ from common import DRIVER_SUFFIX, ENCODES, Line, Setup, verdict
 from clips import CLIPS, RECOVERY_CLIPS, SPEED_CLIPS, VPX9_TOOLS, make_clips
 from vainfo import node_case, offered, package_case, vainfo
 from decode import damage_case, decode_case, recovery_case, vpp_case
-from encode import encode_case
+from encode import NAL_RULES, encode_case, idr_headers_case
 from clients import (
     gst_plugin_case,
     gstreamer_decode_case,
@@ -81,6 +81,8 @@ def suite(setup: Setup) -> Iterator[Line]:
     for name in ENCODES:
         yield from encode_case(setup, name, offers, [])
     yield from encode_case(setup, "h264", offers, ["-b:v", "2M"])
+    for name in NAL_RULES:
+        yield from idr_headers_case(setup, name, offers)
     if "mpv" not in missing:
         yield from mpv_case(setup, offers)
     if "gst-launch-1.0" not in missing:

@@ -914,3 +914,16 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
   bytes, 3840x2160 by 28,672 and 640x360 by 2,048; 1920x1080 and 2256x1504 whole. The chroma rows
   now sized to whole tiles: every size passes, the probe's other checks too, and an H.264 720p
   encode decodes through VA and in software.
+
+## 2026-12-08 — an IDR a client forced came without its headers
+
+- Moonlight over Sunshine on the M2 Plus froze after a Wi-Fi loss and gave up: it asked for an IDR,
+  Sunshine had one encoded, and Moonlight logged `Waiting for IDR frame` for 5–11 s, then
+  `Reached consecutive drop limit`. Moonlight takes a frame as an IDR only from the SPS opening it.
+- The stream from `h264_vaapi` on the V4L2 encoder (rkvenc, next2): `7 8 5 1×59 5 1×59 5 1×59`, the
+  first IDR alone with SPS and PPS, for a GOP's IDRs and forced ones alike. rkvenc lists
+  `prepend_sps_and_pps_to_idr`, default 0; `backend_v4l2m2m` never set it.
+- Set at open: `7 8 5 1×59 7 8 5 1×59 7 8 5 1×59`. The same stream, 90 s with a clip playing, four
+  Wi-Fi losses: each cost Moonlight 1–2 frames before the IDR it asked for.
+- `encode.<codec>.idr-headers` in the suite: an IDR forced every 10 frames, each checked for its
+  parameter sets. On the M2 Plus: `pass: 3 IDRs of 3 forced, 0 without headers`.

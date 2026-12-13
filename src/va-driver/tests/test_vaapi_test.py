@@ -10,6 +10,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import clients  # noqa: E402
 import decode  # noqa: E402
+import encode  # noqa: E402
 import vaapi_test  # noqa: E402
 from common import Setup  # noqa: E402
 
@@ -39,10 +40,6 @@ class ProbeTest(unittest.TestCase):
         run.assert_not_called()
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class DamageTest(unittest.TestCase):
     LIMIT_S = 4.0
     CLEAN = (0, 1.0, "", 30, 30)
@@ -68,3 +65,23 @@ class DamageTest(unittest.TestCase):
         for case, (decodes, name, problems) in cases.items():
             with self.subTest(case):
                 self.assertEqual(decode.decode_problems(decodes, name, self.LIMIT_S), problems)
+
+
+class IdrHeadersTest(unittest.TestCase):
+    def test_counts(self) -> None:
+        h264, hevc = encode.NAL_RULES["h264"], encode.NAL_RULES["hevc"]
+        for name, types, rule, found in [
+            ("headers then IDR", [7, 8, 5, 1, 1], h264, (1, 0)),
+            ("an SEI between", [7, 8, 6, 5, 1, 7, 8, 5], h264, (2, 0)),
+            ("an IDR alone", [7, 8, 5, 1, 5], h264, (2, 1)),
+            ("one IDR in two slices", [7, 8, 5, 5, 1], h264, (1, 0)),
+            ("headers before the picture before", [7, 8, 1, 5], h264, (1, 1)),
+            ("HEVC with its SEI", [32, 33, 34, 39, 20, 1, 32, 33, 34, 39, 20], hevc, (2, 0)),
+            ("HEVC's CRA is no IDR", [32, 33, 34, 20, 1, 32, 33, 34, 21], hevc, (1, 0)),
+        ]:
+            with self.subTest(name):
+                self.assertEqual(encode.idrs_and_bare(types, rule), found)
+
+
+if __name__ == "__main__":
+    unittest.main()

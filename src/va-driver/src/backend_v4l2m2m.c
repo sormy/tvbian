@@ -755,6 +755,8 @@ static int m2m_encoder_open(struct driver *drv, struct context *ctx, const struc
     } else {
         bool cqp = p->rate_control & VA_RC_CQP;
         client_gop(m->fd);
+        /* a client recovering from a loss decodes from the IDR it asked for, headers included */
+        set_control(m->fd, V4L2_CID_MPEG_VIDEO_PREPEND_SPSPPS_TO_IDR, 1);
         h264_profile(m->fd, p->profile);
         set_control(m->fd, V4L2_CID_MPEG_VIDEO_FRAME_RC_ENABLE, !cqp);
         set_control(m->fd, V4L2_CID_MPEG_VIDEO_BITRATE_MODE,

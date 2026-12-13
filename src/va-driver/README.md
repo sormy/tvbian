@@ -217,6 +217,8 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   - The stream's size and depth are the device's H.264 or HEVC SPS before its buffers, from the
     context: `rkvdec` refuses a new SPS while it has buffers, and setting it later would free those
     a client was lent.
+  - Every IDR opens with its parameter sets, a client that lost the stream recovering from it; on
+    V4L2 through `V4L2_CID_MPEG_VIDEO_PREPEND_SPSPPS_TO_IDR`, on MPP its header mode.
   - A request carries one slice where the queue advertises
     `V4L2_BUF_CAP_SUPPORTS_M2M_HOLD_CAPTURE_BUF` (Cedrus, Hantro); elsewhere MPEG-4 and H.263 go a
     VOP a request, from the 64-bit word holding the first macroblock. The VOP carries the VOL's

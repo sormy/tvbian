@@ -3,12 +3,35 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
 
 from common import CLIP_RATE, ENCODES, ENCODE_FLOOR_DB, Line, SIZE, Setup, last_line, run
 
 # encode
+
+START_CODE = re.compile(rb"\x00\x00\x01")
+KEY_INTERVAL = 10
+
+
+@dataclass(frozen=True)
+class NalRule:
+    """A codec's NAL units: the type from the byte after a start code, which carry a picture, which
+    are an IDR's, and the parameter sets an IDR needs ahead of it."""
+
+    type_of: Callable[[int], int]
+    picture_types: range
+    idr_types: frozenset[int]
+    headers: frozenset[int]
+
+
+NAL_RULES = {
+    "h264": NalRule(lambda byte: byte & 0x1F, range(1, 6), frozenset({5}), frozenset({7, 8})),
+    "hevc": NalRule(
+        lambda byte: byte >> 1 & 0x3F, range(0, 32), frozenset({19, 20}), frozenset({32, 33, 34})
+    ),
+}
 
 
 def encode_case(setup: Setup, name: str, offers: set[str], rate: list[str]) -> Iterator[Line]:
@@ -74,3 +97,52 @@ def compare_with_source(encoded: Path, source: str, frames: int, work: Path) -> 
         if found and found.group(1) == "inf"
         else float(found.group(1)) if found else 0.0
     )
+
+
+def nal_types(stream: bytes, type_of: Callable[[int], int]) -> list[int]:
+    return [type_of(stream[m.end()]) for m in START_CODE.finditer(stream) if m.end() < len(stream)]
+
+
+def idrs_and_bare(types: list[int], rule: NalRule) -> tuple[int, int]:
+    """The IDRs, a picture's slices counted once, and those without the parameter sets among the
+    units since the picture before: an SEI may come between."""
+    idrs = bare = 0
+    since_picture: set[int] = set()
+    previous = None
+    for t in types:
+        if t in rule.idr_types and previous not in rule.idr_types:
+            idrs += 1
+            bare += not rule.headers <= since_picture
+        if t in rule.picture_types:
+            since_picture = set()
+        else:
+            since_picture.add(t)
+        previous = t
+    return idrs, bare
+
+
+def idr_headers_case(setup: Setup, name: str, offers: set[str]) -> Iterator[Line]:
+    """Every IDR a client forces opens with its parameter sets: a client recovers from one."""
+    wanted, encoder, extension, frames = ENCODES[name]
+    key = f"encode.{name}.idr-headers"
+    if not wanted & offers:
+        yield key, "unoffered"
+        return
+    out = setup.work / f"{name}-idr.{extension}"
+    rc, log = run(
+        ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error", "-y"]
+        + ["-init_hw_device", f"vaapi=va:{setup.device}", "-filter_hw_device", "va"]
+        + ["-f", "lavfi", "-i", f"testsrc2=size={SIZE}:rate={CLIP_RATE}", "-frames:v", str(frames)]
+        + ["-vf", "format=nv12,hwupload", "-c:v", encoder, "-bf", "0"]
+        + ["-force_key_frames", f"expr:not(mod(n,{KEY_INTERVAL}))"]
+        + [str(out)],
+        env=setup.env(),
+    )
+    if rc != 0 or not out.exists():
+        yield key, f"failed: {last_line(log)}"
+        return
+    rule = NAL_RULES[name]
+    idrs, bare = idrs_and_bare(nal_types(out.read_bytes(), rule.type_of), rule)
+    wanted_idrs = -(-frames // KEY_INTERVAL)
+    verdict = "pass" if idrs == wanted_idrs and not bare else "failed"
+    yield key, f"{verdict}: {idrs} IDRs of {wanted_idrs} forced, {bare} without headers"
