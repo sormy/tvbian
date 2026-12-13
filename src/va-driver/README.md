@@ -221,8 +221,6 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
     a client was lent. An H.264 SPS interlaced otherwise than the session starts it again, announced
     so: `rkvdec` sizes its row caches as it starts, twice as large for MBAFF, and overruns them on
     an MBAFF picture otherwise.
-  - Every IDR opens with its parameter sets, a client that lost the stream recovering from it; on
-    V4L2 through `V4L2_CID_MPEG_VIDEO_PREPEND_SPSPPS_TO_IDR`, on MPP its header mode.
   - A request carries one slice where the queue advertises
     `V4L2_BUF_CAP_SUPPORTS_M2M_HOLD_CAPTURE_BUF` (Cedrus, Hantro); elsewhere MPEG-4 and H.263 go a
     VOP a request, from the 64-bit word holding the first macroblock. The VOP carries the VOL's
@@ -389,6 +387,8 @@ VA carries none of these whole.
 - **Encode:**
   - One L0 reference, no B-frames, no packed headers; the rate controls the engine lists.
   - A client's IDR request becomes the engine's forced key frame; the GOP is the client's alone.
+  - Every IDR opens with its parameter sets, a client that lost the stream recovering from it; on
+    V4L2 through `V4L2_CID_MPEG_VIDEO_PREPEND_SPSPPS_TO_IDR`, on MPP its header mode.
   - The client's H.264 profile is the stream's.
   - The picture size is the input surface's.
   - A V4L2 encoder taking dma-bufs reads a surface laid out as it reads in place; others get a copy.
