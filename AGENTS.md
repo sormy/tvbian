@@ -320,6 +320,10 @@ name, path or claim it touches is left stale elsewhere in the repo.
 
 ## Code
 
+**A program that starts slowly asks whether its dependencies need a cut.** A second to start, as
+Debian's FFmpeg took on an A53, is a finding: count what it loads (`ldd`, `LD_DEBUG=statistics`),
+and leave out what no box uses.
+
 **Follow a trusted upstream's releases; pin only what is unmaintained or risky.** Mainline Linux on
 kernel.org and a vendor's kernel on the vendor's own GitHub account are trusted and float; work from
 any other tree is a carried patch. `docs/sources.md` lists each source and why.
