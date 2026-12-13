@@ -10,11 +10,8 @@ Highest first: a tier, then its items in order of reach.
 
 ### 1. A picture wrong, lost or frozen in a Debian program
 
-- [ ] **`meson-gxl` H.264 1080p60 in Chromium at 60 a second**: on the M20 Chromium decodes 34 to 38
-      a second, where FFmpeg into surfaces does 64.
-- [ ] **`meson-gxl` decode read back by the CPU runs to the end**: on the M20 (7.3.7) FFmpeg's
-      `-hwaccel vaapi` without `-hwaccel_output_format vaapi` stops after 8.5 s of an H.264 1080p60
-      clip with `Input/output error`.
+- [ ] **`meson-gxl` H.264 1080p60 in Chromium at 60 a second**: on the M20, 7.3.8, Chromium decodes
+      51 to 61 a second, from a file 51 to 59, where FFmpeg into surfaces does 64.
 - [ ] **A Moonlight stream recovers from a loss on MPP, on 6.1 and 6.12**: the IDR it asks for comes
       with its parameter sets, and the picture is back within a second or two.
 - [ ] **HEVC 1080p60 in WebKit on `rk35xx-next2` now and then decodes nothing**: one Falkon file run
@@ -26,6 +23,8 @@ Highest first: a tier, then its items in order of reach.
 - [ ] **Smooth from the first picture**: decoders stutter for the first seconds of a play, seen by
       eye, not measured; a warm-up before the first picture shows, a short delay in place of drops.
       On `rk35xx` the decoder keeps pace from its first picture, both kernels: the appendix.
+- [ ] **`meson-gxl` VP9 read back exact on 6.18**: on the M20 on 6.18.67 inexact in 1 or 2 runs of
+      10, with or without `meson-codecs/0059`; 7.3.8 0 of 10.
 - [ ] **`meson-gxl` MPEG-4 Simple now and then wrong**: `mpeg4-sp` gives one picture at 22.8 dB in
       about one run in three, on either driver build.
 - [ ] **`meson-gxl` VC-1 with slices refuses every wrong picture after a drain**: `vc1-ap-slices`
@@ -182,3 +181,11 @@ Highest first: a tier, then its items in order of reach.
   marker after each packet does not release it. The driver's drain on a quiet sync is the workaround
   in place: a client syncing every picture drains and reopens the session per picture, and its
   references are lost. The fix is the multi-instance microcode.
+- 2026-12-10, the M20 on 7.3.8 with the multi-instance H.264 microcode, the same clip: into surfaces
+  1200 pictures in 6.2 s, about 195 a second. With CPU readback the first picture fails, "internal
+  decoding error": the firmware makes no progress for 2 s with one packet queued (142 bytes), and
+  the session is aborted.
+- 2026-12-10, the M20 on 7.3.8 with the final multi-instance patch: Chromium decodes the clip at
+  59.5 to 60.2 a second, file and MSE alike, no screen to show it. CPU readback still fails at the
+  first picture (142 bytes queued, the session aborted after 10 s); into surfaces 20 s of it took
+  33.4 s, where the first version of the patch took 6.2 s.

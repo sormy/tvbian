@@ -836,6 +836,18 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
   75.8), 18.3 read by the CPU against 18.2, the MD5 software's; `dcache_inval_poc` gone from the
   profile. The suite 111 pass, none failing.
 
+## 2026-12-08 — a GPU's render into an exported surface ran past it
+
+- Sunshine streaming 4K from the M2 Plus: lima's MMU faulted reading `0x80808080` and both fragment
+  processors timed out, the screen black until the GPU recovered. Sunshine clears the chroma plane
+  to 0.5, 0x80, and the Mali-450 writes whole 16-row tiles: an NV12 surface's chroma, half its
+  luma's 16-aligned rows, is a whole tile only when the height is a multiple of 32.
+- `va_probe`'s `export-render-<W>x<H>`, a surface exported write-only with separate layers as
+  Sunshine does, each plane's last tile row against its buffer: before, 1280x720 short by 8,192
+  bytes, 3840x2160 by 28,672 and 640x360 by 2,048; 1920x1080 and 2256x1504 whole. The chroma rows
+  now sized to whole tiles: every size passes, the probe's other checks too, and an H.264 720p
+  encode decodes through VA and in software.
+
 ## 2026-12-08 — AFBC off while the screen is captured
 
 - A stream showed Chromium's AFBC video as noise: the GPU composites a capture and cannot read AFBC.
@@ -844,6 +856,59 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
   the system's mount namespace, so it sees the file. Unit tests pass, the flag's two cases included.
 - On the M2 Plus, Sunshine's Desktop app creates the flag as a stream starts: present during one. A
   decoder chooses its layout as it starts, so a playing video changes at its next decoder.
+
+## 2026-12-08 — an IDR a client forced came without its headers
+
+- Moonlight over Sunshine on the M2 Plus froze after a Wi-Fi loss and gave up: it asked for an IDR,
+  Sunshine had one encoded, and Moonlight logged `Waiting for IDR frame` for 5–11 s, then
+  `Reached consecutive drop limit`. Moonlight takes a frame as an IDR only from the SPS opening it.
+- The stream from `h264_vaapi` on the V4L2 encoder (rkvenc, next2): `7 8 5 1×59 5 1×59 5 1×59`, the
+  first IDR alone with SPS and PPS, for a GOP's IDRs and forced ones alike. rkvenc lists
+  `prepend_sps_and_pps_to_idr`, default 0; `backend_v4l2m2m` never set it.
+- Set at open: `7 8 5 1×59 7 8 5 1×59 7 8 5 1×59`. The same stream, 90 s with a clip playing, four
+  Wi-Fi losses: each cost Moonlight 1–2 frames before the IDR it asked for.
+- `encode.<codec>.idr-headers` in the suite: an IDR forced every 10 frames, each checked for its
+  parameter sets. On the M2 Plus: `pass: 3 IDRs of 3 forced, 0 without headers`.
+
+## 2026-12-08 — H.264 MBAFF through `rkvdec`: row caches sized for progressive
+
+- The VA suite's `h264-mbaff` on the M2 Plus, next2 7.3.8: 30 pictures through `tvb-va-driver`, none
+  bit-exact with software, luma PSNR 6 to 10 dB; the first macroblock-pair row whole, the rest
+  striped. FFmpeg's `v4l2request` on the same kernel: 30 of 30 exact. On the RK3518 the same clip
+  stops at its second picture with `EIO` (reported by the kernel session).
+- Not the size: FFmpeg creates context and surfaces at 640x384, VA's height 24 macroblocks.
+- Every `VIDIOC_S_EXT_CTRLS` and queued OUTPUT buffer logged through an `LD_PRELOAD` shim, both
+  paths, three pictures: SPS, PPS, scaling matrix and decode parameters equal but `level_idc` (VA
+  carries none; 51 against the stream's 30); the slice bytes equal to the NAL's end.
+- The VA path set two SPS more than pictures: `announce_format`'s, `FRAME_MBS_ONLY`, before
+  streaming. `rkvdec` allocates its row caches at OUTPUT `STREAMON` from the current SPS
+  (`rkvdec_h264_rcb_bits`: intra row `width * 44` for MBAFF against `width * 11 * planes`, deblock
+  `2 + 12 * depth` against `2 + 6 * depth`), so an MBAFF picture overran them.
+- The session now announces the stream's interlacing and starts again when a picture's SPS differs
+  from it. `h264-mbaff` on the M2 Plus: 30 of 30 exact.
+- The RK3518 (`h96max-3518`), 7.3.8 next2 by kexec, a debug build with `fail_next_job` at 0: with
+  the driver before the change one picture, then `internal decoding error`; with it, 30 of 30 exact,
+  the kernel quiet.
+
+## 2026-12-08 — a refused stream's surfaces: black, and the suite's refusal check made real
+
+- The suite on `rk35xx-next2` (M2 Plus): `mpeg4-interlaced` 1 of 30 pictures. All 30 `vaEndPicture`
+  return `VA_STATUS_ERROR_UNIMPLEMENTED`; FFmpeg's flush still hands out one surface it began, at
+  the last timestamp. The H313 does the same; there the surface held a capture buffer lent before
+  MPEG-4's refusal, mostly zeros, where the M2 Plus's read black.
+- The refusal of an interlaced VOL moves into MPEG-4's `prepare`, before a buffer is lent; `prepare`
+  runs in dump mode too, where H.264's touches no device. The flushed surface then reads black on
+  both: H313 16/128 through the new driver from `/var/tmp`, the installed one mostly 0.
+- The suite's refusal check counted pictures without downloading them, so none ever came out of it:
+  it now downloads them, and passes a refusal whose pictures are all black. `rk35xx-next2` joins
+  `REFUSED` for `mpeg4-interlaced`.
+
+## 2026-12-08 — MBAFF under the kernel's row-cache refusal
+
+- The M2 Plus, a release next2 7.3.8 with `media-rkvdec-vdpu381-rcb-sram-priority.patch`, which
+  refuses a mid-stream SPS needing larger row caches with -EBUSY. The installed driver: `h264-mbaff`
+  30 of 30 and `h264-switch` 90 of 90 identical, through FFmpeg and GStreamer, no rkvdec error in
+  `dmesg`. The restart on an interlaced SPS sets it before buffers, so the refusal never reaches it.
 
 ## 2026-12-09: AFBC listed for a codec Cedrus does not compress
 
@@ -895,78 +960,6 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
   (`Invalid argument`); with it, linear, md5 `7753dfcc`, the same as with `TVB_VA_AFBC=0`.
 - `session.headless.capture-flag` on the box: the flag raised by a `grim` capture, cleared 3.0 s
   after.
-
-## 2026-12-12 — No VC-1 through MPP, so no VC-1 wait
-
-- The todo's "a VC-1 stream MPP cannot parse waits 200 ms a packet" cannot happen: MPP 1.1.0 has no
-  VC-1 decoder, `backend_mpp.c` offers no VC-1 profile, and `vainfo` on the M2 Plus and the 3518D
-  (6.1.172) lists none. Every codec MPP is offered marks a packet without a sequence header
-  `headerless`, and waits for a layout only at one that has it. Item removed.
-
-## 2026-12-08 — a GPU's render into an exported surface ran past it
-
-- Sunshine streaming 4K from the M2 Plus: lima's MMU faulted reading `0x80808080` and both fragment
-  processors timed out, the screen black until the GPU recovered. Sunshine clears the chroma plane
-  to 0.5, 0x80, and the Mali-450 writes whole 16-row tiles: an NV12 surface's chroma, half its
-  luma's 16-aligned rows, is a whole tile only when the height is a multiple of 32.
-- `va_probe`'s `export-render-<W>x<H>`, a surface exported write-only with separate layers as
-  Sunshine does, each plane's last tile row against its buffer: before, 1280x720 short by 8,192
-  bytes, 3840x2160 by 28,672 and 640x360 by 2,048; 1920x1080 and 2256x1504 whole. The chroma rows
-  now sized to whole tiles: every size passes, the probe's other checks too, and an H.264 720p
-  encode decodes through VA and in software.
-
-## 2026-12-08 — an IDR a client forced came without its headers
-
-- Moonlight over Sunshine on the M2 Plus froze after a Wi-Fi loss and gave up: it asked for an IDR,
-  Sunshine had one encoded, and Moonlight logged `Waiting for IDR frame` for 5–11 s, then
-  `Reached consecutive drop limit`. Moonlight takes a frame as an IDR only from the SPS opening it.
-- The stream from `h264_vaapi` on the V4L2 encoder (rkvenc, next2): `7 8 5 1×59 5 1×59 5 1×59`, the
-  first IDR alone with SPS and PPS, for a GOP's IDRs and forced ones alike. rkvenc lists
-  `prepend_sps_and_pps_to_idr`, default 0; `backend_v4l2m2m` never set it.
-- Set at open: `7 8 5 1×59 7 8 5 1×59 7 8 5 1×59`. The same stream, 90 s with a clip playing, four
-  Wi-Fi losses: each cost Moonlight 1–2 frames before the IDR it asked for.
-- `encode.<codec>.idr-headers` in the suite: an IDR forced every 10 frames, each checked for its
-  parameter sets. On the M2 Plus: `pass: 3 IDRs of 3 forced, 0 without headers`.
-
-## 2026-12-08 — H.264 MBAFF through `rkvdec`: row caches sized for progressive
-
-- The VA suite's `h264-mbaff` on the M2 Plus, next2 7.3.8: 30 pictures through `tvb-va-driver`, none
-  bit-exact with software, luma PSNR 6 to 10 dB; the first macroblock-pair row whole, the rest
-  striped. FFmpeg's `v4l2request` on the same kernel: 30 of 30 exact. On the RK3518 the same clip
-  stops at its second picture with `EIO` (reported by the kernel session).
-- Not the size: FFmpeg creates context and surfaces at 640x384, VA's height 24 macroblocks.
-- Every `VIDIOC_S_EXT_CTRLS` and queued OUTPUT buffer logged through an `LD_PRELOAD` shim, both
-  paths, three pictures: SPS, PPS, scaling matrix and decode parameters equal but `level_idc` (VA
-  carries none; 51 against the stream's 30); the slice bytes equal to the NAL's end.
-- The VA path set two SPS more than pictures: `announce_format`'s, `FRAME_MBS_ONLY`, before
-  streaming. `rkvdec` allocates its row caches at OUTPUT `STREAMON` from the current SPS
-  (`rkvdec_h264_rcb_bits`: intra row `width * 44` for MBAFF against `width * 11 * planes`, deblock
-  `2 + 12 * depth` against `2 + 6 * depth`), so an MBAFF picture overran them.
-- The session now announces the stream's interlacing and starts again when a picture's SPS differs
-  from it. `h264-mbaff` on the M2 Plus: 30 of 30 exact.
-- The RK3518 (`h96max-3518`), 7.3.8 next2 by kexec, a debug build with `fail_next_job` at 0: with
-  the driver before the change one picture, then `internal decoding error`; with it, 30 of 30 exact,
-  the kernel quiet.
-
-## 2026-12-08 — MBAFF under the kernel's row-cache refusal
-
-- The M2 Plus, a release next2 7.3.8 with `media-rkvdec-vdpu381-rcb-sram-priority.patch`, which
-  refuses a mid-stream SPS needing larger row caches with -EBUSY. The installed driver: `h264-mbaff`
-  30 of 30 and `h264-switch` 90 of 90 identical, through FFmpeg and GStreamer, no rkvdec error in
-  `dmesg`. The restart on an interlaced SPS sets it before buffers, so the refusal never reaches it.
-
-## 2026-12-08 — a refused stream's surfaces: black, and the suite's refusal check made real
-
-- The suite on `rk35xx-next2` (M2 Plus): `mpeg4-interlaced` 1 of 30 pictures. All 30 `vaEndPicture`
-  return `VA_STATUS_ERROR_UNIMPLEMENTED`; FFmpeg's flush still hands out one surface it began, at
-  the last timestamp. The H313 does the same; there the surface held a capture buffer lent before
-  MPEG-4's refusal, mostly zeros, where the M2 Plus's read black.
-- The refusal of an interlaced VOL moves into MPEG-4's `prepare`, before a buffer is lent; `prepare`
-  runs in dump mode too, where H.264's touches no device. The flushed surface then reads black on
-  both: H313 16/128 through the new driver from `/var/tmp`, the installed one mostly 0.
-- The suite's refusal check counted pictures without downloading them, so none ever came out of it:
-  it now downloads them, and passes a refusal whose pictures are all black. `rk35xx-next2` joins
-  `REFUSED` for `mpeg4-interlaced`.
 
 ## 2026-12-10 — a surface's fences
 
@@ -1042,3 +1035,29 @@ Mbit/s, PSNR against the source:
 The MPP backend now offers a codec wherever a client runs it, with no size of its own: a limit is
 the kernel's to enforce, and a fixed one would hold later chips to these. VDPU2, rated 1080p, is not
 yet tried past it.
+
+## 2026-12-11 — the suite on MPP, 6.1 and 6.12
+
+- M2 Plus, `vaapi_test.py box` with the installed driver and the host's clips. 6.1.172: 118 pass,
+  none failed or untested; `encode.h264` and `encode.hevc.idr-headers` 3 IDRs of 3 with headers,
+  `probe.export-render` at 1280x720 to 3840x2160, every `damage.*-recover` exact.
+- 6.12.69, booted once through U-Boot (by kexec from 6.1, lima fails its probe and there is no
+  render node): the same, but `damage.mpeg2` once over its 4.9 s limit on `dense`, 1 of 120 decodes;
+  the case alone, five runs: all pass, the slowest 3.3 s against 2.0 s clean, as on 6.1.
+- The todo item narrows to Moonlight's recovery from a loss, which the suite does not reach.
+
+## 2026-12-11 — `meson-gxl` read back by the CPU, on the installed kernels
+
+- The M20, `browser.py`'s H.264 1080p60 clip, FFmpeg 7.1 `-hwaccel vaapi` read back by the CPU,
+  `framemd5` in `yuv420p` against software. 7.3.7: 944 of 2137 pictures, then it stops. 7.3.8 by
+  kexec, twice: 2137 of 2137 in 24.1–24.3 s, every picture bit-exact, PSNR infinite. The todo item
+  closes with the multi-instance H.264 patch in 7.3.8; the installed 7.3.7 is the build before.
+- Chromium's rate on 7.3.8 (2026-12-11, `browser.py --only h264-1080p60`): 51.2 to 61.1 decoded a
+  second, where the item said 34 to 38.
+
+## 2026-12-12 — No VC-1 through MPP, so no VC-1 wait
+
+- The todo's "a VC-1 stream MPP cannot parse waits 200 ms a packet" cannot happen: MPP 1.1.0 has no
+  VC-1 decoder, `backend_mpp.c` offers no VC-1 profile, and `vainfo` on the M2 Plus and the 3518D
+  (6.1.172) lists none. Every codec MPP is offered marks a packet without a sequence header
+  `headerless`, and waits for a layout only at one that has it. Item removed.
