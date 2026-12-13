@@ -190,3 +190,15 @@
  			gpios = <&gpio4 RK_PB3 GPIO_ACTIVE_LOW>;
  			linux,default-trigger = "none";
  			default-state = "off";
+@@ -4747,10 +4775,7 @@
+ 		};
+ 	};
+ 
+-	chosen: chosen {
+-		bootargs = "earlycon=uart8250,mmio32,0xff9f0000 console=ttyFIQ0 driver_async_probe=dwmmc_rockchip,rockchip-drm drm_kms_helper.fbdev_emulation=0";
+-		phandle = <0x1d1>;
+-	};
++	/* chosen dropped: U-Boot replaces /chosen/bootargs with extlinux.conf's append */
+ 
+ 	fiq-debugger {
+ 		compatible = "rockchip,fiq-debugger";

@@ -930,3 +930,15 @@ MPP 1.1.0's `osal/mpp_soc.c`, the `rk3528` entry, against `patches/ffmpeg/`; not
 
 - `board.dtb` with the RK3528 base's BIU `fix` lines, by kexec on 6.1.172: the encoder's
   `reset-names` read `video_a video_h video_core niu_a niu_h`; 1080p encodes, no reset.
+
+## 2026-12-12 — The factory `/chosen` dropped from the tree
+
+- The factory `bootargs` never reached the kernel: the live `/chosen/bootargs` is `extlinux.conf`'s
+  append alone. Its `driver_async_probe=dwmmc_rockchip,rockchip-drm`, timed by kexec into 6.1.172,
+  `systemd-analyze` kernel time: with it 4.00, 4.02, 4.08 and once 5.17 s; without 4.02, 4.04, 4.05,
+  4.06 and once 5.29 s. No saving, so it stays out of `BOARD_CMDLINE`, as does
+  `drm_kms_helper.fbdev_emulation=0`, which would blank the HDMI console.
+- `board.patch` drops `chosen`, as the 3518, 3518d, RK3528 and R69's do. By kexec with `--tree=`,
+  then installed and rebooted through U-Boot: `/chosen/bootargs` the extlinux append, `running`,
+  HDMI connected, Wi-Fi up, kernel 3.50 s. The box runs this tree; the one before is
+  `/var/tmp/board-prev.dtb` on it.

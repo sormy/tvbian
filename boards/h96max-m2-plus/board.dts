@@ -4313,9 +4313,7 @@
 		};
 	};
 
-	chosen: chosen {
-		bootargs = "earlycon=uart8250,mmio32,0xff9f0000 console=ttyFIQ0 driver_async_probe=dwmmc_rockchip,rockchip-drm drm_kms_helper.fbdev_emulation=0";
-	};
+	/* chosen dropped: U-Boot replaces /chosen/bootargs with extlinux.conf's append */
 
 	fiq-debugger {
 		compatible = "rockchip,fiq-debugger";
