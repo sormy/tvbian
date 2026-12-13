@@ -2449,6 +2449,35 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - 417 of 710 kernel lines in one such run are `linux-meson/0002`'s `dev_info` at each H.264 source
   resume and hardware start.
 
+## 2026-12-12 — MJPEG 48x48, a hang on 7.3.7 and errors on every run
+
+- `mjpeg-48x48.avi` (3 pictures) through `mjpeg_v4l2m2m`, `framemd5`, each run bounded at 60 s. On
+  7.3.7, 2 h 37 min up and idle since another session's tests: the first run hung 35 min in a futex
+  wait, `timeout`'s `SIGTERM` unanswered, until `SIGKILL`; the kernel logged
+  `esparser_pad_start_code: unable to pad start code`, `esparser: input parsing error` and
+  `Couldn't remove buffer with timestamp 0 from list` from its start.
+- Bounded by `SIGKILL` since: 7.3.7 10 of 10 with all 3 pictures, 30 "unable to pad start code" and
+  18 "input parsing error"; 6.18.67 by kexec 10 of 10, 30 and 16. 6.18's "now and then no picture"
+  did not come; the hang after idle and the errors on every run stay.
+- 7.3.7 by kexec from 6.18.67, idle 20 min: every H.264 and MJPEG decode refused, "Firmware load
+  fail (DMA hang?)", HEVC decoding. The installed 7.3.7's `meson-vdec.ko` is from 11-30, before
+  `meson-codecs/0043` (12-06), which opens VDEC_1's DMC port in `vdec_1_start` and closes it at
+  power-off; 6.18.67's and 7.3.8's modules carry it. From that wedged state, by kexec into 7.3.8:
+  H.264 1080p, MJPEG 48x48 and 1920x1080, HEVC 1080p, all 3 pictures each, no firmware failure. The
+  35 min hang was on the same pre-`0043` module; it is to be retried after idle on 7.3.8.
+- 7.3.8, 26 min up and idle since its kexec: `mjpeg-48x48.avi` 10 of 10 with all 3 pictures, the
+  first after the idle included; 30 "unable to pad start code", 21 "input parsing error", no
+  firmware failure. The hang after idle does not come with `0043`; the parser's errors stay.
+- The errors' cause: FFmpeg sizes an OUTPUT buffer `width * height * 3 / 4 + 128`, 1856 bytes at
+  48x48, and the driver took it unchecked; the parser pads a packet to 4 KiB and then needs 512
+  bytes for its start code, so every packet went in without it. `meson-codecs/0064` raises an OUTPUT
+  format's `sizeimage` to that much. Its module loaded into the running kernel, the same 10 decodes:
+  7.3.8 30 and 21 errors before, 0 and 0 after; 6.18.67 by kexec 30 and 23 before, 0 and 0 after;
+  all 3 pictures every run. With it on 7.3.8: H.264, HEVC and VP9 1080p bit-exact to software, MJPEG
+  and MPEG-2 1080p differing as they do on the module before it. `checkpatch.pl --strict` clean. The
+  M20 left on 7.3.8 by kexec: a kexec from 6.18 into the installed 7.3.7 wedges VDEC_1, its module
+  being older than `0043`.
+
 ## 2026-12-12 — CBR from `meson-venc`'s H.264 (`meson-codecs/0066`)
 
 - `h264_vaapi -rc_mode CBR`: "Driver does not support CBR RC mode (supported modes: CQP, VBR)". VBR,

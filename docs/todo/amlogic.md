@@ -10,8 +10,6 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **H.264 on the multi-instance microcode as fast as the legacy one**: on the M20 (`0057`) 1080p
       decodes at 87 fps against the legacy microcode's 116 to 169, and 4K at 26.7 against 30, so a
       4K30 film drops pictures. See the appendix.
-- [ ] **MJPEG 48x48 decodes every time on 6.18**: now and then no picture comes in 60 s, with or
-      without `0049`; on 7.3.7 it passes, once after 65 s.
 - [ ] **`meson-vdec`'s first HEVC decode after idle at its rate**: twice, 51 ms a picture for the
       first 20 seconds and normal after, not from the page cache; a clock or the firmware's load is
       to look at. On a fresh boot with `0041` (no abort) the first 1080p24 HEVC play still drops 230

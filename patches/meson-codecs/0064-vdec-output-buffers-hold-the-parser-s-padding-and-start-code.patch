@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sat, 12 Dec 2026 04:15:00 -0500
+Subject: [PATCH] media: meson: vdec: OUTPUT buffers hold the parser's padding
+ and start code
+
+The parser pads each packet to ESPARSER_MIN_PACKET_SIZE and ends it with
+a start code in a SEARCH_PATTERN_LEN area; without the start code its
+interrupt never comes. The OUTPUT size came from the client unchecked:
+FFmpeg asks width * height * 3 / 4 + 128 bytes, 1856 at 48x48. Every
+such packet then went in without its start code, logging "unable to pad
+start code" and then "input parsing error".
+
+Raise an OUTPUT format's sizeimage to what a padded packet needs.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/vdec/esparser.c b/vdec/esparser.c
+index d84bf12..f46735a 100644
+--- a/vdec/esparser.c
++++ b/vdec/esparser.c
+@@ -50,7 +50,6 @@
+ #define PARSER_VIDEO_WP		0x88
+ #define PARSER_VIDEO_HOLE	0x90
+ 
+-#define SEARCH_PATTERN_LEN	512
+ #define VP9_HEADER_SIZE		16
+ 
+ static irqreturn_t esparser_isr(int irq, void *dev)
+diff --git a/vdec/esparser.h b/vdec/esparser.h
+index b58fc63..822d19e 100644
+--- a/vdec/esparser.h
++++ b/vdec/esparser.h
+@@ -42,5 +42,6 @@ int esparser_replay_src(struct amvdec_session *sess,
+ void esparser_queue_all_src(struct work_struct *work);
+ 
+ #define ESPARSER_MIN_PACKET_SIZE SZ_4K
++#define SEARCH_PATTERN_LEN	512
+ 
+ #endif
+diff --git a/vdec/vdec.c b/vdec/vdec.c
+index fed3e2d..d10dde1 100644
+--- a/vdec/vdec.c
++++ b/vdec/vdec.c
+@@ -1205,6 +1205,9 @@ vdec_try_fmt_common(struct amvdec_session *sess, u32 size,
+ 	if (f->type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE) {
+ 		if (!pfmt[0].sizeimage)
+ 			pfmt[0].sizeimage = sess->src_buffer_size;
++		/* room to pad a packet and end it with the parser's start code */
++		pfmt[0].sizeimage = max_t(u32, pfmt[0].sizeimage,
++					  ESPARSER_MIN_PACKET_SIZE + SEARCH_PATTERN_LEN);
+ 		pfmt[0].bytesperline = 0;
+ 		pixmp->num_planes = 1;
+ 	} else if (f->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE) {

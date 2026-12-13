@@ -71,6 +71,7 @@ in-tree: `patches/linux-meson/` `0002` puts meson-sm1-codecs's decoder under
 | `0061` | GXLX2 MPEG-1/2 to 4096x2800, MPEG-4 to 21760 macroblocks, measured   |
 | `0062` | H.264 multi-instance: an MBAFF frame's co-located vectors            |
 | `0063` | the parser keeps a job whose codec still has input to decode         |
+| `0064` | OUTPUT buffers hold the parser's padding and start code              |
 | `0066` | H.264 encoder CBR, and a stream's rate paid back towards its bitrate |
 
 | Overlay package     | Module        | Device                |
