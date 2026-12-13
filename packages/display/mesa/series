@@ -3,3 +3,4 @@ mesa/0002-treewide-Make-exported-DRM-FDs-read-write.patch
 mesa/0003-gbm-report-YUV-formats-a-driver-can-import.patch
 mesa/0004-lima-import-AFBC-dma-bufs-for-a-display-plane.patch
 mesa/0005-lima-refuse-a-render-target-whose-tiles-run-past-its-buffer.patch
+mesa/0006-panfrost-import-AFBC-YUV-dma-bufs-for-a-display-plane.patch

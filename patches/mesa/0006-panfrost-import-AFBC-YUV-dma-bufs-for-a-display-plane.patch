@@ -1,0 +1,85 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 10 Dec 2026 00:00:00 +0000
+Subject: [PATCH] panfrost: import AFBC YUV dma-bufs for a display plane
+
+A video decoder's AFBC picture reaches a display plane through clients
+that wrap every dma-buf in a GBM buffer first, as Chromium does on
+Wayland. Panfrost has no AFBC mode for YUV, so it refuses the modifier
+and the import fails, though the GPU need never read the picture.
+
+Accept an Arm AFBC modifier on a YUV format the GPU cannot compress,
+external only, with no layout. Mark the resource compressed: an EGL
+image of it is then refused as a texture, and a compositor that would
+have drawn compressed bytes gets an error instead.
+---
+ src/gallium/drivers/panfrost/pan_resource.c |    9 +++++++--
+ src/gallium/drivers/panfrost/pan_resource.h |   11 +++++++++++
+ src/gallium/drivers/panfrost/pan_screen.c   |    6 ++++++
+ 3 files changed, 24 insertions(+), 2 deletions(-)
+
+--- a/src/gallium/drivers/panfrost/pan_resource.h
++++ b/src/gallium/drivers/panfrost/pan_resource.h
+@@ -26,6 +26,7 @@
+ #define PAN_RESOURCE_H
+ 
+ #include "drm-uapi/drm.h"
++#include "util/format/u_format.h"
+ #include "util/u_range.h"
+ #include "pan_minmax_cache.h"
+ #include "pan_screen.h"
+@@ -204,4 +205,14 @@
+ void panfrost_blit_no_afbc_legalization(struct pipe_context *pipe,
+                                         const struct pipe_blit_info *info);
+ 
++/* A decoder's AFBC picture in a YUV format the GPU has no AFBC mode for: imported
++ * for a display plane to scan out, never sampled. */
++static inline bool
++panfrost_afbc_display_only(const struct panfrost_device *dev, uint64_t modifier,
++                           enum pipe_format format)
++{
++   return drm_is_afbc(modifier) && util_format_is_yuv(format) &&
++          !panfrost_format_supports_afbc(dev->arch, format);
++}
++
+ #endif /* PAN_RESOURCE_H */
+--- a/src/gallium/drivers/panfrost/pan_resource.c
++++ b/src/gallium/drivers/panfrost/pan_resource.c
+@@ -135,8 +135,10 @@
+       .nr_slices = 1,
+    };
+ 
+-   bool valid =
+-      pan_image_layout_init(dev->arch, &rsc->image.layout, &explicit_layout);
++   bool display_only =
++      panfrost_afbc_display_only(dev, mod, templat->format);
++   bool valid = display_only || pan_image_layout_init(
++                                   dev->arch, &rsc->image.layout, &explicit_layout);
+ 
+    if (!valid) {
+       FREE(rsc);
+@@ -154,6 +156,9 @@
+ 
+    rsc->image.data.base = rsc->bo->ptr.gpu;
+    rsc->modifier_constant = true;
++   /* compressed: an EGL image of it is refused as a texture */
++   if (display_only)
++      prsc->compression_rate = PIPE_COMPRESSION_FIXED_RATE_DEFAULT;
+ 
+    BITSET_SET(rsc->valid.data, 0);
+    panfrost_resource_set_damage_region(pscreen, &rsc->base, 0, NULL);
+--- a/src/gallium/drivers/panfrost/pan_screen.c
++++ b/src/gallium/drivers/panfrost/pan_screen.c
+@@ -437,6 +437,12 @@
+    unsigned int uint_extern_only = 0;
+    int count;
+ 
++   if (panfrost_afbc_display_only(pan_device(screen), modifier, format)) {
++      if (external_only)
++         *external_only = true;
++      return true;
++   }
++
+    panfrost_walk_dmabuf_modifiers(screen, format, 1, &unused, &uint_extern_only,
+                                   &count, modifier, true);
+ 

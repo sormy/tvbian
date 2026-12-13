@@ -974,3 +974,38 @@
   `presentedFrames`. Six calls: received 28.2 to 30.1 in five, 24.8 in one; decoded 29.5 to 30.3.
   One of the six started below 360p and stayed on OpenH264 by Chromium's rule ("Fallback to SW due
   to low resolution being less than 360p").
+
+## 2026-12-10 — the H313 at 4K60
+
+- `browser.py --browsers chromium --only 4k60`, H313 on 7.3.8, Debian's Chromium 156 on Panfrost, a
+  2256x1504 screen: all 30 cases fail, every one on `VaapiVideoDecoder`.
+- HEVC and VP9 decode at their rate, 54 to 60 a second with the clock at 0.89x to 1.00x, and show 12
+  to 28 on screen: 35 to 40 dropped a second after the decode.
+- H.264 decodes 25 to 31 a second, the engine's 4K ceiling (31 alone through FFmpeg), the clock at
+  0.32x to 0.61x; 6 to 12.5 on screen.
+
+## 2026-12-10 — the H313's video on a plane
+
+- With display planes on (libliftoff `0014`'s zpos fix, `WLR_DRM_FORCE_LIBLIFTOFF=1` for the
+  session) and Debian's Chromium, `browser.py --only 4k60` as before: no video plane in the DRM
+  state during a play. Debian's Chromium does not delegate a video to the compositor.
+- `chromium-gles2` installed: its patch refused Chromium `.114` (a pattern found 0 times); on `.129`
+  the patched binary is the M2 Plus's, byte for byte. With Mesa `+tvb3`, then our build of
+  `0001`–`0005`, every HEVC and VP9 4K60 case failed: `gbm_bo_import` returned null for the decoded
+  picture (`Cannot create bo with format=(Y_UV, 420, 8unorm, ExtSamplerOn)`), the GPU context lost.
+- AFBC is why: Chromium gets Cedrus's AFBC pictures (`TVB_VA_AFBC=1`). Without it VP9 4K60 decodes
+  32 to 47 a second, Cedrus's linear ceiling, and shows 4 to 14.
+- Two refusals, each reproduced with a small GBM import on the box: Panfrost has no AFBC YUV mode
+  (Mesa `0006` now imports one for a plane alone), and the VA driver exported Cedrus's AFBC with
+  pitch 0, Cedrus's `bytesperline` for a compressed format
+  (`panfrost: rejecting image due to invalid row stride`; any real pitch imports). An `LD_PRELOAD`
+  shim on `gbm_bo_import` showed Chromium's call: NV12, two planes at offset 0, stride 0,
+  `AFBC(16x16 | SPARSE | SPLIT)`.
+- With both, the video is on the DE3's plane 0 as `YU08` with that modifier, under the desktop.
+  `browser.py --only 4k60`: VP9 22 to 46 on screen (15 to 30 composited), HEVC 20 to 41 (12 to 21),
+  each decoding 50 to 60 a second; H.264 unchanged at 6 to 15, its decoder's 4K ceiling.
+- The H313 had an older wlroots build than the M2 Plus's, and a labwc neither box's newest; both
+  updated to the newest builds: VP9 4K60 23 to 48 on screen, decoding 57 to 60; HEVC 4K60 worse and
+  uneven, 28 to 59 decoded, 0 to 36 on screen, two cases showing none. Neither the CPU (12 to 60%
+  idle) nor the GPU (held at its lowest clock, 504 MHz, by `simple_ondemand`) is busy during a play:
+  the frames are lost in presenting them.

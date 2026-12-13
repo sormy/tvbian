@@ -1,9 +1,9 @@
 # mesa — upstream fixes on Mesa 25.0.7
 
-Debian trixie ships `25.0.7-2+deb13u1`. Each patch applies to it with `git am`; each but `0003` to
-`0005` is an upstream commit backported, so the shadow ends when Debian ships the release that
-carries it. `0003` and `0004` are ours: the desktop's video path to a display plane. `0005` is ours
-too.
+Debian trixie ships `25.0.7-2+deb13u1`. Each patch applies to it with `git am`. `0001` and `0002`
+are upstream commits backported, so the shadow ends when Debian ships the release that carries them.
+The rest are ours: `0003`, `0004` and `0006` the desktop's video path to a display plane, `0005` a
+Lima fix.
 
 | Patch  | Fixes                                                 | Upstream                 |
 | ------ | ----------------------------------------------------- | ------------------------ |
@@ -12,6 +12,7 @@ too.
 | `0003` | YUV dma-bufs importable through GBM                   | ours, to propose         |
 | `0004` | AFBC dma-bufs importable on Lima, for a display plane | ours                     |
 | `0005` | no Lima render target overrunning its buffer          | ours, to propose         |
+| `0006` | AFBC YUV dma-bufs importable on Panfrost, for a plane | ours                     |
 
 `0001` is Eric R. Smith's, authorship and message kept, moved to `pan_util.h`, where 25.0 keeps the
 function. With too few levels to cover the framebuffer, 25.0 keeps only the coarsest: on a two-level
@@ -45,3 +46,8 @@ imports one as a render target, checking its size against those rows, and a clea
 buffer wrote its last tile row, 73,728 bytes, into the buffer after it in the GPU's address space,
 with no fault. A render target whose last tile row ends past its buffer is now refused where its
 surface is made; the import stays, as a decoder's picture is only sampled.
+
+`0006` is ours: `0004` for Panfrost. Panfrost on 25.0 has no AFBC mode for a YUV format, so it
+refuses the modifier, and the H616's decoder writes VP9 and HEVC 4K60 in AFBC, its linear output
+short of 60. A YUV dma-buf whose AFBC modifier the GPU cannot compress is now imported external
+only, with no layout, and marked compressed: the display reads it, the GPU never samples it.
