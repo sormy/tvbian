@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Fri, 11 Dec 2026 21:00:00 -0500
+Subject: [PATCH] clk: meson: gxbb: enable both Mali branches while the mux
+ switches
+
+The Mali clock is a glitch-free mux over two branches, mali_0 and
+mali_1, each gated and CLK_SET_RATE_GATE. A rate change retunes the idle
+branch and switches the mux to it. When lima is runtime-suspended both
+branches are gated, the mux cannot complete the switch, and the GPU
+resumes without a clock: the first register write in lima_pmu_resume()
+faults with an asynchronous SError and the kernel panics.
+
+On an S905L3 board: lima suspended, devfreq set to 744 MHz or
+666 MHz, then one GPU job, panics every time.
+
+Set CLK_OPS_PARENT_ENABLE so the core enables both parents around the
+switch.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ drivers/clk/meson/gxbb.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/clk/meson/gxbb.c b/drivers/clk/meson/gxbb.c
+index 7a7b104..0016313 100644
+--- a/drivers/clk/meson/gxbb.c
++++ b/drivers/clk/meson/gxbb.c
+@@ -1238,7 +1238,8 @@ static struct clk_regmap gxbb_mali = {
+ 			&gxbb_mali_1.hw,
+ 		},
+ 		.num_parents = 2,
+-		.flags = CLK_SET_RATE_PARENT,
++		/* the glitch-free mux only switches with both inputs running */
++		.flags = CLK_SET_RATE_PARENT | CLK_OPS_PARENT_ENABLE,
+ 	},
+ };
+ 

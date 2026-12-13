@@ -2432,6 +2432,17 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   seven traces logged; the 19 decode and lockstep verdicts as in today's earlier runs, the corrupt
   verdicts alike on both kernels but `h264i422:dense` on 6.18.67, one of 25 past its 20 s.
 
+## 2026-12-11 — Chromium's H.264 1080p60, and a panic in Lima's resume
+
+- 7.3.7, a test login, `browser.py --only h264-1080p60` with Chromium: 48.7 to 53.5 decoded a
+  second, 29.5 to 38.5 on screen. The same clip through the VA driver by FFmpeg alone: 78 fps.
+- During the plays: the GPU at 125 MHz under `simple_ondemand` with 36 to 50 `gp` interrupts a
+  second, once 744 MHz; the CPU 9 to 43% idle, a third of it in the kernel; Chromium's decode thread
+  at about half a core, at times in `D`.
+- The GPU's governor set to `performance` (744 MHz) for a rerun: the box panicked 6484 s after boot,
+  "Asynchronous SError Interrupt" in `lima_pmu_resume`, from `rpm_resume` in `lima_sched_run_job`
+  (`/var/lib/systemd/pstore`). It rebooted to 7.3.7; not retried.
+
 ## 2026-12-11 — the kexec resets into 6.18 were the card's unload oops
 
 - From 7.3.7, which lacks `linux-meson/0013`: `rmmod snd_soc_meson_gx_sound_card` oopses, and a
@@ -2448,6 +2459,26 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   decodes, every one passing, the box up.
 - 417 of 710 kernel lines in one such run are `linux-meson/0002`'s `dev_info` at each H.264 source
   resume and hardware start.
+
+## 2026-12-11 — Lima's resume panic reproduced
+
+- With no session, Lima runtime-suspended: the governor set to `performance` (744 MHz, GP0 PLL),
+  then `glmark2-es2-drm -b build:duration=2`: the same panic 253 s after boot. The same at 666 MHz
+  (`fclk_div3`, `max_freq` capped): the same panic, 130 s after boot. Both a rate change while both
+  Mali branches are gated; a glitch-free mux switched without its inputs running.
+
+## 2026-12-11 — `linux-meson/0014`: the Mali mux switched with both branches on
+
+- `CLK_OPS_PARENT_ENABLE` on `gxbb_mali`. On 7.3.8 and 6.18.67, each entered by kexec, the panic's
+  steps: Lima runtime-suspended, the governor set to `performance` at 744 MHz, then 666 MHz
+  (`max_freq` capped), then 744 MHz again, three `glmark2-es2-drm -b build:duration=2` at each, Lima
+  suspended between: nine jobs a kernel, no fault, scores 113 to 118 on the forced 2256x1504 EDID.
+  Unpatched 7.3.7 panicked on the first job, at either rate.
+- The first 7.3.8 run lost its screen in the third round, the TV's HDMI going `disconnected`; rerun
+  with the EDID override forced on.
+- `/var/lib/systemd/pstore/dmesg-ramoops-1`, stamped 1970, predates the journal's oldest boot (9
+  December): a 7.3.8 boot's NULL dereference at 2.6 s in `scpi_handle_remote_msg`, from
+  `platform_mhu_rx_interrupt`, a mailbox message before SCPI's channel is ready. Not ours here.
 
 ## 2026-12-12 — MJPEG 48x48, a hang on 7.3.7 and errors on every run
 

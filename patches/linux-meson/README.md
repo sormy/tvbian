@@ -3,17 +3,18 @@
 Applied to the `meson64` kernel through `kernel/meson64.conf`; each leaves on the bump that brings
 it from upstream.
 
-| Patch  | Holds                                            | Upstream                     |
-| ------ | ------------------------------------------------ | ---------------------------- |
-| `0001` | `meson-gx-socinfo`: GXLX2 `0x2a`, S905L3         | not sent; linux-amlogic list |
-| `0002` | staging `vdec` from meson-sm1-codecs             | not for upstream             |
-| `0003` | `venc`: DMT modes up to 3840x2160                | `26ce0b87a815`, 6.19         |
-| `0005` | `dw-hdmi`: the regmap ends at the DWC            | not sent                     |
-| `0006` | `dw-hdmi`: AVI colorimetry from `Colorspace`     | `linux-sunxi/0260`'s half    |
-| `0007` | meson HDMI: the `Colorspace` property            | not sent                     |
-| `0011` | `gx-card`: the FIFO starts after the encoder     | not sent; 7.3 only           |
-| `0012` | AIU: IEC958 subframes to HDMI over I2S           | not sent; `7.3/` for 7.3     |
-| `0013` | `card-utils`: the card from the device at remove | not sent; both kernels       |
+| Patch  | Holds                                             | Upstream                     |
+| ------ | ------------------------------------------------- | ---------------------------- |
+| `0001` | `meson-gx-socinfo`: GXLX2 `0x2a`, S905L3          | not sent; linux-amlogic list |
+| `0002` | staging `vdec` from meson-sm1-codecs              | not for upstream             |
+| `0003` | `venc`: DMT modes up to 3840x2160                 | `26ce0b87a815`, 6.19         |
+| `0005` | `dw-hdmi`: the regmap ends at the DWC             | not sent                     |
+| `0006` | `dw-hdmi`: AVI colorimetry from `Colorspace`      | `linux-sunxi/0260`'s half    |
+| `0007` | meson HDMI: the `Colorspace` property             | not sent                     |
+| `0011` | `gx-card`: the FIFO starts after the encoder      | not sent; 7.3 only           |
+| `0012` | AIU: IEC958 subframes to HDMI over I2S            | not sent; `7.3/` for 7.3     |
+| `0013` | `card-utils`: the card from the device at remove  | not sent; both kernels       |
+| `0014` | `gxbb`: both Mali branches on while the mux moves | not sent; both kernels       |
 
 ## 0001
 
@@ -69,3 +70,12 @@ to 192 kHz, TrueHD and DTS-HD MA as HBR at 8 channels and 192 kHz.
 `meson_card`, 8 bytes off. Unloading the card module oopsed in `meson_card_clean_references()` and
 left it loaded, on 6.18 and 7.3. `0013` takes the card from the drvdata and the `meson_card` from
 the card's own.
+
+## 0014
+
+The Mali clock is a glitch-free mux over two gated branches, `mali_0` and `mali_1`, each
+`CLK_SET_RATE_GATE`; a rate change retunes the idle branch and switches the mux to it. Set while
+Lima is runtime-suspended, both branches are gated, the switch never completes, and the next job
+panics with an asynchronous SError in `lima_pmu_resume()`. `0014` sets `CLK_OPS_PARENT_ENABLE`, so
+the clock core runs both branches around the switch. `g12a.c`'s Mali mux has the same flags; no box
+of ours runs it.
