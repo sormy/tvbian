@@ -439,3 +439,15 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   ms, init 12 ms either way; the H313, `panfrost`, 132 to 52 ms, init 10 ms and 9. `glmark2`'s
   `build` validates on both, the H313 on a software screen; 398 and 135 FPS.
 - The M2 Plus, `lima` on Rockchip's display, was out on Wi-Fi tests: not run there yet.
+
+## 2026-12-13 — Chromium's start on the trimmed Mesa, M20
+
+- Windowed Chromium in the session, to a loaded local page, three runs each,
+  `--password-store=basic`: Debian's Mesa 4.67, 4.38, 4.45 s; the trimmed one 4.01, 4.19, 4.03 s.
+  About 0.4 s, what the GBM time predicted.
+- An auto-login session has no password for `pam_gnome_keyring`: Chromium opens GNOME Keyring's
+  new-keyring dialog and waits on it. `tvb-desktop` logs in at the greeter, and `browser.py` passes
+  `--password-store=basic`.
+- Installing only four of Debian's Mesa packages over ours made apt remove `libglx-mesa0`'s
+  dependants, labwc, `tvb-desktop` and Chromium among them. Swapping all five, simulated first with
+  `apt-get -s`, removes nothing.

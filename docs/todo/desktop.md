@@ -618,7 +618,7 @@ having no driver for the VPU's VDIN loopback. Mainline VOP2 on next2 is unchecke
   `--gtk-version=4` or `--ui-toolkit=qt` start no faster. Naming it needs Debian's debug symbols.
 - The loader takes 12.5% of a windowed start's CPU, half of it in `gbm_create_device`'s `dlopen`:
   Mesa's `libgallium` (35 MB) links `libLLVM` (123 MB), loaded in three processes. `mesa/0000`
-  builds it without LLVM and the drivers no box uses: `gbm_create_device` 145 to 60 ms on the M20;
-  Chromium's start not measured again yet.
+  builds it without LLVM and the drivers no box uses: `gbm_create_device` 145 to 60 ms on the M20,
+  and Chromium's windowed start to a loaded page 4.45 to 4.03 s there.
 - Loaded at start besides: GTK 3 twice and GTK 4 once, `liboptimization_guide_internal.so`
   (on-device machine learning), `libva` with the VA driver, NSS's soft token.
