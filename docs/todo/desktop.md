@@ -417,8 +417,11 @@ to probe:
 - [ ] **The cursor smooth while a video stutters**: the owner sees both at once.
 - [ ] 👤 On the Mac, `sudo ifconfig awdl0 down`, then `tools/validate/stream.py`: whether its 80–100
       ms losses on Wi-Fi are AWDL's channel hops; `sudo ifconfig awdl0 up` after.
-- [ ] **A stream at a playing video's rate**: in order and untorn now, at 8.7 new pictures a second
-      on the M2 Plus, the GPU's capture and conversion waited for; `stream.py` measures it.
+- [ ] **A stream at a playing video's rate**: in order and untorn now; on the M2 Plus 19.7 new
+      pictures a second through the writeback, 8.7 through the GPU's copy; `stream.py` measures it.
+- [ ] **Sunshine's GPU copy without its NV12 conversion**, where a box has no writeback: the capture
+      converted on a 2D engine or taken by the encoder as RGB, the GPU drawing it once. Appendix
+      below.
 - [ ] **The writeback capture on `ext-image-copy-capture-v1`, sendable upstream**: wlroots `0010`
       extends `wlr-screencopy`, and takes a buffer smaller than the frame it announced. Durable: the
       backend's writeback and its capture split, one change each, the sizes a writeback takes
