@@ -454,7 +454,9 @@ class RecoveryTest(unittest.TestCase):
 class CorruptTest(unittest.TestCase):
     """A clip damaged and decoded CORRUPT_REPEATS times, then the clean clip."""
 
-    def corrupt(self, rc: int, line: str, made: int, before: str, after: str) -> dict:
+    def corrupt(
+        self, rc: int, line: str, made: int, before: str, after: str, clean_s: float = 0.0
+    ) -> dict:
         log: list[str] = []
         verdicts = iter([before, after])
 
@@ -462,6 +464,8 @@ class CorruptTest(unittest.TestCase):
             if "-bsf:v" in cmd:
                 Path(cmd[-1]).touch()
                 return made, "", 0.0
+            if "c.mp4" in cmd:
+                return 0, "", clean_s
             log.append(line)
             return rc, "", 0.0
 
@@ -498,9 +502,19 @@ class CorruptTest(unittest.TestCase):
 
     def test_every_decode_and_kernel_line_is_counted(self) -> None:
         fault = "sun50i-iommu 30f0000.iommu: Page fault for 0xf8f01000 (master 3, dir rd)"
-        rec = self.corrupt(124, fault, 0, "pass", "pass")
-        self.assertEqual((rec["decodes"], rec["hangs"], rec["fault"]), (2, 2, 2))
+        rec = self.corrupt(0, fault, 0, "pass", "pass")
+        self.assertEqual((rec["decodes"], rec["hangs"], rec["fault"]), (2, 0, 2))
         self.assertEqual(rec["kernel"][0], fault)
+
+    def test_a_hang_ends_the_case(self) -> None:
+        rec = self.corrupt(124, "", 0, "pass", "pass")
+        self.assertEqual((rec["decodes"], rec["hangs"], rec["verdict"]), (1, 1, "broken"))
+
+    def test_the_limit_is_the_clean_decode_s_scaled_never_below_the_floor(self) -> None:
+        for clean_s, limit_s in ((0.5, 5.0), (0.01, video.CORRUPT_FLOOR_S)):
+            with self.subTest(clean_s=clean_s):
+                rec = self.corrupt(0, "", 0, "pass", "pass", clean_s)
+                self.assertEqual(rec["limit_s"], limit_s)
 
 
 class HardwareOnlyTest(unittest.TestCase):

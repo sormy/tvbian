@@ -95,7 +95,7 @@ ENCODE_INPUT_CODECS = {"h264": ENCODE_INPUTS, "hevc": ["bgr0", "gray"], "mjpeg":
 CONCEAL_SIZE = "1920x1080"
 CONCEAL_SPAN = 4096
 # corrupted media: FFmpeg's noise filter on the clip's packets, {r} the repeat, each damage made
-# anew a repeat; a decode past CORRUPT_TIMEOUT s hung
+# anew a repeat; a decode past CORRUPT_SLACK times the clean clip's, or CORRUPT_FLOOR_S, hung
 CORRUPT_DAMAGE = {
     "header": r"noise=amount=if(eq(n\,0)\,{r}+20\,0)",
     "sparse": "noise=amount={r}+5000",
@@ -103,7 +103,8 @@ CORRUPT_DAMAGE = {
     "lost": r"noise=drop=eq(n\,1+mod({r}\,2))",
 }
 CORRUPT_REPEATS = 25
-CORRUPT_TIMEOUT = 20
+CORRUPT_SLACK = 10
+CORRUPT_FLOOR_S = 2
 CORRUPT_LINES = {
     "fault": r"fault",
     "timeout": r"timed out|task timeout",
@@ -1286,6 +1287,8 @@ def corrupt_case(ff, engine, codec, size, clip, ref, damage):
     before = decode_case(ff, engine, codec, size, clip, ref, timed=False)["verdict"]
     if before == "refused":
         return {"verdict": "refused"}
+    decode = [ff, "-hide_banner", "-nostdin", "-v", "quiet", *opts, "-i"]
+    limit = max(CORRUPT_FLOOR_S, CORRUPT_SLACK * sh([*decode, clip, "-f", "null", "-"])[2])
     bad = str(Path(BOX_DIR) / f"corrupt-{Path(clip).name}")
     counts = dict.fromkeys(["decodes", "hangs", "crashes", *CORRUPT_LINES], 0)
     kernel: list[str] = []
@@ -1298,8 +1301,7 @@ def corrupt_case(ff, engine, codec, size, clip, ref, damage):
         if made:
             return {"verdict": "skipped", "why": f"{bsf} cannot be written"}
         lines = dmesg_lines()
-        cmd = [ff, "-hide_banner", "-nostdin", "-v", "quiet", *opts, "-i", bad, "-f", "null", "-"]
-        rc = sh(cmd, timeout=CORRUPT_TIMEOUT)[0]
+        rc = sh([*decode, bad, "-f", "null", "-"], timeout=limit)[0]
         counts["decodes"] += 1
         counts["hangs"] += rc == 124
         counts["crashes"] += rc < 0  # killed by a signal: run without a shell
@@ -1309,11 +1311,14 @@ def corrupt_case(ff, engine, codec, size, clip, ref, damage):
             hits = [l for l in new if re.search(pattern, l)]
             counts[name] += len(hits)
             kernel += hits
+        if counts["hangs"] or counts["crashes"]:
+            break
     os.remove(bad)
     after = decode_case(ff, engine, codec, size, clip, ref, timed=False)["verdict"]
     clean = not any(counts[k] for k in ("hangs", "crashes", *CORRUPT_LINES))
     verdict = "pass" if clean and after == before else "broken"
-    return dict(counts, exits=exits, before=before, after=after, kernel=kernel[:3], verdict=verdict)
+    found = dict(counts, exits=exits, before=before, after=after, kernel=kernel[:3])
+    return dict(found, limit_s=round(limit, 1), verdict=verdict)
 
 
 FAILURES = {"timeout": 1, "fault": 2}
