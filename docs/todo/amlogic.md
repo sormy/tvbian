@@ -110,6 +110,8 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **A DMA engine on the GXL**: `probe.py` finds no DMA channel on the M20; the SoC's DMA block,
       which the vendor's `aml-dma.c` (`amlogic,aml_gxl_dma`) drives, has no mainline driver.
 - [ ] **Deep suspend, woken by a remote**: the GXLX2 offers `s2idle` only.
+- [ ] **A DRM writeback connector on the VPU's VDIN1 loopback**, so a stream captures the whole
+      screen, video planes included, with no GPU copy, as the Rockchip and Allwinner boxes do.
 - [ ] **A hardware cursor plane**: the second graphics layer, OSD2, as a cursor plane, if the S905L3
       has one usable; mainline `meson` drives OSD1 only.
 - [ ] **A JPEG encoder on the S905L3**: the factory `video_ucode.bin` carries `gxl_jpeg_enc`.
@@ -250,3 +252,11 @@ encoder to 1080p60 beside H.264's, VP9 Profile 2 to 8K24 and HDMI 2.1, no AV1.
   picture, breaks DCI 4K, and the box reset once; `gxl_vc1`, the SMPTE results the same to the dB.
   No drop-in gains: what the pack offers comes through `gxl_xvid_multi` and `gxl_mjpeg_multi`, new
   codecs here.
+
+## Appendix: the VPU's writeback
+
+Mainline `meson-drm` exposes HDMI and composite only. The M20's stock system points at a loopback in
+the hardware: its tree has a `vdin1` node, IRQ 85, disabled, with a 16 MiB `vdin1_cma` pool that
+stock's kernel reserves; `vdin_drv_init` runs at boot, and Android's `screen_control` service, which
+records the screen, runs. Which VIU output VDIN1 takes, and in what formats, is unread: the vendor
+kernel's `vdin` driver is the next source.
