@@ -26,6 +26,9 @@ FFmpeg's, and what no chip has measured yet.
 - [ ] AFBC and the scaled picture together: AFBC is the primary output's mode.
 - [ ] Root-cause the flicker of a full-screen 3840x2160 `AR24` plane over a 3840x2160 `YU10` AFBC
       video, even at 30 Hz, where either plane alone is clean.
+
+## Rockchip RK3528, RK3518
+
 - [ ] next2's encoder takes HEVC past 5120x2880: its cap followed MPP's wide encodes garbling, which
       was MPP's line buffer sized short; whether the mainline driver sizes it the same way is
       unknown.
@@ -77,8 +80,8 @@ FFmpeg's, and what no chip has measured yet.
 
 ## FFmpeg
 
-- [ ] `ffmpeg9` follows the newest 9.x release, its signature checked, before its hold is lifted;
-      held, it stays pinned.
+- [ ] `ffmpeg9` floats to FFmpeg's newest release, its signature checked, held or not: its recipe
+      pins 9.0.2 by its SHA-256, where LizardByte's Sunshine already builds on 9.1.
 - [ ] The patches sent upstream, from `patches/ffmpeg9/`.
 - [ ] `ffmpeg9` leaves out the libraries no box uses, as `0000-00a` does for 7.1, before it ships:
       it links 195 libraries and starts in 0.92 s on the HK1.
