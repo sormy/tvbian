@@ -1,11 +1,13 @@
 #!/bin/sh
 # Start the bar and the dock in the session's colour scheme, in place of any running; the user's own
-# waybar config, where there is one, instead
+# waybar config, where there is one, instead, styled by the scheme unless it has its own style too
 set -eu
 SHARE=/usr/share/tvb-desktop/waybar
+USER_WAYBAR=$HOME/.config/waybar
 pkill -x -u "$(id -u)" waybar || true
-[ ! -d "$HOME/.config/waybar" ] || exec waybar
 scheme=dark
 [ "$(gsettings get org.gnome.desktop.interface color-scheme)" != "'prefer-light'" ] || scheme=light
+[ ! -f "$USER_WAYBAR/style.css" ] || exec waybar
+[ ! -d "$USER_WAYBAR" ] || exec waybar -s "$SHARE/$scheme.css"
 waybar -c "$SHARE/bar.jsonc" -s "$SHARE/$scheme.css" &
 exec waybar -c "$SHARE/dock.jsonc" -s "$SHARE/$scheme.css"

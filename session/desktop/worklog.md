@@ -330,6 +330,16 @@ none, while every other module's padding leaves 20 px. `bar.jsonc` sets `"tray":
 on the M2 Plus, whose user has a copy of the bar's config, the same line went into that copy, and
 the bar shows the tray's icons as far apart as the others.
 
+## 2026-12-11 — the bar kept its dark style under a light scheme
+
+On the M2 Plus `tvb-appearance` switched GTK, the icons and labwc, but the bar stayed dark: `panels`
+starts waybar on the user's own `~/.config/waybar` wherever it exists, and that copy, the shipped
+bar and dock with a Chromium launcher added on 2026-11-24, came with a `style.css` importing
+`dark.css`. `panels` now styles a user's own config by the scheme unless it has a `style.css` of its
+own. On the box the new `panels` replaces the packaged one, and the copy's `style.css` moved to
+`/var/tmp/art-waybar-style.css`: the bar turns light and back with the scheme. Sunshine's white tray
+icon nearly vanishes on the light bar: a todo.
+
 ## 2026-12-11 — Sunshine's tray icon in both schemes
 
 The white tray artwork nearly vanished on the light bar: waybar draws an application's pixmap as it
