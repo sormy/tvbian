@@ -213,7 +213,7 @@ def ccache_places(text: str) -> dict[str, str]:
 
 
 def install_sources(folder: Path) -> tuple[str, ...]:
-    """What a package's install lists take from its source, its own debian/ left out."""
+    """What a package's install lists take from its source, each once, its own debian/ left out."""
     found: list[str] = []
     for listing in sorted(folder.glob(INSTALL_LISTS)):
         for line in map(str.strip, listing.read_text().splitlines()):
@@ -225,7 +225,7 @@ def install_sources(folder: Path) -> tuple[str, ...]:
                     f"{listing}: {line!r} uses dh-exec's {unread}, which no input reads"
                 )
             sources = install_line_sources(listing, line)
-            found += [s for s in sources if not s.startswith("debian/")]
+            found += [s for s in sources if not s.startswith("debian/") and s not in found]
     return tuple(found)
 
 

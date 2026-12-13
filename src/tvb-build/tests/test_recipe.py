@@ -82,6 +82,15 @@ class Load(RepoTestCase):
         expected = source.GitSource("https://example.org/lib.git", "v(.+)", submodules=True)
         self.assertEqual(self.load().upstream, expected)
 
+    def test_a_file_installed_twice_is_one_input(self) -> None:
+        self.write("packages/media/lib/recipe", "Source: src/lib\nMode: files\nKind: own\n")
+        twice = "#!/usr/bin/dh-exec\nlib.conf => usr/lib/a/lib.conf\nlib.conf => usr/lib/b/\n"
+        self.write("packages/media/lib/debian/lib.install", twice)
+        self.write("src/lib/lib.conf", "")
+        upstream = self.load().upstream
+        assert isinstance(upstream, source.FilesSource)
+        self.assertEqual(upstream.inputs_named, ("lib.conf",))
+
     def test_version_from_the_makefile(self) -> None:
         self.assertEqual(self.load().upstream.version(), "0.3")
 
