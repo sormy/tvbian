@@ -2478,6 +2478,22 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   M20 left on 7.3.8 by kexec: a kexec from 6.18 into the installed 7.3.7 wedges VDEC_1, its module
   being older than `0043`.
 
+## 2026-12-12 — MPEG past the hardware's size refused (`meson-codecs/0065`)
+
+- Before, 7.3.8 and 6.18.67 alike: MPEG-2 4000x3000, past the GXLX2's 2800 lines, 3 pictures at 5.07
+  dB against software (`-f null` counts 3; `framemd5` counts 0 at this size on any module, so it is
+  no count here). MPEG-4 past 21760 macroblocks (3840x2160, 4080x2160, 4080x4080): no picture, no
+  error. The size the client set was clamped by `try_fmt`; the stream's own size,
+  `MREG_PIC_WIDTH`/`MREG_PIC_HEIGHT` for MPEG-1/2 and `MP4_PIC_WH` at MPEG-4's VOL header, was never
+  held to it.
+- A first cut checked `amvdec_src_change` only; neither multi-instance MPEG codec calls it with the
+  stream's size, so it refused nothing. `0065` checks there, at MPEG-1/2's picture done and at
+  MPEG-4's VOL header, and aborts the session.
+- Its module loaded into the running kernel, 7.3.8 and 6.18.67 by kexec: MPEG-2 4000x3000 0
+  pictures, "MPEG1/2: 4000x3000 past the decoder"; the three MPEG-4 refused with an FFmpeg error;
+  MPEG-2 4000x2250 and 1920x1080, MPEG-1 3840x2160, MPEG-4 1920x1080, H.264, VP9, MJPEG 1080p and
+  HEVC 4096x2160 all 3 pictures. `checkpatch.pl --strict` clean.
+
 ## 2026-12-12 — CBR from `meson-venc`'s H.264 (`meson-codecs/0066`)
 
 - `h264_vaapi -rc_mode CBR`: "Driver does not support CBR RC mode (supported modes: CQP, VBR)". VBR,

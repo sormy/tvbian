@@ -83,9 +83,6 @@ then missing features, the most used first; then performance short of stock or t
       decodes to nothing yields no picture.
 - [ ] **MPEG-4 on the multi-instance microcode as fast as the single-instance one**: `0060` decodes
       1080p at 127 to 176 fps on the M20, the old codec 199; a run per packet.
-- [ ] **MPEG past the hardware's size refused, not left without a picture**: MPEG-1/2 past 4096x2800
-      and MPEG-4 past 21760 macroblocks on the M20 give 5 to 31 dB, the format adjusted and the
-      client going on at the stream's size.
 - [ ] **VP9 on `meson-vdec` hands out every picture**: on the M20 a 1080p VP9 stream of 120 pictures
       comes out 119 now and then, one lost anywhere (picture 5, 37), the kernel logging nothing,
       FFmpeg's timestamps in order. Through VA 4 to 6 runs of 25 to 30, through `vp9_v4l2m2m` 1 of

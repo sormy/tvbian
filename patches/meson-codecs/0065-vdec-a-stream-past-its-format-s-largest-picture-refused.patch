@@ -1,0 +1,109 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sat, 12 Dec 2026 05:00:00 -0500
+Subject: [PATCH] media: meson: vdec: a stream past its format's largest
+ picture refused
+
+try_fmt clamps the size a client asks to the format's largest picture,
+but the stream's own size, found by the firmware, was never held to it:
+a source change took it as it came, and the multi-instance MPEG codecs
+never looked. A client that set the format and went on decoded past the
+hardware: on the GXLX2 an MPEG-2 stream of 4000x3000, past its 2800
+lines, gave pictures at 5 dB.
+
+Abort the session when the stream's size is past the format's width,
+height or macroblock count: at a source change, as a size of zero
+already is, at MPEG-1/2's first picture, and at MPEG-4's VOL header.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/vdec/codec_mpeg12_multi.c b/vdec/codec_mpeg12_multi.c
+index b90eead..223b410 100644
+--- a/vdec/codec_mpeg12_multi.c
++++ b/vdec/codec_mpeg12_multi.c
+@@ -608,6 +608,12 @@ static irqreturn_t codec_mpeg12m_threaded_isr(struct amvdec_session *sess)
+ 	m->empty_runs = 0;
+ 	m->frame_w = amvdec_read_dos(core, MREG_PIC_WIDTH);
+ 	m->frame_h = amvdec_read_dos(core, MREG_PIC_HEIGHT);
++	if (!amvdec_size_fits(sess, m->frame_w, m->frame_h)) {
++		dev_err(core->dev, "MPEG1/2: %ux%u past the decoder\n",
++			m->frame_w, m->frame_h);
++		amvdec_abort(sess);
++		goto unlock;
++	}
+ 
+ 	if (!(info & PICINFO_PROG) ||
+ 	    ((seq & SEQINFO_EXT_AVAILABLE) && !(seq & SEQINFO_PROG)))
+diff --git a/vdec/codec_mpeg4_multi.c b/vdec/codec_mpeg4_multi.c
+index e6e8bd9..6213227 100644
+--- a/vdec/codec_mpeg4_multi.c
++++ b/vdec/codec_mpeg4_multi.c
+@@ -406,7 +406,13 @@ static irqreturn_t codec_mpeg4m_threaded_isr(struct amvdec_session *sess)
+ 		return IRQ_HANDLED;
+ 	/* a VOL read: the size is the client's, the run goes on */
+ 	if (amvdec_read_dos(core, MP4_PIC_INFO) == PIC_INFO_HEADER) {
++		reg = amvdec_read_dos(core, MP4_PIC_WH);
+ 		amvdec_write_dos(core, MP4_PIC_INFO, 0);
++		if (!amvdec_size_fits(sess, reg >> 16, reg & 0xffff)) {
++			dev_err(core->dev, "MPEG-4: %ux%u past the decoder\n",
++				reg >> 16, reg & 0xffff);
++			amvdec_abort(sess);
++		}
+ 		return IRQ_HANDLED;
+ 	}
+ 
+diff --git a/vdec/vdec_helpers.c b/vdec/vdec_helpers.c
+index 1c3cbc3..a0ec146 100644
+--- a/vdec/vdec_helpers.c
++++ b/vdec/vdec_helpers.c
+@@ -984,6 +984,17 @@ u32 amvdec_dw_ratio(struct amvdec_session *sess, u32 width, u32 height)
+ }
+ EXPORT_SYMBOL_GPL(amvdec_dw_ratio);
+ 
++bool amvdec_size_fits(struct amvdec_session *sess, u32 width, u32 height)
++{
++	const struct amvdec_format *fmt = sess->fmt_out;
++
++	if (width > fmt->max_width || height > fmt->max_height)
++		return false;
++	return !fmt->max_mbs ||
++	       DIV_ROUND_UP(width, 16) * DIV_ROUND_UP(height, 16) <= fmt->max_mbs;
++}
++EXPORT_SYMBOL_GPL(amvdec_size_fits);
++
+ void amvdec_src_change(struct amvdec_session *sess, u32 width,
+ 		       u32 height, u32 dpb_size, u8 bitdepth)
+ {
+@@ -996,6 +1007,12 @@ void amvdec_src_change(struct amvdec_session *sess, u32 width,
+ 		amvdec_abort(sess);
+ 		return;
+ 	}
++	if (!amvdec_size_fits(sess, width, height)) {
++		dev_err(sess->core->dev, "Source change to %ux%u: past the decoder\n",
++			width, height);
++		amvdec_abort(sess);
++		return;
++	}
+ 
+ 	v4l2_ctrl_s_ctrl(sess->ctrl_min_buf_capture, dpb_size);
+ 
+diff --git a/vdec/vdec_helpers.h b/vdec/vdec_helpers.h
+index 0028941..e4a3e9e 100644
+--- a/vdec/vdec_helpers.h
++++ b/vdec/vdec_helpers.h
+@@ -109,6 +109,15 @@ void amvdec_set_par_from_dar(struct amvdec_session *sess,
+  * @dpb_size: Decoded Picture Buffer size (= amount of buffers for decoding)
+  * @bitdepth: bit depth of the coded content
+  */
++/**
++ * amvdec_size_fits() - whether a stream's size is within its format's largest picture
++ *
++ * @sess: current session
++ * @width: the stream's width
++ * @height: the stream's height
++ */
++bool amvdec_size_fits(struct amvdec_session *sess, u32 width, u32 height);
++
+ void amvdec_src_change(struct amvdec_session *sess, u32 width,
+ 		       u32 height, u32 dpb_size, u8 bitdepth);
+ /**
