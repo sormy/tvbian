@@ -427,3 +427,15 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   change `pass`, Sunshine running within 10 s, capturing 2256x1504 through the writeback; one each
   of `mako`, `swaybg`, `swayidle`, `lxpolkit`, no restarts. At logout the targets, Sunshine, mako
   and waybar stopped within 2 s.
+
+## 2026-12-13 — Mesa with only the drivers a box uses
+
+- Chromium's GPU process spends 424 ms in `ui::CreateGbmDevice` on the M2 Plus: Debian's arm64
+  `libgallium` (35 MB) carries some twenty drivers and links `libLLVM` (123 MB).
+- `mesa/0000` trims `debian/rules` on arm64: `lima`, `panfrost`, `softpipe`, `virgl`, no LLVM, no
+  Vulkan. `libgallium` 17.8 MB, no LLVM in `ldd`; the DRI links keep `rockchip`, `meson` and
+  `sun4i-drm`.
+- `gbm_create_device` then EGL init, five runs each in a fresh process: the M20, `lima`, 145 to 60
+  ms, init 12 ms either way; the H313, `panfrost`, 132 to 52 ms, init 10 ms and 9. `glmark2`'s
+  `build` validates on both, the H313 on a software screen; 398 and 135 FPS.
+- The M2 Plus, `lima` on Rockchip's display, was out on Wi-Fi tests: not run there yet.

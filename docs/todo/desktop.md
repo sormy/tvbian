@@ -96,7 +96,7 @@ The order to a desk worth announcing, each step done before the next:
 
 - [ ] **Chromium starts in a few seconds**: what it loads (`ldd`, `LD_DEBUG=statistics`) and what it
       does at start on a box, network calls, a first run, component updates and services nothing on
-      a TV box uses, measured and cut.
+      a TV box uses, measured and cut. Appendix below.
 
 Debian's Chromium, patched by `chromium-gles2`, plays video through `tvb-va-driver` onto a display
 plane. Each item was seen in Chromium; its cause may lie below it, in the kernel's display or
@@ -598,3 +598,27 @@ having no driver for the VPU's VDIN loopback. Mainline VOP2 on next2 is unchecke
   underlay needs the primary in `AR24` with the video's rectangle transparent.
 - meson-vdec's H.264 trace at each source resume, about 28 lines a second and a fifth of a core in
   journald, is `dev_dbg` in `linux-meson/0002` since; plays not measured again.
+
+## Appendix: Chromium's start
+
+- The M2 Plus, 6.1, Chromium 156, headless to `about:blank` with a used profile: 2.5 s through
+  `/usr/bin/chromium`, 3.0 s through the binary alone, whose missing flags load the address bar's
+  WebUI popup and parse 1.1 s of its scripts. A new profile: 3.4 to 6.0 s.
+- CPU-bound: 8.75 s of CPU on 2.8 cores in 3.2 s, 61,600 page faults. The loader's symbol lookups
+  (`do_lookup_x`) take 8% of it; 102 libraries, 21,800 relocations.
+- Its trace: the browser's setup before its message loop about 0.9 s, the profile's creation 370 ms
+  of it (`chrome::RegisterProfilePrefs` 210 ms); the renderer's `RenderThreadImpl::Init` 730 ms.
+- At start it calls `accounts.google.com/ListAccounts`, `update.googleapis.com` and a component
+  download from `edgedl.me.gvt1.com`. `--disable-background-networking`,
+  `--disable-component-update`, extensions and sync off: no faster headless.
+- A window to a loaded page, a used profile, in the desktop: 3.4 to 3.8 s. Its trace adds what
+  headless skips: `ChromeBrowserMainParts::ToolkitInitialized` 925 ms, the GPU process's
+  `ui::CreateGbmDevice` 424 ms and GL init 493 ms, the first raster flush 431 ms.
+- `ToolkitInitialized` is Chromium's own code: GTK takes 2% of the browser's CPU, and
+  `--gtk-version=4` or `--ui-toolkit=qt` start no faster. Naming it needs Debian's debug symbols.
+- The loader takes 12.5% of a windowed start's CPU, half of it in `gbm_create_device`'s `dlopen`:
+  Mesa's `libgallium` (35 MB) links `libLLVM` (123 MB), loaded in three processes. `mesa/0000`
+  builds it without LLVM and the drivers no box uses: `gbm_create_device` 145 to 60 ms on the M20;
+  Chromium's start not measured again yet.
+- Loaded at start besides: GTK 3 twice and GTK 4 once, `liboptimization_guide_internal.so`
+  (on-device machine learning), `libva` with the VA driver, NSS's soft token.

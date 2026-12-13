@@ -1,18 +1,25 @@
 # mesa — upstream fixes on Mesa 25.0.7
 
-Debian trixie ships `25.0.7-2+deb13u1`. Each patch applies to it with `git am`. `0001` and `0002`
-are upstream commits backported, so the shadow ends when Debian ships the release that carries them.
-The rest are ours: `0003`, `0004` and `0006` the desktop's video path to a display plane, `0005` a
-Lima fix.
+Debian trixie ships `25.0.7-2+deb13u1`. Each patch applies to it with `git am`. `0000` trims
+Debian's packaging to the drivers a box uses. `0001` and `0002` are upstream commits backported, so
+the shadow ends when Debian ships the release that carries them. The rest are ours: `0003`, `0004`
+and `0006` the desktop's video path to a display plane, `0005` a Lima fix.
 
 | Patch  | Fixes                                                 | Upstream                 |
 | ------ | ----------------------------------------------------- | ------------------------ |
+| `0000` | only lima, panfrost, softpipe and virgl, no LLVM      | Debian's packaging, ours |
 | `0001` | tiler hierarchy on GPUs with < 8 levels               | in 25.2.0, `548f652d101` |
 | `0002` | exported buffers mappable for write                   | in 25.3.0, `4531b8ace44` |
 | `0003` | YUV dma-bufs importable through GBM                   | ours, to propose         |
 | `0004` | AFBC dma-bufs importable on Lima, for a display plane | ours                     |
 | `0005` | no Lima render target overrunning its buffer          | ours, to propose         |
 | `0006` | AFBC YUV dma-bufs importable on Panfrost, for a plane | ours                     |
+
+`0000` builds arm64 without LLVM and with only the Mali drivers, `softpipe` as the software
+fallback, and `virgl`, which Debian's VA and VDPAU packages need to build and no box loads.
+`libgallium` drops from 35 MB to 17.8 MB, and opening the GPU, `gbm_create_device`, from 145 to 60
+ms on a `lima` box and from 132 to 52 ms on a `panfrost` box: every program that draws pays it once
+per process. Without LLVM, arm64 builds no Vulkan, OpenCL or Nine package.
 
 `0001` is Eric R. Smith's, authorship and message kept, moved to `pan_util.h`, where 25.0 keeps the
 function. With too few levels to cover the framebuffer, 25.0 keeps only the coarsest: on a two-level
