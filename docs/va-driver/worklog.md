@@ -902,3 +902,15 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
   VC-1 decoder, `backend_mpp.c` offers no VC-1 profile, and `vainfo` on the M2 Plus and the 3518D
   (6.1.172) lists none. Every codec MPP is offered marks a packet without a sequence header
   `headerless`, and waits for a layout only at one that has it. Item removed.
+
+## 2026-12-08 — a GPU's render into an exported surface ran past it
+
+- Sunshine streaming 4K from the M2 Plus: lima's MMU faulted reading `0x80808080` and both fragment
+  processors timed out, the screen black until the GPU recovered. Sunshine clears the chroma plane
+  to 0.5, 0x80, and the Mali-450 writes whole 16-row tiles: an NV12 surface's chroma, half its
+  luma's 16-aligned rows, is a whole tile only when the height is a multiple of 32.
+- `va_probe`'s `export-render-<W>x<H>`, a surface exported write-only with separate layers as
+  Sunshine does, each plane's last tile row against its buffer: before, 1280x720 short by 8,192
+  bytes, 3840x2160 by 28,672 and 640x360 by 2,048; 1920x1080 and 2256x1504 whole. The chroma rows
+  now sized to whole tiles: every size passes, the probe's other checks too, and an H.264 720p
+  encode decodes through VA and in software.

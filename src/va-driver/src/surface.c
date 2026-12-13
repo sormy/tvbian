@@ -188,7 +188,10 @@ int surface_ensure_backing(struct surface *s)
     }
     unsigned pitch = ALIGN(s->width * bytes_per_sample(s->fourcc), GPU_PLANE_ALIGN);
     unsigned luma_rows = ALIGN(s->height, HEIGHT_ALIGN);
-    size_t size = (size_t)pitch * luma_rows * (engine && engine->decodes_into_backing ? 4 : 3) / 2;
+    /* a GPU drawing into the surface writes whole tiles of rows, the chroma plane's last too */
+    unsigned chroma_rows = ALIGN(luma_rows / 2, HEIGHT_ALIGN);
+    size_t size = (size_t)pitch * (engine && engine->decodes_into_backing ? luma_rows * 2
+                                                                         : luma_rows + chroma_rows);
     /* the whole pages the heap gives: an encoder asks a little past the picture */
     size = ALIGN(size, (size_t)sysconf(_SC_PAGESIZE));
     int fd = dmabuf_alloc(size);

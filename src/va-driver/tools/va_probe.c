@@ -1,7 +1,8 @@
 /*
  * The surface calls players and browsers make outside a decode, against the driver:
- * Kodi's export of a fresh surface, VLC's derive and buffer handle, Chromium's import.
- *   va_probe <DRM render node | X11 display>      "key value" lines
+ * Kodi's export of a fresh surface, VLC's derive and buffer handle, Chromium's import, and a
+ * GPU's render into an exported surface at each size given, or at the sizes below.
+ *   va_probe <DRM render node | X11 display> [WxH...]      "key value" lines
  */
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -26,6 +27,10 @@
 #define BUFFER_SIZE (LUMA_SIZE * 3 / 2)
 #define PATTERN_SEED 7
 #define DMA_HEAP "/dev/dma_heap/system"
+/* a GPU renders whole tiles of this many rows into each plane, a Mali-400's and others' */
+#define GPU_TILE_ROWS 16
+/* a stream's sizes, and a panel's: each a plane whose rows are not whole tiles */
+static const char *const RENDER_SIZES[] = { "1280x720", "1920x1080", "2256x1504", "3840x2160" };
 
 typedef void *(*open_x11_display)(const char *);
 typedef VADisplay (*get_x11_va_display)(void *);
@@ -194,6 +199,47 @@ static void import_prime2(VADisplay dpy)
     close(fd);
 }
 
+/* Sunshine: a surface exported for a GPU to draw NV12 into, each plane's last tile row inside it */
+static void export_for_render(VADisplay dpy, const char *size)
+{
+    unsigned width, height;
+    char key[64];
+    snprintf(key, sizeof(key), "export-render-%s", size);
+    if (sscanf(size, "%ux%u", &width, &height) != 2) {
+        report(key, false, "not WxH");
+        return;
+    }
+    VASurfaceID surface;
+    VADRMPRIMESurfaceDescriptor desc;
+    if (vaCreateSurfaces(dpy, VA_RT_FORMAT_YUV420, width, height, &surface, 1, NULL, 0) !=
+        VA_STATUS_SUCCESS) {
+        report(key, false, "vaCreateSurfaces");
+        return;
+    }
+    VAStatus status = vaExportSurfaceHandle(dpy, surface, VA_SURFACE_ATTRIB_MEM_TYPE_DRM_PRIME_2,
+                                            VA_EXPORT_SURFACE_WRITE_ONLY |
+                                                VA_EXPORT_SURFACE_SEPARATE_LAYERS,
+                                            &desc);
+    char detail[128] = "";
+    bool ok = status == VA_STATUS_SUCCESS && desc.num_layers == 2;
+    for (unsigned l = 0; ok && l < desc.num_layers; l++) {
+        unsigned rows = l ? (height + 1) / 2 : height;
+        unsigned tiled = (rows + GPU_TILE_ROWS - 1) / GPU_TILE_ROWS * GPU_TILE_ROWS;
+        size_t end = desc.layers[l].offset[0] + (size_t)desc.layers[l].pitch[0] * tiled;
+        size_t object = desc.objects[desc.layers[l].object_index[0]].size;
+        if (end > object) {
+            snprintf(detail, sizeof(detail), "plane %u's tiles end at %zu, its buffer at %zu", l,
+                     end, object);
+            ok = false;
+        }
+    }
+    if (status == VA_STATUS_SUCCESS)
+        for (unsigned o = 0; o < desc.num_objects; o++)
+            close(desc.objects[o].fd);
+    report(key, ok, status != VA_STATUS_SUCCESS ? vaErrorStr(status) : ok ? NULL : detail);
+    vaDestroySurfaces(dpy, &surface, 1);
+}
+
 static VAStatus create_with_modifier(VADisplay dpy, uint64_t modifier)
 {
     VADRMFormatModifierList list = { .num_modifiers = 1, .modifiers = &modifier };
@@ -232,6 +278,12 @@ int main(int argc, char **argv)
     put_get(dpy);
     import_prime2(dpy);
     modifiers(dpy);
+    if (argc > 2)
+        for (int i = 2; i < argc; i++)
+            export_for_render(dpy, argv[i]);
+    else
+        for (size_t i = 0; i < sizeof(RENDER_SIZES) / sizeof(RENDER_SIZES[0]); i++)
+            export_for_render(dpy, RENDER_SIZES[i]);
     vaTerminate(dpy);
     return 0;
 }

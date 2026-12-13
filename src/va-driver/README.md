@@ -467,19 +467,19 @@ Exit status 1 on any FAIL.
 | `headers.py`    | the MPEG-4, H.263 and VC-1 headers FFmpeg cannot trace       |
 | `vaapi_test.py` | the command line: which checks run, and the verdicts         |
 
-| Check            | What it compares                                                   |
-| ---------------- | ------------------------------------------------------------------ |
-| `unit.*`         | bit writer and VP9 header, under ASan and UBSan                    |
-| `unit.rebuild.*` | each rebuilt header element against the clip's own                 |
-| `decode.*`       | ffmpeg through VA against its software decode, frame by frame      |
-| `mapping.*`      | host: the Cedrus controls against FFmpeg's or `headers.py`'s parse |
-| `encode.*`       | `*_vaapi`, decoded back: every frame, Y PSNR ≥ 30 dB, its size     |
-| `mpv.*`          | `--hwdec=vaapi-copy`; `--hwdec=vaapi` on a headless `labwc`        |
-| `gstreamer.*`    | Debian's `va` elements on every `decode.*` clip and encode         |
-| `damage.*`       | damaged clips: none slow or crashing; a recovery like software's   |
-| `probe.*`        | `tools/va_probe.c`: Kodi's, VLC's and Chromium's surface calls     |
-| `node.*`         | box: `/dev/dri/va` is the GPU's render node, and `renderD128`      |
-| `package.*`      | box: the heap open to `video`; the browsers' VA defaults           |
+| Check            | What it compares                                                    |
+| ---------------- | ------------------------------------------------------------------- |
+| `unit.*`         | bit writer and VP9 header, under ASan and UBSan                     |
+| `unit.rebuild.*` | each rebuilt header element against the clip's own                  |
+| `decode.*`       | ffmpeg through VA against its software decode, frame by frame       |
+| `mapping.*`      | host: the Cedrus controls against FFmpeg's or `headers.py`'s parse  |
+| `encode.*`       | `*_vaapi`, decoded back: every frame, Y PSNR ≥ 30 dB, its size      |
+| `mpv.*`          | `--hwdec=vaapi-copy`; `--hwdec=vaapi` on a headless `labwc`         |
+| `gstreamer.*`    | Debian's `va` elements on every `decode.*` clip and encode          |
+| `damage.*`       | damaged clips: none slow or crashing; a recovery like software's    |
+| `probe.*`        | `tools/va_probe.c`: players' surface calls; a GPU's render into one |
+| `node.*`         | box: `/dev/dri/va` is the GPU's render node, and `renderD128`       |
+| `package.*`      | box: the heap open to `video`; the browsers' VA defaults            |
 
 - **Decode** passes on identical frames, or on Y PSNR ≥ 50 dB where the engine's IDCT or a 10-bit
   picture narrowed to 8 bits differs. On a box the engine's interrupts must move. A 10-bit clip
