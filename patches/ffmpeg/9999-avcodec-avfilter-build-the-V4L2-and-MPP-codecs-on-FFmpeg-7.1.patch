@@ -27,11 +27,11 @@ the frame on 7.1, AVCodec.pix_fmts and AVFilter as 7.1 has them.
  14 files changed, 47 insertions(+), 53 deletions(-)
 
 diff --git a/libavcodec/rkmppenc.c b/libavcodec/rkmppenc.c
-index f5ee81e..13fa050 100644
+index 8cf3950..df8cf45 100644
 --- a/libavcodec/rkmppenc.c
 +++ b/libavcodec/rkmppenc.c
-@@ -225,7 +225,7 @@ static av_cold int rkmpp_init_encoder(AVCodecContext *avctx)
-         codectype = MPP_VIDEO_CodingHEVC;
+@@ -242,7 +242,7 @@ static av_cold int rkmpp_init_encoder(AVCodecContext *avctx)
+         codectype = MPP_VIDEO_CodingMJPEG;
          break;
      default:
 -        av_unreachable("Invalid codec_id");
@@ -39,13 +39,13 @@ index f5ee81e..13fa050 100644
      }
  
      /* past this the RK3528's VEPU540C wedges at times rather than failing the frame */
-@@ -610,7 +610,7 @@ static const AVClass rkmpp_enc_class = {
+@@ -629,7 +629,7 @@ static const AVClass rkmpp_enc_class = {
          .p.capabilities = AV_CODEC_CAP_DR1 | AV_CODEC_CAP_DELAY | \
                            AV_CODEC_CAP_HARDWARE | AV_CODEC_CAP_ENCODER_FLUSH, \
          .priv_data_size = sizeof(RKMPPEncoderContext), \
 -        CODEC_PIXFMTS_ARRAY(rkmpp_pix_fmts), \
 +        .p.pix_fmts     = rkmpp_pix_fmts, \
-         .color_ranges   = AVCOL_RANGE_MPEG | AVCOL_RANGE_JPEG, \
+         .color_ranges   = RANGES, \
          .init           = rkmpp_init_encoder, \
          FF_CODEC_RECEIVE_PACKET_CB(rkmpp_receive), \
 diff --git a/libavcodec/v4l2_m2m_dec.c b/libavcodec/v4l2_m2m_dec.c

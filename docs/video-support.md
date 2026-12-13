@@ -34,26 +34,26 @@ the CPU instead, on its own.
 
 ## Hardware decode
 
-| Codec                  | H313           | RK3518       | RK3528A           | S905L3          |
-| ---------------------- | -------------- | ------------ | ----------------- | --------------- |
-| H.264 8-bit            | ✅ 4096×2304   | ✅ 8192×8192 | ✅ 8192×8192      | ✅ 3840×2160    |
-| H.264 10-bit           | ➖             | ✅ 8192×8192 | ✅ 8192×8192      | ➖              |
-| HEVC Main              | ✅ 8192×4320   | ✅ 8192×8192 | ✅ 8192×8192      | ✅ 4096×2304    |
-| HEVC Main10            | ✅ 6144×3456   | ✅ 8192×8192 | ✅ 8192×8192      | 🟠 3840×2160 ⁶  |
-| VP9 profile 0          | ✅ 8192×4320   | ✅ 8192×4320 | ✅ 8192×4320 ¹¹   | 🟠 3840×2160 ⁹  |
-| VP9 profile 2 (10-bit) | ✅ 6144×3456   | ✅ 8192×4320 | 🟠 8192×4320 ⁶ ¹¹ | 🟠 3840×2160 ⁶  |
-| VP8                    | ✅ 4096×2304   | ✅ 1920×1080 | ✅ 1920×1080      | ➖              |
-| AV1                    | ➖             | ➖           | ➖                | ➖              |
-| MPEG-1                 | ✅ 3840×2160   | ✅ 1920×1080 | ✅ 1920×1080      | ✅ 3840×2160    |
-| MPEG-2                 | ✅ 4000×2250   | ✅ 1920×1080 | ✅ 1920×1080      | ✅ 4000×2250    |
-| MPEG-4 (DivX, Xvid)    | 🟠 4080×2160 ¹ | ✅ 1920×1080 | ✅ 1920×1080      | 🟠 2560×1440 ⁷  |
-| H.263                  | 🟠 1408×1152 ² | ✅ 1408×1152 | ✅ 1408×1152      | ❌ ⁸            |
-| VC-1 Advanced          | ✅ 1920×1080   | ❓           | ❓                | 🟠 1920×1080 ¹⁰ |
-| VC-1 Simple            | 🟡 ³           | ❓           | ❓                | ❌ ⁸            |
-| VC-1 Main (WMV9)       | ✅ 720×576 ⁴   | ❓           | ❓                | ❌ ⁸            |
-| JPEG, MJPEG            | ✅ 24 Mpixel   | ❌ ⁵         | ❌ ⁵              | ✅ 1920×1080    |
-| AVS, AVS+              | ❌             | ❌ ⁵         | ❌ ⁵              | ❌ ⁸            |
-| RealVideo 8, 9         | ❓             | ❓           | ❓                | ❌ ⁸            |
+| Codec                  | H313           | RK3518          | RK3528A           | S905L3          |
+| ---------------------- | -------------- | --------------- | ----------------- | --------------- |
+| H.264 8-bit            | ✅ 4096×2304   | ✅ 8192×8192    | ✅ 8192×8192      | ✅ 3840×2160    |
+| H.264 10-bit           | ➖             | ✅ 8192×8192    | ✅ 8192×8192      | ➖              |
+| HEVC Main              | ✅ 8192×4320   | ✅ 8192×8192    | ✅ 8192×8192      | ✅ 4096×2304    |
+| HEVC Main10            | ✅ 6144×3456   | ✅ 8192×8192    | ✅ 8192×8192      | 🟠 3840×2160 ⁶  |
+| VP9 profile 0          | ✅ 8192×4320   | ✅ 8192×4320    | ✅ 8192×4320 ¹¹   | 🟠 3840×2160 ⁹  |
+| VP9 profile 2 (10-bit) | ✅ 6144×3456   | ✅ 8192×4320    | 🟠 8192×4320 ⁶ ¹¹ | 🟠 3840×2160 ⁶  |
+| VP8                    | ✅ 4096×2304   | ✅ 1920×1080    | ✅ 1920×1080      | ➖              |
+| AV1                    | ➖             | ➖              | ➖                | ➖              |
+| MPEG-1                 | ✅ 3840×2160   | ✅ 1920×1080    | ✅ 1920×1080      | ✅ 3840×2160    |
+| MPEG-2                 | ✅ 4000×2250   | ✅ 1920×1080    | ✅ 1920×1080      | ✅ 4000×2250    |
+| MPEG-4 (DivX, Xvid)    | 🟠 4080×2160 ¹ | ✅ 1920×1080    | ✅ 1920×1080      | 🟠 2560×1440 ⁷  |
+| H.263                  | 🟠 1408×1152 ² | ✅ 1408×1152    | ✅ 1408×1152      | ❌ ⁸            |
+| VC-1 Advanced          | ✅ 1920×1080   | ❓              | ❓                | 🟠 1920×1080 ¹⁰ |
+| VC-1 Simple            | 🟡 ³           | ❓              | ❓                | ❌ ⁸            |
+| VC-1 Main (WMV9)       | ✅ 720×576 ⁴   | ❓              | ❓                | ❌ ⁸            |
+| JPEG, MJPEG            | ✅ 24 Mpixel   | ✅ 4096×4096 ¹² | ✅ 8192×8192 ¹²   | ✅ 1920×1080    |
+| AVS, AVS+              | ❌             | ❌ ⁵            | ❌ ⁵              | ❌ ⁸            |
+| RealVideo 8, 9         | ❓             | ❓              | ❓                | ❌ ⁸            |
 
 1. Files using quarter-pixel or global motion show slight differences from the CPU's picture;
    interlaced files with B-frames play on the CPU.
@@ -69,6 +69,7 @@ the CPU instead, on its own.
    after a boot fails.
 10. Some files come out wrong in their bottom rows.
 11. MPP gives VP9 to the RK3528A alone: a board's tree names the chip `rockchip,rk3528a`.
+12. 4:1:1 and 4:4:0 pictures are refused: neither DRM nor FFmpeg has a format to hand them out in.
 
 The S905L3's microcode decodes MJPEG into at most 4 pictures, the canvas registers it reads: a
 player holding more pictures than that copies them out. Its VC-1 microcode keeps the last two
@@ -90,7 +91,7 @@ playback, not playback itself.
 | VP9 profile 2 | 25   | 67     | ❓      | 75 ¹   |
 | VP8           | 45   | ➖     | ➖      | ➖     |
 | MPEG-4        | 32   | ➖     | ➖      | ➖     |
-| JPEG          | 28   | ❌     | ❌      | ❓     |
+| JPEG          | 28   | 66     | 64      | ❓     |
 
 1. Timed as 8-bit pictures, the S905L3's plain output for a 10-bit stream.
 
@@ -100,13 +101,12 @@ playback, not playback itself.
 | -------------------------- | ------------ | ------------ | ------------ | ------------ |
 | H.264                      | ✅ 4096×4096 | ✅ 8192×8192 | ✅ 8192×8192 | ✅ 1920×1088 |
 | HEVC                       | ➖           | ✅ 8192×8192 | ✅ 8192×8192 | ✅ 4096×2304 |
-| JPEG, MJPEG                | ✅ 4096×4096 | ❌ ¹         | ❌ ¹         | ➖           |
+| JPEG, MJPEG                | ✅ 4096×4096 | ✅ 8192×8192 | ✅ 8192×8192 | ➖           |
 | 10-bit input               | ➖           | ❓           | ❓           | ➖           |
-| H.264 Constrained Baseline | ✅           | ✅           | 🟡 ²         | ✅           |
-| H.264 High                 | ✅           | ✅           | 🟡 ²         | ➖           |
+| H.264 Constrained Baseline | ✅           | ✅           | 🟡 ¹         | ✅           |
+| H.264 High                 | ✅           | ✅           | 🟡 ¹         | ➖           |
 
-1. MPP encodes it; our FFmpeg's `rkmpp` encoders do not take it yet.
-2. The RK3518's encoder and MPP; `video.py --suite profile` not run on this SoC.
+1. The RK3518's encoder and MPP; `video.py --suite profile` not run on this SoC.
 
 ## Hardware encode speed at 3840×2160
 
@@ -116,7 +116,7 @@ Frames a second through the engine alone, the pictures from memory.
 | ----- | ---- | ------ | ------- | ------ |
 | H.264 | 24   | 14     | 14      | ➖     |
 | HEVC  | ➖   | 16     | 16      | 21     |
-| JPEG  | 11   | ❌     | ❌      | ➖     |
+| JPEG  | 11   | 12     | 13      | ➖     |
 
 ## Hardware shrinking while decoding
 

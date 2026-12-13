@@ -1,0 +1,138 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sat, 12 Dec 2026 07:30:00 -0500
+Subject: [PATCH] avcodec/rkmppenc: add an MJPEG encoder
+
+MPP encodes JPEG on the chips' video encoders. JPEG has a quality and no
+rate to hold: -q:v sets it as FFmpeg's own MJPEG encoder takes it, 2
+best and 31 worst, at MPP's fixed quality; without it MPP's default
+quality holds. Each picture carries its tables, so there is no global
+header, and its samples are full range, as a JPEG decoder takes them.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/configure b/configure
+index 0f624df..3b7336c 100755
+--- a/configure
++++ b/configure
+@@ -3424,6 +3424,7 @@ mjpeg_cuvid_decoder_deps="cuvid"
+ mjpeg_rkmpp_decoder_deps="rkmpp"
+ mjpeg_qsv_decoder_select="qsvdec"
+ mjpeg_qsv_encoder_deps="libmfx"
++mjpeg_rkmpp_encoder_deps="rkmpp"
+ mjpeg_qsv_encoder_select="qsvenc"
+ mjpeg_vaapi_encoder_deps="VAEncPictureParameterBufferJPEG"
+ mjpeg_vaapi_encoder_select="cbs_jpeg jpegtables vaapi_encode"
+diff --git a/libavcodec/Makefile b/libavcodec/Makefile
+index 577bc45..1d0d73a 100644
+--- a/libavcodec/Makefile
++++ b/libavcodec/Makefile
+@@ -517,6 +517,7 @@ OBJS-$(CONFIG_MJPEG_ENCODER)           += mjpegenc.o mjpegenc_common.o \
+ OBJS-$(CONFIG_MJPEGB_DECODER)          += mjpegbdec.o
+ OBJS-$(CONFIG_MJPEG_CUVID_DECODER)     += cuviddec.o
+ OBJS-$(CONFIG_MJPEG_QSV_ENCODER)       += qsvenc_jpeg.o
++OBJS-$(CONFIG_MJPEG_RKMPP_ENCODER)     += rkmppenc.o
+ OBJS-$(CONFIG_MJPEG_VAAPI_ENCODER)     += vaapi_encode_mjpeg.o
+ OBJS-$(CONFIG_MLP_DECODER)             += mlpdec.o mlpdsp.o
+ OBJS-$(CONFIG_MLP_ENCODER)             += mlpenc.o mlp.o
+diff --git a/libavcodec/allcodecs.c b/libavcodec/allcodecs.c
+index fcf241f..cc0dcbf 100644
+--- a/libavcodec/allcodecs.c
++++ b/libavcodec/allcodecs.c
+@@ -875,6 +875,7 @@ extern const FFCodec ff_hevc_vulkan_encoder;
+ extern const FFCodec ff_libkvazaar_encoder;
+ extern const FFCodec ff_mjpeg_cuvid_decoder;
+ extern const FFCodec ff_mjpeg_qsv_encoder;
++extern const FFCodec ff_mjpeg_rkmpp_encoder;
+ extern const FFCodec ff_mjpeg_qsv_decoder;
+ extern const FFCodec ff_mjpeg_vaapi_encoder;
+ extern const FFCodec ff_mp3_mediacodec_decoder;
+diff --git a/libavcodec/rkmppenc.c b/libavcodec/rkmppenc.c
+index 5b85201..8cf3950 100644
+--- a/libavcodec/rkmppenc.c
++++ b/libavcodec/rkmppenc.c
+@@ -214,6 +214,17 @@ refuse:
+     return AVERROR(ENOSYS);
+ }
+ 
++/* JPEG has a quality and nothing else: -q:v as FFmpeg's MJPEG takes it, 2 best, 31 worst */
++static void rkmpp_set_jpeg_quality(AVCodecContext *avctx, MppEncCfg cfg)
++{
++    mpp_enc_cfg_set_u32(cfg, "rc:mode", MPP_ENC_RC_MODE_FIXQP);
++    mpp_enc_cfg_set_s32(cfg, "jpeg:qf_min", 1);
++    mpp_enc_cfg_set_s32(cfg, "jpeg:qf_max", 99);
++    if (avctx->flags & AV_CODEC_FLAG_QSCALE)
++        mpp_enc_cfg_set_s32(cfg, "jpeg:q_factor",
++                            av_clip(103 - 3 * avctx->global_quality / FF_QP2LAMBDA, 1, 99));
++}
++
+ static av_cold int rkmpp_init_encoder(AVCodecContext *avctx)
+ {
+     RKMPPEncoderContext *ctx = avctx->priv_data;
+@@ -227,6 +238,9 @@ static av_cold int rkmpp_init_encoder(AVCodecContext *avctx)
+     case AV_CODEC_ID_HEVC:
+         codectype = MPP_VIDEO_CodingHEVC;
+         break;
++    case AV_CODEC_ID_MJPEG:
++        codectype = MPP_VIDEO_CodingMJPEG;
++        break;
+     default:
+         av_unreachable("Invalid codec_id");
+     }
+@@ -337,7 +351,9 @@ static av_cold int rkmpp_init_encoder(AVCodecContext *avctx)
+ 
+     mpp_enc_cfg_set_u32(cfg, "rc:drop_mode", MPP_ENC_RC_DROP_FRM_DISABLED);
+ 
+-    if ((ret = rkmpp_set_profile(avctx, cfg)) < 0)
++    if (avctx->codec_id == AV_CODEC_ID_MJPEG)
++        rkmpp_set_jpeg_quality(avctx, cfg);
++    else if ((ret = rkmpp_set_profile(avctx, cfg)) < 0)
+         return ret;
+ 
+     ret = ctx->mpi->control(ctx->enc, MPP_ENC_SET_CFG, cfg);
+@@ -350,8 +366,8 @@ static av_cold int rkmpp_init_encoder(AVCodecContext *avctx)
+     if (ret < 0)
+         return ret;
+ 
+-    ret = rkmpp_export_extradata(avctx);
+-    if (ret < 0)
++    // each JPEG picture carries its own tables
++    if (avctx->codec_id != AV_CODEC_ID_MJPEG && (ret = rkmpp_export_extradata(avctx)) < 0)
+         return ret;
+ 
+     return 0;
+@@ -604,7 +620,7 @@ static const AVClass rkmpp_enc_class = {
+     .option = rkmpp_options,
+ };
+ 
+-#define RKMPP_ENC(NAME, ID) \
++#define RKMPP_ENC(NAME, ID, RANGES) \
+     const FFCodec ff_##NAME##_rkmpp_encoder = { \
+         .p.name         = #NAME "_rkmpp", \
+         CODEC_LONG_NAME(#NAME " (rkmpp)"), \
+@@ -614,7 +630,7 @@ static const AVClass rkmpp_enc_class = {
+                           AV_CODEC_CAP_HARDWARE | AV_CODEC_CAP_ENCODER_FLUSH, \
+         .priv_data_size = sizeof(RKMPPEncoderContext), \
+         CODEC_PIXFMTS_ARRAY(rkmpp_pix_fmts), \
+-        .color_ranges   = AVCOL_RANGE_MPEG | AVCOL_RANGE_JPEG, \
++        .color_ranges   = RANGES, \
+         .init           = rkmpp_init_encoder, \
+         FF_CODEC_RECEIVE_PACKET_CB(rkmpp_receive), \
+         .close          = rkmpp_close_encoder, \
+@@ -626,9 +642,14 @@ static const AVClass rkmpp_enc_class = {
+     };
+ 
+ #if CONFIG_H264_RKMPP_ENCODER
+-RKMPP_ENC(h264, AV_CODEC_ID_H264)
++RKMPP_ENC(h264, AV_CODEC_ID_H264, AVCOL_RANGE_MPEG | AVCOL_RANGE_JPEG)
+ #endif
+ 
+ #if CONFIG_HEVC_RKMPP_ENCODER
+-RKMPP_ENC(hevc, AV_CODEC_ID_HEVC)
++RKMPP_ENC(hevc, AV_CODEC_ID_HEVC, AVCOL_RANGE_MPEG | AVCOL_RANGE_JPEG)
++#endif
++
++#if CONFIG_MJPEG_RKMPP_ENCODER
++// a JPEG decoder takes its samples as full range
++RKMPP_ENC(mjpeg, AV_CODEC_ID_MJPEG, AVCOL_RANGE_JPEG)
+ #endif

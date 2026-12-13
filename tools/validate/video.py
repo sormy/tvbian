@@ -626,7 +626,7 @@ ENGINES = {
                 "-c:v",
                 base_codec(c) + "_rkmpp",
             ]
-            if base_codec(c) not in ("mjpeg", "vc1")
+            if base_codec(c) != "vc1"
             else None
         ),
         "scale": lambda c, lines: ["-capture_max_height", str(lines)]
@@ -637,13 +637,17 @@ ENGINES = {
             "h264i422": "nv16",
             "h264i422frame": "nv16",
             "h264gray": "gray",
+            "mjpeg400": "gray",
+            "mjpeg422": "nv16",
+            "mjpeg444": "nv24",
         },
         # NV15 frames cannot be downloaded: 10-bit is checked by frames decoded
         "count_only": {"h264p10", "hevc10", "hevc10hdr", "vp9p2"},
         "field_decode": set(INTERLACED),
-        "fallback": r"larger than the hardware|unsupported by MPP|for soc \S+ unsupported|Unknown codec",
+        "fallback": r"larger than the hardware|unsupported by MPP|for soc \S+ unsupported|Unknown codec"
+        r"|Unsupported frame format",
         "irq": r"vdpu|rkvdec|jpegd|avsd|rkvenc",
-        "encoders": {"h264": "h264_rkmpp", "hevc": "hevc_rkmpp"},
+        "encoders": {"h264": "h264_rkmpp", "hevc": "hevc_rkmpp", "mjpeg": "mjpeg_rkmpp"},
     },
     "meson": {
         "decode": lambda c: [
@@ -1824,7 +1828,9 @@ def encode_case(
     eng = ENGINES[engine]
     out = f"{BOX_DIR}/enc.{codec}" if eng.get("encode_raw") else f"{BOX_DIR}/enc.mkv"
     before, irqs = dmesg_lines(), irq_count(eng["irq"])
-    src = ["-f", "lavfi", "-i", f"testsrc2=size={size}:rate=30", "-frames:v", str(FRAMES)]
+    # an input format the encoder lacks is converted from that format's picture, not the source's
+    picture = f"testsrc2=size={size}:rate=30" + (f",format={pix_fmt}" if pix_fmt else "")
+    src = ["-f", "lavfi", "-i", picture, "-frames:v", str(FRAMES)]
     quality = ["-q:v", "3"] if codec == "mjpeg" else ["-b:v", "40M"]
     quality = eng.get("encode_quality", {}).get(codec, quality)
     rc, log, secs = sh(
@@ -1880,10 +1886,7 @@ def encode_case(
     )
     raw(["-i", out], "enc")
     # the source as the encoder was given it: through its pixel format, a 565 or grey loss and all
-    picture = src[:-2]
-    if pix_fmt:
-        picture = ["-f", "lavfi", "-i", f"testsrc2=size={size}:rate=30,format={pix_fmt}"]
-    raw(picture, "src")
+    raw(src[:-2], "src")
     rc, cmp_, _ = sh(
         [ff, "-hide_banner", "-nostdin"]
         + [

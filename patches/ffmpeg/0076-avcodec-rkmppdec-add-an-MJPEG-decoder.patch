@@ -1,0 +1,247 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sat, 12 Dec 2026 06:20:00 -0500
+Subject: [PATCH] avcodec/rkmppdec: add an MJPEG decoder
+
+MPP decodes JPEG on the chips' JPEG engines. Its JPEG decoder takes no
+buffer from the frame group: each packet brings the frame it decodes
+into, as KEY_OUTPUT_FRAME in its meta, and a packet without one never
+gives a picture.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/configure b/configure
+index 91c6ab6..0f624df 100755
+--- a/configure
++++ b/configure
+@@ -3421,6 +3421,7 @@ hevc_v4l2m2m_decoder_deps="v4l2_m2m hevc_v4l2_m2m"
+ hevc_v4l2m2m_decoder_select="hevc_mp4toannexb_bsf"
+ hevc_v4l2m2m_encoder_deps="v4l2_m2m hevc_v4l2_m2m"
+ mjpeg_cuvid_decoder_deps="cuvid"
++mjpeg_rkmpp_decoder_deps="rkmpp"
+ mjpeg_qsv_decoder_select="qsvdec"
+ mjpeg_qsv_encoder_deps="libmfx"
+ mjpeg_qsv_encoder_select="qsvenc"
+diff --git a/libavcodec/Makefile b/libavcodec/Makefile
+index 0a52558..577bc45 100644
+--- a/libavcodec/Makefile
++++ b/libavcodec/Makefile
+@@ -511,6 +511,7 @@ OBJS-$(CONFIG_MIMIC_DECODER)           += mimic.o
+ OBJS-$(CONFIG_MISC4_DECODER)           += misc4.o
+ OBJS-$(CONFIG_MJPEG_DECODER)           += mjpegdec.o mjpegdec_common.o
+ OBJS-$(CONFIG_MJPEG_QSV_DECODER)       += qsvdec.o
++OBJS-$(CONFIG_MJPEG_RKMPP_DECODER)     += rkmppdec.o
+ OBJS-$(CONFIG_MJPEG_ENCODER)           += mjpegenc.o mjpegenc_common.o \
+                                           mjpegenc_huffman.o
+ OBJS-$(CONFIG_MJPEGB_DECODER)          += mjpegbdec.o
+diff --git a/libavcodec/allcodecs.c b/libavcodec/allcodecs.c
+index 91b3ff1..fcf241f 100644
+--- a/libavcodec/allcodecs.c
++++ b/libavcodec/allcodecs.c
+@@ -207,6 +207,7 @@ extern const FFCodec ff_mpeg2video_encoder;
+ extern const FFCodec ff_mpeg2video_decoder;
+ extern const FFCodec ff_mpeg4_encoder;
+ extern const FFCodec ff_mpeg4_decoder;
++extern const FFCodec ff_mjpeg_rkmpp_decoder;
+ extern const FFCodec ff_mjpeg_v4l2m2m_decoder;
+ extern const FFCodec ff_mjpeg_v4l2m2m_encoder;
+ extern const FFCodec ff_mpeg4_rkmpp_decoder;
+diff --git a/libavcodec/rkmppdec.c b/libavcodec/rkmppdec.c
+index 97b9194..ccac17e 100644
+--- a/libavcodec/rkmppdec.c
++++ b/libavcodec/rkmppdec.c
+@@ -46,6 +46,8 @@
+ #define RECEIVE_FRAME_TIMEOUT   100
+ #define FRAMEGROUP_MAX_FRAMES   16
+ #define INPUT_MAX_PACKETS       4
++// a JPEG's picture at 4:4:4, in 16x16 blocks, with room to spare
++#define JPEG_FRAME_BYTES(w, h)  (FFALIGN(w, 16) * FFALIGN(h, 16) * 4)
+ 
+ typedef struct {
+     MppCtx ctx;
+@@ -55,6 +57,7 @@ typedef struct {
+     char first_packet;
+     char eos_sent;
+     char eos_reached;
++    int jpeg_pending;               ///< JPEG packets MPP holds until their picture is done
+ 
+     AVBufferRef *frames_ref;
+     AVBufferRef *device_ref;
+@@ -83,6 +86,7 @@ static MppCodingType rkmpp_get_codingtype(AVCodecContext *avctx)
+     case AV_CODEC_ID_MPEG1VIDEO:
+     case AV_CODEC_ID_MPEG2VIDEO:    return MPP_VIDEO_CodingMPEG2;
+     case AV_CODEC_ID_H263:          return MPP_VIDEO_CodingH263;
++    case AV_CODEC_ID_MJPEG:         return MPP_VIDEO_CodingMJPEG;
+     case AV_CODEC_ID_MPEG4:         return MPP_VIDEO_CodingMPEG4;
+     case AV_CODEC_ID_VP8:           return MPP_VIDEO_CodingVP8;
+     case AV_CODEC_ID_VP9:           return MPP_VIDEO_CodingVP9;
+@@ -129,18 +133,77 @@ static enum AVPixelFormat rkmpp_get_swformat(MppFrameFormat mppformat)
+     }
+ }
+ 
++/*
++ * MPP's JPEG decoder takes a packet in an MPP buffer, which it holds until the
++ * picture is done, and writes the picture into a frame the packet brings.
++ */
++static int rkmpp_jpeg_packet(AVCodecContext *avctx, uint8_t *data, int size, MppPacket *packet)
++{
++    RKMPPDecodeContext *rk_context = avctx->priv_data;
++    RKMPPDecoder *decoder = rk_context->decoder;
++    MppBuffer stream = NULL, picture = NULL;
++    MppFrame frame = NULL;
++    int ret = AVERROR(ENOMEM);
++
++    if (!avctx->width || !avctx->height) {
++        av_log(avctx, AV_LOG_ERROR, "MJPEG needs the picture's size before its first packet\n");
++        return AVERROR(EINVAL);
++    }
++    if (mpp_buffer_get(decoder->frame_group, &stream, size) != MPP_OK ||
++        mpp_buffer_get(decoder->frame_group, &picture,
++                       JPEG_FRAME_BYTES(avctx->width, avctx->height)) != MPP_OK ||
++        mpp_frame_init(&frame) != MPP_OK) {
++        av_log(avctx, AV_LOG_ERROR, "Failed to get MPP buffers for a JPEG picture\n");
++        goto out;
++    }
++    memcpy(mpp_buffer_get_ptr(stream), data, size);
++    mpp_buffer_sync_end(stream);
++    if (mpp_packet_init_with_buffer(packet, stream) != MPP_OK)
++        goto out;
++    mpp_packet_set_length(*packet, size);
++    mpp_frame_set_buffer(frame, picture);
++    mpp_meta_set_frame(mpp_packet_get_meta(*packet), KEY_OUTPUT_FRAME, frame);
++    frame = NULL;
++    ret = 0;
++out:
++    if (frame)
++        mpp_frame_deinit(&frame);
++    if (picture)
++        mpp_buffer_put(picture);
++    if (stream)
++        mpp_buffer_put(stream);
++    return ret;
++}
++
++/* the packet and frame of a JPEG MPP would not take */
++static void rkmpp_jpeg_packet_free(MppPacket *packet)
++{
++    MppFrame frame = NULL;
++
++    if (mpp_meta_get_frame(mpp_packet_get_meta(*packet), KEY_OUTPUT_FRAME, &frame) == MPP_OK)
++        mpp_frame_deinit(&frame);
++    mpp_packet_deinit(packet);
++}
++
+ static int rkmpp_write_data(AVCodecContext *avctx, uint8_t *buffer, int size, int64_t pts)
+ {
+     RKMPPDecodeContext *rk_context = avctx->priv_data;
+     RKMPPDecoder *decoder = rk_context->decoder;
++    int jpeg = avctx->codec_id == AV_CODEC_ID_MJPEG;
+     int ret;
+     MppPacket packet;
+ 
+     // create the MPP packet
+-    ret = mpp_packet_init(&packet, buffer, size);
+-    if (ret != MPP_OK) {
+-        av_log(avctx, AV_LOG_ERROR, "Failed to init MPP packet (code = %d)\n", ret);
+-        return AVERROR_UNKNOWN;
++    if (jpeg) {
++        ret = rkmpp_jpeg_packet(avctx, buffer, size, &packet);
++        if (ret < 0)
++            return ret;
++    } else {
++        ret = mpp_packet_init(&packet, buffer, size);
++        if (ret != MPP_OK) {
++            av_log(avctx, AV_LOG_ERROR, "Failed to init MPP packet (code = %d)\n", ret);
++            return AVERROR_UNKNOWN;
++        }
+     }
+ 
+     // MPP counts microseconds; its MPEG-2 parser derives timestamps in them
+@@ -162,7 +225,12 @@ static int rkmpp_write_data(AVCodecContext *avctx, uint8_t *buffer, int size, in
+     else
+         av_log(avctx, AV_LOG_DEBUG, "Wrote %d bytes to decoder\n", size);
+ 
+-    mpp_packet_deinit(&packet);
++    if (jpeg && ret == MPP_OK)
++        decoder->jpeg_pending++;
++    else if (jpeg)
++        rkmpp_jpeg_packet_free(&packet);
++    else
++        mpp_packet_deinit(&packet);
+ 
+     return ret;
+ }
+@@ -395,7 +463,9 @@ static av_cold int rkmpp_init_decoder(AVCodecContext *avctx)
+         goto fail;
+     }
+ 
+-    ret = mpp_buffer_group_limit_config(decoder->frame_group, 0, FRAMEGROUP_MAX_FRAMES);
++    // JPEG buffers are ours, as many as the pictures held, the packets in MPP capped
++    ret = avctx->codec_id == AV_CODEC_ID_MJPEG ? MPP_OK :
++          mpp_buffer_group_limit_config(decoder->frame_group, 0, FRAMEGROUP_MAX_FRAMES);
+     if (ret) {
+         av_log(avctx, AV_LOG_ERROR, "Failed to set buffer group limit (code = %d)\n", ret);
+         ret = AVERROR_UNKNOWN;
+@@ -432,6 +502,9 @@ static int rkmpp_send_packet(AVCodecContext *avctx, const AVPacket *avpkt)
+     if (!avpkt->size) {
+         av_log(avctx, AV_LOG_DEBUG, "End of stream.\n");
+         decoder->eos_sent = 1;
++        // every JPEG packet is a whole picture: nothing to drain in MPP
++        if (avctx->codec_id == AV_CODEC_ID_MJPEG)
++            return 0;
+         ret = rkmpp_write_data(avctx, NULL, 0, 0);
+         if (ret)
+             av_log(avctx, AV_LOG_ERROR, "Failed to send EOS to decoder (code = %d)\n", ret);
+@@ -439,7 +512,7 @@ static int rkmpp_send_packet(AVCodecContext *avctx, const AVPacket *avpkt)
+     }
+ 
+     // on first packet, send extradata
+-    if (decoder->first_packet) {
++    if (decoder->first_packet && avctx->codec_id != AV_CODEC_ID_MJPEG) {
+         if (avctx->extradata_size) {
+             const uint8_t *extradata;
+             int extradata_size;
+@@ -493,6 +566,15 @@ static int rkmpp_retrieve_frame(AVCodecContext *avctx, AVFrame *frame)
+     }
+ 
+     if (mppframe) {
++        MppPacket used = NULL;
++
++        // a JPEG packet MPP held until its picture was done
++        if (mpp_meta_get_packet(mpp_frame_get_meta(mppframe), KEY_INPUT_PACKET, &used) == MPP_OK &&
++            used) {
++            mpp_packet_deinit(&used);
++            decoder->jpeg_pending--;
++        }
++
+         // Check whether we have a special frame or not
+         if (mpp_frame_get_info_change(mppframe)) {
+             av_log(avctx, AV_LOG_INFO, "Decoder noticed an info change (%dx%d), format=%d\n",
+@@ -639,7 +721,8 @@ static int rkmpp_retrieve_frame(AVCodecContext *avctx, AVFrame *frame)
+             av_log(avctx, AV_LOG_ERROR, "Failed to retrieve the frame buffer, frame is dropped (code = %d)\n", ret);
+             mpp_frame_deinit(&mppframe);
+         }
+-    } else if (decoder->eos_reached) {
++    } else if (decoder->eos_reached ||
++               (avctx->codec_id == AV_CODEC_ID_MJPEG && decoder->eos_sent && !decoder->jpeg_pending)) {
+         return AVERROR_EOF;
+     } else if (ret == MPP_ERR_TIMEOUT) {
+         av_log(avctx, AV_LOG_DEBUG, "Timeout when trying to get a frame from MPP\n");
+@@ -670,7 +753,8 @@ static int rkmpp_receive_frame(AVCodecContext *avctx, AVFrame *frame)
+             av_log(avctx, AV_LOG_ERROR, "Failed to get decoder used slots (code = %d).\n", ret);
+             return ret;
+         }
+-        input_full = usedslots >= INPUT_MAX_PACKETS;
++        // MPP does not count the JPEG packets it holds
++        input_full = usedslots >= INPUT_MAX_PACKETS || decoder->jpeg_pending >= INPUT_MAX_PACKETS;
+         if (input_full)
+             break;
+ 
+@@ -775,6 +859,7 @@ static const AVOption rkmpp_options[] = {
+ 
+ RKMPP_DEC(h264,  AV_CODEC_ID_H264,          "h264_mp4toannexb")
+ RKMPP_DEC(hevc,  AV_CODEC_ID_HEVC,          "hevc_mp4toannexb")
++RKMPP_DEC(mjpeg, AV_CODEC_ID_MJPEG,         NULL)
+ RKMPP_DEC(mpeg1, AV_CODEC_ID_MPEG1VIDEO,    NULL)
+ RKMPP_DEC(mpeg2, AV_CODEC_ID_MPEG2VIDEO,    NULL)
+ RKMPP_DEC(h263,  AV_CODEC_ID_H263,          NULL)

@@ -1,0 +1,39 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] avcodec/rkmppdec: export 4:4:4 frames
+
+MPP decodes a 4:4:4 JPEG into YUV444SP, which the decoder refused as an
+unsupported frame format. Export it as DRM_FORMAT_NV24, read back as
+NV24; its chroma rows hold U and V at full width, twice the luma pitch.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/libavcodec/rkmppdec.c b/libavcodec/rkmppdec.c
+index ccac17e..3322d0f 100644
+--- a/libavcodec/rkmppdec.c
++++ b/libavcodec/rkmppdec.c
+@@ -116,6 +116,7 @@ static uint32_t rkmpp_get_frameformat(MppFrameFormat mppformat)
+     case MPP_FMT_YUV420SP:          return afbc ? DRM_FORMAT_YUV420_8BIT : DRM_FORMAT_NV12;
+     case MPP_FMT_YUV420SP_10BIT:    return afbc ? DRM_FORMAT_YUV420_10BIT : DRM_FORMAT_NV15;
+     case MPP_FMT_YUV422SP:          return afbc ? 0 : DRM_FORMAT_NV16;
++    case MPP_FMT_YUV444SP:          return afbc ? 0 : DRM_FORMAT_NV24;
+     case MPP_FMT_YUV400:            return afbc ? 0 : DRM_FORMAT_R8;
+     default:                        return 0;
+     }
+@@ -128,6 +129,7 @@ static enum AVPixelFormat rkmpp_get_swformat(MppFrameFormat mppformat)
+     // NV15 has no AVPixelFormat; this one names its samples
+     case MPP_FMT_YUV420SP_10BIT:    return AV_PIX_FMT_YUV420P10;
+     case MPP_FMT_YUV422SP:          return AV_PIX_FMT_NV16;
++    case MPP_FMT_YUV444SP:          return AV_PIX_FMT_NV24;
+     case MPP_FMT_YUV400:            return AV_PIX_FMT_GRAY8;
+     default:                        return AV_PIX_FMT_NONE;
+     }
+@@ -687,7 +689,8 @@ static int rkmpp_retrieve_frame(AVCodecContext *avctx, AVFrame *frame)
+ 
+             layer->planes[1].object_index = 0;
+             layer->planes[1].offset = uv_offset;
+-            layer->planes[1].pitch = pitch;
++            // NV24 interleaves full-width U and V
++            layer->planes[1].pitch = (mppformat & MPP_FRAME_FMT_MASK) == MPP_FMT_YUV444SP ? pitch * 2 : pitch;
+ 
+             // MPP decoder needs to be closed only when all frames have been released.
+             framecontext->frame = mppframe;

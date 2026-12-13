@@ -101,6 +101,57 @@ The vendor kernel, 6.1: its patches and fixes.
 - Scale: any width at or below the mode's, height full or half; 3/4, 1/4 and 1/8 of both refused,
   twice the mode refused. Every `NV12` capture taken was right.
 
+## 2026-12-12 — MJPEG through `mjpeg_rkmpp` (FFmpeg `0076`, `0077`)
+
+- Our FFmpeg had no `mjpeg_rkmpp`; MPP decodes JPEG on `jpegd` (`/proc/mpp_service/jpegd` on the M2
+  Plus and the 3518).
+- First cut, MJPEG added to the decoder list alone: every clip hung to the 60 s kill. MPP's
+  `mpi_dec_test` drives MJPEG through its advanced path: each packet brings the frame it decodes
+  into, `KEY_OUTPUT_FRAME` in its meta.
+- Second, with that frame: "Get no buffer from input packet". `mpp_put_packet` copies a packet
+  without an MPP buffer into plain memory, which the JPEG path cannot read; a packet on an MPP
+  buffer goes in as it is, held until its picture is done and handed back as `KEY_INPUT_PACKET`.
+- Third, both: 3 pictures from each clip, but a 300-picture clip stopped at 8. MPP does not count
+  the JPEG packets it holds in `MPP_DEC_GET_STREAM_COUNT`, so the send loop ran ahead and the
+  16-buffer group ran dry, two buffers a picture. Capping JPEG packets in flight at
+  `INPUT_MAX_PACKETS` fixed `-f null`; a PSNR filter holding hardware pictures for the slower
+  software ones still lost 26 and 1 of 300 in two runs. The group's cap is left off for MJPEG, whose
+  buffers are all ours: five runs after, 300 of 300, 76.74 dB each.
+- MPP's YUV444SP was refused as an unsupported format; `0077` hands it out as `NV24`, the chroma
+  pitch twice the luma's. MPP's YUV411SP (`0xe`) and YUV440SP (`0xd`) have no DRM format and stay
+  refused. MPP also refuses FFmpeg's own 4:2:2 and 4:4:4 JPEGs, whose vertical sampling factors are
+  doubled (2x2:1x2:1x2): "Unsupported YCbCr Format"; libjpeg's factors decode.
+- M2 Plus, 6.1.172, against FFmpeg's software decoder: 48x48 65.9 dB, 1080p 76.8, 4K 77.5, 4096x4096
+  79.6; libjpeg 4:2:2 76.4, 4:4:4 77.3, gray 82.2. `video.py --engine rkmpp --only '^mjpeg'`: decode
+  passes 48x48 to 8192x8192, conceal and every corrupt case pass, 4:1:1 refused, scale `full`. 300
+  pictures of 1080p: 224 fps and 0.5 s of CPU, software 59 fps and 5.3 s. 4K: 64 fps.
+- 3518, 6.1.172: the same PSNR at every size and sampling, 300 of 300; 4K 66 fps. FFmpeg 9's build
+  of both patches gives the same numbers there.
+
+## 2026-12-12 — MJPEG encode through `mjpeg_rkmpp` (FFmpeg `0078`)
+
+- MPP encodes JPEG at fixed quality, `jpeg:q_factor` 1 to 99. `0078` takes `-q:v` as FFmpeg's MJPEG
+  does, `103 - 3q` as `mjpeg_v4l2m2m` (`0033`); no rate, no global header, full range only. Without
+  `-q:v` MPP keeps its own start: 76 MB for 300 1080p pictures, 64.6 dB.
+- The first build failed to apply: `0078` was written over `9999`, which the series applies after
+  it. It is now written against the code before `9999`, and `9999`'s `rkmppenc.c` hunks after it.
+- MPP warns `qf_min 0` and `qf_max 0` out of range when they are left unset; `0078` sets 1 and 99,
+  as `mpi_enc_test` does.
+- M2 Plus, 6.1.172, 300 pictures of 1080p decoded in software against the source: `-q:v 2` 52 MB
+  51.7 dB, `10` 21 MB 37.4 dB, `31` 11 MB 29.7 dB. 600 pictures from memory: 166 fps and 2.2 s of
+  CPU; FFmpeg's software MJPEG 53 fps and 43.7 s. `video.py --suite encode`: 1280x720 to 8192x8192
+  pass at 49.5 to 51.8 dB, 16384x8640 refused; 4K 13.0 fps.
+- 3518, 6.1.172: the same sizes and PSNR, 4K 11.9 fps; 16384x8640 skipped for memory. FFmpeg 9's
+  build: the same sizes, 158 fps from memory. Its own PSNR run read a worst picture near 24 dB at
+  every quality; the same files measured by FFmpeg 7.1 have none below 50.6.
+- Pictures from `h264_rkmpp`, DRM PRIME at video range, are refused at the filter graph: FFmpeg
+  cannot convert them to the full range the encoder takes.
+- `video.py --suite input`'s gray read `broken` for every encoder on every box, chroma 9.7 dB. The
+  colour source was encoded with `-pix_fmt gray`; no encoder takes gray, so FFmpeg converted the
+  colour picture to NV12 and compared it with a gray reference. The input is now the picture in its
+  own format: gray passes on `h264_rkmpp`, `hevc_rkmpp` and `mjpeg_rkmpp`, and every format's PSNR
+  rose from about 35 to 43 to 49 dB.
+
 ## 2026-12-12 — The scaled picture only for 8-bit 4:2:0 (MPP `0005`)
 
 - M2 Plus, 6.1.172, `video.py --suite scale` at 3840x2160 before: `h264422` 9.7 dB; `h264gray`

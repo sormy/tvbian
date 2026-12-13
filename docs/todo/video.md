@@ -29,8 +29,6 @@ FFmpeg's, and what no chip has measured yet.
 - [ ] next2's encoder takes HEVC past 5120x2880: its cap followed MPP's wide encodes garbling, which
       was MPP's line buffer sized short; whether the mainline driver sizes it the same way is
       unknown.
-- [ ] MJPEG decode: MPP's JPEG decoder takes an output buffer with each packet, its task API.
-- [ ] MJPEG encode: an `mjpeg_rkmpp` encoder.
 - [ ] AVS, AVS+: a sample, then an `rkmpp` decoder for each.
 - [ ] VC-1 and RealVideo: whether MPP decodes them on this chip.
 - [ ] AFBC and the ½ picture together: MPP stalls asked for both.
