@@ -18,7 +18,7 @@ screen, a speaker or a cable, is the list in the same doc.
 | `gpu.py`        | GLES conformance: dEQP against Mesa CI's expectations, from the host        |
 | `screen.py`     | the GPU's frames at 1080p and 4K, by writeback, against llvmpipe's          |
 | `tiles.py`      | no render target whose last 16-row tile runs into the buffer after it       |
-| `stream.py`     | Moonlight on the host streaming the box's desktop through Sunshine          |
+| `stream.py`     | Moonlight on the host streaming the box's desktop; its frames' order        |
 | `va_driver.py`  | the VA driver's suite on a box: every clip, both clients, its speed         |
 | `desktop.py`    | a session on a box: its defaults and switch, and the session a user runs    |
 | `browser.py`    | each browser on a box: synthetic clips, frames presented, decoded where     |

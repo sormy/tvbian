@@ -2,12 +2,15 @@
 """A Moonlight stream of the box's desktop, from the host, while the box plays a synthetic clip:
 Moonlight's frames received, decoded and shown a second, the frames the network dropped, the box's
 latency and Moonlight's waits for a keyframe; Sunshine's keyframe requests, import failures and
-capture or encoder rebuilds. Then a stream asked while the box's output is off: Sunshine refuses it
+capture or encoder rebuilds. On macOS, Moonlight's window recorded: each frame's number, drawn in
+bars across the clip's top, read back to find frames older than the one before, frames torn, and
+the new pictures a second. Then a stream asked while the box's output is off: Sunshine refuses it
 and keeps running, and the output comes back on.
 
 On the host, with Moonlight paired with the box's Sunshine:
   stream.py --box root@<box> [--seconds 30]
-Needs the box's desktop user logged in and Sunshine running in that session. Exit 1 on any FAIL.
+Needs the box's desktop user logged in and Sunshine running in that session, and on macOS the
+terminal's Screen Recording and Accessibility permissions. Exit 1 on any FAIL.
 """
 
 from __future__ import annotations
@@ -35,7 +38,7 @@ APP = "Desktop"
 RESOLUTION = "1920x1080"
 FRAME_RATE = 60
 STREAM_S = 30
-CLIP = REPO / "build/validate/stream/clip-1080p60.mp4"
+CLIP = REPO / "build/validate/stream/numbered-1080p60.mp4"
 CLIP_SECONDS = 30
 BOX_CLIP = "/var/tmp/tvb-stream-clip.mp4"
 SUNSHINE_UNIT = "app-dev.lizardbyte.app.Sunshine.service"
@@ -66,6 +69,85 @@ SUNSHINE_EVENTS = {
 NO_MONITOR = "No monitor to capture"
 # encoders made before it are Sunshine probing which it has
 SESSION_START = "New streaming session started"
+ENCODER = re.compile(r"Creating encoder \[(\w+)\]")
+ADAPTER = re.compile(r"config: 'adapter_name' = (\S+)")
+# the GPU's render node, linked so by tvb-va-driver, whose drop-in gives it Sunshine
+VA_NODE = "/dev/dri/va"
+VA_SUFFIX = "_vaapi"
+# each clip frame's number in bars across its top, the low bit leftmost: white a 1
+FRAME_BITS = 16
+BAR_BAND_SHARE = 0.1
+BAR_ROW_SHARES = (0.25, 0.75)
+BLACK, WHITE_THRESHOLD = 0, 128
+NEW_PICTURE_SHARE = 0.9
+# a step back past half the clip is its loop
+LOOP_SHARE = 0.5
+SCREEN_DEVICE = re.compile(r"\[(\d+)\] Capture screen 0")
+# macOS's standard title bar, in points, above Moonlight's picture
+TITLE_BAR_PT = 28
+MOONLIGHT_WINDOW = (
+    'tell application "System Events" to tell process "Moonlight" '
+    "to get {position, size} of window 1"
+)
+SCREEN_POINTS = 'ObjC.import("AppKit"); $.NSScreen.mainScreen.frame.size.width'
+
+
+@dataclass(frozen=True)
+class Rect:
+    """A rectangle as shares of the one around it."""
+
+    x: float
+    y: float
+    w: float
+    h: float
+
+    def at(self, u: float, v: float) -> tuple[float, float]:
+        return self.x + u * self.w, self.y + v * self.h
+
+
+def fit(inner: tuple[int, int], outer: tuple[int, int]) -> Rect:
+    """Where a picture shown whole and centred lands in another, its aspect kept."""
+    scale = min(outer[0] / inner[0], outer[1] / inner[1])
+    w, h = inner[0] * scale / outer[0], inner[1] * scale / outer[1]
+    return Rect((1 - w) / 2, (1 - h) / 2, w, h)
+
+
+def bar_points(
+    clip: tuple[int, int], output: tuple[int, int], stream: tuple[int, int], window: tuple[int, int]
+) -> list[list[tuple[int, int]]]:
+    """Each sampled row's point in each bar, in the window's pixels: the clip full screen on the
+    output, the output fitted into the stream, the stream into Moonlight's window."""
+    rects = [fit(clip, output), fit(output, stream), fit(stream, window)]
+
+    def place(u: float, v: float) -> tuple[int, int]:
+        for rect in rects:
+            u, v = rect.at(u, v)
+        return int(u * window[0]), int(v * window[1])
+
+    return [
+        [place((bit + 0.5) / FRAME_BITS, BAR_BAND_SHARE * row) for bit in range(FRAME_BITS)]
+        for row in BAR_ROW_SHARES
+    ]
+
+
+def frame_number(luma: bytes, width: int, points: list[tuple[int, int]]) -> int:
+    return sum(
+        1 << bit for bit, (x, y) in enumerate(points) if luma[y * width + x] > WHITE_THRESHOLD
+    )
+
+
+def order_verdict(rows: list[tuple[int, ...]], clip_frames: int, recorded_rate: float) -> str:
+    """Frames read back from the recording: none older than the one before, none torn, and new
+    pictures at the clip's rate."""
+    numbers = [row[0] for row in rows]
+    pairs = list(zip(numbers, numbers[1:]))
+    back = sum(0 < before - after < clip_frames * LOOP_SHARE for before, after in pairs)
+    torn = sum(len(set(row)) > 1 for row in rows)
+    rate = sum(before != after for before, after in pairs) / max(len(pairs), 1) * recorded_rate
+    found = f"{len(rows)} frames, {back} older than the one before, {torn} torn, "
+    found += f"new pictures {rate:.1f} a second"
+    in_order = rows and not back and not torn and rate >= FRAME_RATE * NEW_PICTURE_SHARE
+    return f"pass: {found}" if in_order else f"failed: {found}"
 
 
 def moonlight_stats(log: str) -> dict[str, float] | None:
@@ -84,6 +166,24 @@ def sunshine_events(log: str) -> dict[str, int]:
     streamed = log.partition(SESSION_START)[2]
     counts["rebuilds"] = max(len(SUNSHINE_EVENTS["rebuilds"].findall(streamed)) - 1, 0)
     return counts
+
+
+def stream_encoder(log: str) -> str | None:
+    """The encoder Sunshine made for the stream, after its probes."""
+    found = ENCODER.search(log.partition(SESSION_START)[2])
+    return found.group(1) if found else None
+
+
+def adapter(log: str) -> str | None:
+    """The node Sunshine was given to encode on."""
+    found = ADAPTER.search(log)
+    return found.group(1) if found else None
+
+
+def encoder_verdict(encoder: str | None, node: str | None) -> str:
+    found = f"{encoder or 'none'} on {node or 'no node named'}"
+    through_va = encoder is not None and encoder.endswith(VA_SUFFIX) and node == VA_NODE
+    return f"pass: {found}" if through_va else f"failed: {found}, not VA on {VA_NODE}"
 
 
 def wait_for(ready: Callable[[], bool], seconds: float) -> bool:
@@ -122,9 +222,21 @@ class Desktop:
     def sunshine_log_since(self, line: int) -> str:
         return self.run(f"tail -n +{line + 1} ~{self.user}/{SUNSHINE_LOG}")
 
+    def outputs(self) -> list[dict[str, object]]:
+        return json.loads(self.as_user("wlr-randr --json") or "[]")
+
     def output(self) -> str:
-        outputs = json.loads(self.as_user("wlr-randr --json") or "[]")
-        return next((o["name"] for o in outputs if o.get("enabled")), "")
+        return next((str(o["name"]) for o in self.outputs() if o.get("enabled")), "")
+
+    def output_size(self) -> tuple[int, int] | None:
+        """The enabled output's mode, in pixels, as Sunshine captures it."""
+        for output in self.outputs():
+            modes = output.get("modes")
+            if output.get("enabled") and isinstance(modes, list):
+                for mode in modes:
+                    if isinstance(mode, dict) and mode.get("current"):
+                        return int(mode["width"]), int(mode["height"])
+        return None
 
 
 def desktop_of(box: str) -> Desktop | None:
@@ -169,13 +281,79 @@ class Moonlight:
         return self.log()
 
 
+class Recording:
+    """Moonlight's picture as the host's screen shows it, recorded by FFmpeg's avfoundation."""
+
+    def __init__(self, seconds: int, path: Path) -> None:
+        self.path = path
+        position, size = self.window()
+        scale = self.scale()
+        self.size = (int(size[0] * scale), int((size[1] - TITLE_BAR_PT) * scale))
+        x, y = int(position[0] * scale), int((position[1] + TITLE_BAR_PT) * scale)
+        crop = f"crop={self.size[0]}:{self.size[1]}:{x}:{y}"
+        command = ["ffmpeg", "-v", "error", "-y", "-f", "avfoundation", "-capture_cursor", "0"]
+        command += ["-framerate", str(FRAME_RATE), "-pixel_format", "nv12"]
+        command += ["-i", f"{self.screen()}:none", "-t", str(seconds), "-vf", crop]
+        command += ["-c:v", "h264_videotoolbox", "-b:v", "40M", str(path)]
+        self.process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
+    @staticmethod
+    def window() -> tuple[tuple[int, int], tuple[int, int]]:
+        found = subprocess.run(
+            ["osascript", "-e", MOONLIGHT_WINDOW], capture_output=True, text=True
+        )
+        x, y, w, h = (int(n) for n in found.stdout.split(","))
+        return (x, y), (w, h)
+
+    def scale(self) -> float:
+        """Pixels a point: the screen device's width over the main screen's in points."""
+        points = subprocess.run(
+            ["osascript", "-l", "JavaScript", "-e", SCREEN_POINTS], capture_output=True, text=True
+        )
+        probe = ["ffmpeg", "-f", "avfoundation", "-i", f"{self.screen()}:none", "-frames:v", "1"]
+        probe += ["-f", "null", "-"]
+        shown = subprocess.run(probe, capture_output=True, text=True).stderr
+        pixels = re.search(r"Video: \w+.*?, (\d+)x\d+", shown)
+        return int(pixels.group(1)) / float(points.stdout) if pixels else 1.0
+
+    @staticmethod
+    def screen() -> str:
+        listed = subprocess.run(
+            ["ffmpeg", "-f", "avfoundation", "-list_devices", "true", "-i", ""],
+            capture_output=True,
+            text=True,
+        ).stderr
+        found = SCREEN_DEVICE.search(listed)
+        return found.group(1) if found else "1"
+
+    def rows(self, points: list[list[tuple[int, int]]]) -> list[tuple[int, ...]]:
+        """Each recorded frame's numbers, one a sampled row, once the recording ends."""
+        self.process.wait()
+        luma = subprocess.run(
+            ["ffmpeg", "-v", "error", "-i", str(self.path), "-f", "rawvideo"]
+            + ["-pix_fmt", "gray", "-"],
+            capture_output=True,
+        ).stdout
+        frame = self.size[0] * self.size[1]
+        return [
+            tuple(frame_number(luma[i : i + frame], self.size[0], row) for row in points)
+            for i in range(0, len(luma) - frame + 1, frame)
+        ]
+
+
 def make_clip() -> None:
     if CLIP.exists():
         return
     CLIP.parent.mkdir(parents=True, exist_ok=True)
     video = f"testsrc2=size={RESOLUTION}:rate={FRAME_RATE}:duration={CLIP_SECONDS}"
+    band = f"h=ih*{BAR_BAND_SHARE}"
+    bars = [f"drawbox=x=0:y=0:w=iw:{band}:color=black:t=fill"] + [
+        f"drawbox=x=iw*{bit}/{FRAME_BITS}:y=0:w=iw/{FRAME_BITS}:{band}:color=white:t=fill"
+        f":enable='bitand(n,{1 << bit})'"
+        for bit in range(FRAME_BITS)
+    ]
     subprocess.run(
-        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", video]
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", video, "-vf", ",".join(bars)]
         + ["-pix_fmt", "yuv420p", "-c:v", "libx264", str(CLIP)],
         check=True,
     )
@@ -195,12 +373,15 @@ def stream(desktop: Desktop, host: str, seconds: int, work: Path) -> Iterator[tu
         if not wait_for(lambda: FIRST_PACKET in moonlight.log(), FIRST_PACKET_TIMEOUT_S):
             yield "desktop", f"failed: no picture within {FIRST_PACKET_TIMEOUT_S} s"
             return
+        recording = Recording(seconds, work / "moonlight.mp4") if sys.platform == "darwin" else None
         streamed = wait_for(lambda: moonlight.process.poll() is not None, seconds)
+        rows = recording.rows(order_points(desktop, recording)) if recording else None
     finally:
         log = moonlight.stop()
         desktop.run("pkill -x mpv")
     stats = moonlight_stats(log)
-    events = sunshine_events(desktop.sunshine_log_since(start))
+    streamed_log = desktop.sunshine_log_since(start)
+    events = sunshine_events(streamed_log)
     found = ", ".join(f"{k} {v:g}" for k, v in (stats or {}).items())
     found += "; Sunshine " + ", ".join(f"{k} {v}" for k, v in events.items())
     if streamed:
@@ -211,6 +392,18 @@ def stream(desktop: Desktop, host: str, seconds: int, work: Path) -> Iterator[tu
         yield "desktop", f"failed: Sunshine restarted; {found}"
     else:
         yield "desktop", f"pass: {found}"
+    node = adapter(desktop.sunshine_log_since(0))
+    yield "encoder", encoder_verdict(stream_encoder(streamed_log), node)
+    if rows is None:
+        yield "order", "UNTESTED: Moonlight's window is recorded on macOS alone"
+    else:
+        yield "order", order_verdict(rows, CLIP_SECONDS * FRAME_RATE, FRAME_RATE)
+
+
+def order_points(desktop: Desktop, recording: Recording) -> list[list[tuple[int, int]]]:
+    width, height = (int(n) for n in RESOLUTION.split("x"))
+    output = desktop.output_size() or (width, height)
+    return bar_points((width, height), output, (width, height), recording.size)
 
 
 def output_off(desktop: Desktop, host: str, work: Path) -> Iterator[tuple[str, str]]:

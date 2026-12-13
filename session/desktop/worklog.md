@@ -211,6 +211,48 @@
   rebuilds from the session's start: the same log, 4 before, 0 after. Run again: `received 23.47`,
   `rebuilds 0`, `output-off` passing.
 
+## 2026-12-10 — Sunshine held, and on the VA driver by its unit
+
+- Held as `tvb-va-driver` is, which it now depends on. `tvb-va-driver` ships a drop-in for
+  Sunshine's user service: `ExecStart=/usr/bin/sunshine encoder=vaapi adapter_name=/dev/dri/va`,
+  arguments overriding the user's own `sunshine.conf`. On the M2 Plus: the command line as set,
+  `config: 'adapter_name' = /dev/dri/va`, `/dev/dri/va` linking `renderD128`.
+- `stream.py`'s new `encoder` check: `pass: hevc_vaapi on /dev/dri/va`.
+- The owner sees Moonlight on the Mac show old and new frames interleaved during the run. FFmpeg's
+  `hevc_vaapi` and `h264_vaapi` through the driver on the box, 300 frames each carrying its number:
+  decoded in order, none backwards, none missing. The encoder alone keeps order; the capture is
+  next.
+
+- Sunshine's packets dumped (a scratch build writing each encoded packet to a file) while mpv plays
+  a 60 fps clip numbered in bars, streamed to Moonlight at 1920x1080: 335 frames, each picture
+  twice, 5 clip frames between new pictures (about 12 a second), 8 frames 1 or 2 clip frames older
+  than the one before, 5 torn. The encoder alone keeps order, so the capture is next: labwc's
+  `wlr-screencopy`, which Sunshine paces at 60 Hz.
+- `grim` captures the clip's bars 300 times, 185 ms apart, through the same `wlr-screencopy` into
+  shared memory: frame numbers rising, none backwards, where Sunshine's rate would give about 7.
+  Left: Sunshine's dmabuf copy at 60 Hz and its GPU conversion before the encoder.
+- Sunshine's NV12 conversion ends in `glFlush`; a scratch build with `glFinish` there: 124 frames,
+  none torn, none encoded twice, 6 clip frames apart, steady after the first 60, which hold 9 swaps
+  of neighbouring pictures (255, 248, 271, 259). The VA driver encodes a surface without waiting for
+  the GPU's write fence on its dmabuf; the swaps at the stream's start are a second fault.
+- The VA driver waits for an input surface's write fence before an encode (`surface_wait_writes` in
+  `encode_end_picture`); Sunshine's own `glFlush` kept: 331 frames, none torn (5 before). Still each
+  picture twice, about 12 new a second. 5 steps back, each after a picture from ahead (250, 266,
+  260): a shown video buffer rewritten by a newer decode while the capture reads it.
+- The driver waits for a decode's target to be idle too (`surface_wait_idle`), mpv on it: 334 frames
+  clean, then 580 with 3 torn and 2 back, all within 8 frames of the clip's loop.
+- `stream.py` gains its `order` check: the clip's frame numbers in bars (16 `drawbox`es, each
+  switched by a bit of `n`), Moonlight's window recorded by FFmpeg's avfoundation on the Mac, its
+  place from System Events, the bars' place by fitting clip into output, output into stream, stream
+  into window. The installed driver:
+  `failed: 1800 frames, 97 older than the one before, 10 torn, new pictures 11.5 a second`. The
+  driver with both waits, bind-mounted over the installed one for the run: 0 older, 0 torn, 8.8 a
+  second, Moonlight's host latency 183 ms against 29.
+- The GPU scheduler's trace, 8 s of a stream on the installed driver: the Mali-450's fragment
+  processor busy 96% of the time. labwc's jobs (the screen copies) 47.7 a second, median 1.97 ms,
+  60% of the time; Sunshine's (its NV12 conversion) 47.6 a second, median 1.26 ms, 35%. A stream
+  that waits for the GPU's work runs at what is left: about 9 pictures a second.
+
 ## 2026-12-10 — a stream captured by the display's writeback
 
 - Sunshine on the M2 Plus with the installed VA driver (2026-12-07): `stream.py` received 22.83,

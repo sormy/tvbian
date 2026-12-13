@@ -417,6 +417,8 @@ to probe:
 - [ ] **The cursor smooth while a video stutters**: the owner sees both at once.
 - [ ] 👤 On the Mac, `sudo ifconfig awdl0 down`, then `tools/validate/stream.py`: whether its 80–100
       ms losses on Wi-Fi are AWDL's channel hops; `sudo ifconfig awdl0 up` after.
+- [ ] **A stream shows a playing video's frames in order and at its rate**: no frame older than the
+      one before it, none torn, and new pictures at the video's rate; `stream.py` checks it.
 - [ ] **The writeback capture on `ext-image-copy-capture-v1`, sendable upstream**: wlroots `0010`
       extends `wlr-screencopy`, and takes a buffer smaller than the frame it announced. Durable: the
       backend's writeback and its capture split, one change each, the sizes a writeback takes
@@ -482,6 +484,63 @@ to probe:
   and labwc shows it as asked: on the M2 Plus, the bubble at (500, 45), 503×52 logical pixels, and
   the video from y 78 lose the bubble's lower third.
 - The fix is in Chromium's source: overlay subsurfaces stacked below the window's bubbles.
+
+## Appendix: a stream's frames out of order
+
+Sunshine 2026.1210.14002 on the M2 Plus, capturing through labwc's `wlr-screencopy`
+(`capture = wlr`, paced at 60 Hz) and encoding `hevc_vaapi` on `/dev/dri/va`. mpv plays a 60 fps
+clip full screen on the 2256x1504 output, each frame's number in bars across its top; Moonlight
+streams 1920x1080 at 60.
+
+| Measure, Sunshine's own packets   | Found                             |
+| --------------------------------- | --------------------------------- |
+| frames encoded                    | 335 in about 14 s                 |
+| each picture                      | encoded twice                     |
+| clip frames between new pictures  | 5: about 12 new pictures a second |
+| a frame older than the one before | 8 of 335, 1 or 2 clip frames back |
+| torn: two numbers in one frame    | 5 of 335                          |
+
+FFmpeg's `hevc_vaapi` and `h264_vaapi` through the driver on the same clip keep all 300 frames in
+order, so the old frames come from the capture, the compositor's or Sunshine's handling of it.
+`grim`, the same protocol into shared memory, 300 captures of the bars 185 ms apart: none older than
+the one before. What Sunshine adds is left: the copy into a dmabuf, at 60 Hz, and its GPU conversion
+to NV12 before the encoder reads it. `stream.py`'s counts miss all three: it reads Moonlight's
+received frames, the repeats among them.
+
+Sunshine's conversion ends in `glFlush`, and the encoder reads the VA surface at once. With
+`glFinish` there instead (a scratch build), 124 frames: none torn, no picture encoded twice, 6 clip
+frames between pictures, steady after the first 60. Those first 60 hold 9 swaps of neighbouring
+pictures (255, 248, 271, 259). So the encoder reads a surface the GPU is still drawing: the driver
+does not wait for the dmabuf's write fence. The swaps at the start are a second fault.
+
+The driver waiting for an input surface's write fence before encoding (`surface_wait_writes`),
+upstream's `glFlush` kept: 331 frames, none torn. Each picture is still encoded twice: Sunshine's
+pacing, with about 12 new pictures a second. 5 steps back remain, each after a picture from ahead
+(250, 266, 260; 124, 139, 128): a video buffer shown on screen rewritten by a newer decode while the
+capture still reads it.
+
+With the driver also waiting for a decode's target to be idle (`surface_wait_idle`), mpv on it: 334
+frames clean; then 580 frames, 3 torn and 2 back, every one within 8 frames of the clip's loop,
+where mpv seeks to its start. Left: the loop's seek, and Sunshine's 12 new pictures a second.
+
+`stream.py`'s `order` check reads the numbers from Moonlight's window, recorded on the Mac: 1800
+frames a run. The installed driver: 97 older than the one before, 10 torn, 11.5 new pictures a
+second. The driver with both waits: none older, none torn, but 8.8 new pictures a second,
+Moonlight's host latency 183 ms against 29: a wait takes far longer than the GPU's work.
+
+The waits themselves take under a millisecond (`strace`), yet removing only those two calls brings
+back 23 frames a second and 30 ms, and the disorder: the cost follows the synchronisation, not the
+wait. Next: each wait alone.
+
+Each alone: the decode wait is free (22.8 frames a second, 30 ms) and leaves 5 older; the encode
+wait carries the slowdown (9.2, 179 ms), as Sunshine's own `glFinish` did. The GPU's conversion of a
+2256x1504 capture to 1080p NV12 is what a correct stream waits for: next, its cost on the Mali-450.
+
+The GPU scheduler's trace during a stream: the Mali-450's fragment processor busy 96% of the time,
+labwc's screen copies 60% (47.7 jobs a second), Sunshine's NV12 conversion 35% (47.6). Each captured
+picture is drawn twice by the GPU: the whole 2256x1504 output, the video included, then converted. A
+stream at the video's rate needs that work off the GPU, the conversion on a 2D engine or the
+encoder, or the capture cheaper.
 
 ## Appendix: the display's writeback
 
