@@ -31,6 +31,7 @@ ENCODES: dict[str, tuple[set[str], str, str, int]] = {
 REFUSED: dict[str, set[str]] = {
     "sunxi-h616": {"mpeg4-interlaced"},
     "rk35xx": {"mpeg2-interlaced", "mpeg4-interlaced"},
+    "rk35xx-next2": {"mpeg4-interlaced"},
 }
 
 

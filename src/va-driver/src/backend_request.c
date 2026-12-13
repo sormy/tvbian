@@ -1041,7 +1041,7 @@ static int request_decode_picture(struct driver *drv, struct context *ctx,
             return ret;
         rq = ctx->engine;
     }
-    if (codec->prepare && !rq->dump && (ret = codec->prepare(rq, pic)) < 0)
+    if (codec->prepare && (ret = codec->prepare(rq, pic)) < 0)
         return ret;
     /* a buffer given to a surface anew may be a destroyed one's, still read as a reference */
     if (!rq->dump && capture_of(rq, ctx->target) < 0 && (ret = complete_all(rq)) < 0)

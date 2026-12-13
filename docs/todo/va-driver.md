@@ -64,8 +64,8 @@ Highest first: a tier, then its items in order of reach.
       without `Dav1dVideoDecoder`, so only the page's codec checks can steer it to VP9.
 - [ ] **Firefox shows what VA decodes on `sunxi-h616`**: HEVC 1080p60 decodes at 60 fps through VA
       and 4 are shown, the rest dropped; as few with its CPU decoder, so its drawing on Panfrost.
-- [ ] **Interlaced MPEG-4 through `tvb-va-driver`** on `sunxi-h616` and `rk35xx`, and interlaced
-      MPEG-2 on `rk35xx` with MPP: refused now, as `ffmpeg9` fails them too.
+- [ ] **Interlaced MPEG-4 through `tvb-va-driver`** on `sunxi-h616`, `rk35xx` and `rk35xx-next2`,
+      and interlaced MPEG-2 on `rk35xx` with MPP: refused now, as `ffmpeg9` fails them too.
 - [ ] **`VideoProc` scaling**: for Jellyfin's `scale_vaapi`, and NV12 to ARGB where Chromium's GL
       cannot import NV12; it converts 8-bit and 10-bit at one size today.
 - [ ] **The two-layer AFBC export only where asked**: NV12's second layer is a copy of the first,

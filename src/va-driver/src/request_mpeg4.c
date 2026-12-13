@@ -286,6 +286,14 @@ static int submit_vop(struct request_ctx *rq, struct v4l2_ext_control *controls,
     return ret;
 }
 
+/* refused before a buffer is lent: the target keeps no picture it never got */
+static int mpeg4_prepare(struct request_ctx *rq, const struct picture *pic)
+{
+    const VAPictureParameterBufferMPEG4 *pp = pic->picture_param;
+    /* Cedrus predicts interlaced B-VOPs otherwise, and VA does not say whether any come */
+    return pp && pp->vol_fields.bits.interlaced ? -ENOTSUP : 0;
+}
+
 static int mpeg4_submit(struct request_ctx *rq, const struct picture *pic)
 {
     const VAPictureParameterBufferMPEG4 *pp = pic->picture_param;
@@ -299,9 +307,6 @@ static int mpeg4_submit(struct request_ctx *rq, const struct picture *pic)
 
     if (!pp || !sp || (!pp->vol_fields.bits.short_video_header && !pp->quant_precision))
         return -EINVAL;
-    /* Cedrus predicts interlaced B-VOPs otherwise, and VA does not say whether any come */
-    if (pp->vol_fields.bits.interlaced)
-        return -ENOTSUP;
     const struct slice *s = &pic->slices[0];
     unsigned macroblocks = ((pp->vop_width + MB_SIZE - 1) / MB_SIZE) *
                            ((pp->vop_height + MB_SIZE - 1) / MB_SIZE);
@@ -342,4 +347,5 @@ const struct request_codec request_mpeg4 = {
     .pixelformat = V4L2_PIX_FMT_MPEG4_SLICE,
     .state_size = sizeof(struct mpeg4_state),
     .submit = mpeg4_submit,
+    .prepare = mpeg4_prepare,
 };

@@ -83,22 +83,35 @@ def framemd5(cmd: list[str], env: dict[str, str]) -> tuple[list[str], str]:
     return FRAME_MD5.findall(out), out
 
 
+def black_frame(setup: Setup, path: Path) -> str | None:
+    """The checksum of a limited-range black NV12 picture at the clip's size."""
+    frames, _ = framemd5(
+        ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error", "-i", str(path)]
+        + ["-vf", "lutyuv=y=16:u=128:v=128,format=nv12", "-frames:v", "1"],
+        setup.env(),
+    )
+    return frames[0] if frames else None
+
+
 def refusal_case(setup: Setup, key: str, path: Path) -> Iterator[Line]:
-    """A clip the engine cannot decode: the driver refuses it, and no picture comes out of it.
+    """A clip the engine cannot decode: the driver refuses it, and any picture out of it is black,
+    as a client flushing the surfaces it began hands them out.
 
     Judged by the pictures out, not the engine's interrupts: other work on a shared box moves those.
     """
     frames, log = framemd5(
         ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error"]
         + decode_args(setup)
-        + ["-i", str(path)],
+        + ["-i", str(path), "-vf", "hwdownload,format=nv12"],
         setup.env(),
     )
     refused = HWACCEL_REFUSED.search(log)
+    black = black_frame(setup, path)
+    shown = [frame for frame in frames if frame != black]
     yield key, (
-        "pass: refused"
-        if refused and not frames
-        else f"failed: {len(frames)} pictures out, {'refused' if refused else 'not refused'}"
+        f"pass: refused, {len(frames)} black pictures out"
+        if refused and not shown
+        else f"failed: {len(shown)} pictures out not black, {'refused' if refused else 'not refused'}"
     )
 
 
@@ -136,7 +149,7 @@ def decode_case(setup: Setup, name: str, clip: Clip, offers: set[str]) -> Iterat
         return
     if name in REFUSED.get(setup.family, set()):
         refusal = list(refusal_case(setup, key, path))
-        if refusal[0][1] == "pass: refused":
+        if refusal[0][1].startswith("pass: refused"):
             yield from refusal
             return
     if name in HELD.get(setup.family, set()):

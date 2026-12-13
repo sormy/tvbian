@@ -97,7 +97,8 @@ struct request_codec {
     /* the size a key frame sets, where a stream changes it within a context, as VP9's may; 0
      * for a picture that sets none */
     void (*picture_size)(const struct picture *pic, unsigned *width, unsigned *height);
-    /* before the picture's buffer is chosen: what the session's buffers depend on, as an SPS */
+    /* before the picture's buffer is chosen: what the session's buffers depend on, as an SPS,
+     * or a picture refused */
     int (*prepare)(struct request_ctx *rq, const struct picture *pic);
 };
 

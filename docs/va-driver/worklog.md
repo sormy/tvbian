@@ -954,3 +954,16 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
   refuses a mid-stream SPS needing larger row caches with -EBUSY. The installed driver: `h264-mbaff`
   30 of 30 and `h264-switch` 90 of 90 identical, through FFmpeg and GStreamer, no rkvdec error in
   `dmesg`. The restart on an interlaced SPS sets it before buffers, so the refusal never reaches it.
+
+## 2026-12-08 — a refused stream's surfaces: black, and the suite's refusal check made real
+
+- The suite on `rk35xx-next2` (M2 Plus): `mpeg4-interlaced` 1 of 30 pictures. All 30 `vaEndPicture`
+  return `VA_STATUS_ERROR_UNIMPLEMENTED`; FFmpeg's flush still hands out one surface it began, at
+  the last timestamp. The H313 does the same; there the surface held a capture buffer lent before
+  MPEG-4's refusal, mostly zeros, where the M2 Plus's read black.
+- The refusal of an interlaced VOL moves into MPEG-4's `prepare`, before a buffer is lent; `prepare`
+  runs in dump mode too, where H.264's touches no device. The flushed surface then reads black on
+  both: H313 16/128 through the new driver from `/var/tmp`, the installed one mostly 0.
+- The suite's refusal check counted pictures without downloading them, so none ever came out of it:
+  it now downloads them, and passes a refusal whose pictures are all black. `rk35xx-next2` joins
+  `REFUSED` for `mpeg4-interlaced`.
