@@ -120,6 +120,17 @@ struct config {
  * read AFBC */
 bool afbc_chosen(void);
 
+/* AFBC's header row stride, in 64-pixel groups of 16x16 blocks, at a 4:2:0 block's bits a pixel:
+ * the pitch a display and a GPU import take */
+#define AFBC_HDR_ALIGN 64
+#define AFBC_8_BITS 12
+#define AFBC_10_BITS 15
+static inline unsigned afbc_pitch(unsigned width, bool ten_bit)
+{
+    unsigned stride = (width + AFBC_HDR_ALIGN - 1) / AFBC_HDR_ALIGN * AFBC_HDR_ALIGN;
+    return stride * (ten_bit ? AFBC_10_BITS : AFBC_8_BITS) / 8;
+}
+
 /* NV12's two, or three where a decoder writes Y, U and V apart */
 #define PICTURE_PLANES 3
 

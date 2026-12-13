@@ -377,10 +377,26 @@ static bool gpu_imports(unsigned pitch, size_t chroma_offset)
     return pitch % GPU_PLANE_ALIGN == 0 && chroma_offset % GPU_PLANE_ALIGN == 0;
 }
 
+/* the picture's ten bits, in either layout */
+static bool picture_ten_bit(const struct request_ctx *rq)
+{
+    const struct afbc_layout *afbc = afbc_layout_of(rq->compressed_modifier);
+    uint32_t format = rq->picture.pixelformat;
+    return format == V4L2_PIX_FMT_P010 || format == V4L2_PIX_FMT_NV15 ||
+           (afbc && format == afbc->ten_bit);
+}
+
+/* Cedrus reports no pitch for AFBC: the header row's, which a GPU import needs */
+static unsigned picture_pitch(const struct request_ctx *rq)
+{
+    return rq->compressed_modifier ? afbc_pitch(rq->picture.width, picture_ten_bit(rq))
+                                   : rq->picture.bytesperline;
+}
+
 static int lend_capture(struct request_ctx *rq, const struct capture_buffer *c, struct surface *s)
 {
     const struct v4l2_pix_format *f = &rq->picture;
-    const struct backing_layout layout = { .pitch = f->bytesperline,
+    const struct backing_layout layout = { .pitch = picture_pitch(rq),
                                            .chroma_offset = f->bytesperline * f->height,
                                            .size = c->size,
                                            .modifier = rq->compressed_modifier };
@@ -984,9 +1000,7 @@ static struct engine_picture *picture_of(struct request_ctx *rq, unsigned index)
     const struct v4l2_pix_format *f = &rq->picture;
     const struct capture_buffer *c = &rq->captures[index];
     struct engine_picture *p = calloc(1, sizeof(*p));
-    const struct afbc_layout *afbc = afbc_layout_of(rq->compressed_modifier);
-    bool ten_bit = f->pixelformat == V4L2_PIX_FMT_P010 || f->pixelformat == V4L2_PIX_FMT_NV15 ||
-                   (afbc && f->pixelformat == afbc->ten_bit);
+    bool ten_bit = picture_ten_bit(rq);
     if (!p)
         return NULL;
     *p = (struct engine_picture){
@@ -1000,7 +1014,7 @@ static struct engine_picture *picture_of(struct request_ctx *rq, unsigned index)
     if (rq->compressed_modifier) {
         p->drm_format = ten_bit ? DRM_FORMAT_YUV420_10BIT : DRM_FORMAT_YUV420_8BIT;
         p->modifier = rq->compressed_modifier;
-        p->plane_pitch[0] = f->bytesperline;
+        p->plane_pitch[0] = picture_pitch(rq);
     } else {
         p->drm_format = f->pixelformat == V4L2_PIX_FMT_NV15 ? DRM_FORMAT_NV15
                         : ten_bit                              ? DRM_FORMAT_P010

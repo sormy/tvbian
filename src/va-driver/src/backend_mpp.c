@@ -38,11 +38,9 @@
 #define B_RUN_LIMIT 4096
 /* MPP's AFBC (MPP_FRAME_FBC_AFBC_V2), as mpp_buf_slot.c sizes it on a Linux build */
 #define MPP_AFBC DRM_FORMAT_MOD_ARM_AFBC(AFBC_FORMAT_MOD_BLOCK_SIZE_16x16 | AFBC_FORMAT_MOD_SPARSE)
-#define AFBC_HDR_ALIGN 64
 #define AFBC_BLOCK_PIXELS 256
 #define AFBC_HEADER_BYTES 16
-/* an 8-bit 4:2:0 block's 12 bits a pixel, its slot 128-byte aligned */
-#define AFBC_8_BITS 12
+/* an 8-bit 4:2:0 block's slot, 128-byte aligned */
 #define AFBC_BLOCK_BYTES 384
 /* H.264's and HEVC's pictures start 4 rows down, 16 rows past the picture for deblocking */
 #define AFBC_TOP_ROWS 4
@@ -461,7 +459,7 @@ static struct backing_layout afbc_layout(VAProfile profile, unsigned width, unsi
     unsigned rows = align_up(height, AFBC_ROW_ALIGN) + AFBC_EXTRA_ROWS;
     unsigned blocks = stride * rows / AFBC_BLOCK_PIXELS;
     unsigned size = align_up(blocks * AFBC_HEADER_BYTES, AFBC_HDR_ALIGN) + blocks * AFBC_BLOCK_BYTES;
-    return (struct backing_layout){ .pitch = stride * AFBC_8_BITS / 8,
+    return (struct backing_layout){ .pitch = afbc_pitch(width, false),
                                     .size = align_up(size, (unsigned)sysconf(_SC_PAGESIZE)),
                                     .modifier = MPP_AFBC,
                                     .top_offset = profile == VAProfileVP9Profile0 ? 0
