@@ -13,12 +13,14 @@ userspace come from upstream; we carry only what upstream can't know. **Adding a
 code** — one `boards/<board>/` directory. If a change needs new code per board, the design is wrong.
 TVBian is based on Debian; it is never called Debian.
 
-**Boards stay downstream**: no board tree or config goes upstream. Mainline patches are sendable as
-they stand: one change each, a `Signed-off-by`, `checkpatch.pl --strict` clean except where the
-surrounding code's style wins. Imported and backported code stays as its source wrote it. A fix to a
-carried patch not yet upstream is folded into it. Vendor-kernel patches (`linux-rockchip`, the
-out-of-tree drivers) have no upstream path, and are written for the least code that is correct on
-our boxes. A board's key names its model (`h96max-m20`), never its SoC.
+**Boards stay downstream**: no board tree or config goes upstream. A patch to any upstream that
+takes patches, the kernel, wlroots, Sunshine or another, is sendable as it stands: one change each,
+written against the upstream's current design and protocols, a `Signed-off-by`, its project's style
+(`checkpatch.pl --strict` for the kernel) except where the surrounding code's style wins; a patch on
+an older release is that change backported. Imported and backported code stays as its source wrote
+it. A fix to a carried patch not yet upstream is folded into it. Vendor-kernel patches
+(`linux-rockchip`, the out-of-tree drivers) have no upstream path, and are written for the least
+code that is correct on our boxes. A board's key names its model (`h96max-m20`), never its SoC.
 
 | Tree                | Holds                                                                                          |
 | ------------------- | ---------------------------------------------------------------------------------------------- |
@@ -318,6 +320,13 @@ diff. The diff is the record; reasoning belongs in the comment, the doc, or the 
 **Sweep the staged diff before committing**: every hunk belongs to the commit's one change, and no
 name, path or claim it touches is left stale elsewhere in the repo.
 
+**The index holds one change at a time.** Before staging, `git diff --cached` is empty or holds only
+this change's work; another's staged work is a question for the owner, never swept along. Before
+committing, the staged diff is exactly what the commit is for. Several features are staged together
+only on the owner's word. `git mv` and `git rm` stage as they run: they count as staging. A staged
+change found to need a fix that takes more than a moment is unstaged until the fix is done: the
+index is never held while work goes on.
+
 ## Code
 
 **A program that starts slowly asks whether its dependencies need a cut.** A second to start, as
@@ -401,6 +410,11 @@ fails past it, and its patch names the test that shows it, at the limit and one 
 chip, through its variant data or its compatible, and never made global in a driver, library or
 player that also serves other chips. Where the driver or library reports its own limit, the patch
 reads that instead.
+
+**The VA driver knows as little of the hardware as it can.** It offers what the kernel and the
+library report, and passes their refusals on; it fixes no size, rate or count of an engine's, so a
+later chip is never held to an older one's limits. Refusing what an engine cannot take is the kernel
+driver's job: where the kernel lets a job past its engine's limit, the fix goes there.
 
 **Kernel code never needs a reboot to recover**: no implementation may leave a block, a bus or the
 box wedged. A job that times out or faults resets its block and that block's IOMMU, and the next job
@@ -494,7 +508,9 @@ guess, a test or another board's tree.
   (`tools/validate/edid-boe-2256x1504.bin`, the M2 Plus's) into
   `/sys/kernel/debug/dri/0/<connector>/edid_override` and `on` into its `force`, written with
   `printf`: the kernel refuses `echo`'s newline. `reset` and `unspecified` undo both. A result on a
-  connector whose `status` reads `disconnected` proves nothing: check it first.
+  connector whose `status` reads `disconnected` proves nothing: check it first. A new override is
+  read only across a status change, a screen attached or not: `detect`, then `on`, into
+  `/sys/class/drm/<card>-<connector>/status`.
 - **A box's `/tmp` is RAM**: big files go to `/var/tmp`; remove what you wrote.
 - **A job that has hung a box once is retried only where a damaged eMMC can be restored**: the box's
   maskrom path proven and its backup in `backup/`. A block's runaway DMA can take the bus the MMC
@@ -503,6 +519,9 @@ guess, a test or another board's tree.
   largest uncompressed picture, a seek, a resolution change and the interface up, plus a margin,
   measured with `/sys/kernel/debug/cma/*/used`. A decoder behind an IOMMU uses none.
 - **Tests use our FFmpeg**, built on the host; nothing builds on a box.
+- **A locked desktop is unlocked by restarting its session, never by signalling `swaylock`**: a lock
+  client that exits without unlocking leaves labwc locked and the screen black, the cursor alone
+  drawn.
 - **Over SSH, stop a process by its exact name (`pkill -x`) or PID.** `pkill -f` matches the SSH
   session's own command line and kills it.
 - **FFmpeg in a script fed on stdin (`ssh box sh -s < script`) runs with `-nostdin`**: without it
