@@ -244,6 +244,10 @@ below.
 - [ ] **A program starts at once while the eMMC writes**: a write in progress delays every cold read
       behind it, a program's first start the most. See the appendix.
 
+- [ ] **Every test's limit a few times its work**: a round per-operation ceiling far above the work
+      (`video.py`'s 60 s a decode case, `stream.py`'s 30 s first packet and 20 s refusal,
+      `browser.py`'s 90 s load, `youtube.py`'s 60 and 90 s) scaled from a clean run or measured.
+
 ## Bigger todos
 
 | File                            | Open question                               |

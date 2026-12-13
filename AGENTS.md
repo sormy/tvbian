@@ -472,6 +472,10 @@ guess, a test or another board's tree.
   page's beacon, a frame shown, a process exiting, a serial capture growing. A fixed sleep is too
   long on a quiet box and too short on a busy one; the timeout only ends a hang, and says which wait
   hung.
+- **A timeout is a few times the work, measured, never a round ceiling far above it.** A decode that
+  takes half a second hangs at a few seconds, not 30: a limit far past the work makes every failure
+  cost it, and a suite of them runs for days. Where the work varies, the limit scales from a clean
+  run of the same command.
 - **A question blocks only its own item.** Work waiting on a person's answer is set aside, the ask
   on its todo page; the rest of the work goes on. A loop ends when no item can move, not at the
   first ask.
