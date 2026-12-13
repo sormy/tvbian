@@ -5,6 +5,8 @@ below.
 
 ## Open
 
+- [ ] **A debug kernel never passes for a release one**: `TVB_BUILD_DEBUG=1` builds carry the
+      release version, so they overwrite the release debs in `build/out/debs` and install as them.
 - [ ] **DDC/CI on every board, from one mechanism**: each board's own patch carries its DDC bus, and
       the HK1's lacked it unnoticed; a `display.py` check reaching the monitor at 0x37, no
       `ddcutil`.
@@ -220,6 +222,9 @@ below.
       a read-only root, a volatile root, then A/B with `systemd-sysupdate`, two roots plus a data
       partition and a fallback at boot.
 
+- [ ] **A test's desktop never locks under it**: `swayidle` locks a session after 15 idle minutes,
+      and `browser.py` then reports "the desktop is locked" for every run until a person unlocks it.
+      A test holds an idle inhibitor while it runs, or a test session runs without the lock.
 - [ ] **`tools/validate/`: JSON out.** `box.py`'s sub-suites and `regression.py`, the one runner,
       are done; left: each line tied to its `docs/bring-up/` check ID, JSON out with `report` and
       `matrix` for a board's `board.md`, as `video.py` has.

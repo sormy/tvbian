@@ -80,14 +80,13 @@ then missing features, the most used first; then performance short of stock or t
       delay, and ends after 1 to 9 pictures.
 - [ ] **MPEG-4 conceals a damaged picture**: `video.py`'s `conceal` gives 2 pictures of 3 on the
       M20, with the single-instance and the multi-instance microcode alike: a packet whose VOP
-      decodes to nothing yields no picture.
+      decodes to nothing yields no picture. See the appendix.
 - [ ] **MPEG-4 on the multi-instance microcode as fast as the single-instance one**: `0060` decodes
       1080p at 127 to 176 fps on the M20, the old codec 199; a run per packet.
 - [ ] **VP9 on `meson-vdec` hands out every picture**: on the M20 a 1080p VP9 stream of 120 pictures
-      comes out 119 now and then, one lost anywhere (picture 5, 37), the kernel logging nothing,
-      FFmpeg's timestamps in order. Through VA 4 to 6 runs of 25 to 30, through `vp9_v4l2m2m` 1 of
-      30, on 6.18.67 and 7.3.8; 7.3.8 with `meson-codecs/0057` to `0061` taken out 1 of 25, so not
-      theirs; 7.3.7 0 of 40.
+      comes out 119 in about 1 run in 6 through VA and 1 in 30 through `vp9_v4l2m2m`, on 6.18.67 and
+      7.3.8, since `meson-codecs/0054`. The ucode misses a frame's header written while it searches
+      the VIFIFO; a client that waits on each picture must not stall either. See the appendix.
 - [ ] **Keep an Amlogic board's Ethernet address, as `LAN_MAC` is kept on Rockchip.** It is the
       unifykey `mac` slot, encrypted, so only the vendor U-Boot reads it (`keyman read mac`); the
       stock env hands it to Android as `mac=`. Our `aml_autoscript` runs in that U-Boot: read it,
@@ -136,8 +135,6 @@ then missing features, the most used first; then performance short of stock or t
 
 ## Performance
 
-- [ ] **7.3 decodes HEVC 4K as fast as 6.18**: `ffmpeg9`'s `v4l2m2m` on the M20 gets 51–52 fps on
-      7.3.7 against 54–56 on 6.18.66; VP9 4K is alike, 59–62 and 58–60.
 - [ ] **The S905L3 decodes HEVC 4K60 for a CPU reader**: 62 fps when the reader skips the CAPTURE
       cache syncs (`V4L2_BUF_FLAG_NO_CACHE_INVALIDATE`, `_CLEAN`), 53 with them (`ffmpeg9`'s
       `v4l2m2m`): the 12 MB invalidate runs in the interrupt thread while the decoder waits. Moved
@@ -149,6 +146,16 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **The Mali's fragment jobs at full speed after a kexec**: on the M20 they take 4.9 ms against
       1.17 ms after a boot through U-Boot, either kernel, the GPU at 744 MHz both ways; something
       U-Boot sets for the GPU the kernel does not.
+
+## Appendix: MPEG-4's damaged picture
+
+- In `conceal`'s 1080p clip the zeroed 4096 bytes fall inside picture 2's data, its VOP start code
+  intact (VOPs at 5816, 115158, 211862; damage 143959 to 148055). Software conceals it; the
+  multi-instance ISR takes its `BUFFEROUT_DATA_EMPTY` as a packet with no picture.
+- Showing the previous picture again is what VC-1 does for its skipped pictures, through
+  `amvdec_mark_last_ts_repeat` and the out queue's spare CAPTURE buffers. It marks the repeat when
+  the packet is queued, before the picture it copies leaves; a damaged VOP is known only at its
+  interrupt, after that picture may have gone, and MPEG-4 keeps no spare buffer.
 
 ## Appendix: CoreELEC's vendor code as the reference
 
@@ -260,3 +267,15 @@ the hardware: its tree has a `vdin1` node, IRQ 85, disabled, with a 16 MiB `vdin
 stock's kernel reserves; `vdin_drv_init` runs at boot, and Android's `screen_control` service, which
 records the screen, runs. Which VIU output VDIN1 takes, and in what formats, is unread: the vendor
 kernel's `vdin` driver is the next source.
+
+## Appendix: VP9's lost picture
+
+- Bisected by module swap on 7.3.8: through `0053` 0 of 30 each, with `0054` 2 to 7 of 30. A lost
+  picture's run has one header interrupt fewer: the ucode never sees that frame's header.
+- `0053` and before decode a frame only once the next one is in the VIFIFO: clean, but a client that
+  waits on each picture stalls. `0054` decodes at once and hands the picture out on a status poll.
+- Tried on 7.3.8, VA: 16 KiB of padding in place of 4 KiB, 3 of 60 lost; the hold restored with a 10
+  ms limit, 6 of 60; the same without the early hand-out, 2 of 60. Any decode started before the
+  next packet is written can lose it.
+- Left: the ucode's frame mode, each frame's size given to the decoder (`HEVC_DECODE_SIZE`) so it
+  never searches, as `0057` does for H.264 on the multi-instance microcode.

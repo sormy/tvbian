@@ -1024,3 +1024,144 @@
   decoding 52 to 60. M2 Plus: all 20 HEVC and VP9 4K60 cases pass at 59 to 60.
 - What is left on the H313 is spread over eight of Chromium's threads, allocation, task scheduling
   and messaging between its processes, with the box 12% idle: no one function stands out.
+
+## 2026-12-11 — the M2 Plus's 4K60 down to 16 on screen, not from the uncommitted work
+
+- 6.1.172, rebooted after a lima fault. `browser.py --only 4k60` with Chromium: all 30 cases fail,
+  H.264, HEVC and VP9 alike: 60 decoded a second, clock 1.00x, 12 to 18 on screen. On 12-09 and
+  12-10 the same cases showed 57 to 60.
+- Each component installed since, swapped for its build from HEAD (a scratch copy), VP9 4K60's ten
+  cases: libliftoff 12.9 to 21.5 on screen, wlroots 15.7 to 17.9, Mesa 15.5 to 26.0, the VA driver
+  9.1 to 15.9. Not the cause either: Sunshine stopped (12.7 to 18.2), the writeback detached, labwc
+  without `-d` in the packaged session (14.1 to 17.9). Chromium's flags carry overlay delegation,
+  the VA features and `TVB_VA_AFBC=1`.
+- Sampled twice a second during a play: the video on Cluster0 as `YU08` AFBC in 18 of 31 playing
+  samples, the GPU taking 11 to 18 `gp` interrupts a half second even then; off the plane, 16 to 66.
+  labwc redraws its desktop plane with each picture, and the video leaves the plane for stretches.
+- Not the cause either, VP9 4K60's ten cases again: the bar and dock stopped (15.6 to 26.7 on
+  screen), the GPU governor at `performance` (16.3 to 25.1; the clock stays at 500 MHz, the CRU's
+  cap), the hardware cursor, the owner's `WLR_NO_HARDWARE_CURSORS` left out of a copy of the labwc
+  configuration (13.2 to 17.8), the screen at scale 1 instead of 1.5 (14.3 to 25.7). The boot menu,
+  the board's trees and the 6.1 modules are unchanged since 12-03 and 12-09.
+- On 7.3.8, by kexec, the same packages: VP9 4K60 passes in 8 of 10 cases, the other two 42.8 and
+  46.7 on screen. The drop is 6.1's, where the VA driver decodes through MPP; 6.1 cold-booted passed
+  on 12-09, so the VA driver's commits since are next, built at `6b156de`.
+- Not needed: 6.1 rebooted, the same packages as the failing runs, VP9 4K60 passes 9 of 10, the
+  tenth 54.7 on screen. After a 40 s Moonlight stream, the writeback left attached: 10 of 10. The
+  drop belonged to that boot, 11 hours of package swaps, session restarts, streams and scheme
+  switches; what wore it down is not reproduced.
+
+## 2026-12-11 — the M2 Plus on a fresh 6.1, and the M20's H.264 1080p60
+
+- M2 Plus, 6.1 rebooted: H.264 and HEVC 4K60, 20 cases, all pass at 59.5 to 60.0 on screen.
+- M20, 7.3.7, a test login, `--only h264-1080p60`: all 10 fail, decoded 48.7 to 53.5 a second, 14.8
+  to 23.0 dropped, 29.5 to 38.5 on screen, the clock at 0.69 to 0.91x; on 12-09, 34 to 38 decoded
+  and 10 to 15 shown.
+
+## 2026-12-11 — YouTube 4K60 on the M2 Plus, fresh 6.1
+
+- `youtube.py`, VP9 4K60 (format 315), AFBC: windowed 20.2 on screen, 33.0 decoded and 12.6 dropped
+  a second, clock 0.71x, CPU 81%; full screen 10.5, 38.4 decoded, 29.6 dropped, 0.43x.
+- The same stream fetched by `yt-dlp`, 30 s, decoded by FFmpeg through the VA driver on the box: 76
+  fps linear, 102 in AFBC. The decoder has the headroom; in the page it is starved.
+- The embedded player (`/embed/<id>`) opened alone shows "Error 153": a probe of it would need a
+  hosting page, and the player in a cross-origin frame; dropped.
+- YouTube's TV interface, the same video, a TV's user agent: 1280x720 at 30 fps, none dropped, clock
+  1.00x, the CPU 23% busy. No `movie_player` to ask a quality of; the page saw a 1504x1002 screen,
+  and `--force-device-scale-factor=0.5` did not change it on Wayland. Not a road to 4K60 as it is.
+
+## 2026-12-11 — the M20's H.264 1080p60: not the GPU's clock
+
+- 7.3.8 with `linux-meson/0014` by kexec, 2256x1504 EDID forced, test login, `--only h264-1080p60`,
+  file and MSE plays:
+  - `simple_ondemand`: full 19.2, overlay 19.8, fullscreen 18.7, page 24.2 on screen; 160px 44.4,
+    MSE 160px 57.3; 51 to 61 decoded.
+  - `performance`, 744 MHz: full 17.6, overlay 16.8, fullscreen 16.0, page 21.5; 160px 45.5, MSE
+    160px 56.1.
+  - journald off the kernel log: decoded 58.4 to 58.9 (55 to 57 with it), on screen unchanged.
+  - libliftoff forced on: the overlay plane stays at `fb=0`; it has zpos 0 under the primary's 1.
+- The MSE plays fell to 0 to 13 on screen in two of the runs, decoded 4.8 to 51: not looked into.
+
+## 2026-12-11 — the M2 Plus's 1080p60 rechecked on a fresh 6.1
+
+- `browser.py --browsers chromium --only 1080p60`, 30 plays: 28 pass at 57.6 to 60.0 on screen. VP9
+  from a file at 160 px 52.7 on screen, 7.3 dropped; H.264 MSE at 160 px 60 on screen but 10
+  `POST_BUF_EMPTY` at VP0. H.264 and HEVC show every picture decoded, where 6.1 lost H.264 to 54.8
+  to 55.9 before.
+- `--only call`, six runs: sent 29.6 to 30.1, decoded 29.4 to 30.1, none dropped, the page's video
+  29.3, 28.6, 28.4, 28.8, 27.3 and 26.5 a second; three fail. The call item stands.
+- The owner was testing on the M2 Plus during these runs. A shortfall here (VP9 at 160 px and full
+  screen, the underrun, the call's 26.5 to 29.3) may be their load: to rerun on an idle box. A pass,
+  and the H.264 4K60 decode rates, stand, since load only lowers a number.
+
+## 2026-12-11 — YouTube signed out still stops before a minute
+
+- M2 Plus, 6.1.172, the patched Chromium on a new profile, Big Buck Bunny at `hd1080`, the clock
+  read every 10 s: 20.0, 26.8, 37.0, 47.0, then "Something went wrong. Refresh or try again later."
+  and the clock at 0. The todo item stands.
+
+## 2026-12-11 — the M2 Plus's 4K60 two hours up, idle
+
+- 6.1.172, 2 h up, nobody on the box, `--only '4k60|vp9-1080p60'`: H.264, HEVC and VP9 4K60, 30
+  plays, all pass at 59.1 to 60.0 on screen, no `POST_BUF_EMPTY`. VP9 1080p60 fails twice, 60
+  decoded: 41.9 on screen at 160 px, 46.1 in the MSE overlay; the rest 57.6 to 60. The VP9 1080p
+  shortfall seen while the owner tested is the box's own.
+
+## 2026-12-11 — VP9 1080p60 at 160 px: an 8-times downscale on a plane
+
+- M2 Plus, 6.1.172, idle, `--only vp9-1080p60` twice: 160 px fails each time, a file 41.3 on screen
+  and MSE 44.3, 60 decoded; every other case 58.6 to 60.0.
+- VOP0 sampled every second: at 160 px the video is on `Cluster0-win0`, `YU08` AFBC 1920x1080 to
+  240x135, 8 times down each way. VP9 4K60 at 160 px (passing) never reaches a plane: 3840x2160 to
+  240x135 is 16 times, so the GPU composites it. No `POST_BUF_EMPTY` in these runs: the screen's
+  updates, not the display's fetch, are to measure next, each commit's time with the plane at 8x.
+- Three more runs of `vp9-1080p60`, idle, 62 °C, four CPUs, DDR 786 MHz: the short cases move
+  between runs (54.4 to 56.8 at full screen, 160 px, MSE overlay and page), and one 160 px play kept
+  60 on screen but underran VP0 ten times, at lines 63 to 71: inside the 240x135 video at the
+  screen's top left. The vendor driver (`vop2_setup_scale`) sets `ygt4` for a 1080 to 135 shrink, a
+  line skip, but an AFBC picture is fetched in 16x16 tiles, so the skip saves no reads: the whole
+  compressed picture is read within 135 lines. `SCALE_RATE` lets a Cluster plane take 8 times.
+- My mistake to avoid: a `function_graph` tracer left on the global buffer prints events without the
+  time `browser.py`'s flip count reads; every case then reads 0.0 on screen. A trace of my own goes
+  in an instance, `/sys/kernel/tracing/instances/<name>`.
+- The 8 times shrink alone, `display.py`'s `afbc_video` with a 1920x1080 AFBC picture of
+  uncompressed superblocks (the most a fetch reads) and sizes added, held 20 s each: at 1920x1080
+  and at the panel's 2256x1504, idle and under a looped 4K60 HEVC decode, 240x135, 274x154 and
+  480x270, alone and under a transparent primary: no underrun. Past 8 times the plane refuses
+  (240x134 from 1080). The ten underruns in Chromium fell within 0.1 ms, one frame's: the burst of a
+  plane's set-up, not the plane's fetch. The drops are elsewhere; `afbc_video` lacks a 1080p picture
+  and the shrinks below a quarter, a gap in the check.
+
+## 2026-12-12 — the M2 Plus's 12 to 18 on screen, a boot's, not its uptime
+
+- 6.1.172, rebooted by another session's test (the default tree, no package changed since the
+  passing runs of 12-11 at 2 h up): `vp9-1080p60` and `h264-4k60` with Chromium, every case 14.7 to
+  18.6 on screen, page 48 to 53, 60 decoded. The same with my commit trace on and off.
+- Commits are fast: `drm_mode_atomic_ioctl` traced by kprobes in an instance, 18117 commits, median
+  332 µs, p99 650 µs. VOP0 sampled twice a second: the video on `Cluster0-win0` in 234 of 446
+  samples. The GPU is not slower: glmark2 full screen at 2256x1504 scores 28 (`texture` 46, `phong`
+  24), as 43 to 50 at 1080p.
+- So the drop belongs to the boot, from its first minute: the earlier "fell after 11 hours" was
+  this. What differs between a good and a bad boot is not found: tree, packages, mode, clocks (GPU
+  500 MHz, DDR 786 MHz, `aclk_vop` 498 MHz) and the plane masks read the same.
+- Diffed against a good boot right after (every `h264-4k60` case 59.7 to 60): the same kernel log
+  but for the CPU's PVTM (1359, `pvtm-volt-sel=2`, against 1347 and 1) and the CPU buses' clocks
+  that follow it. Not the cause: four more reboots, two on `pvtm-volt-sel=2` and two on 1, all 40
+  cases 59.7 to 60. Both bad boots known came from a reboot out of an unusual state, one after a
+  lima fault, one after another session's kexec with the encoder's bus-interface resets; five clean
+  reboots in a row were good. Next: a reboot after a lima fault, on purpose.
+- A kexec into the running 6.1 with the default tree (`kexec_once.py`; 4 lima and IOMMU errors in
+  the kexec'd kernel, as kexec there always leaves), then a reboot: all ten `h264-4k60` cases 59.7
+  to 60. A kexec alone does not make a bad boot; what preceded tonight's was another session's
+  encoder job with its bus-interface resets, then its reboot.
+- The other session's steps repeated (a kexec into 6.1.172 with HEAD's tree, one 2-frame 1080p
+  `mpi_enc_test` with no timeout or reset, a plain reboot): all ten `h264-4k60` cases 59.9 to 60.
+  Eight good boots in a row now, none bad; no trigger found. The bad boot is to be caught when it
+  comes: the next one is diffed for its plane search, labwc's damage and the GPU's job times, not
+  its kernel log, which matched.
+
+## 2026-12-12 — Chromium's call on an idle M2 Plus
+
+- 6.1.172, nobody on the box, `--only call` four times: shown 28.4, 28.5, 29.9 and 29.7 a second,
+  sent 29.9 to 30.1, decoded 29.8 to 30.1, none dropped, by `VaapiVideoEncodeAccelerator` and
+  `VaapiVideoDecoder`. One run below the 28.5 pass mark. The shortfall was not the owner's load.

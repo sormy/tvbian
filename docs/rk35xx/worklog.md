@@ -121,6 +121,13 @@ The vendor kernel, 6.1: its patches and fixes.
 - Scale: any width at or below the mode's, height full or half; 3/4, 1/4 and 1/8 of both refused,
   twice the mode refused. Every `NV12` capture taken was right.
 
+## 2026-12-11 — H.264 4K60 at 25 Mbit/s decodes past real time
+
+- M2 Plus, a synthetic H.264 High 5.2 3840x2160 60 fps stream at 25.6 Mbit/s, 600 pictures,
+  `ffmpeg -benchmark` to `null`, three runs each: 6.1.172, `h264_rkmpp` 89.6 fps, VA driver 88.7 to
+  88.8; 7.3.8 next2, VA driver 82.3 to 85.4, `v4l2request` 85.4 to 85.6. The todo's 43 fps, from 21
+  November with no measurement in a worklog, does not reproduce; the item is closed.
+
 ## 2026-12-12 — MJPEG through `mjpeg_rkmpp` (FFmpeg `0076`, `0077`)
 
 - Our FFmpeg had no `mjpeg_rkmpp`; MPP decodes JPEG on `jpegd` (`/proc/mpp_service/jpegd` on the M2

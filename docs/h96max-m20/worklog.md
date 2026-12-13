@@ -2423,15 +2423,6 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   decodes after reloads without a picture, lockstep and drain pass, the 1080p60 H.264 clip read back
   through VA 300 of 300 bit-exact.
 
-## 2026-12-11 — `meson-vdec`'s H.264 traces at debug level
-
-- A Chromium H.264 1080p60 play logged `H.264 source resume` about 28 times a second, `journald` at
-  about 21% of a core. `linux-meson/0002` and `7.2/0002`: the seven H.264 state traces from
-  `dev_info` to `dev_dbg`.
-- Modules by `insmod`, 7.3.8 and 6.18.67, H.264 `decode`, `lockstep` and `corrupt`: none of the
-  seven traces logged; the 19 decode and lockstep verdicts as in today's earlier runs, the corrupt
-  verdicts alike on both kernels but `h264i422:dense` on 6.18.67, one of 25 past its 20 s.
-
 ## 2026-12-11 — Chromium's H.264 1080p60, and a panic in Lima's resume
 
 - 7.3.7, a test login, `browser.py --only h264-1080p60` with Chromium: 48.7 to 53.5 decoded a
@@ -2479,6 +2470,31 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - `/var/lib/systemd/pstore/dmesg-ramoops-1`, stamped 1970, predates the journal's oldest boot (9
   December): a 7.3.8 boot's NULL dereference at 2.6 s in `scpi_handle_remote_msg`, from
   `platform_mhu_rx_interrupt`, a mailbox message before SCPI's channel is ready. Not ours here.
+
+## 2026-12-11 — `meson-vdec`'s H.264 traces at debug level
+
+- A Chromium H.264 1080p60 play logged `H.264 source resume` about 28 times a second, `journald` at
+  about 21% of a core. `linux-meson/0002` and `7.2/0002`: the seven H.264 state traces from
+  `dev_info` to `dev_dbg`.
+- Modules by `insmod`, 7.3.8 and 6.18.67, H.264 `decode`, `lockstep` and `corrupt`: none of the
+  seven traces logged; the 19 decode and lockstep verdicts as in today's earlier runs, the corrupt
+  verdicts alike on both kernels but `h264i422:dense` on 6.18.67, one of 25 past its 20 s.
+
+## 2026-12-11 — HEVC 4K on 7.3.8 as fast as on 6.18
+
+- `ffmpeg9`'s `v4l2m2m`, the video suite's 3840x2160 HEVC and VP9 clips looped to 180 frames by
+  stream copy, two runs each, every kernel the installed one by kexec: HEVC 7.3.7 52.5–52.9 fps,
+  6.18.67 62.2–62.4, 7.3.8 62.4–63.0; VP9 61.7, 60.3–62.7 and 59.9–61.5. 7.3.8 closes the todo's
+  gap; the installed 7.3.7 is the build before.
+
+## 2026-12-12 — SCPI's crash after a kexec, not reproduced
+
+- The pstore record of a 7.3.8 boot: SCPI's version request timed out, then a late SCP reply reached
+  `scpi_handle_remote_msg` with `scpi_info` already NULL. 12 kexecs into 7.3.8: SCPI found its
+  legacy firmware each time.
+- Test kernels of 7.3.8 failing the probe on purpose and sending a request to time out (timeout 0)
+  right before clearing `scpi_info`, then 50 ms: the probe failed as asked, no late reply came, no
+  crash. With the timeout alone at 0, the version check fell back to legacy and passed.
 
 ## 2026-12-12 — MJPEG 48x48, a hang on 7.3.7 and errors on every run
 
@@ -2538,15 +2554,6 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - `video.py --suite rate`, `vaapi`, 720p at 2 Mbit/s: stock CBR unoffered, VBR 110%; with `0066` CBR
   99.5%, VBR 104.7%. `encode` and `profile` for H.264 as before: 48.4 and 48.8 dB.
 
-## 2026-12-12 — SCPI's crash after a kexec, not reproduced
-
-- The pstore record of a 7.3.8 boot: SCPI's version request timed out, then a late SCP reply reached
-  `scpi_handle_remote_msg` with `scpi_info` already NULL. 12 kexecs into 7.3.8: SCPI found its
-  legacy firmware each time.
-- Test kernels of 7.3.8 failing the probe on purpose and sending a request to time out (timeout 0)
-  right before clearing `scpi_info`, then 50 ms: the probe failed as asked, no late reply came, no
-  crash. With the timeout alone at 0, the version check fell back to legacy and passed.
-
 ## 2026-12-12 — VP9 4K beside eMMC writeback, no hang
 
 - The todo's SoC hang (VP9 at 3840x2160 while about 1.5 GB went to eMMC): `vp9_v4l2m2m` looping a 4
@@ -2556,11 +2563,50 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - The first round after each boot ran 1 to 4 decodes, later ones 8 to 17; CMA 507 of 512 MiB free at
   the start.
 
+## 2026-12-12 — VP9's lost picture: not on the installed 7.3.7
+
+- `vp9.webm` (1080p, 120 pictures) through VA on the installed 7.3.7, each run's frame hashes
+  against software: 0 of 60 inexact, 0 of 100 with the 40 before. 7.3.8 lost one in about 5 of 30.
+- That 7.3.7 kernel was built 2026-11-30 (`/boot/vmlinuz-7.3.7-tvb-meson64`), before `meson-vdec`'s
+  and `meson-codecs`' changes of 12-06 to 12-10 (`0bd85dc`, `f3b25a9`, `12b324e`, `b067ce0`,
+  `83edfeb`, `411ed7b`, `3f687b0`, `0dfb6d2`); 6.18.67, with them, loses pictures too. With `0057`
+  to `0061` already cleared, the regression is in those; a bisect by module swap is next.
+
 ## 2026-12-12 — `meson-vdec` after a reload, on today's kernels
 
 - `rmmod meson_vdec && modprobe meson_vdec`, then an H.264 1080p and an MJPEG 720p decode of 30
   frames each: 7.3.8 10 of 10 reloads and 6.18.67 5 of 5, every decode 30 frames, no "Firmware load
   fail", no kernel error. The wedge was the installed 7.3.7's module, built before `0043`.
+
+## 2026-12-12 — HEVC 4K through `hevc_v4l2m2m`, fresh
+
+- A 60-picture 3840x2160 HEVC Main, three B-frames (x265 from `testsrc2`), 20 decodes on the
+  installed 7.3.7 against software: 0 inexact, CMA 507 MiB free after. The one wrong run came after
+  a long series of other decodes; fresh runs do not reproduce it.
+
+## 2026-12-12 — HEVC's first decode after idle, not slow after 15 minutes
+
+- The installed 7.3.7, idle about 15 minutes, a 40 s 1080p24 HEVC (x265 from `testsrc2`) through
+  `hevc_v4l2m2m`, pictures counted in 5 s blocks: first decode 254, 253, 253, then 200 at the end;
+  the second 251, 254, 252, 203. No slow start, where the item saw 51 ms a picture (about 98 a
+  block) for 20 s. The fresh-boot case is not rechecked.
+
+## 2026-12-12 — VP9's lost picture bisected to `meson-codecs/0054`
+
+- 7.3.8 by kexec, `meson-vdec.ko` rebuilt against its tree with the later patches reversed, swapped
+  by `insmod`; `vp9.webm` (1080p, 120 pictures) 30 times through VA against software: through `0049`
+  to `0053` 0 of 30 each; through `0054` 2, through `0055` 7, every patch 5. A module from before
+  `0043` wedges on the swap (`IMEM DMA did not become idle`), as known.
+- `0054` decodes each frame as its header comes, where the driver held it until the next frame was
+  in the VIFIFO. With `codec_vp9.c`'s debug on, the header interrupts are the pictures plus two in
+  every run, one fewer in a run that loses one: the ucode never sees that frame's header.
+- Not the padding: 16 KiB of zeros behind each packet in place of 4 KiB, 3 of 60 lost.
+- Not fixed by the hold alone: the hold restored with a 10 ms limit, the early hand-out kept, 6 of
+  60 lost through VA and 1 of 30 through `vp9_v4l2m2m`. Not kept.
+- Rate, the whole clip three times, VA and `vp9_v4l2m2m`: through `0053` 58 to 61 and 63 to 65 fps,
+  every patch 59 and 64 to 65, with the hold 59 to 60 and 62 to 64.
+- The hold with its 10 ms limit and no early hand-out: 2 of 60 lost through VA. The limit lets a
+  decode start before VA's next packet, which then lands during the header search.
 
 ## 2026-12-12 — the first decode after a boot, beside eMMC writeback
 
@@ -2570,3 +2616,13 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   behind the writeback.
 - The eMMC's scheduler, with the write: `mq-deadline` (the default) 22.1 s, `kyber` 20.4, `bfq` 9.3;
   the later runs 3.6 to 4.8 s under each.
+
+## 2026-12-12 — HEVC's first decode after a boot, seven boots
+
+- The installed 7.3.7, a 40 s 1080p24 HEVC through `hevc_v4l2m2m` to `framemd5`, started 23 to 27 s
+  after boot: 960 of 960 pictures in five boots, 34 to 35 s each (about 28 fps). The same decode a
+  minute after boot: 20.5 s (47 fps). The first decode is slow only while the boot still reads and
+  writes.
+- One first decode of seven boots, counted per 5 s block through a shell loop, stopped at 594 of 960
+  pictures (251, 252, 91), its exit code and FFmpeg's errors not kept; not reproduced in the six
+  boots after.

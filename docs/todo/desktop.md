@@ -46,6 +46,8 @@ The order to a desk worth announcing, each step done before the next:
    driver's encode side tested with its decode.
 
 - [ ] **`tvb-desktop` on every family**: it installs onto the minimal image and logs in.
+- [ ] **`desktop.py`'s live checks run to the end**: on the M2 Plus on 6.1 `live_scale` stops the
+      run with `AttributeError: 'tuple' object has no attribute 'scale'`.
 - [ ] **The desktop runs at 1080p on every family**, idle CPU under 5 %, no dropped frames moving a
       window; 4K output only where the GPU holds it.
 - [ ] **3D in hardware**: `glmark2-es2-wayland` runs on the GPU, not `llvmpipe`, on both kernels.
@@ -66,6 +68,8 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **The dock's icons sharp after the screen's scale changes**: on the M2 Plus they were blurred
       after `wlr-randr --scale 1.5` mid-session, and sharp in a session started at 1.5; waybar keeps
       the scale it started with.
+- [ ] **The colour scheme switched without restarting the bar and dock**: `tvb-appearance` restarts
+      both, and they blink off and back.
 - [ ] **The bar's status as icons**: display, Bluetooth and volume drawn as icons; Wi-Fi as its
       signal, without the network's name.
 - [ ] **The desktop fluid at the screen's own resolution on Mali-450**: at 4K, `wdisplays` and a
@@ -97,6 +101,8 @@ decoder driver or in the VA driver.
 - [ ] **Chromium's own settings in a package of their own**: `--disable-quic`, a browser policy, out
       of `tvb-va-driver`'s Chromium file into a `chromium-prefs` package.
 - [ ] **The patched Chromium as a desk browser**: `chromium-gles2` out of held.
+- [ ] **Consider renaming `chromium-gles2` to `chromium-tvb-prefs`**: it carries flags and settings
+      for Chromium on a TV box as much as its GLES 2 patches.
 - [ ] **Each of `chromium-gles2`'s binary patches with its source form**: patches 1, 2 and 4 to 7
       have none in `src/chromium-gles2/patches/`.
 - [ ] 👤 On the M2 Plus on 6.1, a YouTube video left for another page, as you left it before:
@@ -104,18 +110,24 @@ decoder driver or in the VA driver.
 - [ ] **A video at 160 px on 6.1 without a display underrun**: on the M2 Plus H.264 through MSE and
       VP9 from a file at 160 px show 60 a second with `POST_BUF_EMPTY` at VP0.
 - [ ] **Chromium's call shown at its received rate on 6.1**: on the M2 Plus 30 a second sent and
-      decoded in hardware, none dropped; the page's video presents 28.2 to 30.1, once 24.8.
+      decoded in hardware, none dropped; the page's video presents 28.2 to 30.1, once 24.8; on an
+      idle box 28.4 to 29.9, one of four below 28.5.
 - [ ] **The desktop keeps moving while a video plays**: on the M2 Plus on next2, labwc's frames wait
       up to 200 ms behind a page's GPU jobs on the Mali-450, the cursor with them.
-- [ ] **The patched Chromium plays hardware video on Amlogic**: on the M20 its GPU process loses its
-      context at every hardware-decoded play with the released Mesa, not with our Mesa `0003`; with
-      it, H.264 1080p60 decodes 34 to 38 a second and shows 10 to 15.
+- [ ] **The patched Chromium plays hardware video on Amlogic**: on the M20 H.264 1080p60 decodes 55
+      to 61 a second but shows 17 to 24 at 2256x1504, whatever the GPU's clock; at 160 px, 44 to 57.
+      The video needs the VPU's overlay plane, which sits under the primary: an underlay. Appendix
+      below.
+- [ ] **6.1 shows Chromium's 4K60 at its rate on every boot**: on the M2 Plus some boots show 12 to
+      18 on screen from the start, decoding 60, the video on its plane half the time; others 57 to
+      60 for hours. Eight reboots after, kexec and the encoder's tests among them, were good.
 - [ ] **YouTube 4K60 at 60 fps, windowed and full screen**: Big Buck Bunny, `youtube.py`. On the M2
       Plus on next2 the best run kept the clock at 0.97× and decoded 53 a second, but showed 8.
       Known so far, in the appendix.
 - [ ] **YouTube's script within the CPU**: on the M2 Plus on next2 a 1080p60 play keeps the
       renderer's main thread at 82 to 87% of a core and its `ServiceWorker` thread at 78 to 88%, the
-      CPU at 2016 MHz 96% of the time; to try: YouTube's TV interface, an ad blocker.
+      CPU at 2016 MHz 96% of the time; to try: an ad blocker. YouTube's TV interface serves this
+      video only at 720p30 and takes no quality from a script.
 - [ ] **YouTube's full screen takes its full-screen layout**: on the M2 Plus on next2 its button
       fills the screen with the watch page, sidebar beside the video, and Chromium composites the
       video, 25 a second for 1080p60. 👤 Whether a person's click shows the same.
@@ -473,6 +485,12 @@ to probe:
   redraws the page's hole and labwc's desktop plane on the GPU. Hiding `.ytp-overlays-container`,
   the one layer found over the video, kept it below.
 - A local MSE play switching from 360p to 1080p mid-stream, as YouTube's player does, keeps 60.
+- Not the decoder: YouTube's own VP9 4K60 (format 315, 16.4 Mbit/s), 30 s of it, decodes through the
+  VA driver alone on 6.1 at 76 fps linear and 102 in AFBC; in the watch page 33 to 38 a second.
+- YouTube's embedded player opened alone refuses to play (Error 153): it needs a hosting page.
+- YouTube's TV interface (`/tv`, a TV's user agent, "Watch as guest"): on the M2 Plus it served this
+  video at 1280x720 and 30 fps, none dropped, the CPU 23% busy; its page has no `movie_player`, and
+  it saw the screen as 1504x1002 whatever `--force-device-scale-factor` said.
 - At 4K60 the CPU is the limit besides: the renderer's main thread 72 to 91% of a core, YouTube's
   service worker 77%, 5 to 14% idle over four cores. Bypassing the service worker frees its share;
   the plays still fail, 15 to 38 on screen.
@@ -561,3 +579,14 @@ Known here, by connector on the box, 2026-12-10: the RK3528 and RK3518 on the ve
 `Writeback-1`; the H616 on mainline 7.3 has it through our DE33 writeback, NV12 at most 2048 wide,
 so a 4K screen is captured at half size; the GXLX2 on mainline 7.3 has none, mainline `meson-drm`
 having no driver for the VPU's VDIN loopback. Mainline VOP2 on next2 is unchecked.
+
+## Appendix: Chromium's video on the M20
+
+- 7.3.8 with `linux-meson/0014`, a 2256x1504 EDID forced, a test login,
+  `browser.py --only h264-1080p60`: the GPU on `simple_ondemand` or held at 744 MHz, the same 16 to
+  24 on screen for a window or full screen; the composited frame, not the GPU's clock, is the limit.
+- `WLR_DRM_FORCE_LIBLIFTOFF=1` changes nothing: the overlay plane (NV12, YU12 and others) has an
+  immutable zpos 0 under the primary's 1, and wlroots places planes only above its composition. An
+  underlay needs the primary in `AR24` with the video's rectangle transparent.
+- meson-vdec's H.264 trace at each source resume, about 28 lines a second and a fifth of a core in
+  journald, is `dev_dbg` in `linux-meson/0002` since; plays not measured again.

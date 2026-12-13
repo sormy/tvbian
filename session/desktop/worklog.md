@@ -101,6 +101,48 @@
   below the old build's `0.0.0-63d35f7-dirty`: installed with `--allow-downgrades`. A Moonlight 4K
   request: `Encoding 1920x1080`, the desktop shown, no import failure, one keyframe.
 
+## 2026-12-08 — Sunshine's stalls: a Wi-Fi hole, then no IDR Moonlight could use
+
+- A stall, caught: Sunshine encoding on, about 19 fps; Moonlight asking an IDR every 6.4 s, then
+  disconnecting. Moonlight's log: `Network dropped 1 frame`, audio lost at the same moment (11
+  packets, 55 ms), then `Waiting for IDR frame` until its drop limit.
+- The loss is the M2 Plus's Wi-Fi uplink. A steady 20 Mbit/s UDP stream to the Mac, no Sunshine:
+  120–200 packets lost every ~8.5 s. The same test from three other boxes on the same access point:
+  the H96 Max M20 and 3518 none, the H313 four holes. The box's driver took 30 packets every 16.7 ms
+  right through each hole; its `tx_dropped` counted 1–2. Not Bluetooth: the same with it off. Not
+  the bar: the H313 runs none. Sunshine's sends never failed (`verbose` log).
+- Why a hole became a stall: the VA driver's IDRs after the first carried no SPS or PPS
+  (docs/va-driver). Fixed: each hole now costs 1–2 frames.
+- Sunshine segfaulted once as a stream started: an HDMI hotplug bounce removed the output while
+  `wlr_t::init` ran, and it indexed an empty monitor list.
+
+## 2026-12-08 — a lock during a run named, not counted as a failure
+
+- `browser.py` and `youtube.py` check the lock after each play: a play the lock covered is
+  `UNTESTED: the desktop locked during the play`, and the run ends there, saying why. A unit test
+  with the lock arriving after the first play fails without the check, passes with it.
+
+## 2026-12-08 — a screenshot never finished while an AFBC video played
+
+- The M2 Plus on next2 7.3.8, Chromium playing an H.264 file on Cluster0 as AFBC: `grim` waited over
+  five minutes. labwc's `0001` skipped the composition on a frame where only the plane's buffer
+  changed, and screencopy copies only a commit with a composited buffer (wlroots 0.18.2
+  `wlr_screencopy_v1.c`). A drawable buffer leaves its plane while a capture runs, so composition
+  resumed; an AFBC one stays, so no frame ever carried one.
+- Fixed: the shortcut is not taken while `attach_render_locks` is held, as screencopy holds it.
+  `browser.py`'s new `chromium.capture`: `failed: none within 20 s, planes 0x800000000000041`
+  without the fix, `pass: taken in 1.1 s` with it.
+- Mesa `0004` marks an imported AFBC buffer compressed, so Mesa refuses it as a texture. Chromium
+  drawing the video itself, a 480x270 player at `opacity: 0.9`: 21,993 colours, mostly green
+  `[0, 122, 25]`, before; black under the page's tint (`[0, 0, 25]`, 49 colours) after. The same
+  player without opacity goes on Cluster0 either way: black in a capture, the picture on screen.
+  `chromium.h264-1080p60` on the new Mesa: `full` and `160px` 60.0 on screen; `overlay`,
+  `fullscreen` and `page` 55.5–55.9 with about 4 dropped a second, the drops seen before.
+- A file's video goes on a plane now, AFBC on Cluster0, as labwc takes any buffer the GPU cannot
+  sample. Chromium 4K60 files in a full window: H.264 59.4 and HEVC 59.2 on screen, against about 18
+  when composited; `160px` 60.0. `overlay` and `fullscreen` 53.0–53.3 with about 7 dropped a second,
+  `page` 55.9 with 4: the drops seen with MSE.
+
 ## 2026-12-08 — Sunshine crashed on a stream with no output left
 
 - Reproduced: Sunshine started with HDMI-A-1, `wlr-randr --output HDMI-A-1 --off` (labwc withdraws
@@ -126,34 +168,6 @@
   loses at most four packets at a time, and the 3518 loses holes of the same size to the Mac. The
   Mac's `awdl0` is active; whether AWDL causes them waits on a run with it down.
 
-## 2026-12-08 — a locked screen streams
-
-- `swaylock -f` over the desktop, labwc with `0001`'s capture fix: `grim` answers at once, its
-  picture the lock's colour, `202040`; `stream.py` with the session locked throughout passes, 29.1
-  shown a second, no import failure. The black stream of the morning was the capture labwc never
-  answered, not the lock.
-
-## 2026-12-08 — a screenshot never finished while an AFBC video played
-
-- The M2 Plus on next2 7.3.8, Chromium playing an H.264 file on Cluster0 as AFBC: `grim` waited over
-  five minutes. labwc's `0001` skipped the composition on a frame where only the plane's buffer
-  changed, and screencopy copies only a commit with a composited buffer (wlroots 0.18.2
-  `wlr_screencopy_v1.c`). A drawable buffer leaves its plane while a capture runs, so composition
-  resumed; an AFBC one stays, so no frame ever carried one.
-- Fixed: the shortcut is not taken while `attach_render_locks` is held, as screencopy holds it.
-  `browser.py`'s new `chromium.capture`: `failed: none within 20 s, planes 0x800000000000041`
-  without the fix, `pass: taken in 1.1 s` with it.
-- Mesa `0004` marks an imported AFBC buffer compressed, so Mesa refuses it as a texture. Chromium
-  drawing the video itself, a 480x270 player at `opacity: 0.9`: 21,993 colours, mostly green
-  `[0, 122, 25]`, before; black under the page's tint (`[0, 0, 25]`, 49 colours) after. The same
-  player without opacity goes on Cluster0 either way: black in a capture, the picture on screen.
-  `chromium.h264-1080p60` on the new Mesa: `full` and `160px` 60.0 on screen; `overlay`,
-  `fullscreen` and `page` 55.5–55.9 with about 4 dropped a second, the drops seen before.
-- A file's video goes on a plane now, AFBC on Cluster0, as labwc takes any buffer the GPU cannot
-  sample. Chromium 4K60 files in a full window: H.264 59.4 and HEVC 59.2 on screen, against about 18
-  when composited; `160px` 60.0. `overlay` and `fullscreen` 53.0–53.3 with about 7 dropped a second,
-  `page` 55.9 with 4: the drops seen with MSE.
-
 ## 2026-12-08 — lima's render targets past their buffers
 
 - A dumb buffer from the display card holds exactly its rows; imported on lima and cleared, its last
@@ -167,6 +181,28 @@
   1920x1080 incomplete (`0x8cd6`), the clear `GL_INVALID_FRAMEBUFFER_OPERATION`, nothing next door;
   1280x720 renders. The desktop at 1920x1080 and 2256x1504 draws whole, nothing refused; Chromium's
   H.264 1080p60 plays pass in every layout. Its call check fails as before the change, 22 fps sent.
+
+## 2026-12-08 — a locked screen streams
+
+- `swaylock -f` over the desktop, labwc with `0001`'s capture fix: `grim` answers at once, its
+  picture the lock's colour, `202040`; `stream.py` with the session locked throughout passes, 29.1
+  shown a second, no import failure. The black stream of the morning was the capture labwc never
+  answered, not the lock.
+
+## 2026-12-08 — Debian's Falkon on Qt WebEngine: GLES 2 and VA-API
+
+- The M2 Plus, next2 7.3.8: `falkon` 25.04.1-1 on `libqt6webenginecore6` 6.8.2 (Chromium 122).
+- GLES 2 needs no patch: `chrome://gpu` shows `gl=desktop-gl, angle=none`, Mesa's OpenGL ES 2.0 on
+  Mali-450, compositing, rasterisation and WebGL in hardware. The GPU runs in Falkon's own process.
+- Chromium's Wayland overlay patches have nothing to act on: Qt draws the page in its own scene
+  graph, not through Chromium's Ozone Wayland, so a video is a texture Qt composites.
+- No VA-API: the library neither links nor names libva (`vaInitialize` absent), only the features'
+  names. `chrome://gpu`'s decode table stays empty with `--enable-features=VaapiVideoDecoder,...`,
+  `--hardware-video-device-path=/dev/dri/va` and `--ignore-gpu-blocklist`, set through
+  `QTWEBENGINE_CHROMIUM_FLAGS` (Qt's own later `--enable-features` replaces it) or
+  `--webEngineArgs`.
+- H.264 1080p60 as a file: 58.8 decoded a second on the CPU, 18 to 20 on screen, with the features
+  or without; through MSE 45 decoded, 15 shown, the clock at 0.75x.
 
 ## 2026-12-09: a box with no input device
 
@@ -356,6 +392,23 @@ On the M2 Plus, with neither `wpewebkit` nor `qtwpewebkit` installed, `browser.p
 Falkon, built on QtWebEngine, as `falkon-wpe`: VP9 4K60 decoded in software, 18 to 21 a second and 3
 on screen. It now takes a Falkon only beside `libqtwpewebkit.so.0`, and reports "no browser
 installed" otherwise. The WebKit items wait on the held WPE stack being installed.
+
+## 2026-12-11 — a black screen from an abandoned lock
+
+- M2 Plus, 6.1, my test login: two `swaylock -f -c 202020` running together under one `swayidle`.
+  `pkill -USR1 -x swaylock` to both: labwc then drew only the cursor on black, the kernel quiet,
+  every client alive; a session restart brought the desktop back. The second time a signalled
+  swaylock left the screen black; `AGENTS.md` now says to restart the session instead.
+- The black screen earlier the same evening was not this: lima's job timed out at 22:11:59 and its
+  MMU at 22:13:08 (`resume ip 3 fail`), while Sunshine streamed and Chromium played YouTube; a new
+  session drew black too, and only a reboot brought the desktop back.
+- The "two swaylocks" are one lock and its password helper: swaylock 1.8.2 forks `spawn_comm_child`
+  (`comm.c`) before it connects, a child reading password requests on a pipe (`pipe_read`, no
+  socket); `-f`'s own parent exits, so both show parent 1. labwc 0.8.3 confirms the lock:
+  `WAYLAND_DEBUG=1` shows `ext_session_lock_v1.locked()` 1.2 ms after `lock`, then the lock surface
+  configured. The locks seen that night were swayidle's own, at once when I resumed it from
+  `SIGSTOP` past its 900 s; the black screen came only from my `SIGUSR1`. No bug; the todo item it
+  raised was wrong and is gone.
 
 ## 2026-12-13 — the session reaches `graphical-session.target`
 

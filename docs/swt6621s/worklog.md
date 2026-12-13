@@ -81,3 +81,65 @@
   firmware load failure, no kernel warning; a scan (29 to 36 networks) and a reconnect clean.
 - Before the fix, the 6.1 module built for the watchdog test already carried `0015` and the first
   `0016`: the same counts, the first run of either on a vendor kernel.
+
+## 2026-12-08 — which vendor drop to pin
+
+- Seekwave publishes no driver; every copy is a drop lifted from a board SDK. `genver.pl` stamps
+  each: `$skw_branch`, and `$skw_version` as `2.0.<yymmdd>.<hash>`.
+- `swt6621s_dev` drops found on GitHub:
+
+  | Drop                         | Stamp                | Copies                                    |
+  | ---------------------------- | -------------------- | ----------------------------------------- |
+  | KickPi K3B, Android 13       | `2.0.260303.eb237de` | `retro98boy/swt6621s-archived` `0b06dbbc` |
+  | Amlogic Android U, KickPi K2 | `2.0.250824.7fbb3de` | CoreELEC, Novice-PG, WLTB-Gino, others    |
+
+- `skw6160_mp` (EA6621Q) and `skw6316_dev` trees are other chips' drivers.
+- Our pin `b1b15016` is the 260303 drop plus 7 build commits. The 250824 drop is older: 45 files
+  differ in the Wi-Fi driver; it lacks the APF interpreter, the Bluetooth driver (`swtbt4l`) and the
+  2025-10-07 regulatory table (it has 2024-10-07), but carries a per-chip index (`skw->idx`, 632
+  uses) the 260303 drop does not.
+- `retro98boy/seekwave-swt6621s` was archived on 2026-10-31 and renamed; its author now works on
+  `Novice-PG/swt6621s`, which Armbian and Batocera pull, built on the older 250824 drop.
+- The H96 Max 3518D's factory image stamps only `skw6160_mp` `2.0.240304.e998adb`; the stamp of the
+  `swt6621s_dev` driver it loaded (`skw_sdio_lite`) was not found in plain text.
+- Neither drop has `dump_station`; both log the same TXBA setup failure.
+- KickPi publishes its Android 13 and Linux SDKs (`rk356x-linux-*.tar.gz`, kernel 5.10) only as
+  tarballs on Baidu Cloud and OneDrive, linked from its book (`tan-zhihao1/kickpi-book`, the
+  RK356x-RK3588 image page) or given by its sales channel. No git host of KickPi's carries them:
+  `github.com/KICKPI` holds only `docs`. Whether the Linux SDK's kernel carries the driver is ❓.
+- No first-party public source of the `swt6621s_dev` driver was found:
+  - Seekwave's GitHub accounts (`SeekWave`, `seekwavetech6160`) hold no public repository.
+  - Rockchip's Android `external/wifi_driver` (ASUS's mirror,
+    `TinkerBoard-Android/rockchip-android-external-wifi_driver`, `ea6621q/`, committed by Rockchip
+    in 2024) carries only the `skw6160_mp` `2.0.240304` driver: `SV6160LITE` on USB alone, no SDIO
+    lite platform, no SWT6621S firmware names. The 3518D's factory image carries the same stamp.
+  - Amlogic's open-source wiki sends SDK requests to its sales channel.
+  - `rockchip-linux/kernel`'s `rockchip_wlan` holds only `rkwifi`.
+- KickPi's K3B product page (`https://www.kickpi.com/product/k3b/`) links its SDKs as a public
+  OneDrive share, "Source Code":
+  `https://1drv.ms/f/c/d832352de0858a2e/IgAdsPnemh5uTpHWbxmkF0nWAVZrTQnTJWipgZ023A4ZHBo`.
+
+## 2026-12-10 — KickPi's Linux SDK carries the driver
+
+- `rk356x-linux-2026092909.tar.gz`, from KickPi's
+  ["Source Code" OneDrive folder](https://1drv.ms/f/c/d832352de0858a2e/IgAdsPnemh5uTpHWbxmkF0nWAVZrTQnTJWipgZ023A4ZHBo?e=IzMQEN),
+  linked from its [K3B page](https://www.kickpi.com/product/k3b/): MD5
+  `d4afc991e1c5eb79ce9735c593f8e664`, matching KickPi's `.md5sum`. It holds only the SDK's `.git`,
+  with its history.
+- The driver is `external/rkwifibt/drivers/ea6x21qx/`, in three KickPi commits:
+
+  | Commit       | Date       | Change                                                    |
+  | ------------ | ---------- | --------------------------------------------------------- |
+  | `b9adaf98f3` | 2025-07-07 | added, `2.0.250611.022f652`                               |
+  | `cc60083f50` | 2026-04-02 | updated to `2.0.260303.eb237de`                           |
+  | `cd0b876808` | 2026-08-27 | suspend despite a busy chip; Bluetooth reopened on resume |
+
+- `retro98boy/swt6621s-archived` `0b06dbbc` is `cc60083f50`'s tree, with CRLF stripped, readmes
+  added, firmware binaries left out, `swtbt4l` dropped from `drivers/Makefile` and one allocation in
+  `skw_vendor.c` refactored.
+- `vs6621s-usb/` beside it is the USB driver, `2.0.251211.017b08c`.
+- The SDK's `SWT6621S_DRAM_SDIO.bin`, `SWT6621S_IRAM_SDIO.bin` and `SWT6621S_SEEKWAVE_R00001.bin`
+  differ from `firmware/swt6621s/`'s.
+- Published pristine as `sormy/swt6621s`, branch `kickpi-rk356x-linux-2026092909`: the driver and
+  `external/rkwifibt/firmware/seekwave/ea6x21qx/` at their SDK paths, one commit per SDK commit with
+  its author, date and message, then a README. Its tree is identical to the SDK's.

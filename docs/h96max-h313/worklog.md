@@ -1392,6 +1392,17 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   `wake.remote` counts it armed; `rtcwake -m freeze -s 10` sleeps and resumes as before. The remote
   pressed during sleep is the 👤 item.
 
+## 2026-12-12 — The factory tree's VP9 node: no driver on the stock image
+
+- Looked for a faster VP9 path than Cedrus's 43 fps at 3840x2160. The factory tree carries
+  `vp9@01c00000`, `allwinner,sunxi-google-vp9`, `clocks = <&clk_pll_ve>`, IOMMU master 2: the H6's
+  Hantro G2, which mainline drives as `sun50i-h6-vpu-g2` (`CONFIG_VIDEO_HANTRO_SUNXI=y` here).
+- `backup/h96max-h313-stock.img.xz`: the boot image's kernel (`ANDROID!` at 88080384, 18.4 MB arm64
+  `Image`) has `cedar_ve` and no G2 code; the image holds `/dev/googlevp9_dev` only in an init file
+  and in the media library that opens it, and no module creating it. So stock never ran the G2; the
+  node is most likely the H6 tree's, carried over.
+- `clk_summary` on 6.18.66: `pll-ve` and `ve` 624 MHz, `mbus-ve` 400 MHz.
+
 ## 2026-12-12 — Sizes past 4096, decode and encode
 
 - `video.py --engine sunxi --suite decode,encode` on 6.18.66, sizes from 4000 up. HEVC decodes every

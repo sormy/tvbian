@@ -5,18 +5,15 @@ then missing features, the most used first; then performance short of stock or t
 
 ## Bugs
 
+- [ ] **lima resumes the Mali-450 after a job timeout.** On the M2 Plus, 6.1, a job timeout at 04:17
+      was followed at the next client's start by `mmu command 6 timeout`, `resume ip 2 fail` and
+      runtime PM in `error`: every render since is black. A rebind warns
+      `unbalanced disables     for vdd_gpu` and fails its probe, `mmu gpmmu dte write test fail`:
+      only a reboot recovers. Again on 2026-12-11, Chromium on YouTube while Sunshine streamed.
 - [ ] **Sunshine refuses a stream while the output is off, on the writeback path.** `stream.py`'s
       output-off check failed on the M2 Plus with capture through the writeback: no refusal in 20 s.
 - [ ] **A full-range client gets full-range pictures from the writeback.** It writes limited-range
       YUV and Sunshine marks the stream full range when Moonlight asks: black shows as `#101010`.
-- [ ] **The vendor VOP2's writeback refuses a buffer it cannot fill**: the RK3528's writeback has no
-      stride register and rounds its width down to 16, yet `vop2` accepts any pitch and width, and
-      writes rows packed into a buffer laid out otherwise: an NV12 capture 1128 wide, pitch 1152,
-      comes back garbage. Its atomic check should refuse a pitch other than the packed row.
-- [ ] **A YUV video plane keeps its levels on a YCbCr output.** On the M2 Plus, 6.1.172, with
-      `overlay_mode[YUV]` an NV12 plane's limited codes come back by writeback as 16 + code ×
-      219/255, compressed again; RGB planes are right. `display.py --only writeback_stream` shows
-      it.
 - [ ] **Each engine refuses a picture past its size, in the kernel.** VDPU2's MPEG-1 and H.263 past
       1080p are refused only by MPP, before the kernel, and their engine limits are unmeasured; its
       VP8, MPEG-2 and MPEG-4 are refused past 120 by 127 macroblocks, 8160 in all.
@@ -38,15 +35,23 @@ then missing features, the most used first; then performance short of stock or t
       horizontally; at the top of the screen it does not.
 - [ ] Vendor 6.1 on the 3518d binds the GPU, crypto, OP-TEE and `rkvtunnel`, which it leaves unbound
       today, and `mtd_vendor_storage`, deferred; 6.12's `screen.py` finds an XRGB8888 GBM config.
+- [ ] **The vendor VOP2's writeback refuses a buffer it cannot fill**: the RK3528's writeback has no
+      stride register and rounds its width down to 16, yet `vop2` accepts any pitch and width, and
+      writes rows packed into a buffer laid out otherwise: an NV12 capture 1128 wide, pitch 1152,
+      comes back garbage. Its atomic check should refuse a pitch other than the packed row.
+- [ ] **A YUV video plane keeps its levels on a YCbCr output.** On the M2 Plus, 6.1.172, with
+      `overlay_mode[YUV]` an NV12 plane's limited codes come back by writeback as 16 + code ×
+      219/255, compressed again; RGB planes are right. `display.py --only writeback_stream` shows
+      it.
 - [ ] **6.1: writeback at 4K captures the frame shown, or refuses the capture.** On the 3518 at
       3840x2160p30 the capture's size decides it: see the appendix.
 - [ ] **Composite writeback captures the picture, or is refused.** On the RK3528 it signals each
       capture done but leaves the buffer unwritten, at a field's height or a frame's. See the
       appendix.
 - [ ] **6.12: no `_regulator_put` WARNING in the USB2 PHY's deferred probe**, seen now and then on
-      the 3518D and the R69. The probe fails `IRQ index 0 not found` after
-      `vcc5v0_host: could not add device link ... -ENOENT`, and its cleanup puts the regulator. The
-      warning taints the kernel (512).
+      the 3518D and the R69: the OTG port's VBUS, turned on before the probe deferred, put still
+      enabled. Turning it off on the error path cut the 3518D's power, which comes in through either
+      USB socket: the supply must stay on, and the probe must defer before it enables VBUS.
 - [ ] **AFBC through a size change.** Only Cluster0 takes AFBC; check whether it refuses an AFBC
       frame mid-play when the stream changes size.
 - [ ] **A 4K display on the R69 and the 3518.** Every RK3528 `board.dts` sets
@@ -58,34 +63,34 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **Check the `ttyFIQ0` login on a serial header.** Every Rockchip board's console is `ttyFIQ0`,
       seen in `/proc/consoles` with its getty running, but never tried on a cable.
 - [ ] **6.1: every decoded picture of a 1080p60 video reaches the screen.** On the M2 Plus booted
-      cold the decoder keeps 60 a second, but now and then fewer are shown: VP9 43.4 and 56.8, H.264
-      54.8 to 55.9; no kernel message, the DDR at 786 MHz.
+      cold the decoder keeps 60 a second, but VP9 at 1080p shows fewer: in Chromium, 2026-12-11, an
+      idle box 2 h up, 41.9 at 160 px and 46.1 in the MSE overlay; VP9, H.264 and HEVC at 4K60 and
+      H.264 and HEVC at 1080p60 every picture; the DDR at 786 MHz. The short plays move from run to
+      run; the 8 times shrink at 160 px holds on its own.
 
 ## Missing features
 
-- [ ] **MJPEG decodes in hardware through our FFmpeg.**
+- [ ] **4:1:1 and 4:4:0 JPEGs decode in hardware through our FFmpeg.** MPP decodes them; neither DRM
+      nor FFmpeg has a semi-planar format to hand them out in, so `mjpeg_rkmpp` refuses them.
 - [ ] **AIC8800 Bluetooth address as on sunxi**: the chip's eFuse first, then the Wi-Fi's own
       address plus one, wherever that came from. Today a tree address beats the eFuse, and the
       fallback is derived from the SoC serial.
 - [ ] **DDC/CI on `rk35xx-next`**, on one RK3528 box for them all.
 - [ ] **The display features `display.py` finds missing**: 4K60 at max bpc 10 as YCbCr 4:2:0, AFBC
       rotation by 90 and 270, 3D frame packing, BG24 writeback; on the HK1.
-- [ ] **The factory `/chosen/bootargs` dropped from every Rockchip tree**: U-Boot replaces it, so it
-      never reaches the kernel. Its `drm_kms_helper.fbdev_emulation=0` would blank the HDMI console
-      and stays out; `driver_async_probe=dwmmc_rockchip,rockchip-drm` joins `BOARD_CMDLINE` only if
-      it saves boot time.
 - [ ] **Name the DDR parameters a vendor tunes.** The H96 Max 3518's factory DDR init is rkbin's
       `rk3528_ddr_1056MHz_4BIT_PCB_v1.11.bin` with three bytes changed in its parameter table. Read
       which fields they are with `ddrbin_tool`, and whether rkbin's blob with them set equals a
       factory loader, so an imported board's DRAM need not wait for its dump.
-- [ ] **Optional: every codec the hardware decodes or encodes reaches our FFmpeg**, AVS, AVS+, AVS2
-      and VC-1 included where the chip has them. For completeness more than use.
+- [ ] **Optional: every codec the hardware decodes or encodes reaches our FFmpeg**, AVS, AVS+ and
+      AVS2 included where the chip has them. For completeness more than use.
+- [ ] **`display.py`'s AFBC check holds a 1080p picture, to the plane's largest shrink**: it holds a
+      4K one down to a quarter of the screen's width, where Chromium's 160 px asks 8 times.
 
 ## Performance
 
 - [ ] **4K60 video on a display plane in the desktop.** The GPU composites 4K at about 46 fps, so
       mpv drops frames wherever `labwc` composites the video.
-- [ ] **H.264 at 3840x2160 60 fps.** MPP decodes a 25 Mbit/s High 5.2 stream at 43 fps.
 - [ ] **The GPU on stock's SCMI clock**, 800 MHz instead of the CRU's 498 MHz cap, on every board as
       on the HK1, each soaked; and `gpu-bus` scaling `vdd_logic` with it, once `rockchip_bus.c` asks
       for its `bus` regulator, not `pvtm`.
@@ -96,6 +101,8 @@ then missing features, the most used first; then performance short of stock or t
 ## 👤 By hand
 
 - [ ] A sibling booted on 6.1 with a screen attached: does HDMI find it.
+- [ ] The M2 Plus on next2: a 4K video scaled 2.58 times down in Chromium's watch page, whole on
+      screen, with no stripes or garbage.
 
 ## Appendix: the encoder after a job it cannot finish
 

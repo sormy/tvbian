@@ -3021,6 +3021,64 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
   engine's pattern lacked. A box's VA driver has no CPU encoder: `video.py` counts its encodes as
   hardware.
 
+## 2026-12-08 — VP0's underrun storm after a video plane (RK3528)
+
+- The M2 Plus, next2 7.3.8, HDMI 2256x1504 at 235.7 MHz: VP0 raising `POST_BUF_EMPTY` about 91,000
+  times a second, every line (1549 lines at 60 Hz), with Esmart0 alone enabled: its window control
+  registers read 0 for Cluster0, Esmart1 and Esmart2. Nothing else busy; DDR at 786 MHz,
+  `performance`.
+- Its history in the boot's journal: the first at 936 s, as Chromium played a video on Cluster0; 10
+  s bursts during each `browser.py` play; continuous from 2754 s.
+- A mode set does not end it: off, 0 interrupts; on again, 91,000. A kexec into the same kernel
+  does: 61 a second, vblanks only. The next Chromium play brings it back, linear pictures
+  (`TVB_VA_AFBC=0`) as well as AFBC: every one of ten H.264 plays stormed through its 13 s, quiet
+  between plays.
+- At 1920x1080, 148.5 MHz: 65,700 a second, every line again, idle. Back at 2256x1504: 91,000 once
+  Esmart0 scans out.
+- Registers, freshly probed against stuck (a full window read through `/dev/mem`): the stuck state
+  differs in VP0's `0x0cf0` (`0x2a` against `0x0002002a`), `0x008c` (`0x104` against `0x184`), 64
+  words from `0x0200` (0 against `0x032000c8`), and Cluster0's and VP0's mix controls at
+  `0x0530`–`0x053c` and `0x0620`–`0x062c`, left set after Cluster0 was disabled.
+- `browser.py` now reads `/dev/kmsg` through each play and fails one the display underran: on the
+  stuck box every play, `the display underran (30 kernel messages)`, the 60-flip ones included.
+- Narrowed. The storm follows flips, not a plane: idle, 61 interrupts a second; mpv composited in an
+  1800x1000 window, Esmart0 alone flipping, 88,900; mpv at 1:1 on Esmart1, 89,600. Freshly probed,
+  `stream.py`'s full-screen clip ran 30 s without one; every Chromium play after it stormed.
+- Ruled out: Esmart0's buffer (both of labwc's buffers quiet at idle, one of them the stuck dump's);
+  Cluster0's leftover AFBC enable (`CLUSTER_CTRL` `0x2` while quiet; cleared, no change); the VOP's
+  NoC QoS (`0xff270500`: priority `0x303`, mode 3, bandwidth `0xcc`, saturation `0x40`; mode 0
+  during a storm, no change; mode 3 restored); the line buffer split (Esmart0 keeps 4K). `0x008c`
+  and VP0's `0x0cf0` ignore writes: status, not configuration.
+- Next: the same composited mpv on vendor 6.1 at 2256x1504, counting its underruns; and VP0's
+  picture read back by writeback during a storm, to see whether a line is lost.
+- Vendor 6.1.172, booted through U-Boot, 2256x1504: idle 0 VOP interrupts a second, composited mpv
+  60, no underrun message, fresh and after ten `browser.py` H.264 plays. Its `overlay`, `fullscreen`
+  and `page` plays drop to 54.8–55.9 too: those drops are not the storm.
+- Vendor against next2, its debugfs `regs` beside our dumps: VP0's colour matrix (`0x0cd0`–`0x0cec`)
+  and Cluster0 and Esmart0 settings differ, as the two drivers program them.
+- Esmart scaler leftovers ruled out: `vop2_setup_scale` writes the CbCr factors and modes only for
+  YUV, so a scaled NV12 video leaves `SCL_CTRL` `0x5944` and `SCL_FACTOR_CBR` `0x6cd16cde` on
+  Esmart0 once it shows the RGB desktop again; composited flips after it, 60 interrupts a second.
+- next2 again, by kexec from that 6.1: the same ten plays, a scaled NV12 plane and composited mpv
+  all clean. The first boot's storm began with the AFBC play in which the old labwc's `grim` hung
+  for minutes; not reproduced since.
+
+## 2026-12-08 — VP0's storm: the 2.58× downscale, ended by the pre-scale
+
+- The M2 Plus, 7.3.8 built 2026-12-06, a fresh kexec, no mode change: Big Buck Bunny's H.264 4K60 in
+  Chromium, five layouts, `POST_BUF_EMPTY` lines timed against each play: `full`, `160px`, `overlay`
+  and `fullscreen` 0; `page`, 4K AFBC on Cluster0 at about 1489 wide (2.58× down), 1.32 million,
+  from the play's load. The synthetic 1080p60 plays: 0. Not a mode change: the same on a boot that
+  had none.
+- The installed kernel predates `drm-rockchip-vop2-rk3528-cluster-prescale.patch` (committed
+  2026-12-07). Its module (`/var/tmp/rockchipdrm-prescale.ko`, built from the patch before its
+  commit) in place of the installed one, the session restarted: every play 0, `page` 57.8 on screen.
+  That the scaled picture is right is not shown: writeback cannot read Cluster0's AFBC.
+- A release next2 build from the tree, the pre-scale patch in it, installed on the M2 Plus and
+  entered by kexec: the five H.264 4K60 plays 0 underruns, `page` 58.0 on screen;
+  `display.py --only afbc_video` passes every size from 1440x810 to 480x270, alone and under
+  Esmart0, 0 underruns.
+
 ## 2026-12-09 — next2 7.3.8 through U-Boot on the HK1, five times
 
 - The release 7.3.8 next2 installed with its module packages, the menu's default put back on

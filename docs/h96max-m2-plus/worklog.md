@@ -920,11 +920,53 @@ MPP 1.1.0's `osal/mpp_soc.c`, the `rk3528` entry, against `patches/ffmpeg/`; not
   program pulling `libavcodec61`. Installed over `libavcodec-extra61`, which apt removed: 222 cases,
   every verdict as before. The M20's and H313's 1080p cases unchanged.
 
+## 2026-12-08 — the Wi-Fi holes are the Mac's
+
+- 7.3.8, a steady 20 Mbit/s UDP stream (1400-byte datagrams, 60 bursts a second) from the box, 90 s
+  a run. To the Mac on Wi-Fi: 4 and 6 holes of 120–179 packets (80–100 ms each), irregular, not
+  every 8.5 s as on 2026-12-08's first runs. The 3518 to the Mac: 2 holes of 134–148.
+- `iw event -t` on both boxes during the runs: nothing, no scan or roam.
+- To the H96 Max M20 instead, on Wi-Fi too: the M2 Plus lost 30 and 65 of 162,000, one to four
+  packets at a time; the 3518 none. The large holes are the Mac receiving; its `awdl0` is active.
+- The box still links at 40 MHz, 286.7 Mbit/s, where the 3518 links at 80 MHz, 600.4 Mbit/s: same AP
+  (74:90:bc:12:33:91, 5200 MHz), country `00`, power save off on both, the same VHT and HE
+  capabilities in `iw phy`.
+- A fresh association (`nmcli dev disconnect`, `connect`): 40 MHz again, rx 258.0 and tx 286.7
+  Mbit/s. Both boxes probe an SV6160LITE and load the same `SWT6621S_NV_SDIO_STANDALONE_FDD.bin`;
+  the 3518 on next2 7.3.7, the same driver, links at 80 MHz. Left: the board's antenna or its place.
+
+## 2026-12-08 — an EDID override's reset
+
+- Sought: 2026-12-06's lost EDID, the connector left with fallback modes after an override's reset.
+  Not reproduced on next2 7.3.8, the panel attached, in three sequences: the panel's own EDID with
+  `on` into `force`, then `reset` and `unspecified`; `display.py`'s `hdr_sink`, a synthetic HDR EDID
+  across `status` `off` and `on`, restored with `reset` and `off` then `detect`; and the synthetic
+  EDID applied by `status`, undone with `reset` and `unspecified`. Each time the panel's 256-byte
+  EDID and its 23 modes came back, within 10 s for the last.
+- With the panel attached, `on` into `force` does not read a new override: the connector kept the
+  panel's 2256x1504 list. `off` then `on` into `status` did, 1920x1080 and 5 modes.
+- Again on the release 7.3.8 with the pre-scale patch, the desktop up: `hdr_sink` gave 1920x1080,
+  and its reset gave back the panel's own 256-byte EDID and 2256x1504. Not reproduced.
+
 ## 2026-12-11 — the encoder in its power domain
 
 - `board.dtb` with the RK3528 base's `fix` lines, entered by kexec on 6.1.172: `pm_genpd_summary`
   lists the encoder and its IOMMU under `pd_rkvenc`; `mpi_enc_test` encodes 1080p and 8192x8192, no
   reset.
+
+## 2026-12-11 — a Lima hang while streaming, and 105 °C with YouTube and Sunshine
+
+- 6.1.172, the owner playing YouTube in Chromium, jumping between videos, while Sunshine streamed
+  the desktop to Moonlight; the VA suite's damaged-stream checks ran beside it. 22:11:59
+  `lima job timeout`, `pp task error` on both PPs, then 22:13:08 `mmu command 6 timeout`,
+  `resume ip 3 fail`. labwc stayed up drawing black, a new session black too; a reboot brought the
+  desktop back. No CPU hotplug in that boot: the SoC stayed under 105 °C.
+- The VA suite alone under a full-screen `glmark2-es2-wayland` loop, 25 minutes, its 14
+  damaged-stream checks and their rkvdec resets: lima quiet.
+- Chromium jumping between four YouTube videos every 8 s, 94 jumps in 1006 s, with Sunshine
+  streaming to Moonlight on the Mac: lima quiet, but from 23:07 the system monitor took CPUs 2 and 3
+  offline 31 times (`rockchip,temp-offline-cpus = "2-3"` at `offline-cpu-temp = <105000>`). The
+  stream alone after: 90 °C; idle, 79 °C two minutes later.
 
 ## 2026-12-12 — the encoder's bus interface reset in the tree
 
@@ -942,3 +984,18 @@ MPP 1.1.0's `osal/mpp_soc.c`, the `rk3528` entry, against `patches/ffmpeg/`; not
   then installed and rebooted through U-Boot: `/chosen/bootargs` the extlinux append, `running`,
   HDMI connected, Wi-Fi up, kernel 3.50 s. The box runs this tree; the one before is
   `/var/tmp/board-prev.dtb` on it.
+
+## 2026-12-12 — The USB 3 port's `config error`, rechecked
+
+- 6.1.172, the four boots `journalctl` keeps (15:14 to 19:16 UTC, the last 3 h 53 min up): no
+  `config error` line, where it showed at 6.7, 9.1 and 201 s before. A HID receiver sits in the port
+  now (`lsusb -t`: bus 1 port 1, `usbhid`, 12M), so the empty port is not rechecked.
+
+## 2026-12-12 — Four combined soaks, no Lima fault
+
+- 6.1.172, `box.py --suite soak --soak 1800`, four runs back to back: Lima MMU faults and job
+  timeouts in `dmesg` 0 in each, peak 106.1, 106.1, 105.5 and 105.5 °C. The first three had no Wi-Fi
+  load: the box resolves no `.local` name, so `--iperf h96max-3518d.local` never answered and the
+  ping stream did not run. The fourth pinged the 3518D by address: 0.0006% lost.
+- Against the one fault in three soaks before, four clean runs are about a one-in-five chance, so
+  the item stays open.

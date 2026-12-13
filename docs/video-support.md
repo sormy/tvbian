@@ -70,7 +70,8 @@ the CPU instead, on its own.
 10. Some files come out wrong in their bottom rows.
 11. MPP gives VP9 to the RK3528A alone: a board's tree names the chip `rockchip,rk3528a`.
 12. 4:1:1 and 4:4:0 pictures are refused: neither DRM nor FFmpeg has a format to hand them out in.
-13. MPP has no decoder for it; the RK3528's datasheet lists VC-1 as on hold and RealVideo not at all.
+13. MPP has no decoder for it; the RK3528's datasheet lists VC-1 as on hold and RealVideo not at
+    all.
 
 The S905L3's microcode decodes MJPEG into at most 4 pictures, the canvas registers it reads: a
 player holding more pictures than that copies them out. Its VC-1 microcode keeps the last two
