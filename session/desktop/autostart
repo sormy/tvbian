@@ -1,4 +1,7 @@
 # labwc runs this at login
+# the user manager's units that want a graphical session, given its display first
+dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP &&
+    systemctl --user start tvb-desktop.target &
 kanshi -c /usr/share/tvb-desktop/kanshi.conf >/dev/null 2>&1 &
 /usr/libexec/tvb-desktop/panels >/dev/null 2>&1 &
 swaybg -i /usr/share/tvb-desktop/wallpaper.svg -m fill >/dev/null 2>&1 &

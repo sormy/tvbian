@@ -323,3 +323,21 @@ WhiteSur-dark in `#f2f2f2` and WhiteSur-light in `#363636`, the badges' black ou
 background. On the M2 Plus the tray item sends `IconName` `sunshine-tray`, and GTK resolves it in
 each theme to that theme's copy. Installing the package under the running Sunshine removed the files
 its previous build loaded, and its icon went blank until Sunshine restarted.
+
+## 2026-12-13 — the session reaches `graphical-session.target`
+
+- Sunshine's package enables upstream's user unit for `graphical-session.target`, and it never
+  started: greetd runs `session`, which ran labwc outside the user manager, and nothing started that
+  target. `tvb-desktop.target`, bound to it, is started by `autostart` once
+  `dbus-update-activation-environment` has given the manager `WAYLAND_DISPLAY` and
+  `XDG_CURRENT_DESKTOP`; `session` stops it as labwc exits.
+- The target also starts the units Debian enables for it: `waybar.service` with the default config,
+  failing and restarting beside `panels`' bar, and `mako.service` beside `autostart`'s. A drop-in
+  skips both in our session; `autostart` keeps running them, as the headless check's session, with
+  no user manager, needs. `foot-server` and `ssh-agent` start as Debian means them to.
+- `session_check.py`'s `live.session-targets`, the M2 Plus on 6.1.172, a login through greetd's
+  `initial_session`: HEAD's `autostart` and `session`
+  `failed: tvb-desktop.target inactive, graphical-session.target inactive`, no Sunshine; with the
+  change `pass`, Sunshine running within 10 s, capturing 2256x1504 through the writeback; one each
+  of `mako`, `swaybg`, `swayidle`, `lxpolkit`, no restarts. At logout the targets, Sunshine, mako
+  and waybar stopped within 2 s.

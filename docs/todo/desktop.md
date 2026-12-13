@@ -423,8 +423,6 @@ to probe:
       extends `wlr-screencopy`, and takes a buffer smaller than the frame it announced. Durable: the
       backend's writeback and its capture split, one change each, the sizes a writeback takes
       announced by the compositor; Sunshine `0004` on the same protocol. Appendix below.
-- [ ] **The desktop session reaches `graphical-session.target`**, so the user units it wants start
-      with it, Sunshine's among them: greetd starts labwc outside the systemd user manager.
 - [ ] **Sunshine on our FFmpeg**: its package links LizardByte's prebuilt static FFmpeg 9.1,
       downloaded unverified at configure; reevaluate building it on ours, `ffmpeg9` with `libcbs`.
 - [ ] **wayvnc for using the desk remotely**: Debian's, reachable only through SSH, in

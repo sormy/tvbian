@@ -1,0 +1,8 @@
+# the desktop session, labwc's: started by its autostart, stopped as labwc exits, and the user units
+# graphical-session.target wants started and stopped with it
+[Unit]
+Description=TVBian desktop session
+Documentation=man:systemd.special(7)
+BindsTo=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target

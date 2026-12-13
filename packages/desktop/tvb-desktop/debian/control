@@ -12,6 +12,7 @@ Architecture: all
 # a player beside the session
 Depends: ${misc:Depends},
  labwc,
+ dbus-bin,
  waybar,
  greetd,
  gtkgreet,

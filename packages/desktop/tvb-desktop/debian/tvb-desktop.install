@@ -3,6 +3,9 @@
 greetd.toml => usr/share/tvb-desktop/greetd.toml
 greeter.sh => usr/libexec/tvb-desktop/greeter
 session.sh => usr/libexec/tvb-desktop/session
+tvb-desktop.target => usr/lib/systemd/user/tvb-desktop.target
+autostarted.conf => usr/lib/systemd/user/waybar.service.d/50-tvb-desktop.conf
+autostarted.conf => usr/lib/systemd/user/mako.service.d/50-tvb-desktop.conf
 greeter/rc.xml => usr/share/tvb-desktop/greeter/rc.xml
 greeter/menu.xml => usr/share/tvb-desktop/greeter/menu.xml
 greeter.css => usr/share/tvb-desktop/greeter.css

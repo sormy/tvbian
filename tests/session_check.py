@@ -55,6 +55,8 @@ LIGHT = {
 }
 # autostart's programs, and how many of each; lxpolkit needs the system bus a container lacks
 PANELS = {"waybar": 2, "swaybg": 1, "mako": 1, "swayidle": 1}
+# what autostart starts in the user manager, so the units a graphical session wants run with it
+SESSION_TARGETS = ("tvb-desktop.target", "graphical-session.target")
 # what the check needs beyond the session's own depends
 TOOLS = ["dbus-daemon", "dbus-bin", "debconf-utils"]
 SETTLE_S = 10
@@ -339,6 +341,13 @@ def live_scale(live: Live) -> Line:
     return "live.scale", "pass" if not wrong else f"failed: {'; '.join(wrong)}"
 
 
+def live_session_targets(live: Live) -> Line:
+    _, states = live.run(["systemctl", "--user", "is-active", *SESSION_TARGETS])
+    found = ", ".join(f"{t} {s}" for t, s in zip(SESSION_TARGETS, states.split()))
+    active = states.split() == ["active"] * len(SESSION_TARGETS)
+    return "live.session-targets", f"pass: {found}" if active else f"failed: {found or states}"
+
+
 def live_renderer(live: Live) -> Line:
     maps = Path(f"/proc/{live.pid}/maps").read_text()
     on_gpu = any(library in maps for library in GPU_LIBRARIES)
@@ -463,6 +472,7 @@ def live_checks(clips: Path) -> Iterator[Line]:
     got = counts(want, live.user)
     wrong = [f"{name} {got[name]} of {n}" for name, n in want.items() if got[name] != n]
     yield "live.autostart", "pass" if not wrong else f"failed: {'; '.join(wrong)}"
+    yield live_session_targets(live)
     yield live_renderer(live)
     yield live_scale(live)
     yield live_idle(live)
