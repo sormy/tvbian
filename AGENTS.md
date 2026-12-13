@@ -217,6 +217,8 @@ cannot be backed, say so rather than rounding up.
   leaves with the item. A finished item is removed: the worklog and the commit record it.
 - **A todo changed is a todo cross-checked**: the board's `board.md` and `dtb.md`, the READMEs that
   name it, and `tools/validate/known.conf`, whose step skips point at todos and go when they land.
+- **A defect found is a todo item at once**, on its scope's page, in the same pass that finds it:
+  before the next step, never only in a worklog or a message.
 - **An ask made in the middle of other work is a todo first**, to do or to consider, on its page.
   Then back to the work.
 - **Worklogs are written as work happens** — dated entries, wrong turns included. They are the raw
