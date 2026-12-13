@@ -1,9 +1,9 @@
 # Family bring-up
 
 The largest bring-up: a service mode, backup and restore, U-Boot, an install path and two kernels'
-worth of patches, before the first board of the family can land. It lands with that board, its only
-validation; its service-mode tool may land alone, validated by a full read and a restore that boots
-stock.
+worth of patches, before the first board of the family can land; then video, the longest stretch. It
+lands with that board, its only validation; its service-mode tool may land alone, validated by a
+full read and a restore that boots stock.
 
 ## Do
 
@@ -67,6 +67,11 @@ In order: each stage is the way back for the next.
    - **Fix translation bugs in the tool**, with a test that fails without the fix, then re-run every
      board's translation: unchanged, or changed only as intended. A conf refactor must leave every
      tree byte-identical.
+8. **Video at parity with the other families**: expect heavy patching of all three layers. The
+   kernel's decoder and encoder drivers, mainline's often partial or missing; FFmpeg's path to them,
+   a V4L2 request hwaccel or a wrapper of the vendor's library, in `patches/ffmpeg`; and
+   `tvb-va-driver`, a backend for the engines' interface where no existing one fits. `video.md`'s
+   checks measure each board against the other families'.
 
 ## Bites
 
@@ -113,3 +118,5 @@ In order: each stage is the way back for the next.
 - [ ] **F15** Both kernels' SoC dtsi are byte-identical after their patches
 - [ ] **F16** Every cell a header names is written by name: the decompile runs `--strict`, or each
       cell it leaves is a finding in `dtb.md`
+- [ ] **F17** Every codec the SoC's datasheet lists decodes and encodes through the kernel, FFmpeg
+      and `tvb-va-driver` as on the other families, or is a row on the family's todo page
