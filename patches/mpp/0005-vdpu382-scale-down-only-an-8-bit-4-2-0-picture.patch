@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sat, 12 Dec 2026 00:00:00 +0000
+Subject: [PATCH] vdpu382: scale down only an 8-bit 4:2:0 picture
+
+vdpu382_setup_down_scale() places the scaled picture 1.5 times the full
+picture's luma past its start, where a 4:2:0 picture ends. A 4:2:2 one
+is longer, so the scaled picture overwrites its chroma; a 4:0:0 one is
+shorter, so on the RK3528 the engine writes past its buffer, faults in
+the IOMMU and is reset. The RK3528 lists the scaled picture for 8-bit
+4:2:0 alone.
+
+Decode any other picture full size, its thumbnail flag cleared, so a
+caller takes the full picture.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/mpp/hal/rkdec/common/vdpu382_com.c b/mpp/hal/rkdec/common/vdpu382_com.c
+index 620aa8f..15b37e0 100644
+--- a/mpp/hal/rkdec/common/vdpu382_com.c
++++ b/mpp/hal/rkdec/common/vdpu382_com.c
+@@ -198,6 +198,13 @@ void vdpu382_setup_down_scale(MppFrame frame, MppDev dev, Vdpu382RegComm *com)
+     RK_U32 down_scale_y_offset = 0;
+     RK_U32 down_scale_uv_offset = 0;
+ 
++    /* the scaled picture is placed after an 8-bit 4:2:0 one: others decode full size */
++    if ((fmt & MPP_FRAME_FMT_MASK) != MPP_FMT_YUV420SP) {
++        com->reg012.scale_down_en = 0;
++        mpp_frame_set_thumbnail_en(frame, MPP_FRAME_THUMBNAIL_NONE);
++        return;
++    }
++
+     if (MPP_FRAME_FMT_IS_FBC(fmt))
+         down_scale_y_offset = mpp_frame_get_fbc_size(frame);
+     else

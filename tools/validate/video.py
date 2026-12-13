@@ -639,7 +639,7 @@ ENGINES = {
             "h264gray": "gray",
         },
         # NV15 frames cannot be downloaded: 10-bit is checked by frames decoded
-        "count_only": {"h264p10", "hevc10", "vp9p2"},
+        "count_only": {"h264p10", "hevc10", "hevc10hdr", "vp9p2"},
         "field_decode": set(INTERLACED),
         "fallback": r"larger than the hardware|unsupported by MPP|for soc \S+ unsupported|Unknown codec",
         "irq": r"vdpu|rkvdec|jpegd|avsd|rkvenc",

@@ -101,6 +101,20 @@ The vendor kernel, 6.1: its patches and fixes.
 - Scale: any width at or below the mode's, height full or half; 3/4, 1/4 and 1/8 of both refused,
   twice the mode refused. Every `NV12` capture taken was right.
 
+## 2026-12-12 — The scaled picture only for 8-bit 4:2:0 (MPP `0005`)
+
+- M2 Plus, 6.1.172, `video.py --suite scale` at 3840x2160 before: `h264422` 9.7 dB; `h264gray`
+  broken, `rk_iommu ff740800.iommu: Page fault ... of type write` then `mpp_rkvdec2 ... resetting`;
+  `hevc10hdr` broken, an NV15 picture handed to a PSNR download it cannot take.
+- MPP's `vdpu382_setup_down_scale` puts the scaled picture at 1.5 times the luma whatever the
+  format; vdpu383 and vdpu384 size it per format. `0005` clears the thumbnail flag and the enable
+  for anything but 8-bit 4:2:0, the datasheet's ½ downscale.
+- After: `h264422`, `h264gray`, `hevc10`, `hevc10hdr` full size, no fault or reset in `dmesg`;
+  `h264` 67.0, `hevc` 65.35, `vp9` 66.35 dB scaled. Gray and 4:2:2 asked for 1080 lines decode
+  bit-exact against FFmpeg's software decoder. `video.py` checks `hevc10hdr` by frames, as `hevc10`.
+- 3518, the same build: `h264` 67.0, `vp9` 66.35 dB scaled; `h264422`, `h264gray`, `hevc10hdr` full
+  size; no fault or reset.
+
 ## 2026-12-12 — Wide HEVC encodes: MPP's extra line buffer short (MPP `0006`)
 
 - Reproduced, 10-frame `hevc_rkmpp` encodes at 40 Mbit/s, worst frame's PSNR against the source.

@@ -123,16 +123,18 @@ Frames a second through the engine alone, the pictures from memory.
 A video larger than the screen can be shrunk by the decoder itself, which saves memory bandwidth.
 Where it cannot, the picture comes at full size, correct, for the display to shrink.
 
-| Codec        | H313    | RK3518 | RK3528A | S905L3  |
-| ------------ | ------- | ------ | ------- | ------- |
-| H.264        | ✅ ½, ¼ | ✅ ½   | ✅ ½    | ❌      |
-| HEVC, Main10 | ✅ ½, ¼ | ✅ ½   | ✅ ½    | ✅ ½, ¼ |
-| VP9          | ❌      | ✅ ½   | ❓      | ✅ ½, ¼ |
-| VP8          | ❌      | ➖ ¹   | ➖ ¹    | ➖      |
-| MPEG-2       | ❌      | ➖ ¹   | ➖ ¹    | ➖ ¹    |
-| JPEG         | ❌      | ❌     | ❌      | ❓      |
+| Codec       | H313    | RK3518 | RK3528A | S905L3  |
+| ----------- | ------- | ------ | ------- | ------- |
+| H.264       | ✅ ½, ¼ | ✅ ½ ² | ✅ ½ ²  | ❌      |
+| HEVC        | ✅ ½, ¼ | ✅ ½   | ✅ ½    | ✅ ½, ¼ |
+| HEVC Main10 | ✅ ½, ¼ | ❌ ²   | ❌ ²    | ✅ ½, ¼ |
+| VP9         | ❌      | ✅ ½ ² | ✅ ½ ²  | ✅ ½, ¼ |
+| VP8         | ❌      | ➖ ¹   | ➖ ¹    | ➖      |
+| MPEG-2      | ❌      | ➖ ¹   | ➖ ¹    | ➖ ¹    |
+| JPEG        | ❌      | ❌     | ❌      | ❓      |
 
 1. The chip decodes it only to 1920×1080, with nothing to shrink.
+2. 8-bit 4:2:0 only, as the datasheet lists; 4:2:2, 4:0:0 and 10-bit come full size.
 
 ## Compressed frames
 
