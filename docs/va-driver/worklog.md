@@ -967,3 +967,59 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
 - The suite's refusal check counted pictures without downloading them, so none ever came out of it:
   it now downloads them, and passes a refusal whose pictures are all black. `rk35xx-next2` joins
   `REFUSED` for `mpeg4-interlaced`.
+
+## 2026-12-10 — a surface's fences
+
+- Sunshine on the M2 Plus streams a 60 fps clip numbered in bars, its packets dumped: 5 of 335
+  frames torn, 8 a step back. The engines ignore a dma-buf's fences: Sunshine's NV12 conversion ends
+  in `glFlush`, and the encoder read the surface the GPU still drew; mpv's surfaces, shown by the
+  compositor, were decoded into while its capture still read them.
+- `surface_wait_writes` before an encode (the fences a reader waits for, `DMA_BUF_SYNC_READ`),
+  `surface_wait_idle` before a decode (all, `DMA_BUF_SYNC_WRITE`), each bounded by
+  `SYNC_PATIENCE_MS`. Encode wait alone: 331 frames, none torn, 5 steps back, each after a picture
+  from ahead. Both: 334 frames clean; 580 frames with 3 torn and 2 back, all at the clip's loop,
+  where mpv seeks to its start.
+- `stream.py`'s `order` check, both waits in: none older, none torn in 1800 frames, but Sunshine's
+  stream falls from 23 to 8.8 frames a second and its host latency from 29 to 183 ms. Which wait,
+  and on which fence, is next.
+- The same working tree with and without the two calls, bind-mounted over the installed driver for
+  `stream.py` on the M2 Plus. Without: 23.4 frames a second received, 11.5 new, host latency 30 ms,
+  103 older than the one before, 13 torn. With: 8.7 received, 8.2 new, 184 ms, 1 older, none torn.
+  `strace` on the waits themselves: Sunshine's 72 in 8 s at most 0.5 ms, mpv's 480 together 0.19 s,
+  every `DMA_BUF_IOCTL_EXPORT_SYNC_FILE` succeeding on 6.1.172. The cost is not in the waits.
+- Each wait alone, the same way. Decode wait only: 22.8 received, 10.6 new, 30 ms, 5 older, 7 torn.
+  Encode wait only: 9.2 received, 9.0 new, 179 ms, 57 older, 7 torn. The decode wait is free and
+  removes nearly every step back; the encode wait carries the whole slowdown, as Sunshine's own
+  `glFinish` did (about 10 new pictures a second): waiting for Sunshine's GPU conversion is slow,
+  and the stream was fast only by encoding surfaces the GPU had not finished.
+- The M20's readback failure, traced by the kernel side: two `meson-codecs` 0057 bugs (the replay
+  after `CONFIG_DONE` starting past an SPS-first chunk; a drain with no picture held ending without
+  a LAST buffer), and ours: the multi-instance H.264 microcode takes about 190 ms on a session's
+  first picture, past `QUIET_MS` (20 ms), so `m2m_sync` drained after picture 5 and reopened the
+  session on picture 6, a P picture no decoder can start from. Change, untested: a session's first
+  picture gets `FIRST_PICTURE_QUIET_MS` (250 ms) before it counts as held.
+- Reverted, never needed: on the M20's 7.3.8 with the fixed 0057, the H.264 1080p60 clip read back
+  through the installed driver and through the one with `FIRST_PICTURE_QUIET_MS` alike: 2137 of 2137
+  pictures bit-exact against software, 26.1 s each, no session aborted. The kernel's two fixes were
+  the whole bug.
+- The suite on the host (`./build.sh package-test packages/media/tvb-va-driver`) failed
+  `encode.{h264,hevc}.idr-headers`. Two causes, neither the box encoders': the check wanted the
+  parameter sets right before an IDR, where x264 writes an SEI between (SPS, PPS, SEI, IDR); and the
+  CPU engine's libx265 makes a forced IDR a CRA inside its open GOP (`-forced-idr 1` alone: 20, 21,
+  21; with `open-gop=0`: 20, 20, 20). The check now takes the parameter sets anywhere since the
+  picture before, with unit tests; the engine sets `open-gop=0`. 154 checks pass, none failing.
+- `request.h`: `request_restart`'s declaration had split `request_set_compound` from its comment.
+  `test_vaapi_test.py`'s `unittest.main()` moved below its last test class.
+- The box suite on the M2 Plus (6.1.172), the polished driver bind-mounted over the installed one:
+  118 pass, 22 unoffered, none failing; `va.speed` flags FFmpeg's and GStreamer's H.264 and
+  GStreamer's VP9 against 2026-12-08's CPU a frame (2.53 to 4.63 ms, 1.19 to 3.47, 2.03 to 4.26).
+  The installed driver, run straight after as the control: 4.51, 3.34 and 4.14 ms, the same frame
+  rates. The waits cost about 0.12 ms a frame (3 to 4%); the rest is the box's since then.
+- Cedrus reports `bytesperline` 0 for its AFBC formats, and the request backend exported that as the
+  pitch: a GPU import refuses it (Panfrost: `invalid row stride`), so Chromium on the H313 lost its
+  GPU process on every AFBC picture. The backend now exports the AFBC header row's pitch, as the MPP
+  backend does, `afbc_pitch` in `driver.h` shared by both; MPP's value is unchanged.
+- Both of a surface's waits kept, the encode's and the decode's: the established practice, which a
+  GPU's kernel driver gives a Mesa VA driver by itself. Sunshine's stream on the M2 Plus is then in
+  order at 8.7 fps, the Mali-450's own rate once its draws are waited on; a faster stream needs the
+  conversion off the GPU, an item on the desktop's todo page.

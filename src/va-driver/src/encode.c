@@ -271,6 +271,8 @@ VAStatus encode_end_picture(struct driver *drv, struct context *ctx)
     pthread_mutex_lock(&drv->lock);
     ret = surface_ensure_backing(s);
     pthread_mutex_unlock(&drv->lock);
+    if (ret >= 0)
+        surface_wait_writes(s);
     e->packet.size = 0;
     if (ret < 0 || drv->backend->encode(ctx, s, e->idr || !e->frames, &e->packet) < 0)
         return VA_STATUS_ERROR_ENCODING_ERROR;

@@ -547,6 +547,7 @@ static VAStatus decode_end_picture(struct driver *drv, struct context *c)
     VAStatus scaling = apply_scaling(drv, c, s);
     if (scaling != VA_STATUS_SUCCESS)
         return scaling;
+    surface_wait_idle(s);
     if (drv->backend->decode_picture) {
         pthread_mutex_lock(&drv->lock);
         s->submitted = true;

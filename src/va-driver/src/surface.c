@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <stdlib.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
@@ -176,6 +177,30 @@ int surface_adopt_backing(struct surface *s, int fd, const struct backing_layout
     int ret = s->picture ? copy_picture_to_backing(s, s->picture) : 0;
     release_picture(s);
     return ret;
+}
+
+/* An engine ignores a dma-buf's fences: the GPU's work on a surface is waited for here, and past
+ * the patience the engine goes ahead. DMA_BUF_SYNC_READ: the fences a reader waits for. */
+static void wait_fences(const struct surface *s, uint32_t access)
+{
+    struct dma_buf_export_sync_file fences = { .flags = access, .fd = -1 };
+    if (!s->backing || ioctl(s->backing->fd, DMA_BUF_IOCTL_EXPORT_SYNC_FILE, &fences) < 0)
+        return;
+    struct pollfd fence = { .fd = fences.fd, .events = POLLIN };
+    poll(&fence, 1, SYNC_PATIENCE_MS);
+    close(fences.fd);
+}
+
+/* before an engine reads it: the GPU's draw into it done */
+void surface_wait_writes(const struct surface *s)
+{
+    wait_fences(s, DMA_BUF_SYNC_READ);
+}
+
+/* before an engine writes it: the compositor's reads of the picture it held done too */
+void surface_wait_idle(const struct surface *s)
+{
+    wait_fences(s, DMA_BUF_SYNC_WRITE);
 }
 
 int surface_ensure_backing(struct surface *s)

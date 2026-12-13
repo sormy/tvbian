@@ -340,6 +340,8 @@ uint32_t surface_fourcc_of(unsigned rt_format);
 /* the family's engine, whose layout and copier surfaces use */
 void surface_set_engine(const struct backend *backend);
 int surface_ensure_backing(struct surface *s);
+void surface_wait_writes(const struct surface *s);
+void surface_wait_idle(const struct surface *s);
 /* fd, laid out so, as the surface's own memory: the surface's to close from then on */
 int surface_adopt_backing(struct surface *s, int fd, const struct backing_layout *layout);
 /* memory of its own the client has not seen, given up so an engine's buffer can stand in */

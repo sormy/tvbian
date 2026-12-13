@@ -59,6 +59,9 @@ MPP, beside any GPU Mesa drives. A rule the code does not meet yet is an open to
   for it or the GPU can sample it, never because of the GPU's name.
 - **Zero copy by default.** Pictures decode into the surfaces' memory; a copy only where a layout
   differs, and its cost shows in the speed tests.
+- **A surface's fences are kept.** The engines ignore a dma-buf's fences, so the driver waits on
+  them: an encode for the GPU's draw into its input, a decode for the compositor's reads of its
+  target. Past a second the engine goes ahead.
 - **No client is special.** Behaviour follows the VA calls, never the client's name: FFmpeg,
   GStreamer and the browsers get the same driver.
 - **Devices are found, not numbered.** Listed in `/sys`, numbered nodes as the fallback, and opened
