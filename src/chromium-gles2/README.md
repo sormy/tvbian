@@ -67,7 +67,11 @@ Cortex-A53 and at most 1 GB of memory, of which the mapped binary's pages are th
 
 `make install` also puts `chromium-flags` in `/etc/chromium.d/chromium-gles2`: it turns on
 `WaylandOverlayDelegation`, the video subsurfaces patches 3, 5, 6, 7 and 9 widen. Chromium keeps
-only the last `--enable-features` it is given, so the file adds the feature to one already set.
+only the last `--enable-features` it is given, so the file adds the feature to one already set. It
+also turns off the address bar's WebUI popup (`WebUIOmniboxPopup`, `WebUIOmniboxFullPopup`,
+`WebUIOmniboxAimPopup`), joining `--disable-features` the same way: the popup's page keeps a
+renderer of its own busy beside every page, a core on a 1.3 GHz Cortex-A53, and the native popup
+takes its place.
 
 ## Tests
 

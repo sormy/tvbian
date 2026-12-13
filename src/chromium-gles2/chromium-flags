@@ -6,3 +6,13 @@ case "$CHROMIUM_FLAGS" in
 *) CHROMIUM_FLAGS="$CHROMIUM_FLAGS --enable-features=WaylandOverlayDelegation" ;;
 esac
 export CHROMIUM_FLAGS
+# the address bar's popup as a WebUI page keeps a renderer busy beside every page, a core on a
+# 1.3 GHz Cortex-A53; the native popup takes its place
+popup=WebUIOmniboxPopup,WebUIOmniboxFullPopup,WebUIOmniboxAimPopup
+case "$CHROMIUM_FLAGS" in
+*--disable-features=*)
+    CHROMIUM_FLAGS=$(printf '%s' "$CHROMIUM_FLAGS" | sed "s/--disable-features=/&$popup,/") ;;
+*) CHROMIUM_FLAGS="$CHROMIUM_FLAGS --disable-features=$popup" ;;
+esac
+unset popup
+export CHROMIUM_FLAGS

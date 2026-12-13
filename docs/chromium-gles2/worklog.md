@@ -1009,3 +1009,18 @@
   uneven, 28 to 59 decoded, 0 to 36 on screen, two cases showing none. Neither the CPU (12 to 60%
   idle) nor the GPU (held at its lowest clock, 504 MHz, by `simple_ondemand`) is busy during a play:
   the frames are lost in presenting them.
+
+## 2026-12-10 — the address bar's WebUI popup costs the H313 a core
+
+- During the H313's 4K60 plays, labwc's commits each flip at the next vblank, but come only when
+  Chromium sends a frame, unevenly: 1 to 50 ms after the last flip. The box is near full: a renderer
+  beside the page's used 0.8 to 1.2 cores the whole play.
+- Its profile, with Debian's debug symbols for the build ID: V8 building objects and Blink resolving
+  CSS variables. The remote-debugging target list names it: `chrome://omnibox-popup.top-chrome/`,
+  with `omnibox_popup_aim.html`, loaded in kiosk mode too.
+- `--disable-features=AimPopup` keeps it; `WebUIOmniboxPopup`, `WebUIOmniboxFullPopup` and
+  `WebUIOmniboxAimPopup`, the names in the binary, remove it. `chromium-flags` now turns them off.
+- H313, 4K60 shown: VP9 23 to 48 before, 28 to 52 after; HEVC 0 to 36 before, 23 to 48 after,
+  decoding 52 to 60. M2 Plus: all 20 HEVC and VP9 4K60 cases pass at 59 to 60.
+- What is left on the H313 is spread over eight of Chromium's threads, allocation, task scheduling
+  and messaging between its processes, with the box 12% idle: no one function stands out.
