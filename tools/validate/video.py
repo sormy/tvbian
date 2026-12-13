@@ -36,6 +36,10 @@ BOX_DIR = "/var/tmp/tvb-validate-video"
 FRAMES = 3
 # a hardware hang costs a minute at most; past two failing sizes a codec's ladder stops
 CASE_TIMEOUT = 60
+# a run's limit where a shorter run of the same work was timed: this many times its share, never
+# below the floor
+LIMIT_SLACK = 10
+LIMIT_FLOOR_S = 2
 STOP_AFTER = 2
 # portrait at 1080p's area, then past it: a decoder limited by area, not by side
 AREA_SIZES = ["1080x1920", "1920x1200"]
@@ -95,7 +99,7 @@ ENCODE_INPUT_CODECS = {"h264": ENCODE_INPUTS, "hevc": ["bgr0", "gray"], "mjpeg":
 CONCEAL_SIZE = "1920x1080"
 CONCEAL_SPAN = 4096
 # corrupted media: FFmpeg's noise filter on the clip's packets, {r} the repeat, each damage made
-# anew a repeat; a decode past CORRUPT_SLACK times the clean clip's, or CORRUPT_FLOOR_S, hung
+# anew a repeat; a decode past LIMIT_SLACK times the clean clip's hung
 CORRUPT_DAMAGE = {
     "header": r"noise=amount=if(eq(n\,0)\,{r}+20\,0)",
     "sparse": "noise=amount={r}+5000",
@@ -103,8 +107,6 @@ CORRUPT_DAMAGE = {
     "lost": r"noise=drop=eq(n\,1+mod({r}\,2))",
 }
 CORRUPT_REPEATS = 25
-CORRUPT_SLACK = 10
-CORRUPT_FLOOR_S = 2
 CORRUPT_LINES = {
     "fault": r"fault",
     "timeout": r"timed out|task timeout",
@@ -983,19 +985,25 @@ def kernel_errors(before):
     return [l for l in new if re.search(r"error|fault|timed out|oops|warn", l, re.I)]
 
 
+def scaled(seconds, share=1.0):
+    """The limit of a run doing share times the work a run timed at seconds did."""
+    return max(LIMIT_FLOOR_S, LIMIT_SLACK * seconds * share)
+
+
 def frame_rate(run):
-    """Frames a second once running; run(n) times n frames, None if they did not all come out."""
-    short = run(FRAMES)
+    """Frames a second once running; run(n, limit) times n frames, None if they did not all come
+    out by the limit."""
+    short = run(FRAMES, CASE_TIMEOUT)
     for n in FPS_FRAMES:
-        long_ = None if short is None else run(n)
+        long_ = None if short is None else run(n, scaled(short, n / FRAMES))
         if long_ is None:
             return None
         if long_ - short >= FPS_SPAN or n == FPS_FRAMES[-1]:
             return round((n - FRAMES) / (long_ - short), 1) if long_ > short else None
 
 
-def timed(cmd, frames, spare=0):
-    rc, log, secs = sh(cmd)
+def timed(cmd, frames, spare=0, limit=CASE_TIMEOUT):
+    rc, log, secs = sh(cmd, timeout=limit)
     return secs if rc == 0 and frames <= frames_of(log) <= frames + spare else None
 
 
@@ -1011,7 +1019,7 @@ def decode_rate(ff, eng, opts, clip, outputs_per_picture=1):
     keep = eng.get("keep", []) if "-hwaccel" in opts else []
     sync = ["-fps_mode", "passthrough"] if outputs_per_picture > 1 else []
     return frame_rate(
-        lambda n: timed(
+        lambda n, limit: timed(
             [ff, "-hide_banner", "-nostdin", "-stats"]
             + opts
             + keep
@@ -1019,6 +1027,7 @@ def decode_rate(ff, eng, opts, clip, outputs_per_picture=1):
             + sync
             + ["-f", "null", "-"],
             n * outputs_per_picture,
+            limit=limit,
         )
     )
 
@@ -1026,7 +1035,7 @@ def decode_rate(ff, eng, opts, clip, outputs_per_picture=1):
 def encode_rate(ff, codec_args, size):
     src = f"testsrc2=size={size}:rate=30,format=nv12,loop=loop=-1:size={FRAMES}"
     return frame_rate(
-        lambda n: timed(
+        lambda n, limit: timed(
             [
                 ff,
                 "-hide_banner",
@@ -1043,6 +1052,7 @@ def encode_rate(ff, codec_args, size):
             + ["-f", "null", "-"],
             n,
             HEADER_PACKETS,
+            limit,
         )
     )
 
@@ -1087,13 +1097,14 @@ def readback_case(ff, engine, codec, clip, size):
             (args[: args.index("-vf")], args[args.index("-vf") :]) if "-vf" in args else (args, [])
         )
         return frame_rate(
-            lambda n: timed(
+            lambda n, limit: timed(
                 [ff, "-hide_banner", "-nostdin", "-stats"]
                 + before
                 + ["-i", repeated(ff, clip, n // FRAMES)]
                 + vf
                 + ["-f", "null", "-"],
                 n,
+                limit=limit,
             )
         )
 
@@ -1288,7 +1299,7 @@ def corrupt_case(ff, engine, codec, size, clip, ref, damage):
     if before == "refused":
         return {"verdict": "refused"}
     decode = [ff, "-hide_banner", "-nostdin", "-v", "quiet", *opts, "-i"]
-    limit = max(CORRUPT_FLOOR_S, CORRUPT_SLACK * sh([*decode, clip, "-f", "null", "-"])[2])
+    limit = scaled(sh([*decode, clip, "-f", "null", "-"])[2])
     bad = str(Path(BOX_DIR) / f"corrupt-{Path(clip).name}")
     counts = dict.fromkeys(["decodes", "hangs", "crashes", *CORRUPT_LINES], 0)
     kernel: list[str] = []

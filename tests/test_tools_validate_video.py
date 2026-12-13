@@ -511,10 +511,27 @@ class CorruptTest(unittest.TestCase):
         self.assertEqual((rec["decodes"], rec["hangs"], rec["verdict"]), (1, 1, "broken"))
 
     def test_the_limit_is_the_clean_decode_s_scaled_never_below_the_floor(self) -> None:
-        for clean_s, limit_s in ((0.5, 5.0), (0.01, video.CORRUPT_FLOOR_S)):
+        for clean_s, limit_s in ((0.5, 5.0), (0.01, video.LIMIT_FLOOR_S)):
             with self.subTest(clean_s=clean_s):
                 rec = self.corrupt(0, "", 0, "pass", "pass", clean_s)
                 self.assertEqual(rec["limit_s"], limit_s)
+
+
+class FrameRateTest(unittest.TestCase):
+    def test_the_longer_runs_limits_scale_from_the_short_run(self) -> None:
+        limits: list[float] = []
+
+        def run(n: int, limit: float) -> float:
+            limits.append(limit)
+            return 0.3 * n / video.FRAMES
+
+        video.frame_rate(run)
+        shares = [n / video.FRAMES for n in video.FPS_FRAMES]
+        self.assertEqual(limits[0], video.CASE_TIMEOUT)
+        self.assertEqual(limits[1:], [video.scaled(0.3, s) for s in shares][: len(limits) - 1])
+
+    def test_a_limit_never_falls_below_the_floor(self) -> None:
+        self.assertEqual(video.scaled(0.01), video.LIMIT_FLOOR_S)
 
 
 class HardwareOnlyTest(unittest.TestCase):
