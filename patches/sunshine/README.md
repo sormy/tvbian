@@ -13,6 +13,7 @@ deletes old ones, so the newest, prerelease or not, is the base.
 | `0001` | an OpenGL 2.1 context when OpenGL 3 is refused, and its path      | not sent |
 | `0003` | a stream refused, not a crash, where no output is left to capture | not sent |
 | `0004` | an NV12 capture from the display's writeback, encoded in place    | not sent |
+| `0005` | Linux tray icons by name, from the icon theme                     | not sent |
 
 On OpenGL 2.1 the function table's OpenGL 3 calls point at extensions lima has: framebuffer objects
 as `EXT_framebuffer_object`, each plane drawn through the one colour attachment, a clear as
@@ -31,3 +32,8 @@ stream is the screen's size divided by `SUNSHINE_SCALE_DOWN` where it is set, it
 of 16, for every Wayland capture: the writeback scales to it where the kernel takes the size, and
 where the compositor refuses the buffer the RGB capture and its scaling serve as before. The log
 says `Capturing NV12 at <size> through the display's writeback`.
+
+`0005`: Linux took the colour logo for its tray, which stood apart from a panel's own icons in
+either scheme. It now names its icons, `sunshine-tray` and its `-playing`, `-pausing` and `-locked`
+states, which the panel resolves in its icon theme, and installs them into `hicolor` in the white
+macOS tray artwork. Notifications keep the colour logo.

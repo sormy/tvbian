@@ -1,0 +1,139 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Fri, 11 Dec 2026 06:05:00 -0500
+Subject: [PATCH] linux/tray: icons from the icon theme, by name
+
+A Linux panel draws its tray in its theme's colours, light or dark, and
+Sunshine's colour logo there stood apart from the panel's other icons in
+either. The tray now names its icons, sunshine-tray and its playing,
+pausing and locked states, which a panel resolves in its icon theme as
+it does any other tray icon. Sunshine installs them into hicolor, every
+theme's fallback, drawn as macOS's menu bar has them; an icon theme may
+draw its own. Notifications keep the coloured logo, as on macOS.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ cmake/packaging/linux.cmake     | 14 ++++++++++++--
+ src/system_tray.cpp             | 28 +++++++++++++++++++---------
+ tests/unit/test_system_tray.cpp | 14 ++++++++++++++
+ 3 files changed, 45 insertions(+), 11 deletions(-)
+
+diff --git a/cmake/packaging/linux.cmake b/cmake/packaging/linux.cmake
+index 274746d..e9a75b5 100644
+--- a/cmake/packaging/linux.cmake
++++ b/cmake/packaging/linux.cmake
+@@ -158,8 +158,18 @@ install(FILES "${CMAKE_SOURCE_DIR}/sunshine.svg"
+ 
+ # tray icon
+ if(${SUNSHINE_TRAY} STREQUAL 1)
+-    # Icons used by the Qt tray backend are no longer installed to the hicolor icon theme,
+-    # because Qt6 will not allow icons not part of the theme... so we will use icons from our web directory instead
++    # The tray's icons go by name, in the hicolor theme a panel's own theme falls back to: monochrome, as
++    # macOS draws them, which an icon theme may replace with its own colours
++    foreach(icon_state IN ITEMS sunshine playing pausing locked)
++        if(icon_state STREQUAL "sunshine")
++            set(icon_name "sunshine-tray")
++        else()
++            set(icon_name "sunshine-tray-${icon_state}")
++        endif()
++        install(FILES "${CMAKE_SOURCE_DIR}/src_assets/macos/tray/macos-tray-${icon_state}.svg"
++                DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/scalable/status"
++                RENAME "${icon_name}.svg")
++    endforeach()
+ 
+     if(SUNSHINE_TRAY_QT_VERSION EQUAL 6)
+         # Qt loads platform plugins at runtime, so shlibdeps cannot detect this dependency.
+diff --git a/src/system_tray.cpp b/src/system_tray.cpp
+index d41b4ec..5a99c0e 100644
+--- a/src/system_tray.cpp
++++ b/src/system_tray.cpp
+@@ -9,34 +9,44 @@
+    * @def TRAY_ICON
+    * @brief Path to the default system tray icon.
+    */
+-  #ifdef __APPLE__
++  #if defined(__APPLE__)
+     #define TRAY_ICON WEB_DIR "images/macos-tray-sunshine.svg"
+-  #else
++  #elif defined(_WIN32)
+     #define TRAY_ICON WEB_DIR "images/logo-sunshine.svg"
++  #else
++    #define TRAY_ICON "sunshine-tray"
+   #endif
+   /**
+    * @def TRAY_ICON_PLAYING
+    * @brief Path to the system tray icon used while streaming.
+    */
+-  #ifdef __APPLE__
++  #if defined(__APPLE__)
+     #define TRAY_ICON_PLAYING WEB_DIR "images/macos-tray-playing.svg"
+-  #else
++  #elif defined(_WIN32)
+     #define TRAY_ICON_PLAYING WEB_DIR "images/sunshine-playing.svg"
++  #else
++    #define TRAY_ICON_PLAYING "sunshine-tray-playing"
+   #endif
+   /**
+    * @def TRAY_ICON_PAUSING
+    * @brief Path to the system tray icon used while streaming is paused.
+    */
+-  #ifdef __APPLE__
++  #if defined(__APPLE__)
+     #define TRAY_ICON_PAUSING WEB_DIR "images/macos-tray-pausing.svg"
+-  #else
++  #elif defined(_WIN32)
+     #define TRAY_ICON_PAUSING WEB_DIR "images/sunshine-pausing.svg"
++  #else
++    #define TRAY_ICON_PAUSING "sunshine-tray-pausing"
+   #endif
+   /**
+    * @def TRAY_ICON_LOCKED
+    * @brief Path to the notification icon used for pairing requests.
+    */
+-  #define TRAY_ICON_LOCKED WEB_DIR "images/sunshine-locked.svg"
++  #if defined(__APPLE__) || defined(_WIN32)
++    #define TRAY_ICON_LOCKED WEB_DIR "images/sunshine-locked.svg"
++  #else
++    #define TRAY_ICON_LOCKED "sunshine-tray-locked"
++  #endif
+   /**
+    * @def TRAY_ICON_VIRTUALHID
+    * @brief Path to the Virtual HID Broker notification icon.
+@@ -693,10 +703,10 @@ namespace system_tray {
+    * @return Path to the notification artwork.
+    */
+   static const char *notification_icon_path(const std::size_t icon_index) {
+-  #ifdef __APPLE__
++  #ifndef _WIN32
+     constexpr std::array notification_icons {
+       WEB_DIR "images/logo-sunshine.svg",
+-      TRAY_ICON_LOCKED,
++      WEB_DIR "images/sunshine-locked.svg",
+       WEB_DIR "images/sunshine-playing.svg",
+       WEB_DIR "images/sunshine-pausing.svg",
+     };
+diff --git a/tests/unit/test_system_tray.cpp b/tests/unit/test_system_tray.cpp
+index 32dfb3a..8fc3c68 100644
+--- a/tests/unit/test_system_tray.cpp
++++ b/tests/unit/test_system_tray.cpp
+@@ -384,6 +384,20 @@ TEST_F(SystemTrayTest, UsesMonochromeMacOSMenuBarArtwork) {
+ }
+   #endif
+ 
++  #ifdef __linux__
++/**
++ * @brief Verify the tray takes its icons from the icon theme by name.
++ */
++TEST_F(SystemTrayTest, UsesThemeIconNamesOnLinux) {
++  const auto &tray_data = system_tray::tray_data_for_testing();
++  ASSERT_EQ(tray_data.iconPathCount, 4);
++  EXPECT_STREQ(tray_data.allIconPaths[0], "sunshine-tray");
++  EXPECT_STREQ(tray_data.allIconPaths[1], "sunshine-tray-locked");
++  EXPECT_STREQ(tray_data.allIconPaths[2], "sunshine-tray-playing");
++  EXPECT_STREQ(tray_data.allIconPaths[3], "sunshine-tray-pausing");
++}
++  #endif
++
+   #ifdef _WIN32
+ TEST_F(SystemTrayTest, ResolvesDevelopmentTrayIconsFromExecutableDirectory) {
+   EXPECT_EQ(system_tray::resource_path_for_testing(nullptr), nullptr);

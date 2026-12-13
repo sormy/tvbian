@@ -7,6 +7,8 @@
   "modules-center": ["clock"],
   "modules-right": ["tray", "custom/appearance", "custom/display", "bluetooth", "pulseaudio"],
   "custom/menu": { "format": "TVBian", "on-click": "fuzzel", "tooltip": false },
+  // the gap the modules' padding leaves between them
+  "tray": { "spacing": 20 },
   "custom/appearance": { "format": "◐", "on-click": "tvb-appearance toggle", "tooltip": false },
   // the icons are Font Awesome 4.7's: desktop, bluetooth, volume off, down and up
   "custom/display": { "format": "\uf108", "on-click": "wdisplays", "tooltip-format": "Displays" },

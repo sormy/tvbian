@@ -243,3 +243,15 @@
   `rk35xx`'s page.
 - The stream's grey where the desktop was black: the writeback writes limited-range YUV, black 16,
   and Moonlight asked full range (`encoderCscMode 3`). An item on `rk35xx`'s page.
+
+## 2026-12-11 — Sunshine's tray icon
+
+Sunshine's tray on the bar showed its colour logo with a status badge, filling its slot to the Wi-Fi
+icon beside it; the others are WhiteSur-dark's monochrome icons. Waybar scales a pixmap to the icon
+height, so the artwork, not the size, set it apart. Sunshine `0005` takes the white macOS tray
+artwork on Linux, as macOS does; notifications keep the colour logo.
+
+The tray's items had no gap between them: the bar set no `spacing` for it, and waybar's default is
+none, while every other module's padding leaves 20 px. `bar.jsonc` sets `"tray": { "spacing": 20 }`;
+on the M2 Plus, whose user has a copy of the bar's config, the same line went into that copy, and
+the bar shows the tray's icons as far apart as the others.
