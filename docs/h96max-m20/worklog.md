@@ -2626,3 +2626,12 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - One first decode of seven boots, counted per 5 s block through a shell loop, stopped at 594 of 960
   pictures (251, 252, 91), its exit code and FFmpeg's errors not kept; not reproduced in the six
   boots after.
+
+## 2026-12-12 — damaged H.264 hangs 7.3.7
+
+- `video.py --engine meson --suite corrupt` on 7.3.7, our FFmpeg 7.1.6: the first case,
+  `h264:header` (the first packet damaged), hung the box twice, at 23:14 and 23:27. No panic record
+  in `pstore`; systemd's 80 s watchdog reset it each time. A script copied just before the second
+  hang came back as null bytes.
+- Six rounds of the four H.264 cases passed on 7.3.8 earlier the same day, where `h264:header` has
+  also hung the box once before.

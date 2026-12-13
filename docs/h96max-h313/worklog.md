@@ -1431,3 +1431,13 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 - Moved from the board package to `tvb-firmware-aic8800` (`firmware/aic8800/tvb-aic8800-bt.conf`):
   the race is the chip's, on any board whose AIC8800 Bluetooth is on a UART. From there, two boots
   through U-Boot on 6.18.66: no timeout, `hci0` powered.
+
+## 2026-12-12 — damaged media with each limit scaled from the clean decode, 6.18.66
+
+- `video.py --engine sunxi --suite corrupt`, our FFmpeg 7.1.6 with `0000-00a`: 80 cases in 1289 s,
+  44 pass, 20 refused, 16 broken. Each decode's limit, ten times the clean clip's, 2.9 to 5.4 s.
+- Every broken case logged "frame processing timed out!", HEVC, 10-bit HEVC, VP9 and VP9 Profile 2
+  under every damage but a lost packet, as before. Eight also ran past the limit, two 2 s watchdog
+  timeouts in one decode, and stopped there.
+- New: MPEG-1 under dense damage, three timeouts in 25 decodes, then the clean clip decoded wrong
+  (`after: broken`). The reload that clears it is not yet tried.
