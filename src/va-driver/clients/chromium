@@ -1,3 +1,17 @@
 # video decode and encode through the VA driver: Chromium opens VA-API on a non-PCI GPU only on
 # the node it is named, which this package links as /dev/dri/va
-export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --hardware-video-device-path=/dev/dri/va --enable-features=VaapiVideoDecoder,AcceleratedVideoEncoder,VaapiIgnoreDriverChecks,VaapiVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxGL"
+export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --hardware-video-device-path=/dev/dri/va"
+# Chromium keeps the last --enable-features alone: these join one already given
+tvb_features=VaapiVideoDecoder,AcceleratedVideoEncoder,VaapiIgnoreDriverChecks,VaapiVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxGL
+case "$CHROMIUM_FLAGS" in
+*--enable-features=*)
+    CHROMIUM_FLAGS=$(printf '%s' "$CHROMIUM_FLAGS" | sed "s/--enable-features=/&$tvb_features,/") ;;
+*) CHROMIUM_FLAGS="$CHROMIUM_FLAGS --enable-features=$tvb_features" ;;
+esac
+unset tvb_features
+# QUIC's per-packet work takes a core of a TV box's CPU, and a 4K video's buffer runs dry; HTTP/2
+# over TCP leaves that work to the kernel
+export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --disable-quic"
+# Chromium's pictures in AFBC where the decoder writes it: a 4K60 picture linear is more than the
+# memory carries to the display, and Chromium lists no modifier to ask for it
+export TVB_VA_AFBC=1

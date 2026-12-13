@@ -25,8 +25,9 @@ a box of each family known here; no image installs it yet.
   encoders stay, ranked first, as GStreamer ranks them out. Where the engine is MPP or a stateless
   decoder, it turns Firefox's decoder sandbox off (`MOZ_DISABLE_RDD_SANDBOX`), which opens
   `/dev/video*` alone. It ships the browsers' VA defaults too, each leaving VA off unless told:
-  Firefox's decode, Chromium's decode and encode, mpv's defaults, and Sunshine's encoder. Each is a
-  file in `clients/`, to read or copy for a client set up by hand.
+  Firefox's decode, Chromium's decode and encode, mpv's defaults, and Sunshine's encoder; Chromium
+  without QUIC too, whose per-packet work leaves a TV box's CPU too little for a 4K stream. Each is
+  a file in `clients/`, to read or copy for a client set up by hand.
 - **Linking:** libmpp is linked in statically; the driver exports `__vaDriverInit_1_22` alone, so
   the library's symbols meet no other copy in a process. The MPP it links must start its platform
   probe on its first use, which the driver makes only where `/dev/mpp_service` is, not at load.
@@ -146,13 +147,13 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   otherwise. The buffer exports as one `DRM_FORMAT_YUV420_8BIT` or `_10BIT` layer of one plane, or
   with separate layers as the surface's NV12 or P010 layers on that one plane, the second a copy the
   display does not read; derive and images are refused, as the CPU cannot read it.
-- **AFBC for every client, a testing switch:** `TVB_VA_AFBC=1`, or `afbc=1` in
-  `/etc/tvb-va-driver.conf`, makes every 8-bit H.264, HEVC and VP9 decode AFBC whatever the client
-  listed: the request backend's CAPTURE, and MPP's `MPP_FRAME_FBC_AFBC_V2` decoded into the surfaces
-  in place, laid out from MPP's own sizing when the surface is made. A client that reads pictures on
-  the CPU is refused under it. While `$XDG_RUNTIME_DIR/tvb-screen-captured` exists, as labwc keeps
-  it during a screen capture, a new decoder writes linear instead: the GPU composites a capture, and
-  cannot read AFBC.
+- **AFBC for a client that lists no modifier:** `TVB_VA_AFBC=1`, or `afbc=1` in
+  `/etc/tvb-va-driver.conf` for every client, makes every 8-bit H.264, HEVC and VP9 decode AFBC
+  whatever the client listed; the package sets it for Chromium, whose 4K60 needs it: the request
+  backend's CAPTURE, and MPP's `MPP_FRAME_FBC_AFBC_V2` decoded into the surfaces in place, laid out
+  from MPP's own sizing when the surface is made. A client that reads pictures on the CPU is refused
+  under it. While `$XDG_RUNTIME_DIR/tvb-screen-captured` exists, as labwc keeps it during a screen
+  capture, a new decoder writes linear instead: the GPU composites a capture, and cannot read AFBC.
 - **`meson-gxl` scaled decode:** a `VAProcPipelineParameterBuffer` on an HEVC or VP9 decode context
   (`VAConfigAttribDecProcessing`) asks the decoder's scaled CAPTURE through the COMPOSE selection
   (`meson-codecs/0017`). Only 1/2 and 1/4 in both directions, as the decoder takes; any other size
