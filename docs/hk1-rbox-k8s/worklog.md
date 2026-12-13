@@ -985,3 +985,9 @@
   MPEG past the 1080p area, H.264 4:2:2 interlaced), 6 memory, none broken. Against the 3518's 7.3.7
   next2 run, 116 cases alike: the HK1 better in 7, none worse; 8192x8192 decodes where the 3518 ran
   short of memory.
+
+## 2026-12-12 — the eMMC's scheduler under a write, 6.12
+
+- A cold 64 MB read 2 s into a 600 MB write, then the write's sync: `mq-deadline` 1.8 s and 6.8 s,
+  1.9 s and 6.7 s; `bfq` 22.5 s and 29.1 s, then 0.4 s and 6.7 s. Vendor 6.1 offers `mq-deadline`,
+  `kyber` and `none`; its config has no `CONFIG_IOSCHED_BFQ`.

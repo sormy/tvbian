@@ -241,6 +241,9 @@ below.
       over serial, and each subsystem proven by an automated check: display, video, audio, Wi-Fi,
       Bluetooth and its remote, input, power, storage.
 
+- [ ] **A program starts at once while the eMMC writes**: a write in progress delays every cold read
+      behind it, a program's first start the most. See the appendix.
+
 ## Bigger todos
 
 | File                            | Open question                               |
@@ -276,3 +279,11 @@ below.
   box over Wi-Fi.
 - Apple TV and most Android TV boxes turn Wi-Fi off while Ethernet is up.
 - Not yet seen on a box with both connected: the 3518D, the M2 Plus and R69-1 run on Wi-Fi alone.
+
+## Appendix: the eMMC's scheduler under a write
+
+- The M20, 7.3.7: a VP9 4K decode's first run after a boot takes 6.1 s, 22.1 s beside a 600 MB write
+  under `mq-deadline` (the default), 20.4 s under `kyber`, 9.3 s under `bfq`.
+- The HK1, 6.12, a cold 64 MB read beside the same write: `mq-deadline` 1.8 and 1.9 s, `bfq` 22.5 s
+  once and 0.4 s next. Vendor 6.1 builds no `bfq`. No switch yet: `bfq` helps the slow eMMC and is
+  erratic on the fast one.

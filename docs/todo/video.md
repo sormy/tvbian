@@ -49,9 +49,6 @@ FFmpeg's, and what no chip has measured yet.
 - [ ] `meson_vdec`'s MPEG-1/2/4, VC-1 and JPEG take their size from the client's format, clamped to
       1920x1080: a bigger picture decodes broken until the client refuses the clamp, below. H.264,
       VP9 and HEVC refuse past their size, `meson-codecs/0030`.
-- [ ] The first VP9 3840x2160 decodes after a boot keep their rate beside eMMC writeback: on the M20
-      the first 30 s give 1 to 4 decodes of a 4 s clip, later rounds 8 to 17, CMA nearly empty at
-      the start.
 - [ ] H.264 decoder scaling: only through the multi-instance microcode, `MDEC_DOUBLEW_CFG0`.
       `codec_h264_g12a` with `g12a_h264_multi` or `gxl_h264_multi` from the factory
       `video_ucode.bin` takes the sequence (`CONFIG_REQUEST` twice, `CONFIG_DONE`), then raises no

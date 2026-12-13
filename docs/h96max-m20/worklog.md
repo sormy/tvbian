@@ -2485,3 +2485,12 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - `rmmod meson_vdec && modprobe meson_vdec`, then an H.264 1080p and an MJPEG 720p decode of 30
   frames each: 7.3.8 10 of 10 reloads and 6.18.67 5 of 5, every decode 30 frames, no "Firmware load
   fail", no kernel error. The wedge was the installed 7.3.7's module, built before `0043`.
+
+## 2026-12-12 — the first decode after a boot, beside eMMC writeback
+
+- A 4 s VP9 3840x2160 clip three times after a fresh 7.3.7 boot: 6.1, 3.7, 3.6 s; with a 600 MB `dd`
+  to `/var/tmp` from the first second, 22.1, 4.8, 3.6 s. `pgmigrate_success` 0 without the write,
+  1812 with it: not CMA. The first run reads FFmpeg, its libraries, the firmware and the clip cold,
+  behind the writeback.
+- The eMMC's scheduler, with the write: `mq-deadline` (the default) 22.1 s, `kyber` 20.4, `bfq` 9.3;
+  the later runs 3.6 to 4.8 s under each.
