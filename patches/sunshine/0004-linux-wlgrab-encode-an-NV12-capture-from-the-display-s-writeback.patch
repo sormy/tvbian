@@ -1,0 +1,500 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 10 Dec 2026 00:00:00 +0000
+Subject: [PATCH] linux/wlgrab: encode an NV12 capture from the display's writeback
+
+A capture through wlr-screencopy is RGB: the compositor copies its
+output on the GPU, and VA-API's encode converts it to NV12 on the GPU
+again. On a Mali-450 the two hold a stream to 9 frames a second.
+
+A compositor whose display has a writeback offers the whole output in
+NV12, which only the writeback fills: every plane blended, scaled to
+the buffer, no GPU work. Where it does, the VA-API capture asks for
+NV12 into memory from the kernel's DMA heap, and the encoder imports
+each capture as a surface and encodes it where it lies.
+
+The stream is the screen's own size, divided by SUNSHINE_SCALE_DOWN
+where it is set, for every Wayland capture: the writeback scales to it
+where the kernel takes the size, and where the compositor refuses the
+buffer the RGB capture and its scaling serve as before.
+---
+ src/platform/common.h          | 10 +++++
+ src/platform/linux/vaapi.cpp   | 75 +++++++++++++++++++++++++++++++++++
+ src/platform/linux/wayland.cpp | 89 +++++++++++++++++++++++++++++++++++++++++-
+ src/platform/linux/wayland.h   |  6 +++
+ src/platform/linux/wlgrab.cpp  | 60 +++++++++++++++++++++++++++-
+ src/video.cpp                  | 19 ++++++++-
+ 6 files changed, 256 insertions(+), 3 deletions(-)
+
+diff --git a/src/platform/common.h b/src/platform/common.h
+index 0cc5d97..abf003a 100644
+--- a/src/platform/common.h
++++ b/src/platform/common.h
+@@ -11,6 +11,7 @@
+ #include <mutex>
+ #include <optional>
+ #include <string>
++#include <utility>
+ 
+ // lib includes
+ #include <boost/core/noncopyable.hpp>
+@@ -796,6 +797,15 @@ namespace platf {
+      */
+     virtual int dummy_img(img_t *img) = 0;
+ 
++    /**
++     * @brief The size this display's captures are encoded at, where the display decides it.
++     *
++     * @return The size, or no value for the size the session asked for.
++     */
++    virtual std::optional<std::pair<int, int>> encode_size() const {
++      return std::nullopt;
++    }
++
+     /**
+      * @brief Create AVCodec encode device.
+      *
+diff --git a/src/platform/linux/vaapi.cpp b/src/platform/linux/vaapi.cpp
+index feb1c21..540ef3d 100644
+--- a/src/platform/linux/vaapi.cpp
++++ b/src/platform/linux/vaapi.cpp
+@@ -5,7 +5,10 @@
+ // standard includes
+ #include <array>
+ #include <cstddef>
++#include <deque>
++#include <drm_fourcc.h>
+ #include <fcntl.h>
++#include <unistd.h>
+ #include <format>
+ #include <sstream>
+ #include <string>
+@@ -413,6 +416,8 @@ namespace va {
+         }
+       }
+ 
++      own_surface = new_frame->data[3];
++
+       va::DRMPRIMESurfaceDescriptor prime;
+       va::VASurfaceID surface = (std::uintptr_t) new_frame->data[3];
+       auto hw_frames_ctx = (AVHWFramesContext *) hw_frames_ctx_buf->data;
+@@ -496,6 +501,7 @@ namespace va {
+     // This must be destroyed before display_t to ensure the GPU
+     // driver is still loaded when vaDestroySurfaces() is called.
+     frame_t hwframe;  ///< FFmpeg hardware frame backed by a VAAPI surface.
++    std::uint8_t *own_surface {nullptr};  ///< The hardware frame's own surface, which a conversion fills.
+ 
+     egl::sws_t sws;  ///< EGL/OpenGL conversion pipeline for VA-API frames.
+     egl::nv12_t nv12;  ///< EGL/OpenGL resources used for NV12 output frames.
+@@ -534,9 +540,20 @@ namespace va {
+      * @param img Image or frame object to read from or populate.
+      * @return Conversion status.
+      */
++    ~va_vram_t() {
++      for (auto surface : imported) {
++        vaDestroySurfaces(va_display, &surface, 1);
++      }
++    }
++
+     int convert(platf::img_t &img) override {
+       auto &descriptor = (egl::img_descriptor_t &) img;
+ 
++      if (descriptor.sequence != 0 && descriptor.sd.fourcc == DRM_FORMAT_NV12) {
++        return encode_in_place(descriptor.sd);
++      }
++      frame->data[3] = own_surface;
++
+       if (descriptor.sequence == 0) {
+         // For dummy images, use a blank RGB texture instead of importing a DMA-BUF
+         rgb = egl::create_blank(img);
+@@ -586,6 +603,64 @@ namespace va {
+     std::uint64_t sequence;  ///< Monotonic sequence used to recreate imported EGL resources.
+     egl::rgb_t rgb;  ///< Imported RGB image used before VAAPI conversion.
+ 
++    /// Imported captures kept for the encoder, which may still read a few pictures back
++    static constexpr std::size_t IMPORTS_IN_FLIGHT = 8;
++    std::deque<VASurfaceID> imported;  ///< Captures imported as surfaces, oldest first.
++
++    /**
++     * @brief Encode an NV12 capture where it lies, as a surface over its dma-buf.
++     *
++     * @param sd The capture, at the encoder's size.
++     * @return 0 on success; -1 where the driver cannot import it.
++     */
++    int encode_in_place(const egl::surface_descriptor_t &sd) {
++      if (sd.width != frame->width || sd.height != frame->height) {
++        BOOST_LOG(error) << "NV12 capture "sv << sd.width << 'x' << sd.height << " is not the encoder's "sv << frame->width << 'x' << frame->height;
++        return -1;
++      }
++
++      VADRMPRIMESurfaceDescriptor prime {};
++      prime.fourcc = VA_FOURCC_NV12;
++      prime.width = sd.width;
++      prime.height = sd.height;
++      prime.num_objects = 1;
++      prime.objects[0].fd = sd.fds[0];
++      prime.objects[0].size = lseek(sd.fds[0], 0, SEEK_END);
++      prime.objects[0].drm_format_modifier = sd.modifier;
++      prime.num_layers = 1;
++      prime.layers[0].drm_format = DRM_FORMAT_NV12;
++      prime.layers[0].num_planes = 2;
++      for (int plane = 0; plane < 2; ++plane) {
++        prime.layers[0].offset[plane] = sd.offsets[plane];
++        prime.layers[0].pitch[plane] = sd.pitches[plane];
++      }
++
++      std::array<VASurfaceAttrib, 2> attribs {};
++      attribs[0].type = VASurfaceAttribMemoryType;
++      attribs[0].flags = VA_SURFACE_ATTRIB_SETTABLE;
++      attribs[0].value.type = VAGenericValueTypeInteger;
++      attribs[0].value.value.i = SURFACE_ATTRIB_MEM_TYPE_DRM_PRIME_2;
++      attribs[1].type = VASurfaceAttribExternalBufferDescriptor;
++      attribs[1].flags = VA_SURFACE_ATTRIB_SETTABLE;
++      attribs[1].value.type = VAGenericValueTypePointer;
++      attribs[1].value.value.p = &prime;
++
++      VASurfaceID surface;
++      auto status = vaCreateSurfaces(va_display, VA_RT_FORMAT_YUV420, sd.width, sd.height, &surface, 1, attribs.data(), attribs.size());
++      if (status != VA_STATUS_SUCCESS) {
++        BOOST_LOG(error) << "Couldn't import an NV12 capture: "sv << vaErrorStr(status);
++        return -1;
++      }
++      imported.push_back(surface);
++      if (imported.size() > IMPORTS_IN_FLIGHT) {
++        vaDestroySurfaces(va_display, &imported.front(), 1);
++        imported.pop_front();
++      }
++
++      frame->data[3] = (std::uint8_t *) (std::uintptr_t) surface;
++      return 0;
++    }
++
+     int offset_x;  ///< Horizontal offset in physical pixels.
+     int offset_y;  ///< Vertical offset in physical pixels.
+   };
+diff --git a/src/platform/linux/wayland.cpp b/src/platform/linux/wayland.cpp
+index 7a4e656..444d130 100644
+--- a/src/platform/linux/wayland.cpp
++++ b/src/platform/linux/wayland.cpp
+@@ -13,6 +13,8 @@
+ #include <fcntl.h>
+ #include <gbm.h>
+ #include <poll.h>
++#include <linux/dma-heap.h>
++#include <sys/ioctl.h>
+ #include <sys/mman.h>
+ #include <unistd.h>
+ #include <wayland-client.h>
+@@ -34,6 +36,29 @@ extern const wl_interface wl_output_interface;  ///< Wayland output interface.
+ 
+ using namespace std::literals;
+ 
++namespace {
++  constexpr auto DMA_HEAP = "/dev/dma_heap/system";
++
++  /**
++   * @brief Allocate memory any device can import, from the kernel's DMA heap.
++   *
++   * @param size Size in bytes.
++   * @return The buffer's dma-buf, or -1.
++   */
++  int dma_heap_alloc(std::size_t size) {
++    const int heap = open(DMA_HEAP, O_RDWR | O_CLOEXEC);
++    if (heap < 0) {
++      return -1;
++    }
++    dma_heap_allocation_data allocation {};
++    allocation.len = size;
++    allocation.fd_flags = O_RDWR | O_CLOEXEC;
++    const int ret = ioctl(heap, DMA_HEAP_IOCTL_ALLOC, &allocation);
++    close(heap);
++    return ret < 0 ? -1 : static_cast<int>(allocation.fd);
++  }
++}  // namespace
++
+ // Disable warning for converting incompatible functions
+ #pragma GCC diagnostic push
+ #pragma GCC diagnostic ignored "-Wpedantic"
+@@ -556,6 +581,8 @@ namespace wl {
+     // Reset state
+     shm_info.supported = false;
+     dmabuf_info.supported = false;
++    nv12_offered = false;
++    nv12_copy = false;
+ 
+     // Create new frame
+     auto frame = zwlr_screencopy_manager_v1_capture_output(
+@@ -606,6 +633,10 @@ namespace wl {
+     std::uint32_t width,
+     std::uint32_t height
+   ) {
++    if (format == DRM_FORMAT_NV12) {
++      nv12_offered = true;
++      return;
++    }
+     dmabuf_info.supported = true;
+     dmabuf_info.format = format;
+     dmabuf_info.width = width;
+@@ -710,11 +741,45 @@ namespace wl {
+     return true;
+   }
+ 
++  bool dmabuf_t::create_and_copy_nv12(zwlr_screencopy_frame_v1 *frame) {
++    // rows packed: a writeback may have no stride register of its own
++    const std::uint32_t pitch = nv12_width;
++    const std::uint32_t luma_size = pitch * nv12_height;
++    const int fd = dma_heap_alloc(luma_size + luma_size / 2);
++    if (fd < 0) {
++      BOOST_LOG(warning) << "[wayland] No NV12 buffer from "sv << DMA_HEAP << ": "sv << std::strerror(errno);
++      return false;
++    }
++
++    auto next_frame = get_next_frame();
++    next_frame->destroy();
++    next_frame->sd.fourcc = DRM_FORMAT_NV12;
++    next_frame->sd.width = nv12_width;
++    next_frame->sd.height = nv12_height;
++    next_frame->sd.modifier = DRM_FORMAT_MOD_LINEAR;
++    next_frame->sd.fds[0] = fd;
++    next_frame->sd.pitches = {pitch, pitch};
++    next_frame->sd.offsets = {0, luma_size};
++
++    auto params = zwp_linux_dmabuf_v1_create_params(dmabuf_interface);
++    for (std::uint32_t plane = 0; plane < 2; ++plane) {
++      zwp_linux_buffer_params_v1_add(params, fd, plane, next_frame->sd.offsets[plane], pitch, 0, 0);
++    }
++    zwp_linux_buffer_params_v1_add_listener(params, &params_listener, frame);
++    zwp_linux_buffer_params_v1_create(params, nv12_width, nv12_height, DRM_FORMAT_NV12, 0);
++    nv12_copy = true;
++    return true;
++  }
++
+   // Buffer done callback - time to create buffer
+   void dmabuf_t::buffer_done(zwlr_screencopy_frame_v1 *frame) {
+     auto next_frame = get_next_frame();
+     shm.active = false;
+ 
++    if (nv12_offered && nv12_width && !nv12_refused && dmabuf_interface && create_and_copy_nv12(frame)) {
++      return;
++    }
++
+     // Prefer DMA-BUF if supported
+     if (dmabuf_info.supported && dmabuf_interface && allow_dmabuf && !gbm_failed) {
+       // Store format info first
+@@ -779,6 +844,16 @@ namespace wl {
+     auto frame = static_cast<zwlr_screencopy_frame_v1 *>(data);
+     auto self = static_cast<dmabuf_t *>(zwlr_screencopy_frame_v1_get_user_data(frame));
+ 
++    zwp_linux_buffer_params_v1_destroy(params);
++    if (self->nv12_copy) {
++      BOOST_LOG(warning) << "[wayland] The compositor refused an NV12 buffer; capturing in RGB"sv;
++      self->nv12_refused = true;
++      self->nv12_copy = false;
++      self->get_next_frame()->destroy();
++      self->buffer_done(frame);
++      return;
++    }
++
+     BOOST_LOG(error) << "[wayland] Failed to create buffer from params"sv;
+     self->cleanup_gbm();
+     self->get_next_frame()->destroy();
+@@ -786,7 +861,6 @@ namespace wl {
+     // The compositor rejected our DMA-BUF; retrying it would loop, so take the SHM path
+     self->gbm_failed = true;
+ 
+-    zwp_linux_buffer_params_v1_destroy(params);
+     if (self->shm_info.supported && self->shm.interface) {
+       self->create_and_copy_shm(frame);
+       return;
+@@ -841,11 +915,24 @@ namespace wl {
+ 
+     zwlr_screencopy_frame_v1_destroy(frame);
+     pending_copy = nullptr;
++    nv12_copy = false;
+     status = READY;
+   }
+ 
+   // Failed callback
+   void dmabuf_t::failed(zwlr_screencopy_frame_v1 *frame) {
++    if (pending_copy == frame && nv12_copy) {
++      // a writeback refuses a size it cannot scale to; the RGB copy takes any
++      BOOST_LOG(warning) << "[wayland] The display's writeback refused the NV12 capture; capturing in RGB"sv;
++      nv12_refused = true;
++      cleanup_gbm();
++      get_next_frame()->destroy();
++      zwlr_screencopy_frame_v1_destroy(frame);
++      pending_copy = nullptr;
++      listen(capture_context.manager, dmabuf_interface, supported_modifiers, shm.interface, capture_context.output, capture_context.blend_cursor, encoder_modifiers, prefer_linear_copy);
++      return;
++    }
++
+     BOOST_LOG(error) << "[wayland] Frame capture failed"sv;
+ 
+     const bool retry_shm = pending_copy == frame && current_wl_buffer && !shm.active && !gbm_failed && shm_info.supported && shm.interface;
+diff --git a/src/platform/linux/wayland.h b/src/platform/linux/wayland.h
+index 8611533..fd0f057 100644
+--- a/src/platform/linux/wayland.h
++++ b/src/platform/linux/wayland.h
+@@ -577,6 +577,8 @@ namespace wl {
+     status_e status {READY};  ///< Current state of the active screencopy request, initially ready.
+     bool allow_dmabuf {true};  ///< Whether the capture consumer can import DMA-BUF frames.
+     bool with_damage {false};  ///< Ask the compositor for the next frame that differs, rather than for a frame now.
++    std::uint32_t nv12_width {0};  ///< Width of the NV12 buffer the display's writeback fills; 0 for none.
++    std::uint32_t nv12_height {0};  ///< Height of the NV12 buffer the display's writeback fills.
+     std::array<frame_t, 2> frames {};  ///< Double-buffered frame descriptors.
+     frame_t *current_frame;  ///< Frame descriptor currently being filled by the compositor.
+     zwlr_screencopy_frame_v1_listener listener;  ///< Callback table registered on screencopy frames.
+@@ -585,6 +587,7 @@ namespace wl {
+     bool init_gbm();
+     void cleanup_gbm();
+     bool create_and_copy_dmabuf(zwlr_screencopy_frame_v1 *frame);
++    bool create_and_copy_nv12(zwlr_screencopy_frame_v1 *frame);
+     void create_and_copy_shm(zwlr_screencopy_frame_v1 *frame);
+     bool init_shm(std::size_t size);
+     void cleanup_shm();
+@@ -601,6 +604,9 @@ namespace wl {
+     const std::map<std::uint32_t, std::vector<std::uint64_t>> *encoder_modifiers {nullptr};  ///< Optional encoder modifiers for intersection.
+     bool prefer_linear_copy {false};  ///< Allocate linear copy buffers for cross-GPU encode import.
+     bool gbm_failed {false};  ///< Stay on SHM after DMA-BUF allocation, import or copy fails.
++    bool nv12_offered {false};  ///< The compositor offers this frame in NV12, filled by the display's writeback.
++    bool nv12_refused {false};  ///< The compositor refused an NV12 capture; stay on RGB.
++    bool nv12_copy {false};  ///< The pending copy is into an NV12 buffer.
+ 
+     struct {
+       bool supported {false};
+diff --git a/src/platform/linux/wlgrab.cpp b/src/platform/linux/wlgrab.cpp
+index 62caf54..3658b06 100644
+--- a/src/platform/linux/wlgrab.cpp
++++ b/src/platform/linux/wlgrab.cpp
+@@ -4,6 +4,8 @@
+  */
+ // standard includes
+ #include <charconv>
++#include <algorithm>
++#include <cstdlib>
+ #include <cstdint>
+ #include <cstring>
+ #include <filesystem>
+@@ -15,6 +17,7 @@
+ #include <thread>
+ 
+ // platform includes
++#include <drm_fourcc.h>
+ #include <fcntl.h>
+ #include <unistd.h>
+ #include <xf86drm.h>
+@@ -268,6 +271,48 @@ namespace wl {
+     return frame_width != width || frame_height != height || output_transform != transform;
+   }
+ 
++  /**
++   * @brief Whether the compositor offers the output in NV12, which only the display's writeback fills.
++   *
++   * @param display Wayland connection.
++   * @param manager Screencopy manager.
++   * @param output Output to capture.
++   * @return True where it does.
++   */
++  static bool writeback_offered(display_t &display, zwlr_screencopy_manager_v1 *manager, wl_output *output) {
++    static constexpr zwlr_screencopy_frame_v1_listener offers {
++      .buffer = [](void *, zwlr_screencopy_frame_v1 *, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t) {},
++      .flags = [](void *, zwlr_screencopy_frame_v1 *, std::uint32_t) {},
++      .ready = [](void *, zwlr_screencopy_frame_v1 *, std::uint32_t, std::uint32_t, std::uint32_t) {},
++      .failed = [](void *, zwlr_screencopy_frame_v1 *) {},
++      .damage = [](void *, zwlr_screencopy_frame_v1 *, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t) {},
++      .linux_dmabuf = [](void *data, zwlr_screencopy_frame_v1 *, std::uint32_t format, std::uint32_t, std::uint32_t) {
++        *static_cast<bool *>(data) |= format == DRM_FORMAT_NV12;
++      },
++      .buffer_done = [](void *, zwlr_screencopy_frame_v1 *) {},
++    };
++    bool nv12 = false;
++    auto frame = zwlr_screencopy_manager_v1_capture_output(manager, 0, output);
++    zwlr_screencopy_frame_v1_add_listener(frame, &offers, &nv12);
++    display.roundtrip();
++    zwlr_screencopy_frame_v1_destroy(frame);
++    return nv12;
++  }
++
++  /**
++   * @brief The stream's size: the screen's, divided by SUNSHINE_SCALE_DOWN where it is set.
++   *
++   * @param width Screen width in pixels.
++   * @param height Screen height in pixels.
++   * @return The size, its width a multiple of 16 as a writeback's rows and a video encoder's take.
++   */
++  static std::pair<int, int> stream_size(int width, int height) {
++    constexpr int WIDTH_ALIGN = 16;
++    const char *setting = std::getenv("SUNSHINE_SCALE_DOWN");
++    const int scale_down = setting ? std::max(1, std::atoi(setting)) : 1;
++    return {(width / scale_down) & ~(WIDTH_ALIGN - 1), (height / scale_down) & ~1};
++  }
++
+   void apply_monitor_geometry(platf::display_t &display, const monitor_t &monitor) {
+     display.offset_x = monitor.viewport.offset_x;
+     display.offset_y = monitor.viewport.offset_y;
+@@ -446,6 +491,13 @@ namespace wl {
+       }
+       desktop.apply(*this);
+ 
++      stream_encode_size = stream_size(width, height);
++      if (mem_type == platf::mem_type_e::vaapi && writeback_offered(display, interface.screencopy_manager, output)) {
++        dmabuf.nv12_width = stream_encode_size.first;
++        dmabuf.nv12_height = stream_encode_size.second;
++        BOOST_LOG(info) << "[wlgrab] Capturing NV12 at "sv << dmabuf.nv12_width << 'x' << dmabuf.nv12_height << " through the display's writeback"sv;
++      }
++
+       BOOST_LOG(info) << "[wlgrab] Selected monitor ["sv << monitor->description << "] for streaming"sv;
+       BOOST_LOG(debug) << "[wlgrab] Offset: "sv << offset_x << 'x' << offset_y;
+       BOOST_LOG(debug) << "[wlgrab] Resolution: "sv << width << 'x' << height;
+@@ -508,7 +560,8 @@ namespace wl {
+ 
+       if (
+         dmabuf.status == dmabuf_t::REINIT ||
+-        capture_needs_reinit(current_frame->sd.width, current_frame->sd.height, width, height, monitor->viewport.transform, transform)
++        // an NV12 frame comes at the encoder's size, not the screen's
++        (current_frame->sd.fourcc != DRM_FORMAT_NV12 && capture_needs_reinit(current_frame->sd.width, current_frame->sd.height, width, height, monitor->viewport.transform, transform))
+       ) {
+         return platf::capture_e::reinit;
+       }
+@@ -609,6 +662,11 @@ namespace wl {
+     wl::display_t display;  ///< Wayland display connection used for capture.
+     interface_t interface;  ///< Wayland registry interfaces required by screencopy.
+     dmabuf_t dmabuf;  ///< DMA-BUF feedback and format state advertised by the compositor.
++    std::pair<int, int> stream_encode_size;  ///< The stream's size: the screen's, scaled down as set.
++
++    std::optional<std::pair<int, int>> encode_size() const override {
++      return stream_encode_size;
++    }
+ 
+     wl_output *output;  ///< Wayland output selected for capture.
+     wl::monitor_t *monitor {};  ///< Monitor selected for capture.
+diff --git a/src/video.cpp b/src/video.cpp
+index 6aad67a..62d38ad 100644
+--- a/src/video.cpp
++++ b/src/video.cpp
+@@ -2678,7 +2678,24 @@ namespace video {
+    * @param encode_device Encode device.
+    * @return Constructed encode session object.
+    */
+-  std::unique_ptr<encode_session_t> make_encode_session(platf::display_t *disp, const encoder_t &encoder, const config_t &config, int width, int height, std::unique_ptr<platf::encode_device_t> encode_device) {
++  /**
++   * @brief The session's configuration at the size its display's captures are encoded at.
++   *
++   * @param disp Display being encoded.
++   * @param config Session configuration.
++   * @return The configuration, sized by the display where it decides.
++   */
++  config_t at_display_size(const platf::display_t &disp, config_t config) {
++    if (const auto size = disp.encode_size()) {
++      BOOST_LOG(info) << "Encoding "sv << size->first << 'x' << size->second << ", the display's capture size"sv;
++      config.width = size->first;
++      config.height = size->second;
++    }
++    return config;
++  }
++
++  std::unique_ptr<encode_session_t> make_encode_session(platf::display_t *disp, const encoder_t &encoder, const config_t &requested, int width, int height, std::unique_ptr<platf::encode_device_t> encode_device) {
++    const auto config = at_display_size(*disp, requested);
+     if (dynamic_cast<platf::avcodec_encode_device_t *>(encode_device.get())) {
+       auto avcodec_encode_device = boost::dynamic_pointer_cast<platf::avcodec_encode_device_t>(std::move(encode_device));
+       return make_avcodec_encode_session(disp, encoder, config, width, height, std::move(avcodec_encode_device));

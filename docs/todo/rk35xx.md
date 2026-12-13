@@ -5,6 +5,14 @@ then missing features, the most used first; then performance short of stock or t
 
 ## Bugs
 
+- [ ] **Sunshine refuses a stream while the output is off, on the writeback path.** `stream.py`'s
+      output-off check failed on the M2 Plus with capture through the writeback: no refusal in 20 s.
+- [ ] **A full-range client gets full-range pictures from the writeback.** It writes limited-range
+      YUV and Sunshine marks the stream full range when Moonlight asks: black shows as `#101010`.
+- [ ] **The vendor VOP2's writeback refuses a buffer it cannot fill**: the RK3528's writeback has no
+      stride register and rounds its width down to 16, yet `vop2` accepts any pitch and width, and
+      writes rows packed into a buffer laid out otherwise: an NV12 capture 1128 wide, pitch 1152,
+      comes back garbage. Its atomic check should refuse a pitch other than the packed row.
 - [ ] **Each engine refuses a picture past its size, in the kernel.** VDPU2's MPEG-1 and H.263 past
       1080p are refused only by MPP, before the kernel, and their engine limits are unmeasured; its
       VP8, MPEG-2 and MPEG-4 are refused past 120 by 127 macroblocks, 8160 in all.

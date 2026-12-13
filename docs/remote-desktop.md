@@ -65,9 +65,8 @@ ssh root@$BOX 'apt-get install -y /var/tmp/sunshine.deb && rm /var/tmp/sunshine.
 
 Sunshine runs in the desktop user's session, as that user. Its settings say to capture through
 labwc's screencopy, to encode with VA-API on the GPU's render node, and to listen on IPv6 as well as
-IPv4: the box announces both addresses, and Moonlight picks the one it likes. A client asking more
-than `max_resolution` is streamed at the largest size inside it and scales the picture up, so one
-Moonlight setting serves every host; set it to what the box's encoder holds at 60 fps.
+IPv4: the box announces both addresses, and Moonlight picks the one it likes. The stream is the
+screen's size, divided by `SUNSHINE_SCALE_DOWN` where the session's environment sets it.
 `max_bitrate`, in kbit/s, caps the stream likewise: a client's 4K setting asks over 100 Mbit/s, more
 than a box's Wi-Fi carries, and a stream that loses packets freezes on keyframe requests. On the
 box, as the desktop user:
@@ -75,7 +74,7 @@ box, as the desktop user:
 ```sh
 mkdir -p ~/.config/sunshine
 printf '%s\n' 'capture = wlr' 'encoder = vaapi' 'adapter_name = /dev/dri/renderD128' \
-  'address_family = both' 'max_resolution = 1920x1080' 'max_bitrate = 20000' \
+  'address_family = both' 'max_bitrate = 20000' \
   > ~/.config/sunshine/sunshine.conf
 sunshine --creds admin "$(openssl rand -hex 8 | tee /dev/stderr)"
 systemctl --user daemon-reload

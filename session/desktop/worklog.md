@@ -210,3 +210,36 @@
   `New streaming session started`, and creates its encoder once after it. `stream.py` now counts
   rebuilds from the session's start: the same log, 4 before, 0 after. Run again: `received 23.47`,
   `rebuilds 0`, `output-off` passing.
+
+## 2026-12-10 — a stream captured by the display's writeback
+
+- Sunshine on the M2 Plus with the installed VA driver (2026-12-07): `stream.py` received 22.83,
+  `order` failed: 9 older, 7 torn, new pictures 1.4 a second.
+- wlroots `0010` and Sunshine `0004`: `Capturing NV12 at 1128x752` (`max_resolution = 1920x1080`,
+  half of 2256x1504), every frame garbage, 1800 of 1800 torn. The RK3528's writeback has no stride
+  register and rounds its width down to 16: it wrote rows 1120 wide into a buffer of pitch 1152.
+  Sunshine now asks a width a multiple of 16, rows packed: 1120x752. The kernel accepting the pitch
+  is an item on `rk35xx`'s page.
+- Then 24.55 received, new pictures 0.1 a second: a video's frame comes as a commit of its plane
+  alone (`0009`), which the writeback skipped. `0010` writes back at every commit that changes the
+  picture, buffer or layers.
+- `stream.py`: received 38.59, shown 38.57, host latency 13.5 ms, network drop 1.96 %; `order` 0
+  older, 0 torn, new pictures 19.6 a second. The owner played a 1080p video in Chromium with its
+  sound through Moonlight.
+- apt skipped the rebuilt `libwlroots-0.18`, its version unchanged; `dpkg -i` installs it.
+
+## 2026-12-11 — the writeback at the screen's full size
+
+- `0002`'s `max_resolution` dropped: `0004` streams the screen's own size, divided by
+  `SUNSHINE_SCALE_DOWN` where it is set.
+  `Capturing NV12 at 2256x1504 through the display's writeback`,
+  `Encoding 2256x1504, the display's capture size`; the encoder at 30 fps (`/proc/mpp_service`),
+  HEVC, 20 Mbit/s.
+- `stream.py`, 1080p60 numbered clip on its plane: received 19.75, shown 19.61; `order` 1200 frames,
+  0 older, 0 torn, new pictures 19.7 a second. Lima had failed to wake at 04:28
+  (`mmu command 6 timeout`, `resume ip 2 fail`), so labwc's own drawing was black through this run;
+  the clip's plane needs no GPU. Rerun on a working GPU still to do.
+- `output-off` failed: no refusal within 20 s, where the GPU copy refuses at once. An item on
+  `rk35xx`'s page.
+- The stream's grey where the desktop was black: the writeback writes limited-range YUV, black 16,
+  and Moonlight asked full range (`encoderCscMode 3`). An item on `rk35xx`'s page.
