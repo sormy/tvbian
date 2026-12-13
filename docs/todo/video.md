@@ -27,9 +27,9 @@ FFmpeg's, and what no chip has measured yet.
 - [ ] AFBC and the scaled picture together: AFBC is the primary output's mode.
 - [ ] Root-cause the flicker of a full-screen 3840x2160 `AR24` plane over a 3840x2160 `YU10` AFBC
       video, even at 30 Hz, where either plane alone is clean.
-- [ ] HEVC encode: every width tried between 5120 and 8192 (6144, 7168, 7680, 7936) comes out at
-      5–14 dB in most runs, at any height and with the memory clock pinned at its top; 5120 and 8192
-      always encode clean. Until the cause is known, `hevc_rkmpp` should refuse them.
+- [ ] next2's encoder takes HEVC past 5120x2880: its cap followed MPP's wide encodes garbling, which
+      was MPP's line buffer sized short; whether the mainline driver sizes it the same way is
+      unknown.
 - [ ] MJPEG decode: MPP's JPEG decoder takes an output buffer with each packet, its task API.
 - [ ] MJPEG encode: an `mjpeg_rkmpp` encoder.
 - [ ] AVS, AVS+: a sample, then an `rkmpp` decoder for each.

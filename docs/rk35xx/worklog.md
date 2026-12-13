@@ -100,3 +100,22 @@ The vendor kernel, 6.1: its patches and fixes.
   `NV12` right, the 32- and 24-bit formats part black.
 - Scale: any width at or below the mode's, height full or half; 3/4, 1/4 and 1/8 of both refused,
   twice the mode refused. Every `NV12` capture taken was right.
+
+## 2026-12-12 — Wide HEVC encodes: MPP's extra line buffer short (MPP `0006`)
+
+- Reproduced, 10-frame `hevc_rkmpp` encodes at 40 Mbit/s, worst frame's PSNR against the source.
+  3518, 6.1.172: 6144x3456 garbled in 5 of 6 runs with FFmpeg 7.1 and 6 of 6 with FFmpeg 9,
+  7680x4320 6 of 6, 5.5 to 16 dB. M2 Plus: 6144 clean, 7168 1 of 6 and 7680 2 of 6 garbled. No
+  encoder error or reset in `dmesg`.
+- MPP gives the vepu540c HEVC encoder an extra line buffer past 3072 wide, `(w / 32 - 91) * 26 * 16`
+  bytes; vepu510 and vepu511 round theirs to 256 bytes. Upstream's `develop` is unchanged.
+- Doubled, the 3518 encoded 6144 and 7680 clean in every run. Filled with a pattern and read back,
+  the engine writes the buffer contiguously to whatever end it is given, so the write extent does
+  not give its need; it uses none below 3840 wide.
+- The need, by raising the size until three encodes came out clean: 6144 wide garbles at +192 bytes
+  and is clean at +224; 7168 and 7936 garble at 101% and are clean at 102%. A round-up to 256 bytes
+  fixed 6144 and 7680 and left 7168 and 7936 garbled. The engine's motion search splits a fixed RAM
+  between search rows and width, in steps, which fits a need that jumps unevenly with width.
+- `0006` doubles the buffer, at most 137 KiB at 8192 wide. 3518, FFmpeg 9: every width from 3328 to
+  8192 in steps of 256, 16:9, three encodes each, all clean, worst frame 37.78 dB. M2 Plus, FFmpeg
+  7.1: 6144, 7168, 7680, 7936 three each, all clean.

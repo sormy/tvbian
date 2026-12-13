@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sat, 12 Dec 2026 00:00:00 +0000
+Subject: [PATCH] h265e: vepu540c: double the extra line buffer
+
+Past 3072 wide the vepu540c HEVC encoder keeps lines in an extra
+buffer that MPP sizes as (w / 32 - 91) * 26 * 16 bytes. At some widths
+the engine needs more: on the RK3518 encodes 6144, 7168, 7680 and 7936
+wide come out garbled in most runs, 5 to 16 dB against the source,
+while 5120 and 8192 encode clean.
+
+Measured on an RK3518 by raising the size until three 10-frame encodes
+each came out clean: 6144 wide needs 208 to 224 bytes more, 7168 and
+7936 1 to 2% more. The need varies unevenly with width, so allocate
+twice the size: at most 137 KiB at 8192 wide.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/mpp/hal/rkenc/h265e/hal_h265e_vepu540c.c b/mpp/hal/rkenc/h265e/hal_h265e_vepu540c.c
+index fc8d7e2..3bfd510 100644
+--- a/mpp/hal/rkenc/h265e/hal_h265e_vepu540c.c
++++ b/mpp/hal/rkenc/h265e/hal_h265e_vepu540c.c
+@@ -199,7 +199,8 @@ static MPP_RET vepu540c_h265_setup_hal_bufs(H265eV540cHalContext *ctx)
+     }
+ 
+     if (aligned_w > (3 * SZ_1K)) {
+-        RK_S32 ext_line_buf_size = (aligned_w / 32 - 91) * 26 * 16;
++        /* twice the vendor's size: wide encodes need up to 2% more, unevenly by width */
++        RK_S32 ext_line_buf_size = (aligned_w / 32 - 91) * 26 * 16 * 2;
+ 
+         if (NULL == ctx->ext_line_buf_grp)
+             mpp_buffer_group_get_internal(&ctx->ext_line_buf_grp, MPP_BUFFER_TYPE_ION);
