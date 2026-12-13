@@ -1441,3 +1441,6 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   timeouts in one decode, and stopped there.
 - New: MPEG-1 under dense damage, three timeouts in 25 decodes, then the clean clip decoded wrong
   (`after: broken`). The reload that clears it is not yet tried.
+- Corrected: the clean MPEG-1 clip decodes `broken` before the damage as after it, at 720p and
+  1080p, in every run since 2026-12-04. The default 6.18.66 is a build of 2026-11-30, without
+  `0827`, which fixed MPEG-1 on 2026-12-07; damage changes nothing.
