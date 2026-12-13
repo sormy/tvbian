@@ -895,3 +895,10 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
   (`Invalid argument`); with it, linear, md5 `7753dfcc`, the same as with `TVB_VA_AFBC=0`.
 - `session.headless.capture-flag` on the box: the flag raised by a `grim` capture, cleared 3.0 s
   after.
+
+## 2026-12-12 — No VC-1 through MPP, so no VC-1 wait
+
+- The todo's "a VC-1 stream MPP cannot parse waits 200 ms a packet" cannot happen: MPP 1.1.0 has no
+  VC-1 decoder, `backend_mpp.c` offers no VC-1 profile, and `vainfo` on the M2 Plus and the 3518D
+  (6.1.172) lists none. Every codec MPP is offered marks a packet without a sequence header
+  `headerless`, and waits for a layout only at one that has it. Item removed.

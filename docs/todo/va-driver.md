@@ -21,9 +21,6 @@ Highest first: a tier, then its items in order of reach.
 - [ ] **A lost picture out without a second's wait**: with MPP, a picture lost when nothing later
       has come out yet waits the sync's full second before it is given up black. Known so far: the
       appendix.
-- [ ] **A VC-1 stream MPP cannot parse costs no wait a packet**: on `rk35xx` each VC-1 packet whose
-      picture has no layout yet waits 200 ms for one; every other codec waits only at a packet
-      carrying a sequence header.
 - [ ] **Smooth from the first picture**: decoders stutter for the first seconds of a play, seen by
       eye, not measured; a warm-up before the first picture shows, a short delay in place of drops.
       On `rk35xx` the decoder keeps pace from its first picture, both kernels: the appendix.

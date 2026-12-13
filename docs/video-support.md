@@ -48,12 +48,12 @@ the CPU instead, on its own.
 | MPEG-2                 | ✅ 4000×2250   | ✅ 1920×1080    | ✅ 1920×1080      | ✅ 4000×2250    |
 | MPEG-4 (DivX, Xvid)    | 🟠 4080×2160 ¹ | ✅ 1920×1080    | ✅ 1920×1080      | 🟠 2560×1440 ⁷  |
 | H.263                  | 🟠 1408×1152 ² | ✅ 1408×1152    | ✅ 1408×1152      | ❌ ⁸            |
-| VC-1 Advanced          | ✅ 1920×1080   | ❓              | ❓                | 🟠 1920×1080 ¹⁰ |
-| VC-1 Simple            | 🟡 ³           | ❓              | ❓                | ❌ ⁸            |
-| VC-1 Main (WMV9)       | ✅ 720×576 ⁴   | ❓              | ❓                | ❌ ⁸            |
+| VC-1 Advanced          | ✅ 1920×1080   | ➖ ¹³           | ➖ ¹³             | 🟠 1920×1080 ¹⁰ |
+| VC-1 Simple            | 🟡 ³           | ➖ ¹³           | ➖ ¹³             | ❌ ⁸            |
+| VC-1 Main (WMV9)       | ✅ 720×576 ⁴   | ➖ ¹³           | ➖ ¹³             | ❌ ⁸            |
 | JPEG, MJPEG            | ✅ 24 Mpixel   | ✅ 4096×4096 ¹² | ✅ 8192×8192 ¹²   | ✅ 1920×1080    |
 | AVS, AVS+              | ❌             | ❌ ⁵            | ❌ ⁵              | ❌ ⁸            |
-| RealVideo 8, 9         | ❓             | ❓              | ❓                | ❌ ⁸            |
+| RealVideo 8, 9         | ❓             | ➖ ¹³           | ➖ ¹³             | ❌ ⁸            |
 
 1. Files using quarter-pixel or global motion show slight differences from the CPU's picture;
    interlaced files with B-frames play on the CPU.
@@ -70,6 +70,7 @@ the CPU instead, on its own.
 10. Some files come out wrong in their bottom rows.
 11. MPP gives VP9 to the RK3528A alone: a board's tree names the chip `rockchip,rk3528a`.
 12. 4:1:1 and 4:4:0 pictures are refused: neither DRM nor FFmpeg has a format to hand them out in.
+13. MPP has no decoder for it; the RK3528's datasheet lists VC-1 as on hold and RealVideo not at all.
 
 The S905L3's microcode decodes MJPEG into at most 4 pictures, the canvas registers it reads: a
 player holding more pictures than that copies them out. Its VC-1 microcode keeps the last two

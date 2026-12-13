@@ -152,6 +152,14 @@ The vendor kernel, 6.1: its patches and fixes.
   own format: gray passes on `h264_rkmpp`, `hevc_rkmpp` and `mjpeg_rkmpp`, and every format's PSNR
   rose from about 35 to 43 to 49 dB.
 
+## 2026-12-12 — VC-1 and RealVideo through MPP
+
+- MPP 1.1.0, the pinned tag, has decoders for AV1, AVS, AVS2, H.263, H.264, HEVC, JPEG, MPEG-2,
+  MPEG-4, VP8 and VP9 (`mpp/codec/dec/`); none for VC-1 or RealVideo. The RK3528's datasheet lists
+  VC-1 SP/MP/AP as on hold and RealVideo not at all. `/proc/mpp_service/supports-device` on the M2
+  Plus: VDPU2, VDPU2_PP, RKVDEC, AVSPLUS_DEC, RKJPEGD, RKVENC, IEP2, VDPP. Both are ➖ on the RK3518
+  and RK3528A.
+
 ## 2026-12-12 — The scaled picture only for 8-bit 4:2:0 (MPP `0005`)
 
 - M2 Plus, 6.1.172, `video.py --suite scale` at 3840x2160 before: `h264422` 9.7 dB; `h264gray`
