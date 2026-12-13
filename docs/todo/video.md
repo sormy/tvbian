@@ -29,6 +29,9 @@ FFmpeg's, and what no chip has measured yet.
 
 ## Rockchip RK3528, RK3518
 
+- [ ] `video.py` measures MJPEG's rate at 6144 wide every run: through `mjpeg_rkmpp` on 6.1, 7 of 13
+      passes at 6144x4096 to 6144x6144 in full decode runs on the HK1 came with no rate; the same
+      cases run alone gave one each time.
 - [ ] next2's encoder takes HEVC past 5120x2880: its cap followed MPP's wide encodes garbling, which
       was MPP's line buffer sized short; whether the mainline driver sizes it the same way is
       unknown.
