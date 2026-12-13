@@ -335,7 +335,7 @@ def live_scale(live: Live) -> Line:
     wrong = [
         f"{output.name} {head['scale']}, not {output.scale()}"
         for head in heads
-        for output in rule.enabled_outputs([head])
+        for output, _ in rule.enabled_outputs([head])
         if head["scale"] != output.scale()
     ]
     return "live.scale", "pass" if not wrong else f"failed: {'; '.join(wrong)}"
