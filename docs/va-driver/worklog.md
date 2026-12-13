@@ -1023,3 +1023,22 @@ real time on Cedrus whatever the driver: about 25 fps flat out, 180 of 288 frame
   GPU's kernel driver gives a Mesa VA driver by itself. Sunshine's stream on the M2 Plus is then in
   order at 8.7 fps, the Mali-450's own rate once its draws are waited on; a faster stream needs the
   conversion off the GPU, an item on the desktop's todo page.
+
+## 2026-12-11 — MPP's size classes dropped
+
+Sunshine at the M2 Plus's 2256x1504 fell back to `libx264`: the driver offered H.264 encode only to
+1920x1088, MPP's "1080P encoder" class for the RK3528's VEPU540C. MPP never reads its `cap_4k` and
+`cap_8k` flags itself. Through `h264_rkmpp` and `hevc_rkmpp`, testsrc2 looped from memory at 20
+Mbit/s, PSNR against the source:
+
+| Size      | H.264 fps | HEVC fps | PSNR, dB  |
+| --------- | --------- | -------- | --------- |
+| 1920x1088 | 50        | 56       | 32.5      |
+| 2256x1504 | 31        | 35       | 32.4      |
+| 2560x1600 | 26        | 30       | 32.4      |
+| 3840x2160 | 13        | 15       | 32.5–32.6 |
+| 4096x2304 | 12        | 13       | 32.7      |
+
+The MPP backend now offers a codec wherever a client runs it, with no size of its own: a limit is
+the kernel's to enforce, and a fixed one would hold later chips to these. VDPU2, rated 1080p, is not
+yet tried past it.

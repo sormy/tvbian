@@ -150,19 +150,12 @@ static const struct mpp_candidate {
 #define MPP_SERVICE "/dev/mpp_service"
 #define NUM_DEC_CLIENTS (sizeof(((MppSocInfo *)0)->dec_caps) / sizeof(MppDecHwCap *))
 #define NUM_ENC_CLIENTS (sizeof(((MppSocInfo *)0)->enc_caps) / sizeof(MppEncHwCap *))
-/* MPP sorts a client into one of three classes by the largest picture it takes */
 /* the quality factors MPP's JPEG encoder takes */
 #define JPEG_QUALITY_MIN 1
 #define JPEG_QUALITY_MAX 99
 /* MPP's JPEG pictures: rows and lines padded to 16, room for 4:2:2 before the NV12 it is told */
 #define JPEG_ALIGN 16
 #define JPEG_BYTES_PER_PIXEL 2
-#define CLASS_8K_WIDTH 8192
-#define CLASS_8K_HEIGHT 4320
-#define CLASS_4K_WIDTH 4096
-#define CLASS_4K_HEIGHT 2304
-#define CLASS_1080P_WIDTH 1920
-#define CLASS_1080P_HEIGHT 1088
 
 /* the experiment's codecs: 8-bit H.264, HEVC and VP9 as AFBC */
 static bool afbc_wanted(VAProfile profile)
@@ -210,36 +203,25 @@ static bool takes_coding(uint32_t cap_coding, MppCodingType coding)
     return index > 0 && index < 32 && cap_coding & 1u << index;
 }
 
-/* a client's largest picture, kept where it is larger than the one o has */
-static void widen_to_class(struct offer *o, bool k8, bool k4)
-{
-    unsigned width = k8 ? CLASS_8K_WIDTH : k4 ? CLASS_4K_WIDTH : CLASS_1080P_WIDTH;
-    unsigned height = k8 ? CLASS_8K_HEIGHT : k4 ? CLASS_4K_HEIGHT : CLASS_1080P_HEIGHT;
-    if (width * height > o->max_width * o->max_height) {
-        o->max_width = width;
-        o->max_height = height;
-    }
-}
-
-/* the candidate sized by the largest of this SoC's clients that runs it; false for none */
+/* the candidate where one of this SoC's clients runs it; its size is the engine's, which MPP
+ * refuses past at configure time: MPP's 4K and 8K flags only label a client */
 static bool offer_of(const MppSocInfo *soc, const struct mpp_candidate *c, struct offer *o)
 {
     MppCodingType coding = coding_of(c->profile);
     *o = (struct offer){ .profile = c->profile, .entrypoint = c->entrypoint };
+    bool runs = false;
     for (size_t i = 0; c->entrypoint == VLD && i < NUM_DEC_CLIENTS; i++) {
         const MppDecHwCap *cap = soc->dec_caps[i];
-        if (cap && takes_coding(cap->cap_coding, coding) && (!c->ten_bit || cap->cap_10bit))
-            widen_to_class(o, cap->cap_8k, cap->cap_4k);
+        runs |= cap && takes_coding(cap->cap_coding, coding) && (!c->ten_bit || cap->cap_10bit);
     }
     bool encode = c->entrypoint != VLD;
     if (encode)
         o->rate_controls = VA_RC_CQP | VA_RC_CBR | VA_RC_VBR;
     for (size_t i = 0; encode && i < NUM_ENC_CLIENTS; i++) {
         const MppEncHwCap *cap = soc->enc_caps[i];
-        if (cap && takes_coding(cap->cap_coding, coding))
-            widen_to_class(o, cap->cap_8k, cap->cap_4k);
+        runs |= cap && takes_coding(cap->cap_coding, coding);
     }
-    return o->max_width;
+    return runs;
 }
 
 /* MPP knows per SoC which clients it has and what each takes */

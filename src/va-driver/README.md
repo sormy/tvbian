@@ -85,7 +85,7 @@ stateless V4L2 decoder, then a stateful one.
 | Engine | Codec and profile              | Largest picture                         |
 | ------ | ------------------------------ | --------------------------------------- |
 | V4L2   | `ENUM_FMT`; the profile menu   | `ENUM_FRAMESIZES`, or `TRY_FMT`'s clamp |
-| MPP    | its SoC table: codings, 10-bit | the client's class: 8K, 4K or 1080p     |
+| MPP    | its SoC table: codings, 10-bit | none: MPP and the kernel refuse         |
 
 An encoder takes a fixed QP, and on V4L2 the bitrate modes its `V4L2_CID_MPEG_VIDEO_BITRATE_MODE`
 menu lists; MPP all three. `TRY_FMT` is asked three sizes, very wide, very tall and both: a clamp
@@ -125,7 +125,6 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
 - **`rk35xx` H.264 High 10:** whether the RK3528's decoder takes it is not known here.
 - **`meson-gxl` 10-bit:** the decoder writes HEVC Main 10 and VP9 profile 2 as 8-bit NV12; a P010
   surface gets each sample widened, by the CPU, when it is read.
-- **MPP's 8K class** is 8192×4320: a taller stream, which the RK3528 decodes, is refused.
 - **H.264 High encode** writes High where the encoder's menu lists it, and Main where the menu ends
   at Main: a Main stream is a High one, and FFmpeg's `h264_vaapi` asks High by default, failing
   where it is not offered.
