@@ -94,6 +94,10 @@ The order to a desk worth announcing, each step done before the next:
 
 ## Chromium
 
+- [ ] **Chromium starts in a few seconds**: what it loads (`ldd`, `LD_DEBUG=statistics`) and what it
+      does at start on a box, network calls, a first run, component updates and services nothing on
+      a TV box uses, measured and cut.
+
 Debian's Chromium, patched by `chromium-gles2`, plays video through `tvb-va-driver` onto a display
 plane. Each item was seen in Chromium; its cause may lie below it, in the kernel's display or
 decoder driver or in the VA driver.
@@ -141,6 +145,10 @@ decoder driver or in the VA driver.
       whether the screen still goes black at times, as the owner once saw.
 
 ## Falkon on WPE WebKit: the desk's browser on GLES 2
+
+- [ ] **Falkon on WPE dropped if the patched Chromium plays well**: a 1080p video watchable and the
+      desk moving beside it, on `lima` and `panfrost`. Then `falkon`, `qtwpewebkit`, `wpewebkit` and
+      this section go, and the work below with them.
 
 Falkon on WPE WebKit through `qtwpewebkit` is a browser that draws on a GLES 2 GPU, `lima`'s, where
 Firefox and Debian's own Chromium paint on the CPU. It is worth shipping only as a browser that
