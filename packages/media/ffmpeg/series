@@ -1,4 +1,5 @@
 ffmpeg/0000-00-debian-build-the-V4L2-request-mem2mem-and-Rockchip-MPP-codecs.patch
+ffmpeg/0000-00a-debian-leave-out-the-libraries-no-TV-box-uses.patch
 ffmpeg/0000-01-avcodec-Mark-init-and-close-functions-as-av-cold.patch
 ffmpeg/0000-02-avcodec-amfdec-rkmppdec-Use-correct-extradata-with-B.patch
 ffmpeg/0000-03-avcodec-rkmppdec-Close-decoder-generically-on-init-f.patch

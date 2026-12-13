@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sat, 12 Dec 2026 22:30:00 -0500
+Subject: [PATCH] debian: leave out the libraries no TV box uses
+
+Debian's FFmpeg links 212 libraries; resolving their symbols takes a
+second of every program's start on a Cortex-A53. Devices the boxes
+lack, plugin hosts, and encoders too slow beside the hardware ones go.
+---
+ debian/rules | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
+
+diff --git a/debian/rules b/debian/rules
+--- a/debian/rules
++++ b/debian/rules
+@@ -213,6 +213,23 @@
+ endif
+ endif
+ 
++# A TV box has no FireWire, CD drive, OpenCL or JACK, and runs no plugin
++# host; each library left out is one fewer for every program to load.
++CONFIG += \
++	--disable-libjack --disable-openal --disable-sdl2 --disable-libcaca \
++	--disable-opengl --disable-libpulse --disable-libdc1394 \
++	--disable-libiec61883 --disable-libcdio --disable-opencl \
++	--disable-libplacebo --disable-libglslang \
++	--disable-frei0r --disable-ladspa --disable-lv2 --disable-pocketsphinx \
++	--disable-libflite --disable-chromaprint --disable-libvidstab \
++	--disable-libzmq --disable-librabbitmq --disable-libbs2b \
++	--disable-libmysofa --disable-librubberband --disable-libzimg \
++	--disable-librsvg --disable-libjxl --disable-libsnappy --disable-libcodec2 \
++	--disable-libgme --disable-libopenmpt --disable-libssh --disable-libsrt \
++	--disable-librist \
++	--disable-libsvtav1 --disable-librav1e --disable-libaom \
++	--disable-libxvid --disable-libtheora --disable-libshine --disable-libtwolame
++
+ # Disable ASM-based optimizations on riscv64.
+ # They are currently broken:
+ # * https://trac.ffmpeg.org/ticket/11258

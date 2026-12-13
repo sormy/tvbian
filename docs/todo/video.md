@@ -80,9 +80,8 @@ FFmpeg's, and what no chip has measured yet.
 - [ ] `ffmpeg9` follows the newest 9.x release, its signature checked, before its hold is lifted;
       held, it stays pinned.
 - [ ] The patches sent upstream, from `patches/ffmpeg9/`.
-- [ ] A program on our FFmpeg 7.1 starts in a fraction of a second: `ffmpeg -version` takes 1.2 s on
-      the HK1 and `mpv --version` 1.7 s, against 0.12 s with the libraries no box uses left out. See
-      the appendix.
+- [ ] `ffmpeg9` leaves out the libraries no box uses, as `0000-00a` does for 7.1, before it ships:
+      it links 195 libraries and starts in 0.92 s on the HK1.
 - [ ] `*_v4l2m2m` decoders take a coded size the driver clamped: the H313's JPEG past 24 Mpixel
       fails every frame instead of refusing at open, and `mjpeg_v4l2m2m` then segfaults; the box is
       unharmed. `0032` refuses it for the encoders.
@@ -162,35 +161,3 @@ full-size picture after the scaled one in the same CAPTURE buffer, as P010 does.
   pictures. A race in MPP.
 - `cavs.mpg` has no slice start codes, an early AVS stream; MPP's parser needs one to accept a
   picture and never outputs. `cavs_rkmpp` must end with an error there, not wait.
-
-## Appendix: FFmpeg 7.1's start
-
-- The HK1, 6.1: `ffmpeg` links 212 libraries, `mpv` 226. Loading them takes 0.18 s; the rest is
-  41,000 symbol lookups that `-z now` does at start, then 1.07 s with no file opened.
-- The lookups are the dependency tree's, not FFmpeg's: `libcrypto` 4709, `libstdc++` 4351,
-  `libavfilter` 2209, `libdb` 1985, `liblapack` 1617, `libplacebo` 1613; FFmpeg's own about 4,000.
-- Heavy libraries come in through few doors: `libcrypto` through `libssh` and `librabbitmq`, `libdb`
-  through `libjack`, `liblapack` through `pocketsphinx`, `libgio` through `librsvg`, X11 through
-  `sdl2`, `libGL`, `libpulse`, `librsvg` and `libva-x11`; `libstdc++` through 16, `libx265` and
-  `libplacebo` among them.
-- Keep: `dav1d` (no AV1 engine), `drm`, `udev`, `v4l2-request`, `v4l2-m2m`, `rkmpp`, `gnutls`,
-  `libxml2` (DASH), `libass` and its font stack, `bluray`, `dvdnav`, `dvdread`, `zvbi`, `soxr`,
-  `webp`, `openjpeg`, `speex`, `vpx` (no VP8 or VP9 encoder in hardware); the encoders `mp3lame`,
-  `opus`, `vorbis`, `x265`, the VA driver's HEVC encoder on the CPU and its tests' clips, and
-  `x264`, which links libc alone: H.264 past the S905L3's encoder, 1920x1088 and Constrained
-  Baseline, and a program asking for it by name.
-- Drop, no hardware for it: `jack`, `openal`, `sdl2`, `caca`, `opengl`, `pulse` (devices); `dc1394`,
-  `iec61883` (FireWire); `cdio`; `opencl`, `libplacebo`, `glslang` (no OpenCL, and a software Vulkan
-  filter on an A53).
-- Drop, nothing on a box calls it: `frei0r`, `ladspa`, `lv2`, `pocketsphinx`, `flite`,
-  `chromaprint`, `vidstab`, `zmq`, `rabbitmq`, `bs2b`, `mysofa`, `rubberband`, `zimg`, `rsvg`,
-  `jxl`, `snappy`, `codec2`, `gme`, `openmpt`, `ssh`, `srt`, `rist`.
-- Drop, too slow on four A53 cores beside the hardware encoders: `svtav1`, `rav1e`, `aom`, `xvid`,
-  `theora`, `shine`, `twolame`.
-- `0000-00a` leaves them out: on the R69-1, `ffmpeg -version` 913 ms on Debian's 7.1.5, 124 ms on
-  it, 212 libraries to 85; `mpv --version` 1181 ms to 340, 226 to 140. Every hardware decoder kept.
-- `ffmpeg9` carries Debian's list too: 195 libraries, 0.92 s on the HK1; the same cut before it
-  ships.
-- Each drop is checked against the box's programs (`mpv`, Kodi, GStreamer's `libav`, Sunshine)
-  before it goes: the shadow replaces Debian's FFmpeg for every program. `mpv` links `libplacebo`,
-  `libass` and `rubberband` itself, so its own start gains less than `ffmpeg`'s.
