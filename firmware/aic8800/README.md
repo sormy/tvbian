@@ -19,3 +19,8 @@ with them. The D80's names are those the R69's stock image uses; its stock set, 
 
 The R69's chip is the D80 at U03, H variant (`chip rev: 7`, `chip_sub_id=2`): the driver loads
 `fmacfw_8800d80_h_u02.bin`, `fw_patch_8800d80_u02.bin` and its `_ext0`. radxa ships no D80 U01 set.
+
+`tvb-aic8800-bt.conf` loads `aic8800_fdrv`, which powers the chip and loads its firmware, before
+`hci_uart`: without it, Bluetooth's first command can reach the chip unpowered and time out. It
+lives here, the chip's one package for every kernel, since the per-kernel module packages cannot
+share a file.

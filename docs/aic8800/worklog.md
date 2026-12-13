@@ -135,3 +135,10 @@
 - The H96 Max RK3528's stock image: its AIC8800 and DC userconfigs equal radxa's key for key; its
   D80 one is the older key layout, the same power levels, loss and offsets off. Nothing tuned for
   the board.
+
+## 2026-12-12 — Bluetooth waits for the platform driver
+
+- The H313's `hci_uart` probed before `aic8800_fdrv` powered the chip, so its first command timed
+  out. `softdep hci_uart pre: aic8800_fdrv`, first in the H313's board package, then in
+  `tvb-firmware-aic8800` as `firmware/aic8800/tvb-aic8800-bt.conf`: no timeout since. The other
+  AIC8800 boards were not reachable to check.

@@ -1391,3 +1391,15 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 - `board.dtb` with it, by kexec, 6.18.66 and 7.3.8: `rc1`'s `power/wakeup` reads `enabled`, so
   `wake.remote` counts it armed; `rtcwake -m freeze -s 10` sleeps and resumes as before. The remote
   pressed during sleep is the 👤 item.
+
+## 2026-12-12 — Bluetooth's first command: `hci_uart` after `aic8800_fdrv`
+
+- On a boot through U-Boot, `hci_uart` sent its HCI reset at 11.5 s and `aicbsp` powered the chip at
+  11.8 s: `hci0: command 0x0c03 tx timeout` at 13.7 s, every boot.
+- `softdep hci_uart pre: aic8800_fdrv` in modprobe.d: power-on at 11.85 s, the reset after it, no
+  timeout in three boots by hand, then from the board package (`boards/common/aic8800-bt.conf`) one
+  boot on 6.18.67 and one on 6.18.66, `hci0` powered.
+- `box.py --suite network` prints `bt.hci0.timeouts 0`, and fails on any other count.
+- Moved from the board package to `tvb-firmware-aic8800` (`firmware/aic8800/tvb-aic8800-bt.conf`):
+  the race is the chip's, on any board whose AIC8800 Bluetooth is on a UART. From there, two boots
+  through U-Boot on 6.18.66: no timeout, `hci0` powered.

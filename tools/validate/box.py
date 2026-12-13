@@ -194,7 +194,7 @@ RULES: list[tuple[str, Callable[[str], bool]]] = [
     ),
     (
         r"iommu\.faults|iommu\.irqs|mmc\.errors|usb\.errors|tainted"
-        r"|firmware\.unowned|cpu\.load\.cooling|soak\.warnings",
+        r"|firmware\.unowned|cpu\.load\.cooling|soak\.warnings|bt(\.\w+)?\.hci\d+\.timeouts",
         lambda v: v == "0",
     ),
     (r"irq\.spurious", lambda v: v in EMPTY),
@@ -1557,6 +1557,8 @@ def bluetooth(tag: str) -> Iterator[Line]:
             f"{address.group(1) if address else '?'} {flags.group(1).strip() if flags else '?'} "
             f"errors {'+'.join(errors) or '?'}"
         )
+        timeouts = [l for l in dmesg() if re.search(rf"{hci}: command 0x\w+ tx timeout", l)]
+        yield f"{tag}.{hci}.timeouts", str(len(timeouts))
     if have("btmgmt"):
         found = sh(
             "sleep 25 | timeout 20 stdbuf -oL btmgmt find -l", timeout=30

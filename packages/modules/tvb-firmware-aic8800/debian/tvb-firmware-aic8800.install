@@ -3,3 +3,4 @@ aic8800DC usr/lib/firmware/aic8800_fw/SDIO/
 aic8800D80 usr/lib/firmware/aic8800_fw/SDIO/
 aic8800D80N usr/lib/firmware/aic8800_fw/SDIO/
 aic8800D80X2 usr/lib/firmware/aic8800_fw/SDIO/
+tvb-aic8800-bt.conf usr/lib/modprobe.d/
