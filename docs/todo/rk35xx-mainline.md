@@ -22,9 +22,6 @@ then missing features, the most used first; then performance short of stock or t
       boot logo, and `system-monitor`'s floors (PVTM's low-temperature item above).
 - [ ] The H96 Max RK3528 booting with the VOP IOMMU on, which next2's `cma=16M` assumes; the box is
       away.
-- [ ] The R69-1 with our FFmpeg installed: it carries Debian's 7.1.5, without `v4l2request`, so
-      `video.py` stops there and its decoders go untested.
-
 - [ ] HDMI passthrough on next2: the M2 Plus's HDMI card takes IEC958 subframes and plays them in
       real time, yet dw-hdmi sends them as LPCM (`AUD_CONF1` 0x18, `AUD_CONF2` 0x4, not BPCUV with
       NLPCM or HBR): `linux-sunxi/0500` and the I2S side, as the H313 has them; `display.py`'s

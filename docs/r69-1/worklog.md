@@ -2288,3 +2288,11 @@ nothing failed. The previous tree is kept at `/root/board.dtb.known-good`.
   `mpv --version` 1204 ms and 334 ms, 226 and 137. `-decoders` lists all 19 `rkmpp` and `v4l2m2m`.
 - `x265` kept, the VA driver's CPU HEVC encoder: `ffmpeg -version` 913 ms and 124 ms, 85 libraries;
   `mpv --version` 1181 ms and 340 ms, 140 libraries.
+
+## 2026-12-13 — our FFmpeg installed, its decoders tested
+
+- Our 7.1.6 with `0000-00a` in place of Debian's 7.1.5, `v4l2request` now among its hwaccels.
+- `video.py --suite decode`, vendor 6.1 through MPP: 806 s, 97 pass, 9 refused, 17 past the box's
+  1.4 GB, 1 broken, `h264i422` at 1080p; every verdict as the HK1's.
+- next2 7.3.7 by kexec, through `rkvdec`: 671 s, 79 pass, 9 refused, 44 past memory; every verdict
+  as the HK1's on 7.3.8.
