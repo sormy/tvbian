@@ -160,6 +160,21 @@ The vendor kernel, 6.1: its patches and fixes.
   Plus: VDPU2, VDPU2_PP, RKVDEC, AVSPLUS_DEC, RKJPEGD, RKVENC, IEP2, VDPP. Both are ➖ on the RK3518
   and RK3528A.
 
+## 2026-12-12 — AVS and AVS+ through MPP: tried, not shipped
+
+- A `cavs_rkmpp` decoder, FFmpeg's CAVS mapped to MPP's AVS+ where `mpp_check_support_format` finds
+  it, AVS elsewhere. M2 Plus, FFmpeg's FATE `cavs/` samples: `avsplus-1080i-testcard.ts` 4 pictures,
+  `avsplus-awq-qp-clip.ts` 2, `guangdian-aec-cif.avs` 8, `jizhun-wp-cesi.avs` 6, no decode errors
+  and nothing in `dmesg`. FFmpeg's software CAVS decodes none of them, so no PSNR.
+- `jizhun-lowdelay-broadcom.avs` stalled in 5 of 5 runs, the file repeated 20 times too: the AVS+
+  engine decodes the first picture (`irq 0x00001100`, no parse or reference error), then MPP hands
+  out nothing. `mpp_dec_debug` `0x1`, `0x2` or `0x40` let it decode 4 pictures; `0x10`, `0x20`,
+  `0x80` do not.
+- `cavs.mpg`: no slice start codes after its picture headers, an early test stream. MPP's parser
+  marks a picture valid only at a slice, so it parses headers and never outputs; FFmpeg waits.
+- Not shipped: a decoder that hangs on a conforming stream fails the never-hang rule. The engine
+  stayed usable after each stall.
+
 ## 2026-12-12 — The scaled picture only for 8-bit 4:2:0 (MPP `0005`)
 
 - M2 Plus, 6.1.172, `video.py --suite scale` at 3840x2160 before: `h264422` 9.7 dB; `h264gray`

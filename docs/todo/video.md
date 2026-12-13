@@ -29,7 +29,6 @@ FFmpeg's, and what no chip has measured yet.
 - [ ] next2's encoder takes HEVC past 5120x2880: its cap followed MPP's wide encodes garbling, which
       was MPP's line buffer sized short; whether the mainline driver sizes it the same way is
       unknown.
-- [ ] AVS, AVS+: a sample, then an `rkmpp` decoder for each.
 - [ ] AFBC and the ½ picture together: MPP stalls asked for both.
 - [ ] The ½ picture against RGA2 scaling a full decode, at 4K HEVC.
 - [ ] RGA in FFmpeg: `jellyfin-ffmpeg`'s `scale_rkrga`, `vpp_rkrga` and `overlay_rkrga` scale and
@@ -96,6 +95,11 @@ FFmpeg's, and what no chip has measured yet.
       mid-way (Cedrus on the H313, or `rkvdec` on `next2`) shows the flag and no change to clean
       streams.
 
+## On hold
+
+Not worked on until the owner says, like H.264 MVC: AVS and AVS+ through MPP, which stalls on a
+conforming stream (appendix).
+
 ## Not measured yet
 
 - [ ] Playback end to end, every chip: a real 4K60 stream per codec, at the datasheet's rate,
@@ -143,3 +147,15 @@ VP9 shares the HEVC block, its own enable `VE_DEC_VP9_FUNC_CTRL` bit 9. Per pict
 setup has written `VE_MODE` (address writes to a stopped engine are dropped): strides, format,
 addresses, the enable, the ratio, trigger. The primary output and every reference go to a hidden
 full-size picture after the scaled one in the same CAPTURE buffer, as P010 does.
+
+## Appendix: AVS through MPP
+
+- MPP 1.1.0 sends AVS+ to the RK3528's AVS+ engine (`AVSPLUS_DEC`) and AVS to the VDPU2. A
+  `cavs_rkmpp` asking for AVS+ where the chip has the engine decoded FFmpeg's FATE AVS+ samples,
+  1080i and AEC, with no error. FFmpeg's software decoder fails on those samples, so nothing
+  compares the pictures.
+- `jizhun-lowdelay-broadcom.avs` stalls every run: the engine decodes the first picture, then MPP
+  hands out nothing. With `mpp_dec_debug=0x1`, `0x2` or `0x40`, which only slow it, it decodes 4
+  pictures. A race in MPP.
+- `cavs.mpg` has no slice start codes, an early AVS stream; MPP's parser needs one to accept a
+  picture and never outputs. `cavs_rkmpp` must end with an error there, not wait.
