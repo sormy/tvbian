@@ -3522,6 +3522,22 @@ driver loads, brings in `skw_sdio_lite`, and the devices it creates bring in the
 - One glmark2 off-screen pass takes 329 s on vendor (score 39): longer than the soak, so passes are
   no measure of its GPU work.
 
+## 2026-12-10 — USB2 PHY: VBUS left on by a failed probe (`phy-rockchip-inno-usb2-vbus-off-on-failed-probe`)
+
+- Reproduced on 6.12.69 by kexec from 6.1:
+  `WARNING ... drivers/regulator/core.c:2411 _regulator_put`, the
+  `WARN_ON(regulator->enable_count)`, taint 4608. The PHY probed twice: the OTG port's init had
+  turned its VBUS (`vcc5v0_host`) on, the probe then deferred, and the cleanup put the supply still
+  enabled. 6.1 has the same cleanup.
+- A patch turned each port's VBUS off on the probe's error path. 6.12.69 built with it, entered by
+  kexec, twice: the box went silent, its journal ends 2 s into the boot, no watchdog reset; back
+  only by a power cycle on the strip. The first try was also missing the build's module packages
+  (`Failed to find module 'skw_sdio_lite'`); the second had them. Unpatched 6.12 ran 15 minutes. The
+  box takes its power through either USB socket, and `vcc5v0_host` is the OTG port's VBUS: off at
+  the deferral, it cut the box's own supply. The patch is dropped; the warning stays.
+- 6.12.69 rebuilt without it, with its module packages, by kexec: up over Wi-Fi in 33 s, no warning
+  this boot, taint 4096, the out-of-tree module alone.
+
 ## 2026-12-11 — the encoder in its power domain
 
 - `board.dtb` with the RK3528 base's `fix` lines, entered by kexec on 6.1.172: `pm_genpd_summary`

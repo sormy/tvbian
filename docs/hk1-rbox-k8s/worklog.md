@@ -991,3 +991,18 @@
 - A cold 64 MB read 2 s into a 600 MB write, then the write's sync: `mq-deadline` 1.8 s and 6.8 s,
   1.9 s and 6.7 s; `bfq` 22.5 s and 29.1 s, then 0.4 s and 6.7 s. Vendor 6.1 offers `mq-deadline`,
   `kyber` and `none`; its config has no `CONFIG_IOSCHED_BFQ`.
+
+## 2026-12-12 — damaged media on `ffmpeg9`, 6.1
+
+- `video.py --engine rkmpp --suite corrupt`, every codec, on our FFmpeg 7.1.6: 36 cases in over an
+  hour. Stopped.
+- `ffmpeg -version` 1.17 s: 212 libraries, 0.18 s to load them, then 1.07 s resolving 41,000 symbols
+  (`-z now`). `ffmpeg9 -version` 0.10 s, 10 libraries, on a build from before 21:28.
+- The same suite on `ffmpeg9`: 80 cases in 2291 s, 76 pass, MJPEG 4:1:1's four refused at open. The
+  `ffmpeg9` installed at 21:28 for `mjpeg_rkmpp`, most of that run, links 195 libraries and starts
+  in 0.92 s, so the start is not what made the 7.1 run slow; that cause is not found yet.
+- Our 7.1.6 with `0000-00a`, `x265` kept: `ffmpeg -version` 118 ms, 85 libraries, beside the same
+  `ffmpeg9` at 916 ms, best of ten alternated.
+- The decode suite on that build against the untrimmed 7.1.6: 127 cases in 867 s, the same but four.
+  VP8, MPEG-1, MPEG-2 and MPEG-4 at 1920x1200 went from refused to broken: the build carried `9901`,
+  an experiment lifting `0031`'s 1920x1088 limit on the legacy VPU's codecs.

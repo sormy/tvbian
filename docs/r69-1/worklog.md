@@ -2280,3 +2280,11 @@ nothing failed. The previous tree is kept at `/root/board.dtb.known-good`.
 
 - `board.dtb` with the RK3528 base's BIU `fix` lines, by kexec on 6.1.172: the encoder's
   `reset-names` read `video_a video_h video_core niu_a niu_h`; 1080p encodes, no reset.
+
+## 2026-12-12 — FFmpeg 7.1's start, trimmed
+
+- Debian's 7.1.5 against our 7.1.6 with `0000-00a`, unpacked under `/var/tmp` and run by
+  `LD_LIBRARY_PATH`, the best of five: `ffmpeg -version` 923 ms and 101 ms, 212 libraries and 80;
+  `mpv --version` 1204 ms and 334 ms, 226 and 137. `-decoders` lists all 19 `rkmpp` and `v4l2m2m`.
+- `x265` kept, the VA driver's CPU HEVC encoder: `ffmpeg -version` 913 ms and 124 ms, 85 libraries;
+  `mpv --version` 1181 ms and 340 ms, 140 libraries.
