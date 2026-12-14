@@ -42,9 +42,10 @@ then missing features, the most used first; then performance short of stock or t
       FFmpeg and the clip read first, 6.1 s then 5.7. A minute idle later, cached: 5.7 s.
 - [ ] **`meson-vdec` refuses a stream past its format's largest picture at once, saying why**: on
       the M20 H.264 at 4096x2160 and 4096x2304, HEVC at 5120x2880 and 4080x4080, VP9 at 4096 wide,
-      MPEG-2 past 2800 lines, MPEG-4 and MJPEG past 4K come back `broken` with no picture: `S_FMT`
-      clamps the size and the session aborts at the source change with no line `video.py` reads as a
-      refusal. H.264 not 8-bit 4:2:0 is refused at its SPS (`0068`).
+      MPEG-2 past 2800 lines, MPEG-4 and MJPEG past 4K came back `broken` with no picture, judged
+      before `video.py` read the driver's "past the decoder" lines, which most of these paths log:
+      the decode suite again says which still lack one. H.264 not 8-bit 4:2:0 is refused at its SPS
+      (`0068`).
 - [ ] **VC-1 Advanced profile**: through `tvb-va-driver` 6 of 60 pictures arrive, the rest held or
       refused; `ffmpeg9`'s `vc1_v4l2m2m` decodes the same stream at 18.9 dB Y, `vc1-ap-slices`
       at 17. The fix MPEG had, its picture ended by its own packet, needs multi-instance microcode
