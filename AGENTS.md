@@ -190,6 +190,9 @@ anything more than 10% worse than last time is a finding, and so is anything sus
 - **Behaviour the hardware leaves open follows mainline and FFmpeg practice.**
 - **A limit is measured** (at the limit and one step past, named in the patch) and **tied to the
   chip it was measured on**, never global. Read a limit the driver reports instead of hardcoding.
+- **Neither kernel's numbers are facts**: a size, limit, count or timing in vendor or mainline code,
+  mainline's above all, is often a guess. It is measured on the box, past the driver's own clamp,
+  before a refusal or a doc relies on it; until then it is the driver's limit, not the hardware's.
 - **A size refusal says which limit the stream passed**: its width, its height or its area, in the
   coded size the engine counts (a 1080p H.264 stream is 1088 lines, 68 macroblocks), each with its
   limit.
