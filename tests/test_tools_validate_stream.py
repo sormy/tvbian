@@ -117,7 +117,9 @@ class FrameOrderTest(unittest.TestCase):
             ("in order", steady, "pass"),
             ("a step back", steady[:50] + [(48, 48)] + steady[50:], "failed"),
             ("the clip's loop", [(1798, 1798), (1799, 1799), (0, 0), (1, 1)], "pass"),
-            ("torn", steady[:50] + [(50, 52)] + steady[51:], "failed"),
+            ("torn", steady[:50] + [(50, 52)] * 2 + steady[52:], "failed"),
+            ("caught mid-update", steady[:50] + [(49, 50)] + steady[50:], "pass"),
+            ("every picture caught mid-update", [(n, n + 1) for n in range(100)], "pass"),
             ("each picture five times", [(n // 5,) * 2 for n in range(100)], "failed"),
             ("nothing recorded", [], "failed"),
         ]:
