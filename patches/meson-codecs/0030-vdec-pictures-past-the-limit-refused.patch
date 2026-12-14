@@ -183,15 +183,18 @@ diff --git a/vdec/codec_vp9.c b/vdec/codec_vp9.c
 index 9cfb9ba..180ad8c 100644
 --- a/vdec/codec_vp9.c
 +++ b/vdec/codec_vp9.c
-@@ -2268,6 +2268,14 @@ static irqreturn_t codec_vp9_threaded_isr(struct amvdec_session *sess)
+@@ -2268,6 +2268,17 @@ static irqreturn_t codec_vp9_threaded_isr(struct amvdec_session *sess)
  
  	codec_vp9_fetch_rpm(sess);
  	if (codec_vp9_process_rpm(vp9)) {
 +		if (vp9->width > sess->fmt_out->max_width ||
 +		    vp9->height > sess->fmt_out->max_height) {
-+			dev_err(core->dev, "VP9 %ux%u: past the decoder's %ux%u\n",
-+				vp9->width, vp9->height,
-+				sess->fmt_out->max_width, sess->fmt_out->max_height);
++			if (vp9->width > sess->fmt_out->max_width)
++				dev_err(core->dev, "VP9 %u wide: past the decoder's %u\n",
++					vp9->width, sess->fmt_out->max_width);
++			else
++				dev_err(core->dev, "VP9 %u high: past the decoder's %u\n",
++					vp9->height, sess->fmt_out->max_height);
 +			amvdec_abort(sess);
 +			goto unlock;
 +		}
