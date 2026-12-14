@@ -453,9 +453,14 @@ to probe:
       screen, the page layout the lowest; the CPU is the limit, 86 % busy at its top 1344 MHz with
       the video on a plane. H.264 is decoded to 4K30 only, as the H616 is specified. Measured
       2026-12-14 on 7.3.9.
-- [ ] **Sunshine shows the M20's desktop**: on 7.3.7 Moonlight shows black, 11 a second, because the
-      desktop's VA video is black: mpv's decode loses its references (VA driver's todo "`meson-gxl`
-      decode in mpv keeps its references"). Sunshine's copy of a desktop without VA video, to check.
+- [ ] **Sunshine streams the M20's desktop at full rate**: on 6.18.68-1 (cold boot), local Mesa,
+      wlroots, labwc and Sunshine with `0008`, HEVC by VA: 8.7 received a second, 5.0 new pictures,
+      host latency 248 ms.
+- [ ] **Sunshine's H313 stream shows new pictures**: on 6.18.68-1 (cold boot), the same local
+      packages: 28.4 received a second, 0.0 new pictures, while mpv's VA picture is right in `grim`.
+- [ ] **Panfrost refuses a dma-buf it cannot import**: given a `memfd`, `panfrost_bo_import` gets no
+      GEM handle and dereferences the missing buffer (`pan_bo.c:494`): Sunshine crashed on the H313,
+      where lima returns `EGL_BAD_ALLOC`. A Mesa patch upstream can take.
 - [ ] **Sunshine streams the H313's desktop at 60**: 26.9 new pictures a second with the writeback
       at 59.7. The video engine is the limit: its H.264 VA encode at 1616x1080 runs 49 a second
       alone and 32 while mpv decodes the clip on it.

@@ -1052,3 +1052,9 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   on it (`panfrost_bo_import`, `pan_bo.c:494`, no GEM handle). `udevadm trigger` fixed both.
 - On the H313's 6.18.68-1 the stream shows no new pictures (`stream.order` 0.0 a second) while mpv's
   VA picture is right in `grim`. Whether 6.18.68-1 carries `0836` is open.
+- The M20 on its baseline, 6.18.68-1 by a cold boot through U-Boot, with local Mesa, wlroots, labwc,
+  tvb-desktop, `tvb-va-driver` and Sunshine with `0008`: mpv `vaapi-copy` decodes the clip's 240
+  frames in 4.8 s, none damaged, no drain. The 7.3.7 stall was that kernel's. The stream: HEVC by
+  VA, 8.7 received a second, 5.0 new pictures: no longer black, slow.
+- `tvb-va-driver`'s postinst now triggers `dma_heap` with `drm`: installed on the M20, the heap went
+  from `root` 0600 to `video` 0660 without a reboot.
