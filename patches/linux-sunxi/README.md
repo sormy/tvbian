@@ -96,6 +96,8 @@ for its API, and rewrites of top-level ones it takes in their place (`0103`, `02
 | `0831`         | sun4i: an idle plane's flip done before the writeback waits                         |
 | `0832`         | sun4i writeback: unscaled RGB past the H616's 2048 pixels, to 297 MHz               |
 | `0833`         | sun4i writeback: its RCQ fetch waited for two of the mode's frames                  |
+| `0834`         | sun4i writeback: a screen-timed capture written directly, two frames not three      |
+| `0835`         | sun4i writeback: a self-timed capture's RCQ not polled before its start             |
 | `0522`         | audio hub: its clock high enough for 8 ch at 192 kHz                                |
 | `0523`         | sunxi-hdmi: the HDMI jack                                                           |
 | `0904`         | audio hub: rewinds for ordinary HDMI PCM                                            |
@@ -333,6 +335,17 @@ clock. Not yet submitted.
 
 `0833` is ours: the writeback's RCQ is fetched at the next frame's start, but its finish was polled
 for 20 ms, so every capture below 50 Hz warned that it timed out. It waits two of the mode's frames.
+Not yet submitted.
+
+`0834` is ours: through the RCQ a capture began a frame after the queue's fetch, three frames each,
+20 a second at 60 Hz. Under a screen's timing its registers are written and the engine started at
+once, two frames each, 30 a second; a self-timed capture and a modeset keep the RCQ, stopped before
+direct writes so its image does not land over them. A display engine without an RCQ, the H6's,
+writes every capture directly, as before. Not yet submitted.
+
+`0835` is ours: a self-timed writeback fetches its RCQ at its own frame start, which comes only once
+the engine starts, yet the commit polled for that fetch first: two frames lost and "writeback RCQ
+sync timed out" for every capture with no screen, each capture right. It polls only under a screen.
 Not yet submitted.
 
 `0284` is ours, a fix to `0251`. `0251` lets the writeback interrupt complete a self-timed CRTC's

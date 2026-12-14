@@ -1,0 +1,90 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 14 Dec 2026 05:00:00 -0500
+Subject: [PATCH] drm/sun4i: wb: Write a screen-timed capture's registers
+ directly
+
+On the H616 every capture went through the writeback's register command
+queue, which the hardware fetches only at the next frame start: the
+capture then began a frame later still, three frames a capture, 20 a
+second at 60 Hz.
+
+When a screen times the CRTC, write the registers and start the engine
+at once: the capture begins with the next frame, two frames a capture,
+31 a second. A self-timed capture still needs the queue to start the
+engine, and a modeset keeps it too; a queue left running from one
+would apply its image over the direct writes, so it is stopped first.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/drivers/gpu/drm/sun4i/sun50i_wb.c
++++ b/drivers/gpu/drm/sun4i/sun50i_wb.c
+@@ -151,6 +151,7 @@
+ 	struct drm_crtc			*self_timing_crtc;
+ 	struct drm_crtc_commit		*self_timing_commit;
+ 	struct completion		job_done;
++	bool				direct; /* this capture's registers written, not queued */
+ };
+ 
+ static const u32 sun50i_wb_formats[] = {
+@@ -253,10 +254,10 @@
+ 
+ static void sun50i_wb_write(struct sun50i_wb *wb, u32 reg, u32 value)
+ {
+-	if (wb->cfg->has_rcq)
+-		*(u32 *)(wb->shadow + reg) = value;
+-	else
++	if (wb->direct)
+ 		writel(value, wb->regs + reg);
++	else
++		*(u32 *)(wb->shadow + reg) = value;
+ }
+ 
+ static void sun50i_wb_submit_rcq(struct sun50i_wb *wb)
+@@ -658,6 +659,18 @@
+ 	out_h = fb->height;
+ 	external_timing = !wb->cfg->has_rcq ||
+ 			  sun50i_wb_prepare_rtwb(wb, crtc);
++	/*
++	 * Under a screen's timing the registers are written now, so the capture
++	 * starts with the next frame; through the RCQ it waits for one more.
++	 * Self-timed, the RCQ alone starts the engine, and a modeset keeps it too.
++	 * Without an RCQ every write is direct.
++	 */
++	wb->direct = !wb->cfg->has_rcq ||
++		     (external_timing &&
++		      !drm_atomic_crtc_needs_modeset(drm_atomic_get_new_crtc_state(state, crtc)));
++	/* a queue left on from a self-timed capture would apply its stale image over these */
++	if (wb->direct && wb->cfg->has_rcq)
++		writel(0, wb->rcq + WB_RCQ_CTL);
+ 	crtc_index = drm_crtc_index(crtc);
+ 	port = wb->crtc_port[crtc_index];
+ 	format = sun50i_wb_format(fb->format->format);
+@@ -705,7 +716,7 @@
+ 	sun50i_wb_set_scaler(wb, w, h, out_w, out_h, fb->format);
+ 	sun50i_wb_set_csc(wb, drm_crtc_to_sun4i_crtc(crtc)->engine->format,
+ 			  fb->format, out_w, out_h);
+-	if (wb->cfg->has_rcq)
++	if (!wb->direct)
+ 		sun50i_wb_write(wb, WB_START,
+ 				WB_GCTRL_AUTO_GATE | WB_GCTRL_START);
+ 
+@@ -714,7 +725,7 @@
+ 	drm_writeback_queue_job(&wb->wb_conn, conn_state);
+ 
+ 	/* capture starts with the next frame */
+-	if (wb->cfg->has_rcq) {
++	if (!wb->direct) {
+ 		struct sun4i_crtc *scrtc = drm_crtc_to_sun4i_crtc(crtc);
+ 		/* its RCQ is fetched at the next frame: allow two */
+ 		u32 timeout_us = 2 * DIV_ROUND_UP(USEC_PER_SEC,
+@@ -741,6 +752,9 @@
+ 			     wb->rtwb_mux | DE33_RTWB_START);
+ 	} else {
+ 		writel(gctrl | WB_GCTRL_START, wb->regs + WB_GCTRL);
++		if (wb->cfg->has_rcq)
++			regmap_write(wb->top, DE33_RTWB_MUX,
++				     wb->rtwb_mux | DE33_RTWB_START);
+ 	}
+ }
+ 

@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 14 Dec 2026 06:00:00 -0500
+Subject: [PATCH] drm/sun4i: wb: Wait for a self-timed capture's RCQ after its
+ start
+
+A self-timed writeback fetches its register command queue at the start
+of its own frame, which comes only once the engine is started. The
+commit polled for that fetch before starting it: the poll always ran
+out, two frames lost and "writeback RCQ sync timed out" logged for every
+capture with no screen on the CRTC, though each came out right. On the
+H616 at 1080p60 the fetch finishes within 11 ms under a screen's timing
+and never within 200 ms before a self-timed start.
+
+Poll only where a screen times the CRTC.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/drivers/gpu/drm/sun4i/sun50i_wb.c
++++ b/drivers/gpu/drm/sun4i/sun50i_wb.c
+@@ -741,7 +741,9 @@
+ 		 */
+ 		sunxi_engine_sync(scrtc->engine);
+ 		sun50i_wb_submit_rcq(wb);
+-		ret = readl_poll_timeout(wb->rcq + WB_RCQ_STATUS, status,
++		/* self-timed, the queue is fetched at the engine's own start, below */
++		ret = !external_timing ? 0 :
++		      readl_poll_timeout(wb->rcq + WB_RCQ_STATUS, status,
+ 					 status & WB_RCQ_STATUS_FINISH,
+ 					 10, timeout_us);
+ 		if (ret)

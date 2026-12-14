@@ -6,14 +6,14 @@ then missing features, the most used first; then performance short of stock or t
 ## Bugs
 
 - [ ] **H616 display: no `RCQ sync timed out`.** `sun50i-planes` logs it on 7.3.7 now and then: at
-      1080i60, the mode otherwise kept at pace (`display.py`'s `rating`), and on 2026-12-06 alone.
-      See the appendix.
+      1080i60, the mode otherwise kept at pace (`display.py`'s `rating`), and on 2026-12-06 alone;
+      every run of `writeback_self_timed` logs it once, at the modeset back to the screen after the
+      self-timed captures. See the appendix.
 - [ ] **H616 on 6.18: CEC reads no physical address** where 7.3 reads `1.0.0.0` from the same
       monitor. 👤 a real screen: an EDID override reaches neither kernel's CEC.
 - [ ] **H616 writeback each frame, at the refresh rate**: `display.py --only writeback_stream`, with
-      `linux-sunxi/0831`, takes every commit but writes 20.5 captures a second at 60 Hz, 119 of 120
-      not written a frame later, `writeback RCQ sync timed out` in the log: each capture is armed
-      only once the one before it is written. See the appendix.
+      `linux-sunxi/0831`, writes 30 captures a second at 60 Hz with `0834`, 20 before it: each
+      capture is armed only once the one before it is written, two frames apart. See the appendix.
 
 ## Missing features
 
@@ -71,8 +71,10 @@ flip:
 - Every writeback register written directly, no RCQ: 31 a second, each capture right, all 40 format
   and scale checks pass. But a self-timed capture (no screen on the CRTC) breaks every capture after
   it, 110: the self-timed path needs its RCQ.
-- Direct writes with a screen, RCQ self-timed: registers written outside the commit (scaler, bypass)
-  reach only the RCQ's shadow; the stream comes back wrong, then RCQ sync timeouts.
+- Direct writes with a screen, RCQ self-timed: kept as `0834`, 30 a second. Its first form broke the
+  next screen-timed capture after a self-timed one, the RCQ left running and applying its image over
+  the direct writes; `0834` stops the RCQ before writing directly and keeps it for a modeset, which
+  also broke on 6.18; `display.py`'s `writeback_self_timed` checks that sequence.
 - 60 a second needs the next capture armed while one is written: group B's addresses at `0x20` to
   `0x2c` and `ADDR_SWITCH` (`cur_group` bit 0, `auto_switch` bit 16, `manual_group` bit 20), from
   the BSP's `de_wb_type.h`; the BSP itself uses group A only.
@@ -105,6 +107,13 @@ flip:
   compose, blend, rotation, cursor). Not it alone: 180 captures at 1080p60, 1080p24 and 4K24 on
   6.18.66, and five runs of the writeback ladders on 7.3.8, drew none, though a 24 Hz frame, 41.7
   ms, outlasts the 40 ms poll.
+- Reproduced on 7.3.8 and 6.18.67: `display.py --only writeback_self_timed` draws it once a run, at
+  the modeset back to the screen after the two self-timed captures, the mixer's queue armed by the
+  last self-timed commit never consumed. Not the shared fetch engine's order: arming the mixer's
+  queue before the writeback's changes nothing. Nor a picture lost: the check's second self-timed
+  capture, of another picture, comes out right 3 of 3, so the mixer's queue is fetched without a
+  screen; its FINISH bit alone is not seen. Nor the writeback's write-1-to-clear of its queue's
+  status at each submit: left out for self-timed captures, the warning comes as before.
 
 ## Appendix: what another Allwinner SoC inherits
 
