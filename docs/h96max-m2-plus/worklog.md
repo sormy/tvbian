@@ -999,3 +999,17 @@ MPP 1.1.0's `osal/mpp_soc.c`, the `rk3528` entry, against `patches/ffmpeg/`; not
   ping stream did not run. The fourth pinged the 3518D by address: 0.0006% lost.
 - Against the one fault in three soaks before, four clean runs are about a one-in-five chance, so
   the item stays open.
+
+## 2026-12-13 — 40 MHz on the driver from KickPi's SDK
+
+- Every run on the new driver, chip code `20260307` and either RF table, on 6.1, 6.12 and 7.3.8,
+  joined at 40 MHz; the 3518 and 3518D at 80 MHz beside it.
+- `iw dev wlan0 scan dump`: the access point offers 80 MHz to both boxes alike (`channel width: 1`,
+  centre segment 42, primary 40), the M2 Plus at −33 dBm and the 3518 at −31.
+- The driver's boot log matches the 3518's line for line but addresses: SV6160LITE, chip version
+  `0x5302`. The NetworkManager profiles differ only in `auth-alg`. The chip picks 40 MHz itself.
+- The radio's tree against the 3518's: SDIO at SDR104, 198 MHz, 4 bits, 1.8 V on both; the Wi-Fi,
+  Bluetooth and power-sequence nodes alike but for the SDIO pins' drive, `pcfg_pull_up_drv_level_3`
+  here and `_level_2` on the 3518, as each factory tree has it. The installed tree with the SDIO
+  pins at level 2, entered once on 6.1 by `kexec_once.py --tree`: the pins read as the 3518's (pull
+  up, 12 mA, Schmitt) and the link stayed at 40 MHz, −33 dBm. Not the tree.

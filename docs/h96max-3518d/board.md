@@ -94,6 +94,7 @@ tested and broken · ➖ not on this board. Nothing is inherited from the siblin
 | USB 2 stick, seq read    | **35.1 MB/s** — at the 480 Mbps ceiling                                    |
 | Wi-Fi 5 GHz throughput   | **185** Mbit/s idle · **191** under 4-core load · **206** after            |
 | Wi-Fi 5 GHz link         | 80 MHz HE, −29 dBm, PHY **600.4 / 600.4** Mbit/s                           |
+| Wi-Fi to Wi-Fi peer      | **201 up / 80 down**, −38 dBm; 6.1, 2026-12-13                             |
 | Wi-Fi 2.4 GHz throughput | **68–72** Mbit/s, PHY 129.0 / 143.3, −28 dBm                               |
 | Bluetooth                | BT 5.4 (HCI/LMP `0xd`), SDIO, `UP RUNNING`                                 |
 | SoC temperature          | **50 °C** idle · **66–68 °C** at 5 min 4-core, no throttling               |

@@ -48,6 +48,7 @@ Not a spec — one box, one kernel. If yours lands in the same ballpark, nothing
 | ------------------ | ----------------------------------------------------------------------- |
 | Ethernet           | **87 Mbit/s goodput** — wire speed for 100FD, both directions           |
 | Wi-Fi (5 GHz, ax)  | **414 Mbit/s down / 380 Mbit/s up** to a wired peer, −34 dBm            |
+| Wi-Fi, Wi-Fi peer  | **210 up / 133 down**, −30 dBm; 6.1, 2026-12-13                         |
 | eMMC sequential    | **91.6 MB/s read · 44.0 MB/s write** (read is the HS200 ceiling)        |
 | RAM read           | **1124 / 2626 MB/s** on 1 / 4 cores, 786 MHz                            |
 | PVTM bins, next2   | CPU **1568–1570, bin L5**, GPU **917–918, L6**: the vendor's bins       |

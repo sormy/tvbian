@@ -1,0 +1,30 @@
+From: retro98boy <retro98boy@qq.com>
+Date: Fri, 26 Jun 2026 11:11:03 +0800
+Subject: [PATCH] Fix swt6621s_wifi build on kernel 6.1
+
+---
+ drivers/swt6621s_wifi/skw_compat.h | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/swt6621s_wifi/skw_compat.h b/drivers/swt6621s_wifi/skw_compat.h
+index 5d787a1..57155ae 100755
+--- a/drivers/swt6621s_wifi/skw_compat.h
++++ b/drivers/swt6621s_wifi/skw_compat.h
+@@ -478,7 +478,7 @@ static inline void skw_compat_cfg80211_roamed(struct net_device *dev,
+ static inline void skw_ch_switch_started_notify(struct net_device *dev,
+ 		struct cfg80211_chan_def *chandef, u8 count,  bool quiet)
+ {
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0)
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
+ 	cfg80211_ch_switch_started_notify(dev, chandef, 0, count, quiet);
+ #elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 74)
+ 	cfg80211_ch_switch_started_notify(dev, chandef, 0, count, quiet, 0);
+@@ -493,7 +493,7 @@ static inline void skw_ch_switch_started_notify(struct net_device *dev,
+ static inline void skw_ch_switch_notify(struct net_device *dev,
+ 		struct cfg80211_chan_def *chandef)
+ {
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0)
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
+ 	cfg80211_ch_switch_notify(dev, chandef, 0);
+ #elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 74)
+ 	cfg80211_ch_switch_notify(dev, chandef, 0, 0);

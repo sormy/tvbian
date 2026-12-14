@@ -1,0 +1,21 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sun, 13 Dec 2026 00:03:27 -0500
+Subject: [PATCH] skw: build with Kbuild beside the vendor's Makefile
+
+The vendor's Makefile drives the SDK's own kernel and toolchain and has
+no Kbuild rules; Kbuild is read before it, so the vendor file stays.
+---
+ Kbuild | 4 ++++
+ 1 file changed, 4 insertions(+)
+ create mode 100644 Kbuild
+
+diff --git a/Kbuild b/Kbuild
+new file mode 100644
+index 0000000..15db3ae
+--- /dev/null
++++ b/Kbuild
+@@ -0,0 +1,4 @@
++skw_extra_flags := -I$(src)/include/linux -I$(src)/include/linux/platform_data
++export skw_extra_flags
++
++obj-m += drivers/

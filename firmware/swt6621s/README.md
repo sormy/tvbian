@@ -2,29 +2,27 @@
 
 Shared by every board carrying this radio. `packages/modules/tvb-firmware-swt6621s` builds
 `tvb-firmware-swt6621s` from this folder with both NV variants, and each board's package links
-`SWT6621S_NV_SDIO.<compatible>.bin`, the name the driver asks for first, to its antenna's.
+`SWT6621S_NV_SDIO.<compatible>.bin`, the name the driver asks for first, to its variant.
 
-| File                                  | Origin                                                 |
-| ------------------------------------- | ------------------------------------------------------ |
-| `SWT6621S_DRAM_SDIO.bin`              | 3518 and 3518D stock, identical: chip code             |
-| `SWT6621S_IRAM_SDIO.bin`              | 3518 and 3518D stock, identical: chip code             |
-| `SWT6621S_NV_SDIO_STANDALONE_FDD.bin` | 3518 stock `SWT6621S_NV_SDIO.bin`: BT stand-alone, FDD |
-| `SWT6621S_NV_SDIO_SHARED_TDD.bin`     | 3518D stock `SWT6621S_NV_SDIO.bin`: BT shared, TDD     |
-| `SWT6621S_SEEKWAVE_R00001.bin`        | 3518 and 3518D stock, identical: RF table              |
-| `sv6160lite.nvbin`                    | 3518 stock, in its eMMC: BT NV                         |
+Every file is the one in KickPi's Linux SDK, `rk356x-linux-2026092909`, from the driver drop's
+`SDIO-Firmware/` and matching the checksums there; `sv6160lite.nvbin` from beside the Bluetooth
+driver.
 
-The factory images assert on the HCI codec reads (`BSPASSERT:hci_tl.c-386`) and never finish
-controller init; `0005` answers those opcodes locally, enabled by
-`firmware/swt6621s/skwbt-options.conf`.
+| File                           | SDK file                          | Sets                      |
+| ------------------------------ | --------------------------------- | ------------------------- |
+| `SWT6621S_DRAM_SDIO.bin`       | same name                         | chip code                 |
+| `SWT6621S_IRAM_SDIO.bin`       | same name                         | chip code                 |
+| `SWT6621S_NV_SDIO_ALONE.bin`   | `NV_BIN/` same name               | BT stand-alone, FDD       |
+| `SWT6621S_NV_SDIO_SHARE.bin`   | `NV_BIN/` same name               | BT shared, TDD            |
+| `SWT6621S_SEEKWAVE_R00001.bin` | `RF_BIN/SWT6621S_SEEKWAVE_R00001` | RF table, `SWT6621S_V1.1` |
+| `sv6160lite.nvbin`             | same name                         | BT NV                     |
 
-The chip code is one build: `SWT6621S_IRAM_SDIO.bin` stamps it `20250618-15:38:14`. The NV and RF
-files carry no version.
+`SWT6621S_IRAM_SDIO.bin` stamps the chip code `20260307-01:02:24`. The NV and RF files carry no
+version.
 
-Chip code may be upgraded; NV and RF calibration may not.
+A board's one setting is which NV variant its package links: the one its factory image ran. The two
+differ in two bytes — `0x20` `BSP_CFG0` bit0 and `0x24` `BT[0]` — decoded by the SDK's
+`SWT6621S_NV_SDIO.ini`.
 
-The two NV variants differ in two bytes — `0x20` `BSP_CFG0` bit0 and `0x24` `BT[0]` — decoded by the
-vendor's `SWT6621S_NV_SDIO.ini` in `stock/h96max-3518/firmware/`. That is configuration, not
-per-unit identity, which is what makes them shareable.
-
-For a new board, `cmp` its factory NV against both: a match is one `link` line in the board's
-`package.list`, a difference gets a new file here named for what it sets.
+For a new board, `cmp` its factory NV against both and link the one it matches in its
+`package.list`.

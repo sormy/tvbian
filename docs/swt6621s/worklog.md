@@ -143,3 +143,71 @@
 - Published pristine as `sormy/swt6621s`, branch `kickpi-rk356x-linux-2026092909`: the driver and
   `external/rkwifibt/firmware/seekwave/ea6x21qx/` at their SDK paths, one commit per SDK commit with
   its author, date and message, then a README. Its tree is identical to the SDK's.
+
+## 2026-12-13 — the driver from KickPi's SDK, chip code 20260307
+
+- `modules/swt6621s.conf` pins `sormy/swt6621s` `13cf6dff`. retro98boy's build commits on his
+  import, `0017`–`0019` and `0021`, apply to it as they stand but for `0021`'s `Makefile` hunk: the
+  SDK's top `Makefile` drives its own kernel and toolchain. `0020`, a `Kbuild` beside it, builds the
+  drop with `M=`. Our patches applied with no fuzz.
+- 6.12 and 7.3 warn of 74–77 functions with no prototype (`skw_set_ip`, `btseekwave_exit`, …). The
+  old base defined the same ones the same way; the kernel turns `-Wmissing-prototypes` on from 6.8.
+- RF tables, decoded: ours is the SDK's `SWT6621S_SEEKWAVE_R00000.bin` byte for byte, and the 3518's
+  stock `.ini` is the SDK's `R00000.ini` line for line: Seekwave's generic `XW_SDIO_V3.0` table
+  under the `R00001` name, not one tuned per board. The SDK's driver `RF_BIN/` table
+  (`SWT6621S_V1.1`, 2025-11-06) sets `CAL_RESULT_INFO_EN=1` where ours sets 0, 2–4 dB less target
+  power at low rates and 1–2 dB more at 5 GHz MCS 10–11. The SDK also carries a second `R00001`
+  (`XW_SDIO_V3.0`, 134 lines from ours), `R04000` and `R04001`. On the 3518D, 6.1, factory chip
+  code, 5 runs of 10 s, median:
+
+  | RF table | Up Mbit/s | Down Mbit/s |
+  | -------- | --------- | ----------- |
+  | factory  | 200       | 130         |
+  | V1.1     | 196       | 115         |
+
+- The SDK's NV files are our two variants byte for byte (`ALONE` the 3518's, `SHARE` the 3518D's).
+  Wi-Fi throughput during a Bluetooth scan, 3 runs, median up/down Mbit/s:
+
+  | Box   | Own variant | Other variant |
+  | ----- | ----------- | ------------- |
+  | 3518  | 204 / 130   | 148 / 113     |
+  | 3518D | 203 / 131   | 202 / 122     |
+
+  The 3518's on the other variant ranged 81–203 up: a scan loads the radios too little to tell.
+
+- Chip code `20260307` (IRAM and DRAM matching the SDK's `md5.txt`) answers the HCI codec reads.
+  3518D, 6.1, `skwbt.skip_codec_reads=0`: the factory build gives `BSPASSERT:hci_tl.c-386`, Wi-Fi on
+  2.4 GHz and `hci0` DOWN; `20260307` gives no assert and `hci0` UP RUNNING. `0005` and
+  `firmware/swt6621s/skwbt-options.conf` removed.
+- Network suite (`box.py --suite network,throughput`), new driver and `20260307`, idle up/down
+  Mbit/s; every run with `hci0` up, devices found, a reload back and no assert:
+
+  | Box     | Old driver, 6.1 | 6.1       | 6.12      | 7.3.8     |
+  | ------- | --------------- | --------- | --------- | --------- |
+  | 3518D   | 222 / 160       | 214 / 103 | 215 / 107 | 231 / 155 |
+  | 3518    | 211 / 179       | 228 / 119 | 223 / 107 | 205 / 127 |
+  | M2 Plus | 147 / 91        | 149 / 93  | 140 / 104 | 157 / 88  |
+
+  Downlink single runs spread 90–180 on the same box and build; 5-run medians, old driver against
+  new on factory chip code: 3518 93 against 125, M2 Plus 103 against 105.
+
+- One 3518D run on `20260307` associated at 40 MHz and measured 79 up; the next association was at
+  80 MHz and measured 207.
+- `kexec_once.py` from 6.12 into 7.3.8 printed the image loaded, and the box came up on the menu's
+  default, 6.1, a second after `systemctl kexec`, on all three boxes. From 6.1 into 7.3.8 it worked.
+- Rebuilt without `0005`, the packaged `20260307` installed: on each box, 6.1 by reboot, 6.12 and
+  7.3.8 by kexec from 6.1, `hci0` UP RUNNING, 18–29 devices found in a 10 s scan, no assert, no
+  unknown module parameter; one 10 s run each way, 148–210 up, 100–128 down.
+- The RF table replaced by the SDK's newest, `RF_BIN/SWT6621S_SEEKWAVE_R00001.bin` (`SWT6621S_V1.1`,
+  `b7066a26`): the factory one was the SDK's own older `R00000`, so every file in
+  `firmware/swt6621s/` is now the SDK's. Network suite, idle up/down Mbit/s, every run with `hci0`
+  up, devices found, a reload back:
+
+  | Box     | 6.1       | 6.12      | 7.3.8     |
+  | ------- | --------- | --------- | --------- |
+  | 3518D   | 201 / 80  | 172 / 119 | 220 / 137 |
+  | 3518    | 210 / 133 | 211 / 141 | 218 / 124 |
+  | M2 Plus | 154 / 108 | 152 / 101 | 147 / 112 |
+
+  The 3518's first 6.1 run, beside the 3518D's on the one `iperf3` server, failed one idle upload;
+  run alone it passed.

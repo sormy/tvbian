@@ -140,7 +140,7 @@ another, so nothing rots when one is rewritten.
 | `patches/aic8800/README.md`              | the AIC8800 SDIO driver: Radxa's patches, then ours                  |
 | `patches/atbm6031/README.md`             | the ATBM6031 SDIO driver: a community 6.18 port, then ours           |
 | `patches/tm16xx/README.md`               | the TM16xx front-panel display driver on our kernels                 |
-| `patches/seekwave-swt6621s/README.md`    | the H96 Max Wi-Fi driver patches and their PRs                       |
+| `patches/swt6621s/README.md`             | the SWT6621S driver: KickPi's SDK copy, then our patches             |
 | `patches/mt76-mt7668/README.md`          | mainline mt76 for the MT7668S: what it does, its gaps, its firmware  |
 | `patches/btmtksdio-mt7668/README.md`     | mainline Bluetooth for the MT7668S, in-tree                          |
 | `patches/mt76x8-mt7668/README.md`        | the vendor MT7668 driver on 6.18: the fallback, not shipped          |

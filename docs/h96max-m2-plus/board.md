@@ -353,6 +353,7 @@ in their own table.
 | Ethernet upload / download   | 93.50 / 94.10 Mbit/s; median of three      |
 | 5 GHz upload / download      | 208.18 / 204.71 Mbit/s; median of three    |
 | 2.4 GHz upload / download    | 131.4 / 168.1 Mbit/s; median of three      |
+| 5 GHz to Wi-Fi peer, up/down | 154 / 108 Mbit/s; 6.1, 2026-12-13          |
 | Under 4-core and eMMC load   | Ethernet 93.2 / 94.0; 5 GHz 208.5 / 215.1  |
 | Combined soak, 30 min        | Peak 105.0 °C; CPU 2016 MHz throughout     |
 | CMA, peak under 8K decode    | 3.0 MiB of 16 MiB                          |

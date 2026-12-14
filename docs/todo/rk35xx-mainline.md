@@ -18,6 +18,8 @@ then missing features, the most used first; then performance short of stock or t
       end; no stream found stalls the current series that long. See the appendix.
 - [ ] A test kernel's boot through U-Boot checked unattended on every board, its default untouched;
       today only the HK1's, picked at U-Boot's menu over its serial console.
+- [ ] next2 entered by kexec from vendor 6.12 or from next2: today the box resets to its menu's
+      default; from vendor 6.1 it boots.
 - [ ] The RK3528 translation's dropped xHCI quirks shown safe with a USB 3 device in the port; the
       boot logo, and `system-monitor`'s floors (PVTM's low-temperature item above).
 - [ ] The H96 Max RK3528 booting with the VOP IOMMU on, which next2's `cma=16M` assumes; the box is

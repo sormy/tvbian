@@ -1,42 +1,46 @@
-# seekwave-swt6621s — driver patches
+# swt6621s — driver patches
 
-Fixes for the SWT6621S Wi-Fi/BT driver, applied in filename order to the pinned source by
-`modules/swt6621s.conf`, which builds it for every Rockchip kernel.
+The SWT6621S Wi-Fi/BT driver from KickPi's Linux SDK, `rk356x-linux-2026092909`: the vendor's
+`2.0.260303.eb237de` drop and KickPi's fixes on it, kept pristine in
+[sormy/swt6621s](https://github.com/sormy/swt6621s), branch `kickpi-rk356x-linux-2026092909`.
+`modules/swt6621s.conf` pins it, applies these patches in the order it lists them and builds it for
+every Rockchip kernel. The vendor publishes no driver, so none has an upstream to go to.
 
-- `0002` — uplink latching at 6 Mbit/s until re-association.
-  [PR #1](https://github.com/retro98boy/seekwave-swt6621s/pull/1)
-- `0003` — driver chatter filling the kernel error log.
-  [PR #2](https://github.com/retro98boy/seekwave-swt6621s/pull/2)
-- `0005` — the factory chip images advertise the HCI codec reads and then assert on them
-  (`BSPASSERT:hci_tl.c-386`), ending controller init. The driver answers `0x100b`, `0x100d` and
-  `0x100e` locally with Unknown HCI Command so they never reach the chip. Off by default; both
-  boards enable it with `skwbt.skip_codec_reads=1` from `firmware/swt6621s/skwbt-options.conf`,
-  since both run the factory chip code. Not submitted upstream.
+The first five make the drop build here, the way our builds did before:
+
+| Patch  | Source     | Change                                              |
+| ------ | ---------- | --------------------------------------------------- |
+| `0017` | retro98boy | Builds on 6.1                                       |
+| `0018` | retro98boy | Bluetooth platform device always registered         |
+| `0019` | retro98boy | No GPIO numbers hardcoded                           |
+| `0020` | ours       | `Kbuild` beside the vendor's SDK `Makefile`         |
+| `0021` | retro98boy | Firmware subdirectory, board-named file tried first |
+
+retro98boy's are his commits to his archived import of the same drop, as he wrote them; `0021`
+leaves out its `Makefile` hunk, which `0020` carries. The rest fix the driver:
+
+- `0002` — uplink latching at 6 Mbit/s until re-association. Sent to retro98boy's import as
+  [PR #1](https://github.com/retro98boy/swt6621s-archived/pull/1).
+- `0003` — driver chatter filling the kernel error log. Sent to retro98boy's import as
+  [PR #2](https://github.com/retro98boy/swt6621s-archived/pull/2).
 - `0006` — the Bluetooth driver fails to build on 6.11 and later: `platform_driver.remove` returns
-  void, and `class_create()` takes no module. Not submitted upstream.
+  void, and `class_create()` takes no module.
 - `0007` — nothing can load the drivers on demand: the SDIO id table is never exported, and the
   Wi-Fi and Bluetooth drivers have no alias for the platform devices they bind. Exports the table
-  and adds both aliases, so udev loads all three as the card and its devices appear. Not submitted
-  upstream.
-
-Every patch here applies to pinned commit `b1b15016`; after a bump,
-`./build.sh kernel kernel/rk35xx.conf` builds the module from them, which is how to check they still
-apply.
-
+  and adds both aliases, so udev loads all three as the card and its devices appear.
 - `0013` — a chip exception's recovery reloads the chip through the boot device; when that device
   failed to probe, it dereferenced NULL and the oops rebooted the box. Recovery is refused instead:
-  the radio stays down, the box up. Not submitted upstream.
+  the radio stays down, the box up.
 - `0014` — with no address passed and none in the chip's eFUSE, the driver drew a random one each
   probe: a new host on every boot. It takes the SoC serial's low bytes under its own `fe:fd:fc`
-  instead, random only without a serial. Not submitted upstream.
+  instead, random only without a serial.
 - `0015` — the board-named firmware the driver tries first is optional, the generic file its
   fallback; asked for as any other, each absent one logged a load failure though the radio came up.
-  It is asked for with `firmware_request_nowarn()`. Not submitted upstream.
+  It is asked for with `firmware_request_nowarn()`.
 - `0016` — the firmware answers `SKW_CMD_GET_STA` with 172 bytes of the driver's 385, everything to
   the receive rate. The driver warned on each poll and reported the missing airtime and inactive
   time as zero; it now fills only what the reply carries and reports a short reply once. The reply's
-  length comes back while the command lock is still held, so a later command cannot change it. Not
-  submitted upstream.
+  length comes back while the command lock is still held, so a later command cannot change it.
 
 ## Mainline
 
@@ -59,5 +63,5 @@ GPIO and debug overrides are refused. From 7.3 cfg80211 supplies transmit cookie
 keeps them through firmware commands; before it, the driver makes its own. A receive address it
 cannot configure is refused.
 
-On the H96 Max 3518D, Wi-Fi associates and Bluetooth comes up on 6.1, 6.12 and 7.3.5. These patches
-are not submitted upstream.
+On the H96 Max 3518, 3518D and M2 Plus, Wi-Fi associates and Bluetooth comes up on 6.1, 6.12 and
+7.3.

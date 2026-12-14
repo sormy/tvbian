@@ -1,7 +1,9 @@
 # Running the factory Seekwave chip images
 
-**Adopted 2026-09-13**, shipped as `patches/seekwave-swt6621s/0005`. This holds why, and the
-measurements taken on the way — including the ones that argued against it.
+**Adopted 2026-09-13**, shipped as `patches/swt6621s/0005`; **removed 2026-12-13**, when chip code
+`20260307` from KickPi's Linux SDK replaced the factory build: it answers the codec reads. This
+holds why it was needed, and the measurements taken on the way — including the ones that argued
+against it.
 
 ## Why the swap happened
 

@@ -1,0 +1,379 @@
+From: retro98boy <retro98boy@qq.com>
+Date: Thu, 16 Jul 2026 15:11:00 +0800
+Subject: [PATCH] Support firmware subdirectory and board-specific
+ fallback
+
+---
+ .../seekwaveplatform_lite/skwutil/skw_boot.c  |  26 +++-
+ drivers/swt6621s_wifi/skw_compat.h            |  16 ++-
+ drivers/swt6621s_wifi/skw_core.c              |  31 +++-
+ drivers/swtbt4l/skw_btdriver.c                |  25 +++-
+ include/linux/skw_firmware_helper.h           | 135 ++++++++++++++++++
+ 5 files changed, 218 insertions(+), 15 deletions(-)
+ create mode 100644 include/linux/skw_firmware_helper.h
+
+diff --git a/drivers/seekwaveplatform_lite/skwutil/skw_boot.c b/drivers/seekwaveplatform_lite/skwutil/skw_boot.c
+index ce98667..2a6b38e 100755
+--- a/drivers/seekwaveplatform_lite/skwutil/skw_boot.c
++++ b/drivers/seekwaveplatform_lite/skwutil/skw_boot.c
+@@ -44,6 +44,7 @@
+ #include "skw_mem_map.h"
+ #include "skw_boot.h"
+ #include "boot_config.h"
++#include <skw_firmware_helper.h>
+ /**************************sdio boot start******************************/
+ extern int cp_exception_sts;
+ unsigned int test_debug = 0;
+@@ -55,6 +56,11 @@ static char *local_chip_id = "SV6160LITE";
+ int g_chipen_pin = -1;
+ static int chip_enable = 0;
+ module_param(chip_enable, int, S_IRUGO);
++
++static char *firmware_dir = "";
++module_param(firmware_dir, charp, 0644);
++MODULE_PARM_DESC(firmware_dir, "Firmware subdirectory under standard firmware path (e.g. \"seekwave\"). Empty means root directory.");
++
+ #ifdef CONFIG_SKW_HOST_PLATFORM_NT
+ int skw_use_sdma = 1;//1:sdma
+ #else
+@@ -328,14 +334,24 @@ static unsigned int crc_16_l_calc(char *buf_ptr,unsigned int len)
+ }
+ 
+ 
++static char board_id[64] = "";
++
++static int skw_request_firmware_with_fallback(const char *name,
++					      const struct firmware **fw)
++{
++	return skw_firmware_request_with_fallback(fw, name, NULL,
++						  firmware_dir, board_id,
++						  sizeof(board_id), 0);
++}
++
++
+ static int skw_request_firmwares(struct seekwave_device *boot_data,
+ 	const char *dram_image_name, const char *iram_image_name, const char *nv_mem_name)
+ {
+ 	int ret;
+ 	const struct firmware *fw = NULL;
+ 
+-	skwboot_log("request_firmware %s\n", dram_image_name);
+-	ret = request_firmware(&fw, dram_image_name, NULL);
++	ret = skw_request_firmware_with_fallback(dram_image_name, &fw);
+ 	if (ret < 0) {
+ 		skwboot_err("request_firmware %s fail\n", dram_image_name);
+ 		goto ret;
+@@ -357,8 +373,7 @@ static int skw_request_firmwares(struct seekwave_device *boot_data,
+ 	boot_data->dram_crc_offset=0;
+ 	boot_data->dram_crc_val = crc_16_l_calc(boot_data->dram_img_data + boot_data->dram_crc_offset, boot_data->dram_dl_size);
+ 
+-	skwboot_log("request_firmware %s\n", iram_image_name);
+-	ret = request_firmware(&fw, iram_image_name, NULL);
++	ret = skw_request_firmware_with_fallback(iram_image_name, &fw);
+ 	if (ret < 0) {
+ 		skwboot_err("request_firmware %s fail\n", iram_image_name);
+ 		goto ret;
+@@ -387,8 +402,7 @@ static int skw_request_firmwares(struct seekwave_device *boot_data,
+ 		skwboot_warn("nv_mem_name is NULL\n");
+ 		goto ret;
+ 	}
+-	skwboot_log("request_firmware %s\n", nv_mem_name);
+-	ret = request_firmware(&fw, nv_mem_name, NULL);
++	ret = skw_request_firmware_with_fallback(nv_mem_name, &fw);
+ 	if (ret < 0) {
+ 		skwboot_err("request_firmware %s fail\n", nv_mem_name);
+ 		ret = ENOENT;
+diff --git a/drivers/swt6621s_wifi/skw_compat.h b/drivers/swt6621s_wifi/skw_compat.h
+index 57155ae..d17a2f8 100755
+--- a/drivers/swt6621s_wifi/skw_compat.h
++++ b/drivers/swt6621s_wifi/skw_compat.h
+@@ -26,6 +26,16 @@
+ #include <linux/etherdevice.h>
+ #include <linux/firmware.h>
+ 
++struct device;
++
++/* Firmware loading with optional subdirectory and board-specific fallback */
++extern int swt6621s_request_firmware(const struct firmware **fw,
++				     const char *name,
++				     struct device *dev);
++extern int swt6621s_request_firmware_direct(const struct firmware **fw,
++					    const char *name,
++					    struct device *dev);
++
+ /* EID block */
+ #define SKW_WLAN_EID_EXT_HE_CAPABILITY                            35
+ #define SKW_WLAN_EID_EXT_HE_OPERATION                             36
+@@ -669,11 +679,7 @@ static inline int skw_compat_cfg80211_chandef_dfs_required(struct wiphy *wiphy,
+ static inline int skw_compat_request_firmware(const struct firmware **fw,
+ 			    const char *name, struct device *dev)
+ {
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(3, 13, 0)
+-	return request_firmware_direct(fw, name, dev);
+-#else
+-	return request_firmware(fw, name, dev);
+-#endif
++	return swt6621s_request_firmware_direct(fw, name, dev);
+ }
+ 
+ static inline void skw_compat_netif_napi_add_weight(struct net_device *dev,
+diff --git a/drivers/swt6621s_wifi/skw_core.c b/drivers/swt6621s_wifi/skw_core.c
+index f5e7772..e085fdc 100755
+--- a/drivers/swt6621s_wifi/skw_core.c
++++ b/drivers/swt6621s_wifi/skw_core.c
+@@ -18,6 +18,9 @@
+ #include <linux/kernel.h>
+ #include <linux/module.h>
+ #include <linux/device.h>
++#include <linux/slab.h>
++#include <linux/string.h>
++#include <linux/of.h>
+ #include <linux/ip.h>
+ #include <linux/if_ether.h>
+ #include <linux/skbuff.h>
+@@ -36,6 +39,7 @@
+ #include <linux/rfkill-wlan.h>
+ #endif
+ 
++#include <skw_firmware_helper.h>
+ #include "skw_core.h"
+ #include "skw_cfg80211.h"
+ #include "skw_tx.h"
+@@ -62,6 +66,31 @@ static struct skw_global_config g_skw_config;
+ 
+ static atomic_t skw_chip_idx = ATOMIC_INIT(0);
+ 
++char *swt6621s_firmware_dir = "";
++module_param_named(firmware_dir, swt6621s_firmware_dir, charp, 0644);
++MODULE_PARM_DESC(firmware_dir, "Firmware subdirectory under standard firmware path (e.g. \"seekwave\"). Empty means root directory.");
++
++char swt6621s_board_id[64] = "";
++
++int swt6621s_request_firmware(const struct firmware **fw, const char *name,
++			      struct device *dev)
++{
++	return skw_firmware_request_with_fallback(fw, name, dev,
++						  swt6621s_firmware_dir,
++						  swt6621s_board_id,
++						  sizeof(swt6621s_board_id), 0);
++}
++
++int swt6621s_request_firmware_direct(const struct firmware **fw,
++				     const char *name,
++				     struct device *dev)
++{
++	return skw_firmware_request_with_fallback(fw, name, dev,
++						  swt6621s_firmware_dir,
++						  swt6621s_board_id,
++						  sizeof(swt6621s_board_id), 1);
++}
++
+ static const int g_skw_up_to_ac[8] = {
+ 	SKW_WMM_AC_BE,
+ 	SKW_WMM_AC_BK,
+@@ -2280,7 +2309,7 @@ int skw_calib_download(struct wiphy *wiphy, const char *fname)
+ 	int ret = 0;
+ 	const struct firmware *fw;
+ 
+-	ret = request_firmware(&fw, fname, &wiphy->dev);
++	ret = swt6621s_request_firmware(&fw, fname, &wiphy->dev);
+ 	if (ret) {
+ 		skw_err("load %s failed, ret: %d\n", fname, ret);
+ 		return ret;
+diff --git a/drivers/swtbt4l/skw_btdriver.c b/drivers/swtbt4l/skw_btdriver.c
+index 89f80d8..dbe3a35 100755
+--- a/drivers/swtbt4l/skw_btdriver.c
++++ b/drivers/swtbt4l/skw_btdriver.c
+@@ -42,6 +42,9 @@
+ #include <linux/delay.h>
+ #include <linux/version.h>
+ #include <linux/moduleparam.h>
++#include <linux/of.h>
++#include <linux/string.h>
++#include <skw_firmware_helper.h>
+ 
+ #include "skw_btsnoop.h"
+ #include "skw_log.h"
+@@ -100,6 +103,22 @@ struct btseekwave_data
+ 
+ struct btseekwave_data *skw_data = NULL;
+ 
++static char *skwbt_firmware_dir = "";
++module_param_named(firmware_dir, skwbt_firmware_dir, charp, 0644);
++MODULE_PARM_DESC(firmware_dir, "Firmware subdirectory under standard firmware path (e.g. \"seekwave\"). Empty means root directory.");
++
++static char skwbt_board_id[64] = "";
++
++static int skwbt_request_firmware(const struct firmware **fw,
++				  const char *name,
++				  struct device *dev)
++{
++	return skw_firmware_request_with_fallback(fw, name, dev,
++						  skwbt_firmware_dir,
++						  skwbt_board_id,
++						  sizeof(skwbt_board_id), 0);
++}
++
+ 
+ void btseekwave_hci_hardware_error(struct hci_dev *hdev)
+ {
+@@ -527,15 +546,15 @@ int btseekwave_download_nv(struct hci_dev *hdev)
+ 
+     if(SKW_CHIPID_6316 == chip_version)
+     {
+-        err = request_firmware(&fw, NV_FILE_NAME_6316, &hdev->dev);
++        err = skwbt_request_firmware(&fw, NV_FILE_NAME_6316, &hdev->dev);
+     }
+     else if(SKW_CHIPID_6160_LITE == chip_version)
+     {
+-        err = request_firmware(&fw, NV_FILE_NAME_6160_LITE, &hdev->dev);
++        err = skwbt_request_firmware(&fw, NV_FILE_NAME_6160_LITE, &hdev->dev);
+     }
+     else
+     {
+-        err = request_firmware(&fw, NV_FILE_NAME, &hdev->dev);
++        err = skwbt_request_firmware(&fw, NV_FILE_NAME, &hdev->dev);
+     }
+     if (err < 0)
+     {
+diff --git a/include/linux/skw_firmware_helper.h b/include/linux/skw_firmware_helper.h
+new file mode 100644
+index 0000000..dcd6b0f
+--- /dev/null
++++ b/include/linux/skw_firmware_helper.h
+@@ -0,0 +1,135 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#ifndef __SKW_FIRMWARE_HELPER_H__
++#define __SKW_FIRMWARE_HELPER_H__
++
++#include <linux/device.h>
++#include <linux/firmware.h>
++#include <linux/kernel.h>
++#include <linux/of.h>
++#include <linux/slab.h>
++#include <linux/string.h>
++#include <linux/version.h>
++
++/*
++ * Read the first string from the Device Tree root "compatible" property
++ * into @board_id.  If no DT or no compatible, @board_id stays empty.
++ */
++static inline void skw_firmware_board_id_init(char *board_id, size_t size)
++{
++	struct device_node *root;
++	const char *compat;
++	int len;
++
++	if (!board_id || size == 0 || board_id[0])
++		return;
++
++	root = of_find_node_by_path("/");
++	if (!root)
++		return;
++
++	compat = of_get_property(root, "compatible", &len);
++	if (compat && len > 0) {
++		strncpy(board_id, compat, size - 1);
++		board_id[size - 1] = '\0';
++		pr_info("skw firmware: board_id from DT compatible: %s\n", board_id);
++	}
++	of_node_put(root);
++}
++
++/*
++ * Low-level firmware request.  On kernels >= 3.13 @direct selects
++ * request_firmware_direct(); otherwise it falls back to request_firmware().
++ */
++static inline int skw_firmware_request_one(const struct firmware **fw,
++					   const char *name,
++					   struct device *dev,
++					   int direct)
++{
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(3, 13, 0)
++	if (direct)
++		return request_firmware_direct(fw, name, dev);
++#endif
++	return request_firmware(fw, name, dev);
++}
++
++/*
++ * Request a firmware file with optional subdirectory and board-specific
++ * fallback.  If @firmware_dir is set, look under that subdirectory.  If
++ * @board_id is set, first try name.<board_id>.ext, then name.ext.
++ */
++static inline int skw_firmware_request_with_fallback(const struct firmware **fw,
++					     const char *name,
++					     struct device *dev,
++					     const char *firmware_dir,
++					     char *board_id,
++					     size_t board_id_size,
++					     int direct)
++{
++	int ret;
++	char *full_name = NULL;
++	char *board_name = NULL;
++	const char *dot;
++	size_t base_len;
++	size_t total_len;
++
++	if (!name || !*name)
++		return -EINVAL;
++
++	skw_firmware_board_id_init(board_id, board_id_size);
++
++	if (firmware_dir && *firmware_dir) {
++		total_len = strlen(firmware_dir) + 1 + strlen(name) + 1;
++		full_name = kmalloc(total_len, GFP_KERNEL);
++		if (!full_name)
++			return -ENOMEM;
++		scnprintf(full_name, total_len, "%s/%s", firmware_dir, name);
++	} else {
++		full_name = kstrdup(name, GFP_KERNEL);
++		if (!full_name)
++			return -ENOMEM;
++	}
++
++	if (board_id && board_id[0]) {
++		dot = strrchr(name, '.');
++		if (dot) {
++			base_len = dot - name;
++			total_len = strlen(full_name) + 1 + strlen(board_id) + 1;
++			board_name = kmalloc(total_len, GFP_KERNEL);
++			if (board_name) {
++				if (firmware_dir && *firmware_dir)
++					scnprintf(board_name, total_len,
++						  "%s/%.*s.%s%s",
++						  firmware_dir,
++						  (int)base_len, name,
++						  board_id, dot);
++				else
++					scnprintf(board_name, total_len,
++						  "%.*s.%s%s",
++						  (int)base_len, name,
++						  board_id, dot);
++			}
++		}
++	}
++
++	if (board_name) {
++		pr_info("skw firmware: request board firmware %s\n", board_name);
++		ret = skw_firmware_request_one(fw, board_name, dev, direct);
++		if (!ret) {
++			pr_info("skw firmware: loaded board firmware %s\n", board_name);
++			kfree(full_name);
++			kfree(board_name);
++			return 0;
++		}
++		pr_info("skw firmware: board firmware %s not found, fallback to %s\n",
++			board_name, full_name);
++	}
++
++	pr_info("skw firmware: request %s\n", full_name);
++	ret = skw_firmware_request_one(fw, full_name, dev, direct);
++
++	kfree(full_name);
++	kfree(board_name);
++	return ret;
++}
++
++#endif /* __SKW_FIRMWARE_HELPER_H__ */

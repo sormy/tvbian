@@ -28,10 +28,13 @@ reached `develop-6.1` and no tagged kernel. Moving a kernel to another series is
 | Driver       | Upstream                     | Follows            | Why                                 |
 | ------------ | ---------------------------- | ------------------ | ----------------------------------- |
 | `aic8800`    | radxa-pkg/aic8800            | newest release tag | how Radxa ships its own package     |
-| `swt6621s`   | retro98boy/seekwave-swt6621s | pinned `COMMIT`    | one maintainer, untagged            |
+| `swt6621s`   | sormy/swt6621s               | pinned `COMMIT`    | KickPi's SDK copy, kept pristine    |
 | `meson-venc` | ray38080289/meson-sm1-codecs | pinned `COMMIT`    | the kernel imports a snapshot of it |
 | `atbm6031`   | gtxaspec/atbm-wifi           | pinned `COMMIT`    | one maintainer, untagged            |
 | `tm16xx`     | jefflessard/tm16xx-display   | pinned `COMMIT`    | I²C driver and binding snapshot     |
+
+Seekwave publishes no driver: `sormy/swt6621s` holds the copy in KickPi's Linux SDK, checked against
+KickPi's checksum, each SDK commit as KickPi made it. A newer drop is a new branch there.
 
 `meson64`'s decoder is the same repository at the same commit, imported with 18 patches ported onto
 it, so the encoders and the decoder move together, as a porting job.

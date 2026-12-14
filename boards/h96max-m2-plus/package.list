@@ -1,5 +1,6 @@
-# Stock's default NV matches the packaged standalone variant.
-link /usr/lib/firmware/updates/swt6621s/SWT6621S_NV_SDIO_STANDALONE_FDD.bin /usr/lib/tvb/firmware/SWT6621S_NV_SDIO.h96max-m2-plus,rk3528-tvbox.bin
+# the radio's NV variant from tvb-firmware-swt6621s, by the name the driver asks for first: the
+# tree's compatible. Stand-alone BT antenna, FDD coexistence, as stock ran.
+link /usr/lib/firmware/updates/swt6621s/SWT6621S_NV_SDIO_ALONE.bin /usr/lib/tvb/firmware/SWT6621S_NV_SDIO.h96max-m2-plus,rk3528-tvbox.bin
 
 0755 common/led-shutdown /usr/lib/systemd/system-shutdown/tvb-led
 0755 common/led-sleep /usr/lib/systemd/system-sleep/tvb-led

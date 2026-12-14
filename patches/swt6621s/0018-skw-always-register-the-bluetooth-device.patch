@@ -1,0 +1,23 @@
+From: retro98boy <retro98boy@qq.com>
+Date: Fri, 26 Jun 2026 13:16:20 +0800
+Subject: [PATCH] Always register btseekwave platform device when
+ CONFIG_SKW_BT=m
+
+---
+ drivers/seekwaveplatform_lite/Makefile | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/seekwaveplatform_lite/Makefile b/drivers/seekwaveplatform_lite/Makefile
+index 55329d4..6260b1f 100755
+--- a/drivers/seekwaveplatform_lite/Makefile
++++ b/drivers/seekwaveplatform_lite/Makefile
+@@ -20,7 +20,8 @@ ccflags-y +=-I$(CURRENT_DIR)/sdio
+ #obj-$(CONFIG_SEEKWAVE_BSP_DRIVERS)  += skwutil/
+ #endif
+ 
+-ifeq ($(filter y,$(CONFIG_ANDROID_BINDER_IPC) $(CONFIG_SKW_ANDROID)),)
++#ifeq ($(filter y,$(CONFIG_ANDROID_BINDER_IPC) $(CONFIG_SKW_ANDROID)),)
++ifeq ($(CONFIG_SKW_BT),m)
+         ccflags-y += -DCONFIG_BT_SEEKWAVE
+ endif
+ 

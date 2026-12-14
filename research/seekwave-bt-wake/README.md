@@ -149,7 +149,7 @@ B come from.
 ## What is here
 
 **Nothing in this directory reaches a build.** `fetch-seekwave-src.sh` globs only
-`patches/seekwave-swt6621s/*.patch`, and none of these live there.
+`patches/swt6621s/*.patch`, and none of these live there.
 
 - `0004` — the whole sleep/wake fix, six faults in one patch because the sequence only works whole.
   Measured working; parked on the seventh fault below.

@@ -1,0 +1,28 @@
+From: retro98boy <retro98boy@qq.com>
+Date: Fri, 26 Jun 2026 13:01:55 +0800
+Subject: [PATCH] Do not hardcode GPIO numbers greater than 0 by default
+
+---
+ drivers/seekwaveplatform_lite/skwutil/boot_config.h | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/seekwaveplatform_lite/skwutil/boot_config.h b/drivers/seekwaveplatform_lite/skwutil/boot_config.h
+index 40eb72d..bb0a458 100755
+--- a/drivers/seekwaveplatform_lite/skwutil/boot_config.h
++++ b/drivers/seekwaveplatform_lite/skwutil/boot_config.h
+@@ -42,11 +42,11 @@
+ //#define CONFIG_SKW_HOST_PLATFORM_FULLHAN /*support the fullhan power on api*/
+ //#define CONFIG_SKW_HOST_PLATFORM_ROCKCHIP
+ #ifdef CONFIG_SKW_NO_CONFIG
+-#define  MODEM_ENABLE_GPIO   	9
+-#define  HOST_WAKEUP_GPIO_IN 	10
+-#define  MODEM_WAKEUP_GPIO_OUT  3
++#define  MODEM_ENABLE_GPIO   	-1
++#define  HOST_WAKEUP_GPIO_IN 	-1
++#define  MODEM_WAKEUP_GPIO_OUT  -1
+ #else
+-#define  MODEM_ENABLE_GPIO   	125 /*wifi_chip power on gpio num*/
++#define  MODEM_ENABLE_GPIO   	-1 /*wifi_chip power on gpio num*/
+ #define  HOST_WAKEUP_GPIO_IN 	-1 /*host wake gpio num*/
+ #define  MODEM_WAKEUP_GPIO_OUT  -1 /*chip wake gpio num*/
+ #endif
