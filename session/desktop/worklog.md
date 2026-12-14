@@ -976,3 +976,18 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   identical. Sunshine on 7.3.9 with `0837`, two `stream.py` runs: 26.9 and 28.5 new pictures a
   second, the second run after the output-off step no longer frozen, no cedrus timeout. The freeze
   was the cedrus hang.
+
+## 2026-12-14 — Chromium's 4K60 on the H313
+
+- `browser.py --only "(hevc|vp9)-4k60"` on 7.3.9 with `0837`: VP9 4K60 decoded at 59 to 60 a second
+  in every layout, on screen 27.9 (page) to 51.4 (MSE 160 px), 13 to 32 dropped a second.
+- `top -H` during VP9 4K60: 14 % idle, the CPU at its top 1344 MHz most of the time (stock's ladder
+  stops there too); the GPU at 504 of 600 MHz. VizCompositor 39 %, Media 38 %, the renderer 31 %,
+  labwc 28 %.
+- Chromium offers the video as NV12 on a subsurface (24 `create_immed` NV12 in `WAYLAND_DEBUG`), and
+  labwc puts it on `plane-0` as `YU08` 3840x2160 at 2256x1269: the overlay path works.
+- `perf record -a -g` over 8 s: chromium 46 %, the kernel 39 %; by thread the main thread 16 %, the
+  decode thread 16 %, Media 12 %, Viz 10 %, IPC 10 %, labwc 9 %. No hot spot: `memcpy` 2.3 % in all,
+  about 1.5 ms a frame, not a picture's copy; the kernel's share is context switches, socket sends
+  and V4L2 request ioctls. Chromium's per-frame work across its processes fills four A53s.
+- H.264 4K60 decodes at 25 to 32: the H616 is specified for H.264 to 4K30.

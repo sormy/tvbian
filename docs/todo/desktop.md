@@ -449,9 +449,10 @@ to probe:
 - [ ] **The cursor smooth while a video stutters**: the owner sees both at once.
 - [ ] 👤 On the Mac, `sudo ifconfig awdl0 down`, then `tools/validate/stream.py`: whether its 80–100
       ms losses on Wi-Fi are AWDL's channel hops; `sudo ifconfig awdl0 up` after.
-- [ ] **Chromium shows the H313's 4K60 at 60**: HEVC and VP9 decode at 53 to 60 a second, 23 to 52
-      reach the screen, the page layout the lowest; H.264 4K60 decodes at 25 to 32. Measured
-      2026-12-14 on 7.3.8.
+- [ ] **Chromium shows the H313's 4K60 at 60**: VP9 4K60 decodes at 60 a second, 28 to 51 reach the
+      screen, the page layout the lowest; the CPU is the limit, 86 % busy at its top 1344 MHz with
+      the video on a plane. H.264 is decoded to 4K30 only, as the H616 is specified. Measured
+      2026-12-14 on 7.3.9.
 - [ ] **Sunshine shows the M20's desktop**: on the M20 on 7.3.7, HDMI forced on, Moonlight shows
       black: HEVC by VA at 10 to 11 a second, libx264 at 3.8, where `grim` reads the desktop. No
       writeback there; Sunshine's GPU copy reads black.
