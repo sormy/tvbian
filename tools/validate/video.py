@@ -982,8 +982,17 @@ def dmesg_lines():
     return sh(["dmesg"])[1].splitlines()
 
 
+def dmesg_since(before):
+    """The kernel's lines logged since the snapshot before: after its last line, found again in
+    a ring that may have dropped its oldest lines since, or all of them where it turned over."""
+    now = dmesg_lines()
+    if before and before[-1] in now:
+        return now[len(now) - now[::-1].index(before[-1]) :]
+    return now
+
+
 def kernel_errors(before):
-    new = dmesg_lines()[len(before) :]
+    new = dmesg_since(before)
     return [l for l in new if re.search(r"error|fault|timed out|oops|warn|out of memory", l, re.I)]
 
 
@@ -1200,7 +1209,7 @@ def decode_verdict(ff, eng, codec, clip, opts, exact, ref, before):
     errs = kernel_errors(before)
     fell_back = bool(re.search(eng["fallback"], log))
     r = {"frames_hw": len(hw), "frames_sw": len(sw), "fallback": fell_back, "kernel": errs[:3]}
-    since = dmesg_lines()[len(before) :]
+    since = dmesg_since(before)
     refusal = eng.get("refusal")
     if short := [l for l in since if DMA_ALLOC_FAILED.search(l)]:
         r.update(verdict="memory", why=f"{short[0].strip()}, {available_mb()} MB free after it")
