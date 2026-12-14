@@ -482,3 +482,19 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   desktop on another. The 1080p60 and 4K30 results are unchanged (0 dropped); HEVC 4K60 drops 386
   and 388 of 600, against 432 composited. mpv takes 62 % of a core. The engine decodes it at 60 fps
   to null, `ve` at 624 MHz, `mbus` at 400 MHz; the vendor tree sets no rate, its driver does.
+
+## 2026-12-13 — a video plane on the M20
+
+- The M20 on its installed 7.3.7: simpledrm, a module, bound U-Boot's framebuffer at 9.6 s, after
+  meson-drm at 7.5 s; labwc drove both cards, and with the HDMI disconnected its one output was
+  simpledrm's `Unknown-1` at 720x576. Every M20 `desktop.py` run so far had that card beside
+  meson's. Its installed kernels all predate `ebcee32`; the 7.3.8 built 2026-12-12, entered by
+  `kexec_once.py`, has meson and lima alone.
+- meson's planes: the primary, RGB, at zpos 1; the overlay, YUV, at 0. Both immutable.
+- With libliftoff forced on, labwc never offered the video: `wlr_output_is_direct_scanout_allowed`
+  is false under a software cursor (211 times in one play) and the M20 has no cursor plane. labwc
+  `0001` now stands down only for a capture (`attach_render_locks`); under a software cursor, and
+  for a while after the planes refuse a video on top, a video goes under the composition. Refused
+  both ways, it was retried every frame, 109 times in 10 s; now it waits for the retry, 3 in 12 s.
+- With the new labwc: the H313 every clip on a plane, HEVC 4K60 396 of 600 (388 before); the M2 Plus
+  on 6.1 every clip on a plane, all pass but VP9 4K60, 83 of 600 (38 and 0 in earlier runs).

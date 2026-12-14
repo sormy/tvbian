@@ -12,13 +12,18 @@ plane and scale it there, at no GPU cost.
 Each frame, the largest opaque dmabuf client buffer that nothing above
 it covers, and that fills at least an eighth of the output, or that the
 GPU cannot sample at all, as AFBC on a Mali-450, is taken out of
-composition onto an output layer. While a capture holds the output,
-as wlroots' scene does, nothing the GPU can draw goes on a plane. An opaque rect stands in its
-place in the scene, so what lies beneath it, as the window a page is
-part of, damages nothing when it repaints. The surface's commits
-schedule frames and it hears its frames done, as composited ones do.
-A buffer the backend does not accept is composited again from the next
-frame and not offered again at that size.
+composition onto an output layer. While a capture holds the output, as
+wlroots' scene does, nothing the GPU can draw goes on a plane. An opaque
+rect stands in its place in the scene, so what lies beneath it, as the
+window a page is part of, damages nothing when it repaints. The
+surface's commits schedule frames and it hears its frames done, as
+composited ones do. A buffer the backend does not accept is composited
+again from the next frame and not offered again at that size.
+
+A video goes under the composited output where a software cursor is
+drawn, since a plane on top would hide it, and for a while after the
+planes refuse it on top, as where the only plane taking YUV lies
+beneath the primary.
 
 Output layers need the DRM backend's libliftoff interface, so this
 works only with WLR_DRM_FORCE_LIBLIFTOFF set; otherwise nothing
@@ -26,9 +31,21 @@ changes.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
+ include/labwc.h            |   1 +
+ include/output-planes.h    |  40 +++
+ src/common/scene-helpers.c |  14 +-
+ src/meson.build            |   1 +
+ src/output-planes.c        | 634 +++++++++++++++++++++++++++++++++++++
+ src/output.c               |   4 +
+ 6 files changed, 693 insertions(+), 1 deletion(-)
+ create mode 100644 include/output-planes.h
+ create mode 100644 src/output-planes.c
+
+diff --git a/include/labwc.h b/include/labwc.h
+index d7f4321..a4a2e6b 100644
 --- a/include/labwc.h
 +++ b/include/labwc.h
-@@ -423,6 +423,7 @@
+@@ -423,6 +423,7 @@ struct output {
  
  	bool leased;
  	bool gamma_lut_changed;
@@ -36,7 +53,10 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
  };
  
  #undef LAB_NR_LAYERS
---- a/include/output-planes.h
+diff --git a/include/output-planes.h b/include/output-planes.h
+new file mode 100644
+index 0000000..553ba05
+--- /dev/null
 +++ b/include/output-planes.h
 @@ -0,0 +1,40 @@
 +/* SPDX-License-Identifier: GPL-2.0-only */
@@ -79,6 +99,8 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 +void output_planes_send_frame_done(struct output *output, const struct timespec *now);
 +
 +#endif /* LABWC_OUTPUT_PLANES_H */
+diff --git a/src/common/scene-helpers.c b/src/common/scene-helpers.c
+index cc9e4db..df18692 100644
 --- a/src/common/scene-helpers.c
 +++ b/src/common/scene-helpers.c
 @@ -9,6 +9,7 @@
@@ -89,7 +111,7 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
  #include "output-state.h"
  
  struct wlr_surface *
-@@ -101,11 +102,21 @@
+@@ -101,11 +102,21 @@ lab_wlr_scene_output_commit(struct wlr_scene_output *scene_output,
  		return true;
  	}
  
@@ -112,7 +134,7 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
  
  	if (state->tearing_page_flip) {
  		if (!wlr_output_test_state(wlr_output, state)) {
-@@ -128,6 +139,7 @@
+@@ -128,6 +139,7 @@ lab_wlr_scene_output_commit(struct wlr_scene_output *scene_output,
  		committed = wlr_output_commit_state(wlr_output, state);
  	}
  	if (committed) {
@@ -120,9 +142,11 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
  		if (state == &output->pending) {
  			wlr_output_state_finish(&output->pending);
  			wlr_output_state_init(&output->pending);
+diff --git a/src/meson.build b/src/meson.build
+index 40cf0f6..1d3667d 100644
 --- a/src/meson.build
 +++ b/src/meson.build
-@@ -14,6 +14,7 @@
+@@ -14,6 +14,7 @@ labwc_sources = files(
    'osd.c',
    'osd-field.c',
    'output.c',
@@ -130,9 +154,12 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
    'output-state.c',
    'output-virtual.c',
    'overlay.c',
---- a/src/output-planes.c
+diff --git a/src/output-planes.c b/src/output-planes.c
+new file mode 100644
+index 0000000..9682114
+--- /dev/null
 +++ b/src/output-planes.c
-@@ -0,0 +1,600 @@
+@@ -0,0 +1,634 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +#include "output-planes.h"
 +#include <math.h>
@@ -191,6 +218,8 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 +	int64_t refused_at_ms;
 +	/* No plane took a layer under the composited output: the video goes above for a while */
 +	int64_t underlay_refused_at_ms;
++	/* No plane took a video over the composited output: videos go under it for a while */
++	int64_t overlay_refused_at_ms;
 +};
 +
 +static void
@@ -258,7 +287,7 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 +		return true;
 +	}
 +	/* A capture copies what the GPU composites: while one runs, everything else is composited */
-+	if (!wlr_output_is_direct_scanout_allowed(planes->output->wlr_output)) {
++	if (planes->output->wlr_output->attach_render_locks > 0) {
 +		return false;
 +	}
 +	return (int64_t)box->width * box->height * MIN_OUTPUT_FRACTION
@@ -382,14 +411,16 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 + * where it is translucent; a translucent one without such a buffer stays
 + * composited, since the composition beneath the planes holds its stand-in.
 + * Failing those, the largest video with anything over it goes under: the
-+ * composition draws all of that over the video's punch, as over the video
++ * composition draws all of that over the video's punch, as over the video.
++ * With videos_under, as under a software cursor, nothing goes on top.
 + */
 +static void
-+choose(struct search *search, struct candidate **top, struct candidate **under)
++choose(struct search *search, bool videos_under, struct candidate **top,
++		struct candidate **under)
 +{
 +	*top = NULL;
 +	*under = NULL;
-+	for (size_t i = 0; i < search->count; i++) {
++	for (size_t i = 0; i < search->count && !videos_under; i++) {
 +		struct candidate *candidate = &search->candidates[i];
 +		if (candidate->coverer) {
 +			continue;
@@ -428,7 +459,7 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 +	}
 +	for (size_t i = 0; i < search->count; i++) {
 +		struct candidate *candidate = &search->candidates[i];
-+		if (candidate->coverer && is_video(candidate->buffer) && (!*under
++		if ((candidate->coverer || videos_under) && is_video(candidate->buffer) && (!*under
 +				|| (int64_t)candidate->box.width * candidate->box.height
 +				> (int64_t)(*under)->box.width * (*under)->box.height)) {
 +			*under = candidate;
@@ -590,6 +621,19 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 +	};
 +}
 +
++/* A cursor the composition draws: a plane on top would hide it */
++static bool
++software_cursor_shown(struct wlr_output *output)
++{
++	struct wlr_output_cursor *cursor;
++	wl_list_for_each(cursor, &output->cursors, link) {
++		if (cursor->enabled && cursor->visible && cursor != output->hardware_cursor) {
++			return true;
++		}
++	}
++	return false;
++}
++
 +void
 +output_planes_prepare(struct output *output, struct wlr_output_state *state)
 +{
@@ -609,8 +653,10 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 +			&search.output_box);
 +		search_scene(&output->server->scene->tree.node, 0, 0, &search);
 +	}
++	bool videos_under = software_cursor_shown(wlr_output) || (planes->overlay_refused_at_ms
++		&& now_ms() - planes->overlay_refused_at_ms < REFUSED_UNDERLAY_RETRY_MS);
 +	struct candidate *chosen[LAYER_COUNT];
-+	choose(&search, &chosen[LAYER_TOP], &chosen[LAYER_UNDER]);
++	choose(&search, videos_under, &chosen[LAYER_TOP], &chosen[LAYER_UNDER]);
 +	/*
 +	 * A video beneath a page goes under the composited output, the page
 +	 * staying composited over it with whatever it draws over the video;
@@ -618,6 +664,10 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 +	 */
 +	bool underlay = chosen[LAYER_UNDER] && (!planes->underlay_refused_at_ms
 +		|| now_ms() - planes->underlay_refused_at_ms >= REFUSED_UNDERLAY_RETRY_MS);
++	/* Refused over the output and under it: composited until a retry */
++	if (videos_under && !underlay) {
++		chosen[LAYER_UNDER] = NULL;
++	}
 +	if (underlay) {
 +		chosen[LAYER_TOP] = NULL;
 +		if (wlr_output->render_format != DRM_FORMAT_ARGB8888) {
@@ -663,6 +713,17 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 +		wlr_log(WLR_INFO, "no plane took a layer under the composited output: "
 +			"videos go on planes over it for a while");
 +		planes->underlay_refused_at_ms = now_ms();
++		for (int i = 0; i < LAYER_COUNT; i++) {
++			take_off_plane(&planes->layers[i]);
++		}
++		planes->state_count = 0;
++		wlr_output_update_needs_frame(output->wlr_output);
++		return;
++	}
++	if (is_video(refused)) {
++		wlr_log(WLR_INFO, "no plane took a video over the composited output: "
++			"videos go under it for a while");
++		planes->overlay_refused_at_ms = now_ms();
 +		for (int i = 0; i < LAYER_COUNT; i++) {
 +			take_off_plane(&planes->layers[i]);
 +		}
@@ -733,6 +794,8 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 +		}
 +	}
 +}
+diff --git a/src/output.c b/src/output.c
+index 2d0368a..1857fa0 100644
 --- a/src/output.c
 +++ b/src/output.c
 @@ -26,6 +26,7 @@
@@ -743,7 +806,7 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
  #include "output-virtual.h"
  #include "protocols/cosmic-workspaces.h"
  #include "protocols/ext-workspace.h"
-@@ -155,6 +156,7 @@
+@@ -155,6 +156,7 @@ output_frame_notify(struct wl_listener *listener, void *data)
  	struct timespec now = { 0 };
  	clock_gettime(CLOCK_MONOTONIC, &now);
  	wlr_scene_output_send_frame_done(output->scene_output, &now);
@@ -751,7 +814,7 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
  }
  
  static void
-@@ -164,6 +166,7 @@
+@@ -164,6 +166,7 @@ output_destroy_notify(struct wl_listener *listener, void *data)
  	struct seat *seat = &output->server->seat;
  	regions_evacuate_output(output);
  	regions_destroy(seat, &output->regions);
@@ -759,7 +822,7 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
  	if (seat->overlay.active.output == output) {
  		overlay_hide(seat);
  	}
-@@ -474,6 +477,7 @@
+@@ -474,6 +477,7 @@ new_output_notify(struct wl_listener *listener, void *data)
  	wlr_output->data = output;
  	output->server = server;
  	output_state_init(output);

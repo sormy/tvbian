@@ -2,6 +2,9 @@
 
 The board's open items.
 
+- [ ] **The M20 on a kernel with simpledrm built in**: its installed 6.18 and 7.3 kernels predate
+      `ebcee32`; simpledrm, a module, binds U-Boot's framebuffer after meson-drm, a second card
+      whose 720x576 output labwc drives. 7.3.8 built 2026-12-12, by kexec, has one card.
 - [ ] **Wi-Fi stays on 2.4 GHz.** Not mt76: both bands join, and `0013` reloads the firmware for a
       switch between the access point's two BSSIDs. The box's network pins `bssid=` to the 2.4 GHz
       radio, and with no `bgscan` nothing re-picks once joined. Next: the SSID alone plus `bgscan`,
