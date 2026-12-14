@@ -1019,3 +1019,7 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   The black VA window may have been a failed decode, not a black composite. To repeat on a clean
   boot: the M20's decoder log empty of firmware failures, a VA frame's bytes read back
   (`hwdownload`), then the window by `grim`.
+- Repeated on a clean boot (7.3.7 through U-Boot, 0 firmware failures before and after): 30 VA
+  frames read back by `hwdownload` average luma 119, the clip's picture; the windowed VA mpv is
+  black in `grim`, the software one shows the bars. The decode is right; its composite is black.
+  Confirmed.
