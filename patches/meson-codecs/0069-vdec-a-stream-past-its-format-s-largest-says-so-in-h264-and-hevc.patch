@@ -1,0 +1,61 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 14 Dec 2026 16:40:00 -0500
+Subject: [PATCH] media: meson: vdec: h264 and hevc name a stream past the
+ format's largest
+
+H.264 on the multi-instance microcode and HEVC refused a stream larger
+than their format's largest picture with no word of why: H.264 logged
+only "invalid H.264 sequence configuration", HEVC nothing, where MPEG-1/2,
+MPEG-4 and VP9 say "past the decoder". Say which limit the stream
+passed, its width or its height, in the coded size: H.264 in macroblocks,
+HEVC in luma samples, as their SPS count them. On the GXLX2 H.264
+decodes 240x135 macroblocks and refuses 241x135, 240x136 and 135x240:
+two sides, not an area.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/vdec/codec_h264_g12a.c
++++ b/vdec/codec_h264_g12a.c
+@@ -1987,9 +1987,16 @@
+ 	mb_height = mb_total / mb_width;
+ 	config->coded_width = mb_width * 16;
+ 	config->coded_height = mb_height * 16;
+-	if (config->coded_width > sess->fmt_out->max_width ||
+-	    config->coded_height > sess->fmt_out->max_height)
++	if (config->coded_width > sess->fmt_out->max_width) {
++		dev_err(sess->core->dev, "H.264 %u macroblocks wide: past the decoder's %u\n",
++			mb_width, sess->fmt_out->max_width / 16);
+ 		return -ERANGE;
++	}
++	if (config->coded_height > sess->fmt_out->max_height) {
++		dev_err(sess->core->dev, "H.264 %u macroblocks high: past the decoder's %u\n",
++			mb_height, sess->fmt_out->max_height / 16);
++		return -ERANGE;
++	}
+ 
+ 	config->chroma_format_idc =
+ 		FIELD_GET(H264_MULTI_CHROMA_FORMAT_MASK, seq_info);
+--- a/vdec/codec_hevc.c
++++ b/vdec/codec_hevc.c
+@@ -1912,9 +1912,17 @@
+ 	if (param->p.bit_depth)
+ 		is_10bit = 1;
+ 
+-	if (param->p.pic_width_in_luma_samples > sess->fmt_out->max_width ||
+-	    param->p.pic_height_in_luma_samples > sess->fmt_out->max_height ||
+-	    param->p.chroma_format_idc > 3 ||
++	if (param->p.pic_width_in_luma_samples > sess->fmt_out->max_width) {
++		dev_err(sess->core->dev, "HEVC %u luma samples wide: past the decoder's %u\n",
++			param->p.pic_width_in_luma_samples, sess->fmt_out->max_width);
++		return -EINVAL;
++	}
++	if (param->p.pic_height_in_luma_samples > sess->fmt_out->max_height) {
++		dev_err(sess->core->dev, "HEVC %u luma samples high: past the decoder's %u\n",
++			param->p.pic_height_in_luma_samples, sess->fmt_out->max_height);
++		return -EINVAL;
++	}
++	if (param->p.chroma_format_idc > 3 ||
+ 	    param->p.log2_max_pic_order_cnt_lsb_minus4 > 12)
+ 		return -EINVAL;
+ 
