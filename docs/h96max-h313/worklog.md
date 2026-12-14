@@ -1444,3 +1444,11 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 - Corrected: the clean MPEG-1 clip decodes `broken` before the damage as after it, at 720p and
   1080p, in every run since 2026-12-04. The default 6.18.66 is a build of 2026-11-30, without
   `0827`, which fixed MPEG-1 on 2026-12-07; damage changes nothing.
+
+## 2026-12-13 — a decode past the memory: not reachable here
+
+- H.264 at 16384x8640 through `v4l2request` on 6.18.66, the size `video.py`'s estimate skips as past
+  the box's 1.8 GB free: "Device /dev/video1 is missing support for frame size 16384x8640" at setup,
+  no buffer allocated, the box unharmed. Every size Cedrus takes, 8192x8192 the largest, fits. The
+  next2 fix for a decode past the memory, `media-videobuf2-dma-contig-fail-not-oom`, has nothing to
+  fix here.

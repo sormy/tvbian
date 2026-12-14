@@ -2635,3 +2635,10 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   hang came back as null bytes.
 - Six rounds of the four H.264 cases passed on 7.3.8 earlier the same day, where `h264:header` has
   also hung the box once before.
+
+## 2026-12-13 — a decode past the memory fails cleanly
+
+- `hevc_v4l2m2m` on 10-bit HEVC at 8192x8192, 7.3.8, the size `video.py`'s estimate skips as past
+  the box's memory: "cma: alloc failed, req-size: 12289 pages", then "meson-vdec: dma alloc of size
+  50335744 failed", FFmpeg ending with 3 decode errors, no OOM kill, the box up. The decoder's
+  buffers come from CMA, which fails, where next2's IOMMU pages ran the kernel out.
