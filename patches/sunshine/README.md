@@ -18,6 +18,7 @@ downloads.
 | `0005` | Linux tray icons by name, from the icon theme                     | not sent |
 | `0006` | the next writeback frame asked for while this one is written      | not sent |
 | `0007` | a 2D texture attached on OpenGL 3.0 and 3.1                       | not sent |
+| `0008` | no flush of an encoder whose encode failed                        | not sent |
 
 On OpenGL 2.1 the function table's OpenGL 3 calls point at extensions lima has: framebuffer objects
 as `EXT_framebuffer_object`, each plane drawn through the one colour attachment, a clear as
@@ -46,6 +47,10 @@ refresh's frame without waiting.
 `0007`: the EGL context asked for is OpenGL 3, and panfrost on a Mali-G31 gives 3.1, where
 `glFramebufferTexture` (core from 3.2) is null: Sunshine crashed trying VA-API. Where it is missing,
 each plane's 2D texture is attached with `glFramebufferTexture2D`.
+
+`0008`: an encode that fails ends its session, and Sunshine starts a new one, but the old session's
+encoder was flushed first, where FFmpeg's VA-API encoder asserts on the failed picture it still
+holds: Sunshine aborted after a cedrus timeout. A session whose encode failed is no longer flushed.
 
 `0005`: Linux took the colour logo for its tray, which stood apart from a panel's own icons in
 either scheme. It now names its icons, `sunshine-tray` and its `-playing`, `-pausing` and `-locked`

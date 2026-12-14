@@ -1,0 +1,63 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 14 Dec 2026 00:00:00 +0000
+Subject: [PATCH] video: no flush of an encoder whose encode failed
+
+When an encode fails, encode_run returns and capture_async starts a
+new encode session, so the stream goes on. The old session's
+destructor first flushes its encoder, though. FFmpeg's VA-API encoder
+keeps the failed picture in its list, and picking the next picture to
+flush hits an assertion in hw_base_encode_pick_next: Sunshine aborts.
+Seen on an Allwinner H616, whose encoder times out now and then:
+"Failed to end picture encode issue: 24", then SIGABRT in the flush.
+
+A session whose encode failed skips the flush: its encoder is in an
+unknown state, and the packets a flush would give have nowhere to go.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/src/video.cpp
++++ b/src/video.cpp
+@@ -459,7 +459,8 @@
+ 
+     ~avcodec_encode_session_t() {
+       // Flush any remaining frames in the encoder if the encoder started up (frame num > 0)
+-      if (avcodec_ctx->frame_num > 0 && avcodec_send_frame(avcodec_ctx.get(), nullptr) == 0) {
++      // and never failed: FFmpeg asserts on flushing a VA-API encoder whose picture failed
++      if (!failed && avcodec_ctx->frame_num > 0 && avcodec_send_frame(avcodec_ctx.get(), nullptr) == 0) {
+         packet_raw_avcodec pkt;
+         while (avcodec_receive_packet(avcodec_ctx.get(), pkt.av_packet) == 0);
+       }
+@@ -485,6 +486,7 @@
+       frame_timestamps = std::move(other.frame_timestamps);
+ 
+       inject = other.inject;
++      failed = other.failed;
+ 
+       return *this;
+     }
+@@ -547,6 +549,8 @@
+     int inject;  ///< Number of upcoming IDR frames that should receive rewritten parameter sets.
+ 
+     frame_timestamp_queue_t frame_timestamps;  ///< Capture timestamps of in-flight frames keyed by pts, awaiting their encoded packets.
++
++    bool failed = false;  ///< An encode failed, leaving the encoder unfit to flush.
+   };
+ 
+   /**
+@@ -2084,6 +2088,7 @@
+     if (ret < 0) {
+       std::array<char, AV_ERROR_MAX_STRING_SIZE> err_str {0};
+       BOOST_LOG(error) << "Could not send a frame for encoding: "sv << av_make_error_string(err_str.data(), AV_ERROR_MAX_STRING_SIZE, ret);
++      session.failed = true;
+ 
+       return -1;
+     }
+@@ -2096,6 +2101,7 @@
+       if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF) {
+         return 0;
+       } else if (ret < 0) {
++        session.failed = true;
+         return ret;
+       }
+ 

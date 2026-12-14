@@ -459,8 +459,6 @@ to probe:
 - [ ] **Sunshine streams the H313's desktop at 60**: 26.9 new pictures a second with the writeback
       at 59.7. The video engine is the limit: its H.264 VA encode at 1616x1080 runs 49 a second
       alone and 32 while mpv decodes the clip on it.
-- [ ] **Sunshine survives an encoder timeout**: on the H313 on 6.18.66, a cedrus timeout during a
-      stream aborted Sunshine 0.4 s later (`status=6/ABRT`); a failed frame should cost a frame.
 - [ ] **Sunshine's GPU copy without its NV12 conversion**, where a box has no writeback: the capture
       converted on a 2D engine or taken by the encoder as RGB, the GPU drawing it once. Appendix
       below.

@@ -1033,3 +1033,22 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   30 ms, the m2m backend drains (`VIDIOC_DECODER_CMD`) and reopens: 11 pictures from 38 packets in
   12 s. ffmpeg: 271 from 279, one drain, at the end. mpv decodes and downloads in one thread;
   ffmpeg's decoder runs in its own and keeps feeding. The clip: H.264 High, `has_b_frames=2`.
+
+## 2026-12-14 — Sunshine's abort on an encoder error, `0008`
+
+- Reproduced on the H313's 6.18.66, mpv by VA beside a stream: a cedrus timeout at 156.8 s, "Failed
+  to end picture encode issue: 24", and 8.6 s later `SIGABRT` in `session::video`.
+- Symbols from a rebuild with `TVB_BUILD_DEBUG=1`, its build id equal to the crashed binary's: the
+  abort is in FFmpeg's `hw_base_encode_pick_next`, from `avcodec_send_frame(nullptr)` in
+  `~avcodec_encode_session_t`: the failed session's encoder flushed. Sunshine's capture loop starts
+  a new session after a failed encode; only the flush killed it.
+- `0008`: a session whose encode failed is not flushed.
+- Test on the H313's 6.18.68-1, one `vaEndPicture` failed on purpose by an `LD_PRELOAD` shim (the
+  900th, code 24): the old binary aborted and restarted; with `0008` the same pid, "Could not encode
+  video packet", one rebuild, the stream on at 28.75 a second.
+- Found on the way, after the baseline reset reinstalled `tvb-va-driver`: `/dev/dma_heap/system`
+  stayed `root` 0600, its udev rule not applied until a boot. The VA driver fell back to a `memfd`
+  for exported surfaces; lima refused it ("Couldn't import YUV target: 00003003"), panfrost crashed
+  on it (`panfrost_bo_import`, `pan_bo.c:494`, no GEM handle). `udevadm trigger` fixed both.
+- On the H313's 6.18.68-1 the stream shows no new pictures (`stream.order` 0.0 a second) while mpv's
+  VA picture is right in `grim`. Whether 6.18.68-1 carries `0836` is open.
