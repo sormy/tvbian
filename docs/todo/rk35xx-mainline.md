@@ -23,9 +23,10 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] A test kernel's boot through U-Boot checked unattended on every board, its default untouched;
       today only the HK1's, picked at U-Boot's menu over its serial console.
 - [ ] next2 entered by kexec from vendor 6.12: today the box resets to its menu's default, on the
-      R69-1, the 3518, the 3518D and the M2 Plus; from vendor 6.1 and from next2 it boots. The
-      vendor 6.1 and 6.12 IOMMU drivers shut down alike but for 6.12's test of a detached IOMMU,
-      which misses its identity domain.
+      R69-1, the 3518, the 3518D and the M2 Plus; from vendor 6.1 and from next2 it boots. 6.12
+      hands over cleanly, its `pstore` console ending at the watchdog's close, no oops; with its
+      display unbound first, next2 still resets. next2 dies before its own `pstore`: its `earlycon`
+      over serial is the next look.
 - [ ] The RK3528 translation's dropped xHCI quirks shown safe with a USB 3 device in the port; the
       boot logo, and `system-monitor`'s floors (PVTM's low-temperature item above).
 - [ ] The H96 Max RK3528 booting with the VOP IOMMU on, which next2's `cma=16M` assumes; the box is
