@@ -97,8 +97,10 @@ The plan looks up each group's `X-Tvb-Inputs`, from `release/inputs.sh` or a rec
 `tvb-build`, in the published `Packages`: a match is fetched, anything else builds at the next
 revision, `6.18.57-1` then `-2`, or `1` then `2`. Plan and notes land in `build/out/release/`.
 `release` is `plan` then `assemble`; `assemble` builds what the plan calls new, skipping a kernel
-whose debs are already in `build/out/debs/`, then the guard, the images and the repo. A package
-build skips our own code's tests; `TVB_RELEASE_TEST=1` runs those of what it rebuilt.
+whose debs are already in `build/out/debs/`, then the guard, the images and the repo. `packages`
+builds the plan's new packages alone, then the guard: the check before pushing a package change, and
+CI's early one; `TVB_RELEASE_PACKAGES=0` leaves them out of `assemble`. A package build skips our
+own code's tests; `TVB_RELEASE_TEST=1` runs those of what it rebuilt.
 
 `Held: <reason>` in a recipe keeps it out of releases, the reason in the plan. Local builds are
 unaffected; remove the line to release it.
@@ -132,12 +134,13 @@ a Mac's alike; `verify.py` also runs alone, on the host.
 `.github/workflows/release.yml` splits the same steps into jobs, on `ubuntu-24.04-arm`: native
 arm64, GitHub's hosted runners, free for a public repo.
 
-| Job     | Count        | Does                                                       |
-| ------- | ------------ | ---------------------------------------------------------- |
-| plan    | 1            | each group's version, `new` or `published`, as an artifact |
-| kernel  | one a kernel | that kernel's debs, unless already published; as artifacts |
-| test    | 1            | `tests/`, on the runner; the release waits on it           |
-| release | 1            | boards, VA driver, recipes, guard, images, repo; publish   |
+| Job      | Count        | Does                                                       |
+| -------- | ------------ | ---------------------------------------------------------- |
+| plan     | 1            | each group's version, `new` or `published`, as an artifact |
+| kernel   | one a kernel | that kernel's debs, unless already published; as artifacts |
+| packages | 1            | the new packages, then the guard; as artifacts             |
+| test     | 1            | `tests/`, on the runner; the release waits on it           |
+| release  | 1            | boards, guard, images, repo; publish                       |
 
 | Trigger                   | Builds                | Publishes |
 | ------------------------- | --------------------- | --------- |
@@ -149,20 +152,22 @@ arm64, GitHub's hosted runners, free for a public repo.
 A run that does not publish also skips expiry and the release notes; it checks what a release would
 build, and the `test` job runs on every one.
 
-The last job starts only once every kernel job passed, so a failure publishes nothing; only it
-signs, from the `ARCHIVE_SIGNING_KEY` secret. A dispatch with `clean` builds without ccache; one
-with `unguarded` skips `release/guard.sh`, for a release no box upgrades into.
+The release job starts only once every kernel job, the packages and the tests passed, so a failure
+publishes nothing. A failing package or guard ends its own job early; the kernels still build and
+save their caches. Only the release job signs, from the `ARCHIVE_SIGNING_KEY` secret. A dispatch
+with `clean` builds without ccache; one with `unguarded` skips `release/guard.sh`, for a release no
+box upgrades into.
 
 - **Schedule:** off the hour, where GitHub delays or drops fewest runs. A public repo's schedule is
   disabled after 60 days without a push; a dispatch revives it, and covers a dropped week.
 - **Disk:** a runner has 14 GB, the binding limit. The fragment's `CONFIG_DEBUG_INFO_NONE=y` drops
   debug info and BTF, and each job deletes the runner image's preinstalled toolchains.
 - **ccache** alone carries over: each kernel job keeps its own through `actions/cache`
-  (`TVB_BUILD_CCACHE_DIR`), and the release job one for all else it compiles, each capped at 1 GB so
-  they fit the repo's 10 GB. Families do not share one: their configs differ. A pull request reads
-  `main`'s and saves only its own; one unused for 7 days is evicted. A package's recipe may turn its
-  cache off in CI (`Ccache: ci off`), or give it one of its own, in the runner's work volume, never
-  saved.
+  (`TVB_BUILD_CCACHE_DIR`), the packages job one, and the release job one for the boards, each
+  capped at 1 GB so they fit the repo's 10 GB. Families do not share one: their configs differ. A
+  pull request reads `main`'s and saves only its own; one unused for 7 days is evicted. A package's
+  recipe may turn its cache off in CI (`Ccache: ci off`), or give it one of its own, in the runner's
+  work volume, never saved.
 - **Unchanged pins** still give a new image: `mmdebstrap` pulls the week's Debian updates.
 
 `docs/sources.md` holds what floats and what is pinned.

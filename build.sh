@@ -12,6 +12,7 @@
 #          ./build.sh repo [--key <file>]     build/out/debs/ as a signed flat apt repo
 #          ./build.sh plan                    each group's version against the published repo
 #          ./build.sh assemble [--key <file>] build what the plan calls new, images, repo
+#          ./build.sh packages                the plan's new packages alone, then the guard
 #          ./build.sh release [--key <file>]  plan, then assemble: what CI runs, in one go
 #          ./build.sh serve                   build/out/ on port 8000
 #          ./build.sh publish                 upload a release to GitHub
@@ -32,6 +33,7 @@
 #          TVB_BUILD_DEBUG (0; 1: a kernel's DEBUG_PATCHES too),
 #          TVB_RELEASE_GUARD (1; 0: skip the guard on paths changing package),
 #          TVB_RELEASE_TEST (0; 1: the tests of our own code a release rebuilds),
+#          TVB_RELEASE_PACKAGES (1; 0: assemble leaves the packages to `./build.sh packages`),
 #          TVB_APT_KEEP_DAYS (183: how long apt keeps a version after a newer one replaced it),
 #          TVB_BUILD_CCACHE_DIR (in the work volume; a host directory for CI's cache to keep,
 #          slow on macOS, where a bind mount is a file share),
@@ -99,7 +101,7 @@ boards_files() {
 
 usage() { awk 'NR > 2 { if (!/^#/) exit; sub(/^# ?/, ""); print }' "$0"; exit 1; }
 case "${1:-}" in
-  kernel | uboot | board | session-check | package | package-test | test | debs | image | images | plan | repo | assemble | release) ;;
+  kernel | uboot | board | session-check | package | package-test | test | debs | image | images | plan | repo | assemble | release | packages) ;;
   serve) cd "$OUT" && exec python3 -m http.server 8000 ;;
   publish) exec bash release/publish.sh ;;
   tool)
@@ -189,6 +191,39 @@ run() {  # run a command inside the image, the repo read-only at /repo
     -w /repo "$IMAGE" "$@" </dev/null
 }
 
+require_plan() {
+  [ -s "$OUT/release/plan" ] || { echo "✗ no plan in $OUT/release: ./build.sh plan first" >&2; exit 1; }
+}
+
+# build_new <step>...: the plan's new lines of those steps; a rebuilt package's own tests with
+# TVB_RELEASE_TEST=1
+build_new() {
+  local step arg version state rebuilt=()
+  while read -r step arg version state; do
+    [ "$state" = new ] && [[ " $* " == *" $step "* ]] || continue
+    case $step in
+      # a kernel built in its own CI job arrives as debs: skip it
+      kernel) [ -f "$OUT/debs/linux-image-tvb-$(basename "$arg" .conf)_${version}_arm64.deb" ] ||
+        TVB_BUILD_REVISION=${version##*-} run bash kernel/build.sh "$arg" ;;
+      board) TVB_BUILD_REVISION=$version board "$arg" ;;
+      package)
+        run "${TVB_BUILD[@]}" build "$arg" "$version"
+        rebuilt+=("$arg") ;;
+    esac
+  done <"$OUT/release/plan"
+  if [ "${TVB_RELEASE_TEST:-0}" = 1 ] && [ ${#rebuilt[@]} -gt 0 ]; then
+    run "${TVB_BUILD[@]}" test "${rebuilt[@]}"
+  fi
+}
+
+guard() {
+  if [ "${TVB_RELEASE_GUARD:-1}" = 0 ]; then
+    echo "⚠ release guard skipped: TVB_RELEASE_GUARD=0" >&2
+  else
+    run bash release/guard.sh
+  fi
+}
+
 # a board builds once kernel/ has its family's kernel
 boards() {
   local c
@@ -228,6 +263,10 @@ case "$1" in
   plan)
     rm -rf "$OUT/debs" "$OUT/images" "$OUT/release"
     run bash release/plan.sh ;;
+  packages)
+    require_plan
+    build_new package
+    guard ;;
   repo | assemble | release)
     if [ "${2:-}" = --key ]; then
       cp "${3:?usage: ./build.sh $1 --key <file>}" "$OUT/signing.key"
@@ -235,28 +274,10 @@ case "$1" in
     fi
     [ "$1" != release ] || "$0" plan
     if [ "$1" != repo ]; then
-      [ -s "$OUT/release/plan" ] || { echo "✗ no plan in $OUT/release: ./build.sh plan first" >&2; exit 1; }
-      rebuilt=()
-      while read -r step arg version state; do
-        [ "$state" = new ] || continue
-        case $step in
-          # a kernel built in its own CI job arrives as debs: skip it
-          kernel) [ -f "$OUT/debs/linux-image-tvb-$(basename "$arg" .conf)_${version}_arm64.deb" ] ||
-            TVB_BUILD_REVISION=${version##*-} run bash kernel/build.sh "$arg" ;;
-          board) TVB_BUILD_REVISION=$version board "$arg" ;;
-          package)
-            run "${TVB_BUILD[@]}" build "$arg" "$version"
-            rebuilt+=("$arg") ;;
-        esac
-      done <"$OUT/release/plan"
-      if [ "${TVB_RELEASE_TEST:-0}" = 1 ] && [ ${#rebuilt[@]} -gt 0 ]; then
-        run "${TVB_BUILD[@]}" test "${rebuilt[@]}"
-      fi
-      if [ "${TVB_RELEASE_GUARD:-1}" = 0 ]; then
-        echo "⚠ release guard skipped: TVB_RELEASE_GUARD=0" >&2
-      else
-        run bash release/guard.sh
-      fi
+      require_plan
+      build_new kernel board
+      [ "${TVB_RELEASE_PACKAGES:-1}" = 0 ] || build_new package
+      guard
       for b in $(boards); do run bash image/build.sh "$b"; done
       # the notes are a published release's, and only a run that publishes signs
       [ ! -f "$OUT/signing.key" ] || run bash release/notes.sh

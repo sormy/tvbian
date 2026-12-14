@@ -55,7 +55,7 @@ A package that is not a recipe, built by a step of its own, as a board's is. Eve
 applies, and the wiring a recipe gets for free has to be added by hand:
 
 - [ ] `build.sh`: the step in the list of steps it accepts, the usage line, the loop of `debs` and
-      the `case` of `assemble` that builds what the plan calls new.
+      the `case` of `build_new` that builds what the plan calls new.
 - [ ] `release/plan.sh`: one `plan` line per package, with its step, argument, package name and
       inputs.
 - [ ] `release/inputs.sh`: every file the build reads, sources and confs alike, and the versions of

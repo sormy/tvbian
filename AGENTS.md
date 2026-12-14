@@ -122,6 +122,8 @@ A media fix's worst case is a decoder or encoder that stops working.
 
 - **Nothing is committed untested.** The test fits the change: a small fix gets the one test that
   touches it, on its box and every kernel it ships on, not hours of runs.
+- **A change to what a package installs passes the release guard before its push**:
+  `./build.sh plan`, then `./build.sh packages`.
 - **Sweep the diff three times by reading it**, no subagents or review tools: every hunk belongs to
   this change, and nothing it renames is left stale elsewhere. Still unsure after three: ask.
 - **One change per commit.** A title; a paragraph only for what the diff can't say.
