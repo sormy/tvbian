@@ -12,9 +12,14 @@ exported symbols are those of 0.5.0, soname `libliftoff.so.0`: a drop-in for Deb
 | ------------- | ----------------------------------------------------------- | ------------------------ |
 | `0001`–`0013` | every commit on upstream's branch since 0.5.0, in its order | merged, not yet released |
 | `0014`        | planes with a mutable zpos stack as their layers            | not sent                 |
+| `0015`        | a plane under the primary takes a layer under composition   | not sent                 |
 
 `0001`–`0013` are dropped when Debian packages a release that has them.
 
 `0014` writes a plane its layer's rank among the visible layers' zpos values, not the value itself:
 wlroots numbers the cursor past every layer it has made, and Allwinner's DE3 takes a zpos of 0 to 2,
 so the raw value left the cursor without a plane and every commit failed.
+
+`0015`: with fixed zpos, a layer under the composition layer was refused every plane but the
+primary, since a layer left composited over it counted against it. What is composited goes onto the
+primary, so a plane under the primary, as Amlogic's video plane, takes the layer.

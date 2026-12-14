@@ -451,3 +451,13 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - Installing only four of Debian's Mesa packages over ours made apt remove `libglx-mesa0`'s
   dependants, labwc, `tvb-desktop` and Chromium among them. Swapping all five, simulated first with
   `apt-get -s`, removes nothing.
+
+## 2026-12-13 — the M20's video on its overlay plane
+
+- libliftoff `0015`: with fixed zpos, a plane under the primary takes a layer under the composition
+  layer. Its test fails without it (abort on the overlay's layer) and passes with it; 61 of 61.
+- The M20, 7.3.8 by kexec, a forced 2256x1504 EDID, libliftoff forced on: the HEVC 1080p60 clip in
+  mpv on `meson_overlay_plane` as NV12 at 2256x1269, the composited desktop on the primary.
+  `desktop.py`: every 1080p60 clip 0 dropped, on a plane (H.264 239 dropped composited, the same
+  kernel and screen); VP9 4K30 0 on a plane, VP9 4K60 297 on a plane; HEVC 4K30 4 and 4K60 2,
+  composited. That the picture shows through the desktop's hole is not seen: meson has no writeback.

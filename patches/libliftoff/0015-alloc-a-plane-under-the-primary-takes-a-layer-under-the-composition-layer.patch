@@ -1,0 +1,142 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sun, 13 Dec 2026 00:00:00 +0000
+Subject: [PATCH] alloc: a plane under the primary takes a layer under the
+ composition layer
+
+Where planes have a fixed zpos, a layer under the composition layer was
+refused every plane but the primary: whatever layer stayed composited
+over it counted against it, though what is composited goes onto the
+primary plane. On a plane that lies under the primary, as Amlogic's only
+video plane does, the composited content is over the layer as its zpos
+asks, so the check gives way there as it does where zpos is mutable.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ alloc.c          | 15 ++++++++------
+ test/meson.build |  1 +
+ test/test_prop.c | 52 ++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 62 insertions(+), 6 deletions(-)
+
+diff --git a/alloc.c b/alloc.c
+index 92599c1..0082181 100644
+--- a/alloc.c
++++ b/alloc.c
+@@ -216,7 +216,8 @@ is_layer_allocated(struct alloc_step *step, int layer_id)
+ 
+ static bool
+ has_composited_layer_over(struct liftoff_output *output,
+-			  struct alloc_step *step, struct liftoff_layer *layer)
++			  struct alloc_step *step, struct liftoff_plane *plane,
++			  struct liftoff_layer *layer)
+ {
+ 	struct liftoff_layer *other_layer;
+ 	struct liftoff_layer_property *zpos_prop, *other_zpos_prop;
+@@ -228,10 +229,12 @@ has_composited_layer_over(struct liftoff_output *output,
+ 		return false;
+ 	}
+ 
+-	/* Where planes take their layers' zpos, what is composited stacks
+-	 * with the composition layer: over this one if that is */
+-	if (!output->device->has_fixed_zpos &&
+-	    output->composition_layer != NULL) {
++	/* What is composited stacks with the composition layer: over this
++	 * one if that is, where planes take their layers' zpos or where this
++	 * plane lies under the primary, which holds the composition */
++	if (output->composition_layer != NULL &&
++	    (!output->device->has_fixed_zpos ||
++	     plane->zpos < step->primary_plane_zpos)) {
+ 		composition_zpos_prop = layer_get_core_property(
+ 			output->composition_layer, LIFTOFF_PROP_ZPOS);
+ 		if (composition_zpos_prop != NULL &&
+@@ -403,7 +406,7 @@ check_layer_plane_compatible(struct alloc_step *step,
+ 	}
+ 
+ 	if (plane->type != DRM_PLANE_TYPE_PRIMARY &&
+-	    has_composited_layer_over(output, step, layer)) {
++	    has_composited_layer_over(output, step, plane, layer)) {
+ 		liftoff_log(LIFTOFF_DEBUG,
+ 			    "%s Layer %p -> plane %"PRIu32": "
+ 			    "has composited layer on top",
+diff --git a/test/meson.build b/test/meson.build
+index 69eae5b..82a1ffb 100644
+--- a/test/meson.build
++++ b/test/meson.build
+@@ -80,6 +80,7 @@ tests = {
+ 		'immutable-zpos',
+ 		'mutable-zpos-range',
+ 		'underlay-mutable-zpos',
++		'underlay-fixed-zpos',
+ 		'unmatched',
+ 		'unset',
+ 		'in-formats',
+diff --git a/test/test_prop.c b/test/test_prop.c
+index 5f32f92..25d7a48 100644
+--- a/test/test_prop.c
++++ b/test/test_prop.c
+@@ -315,6 +315,56 @@ test_underlay_mutable_zpos(void)
+ 	return 0;
+ }
+ 
++static int
++test_underlay_fixed_zpos(void)
++{
++	struct liftoff_mock_plane *mock_primary, *mock_overlay;
++	drmModePropertyRes prop = {0};
++	int drm_fd;
++	struct liftoff_device *device;
++	struct liftoff_output *output;
++	struct liftoff_layer *composition, *video, *controls;
++
++	mock_primary = liftoff_mock_drm_create_plane(DRM_PLANE_TYPE_PRIMARY);
++	mock_overlay = liftoff_mock_drm_create_plane(DRM_PLANE_TYPE_OVERLAY);
++
++	/* The overlay fixed under the primary */
++	strncpy(prop.name, "zpos", sizeof(prop.name) - 1);
++	prop.flags = DRM_MODE_PROP_IMMUTABLE;
++	liftoff_mock_plane_add_property(mock_primary, &prop, 1);
++	liftoff_mock_plane_add_property(mock_overlay, &prop, 0);
++
++	drm_fd = liftoff_mock_drm_open();
++	device = liftoff_device_create(drm_fd);
++	assert(device != NULL);
++
++	liftoff_device_register_all_planes(device);
++
++	output = liftoff_output_create(device, liftoff_mock_drm_crtc_id);
++	composition = add_layer(output, 0, 0, 1920, 1080);
++	liftoff_output_set_composition_layer(output, composition);
++	video = add_layer(output, 0, 0, 1920, 1080);
++	controls = add_layer(output, 0, 1000, 1920, 80);
++
++	/* The video under the composition layer, controls composited over it */
++	liftoff_layer_set_property(video, "zpos", 0);
++	liftoff_layer_set_property(composition, "zpos", 1);
++	liftoff_layer_set_property(controls, "zpos", 2);
++
++	liftoff_mock_plane_add_compatible_layer(mock_primary, composition);
++	liftoff_mock_plane_add_compatible_layer(mock_overlay, video);
++
++	commit(drm_fd, output);
++	assert(liftoff_mock_plane_get_layer(mock_primary) == composition);
++	assert(liftoff_mock_plane_get_layer(mock_overlay) == video);
++	assert(liftoff_layer_needs_composition(controls));
++
++	liftoff_device_destroy(device);
++	close(drm_fd);
++
++	return 0;
++}
++
+ static int
+ test_unmatched_prop(void)
+ {
+@@ -635,6 +685,8 @@ main(int argc, char *argv[])
+ 		return test_mutable_zpos_range();
+ 	} else if (strcmp(test_name, "underlay-mutable-zpos") == 0) {
+ 		return test_underlay_mutable_zpos();
++	} else if (strcmp(test_name, "underlay-fixed-zpos") == 0) {
++		return test_underlay_fixed_zpos();
+ 	} else if (strcmp(test_name, "unmatched") == 0) {
+ 		return test_unmatched_prop();
+ 	} else if (strcmp(test_name, "unset") == 0) {
