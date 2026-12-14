@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 14 Dec 2026 19:20:00 -0500
+Subject: [PATCH] media: meson: vdec: mjpeg decodes to 4096x4096
+
+The format held MJPEG to 1920x1080, a number nothing measured. On the
+GXLX2, with it lifted, 4:2:0 decodes as software does to 4096x4096, 72
+to 76 dB, and 4:2:2 at 1920x2160, 53 dB as at 1080 lines. What failed
+past 2047 lines was the height the driver gives the firmware,
+(height << 4) | 0x8000: its field holds 11 bits, so 2064 lines read as
+16 and gave no picture, while 2048 and 4096, read as 0, decoded. Given
+0 the firmware takes the frame's own height. Give it the height below
+2048 lines, as before, and 0 from there; the format's largest becomes
+4096x4096, and 4096x4112 is refused.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/vdec/codec_mjpeg.c
++++ b/vdec/codec_mjpeg.c
+@@ -29,6 +29,8 @@
+ #define JPEG_SOF0		0xc0
+ #define JPEG_SOS		0xda
+ #define JPEG_CHROMA_SAMPLING	0x11
++/* heights the firmware's height field, 11 bits at bit 4 of its decode parameter, can name */
++#define MJPEG_HEIGHT_FIELD_LIMIT	2048
+ 
+ /*
+  * The firmware decodes three components, luma at 2x2 or 2x1 and chroma at 1x1, 4:2:0 or 4:2:2,
+@@ -163,8 +165,10 @@
+ 	amvdec_write_dos(core, MREG_TO_AMRISC, 0);
+ 	amvdec_write_dos(core, MREG_FROM_AMRISC, 0);
+ 	amvdec_write_dos(core, MCPU_INTR_MSK, 0xffff);
++	/* past what the 11-bit field holds, 0: the firmware takes the frame's own height */
+ 	amvdec_write_dos(core, MREG_DECODE_PARAM,
+-			 (sess->height << 4) | 0x8000);
++			 (sess->height < MJPEG_HEIGHT_FIELD_LIMIT ? sess->height << 4 : 0) |
++			 0x8000);
+ 	amvdec_write_dos(core, VDEC_ASSIST_AMR1_INT8, 8);
+ 
+ 	/* Intra-only codec */
+--- a/vdec/vdec_platform.c
++++ b/vdec/vdec_platform.c
+@@ -185,8 +185,8 @@
+ 		.pixfmt = V4L2_PIX_FMT_MJPEG,
+ 		.min_buffers = 4,
+ 		.max_buffers = 4,
+-		.max_width = 1920,
+-		.max_height = 1080,
++		.max_width = 4096,
++		.max_height = 4096,
+ 		.vdec_ops = &vdec_1_ops,
+ 		.codec_ops = &codec_mjpeg_ops,
+ 		.firmware_path = "meson/vdec/gxl_mjpeg.bin",

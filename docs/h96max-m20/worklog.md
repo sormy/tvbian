@@ -2765,3 +2765,17 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - HEVC at 5120x2880 came out `flaky`: `video.py` took a case's new kernel lines as those past the
   snapshot's count, and on a box up an hour the ring had dropped old lines, so a refusal was missed
   on one run and seen on the next. It now finds the snapshot's last line instead.
+
+## 2026-12-14 — MJPEG and 10-bit HEVC past the driver's numbers
+
+- Baseline: 6.18.68-1 from its cold boot, test modules swapped in, the installed one put back.
+- A debug module with MJPEG's largest picture at 4096x4096 and the HEVC frame MMU map at `0x9000`:
+  MJPEG 4:2:0 exact at 1936x1080, 2048x1080 and 2560x1440, 72 to 74 dB, and at 4096x4096; none at
+  3840x2160, 4096x2304 or 1920x2160. 10-bit HEVC at 4096x2304: 3 of 3, as at 4096x2160.
+- MJPEG heights: 2032 and 2048 decode, 2064, 3072 and 4080 do not, 4096 does. The driver writes
+  `(height << 4) | 0x8000`, an 11-bit field: 2048 and 4096 read as 0, 2064 as 16. A second debug
+  module writing 0 decodes every 4:2:0 size to 4096x4096, and `cjpeg`'s 4:2:2 at 1920x1080 and
+  1920x2160, 53 dB; FFmpeg's own 4:2:2 (`22 12 12`) is refused by `0070`.
+- `meson-codecs/0072`: the height below 2048, 0 from there, the format's largest 4096x4096. The
+  suite: MJPEG 3840x2160 and 4096x4096 passing, 6000x4000 and 6144x4096 refused, 4096x4112 refused
+  ("4112 high: past the decoder's 4096").

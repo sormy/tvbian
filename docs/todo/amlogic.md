@@ -40,11 +40,11 @@ then missing features, the most used first; then performance short of stock or t
       here; the cause is the display not scanning out after its first mode set, the item below.
       2026-12-08, fresh boots, a 1080p HEVC clip of 960 pictures to null: 8.2 s first, 5.7 s next;
       FFmpeg and the clip read first, 6.1 s then 5.7. A minute idle later, cached: 5.7 s.
-- [ ] **MJPEG's and 10-bit HEVC's limits measured past the driver's numbers**: `0070` refuses MJPEG
-      past 1920x1080, the format's largest in the driver, and `0071` 10-bit HEVC past 4,608 pages,
-      the size the driver gives the frame MMU's map. Neither is shown to be the hardware's: the
-      garbage past 1920 came with buffers clamped to 1920. Each limit lifted in a test build, the
-      sizes found where the engine stops.
+- [ ] **10-bit HEVC's frame MMU map sized for the format's largest picture**: with the map at
+      `0x9000` a 10-bit 4096x2304 stream decodes, 3 of 3 pictures, as 4096x2160 does; `0071` refuses
+      it past the driver's `0x4800`, 4,608 pages against 4,624 needed.
+- [ ] **MJPEG 4:2:2 as FFmpeg writes it, `22 12 12`**: `0070` refuses it, taking only `21 11 11`;
+      whether the firmware decodes it is untried.
 - [ ] **`meson-vdec` refuses an oversized HEVC stream before it allocates for it**: on the M20,
       6.18.68-1 with today's module, HEVC at 5120x2880 is refused ("5120 luma samples wide"), but a
       9 MiB allocation for it can fail first, and `video.py` then reads `memory`. Every other case
