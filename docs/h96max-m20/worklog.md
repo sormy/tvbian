@@ -2692,3 +2692,7 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   timeouts and aborts, no hang, no wait running out.
 - 6.18.68 by `kexec_once.py --kernel=`, its modules copied in for the run and removed after: 5
   rounds, 350 firmware timeouts and aborts, no hang.
+- The whole `--suite corrupt` with `0067`: 7.3.8, 79 cases passing and VP8's 4 refused, in two runs
+  (the first ended after `mpeg1:dense` with no error, the rest run alone); 6.18.68, 76 passing and
+  VP8's 4 refused, 384 firmware timeouts. No hang on either: `known.conf`'s skip of the suite on
+  `*-meson64` removed.

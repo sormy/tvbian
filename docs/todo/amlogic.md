@@ -55,15 +55,6 @@ then missing features, the most used first; then performance short of stock or t
       no run from before it to compare.
 - [ ] **`video.py` on `meson-vdec` without a reset**, on 6.18 and 7.3 alike; the M20's pstore holds
       the record. On 7.3.8 with `0057`, twice: MPEG-2 lockstep, MJPEG drain, no record either time.
-- [ ] **No damaged stream hangs `meson-vdec`**: on the M20, with `meson-codecs/0043` the suite's
-      damaged 10-bit HEVC still hung it once, about 2 h into a run, and not since in 175 tries; with
-      `0045` on 7.3.7, `h264i422:sparse` once, not on its rerun; on 7.3.8, `h264:header` at 1080p
-      once, the box silent for about 15 minutes before its watchdog, then 600 damaged decodes
-      without; on 6.18.67, `h264i422:dense` once of 25 past its 20 s, the box up; on 7.3.7,
-      2026-12-12, `h264:header`, the suite's first case, twice in a row, each reset by systemd's
-      watchdog; on 7.3.8 from 2026-12-14's tree, `h264i:dense` after 6 cases passed. With
-      `meson-codecs/0067`, 20 rounds of `h264i` at 1080p, no hang; the whole corrupt suite next,
-      then `known.conf`'s skip goes. See the appendix.
 - [ ] **A clean HEVC decode is bit-exact after any damaged run on 6.18**: once on the M20, late in a
       full `video.py --suite corrupt`, clean HEVC failed 4 of 5 and MPEG-4 once; not reproduced
       since.
@@ -283,22 +274,3 @@ kernel's `vdin` driver is the next source.
   next packet is written can lose it.
 - Left: the ucode's frame mode, each frame's size given to the decoder (`HEVC_DECODE_SIZE`) so it
   never searches, as `0057` does for H.264 on the multi-instance microcode.
-
-## Appendix: the damaged-H.264 bus stall
-
-Reproduced on the M20, 7.3.8 of 2026-12-14: `--suite corrupt --only '^h264i-1920x1080$'` hangs it
-once in two to ten rounds, always after an H.264 firmware timeout and its abort. `pstore` loses it
-across the watchdog reset; `dmesg --follow` over SSH keeps all but the last milliseconds. Each debug
-build below ran from `DEBUG_PATCHES`, never shipped.
-
-- No CPU spins: no lockup detector fires, even with `watchdog_thresh=2`.
-- The DMC port drains: `amvdec_dmc_close` on `DMC_VDEC_1_GX`, the GXLX2's own bit, never warns.
-- No DOS register is touched once VDEC1 is off: a build skipping and reporting such accesses saw
-  none in 10 rounds, the 10th hanging.
-- The parser is idle at every power-off: 2,211 of them, none waiting.
-- With a 100 ms pause after each teardown step, the last mark before a hang is "reset, isolating".
-- The stalled path skipped the waits for the firmware CPUs' IMEM and LMEM DMA and their write
-  responses, which the vendor's `amvdec_stop` makes in every case, before resetting the CPUs and
-  isolating VDEC1. `0067` makes them there too: 20 rounds, 1,400 firmware timeouts and aborts, no
-  hang, against one in two to ten rounds before; no wait ever ran out, so the DMA was idle within
-  the bound each time.
