@@ -24,17 +24,10 @@ max_bitrate = 20000
 On the other device, install Moonlight (`moonlight-stream.org`) and pick the box: it shows a PIN.
 Enter it at `https://<hostname>.local:47990`, then start **Desktop**.
 
-Optional, for a higher frame rate: stream at half the screen's size.
-
-```sh
-mkdir -p ~/.config/environment.d
-printf 'SUNSHINE_SCALE_DOWN=2\n' > ~/.config/environment.d/sunshine.conf
-```
-
 ## Ours against stock
 
 - Runs on OpenGL 2.1, as the Mali-450 has.
 - Captures the screen by the display's writeback, with no GPU work, where the box has one.
-- Streams the screen's size, not the client's.
+- Streams the screen fitted into the client's size, its shape kept.
 - Tray icons follow the icon theme.
-- A stream asked with the screen off is refused, not a crash; through the writeback, not yet.
+- A stream asked with the screen off is refused, not a crash.

@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 14 Dec 2026 00:00:00 +0000
+Subject: [PATCH] linux/graphics: attach a 2D texture on OpenGL 3.0 and 3.1
+
+The EGL context asked for is OpenGL 3, and a driver may give 3.0 or
+3.1: Mesa's panfrost on a Mali-G31 gives 3.1. Each plane's texture is
+attached with glFramebufferTexture, core from 3.2 only, so on 3.1 its
+entry is null and the first conversion jumps to address 0: Sunshine
+crashes as it tries its VA-API encoder, before it serves a stream.
+
+The textures are 2D: where glFramebufferTexture is missing, attach
+them with glFramebufferTexture2D, core since 3.0.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ src/platform/linux/graphics.cpp | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/src/platform/linux/graphics.cpp b/src/platform/linux/graphics.cpp
+index 30cba18..f59af04 100644
+--- a/src/platform/linux/graphics.cpp
++++ b/src/platform/linux/graphics.cpp
+@@ -87,6 +87,11 @@ namespace gl {
+       ctx.Clear(GL_COLOR_BUFFER_BIT);
+     }
+ 
++    // OpenGL 3.0 and 3.1 attach a 2D texture by the call for one
++    void GLAD_API_PTR framebuffer_texture_as_2d(GLenum target, GLenum attachment, GLuint texture, GLint level) {
++      ctx.FramebufferTexture2D(target, attachment, GL_TEXTURE_2D, texture, level);
++    }
++
+     // gl_VertexID's 0, 1 and 2 of the full-screen triangle, as GLSL 1.20 has no gl_VertexID
+     constexpr GLuint VERTEX_ID_LOCATION = 0;
+     constexpr GLfloat VERTEX_IDS[] {0.0f, 1.0f, 2.0f};
+@@ -757,6 +762,10 @@ namespace egl {
+       return std::nullopt;
+     }
+ 
++    if (!gl::ctx.FramebufferTexture) {
++      gl::ctx.FramebufferTexture = gl::framebuffer_texture_as_2d;
++    }
++
+     gl::egl_image_target_texture_2d_fn =
+       (gl::PFNGLEGLIMAGETARGETTEXTURE2DOESPROC) (GLADapiproc) eglGetProcAddress("glEGLImageTargetTexture2DOES");
+     if (!gl::egl_image_target_texture_2d_fn) {

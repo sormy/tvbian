@@ -7,8 +7,6 @@ then missing features, the most used first; then performance short of stock or t
 
 - [ ] **H.264 4:2:2 MBAFF decodes right on the RK3528**: luma exact, chroma wrong, U 17 and V 9 dB,
       on both drivers. next2 refuses it, and FFmpeg's `h264_rkmpp` on vendor 6.1 (`0079`).
-- [ ] **Sunshine refuses a stream while the output is off, on the writeback path.** `stream.py`'s
-      output-off check failed on the M2 Plus with capture through the writeback: no refusal in 20 s.
 - [ ] **A full-range client gets full-range pictures from the writeback.** It writes limited-range
       YUV and Sunshine marks the stream full range when Moonlight asks: black shows as `#101010`.
 - [ ] **VDPU2 refuses an H.263 picture past its size, in the kernel.** MPP's parser takes the

@@ -16,6 +16,8 @@ downloads.
 | `0003` | a stream refused, not a crash, where no output is left to capture | not sent |
 | `0004` | an NV12 capture from the display's writeback, encoded in place    | not sent |
 | `0005` | Linux tray icons by name, from the icon theme                     | not sent |
+| `0006` | the next writeback frame asked for while this one is written      | not sent |
+| `0007` | a 2D texture attached on OpenGL 3.0 and 3.1                       | not sent |
 
 On OpenGL 2.1 the function table's OpenGL 3 calls point at extensions lima has: framebuffer objects
 as `EXT_framebuffer_object`, each plane drawn through the one colour attachment, a clear as
@@ -30,10 +32,20 @@ set as plain uniforms; a vertex attribute stands in for `gl_VertexID`; GLSL 1.20
 `0004`: where the compositor offers the output in NV12, which only its display's writeback fills,
 the VA-API capture takes NV12 into memory from `/dev/dma_heap/system`, rows packed, and the encoder
 imports each capture as a surface and encodes it where it lies: no GPU copy or conversion. The
-stream is the screen's size divided by `SUNSHINE_SCALE_DOWN` where it is set, its width a multiple
-of 16, for every Wayland capture: the writeback scales to it where the kernel takes the size, and
-where the compositor refuses the buffer the RGB capture and its scaling serve as before. The log
-says `Capturing NV12 at <size> through the display's writeback`.
+stream is the screen fitted into the size the client asked for, its shape kept and never larger, its
+width a multiple of 16. A writeback may scale to some sizes only: one frame is captured at that
+size, then at half the screen fitted, then at the screen's own, and the first filled is the
+stream's. Where none is, the RGB capture and its scaling serve as before. The log says
+`Capturing NV12 at <size> through the display's writeback`.
+
+`0006`: a writeback capture is answered at the commit that carries it, its pixels a refresh or two
+later. The capture thread asks for the next frame at once and sends its copy, so it takes the next
+commit, and hands out the capture before, written by the next answer, so the encoder gets every
+refresh's frame without waiting.
+
+`0007`: the EGL context asked for is OpenGL 3, and panfrost on a Mali-G31 gives 3.1, where
+`glFramebufferTexture` (core from 3.2) is null: Sunshine crashed trying VA-API. Where it is missing,
+each plane's 2D texture is attached with `glFramebufferTexture2D`.
 
 `0005`: Linux took the colour logo for its tray, which stood apart from a panel's own icons in
 either scheme. It now names its icons, `sunshine-tray` and its `-playing`, `-pausing` and `-locked`

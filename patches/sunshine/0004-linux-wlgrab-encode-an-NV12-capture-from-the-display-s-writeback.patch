@@ -13,24 +13,29 @@ the buffer, no GPU work. Where it does, the VA-API capture asks for
 NV12 into memory from the kernel's DMA heap, and the encoder imports
 each capture as a surface and encodes it where it lies.
 
-The stream is the screen's own size, divided by SUNSHINE_SCALE_DOWN
-where it is set, for every Wayland capture: the writeback scales to it
-where the kernel takes the size, and where the compositor refuses the
-buffer the RGB capture and its scaling serve as before.
+The stream is the screen fitted into the size the client asked for,
+its shape kept and never larger. A writeback may scale to some sizes
+only, the RK3528's to the full or half height: one frame is captured
+at that size to find out, then at half the screen fitted, then at the
+screen's own size, and the first the compositor fills is the stream's.
+Where none is, the RGB capture and its scaling serve as before. A
+2256x1504 screen streamed at 1920x1080 is encoded at 1128x752 on an
+RK3528: at the screen's size its encoder holds the stream to 27 frames
+a second.
 ---
- src/platform/common.h          | 10 +++++
- src/platform/linux/vaapi.cpp   | 75 +++++++++++++++++++++++++++++++++++
- src/platform/linux/wayland.cpp | 89 +++++++++++++++++++++++++++++++++++++++++-
- src/platform/linux/wayland.h   |  6 +++
- src/platform/linux/wlgrab.cpp  | 60 +++++++++++++++++++++++++++-
- src/video.cpp                  | 19 ++++++++-
- 6 files changed, 256 insertions(+), 3 deletions(-)
+ src/platform/common.h          |  10 ++
+ src/platform/linux/vaapi.cpp   |  75 +++++++++++++++
+ src/platform/linux/wayland.cpp | 163 ++++++++++++++++++++++++++++++++-
+ src/platform/linux/wayland.h   |  20 ++++
+ src/platform/linux/wlgrab.cpp  |  68 +++++++++++++-
+ src/video.cpp                  |  19 +++-
+ 6 files changed, 352 insertions(+), 3 deletions(-)
 
 diff --git a/src/platform/common.h b/src/platform/common.h
-index 0cc5d97..abf003a 100644
+index 18885fe..a3cc964 100644
 --- a/src/platform/common.h
 +++ b/src/platform/common.h
-@@ -11,6 +11,7 @@
+@@ -13,6 +13,7 @@
  #include <mutex>
  #include <optional>
  #include <string>
@@ -38,7 +43,7 @@ index 0cc5d97..abf003a 100644
  
  // lib includes
  #include <boost/core/noncopyable.hpp>
-@@ -796,6 +797,15 @@ namespace platf {
+@@ -836,6 +837,15 @@ namespace platf {
       */
      virtual int dummy_img(img_t *img) = 0;
  
@@ -173,7 +178,7 @@ index feb1c21..540ef3d 100644
      int offset_y;  ///< Vertical offset in physical pixels.
    };
 diff --git a/src/platform/linux/wayland.cpp b/src/platform/linux/wayland.cpp
-index 7a4e656..444d130 100644
+index 086cc2c..be69924 100644
 --- a/src/platform/linux/wayland.cpp
 +++ b/src/platform/linux/wayland.cpp
 @@ -13,6 +13,8 @@
@@ -185,12 +190,14 @@ index 7a4e656..444d130 100644
  #include <sys/mman.h>
  #include <unistd.h>
  #include <wayland-client.h>
-@@ -34,6 +36,29 @@ extern const wl_interface wl_output_interface;  ///< Wayland output interface.
+@@ -34,6 +36,31 @@ extern const wl_interface wl_output_interface;  ///< Wayland output interface.
  
  using namespace std::literals;
  
 +namespace {
 +  constexpr auto DMA_HEAP = "/dev/dma_heap/system";
++  /// How long a trial capture may take before its size counts as refused
++  constexpr auto WRITEBACK_TRIAL_TIMEOUT = std::chrono::seconds(1);
 +
 +  /**
 +   * @brief Allocate memory any device can import, from the kernel's DMA heap.
@@ -215,7 +222,86 @@ index 7a4e656..444d130 100644
  // Disable warning for converting incompatible functions
  #pragma GCC diagnostic push
  #pragma GCC diagnostic ignored "-Wpedantic"
-@@ -556,6 +581,8 @@ namespace wl {
+@@ -174,6 +201,78 @@ namespace wl {
+     return true;
+   }
+ 
++  bool writeback_takes(display_t &display, zwlr_screencopy_manager_v1 *manager, zwp_linux_dmabuf_v1 *dmabuf_interface, wl_output *output, int width, int height) {
++    struct trial_t {
++      zwp_linux_dmabuf_v1 *dmabuf_interface;
++      int width;
++      int height;
++      zwlr_screencopy_frame_v1 *frame {nullptr};
++      int fd {-1};
++      wl_buffer *buffer {nullptr};
++      std::optional<bool> taken;
++    } trial {dmabuf_interface, width, height};
++
++    static constexpr zwp_linux_buffer_params_v1_listener made {
++      .created = [](void *data, zwp_linux_buffer_params_v1 *params, wl_buffer *buffer) {
++        auto trial = static_cast<trial_t *>(data);
++        zwp_linux_buffer_params_v1_destroy(params);
++        trial->buffer = buffer;
++        zwlr_screencopy_frame_v1_copy(trial->frame, buffer);
++      },
++      .failed = [](void *data, zwp_linux_buffer_params_v1 *params) {
++        zwp_linux_buffer_params_v1_destroy(params);
++        static_cast<trial_t *>(data)->taken = false;
++      },
++    };
++    static constexpr zwlr_screencopy_frame_v1_listener answers {
++      .buffer = [](void *, zwlr_screencopy_frame_v1 *, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t) {},
++      .flags = [](void *, zwlr_screencopy_frame_v1 *, std::uint32_t) {},
++      .ready = [](void *data, zwlr_screencopy_frame_v1 *, std::uint32_t, std::uint32_t, std::uint32_t) {
++        static_cast<trial_t *>(data)->taken = true;
++      },
++      .failed = [](void *data, zwlr_screencopy_frame_v1 *) {
++        static_cast<trial_t *>(data)->taken = false;
++      },
++      .damage = [](void *, zwlr_screencopy_frame_v1 *, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t) {},
++      .linux_dmabuf = [](void *, zwlr_screencopy_frame_v1 *, std::uint32_t, std::uint32_t, std::uint32_t) {},
++      .buffer_done = [](void *data, zwlr_screencopy_frame_v1 *) {
++        auto trial = static_cast<trial_t *>(data);
++        // rows packed, as a capture's
++        const auto pitch = static_cast<std::uint32_t>(trial->width);
++        const auto luma_size = pitch * static_cast<std::uint32_t>(trial->height);
++        trial->fd = dma_heap_alloc(luma_size + luma_size / 2);
++        if (trial->fd < 0) {
++          trial->taken = false;
++          return;
++        }
++        auto params = zwp_linux_dmabuf_v1_create_params(trial->dmabuf_interface);
++        zwp_linux_buffer_params_v1_add(params, trial->fd, 0, 0, pitch, 0, 0);
++        zwp_linux_buffer_params_v1_add(params, trial->fd, 1, luma_size, pitch, 0, 0);
++        zwp_linux_buffer_params_v1_add_listener(params, &made, trial);
++        zwp_linux_buffer_params_v1_create(params, trial->width, trial->height, DRM_FORMAT_NV12, 0);
++      },
++    };
++
++    trial.frame = zwlr_screencopy_manager_v1_capture_output(manager, 0, output);
++    zwlr_screencopy_frame_v1_add_listener(trial.frame, &answers, &trial);
++    const auto deadline = std::chrono::steady_clock::now() + WRITEBACK_TRIAL_TIMEOUT;
++    while (!trial.taken) {
++      const auto remaining = deadline - std::chrono::steady_clock::now();
++      if (remaining <= 0ns || !display.dispatch(std::chrono::duration_cast<std::chrono::milliseconds>(remaining))) {
++        break;
++      }
++    }
++
++    zwlr_screencopy_frame_v1_destroy(trial.frame);
++    if (trial.buffer) {
++      wl_buffer_destroy(trial.buffer);
++    }
++    if (trial.fd >= 0) {
++      close(trial.fd);
++    }
++    return trial.taken.value_or(false);
++  }
++
+   wl_registry *display_t::registry() {
+     return wl_display_get_registry(display_internal.get());
+   }
+@@ -556,6 +655,8 @@ namespace wl {
      // Reset state
      shm_info.supported = false;
      dmabuf_info.supported = false;
@@ -224,7 +310,7 @@ index 7a4e656..444d130 100644
  
      // Create new frame
      auto frame = zwlr_screencopy_manager_v1_capture_output(
-@@ -606,6 +633,10 @@ namespace wl {
+@@ -606,6 +707,10 @@ namespace wl {
      std::uint32_t width,
      std::uint32_t height
    ) {
@@ -235,7 +321,7 @@ index 7a4e656..444d130 100644
      dmabuf_info.supported = true;
      dmabuf_info.format = format;
      dmabuf_info.width = width;
-@@ -710,11 +741,45 @@ namespace wl {
+@@ -710,11 +815,45 @@ namespace wl {
      return true;
    }
  
@@ -281,7 +367,7 @@ index 7a4e656..444d130 100644
      // Prefer DMA-BUF if supported
      if (dmabuf_info.supported && dmabuf_interface && allow_dmabuf && !gbm_failed) {
        // Store format info first
-@@ -779,6 +844,16 @@ namespace wl {
+@@ -779,6 +918,16 @@ namespace wl {
      auto frame = static_cast<zwlr_screencopy_frame_v1 *>(data);
      auto self = static_cast<dmabuf_t *>(zwlr_screencopy_frame_v1_get_user_data(frame));
  
@@ -298,7 +384,7 @@ index 7a4e656..444d130 100644
      BOOST_LOG(error) << "[wayland] Failed to create buffer from params"sv;
      self->cleanup_gbm();
      self->get_next_frame()->destroy();
-@@ -786,7 +861,6 @@ namespace wl {
+@@ -786,7 +935,6 @@ namespace wl {
      // The compositor rejected our DMA-BUF; retrying it would loop, so take the SHM path
      self->gbm_failed = true;
  
@@ -306,7 +392,7 @@ index 7a4e656..444d130 100644
      if (self->shm_info.supported && self->shm.interface) {
        self->create_and_copy_shm(frame);
        return;
-@@ -841,11 +915,24 @@ namespace wl {
+@@ -913,11 +1061,24 @@ namespace wl {
  
      zwlr_screencopy_frame_v1_destroy(frame);
      pending_copy = nullptr;
@@ -332,10 +418,10 @@ index 7a4e656..444d130 100644
  
      const bool retry_shm = pending_copy == frame && current_wl_buffer && !shm.active && !gbm_failed && shm_info.supported && shm.interface;
 diff --git a/src/platform/linux/wayland.h b/src/platform/linux/wayland.h
-index 8611533..fd0f057 100644
+index c69867c..89dd464 100644
 --- a/src/platform/linux/wayland.h
 +++ b/src/platform/linux/wayland.h
-@@ -577,6 +577,8 @@ namespace wl {
+@@ -619,6 +619,8 @@ namespace wl {
      status_e status {READY};  ///< Current state of the active screencopy request, initially ready.
      bool allow_dmabuf {true};  ///< Whether the capture consumer can import DMA-BUF frames.
      bool with_damage {false};  ///< Ask the compositor for the next frame that differs, rather than for a frame now.
@@ -344,7 +430,7 @@ index 8611533..fd0f057 100644
      std::array<frame_t, 2> frames {};  ///< Double-buffered frame descriptors.
      frame_t *current_frame;  ///< Frame descriptor currently being filled by the compositor.
      zwlr_screencopy_frame_v1_listener listener;  ///< Callback table registered on screencopy frames.
-@@ -585,6 +587,7 @@ namespace wl {
+@@ -632,6 +634,7 @@ namespace wl {
      bool init_gbm();
      void cleanup_gbm();
      bool create_and_copy_dmabuf(zwlr_screencopy_frame_v1 *frame);
@@ -352,7 +438,7 @@ index 8611533..fd0f057 100644
      void create_and_copy_shm(zwlr_screencopy_frame_v1 *frame);
      bool init_shm(std::size_t size);
      void cleanup_shm();
-@@ -601,6 +604,9 @@ namespace wl {
+@@ -648,6 +651,9 @@ namespace wl {
      const std::map<std::uint32_t, std::vector<std::uint64_t>> *encoder_modifiers {nullptr};  ///< Optional encoder modifiers for intersection.
      bool prefer_linear_copy {false};  ///< Allocate linear copy buffers for cross-GPU encode import.
      bool gbm_failed {false};  ///< Stay on SHM after DMA-BUF allocation, import or copy fails.
@@ -362,20 +448,40 @@ index 8611533..fd0f057 100644
  
      struct {
        bool supported {false};
+@@ -923,6 +929,20 @@ namespace wl {
+   private:
+     display_internal_t display_internal;
+   };
++  /**
++   * @brief Whether the compositor fills an NV12 capture of this size, which only a display's
++   * writeback does: one frame is captured to find out.
++   *
++   * @param display Wayland connection.
++   * @param manager Screencopy manager.
++   * @param dmabuf_interface linux-dmabuf, to make the buffer with.
++   * @param output Output to capture.
++   * @param width Capture width.
++   * @param height Capture height.
++   * @return True where the frame is filled; false where refused or not answered within a second.
++   */
++  bool writeback_takes(display_t &display, zwlr_screencopy_manager_v1 *manager, zwp_linux_dmabuf_v1 *dmabuf_interface, wl_output *output, int width, int height);
++
+ 
+   /**
+    * @brief Refresh the monitor list reported by the display server.
 diff --git a/src/platform/linux/wlgrab.cpp b/src/platform/linux/wlgrab.cpp
-index 62caf54..3658b06 100644
+index 1ab7726..eb700a5 100644
 --- a/src/platform/linux/wlgrab.cpp
 +++ b/src/platform/linux/wlgrab.cpp
-@@ -4,6 +4,8 @@
+@@ -4,6 +4,7 @@
   */
  // standard includes
  #include <charconv>
 +#include <algorithm>
-+#include <cstdlib>
  #include <cstdint>
  #include <cstring>
  #include <filesystem>
-@@ -15,6 +17,7 @@
+@@ -15,6 +16,7 @@
  #include <thread>
  
  // platform includes
@@ -383,7 +489,7 @@ index 62caf54..3658b06 100644
  #include <fcntl.h>
  #include <unistd.h>
  #include <xf86drm.h>
-@@ -268,6 +271,48 @@ namespace wl {
+@@ -268,6 +270,49 @@ namespace wl {
      return frame_width != width || frame_height != height || output_transform != transform;
    }
  
@@ -416,38 +522,47 @@ index 62caf54..3658b06 100644
 +  }
 +
 +  /**
-+   * @brief The stream's size: the screen's, divided by SUNSHINE_SCALE_DOWN where it is set.
++   * @brief The stream's size: the screen fitted into the client's, its shape kept, never larger.
 +   *
 +   * @param width Screen width in pixels.
 +   * @param height Screen height in pixels.
++   * @param client_width Width the client asked for.
++   * @param client_height Height the client asked for.
 +   * @return The size, its width a multiple of 16 as a writeback's rows and a video encoder's take.
 +   */
-+  static std::pair<int, int> stream_size(int width, int height) {
++  static std::pair<int, int> stream_size(int width, int height, int client_width, int client_height) {
 +    constexpr int WIDTH_ALIGN = 16;
-+    const char *setting = std::getenv("SUNSHINE_SCALE_DOWN");
-+    const int scale_down = setting ? std::max(1, std::atoi(setting)) : 1;
-+    return {(width / scale_down) & ~(WIDTH_ALIGN - 1), (height / scale_down) & ~1};
++    const double scale = std::min({1.0, double(client_width) / width, double(client_height) / height});
++    return {int(width * scale) & ~(WIDTH_ALIGN - 1), int(height * scale) & ~1};
 +  }
 +
    void apply_monitor_geometry(platf::display_t &display, const monitor_t &monitor) {
      display.offset_x = monitor.viewport.offset_x;
      display.offset_y = monitor.viewport.offset_y;
-@@ -446,6 +491,13 @@ namespace wl {
+@@ -446,6 +491,21 @@ namespace wl {
        }
        desktop.apply(*this);
  
-+      stream_encode_size = stream_size(width, height);
++      stream_encode_size = stream_size(width, height, config.width, config.height);
 +      if (mem_type == platf::mem_type_e::vaapi && writeback_offered(display, interface.screencopy_manager, output)) {
-+        dmabuf.nv12_width = stream_encode_size.first;
-+        dmabuf.nv12_height = stream_encode_size.second;
-+        BOOST_LOG(info) << "[wlgrab] Capturing NV12 at "sv << dmabuf.nv12_width << 'x' << dmabuf.nv12_height << " through the display's writeback"sv;
++        // a writeback may scale to some sizes only: the client's first, then half the screen, then the screen's own
++        const std::array<std::pair<int, int>, 3> sizes {stream_encode_size, stream_size(width / 2, height / 2, config.width, config.height), stream_size(width, height, width, height)};
++        const auto taken = std::ranges::find_if(sizes, [&](const auto &size) {
++          return writeback_takes(display, interface.screencopy_manager, interface.dmabuf_interface, output, size.first, size.second);
++        });
++        if (taken != sizes.end()) {
++          stream_encode_size = *taken;
++          dmabuf.nv12_width = taken->first;
++          dmabuf.nv12_height = taken->second;
++          BOOST_LOG(info) << "[wlgrab] Capturing NV12 at "sv << dmabuf.nv12_width << 'x' << dmabuf.nv12_height << " through the display's writeback"sv;
++        }
 +      }
 +
        BOOST_LOG(info) << "[wlgrab] Selected monitor ["sv << monitor->description << "] for streaming"sv;
        BOOST_LOG(debug) << "[wlgrab] Offset: "sv << offset_x << 'x' << offset_y;
        BOOST_LOG(debug) << "[wlgrab] Resolution: "sv << width << 'x' << height;
-@@ -508,7 +560,8 @@ namespace wl {
- 
+@@ -508,7 +568,8 @@ namespace wl {
+       const auto *current_frame = dmabuf.current_frame;
        if (
          dmabuf.status == dmabuf_t::REINIT ||
 -        capture_needs_reinit(current_frame->sd.width, current_frame->sd.height, width, height, monitor->viewport.transform, transform)
@@ -456,11 +571,11 @@ index 62caf54..3658b06 100644
        ) {
          return platf::capture_e::reinit;
        }
-@@ -609,6 +662,11 @@ namespace wl {
+@@ -618,6 +679,11 @@ namespace wl {
      wl::display_t display;  ///< Wayland display connection used for capture.
      interface_t interface;  ///< Wayland registry interfaces required by screencopy.
      dmabuf_t dmabuf;  ///< DMA-BUF feedback and format state advertised by the compositor.
-+    std::pair<int, int> stream_encode_size;  ///< The stream's size: the screen's, scaled down as set.
++    std::pair<int, int> stream_encode_size;  ///< The stream's size: the screen fitted into the client's.
 +
 +    std::optional<std::pair<int, int>> encode_size() const override {
 +      return stream_encode_size;
@@ -469,10 +584,10 @@ index 62caf54..3658b06 100644
      wl_output *output;  ///< Wayland output selected for capture.
      wl::monitor_t *monitor {};  ///< Monitor selected for capture.
 diff --git a/src/video.cpp b/src/video.cpp
-index 6aad67a..62d38ad 100644
+index 9b3201b..d2824ad 100644
 --- a/src/video.cpp
 +++ b/src/video.cpp
-@@ -2678,7 +2678,24 @@ namespace video {
+@@ -2711,7 +2711,24 @@ namespace video {
     * @param encode_device Encode device.
     * @return Constructed encode session object.
     */

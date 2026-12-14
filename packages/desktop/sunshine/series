@@ -2,3 +2,5 @@ sunshine/0001-linux-graphics-OpenGL-2.1-where-the-GPU-has-no-OpenG.patch
 sunshine/0003-linux-wlgrab-no-capture-where-no-monitor-is-left.patch
 sunshine/0004-linux-wlgrab-encode-an-NV12-capture-from-the-display-s-writeback.patch
 sunshine/0005-linux-tray-icons-from-the-icon-theme-by-name.patch
+sunshine/0006-linux-wlgrab-ask-for-the-next-writeback-frame-while-this-one-is-written.patch
+sunshine/0007-linux-graphics-attach-a-2D-texture-on-OpenGL-3.0-and-3.1.patch

@@ -1,0 +1,198 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 14 Dec 2026 00:00:00 +0000
+Subject: [PATCH] linux/wlgrab: ask for the next writeback frame while this one
+ is written
+
+A compositor answers a writeback capture at the commit that carries it,
+the writeback's fence in the buffer: the pixels land a refresh later.
+Asked for only once that fence signals, the next frame misses the next
+commit, and the stream runs at a third or half the display's rate: 20
+or 30 frames a second on a 60 Hz desktop on an RK3528.
+
+The frame handed out moves its descriptors to the encoder's image; the
+next frame is then asked for, its buffer set up and its copy asked and
+sent, so it takes the next commit. A capture is written a refresh or
+two after its answer: the capture thread holds it and hands out the
+one before, written by the time the next answer comes, so waiting for
+it costs no refresh. Handing out the newest, its writes waited for by
+the encoder, put the whole writeback's time on every frame: 35 frames
+a second where captures came at 60.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ src/platform/linux/wayland.cpp |  4 +++
+ src/platform/linux/wayland.h   | 12 +++++++
+ src/platform/linux/wlgrab.cpp  | 65 ++++++++++++++++++++++++++++++----
+ 3 files changed, 74 insertions(+), 7 deletions(-)
+
+diff --git a/src/platform/linux/wayland.cpp b/src/platform/linux/wayland.cpp
+index be69924..c5464d6 100644
+--- a/src/platform/linux/wayland.cpp
++++ b/src/platform/linux/wayland.cpp
+@@ -176,6 +176,10 @@ namespace wl {
+    * @param timeout The timeout in milliseconds.
+    * @return `true` if new events were dispatched or `false` if the timeout expired.
+    */
++  void display_t::flush() {
++    wl_display_flush(display_internal.get());
++  }
++
+   bool display_t::dispatch(std::chrono::milliseconds timeout) {
+     // Check if any events are queued already. If not, flush
+     // outgoing events, and prepare to wait for readability.
+diff --git a/src/platform/linux/wayland.h b/src/platform/linux/wayland.h
+index 89dd464..5755def 100644
+--- a/src/platform/linux/wayland.h
++++ b/src/platform/linux/wayland.h
+@@ -593,6 +593,13 @@ namespace wl {
+      *
+      * @return Inactive frame buffer that can receive the next capture.
+      */
++    /**
++     * @brief Whether the request in flight has its copy asked for: its buffer is set up.
++     */
++    bool copy_asked() const {
++      return pending_copy != nullptr;
++    }
++
+     frame_t *get_next_frame() {
+       return current_frame == &frames[0] ? &frames[1] : &frames[0];
+     }
+@@ -907,6 +914,11 @@ namespace wl {
+      */
+     void roundtrip();
+ 
++    /**
++     * @brief Send the requests made so far without waiting for events.
++     */
++    void flush();
++
+     // Wait up to the timeout to read and dispatch new events
+     bool dispatch(std::chrono::milliseconds timeout);
+ 
+diff --git a/src/platform/linux/wlgrab.cpp b/src/platform/linux/wlgrab.cpp
+index eb700a5..0f54412 100644
+--- a/src/platform/linux/wlgrab.cpp
++++ b/src/platform/linux/wlgrab.cpp
+@@ -542,23 +542,23 @@ namespace wl {
+       // Dispatch events until we get a new frame or the timeout expires.
+       // A request that outlived the last timeout is still the one to wait
+       // for, unless the cursor setting it was made with is out of date.
++      // A frame asked for ahead and already answered is the one to hand out.
++      const bool answered = std::exchange(asked_ahead, false) && dmabuf.status == dmabuf_t::READY;
+       const bool pending = dmabuf.status == dmabuf_t::WAITING;
+-      auto request = dmabuf.next_request(requested_cursor, cursor, event_driven);
++      auto request = answered ? screencopy_request_e::keep : dmabuf.next_request(requested_cursor, cursor, event_driven);
+       if (request != screencopy_request_e::keep && pending && !dmabuf.cancel()) {
+         // Its buffer is still being set up. It is replaced on the next call.
+         request = screencopy_request_e::keep;
+       }
+       if (request != screencopy_request_e::keep) {
+-        dmabuf.with_damage = request == screencopy_request_e::copy_with_damage;
+-        requested_cursor = cursor;
+-        dmabuf.listen(interface.screencopy_manager, interface.dmabuf_interface, &interface.supported_modifiers, interface.shm_interface, output, cursor, encoder_modifiers, prefer_linear_capture);
++        request_frame(request, cursor, encoder_modifiers);
+       }
+-      do {
++      while (dmabuf.status == dmabuf_t::WAITING) {
+         const auto remaining = to - std::chrono::steady_clock::now();
+         if (remaining <= 0ns || !display.dispatch(std::chrono::duration_cast<std::chrono::milliseconds>(remaining))) {
+           return platf::capture_e::timeout;
+         }
+-      } while (dmabuf.status == dmabuf_t::WAITING);
++      }
+ 
+       // Geometry and frame time belong to the screencopy answer, not to the
+       // copy. A new size or rotation is seen even if the copy then times out,
+@@ -577,7 +577,8 @@ namespace wl {
+       const auto frame_time = damage_frame_time(current_frame->frame_timestamp, std::chrono::steady_clock::now(), delay);
+ 
+ #if defined(__linux__)
+-      if (!dmabuf.finish_acquire(to)) {
++      // a writeback's frame is waited for by its encoder, its successor asked for meanwhile
++      if (current_frame->sd.fourcc != DRM_FORMAT_NV12 && !dmabuf.finish_acquire(to)) {
+         return platf::capture_e::timeout;
+       }
+ #endif
+@@ -587,6 +588,40 @@ namespace wl {
+       return platf::capture_e::ok;
+     }
+ 
++    /**
++     * @brief Ask the compositor for a frame.
++     *
++     * @param request How to ask: a copy now, or once the output changes.
++     * @param cursor Whether the cursor is to be part of the picture.
++     * @param encoder_modifiers Optional encoder modifiers to intersect with compositor modifiers.
++     */
++    void request_frame(screencopy_request_e request, bool cursor, const std::map<std::uint32_t, std::vector<std::uint64_t>> *encoder_modifiers) {
++      dmabuf.with_damage = request == screencopy_request_e::copy_with_damage;
++      requested_cursor = cursor;
++      dmabuf.listen(interface.screencopy_manager, interface.dmabuf_interface, &interface.supported_modifiers, interface.shm_interface, output, cursor, encoder_modifiers, prefer_linear_capture);
++    }
++
++    /**
++     * @brief Ask for the next frame while the one handed out is still being written, so it takes
++     * the compositor's next commit: its copy is set up by events, dispatched until it is asked for.
++     *
++     * @param cursor Whether the cursor is to be part of the picture.
++     * @param encoder_modifiers Optional encoder modifiers to intersect with compositor modifiers.
++     * @param deadline When to stop setting it up; the next call then waits for it.
++     */
++    void ask_ahead(bool cursor, const std::map<std::uint32_t, std::vector<std::uint64_t>> *encoder_modifiers, std::chrono::steady_clock::time_point deadline) {
++      asked_ahead = true;
++      request_frame(dmabuf.next_request(requested_cursor, cursor, event_driven), cursor, encoder_modifiers);
++      while (dmabuf.status == dmabuf_t::WAITING && !dmabuf.copy_asked()) {
++        const auto remaining = deadline - std::chrono::steady_clock::now();
++        if (remaining <= 0ns || !display.dispatch(std::chrono::duration_cast<std::chrono::milliseconds>(remaining))) {
++          return;
++        }
++      }
++      // the copy is asked from an event handler: it waits in the queue until flushed
++      display.flush();
++    }
++
+     /**
+      * @brief Wait until the next frame may be asked for.
+      *
+@@ -672,6 +707,7 @@ namespace wl {
+     bool prefer_linear_capture {false};  ///< Linear copy buffers, resolved once in init() for cross-GPU CUDA encode.
+ 
+     std::chrono::nanoseconds delay;  ///< Delay before the timer task becomes eligible to run.
++    bool asked_ahead {false};  ///< The next frame was asked for before this one was handed out.
+     std::chrono::steady_clock::time_point next_request {};  ///< Earliest time the next frame may be asked for when event-driven.
+     bool event_driven {false};  ///< Whether frames are requested with copy_with_damage.
+     bool requested_cursor {false};  ///< Cursor setting the last screencopy request was made with.
+@@ -882,6 +918,20 @@ namespace wl {
+       // Prevent dmabuf from closing the file descriptors.
+       current_frame->sd.fds.fill(-1);
+ 
++      // written a refresh or two after its answer: the one before is handed out, written by the next answer
++      if (img->sd.fourcc == DRM_FORMAT_NV12) {
++        const auto deadline = std::chrono::steady_clock::now() + timeout;
++        ask_ahead(cursor, mods, deadline);
++        std::swap(img_out, being_written);
++        if (!img_out) {
++          return snapshot(pull_free_image_cb, img_out, timeout, cursor);
++        }
++        const auto &fds = ((egl::img_descriptor_t *) img_out.get())->sd.fds;
++        if (wl::wait_acquire(fds[0], deadline) != wl::fence_wait_e::signalled) {
++          return platf::capture_e::timeout;
++        }
++      }
++
+       return platf::capture_e::ok;
+     }
+ 
+@@ -964,6 +1014,7 @@ namespace wl {
+     }
+ 
+     std::uint64_t sequence {};  ///< Monotonic capture sequence assigned to Wayland frames.
++    std::shared_ptr<platf::img_t> being_written;  ///< The last writeback capture, handed out after the next.
+     std::map<std::uint32_t, std::vector<std::uint64_t>> encoder_modifiers;  ///< Modifiers supported by the vulkan encoder.
+     std::map<std::uint32_t, std::vector<std::uint64_t>> intersected_modifiers;  ///< Common modifiers between compositor and encoder.
+   };
+-- 
+2.56.1
+
