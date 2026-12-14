@@ -1023,3 +1023,13 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   frames read back by `hwdownload` average luma 119, the clip's picture; the windowed VA mpv is
   black in `grim`, the software one shows the bars. The decode is right; its composite is black.
   Confirmed.
+- Not the composite. On the clean boot, windowed mpv: software 100 (average luma of the window),
+  `vaapi-copy` with `--vo=gpu` 12, `vaapi-copy` and `vaapi` with `dmabuf-wayland` 12. `vaapi-copy`
+  draws a CPU copy as a plain texture, so the frames themselves are black.
+- `mpv --vo=null --hwdec=vaapi-copy` headless: 55 surfaces "decoded with errors" in 20 s, whether
+  `--untimed`, `--no-audio`, one thread or no extra frames, on `/dev/dri/va` too. ffmpeg on the same
+  device, as `art`, paced by `-re` or holding 8 extra frames: 600 frames, luma equal to software's.
+- `strace` of mpv: 4 packets queued, then a wait on the first surface; nothing comes out for about
+  30 ms, the m2m backend drains (`VIDIOC_DECODER_CMD`) and reopens: 11 pictures from 38 packets in
+  12 s. ffmpeg: 271 from 279, one drain, at the end. mpv decodes and downloads in one thread;
+  ffmpeg's decoder runs in its own and keeps feeding. The clip: H.264 High, `has_b_frames=2`.

@@ -10,6 +10,11 @@ Highest first: a tier, then its items in order of reach.
 
 ### 1. A picture wrong, lost or frozen in a Debian program
 
+- [ ] **`meson-gxl` decode in mpv keeps its references**: mpv waits on a surface after 4 packets,
+      from its decode thread; the meson decoder holds that picture until more packets come, so past
+      `quiet_ms` the m2m backend drains and reopens, and each later surface is "decoded with errors",
+      black. Any `--vo`, `vaapi-copy` too: 1080p60 H.264 High with B-frames, 55 damaged surfaces in
+      20 s, 11 pictures from 38 packets. ffmpeg, decoding in a thread of its own, gets all 600 right.
 - [ ] **`meson-gxl` exported surfaces composited show the picture**: on the M20, in a headless
       labwc, mpv's `dmabuf-wayland` shows (0, 136, 0), NV12 all zeros, then black once stepped, with
       the stable export and without; `wlshm` shows each frame. `mpv.export-order` fails on it.
