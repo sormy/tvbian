@@ -7,6 +7,12 @@ then missing features, the most used first; then performance short of stock or t
 
 ## Bugs
 
+- [ ] **H.264 hands out a picture once its reorder depth allows, with no packet after it**: on the
+      M20, 7.3.7, mpv's VA decode queues 4 packets of a 1080p60 High stream that declares
+      `max_num_reorder_frames=2` and waits on the first: no picture comes, the VA driver drains, and
+      every picture after is marked damaged. The driver's reorder limit is the stream's 2, so the
+      pictures are held before it: the firmware finishing a picture only on the next start code is
+      the first look.
 - [ ] **H.264 on the multi-instance microcode as fast as the legacy one**: on the M20 (`0057`) 1080p
       decodes at 87 fps against the legacy microcode's 116 to 169, and 4K at 26.7 against 30, so a
       4K30 film drops pictures. See the appendix.
