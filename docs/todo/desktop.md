@@ -456,6 +456,9 @@ to probe:
 - [ ] **Sunshine streams the M20's desktop at full rate**: on 6.18.68-1 (cold boot), local Mesa,
       wlroots, labwc and Sunshine with `0008`, HEVC by VA: 8.7 received a second, 5.0 new pictures,
       host latency 248 ms.
+- [ ] **A new session starts without waiting on the last one**: on the M20 (6.18.68-1) a session
+      restart came up 92 s late: the old user manager waited out its 90 s stop timeout on BlueZ's
+      `mpris-proxy`, which ignored SIGTERM, before the next session's started.
 - [ ] **The desktop names the libliftoff it needs**: `tvb-desktop` forces libliftoff on VOP2 and
       DE3, where only ours (`0014`) writes a plane's zpos. With Debian's, a video meant over the
       desktop goes on a plane under it, hidden on the screen and in Sunshine's stream. No package
