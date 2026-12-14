@@ -408,6 +408,8 @@ VIDEO_HOLD_SECONDS = 3
 STREAM_FRAMES = 120
 STREAM_VIDEO_SIZE = (1920, 1080)
 STREAM_LAST_WAIT_SECONDS = 0.1
+# a writeback's interrupt may follow the vblank that ends its frame: the H616's by 0.44 ms
+STREAM_WRITTEN_FRAMES = 0.25
 WRITEBACK_WAIT_SECONDS = 2
 STREAM_GREY = 128
 STREAM_RAMP_LOW, STREAM_RAMP_SPAN = 48, 160
@@ -415,6 +417,10 @@ STREAM_TOLERANCE = 6
 STREAM_RATE_SHARE = 0.95
 STREAM_CAPTURES = 3
 STREAM_GRID = 8
+# writeback-order: two flat pictures in turn, told apart by which side of the split their luma reads
+ORDER_LUMAS = (48, 208)
+ORDER_SPLIT = 128
+ORDER_ROWS = 16
 # an interrupt line this busy is a storm: no display block needs one this often
 IRQ_STORM_PER_SECOND = 10000
 FB_MODIFIERS = 1 << 1
@@ -1892,7 +1898,7 @@ class Box:
             failed += bool(self.compose(layers, capture, flags=flags, fences=fences))
             late += not self.drm.wait_flip()
             if pending is not None:
-                unwritten += not fence_signalled(pending)
+                unwritten += not fence_signalled(pending, self.written_wait())
             pending = fences[0] if fences else None
         if pending is not None:
             unwritten += not fence_signalled(pending, STREAM_LAST_WAIT_SECONDS)
@@ -1920,6 +1926,79 @@ class Box:
             f" {rate:.1f}/s at {self.mode.vrefresh} Hz, {len(off)} of {len(points)} points off the"
             f" ramp{", " + str(off) if off else ""})",
         )
+
+    def writeback_order(self, flipped=False):
+        """A stream's capture of a changing video: two flat pictures shown in turn, a frame each,
+        each written back for STREAM_FRAMES; every capture read once its fence signals is whole,
+        one picture top to bottom, and the one its commit showed. Flipped, the video plane takes the
+        other picture while the capture is written, as a player's own commit does under a
+        compositor's capture."""
+        name = "writeback-order-flipped" if flipped else "writeback-order"
+        if not self.writeback or not self.video_plane:
+            print(f"SKIP {name}: no writeback connector, or no video plane")
+            return
+        videos = []
+        for luma in ORDER_LUMAS:
+            video = Buffer(self.drm, *STREAM_VIDEO_SIZE, NV12)
+            video.fill_yuv((luma, STREAM_GREY, STREAM_GREY))
+            videos.append(video)
+        screen = (0, 0, self.mode.hdisplay, self.mode.vdisplay)
+        shown = lambda n: [(self.video_plane, videos[n % len(videos)], screen, {})]
+        captures = self.stream_captures(shown(0))
+        if not captures:
+            self.check(f"{name}: an NV12 capture at the screen's shape", False)
+            return
+        column = [
+            (captures[0].width // 2, (2 * j + 1) * captures[0].height // (2 * ORDER_ROWS))
+            for j in range(ORDER_ROWS)
+        ]
+        whole = torn = other = unwritten = 0
+        pending = None
+        for n in range(STREAM_FRAMES):
+            fences = []
+            capture = captures[n % len(captures)]
+            self.compose(shown(n), capture, flags=NONBLOCK | PAGE_FLIP_EVENT, fences=fences)
+            self.drm.wait_flip()
+            if flipped:
+                self.compose(shown(n + 1), flags=NONBLOCK | PAGE_FLIP_EVENT)
+                self.drm.wait_flip()
+            if pending is not None:
+                whole, torn, other, unwritten = self.judge_capture(
+                    pending, column, (whole, torn, other, unwritten), self.written_wait()
+                )
+            pending = (fences[0], captures[n % len(captures)], n % len(videos)) if fences else None
+        if pending is not None:
+            whole, torn, other, unwritten = self.judge_capture(
+                pending, column, (whole, torn, other, unwritten), STREAM_LAST_WAIT_SECONDS
+            )
+        self.check(
+            f"{name}: {captures[0].width}x{captures[0].height} NV12 each frame whole",
+            whole and not (torn or other or unwritten),
+            f"({whole} whole as shown, {torn} torn, {other} the other picture,"
+            f" {unwritten} not written a frame later)",
+        )
+
+    def written_wait(self):
+        """How long past a flip a capture its frame ended may still be signalling."""
+        return STREAM_WRITTEN_FRAMES / self.mode.vrefresh
+
+    def writeback_order_flipped(self):
+        self.writeback_order(flipped=True)
+
+    @staticmethod
+    def judge_capture(pending, column, counts, timeout=0.0):
+        """A capture's column of points read once its fence signals: whole and the picture its
+        commit showed, torn between the two, or whole but the other one."""
+        fence, capture, shown = pending
+        whole, torn, other, unwritten = counts
+        if not fence_signalled(fence, timeout):
+            return whole, torn, other, unwritten + 1
+        halves = {capture.codes(x, y)[0] >= ORDER_SPLIT for x, y in column}
+        if len(halves) > 1:
+            return whole, torn + 1, other, unwritten
+        if halves == {bool(shown)}:
+            return whole + 1, torn, other, unwritten
+        return whole, torn, other + 1, unwritten
 
     def stream_captures(self, layers):
         """STREAM_CAPTURES NV12 buffers of the largest size the writeback takes at the screen's
@@ -3907,6 +3986,8 @@ def run(synthetic_sink, only=None):
     box.rotation()
     box.afbc_video()
     box.writeback_stream()
+    box.writeback_order()
+    box.writeback_order_flipped()
     box.writeback_self_timed()
     box.writeback_unpacked()
     box.regions()
