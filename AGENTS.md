@@ -179,6 +179,8 @@ anything more than 10% worse than last time is a finding, and so is anything sus
 - **Behaviour the hardware leaves open follows mainline and FFmpeg practice.**
 - **A limit is measured** (at the limit and one step past, named in the patch) and **tied to the
   chip it was measured on**, never global. Read a limit the driver reports instead of hardcoding.
+- **A limit is in the engine's own unit**: macroblocks, superblocks or tiles, as the engine counts
+  them. A refusal checks that unit and its message names it; a resolution is only what it allows.
 - **The VA driver knows as little of the hardware as it can**: it passes on what the kernel and
   library report. Enforcing an engine's limit is the kernel's job.
 - **Nothing needs a reboot to recover.** A job that times out resets its block and IOMMU; an
