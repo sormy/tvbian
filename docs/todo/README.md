@@ -251,12 +251,6 @@ below.
       (`video.py`'s 60 s a decode case, `stream.py`'s 30 s first packet and 20 s refusal,
       `browser.py`'s 90 s load, `youtube.py`'s 60 and 90 s) scaled from a clean run or measured.
 
-- [ ] **A decode past the box's memory fails on every kernel, never panics it**: next2 carries
-      `media-videobuf2-dma-contig-fail-not-oom`. Vendor 6.1 allocates through MPP, not videobuf2,
-      untested. Cedrus refuses past its size before allocating, and `meson-vdec`'s CMA allocation
-      fails cleanly. Then `video.py` drops its estimate of a decode's memory and runs every size:
-      the estimate calls those refusals `memory`.
-
 ## Bigger todos
 
 | File                            | Open question                               |

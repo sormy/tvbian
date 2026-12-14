@@ -165,6 +165,18 @@ class MemoryTest(unittest.TestCase):
         self.assertEqual(rec["verdict"], "memory")
         self.assertEqual(rec["why"], f"{self.ALLOC}, 300 MB free after it")
 
+    def test_the_driver_s_failed_allocation_wins_over_ffmpeg_s_failed_setup(self) -> None:
+        refusal = "Failed setup for format drm_prime: hwaccel initialisation returned error."
+        with mock.patch.multiple(
+            video,
+            framemd5=mock.Mock(return_value=([], refusal)),
+            dmesg_lines=mock.Mock(return_value=[self.ALLOC]),
+            available_mb=mock.Mock(return_value=300),
+        ):
+            eng = video.ENGINES["rkvdec"]
+            rec = video.decode_verdict("ffmpeg", eng, "hevc", "c.mkv", [], True, ["x"], [])
+        self.assertEqual(rec["verdict"], "memory")
+
     def test_a_decode_short_of_frames_for_another_reason_is_broken(self) -> None:
         self.assertEqual(self.verdict([])["verdict"], "broken")
 

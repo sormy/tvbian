@@ -1196,10 +1196,10 @@ def decode_verdict(ff, eng, codec, clip, opts, exact, ref, before):
     errs = kernel_errors(before)
     fell_back = bool(re.search(eng["fallback"], log))
     r = {"frames_hw": len(hw), "frames_sw": len(sw), "fallback": fell_back, "kernel": errs[:3]}
-    if fell_back:
-        r["verdict"] = "refused"
-    elif short := [l for l in dmesg_lines()[len(before) :] if DMA_ALLOC_FAILED.search(l)]:
+    if short := [l for l in dmesg_lines()[len(before) :] if DMA_ALLOC_FAILED.search(l)]:
         r.update(verdict="memory", why=f"{short[0].strip()}, {available_mb()} MB free after it")
+    elif fell_back:
+        r["verdict"] = "refused"
     elif not hw or len(hw) != len(sw):
         r["verdict"] = "broken"
     elif hw == sw or (exact and hw == framemd5(ff, [], clip, "")[0]):

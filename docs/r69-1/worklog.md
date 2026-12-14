@@ -2310,3 +2310,13 @@ nothing failed. The previous tree is kept at `/root/board.dtb.known-good`.
   7.3.8 built with it, by kexec: the same 8192x8192 H.264 decode, run by hand, logged "dma alloc of
   size 134217728 failed" three times and exited; no OOM kill, `cncjs` up, 1280 MB free after. FFmpeg
   reported "Invalid data found", not `ENOMEM`.
+
+## 2026-12-13 — every size decoded, `video.py`'s memory estimate gone
+
+- next2 7.3.8 with `media-videobuf2-dma-contig-fail-not-oom`, 1830 s: 105 pass, 21 refused, 1
+  broken; of the 44 sizes the estimate skipped, about 30 pass, 8192x8192 and 16384x8640 fail their
+  allocation, the box up. The OOM killer took a systemd user instance, then `cncjs`'s `node`, while
+  a decode held most of the memory.
+- Vendor 6.1, 1009 s: 104 pass, 9 refused, 10 broken; the 8K sizes pass or break, and the OOM killer
+  twice took FFmpeg itself, 268 MB of its own.
+- The H313 and the M20 as before, the M20's large sizes now past its decoder's limit, not memory.

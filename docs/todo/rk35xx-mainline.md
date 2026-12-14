@@ -7,6 +7,10 @@ then missing features, the most used first; then performance short of stock or t
 
 ## Bugs
 
+- [ ] **A decode that fills the memory has the OOM killer take the decoder, not a bystander**: a
+      decode's buffers are charged to no process, so on the R69-1, next2 7.3.8, 1.4 GB, an 8K decode
+      holding most of it left other processes' allocations to the killer, which took a systemd user
+      instance, then `cncjs`'s `node`.
 - [ ] **`display.py`'s AFBC video checks the picture it scales**, a decoder's own AFBC frame of a
       known colour read back by writeback at each size: today it counts underruns and interrupts, on
       an all-zero picture writeback reads as black. See the appendix.
