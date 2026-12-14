@@ -40,13 +40,9 @@ then missing features, the most used first; then performance short of stock or t
       here; the cause is the display not scanning out after its first mode set, the item below.
       2026-12-08, fresh boots, a 1080p HEVC clip of 960 pictures to null: 8.2 s first, 5.7 s next;
       FFmpeg and the clip read first, 6.1 s then 5.7. A minute idle later, cached: 5.7 s.
-- [ ] **`meson-vdec` refuses a stream it cannot decode at once, saying why**: on the M20, 7.3.9 with
-      `0068`, the decode suite refuses 18 cases, VP9, MPEG-2 and MPEG-4 past their largest and H.264
-      not 8-bit 4:2:0, each with a "past the decoder" line; these still end with no picture and no
-      such line: H.264 at 4096x2160 and 4096x2304, HEVC at 5120x2880 and 4080x4080, 10-bit HEVC at
-      4096x2304 and 5120x2880, VP9 profile 2 at 4096 wide, MJPEG at 3840x2160 and 4096x4096, and
-      MJPEG 4:0:0, 4:1:1 and 4:4:4. `0069` names the H.264 and HEVC sizes, built, not yet run
-      through the suite; VP9 profile 2 and MJPEG are left.
+- [ ] **`meson-vdec` refuses a stream it cannot decode at once, saying why**: on the M20 VP9 profile
+      2 at 4096 wide still ends with no picture and no "past the decoder" line. `0069` names H.264's
+      and HEVC's oversized streams, built, not yet run through the suite.
 - [ ] **VC-1 Advanced profile**: through `tvb-va-driver` 6 of 60 pictures arrive, the rest held or
       refused; `ffmpeg9`'s `vc1_v4l2m2m` decodes the same stream at 18.9 dB Y, `vc1-ap-slices`
       at 17. The fix MPEG had, its picture ended by its own packet, needs multi-instance microcode

@@ -77,6 +77,7 @@ in-tree: `patches/linux-meson/` `0002` puts meson-sm1-codecs's decoder under
 | `0067` | VDEC1's DMA drained after a firmware timeout, before its reset          |
 | `0068` | H.264 not 8-bit 4:2:0 refused at its SPS, not after a 2 s stall         |
 | `0069` | H.264 and HEVC past the format's largest say which side, in coded units |
+| `0070` | MJPEG past 4:2:0 and 4:2:2 or the format's largest refused, saying why  |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |

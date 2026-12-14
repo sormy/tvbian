@@ -1,0 +1,77 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 14 Dec 2026 18:00:00 -0500
+Subject: [PATCH] media: meson: vdec: mjpeg refuses a sampling other than
+ 4:2:0 and 4:2:2
+
+The firmware decodes a baseline JPEG of three components, luma sampled
+2x2 or 2x1 and chroma 1x1, to the format's largest picture. On the GXLX2
+a 4:0:0, 4:1:1 or 4:4:4 image gave no picture with no word of why, and
+one wider than 1920 came out garbage, 17 dB at 2048 against software
+and 10 dB at 4096, its width never checked. Walk each packet's header to
+its frame header and refuse there any other sampling, naming it, and any
+size past the format's largest, naming the side.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/vdec/codec_mjpeg.c
++++ b/vdec/codec_mjpeg.c
+@@ -24,6 +24,50 @@
+ 	return eos_pad;
+ }
+ 
++/* markers of a JPEG's header, walked segment by segment to its frame header */
++#define JPEG_SOI		0xd8
++#define JPEG_SOF0		0xc0
++#define JPEG_SOS		0xda
++#define JPEG_CHROMA_SAMPLING	0x11
++
++/*
++ * The firmware decodes three components, luma at 2x2 or 2x1 and chroma at 1x1, 4:2:0 or 4:2:2,
++ * to the format's largest picture: any other gives no picture or garbage. Refused at the packet
++ * carrying its frame header, saying why.
++ */
++static u32 codec_mjpeg_wrap_input(struct amvdec_session *sess, struct vb2_buffer *vb,
++				  u32 payload_size)
++{
++	const u8 *data = vb2_plane_vaddr(vb, 0);
++	const u8 *sof;
++	u32 i = 2;
++
++	if (!data || payload_size < 4 || data[0] != 0xff || data[1] != JPEG_SOI)
++		return payload_size;
++	while (i + 4 <= payload_size && data[i] == 0xff && data[i + 1] != JPEG_SOS) {
++		sof = data + i + 4;
++		if (data[i + 1] == JPEG_SOF0 && i + 4 + 15 <= payload_size) {
++			/* precision, lines, columns, components, then each id, sampling, table */
++			if (sof[5] == 3 && (sof[7] == 0x22 || sof[7] == 0x21) &&
++			    sof[10] == JPEG_CHROMA_SAMPLING && sof[13] == JPEG_CHROMA_SAMPLING) {
++				/* past the format's largest the picture comes out garbage */
++				if (!amvdec_size_refused(sess, "MJPEG", sof[3] << 8 | sof[4],
++							 sof[1] << 8 | sof[2]))
++					return payload_size;
++				amvdec_abort(sess);
++				return 0;
++			}
++			dev_err(sess->core->dev,
++				"MJPEG %u components, sampling %02x %02x %02x: past the decoder's 4:2:0 and 4:2:2\n",
++				sof[5], sof[7], sof[5] > 1 ? sof[10] : 0, sof[5] > 2 ? sof[13] : 0);
++			amvdec_abort(sess);
++			return 0;
++		}
++		i += 2 + (data[i + 2] << 8 | data[i + 3]);
++	}
++	return payload_size;
++}
++
+ static int codec_mjpeg_can_recycle(struct amvdec_core *core)
+ {
+ 	return !amvdec_read_dos(core, MREG_TO_AMRISC);
+@@ -164,6 +208,7 @@
+ 	.start = codec_mjpeg_start,
+ 	.stop = codec_mjpeg_stop,
+ 	.isr = codec_mjpeg_isr,
++	.wrap_input = codec_mjpeg_wrap_input,
+ 	.can_recycle = codec_mjpeg_can_recycle,
+ 	.recycle = codec_mjpeg_recycle,
+ 	.resume = codec_mjpeg_resume,

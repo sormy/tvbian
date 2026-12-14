@@ -2740,3 +2740,15 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   in a packet of their own as a VA driver sends them. The published 6.18.68-1 and today's 7.3.9: 10
   of 10 each way, none late. The holding is not in today's decoder; the VA driver's backend, or the
   older 7.3.7, is the next look, on the VA driver's page.
+
+## 2026-12-14 — MJPEG refused past what it decodes
+
+- Baseline: 6.18.68-1 from its cold boot, today's `meson-vdec.ko` with `0070` in place of its own.
+- Before: MJPEG 4:0:0, 4:1:1 and 4:4:4 gave no picture and no reason; past the format's largest,
+  1920x1080, a taller image gave no picture and a wider one came out garbage, 17.4 dB at 2048x1080
+  and 9.7 dB at 4096x1080 against software, 73.7 dB at 1920x1080.
+- `meson-codecs/0070`: each packet's header walked to its frame header; any sampling but 4:2:0 and
+  4:2:2 refused ("3 components, sampling 41 11 11"), and a size past the format's largest ("1936
+  wide: past the decoder's 1920", "1088 high: past the decoder's 1080").
+- `video.py --suite decode --only '^mjpeg'`: 48x48, 1920x1080 and 4:2:2 passing as before;
+  3840x2160, 4096x4096, 4:0:0, 4:1:1 and 4:4:4 refused.
