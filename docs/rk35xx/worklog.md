@@ -437,3 +437,11 @@ The vendor kernel, 6.1: its patches and fixes.
   through a YUV overlay (`color_format` `ycbcr444`, `YUV8_1X24`) at 120 Hz.
 - The installed 6.1.172 through that YUV overlay: 0 of 64 off as well. The earlier report of the
   compression on a YUV overlay does not reproduce; its numbers are the RGB overlay's.
+
+## 2026-12-14 — vendor 6.12's GPU after a kexec, and `screen.py`
+
+- The HK1 on the installed 6.12.69-9, entered by kexec: lima's probe fails, "gpmmu dte write test
+  fail", `-5`; with no GPU, `screen.py` finds no XRGB8888 GBM config and stops.
+- That package predates `drm-lima-mmu-hard-reset-before-the-dte-test`. Today's build's `lima.ko` in
+  its place binds the GPU, and `screen.py`'s 1080p frames match llvmpipe's, 100%, 67.3 dB; its 4K
+  frames do not, 0.7% alike, as on 6.1, on an image without the writeback overflow fix.
