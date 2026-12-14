@@ -1,0 +1,82 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 14 Dec 2026 00:30:00 -0500
+Subject: [PATCH] avcodec/rkmppdec: refuse H.264 4:2:2 in MBAFF on the RK3528
+
+The RK3528 decodes H.264 4:2:2 in MBAFF with its luma exact and its
+chroma wrong. Refuse such a stream at init, from its SPS in the
+extradata, so a caller takes another decoder instead of a broken
+picture, as the mainline rkvdec refuses it on this SoC.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ configure             |  2 +-
+ libavcodec/rkmppdec.c | 28 ++++++++++++++++++++++++++++
+ 2 files changed, 29 insertions(+), 1 deletion(-)
+
+diff --git a/configure b/configure
+index 4cd5837..5545ffb 100755
+--- a/configure
++++ b/configure
+@@ -3672,7 +3672,7 @@ h264_oh_encoder_deps="ohcodec"
+ h264_qsv_decoder_select="h264_mp4toannexb_bsf qsvdec"
+ h264_qsv_encoder_select="atsc_a53 qsvenc"
+ h264_rkmpp_decoder_deps="rkmpp"
+-h264_rkmpp_decoder_select="h264_mp4toannexb_bsf"
++h264_rkmpp_decoder_select="h264_mp4toannexb_bsf h264parse"
+ h264_rkmpp_encoder_deps="rkmpp"
+ h264_vaapi_encoder_select="atsc_a53 cbs_h264 vaapi_encode"
+ h264_vulkan_encoder_select="atsc_a53 cbs_h264 vulkan_encode"
+diff --git a/libavcodec/rkmppdec.c b/libavcodec/rkmppdec.c
+index 66b24a2..6822897 100644
+--- a/libavcodec/rkmppdec.c
++++ b/libavcodec/rkmppdec.c
+@@ -30,6 +30,8 @@
+ #include "codec_internal.h"
+ #include "decode.h"
+ #include "decode_bsf.h"
++#include "h264_parse.h"
++#include "h264_ps.h"
+ #include "hwconfig.h"
+ #include "rkmpp_soc.h"
+ #include "libavutil/refstruct.h"
+@@ -108,6 +110,26 @@ static int rkmpp_exceeds_hardware(AVCodecContext *avctx)
+     }
+ }
+ 
++/* The RK3528 decodes H.264 4:2:2 in MBAFF with its chroma wrong. */
++static int rkmpp_h264_mbaff_422(AVCodecContext *avctx)
++{
++    H264ParamSets ps = { 0 };
++    int is_avc, nal_length_size, found = 0;
++
++    if (avctx->codec_id != AV_CODEC_ID_H264 || !avctx->extradata_size)
++        return 0;
++    if (ff_h264_decode_extradata(avctx->extradata, avctx->extradata_size, &ps,
++                                 &is_avc, &nal_length_size, 0, avctx) >= 0) {
++        for (int i = 0; i < FF_ARRAY_ELEMS(ps.sps_list); i++) {
++            const SPS *sps = ps.sps_list[i];
++            if (sps && sps->chroma_format_idc == 2 && sps->mb_aff)
++                found = 1;
++        }
++    }
++    ff_h264_ps_uninit(&ps);
++    return found;
++}
++
+ static uint32_t rkmpp_get_frameformat(MppFrameFormat mppformat)
+ {
+     int afbc = MPP_FRAME_FMT_IS_AFBC(mppformat);
+@@ -374,6 +396,12 @@ static av_cold int rkmpp_init_decoder(AVCodecContext *avctx)
+         goto fail;
+     }
+ 
++    if (ff_rkmpp_is_rk3528() && rkmpp_h264_mbaff_422(avctx)) {
++        av_log(avctx, AV_LOG_ERROR, "H.264 4:2:2 in MBAFF is unsupported by MPP on this SoC\n");
++        ret = AVERROR(ENOSYS);
++        goto fail;
++    }
++
+     ret = mpp_check_support_format(MPP_CTX_DEC, codectype);
+     if (ret != MPP_OK) {
+         av_log(avctx, AV_LOG_ERROR, "Codec type (%d) unsupported by MPP\n", avctx->codec_id);

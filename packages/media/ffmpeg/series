@@ -107,4 +107,5 @@ ffmpeg/0075-avcodec-v4l2_buffers-planar-4-1-1-frames-in-one-V4L2-plane.patch
 ffmpeg/0076-avcodec-rkmppdec-add-an-MJPEG-decoder.patch
 ffmpeg/0077-avcodec-rkmppdec-export-4-4-4-frames.patch
 ffmpeg/0078-avcodec-rkmppenc-add-an-MJPEG-encoder.patch
+ffmpeg/0079-avcodec-rkmppdec-refuse-H.264-4-2-2-in-MBAFF-on-the-RK3528.patch
 ffmpeg/9999-avcodec-avfilter-build-the-V4L2-and-MPP-codecs-on-FFmpeg-7.1.patch
