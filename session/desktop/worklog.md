@@ -1010,3 +1010,12 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   window black on the screen itself. labwc composites the VA surface with `lima`, and it comes out
   black; Sunshine's stream is that copy. The VA driver's todo "`meson-gxl` exported surfaces
   composited show the picture" covers it.
+- Not `lima` alone: on the M2 Plus (6.1.172, `lima` too) a windowed VA mpv and a software one both
+  show the clip in `grim`'s copy, the GPU sampling the NV12 picture. The M20's black is its export:
+  a system-heap surface the CPU fills, synced around the copy (`copy_picture_to_backing`).
+- The M2 Plus's session was locked (`swaylock` from idle): restarted, as the rule says.
+- Unconfirmed: the M20 boot I tested on (20:34 to 20:53 UTC, 7.3.7 entered by kexec from 7.3.9)
+  logged 2,777 meson-vdec "Firmware load fail (DMA hang?)" errors, by the kernel session's count.
+  The black VA window may have been a failed decode, not a black composite. To repeat on a clean
+  boot: the M20's decoder log empty of firmware failures, a VA frame's bytes read back
+  (`hwdownload`), then the window by `grim`.
