@@ -11,9 +11,7 @@ then missing features, the most used first; then performance short of stock or t
       `opt_ops->shutdown`; `rk_iommu_suspend` beside it tests `&rk_identity_domain`. It does not
       crash a kexec: 6.12's `pstore` console ends cleanly.
 - [ ] **H.264 4:2:2 MBAFF decodes right on the RK3528**: luma exact, chroma wrong, U 17 and V 9 dB,
-      on both drivers. next2 refuses it; vendor 6.1 through MPP hands the wrong picture out, the
-      R69-1 and the HK1 alike (`video.py`'s `h264i422` at 1080p): it refuses it there too until
-      then.
+      on both drivers. next2 refuses it, and FFmpeg's `h264_rkmpp` on vendor 6.1 (`0079`).
 - [ ] **Sunshine refuses a stream while the output is off, on the writeback path.** `stream.py`'s
       output-off check failed on the M2 Plus with capture through the writeback: no refusal in 20 s.
 - [ ] **A full-range client gets full-range pictures from the writeback.** It writes limited-range
@@ -27,7 +25,9 @@ then missing features, the most used first; then performance short of stock or t
       1360x1536 and 1024x2032 and the kernel refuses past its size. Then `video.py`'s decode suite
       reaches the kernel's refusal.
 - [ ] **VDPU2 and rkvdec in their power domains**, `PD_VPU` and `PD_RKVDEC`, as the encoder is:
-      their CRU reset is unfenced too, though no soft reset has failed on them yet.
+      their CRU reset is unfenced too, though no soft reset has failed on them yet. `PD_RKVDEC` is
+      an idle-only domain, as `PD_RKVENC`; `PD_VPU` also holds the eMMC, SD, Ethernet and UARTs,
+      whose bus an idle request would stall.
 - [ ] **The encoder recovers from a job it cannot finish, without a reboot.** With its bus interface
       reset too it recovers from each reset its safe clear failed; but frames cut short by the job
       timeout dozens of times in a row hang the SoC, on 6.1 and 6.12. See the appendix.
@@ -43,7 +43,10 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **A YUV video plane keeps its levels on a YCbCr output.** On the M2 Plus, 6.1.172, with
       `overlay_mode[YUV]` an NV12 plane's limited codes come back by writeback as 16 + code ×
       219/255, compressed again; RGB planes are right. `display.py --only writeback_stream` shows
-      it.
+      it. The HK1 through a YUV overlay at 3840x2160 (`color_format` `ycbcr444`) is exact.
+- [ ] **The pixel blend mode "None" shows a plane opaque.** The HK1, 6.1.172 and 6.12.69: an
+      interface plane of (200, 100, 0) at alpha 128 over the video comes back (255, 112, 0);
+      pre-multiplied and coverage are right. `display.py --only blend_check` shows it.
 - [ ] **6.1: writeback at 4K captures the frame shown, or refuses the capture.** A capture whose
       FIFO filled is refused now; 1 large 32-bit capture of 140 on 6.1 still came back part black,
       no FIFO-full seen for it. See the appendix.
