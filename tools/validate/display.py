@@ -34,6 +34,9 @@ Checks, each skipped where the box lacks what it needs:
   - writeback-stream: the video plane full screen, written back each frame to the largest NV12 the
     writeback takes at the screen's shape, each written while the next is committed: at the
     refresh rate, each done a frame later, the video's luma ramp read back where it belongs;
+  - writeback-unpacked: an NV12 capture 1128 wide, its rows not packed, refused or right;
+  - writeback-self-timed: the quadrant pattern captured with no screen on the CRTC, twice, the
+    writeback timing itself, then with the screen on again, each right;
   - lut: a plane's SUNXI_CDC_LUT3D refuses malformed blobs, and tables (identity, a channel mix,
     an inversion switched while active, held across flips, then the tone mappings HDR10 to SDR,
     HLG to SDR, SDR to PQ and HLG to PQ on 64 YUV patches) come back by writeback within two 8-bit
@@ -365,6 +368,8 @@ PLAY_SLACK = 0.3
 DEEP_COLOUR_HDMI = b"rockchip,rk3528-dw-hdmi"
 # what an atomic check answers for a state the driver cannot show
 REFUSED = {errno.EINVAL, errno.ERANGE}
+# a capture width no multiple of 16, its pitch padded past the row: the RK3528's case
+UNPACKED_CAPTURE_WIDTH = 1128
 # the pattern's quadrants, (column, row)
 QUADRANT_RGB = {
     (0, 0): (200, 40, 40),
@@ -1410,6 +1415,25 @@ def stream_luma(across, down):
     return STREAM_RAMP_LOW + round(STREAM_RAMP_SPAN * (across + down) / 2)
 
 
+# struct sync_file_info: name[32], status, flags, num_fences, pad, sync_fence_info
+SYNC_FILE_INFO = struct.Struct("<32siIIIQ")
+SYNC_IOC_FILE_INFO = 0xC0000000 | SYNC_FILE_INFO.size << 16 | ord(">") << 8 | 4
+
+
+def fence_error(fence, timeout):
+    """The sync file fence's outcome within timeout, as an errno: ETIMEDOUT where it never
+    signalled, its error where it signalled one, 0 else; the fence is closed either way."""
+    ready, _, _ = select.select([fence], [], [], timeout)
+    info = bytearray(SYNC_FILE_INFO.size)
+    if ready:
+        fcntl.ioctl(fence, SYNC_IOC_FILE_INFO, info)
+    os.close(fence)
+    if not ready:
+        return errno.ETIMEDOUT
+    status = SYNC_FILE_INFO.unpack(info)[1]
+    return -status if status < 0 else 0
+
+
 def fence_signalled(fence, timeout=0.0):
     """True once the sync file fence signals within timeout; the fence is closed either way."""
     ready, _, _ = select.select([fence], [], [], timeout)
@@ -1595,8 +1619,8 @@ class Box:
         if not error and capture:
             if fences is not None:
                 fences.append(fence.value)
-            elif not fence_signalled(fence.value, WRITEBACK_WAIT_SECONDS):
-                error = errno.ETIMEDOUT
+            else:
+                error = fence_error(fence.value, WRITEBACK_WAIT_SECONDS)
         return error
 
     def output_state(self):
@@ -1993,7 +2017,7 @@ class Box:
         blob = self.drm.props(self.writeback, OBJ_CONNECTOR)["WRITEBACK_PIXEL_FORMATS"][1]
         return [f for (f,) in struct.iter_unpack("<I", self.drm.getblob(blob))]
 
-    def capture_wrong(self, capture):
+    def capture_wrong(self, capture, quadrants=QUADRANT_RGB):
         """The quadrant pattern's points a capture has wrong, each quadrant's centre and outer corner:
         R'G'B', or a Y'CbCr capture's codes by the matrix that fits best. Returns (wrong, matrix).
         """
@@ -2004,7 +2028,7 @@ class Box:
                 ((2 * q[0] + 1) * w // 4, (2 * q[1] + 1) * h // 4),
                 (w - 1 - inset if q[0] else inset, h - 1 - inset if q[1] else inset),
             ]
-            for q in QUADRANT_RGB
+            for q in quadrants
         }
         ycbcr = capture.format in YCBCR_CAPTURES
         tolerance = (
@@ -2016,7 +2040,7 @@ class Box:
 
         def wrong_by(matrix):
             found = []
-            for q, rgb in QUADRANT_RGB.items():
+            for q, rgb in quadrants.items():
                 want = (
                     [c * 1023 / 4 for c in rgb_to_yuv([v / 255 for v in rgb], matrix)]
                     if ycbcr
@@ -2031,19 +2055,63 @@ class Box:
         matrices = WRITEBACK_MATRICES if ycbcr else WRITEBACK_MATRICES[:1]
         return min(((wrong_by(m), m) for m in matrices), key=lambda found: len(found[0]))
 
-    def capture_pattern(self, fourcc, scale=1, size=None):
-        """The quadrant pattern full screen, captured in fourcc at size, or 1/scale of the mode.
-        Returns (capture, errno): ETIMEDOUT where the capture was taken and never written."""
+    def capture_pattern(self, fourcc, scale=1, size=None, objects=None, quadrants=QUADRANT_RGB):
+        """The quadrant pattern full screen, captured in fourcc at size, or 1/scale of the mode;
+        objects: other objects' changes, to compose. Returns (capture, errno): ETIMEDOUT where the
+        capture was taken and never written."""
         width, height = self.mode.hdisplay, self.mode.vdisplay
         pattern = Buffer(self.drm, width, height, XRGB8888)
-        pattern.fill_quadrants(QUADRANT_RGB)
+        pattern.fill_quadrants(quadrants)
         out_w, out_h = size or (width // scale, height // scale)
         try:
             capture = Buffer(self.drm, out_w, out_h, fourcc, unpadded=True)
         except OSError as refused:
             return None, refused.errno
         return capture, self.compose(
-            [(self.planes[0], pattern, (0, 0, width, height), {})], capture
+            [(self.planes[0], pattern, (0, 0, width, height), {})], capture, objects=objects
+        )
+
+    def writeback_unpacked(self):
+        """An NV12 capture whose rows are not packed, a width no multiple of 16 in a pitch padded
+        past it: refused, or the quadrant pattern right."""
+        if not self.writeback:
+            print("SKIP writeback-unpacked: no writeback connector")
+            return
+        size = (UNPACKED_CAPTURE_WIDTH, self.mode.vdisplay)
+        capture, error = self.capture_pattern(NV12, size=size)
+        if capture is None or error not in (0, errno.ETIMEDOUT):
+            self.check("writeback-unpacked: refused or right", True, f"(refused, errno {error})")
+            return
+        wrong = self.capture_wrong(capture)[0] if not error else ["never written"]
+        self.check(
+            "writeback-unpacked: refused or right",
+            not wrong,
+            f"({capture.width}x{capture.height} pitch {capture.pitch}, wrong {wrong[:2]})",
+        )
+
+    def writeback_self_timed(self):
+        """Captures with no screen on the CRTC, timed by the writeback itself, twice, the second of
+        another picture, then one with the screen on again: each the pattern it was given."""
+        if not self.writeback:
+            print("SKIP writeback-self-timed: no writeback connector")
+            return
+        screen = self.prop(self.hdmi_connector, OBJ_CONNECTOR, "CRTC_ID")
+        colours = list(QUADRANT_RGB.values())
+        rotated = dict(zip(QUADRANT_RGB, colours[1:] + colours[:1]))
+        steps = (
+            ("self-timed", {self.hdmi_connector: {screen: 0}}, QUADRANT_RGB),
+            ("self-timed, another picture", {self.hdmi_connector: {screen: 0}}, rotated),
+            ("the screen's timing after", {self.hdmi_connector: {screen: self.crtc}}, QUADRANT_RGB),
+        )
+        seen = []
+        for name, objects, quadrants in steps:
+            capture, error = self.capture_pattern(XRGB8888, objects=objects, quadrants=quadrants)
+            wrong = self.capture_wrong(capture, quadrants)[0] if capture and not error else ["none"]
+            seen.append((name, error, wrong[:2]))
+        self.check(
+            "writeback-self-timed: no screen twice, then the screen's timing",
+            all(not error and not wrong for _, error, wrong in seen),
+            f"({'; '.join(f'{n}: errno {e}, wrong {w}' for n, e, w in seen)})",
         )
 
     def writeback_formats(self):
@@ -3839,6 +3907,8 @@ def run(synthetic_sink, only=None):
     box.rotation()
     box.afbc_video()
     box.writeback_stream()
+    box.writeback_self_timed()
+    box.writeback_unpacked()
     box.regions()
     box.lut()
     box.sdr2hdr()
