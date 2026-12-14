@@ -419,3 +419,11 @@ The vendor kernel, 6.1: its patches and fixes.
 - OP-TEE: our U-Boot's FIT carries no OP-TEE, as next2's translation already says. A `fix` in the
   vendor base disables the node in every RK3528 tree; with it no OP-TEE probe runs on either kernel,
   and `drivers.unbound` no longer counts it.
+
+## 2026-12-14 — vendor storage on the eMMC alone
+
+- `mtd_vendor_storage` stayed deferred on every RK3528 box: the MTD backend waits for SPI flash no
+  box has. `CONFIG_ROCKCHIP_MTD_VENDOR_STORAGE` off. The HK1, by `kexec_once.py --kernel=`: no
+  deferred device on 6.1.172 or 6.12.69; 6.1's `/dev/vendor_storage` there and opening.
+- 6.12.69, installed or built, has no `/dev/vendor_storage`: its series dropped the eMMC backend,
+  `sdmmc_vendor_storage.c`, that 6.1 has. A todo.

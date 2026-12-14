@@ -33,8 +33,9 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **The hardware cursor over a full-screen video leaves the picture whole.** On the M2 Plus, 6.1
       and next2, in Chromium on YouTube, the cursor over the picture smears its right side
       horizontally; at the top of the screen it does not.
-- [ ] Vendor 6.1 and 6.12 bind `mtd_vendor_storage`, deferred on every RK3528 box: the eMMC boxes
-      keep vendor storage on the eMMC; 6.12's `screen.py` finds an XRGB8888 GBM config.
+- [ ] **Vendor 6.12 reads vendor storage from the eMMC**, as 6.1 does: Rockchip's 6.12 series
+      dropped `sdmmc_vendor_storage.c`, so it has no `/dev/vendor_storage` on any eMMC box.
+- [ ] Vendor 6.12's `screen.py` finds an XRGB8888 GBM config.
 - [ ] **A YUV video plane keeps its levels on a YCbCr output.** On the M2 Plus, 6.1.172, with
       `overlay_mode[YUV]` an NV12 plane's limited codes come back by writeback as 16 + code ×
       219/255, compressed again; RGB planes are right. `display.py --only writeback_stream` shows

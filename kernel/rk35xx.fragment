@@ -55,3 +55,5 @@ CONFIG_CRYPTO_DEV_ROCKCHIP_V3=y
 # CONFIG_CRYPTO_MANAGER_DISABLE_TESTS is not set
 # the trees' rkvtunnel node: the vendor's video tunnel, bound as the vendor's kernel binds it
 CONFIG_ROCKCHIP_VIDEO_TUNNEL=m
+# vendor storage on the eMMC alone: no box has the SPI flash the MTD backend waits for, deferred forever
+# CONFIG_ROCKCHIP_MTD_VENDOR_STORAGE is not set
