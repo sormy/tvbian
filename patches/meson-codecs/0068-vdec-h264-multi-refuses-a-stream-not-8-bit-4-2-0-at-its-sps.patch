@@ -1,0 +1,127 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 14 Dec 2026 15:00:00 -0500
+Subject: [PATCH] media: meson: vdec: h264 multi refuses a stream not 8-bit
+ 4:2:0 at its SPS
+
+The decoder takes 8-bit 4:2:0 alone. A grey (4:0:0) or 4:2:2 stream was
+handed to the firmware, which made no progress until the 2 s watchdog
+aborted the session; a 10-bit one was refused only once the firmware
+reported its sequence. Read the chroma format beside the bit depth from
+the SPS in each packet, and abort the session there, saying why.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/vdec/codec_h264.c
++++ b/vdec/codec_h264.c
+@@ -214,28 +214,35 @@
+ 	}
+ }
+ 
+-/* The luma bit depth an SPS's RBSP names, 0 if it cannot be read */
+-static u32 h264_sps_bit_depth(const u8 *data, u32 size)
++/* The luma bit depth an SPS's RBSP names, 0 if it cannot be read, and its chroma format */
++static u32 h264_sps_bit_depth(const u8 *data, u32 size, int *chroma_format_idc)
+ {
+ 	struct h264_rbsp r = { .data = data, .size = size };
+ 	int profile_idc = h264_rbsp_bits(&r, 8);
+-	int chroma_format_idc, bit_depth;
++	int bit_depth;
+ 
++	*chroma_format_idc = 1;
+ 	if (profile_idc < 0 || h264_rbsp_bits(&r, 16) < 0 || h264_rbsp_ue(&r) < 0)
+ 		return 0;
+ 	if (!h264_profile_has_bit_depth(profile_idc))
+ 		return 8;
+-	chroma_format_idc = h264_rbsp_ue(&r);
+-	if (chroma_format_idc < 0 || (chroma_format_idc == 3 && h264_rbsp_bit(&r) < 0))
++	*chroma_format_idc = h264_rbsp_ue(&r);
++	if (*chroma_format_idc < 0 || (*chroma_format_idc == 3 && h264_rbsp_bit(&r) < 0))
+ 		return 0;
+ 	bit_depth = h264_rbsp_ue(&r);
+ 	return bit_depth < 0 ? 0 : bit_depth + 8;
+ }
+ 
+-/* The luma bit depth of the last SPS ahead of a packet's first slice, 0 if none */
+-u32 codec_h264_packet_bit_depth(const u8 *data, u32 size)
++/*
++ * The luma bit depth of the last SPS ahead of a packet's first slice, 0 if none, and its chroma
++ * format, 4:2:0 if none
++ */
++u32 codec_h264_packet_bit_depth(const u8 *data, u32 size, int *chroma_format_idc)
+ {
+ 	u32 i, type, bit_depth, last = 0;
++	int chroma;
++
++	*chroma_format_idc = 1;
+ 
+ 	for (i = 0; i + 4 < size; i++) {
+ 		if (data[i] || data[i + 1] || data[i + 2] != 1)
+@@ -246,9 +253,11 @@
+ 			break;
+ 		if (type != 7)
+ 			continue;
+-		bit_depth = h264_sps_bit_depth(data + i + 4, size - i - 4);
+-		if (bit_depth)
++		bit_depth = h264_sps_bit_depth(data + i + 4, size - i - 4, &chroma);
++		if (bit_depth) {
+ 			last = bit_depth;
++			*chroma_format_idc = chroma;
++		}
+ 	}
+ 	return last;
+ }
+@@ -273,11 +282,12 @@
+ {
+ 	struct codec_h264 *h264 = sess->priv;
+ 	const u8 *data = vb2_plane_vaddr(vb, 0);
++	int chroma_format_idc;
+ 	u32 bit_depth;
+ 
+ 	if (!h264 || !data)
+ 		return payload_size;
+-	bit_depth = codec_h264_packet_bit_depth(data, payload_size);
++	bit_depth = codec_h264_packet_bit_depth(data, payload_size, &chroma_format_idc);
+ 	if (bit_depth)
+ 		h264->bit_depth = bit_depth;
+ 	return payload_size;
+--- a/vdec/codec_h264.h
++++ b/vdec/codec_h264.h
+@@ -11,7 +11,7 @@
+ 
+ extern struct amvdec_codec_ops codec_h264_ops;
+ 
+-u32 codec_h264_packet_bit_depth(const u8 *data, u32 size);
++u32 codec_h264_packet_bit_depth(const u8 *data, u32 size, int *chroma_format_idc);
+ bool codec_h264_packet_has_slice(const u8 *data, u32 size);
+ 
+ #endif
+--- a/vdec/codec_h264_g12a.c
++++ b/vdec/codec_h264_g12a.c
+@@ -799,6 +799,7 @@
+ {
+ 	struct codec_h264_multi *h264 = sess->priv;
+ 	const u8 *data = vb2_plane_vaddr(vb, 0);
++	int chroma_format_idc;
+ 	u32 bit_depth;
+ 
+ 	if (!h264)
+@@ -808,9 +809,17 @@
+ 		amvdec_remove_ts(sess, vb->timestamp);	/* no picture carries it */
+ 	if (!data)
+ 		return payload_size;
+-	bit_depth = codec_h264_packet_bit_depth(data, payload_size);
++	bit_depth = codec_h264_packet_bit_depth(data, payload_size, &chroma_format_idc);
+ 	if (bit_depth)
+ 		WRITE_ONCE(h264->bit_depth, bit_depth);
++	/* refused now: the firmware would stall on the stream and time out 2 s later */
++	if (bit_depth > 8 || chroma_format_idc != 1) {
++		dev_err(sess->core->dev,
++			"H.264 at %u bits, chroma format %d: past the decoder's 8-bit 4:2:0\n",
++			bit_depth, chroma_format_idc);
++		amvdec_abort(sess);
++		return 0;
++	}
+ 	return payload_size;
+ }
+ 

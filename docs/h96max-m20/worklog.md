@@ -2706,3 +2706,15 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - 6.18.68 with `0067`, its modules copied in for the run: the whole `--suite decode` through without
   a reset, 49 passing, 12 refused, 21 `broken` with no picture, the same kinds as 7.3.8's. The reset
   during the decode suite is gone on both kernels.
+
+## 2026-12-14 — H.264 not 8-bit 4:2:0 refused at its SPS
+
+- A grey H.264 stream on 7.3.8: taken, the firmware no progress for 2 s, the session aborted; FFmpeg
+  saw `capture POLLERR` and no picture, `video.py` called it `broken`.
+- `meson-codecs/0068`: the SPS parser reads the chroma format beside the bit depth, and the
+  multi-instance codec aborts a stream not 8-bit 4:2:0 at the packet carrying its SPS, logging "past
+  the decoder's 8-bit 4:2:0". `video.py`: on `meson`, no picture with such a line in `dmesg` is
+  refused.
+- 7.3.9 and 6.18.68 by `kexec_once.py --kernel=`, their modules copied in for the run: H.264 4:2:2,
+  4:2:2 MBAFF and frame, 4:0:0 and 10-bit, 8 cases, refused, no firmware timeout; the 8-bit 4:2:0
+  cases as before.

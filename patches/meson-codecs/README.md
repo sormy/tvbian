@@ -75,6 +75,7 @@ in-tree: `patches/linux-meson/` `0002` puts meson-sm1-codecs's decoder under
 | `0065` | a stream past its format's largest picture refused                   |
 | `0066` | H.264 encoder CBR, and a stream's rate paid back towards its bitrate |
 | `0067` | VDEC1's DMA drained after a firmware timeout, before its reset       |
+| `0068` | H.264 not 8-bit 4:2:0 refused at its SPS, not after a 2 s stall      |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |
