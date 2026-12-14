@@ -1,0 +1,22 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] drm/rockchip: vop2: Start a plane at the range its property declares
+
+The plane's COLOR_RANGE property declares limited range as its default,
+yet the plane state is reset to full range. A client that sets no range,
+showing a decoder's limited-range NV12, gets its levels wrong: through
+an RGB overlay its luma is not expanded, and an NV12 writeback gives
+code 58 back as 66 (16 + 58 * 219 / 255). Keep the declared default, as
+other drivers do.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+@@ -9047,7 +9047,6 @@
+ 	vpstate->base.zpos = win->zpos;
+ 	vpstate->alpha_map = 0x8000ff00;
+ 	vpstate->base.color_encoding = DRM_COLOR_YCBCR_BT709;
+-	vpstate->base.color_range = DRM_COLOR_YCBCR_FULL_RANGE;
+ }
+ 
+ static struct drm_plane_state *vop2_atomic_plane_duplicate_state(struct drm_plane *plane)

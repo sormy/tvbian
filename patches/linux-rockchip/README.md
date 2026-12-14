@@ -13,6 +13,7 @@ the branch tip Rockchip has fixed part of two, so those carry only the rest.
 | `drm-rockchip-vop2-writeback-rgb888`                    | writeback's 24-bit format offered as RGB888, the byte order it writes                     |
 | `drm-rockchip-vop2-writeback-packed-rows`               | RK3528 writeback: a width or pitch its packed rows cannot fill refused                    |
 | `drm-rockchip-vop2-writeback-overflow-fails`            | RK3528 writeback: a capture whose FIFO filled fails, not handed out part black            |
+| `drm-rockchip-vop2-yuv-plane-limited-range-by-default`  | a YUV plane that sets no range read as full range, its levels wrong                       |
 | `drm-rockchip-vop2-writeback-composite-refused`         | RK3528 writeback of the composite output refused: the engine writes none of it            |
 | `drm-rockchip-tve-unknown-connector`                    | the AV jack, never sensed, seen as connected: the console 720x576 on HDMI                 |
 | `phy-rockchip-inno-usb2-supplies-before-vbus`           | a WARN at the USB2 PHY's deferred probe, its OTG VBUS put still on                        |
