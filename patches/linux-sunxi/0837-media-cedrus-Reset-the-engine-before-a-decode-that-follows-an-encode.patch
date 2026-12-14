@@ -1,0 +1,49 @@
+From f3c4fd4725dc85df7628804aa3c931e87e75e7cf Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 14 Dec 2026 13:12:37 -0500
+Subject: [PATCH] media: cedrus: Reset the engine before a decode that follows
+ an encode
+
+On the H616, an H.264 decode triggered right after an H.264 encode
+sometimes never raises its interrupt: decoding a 1080p60 stream while
+encoding 1616x1080 at once timed out twice in about 3000 switches from
+encoding to decoding, and never between two decodes. The engine was
+sync-idle at every switch, and resetting the decoder alone through
+VE_RESET still left a timeout every few minutes.
+
+Allwinner's VE library resets the whole engine for either half. Do the
+same when the decoder finds the engine still in encoder mode: no
+timeout in 600 s over about 14700 such switches, every decoded frame
+identical to a decode alone, and the encoder's rate unchanged.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ drivers/staging/media/sunxi/cedrus/cedrus_dec.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_dec.c b/drivers/staging/media/sunxi/cedrus/cedrus_dec.c
+index 9de5e23b3..14da489de 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_dec.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_dec.c
+@@ -8,6 +8,7 @@
+  * Author: Paul Kocialkowski <paul.kocialkowski@bootlin.com>
+  */
+ 
++#include <linux/reset.h>
+ #include <linux/types.h>
+ #include <linux/videodev2.h>
+ 
+@@ -210,6 +211,10 @@ int cedrus_dec_format_coded_configure(struct cedrus_context *ctx)
+ 			 VE_MODE_BODYBUF_1K_ALIGNED |
+ 			 VE_MODE_COMPRESS_MODE_AFBC;
+ 
++	/* A decode can hang on an engine the encoder ran last. */
++	if (cedrus_read(dev, VE_MODE_REG) & VE_MODE_ENC_ENABLE)
++		reset_control_reset(dev->reset);
++
+ 	cedrus_write(dev, VE_MODE_REG, value);
+ 
+ 	return 0;
+-- 
+2.56.1
+

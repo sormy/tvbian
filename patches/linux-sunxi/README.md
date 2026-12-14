@@ -93,6 +93,7 @@ for its API, and rewrites of top-level ones it takes in their place (`0103`, `02
 | `0828`         | Cedrus: a JPEG it cannot decode refused at QBUF                                     |
 | `0829`         | Cedrus: a 4:1:1 JPEG decoded into planar 4:1:1                                      |
 | `0830`         | Cedrus: only the picture formats the coded format and its depth produce             |
+| `0837`         | Cedrus: the engine reset before a decode that follows an encode                     |
 | `0831`         | sun4i: an idle plane's flip done before the writeback waits                         |
 | `0832`         | sun4i writeback: unscaled RGB past the H616's 2048 pixels, to 297 MHz               |
 | `0833`         | sun4i writeback: its RCQ fetch waited for two of the mode's frames                  |
@@ -354,6 +355,10 @@ capture takes the next frame, with the address group `ADDR_SWITCH` bit 20 select
 capture that differs from the running one only in its addresses goes into the other group and is
 started at once; any other change waits for the engine to go idle. 60 captures a second at 1080p60,
 each the picture its commit showed. Not yet submitted.
+
+`0837` is ours: on the H616, an H.264 decode triggered right after an H.264 encode sometimes raises
+no interrupt, twice in about 3000 such switches. Resetting the decoder alone was not enough; the
+whole engine is reset, as Allwinner's VE library does for either half. Not yet submitted.
 
 `0284` is ours, a fix to `0251`. `0251` lets the writeback interrupt complete a self-timed CRTC's
 flip from its state's event, but the TCON interrupt took that path too: a vblank between a
