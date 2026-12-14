@@ -2730,3 +2730,13 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - Today's 7.3.9 entered by kexec from that failing 7.3.7, and again from itself: 1080p H.264 5 of 5
   frames, no firmware failure. Rebooted through U-Boot, 7.3.7 decodes 5 of 5 again.
 - Results taken on a 7.3.7 entered by kexec from a newer kernel are not evidence about the decoder.
+
+## 2026-12-14 — H.264 with B pictures in lockstep
+
+- mpv's VA decode on 7.3.7 (built 2026-11-30) stalled on a 1080p60 High stream that declares
+  `max_num_reorder_frames=2`: 4 packets queued, no picture.
+- `video.py --suite lockstep` now sends such a stream too, x264's default B pictures, and awaits
+  every picture but the last 2 before each next packet, its parameter sets with the first picture or
+  in a packet of their own as a VA driver sends them. The published 6.18.68-1 and today's 7.3.9: 10
+  of 10 each way, none late. The holding is not in today's decoder; the VA driver's backend, or the
+  older 7.3.7, is the next look, on the VA driver's page.
