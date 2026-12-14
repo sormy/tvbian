@@ -646,3 +646,16 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   H.264 shades pass 60 of 60 with both. Played at twice the rate, `grim` reads 13 frames in 8 s, too
   coarse: every jump back is the loop's, with both. The stable export goes in on the export log's
   moved memory: a stale picture is wrong whatever its rate.
+
+## 2026-12-13 — the M20's exported surfaces composited as zeros
+
+- `mpv.export-order` on the H313, 6.18.66: 60 frames as stepped, with `stream.deb` and `own2.deb`.
+- The M20, 7.3.8: the copy into a surface's own memory syncs both dma-bufs around it, and the
+  engine's own buffers (`stream.deb`) show the same zeros, so not the copy. labwc's headless GLES2
+  renderer on `card1` lists NV12 as a texture format and logs no import failure; dmesg stays quiet.
+  The M2 Plus, the same Mali-450 and Mesa build (`25.0.7-2+deb13u1~0+local`) on 6.1, shows each
+  frame: the difference is the box or its kernel. Neither the generator nor an environment file sets
+  liftoff.
+- Ruled out as comparisons: GStreamer's `v4l2h264dec` into `waylandsink`, dmabuf or copied, ends the
+  2 s clip before a capture lands; mpv's `--vo=gpu` on GLES2 shows red-tinted wrong colours on both
+  boxes. Next: an EGL import of an exported surface with a known picture, read back, on both.
