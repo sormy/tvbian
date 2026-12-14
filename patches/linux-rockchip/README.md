@@ -4,34 +4,34 @@ Board-independent fixes for Rockchip's vendor kernel. TVBian's `kernel/rk35xx.co
 `rockchip-linux/kernel` `develop-6.1`; `kernel/rk35xx-next.conf` applies those it lists to 6.12. At
 the branch tip Rockchip has fixed part of two, so those carry only the rest.
 
-| Patch                                                   | Fixes                                                                             |
-| ------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `input-remotectl-share-pwm-irq`                         | the IR power key as a wake source; Rockchip fixed the IRQ choice                  |
-| `net-stmmac-skip-absent-mdio-reset-gpio`                | a WARN + ~416 lines of trace at every boot; Rockchip fixed one call site          |
-| `bluetooth-hci-h4-serdev`                               | serdev `hci_h4`: BT with no `hciattach`, once it answers steadily                 |
-| `bluetooth-hci-h4-aic8800-bdaddr`                       | the AIC8800's BT on a made-up address: Wi-Fi's + 1 instead                        |
-| `drm-rockchip-vop2-writeback-rgb888`                    | writeback's 24-bit format offered as RGB888, the byte order it writes             |
-| `drm-rockchip-tve-unknown-connector`                    | the AV jack, never sensed, seen as connected: the console 720x576 on HDMI         |
-| `phy-rockchip-inno-usb2-supplies-before-vbus`           | a WARN at the USB2 PHY's deferred probe, its OTG VBUS put still on                |
-| `drm-rockchip-tve-composite-connector`                  | the AV jack as `TV-1`, not `Composite-1` as on every other SoC                    |
-| `drm-rockchip-vop2-esmart-lb-mode-param`                | the Esmart line buffers' split from the command line, over the tree's             |
-| `drm-rockchip-dw-hdmi-rk3528-hpd-at-detect`             | the RK3528's hot-plug read again at each detect, not only at probe                |
-| `drm-rockchip-dw-hdmi-max-bpc-deep-colour`              | a player's max bpc 10 gets 10-bit HDMI, BT.2020 as YCbCr                          |
-| `drm-lima-devfreq-rockchip-opp`                         | the GPU on SCMI: no rate set while it is off, which resets the SoC                |
-| `drm-lima-mmu-hard-reset-before-the-dte-test`           | the GPU after a kexec: the MMU reset before its DTE write test                    |
-| `opp-leave-a-table-outliving-its-user-as-new`           | lima loaded again: its OPP table left with no current OPP, `-EBUSY` otherwise     |
-| `drm-lima-set-pp-bus-stop-bit-before-hard-reset`        | 6.1 only, upstream `a9da58c86e3b`: no GPU wedged by a job timeout's reset         |
-| `drm-rockchip-no-render-node`                           | the display on `renderD128`: Mesa's scanout buffers refused, WebKit dies          |
-| `drm-rockchip-vop2-hdr-ext-data-size`                   | a short `HDR_EXT_DATA` blob read past its end; Rockchip's 3108-byte refused       |
-| `watchdog-dw-wdt-stop-at-power-off`                     | the watchdog stopped at power-off: the box not back on its own ~80 s later        |
-| `video-rockchip-mpp-rkvenc2-job-timeout-past-the-frame` | an encode past 73 Mpx reset mid-frame, the encoder dead until a reboot            |
-| `video-rockchip-mpp-vdpu2-rk3528-past-its-size-refused` | an RK3528 VP8, MPEG-2 or MPEG-4 picture past 120x127 macroblocks or 8160, refused |
-| `video-rockchip-mpp-rkvenc2-niu-reset`                  | the encoder dead until a reboot after a reset its safe clear failed               |
-| `6.12/devfreq-event-rockchip-dfi-rk3528`                | 6.12 only: no RK3528 DFI, so the DDR never scales                                 |
-| `6.12/regulator-pwm-init-voltage-over-boot-on-duty`     | a PWM rail starts at its init voltage, not its maximum                            |
-| `6.1/drm-lima-spurious-timeouts`                        | 6.1 only: upstream's check for a GPU job done while its timeout ran               |
-| `6.1/drm-lima-increase-default-job-timeout-to-10s`      | 6.1 only: upstream's 10 s job limit, not 500 ms; imported as upstream wrote it    |
-| `mmc-dw-mmc-rockchip-per-host-inherit`                  | `static bool inherit` in `dw_mci_v2_execute_tuning()` — **not needed here**       |
+| Patch                                                   | Fixes                                                                                     |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `input-remotectl-share-pwm-irq`                         | the IR power key as a wake source; Rockchip fixed the IRQ choice                          |
+| `net-stmmac-skip-absent-mdio-reset-gpio`                | a WARN + ~416 lines of trace at every boot; Rockchip fixed one call site                  |
+| `bluetooth-hci-h4-serdev`                               | serdev `hci_h4`: BT with no `hciattach`, once it answers steadily                         |
+| `bluetooth-hci-h4-aic8800-bdaddr`                       | the AIC8800's BT on a made-up address: Wi-Fi's + 1 instead                                |
+| `drm-rockchip-vop2-writeback-rgb888`                    | writeback's 24-bit format offered as RGB888, the byte order it writes                     |
+| `drm-rockchip-tve-unknown-connector`                    | the AV jack, never sensed, seen as connected: the console 720x576 on HDMI                 |
+| `phy-rockchip-inno-usb2-supplies-before-vbus`           | a WARN at the USB2 PHY's deferred probe, its OTG VBUS put still on                        |
+| `drm-rockchip-tve-composite-connector`                  | the AV jack as `TV-1`, not `Composite-1` as on every other SoC                            |
+| `drm-rockchip-vop2-esmart-lb-mode-param`                | the Esmart line buffers' split from the command line, over the tree's                     |
+| `drm-rockchip-dw-hdmi-rk3528-hpd-at-detect`             | the RK3528's hot-plug read again at each detect, not only at probe                        |
+| `drm-rockchip-dw-hdmi-max-bpc-deep-colour`              | a player's max bpc 10 gets 10-bit HDMI, BT.2020 as YCbCr                                  |
+| `drm-lima-devfreq-rockchip-opp`                         | the GPU on SCMI: no rate set while it is off, which resets the SoC                        |
+| `drm-lima-mmu-hard-reset-before-the-dte-test`           | the GPU after a kexec: the MMU reset before its DTE write test                            |
+| `opp-leave-a-table-outliving-its-user-as-new`           | lima loaded again: its OPP table left with no current OPP, `-EBUSY` otherwise             |
+| `drm-lima-set-pp-bus-stop-bit-before-hard-reset`        | 6.1 only, upstream `a9da58c86e3b`: no GPU wedged by a job timeout's reset                 |
+| `drm-rockchip-no-render-node`                           | the display on `renderD128`: Mesa's scanout buffers refused, WebKit dies                  |
+| `drm-rockchip-vop2-hdr-ext-data-size`                   | a short `HDR_EXT_DATA` blob read past its end; Rockchip's 3108-byte refused               |
+| `watchdog-dw-wdt-stop-at-power-off`                     | the watchdog stopped at power-off: the box not back on its own ~80 s later                |
+| `video-rockchip-mpp-rkvenc2-job-timeout-past-the-frame` | an encode past 73 Mpx reset mid-frame, the encoder dead until a reboot                    |
+| `video-rockchip-mpp-vdpu2-rk3528-past-its-size-refused` | an RK3528 VP8, MPEG-1, MPEG-2 or MPEG-4 picture past 120x127 macroblocks or 8160, refused |
+| `video-rockchip-mpp-rkvenc2-niu-reset`                  | the encoder dead until a reboot after a reset its safe clear failed                       |
+| `6.12/devfreq-event-rockchip-dfi-rk3528`                | 6.12 only: no RK3528 DFI, so the DDR never scales                                         |
+| `6.12/regulator-pwm-init-voltage-over-boot-on-duty`     | a PWM rail starts at its init voltage, not its maximum                                    |
+| `6.1/drm-lima-spurious-timeouts`                        | 6.1 only: upstream's check for a GPU job done while its timeout ran                       |
+| `6.1/drm-lima-increase-default-job-timeout-to-10s`      | 6.1 only: upstream's 10 s job limit, not 500 ms; imported as upstream wrote it            |
+| `mmc-dw-mmc-rockchip-per-host-inherit`                  | `static bool inherit` in `dw_mci_v2_execute_tuning()` — **not needed here**               |
 
 The sunxi kernels apply `6.12/bluetooth-hci-h4-serdev` too, against mainline's `hci_h4`.
 

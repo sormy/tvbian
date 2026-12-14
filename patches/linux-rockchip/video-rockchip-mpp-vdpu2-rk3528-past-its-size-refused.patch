@@ -13,6 +13,10 @@ MPEG-2 and MPEG-4 stop at the same three on the RK3518: 1920x1088,
 1920x1104 and 1360x1552 reset the engine on every picture. MPP's own
 parsers refuse past 1920x1088, which a caller of the kernel need not.
 
+MPEG-1 too, on the HK1 through MPP's MPEG-2 parser with its check
+lifted: the three decode as software does; 1936x1088, 1920x1104 and
+1360x1552 reset the engine, and 1024x2048 decodes garbage with no fault.
+
 Refuse such a task past any of the three when the task is set up, on
 these chips only, where they were measured: mainline rates other chips'
 VDPU2 VP8 to 3840x2160.
@@ -57,7 +61,7 @@ diff --git a/drivers/video/rockchip/mpp/mpp_vdpu2.c b/drivers/video/rockchip/mpp
  };
  
  static struct mpp_hw_info vdpu_v2_hw_info = {
-@@ -297,6 +311,29 @@ static int vdpu_extract_task_msg(struct
+@@ -297,6 +311,30 @@ static int vdpu_extract_task_msg(struct
  	return 0;
  }
  
@@ -69,6 +73,7 @@ diff --git a/drivers/video/rockchip/mpp/mpp_vdpu2.c b/drivers/video/rockchip/mpp
 +
 +	switch (VDPU2_GET_FORMAT(task->reg[VDPU2_REG_SYS_CTRL_INDEX])) {
 +	case VDPU2_FMT_VP8D:
++	case VDPU2_FMT_MPEG1D:
 +	case VDPU2_FMT_MPEG2D:
 +	case VDPU2_FMT_MPEG4D:
 +		break;

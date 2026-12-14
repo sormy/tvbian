@@ -18,13 +18,14 @@ then missing features, the most used first; then performance short of stock or t
       output-off check failed on the M2 Plus with capture through the writeback: no refusal in 20 s.
 - [ ] **A full-range client gets full-range pictures from the writeback.** It writes limited-range
       YUV and Sunshine marks the stream full range when Moonlight asks: black shows as `#101010`.
-- [ ] **Each engine refuses a picture past its size, in the kernel.** VDPU2's MPEG-1 and H.263 past
-      1080p are refused only by MPP, before the kernel, and their engine limits are unmeasured; its
-      VP8, MPEG-2 and MPEG-4 are refused past 120 by 127 macroblocks, 8160 in all.
-- [ ] **MPP and FFmpeg leave VDPU2's size to the kernel**: MPP's MPEG-2 and MPEG-4 parsers and
-      FFmpeg's `0031` refuse past 1920x1088, though the engine decodes 1360x1536 and 1024x2032 and
-      the kernel refuses past its size. First MPEG-1 and H.263 are measured and refused in the
-      kernel; then `video.py`'s decode suite reaches the kernel's refusal.
+- [ ] **VDPU2 refuses an H.263 picture past its size, in the kernel.** MPP's parser takes the
+      standard sizes alone, to 1408x1152, inside the engine's 120 by 127 macroblocks; a custom-size
+      picture sent past MPP reaches the engine unchecked, its limit unmeasured. VP8, MPEG-1, MPEG-2
+      and MPEG-4 are refused past it.
+- [ ] **MPP and FFmpeg leave VDPU2's size to the kernel**: MPP's MPEG-2 parser, which takes MPEG-1
+      too, its MPEG-4 parser and FFmpeg's `0031` refuse past 1920x1088, though the engine decodes
+      1360x1536 and 1024x2032 and the kernel refuses past its size. Then `video.py`'s decode suite
+      reaches the kernel's refusal.
 - [ ] **VDPU2 and rkvdec in their power domains**, `PD_VPU` and `PD_RKVDEC`, as the encoder is:
       their CRU reset is unfenced too, though no soft reset has failed on them yet.
 - [ ] **The encoder recovers from a job it cannot finish, without a reboot.** With its bus interface
