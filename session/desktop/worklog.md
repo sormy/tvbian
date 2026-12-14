@@ -1058,3 +1058,18 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   VA, 8.7 received a second, 5.0 new pictures: no longer black, slow.
 - `tvb-va-driver`'s postinst now triggers `dma_heap` with `drm`: installed on the M20, the heap went
   from `root` 0600 to `video` 0660 without a reboot.
+
+## 2026-12-14 — the H313's stream showed no new pictures
+
+- On 6.18.68-1 (cold boot), local Mesa, wlroots, labwc, `tvb-desktop` and Sunshine with `0008`:
+  Moonlight received 28 pictures a second, all the desktop's flat gray, while mpv played the stream
+  check's clip full screen. `grim` showed the clip.
+- Ruled out: the kernel's writeback (`display.py`: every format and scale right); the screencopy
+  path (gdb in labwc: each copy takes the writeback, its fence, its done, no failure); the VA driver
+  (a `DMA_BUF_SYNC` around the encoder's input copy, and reverting `b3b12f5`: still 0.0).
+- The plane state while mpv played: the clip on plane 0 (NV12, zpos 0) under the XR24 primary (zpos
+  1). labwc had asked for the layer over the output (`underlay 0`); libliftoff's log put it on plane
+  33 at zpos 2 against the composition's 0, yet no zpos was written.
+- The box ran Debian's `libliftoff0 0.5.0-1.1`: the baseline reset had purged ours, and my reinstall
+  of the held desktop stack missed it. Ours installed: the video plane at zpos 1 over the primary's
+  0, and the stream at 27.5 new pictures a second.

@@ -456,8 +456,10 @@ to probe:
 - [ ] **Sunshine streams the M20's desktop at full rate**: on 6.18.68-1 (cold boot), local Mesa,
       wlroots, labwc and Sunshine with `0008`, HEVC by VA: 8.7 received a second, 5.0 new pictures,
       host latency 248 ms.
-- [ ] **Sunshine's H313 stream shows new pictures**: on 6.18.68-1 (cold boot), the same local
-      packages: 28.4 received a second, 0.0 new pictures, while mpv's VA picture is right in `grim`.
+- [ ] **The desktop names the libliftoff it needs**: `tvb-desktop` forces libliftoff on VOP2 and
+      DE3, where only ours (`0014`) writes a plane's zpos. With Debian's, a video meant over the
+      desktop goes on a plane under it, hidden on the screen and in Sunshine's stream. No package
+      says so: our wlroots installs over Debian's libliftoff.
 - [ ] **Panfrost refuses a dma-buf it cannot import**: given a `memfd`, `panfrost_bo_import` gets no
       GEM handle and dereferences the missing buffer (`pan_bo.c:494`): Sunshine crashed on the H313,
       where lima returns `EGL_BAD_ALLOC`. A Mesa patch upstream can take.
