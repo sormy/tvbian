@@ -74,6 +74,7 @@ in-tree: `patches/linux-meson/` `0002` puts meson-sm1-codecs's decoder under
 | `0064` | OUTPUT buffers hold the parser's padding and start code              |
 | `0065` | a stream past its format's largest picture refused                   |
 | `0066` | H.264 encoder CBR, and a stream's rate paid back towards its bitrate |
+| `0067` | VDEC1's DMA drained after a firmware timeout, before its reset       |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |

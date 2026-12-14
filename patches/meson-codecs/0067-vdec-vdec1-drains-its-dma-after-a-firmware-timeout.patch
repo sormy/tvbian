@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 14 Dec 2026 10:30:00 -0500
+Subject: [PATCH] media: meson: vdec: vdec1 drains its DMA after a firmware
+ timeout
+
+After a firmware timeout the teardown stopped VDEC1's CPUs without
+waiting for their IMEM and LMEM DMA, as the vendor's amvdec_stop() does
+in every case, then reset them and isolated VDEC1. On the GXLX2 a
+damaged interlaced H.264 stream hung the box after such a timeout, once
+in two to ten rounds of it. Wait for both DMAs and the LMEM write
+responses, bounded as on the clean path, before the reset: 25 rounds,
+1,750 timeouts, no hang.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/vdec/vdec_1.c
++++ b/vdec/vdec_1.c
+@@ -303,6 +303,7 @@
+ 
+ 	amvdec_write_dos(core, MPSR, 0);
+ 	amvdec_write_dos(core, CPSR, 0);
++	vdec_1_wait_dma_idle(core);
+ 	/* Vendor dos_gclk_en_set(false) gates the inactive decoder core. */
+ 	amvdec_clear_dos_bits(core, DOS_GCLK_EN0, 0x3ff);
+ }
+@@ -367,6 +368,7 @@
+ 	} else {
+ 		amvdec_write_dos(core, MPSR, 0);
+ 		amvdec_write_dos(core, CPSR, 0);
++		vdec_1_wait_dma_idle(core);
+ 	}
+ 	if (!READ_ONCE(sess->hardware_stalled) && sess->priv)
+ 		codec_ops->stop(sess);

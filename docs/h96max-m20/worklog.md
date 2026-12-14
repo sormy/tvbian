@@ -2680,3 +2680,15 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - A debug build skipping and reporting any DOS register access while VDEC1 is off: 9 rounds clean,
   the 10th hung with no such access, 60 s after its abort, the last line "unable to reorder H.264 L0
   references: -22". No teardown race; the stall comes from the decoder at work.
+
+## 2026-12-14 — VDEC1 drains its DMA after a firmware timeout
+
+- After a firmware timeout the teardown wrote `MPSR` and `CPSR` 0 and went on to reset both firmware
+  CPUs and isolate VDEC1, without the bounded waits on `IMEM_DMA_CTRL`, `LMEM_DMA_CTRL` and
+  `WRRSP_LMEM` the clean path makes, as the vendor's `amvdec_stop` does in every case.
+- `meson-codecs/0067` makes them on the stalled path, in `vdec_1_stop` and `vdec_1_suspend`. 7.3.8
+  by `kexec_once.py`, the built `meson-vdec.ko` loaded in place of the installed one: 20 rounds of
+  `--suite corrupt --only '^h264i-1920x1080$'`, all four damages passing each round, 1,400 firmware
+  timeouts and aborts, no hang, no wait running out.
+- 6.18.68 by `kexec_once.py --kernel=`, its modules copied in for the run and removed after: 5
+  rounds, 350 firmware timeouts and aborts, no hang.

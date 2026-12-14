@@ -61,8 +61,9 @@ then missing features, the most used first; then performance short of stock or t
       once, the box silent for about 15 minutes before its watchdog, then 600 damaged decodes
       without; on 6.18.67, `h264i422:dense` once of 25 past its 20 s, the box up; on 7.3.7,
       2026-12-12, `h264:header`, the suite's first case, twice in a row, each reset by systemd's
-      watchdog; on 7.3.8 from 2026-12-14's tree, `h264i:dense` after 6 cases passed. See the
-      appendix.
+      watchdog; on 7.3.8 from 2026-12-14's tree, `h264i:dense` after 6 cases passed. With
+      `meson-codecs/0067`, 20 rounds of `h264i` at 1080p, no hang; the whole corrupt suite next,
+      then `known.conf`'s skip goes. See the appendix.
 - [ ] **A clean HEVC decode is bit-exact after any damaged run on 6.18**: once on the M20, late in a
       full `video.py --suite corrupt`, clean HEVC failed 4 of 5 and MPEG-4 once; not reproduced
       since.
@@ -296,5 +297,8 @@ build below ran from `DEBUG_PATCHES`, never shipped.
   none in 10 rounds, the 10th hanging.
 - The parser is idle at every power-off: 2,211 of them, none waiting.
 - With a 100 ms pause after each teardown step, the last mark before a hang is "reset, isolating".
-- Open: the firmware CPU at isolation (the stalled path only writes `MPSR` and `CPSR` 0), a second
-  memory port of VDEC1's outside the fence, and another context in the 100 ms after the mark.
+- The stalled path skipped the waits for the firmware CPUs' IMEM and LMEM DMA and their write
+  responses, which the vendor's `amvdec_stop` makes in every case, before resetting the CPUs and
+  isolating VDEC1. `0067` makes them there too: 20 rounds, 1,400 firmware timeouts and aborts, no
+  hang, against one in two to ten rounds before; no wait ever ran out, so the DMA was idle within
+  the bound each time.
