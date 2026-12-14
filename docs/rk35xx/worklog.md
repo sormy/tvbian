@@ -427,3 +427,13 @@ The vendor kernel, 6.1: its patches and fixes.
   deferred device on 6.1.172 or 6.12.69; 6.1's `/dev/vendor_storage` there and opening.
 - 6.12.69, installed or built, has no `/dev/vendor_storage`: its series dropped the eMMC backend,
   `sdmmc_vendor_storage.c`, that 6.1 has. A todo.
+
+## 2026-12-14 — the M2 Plus's YUV plane levels, rechecked
+
+- The M2 Plus, installed 6.1.172, `display.py --only writeback_stream`: 11 of 64 points off, code 58
+  back as 66, through an RGB overlay (`RGB888_1X24`) with the plane at full range: the full-range
+  default `drm-rockchip-vop2-yuv-plane-limited-range-by-default` fixed.
+- The patched 6.1.172 by `kexec_once.py --kernel=`: 0 of 64 off through the RGB overlay at 60 Hz and
+  through a YUV overlay (`color_format` `ycbcr444`, `YUV8_1X24`) at 120 Hz.
+- The installed 6.1.172 through that YUV overlay: 0 of 64 off as well. The earlier report of the
+  compression on a YUV overlay does not reproduce; its numbers are the RGB overlay's.
