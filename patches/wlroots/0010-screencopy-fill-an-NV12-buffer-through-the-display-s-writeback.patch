@@ -13,11 +13,14 @@ A DRM writeback connector blends a CRTC's planes into a buffer, scaled
 to its size, as the display shows them. Where the output's CRTC has
 one, a whole-output frame offers NV12 before its other formats. An
 NV12 dmabuf copied into is tested against the kernel, then attached as
-the writeback's framebuffer to the output's next buffer commit; the
-frame is ready once the job's out-fence signals, a frame later. Planes
-stay planes: the frame takes no render lock. A buffer the writeback
-refuses, a size it cannot scale to, fails the frame rather than the
-client, which may retry in another format.
+the writeback's framebuffer to the output's next buffer commit. The
+job's out-fence goes into the buffer as its write fence and the frame
+is ready at once: its reader waits on the buffer, as on a rendered
+copy, and asks for the next frame a refresh earlier. Where the kernel
+cannot take the fence, the frame is ready once it signals, a frame
+later. Planes stay planes: the frame takes no render lock. A buffer
+the writeback refuses, a size it cannot scale to, fails the frame
+rather than the client, which may retry in another format.
 
 The writeback connector attaches to the CRTC on the first job and stays
 attached until the output is disabled; the kernel counts the attach as
@@ -33,8 +36,8 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
  include/backend/drm/properties.h      |   2 +
  include/wlr/backend/drm.h             |  23 ++++++++
  include/wlr/types/wlr_screencopy_v1.h |   5 ++
- types/wlr_screencopy_v1.c             | 104 +++++++++++++++++++++++++++++++++-
- 9 files changed, 312 insertions(+), 2 deletions(-)
+ types/wlr_screencopy_v1.c             | 127 ++++++++++++++++++++++++++++++++-
+ 9 files changed, 335 insertions(+), 2 deletions(-)
 
 diff --git a/backend/drm/atomic.c b/backend/drm/atomic.c
 index df3a6aa..341fd34 100644
@@ -426,7 +429,7 @@ index c1e990f..d80ae40 100644
  
  struct wlr_screencopy_manager_v1 *wlr_screencopy_manager_v1_create(
 diff --git a/types/wlr_screencopy_v1.c b/types/wlr_screencopy_v1.c
-index acd584d..6551029 100644
+index acd584d..40721e2 100644
 --- a/types/wlr_screencopy_v1.c
 +++ b/types/wlr_screencopy_v1.c
 @@ -1,5 +1,7 @@
@@ -437,7 +440,7 @@ index acd584d..6551029 100644
  #include <drm_fourcc.h>
  #include <wlr/interfaces/wlr_output.h>
  #include <wlr/render/allocator.h>
-@@ -10,6 +12,10 @@
+@@ -10,7 +12,12 @@
  #include <wlr/util/box.h>
  #include <wlr/util/log.h>
  #include <wlr/util/transform.h>
@@ -446,9 +449,11 @@ index acd584d..6551029 100644
 +#include <wlr/backend/drm.h>
 +#endif
  #include "wlr-screencopy-unstable-v1-protocol.h"
++#include "render/dmabuf.h"
  #include "render/pixel_format.h"
  #include "render/wlr_renderer.h"
-@@ -137,7 +143,11 @@ static void frame_destroy(struct wlr_screencopy_frame_v1 *frame) {
+ 
+@@ -137,7 +144,11 @@ static void frame_destroy(struct wlr_screencopy_frame_v1 *frame) {
  	if (frame == NULL) {
  		return;
  	}
@@ -461,7 +466,7 @@ index acd584d..6551029 100644
  		wlr_output_lock_attach_render(frame->output, false);
  		if (frame->cursor_locked) {
  			wlr_output_lock_software_cursors(frame->output, false);
-@@ -279,6 +289,37 @@ out:
+@@ -279,6 +290,59 @@ out:
  	return ok;
  }
  
@@ -476,6 +481,22 @@ index acd584d..6551029 100644
 +	return 0;
 +}
 +
++/* The writeback's fence in the buffer itself, for its reader to wait on */
++static bool frame_fence_buffer(struct wlr_screencopy_frame_v1 *frame, int fence) {
++	struct wlr_dmabuf_attributes dmabuf;
++	if (!dmabuf_check_sync_file_import_export() ||
++			!wlr_buffer_get_dmabuf(frame->buffer, &dmabuf)) {
++		return false;
++	}
++	for (int i = 0; i < dmabuf.n_planes; i++) {
++		if ((i == 0 || dmabuf.fd[i] != dmabuf.fd[i - 1]) &&
++				!dmabuf_import_sync_file(dmabuf.fd[i], DMA_BUF_SYNC_WRITE, fence)) {
++			return false;
++		}
++	}
++	return true;
++}
++
 +static void frame_wait_writeback(struct wlr_screencopy_frame_v1 *frame) {
 +	wl_list_remove(&frame->output_commit.link);
 +	wl_list_init(&frame->output_commit.link);
@@ -483,6 +504,12 @@ index acd584d..6551029 100644
 +#if WLR_HAS_DRM_BACKEND
 +	frame->writeback_fence = wlr_drm_connector_take_writeback_fence(frame->output);
 +#endif
++	if (frame->writeback_fence >= 0 && frame_fence_buffer(frame, frame->writeback_fence)) {
++		close(frame->writeback_fence);
++		frame->writeback_fence = -1;
++		frame_handle_writeback_done(-1, 0, frame);
++		return;
++	}
 +	if (frame->writeback_fence >= 0) {
 +		frame->writeback_done = wl_event_loop_add_fd(frame->output->event_loop,
 +			frame->writeback_fence, WL_EVENT_READABLE, frame_handle_writeback_done, frame);
@@ -499,7 +526,7 @@ index acd584d..6551029 100644
  static void frame_handle_output_commit(struct wl_listener *listener,
  		void *data) {
  	struct wlr_screencopy_frame_v1 *frame =
-@@ -286,6 +327,15 @@ static void frame_handle_output_commit(struct wl_listener *listener,
+@@ -286,6 +350,15 @@ static void frame_handle_output_commit(struct wl_listener *listener,
  	struct wlr_output_event_commit *event = data;
  	struct wlr_output *output = frame->output;
  
@@ -515,7 +542,7 @@ index acd584d..6551029 100644
  	if (!(event->state->committed & WLR_OUTPUT_STATE_BUFFER)) {
  		return;
  	}
-@@ -356,6 +406,35 @@ static void frame_handle_output_destroy(struct wl_listener *listener,
+@@ -356,6 +429,35 @@ static void frame_handle_output_destroy(struct wl_listener *listener,
  	frame_destroy(frame);
  }
  
@@ -551,7 +578,7 @@ index acd584d..6551029 100644
  static void frame_handle_copy(struct wl_client *wl_client,
  		struct wl_resource *frame_resource,
  		struct wl_resource *buffer_resource) {
-@@ -380,6 +459,25 @@ static void frame_handle_copy(struct wl_client *wl_client,
+@@ -380,6 +482,25 @@ static void frame_handle_copy(struct wl_client *wl_client,
  		return;
  	}
  
@@ -577,7 +604,7 @@ index acd584d..6551029 100644
  	if (buffer->width != frame->box.width || buffer->height != frame->box.height) {
  		wl_resource_post_error(frame->resource,
  			ZWLR_SCREENCOPY_FRAME_V1_ERROR_INVALID_BUFFER,
-@@ -603,6 +701,10 @@ static void capture_output(struct wl_client *wl_client,
+@@ -603,6 +724,10 @@ static void capture_output(struct wl_client *wl_client,
  		buffer_box.width, buffer_box.height, frame->shm_stride);
  
  	if (version >= 3) {
