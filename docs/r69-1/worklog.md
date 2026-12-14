@@ -2296,3 +2296,17 @@ nothing failed. The previous tree is kept at `/root/board.dtb.known-good`.
   1.4 GB, 1 broken, `h264i422` at 1080p; every verdict as the HK1's.
 - next2 7.3.7 by kexec, through `rkvdec`: 671 s, 79 pass, 9 refused, 44 past memory; every verdict
   as the HK1's on 7.3.8.
+
+## 2026-12-13 — a decode past the memory panics next2
+
+- `video.py --engine rkvdec --suite decode` on 7.3.7 with its memory estimate taken out, so every
+  size ran: each codec's 8192x8192 hung the box, six in all. The `pstore` record: `dec0:0:hevc`
+  invoked the OOM killer, which took `cncjs.service`'s `node`, then FFmpeg; the kernel ran out again
+  with FFmpeg reaped, and panicked. The watchdog's reset booted 6.1, and the suite's later cases ran
+  there, refused or broken.
+- Of the ten sizes the estimate skips, three pass, one is broken, six hang. The estimate stays until
+  the driver's allocation fails instead.
+- `media-videobuf2-dma-contig-fail-not-oom`: videobuf2's two allocations pass `__GFP_RETRY_MAYFAIL`.
+  7.3.8 built with it, by kexec: the same 8192x8192 H.264 decode, run by hand, logged "dma alloc of
+  size 134217728 failed" three times and exited; no OOM kill, `cncjs` up, 1280 MB free after. FFmpeg
+  reported "Invalid data found", not `ENOMEM`.

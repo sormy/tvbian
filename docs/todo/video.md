@@ -83,6 +83,8 @@ FFmpeg's, and what no chip has measured yet.
 
 ## FFmpeg
 
+- [ ] `v4l2request` passes the driver's `ENOMEM` on: a buffer the memory cannot hold reads as
+      "Invalid data found when processing input".
 - [ ] `ffmpeg9` floats to FFmpeg's newest release, its signature checked, held or not: its recipe
       pins 9.0.2 by its SHA-256, where LizardByte's Sunshine already builds on 9.1.
 - [ ] The patches sent upstream, from `patches/ffmpeg9/`.

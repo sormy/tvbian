@@ -42,6 +42,7 @@ Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on th
 | `media-rkvdec-vdpu381-colmv-compress.patch`                | Collocated MVs compressed                                                                                       |
 | `media-videobuf2-dma-contig-noncoherent-attrs.patch`       | Non-coherent alloc, attrs it takes                                                                              |
 | `media-videobuf2-dma-contig-dmabuf-cpu-access-sync.patch`  | Dma-buf CPU access syncs                                                                                        |
+| `media-videobuf2-dma-contig-fail-not-oom.patch`            | A buffer the memory cannot hold fails, no OOM kill                                                              |
 | `media-rkvdec-cache-hints.patch`                           | Cache hints on the capture queue                                                                                |
 | `media-rkvdec-vp9-rename-get-ref-buf.patch`                | VP9 for VDPU381, 1/3                                                                                            |
 | `media-rkvdec-vp9-common.patch`                            | VP9 for VDPU381, 2/3                                                                                            |
@@ -242,8 +243,8 @@ from the series order and confirmed when the patch is prepared.
 **Send now**: ours, one change each, on mainline alone.
 
 - videobuf2 and mem2mem: `media-videobuf2-dma-contig-noncoherent-attrs`,
-  `media-videobuf2-dma-contig-dmabuf-cpu-access-sync`, `media-v4l2-mem2mem-run-next` with
-  `media-rkvdec-run-next-from-irq-thread`
+  `media-videobuf2-dma-contig-dmabuf-cpu-access-sync`, `media-videobuf2-dma-contig-fail-not-oom`,
+  `media-v4l2-mem2mem-run-next` with `media-rkvdec-run-next-from-irq-thread`
 - rkvdec on the VDPU381: `media-rkvdec-cache-hints`, `media-rkvdec-vdpu381-colmv-compress`,
   `media-rkvdec-vdpu381-rcb-sram-priority`, `media-rkvdec-vdpu381-start-before-request-complete`,
   `media-rkvdec-h264-grey`

@@ -1,0 +1,41 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] media: videobuf2-dma-contig: Fail an allocation rather than invoke the OOM killer
+
+Buffers are allocated on userspace's request, from REQBUFS or
+CREATE_BUFS. Behind an IOMMU, dma_alloc_attrs() takes single pages with
+the caller's GFP_KERNEL, so a request larger than the system can hold
+runs it out and invokes the OOM killer. Device memory is charged to no
+process: the killer takes an unrelated one first, and killing the
+requester frees nothing while the queue still holds its buffers. On an
+RK3528 with 1.4 GB, an 8192x8192 decode through rkvdec panicked the box
+this way.
+
+Pass __GFP_RETRY_MAYFAIL so the allocation fails with -ENOMEM instead,
+which userspace already handles.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ drivers/media/common/videobuf2/videobuf2-dma-contig.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/media/common/videobuf2/videobuf2-dma-contig.c b/drivers/media/common/videobuf2/videobuf2-dma-contig.c
+--- a/drivers/media/common/videobuf2/videobuf2-dma-contig.c
++++ b/drivers/media/common/videobuf2/videobuf2-dma-contig.c
+@@ -203,7 +203,7 @@
+ 	buf->cookie = dma_alloc_attrs(buf->dev,
+ 				      buf->size,
+ 				      &buf->dma_addr,
+-				      GFP_KERNEL | q->gfp_flags,
++				      GFP_KERNEL | __GFP_RETRY_MAYFAIL | q->gfp_flags,
+ 				      buf->attrs);
+ 	if (!buf->cookie)
+ 		return -ENOMEM;
+@@ -222,7 +222,7 @@
+ 	buf->dma_sgt = dma_alloc_noncontiguous(buf->dev,
+ 					       buf->size,
+ 					       buf->dma_dir,
+-					       GFP_KERNEL | q->gfp_flags,
++					       GFP_KERNEL | __GFP_RETRY_MAYFAIL | q->gfp_flags,
+ 					       buf->attrs &
+ 					       ~DMA_ATTR_NO_KERNEL_MAPPING);
+ 	if (!buf->dma_sgt)
