@@ -2,6 +2,9 @@
 
 The board's open items.
 
+- [ ] 👤 **The root file system has room**: it filled to 100% on 2026-12-14, 62 MB free,
+      `video.py`'s leftover scratch removed to reach 1.2 GB; `/root` holds 4.9 GB no session claims:
+      `/root/aml-work` 3.6 GB, `/root/.debug` 867 MB.
 - [ ] **The M20 on a kernel with simpledrm built in**: its installed 6.18 and 7.3 kernels predate
       `ebcee32`; simpledrm, a module, binds U-Boot's framebuffer after meson-drm, a second card
       whose 720x576 output labwc drives. 7.3.8 built 2026-12-12, by kexec, has one card.
