@@ -2721,3 +2721,12 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - The whole `--suite decode` on 7.3.9 with `0068` and `video.py` reading the driver's refusals: 49
   passing, 18 refused (28 "past the decoder" lines), 15 `broken`: 13 with no picture and no such
   line, interlaced H.264 at 68.4 dB and 10-bit HDR HEVC at 60.8 dB as before. No firmware timeout.
+
+## 2026-12-14 — the installed 7.3.7 entered by kexec loads no firmware
+
+- 7.3.7-tvb-meson64 (built 2026-11-30), entered by `kexec_once.py` from a 7.3.9 test kernel: every
+  decode fails at once, "Firmware load fail (DMA hang?)", even 1080p H.264; 2,777 such lines in one
+  such boot, 70 in another.
+- Today's 7.3.9 entered by kexec from that failing 7.3.7, and again from itself: 1080p H.264 5 of 5
+  frames, no firmware failure. Rebooted through U-Boot, 7.3.7 decodes 5 of 5 again.
+- Results taken on a 7.3.7 entered by kexec from a newer kernel are not evidence about the decoder.
