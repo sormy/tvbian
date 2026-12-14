@@ -40,6 +40,12 @@ then missing features, the most used first; then performance short of stock or t
       here; the cause is the display not scanning out after its first mode set, the item below.
       2026-12-08, fresh boots, a 1080p HEVC clip of 960 pictures to null: 8.2 s first, 5.7 s next;
       FFmpeg and the clip read first, 6.1 s then 5.7. A minute idle later, cached: 5.7 s.
+- [ ] **`meson-vdec` refuses what it cannot decode at once, in a way FFmpeg reports**: on the M20,
+      7.3.8 with `0067`, the decode suite runs through without a reset, but 29 cases come back
+      `broken` with no picture: H.264 4:0:0, 4:2:2 and 10-bit, and sizes past each format's largest.
+      A grey H.264 stream is taken, its firmware makes no progress for 2 s, and the session aborts;
+      a size past the largest is clamped at `S_FMT` and aborted at the source change. FFmpeg sees
+      only `capture POLLERR`, which `video.py` cannot tell from a failure.
 - [ ] **VC-1 Advanced profile**: through `tvb-va-driver` 6 of 60 pictures arrive, the rest held or
       refused; `ffmpeg9`'s `vc1_v4l2m2m` decodes the same stream at 18.9 dB Y, `vc1-ap-slices`
       at 17. The fix MPEG had, its picture ended by its own packet, needs multi-instance microcode

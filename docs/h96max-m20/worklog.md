@@ -2696,3 +2696,10 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   (the first ended after `mpeg1:dense` with no error, the rest run alone); 6.18.68, 76 passing and
   VP8's 4 refused, 384 firmware timeouts. No hang on either: `known.conf`'s skip of the suite on
   `*-meson64` removed.
+
+## 2026-12-14 — the decode suite through without a reset
+
+- 7.3.8 with `0067`'s module, the whole `--suite decode`: no reset, where 7.3.8 reset twice before
+  (MPEG-2 lockstep, MJPEG drain). 49 cases passing, 4 refused, 29 `broken` with no picture: H.264
+  4:0:0, 4:2:2 and 10-bit, and sizes past each format's largest, each aborted by the driver, which
+  FFmpeg reports only as `capture POLLERR`. A todo.
