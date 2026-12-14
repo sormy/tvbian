@@ -454,6 +454,9 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 
 ## 2026-12-13 — the M20's video on its overlay plane
 
+- The VA driver's sync before export, on the M2 Plus (MPP) and the H313 (request), `desktop.py`: the
+  same results as before it, every clip on a plane; VP9 4K60 62 of 600 on the M2 Plus, HEVC 4K60 383
+  on the H313.
 - libliftoff `0015`: with fixed zpos, a plane under the primary takes a layer under the composition
   layer. Its test fails without it (abort on the overlay's layer) and passes with it; 61 of 61.
 - The M20, 7.3.8 by kexec, a forced 2256x1504 EDID, libliftoff forced on: the HEVC 1080p60 clip in
@@ -461,6 +464,8 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   `desktop.py`: every 1080p60 clip 0 dropped, on a plane (H.264 239 dropped composited, the same
   kernel and screen); VP9 4K30 0 on a plane, VP9 4K60 297 on a plane; HEVC 4K30 4 and 4K60 2,
   composited. That the picture shows through the desktop's hole is not seen: meson has no writeback.
+- HEVC 4K: 12 of 17 exports are single-fd surface memory. At 4K meson grants capture buffers up to
+  what CMA holds, no more than its minimum, so the driver copies each picture into the system heap.
 
 ## 2026-12-13 — `desktop.py` on the H313
 
@@ -496,8 +501,27 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   `0001` now stands down only for a capture (`attach_render_locks`); under a software cursor, and
   for a while after the planes refuse a video on top, a video goes under the composition. Refused
   both ways, it was retried every frame, 109 times in 10 s; now it waits for the retry, 3 in 12 s.
+- Offered, the video still has no framebuffer: `drmPrimeFDToHandle` fails, `-EINVAL` from
+  `drm_gem_dma_prime_import_sg_table`, the buffer contiguous for 1 MiB. meson's decoder needs every
+  capture buffer queued, so the VA driver copies each picture into a system-heap surface.
 - With the new labwc: the H313 every clip on a plane, HEVC 4K60 396 of 600 (388 before); the M2 Plus
   on 6.1 every clip on a plane, all pass but VP9 4K60, 83 of 600 (38 and 0 in earlier runs).
+
+## 2026-12-13 — the M20's video buffer imported by its display
+
+- The failed imports were not the decoder's buffers. `bufinfo` during playback: 23 + 23
+  `videobuf2_dma_contig` (NV12 in two planes, 2,088,960 and 1,044,480 bytes, one sg entry each) and
+  one `system` buffer of 3,133,440 bytes, which the heap gives as 30 entries of up to 1 MiB.
+  ffmpeg's decode got 23 capture buffers of a minimum 7, so the driver copied nothing.
+- mpv, `WAYLAND_DEBUG`: of 16 dmabufs, 9 had the chroma at offset 2,088,960 of one fd, a surface's
+  own memory. mpv exports a surface before `vaSyncSurface`; on m2m its picture is not yet taken
+  then, so the export gave the surface heap memory and every later picture was copied into it.
+- The driver now syncs a surface before exporting it. The host suite passes, 154 lines. On the M20
+  all 16 exports are the decoder's two-plane buffers, and labwc's video layer gets a framebuffer.
+- libliftoff then refuses plane 42: "has composited layer on top". Its composition layer and
+  wlroots' primary layer share zpos 1 and the composited buffer; whichever is left unallocated
+  counts as composited over the video at zpos 0, though what it holds is drawn on the primary, over
+  plane 42.
 
 ## 2026-12-13 — `desktop.py` to the end on the M20 and the M2 Plus
 
@@ -549,6 +573,37 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   without it, 4 and 6 with it; dropped 19 and 7 without, 15 and 16 with; composited every time.
   `desktop.py` headless, two runs each: HEVC 4K60 0 and 2 without, 2 and 2 with; VP9 4K60 185 and
   172 without, 166 and 153 with; HEVC 4K30 2 and 2 without, 0 and 26 with.
+- At each remaining drain the decoder holds every CAPTURE buffer (23 of 23, 4 of 4): not starved. A
+  throwaway log at the drain: every one by quiet, not patience; 82–83 ms with packets waiting, and
+  twice 223 and 264 ms with all 8 OUTPUT buffers queued.
+- The longest gap between pictures, ffmpeg alone on the M20: HEVC 1080p60 30 ms, H.264 1080p60 32
+  ms, HEVC 4K60 110 ms against `quiet_ms`' 20 and 80.
+- `QUIET_MS` 60, the same clip in mpv, 10 s: one drain, the picture on `meson_overlay_plane` with
+  liftoff on, but 327 and 332 of 600 dropped (20 ms: 14 and 26, composited); liftoff off,
+  composited, 398 and 365 (20 ms: 18 and 26). Reverted: kept in its first session, the stream plays
+  from the engine's own buffers and drops every other picture; the drains' new sessions copy each
+  picture out and keep up.
+- The engine's own buffers, `QUIET_MS` 60, liftoff off, strace: 432 pictures in 10 s, 18.4 ms apart
+  on average, 30 gaps past 25 ms, the longest 291 ms; the decoder holds 17–21 of 23 CAPTURE buffers
+  most of the time; the client keeps a picture 51 ms median, 102 at p90. 351 dropped.
+- `WAYLAND_DEBUG`, 10 s: mpv makes 17 `wl_buffer`s from the engine's buffers, 16 from copies, so
+  nothing is imported per frame; it attaches 76 frames from the engine's buffers against 173 from
+  copies.
+- mpv counts the loss as VO drops (`frame-drop-count` 394 against 15), none in the decoder. Its
+  `dmabuf-wayland` (0.40.0) exports a surface only to make a `wl_buffer`, and once it has
+  `WL_BUFFERS_WANTED` it reuses the one made for that surface's ID.
+- A throwaway build logging each export's dmabuf inode, HEVC 4K60 in mpv, 10 s: the M20
+  (`QUIET_MS` 60) 22 exports of 8 surfaces, 11 with other memory than the surface's first; the M2
+  Plus (MPP) 22 of 10, 4. mpv shows a stale engine buffer for those surfaces. Both boxes back on the
+  working tree's driver.
+- The VA driver exports a surface's own memory, never the engine buffer its latest picture is in,
+  except where each surface decodes into a CAPTURE buffer of its own (the request backend,
+  `pictures_stay_with_surface`). The export logger past mpv's three-export probe: no surface's
+  memory changes, on the M2 Plus and the M20. The H313's request path kept its memory before too.
+- `desktop.py`: the M2 Plus every clip on a plane, VP9 4K60 35 of 600, the rest 0. The H313,
+  headless, the same as without the change (1080p 25–32). The M20 with a screen: 1080p 41–242, 4K
+  124–343; 0 for all but VP9 4K60 without the change, whose exports past the probe moved for 7–9 of
+  17–18. A 4K HEVC Main 10 clip on the M2 Plus: on `Esmart0`, 0 dropped, either way.
 
 ## 2026-12-13 — `mpv.export-order` reading the screen right
 
@@ -565,3 +620,7 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   poll, the M2 Plus passes, 60 frames as stepped, twice each with `stream.deb` and `own2.deb`: a
   paused 640x360 H.264 stepped a frame at a time never moves a surface's memory on MPP, so the case
   does not show the stale exports of 4K60 at full rate.
+- The stale exports on screen, the M2 Plus, `stream.deb` against `own2.deb`: stepped, 4K HEVC and 4K
+  H.264 shades pass 60 of 60 with both. Played at twice the rate, `grim` reads 13 frames in 8 s, too
+  coarse: every jump back is the loop's, with both. The stable export goes in on the export log's
+  moved memory: a stale picture is wrong whatever its rate.

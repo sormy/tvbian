@@ -279,6 +279,8 @@ struct backend {
                         uint32_t fourcc, unsigned width, unsigned height);
     /* decodes into a surface's own memory, which then holds the engine's data past the picture */
     bool decodes_into_backing;
+    /* a surface's pictures land in the same engine memory each time, so it exports as it is */
+    bool pictures_stay_with_surface;
     /* a new surface's layout as the engine writes the profile the client last set up to decode,
      * so its pictures land in place even in memory the client sees; false where none */
     bool (*plan_layout)(VAProfile decoding, uint32_t fourcc, unsigned width, unsigned height,

@@ -1214,6 +1214,8 @@ const struct backend backend_request = {
     .decode_picture = request_decode_picture,
     .decoder_close = request_decoder_close,
     .lend_backing = request_lend_backing,
+    /* each surface decodes into its own CAPTURE buffer */
+    .pictures_stay_with_surface = true,
     .plan_layout = plan_request_layout,
     .sync = request_sync,
     /* Cedrus's H.264 encoder takes a fixed quantiser only */

@@ -369,8 +369,10 @@ VA carries none of these whole.
     again.
   - MJPEG writes three planes (`YUV420M`), taken as they are and interleaved when read.
 - **Late binding:** both engines choose their own CAPTURE buffer, so a picture binds to its surface
-  late. It is exported in place when the surface has no memory of its own and the layout is the
-  surface's, and copied by the CPU when it has, or when it is read in another layout.
+  late, in whichever buffer the engine chose. An exported surface therefore gets memory of its own
+  and each picture copied in by the CPU: a client keeps what it exported, as mpv's `dmabuf-wayland`
+  keeps a `wl_buffer` a surface, and shows it for the surface's later pictures. A picture is read in
+  place where nothing was exported, and copied when it is read in another layout.
 - **A context closed** first drains the pictures its surfaces still wait for: FFmpeg closes one at a
   size change, and a site's player switches size mid-stream.
 

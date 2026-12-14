@@ -13,6 +13,15 @@ Highest first: a tier, then its items in order of reach.
 - [ ] **`meson-gxl` exported surfaces composited show the picture**: on the M20, in a headless
       labwc, mpv's `dmabuf-wayland` shows (0, 136, 0), NV12 all zeros, then black once stepped, with
       the stable export and without; `wlshm` shows each frame. `mpv.export-order` fails on it.
+- [ ] **`meson-gxl` exported surfaces at full rate**: an exported surface keeps memory of its own,
+      system heap, each picture copied in by the CPU, and meson-drm cannot scan it out. With a
+      screen, mpv drops H.264 1080p60 242 of 600 and every 4K clip over half, where exporting the
+      engine's buffers dropped none but showed stale pictures.
+- [ ] **An AFBC picture exported stays its surface's**: a compressed picture still goes out as the
+      engine's buffer, which later pictures of the surface do not land in on MPP.
+- [ ] **`meson-gxl` HEVC 4K60 from the engine's own buffers at full rate**: kept in one session
+      (`QUIET_MS` 60), mpv drops 330–400 of 600 whether the picture is composited or on a plane;
+      copied out of the engine, 14–26.
 - [ ] **`meson-gxl` 4K60 in one decoder session**: mpv's HEVC 4K60 reopens the decoder about once a
       second. Quiet past `quiet_ms`, 80 ms at 4K, the m2m backend drains and opens a new session;
       the old one's 23 capture buffers stay in CMA while surfaces hold its pictures, so the new one

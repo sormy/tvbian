@@ -682,15 +682,20 @@ static VAStatus export_surface_handle(VADriverContextP ctx, VASurfaceID surface_
         return VA_STATUS_ERROR_INVALID_SURFACE;
     if (mem_type != VA_SURFACE_ATTRIB_MEM_TYPE_DRM_PRIME_2)
         return VA_STATUS_ERROR_UNSUPPORTED_MEMORY_TYPE;
+    /* a picture still due is bound first: a compressed one goes out as it is */
+    sync_surface(ctx, surface_id);
     memset(out, 0, sizeof(*out));
     out->fourcc = s->fourcc;
     out->width = s->width;
     out->height = s->height;
     pthread_mutex_lock(&drv->lock);
     drv->layout_seen = true;
+    /* memory the surface keeps: a client holds what it exported, as mpv's dmabuf-wayland does a
+     * wl_buffer, and shows it for the surface's later pictures */
     if (is_compressed_picture(s->picture))
         export_compressed(s->picture, s->fourcc, separate, out);
-    else if (exportable(s->picture, s->fourcc, separate))
+    else if (engine && engine->pictures_stay_with_surface &&
+             exportable(s->picture, s->fourcc, separate))
         export_picture(s->picture, s->fourcc, separate, out);
     else if (ensure_decodable_backing(drv, surface_id, s) == 0)
         export_backing(s, separate, out);
