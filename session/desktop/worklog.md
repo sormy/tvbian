@@ -461,3 +461,24 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   `desktop.py`: every 1080p60 clip 0 dropped, on a plane (H.264 239 dropped composited, the same
   kernel and screen); VP9 4K30 0 on a plane, VP9 4K60 297 on a plane; HEVC 4K30 4 and 4K60 2,
   composited. That the picture shows through the desktop's hole is not seen: meson has no writeback.
+
+## 2026-12-13 — `desktop.py` on the H313
+
+- The H313 on 6.18.66, a forced 2256x1504 EDID, the session as a temporary user through greetd's
+  `initial_session`. Its `tvb-desktop` dated from 2026-12-09: `live.session-targets` failed, as on
+  the M20, until the current package went in.
+- Then every live check passes: autostart, targets, the GPU renderer, scale, idle 0.0 % of a core
+  and 358 MiB. 1080p60 drops 1, 0, 0 of 600 (H.264, HEVC, VP9); HEVC and VP9 4K30 0 of 300. H.264
+  4K30 and 4K60 skipped, the engine at 26 fps; VP9 4K60 skipped at 54.
+- HEVC 4K60 fails, 432 of 600 dropped, its engine at 60 fps: the GPU composites every frame, with no
+  video plane on Allwinner.
+
+## 2026-12-13 — libliftoff on the H313's DE3
+
+- `tvb-desktop`'s generator turned libliftoff on for VOP2 alone, after wlroots failed every commit
+  on sun4i's display. libliftoff `0014`, installed since, fixed that: forced on, a full `desktop.py`
+  logged no failed commit.
+- With it, through the package's generator: every clip mpv plays goes on a DE3 plane as NV12, the
+  desktop on another. The 1080p60 and 4K30 results are unchanged (0 dropped); HEVC 4K60 drops 386
+  and 388 of 600, against 432 composited. mpv takes 62 % of a core. The engine decodes it at 60 fps
+  to null, `ve` at 624 MHz, `mbus` at 400 MHz; the vendor tree sets no rate, its driver does.

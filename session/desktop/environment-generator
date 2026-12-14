@@ -1,7 +1,7 @@
 #!/bin/sh
 # client buffers, a video's among them, on display planes (our labwc), searched long enough for VOP2;
-# measured on VOP2 alone: on sun4i's display wlroots' libliftoff fails every commit
-if [ -d /sys/bus/platform/drivers/rockchip-vop2 ]; then
+# measured on VOP2 and sun4i's DE3
+if [ -d /sys/bus/platform/drivers/rockchip-vop2 ] || [ -d /sys/bus/platform/drivers/sun4i-drm ]; then
     echo WLR_DRM_FORCE_LIBLIFTOFF=1
     echo WLR_DRM_LIBLIFTOFF_TIMEOUT_MS=16
 fi

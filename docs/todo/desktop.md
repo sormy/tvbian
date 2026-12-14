@@ -78,12 +78,15 @@ The order to a desk worth announcing, each step done before the next:
       row above.
 - [ ] **Falkon finished as an app**: blank icons (`qt6-svg-plugins` missing), tabs without a close
       button, 10 s to its first window, Qt's own theme in place of the system's.
-- [ ] **A video on a display plane on Allwinner and Amlogic**: `tvb-desktop` turns wlroots'
-      libliftoff interface on for VOP2 alone. On the H313, with it forced on, `chromium-gles2`, Mesa
-      `0006` and the VA driver's AFBC pitch, Chromium's VP9 4K60 reaches the DE3's plane as AFBC and
-      shows 28 to 52 a second of 60 decoded, HEVC 4K60 23 to 48: what is left is the CPU, Chromium's
-      work spread over its processes. Composited, H.264 1080p60 shows 19 to 46 a second at
-      2256x1504, VP9 and HEVC 25 to 52.
+- [ ] **A video on a display plane on Amlogic**: `tvb-desktop` turns wlroots' libliftoff interface
+      on for VOP2 and sun4i's DE3. On the M20, forced on, every 1080p60 clip and VP9 4K goes on the
+      overlay under the primary, H.264 1080p60 0 dropped of 600 (239 composited). On by default once
+      a person has seen the picture through the desktop's hole.
+- [ ] 👤 On the M20, with libliftoff on (`WLR_DRM_FORCE_LIBLIFTOFF=1` for labwc), a 1080p video in
+      mpv full screen shows its picture, not black, and the pointer over it.
+- [ ] **HEVC 4K60 on the H313 without drops**: on a plane, `desktop.py` drops 388 of 600; the engine
+      decodes it at 60 fps to null, Cedrus's H616 rate of 624 MHz. The vendor driver's rate not
+      read.
 - [ ] **The desk's sound outputs named, HDMI first**: on the M2 Plus PipeWire lists HDMI, S/PDIF and
       analog all as "Built-in Audio Stereo" (no ALSA UCM profile for these cards, so the fallback)
       and `art`'s default was analog; set to HDMI by hand, YouTube plays sound on next2.
