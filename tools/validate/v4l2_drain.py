@@ -354,11 +354,17 @@ def bare(frame: bytes, fourcc: str) -> bytes:
 
 
 def lockstep(
-    device: str, fourcc: str, stream: bytes, size: tuple[int, int], wait_ms: int, mode: str
+    device: str,
+    fourcc: str,
+    stream: bytes,
+    size: tuple[int, int],
+    wait_ms: int,
+    mode: str,
+    depth: int = 0,
 ) -> Stepped:
-    """Each frame of a stream with no reordering, then its own picture awaited before the next
-    frame, carrying the frame's timestamp; a drain gives back what came late. STEP_MODES says how
-    the frames go."""
+    """Each frame of a stream, then every picture but the last depth sent awaited before the next
+    frame, depth the stream's own reorder depth, each carrying its frame's timestamp; a drain gives
+    back what came late. STEP_MODES says how the frames go."""
     frames = frames_of(stream, fourcc)
     if mode == "bare":
         frames = [bare(frame, fourcc) for frame in frames]
@@ -376,11 +382,13 @@ def lockstep(
                 stamps.append(stamp)
                 if synced:
                     dec.drain()
-                late += not dec.await_pictures(len(stamps))
+                late += not dec.await_pictures(len(stamps) - depth)
         dec.drain()
     except (Hung, OSError) as wait:
         hung = str(wait)
     finally:
         dec.close()
-    misstamped = sum(got != sent for got, sent in zip(dec.stamps, stamps))
+    # reordered pictures come out in display order: their stamps are a set, not a sequence
+    out = sorted(dec.stamps) if depth else dec.stamps
+    misstamped = sum(got != sent for got, sent in zip(out, stamps))
     return Stepped(len(frames), dec.pictures, late, misstamped, hung)

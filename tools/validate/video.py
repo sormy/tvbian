@@ -12,6 +12,7 @@ On the box, started by run:
 
 import argparse
 import hashlib
+import itertools
 import json
 import math
 import os
@@ -1563,6 +1564,11 @@ STEP_CODECS = {
 }
 
 
+# B pictures as x264 makes them by default, the stream declaring max_num_reorder_frames=2: each
+# picture must come out once that many follow it, with no packet after
+STEP_REORDERED = {"h264": ("H264", ["-c:v", "libx264", "-x264-params", "aud=1", "-f", "h264"], 2)}
+
+
 def coded_stream(ff, codec, enc):
     """DRAIN_FRAMES of the test picture at DRAIN_SIZE, encoded on the box as enc says."""
     width, height = DRAIN_SIZE
@@ -1602,11 +1608,14 @@ def drain_case(ff, device, codec, capture_first):
 
 def lockstep_case(ff, device, codec, mode):
     """Each frame's picture out before the next frame is sent, as a client that waits on each
-    picture needs, with its frame's timestamp; none lost, and the kernel logs nothing."""
-    fourcc, enc = STEP_CODECS[codec]
+    picture needs, with its frame's timestamp; none lost, and the kernel logs nothing. Reordered:
+    every picture but the stream's reorder depth out before the next."""
+    reordered = mode.startswith("reordered")
+    fourcc, enc, depth = STEP_REORDERED[codec] if reordered else (*STEP_CODECS[codec], 0)
     data = coded_stream(ff, codec, enc)
     before = dmesg_lines()
-    got = v4l2_drain.lockstep(device, fourcc, data, DRAIN_SIZE, STEP_WAIT_MS, mode)
+    sent_as = mode.partition("-")[2] or "whole" if reordered else mode
+    got = v4l2_drain.lockstep(device, fourcc, data, DRAIN_SIZE, STEP_WAIT_MS, sent_as, depth)
     kernel = kernel_errors(before)
     ok = (
         not got.hung
@@ -2369,6 +2378,18 @@ def cmd_box(args):
                 emit(
                     dict(rec or {"verdict": "unoffered"}, suite="lockstep", codec=codec, size=size)
                 )
+        # as a VA driver sends them too: the parameter sets in a packet of their own
+        for codec, mode in itertools.product(STEP_REORDERED, ("reordered", "reordered-apart")):
+            start("lockstep", codec)(f"1080-{mode}")
+            rec = lockstep_case(ff, device, codec, mode) if device else {}
+            emit(
+                dict(
+                    rec or {"verdict": "unoffered"},
+                    suite="lockstep",
+                    codec=codec,
+                    size=f"1080-{mode}",
+                )
+            )
     if "switch" in args.suite:
         start("switch", "h264")("1080")
         emit(dict(switch_case(ff, args.engine), suite="switch", codec="h264", size="1080"))
