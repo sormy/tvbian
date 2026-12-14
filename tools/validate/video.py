@@ -1184,6 +1184,13 @@ def field_decode_verdict(ff, eng, clip, opts, source_pictures, before):
     }
 
 
+def driver_refused(eng, pictures, before):
+    """No picture, and the engine's driver logged that it refused the stream since before."""
+    refusal = eng.get("refusal")
+    since = dmesg_since(before)
+    return not pictures and bool(refusal) and any(re.search(refusal, l) for l in since)
+
+
 def decode_verdict(ff, eng, codec, clip, opts, exact, ref, before):
     if codec in eng.get("field_decode", ()):
         return field_decode_verdict(ff, eng, clip, opts, len(ref), before)
@@ -1195,7 +1202,7 @@ def decode_verdict(ff, eng, codec, clip, opts, exact, ref, before):
             + ["-i", clip, "-f", "null", "-"]
         )
         n = frames_of(log)
-        fell_back = bool(re.search(eng["fallback"], log))
+        fell_back = bool(re.search(eng["fallback"], log)) or driver_refused(eng, n, before)
         ok = not fell_back and n == len(sw) and n > 0
         return {
             "frames_hw": n,
@@ -1210,10 +1217,9 @@ def decode_verdict(ff, eng, codec, clip, opts, exact, ref, before):
     fell_back = bool(re.search(eng["fallback"], log))
     r = {"frames_hw": len(hw), "frames_sw": len(sw), "fallback": fell_back, "kernel": errs[:3]}
     since = dmesg_since(before)
-    refusal = eng.get("refusal")
     if short := [l for l in since if DMA_ALLOC_FAILED.search(l)]:
         r.update(verdict="memory", why=f"{short[0].strip()}, {available_mb()} MB free after it")
-    elif fell_back or (not hw and refusal and any(re.search(refusal, l) for l in since)):
+    elif fell_back or driver_refused(eng, len(hw), before):
         r["verdict"] = "refused"
     elif not hw or len(hw) != len(sw):
         r["verdict"] = "broken"

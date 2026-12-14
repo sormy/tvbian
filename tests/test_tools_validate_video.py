@@ -156,22 +156,6 @@ class ResumeTest(unittest.TestCase):
         self.assertEqual(video.hung_codecs([]), set())
 
 
-class DmesgSinceTest(unittest.TestCase):
-    def test_the_lines_after_the_snapshot_even_when_the_ring_dropped_older_ones(self) -> None:
-        before = ["[1.0] a", "[2.0] b", "[3.0] c"]
-        for now, new in (
-            (["[1.0] a", "[2.0] b", "[3.0] c", "[4.0] d"], ["[4.0] d"]),
-            (["[3.0] c", "[4.0] d", "[5.0] e"], ["[4.0] d", "[5.0] e"]),
-            (["[6.0] f", "[7.0] g"], ["[6.0] f", "[7.0] g"]),
-        ):
-            with self.subTest(now=now), mock.patch.object(video, "dmesg_lines", return_value=now):
-                self.assertEqual(video.dmesg_since(before), new)
-
-    def test_with_no_snapshot_every_line_is_new(self) -> None:
-        with mock.patch.object(video, "dmesg_lines", return_value=["[1.0] a"]):
-            self.assertEqual(video.dmesg_since([]), ["[1.0] a"])
-
-
 class RefusalTest(unittest.TestCase):
     REFUSED = "[ 9.1] meson-vdec c8820000.video-codec: H.264 at 8 bits, chroma format 0: past the decoder's 8-bit 4:2:0"
     TIMEOUT = "[ 9.1] meson-vdec c8820000.video-codec: H.264 firmware made no progress for 2000 ms"
@@ -189,6 +173,39 @@ class RefusalTest(unittest.TestCase):
             ):
                 eng = video.ENGINES["meson"]
                 rec = video.decode_verdict("ffmpeg", eng, "h264", "c.mp4", [], True, ["x"], [])
+                self.assertEqual(rec["verdict"], verdict)
+
+
+class DmesgSinceTest(unittest.TestCase):
+    def test_the_lines_after_the_snapshot_even_when_the_ring_dropped_older_ones(self) -> None:
+        before = ["[1.0] a", "[2.0] b", "[3.0] c"]
+        for now, new in (
+            (["[1.0] a", "[2.0] b", "[3.0] c", "[4.0] d"], ["[4.0] d"]),
+            (["[3.0] c", "[4.0] d", "[5.0] e"], ["[4.0] d", "[5.0] e"]),
+            (["[6.0] f", "[7.0] g"], ["[6.0] f", "[7.0] g"]),
+        ):
+            with self.subTest(now=now), mock.patch.object(video, "dmesg_lines", return_value=now):
+                self.assertEqual(video.dmesg_since(before), new)
+
+    def test_with_no_snapshot_every_line_is_new(self) -> None:
+        with mock.patch.object(video, "dmesg_lines", return_value=["[1.0] a"]):
+            self.assertEqual(video.dmesg_since([]), ["[1.0] a"])
+
+
+class CountedRefusalTest(unittest.TestCase):
+    REFUSED = "[ 9.1] meson-vdec c8820000.video-codec: VP9 4096 wide: past the decoder's 3840"
+
+    def test_a_counted_codec_with_no_picture_is_refused_only_with_the_driver_s_refusal(
+        self,
+    ) -> None:
+        for kernel, verdict in (([self.REFUSED], "refused"), ([], "broken")):
+            with self.subTest(kernel=kernel), mock.patch.multiple(
+                video,
+                sh=mock.Mock(return_value=(1, "capture POLLERR", "")),
+                dmesg_lines=mock.Mock(return_value=kernel),
+            ):
+                eng = video.ENGINES["meson"]
+                rec = video.decode_verdict("ffmpeg", eng, "vp9p2", "c.webm", [], False, ["x"], [])
                 self.assertEqual(rec["verdict"], verdict)
 
 
