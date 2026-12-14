@@ -225,6 +225,10 @@ on a box, and say when it's free. A box vanishing mid-run looks like a hang to t
 
 - **Start from a current baseline**: every box on the last `apt` release, plus local builds of only
   what's under test. Assume a box is stale until checked.
+- **A finding names its baseline, checked before it is reported**: the kernel and its build date,
+  the packages under test, and how the kernel was entered (a cold boot, or a kexec from which). Off
+  the baseline, it is reproduced on the baseline first; one seen only on a stale kernel or after an
+  odd kexec is that, not a bug in today's tree.
 - **A fix starts from its bug reproduced**, and the same steps confirm it's gone. No blind fixes.
 - **Unattended and fast.** Synthetic EDIDs, emulators and writeback stand in for screens and people.
 - **Wait on events, not sleeps**, each wait with a timeout a few times the measured work, that says
