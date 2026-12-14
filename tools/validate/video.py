@@ -1996,6 +1996,11 @@ READBACK_CODECS, READBACK_SIZE = ("h264", "hevc"), "3840x2160"
 DMA_ALLOC_FAILED = re.compile(r"dma alloc of size \d+ failed")
 
 
+def hung_codecs(after):
+    """The codecs a resumed run skips: each one a case of any suite hung in, `suite:codec[:damage]`."""
+    return {entry.split(":")[1] for entry in after}
+
+
 def available_mb():
     meminfo = Path("/proc/meminfo").read_text() if Path("/proc/meminfo").exists() else ""
     found = re.search(r"^MemAvailable:\s+(\d+) kB", meminfo, re.M)
@@ -2076,9 +2081,10 @@ def cmd_box(args):
         }
     )
     after = args.after.split(",") if args.after else []
+    hung = hung_codecs(after)
     start = lambda suite, codec: lambda size: emit({"start": [suite, codec, size]})
     for codec, (ext, _, sizes, _) in CODECS.items():
-        if f"decode:{codec}" in after:
+        if codec in hung:
             continue
         sizes = [
             s
@@ -2472,6 +2478,12 @@ def cmd_run(args):
                     break
             else:
                 sys.exit("the box did not come back")
+            kernel = subprocess.run(
+                ssh + ["uname -r"], stdout=subprocess.PIPE, text=True
+            ).stdout.strip()
+            if kernel != records[0]["kernel"]:
+                print(f"saved {out}")
+                sys.exit(f"the box came back on {kernel}, not {records[0]['kernel']}: stopped")
         print(f"saved {out}")
     finally:
         try:

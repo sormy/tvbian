@@ -147,6 +147,15 @@ class HwaccelTest(unittest.TestCase):
                     self.assertEqual(video.missing_hwaccel("ffmpeg", opts), missing)
 
 
+class ResumeTest(unittest.TestCase):
+    def test_a_resumed_run_skips_every_codec_a_case_hung_in(self) -> None:
+        after = ["decode:h264", "corrupt:h264i:dense", "encode:hevc"]
+        self.assertEqual(video.hung_codecs(after), {"h264", "h264i", "hevc"})
+
+    def test_a_fresh_run_skips_none(self) -> None:
+        self.assertEqual(video.hung_codecs([]), set())
+
+
 class MemoryTest(unittest.TestCase):
     ALLOC = "[ 75.5] rkvdec ff740000.video-codec: dma alloc of size 134217728 failed"
 
