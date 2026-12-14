@@ -1,0 +1,33 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] drm/rockchip: vop2: Refuse an RK3528 writeback buffer it cannot fill
+
+The RK3528's writeback has no stride register: it writes each row packed
+after the last, rounding a width that is no multiple of 16 down to one,
+yet the check took any width and pitch. An NV12 capture 1128 wide came
+back with its rows sheared. Refuse a width no multiple of 16 and a pitch
+other than the packed row's.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+@@ -4570,6 +4570,18 @@
+ 				 ALIGN_DOWN(fb->width, 16));
+ 	}
+ 
++	/* the RK3528's writeback has no stride register: rows land packed, 16 pixels at a time */
++	if (vop2->version == VOP_VERSION_RK3528) {
++		if (fb->width & 0xf)
++			return -EINVAL;
++		for (i = 0; i < fb->format->num_planes; i++) {
++			u32 w = drm_format_info_plane_width(fb->format, fb->width, i);
++
++			if (fb->pitches[i] != drm_format_info_min_pitch(fb->format, i, w))
++				return -EINVAL;
++		}
++	}
++
+ 	if ((fb->width > source_width) ||
+ 	    ((fb->height < source_height) &&
+ 	    (fb->height != (source_height >> 1)))) {

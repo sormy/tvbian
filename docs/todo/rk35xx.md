@@ -40,10 +40,6 @@ then missing features, the most used first; then performance short of stock or t
       horizontally; at the top of the screen it does not.
 - [ ] Vendor 6.1 on the 3518d binds the GPU, crypto, OP-TEE and `rkvtunnel`, which it leaves unbound
       today, and `mtd_vendor_storage`, deferred; 6.12's `screen.py` finds an XRGB8888 GBM config.
-- [ ] **The vendor VOP2's writeback refuses a buffer it cannot fill**: the RK3528's writeback has no
-      stride register and rounds its width down to 16, yet `vop2` accepts any pitch and width, and
-      writes rows packed into a buffer laid out otherwise: an NV12 capture 1128 wide, pitch 1152,
-      comes back garbage. Its atomic check should refuse a pitch other than the packed row.
 - [ ] **A YUV video plane keeps its levels on a YCbCr output.** On the M2 Plus, 6.1.172, with
       `overlay_mode[YUV]` an NV12 plane's limited codes come back by writeback as 16 + code ×
       219/255, compressed again; RGB planes are right. `display.py --only writeback_stream` shows
