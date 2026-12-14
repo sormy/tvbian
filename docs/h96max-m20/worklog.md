@@ -2718,3 +2718,6 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - 7.3.9 and 6.18.68 by `kexec_once.py --kernel=`, their modules copied in for the run: H.264 4:2:2,
   4:2:2 MBAFF and frame, 4:0:0 and 10-bit, 8 cases, refused, no firmware timeout; the 8-bit 4:2:0
   cases as before.
+- The whole `--suite decode` on 7.3.9 with `0068` and `video.py` reading the driver's refusals: 49
+  passing, 18 refused (28 "past the decoder" lines), 15 `broken`: 13 with no picture and no such
+  line, interlaced H.264 at 68.4 dB and 10-bit HDR HEVC at 60.8 dB as before. No firmware timeout.
