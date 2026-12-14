@@ -458,7 +458,8 @@ to probe:
       host latency 248 ms.
 - [ ] **A new session starts without waiting on the last one**: on the M20 (6.18.68-1) a session
       restart came up 92 s late: the old user manager waited out its 90 s stop timeout on BlueZ's
-      `mpris-proxy`, which ignored SIGTERM, before the next session's started.
+      `mpris-proxy`, which ignored SIGTERM, before the next session's started. The H313's restart
+      took 12 s, `mpris-proxy` stopping at once.
 - [ ] **The desktop names the libliftoff it needs**: `tvb-desktop` forces libliftoff on VOP2 and
       DE3, where only ours (`0014`) writes a plane's zpos. With Debian's, a video meant over the
       desktop goes on a plane under it, hidden on the screen and in Sunshine's stream. No package
