@@ -121,12 +121,12 @@ decoder driver or in the VA driver.
 - [ ] **A video at 160 px on 6.1 without a display underrun**: on the M2 Plus H.264 through MSE and
       VP9 from a file at 160 px show 60 a second with `POST_BUF_EMPTY` at VP0.
 - [ ] **Chromium's call shown at its received rate on 6.1**: on the M2 Plus 30 a second sent and
-      decoded in hardware, none dropped; the page's video presents 28.2 to 30.1, once 24.8; on an
-      idle box 28.4 to 29.9, one of four below 28.5.
+      decoded in hardware, none dropped; presented 29.1 to 29.2 in most runs, 24.9 and 25.8 in one
+      run of three or four. Decoded frames come 33.6 ms apart ± 11 to 15 ms, the canvas source's 60
+      Hz steps; the dips show no wider spread. Not the GPU's clock or a saturated thread.
 - [ ] **The desktop keeps moving while a video plays**: on the M2 Plus on next2, labwc's frames wait
-      up to 200 ms behind a page's GPU jobs on the Mali-450, the cursor with them; on 6.1 up to 1.4
-      s behind glmark2's `refract` full screen, its buffer on a plane, in some runs only. Appendix
-      below.
+      up to 200 ms behind a page's GPU jobs on the Mali-450, the cursor with them; on 6.1 glmark2's
+      `refract` full screen showed no stall: it hides the pointer. Appendix below.
 - [ ] **The patched Chromium plays hardware video on Amlogic**: on the M20 H.264 1080p60 decodes 55
       to 61 a second but shows 17 to 24 at 2256x1504, whatever the GPU's clock; at 160 px, 44 to 57.
       The video needs the VPU's overlay plane, which sits under the primary: an underlay. Appendix
@@ -449,8 +449,17 @@ to probe:
 - [ ] **The cursor smooth while a video stutters**: the owner sees both at once.
 - [ ] 👤 On the Mac, `sudo ifconfig awdl0 down`, then `tools/validate/stream.py`: whether its 80–100
       ms losses on Wi-Fi are AWDL's channel hops; `sudo ifconfig awdl0 up` after.
-- [ ] **A stream at a playing video's rate**: in order and untorn now; on the M2 Plus 19.7 new
-      pictures a second through the writeback, 8.7 through the GPU's copy; `stream.py` measures it.
+- [ ] **Chromium shows the H313's 4K60 at 60**: HEVC and VP9 decode at 53 to 60 a second, 23 to 52
+      reach the screen, the page layout the lowest; H.264 4K60 decodes at 25 to 32. Measured
+      2026-12-14 on 7.3.8.
+- [ ] **Sunshine shows the M20's desktop**: on the M20 on 7.3.7, HDMI forced on, Moonlight shows
+      black: HEVC by VA at 10 to 11 a second, libx264 at 3.8, where `grim` reads the desktop. No
+      writeback there; Sunshine's GPU copy reads black.
+- [ ] **Sunshine streams the H313's desktop at 60**: 26.9 new pictures a second with the writeback
+      at 59.7. The video engine is the limit: its H.264 VA encode at 1616x1080 runs 49 a second
+      alone and 32 while mpv decodes the clip on it.
+- [ ] **Sunshine survives an encoder timeout**: on the H313 on 6.18.66, a cedrus timeout during a
+      stream aborted Sunshine 0.4 s later (`status=6/ABRT`); a failed frame should cost a frame.
 - [ ] **Sunshine's GPU copy without its NV12 conversion**, where a box has no writeback: the capture
       converted on a 2D engine or taken by the encoder as RGB, the GPU drawing it once. Appendix
       below.
@@ -651,6 +660,10 @@ having no driver for the VPU's VDIN loopback. Mainline VOP2 on next2 is unchecke
 - The M2 Plus on 6.1.172, glmark2-es2-wayland `refract` full screen: idle 2366 commits, no gap over
   50 ms, the longest 19 ms. Under `refract`, stock `lima`: 186 and 184 commits, 92 and 91 gaps over
   50 ms, the longest 1446 and 1456 ms.
+- Not a stall: glmark2 hides the pointer over its full-screen surface, and with no cursor to draw
+  labwc commits only for `refract`'s frames. In a stalled run (2026-12-14) the cursor plane
+  `Esmart2` held no fb, the composited layer on `Cluster0` kept one fb, and labwc submitted 4 GPU
+  jobs in 10 s against glmark2's 23494. A test of this needs a client that keeps the pointer shown.
 - The stall comes and goes, with `refract` full screen only: some runs make 136 to 186 commits with
   67 to 92 gaps, the longest 1.4 s; others about 2110 commits and one gap, at `refract`'s scene
   change. What picks the state is not known: not the GPU's clock, not the plane (the composited

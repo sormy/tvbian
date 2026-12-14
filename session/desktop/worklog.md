@@ -659,3 +659,320 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - Ruled out as comparisons: GStreamer's `v4l2h264dec` into `waylandsink`, dmabuf or copied, ends the
   2 s clip before a capture lands; mpv's `--vo=gpu` on GLES2 shows red-tinted wrong colours on both
   boxes. Next: an EGL import of an exported surface with a known picture, read back, on both.
+
+## 2026-12-14 — the M20's shades decode, by kernel
+
+- An EGL probe on the GPU's render node, a VA surface filled by `vaPutImage` (Y 150, Cb 90, Cr 200),
+  exported composed and imported as NV12: 255, 113, 79 read back (255, 112, 79 expected) at 256x256,
+  640x360 and 1920x1080, on the M20 and the M2 Plus. The import is sound.
+- `hwdownload` of VA decodes on the M20 under 7.3.8: frame 0 zeros, then 16, 128, 128, with
+  `base.deb`, `stream.deb` and `own2.deb` alike; `h264_v4l2m2m` decoded the clip right.
+- Five variants compared VA against software next, in one ssh: no output, and the box came back at
+  04:31 UTC on its default 7.3.7, the journal before the reset in RAM.
+- Under 7.3.7 the clip, no B-frames, `testsrc2` 640x360, noise and 720p all match software, 60 of
+  60, the box up throughout. `mpv.export-order` there: frames 5 to 10 black, the rest as stepped,
+  with `stream.deb` and `own2.deb` alike.
+- `kexec_once.py 7.3.8-tvb-meson64`, the installed Dec 6 build: the first VA decode of the clip hung
+  the box; the watchdog brought it back on 7.3.7 in 20 s. No pstore record.
+
+## 2026-12-14 — the M2 Plus's stream with its GPU awake
+
+- 6.1.172, art's session through greetd, Sunshine on `hevc_vaapi` at 2256x1504 through the
+  writeback, `stream.py`: 120 s received 19.93, `order` 7200 frames, 85 older, 1641 torn, new
+  pictures 3.4 a second. 60 s each with the VA driver before and after the stable export: 60 and 31
+  older, 913 and 936 torn, 4.7 and 2.9 new. Not the VA driver.
+- labwc built from before `6209674` (from a clone, against our wlroots) against the current one: 0.0
+  new pictures a second with both, a wrong reading. My session script restarted greetd without
+  ending the old session: four labwc processes, the newest without the display, its captures never
+  completing (`grim` hung, `wlr-randr` failed to apply). The script now ends the session first.
+- One labwc, two 60 s runs: received 19.94 and 19.91, 33 and 29 older, 940 and 863 torn, new
+  pictures 2.9 and 2.5 a second. Captures complete, fresh and after the output off and on.
+- The last untorn run, 2026-12-11, had lima failed to wake, labwc's drawing black: the clip's plane
+  alone changed. With the GPU awake this is the first measure.
+- 30 s into a stream, mpv's clip is on `Esmart0-win0` (NV12, 1920x1080 to 2256x1269), labwc's
+  composited AR24 layer above it: the capture keeps the video on its plane, as wlroots `0010` takes
+  no render lock. Not composition, then: the writeback's jobs against the encoder's reads are next.
+- `display.py`'s new `writeback-order`: two flat NV12 pictures (luma 48 and 208) on the video plane
+  in turn, each frame written back, each capture's column of 16 points read once its fence signals.
+  The M2 Plus, 6.1, 1920x1080: 120 whole as shown, 0 torn, 0 the other picture, 0 late. The kernel's
+  writeback is whole and in order; the stream's tear is Sunshine's or wlroots'. Next: Sunshine
+  `0004`'s two capture frames against VA's in-place encode.
+- `output-off` passed in all four runs today, refused at once on the writeback path: the `rk35xx`
+  item for it is closed.
+- Not the encoder's buffers: Sunshine `0004` takes a fresh `dma_heap` buffer for every capture, and
+  the VA driver `dup`s an imported surface's fd, so a capture's memory lives while it is encoded.
+- mpv with `--hwdec=no` in a copy of `stream.py`: 26.2 received, 0.0 new pictures, nothing torn: the
+  bars never read, so no answer. Next: whether the screen itself tears, the decoder's picture
+  written into a buffer still scanned out (KMS adds no fence a writer waits on).
+- `writeback-order-flipped`: the video plane takes the other picture while each capture is written,
+  as mpv's own commits do under labwc's capture. The M2 Plus at 1920x1080 and at 2256x1504: 120
+  whole as shown, 0 torn, both modes.
+- The video stayed on its plane in 60 of 60 samples through a stream. A stream's rows dumped: frame
+  numbers 33022 and 41214 from an 1800-frame clip, bits 1 to 7 always set. A frame of the kept
+  recording (2560x1208): Moonlight shows the clip whole, 2334 wide, its bar band at y 0 to 82, the
+  box's letterbox above it cut off; `order_points` samples y 119 and 170, in the colour bars, whose
+  green, yellow and cyan read as set bits. The torn and older frames are `stream.py`'s: the window's
+  content runs past the size macOS reports, less `TITLE_BAR_PT`.
+- The misread's cause: two Moonlight processes, the idle launcher and the stream.
+  `tell process "Moonlight"` found the launcher's window, 1280x632 at (224, 243). The stream's own
+  window opens there and moves to (173, 154), 1382x810, once its picture starts, about when the
+  recording begins, so a crop taken at the start was wrong either way. `stream.py` now records the
+  whole screen, finds the stream's window by its PID once the recording ends, and decodes only the
+  band the bars are sampled in (a full-picture decode held about 10 GB).
+- Two more false readings, both from the Mac: ffmpeg screen captures left by killed runs held the
+  screen device, so the next run's probe hung; and a crash dialog from a run I aborted covered bits
+  6 to 9, reading 66 as 2.
+- A frame whose rows disagree once is the recording catching Moonlight's window mid-update: one a
+  picture change, never held. `order` now counts a torn picture only when it is held, and reads
+  order and rate from frames whose rows agree.
+- The M2 Plus, a clear screen, two 40 s runs: 0 older, 0 torn, new pictures 19.7 and 20.0 a second;
+  Moonlight received 19.8 and 19.9. The stream is whole and in order, at a third of the video's
+  rate.
+
+## 2026-12-14 — the M2 Plus's stream at 20 frames a second
+
+- mpv on the box shows the clip at 60 with and without a stream (601 frames in 10 s; 900 in 15 s
+  during one, none dropped). CPU during a stream: Sunshine 36%, labwc 14%.
+- Sunshine run by hand with `WAYLAND_DEBUG=client` (the service stopped; `runuser` needs
+  `HOME=/home/art`, or its tray throws at start). Captures complete 33.3 ms apart: `copy` to `ready`
+  about 24 ms, `ready` to the next `copy` about 9 ms (`capture_output`, then `params.create` and its
+  `created`). The buffer is 2256x1504 NV12, the screen's size.
+- Moonlight's incoming rate: 29.85 with no video playing, 19.85 with mpv playing the clip, same run,
+  same Sunshine. Two refreshes a capture with one in flight; a third when a video plane's own commit
+  takes the refresh the writeback's commit waits for.
+- Correction: the writeback already rides a layer-only commit (`WLR_OUTPUT_STATE_WRITEBACK_FRAME` is
+  `BUFFER | LAYERS`). The third refresh is the frame event: under a playing video a flip is always
+  pending, so a capture request waits for the next vblank before its commit, where an idle output
+  commits at once.
+- wlroots releases a capture's framebuffer once its commit is made, so the next capture can ride the
+  next commit; Sunshine's one request in flight is the limit. Two refreshes from request to `ready`
+  is the floor while `ready` waits for the out-fence.
+- Upstream Sunshine (`v2026.1214.917`) polls a captured dma-buf's planes before encoding
+  (`finish_acquire`), as stock wlroots sends a rendered copy's `ready` before the GPU finishes. So
+  `0010` now imports the writeback's out-fence into the buffer (`DMA_BUF_IOCTL_IMPORT_SYNC_FILE`,
+  write) and sends `ready` at once; where the import fails, it waits as before. The installed
+  Sunshine (`2026.1210.14002`, a tag gone upstream) has no such wait, so both ship together.
+- `0004` applies to `v2026.1214.917` with context fuzz in one hunk; refreshed. The rest of the
+  series applies as it stands.
+- The M2 Plus, `sunshine` `2026.1214.917` from the refreshed series, our wlroots unchanged: 20.03 a
+  second, 0 older, 0 torn, host latency 28.9 ms. Two earlier runs read 0.0 new pictures: `swayidle`
+  had locked the desktop 34 min before (two `swaylock`, grey `202020`), and the stream showed the
+  lock. `stream.py` now reports `order` untested while `swaylock` runs.
+- With the fence-importing `0010`: `copy` to `ready` fell from 24 to about 8 ms, but `ready` to the
+  next `capture_output` grew to about 32 ms: Sunshine's `finish_acquire` waits out the same fence,
+  and the frame is encoded and paced before the next request. Still 20.0 and 20.06 a second, whole
+  and in order; host latency 59 ms against 29. The wait moved into Sunshine, and alone it costs 30
+  ms of latency. Both are on the box for the Sunshine half (old binaries in `/var/tmp/rollback`).
+- The Sunshine half: ask for the next frame at `ready`, before this one's fence. Not inside
+  `acquire_frame`: the request's `copy` is sent only by dispatching events, and a `ready` arriving
+  in that dispatch destroys `current_frame` before its fds reach the encoder. In order: the VA
+  snapshot moves the readied frame's fds into its image, then asks for the next and dispatches until
+  its `copy` is sent, then waits on the moved fds' fence.
+- `0006` (ask for the next frame at `ready`, before its fence): `ready` to `capture_output` 0.2 ms,
+  but `copy` to `ready` grew to about 41 ms; still 20 a second, 58 ms host latency.
+- `display.py` on the box, no session: `writeback-stream` 59.4 jobs a second at 60 Hz, so the
+  kernel's writeback keeps up.
+- A tracefs trace of a stream (`sys_enter_ioctl` and `sys_exit_ioctl` for labwc, the vblank events,
+  the GPU scheduler, `sendmsg` and `recvmsg` for labwc and every Sunshine thread): labwc commits on
+  every refresh and runs no GPU job. Each capture: `AddFB2` and a test commit as the copy comes in,
+  the next frame event's commit, and its framebuffer closed (`CLOSEFB`, `EINVAL` on 6.1, then
+  `RmFB`) about 2 ms later, as its `ready` releases it. Sunshine's capture thread receives `ready`,
+  sends `capture_output`, then `params.create`, and receives `created` within 7 ms. Its `copy`
+  leaves only 24 ms later, just after the next vblank: it is asked from the `created` handler, and
+  libwayland holds it until the next dispatch flushes. `0006` now flushes once the copy is asked.
+- With the flush: Moonlight receives 38.25 and 38.37 frames a second, every picture whole and in
+  order, but 19.2 and 20.8 new pictures a second; host latency 73 ms. mpv decodes 60 (901 in 15 s,
+  none dropped), and the video plane's framebuffer changes 60.0 times a second during the stream
+  (60.2 without), read from `dri/0/state` 850 times a second. Sunshine logs no fence drops or
+  timeouts. So about half the frames Moonlight receives repeat a picture, between the writeback and
+  the encoder. `0004` imports each capture as a new VA surface; whether our VA driver or MPP maps a
+  fresh dma-buf onto an old import is next, then whether consecutive captures differ.
+- Correction: nothing repeats. Of 1182 recorded frames only about 420 had rows that agree; at 38
+  frames a second most of Moonlight's pictures are seen only mid-update, and `order` read its rate
+  from agreeing frames alone. Distinct numbers in any row: 760 in 19.7 s, 38.6 a second, as
+  Moonlight's 38.2. `order` now counts, in each frame, the numbers the frame before lacked: 38.1 and
+  36.7 new pictures a second, 0 older, 0 torn. The 73 ms host latency starts at `ready`, now the
+  commit, a refresh or two before the pixels: part of the rise against 29 ms is the moved start.
+- A trace of this build: every other capture loses a refresh. A capture committed just after a
+  vblank is latched at the next and written over the refresh after, so its fence signals two vblanks
+  after the commit. Sunshine's capture thread waited on it after asking ahead, so the next capture's
+  `ready`, sent at the following commit, sat unread until then. `0006` now leaves the wait to the
+  encoder: `encode_in_place` polls the capture's dma-buf before importing it, and refuses one not
+  written within a second.
+- With `0006`'s encoder-side wait: captures come every refresh (a trace: `ready` after each vblank's
+  commit), but Moonlight receives 27.3 and 26.8 a second, host latency 59 ms. The encoder takes
+  2256x1504, the screen's size, and HEVC at 3.4 MP a frame keeps it below 60; the 38 before was that
+  ceiling with half the captures lost.
+- `0004` now streams the screen fitted into the client's size, shape kept, never larger: 1616x1080
+  for 1920x1080. The writeback refused it
+  (`The display's writeback refused the NV12 capture; capturing in RGB`), and the GPU copy gave 12.5
+  a second, host latency 150 ms: the RK3528's writeback scales any width but only full or half
+  height (rk35xx worklog, 2026-12-10). Next: the capture tries the fitted size, then half the
+  screen, before RGB, at setup, since the encoder is made at the capture's size before the first
+  frame.
+- `0004` tries the fitted size, then half the screen fitted, then the screen's own: on the M2 Plus
+  `Capturing NV12 at 1120x752 through the display's writeback`. Moonlight 35.2 and 33.9 a second,
+  host latency 41 ms, 0 older, 0 torn. A trace: one copy each refresh, so captures come at 60; the
+  encoder took the newest capture each time and waited out its writeback, about 28 ms a frame.
+  `0006` now holds each capture and hands out the one before, written by the next answer; the
+  encoder-side poll is dropped.
+- With the held capture: Moonlight 59.9 and 59.3 a second, new pictures 57.1 and 58.8, 0 older, 0
+  torn, host latency 41 ms, at 1120x752 by writeback. All of `stream.py`: `desktop`, `encoder`,
+  `order` and `output-off` pass; `output-off` now refuses at once, the size trial finding no frame
+  with the screen off.
+- Chromium 4K60 on the M2 Plus, 6.1.172, 8 h 47 min since boot, the stream tests before it:
+  `browser.py run --browsers chromium --only 4k60`, all 30 pass. H.264, HEVC and VP9, file and MSE,
+  full, 160 px, overlay, full screen and page: 59.6 to 60.0 on screen, 59.9 to 60.2 decoded, at most
+  0.4 dropped a second, `VaapiVideoDecoder`, clock 1.00x; the page's `requestVideoFrameCallback`
+  46.3 to 53.0. A good boot, as the todo's; the bad boots not seen.
+
+## 2026-12-14 — the cursor stall: a commit waits for the client's rendering
+
+- The M2 Plus on 6.1.172, after a session restart: idle 2366 commits in 20 s, longest gap 19 ms;
+  `refract` full screen 190 and 186 commits, 92 gaps over 50 ms, longest 1421 and 1416 ms. The bad
+  state, two runs in a row. (`cursorgap.py` read 0 commits until tracing was on again: a trace of
+  mine had left `tracing_on` at 0.)
+- Traced: labwc's atomic commit, the vblank events and Lima's jobs. At the longest gap of a 6 s run
+  (236 ms): labwc commits at 0, Lima's fragment job for `refract`'s frame runs 113 ms and ends at
+  196, and the flip is delivered at 208, the next vblank. labwc commits next at 236. The commit had
+  carried `refract`'s buffer onto its plane before its rendering ended, and the kernel held the flip
+  for its fence; labwc waits for each flip, so the cursor waits too.
+- wlroots waits for a client's fence only with explicit sync (`linux-drm-syncobj`, 0.18 to master);
+  an implicitly synced dmabuf is applied at its commit. `0011`: a committed dmabuf whose rendering
+  is pending (its read sync file, `DMA_BUF_IOCTL_EXPORT_SYNC_FILE`, not yet signalled) locks the
+  surface's state until it signals, as syncobj's acquire point does.
+- `0011` measured, a session restart before each run: with it 186, 186, 186 commits, 92 gaps,
+  longest 1594, 1558, 1614 ms; without it 184, 184, 186, 91 to 92 gaps, longest 1416 to 1420 ms. No
+  change: dropped.
+- The planes and the jobs' submitters, in a stalled run: `Esmart0` glmark2's 3008x2004 buffer,
+  `Cluster0` the composited layer, the same fb 50 ms apart, `Esmart2` (the cursor plane) no fb;
+  `drm_sched_job` 23494 from glmark2 and 4 from labwc. glmark2 hides the pointer over its surface,
+  so labwc has no cursor to move and commits only for `refract`'s frames, 5 to 6 a second: the
+  "stall" is the measurement. The flip at 208 ms in the trace above was the frame carrying
+  `refract`'s buffer, not a cursor waiting.
+- Reliability, the M2 Plus, 60 fps build: a 300 s stream received 59.61, new pictures 57.3, 17731
+  frames, 0 older, 0 torn, host latency 41.2 ms, network drop 0.71 %, 103 keyframe waits (21
+  Sunshine keyframe requests, over Wi-Fi). Four 15 s streams after it: 59.29 to 59.64. Sunshine one
+  PID throughout. Its log's five `Error: [wlgrab] No monitor to capture` are each run's `output-off`
+  check, the refusal it asks for; my filter had hidden that check's lines.
+
+## 2026-12-14 — Chromium's call on the M2 Plus
+
+- `browser.py run --browsers chromium --only call`, three runs: received (presented, by
+  `requestVideoFrameCallback`'s `presentedFrames`) 29.2, 25.8, 29.2 a second; decoded 29.8 to 30.0,
+  dropped 0, `VaapiVideoDecoder`, sent 29.9 to 30.1 by `VaapiVideoEncodeAccelerator`. The middle run
+  fails the 28.5 line.
+- During a call (`top -H`): the renderer's main thread 51 %, `Media` 27 %, `VizCompositor` 13 %, the
+  CPU at 2016 MHz, half idle. With the GPU's governor at `performance` (800 MHz): 29.1, 29.6, 28.0;
+  restored to `simple_ondemand` after. Not the GPU's clock, not a saturated thread.
+- Guess, unshown: frames decoded unevenly, two in one refresh, the first never presented.
+- `browser.py`'s call reports the decoded frames' spacing (inbound `totalInterFrameDelay` and its
+  square over the window). Four runs: presented 29.2, 24.9, 29.1, 29.2; decoded 30.0, 29.7, 29.9,
+  30.0; spacing 33.5 ± 12.0, 33.6 ± 14.7, 33.6 ± 13.8, 33.6 ± 11.0 ms. Frames often come under a
+  refresh apart, so one of a pair is never shown: the usual 0.8 a second short. The source is a
+  canvas painted at 60 and captured at 30, its frames on 60 Hz steps. The dip to 24.9 has no wider
+  spread than the passes: another cause, open.
+- Planes mid-call, four runs: presented 28.6, 28.4, 29.8, 28.2. In the 29.8 run the remote video was
+  on `Cluster0` as the decoder's own `YU08` 640x360; in the others on `Esmart0` as an `NV12` copy at
+  960x540 or 1280x720. A lead, four runs.
+
+## 2026-12-14 — Sunshine on the M20 and the H313
+
+- Both boxes free by tvbian-kernel's and tvbian-packaging's word. Installed our libwlroots (the
+  boxes had other `0~local` builds, md5 differing) and Sunshine; `sunshine.conf` as
+  `docs/sunshine.md` has it; the synthetic 2256x1504 EDID forced on each HDMI (both disconnected);
+  the M20's composite output (`Unknown-1`, 720x576) turned off with `wlr-randr`.
+- Pairing unattended: `moonlight pair <host> --pin <pin>` on the Mac, then Sunshine's `GET /api/pin`
+  for the pending request's `pairing_id` and `POST /api/pin` with it and the PIN. Stale requests
+  from an earlier try get the PIN instead (`Incorrect PIN`): cancel every pending one first
+  (`DELETE /api/pin`). The H313 has no `curl`; the box's Python makes the calls.
+- The H313 (H616, Mali-G31 on panfrost, 7.3.8): Sunshine crashed at start trying VA-API, a jump to
+  address 0 after `Using level 4.2`. Frame 1's call: `mov w0, #0x8d40` (`GL_FRAMEBUFFER`), the
+  attachment counted up, `blr x4`: `ctx.FramebufferTexture` (`graphics.h:201`), null because
+  panfrost gives OpenGL 3.1 and glFramebufferTexture is core from 3.2. Our FFmpeg's `h264_vaapi`
+  encodes every size on the box, so not the driver. `sunshine/0007` attaches with
+  glFramebufferTexture2D where glFramebufferTexture is missing: Sunshine starts, finds `h264_vaapi`.
+- The H313 streams: `Capturing NV12 at 1616x1080 through the display's writeback`, H.264 by VA,
+  27.96 a second, host latency 96.6 ms, 0 older, 0 torn; `output-off` passes. Moonlight at 1280x720:
+  1072x720, 30.09 a second, 73 ms. The encoder alone (`color` source, 600 frames): 60.3 a second at
+  1616x1080, 115.8 at 1120x752; mpv shows the clip at 60 (602 in 10 s). The cap is the H616's
+  writeback, two frames a capture (allwinner todo, `0834`).
+- The M20 (7.3.7, Mali-450): no writeback, so the GPU copy; Moonlight shows black, HEVC by VA at
+  10.4 to 11.4 a second, host latency 136 ms; with `encoder=software` (a runtime drop-in sorted
+  after `tvb-va-driver.conf`) black too, libx264 at 3.8. `grim` reads the desktop right. A todo.
+
+## 2026-12-14 — Chromium on the H313, and a session the greeter took
+
+- `browser.py --browsers chromium --only 4k60` on the H313: every case 0.2 on screen, page 0 fps,
+  while VA decoded 59 to 60 a second; 1080p60 the same. A fresh session, with our libwlroots or the
+  box's own, showed 1080p60 at 52.
+- The cause was the test setup: the session ran from greetd's `initial_session` (a scratch config),
+  and `display.py --only writeback_stream` stopped and restarted greetd. The autologin session
+  survived, the greeter's own labwc started beside it and took the screen; `display.py` itself could
+  not take DRM master (`errno 13`) and left its HDR10/HLG EDID on HDMI. Reproduced by running
+  `display.py` again; switching HDMI off and on with `wlr-randr` did not reproduce it. A box running
+  sessions through the greeter ends them with greetd.
+- Writing `detect` to a forced connector's `status` un-forces it; `on` again forces it.
+- `browser.py --browsers chromium --only 4k60` on the H313 in a clean session, 7.3.8: HEVC 23 to 49
+  on screen of 53 to 60 decoded; VP9 28 to 52 of 60; H.264 decodes 25 to 32 a second, played at 0.25
+  to 0.62x, 5 to 17 on screen. Every case fails; 160 px and full the best, page the worst.
+
+## 2026-12-14 — the H313's writeback each frame, and Sunshine still at half
+
+- `linux-sunxi/0836`, the next capture's addresses in the writeback's other group and its START
+  written while one runs: `display.py` on 7.3.8, `writeback_stream` 59.8 a second, `writeback_order`
+  120 whole as shown, 0 torn; every other writeback check passes. The checks now allow a quarter
+  frame past the flip for a capture's fence: the H616's interrupt follows the vblank by 0.44 ms.
+- Sunshine on it: 27.05 a second, `stream.order` 25.8 new pictures a second. Traced: labwc commits
+  each frame (`0x300` test, `0x201` commit, 121 each in 2 s), but carries a writeback on 28 a
+  second; Sunshine's copy request comes 24 to 30 ms after the capture before it signals, after the
+  next commit has gone. `wait_for_next_request` paces each snapshot, which asks for one frame and
+  waits for the one before: two refreshes a lap where the capture lands a frame after its commit.
+- The H.264 encoder on 60 decoded frames of the stream clip at 1616x1080, uploaded by the CPU: 50.6
+  a second; not the limit.
+- `sunshine/0006` now holds two captures, the oldest handed out.
+- Two captures held, the oldest handed out: 27.47 a second, `stream.order` 7 older than the one
+  before; taken back out of `0006`. `0836` passes every writeback check on 6.18.67 too, 59.7 a
+  second.
+
+### 2026-12-14: the H313's stream at 27
+
+- Two captures held in wlgrab `0006`, the oldest handed out: 27.47 a second, `stream.order` 7 older
+  than the one before. Asking for the next capture at once instead of a frame's pacing after: 27.4,
+  then 26.9 after a fresh session. Both taken back out.
+- `0836` passes every `display.py` writeback check on 6.18.67, 59.7 a second; committed.
+- The video engine sets the rate. On the box, H.264 VA at 1616x1080 from `testsrc2`: 49 a second
+  alone, 32 while `mpv --hwdec=v4l2request` decodes the stream clip; `testsrc2` alone 74.
+- After `stream.py`'s output-off step, the next stream on 6.18.67 with `0836` stands still: 0.0 new
+  pictures, 18.7 received, and labwc makes no commit for a traced second. mpv plays when started
+  alone. Reproduced from a fresh session: first run 26.9, second 0.0.
+- On 6.18.66 without `0836`: two cedrus timeouts during the first stream and Sunshine aborted
+  (`status=6/ABRT`); the next stream had no picture within 30 s. Decode and encode together without
+  Sunshine for 40 s: no timeout.
+- Cedrus traced with `function` on `cedrus_*` while mpv shows the clip and VA encodes: both timeouts
+  were an H.264 decode triggered 0.4 to 0.6 ms after an encode's finish interrupt, 2 in about 3000
+  encode-to-decode switches, none decode-to-decode. The watchdog's engine and IOMMU reset recovers;
+  the next job finishes 6 ms later.
+- An experiment kernel built from a conf named `sunxi64-exp` got no `aic8800` module:
+  `modules/*.conf` lists the configs it builds for by name. The H313 is on Wi-Fi only (eth0 no
+  carrier), so the kexec'd kernel looked hung three times; its on-disk journal (with
+  `tvb-journal-ram` masked) shows it ran. Power cycled on the strip's port 5 each time.
+- Experiment 1, on 6.18.68 with all its modules: the decoder read `VE_RESET`'s `SYNC_IDLE` and
+  `CACHE_SYNC_IDLE` before switching modes. Idle at all 8488 decodes, and a timeout came anyway: not
+  an engine still writing. Experiment 2: the decoder pulses its own reset when it finds `VE_MODE`
+  still in encoder mode.
+- Experiment 2 (decoder reset when `VE_MODE` still has `ENC_ENABLE`): reset at each of 4388 and 7371
+  encode-to-decode switches; still two timeouts in 900 s, again a decode right after an encode. Not
+  enough.
+- The vendor's side: the BSP's `cedar_ve.c` locks decode, encode and the shared registers at `0x00`
+  and `0x04` separately; libcedarc's VE layer ships only as `libVE.so`. The open CedarX `ve.c`
+  (`allwinner-zh/media-codec`) resets the whole engine, the CRU reset by `IOCTL_RESET_VE`, for both
+  `VeResetDecoder` and `VeResetEncoder`. Experiment 3: that reset at an encode-to-decode switch.
+- Experiment 3 (the whole engine's CRU reset when `VE_MODE` still has `ENC_ENABLE`): no timeout in
+  two 300 s runs, 7354 and 7392 resets. The clip decoded by `-hwaccel v4l2request` during a VA
+  encode: all 1800 frame MD5s identical to a decode alone, three runs. The encode beside mpv stays
+  at 25 a second. Kept as `linux-sunxi/0837`.
+- `0837` committed after the same test on 6.18.68 and 7.3.9: no timeout in 300 s, every frame MD5
+  identical. Sunshine on 7.3.9 with `0837`, two `stream.py` runs: 26.9 and 28.5 new pictures a
+  second, the second run after the output-off step no longer frozen, no cedrus timeout. The freeze
+  was the cedrus hang.
