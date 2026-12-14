@@ -498,3 +498,27 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   both ways, it was retried every frame, 109 times in 10 s; now it waits for the retry, 3 in 12 s.
 - With the new labwc: the H313 every clip on a plane, HEVC 4K60 396 of 600 (388 before); the M2 Plus
   on 6.1 every clip on a plane, all pass but VP9 4K60, 83 of 600 (38 and 0 in earlier runs).
+
+## 2026-12-13 — `desktop.py` to the end on the M20 and the M2 Plus
+
+- `live_scale` read `scale-outputs`' pairs as outputs; fixed, `desktop.py` runs to the end.
+- `live.autostart` expected two waybars; with `~/.config/waybar`, as art has on the M2 Plus,
+  `panels` runs the user's config alone. The check now expects one there.
+- The M20's `tvb-desktop` dated from 2026-12-09, before the session target: `live.session-targets`
+  failed until the current package went in. Installed under a running user manager, the waybar and
+  mako drop-ins wait for a `daemon-reload`; a logout ends that manager.
+- Clean runs, each session through greetd's `initial_session`: autostart, session targets, renderer,
+  scale and idle pass on both, idle 0.0 and 0.5 % of a core. Every 1080p60 clip and HEVC and VP9
+  4K30 pass on both. Dropped, M20 then M2 Plus: H.264 4K30 131 of 300 and 0; H.264 4K60 347 and 280
+  of 600; HEVC 4K60 417 and 2; VP9 4K60 357 and 38. The M20's failures are all past its engine's 4K
+  rates (H.264 30 fps, HEVC 47, VP9 58).
+- `desktop.py`'s playback first decodes each clip through VA to null, as the session's user, and
+  skips a clip the engine decodes slower than its rate, both rates printed. The M2 Plus then passes
+  every line, H.264 4K60 skipped at 43 fps of 60, VP9 4K60 0 dropped this run. On the M20 H.264 4K60
+  decodes at 58 by hand, at the clip's rate, so it plays and drops 354: the GPU composites it.
+- The M20's idle failed at 14.6 %: its HDMI, `connected` with an empty EDID at 1024x768, sent a
+  `change` uevent about every 10 s; `swaybg` under `WAYLAND_DEBUG` got 107 layer configures and 24
+  output events in 40 s and redrew 11 times, `perf` all in pixman, 175 ticks in 10 s.
+- `session_check`'s playback now reports where the video went: a YUV buffer in any DRM device's
+  atomic state, sampled 5 s into the clip. The H313 reports every clip on a plane, the M20 every one
+  composited.

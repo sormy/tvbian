@@ -46,8 +46,12 @@ The order to a desk worth announcing, each step done before the next:
    driver's encode side tested with its decode.
 
 - [ ] **`tvb-desktop` on every family**: it installs onto the minimal image and logs in.
-- [ ] **`desktop.py`'s live checks run to the end**: on the M2 Plus on 6.1 `live_scale` stops the
-      run with `AttributeError: 'tuple' object has no attribute 'scale'`.
+- [ ] **A screen in standby costs the desktop nothing**: on the M20 an HDMI sink without an EDID
+      sends a hotplug about every 10 s; labwc re-sends the outputs and `swaybg` redraws the SVG in
+      pixman each time, 15 to 21 % of a core at idle. With it, `desktop.py` drops 23 and 7 of 600 in
+      H.264 and VP9 1080p60, none without.
+- [ ] **mpv plays VP9 4K60 on the RK3528 without drops**: `desktop.py`, the M2 Plus on 6.1, drops
+      83, 38 of 600; H.264 4K60, 280, is past the engine at that clip's bitrate. Appendix below.
 - [ ] **The desktop runs at 1080p on every family**, idle CPU under 5 %, no dropped frames moving a
       window; 4K output only where the GPU holds it.
 - [ ] **3D in hardware**: `glmark2-es2-wayland` runs on the GPU, not `llvmpipe`, on both kernels.
@@ -625,3 +629,15 @@ having no driver for the VPU's VDIN loopback. Mainline VOP2 on next2 is unchecke
   and Chromium's windowed start to a loaded page 4.45 to 4.03 s there.
 - Loaded at start besides: GTK 3 twice and GTK 4 once, `liboptimization_guide_internal.so`
   (on-device machine learning), `libva` with the VA driver, NSS's soft token.
+
+## Appendix: mpv's 4K60 on the RK3528
+
+- Every drop is mpv's output's (`frame-drop-count`); `decoder-frame-drop-count` stays 0.
+- H.264, VP9 and HEVC 4K60 all reach the same plane, `Esmart0-win0`, linear NV12 at 3840x2160 scaled
+  to the 2256x1504 panel: HEVC passes on that path.
+- H.264 drops more full screen than in a window, 414–417 of 600 against 249; VP9 the other way, 76
+  against 110, and 38 in `desktop.py`'s run. Runs vary widely.
+- `desktop.py`'s clips, `testsrc2` at 3840x2160 60 fps: H.264 25.6 Mb/s, VP9 67.2, HEVC 16.0. To
+  null through VA, the session idle: H.264 43 fps, VP9 73, HEVC 91; with a paused 4K frame on the
+  plane 41, 69 and 85. `h264_rkmpp` reads the same 43, so neither VA nor FFmpeg holds H.264 back:
+  this clip is past the engine at 60 fps. VP9 has 9 fps of headroom with the plane busy.

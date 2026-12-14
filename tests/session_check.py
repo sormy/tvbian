@@ -24,6 +24,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 import tomllib
 import xml.etree.ElementTree as ElementTree
@@ -55,10 +56,11 @@ LIGHT = {
 }
 # autostart's programs, and how many of each; lxpolkit needs the system bus a container lacks
 PANELS = {"waybar": 2, "swaybg": 1, "mako": 1, "swayidle": 1}
+USER_WAYBAR = ".config/waybar"
 # what autostart starts in the user manager, so the units a graphical session wants run with it
 SESSION_TARGETS = ("tvb-desktop.target", "graphical-session.target")
 # what the check needs beyond the session's own depends
-TOOLS = ["dbus-daemon", "dbus-bin", "debconf-utils"]
+TOOLS = ["dbus-daemon", "dbus-bin", "debconf-utils", "ffmpeg"]
 SETTLE_S = 10
 POLL_S = 0.5
 # regular accounts, as Debian numbers them
@@ -83,6 +85,13 @@ PLAYED_SHARE = 0.95
 DROP_MAX = 0.01
 # going full screen drops a handful: judged apart
 WARMUP_S = 1.0
+# tvb-va-driver's link to the node its engines' VA driver opens
+VA_DEVICE = "/dev/dri/va"
+# each DRM device's atomic state, and a YUV buffer in it: a video the display shows itself
+DRM_STATES = Path("/sys/kernel/debug/dri")
+VIDEO_FORMAT = re.compile(r"format=(NV|P0|YU)")
+# into the clip: past going full screen, short of the end
+PLANE_SAMPLE_S = 5.0
 
 Line = tuple[str, str]
 
@@ -377,15 +386,42 @@ def live_idle(live: Live) -> Line:
     return "live.idle", f"{verdict}: {used:.1f} % of a core over {IDLE_S} s, {in_use} MiB in use"
 
 
+def decode_rates(live: Live, clip: Path) -> tuple[float, float] | None:
+    """The clip's frame rate, and the rate the engine decodes it at with nothing shown."""
+    decode = ["ffmpeg", "-nostdin", "-hwaccel", "vaapi", "-hwaccel_device", VA_DEVICE]
+    decode += ["-hwaccel_output_format", "vaapi", "-i", str(clip), "-f", "null", "-"]
+    _, log = live.run(decode)
+    clip_rate = re.search(r"([0-9.]+) fps,", log)
+    decoded = re.findall(r"fps=\s*([0-9.]+)", log)
+    if clip_rate is None or not decoded:
+        return None
+    return float(clip_rate.group(1)), float(decoded[-1])
+
+
+def video_on_plane() -> bool:
+    """A video buffer on a display plane, not composited by the GPU."""
+    return any(VIDEO_FORMAT.search(state.read_text()) for state in DRM_STATES.glob("*/state"))
+
+
 def live_playback(live: Live, clip: Path, where: str) -> Line:
-    """Played to its end in real time; frames dropped once playing, judged; those dropped while
-    going full screen, reported."""
+    """Played to its end in real time where the engine keeps up; frames dropped once playing,
+    judged; those dropped while going full screen, reported."""
     key = f"{where}.playback.{clip.stem}"
+    rates = decode_rates(live, clip)
+    if rates is None:
+        return key, "failed: ffmpeg decoded nothing through VA"
+    clip_rate, decoded = rates
+    if decoded < clip_rate:
+        return key, f"skipped: the engine decodes {decoded:.0f} fps of the clip's {clip_rate:.0f}"
     status = "STATUS ${=time-pos} ${hwdec-current} ${estimated-frame-count} ${frame-drop-count}"
     status += " ${=duration}"
+    on_plane: list[bool] = []
+    sampler = threading.Timer(PLANE_SAMPLE_S, lambda: on_plane.append(video_on_plane()))
     started = time.monotonic()
+    sampler.start()
     rc, log = live.run(["mpv", "--fs", "--ao=null", f"--term-status-msg={status}", str(clip)])
     wall = time.monotonic() - started
+    sampler.cancel()
     samples = [
         line.split()[1:]
         for line in log.replace("\r", "\n").splitlines()
@@ -405,7 +441,9 @@ def live_playback(live: Live, clip: Path, where: str) -> Line:
     warm = next((int(s[3]) for s in samples if float(s[0]) >= WARMUP_S), int(dropped))
     steady = int(dropped) - warm
     verdict = "pass" if steady <= int(frames) * DROP_MAX else "failed"
-    return key, f"{verdict}: {steady} of {frames} dropped, {warm} going full screen"
+    shown = f"{steady} of {frames} dropped, {warm} going full screen"
+    shown += ", on a plane" if on_plane == [True] else ", composited"
+    return key, f"{verdict}: {shown}, the engine at {decoded:.0f} fps"
 
 
 def desktop_user() -> str | None:
@@ -469,6 +507,8 @@ def live_checks(clips: Path) -> Iterator[Line]:
         yield from headless_playback(clips)
         return
     want = dict(PANELS, lxpolkit=1)
+    if (Path(live.env["HOME"]) / USER_WAYBAR).is_dir():
+        want["waybar"] = 1  # panels runs the user's own config alone
     got = counts(want, live.user)
     wrong = [f"{name} {got[name]} of {n}" for name, n in want.items() if got[name] != n]
     yield "live.autostart", "pass" if not wrong else f"failed: {'; '.join(wrong)}"
