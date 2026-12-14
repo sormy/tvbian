@@ -453,9 +453,10 @@ to probe:
       screen, the page layout the lowest; the CPU is the limit, 86 % busy at its top 1344 MHz with
       the video on a plane. H.264 is decoded to 4K30 only, as the H616 is specified. Measured
       2026-12-14 on 7.3.9.
-- [ ] **Sunshine shows the M20's desktop**: on the M20 on 7.3.7, HDMI forced on, Moonlight shows
-      black: HEVC by VA at 10 to 11 a second, libx264 at 3.8, where `grim` reads the desktop. No
-      writeback there; Sunshine's GPU copy reads black.
+- [ ] **Sunshine shows the M20's desktop**: on 7.3.7 Moonlight shows black, 11 a second. Not
+      Sunshine's: labwc's copy of a VA-decoded picture reads black on the M20, `grim` too, and a
+      windowed VA video is black on the screen itself (`kmsgrab`), composited by `lima`. Waits on
+      the VA driver's `meson-gxl` exported surfaces composited showing the picture.
 - [ ] **Sunshine streams the H313's desktop at 60**: 26.9 new pictures a second with the writeback
       at 59.7. The video engine is the limit: its H.264 VA encode at 1616x1080 runs 49 a second
       alone and 32 while mpv decodes the clip on it.

@@ -991,3 +991,22 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   about 1.5 ms a frame, not a picture's copy; the kernel's share is context switches, socket sends
   and V4L2 request ioctls. Chromium's per-frame work across its processes fills four A53s.
 - H.264 4K60 decodes at 25 to 32: the H616 is specified for H.264 to 4K30.
+
+## 2026-12-14 — Sunshine's black stream on the M20
+
+- 7.3.7, HDMI forced on, Sunshine 2026.1214.917: `stream.py` received 11.1 a second, 0.0 new
+  pictures. Sunshine has no OpenGL 3 context on `lima` and takes our OpenGL 2.1 path, HEVC by VA.
+- `WAYLAND_DEBUG=client` on Sunshine: labwc offers XRGB8888 (`875713112`) 2256x1504 by dmabuf;
+  Sunshine's buffer is linear, pitch 9024; 74 `copy` requests in 6 s, each answered `ready`, none
+  `failed`. labwc's own framebuffers are linear XR24 too.
+- labwc's log goes to `tty7`. A scratch session script under `/run` never started: `/run` is
+  `noexec`, so greetd's `initial_session` failed until its start limit. Next: the script run by
+  `sh`, labwc `-d` into a file, to see whether the copy or Sunshine's import reads black.
+- With the session script run by `sh` and `labwc -d` logging: no error during the stream; labwc
+  enables and disables direct scan-out each frame, mpv's VA picture on the primary plane.
+- `grim` while mpv plays the clip full screen: by VA all black (average 0 of 255), in software 104,
+  the desktop alone 51. A window of the clip: in software its red, green and white bars; by VA
+  black. The planes during the window: only `meson_primary_plane` (XR24); `kmsgrab` of it shows the
+  window black on the screen itself. labwc composites the VA surface with `lima`, and it comes out
+  black; Sunshine's stream is that copy. The VA driver's todo "`meson-gxl` exported surfaces
+  composited show the picture" covers it.
