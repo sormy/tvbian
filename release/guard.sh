@@ -1,7 +1,8 @@
 #!/bin/bash
 # Fail the release when a path changes package unannounced, inside the build container: apt aborts an
-# upgrade on "trying to overwrite" unless the new owner Replaces and Breaks the old. A package it
-# Conflicts with, by name or by a virtual it Provides, never shares a box: one board's with another's.
+# upgrade on "trying to overwrite" unless the new owner Replaces and Breaks the old. Two packages in
+# Conflicts, declared on either side, by name or by a virtual one Provides, never share a box: one
+# board's with another's, or a library with its -extra flavour.
 #   guard.sh [<out>]: every deb in <out>/debs against <out>/release/Contents.published; /out
 #   by default
 set -euo pipefail
@@ -10,9 +11,9 @@ REL=$OUT/release
 [ -s "$REL/Contents.published" ] || { echo "✓ nothing published to move from"; exit 0; }
 
 names() { tr ',' '\n' | sed 's/^ *//; s/[ (].*//' | sed '/^$/d'; }
-# provides <package>: its published Provides
-provides() { awk -v RS= -v p="$1" '$0 ~ "(^|\n)Package: " p "\n"' "$REL/Packages.published" |
-  sed -n 's/^Provides: //p' | names; }
+# published_field <package> <field>: that field of the package's published entry
+published_field() { awk -v RS= -v p="$1" '$0 ~ "(^|\n)Package: " p "\n"' "$REL/Packages.published" |
+  sed -n "s/^$2: //p" | names; }
 
 # a deb the published index already names moved nothing this run: its move was released before
 published=$(sed -n 's|^Filename: \(\./\)\{0,1\}||p' "$REL/Packages.published")
@@ -21,6 +22,7 @@ for deb in "$OUT"/debs/*.deb; do
   grep -qxF "$(basename "$deb")" <<<"$published" && continue
   pkg=$(dpkg-deb -f "$deb" Package)
   conflicts=$(dpkg-deb -f "$deb" Conflicts | names)
+  known_as=$( { echo "$pkg"; dpkg-deb -f "$deb" Provides | names; })
   dpkg-deb -c "$deb" | awk '$1 !~ /^d/ { sub(/^\.\//, "", $6); print $6 }' >"$REL/paths"
   # the published owners of this deb's paths, other than itself
   owners=$(awk -v self="$pkg" '
@@ -28,7 +30,8 @@ for deb in "$OUT"/debs/*.deb; do
     $1 in mine { n = split($NF, o, ","); for (i = 1; i <= n; i++) { sub(/.*\//, "", o[i]); if (o[i] != self) print o[i] } }
   ' "$REL/paths" "$REL/Contents.published" | sort -u)
   for old in $owners; do
-    { echo "$old"; provides "$old"; } | grep -qxF -f - <(echo "$conflicts") && continue
+    { echo "$old"; published_field "$old" Provides; } | grep -qxF -f - <(echo "$conflicts") && continue
+    published_field "$old" Conflicts | grep -qxF -f - <(echo "$known_as") && continue
     for field in Replaces Breaks; do
       dpkg-deb -f "$deb" "$field" | names | grep -qx "$old" ||
         { echo "✗ $pkg takes paths from $old, and does not $field it" >&2; fail=1; }

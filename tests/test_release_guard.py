@@ -32,17 +32,23 @@ def build(debs: Path, package: str, version: str, fields: str = "") -> str:
 
 
 class GuardTest(unittest.TestCase):
-    def guard(self, published: str, published_debs: list[str], new: list[tuple[str, str]]) -> int:
-        """Exit status of the guard: published owners in Contents, then this run's debs."""
+    def guard(
+        self,
+        published: str,
+        published_debs: list[str],
+        new: list[tuple[str, str]],
+        index: str = "",
+    ) -> int:
+        """Exit status of the guard: published owners in Contents and index, then this run's debs."""
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             (out / "release").mkdir()
             (out / "debs").mkdir()
             (out / "release/Contents.published").write_text(published)
-            index = "".join(
+            listed = "".join(
                 f"Package: {n.split('_')[0]}\nFilename: ./{n}\n\n" for n in published_debs
             )
-            (out / "release/Packages.published").write_text(index)
+            (out / "release/Packages.published").write_text(listed + index)
             for package, fields in new:
                 build(out / "debs", package, "2", fields)
             for name in published_debs:
@@ -83,6 +89,18 @@ class GuardTest(unittest.TestCase):
         for name, published, published_debs, new, status in cases:
             with self.subTest(name):
                 self.assertEqual(self.guard(published, published_debs, new), status)
+
+    def test_owner_conflicts(self) -> None:
+        """A library and its -extra flavour: the published owner declares the conflict."""
+        owned = f"{PATH} libavcodec-extra61\n"
+        cases: list[tuple[str, str, int]] = [
+            ("the owner conflicting by name", "Conflicts: libavcodec61\n", 0),
+            ("the owner conflicting with another package", "Conflicts: libavcodec60\n", 1),
+        ]
+        for name, fields, status in cases:
+            with self.subTest(name):
+                index = f"Package: libavcodec-extra61\n{fields}\n"
+                self.assertEqual(self.guard(owned, [], [("libavcodec61", "")], index), status)
 
 
 if __name__ == "__main__":
