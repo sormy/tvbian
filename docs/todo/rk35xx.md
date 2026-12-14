@@ -44,8 +44,9 @@ then missing features, the most used first; then performance short of stock or t
       `overlay_mode[YUV]` an NV12 plane's limited codes come back by writeback as 16 + code ×
       219/255, compressed again; RGB planes are right. `display.py --only writeback_stream` shows
       it.
-- [ ] **6.1: writeback at 4K captures the frame shown, or refuses the capture.** On the 3518 at
-      3840x2160p30 the capture's size decides it: see the appendix.
+- [ ] **6.1: writeback at 4K captures the frame shown, or refuses the capture.** A capture whose
+      FIFO filled is refused now; 1 large 32-bit capture of 140 on 6.1 still came back part black,
+      no FIFO-full seen for it. See the appendix.
 - [ ] **Composite writeback captures the picture, or is refused.** On the RK3528 it signals each
       capture done but leaves the buffer unwritten, at a field's height or a frame's. See the
       appendix.
@@ -136,6 +137,17 @@ then missing features, the most used first; then performance short of stock or t
 - `display.py --only writeback_ladder`, 2026-12-10, 3518D and HK1: at 4K60, 4K30 and 4K24 the 32-bit
   `AR24` and 24-bit captures come back part black; `RG16` and `NV12` are right at all three. The
   bytes a line takes, not the size.
+- The HK1, 6.1.172, 2026-12-14, each size five times at 3840x2160: `RG16` and `NV12` right at every
+  width 1920 to 3840 and height 1080 or 2160, at 30 and 60 Hz. `AR24` right to 3456x2160 at 30 Hz,
+  then 2 of 5 to 1 of 5; at 60 Hz 4 of 5 already at 3072x2160, 1 of 5 at 3840x2160; 3840x1080 3 of 5
+  at 30 Hz. No size limit: a share of large captures fails, more at 60 Hz, as bandwidth runs out
+  (the HK1's DDR held at 786 MHz).
+- `WB_UV_FIFO_FULL` and `WB_YRGB_FIFO_FULL` fire meanwhile ("irq err", 24 in the run, rate-limited);
+  the vendor driver logged them and completed the job with 0.
+- `drm-rockchip-vop2-writeback-overflow-fails`, 2026-12-14, the HK1, `AR24` at 2560 to 3840 wide,
+  1080 and 2160 high, 30 and 60 Hz: 6.12.69 none of 100 wrong, the large ones refused; 6.1.172 one
+  of 140 wrong, 3712x2160 at 30 Hz.
+- Open: how that one capture was spoiled without a FIFO-full the handler saw before it completed.
 
 ## Appendix: composite writeback on 6.1
 

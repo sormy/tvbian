@@ -1,0 +1,70 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] drm/rockchip: vop2: Fail an RK3528 writeback whose FIFO filled
+
+When the memory bus cannot keep up, the writeback's FIFO fills and the
+capture comes back part black, yet its job completed with 0: on an
+RK3528 at 3840x2160, an ARGB8888 capture failed 1 time in 5 at 3072x2160
+and 4 in 5 at 3840x2160, at 60 Hz. The FIFO-full interrupts were only
+logged. Complete such a job with -EIO, so its client drops the frame.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+@@ -578,6 +578,7 @@
+ 	 * spinlock to protect the job between vop2_wb_commit and vop2_wb_handler in isr.
+ 	 */
+ 	spinlock_t job_lock;
++	bool overflow; /* a FIFO filled during the capture: it is incomplete */
+ 	struct drm_property *wb_source_prop;
+ 	uint64_t wb_source;
+ };
+@@ -4754,6 +4755,7 @@
+ 				 fb->width, fb->height, wb_state->format,
+ 				 fb->pitches[0], &wb_state->yrgb_addr);
+ 
++		wb->overflow = false;
+ 		drm_writeback_queue_job(wb_conn, conn_state);
+ 		if (!vp->enabled_win_mask) {
+ 			drm_warn(vop2->drm_dev, "Writeback can not work when all plane are disabled!");
+@@ -17302,7 +17304,9 @@
+ 			if (job->fs_vsync_cnt == 2) {
+ 				job->pending = false;
+ 				job->fs_vsync_cnt = 0;
+-				drm_writeback_signal_completion(&vop2->wb.conn, 0);
++				drm_writeback_signal_completion(&vop2->wb.conn,
++								wb->overflow ? -EIO : 0);
++				wb->overflow = false;
+ 			}
+ 		}
+ 	}
+@@ -17457,6 +17461,9 @@
+ 		axi_irqs[i] = vop2_read_and_clear_axi_irqs(vop2, i);
+ 	}
+ 	wb_irqs = vop2_read_and_clear_wb_irqs(vop2);
++	/* before vop2_wb_handler() below completes the capture it spoils */
++	if (wb_irqs & (WB_UV_FIFO_FULL_INTR | WB_YRGB_FIFO_FULL_INTR))
++		vop2->wb.overflow = true;
+ 	spin_unlock_irqrestore(&vop2->irq_lock, flags);
+ 
+ 	for (i = 0; i < vp_max; i++) {
+@@ -17587,7 +17594,8 @@
+ 		vp = &vop2->vps[wb_vp_id];
+ 		vop2_wb_disable(vp);
+ 	}
+-	drm_writeback_signal_completion(&vop2->wb.conn, 0);
++	drm_writeback_signal_completion(&vop2->wb.conn, wb->overflow ? -EIO : 0);
++	wb->overflow = false;
+ }
+ 
+ static irqreturn_t vop3_sys_isr(int irq, void *data)
+@@ -17640,6 +17648,8 @@
+ 
+ 	if (wb_irqs) {
+ 		active_irqs = wb_irqs;
++		if (wb_irqs & (WB_UV_FIFO_FULL_INTR | WB_YRGB_FIFO_FULL_INTR))
++			vop2->wb.overflow = true;
+ 		SYS_ERROR_HANDLER(WB_UV_FIFO_FULL);
+ 		SYS_ERROR_HANDLER(WB_YRGB_FIFO_FULL);
+ 		if (active_irqs & WB_COMPLETE_INTR) {
