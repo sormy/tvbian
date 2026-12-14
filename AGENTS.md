@@ -129,6 +129,9 @@ A media fix's worst case is a decoder or encoder that stops working.
 - **One change per commit.** A title; a paragraph only for what the diff can't say.
 - **Sessions share one checkout and index.** Never stage over another session's staged work. Say
   before staging and after committing. Before a push, name any other session's commits it carries.
+- **A build script is edited only while no build runs**: bash reads a script as it runs, and an edit
+  under a running build breaks it. `./build.sh plan` empties `build/out/debs/`: ask the other
+  sessions before running it.
 - **A question from another session's request goes back to that session**, not to the owner here.
 - **Waiting for review never stops work**: finished changes queue, and the next item starts.
 
