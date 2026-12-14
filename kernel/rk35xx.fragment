@@ -53,3 +53,5 @@ CONFIG_TEST_LOCKUP=m
 CONFIG_CRYPTO_DEV_ROCKCHIP_V3=y
 # each algorithm tested as it registers, as next2's: a wrong one is refused, not used
 # CONFIG_CRYPTO_MANAGER_DISABLE_TESTS is not set
+# the trees' rkvtunnel node: the vendor's video tunnel, bound as the vendor's kernel binds it
+CONFIG_ROCKCHIP_VIDEO_TUNNEL=m
