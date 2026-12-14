@@ -1,0 +1,23 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] drm/rockchip: vop2: Refuse an RK3528 writeback of its composite output
+
+The RK3528 signals a writeback of VP1, its composite output, done but
+writes nothing: on the HK1 and the RK3518, PAL comes back black and NTSC
+a constant (0, 77, 0), RGB or NV12, at a field's height or a frame's.
+Refuse it, as a client is better told than handed a blank frame.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+@@ -4526,6 +4526,10 @@
+ 	fb = conn_state->writeback_job->fb;
+ 	DRM_DEV_DEBUG(vp->vop2->dev, "%d x % d\n", fb->width, fb->height);
+ 
++	/* the RK3528 writes nothing back from VP1, its composite output, in any format or height */
++	if (vop2->version == VOP_VERSION_RK3528 && vp->id == 1)
++		return -EINVAL;
++
+ 	if (!fb->format->is_yuv && is_yuv_output(vcstate->bus_format) &&
+ 	    vop2->version != VOP_VERSION_RK3572) {
+ 		DRM_ERROR("YUV2RGB is not supported by writeback\n");

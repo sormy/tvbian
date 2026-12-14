@@ -388,3 +388,11 @@ The vendor kernel, 6.1: its patches and fixes.
   pictures.
 - MPP's H.263 parser takes the standard sizes alone, 16CIF its largest: no H.263 picture past the
   engine's size comes through MPP.
+
+## 2026-12-14 — the vendor writeback refuses composite
+
+- The HK1, 6.1.172, `display.py composite`: PAL's capture black, NTSC's a constant `(0, 77, 0)`, as
+  on the 3518: the engine writes nothing of VP1, the composite output.
+- `drm-rockchip-vop2-writeback-composite-refused`: on the RK3528 a writeback of VP1 refused at its
+  atomic check. 6.1.172 and 6.12.69 by `kexec_once.py --kernel=`: both standards' captures refused,
+  composite's mode set as before; HDMI's writeback formats, scale and stream as before.

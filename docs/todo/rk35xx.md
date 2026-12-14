@@ -50,9 +50,9 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **6.1: writeback at 4K captures the frame shown, or refuses the capture.** A capture whose
       FIFO filled is refused now; 1 large 32-bit capture of 140 on 6.1 still came back part black,
       no FIFO-full seen for it. See the appendix.
-- [ ] **Composite writeback captures the picture, or is refused.** On the RK3528 it signals each
-      capture done but leaves the buffer unwritten, at a field's height or a frame's. See the
-      appendix.
+- [ ] **Composite writeback captures the picture on the vendor kernels.** The RK3528's engine writes
+      nothing of VP1 there, at a field's height or a frame's, so they refuse it; next2 captures it.
+      See the appendix.
 - [ ] **No `_regulator_put` WARNING when the USB2 PHY is unbound**: its removal puts the OTG port's
       VBUS still enabled, on 6.1 with the probe's fix too. Its power must stay on where a board is
       fed through that socket.
