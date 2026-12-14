@@ -299,3 +299,92 @@ The vendor kernel, 6.1: its patches and fixes.
   first burst of timeouts wedged the GPU; with it, five bursts, 60 timeouts, `build` validated after
   each. 6.12 recovered from 53 timeouts.
 - 6.1 still lacks upstream's spurious-timeout check and 10 s job limit: a todo.
+
+## 2026-12-14 — H.264 4:2:2 MBAFF refused through MPP
+
+- On the R69-1, vendor 6.1, `video.py`'s `h264i422` at 1080p decoded `broken` through `h264_rkmpp`,
+  chroma wrong as on next2 before its refusal.
+- `ffmpeg/0079` and `ffmpeg9/0079`: `rkmppdec` reads the SPS in the extradata at init and refuses a
+  stream with `chroma_format_idc` 2 and `mb_adaptive_frame_field_flag` on the RK3528, next2's own
+  condition; FFmpeg then falls back to another decoder. A stream without extradata goes through.
+- The H.264 cases again: `h264i422` at 1080p `refused`, the other 34 as before.
+
+## 2026-12-14 — the vendor writeback refuses rows it cannot pack
+
+- `display.py`'s new `writeback_unpacked`, an NV12 capture 1128 wide, on the R69-1, vendor 6.1:
+  taken and sheared, the quadrant pattern wrong at both corners checked, with its pitch packed at
+  1128: the RK3528's writeback writes 1120-pixel rows, 1128 rounded down to 16.
+- `drm-rockchip-vop2-writeback-packed-rows`: on the RK3528, a width no multiple of 16, or a plane's
+  pitch other than its packed row (`drm_format_info_min_pitch` of the plane's own width), refused.
+  Its first form took the frame's width for NV12's chroma plane and refused every NV12 capture.
+- 6.1.172 and 6.12.69 by `kexec_once.py --kernel=`: `writeback_unpacked` refused (errno 22), every
+  writeback format and scale as before, 31 of 31. A first 6.1 run started from 6.12, whose kexec
+  resets the box, and ran the default kernel instead.
+
+## 2026-12-14 — a writeback whose FIFO filled fails
+
+- The HK1, 6.1.172, `AR24` captures five times each at 3840x2160: right to 3456x2160 at 30 Hz, then
+  1 to 2 of 5; at 60 Hz part black from 3072x2160. `RG16` and `NV12` right at every size. No size
+  limit: the share grows with size and rate.
+- `WB_UV_FIFO_FULL` and `WB_YRGB_FIFO_FULL` fired 24 times in that run; the driver only logged them.
+- `drm-rockchip-vop2-writeback-overflow-fails`: a FIFO-full marks the capture, which completes with
+  `-EIO`. `display.py` reads the fence's status and counts a capture failed so as refused.
+- Its first form set the mark in `vop3_sys_isr` alone: 6.12 refused, 6.1 still wrong, as there
+  `vop2_isr` completes the capture. A second set it after `vop2_wb_handler` ran: refused only a
+  vblank late. The third sets it as `vop2_isr` reads the interrupts.
+- The third, by `kexec_once.py --kernel=`: 6.12.69 none of 100 wrong; 6.1.172 one of 140 wrong.
+  Writeback formats, scale and unpacked checks 33 of 33 on both.
+
+## 2026-12-14 — vendor 6.12 reads the identity domain as a Rockchip one
+
+- 6.12 parks a detached IOMMU in the static `rk_identity_domain`, a bare `iommu_domain`.
+  `rk_iommu_shutdown`, `rockchip_iommu_enable` and `rockchip_iommu_disable` cast it to an
+  `rk_iommu_domain` and read `opt_ops` 16 bytes before it. By the build's `System.map` that is the
+  `missed` and `flags` of a printk ratelimit state, `_rs.2`: zero until it drops a message, then a
+  pointer the call goes through.
+- `6.12/iommu-rockchip-identity-domain-is-no-rk-domain`: the three skip the identity domain, as
+  `rk_iommu_suspend` does.
+- The HK1, 6.12.69 by `kexec_once.py --kernel=`: three 1080p H.264 decodes through `h264_rkmpp`, no
+  IOMMU error, `dmesg` as the unpatched 6.12's. A kexec from it to 6.1 still resets the box, as
+  before: not this.
+
+## 2026-12-14 — 6.1's lima keeps a long GPU job
+
+- Vendor 6.1's lima resets a job at 500 ms and lacks upstream's check for a job that finished while
+  its timeout ran; 6.12 has both upstream changes.
+- The HK1, 6.1.172, `glmark2-es2-drm`'s `effect2d` with a 9x9 kernel on a forced 1080p screen:
+  `lima job timeout`, `pp task error` on both PPs, twice in 8 s.
+- `6.1/drm-lima-spurious-timeouts` (upstream `53cb55b20208` and `d8100caf40a3`, on 6.1's handler,
+  which masks the core's interrupts already) and `6.1/drm-lima-increase-default-job-timeout-to-10s`
+  (`9e5690a16fc2`, as upstream wrote it).
+- The built `lima.ko` loaded in place of the installed one: 9x9 at 2968 ms a frame, 13x13 at 15329
+  ms, no lima line in `dmesg`.
+
+## 2026-12-14 — a YUV plane starts at limited range
+
+- The HK1, 6.1.172, `display.py --only writeback_stream`: 11 of 64 points off the NV12 ramp, code 58
+  back as 66, 16 + 58 x 219/255. The plane's debugfs summary: `color-range[Full]`, `y2r[BT.709_F]`;
+  the test sets no range.
+- `vop2_atomic_plane_reset` resets the state to BT.709 full range, though `COLOR_RANGE` declares
+  limited as its default. Through an RGB overlay a limited picture's luma goes unexpanded.
+- `drm-rockchip-vop2-yuv-plane-limited-range-by-default` drops the full-range reset. 6.1.172 and
+  6.12.69 by `kexec_once.py --kernel=`: `writeback_stream` 0 of 64 off, the compose, blend, planes
+  and writeback checks 38 of 39, `blend: None` failing as on the unpatched 6.1.
+- Through a YUV overlay, the HDMI output at `color_format` `ycbcr444` (`overlay_mode[YUV]`,
+  `YUV8_1X24`), 3840x2160: the ramp exact, 0 of 64 off, on the unpatched 6.1.172 as on the patched
+  one. The M2 Plus's YUV-overlay compression is not this.
+
+## 2026-12-14 — VDPU2 refuses MPEG-1 past its size, in the kernel
+
+- MPP 1.1.0's `mpi_dec_test` built with its MPEG-2 parser's 1920x1088 check lifted; MPEG-1 goes
+  through that parser. The HK1, 6.1.172, ten pictures a clip from `ffmpeg -c:v mpeg1video`, read
+  back against FFmpeg's software decode.
+- 1920x1088, 1360x1536 and 1024x2032: 10 pictures, 72.3 to 72.5 dB, no reset. 1936x1088, 1920x1104
+  and 1360x1552: 22 engine resets, 0 or 1 picture. 1024x2048: 10 pictures at 11.8 dB and no reset.
+  The limits are VP8's: 120 macroblocks wide, 127 high, 8160 in all.
+- `video-rockchip-mpp-vdpu2-rk3528-past-its-size-refused` takes `VDPU2_FMT_MPEG1D` too. 6.1.172 and
+  6.12.69 by `kexec_once.py --kernel=`: at the limit as before; past it 11 refusals a clip
+  (`past the engine's`), no reset. That MPP lacks our `0007`, so it still hands out the refused
+  pictures.
+- MPP's H.263 parser takes the standard sizes alone, 16CIF its largest: no H.263 picture past the
+  engine's size comes through MPP.

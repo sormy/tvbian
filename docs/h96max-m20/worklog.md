@@ -2642,3 +2642,41 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   the box's memory: "cma: alloc failed, req-size: 12289 pages", then "meson-vdec: dma alloc of size
   50335744 failed", FFmpeg ending with 3 decode errors, no OOM kill, the box up. The decoder's
   buffers come from CMA, which fails, where next2's IOMMU pages ran the kernel out.
+
+## 2026-12-14 — the VA hang of the 2026-12-06 7.3.8 gone from today's tree
+
+- The installed 7.3.8 of 2026-12-06 (`166360cd`): the first VA decode of `h264-shades.mp4`, 640x360
+  H.264 High with 2 B-frames, hung the box twice in two boots, the watchdog back on 7.3.7 in 20 s.
+  With `watchdog_thresh=2` no lockup detector fired and `pstore` stayed empty: every core stalled, a
+  bus stall, not a CPU spinning.
+- 7.3.8 built from today's tree (`98ac29c3`; `uname -v` keeps the pinned build date), installed with
+  its modules, the default left on 7.3.7: three boots, each first decode 60 of 60 frames, three more
+  decodes after; no hang.
+- The meson decoder's commits since 2026-12-06 (lockstep output, H.264 on the multi-instance
+  microcode, the parser keeping a job with input left) changed what hung; which one is not bisected.
+
+## 2026-12-14 — damaged interlaced H.264 hangs today's 7.3.8, once in two
+
+- Three `--suite corrupt` rounds on today's 7.3.8: the first hung at `h264i:dense`, after six cases
+  passed; the watchdog brought the box back on 7.3.7, where `video.py` carried on from its first
+  case and hung 7.3.7 at `h264:header` fourteen times. The root file system was full, 62 MB free,
+  from nine runs' scratch left by hangs; removed.
+- `h264i` alone on 7.3.8 again: all four damages pass. The hang is intermittent.
+- `video.py` now stops when the box comes back on another kernel, and a resumed run skips every
+  codec a case of any suite hung in. Shown with a forced reset (`sysrq b`) mid-case: "the box came
+  back on 7.3.7-tvb-meson64, not 7.3.8-tvb-meson64: stopped", its scratch removed.
+
+## 2026-12-14 — the damaged interlaced H.264 hang, narrowed
+
+- Reproduced on today's 7.3.8: `--suite corrupt --only '^h264i-1920x1080$'` hangs the box about once
+  in two to ten rounds. `pstore` keeps nothing across it, the watchdog reset rerunning the RAM's
+  set-up; `netconsole` does not send over the MT7668's Wi-Fi. `dmesg --follow` over SSH to the host
+  keeps all but the last milliseconds.
+- Every hang follows an H.264 firmware timeout ("made no progress for 2000 ms"), the timed-out
+  picture with `l0=1 l1=1` and no picture held (`dpb_slots=0x0`).
+- A debug build marking each teardown step, a 100 ms pause after each: the last hang came after
+  "reset, isolating", every step before it passed, the DMC port drained (`amvdec_dmc_close`, no
+  warning).
+- A debug build skipping and reporting any DOS register access while VDEC1 is off: 9 rounds clean,
+  the 10th hung with no such access, 60 s after its abort, the last line "unable to reorder H.264 L0
+  references: -22". No teardown race; the stall comes from the decoder at work.

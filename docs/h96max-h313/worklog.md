@@ -1452,3 +1452,27 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   no buffer allocated, the box unharmed. Every size Cedrus takes, 8192x8192 the largest, fits. The
   next2 fix for a decode past the memory, `media-videobuf2-dma-contig-fail-not-oom`, has nothing to
   fix here.
+
+## 2026-12-14 — writeback under a screen's timing, two frames a capture
+
+- Today's 7.3.8 as it was: `display.py`'s `writeback_stream` 20.0 captures a second at 60 Hz, each
+  right; a new `writeback_self_timed` check, two captures with no screen on the CRTC then one under
+  the screen again, passes.
+- `0834`, the registers written directly under a screen's timing: 30.9 a second, every format and
+  scale as before. Its first form failed `writeback_self_timed`: the capture under the screen after
+  the self-timed ones never completed (errno 110), the RCQ left on and applying its image over the
+  direct writes. Stopping the RCQ before a direct write fixed it.
+- 6.18.67 with that `0834`: 31.3 a second, but `writeback_self_timed` failed, the capture under the
+  screen after the self-timed ones never completing (errno 110), every capture after it timed out
+  until a reboot. 6.18.67 without `0834` passes it 3 of 3, 20 a second.
+- The failing capture is a modeset, HDMI attached again. `0834` now writes directly only outside a
+  modeset: on 6.18.67 and 7.3.8 alike, `writeback_self_timed` 3 of 3, 30.0 a second, every format
+  and scale passing.
+- 60 a second needs the next capture armed while one is written: open.
+- `0835`: the self-timed writeback fetches its RCQ only at its own start, after the commit's poll.
+  Timed in a debug build: under a screen the fetch finished in 7 to 11 ms, before a self-timed start
+  never within 200 ms. Polling only under a screen, on 6.18.67 and 7.3.8: no "writeback RCQ sync
+  timed out" left, `writeback_self_timed` 3 of 3, 30 a second, every format and scale passing.
+- The one warning left per `writeback_self_timed` run is the mixer's,
+  `sun50i-planes: RCQ sync timed out`, at the modeset back to the screen after the self-timed
+  captures.
