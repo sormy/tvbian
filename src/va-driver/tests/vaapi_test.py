@@ -35,6 +35,7 @@ from clients import (
     gstreamer_decode_case,
     gstreamer_encode_case,
     mpv_case,
+    mpv_export_case,
     probe_case,
     speed_case,
 )
@@ -85,6 +86,8 @@ def suite(setup: Setup) -> Iterator[Line]:
         yield from idr_headers_case(setup, name, offers)
     if "mpv" not in missing:
         yield from mpv_case(setup, offers)
+        if setup.on_box and shutil.which("grim"):
+            yield from mpv_export_case(setup, offers)
     if "gst-launch-1.0" not in missing:
         yield from gst_plugin_case(setup)
         for name, clip in CLIPS.items():

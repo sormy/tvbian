@@ -549,3 +549,19 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   without it, 4 and 6 with it; dropped 19 and 7 without, 15 and 16 with; composited every time.
   `desktop.py` headless, two runs each: HEVC 4K60 0 and 2 without, 2 and 2 with; VP9 4K60 185 and
   172 without, 166 and 153 with; HEVC 4K30 2 and 2 without, 0 and 26 with.
+
+## 2026-12-13 — `mpv.export-order` reading the screen right
+
+- The case misread every box: it compared screenshots against unclipped RGB, so frame 0's (19,
+  41, 0) matched frame 24, and took the frame from `time-pos`, which lags a step. Clipped, and from
+  `estimated-frame-number`, the M2 Plus's readings map to frames 0–5 as stepped, `wlshm` and the VA
+  driver's dmabuf alike; the closest two of the 60 shades are 6 apart in RGB.
+- mpv shows its first picture about 2.5 s after start on the M20 and 3 s on the M2 Plus; the case
+  now waits for frame 0, bounded by `MPV_START_S`, before it steps.
+- The M20, headless labwc: `wlshm` shows frames 0–3 as stepped; `dmabuf-wayland` shows (0, 136, 0),
+  NV12 all zeros, then black, with `stream.deb` and `own2.deb` alike. The GPU composites empty
+  memory from the M20's exported surfaces.
+- `shown_frame` read mpv's frame number once, before mpv had one: it waited for frame -1. Read each
+  poll, the M2 Plus passes, 60 frames as stepped, twice each with `stream.deb` and `own2.deb`: a
+  paused 640x360 H.264 stepped a frame at a time never moves a surface's memory on MPP, so the case
+  does not show the stale exports of 4K60 at full rate.

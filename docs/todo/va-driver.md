@@ -10,6 +10,9 @@ Highest first: a tier, then its items in order of reach.
 
 ### 1. A picture wrong, lost or frozen in a Debian program
 
+- [ ] **`meson-gxl` exported surfaces composited show the picture**: on the M20, in a headless
+      labwc, mpv's `dmabuf-wayland` shows (0, 136, 0), NV12 all zeros, then black once stepped, with
+      the stable export and without; `wlshm` shows each frame. `mpv.export-order` fails on it.
 - [ ] **`meson-gxl` 4K60 in one decoder session**: mpv's HEVC 4K60 reopens the decoder about once a
       second. Quiet past `quiet_ms`, 80 ms at 4K, the m2m backend drains and opens a new session;
       the old one's 23 capture buffers stay in CMA while surfaces hold its pictures, so the new one

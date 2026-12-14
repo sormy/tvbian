@@ -49,6 +49,8 @@ class Clip:
     # sizes the clip changes to mid-stream, a key frame and its frames each: a context each in
     # FFmpeg, so its decode is judged, not its rebuilt headers or mapped controls
     switch: tuple[str, ...] = ()
+    # FFmpeg's lavfi source, in place of testsrc2
+    source: str = ""
 
 
 CLIPS: dict[str, Clip] = {
@@ -168,12 +170,41 @@ SPEED_CLIPS: dict[str, Clip] = {
 }
 
 
+# each frame one flat colour of its own, luma and blue chroma stepped apart: the colours of frames
+# a stale picture could show differ by far more than a picture's coding error
+SHADE_LUMAS = 8
+LUMA_FIRST = 32
+LUMA_STEP = 24
+CHROMA_FIRST = 72
+CHROMA_STEP = 16
+NEUTRAL_CHROMA = 128
+# past mpv's dmabuf-wayland WL_BUFFERS_WANTED, so it shows surfaces from its kept exports
+SHADE_FRAMES = 60
+SHADE_CLIPS = {
+    "h264-shades": Clip(
+        "H264High",
+        "mp4",
+        X264 + ["-bf", "2"],
+        frames=SHADE_FRAMES,
+        source=f"color=size={SIZE}:rate={CLIP_RATE},"
+        f"geq=lum='{LUMA_FIRST}+{LUMA_STEP}*mod(N,{SHADE_LUMAS})'"
+        f":cb='{CHROMA_FIRST}+{CHROMA_STEP}*floor(N/{SHADE_LUMAS})':cr={NEUTRAL_CHROMA}",
+    ),
+}
+
+
+def shade_of(frame: int) -> tuple[int, int, int]:
+    """Frame n's Y, Cb, Cr."""
+    luma = LUMA_FIRST + LUMA_STEP * (frame % SHADE_LUMAS)
+    return luma, CHROMA_FIRST + CHROMA_STEP * (frame // SHADE_LUMAS), NEUTRAL_CHROMA
+
+
 # clips
 
 
 def make_clips(out: Path) -> Iterator[Line]:
     out.mkdir(parents=True, exist_ok=True)
-    for name, clip in {**CLIPS, **SPEED_CLIPS, **RECOVERY_CLIPS}.items():
+    for name, clip in {**CLIPS, **SPEED_CLIPS, **RECOVERY_CLIPS, **SHADE_CLIPS}.items():
         path = out / f"{name}.{clip.container}"
         if path.exists():
             continue
@@ -186,7 +217,8 @@ def make_clips(out: Path) -> Iterator[Line]:
         pix_fmt = "yuv420p10le" if clip.ten_bit else "yuvj420p" if name == "jpeg" else "yuv420p"
         rc, log = run(
             ["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi"]
-            + ["-i", f"testsrc2=size={clip.size}:rate={CLIP_RATE}", "-frames:v", str(clip.frames)]
+            + ["-i", clip.source or f"testsrc2=size={clip.size}:rate={CLIP_RATE}"]
+            + ["-frames:v", str(clip.frames)]
             + ["-pix_fmt", pix_fmt]
             + clip.encoder
             + [str(path)]

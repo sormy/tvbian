@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import re
 import resource
 import shutil
+import socket
 import subprocess
 import tempfile
 import time
@@ -24,7 +26,7 @@ from common import (
     last_line,
     run,
 )
-from clips import Clip
+from clips import SHADE_CLIPS, SHADE_FRAMES, Clip, shade_of
 from decode import decode_args, framemd5, irq_count, judged, psnr_y, sample_format, software_frames
 from encode import compare_with_source
 
@@ -37,6 +39,17 @@ GPU_REJECTED = "rejecting image"
 # the desktop's compositor, run headless for a client that needs a display
 COMPOSITOR = "labwc"
 COMPOSITOR_START_S = 10
+# mpv's start, its IPC socket up, and one frame step reaching the compositor's output
+MPV_START_S = 10
+FRAME_SHOWN_S = 1.0
+CHANNEL_MAX = 255
+# BT.601's limited range to RGB, as a GPU samples NV12 by default
+LUMA_SCALE = 1.164
+LUMA_FLOOR = 16
+RED_FROM_CR = 1.596
+GREEN_FROM_CB = 0.392
+GREEN_FROM_CR = 0.813
+BLUE_FROM_CB = 2.017
 # the best of these: other work on a box only ever makes a run slower
 SPEED_RUNS = 3
 # our ffmpeg's own path to each engine, as the box's driver lists it, beside VA's speed
@@ -132,6 +145,122 @@ def mpv_case(setup: Setup, offers: set[str]) -> Iterator[Line]:
         yield "mpv.vaapi", (
             "pass" if not rejected else f"failed: the GPU refused {rejected} pictures"
         )
+
+
+def rgb_of(luma: int, cb: int, cr: int) -> tuple[int, int, int]:
+    """The 8-bit RGB a display shows for a limited-range BT.601 colour, clipped as it clips."""
+    y = LUMA_SCALE * (luma - LUMA_FLOOR)
+    rgb = (
+        y + RED_FROM_CR * (cr - 128),
+        y - GREEN_FROM_CB * (cb - 128) - GREEN_FROM_CR * (cr - 128),
+        y + BLUE_FROM_CB * (cb - 128),
+    )
+    return (clip_channel(rgb[0]), clip_channel(rgb[1]), clip_channel(rgb[2]))
+
+
+def clip_channel(value: float) -> int:
+    return min(CHANNEL_MAX, max(0, round(value)))
+
+
+def nearest_frame(pixel: tuple[int, int, int]) -> int:
+    """The shades clip's frame whose colour the pixel is closest to."""
+    return min(
+        range(SHADE_FRAMES),
+        key=lambda n: sum((a - b) ** 2 for a, b in zip(pixel, rgb_of(*shade_of(n)))),
+    )
+
+
+def centre_pixel(env: dict[str, str]) -> tuple[int, int, int] | None:
+    """The middle of the compositor's output, by screencopy."""
+    shot = subprocess.run(["grim", "-t", "ppm", "-"], env=env, capture_output=True)
+    if shot.returncode != 0:
+        return None
+    fields = shot.stdout.split(maxsplit=4)
+    width, height, pixels = int(fields[1]), int(fields[2]), fields[4]
+    at = ((height // 2) * width + width // 2) * 3
+    return pixels[at], pixels[at + 1], pixels[at + 2]
+
+
+class MpvIpc:
+    """mpv's JSON IPC: a command, and its reply among the events."""
+
+    def __init__(self, path: Path) -> None:
+        self.sock = socket.socket(socket.AF_UNIX)
+        self.sock.settimeout(MPV_START_S)
+        self.sock.connect(str(path))
+        self.reader = self.sock.makefile("r")
+        self.request = 0
+
+    def command(self, *args: object) -> object:
+        self.request += 1
+        self.sock.sendall(
+            (json.dumps({"command": list(args), "request_id": self.request}) + "\n").encode()
+        )
+        for line in self.reader:
+            reply = json.loads(line)
+            if reply.get("request_id") == self.request:
+                return reply.get("data")
+        raise ConnectionError("mpv closed its IPC")
+
+
+def shown_frame(ipc: MpvIpc, env: dict[str, str], patience_s: float) -> tuple[int, int]:
+    """The frame mpv says it shows, and the one the output does once it settles."""
+    wanted = seen = -1
+    deadline = time.monotonic() + patience_s
+    while time.monotonic() < deadline and (seen != wanted or wanted < 0):
+        number = ipc.command("get_property", "estimated-frame-number")
+        wanted = number if isinstance(number, int) else -1
+        pixel = centre_pixel(env)
+        seen = nearest_frame(pixel) if pixel else -1
+    return wanted, seen
+
+
+def mpv_export_case(setup: Setup, offers: set[str]) -> Iterator[Line]:
+    """mpv's dmabuf-wayland keeps one wl_buffer a surface from its first export: each frame stepped
+    to must be the one the compositor shows."""
+    if "H264High/VLD" not in offers:
+        yield "mpv.export-order", "unoffered"
+        return
+    with headless_wayland() as wayland, tempfile.TemporaryDirectory(prefix="tvb-mpv-") as work:
+        if wayland is None:
+            yield "mpv.export-order", f"not run: no {COMPOSITOR} to show it on"
+            return
+        env = dict(setup.env(), **wayland)
+        sock = Path(work) / "ipc"
+        name = next(iter(SHADE_CLIPS))
+        clip = setup.clips / f"{name}.{SHADE_CLIPS[name].container}"
+        mpv = subprocess.Popen(
+            ["mpv", "--no-config", "--vo=dmabuf-wayland", "--hwdec=vaapi", "--fs", "--pause"]
+            + ["--keep-open=always", "--ao=null", f"--input-ipc-server={sock}", str(clip)],
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            deadline = time.monotonic() + MPV_START_S
+            while time.monotonic() < deadline and not sock.exists():
+                time.sleep(0.1)
+            if not sock.exists():
+                yield "mpv.export-order", "failed: mpv's IPC socket never came"
+                return
+            ipc = MpvIpc(sock)
+            if shown_frame(ipc, env, MPV_START_S) != (0, 0):
+                yield "mpv.export-order", "failed: the first frame never showed"
+                return
+            wrong = []
+            for _ in range(SHADE_FRAMES - 1):
+                ipc.command("frame-step")
+                wanted, seen = shown_frame(ipc, env, FRAME_SHOWN_S)
+                if wanted != seen:
+                    wrong.append(f"{wanted} showed {seen}")
+        finally:
+            mpv.kill()
+            mpv.wait()
+    yield "mpv.export-order", (
+        f"pass: {SHADE_FRAMES} frames, each shown as stepped"
+        if not wrong
+        else f"failed: {len(wrong)} of {SHADE_FRAMES - 1}, " + ", ".join(wrong[:5])
+    )
 
 
 def gst_element(setup: Setup, element: str) -> bool:
