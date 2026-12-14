@@ -10,6 +10,13 @@ Highest first: a tier, then its items in order of reach.
 
 ### 1. A picture wrong, lost or frozen in a Debian program
 
+- [ ] **`meson-gxl` 4K60 in one decoder session**: mpv's HEVC 4K60 reopens the decoder about once a
+      second. Quiet past `quiet_ms`, 80 ms at 4K, the m2m backend drains and opens a new session;
+      the old one's 23 capture buffers stay in CMA while surfaces hold its pictures, so the new one
+      gets 4, and with no spare its pictures are copied into the system heap, which meson-drm cannot
+      import: composited. Not draining a session whose CAPTURE is not streaming, where STOP starts
+      no drain, took the opens in 10 s from about 10 to 4–6; the drains left come from a decoder
+      quiet past `quiet_ms`, below its slowest picture (30 ms at 1080p, 110 at 4K).
 - [ ] **`meson-gxl` H.264 1080p60 in Chromium at 60 a second**: on the M20, 7.3.8, Chromium decodes
       51 to 61 a second, from a file 51 to 59, where FFmpeg into surfaces does 64.
 - [ ] **A Moonlight stream recovers from a loss on MPP, on 6.1 and 6.12**: the IDR it asks for comes

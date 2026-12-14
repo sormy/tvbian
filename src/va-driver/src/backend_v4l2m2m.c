@@ -891,7 +891,8 @@ static int m2m_sync(struct driver *drv, struct context *ctx, VASurfaceID id, boo
         return -ENODEV;
     if ((ret = service(drv, m, id, false, 0)) != 0)
         return ret < 0 ? ret : 0;
-    if (!last && monotonic_ms() - m->active_ms < quiet_ms(ctx))
+    /* STOP starts no drain while CAPTURE is not streaming: no LAST would come */
+    if (!m->capture.streaming || (!last && monotonic_ms() - m->active_ms < quiet_ms(ctx)))
         return 0;
     /* a decoder that cannot drain now, as Cedrus's JPEG, may still hand the picture out */
     if (decoder_command(m, V4L2_DEC_CMD_STOP) < 0)

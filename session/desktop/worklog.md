@@ -522,3 +522,30 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - `session_check`'s playback now reports where the video went: a YUV buffer in any DRM device's
   atomic state, sampled 5 s into the clip. The H313 reports every clip on a plane, the M20 every one
   composited.
+
+## 2026-12-13 — HEVC 4K60 on the M20: a new decoder session a second
+
+- ffmpeg alone, HEVC 4K60: 23 capture buffers of a minimum 7, CMA 518 MB free.
+- mpv in the session, one VA context (`LIBVA_TRACE`), yet `/dev/video0` opened at 50.4, 51.3, 53.6,
+  54.7, 55.3, 56.4, 57.5 and 58.5 s; one session got 23 buffers and an overlapping one 4. The m2m
+  backend's sync drains and reopens once the decoder is quiet past 80 ms at 4K, and keeps the old
+  session while surfaces hold its pictures.
+- The reopen loop, traced: past the first drain, meson's drain of a session that has no CAPTURE yet
+  ends in no `LAST` buffer, so it waits out `SYNC_WAIT_MS`, 1 s, holding the driver lock. A
+  `vaSyncSurface` queued behind it starts with its patience spent, and its `last` drains the next
+  session, 50 ms old: about one session a second.
+- Tried in the working tree: a session without CAPTURE streaming is not drained, and a drain gives
+  up the pictures it did not bring out. Opens in 10 s from 10 to 4. Drops without strace 56, 7 and 7
+  of 600 against 2 in `desktop.py` before; still composited. Not yet shown better.
+- `./build.sh package-test` runs the tests without building the deb: three runs of this entry's
+  first try went to the box with the old driver.
+- `desktop.py` on the M20, headless, liftoff on, the driver without and with that change in turn:
+  HEVC 4K60 0 and 0 dropped of 600 without, 369 and 0 with; HEVC 4K30 11 and 21 without, 2 and 7
+  with; VP9 4K60 146 and 172 without, 159 and 174 with. Reverted: no better, once far worse.
+- Meson's `vdec_decoder_cmd` returns 0 and does nothing while either queue is not streaming, as the
+  V4L2 stateful decoder spec asks: our driver's 1 s wait for `LAST` was its own bug. The driver now
+  drains no session whose CAPTURE is not streaming, alone, without the give-up.
+- Its check, the same HEVC 4K60 clip in mpv on the M20 with a screen, 10 s: decoder opens 10 and 9
+  without it, 4 and 6 with it; dropped 19 and 7 without, 15 and 16 with; composited every time.
+  `desktop.py` headless, two runs each: HEVC 4K60 0 and 2 without, 2 and 2 with; VP9 4K60 185 and
+  172 without, 166 and 153 with; HEVC 4K30 2 and 2 without, 0 and 26 with.
