@@ -2703,3 +2703,6 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   (MPEG-2 lockstep, MJPEG drain). 49 cases passing, 4 refused, 29 `broken` with no picture: H.264
   4:0:0, 4:2:2 and 10-bit, and sizes past each format's largest, each aborted by the driver, which
   FFmpeg reports only as `capture POLLERR`. A todo.
+- 6.18.68 with `0067`, its modules copied in for the run: the whole `--suite decode` through without
+  a reset, 49 passing, 12 refused, 21 `broken` with no picture, the same kinds as 7.3.8's. The reset
+  during the decode suite is gone on both kernels.

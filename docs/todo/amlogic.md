@@ -59,8 +59,6 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **`0040` changes VC-1 conformance nowhere**: on 7.3.7, built with it, VP9 to 3840x2160 and
       MPEG-4 at 1080p pass, as the module built outside the tree did not; VC-1's SMPTE streams have
       no run from before it to compare.
-- [ ] **`video.py` on `meson-vdec` without a reset**, on 6.18 and 7.3 alike; the M20's pstore holds
-      the record. On 7.3.8 with `0057`, twice: MPEG-2 lockstep, MJPEG drain, no record either time.
 - [ ] **A clean HEVC decode is bit-exact after any damaged run on 6.18**: once on the M20, late in a
       full `video.py --suite corrupt`, clean HEVC failed 4 of 5 and MPEG-4 once; not reproduced
       since.
