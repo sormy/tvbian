@@ -61,7 +61,7 @@ diff --git a/drivers/video/rockchip/mpp/mpp_vdpu2.c b/drivers/video/rockchip/mpp
  };
  
  static struct mpp_hw_info vdpu_v2_hw_info = {
-@@ -297,6 +311,30 @@ static int vdpu_extract_task_msg(struct
+@@ -297,6 +311,39 @@ static int vdpu_extract_task_msg(struct
  	return 0;
  }
  
@@ -80,13 +80,22 @@ diff --git a/drivers/video/rockchip/mpp/mpp_vdpu2.c b/drivers/video/rockchip/mpp
 +	default:
 +		return 0;
 +	}
-+	if (!dec->max_macroblocks ||
-+	    (width <= dec->max_mb_width && height <= dec->max_mb_height &&
-+	     width * height <= dec->max_macroblocks))
++	if (!dec->max_macroblocks)
 +		return 0;
-+	mpp_err("%ux%u macroblocks past the engine's %ux%u, %u in all\n", width, height,
-+		dec->max_mb_width, dec->max_mb_height, dec->max_macroblocks);
-+	return -EINVAL;
++	if (width > dec->max_mb_width) {
++		mpp_err("%u macroblocks wide: past the engine's %u\n", width, dec->max_mb_width);
++		return -EINVAL;
++	}
++	if (height > dec->max_mb_height) {
++		mpp_err("%u macroblocks high: past the engine's %u\n", height, dec->max_mb_height);
++		return -EINVAL;
++	}
++	if (width * height > dec->max_macroblocks) {
++		mpp_err("%ux%u macroblocks, %u in all: past the engine's %u\n", width, height,
++			width * height, dec->max_macroblocks);
++		return -EINVAL;
++	}
++	return 0;
 +}
 +
  static void *vdpu_alloc_task(struct mpp_session *session,
