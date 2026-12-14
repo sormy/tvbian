@@ -23,7 +23,8 @@ Nothing on the box is written before its whole eMMC is off it and a way back is 
    `SSKR` at 8192), the factory DRAM-init stage, and every region TVBian does not use. Never written
    to the eMMC, never shipped.
 4. **The way back**: over the service mode, read the first sectors back and compare with the image.
-   Each family's service-mode procedure has its own doc, listed in `AGENTS.md`'s index.
+   Each family's service mode has its own doc: `docs/rockchip-maskrom.md`,
+   `docs/amlogic-burning-mode.md`, `docs/allwinner-fel.md`.
 5. **Every recovery gesture stock knows**, buttons and remote keys alike, read from the dump into
    `board.md`'s Recovery section, and tried on stock before anything overwrites it.
 

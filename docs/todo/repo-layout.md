@@ -37,7 +37,7 @@ The repo root ends with `build.sh`, the READMEs, `AGENTS.md` and folders. Build 
 
 ## Docs
 
-Each doc against the index in `AGENTS.md`: current, it stays; describing a removed path, it goes; a
+Each doc in `docs/` against the repo: current, it stays; describing a removed path, it goes; a
 finished experiment, it moves to `research/`. Worklogs stay whole: they are history.
 
 ## README

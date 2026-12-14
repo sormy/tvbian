@@ -39,6 +39,9 @@ do the tools they need: `./build.sh tool <name>` builds one from `tools/<name>/`
 | Linux arm64  | a udev rule for maskrom USB              |
 | Linux x86-64 | the same                                 |
 
+Every host also needs `cc`, `patch`, `fdtput`, `fsck.ext4`, `python3` and `npx prettier`, and
+`mtools` and `mkimage` for a board whose image has a FAT boot partition.
+
 ## Steps
 
 ```sh
