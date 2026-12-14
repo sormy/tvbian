@@ -400,12 +400,18 @@ setTimeout(async () => {
   const [last, codec, lastSource] = await outbound();
   const lastIn = await inbound();
   const rate = key => firstIn && lastIn ? ((lastIn[key] || 0) - (firstIn[key] || 0)) / seconds : -1;
+  const grown = key => firstIn && lastIn ? (lastIn[key] || 0) - (firstIn[key] || 0) : 0;
+  // the decoded frames' spacing: mean and standard deviation, in ms
+  const gaps = grown("framesDecoded");
+  const gap = gaps > 0 ? grown("totalInterFrameDelay") / gaps : 0;
+  const gapSpread = gaps > 0 ? Math.sqrt(Math.max(grown("totalSquaredInterFrameDelay") / gaps - gap * gap, 0)) : 0;
   const ice = `ICE ${sender.iceConnectionState}, candidates ${candidates.sender.length}/` +
     `${candidates.receiver.length}: ${candidates.sender[0] || "none"}`;
   if (!first || !last) return report({error: `no video sent; ${ice}`});
   report({sent: (last.framesEncoded - first.framesEncoded) / seconds, received: frames / seconds,
     painted: (tick - paintedAtStart) / seconds,
     decoded: rate("framesDecoded"), dropped: rate("framesDropped"),
+    gap: gap * 1000, gapSpread: gapSpread * 1000,
     decoder: lastIn ? lastIn.decoderImplementation || "unknown" : "unknown",
     captured: firstSource && lastSource ? (lastSource.frames - firstSource.frames) / seconds : -1,
     codec: codec ? codec.mimeType : "unknown", encoder: last.encoderImplementation || "unknown", ice,
@@ -972,7 +978,10 @@ def call(server: Server, user: str, home: Path, browser: Browser, camera: bool) 
     decoded = float(opened.report.get("decoded", -1))
     dropped = float(opened.report.get("dropped", -1))
     measured = f"painted {painted:.1f}, captured {captured:.1f}, sent {sent:.1f} fps, received {received:.1f} fps, {codec}, "
-    measured += f"decoded {decoded:.1f} and dropped {dropped:.1f} a second by "
+    gap = float(opened.report.get("gap", -1))
+    gap_spread = float(opened.report.get("gapSpread", -1))
+    measured += f"decoded {decoded:.1f} and dropped {dropped:.1f} a second, "
+    measured += f"{gap:.1f} ms apart ± {gap_spread:.1f}, by "
     measured += f"{opened.report.get('decoder', 'unknown')}, "
     measured += f"{opened.report.get('ice', '')}, "
     if camera:
