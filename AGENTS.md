@@ -120,8 +120,19 @@ the owner's word.
 
 A media fix's worst case is a decoder or encoder that stops working.
 
-- **Nothing is committed untested.** The test fits the change: a small fix gets the one test that
-  touches it, on its box and every kernel it ships on, not hours of runs.
+- **Nothing is committed untested; the test is sized by what the change can break**, decided before
+  running anything:
+
+  | Change                                                    | Test                                                 |
+  | --------------------------------------------------------- | ---------------------------------------------------- |
+  | a message, comment or name; behaviour untouched           | it builds on every kernel it ships on                |
+  | one code path                                             | the case that reaches it, on each kernel it ships on |
+  | a check or limit                                          | at the limit and one step past                       |
+  | shared code: a helper, the core, a driver every case uses | that suite on one box                                |
+  | a release                                                 | the regression, once per batch                       |
+
+  Whole suites and the regression run only where the table says; never on every edit.
+
 - **A change to what a package installs passes the release guard before its push**:
   `./build.sh plan`, then `./build.sh packages`.
 - **Sweep the diff three times by reading it**, no subagents or review tools: every hunk belongs to
