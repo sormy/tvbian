@@ -5,11 +5,6 @@ then missing features, the most used first; then performance short of stock or t
 
 ## Bugs
 
-- [ ] **Vendor 6.12's IOMMU shutdown skips a detached IOMMU**: `rk_iommu_shutdown` tests
-      `iommu->domain` for `NULL`, as 6.1 did, but 6.12 parks a detached IOMMU in
-      `rk_identity_domain`, so it reads that static domain as a Rockchip one and calls its
-      `opt_ops->shutdown`; `rk_iommu_suspend` beside it tests `&rk_identity_domain`. It does not
-      crash a kexec: 6.12's `pstore` console ends cleanly.
 - [ ] **H.264 4:2:2 MBAFF decodes right on the RK3528**: luma exact, chroma wrong, U 17 and V 9 dB,
       on both drivers. next2 refuses it, and FFmpeg's `h264_rkmpp` on vendor 6.1 (`0079`).
 - [ ] **Sunshine refuses a stream while the output is off, on the writeback path.** `stream.py`'s

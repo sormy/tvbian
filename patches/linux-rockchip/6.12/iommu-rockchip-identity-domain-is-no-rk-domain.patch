@@ -1,0 +1,42 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] iommu/rockchip: Take no third-party ops from the identity domain
+
+A detached IOMMU holds the static rk_identity_domain, a bare
+iommu_domain. rk_iommu_shutdown(), rockchip_iommu_enable() and
+rockchip_iommu_disable() still cast it to an rk_iommu_domain and read
+its opt_ops from the memory before it: in our build, a printk ratelimit
+state's missed and flags counters. Once that state drops a message the
+pointer is garbage and the call through it faults. Skip the identity
+domain, as rk_iommu_suspend() does.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/drivers/iommu/rockchip-iommu.c
++++ b/drivers/iommu/rockchip-iommu.c
+@@ -1170,7 +1170,7 @@
+ 	if (!iommu)
+ 		return -ENODEV;
+ 
+-	if (iommu->domain) {
++	if (iommu->domain && iommu->domain != &rk_identity_domain) {
+ 		rk_domain = to_rk_domain(iommu->domain);
+ 		if (rk_domain->opt_ops && rk_domain->opt_ops->disable)
+ 			return rk_domain->opt_ops->disable(rk_domain->iommu_dev);
+@@ -1249,7 +1249,7 @@
+ 	if (!iommu)
+ 		return -ENODEV;
+ 
+-	if (iommu->domain) {
++	if (iommu->domain && iommu->domain != &rk_identity_domain) {
+ 		rk_domain = to_rk_domain(iommu->domain);
+ 		if (rk_domain->opt_ops && rk_domain->opt_ops->enable)
+ 			return rk_domain->opt_ops->enable(rk_domain->iommu_dev);
+@@ -1767,7 +1767,7 @@
+ 	int i;
+ 	struct rk_iommu_domain *rk_domain;
+ 
+-	if (iommu->domain) {
++	if (iommu->domain && iommu->domain != &rk_identity_domain) {
+ 		rk_domain = to_rk_domain(iommu->domain);
+ 		if (rk_domain->opt_ops && rk_domain->opt_ops->shutdown)
+ 			return rk_domain->opt_ops->shutdown(pdev);
