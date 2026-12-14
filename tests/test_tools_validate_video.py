@@ -156,6 +156,26 @@ class ResumeTest(unittest.TestCase):
         self.assertEqual(video.hung_codecs([]), set())
 
 
+class RefusalTest(unittest.TestCase):
+    REFUSED = "[ 9.1] meson-vdec c8820000.video-codec: H.264 at 8 bits, chroma format 0: past the decoder's 8-bit 4:2:0"
+    TIMEOUT = "[ 9.1] meson-vdec c8820000.video-codec: H.264 firmware made no progress for 2000 ms"
+
+    def test_no_picture_is_refused_only_with_the_driver_s_refusal(self) -> None:
+        for kernel, verdict in (
+            ([self.REFUSED], "refused"),
+            ([self.TIMEOUT], "broken"),
+            ([], "broken"),
+        ):
+            with self.subTest(kernel=kernel), mock.patch.multiple(
+                video,
+                framemd5=mock.Mock(return_value=([], "capture POLLERR")),
+                dmesg_lines=mock.Mock(return_value=kernel),
+            ):
+                eng = video.ENGINES["meson"]
+                rec = video.decode_verdict("ffmpeg", eng, "h264", "c.mp4", [], True, ["x"], [])
+                self.assertEqual(rec["verdict"], verdict)
+
+
 class MemoryTest(unittest.TestCase):
     ALLOC = "[ 75.5] rkvdec ff740000.video-codec: dma alloc of size 134217728 failed"
 

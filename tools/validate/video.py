@@ -663,6 +663,9 @@ ENGINES = {
         # 10-bit comes out as 8-bit NV12: checked by frames decoded
         "count_only": {"hevc10", "vp9p2"},
         "fallback": r"Could not find a valid device|can't configure decoder",
+        # the driver's own word for a stream it aborts as past the hardware, which FFmpeg sees as
+        # an error alone
+        "refusal": r"past the decoder",
         "irq": r"vdec|esparser|venc|hcodec",
         "encoders": {"h264": "h264_v4l2m2m", "hevc": "hevc_v4l2m2m"},
         "drain_decoder": "meson-video-decoder",
@@ -1196,9 +1199,11 @@ def decode_verdict(ff, eng, codec, clip, opts, exact, ref, before):
     errs = kernel_errors(before)
     fell_back = bool(re.search(eng["fallback"], log))
     r = {"frames_hw": len(hw), "frames_sw": len(sw), "fallback": fell_back, "kernel": errs[:3]}
-    if short := [l for l in dmesg_lines()[len(before) :] if DMA_ALLOC_FAILED.search(l)]:
+    since = dmesg_lines()[len(before) :]
+    refusal = eng.get("refusal")
+    if short := [l for l in since if DMA_ALLOC_FAILED.search(l)]:
         r.update(verdict="memory", why=f"{short[0].strip()}, {available_mb()} MB free after it")
-    elif fell_back:
+    elif fell_back or (not hw and refusal and any(re.search(refusal, l) for l in since)):
         r["verdict"] = "refused"
     elif not hw or len(hw) != len(sw):
         r["verdict"] = "broken"
