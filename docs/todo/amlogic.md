@@ -40,9 +40,10 @@ then missing features, the most used first; then performance short of stock or t
       here; the cause is the display not scanning out after its first mode set, the item below.
       2026-12-08, fresh boots, a 1080p HEVC clip of 960 pictures to null: 8.2 s first, 5.7 s next;
       FFmpeg and the clip read first, 6.1 s then 5.7. A minute idle later, cached: 5.7 s.
-- [ ] **`meson-vdec` refuses a stream it cannot decode at once, saying why**: on the M20 VP9 profile
-      2 at 4096 wide still ends with no picture and no "past the decoder" line. `0069` names H.264's
-      and HEVC's oversized streams, built, not yet run through the suite.
+- [ ] **`meson-vdec` refuses an oversized HEVC stream before it allocates for it**: on the M20,
+      6.18.68-1 with today's module, HEVC at 5120x2880 is refused ("5120 luma samples wide"), but a
+      9 MiB allocation for it can fail first, and `video.py` then reads `memory`. Every other case
+      of the decode suite now passes or is refused with its reason.
 - [ ] **VC-1 Advanced profile**: through `tvb-va-driver` 6 of 60 pictures arrive, the rest held or
       refused; `ffmpeg9`'s `vc1_v4l2m2m` decodes the same stream at 18.9 dB Y, `vc1-ap-slices`
       at 17. The fix MPEG had, its picture ended by its own packet, needs multi-instance microcode

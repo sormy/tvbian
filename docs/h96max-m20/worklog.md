@@ -2752,3 +2752,16 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   wide: past the decoder's 1920", "1088 high: past the decoder's 1080").
 - `video.py --suite decode --only '^mjpeg'`: 48x48, 1920x1080 and 4:2:2 passing as before;
   3840x2160, 4096x4096, 4:0:0, 4:1:1 and 4:4:4 refused.
+
+## 2026-12-14 — the last decode cases with no reason
+
+- Baseline: 6.18.68-1 from its cold boot, today's `meson-vdec.ko` swapped in.
+- VP9 profile 2 at 4096 wide: refused, "VP9 4096 wide: past the decoder's 3840"; `video.py` called
+  it `broken` as it checks 10-bit VP9 by frames counted and read no refusal there. Fixed in
+  `video.py`.
+- 10-bit HEVC at 4096x2304: "Failed to build MMU map: -7" at its first picture; 4096x2160 and
+  3840x2304 decode. Its compressed picture needs 4,624 pages, the frame MMU's map holds 4,608.
+  `meson-codecs/0071` refuses it at its sequence, naming both.
+- HEVC at 5120x2880 came out `flaky`: `video.py` took a case's new kernel lines as those past the
+  snapshot's count, and on a box up an hour the ring had dropped old lines, so a refusal was missed
+  on one run and seen on the next. It now finds the snapshot's last line instead.

@@ -1,0 +1,61 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 14 Dec 2026 18:40:00 -0500
+Subject: [PATCH] media: meson: vdec: hevc refuses a picture past its MMU map,
+ saying so
+
+A compressed picture decoded through the frame MMU must fit its map,
+0x4800 bytes, a 32-bit entry a 4 KiB page: 4608 pages. On the GXLX2 a
+10-bit HEVC stream of 4096x2304, within the format's largest picture,
+needs more, and failed at its first picture with "Failed to build MMU
+map: -7" and no picture; 4096x2160 and 3840x2304 decode. Refuse such a
+stream at its sequence, saying how many pages it needs against the map:
+an area, not a side.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/vdec/codec_hevc.c
++++ b/vdec/codec_hevc.c
+@@ -1922,6 +1922,20 @@
+ 			param->p.pic_height_in_luma_samples, sess->fmt_out->max_height);
+ 		return -EINVAL;
+ 	}
++	if (codec_hevc_use_mmu(sess->core->platform->revision, sess, is_10bit)) {
++		u32 pages = PAGE_ALIGN(amvdec_amfbc_size(param->p.pic_width_in_luma_samples,
++							 param->p.pic_height_in_luma_samples,
++							 is_10bit, true)) >> PAGE_SHIFT;
++
++		if (pages > MMU_MAP_SIZE / sizeof(u32)) {
++			dev_err(sess->core->dev,
++				"HEVC %ux%u at %u bits, %u compressed pages: past the decoder's %zu\n",
++				param->p.pic_width_in_luma_samples,
++				param->p.pic_height_in_luma_samples, is_10bit ? 10 : 8, pages,
++				MMU_MAP_SIZE / sizeof(u32));
++			return -EINVAL;
++		}
++	}
+ 	if (param->p.chroma_format_idc > 3 ||
+ 	    param->p.log2_max_pic_order_cnt_lsb_minus4 > 12)
+ 		return -EINVAL;
+--- a/vdec/codec_hevc_common.c
++++ b/vdec/codec_hevc_common.c
+@@ -12,7 +12,6 @@
+ #include "vdec_helpers.h"
+ #include "hevc_regs.h"
+ 
+-#define MMU_MAP_SIZE 0x4800
+ 
+ const u16 vdec_hevc_parser_cmd[] = {
+ 	0x0401,	0x8401,	0x0800,	0x0402,
+--- a/vdec/codec_hevc_common.h
++++ b/vdec/codec_hevc_common.h
+@@ -57,6 +57,9 @@
+ }
+ 
+ /* Returns 1 if we are decoding using the IOMMU */
++/* the frame MMU's map, a 32-bit entry a 4 KiB page of one compressed picture */
++#define MMU_MAP_SIZE 0x4800
++
+ static inline int codec_hevc_use_mmu(u32 revision, struct amvdec_session *sess,
+ 				     int is_10bit)
+ {
