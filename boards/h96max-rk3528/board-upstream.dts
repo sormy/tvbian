@@ -24,6 +24,12 @@
 	model = "H96 Max RK3528 (RK3528_DDR3_8X4_V12)";
 	/delete-node/ chosen;
 
+	firmware {
+		optee {
+			status = "disabled";
+		};
+	};
+
 	i2c-display {
 		compatible = "i2c-gpio";
 		sda-gpios = <&gpio4 RK_PC3 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;

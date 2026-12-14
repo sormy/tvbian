@@ -23,6 +23,12 @@
 	compatible = "rockchip,rk3528-box", "rockchip,rk3528", "rockchip,rk3528a";
 	model = "HK1 RBOX K8S (FX-RX3528-D4)";
 
+	firmware {
+		optee {
+			status = "disabled";
+		};
+	};
+
 	spdif-sound {
 		status = "disabled";
 	};

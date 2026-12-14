@@ -20,6 +20,12 @@
 	model = "H96 Max 3518D (3518_DG_ZX_V01)";
 	/delete-node/ chosen;
 
+	firmware {
+		optee {
+			status = "disabled";
+		};
+	};
+
 	spdif-sound {
 		/* NOT FITTED - sound card for the absent SPDIF */
 		status = "disabled";

@@ -19,6 +19,12 @@
 	model = "H96 Max M2 Plus (M2_P_ZX_20250328)";
 	/delete-node/ chosen;
 
+	firmware {
+		optee {
+			status = "disabled";
+		};
+	};
+
 	/* the HDMI DDC lines as a full I2C bus: dw-hdmi's own master reads the EDID but refuses DDC/CI */
 	hdmi_ddc: i2c-hdmi-ddc {
 		compatible = "i2c-gpio";

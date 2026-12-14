@@ -20,6 +20,12 @@
 	model = "H96 Max 3518 (3518_ZX_V01)";
 	/delete-node/ chosen;
 
+	firmware {
+		optee {
+			status = "disabled";
+		};
+	};
+
 	/* the HDMI DDC lines as a full I2C bus: dw-hdmi's own master reads the EDID but refuses DDC/CI */
 	hdmi_ddc: i2c-hdmi-ddc {
 		compatible = "i2c-gpio";

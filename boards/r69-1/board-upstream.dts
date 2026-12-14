@@ -27,6 +27,12 @@
 	model = "R69-1 (XR821_V1.1)";
 	/delete-node/ chosen;
 
+	firmware {
+		optee {
+			status = "disabled";
+		};
+	};
+
 	gmac1: ethernet@ffbe0000 {
 		compatible = "rockchip,rk3528-gmac", "snps,dwmac-4.20a";
 		reg = <0x00 0xffbe0000 0x00 0x10000>;
