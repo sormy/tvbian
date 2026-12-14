@@ -148,11 +148,30 @@ class HwaccelTest(unittest.TestCase):
 
 
 class MemoryTest(unittest.TestCase):
-    def test_a_decode_s_memory_by_size_and_depth(self) -> None:
-        self.assertEqual(video.needed_mb("hevc", "8192x8192"), 1152)
-        self.assertEqual(video.needed_mb("hevc10", "8192x8192"), 1440)  # 10-bit, packed in 5/4
-        self.assertEqual(video.needed_mb("vp9p2", "7680x4320"), 711)
-        self.assertEqual(video.needed_mb("h264", "8192x8192", held=24), 2304)  # an engine's count
+    ALLOC = "[ 75.5] rkvdec ff740000.video-codec: dma alloc of size 134217728 failed"
+
+    def verdict(self, kernel: list[str]) -> dict:
+        with mock.patch.multiple(
+            video,
+            framemd5=mock.Mock(return_value=([], "Invalid data found when processing input")),
+            dmesg_lines=mock.Mock(return_value=kernel),
+            available_mb=mock.Mock(return_value=300),
+        ):
+            eng = video.ENGINES["rkvdec"]
+            return video.decode_verdict("ffmpeg", eng, "hevc", "c.mkv", [], True, ["x"], [])
+
+    def test_a_buffer_the_memory_cannot_hold_is_memory_with_the_driver_s_line(self) -> None:
+        rec = self.verdict([self.ALLOC])
+        self.assertEqual(rec["verdict"], "memory")
+        self.assertEqual(rec["why"], f"{self.ALLOC}, 300 MB free after it")
+
+    def test_a_decode_short_of_frames_for_another_reason_is_broken(self) -> None:
+        self.assertEqual(self.verdict([])["verdict"], "broken")
+
+    def test_the_oom_killer_s_line_is_a_kernel_error(self) -> None:
+        line = "Out of memory: Killed process 4242 (ffmpeg)"
+        with mock.patch.object(video, "dmesg_lines", return_value=[line]):
+            self.assertEqual(video.kernel_errors([]), [line])
 
 
 class ClampedTest(unittest.TestCase):

@@ -683,8 +683,6 @@ ENGINES["rkvdec"] = {
     "afbc_formats": r"\b(AN68|AN6a)\b",
     "irq": r"video-codec",
     "encoders": {"h264": "h264_v4l2m2m", "hevc": "hevc_v4l2m2m", "mjpeg": "mjpeg_v4l2m2m"},
-    # FFmpeg's v4l2request pool beside a full reference set: 1237 MB at 8192x4320 on the 3518
-    "frames_held": 24,
     "device": "rkvdec",
     # each driver's test parameter: its next job times out (1) or faults on the IOMMU (2)
     "fail_next_job": {
@@ -982,7 +980,7 @@ def dmesg_lines():
 
 def kernel_errors(before):
     new = dmesg_lines()[len(before) :]
-    return [l for l in new if re.search(r"error|fault|timed out|oops|warn", l, re.I)]
+    return [l for l in new if re.search(r"error|fault|timed out|oops|warn|out of memory", l, re.I)]
 
 
 def scaled(seconds, share=1.0):
@@ -1200,6 +1198,8 @@ def decode_verdict(ff, eng, codec, clip, opts, exact, ref, before):
     r = {"frames_hw": len(hw), "frames_sw": len(sw), "fallback": fell_back, "kernel": errs[:3]}
     if fell_back:
         r["verdict"] = "refused"
+    elif short := [l for l in dmesg_lines()[len(before) :] if DMA_ALLOC_FAILED.search(l)]:
+        r.update(verdict="memory", why=f"{short[0].strip()}, {available_mb()} MB free after it")
     elif not hw or len(hw) != len(sw):
         r["verdict"] = "broken"
     elif hw == sw or (exact and hw == framemd5(ff, [], clip, "")[0]):
@@ -1992,19 +1992,8 @@ def ladder(sizes, run, emit, start):
 # the picture a player reads back at 4K, by the codecs a 4K player decodes
 READBACK_CODECS, READBACK_SIZE = ("h264", "hevc"), "3840x2160"
 
-# a decode's frames in memory at once, FFmpeg's capture pool beyond the references, and what the
-# box keeps beside them: 8192x8192 10-bit, 130 MB a frame, ran a 2 GB box out one time in two
-FRAMES_HELD = 12
-HEADROOM_MB = 512
-
-
-def needed_mb(codec, size, held=FRAMES_HELD):
-    """The memory a decode of codec at size takes, by its 4:2:0 frames, 10-bit ones packed in 5/4."""
-    width, height = (int(n) for n in size.split("x"))
-    frame = width * height * 3 // 2
-    if codec.endswith(("10", "p10", "p2")):
-        frame = frame * 5 // 4
-    return frame * held >> 20
+# a driver's buffer the memory could not hold
+DMA_ALLOC_FAILED = re.compile(r"dma alloc of size \d+ failed")
 
 
 def available_mb():
@@ -2060,21 +2049,17 @@ def cmd_box(args):
     emit = lambda rec: print(json.dumps(rec), flush=True)
 
     def runnable(suite, codec, sizes):
-        """The sizes to run; a case --skip names, one past the decoder's largest frame or past the
-        box's memory, is recorded, not run."""
-        free = available_mb()
+        """The sizes to run; a case --skip names or one past the decoder's largest frame is
+        recorded, not run."""
         most = None if suite == "encode" else largest(ENGINES[args.engine], codec)
         out, past = [], []
         for size in sizes:
-            need = needed_mb(codec, size, ENGINES[args.engine].get("frames_held", FRAMES_HELD))
             width, height = (int(n) for n in size.split("x"))
             record = {"suite": suite, "codec": codec, "size": size, "verdict": "skipped"}
             if skip and skip.search(f"{suite}:{codec}-{size}"):
                 emit(record)
             elif most and (width > most[0] or height > most[1]):
                 past.append(size)
-            elif need + HEADROOM_MB > free:
-                emit(dict(record, verdict="memory", why=f"needs {need} MB, {free} MB free"))
             else:
                 out.append(size)
         if most and past:  # the hardware's bound, one line a codec
