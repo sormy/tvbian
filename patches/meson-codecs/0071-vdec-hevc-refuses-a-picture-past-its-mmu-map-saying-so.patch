@@ -52,10 +52,10 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 @@ -57,6 +57,9 @@
  }
  
- /* Returns 1 if we are decoding using the IOMMU */
 +/* the frame MMU's map, a 32-bit entry a 4 KiB page of one compressed picture */
 +#define MMU_MAP_SIZE 0x4800
 +
+ /* Returns 1 if we are decoding using the IOMMU */
  static inline int codec_hevc_use_mmu(u32 revision, struct amvdec_session *sess,
  				     int is_10bit)
  {
