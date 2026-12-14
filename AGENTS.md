@@ -535,10 +535,11 @@ guess, a test or another board's tree.
 - **After any refactor, rebuild the image and diff every payload file against a pre-change build.**
   Comment-level differences only, unless the change is deliberately a rename — and a path moving
   between packages needs `Replaces` and `Breaks`, which the release guard checks.
-- These boxes are daily drivers. Say what you're about to do to them, prefer `--no-reboot` plus an
-  explicit reboot you can watch, and keep a known-good DTB where one file copy restores it.
+- Say what you're about to do to a box, prefer `--no-reboot` plus an explicit reboot you can watch,
+  and keep a known-good DTB where one file copy restores it.
 - **Installing a kernel package moves the boot menu's default to the newest kernel**
-  (`u-boot-update`): after installing one for a test, put `default` in `extlinux.conf` back. A test
+  (`u-boot-update`): after installing one for a test, point `default` in `extlinux.conf` at the
+  kernel it booted before, by that kernel's label now: an install renumbers the labels. A test
   kernel goes in with its own build's module packages; without them its out-of-tree drivers are
   missing, and the box comes up with no Wi-Fi, which looks like a hang.
 
