@@ -525,6 +525,9 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 
 ## 2026-12-13 — `desktop.py` to the end on the M20 and the M2 Plus
 
+- The M2 Plus, 6.1.172 `0+local`: the trimmed Mesa, five runs each, `gbm_create_device` 105–148 ms
+  untrimmed (our patched build), 42–58 ms trimmed; Chromium to a loaded page 6.76 (cold), 3.35, 3.40
+  s untrimmed, 3.00, 2.99, 2.97 s trimmed. `glmark2` `build` validates.
 - `live_scale` read `scale-outputs`' pairs as outputs; fixed, `desktop.py` runs to the end.
 - `live.autostart` expected two waybars; with `~/.config/waybar`, as art has on the M2 Plus,
   `panels` runs the user's config alone. The check now expects one there.
@@ -546,6 +549,25 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - `session_check`'s playback now reports where the video went: a YUV buffer in any DRM device's
   atomic state, sampled 5 s into the clip. The H313 reports every clip on a plane, the M20 every one
   composited.
+- The M20 in the same pass, its HDMI sink hotplugging every 10 s (`swaybg` at 11.8 % of a core, idle
+  7.5 %): H.264 1080p60 dropped 23 of 600, VP9 7, VP9 4K30 8 of 300; this morning's run without the
+  hotplugs dropped none.
+
+## 2026-12-13 — the cursor stall under `refract`, on 6.1 on the M2 Plus
+
+- Lima context priority, built whole: a kernel patch after Panfrost's JM contexts (6.1, 6.12 and
+  7.3.8), Mesa offering `EGL_IMG_context_priority` through it, labwc given `CAP_SYS_NICE` in its
+  `postinst`. With it: 136, 1262, 2110 commits in three runs; stock `lima` with the same Mesa and
+  labwc: 136, 1262, 2112. The first scratch module's 105-a-second result was a good run, not
+  priority. Dropped.
+- The stall is in some full-screen runs only: after a boot 184 commits and 91 gaps, five runs in a
+  row; after a session restart 1276 then 2112. Not the GPU's clock (800 MHz loaded either way), not
+  `refract`'s rate (5 to 6 FPS from cold), not the plane: good runs had the composited layer on
+  `Esmart2` (the cursor-type plane) and on `Cluster0`.
+- `refract` in a 1280x720 and a 2200x1400 window, the pointer visible: 2400 commits, longest gap 35
+  ms. labwc's composition does not wait behind the client's GPU jobs.
+- Unsetting `WLR_DRM_FORCE_LIBLIFTOFF` before `labwc` does nothing: labwc's `environment` file sets
+  it again.
 
 ## 2026-12-13 — HEVC 4K60 on the M20: a new decoder session a second
 

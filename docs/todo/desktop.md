@@ -124,7 +124,9 @@ decoder driver or in the VA driver.
       decoded in hardware, none dropped; the page's video presents 28.2 to 30.1, once 24.8; on an
       idle box 28.4 to 29.9, one of four below 28.5.
 - [ ] **The desktop keeps moving while a video plays**: on the M2 Plus on next2, labwc's frames wait
-      up to 200 ms behind a page's GPU jobs on the Mali-450, the cursor with them.
+      up to 200 ms behind a page's GPU jobs on the Mali-450, the cursor with them; on 6.1 up to 1.4
+      s behind glmark2's `refract` full screen, its buffer on a plane, in some runs only. Appendix
+      below.
 - [ ] **The patched Chromium plays hardware video on Amlogic**: on the M20 H.264 1080p60 decodes 55
       to 61 a second but shows 17 to 24 at 2256x1504, whatever the GPU's clock; at 160 px, 44 to 57.
       The video needs the VPU's overlay plane, which sits under the primary: an underlay. Appendix
@@ -641,3 +643,26 @@ having no driver for the VPU's VDIN loopback. Mainline VOP2 on next2 is unchecke
   null through VA, the session idle: H.264 43 fps, VP9 73, HEVC 91; with a paused 4K frame on the
   plane 41, 69 and 85. `h264_rkmpp` reads the same 43, so neither VA nor FFmpeg holds H.264 back:
   this clip is past the engine at 60 fps. VP9 has 9 fps of headroom with the plane busy.
+
+## Appendix: the cursor behind a client's GPU jobs
+
+- Measured with a uinput mouse moved at 60 Hz, labwc's `DRM_IOCTL_MODE_ATOMIC` traced
+  (`syscalls:sys_enter_ioctl` filtered on its PID), 20 s each.
+- The M2 Plus on 6.1.172, glmark2-es2-wayland `refract` full screen: idle 2366 commits, no gap over
+  50 ms, the longest 19 ms. Under `refract`, stock `lima`: 186 and 184 commits, 92 and 91 gaps over
+  50 ms, the longest 1446 and 1456 ms.
+- The stall comes and goes, with `refract` full screen only: some runs make 136 to 186 commits with
+  67 to 92 gaps, the longest 1.4 s; others about 2110 commits and one gap, at `refract`'s scene
+  change. What picks the state is not known: not the GPU's clock, not the plane (the composited
+  layer on `Esmart2`, the cursor-type plane, or `Cluster0` in good runs alike), not labwc's age.
+- Composition does not wait behind the client's jobs: `refract` in a 1280x720 or a 2200x1400 window,
+  the pointer visible and drawn by the GPU, gives 2400 commits, the longest gap 35 ms.
+- Full screen, glmark2's 3008x2004 buffer goes on `Esmart0` (labwc `0001`), so a stalled commit most
+  likely waits for that buffer's frame, 9 commits a second against its 5 to 6 frames. Not shown yet:
+  a trace of the commit against the buffer's fence.
+- glmark2 hides the pointer over its full-screen surface: in a good run the composited layer's fb
+  never changes.
+- Context priority does not change it: Lima contexts at a priority (a kernel patch after Panfrost's
+  JM contexts, Mesa offering `EGL_IMG_context_priority`, labwc given `CAP_SYS_NICE`) gave the same
+  numbers with and without, stalled runs and good ones alike. Not kept.
+- The M20 cannot show it: its HDMI's hotplugs every 10 s make gaps of 177 ms idle as under load.
