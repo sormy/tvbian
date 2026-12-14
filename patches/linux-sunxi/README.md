@@ -98,6 +98,7 @@ for its API, and rewrites of top-level ones it takes in their place (`0103`, `02
 | `0833`         | sun4i writeback: its RCQ fetch waited for two of the mode's frames                  |
 | `0834`         | sun4i writeback: a screen-timed capture written directly, two frames not three      |
 | `0835`         | sun4i writeback: a self-timed capture's RCQ not polled before its start             |
+| `0836`         | sun4i writeback: the next capture started while one is written, 60 a second         |
 | `0522`         | audio hub: its clock high enough for 8 ch at 192 kHz                                |
 | `0523`         | sunxi-hdmi: the HDMI jack                                                           |
 | `0904`         | audio hub: rewinds for ordinary HDMI PCM                                            |
@@ -347,6 +348,12 @@ writes every capture directly, as before. Not yet submitted.
 the engine starts, yet the commit polled for that fetch first: two frames lost and "writeback RCQ
 sync timed out" for every capture with no screen, each capture right. It polls only under a screen.
 Not yet submitted.
+
+`0836` is ours: the H616's writeback captures one frame a START, and a START written during a
+capture takes the next frame, with the address group `ADDR_SWITCH` bit 20 selects. A screen-timed
+capture that differs from the running one only in its addresses goes into the other group and is
+started at once; any other change waits for the engine to go idle. 60 captures a second at 1080p60,
+each the picture its commit showed. Not yet submitted.
 
 `0284` is ours, a fix to `0251`. `0251` lets the writeback interrupt complete a self-timed CRTC's
 flip from its state's event, but the TCON interrupt took that path too: a vblank between a

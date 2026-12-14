@@ -11,9 +11,9 @@ then missing features, the most used first; then performance short of stock or t
       self-timed captures. See the appendix.
 - [ ] **H616 on 6.18: CEC reads no physical address** where 7.3 reads `1.0.0.0` from the same
       monitor. 👤 a real screen: an EDID override reaches neither kernel's CEC.
-- [ ] **H616 writeback each frame, at the refresh rate**: `display.py --only writeback_stream`, with
-      `linux-sunxi/0831`, writes 30 captures a second at 60 Hz with `0834`, 20 before it: each
-      capture is armed only once the one before it is written, two frames apart. See the appendix.
+- [ ] **H616 writeback each frame, at the refresh rate**: `linux-sunxi/0836` writes 59.8 captures a
+      second at 1080p60 on 7.3.8 and 59.7 on 6.18.67, every `display.py` writeback check passing;
+      done once `fuseamp`'s suite passes on it. See the appendix.
 
 ## Missing features
 
@@ -75,9 +75,17 @@ flip:
   next screen-timed capture after a self-timed one, the RCQ left running and applying its image over
   the direct writes; `0834` stops the RCQ before writing directly and keeps it for a modeset, which
   also broke on 6.18; `display.py`'s `writeback_self_timed` checks that sequence.
-- 60 a second needs the next capture armed while one is written: group B's addresses at `0x20` to
-  `0x2c` and `ADDR_SWITCH` (`cur_group` bit 0, `auto_switch` bit 16, `manual_group` bit 20), from
-  the BSP's `de_wb_type.h`; the BSP itself uses group A only.
+- The next capture prepared in the shadow and started by the interrupt ending the one before: 30.3 a
+  second, unchanged. Traced on 7.3.8: the writeback's interrupt comes 0.44 ms after the vblank, and
+  a capture started there still ends two frames later; the frame has begun by then.
+- The engine left running after its interrupt (no soft reset): no interrupt without a commit, and
+  `GCTRL` reads `0x10000000` at each, START cleared. START is one-shot, a frame a START.
+- START written during a running capture, its addresses in group B at `0x20` to `0x2c` and
+  `ADDR_SWITCH` bit 20 selecting B (bit 0 reads it back): an interrupt each frame, status `0x111`
+  (BUSY already set by the next), `writeback_stream` 59.6 a second and `writeback_order` 120 whole
+  as shown, 0 torn, on 7.3.8. Kept as `0836`.
+- Group B and `ADDR_SWITCH` (`cur_group` bit 0, `auto_switch` bit 16, `manual_group` bit 20) come
+  from the BSP's `de_wb_type.h`; the BSP itself uses group A only.
 
 ## Appendix: Cedrus and a 4:0:0 JPEG
 

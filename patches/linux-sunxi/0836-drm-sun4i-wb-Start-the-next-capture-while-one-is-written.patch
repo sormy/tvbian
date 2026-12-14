@@ -1,0 +1,270 @@
+From c2fe2fee9f9298b0976bd839f014fc5dccca5099 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 14 Dec 2026 09:54:53 -0500
+Subject: [PATCH] drm/sun4i: wb: Start the next capture while one is written
+
+The H616's writeback captures one frame for each START, written before
+that frame begins. A capture waited for the one before to complete, at
+the vblank after its frame, and so took the frame after next: 30 captures
+a second at 60 Hz.
+
+A START written while a capture runs takes the next frame, as does the
+manual address group switch beside it. When the next capture of a
+screen-timed stream differs from the running one only in its addresses,
+write them into the other group, select it, and start the engine at
+once; the interrupt then leaves the engine running for it. One capture
+waits behind the running one at most; any other change still waits for
+the engine to go idle. At 1080p60 every frame is captured, 60 a second,
+each one the picture its commit showed.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ drivers/gpu/drm/sun4i/sun50i_wb.c | 146 +++++++++++++++++++++++++-----
+ 1 file changed, 121 insertions(+), 25 deletions(-)
+
+diff --git a/drivers/gpu/drm/sun4i/sun50i_wb.c b/drivers/gpu/drm/sun4i/sun50i_wb.c
+index fb2198fa0..42f8a3f44 100644
+--- a/drivers/gpu/drm/sun4i/sun50i_wb.c
++++ b/drivers/gpu/drm/sun4i/sun50i_wb.c
+@@ -56,9 +56,12 @@
+ #define WB_A_CH1_ADDR		0x14
+ #define WB_A_CH2_ADDR		0x18
+ #define WB_A_HIGH_ADDR		0x1c
++#define WB_B_CH0_ADDR		0x20
++#define WB_GROUP_STRIDE		(WB_B_CH0_ADDR - WB_A_CH0_ADDR)
+ #define WB_CH0_PITCH		0x30
+ #define WB_CH12_PITCH		0x34
+ #define WB_ADDR_SWITCH		0x40
++#define WB_ADDR_SWITCH_GROUP(g)	((g) << 20)
+ #define WB_FORMAT		0x44
+ #define WB_FORMAT_RGB888	0x0
+ #define WB_FORMAT_BGR888	0x1
+@@ -131,6 +134,18 @@ struct sun50i_wb_cfg {
+ 	bool has_rcq;
+ };
+ 
++/* what a capture's registers other than its addresses are made of */
++struct sun50i_wb_frame {
++	u32 in_w;
++	u32 in_h;
++	u32 out_w;
++	u32 out_h;
++	u32 format;
++	u32 pitches[2];
++	u32 in_format;
++	u32 port;
++};
++
+ struct sun50i_wb {
+ 	struct drm_writeback_connector	wb_conn;
+ 	void __iomem			*regs;
+@@ -151,6 +166,11 @@ struct sun50i_wb {
+ 	struct drm_crtc			*self_timing_crtc;
+ 	struct drm_crtc_commit		*self_timing_commit;
+ 	struct completion		job_done;
++	spinlock_t			lock; /* jobs and group, against the interrupt */
++	wait_queue_head_t		job_taken;
++	unsigned int			jobs; /* started, not signalled: running, and the next */
++	unsigned int			group; /* the address group of the last capture started */
++	struct sun50i_wb_frame		frame; /* the last capture started */
+ 	bool				direct; /* this capture's registers written, not queued */
+ };
+ 
+@@ -460,17 +480,21 @@ static irqreturn_t sun50i_wb_irq(int irq, void *data)
+ 	else
+ 		ret = -EIO;
+ 
++	spin_lock(&wb->lock);
+ 	writel(WB_STATUS_W1C, wb->regs + WB_STATUS);
+-	if (wb->cfg->has_rcq)
+-		regmap_write(wb->top, DE33_RTWB_MUX, wb->rtwb_mux);
+-	writel(0, wb->regs + WB_INT);
++	/* the next capture, started during this one, runs on */
++	if (wb->jobs < 2) {
++		if (wb->cfg->has_rcq)
++			regmap_write(wb->top, DE33_RTWB_MUX, wb->rtwb_mux);
++		writel(0, wb->regs + WB_INT);
+ 
+-	/*
+-	 * Stop and reset the engine, like the vendor driver does after
+-	 * every capture. Leaving it merely idle keeps it attached to the
+-	 * blender output and can stall the whole mixer pipeline.
+-	 */
+-	writel(WB_GCTRL_CLK_GATE | WB_GCTRL_SOFT_RESET, wb->regs + WB_GCTRL);
++		/*
++		 * Stop and reset the engine, like the vendor driver does after
++		 * every capture. Leaving it merely idle keeps it attached to the
++		 * blender output and can stall the whole mixer pipeline.
++		 */
++		writel(WB_GCTRL_CLK_GATE | WB_GCTRL_SOFT_RESET, wb->regs + WB_GCTRL);
++	}
+ 
+ 	if (wb->self_timing_crtc) {
+ 		drm_crtc_handle_vblank(wb->self_timing_crtc);
+@@ -483,7 +507,12 @@ static irqreturn_t sun50i_wb_irq(int irq, void *data)
+ 		wb->self_timing_commit = NULL;
+ 	}
+ 	drm_writeback_signal_completion(&wb->wb_conn, ret);
+-	complete(&wb->job_done);
++	if (wb->jobs)
++		wb->jobs--;
++	if (!wb->jobs)
++		complete(&wb->job_done);
++	wake_up(&wb->job_taken);
++	spin_unlock(&wb->lock);
+ 
+ 	return IRQ_HANDLED;
+ }
+@@ -608,6 +637,41 @@ static const struct drm_encoder_helper_funcs sun50i_wb_encoder_helper_funcs = {
+ 	.atomic_mode_set = sun50i_wb_encoder_atomic_mode_set,
+ };
+ 
++/*
++ * A START written during a capture takes the next frame: the next capture of
++ * an unchanged stream gets the other address group and is started at once.
++ */
++static bool sun50i_wb_start_next(struct sun50i_wb *wb,
++				 struct drm_connector_state *conn_state,
++				 const struct sun50i_wb_frame *frame,
++				 const dma_addr_t *addr, u32 high)
++{
++	unsigned long flags;
++	bool started = false;
++	u32 base;
++
++	spin_lock_irqsave(&wb->lock, flags);
++	if (wb->jobs == 1 && !memcmp(frame, &wb->frame, sizeof(*frame))) {
++		wb->group ^= 1;
++		base = WB_A_CH0_ADDR + wb->group * WB_GROUP_STRIDE;
++		writel(lower_32_bits(addr[0]), wb->regs + base);
++		writel(lower_32_bits(addr[1]), wb->regs + base + 4);
++		writel(lower_32_bits(addr[2]), wb->regs + base + 8);
++		writel(high, wb->regs + base + 12);
++		writel(WB_ADDR_SWITCH_GROUP(wb->group), wb->regs + WB_ADDR_SWITCH);
++		drm_writeback_queue_job(&wb->wb_conn, conn_state);
++		wb->jobs++;
++		writel(readl(wb->regs + WB_GCTRL) | WB_GCTRL_START,
++		       wb->regs + WB_GCTRL);
++		regmap_write(wb->top, DE33_RTWB_MUX,
++			     wb->rtwb_mux | DE33_RTWB_START);
++		started = true;
++	}
++	spin_unlock_irqrestore(&wb->lock, flags);
++
++	return started;
++}
++
+ static void sun50i_wb_atomic_commit(struct drm_connector *conn,
+ 				    struct drm_atomic_commit *state)
+ {
+@@ -630,14 +694,50 @@ static void sun50i_wb_atomic_commit(struct drm_connector *conn,
+ 	u32 h;
+ 	u32 w;
+ 	bool external_timing;
++	struct sun50i_wb_frame frame;
+ 
+ 	if (!job || !job->fb || !crtc)
+ 		return;
+ 
++	fb = job->fb;
++	w = crtc->state->mode.hdisplay;
++	h = crtc->state->mode.vdisplay;
++	out_w = fb->width;
++	out_h = fb->height;
++	crtc_index = drm_crtc_index(crtc);
++	port = wb->crtc_port[crtc_index];
++	for (i = 0; i < fb->format->num_planes; i++) {
++		gem = drm_fb_dma_get_gem_obj(fb, i);
++		addr[i] = gem->dma_addr + fb->offsets[i];
++		high |= (upper_32_bits(addr[i]) & 0xff) << (8 * i);
++	}
++	frame = (struct sun50i_wb_frame) {
++		.in_w = w,
++		.in_h = h,
++		.out_w = out_w,
++		.out_h = out_h,
++		.format = fb->format->format,
++		.pitches = { fb->pitches[0],
++			     fb->format->num_planes > 1 ? fb->pitches[1] : 0 },
++		.in_format = drm_crtc_to_sun4i_crtc(crtc)->engine->format,
++		.port = port,
++	};
++
++	/* at most one capture waits behind the one running */
++	wait_event_timeout(wb->job_taken, READ_ONCE(wb->jobs) < 2, HZ);
++	if (wb->cfg->has_rcq &&
++	    sun50i_wb_has_external_timing(wb, crtc) &&
++	    !drm_atomic_crtc_needs_modeset(drm_atomic_get_new_crtc_state(state, crtc)) &&
++	    sun50i_wb_start_next(wb, conn_state, &frame, addr, high))
++		return;
++
+ 	if (!wait_for_completion_timeout(&wb->job_done, HZ)) {
++		unsigned long flags;
++
+ 		drm_err(conn->dev, "previous writeback job never completed\n");
+ 
+-		/* Quiesce the interrupt and consider the old job lost. */
++		/* Quiesce the interrupt and consider the old jobs lost. */
++		spin_lock_irqsave(&wb->lock, flags);
+ 		writel(0, wb->regs + WB_INT);
+ 		writel(WB_STATUS_W1C, wb->regs + WB_STATUS);
+ 		if (wb->cfg->has_rcq)
+@@ -648,15 +748,14 @@ static void sun50i_wb_atomic_commit(struct drm_connector *conn,
+ 			drm_crtc_commit_put(wb->self_timing_commit);
+ 			wb->self_timing_commit = NULL;
+ 		}
+-		drm_writeback_signal_completion(&wb->wb_conn, -ETIMEDOUT);
++		while (wb->jobs) {
++			drm_writeback_signal_completion(&wb->wb_conn, -ETIMEDOUT);
++			wb->jobs--;
++		}
++		spin_unlock_irqrestore(&wb->lock, flags);
+ 	}
+ 	reinit_completion(&wb->job_done);
+ 
+-	fb = job->fb;
+-	w = crtc->state->mode.hdisplay;
+-	h = crtc->state->mode.vdisplay;
+-	out_w = fb->width;
+-	out_h = fb->height;
+ 	external_timing = !wb->cfg->has_rcq ||
+ 			  sun50i_wb_prepare_rtwb(wb, crtc);
+ 	/*
+@@ -671,15 +770,9 @@ static void sun50i_wb_atomic_commit(struct drm_connector *conn,
+ 	/* a queue left on from a self-timed capture would apply its stale image over these */
+ 	if (wb->direct && wb->cfg->has_rcq)
+ 		writel(0, wb->rcq + WB_RCQ_CTL);
+-	crtc_index = drm_crtc_index(crtc);
+-	port = wb->crtc_port[crtc_index];
+ 	format = sun50i_wb_format(fb->format->format);
+-
+-	for (i = 0; i < fb->format->num_planes; i++) {
+-		gem = drm_fb_dma_get_gem_obj(fb, i);
+-		addr[i] = gem->dma_addr + fb->offsets[i];
+-		high |= (upper_32_bits(addr[i]) & 0xff) << (8 * i);
+-	}
++	wb->group = 0;
++	wb->frame = frame;
+ 
+ 	gctrl = WB_GCTRL_CLK_GATE | WB_GCTRL_AUTO_GATE;
+ 	if (wb->cfg->has_rcq) {
+@@ -725,6 +818,7 @@ static void sun50i_wb_atomic_commit(struct drm_connector *conn,
+ 	writel(WB_STATUS_W1C, wb->regs + WB_STATUS);
+ 
+ 	drm_writeback_queue_job(&wb->wb_conn, conn_state);
++	wb->jobs = 1;
+ 
+ 	/* capture starts with the next frame */
+ 	if (!wb->direct) {
+@@ -882,6 +976,8 @@ static int sun50i_wb_probe(struct platform_device *pdev)
+ 
+ 	init_completion(&wb->job_done);
+ 	complete(&wb->job_done);
++	spin_lock_init(&wb->lock);
++	init_waitqueue_head(&wb->job_taken);
+ 
+ 	wb->regs = devm_platform_ioremap_resource(pdev, 0);
+ 	if (IS_ERR(wb->regs))
+-- 
+2.56.1
+
