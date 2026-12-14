@@ -14,9 +14,6 @@ then missing features, the most used first; then performance short of stock or t
       on both drivers. next2 refuses it; vendor 6.1 through MPP hands the wrong picture out, the
       R69-1 and the HK1 alike (`video.py`'s `h264i422` at 1080p): it refuses it there too until
       then.
-- [ ] **6.1's lima times a job out as upstream does**: it lacks upstream's check for a job that
-      finished while its timeout ran (`53cb55b20208`, `d8100caf40a3`) and its 10 s limit
-      (`9e5690a16fc2`), so a heavy page's job is reset at 500 ms.
 - [ ] **Sunshine refuses a stream while the output is off, on the writeback path.** `stream.py`'s
       output-off check failed on the M2 Plus with capture through the writeback: no refusal in 20 s.
 - [ ] **A full-range client gets full-range pictures from the writeback.** It writes limited-range

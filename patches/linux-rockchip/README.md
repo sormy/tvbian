@@ -29,6 +29,8 @@ the branch tip Rockchip has fixed part of two, so those carry only the rest.
 | `video-rockchip-mpp-rkvenc2-niu-reset`                  | the encoder dead until a reboot after a reset its safe clear failed               |
 | `6.12/devfreq-event-rockchip-dfi-rk3528`                | 6.12 only: no RK3528 DFI, so the DDR never scales                                 |
 | `6.12/regulator-pwm-init-voltage-over-boot-on-duty`     | a PWM rail starts at its init voltage, not its maximum                            |
+| `6.1/drm-lima-spurious-timeouts`                        | 6.1 only: upstream's check for a GPU job done while its timeout ran               |
+| `6.1/drm-lima-increase-default-job-timeout-to-10s`      | 6.1 only: upstream's 10 s job limit, not 500 ms; imported as upstream wrote it    |
 | `mmc-dw-mmc-rockchip-per-host-inherit`                  | `static bool inherit` in `dw_mci_v2_execute_tuning()` — **not needed here**       |
 
 The sunxi kernels apply `6.12/bluetooth-hci-h4-serdev` too, against mainline's `hci_h4`.
