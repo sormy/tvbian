@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build TVBian in one container image: Apple `container` on macOS, `podman` on Linux.
-#   usage: ./build.sh kernel <kernel/*.conf>  its debs and metapackage
+#   usage: ./build.sh kernel <kernel/*.conf> [<ref>]
+#                                             its debs and metapackage; <ref> a plan's, or today's
 #          ./build.sh uboot <board>           the U-Boot a board package ships
 #          ./build.sh board <board>           tvb-<board>, after its U-Boot
 #          ./build.sh package [<dir>]         a packages/ recipe's debs, or every one's
@@ -191,6 +192,8 @@ run() {  # run a command inside the image, the repo read-only at /repo
     -w /repo "$IMAGE" "$@" </dev/null
 }
 
+planned_ref() { awk -v c="$1" '$1 == c { print $2 }' "$OUT/release/kernel-refs"; }
+
 require_plan() {
   [ -s "$OUT/release/plan" ] || { echo "✗ no plan in $OUT/release: ./build.sh plan first" >&2; exit 1; }
 }
@@ -204,7 +207,7 @@ build_new() {
     case $step in
       # a kernel built in its own CI job arrives as debs: skip it
       kernel) [ -f "$OUT/debs/linux-image-tvb-$(basename "$arg" .conf)_${version}_arm64.deb" ] ||
-        TVB_BUILD_REVISION=${version##*-} run bash kernel/build.sh "$arg" ;;
+        TVB_BUILD_REVISION=${version##*-} run bash kernel/build.sh "$arg" "$(planned_ref "$arg")" ;;
       board) TVB_BUILD_REVISION=$version board "$arg" ;;
       package)
         run "${TVB_BUILD[@]}" build "$arg" "$version"
@@ -244,7 +247,7 @@ board() {
 }
 
 case "$1" in
-  kernel) run bash kernel/build.sh "${2:?usage: ./build.sh kernel <kernel/*.conf>}" ;;
+  kernel) run bash kernel/build.sh "${2:?usage: ./build.sh kernel <kernel/*.conf> [<ref>]}" ${3:+"$3"} ;;
   uboot) run bash uboot/build.sh "${2:?usage: ./build.sh uboot <board> [boot|loader]}" "${3:-boot}" ;;
   board) board "${2:?usage: ./build.sh board <board>}" ;;
   test)

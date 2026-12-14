@@ -95,12 +95,14 @@ kernel's own `modules.dep` drops a driver whose package ran `depmod` before it.
 
 The plan looks up each group's `X-Tvb-Inputs`, from `release/inputs.sh` or a recipe's from
 `tvb-build`, in the published `Packages`: a match is fetched, anything else builds at the next
-revision, `6.18.57-1` then `-2`, or `1` then `2`. Plan and notes land in `build/out/release/`.
-`release` is `plan` then `assemble`; `assemble` builds what the plan calls new, skipping a kernel
-whose debs are already in `build/out/debs/`, then the guard, the images and the repo. `packages`
-builds the plan's new packages alone, then the guard: the check before pushing a package change, and
-CI's early one; `TVB_RELEASE_PACKAGES=0` leaves them out of `assemble`. A package build skips our
-own code's tests; `TVB_RELEASE_TEST=1` runs those of what it rebuilt.
+revision, `6.18.57-1` then `-2`, or `1` then `2`. Plan and notes land in `build/out/release/`, with
+`kernel-refs`: the ref each kernel resolved, which its release build takes, so an upstream release
+during the run changes nothing. `release` is `plan` then `assemble`; `assemble` builds what the plan
+calls new, skipping a kernel whose debs are already in `build/out/debs/`, then the guard, the images
+and the repo. `packages` builds the plan's new packages alone, then the guard: the check before
+pushing a package change, and CI's early one; `TVB_RELEASE_PACKAGES=0` leaves them out of
+`assemble`. A package build skips our own code's tests; `TVB_RELEASE_TEST=1` runs those of what it
+rebuilt.
 
 `Held: <reason>` in a recipe keeps it out of releases, the reason in the plan. Local builds are
 unaffected; remove the line to release it.

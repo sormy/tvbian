@@ -23,7 +23,7 @@ a tiny distro on one GitHub account's free runners. It aims to be:
       fields but `Version`. Today an edit to a build script that leaves the packages alone, a
       `BUILD_FORMAT` bump that changes nothing, or a group's move to a recipe, publishes a new
       version of the same packages.
-- [ ] A release builds the commit or `.dsc` its plan resolved, not one the build resolves again.
+- [ ] A recipe builds the commit or `.dsc` its plan resolved, as a kernel builds its plan's ref.
 - [ ] A recipe too long for the packages job builds in a job of its own, as a kernel does, with the
       recipes it builds with: WebKit first, librice and GStreamer with it. Its debs go to the
       release job. WebKit takes about 30 minutes and 24 GB of memory cold on the host; GitHub's

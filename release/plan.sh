@@ -1,13 +1,14 @@
 #!/bin/bash
 # Decide each package group's version against the published apt index, inside the build container.
-#   plan.sh -> /out/release/plan: "<step> <argument> <version> new|published", one group a line
+#   plan.sh -> /out/release/plan: "<step> <argument> <version> new|published", one group a line,
+#   and /out/release/kernel-refs: "<kernel/*.conf> <ref>", the ref each kernel's build takes
 # A group whose X-Tvb-Inputs matches a published deb is not rebuilt: its debs are fetched instead.
 set -euo pipefail
 cd /repo
 APT=${TVB_APT_URL:-https://github.com/sormy/tvbian/releases/download/apt}
 REL=/out/release
 mkdir -p "$REL" /out/debs
-rm -f "$REL/plan"
+rm -f "$REL/plan" "$REL/kernel-refs"
 # published <file>: the repo's own copy; none only when nothing is published. Read as empty after a
 # failed fetch, the index would expire everything this run did not build, and publish.sh delete it.
 published() {
@@ -73,6 +74,7 @@ plan() {
 
 for conf in kernel/*.conf; do
   ref=$(bash kernel/version.sh "$conf")
+  echo "$conf ${ref% *}" >>"$REL/kernel-refs"
   plan kernel "$conf" "linux-image-tvb-$(basename "$conf" .conf)" \
     "$(bash release/inputs.sh kernel "$conf" "${ref% *}")" "${ref#* }"
 done
