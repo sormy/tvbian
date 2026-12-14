@@ -406,3 +406,16 @@ The vendor kernel, 6.1: its patches and fixes.
 - `drm-rockchip-vop2-blend-none-ignores-pixel-alpha` leaves a "None" plane's pixel alpha out, the
   bottom layer's and the layers' above. 6.1.172 and 6.12.69 by `kexec_once.py --kernel=`: "None"
   (200, 100, 0), every blend, compose, planes, stream and cursor check passing, 11 of 11.
+
+## 2026-12-14 — the vendor kernels bind crypto and the video tunnel; OP-TEE's node disabled
+
+- The 3518, the 3518D and the HK1 on 6.1.172 alike: the GPU bound, crypto and `rkvtunnel` left
+  unbound, OP-TEE's probe failing with "api uid mismatch", `mtd_vendor_storage` deferred.
+- Crypto: the RK3528's `rockchip,crypto-v4` is the vendor v3 driver's, `CRYPTO_DEV_ROCKCHIP_V3`, off
+  in our config. On, with the crypto self-tests: 30 algorithms registered on 6.1.172 and 6.12.69,
+  every self-test passed, AES, DES, SM4, GCM, SHA-1, SHA-224, SHA-256, MD5, SM3, HMACs and RSA.
+- `rkvtunnel`: `CONFIG_ROCKCHIP_VIDEO_TUNNEL` off; built as a module it binds on both kernels,
+  `/dev/rkvtunnel`.
+- OP-TEE: our U-Boot's FIT carries no OP-TEE, as next2's translation already says. A `fix` in the
+  vendor base disables the node in every RK3528 tree; with it no OP-TEE probe runs on either kernel,
+  and `drivers.unbound` no longer counts it.

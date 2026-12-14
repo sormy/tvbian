@@ -49,3 +49,7 @@ CONFIG_CFG80211_EXTRA_REGDB_KEYDIR="/repo/kernel/regdb-certs"
 CONFIG_ROCKCHIP_DRM_TVE=y
 # the bring-up's lockup checks load it; nothing else does
 CONFIG_TEST_LOCKUP=m
+# the RK3528's crypto engine, rockchip,crypto-v4, is the vendor v3 driver's
+CONFIG_CRYPTO_DEV_ROCKCHIP_V3=y
+# each algorithm tested as it registers, as next2's: a wrong one is refused, not used
+# CONFIG_CRYPTO_MANAGER_DISABLE_TESTS is not set
