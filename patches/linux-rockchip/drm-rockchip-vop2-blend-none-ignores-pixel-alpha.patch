@@ -1,0 +1,35 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] drm/rockchip: vop2: Blend a "None" plane without its pixel alpha
+
+The "None" pixel blend mode means the plane's pixels carry no alpha,
+yet VOP3's mixer took the format's alpha anyway, as premultiplied: on
+an RK3528 an ARGB8888 plane of (200, 100, 0) at alpha 128 over video
+came out (255, 112, 0), not (200, 100, 0). Leave the pixel alpha out
+for such a plane, bottom layer and layers above alike.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+@@ -14217,7 +14217,9 @@
+ 	pstate = win->base.state;
+ 	vpstate = to_vop2_plane_state(pstate);
+ 	fb = pstate->fb;
+-	bottom_layer_pixel_alpha_en = fb->format->has_alpha || vop2_cluster_window(win);
++	bottom_layer_pixel_alpha_en = (fb->format->has_alpha &&
++				       pstate->pixel_blend_mode != DRM_MODE_BLEND_PIXEL_NONE) ||
++				      vop2_cluster_window(win);
+ 	bottom_layer_global_alpha_en = vpstate->global_alpha != 0xff;
+ 	bottom_layer_alpha_en = bottom_layer_pixel_alpha_en || bottom_layer_global_alpha_en;
+ 
+@@ -14257,7 +14259,9 @@
+ 			premulti_en = 1;
+ 		else
+ 			premulti_en = 0;
+-		pixel_alpha_en = is_alpha_support(fb->format->format);
++		/* "None" blends the plane as opaque, whatever its pixels' alpha */
++		pixel_alpha_en = is_alpha_support(fb->format->format) &&
++				 pstate->pixel_blend_mode != DRM_MODE_BLEND_PIXEL_NONE;
+ 
+ 		alpha_config.src_premulti_en = premulti_en;
+ 		if (i == 1) {

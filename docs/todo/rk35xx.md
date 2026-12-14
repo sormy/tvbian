@@ -39,9 +39,6 @@ then missing features, the most used first; then performance short of stock or t
       `overlay_mode[YUV]` an NV12 plane's limited codes come back by writeback as 16 + code ×
       219/255, compressed again; RGB planes are right. `display.py --only writeback_stream` shows
       it. The HK1 through a YUV overlay at 3840x2160 (`color_format` `ycbcr444`) is exact.
-- [ ] **The pixel blend mode "None" shows a plane opaque.** The HK1, 6.1.172 and 6.12.69: an
-      interface plane of (200, 100, 0) at alpha 128 over the video comes back (255, 112, 0);
-      pre-multiplied and coverage are right. `display.py --only blend_check` shows it.
 - [ ] **6.1: writeback at 4K captures the frame shown, or refuses the capture.** A capture whose
       FIFO filled is refused now; 1 large 32-bit capture of 140 on 6.1 still came back part black,
       no FIFO-full seen for it. See the appendix.

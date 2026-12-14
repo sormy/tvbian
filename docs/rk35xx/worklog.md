@@ -396,3 +396,13 @@ The vendor kernel, 6.1: its patches and fixes.
 - `drm-rockchip-vop2-writeback-composite-refused`: on the RK3528 a writeback of VP1 refused at its
   atomic check. 6.1.172 and 6.12.69 by `kexec_once.py --kernel=`: both standards' captures refused,
   composite's mode set as before; HDMI's writeback formats, scale and stream as before.
+
+## 2026-12-14 — a "None" plane blended without its pixel alpha
+
+- The HK1, 6.1.172 and 6.12.69, `display.py --only blend_check`: an interface plane of (200, 100, 0)
+  at alpha 128 over the video came back (255, 112, 0) in the "None" pixel blend mode, pre-multiplied
+  and coverage right. `vop3_setup_alpha` took the format's alpha in every mode, "None" read as
+  pre-multiplied.
+- `drm-rockchip-vop2-blend-none-ignores-pixel-alpha` leaves a "None" plane's pixel alpha out, the
+  bottom layer's and the layers' above. 6.1.172 and 6.12.69 by `kexec_once.py --kernel=`: "None"
+  (200, 100, 0), every blend, compose, planes, stream and cursor check passing, 11 of 11.
