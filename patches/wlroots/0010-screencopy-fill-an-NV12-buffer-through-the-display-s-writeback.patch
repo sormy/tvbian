@@ -26,21 +26,25 @@ The writeback connector attaches to the CRTC on the first job and stays
 attached until the output is disabled; the kernel counts the attach as
 a modeset.
 
+The writeback writes full-range YCbCr where its connector takes the
+choice: a stream's viewer asks for full range, and some show every
+picture so.
+
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
- backend/drm/atomic.c                  |  59 +++++++++++++++++++
- backend/drm/drm.c                     | 102 +++++++++++++++++++++++++++++++++
+ backend/drm/atomic.c                  |  66 +++++++++++++
+ backend/drm/drm.c                     | 102 +++++++++++++++++++++
  backend/drm/libliftoff.c              |   3 +-
- backend/drm/properties.c              |   2 +
- include/backend/drm/drm.h             |  14 +++++
- include/backend/drm/properties.h      |   2 +
- include/wlr/backend/drm.h             |  23 ++++++++
- include/wlr/types/wlr_screencopy_v1.h |   5 ++
- types/wlr_screencopy_v1.c             | 127 ++++++++++++++++++++++++++++++++-
- 9 files changed, 335 insertions(+), 2 deletions(-)
+ backend/drm/properties.c              |   3 +
+ include/backend/drm/drm.h             |  14 +++
+ include/backend/drm/properties.h      |   3 +
+ include/wlr/backend/drm.h             |  23 +++++
+ include/wlr/types/wlr_screencopy_v1.h |   5 +
+ types/wlr_screencopy_v1.c             | 127 +++++++++++++++++++++++++-
+ 9 files changed, 344 insertions(+), 2 deletions(-)
 
 diff --git a/backend/drm/atomic.c b/backend/drm/atomic.c
-index df3a6aa..341fd34 100644
+index df3a6aa..ecd7999 100644
 --- a/backend/drm/atomic.c
 +++ b/backend/drm/atomic.c
 @@ -1,6 +1,7 @@
@@ -51,7 +55,7 @@ index df3a6aa..341fd34 100644
  #include <wlr/util/log.h>
  #include <xf86drm.h>
  #include <xf86drmMode.h>
-@@ -291,6 +292,42 @@ bool drm_atomic_connector_prepare(struct wlr_drm_connector_state *state, bool mo
+@@ -291,6 +292,49 @@ bool drm_atomic_connector_prepare(struct wlr_drm_connector_state *state, bool mo
  	return true;
  }
  
@@ -59,6 +63,9 @@ index df3a6aa..341fd34 100644
 +	return state->connector->writeback.fb != NULL && state->active &&
 +		(state->base->committed & WLR_OUTPUT_STATE_WRITEBACK_FRAME);
 +}
++
++// a stream's viewer shows its pictures as full range, as the ones it asks for
++static const uint64_t WRITEBACK_RANGE_FULL = 1; // "Broadcast RGB": "Full"
 +
 +bool drm_writeback_add(drmModeAtomicReq *req, const struct wlr_drm_connector_state *state,
 +		uint32_t *flags) {
@@ -80,6 +87,10 @@ index df3a6aa..341fd34 100644
 +	if (drmModeAtomicAddProperty(req, wb->id, wb->props.writeback_fb_id, wb->fb->id) < 0) {
 +		return false;
 +	}
++	if (wb->props.broadcast_rgb != 0 && drmModeAtomicAddProperty(req, wb->id,
++			wb->props.broadcast_rgb, WRITEBACK_RANGE_FULL) < 0) {
++		return false;
++	}
 +	if (*flags & DRM_MODE_ATOMIC_TEST_ONLY) {
 +		return true;
 +	}
@@ -94,7 +105,7 @@ index df3a6aa..341fd34 100644
  void drm_atomic_connector_apply_commit(struct wlr_drm_connector_state *state) {
  	struct wlr_drm_connector *conn = state->connector;
  	struct wlr_drm_crtc *crtc = conn->crtc;
-@@ -306,6 +343,13 @@ void drm_atomic_connector_apply_commit(struct wlr_drm_connector_state *state) {
+@@ -306,6 +350,13 @@ void drm_atomic_connector_apply_commit(struct wlr_drm_connector_state *state) {
  	conn->output.adaptive_sync_status = state->vrr_enabled ?
  		WLR_OUTPUT_ADAPTIVE_SYNC_ENABLED : WLR_OUTPUT_ADAPTIVE_SYNC_DISABLED;
  
@@ -108,7 +119,7 @@ index df3a6aa..341fd34 100644
  	destroy_blob(drm, state->fb_damage_clips);
  }
  
-@@ -317,6 +361,10 @@ void drm_atomic_connector_rollback_commit(struct wlr_drm_connector_state *state)
+@@ -317,6 +368,10 @@ void drm_atomic_connector_rollback_commit(struct wlr_drm_connector_state *state)
  	rollback_blob(drm, &crtc->mode_id, state->mode_id);
  	rollback_blob(drm, &crtc->gamma_lut, state->gamma_lut);
  
@@ -119,7 +130,7 @@ index df3a6aa..341fd34 100644
  	destroy_blob(drm, state->fb_damage_clips);
  }
  
-@@ -442,6 +490,9 @@ static bool atomic_device_commit(struct wlr_drm_backend *drm,
+@@ -442,6 +497,9 @@ static bool atomic_device_commit(struct wlr_drm_backend *drm,
  	if (!test_only && state->nonblock) {
  		flags |= DRM_MODE_ATOMIC_NONBLOCK;
  	}
@@ -129,7 +140,7 @@ index df3a6aa..341fd34 100644
  
  	ok = atomic_commit(&atom, drm, state, page_flip, flags);
  	atomic_finish(&atom);
-@@ -471,6 +522,9 @@ bool drm_atomic_reset(struct wlr_drm_backend *drm) {
+@@ -471,6 +529,9 @@ bool drm_atomic_reset(struct wlr_drm_backend *drm) {
  	struct wlr_drm_connector *conn;
  	wl_list_for_each(conn, &drm->connectors, link) {
  		atomic_add(&atom, conn->id, conn->props.crtc_id, 0);
@@ -139,7 +150,7 @@ index df3a6aa..341fd34 100644
  	}
  
  	for (size_t i = 0; i < drm->num_planes; i++) {
-@@ -481,6 +535,11 @@ bool drm_atomic_reset(struct wlr_drm_backend *drm) {
+@@ -481,6 +542,11 @@ bool drm_atomic_reset(struct wlr_drm_backend *drm) {
  	bool ok = atomic_commit(&atom, drm, NULL, NULL, flags);
  	atomic_finish(&atom);
  
@@ -314,10 +325,15 @@ index 67389bd..22f0996 100644
  		}
  	}
 diff --git a/backend/drm/properties.c b/backend/drm/properties.c
-index d78bfaf..6b81a9c 100644
+index d78bfaf..5a0b44b 100644
 --- a/backend/drm/properties.c
 +++ b/backend/drm/properties.c
-@@ -24,6 +24,8 @@ static const struct prop_info connector_info[] = {
+@@ -20,10 +20,13 @@ struct prop_info {
+ 
+ static const struct prop_info connector_info[] = {
+ #define INDEX(name) (offsetof(struct wlr_drm_connector_props, name) / sizeof(uint32_t))
++	{ "Broadcast RGB", INDEX(broadcast_rgb) },
+ 	{ "CRTC_ID", INDEX(crtc_id) },
  	{ "DPMS", INDEX(dpms) },
  	{ "EDID", INDEX(edid) },
  	{ "PATH", INDEX(path) },
@@ -366,15 +382,16 @@ index 400bbd6..142da16 100644
  struct wlr_drm_layer *get_drm_layer(struct wlr_drm_backend *drm,
  	struct wlr_output_layer *layer);
 diff --git a/include/backend/drm/properties.h b/include/backend/drm/properties.h
-index 5707370..420f001 100644
+index 5707370..c4ee41a 100644
 --- a/include/backend/drm/properties.h
 +++ b/include/backend/drm/properties.h
-@@ -22,6 +22,8 @@ struct wlr_drm_connector_props {
+@@ -22,6 +22,9 @@ struct wlr_drm_connector_props {
  	uint32_t panel_orientation; // not guaranteed to exist
  	uint32_t content_type; // not guaranteed to exist
  	uint32_t max_bpc; // not guaranteed to exist
 +	uint32_t writeback_fb_id; // writeback connectors only
 +	uint32_t writeback_out_fence_ptr; // writeback connectors only
++	uint32_t broadcast_rgb; // not guaranteed to exist
  
  	// atomic-modesetting only
  
@@ -615,3 +632,6 @@ index acd584d..40721e2 100644
  		if (frame->dmabuf_format != DRM_FORMAT_INVALID) {
  			zwlr_screencopy_frame_v1_send_linux_dmabuf(
  					frame->resource, frame->dmabuf_format,
+-- 
+2.56.1
+

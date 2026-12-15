@@ -43,10 +43,11 @@ arrived meanwhile missed the next vblank.
 `0010` captures an output by its DRM writeback connector where its CRTC has one: a whole-output
 screencopy frame offers NV12 first, an NV12 dmabuf is tested against the kernel and written at the
 output's next commit that changes the picture, its composited buffer or a plane, and the frame is
-ready on the job's out-fence. Planes stay planes, so no render lock is taken and labwc's capture
-flag stays down. A buffer the writeback refuses fails the frame, not the client. It accepts a buffer
-smaller than the frame announced, which `wlr-screencopy` does not allow; split in two, the backend's
-writeback and its capture, and written for `ext-image-copy-capture-v1`, it could be sent.
+ready on the job's out-fence. Where the writeback connector has `Broadcast RGB`, it asks for `Full`:
+a stream's viewer wants full range. Planes stay planes, so no render lock is taken and labwc's
+capture flag stays down. A buffer the writeback refuses fails the frame, not the client. It accepts
+a buffer smaller than the frame announced, which `wlr-screencopy` does not allow; split in two, the
+backend's writeback and its capture, and written for `ext-image-copy-capture-v1`, it could be sent.
 
 Debian packages no 0.18.3 (sid went to 0.19 and 0.20, another ABI, which labwc 0.8 does not build
 against), so its DRM fixes are backported onto Debian's 0.18.2.
