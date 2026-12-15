@@ -455,7 +455,9 @@ to probe:
       2026-12-14 on 7.3.9.
 - [ ] **Sunshine streams the M20's desktop at full rate**: on 6.18.68-1 (cold boot), local Mesa,
       wlroots, labwc and Sunshine with `0008`, HEVC by VA: 8.7 received a second, 5.0 new pictures,
-      host latency 248 ms.
+      host latency 248 ms. Not the encoder: `hevc_vaapi` takes 1616x1080 at about 100 a second. Over
+      10 s of a stream, Sunshine takes 140 % of a core, mpv 90 %, PipeWire and its PulseAudio server
+      59 %. mpv's video is composited: libliftoff is forced on VOP2 and DE3 alone.
 - [ ] **A new session starts without waiting on the last one**: on the M20 (6.18.68-1) a session
       restart came up 92 s late: the old user manager waited out its 90 s stop timeout on BlueZ's
       `mpris-proxy`, which ignored SIGTERM, before the next session's started. The H313's restart
