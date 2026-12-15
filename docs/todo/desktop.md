@@ -461,13 +461,14 @@ to probe:
       Sunshine, in a stream gone black: 73 % of its samples in `stream::audioBr`, most in the
       kernel's UDP send (`netif_skb_features`, `fib_table_lookup`); 20 % in `session::video`.
 - [ ] **A stream stays live after its output is turned off and on**: on the H313 (6.18.68-1, local
-      wlroots, labwc, Sunshine), the first stream after HDMI is turned off and on shows its first
-      frames, then black (Y 16) or a few new pictures a second; the next stream is live.
+      wlroots, labwc, Sunshine), the first stream after HDMI is turned off and on is black (Y 16) or
+      nearly: 0.0 to 1.8 new pictures a second in 4 of 4; the next ran at 7.6, the one after 28.4.
       `stream.py`'s output-off probe cycles HDMI after each stream, so each later run was such a
-      first. The cycle alone, before any stream, leaves one refused commit: labwc's
+      first. Each black stream carried one refused commit, the two after none: labwc's
       `Atomic commit failed: Device or resource busy`, the kernel's
       `[PLANE:54:plane-3] busy with a previous commit`, a plane off before and after, the case
-      `0831` meant to close. Whether that refusal blackens the stream is unshown.
+      `0831` meant to close. It came as the stream check started mpv, before Sunshine connected. Not
+      seen on the M20, which captures without writeback.
 - [ ] **The M20's stream stays live**: on 6.18.68-1, 5 of 13 streams turned black: one showed the
       clip for 1.5 s, then exact black (Y 16) to its end, while `grim` showed the clip and Sunshine
       and the kernel logged nothing. Not the output cycle: 2 streams before and 2 after one, all
