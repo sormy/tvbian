@@ -1522,3 +1522,5 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   Then `kexec_once.py` into the same kernel, the same steps: the bars again. Kexec alone is not it.
 - TCON TV1's interrupt count is no picture test: 0 in 4 s while the bars were on screen, the vblank
   interrupt being on only while something waits for a frame.
+- The desktop session's kernel with the folded `0831` alone, by kexec from the released 6.18.68: the
+  bars on the TV. `0831` is not it; the open case is on `docs/todo/allwinner.md`.
