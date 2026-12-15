@@ -1,0 +1,319 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] media: rockchip: rkvenc: Declare every stream's video signal
+
+H.264's and HEVC's VUI said a video signal only for an RGB source
+(converted to limited-range BT.601) and for grey (full range). A YUV
+source's stream said nothing, so a player guessed its range: FFmpeg's
+v4l2m2m sets the OUTPUT format's colorimetry, which the driver kept and
+never wrote.
+
+Write the video signal for every source: its range from the OUTPUT
+format's quantization, V4L2's default resolved from the colorspace, and
+where the format names a colorspace, its primaries, transfer and matrix
+as ITU-T H.273's codes. RGB and grey keep what they said.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ .../platform/rockchip/rkvenc/rkvenc-h264.c    |  3 +-
+ .../platform/rockchip/rkvenc/rkvenc-hevc.c    |  3 +-
+ .../platform/rockchip/rkvenc/rkvenc-nal.c     | 51 ++++------
+ .../platform/rockchip/rkvenc/rkvenc-v4l2.c    | 98 ++++++++++++++++++-
+ .../platform/rockchip/rkvenc/rkvenc-vepu541.h | 27 ++++-
+ .../media/platform/rockchip/rkvenc/rkvenc.h   |  3 +-
+ 6 files changed, 139 insertions(+), 46 deletions(-)
+
+diff --git a/drivers/media/platform/rockchip/rkvenc/rkvenc-h264.c b/drivers/media/platform/rockchip/rkvenc/rkvenc-h264.c
+index 31f3c5c..2afb83e 100644
+--- a/drivers/media/platform/rockchip/rkvenc/rkvenc-h264.c
++++ b/drivers/media/platform/rockchip/rkvenc/rkvenc-h264.c
+@@ -61,8 +61,7 @@ int rkvenc_h264_setup(struct rkvenc_ctx *ctx)
+ 	seq->beta_offset = ctx->c.lf_beta;
+ 	seq->timing = true;
+ 	seq->fps = ctx->fps ?: 30;
+-	seq->bt601_signal = rkvenc_rgb_source(ctx);
+-	seq->grey_full = rkvenc_grey_full_range(ctx);
++	rkvenc_signal_of(ctx, &seq->signal);
+ 
+ 	return rkvenc_h264_headers_write(seq, ctx->hdr, RKVENC_HDR_MAX);
+ }
+diff --git a/drivers/media/platform/rockchip/rkvenc/rkvenc-hevc.c b/drivers/media/platform/rockchip/rkvenc/rkvenc-hevc.c
+index d557c29..56a7529 100644
+--- a/drivers/media/platform/rockchip/rkvenc/rkvenc-hevc.c
++++ b/drivers/media/platform/rockchip/rkvenc/rkvenc-hevc.c
+@@ -43,8 +43,7 @@ int rkvenc_hevc_setup(struct rkvenc_ctx *ctx)
+ 	seq->beta_offset = ctx->c.hevc_beta_offset;
+ 	seq->tc_offset = ctx->c.hevc_tc_offset;
+ 	seq->strong_intra_smoothing = ctx->c.hevc_strong_intra;
+-	seq->bt601_signal = rkvenc_rgb_source(ctx);
+-	seq->grey_full = rkvenc_grey_full_range(ctx);
++	rkvenc_signal_of(ctx, &seq->signal);
+ 	seq->cabac_init_present = ctx->c.hevc_cabac_init;
+ 
+ 	return rkvenc_hevc_headers_write(seq, ctx->hdr, RKVENC_HDR_MAX);
+diff --git a/drivers/media/platform/rockchip/rkvenc/rkvenc-nal.c b/drivers/media/platform/rockchip/rkvenc/rkvenc-nal.c
+index 1216546..413b204 100644
+--- a/drivers/media/platform/rockchip/rkvenc/rkvenc-nal.c
++++ b/drivers/media/platform/rockchip/rkvenc/rkvenc-nal.c
+@@ -7,8 +7,6 @@
+ #include "rkvenc-nal.h"
+ 
+ #define VUI_VIDEO_FORMAT_UNSPECIFIED	5
+-#define VUI_UNSPECIFIED			2
+-#define VUI_MATRIX_BT601		6
+ 
+ #define NAL_RBSP_MAX		256
+ 
+@@ -97,32 +95,28 @@ static int nal_emit(const struct nal_bw *bw, const u8 *hdr, u32 hdr_len,
+  * video_signal_type: limited range, BT.601 matrix, primaries and transfer
+  * unspecified; what the encoder makes of an RGB source.
+  */
+-static void vui_bt601_write(struct nal_bw *bw)
++/* video_signal_type: its range, and a colour description where a code says more */
++static void vui_signal_write(struct nal_bw *bw, const struct rkvenc_signal *signal)
+ {
+-	bw_put(bw, VUI_VIDEO_FORMAT_UNSPECIFIED, 3);
+-	bw_put(bw, 0, 1);
+-	bw_put(bw, 1, 1);
+-	bw_put(bw, VUI_UNSPECIFIED, 8);
+-	bw_put(bw, VUI_UNSPECIFIED, 8);
+-	bw_put(bw, VUI_MATRIX_BT601, 8);
+-}
++	bool described = signal->primaries != H273_UNSPECIFIED ||
++			 signal->transfer != H273_UNSPECIFIED ||
++			 signal->matrix != H273_UNSPECIFIED;
+ 
+-/* video_signal_type: full range, no colour description; a grey source as it came */
+-static void vui_grey_full_write(struct nal_bw *bw)
+-{
+ 	bw_put(bw, VUI_VIDEO_FORMAT_UNSPECIFIED, 3);
+-	bw_put(bw, 1, 1);
+-	bw_put(bw, 0, 1);
++	bw_put(bw, signal->full_range, 1);
++	bw_put(bw, described, 1);
++	if (described) {
++		bw_put(bw, signal->primaries, 8);
++		bw_put(bw, signal->transfer, 8);
++		bw_put(bw, signal->matrix, 8);
++	}
+ }
+ 
+ static void h264_vui_write(struct nal_bw *bw, const struct rkvenc_h264_seq *seq)
+ {
+ 	bw_put(bw, 0, 2);
+-	bw_put(bw, seq->bt601_signal || seq->grey_full, 1);
+-	if (seq->bt601_signal)
+-		vui_bt601_write(bw);
+-	else if (seq->grey_full)
+-		vui_grey_full_write(bw);
++	bw_put(bw, 1, 1);
++	vui_signal_write(bw, &seq->signal);
+ 	bw_put(bw, 0, 1);
+ 	bw_put(bw, seq->timing, 1);
+ 	if (seq->timing) {
+@@ -311,17 +305,12 @@ static void hevc_sps_write(struct nal_bw *bw, const struct rkvenc_hevc_seq *seq)
+ 	bw_put(bw, 0, 1);
+ 	bw_put(bw, seq->strong_intra_smoothing, 1);
+ 	/* vui_parameters_present_flag */
+-	bw_put(bw, seq->bt601_signal || seq->grey_full, 1);
+-	if (seq->bt601_signal || seq->grey_full) {
+-		bw_put(bw, 0, 2);
+-		bw_put(bw, 1, 1);
+-		if (seq->bt601_signal)
+-			vui_bt601_write(bw);
+-		else
+-			vui_grey_full_write(bw);
+-		/* no chroma location, field or window, timing or restriction */
+-		bw_put(bw, 0, 7);
+-	}
++	bw_put(bw, 1, 1);
++	bw_put(bw, 0, 2);
++	bw_put(bw, 1, 1);
++	vui_signal_write(bw, &seq->signal);
++	/* no chroma location, field or window, timing or restriction */
++	bw_put(bw, 0, 7);
+ 	bw_put(bw, 0, 1);
+ 	bw_trailing(bw);
+ }
+diff --git a/drivers/media/platform/rockchip/rkvenc/rkvenc-v4l2.c b/drivers/media/platform/rockchip/rkvenc/rkvenc-v4l2.c
+index 2dd1dc3..0d58bf8 100644
+--- a/drivers/media/platform/rockchip/rkvenc/rkvenc-v4l2.c
++++ b/drivers/media/platform/rockchip/rkvenc/rkvenc-v4l2.c
+@@ -87,7 +87,7 @@ static unsigned int rkvenc_num_output_fmts(const struct rkvenc_dev *dev)
+ 					  RKVENC_NV12_FMTS;
+ }
+ 
+-bool rkvenc_rgb_source(const struct rkvenc_ctx *ctx)
++static bool rkvenc_rgb_source(const struct rkvenc_ctx *ctx)
+ {
+ 	const struct v4l2_format_info *info =
+ 		v4l2_format_info(ctx->src_pix.pixelformat);
+@@ -95,11 +95,99 @@ bool rkvenc_rgb_source(const struct rkvenc_ctx *ctx)
+ 	return info && info->pixel_enc == V4L2_PIXEL_ENC_RGB;
+ }
+ 
+-/* grey taken as full range, as FFmpeg and capture software hand it, unless its format says not */
+-bool rkvenc_grey_full_range(const struct rkvenc_ctx *ctx)
++static u8 rkvenc_h273_primaries(enum v4l2_colorspace colorspace)
+ {
+-	return ctx->src_pix.pixelformat == V4L2_PIX_FMT_GREY &&
+-	       ctx->src_pix.quantization != V4L2_QUANTIZATION_LIM_RANGE;
++	switch (colorspace) {
++	case V4L2_COLORSPACE_REC709:
++	case V4L2_COLORSPACE_SRGB:
++	case V4L2_COLORSPACE_OPRGB:
++		return H273_BT709;
++	case V4L2_COLORSPACE_470_SYSTEM_BG:
++		return H273_BT470BG;
++	case V4L2_COLORSPACE_SMPTE170M:
++		return H273_SMPTE170M;
++	case V4L2_COLORSPACE_SMPTE240M:
++		return H273_SMPTE240M;
++	case V4L2_COLORSPACE_BT2020:
++		return H273_BT2020;
++	case V4L2_COLORSPACE_DCI_P3:
++		return H273_DCI_P3;
++	default:
++		return H273_UNSPECIFIED;
++	}
++}
++
++static u8 rkvenc_h273_transfer(enum v4l2_xfer_func xfer)
++{
++	switch (xfer) {
++	case V4L2_XFER_FUNC_709:
++		return H273_BT709;
++	case V4L2_XFER_FUNC_SRGB:
++		return H273_SRGB;
++	case V4L2_XFER_FUNC_SMPTE240M:
++		return H273_SMPTE240M;
++	case V4L2_XFER_FUNC_NONE:
++		return H273_LINEAR;
++	case V4L2_XFER_FUNC_SMPTE2084:
++		return H273_PQ;
++	default:
++		return H273_UNSPECIFIED;
++	}
++}
++
++static u8 rkvenc_h273_matrix(enum v4l2_ycbcr_encoding enc)
++{
++	switch (enc) {
++	case V4L2_YCBCR_ENC_601:
++	case V4L2_YCBCR_ENC_XV601:
++		return H273_SMPTE170M;
++	case V4L2_YCBCR_ENC_709:
++	case V4L2_YCBCR_ENC_XV709:
++		return H273_BT709;
++	case V4L2_YCBCR_ENC_BT2020:
++		return H273_BT2020;
++	case V4L2_YCBCR_ENC_BT2020_CONST_LUM:
++		return H273_BT2020_CL;
++	case V4L2_YCBCR_ENC_SMPTE240M:
++		return H273_SMPTE240M;
++	default:
++		return H273_UNSPECIFIED;
++	}
++}
++
++/*
++ * The stream's video signal, as the source's format gives it: an RGB source is converted to
++ * limited-range BT.601; grey is full range, as FFmpeg and capture software hand it, unless its
++ * format says limited; a YUV source's range and colour as its format says, V4L2's defaults
++ * resolved.
++ */
++void rkvenc_signal_of(const struct rkvenc_ctx *ctx, struct rkvenc_signal *signal)
++{
++	const struct v4l2_pix_format_mplane *pix = &ctx->src_pix;
++	enum v4l2_ycbcr_encoding enc;
++	enum v4l2_xfer_func xfer;
++
++	signal->primaries = H273_UNSPECIFIED;
++	signal->transfer = H273_UNSPECIFIED;
++	signal->matrix = H273_UNSPECIFIED;
++	if (rkvenc_rgb_source(ctx)) {
++		signal->full_range = false;
++		signal->matrix = H273_SMPTE170M;
++		return;
++	}
++	if (pix->pixelformat == V4L2_PIX_FMT_GREY) {
++		signal->full_range = pix->quantization != V4L2_QUANTIZATION_LIM_RANGE;
++		return;
++	}
++	enc = pix->ycbcr_enc ?: V4L2_MAP_YCBCR_ENC_DEFAULT(pix->colorspace);
++	xfer = pix->xfer_func ?: V4L2_MAP_XFER_FUNC_DEFAULT(pix->colorspace);
++	signal->full_range = (pix->quantization ?: V4L2_MAP_QUANTIZATION_DEFAULT(false,
++			      pix->colorspace, enc)) == V4L2_QUANTIZATION_FULL_RANGE;
++	if (pix->colorspace == V4L2_COLORSPACE_DEFAULT)
++		return;
++	signal->primaries = rkvenc_h273_primaries(pix->colorspace);
++	signal->transfer = rkvenc_h273_transfer(xfer);
++	signal->matrix = rkvenc_h273_matrix(enc);
+ }
+ 
+ static unsigned int rkvenc_num_capture_fmts(struct rkvenc_dev *dev)
+diff --git a/drivers/media/platform/rockchip/rkvenc/rkvenc-vepu541.h b/drivers/media/platform/rockchip/rkvenc/rkvenc-vepu541.h
+index 6477f86..3f4e0bd 100644
+--- a/drivers/media/platform/rockchip/rkvenc/rkvenc-vepu541.h
++++ b/drivers/media/platform/rockchip/rkvenc/rkvenc-vepu541.h
+@@ -74,6 +74,27 @@ struct rkvenc_slot_sizes {
+ 	u32 ebuf;
+ };
+ 
++/* ITU-T H.273's codes the VUI's colour description takes */
++#define H273_UNSPECIFIED	2
++#define H273_BT709		1
++#define H273_BT470BG		5
++#define H273_SMPTE170M		6
++#define H273_SMPTE240M		7
++#define H273_LINEAR		8
++#define H273_BT2020		9
++#define H273_BT2020_CL		10
++#define H273_SRGB		13
++#define H273_PQ			16
++#define H273_DCI_P3		11
++
++/* the VUI's video signal: its range, and its colour description where a code says more */
++struct rkvenc_signal {
++	bool full_range;
++	u8 primaries;
++	u8 transfer;
++	u8 matrix;
++};
++
+ struct rkvenc_h264_seq {
+ 	u32 width;
+ 	u32 height;
+@@ -90,9 +111,8 @@ struct rkvenc_h264_seq {
+ 	s8 beta_offset;
+ 	bool timing;
+ 	u32 fps;
+-	bool bt601_signal;
++	struct rkvenc_signal signal;
+ 	bool mono;
+-	bool grey_full;
+ };
+ 
+ struct rkvenc_h264_pic {
+@@ -118,8 +138,7 @@ struct rkvenc_hevc_seq {
+ 	s8 tc_offset;
+ 	bool strong_intra_smoothing;
+ 	bool cabac_init_present;
+-	bool bt601_signal;
+-	bool grey_full;
++	struct rkvenc_signal signal;
+ };
+ 
+ struct rkvenc_hevc_pic {
+diff --git a/drivers/media/platform/rockchip/rkvenc/rkvenc.h b/drivers/media/platform/rockchip/rkvenc/rkvenc.h
+index 2bc2bb7..b97e056 100644
+--- a/drivers/media/platform/rockchip/rkvenc/rkvenc.h
++++ b/drivers/media/platform/rockchip/rkvenc/rkvenc.h
+@@ -265,7 +265,6 @@ void rkvenc_hevc_build_pic(struct rkvenc_ctx *ctx,
+ /* rkvenc-jpeg.c */
+ int rkvenc_jpeg_setup(struct rkvenc_ctx *ctx, u32 quality);
+ 
+-bool rkvenc_rgb_source(const struct rkvenc_ctx *ctx);
+-bool rkvenc_grey_full_range(const struct rkvenc_ctx *ctx);
++void rkvenc_signal_of(const struct rkvenc_ctx *ctx, struct rkvenc_signal *signal);
+ 
+ #endif /* RKVENC_H */

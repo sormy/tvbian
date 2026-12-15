@@ -101,6 +101,7 @@ Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on th
 | `media-rkvenc-rk3528-more-sources.patch`                   | rkvenc: 4:4:4 sources; its 16-bit RGB hangs, refused                                                            |
 | `media-rkvenc-h264-constrained-baseline.patch`             | rkvenc: H.264 Constrained Baseline offered, the stream its Baseline already is                                  |
 | `media-rkvenc-rk3528-grey.patch`                           | rkvenc: grey, H.264 4:0:0, HEVC and JPEG 4:2:0 from mid-grey chroma                                             |
+| `media-rkvenc-signal-type.patch`                           | rkvenc: every stream's video signal: its range, and its colour where the format names one                       |
 | `media-rockchip-vdpp-formats.patch`                        | VDPP: NV21 in and out, NV24 and NV42 out                                                                        |
 | `drm-bridge-dw-hdmi-frame-packing.patch`                   | dw-hdmi: frame-packed 3D modes                                                                                  |
 | `drm-rockchip-dw-hdmi-rk3528-frame-packing.patch`          | RK3528: 3D frame packing                                                                                        |
