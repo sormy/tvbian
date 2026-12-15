@@ -1174,3 +1174,22 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - Split by labwc's environment, each from a cold boot, `mpeg2_v4l2m2m` before and after labwc:
   `WLR_RENDERER=pixman` 68.0 and 68.0; `WLR_DRM_NO_MODIFIERS=1` 68.0 then 33.2;
   `WLR_BACKENDS=headless` (GLES, no KMS) 68.0 then 33.2; default 68.0 then 33.2.
+
+## 2026-12-15 — the M20's stream: buffers per frame, then the GPU's fill rate
+
+- Memory bandwidth ruled out: the M20's DDR is about the RK3528's, which streams far faster.
+- lima's scheduler events (`drm_sched_job_run`/`done`), mpv full screen at 2256x1504: alone, labwc
+  30 composites a second at 25.1 ms, the fragment pipe 75 % busy. Streamed: labwc 11 at 34.8 ms,
+  Sunshine about 4 conversions, the pipe 44 % busy: the stages waiting on each other.
+- mpv in a 640x360 window: labwc 59 flips at 8.8 ms, Sunshine still 8.1 received: Sunshine's side.
+- `strace` on Sunshine's `video::capture`: 13 `LIMA_GEM_CREATE` in 4 s, 73 ms each, a new GBM buffer
+  per frame; `session::video` frees each, `GEM_CLOSE` 32 ms. Upstream master does the same.
+- Sunshine `0009` keeps the buffers: no `GEM_CREATE` in a stream; 11.0 to 11.4 received, 5.6 to 6.5
+  new pictures (was 8.8 to 10.4 and 4.1 to 5.0), latency 229 to 241 ms.
+- Asking for the next frame as one is handed out, as `0006` does for writeback: 10.8 to 11.4
+  received, 5.5 to 6.2 new pictures, no change; dropped.
+- With `0009` the fragment pipe is 98 % busy: labwc 16 jobs at 45.3 ms (composite and the copy into
+  Sunshine's buffer), Sunshine 11 at 24.1 ms. Bound by the GPU at this size.
+- H313 (writeback, NV12) after a fresh session, two streams each: `0008` 25.7 to 26.1 received, 113
+  to 115 ms; `0009` 29.5 to 29.8, 91 to 92 ms; new pictures 20 to 24 both. Earlier the same box gave
+  35 to 38 at 62 to 69 ms.

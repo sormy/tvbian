@@ -456,12 +456,13 @@ to probe:
       the video on a plane. H.264 is decoded to 4K30 only, as the H616 is specified. Measured
       2026-12-14 on 7.3.9.
 - [ ] **Sunshine streams the M20's desktop at full rate**: on 6.18.68-1, 2256x1504 (test EDID), HEVC
-      by VA, mpv playing a 1080p60 clip: 8.8 to 10.4 received a second, 4.1 to 5.0 new pictures,
-      host latency 253 to 262 ms. The screen itself flips 30 a second with mpv alone and 11 to 12
-      while streamed: lima composites, copies and converts on one Mali-450. Not its clock:
-      `performance` at 744 MHz, the same; `simple_ondemand` held it at 285 to 500. Not Sunshine's
-      CPU: 105 % of a core in all, no thread over 21 %. Left: memory bandwidth (`amlogic.md`'s DMC
-      port priorities), or a stage waiting on another.
+      by VA, mpv playing a 1080p60 clip, Sunshine with `0009`: 11.0 to 11.4 received a second, 5.6
+      to 6.3 new pictures, host latency 229 to 241 ms. lima's fragment pipe is 98 % busy: labwc's
+      composite and screencopy 45 ms a frame, Sunshine's conversion 24 ms. A capture without the GPU
+      needs the VPU's VDIN1 loopback as a writeback connector (`amlogic.md`).
+- [ ] **The H313's stream back at its earlier rate**: on 6.18.68 with `0831`, `0838` and `0839`,
+      41,000 s up, 25.7 to 29.8 received a second at 91 to 115 ms host latency, Sunshine `0008` and
+      `0009` alike, where the same box gave 35 to 38 at 62 to 69 ms.
 - [ ] **A stream stays live after its output is turned off and on**: on the H313 (6.18.68-1, local
       wlroots, labwc, Sunshine), the first stream after HDMI was turned off and on was black (Y 16)
       or nearly, 4 of 4, each with one refused commit
