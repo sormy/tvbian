@@ -29,8 +29,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       decodes wrong.
 - [ ] 👤 The 3518 on next2 wakes on its remote: `systemctl suspend`, then a key;
       `systemctl poweroff`, then the power key starts it.
-- [ ] 👤 The IR remote on next2, on the M2 Plus: `ir-keytable -t` while every button is pressed,
-      each key the canonical one, as on the vendor kernel.
 - [ ] 👤 Bluetooth on next2 with a real device: audio streamed and a keyboard on the HK1 and the
       R69-1, now that UART2 has RTS; no H4 errors in the log.
 
