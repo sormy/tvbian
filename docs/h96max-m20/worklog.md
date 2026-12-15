@@ -2974,7 +2974,19 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   scanned out) took it from 68.0 to 33.2 dB from a fresh boot. What glmark2 and labwc do that
   `gpuprobe.py` (one context, one FBO, one draw a frame) does not: GBM surfaces and their buffers
   kept and reused, dma-buf exports, many short jobs.
-- `modetest` needs the CRTC's id (43 here) or none; with a wrong one it fails silently.
+- Mesh off-screen (`renderD128`, 45 runs) and surface with depth (`card0`, 45) left it clean;
+  surface with mesh set it after 30, and the next 15 cleared it again. Not sticky: the damage comes
+  and goes within one boot.
+- The cause, by kprobes on `amvdec_write_dos` (the workspace, CC and swap registers) and
+  `meson_canvas_config` over six decodes with GPU runs between: every damaged decode had its 256 KiB
+  workspace at 0x5b400000 with the first CAPTURE luma at 0x5b440000, right after it; every clean one
+  had the workspace at 0x5a3c0000. The damage is workspace + 0x41c00, width / 2 bytes (160, 288, 320
+  for 320, 576, 640): the firmware writes 8 bytes a macroblock column past the 256 KiB
+  `codec_mpeg12_multi` allocates. Whatever follows the workspace takes those writes; the GPU only
+  moves the CMA layout.
+- The vendor's `vmpeg12_multi.c` also allocates 256 KiB (`WORKSPACE_SIZE`, "swap&ccbuf&matirx&MV")
+  but from its 32 MiB `codec_mm` pool, where the spill lands in its own memory. (43 here) or none;
+  with a wrong one it fails silently.
 - After `printf on` to the connector's `status`, an EDID written to `edid_override` shows in its
   modes only after a connector query (`modetest -c`).
 
