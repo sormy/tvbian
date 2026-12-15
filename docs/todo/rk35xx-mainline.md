@@ -42,7 +42,8 @@ then missing features, the most used first; then performance short of stock or t
       start is clipped is untested.
 - [ ] The encoder's ARGB1555 and ARGB4444 sources, as MPP sets them. Each so set stops the SoC's
       buses, the MMC hosts with them, past the watchdog, so both are refused.
-- [ ] Composite cable detection through the VDAC, which the datasheet lists.
+- [ ] Composite cable detection through the VDAC, which the datasheet lists, low priority: ❌
+      `0x288` follows no cable with `CAB_EN`, or with `CAB_REF` too; the enable sequence is unknown.
 - [ ] AES CMAC on the engine, and RSA faster than the CPU's (4% behind today).
 - [ ] PVTM's floor below 10 °C (900 mV). It changes nothing where the GPU shares `vdd_cpu`; on a
       board where the GPU has its own rail, the GPU runs at 875 mV.
@@ -93,9 +94,6 @@ drives it) and H.264 MVC (its second view is only for 3D).
       AV, then show a picture with fine horizontal lines. Lines in the wrong order flicker or comb.
 - [ ] The 3518 on next2 wakes on its remote: `systemctl suspend`, then a key; `systemctl poweroff`,
       then the power key starts it.
-- [ ] Composite cable detection: a box with an AV jack on next2, an AV cable to a TV plugged in and
-      out while `VDAC_CABLE_CTRL` (`0x288`) is read: which bit follows the cable.
-- [ ] Composite on a TV with next2's split `02`: the picture through Esmart2, in PAL and NTSC.
 - [ ] The gamma LUT on next2 seen on a TV: `display.py`'s inversion table shows a negative. The
       RK3528's writeback is taken before gamma, so only a screen shows it.
 - [ ] Esmart regions on a screen: on the M2 Plus's panel, next2's `display.py` regions show four

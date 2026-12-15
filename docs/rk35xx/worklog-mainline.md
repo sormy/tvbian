@@ -3099,3 +3099,15 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
   module built by hand and the packaged one; `video.py --suite decode` H.264, HEVC and VP9, 93 cases
   as before. First placed in `DEBUG_PATCHES` by mistake: the release build left it out, found by the
   packaged module lacking `rkvdec_rcb_regrow`.
+
+## 2026-12-15 — composite on a TV, and its cable bit, on the R69-1
+
+- The R69-1 on a local next2 7.3.9 by `kexec_once.py`, the kit's AV cable through the CTIA-to-OMTP
+  adapter, red into the TV's video input; `echo on > /sys/class/drm/card0-Composite-1/status`.
+- `modetest -M rockchip -s 751@738:720x576i`: video port 1, `Esmart2-win0`, 720x576i50; the owner
+  saw the colour bars. `720x480i`: 720x480i60, the same plane, bars again. The mode picks the
+  standard; next2's connector has no `TV mode` property.
+- `VDAC_CABLE_CTRL` (`0xffde0000 + 0x288`) read every 0.1–0.2 s while the owner unplugged and
+  replugged the cable twice, three rounds: `0` as the driver leaves it, constant; `0x20` (`CAB_EN`
+  on the RK322x's layout), constant; `0x30` (`CAB_EN`, `CAB_REF`), cleared to `0` once by something
+  17 s before the restore, no bit 0 set at any time. Restored to `0` each time.

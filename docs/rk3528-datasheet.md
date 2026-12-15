@@ -107,7 +107,7 @@ RK3528A's keeps it. Every board here leaves PCIe and the RGMII MAC off.
 | VP0 3840×2160@60                          | ✅     | `display.py` rating: sustained             |
 | VP0 4096×2304@60                          | ➖     | beyond HDMI 2.0 in RGB                     |
 | VP0 1080p120                              | ✅     | `display.py` rating: none refused          |
-| VP1 PAL/NTSC, composite                   | ✅     | `display.py` composite: bars kept          |
+| VP1 PAL/NTSC, composite                   | ✅     | bars on a TV, next2, R69-1                 |
 | Cluster: AFBC, scale, linear mirror Y     | ✅     | `display.py` rotation, by writeback        |
 | Cluster rotate 90/270 (AFBC)              | ✅     | `display.py` rotation, by writeback        |
 | Esmart: 4 regions each                    | 🟡     | `display.py` regions; not seen on a screen |
@@ -127,7 +127,7 @@ RK3528A's keeps it. Every board here leaves PCIe and the RGMII MAC off.
 | HDMI 3D frame packing                     | ✅     | `display.py` stereo: 5 modes               |
 | HDMI HDCP 1.4/2.2                         | ➖     | on hold: no keys on any box                |
 | CEC                                       | ✅     | `/dev/cec0`; wake by TV untested           |
-| CVBS cable detection                      | ❓     | `probe.py` display: connector status       |
+| CVBS cable detection                      | ❌     | `0x288` follows no cable; low priority     |
 
 ### Line buffers
 
