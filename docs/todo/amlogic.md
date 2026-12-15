@@ -6,6 +6,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Critical
 
+- [ ] **7.3.9 stays up through MPEG-2 decodes and short GLES runs**: on the M20, `meson64-next`
+      7.3.9 built with `0081` and entered by `kexec_once.py` from 6.18.68-1, reset twice on
+      2026-12-15, 11 and 16 min into a loop of a 640x360 MPEG-2 decode and 15 short GLES runs
+      (`gpuprobe.py` surface mesh), five and seven rounds in; no oops, the last kernel line a step
+      marker. The same loop never reset 6.18.68. Next: GPU runs alone, then decodes alone, on 7.3.9.
 - [ ] **Aborted H.264 sessions never hang the box**: twice on 2026-12-15 the M20 (6.18.68-1) reset
       by its watchdog mid-way through the VA suite, once after
       `H.264 firmware made no progress for     2000 ms` (status 0x83, mpc 0x5d). Not reproduced on
