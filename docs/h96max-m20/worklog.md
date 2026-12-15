@@ -2929,6 +2929,12 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   the Mali gives 31 with labwc and Sunshine up (6.18.68-1, 2026-12-15).
 - devfreq pinned (`max_freq`, then `min_freq`, 744000000) reads `cur_freq` 744000000 under load, and
   the clock tree's `mali` 744000000: the Mali reaches its top step.
+- Not the Mali either: glmark2's drm backend paces itself by the display even off-screen. `cel` runs
+  31 fps at 800x600 and at 64x64 alike, labwc up on a 2256x1504 60 Hz CRTC; `simpledrm`'s card has
+  no vblank, so its runs went unpaced. A Python `ctypes` client drawing one fragment-heavy 1080p
+  quad into an FBO through GBM, `glFinish` each: 45.1 ms on `card0` (kmsro) and 45.2 on
+  `renderD128`, twice each. Item deleted; glmark2's drm scores on this box measure pacing, not the
+  GPU.
 
 ## 2026-12-15 — H.264 slices on the multi-instance microcode
 
