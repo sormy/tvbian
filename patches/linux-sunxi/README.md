@@ -94,6 +94,7 @@ for its API, and rewrites of top-level ones it takes in their place (`0103`, `02
 | `0829`         | Cedrus: a 4:1:1 JPEG decoded into planar 4:1:1                                      |
 | `0830`         | Cedrus: only the picture formats the coded format and its depth produce             |
 | `0837`         | Cedrus: the engine reset before a decode that follows an encode                     |
+| `0838`         | Cedrus: the H.264 encoder's colour range in its VUI                                 |
 | `0831`         | sun4i: an idle plane's flip done before the planes                                  |
 | `0832`         | sun4i writeback: unscaled RGB past the H616's 2048 pixels, to 297 MHz               |
 | `0833`         | sun4i writeback: its RCQ fetch waited for two of the mode's frames                  |
@@ -362,6 +363,10 @@ each the picture its commit showed. Not yet submitted.
 `0837` is ours: on the H616, an H.264 decode triggered right after an H.264 encode sometimes raises
 no interrupt, twice in about 3000 such switches. Resetting the decoder alone was not enough; the
 whole engine is reset, as Allwinner's VE library does for either half. Not yet submitted.
+
+`0838` is ours: the H.264 encoder's VUI carried no video signal type, so a decoder guessed the
+range. The VUI now states the range, from the picture format's quantization or V4L2's default for
+it. Not yet submitted.
 
 `0284` is ours, a fix to `0251`. `0251` lets the writeback interrupt complete a self-timed CRTC's
 flip from its state's event, but the TCON interrupt took that path too: a vblank between a
