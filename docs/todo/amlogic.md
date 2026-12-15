@@ -95,6 +95,11 @@ then missing features, the most used first; then performance short of stock or t
       relocates over.
 - [ ] **A TV remote's keys over HDMI CEC as input events.** `CONFIG_MEDIA_CEC_RC` cannot be set in
       `meson64` or `meson64-next`: it needs `RC_CORE` built in where `CEC_CORE` is.
+- [ ] **`meson-venc` declares the colour range**: neither encoder writes a VUI, so a client reads
+      the range as unknown, and Moonlight shows black as grey. The vendor writes it in userspace:
+      stock's `libOmxVideo.so` rewrites the H.264 SPS's VUI (`video_signal_type`,
+      `video_full_range_flag`, colour description) and passes HEVC's colour aspects as encoder
+      parameters. Ours: from the OUTPUT format's colorimetry, in the driver.
 - [ ] **`meson-venc`'s H.264 reaches low bitrates**: `testsrc2` 1080p30 at QP 51 is 2.97 Mbit/s, 2
       Mbit/s asked comes out at 3.15, where libx264 `ultrafast` at QP 51 is 1.26. Its P pictures are
       coded as intra: 7155 of 8160 macroblocks I16 or I4, 929 skipped. See the appendix.
