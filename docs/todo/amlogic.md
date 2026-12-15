@@ -238,6 +238,8 @@ encoder to 1080p60 beside H.264's, VP9 Profile 2 to 8K24 and HDMI 2.1, no AV1.
 - Not yielding while the session is alone on the hardware, the next search started in place, on
   7.3.8 with `0063`: 12, 52, 4 and 12 pictures of 60, each exact, then the watchdog. The resume the
   yield passes through sets up what the next run needs.
+- Not the clock: VDEC1 decodes at 666 MHz (`fclk_div3`), the vendor's 4K rate, on 6.18.68-1; 500 MHz
+  is only its idle reading.
 - The references stay in the client's CAPTURE buffers: a picture goes out while still one, and no
   picture is decoded into a buffer a DPB slot holds. Amlogic's MMU mode, references compressed in
   the decoder's own memory and the client's picture written by the HEVC core's SAO stage, would keep
