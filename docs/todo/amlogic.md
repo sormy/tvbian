@@ -151,7 +151,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       1080p60 run. A 4K60 scanout takes it to 17. Find what differs: the buffers Mesa's `kmsro`
       allocates through each card, the vendor's OSD marking its DDR requests urgent is the only
       arbitration either kernel sets. Not software rendering: `simpledrm` has no Mesa driver, and
-      `kms_swrast` runs `cel` at 1 fps.
+      `kms_swrast` runs `cel` at 1 fps. Next: a surfaceless EGL client, built on the host, rendering
+      on `renderD128` alone; glmark2's drm backend needs a KMS card, and `lima` forced on
+      `meson-drm`'s card loads `softpipe`.
 
 ## Low
 
