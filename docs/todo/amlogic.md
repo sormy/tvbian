@@ -40,8 +40,6 @@ then missing features, the most used first; then performance short of stock or t
       here; the cause is the display not scanning out after its first mode set, the item below.
       2026-12-08, fresh boots, a 1080p HEVC clip of 960 pictures to null: 8.2 s first, 5.7 s next;
       FFmpeg and the clip read first, 6.1 s then 5.7. A minute idle later, cached: 5.7 s.
-- [ ] **MJPEG 4:2:2 as FFmpeg writes it, `22 12 12`**: `0070` refuses it, taking only `21 11 11`;
-      whether the firmware decodes it is untried.
 - [ ] **Interlaced H.264 and 10-bit HDR HEVC decode bit-exact**: on the M20, 6.18.68-1 with `0073`,
       `video.py`'s decode suite gives every picture of both, but not FFmpeg's: interlaced H.264 at
       1920x1080 68.4 dB luma, 63.4 dB chroma; HEVC Main10 HDR at 3840x2160 60.8 and 57.4 dB. Both

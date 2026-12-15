@@ -2814,3 +2814,10 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   runs.
 - 7.3.9 with `0073`, entered by `kexec_once.py --kernel=`: HEVC and Main10 at 6144x3456 and
   5120x2880 refused, at 4096x2304 pass; H.264, VP9, MPEG-2 and MJPEG at 1920x1080 pass.
+
+## 2026-12-15 — MJPEG 4:2:2 as FFmpeg writes it is past the firmware
+
+- FFmpeg's `mjpeg` encoder writes `yuvj422p` as sampling `22 12 12`: luma 2x2, chroma 1x2. `0070`
+  refuses it. Let through by a debug patch, on 6.18.68-1 with the module swapped in: 3 pictures at
+  1920x1080 against FFmpeg's software decode, Y 5.2 dB, U 4.5, V 4.2: garbage.
+- The same pipeline on `cjpeg -sample 2x1,1x1,1x1` (`21 11 11`): Y 74.1 dB. The refusal stays.
