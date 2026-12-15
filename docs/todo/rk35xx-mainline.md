@@ -44,7 +44,12 @@ then missing features, the most used first; then performance short of stock or t
       buses, the MMC hosts with them, past the watchdog, so both are refused.
 - [ ] Composite cable detection through the VDAC, which the datasheet lists, low priority: ❌
       `0x288` follows no cable with `CAB_EN`, or with `CAB_REF` too; the enable sequence is unknown.
-- [ ] AES CMAC on the engine, and RSA faster than the CPU's (4% behind today).
+- [ ] RSA on the engine faster than the CPU's: PKCS#1 SHA-256 signing at 2048 bits, 17.8 a second
+      against generic's 36.8 on the HK1, next2 7.3.9 (`box.py`'s `crypto.rsa`, 2026-12-15); 24.1
+      against 28.9 on the 3518 when the CRT patch landed. Nothing in next2 signs or verifies with
+      RSA at boot (`MODULE_SIG` is off), so its rank costs nothing yet.
+- [ ] AES CMAC on the engine. On 7.x nothing would reach it: `AF_ALG` binds no asynchronous driver,
+      and Bluetooth's SMP asks for a synchronous one.
 - [ ] PVTM's floor below 10 °C (900 mV). It changes nothing where the GPU shares `vdd_cpu`; on a
       board where the GPU has its own rail, the GPU runs at 875 mV.
 - [ ] PVTM's per-chip floor (`mbist-vmin`) and OTP's voltage offset (`opp-info`) applied; both are
