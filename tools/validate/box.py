@@ -143,7 +143,7 @@ RSA_DIGEST_BYTES = 32
 NETLINK_CRYPTO, CRYPTO_MSG_DELALG, CRYPTO_MSG_UPDATEALG, CRYPTOCFGA_PRIORITY_VAL = 21, 0x11, 0x12, 1
 NLM_F_REQUEST, NLM_F_ACK = 1, 4
 SYS_ADD_KEY, SYS_KEYCTL = 217, 219
-KEYCTL_UNLINK, KEYCTL_PKEY_SIGN = 9, 27
+KEYCTL_UNLINK, KEYCTL_PKEY_SIGN, KEYCTL_PKEY_VERIFY = 9, 27, 28
 # struct keyctl_pkey_params: key, input length, output length, seven spare words that must be 0
 KEYCTL_PKEY_PARAMS = "iII7I"
 KEYCTL_PKEY_SPARE = 7
@@ -786,6 +786,108 @@ def keyring_sign(der: bytes, digest: bytes, bits: int) -> bytes:
     return out.raw[:size] if size > 0 else b""
 
 
+# an RSA key given bad operands: raw RSA takes its input as the number to raise
+RSA_DAMAGE_BITS = 2048
+RSA_RAW_INFO = b"enc=raw"
+
+
+def pkey(key: int, op: int, info: bytes, data: bytes, second: bytes | int) -> bytes | str:
+    """One keyctl public-key operation: a sign's output (second its size) or a verify's empty
+    pass (second the signature), else the errno's name, or hang."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.syscall.restype = ctypes.c_long
+    out = ctypes.create_string_buffer(second) if isinstance(second, int) else None
+    extra = out if out is not None else second
+    length = second if isinstance(second, int) else len(second)
+    params = struct.pack(KEYCTL_PKEY_PARAMS, key, len(data), length, *(0,) * KEYCTL_PKEY_SPARE)
+    try:
+        with deadline(DAMAGE_TIMEOUT_S):
+            size = libc.syscall(SYS_KEYCTL, op, params, info, data, extra)
+    except TimeoutError:
+        return "hang"
+    if size < 0:
+        code = ctypes.get_errno()
+        return errno.errorcode.get(code, str(code))
+    return out.raw[:size] if out is not None else b""
+
+
+def rsa_damaged(root: Path) -> str:
+    """An RSA key given an operand past its modulus, a digest of the wrong length, an output
+    too short and a forged signature, then a clean signature verified by OpenSSL."""
+    der, pub = rsa_key(RSA_DAMAGE_BITS, root)
+    size = RSA_DAMAGE_BITS // 8
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.syscall.restype = ctypes.c_long
+    key = libc.syscall(
+        SYS_ADD_KEY, b"asymmetric", b"tvb-rsa-damaged", der, len(der), KEY_SPEC_PROCESS_KEYRING
+    )
+    if key < 0:
+        return "not run: the key was not loaded"
+    digest = os.urandom(RSA_DIGEST_BYTES)
+    before = len(dmesg())
+    refused: dict[str, bytes | str] = {
+        "past the modulus": pkey(key, KEYCTL_PKEY_SIGN, RSA_RAW_INFO, b"\xff" * size, size),
+        "digest length": pkey(key, KEYCTL_PKEY_SIGN, RSA_SIGN_INFO, digest + b"\0", size),
+        "output short": pkey(key, KEYCTL_PKEY_SIGN, RSA_SIGN_INFO, digest, size - 1),
+        "forged": pkey(key, KEYCTL_PKEY_VERIFY, RSA_SIGN_INFO, digest, os.urandom(size)),
+    }
+    sig = pkey(key, KEYCTL_PKEY_SIGN, RSA_SIGN_INFO, digest, size)
+    libc.syscall(SYS_KEYCTL, KEYCTL_UNLINK, key, KEY_SPEC_PROCESS_KEYRING)
+    clean = isinstance(sig, bytes) and rsa_verified(digest, sig, pub, root)
+    faults = sum(1 for line in dmesg()[before:] if KERNEL_FAULT.search(line))
+    return damage_line(refused, clean, faults)
+
+
+# an ECDSA key in an X.509 certificate, verified through the keyring: its signature DER, X9.62
+ECDSA_CURVE = "nist-p256"
+ECDSA_OPENSSL_CURVE = "prime256v1"
+ECDSA_VERIFY_INFO = b"enc=x962 hash=sha256"
+ECDSA_SIG_MAX_BYTES = 72
+
+
+def ecdsa_damaged(engine: CryptoAlg, root: Path) -> str:
+    """An engine's ECDSA, ranked first, given a forged signature, then a real one by OpenSSL."""
+    pem, cert, data = root / "e.pem", root / "e.der", root / "data"
+    sh(f"openssl ecparam -name {ECDSA_OPENSSL_CURVE} -genkey -noout -out {pem}")
+    sh(f"openssl req -new -x509 -key {pem} -subj /CN=tvb -days 1 -outform DER -out {cert}")
+    data.write_bytes(os.urandom(DAMAGE_BYTES))
+    sh(f"openssl dgst -sha256 -sign {pem} -out {root / 'sig'} {data}")
+    sig = (root / "sig").read_bytes() if (root / "sig").exists() else b""
+    der = cert.read_bytes() if cert.exists() else b""
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.syscall.restype = ctypes.c_long
+    key = libc.syscall(
+        SYS_ADD_KEY, b"asymmetric", b"tvb-ecdsa", der, len(der), KEY_SPEC_PROCESS_KEYRING
+    )
+    if key < 0 or not sig:
+        return "not run: no key or signature from openssl"
+    digest = hashlib.sha256(data.read_bytes()).digest()
+    before = len(dmesg())
+    crypto_update(engine.driver, RSA_ROUTE_PRIORITY)
+    try:
+        forged = os.urandom(len(sig))
+        refused = {"forged": pkey(key, KEYCTL_PKEY_VERIFY, ECDSA_VERIFY_INFO, digest, forged)}
+        clean = pkey(key, KEYCTL_PKEY_VERIFY, ECDSA_VERIFY_INFO, digest, sig) == b""
+    finally:
+        crypto_update(engine.driver, engine.priority)
+        libc.syscall(SYS_KEYCTL, KEYCTL_UNLINK, key, KEY_SPEC_PROCESS_KEYRING)
+    faults = sum(1 for line in dmesg()[before:] if KERNEL_FAULT.search(line))
+    return damage_line(refused, clean, faults)
+
+
+def crypto_ecdsa() -> Iterator[Line]:
+    """Each engine's ECDSA verify given a forged signature, then a real one."""
+    name = f"ecdsa-{ECDSA_CURVE}"
+    engines = [
+        a for a in crypto_algs(read("/proc/crypto")) if a.name == name and is_engine(a.driver)
+    ]
+    if not engines or not have("openssl"):
+        return
+    for engine in engines:
+        with tempfile.TemporaryDirectory(dir="/var/tmp") as tmp:
+            yield f"crypto.damaged.{engine.driver}", ecdsa_damaged(engine, Path(tmp))
+
+
 def rsa_key(bits: int, root: Path) -> tuple[bytes, Path]:
     """A fresh RSA key: its PKCS#8 DER, and its public key's PEM."""
     pem, der, pub = root / "k.pem", root / "k.der", root / "p.pem"
@@ -858,9 +960,11 @@ def crypto_rsa() -> Iterator[Line]:
                     )
                 rate = rsa_rate(RSA_TIMED_BITS, digest, root)
                 through = rsa_through()
+                damaged = rsa_damaged(root)
             with rsa_routed(engine, RSA_AWAY_PRIORITY, engine.driver):
                 cpu_rate = rsa_rate(RSA_TIMED_BITS, digest, root)
         yield f"crypto.rsa.{engine.driver}", rsa_line(verified, rate, cpu_rate, through)
+        yield f"crypto.damaged.{engine.driver}", damaged
 
 
 def crypto_bench() -> Iterator[Line]:
@@ -880,6 +984,7 @@ def crypto_bench() -> Iterator[Line]:
     yield from crypto_dmcrypt(algs)
     yield from crypto_recovery(algs)
     yield from crypto_rsa()
+    yield from crypto_ecdsa()
 
 
 # damaged requests: a block-cipher mode refuses a length off its block, an AEAD a wrong or cut
