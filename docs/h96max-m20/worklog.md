@@ -2941,3 +2941,9 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   running 6.18.68: `h264-slices`, `h264-high` and `h264-baseline` each 30 of 30 bit-exact against
   FFmpeg's software decode; `video.py` decode, drain, lockstep and conceal for H.264 pass but
   `h264i`, which fails as its todo says (68.42 dB, no concealed picture). 7.3.9 builds with it.
+- The VA driver's black last pictures: at the drain a picture waits for a free CAPTURE buffer, and a
+  queued buffer resumed it only once two were free, a new job's check. `0079` resumes it on one.
+  With it and the desktop session's driver giving one back before STOP: the waiting picture resumes,
+  the next then waits (`h264-baseline` through VA 16.3 to 18.1 dB, `h264-high` 14.1 still). The
+  decoder takes 11 of the client's 24 buffers; the rest go unused. H.264's decode, drain, lockstep
+  and conceal suites with `0079` as before, `h264i` alone failing as its todo says.
