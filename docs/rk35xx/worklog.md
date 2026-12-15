@@ -473,3 +473,17 @@ The vendor kernel, 6.1: its patches and fixes.
   to 5 read through `VENDOR_READ_IO` byte for byte as on 6.1 (the serial, 14 bytes; the LAN item,
   12; Wi-Fi, Bluetooth and item 5 absent on both), `wlan0` `fe:fd:fc:c4:f3:27` on both.
 - The 3518D back on 6.1.172 through U-Boot; no 6.12 files left on it.
+
+## 2026-12-15: the RK3528's crypto engine given damaged input on next2
+
+- 7.3's `AF_ALG` refuses every asynchronous driver (`AF_ALG_CRYPTOAPI_MASK` masks
+  `CRYPTO_ALG_ASYNC`), whatever `crypto.af_alg_restrict` says; lifting that sysctl lets only the
+  CPU's drivers bind. `box.py`'s `crypto.damaged` reports such a driver as not run.
+- The keyring still reaches RSA: `rsa-rk2` refuses an operand past the modulus, a wrong digest
+  length, a short output and a forged signature, then signs exactly.
+- A `TVB_BUILD_DEBUG=1` next2 with `CRYPTO_SELFTESTS_FULL=y`, kexec'd on the HK1 from 6.1: all 27
+  `rk2` drivers report `selftest: passed` after 100 fuzz iterations each against the generic
+  drivers. `ccm-aes-rk2`'s comparison was skipped: `ccm_base(ctr(aes-lib),cbcmac-aes-lib)` is
+  unavailable.
+- A wrong turn: GNU `sed -i ''` on the host left the conf unedited, and the first debug build had no
+  full self-tests; read the built `config-*` before booting one.

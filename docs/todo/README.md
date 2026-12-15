@@ -19,14 +19,12 @@ below.
 - [ ] **Our patches upstream before new ones**: what we carry we rebuild, keep warm and bump.
       WebKit's (`docs/todo/desktop.md`) first, its builds the dearest; then Falkon's, FFmpeg's
       request decoders and the kernels' codec patches, each as its upstream takes them.
-- [ ] **Damaged input never hangs the RK3528's crypto engine**: `box.py`'s `crypto.damaged` holds on
-      the M20's `gxl` and the H313's `sun8i-ce`, 2026-12-15: odd lengths, wrong and cut AEAD tags,
-      hashes at their block edges and after an abandoned request, RSA past its modulus or forged, a
-      forged ECDSA signature, each then a clean request. On next2 7.3.9 the `rk2` RSA holds the
-      same; its ciphers, AEADs and hashes are out of reach, since 7.x's `AF_ALG` binds no
-      asynchronous driver. Left: drive them from the kernel (`tcrypt`, or the full self-tests'
-      fuzzing against the generic drivers), and the vendor kernels' engine once `e4d588b` is
-      released (6.1.172-11 predates it).
+- [ ] **Damaged input never hangs the RK3528's crypto engine on the vendor kernels**: run `box.py`'s
+      `crypto.damaged` there once `e4d588b` is released (6.1.172-11 predates it). It holds on the
+      M20's `gxl` and the H313's `sun8i-ce`. On next2 7.3.9, whose `AF_ALG` binds no asynchronous
+      driver, the `rk2` RSA holds it and all 27 `rk2` drivers pass the kernel's full self-tests
+      (`CRYPTO_SELFTESTS_FULL`, fuzzed against the generic drivers; CCM's comparison has no generic
+      to run), 2026-12-15.
 - [ ] **A film's audio, tested on every box**: AC-3, E-AC-3, TrueHD, DTS and DTS-HD MA decoded by
       our FFmpeg in real time with CPU to spare, Atmos and DTS:X as their base channels; and each
       passed through to HDMI bit-exact, framed by FFmpeg's `spdif` muxer, where the HDMI path offers
