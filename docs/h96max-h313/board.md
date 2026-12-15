@@ -79,10 +79,11 @@ In the bring-up checklist's order, each kernel's mark side by side; numbers read
 | USB 2.0 480M              | ❓  | ❓  | 👤 a stick in each USB-A port; `fio`               |
 | OTG port host             | ❓  | ❓  | 👤 a stick in the port nearest the SD slot         |
 | input names               | ✅  | ✅  | `recovery-button`, `cec-remote`, `ir-remote`       |
-| IR keymap                 | ✅  | ✅  | `rc-h96max-h313`, 22 keys, NEC                     |
+| IR keymap                 | ✅  | 🟡  | `rc-h96max-h313`, 22 keys, NEC                     |
 | s2idle 20 s               | ✅  | ✅  | RTC wake, same boot                                |
 | s2idle 100 s              | ✅  | ✅  | RTC wake, same boot, Wi-Fi associated              |
 | s2idle after Wi-Fi reload | ✅  | ✅  | 3 of 3 after a full reload, Wi-Fi back each time   |
+| s2idle, remote wake       | ✅  | ❓  | power key, same boot, Wi-Fi back                   |
 | deep suspend              | ❌  | ❌  | H616: no SCPI; s2idle only                         |
 | RTC                       | ✅  | ✅  | `sun6i-rtc` keeps time                             |
 | HDMI planes and compose   | ✅  | ✅  | display.py 35/35 with writeback                    |
@@ -102,7 +103,7 @@ In the bring-up checklist's order, each kernel's mark side by side; numbers read
 | AFBC decode               | ✅  | ✅  | HEVC, VP9 8- and 10-bit                            |
 | deinterlace               | ✅  | ✅  | a frame per field, 27 dB to bwdif                  |
 | encode                    | ✅  | ✅  | H.264 and MJPEG to 4096×4096                       |
-| remote buttons            | ❓  | ❓  | 👤 press every button                              |
+| remote buttons            | ✅  | 🟡  | all 22 their keys; app keys checked by label       |
 | BLE remote                | ❓  | ❓  | 👤 pair, keep across reboot                        |
 | LED colours               | ✅  | ✅  | blue running; red asleep, off, booting             |
 | SD hotplug                | ✅  | ❓  | in and out: `mmc0` adds and removes the card       |

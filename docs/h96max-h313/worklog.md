@@ -1490,3 +1490,22 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 
 - Both at SD high speed, 50 MHz, 3.3 V; no MMC error. 7.3.9 from apt, purged after; the box cold
   booted back to 6.18.68.
+
+## 2026-12-15 — the remote's keys and wake
+
+- The owner pressed every button of the box's IR remote, the one the other H96 Max boxes ship, on
+  6.18.68: `evtest` on `sunxi-ir` read 20 scancodes at NEC address `0x04` and no key.
+- `rc-h96max-h313` was the 3518's vendor table, `ir_key6`, whose command bytes are inverted: power
+  `0xf7` for NEC `0x08`, mute `0xf6` for `0x09`. The vendor's Rockchip driver reads them so; the NEC
+  decoder reports the command itself. Every one of the 22 is the inverse of a press.
+- The stock image (`backup/h96max-h313-stock.img.xz`) agrees: one of its `customer_ir_<usercode>.kl`
+  keylayouts holds every code pressed, `8` power, `9` mute, `0x45`–`0x48` the D-pad, `0xa4` voice
+  search.
+- `0050` now holds the 22 inverted back, every key as before. Loaded by `ir-keytable -w` first:
+  every button, power included, gave its one key.
+- The rebuilt 6.18.68's own `rc-h96max-h313.ko`, loaded in place of the installed one: 22 keys.
+  Pressed by label: YouTube `KEY_RED`, Netflix `KEY_YELLOW`, Prime Video `KEY_BLUE`, Google Play
+  `KEY_GREEN`, as the M2 Plus's presses named them; OK and voice search their keys.
+- `0050` builds on 7.3.9 too; not pressed there.
+- Wake: `systemctl suspend` (s2idle) with an RTC alarm 600 s out as the fallback; the remote's power
+  woke the box 25 s later, the same boot, Wi-Fi back.
