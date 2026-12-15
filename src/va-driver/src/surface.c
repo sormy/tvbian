@@ -91,23 +91,27 @@ static void sync_backing(const struct backing *b, uint64_t flags)
     ioctl(b->fd, DMA_BUF_IOCTL_SYNC, &sync);
 }
 
-/* a dma-buf from the system heap; a memfd where there is none, as on the host */
-int dmabuf_alloc(size_t size)
+static int memfd_alloc(size_t size)
 {
-    int heap = open(DMA_HEAP, O_RDWR | O_CLOEXEC);
-    if (heap >= 0) {
-        struct dma_heap_allocation_data alloc = { .len = size, .fd_flags = O_RDWR | O_CLOEXEC };
-        int ret = ioctl(heap, DMA_HEAP_IOCTL_ALLOC, &alloc);
-        close(heap);
-        if (!ret)
-            return alloc.fd;
-    }
     int fd = memfd_create("tvb-va-surface", MFD_CLOEXEC);
     if (fd >= 0 && ftruncate(fd, size) < 0) {
         close(fd);
         return -1;
     }
     return fd;
+}
+
+/* a dma-buf from the system heap; a memfd only where there is no heap, as on the host: no GPU
+ * imports one, so a heap the user may not open is a failure */
+int dmabuf_alloc(size_t size)
+{
+    int heap = open(DMA_HEAP, O_RDWR | O_CLOEXEC);
+    if (heap < 0)
+        return errno == ENOENT ? memfd_alloc(size) : -1;
+    struct dma_heap_allocation_data alloc = { .len = size, .fd_flags = O_RDWR | O_CLOEXEC };
+    int ret = ioctl(heap, DMA_HEAP_IOCTL_ALLOC, &alloc);
+    close(heap);
+    return ret ? -1 : (int)alloc.fd;
 }
 
 static struct backing *backing_from_fd(int fd, size_t size, unsigned pitch, unsigned chroma_offset)

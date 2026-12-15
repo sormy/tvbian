@@ -1061,3 +1061,14 @@ yet tried past it.
   VC-1 decoder, `backend_mpp.c` offers no VC-1 profile, and `vainfo` on the M2 Plus and the 3518D
   (6.1.172) lists none. Every codec MPP is offered marks a packet without a sequence header
   `headerless`, and waits for a layout only at one that has it. Item removed.
+
+## 2026-12-14 — an export refused where the system heap does not open
+
+- `dmabuf_alloc` fell back to a `memfd` whenever `/dev/dma_heap/system` did not open, and the
+  surface went out as DRM PRIME: lima refused it, panfrost crashed on it. Now a memfd only where
+  there is no heap (`ENOENT`), as on the host; a heap that does not open fails the allocation.
+- Nobody loses a working path: the engines' nodes and the heap are all group `video`.
+- `./build.sh package-test packages/media/tvb-va-driver`: OK. On the H313 (6.18.68-1, cold boot),
+  the heap `root` 0600: Sunshine's VA export refused ("resource allocation failed"), its encoder
+  falls to software, same PID, no fault. The heap back to `video` 0660: `h264_vaapi`, 25.2 new
+  pictures a second.

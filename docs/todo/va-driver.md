@@ -10,9 +10,6 @@ Highest first: a tier, then its items in order of reach.
 
 ### 1. A picture wrong, lost or frozen in a Debian program
 
-- [ ] **An export refused where the system heap does not open**: without access to
-      `/dev/dma_heap/system` the driver backs an exported surface with a `memfd` and hands it out as
-      DRM PRIME, which no GPU imports: lima refused Sunshine's encoder input, panfrost crashed on it.
 - [ ] **`meson-gxl` exported surfaces composited show the picture**: on the M20, in a headless
       labwc, mpv's `dmabuf-wayland` shows (0, 136, 0), NV12 all zeros, then black once stepped, with
       the stable export and without; `wlshm` shows each frame. `mpv.export-order` fails on it.
