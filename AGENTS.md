@@ -138,7 +138,8 @@ the owner's word.
 | low, medium  | the build system, by what it touches; a kernel media fix     |
 | by its scope | any other kernel change: the owner's review unless it is low |
 
-A media fix's worst case is a decoder or encoder that stops working.
+A media fix's worst case is a decoder or encoder that stops working. A tested media or display fix
+is committed without review on any kernel.
 
 - **Nothing is committed untested; the test is sized by what the change can break**, decided before
   running anything:
