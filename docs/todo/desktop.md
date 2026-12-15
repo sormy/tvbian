@@ -466,7 +466,7 @@ to probe:
       `stream.py`'s output-off probe cycles HDMI after each stream, so each later run was such a
       first. The cycle alone, before any stream, leaves one refused commit: labwc's
       `Atomic commit failed: Device or resource busy`, the kernel's
-      `[PLANE:54:plane-3] busy with a     previous commit`, a plane off before and after, the case
+      `[PLANE:54:plane-3] busy with a previous commit`, a plane off before and after, the case
       `0831` meant to close. Whether that refusal blackens the stream is unshown. The M20's 5 black
       streams of 13 are not yet checked against the probe.
 - [ ] **A new session starts without waiting on the last one**: on the M20 (6.18.68-1) a session
