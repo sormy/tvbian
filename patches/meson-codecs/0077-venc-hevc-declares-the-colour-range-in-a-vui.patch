@@ -1,0 +1,240 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 14 Dec 2026 23:20:00 -0500
+Subject: [PATCH] media: meson: venc-hevc: declares the colour range in a VUI
+
+The firmware's SPS carries no VUI, so a player reads the range as
+unknown, or as FFmpeg does, limited whatever the source: a full-range
+stream passed for limited. The vendor's Android encoder hands HEVC's
+colour aspects to the firmware as parameters, whose registers this
+driver does not know. Keep the OUTPUT format's colorimetry, defaulting
+as V4L2 does, and rewrite an IDR's SPS with a VUI of the video signal
+type, moving what follows it.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/venc-hevc/venc_v4l2.c b/venc-hevc/venc_v4l2.c
+index ca9184e..16e8fdc 100644
+--- a/venc-hevc/venc_v4l2.c
++++ b/venc-hevc/venc_v4l2.c
+@@ -60,6 +60,7 @@ struct venc_ctx {
+ 
+ 	const struct venc_fmt *fmt;
+ 	u32 width, height, bpl;
++	u32 colorspace, xfer_func, ycbcr_enc, quantization;
+ 	u32 fps_num, fps_den;
+ 	u32 cap_seq, out_seq;
+ 
+@@ -137,6 +138,160 @@ static int venc_start_enc(struct venc_ctx *ctx)
+ 	return 0;
+ }
+ 
++/* ITU-T H.265 Annex E: a code left unspecified, and video_format's */
++#define VUI_UNSPECIFIED		2
++#define VUI_VIDEO_FORMAT_UNSPECIFIED	5
++#define NAL_SPS			33
++#define SPS_MAX			256
++
++static u8 venc_vui_primaries(u32 colorspace)
++{
++	switch (colorspace) {
++	case V4L2_COLORSPACE_REC709:
++	case V4L2_COLORSPACE_SRGB:
++		return 1;
++	case V4L2_COLORSPACE_470_SYSTEM_BG:
++		return 5;
++	case V4L2_COLORSPACE_SMPTE170M:
++		return 6;
++	case V4L2_COLORSPACE_BT2020:
++		return 9;
++	default:
++		return VUI_UNSPECIFIED;
++	}
++}
++
++static u8 venc_vui_transfer(u32 xfer_func)
++{
++	switch (xfer_func) {
++	case V4L2_XFER_FUNC_709:
++		return 1;
++	case V4L2_XFER_FUNC_NONE:
++		return 8;
++	case V4L2_XFER_FUNC_SRGB:
++		return 13;
++	case V4L2_XFER_FUNC_SMPTE2084:
++		return 16;
++	default:
++		return VUI_UNSPECIFIED;
++	}
++}
++
++static u8 venc_vui_matrix(u32 ycbcr_enc)
++{
++	switch (ycbcr_enc) {
++	case V4L2_YCBCR_ENC_709:
++		return 1;
++	case V4L2_YCBCR_ENC_601:
++		return 6;
++	case V4L2_YCBCR_ENC_BT2020:
++		return 9;
++	case V4L2_YCBCR_ENC_BT2020_CONST_LUM:
++		return 10;
++	default:
++		return VUI_UNSPECIFIED;
++	}
++}
++
++struct venc_bits {
++	u8 *buf;
++	u32 pos;			/* in bits */
++};
++
++static void venc_put_bits(struct venc_bits *b, u32 val, u32 n)
++{
++	while (n--) {
++		if (val >> n & 1)
++			b->buf[b->pos / 8] |= 0x80 >> (b->pos % 8);
++		b->pos++;
++	}
++}
++
++static bool venc_bit(const u8 *buf, u32 pos)
++{
++	return buf[pos / 8] & 0x80 >> (pos % 8);
++}
++
++/*
++ * The firmware's SPS ends with vui_parameters_present_flag and sps_extension_present_flag clear:
++ * set the first and write a VUI of the video signal type alone, the client's colorimetry, so a
++ * player knows the range. The bytes behind the SPS move up by what it grew.
++ */
++static void venc_add_vui(struct venc_ctx *ctx, u8 *bs, u32 *size, u32 room)
++{
++	u32 ycbcr = ctx->ycbcr_enc ?: V4L2_MAP_YCBCR_ENC_DEFAULT(ctx->colorspace);
++	u32 xfer = ctx->xfer_func ?: V4L2_MAP_XFER_FUNC_DEFAULT(ctx->colorspace);
++	u32 quant = ctx->quantization ?:
++		    V4L2_MAP_QUANTIZATION_DEFAULT(false, ctx->colorspace, ycbcr);
++	u8 rbsp[SPS_MAX] = { 0 }, out[SPS_MAX];
++	struct venc_bits b = { .buf = rbsp };
++	u32 start, end, i, n = 0, stop, zeros = 0, o = 0;
++
++	for (start = 0; start + 5 < *size; start++)
++		if (!bs[start] && !bs[start + 1] && bs[start + 2] == 1 &&
++		    (bs[start + 3] >> 1 & 0x3f) == NAL_SPS)
++			break;
++	if (start + 5 >= *size)
++		return;
++	start += 5;			/* past the start code and the 2-byte NAL header */
++	for (end = start; end + 2 < *size; end++)
++		if (!bs[end] && !bs[end + 1] && bs[end + 2] == 1)
++			break;
++	if (end + 2 >= *size)
++		return;
++	while (end > start && !bs[end - 1])	/* a 4-byte start code's leading zero */
++		end--;
++	if (end - start > SPS_MAX / 2)
++		return;
++
++	/* the RBSP: emulation prevention bytes out */
++	for (i = start; i < end; i++) {
++		if (zeros >= 2 && bs[i] == 3) {
++			zeros = 0;
++			continue;
++		}
++		zeros = bs[i] ? 0 : zeros + 1;
++		rbsp[n++] = bs[i];
++	}
++	if (!n || !rbsp[n - 1])
++		return;
++	stop = n * 8 - 1 - __ffs(rbsp[n - 1]);
++	if (stop < 2 || venc_bit(rbsp, stop - 1) || venc_bit(rbsp, stop - 2))
++		return;			/* a VUI or an extension is there already */
++
++	rbsp[stop / 8] &= ~(0x80 >> stop % 8);
++	b.pos = stop - 2;
++	venc_put_bits(&b, 1, 1);		/* vui_parameters_present_flag */
++	venc_put_bits(&b, 0, 2);		/* aspect ratio, overscan */
++	venc_put_bits(&b, 1, 1);		/* video_signal_type_present_flag */
++	venc_put_bits(&b, VUI_VIDEO_FORMAT_UNSPECIFIED, 3);
++	venc_put_bits(&b, quant == V4L2_QUANTIZATION_FULL_RANGE, 1);
++	venc_put_bits(&b, 1, 1);		/* colour_description_present_flag */
++	venc_put_bits(&b, venc_vui_primaries(ctx->colorspace), 8);
++	venc_put_bits(&b, venc_vui_transfer(xfer), 8);
++	venc_put_bits(&b, venc_vui_matrix(ycbcr), 8);
++	/* chroma loc, neutral chroma, field seq, field info, window, timing, restriction */
++	venc_put_bits(&b, 0, 7);
++	venc_put_bits(&b, 0, 1);		/* sps_extension_present_flag */
++	venc_put_bits(&b, 1, 1);		/* rbsp_stop_one_bit */
++	n = DIV_ROUND_UP(b.pos, 8);
++
++	/* the NAL again: emulation prevention bytes in */
++	for (i = 0, zeros = 0; i < n; i++) {
++		if (zeros >= 2 && rbsp[i] <= 3) {
++			out[o++] = 3;
++			zeros = 0;
++		}
++		zeros = rbsp[i] ? 0 : zeros + 1;
++		out[o++] = rbsp[i];
++	}
++	if (*size - (end - start) + o > room)
++		return;
++	memmove(bs + start + o, bs + end, *size - end);
++	memcpy(bs + start, out, o);
++	*size += o - (end - start);
++}
++
+ static void venc_work(struct work_struct *work)
+ {
+ 	struct venc_ctx *ctx = container_of(work, struct venc_ctx, work);
+@@ -178,6 +333,9 @@ static void venc_work(struct work_struct *work)
+ 		dev_err(ctx->vdev->dev, "frame %u: %d\n", ctx->out_seq, ret);
+ 	else
+ 		state = VB2_BUF_STATE_DONE;
++	if (!ret && idr && vb2_plane_vaddr(&dst->vb2_buf, 0))
++		venc_add_vui(ctx, vb2_plane_vaddr(&dst->vb2_buf, 0), &size,
++			     vb2_plane_size(&dst->vb2_buf, 0));
+ 
+ done:
+ 	/*
+@@ -452,6 +610,14 @@ static void venc_fill_fmt(struct v4l2_pix_format_mplane *pix,
+ 		pix->colorspace = V4L2_COLORSPACE_REC709;
+ }
+ 
++static void venc_fill_colorimetry(struct v4l2_pix_format_mplane *pix, const struct venc_ctx *ctx)
++{
++	pix->colorspace = ctx->colorspace;
++	pix->xfer_func = ctx->xfer_func;
++	pix->ycbcr_enc = ctx->ycbcr_enc;
++	pix->quantization = ctx->quantization;
++}
++
+ static int venc_try_fmt_out(struct file *file, void *fh, struct v4l2_format *f)
+ {
+ 	struct v4l2_pix_format_mplane *pix = &f->fmt.pix_mp;
+@@ -469,6 +635,7 @@ static int venc_g_fmt_out(struct file *file, void *fh, struct v4l2_format *f)
+ 	struct venc_ctx *ctx = fh_to_ctx(file_to_v4l2_fh(file));
+ 
+ 	venc_fill_fmt(&f->fmt.pix_mp, ctx->fmt, ctx->width, ctx->height);
++	venc_fill_colorimetry(&f->fmt.pix_mp, ctx);
+ 	return 0;
+ }
+ 
+@@ -484,6 +651,10 @@ static int venc_s_fmt_out(struct file *file, void *fh, struct v4l2_format *f)
+ 	ctx->width = f->fmt.pix_mp.width;
+ 	ctx->height = f->fmt.pix_mp.height;
+ 	ctx->bpl = f->fmt.pix_mp.plane_fmt[0].bytesperline;
++	ctx->colorspace = f->fmt.pix_mp.colorspace;
++	ctx->xfer_func = f->fmt.pix_mp.xfer_func;
++	ctx->ycbcr_enc = f->fmt.pix_mp.ycbcr_enc;
++	ctx->quantization = f->fmt.pix_mp.quantization;
+ 	return 0;
+ }
+ 
+@@ -677,6 +848,7 @@ static int venc_open(struct file *file)
+ 	ctx->vdev = venc;
+ 	ctx->fmt = &venc_formats[0];
+ 	ctx->width = 1280;
++	ctx->colorspace = V4L2_COLORSPACE_REC709;
+ 	ctx->height = 720;
+ 	ctx->bpl = ALIGN(ctx->width, 32);
+ 	ctx->fps_num = 30;

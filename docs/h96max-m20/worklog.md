@@ -2884,3 +2884,16 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   default, limited BT.709, is declared.
 - HEVC through `v4l2-ctl`: `tv,unknown,unknown,unknown` whatever was asked, full range included: no
   VUI, FFmpeg's default read.
+
+## 2026-12-15 — HEVC encode declares the colour range
+
+- `0077`: the OUTPUT format's colorimetry kept, and an IDR's SPS rewritten with a VUI of the video
+  signal type, the bytes behind it moved up. The firmware's own VUI registers are unknown here.
+- `v4l2-ctl`, 30 NV12 pictures, 6.18.68-1 with `amvenc_hevc` swapped and 7.3.9 by `kexec_once.py`,
+  alike: default `tv,bt709,bt709,bt709`; Rec. 709 full range `pc,...`; SMPTE 170M
+  `tv,smpte170m,bt709,smpte170m`; BT.2020 PQ `tv,bt2020nc,smpte2084,bt2020`; 30 of 30 decoded.
+  FFmpeg 4 s with an IDR every 30: every SPS with its VUI, 120 of 120 decoded.
+- `video.py`'s encode suite, whose check reads the range from the stream since `1a48477`, both
+  encoders: H.264 to 1920x1080 and HEVC to 4096x2304 pass on both kernels.
+- 7.3 numbers the encoders' nodes otherwise (H.264 `video0`, HEVC `video2`): a test names a node by
+  its driver, not its number.
