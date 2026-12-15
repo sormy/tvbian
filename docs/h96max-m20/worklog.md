@@ -2918,4 +2918,9 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   `simpledrm`'s, whose connector nothing scans out: 136 fps.
 - So the fast runs drew to a screen no one scans; a kexec gets no U-Boot framebuffer, so it always
   drew to `meson-drm`'s 1080p60. Blanking `fb0` changes nothing: glmark2's own scanout is the load.
-- Left: why a 1080p60 scanout costs the Mali 60% of its rate.
+- Wrong, corrected the same night: under a synthetic 1080p60 EDID, the desktop stopped, the CRTC
+  reads `enable=0` six seconds into glmark2's `cel` run, still 54 fps; so the gap is not that
+  scanout. Under the ladder EDID, 4K60 first, the CRTC is active: 17 fps.
+- The vendor raises the display, not the GPU: `osd_hw.c` sets each OSD's FIFO request urgent and
+  writes 0xffff to 0x27c2 (`osd_set_basic_urgent`).
+- Left: why rendering through `meson-drm`'s card runs at a third of `simpledrm`'s.
