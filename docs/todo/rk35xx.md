@@ -94,7 +94,6 @@ then missing features, the most used first; then performance short of stock or t
 
 ## 👤 By hand
 
-- [ ] A sibling booted on 6.1 with a screen attached: does HDMI find it.
 - [ ] The M2 Plus on next2: a 4K video scaled 2.58 times down in Chromium's watch page, whole on
       screen, with no stripes or garbage.
 

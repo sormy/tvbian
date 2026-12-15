@@ -10,8 +10,8 @@ Formerly `r69`. A box still carrying `tvb-r69` swaps it on the box:
 Runs TVBian, migrated in place from Armbian: Debian trixie, kernel `6.1.172-tvb-rk35xx`, U-Boot
 `v2026.10`, `tvb-r69`, NetworkManager, hostname `cnc`. ✅ Wi-Fi on the out-of-tree AIC8800,
 Bluetooth bound through serdev with no `hciattach`, Ethernet on the label MAC from our U-Boot,
-console `ttyFIQ0`, the VPU nodes, LEDs at boot; ❓ HDMI, suspend, the remote and IR wake on this
-kernel.
+console `ttyFIQ0`, the VPU nodes, LEDs at boot; HDMI on a real screen, deep suspend and the remote's
+power waking it (✅ 2026-12-15); ❓ the remote's other buttons on this kernel.
 
 <img src="image1.jpg" alt="The R69 RK3518 Android TV box" width="320">
 
@@ -265,9 +265,9 @@ needs a functional consumer. No other board in this BSP sets that bit; the ones 
 
 Still open:
 
-- **Never exercised**: **HDMI-CEC**, **HDMI 4K60 / EDID mode list / hotplug re-detect**, honest
-  **Wi-Fi throughput** on either band, **SD hotplug removal**, **the IR-extender jack**, and
-  **A2DP** to a speaker. Each needs a screen or hands on the box.
+- **Never exercised**: **HDMI-CEC**, **HDMI 4K60**, honest **Wi-Fi throughput** on either band, **SD
+  hotplug removal**, **the IR-extender jack**, and **A2DP** to a speaker. Each needs a screen or
+  hands on the box.
 - **Back-to-stock is unverified.** `backup/r69-1-stock.img.xz` (15,758,000,128 B unpacked) is the
   only route back to Android, and a full restore has never been tested — either `dd` to the eMMC
   node from an SD rescue boot, or maskrom + `rkdeveloptool wl 0`. A **partial** restore is proven:

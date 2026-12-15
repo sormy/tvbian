@@ -2329,3 +2329,13 @@ nothing failed. The previous tree is kept at `/root/board.dtb.known-good`.
 - `rc-r69-1` now holds `0x05fb` and each command as sent, `RC_PROTO_NECX`. A local 7.3.9 next2 by
   `kexec_once.py`, Bluetooth powered off so the remote falls back to IR: 22 buttons, 22 keys, power
   included. Purged after; cold booted to 6.1.172, `cncjs` back.
+
+## 2026-12-15 — HDMI on a real screen, suspend and wake on 6.1
+
+- 6.1.172, the owner's monitor on HDMI: `card0-HDMI-A-1` connected, a 256-byte EDID (no
+  `edid_override`; not `tools/validate/edid-boe-2256x1504.bin`), first modes 2256x1504, 2048x1152,
+  1920x1200; video port 0 active at 2256x1504p60, YUV8 limited, dclk 235.7 MHz.
+- Unplugged, it read `disconnected` and both video ports disabled; plugged back, the same mode set
+  again (`vop2_crtc_atomic_enable` at 730 s and 1099 s), no reboot.
+- The H96 Max remote's power, aimed at another box: `Power key pressed short`, `deep` at 22:53:30,
+  the next press resumed it at 22:53:40, `aicsdio` back.
