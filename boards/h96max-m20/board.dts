@@ -2169,7 +2169,6 @@
 
 	arm-pmu {
 		compatible = "arm,cortex-a53-pmu";
-		/* CPU 1's overflow raises SPI 137 too, where only CPU 0 can clear it: CPU 0 alone */
 		interrupts = <GIC_SPI 137 IRQ_TYPE_LEVEL_HIGH>;
 		interrupt-affinity = <&cpu0>;
 	};

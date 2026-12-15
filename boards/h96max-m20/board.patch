@@ -145,22 +145,7 @@
  
  		simplefb_cvbs: framebuffer-cvbs {
  			compatible = "amlogic,simple-framebuffer",
-@@ -2141,11 +2169,9 @@
- 
- 	arm-pmu {
- 		compatible = "arm,cortex-a53-pmu";
--		interrupts = <GIC_SPI 137 IRQ_TYPE_LEVEL_HIGH>,
--			     <GIC_SPI 138 IRQ_TYPE_LEVEL_HIGH>,
--			     <GIC_SPI 153 IRQ_TYPE_LEVEL_HIGH>,
--			     <GIC_SPI 154 IRQ_TYPE_LEVEL_HIGH>;
--		interrupt-affinity = <&cpu0>, <&cpu1>, <&cpu2>, <&cpu3>;
-+		/* CPU 1's overflow raises SPI 137 too, where only CPU 0 can clear it: CPU 0 alone */
-+		interrupts = <GIC_SPI 137 IRQ_TYPE_LEVEL_HIGH>;
-+		interrupt-affinity = <&cpu0>;
- 	};
- 
- 	efuse: efuse {
-@@ -2233,7 +2259,8 @@
+@@ -2233,7 +2261,8 @@
  	/* HDMI audio: the AIU's I2S into the HDMI transmitter, inside the SoC */
  	hdmi_sound: sound {
  		compatible = "amlogic,gx-sound-card";
@@ -170,7 +155,7 @@
  		clocks = <&clkc CLKID_MPLL0>,
  			 <&clkc CLKID_MPLL1>,
  			 <&clkc CLKID_MPLL2>;
-@@ -2271,7 +2298,9 @@
+@@ -2271,7 +2300,9 @@
  
  	wifi_pwrseq: sdio-pwrseq {
  		compatible = "mmc-pwrseq-simple";
@@ -181,7 +166,7 @@
  		pinctrl-names = "default";
  		pinctrl-0 = <&wifi_32k_pins>;
  		clocks = <&wifi32k>;
-@@ -2303,4 +2332,15 @@
+@@ -2303,4 +2334,15 @@
  			};
  		};
  	};
