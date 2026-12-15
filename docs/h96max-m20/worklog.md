@@ -2821,3 +2821,23 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   refuses it. Let through by a debug patch, on 6.18.68-1 with the module swapped in: 3 pictures at
   1920x1080 against FFmpeg's software decode, Y 5.2 dB, U 4.5, V 4.2: garbage.
 - The same pipeline on `cjpeg -sample 2x1,1x1,1x1` (`21 11 11`): Y 74.1 dB. The refusal stays.
+
+## 2026-12-15 — MPEG-4 conceals a damaged picture
+
+- 6.18.68-1, booted through U-Boot. `video.py`'s `conceal` on MPEG-4 at 1920x1080 with the released
+  module: 2 pictures of 3, the kernel log clean. The zeroed 4096 bytes fall inside picture 2's data,
+  its VOP start code intact; the multi-instance ISR took its `BUFFEROUT_DATA_EMPTY` as a packet of
+  headers alone.
+- VC-1's repeat of a skipped picture does not fit: it marks the repeat when the packet is queued,
+  and a damaged VOP is known only at its interrupt.
+- `0074`: on a packet that holds a VOP and decodes to nothing, the newest reference copied into the
+  picture's buffer, kept as the next VOP's reference, handed out marked damaged (its timestamp's
+  `V4L2_BUF_FLAG_ERROR`, the buffer returned in the error state). 3 pictures of 3; the third
+  `flags = 00000040` in `vdec_helpers.c`'s debug line, FFmpeg "corrupt decoded frame", its MD5 the
+  second's. Its timestamp is the clean clip's third, 66667 µs, the same as the second: the AVI's
+  first two packets carry no pts, as on the released module.
+- Decode and conceal suites with `0074`: decode nothing worse than the `0073` run; conceal against
+  the released module differs in MPEG-4 alone, `broken` to `pass`. 7.3.9 by
+  `kexec_once.py --kernel=`: MPEG-4 decode to 2560x1440 and 2048x2048 as before, `conceal` passes.
+- `video.py`'s `conceal` read a stream the driver refuses as `broken`: it now reads the driver's
+  refusal as the decode suite does.

@@ -75,9 +75,9 @@ then missing features, the most used first; then performance short of stock or t
       comes out at 6 to 9 dB: GStreamer maps each picture before it feeds the next packet, and each
       sync drains. FFmpeg reading 4K H.264 and HEVC back drains the same way, past its reorder
       delay, and ends after 1 to 9 pictures.
-- [ ] **MPEG-4 conceals a damaged picture**: `video.py`'s `conceal` gives 2 pictures of 3 on the
-      M20, with the single-instance and the multi-instance microcode alike: a packet whose VOP
-      decodes to nothing yields no picture. See the appendix.
+- [ ] **Interlaced H.264 and 4:2:2 MJPEG conceal a damaged picture**: `video.py`'s `conceal` on the
+      M20, 6.18.68-1: interlaced H.264 at 1920x1080 gives 2 pictures of 3, and a JPEG sampled
+      `21 11 11` gives 0 of 1, where software gives 3 and 1. The kernel log stays clean.
 - [ ] **MPEG-4 on the multi-instance microcode as fast as the single-instance one**: `0060` decodes
       1080p at 127 to 176 fps on the M20, the old codec 199; a run per packet.
 - [ ] **VP9 on `meson-vdec` hands out every picture**: on the M20 a 1080p VP9 stream of 120 pictures
@@ -143,16 +143,6 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **The Mali's fragment jobs at full speed after a kexec**: on the M20 they take 4.9 ms against
       1.17 ms after a boot through U-Boot, either kernel, the GPU at 744 MHz both ways; something
       U-Boot sets for the GPU the kernel does not.
-
-## Appendix: MPEG-4's damaged picture
-
-- In `conceal`'s 1080p clip the zeroed 4096 bytes fall inside picture 2's data, its VOP start code
-  intact (VOPs at 5816, 115158, 211862; damage 143959 to 148055). Software conceals it; the
-  multi-instance ISR takes its `BUFFEROUT_DATA_EMPTY` as a packet with no picture.
-- Showing the previous picture again is what VC-1 does for its skipped pictures, through
-  `amvdec_mark_last_ts_repeat` and the out queue's spare CAPTURE buffers. It marks the repeat when
-  the packet is queued, before the picture it copies leaves; a damaged VOP is known only at its
-  interrupt, after that picture may have gone, and MPEG-4 keeps no spare buffer.
 
 ## Appendix: CoreELEC's vendor code as the reference
 

@@ -1,0 +1,138 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 14 Dec 2026 21:40:00 -0500
+Subject: [PATCH] media: meson: vdec: mpeg4 multi conceals a VOP it decodes to
+ nothing
+
+On the GXLX2 the multi-instance microcode decodes a VOP whose data is
+damaged to nothing: its interrupt reports the packet empty, as for one
+holding headers alone, and the picture was lost. Software conceals it
+and goes on with one picture a packet. Copy the newest reference in its
+place, as software does, keep it as the reference the next VOP predicts
+from, and hand it out marked damaged: a CAPTURE buffer whose packet's
+timestamp carries V4L2_BUF_FLAG_ERROR is returned in the error state.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/vdec/codec_mpeg4_multi.c b/vdec/codec_mpeg4_multi.c
+index 3a3fe3b..8eb4878 100644
+--- a/vdec/codec_mpeg4_multi.c
++++ b/vdec/codec_mpeg4_multi.c
+@@ -39,6 +39,7 @@
+ #define BUFFEROUT_INTERLACED	BIT(7)
+ #define BUFFEROUT_TOP_FIRST	BIT(6)
+ #define PIC_INFO_HEADER		1		/* a VOL read: its size in MP4_PIC_WH */
++#define P_PICTURE		1
+ #define B_PICTURE		2
+ 
+ #define WORKSPACE_SIZE		(12 * SZ_64K)
+@@ -395,6 +396,28 @@ static int mpeg4m_update_reference(struct codec_mpeg4m *m, int index)
+ 	return out;
+ }
+ 
++/*
++ * A VOP the firmware decoded to nothing: the newest reference copied in its place, as software
++ * conceals it, handed out marked damaged and kept as the reference the next VOP predicts from.
++ */
++static void mpeg4m_conceal(struct codec_mpeg4m *m)
++{
++	int ref = m->refs[1];
++	int out;
++
++	amvdec_copy_picture_idx(m->sess, m->rec, ref);
++	m->pic_offset[m->rec] = m->chunks[m->chunk_head].stamp;
++	m->pic_field[m->rec] = m->pic_field[ref];
++	m->pic_type[m->rec] = P_PICTURE + 1;
++	amvdec_mark_ts_damaged(m->sess, m->pic_offset[m->rec]);
++	out = mpeg4m_update_reference(m, m->rec);
++	if (m->low_delay)
++		out = m->rec;
++	mpeg4m_save_context(m);
++	mpeg4m_show(m, out);
++	mpeg4m_chunk_done(m);
++}
++
+ static irqreturn_t codec_mpeg4m_threaded_isr(struct amvdec_session *sess)
+ {
+ 	struct codec_mpeg4m *m = sess->priv;
+@@ -417,6 +440,10 @@ static irqreturn_t codec_mpeg4m_threaded_isr(struct amvdec_session *sess)
+ 	if (!m->running)
+ 		goto unlock;
+ 	reg = amvdec_read_dos(core, MREG_BUFFEROUT);
++	if (reg == BUFFEROUT_DATA_EMPTY && m->chunks[m->chunk_head].has_vop && m->refs[1] >= 0) {
++		mpeg4m_conceal(m);
++		goto unlock;
++	}
+ 	if (reg == BUFFEROUT_DATA_EMPTY || !m->chunks[m->chunk_head].has_vop) {
+ 		/* a packet with no picture, such as headers alone: their state is kept */
+ 		mpeg4m_save_context(m);
+diff --git a/vdec/vdec_helpers.c b/vdec/vdec_helpers.c
+index 7a6c65a..609a13a 100644
+--- a/vdec/vdec_helpers.c
++++ b/vdec/vdec_helpers.c
+@@ -441,6 +441,23 @@ void amvdec_mark_last_ts_repeat(struct amvdec_session *sess)
+ }
+ EXPORT_SYMBOL_GPL(amvdec_mark_last_ts_repeat);
+ 
++/* the picture of the packet at offset leaves marked damaged */
++void amvdec_mark_ts_damaged(struct amvdec_session *sess, u32 offset)
++{
++	struct amvdec_timestamp *tmp;
++	unsigned long flags;
++
++	spin_lock_irqsave(&sess->ts_spinlock, flags);
++	list_for_each_entry(tmp, &sess->timestamps, list) {
++		if (tmp->offset == offset) {
++			tmp->flags |= V4L2_BUF_FLAG_ERROR;
++			break;
++		}
++	}
++	spin_unlock_irqrestore(&sess->ts_spinlock, flags);
++}
++EXPORT_SYMBOL_GPL(amvdec_mark_ts_damaged);
++
+ void amvdec_remove_ts(struct amvdec_session *sess, u64 ts)
+ {
+ 	struct amvdec_timestamp *tmp;
+@@ -551,7 +568,8 @@ static void dst_buf_done(struct amvdec_session *sess,
+ 	if (mark_stopped)
+ 		v4l2_m2m_last_buffer_done(sess->m2m_ctx, vbuf);
+ 	else
+-		v4l2_m2m_buf_done(vbuf, VB2_BUF_STATE_DONE);
++		v4l2_m2m_buf_done(vbuf, flags & V4L2_BUF_FLAG_ERROR ?
++				  VB2_BUF_STATE_ERROR : VB2_BUF_STATE_DONE);
+ 	if (eos_now)
+ 		amvdec_signal_eos(sess);
+ 	if (last_after)
+@@ -706,6 +724,18 @@ static void amvdec_copy_picture(struct vb2_v4l2_buffer *dst, struct vb2_v4l2_buf
+ 		       vb2_plane_size(&src->vb2_buf, plane));
+ }
+ 
++/* one CAPTURE picture into another, by firmware index; none where the kernel maps neither */
++void amvdec_copy_picture_idx(struct amvdec_session *sess, u32 dst_idx, u32 src_idx)
++{
++	struct vb2_queue *q = v4l2_m2m_get_dst_vq(sess->m2m_ctx);
++	struct vb2_buffer *dst = vb2_get_buffer(q, sess->fw_idx_to_vb2_idx[dst_idx]);
++	struct vb2_buffer *src = vb2_get_buffer(q, sess->fw_idx_to_vb2_idx[src_idx]);
++
++	if (dst && src && vb2_plane_vaddr(dst, 0) && vb2_plane_vaddr(src, 0))
++		amvdec_copy_picture(to_vb2_v4l2_buffer(dst), to_vb2_v4l2_buffer(src));
++}
++EXPORT_SYMBOL_GPL(amvdec_copy_picture_idx);
++
+ /*
+  * Pictures leave in decode order, each followed by its skipped pictures shown
+  * again, each copied into a held spare CAPTURE buffer as one comes back. The
+diff --git a/vdec/vdec_helpers.h b/vdec/vdec_helpers.h
+index 0f0427b..5fe72bb 100644
+--- a/vdec/vdec_helpers.h
++++ b/vdec/vdec_helpers.h
+@@ -85,6 +85,8 @@ int amvdec_take_ts(struct amvdec_session *sess,
+ 		   struct amvdec_timestamp_info *timestamp);
+ void amvdec_remove_ts(struct amvdec_session *sess, u64 ts);
+ void amvdec_mark_last_ts_repeat(struct amvdec_session *sess);
++void amvdec_mark_ts_damaged(struct amvdec_session *sess, u32 offset);
++void amvdec_copy_picture_idx(struct amvdec_session *sess, u32 dst_idx, u32 src_idx);
+ bool amvdec_capture_returned(struct amvdec_session *sess, struct vb2_v4l2_buffer *vbuf,
+ 			     bool spare);
+ void amvdec_out_init(struct amvdec_session *sess);
