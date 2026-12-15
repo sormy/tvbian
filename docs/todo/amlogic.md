@@ -7,6 +7,10 @@ then missing features, the most used first; then performance short of stock or t
 
 ## Bugs
 
+- [ ] **Aborted H.264 sessions never hang the box**: on the M20, 6.18.68-1, a VA suite run had the
+      decoder abort a session over and over (`unable to begin H.264 picture`, fixed by `0078`), then
+      `H.264 firmware made no progress for 2000 ms` (status 0x83, mpc 0x5d), and the watchdog reset
+      the box (2026-12-15). A stall must end in a reset of the decoder, not of the box.
 - [ ] **`meson-vdec` keeps its pace beside `meson-venc`**: on the M20, 6.18.68-1, a 1080p60 H.264 VA
       decode's job (`amvdec_m2m_job_start` to `dst_buf_done`) takes a median 10.1 ms and at most
       12.4 alone, and a median 11.0, p99 19.3 and at most 20.5 beside an unpaced 1080p HEVC or H.264
