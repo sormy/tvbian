@@ -2,15 +2,13 @@
 
 Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
 
-## High
-
-- [ ] **The film plane in the mixed mode is black.** An HDR film at zpos 0 under SDR planes
-      (`HDR_BYPASS`): the SDR planes map exactly, but the film comes out black with
-      `POST_BUF_EMPTY`, with Rockchip's own blob too. The register image is at fault, not the
-      screen. The VOP then underruns until a reboot.
-
 ## Medium
 
+- [ ] **The film plane in the mixed mode is black.** Only a client filling Rockchip's own
+      `HDR_EXT_DATA` blob reaches it, as Android's composer does; nothing on TVBian does, only
+      `display.py`. An HDR film at zpos 0 under SDR planes (`HDR_BYPASS`): the SDR planes map
+      exactly, but the film comes out black with `POST_BUF_EMPTY`, with Rockchip's own blob too. The
+      register image is at fault, not the screen. The VOP then underruns until a reboot.
 - [ ] **The encoder recovers from a job it cannot finish, without a reboot.** Only a test kernel
       timing every frame out reaches it now: the job timeout gives a real frame its time. With its
       bus interface reset too it recovers from each reset its safe clear failed; but frames cut
