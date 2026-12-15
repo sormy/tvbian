@@ -145,15 +145,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       cache syncs included, exact (earlier 53 with them, 62 without). Handing each picture out after
       the next decode starts changed nothing (58 to 59 both ways): the sync no longer holds the
       decoder back.
-- [ ] **The Mali renders as fast through `meson-drm`'s card as through `simpledrm`'s**: on the M20,
-      6.18.68-1, glmark2's `cel` scene off-screen runs 145 fps when it opens `simpledrm`'s card and
-      54 through `meson-drm`'s, fragment jobs 5.3 ms, though the CRTC is off (`enable=0`) during the
-      1080p60 run. A 4K60 scanout takes it to 17. Find what differs: the buffers Mesa's `kmsro`
-      allocates through each card, the vendor's OSD marking its DDR requests urgent is the only
-      arbitration either kernel sets. Not software rendering: `simpledrm` has no Mesa driver, and
-      `kms_swrast` runs `cel` at 1 fps. Next: a surfaceless EGL client, built on the host, rendering
-      on `renderD128` alone; glmark2's drm backend needs a KMS card, and `lima` forced on
-      `meson-drm`'s card loads `softpipe`.
 
 ## Low
 
