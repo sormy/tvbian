@@ -88,6 +88,9 @@ H264_PROFILES = {
 H264_NESTED = ["Constrained Baseline", "Main", "High"]
 # a V4L2 driver refusing a profile at its control: FFmpeg warns and encodes on in another
 PROFILE_REFUSED = r"Failed to set h264 profile"
+# codecs whose stream says its range: the source is limited, and a stream that says nothing, or
+# full, is shown by a client that asked for full range with its black grey
+RANGE_SIGNALLED = {"h264", "hevc", "vp9"}
 # rate control: a stream at a bitrate the encoder can reach, its average within the tolerance in
 # CBR; VBR's printed beside it
 RATE_SIZE = "1280x720"
@@ -1912,6 +1915,9 @@ def encode_case(
     _, info, _ = sh([ff, "-hide_banner", "-i", out])
     m = re.search(r"Video: .*?(\d{3,5}x\d{3,5})", info)
     profile = re.search(r"Video: \w+ \(([^)]+)\)", info)
+    declared = re.search(r"Video: .*?\((tv|pc)\b", info)
+    declared = declared.group(1) if declared else None
+    range_ok = codec not in RANGE_SIGNALLED or declared == "tv"
     # raw frames on both sides, each written as decoded: compared by index, as timestamps may
     # pair them wrong and a constant rate would repeat or drop one
     raw = lambda inp, name: sh(
@@ -1958,7 +1964,7 @@ def encode_case(
     uv = min(uv) if len(uv) == 2 else None
     chroma_ok = uv is not None and uv >= CHROMA_FLOOR_DB
     ok = got == FRAMES and m and m.group(1) == size and y is not None and y >= ENCODE_FLOOR_DB
-    ok = ok and chroma_ok
+    ok = ok and chroma_ok and range_ok
     os.unlink(out)
     verdict = ("pass" if hardware else "software") if ok else "broken"
     r = {
@@ -1968,6 +1974,7 @@ def encode_case(
         "psnr_y": y,
         "psnr_uv": uv,
         "profile": profile.group(1) if profile else None,
+        "range": declared,
         "profile_refused": bool(re.search(PROFILE_REFUSED, log)),
         "kernel": errs[:3],
     }
