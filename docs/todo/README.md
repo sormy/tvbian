@@ -8,6 +8,9 @@ below.
 - [ ] **DDC/CI on every board, from one mechanism**: each board's own patch carries its DDC bus, and
       the HK1's lacked it unnoticed; a `display.py` check reaching the monitor at 0x37, no
       `ddcutil`.
+- [ ] **`boot_once.py` recovers a kernel that stops before its initramfs**: the restored menu is
+      written there, so such a kernel is retried at every power-up, and only hands bring the box
+      back (the HK1, 2026-12-15).
 - [ ] **A box's default kernel survives a kernel install**: the default the regression restores
       holds after `u-boot-update` runs, which today makes the newest kernel the default.
 - [ ] **To consider: keymaps generated from the vendor's table**, so a copy cannot skip Rockchip's

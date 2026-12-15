@@ -17,6 +17,8 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] DDR rate changes that never hang the SoC, and a cooling device on them. BL31 v1.21, rkbin's
       newest, hangs within a few changes on both kernels, so the driver offers the loader's rate
       alone.
+- [ ] A `TVB_BUILD_DEBUG=1` next2 boots through U-Boot: on the HK1, 2026-12-15, the debug kernel
+      booted once by `boot_once.py` stayed dark before its initramfs, where kexec boots it.
 - [ ] A decoder timeout during `stop_streaming` recovered without a kernel warning. On the RK3528
       link mode's `stop_streaming` waits 2 s for its ring, whose two jobs a watchdog may take 4 s to
       end; no stream found stalls the current series that long. See the appendix.
