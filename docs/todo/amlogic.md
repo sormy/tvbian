@@ -25,25 +25,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
-- [ ] **MPEG-2 decodes right after the Mali has run on the M20**: on 6.18.68-1 a fresh boot decodes
-      the VA suite's `mpeg2.mpg` at 69.2 dB through `mpeg2_v4l2m2m`; after `lima` has run short GPU
-      sessions, 37.5 to 43.2, different each decode, I pictures worst, until a reboot (2026-12-15).
-      labwc's GLES does it, headless too, and so do 15 short `glmark2` runs 1.5 s apart, 3 times in
-      4, with runtime PM held on or devfreq pinned alike; labwc on `pixman`, one long `glmark2` run,
-      modesets to 2256x1504, and H.264 and HEVC decodes do not. The decoder's own output changes
-      (FFmpeg's reference does not); reloading `meson_vdec` or `lima` keeps it; the clock tree,
-      regulators, power domains and `DMC_REQ_CTRL` read the same but for the Mali's and the CPU's
-      clocks, and capping the CPU changes nothing. The damage is the luma bytes from 7168 on, up to
-      320, in particular pictures, whichever buffer holds them: 320x180, 576x324 and 640x360 alike,
-      every value 0; 640x480 and larger decode clean; moving the buffers in the CMA pool does not
-      move it; the CPU reads 700 MiB of patterns back exact. From fresh boots a single-FBO GLES
-      client and modesets leave it clean; glmark2 and headless labwc, with GBM surfaces, set it.
-      Next: the client grown toward them, GBM surfaces, dma-buf exports, many short jobs, until one
-      sets it.
 - [ ] **H.264 with many references through VA decodes right**: `va.decode.h264-refs` (x264
       `-refs 6 -bf 3`) 18.0 dB on the M20, 6.18.68-1, with the VA driver's `f8d6709`; whether the
-      buffer pool's 11 explains it is open. It passed in the one VA suite run made with no GPU work
-      earlier in the boot, so it may be the Mali's damage to the decoder (the MPEG-2 item).
+      buffer pool's 11 explains it is open.
 
 ## Medium
 
@@ -159,6 +143,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **A 704x396 MPEG-2 clip decodes exact**: a `testsrc2` clip of that size, `mpeg2video`
+      `-g 12 -bf 2 -q:v 4`, comes out of `mpeg2_v4l2m2m` with 449 8-pixel runs past ±16 in picture
+      19 on the M20, 6.18.68-1 (2026-12-15), the same on a fresh boot; 704x400, 704x480, 704x576,
+      720x576 and 640x396 decode exact.
 - [ ] **Interlaced H.264 decodes bit-exact**: MBAFF B pictures with implicit weighted bi-prediction
       differ from FFmpeg's, 68.4 dB luma, on the M20, 6.18.68-1. From an interlaced source
       (`testsrc2` 60 fps, `tinterlace=interleave_top`), x264 `veryfast` `+ildct+ilme`: every B

@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Tue, 15 Dec 2026 15:30:00 -0500
+Subject: [PATCH] media: meson: vdec: mpeg12-multi workspace holds the
+ firmware's macroblock row
+
+The multi-instance MPEG-1/2 firmware writes 8 bytes a macroblock column
+from 0x41c00 into its workspace, past the 256 KiB allocated for it, the
+size the vendor's driver names. The vendor allocates it from its own
+pool; here it comes from CMA, so whatever follows takes the writes: a
+CAPTURE buffer lost a raster line of luma, and any other page there was
+overwritten.
+
+Measured with the space past 256 KiB filled with a marker: the last
+byte written is 0x41c00 + 8 * columns at every width, 0x423f8 for
+4080x2160 (255 columns); the CC and swap buffers are never overrun.
+
+Size the workspace for the 4096-pixel width the decoder accepts.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+diff --git a/vdec/codec_mpeg12_multi.c b/vdec/codec_mpeg12_multi.c
+--- a/vdec/codec_mpeg12_multi.c
++++ b/vdec/codec_mpeg12_multi.c
+@@ -63,7 +63,11 @@
+ #define SEQINFO_PROG		BIT(16)
+ #define SEQ_DAR(x)		((x) & 0xf)
+ 
+-#define WORKSPACE_SIZE		(4 * SZ_64K)
++/* the firmware keeps 8 bytes a macroblock column at 0x41c00, past the vendor's 256 KiB */
++#define MB_ROW_OFFSET		0x41c00
++#define MB_ROW_COLUMN_BYTES	8
++#define MAX_MB_COLUMNS		(4096 / 16)
++#define WORKSPACE_SIZE		(MB_ROW_OFFSET + MAX_MB_COLUMNS * MB_ROW_COLUMN_BYTES)
+ #define CCBUF_SIZE		0x1400
+ #define SWAP_SIZE		PAGE_SIZE
+ #define MAX_BUFS		16
