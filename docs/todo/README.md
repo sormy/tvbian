@@ -23,7 +23,8 @@ below.
       `crypto.damaged` gives each engine block-cipher mode an odd length and each AEAD a wrong and a
       cut tag, then a clean request against the CPU's (the M20's `gxl` and the H313's `sun8i-ce`
       hold, 2026-12-15). Left: invalid RSA and ECC operands, which `AF_ALG` cannot reach, cut-off
-      hash requests, and the RK3528, whose 6.1 `rk-crypto` registers no algorithm.
+      hash requests, and the RK3528's engine, driven on the vendor kernels since `e4d588b`, once
+      released (6.1.172-11 predates it).
 - [ ] **A film's audio, tested on every box**: AC-3, E-AC-3, TrueHD, DTS and DTS-HD MA decoded by
       our FFmpeg in real time with CPU to spare, Atmos and DTS:X as their base channels; and each
       passed through to HDMI bit-exact, framed by FFmpeg's `spdif` muxer, where the HDMI path offers
