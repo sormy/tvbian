@@ -101,6 +101,7 @@ for its API, and rewrites of top-level ones it takes in their place (`0103`, `02
 | `0834`         | sun4i writeback: a screen-timed capture written directly, two frames not three      |
 | `0835`         | sun4i writeback: a self-timed capture's RCQ not polled before its start             |
 | `0836`         | sun4i writeback: the next capture started while one is written, 60 a second         |
+| `0839`         | sun4i writeback: full-range YCbCr when its `Broadcast RGB` is `Full`                |
 | `0522`         | audio hub: its clock high enough for 8 ch at 192 kHz                                |
 | `0523`         | sunxi-hdmi: the HDMI jack                                                           |
 | `0904`         | audio hub: rewinds for ordinary HDMI PCM                                            |
@@ -367,6 +368,12 @@ whole engine is reset, as Allwinner's VE library does for either half. Not yet s
 `0838` is ours: the H.264 encoder's VUI carried no video signal type, so a decoder guessed the
 range. The VUI now states the range, from the picture format's quantization or V4L2's default for
 it. Not yet submitted.
+
+`0839` is ours: the writeback wrote YCbCr in limited range only, and Moonlight's Vulkan renderer
+shows every stream as full range, so a streamed capture's black (Y 16) read as RGB 28. The writeback
+connector takes `Broadcast RGB`, whose values name the range: `Full` writes full-range YCbCr from an
+RGB or a YCbCr blender output; `Automatic` and `Limited 16:235` keep limited. The H6's writeback,
+without a programmable CSC, gets none. Not yet submitted.
 
 `0284` is ours, a fix to `0251`. `0251` lets the writeback interrupt complete a self-timed CRTC's
 flip from its state's event, but the TCON interrupt took that path too: a vblank between a
