@@ -497,8 +497,7 @@ to probe:
 - [ ] **Moonlight shows a writeback stream's black as black**: its Vulkan renderer shows every
       stream as full range, so the writeback writes full range for a stream (`Broadcast RGB` on its
       connector, asked by wlroots `0010`) and Sunshine `0004` labels it so. On the H313 with
-      `linux-sunxi` `0839` black reads 0 (was 28); `0839` waits for review, the RK3528's writeback
-      for its own.
+      `linux-sunxi` `0839` black reads 0 (was 28); the RK3528's writeback waits for its own.
 - [ ] **Sunshine's GPU copy without its NV12 conversion**, where the display driver has no
       writeback: the capture converted on a 2D engine or taken by the encoder as RGB, the GPU
       drawing it once. Appendix below.
