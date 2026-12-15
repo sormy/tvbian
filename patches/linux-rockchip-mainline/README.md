@@ -176,7 +176,7 @@ Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on th
 | `media-rkjpegd-native-422-444.patch`                       | 4:2:2 and 4:4:4 to NV16 and NV24                                                                                |
 | `media-rkvenc-rfc-bindings.patch`                          | Encoder binding, Golle's RFC                                                                                    |
 | `media-rkvenc-rfc-driver.patch`                            | Encoder front end, Golle's RFC                                                                                  |
-| `media-rkvenc-recover-timeout.patch`                       | rkvenc: a job that times out resets the encoder and its IOMMU                                                   |
+| `media-rkvenc-recover-timeout.patch`                       | rkvenc: a failed job, timed out or faulted, resets the encoder and its IOMMU                                    |
 | `media-rkvenc-rk3528-bindings.patch`                       | RK3528 encoder compatible                                                                                       |
 | `media-rkvenc-rk3528-vepu540c.patch`                       | VEPU540C H.264 back end                                                                                         |
 | `media-rkvenc-rk3528-vepu540c-hevc.patch`                  | VEPU540C HEVC back end, 32x32 CTUs                                                                              |
