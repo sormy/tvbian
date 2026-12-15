@@ -873,6 +873,22 @@ static int decoder_command(const struct m2m *m, uint32_t cmd)
     return ioctl(m->fd, VIDIOC_DECODER_CMD, &command) < 0 ? -errno : 0;
 }
 
+/* every picture of this session a surface holds, copied into the surface's own memory so its
+ * CAPTURE buffer goes back: each picture a drain still decodes waits for one, and its LAST too */
+static int free_capture(struct driver *drv, const struct m2m *m)
+{
+    int ret = 0;
+    for (unsigned i = 0; i < drv->surfaces.capacity && !ret; i++) {
+        struct surface *s = drv->surfaces.items[i];
+        const struct m2m_picture *p = s && s->picture && s->picture->release == release_m2m_picture
+                                          ? (const struct m2m_picture *)s->picture
+                                          : NULL;
+        if (p && p->m == m && p->generation == m->generation)
+            ret = surface_ensure_backing(s);
+    }
+    return ret;
+}
+
 /* a larger picture takes longer: a 4K one, four times a 1080p one's */
 static uint64_t quiet_ms(const struct context *ctx)
 {
@@ -894,6 +910,8 @@ static int m2m_sync(struct driver *drv, struct context *ctx, VASurfaceID id, boo
     /* STOP starts no drain while CAPTURE is not streaming: no LAST would come */
     if (!m->capture.streaming || (!last && monotonic_ms() - m->active_ms < quiet_ms(ctx)))
         return 0;
+    if ((ret = free_capture(drv, m)) < 0)
+        return ret;
     /* a decoder that cannot drain now, as Cedrus's JPEG, may still hand the picture out */
     if (decoder_command(m, V4L2_DEC_CMD_STOP) < 0)
         return (ret = service(drv, m, id, false, SYNC_WAIT_MS)) > 0 ? 0 : ret ? ret : -ETIMEDOUT;
