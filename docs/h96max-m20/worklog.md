@@ -2955,3 +2955,9 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - A second VA suite run in a boot that had seen module swaps left the HEVC core unusable: every HEVC
   and VP9 session aborted with nothing else logged, `meson_vdec` reloaded or not; a reboot cleared
   it. Not reproduced since.
+- Tried and dropped: a 200 ms limit for a stall in the header search (the vendor's), 400 ms kept
+  mid-picture. `video.py`'s H.264 suites passed (27 stalls at 200 ms, 43 at 400), but in the VA
+  suite with the desktop stopped 17 of `h264-high`'s 20 damaged streams still ran over 3.5 s,
+  against 15 at 400 ms; shorter stalls alone don't bring a damaged stream within it.
+- The first run of that suite had labwc and Sunshine up: every codec about 15% slower, `h264-odd`
+  38.1 dB and MPEG-2 a worst 32.7; with them stopped, 30 of 30 identical and 66.4.
