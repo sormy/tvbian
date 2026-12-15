@@ -17,6 +17,10 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] DDR rate changes that never hang the SoC, and a cooling device on them. BL31 v1.21, rkbin's
       newest, hangs within a few changes on both kernels, so the driver offers the loader's rate
       alone.
+- [ ] The encoder recovers from a timeout or fault on next2 7.3.9: on the HK1, 2026-12-15, a debug
+      build kexec'd from vendor 6.1, `video.py`'s `failure` left the next H.264 and HEVC encodes
+      broken, and the HEVC timeout case hung the box. Not yet seen on a boot through U-Boot; the
+      3518 passed them on 2026-11-24.
 - [ ] A `TVB_BUILD_DEBUG=1` next2 boots through U-Boot: on the HK1, 2026-12-15, the debug kernel
       booted once by `boot_once.py` stayed dark before its initramfs, where kexec boots it.
 - [ ] A decoder timeout during `stop_streaming` recovered without a kernel warning. On the RK3528

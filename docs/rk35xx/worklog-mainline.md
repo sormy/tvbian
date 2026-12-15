@@ -3117,3 +3117,17 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
 - The gamma inversion on composite can't be shown: next2's VP1 has no `GAMMA_LUT`, only VP0 has.
 - VP0's gamma on a monitor over HDMI, 2256x1504: colour bars, the CRTC's `GAMMA_LUT` switched
   between an inversion and none every 8 s, each commit error 0: the owner saw the negative and back.
+
+## 2026-12-15 — a decode killed while its jobs wait out the watchdog
+
+- `stop_streaming` in link mode waits 2 s for the decoder's jobs, but each ends by its own 2 s
+  watchdog: a full link can take 4 s. A debug mode for it: `fail_next_job=3` drops the decoder's
+  interrupts until the watchdog fires; `video.py`'s `failure` kills a decode 0.5 s into it.
+- On the HK1, `7.3.9-tvb-rk35xx-next2-debug` kexec'd from 6.1: the stall taken, no oops or warning,
+  the next HEVC decode right. How many watchdogs fired was not recorded; the case now counts them.
+  Not reproduced, so no fix yet.
+- The same run's encoder cases: after a timeout or a fault the next H.264 and HEVC encodes broken,
+  then the HEVC timeout case hung the box, which came back on 6.1. Seen only after a kexec from 6.1.
+- Wrong turn: to retry on a boot through U-Boot, the debug kernel installed with its module packages
+  and booted once by `boot_once.py`. It stayed dark before its initramfs, so the menu was never
+  restored, and two power cycles on port 0 booted it again. The HK1 waits for hands.
