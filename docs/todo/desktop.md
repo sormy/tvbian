@@ -480,9 +480,10 @@ to probe:
 - [ ] **Panfrost refuses a dma-buf it cannot import**: given a `memfd`, `panfrost_bo_import` gets no
       GEM handle and dereferences the missing buffer (`pan_bo.c:494`): Sunshine crashed on the H313,
       where lima returns `EGL_BAD_ALLOC`. A Mesa patch upstream can take.
-- [ ] **Sunshine streams the H313's desktop at 60**: 26.9 new pictures a second with the writeback
-      at 59.7. The video engine is the limit: its H.264 VA encode at 1616x1080 runs 49 a second
-      alone and 32 while mpv decodes the clip on it.
+- [ ] **Sunshine streams the H313's desktop at 60**: 35 to 38 received a second, host latency 62 to
+      69 ms, with the writeback at 59.7 (6.18.68-1, Sunshine `0004` sizing its buffer to whole
+      macroblocks). The video engine is the limit: its H.264 VA encode at 1616x1080 runs 53 a second
+      alone, 18.6 ms a frame, and shares the engine with mpv's decode of the clip.
 - [ ] **Sunshine's GPU copy without its NV12 conversion**, where the display driver has no
       writeback: the capture converted on a 2D engine or taken by the encoder as RGB, the GPU
       drawing it once. Appendix below.

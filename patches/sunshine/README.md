@@ -36,7 +36,9 @@ imports each capture as a surface and encodes it where it lies: no GPU copy or c
 stream is the screen fitted into the size the client asked for, its shape kept and never larger, its
 width a multiple of 16. A writeback may scale to some sizes only: one frame is captured at that
 size, then at half the screen fitted, then at the screen's own, and the first filled is the
-stream's. Where none is, the RGB capture and its scaling serve as before. The log says
+stream's. Where none is, the RGB capture and its scaling serve as before. Each buffer holds whole
+16-row macroblocks past its last row, as an encoder may read them: one short of the encoder's own
+buffer is copied on the CPU each frame instead. The log says
 `Capturing NV12 at <size> through the display's writeback`.
 
 `0006`: a writeback capture is answered at the commit that carries it, its pixels a refresh or two

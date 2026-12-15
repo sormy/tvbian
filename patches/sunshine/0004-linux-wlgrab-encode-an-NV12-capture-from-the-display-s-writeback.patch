@@ -190,7 +190,7 @@ index 086cc2c..be69924 100644
  #include <sys/mman.h>
  #include <unistd.h>
  #include <wayland-client.h>
-@@ -34,6 +36,31 @@ extern const wl_interface wl_output_interface;  ///< Wayland output interface.
+@@ -34,6 +36,44 @@ extern const wl_interface wl_output_interface;  ///< Wayland output interface.
  
  using namespace std::literals;
  
@@ -216,6 +216,19 @@ index 086cc2c..be69924 100644
 +    const int ret = ioctl(heap, DMA_HEAP_IOCTL_ALLOC, &allocation);
 +    close(heap);
 +    return ret < 0 ? -1 : static_cast<int>(allocation.fd);
++  }
++
++  /**
++   * @brief An NV12 buffer's size, its chroma right after its luma rows.
++   * @details Room for whole 16-row macroblocks past the last row, which an encoder may read.
++   * @param pitch Bytes a row.
++   * @param height Rows of luma.
++   * @return The buffer's size in bytes.
++   */
++  std::size_t nv12_buffer_size(std::uint32_t pitch, std::uint32_t height) {
++    constexpr std::uint32_t MACROBLOCK_ROWS = 16;
++    const std::uint32_t rows = (height + MACROBLOCK_ROWS - 1) / MACROBLOCK_ROWS * MACROBLOCK_ROWS;
++    return std::size_t {pitch} * rows * 3 / 2;
 +  }
 +}  // namespace
 +
@@ -265,7 +278,7 @@ index 086cc2c..be69924 100644
 +        // rows packed, as a capture's
 +        const auto pitch = static_cast<std::uint32_t>(trial->width);
 +        const auto luma_size = pitch * static_cast<std::uint32_t>(trial->height);
-+        trial->fd = dma_heap_alloc(luma_size + luma_size / 2);
++        trial->fd = dma_heap_alloc(nv12_buffer_size(pitch, static_cast<std::uint32_t>(trial->height)));
 +        if (trial->fd < 0) {
 +          trial->taken = false;
 +          return;
@@ -329,7 +342,7 @@ index 086cc2c..be69924 100644
 +    // rows packed: a writeback may have no stride register of its own
 +    const std::uint32_t pitch = nv12_width;
 +    const std::uint32_t luma_size = pitch * nv12_height;
-+    const int fd = dma_heap_alloc(luma_size + luma_size / 2);
++    const int fd = dma_heap_alloc(nv12_buffer_size(pitch, nv12_height));
 +    if (fd < 0) {
 +      BOOST_LOG(warning) << "[wayland] No NV12 buffer from "sv << DMA_HEAP << ": "sv << std::strerror(errno);
 +      return false;

@@ -1073,3 +1073,20 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - The box ran Debian's `libliftoff0 0.5.0-1.1`: the baseline reset had purged ours, and my reinstall
   of the held desktop stack missed it. Ours installed: the video plane at zpos 1 over the primary's
   0, and the stream at 27.5 new pictures a second.
+
+## 2026-12-14 — the H313's stream copied each frame on the CPU
+
+- On 6.18.68-1, local wlroots, labwc, libliftoff, `tvb-va-driver` and Sunshine: `strace` on Sunshine
+  showed every encoder input queued with length 2,626,000, the cedrus encoder's own buffer.
+  Sunshine's NV12 buffer at 1616x1080 is 2,617,920, short of the encoder's `sizeimage`, so the VA
+  driver copied each capture into its own buffer on the CPU.
+- `0004` now sizes the buffer to whole 16-row macroblocks, 2,637,824: every input queued directly.
+  Received 35.3, 37.0 and 38.0 a second against 26.6 to 27.5; host latency 66 to 69 ms against 118.
+- A wait in the VA driver on the buffer's write fence before the direct queue made no difference:
+  older frames 0, 1, 3 with it and 1, 1, 0 without, none torn, in 591 each. Dropped.
+- Streams then turned black after the first one each time. The stream check's output-off probe
+  cycles HDMI; after it, Sunshine asked for 3 captures and got 1, labwc logged one
+  `Atomic commit failed: Device or resource busy` a stream (its log is on tty7, read from
+  `/dev/vcs7`). Without the probe, 3 of 3 streams stayed live. A todo on the desktop page.
+- labwc exited once, 20 s after a gdb with breakpoints in it detached on its timeout: no core, no
+  log line. Not repeated; gdb stays off a live compositor.
