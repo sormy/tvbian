@@ -1,0 +1,19 @@
+#!/bin/sh
+# A kernel entered for a trial (kexec_once.py's tvb.trial) that cannot serve goes back on its own:
+# a reboot boots the menu's default. Serving: a default route and a root it can write.
+set -u
+DEADLINE_S=300
+POLL_S=5
+CHECK=/var/tmp/.tvb-trial-check
+
+waited=0
+while [ "$waited" -lt "$DEADLINE_S" ]; do
+	if ip route show default | grep -q . && touch "$CHECK" 2>/dev/null; then
+		rm -f "$CHECK"
+		exit 0
+	fi
+	sleep "$POLL_S"
+	waited=$((waited + POLL_S))
+done
+echo "tvb-trial-guard: $(uname -r) has no network or no writable root after ${DEADLINE_S} s: rebooting to the default" >/dev/kmsg
+systemctl reboot

@@ -1031,3 +1031,15 @@
 - The rebuilt kernel by `kexec_once.py --tree=`: the driver bound, pin 150
   `ffa90000.ir-power-key gpio4:662 function pwm3 group ir-rx-gpio`, its interrupt GIC 86, `rc0` up.
   `systemctl poweroff` at 00:35:54: still off at 00:40:56, nobody pressing. Back by the strip.
+
+## 2026-12-15 — a trial kernel with no network comes back on its own
+
+- `tvb-base`'s `tvb-trial-guard.service`, run only on a command line with `tvb.trial`, which
+  `kexec_once.py` now adds: no default route or no writable root within 300 s, a reboot to the
+  menu's default. Installed by hand for the test, 6.1.172 the default.
+- Next2 7.3.9 by `kexec_once.py` with Wi-Fi, the HK1's only network: the guard saw a route and
+  exited in 5 s. With `module_blacklist=aic8800_fdrv,aic8800_bsp` (`modprobe.blacklist=` does not
+  stop a module loaded by name): unreachable at 120 s, and at 300 s "tvb-trial-guard:
+  7.3.9-tvb-rk35xx-next2 has no network or no writable root after 300 s: rebooting to the default";
+  back on 6.1.172 352 s after the kexec, no power cycle.
+- The hand-installed guard removed; the HK1 as found.

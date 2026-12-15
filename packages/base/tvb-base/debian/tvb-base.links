@@ -1,2 +1,3 @@
 usr/lib/systemd/system/tvb-journal-ram.service usr/lib/systemd/system/multi-user.target.wants/tvb-journal-ram.service
 usr/lib/systemd/system/tvb-journal-spill.timer usr/lib/systemd/system/timers.target.wants/tvb-journal-spill.timer
+usr/lib/systemd/system/tvb-trial-guard.service usr/lib/systemd/system/multi-user.target.wants/tvb-trial-guard.service

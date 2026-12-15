@@ -3,7 +3,9 @@
 watchdog's or a power cycle's, boots the menu's default again.
 
     python3 kexec_once.py <release> [--tree=<file>] [--kernel=<file>] [word ...]
-Each word is added to the entry's command line, for this boot alone.
+Each word is added to the entry's command line, for this boot alone, and tvb.trial with them:
+tvb-base's trial guard reboots to the default a kernel that reaches no network or cannot write its
+root.
 
 The menu's entry for release boots: its kernel and tree, or the ones under test --kernel and --tree
 name, the installed ones left as they are. The tree gets what U-Boot adds to a tree it boots, taken
@@ -20,6 +22,8 @@ MENU = Path("/boot/extlinux/extlinux.conf")
 RECOVERY_SUFFIX = "r"
 LIVE_TREE = Path("/proc/device-tree")
 KEXEC_TREE = Path("/var/tmp/kexec.dtb")
+# the command line word tvb-base's tvb-trial-guard.service acts on
+TRIAL_WORD = "tvb.trial"
 CELL_BYTES = 4
 
 
@@ -139,7 +143,7 @@ def main() -> None:
     shutil.copyfile(lines["fdt"], KEXEC_TREE)
     for put in boot_fixups(LIVE_TREE, node_paths(KEXEC_TREE)):
         subprocess.run(fdtput_command(KEXEC_TREE, *put), check=True)
-    subprocess.run(kexec_load_command(lines, KEXEC_TREE, extra), check=True)
+    subprocess.run(kexec_load_command(lines, KEXEC_TREE, extra + [TRIAL_WORD]), check=True)
     print(
         f"{lines['linux']} loaded with {lines['fdt']}; kexec now, the menu and installed files"
         " unchanged"

@@ -1,0 +1,7 @@
+[Unit]
+Description=Back to the default kernel when a trial kernel cannot serve
+ConditionKernelCommandLine=tvb.trial
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/tvb/trial-guard

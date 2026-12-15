@@ -8,8 +8,6 @@ below.
 - [ ] **DDC/CI on every board, from one mechanism**: each board's own patch carries its DDC bus, and
       the HK1's lacked it unnoticed; a `display.py` check reaching the monitor at 0x37, no
       `ddcutil`.
-- [ ] **A regression's kernel under test cannot strand a box**: a kernel that boots but cannot write
-      its root, or never reaches the network, comes back to the box's default unattended.
 - [ ] **A box's default kernel survives a kernel install**: the default the regression restores
       holds after `u-boot-update` runs, which today makes the newest kernel the default.
 - [ ] **To consider: keymaps generated from the vendor's table**, so a copy cannot skip Rockchip's
@@ -174,11 +172,6 @@ below.
 - [ ] **`tools/dtcx/bases/`: out of `tools/`.** Each `.conf` describes a kernel's or a U-Boot's
       trees, headers and vendor properties: data beside what it describes, not tool code. The
       boards' `BOARD_*_DTB_SOURCE` and `_TARGET` name them.
-
-- [ ] **`./build.sh kernel`: a test kernel under its own release name**, installed beside the
-      known-good one so the boot menu keeps a fallback. Kbuild appends `LOCALVERSION` from the
-      environment; `run` does not pass it into the container, and the driver packages must follow
-      the new release.
 
 - [ ] **`patches/linux-sunxi/`: folders by subsystem.** 255 patches in one list, ours squeezed into
       the gaps of LibreELEC's numbering, `0099` against its `0100`. Split by the files a patch

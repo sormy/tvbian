@@ -253,7 +253,8 @@ on a box, and say when it's free. A box vanishing mid-run looks like a hang to t
 - **Enter a kernel or tree under test by `tools/validate/kexec_once.py`**, from the known-good
   default, with `--kernel=` or `--tree=`. Never a bare `kexec -l`: on arm64 it boots the running
   tree. Any reset falls back to the default. Without kexec, `tools/validate/boot_once.py` boots it
-  once. Install the package only after it boots and passes.
+  once. Install the package only after it boots and passes. A kernel so entered that reaches no
+  network or cannot write its root reboots to the default after 300 s, by `tvb-base`'s trial guard.
 - **kexec doesn't test a boot through U-Boot.** Boot a new kernel through U-Boot once on a box with
   serial attached, before any other box does.
 - **Installing a kernel moves the menu default to it.** Point `default` in `extlinux.conf` back at
