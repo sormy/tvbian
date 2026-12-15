@@ -285,3 +285,9 @@ kernel's `vdin` driver is the next source.
   next packet is written can lose it.
 - Left: the ucode's frame mode, each frame's size given to the decoder (`HEVC_DECODE_SIZE`) so it
   never searches, as `0057` does for H.264 on the multi-instance microcode.
+- The vendor's frame mode (`media_modules-aml` 4.9 `vvp9.c`, `ammvdec_vp9`): its `VIDEO_DEC_VP9_MMU`
+  microcode, and per chunk `HEVC_SHIFT_BYTE_COUNT` 0, `HEVC_DECODE_SIZE` the chunk's size plus its
+  offset's misalignment, `HEVC_DECODE_COUNT` the slice index. The GXLX2 already runs `g12a_vp9.bin`,
+  the M20's own build; whether it is that microcode is the first check.
+- Not padding: the stream fetch reads past the write pointer and keeps what it read, so a header
+  written there after is missed; 16 KiB of zeros lost as many.
