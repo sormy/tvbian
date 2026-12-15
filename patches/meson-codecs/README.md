@@ -85,6 +85,7 @@ in-tree: `patches/linux-meson/` `0002` puts meson-sm1-codecs's decoder under
 | `0075` | MJPEG: a damaged picture's overrun kept out of the next, by padding        |
 | `0076` | H.264 encode: the colour range declared in a VUI                           |
 | `0077` | HEVC encode: the colour range declared in a VUI                            |
+| `0078` | H.264 multi: the padding read after a switch counted, slices kept          |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |

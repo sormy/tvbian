@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Tue, 15 Dec 2026 05:40:00 -0500
+Subject: [PATCH] media: meson: vdec: h264-multi counts the padding it reads after a switch
+
+After a context switch the multi-instance firmware reads on from the
+last payload's end, through that chunk's 4 KiB of padding, and counts
+it against the next chunk's bit budget. A picture of one slice still
+fits; one of several is cut after its first slice, the firmware asks
+for data, the picture is finished there, and the next slice aborts the
+session. On the GXLX2, a four-slice 640x360 H.264 stream: the first
+picture alone, then "unable to begin H.264 picture: -22" for each.
+
+Give the firmware the bytes from where it reads to this chunk's end.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+diff --git a/vdec/codec_h264_g12a.c b/vdec/codec_h264_g12a.c
+index 088a1fc..2a6146b 100644
+--- a/vdec/codec_h264_g12a.c
++++ b/vdec/codec_h264_g12a.c
+@@ -751,6 +751,18 @@ unlock:
+ 	return ret;
+ }
+ 
++/*
++ * The bytes the firmware reads to this chunk's end: after a context switch it reads on from the
++ * last payload's end, through that chunk's padding, and counts it against this one.
++ */
++static u32 codec_h264_multi_bytes_to_read(struct amvdec_session *sess, u32 payload_size)
++{
++	u32 start = sess->vififo_paddr + sess->last_offset;
++	u32 read = amvdec_read_dos(sess->core, VLD_MEM_VIFIFO_CURR_PTR);
++
++	return (start - read + sess->vififo_size) % sess->vififo_size + payload_size;
++}
++
+ static void codec_h264_multi_input_queued(struct amvdec_session *sess,
+ 					  u32 payload_size)
+ {
+@@ -772,12 +784,11 @@ static void codec_h264_multi_input_queued(struct amvdec_session *sess,
+ 		h264->held_size += payload_size;
+ 		goto unlock;
+ 	}
+-	payload_size += h264->held_size;
+ 	h264->held_size = 0;
+-	h264->input_size = payload_size;
++	h264->input_size = codec_h264_multi_bytes_to_read(sess, payload_size);
+ 	h264->input_pending = true;
+-	amvdec_write_dos(sess->core, H264_MULTI_DECODE_SIZE, payload_size);
+-	amvdec_write_dos(sess->core, VIFF_BIT_CNT, payload_size * 8);
++	amvdec_write_dos(sess->core, H264_MULTI_DECODE_SIZE, h264->input_size);
++	amvdec_write_dos(sess->core, VIFF_BIT_CNT, h264->input_size * 8);
+ 	if (!READ_ONCE(h264->waiting_for_input))
+ 		goto unlock;
+ 
