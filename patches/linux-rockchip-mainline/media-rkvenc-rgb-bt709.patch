@@ -1,0 +1,134 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] media: rockchip: rkvenc: Convert an RGB source by BT.709 where asked
+
+The VEPU540C converts an RGB source to YCbCr by BT.601's matrix
+whatever the client asks, and the stream says so. A streamer marks a
+desktop's picture BT.709, as FFmpeg's v4l2m2m passes it in the OUTPUT
+format's ycbcr_enc, and compares the stream against it: 22 dB.
+
+Where the source's format asks BT.709, convert by its matrix, in
+limited range, and say BT.709 in the VUI, with the format's primaries
+and transfer. BT.601 stays the default, and JPEG keeps JFIF's.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ .../platform/rockchip/rkvenc/rkvenc-v4l2.c    | 22 ++++++++++---
+ .../rockchip/rkvenc/rkvenc-vepu540c.c         | 32 +++++++++++++------
+ .../platform/rockchip/rkvenc/rkvenc-vepu541.h |  2 ++
+ 3 files changed, 42 insertions(+), 14 deletions(-)
+
+diff --git a/drivers/media/platform/rockchip/rkvenc/rkvenc-v4l2.c b/drivers/media/platform/rockchip/rkvenc/rkvenc-v4l2.c
+index 0d58bf8..116f3a8 100644
+--- a/drivers/media/platform/rockchip/rkvenc/rkvenc-v4l2.c
++++ b/drivers/media/platform/rockchip/rkvenc/rkvenc-v4l2.c
+@@ -155,11 +155,19 @@ static u8 rkvenc_h273_matrix(enum v4l2_ycbcr_encoding enc)
+ 	}
+ }
+ 
++/* an RGB source the client asks converted by BT.709, as a streamer marks a desktop's picture */
++static bool rkvenc_rgb_bt709(const struct rkvenc_ctx *ctx)
++{
++	return rkvenc_rgb_source(ctx) && ctx->codec != RKVENC_CODEC_JPEG &&
++	       (ctx->src_pix.ycbcr_enc == V4L2_YCBCR_ENC_709 ||
++		ctx->src_pix.ycbcr_enc == V4L2_YCBCR_ENC_XV709);
++}
++
+ /*
+  * The stream's video signal, as the source's format gives it: an RGB source is converted to
+- * limited-range BT.601; grey is full range, as FFmpeg and capture software hand it, unless its
+- * format says limited; a YUV source's range and colour as its format says, V4L2's defaults
+- * resolved.
++ * limited range by BT.601's matrix, or BT.709's where asked; grey is full range, as FFmpeg and
++ * capture software hand it, unless its format says limited; a YUV source's range and colour as its
++ * format says, V4L2's defaults resolved.
+  */
+ void rkvenc_signal_of(const struct rkvenc_ctx *ctx, struct rkvenc_signal *signal)
+ {
+@@ -172,7 +180,12 @@ void rkvenc_signal_of(const struct rkvenc_ctx *ctx, struct rkvenc_signal *signal
+ 	signal->matrix = H273_UNSPECIFIED;
+ 	if (rkvenc_rgb_source(ctx)) {
+ 		signal->full_range = false;
+-		signal->matrix = H273_SMPTE170M;
++		signal->matrix = rkvenc_rgb_bt709(ctx) ? H273_BT709 : H273_SMPTE170M;
++		if (pix->colorspace != V4L2_COLORSPACE_DEFAULT) {
++			signal->primaries = rkvenc_h273_primaries(pix->colorspace);
++			signal->transfer = rkvenc_h273_transfer(pix->xfer_func ?:
++				V4L2_MAP_XFER_FUNC_DEFAULT(pix->colorspace));
++		}
+ 		return;
+ 	}
+ 	if (pix->pixelformat == V4L2_PIX_FMT_GREY) {
+@@ -423,6 +436,7 @@ static void rkvenc_src_setup(struct rkvenc_ctx *ctx, struct vb2_buffer *vb,
+ 	s->rbuv_swap = fmt->rbuv_swap;
+ 	s->alpha_swap = fmt->alpha_swap;
+ 	s->full_range = ctx->codec == RKVENC_CODEC_JPEG;
++	s->bt709 = rkvenc_rgb_bt709(ctx);
+ 	s->stride[0] = pix->plane_fmt[0].bytesperline;
+ 	/* one buffer's chroma stride is the luma's in proportion, as V4L2 lays it */
+ 	if (info->mem_planes > 1)
+diff --git a/drivers/media/platform/rockchip/rkvenc/rkvenc-vepu540c.c b/drivers/media/platform/rockchip/rkvenc/rkvenc-vepu540c.c
+index cdf38cb..95f5438 100644
+--- a/drivers/media/platform/rockchip/rkvenc/rkvenc-vepu540c.c
++++ b/drivers/media/platform/rockchip/rkvenc/rkvenc-vepu540c.c
+@@ -253,18 +253,30 @@ static const struct vepu540c_src_regs vepu540c_jpeg_src = {
+ #define VEPU540C_CSC(w)		((w) & 0x1ff)
+ 
+ /*
+- * RGB to BT.601 YCbCr in 1/256, Y, U, V rows of R, G, B: limited range, as
+- * a video stream's VUI says, and full, as JFIF has it; then Y's offset.
++ * RGB to YCbCr in 1/256, Y, U, V rows of R, G, B, by BT.601's matrix and BT.709's: limited range,
++ * as a video stream's VUI says, and full, as JFIF has it; then Y's offset.
+  */
+-static const u32 vepu540c_rgb2yuv[2][3][3] = {
++static const u32 vepu540c_rgb2yuv[2][2][3][3] = {
+ 	{
+-		{ VEPU540C_CSC(66), VEPU540C_CSC(129), VEPU540C_CSC(25) },
+-		{ VEPU540C_CSC(-38), VEPU540C_CSC(-74), VEPU540C_CSC(112) },
+-		{ VEPU540C_CSC(112), VEPU540C_CSC(-94), VEPU540C_CSC(-18) },
++		{
++			{ VEPU540C_CSC(66), VEPU540C_CSC(129), VEPU540C_CSC(25) },
++			{ VEPU540C_CSC(-38), VEPU540C_CSC(-74), VEPU540C_CSC(112) },
++			{ VEPU540C_CSC(112), VEPU540C_CSC(-94), VEPU540C_CSC(-18) },
++		}, {
++			{ VEPU540C_CSC(77), VEPU540C_CSC(150), VEPU540C_CSC(29) },
++			{ VEPU540C_CSC(-43), VEPU540C_CSC(-85), VEPU540C_CSC(128) },
++			{ VEPU540C_CSC(128), VEPU540C_CSC(-107), VEPU540C_CSC(-21) },
++		},
+ 	}, {
+-		{ VEPU540C_CSC(77), VEPU540C_CSC(150), VEPU540C_CSC(29) },
+-		{ VEPU540C_CSC(-43), VEPU540C_CSC(-85), VEPU540C_CSC(128) },
+-		{ VEPU540C_CSC(128), VEPU540C_CSC(-107), VEPU540C_CSC(-21) },
++		{
++			{ VEPU540C_CSC(47), VEPU540C_CSC(157), VEPU540C_CSC(16) },
++			{ VEPU540C_CSC(-26), VEPU540C_CSC(-86), VEPU540C_CSC(112) },
++			{ VEPU540C_CSC(112), VEPU540C_CSC(-102), VEPU540C_CSC(-10) },
++		}, {
++			{ VEPU540C_CSC(54), VEPU540C_CSC(183), VEPU540C_CSC(19) },
++			{ VEPU540C_CSC(-29), VEPU540C_CSC(-99), VEPU540C_CSC(128) },
++			{ VEPU540C_CSC(128), VEPU540C_CSC(-116), VEPU540C_CSC(-12) },
++		},
+ 	},
+ };
+ 
+@@ -287,7 +299,7 @@ static void vepu540c_src_build(const struct rkvenc_src *src,
+ 	vepu540c_set(img, r->fmt, fmt);
+ 
+ 	if (src->cfmt <= RKVENC_CFMT_BGR565) {
+-		const u32 (*w)[3] = vepu540c_rgb2yuv[src->full_range];
++		const u32 (*w)[3] = vepu540c_rgb2yuv[src->bt709][src->full_range];
+ 
+ 		for (i = 0; i < ARRAY_SIZE(r->udf); i++)
+ 			vepu540c_set(img, r->udf[i],
+diff --git a/drivers/media/platform/rockchip/rkvenc/rkvenc-vepu541.h b/drivers/media/platform/rockchip/rkvenc/rkvenc-vepu541.h
+index 3f4e0bd..78a7cde 100644
+--- a/drivers/media/platform/rockchip/rkvenc/rkvenc-vepu541.h
++++ b/drivers/media/platform/rockchip/rkvenc/rkvenc-vepu541.h
+@@ -50,6 +50,8 @@ struct rkvenc_src {
+ 	bool rbuv_swap;
+ 	bool alpha_swap;
+ 	bool full_range;
++	/* an RGB source converted by BT.709's matrix, not BT.601's */
++	bool bt709;
+ };
+ 
+ struct rkvenc_bs {
