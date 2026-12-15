@@ -209,6 +209,22 @@ class CountedRefusalTest(unittest.TestCase):
                 self.assertEqual(rec["verdict"], verdict)
 
 
+class ConcealRefusalTest(unittest.TestCase):
+    REFUSED = "[ 9.1] meson-vdec c8820000.video-codec: H.264 4:2:2: past the decoder's 4:2:0"
+
+    def test_a_damaged_stream_the_driver_refuses_is_refused_not_broken(self) -> None:
+        for kernel, verdict in (([self.REFUSED], "refused"), ([], "broken")):
+            with self.subTest(kernel=kernel), mock.patch.multiple(
+                video,
+                damaged=mock.Mock(return_value="d.mkv"),
+                framemd5=mock.Mock(side_effect=[([], "capture POLLERR"), (["f"] * 3, "")]),
+                dmesg_lines=mock.Mock(side_effect=[[], kernel]),
+                kernel_errors=mock.Mock(return_value=[]),
+            ), mock.patch.object(video.os, "remove"):
+                rec = video.conceal_case("ffmpeg", "meson", "h264422", "c.mkv")
+                self.assertEqual(rec["verdict"], verdict)
+
+
 class MemoryTest(unittest.TestCase):
     ALLOC = "[ 75.5] rkvdec ff740000.video-codec: dma alloc of size 134217728 failed"
 

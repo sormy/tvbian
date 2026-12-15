@@ -1304,7 +1304,7 @@ def conceal_case(ff, engine, codec, clip):
     sw = len(framemd5(ff, [], bad, "")[0])
     os.remove(bad)
     r = {"frames_hw": hw, "frames_sw": sw, "kernel": errs[:3]}
-    if re.search(eng["fallback"], log):
+    if re.search(eng["fallback"], log) or driver_refused(eng, hw, before):
         return dict(r, verdict="refused")
     return dict(r, verdict="pass" if hw and hw >= sw and not errs else "broken")
 
