@@ -459,3 +459,17 @@ The vendor kernel, 6.1: its patches and fixes.
   hwaccel's init: `-debug pict` shows slice-structured mode (`SS`) and `rnd:1` on every stream, and
   `0019`'s check refuses both. Even at 30000/1001 and all-intra.
 - The HK1 back on 6.1.172 through U-Boot; no next2 files left on it.
+
+## 2026-12-15 — vendor 6.12 reads vendor storage from the eMMC
+
+- `develop-6.12` has neither `drivers/soc/rockchip/sdmmc_vendor_storage.c` nor
+  `drivers/mmc/host/rk_sdmmc_ops.c`, nor `this_card` in `drivers/mmc/core/block.c`, which the second
+  reads the eMMC through; its Kconfig lost `ROCKCHIP_MMC_VENDOR_STORAGE`. `develop-6.1` has all
+  three.
+- `6.12/soc-rockchip-mmc-vendor-storage`: the three from `develop-6.1` as written there, and
+  `CONFIG_ROCKCHIP_MMC_VENDOR_STORAGE=y` in `rk35xx-next.fragment`.
+- The 3518D, from 6.1.172-9 by `kexec_once.py --kernel=` into a local 6.12.69 with
+  `tvb-swt6621s-modules`: `/dev/vendor_storage` present, "vendor storage:20190527 ret = 0"; items 1
+  to 5 read through `VENDOR_READ_IO` byte for byte as on 6.1 (the serial, 14 bytes; the LAN item,
+  12; Wi-Fi, Bluetooth and item 5 absent on both), `wlan0` `fe:fd:fc:c4:f3:27` on both.
+- The 3518D back on 6.1.172 through U-Boot; no 6.12 files left on it.

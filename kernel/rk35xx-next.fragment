@@ -15,3 +15,5 @@
 CONFIG_HARDLOCKUP_DETECTOR_PREFER_BUDDY=y
 # systemd's automounts, binfmt_misc's among them; 6.1's defconfig has it, 6.12's does not
 CONFIG_AUTOFS_FS=y
+# vendor storage on the eMMC, which 6.12 dropped: the serial number and addresses stored there
+CONFIG_ROCKCHIP_MMC_VENDOR_STORAGE=y

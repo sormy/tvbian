@@ -33,8 +33,6 @@ then missing features, the most used first; then performance short of stock or t
       1280x720 NV12 video scaled to 1920x1080 under the cursor plane, at the centre, the top and
       either side, each capture as without the cursor. Next: a decoder's AFBC frame under it, as
       Chromium shows, and the screen itself if writeback still sees nothing.
-- [ ] **Vendor 6.12 reads vendor storage from the eMMC**, as 6.1 does: Rockchip's 6.12 series
-      dropped `sdmmc_vendor_storage.c`, so it has no `/dev/vendor_storage` on any eMMC box.
 - [ ] **6.1: writeback at 4K captures the frame shown, or refuses the capture.** A capture whose
       FIFO filled is refused now; 1 large 32-bit capture of 140 on 6.1 still came back part black,
       no FIFO-full seen for it. See the appendix.
