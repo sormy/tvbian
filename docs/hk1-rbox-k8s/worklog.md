@@ -1006,3 +1006,19 @@
 - The decode suite on that build against the untrimmed 7.1.6: 127 cases in 867 s, the same but four.
   VP8, MPEG-1, MPEG-2 and MPEG-4 at 1920x1200 went from refused to broken: the build carried `9901`,
   an experiment lifting `0031`'s 1920x1088 limit on the legacy VPU's codecs.
+
+## 2026-12-15 — next2's sleep and power-off by the remote
+
+- A local next2 7.3.9 by `kexec_once.py` from 6.1. `systemctl suspend` at 23:53:05, `deep`; the
+  owner's power key woke it at 23:54:05, the same boot, the front clock back on.
+- `systemctl poweroff` at 23:55:12: off, then 6.1 booting at 23:55:53 with nobody pressing.
+- 6.1's `systemctl poweroff` at 23:57:11: still off at 23:59:41.
+- next2 again, power-off from a fresh kexec, no suspend before it, at 00:03:04: still off at
+  00:06:07. Brought back by the strip's port 0.
+- No screen on HDMI (`disconnected`), so not its hot-plug GPIO. next2's GPIO interrupts are
+  `gpio-ir-recv-irq` (GPIO4 C6) and `hdmi-hpd`, and the firmware's wake config has
+  `RKPM_GPIO_WKUP_EN`: any IR edge likely ends the power-off, untested. 34 IR interrupts by 190 s
+  after boot, none in the 4 minutes watched after.
+- 6.1's `remotectl-pwm ffa90030.pwm: Controller support pwrkey capture`: the PWM block matches the
+  power key's code itself (`rockchip_pwrmatch_set_pwrkey()` in the vendor's
+  `rockchip_pwm_remotectl.c`), and its interrupt is the wake.

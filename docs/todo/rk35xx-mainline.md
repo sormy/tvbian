@@ -7,6 +7,11 @@ then missing features, the most used first; then performance short of stock or t
 
 ## Bugs
 
+- [ ] **next2's power-off ends on the remote's power key alone**, as on the vendor kernel: there the
+      PWM block matches the power key in hardware (`remotectl-pwm`: "Controller support pwrkey
+      capture"); next2's IR is `gpio-ir-receiver`, and the firmware likely wakes on any of its
+      edges. The HK1 started 37 s after a next2 power-off, nobody pressing; 6.1 stayed off 150 s. A
+      fix programs the PWM block's power-key match at power-off prepare, the IR pin muxed to it.
 - [ ] **A decode that fills the memory has the OOM killer take the decoder, not a bystander**: a
       decode's buffers are charged to no process, so on the R69-1, next2 7.3.8, 1.4 GB, an 8K decode
       holding most of it left other processes' allocations to the killer, which took a systemd user
