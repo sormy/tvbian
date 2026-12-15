@@ -457,9 +457,12 @@ to probe:
       2026-12-14 on 7.3.9.
 - [ ] **Sunshine streams the M20's desktop at full rate**: on 6.18.68-1, 2256x1504 (test EDID), HEVC
       by VA, mpv playing a 1080p60 clip, Sunshine with `0009`: 11.0 to 11.4 received a second, 5.6
-      to 6.3 new pictures, host latency 229 to 241 ms. lima's fragment pipe is 98 % busy: labwc's
-      composite and screencopy 45 ms a frame, Sunshine's conversion 24 ms. A capture without the GPU
-      needs the VPU's VDIN1 loopback as a writeback connector (`amlogic.md`).
+      to 6.3 new pictures, host latency 229 to 241 ms. lima's fragment pipe 98 % busy, but not its
+      clock: pinned at 285 MHz 9.8 received and 5.0 new pictures, at 500 MHz 11.0 to 11.4 and 5.5 to
+      5.8. What sets the pace is not yet probed. A capture without the GPU needs the VPU's VDIN1
+      loopback as a writeback connector (`amlogic.md`).
+- [ ] **lima reaches its 744 MHz step**: on the M20 (6.18.68-1), `min_freq` and `max_freq` both
+      744000000 leave `cur_freq` at 500000000.
 - [ ] **The H313's stream back at its earlier rate**: on 6.18.68 with `0831`, `0838` and `0839`,
       41,000 s up, 25.7 to 29.8 received a second at 91 to 115 ms host latency, Sunshine `0008` and
       `0009` alike, where the same box gave 35 to 38 at 62 to 69 ms.

@@ -1194,3 +1194,7 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - H313 (writeback, NV12) after a fresh session, two streams each: `0008` 25.7 to 26.1 received, 113
   to 115 ms; `0009` 29.5 to 29.8, 91 to 92 ms; new pictures 20 to 24 both. Earlier the same box gave
   35 to 38 at 62 to 69 ms.
+- GPU clock split, `min_freq` = `max_freq` pinned, two streams each: 285 MHz 9.8 to 9.9 received,
+  5.0 new pictures, labwc's job 49.2 ms; 500 MHz 11.0 to 11.4, 5.5 to 5.8, 28.1 ms. Pinned at 744,
+  `cur_freq` read 500 (10.9 to 11.0, 5.4 to 5.5). A 1.75x clock gives 12 to 14 % more: not the GPU's
+  clock. What sets the pace: not yet probed.
