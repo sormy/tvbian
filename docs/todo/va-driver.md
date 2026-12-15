@@ -44,6 +44,10 @@ Highest first: a tier, then its items in order of reach.
       On `rk35xx` the decoder keeps pace from its first picture, both kernels: the appendix.
 - [ ] **`meson-gxl` VP9 read back exact on 6.18**: on the M20 on 6.18.67 inexact in 1 or 2 runs of
       10, with or without `meson-codecs/0059`; 7.3.8 0 of 10.
+- [ ] **`meson-gxl` VP9 pictures lent, not copied**: `meson-vdec`'s VP9 CAPTURE queue grants
+      what is asked past its 16-buffer minimum (20 asked, 20 given at 1080p and 4K, on the M20,
+      6.18.68-1, 419 MiB CMA free), but the driver asks for the minimum alone and copies every
+      picture out on the CPU. A few above it, as for H.264 and HEVC, lets it lend them.
 - [ ] **`meson-gxl` MPEG-4 Simple now and then wrong**: `mpeg4-sp` gives one picture at 22.8 dB in
       about one run in three, on either driver build.
 - [ ] **`meson-gxl` VC-1 with slices refuses every wrong picture after a drain**: `vc1-ap-slices`

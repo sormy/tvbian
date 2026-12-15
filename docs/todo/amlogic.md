@@ -144,10 +144,6 @@ then missing features, the most used first; then performance short of stock or t
       cache syncs (`V4L2_BUF_FLAG_NO_CACHE_INVALIDATE`, `_CLEAN`), 53 with them (`ffmpeg9`'s
       `v4l2m2m`): the 12 MB invalidate runs in the interrupt thread while the decoder waits. Moved
       to DQBUF it waits on the queue lock instead; completing pictures from a worker would hide it.
-- [ ] **VP9 pictures lent in place by `meson-vdec`**: its VP9 CAPTURE queue grants only the 16
-      buffers the decoder holds, so `tvb-va-driver` copies every picture out on the CPU. A few above
-      its minimum, as its H.264 and HEVC queues take, would let it lend them; CPU only, VP9 4K
-      through VA already plays at 99% of native.
 - [ ] **The Mali's fragment jobs at full speed after a kexec**: on the M20 they take 4.9 ms against
       1.17 ms after a boot through U-Boot, either kernel, the GPU at 744 MHz both ways; something
       U-Boot sets for the GPU the kernel does not.
