@@ -239,12 +239,12 @@ encoder to 1080p60 beside H.264's, VP9 Profile 2 to 8K24 and HDMI 2.1, no AV1.
 - Not yielding while the session is alone on the hardware, the next search started in place, on
   7.3.8 with `0063`: 12, 52, 4 and 12 pictures of 60, each exact, then the watchdog. The resume the
   yield passes through sets up what the next run needs.
-- The yield's round trip resumes nothing while the session is alone (read, 6.18.68 with `0074`):
-  `amvdec_m2m_job_start` returns at once for the current session, no `vdec_resume`. The next chunk
-  starts from the parser worker, the packet written and `input_queued` setting `DECODE_SIZE` and the
-  search. So the 4.5 ms is `job_finish`, the m2m core, `device_run` and the worker's scheduling,
-  plus the parser's 0.6 ms; why skipping it failed is still open. A timing run needs a clip longer
-  than the suite's 3 pictures: `-stream_loop` over one ends on `DQEVENT`.
+- Traced by ftrace on 6.18.68 with `0074`, a 300-picture 1080p High stream, 86 to 88 fps: a
+  picture's cycle is 12.7 ms. Yield to `device_run` 0.43 ms, to the codec's `run` through
+  `job_start`'s resume 0.4 ms, to `input_queued` 0.4 ms, to the first interrupt 0.25 ms; the
+  firmware then takes 8.9 ms from the slice to the picture done, and 0.6 ms to the next yield.
+  Scheduling and resume are 1.5 to 2 ms of it, not the 4.5 ms of 7.3.8's 4K trace; with none at all
+  the firmware's 8.9 ms against the legacy microcode's 5.9 still leaves about 94 fps.
 - Not the clock: VDEC1 decodes at 666 MHz (`fclk_div3`), the vendor's 4K rate, on 6.18.68-1; 500 MHz
   is only its idle reading.
 - The references stay in the client's CAPTURE buffers: a picture goes out while still one, and no
