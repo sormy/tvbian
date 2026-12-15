@@ -14,10 +14,18 @@ then missing features, the most used first; then performance short of stock or t
       vendor's `vmh264.c` keeps a pool of 64 (`BUFSPEC_POOL_SIZE`) and gives the firmware only
       `mDPB.size` canvas positions, mapping a free buffer onto a free position per picture
       (`get_buf_spec_by_canvas_pos`); ours ties a buffer to a position for good.
-- [ ] **Aborted H.264 sessions never hang the box**: on the M20, 6.18.68-1, a VA suite run had the
-      decoder abort a session over and over (`unable to begin H.264 picture`, fixed by `0078`), then
-      `H.264 firmware made no progress for 2000 ms` (status 0x83, mpc 0x5d), and the watchdog reset
-      the box (2026-12-15). A stall must end in a reset of the decoder, not of the box.
+- [ ] **Aborted H.264 sessions never hang the box**: twice on 2026-12-15 the M20 (6.18.68-1) reset
+      by its watchdog mid-way through the VA suite, once after
+      `H.264 firmware made no progress for     2000 ms` (status 0x83, mpc 0x5d). Not reproduced on
+      the same kernel since: 48 decodes of `h264-high` and `h264-baseline` through each path,
+      `h264-slices` through VA with 13 064 aborts, and the whole VA suite with eight such stalls,
+      each ending in an abort, the box up.
+- [ ] **A damaged H.264 header refused, not stalled on for 2 s**: in the VA suite's damage checks on
+      the M20 the firmware stalls before CAPTURE is set up (status 0x83, `capture=0`), and the
+      watchdog aborts it after 2 s: `va.damage.h264-high` over 3.5 s on 15 of 20 damaged streams.
+- [ ] **H.264 with many references through VA decodes right**: `va.decode.h264-refs` (x264
+      `-refs 6 -bf 3`) 18.0 dB on the M20, 6.18.68-1, with the VA driver's `f8d6709`; whether the
+      buffer pool's 11 explains it is open.
 - [ ] **`meson-vdec` keeps its pace beside `meson-venc`**: on the M20, 6.18.68-1, a 1080p60 H.264 VA
       decode's job (`amvdec_m2m_job_start` to `dst_buf_done`) takes a median 10.1 ms and at most
       12.4 alone, and a median 11.0, p99 19.3 and at most 20.5 beside an unpaced 1080p HEVC or H.264
