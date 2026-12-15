@@ -494,11 +494,11 @@ to probe:
       69 ms, with the writeback at 59.7 (6.18.68-1, Sunshine `0004` sizing its buffer to whole
       macroblocks). The video engine is the limit: its H.264 VA encode at 1616x1080 runs 53 a second
       alone, 18.6 ms a frame, and shares the engine with mpv's decode of the clip.
-- [ ] **Moonlight shows a writeback stream's black as black**: the writeback writes limited range
-      (black Y 16) and Sunshine `0004` declares it, yet Moonlight's Vulkan renderer forces full
-      range (`plvk.cpp`, `mapAvFrameToPlacebo`), so black shows as RGB 28 (H313, 6.18.68 with
-      `0838`). Moonlight asks for full range: the writeback writing full range when asked would
-      match.
+- [ ] **Moonlight shows a writeback stream's black as black**: its Vulkan renderer shows every
+      stream as full range, so the writeback writes full range for a stream (`Broadcast RGB` on its
+      connector, asked by wlroots `0010`) and Sunshine `0004` labels it so. On the H313 with
+      `linux-sunxi` `0839` black reads 0 (was 28); `0839` waits for review, the RK3528's writeback
+      for its own.
 - [ ] **Sunshine's GPU copy without its NV12 conversion**, where the display driver has no
       writeback: the capture converted on a 2D engine or taken by the encoder as RGB, the GPU
       drawing it once. Appendix below.
