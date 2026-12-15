@@ -483,9 +483,9 @@ to probe:
 - [ ] **Sunshine streams the H313's desktop at 60**: 26.9 new pictures a second with the writeback
       at 59.7. The video engine is the limit: its H.264 VA encode at 1616x1080 runs 49 a second
       alone and 32 while mpv decodes the clip on it.
-- [ ] **Sunshine's GPU copy without its NV12 conversion**, where a box has no writeback: the capture
-      converted on a 2D engine or taken by the encoder as RGB, the GPU drawing it once. Appendix
-      below.
+- [ ] **Sunshine's GPU copy without its NV12 conversion**, where the display driver has no
+      writeback: the capture converted on a 2D engine or taken by the encoder as RGB, the GPU
+      drawing it once. Appendix below.
 - [ ] **The writeback capture on `ext-image-copy-capture-v1`, sendable upstream**: wlroots `0010`
       extends `wlr-screencopy`, and takes a buffer smaller than the frame it announced. Durable: the
       backend's writeback and its capture split, one change each, the sizes a writeback takes
