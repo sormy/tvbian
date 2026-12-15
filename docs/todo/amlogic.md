@@ -40,9 +40,12 @@ then missing features, the most used first; then performance short of stock or t
       here; the cause is the display not scanning out after its first mode set, the item below.
       2026-12-08, fresh boots, a 1080p HEVC clip of 960 pictures to null: 8.2 s first, 5.7 s next;
       FFmpeg and the clip read first, 6.1 s then 5.7. A minute idle later, cached: 5.7 s.
-- [ ] **Interlaced H.264 decodes bit-exact**: on the M20, 6.18.68-1, `video.py`'s decode suite gives
-      every picture of interlaced H.264 at 1920x1080, but not FFmpeg's: 68.4 dB luma, 63.4 dB
-      chroma.
+- [ ] **Interlaced H.264 decodes bit-exact**: MBAFF B pictures with implicit weighted bi-prediction
+      differ from FFmpeg's, 68.4 dB luma, on the M20, 6.18.68-1. From an interlaced source
+      (`testsrc2` 60 fps, `tinterlace=interleave_top`), x264 `veryfast` `+ildct+ilme`: every B
+      picture differs with `weightb=1`, its default; with `weightb=0`, `bframes=0` or a progressive
+      source, every picture is exact. The driver writes the vendor's POC set; next, the vendor
+      kernel on the same clip, to tell the firmware from the driver.
 - [ ] **VC-1 Advanced profile**: through `tvb-va-driver` 6 of 60 pictures arrive, the rest held or
       refused; `ffmpeg9`'s `vc1_v4l2m2m` decodes the same stream at 18.9 dB Y, `vc1-ap-slices`
       at 17. The fix MPEG had, its picture ended by its own packet, needs multi-instance microcode
