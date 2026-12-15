@@ -1,0 +1,374 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Tue, 15 Dec 2026 00:00:00 +0000
+Subject: [PATCH] linux/wlgrab: copy into the capture buffers of earlier frames
+
+A screencopy capture allocated a GBM buffer for every frame and freed
+it once the frame was read. On a Mali-450 under lima, a 2256x1504 XB24
+buffer took 73 ms to create and 32 ms to free, which held capture to 8
+or 9 frames a second.
+
+Keep the buffers, with their wl_buffer, and copy into one of the same
+size and format that no frame still reads. Every frame handed out
+holds a lease on its buffer, and the two handed out last are never
+reused, since the encoder may convert its last frame again.
+---
+ src/platform/linux/graphics.h  |   2 +
+ src/platform/linux/wayland.cpp | 178 +++++++++++++++++++++++----------
+ src/platform/linux/wayland.h   |  23 ++++-
+ src/platform/linux/wlgrab.cpp  |   1 +
+ 4 files changed, 148 insertions(+), 56 deletions(-)
+
+diff --git a/src/platform/linux/graphics.h b/src/platform/linux/graphics.h
+index f70b52e..5dc60de 100644
+--- a/src/platform/linux/graphics.h
++++ b/src/platform/linux/graphics.h
+@@ -712,9 +712,11 @@ namespace egl {
+         }
+       }
+       read_sync.reset();
++      lease.reset();
+     }
+ 
+     surface_descriptor_t sd;  ///< DMA-BUF surface descriptor for the captured image.
++    std::shared_ptr<const void> lease;  ///< Keeps the capture's buffer from being copied into while this is read.
+ 
+     // Increment sequence when new rgb_t needs to be created
+     std::uint64_t sequence;  ///< Monotonic value used to detect when GL resources must be recreated.
+diff --git a/src/platform/linux/wayland.cpp b/src/platform/linux/wayland.cpp
+index 3590a31..ae4cabf 100644
+--- a/src/platform/linux/wayland.cpp
++++ b/src/platform/linux/wayland.cpp
+@@ -3,6 +3,7 @@
+  * @brief Definitions for Wayland capture.
+  */
+ // standard includes
++#include <algorithm>
+ #include <cerrno>
+ #include <cstring>
+ #include <limits>
+@@ -443,15 +444,28 @@ namespace wl {
+ 
+   // Cleanup GBM
+   void dmabuf_t::cleanup_gbm() {
+-    if (current_bo) {
+-      gbm_bo_destroy(current_bo);
+-      current_bo = nullptr;
++    copying = nullptr;
++    capture_buffers.clear();
++    cleanup_nv12();
++  }
++
++  void dmabuf_t::cleanup_nv12() {
++    if (nv12_buffer) {
++      wl_buffer_destroy(nv12_buffer);
++      nv12_buffer = nullptr;
+     }
++  }
+ 
+-    if (current_wl_buffer) {
+-      wl_buffer_destroy(current_wl_buffer);
+-      current_wl_buffer = nullptr;
++  dmabuf_t::capture_buffer_t::~capture_buffer_t() {
++    if (buffer) {
++      wl_buffer_destroy(buffer);
+     }
++    for (int fd : sd.fds) {
++      if (fd >= 0) {
++        close(fd);
++      }
++    }
++    gbm_bo_destroy(bo);
+   }
+ 
+   std::map<std::uint32_t, std::vector<std::uint64_t>> intersect_modifiers(
+@@ -765,14 +779,31 @@ namespace wl {
+     return static_cast<std::uint32_t>(plane_count);
+   }
+ 
+-  // DMA-BUF creation helper — returns false when the caller should fall back to SHM
+-  bool dmabuf_t::create_and_copy_dmabuf(zwlr_screencopy_frame_v1 *frame) {
+-    if (!init_gbm()) {
+-      BOOST_LOG(error) << "Failed to initialize GBM"sv;
+-      return false;
++  // the encoder may read the last frames handed out again, until a newer one reaches it
++  constexpr std::size_t buffers_kept_from_reuse = 2;
++
++  dmabuf_t::capture_buffer_t *dmabuf_t::reusable_buffer() {
++    if (capture_buffers.size() <= buffers_kept_from_reuse) {
++      return nullptr;
+     }
++    const auto candidates_end = capture_buffers.end() - buffers_kept_from_reuse;
++    const auto found = std::find_if(capture_buffers.begin(), candidates_end, [this](const auto &candidate) {
++      return candidate->lease.use_count() == 1 && candidate->sd.width == dmabuf_info.width && candidate->sd.height == dmabuf_info.height && candidate->sd.fourcc == dmabuf_info.format;
++    });
++    if (found == candidates_end) {
++      return nullptr;
++    }
++    std::rotate(found, found + 1, capture_buffers.end());
++    return capture_buffers.back().get();
++  }
+ 
+-    // Create GBM buffer - prefer encoder-intersected modifiers when available
++  dmabuf_t::capture_buffer_t *dmabuf_t::allocate_buffer() {
++    std::erase_if(capture_buffers, [this](const auto &old) {
++      return old->lease.use_count() == 1 && (old->sd.width != dmabuf_info.width || old->sd.height != dmabuf_info.height || old->sd.fourcc != dmabuf_info.format);
++    });
++
++    gbm_bo *bo = nullptr;
++    // Prefer encoder-intersected modifiers when available
+     const std::map<std::uint32_t, std::vector<std::uint64_t>> *modifiers_to_use = encoder_modifiers ? encoder_modifiers : supported_modifiers;
+     if (const auto *advertised = find_advertised_modifiers(modifiers_to_use, dmabuf_info.format); advertised) {
+       if (should_attempt_linear_copy(prefer_linear_copy, *advertised)) {
+@@ -781,54 +812,100 @@ namespace wl {
+         // linear buffer the encoder is guaranteed to import instead. Note: no
+         // GBM_BO_USE_LINEAR here, Mesa rejects that flag with modifiers2.
+         constexpr std::uint64_t linear_modifier = DRM_FORMAT_MOD_LINEAR;
+-        current_bo = gbm_bo_create_with_modifiers2(gbm.get(), dmabuf_info.width, dmabuf_info.height, dmabuf_info.format, &linear_modifier, 1, GBM_BO_USE_RENDERING);
+-        if (!current_bo) {
++        bo = gbm_bo_create_with_modifiers2(gbm.get(), dmabuf_info.width, dmabuf_info.height, dmabuf_info.format, &linear_modifier, 1, GBM_BO_USE_RENDERING);
++        if (!bo) {
+           BOOST_LOG(debug) << "Linear screencopy buffer unavailable, falling back to compositor modifiers"sv;
+         }
+       }
+-      if (!current_bo) {
+-        current_bo = gbm_bo_create_with_modifiers2(gbm.get(), dmabuf_info.width, dmabuf_info.height, dmabuf_info.format, advertised->data(), advertised->size(), GBM_BO_USE_RENDERING);
++      if (!bo) {
++        bo = gbm_bo_create_with_modifiers2(gbm.get(), dmabuf_info.width, dmabuf_info.height, dmabuf_info.format, advertised->data(), advertised->size(), GBM_BO_USE_RENDERING);
+       }
+     }
+ 
+-    if (!current_bo) {
+-      current_bo = gbm_bo_create(gbm.get(), dmabuf_info.width, dmabuf_info.height, dmabuf_info.format, GBM_BO_USE_RENDERING);
++    if (!bo) {
++      bo = gbm_bo_create(gbm.get(), dmabuf_info.width, dmabuf_info.height, dmabuf_info.format, GBM_BO_USE_RENDERING);
+     }
+ 
+-    if (!current_bo) {
++    if (!bo) {
+       BOOST_LOG(error) << "Failed to create GBM buffer"sv;
+-      return false;
++      return nullptr;
+     }
+ 
++    auto buffer = std::make_unique<capture_buffer_t>();
++    buffer->bo = bo;
++    buffer->sd.fds.fill(-1);
++    buffer->sd.fourcc = dmabuf_info.format;
++    buffer->sd.width = dmabuf_info.width;
++    buffer->sd.height = dmabuf_info.height;
++
+     // Export every memory plane into the surface descriptor
+-    auto next_frame = get_next_frame();
+-    const auto plane_count = export_gbm_bo_planes(current_bo, *next_frame, gbm_bo_accessors);
++    frame_t exported;
++    const auto plane_count = export_gbm_bo_planes(bo, exported, gbm_bo_accessors);
++    buffer->sd.fds = exported.sd.fds;
++    exported.sd.fds.fill(-1);
+     if (!plane_count.has_value()) {
+-      gbm_bo_destroy(current_bo);
+-      current_bo = nullptr;
++      return nullptr;
++    }
++    buffer->sd.pitches = exported.sd.pitches;
++    buffer->sd.offsets = exported.sd.offsets;
++    buffer->sd.modifier = exported.sd.modifier;
++    capture_buffers.push_back(std::move(buffer));
++    return capture_buffers.back().get();
++  }
++
++  void dmabuf_t::copy_into(zwlr_screencopy_frame_v1 *frame, wl_buffer *buffer) {
++    if (with_damage) {
++      zwlr_screencopy_frame_v1_copy_with_damage(frame, buffer);
++    } else {
++      zwlr_screencopy_frame_v1_copy(frame, buffer);
++    }
++    pending_copy = frame;
++  }
++
++  // DMA-BUF creation helper — returns false when the caller should fall back to SHM
++  bool dmabuf_t::create_and_copy_dmabuf(zwlr_screencopy_frame_v1 *frame) {
++    if (!init_gbm()) {
++      BOOST_LOG(error) << "Failed to initialize GBM"sv;
+       return false;
+     }
+ 
+-    // Create linux-dmabuf buffer
++    copying = reusable_buffer();
++    if (!copying) {
++      copying = allocate_buffer();
++      if (!copying) {
++        return false;
++      }
++    }
++
++    auto next_frame = get_next_frame();
++    next_frame->sd.modifier = copying->sd.modifier;
++    next_frame->sd.pitches = copying->sd.pitches;
++    next_frame->sd.offsets = copying->sd.offsets;
++    for (std::size_t plane = 0; plane < copying->sd.fds.size() && copying->sd.fds[plane] >= 0; ++plane) {
++      next_frame->sd.fds[plane] = fcntl(copying->sd.fds[plane], F_DUPFD_CLOEXEC, 0);
++    }
++    next_frame->lease = copying->lease;
++
++    if (copying->buffer) {
++      copy_into(frame, copying->buffer);
++      return true;
++    }
++
++    // Create linux-dmabuf buffer (async - callback will handle copy)
+     auto params = zwp_linux_dmabuf_v1_create_params(dmabuf_interface);
+-    for (std::uint32_t plane = 0; plane < *plane_count; ++plane) {
++    for (std::size_t plane = 0; plane < copying->sd.fds.size() && copying->sd.fds[plane] >= 0; ++plane) {
+       zwp_linux_buffer_params_v1_add(
+         params,
+-        next_frame->sd.fds[plane],
++        copying->sd.fds[plane],
+         plane,
+-        next_frame->sd.offsets[plane],
+-        next_frame->sd.pitches[plane],
+-        next_frame->sd.modifier >> 32,
+-        next_frame->sd.modifier & 0xffffffff
++        copying->sd.offsets[plane],
++        copying->sd.pitches[plane],
++        copying->sd.modifier >> 32,
++        copying->sd.modifier & 0xffffffff
+       );
+     }
+-
+-    // Add listener for buffer creation
+     zwp_linux_buffer_params_v1_add_listener(params, &params_listener, frame);
+-
+-    // Create Wayland buffer (async - callback will handle copy)
+     zwp_linux_buffer_params_v1_create(params, dmabuf_info.width, dmabuf_info.height, dmabuf_info.format, 0);
+-
+     return true;
+   }
+ 
+@@ -914,17 +991,13 @@ namespace wl {
+     auto frame = static_cast<zwlr_screencopy_frame_v1 *>(data);
+     auto self = static_cast<dmabuf_t *>(zwlr_screencopy_frame_v1_get_user_data(frame));
+ 
+-    // Store for cleanup
+-    self->current_wl_buffer = buffer;
+-
+-    // Start the actual copy
+     zwp_linux_buffer_params_v1_destroy(params);
+-    if (self->with_damage) {
+-      zwlr_screencopy_frame_v1_copy_with_damage(frame, buffer);
++    if (self->nv12_copy) {
++      self->nv12_buffer = buffer;
+     } else {
+-      zwlr_screencopy_frame_v1_copy(frame, buffer);
++      self->copying->buffer = buffer;
+     }
+-    self->pending_copy = frame;
++    self->copy_into(frame, buffer);
+   }
+ 
+   // Buffer params failed callback
+@@ -1067,13 +1140,8 @@ namespace wl {
+     } else {
+       current_frame->is_shm = false;
+ 
+-      // Keep the GBM buffer alive but destroy the Wayland objects
+-      if (current_wl_buffer) {
+-        wl_buffer_destroy(current_wl_buffer);
+-        current_wl_buffer = nullptr;
+-      }
+-
+-      cleanup_gbm();
++      copying = nullptr;
++      cleanup_nv12();
+     }
+ 
+     zwlr_screencopy_frame_v1_destroy(frame);
+@@ -1098,7 +1166,7 @@ namespace wl {
+ 
+     BOOST_LOG(error) << "[wayland] Frame capture failed"sv;
+ 
+-    const bool retry_shm = pending_copy == frame && current_wl_buffer && !shm.active && !gbm_failed && shm_info.supported && shm.interface;
++    const bool retry_shm = pending_copy == frame && copying && copying->buffer && !shm.active && !gbm_failed && shm_info.supported && shm.interface;
+ 
+     // Clean up resources
+     cleanup_gbm();
+@@ -1128,8 +1196,9 @@ namespace wl {
+     zwlr_screencopy_frame_v1_destroy(pending_copy);
+     pending_copy = nullptr;
+ 
+-    // Same as a failed copy: the buffer the compositor was to fill is not needed anymore
+-    cleanup_gbm();
++    // the buffer the compositor was to fill stays for the next copy
++    copying = nullptr;
++    cleanup_nv12();
+     cleanup_shm();
+     get_next_frame()->destroy();
+ 
+@@ -1156,6 +1225,7 @@ namespace wl {
+         sd.fds[x] = -1;
+       }
+     }
++    lease.reset();
+   }
+ 
+   frame_t::frame_t() {
+diff --git a/src/platform/linux/wayland.h b/src/platform/linux/wayland.h
+index 5755def..2cb69ba 100644
+--- a/src/platform/linux/wayland.h
++++ b/src/platform/linux/wayland.h
+@@ -419,6 +419,7 @@ namespace wl {
+     std::uint32_t shm_stride {0};  ///< Number of bytes per row in `shm_data`.
+     std::uint32_t shm_format {0};  ///< `wl_shm` pixel format describing `shm_data`.
+     bool is_shm {false};  ///< Whether this frame carries shared-memory pixels instead of a DMA-BUF.
++    std::shared_ptr<const void> lease;  ///< Keeps the capture buffer it was copied into from the next copy.
+     bool shm_y_invert {false};  ///< Whether shared-memory rows are ordered bottom to top.
+   };
+ 
+@@ -640,6 +641,7 @@ namespace wl {
+ 
+     bool init_gbm();
+     void cleanup_gbm();
++    void cleanup_nv12();
+     bool create_and_copy_dmabuf(zwlr_screencopy_frame_v1 *frame);
+     bool create_and_copy_nv12(zwlr_screencopy_frame_v1 *frame);
+     void create_and_copy_shm(zwlr_screencopy_frame_v1 *frame);
+@@ -678,8 +680,25 @@ namespace wl {
+     } dmabuf_info;
+ 
+     gbm_device_t gbm;  ///< GBM device and render-node descriptor used to allocate capture buffers.
+-    struct gbm_bo *current_bo {nullptr};
+-    struct wl_buffer *current_wl_buffer {nullptr};
++
++    /**
++     * @brief A DMA-BUF the compositor copies into, kept for the next copy of the same size and format.
++     */
++    struct capture_buffer_t {
++      ~capture_buffer_t();
++      gbm_bo *bo {nullptr};
++      wl_buffer *buffer {nullptr};  ///< Created once the compositor accepts the buffer's parameters.
++      egl::surface_descriptor_t sd;  ///< The planes as exported once; each frame gets its own descriptors.
++      std::shared_ptr<const bool> lease {std::make_shared<bool>()};  ///< Shared with every frame read from it.
++    };
++
++    capture_buffer_t *reusable_buffer();
++    capture_buffer_t *allocate_buffer();
++    void copy_into(zwlr_screencopy_frame_v1 *frame, wl_buffer *buffer);
++
++    std::vector<std::unique_ptr<capture_buffer_t>> capture_buffers;  ///< Least recently copied into first.
++    capture_buffer_t *copying {nullptr};  ///< The buffer the pending copy fills.
++    wl_buffer *nv12_buffer {nullptr};  ///< The writeback's NV12 buffer the pending copy fills.
+     zwlr_screencopy_frame_v1 *pending_copy {nullptr};  ///< Request whose copy is asked for and not yet answered.
+     bool y_invert {false};
+ 
+diff --git a/src/platform/linux/wlgrab.cpp b/src/platform/linux/wlgrab.cpp
+index 32d5e25..3762ae2 100644
+--- a/src/platform/linux/wlgrab.cpp
++++ b/src/platform/linux/wlgrab.cpp
+@@ -967,6 +967,7 @@ namespace wl {
+       img->sequence = sequence;
+ 
+       img->sd = current_frame->sd;
++      img->lease = std::move(current_frame->lease);
+       img->frame_timestamp = current_frame->frame_timestamp;
+ 
+       // Prevent dmabuf from closing the file descriptors.

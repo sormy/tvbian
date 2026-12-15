@@ -19,6 +19,7 @@ downloads.
 | `0006` | the next writeback frame asked for while this one is written      | not sent |
 | `0007` | a 2D texture attached on OpenGL 3.0 and 3.1                       | not sent |
 | `0008` | no flush of an encoder whose encode failed                        | not sent |
+| `0009` | a screencopy's capture buffers kept and copied into again         | not sent |
 
 On OpenGL 2.1 the function table's OpenGL 3 calls point at extensions lima has: framebuffer objects
 as `EXT_framebuffer_object`, each plane drawn through the one colour attachment, a clear as
@@ -62,3 +63,9 @@ states, which the panel resolves in its icon theme, and installs them into `hico
 macOS tray artwork. Notifications keep the colour logo. Our package adds copies to both WhiteSur
 themes in their status colours, the badges' outlines in the bar's background, so the icon follows
 the scheme.
+
+`0009`: a screencopy capture allocated a GBM buffer for every frame and freed it once the frame was
+read. Under lima a 2256x1504 XB24 buffer took 73 ms to create and 32 ms to free, holding the M20's
+stream to 8 or 9 frames a second. The buffers are now kept with their `wl_buffer`; a frame holds a
+lease on its buffer, and the compositor copies into one no frame still reads, never the two handed
+out last, which the encoder may convert again.
