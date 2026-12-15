@@ -141,8 +141,8 @@
 +			linux,rc-map-name = "rc-x98h";
  			pinctrl-names = "default";
  			pinctrl-0 = <&s_cir0_pins_a>;
- 		};
-@@ -2086,7 +2122,8 @@
+ 			wakeup-source;
+@@ -2087,7 +2123,8 @@
  			assigned-clock-rates = <216000000>;
  			nvmem-cells = <&tve_calibration>;
  			nvmem-cell-names = "calibration";
@@ -152,7 +152,7 @@
  
  			port {
  				tve_in_tcon_tv1: endpoint {
-@@ -2260,7 +2297,7 @@
+@@ -2261,7 +2298,7 @@
  		pinctrl-names = "default";
  		pinctrl-0 = <&pwm5_pin>;
  		pwms = <&pwm 5 42 0>;
@@ -161,7 +161,7 @@
  	};
  
  	gpu_opp_table: opp-table-gpu {
-@@ -2350,6 +2387,17 @@
+@@ -2351,6 +2388,17 @@
  		};
  	};
  

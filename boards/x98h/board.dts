@@ -1659,6 +1659,7 @@
 			linux,rc-map-name = "rc-x98h";
 			pinctrl-names = "default";
 			pinctrl-0 = <&s_cir0_pins_a>;
+			wakeup-source;
 		};
 
 		syscon: syscon@3000000 {

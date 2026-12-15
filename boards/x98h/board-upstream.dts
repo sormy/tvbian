@@ -520,6 +520,7 @@
 	pinctrl-0 = <&s_cir0_pins_a>;
 	/* the stock remote, NEC address 0x01, its layout in the stock firmware */
 	linux,rc-map-name = "rc-x98h";
+	wakeup-source;
 	status = "okay";
 };
 
