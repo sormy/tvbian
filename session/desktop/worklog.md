@@ -1198,3 +1198,6 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   5.0 new pictures, labwc's job 49.2 ms; 500 MHz 11.0 to 11.4, 5.5 to 5.8, 28.1 ms. Pinned at 744,
   `cur_freq` read 500 (10.9 to 11.0, 5.4 to 5.5). A 1.75x clock gives 12 to 14 % more: not the GPU's
   clock. What sets the pace: not yet probed.
+- The 744 MHz pin repeated during a stream: `cur_freq` and the clock tree's `mali` 744 MHz
+  throughout, the GPU's cooling device 0 of 6, 76 to 78 °C; 11.3 received, 6.4 new pictures. The
+  earlier 500 reading did not reproduce; its cooling state was not read, so its cause is unknown.
