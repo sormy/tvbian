@@ -54,9 +54,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 - [ ] **H.264 4:2:2 MBAFF decodes right on the RK3528**: luma exact, chroma wrong, U 17 and V 9 dB,
       on both drivers. next2 refuses it, and FFmpeg's `h264_rkmpp` on vendor 6.1 (`0079`).
-- [ ] **VDPU2 refuses an H.263 picture past its size, in the kernel.** No client sends one: MPP and
-      our FFmpeg stop H.263 at 16CIF, inside the engine's size, so its H.263 limit is unmeasured.
-      See the appendix.
+- [ ] ⚡ **VDPU2 refuses an H.263 picture past its size, in the kernel.** No client sends one: MPP
+      and our FFmpeg stop H.263 at 16CIF, inside the engine's size, so its H.263 limit is
+      unmeasured. See the appendix.
 - [ ] **MPP and FFmpeg leave VDPU2's size to the kernel**: MPP's MPEG-2 parser, which takes MPEG-1
       too, its MPEG-4 parser and FFmpeg's `0031` refuse past 1920x1088, though the engine decodes
       1360x1536 and 1024x2032 and the kernel refuses past its size. Then `video.py`'s decode suite
@@ -68,9 +68,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **Composite writeback captures the picture on the vendor kernels.** The RK3528's engine writes
       nothing of VP1 there, at a field's height or a frame's, so they refuse it; next2 captures it.
       See the appendix.
-- [ ] **No `_regulator_put` WARNING when the USB2 PHY is unbound**: its removal puts the OTG port's
-      VBUS still enabled, on 6.1 with the probe's fix too. Its power must stay on where a board is
-      fed through that socket.
+- [ ] ⚡ **No `_regulator_put` WARNING when the USB2 PHY is unbound**: its removal puts the OTG
+      port's VBUS still enabled, on 6.1 with the probe's fix too. Its power must stay on where a
+      board is fed through that socket.
 - [ ] **AFBC through a size change.** Only Cluster0 takes AFBC; check whether it refuses an AFBC
       frame mid-play when the stream changes size.
 - [ ] **HDR on a real HDR screen**, the picture checked by eye.

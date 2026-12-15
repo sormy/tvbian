@@ -151,7 +151,7 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **VC-1 and interlaced MPEG-4 decode exact**: SMPTE's SA00040 (176×144) and SA00050 differ from
       software at the bottom of every picture, SA00040's first from row 120; SA10143 (interlaced
       fields) comes out one picture short; interlaced MPEG-4 at 44 dB.
-- [ ] **`0040` changes VC-1 conformance nowhere**: on 7.3.7, built with it, VP9 to 3840x2160 and
+- [ ] ⚡ **`0040` changes VC-1 conformance nowhere**: on 7.3.7, built with it, VP9 to 3840x2160 and
       MPEG-4 at 1080p pass, as the module built outside the tree did not; VC-1's SMPTE streams have
       no run from before it to compare.
 - [ ] **Interlaced H.264 conceals a damaged picture**: `video.py`'s `conceal` on the M20, 6.18.68-1,
