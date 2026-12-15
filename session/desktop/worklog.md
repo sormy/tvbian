@@ -1153,3 +1153,11 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   11 to 12 flips and 4.5 new pictures, the same.
 - Sunshine 105 % of a core: `session::video` 21 %, `video::capture` 20 %, audio 15 %; mpv 72 %,
   PipeWire 48 %. `perf`: no hot symbol over 6 % (`__pi_clear_page` in `video::capture`).
+
+## 2026-12-15 — the H313's stream after an output cycle
+
+- H313 on 6.18.68 with `0831`, `0838`, `0839` by kexec, the session up.
+  `wlr-randr --output HDMI-A-1 --off`, 2 s, `--on`, 3 s, then a 10 s stream: 17 of 18 live (23.5 to
+  35.4 new pictures a second), one at 0.2; no "Atomic commit failed" and no "busy with a previous
+  commit" in any.
+- A first run came out `UNTESTED`: swayidle had locked the session (900 s idle), not the cycle.

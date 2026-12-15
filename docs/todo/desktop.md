@@ -461,14 +461,12 @@ to probe:
       CPU: 105 % of a core in all, no thread over 21 %. Left: memory bandwidth (`amlogic.md`'s DMC
       port priorities), or a stage waiting on another.
 - [ ] **A stream stays live after its output is turned off and on**: on the H313 (6.18.68-1, local
-      wlroots, labwc, Sunshine), the first stream after HDMI is turned off and on is black (Y 16) or
-      nearly: 0.0 to 1.8 new pictures a second in 4 of 4; the next ran at 7.6, the one after 28.4.
-      `stream.py`'s output-off probe cycles HDMI after each stream, so each later run was such a
-      first. Each black stream carried one refused commit, the two after none: labwc's
-      `Atomic commit failed: Device or resource busy`, the kernel's
-      `[PLANE:54:plane-3] busy with a previous commit`, a plane off before and after, the case
-      `0831` meant to close. It came as the stream check started mpv, before Sunshine connected. Not
-      seen on the M20, which captures without writeback.
+      wlroots, labwc, Sunshine), the first stream after HDMI was turned off and on was black (Y 16)
+      or nearly, 4 of 4, each with one refused commit
+      (`[PLANE:54:plane-3] busy with a previous     commit`). On 6.18.68 with `0831`, by kexec,
+      `wlr-randr` off and on before each stream: 17 of 18 live at 23.5 to 35.4 new pictures a
+      second, one at 0.2, no commit refused in any. Left: that one stream, and `0831` in an
+      installed kernel.
 - [ ] **labwc commits again after a refused commit**: on the H313, after one nonblocking commit
       failed with `Device or resource busy`, labwc made no further nonblocking commit in the 5 s the
       trace ran on, and the stream it was capturing stayed black. One refused frame should cost one
