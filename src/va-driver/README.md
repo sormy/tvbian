@@ -350,10 +350,11 @@ VA carries none of these whole.
   - Every keyframe carries its parameter sets.
   - A resolution change reallocates CAPTURE while surfaces keep their pictures on their own fds.
   - The decoder hands a picture out up to 6 packets late; a sync on one still held drains it with
-    `V4L2_DEC_CMD_STOP` once the decoder has been quiet 20 ms a 1080p picture's worth of pixels, 80
-    at 4K, counted from when CAPTURE starts streaming. Meson's session ends at a drain, so the
-    stream goes on in a new one, its headers sent again; the old one stays while surfaces hold its
-    pictures.
+    `V4L2_DEC_CMD_STOP` once the decoder has been quiet 60 ms a 1080p picture's worth of pixels, 240
+    at 4K, counted from when CAPTURE starts streaming: twice its slowest 1080p picture, so a decoder
+    slowed by an encode beside it is not drained while it works. Meson's session ends at a drain, so
+    the stream goes on in a new one, its headers sent again; the old one stays while surfaces hold
+    its pictures.
   - MPEG-1/2/4 and VC-1 hold their last pictures until more stream comes, and a new session has no
     references: after a drain mid-stream, a predicted picture is refused until the next intra one. A
     client that syncs each picture before sending the next, as FFmpeg's command line, gets missing

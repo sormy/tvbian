@@ -32,8 +32,8 @@
 #define CAPTURE_BUDGET (288u << 20)
 #define OUTPUT_WAIT_MS 200
 #define SYNC_WAIT_MS 1000
-/* a decoder hands a 1080p picture out in a few ms: one quiet for longer holds it */
-#define QUIET_MS 20
+/* a decoder quiet for twice its slowest 1080p picture, meson's 30 ms, holds it */
+#define QUIET_MS 60
 #define FULL_HD_PIXELS (1920u * 1080u)
 #define ENCODE_WAIT_MS 2000
 #define PERCENT 100
