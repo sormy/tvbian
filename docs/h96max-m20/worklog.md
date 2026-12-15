@@ -2948,6 +2948,12 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   same; `mpeg2-odd.mpg` (642x362) clean.
 - `memcheck.py`: 700 MiB, five patterns, two passes, nothing differing: the CPU's memory is sound.
 - Not the power domains: the S905L3 is GXL, and its Mali has none in `meson-ee-pwrc`.
+- `testsrc2` MPEG-2 clips by width, same state: 320x180, 576x324 and 640x360 each lose the luma
+  bytes from 7168 on (rows 22, 12, 11), up to 320; 640x480, 720x404, 1280x720 and 1920x1080 clean;
+  704x396 has other damage, scattered blocks late in the clip. The damaged pictures are the same
+  each run: 0–2 and 16–23 of 30, not 3–15.
+- Not a physical address: holding 1, 4 or 16 MiB of the CMA pool the decoder allocates from
+  (`/dev/dma_heap/default_cma_region`) leaves the damage where it was.
 
 ## 2026-12-15 — H.264 slices on the multi-instance microcode
 

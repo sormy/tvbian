@@ -28,11 +28,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       modesets to 2256x1504, and H.264 and HEVC decodes do not. The decoder's own output changes
       (FFmpeg's reference does not); reloading `meson_vdec` or `lima` keeps it; the clock tree,
       regulators, power domains and `DMC_REQ_CTRL` read the same but for the Mali's and the CPU's
-      clocks, and capping the CPU changes nothing. The damage is one raster line: every 640x360
-      clip, progressive or interlaced, comes out 0 on row 11 from column 128, up to 320 pixels, in
-      every picture whose buffer holds it; 642x362 decodes clean; the CPU reads 700 MiB of patterns
-      back exact. Next: which write path drops that line, by geometry (widths, canvas alignment) on
-      a fresh boot and after the bursts.
+      clocks, and capping the CPU changes nothing. The damage is the luma bytes from 7168 on, up to
+      320, in particular CAPTURE buffers: 320x180, 576x324 and 640x360 alike, every value 0; 640x480
+      and larger decode clean; moving the buffers in the CMA pool does not move it; the CPU reads
+      700 MiB of patterns back exact. Next: which buffers, by index, and what writes them, against a
+      fresh boot.
 - [ ] **H.264 with many references through VA decodes right**: `va.decode.h264-refs` (x264
       `-refs 6 -bf 3`) 18.0 dB on the M20, 6.18.68-1, with the VA driver's `f8d6709`; whether the
       buffer pool's 11 explains it is open. It passed in the one VA suite run made with no GPU work
