@@ -4,12 +4,6 @@ The board's open items.
 
 Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
 
-## High
-
-- [ ] **No Lima MMU fault under the combined soak.** Seen once in three 30-minute soaks on 6.1, at
-      103 °C; the other two, to 105 °C and capped at 95 °C, were clean. None in four more on
-      2026-12-12, to 106 °C.
-
 ## Medium
 
 - [ ] **Chromium's 4K YouTube and a Sunshine stream below 105 °C**: together they took the SoC to

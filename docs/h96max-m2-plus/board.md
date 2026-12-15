@@ -144,7 +144,7 @@ in their own table.
 | Lean image              | ✅   | Image list only; bring-up tools added by hand                |
 | CPU OPP table           | ✅   | All nine factory CPU OPPs exposed                            |
 | CPU stress, no throttle | ✅   | Five-minute four-core verify; no throttling                  |
-| Combined soak           | 🟠   | 30 min, 103 °C; no eMMC, RAM, Wi-Fi error; one Lima fault    |
+| Combined soak           | ✅   | 8 x 30 min to 106 °C, 2026-12-12/15; no error, no Lima fault |
 | Lockup recovery         | ✅   | Lockups panic, reboot, keep records                          |
 
 ### Video
@@ -470,9 +470,11 @@ With a real screen that takes YCbCr, the writeback refuses YCbCr output
 - Wi-Fi after resume: `SKW_CMD_RESUME` gets no reply; 3.9 Mbit/s at once, 44 a minute on, full
   after. Recovers by itself.
 - Wi-Fi: after 2 h of traffic, about half the TCP connects over it stalled; reassociation and a
-  driver reload kept it, a reboot cleared it. Seen once.
+  driver reload kept it, a reboot cleared it. Seen once. None in a 3-hour soak on 2026-12-15, every
+  connect through.
 - Heat: a 30-minute combined soak holds 100–105 °C at full clock; the zone, Rockchip's own design,
-  throttles at 110 °C. One Lima MMU fault came at 103 °C, in one of three soaks.
+  throttles at 110 °C. One Lima MMU fault came at 103 °C, in one of three soaks. None in eight
+  since, to 106 °C (2026-12-12 and 15).
 - USB 3 port: with nothing plugged, its root port logs `config error`.
 - `gpu-bus` fails to probe (no `pvtm` regulator): `vdd_logic` does not follow the GPU clock. The DMC
   floor is 850 mV; the GPU bus wants up to 875 mV at 800 MHz. Read 900 mV at idle.

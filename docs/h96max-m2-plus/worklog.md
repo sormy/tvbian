@@ -1035,3 +1035,10 @@ MPP 1.1.0's `osal/mpp_soc.c`, the `rk3528` entry, against `patches/ffmpeg/`; not
 - The 22 inverted back: the table is now the H313's, entry for entry.
 - A local 7.3.9 next2 by `kexec_once.py`, Bluetooth blocked so the remote falls back to IR: every
   button its key, power included. Purged after; cold booted to 6.1.172.
+
+## 2026-12-15 — four more combined soaks, the Lima fault closed
+
+- 6.1.172, `box.py --suite soak --soak 1800 --iperf plex`, four runs back to back: Lima MMU faults
+  and job timeouts, and IOMMU faults, 0 in each; peaks 105.5, 106.1, 105.5 and 105.5 °C.
+- Eight clean soaks since the one fault in three: at that rate, about a 4% chance. The item is
+  closed.
