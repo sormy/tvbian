@@ -1509,3 +1509,16 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 - `0050` builds on 7.3.9 too; not pressed there.
 - Wake: `systemctl suspend` (s2idle) with an RTC alarm 600 s out as the fallback; the remote's power
   woke the box 25 s later, the same boot, Wi-Fi back.
+
+## 2026-12-15 — composite watched on 6.18
+
+- The kit's AV cable through the CTIA-to-OMTP adapter, red into the TV's video input. Session
+  stopped; `echo on > /sys/class/drm/card0-Composite-1/status`, then
+  `modetest -M sun4i-drm -w "80:TV mode:3" -s 80@73:720x576i`: connector 80, TVDAC encoder 79,
+  CRTC 73.
+- On the desktop session's local 6.18.68 (`0831`, `0838`), entered by kexec: the commit succeeded,
+  `TV mode` PAL, CRTC active, and the TV blank.
+- On the released 6.18.68 (`#1`, 2026-12-14), booted through U-Boot: the owner saw the colour bars.
+  Then `kexec_once.py` into the same kernel, the same steps: the bars again. Kexec alone is not it.
+- TCON TV1's interrupt count is no picture test: 0 in 4 s while the bars were on screen, the vblank
+  interrupt being on only while something waits for a frame.

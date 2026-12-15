@@ -95,7 +95,7 @@ In the bring-up checklist's order, each kernel's mark side by side; numbers read
 | CEC                       | ❓  | ✅  | 6.18 reads no address                              |
 | sound cards               | ✅  | ✅  | Codec and HDMI, each rate's 2 s in 2.000 ±0.004    |
 | HDMI audio                | ✅  | ✅  | 8 ch at 192 kHz in real time; jack follows         |
-| AV picture                | 🟡  | ✅  | PAL bars; 6.18 registers match                     |
+| AV picture                | ✅  | ✅  | PAL bars on a TV                                   |
 | AV sound                  | ✅  | ✅  | line out, heard; board swaps L/R                   |
 | GPU correctness           | ✅  | ✅  | dEQP 1/20: 4980 pass, 0 unexpected                 |
 | GPU speed                 | ✅  | ✅  | glmark2 on screen, 2256×1504: 122 / 122            |

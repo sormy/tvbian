@@ -242,7 +242,8 @@ below.
       Ethernet, Wi-Fi idle, as on an Apple TV and most TV boxes; the cable out, Wi-Fi takes over in
       seconds. Known so far: the appendix.
 - [ ] **A composite grabber**: a USB composite capture stick on a host, so composite's picture is
-      checked unattended, not only its writeback and encoder registers.
+      checked unattended, not only its writeback and encoder registers. The writeback is taken
+      before the TV encoder, so a blank TV passes it, as the H313's was once on a test kernel.
 
 - [ ] **Unattended board enrollment: the goal.** A new box brought up with as few human actions as
       possible: the factory evidence harvested before the wipe, an image matched, bring-up driven
