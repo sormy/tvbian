@@ -264,6 +264,7 @@ below.
 | `docs/todo/media-stick.md`      | the universal media stick                   |
 | `docs/todo/kodi.md`             | Kodi 22 on our FFmpeg, built on trixie      |
 | `docs/todo/build-system.md`     | one build system for every package          |
+| `docs/todo/generic-image.md`    | one SD image for a box never seen           |
 | `docs/todo/rk35xx.md`           | Rockchip boards, every one                  |
 | `docs/todo/rk35xx-mainline.md`  | Rockchip on mainline: what is left          |
 | `docs/todo/rk35xx-boot-log.md`  | boot log cleanup                            |
