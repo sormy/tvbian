@@ -106,11 +106,11 @@ Every container and volume you make is labelled `project=tvbian`; an unlabelled 
 the owner's review; the rest is committed without asking once tested and swept. Pushing always needs
 the owner's word.
 
-| Blast radius | Change reaches                                     |
-| ------------ | -------------------------------------------------- |
-| low          | one board                                          |
-| medium       | a driver or package on several boards, rarely used |
-| high         | a family's kernel; a driver on boards in daily use |
+| Blast radius | Change reaches                        |
+| ------------ | ------------------------------------- |
+| low          | one board                             |
+| medium       | a driver or package on several boards |
+| high         | a family's kernel                     |
 
 | Risk         | Change                                                       |
 | ------------ | ------------------------------------------------------------ |
