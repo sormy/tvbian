@@ -67,6 +67,6 @@
  		compatible = "gpio-ir-receiver";
  		gpios = <&gpio4 RK_PC6 GPIO_ACTIVE_LOW>;
 +		linux,rc-map-name = "rc-r69-1";
- 		pinctrl-names = "default";
- 		pinctrl-0 = <&ir_rx_gpio>;
  		wakeup-source;
+ 	};
+ 

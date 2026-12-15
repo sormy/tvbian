@@ -1022,3 +1022,12 @@
 - 6.1's `remotectl-pwm ffa90030.pwm: Controller support pwrkey capture`: the PWM block matches the
   power key's code itself (`rockchip_pwrmatch_set_pwrkey()` in the vendor's
   `rockchip_pwm_remotectl.c`), and its interrupt is the wake.
+- The fix, `soc-rockchip-ir-power-key` and the translator's `pwm-ir` writing an `ir-power-key` node:
+  at power-off prepare, after the watchdog's stop and before the virtual power-off, the receiver's
+  GPIO interrupt masked, the pin muxed to PWM3, the matcher's NEC windows and the vendor tables'
+  first ten `KEY_POWER` codes written (the HK1's `0x0140` the seventh).
+- First probe: `-EBUSY`. A power-off-prepare priority other than the default must be unique, and the
+  watchdog's stop holds `SYS_OFF_PRIO_HIGH`; now `SYS_OFF_PRIO_DEFAULT + 1`.
+- The rebuilt kernel by `kexec_once.py --tree=`: the driver bound, pin 150
+  `ffa90000.ir-power-key gpio4:662 function pwm3 group ir-rx-gpio`, its interrupt GIC 86, `rc0` up.
+  `systemctl poweroff` at 00:35:54: still off at 00:40:56, nobody pressing. Back by the strip.

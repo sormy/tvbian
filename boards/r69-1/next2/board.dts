@@ -3562,12 +3562,24 @@
 		};
 	};
 
+	ir-power-key {
+		compatible = "rockchip,rk3528-ir-power-key";
+		reg = <0x0 0xffa90000 0x0 0x100>;
+		interrupts-extended = <&gic GIC_SPI 54 IRQ_TYPE_LEVEL_HIGH>, <&gpio4 RK_PC6 IRQ_TYPE_EDGE_BOTH>;
+		interrupt-names = "power-key", "receiver";
+		clocks = <&cru CLK_PWM0>, <&cru PCLK_PWM0>;
+		clock-names = "pwm", "pclk";
+		pinctrl-names = "default", "power-off";
+		pinctrl-0 = <&ir_rx_gpio>;
+		pinctrl-1 = <&pwm3m0_pins>;
+		rockchip,pwm-channel = <3>;
+		rockchip,power-key-scancodes = <0x5fb08 0x2fe40 0xb2dc 0x816dc 0x0140 0xb3dc 0x22dc 0xc469>;
+	};
+
 	ir-receiver {
 		compatible = "gpio-ir-receiver";
 		gpios = <&gpio4 RK_PC6 GPIO_ACTIVE_LOW>;
 		linux,rc-map-name = "rc-r69-1";
-		pinctrl-names = "default";
-		pinctrl-0 = <&ir_rx_gpio>;
 		wakeup-source;
 	};
 

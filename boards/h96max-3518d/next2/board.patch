@@ -110,6 +110,14 @@
  			pa-ctl-gpios = <&gpio0 RK_PA0 GPIO_ACTIVE_HIGH>;
  		};
  
+@@ -3567,6 +3567,7 @@
+ 	};
+ 
+ 	ir-power-key {
++		status = "disabled"; /* NOT FITTED - no IR receiver on this board */
+ 		compatible = "rockchip,rk3528-ir-power-key";
+ 		reg = <0x0 0xffa90000 0x0 0x100>;
+ 		interrupts-extended = <&gic GIC_SPI 54 IRQ_TYPE_LEVEL_HIGH>, <&gpio4 RK_PC6 IRQ_TYPE_EDGE_BOTH>;
 @@ -3554,8 +3556,10 @@
  	};
  
@@ -118,6 +126,6 @@
  		compatible = "gpio-ir-receiver";
  		gpios = <&gpio4 RK_PC6 GPIO_ACTIVE_LOW>;
 +		linux,rc-map-name = "rc-h96max-m2-plus";
- 		pinctrl-names = "default";
- 		pinctrl-0 = <&ir_rx_gpio>;
  		wakeup-source;
+ 	};
+ 

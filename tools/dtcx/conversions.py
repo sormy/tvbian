@@ -33,6 +33,10 @@ WIFI_DRIVER = {"dev_name", "dhd_static_buf", "interrupt_pin", "interrupts", "irq
 PWM_TURN = {"pwms", "times", "duty-cycle"}
 POLARITY = {"GPIO_ACTIVE_HIGH": "GPIO_ACTIVE_LOW", "GPIO_ACTIVE_LOW": "GPIO_ACTIVE_HIGH"}
 GPIO_ACTIVE = {"high": "GPIO_ACTIVE_HIGH", "low": "GPIO_ACTIVE_LOW"}
+PWM_BLOCK_MASK = 0xFF  # a Rockchip PWM block's four channels, 0x10 each
+PWM_CHANNEL_SIZE = 0x10
+PWM_POWER_KEYS = 10  # the block's power-key match slots
+POWER_KEY = {"KEY_POWER", "116", "0x74"}
 GPIO_PULL = {1: "GPIO_PULL_UP", 2: "GPIO_PULL_DOWN"}  # sunxi's pull cell
 USB_PORT_TYPE = {0: "peripheral", 1: "host", 2: "otg"}
 
@@ -107,6 +111,20 @@ def fixed(microvolt: int) -> list[Prop]:
         Prop.of("regulator-min-microvolt", f"<{microvolt}>"),
         Prop.of("regulator-max-microvolt", f"<{microvolt}>"),
     ]
+
+
+def power_scancodes(table: Node) -> list[int]:
+    """A Rockchip ir_keyN table's KEY_POWER entries as mainline NEC scancodes: its commands are
+    stored inverted, its usercode the address bytes second first; NEC where the high byte is the
+    low one inverted, else extended NEC."""
+    usercode, keys = table.prop("rockchip,usercode"), table.prop("rockchip,key_table")
+    if usercode is None or keys is None:
+        return []
+    user = int(CELL.findall(usercode.value)[0], 0)
+    low, high = user & 0xFF, user >> 8 & 0xFF
+    address = low << 8 if high == ~low & 0xFF else low << 16 | high << 8
+    pairs = re.findall(r"<\s*(\S+)\s+(\S+)\s*>", keys.value)
+    return [address | ~int(code, 0) & 0xFF for code, key in pairs if key in POWER_KEY]
 
 
 class Conversions:
@@ -753,11 +771,53 @@ class Conversions:
         props = [
             Prop.of("compatible", '"gpio-ir-receiver"'),
             Prop.of("gpios", f"<&gpio{bank} {pin} GPIO_ACTIVE_LOW>"),
-            Prop.of("pinctrl-names", '"default"'),
-            Prop.of("pinctrl-0", "<&ir_rx_gpio>"),
             Prop.of("wakeup-source"),
         ]
+        power_key = self.ir_power_key(fnode, path, f"<&gpio{bank} {pin} IRQ_TYPE_EDGE_BOTH>")
+        if power_key is None:
+            props[2:2] = [
+                Prop.of("pinctrl-names", '"default"'),
+                Prop.of("pinctrl-0", "<&ir_rx_gpio>"),
+            ]
+        else:
+            self.root.children.append(power_key)
         self.root.children.append(Node("ir-receiver", [], [], props))
+
+    def ir_power_key(self, fnode: Node, path: str, receiver: str) -> Node | None:
+        """The vendor's power-key match for power-off, on the PWM block holding the receiver's
+        channel: its interrupt the vendor's second, each table's KEY_POWER as a NEC scancode. The
+        node owns the receiver pin's states: a GPIO while the board runs, the channel at power-off.
+        """
+        pwm = next(
+            (self.by_label[l] for l in map(self.relabel, fnode.labels) if l in self.by_label), None
+        )
+        block, irqs = pwm.prop("reg") if pwm else None, fnode.prop("interrupts")
+        reg = CELL.findall(block.value) if block else []
+        interrupts = re.findall(r"<[^>]*>", irqs.value if irqs else "")
+        state = fnode.prop("pinctrl-0")
+        scancodes = [code for table in fnode.children for code in power_scancodes(table)]
+        if len(reg) != 4 or len(interrupts) != 2 or state is None or not scancodes or pwm is None:
+            self.report(UNRESOLVED, "pwm-ir: no PWM block, power-key interrupt or KEY_POWER", path)
+            return None
+        address = int(reg[1], 0)
+        props = [
+            Prop.of("compatible", '"rockchip,rk3528-ir-power-key"'),
+            Prop.of(
+                "reg", f"<{reg[0]} {address & ~PWM_BLOCK_MASK:#x} {reg[2]} {PWM_BLOCK_MASK + 1:#x}>"
+            ),
+            Prop.of("interrupts-extended", f"<&gic {interrupts[1].strip('<>')}>, {receiver}"),
+            Prop.of("interrupt-names", '"power-key", "receiver"'),
+            *(p for p in pwm.props if p.name in ("clocks", "clock-names")),
+            Prop.of("pinctrl-names", '"default", "power-off"'),
+            Prop.of("pinctrl-0", "<&ir_rx_gpio>"),
+            Prop.of("pinctrl-1", self.relabel(state.value)),
+            Prop.of("rockchip,pwm-channel", f"<{(address & PWM_BLOCK_MASK) // PWM_CHANNEL_SIZE}>"),
+            Prop.of(
+                "rockchip,power-key-scancodes",
+                "<" + " ".join(f"{c:#06x}" for c in scancodes[:PWM_POWER_KEYS]) + ">",
+            ),
+        ]
+        return Node("ir-power-key", [], [], props)
 
     def panel_bus(self, fnode: Node, path: str, args: list[str]) -> None:
         """A vendor front-panel node, whose driver bit-bangs the panel's two lines, as mainline's

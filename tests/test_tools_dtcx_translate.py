@@ -1427,7 +1427,18 @@ RK_FACTORY = """/dts-v1/;
 \t\tpinctrl-names = "default";
 \t\tpinctrl-0 = <&pwm3m0_pins>;
 \t\tremote_pwm_id = <3>;
+\t\tinterrupts = <GIC_SPI 53 IRQ_TYPE_LEVEL_HIGH>, <GIC_SPI 54 IRQ_TYPE_LEVEL_HIGH>;
 \t\tstatus = "okay";
+
+\t\tir_key1 {
+\t\t\trockchip,usercode = <0xff00>;
+\t\t\trockchip,key_table = <0xf9 KEY_HOME>, <0xe7 KEY_POWER>;
+\t\t};
+
+\t\tir_key2 {
+\t\t\trockchip,usercode = <0xfb05>;
+\t\t\trockchip,key_table = <0xf7 KEY_POWER>;
+\t\t};
 \t};
 
 \tpinctrl {
@@ -1481,6 +1492,17 @@ RK_FACTORY = """/dts-v1/;
 };
 """
 RK_MAINLINE = """/ {
+\tgic: interrupt-controller@fed01000 {
+\t};
+
+\tpwm3: pwm@ffa90030 {
+\t\tcompatible = "rockchip,rk3528-pwm", "rockchip,rk3328-pwm";
+\t\treg = <0x0 0xffa90030 0x0 0x10>;
+\t\tclocks = <&cru CLK_PWM0>, <&cru PCLK_PWM0>;
+\t\tclock-names = "pwm", "pclk";
+\t\tstatus = "disabled";
+\t};
+
 \tpinctrl {
 \t\tpwm3 {
 \t\t\tpwm3m0_pins: pwm3m0-pins {
@@ -1575,6 +1597,31 @@ class RockchipTest(unittest.TestCase):
         self.assertIn("wakeup-source", receiver)
         pin = values(nodes["/pinctrl/pwm3/ir-rx-gpio"])
         self.assertEqual(pin["rockchip,pins"], "<4 RK_PC6 RK_FUNC_GPIO &pcfg_pull_none>")
+
+    def test_the_pwm_remote_s_power_keys_match_on_its_channel_at_power_off(self) -> None:
+        nodes, _ = rockchip()
+        key = values(nodes["/ir-power-key"])
+        self.assertEqual(key["compatible"], '"rockchip,rk3528-ir-power-key"')
+        self.assertEqual(key["reg"], "<0x0 0xffa90000 0x0 0x100>")
+        self.assertEqual(key["rockchip,pwm-channel"], "<3>")
+        self.assertEqual(
+            key["interrupts-extended"],
+            "<&gic GIC_SPI 54 IRQ_TYPE_LEVEL_HIGH>, <&gpio4 RK_PC6 IRQ_TYPE_EDGE_BOTH>",
+        )
+        self.assertEqual(key["clock-names"], '"pwm", "pclk"')
+        self.assertEqual((key["pinctrl-0"], key["pinctrl-1"]), ("<&ir_rx_gpio>", "<&pwm3m0_pins>"))
+        # 0xff00's 0xe7 is NEC address 0x00, command 0x18; 0xfb05 is extended NEC
+        self.assertEqual(key["rockchip,power-key-scancodes"], "<0x0018 0x5fb08>")
+        self.assertNotIn("pinctrl-0", values(nodes["/ir-receiver"]))
+
+    def test_a_remote_without_its_power_interrupt_keeps_its_pin_on_the_receiver(self) -> None:
+        interrupts = (
+            "\t\tinterrupts = <GIC_SPI 53 IRQ_TYPE_LEVEL_HIGH>, <GIC_SPI 54 IRQ_TYPE_LEVEL_HIGH>;\n"
+        )
+        nodes, report = rockchip(RK_FACTORY.replace(interrupts, ""))
+        self.assertNotIn("/ir-power-key", nodes)
+        self.assertEqual(values(nodes["/ir-receiver"])["pinctrl-0"], "<&ir_rx_gpio>")
+        self.assertIn("pwm-ir", report.text())
 
     def test_a_remote_without_its_pin_is_a_question(self) -> None:
         nodes, report = rockchip(RK_FACTORY.replace("\t\tpinctrl-0 = <&pwm3m0_pins>;\n", ""))
