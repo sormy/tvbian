@@ -364,6 +364,8 @@ PASSTHROUGH_CASES = [(2, rate, NLPCM) for rate in (32000, 44100, 48000, 176400, 
 ]
 # a cursor: its side, its colour, and the desktop's under it
 CURSOR_SIDE, CURSOR_RGB, DESKTOP_RGB = 64, (220, 30, 30), (40, 40, 40)
+# the picture beside a cursor, sampled along its row this many pixels apart
+BESIDE_STEP = 24
 PLAY_SECONDS = 3
 PLAY_SLACK = 0.3
 # where the driver picks the bus format itself, the check is judged; elsewhere recorded
@@ -3629,6 +3631,75 @@ class Box:
                 f"(errno {error}, cursor {seen[0]}, beside {seen[1]})",
             )
 
+    def cursor_over_afbc(self):
+        """The cursor plane over a full-screen AFBC picture on each plane taking one, as over a
+        decoder's frame in a browser, opaque and as a pointer is drawn, transparent but for a band
+        through its middle: the cursor where it is put, and the picture beside it along its row,
+        left and right, the quadrant's colour."""
+        types = {p: self.plane_info(p)["type"] for p in self.planes}
+        cursors = [p for p, t in types.items() if t == "cursor"]
+        capture = self.capture_buffer() if self.writeback and cursors else None
+        if capture is None:
+            print("SKIP cursor-over-afbc: no cursor plane or writeback capture")
+            return
+        width, height = self.mode.hdisplay, self.mode.vdisplay
+        opaque = Buffer(self.drm, CURSOR_SIDE, CURSOR_SIDE, ARGB8888)
+        opaque.fill_rgb(CURSOR_RGB)
+        banded = Buffer(self.drm, CURSOR_SIDE, CURSOR_SIDE, ARGB8888)
+        banded.fill_rgb(CURSOR_RGB, alpha=0)
+        third = CURSOR_SIDE // 3
+        banded.fill_rgb(CURSOR_RGB, rows=range(third, CURSOR_SIDE - third))
+        picture = AfbcQuadrants(self.drm, QUADRANT_RGB)
+        scale = capture.width / width
+        diff = lambda a, b: max(abs(x - y) for x, y in zip(a, b))
+        quadrant = lambda px, py: QUADRANT_RGB[(2 * px // width, 2 * py // height)]
+        seen = lambda px, py: capture.pixel(int(px * scale), int(py * scale))
+        afbc_planes = [
+            p
+            for p, t in types.items()
+            if t != "cursor"
+            and XRGB8888 in self.plane_info(p)["formats"]
+            and AFBC_16X16 in self.modifiers(self.drm.props(p, OBJ_PLANE))
+        ]
+        places = (
+            ("in the top left quadrant", (width // 4 - CURSOR_SIDE, height // 4)),
+            ("in the bottom right quadrant", (3 * width // 4, 3 * height // 4)),
+            ("at the top", (width // 4, 0)),
+        )
+        cursor_kinds = (("opaque", opaque), ("banded", banded))
+        for plane in afbc_planes:
+            for (kind, cursor), (place, (x, y)) in itertools.product(cursor_kinds, places):
+                label = f"cursor-over-afbc: plane {plane}, {kind} cursor {place}"
+                error = self.compose(
+                    [
+                        (plane, picture, (0, 0, width, height), {}),
+                        (cursors[0], cursor, (x, y, CURSOR_SIDE, CURSOR_SIDE), {}),
+                    ],
+                    capture,
+                )
+                if error in REFUSED:
+                    print(f"{label}: refused")
+                    continue
+                row = y + CURSOR_SIDE // 2
+                left_end = (x // (width // 2)) * width // 2
+                right_end = left_end + width // 2
+                # a step clear of the quadrant's edges, where the scaled picture blends two colours
+                beside = [
+                    *range(x - BESIDE_STEP, left_end + BESIDE_STEP, -BESIDE_STEP),
+                    *range(x + CURSOR_SIDE + BESIDE_STEP, right_end - BESIDE_STEP, BESIDE_STEP),
+                ]
+                samples = [(px, seen(px, row)) for px in beside]
+                wrong = [
+                    (px, rgb) for px, rgb in samples if diff(rgb, quadrant(px, row)) > TOLERANCE
+                ]
+                inside = seen(x + CURSOR_SIDE // 2, row)
+                self.check(
+                    label,
+                    not error and diff(inside, CURSOR_RGB) <= TOLERANCE and not wrong,
+                    f"(errno {error}, cursor {inside}, {len(wrong)} of {len(beside)} beside wrong"
+                    f"{', first ' + str(wrong[:3]) if wrong else ''})",
+                )
+
     def underruns(self):
         counters = glob.glob("/sys/kernel/debug/dri/*/crtc-*/underruns")
         if not counters or not self.lut_planes:
@@ -4051,6 +4122,7 @@ def run(synthetic_sink, only=None):
     box.hdmi()
     box.hdr10plus()
     box.cursor()
+    box.cursor_over_afbc()
     box.underruns()
     box.record_maps()
     os.close(box.drm.fd)

@@ -487,3 +487,15 @@ The vendor kernel, 6.1: its patches and fixes.
   unavailable.
 - A wrong turn: GNU `sed -i ''` on the host left the conf unedited, and the first debug build had no
   full self-tests; read the built `config-*` before booting one.
+
+## 2026-12-15 — the cursor over an AFBC picture, by writeback
+
+- The smear seen on the M2 Plus in Chromium, the cursor over a full-screen video, sought where
+  writeback can see it: `display.py` `cursor_over_afbc` on the HK1, 6.1.172, a 1080p synthetic HDMI
+  screen. An AFBC XRGB8888 quadrant picture scaled full screen on plane 124 (the one taking AFBC),
+  the cursor plane at three places, inside two quadrants and at the top, opaque and transparent but
+  for a band through its middle: the cursor and 34 samples along its row each side all right.
+- A first run failed at x 952, 8 px from the quadrant border, where the scaled picture blends two
+  colours; the samples now keep a step clear of each quadrant's edges.
+- So the mixer's output holds no smear, AFBC under the cursor or not: what is left is the HDMI path
+  or the screen.

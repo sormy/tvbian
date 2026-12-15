@@ -23,8 +23,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       and next2, in Chromium on YouTube, the cursor over the picture smears its right side
       horizontally; at the top of the screen it does not. Writeback sees none of it on 6.1: a
       1280x720 NV12 video scaled to 1920x1080 under the cursor plane, at the centre, the top and
-      either side, each capture as without the cursor. Next: a decoder's AFBC frame under it, as
-      Chromium shows, and the screen itself if writeback still sees nothing.
+      either side, each capture as without the cursor. Nor over a full-screen AFBC picture
+      (`display.py` `cursor_over_afbc`, the HK1, 6.1, 2026-12-15), opaque or transparent but for a
+      band. 👤 Next: a photo of the screen with the cursor over a paused full-screen video, to tell
+      the HDMI path from the screen.
 - [ ] **6.1: writeback at 4K captures the frame shown, or refuses the capture.** A capture whose
       FIFO filled is refused now; 1 large 32-bit capture of 140 on 6.1 still came back part black,
       no FIFO-full seen for it. See the appendix.
