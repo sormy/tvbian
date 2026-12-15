@@ -1171,3 +1171,6 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - Stays at 33.2 after labwc and Sunshine stop, after `wlr-randr --off`, and after
   `modprobe -r meson_vdec`; a reboot clears it. `h264-odd` stayed at 99 dB throughout.
 - CMA free 500 MiB without labwc, 454 with; 16 CAPTURE buffers used either way.
+- Split by labwc's environment, each from a cold boot, `mpeg2_v4l2m2m` before and after labwc:
+  `WLR_RENDERER=pixman` 68.0 and 68.0; `WLR_DRM_NO_MODIFIERS=1` 68.0 then 33.2;
+  `WLR_BACKENDS=headless` (GLES, no KMS) 68.0 then 33.2; default 68.0 then 33.2.
