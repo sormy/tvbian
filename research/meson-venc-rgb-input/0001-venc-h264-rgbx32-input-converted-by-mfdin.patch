@@ -1,0 +1,114 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Tue, 15 Dec 2026 16:14:56 -0500
+Subject: [PATCH] venc-h264: RGBX32 input, converted to YUV by MFDIN
+
+---
+ venc-h264/encoder.c   | 15 ++++-----------
+ venc-h264/venc_v4l2.c | 17 +++++++++++++----
+ 2 files changed, 17 insertions(+), 15 deletions(-)
+
+diff --git a/venc-h264/encoder.c b/venc-h264/encoder.c
+index a7f50f2..4d07e8a 100644
+--- a/venc-h264/encoder.c
++++ b/venc-h264/encoder.c
+@@ -1792,6 +1792,7 @@ static s32 set_input_format(struct encode_wq_s *wq,
+ 		} else if (request->fmt == FMT_RGBA8888) {
+ 			r2y_en = 1;
+ 			iformat = 12;
++			input = input_y;
+ 		}
+ 		ret = 0;
+ 	} else if (request->type == CANVAS_BUFF) {
+@@ -3213,14 +3214,6 @@ static s32 convert_request(struct encode_wq_s *wq, u32 *cmd_info)
+ 		enc_pr(LOG_INFO, "wq->pic.encoder_height:%d, request fmt=%d\n",
+ 		      wq->pic.encoder_height, wq->request.fmt);
+ 
+-		if (/*((wq->pic.encoder_width >= 1280 && wq->pic.encoder_height >= 720) ||
+-			(wq->pic.encoder_width >= 720 && wq->pic.encoder_height >= 1280))
+-			&& */wq->request.fmt == FMT_RGBA8888/* && wq->pic.color_space != GE2D_FORMAT_BT601*/) {
+-			wq->request.scale_enable = 1;
+-			wq->request.src_w = wq->pic.encoder_width;
+-			wq->request.src_h = wq->pic.encoder_height;
+-			enc_pr(LOG_INFO, "hwenc: force wq->request.scale_enable=%d\n", wq->request.scale_enable);
+-		}
+ 		/*
+ 		if (get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T3 && wq->request.type == CANVAS_BUFF) {
+ 			wq->request.scale_enable = 1;
+@@ -3839,9 +3832,9 @@ static s32 avc_k_run(struct encode_wq_s *wq, u32 *a, u32 y, u32 uv)
+ 
+ 	if (convert_request(wq, a))
+ 		return -EINVAL;
+-	if (uv) {
+-		/* NV12 planes by physical address: DMA_BUFF without dma-bufs */
+-		wq->request.plane_num = 2;
++	if (y) {
++		/* planes by physical address: DMA_BUFF without dma-bufs */
++		wq->request.plane_num = uv ? 2 : 1;
+ 		wq->request.dma_cfg[0].paddr = (void *)(unsigned long)y;
+ 		wq->request.dma_cfg[0].fd = -1;
+ 		wq->request.dma_cfg[1].paddr = (void *)(unsigned long)uv;
+diff --git a/venc-h264/venc_v4l2.c b/venc-h264/venc_v4l2.c
+index a99a4aa..07c3fdb 100644
+--- a/venc-h264/venc_v4l2.c
++++ b/venc-h264/venc_v4l2.c
+@@ -33,6 +33,7 @@ struct venc_fmt {
+ 	u32 fourcc;
+ 	u32 planes;
+ 	u32 hw_fmt;
++	bool rgb;	/* MFDIN converts it to YUV */
+ };
+ 
+ static const struct venc_fmt venc_formats[] = {
+@@ -40,6 +41,7 @@ static const struct venc_fmt venc_formats[] = {
+ 	{ V4L2_PIX_FMT_NV12, 1, FMT_NV12 },
+ 	{ V4L2_PIX_FMT_NV21M, 2, FMT_NV21 },
+ 	{ V4L2_PIX_FMT_NV21, 1, FMT_NV21 },
++	{ V4L2_PIX_FMT_RGBX32, 1, FMT_RGBA8888, true },
+ };
+ 
+ struct venc_dev {
+@@ -376,7 +378,7 @@ static void venc_work(struct work_struct *work)
+ 	 * Single-plane UV follows height (not MB-aligned) rows per V4L2 spec;
+ 	 * the ysize*3/2 buffer still covers the encoder's padded UV reads.
+ 	 */
+-	uv = ctx->fmt->planes == 2 ?
++	uv = ctx->fmt->rgb ? 0 : ctx->fmt->planes == 2 ?
+ 	     vb2_dma_contig_plane_dma_addr(&src->vb2_buf, 1) :
+ 	     y + ctx->bpl * ctx->height;
+ 	ret = avc_k_frame(ctx->wq, idr, ctx->fmt->hw_fmt, y, uv, qp,
+@@ -456,7 +458,7 @@ static int venc_queue_setup(struct vb2_queue *vq, unsigned int *nbuffers,
+ 			want[0] = ysize;
+ 			want[1] = ysize / 2;
+ 		} else {
+-			want[0] = ysize * 3 / 2;
++			want[0] = ctx->fmt->rgb ? ysize : ysize * 3 / 2;
+ 		}
+ 	} else {
+ 		n = 1;
+@@ -485,7 +487,8 @@ static int venc_buf_prepare(struct vb2_buffer *vb)
+ 	if (!V4L2_TYPE_IS_OUTPUT(vb->type))
+ 		return 0;
+ 	for (i = 0; i < vb->num_planes; i++) {
+-		u32 need = ctx->fmt->planes == 1 ? ysize * 3 / 2 :
++		u32 need = ctx->fmt->rgb ? ysize :
++			   ctx->fmt->planes == 1 ? ysize * 3 / 2 :
+ 			   i ? ysize / 2 : ysize;
+ 
+ 		if (vb2_plane_size(vb, i) < need)
+@@ -656,8 +659,14 @@ static void venc_fill_fmt(struct v4l2_pix_format_mplane *pix,
+ 	}
+ 	pix->pixelformat = fmt->fourcc;
+ 	pix->num_planes = fmt->planes;
++	if (fmt->rgb) {
++		bpl = ALIGN(w, 16) * 4;
++		ysize = bpl * ALIGN(h, 16);
++	}
+ 	pix->plane_fmt[0].bytesperline = bpl;
+-	if (fmt->planes == 2) {
++	if (fmt->rgb) {
++		pix->plane_fmt[0].sizeimage = ysize;
++	} else if (fmt->planes == 2) {
+ 		pix->plane_fmt[0].sizeimage = ysize;
+ 		pix->plane_fmt[1].bytesperline = bpl;
+ 		pix->plane_fmt[1].sizeimage = ysize / 2;

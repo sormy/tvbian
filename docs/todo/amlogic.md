@@ -143,10 +143,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **Deep suspend, woken by a remote**: the GXLX2 offers `s2idle` only.
 - [ ] **A DRM writeback connector on the VPU's VDIN1 loopback**, so a stream captures the whole
       screen, video planes included, with no GPU copy, as the Rockchip and Allwinner boxes do.
-- [ ] **`meson-venc`'s H.264 takes RGB**: the HCODEC's MFDIN converts RGB to YUV itself (vendor
-      `encoder.c`: `FMT_RGB888` is `iformat` 1 with `r2y_en`), so a screen capture needs no GPU
-      conversion. Whether it reads 32-bit XRGB (`iformat` 12 is unread) and whether the HEVC encoder
-      has the same is open; our driver offers NV12 and NV21 only.
+- [ ] **`meson-venc`'s H.264 takes a screen capture's RGB**: its MFDIN converts 32-bit RGBX to
+      YUV itself, measured on the M20 (`research/meson-venc-rgb-input`): 44.2 dB luma where NV12
+      gives 45.6, colours right. The vendor sends every RGBA frame through GE2D instead. The
+      encoder's limit is 1920x1088, so a larger screen needs scaling first. Open: its matrix and
+      range, the HEVC encoder, and a VA-API path that hands it Sunshine's capture as a dma-buf.
 - [ ] **GE2D on the GXL**: the M20's factory tree has `amlogic, ge2d-gxl`, which the vendor encoder
       scales its input through; mainline's `meson-ge2d` matches `amlogic,axg-ge2d` alone and
       converts between RGB formats only. A scaled, converted capture would need both widened.
