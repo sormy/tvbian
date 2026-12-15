@@ -89,6 +89,10 @@ Every container and volume you make is labelled `project=tvbian`; an unlabelled 
   A 👤 check of a target feature not yet seen working on that board is Medium, any other Low. An
   item on hold keeps its rank and says so.
 
+  An item one session can close in about an hour is marked ⚡ and taken before a higher rank's
+  longer work. A defect seen once and not since stays ranked, says when, and is closed by a run long
+  enough to have caught it.
+
 - **A defect found, or an ask made mid-work, is a todo at once**, before the next step.
 - **A changed todo is cross-checked** against the board's `board.md` and `dtb.md`, the READMEs, and
   `tools/validate/known.conf`.

@@ -9,10 +9,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Critical
 
-- [ ] **A decode that fills the memory has the OOM killer take the decoder, not a bystander**: a
-      decode's buffers are charged to no process, so on the R69-1, next2 7.3.8, 1.4 GB, an 8K decode
-      holding most of it left other processes' allocations to the killer, which took a systemd user
-      instance, then `cncjs`'s `node`.
+- [ ] **A decode refused where its buffers would fill the memory**: no process is charged a decode's
+      buffers, so the OOM killer cannot take the decoder; a stream whose buffers leave too little is
+      refused at allocation instead. On the R69-1, next2 7.3.8, 1.4 GB, an 8K decode holding most of
+      it left other processes' allocations to the killer, which took a systemd user instance, then
+      `cncjs`'s `node`.
 
 ## Medium
 

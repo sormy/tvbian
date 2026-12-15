@@ -9,11 +9,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **No Lima MMU fault under the combined soak.** Seen once in three 30-minute soaks on 6.1, at
       103 °C; the other two, to 105 °C and capped at 95 °C, were clean. None in four more on
       2026-12-12, to 106 °C.
-- [ ] **Chromium's 4K YouTube and a Sunshine stream below 105 °C**: together they took the SoC to
-      the system monitor's 105 °C, which takes CPUs 2 and 3 offline, 31 times in 10 minutes.
 
 ## Medium
 
+- [ ] **Chromium's 4K YouTube and a Sunshine stream below 105 °C**: together they took the SoC to
+      the system monitor's 105 °C, which takes CPUs 2 and 3 offline, 31 times in 10 minutes.
 - [ ] **A TV at 4K60.** Picture and sound, replugged, the TV remote's mute and volume over CEC.
 - [ ] **`rk35xx-next`: the combined soak and hours of traffic.** 30 minutes of CPU, RAM, eMMC and
       Wi-Fi load, then hours of Wi-Fi traffic, on 6.12.
