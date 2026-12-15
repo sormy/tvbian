@@ -2852,3 +2852,18 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - A P picture at QP 51 is 5802 I16, 1353 I4, 929 skipped and about 76 inter macroblocks. Static
   `smptebars`: every macroblock skipped, 28 kbit/s at QP 30. libx264 on the host, `testsrc2` at QP
   51: `ultrafast` 1262 kbit/s, `medium` 668.
+
+## 2026-12-15 — a damaged JPEG keeps out of the next picture
+
+- 6.18.68-1. Three 1920x1080 4:2:2 JPEGs (`cjpeg -sample 2x1,1x1,1x1`), the middle one's 4096 bytes
+  at a point of its scan zeroed: the firmware reads on past the packet and its 4 KiB of padding for
+  the blocks it still lacks, into the third, which is lost. Alone, the damaged one gives no picture.
+- Padding behind each packet, by a debug kernel entered with `kexec_once.py`: 64 KiB keeps the third
+  at 10%, 50% and 90%; 16 KiB loses it at 10% (1.1 bytes per block-group left) and keeps it at 50%;
+  32 KiB keeps it at 2%, the worst. So 0.5 to 1.1 bytes a block of zeros are read.
+- `0075`: a byte of zeros per block of the picture behind its packet, where the buffer has room.
+  4:2:2 and FFmpeg's 4:2:0, damage at 2%, 10% and 50%: 3 pictures each, the JPEGs either side exact
+  (74.1 and 74.6 dB). Decode as before, 1080p 80 fps, 4096x4096 passing; `conceal` on 4:2:2 now
+  passes. 7.3.9 by `kexec_once.py --kernel=`: the same.
+- A module swap of a `TVB_BUILD_DEBUG=1` build no longer loads into the release kernel, whose
+  release it does not share: a debug build is tested by kexec into its own kernel.

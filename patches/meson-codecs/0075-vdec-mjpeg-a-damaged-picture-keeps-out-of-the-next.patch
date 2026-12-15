@@ -1,0 +1,65 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 14 Dec 2026 22:40:00 -0500
+Subject: [PATCH] media: meson: vdec: mjpeg: a damaged picture keeps out of the
+ next
+
+A JPEG whose scan is damaged leaves the firmware short of blocks: it
+reads on past the packet and its 4 KiB of padding into the next JPEG,
+which is lost. On the GXLX2, three 1920x1080 4:2:2 JPEGs, the middle
+one's 4096 bytes zeroed: the third lost. With 16 KiB of zeros behind
+each, damage at 10% of the scan still lost it, about 1.1 bytes for
+each block left; 32 KiB kept it at 2%, 0.5 bytes a block. Put a byte
+of zeros behind a packet for each block of its picture, where the
+buffer has room.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/vdec/codec_mjpeg.c b/vdec/codec_mjpeg.c
+index 63f88f5..7d56ed5 100644
+--- a/vdec/codec_mjpeg.c
++++ b/vdec/codec_mjpeg.c
+@@ -8,6 +8,7 @@
+ 
+ #include "vdec_helpers.h"
+ #include "dos_regs.h"
++#include "esparser.h"
+ 
+ /* map FW registers to known MJPEG functions */
+ #define MREG_DECODE_PARAM	AV_SCRATCH_2
+@@ -31,6 +32,26 @@ static const u8 *codec_mjpeg_eos_sequence(u32 *len)
+ #define JPEG_CHROMA_SAMPLING	0x11
+ /* heights the firmware's height field, 11 bits at bit 4 of its decode parameter, can name */
+ #define MJPEG_HEIGHT_FIELD_LIMIT	2048
++#define JPEG_BLOCK		8
++/* zeros a damaged scan reads per block it still lacks: past 0.5 it stays out of the next packet */
++#define MJPEG_PAD_PER_BLOCK	1
++
++/*
++ * A damaged scan reads on past its packet for the blocks it still lacks, into the next picture,
++ * which is then lost: a byte of zeros for each of the picture's blocks behind it, where they fit.
++ */
++static u32 codec_mjpeg_pad(struct vb2_buffer *vb, u32 payload_size, const u8 *sof)
++{
++	u32 h = sof[7] >> 4, v = sof[7] & 0xf;
++	u32 mcus = DIV_ROUND_UP(sof[3] << 8 | sof[4], JPEG_BLOCK * h) *
++		   DIV_ROUND_UP(sof[1] << 8 | sof[2], JPEG_BLOCK * v);
++	u32 reserved = payload_size + ESPARSER_MIN_PACKET_SIZE + SEARCH_PATTERN_LEN;
++	u32 room = vb2_plane_size(vb, 0) > reserved ? vb2_plane_size(vb, 0) - reserved : 0;
++	u32 pad = min(mcus * (h * v + 2) * MJPEG_PAD_PER_BLOCK, room);
++
++	memset(vb2_plane_vaddr(vb, 0) + payload_size, 0, pad);
++	return payload_size + pad;
++}
+ 
+ /*
+  * The firmware decodes three components, luma at 2x2 or 2x1 and chroma at 1x1, 4:2:0 or 4:2:2,
+@@ -55,7 +76,7 @@ static u32 codec_mjpeg_wrap_input(struct amvdec_session *sess, struct vb2_buffer
+ 				/* past the format's largest the picture comes out garbage */
+ 				if (!amvdec_size_refused(sess, "MJPEG", sof[3] << 8 | sof[4],
+ 							 sof[1] << 8 | sof[2]))
+-					return payload_size;
++					return codec_mjpeg_pad(vb, payload_size, sof);
+ 				amvdec_abort(sess);
+ 				return 0;
+ 			}

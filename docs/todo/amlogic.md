@@ -77,10 +77,6 @@ then missing features, the most used first; then performance short of stock or t
       delay, and ends after 1 to 9 pictures.
 - [ ] **Interlaced H.264 conceals a damaged picture**: `video.py`'s `conceal` on the M20, 6.18.68-1,
       gives 2 pictures of 3 where software gives 3. The kernel log stays clean.
-- [ ] **A damaged 4:2:2 JPEG costs no other picture**: the firmware finishes it only by reading on
-      into the next packet, which is lost. On the M20, 6.18.68-1, three `cjpeg` 4:2:2 JPEGs with the
-      middle one's 4096 middle bytes zeroed: the first exact (74.1 dB), the second the damaged one
-      (42.1 dB against software's decode of it), the third lost. Alone, the damaged one gives none.
 - [ ] **MPEG-4 on the multi-instance microcode as fast as the single-instance one**: `0060` decodes
       1080p at 127 to 176 fps on the M20, the old codec 199; a run per packet.
 - [ ] **VP9 on `meson-vdec` hands out every picture**: on the M20 a 1080p VP9 stream of 120 pictures
