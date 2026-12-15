@@ -88,9 +88,14 @@ H264_PROFILES = {
 H264_NESTED = ["Constrained Baseline", "Main", "High"]
 # a V4L2 driver refusing a profile at its control: FFmpeg warns and encodes on in another
 PROFILE_REFUSED = r"Failed to set h264 profile"
-# codecs whose stream says its range: the source is limited, and a stream that says nothing, or
-# full, is shown by a client that asked for full range with its black grey
-RANGE_SIGNALLED = {"h264", "hevc", "vp9"}
+# each codec's header field saying the stream is full range, read from the bitstream, as FFmpeg
+# reports a stream that says nothing as limited: the source is limited, and a stream saying nothing,
+# or full, is shown by a client that asked for full range with its black grey
+RANGE_FIELDS = {
+    "h264": "video_full_range_flag",
+    "hevc": "video_full_range_flag",
+    "vp9": "color_range",
+}
 # rate control: a stream at a bitrate the encoder can reach, its average within the tolerance in
 # CBR; VBR's printed beside it
 RATE_SIZE = "1280x720"
@@ -1870,6 +1875,18 @@ def rate_case(ff, engine, encoder, mode):
     return {"verdict": "pass" if held else "broken", "rate_percent": round(share * 100, 1)}
 
 
+def declared_range(ff, path, codec) -> str | None:
+    """The range the stream's headers say, tv or pc; None where they say none."""
+    if codec not in RANGE_FIELDS:
+        return None
+    _, trace, _ = sh(
+        [ff, "-hide_banner", "-nostdin", "-i", path, "-c", "copy", "-bsf:v", "trace_headers"]
+        + ["-frames:v", "1", "-f", "null", "-"]
+    )
+    flag = re.search(rf"\b{RANGE_FIELDS[codec]}\s+\S+ = (\d)", trace)
+    return None if flag is None else ("pc" if flag.group(1) == "1" else "tv")
+
+
 def encode_case(
     ff, engine, codec, encoder, size, time_cpu, timed=True, pix_fmt=None, codec_args=()
 ):
@@ -1915,9 +1932,8 @@ def encode_case(
     _, info, _ = sh([ff, "-hide_banner", "-i", out])
     m = re.search(r"Video: .*?(\d{3,5}x\d{3,5})", info)
     profile = re.search(r"Video: \w+ \(([^)]+)\)", info)
-    declared = re.search(r"Video: .*?\((tv|pc)\b", info)
-    declared = declared.group(1) if declared else None
-    range_ok = codec not in RANGE_SIGNALLED or declared == "tv"
+    declared = declared_range(ff, out, codec)
+    range_ok = codec not in RANGE_FIELDS or declared == "tv"
     # raw frames on both sides, each written as decoded: compared by index, as timestamps may
     # pair them wrong and a constant rate would repeat or drop one
     raw = lambda inp, name: sh(

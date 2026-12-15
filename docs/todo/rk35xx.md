@@ -8,7 +8,11 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **H.264 4:2:2 MBAFF decodes right on the RK3528**: luma exact, chroma wrong, U 17 and V 9 dB,
       on both drivers. next2 refuses it, and FFmpeg's `h264_rkmpp` on vendor 6.1 (`0079`).
 - [ ] **A full-range client gets full-range pictures from the writeback.** It writes limited-range
-      YUV and Sunshine marks the stream full range when Moonlight asks: black shows as `#101010`.
+      YUV, which Sunshine `0004` declares, but Moonlight's Vulkan renderer shows every stream as
+      full range: black shows as `#101010`.
+- [ ] **MPP's H.264 and HEVC declare their colour range**: through `h264_rkmpp` and `hevc_rkmpp` on
+      vendor 6.1 neither stream carries a `video_full_range_flag` (`video.py`'s encode check, the M2
+      Plus), so a client reads the range as unknown.
 - [ ] **VDPU2 refuses an H.263 picture past its size, in the kernel.** No client sends one: MPP and
       our FFmpeg stop H.263 at 16CIF, inside the engine's size, so its H.263 limit is unmeasured.
       See the appendix.
