@@ -7,11 +7,6 @@ then missing features, the most used first; then performance short of stock or t
 
 ## Bugs
 
-- [ ] **H.264 with several slices a picture decodes on the multi-instance microcode**: on the M20,
-      6.18.68-1, `h264_v4l2m2m` on a four-slice 640x360 clip gives its first picture, then
-      `unable to begin H.264 picture: -22 (active=0 first_mb=480)` for every other, and a VA suite
-      run of it hung the box (2026-12-15). After a context switch the firmware raises a data request
-      (0x12) after slice 0, which the driver takes for the picture's end. See the appendix.
 - [ ] **`meson-vdec` keeps its pace beside `meson-venc`**: on the M20, 6.18.68-1, a 1080p60 H.264 VA
       decode's job (`amvdec_m2m_job_start` to `dst_buf_done`) takes a median 10.1 ms and at most
       12.4 alone, and a median 11.0, p99 19.3 and at most 20.5 beside an unpaced 1080p HEVC or H.264
@@ -316,15 +311,3 @@ kernel's `vdin` driver is the next source.
   register switch alone does not reach it.
 - Not padding: the stream fetch reads past the write pointer and keeps what it read, so a header
   written there after is missed; 16 KiB of zeros lost as many.
-
-## Appendix: H.264 slices after a context switch
-
-On the M20, 6.18.68-1, `h264-slices.mp4` (x264 `slices=4`, packets 2–9 KB in 1 MiB buffers). The DPB
-status register (`AV_SCRATCH_J`) by kprobe, a picture per job:
-
-| Job                 | The firmware's statuses and the driver's answers                         |
-| ------------------- | ------------------------------------------------------------------------ |
-| the first, fresh    | per slice: 0x11, config done 0xf2, 0x1, decode 0xf3 or 0xf1; then 0x2    |
-| each after a resume | 0x11, 0xf2, 0x1, decode 0xf3, then 0x12: the picture finished at slice 0 |
-
-The next job's slice at macroblock 480 finds no picture open and aborts the session.

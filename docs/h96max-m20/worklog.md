@@ -2924,3 +2924,20 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - The vendor raises the display, not the GPU: `osd_hw.c` sets each OSD's FIFO request urgent and
   writes 0xffff to 0x27c2 (`osd_set_basic_urgent`).
 - Left: why rendering through `meson-drm`'s card runs at a third of `simpledrm`'s.
+
+## 2026-12-15 — H.264 slices on the multi-instance microcode
+
+- Found by the desktop session's VA suite, which then hung the box: on 6.18.68-1 `h264_v4l2m2m` on
+  `h264-slices.mp4` (x264 `slices=4`, 640x360) gives the first picture, then
+  `unable to begin H.264 picture: -22 (active=0 first_mb=480)` for every other. Since `0dfb6d2`
+  (2026-12-10) put H.264 on the multi-instance microcode; the VA report of 2026-12-05 predates it.
+- The DPB status register by kprobe: a fresh job takes each slice (0x11, 0xf2, 0x1, 0xf3 or 0xf1),
+  then 0x2; each job after a context switch raises a data request (0x12) after slice 0.
+- A probe module logging each status's `VIFF_BIT_CNT` and VLD pointers, loaded into the running
+  kernel (a `-debug` kernel kexec'd from 6.18.68 never booted; the watchdog reset it): the second
+  job's 4327-byte chunk began with 1833 bits, the read pointer 4104 bytes past the first payload's
+  end, through its 4096 bytes of padding.
+- `0078` gives the firmware the bytes from where it reads to the chunk's end. Its module in the
+  running 6.18.68: `h264-slices`, `h264-high` and `h264-baseline` each 30 of 30 bit-exact against
+  FFmpeg's software decode; `video.py` decode, drain, lockstep and conceal for H.264 pass but
+  `h264i`, which fails as its todo says (68.42 dB, no concealed picture). 7.3.9 builds with it.
