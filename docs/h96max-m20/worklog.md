@@ -2779,3 +2779,7 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - `meson-codecs/0072`: the height below 2048, 0 from there, the format's largest 4096x4096. The
   suite: MJPEG 3840x2160 and 4096x4096 passing, 6000x4000 and 6144x4096 refused, 4096x4112 refused
   ("4112 high: past the decoder's 4096").
+- `meson-codecs/0071` reworked: the frame MMU map sized for the format's largest picture at 10 bits,
+  not refused past `0x4800`. 6.18.68-1 booted through U-Boot, the module swapped in: 10-bit HEVC at
+  4096x2304 decodes, 3 of 3, and `video.py --suite decode` passes it, 55.7 fps; every other HEVC
+  case as before, 5120x2880 and 4080x4080 refused.

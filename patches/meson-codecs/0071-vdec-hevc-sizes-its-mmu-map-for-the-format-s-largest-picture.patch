@@ -1,0 +1,83 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 14 Dec 2026 19:40:00 -0500
+Subject: [PATCH] media: meson: vdec: hevc sizes its MMU map for the format's
+ largest picture
+
+A compressed picture decoded through the frame MMU is mapped a 32-bit
+entry a 4 KiB page. The map was a fixed 0x4800 bytes, 4608 pages: on
+the GXLX2 a 10-bit HEVC stream of 4096x2304, the format's largest
+picture, needs 4624 and failed at its first picture with "Failed to
+build MMU map: -7" and no picture. With a larger map it decodes, as
+4096x2160 does. Size the map for the format's largest picture at 10
+bits.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/vdec/codec_hevc_common.c
++++ b/vdec/codec_hevc_common.c
+@@ -12,7 +12,6 @@
+ #include "vdec_helpers.h"
+ #include "hevc_regs.h"
+ 
+-#define MMU_MAP_SIZE 0x4800
+ 
+ const u16 vdec_hevc_parser_cmd[] = {
+ 	0x0401,	0x8401,	0x0800,	0x0402,
+@@ -285,6 +284,18 @@
+ 	return ERR_PTR(ret);
+ }
+ 
++/*
++ * The frame MMU's map: a 32-bit entry for each 4 KiB page of one compressed picture, enough for
++ * the format's largest at 10 bits.
++ */
++static u32 codec_hevc_mmu_map_size(struct amvdec_session *sess)
++{
++	const struct amvdec_format *fmt = sess->fmt_out;
++	u32 size = amvdec_amfbc_size(fmt->max_width, fmt->max_height, true, true);
++
++	return (PAGE_ALIGN(size) >> PAGE_SHIFT) * sizeof(u32);
++}
++
+ void codec_hevc_free_fbc_buffers(struct amvdec_session *sess,
+ 				 struct codec_hevc_common *comm)
+ {
+@@ -307,7 +318,7 @@
+ 	comm->fbc_buffer_size = 0;
+ 
+ 	if (comm->mmu_map_vaddr) {
+-		dma_free_coherent(dev, MMU_MAP_SIZE,
++		dma_free_coherent(dev, comm->mmu_map_size,
+ 				  comm->mmu_map_vaddr,
+ 				  comm->mmu_map_paddr);
+ 		comm->mmu_map_vaddr = NULL;
+@@ -401,7 +412,8 @@
+ 		codec_hevc_free_fbc_buffers(sess, comm);
+ 
+ 	if (use_mmu && !comm->mmu_map_vaddr) {
+-		comm->mmu_map_vaddr = dma_alloc_coherent(dev, MMU_MAP_SIZE,
++		comm->mmu_map_size = codec_hevc_mmu_map_size(sess);
++		comm->mmu_map_vaddr = dma_alloc_coherent(dev, comm->mmu_map_size,
+ 							 &comm->mmu_map_paddr,
+ 							 GFP_KERNEL);
+ 		if (!comm->mmu_map_vaddr)
+@@ -455,7 +467,7 @@
+ 				 use_mmu);
+ 
+ 	nb_pages = PAGE_ALIGN(size) >> PAGE_SHIFT;
+-	if (nb_pages > MMU_MAP_SIZE / sizeof(*mmu_map))
++	if (nb_pages > comm->mmu_map_size / sizeof(*mmu_map))
+ 		return -E2BIG;
+ 
+ 	/*
+--- a/vdec/codec_hevc_common.h
++++ b/vdec/codec_hevc_common.h
+@@ -31,6 +31,7 @@
+ 
+ 	void      *mmu_map_vaddr;
+ 	dma_addr_t mmu_map_paddr;
++	u32        mmu_map_size;
+ 
+ 	dma_addr_t ref_buffer_paddr[MAX_REF_PIC_NUM][2];
+ 	u32 ref_buffer_count;

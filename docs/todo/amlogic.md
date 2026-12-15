@@ -40,9 +40,6 @@ then missing features, the most used first; then performance short of stock or t
       here; the cause is the display not scanning out after its first mode set, the item below.
       2026-12-08, fresh boots, a 1080p HEVC clip of 960 pictures to null: 8.2 s first, 5.7 s next;
       FFmpeg and the clip read first, 6.1 s then 5.7. A minute idle later, cached: 5.7 s.
-- [ ] **10-bit HEVC's frame MMU map sized for the format's largest picture**: with the map at
-      `0x9000` a 10-bit 4096x2304 stream decodes, 3 of 3 pictures, as 4096x2160 does; `0071` refuses
-      it past the driver's `0x4800`, 4,608 pages against 4,624 needed.
 - [ ] **MJPEG 4:2:2 as FFmpeg writes it, `22 12 12`**: `0070` refuses it, taking only `21 11 11`;
       whether the firmware decodes it is untried.
 - [ ] **`meson-vdec` refuses an oversized HEVC stream before it allocates for it**: on the M20,
