@@ -9,10 +9,9 @@ then missing features, the most used first; then performance short of stock or t
       on both drivers. next2 refuses it, and FFmpeg's `h264_rkmpp` on vendor 6.1 (`0079`).
 - [ ] **A full-range client gets full-range pictures from the writeback.** It writes limited-range
       YUV and Sunshine marks the stream full range when Moonlight asks: black shows as `#101010`.
-- [ ] **VDPU2 refuses an H.263 picture past its size, in the kernel.** MPP's parser takes the
-      standard sizes alone, to 1408x1152, inside the engine's 120 by 127 macroblocks; a custom-size
-      picture sent past MPP reaches the engine unchecked, its limit unmeasured. VP8, MPEG-1, MPEG-2
-      and MPEG-4 are refused past it.
+- [ ] **VDPU2 refuses an H.263 picture past its size, in the kernel.** No client sends one: MPP and
+      our FFmpeg stop H.263 at 16CIF, inside the engine's size, so its H.263 limit is unmeasured.
+      See the appendix.
 - [ ] **MPP and FFmpeg leave VDPU2's size to the kernel**: MPP's MPEG-2 parser, which takes MPEG-1
       too, its MPEG-4 parser and FFmpeg's `0031` refuse past 1920x1088, though the engine decodes
       1360x1536 and 1024x2032 and the kernel refuses past its size. Then `video.py`'s decode suite
@@ -163,3 +162,15 @@ then missing features, the most used first; then performance short of stock or t
   Reverted.
 - Stock 6.1 asked a frame's height (720x576, 720x480), so no vertical scaling: unwritten too. Vendor
   writes nothing of VP1 at a field's height or a frame's, RGB or NV12.
+
+## Appendix: VDPU2's H.263 limit
+
+- The engine decodes H.263 in its own mode, 2, on both kernels: MPP's `hal_h263d_vdpu2.c` and
+  `media-hantro-vdpu2-mpeg4.patch` set it, with the size in register 120 as MPEG-4's.
+- MPP 1.1.0's parser takes the five standard source formats alone, 16CIF the largest (88x72
+  macroblocks), and refuses `PLUSPTYPE`.
+- next2 with the area limit and the 1920 width box lifted for MPEG-4's format, on the HK1,
+  2026-12-15: FFmpeg's `h263p` writes slice-structured mode and the rounding bit on every stream,
+  and `0019` refuses both, so no H.263+ picture reached the engine, at 352x288 or 1920x1088.
+- Measuring it needs an FFmpeg built without `0019`'s refusal of those two, decoding H.263+ at
+  1920x1088, 1936x1072 and 1920x1104.

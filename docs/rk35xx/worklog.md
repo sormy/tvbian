@@ -445,3 +445,17 @@ The vendor kernel, 6.1: its patches and fixes.
 - That package predates `drm-lima-mmu-hard-reset-before-the-dte-test`. Today's build's `lima.ko` in
   its place binds the GPU, and `screen.py`'s 1080p frames match llvmpipe's, 100%, 67.3 dB; its 4K
   frames do not, 0.7% alike, as on 6.1, on an image without the writeback overflow fix.
+
+## 2026-12-15 — VDPU2's H.263 limit cannot be reached
+
+- Aim: the H.263 size refusal in `video-rockchip-mpp-vdpu2-rk3528-past-its-size-refused`, measured
+  first. The engine's H.263 mode is 2 under MPP and under next2's Hantro alike.
+- MPP 1.1.0 takes baseline H.263 alone: no source format past 16CIF.
+- The HK1, next2 7.3.9 by `kexec_once.py --kernel= --tree=`, with a debug patch lifting MPEG-4's
+  1920 width box and 8160-macroblock area. First try: only the kernel's modules installed, not
+  `tvb-aic8800-modules`; the box came up with no Wi-Fi, its only network, and needed a power cycle
+  (strip port 0). With the radio's modules too it came up.
+- Baseline H.263 at 352x288 decodes in hardware. FFmpeg's `h263p` at 352x288 and 1920x1088 fails the
+  hwaccel's init: `-debug pict` shows slice-structured mode (`SS`) and `rnd:1` on every stream, and
+  `0019`'s check refuses both. Even at 30000/1001 and all-intra.
+- The HK1 back on 6.1.172 through U-Boot; no next2 files left on it.
