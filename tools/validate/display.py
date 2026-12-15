@@ -3631,6 +3631,28 @@ class Box:
                 f"(errno {error}, cursor {seen[0]}, beside {seen[1]})",
             )
 
+    def writeback_no_modeset(self):
+        """A capture joins the active CRTC, and leaves it, with no modeset: each commit made without
+        ALLOW_MODESET, which the kernel refuses where it would disable and re-enable the CRTC."""
+        capture = self.capture_buffer() if self.writeback and self.ui_plane else None
+        if capture is None:
+            print("SKIP writeback-no-modeset: no writeback capture or interface plane")
+            return
+        width, height = self.mode.hdisplay, self.mode.vdisplay
+        desktop = Buffer(self.drm, width, height, XRGB8888)
+        desktop.fill_rgb(DESKTOP_RGB)
+        layers = [(self.ui_plane, desktop, (0, 0, width, height), {})]
+        attach = self.prop(self.writeback, OBJ_CONNECTOR, "CRTC_ID")
+        detached = {self.writeback: {attach: 0}}
+        setup = self.compose(layers, objects=detached)
+        joined = self.compose(layers, capture, flags=0)
+        left = self.compose(layers, objects=detached, flags=0)
+        self.check(
+            "writeback-no-modeset: a capture joins and leaves the CRTC",
+            not setup and not joined and not left,
+            f"(errno: setup {setup}, join {joined}, leave {left})",
+        )
+
     def cursor_over_afbc(self):
         """The cursor plane over a full-screen AFBC picture on each plane taking one, as over a
         decoder's frame in a browser, opaque and as a pointer is drawn, transparent but for a band
@@ -4113,6 +4135,7 @@ def run(synthetic_sink, only=None):
     box.writeback_self_timed()
     box.writeback_unpacked()
     box.writeback_range()
+    box.writeback_no_modeset()
     box.regions()
     box.lut()
     box.sdr2hdr()

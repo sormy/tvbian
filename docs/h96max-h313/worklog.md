@@ -1527,3 +1527,16 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 - The blank run was likely the setup: its first `modetest` failed to set `TV mode` (a property
   number where `-w` wants the name), so the encoder ran NTSC on a 576-line mode until the restart
   with PAL. Every clean run showed the bars; closed by the owner.
+
+## 2026-12-15 — a writeback capture with no modeset
+
+- `display.py` `writeback_no_modeset`: the writeback connector detached, then a capture committed
+  without `DRM_MODE_ATOMIC_ALLOW_MODESET`, then the connector detached the same way. On 6.18.68-1
+  the capture is refused (`EINVAL`): adding the connector set `connectors_changed`, a modeset.
+- `0296` clears `connectors_changed` in `sun4i_crtc_atomic_check` when every connector joining or
+  leaving the active CRTC is a writeback connector and neither the mode nor the activity changes:
+  the writeback encoder has no enable or disable hook, and its job is issued every commit. On 6.18
+  it sits before `0036`, which renames its `drm_atomic_commit` parameter with the rest.
+- The local 6.18.68 build with it, entered by `kexec_once.py --kernel=`: the capture joins and
+  leaves with errno 0; `display.py`'s compose, writeback formats, scale, stream, order, self-timed,
+  unpacked, range and cursor checks, 53 passes, none failing or skipped, no kernel warning.
