@@ -148,6 +148,8 @@ Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on th
 | `dt-bindings-rockchip-pm-config-virtual-poweroff.patch`    | `rockchip,virtual-poweroff` in that node                                                                        |
 | `soc-rockchip-pm-config-virtual-poweroff.patch`            | power-off as a sleep the remote ends, as Rockchip's kernel                                                      |
 | `watchdog-dw-wdt-stop-at-power-off.patch`                  | the watchdog's counter stopped at power-off, which a firmware sleep keeps powered                               |
+| `dt-bindings-rockchip-ir-power-key.patch`                  | the IR power key at power-off: the PWM block, its interrupt, the pin's two states                               |
+| `soc-rockchip-ir-power-key.patch`                          | power-off ends on the remote's power key alone: the PWM channel's NEC matcher, not the GPIO                     |
 | `drm-rockchip-vop2-rk3528-sdr2hdr-colorop.patch`           | RK3528: SDR planes to PQ, a colorop pipeline                                                                    |
 | `drm-colorop-hlg-inv-eotf.patch`                           | DRM colorops: BT.2100's HLG inverse EOTF as a fixed curve                                                       |
 | `drm-rockchip-vop2-rk3528-sdr2hlg.patch`                   | RK3528 VP0: SDR to HLG, the HLG curve beside PQ's                                                               |
@@ -328,7 +330,8 @@ series first.
 - `cpufreq-rockchip-pvtm`: reads the vendor's OPP-table properties, which no binding has; mainline
   bins by `opp-supported-hw` from nvmem, and its bins are one off the vendor's (the todo's)
 - `soc-rockchip-pm-config`, `-virtual-poweroff` and their bindings: BL31's vendor SIP sleep
-  interface, which mainline has not taken; `watchdog-dw-wdt-stop-at-power-off` rests on it
+  interface, which mainline has not taken; `watchdog-dw-wdt-stop-at-power-off` and
+  `soc-rockchip-ir-power-key` rest on it
 - `devfreq-rk3528-dmc` with its binding and node, and `drm-rockchip-vop2-scanout` for it: a DDR rate
   change can hang the SoC
 - `arm64-dts-rk3528-gpu-bus-clock`: a rate set in the tree, to be argued from the datasheet

@@ -1,0 +1,260 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] soc: rockchip: Power off to a sleep the remote's power key alone ends
+
+Where a board asks for power-off as a firmware sleep, BL31 wakes on the
+GPIO edges the board's IR receiver pin raises: any remote's key, or a
+stray flash, starts the box. An RK3528 box on mainline started 37 s
+after power-off with no key pressed. Rockchip's kernel captures that pin
+with a PWM channel instead, whose NEC matcher interrupts on the power
+key's frame alone.
+
+Do so at power-off: before the virtual power-off's handler, mask the
+receiver's GPIO interrupt, mux its pin to the PWM channel, program the
+matcher's NEC windows and up to ten power-key frames, and enable its
+interrupt. Registers and windows are from Rockchip's BSP driver
+rockchip_pwm_remotectl.c.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/drivers/soc/rockchip/Kconfig b/drivers/soc/rockchip/Kconfig
+index 8d887f8..b7582cf 100644
+--- a/drivers/soc/rockchip/Kconfig
++++ b/drivers/soc/rockchip/Kconfig
+@@ -39,4 +39,13 @@ config ROCKCHIP_PM_CONFIG
+ 	  that deep suspend wakes on what the board wires: its remote, its
+ 	  power button. Where the board asks, power-off is a sleep they end.
+ 
++config ROCKCHIP_IR_POWER_KEY
++	bool "Rockchip IR power key at power-off"
++	depends on ROCKCHIP_PM_CONFIG
++	help
++	  Hands a remote's receiver pin to a PWM channel's NEC matcher at
++	  power-off, so the firmware's sleep in place of power-off ends on
++	  the remote's power key alone, not on any edge the receiver sees:
++	  another remote's key, or a stray flash of light.
++
+ endif
+diff --git a/drivers/soc/rockchip/Makefile b/drivers/soc/rockchip/Makefile
+index 332dfda..e1171a5 100644
+--- a/drivers/soc/rockchip/Makefile
++++ b/drivers/soc/rockchip/Makefile
+@@ -6,3 +6,4 @@ obj-$(CONFIG_ROCKCHIP_GRF) += grf.o
+ obj-$(CONFIG_ROCKCHIP_IODOMAIN) += io-domain.o
+ obj-$(CONFIG_ROCKCHIP_DTPM) += dtpm.o
+ obj-$(CONFIG_ROCKCHIP_PM_CONFIG) += pm_config.o
++obj-$(CONFIG_ROCKCHIP_IR_POWER_KEY) += ir_power_key.o
+diff --git a/drivers/soc/rockchip/ir_power_key.c b/drivers/soc/rockchip/ir_power_key.c
+new file mode 100644
+index 0000000..90a1b42
+--- /dev/null
++++ b/drivers/soc/rockchip/ir_power_key.c
+@@ -0,0 +1,209 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Rockchip IR power key: at power-off, a PWM channel's NEC matcher takes the
++ * remote's receiver pin, so the firmware's sleep ends on a power key alone,
++ * not on any edge the receiver's GPIO sees.
++ *
++ * Registers and NEC windows from Rockchip's BSP driver, rockchip_pwm_remotectl.c.
++ */
++
++#include <linux/bits.h>
++#include <linux/clk.h>
++#include <linux/interrupt.h>
++#include <linux/io.h>
++#include <linux/irq.h>
++#include <linux/math64.h>
++#include <linux/minmax.h>
++#include <linux/mod_devicetable.h>
++#include <linux/pinctrl/consumer.h>
++#include <linux/platform_device.h>
++#include <linux/property.h>
++#include <linux/reboot.h>
++#include <linux/time64.h>
++
++#define PWM_CTRL(ch)		((ch) * 0x10 + 0x0c)
++#define PWM_ENABLE		BIT(0)
++#define PWM_MODE_CAPTURE	(2 << 1)
++#define PWM_DIV64		(6 << 12)
++#define PWM_CLK_DIV		64
++#define PWM_INTSTS		0x40
++#define PWM_INT_EN		0x44
++#define PWM_PWR_INT		BIT(7)
++#define PWM_PWRMATCH_CTRL	0x80
++#define PWM_PWRMATCH_LPRE	0x84
++#define PWM_PWRMATCH_HPRE	0x88
++#define PWM_PWRMATCH_LD		0x8c
++#define PWM_PWRMATCH_HD_ZERO	0x90
++#define PWM_PWRMATCH_HD_ONE	0x94
++#define PWM_PWRMATCH_VALUE(n)	(0x98 + (n) * 4)
++#define PWM_PWRMATCH_KEYS	10
++
++/* after the watchdog's stop, before the virtual power-off's sleep */
++#define IR_POWER_KEY_PRIO	(SYS_OFF_PRIO_DEFAULT + 1)
++
++struct nec_window {
++	u32 reg;
++	u32 min_us;
++	u32 max_us;
++};
++
++static const struct nec_window nec_windows[] = {
++	{ PWM_PWRMATCH_LPRE, 8000, 10000 },	/* leader pulse */
++	{ PWM_PWRMATCH_HPRE, 4000, 5000 },	/* leader space */
++	{ PWM_PWRMATCH_LD, 390, 730 },		/* bit pulse */
++	{ PWM_PWRMATCH_HD_ZERO, 390, 730 },	/* 0 space */
++	{ PWM_PWRMATCH_HD_ONE, 1300, 2000 },	/* 1 space */
++};
++
++struct ir_power_key {
++	void __iomem *base;
++	u32 channel;
++	u32 frames[PWM_PWRMATCH_KEYS];
++	int count;
++	int irq;
++	int receiver_irq;
++	struct clk_bulk_data *clks;
++	int num_clks;
++	struct pinctrl *pinctrl;
++	struct pinctrl_state *power_off;
++};
++
++/* An rc-core NEC or extended NEC scancode as the 32-bit frame the matcher compares. */
++static u32 nec_frame(u32 scancode)
++{
++	u32 address = scancode >> 8;
++	u32 command = scancode & 0xff;
++
++	if (address <= 0xff)
++		address |= (~address & 0xff) << 8;
++	else
++		address = (address >> 8 & 0xff) | (address & 0xff) << 8;
++
++	return address | command << 16 | (~command & 0xff) << 24;
++}
++
++static u32 nec_ticks(unsigned long rate, u32 us)
++{
++	return div_u64((u64)us * rate, PWM_CLK_DIV * USEC_PER_SEC);
++}
++
++static irqreturn_t ir_power_key_irq(int irq, void *data)
++{
++	struct ir_power_key *key = data;
++
++	writel(PWM_PWR_INT, key->base + PWM_INTSTS);
++
++	return IRQ_HANDLED;
++}
++
++static int ir_power_key_arm(struct sys_off_data *data)
++{
++	struct ir_power_key *key = data->cb_data;
++	unsigned long rate;
++	int i;
++
++	if (clk_bulk_prepare_enable(key->num_clks, key->clks))
++		return NOTIFY_DONE;
++	rate = clk_get_rate(key->clks[0].clk);
++
++	disable_irq(key->receiver_irq);
++	if (pinctrl_select_state(key->pinctrl, key->power_off)) {
++		enable_irq(key->receiver_irq);
++		return NOTIFY_DONE;
++	}
++
++	writel(PWM_DIV64 | PWM_MODE_CAPTURE, key->base + PWM_CTRL(key->channel));
++	for (i = 0; i < ARRAY_SIZE(nec_windows); i++)
++		writel(nec_ticks(rate, nec_windows[i].max_us) << 16 |
++		       nec_ticks(rate, nec_windows[i].min_us),
++		       key->base + nec_windows[i].reg);
++	for (i = 0; i < PWM_PWRMATCH_KEYS; i++)
++		writel(i < key->count ? key->frames[i] : 0,
++		       key->base + PWM_PWRMATCH_VALUE(i));
++	writel(BIT(key->channel), key->base + PWM_PWRMATCH_CTRL);
++	writel(PWM_PWR_INT, key->base + PWM_INTSTS);
++	writel(readl(key->base + PWM_INT_EN) | PWM_PWR_INT, key->base + PWM_INT_EN);
++	writel(PWM_DIV64 | PWM_MODE_CAPTURE | PWM_ENABLE,
++	       key->base + PWM_CTRL(key->channel));
++	enable_irq(key->irq);
++
++	return NOTIFY_DONE;
++}
++
++static int ir_power_key_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	u32 scancodes[PWM_PWRMATCH_KEYS];
++	struct ir_power_key *key;
++	struct resource *res;
++	int ret, i;
++
++	key = devm_kzalloc(dev, sizeof(*key), GFP_KERNEL);
++	if (!key)
++		return -ENOMEM;
++
++	/* the PWM block's channels share the matcher: map it, leave the channels' regions free */
++	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
++	if (!res)
++		return -EINVAL;
++	key->base = devm_ioremap(dev, res->start, resource_size(res));
++	if (!key->base)
++		return -ENOMEM;
++
++	ret = device_property_read_u32(dev, "rockchip,pwm-channel", &key->channel);
++	if (ret)
++		return dev_err_probe(dev, ret, "no rockchip,pwm-channel\n");
++
++	key->count = device_property_count_u32(dev, "rockchip,power-key-scancodes");
++	if (key->count <= 0)
++		return dev_err_probe(dev, -EINVAL, "no rockchip,power-key-scancodes\n");
++	key->count = min(key->count, PWM_PWRMATCH_KEYS);
++	ret = device_property_read_u32_array(dev, "rockchip,power-key-scancodes",
++					     scancodes, key->count);
++	if (ret)
++		return ret;
++	for (i = 0; i < key->count; i++)
++		key->frames[i] = nec_frame(scancodes[i]);
++
++	key->num_clks = devm_clk_bulk_get_all(dev, &key->clks);
++	if (key->num_clks < 1)
++		return dev_err_probe(dev, key->num_clks ?: -ENOENT, "no clocks\n");
++
++	key->pinctrl = devm_pinctrl_get(dev);
++	if (IS_ERR(key->pinctrl))
++		return PTR_ERR(key->pinctrl);
++	key->power_off = pinctrl_lookup_state(key->pinctrl, "power-off");
++	if (IS_ERR(key->power_off))
++		return dev_err_probe(dev, PTR_ERR(key->power_off), "no power-off pins\n");
++
++	key->receiver_irq = platform_get_irq_byname(pdev, "receiver");
++	if (key->receiver_irq < 0)
++		return key->receiver_irq;
++	/* masked in the GPIO controller at once: a latched edge would still end the sleep */
++	irq_set_status_flags(key->receiver_irq, IRQ_DISABLE_UNLAZY);
++
++	key->irq = platform_get_irq_byname(pdev, "power-key");
++	if (key->irq < 0)
++		return key->irq;
++	ret = devm_request_irq(dev, key->irq, ir_power_key_irq, IRQF_NO_AUTOEN,
++			       dev_name(dev), key);
++	if (ret)
++		return ret;
++
++	return devm_register_sys_off_handler(dev, SYS_OFF_MODE_POWER_OFF_PREPARE,
++					     IR_POWER_KEY_PRIO, ir_power_key_arm, key);
++}
++
++static const struct of_device_id ir_power_key_of_match[] = {
++	{ .compatible = "rockchip,rk3528-ir-power-key" },
++	{ }
++};
++
++static struct platform_driver ir_power_key_driver = {
++	.probe = ir_power_key_probe,
++	.driver = {
++		.name = "rockchip-ir-power-key",
++		.of_match_table = ir_power_key_of_match,
++	},
++};
++builtin_platform_driver(ir_power_key_driver);

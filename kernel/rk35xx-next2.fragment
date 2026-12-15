@@ -96,3 +96,5 @@ CONFIG_CRYPTO_SELFTESTS=y
 CONFIG_CRYPTO_SM4_GENERIC=y
 # the remote and the power key wake the box from deep suspend
 CONFIG_ROCKCHIP_PM_CONFIG=y
+# power-off ends on the remote's power key alone
+CONFIG_ROCKCHIP_IR_POWER_KEY=y

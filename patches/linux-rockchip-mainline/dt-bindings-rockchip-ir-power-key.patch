@@ -1,0 +1,121 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] dt-bindings: soc: rockchip: Add the IR power key at power-off
+
+A Rockchip box's remote reaches its IR receiver pin, which a GPIO
+receiver driver reads while the board runs and a PWM channel's NEC
+matcher can take at power-off. Describe that pin's two pin states, the
+PWM block holding the matcher, its interrupt, the receiver's GPIO
+interrupt to mask, and the power keys the matcher compares.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/Documentation/devicetree/bindings/soc/rockchip/rockchip,ir-power-key.yaml b/Documentation/devicetree/bindings/soc/rockchip/rockchip,ir-power-key.yaml
+new file mode 100644
+index 0000000..981c3ea
+--- /dev/null
++++ b/Documentation/devicetree/bindings/soc/rockchip/rockchip,ir-power-key.yaml
+@@ -0,0 +1,104 @@
++# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
++%YAML 1.2
++---
++$id: http://devicetree.org/schemas/soc/rockchip/rockchip,ir-power-key.yaml#
++$schema: http://devicetree.org/meta-schemas/core.yaml#
++
++title: Rockchip IR power key at power-off
++
++maintainers:
++  - Artem Butusov <art.sormy@gmail.com>
++
++description:
++  A remote's IR receiver whose pin a PWM channel can capture. While the
++  board runs, the pin is a GPIO a receiver driver reads; at power-off the
++  PWM block's NEC matcher takes it, and only a listed power key raises the
++  interrupt that ends the firmware's sleep in place of power-off.
++
++properties:
++  compatible:
++    const: rockchip,rk3528-ir-power-key
++
++  reg:
++    description: The PWM block holding the channel.
++    maxItems: 1
++
++  interrupts:
++    items:
++      - description: The PWM block's power-key match.
++      - description: The receiver pin's GPIO interrupt, masked at power-off.
++
++  interrupt-names:
++    items:
++      - const: power-key
++      - const: receiver
++
++  clocks:
++    items:
++      - description: The PWM block's counter clock.
++      - description: The PWM block's bus clock.
++
++  clock-names:
++    items:
++      - const: pwm
++      - const: pclk
++
++  pinctrl-0:
++    description: The receiver pin as a GPIO.
++
++  pinctrl-1:
++    description: The receiver pin on the PWM channel.
++
++  pinctrl-names:
++    items:
++      - const: default
++      - const: power-off
++
++  rockchip,pwm-channel:
++    $ref: /schemas/types.yaml#/definitions/uint32
++    maximum: 3
++    description: The PWM channel the receiver pin reaches.
++
++  rockchip,power-key-scancodes:
++    $ref: /schemas/types.yaml#/definitions/uint32-array
++    minItems: 1
++    maxItems: 10
++    description:
++      The power keys, as rc-core NEC scancodes (address << 8 | command) or
++      extended NEC ones (address << 8 | command, a 16-bit address).
++
++required:
++  - compatible
++  - reg
++  - interrupts
++  - interrupt-names
++  - clocks
++  - clock-names
++  - pinctrl-0
++  - pinctrl-1
++  - pinctrl-names
++  - rockchip,pwm-channel
++  - rockchip,power-key-scancodes
++
++additionalProperties: false
++
++examples:
++  - |
++    #include <dt-bindings/clock/rockchip,rk3528-cru.h>
++    #include <dt-bindings/interrupt-controller/arm-gic.h>
++    #include <dt-bindings/interrupt-controller/irq.h>
++
++    ir-power-key {
++        compatible = "rockchip,rk3528-ir-power-key";
++        reg = <0xffa90000 0x100>;
++        interrupts-extended = <&gic GIC_SPI 54 IRQ_TYPE_LEVEL_HIGH>,
++                              <&gpio4 22 IRQ_TYPE_EDGE_BOTH>;
++        interrupt-names = "power-key", "receiver";
++        clocks = <&cru CLK_PWM0>, <&cru PCLK_PWM0>;
++        clock-names = "pwm", "pclk";
++        pinctrl-names = "default", "power-off";
++        pinctrl-0 = <&ir_rx_gpio>;
++        pinctrl-1 = <&pwm3m0_pins>;
++        rockchip,pwm-channel = <3>;
++        rockchip,power-key-scancodes = <0x0018>;
++    };
