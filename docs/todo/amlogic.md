@@ -10,7 +10,10 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **`meson-vdec`'s H.264 uses every CAPTURE buffer the client allocates**: it decodes into the
       first `capture_buf_count` alone (the DPB's need, 11 at least) and skips the rest, so a VA-API
       client holding surfaces starves it: on the M20, 6.18.68-1, `capture=11 allocated=24`, and the
-      last pictures of a B-frame stream wait for a buffer at the drain (h264-high 25 of 30 out).
+      last pictures of a B-frame stream wait for a buffer at the drain (h264-high 25 of 30 out). The
+      vendor's `vmh264.c` keeps a pool of 64 (`BUFSPEC_POOL_SIZE`) and gives the firmware only
+      `mDPB.size` canvas positions, mapping a free buffer onto a free position per picture
+      (`get_buf_spec_by_canvas_pos`); ours ties a buffer to a position for good.
 - [ ] **Aborted H.264 sessions never hang the box**: on the M20, 6.18.68-1, a VA suite run had the
       decoder abort a session over and over (`unable to begin H.264 picture`, fixed by `0078`), then
       `H.264 firmware made no progress for 2000 ms` (status 0x83, mpc 0x5d), and the watchdog reset
