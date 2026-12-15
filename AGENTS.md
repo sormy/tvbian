@@ -109,9 +109,10 @@ the owner's word.
 | Blast radius | Change reaches                          |
 | ------------ | --------------------------------------- |
 | none         | a held package: no box gets it from apt |
+| none         | a kernel no box runs yet, as next2      |
 | low          | one board                               |
 | medium       | a driver or package on several boards   |
-| high         | a family's kernel                       |
+| high         | a family's shipped kernel               |
 
 | Risk         | Change                                                       |
 | ------------ | ------------------------------------------------------------ |
