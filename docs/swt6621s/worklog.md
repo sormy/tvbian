@@ -222,3 +222,12 @@
   resume showed harm.
 - The owner's first presses went to the R69-1 beside it, which suspended and resumed on the same
   remote's power: one remote reaches every box in sight (`docs/todo/README.md`).
+
+## 2026-12-15 — a 3-hour traffic soak on the M2 Plus
+
+- The stall seen once before 2026-11-07, connects failing after 2 h until a reboot, retested on the
+  H96 Max M2 Plus: 6.1.172-11 and `tvb-swt6621s-modules` 6.1.172-11, firmware package 4, up 10 h
+  from a cold boot, 2.4 GHz HE-MCS 11 at 40 MHz.
+- `iperf3` to the 3518 over Wi-Fi in 2-minute rounds, alternating direction, each round followed by
+  a fresh TCP connect and a ping: 15:50 to 18:51, 89 rounds, 120.3 to 148.3 Mbit/s, no failed
+  transfer, connect or ping; no driver line in `dmesg` after boot. The item is closed.
