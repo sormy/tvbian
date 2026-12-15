@@ -1119,3 +1119,26 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   15: Y' 16 and 235, as without. Bits 16 to 18: nothing written. No range bit found.
 - Sunshine `0004` labels full range only where the writeback connector has `Broadcast RGB`: the H313
   streams full (black 0 in Moonlight), the M2 Plus's connector has none, so limited.
+
+## 2026-12-15 — the M20's black streams
+
+- Reproduced on 6.18.68-1, labwc at 2256x1504 (test EDID): 4 of 8 streams black, 0 new pictures.
+- Not capture: Sunshine's screencopy buffer held opaque black (mean byte 63.8), and `grim` read
+  black from the screen in the same streams, about 128 in the live ones. Only the primary plane in
+  use. The todo's earlier "`grim` showed the clip" was wrong.
+- Not Sunshine: mpv opened during a plain FFmpeg VA encode shows black, 5 of 6 runs; opened alone, 8
+  of 8 live; with `--hwdec=no` beside an encode, 5 of 5 live.
+- Headless VA and V4L2 decodes during an encode read back right (luma 122.1, as software).
+- ftrace of `meson_vdec`: in a black run the decoder is stopped and restarted mid-play (one
+  `vdec_stop_streaming`, a second `vdec_start_decoder`); alone, neither. That is the VA driver's
+  `m2m_sync` drain: quiet past `quiet_ms` (20 ms at 1080p), it drains and reopens the session, and
+  the sync that gets nothing paints the surface black (`surface_give_up`).
+- Job time, job start to `dst_buf_done`, 600 pictures of the 1080p60 clip: alone median 10.1 ms, max
+  12.4; beside a VA HEVC encode median 11.0, p99 19.3, max 20.5. Decode speed 1.61x alone, 1.02x
+  beside either encode.
+- `VAAPI_HELD_PICTURES=decoded` still black: the drains repeat while the encode slows the decoder.
+- `QUIET_MS` 60 (twice meson's slowest 1080p picture, 30 ms): mpv beside an HEVC encode live 5 of 5,
+  6 of 6 streams live at 6.1 to 7.5 received a second, under Sunshine's verbose log.
+- The VA suite on the M20 fails every H.264, MPEG-2, MPEG-4 and VC-1 decode and hung the box:
+  `h264-high` 14.1 dB with HEAD's driver as with `QUIET_MS` 60, `meson-vdec` logging "unable to
+  begin H.264 picture: -22". Passed on 2026-12-05; reported to the kernel session.

@@ -473,10 +473,6 @@ to probe:
       failed with `Device or resource busy`, labwc made no further nonblocking commit in the 5 s the
       trace ran on, and the stream it was capturing stayed black. One refused frame should cost one
       frame.
-- [ ] **The M20's stream stays live**: on 6.18.68-1, 5 of 13 streams turned black: one showed the
-      clip for 1.5 s, then exact black (Y 16) to its end, while `grim` showed the clip and Sunshine
-      and the kernel logged nothing. Not the output cycle: 2 streams before and 2 after one, all
-      live at 4.3 to 4.7 new pictures a second.
 - [ ] **A new session starts without waiting on the last one**: on the M20 (6.18.68-1) a session
       restart came up 92 s late: the old user manager waited out its 90 s stop timeout on BlueZ's
       `mpris-proxy`, which ignored SIGTERM, before the next session's started. The H313's restart
