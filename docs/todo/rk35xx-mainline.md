@@ -92,8 +92,6 @@ drives it) and H.264 MVC (its second view is only for 3D).
       `pstore`.
 - [ ] The 3518 on next2 wakes on its remote: `systemctl suspend`, then a key; `systemctl poweroff`,
       then the power key starts it.
-- [ ] The gamma LUT on next2 seen on an HDMI screen: `display.py`'s inversion table shows a
-      negative. Only VP0, HDMI's, has a `GAMMA_LUT`, and the writeback is taken before it.
 - [ ] Esmart regions on a screen: on the M2 Plus's panel, next2's `display.py` regions show four
       strips, or black as on the vendor kernel.
 - [ ] The analog codec on next2 heard on the M2 Plus's AV jack at 12, 96 and 192 kHz: a clean tone,

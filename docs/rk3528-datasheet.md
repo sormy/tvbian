@@ -111,7 +111,7 @@ RK3528A's keeps it. Every board here leaves PCIe and the RGMII MAC off.
 | Cluster: AFBC, scale, linear mirror Y     | ✅     | `display.py` rotation, by writeback        |
 | Cluster rotate 90/270 (AFBC)              | ✅     | `display.py` rotation, by writeback        |
 | Esmart: 4 regions each                    | 🟡     | `display.py` regions; not seen on a screen |
-| VP0 gamma LUT, 1024 entries               | 🟡     | `display.py` gamma; not seen on a screen   |
+| VP0 gamma LUT, 1024 entries               | ✅     | inversion seen on an HDMI screen, R69-1    |
 | Overlay SDR to PQ, colorop pipeline       | ✅     | `display.py` colorop: within 1 code        |
 | Overlay SDR to HLG, colorop pipeline      | ✅     | `display.py` colorop: within 1 code        |
 | Overlay PQ layer to SDR, colorop pipeline | ✅     | `display.py` colorop: within 1 code        |

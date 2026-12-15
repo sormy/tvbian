@@ -3115,3 +3115,5 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
   `POST_BUF_EMPTY irq err at vp1`), then PAL held with 1-, 2- and 4-line white and black bands top
   to bottom: the owner saw no band flicker or comb.
 - The gamma inversion on composite can't be shown: next2's VP1 has no `GAMMA_LUT`, only VP0 has.
+- VP0's gamma on a monitor over HDMI, 2256x1504: colour bars, the CRTC's `GAMMA_LUT` switched
+  between an inversion and none every 8 s, each commit error 0: the owner saw the negative and back.
