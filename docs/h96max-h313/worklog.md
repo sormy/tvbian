@@ -1476,3 +1476,17 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 - The one warning left per `writeback_self_timed` run is the mixer's,
   `sun50i-planes: RCQ sync timed out`, at the modeset back to the screen after the self-timed
   captures.
+
+## 2026-12-15 — the SD card's `fio` on both kernels
+
+- The owner put a 64 GB card in the slot (`JC1S5`, SDXC), an HK1 image on it: its Rockchip loader at
+  32 KiB (`RKNS`) and everything up to the partition at 16 MiB zeroed, so no box boots it.
+- `box.py`'s four `fio` jobs on a file on the card, 512 MB, 10 s each, queue depth 32, direct:
+
+  | Kernel                   | Read MB/s | Write MB/s | 4k read IOPS | 4k write IOPS |
+  | ------------------------ | --------: | ---------: | -----------: | ------------: |
+  | 6.18.68, the baseline    |      22.7 |       20.1 |         1826 |           309 |
+  | 7.3.9 by `kexec_once.py` |      22.7 |       19.4 |         1884 |           307 |
+
+- Both at SD high speed, 50 MHz, 3.3 V; no MMC error. 7.3.9 from apt, purged after; the box cold
+  booted back to 6.18.68.

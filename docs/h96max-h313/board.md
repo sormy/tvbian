@@ -74,7 +74,7 @@ In the bring-up checklist's order, each kernel's mark side by side; numbers read
 | addresses                 | ✅  | ✅  | sticker on the PCB; BT Wi-Fi + 1                   |
 | eMMC read                 | ✅  | ✅  | HS200: 89 MB/s, 4.2k IOPS; write 36 / 43 MB/s      |
 | MMC bus modes             | 🟠  | 🟠  | eMMC HS200 100 MHz; SDIO SDR104; SD high-speed     |
-| SD card                   | ✅  | ❓  | 20.9 / 22.3 MB/s, 1536 IOPS; no UHS                |
+| SD card                   | ✅  | ✅  | 22.7 / 20.1 MB/s, 1826 IOPS; no UHS                |
 | USB 1.1                   | ✅  | ✅  | 12M receiver enumerates                            |
 | USB 2.0 480M              | ❓  | ❓  | 👤 a stick in each USB-A port; `fio`               |
 | OTG port host             | ❓  | ❓  | 👤 a stick in the port nearest the SD slot         |
