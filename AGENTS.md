@@ -75,6 +75,20 @@ Every container and volume you make is labelled `project=tvbian`; an unlabelled 
 - **Todos go on their scope's page** in `docs/todo/`: `README.md` (project-wide, and the index),
   `<family>.md`, `<chip>.md`, `<board>.md`, `<topic>.md`. An item says the goal in a line or two;
   what was tried goes in the page's appendix. A done item is deleted.
+- **A todo is ranked when filed**, under its rank's heading on a family, chip or board page, by what
+  a user of a deployed box meets. The target path is booting, staying up, the network, the remote,
+  HDMI picture and sound, video in the players and the browser, the desktop and its stream.
+
+  | Rank     | The gap                                                                        |
+  | -------- | ------------------------------------------------------------------------------ |
+  | Critical | the box fails to boot, hangs, resets or needs a reboot: noticed at once        |
+  | High     | a feature on the target path does not work, or shows a wrong picture           |
+  | Medium   | a feature off the target path does not work; a target feature measurably short |
+  | Low      | polish: a few percent behind the vendor, a log line, a test, a photo           |
+
+  A 👤 check of a target feature not yet seen working on that board is Medium, any other Low. An
+  item on hold keeps its rank and says so.
+
 - **A defect found, or an ask made mid-work, is a todo at once**, before the next step.
 - **A changed todo is cross-checked** against the board's `board.md` and `dtb.md`, the READMEs, and
   `tools/validate/known.conf`.
