@@ -498,15 +498,10 @@ to probe:
       stream as full range, so the writeback writes full range for a stream (`Broadcast RGB` on its
       connector, asked by wlroots `0010`) and Sunshine `0004` labels it so. On the H313 with
       `linux-sunxi` `0839` black reads 0 (was 28); the RK3528's writeback waits for its own.
-- [ ] **A stream as the screen shows: HDR from an HDR screen, full-range SDR otherwise**, chosen by
-      itself at each stream by default; a setting may force one. Sunshine's `wlgrab` reports every
-      screen SDR (only its KMS capture reads `HDR_OUTPUT_METADATA`), and labwc 0.8 on wlroots 0.18
-      puts no screen in HDR (labwc 0.20's `<core><hdr>` does, automatically where the screen takes
-      it, on wlroots 0.20's Vulkan renderer only: GLES has no output colour transform), so today
-      every stream is SDR. HDR needs a 10-bit capture (the H616's writeback lists `XRGB2101010`, no
-      P010) and a 10-bit encode (HEVC Main 10): MPP refuses it on the M2 Plus (6.1,
-      `Profile 2 is not one MPP encodes`), VA on the M20 (6.18.68, no Main 10 entrypoint); whether
-      the hardware can is not measured.
+- [ ] **A stream from an HDR screen shown right in SDR**: streams are SDR only, as no encoder takes
+      10-bit (MPP refuses HEVC Main 10 on the M2 Plus, VA on the M20). labwc 0.20's `<core><hdr>`
+      puts a screen in HDR on wlroots 0.20's Vulkan renderer; once a desktop does, its writeback
+      captures PQ, which the stream needs mapped to SDR.
 - [ ] **Sunshine's GPU copy without its NV12 conversion**, where the display driver has no
       writeback: the capture converted on a 2D engine or taken by the encoder as RGB, the GPU
       drawing it once. Appendix below.
