@@ -2,12 +2,6 @@
 
 Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
 
-## Critical
-
-- [ ] **The encoder recovers from a job it cannot finish, without a reboot.** With its bus interface
-      reset too it recovers from each reset its safe clear failed; but frames cut short by the job
-      timeout dozens of times in a row hang the SoC, on 6.1 and 6.12. See the appendix.
-
 ## High
 
 - [ ] **The film plane in the mixed mode is black.** An HDR film at zpos 0 under SDR planes
@@ -17,6 +11,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **The encoder recovers from a job it cannot finish, without a reboot.** Only a test kernel
+      timing every frame out reaches it now: the job timeout gives a real frame its time. With its
+      bus interface reset too it recovers from each reset its safe clear failed; but frames cut
+      short by the job timeout dozens of times in a row hang the SoC, on 6.1 and 6.12. See the
+      appendix.
 - [ ] **A stream's black as black in Moonlight**: the RK3528's writeback converts to limited range
       only, so Sunshine `0004` labels the stream limited, and Moonlight's Vulkan renderer, showing
       every stream as full range, shows black grey. No `WB_CTRL` bit chooses the range: on the M2

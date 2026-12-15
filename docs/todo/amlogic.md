@@ -32,7 +32,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       driver under the same bursts.
 - [ ] **H.264 with many references through VA decodes right**: `va.decode.h264-refs` (x264
       `-refs 6 -bf 3`) 18.0 dB on the M20, 6.18.68-1, with the VA driver's `f8d6709`; whether the
-      buffer pool's 11 explains it is open.
+      buffer pool's 11 explains it is open. It passed in the one VA suite run made with no GPU work
+      earlier in the boot, so it may be the Mali's damage to the decoder (the MPEG-2 item).
 
 ## Medium
 
