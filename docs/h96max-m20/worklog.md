@@ -2961,3 +2961,6 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   against 15 at 400 ms; shorter stalls alone don't bring a damaged stream within it.
 - The first run of that suite had labwc and Sunshine up: every codec about 15% slower, `h264-odd`
   38.1 dB and MPEG-2 a worst 32.7; with them stopped, 30 of 30 identical and 66.4.
+- `0040` and VC-1's conformance: the patch changes `vdec/codec_vp9.c` alone, and VC-1 decodes
+  through `codec_vc1.c`, which calls nothing in it, so it cannot change VC-1. The todo closed by the
+  diff.
