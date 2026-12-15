@@ -34,8 +34,9 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **`meson-vdec` keeps its pace beside `meson-venc`**: on the M20, 6.18.68-1, a 1080p60 H.264 VA
       decode's job (`amvdec_m2m_job_start` to `dst_buf_done`) takes a median 10.1 ms and at most
       12.4 alone, and a median 11.0, p99 19.3 and at most 20.5 beside an unpaced 1080p HEVC or H.264
-      VA encode (about 57 pictures a second). Find what the two share: DDR, the DOS block's clocks,
-      the canvas.
+      VA encode (about 57 pictures a second). Neither kernel programs the DMC's arbitration: the
+      vendor's `amvdec.c` writes no DMC register, ours only `DMC_REQ_CTRL`'s enables, so the boot
+      loader's settings rule both. Parked until the stock image is measured beside it.
 - [ ] **H.264 on the multi-instance microcode as fast as the legacy one**: on the M20 (`0057`) 1080p
       decodes at 87 fps against the legacy microcode's 116 to 169, and 4K at 26.7 against 30, so a
       4K30 film drops pictures. See the appendix.
@@ -178,8 +179,8 @@ then missing features, the most used first; then performance short of stock or t
       6.18.68-1, glmark2's `cel` scene off-screen runs 145 fps when it opens `simpledrm`'s card and
       54 through `meson-drm`'s, fragment jobs 5.3 ms, though the CRTC is off (`enable=0`) during the
       1080p60 run. A 4K60 scanout takes it to 17. Find what differs: the buffers Mesa's `kmsro`
-      allocates through each card, then the vendor's arbitration (it marks the OSD's DDR requests
-      urgent).
+      allocates through each card, the vendor's OSD marking its DDR requests urgent is the only
+      arbitration either kernel sets.
 
 ## Appendix: H.264 encode's floor
 
