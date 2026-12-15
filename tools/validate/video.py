@@ -1363,6 +1363,12 @@ def corrupt_case(ff, engine, codec, size, clip, ref, damage):
 
 
 FAILURES = {"timeout": 1, "fault": 2}
+# rkvdec's test mode that drops the decoder's interrupts until the watchdog: a decode killed inside
+# it stops streaming while the jobs a link holds wait out the watchdog, 2 s each
+STALL, STALL_DRIVER = 3, "rockchip_vdec"
+STALL_KILL_AFTER_S, STALL_TAKEN_S, STALL_SETTLE_S = 0.5, 10, 12
+# a link's jobs, each ended by its own watchdog
+STALL_WATCHDOGS = 2
 
 
 def provoked(param: Path, failure: str, job: Callable[[], str]) -> tuple[bool, list[str]]:
@@ -1400,6 +1406,45 @@ def failure_case(ff, engine, codec, size, clip, ref, failure):
         lambda: sh(cmd + ["-i", clip, "-f", "null", "-"])[1],
         lambda: decode_case(ff, engine, codec, size, clip, ref, timed=False)["verdict"],
     )
+
+
+def stall_kill_case(ff, engine, codec, size, clip, ref):
+    """A decode killed while its jobs wait out the watchdog: no oops or warning, the next right."""
+    param = Path(ENGINES[engine]["fail_next_job"][codec])
+    if not param.exists():
+        return {"verdict": "untested", "why": f"no {param.name}: a debug build's knob"}
+    cmd = [ff, "-hide_banner", "-nostdin", "-v", "warning"] + ENGINES[engine]["decode"](codec)
+    before = dmesg_lines()
+    decode = subprocess.Popen(
+        cmd + ["-stream_loop", "-1", "-i", clip, "-f", "null", "-"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    param.write_text(str(STALL))
+    end = time.monotonic() + STALL_TAKEN_S
+    while param.read_text().strip() != "0" and time.monotonic() < end:
+        time.sleep(0.05)
+    taken = param.read_text().strip() == "0"
+    param.write_text("0")
+    time.sleep(STALL_KILL_AFTER_S)
+    decode.kill()
+    decode.wait(STALL_TAKEN_S)
+
+    def watchdogs() -> int:
+        return sum(bool(re.search(CORRUPT_LINES["timeout"], l)) for l in dmesg_since(before))
+
+    end = time.monotonic() + STALL_SETTLE_S
+    while time.monotonic() < end and watchdogs() < STALL_WATCHDOGS:
+        time.sleep(0.1)
+    oops = [l for l in dmesg_since(before) if re.search(CORRUPT_LINES["oops"], l, re.I)]
+    after = decode_case(ff, engine, codec, size, clip, ref, timed=False)["verdict"]
+    return {
+        "stalled": taken,
+        "watchdogs": watchdogs(),
+        "oops": oops[:3],
+        "after": after,
+        "verdict": "pass" if taken and not oops and after == "pass" else "broken",
+    }
 
 
 def encoder_failure_case(ff, engine, codec, encoder, failure):
@@ -2247,6 +2292,24 @@ def cmd_box(args):
                     codec=codec,
                     size=CONCEAL_SIZE,
                     failure=failure,
+                )
+            )
+        if "failure" in args.suite and fails and STALL_DRIVER in eng["fail_next_job"][codec]:
+            start("failure", codec)(CONCEAL_SIZE)
+            emit(
+                dict(
+                    stall_kill_case(
+                        ff,
+                        args.engine,
+                        codec,
+                        CONCEAL_SIZE,
+                        clip(CONCEAL_SIZE),
+                        manifest[f"{codec}-{CONCEAL_SIZE}.{ext}"]["framemd5"],
+                    ),
+                    suite="failure",
+                    codec=codec,
+                    size=CONCEAL_SIZE,
+                    failure="stall killed",
                 )
             )
         if "scale" in args.suite and SCALE_FROM in sizes and runnable("scale", codec, [SCALE_FROM]):

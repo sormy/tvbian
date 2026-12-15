@@ -109,7 +109,7 @@ Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on th
 | `media-v4l2-mem2mem-run-next.patch`                        | mem2mem: a driver runs the next job at once, from a context that can sleep                                      |
 | `media-rkvdec-run-next-from-irq-thread.patch`              | rkvdec: the next job started from the interrupt thread, not a worker                                            |
 | `media-rkvdec-vdpu381-start-before-request-complete.patch` | rkvdec: the VDPU381 started before its request's controls complete                                              |
-| `media-rkvdec-test-failure.patch`                          | rkvdec: `fail_next_job`, a test parameter: the next job times out (1) or faults (2), debug builds only          |
+| `media-rkvdec-test-failure.patch`                          | rkvdec: `fail_next_job`, a test parameter: a job times out (1), faults (2) or stalls (3), debug builds only     |
 | `media-rkvdec-grow-row-buffers-a-stream-outgrows.patch`    | an H.264 SPS turning MBAFF mid-stream taken, its row buffers given again                                        |
 | `dt-bindings-crypto-rockchip-rk3568.patch`                 | crypto engine binding: Dawid Olesinski's v3, 2026-08-16, in review                                              |
 | `crypto-rockchip-rk3568-offloader.patch`                   | crypto engine driver: the same series, patch 2/4                                                                |
