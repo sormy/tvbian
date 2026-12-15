@@ -114,6 +114,28 @@ Edit the `ir_keyN` table through `boards/<board>/board.patch`, then `./build.sh 
 the scancode-to-keycode pairs are plain data in the tree, and the tree is the lowest layer that can
 express it.
 
+### A vendor table into a mainline keymap
+
+A mainline keymap's NEC scancode is what the remote sends: the address, then the command. The vendor
+tables write them otherwise:
+
+| Table                                    | Holds                               | H96 Max power | R69-1 power |
+| ---------------------------------------- | ----------------------------------- | ------------- | ----------- |
+| Rockchip `ir_keyN`, `rockchip,usercode`  | the two address bytes, second first | `0xfb04`      | `0xfb05`    |
+| Rockchip `ir_keyN`, `rockchip,key_table` | each command **inverted**           | `0xf7`        | `0xf7`      |
+| Allwinner `customer_ir_<usercode>.kl`    | each command as sent, in decimal    | `8`           |             |
+| mainline keymap                          | address, command                    | `0x0408`      | `0x05fb08`  |
+
+- The command is `~key_table & 0xff`: `0xf7` is `0x08`.
+- Where the usercode's high byte is the low one inverted (`0xfb04`), the remote sends plain NEC: the
+  scancode is `low << 8 | command`, `RC_PROTO_NEC`.
+- Otherwise (`0xfb05`: `0xfb` is not `~0x05`) it is extended NEC: `low << 16 | high << 8 | command`,
+  `RC_PROTO_NECX`.
+
+`rockchip_pwm_remotectl` on the vendor kernel reads the inverted bytes as they are; mainline's NEC
+decoder reports the command itself. ✅ Both remotes, every button, on the H313's `sunxi-ir` and on
+next2's `gpio-ir-receiver` (M2 Plus, R69-1), 2026-12-15.
+
 ## Fixing BLE with an hwdb override
 
 The handset's HID descriptor is not ours, so the remap goes in `udev`'s keyboard database. Match on

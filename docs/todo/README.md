@@ -15,6 +15,9 @@ below.
       its root, or never reaches the network, comes back to the box's default unattended.
 - [ ] **A box's default kernel survives a kernel install**: the default the regression restores
       holds after `u-boot-update` runs, which today makes the newest kernel the default.
+- [ ] **A mainline keymap generated from the vendor's table**: three of seven were copied by hand
+      without inverting Rockchip's command bytes, and gave no key; `docs/remote-keymap.md` has the
+      rule. One remote, one keymap: the H313 and the H96 Max boxes carry the same table twice.
 - [ ] **One remote's IR power suspends only its box**: every RK35xx tree takes 9–11 remotes' codes,
       most shared, so one press suspends every box in sight. A per-box setting, off by default.
 - [ ] **Our patches upstream before new ones**: what we carry we rebuild, keep warm and bump.
