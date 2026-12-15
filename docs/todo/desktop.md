@@ -453,13 +453,13 @@ to probe:
       screen, the page layout the lowest; the CPU is the limit, 86 % busy at its top 1344 MHz with
       the video on a plane. H.264 is decoded to 4K30 only, as the H616 is specified. Measured
       2026-12-14 on 7.3.9.
-- [ ] **Sunshine streams the M20's desktop at full rate**: on 6.18.68-1 (cold boot), local Mesa,
-      wlroots, labwc and Sunshine with `0008`, HEVC by VA: 8.7 received a second, 5.0 new pictures,
-      host latency 248 ms. Not the encoder: `hevc_vaapi` takes 1616x1080 at about 100 a second. Over
-      10 s of a stream, Sunshine takes 140 % of a core, mpv 90 %, PipeWire and its PulseAudio server
-      59 %. mpv's video is composited: libliftoff is forced on VOP2 and DE3 alone. `perf` on
-      Sunshine, in a stream gone black: 73 % of its samples in `stream::audioBr`, most in the
-      kernel's UDP send (`netif_skb_features`, `fib_table_lookup`); 20 % in `session::video`.
+- [ ] **Sunshine streams the M20's desktop at full rate**: on 6.18.68-1, 2256x1504 (test EDID), HEVC
+      by VA, mpv playing a 1080p60 clip: 8.8 to 10.4 received a second, 4.1 to 5.0 new pictures,
+      host latency 253 to 262 ms. The screen itself flips 30 a second with mpv alone and 11 to 12
+      while streamed: lima composites, copies and converts on one Mali-450. Not its clock:
+      `performance` at 744 MHz, the same; `simple_ondemand` held it at 285 to 500. Not Sunshine's
+      CPU: 105 % of a core in all, no thread over 21 %. Left: memory bandwidth (`amlogic.md`'s DMC
+      port priorities), or a stage waiting on another.
 - [ ] **A stream stays live after its output is turned off and on**: on the H313 (6.18.68-1, local
       wlroots, labwc, Sunshine), the first stream after HDMI is turned off and on is black (Y 16) or
       nearly: 0.0 to 1.8 new pictures a second in 4 of 4; the next ran at 7.6, the one after 28.4.

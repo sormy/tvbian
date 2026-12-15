@@ -1142,3 +1142,14 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - The VA suite on the M20 fails every H.264, MPEG-2, MPEG-4 and VC-1 decode and hung the box:
   `h264-high` 14.1 dB with HEAD's driver as with `QUIET_MS` 60, `meson-vdec` logging "unable to
   begin H.264 picture: -22". Passed on 2026-12-05; reported to the kernel session.
+
+## 2026-12-15 — the M20's stream rate, live
+
+- With the VA fixes (`ea4f6c9`, `f8d6709`), stock `meson_vdec`, 3 streams: 8.8 to 10.2 received a
+  second, 4.5 to 5.0 new pictures, host latency 253 to 262 ms, all live.
+- Display flips (`drm_vblank_event_delivered`, 5 s): idle 0, mpv alone 30 a second, mpv while
+  streamed 11.
+- GPU devfreq while streamed: 285 to 500 MHz under `simple_ondemand`; `performance` (744 MHz) gave
+  11 to 12 flips and 4.5 new pictures, the same.
+- Sunshine 105 % of a core: `session::video` 21 %, `video::capture` 20 %, audio 15 %; mpv 72 %,
+  PipeWire 48 %. `perf`: no hot symbol over 6 % (`__pi_clear_page` in `video::capture`).
