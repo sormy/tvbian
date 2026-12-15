@@ -133,6 +133,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **Deep suspend, woken by a remote**: the GXLX2 offers `s2idle` only.
 - [ ] **A DRM writeback connector on the VPU's VDIN1 loopback**, so a stream captures the whole
       screen, video planes included, with no GPU copy, as the Rockchip and Allwinner boxes do.
+- [ ] **`meson-venc`'s H.264 takes RGB**: the HCODEC's MFDIN converts RGB to YUV itself (vendor
+      `encoder.c`: `FMT_RGB888` is `iformat` 1 with `r2y_en`), so a screen capture needs no GPU
+      conversion. Whether it reads 32-bit XRGB (`iformat` 12 is unread) and whether the HEVC encoder
+      has the same is open; our driver offers NV12 and NV21 only.
+- [ ] **GE2D on the GXL**: the M20's factory tree has `amlogic, ge2d-gxl`, which the vendor encoder
+      scales its input through; mainline's `meson-ge2d` matches `amlogic,axg-ge2d` alone and
+      converts between RGB formats only. A scaled, converted capture would need both widened.
 - [ ] **The S905L3 decodes HEVC 4K60 for a CPU reader**: 58 to 59 frames a second on 6.18.68-1,
       2026-12-15, a 4K60 `testsrc2` HEVC clip through `ffmpeg9`'s `hevc_v4l2m2m` to null, CAPTURE
       cache syncs included, exact (earlier 53 with them, 62 without). Handing each picture out after
