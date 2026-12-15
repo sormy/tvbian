@@ -92,9 +92,9 @@ then missing features, the most used first; then performance short of stock or t
       relocates over.
 - [ ] **A TV remote's keys over HDMI CEC as input events.** `CONFIG_MEDIA_CEC_RC` cannot be set in
       `meson64` or `meson64-next`: it needs `RC_CORE` built in where `CEC_CORE` is.
-- [ ] **`meson-venc`'s H.264 reaches low bitrates**: past QP 45 its stream shrinks no further,
-      `testsrc2` 1080p at QP 45 and 51 alike 2.6 to 2.9 Mbit/s, so 2 Mbit/s there comes out at 136
-      to 166%. The per-MB QP table takes the value; what holds the size is open.
+- [ ] **`meson-venc`'s H.264 reaches low bitrates**: `testsrc2` 1080p30 at QP 51 is 2.97 Mbit/s, 2
+      Mbit/s asked comes out at 3.15, where libx264 `ultrafast` at QP 51 is 1.26. Its P pictures are
+      coded as intra: 7155 of 8160 macroblocks I16 or I4, 929 skipped. See the appendix.
 - [ ] **6-channel LPCM to HDMI**, as the vendor offers it: the I2S encoder takes 2 or 8 channels.
       See the appendix.
 - [ ] **HDMI 4096x2160@60 and YCbCr 4:2:0 on request**: mainline `meson` refuses the DCI 4K mode,
@@ -143,6 +143,19 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **The Mali's fragment jobs at full speed after a kexec**: on the M20 they take 4.9 ms against
       1.17 ms after a boot through U-Boot, either kernel, the GPU at 744 MHz both ways; something
       U-Boot sets for the GPU the kernel does not.
+
+## Appendix: H.264 encode's floor
+
+- On 6.18.68-1, 2026-12-15, `testsrc2` 1080p30: QP 45 3028 kbit/s, 48 3016, 51 2973. The slice QP is
+  as asked; `-debug qp` shows 87% of macroblocks 3 below it. `v5_simple_dq_setting` (`0x43210fed`)
+  lowers a flat macroblock's QP by up to 3 and raises a busy one's by up to 4; past 48 the raise is
+  clamped at 51 and the lowering is not.
+- With the lowering off past 48, every macroblock at the QP asked, the stream does not shrink: QP 51
+  3077 kbit/s. Not committed.
+- `-debug mb_type` on a P picture at QP 51: 5802 I16, 1353 I4, 929 skipped, about 76 inter. A static
+  `smptebars` picture is all skipped, 28 kbit/s at QP 30: motion search works, and the intra choice
+  on a changing picture is the mode decision's (`HCODEC_IE_WEIGHT`, `ME_WEIGHT`, the `V3_*` skip
+  thresholds, vendor defaults).
 
 ## Appendix: CoreELEC's vendor code as the reference
 

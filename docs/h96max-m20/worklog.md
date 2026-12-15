@@ -2841,3 +2841,14 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   `kexec_once.py --kernel=`: MPEG-4 decode to 2560x1440 and 2048x2048 as before, `conceal` passes.
 - `video.py`'s `conceal` read a stream the driver refuses as `broken`: it now reads the driver's
   refusal as the decode suite does.
+
+## 2026-12-15 — H.264 encode's low-bitrate floor is its mode decision
+
+- 6.18.68-1, `amvenc_avc` swapped by `rmmod`/`insmod`. `testsrc2` 1080p30: QP 45 3028 kbit/s, QP 51
+  2973; 2 Mbit/s asked, 3149. Per macroblock 87% sit 3 below the QP asked: the vendor's
+  simple-macroblock offsets, up to -3 for a flat one.
+- Those offsets off past QP 48: every macroblock at 49 and 51 as asked, the stream 2933 and 3077
+  kbit/s, 2 Mbit/s asked 3139. The QP was not what held the size; the patch was dropped.
+- A P picture at QP 51 is 5802 I16, 1353 I4, 929 skipped and about 76 inter macroblocks. Static
+  `smptebars`: every macroblock skipped, 28 kbit/s at QP 30. libx264 on the host, `testsrc2` at QP
+  51: `ultrafast` 1262 kbit/s, `medium` 668.
