@@ -2320,3 +2320,12 @@ nothing failed. The previous tree is kept at `/root/board.dtb.known-good`.
 - Vendor 6.1, 1009 s: 104 pass, 9 refused, 10 broken; the 8K sizes pass or break, and the OOM killer
   twice took FFmpeg itself, 268 MB of its own.
 - The H313 and the M20 as before, the M20's large sizes now past its decoder's limit, not memory.
+
+## 2026-12-15 — the IR keymap on next2
+
+- `rc-r69-1` held the vendor `ir_key1` bytes as they are: each command inverted (power `0xf7` for
+  `0x08`), and the usercode `0xfb05` as plain NEC `0x05xx`. Its high byte is not `0x05` inverted, so
+  the remote sends extended NEC: the H313's `sunxi-ir` read its OK as `0x05fb44`, power `0x05fb08`.
+- `rc-r69-1` now holds `0x05fb` and each command as sent, `RC_PROTO_NECX`. A local 7.3.9 next2 by
+  `kexec_once.py`, Bluetooth powered off so the remote falls back to IR: 22 buttons, 22 keys, power
+  included. Purged after; cold booted to 6.1.172, `cncjs` back.
