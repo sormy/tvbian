@@ -2867,3 +2867,20 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   passes. 7.3.9 by `kexec_once.py --kernel=`: the same.
 - A module swap of a `TVB_BUILD_DEBUG=1` build no longer loads into the release kernel, whose
   release it does not share: a debug build is tested by kexec into its own kernel.
+
+## 2026-12-15 — H.264 encode declares the colour range
+
+- Stock Android's `libOmxVideo.so` (vendor partition of `backup/h96max-m20-stock.img.xz`) rewrites
+  the H.264 SPS's VUI in userspace: `hacked: sps.vui.video_full_range_flag`,
+  `video_signal_type_present_flag`, `colour_primaries`, `transfer_characteristics`. Its HEVC encoder
+  passes colour aspects as encoder parameters (`updateColorAspectsInfo`). The vendor kernel writes
+  no VUI.
+- `0076`: the OUTPUT format's colorimetry kept, and a VUI of the video signal type written behind
+  the microcode's SPS fields. By `v4l2-ctl` streaming 30 NV12 pictures, 6.18.68-1 with `amvenc_avc`
+  swapped, and 7.3.9 by `kexec_once.py`, alike, `ffprobe` range, matrix, transfer, primaries:
+  default `tv,bt709,bt709,bt709`; Rec. 709 full range `pc,bt709,...`; SMPTE 170M
+  `tv,smpte170m,bt709,smpte170m`; BT.2020 PQ `tv,bt2020nc,smpte2084,bt2020`; every stream decoded,
+  30 of 30. FFmpeg's `h264_v4l2m2m` sets no colorimetry on the OUTPUT format, so through it the
+  default, limited BT.709, is declared.
+- HEVC through `v4l2-ctl`: `tv,unknown,unknown,unknown` whatever was asked, full range included: no
+  VUI, FFmpeg's default read.
