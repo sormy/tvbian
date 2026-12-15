@@ -502,8 +502,9 @@ to probe:
       itself at each stream, nothing for the user to switch. Sunshine's `wlgrab` reports every
       screen SDR (only its KMS capture reads `HDR_OUTPUT_METADATA`), and labwc 0.8 on wlroots 0.18
       puts no screen in HDR, so today every stream is SDR. HDR needs a 10-bit capture (the H616's
-      writeback lists `XRGB2101010`, no P010) and a 10-bit encode (HEVC Main 10), measured on no box
-      yet.
+      writeback lists `XRGB2101010`, no P010) and a 10-bit encode (HEVC Main 10): MPP refuses it on
+      the M2 Plus (6.1, `Profile 2 is not one MPP encodes`), VA on the M20 (6.18.68, no Main 10
+      entrypoint); whether the hardware can is not measured.
 - [ ] **Sunshine's GPU copy without its NV12 conversion**, where the display driver has no
       writeback: the capture converted on a 2D engine or taken by the encoder as RGB, the GPU
       drawing it once. Appendix below.
