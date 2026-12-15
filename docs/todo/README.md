@@ -10,7 +10,10 @@ below.
       `ddcutil`.
 - [ ] **`boot_once.py` recovers a kernel that stops before its initramfs**: the restored menu is
       written there, so such a kernel is retried at every power-up, and only hands bring the box
-      back (the HK1, 2026-12-15).
+      back (the HK1, 2026-12-15). The once moves to U-Boot, which runs before any kernel: its boot
+      count (`CONFIG_BOOTCOUNT_LIMIT`) in a writable environment, reset by the test kernel once up,
+      `altbootcmd` booting the default past the limit, so a strip's power cycle recovers the box.
+      Our U-Boot only; each board's first try with serial attached.
 - [ ] **A box's default kernel survives a kernel install**: the default the regression restores
       holds after `u-boot-update` runs, which today makes the newest kernel the default.
 - [ ] **To consider: keymaps generated from the vendor's table**, so a copy cannot skip Rockchip's
