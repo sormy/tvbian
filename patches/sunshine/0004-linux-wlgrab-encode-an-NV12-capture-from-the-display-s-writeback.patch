@@ -23,17 +23,18 @@ Where none is, the RGB capture and its scaling serve as before. A
 RK3528: at the screen's size its encoder holds the stream to 27 frames
 a second.
 
-The stream carries the writeback's colour, not the client's: full
-range, which the compositor asks the writeback for, BT.601 at standard
-definition and BT.709 above.
+The stream carries the writeback's colour, not the client's: BT.601 at
+standard definition and BT.709 above, full range where the writeback
+connector offers Broadcast RGB, which the compositor sets to Full, and
+limited range where it does not.
 ---
  src/platform/common.h          |  20 ++++
  src/platform/linux/vaapi.cpp   |  75 ++++++++++++++
  src/platform/linux/wayland.cpp | 176 ++++++++++++++++++++++++++++++++-
  src/platform/linux/wayland.h   |  20 ++++
- src/platform/linux/wlgrab.cpp  |  79 ++++++++++++++-
+ src/platform/linux/wlgrab.cpp  | 122 ++++++++++++++++++++++-
  src/video.cpp                  |  21 +++-
- 6 files changed, 387 insertions(+), 4 deletions(-)
+ 6 files changed, 430 insertions(+), 4 deletions(-)
 
 diff --git a/src/platform/common.h b/src/platform/common.h
 index 18885fe..29af9d0 100644
@@ -504,7 +505,7 @@ index c69867c..89dd464 100644
    /**
     * @brief Refresh the monitor list reported by the display server.
 diff --git a/src/platform/linux/wlgrab.cpp b/src/platform/linux/wlgrab.cpp
-index 1ab7726..f7e17ae 100644
+index 1ab7726..fb51f06 100644
 --- a/src/platform/linux/wlgrab.cpp
 +++ b/src/platform/linux/wlgrab.cpp
 @@ -4,6 +4,7 @@
@@ -515,7 +516,7 @@ index 1ab7726..f7e17ae 100644
  #include <cstdint>
  #include <cstring>
  #include <filesystem>
-@@ -15,6 +16,7 @@
+@@ -15,9 +16,11 @@
  #include <thread>
  
  // platform includes
@@ -523,10 +524,56 @@ index 1ab7726..f7e17ae 100644
  #include <fcntl.h>
  #include <unistd.h>
  #include <xf86drm.h>
-@@ -268,6 +270,49 @@ namespace wl {
++#include <xf86drmMode.h>
+ 
+ // local includes
+ #include "cuda.h"
+@@ -268,6 +271,91 @@ namespace wl {
      return frame_width != width || frame_height != height || output_transform != transform;
    }
  
++  /**
++   * @brief Whether a writeback writes full range: the compositor asks for it where the writeback
++   * connector offers the choice, its Broadcast RGB; one without it writes limited range.
++   *
++   * @return True when a card's writeback connector has Broadcast RGB.
++   */
++  static bool writeback_writes_full_range() {
++    constexpr int MAX_CARDS = 8;
++    for (int card = 0; card < MAX_CARDS; ++card) {
++      const auto path = "/dev/dri/card"s + std::to_string(card);
++      const int fd = open(path.c_str(), O_RDWR | O_CLOEXEC);
++      if (fd < 0) {
++        continue;
++      }
++      bool full = false;
++      drmModeRes *resources = nullptr;
++      if (drmSetClientCap(fd, DRM_CLIENT_CAP_ATOMIC, 1) == 0 &&
++          drmSetClientCap(fd, DRM_CLIENT_CAP_WRITEBACK_CONNECTORS, 1) == 0) {
++        resources = drmModeGetResources(fd);
++      }
++      for (int i = 0; resources && i < resources->count_connectors && !full; ++i) {
++        drmModeConnector *connector = drmModeGetConnector(fd, resources->connectors[i]);
++        if (connector && connector->connector_type == DRM_MODE_CONNECTOR_WRITEBACK) {
++          drmModeObjectProperties *props = drmModeObjectGetProperties(fd, connector->connector_id, DRM_MODE_OBJECT_CONNECTOR);
++          for (std::uint32_t j = 0; props && j < props->count_props && !full; ++j) {
++            drmModePropertyRes *prop = drmModeGetProperty(fd, props->props[j]);
++            full = prop && std::string_view {prop->name} == "Broadcast RGB";
++            drmModeFreeProperty(prop);
++          }
++          drmModeFreeObjectProperties(props);
++        }
++        drmModeFreeConnector(connector);
++      }
++      drmModeFreeResources(resources);
++      close(fd);
++      if (full) {
++        return true;
++      }
++    }
++    return false;
++  }
++
 +  /**
 +   * @brief Whether the compositor offers the output in NV12, which only the display's writeback fills.
 +   *
@@ -573,7 +620,7 @@ index 1ab7726..f7e17ae 100644
    void apply_monitor_geometry(platf::display_t &display, const monitor_t &monitor) {
      display.offset_x = monitor.viewport.offset_x;
      display.offset_y = monitor.viewport.offset_y;
-@@ -446,6 +491,21 @@ namespace wl {
+@@ -446,6 +534,21 @@ namespace wl {
        }
        desktop.apply(*this);
  
@@ -595,7 +642,7 @@ index 1ab7726..f7e17ae 100644
        BOOST_LOG(info) << "[wlgrab] Selected monitor ["sv << monitor->description << "] for streaming"sv;
        BOOST_LOG(debug) << "[wlgrab] Offset: "sv << offset_x << 'x' << offset_y;
        BOOST_LOG(debug) << "[wlgrab] Resolution: "sv << width << 'x' << height;
-@@ -508,7 +568,8 @@ namespace wl {
+@@ -508,7 +611,8 @@ namespace wl {
        const auto *current_frame = dmabuf.current_frame;
        if (
          dmabuf.status == dmabuf_t::REINIT ||
@@ -605,7 +652,7 @@ index 1ab7726..f7e17ae 100644
        ) {
          return platf::capture_e::reinit;
        }
-@@ -618,6 +679,22 @@ namespace wl {
+@@ -618,6 +722,22 @@ namespace wl {
      wl::display_t display;  ///< Wayland display connection used for capture.
      interface_t interface;  ///< Wayland registry interfaces required by screencopy.
      dmabuf_t dmabuf;  ///< DMA-BUF feedback and format state advertised by the compositor.
@@ -619,11 +666,11 @@ index 1ab7726..f7e17ae 100644
 +      if (!dmabuf.nv12_width) {
 +        return requested;
 +      }
-+      // the compositor asks the writeback for full range, BT.601 at standard definition and BT.709 above
++      // BT.601 at standard definition and BT.709 above
 +      constexpr std::uint32_t SD_HEIGHT = 576;
 +      const auto matrix = dmabuf.nv12_height <= SD_HEIGHT ? video::colorspace_e::rec601 : video::colorspace_e::rec709;
 +      constexpr unsigned BIT_DEPTH = 8;
-+      return {matrix, true, BIT_DEPTH};
++      return {matrix, writeback_writes_full_range(), BIT_DEPTH};
 +    }
  
      wl_output *output;  ///< Wayland output selected for capture.

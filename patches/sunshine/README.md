@@ -39,8 +39,9 @@ size, then at half the screen fitted, then at the screen's own, and the first fi
 stream's. Where none is, the RGB capture and its scaling serve as before. Each buffer holds whole
 16-row macroblocks past its last row, as an encoder may read them: one short of the encoder's own
 buffer is copied on the CPU each frame instead. The stream is labelled with the writeback's colour,
-full range, which the compositor asks the writeback for, BT.601 up to 576 lines and BT.709 above,
-not the client's. The log says `Capturing NV12 at <size> through the display's writeback`.
+not the client's: BT.601 up to 576 lines and BT.709 above, full range where the writeback connector
+offers `Broadcast RGB` (the compositor sets `Full`), limited where it does not. The log says
+`Capturing NV12 at <size> through the display's writeback`.
 
 `0006`: a writeback capture is answered at the commit that carries it, its pixels a refresh or two
 later. The capture thread asks for the next frame at once and sends its copy, so it takes the next

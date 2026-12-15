@@ -7,9 +7,11 @@ then missing features, the most used first; then performance short of stock or t
 
 - [ ] **H.264 4:2:2 MBAFF decodes right on the RK3528**: luma exact, chroma wrong, U 17 and V 9 dB,
       on both drivers. next2 refuses it, and FFmpeg's `h264_rkmpp` on vendor 6.1 (`0079`).
-- [ ] **The writeback writes full-range YCbCr when its `Broadcast RGB` is `Full`**, as the H616's
-      does (`linux-sunxi` `0839`): wlroots `0010` asks for it and Sunshine `0004` labels the stream
-      full range, so until then a stream's black shows as grey (`#101010`).
+- [ ] **A stream's black as black in Moonlight**: the RK3528's writeback converts to limited range
+      only, so Sunshine `0004` labels the stream limited, and Moonlight's Vulkan renderer, showing
+      every stream as full range, shows black grey. No `WB_CTRL` bit chooses the range: on the M2
+      Plus (6.1.172, a probe ORing each in) bits 6 and 9 to 15 leave Y' 16 and 235, bits 16 to 18
+      stop the capture. Left: the capture expanded on another engine (RGA) before the encoder.
 - [ ] **VDPU2 refuses an H.263 picture past its size, in the kernel.** No client sends one: MPP and
       our FFmpeg stop H.263 at 16CIF, inside the engine's size, so its H.263 limit is unmeasured.
       See the appendix.
