@@ -1177,7 +1177,7 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 
 ## 2026-12-15 — the M20's stream: buffers per frame, then the GPU's fill rate
 
-- Memory bandwidth ruled out: the M20's DDR is about the RK3528's, which streams far faster.
+- Memory bandwidth not probed; the owner notes the M20's DDR is about the RK3528's.
 - lima's scheduler events (`drm_sched_job_run`/`done`), mpv full screen at 2256x1504: alone, labwc
   30 composites a second at 25.1 ms, the fragment pipe 75 % busy. Streamed: labwc 11 at 34.8 ms,
   Sunshine about 4 conversions, the pipe 44 % busy: the stages waiting on each other.
@@ -1189,7 +1189,8 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - Asking for the next frame as one is handed out, as `0006` does for writeback: 10.8 to 11.4
   received, 5.5 to 6.2 new pictures, no change; dropped.
 - With `0009` the fragment pipe is 98 % busy: labwc 16 jobs at 45.3 ms (composite and the copy into
-  Sunshine's buffer), Sunshine 11 at 24.1 ms. Bound by the GPU at this size.
+  Sunshine's buffer), Sunshine 11 at 24.1 ms. Whether the GPU's clock or memory bounds it: not yet
+  probed.
 - H313 (writeback, NV12) after a fresh session, two streams each: `0008` 25.7 to 26.1 received, 113
   to 115 ms; `0009` 29.5 to 29.8, 91 to 92 ms; new pictures 20 to 24 both. Earlier the same box gave
   35 to 38 at 62 to 69 ms.
