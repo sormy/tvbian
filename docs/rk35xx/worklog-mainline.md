@@ -3149,3 +3149,9 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
   `media-rkvenc-recover-timeout`: every failed job but an overflow gets both. On the 3518, two
   `failure` runs: H.264, HEVC and JPEG encode, JPEG decode and VDPP, timeout and fault each, all
   pass; the IOMMUs still log `Enable stall request timed out` while being reset.
+- `media-rkvenc-rgb-bt709`: an RGB source converted by BT.709's matrix where the OUTPUT format's
+  `ycbcr_enc` asks, the VUI saying so with the format's primaries and transfer. `video.py`'s `input`
+  is unchanged, as FFmpeg's `S_FMT` carries `colorspace` default and nothing else; the stream's
+  `bt709` an earlier check read was Matroska's own tags. By `v4l2-ctl` on the 3518: asked BT.709,
+  46.5 dB luma against FFmpeg's BT.709 conversion and 22.4 against BT.601; asked BT.601, 45.5 and
+  22.2.

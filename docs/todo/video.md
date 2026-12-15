@@ -5,6 +5,11 @@ FFmpeg's, and what no chip has measured yet.
 
 ## Allwinner H313
 
+- [ ] **FFmpeg's `v4l2m2m` encoders pass the frame's colorimetry**: they set the OUTPUT format with
+      `colorspace` default and nothing else, so an RGB source asked BT.709 is converted by BT.601
+      and a grey one asked limited is taken as full (`video.py`'s `input`, 22 dB). next2's encoder
+      converts and declares what the format asks: by `v4l2-ctl`, an RGB source asked BT.709 gives
+      46.5 dB against FFmpeg's BT.709 conversion, BT.601 45.5 against its BT.601 (2026-12-15).
 - [ ] FFmpeg's software VC-1 decoder pulls an anchor's vectors back before direct mode buffers them,
       in Main profile, as SMPTE 421M's figure 68 has it: in our FFmpeg, and sent upstream. Without
       it SMPTE's SMM0005 decodes 7 B pictures off.
