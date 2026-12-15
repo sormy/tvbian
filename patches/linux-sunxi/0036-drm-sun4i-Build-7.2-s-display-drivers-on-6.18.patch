@@ -14,7 +14,7 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
  drivers/gpu/drm/bridge/synopsys/dw-hdmi.c | 27 +++++++++++++++------------
  drivers/gpu/drm/sun4i/sun4i_backend.c     |  4 ++--
- drivers/gpu/drm/sun4i/sun4i_crtc.c        | 10 +++++-----
+ drivers/gpu/drm/sun4i/sun4i_crtc.c        | 12 ++++++------
  drivers/gpu/drm/sun4i/sun4i_framebuffer.c |  8 ++++----
  drivers/gpu/drm/sun4i/sun4i_hdmi_enc.c    |  4 ++--
  drivers/gpu/drm/sun4i/sun4i_layer.c       |  4 ++--
@@ -27,7 +27,7 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
  drivers/gpu/drm/sun4i/sun8i_ui_layer.c    |  6 +++---
  drivers/gpu/drm/sun4i/sun8i_vi_layer.c    |  6 +++---
  drivers/gpu/drm/sun4i/sunxi_engine.h      |  4 ++--
- 15 files changed, 49 insertions(+), 41 deletions(-)
+ 15 files changed, 50 insertions(+), 42 deletions(-)
 
 diff --git a/drivers/gpu/drm/bridge/synopsys/dw-hdmi.c b/drivers/gpu/drm/bridge/synopsys/dw-hdmi.c
 index c5f6e35..e459fd6 100644
@@ -158,6 +158,15 @@ diff --git a/drivers/gpu/drm/sun4i/sun4i_crtc.c b/drivers/gpu/drm/sun4i/sun4i_cr
 index 7300571..8955c10 100644
 --- a/drivers/gpu/drm/sun4i/sun4i_crtc.c
 +++ b/drivers/gpu/drm/sun4i/sun4i_crtc.c
+@@ -70,7 +70,7 @@ void sun4i_crtc_finish_page_flip(struct drm_crtc *crtc)
+  * CRTC changes nothing it scans out.
+  */
+ static bool sun4i_crtc_only_writeback_changed(struct drm_crtc *crtc,
+-					      struct drm_atomic_commit *state)
++					      struct drm_atomic_state *state)
+ {
+ 	struct drm_connector_state *old_conn_state, *new_conn_state;
+ 	struct drm_connector *connector;
 @@ -66,7 +66,7 @@ void sun4i_crtc_finish_page_flip(struct drm_crtc *crtc)
  EXPORT_SYMBOL_GPL(sun4i_crtc_finish_page_flip);
  

@@ -6,10 +6,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 - [ ] **H616 on 6.18: CEC reads no physical address** where 7.3 reads `1.0.0.0` from the same
       monitor. 👤 a real screen: an EDID override reaches neither kernel's CEC.
-- [ ] **A capture starts without a modeset**: the writeback connector joining the CRTC marks its
-      connectors changed, so the first capture's commit disables and re-enables the CRTC and HDMI,
-      the encoder's enable taking 128 ms on the H313 (6.18.68-1, ftrace). The CRTC's mode, encoder
-      and pixel stream are unchanged; a capture needs none of it.
 - [ ] **HDMI YCbCr 4:2:0 on request**: the connector offers no colour-format property.
 - [ ] **H616: deep suspend, parked.** The H616 has no SCPI core, so TF-A needs its own
       `SYSTEM_SUSPEND`: DRAM self-refresh and a wake path from EL3. Large; s2idle meanwhile.

@@ -62,6 +62,7 @@ for its API, and rewrites of top-level ones it takes in their place (`0103`, `02
 | `0292`–`0293`  | the X98H's remote keymap, `rc-x98h`                                                 |
 | `0294`         | DE33: the last UI channel of three or more, the cursor plane                        |
 | `0295`         | sun8i planes: the pixel blend mode, premultiplied by default as KMS assumes         |
+| `0296`         | sun4i crtc: a writeback connector joining or leaving needs no modeset               |
 | `0310`         | `sun8i-ce`: AES CTR on the H616                                                     |
 | `0311`         | `sun8i-ce`: single DES, DES and TDES CTR on the H616                                |
 | `0312`         | `sun8i-ce`: AES XTS on the H616, as the vendor's RAES                               |

@@ -1,0 +1,62 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] drm/sun4i: crtc: A writeback connector joining needs no modeset
+
+A writeback connector joining or leaving an active CRTC marks the CRTC's
+connectors changed, so the commit starting a capture disabled and
+re-enabled the CRTC and HDMI: the screen went blank, the encoder's
+enable alone taking 128 ms on the H313. The mode, the encoder and the
+pixel stream are unchanged; the writeback connector has no encoder to
+enable, and its job is issued every commit.
+
+Clear connectors_changed when every connector joining or leaving the
+CRTC is a writeback connector and neither its mode nor its activity
+changes.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/drivers/gpu/drm/sun4i/sun4i_crtc.c b/drivers/gpu/drm/sun4i/sun4i_crtc.c
+index 098ef9db6..5b57e3236 100644
+--- a/drivers/gpu/drm/sun4i/sun4i_crtc.c
++++ b/drivers/gpu/drm/sun4i/sun4i_crtc.c
+@@ -67,6 +67,30 @@ void sun4i_crtc_finish_page_flip(struct drm_crtc *crtc)
+ }
+ EXPORT_SYMBOL_GPL(sun4i_crtc_finish_page_flip);
+ 
++/*
++ * A writeback connector has no encoder to enable: one joining or leaving the
++ * CRTC changes nothing it scans out.
++ */
++static bool sun4i_crtc_only_writeback_changed(struct drm_crtc *crtc,
++					      struct drm_atomic_commit *state)
++{
++	struct drm_connector_state *old_conn_state, *new_conn_state;
++	struct drm_connector *connector;
++	int i;
++
++	for_each_oldnew_connector_in_state(state, connector, old_conn_state,
++					   new_conn_state, i) {
++		if (old_conn_state->crtc == new_conn_state->crtc)
++			continue;
++		if (old_conn_state->crtc != crtc && new_conn_state->crtc != crtc)
++			continue;
++		if (connector->connector_type != DRM_MODE_CONNECTOR_WRITEBACK)
++			return false;
++	}
++
++	return true;
++}
++
+ static int sun4i_crtc_atomic_check(struct drm_crtc *crtc,
+ 				    struct drm_atomic_commit *state)
+ {
+@@ -84,6 +108,10 @@ static int sun4i_crtc_atomic_check(struct drm_crtc *crtc,
+ 	    (!crtc_state->connector_mask ||
+ 	     crtc_state->connector_mask == old_state->connector_mask))
+ 		crtc_state->no_vblank = true;
++	if (crtc_state->connectors_changed && !crtc_state->mode_changed &&
++	    !crtc_state->active_changed && old_state->active &&
++	    sun4i_crtc_only_writeback_changed(crtc, state))
++		crtc_state->connectors_changed = false;
+ 
+ 	return ret;
+ }
