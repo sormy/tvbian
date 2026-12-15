@@ -31,8 +31,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       clocks, and capping the CPU changes nothing. The damage is the luma bytes from 7168 on, up to
       320, in particular pictures, whichever buffer holds them: 320x180, 576x324 and 640x360 alike,
       every value 0; 640x480 and larger decode clean; moving the buffers in the CMA pool does not
-      move it; the CPU reads 700 MiB of patterns back exact. Next: what the decoder does at that
-      byte, a fresh boot against the bursts, by register dump.
+      move it; the CPU reads 700 MiB of patterns back exact. From fresh boots a single-FBO GLES
+      client and modesets leave it clean; glmark2 and headless labwc, with GBM surfaces, set it.
+      Next: the client grown toward them, GBM surfaces, dma-buf exports, many short jobs, until one
+      sets it.
 - [ ] **H.264 with many references through VA decodes right**: `va.decode.h264-refs` (x264
       `-refs 6 -bf 3`) 18.0 dB on the M20, 6.18.68-1, with the VA driver's `f8d6709`; whether the
       buffer pool's 11 explains it is open. It passed in the one VA suite run made with no GPU work

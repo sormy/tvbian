@@ -2960,16 +2960,20 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - What sets it, from fresh boots of 6.18.68-1 with `greetd` off, 15 runs 1.5 s apart each, then the
   320x180, 576x324 and 640x360 clips:
 
-  | Load                                                            | Decoder after   |
-  | --------------------------------------------------------------- | --------------- |
-  | none                                                            | clean           |
-  | `gpuprobe.py` on `renderD128`, then on `card0`: GPU only        | clean, both     |
-  | `modetest` 1024x768 on HDMI, a dumb buffer: modesets only       | clean           |
-  | `glmark2-es2-drm` `cel` 1 s: GPU rendering into scanned-out BOs | damaged, 2 of 3 |
+  | Load                                                             | Decoder after   |
+  | ---------------------------------------------------------------- | --------------- |
+  | none                                                             | clean           |
+  | `gpuprobe.py` on `renderD128`, then on `card0`: GPU only         | clean, both     |
+  | `modetest` 1024x768 on HDMI, a dumb buffer: modesets only        | clean           |
+  | `glmark2-es2-drm` `cel` 1 s, a modeset and GBM surfaces each run | damaged, 2 of 3 |
 
   One glmark2 batch ran with the connector unforced, 7 of 15 finding no connector, and damaged; of
   the two with it forced, the first left it clean, the second damaged.
 
+- Not scanout: the desktop session's headless labwc (`WLR_BACKENDS=headless`, GLES on lima, nothing
+  scanned out) took it from 68.0 to 33.2 dB from a fresh boot. What glmark2 and labwc do that
+  `gpuprobe.py` (one context, one FBO, one draw a frame) does not: GBM surfaces and their buffers
+  kept and reused, dma-buf exports, many short jobs.
 - `modetest` needs the CRTC's id (43 here) or none; with a wrong one it fails silently.
 - After `printf on` to the connector's `status`, an EDID written to `edid_override` shows in its
   modes only after a connector query (`modetest -c`).
