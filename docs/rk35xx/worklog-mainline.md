@@ -3131,3 +3131,16 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
 - Wrong turn: to retry on a boot through U-Boot, the debug kernel installed with its module packages
   and booted once by `boot_once.py`. It stayed dark before its initramfs, so the menu was never
   restored, and two power cycles on port 0 booted it again. The HK1 waits for hands.
+- On the 3518, the same debug kernel kexec'd from 6.1: H.264 and HEVC encodes "broken" even fresh,
+  every picture right (47.5 dB) but no range declared, which `video.py` asks since `d6904f6`. The
+  VUI declared a signal only for RGB and grey sources. `media-rkvenc-signal-type` writes it for
+  every source: both encodes pass, 62.4 and 73.8 fps.
+- The `input` suite then: every YUV layout passes; RGB 22 dB, converted by BT.601 where the check
+  asks BT.709; grey declared full where it asks limited. Neither changed by the patch.
+- `failure` with it: H.264 and HEVC decode, the stall case's HEVC with both watchdogs fired (a link
+  of two held 4 s) and no warning; encoder timeouts recover; an HEVC fault leaves the next HEVC
+  encode broken and the encoder's IOMMU failing its stall request, both JPEG cases after it broken.
+- So the todo's `stop_streaming` item closes. Its earlier record: 7.3.7 next2 of 2026-11-30, before
+  link mode, on the 3518, a damaged HEVC decode killed while the decoder stalled warned from
+  `rkvdec_watchdog_func` in 38 of 150; 7.3.8 with link mode and H.265 stream errors raised, the same
+  150 kills, 0 stalls, 0 warnings.

@@ -17,15 +17,15 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] DDR rate changes that never hang the SoC, and a cooling device on them. BL31 v1.21, rkbin's
       newest, hangs within a few changes on both kernels, so the driver offers the loader's rate
       alone.
-- [ ] The encoder recovers from a timeout or fault on next2 7.3.9: on the HK1, 2026-12-15, a debug
-      build kexec'd from vendor 6.1, `video.py`'s `failure` left the next H.264 and HEVC encodes
-      broken, and the HEVC timeout case hung the box. Not yet seen on a boot through U-Boot; the
-      3518 passed them on 2026-11-24.
+- [ ] The encoder recovers from an IOMMU fault on next2: on the 3518, 7.3.9 debug kexec'd from 6.1,
+      2026-12-15, `video.py`'s `failure` leaves the next HEVC encode broken after a fault, and the
+      JPEG encodes after it fail with `Enable stall request timed out` on the encoder's IOMMU. H.264
+      and HEVC timeouts recover. On the HK1 the HEVC timeout case hung the box once.
+- [ ] The encoder converts an RGB source with the matrix the stream declares: it converts by BT.601
+      and says so, where a streamer asks limited BT.709 (`video.py`'s `input`, 22 dB).
+- [ ] A grey source's range as FFmpeg asks it: asked limited, the stream says full (`input`).
 - [ ] A `TVB_BUILD_DEBUG=1` next2 boots through U-Boot: on the HK1, 2026-12-15, the debug kernel
       booted once by `boot_once.py` stayed dark before its initramfs, where kexec boots it.
-- [ ] A decoder timeout during `stop_streaming` recovered without a kernel warning. On the RK3528
-      link mode's `stop_streaming` waits 2 s for its ring, whose two jobs a watchdog may take 4 s to
-      end; no stream found stalls the current series that long. See the appendix.
 - [ ] A test kernel's boot through U-Boot checked unattended on every board, its default untouched;
       today only the HK1's, picked at U-Boot's menu over its serial console.
 - [ ] next2 entered by kexec from vendor 6.12: today the box resets to its menu's default, on the
@@ -263,12 +263,3 @@ tables:
   plane reads (0, 0, 0) by writeback at every size, while a linear XRGB grey on the same plane
   reads 130. Its header (body after the 518400-byte header, every subblock size 1, uncompressed) is
   not a picture VOP2 shows: a decoder's AFBC frame is the source to use.
-
-## Appendix: a decoder timeout during `stop_streaming`
-
-- 7.3.7 next2 of 2026-11-30, before link mode, on the 3518: a damaged HEVC decode killed at a random
-  moment while the decoder stalled, `vb2_buffer_done` warned from `rkvdec_watchdog_func` in 38
-  of 150.
-- 7.3.8 next2, link mode and H.265 stream errors raised: the same 150 kills, 0 stalls, 0 warnings.
-  `fail_next_job` ends a job by the core's own timeout interrupt, not the watchdog, so it cannot
-  stall one either.
