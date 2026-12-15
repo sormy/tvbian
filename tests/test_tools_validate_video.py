@@ -209,6 +209,23 @@ class CountedRefusalTest(unittest.TestCase):
                 self.assertEqual(rec["verdict"], verdict)
 
 
+class EarlyEndTest(unittest.TestCase):
+    def test_a_run_ended_early_says_where_and_with_which_code(self) -> None:
+        for finished, started, why in (
+            (True, None, None),
+            (True, ["corrupt", "mpeg1:dense", "1920x1080"], None),
+            (False, None, "the box's run ended before any case with code 1"),
+            (
+                False,
+                ["corrupt", "mpeg1:dense", "1920x1080"],
+                "the box's run ended in corrupt:mpeg1:dense 1920x1080 with code -9",
+            ),
+        ):
+            with self.subTest(finished=finished, started=started):
+                code = -9 if started else 1
+                self.assertEqual(video.early_end(finished, started, code), why)
+
+
 class ConcealRefusalTest(unittest.TestCase):
     REFUSED = "[ 9.1] meson-vdec c8820000.video-codec: H.264 4:2:2: past the decoder's 4:2:0"
 

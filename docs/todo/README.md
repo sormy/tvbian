@@ -5,9 +5,6 @@ below.
 
 ## Open
 
-- [ ] **`video.py run` says why a run ended early**: on the M20, 7.3.8, 2026-12-14, a whole
-      `--suite corrupt` stopped after `mpeg1:dense` with no error and its record saved, the box up;
-      the rest, run alone, passed.
 - [ ] **DDC/CI on every board, from one mechanism**: each board's own patch carries its DDC bus, and
       the HK1's lacked it unnoticed; a `display.py` check reaching the monitor at 0x37, no
       `ddcutil`.

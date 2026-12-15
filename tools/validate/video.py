@@ -2444,6 +2444,14 @@ def cmd_box(args):
 # host: run, report, compare
 
 
+def early_end(finished, started, code):
+    """Why the box's run ended before its last case, or None when it finished."""
+    if finished:
+        return None
+    where = f"in {started[0]}:{started[1]} {started[2]}" if started else "before any case"
+    return f"the box's run ended {where} with code {code}"
+
+
 def cmd_run(args):
     global BOX_DIR
     ssh = [
@@ -2526,12 +2534,16 @@ def cmd_run(args):
                         flush=True,
                     )
             p.wait()
-            if finished or not started:
+            why = early_end(finished, started, p.returncode)
+            if not why:
                 break
+            if not started:
+                print(f"saved {out}")
+                sys.exit(why)
             # the box went away mid-case: a hang its watchdog reset, or worse; wait for it, go on
             suite, codec, size = started
-            save({"suite": suite, "codec": codec, "size": size, "verdict": "hang"})
-            print(f"{suite:6} {codec:8} {size:10} hang, waiting for the box", flush=True)
+            save({"suite": suite, "codec": codec, "size": size, "verdict": "hang", "why": why})
+            print(f"{suite:6} {codec:8} {size:10} hang ({why}), waiting for the box", flush=True)
             after.append(f"{suite}:{codec}")
             for _ in range(60):
                 time.sleep(10)
