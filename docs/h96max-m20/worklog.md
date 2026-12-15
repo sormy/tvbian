@@ -2794,6 +2794,6 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - The two resets of 2026-12-15 were that storm under `perf record -a`, CPU 0 in the handler until
   the soft lockup and panic. Once the line was disabled, later `perf` ran harmlessly, which is why
   neither a 120 s `perf -a` over both encoders and a decode, nor one over a live stream, reset it.
-- `board.patch`: the PMU with SPI 137 alone, its affinity CPU 0. By `kexec_once.py --tree=`: no PMU
-  interrupt, no storm; `perf record -a` 141,174 samples over all four CPUs by its clock fallback,
-  CPU 1 pinned 7,506.
+- A `fix` in the GXL base (`kernel-gxl-mainline-6.18`): the PMU with SPI 137 alone, its affinity
+  CPU 0. By `kexec_once.py --tree=`: no PMU interrupt, no storm; `perf record -a` 141,174 samples
+  over all four CPUs by its clock fallback, CPU 1 pinned 7,506.
