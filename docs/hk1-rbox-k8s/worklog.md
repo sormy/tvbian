@@ -1043,3 +1043,18 @@
   7.3.9-tvb-rk35xx-next2 has no network or no writable root after 300 s: rebooting to the default";
   back on 6.1.172 352 s after the kexec, no power cycle.
 - The hand-installed guard removed; the HK1 as found.
+
+## 2026-12-15 — back from a one-time boot that never reached its initramfs
+
+- Stranded since 03:20 on `7.3.9-tvb-rk35xx-next2-debug`, booted once by `boot_once.py`: the kernel
+  stopped before its initramfs, so the menu was never restored, and power cycles booted it again.
+- The owner put it in maskrom on USB OTG. On the host:
+  `build/bin/rkdeveloptool db boards/hk1-rbox-k8s/maskrom_loader.bin`, then `ppt`: one GPT
+  partition, `rootfs` at LBA 0x8000.
+- `/boot/extlinux/extlinux.conf` found by walking ext4 over `rkdeveloptool rl` (superblock, group
+  descriptors, inodes, extents): one 4 KiB block, 4104703. `boot_once.py` changes only the `default`
+  line, so `default l0` to `default l2` (6.1.172) is one byte: read the block, change it,
+  `rkdeveloptool wl` at LBA 0x8000 + 4104703 × 8, read back identical, `rkdeveloptool rd`.
+- It booted 6.1.172. The debug kernel and its module packages purged; the purge regenerated the menu
+  with `default` on next2, put back on 6.1; `/var/lib/tvb-boot-once` and its initramfs hook removed;
+  a reboot came back on 6.1.
