@@ -499,7 +499,7 @@ to probe:
       connector, asked by wlroots `0010`) and Sunshine `0004` labels it so. On the H313 with
       `linux-sunxi` `0839` black reads 0 (was 28); the RK3528's writeback waits for its own.
 - [ ] **A stream as the screen shows: HDR from an HDR screen, full-range SDR otherwise**, chosen by
-      itself at each stream, nothing for the user to switch. Sunshine's `wlgrab` reports every
+      itself at each stream by default; a setting may force one. Sunshine's `wlgrab` reports every
       screen SDR (only its KMS capture reads `HDR_OUTPUT_METADATA`), and labwc 0.8 on wlroots 0.18
       puts no screen in HDR, so today every stream is SDR. HDR needs a 10-bit capture (the H616's
       writeback lists `XRGB2101010`, no P010) and a 10-bit encode (HEVC Main 10): MPP refuses it on
