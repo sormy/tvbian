@@ -890,6 +890,74 @@ DAMAGE_TIMEOUT_S = 5
 AEAD_TAG_BYTES = 16
 CCM_IV_LENGTH_FIELD = 3  # CCM's first IV byte: its length field's bytes less one
 KERNEL_FAULT = re.compile(r"Oops|BUG:|Unable to handle|timed out|timeout", re.IGNORECASE)
+# lengths around a hash's 64- and 128-byte blocks and a page, each digested against the CPU's
+HASH_EDGE_BYTES = (0, 1, 63, 64, 65, 127, 129, 4097)
+HASH_MAX_DIGEST_BYTES = 64
+# a cipher-based MAC's key, by its cipher
+MAC_KEY_BYTES = {"aes": 16, "des": 8, "des3_ede": 24}
+MAC_MODE = re.compile(r"^(cmac|cbcmac|xcbc)\((\w+)\)$")
+
+
+def hash_key(name: str) -> bytes:
+    """A keyed hash's key: HMAC's, or its cipher's for a cipher-based MAC; none for a plain one."""
+    mac = MAC_MODE.match(name)
+    if name.startswith("hmac("):
+        return os.urandom(HMAC_KEY_BYTES)
+    return os.urandom(MAC_KEY_BYTES[mac[2]]) if mac and mac[2] in MAC_KEY_BYTES else b""
+
+
+def hash_run(driver: str, data: bytes, key: bytes = b"") -> bytes | str:
+    """One AF_ALG digest, or why it gave none: an errno's name, or hang."""
+    with socket.socket(socket.AF_ALG, socket.SOCK_SEQPACKET, 0) as alg:
+        alg.bind(("hash", driver))
+        if key:
+            alg.setsockopt(socket.SOL_ALG, socket.ALG_SET_KEY, key)
+        op, _ = alg.accept()
+        with op:
+            try:
+                with deadline(DAMAGE_TIMEOUT_S):
+                    op.sendall(data)
+                    return op.recv(HASH_MAX_DIGEST_BYTES)
+            except TimeoutError:
+                return "hang"
+            except OSError as error:
+                return errno.errorcode.get(error.errno or 0, str(error.errno))
+
+
+def hash_cut(driver: str, data: bytes, key: bytes = b"") -> str:
+    """A digest begun and abandoned, data sent with more to come and the request closed unread:
+    sent, or hang."""
+    with socket.socket(socket.AF_ALG, socket.SOCK_SEQPACKET, 0) as alg:
+        alg.bind(("hash", driver))
+        if key:
+            alg.setsockopt(socket.SOL_ALG, socket.ALG_SET_KEY, key)
+        op, _ = alg.accept()
+        with op:
+            try:
+                with deadline(DAMAGE_TIMEOUT_S):
+                    op.send(data, socket.MSG_MORE)
+                return "sent"
+            except TimeoutError:
+                return "hang"
+            except OSError as error:
+                return errno.errorcode.get(error.errno or 0, str(error.errno))
+
+
+@contextlib.contextmanager
+def deadline(seconds: int) -> Iterator[None]:
+    """A request bounded in time: an AF_ALG hash socket under a socket timeout never polls
+    ready, so SIGALRM raises TimeoutError instead."""
+
+    def expired(signum: int, frame: object) -> None:
+        raise TimeoutError
+
+    previous = signal.signal(signal.SIGALRM, expired)
+    signal.alarm(seconds)
+    try:
+        yield
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, previous)
 
 
 def alg_run(
@@ -904,26 +972,29 @@ def alg_run(
             alg.setsockopt(socket.SOL_ALG, socket.ALG_SET_AEAD_AUTHSIZE, None, authsize)
         op, _ = alg.accept()
         with op:
-            op.settimeout(DAMAGE_TIMEOUT_S)
             try:
                 mode = socket.ALG_OP_DECRYPT if decrypt else socket.ALG_OP_ENCRYPT
-                if iv:
-                    op.sendmsg_afalg([data], op=mode, iv=iv, assoclen=0)
-                else:
-                    op.sendmsg_afalg([data], op=mode, assoclen=0)
-                return op.recv(len(data) + authsize)
+                with deadline(DAMAGE_TIMEOUT_S):
+                    if iv:
+                        op.sendmsg_afalg([data], op=mode, iv=iv, assoclen=0)
+                    else:
+                        op.sendmsg_afalg([data], op=mode, assoclen=0)
+                    return op.recv(len(data) + authsize)
             except TimeoutError:
                 return "hang"
             except OSError as error:
                 return errno.errorcode.get(error.errno or 0, str(error.errno))
 
 
-def damage_line(refused: dict[str, bytes | str], clean: bool, faults: int) -> str:
-    """Each damaged request's answer, the clean one's, and the kernel's new fault lines."""
-    answers = ", ".join(
-        f"{k} {v if isinstance(v, str) else 'accepted'}" for k, v in refused.items()
-    )
-    return f"{answers}, clean {'exact' if clean else 'wrong'}, faults {faults}"
+def damage_line(
+    refused: dict[str, bytes | str], clean: bool, faults: int, wrong: list[int] | None = None
+) -> str:
+    """Each damaged request's answer, the lengths a hash got wrong, the clean request's, and the
+    kernel's new fault lines."""
+    answers = [f"{k} {v if isinstance(v, str) else 'accepted'}" for k, v in refused.items()]
+    if wrong is not None:
+        answers.append(f"lengths wrong at {wrong}" if wrong else "lengths exact")
+    return ", ".join(answers + [f"clean {'exact' if clean else 'wrong'}", f"faults {faults}"])
 
 
 def crypto_damage_held(value: str) -> bool:
@@ -931,6 +1002,7 @@ def crypto_damage_held(value: str) -> bool:
     return (
         "accepted" not in value
         and "hang" not in value
+        and "wrong" not in value
         and "clean exact" in value
         and value.endswith("faults 0")
     )
@@ -944,6 +1016,7 @@ def crypto_damaged(algs: list[CryptoAlg]) -> Iterator[Line]:
         if is_engine(a.driver)
         and ((a.kind == "skcipher" and DAMAGE_BLOCK_MODE.match(a.name)) or a.kind == "aead")
     ]
+    yield from hash_damaged(algs)
     for alg in targets:
         cpu = [c for c in contenders(algs, alg.name) if not is_engine(c.driver)]
         if not cpu:
@@ -969,6 +1042,30 @@ def crypto_damaged(algs: list[CryptoAlg]) -> Iterator[Line]:
         faults = sum(1 for line in dmesg()[before:] if KERNEL_FAULT.search(line))
         line = damage_line(refused, isinstance(mine, bytes) and mine == theirs, faults)
         yield f"crypto.damaged.{alg.driver}", line
+
+
+def hash_damaged(algs: list[CryptoAlg]) -> Iterator[Line]:
+    """Each engine hash at the lengths around its blocks and after an abandoned request, against
+    the CPU's digests."""
+    for alg in (a for a in algs if is_engine(a.driver) and a.kind == "ahash"):
+        cpu = [c for c in contenders(algs, alg.name) if not is_engine(c.driver)]
+        if not cpu:
+            yield f"crypto.damaged.{alg.driver}", "not run: no CPU driver to compare"
+            continue
+        key = hash_key(alg.name)
+        before = len(dmesg())
+        wrong = [
+            n
+            for n in HASH_EDGE_BYTES
+            if hash_run(alg.driver, data := os.urandom(n), key)
+            != hash_run(cpu[0].driver, data, key)
+        ]
+        cut = hash_cut(alg.driver, os.urandom(HASH_EDGE_BYTES[-1]), key)
+        data = os.urandom(HASH_EDGE_BYTES[-1])
+        clean = hash_run(alg.driver, data, key) == hash_run(cpu[0].driver, data, key)
+        faults = sum(1 for line in dmesg()[before:] if KERNEL_FAULT.search(line))
+        refused: dict[str, bytes | str] = {"cut request": cut}
+        yield f"crypto.damaged.{alg.driver}", damage_line(refused, clean, faults, wrong)
 
 
 # a block-cipher mode dm-crypt takes, the bytes it writes and the sector each request is

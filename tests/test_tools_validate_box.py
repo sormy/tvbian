@@ -545,6 +545,10 @@ class CryptoDamagedTest(unittest.TestCase):
                 line = box.damage_line(refused, clean, faults)
                 self.assertEqual(box.crypto_damage_held(line), held)
 
+    def test_a_hash_holds_only_with_every_length_exact(self) -> None:
+        self.assertTrue(box.crypto_damage_held(box.damage_line({}, True, 0, [])))
+        self.assertFalse(box.crypto_damage_held(box.damage_line({}, True, 0, [65])))
+
     def test_the_line_names_each_answer(self) -> None:
         line = box.damage_line({"bad tag": "EBADMSG", "cut tag": b"x"}, True, 0)
         self.assertEqual(line, "bad tag EBADMSG, cut tag accepted, clean exact, faults 0")
