@@ -92,15 +92,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       matches, 1415 and 1413 for bin 4. The rail, the method, the moment and the clock are ruled
       out; the PVTPLL's ring setting at the read is not.
 - [ ] On hold: `regression.py` deploys `tvb-base` built fresh, never an older one over a box's.
-- [ ] 👤 The FTDI serial adapter on the 3518's console (`/dev/cu.usbserial-BG00WUDY` on the Mac),
-      for next2's `earlycon` after a kexec from vendor 6.12, which resets the box before next2's
-      `pstore`.
 - [ ] 👤 Esmart regions on a screen: on the M2 Plus's panel, next2's `display.py` regions show four
       strips, or black as on the vendor kernel.
 - [ ] 👤 The analog codec on next2 heard on the M2 Plus's AV jack at 12, 96 and 192 kHz: a clean
       tone, 192 being past the datasheet's 96.
-- [ ] 👤 An Ethernet cable on the M2 Plus, on next2: Wake-on-LAN from deep sleep by a magic packet,
-      and `box.py` throughput with the checksum offloads and TSO on.
+- [ ] 👤 An Ethernet cable on the M2 Plus, on next2: `box.py` throughput with the checksum offloads
+      and TSO on.
 - [ ] 👤 The M2 Plus's SD card back in its slot, for next2's SDR104 tuning: the card that failed
       there, its root on the eMMC since.
 
