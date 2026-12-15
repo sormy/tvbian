@@ -2947,3 +2947,11 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   the next then waits (`h264-baseline` through VA 16.3 to 18.1 dB, `h264-high` 14.1 still). The
   decoder takes 11 of the client's 24 buffers; the rest go unused. H.264's decode, drain, lockstep
   and conceal suites with `0079` as before, `h264i` alone failing as its todo says.
+- `0080` ends an H.264 stall at 400 ms without progress, not 2 s; the vendor's `vmh264` ends one
+  near 200 ms. With it in the running 6.18.68: `video.py`'s H.264 decode (every size to 4K), conceal
+  and corrupt suites pass, 70 stalls, all on damaged streams. The VA suite: 16 FAIL, against 24 on
+  the stock module that morning; HEVC 79.5 fps (78.9 on stock). `va.decode.h264-switch` failed once
+  in that run (10.2 dB) and decoded 90 of 90 identical alone on both modules.
+- A second VA suite run in a boot that had seen module swaps left the HEVC core unusable: every HEVC
+  and VP9 session aborted with nothing else logged, `meson_vdec` reloaded or not; a reboot cleared
+  it. Not reproduced since.

@@ -20,9 +20,14 @@ then missing features, the most used first; then performance short of stock or t
       the same kernel since: 48 decodes of `h264-high` and `h264-baseline` through each path,
       `h264-slices` through VA with 13 064 aborts, and the whole VA suite with eight such stalls,
       each ending in an abort, the box up.
-- [ ] **A damaged H.264 header refused, not stalled on for 2 s**: in the VA suite's damage checks on
-      the M20 the firmware stalls before CAPTURE is set up (status 0x83, `capture=0`), and the
-      watchdog aborts it after 2 s: `va.damage.h264-high` over 3.5 s on 15 of 20 damaged streams.
+- [ ] **A damaged H.264 stream through VA within the damage check's 3.5 s**: on the M20 each stall
+      on a damaged header now ends at 400 ms (`0080`, was 2 s), but a damaged stream stalls several
+      times: `va.damage.h264-high` still over 3.5 s on 15 of 20 (2026-12-15).
+- [ ] **The HEVC core never left unusable until a reboot**: on the M20, 6.18.68-1, after a VA suite
+      run (and module swaps between runs), every HEVC and VP9 session aborted at once with nothing
+      logged but `Aborting decoding session!`, reloading `meson_vdec` changed nothing, and a reboot
+      cleared it (2026-12-15). Not reproduced: module swaps, the H.264 corrupt suite, and a second
+      VA suite on a fresh boot all left HEVC decoding.
 - [ ] **H.264 with many references through VA decodes right**: `va.decode.h264-refs` (x264
       `-refs 6 -bf 3`) 18.0 dB on the M20, 6.18.68-1, with the VA driver's `f8d6709`; whether the
       buffer pool's 11 explains it is open.
