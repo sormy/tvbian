@@ -458,8 +458,8 @@ to probe:
       host latency 248 ms. Not the encoder: `hevc_vaapi` takes 1616x1080 at about 100 a second. Over
       10 s of a stream, Sunshine takes 140 % of a core, mpv 90 %, PipeWire and its PulseAudio server
       59 %. mpv's video is composited: libliftoff is forced on VOP2 and DE3 alone. `perf` on
-      Sunshine: 73 % of its samples in `stream::audioBroadcast`, most in the kernel's UDP send
-      (`netif_skb_features`, `fib_table_lookup`); 20 % in `session::video`.
+      Sunshine, in a stream gone black: 73 % of its samples in `stream::audioBr`, most in the
+      kernel's UDP send (`netif_skb_features`, `fib_table_lookup`); 20 % in `session::video`.
 - [ ] **The M20's stream stays live**: on 6.18.68-1, 5 of 13 streams turned black: one showed the
       clip for 1.5 s, then exact black (Y 16) to its end, while `grim` showed the clip and Sunshine
       and the kernel logged nothing. A stream after a restart of Sunshine alone was never black.
