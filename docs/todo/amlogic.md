@@ -7,6 +7,11 @@ then missing features, the most used first; then performance short of stock or t
 
 ## Bugs
 
+- [ ] **`meson-vdec` keeps its pace beside `meson-venc`**: on the M20, 6.18.68-1, a 1080p60 H.264 VA
+      decode's job (`amvdec_m2m_job_start` to `dst_buf_done`) takes a median 10.1 ms and at most
+      12.4 alone, and a median 11.0, p99 19.3 and at most 20.5 beside an unpaced 1080p HEVC or H.264
+      VA encode (about 57 pictures a second). Find what the two share: DDR, the DOS block's clocks,
+      the canvas.
 - [ ] **H.264 on the multi-instance microcode as fast as the legacy one**: on the M20 (`0057`) 1080p
       decodes at 87 fps against the legacy microcode's 116 to 169, and 4K at 26.7 against 30, so a
       4K30 film drops pictures. See the appendix.
