@@ -80,6 +80,7 @@ in-tree: `patches/linux-meson/` `0002` puts meson-sm1-codecs's decoder under
 | `0070` | MJPEG past 4:2:0 and 4:2:2 or the format's largest refused, saying why     |
 | `0071` | HEVC's frame MMU map sized for the format's largest picture at 10 bits     |
 | `0072` | MJPEG to 4096x4096, its height past the firmware's 11-bit field given as 0 |
+| `0073` | OUTPUT buffers sized for the picture the driver accepts, not the one asked |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |

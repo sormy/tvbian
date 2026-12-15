@@ -1,0 +1,50 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Mon, 14 Dec 2026 20:40:00 -0500
+Subject: [PATCH] media: meson: vdec: output buffers sized for the picture
+ accepted
+
+A client sizes its OUTPUT buffers from the picture it asks for, and the
+driver kept that size after clamping the picture to its format's
+largest. FFmpeg asks 16 MB a buffer for HEVC at 6144x3456; with the
+CAPTURE buffers of the clamped 4096x2304 that passed the GXLX2's 512 MiB
+of CMA, and a CAPTURE allocation failed before the firmware read the
+SPS that refuses the stream. Scale a clamped picture's OUTPUT size by
+the area it lost, as the client sized it for the picture asked.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/vdec/vdec.c b/vdec/vdec.c
+index df4cfa2..9b0c5c7 100644
+--- a/vdec/vdec.c
++++ b/vdec/vdec.c
+@@ -1101,6 +1101,7 @@ vdec_try_fmt_common(struct amvdec_session *sess, u32 size,
+ 	const struct amvdec_format *fmts = sess->core->platform->formats;
+ 	const struct amvdec_format *fmt_out = NULL;
+ 	u32 output_size = 0;
++	u64 asked_area;
+ 
+ 	memset(pfmt[0].reserved, 0, sizeof(pfmt[0].reserved));
+ 	memset(pixmp->reserved, 0, sizeof(pixmp->reserved));
+@@ -1120,6 +1121,7 @@ vdec_try_fmt_common(struct amvdec_session *sess, u32 size,
+ 		return NULL;
+ 	}
+ 
++	asked_area = (u64)pixmp->width * pixmp->height;
+ 	pixmp->width  = clamp(pixmp->width,  (u32)AMVDEC_MIN_WIDTH, fmt_out->max_width);
+ 	pixmp->height = clamp(pixmp->height, (u32)AMVDEC_MIN_HEIGHT, fmt_out->max_height);
+ 	if (fmt_out->max_mbs) {
+@@ -1131,8 +1133,13 @@ vdec_try_fmt_common(struct amvdec_session *sess, u32 size,
+ 				      pixmp->width, pixmp->height);
+ 
+ 	if (f->type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE) {
++		u64 area = (u64)pixmp->width * pixmp->height;
++
+ 		if (!pfmt[0].sizeimage)
+ 			pfmt[0].sizeimage = sess->src_buffer_size;
++		else if (asked_area > area)
++			/* bitstream buffers for the picture accepted, not the one asked */
++			pfmt[0].sizeimage = div64_u64(pfmt[0].sizeimage * area, asked_area);
+ 		/* room to pad a packet and end it with the parser's start code */
+ 		pfmt[0].sizeimage = max_t(u32, pfmt[0].sizeimage,
+ 					  ESPARSER_MIN_PACKET_SIZE + SEARCH_PATTERN_LEN);

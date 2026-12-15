@@ -42,10 +42,10 @@ then missing features, the most used first; then performance short of stock or t
       FFmpeg and the clip read first, 6.1 s then 5.7. A minute idle later, cached: 5.7 s.
 - [ ] **MJPEG 4:2:2 as FFmpeg writes it, `22 12 12`**: `0070` refuses it, taking only `21 11 11`;
       whether the firmware decodes it is untried.
-- [ ] **`meson-vdec` refuses an oversized HEVC stream before it allocates for it**: on the M20,
-      6.18.68-1 with today's module, HEVC at 5120x2880 is refused ("5120 luma samples wide"), but a
-      9 MiB allocation for it can fail first, and `video.py` then reads `memory`. Every other case
-      of the decode suite now passes or is refused with its reason.
+- [ ] **Interlaced H.264 and 10-bit HDR HEVC decode bit-exact**: on the M20, 6.18.68-1 with `0073`,
+      `video.py`'s decode suite gives every picture of both, but not FFmpeg's: interlaced H.264 at
+      1920x1080 68.4 dB luma, 63.4 dB chroma; HEVC Main10 HDR at 3840x2160 60.8 and 57.4 dB. Both
+      read the same on 6.18.68-1 with `0067`.
 - [ ] **VC-1 Advanced profile**: through `tvb-va-driver` 6 of 60 pictures arrive, the rest held or
       refused; `ffmpeg9`'s `vc1_v4l2m2m` decodes the same stream at 18.9 dB Y, `vc1-ap-slices`
       at 17. The fix MPEG had, its picture ended by its own packet, needs multi-instance microcode

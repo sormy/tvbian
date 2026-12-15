@@ -2797,3 +2797,20 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - A `fix` in the GXL base (`kernel-gxl-mainline-6.18`): the PMU with SPI 137 alone, its affinity
   CPU 0. By `kexec_once.py --tree=`: no PMU interrupt, no storm; `perf record -a` 141,174 samples
   over all four CPUs by its clock fallback, CPU 1 pinned 7,506.
+
+## 2026-12-15 — an oversized HEVC stream reaches its refusal
+
+- 6.18.68-1, booted through U-Boot, `meson-vdec` from a local build swapped in by `rmmod`/`insmod`.
+- With `0069`–`0072`, HEVC at 5120x2880 is refused in 5 runs of 5 ("5120 luma samples wide"), 8- and
+  10-bit. 8-bit HEVC at 6144x3456 ran out of CMA first in 2 runs of 3: `cma_alloc` failed, 5,296
+  pages free of 131,072, "dma alloc of size 4718592 failed", then the SPS refusal.
+- Why: FFmpeg sizes its OUTPUT buffers for the picture asked, 6144x3456 (16 MB each); the driver
+  clamped the picture to 4096x2304 but kept that size. Those, with the CAPTURE buffers of the
+  clamped picture, passed `cma=512M`. FFmpeg's "Cannot allocate memory" after a refusal is its own
+  code for "can't request capture buffers", not an allocation.
+- `0073`: a clamped picture's OUTPUT size scaled by the area it lost. 3 runs of 3 refused at the
+  SPS, no CMA failure. Decode suite: 52 of 87 pass; `video.py compare` against the `0067` run:
+  nothing worse. Interlaced H.264 (68.4 dB) and HEVC Main10 HDR (60.8 dB) read `broken` on both
+  runs.
+- 7.3.9 with `0073`, entered by `kexec_once.py --kernel=`: HEVC and Main10 at 6144x3456 and
+  5120x2880 refused, at 4096x2304 pass; H.264, VP9, MPEG-2 and MJPEG at 1920x1080 pass.
