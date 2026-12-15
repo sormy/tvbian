@@ -2957,6 +2957,22 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - Not a buffer: `vb2:vb2_dqbuf` gives each picture's CAPTURE index (`vb2_v4l2_*` events never fire
   on this path). Buffer 0 is damaged in pictures 0, 16 and 21 and clean in 7 and 12; 2 and 3 alike.
   The damage follows the picture, at the same luma byte whatever the width.
+- What sets it, from fresh boots of 6.18.68-1 with `greetd` off, 15 runs 1.5 s apart each, then the
+  320x180, 576x324 and 640x360 clips:
+
+  | Load                                                            | Decoder after   |
+  | --------------------------------------------------------------- | --------------- |
+  | none                                                            | clean           |
+  | `gpuprobe.py` on `renderD128`, then on `card0`: GPU only        | clean, both     |
+  | `modetest` 1024x768 on HDMI, a dumb buffer: modesets only       | clean           |
+  | `glmark2-es2-drm` `cel` 1 s: GPU rendering into scanned-out BOs | damaged, 2 of 3 |
+
+  One glmark2 batch ran with the connector unforced, 7 of 15 finding no connector, and damaged; of
+  the two with it forced, the first left it clean, the second damaged.
+
+- `modetest` needs the CRTC's id (43 here) or none; with a wrong one it fails silently.
+- After `printf on` to the connector's `status`, an EDID written to `edid_override` shows in its
+  modes only after a connector query (`modetest -c`).
 
 ## 2026-12-15 — H.264 slices on the multi-instance microcode
 
