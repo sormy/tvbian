@@ -1090,3 +1090,22 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   `/dev/vcs7`). Without the probe, 3 of 3 streams stayed live. A todo on the desktop page.
 - labwc exited once, 20 s after a gdb with breakpoints in it detached on its timeout: no core, no
   log line. Not repeated; gdb stays off a live compositor.
+
+## 2026-12-14 — a stream's black showed grey in Moonlight
+
+- Moonlight on the Mac showed the H313's black as RGB 28, its own letterbox 0. The capture is Y 16
+  (writeback, limited range). Sunshine labelled the stream with the client's request, full range.
+- First fix: Sunshine `0004` labels the writeback's real range, limited. The stream then said "Color
+  range: MPEG", and black was still 28.
+- Moonlight's Vulkan renderer (`plvk.cpp`, `mapAvFrameToPlacebo`) forces full range on every frame.
+  Turning off HDR, then 4:4:4, left it on Vulkan, still 28: the stream's label cannot help.
+- Mainline has no writeback range choice: `malidp_mw.c` writes BT.709 limited only; elsewhere a
+  streamer converts RGB itself, with the client's range (Sunshine's `sws_t::apply_colorspace`).
+- Fix: `linux-sunxi` `0839` gives the writeback connector `Broadcast RGB`; `Full` writes full-range
+  YCbCr. wlroots `0010` asks for `Full`, Sunshine `0004` labels the stream full. On the H313
+  (6.18.68 with `0831`, `0838`, `0839`, kexec from the installed kernel): black 0, white white.
+- `display.py`'s `writeback-range`: Y' 16 and 235 at Automatic and Limited, 0 and 255 at Full. Its
+  other captures ask for Automatic, as a stream leaves the setting at Full.
+- `video.py`'s encode check read FFmpeg's summary, which shows a stream without a VUI as limited; it
+  reads the header now, and the encode asks for limited BT.709 on the test picture. MPP declares it
+  once asked; asked nothing it writes no range, as FFmpeg's own VA encoder.
