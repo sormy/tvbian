@@ -230,7 +230,7 @@ in their own table.
 | Wi-Fi bands          | ✅   | 2.4 and 5 GHz, domain 00; Measured below                   |
 | Wi-Fi idle           | ✅   | 5 GHz throughput; three-run idle medians                   |
 | Wi-Fi under load     | ✅   | 208.5 / 215.1 Mbit/s under 4-core and eMMC load            |
-| Hours of traffic     | ❌   | 2 h, no drop; then Wi-Fi connects stall until reboot       |
+| Hours of traffic     | ✅   | 3 h, 89 rounds, 120–148 Mbit/s, every connect: 2026-12-15  |
 | Scan, no region      | ✅   | Scan completes in world domain 00                          |
 | Region set           | ✅   | Global and self-managed PHY accept US, then 00             |
 | Bluetooth up         | ✅   | UP RUNNING; RX/TX errors 0                                 |
