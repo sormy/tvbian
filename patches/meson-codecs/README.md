@@ -86,6 +86,7 @@ in-tree: `patches/linux-meson/` `0002` puts meson-sm1-codecs's decoder under
 | `0076` | H.264 encode: the colour range declared in a VUI                           |
 | `0077` | HEVC encode: the colour range declared in a VUI                            |
 | `0078` | H.264 multi: the padding read after a switch counted, slices kept          |
+| `0079` | H.264 multi: a waiting picture resumes on one free CAPTURE buffer          |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |

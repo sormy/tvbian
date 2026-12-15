@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Tue, 15 Dec 2026 06:20:00 -0500
+Subject: [PATCH] media: meson: vdec: h264-multi resumes a picture on one free buffer
+
+A picture whose slice arrived with no free CAPTURE buffer waits, and a
+queued buffer resumes it, but only once two are free: the check a new
+job makes. A client that holds its other pictures, as a VA-API driver
+holding surfaces does, gives back one, and the picture waits on: a
+drain, which needs it decoded, never ends, and the last pictures of a
+stream with B-frames are lost.
+
+A picture begun needs the one buffer it decodes into: try it on every
+queued buffer, waiting on as before where none is free.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+diff --git a/vdec/codec_h264_g12a.c b/vdec/codec_h264_g12a.c
+index 2a6146b..51287f5 100644
+--- a/vdec/codec_h264_g12a.c
++++ b/vdec/codec_h264_g12a.c
+@@ -1613,9 +1613,9 @@ static void codec_h264_multi_capture_queued(struct amvdec_session *sess)
+ 		return;
+ 
+ 	mutex_lock(&core->hw_lock);
++	/* a picture begun needs one free buffer, not the two a new job waits for */
+ 	if (!amvdec_session_is_current(sess) ||
+-	    atomic_read(&sess->m2m_job_running) != AMVDEC_M2M_JOB_RUNNING ||
+-	    !codec_h264_multi_job_ready(sess))
++	    atomic_read(&sess->m2m_job_running) != AMVDEC_M2M_JOB_RUNNING)
+ 		goto unlock_hardware;
+ 
+ 	mutex_lock(&h264->lock);
