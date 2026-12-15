@@ -3111,3 +3111,7 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
   replugged the cable twice, three rounds: `0` as the driver leaves it, constant; `0x20` (`CAB_EN`
   on the RK322x's layout), constant; `0x30` (`CAB_EN`, `CAB_REF`), cleared to `0` once by something
   17 s before the restore, no bit 0 set at any time. Restored to `0` each time.
+- Field order after VP1's underflow: `display.py composite` (PAL and NTSC pass; 20
+  `POST_BUF_EMPTY irq err at vp1`), then PAL held with 1-, 2- and 4-line white and black bands top
+  to bottom: the owner saw no band flicker or comb.
+- The gamma inversion on composite can't be shown: next2's VP1 has no `GAMMA_LUT`, only VP0 has.

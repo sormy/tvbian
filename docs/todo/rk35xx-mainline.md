@@ -90,12 +90,10 @@ drives it) and H.264 MVC (its second view is only for 3D).
 - [ ] The FTDI serial adapter on the 3518's console (`/dev/cu.usbserial-BG00WUDY` on the Mac), for
       next2's `earlycon` after a kexec from vendor 6.12, which resets the box before next2's
       `pstore`.
-- [ ] Composite on a TV after VP1 underflows, on next2: run `display.py composite` with the TV on
-      AV, then show a picture with fine horizontal lines. Lines in the wrong order flicker or comb.
 - [ ] The 3518 on next2 wakes on its remote: `systemctl suspend`, then a key; `systemctl poweroff`,
       then the power key starts it.
-- [ ] The gamma LUT on next2 seen on a TV: `display.py`'s inversion table shows a negative. The
-      RK3528's writeback is taken before gamma, so only a screen shows it.
+- [ ] The gamma LUT on next2 seen on an HDMI screen: `display.py`'s inversion table shows a
+      negative. Only VP0, HDMI's, has a `GAMMA_LUT`, and the writeback is taken before it.
 - [ ] Esmart regions on a screen: on the M2 Plus's panel, next2's `display.py` regions show four
       strips, or black as on the vendor kernel.
 - [ ] The analog codec on next2 heard on the M2 Plus's AV jack at 12, 96 and 192 kHz: a clean tone,
