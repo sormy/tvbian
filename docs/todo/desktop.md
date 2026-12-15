@@ -449,7 +449,8 @@ to probe:
 - [ ] **The cursor smooth while a video stutters**: the owner sees both at once.
 - [ ] **`stream.py` streams box to box**: another box as the Moonlight client, so a stream's losses
       on Wi-Fi are the boxes', not the Mac's: its 80–100 ms holes there, likely AWDL's channel hops,
-      are absent box to box (20 Mbit/s UDP, M2 Plus to M20, 2026-12-08).
+      are absent box to box (20 Mbit/s UDP, M2 Plus to M20, 2026-12-08) and present from a wired
+      desktop to the Mac (3 and 29 holes in 90 s, 150 lost every 12.8 s, 2026-12-15).
 - [ ] **Chromium shows the H313's 4K60 at 60**: VP9 4K60 decodes at 60 a second, 28 to 51 reach the
       screen, the page layout the lowest; the CPU is the limit, 86 % busy at its top 1344 MHz with
       the video on a plane. H.264 is decoded to 4K30 only, as the H616 is specified. Measured
