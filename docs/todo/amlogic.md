@@ -93,8 +93,10 @@ then missing features, the most used first; then performance short of stock or t
       then `env export -t` `ethaddr` to fixed RAM for `boot.scr` to `env import` in the chained
       U-Boot, which sets `local-mac-address`. ❓ `env export` in this U-Boot; a RAM address neither
       relocates over.
-- [ ] **A TV remote's keys over HDMI CEC as input events.** `CONFIG_MEDIA_CEC_RC` cannot be set in
-      `meson64` or `meson64-next`: it needs `RC_CORE` built in where `CEC_CORE` is.
+- [ ] 👤 **A TV remote's keys over HDMI CEC as input events.** The M20 registers `rc0`
+      (`meson_ao_cec`, keymap `rc-cec`, an input device) on 6.18 and 7.3. With a TV attached and the
+      box a CEC playback device (`cec-ctl --playback`), the TV remote's arrows and OK show in
+      `evtest` on that device.
 - [ ] **`meson-venc`'s H.264 reaches low bitrates**: `testsrc2` 1080p30 at QP 51 is 2.97 Mbit/s, 2
       Mbit/s asked comes out at 3.15, where libx264 `ultrafast` at QP 51 is 1.26. Its P pictures are
       coded as intra: 7155 of 8160 macroblocks I16 or I4, 929 skipped. See the appendix.

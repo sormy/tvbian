@@ -2897,3 +2897,10 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   encoders: H.264 to 1920x1080 and HEVC to 4096x2304 pass on both kernels.
 - 7.3 numbers the encoders' nodes otherwise (H.264 `video0`, HEVC `video2`): a test names a node by
   its driver, not its number.
+
+## 2026-12-15 — CEC remote keys as input events
+
+- `CONFIG_MEDIA_CEC_RC` needs `RC_CORE` built in where `CEC_CORE` is, and `meson64`'s `CEC_CORE` is
+  built in: `meson64.fragment` sets `RC_CORE=y` and `MEDIA_CEC_RC=y`, for both kernels.
+- A `TVB_BUILD_DEBUG=1` build of each, entered by `kexec_once.py`: "Registered IR keymap rc-cec",
+  `rc0` `meson_ao_cec` with its input device, on 6.18.68 and 7.3.9. A key press needs a TV.

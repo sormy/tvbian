@@ -40,3 +40,6 @@ CONFIG_NLS_DEFAULT="utf8"
 # rejects it and every country stays 00
 CONFIG_CFG80211_CERTIFICATION_ONUS=y
 CONFIG_CFG80211_EXTRA_REGDB_KEYDIR="/repo/kernel/regdb-certs"
+# a TV remote's keys over HDMI CEC as input events: RC_CORE built in, where CEC_CORE is
+CONFIG_RC_CORE=y
+CONFIG_MEDIA_CEC_RC=y
