@@ -289,5 +289,10 @@ kernel's `vdin` driver is the next source.
   microcode, and per chunk `HEVC_SHIFT_BYTE_COUNT` 0, `HEVC_DECODE_SIZE` the chunk's size plus its
   offset's misalignment, `HEVC_DECODE_COUNT` the slice index. The GXLX2 already runs `g12a_vp9.bin`,
   the M20's own build; whether it is that microcode is the first check.
+- Tried on 6.18.68, a debug kernel by `kexec_once.py`: `g12a_vp9.bin` with `VP9_DECODE_MODE`
+  `0x80000002` (frame-based), `HEVC_DECODE_SIZE` raised by each packet's parser size and
+  `HEVC_ACTION_DONE` written to start: no interrupt at all, header or other, 0 pictures of 3. The
+  vendor's frame mode runs inside its multi-instance run (state saved and restored per chunk); a
+  register switch alone does not reach it.
 - Not padding: the stream fetch reads past the write pointer and keeps what it read, so a header
   written there after is missed; 16 KiB of zeros lost as many.
