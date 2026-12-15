@@ -145,9 +145,10 @@ then missing features, the most used first; then performance short of stock or t
       cache syncs included, exact (earlier 53 with them, 62 without). Handing each picture out after
       the next decode starts changed nothing (58 to 59 both ways): the sync no longer holds the
       decoder back.
-- [ ] **The Mali's fragment jobs at full speed after a kexec**: on the M20 they take 4.9 ms against
-      1.17 ms after a boot through U-Boot, either kernel, the GPU at 744 MHz both ways; something
-      U-Boot sets for the GPU the kernel does not.
+- [ ] **The Mali keeps its rate beside a 1080p60 scanout**: on the M20, 6.18.68-1, glmark2's `cel`
+      scene off-screen runs 145 fps where nothing is scanned out (`simpledrm`'s card) and 54 where
+      `meson-drm` scans its 1080p60 mode out, fragment jobs 5.3 ms. Compare the vendor kernel's DMC
+      port priorities with ours.
 
 ## Appendix: H.264 encode's floor
 

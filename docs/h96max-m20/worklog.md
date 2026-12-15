@@ -2904,3 +2904,18 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   built in: `meson64.fragment` sets `RC_CORE=y` and `MEDIA_CEC_RC=y`, for both kernels.
 - A `TVB_BUILD_DEBUG=1` build of each, entered by `kexec_once.py`: "Registered IR keymap rc-cec",
   `rc0` `meson_ao_cec` with its input device, on 6.18.68 and 7.3.9. A key press needs a TV.
+
+## 2026-12-15 — the Mali's slow fragment jobs: a scanout, not a kexec or a regression
+
+- Through U-Boot on 6.18.68-1, glmark2 `--off-screen` scored 77, fragment jobs 5.3 ms: the "after a
+  kexec" figure, without one. The Mali counts 743.9 MHz (`meson-clk-msr`).
+- Not Mesa: the local build, our `+tvb4` and Debian's, each loaded through `LD_LIBRARY_PATH` and
+  shown by `GL_VERSION`, all scored 76–77. Not the decoders (unloaded), runtime PM (`control=on`),
+  devfreq (`performance`), or `0014` (6.18.68 built without it: 54 fps on `cel`).
+- 6.18.66-1 through U-Boot: `cel` 145 fps, full suite 232; 6.18.67-1: `cel` 145 fps. Their
+  `simpledrm` is a module that stays bound beside `meson-drm`; 6.18.68 builds it in and lets it go
+  (`ebcee32`). Unbinding it on 6.18.67: 54 fps. Bound again, `strace` shows glmark2 opening `card1`,
+  `simpledrm`'s, whose connector nothing scans out: 136 fps.
+- So the fast runs drew to a screen no one scans; a kexec gets no U-Boot framebuffer, so it always
+  drew to `meson-drm`'s 1080p60. Blanking `fb0` changes nothing: glmark2's own scanout is the load.
+- Left: why a 1080p60 scanout costs the Mali 60% of its rate.
