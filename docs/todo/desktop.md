@@ -460,13 +460,15 @@ to probe:
       59 %. mpv's video is composited: libliftoff is forced on VOP2 and DE3 alone. `perf` on
       Sunshine, in a stream gone black: 73 % of its samples in `stream::audioBr`, most in the
       kernel's UDP send (`netif_skb_features`, `fib_table_lookup`); 20 % in `session::video`.
-- [ ] **A stream stays live after its output is turned off and on**: once `stream.py`'s output-off
-      probe has cycled HDMI, every later stream shows its first frames, then exact black (Y 16),
-      till Sunshine restarts. On the H313 (6.18.68-1, local wlroots, labwc, Sunshine): 3 of 3
-      streams live without the probe, 0 of 5 after it. Sunshine asks for 3 captures and gets 1,
-      labwc logs one `Atomic commit failed: Device or resource busy` (`libliftoff.c:487`) a stream,
-      and its commits drop to about 1 a second. The M20's 5 black streams of 13 are not yet checked
-      against the probe.
+- [ ] **A stream stays live after its output is turned off and on**: on the H313 (6.18.68-1, local
+      wlroots, labwc, Sunshine), the first stream after HDMI is turned off and on shows its first
+      frames, then black (Y 16) or a few new pictures a second; the next stream is live.
+      `stream.py`'s output-off probe cycles HDMI after each stream, so each later run was such a
+      first. The cycle alone, before any stream, leaves one refused commit: labwc's
+      `Atomic commit failed: Device or resource busy`, the kernel's
+      `[PLANE:54:plane-3] busy with a     previous commit`, a plane off before and after, the case
+      `0831` meant to close. Whether that refusal blackens the stream is unshown. The M20's 5 black
+      streams of 13 are not yet checked against the probe.
 - [ ] **A new session starts without waiting on the last one**: on the M20 (6.18.68-1) a session
       restart came up 92 s late: the old user manager waited out its 90 s stop timeout on BlueZ's
       `mpris-proxy`, which ignored SIGTERM, before the next session's started. The H313's restart
