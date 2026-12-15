@@ -10,9 +10,6 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **A full-range client gets full-range pictures from the writeback.** It writes limited-range
       YUV, which Sunshine `0004` declares, but Moonlight's Vulkan renderer shows every stream as
       full range: black shows as `#101010`.
-- [ ] **MPP's H.264 and HEVC declare their colour range**: through `h264_rkmpp` and `hevc_rkmpp` on
-      vendor 6.1 neither stream carries a `video_full_range_flag` (`video.py`'s encode check, the M2
-      Plus), so a client reads the range as unknown.
 - [ ] **VDPU2 refuses an H.263 picture past its size, in the kernel.** No client sends one: MPP and
       our FFmpeg stop H.263 at 16CIF, inside the engine's size, so its H.263 limit is unmeasured.
       See the appendix.

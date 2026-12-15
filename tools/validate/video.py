@@ -89,8 +89,9 @@ H264_NESTED = ["Constrained Baseline", "Main", "High"]
 # a V4L2 driver refusing a profile at its control: FFmpeg warns and encodes on in another
 PROFILE_REFUSED = r"Failed to set h264 profile"
 # each codec's header field saying the stream is full range, read from the bitstream, as FFmpeg
-# reports a stream that says nothing as limited: the source is limited, and a stream saying nothing,
-# or full, is shown by a client that asked for full range with its black grey
+# reports a stream that says nothing as limited. An encode asks for limited BT.709, as a streamer
+# does: a stream saying nothing, or full, is shown by a client that asked for full with black grey
+ASKED_COLOUR = "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709"
 RANGE_FIELDS = {
     "h264": "video_full_range_flag",
     "hevc": "video_full_range_flag",
@@ -1895,6 +1896,7 @@ def encode_case(
     before, irqs = dmesg_lines(), irq_count(eng["irq"])
     # an input format the encoder lacks is converted from that format's picture, not the source's
     picture = f"testsrc2=size={size}:rate=30" + (f",format={pix_fmt}" if pix_fmt else "")
+    picture += f",{ASKED_COLOUR}" if codec in RANGE_FIELDS else ""
     src = ["-f", "lavfi", "-i", picture, "-frames:v", str(FRAMES)]
     quality = ["-q:v", "3"] if codec == "mjpeg" else ["-b:v", "40M"]
     quality = eng.get("encode_quality", {}).get(codec, quality)
