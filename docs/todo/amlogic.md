@@ -23,6 +23,11 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **A damaged H.264 stream through VA within the damage check's 3.5 s**: on the M20 each stall
       on a damaged header now ends at 400 ms (`0080`, was 2 s), but a damaged stream stalls several
       times: `va.damage.h264-high` still over 3.5 s on 15 of 20 (2026-12-15).
+- [ ] **A VA decode on the M20 comes out the same beside a running desktop**: with labwc and
+      Sunshine (its VA encoder) up, 6.18.68 with `0081`, `va.decode.h264-odd` gave 38.1 dB and
+      `mpeg2` and `mpeg2-interlaced` a worst 32.7, where the same suite with the desktop stopped
+      gave 30 of 30 identical and 66.4 (2026-12-15); every codec's rate fell about 15%. The 32.7
+      also came in the desktop session's first VA report that day.
 - [ ] **The HEVC core never left unusable until a reboot**: on the M20, 6.18.68-1, after a VA suite
       run (and module swaps between runs), every HEVC and VP9 session aborted at once with nothing
       logged but `Aborting decoding session!`, reloading `meson_vdec` changed nothing, and a reboot
