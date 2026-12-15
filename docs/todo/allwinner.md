@@ -15,6 +15,11 @@ then missing features, the most used first; then performance short of stock or t
       second at 1080p60 on 7.3.8 and 59.7 on 6.18.67, every `display.py` writeback check passing;
       done once `fuseamp`'s suite passes on it. See the appendix.
 
+- [ ] **A capture starts without a modeset**: the writeback connector joining the CRTC marks its
+      connectors changed, so the first capture's commit disables and re-enables the CRTC and HDMI,
+      the encoder's enable taking 128 ms on the H313 (6.18.68-1, ftrace). The CRTC's mode, encoder
+      and pixel stream are unchanged; a capture needs none of it.
+
 ## Missing features
 
 - [ ] **MJPEG at 4:0:0 on Cedrus**, refused at QBUF today: the engine has a 4:0:0 mode, which ends

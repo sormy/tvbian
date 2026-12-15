@@ -469,6 +469,10 @@ to probe:
       `[PLANE:54:plane-3] busy with a previous commit`, a plane off before and after, the case
       `0831` meant to close. It came as the stream check started mpv, before Sunshine connected. Not
       seen on the M20, which captures without writeback.
+- [ ] **labwc commits again after a refused commit**: on the H313, after one nonblocking commit
+      failed with `Device or resource busy`, labwc made no further nonblocking commit in the 5 s the
+      trace ran on, and the stream it was capturing stayed black. One refused frame should cost one
+      frame.
 - [ ] **The M20's stream stays live**: on 6.18.68-1, 5 of 13 streams turned black: one showed the
       clip for 1.5 s, then exact black (Y 16) to its end, while `grim` showed the clip and Sunshine
       and the kernel logged nothing. Not the output cycle: 2 streams before and 2 after one, all
