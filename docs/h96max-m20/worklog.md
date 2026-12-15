@@ -2924,6 +2924,11 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - The vendor raises the display, not the GPU: `osd_hw.c` sets each OSD's FIFO request urgent and
   writes 0xffff to 0x27c2 (`osd_set_basic_urgent`).
 - Left: why rendering through `meson-drm`'s card runs at a third of `simpledrm`'s.
+- Not software rendering: the M20 has no `simpledrm_dri.so`, yet the fast runs were the Mali.
+  `MESA_LOADER_DRIVER_OVERRIDE=kms_swrast` on `meson-drm`'s card gives `softpipe`, `cel` at 1 fps;
+  the Mali gives 31 with labwc and Sunshine up (6.18.68-1, 2026-12-15).
+- devfreq pinned (`max_freq`, then `min_freq`, 744000000) reads `cur_freq` 744000000 under load, and
+  the clock tree's `mali` 744000000: the Mali reaches its top step.
 
 ## 2026-12-15 — H.264 slices on the multi-instance microcode
 
