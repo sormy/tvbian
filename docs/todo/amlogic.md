@@ -115,7 +115,10 @@ then missing features, the most used first; then performance short of stock or t
       has one usable; mainline `meson` drives OSD1 only.
 - [ ] **A JPEG encoder on the S905L3**: the factory `video_ucode.bin` carries `gxl_jpeg_enc`.
 - [ ] **GE2D, the 2D blit and scaling engine**, through V4L2 mem2mem: mainline's `meson-ge2d` drives
-      the AXG's only.
+      the AXG's only. The GXL's is the same block: the vendor's 4.9 `ge2d_io.h` reaches
+      `GE2D_GEN_CTRL0` (0x18a0) at `0xd0160000 + 0x280`, mainline at its base `+ 0x2280`, so a node
+      at `0xd015e000`, 0x2400 long, with SPI 150, `RESET_GE2D` and the `G2D` gate. The VPU node's
+      `0xd0100000`, 0x100000, claims that range: it narrows first.
 - [ ] **The factory microcode our decoder does not drive**: the M20's `video_ucode.bin` also holds
       `gxl_h263` (an H.263 decoder), `gxl_mjpeg_multi` and the AVS builds. Whether `0060`'s
       multi-instance MPEG-4 decodes interlaced and quarter-pel MPEG-4 closer to software.
