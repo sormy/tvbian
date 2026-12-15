@@ -467,8 +467,11 @@ to probe:
       first. The cycle alone, before any stream, leaves one refused commit: labwc's
       `Atomic commit failed: Device or resource busy`, the kernel's
       `[PLANE:54:plane-3] busy with a previous commit`, a plane off before and after, the case
-      `0831` meant to close. Whether that refusal blackens the stream is unshown. The M20's 5 black
-      streams of 13 are not yet checked against the probe.
+      `0831` meant to close. Whether that refusal blackens the stream is unshown.
+- [ ] **The M20's stream stays live**: on 6.18.68-1, 5 of 13 streams turned black: one showed the
+      clip for 1.5 s, then exact black (Y 16) to its end, while `grim` showed the clip and Sunshine
+      and the kernel logged nothing. Not the output cycle: 2 streams before and 2 after one, all
+      live at 4.3 to 4.7 new pictures a second.
 - [ ] **A new session starts without waiting on the last one**: on the M20 (6.18.68-1) a session
       restart came up 92 s late: the old user manager waited out its 90 s stop timeout on BlueZ's
       `mpris-proxy`, which ignored SIGTERM, before the next session's started. The H313's restart
