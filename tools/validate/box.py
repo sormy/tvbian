@@ -630,7 +630,7 @@ def contenders(algs: list[CryptoAlg], name: str) -> list[CryptoAlg]:
     named = socket_drivers(algs, name)
     mode, _, inner = name.partition("(")
     cpu = [a for a in algs if a.name == inner[:-1] and not is_engine(a.driver)]
-    if inner and cpu and all(is_engine(a.driver) for a in named):
+    if inner and cpu and named and all(is_engine(a.driver) for a in named):
         best = max(cpu, key=lambda a: a.priority)
         named.append(replace(named[0], driver=f"{mode}({best.driver})", priority=0))
     return named
@@ -1113,8 +1113,21 @@ def crypto_damage_held(value: str) -> bool:
     )
 
 
+def alg_bindable(alg: CryptoAlg) -> bool:
+    """Whether AF_ALG serves the driver: 7.x serves no asynchronous or hardware-only one."""
+    with socket.socket(socket.AF_ALG, socket.SOCK_SEQPACKET, 0) as sock:
+        try:
+            sock.bind(("hash" if alg.kind == "ahash" else alg.kind, alg.driver))
+        except FileNotFoundError:
+            return False
+    return True
+
+
+AF_ALG_REFUSED = "not run: AF_ALG serves no engine driver on this kernel"
+
+
 def crypto_damaged(algs: list[CryptoAlg]) -> Iterator[Line]:
-    """Each engine block-cipher mode and AEAD given damaged requests, then a clean one."""
+    """Each engine block-cipher mode, AEAD and hash given damaged requests, then a clean one."""
     targets = [
         a
         for a in algs
@@ -1123,6 +1136,9 @@ def crypto_damaged(algs: list[CryptoAlg]) -> Iterator[Line]:
     ]
     yield from hash_damaged(algs)
     for alg in targets:
+        if not alg_bindable(alg):
+            yield f"crypto.damaged.{alg.driver}", AF_ALG_REFUSED
+            continue
         cpu = [c for c in contenders(algs, alg.name) if not is_engine(c.driver)]
         if not cpu:
             yield f"crypto.damaged.{alg.driver}", "not run: no CPU driver to compare"
@@ -1154,6 +1170,9 @@ def hash_damaged(algs: list[CryptoAlg]) -> Iterator[Line]:
     the CPU's digests."""
     for alg in (a for a in algs if is_engine(a.driver) and a.kind == "ahash"):
         cpu = [c for c in contenders(algs, alg.name) if not is_engine(c.driver)]
+        if not alg_bindable(alg):
+            yield f"crypto.damaged.{alg.driver}", AF_ALG_REFUSED
+            continue
         if not cpu:
             yield f"crypto.damaged.{alg.driver}", "not run: no CPU driver to compare"
             continue
