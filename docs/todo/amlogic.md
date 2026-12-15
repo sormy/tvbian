@@ -20,19 +20,16 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
-- [ ] **MPEG-2 decodes right after a desktop has run on the M20**: on 6.18.68-1 a fresh boot decodes
-      the VA suite's `mpeg2.mpg` at 69.2 dB through `mpeg2_v4l2m2m`; once labwc has modeset
-      2256x1504 and drawn, 37.9 to 43.2, through VA too, its I pictures worst, until a reboot. Not
-      the scanout (console blanked, still wrong), the GPU alone (glmark2), a 1024x768 modeset,
-      Sunshine, the VA driver, or `vdec_1`'s rate (666 MHz in both, the driver sets it); a module
-      reload keeps it (2026-12-15). labwc alone, its autostart empty, does it; a 2256x1504 modeset
-      by `modetest`, glmark2, and H.264 and HEVC decodes before it do not. Its buffers sit at
-      ordinary CMA addresses either way. labwc's GLES on `lima` alone does it, headless too; labwc
-      on `pixman` does not. The decoder's own output changes (FFmpeg's reference stays the same);
-      unloading `lima` keeps it; the clock tree, regulators and power domains differ only in the
-      Mali's own and the CPU's clocks, and capping the CPU changes nothing. It is labwc's GLES
-      rendering on lima: a headless labwc (`WLR_BACKENDS=headless`, no KMS) does it too, and with
-      `WLR_RENDERER=pixman` MPEG-2 stays at 68.0.
+- [ ] **MPEG-2 decodes right after the Mali has run on the M20**: on 6.18.68-1 a fresh boot decodes
+      the VA suite's `mpeg2.mpg` at 69.2 dB through `mpeg2_v4l2m2m`; after `lima` has run short GPU
+      sessions, 37.5 to 43.2, different each decode, I pictures worst, until a reboot (2026-12-15).
+      labwc's GLES does it, headless too, and so do 15 short `glmark2` runs 1.5 s apart, 3 times in
+      4, with runtime PM held on or devfreq pinned alike; labwc on `pixman`, one long `glmark2` run,
+      modesets to 2256x1504, and H.264 and HEVC decodes do not. The decoder's own output changes
+      (FFmpeg's reference does not); reloading `meson_vdec` or `lima` keeps it; the clock tree,
+      regulators, power domains and `DMC_REQ_CTRL` read the same but for the Mali's and the CPU's
+      clocks, and capping the CPU changes nothing. Next: GPU MMU tracing, or the stock kernel's Mali
+      driver under the same bursts.
 - [ ] **H.264 with many references through VA decodes right**: `va.decode.h264-refs` (x264
       `-refs 6 -bf 3`) 18.0 dB on the M20, 6.18.68-1, with the VA driver's `f8d6709`; whether the
       buffer pool's 11 explains it is open.
