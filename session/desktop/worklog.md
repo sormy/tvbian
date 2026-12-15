@@ -1201,3 +1201,8 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - The 744 MHz pin repeated during a stream: `cur_freq` and the clock tree's `mali` 744 MHz
   throughout, the GPU's cooling device 0 of 6, 76 to 78 °C; 11.3 received, 6.4 new pictures. The
   earlier 500 reading did not reproduce; its cooling state was not read, so its cause is unknown.
+- Who wakes whom, 4 s of `sched_switch`/`sched_waking` with interrupt and timer context: Sunshine's
+  `video::capture` 0.12 s on the CPU, waits 2.97 s woken by `pp_bcast` (lima's fragment interrupt)
+  and 0.79 s by labwc; `session::video` 0.84 s on the CPU, 2.23 s woken by `pp_bcast`; labwc 0.70 s
+  on the CPU, waiting on Sunshine (1.74 s) and mpv (1.13 s). Both Sunshine threads wait on GPU jobs.
+  Why a 1.75x clock barely helps (labwc's job 49 to 28 ms): not yet probed.
