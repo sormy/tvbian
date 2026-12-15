@@ -447,8 +447,9 @@ to probe:
 - [ ] **`browser.py` fails a play whose buffer comes back while shown**: Chromium's `WAYLAND_DEBUG`
       read for a release before the next commit, as wlroots `0005` once allowed.
 - [ ] **The cursor smooth while a video stutters**: the owner sees both at once.
-- [ ] 👤 On the Mac, `sudo ifconfig awdl0 down`, then `tools/validate/stream.py`: whether its 80–100
-      ms losses on Wi-Fi are AWDL's channel hops; `sudo ifconfig awdl0 up` after.
+- [ ] **`stream.py` streams box to box**: another box as the Moonlight client, so a stream's losses
+      on Wi-Fi are the boxes', not the Mac's: its 80–100 ms holes there, likely AWDL's channel hops,
+      are absent box to box (20 Mbit/s UDP, M2 Plus to M20, 2026-12-08).
 - [ ] **Chromium shows the H313's 4K60 at 60**: VP9 4K60 decodes at 60 a second, 28 to 51 reach the
       screen, the page layout the lowest; the CPU is the limit, 86 % busy at its top 1344 MHz with
       the video on a plane. H.264 is decoded to 4K30 only, as the H616 is specified. Measured
