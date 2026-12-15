@@ -1025,3 +1025,13 @@ MPP 1.1.0's `osal/mpp_soc.c`, the `rk3528` entry, against `patches/ffmpeg/`; not
   RF table is not per board. Left: the M2 Plus's PCB antenna, about 4 dB below the 3518, if the
   chip's firmware picks the width by what it measures. Unproven.
 - Closed by the owner: 286.7 Mbit/s is enough for this box.
+
+## 2026-12-15 — the IR keymap on next2
+
+- `rc-h96max-m2-plus`, the next2 keymap the 3518 and 3518D share, held the vendor `ir_key6` bytes as
+  they are: each command inverted (power `0xf7` for NEC `0x08`). `rockchip_pwm_remotectl` reads them
+  so on 6.1; next2's `gpio-ir-receiver` and the NEC decoder report the command itself, so no button
+  could give its key. Found on the H313, whose `rc-h96max-h313` was the same table.
+- The 22 inverted back: the table is now the H313's, entry for entry.
+- A local 7.3.9 next2 by `kexec_once.py`, Bluetooth blocked so the remote falls back to IR: every
+  button its key, power included. Purged after; cold booted to 6.1.172.
