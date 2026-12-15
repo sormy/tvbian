@@ -35,6 +35,8 @@ Checks, each skipped where the box lacks what it needs:
     writeback takes at the screen's shape, each written while the next is committed: at the
     refresh rate, each done a frame later, the video's luma ramp read back where it belongs;
   - writeback-unpacked: an NV12 capture 1128 wide, its rows not packed, refused or right;
+  - writeback-range: black and white captured in NV12 at limited range with the writeback's
+    Broadcast RGB at Automatic or Limited 16:235, at full range with it at Full;
   - writeback-self-timed: the quadrant pattern captured with no screen on the CRTC, twice, the
     writeback timing itself, then with the screen on again, each right;
   - lut: a plane's SUNXI_CDC_LUT3D refuses malformed blobs, and tables (identity, a channel mix,
@@ -371,6 +373,16 @@ REFUSED = {errno.EINVAL, errno.ERANGE}
 # a capture width no multiple of 16, its pitch padded past the row: the RK3528's case
 UNPACKED_CAPTURE_WIDTH = 1128
 # the pattern's quadrants, (column, row)
+# black and white side by side, and each Broadcast RGB setting's Y' for them; every other capture
+# asks for Automatic, as a client before may have left the setting at Full
+QUADRANT_RANGE = {
+    (0, 0): (0, 0, 0),
+    (1, 0): (255, 255, 255),
+    (0, 1): (0, 0, 0),
+    (1, 1): (255, 255, 255),
+}
+RANGE_CODES = {"Automatic": (16, 235), "Full": (0, 255), "Limited 16:235": (16, 235)}
+RANGE_TOLERANCE = 2
 QUADRANT_RGB = {
     (0, 0): (200, 40, 40),
     (1, 0): (40, 200, 40),
@@ -1612,13 +1624,18 @@ class Box:
         changes.update(objects or {})
         fence = ctypes.c_int32(-1)
         if capture:
-            changes[self.writeback] = {
-                self.prop(self.writeback, OBJ_CONNECTOR, "CRTC_ID"): self.crtc,
-                self.prop(self.writeback, OBJ_CONNECTOR, "WRITEBACK_FB_ID"): capture.fb,
-                self.prop(
-                    self.writeback, OBJ_CONNECTOR, "WRITEBACK_OUT_FENCE_PTR"
-                ): ctypes.addressof(fence),
-            }
+            changes[self.writeback] = self.writeback_range_default() | changes.get(
+                self.writeback, {}
+            )
+            changes[self.writeback].update(
+                {
+                    self.prop(self.writeback, OBJ_CONNECTOR, "CRTC_ID"): self.crtc,
+                    self.prop(self.writeback, OBJ_CONNECTOR, "WRITEBACK_FB_ID"): capture.fb,
+                    self.prop(
+                        self.writeback, OBJ_CONNECTOR, "WRITEBACK_OUT_FENCE_PTR"
+                    ): ctypes.addressof(fence),
+                }
+            )
         error = self.drm.commit(changes, flags)
         if mode_blob:
             self.drm.unblob(mode_blob)
@@ -2167,6 +2184,40 @@ class Box:
             not wrong,
             f"({capture.width}x{capture.height} pitch {capture.pitch}, wrong {wrong[:2]})",
         )
+
+    def writeback_range_default(self):
+        """The writeback's Broadcast RGB at Automatic, where it has one."""
+        props = self.drm.props(self.writeback, OBJ_CONNECTOR)
+        if "Broadcast RGB" not in props:
+            return {}
+        prop, _, values = props["Broadcast RGB"]
+        return {prop: self.drm.enum_value(values, "Automatic")}
+
+    def writeback_range(self):
+        """Black and white captured in NV12 at each range the writeback's Broadcast RGB chooses,
+        its Y' within RANGE_TOLERANCE of the range's codes."""
+        props = self.drm.props(self.writeback, OBJ_CONNECTOR) if self.writeback else {}
+        if "Broadcast RGB" not in props:
+            print("SKIP writeback-range: no Broadcast RGB on the writeback connector")
+            return
+        prop, _, values = props["Broadcast RGB"]
+        width, height = self.mode.hdisplay, self.mode.vdisplay
+        for setting, (black, white) in RANGE_CODES.items():
+            objects = {self.writeback: {prop: self.drm.enum_value(values, setting)}}
+            capture, error = self.capture_pattern(NV12, objects=objects, quadrants=QUADRANT_RANGE)
+            got = (
+                [capture.codes(x * width // 4, y * height // 4)[0] for x, y in ((1, 1), (3, 1))]
+                if capture is not None and not error
+                else None
+            )
+            right = got is not None and all(
+                abs(code - want) <= RANGE_TOLERANCE for code, want in zip(got, (black, white))
+            )
+            self.check(
+                f"writeback-range: {setting}, Y' {black} and {white}",
+                right,
+                f"(Y' {got})" if got is not None else f"(errno {error})",
+            )
 
     def writeback_self_timed(self):
         """Captures with no screen on the CRTC, timed by the writeback itself, twice, the second of
@@ -3990,6 +4041,7 @@ def run(synthetic_sink, only=None):
     box.writeback_order_flipped()
     box.writeback_self_timed()
     box.writeback_unpacked()
+    box.writeback_range()
     box.regions()
     box.lut()
     box.sdr2hdr()
