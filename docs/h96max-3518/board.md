@@ -13,8 +13,8 @@ took the transition, an empty `tvb-h96max-h313` that depends on `tvb-h96max-3518
 
 Runs TVBian, migrated in place from Armbian: Debian trixie, kernel `6.1.172-tvb-rk35xx`, U-Boot
 `v2026.10`, NetworkManager, hostname `h96max-3518`. ✅ Wi-Fi, BT, IR, CEC, the VPU nodes, Ethernet
-on the label MAC, which our U-Boot reads from vendor storage; ❓ HDMI, suspend and IR wake on this
-kernel.
+on the label MAC, which our U-Boot reads from vendor storage; deep suspend and IR wake, Wi-Fi and BT
+back (✅ 2026-12-15); ❓ HDMI on this kernel.
 
 <img src="board.jpg" alt="H96 Max PCB, serial header bottom-right" width="360">
 

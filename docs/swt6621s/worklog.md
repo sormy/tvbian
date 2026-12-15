@@ -211,3 +211,14 @@
 
   The 3518's first 6.1 run, beside the 3518D's on the one `iperf3` server, failed one idle upload;
   run alone it passed.
+
+## 2026-12-15 — suspend and wake on the 3518
+
+- The baseline 6.1.172-11, the driver from KickPi's SDK (`2.0.260303`, chip code `20260307`).
+  `systemctl suspend`: `deep` at 22:52:09; the remote's power woke it at 23:00:32, the same
+  `boot_id`. Within 5 s: `wlan0` associated at 80 MHz, 600.4 Mbit/s; `hci0` UP RUNNING, a 10 s scan
+  found 42 devices.
+- Logged once during the suspend: `skw_sdio_suspend_adma_cmd: timeout gpioin value=1`; nothing after
+  resume showed harm.
+- The owner's first presses went to the R69-1 beside it, which suspended and resumed on the same
+  remote's power: one remote reaches every box in sight (`docs/todo/README.md`).
