@@ -1161,3 +1161,13 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   35.4 new pictures a second), one at 0.2; no "Atomic commit failed" and no "busy with a previous
   commit" in any.
 - A first run came out `UNTESTED`: swayidle had locked the session (900 s idle), not the cycle.
+
+## 2026-12-15 — MPEG-2 by VA wrong once labwc has run, on the M20
+
+- 6.18.68-1, stock `meson_vdec`, VA driver `f8d6709`, `mpeg2.mpg` against software, lowest Y PSNR:
+  cold boot 68.0; after `hevc_vaapi` and `h264_vaapi` encodes 68.0; HDMI forced on (EDID override),
+  no session, 68.0; labwc started with Sunshine held off (a `ConditionPathExists` drop-in) 33.2.
+- Wrong pictures: frames 0, 10 and 20 (the I pictures, and a B).
+- Stays at 33.2 after labwc and Sunshine stop, after `wlr-randr --off`, and after
+  `modprobe -r meson_vdec`; a reboot clears it. `h264-odd` stayed at 99 dB throughout.
+- CMA free 500 MiB without labwc, 454 with; 16 CAPTURE buffers used either way.

@@ -27,7 +27,10 @@ then missing features, the most used first; then performance short of stock or t
       Sunshine (its VA encoder) up, 6.18.68 with `0081`, `va.decode.h264-odd` gave 38.1 dB and
       `mpeg2` and `mpeg2-interlaced` a worst 32.7, where the same suite with the desktop stopped
       gave 30 of 30 identical and 66.4 (2026-12-15); every codec's rate fell about 15%. The 32.7
-      also came in the desktop session's first VA report that day.
+      also came in the desktop session's first VA report that day. It is labwc, not Sunshine: on
+      6.18.68-1 after a cold boot, MPEG-2 by VA gives 68.0 dB, still after VA encodes and with HDMI
+      forced on, and 33.2 (frames 0, 10, 20) once labwc starts with Sunshine held off. It stays
+      wrong after labwc stops and `meson_vdec` reloads; a reboot clears it.
 - [ ] **The HEVC core never left unusable until a reboot**: on the M20, 6.18.68-1, after a VA suite
       run (and module swaps between runs), every HEVC and VP9 session aborted at once with nothing
       logged but `Aborting decoding session!`, reloading `meson_vdec` changed nothing, and a reboot
