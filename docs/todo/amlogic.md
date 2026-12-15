@@ -239,6 +239,12 @@ encoder to 1080p60 beside H.264's, VP9 Profile 2 to 8K24 and HDMI 2.1, no AV1.
 - Not yielding while the session is alone on the hardware, the next search started in place, on
   7.3.8 with `0063`: 12, 52, 4 and 12 pictures of 60, each exact, then the watchdog. The resume the
   yield passes through sets up what the next run needs.
+- The yield's round trip resumes nothing while the session is alone (read, 6.18.68 with `0074`):
+  `amvdec_m2m_job_start` returns at once for the current session, no `vdec_resume`. The next chunk
+  starts from the parser worker, the packet written and `input_queued` setting `DECODE_SIZE` and the
+  search. So the 4.5 ms is `job_finish`, the m2m core, `device_run` and the worker's scheduling,
+  plus the parser's 0.6 ms; why skipping it failed is still open. A timing run needs a clip longer
+  than the suite's 3 pictures: `-stream_loop` over one ends on `DQEVENT`.
 - Not the clock: VDEC1 decodes at 666 MHz (`fclk_div3`), the vendor's 4K rate, on 6.18.68-1; 500 MHz
   is only its idle reading.
 - The references stay in the client's CAPTURE buffers: a picture goes out while still one, and no
