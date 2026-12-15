@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Tue, 15 Dec 2026 07:10:00 -0500
+Subject: [PATCH] media: meson: vdec: h264-multi ends a stall at 400 ms
+
+A damaged stream can leave the firmware searching or decoding with no
+progress: no macroblock decoded, the input FIFO not read. The watchdog
+waited 2 s for progress before aborting the session, a freeze a player
+shows. The vendor's vmh264 ends such a decode after
+100 ms, then ten 10 ms checks without progress: about 200 ms.
+
+End a stall at 400 ms without progress, four of the watchdog's polls.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+diff --git a/vdec/codec_h264_g12a.c b/vdec/codec_h264_g12a.c
+index 51287f5..4195be6 100644
+--- a/vdec/codec_h264_g12a.c
++++ b/vdec/codec_h264_g12a.c
+@@ -72,7 +72,8 @@
+ #define H264_MULTI_MBAFF		3
+ #define H264_MULTI_RUN_READY_MIN_BUFS	2
+ #define H264_MULTI_WATCHDOG_POLL_MS	100
+-#define H264_MULTI_WATCHDOG_STALL_MS	2000
++/* the vendor ends a decode at about 200 ms without progress; twice that */
++#define H264_MULTI_WATCHDOG_STALL_MS	400
+ 
+ #define H264_MULTI_DECODE_MODE_FRAME	1
+ #define H264_MULTI_REPLAY_LEAD		256
