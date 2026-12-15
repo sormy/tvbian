@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 10 Dec 2026 22:30:00 -0500
+Subject: [PATCH] drm/sun4i: Complete an idle plane's flip before the planes
+
+A plane off before and after a commit rides on the state's fake commit,
+whose flip_done the helpers complete at hw_done. The CRTC's flip event,
+armed in atomic_begin, can go out well before the tail reaches hw_done,
+and a nonblocking commit sent on it, with that plane in it, finds the
+plane busy and fails with -EBUSY:
+
+- A capture armed in a commit waits for the capture before it, a frame
+  behind: every second frame of a capture each frame, 60 of 60 in
+  display.py's writeback-stream on an H616.
+- A modeset commits the planes before the encoders: the vblank after
+  atomic_begin sent the event, and HDMI's enable then took 128 ms
+  before hw_done, on an H313 whose writeback connector joined the CRTC.
+  The compositor's commit on that event failed, and it made no
+  nonblocking commit after.
+
+A plane with no CRTC before or after has nothing to flip: complete the
+fake commit's flip_done before the planes are committed, as
+drm_atomic_helper_wait_for_flip_done() completes it once the CRTCs
+flip. Its hw_done stays where it is, so the next commit's tail still
+waits for this one's writeback.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/drivers/gpu/drm/sun4i/sun4i_framebuffer.c
++++ b/drivers/gpu/drm/sun4i/sun4i_framebuffer.c
+@@ -183,6 +183,13 @@
+ 	drm_atomic_helper_commit_modeset_disables(dev, state);
+ 	drm_atomic_helper_commit_crtc_enable(dev, state);
+ 	drm_atomic_helper_commit_encoder_bridge_pre_enable(dev, state);
++	/*
++	 * A plane with no CRTC before or after has nothing to flip, yet its
++	 * fake commit's flip_done would wait for hw_done, long after the
++	 * flip event a nonblocking commit is sent on
++	 */
++	if (state->fake_commit)
++		complete_all(&state->fake_commit->flip_done);
+ 	drm_atomic_helper_commit_planes(dev, state,
+ 					DRM_PLANE_COMMIT_ACTIVE_ONLY);
+ 	drm_atomic_helper_commit_encoder_bridge_enable(dev, state);

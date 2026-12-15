@@ -94,7 +94,7 @@ for its API, and rewrites of top-level ones it takes in their place (`0103`, `02
 | `0829`         | Cedrus: a 4:1:1 JPEG decoded into planar 4:1:1                                      |
 | `0830`         | Cedrus: only the picture formats the coded format and its depth produce             |
 | `0837`         | Cedrus: the engine reset before a decode that follows an encode                     |
-| `0831`         | sun4i: an idle plane's flip done before the writeback waits                         |
+| `0831`         | sun4i: an idle plane's flip done before the planes                                  |
 | `0832`         | sun4i writeback: unscaled RGB past the H616's 2048 pixels, to 297 MHz               |
 | `0833`         | sun4i writeback: its RCQ fetch waited for two of the mode's frames                  |
 | `0834`         | sun4i writeback: a screen-timed capture written directly, two frames not three      |
@@ -324,11 +324,14 @@ picture held about every 10 s. `0282` lets an MP clock round to the closest rate
 H616's video PLLs, TV TCONs and HDMI clock: 78 ppm fast at 1080p and 720p 59.94 Hz, 443 ppm slow at
 4K 23.976 and 29.97 Hz, 1000 ppm fast at 4K 59.94 Hz, the 60 Hz rate. Not yet submitted.
 
-`0831` is ours: a commit that arms a writeback waits in its tail for the capture before it, so its
-`hw_done` comes a frame after its flip. A plane off before and after rides on the state's fake
-commit, whose `flip_done` the helpers complete at `hw_done`: a nonblocking commit sent on the flip
-event found that plane busy, `-EBUSY`. Its `flip_done` completes once the planes are committed, as
-`drm_atomic_helper_wait_for_flip_done()` does. Not yet submitted.
+`0831` is ours: a plane off before and after a commit rides on the state's fake commit, whose
+`flip_done` the helpers complete at `hw_done`. The CRTC's flip event can go out well before: a
+commit arming a writeback waits for the capture before it, a frame; a modeset commits the planes
+before HDMI's encoder, whose enable took 128 ms. A nonblocking commit sent on the event found that
+plane busy, `-EBUSY`: every second frame of a capture, and on the H313 the compositor's commit after
+its writeback connector joined the CRTC, after which it committed no more. Its `flip_done` completes
+before the planes are committed, as `drm_atomic_helper_wait_for_flip_done()` completes it once the
+CRTCs flip. Not yet submitted.
 
 `0832` is ours: the H616's fine scaler holds 2048 pixels a line and wraps past them, swapping a
 scaled capture's first and last pixels; an unscaled RGB capture skips it, right at 3840x2160 at 24
