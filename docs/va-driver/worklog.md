@@ -1072,3 +1072,17 @@ yet tried past it.
   the heap `root` 0600: Sunshine's VA export refused ("resource allocation failed"), its encoder
   falls to software, same PID, no fault. The heap back to `video` 0660: `h264_vaapi`, 25.2 new
   pictures a second.
+
+## 2026-12-15 — meson's last pictures lost at a drain
+
+- On the M20 (6.18.68-1) every H.264 decode check failed: `h264-high` 25 of 30 frames identical to
+  software, the 5 out at the end-of-stream drain flat luma 16. HEAD's driver and builds just before
+  `2c5ea2e`, `f1e4f04` and `b3b12f5` gave the same pictures; `h264_v4l2m2m` gives all 30.
+- ftrace and the v4l2 tracepoints: 24 pictures out, then STOP, then nothing for `SYNC_WAIT_MS`.
+  `meson-vdec` logged "H.264 picture waits for capture": every CAPTURE buffer it can write was bound
+  to a surface the client held, and the ones queued were its references'.
+- Giving back one held picture's buffer before STOP: the waiting picture still waited (the stock
+  module resumes one only with two free; kernel `0079`), and the next waits in turn.
+- Giving back every held picture's buffer before STOP, on the stock module: `h264-high` and
+  `h264-baseline` 30 of 30, `vc1-ap` 60 of 60, MPEG-2 unchanged at 68 dB or better.
+  `vc1-ap-interlaced` still wrong, lowest frame 14.5 dB.
