@@ -7,17 +7,6 @@ it) and H.264 MVC (its second view is only for 3D).
 
 Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
 
-## Critical
-
-- [ ] **A decode refused where its buffers would fill the memory**: no process is charged a decode's
-      buffers, so the OOM killer cannot take the decoder; a stream whose buffers leave too little is
-      refused at allocation instead. On the R69-1, next2 7.3.8, 1.4 GB, an 8K decode holding most of
-      it left other processes' allocations to the killer, which took a systemd user instance, then
-      `cncjs`'s `node`. Not reproduced on the 4 GB HK1, 2026-12-15, swap off: an 8K HEVC 10-bit
-      decode beside a hog left `MemAvailable` at 113 MiB, yet a process growing 50 MiB at a time
-      took 2 GiB with nobody killed, and a hog first made the decoder's own allocation fail (FFmpeg
-      fell back to software). A refusal waits for the R69-1's case reproduced.
-
 ## Medium
 
 - [ ] DDR rate changes that never hang the SoC, and a cooling device on them. BL31 v1.21, rkbin's
@@ -47,6 +36,15 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **A decode refused where its buffers would fill the memory**: only 8K on a box under 2 GB (4K
+      takes about a quarter of 8K's 1.4 GB); no process is charged a decode's buffers, so the OOM
+      killer cannot take the decoder; a stream whose buffers leave too little is refused at
+      allocation instead. On the R69-1, next2 7.3.8, 1.4 GB, an 8K decode holding most of it left
+      other processes' allocations to the killer, which took a systemd user instance, then `cncjs`'s
+      `node`. Not reproduced on the 4 GB HK1, 2026-12-15, swap off: an 8K HEVC 10-bit decode beside
+      a hog left `MemAvailable` at 113 MiB, yet a process growing 50 MiB at a time took 2 GiB with
+      nobody killed, and a hog first made the decoder's own allocation fail (FFmpeg fell back to
+      software). A refusal waits for the R69-1's case reproduced.
 - [ ] **`display.py`'s AFBC video checks the picture it scales**, a decoder's own AFBC frame of a
       known colour read back by writeback at each size: today it counts underruns and interrupts, on
       an all-zero picture writeback reads as black. See the appendix.
