@@ -25,7 +25,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       2256x1504 and drawn, 37.9 to 43.2, through VA too, its I pictures worst, until a reboot. Not
       the scanout (console blanked, still wrong), the GPU alone (glmark2), a 1024x768 modeset,
       Sunshine, the VA driver, or `vdec_1`'s rate (666 MHz in both, the driver sets it); a module
-      reload keeps it (2026-12-15).
+      reload keeps it (2026-12-15). labwc alone, its autostart empty, does it; a 2256x1504 modeset
+      by `modetest`, glmark2, and H.264 and HEVC decodes before it do not. Its buffers sit at
+      ordinary CMA addresses either way.
 - [ ] **H.264 with many references through VA decodes right**: `va.decode.h264-refs` (x264
       `-refs 6 -bf 3`) 18.0 dB on the M20, 6.18.68-1, with the VA driver's `f8d6709`; whether the
       buffer pool's 11 explains it is open.
