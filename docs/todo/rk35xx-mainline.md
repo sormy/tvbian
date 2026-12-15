@@ -78,7 +78,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       what exists only for MPP retired: `tvb-va-driver`'s MPP backend and its `libmpp`,
       `patches/mpp`, `patches/wpewebkit` `0001`, and our FFmpeg's `*_rkmpp` decoders.
 - [ ] H.264 4:2:2 field pictures (PAFF) tested; no encoder at hand writes them.
-- [ ] Esmart regions seen on a screen; so far only by writeback.
 - [ ] JPEG decode by region, as the datasheet lists; its register is unknown.
 - [ ] What the GRF memory bits for VDPU2, RGA and VDPP that Android sets do; they stay unset. No
       open source reads them and no TRM is at hand.
@@ -92,8 +91,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       matches, 1415 and 1413 for bin 4. The rail, the method, the moment and the clock are ruled
       out; the PVTPLL's ring setting at the read is not.
 - [ ] On hold: `regression.py` deploys `tvb-base` built fresh, never an older one over a box's.
-- [ ] 👤 Esmart regions on a screen: on the M2 Plus's panel, next2's `display.py` regions show four
-      strips, or black as on the vendor kernel.
+- [ ] 👤 Esmart regions on a screen: next2's `display.py` regions on the M2 Plus's HDMI show four
+      strips, or black as on the vendor kernel; writeback is taken before HDMI's stages.
 - [ ] 👤 The analog codec on next2 heard on the M2 Plus's AV jack at 12, 96 and 192 kHz: a clean
       tone, 192 being past the datasheet's 96.
 - [ ] 👤 An Ethernet cable on the M2 Plus, on next2: `box.py` throughput with the checksum offloads
