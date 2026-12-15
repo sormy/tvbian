@@ -12,8 +12,11 @@ echo "  building $COMMIT"
 
 # TVB_BUILD_CACHE=0: a clean-room build, no reused download, no compiler cache
 CACHE=${TVB_BUILD_CACHE:-1}
-# TVB_BUILD_DEBUG=1: the conf's DEBUG_PATCHES too, test hooks no release ships
+# TVB_BUILD_DEBUG=1: the conf's DEBUG_PATCHES too, test hooks no release ships, under a release
+# of its own, so it never replaces a release kernel in build/out/debs or on a box
 DEBUG=${TVB_BUILD_DEBUG:-0}
+DEBUG_RELEASE_SUFFIX=-debug
+[ "$DEBUG" = 1 ] && export LOCALVERSION=$DEBUG_RELEASE_SUFFIX
 # shellcheck source=/dev/null
 . /repo/build-env/ccache.sh
 # per kernel, so kernels built at once never write the same step log
@@ -98,7 +101,8 @@ for m in /repo/modules/*.conf; do
 done
 
 # the metapackage installs the family's newest kernel and its drivers; its X-Tvb-Inputs stands
-# for the whole set
+# for the whole set. A debug kernel is never the family's.
+[ "$DEBUG" = 1 ] && { basename -a ../*.deb; exit 0; }
 META=/work/$FAMILY/meta
 rm -rf "$META" && mkdir -p "$META/DEBIAN"
 cat >"$META/DEBIAN/control" <<CONTROL

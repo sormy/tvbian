@@ -77,7 +77,9 @@ make -C src/rkhdrvivid OUT=../../build/out/stage/rkhdrvivid/src/build check TARG
 `apt install --allow-downgrades ./<deb>` puts it on a box, and `apt upgrade` brings the archive's
 back. A board builds once `kernel/` has its `BOARD_KERNEL`. `TVB_BUILD_SUITE=forky` builds against
 Debian testing. `TVB_BUILD_DEBUG=1` adds a kernel conf's `DEBUG_PATCHES`, test hooks no release
-ships, and keeps a package's `-dbgsym` debug symbols.
+ships, and keeps a package's `-dbgsym` debug symbols. Such a kernel's release ends in `-debug`
+(`6.18.68-tvb-meson64-debug`), its own packages and module directory, and it builds no family
+metapackage: it never replaces a release kernel in `build/out/debs` or on a box.
 
 A one-file kernel change goes through the step too: the patch in the kernel's list, then
 `./build.sh kernel`. The step brings ccache and the host's CPUs and memory; a bare `container run`
