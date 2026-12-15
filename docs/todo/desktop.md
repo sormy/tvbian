@@ -460,9 +460,13 @@ to probe:
       59 %. mpv's video is composited: libliftoff is forced on VOP2 and DE3 alone. `perf` on
       Sunshine, in a stream gone black: 73 % of its samples in `stream::audioBr`, most in the
       kernel's UDP send (`netif_skb_features`, `fib_table_lookup`); 20 % in `session::video`.
-- [ ] **The M20's stream stays live**: on 6.18.68-1, 5 of 13 streams turned black: one showed the
-      clip for 1.5 s, then exact black (Y 16) to its end, while `grim` showed the clip and Sunshine
-      and the kernel logged nothing. A stream after a restart of Sunshine alone was never black.
+- [ ] **A stream stays live after its output is turned off and on**: once `stream.py`'s output-off
+      probe has cycled HDMI, every later stream shows its first frames, then exact black (Y 16),
+      till Sunshine restarts. On the H313 (6.18.68-1, local wlroots, labwc, Sunshine): 3 of 3
+      streams live without the probe, 0 of 5 after it. Sunshine asks for 3 captures and gets 1,
+      labwc logs one `Atomic commit failed: Device or resource busy` (`libliftoff.c:487`) a stream,
+      and its commits drop to about 1 a second. The M20's 5 black streams of 13 are not yet checked
+      against the probe.
 - [ ] **A new session starts without waiting on the last one**: on the M20 (6.18.68-1) a session
       restart came up 92 s late: the old user manager waited out its 90 s stop timeout on BlueZ's
       `mpris-proxy`, which ignored SIGTERM, before the next session's started. The H313's restart
