@@ -1,45 +1,40 @@
 # Allwinner: what is left, every board
 
-In order: bugs, a hang, a reset or a wrong picture first, those reproduced before those seen once;
-then missing features, the most used first; then performance short of stock or the vendor's.
+Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
 
-## Bugs
+## Medium
+
+- [ ] **H616 on 6.18: CEC reads no physical address** where 7.3 reads `1.0.0.0` from the same
+      monitor. 👤 a real screen: an EDID override reaches neither kernel's CEC.
+- [ ] **A capture starts without a modeset**: the writeback connector joining the CRTC marks its
+      connectors changed, so the first capture's commit disables and re-enables the CRTC and HDMI,
+      the encoder's enable taking 128 ms on the H313 (6.18.68-1, ftrace). The CRTC's mode, encoder
+      and pixel stream are unchanged; a capture needs none of it.
+- [ ] **HDMI YCbCr 4:2:0 on request**: the connector offers no colour-format property.
+- [ ] **H616: deep suspend, parked.** The H616 has no SCPI core, so TF-A needs its own
+      `SYSTEM_SUSPEND`: DRAM self-refresh and a wake path from EL3. Large; s2idle meanwhile.
+- [ ] **H616: H.264 4K30 in real time**, as the datasheet lists ("HP@L4.2 up to 4K@30fps"): 29 fps
+      with tiled references, a B picture 38.7 ms. The engine runs at stock's 624 MHz, above the
+      manual's 600 MHz `PLL_VE` range; the factory boot0 sets the MBUS as stock.
+
+## Low
 
 - [ ] **H616 display: no `RCQ sync timed out`.** `sun50i-planes` logs it on 7.3.7 now and then: at
       1080i60, the mode otherwise kept at pace (`display.py`'s `rating`), and on 2026-12-06 alone;
       every run of `writeback_self_timed` logs it once, at the modeset back to the screen after the
       self-timed captures. See the appendix.
-- [ ] **H616 on 6.18: CEC reads no physical address** where 7.3 reads `1.0.0.0` from the same
-      monitor. 👤 a real screen: an EDID override reaches neither kernel's CEC.
 - [ ] **H616 writeback each frame, at the refresh rate**: `linux-sunxi/0836` writes 59.8 captures a
       second at 1080p60 on 7.3.8 and 59.7 on 6.18.67, every `display.py` writeback check passing;
       done once `fuseamp`'s suite passes on it. See the appendix.
-
-- [ ] **A capture starts without a modeset**: the writeback connector joining the CRTC marks its
-      connectors changed, so the first capture's commit disables and re-enables the CRTC and HDMI,
-      the encoder's enable taking 128 ms on the H313 (6.18.68-1, ftrace). The CRTC's mode, encoder
-      and pixel stream are unchanged; a capture needs none of it.
-
-## Missing features
-
 - [ ] **MJPEG at 4:0:0 on Cedrus**, refused at QBUF today: the engine has a 4:0:0 mode, which ends
       after one MCU without reading the picture's data. See the appendix.
 - [ ] **Reboot into FEL from Linux, parked.** Stock writes "boot efex" to `misc` and its U-Boot
       jumps to the boot ROM's FEL; ours needs a flag Linux leaves and our U-Boot reads.
-- [ ] **HDMI YCbCr 4:2:0 on request**: the connector offers no colour-format property.
-- [ ] **H616: deep suspend, parked.** The H616 has no SCPI core, so TF-A needs its own
-      `SYSTEM_SUSPEND`: DRAM self-refresh and a wake path from EL3. Large; s2idle meanwhile.
 - [ ] **G2D, the 2D blit, rotation and format engine**, through V4L2 mem2mem: no mainline driver.
 - [ ] **AVS and AVS+, AVS2 and H.264 MVC decode**, as the datasheet lists: Linux has no stateless
       interface for them.
 - [ ] **The display engine's SmartColor**: detail, colour and contrast enhancement and de-noise, as
       plane or CRTC properties.
-
-## Performance
-
-- [ ] **H616: H.264 4K30 in real time**, as the datasheet lists ("HP@L4.2 up to 4K@30fps"): 29 fps
-      with tiled references, a B picture 38.7 ms. The engine runs at stock's 624 MHz, above the
-      manual's 600 MHz `PLL_VE` range; the factory boot0 sets the MBUS as stock.
 
 ## Appendix: Allwinner's BSP as the reference
 

@@ -2,21 +2,50 @@
 
 What the RK3528 and RK3518 still need on mainline before it replaces the vendor kernel.
 
-In order: bugs, a hang, a reset or a wrong picture first, those reproduced before those seen once;
-then missing features, the most used first; then performance short of stock or the vendor's.
+On hold until the owner says, like AVS: HDCP (no keys on any box here), VC-1 (no vendor code drives
+it) and H.264 MVC (its second view is only for 3D).
 
-## Bugs
+Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
+
+## High
 
 - [ ] **A decode that fills the memory has the OOM killer take the decoder, not a bystander**: a
       decode's buffers are charged to no process, so on the R69-1, next2 7.3.8, 1.4 GB, an 8K decode
       holding most of it left other processes' allocations to the killer, which took a systemd user
       instance, then `cncjs`'s `node`.
-- [ ] **`display.py`'s AFBC video checks the picture it scales**, a decoder's own AFBC frame of a
-      known colour read back by writeback at each size: today it counts underruns and interrupts, on
-      an all-zero picture writeback reads as black. See the appendix.
+
+## Medium
+
 - [ ] DDR rate changes that never hang the SoC, and a cooling device on them. BL31 v1.21, rkbin's
       newest, hangs within a few changes on both kernels, so the driver offers the loader's rate
       alone.
+- [ ] The H96 Max RK3528 booting with the VOP IOMMU on, which next2's `cma=16M` assumes; the box is
+      away.
+- [ ] HDMI passthrough on next2: the M2 Plus's HDMI card takes IEC958 subframes and plays them in
+      real time, yet dw-hdmi sends them as LPCM (`AUD_CONF1` 0x18, `AUD_CONF2` 0x4, not BPCUV with
+      NLPCM or HBR): `linux-sunxi/0500` and the I2S side, as the H313 has them; `display.py`'s
+      `hdmi audio` checks each transport.
+- [ ] The TV's power key over CEC waking the box, as the vendor's `hdmi_cec_key` does.
+- [ ] A Bluetooth remote's key waking the box, as the vendor's `bt-powerkey` does.
+- [ ] HDMI audio's SAI clocks kept running between streams, as the vendor's are; whether a stream's
+      start is clipped is untested.
+- [ ] Composite cable detection through the VDAC, which the datasheet lists, low priority: ❌
+      `0x288` follows no cable with `CAB_EN`, or with `CAB_REF` too; the enable sequence is unknown.
+- [ ] On hold: HEVC on VDPU381 and VDPU382 refused where the SPS carries reference picture sets the
+      player did not send (`EXT_SPS_ST_RPS`/`LT_RPS`), as the VDPU383 does; today it runs and
+      decodes wrong.
+- [ ] 👤 The 3518 on next2 wakes on its remote: `systemctl suspend`, then a key;
+      `systemctl poweroff`, then the power key starts it.
+- [ ] 👤 The IR remote on next2, on the M2 Plus: `ir-keytable -t` while every button is pressed,
+      each key the canonical one, as on the vendor kernel.
+- [ ] 👤 Bluetooth on next2 with a real device: audio streamed and a keyboard on the HK1 and the
+      R69-1, now that UART2 has RTS; no H4 errors in the log.
+
+## Low
+
+- [ ] **`display.py`'s AFBC video checks the picture it scales**, a decoder's own AFBC frame of a
+      known colour read back by writeback at each size: today it counts underruns and interrupts, on
+      an all-zero picture writeback reads as black. See the appendix.
 - [ ] A `TVB_BUILD_DEBUG=1` next2 boots through U-Boot: on the HK1, 2026-12-15, the debug kernel
       booted once by `boot_once.py` stayed dark before its initramfs, where kexec boots it.
 - [ ] A test kernel's boot through U-Boot checked unattended on every board, its default untouched;
@@ -28,21 +57,9 @@ then missing features, the most used first; then performance short of stock or t
       over serial is the next look.
 - [ ] The RK3528 translation's dropped xHCI quirks shown safe with a USB 3 device in the port; the
       boot logo, and `system-monitor`'s floors (PVTM's low-temperature item above).
-- [ ] The H96 Max RK3528 booting with the VOP IOMMU on, which next2's `cma=16M` assumes; the box is
-      away.
-- [ ] HDMI passthrough on next2: the M2 Plus's HDMI card takes IEC958 subframes and plays them in
-      real time, yet dw-hdmi sends them as LPCM (`AUD_CONF1` 0x18, `AUD_CONF2` 0x4, not BPCUV with
-      NLPCM or HBR): `linux-sunxi/0500` and the I2S side, as the H313 has them; `display.py`'s
-      `hdmi audio` checks each transport.
 - [ ] SDR104 working with the M2 Plus's SD card; the vendor uses `rockchip,use-v2-tuning`.
-- [ ] The TV's power key over CEC waking the box, as the vendor's `hdmi_cec_key` does.
-- [ ] A Bluetooth remote's key waking the box, as the vendor's `bt-powerkey` does.
-- [ ] HDMI audio's SAI clocks kept running between streams, as the vendor's are; whether a stream's
-      start is clipped is untested.
 - [ ] The encoder's ARGB1555 and ARGB4444 sources, as MPP sets them. Each so set stops the SoC's
       buses, the MMC hosts with them, past the watchdog, so both are refused.
-- [ ] Composite cable detection through the VDAC, which the datasheet lists, low priority: ❌
-      `0x288` follows no cable with `CAB_EN`, or with `CAB_REF` too; the enable sequence is unknown.
 - [ ] RSA on the engine faster than the CPU's: PKCS#1 SHA-256 signing at 2048 bits, 17.8 a second
       against generic's 36.8 on the HK1, next2 7.3.9 (`box.py`'s `crypto.rsa`, 2026-12-15); 24.1
       against 28.9 on the 3518 when the CRT patch landed. Nothing in next2 signs or verifies with
@@ -67,49 +84,27 @@ then missing features, the most used first; then performance short of stock or t
       open source reads them and no TRM is at hand.
 - [ ] Idle temperature compared with the vendor beside an idle reference box; shelf drift hides the
       difference today.
-
-## Performance
-
 - [ ] 4K HEVC as fast as the vendor's MPP: 8460 µs a frame against 8327 on the 3518, with jobs
       linked. Clocks, every non-address register, the decoder's QoS and the SRAM's choice are the
       vendor's; the buffers' placement in DDR and their IOMMU mapping are what remain.
-
-## On hold
-
-Not worked on until the owner says, like AVS: HDCP (no keys on any box here), VC-1 (no vendor code
-drives it) and H.264 MVC (its second view is only for 3D).
-
-- [ ] HEVC on VDPU381 and VDPU382 refused where the SPS carries reference picture sets the player
-      did not send (`EXT_SPS_ST_RPS`/`LT_RPS`), as the VDPU383 does; today it runs and decodes
-      wrong.
-
-- [ ] PVTM's GPU bin as the vendor's on the HK1: 813 for L4 against the vendor's 807 for bin 3, the
-      boundary at 810, so next2 runs the GPU a step under the vendor's voltage; the CPU matches,
-      1415 and 1413 for bin 4. The rail, the method, the moment and the clock are ruled out; the
-      PVTPLL's ring setting at the read is not.
-- [ ] `regression.py` deploys `tvb-base` built fresh, never an older one over a box's.
-
-## 👤 By hand
-
-- [ ] The FTDI serial adapter on the 3518's console (`/dev/cu.usbserial-BG00WUDY` on the Mac), for
-      next2's `earlycon` after a kexec from vendor 6.12, which resets the box before next2's
+- [ ] On hold: PVTM's GPU bin as the vendor's on the HK1: 813 for L4 against the vendor's 807 for
+      bin 3, the boundary at 810, so next2 runs the GPU a step under the vendor's voltage; the CPU
+      matches, 1415 and 1413 for bin 4. The rail, the method, the moment and the clock are ruled
+      out; the PVTPLL's ring setting at the read is not.
+- [ ] On hold: `regression.py` deploys `tvb-base` built fresh, never an older one over a box's.
+- [ ] 👤 The FTDI serial adapter on the 3518's console (`/dev/cu.usbserial-BG00WUDY` on the Mac),
+      for next2's `earlycon` after a kexec from vendor 6.12, which resets the box before next2's
       `pstore`.
-- [ ] The 3518 on next2 wakes on its remote: `systemctl suspend`, then a key; `systemctl poweroff`,
-      then the power key starts it.
-- [ ] Esmart regions on a screen: on the M2 Plus's panel, next2's `display.py` regions show four
+- [ ] 👤 Esmart regions on a screen: on the M2 Plus's panel, next2's `display.py` regions show four
       strips, or black as on the vendor kernel.
-- [ ] The analog codec on next2 heard on the M2 Plus's AV jack at 12, 96 and 192 kHz: a clean tone,
-      192 being past the datasheet's 96.
-- [ ] An Ethernet cable on the M2 Plus, on next2: Wake-on-LAN from deep sleep by a magic packet, and
-      `box.py` throughput with the checksum offloads and TSO on.
-- [ ] The IR remote on next2, on the M2 Plus: `ir-keytable -t` while every button is pressed, each
-      key the canonical one, as on the vendor kernel.
-- [ ] The M2 Plus's SD card back in its slot, for next2's SDR104 tuning: the card that failed there,
-      its root on the eMMC since.
-- [ ] Bluetooth on next2 with a real device: audio streamed and a keyboard on the HK1 and the R69-1,
-      now that UART2 has RTS; no H4 errors in the log.
-- [ ] The FE PHY's long-cable tuning on a long or poor cable, on next2: a 50 m or worse cable on the
-      HK1's Ethernet, then `dmesg | grep "ADC set"` and `iperf3` both ways against 6.1's.
+- [ ] 👤 The analog codec on next2 heard on the M2 Plus's AV jack at 12, 96 and 192 kHz: a clean
+      tone, 192 being past the datasheet's 96.
+- [ ] 👤 An Ethernet cable on the M2 Plus, on next2: Wake-on-LAN from deep sleep by a magic packet,
+      and `box.py` throughput with the checksum offloads and TSO on.
+- [ ] 👤 The M2 Plus's SD card back in its slot, for next2's SDR104 tuning: the card that failed
+      there, its root on the eMMC since.
+- [ ] 👤 The FE PHY's long-cable tuning on a long or poor cable, on next2: a 50 m or worse cable on
+      the HK1's Ethernet, then `dmesg | grep "ADC set"` and `iperf3` both ways against 6.1's.
 
 ## Appendix: decoder link mode
 

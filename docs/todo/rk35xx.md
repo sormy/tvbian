@@ -1,17 +1,56 @@
 # Rockchip: what is left, every board
 
-In order: bugs, a hang, a reset or a wrong picture first, those reproduced before those seen once;
-then missing features, the most used first; then performance short of stock or the vendor's.
+Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
 
-## Bugs
+## High
 
-- [ ] **H.264 4:2:2 MBAFF decodes right on the RK3528**: luma exact, chroma wrong, U 17 and V 9 dB,
-      on both drivers. next2 refuses it, and FFmpeg's `h264_rkmpp` on vendor 6.1 (`0079`).
+- [ ] **The encoder recovers from a job it cannot finish, without a reboot.** With its bus interface
+      reset too it recovers from each reset its safe clear failed; but frames cut short by the job
+      timeout dozens of times in a row hang the SoC, on 6.1 and 6.12. See the appendix.
+- [ ] **The film plane in the mixed mode is black.** An HDR film at zpos 0 under SDR planes
+      (`HDR_BYPASS`): the SDR planes map exactly, but the film comes out black with
+      `POST_BUF_EMPTY`, with Rockchip's own blob too. The register image is at fault, not the
+      screen. The VOP then underruns until a reboot.
+
+## Medium
+
 - [ ] **A stream's black as black in Moonlight**: the RK3528's writeback converts to limited range
       only, so Sunshine `0004` labels the stream limited, and Moonlight's Vulkan renderer, showing
       every stream as full range, shows black grey. No `WB_CTRL` bit chooses the range: on the M2
       Plus (6.1.172, a probe ORing each in) bits 6 and 9 to 15 leave Y' 16 and 235, bits 16 to 18
       stop the capture. Left: the capture expanded on another engine (RGA) before the encoder.
+- [ ] **The hardware cursor over a full-screen video leaves the picture whole.** On the M2 Plus, 6.1
+      and next2, in Chromium on YouTube, the cursor over the picture smears its right side
+      horizontally; at the top of the screen it does not. Writeback sees none of it on 6.1: a
+      1280x720 NV12 video scaled to 1920x1080 under the cursor plane, at the centre, the top and
+      either side, each capture as without the cursor. Next: a decoder's AFBC frame under it, as
+      Chromium shows, and the screen itself if writeback still sees nothing.
+- [ ] **6.1: writeback at 4K captures the frame shown, or refuses the capture.** A capture whose
+      FIFO filled is refused now; 1 large 32-bit capture of 140 on 6.1 still came back part black,
+      no FIFO-full seen for it. See the appendix.
+- [ ] **A 4K display on the R69 and the 3518.** Every RK3528 `board.dts` sets
+      `esmart_lb_mode = [02]`, a 4K line buffer for Esmart0; the factory's `[03]` corrupts the right
+      third of a 4K frame. ✅ on the 3518D only. Check `3840x2160p60` full-screen with no fringe on
+      the right, then that a 1080p display still comes up clean.
+- [ ] **6.1: every decoded picture of a 1080p60 video reaches the screen.** On the M2 Plus booted
+      cold the decoder keeps 60 a second, but VP9 at 1080p shows fewer: in Chromium, 2026-12-11, an
+      idle box 2 h up, 41.9 at 160 px and 46.1 in the MSE overlay; VP9, H.264 and HEVC at 4K60 and
+      H.264 and HEVC at 1080p60 every picture; the DDR at 786 MHz. The short plays move from run to
+      run; the 8 times shrink at 160 px holds on its own.
+- [ ] **The display features `display.py` finds missing**: 4K60 at max bpc 10 as YCbCr 4:2:0, AFBC
+      rotation by 90 and 270, 3D frame packing, BG24 writeback; on the HK1.
+- [ ] **4K60 video on a display plane in the desktop.** The GPU composites 4K at about 46 fps, so
+      mpv drops frames wherever `labwc` composites the video.
+- [ ] **The GPU on stock's SCMI clock**, 800 MHz instead of the CRU's 498 MHz cap, on every board as
+      on the HK1, each soaked; and `gpu-bus` scaling `vdd_logic` with it, once `rockchip_bus.c` asks
+      for its `bus` regulator, not `pvtm`.
+- [ ] 👤 The M2 Plus on next2: a 4K video scaled 2.58 times down in Chromium's watch page, whole on
+      screen, with no stripes or garbage.
+
+## Low
+
+- [ ] **H.264 4:2:2 MBAFF decodes right on the RK3528**: luma exact, chroma wrong, U 17 and V 9 dB,
+      on both drivers. next2 refuses it, and FFmpeg's `h264_rkmpp` on vendor 6.1 (`0079`).
 - [ ] **VDPU2 refuses an H.263 picture past its size, in the kernel.** No client sends one: MPP and
       our FFmpeg stop H.263 at 16CIF, inside the engine's size, so its H.263 limit is unmeasured.
       See the appendix.
@@ -23,22 +62,6 @@ then missing features, the most used first; then performance short of stock or t
       their CRU reset is unfenced too, though no soft reset has failed on them yet. `PD_RKVDEC` is
       an idle-only domain, as `PD_RKVENC`; `PD_VPU` also holds the eMMC, SD, Ethernet and UARTs,
       whose bus an idle request would stall.
-- [ ] **The encoder recovers from a job it cannot finish, without a reboot.** With its bus interface
-      reset too it recovers from each reset its safe clear failed; but frames cut short by the job
-      timeout dozens of times in a row hang the SoC, on 6.1 and 6.12. See the appendix.
-- [ ] **The film plane in the mixed mode is black.** An HDR film at zpos 0 under SDR planes
-      (`HDR_BYPASS`): the SDR planes map exactly, but the film comes out black with
-      `POST_BUF_EMPTY`, with Rockchip's own blob too. The register image is at fault, not the
-      screen. The VOP then underruns until a reboot.
-- [ ] **The hardware cursor over a full-screen video leaves the picture whole.** On the M2 Plus, 6.1
-      and next2, in Chromium on YouTube, the cursor over the picture smears its right side
-      horizontally; at the top of the screen it does not. Writeback sees none of it on 6.1: a
-      1280x720 NV12 video scaled to 1920x1080 under the cursor plane, at the centre, the top and
-      either side, each capture as without the cursor. Next: a decoder's AFBC frame under it, as
-      Chromium shows, and the screen itself if writeback still sees nothing.
-- [ ] **6.1: writeback at 4K captures the frame shown, or refuses the capture.** A capture whose
-      FIFO filled is refused now; 1 large 32-bit capture of 140 on 6.1 still came back part black,
-      no FIFO-full seen for it. See the appendix.
 - [ ] **Composite writeback captures the picture on the vendor kernels.** The RK3528's engine writes
       nothing of VP1 there, at a field's height or a frame's, so they refuse it; next2 captures it.
       See the appendix.
@@ -47,30 +70,16 @@ then missing features, the most used first; then performance short of stock or t
       fed through that socket.
 - [ ] **AFBC through a size change.** Only Cluster0 takes AFBC; check whether it refuses an AFBC
       frame mid-play when the stream changes size.
-- [ ] **A 4K display on the R69 and the 3518.** Every RK3528 `board.dts` sets
-      `esmart_lb_mode = [02]`, a 4K line buffer for Esmart0; the factory's `[03]` corrupts the right
-      third of a 4K frame. ✅ on the 3518D only. Check `3840x2160p60` full-screen with no fringe on
-      the right, then that a 1080p display still comes up clean.
 - [ ] **HDR on a real HDR screen**, the picture checked by eye.
 - [ ] **`display.py` passes with a real screen attached**, HDR or not.
 - [ ] **Check the `ttyFIQ0` login on a serial header.** Every Rockchip board's console is `ttyFIQ0`,
       seen in `/proc/consoles` with its getty running, but never tried on a cable.
-- [ ] **6.1: every decoded picture of a 1080p60 video reaches the screen.** On the M2 Plus booted
-      cold the decoder keeps 60 a second, but VP9 at 1080p shows fewer: in Chromium, 2026-12-11, an
-      idle box 2 h up, 41.9 at 160 px and 46.1 in the MSE overlay; VP9, H.264 and HEVC at 4K60 and
-      H.264 and HEVC at 1080p60 every picture; the DDR at 786 MHz. The short plays move from run to
-      run; the 8 times shrink at 160 px holds on its own.
-
-## Missing features
-
 - [ ] **4:1:1 and 4:4:0 JPEGs decode in hardware through our FFmpeg.** MPP decodes them; neither DRM
       nor FFmpeg has a semi-planar format to hand them out in, so `mjpeg_rkmpp` refuses them.
 - [ ] **AIC8800 Bluetooth address as on sunxi**: the chip's eFuse first, then the Wi-Fi's own
       address plus one, wherever that came from. Today a tree address beats the eFuse, and the
       fallback is derived from the SoC serial.
 - [ ] **DDC/CI on `rk35xx-next`**, on one RK3528 box for them all.
-- [ ] **The display features `display.py` finds missing**: 4K60 at max bpc 10 as YCbCr 4:2:0, AFBC
-      rotation by 90 and 270, 3D frame packing, BG24 writeback; on the HK1.
 - [ ] **Name the DDR parameters a vendor tunes.** The H96 Max 3518's factory DDR init is rkbin's
       `rk3528_ddr_1056MHz_4BIT_PCB_v1.11.bin` with three bytes changed in its parameter table. Read
       which fields they are with `ddrbin_tool`, and whether rkbin's blob with them set equals a
@@ -79,22 +88,9 @@ then missing features, the most used first; then performance short of stock or t
       AVS2 included where the chip has them. For completeness more than use.
 - [ ] **`display.py`'s AFBC check holds a 1080p picture, to the plane's largest shrink**: it holds a
       4K one down to a quarter of the screen's width, where Chromium's 160 px asks 8 times.
-
-## Performance
-
-- [ ] **4K60 video on a display plane in the desktop.** The GPU composites 4K at about 46 fps, so
-      mpv drops frames wherever `labwc` composites the video.
-- [ ] **The GPU on stock's SCMI clock**, 800 MHz instead of the CRU's 498 MHz cap, on every board as
-      on the HK1, each soaked; and `gpu-bus` scaling `vdd_logic` with it, once `rockchip_bus.c` asks
-      for its `bus` regulator, not `pvtm`.
 - [ ] **8K in real time on the DDR3 boxes**: decode and display together at 8K, fps and dropped
       frames, against an LPDDR3 box. The 8K line today is the engine alone; bandwidth is what DDR3
       lacks.
-
-## 👤 By hand
-
-- [ ] The M2 Plus on next2: a 4K video scaled 2.58 times down in Chromium's watch page, whole on
-      screen, with no stripes or garbage.
 
 ## Appendix: the encoder after a job it cannot finish
 

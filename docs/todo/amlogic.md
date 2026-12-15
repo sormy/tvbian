@@ -2,27 +2,24 @@
 
 What spans the family's boards.
 
-In order: bugs, a hang, a reset or a wrong picture first, those reproduced before those seen once;
-then missing features, the most used first; then performance short of stock or the vendor's.
+Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
 
-## Bugs
+## Critical
 
-- [ ] **`meson-vdec`'s H.264 uses every CAPTURE buffer the client allocates**: it decodes into the
-      first `capture_buf_count` alone (the DPB's need, 11 at least) and skips the rest, so a VA-API
-      client holding surfaces starves it: on the M20, 6.18.68-1, `capture=11 allocated=24`, and the
-      last pictures of a B-frame stream wait for a buffer at the drain (h264-high 25 of 30 out). The
-      vendor's `vmh264.c` keeps a pool of 64 (`BUFSPEC_POOL_SIZE`) and gives the firmware only
-      `mDPB.size` canvas positions, mapping a free buffer onto a free position per picture
-      (`get_buf_spec_by_canvas_pos`); ours ties a buffer to a position for good.
 - [ ] **Aborted H.264 sessions never hang the box**: twice on 2026-12-15 the M20 (6.18.68-1) reset
       by its watchdog mid-way through the VA suite, once after
       `H.264 firmware made no progress for     2000 ms` (status 0x83, mpc 0x5d). Not reproduced on
       the same kernel since: 48 decodes of `h264-high` and `h264-baseline` through each path,
       `h264-slices` through VA with 13 064 aborts, and the whole VA suite with eight such stalls,
       each ending in an abort, the box up.
-- [ ] **A damaged H.264 stream through VA within the damage check's 3.5 s**: on the M20 each stall
-      on a damaged header now ends at 400 ms (`0080`, was 2 s), but a damaged stream stalls several
-      times: `va.damage.h264-high` still over 3.5 s on 15 of 20 (2026-12-15).
+- [ ] **The HEVC core never left unusable until a reboot**: on the M20, 6.18.68-1, after a VA suite
+      run (and module swaps between runs), every HEVC and VP9 session aborted at once with nothing
+      logged but `Aborting decoding session!`, reloading `meson_vdec` changed nothing, and a reboot
+      cleared it (2026-12-15). Not reproduced: module swaps, the H.264 corrupt suite, and a second
+      VA suite on a fresh boot all left HEVC decoding.
+
+## High
+
 - [ ] **A VA decode on the M20 comes out the same beside a running desktop**: with labwc and
       Sunshine (its VA encoder) up, 6.18.68 with `0081`, `va.decode.h264-odd` gave 38.1 dB and
       `mpeg2` and `mpeg2-interlaced` a worst 32.7, where the same suite with the desktop stopped
@@ -31,14 +28,22 @@ then missing features, the most used first; then performance short of stock or t
       6.18.68-1 after a cold boot, MPEG-2 by VA gives 68.0 dB, still after VA encodes and with HDMI
       forced on, and 33.2 (frames 0, 10, 20) once labwc starts with Sunshine held off. It stays
       wrong after labwc stops and `meson_vdec` reloads; a reboot clears it.
-- [ ] **The HEVC core never left unusable until a reboot**: on the M20, 6.18.68-1, after a VA suite
-      run (and module swaps between runs), every HEVC and VP9 session aborted at once with nothing
-      logged but `Aborting decoding session!`, reloading `meson_vdec` changed nothing, and a reboot
-      cleared it (2026-12-15). Not reproduced: module swaps, the H.264 corrupt suite, and a second
-      VA suite on a fresh boot all left HEVC decoding.
 - [ ] **H.264 with many references through VA decodes right**: `va.decode.h264-refs` (x264
       `-refs 6 -bf 3`) 18.0 dB on the M20, 6.18.68-1, with the VA driver's `f8d6709`; whether the
       buffer pool's 11 explains it is open.
+
+## Medium
+
+- [ ] **`meson-vdec`'s H.264 uses every CAPTURE buffer the client allocates**: it decodes into the
+      first `capture_buf_count` alone (the DPB's need, 11 at least) and skips the rest, so a VA-API
+      client holding surfaces starves it: on the M20, 6.18.68-1, `capture=11 allocated=24`, and the
+      last pictures of a B-frame stream wait for a buffer at the drain (h264-high 25 of 30 out). The
+      vendor's `vmh264.c` keeps a pool of 64 (`BUFSPEC_POOL_SIZE`) and gives the firmware only
+      `mDPB.size` canvas positions, mapping a free buffer onto a free position per picture
+      (`get_buf_spec_by_canvas_pos`); ours ties a buffer to a position for good.
+- [ ] **A damaged H.264 stream through VA within the damage check's 3.5 s**: on the M20 each stall
+      on a damaged header now ends at 400 ms (`0080`, was 2 s), but a damaged stream stalls several
+      times: `va.damage.h264-high` still over 3.5 s on 15 of 20 (2026-12-15).
 - [ ] **`meson-vdec` keeps its pace beside `meson-venc`**: on the M20, 6.18.68-1, a 1080p60 H.264 VA
       decode's job (`amvdec_m2m_job_start` to `dst_buf_done`) takes a median 10.1 ms and at most
       12.4 alone, and a median 11.0, p99 19.3 and at most 20.5 beside an unpaced 1080p HEVC or H.264
@@ -78,25 +83,13 @@ then missing features, the most used first; then performance short of stock or t
       here; the cause is the display not scanning out after its first mode set, the item below.
       2026-12-08, fresh boots, a 1080p HEVC clip of 960 pictures to null: 8.2 s first, 5.7 s next;
       FFmpeg and the clip read first, 6.1 s then 5.7. A minute idle later, cached: 5.7 s.
-- [ ] **Interlaced H.264 decodes bit-exact**: MBAFF B pictures with implicit weighted bi-prediction
-      differ from FFmpeg's, 68.4 dB luma, on the M20, 6.18.68-1. From an interlaced source
-      (`testsrc2` 60 fps, `tinterlace=interleave_top`), x264 `veryfast` `+ildct+ilme`: every B
-      picture differs with `weightb=1`, its default; with `weightb=0`, `bframes=0` or a progressive
-      source, every picture is exact. The driver writes the vendor's POC set; next, the vendor
-      kernel on the same clip, to tell the firmware from the driver.
 - [ ] **VC-1 Advanced profile**: through `tvb-va-driver` 6 of 60 pictures arrive, the rest held or
       refused; `ffmpeg9`'s `vc1_v4l2m2m` decodes the same stream at 18.9 dB Y, `vc1-ap-slices`
       at 17. The fix MPEG had, its picture ended by its own packet, needs multi-instance microcode
       in frame mode: `gxl_vc1_multi` is in CoreELEC's 2025 pack alone, and the vendor tree drives it
       nowhere: its `vvc1.c` is single-instance and stream-fed.
-- [ ] **VC-1 and interlaced MPEG-4 decode exact**: SMPTE's SA00040 (176×144) and SA00050 differ from
-      software at the bottom of every picture, SA00040's first from row 120; SA10143 (interlaced
-      fields) comes out one picture short; interlaced MPEG-4 at 44 dB.
 - [ ] **Every VC-1 decode gives its pictures**: on 6.18.66 with `0055`, SA00040 once gave none, in
       the first `video.py` run after a kexec; not in 13 decodes since.
-- [ ] **`0040` changes VC-1 conformance nowhere**: on 7.3.7, built with it, VP9 to 3840x2160 and
-      MPEG-4 at 1080p pass, as the module built outside the tree did not; VC-1's SMPTE streams have
-      no run from before it to compare.
 - [ ] **A clean HEVC decode is bit-exact after any damaged run on 6.18**: once on the M20, late in a
       full `video.py --suite corrupt`, clean HEVC failed 4 of 5 and MPEG-4 once; not reproduced
       since.
@@ -105,9 +98,6 @@ then missing features, the most used first; then performance short of stock or t
       VA and native HEVC 4K decodes and speed tests; fresh, and after VP9 4K decodes, 60 of 60 with
       CMA near 400 MB free. When it shows again: the CMA free, the CAPTURE count and what ran
       before.
-
-## Missing features
-
 - [ ] **Pictures in decode order on request**, so GStreamer's va decoders run on the M20:
       `V4L2_CID_MPEG_VIDEO_DEC_DISPLAY_DELAY` 0 in `codec_hevc`'s and `codec_h264_g12a`'s output,
       which the driver decides. H.264 on the GXLX2 hands each picture out once decoded (`0057`).
@@ -115,12 +105,6 @@ then missing features, the most used first; then performance short of stock or t
       comes out at 6 to 9 dB: GStreamer maps each picture before it feeds the next packet, and each
       sync drains. FFmpeg reading 4K H.264 and HEVC back drains the same way, past its reorder
       delay, and ends after 1 to 9 pictures.
-- [ ] **Interlaced H.264 conceals a damaged picture**: `video.py`'s `conceal` on the M20, 6.18.68-1,
-      gives 2 pictures of 3 where software gives 3. The damage falls in the P picture's packet; the
-      I and the P come out, the B between them never does: no slice header for it reaches the
-      driver, and no error is logged on the multi-instance path.
-- [ ] **MPEG-4 on the multi-instance microcode as fast as the single-instance one**: `0060` decodes
-      1080p at 127 to 176 fps on the M20, the old codec 199; a run per packet.
 - [ ] **VP9 on `meson-vdec` hands out every picture**: on the M20 a 1080p VP9 stream of 120 pictures
       comes out 119 in about 1 run in 6 through VA and 1 in 30 through `vp9_v4l2m2m`, on 6.18.67 and
       7.3.8, since `meson-codecs/0054`. The ucode misses a frame's header written while it searches
@@ -143,14 +127,46 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] **HDMI 4096x2160@60 and YCbCr 4:2:0 on request**: mainline `meson` refuses the DCI 4K mode,
       and offers no colour-format property, so a client cannot ask for 4:2:0 to reach 4K60 at 10
       bits.
+- [ ] **Deep suspend, woken by a remote**: the GXLX2 offers `s2idle` only.
+- [ ] **A DRM writeback connector on the VPU's VDIN1 loopback**, so a stream captures the whole
+      screen, video planes included, with no GPU copy, as the Rockchip and Allwinner boxes do.
+- [ ] **The S905L3 decodes HEVC 4K60 for a CPU reader**: 58 to 59 frames a second on 6.18.68-1,
+      2026-12-15, a 4K60 `testsrc2` HEVC clip through `ffmpeg9`'s `hevc_v4l2m2m` to null, CAPTURE
+      cache syncs included, exact (earlier 53 with them, 62 without). Handing each picture out after
+      the next decode starts changed nothing (58 to 59 both ways): the sync no longer holds the
+      decoder back.
+- [ ] **The Mali renders as fast through `meson-drm`'s card as through `simpledrm`'s**: on the M20,
+      6.18.68-1, glmark2's `cel` scene off-screen runs 145 fps when it opens `simpledrm`'s card and
+      54 through `meson-drm`'s, fragment jobs 5.3 ms, though the CRTC is off (`enable=0`) during the
+      1080p60 run. A 4K60 scanout takes it to 17. Find what differs: the buffers Mesa's `kmsro`
+      allocates through each card, the vendor's OSD marking its DDR requests urgent is the only
+      arbitration either kernel sets.
+
+## Low
+
+- [ ] **Interlaced H.264 decodes bit-exact**: MBAFF B pictures with implicit weighted bi-prediction
+      differ from FFmpeg's, 68.4 dB luma, on the M20, 6.18.68-1. From an interlaced source
+      (`testsrc2` 60 fps, `tinterlace=interleave_top`), x264 `veryfast` `+ildct+ilme`: every B
+      picture differs with `weightb=1`, its default; with `weightb=0`, `bframes=0` or a progressive
+      source, every picture is exact. The driver writes the vendor's POC set; next, the vendor
+      kernel on the same clip, to tell the firmware from the driver.
+- [ ] **VC-1 and interlaced MPEG-4 decode exact**: SMPTE's SA00040 (176×144) and SA00050 differ from
+      software at the bottom of every picture, SA00040's first from row 120; SA10143 (interlaced
+      fields) comes out one picture short; interlaced MPEG-4 at 44 dB.
+- [ ] **`0040` changes VC-1 conformance nowhere**: on 7.3.7, built with it, VP9 to 3840x2160 and
+      MPEG-4 at 1080p pass, as the module built outside the tree did not; VC-1's SMPTE streams have
+      no run from before it to compare.
+- [ ] **Interlaced H.264 conceals a damaged picture**: `video.py`'s `conceal` on the M20, 6.18.68-1,
+      gives 2 pictures of 3 where software gives 3. The damage falls in the P picture's packet; the
+      I and the P come out, the B between them never does: no slice header for it reaches the
+      driver, and no error is logged on the multi-instance path.
+- [ ] **MPEG-4 on the multi-instance microcode as fast as the single-instance one**: `0060` decodes
+      1080p at 127 to 176 fps on the M20, the old codec 199; a run per packet.
 - [ ] **An underrun count for the VPU.** Without one the rating's 4K60 is unmeasured, and 4K60 NV12
       video is known to glitch. `VIU_OSD1_FIFO_CTRL_STAT` bit 20 moves only when memory is starved,
       but it is no sticky flag: a screen, to tie it to what shows, or the register's documentation.
 - [ ] **A DMA engine on the GXL**: `probe.py` finds no DMA channel on the M20; the SoC's DMA block,
       which the vendor's `aml-dma.c` (`amlogic,aml_gxl_dma`) drives, has no mainline driver.
-- [ ] **Deep suspend, woken by a remote**: the GXLX2 offers `s2idle` only.
-- [ ] **A DRM writeback connector on the VPU's VDIN1 loopback**, so a stream captures the whole
-      screen, video planes included, with no GPU copy, as the Rockchip and Allwinner boxes do.
 - [ ] **A hardware cursor plane**: the second graphics layer, OSD2, as a cursor plane, if the S905L3
       has one usable; mainline `meson` drives OSD1 only.
 - [ ] **A JPEG encoder on the S905L3**: the factory `video_ucode.bin` carries `gxl_jpeg_enc`.
@@ -175,20 +191,6 @@ then missing features, the most used first; then performance short of stock or t
       display-management cores is open, and Amlogic's driver wants Dolby's `dovi.ko`, which only a
       box's own firmware may supply. Meanwhile `video.py` checks Dolby Vision profile 8.1 as its
       HDR10 base layer and refuses or flags profile 5, whose base is IPTPQc2.
-
-## Performance
-
-- [ ] **The S905L3 decodes HEVC 4K60 for a CPU reader**: 58 to 59 frames a second on 6.18.68-1,
-      2026-12-15, a 4K60 `testsrc2` HEVC clip through `ffmpeg9`'s `hevc_v4l2m2m` to null, CAPTURE
-      cache syncs included, exact (earlier 53 with them, 62 without). Handing each picture out after
-      the next decode starts changed nothing (58 to 59 both ways): the sync no longer holds the
-      decoder back.
-- [ ] **The Mali renders as fast through `meson-drm`'s card as through `simpledrm`'s**: on the M20,
-      6.18.68-1, glmark2's `cel` scene off-screen runs 145 fps when it opens `simpledrm`'s card and
-      54 through `meson-drm`'s, fragment jobs 5.3 ms, though the CRTC is off (`enable=0`) during the
-      1080p60 run. A 4K60 scanout takes it to 17. Find what differs: the buffers Mesa's `kmsro`
-      allocates through each card, the vendor's OSD marking its DDR requests urgent is the only
-      arbitration either kernel sets.
 
 ## Appendix: H.264 encode's floor
 
