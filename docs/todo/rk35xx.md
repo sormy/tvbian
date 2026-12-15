@@ -2,11 +2,14 @@
 
 Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
 
-## High
+## Critical
 
 - [ ] **The encoder recovers from a job it cannot finish, without a reboot.** With its bus interface
       reset too it recovers from each reset its safe clear failed; but frames cut short by the job
       timeout dozens of times in a row hang the SoC, on 6.1 and 6.12. See the appendix.
+
+## High
+
 - [ ] **The film plane in the mixed mode is black.** An HDR film at zpos 0 under SDR planes
       (`HDR_BYPASS`): the SDR planes map exactly, but the film comes out black with
       `POST_BUF_EMPTY`, with Rockchip's own blob too. The register image is at fault, not the

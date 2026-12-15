@@ -7,7 +7,7 @@ it) and H.264 MVC (its second view is only for 3D).
 
 Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
 
-## High
+## Critical
 
 - [ ] **A decode that fills the memory has the OOM killer take the decoder, not a bystander**: a
       decode's buffers are charged to no process, so on the R69-1, next2 7.3.8, 1.4 GB, an 8K decode
