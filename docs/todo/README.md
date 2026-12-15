@@ -19,10 +19,11 @@ below.
 - [ ] **Our patches upstream before new ones**: what we carry we rebuild, keep warm and bump.
       WebKit's (`docs/todo/desktop.md`) first, its builds the dearest; then Falkon's, FFmpeg's
       request decoders and the kernels' codec patches, each as its upstream takes them.
-- [ ] **Damaged input never hangs a crypto engine**: a suite, as `video.py --suite corrupt` is for
-      decoders, feeds every hardware algorithm bad tags, invalid RSA and ECC operands, odd lengths
-      and cut-off requests, on each family's crypto driver; it counts hangs, oopses and wrong
-      results, and checks a clean request after.
+- [ ] **Damaged input never hangs a crypto engine, RSA and ECC included**: `box.py`'s
+      `crypto.damaged` gives each engine block-cipher mode an odd length and each AEAD a wrong and a
+      cut tag, then a clean request against the CPU's (the M20's `gxl` and the H313's `sun8i-ce`
+      hold, 2026-12-15). Left: invalid RSA and ECC operands, which `AF_ALG` cannot reach, cut-off
+      hash requests, and the RK3528, whose 6.1 `rk-crypto` registers no algorithm.
 - [ ] **A film's audio, tested on every box**: AC-3, E-AC-3, TrueHD, DTS and DTS-HD MA decoded by
       our FFmpeg in real time with CPU to spare, Atmos and DTS:X as their base channels; and each
       passed through to HDMI bit-exact, framed by FFmpeg's `spdif` muxer, where the HDMI path offers

@@ -529,3 +529,22 @@ class PhyHotTest(unittest.TestCase):
         ):
             with self.subTest(value=value):
                 self.assertEqual(judge(value), ok)
+
+
+class CryptoDamagedTest(unittest.TestCase):
+    def test_a_damaged_request_refused_and_a_clean_one_exact_hold(self) -> None:
+        for refused, clean, faults, held in (
+            ({"odd length": "EINVAL"}, True, 0, True),
+            ({"bad tag": "EBADMSG", "cut tag": "EINVAL"}, True, 0, True),
+            ({"odd length": b"\0" * 64}, True, 0, False),
+            ({"bad tag": "hang"}, True, 0, False),
+            ({"odd length": "EINVAL"}, False, 0, False),
+            ({"odd length": "EINVAL"}, True, 1, False),
+        ):
+            with self.subTest(refused=refused, clean=clean, faults=faults):
+                line = box.damage_line(refused, clean, faults)
+                self.assertEqual(box.crypto_damage_held(line), held)
+
+    def test_the_line_names_each_answer(self) -> None:
+        line = box.damage_line({"bad tag": "EBADMSG", "cut tag": b"x"}, True, 0)
+        self.assertEqual(line, "bad tag EBADMSG, cut tag accepted, clean exact, faults 0")

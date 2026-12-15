@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import ctypes
+import errno
 import glob
 import hashlib
 import mmap
@@ -128,7 +129,7 @@ TEST_TOOLS = {
 # tree nodes that never get a driver of their own: register banks, buses' QoS, the arch timer
 DRIVERLESS = ("syscon", "qos", "timer", "opp-", "psci", "shmem", "debug")
 # a SoC's crypto engine, not the CPU's instructions (the -ce drivers alone)
-CRYPTO_ENGINE = r"sun8i-ce|^rk|-rk2$|meson|gxl-crypto"
+CRYPTO_ENGINE = r"sun8i-ce|^rk|-rk2$|meson|gxl-crypto|-gxl$"
 # RSA through an engine: fresh keys a size, each one's PKCS#1 SHA-256 signature verified by
 # OpenSSL, then signs timed at one size beside the CPU's; routed by priority, generic's being 100
 RSA_BITS = (1024, 2048, 4096)
@@ -205,6 +206,7 @@ RULES: list[tuple[str, Callable[[str], bool]]] = [
     (r"crypto\.bench\..*", lambda v: crypto_default_preferred(v)),
     (r"crypto\.dmcrypt\..*", lambda v: " the same as " in v),
     (r"crypto\.recovery\..*", lambda v: crypto_recovered(v)),
+    (r"crypto\.damaged\..*", lambda v: v.startswith("not run") or crypto_damage_held(v)),
     (r"crypto\.rsa\..*", lambda v: rsa_all_verified(v)),
     (r"hwrng", lambda v: v == "none" or int(v.split(": ")[1].split()[0]) >= 200),
     (r"emmc\..*\.wear", lambda v: v.endswith("pre-eol 0x01")),
@@ -869,6 +871,7 @@ def crypto_bench() -> Iterator[Line]:
     if not served:
         yield "crypto.bench", NONE
         return
+    yield from crypto_damaged(algs)
     if subprocess.run(["modinfo", "tcrypt"], capture_output=True).returncode:
         yield "crypto.bench", "not run: the kernel has no tcrypt module"
         return
@@ -877,6 +880,95 @@ def crypto_bench() -> Iterator[Line]:
     yield from crypto_dmcrypt(algs)
     yield from crypto_recovery(algs)
     yield from crypto_rsa()
+
+
+# damaged requests: a block-cipher mode refuses a length off its block, an AEAD a wrong or cut
+# tag; each answers within the timeout, then a clean request matches the CPU's
+DAMAGE_BLOCK_MODE = re.compile(r"^(ecb|cbc)\(")
+DAMAGE_BYTES = 64
+DAMAGE_TIMEOUT_S = 5
+AEAD_TAG_BYTES = 16
+CCM_IV_LENGTH_FIELD = 3  # CCM's first IV byte: its length field's bytes less one
+KERNEL_FAULT = re.compile(r"Oops|BUG:|Unable to handle|timed out|timeout", re.IGNORECASE)
+
+
+def alg_run(
+    alg_type: str, driver: str, key: bytes, data: bytes, iv: bytes, decrypt: bool = False
+) -> bytes | str:
+    """One AF_ALG request's output, or why it gave none: an errno's name, or hang."""
+    authsize = AEAD_TAG_BYTES if alg_type == "aead" else 0
+    with socket.socket(socket.AF_ALG, socket.SOCK_SEQPACKET, 0) as alg:
+        alg.bind((alg_type, driver))
+        alg.setsockopt(socket.SOL_ALG, socket.ALG_SET_KEY, key)
+        if authsize:
+            alg.setsockopt(socket.SOL_ALG, socket.ALG_SET_AEAD_AUTHSIZE, None, authsize)
+        op, _ = alg.accept()
+        with op:
+            op.settimeout(DAMAGE_TIMEOUT_S)
+            try:
+                mode = socket.ALG_OP_DECRYPT if decrypt else socket.ALG_OP_ENCRYPT
+                if iv:
+                    op.sendmsg_afalg([data], op=mode, iv=iv, assoclen=0)
+                else:
+                    op.sendmsg_afalg([data], op=mode, assoclen=0)
+                return op.recv(len(data) + authsize)
+            except TimeoutError:
+                return "hang"
+            except OSError as error:
+                return errno.errorcode.get(error.errno or 0, str(error.errno))
+
+
+def damage_line(refused: dict[str, bytes | str], clean: bool, faults: int) -> str:
+    """Each damaged request's answer, the clean one's, and the kernel's new fault lines."""
+    answers = ", ".join(
+        f"{k} {v if isinstance(v, str) else 'accepted'}" for k, v in refused.items()
+    )
+    return f"{answers}, clean {'exact' if clean else 'wrong'}, faults {faults}"
+
+
+def crypto_damage_held(value: str) -> bool:
+    """Every damaged request refused, none hung, the clean one exact, no kernel fault."""
+    return (
+        "accepted" not in value
+        and "hang" not in value
+        and "clean exact" in value
+        and value.endswith("faults 0")
+    )
+
+
+def crypto_damaged(algs: list[CryptoAlg]) -> Iterator[Line]:
+    """Each engine block-cipher mode and AEAD given damaged requests, then a clean one."""
+    targets = [
+        a
+        for a in algs
+        if is_engine(a.driver)
+        and ((a.kind == "skcipher" and DAMAGE_BLOCK_MODE.match(a.name)) or a.kind == "aead")
+    ]
+    for alg in targets:
+        cpu = [c for c in contenders(algs, alg.name) if not is_engine(c.driver)]
+        if not cpu:
+            yield f"crypto.damaged.{alg.driver}", "not run: no CPU driver to compare"
+            continue
+        key = os.urandom(alg.keysize)
+        iv = os.urandom(alg.ivsize)
+        if alg.name.startswith("ccm("):
+            iv = bytes([CCM_IV_LENGTH_FIELD]) + iv[1:]
+        data = os.urandom(DAMAGE_BYTES)
+        before = len(dmesg())
+        if alg.kind == "aead":
+            sealed = alg_run("aead", alg.driver, key, data, iv)
+            bad_tag = sealed[:-1] + bytes([sealed[-1] ^ 1]) if isinstance(sealed, bytes) else b""
+            refused = {
+                "bad tag": alg_run("aead", alg.driver, key, bad_tag, iv, decrypt=True),
+                "cut tag": alg_run("aead", alg.driver, key, data[: AEAD_TAG_BYTES // 2], iv, True),
+            }
+        else:
+            refused = {"odd length": alg_run("skcipher", alg.driver, key, data + b"\0", iv)}
+        mine = alg_run(alg.kind, alg.driver, key, data, iv)
+        theirs = alg_run(alg.kind, cpu[0].driver, key, data, iv)
+        faults = sum(1 for line in dmesg()[before:] if KERNEL_FAULT.search(line))
+        line = damage_line(refused, isinstance(mine, bytes) and mine == theirs, faults)
+        yield f"crypto.damaged.{alg.driver}", line
 
 
 # a block-cipher mode dm-crypt takes, the bytes it writes and the sector each request is
