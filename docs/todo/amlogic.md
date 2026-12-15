@@ -140,10 +140,11 @@ then missing features, the most used first; then performance short of stock or t
 
 ## Performance
 
-- [ ] **The S905L3 decodes HEVC 4K60 for a CPU reader**: 62 fps when the reader skips the CAPTURE
-      cache syncs (`V4L2_BUF_FLAG_NO_CACHE_INVALIDATE`, `_CLEAN`), 53 with them (`ffmpeg9`'s
-      `v4l2m2m`): the 12 MB invalidate runs in the interrupt thread while the decoder waits. Moved
-      to DQBUF it waits on the queue lock instead; completing pictures from a worker would hide it.
+- [ ] **The S905L3 decodes HEVC 4K60 for a CPU reader**: 58 to 59 frames a second on 6.18.68-1,
+      2026-12-15, a 4K60 `testsrc2` HEVC clip through `ffmpeg9`'s `hevc_v4l2m2m` to null, CAPTURE
+      cache syncs included, exact (earlier 53 with them, 62 without). Handing each picture out after
+      the next decode starts changed nothing (58 to 59 both ways): the sync no longer holds the
+      decoder back.
 - [ ] **The Mali's fragment jobs at full speed after a kexec**: on the M20 they take 4.9 ms against
       1.17 ms after a boot through U-Boot, either kernel, the GPU at 744 MHz both ways; something
       U-Boot sets for the GPU the kernel does not.
