@@ -2936,6 +2936,19 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   `renderD128`, twice each. Item deleted; glmark2's drm scores on this box measure pacing, not the
   GPU.
 
+## 2026-12-15 — MPEG-2 after the Mali: one raster line
+
+- The box after labwc's GLES, 6.18.68-1, uptime 2 h: `mpeg2.mpg` through `mpeg2_v4l2m2m` 44.9 dB
+  against FFmpeg's own decode.
+- Luma against the reference, past ±16: one run a picture, row 11 from column 128, up to 320 pixels,
+  every value 0; the rest ±1–2 along edges, IDCT rounding. Five decodes of picture 0: the same run
+  each time.
+- Every damaged picture of the 30, I, P and B alike, has its run inside row 11, columns 128–448;
+  buffers reused keep 0 there, so the line is never written. `mpeg2-interlaced.mpg` (640x360) the
+  same; `mpeg2-odd.mpg` (642x362) clean.
+- `memcheck.py`: 700 MiB, five patterns, two passes, nothing differing: the CPU's memory is sound.
+- Not the power domains: the S905L3 is GXL, and its Mali has none in `meson-ee-pwrc`.
+
 ## 2026-12-15 — H.264 slices on the multi-instance microcode
 
 - Found by the desktop session's VA suite, which then hung the box: on 6.18.68-1 `h264_v4l2m2m` on
