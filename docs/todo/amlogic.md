@@ -76,7 +76,9 @@ then missing features, the most used first; then performance short of stock or t
       sync drains. FFmpeg reading 4K H.264 and HEVC back drains the same way, past its reorder
       delay, and ends after 1 to 9 pictures.
 - [ ] **Interlaced H.264 conceals a damaged picture**: `video.py`'s `conceal` on the M20, 6.18.68-1,
-      gives 2 pictures of 3 where software gives 3. The kernel log stays clean.
+      gives 2 pictures of 3 where software gives 3. The damage falls in the P picture's packet; the
+      I and the P come out, the B between them never does: no slice header for it reaches the
+      driver, and no error is logged on the multi-instance path.
 - [ ] **MPEG-4 on the multi-instance microcode as fast as the single-instance one**: `0060` decodes
       1080p at 127 to 176 fps on the M20, the old codec 199; a run per packet.
 - [ ] **VP9 on `meson-vdec` hands out every picture**: on the M20 a 1080p VP9 stream of 120 pictures
