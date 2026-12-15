@@ -16,11 +16,6 @@ The board's open items.
 - [ ] **A kexec into 7.3.8 comes up past SCPI's probe**: a pstore record of unknown date holds a
       7.3.8 boot's NULL dereference 2.6 s in, `scpi_handle_remote_msg` from
       `platform_mhu_rx_interrupt`: an SCP reply after SCPI's probe gave up. See the appendix.
-- [ ] **System-wide `perf` leaves the box running**: on 6.18.68-1 the box reset twice during a
-      `perf record -a` over a Sunshine stream, at about 00:00 and 00:05 UTC on 2026-12-15. The
-      second left a soft lockup on CPU 0 (`kworker/0:2`, 22 s) and a panic in pstore, after two
-      `thermal_zone0` reads failed with -110. Per-process `perf` ran fine. Not retried: the eMMC's
-      restore is not proven.
 - [ ] **Sluggish.** Idle, zram and CMA sat unused for 8 h 26 min, 2026-10-20, which says nothing
       about load. Play 4K and watch `vmstat 1` and `CmaFree` together.
 

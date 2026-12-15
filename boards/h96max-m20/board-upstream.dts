@@ -42,6 +42,12 @@
 		serial4 = &uart_AO_B;
 	};
 
+	arm-pmu {
+		/* CPU 1's overflow raises SPI 137 too, where only CPU 0 can clear it: CPU 0 alone */
+		interrupts = <GIC_SPI 137 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-affinity = <&cpu0>;
+	};
+
 	chosen {
 		/* earlycon, in BOARD_CMDLINE, takes its console from here */
 		stdout-path = "serial0:115200n8";

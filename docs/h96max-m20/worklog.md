@@ -2783,3 +2783,17 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   not refused past `0x4800`. 6.18.68-1 booted through U-Boot, the module swapped in: 10-bit HEVC at
   4096x2304 decodes, 3 of 3, and `video.py --suite decode` passes it, 55.7 fps; every other HEVC
   case as before, 5120x2880 and 4080x4080 refused.
+
+## 2026-12-15 — the reset under system-wide `perf`: a PMU interrupt storm on CPU 0
+
+- 6.18.68-1, rebooted through U-Boot, owner's word that the M20's recovery is proven.
+- `/proc/interrupts`: of the PMU's four lines, SPI 137 (CPU 0's) alone ever fires. Sampling pinned
+  to CPU 1 for 2 s: SPI 137 took 100,000 interrupts `armpmu_dispatch_irq` on CPU 0 did not claim,
+  "irq 24: nobody cared", the line disabled; CPU 1 got no sample. Sampling on CPU 0: 8,045
+  interrupts, 8,045 samples. CPU 1's overflow raises SPI 137 too, which only CPU 0 can clear.
+- The two resets of 2026-12-15 were that storm under `perf record -a`, CPU 0 in the handler until
+  the soft lockup and panic. Once the line was disabled, later `perf` ran harmlessly, which is why
+  neither a 120 s `perf -a` over both encoders and a decode, nor one over a live stream, reset it.
+- `board.patch`: the PMU with SPI 137 alone, its affinity CPU 0. By `kexec_once.py --tree=`: no PMU
+  interrupt, no storm; `perf record -a` 141,174 samples over all four CPUs by its clock fallback,
+  CPU 1 pinned 7,506.
