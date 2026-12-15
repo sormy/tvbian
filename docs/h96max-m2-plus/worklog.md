@@ -1013,3 +1013,11 @@ MPP 1.1.0's `osal/mpp_soc.c`, the `rk3528` entry, against `patches/ffmpeg/`; not
   here and `_level_2` on the 3518, as each factory tree has it. The installed tree with the SDIO
   pins at level 2, entered once on 6.1 by `kexec_once.py --tree`: the pins read as the 3518's (pull
   up, 12 mA, Schmitt) and the link stayed at 40 MHz, −33 dBm. Not the tree.
+
+## 2026-12-14 — 40 MHz beside the 3518
+
+- Both boxes on the baseline, 6.1.172-11, set side by side by the owner: the M2 Plus at 40 MHz, −35
+  dBm, rx 258.0 tx 286.7 Mbit/s; the 3518 at 80 MHz, −31 dBm, rx 540.3 tx 600.4. Same access point,
+  5200 MHz. Not the placement.
+- `iw phy`'s 5 GHz capabilities and `iw reg get` (world domain, 80 MHz allowed at 5170–5250) match
+  line for line.
