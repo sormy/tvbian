@@ -103,8 +103,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       and `box.py` throughput with the checksum offloads and TSO on.
 - [ ] 👤 The M2 Plus's SD card back in its slot, for next2's SDR104 tuning: the card that failed
       there, its root on the eMMC since.
-- [ ] 👤 The FE PHY's long-cable tuning on a long or poor cable, on next2: a 50 m or worse cable on
-      the HK1's Ethernet, then `dmesg | grep "ADC set"` and `iperf3` both ways against 6.1's.
 
 ## Appendix: decoder link mode
 

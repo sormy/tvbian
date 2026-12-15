@@ -3155,3 +3155,8 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
   `bt709` an earlier check read was Matroska's own tags. By `v4l2-ctl` on the 3518: asked BT.709,
   46.5 dB luma against FFmpeg's BT.709 conversion and 22.4 against BT.601; asked BT.601, 45.5 and
   22.2.
+
+## 2026-12-15 — the FE PHY's long-cable tuning left untested
+
+- No 50 m or poor cable to hand: the owner cancelled the check. The tuning stays as ported, its
+  vendor values, tried on no long cable.
