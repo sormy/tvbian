@@ -1021,3 +1021,7 @@ MPP 1.1.0's `osal/mpp_soc.c`, the `rk3528` entry, against `patches/ffmpeg/`; not
   5200 MHz. Not the placement.
 - `iw phy`'s 5 GHz capabilities and `iw reg get` (world domain, 80 MHz allowed at 5170–5250) match
   line for line.
+- Both boxes load the same `SWT6621S_NV_SDIO_STANDALONE_FDD.bin`, the stock file byte for byte: the
+  RF table is not per board. Left: the M2 Plus's PCB antenna, about 4 dB below the 3518, if the
+  chip's firmware picks the width by what it measures. Unproven.
+- Closed by the owner: 286.7 Mbit/s is enough for this box.

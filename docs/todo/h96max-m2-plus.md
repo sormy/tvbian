@@ -21,8 +21,5 @@ The board's open items.
 
 - [ ] **A few days of daily use**, each issue a worklog entry.
 
-- [ ] **Wi-Fi at 80 MHz**: the box links at 40 MHz (286.7 Mbit/s) where the H96 Max 3518, on the
-      same chip, driver and access point, links at 80 MHz (600.4 Mbit/s), side by side.
-
 - [ ] **No single packets lost on Wi-Fi**: a steady 20 Mbit/s UDP stream to another box loses 0.02
       to 0.04 %, one packet at a time, where the 3518's loses none.
