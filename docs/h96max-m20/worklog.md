@@ -2998,6 +2998,11 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   every clip 320x180 to 4080x2160 exact but 704x396, which is damaged the same on a fresh boot
   without `0081` (its own Low item). 7.3.9 builds with it; not yet run there.
 - `modetest` needs the CRTC's id (43 here) or none; with a wrong one it fails silently.
+- `0081` on 7.3.9: the local `meson64-next` build installed (the menu's default set back to
+  6.18.68's label) and entered by `kexec_once.py`. The traced loop reset the box twice: after five
+  clean rounds the first time, in round 8's GLES runs the second, with `dmesg -w` streamed to the
+  host and a marker before each step; nothing after the marker. Each reset came back on 6.18.68 by
+  the menu's default.
 - After `printf on` to the connector's `status`, an EDID written to `edid_override` shows in its
   modes only after a connector query (`modetest -c`).
 
