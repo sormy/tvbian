@@ -22,17 +22,21 @@ Where none is, the RGB capture and its scaling serve as before. A
 2256x1504 screen streamed at 1920x1080 is encoded at 1128x752 on an
 RK3528: at the screen's size its encoder holds the stream to 27 frames
 a second.
+
+The stream carries the writeback's colour, not the client's: limited
+range, BT.601 at standard definition and BT.709 above. Labelled with a
+client's full range, its black, Y 16, showed as grey.
 ---
- src/platform/common.h          |  10 ++
- src/platform/linux/vaapi.cpp   |  75 +++++++++++++++
- src/platform/linux/wayland.cpp | 163 ++++++++++++++++++++++++++++++++-
+ src/platform/common.h          |  20 ++++
+ src/platform/linux/vaapi.cpp   |  75 ++++++++++++++
+ src/platform/linux/wayland.cpp | 176 ++++++++++++++++++++++++++++++++-
  src/platform/linux/wayland.h   |  20 ++++
- src/platform/linux/wlgrab.cpp  |  68 +++++++++++++-
- src/video.cpp                  |  19 +++-
- 6 files changed, 352 insertions(+), 3 deletions(-)
+ src/platform/linux/wlgrab.cpp  |  79 ++++++++++++++-
+ src/video.cpp                  |  21 +++-
+ 6 files changed, 387 insertions(+), 4 deletions(-)
 
 diff --git a/src/platform/common.h b/src/platform/common.h
-index 18885fe..a3cc964 100644
+index 18885fe..29af9d0 100644
 --- a/src/platform/common.h
 +++ b/src/platform/common.h
 @@ -13,6 +13,7 @@
@@ -58,6 +62,23 @@ index 18885fe..a3cc964 100644
 +
      /**
       * @brief Create AVCodec encode device.
+      *
+@@ -875,6 +885,16 @@ namespace platf {
+       return false;
+     }
+ 
++    /**
++     * @brief The colorspace this display's frames carry.
++     *
++     * @param requested The colorspace the client asked for.
++     * @return The capture's own where it delivers frames already encoded, else the requested one.
++     */
++    virtual video::sunshine_colorspace_t capture_colorspace(const video::sunshine_colorspace_t &requested) {
++      return requested;
++    }
++
+     /**
+      * @brief Read HDR metadata for the active display mode.
       *
 diff --git a/src/platform/linux/vaapi.cpp b/src/platform/linux/vaapi.cpp
 index feb1c21..540ef3d 100644
@@ -178,7 +199,7 @@ index feb1c21..540ef3d 100644
      int offset_y;  ///< Vertical offset in physical pixels.
    };
 diff --git a/src/platform/linux/wayland.cpp b/src/platform/linux/wayland.cpp
-index 086cc2c..be69924 100644
+index 086cc2c..9aacc12 100644
 --- a/src/platform/linux/wayland.cpp
 +++ b/src/platform/linux/wayland.cpp
 @@ -13,6 +13,8 @@
@@ -235,7 +256,7 @@ index 086cc2c..be69924 100644
  // Disable warning for converting incompatible functions
  #pragma GCC diagnostic push
  #pragma GCC diagnostic ignored "-Wpedantic"
-@@ -174,6 +201,78 @@ namespace wl {
+@@ -174,6 +214,78 @@ namespace wl {
      return true;
    }
  
@@ -314,7 +335,7 @@ index 086cc2c..be69924 100644
    wl_registry *display_t::registry() {
      return wl_display_get_registry(display_internal.get());
    }
-@@ -556,6 +655,8 @@ namespace wl {
+@@ -556,6 +668,8 @@ namespace wl {
      // Reset state
      shm_info.supported = false;
      dmabuf_info.supported = false;
@@ -323,7 +344,7 @@ index 086cc2c..be69924 100644
  
      // Create new frame
      auto frame = zwlr_screencopy_manager_v1_capture_output(
-@@ -606,6 +707,10 @@ namespace wl {
+@@ -606,6 +720,10 @@ namespace wl {
      std::uint32_t width,
      std::uint32_t height
    ) {
@@ -334,7 +355,7 @@ index 086cc2c..be69924 100644
      dmabuf_info.supported = true;
      dmabuf_info.format = format;
      dmabuf_info.width = width;
-@@ -710,11 +815,45 @@ namespace wl {
+@@ -710,11 +828,45 @@ namespace wl {
      return true;
    }
  
@@ -380,7 +401,7 @@ index 086cc2c..be69924 100644
      // Prefer DMA-BUF if supported
      if (dmabuf_info.supported && dmabuf_interface && allow_dmabuf && !gbm_failed) {
        // Store format info first
-@@ -779,6 +918,16 @@ namespace wl {
+@@ -779,6 +931,16 @@ namespace wl {
      auto frame = static_cast<zwlr_screencopy_frame_v1 *>(data);
      auto self = static_cast<dmabuf_t *>(zwlr_screencopy_frame_v1_get_user_data(frame));
  
@@ -397,7 +418,7 @@ index 086cc2c..be69924 100644
      BOOST_LOG(error) << "[wayland] Failed to create buffer from params"sv;
      self->cleanup_gbm();
      self->get_next_frame()->destroy();
-@@ -786,7 +935,6 @@ namespace wl {
+@@ -786,7 +948,6 @@ namespace wl {
      // The compositor rejected our DMA-BUF; retrying it would loop, so take the SHM path
      self->gbm_failed = true;
  
@@ -405,7 +426,7 @@ index 086cc2c..be69924 100644
      if (self->shm_info.supported && self->shm.interface) {
        self->create_and_copy_shm(frame);
        return;
-@@ -913,11 +1061,24 @@ namespace wl {
+@@ -913,11 +1074,24 @@ namespace wl {
  
      zwlr_screencopy_frame_v1_destroy(frame);
      pending_copy = nullptr;
@@ -483,7 +504,7 @@ index c69867c..89dd464 100644
    /**
     * @brief Refresh the monitor list reported by the display server.
 diff --git a/src/platform/linux/wlgrab.cpp b/src/platform/linux/wlgrab.cpp
-index 1ab7726..eb700a5 100644
+index 1ab7726..823352e 100644
 --- a/src/platform/linux/wlgrab.cpp
 +++ b/src/platform/linux/wlgrab.cpp
 @@ -4,6 +4,7 @@
@@ -584,7 +605,7 @@ index 1ab7726..eb700a5 100644
        ) {
          return platf::capture_e::reinit;
        }
-@@ -618,6 +679,11 @@ namespace wl {
+@@ -618,6 +679,22 @@ namespace wl {
      wl::display_t display;  ///< Wayland display connection used for capture.
      interface_t interface;  ///< Wayland registry interfaces required by screencopy.
      dmabuf_t dmabuf;  ///< DMA-BUF feedback and format state advertised by the compositor.
@@ -593,11 +614,22 @@ index 1ab7726..eb700a5 100644
 +    std::optional<std::pair<int, int>> encode_size() const override {
 +      return stream_encode_size;
 +    }
++
++    video::sunshine_colorspace_t capture_colorspace(const video::sunshine_colorspace_t &requested) override {
++      if (!dmabuf.nv12_width) {
++        return requested;
++      }
++      // a writeback's NV12 is limited range, BT.601 at standard definition and BT.709 above
++      constexpr std::uint32_t SD_HEIGHT = 576;
++      const auto matrix = dmabuf.nv12_height <= SD_HEIGHT ? video::colorspace_e::rec601 : video::colorspace_e::rec709;
++      constexpr unsigned BIT_DEPTH = 8;
++      return {matrix, false, BIT_DEPTH};
++    }
  
      wl_output *output;  ///< Wayland output selected for capture.
      wl::monitor_t *monitor {};  ///< Monitor selected for capture.
 diff --git a/src/video.cpp b/src/video.cpp
-index 9b3201b..d2824ad 100644
+index 9b3201b..538a729 100644
 --- a/src/video.cpp
 +++ b/src/video.cpp
 @@ -2711,7 +2711,24 @@ namespace video {
@@ -626,3 +658,15 @@ index 9b3201b..d2824ad 100644
      if (dynamic_cast<platf::avcodec_encode_device_t *>(encode_device.get())) {
        auto avcodec_encode_device = boost::dynamic_pointer_cast<platf::avcodec_encode_device_t>(std::move(encode_device));
        return make_avcodec_encode_session(disp, encoder, config, width, height, std::move(avcodec_encode_device));
+@@ -2913,7 +2930,7 @@ namespace video {
+   std::unique_ptr<platf::encode_device_t> make_encode_device(platf::display_t &disp, const encoder_t &encoder, const config_t &config) {
+     std::unique_ptr<platf::encode_device_t> result;
+ 
+-    auto colorspace = colorspace_from_client_config(config, disp.is_hdr());
++    auto colorspace = disp.capture_colorspace(colorspace_from_client_config(config, disp.is_hdr()));
+ 
+     platf::pix_fmt_e pix_fmt;
+     if (config.chromaSamplingType == 1) {
+-- 
+2.56.1
+
