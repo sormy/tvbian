@@ -2342,3 +2342,5 @@ nothing failed. The previous tree is kept at `/root/board.dtb.known-good`.
   set at 8.4 s.
 - The H96 Max remote's power, aimed at another box: `Power key pressed short`, `deep` at 22:53:30,
   the next press resumed it at 22:53:40, `aicsdio` back.
+- 6.1, Bluetooth powered off, `evtest` on `ir-remote` (`ffa90030.pwm`): the R69's remote, every
+  button, 22 keys, none `KEY_UNKNOWN`; power held off by `systemd-inhibit`.

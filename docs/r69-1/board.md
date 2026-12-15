@@ -11,7 +11,7 @@ Runs TVBian, migrated in place from Armbian: Debian trixie, kernel `6.1.172-tvb-
 `v2026.10`, `tvb-r69`, NetworkManager, hostname `cnc`. ✅ Wi-Fi on the out-of-tree AIC8800,
 Bluetooth bound through serdev with no `hciattach`, Ethernet on the label MAC from our U-Boot,
 console `ttyFIQ0`, the VPU nodes, LEDs at boot; HDMI on a real screen, deep suspend and the remote's
-power waking it (✅ 2026-12-15); ❓ the remote's other buttons on this kernel.
+power waking it, every remote button over IR (✅ 2026-12-15).
 
 <img src="image1.jpg" alt="The R69 RK3518 Android TV box" width="320">
 
