@@ -10,9 +10,12 @@ Highest first: a tier, then its items in order of reach.
 
 ### 1. A picture wrong, lost or frozen in a Debian program
 
-- [ ] **`meson-gxl` exported surfaces composited show the picture**: on the M20, in a headless
-      labwc, mpv's `dmabuf-wayland` shows (0, 136, 0), NV12 all zeros, then black once stepped, with
-      the stable export and without; `wlshm` shows each frame. `mpv.export-order` fails on it.
+- [ ] **`meson-gxl` VA decode on 7.3.8 neither wrong nor hung**: on the M20's installed 7.3.8 the VA
+      driver's decode of `h264-shades` (640x360 H.264 High, B-frames, flat colour) gave zeros then
+      black once, and hung the box at its first decode after a kexec; 7.3.7 decodes it right, and
+      `h264_v4l2m2m` did on 7.3.8.
+- [ ] **`mpv.export-order` on the M20**: on 7.3.7 frames 5 to 10 show black, then the rest as
+      stepped, with the stable export and without.
 - [ ] **`meson-gxl` exported surfaces at full rate**: an exported surface keeps memory of its own,
       system heap, each picture copied in by the CPU, and meson-drm cannot scan it out. With a
       screen, mpv drops H.264 1080p60 242 of 600 and every 4K clip over half, where exporting the
@@ -23,12 +26,13 @@ Highest first: a tier, then its items in order of reach.
       (`QUIET_MS` 60), mpv drops 330–400 of 600 whether the picture is composited or on a plane;
       copied out of the engine, 14–26.
 - [ ] **`meson-gxl` 4K60 in one decoder session**: mpv's HEVC 4K60 reopens the decoder about once a
-      second. Quiet past `quiet_ms`, 80 ms at 4K, the m2m backend drains and opens a new session;
-      the old one's 23 capture buffers stay in CMA while surfaces hold its pictures, so the new one
-      gets 4, and with no spare its pictures are copied into the system heap, which meson-drm cannot
-      import: composited. Not draining a session whose CAPTURE is not streaming, where STOP starts
-      no drain, took the opens in 10 s from about 10 to 4–6; the drains left come from a decoder
-      quiet past `quiet_ms`, below its slowest picture (30 ms at 1080p, 110 at 4K).
+      second. Quiet past `quiet_ms`, then 80 ms at 4K, the m2m backend drains and opens a new
+      session; the old one's 23 capture buffers stay in CMA while surfaces hold its pictures, so the
+      new one gets 4, and with no spare its pictures are copied into the system heap, which
+      meson-drm cannot import: composited. Not draining a session whose CAPTURE is not streaming,
+      where STOP starts no drain, took the opens in 10 s from about 10 to 4–6; the drains left came
+      from a decoder quiet past `quiet_ms`, below its slowest picture (30 ms at 1080p, 110 at 4K).
+      `quiet_ms` is now 60 at 1080p, 240 at 4K; 4K60 not measured since.
 - [ ] **`meson-gxl` H.264 1080p60 in Chromium at 60 a second**: on the M20, 7.3.8, Chromium decodes
       51 to 61 a second, from a file 51 to 59, where FFmpeg into surfaces does 64.
 - [ ] **A Moonlight stream recovers from a loss on MPP, on 6.1 and 6.12**: the IDR it asks for comes
@@ -44,10 +48,10 @@ Highest first: a tier, then its items in order of reach.
       On `rk35xx` the decoder keeps pace from its first picture, both kernels: the appendix.
 - [ ] **`meson-gxl` VP9 read back exact on 6.18**: on the M20 on 6.18.67 inexact in 1 or 2 runs of
       10, with or without `meson-codecs/0059`; 7.3.8 0 of 10.
-- [ ] **`meson-gxl` VP9 pictures lent, not copied**: `meson-vdec`'s VP9 CAPTURE queue grants
-      what is asked past its 16-buffer minimum (20 asked, 20 given at 1080p and 4K, on the M20,
-      6.18.68-1, 419 MiB CMA free), but the driver asks for the minimum alone and copies every
-      picture out on the CPU. A few above it, as for H.264 and HEVC, lets it lend them.
+- [ ] **`meson-gxl` VP9 pictures lent, not copied**: `meson-vdec`'s VP9 CAPTURE queue grants what is
+      asked past its 16-buffer minimum (20 asked, 20 given at 1080p and 4K, on the M20, 6.18.68-1,
+      419 MiB CMA free), but the driver asks for the minimum alone and copies every picture out on
+      the CPU. A few above it, as for H.264 and HEVC, lets it lend them.
 - [ ] **`meson-gxl` MPEG-4 Simple now and then wrong**: `mpeg4-sp` gives one picture at 22.8 dB in
       about one run in three, on either driver build.
 - [ ] **`meson-gxl` VC-1 with slices refuses every wrong picture after a drain**: `vc1-ap-slices`
@@ -58,6 +62,9 @@ Highest first: a tier, then its items in order of reach.
 
 ### 2. Debian's programs playing on the hardware
 
+- [ ] **GStreamer's `va` elements and the speed runs pass on `meson-gxl`**: on the M20 (6.18.68-1,
+      stock `meson_vdec`, driver at `f8d6709`) the suite fails `va.gstreamer.h264-refs`, `hevc-odd`,
+      `hevc-switch` and the MPEG-2 clips, and `va.speed.hevc` and `vp9`.
 - [ ] **`mpv --hwdec=vaapi` on `rk35xx` and `meson-gxl`**: through Wayland, as on `sunxi-h616`. On
       `meson-gxl`, with the system heap, VP9 and HEVC play with no copy; H.264 stops after about 11
       pictures, mpv waiting on one meson holds, and the drain losing its references.
