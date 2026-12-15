@@ -2954,6 +2954,9 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   each run: 0–2 and 16–23 of 30, not 3–15.
 - Not a physical address: holding 1, 4 or 16 MiB of the CMA pool the decoder allocates from
   (`/dev/dma_heap/default_cma_region`) leaves the damage where it was.
+- Not a buffer: `vb2:vb2_dqbuf` gives each picture's CAPTURE index (`vb2_v4l2_*` events never fire
+  on this path). Buffer 0 is damaged in pictures 0, 16 and 21 and clean in 7 and 12; 2 and 3 alike.
+  The damage follows the picture, at the same luma byte whatever the width.
 
 ## 2026-12-15 — H.264 slices on the multi-instance microcode
 
