@@ -2986,7 +2986,18 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   moves the CMA layout.
 - The vendor's `vmpeg12_multi.c` also allocates 256 KiB (`WORKSPACE_SIZE`, "swap&ccbuf&matirx&MV")
   but from its 32 MiB `codec_mm` pool, where the spill lands in its own memory. (43 here) or none;
-  with a wrong one it fails silently.
+- Measured with a test module: the workspace 1 MiB, the CC buffer 8 KiB and the swap 64 KiB, each
+  filled with 0xa5 past its used size at the session's start and read back at its stop. The last
+  byte written past 256 KiB, by width: 320x180 0x41ca0, 576x324 0x41d20, 640x360 and 640x480
+  0x41d40, 642x362 0x41d48, 704x396 0x41d60, 720x404 0x41d68, 1280x720 0x41e80, 1920x1080 0x41fc0,
+  4080x2160 0x423f8: 0x41c00 + 8 bytes a macroblock column. The CC and swap buffers are never
+  written past their size.
+- `0081` sizes the workspace 0x41c00 + 8 x 256 columns (the 4096-pixel width the decoder accepts).
+  Its module in the running 6.18.68: eight traced 640x360 decodes with GPU runs between, the
+  workspace at 0x5b400000 each time and no CAPTURE plane in the 12 KiB past its old end, all exact;
+  every clip 320x180 to 4080x2160 exact but 704x396, which is damaged the same on a fresh boot
+  without `0081` (its own Low item). 7.3.9 builds with it; not yet run there. with a wrong one it
+  fails silently.
 - After `printf on` to the connector's `status`, an EDID written to `edid_override` shows in its
   modes only after a connector query (`modetest -c`).
 
