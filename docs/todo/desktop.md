@@ -469,8 +469,10 @@ to probe:
       took 12 s, `mpris-proxy` stopping at once.
 - [ ] **The desktop names the libliftoff it needs**: `tvb-desktop` forces libliftoff on VOP2 and
       DE3, where only ours (`0014`) writes a plane's zpos. With Debian's, a video meant over the
-      desktop goes on a plane under it, hidden on the screen and in Sunshine's stream. No package
-      says so: our wlroots installs over Debian's libliftoff.
+      desktop goes on a plane under it, hidden on the screen and in Sunshine's stream. At the
+      desktop stack's release, `tvb-desktop` depends on `libliftoff0 (>= 0.5.0-1.1+tvb1)`. Until
+      then, a local install of the stack takes our libliftoff with it: a local build sorts below
+      Debian's.
 - [ ] **Panfrost refuses a dma-buf it cannot import**: given a `memfd`, `panfrost_bo_import` gets no
       GEM handle and dereferences the missing buffer (`pan_bo.c:494`): Sunshine crashed on the H313,
       where lima returns `EGL_BAD_ALLOC`. A Mesa patch upstream can take.
