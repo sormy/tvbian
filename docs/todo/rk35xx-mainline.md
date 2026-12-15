@@ -13,7 +13,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       buffers, so the OOM killer cannot take the decoder; a stream whose buffers leave too little is
       refused at allocation instead. On the R69-1, next2 7.3.8, 1.4 GB, an 8K decode holding most of
       it left other processes' allocations to the killer, which took a systemd user instance, then
-      `cncjs`'s `node`.
+      `cncjs`'s `node`. Not reproduced on the 4 GB HK1, 2026-12-15, swap off: an 8K HEVC 10-bit
+      decode beside a hog left `MemAvailable` at 113 MiB, yet a process growing 50 MiB at a time
+      took 2 GiB with nobody killed, and a hog first made the decoder's own allocation fail (FFmpeg
+      fell back to software). A refusal waits for the R69-1's case reproduced.
 
 ## Medium
 
