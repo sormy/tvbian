@@ -662,7 +662,7 @@ ENGINES = {
         + ENGINES["meson"]["decode"](c),
         "download": "",
         # 10-bit comes out as 8-bit NV12: checked by frames decoded
-        "count_only": {"hevc10", "vp9p2"},
+        "count_only": {"hevc10", "hevc10hdr", "vp9p2"},
         "fallback": r"Could not find a valid device|can't configure decoder",
         # the driver's own word for a stream it aborts as past the hardware, which FFmpeg sees as
         # an error alone
