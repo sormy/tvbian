@@ -2337,5 +2337,8 @@ nothing failed. The previous tree is kept at `/root/board.dtb.known-good`.
   1920x1200; video port 0 active at 2256x1504p60, YUV8 limited, dclk 235.7 MHz.
 - Unplugged, it read `disconnected` and both video ports disabled; plugged back, the same mode set
   again (`vop2_crtc_atomic_enable` at 730 s and 1099 s), no reboot.
+- Booted with the monitor attached, the case the HK1's hot-plug patch fixed on 6.1
+  (`drm-rockchip-dw-hdmi-rk3528-hpd-at-detect`): `connected` at once, the same EDID, 2256x1504p60
+  set at 8.4 s.
 - The H96 Max remote's power, aimed at another box: `Power key pressed short`, `deep` at 22:53:30,
   the next press resumed it at 22:53:40, `aicsdio` back.
