@@ -1109,3 +1109,13 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - `video.py`'s encode check read FFmpeg's summary, which shows a stream without a VUI as limited; it
   reads the header now, and the encode asks for limited BT.709 on the test picture. MPP declares it
   once asked; asked nothing it writes no range, as FFmpeg's own VA encoder.
+
+## 2026-12-15 — the RK3528's writeback range
+
+- The vendor driver turns the writeback's RGB to YCbCr on with `WB_CTRL` bit 5 alone; only the
+  RK3572 gets coefficients. Neither driver, nor mainline's header, names bit 6 or bits 9 to 18.
+- Probe kernel (not kept): a `rockchipdrm` parameter ORed into `WB_CTRL` on every capture, the M2
+  Plus on 6.1.172 by kexec, black and white captured in NV12 by `display.py`'s code. Bits 6 and 9 to
+  15: Y' 16 and 235, as without. Bits 16 to 18: nothing written. No range bit found.
+- Sunshine `0004` labels full range only where the writeback connector has `Broadcast RGB`: the H313
+  streams full (black 0 in Moonlight), the M2 Plus's connector has none, so limited.
