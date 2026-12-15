@@ -7,10 +7,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 ## Critical
 
 - [ ] **7.3.9 stays up through MPEG-2 decodes and short GLES runs**: on the M20, `meson64-next`
-      7.3.9 built with `0081` and entered by `kexec_once.py` from 6.18.68-1, reset twice on
-      2026-12-15, 11 and 16 min into a loop of a 640x360 MPEG-2 decode and 15 short GLES runs
-      (`gpuprobe.py` surface mesh), five and seven rounds in; no oops, the last kernel line a step
-      marker. The same loop never reset 6.18.68. Next: GPU runs alone, then decodes alone, on 7.3.9.
+      7.3.9 entered by `kexec_once.py`, a loop of a 640x360 MPEG-2 decode and 15 short GLES runs
+      (`gpuprobe.py` surface mesh) reset the box 2 times in 6 runs of 8 rounds (2026-12-15), 11 and
+      16 min after boot, silently, no oops. Both with `0081`; a third `0081` run, two without it and
+      one with a 1 MiB workspace stayed up. The firmware writes the same on 7.3.9 as on 6.18, to
+      0x423f8 at 4080 wide. 30 min of the GLES runs alone and of the decodes alone stayed up;
+      6.18.68 never reset. Next: the loop on 7.3.9 until it resets often enough to bisect.
 - [ ] **Aborted H.264 sessions never hang the box**: twice on 2026-12-15 the M20 (6.18.68-1) reset
       by its watchdog mid-way through the VA suite, once after
       `H.264 firmware made no progress for     2000 ms` (status 0x83, mpc 0x5d). Not reproduced on
@@ -127,11 +129,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **Deep suspend, woken by a remote**: the GXLX2 offers `s2idle` only.
 - [ ] **A DRM writeback connector on the VPU's VDIN1 loopback**, so a stream captures the whole
       screen, video planes included, with no GPU copy, as the Rockchip and Allwinner boxes do.
-- [ ] **`meson-venc`'s H.264 takes a screen capture's RGB**: its MFDIN converts 32-bit RGBX to
-      YUV itself, measured on the M20 (`research/meson-venc-rgb-input`): 44.2 dB luma where NV12
-      gives 45.6, colours right. The vendor sends every RGBA frame through GE2D instead. The
-      encoder's limit is 1920x1088, so a larger screen needs scaling first. Open: its matrix and
-      range, the HEVC encoder, and a VA-API path that hands it Sunshine's capture as a dma-buf.
+- [ ] **`meson-venc`'s H.264 takes a screen capture's RGB**: its MFDIN converts 32-bit RGBX to YUV
+      itself, measured on the M20 (`research/meson-venc-rgb-input`): 44.2 dB luma where NV12 gives
+      45.6, colours right. The vendor sends every RGBA frame through GE2D instead. The encoder's
+      limit is 1920x1088, so a larger screen needs scaling first. Open: its matrix and range, the
+      HEVC encoder, and a VA-API path that hands it Sunshine's capture as a dma-buf.
 - [ ] **GE2D on the GXL**: the M20's factory tree has `amlogic, ge2d-gxl`, which the vendor encoder
       scales its input through; mainline's `meson-ge2d` matches `amlogic,axg-ge2d` alone and
       converts between RGB formats only. A scaled, converted capture would need both widened.

@@ -3003,6 +3003,11 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   clean rounds the first time, in round 8's GLES runs the second, with `dmesg -w` streamed to the
   host and a marker before each step; nothing after the marker. Each reset came back on 6.18.68 by
   the menu's default.
+- Split on 7.3.9, each from a fresh boot but one: 30 min of the GLES runs alone and 30 min of the
+  decodes alone (106, none damaged) stayed up. The combined loop without `0081` (once late in a
+  boot, once fresh), with a 1 MiB guard workspace (fresh) and with `0081` again (fresh): no reset.
+  So 2 resets in 6 combined runs, not tied to `0081`. The guard module on 7.3.9: the firmware's last
+  write at 0x41ca0, 0x41d40, 0x41fc0 and 0x423f8 for 320, 640, 1920 and 4080 wide, as on 6.18.
 - After `printf on` to the connector's `status`, an EDID written to `edid_override` shows in its
   modes only after a connector query (`modetest -c`).
 
