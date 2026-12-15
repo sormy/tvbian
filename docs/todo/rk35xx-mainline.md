@@ -17,10 +17,6 @@ then missing features, the most used first; then performance short of stock or t
 - [ ] DDR rate changes that never hang the SoC, and a cooling device on them. BL31 v1.21, rkbin's
       newest, hangs within a few changes on both kernels, so the driver offers the loader's rate
       alone.
-- [ ] The encoder recovers from an IOMMU fault on next2: on the 3518, 7.3.9 debug kexec'd from 6.1,
-      2026-12-15, `video.py`'s `failure` leaves the next HEVC encode broken after a fault, and the
-      JPEG encodes after it fail with `Enable stall request timed out` on the encoder's IOMMU. H.264
-      and HEVC timeouts recover. On the HK1 the HEVC timeout case hung the box once.
 - [ ] The encoder converts an RGB source with the matrix the stream declares: it converts by BT.601
       and says so, where a streamer asks limited BT.709 (`video.py`'s `input`, 22 dB).
 - [ ] A grey source's range as FFmpeg asks it: asked limited, the stream says full (`input`).

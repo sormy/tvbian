@@ -3144,3 +3144,8 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
   link mode, on the 3518, a damaged HEVC decode killed while the decoder stalled warned from
   `rkvdec_watchdog_func` in 38 of 150; 7.3.8 with link mode and H.265 stream errors raised, the same
   150 kills, 0 stalls, 0 warnings.
+- The fault's cause: a job ending on an error interrupt got the core's own clears alone; the IOMMU
+  reset (an empty domain attached and detached) ran only from the watchdog. Folded into
+  `media-rkvenc-recover-timeout`: every failed job but an overflow gets both. On the 3518, two
+  `failure` runs: H.264, HEVC and JPEG encode, JPEG decode and VDPP, timeout and fault each, all
+  pass; the IOMMUs still log `Enable stall request timed out` while being reset.
