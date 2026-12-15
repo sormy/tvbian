@@ -1523,4 +1523,7 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 - TCON TV1's interrupt count is no picture test: 0 in 4 s while the bars were on screen, the vblank
   interrupt being on only while something waits for a frame.
 - The desktop session's kernel with the folded `0831` alone, by kexec from the released 6.18.68: the
-  bars on the TV. `0831` is not it; the open case is on `docs/todo/allwinner.md`.
+  bars on the TV. `0831` is not it.
+- The blank run was likely the setup: its first `modetest` failed to set `TV mode` (a property
+  number where `-w` wants the name), so the encoder ran NTSC on a 576-line mode until the restart
+  with PAL. Every clean run showed the bars; closed by the owner.

@@ -15,10 +15,6 @@ then missing features, the most used first; then performance short of stock or t
       second at 1080p60 on 7.3.8 and 59.7 on 6.18.67, every `display.py` writeback check passing;
       done once `fuseamp`'s suite passes on it. See the appendix.
 
-- [ ] **Composite shows its picture on a kernel with `0831` and `0838`**: on the H313 a local
-      6.18.68 build carrying both, entered by kexec, left the TV blank on PAL bars
-      (`modetest -M sun4i-drm -s 80@73:720x576i`), while the released 6.18.68 shows them after a
-      U-Boot boot and after a kexec into itself. `0831` waits on this.
 - [ ] **A capture starts without a modeset**: the writeback connector joining the CRTC marks its
       connectors changed, so the first capture's commit disables and re-enables the CRTC and HDMI,
       the encoder's enable taking 128 ms on the H313 (6.18.68-1, ftrace). The CRTC's mode, encoder
