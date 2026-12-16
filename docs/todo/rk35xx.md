@@ -4,6 +4,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **The GPU keeps 800 MHz's speed after its clock has moved**: on the M2 Plus, 6.1, the core on
+      SCMI, a fragment-heavy 1080p draw takes 28.9 ms fresh from boot and 40.0 ms at the same 800
+      MHz once devfreq has set any lower rate, pinned back or not, devfreq and `scmi_clk_gpu`
+      reading 800 MHz throughout (2026-12-15, cool). 700 and 600 MHz are honoured (41.7, 45.5 ms).
+      The 3518's 700-and-800 table held 36.4 ms through 94 suspends. Next: what SCMI's PVTPLL sets
+      on the way back up, against the vendor's Mali driver.
 - [ ] **The film plane in the mixed mode is black.** Only a client filling Rockchip's own
       `HDR_EXT_DATA` blob reaches it, as Android's composer does; nothing on TVBian does, only
       `display.py`. An HDR film at zpos 0 under SDR planes (`HDR_BYPASS`): the SDR planes map
@@ -51,9 +57,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
-- [ ] **The GPU's first thermal step lowers its clock**: on the M2 Plus, 6.1, the GPU's core on
-      SCMI, `cooling_device` state 1 of `devfreq-ff700000.gpu` left it at 800 MHz, where 2, 3 and 4
-      gave 600, 500 and 300 (2026-12-15); 700 MHz is in its table.
 - [ ] **H.264 4:2:2 MBAFF decodes right on the RK3528**: luma exact, chroma wrong, U 17 and V 9 dB,
       on both drivers. next2 refuses it, and FFmpeg's `h264_rkmpp` on vendor 6.1 (`0079`).
 - [ ] **VDPU2 refuses an H.263 picture past its size, in the kernel.** No client sends one: MPP and

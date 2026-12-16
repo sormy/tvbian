@@ -1065,3 +1065,7 @@ MPP 1.1.0's `osal/mpp_soc.c`, the `rk3528` entry, against `patches/ffmpeg/`; not
   the Mac's receiving, not the boxes' sending.
 - The owner moved the router and the Mac to channel 149: two runs, 162,000 of 162,000 each, no hole.
   Every box followed: `iw dev wlan0 info` shows channel 153 (5765 MHz), 80 MHz wide.
+- Corrected, the box cool (48 °C), the SCMI tree again: cooling states 1 and 2 give 700 and 600 MHz
+  (draws 41.7, 45.5 ms); the earlier "state 1 left 800" was the governor racing the write. The real
+  oddity: 800 MHz draws 28.9 ms fresh from boot and 40.0 ms after any lower rate, pinned back to 800
+  or not, devfreq and `scmi_clk_gpu` reading 800.
