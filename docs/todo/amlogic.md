@@ -12,14 +12,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       16 min after boot, silently, no oops. Both with `0081`; a third `0081` run, two without it and
       one with a 1 MiB workspace stayed up. The firmware writes the same on 7.3.9 as on 6.18, to
       0x423f8 at 4080 wide. 30 min of the GLES runs alone and of the decodes alone stayed up;
-      6.18.68 never reset. `pstore` held nothing after either reset, though 7.3.9 panics on a soft
-      lockup and keeps a panic's log in RAM: a hang no lockup detector reports, as a bus hang on a
-      powered-off block would be. A build with `PSTORE_FTRACE`: `record_ftrace` on, every function
-      logged, reset the box within 2 min, nothing kept (2026-12-16). Next, the owner agreeing
-      (2026-12-16): 7.3's persistent trace buffer (`reserve_mem`, a boot-mapped instance) filtered
-      to `meson_vdec` and `lima`, with 7.3.9 the menu's default during the hunt. First, whether RAM
-      survives the M20's watchdog reset at all: ramoops' 32 KiB console region held nothing after
-      either reset, so `console-ramoops-0` after a plain reboot and after a starved `/dev/watchdog`.
+      6.18.68 never reset. `pstore` held nothing after either reset, and says nothing: the kernels
+      lack `PSTORE_CONSOLE`, and the M20's RAM keeps no ramoops record across a firmware reset (a
+      `sysrq c` panic's log gone after its reboot, 2026-12-16). A build with `PSTORE_FTRACE`:
+      `record_ftrace` on, every function logged, reset the box within 2 min, nothing kept
+      (2026-12-16). So no trace kept in RAM can be read after a reset here. Next: the kernel log
+      streamed to the host during the loop, as caught the 6.18 H.264 reset; then 👤 a serial console
+      on the M20's UART.
 - [ ] **Aborted H.264 sessions never hang the box**: twice on 2026-12-15 the M20 (6.18.68-1) reset
       by its watchdog mid-way through the VA suite, once after
       `H.264 firmware made no progress for     2000 ms` (status 0x83, mpc 0x5d). Not reproduced on
@@ -34,7 +33,7 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       VDEC1's deblock, motion-compensation and picture-write pipelines reset as stuck; the log stops
       0 s after the third abort, no oops, and the box is back a minute later. The damaged H.264
       clips alone, 240 decodes in 40 min (161 stalls, 206 pipeline resets), did not reset it. Next:
-      whether RAM survives the watchdog reset, then the whole suite again until a second log.
+      the whole suite again until a second log.
 - [ ] **The HEVC core never left unusable until a reboot**: on the M20, 6.18.68-1, after VA suite
       runs with `meson_vdec` reloaded between them, every HEVC session aborts at its first header:
       `codec_hevc_process_segment_header` returns `EINVAL`, the firmware's parameters garbage (a POC

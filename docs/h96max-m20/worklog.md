@@ -3096,3 +3096,13 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   session's teardown skips them (`hardware_stalled`, imported code) and powers VDEC1 off anyway.
   Draining after a stall too, as the vendor's `amvdec_pg_enable(false)` does on every power-off, is
   a candidate, not a fix: 161 such teardowns here passed without one.
+
+## 2026-12-16 — RAM keeps nothing across a reset
+
+- 6.18.68-1's config has `PSTORE_RAM` but not `PSTORE_CONSOLE`: ramoops keeps a panic's or oops's
+  log, never the console. So an empty `/sys/fs/pstore` after a silent reset was never evidence.
+- A marker in the log, then `sysrq c`: the panic reboots through the firmware after `kernel.panic`
+  10 s; `/sys/fs/pstore` empty after it. The firmware's reset loses the ramoops region at
+  `0x7400000`, so a persistent trace buffer cannot be read back on this box either.
+- The deliberate watchdog reset could not run: systemd holds `/dev/watchdog` (`RuntimeWatchdogUSec`
+  80 s).
