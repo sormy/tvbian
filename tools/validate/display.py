@@ -1225,7 +1225,8 @@ def hdmi_sound_card():
 
 
 def play_reading(card, channels, rate, read, timeout=5.0, sample="S32_LE"):
-    """PLAY_SECONDS of silence, read() once the stream runs: (seconds, aplay's error, read())."""
+    """PLAY_SECONDS of silence, read() once the stream runs: (seconds, aplay's error or the rate
+    the card opened at in place of rate, read())."""
     started = time.monotonic()
     play = subprocess.Popen(
         ["aplay", "-q", "-D", f"hw:{card},0", "-c", str(channels), "-r", str(rate)]
@@ -1238,6 +1239,7 @@ def play_reading(card, channels, rate, read, timeout=5.0, sample="S32_LE"):
         if "RUNNING" in status.read_text():
             break
         time.sleep(0.05)
+    opened = re.search(r"^rate: (\d+)", status.with_name("hw_params").read_text(), re.M)
     seen = read() or {}
     try:
         error = play.communicate(timeout=timeout + PLAY_SECONDS)[1].strip().split("\n")[0]
@@ -1245,6 +1247,8 @@ def play_reading(card, channels, rate, read, timeout=5.0, sample="S32_LE"):
         play.kill()
         play.wait()
         error = f"hung: aplay still running after {timeout + PLAY_SECONDS:.0f} s"
+    if opened and int(opened[1]) != rate:
+        error = f"the card opened at {opened[1]} Hz {error}".strip()
     return time.monotonic() - started, error, seen
 
 
@@ -4069,15 +4073,13 @@ def main(sinks, ladder):
 
     if ladder:
         against(box, hdr_edid(ladder=True), rating)
-        against(box, hdr_edid(ladder=True), Box.writeback_ladder)
     for name in sinks:
         eotfs = SINKS[name]
         if not against(box, hdr_edid(eotfs), lambda b: b.sinks(name, eotfs)):
             break
-    against(box, hdr_edid(SINKS["SDR"], surround=True), Box.hdmi_audio)
-    against(box, hdr_edid(ladder=True, y420=True), Box.deep_colour)
-    against(box, hdr_edid(SINKS["SDR"], ladder=True, y420=True, ycc=True), Box.color_format)
-    against(box, hdr_edid(SINKS["SDR"], ladder=True, stereo=True), Box.stereo)
+    for check, edid in OWN_SCREEN_CHECKS.items():
+        if ladder or check != "writeback_ladder":
+            against(box, edid(), getattr(Box, check))
     hdmi_before = hdmi_writeback_available()
     composite = run_composite()
     box.passes += composite.passes
@@ -4090,8 +4092,14 @@ def main(sinks, ladder):
     return 1 if box.failures else 0 if box.passes else 77
 
 
-# checks needing the ladder screen's modes
-LADDER_CHECKS = ("writeback_ladder",)
+# checks each run against a screen of its own, as the EDID that screen sends
+OWN_SCREEN_CHECKS = {
+    "writeback_ladder": lambda: hdr_edid(ladder=True),
+    "hdmi_audio": lambda: hdr_edid(SINKS["SDR"], surround=True),
+    "deep_colour": lambda: hdr_edid(ladder=True, y420=True),
+    "color_format": lambda: hdr_edid(SINKS["SDR"], ladder=True, y420=True, ycc=True),
+    "stereo": lambda: hdr_edid(SINKS["SDR"], ladder=True, stereo=True),
+}
 
 
 def against(box, edid, check):
@@ -4177,9 +4185,9 @@ if __name__ == "__main__":
         if args.only:
             only = args.only.split(",")
             with hdr_sink() as synthetic:
-                box = run(synthetic, [c for c in only if c not in LADDER_CHECKS])
-            for check in (c for c in only if c in LADDER_CHECKS):
+                box = run(synthetic, [c for c in only if c not in OWN_SCREEN_CHECKS])
+            for check in (c for c in only if c in OWN_SCREEN_CHECKS):
                 if box is not None:
-                    against(box, hdr_edid(ladder=True), getattr(Box, check))
+                    against(box, OWN_SCREEN_CHECKS[check](), getattr(Box, check))
             sys.exit(1 if box is None or box.failures else 0)
         sys.exit(main(args.sinks.split(","), not args.no_ladder))

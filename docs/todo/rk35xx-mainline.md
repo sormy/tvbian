@@ -14,13 +14,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       alone.
 - [ ] The H96 Max RK3528 booting with the VOP IOMMU on, which next2's `cma=16M` assumes; the box is
       away.
-- [ ] HDMI passthrough on next2 past 48 kHz: with `linux-sunxi/0500` in its series (uncommitted with
-      the build-system move), the HK1 sends AC-3 and DTS rates as NLPCM (`AUD_CONF1` 0x15,
-      `AUD_CONF2` 0x2) at 32, 44.1 and 48 kHz, `display.py`'s `hdmi_audio` passing (2026-12-16); at
-      176.4 and 192 kHz the stream hangs, with plain LPCM, so E-AC-3 and HBR wait on the item below.
-- [ ] **HDMI audio past 48 kHz on next2**: on the HK1, 7.3.9, 2-channel LPCM at 88.2 and 96 kHz
-      plays 3 s in 5.6 and 6.0 s, at 176.4 and 192 kHz `aplay` hangs, every sample width
-      (2026-12-16); 32 to 48 kHz play in real time.
+- [ ] HDMI passthrough on next2: `linux-sunxi/0500` in next2's series sends IEC 61937 as NLPCM and
+      8-channel HBR, `display.py`'s `hdmi_audio` 70 of 70 on the HK1 (2026-12-16); stock dw-hdmi
+      fails the 6 passthrough cases. The series line is uncommitted until the build-system move
+      lands; the item closes with it.
 - [ ] The TV's power key over CEC waking the box, as the vendor's `hdmi_cec_key` does.
 - [ ] A Bluetooth remote's key waking the box, as the vendor's `bt-powerkey` does.
 - [ ] HDMI audio's SAI clocks kept running between streams, as the vendor's are; whether a stream's

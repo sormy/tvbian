@@ -3173,3 +3173,19 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
   192 kHz hang `aplay`, LPCM and passthrough alike. The 8-channel HBR case is not offered.
 - `display.py`'s `play_reading` died on the first hang (`subprocess.TimeoutExpired`); it now kills
   `aplay` and reports the hang as the case's failure.
+
+## 2026-12-16 — HDMI audio past 48 kHz was the test's screen
+
+- The "past 48 kHz" failures were not the kernel. ALSA opened 88.2 to 192 kHz requests at 48 kHz
+  (`hw_params` `rate: 48000`; `aplay -q` hides its "rate is not accurate" warning), so 3 s of 96 kHz
+  took 6 s and 192 kHz overran the 8 s timeout. The SAI's `clk_set_rate` was asked for 6.144 MHz,
+  128 × 48 kHz (kprobe on `clk_set_rate`).
+- A `CLK_SET_RATE_PARENT` patch for the RK3528 audio mclk gates, tried first, changed nothing and
+  was dropped.
+- The ELD had `sad_count 0`: `display.py --only hdmi_audio` ran against the default stereo screen
+  (basic audio only: 2 channels, 32 to 48 kHz); only the full run gave it the 8-channel 192 kHz one.
+  `--only` now gives every check its own screen (`OWN_SCREEN_CHECKS`), and `play_reading` names the
+  rate the card opened at when it is not the one asked.
+- Against the 8-channel screen, next2 7.3.9: stock dw-hdmi passes 64, failing the 6 passthrough
+  cases (LPCM, `AUD_CONF1` 0x18); with `0500`, 70 of 70, NLPCM `AUD_CONF2` 0x2 to 192 kHz and HBR
+  0x1 for 8 channels.
