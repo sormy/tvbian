@@ -3106,3 +3106,12 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   `0x7400000`, so a persistent trace buffer cannot be read back on this box either.
 - The deliberate watchdog reset could not run: systemd holds `/dev/watchdog` (`RuntimeWatchdogUSec`
   80 s).
+
+## 2026-12-16 — A fifth reset, in the plain H.264 cases
+
+- Another session's VA suite run on 6.18.68-1, the released `meson_vdec`, lost the box between 16:26
+  and 16:35 UTC, after `va.decode.h264-high`, `h264-main-cavlc` and `h264-baseline` passed. At 16:29
+  the box was 2 min up. The journal is kept in RAM, so nothing survived.
+- The suite's next case is `h264-slices` (x264 `slices=4`, `-bf 3`), which this module decodes to
+  6.3 dB through aborted sessions. The reset at 13:04 came in the damaged-clip cases: both amid
+  H.264 aborts.
