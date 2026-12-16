@@ -672,6 +672,13 @@ having no driver for the VPU's VDIN loopback. Mainline VOP2 on next2 is unchecke
 - `WLR_DRM_FORCE_LIBLIFTOFF=1` changes nothing: the overlay plane (NV12, YU12 and others) has an
   immutable zpos 0 under the primary's 1, and wlroots places planes only above its composition. An
   underlay needs the primary in `AR24` with the video's rectangle transparent.
+- 6.18.68-1 with libliftoff `0015` and `WLR_DRM_FORCE_LIBLIFTOFF=1`, 2026-12-16: the primary turns
+  `AR24`, but Chromium never hands the video over. `browser.py --only h264-1080p60`: 19.3 to 27.1 on
+  screen at full size, 54 at 160 px, 47.6 to 60.4 decoded; `meson_overlay_plane` at `fb=0`
+  throughout. `WAYLAND_DEBUG`: its 27 `create_immed` buffers all 2256x1503 `AR24`, no NV12, no
+  `place_below`; labwc's dmabuf feedback one tranche, flags 0. The same warnings as the M2 Plus,
+  whose video does reach a plane. Next: the two boxes' traces side by side, labwc's format table
+  against the format and modifier the VA driver exports for a meson frame.
 - meson-vdec's H.264 trace at each source resume, about 28 lines a second and a fifth of a core in
   journald, is `dev_dbg` in `linux-meson/0002` since; plays not measured again.
 
