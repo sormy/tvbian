@@ -13,9 +13,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 ## Low
 
 - [ ] **H616: H.264 4K30 in real time**, as the H616 manual lists ("HP@L4.2 up to 4K@30fps"; H313
-      boxes' listings say the same, no H313 datasheet found), about 35 fps for headroom: 29 fps with
-      tiled references, a B picture 38.7 ms. The engine runs at stock's 624 MHz, above the manual's
-      600 MHz `PLL_VE` range; the factory boot0 sets the MBUS as stock.
+      boxes' listings say the same, no H313 datasheet found), about 35 fps for headroom: 29 fps, so
+      a 4K24 film plays in real time and only 4K30 H.264 falls short; with tiled references, a B
+      picture 38.7 ms. The engine runs at stock's 624 MHz, above the manual's 600 MHz `PLL_VE`
+      range; the factory boot0 sets the MBUS as stock.
 - [ ] **H616 display: no `RCQ sync timed out`.** `sun50i-planes` logs it on 7.3.7 now and then: at
       1080i60, the mode otherwise kept at pace (`display.py`'s `rating`), and on 2026-12-06 alone;
       every run of `writeback_self_timed` logs it once, at the modeset back to the screen after the
