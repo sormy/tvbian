@@ -1571,3 +1571,16 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 - `0298`: vblanks on only for a CRTC with a screen; the helper then skips the self-timed one, its
   events already fake vblanks. Its build by `kexec_once.py --kernel=`: no warning, 3 of 3, the run
   2-3 s; 53 writeback, compose and cursor checks passed, no kernel warning or RCQ line.
+
+## 2026-12-16 — The color format property on 7.3
+
+- The connector had no colour-format property: `drm_bridge_connector` attaches it only for an HDMI
+  bridge, and dw-hdmi is not one. 7.3's bridge chain already filters its bus formats by the
+  property's request. `linux-sunxi/0299` attaches it in `sun8i_dw_hdmi_bind` with RGB, 4:2:2 and,
+  where the controller allows it, 4:2:0: the mixer has no YUV 4:4:4 bus format.
+- `display.py --only color_format`, 7.3.9 `sunxi64-next` with `0299` by `kexec_once.py` over the
+  6.18 entry: 4:2:0 at 1080p and 4K60 at 8 bits, 4:2:2 at both, RGB at 4K all sent as asked; 4:4:4
+  not offered. The check now skips a format the connector does not offer and asks for 4:2:0.
+- The first entry hung out of reach: 7.3.9's `aic8800` modules were missing, so no Wi-Fi, and this
+  box's `tvb-base` 9 has no trial guard. The journal, in RAM after 8 s, kept nothing past it. Back
+  by a power cycle on the strip's port 5.

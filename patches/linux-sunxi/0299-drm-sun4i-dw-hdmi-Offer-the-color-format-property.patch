@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 16 Dec 2026 10:00:00 -0500
+Subject: [PATCH] drm/sun4i: dw-hdmi: Offer the color format property
+
+The bridge chain already picks YCbCr 4:2:0 or 4:2:2 where the sink and
+mode call for it, but userspace had no way to ask for one: the bridge
+connector attaches the color format property only for HDMI bridges,
+which dw-hdmi is not. Attach it with the formats the mixer can send,
+RGB, YCbCr 4:2:2 and, where the controller allows it, 4:2:0; the bus
+format negotiation then honours the request.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/drivers/gpu/drm/sun4i/sun8i_dw_hdmi.c
++++ b/drivers/gpu/drm/sun4i/sun8i_dw_hdmi.c
+@@ -276,6 +276,7 @@ static int sun8i_dw_hdmi_bind(struct device *dev, struct device *master,
+ 	struct drm_encoder *encoder;
+ 	struct sun8i_dw_hdmi *hdmi;
+ 	struct sun8i_hdmi_phy *phy;
++	unsigned long formats;
+ 	int ret;
+ 
+ 	if (!pdev->dev.of_node)
+@@ -430,6 +431,13 @@ static int sun8i_dw_hdmi_bind(struct device *dev, struct device *master,
+ 	drm_atomic_helper_connector_reset(connector);
+ 	drm_connector_attach_max_bpc_property(connector, 8, 16);
+ 
++	/* the mixer sends RGB, YCbCr 4:2:2 and 4:2:0, never 4:4:4 */
++	formats = BIT(DRM_OUTPUT_COLOR_FORMAT_RGB444) |
++		  BIT(DRM_OUTPUT_COLOR_FORMAT_YCBCR422);
++	if (connector->ycbcr_420_allowed)
++		formats |= BIT(DRM_OUTPUT_COLOR_FORMAT_YCBCR420);
++	drm_connector_attach_color_format_property(connector, formats);
++
+ 	if (hdmi->quirks->use_drm_infoframe) {
+ 		drm_connector_attach_hdr_output_metadata_property(connector);
+ 

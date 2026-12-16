@@ -10,7 +10,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       kexec, drops 0 (2026-12-16). Closed by the next sunxi64 release, checked on it.
 - [ ] **H616 on 6.18: CEC reads no physical address** where 7.3 reads `1.0.0.0` from the same
       monitor. 👤 a real screen: an EDID override reaches neither kernel's CEC.
-- [ ] **HDMI YCbCr 4:2:0 on request**: the connector offers no colour-format property.
+- [ ] **HDMI YCbCr 4:2:0 on request on 6.18**: its connector offers no colour-format property. 7.3
+      offers RGB, 4:2:2 and 4:2:0 with `linux-sunxi/0299`, each sent as asked (`display.py`'s
+      `color_format` on the H313, 2026-12-16).
 - [ ] **H616: deep suspend, parked.** The H616 has no SCPI core, so TF-A needs its own
       `SYSTEM_SUSPEND`: DRAM self-refresh and a wake path from EL3. Large; s2idle meanwhile.
 
