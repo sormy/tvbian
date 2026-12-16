@@ -282,6 +282,8 @@ TX_INVID0, VP_PR_CD = 0x0200, 0x0801
 # max bpc 10 on a 4:2:0-capable screen: 10-bit RGB where it fits HDMI 2.0, 10-bit YCbCr 4:2:0 at
 # 4K60 where 10-bit RGB would need 742.5 MHz; (AVI format, TX_INVID0, VP_PR_CD)
 DEEP_COLOUR_CASES = [(1920, ("RGB", 0x03, 0x50)), (3840, ("YCbCr 4:2:0", 0x0B, 0x50))]
+# the vendor 6.1 kernel's own: 4:2:0 only past HDMI 1.4's rate, and 30-bit colour
+VENDOR_DEEP_COLOUR = {"color_format": 3, "color_depth": 10}
 # a colour away from both ends, and the CRTC gamma curves it goes through
 GAMMA_SIGNAL = (105, 174, 49)
 GAMMA_TABLES = (
@@ -3388,6 +3390,11 @@ class Box:
             print("SKIP deep colour: no HDMI connector, or no dw-hdmi register map in debugfs")
             return
         judged = dt_compatible(DEEP_COLOUR_HDMI) and "hdmi_output_format" not in props
+        # the vendor 6.1 kernel takes depth and 4:2:0 from its own properties, not max bpc alone
+        vendor = {k: v for k, v in VENDOR_DEEP_COLOUR.items() if k in props}
+        before = {props[k][0]: props[k][1] for k in vendor}
+        if vendor:
+            self.drm.commit({self.hdmi_connector: {props[k][0]: v for k, v in vendor.items()}})
         mode = self.mode
         for width, want in DEEP_COLOUR_CASES:
             modes = [m for m in self.connector_modes() if m.hdisplay == width and m.vrefresh == 60]
@@ -3404,6 +3411,8 @@ class Box:
                 self.check(f"deep colour: {line}", not error and got == want, f"(errno {error})")
             else:
                 print(f"RECORD deep colour: {line}")
+        if before:
+            self.drm.commit({self.hdmi_connector: before})
         self.set_mode(mode)
         self.hdmi_sdr(props, 8)
 

@@ -526,3 +526,12 @@ The vendor kernel, 6.1: its patches and fixes.
   Cluster0 at 8× alone five times, and under a transparent full-screen ARGB8888 plane at 8× (five),
   6× and 4× (three each): no underrun in 16 holds. The underrun needs what only the playing session
   has: the decoder's real AFBC frames or the compositor's commits around them.
+
+## 2026-12-16 — 4K60 in 10 bits on 6.1 is behind the vendor's own properties
+
+- `display.py --only deep_colour` on 6.1.172 failed at 4K60: max bpc 10 gave 8-bit RGB. The vendor's
+  `dw_hdmi_rockchip_select_output` takes the format from its `color_format` property, RGB by
+  default, and 10 bits only where that format fits; 10-bit RGB at 4K60 does not.
+- With `color_format` `ycbcr420` (4:2:0 only past HDMI 1.4's rate) and `color_depth` 30-bit, the M2
+  Plus and the HK1 send 4K60 as 10-bit 4:2:0 (`TX_INVID0` 0x0b, `VP_PR_CD` 0x50) and 1080p60 as
+  10-bit RGB. The check now sets them where the connector has them; both cases pass on both boxes.
