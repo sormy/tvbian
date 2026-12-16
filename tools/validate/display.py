@@ -1239,7 +1239,12 @@ def play_reading(card, channels, rate, read, timeout=5.0, sample="S32_LE"):
             break
         time.sleep(0.05)
     seen = read() or {}
-    error = play.communicate(timeout=timeout + PLAY_SECONDS)[1].strip().split("\n")[0]
+    try:
+        error = play.communicate(timeout=timeout + PLAY_SECONDS)[1].strip().split("\n")[0]
+    except subprocess.TimeoutExpired:
+        play.kill()
+        play.wait()
+        error = f"hung: aplay still running after {timeout + PLAY_SECONDS:.0f} s"
     return time.monotonic() - started, error, seen
 
 

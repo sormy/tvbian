@@ -3160,3 +3160,16 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
 
 - No 50 m or poor cable to hand: the owner cancelled the check. The tuning stays as ported, its
   vendor values, tried on no long cable.
+
+## 2026-12-16 — HDMI passthrough on next2, and its rates past 48 kHz
+
+- The HK1, next2 7.3.9 by `kexec_once.py`, `display.py --only hdmi_audio`: IEC 61937 passthrough
+  went out as LPCM, `AUD_CONF1` 0x18 and `AUD_CONF2` 0x4, at every rate, as the item said.
+- `linux-sunxi/0500` (Jernej Skrabec's dw-hdmi IEC958 and HBR support, carried for the H616) added
+  to `packages/kernel/rk35xx-next2/series` after next2's dw-hdmi patches: it applies and builds. Its
+  `dw-hdmi-i2s-audio.ko` swapped in: passthrough at 32, 44.1 and 48 kHz passes, NLPCM with the
+  21-bit BPCUV word; LPCM unchanged, 10 cases passing as before.
+- Past 48 kHz, with and without `0500`: 88.2 and 96 kHz play 3 s of LPCM in 5.6 and 6.0 s; 176.4 and
+  192 kHz hang `aplay`, LPCM and passthrough alike. The 8-channel HBR case is not offered.
+- `display.py`'s `play_reading` died on the first hang (`subprocess.TimeoutExpired`); it now kills
+  `aplay` and reports the hang as the case's failure.
