@@ -680,6 +680,16 @@ having no driver for the VPU's VDIN loopback. Mainline VOP2 on next2 is unchecke
   `place_below`; labwc's dmabuf feedback one tranche, flags 0. The same warnings as the M2 Plus,
   whose video does reach a plane. Next: the two boxes' traces side by side, labwc's format table
   against the format and modifier the VA driver exports for a meson frame.
+- Not the cause, each tried on the M2 Plus (6.1.172, the held stack,
+  `browser.py --only h264-1080p60`, `WAYLAND_DEBUG`), 2026-12-16, whose video kept its plane at 59.6
+  to 60 on screen in every case: labwc's dmabuf formats (`wayland-info`: NV12 LINEAR, ARM_16X16 and
+  INVALID, the same table on both boxes, no AFBC listed, yet AFBC frames are taken); AFBC
+  (`/etc/chromium.d/zzz-probe` with `TVB_VA_AFBC=0`: 24 linear NV12 buffers handed over); two
+  objects a frame (a probe build of `backend_mpp.c` exporting each plane as its own object: 23
+  handed over). Chromium 140's `vaapi_wrapper.cc` takes several objects. The M20's frames go out as
+  the surface's own backing anyway, one linear object, as `pictures_stay_with_surface` is the
+  request backend's alone. Its overlay code logs by `DVLOG`, compiled out of a release build. Next:
+  a `--trace-startup` run on the M20 for viz's overlay decision.
 - meson-vdec's H.264 trace at each source resume, about 28 lines a second and a fifth of a core in
   journald, is `dev_dbg` in `linux-meson/0002` since; plays not measured again.
 
