@@ -4,11 +4,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
-- [ ] **H616: a video plays whole while the stream encodes**: the H.264 decoder and encoder share
-      the one VE. On the H313, 6.18.68-1, an FFmpeg `h264_vaapi` encode of 1616x1080 at 55 a second
-      makes a 1080p60 H.264 mpv drop 112 pictures in 10 s, none without it (2026-12-16, the desktop
-      session's measure). Next: how cedrus and cedrus-enc share the engine, and whether the decoder
-      can go first.
+- [ ] **H616: the decoder goes before the encoder on the one VE**: an H.264 encode beside a 1080p60
+      H.264 decode makes the decode drop pictures, the two sharing the engine; measured in
+      `desktop.md`'s "The H313 plays 1080p60 without drops while it streams". Next: how cedrus and
+      cedrus-enc take the engine, and whether a decode job can go first.
 - [ ] **H616 on 6.18: CEC reads no physical address** where 7.3 reads `1.0.0.0` from the same
       monitor. 👤 a real screen: an EDID override reaches neither kernel's CEC.
 - [ ] **HDMI YCbCr 4:2:0 on request**: the connector offers no colour-format property.
