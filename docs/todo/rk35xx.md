@@ -8,8 +8,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       SCMI, a fragment-heavy 1080p draw takes 28.9 ms fresh from boot and 40.0 ms at the same 800
       MHz once devfreq has set any lower rate, pinned back or not, devfreq and `scmi_clk_gpu`
       reading 800 MHz throughout (2026-12-15, cool). 700 and 600 MHz are honoured (41.7, 45.5 ms).
-      The 3518's 700-and-800 table held 36.4 ms through 94 suspends. Next: what SCMI's PVTPLL sets
-      on the way back up, against the vendor's Mali driver.
+      The 3518's 700-and-800 table held 36.4 ms through 94 suspends. The factory GPU table names
+      `rockchip,pvtm-pvtpll` but no `rockchip,pvtpll-avg-offset`, so the vendor's
+      `rockchip_pvtpll_calibrate_opp` does not run for the GPU either. Next: the same draws on the
+      vendor kernel's own Mali driver, after a rate change.
 - [ ] **The film plane in the mixed mode is black.** Only a client filling Rockchip's own
       `HDR_EXT_DATA` blob reaches it, as Android's composer does; nothing on TVBian does, only
       `display.py`. An HDR film at zpos 0 under SDR planes (`HDR_BYPASS`): the SDR planes map
