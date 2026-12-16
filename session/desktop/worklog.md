@@ -1215,3 +1215,18 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   to 41.4 received, 37.0 to 39.1 new pictures, 54 ms; H.264 34.0 to 34.1, 26.3 to 31.5, 71 ms.
   Nothing older or torn, Sunshine never restarted, no abort in the journal.
 - A first pass came out `UNTESTED`: swayidle had locked the hour-old session.
+
+## 2026-12-15 — the H313's encoder during a stream; LibreELEC's Amlogic patches
+
+- LibreELEC's `projects/Amlogic/patches/linux` (232 patches): no encoder, VDIN or GE2D. It carries a
+  new stateless decoder, `amvdec` (MPEG-2, H.264, HEVC, VP9, VC-1, AV1; replaces staging
+  `meson-vdec`), a G12+ deinterlacer, dw-hdmi deep colour and HDR, and a `videobuf2-dma-contig`
+  dma-buf CPU-sync fix, which we carry only on `rk35xx-next2`.
+- The H313's VA request backend asks for non-coherent CAPTURE buffers with cache hints (Cedrus
+  `0813`), and `sunxi64` lacks that fix. Probed on 6.18.68-1: a VA decode read back through
+  `hwdownload` matched software frame for frame, 300 of 300 in H.264 and in HEVC. No fault; nothing
+  changed. The M20's `v4l2m2m` backend never asks for non-coherent buffers.
+- `stream.py` with a private trace instance on `v4l2_qbuf`/`v4l2_dqbuf` (the `vb2_v4l2_*` events
+  never fire here): Sunshine queued 28.4 encodes a second, qbuf to dqbuf 8.9 ms median, 18.8 p90, an
+  encode in flight 33% of the window. mpv decoded at 59.8. The encoder idles two thirds of the time:
+  the stream's limit is before it. The todo's "video engine is the limit" was wrong.

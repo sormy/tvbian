@@ -492,10 +492,10 @@ to probe:
       where lima returns `EGL_BAD_ALLOC`. A Mesa patch upstream can take.
 - [ ] **Sunshine streams the H313's desktop at 60**: 35 to 38 received a second, host latency 62 to
       69 ms, with the writeback at 59.7 (6.18.68-1, Sunshine `0004` sizing its buffer to whole
-      macroblocks). The video engine is the limit: its H.264 VA encode at 1616x1080 runs 53 a second
-      alone, 18.6 ms a frame, and shares the engine with mpv's decode of the clip. With a VP9
-      1080p60 clip playing instead of H.264: 40.9 to 41.4 received, 37.0 to 39.1 new pictures, 54
-      ms.
+      macroblocks). The encoder is not the limit: in a 28-a-second stream (2026-12-15, `v4l2_qbuf`
+      and `v4l2_dqbuf` traced) each encode took 8.9 ms median, 18.8 p90, a job in flight a third of
+      the time; Sunshine hands it no more. Where it waits is not yet traced. With a VP9 1080p60 clip
+      playing instead of H.264: 40.9 to 41.4 received, 37.0 to 39.1 new pictures, 54 ms.
 - [ ] **Moonlight shows a writeback stream's black as black**: its Vulkan renderer shows every
       stream as full range, so the writeback writes full range for a stream (`Broadcast RGB` on its
       connector, asked by wlroots `0010`) and Sunshine `0004` labels it so. On the H313 with
