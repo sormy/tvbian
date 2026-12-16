@@ -231,7 +231,16 @@ int main(int argc, char **argv)
             if (c->frame && (c->ready || c->failed)) {
                 copy_time += now() - c->asked;
                 zwlr_screencopy_frame_v1_destroy(c->frame);
-                /* the picture before is read now, while this one may still be written */
+                /* WBCOPY_READ_AT_ONCE: this picture is read on its ready, as an encoder handed it
+                 * would; otherwise the one before is read now, while this one may still be written */
+                if (getenv("WBCOPY_READ_AT_ONCE") && c->ready) {
+                    count_order(&order, read_number(c->filled));
+                    if (!pool_size)
+                        nv12_destroy(&c->fresh);
+                    c->frame = NULL;
+                    i--;
+                    continue;
+                }
                 if (held.filled) {
                     count_order(&order, read_number(held.filled));
                     if (!pool_size)

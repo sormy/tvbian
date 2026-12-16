@@ -1265,3 +1265,10 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - On that kernel two Sunshine `0009` streams: 26.2 and 36.1 received, 8.3 and 1.7 new pictures, 28
   and 6 older. Reading each picture one capture later without the fence wait stays right in
   `wbcopy`, so an early read is not yet shown. The box is back on 6.18.68-1.
+- Same kernel again: `wbcopy` reading each picture the moment `ready` comes, fenced and unfenced,
+  one and two in flight: every picture new and in order. 200 s with new buffers each frame: 2 to 5
+  repeated with two in flight, none older. Sunshine `0009` streams: 36.1 received with 35.1 new,
+  then 2.6 new with 9 older, then 35.4 and 35.5 new. With the two stale runs before, 3 of 6 stale,
+  each one from its start to its end, the clean ones clean throughout: something set once per
+  stream. Its log is the same in a clean run. The encoder waits for the buffer's write fence
+  (`encode.c`, `SYNC_PATIENCE_MS` 1000).

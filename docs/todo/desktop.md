@@ -463,8 +463,9 @@ to probe:
       refresh, 30 a second, and labwc flips at 30 while captured. A kernel with it captures 60 a
       second, every picture new and in order (`research/writeback-capture-rate`), but a Sunshine
       `0009` stream from it received 26 and 36 a second with 8.3 and 1.7 new pictures (2026-12-15,
-      kexec of a local build). Sunshine's side, not the capture's: which read comes early is not yet
-      probed.
+      kexec of a local build). Of 6 streams, 3 stale from start to finish and 3 clean at 35 new a
+      second: a state set once per stream in Sunshine or the VA encoder. The capture never goes
+      stale: `wbcopy` read each picture at once, unfenced, and for 200 s with new buffers.
 - [ ] **A stream stays live after its output is turned off and on**: on the H313 (6.18.68-1, local
       wlroots, labwc, Sunshine), the first stream after HDMI was turned off and on was black (Y 16)
       or nearly, 4 of 4, each with one refused commit
