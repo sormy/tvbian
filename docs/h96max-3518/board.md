@@ -58,7 +58,8 @@ Not a spec — one box, one kernel. If yours lands in the same ballpark, nothing
 | SD, high speed     | **22.8 MB/s read · 19.7 write**, 1913/393 IOPS: the 50 MHz bus          |
 | USB 3 sequential   | **389 MB/s read · 360 MB/s write** — SuperSpeed, UAS, ~18% of one core  |
 | USB 3 random 4K    | **9,120 read / 8,380 write IOPS** (35.6 / 32.7 MB/s)                    |
-| GPU                | **glmark2 41** at 1080p (lima, Mali-450)                                |
+| GPU                | **core on SCMI, 800 MHz**: a 1080p draw 36.4 ms, 98.6 on the CRU's 498  |
+| GPU soak           | 10 min loaded, **48 °C** at most, no warning, 2026-12-15                |
 | 4K read by the CPU | next2: **11.6 fps** uncached · **49 fps** with `cacheable=1`, bit-exact |
 | 4K VP9 profile 2   | next2: **63.8 fps**, frame to frame 14.9 ms median, 17.8 ms worst       |
 | 4K JPEG decode     | next2: **84 fps**, every frame bit-exact · vendor MPP 75.5 fps          |

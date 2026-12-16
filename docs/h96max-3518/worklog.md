@@ -3016,3 +3016,12 @@ card once the same DDR blob was on its eMMC. The eMMC's FIT is 2026.10 again.
 
 - 6.1.172 reads `pvtm=1556`, bin 5; 6.1.172 and 6.12.69 both run 1200 and 1416 MHz at 900 mV, the
   RK3518 table's bin-5 value. Stock's 912.5 mV was bin 4, from its reading of 1539.
+
+## 2026-12-15 — the GPU's core on SCMI
+
+- `board.patch`: the GPU's `core` on `SCMI_CLK_GPU` and `bus` on `ACLK_GPU_MALI`, as the HK1's; it
+  had both on `ACLK_GPU_MALI`, which stops at 498 MHz. `mali-supply` stays the factory's `vdd_cpu`.
+- 6.1.172 by `kexec_once.py --tree=`: `gpuprobe.py`'s fragment-heavy 1080p draw 36.4 ms, 98.6 on the
+  committed tree; devfreq 800 MHz; `vdd_cpu` 914 mV.
+- 10 min of mesh draws, 94 runs, the GPU suspended between them: 48 °C at most, the draw still 36.4
+  ms, no lima, SCMI or thermal line in `dmesg`.
