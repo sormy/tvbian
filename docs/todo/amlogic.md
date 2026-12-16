@@ -201,7 +201,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       at `0xd015e000`, 0x2400 long, with SPI 150, `RESET_GE2D` and the `G2D` gate. The VPU node's
       `0xd0100000`, 0x100000, claims that range: it narrows first. The factory tree's `ge2d` node
       clocks it by `CLKID_VAPB_MUX`, `CLKID_G2D` and a GE2D gate, and the translator drops it;
-      `meson-ge2d` takes one clock (the AXG's `CLKID_VAPB`), so the GXL needs `CLKID_G2D` beside it.
+      `meson-ge2d` takes one clock (the AXG's `CLKID_VAPB`). Tried on the M20, 6.18.68-1, by
+      `kexec_once.py --tree=` with the node and the VPU's range narrowed to 0x5e000: the driver
+      probes as `/dev/video3` beside meson-drm, and a 256x256 XRGB copy completes with every output
+      byte 0, with VAPB alone and with VAPB and `CLKID_G2D` both enabled (2026-12-16). The AXG's
+      driver writes buffer addresses to `GE2D_*_BADDR_CTRL`; the GXL's older block addresses buffers
+      by canvas, so it needs a canvas path (`meson-canvas`, the canvas index registers) in the
+      driver.
 - [ ] **The factory microcode our decoder does not drive**: the M20's `video_ucode.bin` also holds
       `gxl_h263` (an H.263 decoder), `gxl_mjpeg_multi` and the AVS builds. Whether `0060`'s
       multi-instance MPEG-4 decodes interlaced and quarter-pel MPEG-4 closer to software.
