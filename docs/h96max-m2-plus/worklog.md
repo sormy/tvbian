@@ -1057,3 +1057,11 @@ MPP 1.1.0's `osal/mpp_soc.c`, the `rk3528` entry, against `patches/ffmpeg/`; not
   critical at 120 °C. By hand, its states 2, 3 and 4 took the GPU to 600, 500 and 300 MHz (draws
   45.6, 54.1, 68.6 ms); state 1 left it at 800, not 700. The unloaded draw then read 40.2 ms, not
   28.9.
+
+## 2026-12-15 — the Mac's Wi-Fi holes end on channel 149
+
+- The same 20 Mbit/s UDP stream from a wired desktop to the Mac on Wi-Fi, 90 s a run: on the old
+  channel (the boxes at 5200 MHz) 3 and 29 holes, 150 packets lost every 12.8 s; so the holes were
+  the Mac's receiving, not the boxes' sending.
+- The owner moved the router and the Mac to channel 149: two runs, 162,000 of 162,000 each, no hole.
+  Every box followed: `iw dev wlan0 info` shows channel 153 (5765 MHz), 80 MHz wide.
