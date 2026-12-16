@@ -1280,3 +1280,15 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   asks for the frontmost app at each poll and reports the order UNTESTED when another one was in
   front: of 3 runs after, 2 UNTESTED, 1 read 34.8 new, 0 older. The H313's remaining gap is the
   rate: 35 received a second against 60.
+- 2026-12-16, H313 on the local build with `0836`, finding what holds a stream at 35 a second.
+  During a 40 s stream: 17.6 % idle across 4 cores, labwc 61 % of a core, Sunshine's audio threads
+  and PipeWire about 90 % together, for a clip without sound. `stream_audio = disabled` in
+  `sunshine.conf`: 55.5 received, 57 % idle; but 12 to 19 new pictures a second. 379 writeback jobs
+  in 10 s, 600 vblanks. A read sync (`DMA_BUF_SYNC_START`) around the VA driver's `copy_input`
+  changed nothing (11.2, 13.0 new): reverted. A probe build reading the clip's number from each
+  buffer the encoder takes: 892 encodes, 457 the same number as the one before, steps of 6 and 7
+  between: the screen itself changed every sixth or seventh frame. mpv's `frame-drop-count` over its
+  IPC socket: 450 drops in 10 s of that stream. Without Sunshine, 10 s each: `wbcopy` damage and
+  plain copies, one and two in flight, 0 or 1 drops; FFmpeg's `testsrc2` at 55 a second without an
+  encode 0, with `h264_vaapi` 112, at 35 a second 96. The decoder and the encoder share the H313's
+  video engine.
