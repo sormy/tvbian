@@ -123,17 +123,19 @@ decoder driver or in the VA driver.
 - [ ] 👤 On the M2 Plus on 6.1, a YouTube video left for another page, as you left it before:
       whether its picture stays on screen. Leaving by a page load or by YouTube's logo clears it.
 - [ ] **VP9 4K60 in Chromium at its rate on every run on 6.1**: on the M2 Plus `mse.fullscreen`
-      falls short in 2 of 5 VP9 rounds, each run after other 4K60 cases (2026-12-16): 43.9 and 54.7
-      on screen, 18.5 and 5.8 dropped a second, 60 decoded. No display underrun logged, no thermal
-      or clock cap (67 °C, 2016 MHz): frames decoded in time are dropped before they are presented.
-      A failing run's trace (`--trace-startup`, 52.5 on screen): the GPU process swaps every 33.3 ms
-      or sooner, while the renderer's `VideoFrameSubmitter::SubmitFrame` stops for over 34 ms 46
-      times in 15 s, over 100 ms 7 times: the renderer stalls:
+      falls short in 4 of 21 VP9 rounds, the first two after other 4K60 cases (2026-12-16): 43.9 and
+      54.7 on screen, 18.5 and 5.8 dropped a second, 60 decoded. No display underrun logged, no
+      thermal or clock cap (67 °C, 2016 MHz): frames decoded in time are dropped before they are
+      presented. A failing run's trace (`--trace-startup`, 52.5 on screen): the GPU process swaps
+      every 33.3 ms or sooner, while the renderer's `VideoFrameSubmitter::SubmitFrame` stops for
+      over 34 ms 46 times in 15 s, over 100 ms 7 times: the renderer stalls:
       `MojoVideoDecoder::OnVideoFrameDecoded` on its `Media` thread runs past 34 ms 105 times (worst
       140 ms) and `VideoFrameSubmitter::OnBeginFrame` on `VideoFrameCompositor` 175 times (worst 237
       ms), with nothing traced inside either. A passing full-screen play keeps the four cores 39 %
-      busy. Next: what those threads wait on (`wchan`, state) during a failing run. H.264 and HEVC
-      4K60 hold 58.8 to 60 in every case of the same runs.
+      busy. Sampled every 10 ms in 9 passing rounds, both threads sleep in `futex_wait_queue` 63 to
+      74 % of the time. In all, 4 of 21 rounds failed on 2026-12-16, none of the last 9; a failing
+      round's samples not yet caught. H.264 and HEVC 4K60 hold 58.8 to 60 in every case of the same
+      runs.
 - [ ] **A video at 160 px on 6.1 without a display underrun**: on the M2 Plus H.264 through MSE and
       VP9 from a file at 160 px show 60 a second with `POST_BUF_EMPTY` at VP0.
 - [ ] **Chromium's call shown at its received rate on 6.1**: on the M2 Plus 30 a second sent and

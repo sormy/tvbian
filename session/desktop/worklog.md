@@ -1350,3 +1350,9 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   `VideoFrameCompositor`, `VideoFrameSubmitter::OnBeginFrame` 175 times, worst 237 ms; no slice
   traced inside either. A passing VP9 4K60 full-screen file play, sampled over 8 s from
   `/proc/stat`: 39 % of the four cores busy.
+- `mse.fullscreen` alone (a scratch `browser.py` with full screen only), 11 more rounds with a
+  sampler of the renderer's `Media` and `VideoFrameCompo` threads every 10 ms: 53.3 on screen in
+  one, 58.4 to 60 in the rest. In passing rounds both threads sleep in `futex_wait_queue` 63 to 74 %
+  of samples, `R` 17 to 29 %. The failing round's samples were lost to a sampler that hung, and its
+  `schedstat` read printed nothing. VP9 4K60 rounds today: 21, of which 4 failed (43.9, 54.7, 52.5,
+  53.3 on screen), none of the last 9. Parked.
