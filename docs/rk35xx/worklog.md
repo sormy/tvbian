@@ -514,3 +514,11 @@ The vendor kernel, 6.1: its patches and fixes.
   to 135 lines, past 8×, is refused (`max_downscale_factor` 8).
 - So the fetch rate alone is in reach. What a playing video adds: the decoder's writes beside the
   fetch, and a new AFBC picture each frame. A kernel refusal at 8× is not warranted.
+- The M2 Plus's underruns go on past a pause (decoder idle, picture still); its desktop is a
+  full-screen 2256x1504 ARGB layer on Esmart0 over the video; DDR held at 786 MHz (from the desktop
+  session). On the HK1, the same layout, a transparent full-screen ARGB8888 plane over the 8× AFBC
+  picture on Cluster0: 4×, 6× and 8×, three holds each, no underrun; 8× five more times with a GPU
+  draw loop (`gpuprobe.py surface mesh`) beside it, no underrun. VOP clocks are the same on both
+  boxes (`aclk_vop` 498 MHz, `dclk_vop0` 235.7 MHz at this mode).
+- Not reproduced off the M2 Plus. What the HK1 hold lacks: the decoder's real, compressed AFBC
+  frames, a 1080-line source crop (8.0×, where 1088 to 136 is the same ratio), and that board.
