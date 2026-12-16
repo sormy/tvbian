@@ -1335,3 +1335,7 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   dropped; `160px` 59.9 on screen yet 15.5 dropped. Two runs of VP9 alone after: all 20 cases pass,
   58.1 to 60 on screen, at most 1.8 dropped (`mse.page`). After them `soc-thermal` 67 °C, the CPU's
   cap 2016 MHz, no thermal line in the kernel's log. Filed in `desktop.md`.
+- `browser.py --only '^(h264|hevc|vp9)-4k60$'`, twice back to back: 59 of 60 cases pass, 58.8 to 60
+  on screen; run 1's VP9 `mse.fullscreen` failed again, 54.7 on screen, 5.8 dropped, 60 decoded.
+  `journalctl -k` holds no VOP2 underrun in the runs' time, only `stream.py`'s output-off check an
+  hour before.
