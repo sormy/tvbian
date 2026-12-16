@@ -23,9 +23,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
-- [ ] **A kexec into 7.3.8 comes up past SCPI's probe**: a pstore record of unknown date holds a
-      7.3.8 boot's NULL dereference 2.6 s in, `scpi_handle_remote_msg` from
-      `platform_mhu_rx_interrupt`: an SCP reply after SCPI's probe gave up. See the appendix.
 - [ ] **Unbrick from the mask ROM.** Needed only once the eMMC's bootloader is gone; the factory
       U-Boot's burning gadget covers every other path. A USB-boot BL2 from
       `stock/h96max-m20/loader-stages/bl2.sign` and `acs.bin` (format v3), repacked with `gxlimg`
@@ -45,3 +42,5 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - Not reproduced: 12 kexecs into 7.3.8 from 7.3.8, SCPI up each time; test kernels failing the probe
   and sending a request left to time out just before clearing `scpi_info`, then sleeping 50 ms, got
   no late reply and no crash.
+- Closed 2026-12-15: six kexecs from 6.18.68-1 into 7.3.9 that day came up past SCPI's probe, on the
+  network each time.
