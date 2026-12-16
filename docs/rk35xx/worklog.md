@@ -535,3 +535,14 @@ The vendor kernel, 6.1: its patches and fixes.
 - With `color_format` `ycbcr420` (4:2:0 only past HDMI 1.4's rate) and `color_depth` 30-bit, the M2
   Plus and the HK1 send 4K60 as 10-bit 4:2:0 (`TX_INVID0` 0x0b, `VP_PR_CD` 0x50) and 1080p60 as
   10-bit RGB. The check now sets them where the connector has them; both cases pass on both boxes.
+
+## 2026-12-16 — AFBC rotation by 90 and 270 on 6.1: the directions were swapped
+
+- `display.py --only rotation` on the HK1, 6.1.172: Cluster0's `rotate-90` and `rotate-270` on an
+  AFBC quadrant pattern were accepted and read back by writeback as the other one: rotate-90 showed
+  rotate-270's picture and the reverse. DRM turns counter-clockwise; the window's bits clockwise.
+- `drm-rockchip-vop2-rotation-counter-clockwise` sets each bit from the opposite DRM rotation; the
+  AFBC transform offsets already follow the bit set. With it, by `kexec_once.py`: all 17 rotation
+  cases pass, rotate-90 and rotate-270 AFBC whole and cropped included.
+- BG24 writeback passes on this kernel (`writeback_formats`); 3D frame packing goes out as one 2D
+  picture, 1080 active lines of 2205, no 3D payload.

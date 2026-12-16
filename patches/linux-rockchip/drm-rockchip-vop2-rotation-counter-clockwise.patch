@@ -1,0 +1,25 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] drm/rockchip: vop2: Turn by DRM's rotation, counter-clockwise
+
+DRM's rotate-90 turns a plane counter-clockwise; the Cluster window's
+own 90-degree turn is clockwise. Asked for rotate-90 the RK3528 showed
+a rotate-270 picture and the other way round, read back by writeback.
+Set each window bit from the opposite DRM rotation: the AFBC transform
+offsets already follow the hardware's own direction.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+@@ -7695,8 +7695,9 @@
+ 
+ 	vpstate->xmirror_en = (pstate->rotation & DRM_MODE_REFLECT_X) ? 1 : 0;
+ 	vpstate->ymirror_en = (pstate->rotation & DRM_MODE_REFLECT_Y) ? 1 : 0;
+-	vpstate->rotate_270_en = (pstate->rotation & DRM_MODE_ROTATE_270) ? 1 : 0;
+-	vpstate->rotate_90_en = (pstate->rotation & DRM_MODE_ROTATE_90) ? 1 : 0;
++	/* the hardware turns clockwise, DRM counter-clockwise */
++	vpstate->rotate_270_en = (pstate->rotation & DRM_MODE_ROTATE_90) ? 1 : 0;
++	vpstate->rotate_90_en = (pstate->rotation & DRM_MODE_ROTATE_270) ? 1 : 0;
+ 
+ 	if (vpstate->rotate_270_en && vpstate->rotate_90_en) {
+ 		DRM_ERROR("Can't rotate 90 and 270 at the same time\n");

@@ -56,8 +56,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       idle box 2 h up, 41.9 at 160 px and 46.1 in the MSE overlay; VP9, H.264 and HEVC at 4K60 and
       H.264 and HEVC at 1080p60 every picture; the DDR at 786 MHz. The short plays move from run to
       run; the 8 times shrink at 160 px holds on its own.
-- [ ] **The display features `display.py` finds missing**: AFBC rotation by 90 and 270, 3D frame
-      packing, BG24 writeback; on the HK1.
+- [ ] **The display features `display.py` finds missing**: 3D frame packing, sent as one 2D picture
+      with no 3D InfoFrame payload; on the HK1.
 - [ ] **4K60 video on a display plane in the desktop.** The GPU composites 4K at about 46 fps, so
       mpv drops frames wherever `labwc` composites the video.
 - [ ] **The GPU on stock's SCMI clock**, 800 MHz instead of the CRU's 498 MHz cap, on every board,
