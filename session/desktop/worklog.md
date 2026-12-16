@@ -1230,3 +1230,13 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   never fire here): Sunshine queued 28.4 encodes a second, qbuf to dqbuf 8.9 ms median, 18.8 p90, an
   encode in flight 33% of the window. mpv decoded at 59.8. The encoder idles two thirds of the time:
   the stream's limit is before it. The todo's "video engine is the limit" was wrong.
+- Where the H313's stream waits (`waits.sh`, 4 s of a 27-a-second stream): Sunshine's encode thread
+  waits 2.15 s on its capture thread and 1.11 s on Cedrus; the capture thread 1.69 s on the
+  writeback's interrupt and 1.30 s on labwc. labwc is on the CPU 2.30 s of the 4, waits 0.85 s on
+  the display's vblank.
+- labwc's profile (`perf`, 999 Hz, 4 s): 57% kernel, flat. `drm_prime_fd_to_handle_ioctl` 9.1%,
+  `drm_gem_close_ioctl` 4.7%, dma-buf map and unmap with cache clean and invalidate about 8%.
+  `strace` for 2 s: 80 `PRIME_FD_TO_HANDLE`, 193 `GEM_CLOSE`; labwc holds 40 `videobuf2_dma_contig`
+  dma-bufs of 6266880 bytes, mpv's Cedrus pictures. Each picture is imported anew each frame, its 6
+  MB cleaned from the cache for the display. Which side drops the import (mpv's buffers or wlroots'
+  cache) not yet read. DWARF call graphs gave no user frames.
