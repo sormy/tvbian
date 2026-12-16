@@ -491,9 +491,11 @@ to probe:
       macroblocks). The encoder is not the limit: in a 28-a-second stream (2026-12-15, `v4l2_qbuf`
       and `v4l2_dqbuf` traced) each encode took 8.9 ms median, 18.8 p90, a job in flight a third of
       the time; Sunshine hands it no more: its capture thread waits on the writeback's interrupt and
-      on labwc, and labwc runs 2.3 s of every 4, a fifth of it re-importing mpv's decoded pictures
-      each frame. With a VP9 1080p60 clip playing instead of H.264: 40.9 to 41.4 received, 37.0 to
-      39.1 new pictures, 54 ms.
+      on labwc, and labwc runs 2.3 s of every 4, a fifth of it importing Sunshine's NV12 buffer,
+      allocated anew each frame. Pooling it as `0009` pools RGB cut the imports tenfold but showed
+      old frames: the encoder reads an NV12 frame in place, so a buffer is reused only once its
+      encode is done. With a VP9 1080p60 clip playing instead of H.264: 40.9 to 41.4 received, 37.0
+      to 39.1 new pictures, 54 ms.
 - [ ] **Moonlight shows a writeback stream's black as black**: its Vulkan renderer shows every
       stream as full range, so the writeback writes full range for a stream (`Broadcast RGB` on its
       connector, asked by wlroots `0010`) and Sunshine `0004` labels it so. On the H313 with
