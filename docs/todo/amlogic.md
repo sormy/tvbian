@@ -14,17 +14,19 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       0x423f8 at 4080 wide. 30 min of the GLES runs alone and of the decodes alone stayed up;
       6.18.68 never reset. `pstore` held nothing after either reset, though 7.3.9 panics on a soft
       lockup and keeps a panic's log in RAM: a hang no lockup detector reports, as a bus hang on a
-      powered-off block would be. Next: a debug build with `PSTORE_FTRACE`, the function tracer's
-      last calls kept across the watchdog's reset, under the loop.
-- [ ] **Aborted H.264 sessions never hang the box**: twice on 2026-12-15 the M20 (6.18.68-1) reset
-      by its watchdog mid-way through the VA suite, once after
-      `H.264 firmware made no progress for     2000 ms` (status 0x83, mpc 0x5d). Not reproduced on
-      the same kernel since: 48 decodes of `h264-high` and `h264-baseline` through each path,
-      `h264-slices` through VA with 13 064 aborts, and the whole VA suite with eight such stalls,
-      each ending in an abort, the box up. A third reset that night, 98 s into a VA suite run, with
-      the module of today's tree (`0078` to `0081` over 6.18.68) loaded: the suite past its package
-      checks, no log kept (the journal is in RAM). The same module through a whole suite at once
-      after: no reset. Four suite runs on the released module: no reset. Next: the soak with
+      powered-off block would be. A build with `PSTORE_FTRACE`: `record_ftrace` on, every function
+      logged, reset the box within 2 min, nothing kept (2026-12-16). Next, 👤 the owner's choice:
+      7.3's persistent trace buffer (`reserve_mem`, a boot-mapped instance) filtered to `meson_vdec`
+      and `lima`, which only a 7.3.9 booted with the same parameters reads back, so 7.3.9 the menu's
+      default during the hunt, not entered by `kexec_once`.264 sessions never hang the box**: twice
+      on 2026-12-15 the M20 (6.18.68-1) reset by its watchdog mid-way through the VA suite, once
+      after `H.264 firmware made no progress for     2000 ms` (status 0x83, mpc 0x5d). Not
+      reproduced on the same kernel since: 48 decodes of `h264-high` and `h264-baseline` through
+      each path, `h264-slices` through VA with 13 064 aborts, and the whole VA suite with eight such
+      stalls, each ending in an abort, the box up. A third reset that night, 98 s into a VA suite
+      run, with the module of today's tree (`0078` to `0081` over 6.18.68) loaded: the suite past
+      its package checks, no log kept (the journal is in RAM). The same module through a whole suite
+      at once after: no reset. Four suite runs on the released module: no reset. Next: the soak with
       `dmesg -w` streamed to the host, until it resets.
 - [ ] **The HEVC core never left unusable until a reboot**: on the M20, 6.18.68-1, after VA suite
       runs with `meson_vdec` reloaded between them, every HEVC session aborts at its first header:
