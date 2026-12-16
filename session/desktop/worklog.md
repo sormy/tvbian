@@ -1326,3 +1326,12 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   eight times that; `0008` removed the abort of a failed encode's flush. Item closed.
 - The same run's audio check failed, quantum 128 and 142 missed cycles: the local `tvb-desktop`
   build predated `pipewire-pulse.conf`. Rebuilt and installed, 60 s: quantum 256, 0 cycles missed.
+
+## 2026-12-16 — Chromium's 4K60 on the M2 Plus by codec
+
+- 6.1.172, the held desktop stack, `browser.py --browsers chromium --only '^(hevc|vp9)-4k60$'`: HEVC
+  4K60 59.8 to 60 on screen in all 10 cases, 60 decoded, at most 0.2 dropped a second.
+- VP9 4K60 in the same run: `mse.fullscreen` failed, 43.9 on screen, 18.5 dropped; `full` 57.3, 2.6
+  dropped; `160px` 59.9 on screen yet 15.5 dropped. Two runs of VP9 alone after: all 20 cases pass,
+  58.1 to 60 on screen, at most 1.8 dropped (`mse.page`). After them `soc-thermal` 67 °C, the CPU's
+  cap 2016 MHz, no thermal line in the kernel's log. Filed in `desktop.md`.

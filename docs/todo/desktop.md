@@ -122,6 +122,10 @@ decoder driver or in the VA driver.
       have none in `src/chromium-gles2/patches/`.
 - [ ] 👤 On the M2 Plus on 6.1, a YouTube video left for another page, as you left it before:
       whether its picture stays on screen. Leaving by a page load or by YouTube's logo clears it.
+- [ ] **VP9 4K60 in Chromium at its rate on every run on 6.1**: on the M2 Plus, one run of three
+      (2026-12-16, straight after the HEVC 4K60 cases) showed `mse.fullscreen` at 43.9 on screen,
+      18.5 dropped a second, and `full` at 57.3; the two runs after it 58.1 to 60. No thermal or
+      clock cap found after (67 °C, 2016 MHz). Closed by a run of the 4K60 cases back to back.
 - [ ] **A video at 160 px on 6.1 without a display underrun**: on the M2 Plus H.264 through MSE and
       VP9 from a file at 160 px show 60 a second with `POST_BUF_EMPTY` at VP0.
 - [ ] **Chromium's call shown at its received rate on 6.1**: on the M2 Plus 30 a second sent and
