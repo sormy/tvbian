@@ -134,11 +134,13 @@ decoder driver or in the VA driver.
       round's samples not yet caught. H.264 and HEVC 4K60 hold 58.8 to 60 in every case of the same
       runs.
 - [ ] **A video at 160 px on 6.1 without a display underrun**: on the M2 Plus (6.1.172, 2256x1504 at
-      scale 1.5) a 1080p video at 160 px goes on Cluster0 as AFBC, 1920x1080 to 240x135, 8× down.
-      HEVC and VP9 1080p60 from a file added 20 and 10 `POST_BUF_EMPTY` lines in one run
-      (2026-12-16), none in the next; 60 on screen throughout. 4K at 160 px is composited, H.264
-      from a file and every MSE play did not underrun. Whether Rockchip's VOP2 holds AFBC 8× down on
-      Cluster0, unknown.
+      scale 1.5) a 1080p video at 160 px goes on Cluster0 as AFBC, 1920x1080 to 240x135, 8× down. In
+      some plays VOP2 underruns throughout, about 280 times a second
+      (`vop2_isr: 1399 callbacks suppressed` between printed lines), at lines 44 to 90, inside the
+      video's rows; in the rest never: HEVC 1080p60 from a file in 2 of 7 plays (2026-12-16), VP9
+      1080p60 in 1 of 1. 60 on screen throughout. 4K at 160 px is composited, H.264 from a file and
+      every MSE play did not underrun. Whether Rockchip's VOP2 holds AFBC 8× down on Cluster0,
+      unknown.
 - [ ] **Chromium's call shown at its received rate on 6.1**: on the M2 Plus 30 a second sent and
       decoded in hardware, none dropped; presented 29.1 to 29.2 in most runs, 24.9 and 25.8 in one
       run of three or four. Decoded frames come 33.6 ms apart ± 11 to 15 ms, the canvas source's 60

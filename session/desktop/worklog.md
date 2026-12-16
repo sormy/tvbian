@@ -1430,4 +1430,7 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   all.
 - The planes during it: HEVC 1080p60 on `Cluster0-win0` as `YU08`, `src` 1920x1080, `crtc` 240x135;
   HEVC 4K60 on no plane but the primary, composited.
-- HEVC 1080p60 and 4K60 again: 0 more, both pass.
+- HEVC 1080p60 and 4K60 again: 0 more, both pass.- Five more HEVC 1080p60 plays at 160 px: one added
+  20 printed lines, the rest 0. Between printed lines `vop2_isr: 1399 callbacks suppressed` and
+  1,429: a storm of about 280 a second through the play, at lines 44 to 90 of VP0, inside the
+  video's 135 rows at the top left.
