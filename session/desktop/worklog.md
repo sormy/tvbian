@@ -1240,3 +1240,15 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   dma-bufs of 6266880 bytes, mpv's Cedrus pictures. Each picture is imported anew each frame, its 6
   MB cleaned from the cache for the display. Which side drops the import (mpv's buffers or wlroots'
   cache) not yet read. DWARF call graphs gave no user frames.
+- The imports' source, gdb on `drmPrimeFDToHandle` during a stream: `wlr_drm_connector_writeback`
+  (wlroots `0010`) and linux-dmabuf's buffer creation. Sunshine `0004`'s NV12 path allocated a 6 MB
+  DMA-heap buffer and a `wl_buffer` each frame; wlroots' caches were never the cause. Without a
+  stream labwc imports nothing while mpv plays.
+- Tried: the NV12 buffers pooled with `0009`'s RGB ones (a Sunshine `0010`). 40 s streams on
+  6.18.68-1, imports 25 s in: `ADDFB` 22 and 19 in 2 s down to 2 and 1, imports 95 and 96 down to 18
+  and 9; received 28.7 to 29.8. But 14 and 32 frames older than the one before, where `0009` gives
+  3, and artifacts on screen: a reused NV12 buffer is written while the encoder still reads it, as
+  the NV12 frame is encoded in place. Reverted; the box is back on `0009`. A pool needs to know when
+  the encoder is done with a buffer, not only when the frame is dropped.
+- The imports left after it are mpv creating buffers in its first seconds: `stream.py` starts mpv
+  with the stream, and mpv keeps a buffer per VA surface, 30 at steady state.
