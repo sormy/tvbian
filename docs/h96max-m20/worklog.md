@@ -3077,3 +3077,16 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   52 min, one soak each.
 - A reset 98 s into that module's first run, before the soak proper, left no log (the journal is in
   RAM); the module file, copied over seconds before, read back as zeros after it.
+
+## 2026-12-16 — An aborted H.264 session's reset, its log kept
+
+- Baseline: `6.18.68-1` (built 2026-12-14) from a cold boot, its own `meson_vdec`; the desktop
+  session's local labwc, Mesa, wlroots and Sunshine, and a local `tvb-va-driver`.
+- The VA suite back to back, `dmesg -w` streamed to the host over SSH. The box reset 263 s into the
+  first run, 4 h after boot, as the suite left `vc1-main-multires` for the damaged-clip cases.
+- The log's last 31 s: three `H.264 firmware made no progress for 2000 ms` (status 0x83, mpc 0x41,
+  0x61, 0x44 and 0x46 across them), each `Aborting decoding session!`; after the second and third,
+  `VDEC1 deblock pipeline stuck, reset` and `motion-compensation pipeline stuck, reset`, the third
+  also `picture write pipeline stuck`. Nothing after the third abort: no oops, no lockup.
+- Back on its own a minute later, on 6.18.68; `/sys/fs/pstore` empty, as after the 7.3.9 resets,
+  though the tree gives ramoops a 32 KiB console region.
