@@ -30,10 +30,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
-- [ ] next2's AVI InfoFrame says RGB when YCbCr 4:2:0 is asked at 1080p60: dw-hdmi sets the link up
-      as 4:2:0 (bus format `0x2026` in and out, TMDS 74.25 MHz at a 148.5 MHz pixel clock), but
-      `FC_AVICONF0` reads `0x60`, RGB; 4:2:0 at 4K60 is signalled right (`display.py`'s
-      `color_format` on the HK1, 2026-12-16). Something rewrites the AVI after setup at 1080p.
+- [ ] next2 commits a mode whose HDMI PHY power-on then fails, the link left as it was: dw-hdmi
+      stops its setup silently. It should be refused in the atomic check. One such failure is left
+      in `display.py`'s `color_format` run on the HK1 (2026-12-16), its rate not yet known.
 - [ ] **A decode refused where its buffers would fill the memory**: only 8K on a box under 2 GB (4K
       takes about a quarter of 8K's 1.4 GB); no process is charged a decode's buffers, so the OOM
       killer cannot take the decoder; a stream whose buffers leave too little is refused at

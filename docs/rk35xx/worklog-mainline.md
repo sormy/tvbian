@@ -3200,3 +3200,12 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
   as 4:2:0.
 - Yet `FC_AVICONF0` (0x1019) reads `0x60`, RGB, after the same commit; `hdmi_config_AVI` maps 4:2:0
   right. At 4K60 the same request reads 4:2:0.
+- The AVI was stale, not rewritten: setup stopped before it. `phy poweron failed --> -22`: the inno
+  HDMI PHY's pre-PLL table had no row for a 148.5 MHz pixel clock at 74.25 MHz TMDS (kprobes on
+  `inno_hdmi_phy_configure` and `inno_hdmi_phy_get_pre_pll_cfg`). The commit had succeeded.
+- `phy-rockchip-inno-hdmi-1080p-ycbcr420.patch` adds it: 148.5 MHz's pixel dividers and 74.25 MHz's
+  TMDS dividers from one 2376 MHz VCO, as the 4K60 4:2:0 row pairs 594's and 297's. The PHY module
+  loads from the initramfs, so a module in `updates/` alone changed nothing; `kexec_once.py` now
+  takes `--initrd=`, and `mkinitramfs -o /var/tmp/...` built one with it.
+- With it: 1080p 4:2:0 sent (`FC_AVICONF0` `0x63`), `color_format` 8 of 8. One PHY power-on failure
+  still logged in the run, its rate not captured.

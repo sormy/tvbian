@@ -80,6 +80,7 @@ Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on th
 | `drm-bridge-dw-hdmi-color-format.patch`                    | HDMI color format: YCbCr 4:4:4 and 4:2:2 on request                                                             |
 | `phy-inno-hdmi-27027khz.patch`                             | 480p/480i at 60.00 Hz                                                                                           |
 | `phy-rockchip-inno-hdmi-rk3528-scaled-pre-pll.patch`       | Any pixel clock near the table                                                                                  |
+| `phy-rockchip-inno-hdmi-1080p-ycbcr420.patch`              | 1080p60 as YCbCr 4:2:0: 148.5 MHz pixel, 74.25 MHz TMDS                                                         |
 | `drm-rk3528-vop2-vp1.patch`                                | VP1 and Esmart3                                                                                                 |
 | `drm-rk3528-vop2-bt656.patch`                              | VP1 to the TV encoder                                                                                           |
 | `drm-rk3528-tve.patch`                                     | Composite PAL/NTSC encoder                                                                                      |
