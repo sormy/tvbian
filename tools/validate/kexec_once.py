@@ -2,14 +2,15 @@
 """Enter a kernel by kexec, on the box, as root: the boot menu never changes, so any reset, the
 watchdog's or a power cycle's, boots the menu's default again.
 
-    python3 kexec_once.py <release> [--tree=<file>] [--kernel=<file>] [word ...]
+    python3 kexec_once.py <release> [--tree=<file>] [--kernel=<file>] [--initrd=<file>] [word ...]
 Each word is added to the entry's command line, for this boot alone, and tvb.trial with them:
 tvb-base's trial guard reboots to the default a kernel that reaches no network or cannot write its
 root.
 
-The menu's entry for release boots: its kernel and tree, or the ones under test --kernel and --tree
-name, the installed ones left as they are. The tree gets what U-Boot adds to a tree it boots, taken
-from the running one: the memory, the serial number, each Ethernet and Bluetooth address.
+The menu's entry for release boots: its kernel, initrd and tree, or the ones under test --kernel,
+--initrd and --tree name, the installed ones left as they are. The tree gets what U-Boot adds to a
+tree it boots, taken from the running one: the memory, the serial number, each Ethernet and
+Bluetooth address.
 """
 
 import shutil
@@ -113,7 +114,7 @@ def kexec_watchdog_armed() -> bool:
 
 
 # an option naming a file under test, and the entry's line it replaces
-UNDER_TEST = {"--tree=": "fdt", "--kernel=": "linux"}
+UNDER_TEST = {"--tree=": "fdt", "--kernel=": "linux", "--initrd=": "initrd"}
 
 
 def entry_under_test(args: list[str], lines: dict[str, str]) -> tuple[dict[str, str], list[str]]:
