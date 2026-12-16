@@ -474,6 +474,10 @@ to probe:
       of samples, `finish_task_switch` and `_raw_spin_unlock_irqrestore` 10.3 % between them,
       Chromium's threads the rest of the four cores (`Media`, `VizCompositorThread`, a main thread
       12.7 %), labwc 5.6 %.
+- [ ] **Chromium's 4K60 on the H313 holds its rate through a boot**: on 6.18.68, VP9 4K60 full
+      screen showed 35 to 42 on screen early in a boot, then 24.6 to 27.9 in each of six later
+      rounds (2026-12-16, some under `perf` or a `/proc` sampler), decoding 55 to 60 and the video
+      on its plane throughout; a reboot gave 40.5 to 41.7 again. What builds up, unknown.
 - [ ] **Sunshine streams the M20's desktop at full rate**: on 6.18.68-1, 2256x1504 (test EDID), HEVC
       by VA, mpv playing a 1080p60 clip, Sunshine with `0009`: 11.0 to 11.4 received a second, 5.6
       to 6.3 new pictures, host latency 229 to 241 ms. lima's fragment pipe 98 % busy, but not its
