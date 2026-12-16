@@ -1562,3 +1562,12 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   dma-buf, no upload): about 10.5 ms at 1080p, past the 1080p60 the H616 lists.
 - 60 decodes and 55 encodes a second need about 1.06 s of the engine: full, each side at its rate.
   No kernel gap; the stream's size or rate while a video plays is `desktop.md`'s item.
+
+## 2026-12-16 — no vblank wait after self-timed captures
+
+- `drm_atomic_helper_wait_for_vblanks` took a vblank reference on the self-timed CRTC, whose enable
+  had turned vblanks on, and waited 1 s for one that never comes: two `vblank wait timed out`
+  warnings and 2 s of stalled commits a `writeback_self_timed` run, the released 6.18.68-1 3 of 3.
+- `0298`: vblanks on only for a CRTC with a screen; the helper then skips the self-timed one, its
+  events already fake vblanks. Its build by `kexec_once.py --kernel=`: no warning, 3 of 3, the run
+  2-3 s; 53 writeback, compose and cursor checks passed, no kernel warning or RCQ line.

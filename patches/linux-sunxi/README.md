@@ -64,6 +64,7 @@ for its API, and rewrites of top-level ones it takes in their place (`0103`, `02
 | `0295`         | sun8i planes: the pixel blend mode, premultiplied by default as KMS assumes         |
 | `0296`         | sun4i crtc: a writeback connector joining or leaving needs no modeset               |
 | `0297`         | sun4i crtc: a self-timed CRTC's unfetched queue written at its disable              |
+| `0298`         | sun4i crtc: no vblanks on a self-timed CRTC, so no 1 s vblank waits                 |
 | `0310`         | `sun8i-ce`: AES CTR on the H616                                                     |
 | `0311`         | `sun8i-ce`: single DES, DES and TDES CTR on the H616                                |
 | `0312`         | `sun8i-ce`: AES XTS on the H616, as the vendor's RAES                               |

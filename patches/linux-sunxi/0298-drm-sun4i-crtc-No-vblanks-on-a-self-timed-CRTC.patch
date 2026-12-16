@@ -1,0 +1,30 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] drm/sun4i: crtc: No vblanks on a self-timed CRTC
+
+A CRTC with no screen runs self-timed for writeback: its engine has no
+vblank, and the driver already sends its events as fake vblanks. Its
+enable still turned vblanks on, so drm_atomic_helper_wait_for_vblanks()
+took a reference and waited the full second for a vblank that never
+came, then warned "vblank wait timed out": twice for every switch to and
+from self-timed captures, two seconds of stalled commits.
+
+Turn vblanks on only for a CRTC with a screen; with them off the helper
+skips the self-timed CRTC.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/drivers/gpu/drm/sun4i/sun4i_crtc.c b/drivers/gpu/drm/sun4i/sun4i_crtc.c
+index 6d2d45d94..3b9051051 100644
+--- a/drivers/gpu/drm/sun4i/sun4i_crtc.c
++++ b/drivers/gpu/drm/sun4i/sun4i_crtc.c
+@@ -209,7 +209,9 @@ static void sun4i_crtc_atomic_enable(struct drm_crtc *crtc,
+ 
+ 	sun4i_tcon_set_status(scrtc->tcon, encoder, true);
+ 
+-	drm_crtc_vblank_on(crtc);
++	/* self-timed, the engine has no vblank to wait for */
++	if (!crtc->state->no_vblank)
++		drm_crtc_vblank_on(crtc);
+ }
+ 
+ static void sun4i_crtc_mode_set_nofb(struct drm_crtc *crtc)

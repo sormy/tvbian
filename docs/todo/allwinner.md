@@ -20,10 +20,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **H616 display: no `RCQ sync timed out`.** `sun50i-planes` logs it on 7.3.7 now and then at
       1080i60, the mode otherwise kept at pace (`display.py`'s `rating`), and on 2026-12-06 alone.
       The self-timed case is fixed by `linux-sunxi/0297`. See the appendix.
-- [ ] **H616 display: no vblank wait warning after self-timed captures**:
-      `display.py --only     writeback_self_timed` draws two `WARNING`s from
-      `drm_atomic_helper_wait_for_vblanks` a run on the H313, 6.18.68-1 and with `0297` alike
-      (2026-12-16).
 - [ ] **H616 writeback each frame, at the refresh rate**: `linux-sunxi/0836` writes 59.8 captures a
       second at 1080p60 on 7.3.8 and 59.7 on 6.18.67, every `display.py` writeback check passing;
       done once `fuseamp`'s suite passes on it. See the appendix.
