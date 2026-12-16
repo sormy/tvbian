@@ -1384,3 +1384,16 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   checks, `ssh: connect to host h96max-m20 port 22: Operation timed out`. tvbian-kernel's runs with
   `HEAD` and the released `meson_vdec` fail 20 to 22 (`h264-refs` 12.6 dB): the heap's share of the
   M20's failures is unmeasured.
+
+## 2026-12-16 — the H313's Chromium 4K60 drop within a boot, not reproduced
+
+- 6.18.68, local Mesa and `chromium-gles2`, `tvb-va-driver` from `HEAD`,
+  `browser.py --only vp9-4k60` full screen: in the boot that had run the VA suite twice (once with
+  the contiguous-heap build), been locked and had its session restarted, six rounds showed 24.6 to
+  27.9 on screen against 35 to 42 earlier, decoding 55 to 60, the video on plane 33 as YU08.
+- After a reboot: 40.5 to 41.7 in two rounds; eight rounds in a row 39.9 to 40.8 (MSE 40.8 to 42.5),
+  the dma-buf count 5, `SUnreclaim` 48.1 to 48.9 MB, labwc 91 files, `CmaFree` 14.8 MB throughout.
+- Then each suspect alone, three rounds after it: a session restart 40.1 to 41.4; a round under
+  `perf record -a` 36.0 itself, 40.7 and 39.4 after; the VA suite with the desktop locked by it,
+  then a session restart, 39.8 to 40.2. Nothing of the old session survived its restart.
+- The suite that run: 7 failures against 3 earlier in the day, the same driver.
