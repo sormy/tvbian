@@ -8,6 +8,9 @@ below.
 - [ ] **DDC/CI on every board, from one mechanism**: each board's own patch carries its DDC bus, and
       the HK1's lacked it unnoticed; a `display.py` check reaching the monitor at 0x37, no
       `ddcutil`.
+- [ ] **The trial guard on every box**: `kexec_once.py` relies on `tvb-base`'s trial guard (added
+      2026-12-15) to reboot a trial kernel with no network, but the released `tvb-base` 9 lacks it.
+      On 2026-12-16 the H313 and the HK1 each sat unreachable on a trial kernel until a power cycle.
 - [ ] **`boot_once.py` recovers a kernel that stops before its initramfs**: the restored menu is
       written there, so such a kernel is retried at every power-up, and only hands bring the box
       back (the HK1, 2026-12-15). The once moves to U-Boot, which runs before any kernel: its boot
