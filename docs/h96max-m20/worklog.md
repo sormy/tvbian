@@ -3050,3 +3050,17 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - `0040` and VC-1's conformance: the patch changes `vdec/codec_vp9.c` alone, and VC-1 decodes
   through `codec_vc1.c`, which calls nothing in it, so it cannot change VC-1. The todo closed by the
   diff.
+
+## 2026-12-15 — the HEVC core stuck again, in a VA soak
+
+- The VA suite back to back from the host (`va_driver.py --family meson-gxl`), `greetd` stopped
+  (Sunshine stayed up, the user service outliving it), `meson_vdec` reloaded after each run, then a
+  1280x720 HEVC clip through `hevc_v4l2m2m`: runs 1 to 3 (27 min each) left the box up and the clip
+  30 of 30 frames; after run 4, at 1 h 52 min, 0 frames.
+- FFmpeg: `capture buffer[14] initialization (Input/output error)`; `CmaFree` 464744 kB of 524288,
+  so not memory: every HEVC session is aborted as it starts. MPEG-2 decodes 30 of 30.
+- By kprobes: `amvdec_abort` from `vdec_threaded_isr`; `codec_hevc_start` and the workspace setup
+  return 0, then `codec_hevc_process_segment_header` returns -22: the firmware's RPM parameters fail
+  its checks.
+- Reloading `meson_vdec`, with and without Sunshine running, changes nothing, as in the first
+  sighting.

@@ -19,14 +19,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       the same kernel since: 48 decodes of `h264-high` and `h264-baseline` through each path,
       `h264-slices` through VA with 13 064 aborts, and the whole VA suite with eight such stalls,
       each ending in an abort, the box up.
-- [ ] **The HEVC core never left unusable until a reboot**: on the M20, 6.18.68-1, after a VA suite
-      run (and module swaps between runs), every HEVC and VP9 session aborted at once with nothing
-      logged but `Aborting decoding session!`, reloading `meson_vdec` changed nothing, and a reboot
-      cleared it (2026-12-15). Not reproduced: module swaps, the H.264 corrupt suite, and a second
-      VA suite on a fresh boot all left HEVC decoding.
-
-## High
-
+- [ ] **The HEVC core never left unusable until a reboot**: on the M20, 6.18.68-1, after VA suite
+      runs with `meson_vdec` reloaded between them, every HEVC session aborts at its first header:
+      `codec_hevc_process_segment_header` returns `EINVAL`, the firmware's parameters garbage (a POC
+      length past 12 or no slice type), on a clip a healthy box decodes. MPEG-2 decodes on;
+      reloading `meson_vdec` or stopping Sunshine changes nothing; a reboot clears it. Seen twice on
+      2026-12-15, the second time after 4 suite runs, 1 h 50 min. Next: what of the HEVC core
+      survives the driver's power-off, by its power, isolation and reset bits.
 - [ ] **H.264 with many references through VA decodes right**: `va.decode.h264-refs` (x264
       `-refs 6 -bf 3`) 18.0 dB on the M20, 6.18.68-1, with the VA driver's `f8d6709`; whether the
       buffer pool's 11 explains it is open.
