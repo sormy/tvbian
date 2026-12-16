@@ -344,6 +344,8 @@ COLOR_FORMAT_CASES = [
     ((3840, "YUV 4:2:2", 10), ("YCbCr 4:2:2", 0, 1)),
     ((3840, "YUV 4:4:4", 10), ("YCbCr 4:4:4", 4, 0)),
     ((3840, "RGB", 10), ("RGB", 4, 0)),
+    ((1920, "YUV 4:2:0", 8), ("YCbCr 4:2:0", 4, 0)),
+    ((3840, "YUV 4:2:0", 8), ("YCbCr 4:2:0", 4, 0)),
 ]
 # dw-hdmi's audio: I2S lanes enabled, AVI-style channel count, sample packet layout
 AUD_CONF0, FC_AUDICONF0, FC_AUDSCONF = 0x3100, 0x1025, 0x1063
@@ -3406,15 +3408,19 @@ class Box:
         self.hdmi_sdr(props, 8)
 
     def color_format(self):
-        """Each COLOR_FORMAT_CASES format asked of a screen taking them all, by dw-hdmi's
-        registers; "AUTO" after."""
+        """Each COLOR_FORMAT_CASES format the connector offers, asked of a screen taking them all, by
+        dw-hdmi's registers; "AUTO" after."""
         props = self.hdmi_props("color format")
         if not props or "color format" not in props:
             print("SKIP color format: the connector lacks the color format property")
             return
         prop, _, enum = props["color format"]
         mode = self.mode
+        offered = self.drm.enums(enum)
         for (width, asked, bpc), want in COLOR_FORMAT_CASES:
+            if asked not in offered:
+                print(f"SKIP color format: {asked} not offered")
+                continue
             modes = [m for m in self.connector_modes() if m.hdisplay == width and m.vrefresh == 60]
             if not modes:
                 print(f"SKIP color format: no {width}-wide 60 Hz mode offered")

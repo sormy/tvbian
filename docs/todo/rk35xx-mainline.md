@@ -30,6 +30,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] next2 sends RGB when asked for YCbCr 4:2:0 at 1080p60, with no error, and reports 10-bit depth
+      at max bpc 8; 4:2:0 at 4K60 goes out as asked (`display.py`'s `color_format` on the HK1,
+      2026-12-16).
 - [ ] **A decode refused where its buffers would fill the memory**: only 8K on a box under 2 GB (4K
       takes about a quarter of 8K's 1.4 GB); no process is charged a decode's buffers, so the OOM
       killer cannot take the decoder; a stream whose buffers leave too little is refused at
