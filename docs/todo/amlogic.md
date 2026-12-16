@@ -37,7 +37,7 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 ## High
 
 - [ ] **Aborted H.264 sessions never hang the box**: High, not Critical: it takes hours of decoding
-      stalled and aborted H.264 sessions, which normal playback does not do. twice on 2026-12-15 the
+      stalled and aborted H.264 sessions, which normal playback does not do. Twice on 2026-12-15 the
       M20 (6.18.68-1) reset by its watchdog mid-way through the VA suite, once after
       `H.264 firmware made no progress for     2000 ms` (status 0x83, mpc 0x5d). Not reproduced on
       the same kernel since: 48 decodes of `h264-high` and `h264-baseline` through each path,
