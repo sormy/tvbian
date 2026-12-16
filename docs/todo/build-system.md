@@ -30,6 +30,10 @@ a tiny distro on one GitHub account's free runners. It aims to be:
       arm64 runner has 4 cores and 16 GB.
 - [ ] A shadow whose patches Debian's version carries, every one applying in reverse, fails the
       plan: "retired: Debian's <version> carries its patches; delete the recipe"
+- [ ] **Kernels and modules built by `tvb-build`**: `kernel/*.conf` and `modules/*.conf` as recipes
+      in `packages/kernel/<family>` and `packages/modules/<name>`. Done and payload-checked on all
+      seven kernels (2026-12-16), parked in `build/pending/kernels-on-tvb-build/` out of the shared
+      checkout; on hold for the owner's review.
 
 ## Appendix: the design
 
