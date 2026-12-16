@@ -3064,3 +3064,10 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   its checks.
 - Reloading `meson_vdec`, with and without Sunshine running, changes nothing, as in the first
   sighting.
+- Every DOS write and read of the stuck session (1170 events, to the abort) against the same clip's
+  first 1151 after a reboot, by kprobes on `amvdec_write_dos` and `amvdec_read_dos`: every read
+  returned the same value; only the DMA addresses differ (the stream buffer at 0x5cb00000 stuck,
+  0x5b000000 after the reboot). The registers are not stuck: what the firmware reads from memory is.
+- The soak ran the released 6.18.68-1, without `0081`: every MPEG-2 session in the suite wrote up to
+  960 bytes past its workspace. Next: the same soak with `0081`'s module; and, stuck again, a CMA
+  hold to move the HEVC buffers.
