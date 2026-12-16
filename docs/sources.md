@@ -34,8 +34,8 @@ reached `develop-6.1` and no tagged kernel. Moving a kernel to another series is
 | `tm16xx`     | jefflessard/tm16xx-display   | pinned `COMMIT`    | I²C driver and binding snapshot     |
 
 Seekwave publishes no driver: `sormy/swt6621s` holds the copy in KickPi's Linux SDK, checked against
-KickPi's checksum, each SDK commit as KickPi made it. A newer drop is a new branch there, made
-weekly by the tool on its `mirror` branch.
+KickPi's checksum, each SDK commit as KickPi made it. A newer drop is a new branch there, made daily
+by the tool on its `mirror` branch.
 
 `meson64`'s decoder is the same repository at the same commit, imported with 18 patches ported onto
 it, so the encoders and the decoder move together, as a porting job.
