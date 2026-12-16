@@ -150,8 +150,9 @@ decoder driver or in the VA driver.
       driver's surfaces, from `/dev/dma_heap/system` (`drmPrimeFDToHandle` fails). Allocated from
       `default_cma_region` the video goes on `meson_overlay_plane` (libliftoff forced on): 53.0 to
       55.5 on screen at full size, 46.4 to 48.7 full screen. That build decodes wrong pictures in 27
-      of the VA suite's checks (`h264-refs` at 10 dB), none with the system heap: the next probe is
-      why. Appendix below.
+      of the VA suite's checks (`h264-refs` at 10 dB), none with the system heap. The next probe:
+      `CmaFree` and the decoder's granted capture buffers through the suite, as meson grants them
+      only from what CMA holds. Appendix below.
 - [ ] **YouTube 4K60 at 60 fps, windowed and full screen**: Big Buck Bunny, `youtube.py`. On the M2
       Plus on next2 the best run kept the clock at 0.97× and decoded 53 a second, but showed 8.
       Known so far, in the appendix.
