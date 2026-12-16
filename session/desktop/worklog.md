@@ -1252,3 +1252,16 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   the encoder is done with a buffer, not only when the frame is dropped.
 - The imports left after it are mpv creating buffers in its first seconds: `stream.py` starts mpv
   with the stream, and mpv keeps a buffer per VA surface, 30 at steady state.
+- A screencopy client of my own, `research/writeback-capture-rate/wbcopy.c`, in place of patching
+  Sunshine: NV12 captures into a new buffer each frame or a pool, frame numbers read back. On
+  6.18.68-1 30.1 a second either way, labwc 25 to 31% of a core fresh and 19 to 24% pooled; labwc's
+  flips 30 a second while it runs, 60 without. Two in flight: wlroots refuses the second, still
+  30.1.
+- 6.18.68-1 was built at 10:16 UTC on 2026-12-14, `linux-sunxi/0836` committed at 15:24 UTC: the
+  released kernel lacks it. Kexec of the local sunxi64 build (17:04 today, `0836` and the kernel
+  session's `0296`): 59.6 to 60.0 captures a second, labwc's flips at 60, every picture read back
+  new and in order, one and two in flight. This is the H313's "earlier rate": my 35 to 38 came from
+  a kexec'd kernel with `0836`.
+- On that kernel two Sunshine `0009` streams: 26.2 and 36.1 received, 8.3 and 1.7 new pictures, 28
+  and 6 older. Reading each picture one capture later without the fence wait stays right in
+  `wbcopy`, so an early read is not yet shown. The box is back on 6.18.68-1.
