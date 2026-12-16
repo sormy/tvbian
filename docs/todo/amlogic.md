@@ -36,9 +36,21 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
-- [ ] **Aborted H.264 sessions never hang the box**: High, not Critical: it takes hours of decoding
-      stalled and aborted H.264 sessions, which normal playback does not do. Twice on 2026-12-15 the
-      M20 (6.18.68-1) reset by its watchdog mid-way through the VA suite, once after
+- [ ] **4K60 video on the M20's screen without glitches**: 4K30 plays clean, 4K60 glitches (watched
+      2026-10-16), the scanout buffer whole. That the video plane cannot read 750 MB/s of NV12 is a
+      guess, never measured. Untried: HEVC and VP9 on the plane as Amlogic FBC, which passes the
+      atomic checks but was never watched, and the vendor's read priorities (`osd_hw.c` marks each
+      OSD's FIFO request urgent; VD1's are unset in mainline). Through the desktop the video plane
+      gets only NV12: the VA driver has no Amlogic FBC export, and at 4K copies each picture when
+      CMA grants the decoder too few buffers; mpv on the plane dropped 297 of 600 at VP9 4K60
+      (7.3.8, 2026-12-13). FBC through VA needs the compositor to put it on the plane, since the GPU
+      cannot read it.
+
+## Medium
+
+- [ ] **Aborted H.264 sessions never hang the box**: Medium: it takes hours of decoding stalled and
+      aborted H.264 sessions, which normal playback does not do. Twice on 2026-12-15 the M20
+      (6.18.68-1) reset by its watchdog mid-way through the VA suite, once after
       `H.264 firmware made no progress for     2000 ms` (status 0x83, mpc 0x5d). Not reproduced on
       the same kernel since: 48 decodes of `h264-high` and `h264-baseline` through each path,
       `h264-slices` through VA with 13 064 aborts, and the whole VA suite with eight such stalls,
@@ -55,18 +67,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       6.18.68-1 just after `h264-high`, `h264-main-cavlc` and `h264-baseline` passed: next came
       `h264-slices`, which this module decodes to 6 dB through aborts. Its journal was in RAM. Next:
       the whole suite again until a second log.
-- [ ] **4K60 video on the M20's screen without glitches**: 4K30 plays clean, 4K60 glitches (watched
-      2026-10-16), the scanout buffer whole. That the video plane cannot read 750 MB/s of NV12 is a
-      guess, never measured. Untried: HEVC and VP9 on the plane as Amlogic FBC, which passes the
-      atomic checks but was never watched, and the vendor's read priorities (`osd_hw.c` marks each
-      OSD's FIFO request urgent; VD1's are unset in mainline). Through the desktop the video plane
-      gets only NV12: the VA driver has no Amlogic FBC export, and at 4K copies each picture when
-      CMA grants the decoder too few buffers; mpv on the plane dropped 297 of 600 at VP9 4K60
-      (7.3.8, 2026-12-13). FBC through VA needs the compositor to put it on the plane, since the GPU
-      cannot read it.
-
-## Medium
-
 - [ ] **`meson-vdec`'s H.264 uses every CAPTURE buffer the client allocates**: it decodes into the
       first `capture_buf_count` alone (the DPB's need, 11 at least) and skips the rest, so a VA-API
       client holding surfaces starves it: on the M20, 6.18.68-1, `capture=11 allocated=24`, and the
