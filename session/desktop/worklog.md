@@ -1345,3 +1345,8 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   timestamps per packet sequence): `SkiaOutputSurfaceImplOnGpu::SwapBuffers` no gap past 33.3 ms;
   `VideoFrameSubmitter::SubmitFrame` 74.6 a second over 15.2 s, 46 gaps past 34 ms, 7 past 100 ms,
   the worst 0.6 to 1.4 s. The renderer stalls; the GPU process keeps time.
+- The failing trace's slices paired by track: on the renderer's `Media` thread
+  `MojoVideoDecoder::OnVideoFrameDecoded` past 34 ms 105 times, worst 140 ms; on
+  `VideoFrameCompositor`, `VideoFrameSubmitter::OnBeginFrame` 175 times, worst 237 ms; no slice
+  traced inside either. A passing VP9 4K60 full-screen file play, sampled over 8 s from
+  `/proc/stat`: 39 % of the four cores busy.

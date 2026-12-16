@@ -128,8 +128,12 @@ decoder driver or in the VA driver.
       or clock cap (67 °C, 2016 MHz): frames decoded in time are dropped before they are presented.
       A failing run's trace (`--trace-startup`, 52.5 on screen): the GPU process swaps every 33.3 ms
       or sooner, while the renderer's `VideoFrameSubmitter::SubmitFrame` stops for over 34 ms 46
-      times in 15 s, over 100 ms 7 times: the renderer stalls. Next: which of its threads. H.264 and
-      HEVC 4K60 hold 58.8 to 60 in every case of the same runs.
+      times in 15 s, over 100 ms 7 times: the renderer stalls:
+      `MojoVideoDecoder::OnVideoFrameDecoded` on its `Media` thread runs past 34 ms 105 times (worst
+      140 ms) and `VideoFrameSubmitter::OnBeginFrame` on `VideoFrameCompositor` 175 times (worst 237
+      ms), with nothing traced inside either. A passing full-screen play keeps the four cores 39 %
+      busy. Next: what those threads wait on (`wchan`, state) during a failing run. H.264 and HEVC
+      4K60 hold 58.8 to 60 in every case of the same runs.
 - [ ] **A video at 160 px on 6.1 without a display underrun**: on the M2 Plus H.264 through MSE and
       VP9 from a file at 160 px show 60 a second with `POST_BUF_EMPTY` at VP0.
 - [ ] **Chromium's call shown at its received rate on 6.1**: on the M2 Plus 30 a second sent and
