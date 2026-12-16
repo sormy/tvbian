@@ -1420,3 +1420,14 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   task scheduling and Mojo IPC across the GPU, renderer and browser processes.
 - `--in-process-gpu` (in `/etc/chromium.d/zzz-probe`, removed after): 16.7 to 18.3 on screen in two
   rounds, against 35.7 to 41.9 without. Dead end.
+
+## 2026-12-16 — 160 px on the M2 Plus: AFBC 8× down on Cluster0
+
+- 6.1.172, the held desktop stack (local Mesa, wlroots, labwc, libliftoff, `tvb-desktop`,
+  `tvb-va-driver` from `HEAD`, `chromium-gles2`), 2256x1504 test EDID at scale 1.5, `browser.py` at
+  `160px` alone, clip by clip, `POST_BUF_EMPTY` lines counted per clip: HEVC 1080p60 from a file
+  +20, VP9 1080p60 from a file +10, every other clip and every MSE play 0; 59.9 to 60 on screen in
+  all.
+- The planes during it: HEVC 1080p60 on `Cluster0-win0` as `YU08`, `src` 1920x1080, `crtc` 240x135;
+  HEVC 4K60 on no plane but the primary, composited.
+- HEVC 1080p60 and 4K60 again: 0 more, both pass.
