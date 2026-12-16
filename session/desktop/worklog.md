@@ -1397,3 +1397,19 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   `perf record -a` 36.0 itself, 40.7 and 39.4 after; the VA suite with the desktop locked by it,
   then a session restart, 39.8 to 40.2. Nothing of the old session survived its restart.
 - The suite that run: 7 failures against 3 earlier in the day, the same driver.
+
+## 2026-12-16 — the H313's Chromium 4K60: where the CPU goes
+
+- 6.18.68, local Mesa, `chromium-gles2` and `tvb-va-driver` from `HEAD`, VP9 4K60 full screen (36.7
+  to 38.5 on screen in these runs).
+- Wrong turn: profiles taken 14 to 16 s after Chromium or its GPU process appeared caught the next
+  case's start: `do_lookup_x` and `_dl_relocate_object` (the loader), `do_exit`, GTK. Synced to the
+  GPU process opening `/dev/video*`, past the 5 s warm-up, the loader is gone.
+- In the measured window (`perf record -a -g -F 199`, 8 s): idle 2.8 %, Chromium's code 53.2 %, the
+  kernel 35.6 %, labwc 8.5 %. Kernel inclusive: system calls 24.2 % (futex 5.6, ioctl 4.5, socket
+  sends 4.2), scheduling 7.8 %. `finish_task_switch` and `_raw_spin_unlock_irqrestore` at the top
+  are where interrupts come back on: the GIC-400 has no pseudo-NMI. Their callers spread across
+  Chromium's threads.
+- `perf stat -a`, 5 s: 81 page faults a second, 2,933 context switches, 383 migrations; only the
+  timer interrupt above 100 a second (1,185).
+- `strace -c` on the GPU process, 5 s: futex 1,845, ioctl 1,564, sendto 770, recvmsg 318.

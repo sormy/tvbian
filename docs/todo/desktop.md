@@ -467,10 +467,12 @@ to probe:
       screen, the page layout the lowest; the CPU is the limit, 86 % busy at its top 1344 MHz with
       the video on a plane. H.264 is decoded to 4K30 only, as the H616 is specified. Measured
       2026-12-14 on 7.3.9. On 6.18.68 (2026-12-16): 28.3 to 54.7 on screen across the 10 cases, 59
-      to 60 decoded; `perf record -a` over 10 s of a full-screen play: 2.9 % idle, the kernel 34.8 %
-      of samples, `finish_task_switch` and `_raw_spin_unlock_irqrestore` 10.3 % between them,
-      Chromium's threads the rest of the four cores (`Media`, `VizCompositorThread`, a main thread
-      12.7 %), labwc 5.6 %.
+      to 60 decoded. `perf record -a -g` over 8 s inside a full-screen play's measured window: 2.8 %
+      idle, Chromium's code 53.2 %, the kernel 35.6 %, labwc 8.5 %. The kernel's share is Chromium's
+      system calls (futex 5.6 %, ioctl 4.5 %, its IPC's socket sends 4.2 %) and thread switches (7.8
+      %), no single hot spot; by thread, its main threads 22.5 %, `ThreadPoolSingleThread` 13.2 %,
+      `Media` 10.8 %, `VizCompositorThread` 10.7 %. Next: its code's own functions, by Debian's
+      debug symbols.
 - [ ] **Chromium's 4K60 on the H313 holds its rate through a boot**: on 6.18.68, VP9 4K60 full
       screen showed 35 to 42 on screen early in a boot, then 24.6 to 27.9 in each of six later
       rounds (2026-12-16, some under `perf` or a `/proc` sampler), decoding 55 to 60 and the video
