@@ -18,8 +18,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       `CLKSEL_CON(76)` reads 0xc1, `aclk_gpu` on the PVTPLL, at 800 MHz fresh and after the round
       trip alike (0x81, the 300 MHz root, at idle). After the first rate change every PVTPLL rate
       falls about a quarter short: 700 MHz draws 41.7 ms where the fresh 800's 29.0 predicts 33. The
-      PVTPLL's tuning is SCMI firmware's, with no node in the factory tree. Next: the vendor
-      kernel's own Mali driver on this box, to see whether stock falls short the same way.
+      PVTPLL's tuning is SCMI firmware's, with no node in the factory tree. Next, 👤: a GPU
+      benchmark on the M2 Plus's own Android, before and after a rate change, to see whether stock
+      falls short the same way; our boxes carry no Mali userspace of the vendor's.
 - [ ] **The film plane in the mixed mode is black.** Only a client filling Rockchip's own
       `HDR_EXT_DATA` blob reaches it, as Android's composer does; nothing on TVBian does, only
       `display.py`. An HDR film at zpos 0 under SDR planes (`HDR_BYPASS`): the SDR planes map
