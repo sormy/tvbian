@@ -105,6 +105,8 @@ tested and broken · ➖ not on this board. Nothing is inherited from the siblin
 | Codec encode             | 720p/1080p/4K/**8K** — H.264 114/54.5/14.4/3.6, HEVC 124/60/15.8/4.0 fps   |
 | Codec decode             | VP9 **707/364** · VP8 **183/88** · AVS2 **357** fps · MPEG-2/4, H.263 ✅   |
 | GPU fill, offscreen      | **565 Mpix/s** — 598 fps @720p, 272 @1080p, 70 @4K (full-screen fill)      |
+| GPU clock                | **SCMI, 800 MHz**: a 1080p draw 36.2 ms, 98.6 on the CRU's 498 MHz         |
+| GPU soak                 | 10 min loaded, **58 °C** at most; thermal step 800 → 700 MHz, 2026-12-15   |
 | GPU, glmark2 on screen   | **~20** at 3840x2160 (23 scenes, 3-57 fps) — Mali-450, rendered on a 4K TV |
 | Video decode, 1080p H264 | **157 fps** hardware (14 fps software) — `h264_rkmpp`                      |
 | Video decode, 4K HEVC    | **51 fps** hardware; **70 fps** via `mpi_dec_test`                         |

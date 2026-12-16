@@ -3548,3 +3548,15 @@ driver loads, brings in `skw_sdio_lite`, and the devices it creates bring in the
 
 - `board.dtb` with the RK3528 base's BIU `fix` lines, by kexec on 6.1.172: the encoder's
   `reset-names` read `video_a video_h video_core niu_a niu_h`; 1080p encodes, no reset.
+
+## 2026-12-15 — the GPU's core on SCMI
+
+- `board.patch`: the GPU's `core` on `SCMI_CLK_GPU`, `bus` on `ACLK_GPU_MALI`, as the factory tree
+  names them; both were on `ACLK_GPU_MALI`, which stops at 498 MHz. 800 MHz is the factory's own top
+  rate, 900 mV on `vdd_cpu`, not an overclock.
+- 6.1.172 by `kexec_once.py --tree=`: `gpuprobe.py`'s 1080p draw 36.3 ms, 98.6 on the committed
+  tree. 10 min of mesh draws, 91 runs: 58 °C at most, no lima fault, devfreq at 800 MHz after.
+- Thermal: `devfreq-ff700000.gpu` is `soc-thermal`'s cooling device on its 110 °C passive trip,
+  `step_wise`, beside `cpufreq-cpu0`; critical at 120 °C. Its table holds 700 and 800 MHz alone, so
+  one step: `cur_state` 1 by hand took the GPU to 700 MHz, the draw 40.0 ms, and 0 back to 800.
+  `emul_temp` is refused: the kernel has no thermal emulation.
