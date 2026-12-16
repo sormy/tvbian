@@ -64,6 +64,9 @@ Every container and volume you make is labelled `project=tvbian`; an unlabelled 
 - **A per-board claim names its source**: file, log line or photo. A sibling's value is a question.
 - **Check before asserting.** A doc isn't evidence about hardware. Don't publish a recipe you
   haven't run. Don't round up.
+- **A guess names the next probe, never the conclusion.** A cause not yet measured is written as
+  unknown, with what was measured; a fix, a todo's cause or a message to another session rests only
+  on a probe that could have proved it wrong.
 
 ## Documentation
 
@@ -88,6 +91,9 @@ Every container and volume you make is labelled `project=tvbian`; an unlabelled 
 
   A 👤 check of a target feature not yet seen working on that board is Medium, any other Low. An
   item on hold keeps its rank and says so.
+
+  A rank weighs how likely a user is to meet the gap: a reset that only hours of a stress test reach
+  is not Critical.
 
   An item one session can close in about an hour is marked ⚡ and taken before a higher rank's
   longer work. A defect seen once and not since stays ranked, says when, and is closed by a run long
@@ -161,6 +167,9 @@ is committed without review on any kernel.
 - **One change per commit.** A title; a paragraph only for what the diff can't say.
 - **Sessions share one checkout and index.** Never stage over another session's staged work. Say
   before staging and after committing. Before a push, name any other session's commits it carries.
+- **Commit only your own paths**: `git commit --only -m <title> -- <paths>`. Never `git stash`, and
+  never `--amend` or `reset` unless `git log -1 --format=%h` in the same command shows `HEAD` is the
+  commit you just made: another session's may be on top.
 - **A build script is edited only while no build runs**: bash reads a script as it runs, and an edit
   under a running build breaks it. `./build.sh plan` empties `build/out/debs/`: ask the other
   sessions before running it.
@@ -240,6 +249,9 @@ on a box, and say when it's free. A box vanishing mid-run looks like a hang to t
 
 - **Read the vendor's side first**: `factory_board.dts`, the vendor kernel's driver, U-Boot, MPP,
   and the box's `board.md`.
+- **The newest vendor file wins**: firmware or a config table in a newer SDK replaces ours, unless a
+  checksum shows ours differs from every vendor file. Never call a factory file the board maker's
+  tuning without that check.
 - **Exhaust the box, the repo and `backup/`.** Whatever still needs hands is one step, written as a
   👤 item on its todo page. A timed ask (a button held through a reboot) starts only when the person
   says they're ready.
@@ -263,6 +275,9 @@ on a box, and say when it's free. A box vanishing mid-run looks like a hang to t
 - **Several boxes can run regression at once**, one `regression.py run` each; polish a new suite on
   one box first.
 - **Tests use our FFmpeg**, built on the host. Nothing builds on a box.
+- **Probe a fix with a small standalone program** (a screencopy client, a VA encode loop) before
+  patching the real application; patch it once the small test shows the gain.
+- **Keep free boxes busy**: while one box runs a long test, the next item starts on another.
 - **No screen?** Force the connector on with `tools/validate/edid-boe-2256x1504.bin` as its EDID
   override. A result on a `disconnected` connector proves nothing.
 - **After a refactor, diff every payload file against a pre-change build.** A path moving between
@@ -277,6 +292,8 @@ on a box, and say when it's free. A box vanishing mid-run looks like a hang to t
   network or cannot write its root reboots to the default after 300 s, by `tvb-base`'s trial guard.
 - **kexec doesn't test a boot through U-Boot.** Boot a new kernel through U-Boot once on a box with
   serial attached, before any other box does.
+- **A kernel line comes up on one board first**, every bring-up phase, before a risky change reaches
+  its siblings.
 - **Installing a kernel moves the menu default to it.** Point `default` in `extlinux.conf` back at
   the previous kernel's new label, and install the build's module packages with it, or Wi-Fi is
   missing and the box looks hung.
