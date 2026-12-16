@@ -1413,3 +1413,10 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - `perf stat -a`, 5 s: 81 page faults a second, 2,933 context switches, 383 migrations; only the
   timer interrupt above 100 a second (1,185).
 - `strace -c` on the GPU process, 5 s: futex 1,845, ioctl 1,564, sendto 770, recvmsg 318.
+- With `chromium-dbgsym_156.0.8078.149-1~deb13u1` from `debian-security-debug` (the patched binary
+  keeps Debian's build ID, `a38d37a6…`): Chromium's own samples are flat. `PartitionRoot::Alloc`
+  1.24 %, `FreeInline` 1.21 %, `SequenceManagerImpl::SelectNextTaskImpl` 0.81 %,
+  `ThreadControllerWithMessagePumpImpl::DoWork` 0.73 %, `ipcz::Router::Flush` 0.42 %: the allocator,
+  task scheduling and Mojo IPC across the GPU, renderer and browser processes.
+- `--in-process-gpu` (in `/etc/chromium.d/zzz-probe`, removed after): 16.7 to 18.3 on screen in two
+  rounds, against 35.7 to 41.9 without. Dead end.

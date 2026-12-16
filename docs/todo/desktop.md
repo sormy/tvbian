@@ -471,8 +471,9 @@ to probe:
       idle, Chromium's code 53.2 %, the kernel 35.6 %, labwc 8.5 %. The kernel's share is Chromium's
       system calls (futex 5.6 %, ioctl 4.5 %, its IPC's socket sends 4.2 %) and thread switches (7.8
       %), no single hot spot; by thread, its main threads 22.5 %, `ThreadPoolSingleThread` 13.2 %,
-      `Media` 10.8 %, `VizCompositorThread` 10.7 %. Next: its code's own functions, by Debian's
-      debug symbols.
+      `Media` 10.8 %, `VizCompositorThread` 10.7 %. With Debian's `chromium-dbgsym` its own time is
+      flat: the allocator's two top functions 2.45 %, task scheduling's and Mojo IPC's each under 1
+      %, no function a fix. `--in-process-gpu` is worse: 16.7 to 18.3 on screen.
 - [ ] **Chromium's 4K60 on the H313 holds its rate through a boot**: on 6.18.68, VP9 4K60 full
       screen showed 35 to 42 on screen early in a boot, then 24.6 to 27.9 in each of six later
       rounds (2026-12-16, some under `perf` or a `/proc` sampler), decoding 55 to 60 and the video
