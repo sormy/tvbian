@@ -1292,3 +1292,12 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   plain copies, one and two in flight, 0 or 1 drops; FFmpeg's `testsrc2` at 55 a second without an
   encode 0, with `h264_vaapi` 112, at 35 a second 96. The decoder and the encoder share the H313's
   video engine.
+- 2026-12-16, the H313's stream audio, released 6.18.68-1. `pw-top` mid-stream: Sunshine's sink at a
+  128-frame quantum (2.7 ms), its error count up 75 in about 2 s; Sunshine's capture asks 240.
+  `clock.min-quantum` 256 at runtime: 41.7 and 45.5 received against 40.5 and 41.8, errors 3 and 31.
+  As `pulse.min.quantum = 256/48000` in `/usr/share/pipewire/pipewire-pulse.conf.d/`, `stream.py`'s
+  new audio check: quantum 256 and 15 cycles missed in a 10 s stream; without it 128 and 192. perf,
+  whole box, 8 s: 7 % idle; PipeWire's data loop 12.5 %, Sunshine's `audio::encode` 6.8 % and
+  `stream::audioBr` 5.7 % (mostly the kernel's UDP send), `pipewire-pulse` 3.6 %. Opus at Sunshine's
+  settings (48 kHz stereo, 5 ms, 512 kbit/s CBR, restricted low delay) in a standalone C test on the
+  box: silence 5.9 % of a core at complexity 10, 4.6 % at 0.

@@ -463,8 +463,11 @@ to probe:
       refresh, 30 a second. A kernel with it captures 60 a second, every picture new and in order
       (`research/writeback-capture-rate`). On it a Sunshine `0009` stream receives 34.6 to 36.1 a
       second (2026-12-16, kexec of a local build): the box is 82 % busy, and Sunshine's audio of a
-      silent desktop takes about 90 % of a core (its `audio::encode`, `stream::audioBr`, PipeWire).
-      With `stream_audio = disabled`: 54.2 to 55.5 received, 57 % idle.
+      silent desktop takes about 1.2 cores (perf, 2026-12-16): PipeWire's data loop 12.5 % of the
+      box, Sunshine's Opus encode 6.8 %, its audio sends 5.7 %, `pipewire-pulse` 3.6 %; 5 ms
+      packets, Moonlight's choice. Opus at Sunshine's settings takes 5.9 % of a core for silence. A
+      5.3 ms period (`tvb-desktop`) cuts its missed cycles from 192 to 15 in 10 s. With
+      `stream_audio = disabled`: 54.2 to 55.5 received, 57 % idle.
 - [ ] **The H313 plays 1080p60 without drops while it streams**: its H.264 decoder and encoder share
       one video engine. mpv playing a 1080p60 H.264 clip drops 0 frames in 10 s while idle or while
       `wbcopy` captures 40 a second; while FFmpeg encodes 1616x1080 through VA at 55 a second, 112
