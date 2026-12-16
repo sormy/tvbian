@@ -1301,3 +1301,8 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   `stream::audioBr` 5.7 % (mostly the kernel's UDP send), `pipewire-pulse` 3.6 %. Opus at Sunshine's
   settings (48 kHz stereo, 5 ms, 512 kbit/s CBR, restricted low delay) in a standalone C test on the
   box: silence 5.9 % of a core at complexity 10, 4.6 % at 0.
+- 2026-12-16, the H313 on 6.18.68-1: mpv's `frame-drop-count` playing the 1080p60 H.264 clip full
+  screen, the box 99 % idle: 52 in each of three 7 s windows. The local build with `0836` and
+  `0296`, by kexec, the same check: 0, 0, 0. Beside FFmpeg's `h264_vaapi` at 55 a second on
+  6.18.68-1: 609 drops in 10 s at 1616x1080, 129 at 1280x720, 97 at 960x640; at 30 a second 336 at
+  1616x1080, 93 at 960x640; at 15 a second 128; none, 73. Not comparable with the `0836` runs.

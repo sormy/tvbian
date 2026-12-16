@@ -4,6 +4,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **A 1080p60 video in mpv without drops on the shipped 6.18**: on the H313, 6.18.68-1, mpv
+      playing a 1080p60 H.264 clip full screen on an idle box drops about 7.5 frames a second (52 in
+      each of three 7 s), none in the decoder; a local build with `linux-sunxi/0836` and `0296`, by
+      kexec, drops 0 (2026-12-16). Closed by the next sunxi64 release, checked on it.
 - [ ] **H616 on 6.18: CEC reads no physical address** where 7.3 reads `1.0.0.0` from the same
       monitor. 👤 a real screen: an EDID override reaches neither kernel's CEC.
 - [ ] **HDMI YCbCr 4:2:0 on request**: the connector offers no colour-format property.
