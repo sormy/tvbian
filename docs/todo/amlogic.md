@@ -199,7 +199,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       the AXG's only. The GXL's is the same block: the vendor's 4.9 `ge2d_io.h` reaches
       `GE2D_GEN_CTRL0` (0x18a0) at `0xd0160000 + 0x280`, mainline at its base `+ 0x2280`, so a node
       at `0xd015e000`, 0x2400 long, with SPI 150, `RESET_GE2D` and the `G2D` gate. The VPU node's
-      `0xd0100000`, 0x100000, claims that range: it narrows first.
+      `0xd0100000`, 0x100000, claims that range: it narrows first. The factory tree's `ge2d` node
+      clocks it by `CLKID_VAPB_MUX`, `CLKID_G2D` and a GE2D gate, and the translator drops it;
+      `meson-ge2d` takes one clock (the AXG's `CLKID_VAPB`), so the GXL needs `CLKID_G2D` beside it.
 - [ ] **The factory microcode our decoder does not drive**: the M20's `video_ucode.bin` also holds
       `gxl_h263` (an H.263 decoder), `gxl_mjpeg_multi` and the AVS builds. Whether `0060`'s
       multi-instance MPEG-4 decodes interlaced and quarter-pel MPEG-4 closer to software.
