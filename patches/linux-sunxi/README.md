@@ -158,9 +158,10 @@ and its PHY (`0600`–`0607`) are on 7.3 only.
 
 Audio is LibreELEC's on both kernels: the H616 audio hub (`0520`), its HDMI path (`0500`–`0505`,
 `0514`), the PLL's sigma-delta table and rate changes (`0518`, `0519`) and the codec's 1024 × fs
-module clock (`0521`). 6.18 needs `0037`, 7.2's IEC958 subframe masks, and `0038`, the hub's
-`pcm_new` under 6.18's name. Armbian's vendor audio hub, which held the PLL at the rate its own
-dividers expected and left the analog codec at half speed, is retired.
+module clock (`0521`). The RK3528's next2 kernel carries `0500` too, for the same dw-hdmi's
+passthrough. 6.18 needs `0037`, 7.2's IEC958 subframe masks, and `0038`, the hub's `pcm_new` under
+6.18's name. Armbian's vendor audio hub, which held the PLL at the rate its own dividers expected
+and left the analog codec at half speed, is retired.
 
 `0052`–`0066` are Jernej Škrabec's, LibreELEC's `projects/Allwinner/patches/linux` `0410`–`0425`
 (LibreELEC.tv `96d9f0f`), less `0424`, a tree change, and `0406`, which is `0045`. `0053`'s hunk

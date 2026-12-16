@@ -14,10 +14,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       alone.
 - [ ] The H96 Max RK3528 booting with the VOP IOMMU on, which next2's `cma=16M` assumes; the box is
       away.
-- [ ] HDMI passthrough on next2: `linux-sunxi/0500` in next2's series sends IEC 61937 as NLPCM and
-      8-channel HBR, `display.py`'s `hdmi_audio` 70 of 70 on the HK1 (2026-12-16); stock dw-hdmi
-      fails the 6 passthrough cases. The series line is uncommitted until the build-system move
-      lands; the item closes with it.
 - [ ] The TV's power key over CEC waking the box, as the vendor's `hdmi_cec_key` does.
 - [ ] A Bluetooth remote's key waking the box, as the vendor's `bt-powerkey` does.
 - [ ] HDMI audio's SAI clocks kept running between streams, as the vendor's are; whether a stream's
