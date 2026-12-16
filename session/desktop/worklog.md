@@ -1316,3 +1316,13 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   VA decode of the same clip 94 fps. The local Mesa too, its held `0003` and `0004` (YUV and AFBC
   through GBM): 10 of 10 pass. Chromium's VA video on the Mali-450 needs that Mesa. The baseline
   restored after, the local packages purged.
+
+## 2026-12-16 — Sunshine's abort under a playing video, not seen again
+
+- The M2 Plus on 6.1.172, the held desktop stack and Sunshine 2026.1215 (`0008`, `0009`),
+  `stream.py --seconds 600`: 600 s streamed while mpv played the 1080p60 clip, 59.99 received, 58.9
+  new pictures a second, 35,462 frames in order, no rebuilds; Sunshine the same pid at the end,
+  `coredumpctl list` empty. The abort of 2026-12-08, 70 s into a YouTube stream, did not recur in
+  eight times that; `0008` removed the abort of a failed encode's flush. Item closed.
+- The same run's audio check failed, quantum 128 and 142 missed cycles: the local `tvb-desktop`
+  build predated `pipewire-pulse.conf`. Rebuilt and installed, 60 s: quantum 256, 0 cycles missed.

@@ -532,8 +532,6 @@ to probe:
       `docs/sunshine.md` beside Sunshine.
 - [ ] **Sunshine's keyboard and mouse work right after it is installed** where `uinput` is a module,
       `sunxi64` and `rk35xx-next2`: the postinst loads it now, checked only where it is built in.
-- [ ] **Sunshine streams a playing video without aborting**: one `SIGABRT` 70 s into YouTube, no
-      message; its core dump wanted.
 - [ ] **labwc draws again after another client's GPU fault**: after Sunshine's jobs faulted lima,
       labwc stayed up but completed no capture, and the screen stayed black until restarted.
 - [ ] **A captured screen shows the video on a plane**: labwc composites while a capture holds the
