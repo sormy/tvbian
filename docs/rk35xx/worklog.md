@@ -522,3 +522,7 @@ The vendor kernel, 6.1: its patches and fixes.
   boxes (`aclk_vop` 498 MHz, `dclk_vop0` 235.7 MHz at this mode).
 - Not reproduced off the M2 Plus. What the HK1 hold lacks: the decoder's real, compressed AFBC
   frames, a 1080-line source crop (8.0×, where 1088 to 136 is the same ratio), and that board.
+- The M2 Plus itself, 6.1.172 at 2256x1504, its session stopped: the 1920x1088 AFBC picture on
+  Cluster0 at 8× alone five times, and under a transparent full-screen ARGB8888 plane at 8× (five),
+  6× and 4× (three each): no underrun in 16 holds. The underrun needs what only the playing session
+  has: the decoder's real AFBC frames or the compositor's commits around them.
