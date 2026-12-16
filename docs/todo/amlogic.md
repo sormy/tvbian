@@ -43,7 +43,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       2026-10-16), the scanout buffer whole. That the video plane cannot read 750 MB/s of NV12 is a
       guess, never measured. Untried: HEVC and VP9 on the plane as Amlogic FBC, which passes the
       atomic checks but was never watched, and the vendor's read priorities (`osd_hw.c` marks each
-      OSD's FIFO request urgent; VD1's are unset in mainline).
+      OSD's FIFO request urgent; VD1's are unset in mainline). Through the desktop the video plane
+      gets only NV12: the VA driver has no Amlogic FBC export, and at 4K copies each picture when
+      CMA grants the decoder too few buffers; mpv on the plane dropped 297 of 600 at VP9 4K60
+      (7.3.8, 2026-12-13). FBC through VA needs the compositor to put it on the plane, since the GPU
+      cannot read it.
 
 ## Medium
 
