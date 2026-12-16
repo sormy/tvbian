@@ -112,6 +112,9 @@ decoder driver or in the VA driver.
 - [ ] **Chromium's own settings in a package of their own**: `--disable-quic`, a browser policy, out
       of `tvb-va-driver`'s Chromium file into a `chromium-prefs` package.
 - [ ] **The patched Chromium as a desk browser**: `chromium-gles2` out of held.
+- [ ] **`chromium-gles2` released only with a Mesa that carries `0003` and `0004`**: on the M2 Plus
+      over the released Mesa (`+tvb4`) every VA video case failed, Chromium's GPU process losing its
+      context; a versioned `Depends` on `libgbm1` would hold it back (2026-12-16).
 - [ ] **Consider renaming `chromium-gles2` to `chromium-tvb-prefs`**: it carries flags and settings
       for Chromium on a TV box as much as its GLES 2 patches.
 - [ ] **Each of `chromium-gles2`'s binary patches with its source form**: patches 1, 2 and 4 to 7
