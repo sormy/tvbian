@@ -32,8 +32,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       2026-12-16, 6.18.68-1 up 4 h, the kernel log streamed to the host: in the VA suite's
       damaged-clip cases, three H.264 stalls in 30 s (status 0x83), the second and third followed by
       VDEC1's deblock, motion-compensation and picture-write pipelines reset as stuck; the log stops
-      0 s after the third abort, no oops, and the box is back a minute later. Next: the damaged
-      H.264 clips alone, in a loop, until it resets.
+      0 s after the third abort, no oops, and the box is back a minute later. The damaged H.264
+      clips alone, 240 decodes in 40 min (161 stalls, 206 pipeline resets), did not reset it. Next:
+      whether RAM survives the watchdog reset, then the whole suite again until a second log.
 - [ ] **The HEVC core never left unusable until a reboot**: on the M20, 6.18.68-1, after VA suite
       runs with `meson_vdec` reloaded between them, every HEVC session aborts at its first header:
       `codec_hevc_process_segment_header` returns `EINVAL`, the firmware's parameters garbage (a POC

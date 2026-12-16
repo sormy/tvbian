@@ -3090,3 +3090,9 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   also `picture write pipeline stuck`. Nothing after the third abort: no oops, no lockup.
 - Back on its own a minute later, on 6.18.68; `/sys/fs/pstore` empty, as after the 7.3.9 resets,
   though the tree gives ramoops a 32 KiB console region.
+- The suite's damaged H.264 clips alone, on the box after the reset: 13 clips × 4 damage kinds × 5
+  seeds through VA, each marked in the kernel log, 40 min. 161 stalls, 206 pipeline resets, no
+  reset. The pipeline resets come from a session's clean teardown before the stall; a stalled
+  session's teardown skips them (`hardware_stalled`, imported code) and powers VDEC1 off anyway.
+  Draining after a stall too, as the vendor's `amvdec_pg_enable(false)` does on every power-off, is
+  a candidate, not a fix: 161 such teardowns here passed without one.
