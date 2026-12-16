@@ -89,8 +89,9 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] 👤 On the M20, with libliftoff on (`WLR_DRM_FORCE_LIBLIFTOFF=1` for labwc), a 1080p video in
       mpv full screen shows its picture, not black, and the pointer over it.
 - [ ] **HEVC 4K60 on the H313 without drops**: on a plane, `desktop.py` drops 388 of 600; the engine
-      decodes it at 60 fps to null, Cedrus's H616 rate of 624 MHz. The vendor driver's rate not
-      read.
+      decodes it at 60 fps to null, Cedrus's H616 rate of 624 MHz, Allwinner's own for this engine
+      and past the manual's 600 MHz PLL range: no headroom in the clock. What else each frame costs
+      on its way to the plane, unprofiled.
 - [ ] **The desk's sound outputs named, HDMI first**: on the M2 Plus PipeWire lists HDMI, S/PDIF and
       analog all as "Built-in Audio Stereo" (no ALSA UCM profile for these cards, so the fallback)
       and `art`'s default was analog; set to HDMI by hand, YouTube plays sound on next2.
