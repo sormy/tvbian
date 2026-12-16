@@ -1356,3 +1356,27 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   of samples, `R` 17 to 29 %. The failing round's samples were lost to a sampler that hung, and its
   `schedstat` read printed nothing. VP9 4K60 rounds today: 21, of which 4 failed (43.9, 54.7, 52.5,
   53.3 on screen), none of the last 9. Parked.
+
+## 2026-12-16 — the M20's video off its plane: surfaces from the system heap
+
+- 6.18.68-1, a 2256x1504 test EDID, `WLR_DRM_FORCE_LIBLIFTOFF=1` and
+  `WLR_DRM_LIBLIFTOFF_TIMEOUT_MS=16` in `/etc/xdg/labwc/environment`, labwc run with `-d`: mpv's
+  H.264 1080p60 (`dmabuf-wayland`) and Chromium's both composited, `meson_overlay_plane` at `fb=0`.
+  The log: `drmPrimeFDToHandle failed: Invalid argument` four times, the video's layer
+  `forced composition` with `FB_ID = 0`. libliftoff never saw a buffer to place.
+- meson's display refuses that memory; since `b3b12f5` an exported m2m surface has its own memory
+  from `/dev/dma_heap/system`.
+- A probe build allocating from `/dev/dma_heap/default_cma_region`: first runs worse (15.3 on screen
+  full size), as the node is root `0600` and the desktop user's surfaces failed. With the node
+  opened to `video`: mpv's video on plane 40 as NV12, no import failure; Chromium full size 56.1,
+  MSE full size 55.1, against 24.6 and 26.9 on the system heap.
+- Wrong turn: truncating labwc's log with `: >` under a running labwc left it null-filled and its
+  counts unreadable; each run since starts a fresh labwc.
+- The candidate fix: the contiguous heap first, the system heap where it is absent or full, the udev
+  rule opening both. Installed as a package on the M20: full 55.5, full screen 46.4, MSE full 53.0,
+  MSE full screen 48.7 on screen, the video on the plane in every sampled second.
+- `va_driver.py` with it, against the same suite with the driver from `HEAD` right after: the M20 27
+  failures more (0 on `HEAD`), wrong pictures (`h264-slices` 6.5 dB, `h264-refs` 10.0 dB,
+  GStreamer's `hevc-main` 9.2 dB, interlaced MPEG-2, MPEG-4 and VC-1, `mpv.export-order`), and
+  FFmpeg's H.264 at 28.94 ms of CPU a frame against 7.46 on 2026-12-05; the H313 4 more, all damage
+  checks. Not committed; the patch kept in `build/pending/va-driver-contiguous-heap.patch`.
