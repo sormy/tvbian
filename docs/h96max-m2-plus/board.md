@@ -180,6 +180,8 @@ in their own table.
 | S/PDIF heard               | ➖   | No S/PDIF connector on the PCB                           |
 | AV out                     | ✅   | 576i50, L/R audio; CTIA-to-OMTP, red/yellow swapped      |
 | GPU on screen              | ✅   | glmark2 43 at 1080p; `terrain` unsupported               |
+| GPU clock                  | ✅   | core on SCMI, 800 MHz: a draw 28.9 ms, 59.1 on 498 MHz   |
+| GPU at 800 MHz, soak       | ✅   | 30 min combined, 108.9 °C peak, under the 110 trip       |
 | Console font               | ✅   | Owner read the console at 2256x1504, 16×32 font          |
 | Planes listed              | ✅   | Planes 59, 75, 124: formats, alpha, zpos 0–5             |
 | Composition, underruns     | ✅   | Composed by writeback; 4K60 with no underrun             |

@@ -1042,3 +1042,18 @@ MPP 1.1.0's `osal/mpp_soc.c`, the `rk3528` entry, against `patches/ffmpeg/`; not
   and job timeouts, and IOMMU faults, 0 in each; peaks 105.5, 106.1, 105.5 and 105.5 °C.
 - Eight clean soaks since the one fault in three: at that rate, about a 4% chance. The item is
   closed.
+
+## 2026-12-15 — the GPU's core on SCMI
+
+- `board.patch`: the GPU's `core` on `SCMI_CLK_GPU`, `bus` on `ACLK_GPU_MALI`, as the factory tree
+  names them; both were on `ACLK_GPU_MALI`, which stops at 498 MHz. The factory table runs 300 to
+  800 MHz on `vdd_gpu`; 800 MHz is its own top rate.
+- 6.1.172 by `kexec_once.py --tree=`: `gpuprobe.py`'s 1080p draw 28.9 ms, 59.1 on the committed
+  tree.
+- `box.py --suite soak --soak 1800 --iperf plex`, sampled every 10 s: 108.9 °C at most (106.1 at 498
+  MHz), 4 of 182 samples at or past 105 °C, none at the 110 °C passive trip; the GPU at 800 MHz
+  throughout, no cooling state raised; no warning, no lima or IOMMU fault, no ping lost.
+- `devfreq-ff700000.gpu` is `soc-thermal`'s cooling device on that trip, beside `cpufreq-cpu0`;
+  critical at 120 °C. By hand, its states 2, 3 and 4 took the GPU to 600, 500 and 300 MHz (draws
+  45.6, 54.1, 68.6 ms); state 1 left it at 800, not 700. The unloaded draw then read 40.2 ms, not
+  28.9.
