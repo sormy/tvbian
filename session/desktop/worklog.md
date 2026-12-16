@@ -1375,8 +1375,12 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - The candidate fix: the contiguous heap first, the system heap where it is absent or full, the udev
   rule opening both. Installed as a package on the M20: full 55.5, full screen 46.4, MSE full 53.0,
   MSE full screen 48.7 on screen, the video on the plane in every sampled second.
-- `va_driver.py` with it, against the same suite with the driver from `HEAD` right after: the M20 27
-  failures more (0 on `HEAD`), wrong pictures (`h264-slices` 6.5 dB, `h264-refs` 10.0 dB,
-  GStreamer's `hevc-main` 9.2 dB, interlaced MPEG-2, MPEG-4 and VC-1, `mpv.export-order`), and
-  FFmpeg's H.264 at 28.94 ms of CPU a frame against 7.46 on 2026-12-05; the H313 4 more, all damage
-  checks. Not committed; the patch kept in `build/pending/va-driver-contiguous-heap.patch`.
+- `va_driver.py` with it: the M20 27 failures, wrong pictures (`h264-slices` 6.5 dB, `h264-refs`
+  10.0 dB, GStreamer's `hevc-main` 9.2 dB, interlaced MPEG-2, MPEG-4 and VC-1, `mpv.export-order`),
+  and FFmpeg's H.264 at 28.94 ms of CPU a frame against 7.46 on 2026-12-05; the H313 9 against 3
+  with the driver from `HEAD` right after, 4 of the 6 more damage checks, 2 GStreamer's CPU a frame.
+  Not committed; the patch kept in `build/pending/va-driver-contiguous-heap.patch`.
+- Wrong turn: the M20's run with the driver from `HEAD` read as 0 failures, but it ended after three
+  checks, `ssh: connect to host h96max-m20 port 22: Operation timed out`. tvbian-kernel's runs with
+  `HEAD` and the released `meson_vdec` fail 20 to 22 (`h264-refs` 12.6 dB): the heap's share of the
+  M20's failures is unmeasured.
