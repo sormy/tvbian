@@ -3127,3 +3127,6 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   `Aborting decoding session!`, and nothing more.
 - Both logged resets end on a stalled session's abort, whose teardown skips the pipeline drain
   (`hardware_stalled`) before VDEC1 is isolated and powered off.
+- `0082` (a stalled session's teardown drains VDEC1's pipelines too) built into 6.18.68's
+  `meson-vdec.ko`, over today's `0078` to `0081`, loaded 22 min after a cold boot; the same soak, up
+  to 6 h, started 18:45 UTC. Two resets in 6 h 30 min of the suite without it.
