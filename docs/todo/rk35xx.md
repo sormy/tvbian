@@ -51,6 +51,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **The GPU's first thermal step lowers its clock**: on the M2 Plus, 6.1, the GPU's core on
+      SCMI, `cooling_device` state 1 of `devfreq-ff700000.gpu` left it at 800 MHz, where 2, 3 and 4
+      gave 600, 500 and 300 (2026-12-15); 700 MHz is in its table.
 - [ ] **H.264 4:2:2 MBAFF decodes right on the RK3528**: luma exact, chroma wrong, U 17 and V 9 dB,
       on both drivers. next2 refuses it, and FFmpeg's `h264_rkmpp` on vendor 6.1 (`0079`).
 - [ ] **VDPU2 refuses an H.263 picture past its size, in the kernel.** No client sends one: MPP and
