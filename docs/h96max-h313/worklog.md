@@ -1551,3 +1551,14 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   no RCQ line, 3 of 3; 53 writeback, compose and cursor checks passed.
 - Both kernels draw two `WARNING`s from `drm_atomic_helper_wait_for_vblanks` each run, 3 of 3 on the
   released kernel: older than `0297`, filed apart.
+
+## 2026-12-16 — a decode and a stream's encode on the one VE
+
+- Cedrus's decoder and encoder contexts share one `v4l2_m2m_dev`: one job queue, first come first
+  served, no priority.
+- Alone, 6.18.68-1: a 1080p60 H.264 clip decodes at 105 fps (`v4l2request`, frames left in DRM), 9.5
+  ms each; `h264_vaapi` encodes 1616x1080 from memory at 55.6 fps, upload included. During Sunshine
+  streams the desktop session measured 8.9 ms an encode (median, QBUF to DQBUF, the writeback's
+  dma-buf, no upload): about 10.5 ms at 1080p, past the 1080p60 the H616 lists.
+- 60 decodes and 55 encodes a second need about 1.06 s of the engine: full, each side at its rate.
+  No kernel gap; the stream's size or rate while a video plays is `desktop.md`'s item.

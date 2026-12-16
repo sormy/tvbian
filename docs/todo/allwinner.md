@@ -4,16 +4,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
-- [ ] **H616: a decode and a stream's encode fit the one VE together**: an H.264 encode beside a
-      1080p60 H.264 decode makes the decode drop pictures, the two sharing the engine; measured in
-      `desktop.md`'s "The H313 plays 1080p60 without drops while it streams". Cedrus's decoder and
-      encoder contexts share one `v4l2_m2m_dev`: one job queue, first come first served, no
-      priority. Alone on the H313, 6.18.68-1 (2026-12-16): a 1080p60 H.264 clip decodes at 105 fps
-      through `v4l2request` with frames left in DRM (9.5 ms each); `h264_vaapi` encodes 1616x1080
-      from memory at 55.6 fps, 18 ms each with its upload. 60 decodes and 55 encodes ask up to 1.56
-      s of the engine a second: the engine is full, and decode first would move the drops to the
-      stream. Next: the encode job's engine time alone (a kprobe from trigger to interrupt), against
-      the 1080p60 encode the H616 lists.
 - [ ] **H616 on 6.18: CEC reads no physical address** where 7.3 reads `1.0.0.0` from the same
       monitor. 👤 a real screen: an EDID override reaches neither kernel's CEC.
 - [ ] **HDMI YCbCr 4:2:0 on request**: the connector offers no colour-format property.
