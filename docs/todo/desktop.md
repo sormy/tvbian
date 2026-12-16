@@ -462,9 +462,10 @@ to probe:
       5.8, at 744 MHz 11.3 and 6.4. Over 4 s of a stream Sunshine's capture thread waits 2.97 s on
       lima's fragment interrupt and its encode thread 2.23 s: both wait on the GPU's jobs. A capture
       without the GPU needs the VPU's VDIN1 loopback as a writeback connector (`amlogic.md`).
-- [ ] **The H313's stream back at its earlier rate**: on 6.18.68 with `0831`, `0838` and `0839`,
-      41,000 s up, 25.7 to 29.8 received a second at 91 to 115 ms host latency, Sunshine `0008` and
-      `0009` alike, where the same box gave 35 to 38 at 62 to 69 ms.
+- [ ] **The H313's stream back at its earlier rate**: on 6.18.68 with `0831`, `0838` and `0839`, a
+      session an hour old gave 25.7 to 29.8 received a second at 91 to 115 ms host latency, Sunshine
+      `0008` and `0009` alike; on 6.18.68-1 a session just restarted gave 34.0 to 34.1 at 71 ms, the
+      box's earlier 35 to 38 at 62 to 69. Whether a session's age is the cause: not yet probed.
 - [ ] **A stream stays live after its output is turned off and on**: on the H313 (6.18.68-1, local
       wlroots, labwc, Sunshine), the first stream after HDMI was turned off and on was black (Y 16)
       or nearly, 4 of 4, each with one refused commit
@@ -492,7 +493,9 @@ to probe:
 - [ ] **Sunshine streams the H313's desktop at 60**: 35 to 38 received a second, host latency 62 to
       69 ms, with the writeback at 59.7 (6.18.68-1, Sunshine `0004` sizing its buffer to whole
       macroblocks). The video engine is the limit: its H.264 VA encode at 1616x1080 runs 53 a second
-      alone, 18.6 ms a frame, and shares the engine with mpv's decode of the clip.
+      alone, 18.6 ms a frame, and shares the engine with mpv's decode of the clip. With a VP9
+      1080p60 clip playing instead of H.264: 40.9 to 41.4 received, 37.0 to 39.1 new pictures, 54
+      ms.
 - [ ] **Moonlight shows a writeback stream's black as black**: its Vulkan renderer shows every
       stream as full range, so the writeback writes full range for a stream (`Broadcast RGB` on its
       connector, asked by wlroots `0010`) and Sunshine `0004` labels it so. On the H313 with

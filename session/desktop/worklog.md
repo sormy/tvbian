@@ -1206,3 +1206,12 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   and 0.79 s by labwc; `session::video` 0.84 s on the CPU, 2.23 s woken by `pp_bcast`; labwc 0.70 s
   on the CPU, waiting on Sunshine (1.74 s) and mpv (1.13 s). Both Sunshine threads wait on GPU jobs.
   Why a 1.75x clock barely helps (labwc's job 49 to 28 ms): not yet probed.
+
+## 2026-12-15 — the H313's stream while the box plays VP9
+
+- Sunshine sends H.264, HEVC, AV1, MPEG-2 or H.263+ (`src/video.h`), never VP9; `stream.py` plays an
+  H.264 clip. The numbered clip re-encoded to VP9 (`libvpx-vp9`, 8 Mbit/s), mpv playing it instead.
+- H313, 6.18.68-1, session just restarted, Sunshine `0009`, two streams each, alternating: VP9 40.9
+  to 41.4 received, 37.0 to 39.1 new pictures, 54 ms; H.264 34.0 to 34.1, 26.3 to 31.5, 71 ms.
+  Nothing older or torn, Sunshine never restarted, no abort in the journal.
+- A first pass came out `UNTESTED`: swayidle had locked the hour-old session.
