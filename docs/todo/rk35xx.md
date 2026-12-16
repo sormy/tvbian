@@ -12,8 +12,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       `rockchip,pvtm-pvtpll` but no `rockchip,pvtpll-avg-offset`, so the vendor's
       `rockchip_pvtpll_calibrate_opp` does not run for the GPU either. The 3518D, whose 700 and 800
       MHz share 900 mV, does not slow: 36.2 ms fresh at 800, 39.9 at 700, 36.1 back at 800
-      (2026-12-16). The M2 Plus's 600 MHz and below run at 875 mV. Next: `vdd_gpu`'s voltage fresh
-      and after a round trip through 600 MHz.
+      (2026-12-16). The M2 Plus's 600 MHz and below run at 875 mV. Not the voltage: on the M2 Plus
+      `vdd_gpu` reads 851 mV at 800 MHz fresh (29.5 ms) and again after 600 MHz (825 mV, 45.5 ms)
+      back at 800 (40.0 ms), the speed-bin table well under its nominal 900 mV. Next: the GPU
+      clock's source in the CRU, fresh and after the round trip: which source SCMI's firmware picks
+      for 800 MHz once it has left it.
 - [ ] **The film plane in the mixed mode is black.** Only a client filling Rockchip's own
       `HDR_EXT_DATA` blob reaches it, as Android's composer does; nothing on TVBian does, only
       `display.py`. An HDR film at zpos 0 under SDR planes (`HDR_BYPASS`): the SDR planes map
