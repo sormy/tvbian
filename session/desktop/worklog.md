@@ -1270,5 +1270,5 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   repeated with two in flight, none older. Sunshine `0009` streams: 36.1 received with 35.1 new,
   then 2.6 new with 9 older, then 35.4 and 35.5 new. With the two stale runs before, 3 of 6 stale,
   each one from its start to its end, the clean ones clean throughout: something set once per
-  stream. Its log is the same in a clean run. The encoder waits for the buffer's write fence
+  stream. A stale run's log not yet read. The encoder waits for the buffer's write fence
   (`encode.c`, `SYNC_PATIENCE_MS` 1000).
