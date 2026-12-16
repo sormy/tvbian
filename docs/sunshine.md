@@ -31,3 +31,5 @@ Enter it at `https://<hostname>.local:47990`, then start **Desktop**.
 - Streams the screen fitted into the client's size, its shape kept.
 - Tray icons follow the icon theme.
 - A stream asked with the screen off is refused, not a crash.
+- Sound is read in 5.3 ms periods, not PipeWire's 2.7 ms: at those a busy box misses cycles, gaps in
+  the stream's sound (`tvb-desktop`).

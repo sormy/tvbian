@@ -2,10 +2,11 @@
 """A Moonlight stream of the box's desktop, from the host, while the box plays a synthetic clip:
 Moonlight's frames received, decoded and shown a second, the frames the network dropped, the box's
 latency and Moonlight's waits for a keyframe; Sunshine's keyframe requests, import failures and
-capture or encoder rebuilds. On macOS, Moonlight's window recorded: each frame's number, drawn in
-bars across the clip's top, read back to find frames older than the one before, frames torn, and
-the new pictures a second. Then a stream asked while the box's output is off: Sunshine refuses it
-and keeps running, and the output comes back on.
+capture or encoder rebuilds; its sound's period in PipeWire and the cycles missed. On macOS,
+Moonlight's window recorded: each frame's number, drawn in bars across the clip's top, read back to
+find frames older than the one before, frames torn, and the new pictures a second. Then a stream
+asked while the box's output is off: Sunshine refuses it and keeps running, and the output comes
+back on.
 
 On the host, with Moonlight paired with the box's Sunshine:
   stream.py --box root@<box> [--seconds 30]
@@ -68,6 +69,12 @@ SUNSHINE_EVENTS = {
     "rebuilds": re.compile(r"Creating encoder |Reinitializing capture"),
 }
 NO_MONITOR = "No monitor to capture"
+# Sunshine's sink in `pw-top -b`: its quantum and its count of missed cycles
+AUDIO_SINK = re.compile(
+    r"^R\s+\d+\s+(\d+)\s+\d+\s+\S+\s+\S+\s+\S+\s+\S+\s+(\d+)\s.*sink-sunshine-\w+$", re.M
+)
+# tvb-desktop's pulse.min.quantum
+AUDIO_MIN_QUANTUM = 256
 # encoders made before it are Sunshine probing which it has
 SESSION_START = "New streaming session started"
 ENCODER = re.compile(r"Creating encoder \[(\w+)\]")
@@ -234,6 +241,11 @@ class Desktop:
 
     def output(self) -> str:
         return next((str(o["name"]) for o in self.outputs() if o.get("enabled")), "")
+
+    def audio_sink(self) -> tuple[int, int] | None:
+        """Sunshine's sink as PipeWire runs it: its quantum and the cycles it has missed."""
+        found = AUDIO_SINK.findall(self.as_user("pw-top -b -n 2"))
+        return (int(found[-1][0]), int(found[-1][1])) if found else None
 
     def locked(self) -> bool:
         return bool(self.run(f"pgrep -u {self.user} -x {LOCKER}"))
@@ -404,6 +416,7 @@ def stream(desktop: Desktop, host: str, seconds: int, work: Path) -> Iterator[tu
         if not wait_for(lambda: FIRST_PACKET in moonlight.log(), FIRST_PACKET_TIMEOUT_S):
             yield "desktop", f"failed: no picture within {FIRST_PACKET_TIMEOUT_S} s"
             return
+        sink_at_start = desktop.audio_sink()
         recording = (
             Recording(seconds, work / "moonlight.mp4", moonlight.process.pid)
             if sys.platform == "darwin"
@@ -416,6 +429,7 @@ def stream(desktop: Desktop, host: str, seconds: int, work: Path) -> Iterator[tu
             return moonlight.process.poll() is not None
 
         streamed = wait_for(ended, seconds)
+        sink_at_end = desktop.audio_sink()
         rows = recording.rows(lambda window: order_points(desktop, window)) if recording else None
     finally:
         log = moonlight.stop()
@@ -435,6 +449,7 @@ def stream(desktop: Desktop, host: str, seconds: int, work: Path) -> Iterator[tu
         yield "desktop", f"pass: {found}"
     node = adapter(desktop.sunshine_log_since(0))
     yield "encoder", encoder_verdict(stream_encoder(streamed_log), node)
+    yield "audio", audio_verdict(sink_at_start, sink_at_end)
     if rows is None:
         yield "order", "UNTESTED: Moonlight's window is recorded on macOS alone"
     elif recording and recording.covered:
@@ -443,6 +458,13 @@ def stream(desktop: Desktop, host: str, seconds: int, work: Path) -> Iterator[tu
         yield "order", f"UNTESTED: the desktop is locked, {LOCKER} shown"
     else:
         yield "order", order_verdict(rows, CLIP_SECONDS * FRAME_RATE, FRAME_RATE)
+
+
+def audio_verdict(start: tuple[int, int] | None, end: tuple[int, int] | None) -> str:
+    if start is None or end is None:
+        return "UNTESTED: no Sunshine sink in PipeWire"
+    found = f"quantum {end[0]}, {end[1] - start[1]} cycles missed while streaming"
+    return f"pass: {found}" if end[0] >= AUDIO_MIN_QUANTUM else f"failed: {found}"
 
 
 def order_points(desktop: Desktop, window: tuple[int, int]) -> list[list[tuple[int, int]]]:
