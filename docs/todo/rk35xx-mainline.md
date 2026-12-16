@@ -31,8 +31,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 ## Low
 
 - [ ] next2 commits a mode whose HDMI PHY power-on then fails, the link left as it was: dw-hdmi
-      stops its setup silently. It should be refused in the atomic check. One such failure is left
-      in `display.py`'s `color_format` run on the HK1 (2026-12-16), its rate not yet known.
+      stops its setup silently. The encoder's atomic check calls `phy_validate`, but the inno PHY's
+      validate only asks whether any pre-PLL row has the TMDS rate, while power-on needs the exact
+      pixel and TMDS pair, and `phy_configure_opts_hdmi` carries no pixel clock. One such failure is
+      left in `display.py`'s `color_format` run on the HK1 (2026-12-16), its rate not yet known.
 - [ ] **A decode refused where its buffers would fill the memory**: only 8K on a box under 2 GB (4K
       takes about a quarter of 8K's 1.4 GB); no process is charged a decode's buffers, so the OOM
       killer cannot take the decoder; a stream whose buffers leave too little is refused at
