@@ -1,0 +1,166 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] drm/sun4i: Write an unfetched queue at a self-timed CRTC's
+ disable
+
+A CRTC with no screen runs self-timed: its mixer's register command
+queue is fetched only when a writeback starts, and its FINISH status is
+never set. Disabling such a CRTC committed the planes-off image to the
+queue and waited for FINISH, so the modeset back to a screen after
+self-timed captures spent the 40 ms poll and logged "RCQ sync timed
+out", with the image never applied.
+
+Write the armed queue's staged registers with the CPU when the CRTC
+being disabled was self-timed, as the apply path already does for a
+queue that was never consumed, which now shares that code.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/drivers/gpu/drm/sun4i/sun4i_crtc.c b/drivers/gpu/drm/sun4i/sun4i_crtc.c
+index 5b57e3236..6d2d45d94 100644
+--- a/drivers/gpu/drm/sun4i/sun4i_crtc.c
++++ b/drivers/gpu/drm/sun4i/sun4i_crtc.c
+@@ -180,7 +180,10 @@ static void sun4i_crtc_atomic_disable(struct drm_crtc *crtc,
+ 	 */
+ 	drm_atomic_helper_disable_planes_on_crtc(old_state, false);
+ 	sunxi_engine_commit(scrtc->engine, crtc, state);
+-	sunxi_engine_sync(scrtc->engine);
++	if (old_state->no_vblank)
++		sunxi_engine_write_unfetched(scrtc->engine);
++	else
++		sunxi_engine_sync(scrtc->engine);
+ 	sunxi_engine_wait_for_scanout(scrtc->engine, crtc);
+ 
+ 	drm_crtc_vblank_off(crtc);
+diff --git a/drivers/gpu/drm/sun4i/sun8i_mixer.c b/drivers/gpu/drm/sun4i/sun8i_mixer.c
+index 79794b648..d6eb56151 100644
+--- a/drivers/gpu/drm/sun4i/sun8i_mixer.c
++++ b/drivers/gpu/drm/sun4i/sun8i_mixer.c
+@@ -550,6 +550,13 @@ static void sun8i_mixer_sync(struct sunxi_engine *engine)
+ 	sun8i_rdma_sync(mixer->rdma);
+ }
+ 
++static void sun8i_mixer_write_unfetched(struct sunxi_engine *engine)
++{
++	struct sun8i_mixer *mixer = engine_to_sun8i_mixer(engine);
++
++	sun8i_rdma_write_unfetched(mixer->rdma);
++}
++
+ static void sun8i_mixer_wait_for_scanout(struct sunxi_engine *engine,
+ 					 struct drm_crtc *crtc)
+ {
+@@ -575,6 +582,7 @@ static void sun8i_mixer_wait_for_scanout(struct sunxi_engine *engine,
+ 
+ static const struct sunxi_engine_ops sun50i_engine_ops = {
+ 	.sync		= sun8i_mixer_sync,
++	.write_unfetched = sun8i_mixer_write_unfetched,
+ 	.commit		= sun8i_mixer_commit,
+ 	.layers_init	= sun50i_layers_init,
+ 	.mode_set	= sun8i_mixer_mode_set,
+diff --git a/drivers/gpu/drm/sun4i/sun8i_rdma.c b/drivers/gpu/drm/sun4i/sun8i_rdma.c
+index e390e7c04..53bb3a041 100644
+--- a/drivers/gpu/drm/sun4i/sun8i_rdma.c
++++ b/drivers/gpu/drm/sun4i/sun8i_rdma.c
+@@ -148,6 +148,35 @@ int sun8i_rdma_prepare(struct sun8i_rdma *rdma)
+ 	return 0;
+ }
+ 
++/* Gate the queue and write every unit's staged registers with the CPU. */
++static void sun8i_rdma_write_by_cpu(struct sun8i_rdma *rdma)
++{
++	struct sun8i_rdma_unit *unit;
++
++	writel(0, rdma->rcq);
++	writel(SUN8I_RCQ_STATUS_W1C, rdma->rcq - SUN8I_RCQ_STATUS_OFFSET);
++	rdma->rcq_armed = false;
++	list_for_each_entry(unit, &rdma->list, node) {
++		const struct reg_region *region;
++
++		for (region = unit->regions; region->count; region++)
++			__iowrite32_copy(unit->base + region->offset,
++					 unit->mem + region->offset,
++					 region->count);
++		unit->dirty = false;
++	}
++}
++
++/*
++ * An armed queue no screen will fetch: a self-timed engine fetches it only
++ * at a writeback's start and never reports it finished.
++ */
++void sun8i_rdma_write_unfetched(struct sun8i_rdma *rdma)
++{
++	if (rdma->rcq_enabled && rdma->rcq_armed)
++		sun8i_rdma_write_by_cpu(rdma);
++}
++
+ /* Wait until a previously triggered queue fetch was consumed. */
+ void sun8i_rdma_sync(struct sun8i_rdma *rdma)
+ {
+@@ -195,18 +224,7 @@ int sun8i_rdma_apply(struct sun8i_rdma *rdma)
+ 			if (ret) {
+ 				dev_warn(rdma->dev,
+ 					 "RCQ not consumed, syncing registers with CPU\n");
+-				writel(0, rdma->rcq);
+-				writel(SUN8I_RCQ_STATUS_W1C,
+-				       rdma->rcq - SUN8I_RCQ_STATUS_OFFSET);
+-				list_for_each_entry(unit, &rdma->list, node) {
+-					const struct reg_region *region;
+-
+-					for (region = unit->regions; region->count; region++)
+-						__iowrite32_copy(unit->base + region->offset,
+-								 unit->mem + region->offset,
+-								 region->count);
+-					unit->dirty = false;
+-				}
++				sun8i_rdma_write_by_cpu(rdma);
+ 				return 0;
+ 			}
+ 		}
+diff --git a/drivers/gpu/drm/sun4i/sun8i_rdma.h b/drivers/gpu/drm/sun4i/sun8i_rdma.h
+index ea2bac8e2..6d3dbdeb7 100644
+--- a/drivers/gpu/drm/sun4i/sun8i_rdma.h
++++ b/drivers/gpu/drm/sun4i/sun8i_rdma.h
+@@ -20,6 +20,7 @@ struct sun8i_rdma *sun8i_rdma_init(struct device *dev,
+ void sun8i_rdma_deinit(struct sun8i_rdma *rdma);
+ int sun8i_rdma_apply(struct sun8i_rdma *rdma);
+ void sun8i_rdma_sync(struct sun8i_rdma *rdma);
++void sun8i_rdma_write_unfetched(struct sun8i_rdma *rdma);
+ int sun8i_rdma_prepare(struct sun8i_rdma *rdma);
+ 
+ struct sun8i_rdma_unit *
+diff --git a/drivers/gpu/drm/sun4i/sunxi_engine.h b/drivers/gpu/drm/sun4i/sunxi_engine.h
+index 40fb71b28..0c8803383 100644
+--- a/drivers/gpu/drm/sun4i/sunxi_engine.h
++++ b/drivers/gpu/drm/sun4i/sunxi_engine.h
+@@ -36,6 +36,16 @@ struct sunxi_engine_ops {
+ 	 */
+ 	void (*sync)(struct sunxi_engine *engine);
+ 
++	/**
++	 * @write_unfetched:
++	 *
++	 * This callback writes a pending register update that nothing will
++	 * fetch, as on a CRTC without a screen, with the CPU.
++	 *
++	 * This function is optional.
++	 */
++	void (*write_unfetched)(struct sunxi_engine *engine);
++
+ 	/**
+ 	 * @wait_for_scanout:
+ 	 *
+@@ -199,6 +209,13 @@ sunxi_engine_sync(struct sunxi_engine *engine)
+ 		engine->ops->sync(engine);
+ }
+ 
++static inline void
++sunxi_engine_write_unfetched(struct sunxi_engine *engine)
++{
++	if (engine->ops && engine->ops->write_unfetched)
++		engine->ops->write_unfetched(engine);
++}
++
+ static inline void
+ sunxi_engine_wait_for_scanout(struct sunxi_engine *engine,
+ 			      struct drm_crtc *crtc)

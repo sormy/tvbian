@@ -1540,3 +1540,14 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 - The local 6.18.68 build with it, entered by `kexec_once.py --kernel=`: the capture joins and
   leaves with errno 0; `display.py`'s compose, writeback formats, scale, stream, order, self-timed,
   unpacked, range and cursor checks, 53 passes, none failing or skipped, no kernel warning.
+
+## 2026-12-16 — no RCQ warning after self-timed captures
+
+- `display.py --only writeback_self_timed` on the released 6.18.68-1: `RCQ sync timed out` once a
+  run, 2 of 2. The CRTC's disable committed the planes-off image to the mixer's queue and waited for
+  FINISH, which a self-timed engine never sets; the image was never applied.
+- `0297`: when the CRTC being disabled was self-timed, its armed queue is written with the CPU, the
+  apply path's fallback for an unconsumed queue, now shared. Its build by `kexec_once.py --kernel=`:
+  no RCQ line, 3 of 3; 53 writeback, compose and cursor checks passed.
+- Both kernels draw two `WARNING`s from `drm_atomic_helper_wait_for_vblanks` each run, 3 of 3 on the
+  released kernel: older than `0297`, filed apart.
