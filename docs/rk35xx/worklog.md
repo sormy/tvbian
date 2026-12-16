@@ -499,3 +499,18 @@ The vendor kernel, 6.1: its patches and fixes.
   colours; the samples now keep a step clear of each quadrant's edges.
 - So the mixer's output holds no smear, AFBC under the cursor or not: what is left is the HDMI path
   or the screen.
+
+## 2026-12-16 — An AFBC picture shrunk 8× on 6.1 holds without underrun
+
+- The question (`docs/todo/desktop.md`, "A video at 160 px on 6.1 without a display underrun"): a
+  1080p AFBC video on Cluster0 shrunk 8×, 1920x1080 to 240x135, underruns in some plays on the M2
+  Plus.
+- The vendor's `vop2_setup_scale` (`develop-6.1`): the RK3528's Cluster windows scale down bilinear,
+  with the averaging pre-filter, since AFBC cannot skip lines (`gt2`/`gt4` are for linear buffers).
+  At 1080 to 135 lines it sets `vsd_avg4`, so every source line is still fetched.
+- The HK1, 6.1.172, forced to 2256x1504p60 with `edid-boe-2256x1504.bin`: a static 1920x1088 AFBC
+  picture of uncompressed superblocks, the worst case for bandwidth, held 10 s on Cluster0 at the
+  top left, shrunk 2× to 7× three times each and 8× (240x136) five times: no underrun in any. 1088
+  to 135 lines, past 8×, is refused (`max_downscale_factor` 8).
+- So the fetch rate alone is in reach. What a playing video adds: the decoder's writes beside the
+  fetch, and a new AFBC picture each frame. A kernel refusal at 8× is not warranted.
