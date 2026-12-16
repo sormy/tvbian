@@ -3426,8 +3426,11 @@ class Box:
                 print(f"SKIP color format: no {width}-wide 60 Hz mode offered")
                 continue
             self.set_mode(modes[0])
-            self.drm.commit({self.hdmi_connector: {prop: self.drm.enum_value(enum, asked)}})
+            refused = self.drm.commit(
+                {self.hdmi_connector: {prop: self.drm.enum_value(enum, asked)}}
+            )
             error, _, fmt, _ = self.hdmi_signal(props, None, bpc)
+            error = refused or error
             regs = self.hdmi_registers() or {}
             got = (fmt, regs.get(VP_PR_CD, 0) >> 4, regs.get(VP_REMAP, 0) & 3)
             self.check(

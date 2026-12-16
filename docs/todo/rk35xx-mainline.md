@@ -30,9 +30,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
-- [ ] next2 sends RGB when asked for YCbCr 4:2:0 at 1080p60, with no error, and reports 10-bit depth
-      at max bpc 8; 4:2:0 at 4K60 goes out as asked (`display.py`'s `color_format` on the HK1,
-      2026-12-16).
+- [ ] next2's AVI InfoFrame says RGB when YCbCr 4:2:0 is asked at 1080p60: dw-hdmi sets the link up
+      as 4:2:0 (bus format `0x2026` in and out, TMDS 74.25 MHz at a 148.5 MHz pixel clock), but
+      `FC_AVICONF0` reads `0x60`, RGB; 4:2:0 at 4K60 is signalled right (`display.py`'s
+      `color_format` on the HK1, 2026-12-16). Something rewrites the AVI after setup at 1080p.
 - [ ] **A decode refused where its buffers would fill the memory**: only 8K on a box under 2 GB (4K
       takes about a quarter of 8K's 1.4 GB); no process is charged a decode's buffers, so the OOM
       killer cannot take the decoder; a stream whose buffers leave too little is refused at

@@ -3189,3 +3189,14 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
 - Against the 8-channel screen, next2 7.3.9: stock dw-hdmi passes 64, failing the 6 passthrough
   cases (LPCM, `AUD_CONF1` 0x18); with `0500`, 70 of 70, NLPCM `AUD_CONF2` 0x2 to 192 kHz and HBR
   0x1 for 8 channels.
+
+## 2026-12-16 — 4:2:0 at 1080p goes out with an RGB AVI InfoFrame
+
+- `display.py --only color_format` on the HK1, next2 7.3.9: 4:2:0 asked at 1080p60, max bpc 8, read
+  back as RGB, no errno. The check had dropped the errno of its colour-format commit; it now reports
+  it. Still 0.
+- KMS debug: the bridge chain picks `0x2026` (8-bit 4:2:0) for each request. dw-hdmi's own debug:
+  input and output `0x2026`, final TMDS 74.25 MHz at a 148.5 MHz pixel clock. So the link is set up
+  as 4:2:0.
+- Yet `FC_AVICONF0` (0x1019) reads `0x60`, RGB, after the same commit; `hdmi_config_AVI` maps 4:2:0
+  right. At 4K60 the same request reads 4:2:0.
