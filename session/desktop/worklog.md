@@ -1441,4 +1441,10 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   open and 11 s after an MSE play's, after the pause. A still picture on Cluster0 underruns too.
 - mpv cannot stand in: at 240x135 labwc composites its video, with or without `TVB_VA_AFBC=1`.
 - tvbian-kernel, the HK1 on 6.1.172 at 2256x1504: a still 1920x1088 AFBC picture, uncompressed
-  superblocks, on Cluster0 2× to 8× down for 10 s, 26 holds, no underrun.
+  superblocks, on Cluster0 2× to 8× down for 10 s, 26 holds, no underrun.- tvbian-kernel on the M2
+  Plus itself, no Chromium: a still 1920x1088 AFBC picture on Cluster0 at 8× alone, and under a
+  transparent full-screen ARGB8888 plane at 8×, 6× and 4×: 0 underruns in 16 holds. They restarted
+  the session after.
+- Then 32 Chromium plays at 160 px, HEVC and VP9 1080p60, file and MSE, the same boot, kernel, stack
+  and clips: 0 underruns, against 11 of 19 HEVC file plays before their probe. The DRM state,
+  `summary` and `active_regs` dumped 4 s into each play, all passing.
