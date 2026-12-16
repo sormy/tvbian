@@ -91,6 +91,9 @@ MOONLIGHT_WINDOW = (
     "to get {{position, size}} of window 1"
 )
 SCREEN_POINTS = 'ObjC.import("AppKit"); $.NSScreen.mainScreen.frame.size.width'
+FRONTMOST = (
+    'tell application "System Events" to get unix id of first process whose frontmost is true'
+)
 
 
 @dataclass(frozen=True)
@@ -294,12 +297,18 @@ class Recording:
 
     def __init__(self, seconds: int, path: Path, moonlight: int) -> None:
         self.path, self.moonlight = path, moonlight
+        self.covered = False
         self.pixels_per_point = self.scale()
         command = ["ffmpeg", "-v", "error", "-y", "-f", "avfoundation", "-capture_cursor", "0"]
         command += ["-framerate", str(FRAME_RATE), "-pixel_format", "nv12"]
         command += ["-i", f"{self.screen()}:none", "-t", str(seconds)]
         command += ["-c:v", "h264_videotoolbox", "-b:v", "40M", str(path)]
         self.process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
+    def watch(self) -> None:
+        """Notes another app in front: the recording then holds its window, not Moonlight's."""
+        found = subprocess.run(["osascript", "-e", FRONTMOST], capture_output=True, text=True)
+        self.covered |= found.stdout.strip() != str(self.moonlight)
 
     def picture(self) -> tuple[int, int, int, int]:
         """Moonlight's window below its title bar, in the recording's pixels: x, y, w, h."""
@@ -400,7 +409,13 @@ def stream(desktop: Desktop, host: str, seconds: int, work: Path) -> Iterator[tu
             if sys.platform == "darwin"
             else None
         )
-        streamed = wait_for(lambda: moonlight.process.poll() is not None, seconds)
+
+        def ended() -> bool:
+            if recording:
+                recording.watch()
+            return moonlight.process.poll() is not None
+
+        streamed = wait_for(ended, seconds)
         rows = recording.rows(lambda window: order_points(desktop, window)) if recording else None
     finally:
         log = moonlight.stop()
@@ -422,6 +437,8 @@ def stream(desktop: Desktop, host: str, seconds: int, work: Path) -> Iterator[tu
     yield "encoder", encoder_verdict(stream_encoder(streamed_log), node)
     if rows is None:
         yield "order", "UNTESTED: Moonlight's window is recorded on macOS alone"
+    elif recording and recording.covered:
+        yield "order", "UNTESTED: another app came in front of Moonlight's window"
     elif locked:
         yield "order", f"UNTESTED: the desktop is locked, {LOCKER} shown"
     else:
