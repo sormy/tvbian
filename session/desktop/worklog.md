@@ -1339,3 +1339,9 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   on screen; run 1's VP9 `mse.fullscreen` failed again, 54.7 on screen, 5.8 dropped, 60 decoded.
   `journalctl -k` holds no VOP2 underrun in the runs' time, only `stream.py`'s output-off check an
   hour before.
+- `browser.py` with full screen alone, VP9 4K60, five runs with `--trace-startup`: `mse.fullscreen`
+  58.0 to 59.5 on screen in four (0.7 to 3.2 dropped), 52.5 in the fifth (9.2 dropped, 59.9
+  decoded). Its trace, read with a local wire-format reader (Chrome's track events carry incremental
+  timestamps per packet sequence): `SkiaOutputSurfaceImplOnGpu::SwapBuffers` no gap past 33.3 ms;
+  `VideoFrameSubmitter::SubmitFrame` 74.6 a second over 15.2 s, 46 gaps past 34 ms, 7 past 100 ms,
+  the worst 0.6 to 1.4 s. The renderer stalls; the GPU process keeps time.

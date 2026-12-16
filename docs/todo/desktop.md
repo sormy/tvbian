@@ -126,7 +126,10 @@ decoder driver or in the VA driver.
       falls short in 2 of 5 VP9 rounds, each run after other 4K60 cases (2026-12-16): 43.9 and 54.7
       on screen, 18.5 and 5.8 dropped a second, 60 decoded. No display underrun logged, no thermal
       or clock cap (67 °C, 2016 MHz): frames decoded in time are dropped before they are presented.
-      H.264 and HEVC 4K60 hold 58.8 to 60 in every case of the same runs.
+      A failing run's trace (`--trace-startup`, 52.5 on screen): the GPU process swaps every 33.3 ms
+      or sooner, while the renderer's `VideoFrameSubmitter::SubmitFrame` stops for over 34 ms 46
+      times in 15 s, over 100 ms 7 times: the renderer stalls. Next: which of its threads. H.264 and
+      HEVC 4K60 hold 58.8 to 60 in every case of the same runs.
 - [ ] **A video at 160 px on 6.1 without a display underrun**: on the M2 Plus H.264 through MSE and
       VP9 from a file at 160 px show 60 a second with `POST_BUF_EMPTY` at VP0.
 - [ ] **Chromium's call shown at its received rate on 6.1**: on the M2 Plus 30 a second sent and
