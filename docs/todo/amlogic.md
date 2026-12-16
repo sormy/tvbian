@@ -15,10 +15,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       6.18.68 never reset. `pstore` held nothing after either reset, though 7.3.9 panics on a soft
       lockup and keeps a panic's log in RAM: a hang no lockup detector reports, as a bus hang on a
       powered-off block would be. A build with `PSTORE_FTRACE`: `record_ftrace` on, every function
-      logged, reset the box within 2 min, nothing kept (2026-12-16). Next, 👤 the owner's choice:
-      7.3's persistent trace buffer (`reserve_mem`, a boot-mapped instance) filtered to `meson_vdec`
-      and `lima`, which only a 7.3.9 booted with the same parameters reads back, so 7.3.9 the menu's
-      default during the hunt, not entered by `kexec_once`.
+      logged, reset the box within 2 min, nothing kept (2026-12-16). Next, the owner agreeing
+      (2026-12-16): 7.3's persistent trace buffer (`reserve_mem`, a boot-mapped instance) filtered
+      to `meson_vdec` and `lima`, with 7.3.9 the menu's default during the hunt. First, whether RAM
+      survives the M20's watchdog reset at all: ramoops' 32 KiB console region held nothing after
+      either reset, so `console-ramoops-0` after a plain reboot and after a starved `/dev/watchdog`.
 - [ ] **Aborted H.264 sessions never hang the box**: twice on 2026-12-15 the M20 (6.18.68-1) reset
       by its watchdog mid-way through the VA suite, once after
       `H.264 firmware made no progress for     2000 ms` (status 0x83, mpc 0x5d). Not reproduced on
