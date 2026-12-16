@@ -250,7 +250,8 @@ on a box, and say when it's free. A box vanishing mid-run looks like a hang to t
 - **Start from a current baseline**: every box on the last `apt` release, plus local builds of only
   what's under test. Assume a box is stale until checked.
 - **A local build of a shadowed package sorts below Debian's**, so nothing pulls it in. A held stack
-  goes on whole, every package it shadows; `dpkg-query -W` shows each one is `~0+local`.
+  goes on whole, every package it shadows; `dpkg-query -W` shows each one is `~0+local`. A held
+  package failing over released ones is an artifact of held work, not a todo.
 - **A finding names its baseline, checked before it is reported**: the kernel and its build date,
   the packages under test, and how the kernel was entered (a cold boot, or a kexec from which). Off
   the baseline, it is reproduced on the baseline first; one seen only on a stale kernel or after an
