@@ -468,7 +468,11 @@ to probe:
 - [ ] **Chromium shows the H313's 4K60 at 60**: VP9 4K60 decodes at 60 a second, 28 to 51 reach the
       screen, the page layout the lowest; the CPU is the limit, 86 % busy at its top 1344 MHz with
       the video on a plane. H.264 is decoded to 4K30 only, as the H616 is specified. Measured
-      2026-12-14 on 7.3.9.
+      2026-12-14 on 7.3.9. On 6.18.68 (2026-12-16): 28.3 to 54.7 on screen across the 10 cases, 59
+      to 60 decoded; `perf record -a` over 10 s of a full-screen play: 2.9 % idle, the kernel 34.8 %
+      of samples, `finish_task_switch` and `_raw_spin_unlock_irqrestore` 10.3 % between them,
+      Chromium's threads the rest of the four cores (`Media`, `VizCompositorThread`, a main thread
+      12.7 %), labwc 5.6 %.
 - [ ] **Sunshine streams the M20's desktop at full rate**: on 6.18.68-1, 2256x1504 (test EDID), HEVC
       by VA, mpv playing a 1080p60 clip, Sunshine with `0009`: 11.0 to 11.4 received a second, 5.6
       to 6.3 new pictures, host latency 229 to 241 ms. lima's fragment pipe 98 % busy, but not its
