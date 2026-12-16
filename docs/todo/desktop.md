@@ -140,8 +140,11 @@ decoder driver or in the VA driver.
       video's rows; in the rest never: HEVC 1080p60 from a file in 11 of 19 plays (2026-12-16),
       through MSE at least once, VP9 1080p60 in 1 of 1. 60 on screen in every unpaused play. 4K at
       160 px is composited, H.264 from a file did not underrun in its one play. Not the DDR rate
-      (786 MHz, its top, throughout) nor the decoder (the underrun goes on with the play paused); on
-      the HK1 a still 1080p AFBC picture on Cluster0, 2× to 8× down, held in 26 tries.
+      (786 MHz, its top, throughout) nor the decoder (the underrun goes on with the play paused); a
+      still 1080p AFBC picture on Cluster0, 2× to 8× down, held on the HK1 and on the M2 Plus
+      itself. After that probe (zpos, rotation, blend mode set, two modesets) and a session restart,
+      0 in 38 plays on the same boot; the trigger is unknown. If it returns: the DRM `state`,
+      `summary` and `active_regs` during the failing play.
 - [ ] **Chromium's call shown at its received rate on 6.1**: on the M2 Plus 30 a second sent and
       decoded in hardware, none dropped; presented 29.1 to 29.2 in most runs, 24.9 and 25.8 in one
       run of three or four. Decoded frames come 33.6 ms apart ± 11 to 15 ms, the canvas source's 60

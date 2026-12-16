@@ -1447,4 +1447,8 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   the session after.
 - Then 32 Chromium plays at 160 px, HEVC and VP9 1080p60, file and MSE, the same boot, kernel, stack
   and clips: 0 underruns, against 11 of 19 HEVC file plays before their probe. The DRM state,
-  `summary` and `active_regs` dumped 4 s into each play, all passing.
+  `summary` and `active_regs` dumped 4 s into each play, all passing.- tvbian-kernel's lead, a
+  vendor `EOTF` left at an HDR curve on Cluster0: plane 124 has no `EOTF` property on 6.1.172
+  (`modetest -w 124:EOTF:2`: "PLANE 124 has no EOTF property"); its summary reads `eotf[0]`, SDR,
+  `pixel_blend_mode[0]`. A session restart and 3 more rounds: 0 underruns. Their probe had set zpos,
+  rotation and blend mode on Cluster0 and Esmart0 and made two modesets.
