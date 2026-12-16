@@ -147,8 +147,11 @@ decoder driver or in the VA driver.
       `refract` full screen showed no stall: it hides the pointer. Appendix below.
 - [ ] **The patched Chromium plays hardware video on Amlogic**: on the M20 H.264 1080p60 decodes 55
       to 61 a second but shows 17 to 24 at 2256x1504, whatever the GPU's clock; at 160 px, 44 to 57.
-      The video needs the VPU's overlay plane, which sits under the primary: an underlay. Appendix
-      below.
+      The video needs the VPU's overlay plane, which sits under the primary: an underlay. Mainline's
+      `VPP_MISC` names no layer-order bit for the GXL (the per-layer blend sources are G12A's; the
+      GXL's datasheet unread), so the path is an underlay in libliftoff (an RFC, its issue 76: the
+      main layer punched through, the plane under it opaque) and wlroots' scene drawing the hole.
+      Appendix below.
 - [ ] **YouTube 4K60 at 60 fps, windowed and full screen**: Big Buck Bunny, `youtube.py`. On the M2
       Plus on next2 the best run kept the clock at 0.97× and decoded 53 a second, but showed 8.
       Known so far, in the appendix.
