@@ -3115,3 +3115,15 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - The suite's next case is `h264-slices` (x264 `slices=4`, `-bf 3`), which this module decodes to
   6.3 dB through aborted sessions. The reset at 13:04 came in the damaged-clip cases: both amid
   H.264 aborts.
+
+## 2026-12-16 — The sixth reset, its log kept: `h264-recover` again
+
+- The same soak, the VA driver from HEAD, 6.18.68-1 and its own `meson_vdec`, from 16 min after
+  boot: runs 1 to 3 whole (20 to 22 FAILs each, the released module's usual), 17 691 stalls and
+  aborts logged. Reset 1074 s into run 4, at 18:16 UTC, 1 h 50 min in.
+- The suite was in `va.damage.h264-recover`, the case the 13:04 reset was in. The log's end: VDEC1
+  pipelines reset as stuck at each clean teardown, every 10 s; then
+  `H.264 firmware made no progress for 2000 ms` (status 0x83, mpc 0x4a),
+  `Aborting decoding session!`, and nothing more.
+- Both logged resets end on a stalled session's abort, whose teardown skips the pipeline drain
+  (`hardware_stalled`) before VDEC1 is isolated and powered off.
