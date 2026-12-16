@@ -673,28 +673,14 @@ having no driver for the VPU's VDIN loopback. Mainline VOP2 on next2 is unchecke
 - `WLR_DRM_FORCE_LIBLIFTOFF=1` changes nothing: the overlay plane (NV12, YU12 and others) has an
   immutable zpos 0 under the primary's 1, and wlroots places planes only above its composition. An
   underlay needs the primary in `AR24` with the video's rectangle transparent.
-- 6.18.68-1 with libliftoff `0015` and `WLR_DRM_FORCE_LIBLIFTOFF=1`, 2026-12-16: the primary turns
-  `AR24`, but Chromium never hands the video over. `browser.py --only h264-1080p60`: 19.3 to 27.1 on
-  screen at full size, 54 at 160 px, 47.6 to 60.4 decoded; `meson_overlay_plane` at `fb=0`
-  throughout. `WAYLAND_DEBUG`: its 27 `create_immed` buffers all 2256x1503 `AR24`, no NV12, no
-  `place_below`; labwc's dmabuf feedback one tranche, flags 0. The same warnings as the M2 Plus,
-  whose video does reach a plane. Next: the two boxes' traces side by side, labwc's format table
-  against the format and modifier the VA driver exports for a meson frame.
-- Not the cause, each tried on the M2 Plus (6.1.172, the held stack,
-  `browser.py --only h264-1080p60`, `WAYLAND_DEBUG`), 2026-12-16, whose video kept its plane at 59.6
-  to 60 on screen in every case: labwc's dmabuf formats (`wayland-info`: NV12 LINEAR, ARM_16X16 and
-  INVALID, the same table on both boxes, no AFBC listed, yet AFBC frames are taken); AFBC
-  (`/etc/chromium.d/zzz-probe` with `TVB_VA_AFBC=0`: 24 linear NV12 buffers handed over); two
-  objects a frame (a probe build of `backend_mpp.c` exporting each plane as its own object: 23
-  handed over). Chromium 140's `vaapi_wrapper.cc` takes several objects. The M20's frames go out as
-  the surface's own backing anyway, one linear object, as `pictures_stay_with_surface` is the
-  request backend's alone. Its overlay code logs by `DVLOG`, compiled out of a release build. A
-  `--trace-startup` run on each box, 2026-12-16: on both the video's frames reach viz alike,
-  `VideoFrameSubmitter::SubmitFrame` with an NV12 shared image of usage
-  `Gles2Read|RasterRead|DisplayRead|Scanout` from `MailboxVideoFrameConverter`; viz's
-  `ScheduleOverlays` on the M2 Plus names the video's own surface as well as the root, on the M20
-  the root alone. Viz declines a promotable frame. Next: `chrome://gpu`'s overlay status on each
-  box.
+- 6.18.68-1, `browser.py --only h264-1080p60` with `WAYLAND_DEBUG`, 2026-12-16, a fresh session:
+  Chromium hands labwc the video as NV12 subsurface buffers in every case, 8 to 26 a case, with
+  `WLR_DRM_FORCE_LIBLIFTOFF=1` or without; 13 to 32 on screen at full size, 25.6 to 59.8 at 160 px.
+  `meson_overlay_plane` stays at `fb=0`, so labwc composites the video on the GPU: the cost is that
+  composition, not Chromium. A first trace that day showed no NV12 buffers; not reproduced. Not a
+  factor either, the same on the M2 Plus whose video keeps its plane: Chromium's GPU state
+  (`SystemInfo.getInfo`), labwc's globals and dmabuf formats (`wayland-info`), AFBC, two objects a
+  frame.
 - meson-vdec's H.264 trace at each source resume, about 28 lines a second and a fifth of a core in
   journald, is `dev_dbg` in `linux-meson/0002` since; plays not measured again.
 
