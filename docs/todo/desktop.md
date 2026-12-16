@@ -688,8 +688,13 @@ having no driver for the VPU's VDIN loopback. Mainline VOP2 on next2 is unchecke
   objects a frame (a probe build of `backend_mpp.c` exporting each plane as its own object: 23
   handed over). Chromium 140's `vaapi_wrapper.cc` takes several objects. The M20's frames go out as
   the surface's own backing anyway, one linear object, as `pictures_stay_with_surface` is the
-  request backend's alone. Its overlay code logs by `DVLOG`, compiled out of a release build. Next:
-  a `--trace-startup` run on the M20 for viz's overlay decision.
+  request backend's alone. Its overlay code logs by `DVLOG`, compiled out of a release build. A
+  `--trace-startup` run on each box, 2026-12-16: on both the video's frames reach viz alike,
+  `VideoFrameSubmitter::SubmitFrame` with an NV12 shared image of usage
+  `Gles2Read|RasterRead|DisplayRead|Scanout` from `MailboxVideoFrameConverter`; viz's
+  `ScheduleOverlays` on the M2 Plus names the video's own surface as well as the root, on the M20
+  the root alone. Viz declines a promotable frame. Next: `chrome://gpu`'s overlay status on each
+  box.
 - meson-vdec's H.264 trace at each source resume, about 28 lines a second and a fifth of a core in
   journald, is `dev_dbg` in `linux-meson/0002` since; plays not measured again.
 
