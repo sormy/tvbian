@@ -32,7 +32,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       damaged-clip cases, three H.264 stalls in 30 s (status 0x83), the second and third followed by
       VDEC1's deblock, motion-compensation and picture-write pipelines reset as stuck; the log stops
       0 s after the third abort, no oops, and the box is back a minute later. The damaged H.264
-      clips alone, 240 decodes in 40 min (161 stalls, 206 pipeline resets), did not reset it. Next:
+      clips alone, 240 decodes in 40 min (161 stalls, 206 pipeline resets), did not reset it. A
+      fifth on 2026-12-16 between 16:26 and 16:29 UTC, in another session's VA suite run on
+      6.18.68-1 just after `h264-high`, `h264-main-cavlc` and `h264-baseline` passed: next came
+      `h264-slices`, which this module decodes to 6 dB through aborts. Its journal was in RAM. Next:
       the whole suite again until a second log.
 - [ ] **The HEVC core never left unusable until a reboot**: on the M20, 6.18.68-1, after VA suite
       runs with `meson_vdec` reloaded between them, every HEVC session aborts at its first header:
