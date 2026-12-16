@@ -1272,3 +1272,11 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   each one from its start to its end, the clean ones clean throughout: something set once per
   stream. A stale run's log not yet read. The encoder waits for the buffer's write fence
   (`encode.c`, `SYNC_PATIENCE_MS` 1000).
+- 2026-12-16, H313 on the local sunxi64 build with `0836` again: 17 Sunshine `0009` streams, each
+  log kept. 15 clean (34.4 to 36.7 new pictures a second, 0 older), run 10 0.0 new, run 17 17.7 new
+  with 16 older. The logs of a clean and a stale run match line for line. Run 17's recording shows
+  why: a terminal window covered Moonlight's for the whole run, and the order check read numbers
+  from its text. The "stale streams" were the test, not Sunshine or the VA driver. `stream.py` now
+  asks for the frontmost app at each poll and reports the order UNTESTED when another one was in
+  front: of 3 runs after, 2 UNTESTED, 1 read 34.8 new, 0 older. The H313's remaining gap is the
+  rate: 35 received a second against 60.

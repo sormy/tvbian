@@ -458,14 +458,13 @@ to probe:
       5.8, at 744 MHz 11.3 and 6.4. Over 4 s of a stream Sunshine's capture thread waits 2.97 s on
       lima's fragment interrupt and its encode thread 2.23 s: both wait on the GPU's jobs. A capture
       without the GPU needs the VPU's VDIN1 loopback as a writeback connector (`amlogic.md`).
-- [ ] **A stream from a kernel with `linux-sunxi/0836` shows each new picture**: the released
-      6.18.68-1 lacks `0836` (built before it was committed), so its writeback captures every other
+- [ ] **A stream from the H313 reaches 60 a second**: the released 6.18.68-1 lacks
+      `linux-sunxi/0836` (built before it was committed), so its writeback captures every other
       refresh, 30 a second, and labwc flips at 30 while captured. A kernel with it captures 60 a
-      second, every picture new and in order (`research/writeback-capture-rate`), but a Sunshine
-      `0009` stream from it received 26 and 36 a second with 8.3 and 1.7 new pictures (2026-12-15,
-      kexec of a local build). Of 6 streams, 3 stale from start to finish and 3 clean at 35 new a
-      second: a state set once per stream in Sunshine or the VA encoder. The capture never goes
-      stale: `wbcopy` read each picture at once, unfenced, and for 200 s with new buffers.
+      second, every picture new and in order (`research/writeback-capture-rate`). A Sunshine `0009`
+      stream from it, mpv playing a 1080p60 clip: 34.6 to 36.1 received a second, as many new
+      pictures, none older (2026-12-16, kexec of a local build, 16 streams). What holds it at 35 is
+      not yet probed.
 - [ ] **A stream stays live after its output is turned off and on**: on the H313 (6.18.68-1, local
       wlroots, labwc, Sunshine), the first stream after HDMI was turned off and on was black (Y 16)
       or nearly, 4 of 4, each with one refused commit
