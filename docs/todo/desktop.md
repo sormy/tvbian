@@ -131,9 +131,6 @@ decoder driver or in the VA driver.
       to 61 a second but shows 17 to 24 at 2256x1504, whatever the GPU's clock; at 160 px, 44 to 57.
       The video needs the VPU's overlay plane, which sits under the primary: an underlay. Appendix
       below.
-- [ ] **6.1 shows Chromium's 4K60 at its rate on every boot**: on the M2 Plus some boots show 12 to
-      18 on screen from the start, decoding 60, the video on its plane half the time; others 57 to
-      60 for hours. Eight reboots after, kexec and the encoder's tests among them, were good.
 - [ ] **YouTube 4K60 at 60 fps, windowed and full screen**: Big Buck Bunny, `youtube.py`. On the M2
       Plus on next2 the best run kept the clock at 0.97× and decoded 53 a second, but showed 8.
       Known so far, in the appendix.

@@ -1306,3 +1306,13 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   `0296`, by kexec, the same check: 0, 0, 0. Beside FFmpeg's `h264_vaapi` at 55 a second on
   6.18.68-1: 609 drops in 10 s at 1616x1080, 129 at 1280x720, 97 at 960x640; at 30 a second 336 at
   1616x1080, 93 at 960x640; at 15 a second 128; none, 73. Not comparable with the `0836` runs.
+- 2026-12-16, the M2 Plus on 6.1.172, four `systemctl reboot`s,
+  `browser.py run --browsers chromium --only '^h264-4k60'` after each: 40 of 40 pass, 59.8 to 60.2
+  on screen, 60 decoded. With the eight good reboots before, 12 boots without the 12 to 18 fps boot:
+  the item is closed. The box had been reset to the apt baseline on 2026-12-14, the held desktop
+  stack purged. Local `chromium-gles2`, `tvb-desktop`, `tvb-va-driver`, `whitesur-theme`, labwc,
+  wlroots and libliftoff over the released Mesa (`+tvb4`): every case `PIPELINE_ERROR_DECODE` or
+  `DISCONNECTED`, Chromium's GPU process lost its context as `VaapiVideoDecoder` started; FFmpeg's
+  VA decode of the same clip 94 fps. The local Mesa too, its held `0003` and `0004` (YUV and AFBC
+  through GBM): 10 of 10 pass. Chromium's VA video on the Mali-450 needs that Mesa. The baseline
+  restored after, the local packages purged.
