@@ -3071,3 +3071,9 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - The soak ran the released 6.18.68-1, without `0081`: every MPEG-2 session in the suite wrote up to
   960 bytes past its workspace. Next: the same soak with `0081`'s module; and, stuck again, a CMA
   hold to move the HEVC buffers.
+- The same soak with `0081`'s module (today's tree over 6.18.68): runs of 18 and 1 min (a network
+  drop took both SSH links, the box up), then five full runs, 2 h 35 min of suite in all: HEVC 30 of
+  30 after each, no reset, 13 to 17 FAIL a run. Against the released module's stuck core after 1 h
+  52 min, one soak each.
+- A reset 98 s into that module's first run, before the soak proper, left no log (the journal is in
+  RAM); the module file, copied over seconds before, read back as zeros after it.
