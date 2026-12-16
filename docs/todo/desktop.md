@@ -469,8 +469,10 @@ to probe:
       one video engine. mpv playing a 1080p60 H.264 clip drops 0 frames in 10 s while idle or while
       `wbcopy` captures 40 a second; while FFmpeg encodes 1616x1080 through VA at 55 a second, 112
       (at 35 a second, 96); during a Sunshine stream without audio, 450, so the stream shows 12 to
-      23 new pictures a second at 55 received (2026-12-16). An encode takes 8.9 ms. Untried: a
-      smaller encode while video plays, or the encoder yielding to the decoder.
+      23 new pictures a second at 55 received (2026-12-16). Capacity, not order: a 1080p60 decode
+      takes 9.5 ms of the engine a frame, so 60 decodes and 55 encodes ask for more than a second
+      each second; the decoder first would move the drops into the stream (`allwinner.md`, the
+      encoder's time a frame). Untried: a lower stream rate or size while a video plays.
 - [ ] **A stream stays live after its output is turned off and on**: on the H313 (6.18.68-1, local
       wlroots, labwc, Sunshine), the first stream after HDMI was turned off and on was black (Y 16)
       or nearly, 4 of 4, each with one refused commit
