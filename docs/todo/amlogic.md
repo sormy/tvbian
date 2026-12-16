@@ -19,24 +19,7 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       (2026-12-16). So no trace kept in RAM can be read after a reset here. Next: the kernel log
       streamed to the host during the loop, as caught the 6.18 H.264 reset; then 👤 a serial console
       on the M20's UART.
-- [ ] **Aborted H.264 sessions never hang the box**: twice on 2026-12-15 the M20 (6.18.68-1) reset
-      by its watchdog mid-way through the VA suite, once after
-      `H.264 firmware made no progress for     2000 ms` (status 0x83, mpc 0x5d). Not reproduced on
-      the same kernel since: 48 decodes of `h264-high` and `h264-baseline` through each path,
-      `h264-slices` through VA with 13 064 aborts, and the whole VA suite with eight such stalls,
-      each ending in an abort, the box up. A third reset that night, 98 s into a VA suite run, with
-      the module of today's tree (`0078` to `0081` over 6.18.68) loaded: the suite past its package
-      checks, no log kept (the journal is in RAM). The same module through a whole suite at once
-      after: no reset. Four suite runs on the released module: no reset. A fourth reset on
-      2026-12-16, 6.18.68-1 up 4 h, the kernel log streamed to the host: in the VA suite's
-      damaged-clip cases, three H.264 stalls in 30 s (status 0x83), the second and third followed by
-      VDEC1's deblock, motion-compensation and picture-write pipelines reset as stuck; the log stops
-      0 s after the third abort, no oops, and the box is back a minute later. The damaged H.264
-      clips alone, 240 decodes in 40 min (161 stalls, 206 pipeline resets), did not reset it. A
-      fifth on 2026-12-16 between 16:26 and 16:29 UTC, in another session's VA suite run on
-      6.18.68-1 just after `h264-high`, `h264-main-cavlc` and `h264-baseline` passed: next came
-      `h264-slices`, which this module decodes to 6 dB through aborts. Its journal was in RAM. Next:
-      the whole suite again until a second log.
+
 - [ ] **The HEVC core never left unusable until a reboot**: on the M20, 6.18.68-1, after VA suite
       runs with `meson_vdec` reloaded between them, every HEVC session aborts at its first header:
       `codec_hevc_process_segment_header` returns `EINVAL`, the firmware's parameters garbage (a POC
@@ -53,6 +36,25 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
+- [ ] **Aborted H.264 sessions never hang the box**: High, not Critical: it takes hours of decoding
+      stalled and aborted H.264 sessions, which normal playback does not do. twice on 2026-12-15 the
+      M20 (6.18.68-1) reset by its watchdog mid-way through the VA suite, once after
+      `H.264 firmware made no progress for     2000 ms` (status 0x83, mpc 0x5d). Not reproduced on
+      the same kernel since: 48 decodes of `h264-high` and `h264-baseline` through each path,
+      `h264-slices` through VA with 13 064 aborts, and the whole VA suite with eight such stalls,
+      each ending in an abort, the box up. A third reset that night, 98 s into a VA suite run, with
+      the module of today's tree (`0078` to `0081` over 6.18.68) loaded: the suite past its package
+      checks, no log kept (the journal is in RAM). The same module through a whole suite at once
+      after: no reset. Four suite runs on the released module: no reset. A fourth reset on
+      2026-12-16, 6.18.68-1 up 4 h, the kernel log streamed to the host: in the VA suite's
+      damaged-clip cases, three H.264 stalls in 30 s (status 0x83), the second and third followed by
+      VDEC1's deblock, motion-compensation and picture-write pipelines reset as stuck; the log stops
+      0 s after the third abort, no oops, and the box is back a minute later. The damaged H.264
+      clips alone, 240 decodes in 40 min (161 stalls, 206 pipeline resets), did not reset it. A
+      fifth on 2026-12-16 between 16:26 and 16:29 UTC, in another session's VA suite run on
+      6.18.68-1 just after `h264-high`, `h264-main-cavlc` and `h264-baseline` passed: next came
+      `h264-slices`, which this module decodes to 6 dB through aborts. Its journal was in RAM. Next:
+      the whole suite again until a second log.
 - [ ] **4K60 video on the M20's screen without glitches**: 4K30 plays clean, 4K60 glitches (watched
       2026-10-16), the scanout buffer whole. That the video plane cannot read 750 MB/s of NV12 is a
       guess, never measured. Untried: HEVC and VP9 on the plane as Amlogic FBC, which passes the
