@@ -12,7 +12,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       16 min after boot, silently, no oops. Both with `0081`; a third `0081` run, two without it and
       one with a 1 MiB workspace stayed up. The firmware writes the same on 7.3.9 as on 6.18, to
       0x423f8 at 4080 wide. 30 min of the GLES runs alone and of the decodes alone stayed up;
-      6.18.68 never reset. Next: the loop on 7.3.9 until it resets often enough to bisect.
+      6.18.68 never reset. `pstore` held nothing after either reset, though 7.3.9 panics on a soft
+      lockup and keeps a panic's log in RAM: a hang no lockup detector reports, as a bus hang on a
+      powered-off block would be. Next: a debug build with `PSTORE_FTRACE`, the function tracer's
+      last calls kept across the watchdog's reset, under the loop.
 - [ ] **Aborted H.264 sessions never hang the box**: twice on 2026-12-15 the M20 (6.18.68-1) reset
       by its watchdog mid-way through the VA suite, once after
       `H.264 firmware made no progress for     2000 ms` (status 0x83, mpc 0x5d). Not reproduced on
