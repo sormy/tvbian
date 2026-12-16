@@ -34,6 +34,14 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       `-refs 6 -bf 3`) 18.0 dB on the M20, 6.18.68-1, with the VA driver's `f8d6709`; whether the
       buffer pool's 11 explains it is open.
 
+## High
+
+- [ ] **4K60 video on the M20's screen without glitches**: 4K30 plays clean, 4K60 glitches (watched
+      2026-10-16), the scanout buffer whole. That the video plane cannot read 750 MB/s of NV12 is a
+      guess, never measured. Untried: HEVC and VP9 on the plane as Amlogic FBC, which passes the
+      atomic checks but was never watched, and the vendor's read priorities (`osd_hw.c` marks each
+      OSD's FIFO request urgent; VD1's are unset in mainline).
+
 ## Medium
 
 - [ ] **`meson-vdec`'s H.264 uses every CAPTURE buffer the client allocates**: it decodes into the
