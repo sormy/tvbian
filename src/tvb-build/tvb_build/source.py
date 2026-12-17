@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import shutil
 import subprocess
@@ -10,7 +11,7 @@ import urllib.request
 from dataclasses import dataclass, replace
 from functools import cache, cached_property
 from pathlib import Path
-from typing import Self
+from typing import Self, cast
 
 from tvb_build import deb822, debversion
 from tvb_build.deb822 import Paragraph
@@ -22,6 +23,10 @@ VERSIONS = [
     ("Makefile", re.compile(r"^VERSION\s*[:?]?=\s*(\S+)\s*$", re.MULTILINE)),
     ("CMakeLists.txt", re.compile(r"^project\(\S+\s+VERSION\s+([0-9.]+)", re.MULTILINE)),
 ]
+# a Linux tree's: make kernelversion's parts
+LINUX_MAKEFILE = "Makefile"
+LINUX_VERSION_FIELDS = ("VERSION", "PATCHLEVEL", "SUBLEVEL", "EXTRAVERSION")
+LINUX_VERSION = re.compile(rf"^({'|'.join(LINUX_VERSION_FIELDS)})\s*=[ \t]*(\S*)", re.MULTILINE)
 # ls-remote's line for the commit an annotated tag names
 PEELED = "^{}"
 # every file under a folder: where a path source's inputs start, and a test build's whole folder
@@ -38,10 +43,53 @@ SUITES_APT = Path("/var/lib/tvb-build/suites")
 
 # a git source's input when its submodules are fetched: their commits are the ref's own
 SUBMODULES_INPUT = "submodules"
+GITHUB = "https://github.com/"
+# kernel.org's cgit refuses urllib's own
+USER_AGENT = "tvb-build"
+GITHUB_RAW = "https://raw.githubusercontent.com/"
+# seconds; a stalled server fails the plan instead of hanging it
+FETCH_TIMEOUT = 60
+# kernel.org's releases, each kind's newest first
+KERNEL_RELEASES = "https://www.kernel.org/releases.json"
 
 
 class SourceError(Exception):
     pass
+
+
+def linux_version(makefile: str) -> str:
+    """The version a Linux tree's top Makefile states, as make kernelversion prints it."""
+    parts = dict(LINUX_VERSION.findall(makefile))
+    missing = [field for field in LINUX_VERSION_FIELDS if field not in parts]
+    if missing:
+        raise SourceError(f"{LINUX_MAKEFILE}: no {', '.join(missing)}")
+    return f"{parts['VERSION']}.{parts['PATCHLEVEL']}.{parts['SUBLEVEL']}{parts['EXTRAVERSION']}"
+
+
+def fetch_text(address: str) -> str:
+    request = urllib.request.Request(address, headers={"User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(request, timeout=FETCH_TIMEOUT) as response:
+            text: str = response.read().decode()
+    except OSError as error:
+        raise SourceError(f"{address}: {error}") from error
+    return text
+
+
+@cache
+def followed(moniker: str) -> str:
+    """The pattern matching kernel.org's newest release of that kind, longterm or stable, alone."""
+    listing: object = json.loads(fetch_text(KERNEL_RELEASES))
+    found = (
+        cast("dict[str, object]", listing).get("releases") if isinstance(listing, dict) else None
+    )
+    releases = cast("list[object]", found) if isinstance(found, list) else []
+    for release in releases:
+        fields = cast("dict[str, object]", release) if isinstance(release, dict) else {}
+        version = fields.get("version")
+        if fields.get("moniker") == moniker and isinstance(version, str):
+            return rf"refs/tags/v({re.escape(version)})"
+    raise SourceError(f"{KERNEL_RELEASES}: no {moniker} release")
 
 
 def git(*args: str) -> str:
@@ -166,48 +214,81 @@ def remote_refs(url: str) -> dict[str, str]:
 
 @dataclass(frozen=True)
 class GitSource:
-    """An upstream's ref, the newest whose name the pattern matches; its group is the version."""
+    """An upstream's ref, the newest whose name the pattern matches, its group the version; or
+    kernel.org's newest release of the kind it follows; or a commit alone, which states no
+    version."""
 
     url: str
-    pattern: str
+    pattern: str | None
     # its submodules too, at the commits the ref pins
     submodules: bool = False
+    # the recipe's pin, or the commit its plan resolved, built even if its ref has moved on since
+    commit: str | None = None
+    # the paths fetched, blob-less, where a driver is one folder of a large repository
+    subdirs: tuple[str, ...] = ()
+    # kernel.org's release kind, longterm or stable, in place of a pattern
+    follow: str | None = None
 
     @cached_property
     def ref(self) -> Ref:
-        pattern = re.compile(self.pattern)
+        wanted = self.pattern or (followed(self.follow) if self.follow else None)
+        if wanted is None:
+            return Ref(str(self.commit), str(self.commit), "")
+        pattern = re.compile(wanted)
         matching = [
             Ref(name, commit, found.group(1))
             for name, commit in remote_refs(self.url).items()
             if (found := pattern.fullmatch(name))
         ]
         if not matching:
-            raise SourceError(f"{self.url}: no ref matches {self.pattern}")
+            raise SourceError(f"{self.url}: no ref matches {wanted}")
+        if self.commit is not None:
+            planned = [ref for ref in matching if ref.commit == self.commit]
+            return planned[0] if planned else Ref(self.commit, self.commit, "")
         return max(matching, key=lambda ref: debversion.sort_key(ref.version))
 
     def version(self) -> str:
+        if not self.ref.version:
+            raise SourceError(f"{self.url}: commit {self.ref.commit} states no version")
         return self.ref.version
 
     def inputs(self) -> list[str]:
         return [f"source={self.ref.commit}", *([SUBMODULES_INPUT] if self.submodules else [])]
 
+    def read(self, path: str) -> str:
+        """One file at the ref's commit, fetched alone: GitHub's raw file, or cgit's plain one."""
+        commit = self.ref.commit
+        if self.url.startswith(GITHUB):
+            project = self.url.removeprefix(GITHUB).removesuffix(".git")
+            address = f"{GITHUB_RAW}{project}/{commit}/{path}"
+        else:
+            address = f"{self.url}/plain/{path}?id={commit}"
+        return fetch_text(address)
+
     def unpack(self, into: Path) -> None:
+        """The ref's tree, its files dated by its commit, as a release tarball's are."""
         into.mkdir(parents=True)
         in_tree = ("-C", str(into))
         git(*in_tree, "init", "-q")
         # origin, which a relative submodule URL is resolved against
         git(*in_tree, "remote", "add", "origin", self.url)
-        git(*in_tree, "fetch", "-q", "--depth", "1", "origin", self.ref.name)
+        blobless = ["--filter=blob:none"] if self.subdirs else []
+        git(*in_tree, "fetch", "-q", "--depth", "1", *blobless, "origin", self.ref.name)
         fetched = git(*in_tree, "rev-parse", "FETCH_HEAD^{commit}").strip()
         if fetched != self.ref.commit:
             raise SourceError(f"{self.url}: {self.ref.name} moved while fetching")
-        git(*in_tree, "checkout", "-q", "FETCH_HEAD")
         if self.submodules:
+            git(*in_tree, "checkout", "-q", "FETCH_HEAD")
             git(*in_tree, "submodule", "update", "-q", "--init", "--recursive", "--depth", "1")
             # each submodule's .git, a file naming its history inside the top one
             for link in into.rglob(".git"):
                 if link.is_file():
                     link.unlink()
+        else:
+            archive = into.parent / "source.tar"
+            git(*in_tree, "archive", f"--output={archive}", "FETCH_HEAD", "--", *self.subdirs)
+            subprocess.run(["tar", "-xf", str(archive), "-C", str(into)], check=True)
+            archive.unlink()
         shutil.rmtree(into / ".git")
 
     def history(self) -> list[Path]:

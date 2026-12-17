@@ -13,21 +13,48 @@ from tvb_build.deb822 import Paragraph
 from tvb_build.source import (
     EVERY_FILE,
     EXCLUDED,
+    LINUX_MAKEFILE,
     DebianSource,
     FilesSource,
     GitSource,
     HttpSource,
     PathSource,
     Source,
+    linux_version,
 )
 
 RECIPE = "recipe"
 SERIES = "series"
+# a kernel series line's tag: a test hook, applied in a debug build alone
+DEBUG_TAG = "@debug"
+# a kernel or module series line's folder in the tree, before the patch: "drivers/media:a.patch"
+SERIES_DIRECTORY = ":"
+TREE_ROOT = "."
 OWN_CONTROL = "debian/control"
+# a kernel, built by its own Makefile's bindeb-pkg with the out-of-tree modules naming it; a module
+# makes nothing alone
+KERNEL, MODULE = "kernel", "module"
 # what joins the upstream version and our revision; a released shadow sorts above Debian's own build
 # of that version, as apt only upgrades, and a local one below it, so an upgrade brings that back
-SEPARATORS = {"own": "-", "shadow": "+tvb"}
-LOCAL_SEPARATORS = {"own": "-", "shadow": "~"}
+SEPARATORS = {"own": "-", "shadow": "+tvb", KERNEL: "-", MODULE: "-"}
+LOCAL_SEPARATORS = {"own": "-", "shadow": "~", KERNEL: "-", MODULE: "-"}
+# a git source's pinned commit, in place of a pattern
+COMMIT = "Commit"
+# a git source's folders, the rest of its repository never fetched
+SUBDIRS = "Subdirs"
+# the kernel recipe whose defconfig and fragment a kernel builds on
+EXTENDS = "Extends"
+# a kernel's kernel.org release kind, in place of a pattern
+FOLLOW = "Follow"
+FOLLOWED = {"longterm", "stable"}
+# a module's kernels, by folder name
+KERNELS = "Kernels"
+# a module's make arguments, split as a shell would
+MAKE_ARGS = "Make-Args"
+# a kernel's repo files its build reads besides its own, by glob
+INPUTS = "Inputs"
+# each kind's own fields
+KIND_FIELDS = {KERNEL: {EXTENDS, FOLLOW, INPUTS}, MODULE: {KERNELS, MAKE_ARGS}}
 BUILD_DEPENDS = ["Build-Depends", "Build-Depends-Arch", "Build-Depends-Indep"]
 # a build dependency's architecture list, [amd64 arm64] or [!armel]
 ARCHITECTURE_LIST = re.compile(r"\[([^\]]*)\]")
@@ -104,6 +131,10 @@ class Recipe:
         return str(self.folder.relative_to(self.repo))
 
     @property
+    def kind(self) -> str:
+        return self.fields["Kind"]
+
+    @property
     def held(self) -> str:
         return self.fields.get(HELD, "")
 
@@ -118,6 +149,12 @@ class Recipe:
 
     @cached_property
     def control(self) -> list[Paragraph]:
+        if self.kind == KERNEL:
+            # the metapackage, whose inputs stand for every package the build makes
+            meta = {"Package": f"linux-image-tvb-{self.name}", "Architecture": "any"}
+            return [{"Source": self.name}, meta]
+        if self.kind == MODULE:
+            return [{"Source": self.name}]
         if not isinstance(self.upstream, DebianSource):
             return deb822.parse((self.folder / OWN_CONTROL).read_text())
         source, *binaries = self.upstream.control()
@@ -179,22 +216,56 @@ class Recipe:
         """Our own code, tested by a build of its whole folder: a package build skips its tests."""
         return isinstance(self.upstream, PathSource)
 
-    @property
-    def patches(self) -> list[Path]:
-        """The series' patches, each a path under the repo's patches/; a # starts a comment."""
+    @cached_property
+    def entries(self) -> list[tuple[str, Path, tuple[str, ...]]]:
+        """Its series' lines: the tree's folder a patch applies in, its path under the repo's
+        patches/, and its tags; a # starts a comment."""
         series = self.folder / SERIES
         lines = series.read_text().splitlines() if series.is_file() else []
-        names = (line.partition("#")[0].strip() for line in lines)
-        return [self.repo / "patches" / name for name in names if name]
+        found: list[tuple[str, Path, tuple[str, ...]]] = []
+        for line in filter(None, (line.partition("#")[0].strip() for line in lines)):
+            name, *tags = line.split()
+            folder, _, patch = name.rpartition(SERIES_DIRECTORY)
+            found.append((folder or TREE_ROOT, self.repo / "patches" / patch, tuple(tags)))
+        return found
+
+    @property
+    def patches(self) -> list[Path]:
+        """Every patch its series names, a debug build's too."""
+        return [p for _, p, _ in self.entries]
+
+    def series(self, debug: bool = False) -> list[tuple[str, Path]]:
+        """The patches a build applies, in order, each with its tree's folder."""
+        return [(f, p) for f, p, tags in self.entries if debug or DEBUG_TAG not in tags]
+
+    @property
+    def inputs(self) -> list[Path]:
+        """The repo files its build reads besides its own."""
+        named = (self.repo.glob(pattern) for pattern in self.fields.get(INPUTS, "").split())
+        return sorted(p for found in named for p in found if p.is_file())
+
+    @cached_property
+    def chain(self) -> list[Recipe]:
+        """The kernel recipes it builds on, the first extended first, then itself."""
+        extended = self.fields.get(EXTENDS)
+        return [*(load(self.repo, Path(extended)).chain if extended else []), self]
+
+    @cached_property
+    def upstream_version(self) -> str:
+        """A kernel's is its tree's Makefile's, the version every package it makes carries."""
+        if self.kind == KERNEL:
+            assert isinstance(self.upstream, GitSource)
+            return linux_version(self.upstream.read(LINUX_MAKEFILE))
+        return self.upstream.version()
 
     def version(self, revision: str) -> str:
         epoch = f"{self.fields[EPOCH]}:" if EPOCH in self.fields else ""
-        upstream = self.upstream.version()
+        upstream = self.upstream_version
         if not upstream:  # files: the revision is the whole version
             return f"{epoch}{revision}"
         # a release's revision is a number; the plan reads the version before it with none
         released = revision == "" or revision.isdigit()
-        separator = (SEPARATORS if released else LOCAL_SEPARATORS)[self.fields["Kind"]]
+        separator = (SEPARATORS if released else LOCAL_SEPARATORS)[self.kind]
         return f"{epoch}{upstream}{separator}{revision}"
 
 
@@ -274,6 +345,37 @@ def refuse_fields_of_other_modes(relative: Path, mode: str | None, fields: Parag
         raise RecipeError(f"{relative}: {SUBMODULES}: {SUBMODULES_ON} is for a git source only")
     if mode != "path" and IGNORE_INPUTS in fields:
         raise RecipeError(f"{relative}: {IGNORE_INPUTS} names a path source's files, and only its")
+    if mode != "git" and (COMMIT in fields or SUBDIRS in fields):
+        raise RecipeError(f"{relative}: {COMMIT} and {SUBDIRS} are a git source's")
+    if mode == "git" and sum(f in fields for f in ("Matching-Pattern", COMMIT, FOLLOW)) != 1:
+        raise RecipeError(
+            f"{relative}: a git source takes a Matching-Pattern, {COMMIT} or {FOLLOW}"
+        )
+
+
+def refuse_fields_of_other_kinds(repo: Path, relative: Path, kind: str, fields: Paragraph) -> None:
+    for owner, owned in KIND_FIELDS.items():
+        if kind != owner and owned & fields.keys():
+            raise RecipeError(f"{relative}: {sorted(owned & fields.keys())} are a {owner}'s")
+    if kind == KERNEL and fields.get("Mode") != "git":
+        raise RecipeError(f"{relative}: a kernel's version is its tree's Makefile's: Mode git")
+    if fields.get(FOLLOW, next(iter(FOLLOWED))) not in FOLLOWED:
+        raise RecipeError(f"{relative}: {FOLLOW} is one of {sorted(FOLLOWED)}")
+    for pattern in fields.get(INPUTS, "").split():
+        if not any(p.is_file() for p in repo.glob(pattern)):
+            raise RecipeError(f"{relative}: {INPUTS}: {pattern} names no file")
+
+
+def refuse_series_of_other_kinds(relative: Path, recipe: Recipe) -> None:
+    """A tree's folder and the debug tag are tvb-build's: dpkg's quilt knows neither."""
+    placed = [f for f, _, _ in recipe.entries if f != TREE_ROOT]
+    if placed and recipe.kind not in {KERNEL, MODULE}:
+        raise RecipeError(f"{relative}: dpkg applies a series at the tree's root, not {placed[0]}")
+    tags = {t for _, _, found in recipe.entries for t in found}
+    if tags - {DEBUG_TAG}:
+        raise RecipeError(f"{relative}: series tags {sorted(tags - {DEBUG_TAG})}: only {DEBUG_TAG}")
+    if tags and recipe.kind != KERNEL:
+        raise RecipeError(f"{relative}: {DEBUG_TAG} marks a kernel's test hooks")
 
 
 def upstream(repo: Path, relative: Path, fields: Paragraph) -> Source:
@@ -290,10 +392,19 @@ def upstream(repo: Path, relative: Path, fields: Paragraph) -> Source:
         return FilesSource(repo / source, source, named)
     if mode == "debian":
         return DebianSource(source, suite)
-    if mode in {"git", "http"} and (pattern is None or re.compile(pattern).groups != 1):
+    pinned = COMMIT in fields or FOLLOW in fields
+    if (
+        mode in {"git", "http"}
+        and not pinned
+        and (pattern is None or re.compile(pattern).groups != 1)
+    ):
         raise RecipeError(f"{relative}: Matching-Pattern needs one group, the version")
-    if mode == "git" and pattern is not None:
-        return GitSource(source, pattern, fields.get(SUBMODULES) == SUBMODULES_ON)
+    if mode == "git":
+        submodules = fields.get(SUBMODULES) == SUBMODULES_ON
+        subdirs = tuple(fields.get(SUBDIRS, "").split())
+        return GitSource(
+            source, pattern, submodules, fields.get(COMMIT), subdirs, fields.get(FOLLOW)
+        )
     if mode == "http" and pattern is not None:
         sha256 = fields["Sha256"]
         if not SHA256.fullmatch(sha256):
@@ -323,6 +434,7 @@ def load(repo: Path, folder: Path) -> Recipe:
         raise RecipeError(f"{relative}: {EPOCH} {fields[EPOCH]!r} is not a number")
     if kind == "own" and ADDED_BUILD_DEPENDS in fields:
         raise RecipeError(f"{relative}: {ADDED_BUILD_DEPENDS} is in its debian/control")
+    refuse_fields_of_other_kinds(repo, relative, kind, fields)
     try:
         ccache_places(fields.get(CCACHE, ""))
     except RecipeError as error:
@@ -331,6 +443,7 @@ def load(repo: Path, folder: Path) -> Recipe:
     for patch in recipe.patches:
         if not patch.is_file():
             raise RecipeError(f"{relative}: no {patch.relative_to(repo)}")
+    refuse_series_of_other_kinds(relative, recipe)
     return recipe
 
 

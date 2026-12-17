@@ -14,6 +14,7 @@ SETTINGS = plan.Settings(
     architecture="arm64",
     debug=False,
     maintainer="Us <us@example.org>",
+    toolchain="gcc 14.2.0, GNU ld (GNU Binutils for Debian) 2.44",
 )
 RECIPE = "Source: src/lib\nMode: path\nKind: own\n"
 CONTROL = """Source: lib

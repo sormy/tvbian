@@ -94,6 +94,69 @@ class Git(unittest.TestCase):
         into, _ = self.unpack_with_submodule("../inner")
         self.assertEqual((into / "lib/LIB").read_text(), "pinned\n")
 
+    def test_a_commit_pin_states_no_version(self) -> None:
+        source = GitSource(self.url, None, commit=self.commits["v0.9"])
+        into = self.root / "stage/src"
+        source.unpack(into)
+        self.assertEqual((into / "VERSION").read_text(), "0.9\n")
+        self.assertEqual(source.inputs(), [f"source={self.commits['v0.9']}"])
+        with self.assertRaises(SourceError):
+            source.version()
+
+    def test_the_planned_commit_though_its_ref_moved_on(self) -> None:
+        planned = self.git("rev-parse", "HEAD").strip()
+        self.git("branch", "-f", "develop", "HEAD")
+        self.commit("0.11")
+        self.git("branch", "-f", "develop", "HEAD")
+        source = GitSource(self.url, r"refs/heads/(develop)", commit=planned)
+        into = self.root / "stage/src"
+        source.unpack(into)
+        self.assertEqual((into / "VERSION").read_text(), "0.10\n")
+
+    def test_subdirs_alone(self) -> None:
+        (self.upstream / "driver").mkdir()
+        (self.upstream / "driver/a.c").write_text("int a;\n")
+        self.commit("1.0")
+        source = GitSource(self.url, r"refs/tags/v(1\.0)", subdirs=("driver",))
+        into = self.root / "stage/src"
+        source.unpack(into)
+        self.assertEqual(
+            sorted(str(p.relative_to(into)) for p in into.rglob("*")), ["driver", "driver/a.c"]
+        )
+
+    def test_files_dated_by_the_commit(self) -> None:
+        into = self.root / "stage/src"
+        GitSource(self.url, r"refs/tags/v(0\.9)").unpack(into)
+        committed = int(self.git("log", "-1", "--format=%ct", "v0.9").strip())
+        self.assertEqual(int((into / "VERSION").stat().st_mtime), committed)
+
+    def test_a_linux_makefile_s_version(self) -> None:
+        makefile = "VERSION = 6\nPATCHLEVEL = 18\nSUBLEVEL = 68\nEXTRAVERSION =\nNAME = Baby\n"
+        self.assertEqual(source.linux_version(makefile), "6.18.68")
+        self.assertEqual(source.linux_version(makefile.replace("=\n", "= -rc2\n")), "6.18.68-rc2")
+        with self.assertRaisesRegex(source.SourceError, "no SUBLEVEL"):
+            source.linux_version(makefile.replace("SUBLEVEL = 68\n", ""))
+
+    def test_a_file_from_an_unreachable_server_is_refused(self) -> None:
+        closed = GitSource("http://127.0.0.1:9/linux.git", None, commit="a" * 40)
+        with self.assertRaisesRegex(source.SourceError, "127.0.0.1:9"):
+            closed.read("Makefile")
+
+    def test_follows_kernel_org_s_newest_release_of_its_kind(self) -> None:
+        listing = (
+            '{"releases": [{"moniker": "mainline", "version": "0.11-rc1"},'
+            ' {"moniker": "stable", "version": "0.10"}, {"moniker": "longterm", "version": "0.9"}]}'
+        )
+        self.addCleanup(source.followed.cache_clear)
+        with mock.patch("tvb_build.source.fetch_text", return_value=listing):
+            for kind, tag in [("longterm", "v0.9"), ("stable", "v0.10")]:
+                with self.subTest(kind=kind):
+                    found = GitSource(self.url, None, follow=kind)
+                    self.assertEqual(found.inputs(), [f"source={self.commits[tag]}"])
+                    self.assertEqual(found.version(), tag.removeprefix("v"))
+            with self.assertRaises(SourceError):
+                GitSource(self.url, None, follow="eol").version()
+
     def test_a_tag_moved_after_resolving_is_refused(self) -> None:
         source = GitSource(self.url, r"refs/tags/v(0\.9)")
         source.version()
