@@ -32,10 +32,6 @@ a tiny distro on one GitHub account's free runners. It aims to be:
       arm64 runner has 4 cores and 16 GB.
 - [ ] A shadow whose patches Debian's version carries, every one applying in reverse, fails the
       plan: "retired: Debian's <version> carries its patches; delete the recipe"
-- [ ] **Kernels and modules built by `tvb-build`**: `kernel/*.conf` and `modules/*.conf` as recipes
-      in `packages/kernel/<family>` and `packages/modules/<name>`. Done and payload-checked on all
-      seven kernels (2026-12-16), parked in `build/pending/kernels-on-tvb-build/` out of the shared
-      checkout; on hold for the owner's review.
 
 ## Appendix: the design
 
@@ -239,13 +235,13 @@ Each checked by a payload diff against today's build; its scripts go with it.
 
 1. ✅ Files: firmware, `base`, keyring, session.
 2. U-Boot, then boards.
-3. Debian's sources, `libliftoff` first: `Mode: debian`, `Kind: shadow`, a series; held. Then
+3. ✅ Debian's sources, `libliftoff` first: `Mode: debian`, `Kind: shadow`, a series; held. Then
    `wlroots` and `labwc`: recipes in their `Build-Depends` order. Then `gstreamer`, and `mesa`: its
    `debian/control.in` stamped too. Then `wpewebkit`: sid's source (`Suite`), our librice added to
    its `Build-Depends`, a cache of its own and none in CI (`Ccache`), its rules changed by a patch.
    Then `falkon`, on qtwpewebkit: its `debian/` changed by a patch too. `device-tree-compiler`:
    sid's 1.8.1, the series the host's `dtc` carries, its `debian/control` at compat 13 by a patch.
-4. Our extras and `src/`: `src/va-driver`, `src/amlcmd` ✅; `ffmpeg9` first, FFmpeg's release
+4. ✅ Our extras and `src/`: `src/va-driver`, `src/amlcmd` ✅; `ffmpeg9` first, FFmpeg's release
    (`Mode: http`) on `rkmpp`, its `Epoch` above the extra's `+tvb` versions; held once `ffmpeg`,
    Debian's shadowed with the same patches, carries them. Then `deqp`, on VK-GL-CTS's tag, and
    `whitesur`, the last extra; `extras/` and its steps removed.
