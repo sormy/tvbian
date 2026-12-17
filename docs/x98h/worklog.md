@@ -186,3 +186,26 @@ Each lesson is now in `docs/bring-up/`, `AGENTS.md`, a test or the tools; this i
 - Build steps passed through an unquoted zsh variable; two background builds failed.
 - The pull request misread the PCB (`Y8927`), took the RJ45's transformer for the radio, and named
   neither the AIC8800D80 nor the AiP1628.
+
+## 2026-12-17: the pull request's report, and stock's image for the panel
+
+A user booted the 2026-11-30 image from SD: 0 failed units, 23 remote buttons each a key, the speed
+bin `0x2000`, `PIO_POW_VAL` `0x5c`, no PI14–PI16 lines in the GPIO debug list. The front panel
+stayed dark: the tree has no panel node, and `tm16xx` is not built for `sunxi64`.
+
+Stock's 2024 image (`X98H_20240524-1344.img`), searched beyond the tree for the panel and the
+remote:
+
+| Place                          | What it says                                                       |
+| ------------------------------ | ------------------------------------------------------------------ |
+| `vendor_dlkm` modules          | no panel or IR module: both are built into the kernel              |
+| vmlinux symbols                | `vfd.c`: `MDrv_TM1623_*`, one `*_led_switch` per icon              |
+| `*_led_switch` disassembly     | bit 3 at USB 0, card 2, Wi-Fi 4 and 6, APPS 10, Ethernet 12        |
+| vendor `init` script           | opens `aw_vfd/attr/{wlan,ethernet,usb,card,app,aging}led`          |
+| vendor `build.prop`            | `ro.has.vfd=true`, `persist.sys.led.on_off=false`                  |
+| `system` framework             | writes those attributes, and `gpio_sw/{normal,standby}_led`        |
+| `system` key layouts           | `customer_ir_{2992,4040,4cb3}.kl`; the IR protocol defaults to NEC |
+| vendor `init.secondmodules.rc` | USB host modules after boot; nothing for the panel                 |
+
+Stock's icons follow the framework's own state; nothing in the kernel lights them. The APP, KD and
+cog keys' codes still need a press on a real remote.

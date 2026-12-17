@@ -67,45 +67,60 @@ No box's addresses are known here.
 
 Marks show what the files prove. Anything that needs a running box stays ❓ until an owner reports.
 
-| Check                   | Mark | What shows it                                           |
-| ----------------------- | :--: | ------------------------------------------------------- |
-| board identified        |  ✅  | PCB and listing photos; the issue's case and PCB        |
-| image tied to the board |  ✅  | owner's eMMC carve equals 2024's tree                   |
-| DRAM init classified    |  ✅  | vendor's: `sys_config` tables, no public counterpart    |
-| factory tree decompiles |  ✅  | 220 cells named, none a number; round trip exact        |
-| per-board rows sourced  |  ✅  | each row in `dtb.md` names its source                   |
-| loader, U-Boot, package |  ✅  | `./build.sh loader`, `uboot`, `board x98h`              |
-| image                   |  ✅  | `./build.sh image x98h`, 129 MiB                        |
-| SD boot                 |  ❓  |                                                         |
-| CPU frequency scaling   |  🟡  | stock's OPPs for bins 0–4; the H313's AXP313A ramp      |
-| eMMC                    |  🟡  | the H313's HS200 on the same host                       |
-| Ethernet                |  🟡  | the H313's AC300 on EMAC1, 91–94 Mb/s                   |
-| Wi-Fi                   |  🟡  | the AIC8800D80 on the R69-1 and HK1                     |
-| Bluetooth               |  🟡  | the AIC8800D80 at 1.5 Mbaud on the R69-1 and HK1        |
-| HDMI and its audio      |  🟡  | the H313's DE33, HDMI and audio hub                     |
-| AV jack                 |  🟡  | the H313's TV encoder                                   |
-| USB host                |  ❓  | one VBUS switch, PH8, for every port                    |
-| S/PDIF                  |  ❓  | the controller only; no card yet                        |
-| remote                  |  ❓  | `rc-x98h`, 27 of 30 keys from stock's layout            |
-| front panel             |  ❓  | TM16xx SPI backend not built for `sunxi64`              |
-| LEDs                    |  ❓  | PH6 power, PH7 standby, colours unknown                 |
-| recovery button         |  ❓  | PH9, stock's `sys_config` `recovery_key`; FEL in U-Boot |
+| Check                   | Mark | What shows it                                                                |
+| ----------------------- | :--: | ---------------------------------------------------------------------------- |
+| board identified        |  ✅  | PCB and listing photos; the issue's case and PCB                             |
+| image tied to the board |  ✅  | owner's eMMC carve equals 2024's tree                                        |
+| DRAM init classified    |  ✅  | vendor's: `sys_config` tables, no public counterpart                         |
+| factory tree decompiles |  ✅  | 220 cells named, none a number; round trip exact                             |
+| per-board rows sourced  |  ✅  | each row in `dtb.md` names its source                                        |
+| loader, U-Boot, package |  ✅  | `./build.sh loader`, `uboot`, `board x98h`                                   |
+| image                   |  ✅  | `./build.sh image x98h`, 129 MiB                                             |
+| SD boot                 |  ✅  | a user's unit, 2026-12-17: 0 failed units, root grown to 29.1 G              |
+| CPU frequency scaling   |  🟡  | stock's OPPs for bins 0–4; the H313's AXP313A ramp                           |
+| eMMC                    |  🟡  | the H313's HS200 on the same host                                            |
+| Ethernet                |  🟡  | the H313's AC300 on EMAC1, 91–94 Mb/s                                        |
+| Wi-Fi                   |  🟡  | the AIC8800D80 on the R69-1 and HK1                                          |
+| Bluetooth               |  🟡  | the AIC8800D80 at 1.5 Mbaud on the R69-1 and HK1                             |
+| HDMI and its audio      |  🟡  | the H313's DE33, HDMI and audio hub                                          |
+| AV jack                 |  🟡  | the H313's TV encoder                                                        |
+| USB host                |  ❓  | one VBUS switch, PH8, for every port                                         |
+| S/PDIF                  |  ❓  | the controller only; no card yet                                             |
+| remote                  |  ✅  | a user's unit, 2026-12-17: 23 buttons, each its own key; APP, KD, cog unseen |
+| front panel             |  ❌  | a user's unit, 2026-12-17: dark; no panel node, `tm16xx` not for `sunxi64`   |
+| LEDs                    |  ❓  | PH6 power, PH7 standby, colours unknown                                      |
+| recovery button         |  ❓  | PH9, stock's `sys_config` `recovery_key`; FEL in U-Boot                      |
 
 ## Measured
 
-Nothing yet: no box here.
+One user's unit, on the 2026-11-30 image booted from SD (the pull request's report, 2026-12-17):
+
+| Reading                         | Value                                                    |
+| ------------------------------- | -------------------------------------------------------- |
+| SID's first word, the speed bin | `0x2000`: bin 0 in `sun50i-cpufreq-nvmem`                |
+| `PIO_POW_VAL` (`0x0300b348`)    | `0x5c`: bits 2, 3, 4, 6                                  |
+| DRAM straps PI14–PI16           | no lines in `/sys/kernel/debug/gpio`                     |
+| IR receiver                     | `sunxi-ir`, NEC address `0x01`, as stock's `fe01` layout |
 
 ## Front panel
 
 An AiP1628 on three wires. Each even address from 0 to 12 is one segment, and each bit is one digit.
-This is how stock's `Led_Time_Display` drives it, and what an owner saw lighting it up:
+This is how stock's driver (`Led_Time_Display` and one switch per icon, in its vmlinux) drives it,
+and what an owner saw lighting it up:
 
-| Element               | Address, bit                     |
-| --------------------- | -------------------------------- |
-| segments a–g          | 0, 2, 4, 6, 8, 10, 12            |
-| digits, left to right | bits 7, 6, 5, 4                  |
-| icons                 | bit 3; HDMI at 10, CVBS at 12    |
-| USB, card icons       | stock 0 and 2; one owner 4 and 6 |
+| Element               | Address, bit                                  |
+| --------------------- | --------------------------------------------- |
+| segments a–g          | 0, 2, 4, 6, 8, 10, 12                         |
+| digits, left to right | bits 7, 6, 5, 4                               |
+| icons                 | bit 3                                         |
+| USB, card             | stock 0 and 2; one owner lit 4 and 6          |
+| Wi-Fi                 | stock 4 and 6, both                           |
+| APPS, Ethernet        | stock 10 and 12, also its HDMI and CVBS calls |
+
+Stock's Android switches the icons itself: its framework writes `wlanled`, `ethernetled`, `usbled`,
+`cardled` and `appled` under the driver's `aw_vfd` node, which a vendor init script opens
+(`ro.has.vfd=true`). Mainline has no such service, so each icon is an LED whose trigger says when it
+lights.
 
 ## Remote
 
@@ -115,12 +130,14 @@ on a real remote.
 
 ## Known gaps
 
-- The CPU's speed bin is unknown. On newer chips, stock splits speed bin `0x5c00` into two bins, 5
-  and 6, that mainline treats as bin 4. Bin 5 needs higher voltages, and the tree does not have
-  them.
+- The CPU's speed bin is per chip. The one unit read is `0x2000`, bin 0. On newer chips, stock
+  splits speed bin `0x5c00` into two bins, 5 and 6, that mainline treats as bin 4. Bin 5 needs
+  higher voltages, and the tree does not have them.
 - Which DRAM table the strap pins (PI14–PI16) pick is unknown. The 2024 image lowered table 7 to 600
   MHz; the owner's box trained at 648 MHz with the default table.
-- The pin bank voltages come from the factory tree and the eMMC's rail, not from a reading on a box.
+- The pin bank voltages: one unit reads `PIO_POW_VAL` `0x5c`. If bit n is bank n from PA, then PC
+  and PG read 1.8 V as the tree has them, PF (the SD card) 3.3 V, and PD and PE 1.8 V with no supply
+  in the tree.
 
 ## Recovery
 
