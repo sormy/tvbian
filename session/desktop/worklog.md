@@ -1589,3 +1589,13 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   it. Not the timer, or not this one.
 - The browser process's main thread in the CPU rounds: 19 and 18 % in the 59.9 rounds, 15 % in the
   45.9 one.
+- Chromium's Wayland messages (`WAYLAND_DEBUG=client`, the play's log kept by a scratch copy of
+  `browser.py`), 28 rounds, 2 under 57 (40.9, 43.9): from the frame callback's `done` to the main
+  surface's next `commit`, median 4.9 ms and p90 10.3 in a 60.0 round, 16.1 and 32.6 in the 40.9,
+  15.2 and 30.6 in the 43.9; its `frame` request as late. Presented frames one refresh apart 882,
+  402, 442 times; two apart 13, 193, 197. The video subsurface cycles 22 to 24 buffers, released 41
+  to 44 ms after attach (median), reattached after 290 to 340 ms.
+- `--enable-features=WaylandExternalBeginFrameSource` (`kWaylandExternalBeginFrameSource` in the
+  binary; its `begin_frame_source_wayland` logs compiled out): 20 rounds, all 20.3 to 20.5 on
+  screen; the commit 0.4 ms after `done`, presented frames 3 refreshes apart 237 times in 316.
+  Worse; dropped.

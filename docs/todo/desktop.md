@@ -127,8 +127,11 @@ The order to a desk worth announcing, each step done before the next:
       it misses it, idle in its event loop meanwhile; the video stays on its plane, DDR at 786 MHz
       and the GPU at 500 MHz throughout. Nor is the box short of CPU: the four cores 54.2 % busy in
       a failing play, 55.6 % in clean ones, each Chromium thread alike. `--disable-gpu-vsync` leaves
-      it as it is: 3 of 50 plays under 57. Next: Chromium's Wayland messages timed per frame
-      (`WAYLAND_DEBUG=client`), its frame callbacks against its commits. On next2 (the HK1, the
+      it as it is: 3 of 50 plays under 57. Chromium is the late one: from labwc's frame callback to
+      its next commit, median 4.9 ms in a clean play, 15.2 and 16.1 ms in failing ones (its video
+      buffers back from labwc 41 to 44 ms after attach, reused after 290 to 340 ms: no shortage).
+      `--enable-features=WaylandExternalBeginFrameSource` makes every play 20.3 to 20.5 on screen.
+      Next: what Chromium waits on between the callback and the commit. On next2 (the HK1, the
       3518D) the same: VP9 under 57 in 3 of 50 plays, H.264 and HEVC 58.6 and up in 99 of 100, but
       one HEVC play with a frozen screen (`rk35xx-mainline.md`).
 - [ ] **Chromium starts in a few seconds**: what it loads (`ldd`, `LD_DEBUG=statistics`) and what it
