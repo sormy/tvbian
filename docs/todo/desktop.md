@@ -46,12 +46,6 @@ The order to a desk worth announcing, each step done before the next:
    driver's encode side tested with its decode.
 
 - [ ] **`tvb-desktop` on every family**: it installs onto the minimal image and logs in.
-- [ ] **The desktop comes up on the M20 after its connector is forced on**: twice on 2026-12-17,
-      with HDMI forced on by debugfs, greetd hit its start limit ("greeter exited without creating a
-      session"), once of them after a reboot. Then an autologin session's labwc stopped with "no
-      input devices" from libinput, while `/dev/input` held `event0` to `event2`. Whether it happens
-      without the forced connector, and why libinput sees no device: unmeasured; next, the greeter's
-      own log at boot.
 - [ ] **A screen in standby costs the desktop nothing**: on the M20 an HDMI sink without an EDID
       sends a hotplug about every 10 s; labwc re-sends the outputs and `swaybg` redraws the SVG in
       pixman each time, 15 to 21 % of a core at idle. With it, `desktop.py` drops 23 and 7 of 600 in

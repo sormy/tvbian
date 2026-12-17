@@ -35,6 +35,7 @@ from types import ModuleType
 DEBS = Path("/out/debs")
 XDG_CONFIG = Path("/etc/xdg/labwc")
 SHARE = Path("/usr/share/tvb-desktop")
+NO_INPUT_DEVICES = "WLR_LIBINPUT_NO_DEVICES=1"
 # pipewire-alsa's: ALSA's default would go to a PipeWire that only runs in a session
 ALSA_TO_PIPEWIRE = Path("/usr/share/alsa/alsa.conf.d/99-pipewire-default.conf")
 FIRST_ACCOUNT = "tvb-check-first"
@@ -158,6 +159,11 @@ def configs() -> Iterator[Line]:
             yield key, "pass"
         except (OSError, ElementTree.ParseError) as error:
             yield key, f"failed: {error}"
+    # a labwc started with nothing plugged in, the greeter's included
+    for path in (XDG_CONFIG / "environment", greeter / "environment"):
+        key = f"config.{'greeter.' if path.parent == greeter else ''}{path.name}"
+        lines = path.read_text().splitlines() if path.exists() else []
+        yield key, "pass" if NO_INPUT_DEVICES in lines else f"failed: no {NO_INPUT_DEVICES}"
     greeter = tomllib.loads((SHARE / "greetd.toml").read_text())["default_session"]["command"]
     absent = [path for path in re.findall(r"/[\w./-]+", greeter) if not Path(path).exists()]
     absent += [p for p in ("labwc", "gtkgreet") if not shutil.which(p)]

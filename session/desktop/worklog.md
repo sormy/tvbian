@@ -1642,3 +1642,19 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   session"), and `art`'s labwc stopped at once: `libinput initialization failed, no input devices`,
   with `event0` to `event2` in `/dev/input`. `WLR_LIBINPUT_NO_DEVICES=1` in its environment let it
   start.
+
+## 2026-12-17: the greeter with no input device
+
+- The M20 rebooted on the released 6.18.68, nothing plugged in, `/dev/input` empty, HDMI
+  `disconnected`: greetd's greeter exits five times and greetd stops at its start limit. With no
+  screen that is the design: `greeter-hotplug.rules` starts it when one is plugged in.
+- With a screen (HDMI forced on with the test EDID) and no input device, from a clean start, the
+  greeter's labwc (its output sent to a file through a `/run` greetd config) stops on
+  `libinput initialization failed, no input devices`: the 9 December fix,
+  `WLR_LIBINPUT_NO_DEVICES=1` in `/etc/xdg/labwc/environment`, misses it, as `labwc -C` reads only
+  the greeter's own folder. With that line in `/usr/share/tvb-desktop/greeter/environment`, labwc
+  and gtkgreet start and stay up; the same from the built `tvb-desktop` on the stock greetd config.
+- This afternoon's autologin failure on libinput was the test's own: the
+  `~/.config/labwc/environment` written for the libliftoff test held no such line and was read in
+  place of `/etc/xdg`'s. Why this morning's greeter gave up with the connector forced on,
+  `/dev/input` then unchecked: not known.

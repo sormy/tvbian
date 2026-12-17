@@ -1,0 +1,2 @@
+# labwc -C reads only this folder: a box with nothing plugged in still shows the greeter
+WLR_LIBINPUT_NO_DEVICES=1

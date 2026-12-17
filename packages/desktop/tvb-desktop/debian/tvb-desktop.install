@@ -8,6 +8,7 @@ autostarted.conf => usr/lib/systemd/user/waybar.service.d/50-tvb-desktop.conf
 autostarted.conf => usr/lib/systemd/user/mako.service.d/50-tvb-desktop.conf
 greeter/rc.xml => usr/share/tvb-desktop/greeter/rc.xml
 greeter/menu.xml => usr/share/tvb-desktop/greeter/menu.xml
+greeter/environment => usr/share/tvb-desktop/greeter/environment
 greeter.css => usr/share/tvb-desktop/greeter.css
 greetd.service.conf => usr/lib/systemd/system/greetd.service.d/50-tvb-desktop.conf
 environments => etc/greetd/environments
