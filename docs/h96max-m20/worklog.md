@@ -3235,3 +3235,12 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - Six more runs the same way: 6 of 6 done, 710 to 714 s, no reset, no oops. 12 clean runs where the
   rate before `0083` predicts four resets; by chance 0.8 %. The resets were VDEC1's clock running
   across its power transitions, as with 6.18's H.264 resets; the item is closed.
+
+## 2026-12-17 — a silent reset during a VC-1 decode on 6.18.68-1
+
+- The released 6.18.68-1, rebooted through the firmware at 20:31 UTC, no `0083`: `vc1_v4l2m2m` on
+  FATE's `ilaced_twomv` ran past 120 s, and the box came back at 21:05:41 with nothing in the
+  journal. Not power: the 3518D on the same strip port stayed up from 19:06; no session rebooted it.
+  The same decode right after, the kernel log streamed: 13 of 13 pictures exact, no reset.
+- VC-1 runs on VDEC1, whose clock `0083` keeps off across its power transitions; the release lacks
+  it. Next: the next release's kernel through the same VC-1 decodes, before calling it gone.
