@@ -213,6 +213,14 @@ anything more than 10% worse than last time is a finding, and so is anything sus
 
 - **Patching the kernel is the main job.** Mainline matches the vendor kernel block for block, then
   adds what the datasheet offers. A tree value short of vendor is a named stopgap.
+- **Sweep other trees for patches, every kernel line of a family**: Armbian's
+  `patch/kernel/archive/` (`rockchip64`, `meson64`, `sunxi`) and its vendor tree
+  `armbian/linux-rockchip`. A patch we lack is adopted, or its todo says why not.
+- **A mainline kernel takes every patch its family can use**, SoCs and boards we have no box for
+  included: coverage beyond what we test. It builds, and the boxes we have still pass.
+- **A fix on a 7.x kernel is backported to the family's 6.x kernels** that carry the code, adapted
+  where the code differs.
+- **A vendor kernel follows its vendor.** We carry a patch on it only to fix a bug.
 - **The datasheet says what the hardware can do.** If the vendor code fails at it, that's a bug; our
   driver makes it work or refuses it, and the refusal is a todo.
 - **Refuse rather than show garbage**; garbage beats a crash, a hang or a long freeze. A frame
