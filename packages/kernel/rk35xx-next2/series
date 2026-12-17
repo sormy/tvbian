@@ -180,6 +180,7 @@ linux-rockchip-mainline/media-rkvdec-rk3528-hevc-stream-errors.patch
 linux-rockchip-mainline/media-rkvdec-rk3528-vp9-stream-errors.patch
 linux-rockchip-mainline/drm-rockchip-vop2-rk3528-cluster-prescale.patch
 linux-rockchip-mainline/media-rkvdec-grow-row-buffers-a-stream-outgrows.patch
+linux-rockchip-mainline/media-rkvdec-clocks-runtime-pm.patch
 linux-rockchip-mainline/media-videobuf2-dma-contig-fail-not-oom.patch
 
 # test hooks, in a TVB_BUILD_DEBUG=1 build only: a job made to fail, for its recovery's check

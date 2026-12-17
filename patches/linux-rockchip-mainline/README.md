@@ -114,6 +114,7 @@ Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on th
 | `media-rkvdec-vdpu381-start-before-request-complete.patch` | rkvdec: the VDPU381 started before its request's controls complete                                              |
 | `media-rkvdec-test-failure.patch`                          | rkvdec: `fail_next_job`, a test parameter: a job times out (1), faults (2) or stalls (3), debug builds only     |
 | `media-rkvdec-grow-row-buffers-a-stream-outgrows.patch`    | an H.264 SPS turning MBAFF mid-stream taken, its row buffers given again                                        |
+| `media-rkvdec-clocks-runtime-pm.patch`                     | rkvdec's clocks gated by runtime PM, not held from probe; from Armbian                                          |
 | `dt-bindings-crypto-rockchip-rk3568.patch`                 | crypto engine binding: Dawid Olesinski's v3, 2026-08-16, in review                                              |
 | `crypto-rockchip-rk3568-offloader.patch`                   | crypto engine driver: the same series, patch 2/4                                                                |
 | `crypto-rockchip-rk2-sm3-mode.patch`                       | crypto v2: SM3's hash mode 6, as Rockchip's driver; the base had 4                                              |

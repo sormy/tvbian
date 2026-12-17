@@ -37,10 +37,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
-- [ ] **next2's `rkvdec` gates its clocks while idle**: 7.3 takes them with
-      `devm_clk_bulk_get_all_enabled()`, so runtime PM never turns them off. Armbian's edge 7.3
-      carries `media-0011-media-rkvdec-leave-the-clocks-to-runtime-PM.patch`; next, the clock's
-      enable count while idle, before and after it.
 - [ ] next2 commits a mode whose HDMI PHY power-on then fails, the link left as it was: dw-hdmi
       stops its setup silently. The encoder's atomic check calls `phy_validate`, but the inno PHY's
       validate only asks whether any pre-PLL row has the TMDS rate, while power-on needs the exact

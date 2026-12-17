@@ -571,3 +571,9 @@ The vendor kernel, 6.1: its patches and fixes.
 - Armbian's `rk-6.1-rkr7.2` turns off `hdmi-codec`'s capture (`fb1076328`), as an advertised HDMI
   capture made PulseAudio's playback mono. On the M2 Plus, 6.1.172: `arecord -l` lists no capture
   device on any card, `rockchip,hdmi` included. Nothing to take.
+- next2 7.3.9, the M2 Plus by `kexec_once.py`: `rkvdec` took its clocks with
+  `devm_clk_bulk_get_all_enabled()`, holding them from probe. Armbian's
+  `media-rkvdec-clocks-runtime-pm.patch` (Igor Velkov) leaves them to runtime PM. With it,
+  `clk_hevc_ca_rkvdec`, `aclk_rkvdec` and `hclk_rkvdec` still read enable count 1, prepare 2, idle:
+  another consumer, named by the codec's node, holds them, while the `vdec` power domain reads
+  `off-0`. HEVC 1280x720 through `v4l2request` with it: 60 of 60 frames identical to software.
