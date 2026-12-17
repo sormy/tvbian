@@ -106,13 +106,13 @@ The order to a desk worth announcing, each step done before the next:
       `browser.py --only '4k60$'`, rounds in a row, on several boards a family: RK35xx on `rk35xx`,
       `rk35xx-next` and `rk35xx-next2` first, then `sunxi64` and `meson64`, each on both its
       kernels. On 6.1.172 (2026-12-17, 2256x1504 test EDID): H.264 and HEVC 4K60 hold 59.7 to 60.0
-      in every layout on the M2 Plus (232 plays), the HK1 and the 3518D (the 3518D 57.6 to 59.7);
-      VP9 falls short: in 188 plays, 10 under 57, the worst 41.8, each decoding 60 and dropping 8 to
-      19 a second, at `page`, `overlay` and MSE. Through the VA driver alone (FFmpeg, the HK1) VP9
-      decodes a frame in 11.4 ms median but takes 29 ms 5 to 7 times in 600 frames; HEVC and H.264
-      never pass 15.1. A passing VP9 play drops 0.1 to 1.0 a second, H.264 and HEVC none: as if each
-      slow decode costs a shown frame. Next: Chromium's frames held ahead of the screen during a VP9
-      play.
+      in every layout on the M2 Plus, the HK1 and the 3518D, 232 plays (the 3518D 57.6 to 59.7); VP9
+      falls short: in 188 plays, 10 under 57, the worst 41.8, each decoding 59.7 to 60 and dropping
+      3.3 to 19.2 a second, at `page`, `overlay` and MSE. Through the VA driver alone (FFmpeg, the
+      HK1) VP9 decodes a frame in 11.4 ms median but takes 29 ms 5 to 7 times in 600 frames; HEVC
+      and H.264 never pass 15.1. A passing VP9 play drops 0.1 to 1.0 a second, H.264 and HEVC none:
+      as if each slow decode costs a shown frame. Next: Chromium's frames held ahead of the screen
+      during a VP9 play.
 - [ ] **Chromium starts in a few seconds**: what it loads (`ldd`, `LD_DEBUG=statistics`) and what it
       does at start on a box, network calls, a first run, component updates and services nothing on
       a TV box uses, measured and cut. Appendix below.
