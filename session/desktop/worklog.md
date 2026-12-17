@@ -1476,3 +1476,8 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - Quantum 256 against 240 (`clock.force-quantum`), fresh session each, two rounds: 38.04 and 38.18
   received against 37.47 and 38.17, 66 ms either way, 28 to 30 cycles missed against 27. No lever.
 - Sunshine's 11 to 13 % at idle was its start: after 2 min it has used 1.17 s in all.
+- Sunshine's audio sender, `perf` over 8 s of a stream (39.8 received): the kernel 49.6 % of the two
+  audio threads' samples, Sunshine 9.6, libc 4.5, `libcrypto` 4.1 (AES in hardware, about 1 GB/s),
+  `aic8800_fdrv` 4.1: the H313 streams over Wi-Fi, Ethernet unplugged.
+- `strace -c` for 5 s on each sender: audio 1480 `sendmsg`, video 352. Audio sends each packet
+  alone; 296 a second fits 200 Opus packets at 5 ms and Sunshine's 4+2 parity blocks.
