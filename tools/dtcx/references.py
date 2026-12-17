@@ -222,6 +222,7 @@ NUMBERS = (
     "dma-channels",
     "dma-requests",
     "*fifo-size",
+    "segments",
 )
 
 
