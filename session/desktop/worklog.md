@@ -1696,3 +1696,13 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   `FFmpegH265ToAnnexBBitstreamConverter::ConvertPacket` 0.79 %, `DecoderBuffer::CopyFrom` 0.35 % and
   `MojoDecoderBufferWriter`'s data pipe write 0.48 %: the compressed stream, no picture copied on
   the CPU.
+
+## 2026-12-17: Sunshine on 6.12
+
+- Of the RK boxes only the M2 Plus has Sunshine (`2026.1215.162219-0+local`); the HK1 and the 3518D
+  have none. The M2 Plus on 6.12.69 by kexec, `stream.py --box root@h96max-m2-plus --seconds 60`:
+  received 60.02, shown 60.01, host latency 39.1 ms, the order check untested as the desktop was
+  locked. After a session restart: received 60, decoded 60, shown 59.89, host latency 39.6 ms, no
+  network drop, no rebuild; `hevc_vaapi` on `/dev/dri/va`; audio quantum 256, 0 cycles missed; order
+  3546 frames, none older than the one before, none torn, 59.5 new pictures a second; output off
+  refused, Sunshine the same pid.
