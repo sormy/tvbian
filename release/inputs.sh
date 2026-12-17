@@ -1,27 +1,12 @@
 #!/bin/bash
 # Print the X-Tvb-Inputs hash of one package group: what the plan compares with the published deb.
-#   inputs.sh kernel <kernel/*.conf> <ref> | board <board>
+#   inputs.sh board <board>
 # Beside the files, the versions of the tools that shape the group's bytes: none for copied files,
 # so a build image changed for another step rebuilds nothing it does not touch.
 set -euo pipefail
 cd /repo
 files() {
   case $1 in
-    kernel)
-      # shellcheck source=/dev/null
-      . "$2"
-      # shellcheck disable=SC2086  # FRAGMENT lists its files
-      echo "$2" "$CONFIG" $FRAGMENT kernel/build.sh kernel/version.sh modules/build.sh
-      sed -n 's/^\. //p' "$2"   # a conf it builds on
-      for entry in $PATCHES; do echo "${entry#*:}"; done
-      family=$(basename "$2" .conf)
-      for m in modules/*.conf; do
-        # shellcheck source=/dev/null
-        (. "$m"; for k in $KERNELS; do [ "$k" = "$family" ] && exit 0; done; exit 1) || continue
-        echo "$m"
-        # shellcheck source=/dev/null
-        (. "$m"; for entry in ${PATCHES:-}; do echo "${entry#*:}"; done)
-      done ;;
     board)
       # shellcheck source=/dev/null
       . "boards/$2/board.conf"
@@ -53,7 +38,6 @@ settings() {
 }
 tools() {
   case $1 in
-    kernel) gcc -dumpfullversion; ld --version | head -1 ;;
     board)
       # shellcheck source=/dev/null
       (. "boards/$2/board.conf"; [ -z "${BOARD_UBOOT:-}" ] || { gcc -dumpfullversion; ld --version | head -1; }) ;;

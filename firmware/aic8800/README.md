@@ -2,8 +2,8 @@
 
 `packages/modules/tvb-firmware-aic8800` builds `tvb-firmware-aic8800` from this folder:
 radxa-pkg/aic8800's `src/SDIO/driver_fw/fw/` at `fce8802`, every chip's directory as radxa ships it,
-under `/usr/lib/firmware/aic8800_fw/SDIO/`. Its driver, `modules/aic8800.conf`, reads the directory
-of the chip it finds on SDIO, so a board names no chip: one PCB can carry any of them.
+under `/usr/lib/firmware/aic8800_fw/SDIO/`. Its driver, `packages/modules/aic8800`, reads the
+directory of the chip it finds on SDIO, so a board names no chip: one PCB can carry any of them.
 
 | Directory       | Chips              | SDIO ID, known here |
 | --------------- | ------------------ | ------------------- |

@@ -10,14 +10,13 @@ rm -rf "$REPO" && mkdir -p "$REPO"
 
 # the new groups' debs; without a plan, a local build, every deb is new
 new() {
-  local step arg version state
+  local step arg version state _
   if [ ! -f "$REL/plan" ]; then find /out/debs -name '*.deb'; return; fi
-  while read -r step arg version state; do
+  while read -r step arg version state _; do
     [ "$state" = new ] || continue
     case $step in
-      kernel) find /out/debs -name "*_${version}_arm64.deb" ;;
       board) echo "/out/debs/tvb-${arg}_${version}_arm64.deb" ;;
-      package) PYTHONPATH=src/tvb-build python3 -m tvb_build debs "$arg" "$version" ;;
+      kernel | package) PYTHONPATH=src/tvb-build python3 -m tvb_build debs "$arg" "$version" ;;
     esac
   done <"$REL/plan"
 }

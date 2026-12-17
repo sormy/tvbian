@@ -13,7 +13,8 @@ from urllib.parse import urlsplit, urlunsplit
 from dtcx import REPO, Base, fetch
 from dts import Deletion, Node, Source, unit, walk
 
-KERNEL_PATCH = re.compile(r"^\s*\.:(\S+\.patch)$", re.MULTILINE)
+# a kernel or module recipe's series line: the patch, after the tree's folder unless the root
+SERIES_LINE = re.compile(r"^(?:(\S+):)?(\S+\.patch)\s*(?:#.*)?$")
 SUNXI_PIN = re.compile(r"SUNXI_PINCTRL_PIN\((\w),\s*(\d+)\)")
 SUNXI_FUNCTION = re.compile(r'SUNXI_FUNCTION(?:_IRQ_BANK)?\([^,]+,\s*"([^"]+)"')
 # a dtsi's own include, at the top or inside a node, where cpp splices it
@@ -113,10 +114,10 @@ def number(cells: list[int]) -> int:
     return value
 
 
-def patched_soc(url: str, kernel_conf: str, base: Base) -> Source:
+def patched_soc(url: str, kernel: str, base: Base) -> Source:
     """The dtsi as one tree, as dtc reads it: each dtsi it includes spliced in where the include
     stands, at the top or inside a node, then its root and &label blocks in file order."""
-    source = soc_tree(dtsi_files(url, kernel_conf, base), file_name(url))
+    source = soc_tree(dtsi_files(url, kernel, base), file_name(url))
     numeric_units(source, base.defines())
     return source
 
@@ -154,33 +155,28 @@ def sibling(url: str, name: str) -> str:
     return urlunsplit(parts._replace(path=parts.path.rsplit("/", 1)[0] + "/" + name))
 
 
-def dtsi_urls(url: str, kernel_conf: str, base: Base) -> dict[str, str]:
+def dtsi_urls(url: str, kernel: str, base: Base) -> dict[str, str]:
     """The dtsi and each dtsi it includes, patched, by file name, with its URL."""
     out = {file_name(url): url}
-    for name in LOCAL_INCLUDE.findall(patched(url, kernel_conf, base)):
-        out |= dtsi_urls(sibling(url, name), kernel_conf, base)
+    for name in LOCAL_INCLUDE.findall(patched(url, kernel, base)):
+        out |= dtsi_urls(sibling(url, name), kernel, base)
     return out
 
 
-def dtsi_files(url: str, kernel_conf: str, base: Base) -> dict[str, str]:
+def dtsi_files(url: str, kernel: str, base: Base) -> dict[str, str]:
     """The dtsi and each dtsi it includes, patched, by file name: what a board file including it
     compiles against."""
-    return {
-        name: patched(u, kernel_conf, base) for name, u in dtsi_urls(url, kernel_conf, base).items()
-    }
+    return {name: patched(u, kernel, base) for name, u in dtsi_urls(url, kernel, base).items()}
 
 
-def dtsi_history(url: str, kernel_conf: str, base: Base) -> list[tuple[str, Node]]:
-    """The dtsi as one tree before the conf's patches, then after each patch that touches one of
+def dtsi_history(url: str, kernel: str, base: Base) -> list[tuple[str, Node]]:
+    """The dtsi as one tree before the recipe's patches, then after each patch that touches one of
     its files: (patch, root), "" for the first."""
-    revised = {
-        name: revisions(u, kernel_conf, base)
-        for name, u in dtsi_urls(url, kernel_conf, base).items()
-    }
+    revised = {name: revisions(u, kernel, base) for name, u in dtsi_urls(url, kernel, base).items()}
     touching_any = {patch for steps in revised.values() for patch, _ in steps[1:]}
     current = {name: steps[0][1] for name, steps in revised.items()}
     out = [("", soc_tree(current, file_name(url)).root)]
-    for patch in (p for p in conf_patches(kernel_conf) if p in touching_any):
+    for patch in (p for p in root_patches(kernel) if p in touching_any):
         for name, steps in revised.items():
             current[name] = next((text for p, text in steps if p == patch), current[name])
         out.append((patch, soc_tree(current, file_name(url)).root))
@@ -227,24 +223,33 @@ def merge(into: Node, node: Node) -> None:
         merge(same, child)
 
 
-def conf_patches(kernel_conf: str) -> list[str]:
-    """The patches a kernel conf applies at the kernel tree's root, in order."""
-    return KERNEL_PATCH.findall((REPO / kernel_conf).read_text()) if kernel_conf else []
+def series(recipe: Path) -> list[tuple[str, str]]:
+    """A kernel or module recipe's series: each patch's folder in the tree, "" for its root, and
+    its path in the repo."""
+    file = recipe / "series"
+    lines = file.read_text().splitlines() if file.is_file() else []
+    found = (SERIES_LINE.match(line.strip()) for line in lines)
+    return [(m.group(1) or "", f"patches/{m.group(2)}") for m in found if m]
 
 
-def patched(url: str, kernel_conf: str, base: Base) -> str:
-    """The dtsi fetched once from its pinned URL, then each of the kernel conf's patches that
-    touches it, applied as kernel/build.sh applies them."""
-    return revisions(url, kernel_conf, base)[-1][1]
+def root_patches(kernel: str) -> list[str]:
+    """The patches a kernel recipe applies at the kernel tree's root, in order."""
+    return [p for folder, p in series(REPO / kernel) if not folder] if kernel else []
 
 
-def revisions(url: str, kernel_conf: str, base: Base) -> list[tuple[str, str]]:
-    """A dtsi's text before the kernel conf's patches, empty where one creates it, then after each
-    patch that touches it: (patch, text), "" for the first."""
+def patched(url: str, kernel: str, base: Base) -> str:
+    """The dtsi fetched once from its pinned URL, then each of the kernel recipe's patches that
+    touches it, applied as tvb-build applies them."""
+    return revisions(url, kernel, base)[-1][1]
+
+
+def revisions(url: str, kernel: str, base: Base) -> list[tuple[str, str]]:
+    """A dtsi's text before the kernel recipe's patches, empty where one creates it, then after
+    each patch that touches it: (patch, text), "" for the first."""
     path = re.sub(r"^.*?/(arch/[^?]+).*$", r"\1", url)
     parts = [
         (p, hunks)
-        for p in conf_patches(kernel_conf)
+        for p in root_patches(kernel)
         if (hunks := touching((REPO / p).read_text(), path))
     ]
     created = bool(parts) and parts[0][1].startswith("--- /dev/null")

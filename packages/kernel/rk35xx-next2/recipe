@@ -1,0 +1,6 @@
+# Experimental mainline RK35xx kernel; board trees are separate from the vendor kernel's.
+Source: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git
+Mode: git
+Follow: stable
+Kind: kernel
+Inputs: keyring/regdb/*.x509

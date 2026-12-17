@@ -22,7 +22,7 @@ In order: each stage is the way back for the next.
    image booting from external media, and `tvb-install` putting it on the eMMC with the per-unit
    window and the eMMC's bootloader kept. The loader's magic and offset go into `base/board-check`,
    so `apt` refuses another family's board package on these boxes.
-4. **Both kernels from the start**: `kernel/<family>.conf` on longterm, `<family>-next.conf` on
+4. **Both kernels from the start**: `packages/kernel/<family>` on longterm, `<family>-next` on
    stable. Sources, best first: mainline; the SoC vendor's, where mainline lacks what the board
    needs; an unofficial newer tree, last, from a maintained place. The defconfig starts from a
    maintained distribution's, Armbian's or LibreELEC's; a patch list is explicit, one path a line.
@@ -101,7 +101,7 @@ In order: each stage is the way back for the next.
 - [ ] **F1** The service-mode tool builds from source, on macOS and Linux
 - [ ] **F2** 👤 It reads a box in full
 - [ ] **F3** 👤 It restores a box, which boots stock
-- [ ] **F4** `kernel/<family>.conf` builds in CI
+- [ ] **F4** `packages/kernel/<family>` builds in CI
 - [ ] **F5** Its `-next` builds in CI
 - [ ] **F6** The family baseline holds on the box: font, watchdog, panic reboot, `ramoops`, regdb
 - [ ] **F7** The bootloader approach is built

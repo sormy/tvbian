@@ -1,7 +1,7 @@
 # aic8800 — the AIC8800 SDIO driver, as radxa-pkg/aic8800 builds it
 
-`modules/aic8800.conf` builds `src/SDIO/driver_fw/driver/aic8800` at radxa-pkg/aic8800 `fce8802`,
-AIC's release `2026_0123_5f7be68d`, with these on top, in order.
+`packages/modules/aic8800` builds `src/SDIO/driver_fw/driver/aic8800` at radxa-pkg/aic8800
+`fce8802`, AIC's release `2026_0123_5f7be68d`, with these on top, in order.
 
 Selected kernels: `rk35xx`, `rk35xx-next`, `rk35xx-next2`, `sunxi64`, `sunxi64-next`.
 

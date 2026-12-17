@@ -24,6 +24,8 @@ a tiny distro on one GitHub account's free runners. It aims to be:
       `BUILD_FORMAT` bump that changes nothing, or a group's move to a recipe, publishes a new
       version of the same packages.
 - [ ] A recipe builds the commit or `.dsc` its plan resolved, as a kernel builds its plan's ref.
+- [ ] A vendor kernel's branch tip is taken once soaked 7 days, as `docs/sources.md` says: the plan
+      takes the tip.
 - [ ] A recipe too long for the packages job builds in a job of its own, as a kernel does, with the
       recipes it builds with: WebKit first, librice and GStreamer with it. Its debs go to the
       release job. WebKit takes about 30 minutes and 24 GB of memory cold on the host; GitHub's
@@ -45,9 +47,10 @@ patches/<upstream>/          patches to upstream code, README with upstream stat
 packages/tvb-build.toml      the tool's settings, each overridden by TVB_BUILD_<KEY>
 packages/{group}/{name}/
   recipe                     the source, and what debian/ has no field for
-  series, debug.series       patches applied, paths under patches/
+  series                     patches applied, paths under patches/; @debug a kernel's test hook
   debian/                    control, rules, <pkg>.install, .postinst, .service, …
   files/                     installed, not built
+  config/                    a kernel's defconfig and fragment
 ```
 
 - A program is ours (`src/`, changed by commit) or upstream's (patched), never both.
@@ -93,20 +96,23 @@ Matching-Pattern: refs/tags/v(2\.14)
 
 From `watch`: `Source`, `Mode` (`git`, `http`), `Matching-Pattern`, `Component`, `Git-Mode`.
 
-| Ours            | Holds                                          |
-| --------------- | ---------------------------------------------- |
-| `Mode`          | also `debian`, `path` and `files`              |
-| `Commit`        | a pinned commit, instead of a pattern          |
-| `Sha256`        | a tarball's                                    |
-| `Suite`         | a `debian` source's suite                      |
-| `Build-Depends` | a shadow's, added to Debian's                  |
-| `Subdirs`       | paths of a git source, fetched blob-less       |
-| `Kind`          | `own`, `backport`, `shadow`                    |
-| `Kernels`       | kernels a module builds for                    |
-| `Extends`       | a recipe this one inherits, as `-next` kernels |
-| `Held`          | why it stays out of releases                   |
-| `Ccache`        | `off` or its own's size; `ci`, `local` each    |
-| `Epoch`         | an `own` package's, above an earlier scheme    |
+| Ours            | Holds                                           |
+| --------------- | ----------------------------------------------- |
+| `Mode`          | also `debian`, `path` and `files`               |
+| `Commit`        | a pinned commit, instead of a pattern           |
+| `Sha256`        | a tarball's                                     |
+| `Suite`         | a `debian` source's suite                       |
+| `Build-Depends` | a shadow's, added to Debian's                   |
+| `Subdirs`       | paths of a git source, fetched blob-less        |
+| `Kind`          | `own`, `backport`, `shadow`, `kernel`, `module` |
+| `Kernels`       | kernels a module builds for                     |
+| `Extends`       | a recipe this one inherits, as `-next` kernels  |
+| `Follow`        | a kernel's kernel.org release kind              |
+| `Make-Args`     | a module's make arguments                       |
+| `Inputs`        | a kernel's repo files its build reads, by glob  |
+| `Held`          | why it stays out of releases                    |
+| `Ccache`        | `off` or its own's size; `ci`, `local` each     |
+| `Epoch`         | an `own` package's, above an earlier scheme     |
 
 The pattern's group is the version, the newest match wins: one version pins, a wildcard floats.
 
@@ -125,11 +131,12 @@ point release. A `Commit` without a version in its source is `0~git<date>.<short
 
 ### The package
 
-- `debian/rules` is `dh $@`; a builder is an override, `tvb-build kmod`, Python in the build image.
+- `debian/rules` is `dh $@`. A kernel has no `debian/`: its tree's `bindeb-pkg` packages it, and
+  tvb-build adds each module naming it and the metapackage, all at the kernel's version, so a module
+  never steps down below a published `<kernel>-N`.
 - `debian/<pkg>.install` places `files/`; renames by `dh-exec`, modes from git.
 - `debian/changelog` is generated, never committed; `noautodbgsym` for every build: no `-dbgsym`
   packages in our repo.
-- A per-kernel package has `debian/control.in` with `@KERNEL@`.
 - A shadow has no `debian/`; Debian's source brings it.
 - `Build-Depends` is the dependency graph between recipes.
 - `series` lines take `component:` and `dir:` prefixes; the tool copies the patches into
@@ -243,5 +250,6 @@ Each checked by a payload diff against today's build; its scripts go with it.
    Debian's shadowed with the same patches, carries them. Then `deqp`, on VK-GL-CTS's tag, and
    `whitesur`, the last extra; `extras/` and its steps removed.
 
-5. Modules, then kernels: each module's recipe in `packages/modules/`, beside its chip's firmware.
+5. ✅ Modules, then kernels: each module's recipe in `packages/modules/`, beside its chip's
+   firmware; each kernel's in `packages/kernel/`, built by `tvb-build`'s kernel builder.
 6. Release: snapshot, carry, no step down, rehearsal, publish.

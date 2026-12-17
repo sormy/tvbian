@@ -240,7 +240,7 @@ Nicolas Dufresne left the plain 16x16 names to RK35xx rkvdec's non-split output,
 
 ## Upstream
 
-Every patch in `kernel/rk35xx-next2.conf`, by what stands between it and a mailing list, read
+Every patch in `packages/kernel/rk35xx-next2`, by what stands between it and a mailing list, read
 2026-12-01. Fed to `checkpatch.pl --strict` on stdin, 120 of the 162 are clean; the rest want a
 `MAINTAINERS` entry for a new file or a lore link, bar the imports named below. A dependency is read
 from the series order and confirmed when the patch is prepared.
@@ -346,5 +346,5 @@ series first.
 `dt-bindings-vendor-prefixes-seekwave` with `dt-bindings-seekwave`, a binding for an out-of-tree
 driver.
 
-**Never**: test hooks in `DEBUG_PATCHES` alone (`*-test-failure`, `mmc-sdhci-of-dwcmshc-test-taps`,
-`net-phy-rockchip-rk3528-fephy-test-hot`).
+**Never**: test hooks, tagged `@debug` in the series (`*-test-failure`,
+`mmc-sdhci-of-dwcmshc-test-taps`, `net-phy-rockchip-rk3528-fephy-test-hot`).

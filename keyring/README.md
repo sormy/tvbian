@@ -1,5 +1,7 @@
 # The archive signing key
 
+`regdb/` holds the keys our kernels trust for the Wi-Fi regulatory database.
+
 Signs the `apt` repo's `InRelease`. Generated 2026-10-19: Ed25519, sign and certify only, no expiry,
 no passphrase.
 

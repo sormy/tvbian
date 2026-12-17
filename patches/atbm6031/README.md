@@ -1,6 +1,6 @@
 # atbm6031 — the AltoBeam ATBM6031 SDIO driver
 
-`modules/atbm6031.conf` builds AltoBeam's vendor driver as gtxaspec/atbm-wifi publishes it, at
+`packages/modules/atbm6031` builds AltoBeam's vendor driver as gtxaspec/atbm-wifi publishes it, at
 `380838e`, with these on top, in order.
 
 | Patch  | Source                                                                   |

@@ -49,8 +49,8 @@ verified. Display, IR wake and LED behaviour remain untested.
 
 ## Mainline tree
 
-`next2/` holds the tree for the mainline kernel, `kernel/rk35xx-next2.conf`, beside the vendor tree
-until it replaces it. Its `board.patch` applies to the factory tree translated against mainline
+`next2/` holds the tree for the mainline kernel, `packages/kernel/rk35xx-next2`, beside the vendor
+tree until it replaces it. Its `board.patch` applies to the factory tree translated against mainline
 7.3.4; `./build.sh board-dtb h96max-m2-plus/next2` builds it.
 
 | Block                  | Change                                           |

@@ -1,0 +1,7 @@
+# rk35xx-next: rk35xx's patches, config and fragment on Rockchip's newest vendor series, to see the
+# next series coming. Its metapackage is opt-in.
+Source: https://github.com/rockchip-linux/kernel.git
+Mode: git
+Matching-Pattern: refs/heads/develop-(\d+\.\d+)
+Kind: kernel
+Extends: packages/kernel/rk35xx

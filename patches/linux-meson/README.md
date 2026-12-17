@@ -1,7 +1,7 @@
 # linux-meson — mainline kernel patches for Amlogic boards
 
-Applied to the `meson64` kernel through `kernel/meson64.conf`; each leaves on the bump that brings
-it from upstream.
+Applied to the `meson64` kernel through `packages/kernel/meson64`; each leaves on the bump that
+brings it from upstream.
 
 | Patch  | Holds                                             | Upstream                     |
 | ------ | ------------------------------------------------- | ---------------------------- |
@@ -26,7 +26,7 @@ package byte (mask `0x0`), as the S905L entry does for GXLX; the M20 reports `0x
 
 meson-sm1-codecs at `eb7a444`, in-tree: its decoder replaces the staging one and selects `V4L2_H264`
 for its H.264 reference lists. Its port to the GXLX2 is `patches/meson-codecs/`, applied on top. The
-two encoders, vendor code over compat shims, are built out of tree: `modules/meson-venc.conf`.
+two encoders, vendor code over compat shims, are built out of tree: `packages/modules/meson-venc`.
 
 ## 0003
 

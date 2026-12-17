@@ -1,0 +1,45 @@
+CONFIG_LOCALVERSION="-tvb-meson64"
+# CONFIG_LOCALVERSION_AUTO is not set
+# no DWARF and so no BTF: a debug-info tree outgrows a CI runner's disk
+CONFIG_DEBUG_INFO_NONE=y
+# CONFIG_DEBUG_INFO_DWARF5 is not set
+# CONFIG_DEBUG_INFO_BTF is not set
+CONFIG_VIDEO_MESON_VDEC=m
+# no kernel self-tests: KUnit and its suites, 146 of Armbian's modules
+# CONFIG_KUNIT is not set
+# built in, so meson-drm removes it as it binds; a module binds after, a second card
+CONFIG_DRM_SIMPLEDRM=y
+# dma-buf heaps, as every family has: a VA driver's copied pictures, shareable with the compositor
+CONFIG_DMABUF_HEAPS=y
+CONFIG_DMABUF_HEAPS_SYSTEM=y
+CONFIG_DMABUF_HEAPS_CMA=y
+# every family: a panic reboots, and leaves its log in pstore
+CONFIG_PSTORE_RAM=y
+CONFIG_PANIC_TIMEOUT=10
+# every family: a device stuck in suspend or resume panics, its stack in pstore, before
+# base/watchdog.conf's 80 s hardware watchdog resets the box without one
+CONFIG_PM_DEBUG=y
+CONFIG_DPM_WATCHDOG=y
+CONFIG_DPM_WATCHDOG_TIMEOUT=60
+# every family: a kernel that preempts anywhere, at a tick 50 and 60 Hz frames both divide; the UI and
+# audio threads wait on no kernel loop
+CONFIG_PREEMPT=y
+CONFIG_HZ_300=y
+# every family: a CPU stuck without timer interrupts, or one that never yields, panics into that
+# reboot; the watchdog only proves PID 1 runs, on another CPU
+CONFIG_SOFTLOCKUP_DETECTOR=y
+CONFIG_BOOTPARAM_SOFTLOCKUP_PANIC=y
+CONFIG_HARDLOCKUP_DETECTOR=y
+CONFIG_BOOTPARAM_HARDLOCKUP_PANIC=y
+# the RCU stall warning, at mainline's 21 s, resets the soft-lockup clock: a stuck CPU panicked past
+# 45 s, or not at all. 60, as Rockchip's kernel has
+CONFIG_RCU_CPU_STALL_TIMEOUT=60
+# every family: file names on FAT, NTFS and exFAT disks in UTF-8
+CONFIG_NLS_DEFAULT="utf8"
+# Debian's wireless-regdb is signed by Debian's key: trusted beside the kernel's, or cfg80211
+# rejects it and every country stays 00
+CONFIG_CFG80211_CERTIFICATION_ONUS=y
+CONFIG_CFG80211_EXTRA_REGDB_KEYDIR="/repo/keyring/regdb"
+# a TV remote's keys over HDMI CEC as input events: RC_CORE built in, where CEC_CORE is
+CONFIG_RC_CORE=y
+CONFIG_MEDIA_CEC_RC=y

@@ -20,8 +20,6 @@ on:
     paths:
       - build.sh
       - build-env/**
-      - kernel/**
-      - modules/**
       - session/**
       - uboot/**
       - patches/**
@@ -41,8 +39,6 @@ on:
     paths:
       - build.sh
       - build-env/**
-      - kernel/**
-      - modules/**
       - session/**
       - uboot/**
       - patches/**
@@ -114,7 +110,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        conf: ${{ fromJSON(needs.plan.outputs.kernels) }}
+        recipe: ${{ fromJSON(needs.plan.outputs.kernels) }}
     steps:
       - uses: actions/checkout@v7
       - name: Free disk
@@ -126,7 +122,7 @@ jobs:
           name: plan
           path: build/out/release
       - id: name
-        run: echo "kernel=$(basename "${{ matrix.conf }}" .conf)" >>"$GITHUB_OUTPUT"
+        run: echo "kernel=$(basename "${{ matrix.recipe }}")" >>"$GITHUB_OUTPUT"
       # a pull request reads main's cache and saves only its own
       - uses: actions/cache@v6
         if: env.TVB_BUILD_CACHE == '1'
@@ -138,11 +134,12 @@ jobs:
       # rootful podman: the same as the release job, and ccache's files then belong to root
       - name: Build
         run: |
-          version=$(awk -v c="${{ matrix.conf }}" '$1 == "kernel" && $2 == c { print $3 }' build/out/release/plan)
-          # the ref the plan resolved: an upstream release since must not change what this builds
-          ref=$(awk -v c="${{ matrix.conf }}" '$1 == c { print $2 }' build/out/release/kernel-refs)
+          # the version and commit the plan resolved: an upstream release since must not change
+          # what this builds
+          read -r version commit < <(awk -v r="${{ matrix.recipe }}" \
+            '$1 == "kernel" && $2 == r { print $3, $5 }' build/out/release/plan)
           sudo -E env "PATH=$PATH" TVB_BUILD_CCACHE_DIR="$RUNNER_TEMP/ccache" \
-            TVB_BUILD_REVISION="${version##*-}" ./build.sh kernel "${{ matrix.conf }}" "$ref"
+            ./build.sh kernel "${{ steps.name.outputs.kernel }}" "$version" "$commit"
           sudo chown -R "$USER" "$RUNNER_TEMP/ccache"
           df -h / | tail -1
       - uses: actions/upload-artifact@v7

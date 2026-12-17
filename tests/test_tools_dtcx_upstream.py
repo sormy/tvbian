@@ -297,20 +297,20 @@ class UpstreamTest(unittest.TestCase):
 
     def test_the_kernel_s_patches_and_its_modules_only(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            conf = Path(tmp) / "kernel" / "box64.conf"
-            conf.parent.mkdir()
-            conf.write_text('PATCHES="\n  .:patches/a.patch\n"\n')
-            modules = Path(tmp) / "modules"
-            modules.mkdir()
-            (modules / "wifi.conf").write_text(
-                'KERNELS="box64 other"\nPATCHES="\n  .:patches/w.patch\n"\n'
-            )
-            (modules / "codec.conf").write_text(
-                'KERNELS="other"\nPATCHES="\n  .:patches/c.patch\n"\n'
-            )
-            with mock.patch("upstream.REPO", Path(tmp)):
+            root = Path(tmp)
+            for folder, text in [
+                ("packages/kernel/box64", "Kind: kernel\n"),
+                ("packages/modules/wifi", "Kind: module\nKernels: box64 other\n"),
+                ("packages/modules/codec", "Kind: module\nKernels: other\n"),
+            ]:
+                (root / folder).mkdir(parents=True)
+                (root / folder / "recipe").write_text(text)
+            (root / "packages/kernel/box64/series").write_text("# ours\na.patch\nt.patch @debug\n")
+            (root / "packages/modules/wifi/series").write_text("src:w.patch\n")
+            (root / "packages/modules/codec/series").write_text("c.patch\n")
+            with mock.patch("upstream.REPO", root):
                 self.assertEqual(
-                    kernel_patches("kernel/box64.conf"), ["patches/a.patch", "patches/w.patch"]
+                    kernel_patches("packages/kernel/box64"), ["patches/a.patch", "patches/w.patch"]
                 )
 
     def test_the_base_kernel_is_the_tree_the_dtsi_pins(self) -> None:

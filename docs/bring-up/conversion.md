@@ -28,9 +28,9 @@ describes the revision its author had.
    view may leave out). Read its header (the patches the board needs beyond its base kernel, found
    by name, so best-effort) and its size: a block no board fact explains is a bug.
 5. **Validate against the bindings** the tree is written for: the tag of the conf's `soc` URL plus
-   the kernel conf's binding patches (`tools/dtcx/bindings.py`, then `dt-mk-schema` and
+   the kernel recipe's binding patches (`tools/dtcx/bindings.py`, then `dt-mk-schema` and
    `dt-validate`). Every finding except the board's own compatible gets a `dt-bindings:` patch,
-   listed ahead of the patch that adds the compatible or property, in both confs.
+   listed ahead of the patch that adds the compatible or property, in both kernels' series.
 6. **No block described twice**: `tools/dtcx/devices.py board.dtb`. Proof and schemas pass a block
    described twice (a vendor root node and the dtsi's node for one SRAM); merge the two by label.
 7. **Deploy so a failure can recover**: a box reachable only over Wi-Fi rolls back to the previous

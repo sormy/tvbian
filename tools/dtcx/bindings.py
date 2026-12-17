@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""A kernel tree's device-tree bindings with a kernel conf's patches to them applied, in the
-conf's order: what dt-validate checks a board's tree against.
+"""A kernel tree's device-tree bindings with a kernel recipe's patches to them applied, in its
+series' order: what dt-validate checks a board's tree against.
 
-  Usage: bindings.py <kernel tree> <kernel conf> <out dir>
+  Usage: bindings.py <kernel tree> packages/kernel/<family> <out dir>
 """
 
 from __future__ import annotations
@@ -13,10 +13,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from dtcx import REPO
+import mainline
 
 BINDINGS = "Documentation/devicetree/bindings"
-CONF_PATCH = re.compile(r"^\s*[\w./-]+:(\S+\.patch)$", re.MULTILINE)
 FILE_PART = re.compile(r"(?m)^(?=diff --git |--- a/|--- /dev/null)")
 
 
@@ -25,14 +24,14 @@ def binding_parts(patch: str) -> str:
     return "".join(p for p in FILE_PART.split(patch) if f"+++ b/{BINDINGS}/" in p)
 
 
-def apply(kernel: Path, conf: Path, out: Path) -> list[str]:
-    """out holding kernel's bindings with each binding change conf's patches make; the patches
-    applied, by name."""
+def apply(kernel: Path, recipe: Path, out: Path) -> list[str]:
+    """out holding kernel's bindings with each binding change the recipe's patches make; the
+    patches applied, by name."""
     shutil.rmtree(out, ignore_errors=True)
     shutil.copytree(kernel / BINDINGS, out / BINDINGS)
     applied: list[str] = []
-    for patch in CONF_PATCH.findall(conf.read_text()):
-        parts = binding_parts((REPO / patch).read_text(errors="replace"))
+    for _, patch in mainline.series(recipe):
+        parts = binding_parts((mainline.REPO / patch).read_text(errors="replace"))
         if not parts:
             continue
         done = subprocess.run(

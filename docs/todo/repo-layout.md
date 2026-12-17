@@ -14,7 +14,6 @@ Subject folders at the root, the pipeline's steps beside them; one mechanism per
 | `boards/<board>/`   | `board.conf`, trees, loaders, and the `package.list` installing files |
 | `boards/common/`    | mechanism some boards share, each picking it in its `package.list`    |
 | `firmware/<chip>/`  | a chip's blobs and its driver's options                               |
-| `modules/`          | out-of-tree driver pins, and the step packaging them                  |
 | `patches/<target>/` | every deviation from an upstream, its README saying what upstream has |
 | `tools/<tool>/`     | host tools; `tools/board/` for the board generators                   |
 

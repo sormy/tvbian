@@ -3,7 +3,7 @@
 Whether the GXLX2's HCODEC takes a screen capture's 32-bit RGB and converts it to YUV itself, so no
 GPU conversion is needed. It does, up to its 1920x1088 limit.
 
-`0001` applies to `meson-sm1-codecs` after `modules/meson-venc.conf`'s patches. It offers
+`0001` applies to `meson-sm1-codecs` after `packages/modules/meson-venc`'s patches. It offers
 `V4L2_PIX_FMT_RGBX32` (`XB24`), passes its one plane to MFDIN in the vendor's linear mode (`iformat`
 12, `r2y_en`), and drops the vendor's forcing of every `FMT_RGBA8888` frame through GE2D scaling,
 which our kernel does not build.

@@ -187,7 +187,7 @@ anything more than 10% worse than last time is a finding, and so is anything sus
   runs steps; anything that parses or compares data is Python, `black -l 100`.
 - **Follow trusted upstreams; pin only what is unmaintained or risky.** `docs/sources.md` says
   which.
-- **A `kernel/*.conf` lists each patch and fragment, one path a line**: no loops or globs.
+- **A kernel recipe's `series` lists each patch, one path a line**: no loops or globs.
 - **A `src/<name>` project stands alone**: builds, tests and installs from its own folder, and names
   nothing outside it. Packaging lives in `packages/`.
 - **A slow start is a finding**: count what the program loads and drop what no box uses.

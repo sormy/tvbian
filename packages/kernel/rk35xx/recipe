@@ -1,0 +1,7 @@
+# rk35xx: the kernel every Rockchip board runs.
+Source: https://github.com/rockchip-linux/kernel.git
+Mode: git
+# Rockchip's 6.1 series, its tip at each build
+Matching-Pattern: refs/heads/develop-(6\.1)
+Kind: kernel
+Inputs: keyring/regdb/*.x509

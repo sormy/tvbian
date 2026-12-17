@@ -25,15 +25,14 @@ from pathlib import Path
 
 from dtcx import HERE, REPO, Base, fetch
 from dts import Node, Prop, Source, compatibles, render, unit, walk
-from mainline import FILE_HEADER, dtsi_files, dtsi_history, file_name, patched_soc
+from mainline import FILE_HEADER, dtsi_files, dtsi_history, file_name, patched_soc, series
 from references import PINCTRL, muxes
 from canonical import Blob, Projection, differences
 from semdiff import DTC
 from vocabulary import Vocabulary
 
 REFERENCE = re.compile(r"&([\w-]+)")
-CONF_PATCH = re.compile(r"^\s*[\w./-]+:(\S+\.patch)$", re.MULTILINE)
-CONF_KERNELS = re.compile(r'^KERNELS="([^"]*)"', re.MULTILINE)
+RECIPE_KERNELS = re.compile(r"^Kernels:(.*)$", re.MULTILINE)
 QUOTED = re.compile(r'"([^"]+)"')
 HEADER = re.compile(r"#include <([^>]+)>")
 DEFINE = re.compile(r"^#define\s+(\w+)", re.MULTILINE)
@@ -648,18 +647,17 @@ def needs(demand: Demand, patches: list[str]) -> list[str]:
 
 
 def kernel_patches(soc_patches: str) -> list[str]:
-    """The patches the board's kernel applies: its conf's, then each module's built for it."""
+    """The patches the board's kernel applies: its recipe's, then each module's built for it."""
     if not soc_patches:
         return []
-    family = Path(soc_patches).stem
+    family = Path(soc_patches).name
     modules = [
-        conf
-        for conf in sorted((REPO / "modules").glob("*.conf"))
-        if (kernels := CONF_KERNELS.search(conf.read_text())) and family in kernels.group(1).split()
+        recipe.parent
+        for recipe in sorted((REPO / "packages/modules").glob("*/recipe"))
+        if (kernels := RECIPE_KERNELS.search(recipe.read_text()))
+        and family in kernels.group(1).split()
     ]
-    return [
-        p for conf in [REPO / soc_patches, *modules] for p in CONF_PATCH.findall(conf.read_text())
-    ]
+    return [p for recipe in [REPO / soc_patches, *modules] for _, p in series(recipe)]
 
 
 def base_kernel(url: str) -> str:

@@ -1,8 +1,8 @@
 # linux-rockchip — kernel patches
 
-Board-independent fixes for Rockchip's vendor kernel. TVBian's `kernel/rk35xx.conf` applies them to
-`rockchip-linux/kernel` `develop-6.1`; `kernel/rk35xx-next.conf` applies those it lists to 6.12. At
-the branch tip Rockchip has fixed part of two, so those carry only the rest.
+Board-independent fixes for Rockchip's vendor kernel. TVBian's `packages/kernel/rk35xx` applies them
+to `rockchip-linux/kernel` `develop-6.1`; `packages/kernel/rk35xx-next` applies those it lists to
+6.12. At the branch tip Rockchip has fixed part of two, so those carry only the rest.
 
 | Patch                                                   | Fixes                                                                                     |
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -67,7 +67,7 @@ carrying it unverified would ship a change nothing here has run.
 
 Candidates from Armbian's `rkr7.2` tree, which is based on `develop-6.1`'s tip, that `git apply`
 cleanly and that these boxes would use. Each is validated on a box before it joins
-`kernel/rk35xx.conf`.
+`packages/kernel/rk35xx`.
 
 | Commit              | Change                                       | Matters for             |
 | ------------------- | -------------------------------------------- | ----------------------- |

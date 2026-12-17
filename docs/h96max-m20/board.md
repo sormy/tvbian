@@ -111,7 +111,7 @@ decoder bug, not a tolerated line.
 ## Video codecs
 
 The decoder, `meson-vdec`, is patched into TVBian's kernel; the encoders, `amvenc_avc` and
-`amvenc_hevc`, build out of tree from `modules/meson-venc.conf`. GStreamer's `v4l2*dec` and
+`amvenc_hevc`, build out of tree from `packages/modules/meson-venc`. GStreamer's `v4l2*dec` and
 `v4l2*enc` drive them.
 
 | Codec     | Decode 720p     | 1080p           | 4K              | Encode 720p | 1080p | 4K  |

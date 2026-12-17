@@ -211,7 +211,7 @@ class Base:
     numbers: list[str] = field(default_factory=list)  # properties of numbers, written as read
     refs: list[str] = field(default_factory=list)
     soc: str = ""  # the SoC dtsi a board file written against this base includes
-    soc_patches: str = ""  # the kernel conf whose patches to that dtsi our kernel applies
+    soc_patches: str = ""  # the kernel recipe whose patches to that dtsi our kernel applies
     fixes: list[Fix] = field(default_factory=list)
 
     @property

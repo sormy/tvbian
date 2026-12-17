@@ -1,4 +1,4 @@
-"""tools/dtcx/bindings.py: a kernel's bindings with a conf's patches to them applied."""
+"""tools/dtcx/bindings.py: a kernel's bindings with its recipe's patches to them applied."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/dtcx"))
 from bindings import BINDINGS, apply, binding_parts  # noqa: E402
@@ -33,17 +34,20 @@ class BindingsTest(unittest.TestCase):
         self.assertIn(f"+++ b/{BINDINGS}/x.yaml", parts)
         self.assertNotIn("drivers/x.c", parts)
 
-    def test_the_conf_s_binding_changes_land_on_the_kernel_s_bindings(self) -> None:
+    def test_the_recipe_s_binding_changes_land_on_the_kernel_s_bindings(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "kernel" / BINDINGS).mkdir(parents=True)
             (root / "kernel" / BINDINGS / "x.yaml").write_text(BINDING)
-            (root / "x.patch").write_text(PATCH)
-            (root / "none.patch").write_text("--- a/drivers/y.c\n+++ b/drivers/y.c\n")
-            conf = root / "kernel.conf"
-            conf.write_text(f'PATCHES="\n  .:{root}/none.patch\n  .:{root}/x.patch\n"\n')
-            applied = apply(root / "kernel", conf, root / "out")
-            self.assertEqual(applied, [f"{root}/x.patch"])
+            (root / "patches").mkdir()
+            (root / "patches/x.patch").write_text(PATCH)
+            (root / "patches/none.patch").write_text("--- a/drivers/y.c\n+++ b/drivers/y.c\n")
+            recipe = root / "packages/kernel/box"
+            recipe.mkdir(parents=True)
+            (recipe / "series").write_text("none.patch\nx.patch\n")
+            with mock.patch("mainline.REPO", root):
+                applied = apply(root / "kernel", recipe, root / "out")
+            self.assertEqual(applied, ["patches/x.patch"])
             yaml = (root / "out" / BINDINGS / "x.yaml").read_text()
             self.assertEqual(yaml, BINDING + "  clocks: true\n")
 

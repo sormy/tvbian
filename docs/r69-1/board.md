@@ -167,7 +167,7 @@ it is the BootROM's **maskrom trigger**.
 The receiver is input device **`ffa90030.pwm`**, reachable at the stable path
 **`/dev/input/ir-remote`**; scancodes come from `rockchip,usercode = <0xfb05>` in
 `boards/r69-1/board.dts`. The kernel builds the driver in, with the shared-IRQ fix from
-`kernel/rk35xx.conf`.
+`packages/kernel/rk35xx`.
 
 ✅ The table gives the canonical keymap in `docs/remote-keymap.md`: for every button this remote
 sends it is the H96 Max M2 Plus's, pressed button by button there.

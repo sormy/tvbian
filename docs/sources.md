@@ -21,7 +21,7 @@ Mainline floats to tags: kernel.org's own releases. Rockchip tags nothing, so th
 follow a branch tip, **soaked**: the newest commit at least 7 days old, so a commit pushed and
 reverted within the week never ships. The vendor tip is worth following: the RK3528's HDMI PHY fix
 reached `develop-6.1` and no tagged kernel. Moving a kernel to another series is a change in
-`kernel/`, by hand.
+`packages/kernel/`, by hand.
 
 ## Out-of-tree drivers
 

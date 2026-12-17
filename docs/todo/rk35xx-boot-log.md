@@ -81,7 +81,7 @@ Every RK3528 board, about a dozen lines: `rkvdec2_init: No … reset resource de
 `failed on clk_get clk_core`/`clk_cabac`, `mpp_rkvdec2: shared_* is not found!` ×4,
 `mpp_rkvenc2: failed to init opp info`/`init_opp_table`, `rkvenc_init: failed to add venc devfreq`,
 `rockchip-dmc: failed to get vop …` ×2. The decoders work; the code probes for resources this SoC
-does not have. One patch in `kernel/rk35xx.conf`, down to `debug`.
+does not have. One patch in `packages/kernel/rk35xx`, down to `debug`.
 
 ### 4. Small, once each
 
@@ -98,7 +98,7 @@ does not have. One patch in `kernel/rk35xx.conf`, down to `debug`.
 
 ## Order
 
-1. dwmac-rk log levels — small, self-contained, one patch in `kernel/rk35xx.conf`
+1. dwmac-rk log levels — small, self-contained, one patch in `packages/kernel/rk35xx`
 2. aic8800 progress `printk()`s — the R69's bulk
 3. MPP probe chatter
 4. the small ones

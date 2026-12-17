@@ -41,7 +41,7 @@ below.
 - [ ] **Pinned upstreams bumped by a process, not by hand**: each recipe and kernel pins what it
       builds from: a release (`ffmpeg9` 9.0.2, `librice` 0.4.3, `deqp`, `whitesur`), a tool or
       library inside a build (cbindgen 0.29.4, MPP 1.1.0, the deqp runner, the cursors commit), a
-      kernel release or commit (`kernel/*.conf`). Wanted: one command that lists each pin against
+      kernel release or commit (`packages/kernel/`). Wanted: one command that lists each pin against
       its upstream's newest, and a bump that rebuilds the package, checks its patches still apply,
       runs its tests and the box checks it touches, before anything is committed; then run on a
       schedule, its findings as to-dos. The recipes that follow Debian (`wpewebkit` from sid) are in
@@ -162,11 +162,17 @@ below.
       `board.dtb`, and the same for `uboot.dts`, `maskrom_loader.bin` and `fel_loader.bin`. Today
       those outputs are committed beside their inputs, and can drift from them.
 
-- [ ] **Rename `rk35xx` to `rockchip`:** the kernel conf, fragment and packages
-      (`linux-image-tvb-rk35xx`, its `-next`), `BOARD_KERNEL`, and `BOARD_FAMILY` split off as its
-      own SoC key (`meson-gxl`, `sunxi-h616` beside the kernel's `meson64`, `sunxi64`), the
-      `rk35xx-` todo prefix. Installed boxes need the new packages to `Replace` and `Break` the old,
-      which the release guard checks.
+- [ ] **Rename `rk35xx` to `rockchip64`**, beside `meson64` and `sunxi64`: one family for every
+      Rockchip arm64 SoC, the RK35xx today and others later, where `rk35xx` names one series.
+      Armbian's `rockchip64` is its mainline kernel and its `rk35xx` the vendor one; ours names the
+      family whatever kernel it runs. The rename covers the kernel recipes, the release name
+      (`-tvb-rk35xx`) and so every kernel package's name, `BOARD_KERNEL`, the modules' `Kernels`,
+      the `rk35xx-` todo prefix. An empty `linux-image-tvb-rk35xx` and its `-next`, each depending
+      on the new name, move boxes that installed the old by hand. `BOARD_FAMILY` stays:
+      `base/board-check` reads it on the box, and a board package naming a family the box's
+      `tvb-base` does not know yet is refused. Splitting it into an SoC key, as `meson-gxl` and
+      `sunxi-h616` are, is a change of its own. A new kernel boots through U-Boot once on a box with
+      serial before any other box takes it.
 
 - [ ] **Docs: user guides apart from developer docs.** The guides a user follows (install, back up,
       restore, first login, the service modes) beside the bring-up, build and reference docs today,

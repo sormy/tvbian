@@ -45,10 +45,10 @@ Every host also needs `cc`, `patch`, `fdtput`, `fsck.ext4`, `python3` and `npx p
 ## Steps
 
 ```sh
-./build.sh kernel kernel/meson64.conf   # host: the kernel, headers, its drivers, the metapackage
+./build.sh kernel meson64               # host: the kernel, headers, its drivers, the metapackage
 ./build.sh board h96max-m20             # host: tvb-h96max-m20, after the U-Boot it ships
-./build.sh kernel kernel/meson64-next.conf   # host: the same on the next series, opt-in
-./build.sh kernel kernel/rk35xx-next2.conf   # host: mainline beside the vendor kernels, opt-in
+./build.sh kernel meson64-next          # host: the same on the next series, opt-in
+./build.sh kernel rk35xx-next2          # host: mainline beside the vendor kernels, opt-in
 ./build.sh package packages/media/rkhdrvivid   # host: a packages/ recipe, by src/tvb-build
 ./build.sh package-test packages/media/rkhdrvivid   # host: its whole folder, tests run
 ./build.sh debs                         # host: all of the above, every kernel and board
@@ -70,18 +70,24 @@ make -C src/rkhdrvivid OUT=../../build/out/stage/rkhdrvivid/src/build check TARG
   STOCK=../../build/vendor-blobs/rk3528-hdr/libhdr_params_parser.so      # host
 ```
 
-`./build.sh` alone lists every step and `TVB_BUILD_*` variable. A kernel's out-of-tree drivers,
-`modules/<name>.conf` naming it in `KERNELS`, build in its step into
-`tvb-<name>-modules-<kernelrelease>`; the metapackage depends on them. A local build is versioned
-`0+local`, a shadow's `<Debian's>~0+local`, below every published one and Debian's:
+`./build.sh` alone lists every step and `TVB_BUILD_*` variable. A kernel is a recipe,
+`packages/kernel/<family>/`, `Kind: kernel`: its source, `config/defconfig`, `config/fragment` on
+top and a `series`, a line `<folder in the tree>:<patch>` where a patch applies below the root. A
+`-next` kernel names its base in `Extends`, taking its defconfig and fragment, its own fragment
+after. `Follow: longterm` or `stable` builds kernel.org's newest release of that kind, its series
+followed without a bump. Its version is its tree's Makefile's. A kernel's out-of-tree drivers,
+`packages/modules/<name>/` recipes, `Kind: module`, naming it in `Kernels`, build in its step into
+`tvb-<name>-modules-<kernelrelease>`; the metapackage depends on them, and a driver's change
+rebuilds every kernel it names. A local build is versioned `0+local`, a shadow's
+`<Debian's>~0+local`, below every published one and Debian's:
 `apt install --allow-downgrades ./<deb>` puts it on a box, and `apt upgrade` brings the archive's
-back. A board builds once `kernel/` has its `BOARD_KERNEL`. `TVB_BUILD_SUITE=forky` builds against
-Debian testing. `TVB_BUILD_DEBUG=1` adds a kernel conf's `DEBUG_PATCHES`, test hooks no release
-ships, and keeps a package's `-dbgsym` debug symbols. Such a kernel's release ends in `-debug`
-(`6.18.68-tvb-meson64-debug`), its own packages and module directory, and it builds no family
-metapackage: it never replaces a release kernel in `build/out/debs` or on a box.
+back. A board builds once `packages/kernel/` has its `BOARD_KERNEL`. `TVB_BUILD_SUITE=forky` builds
+against Debian testing. `TVB_BUILD_DEBUG=1` adds a kernel's series lines tagged `@debug`, test hooks
+no release ships, and keeps a package's `-dbgsym` debug symbols. Such a kernel's release ends in
+`-debug` (`6.18.68-tvb-meson64-debug`), its own packages and module directory, and it builds no
+family metapackage: it never replaces a release kernel in `build/out/debs` or on a box.
 
-A one-file kernel change goes through the step too: the patch in the kernel's list, then
+A one-file kernel change goes through the step too: the patch in the kernel's `series`, then
 `./build.sh kernel`. The step brings ccache and the host's CPUs and memory; a bare `container run`
 gets the runtime's 4 CPUs and 1 GB and no cache, 40 minutes where the step takes under two. A kernel
 goes on a box with every deb its step built, `tvb-*-modules` included, in one `dpkg -i`: the
@@ -97,12 +103,12 @@ kernel's own `modules.dep` drops a driver whose package ran `depmod` before it.
 
 The plan looks up each group's `X-Tvb-Inputs`, from `release/inputs.sh` or a recipe's from
 `tvb-build`, in the published `Packages`: a match is fetched, anything else builds at the next
-revision, `6.18.57-1` then `-2`, or `1` then `2`. Plan and notes land in `build/out/release/`, with
-`kernel-refs`: the ref each kernel resolved, which its release build takes, so an upstream release
-during the run changes nothing. `release` is `plan` then `assemble`; `assemble` builds what the plan
-calls new, skipping a kernel whose debs are already in `build/out/debs/`, then the guard, the images
-and the repo. `packages` builds the plan's new packages alone, then the guard: the check before
-pushing a package change, and CI's early one; `TVB_RELEASE_PACKAGES=0` leaves them out of
+revision, `6.18.57-1` then `-2`, or `1` then `2`. Plan and notes land in `build/out/release/`. A
+kernel's plan line ends with the commit it resolved, which its release build takes, so an upstream
+release during the run changes nothing. `release` is `plan` then `assemble`; `assemble` builds what
+the plan calls new, skipping a kernel whose debs are already in `build/out/debs/`, then the guard,
+the images and the repo. `packages` builds the plan's new packages alone, then the guard: the check
+before pushing a package change, and CI's early one; `TVB_RELEASE_PACKAGES=0` leaves them out of
 `assemble`. A package build skips our own code's tests; `TVB_RELEASE_TEST=1` runs those of what it
 rebuilt.
 

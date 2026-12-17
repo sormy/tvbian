@@ -1,0 +1,14 @@
+# the Seekwave SWT6621S: SDIO platform, Wi-Fi and Bluetooth drivers, KickPi's Linux SDK copy
+Source: https://github.com/sormy/swt6621s.git
+Mode: git
+Commit: 13cf6dffea86fd13070b6c8ebd73f87b241ada38
+Kind: module
+Kernels: rk35xx rk35xx-next rk35xx-next2
+Subdirs: external/rkwifibt/drivers/ea6x21qx
+Make-Args:
+ CONFIG_SEEKWAVE_BSP_DRIVERS=m
+ CONFIG_SKW_NO_CONFIG=y
+ CONFIG_SKW_SDIOHAL=m
+ CONFIG_WLAN_VENDOR_SWT6621S=m
+ CONFIG_SKW_BT=m
+ CONFIG_SWT6621S_LOG_DEBUG=y

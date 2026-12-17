@@ -19,7 +19,7 @@ tools/dtcx/semdiff.py <old.dtb> <new.dtb>                              # what ch
 tools/dtcx/canonical.py [--base <base>] <a.dtb> <b.dtb>               # equal except phandle numbers
 tools/dtcx/devices.py [--all] board.dtb                                # a block described twice
 tools/dtcx/upstream.py --prove board.dtb <source> <target> board.dts   # the tree as a board file
-tools/dtcx/bindings.py <kernel tree> kernel/<kernel>.conf <out dir>    # bindings with our patches
+tools/dtcx/bindings.py <kernel tree> packages/kernel/<kernel> <out dir> # bindings with our patches
 ```
 
 ## Proofs
@@ -86,8 +86,8 @@ tree in the `_TARGET` dialect first (`factory_board_translated.dts`). The board'
 only the board's own decisions.
 
 Each vendor node is matched to a node in mainline's SoC dtsi (fetched from the conf's `soc` URL,
-with the `soc-patches` kernel conf's patches applied). Matching tries, in order: the label (only if
-the address agrees), the unit address or name under the matched parent, a unique CPU address, a
+with the `soc-patches` kernel recipe's patches applied). Matching tries, in order: the label (only
+if the address agrees), the unit address or name under the matched parent, a unique CPU address, a
 unique name. A node whose compatible says it is another block never matches. Several vendor nodes at
 one address become one node. SoC facts come from mainline, board facts from the factory tree.
 Translation never deletes mainline content and never fixes vendor content. A fix every board on a
@@ -114,7 +114,7 @@ The conf maps every vendor token to one outcome. Syntax:
 | Key             | Meaning                                                                         |
 | --------------- | ------------------------------------------------------------------------------- |
 | `soc`           | URL of mainline's SoC dtsi, pinned to a tag                                     |
-| `soc-patches`   | the kernel conf whose patches to that dtsi we apply                             |
+| `soc-patches`   | the kernel recipe whose patches to that dtsi we apply                           |
 | `rules`         | `<base>`: that base's conf after this one's rules, its settings where unset     |
 | `cells`         | `<vendor node> <address cells> <size cells>`: mainline's counts under that node |
 | `pin-group`     | the property that makes a node a pin group; unselected groups are dropped       |
@@ -257,11 +257,11 @@ survive into `board.dts`, since renumbering would change what it points at.
 ## Bindings
 
 `bindings.py` copies the bindings of the kernel the tree is written against (the tag of the conf's
-`soc` URL) and applies the binding changes from the kernel conf's patches, in order. Build the
+`soc` URL) and applies the binding changes from the kernel recipe's patches, in order. Build the
 schema from that and validate a dtb:
 
 ```sh
-tools/dtcx/bindings.py <kernel tree> kernel/<kernel>.conf build/bindings
+tools/dtcx/bindings.py <kernel tree> packages/kernel/<kernel> build/bindings
 uvx --from dtschema dt-mk-schema -j -o build/schema.json build/bindings/Documentation/devicetree/bindings
 uvx --from dtschema dt-validate -s build/schema.json boards/<board>/board.dtb
 ```

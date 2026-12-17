@@ -3,8 +3,8 @@
 The SWT6621S Wi-Fi/BT driver from KickPi's Linux SDK, `rk356x-linux-2026092909`: the vendor's
 `2.0.260303.eb237de` drop and KickPi's fixes on it, kept pristine in
 [sormy/swt6621s](https://github.com/sormy/swt6621s), branch `kickpi-rk356x-linux-2026092909`.
-`modules/swt6621s.conf` pins it, applies these patches in the order it lists them and builds it for
-every Rockchip kernel. The vendor publishes no driver, so none has an upstream to go to.
+`packages/modules/swt6621s` pins it, applies these patches in the order it lists them and builds it
+for every Rockchip kernel. The vendor publishes no driver, so none has an upstream to go to.
 
 The first five make the drop build here, the way our builds did before:
 

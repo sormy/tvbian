@@ -1,0 +1,8 @@
+# the AIC8800 SDIO: platform, Wi-Fi and Bluetooth low-power drivers, as radxa-pkg packages AIC's own
+# (its Debian patches that touch the SDIO driver, then ours)
+Source: https://github.com/radxa-pkg/aic8800.git
+Mode: git
+Commit: fce88024ed40279def034e203128e0892fdbcac3
+Kind: module
+Kernels: rk35xx rk35xx-next rk35xx-next2 sunxi64 sunxi64-next
+Subdirs: src/SDIO/driver_fw/driver/aic8800

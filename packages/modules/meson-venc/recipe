@@ -1,0 +1,7 @@
+# the GXLX2's H.264 (HCodec) and HEVC (WAVE420L) encoders: vendor drivers over compat shims
+Source: https://github.com/ray38080289/meson-sm1-codecs.git
+Mode: git
+Commit: eb7a44464af1c7793f793698e309abe4e6ad82da
+Kind: module
+Kernels: meson64 meson64-next
+Subdirs: venc-h264 venc-hevc

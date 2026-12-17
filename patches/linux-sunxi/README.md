@@ -1,10 +1,10 @@
 # linux-sunxi — mainline kernel patches for Allwinner boards
 
-Applied through `kernel/sunxi64.conf` (6.18) and `kernel/sunxi64-next.conf` (newest stable, 7.3),
-each listing its patches one by one; each leaves on the bump that brings it from upstream. The top
-level is the current kernel's series, 6.18's; `next/` holds what only `-next` does: patches written
-for its API, and rewrites of top-level ones it takes in their place (`0103`, `0246`, `0257`, `0263`,
-`0265`, `0276`, `0281`, `0282`, `0289`, `0712`, `0721`, for 7.3).
+Applied through `packages/kernel/sunxi64` (6.18) and `packages/kernel/sunxi64-next` (newest stable,
+7.3), each listing its patches one by one; each leaves on the bump that brings it from upstream. The
+top level is the current kernel's series, 6.18's; `next/` holds what only `-next` does: patches
+written for its API, and rewrites of top-level ones it takes in their place (`0103`, `0246`, `0257`,
+`0263`, `0265`, `0276`, `0281`, `0282`, `0289`, `0712`, `0721`, for 7.3).
 
 | Patch          | Holds                                                                               |
 | -------------- | ----------------------------------------------------------------------------------- |
@@ -189,7 +189,8 @@ from the stock firmware's key layout. Not yet submitted.
 
 ## `next/`: `sunxi64-next`
 
-`kernel/sunxi64-next.conf` takes the root's series, with these in place of, or beside, its patches:
+`packages/kernel/sunxi64-next` takes the root's series, with these in place of, or beside, its
+patches:
 
 | Patch                  | Holds                                             |
 | ---------------------- | ------------------------------------------------- |
@@ -215,9 +216,9 @@ DI300. Eight are rebased onto 7.2.12, the rest are LibreELEC's as they are; 7.3 
 setup, the bridge state hook and the atomic check again, so `-next` takes five rewrites from
 `next/`. On top, ours LibreELEC lacks: `0042`–`0044`, `0047`, `0048`.
 
-`kernel/sunxi64-next.fragment` keeps the hung-task panic off and the soft-lockup panic on, both
-counts since 6.19 and 7.0, NTFS3 as 6.18 builds it, and LibreELEC's AC200 core built in, its PHY
-driver sharing the module name.
+`packages/kernel/sunxi64-next/config/fragment` keeps the hung-task panic off and the soft-lockup
+panic on, both counts since 6.19 and 7.0, NTFS3 as 6.18 builds it, and LibreELEC's AC200 core built
+in, its PHY driver sharing the module name.
 
 `0092` is ours. In s2idle nothing pings the watchdog, so any sleep longer than its 16 s hardware
 maximum reset the box. The first fix stopped the watchdog across sleep, but then a hang during sleep

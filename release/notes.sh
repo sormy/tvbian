@@ -6,13 +6,20 @@ set -euo pipefail
 cd /repo
 REL=/out/release
 # origin <kernel>: mainline when it is kernel.org's, vendor otherwise
-# shellcheck source=/dev/null
-origin() { (. "kernel/$1.conf"; case $REPO in *kernel.org*) echo mainline ;; *) echo vendor ;; esac); }
+origin() {
+  case $(sed -n 's/^Source: //p' "packages/kernel/$1/recipe") in
+    *kernel.org*) echo mainline ;;
+    *) echo vendor ;;
+  esac
+}
 # vendor <family>: the SoC maker a BOARD_FAMILY belongs to
 vendor() { case $1 in rk*) echo Rockchip ;; meson*) echo Amlogic ;; sun*) echo Allwinner ;; *) echo "$1" ;; esac; }
 # mark <BOARD_SUPPORT>: the site's status, as text
 mark() { case $1 in tested_by_user) echo 👤 ;; not_tested) echo ❓ ;; tested_broken) echo ❌ ;; *) echo ✅ ;; esac; }
-version() { awk -v c="kernel/$1.conf" '$1 == "kernel" && $2 == c { sub(/-[0-9]+$/, "", $3); print $3 }' "$REL/plan"; }
+version() {
+  awk -v c="packages/kernel/$1" '$1 == "kernel" && $2 == c { sub(/-[0-9]+$/, "", $3); print $3 }' \
+    "$REL/plan"
+}
 
 {
   echo "Weekly release of TVBian."
@@ -54,10 +61,12 @@ version() { awk -v c="kernel/$1.conf" '$1 == "kernel" && $2 == c { sub(/-[0-9]+$
   echo
   echo "✅ tested by TVBian · 👤 tested by a user · ❓ not tested · ❌ tested, broken"
   echo
-  next=$(for k in kernel/*-next.conf; do basename "$k" -next.conf; done | paste -sd'|')
-  previews=$(for k in kernel/*-next2.conf; do
-    [ -e "$k" ] && printf ', %s mainline preview `linux-image-tvb-%s`' "$(vendor "$(basename "$k" -next2.conf)")" "$(basename "$k" .conf)"
-  done || true)
+  next=$(for k in packages/kernel/*-next; do basename "$k" -next; done | paste -sd'|')
+  previews=$(for k in packages/kernel/*-next2; do
+    [ -e "$k" ] || continue
+    printf ', %s mainline preview `linux-image-tvb-%s`' \
+      "$(vendor "$(basename "$k" -next2)")" "$(basename "$k")"
+  done)
   echo "Next kernel: \`sudo apt install linux-image-tvb-<$next>-next\`$previews"
 } >"$REL/notes.md"
 echo "✓ release notes"

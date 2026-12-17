@@ -1,0 +1,7 @@
+# meson64: the kernel every Amlogic board runs.
+Source: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git
+Mode: git
+# kernel.org's newest longterm release, whatever its series
+Follow: longterm
+Kind: kernel
+Inputs: keyring/regdb/*.x509

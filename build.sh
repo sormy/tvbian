@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build TVBian in one container image: Apple `container` on macOS, `podman` on Linux.
-#   usage: ./build.sh kernel <kernel/*.conf> [<ref>]
-#                                             its debs and metapackage; <ref> a plan's, or today's
+#   usage: ./build.sh kernel <family> [<version> <commit>]
+#                                             packages/kernel/<family>'s debs, its modules' and its
+#                                             metapackage; at a plan's version and commit if given
 #          ./build.sh uboot <board>           the U-Boot a board package ships
 #          ./build.sh board <board>           tvb-<board>, after its U-Boot
 #          ./build.sh package [<dir>]         a packages/ recipe's debs, or every one's
@@ -31,7 +32,7 @@
 #          ./build.sh test                    tests/, in the build container
 #   env:   TVB_BUILD_CPUS (all cores), TVB_BUILD_MEMORY (8g), TVB_BUILD_SUITE (Debian stable),
 #          TVB_BUILD_REVISION (0+local), TVB_BUILD_CACHE (1; 0: clean), TVB_BUILD_CCACHE_SIZE (5G),
-#          TVB_BUILD_DEBUG (0; 1: a kernel's DEBUG_PATCHES too),
+#          TVB_BUILD_DEBUG (0; 1: a kernel's @debug patches too),
 #          TVB_RELEASE_GUARD (1; 0: skip the guard on paths changing package),
 #          TVB_RELEASE_TEST (0; 1: the tests of our own code a release rebuilds),
 #          TVB_RELEASE_PACKAGES (1; 0: assemble leaves the packages to `./build.sh packages`),
@@ -42,7 +43,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-WORK=tvb-work   # named volume: a case-sensitive ext4 the kernel tree lives in
+WORK=tvb-work   # named volume: a case-sensitive ext4 the builds live in
 CPUS=${TVB_BUILD_CPUS:-$(getconf _NPROCESSORS_ONLN)}
 MEMORY=${TVB_BUILD_MEMORY:-8g}   # a -j build without debug info peaks at a few GB
 OUT=build/out
@@ -192,8 +193,6 @@ run() {  # run a command inside the image, the repo read-only at /repo
     -w /repo "$IMAGE" "$@" </dev/null
 }
 
-planned_ref() { awk -v c="$1" '$1 == c { print $2 }' "$OUT/release/kernel-refs"; }
-
 require_plan() {
   [ -s "$OUT/release/plan" ] || { echo "✗ no plan in $OUT/release: ./build.sh plan first" >&2; exit 1; }
 }
@@ -201,13 +200,13 @@ require_plan() {
 # build_new <step>...: the plan's new lines of those steps; a rebuilt package's own tests with
 # TVB_RELEASE_TEST=1
 build_new() {
-  local step arg version state rebuilt=()
-  while read -r step arg version state; do
+  local step arg version state commit rebuilt=()
+  while read -r step arg version state commit; do
     [ "$state" = new ] && [[ " $* " == *" $step "* ]] || continue
     case $step in
       # a kernel built in its own CI job arrives as debs: skip it
-      kernel) [ -f "$OUT/debs/linux-image-tvb-$(basename "$arg" .conf)_${version}_arm64.deb" ] ||
-        TVB_BUILD_REVISION=${version##*-} run bash kernel/build.sh "$arg" "$(planned_ref "$arg")" ;;
+      kernel) [ -f "$OUT/debs/linux-image-tvb-$(basename "$arg")_${version}_arm64.deb" ] ||
+        run "${TVB_BUILD[@]}" build "$arg" "$version" "$commit" ;;
       board) TVB_BUILD_REVISION=$version board "$arg" ;;
       package)
         run "${TVB_BUILD[@]}" build "$arg" "$version"
@@ -227,12 +226,12 @@ guard() {
   fi
 }
 
-# a board builds once kernel/ has its family's kernel
+# a board builds once packages/kernel has its family's kernel
 boards() {
   local c
   for c in boards/*/board.conf; do
     k=$(sed -n 's/^BOARD_KERNEL=//p' "$c")
-    [ -n "$k" ] && [ -f "kernel/$k.conf" ] && basename "$(dirname "$c")"
+    [ -n "$k" ] && [ -f "packages/kernel/$k/recipe" ] && basename "$(dirname "$c")"
   done
   return 0
 }
@@ -247,7 +246,9 @@ board() {
 }
 
 case "$1" in
-  kernel) run bash kernel/build.sh "${2:?usage: ./build.sh kernel <kernel/*.conf> [<ref>]}" ${3:+"$3"} ;;
+  kernel)
+    family=${2:?usage: ./build.sh kernel <family> [<version> <commit>]}
+    run "${TVB_BUILD[@]}" build "packages/kernel/$family" "${@:3}" ;;
   uboot) run bash uboot/build.sh "${2:?usage: ./build.sh uboot <board> [boot|loader]}" "${3:-boot}" ;;
   board) board "${2:?usage: ./build.sh board <board>}" ;;
   test)
@@ -258,9 +259,8 @@ case "$1" in
   package-test) run "${TVB_BUILD[@]}" test "${@:2}" ;;
   session-check) run python3 tests/session_check.py "${2:?usage: ./build.sh session-check <name>}" ;;
   debs)
-    for k in kernel/*.conf; do run bash kernel/build.sh "$k"; done
-    for b in $(boards); do board "$b"; done
-    run "${TVB_BUILD[@]}" build ;;
+    run "${TVB_BUILD[@]}" build
+    for b in $(boards); do board "$b"; done ;;
   image) run bash image/build.sh "${2:?usage: ./build.sh image <board>}" ;;
   images) for b in $(boards); do run bash image/build.sh "$b"; done ;;
   plan)

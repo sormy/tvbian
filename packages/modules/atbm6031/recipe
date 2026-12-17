@@ -1,0 +1,14 @@
+# the AltoBeam ATBM6031 SDIO Wi-Fi: AltoBeam's vendor driver as gtxaspec publishes it, ported to the
+# 603x on SDIO and to 6.18, then ours
+Source: https://github.com/gtxaspec/atbm-wifi.git
+Mode: git
+Commit: 380838e871c793ff4feb19bd584d9508b162b835
+Kind: module
+Kernels: sunxi64 sunxi64-next
+# its Makefile reads .config from $(PWD), the directory make was run in; kbuild runs it from the
+# kernel tree, where $(src) is the driver's. Its bare exports hand every recipe kbuild's
+# size_append, a shell loop over each object's headers: empty, an hour's build takes seconds
+Make-Args:
+ PWD=$(src)
+ size_append=
+ -k

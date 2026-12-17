@@ -1,0 +1,8 @@
+meson-codecs/0004-venc-h264-gxlx2.patch
+meson-codecs/0005-venc-hevc-gxlx2.patch
+meson-codecs/0016-venc-hevc-log-errors-only-by-default.patch
+meson-codecs/0019-venc-h264-canvas-run-past-held-canvases.patch
+meson-codecs/0056-venc-h264-constrained-baseline-on-the-cavlc-microcode.patch
+meson-codecs/0066-venc-h264-cbr-and-a-rate-paid-back.patch
+meson-codecs/0076-venc-h264-declares-the-colour-range-in-a-vui.patch
+meson-codecs/0077-venc-hevc-declares-the-colour-range-in-a-vui.patch
