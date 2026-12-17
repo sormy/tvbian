@@ -96,7 +96,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       firmware already waits for input, which needs the decode started by CAPTURE, so the watchdog
       never runs. Arming it there regardless (a debug build): each stuck packet now ends in a
       session abort, and the client's reopen costs as much (`header1` 18.0 s, sparse 15.6 to 16.7
-      s). Next: a stuck packet before any SPS skipped within the session, not aborted.
+      s). A build skipping such a chunk within the session and dropping packets with no SPS until
+      configured did both, but the times stayed: the client's reopen after each abort, mid-stream,
+      costs the seconds. Moved to the VA driver (`docs/todo/va-driver.md`); the kernel's abort is
+      the intended refusal.
 - [ ] **`meson-vdec` keeps its pace beside `meson-venc`**: on the M20, 6.18.68-1, a 1080p60 H.264 VA
       decode's job (`amvdec_m2m_job_start` to `dst_buf_done`) takes a median 10.1 ms and at most
       12.4 alone, and a median 11.0, p99 19.3 and at most 20.5 beside an unpaced 1080p HEVC or H.264

@@ -3199,3 +3199,8 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   `input_pending` but arms the watchdog only if the firmware already waits for input.
 - Armed there unconditionally (a debug build, not kept): `header0` 5.62 s, `header1` 18.02 s, sparse
   15.6 to 16.7 s, each with aborts logged. The abort hands the cost to the client's reopen.
+- A debug build that skips a chunk stuck before any SPS (no abort) and drops later packets with no
+  SPS until configured: it does both (`header0`: one chunk skipped, seven packets dropped), but the
+  times stay (`header0` 4.72 to 5.57 s, sparse 17.7 to 17.9 s). With the stream configured, a
+  mid-stream stall still aborts, by design, and the client's reopen costs the seconds. Not kept; the
+  item moves to the VA driver.
