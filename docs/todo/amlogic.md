@@ -193,6 +193,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       the next decode starts changed nothing (58 to 59 both ways): the sync no longer holds the
       decoder back.
 
+- [ ] **HEVC on 7.3.9 as on 6.18**: on the M20, 7.3.9 `meson64-next` (2026-12-17), the VA suite's
+      `ffmpeg.hevc` speed is 70.7 fps against 79.3 on 6.18.68 the same day, and
+      `va.gstreamer.hevc-main` fails where 6.18 passes; seen in one run each.
+
 ## Low
 
 - [ ] **A 704x396 MPEG-2 clip decodes exact**: a `testsrc2` clip of that size, `mpeg2video`

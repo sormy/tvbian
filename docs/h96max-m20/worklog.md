@@ -3217,3 +3217,7 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   is free only while no position holding a reference or the current picture maps to it.
 - Two whole VA suite runs on a debug kernel with it: every H.264 decode case identical to software,
   through VA and GStreamer, both runs; 13 FAILs, the same set, all outside H.264 decode.
+- `0084` on `meson64-next` 7.3.9 by `kexec_once.py`: one whole VA suite run, every H.264 decode
+  identical through VA and GStreamer. 15 FAILs, two past 6.18's: `va.gstreamer.hevc-main` and
+  `va.speed` (`ffmpeg.hevc` 70.7 fps against the 6.18 run's 79.3). Both HEVC, which `0084` does not
+  touch: 7.3's against 6.18's, to look at on their own.
