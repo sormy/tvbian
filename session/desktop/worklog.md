@@ -1484,3 +1484,17 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - Probe, `ctypes` on the box, 200-byte UDP packets to this Mac every 5 ms with 2 parity every
   fourth, 20 s each: idle, 300 single sends 3.4 to 3.8 % of a core (kernel and user), 200 calls with
   `sendmmsg` 3.5 to 4.2; during a stream (36.2 received) 20.2 against 19.1. Dropped.
+
+## 2026-12-17: Chromium's 4K60 on three RK boards, 6.1
+
+- Held stack, 6.1.172, test EDID, `browser.py --only '4k60$'`: the M2 Plus 6 rounds, the HK1 and the
+  3518D 3 each. H.264 and HEVC 59.7 to 60.0 (the 3518D 57.6 to 59.7); VP9 short in 9 plays of 162
+  below 57 (41.8 to 55.8), all decoding 60 and dropping 8 to 19 a second.
+- The 3518D and the HK1 lacked `wtype`: every full-screen play "not in full screen". Installed;
+  `browser.py` now calls that untested (`7041146`).
+- Sampling every Chromium thread once a second in bash (forks) took over 2.5 s a pass and may have
+  caused drops; in Python, matching processes by `comm` (Chromium rewrites `cmdline`), 16 plays
+  passed, 59.1 to 60.0, dropping 0.1 to 1.0 a second: no failing play to compare.
+- FFmpeg VA decode on the HK1, each frame's arrival timed, 600 frames, twice: VP9 11.4 ms median,
+  max 29.4 and 29.6, 5 and 7 over 16.7 ms; HEVC 11.7, max 15.1; H.264 10.0, max 13.5. With
+  `hwdownload` every codec read 82 ms: the copy, not the decode.
