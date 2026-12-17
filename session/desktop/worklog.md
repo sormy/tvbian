@@ -1746,3 +1746,17 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   either quantum; the clip has no audio, so mpv's timing is not the audio clock's.
 - So the larger quantum leaves Sunshine more CPU to capture, and the screen fewer new pictures. Not
   measured yet: labwc's commits a second, and which carry a new picture, during each.
+- Why the new pictures halved: `perf stat -e drm:drm_vblank_event_delivered` over 20 s of each
+  stream, 1200 at both quanta, so labwc flips every refresh. The stream's mpv swapped mid-stream for
+  one printing `frame-drop-count`: 4 dropped in 20 s at 256 (received 51.92 that run), 578 in 19 s
+  at 1024 (55.07). The clip is H.264, decoded on the engine Sunshine encodes on: more encodes, fewer
+  decodes, as `desktop.md`'s 1080p60-while-streaming item measured.
+- The numbered clip in VP9 (host FFmpeg, `libvpx-vp9 -deadline realtime -b:v 8M`), a copy of
+  `stream.py` pointed at it, removed after; two streams each, alternating:
+
+  | Quantum | Received     | New pictures | Older |
+  | ------- | ------------ | ------------ | ----- |
+  | 256     | 45.45, 45.29 | 43.9, 45.1   | 0, 0  |
+  | 1024    | 49.0, 48.37  | 47.5, 47.0   | 0, 0  |
+
+  8 % more for a 21 ms quantum against 5.3 ms: not taken.

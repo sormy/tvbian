@@ -572,8 +572,10 @@ to probe:
       went over Wi-Fi, its Ethernet unplugged. PipeWire's quantum forced to 1024 (2026-12-17,
       6.18.68 with `0836` by kexec, two streams each): received 49.0 and 49.1 against 38.8 and 39.2
       at 256, but new pictures 18.8 and 18.9 against 39.1 and 38.8, 9 and 16 frames older than the
-      one before; mpv alone drops 14 in 12 s at either (the clip has no audio). Next: whether more
-      captures take labwc's commits from new pictures.
+      one before; the extra encodes take the video engine from the H.264 clip's decodes (mpv dropped
+      578 in 19 s at 1024, 4 in 20 s at 256; labwc flips 60 a second at both). With a VP9 clip: 45.3
+      to 45.5 received, 43.9 to 45.1 new at 256; 48.4 to 49.0 and 47.0 to 47.5 at 1024, every frame
+      in order: 8 % for four times the audio latency.
 - [ ] **The H313 plays 1080p60 without drops while it streams**: its H.264 decoder and encoder share
       one video engine. mpv playing a 1080p60 H.264 clip drops 0 frames in 10 s while idle or while
       `wbcopy` captures 40 a second; while FFmpeg encodes 1616x1080 through VA at 55 a second, 112
