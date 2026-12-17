@@ -210,7 +210,7 @@ index f62d4a1..caef37c 100644
  	drm_atomic_crtc_state_for_each_plane(plane, crtc_state)
  		nplanes++;
  
-@@ -2103,6 +2193,168 @@ static void vop2_crtc_queue_event(struct drm_crtc *crtc)
+@@ -2103,6 +2193,177 @@ static void vop2_crtc_queue_event(struct drm_crtc *crtc)
  	spin_unlock_irq(&crtc->dev->event_lock);
  }
  
@@ -263,6 +263,7 @@ index f62d4a1..caef37c 100644
 +	const struct drm_display_mode *mode;
 +	struct drm_crtc_state *crtc_state;
 +	struct drm_framebuffer *fb;
++	unsigned int i;
 +
 +	if (!conn_state->writeback_job || !conn_state->writeback_job->fb)
 +		return 0;
@@ -271,12 +272,20 @@ index f62d4a1..caef37c 100644
 +	mode = &crtc_state->mode;
 +	fb = conn_state->writeback_job->fb;
 +
-+	/* It scales down in width, by two in height, and writes rows unpadded */
++	/* It scales down in width, by two in height */
 +	if (fb->width > mode->hdisplay || fb->width > wb->max_output.width ||
 +	    (fb->height != vop2_wb_lines(mode) &&
-+	     fb->height != vop2_wb_lines(mode) / 2) ||
-+	    fb->pitches[0] != drm_format_info_min_pitch(fb->format, 0, fb->width))
++	     fb->height != vop2_wb_lines(mode) / 2))
 +		return -EINVAL;
++	/* No stride register: rows land packed, 16 pixels at a time */
++	if (fb->width % 16)
++		return -EINVAL;
++	for (i = 0; i < fb->format->num_planes; i++) {
++		u32 width = drm_format_info_plane_width(fb->format, fb->width, i);
++
++		if (fb->pitches[i] != drm_format_info_min_pitch(fb->format, i, width))
++			return -EINVAL;
++	}
 +
 +	return drm_atomic_helper_check_wb_connector_state(connector, state);
 +}
@@ -379,7 +388,7 @@ index f62d4a1..caef37c 100644
  static void vop2_crtc_atomic_flush(struct drm_crtc *crtc,
  				   struct drm_atomic_commit *state)
  {
-@@ -2122,6 +2374,9 @@ static void vop2_crtc_atomic_flush(struct drm_crtc *crtc,
+@@ -2122,6 +2383,9 @@ static void vop2_crtc_atomic_flush(struct drm_crtc *crtc,
  
  	vop2_post_config(crtc, false, crtc_state, old_crtc_state);
  
@@ -389,7 +398,7 @@ index f62d4a1..caef37c 100644
  	vop2_cfg_done(vp);
  
  	vop2_crtc_queue_event(crtc);
-@@ -2460,6 +2715,48 @@ static irqreturn_t rk3576_vp_isr(int irq, void *data)
+@@ -2460,6 +2724,48 @@ static irqreturn_t rk3576_vp_isr(int irq, void *data)
  	return ret;
  }
  
@@ -438,7 +447,7 @@ index f62d4a1..caef37c 100644
  static irqreturn_t vop2_isr(int irq, void *data)
  {
  	struct vop2 *vop2 = data;
-@@ -2490,6 +2787,7 @@ static irqreturn_t vop2_isr(int irq, void *data)
+@@ -2490,6 +2796,7 @@ static irqreturn_t vop2_isr(int irq, void *data)
  			}
  
  			if (irqs & VP_INT_FS_FIELD) {
@@ -446,7 +455,7 @@ index f62d4a1..caef37c 100644
  				drm_crtc_handle_vblank(crtc);
  				spin_lock(&crtc->dev->event_lock);
  				if (vp->event) {
-@@ -2985,6 +3283,7 @@ static int vop2_bind(struct device *dev, struct device *master, void *data)
+@@ -2985,6 +3292,7 @@ static int vop2_bind(struct device *dev, struct device *master, void *data)
  
  	mutex_init(&vop2->vop2_lock);
  	mutex_init(&vop2->ovl_lock);
@@ -454,7 +463,7 @@ index f62d4a1..caef37c 100644
  
  	ret = devm_request_irq(dev, vop2->irq, vop2_isr, IRQF_SHARED, dev_name(dev), vop2);
  	if (ret)
-@@ -2994,6 +3293,10 @@ static int vop2_bind(struct device *dev, struct device *master, void *data)
+@@ -2994,6 +3302,10 @@ static int vop2_bind(struct device *dev, struct device *master, void *data)
  	if (ret)
  		return ret;
  

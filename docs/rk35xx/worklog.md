@@ -556,3 +556,12 @@ The vendor kernel, 6.1: its patches and fixes.
   mode and sends the vendor InfoFrame for a 3D mode to any sink. The HK1 by `kexec_once.py`:
   1080p24, 720p60 and 720p50 frame packing 2205 and 1470 active lines, payload 64; rotation 16 of 16
   beside.
+
+## 2026-12-17: next2's writeback refuses rows it cannot pack
+
+- `drm-rk3528-vop2-writeback.patch` now refuses a width not a multiple of 16 and any plane's pitch
+  other than its packed row, as 6.1's and 6.12's `drm-rockchip-vop2-writeback-packed-rows` do.
+- The M2 Plus, 7.3.9 by `kexec_once.py` from 6.1.172: `writeback_unpacked` (1128 wide) refused,
+  errno 22; `writeback_formats` takes AR24, RG24, RG16 and NV12 at 1920x1080, right.
+- `writeback_stream` in the same boot, no session running: 4 of 4 runs 40 failed, 2.9 a second, as
+  before this change.
