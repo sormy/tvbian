@@ -91,6 +91,7 @@ in-tree: `patches/linux-meson/` `0002` puts meson-sm1-codecs's decoder under
 | `0081` | MPEG-1/2 multi: a workspace that holds the firmware's macroblock row       |
 | `0082` | VDEC1: a timed-out session's teardown drains its pipelines too             |
 | `0083` | VDEC1: its clock only while powered, as the vendor's power sequence        |
+| `0084` | H.264 multi: any CAPTURE buffer behind any free DPB position               |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |

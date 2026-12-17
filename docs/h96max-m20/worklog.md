@@ -3204,3 +3204,16 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   times stay (`header0` 4.72 to 5.57 s, sparse 17.7 to 17.9 s). With the stream configured, a
   mid-stream stall still aborts, by design, and the client's reopen costs the seconds. Not kept; the
   item moves to the VA driver.
+
+## 2026-12-17 — H.264 decodes into any CAPTURE buffer
+
+- `codec_h264_multi_get_buffer` took only a buffer whose index was a DPB position, below
+  `capture_buf_count` (11), so a VA client's other 13 of 24 never decoded, and one holding surfaces
+  starved the decoder. HEAD's VA suite runs each failed one to three H.264 decodes, a different set
+  each time (`h264-high`, `refs`, `weighted`, `mbaff`, `main-cavlc`, `switch`).
+- `0084`: a picture takes the lowest free position and any free buffer, the position's `ANC` canvas
+  register pointed at that buffer's canvas (each buffer's own value kept from setup), the mapping
+  kept in `fw_idx_to_vb2_idx` and `canvas_values` for the restore after a context switch. A buffer
+  is free only while no position holding a reference or the current picture maps to it.
+- Two whole VA suite runs on a debug kernel with it: every H.264 decode case identical to software,
+  through VA and GStreamer, both runs; 13 FAILs, the same set, all outside H.264 decode.

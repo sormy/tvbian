@@ -1,0 +1,152 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 17 Dec 2026 06:00:00 -0500
+Subject: [PATCH] media: meson: vdec: h264-multi decodes into any CAPTURE
+ buffer
+
+The firmware takes the DPB's positions, capture_buf_count of them, and
+each position was a CAPTURE buffer's for good: a client that allocated
+more buffers had the rest left unused, and one holding surfaces starved
+the decoder. On the M20 a VA-API client allocated 24 for 11 positions,
+and each VA suite run failed one to three H.264 decodes, pictures left
+waiting for a buffer at the drain. The vendor's vmh264 keeps a pool and
+maps a free buffer onto a free position for each picture. Do the same:
+a picture takes the lowest free position and any free buffer, the
+position's canvas register pointed at that buffer's canvas, and a buffer
+is free only once no position still holding a reference maps to it.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/vdec/codec_h264_g12a.c
++++ b/vdec/codec_h264_g12a.c
+@@ -153,6 +153,9 @@ struct codec_h264_multi {
+ 	atomic_t watchdog_event;
+ 	int watchdog_last_event;
+ 	unsigned int capture_buf_count;
++	/* each CAPTURE buffer's own canvas, put behind whichever position decodes into it */
++	u32 buf_canvas[MAX_CANVAS_REGS];
++	unsigned int buf_canvas_count;
+ 	bool config_valid;
+ 	bool config_search_valid;
+ 	bool configuring;
+@@ -605,6 +608,9 @@ static int codec_h264_multi_setup_canvases(struct amvdec_session *sess)
+ 					  (u32[]){ 24, 0 });
+ 		if (ret)
+ 			return ret;
++		memcpy(h264->buf_canvas, sess->canvas_values,
++		       sess->canvas_reg_count * sizeof(*h264->buf_canvas));
++		h264->buf_canvas_count = sess->canvas_reg_count;
+ 	}
+ 	for (i = 0; i < sess->canvas_num; i++)
+ 		amvdec_write_dos(sess->core, VDEC_ASSIST_CANVAS_BLK32,
+@@ -1334,20 +1340,39 @@ codec_h264_multi_find_buffer(struct codec_h264_multi *h264,
+ 	return NULL;
+ }
+ 
+-static int codec_h264_multi_buffer_index(struct amvdec_session *sess,
+-					 unsigned int vb2_index,
+-					 u32 *buffer_index)
++/* a DPB position free for the next picture: neither a reference nor the one decoding */
++static int codec_h264_multi_free_position(struct codec_h264_multi *h264)
+ {
+ 	unsigned int i;
+ 
+-	for (i = 0; i < sess->num_dst_bufs; i++) {
++	for (i = 0; i < h264->capture_buf_count; i++) {
++		if (h264->pic_state.active && h264->pic_state.buffer_index == i)
++			continue;
++		if (!codec_h264_multi_find_buffer(h264, i))
++			return i;
++	}
++
++	return -ENOBUFS;
++}
++
++/* a returned buffer may still hold a reference: free only once no position keeps it */
++static bool codec_h264_multi_buffer_free(struct amvdec_session *sess,
++					 unsigned int vb2_index)
++{
++	struct codec_h264_multi *h264 = sess->priv;
++	unsigned int i;
++
++	if (vb2_index >= h264->buf_canvas_count)
++		return false;
++	for (i = 0; i < h264->capture_buf_count; i++) {
+ 		if (sess->fw_idx_to_vb2_idx[i] != vb2_index)
+ 			continue;
+-		*buffer_index = i;
+-		return 0;
++		if (codec_h264_multi_find_buffer(h264, i) ||
++		    (h264->pic_state.active && h264->pic_state.buffer_index == i))
++			return false;
+ 	}
+ 
+-	return -ENOENT;
++	return true;
+ }
+ 
+ static int codec_h264_multi_get_buffer(struct amvdec_session *sess,
+@@ -1356,22 +1381,24 @@ static int codec_h264_multi_get_buffer(struct amvdec_session *sess,
+ {
+ 	struct codec_h264_multi *h264 = sess->priv;
+ 	struct vb2_v4l2_buffer *candidate;
+-	unsigned int attempts;
+-	u32 index;
++	unsigned int attempts, index;
++	int position = codec_h264_multi_free_position(h264);
+ 
++	if (position < 0)
++		return position;
+ 	for (attempts = 0; attempts < sess->num_dst_bufs; attempts++) {
+ 		candidate = v4l2_m2m_dst_buf_remove(sess->m2m_ctx);
+ 		if (!candidate)
+ 			break;
+-		if (!codec_h264_multi_buffer_index(sess,
+-						   candidate->vb2_buf.index,
+-						   &index)) {
+-			if (index < h264->capture_buf_count &&
+-			    !codec_h264_multi_find_buffer(h264, index)) {
+-				*vbuf = candidate;
+-				*buffer_index = index;
+-				return 0;
+-			}
++		index = candidate->vb2_buf.index;
++		if (codec_h264_multi_buffer_free(sess, index)) {
++			amvdec_write_dos(sess->core, sess->canvas_regs[position],
++					 h264->buf_canvas[index]);
++			sess->canvas_values[position] = h264->buf_canvas[index];
++			sess->fw_idx_to_vb2_idx[position] = index;
++			*vbuf = candidate;
++			*buffer_index = position;
++			return 0;
+ 		}
+ 		v4l2_m2m_buf_queue(sess->m2m_ctx, candidate);
+ 	}
+@@ -1386,7 +1413,6 @@ static bool codec_h264_multi_job_ready(struct amvdec_session *sess)
+ 	struct v4l2_m2m_buffer *buffer;
+ 	unsigned long flags;
+ 	unsigned int free_buffers = 0;
+-	u32 index;
+ 
+ 	if (!h264)
+ 		return false;
+@@ -1408,16 +1434,13 @@ static bool codec_h264_multi_job_ready(struct amvdec_session *sess)
+ 
+ 	spin_lock_irqsave(&queue->rdy_spinlock, flags);
+ 	list_for_each_entry(buffer, &queue->rdy_queue, list) {
+-		if (codec_h264_multi_buffer_index(sess,
+-						  buffer->vb.vb2_buf.index,
+-						  &index))
+-			continue;
+-		if (index < h264->capture_buf_count &&
+-		    !codec_h264_multi_find_buffer(h264, index) &&
++		if (codec_h264_multi_buffer_free(sess, buffer->vb.vb2_buf.index) &&
+ 		    ++free_buffers >= H264_MULTI_RUN_READY_MIN_BUFS)
+ 			break;
+ 	}
+ 	spin_unlock_irqrestore(&queue->rdy_spinlock, flags);
++	if (codec_h264_multi_free_position(h264) < 0)
++		free_buffers = 0;
+ 	mutex_unlock(&h264->lock);
+ 
+ 	return free_buffers >= H264_MULTI_RUN_READY_MIN_BUFS;

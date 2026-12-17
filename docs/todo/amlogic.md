@@ -76,13 +76,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       before starting it and stops it before powering down. `0083` does the same: three fresh boots
       of 50 min each, no reset, where four of four had reset within 3.5 min. On 7.3.9 too: three
       fresh boots of 50 min, no reset. Closed by the release that carries it, checked on it.
-- [ ] **`meson-vdec`'s H.264 uses every CAPTURE buffer the client allocates**: it decodes into the
-      first `capture_buf_count` alone (the DPB's need, 11 at least) and skips the rest, so a VA-API
-      client holding surfaces starves it: on the M20, 6.18.68-1, `capture=11 allocated=24`, and the
-      last pictures of a B-frame stream wait for a buffer at the drain (h264-high 25 of 30 out). The
-      vendor's `vmh264.c` keeps a pool of 64 (`BUFSPEC_POOL_SIZE`) and gives the firmware only
-      `mDPB.size` canvas positions, mapping a free buffer onto a free position per picture
-      (`get_buf_spec_by_canvas_pos`); ours ties a buffer to a position for good.
 - [ ] **A damaged H.264 stream through VA within the damage check's 3.5 s**: the time is not the
       kernel's stalls. On the M20, HEAD (2026-12-17), the 640x360 `h264-high` clip through VA,
       damaged as the check does: header damage 4.7 s and no picture, sparse damage 9.5 to 18 s for
