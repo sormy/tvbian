@@ -1814,3 +1814,9 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   `ThreadPoolSingl`, `ThreadPoolForeg`, `ThreadPoolServi`, `ThreadPoolPrese`, `ThreadPoolAudio`,
   `Chrome_ChildIOT`, `GpuWatchdog`, `HangWatcher`, `PerfettoTrace`, `mpp_dec_parser`, `mpp_dec_hal`.
   Chromium's command line is one space-joined title: match `--type=gpu-process` as a substring.
+- The same recording for the GPU process (`chromium`, `VizCompositorTh`, `ThreadPoolSingl`,
+  `mpp_dec_parser`, `mpp_dec_hal`), one round: `mse.full` 48.6 and `mse.fullscreen` 49.9 on screen,
+  60.0 decoded, the other 8 at 59.3 to 60.0. Waits of 20 to 300 ms outside a message loop:
+  `WorkerThread::WaitForWork` (idle workers) and `ZygoteHostImpl::FinishSandboxedZygoteLaunch` (page
+  start) only. MPP's two threads, per play: 1094 to 1530 waits, 107 to 115 of them over 40 ms, 7.0
+  to 7.4 a second, the failing plays inside that spread. MPP's library has no symbols.
