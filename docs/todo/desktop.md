@@ -122,10 +122,13 @@ The order to a desk worth announcing, each step done before the next:
       (`VideoFrameCompositor`) stall 50 to 241 ms, often starting and ending at the same instant:
       one lock. No watched thread of the GPU process or renderer waits in the kernel. Nor are they
       starved of a core: `perf sched`'s worst wait for one is no longer in a failing play than in a
-      clean one. Next: a CPU profile of `Media` inside a stall, which needs debug symbols matching
-      the box's Chromium (build ID `a38d37a6…`). On next2 (the HK1, the 3518D) the same: VP9 under
-      57 in 3 of 50 plays, H.264 and HEVC 58.6 and up in 99 of 100, but one HEVC play with a frozen
-      screen (`rk35xx-mainline.md`).
+      clean one. The frames reach labwc late: in a clean play labwc commits 0.6 ms after each flip
+      (median), in a failing one 7.5 ms after when the frame makes the next vblank and 24.2 ms when
+      it misses it, idle in its event loop meanwhile; the video stays on its plane, DDR at 786 MHz
+      and the GPU at 500 MHz throughout. Next: when Chromium's GPU process commits each frame
+      against the vblank, and what paces it. On next2 (the HK1, the 3518D) the same: VP9 under 57 in
+      3 of 50 plays, H.264 and HEVC 58.6 and up in 99 of 100, but one HEVC play with a frozen screen
+      (`rk35xx-mainline.md`).
 - [ ] **Chromium starts in a few seconds**: what it loads (`ldd`, `LD_DEBUG=statistics`) and what it
       does at start on a box, network calls, a first run, component updates and services nothing on
       a TV box uses, measured and cut. Appendix below.

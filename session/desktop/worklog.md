@@ -1552,3 +1552,22 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   longest in the seconds Chromium starts. Not scheduling. Sunshine runs idle on the box throughout.
 - The `.149` debug package here is build ID `7722acc4…`; the box's `chromium` and `chromium.debian`
   are `a38d37a6…`: no symbols for a profile.
+- Switch stacks of a failing round (46.4 on screen), `perf sched record -g` with the matching debug
+  file in place: every wait over 50 ms of `VideoFrameCompositor`, `Media` and `VizCompositorThread`
+  falls in the first 2.5 s after they start; none in the steady play. The two sync calls among them
+  are `GpuChannelProxy::CreateCommandBuffer`, at context creation.
+- Runs a second in the steady play, a 60.0 round against that one: labwc 163.8 against 121.4 (0.74;
+  on screen 46.4/60 = 0.77), Chromium's threads 5 to 11 % fewer. labwc's waits over 10 ms are all in
+  `epoll_pwait` under `wl_display_run`.
+- The display's planes twice a second over 24 rounds after a session restart (22 at 60.0 and 0.0
+  dropped, one 59.7, one 43.1): the video on `Cluster0` as `YU08` 3840x2160 in every round's play,
+  the failing one's too. Not the plane.
+- Flips (`drm_vblank_event_delivered`), the DDR and GPU clocks, a 60.0 round against 55.9 and 42.4:
+  vblanks between flips 1 in 889, 793, 415, 2 in 4, 49, 232; DDR 786 MHz and the GPU 500 MHz in
+  every sample. Not the clocks.
+- labwc's atomic commits (`0xc03864bc`, two a frame on fds 0x10 and 0x12) against the flips, 35
+  rounds (33 at 59.5 or more, one 45.9): in the 60.0 round its first commit 0.6 ms after the flip
+  before it (median), the flip 15.7 ms after its last; in the 45.9 round 7.5 ms after when the next
+  flip comes one vblank later (496), 24.2 ms when two (200). labwc commits when Chromium's frame
+  arrives, which comes later after each vblank in a failing play.
+- Today's VP9 4K60 full-screen rounds since the session restart: 59 of 63 at 59.5 or more.
