@@ -45,7 +45,23 @@ shell on stock is at hand.
 5. **What differs per unit**, from stock's boot log and runtime tree: RAM size and ranks, the eMMC's
    mode, clock and tuning, the SoC's bin. Each is detected at boot by our loaders, never built in.
 6. **The vendor's own matrices**: every codec, profile, depth and largest size from the datasheet or
-   user manual, and stock's IR keymaps (factory tree, `usr/keylayout/` on the vendor partition).
+   user manual.
+7. **Stock's front panel and remote, from everything that defines them**, never the tree alone: a
+   tree node often holds only pins, while the segment map, the icons and the keymap live in a
+   module, a service or a config file. Search the whole image on the host, its partitions mounted,
+   by file name and by content, such as
+   `grep -ril -e vfd -e 1628 -e led_time -e keylayout -e remote`, and record in `board.md` what each
+   place says and where it is:
+
+   | Where                  | What to look for                                                  |
+   | ---------------------- | ----------------------------------------------------------------- |
+   | the factory tree       | the panel's node and pins; the IR node's address and key table    |
+   | vendor kernel modules  | `lib/modules/*.ko` on every partition: names, strings, parameters |
+   | the vendor kernel      | a built-in driver, read as `import.md`'s vendor driver section    |
+   | init scripts           | `etc/init/*.rc`: a panel or remote service, its binary, its args  |
+   | services, their config | that binary's strings; its `*.conf`, `*.cfg`, `*.tab` files       |
+   | key layouts            | `usr/keylayout/*.kl`, the remote's named after its address        |
+   | apps                   | an APK driving the panel, by its package name                     |
 
 ## Bites
 
@@ -69,4 +85,6 @@ shell on stock is at hand.
 - [ ] **D5** The `_SOURCE` bases are named, with versions and their source
 - [ ] **D6** The per-unit values are listed in `board.md`, each with how it is detected
 - [ ] **D7** No dump or log from `stock/` or `backup/` is in the repo
-- [ ] **D7** The vendor's codec matrix and stock's IR keymaps are recorded
+- [ ] **D8** The vendor's codec matrix is recorded
+- [ ] **D9** Every place stock defines the front panel and the remote is in `board.md`, with what it
+      says
