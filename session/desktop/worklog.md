@@ -1583,3 +1583,9 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   three, the renderer's main thread 16, 16 and 15 %. The box is not short of CPU.
 - The run ended at round 13 on a fourth Wi-Fi spell, 11:01:36 to 11:09:35 UTC, with no TXBA line in
   it.
+- A guess tested: Chromium's own 60 Hz frame timer locked out of phase with the display for a whole
+  play. `labwc` offers `wp_presentation` v1. 50 rounds with `--disable-gpu-vsync` (on the command
+  line, seen in `/proc`): 3 under 57 (51.9, 56.4, 56.7), 47 at 59.5 or more, against 4 in 66 without
+  it. Not the timer, or not this one.
+- The browser process's main thread in the CPU rounds: 19 and 18 % in the 59.9 rounds, 15 % in the
+  45.9 one.
