@@ -1509,3 +1509,10 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - mpv on the same clips, the HK1 on next2, `--vo=dmabuf-wayland`, 600 frames: VP9 67 to 91 drops
   with 0, 6 or 16 `--hwdec-extra-frames`, HEVC 53 and 55, all the output's: a cause of mpv's own, no
   stand-in for Chromium's.
+- What the slow VP9 frames are: packet 120 is the keyframe (216 KB, `K`), packet 121 the slow one
+  (266 KB, no `K`). Through `vp9_superframe_split` the clip's 1200 packets become 1212 frames;
+  packet 121 splits into 245789 and 19949 bytes at one timestamp: a superframe, a hidden reference
+  frame beside the shown one, two decodes. Not the keyframes, as first written above.
+- 6.12.69 (`rk35xx-next`) on the M2 Plus, installed beside 6.1 (default kept), by `kexec_once.py`, 3
+  rounds: VP9 under 57 in 3 of 30 (52.8, 52.5, 44.1; 60 decoded, 8.0 to 19.0 dropped); H.264 and
+  HEVC all 60 at 59.6 and up.
