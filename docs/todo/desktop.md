@@ -146,9 +146,13 @@ The order to a desk worth announcing, each step done before the next:
       clean play, 15.2 and 16.1 ms in failing ones (its video buffers back from labwc 41 to 44 ms
       after attach, reused after 290 to 340 ms: no shortage).
       `--enable-features=WaylandExternalBeginFrameSource` makes every play 20.3 to 20.5 on screen.
-      Next: what Chromium waits on between the callback and the commit. On next2 (the HK1, the
-      3518D) the same: VP9 under 57 in 3 of 50 plays, H.264 and HEVC 58.6 and up in 99 of 100, but
-      one HEVC play with a frozen screen (`rk35xx-mainline.md`).
+      Nor a thread busy on the CPU: `perf record -a -g` through a round on the HK1 (2026-12-17,
+      6.1.172, one of 10 plays failed, `mse.full` 49.0) finds no unbroken run of 25 ms or more by
+      `Media`, `VideoFrameCompositor` or `VizCompositorThread` in the failing play, only in each
+      play's first 2 s of page start. Next: off-CPU stacks of those threads at a stall
+      (`sched_switch` with call graphs), with Chromium's symbols, which Debian's binary lacks. On
+      next2 (the HK1, the 3518D) the same: VP9 under 57 in 3 of 50 plays, H.264 and HEVC 58.6 and up
+      in 99 of 100, but one HEVC play with a frozen screen (`rk35xx-mainline.md`).
 - [ ] **Chromium starts in a few seconds**: what it loads (`ldd`, `LD_DEBUG=statistics`) and what it
       does at start on a box, network calls, a first run, component updates and services nothing on
       a TV box uses, measured and cut. Appendix below.

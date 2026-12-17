@@ -1793,3 +1793,13 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - The M2 Plus, 6.1.172, `stream.py`, four streams each: with `0010` 59.99, 60, 59.94, 59.99
   received, 52.5, 57.0, 53.2, 56.7 new; without 59.92, 59.94, 59.93, 59.87 and 53.1, 57.7, 56.9,
   56.3. None older or torn. The M2 Plus keeps `0010`.
+
+## 2026-12-17: Chromium's VP9 stalls on 6.1 are waits
+
+- The HK1, 6.1.172, the test EDID, `linux-perf` installed. `perf record -a -g -F 499` through
+  `browser.py --only '^vp9-4k60$'`: 9 of 10 plays 58.6 to 60.0 on screen, `mse.full` 49.0, 10.8
+  dropped. Unbroken on-CPU runs (samples under 2.5 periods apart) of 25 ms or more, by thread:
+  Chromium's start (as `runuser`) 0.8 to 1.0 s loading GTK's CSS, each play's renderer and GPU main
+  threads in its first 2 s; in the failing play (`Media` from 10320 s) none by `Media`,
+  `VideoFrameCompositor` or `VizCompositorThread`. labwc ran 51 to 84 ms once a play, at its start.
+  Debian's Chromium resolves to `[unknown]`: no symbols.
