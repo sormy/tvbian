@@ -1612,3 +1612,8 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   `full` play 0.0 (4.5 decoded a second); decoded 22.5 to 32.7 a second, dropped 17.0 to 24.4; the
   clock 0.32x to 0.65x. `board.md`'s 4K decode to NV12 is about 28 a second: the decoder's limit on
   this path.
+- The H313 on 6.18.68 (`chromium-gles2`, `tvb-va-driver` local; its desktop user is `wpe`, its
+  session restarted from a lock), `browser.py --only '^(vp9|h264|hevc)-4k60$'`, one round, 30 plays:
+  HEVC 23.9 to 54.0 on screen, VP9 29.2 to 54.2, both decoding 52.3 to 59.6 a second; H.264 6.7 to
+  17.0, decoding 23.9 to 31.2. `160px` highest in each (52.5 to 54.2 for HEVC and VP9), `page`
+  lowest.
