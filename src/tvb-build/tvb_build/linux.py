@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import re
+from fnmatch import fnmatchcase
 from pathlib import Path
 
-from tvb_build.recipe import KERNELS, Recipe
+from tvb_build.recipe import KERNELS, MODULE, Recipe
 
 # a kernel recipe's own files, apart from the build system's
 CONFIG = "config"
@@ -13,6 +14,8 @@ DEFCONFIG = "defconfig"
 FRAGMENT = "fragment"
 LOCALVERSION = re.compile(r'^CONFIG_LOCALVERSION="(.*)"$', re.MULTILINE)
 META = "linux-image-tvb-"
+# a module's Kernels when it names none
+EVERY_KERNEL = "*"
 NOT_SET = "# {} is not set"
 # a debug build's release, so it never replaces a release kernel in the debs or on a box
 DEBUG_SUFFIX = "-debug"
@@ -52,8 +55,14 @@ def release(chain: list[Recipe], version: str, debug: bool) -> str:
 
 
 def modules(kernel: Recipe, recipes: list[Recipe]) -> list[Recipe]:
-    """The out-of-tree drivers built against this kernel, by folder."""
-    return [r for r in recipes if kernel.name in r.fields.get(KERNELS, "").split()]
+    """The out-of-tree drivers built against this kernel: each module whose Kernels, folder names
+    or patterns, match it."""
+    return [
+        r
+        for r in recipes
+        if r.kind == MODULE
+        and any(fnmatchcase(kernel.name, k) for k in r.fields.get(KERNELS, EVERY_KERNEL).split())
+    ]
 
 
 def packages(chain: list[Recipe], drivers: list[Recipe], version: str, debug: bool) -> list[str]:

@@ -89,7 +89,8 @@ def build_all(
             kernel.KernelBuild(r, drivers, built, keys[r.relative], current).run()
         elif r.kind == recipe.MODULE:
             if folder:
-                raise recipe.RecipeError(f"{r.relative}: builds with {r.fields[recipe.KERNELS]}")
+                kernels = r.fields.get(recipe.KERNELS, linux.EVERY_KERNEL)
+                raise recipe.RecipeError(f"{r.relative}: builds with the kernels {kernels}")
         else:
             build.check_static(r, ours, current.debs, architecture())
             build.build(r, built, keys[r.relative], current)

@@ -76,7 +76,8 @@ top and a `series`, a line `<folder in the tree>:<patch>` where a patch applies 
 `-next` kernel names its base in `Extends`, taking its defconfig and fragment, its own fragment
 after. `Follow: longterm` or `stable` builds kernel.org's newest release of that kind, its series
 followed without a bump. Its version is its tree's Makefile's. A kernel's out-of-tree drivers,
-`packages/modules/<name>/` recipes, `Kind: module`, naming it in `Kernels`, build in its step into
+`packages/modules/<name>/` recipes, `Kind: module`, whose `Kernels` names it or a pattern matching
+it (`rk35xx*`; none is `*`, every kernel), build in its step into
 `tvb-<name>-modules-<kernelrelease>`; the metapackage depends on them, and a driver's change
 rebuilds every kernel it names. A local build is versioned `0+local`, a shadow's
 `<Debian's>~0+local`, below every published one and Debian's:

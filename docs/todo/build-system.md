@@ -101,7 +101,7 @@ From `watch`: `Source`, `Mode` (`git`, `http`), `Matching-Pattern`, `Component`,
 | `Build-Depends` | a shadow's, added to Debian's                   |
 | `Subdirs`       | paths of a git source, fetched blob-less        |
 | `Kind`          | `own`, `backport`, `shadow`, `kernel`, `module` |
-| `Kernels`       | kernels a module builds for                     |
+| `Kernels`       | kernels a module builds for, by name or pattern |
 | `Extends`       | a recipe this one inherits, as `-next` kernels  |
 | `Follow`        | a kernel's kernel.org release kind              |
 | `Make-Args`     | a module's make arguments                       |

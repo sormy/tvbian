@@ -40,6 +40,10 @@ class KernelRepo(unittest.TestCase):
         self.write("packages/modules/wifi/recipe", MODULE.format(COMMIT, "box box-next"))
         self.write("packages/modules/wifi/series", "src:wifi/w.patch\n")
         self.write("packages/modules/codec/recipe", MODULE.format(COMMIT, "other"))
+        self.write("packages/modules/panel/recipe", MODULE.format(COMMIT, "*-next"))
+        self.write(
+            "packages/modules/clock/recipe", MODULE.removesuffix("Kernels: {}\n").format(COMMIT)
+        )
         for name in ("linux/a.patch", "linux/b.patch", "linux/t.patch", "wifi/w.patch"):
             self.write(f"patches/{name}", name)
         subprocess.run(["git", "-C", str(self.root), "init", "-q"], check=True)
@@ -201,8 +205,12 @@ class Packages(KernelRepo):
 
     def test_modules_by_their_kernels(self) -> None:
         recipes = self.every()
-        box = self.load("packages/kernel/box")
-        self.assertEqual([m.name for m in linux.modules(box, recipes)], ["wifi"])
+        cases = [("box", ["clock", "wifi"]), ("box-next", ["clock", "panel", "wifi"])]
+        for name, expected in cases:
+            with self.subTest(name):
+                kernel_recipe = self.load(f"packages/kernel/{name}")
+                found = sorted(m.name for m in linux.modules(kernel_recipe, recipes))
+                self.assertEqual(found, expected)
 
     def test_a_published_kernel_s_debs_by_name(self) -> None:
         recipes = self.every()

@@ -59,12 +59,13 @@ A `kernel` recipe holds a `series` and, in `config/`, a `defconfig` and a `fragm
 `Extends` names the kernel recipe whose defconfig and fragment it builds on, its own fragment after,
 a later line winning. A fragment line `olddefconfig` drops fails the build. Its version is its
 tree's Makefile's, read at the commit alone. It makes `linux-image-<release>` and
-`linux-headers-<release>`, each `module` recipe naming it in `Kernels` built against its tree into
-`tvb-<name>-modules-<release>`, and `linux-image-tvb-<name>`, the metapackage depending on them at
-that exact version, whose `X-Tvb-Inputs` stands for the set; the release is the version and the last
-fragment's `CONFIG_LOCALVERSION`. A module's `Subdirs` are the folders `make M=` builds, its
-`Make-Args` that make's arguments, split as a shell would. A kernel's `Inputs` names, by glob, the
-repo files its build reads besides its own, such as the keys its fragment points the kernel at.
+`linux-headers-<release>`, each `module` recipe whose `Kernels` names it or a pattern matching it
+(none is `*`, every kernel) built against its tree into `tvb-<name>-modules-<release>`, and
+`linux-image-tvb-<name>`, the metapackage depending on them at that exact version, whose
+`X-Tvb-Inputs` stands for the set; the release is the version and the last fragment's
+`CONFIG_LOCALVERSION`. A module's `Subdirs` are the folders `make M=` builds, its `Make-Args` that
+make's arguments, split as a shell would. A kernel's `Inputs` names, by glob, the repo files its
+build reads besides its own, such as the keys its fragment points the kernel at.
 
 A kernel's or module's key holds what its build reads, not the files saying it: the options its
 defconfig and fragments end up setting, the commit its source resolves to, the patches it applies,
