@@ -102,6 +102,10 @@ The order to a desk worth announcing, each step done before the next:
 
 ## Chromium
 
+- [ ] **Chromium plays VP9, H.264 and HEVC at 4K60 on every family's boards and kernels, stably**:
+      `browser.py --only '4k60$'`, rounds in a row, on several boards a family: RK35xx on `rk35xx`,
+      `rk35xx-next` and `rk35xx-next2` first, then `sunxi64` and `meson64`, each on both its
+      kernels. Measured so far: the M2 Plus on 6.1, 30 of 30 in a round (2026-12-17).
 - [ ] **Chromium starts in a few seconds**: what it loads (`ldd`, `LD_DEBUG=statistics`) and what it
       does at start on a box, network calls, a first run, component updates and services nothing on
       a TV box uses, measured and cut. Appendix below.
