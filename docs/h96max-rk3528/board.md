@@ -214,7 +214,8 @@ SoC's blocks. No board here carries the AIC8800.
 - Nothing here has run on the box: every ❓ above.
 - The front clock LCD: clock on GPIO4 C4 and data on C3, by stock's driver code; the map is the H96
   Max boxes' in tm16xx-display's `devices/`, digits on grids 4 to 1, the symbols on grid 0. Unseen
-  lit.
+  lit. Stock's driver (2023 image) agrees on the grids and icons but puts segments a–g on bits 0–6,
+  where the tree has a, d and g on 3, 6 and 0.
 - The bundled remote: 12 buttons. `ir_key4` (`0x7f80`) is the one factory table holding exactly
   those buttons, and an owner's keys match it; its OK, home and mouse are canonical, the other
   tables the factory's. Its usercode is not yet read. On next2, the kernel keymap `rc-h96max-rk3528`
