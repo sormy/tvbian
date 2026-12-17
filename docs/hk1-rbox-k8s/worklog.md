@@ -1058,3 +1058,12 @@
 - It booted 6.1.172. The debug kernel and its module packages purged; the purge regenerated the menu
   with `default` on next2, put back on 6.1; `/var/lib/tvb-boot-once` and its initramfs hook removed;
   a reboot came back on 6.1.
+
+## 2026-12-17 — next2's out-of-tree modules deleted and reinstalled
+
+- Removing a test PHY module from next2's `updates/`, I deleted the whole directory: the
+  `tvb-aic8800`, `tvb-swt6621s` and `tvb-tm16xx` modules for 7.3.9 with it. Two next2 boots by
+  `kexec_once.py` then came up with no Wi-Fi and sat unreachable until a power cycle on port 0.
+- Reinstalled with `dpkg -i` from the host's `7.3.9-0+local` builds of 2026-12-16 (the kernel on the
+  box is 2026-12-14's, same version): every module file back, next2 on the network again, and
+  `display.py`'s `rotation` 17 passed, 3 refused, none wrong.
