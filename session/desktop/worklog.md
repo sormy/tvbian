@@ -1481,3 +1481,6 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   `aic8800_fdrv` 4.1: the H313 streams over Wi-Fi, Ethernet unplugged.
 - `strace -c` for 5 s on each sender: audio 1480 `sendmsg`, video 352. Audio sends each packet
   alone; 296 a second fits 200 Opus packets at 5 ms and Sunshine's 4+2 parity blocks.
+- Probe, `ctypes` on the box, 200-byte UDP packets to this Mac every 5 ms with 2 parity every
+  fourth, 20 s each: idle, 300 single sends 3.4 to 3.8 % of a core (kernel and user), 200 calls with
+  `sendmmsg` 3.5 to 4.2; during a stream (36.2 received) 20.2 against 19.1. Dropped.

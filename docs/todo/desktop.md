@@ -513,8 +513,10 @@ to probe:
       38.2 received; a 240-frame quantum, Sunshine's own 5 ms read, changes neither. Its audio
       sender makes 296 `sendmsg` calls a second, one a packet (200 Opus, about 100 parity), against
       the video sender's 70, and spends about 60 % of its time in the kernel's UDP send; encryption
-      4 %. To try, in a small program first: a block's last packet and its parity in one `sendmmsg`,
-      a third fewer calls. The H313's streams so far went over Wi-Fi, its Ethernet unplugged.
+      4 %. Batching is no lever: a Python program sending the same pattern (2026-12-17) costs 3.5 %
+      of a core idle and 20 % during a stream, and a block's last packet and its parity in one
+      `sendmmsg` 19 %: sends cost more on the busy box, not more of them. The H313's streams so far
+      went over Wi-Fi, its Ethernet unplugged.
 - [ ] **The H313 plays 1080p60 without drops while it streams**: its H.264 decoder and encoder share
       one video engine. mpv playing a 1080p60 H.264 clip drops 0 frames in 10 s while idle or while
       `wbcopy` captures 40 a second; while FFmpeg encodes 1616x1080 through VA at 55 a second, 112
