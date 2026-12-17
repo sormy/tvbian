@@ -4,6 +4,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **`pl330` cyclic DMA without underruns**, which carries I2S and S/PDIF: Armbian (2026-12-17)'s
+      `rockchip64` carries `general-pl330-01-fix-periodic-transfers`,
+      `-05-fix-unbalanced-power-down` and `-06-fix-buffer-underruns`; mainline lacks them. Next:
+      `xrun`s on a long HDMI playback on next2.
+- [ ] **`dw_wdt` across suspend**: Armbian (2026-12-17)'s `rockchip64` carries seven watchdog fixes
+      that assert its reset over system suspend and keep it deasserted when resume fails. Next:
+      next2's watchdog after a suspend cycle.
 - [ ] **`rk35xx-next` on Rockchip's newest 6.12**: `armbian/linux-rockchip`'s `rk-6.12-rkr1.1`
       carries 389 commits by Rockchip, to 2026-09-29, missing from `rockchip-linux/kernel`'s
       `develop-6.12` (June), which `rk35xx-next` follows: VOP2 writeback, dw-hdmi, DMC devfreq, MPP

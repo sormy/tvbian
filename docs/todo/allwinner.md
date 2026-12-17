@@ -4,6 +4,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **The H616's SRAM user waits for the SRAM driver**: `fw_devlink` knows no `allwinner,sram`
+      link, so Cedrus can probe before the SRAM controller. Armbian (2026-12-17)'s `sunxi` carries
+      `0013-of-property-fw_devlink-Support-allwinner-sram-links.patch` and
+      `0008-of-property-Fix-allwinner-sram-dependency-on-H616-an.patch`. Next: Cedrus's probe order
+      on the H313's boot log.
 - [ ] **`phy-sun4i-usb` disables PHY2's own clock after reaching it for another PHY**: on the H616
       (`needs_phy2_siddq`) it disables `phy->clk2` where it enabled `phy2->clk2` (7.3.6), so one
       clock runs for good and one is cut while in use. Armbian's 6.18 carries

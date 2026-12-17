@@ -5,6 +5,20 @@ below.
 
 ## Open
 
+- [ ] **`lima` recovers from a GPU fault**, on every Mali-400/450 box: Armbian (2026-12-17) carries
+      five fixes we lack, on 6.18 and 7.3:
+      `drm-lima-let-a-faulted-core-finish-its-bus-transactions-before-the-reset`,
+      `-flush-the-L2-cache-and-TLB-after-growing-the-heap`,
+      `-do-not-handle-a-GP-MMU-fault-as-an-out-of-heap-condition`,
+      `-cancel-a-pending-heap-recovery-in-the-timeout-handler` and
+      `-do-not-use-the-scheduler-entity-when-saving-an-error-task`. Next: a GPU fault or heap growth
+      provoked on the M20, before and after.
+- [ ] **`videobuf2` syncs an imported dma-buf's cache**: Armbian (2026-12-17) carries
+      `media-videobuf2-Fix-dmabuf-cache-sync-flush-in-dma-contig.patch`; ours carries only the sync
+      of new non-coherent buffers, on next2. Next: whether a decoder's CPU reader sees stale lines.
+- [ ] **The V4L2 JPEG parser's segment lengths**: Armbian (2026-12-17) carries
+      `drv-media-v4l2-core-v4l2-jpeg-fix-segment-length-handling-in-the-header-parser.patch`, for
+      every JPEG decoder using `v4l2-jpeg`.
 - [ ] **`display.py` takes the display from a running session**: on the M2 Plus (7.3.9, 2026-12-17),
       in a session started by greetd's autologin, `systemctl stop greetd` left labwc running in the
       user's login session, so `display_free` ran its checks beside it: every writeback commit
