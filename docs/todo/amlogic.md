@@ -410,3 +410,8 @@ kernel's `vdin` driver is the next source.
   at the old end, then set to the new end and bit 3 set again): 3 of 90 runs stop at 5 to 31
   pictures, the read pointer frozen mid-stream. Switching the fetch's pointer source while it
   streams stalls it; that route is out.
+- What the fetch holds while VP9 streams (6.18.68, a read at each packet write):
+  `HEVC_STREAM_CONTROL` 0x0eb14009 (bit 0 fetch on, bit 3 the parser's write pointer),
+  `HEVC_STREAM_FIFO_CTL` 0x2000xxxx: bit 29 alone above the low 16 bits, which move with the fetch's
+  fill (0x0808 to 0x4848). No hole size field shows beside bit 29 to widen; a guess at its bits is
+  the next probe only with a register description.
