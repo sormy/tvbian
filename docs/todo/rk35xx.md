@@ -44,9 +44,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       (`display.py` `cursor_over_afbc`, the HK1, 6.1, 2026-12-15), opaque or transparent but for a
       band. 👤 Next: a photo of the screen with the cursor over a paused full-screen video, to tell
       the HDMI path from the screen.
-- [ ] **6.1: writeback at 4K captures the frame shown, or refuses the capture.** A capture whose
-      FIFO filled is refused now; 1 large 32-bit capture of 140 on 6.1 still came back part black,
-      no FIFO-full seen for it. See the appendix.
 - [ ] **A 4K display on the R69 and the 3518.** Every RK3528 `board.dts` sets
       `esmart_lb_mode = [02]`, a 4K line buffer for Esmart0; the factory's `[03]` corrupts the right
       third of a 4K frame. ✅ on the 3518D only. Check `3840x2160p60` full-screen with no fringe on
@@ -151,7 +148,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - `drm-rockchip-vop2-writeback-overflow-fails`, 2026-12-14, the HK1, `AR24` at 2560 to 3840 wide,
   1080 and 2160 high, 30 and 60 Hz: 6.12.69 none of 100 wrong, the large ones refused; 6.1.172 one
   of 140 wrong, 3712x2160 at 30 Hz.
-- Open: how that one capture was spoiled without a FIFO-full the handler saw before it completed.
+- 2026-12-17, the HK1, 6.1.172 at 3840x2160p30: 1000 `AR24` captures at 3712x2160, 891 refused (FIFO
+  full, 523 such lines logged), 109 right, none wrong or unwritten. The one wrong capture of 140 did
+  not recur, where its rate predicts seven; the item is closed.
 
 ## Appendix: composite writeback on 6.1
 
