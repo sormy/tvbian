@@ -1503,9 +1503,9 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   on 6.1): VP9 under 57 in 3 of 50 plays (49.1, 51.6, 45.7, each 60 decoded, 9.0 to 15.4 dropped);
   H.264 and HEVC 58.6 and up in 99 of 100. The 100th, the 3518D's HEVC at 160 px: 0 flips in the
   window, the page's callback silent, 60.2 decoded (`rk35xx-mainline.md`).
-- The VP9 timing probe on next2 (the HK1): the same 5 frames over 16.7 ms as on 6.1, max 29.5. They
-  sit at frames 121, 241, 361 and 481 in every run (and once or twice 39, 43, 198): the clip's
-  keyframes, its largest packets, 266 to 280 KB against 36 KB mean.
+- The VP9 timing probe on next2 (the HK1): the same 5 frames over 16.7 ms as on 6.1, max 29.5. In 3
+  runs they sit at frames 43, 121, 241, 361 and 481 each time, and 39, 198 and 199 once each: the
+  clip's largest packets, 266 to 280 KB against 36 KB mean.
 - mpv on the same clips, the HK1 on next2, `--vo=dmabuf-wayland`, 600 frames: VP9 67 to 91 drops
   with 0, 6 or 16 `--hwdec-extra-frames`, HEVC 53 and 55, all the output's: a cause of mpv's own, no
   stand-in for Chromium's.
