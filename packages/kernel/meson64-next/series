@@ -89,6 +89,8 @@ drivers/staging/media/meson:meson-codecs/0078-vdec-h264-multi-counts-the-padding
 drivers/staging/media/meson:meson-codecs/0079-vdec-h264-multi-resumes-a-picture-on-one-free-buffer.patch
 drivers/staging/media/meson:meson-codecs/0080-vdec-h264-multi-ends-a-stall-at-400-ms.patch
 drivers/staging/media/meson:meson-codecs/0081-vdec-mpeg12-multi-workspace-holds-the-firmware-s-macroblock-row.patch
+drivers/staging/media/meson:meson-codecs/0082-vdec-vdec1-drains-its-pipelines-after-a-firmware-timeout.patch
+drivers/staging/media/meson:meson-codecs/0083-vdec-vdec1-switches-its-clock-only-while-powered.patch
 drivers/net/wireless/mediatek/mt76:mt76-mt7668/0001-mt76-sdio-support-a-part-that-counts-transmit-credit-in-frames.patch
 drivers/net/wireless/mediatek/mt76:mt76-mt7668/0002-mt76-sdio-let-a-driver-shorten-the-data-rings.patch
 drivers/net/wireless/mediatek/mt76:mt76-mt7668/0003-mt76-sdio-poll-for-transmit-credit-where-the-host-has-no-card-interrupt.patch

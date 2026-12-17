@@ -3172,3 +3172,5 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   `regmap_update_bits` and `usleep_range` before `clk_prepare`). As a `-debug` kernel by
   `kexec_once.py` after a reboot through the firmware, three cycles of 50 min, 384 stalls and
   aborts: no reset. Without it, four fresh boots of four reset within 3.5 min.
+- `0082` and `0083` on `meson64-next` 7.3.9, by `kexec_once.py` after a reboot through the firmware:
+  three cycles of 50 min (seven suite runs, 2 h 55 min), no reset.
