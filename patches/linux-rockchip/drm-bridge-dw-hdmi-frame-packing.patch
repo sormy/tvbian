@@ -1,0 +1,42 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] drm/bridge: dw-hdmi: Frame-packed 3D modes
+
+The VOP2 doubles a frame-packed mode's CRTC timings and scans out both
+views, but dw-hdmi timed the output from the mode's own lines, one
+view's worth: on an RK3528 a 1080p24 frame-packed mode went out with
+1080 active lines of 2205. Take the vertical timings from the CRTC's
+for such a mode. And send the vendor InfoFrame to an HDMI 2.0 sink too
+when the mode is 3D: it alone carries the 3D structure.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/drivers/gpu/drm/bridge/synopsys/dw-hdmi.c
++++ b/drivers/gpu/drm/bridge/synopsys/dw-hdmi.c
+@@ -2549,9 +2549,10 @@
+ 	u8 buffer[10];
+ 	ssize_t err;
+ 
+-	/* if sink support hdmi2.0, don't send vsi */
+-	if (hdmi_bus_fmt_is_yuv420(hdmi->hdmi_data.enc_out_bus_format) ||
+-	    hdmi->connector.display_info.hdmi.scdc.supported) {
++	/* an HDMI 2.0 sink needs no VSI, but for the 3D structure */
++	if (!(mode->flags & DRM_MODE_FLAG_3D_MASK) &&
++	    (hdmi_bus_fmt_is_yuv420(hdmi->hdmi_data.enc_out_bus_format) ||
++	     hdmi->connector.display_info.hdmi.scdc.supported)) {
+ 		hdmi_mask_writeb(hdmi, 0, HDMI_FC_DATAUTO0, HDMI_FC_DATAUTO0_VSD_OFFSET,
+ 				 HDMI_FC_DATAUTO0_VSD_MASK);
+ 		return;
+@@ -2782,6 +2783,13 @@
+ 	v_de_vs = mode->vsync_start - mode->vdisplay;
+ 	vsync_len = mode->vsync_end - mode->vsync_start;
+ 
++	/* Frame packing sends both views and the space between as one frame */
++	if ((mode->flags & DRM_MODE_FLAG_3D_MASK) == DRM_MODE_FLAG_3D_FRAME_PACKING) {
++		vdisplay = mode->crtc_vdisplay;
++		vblank = mode->crtc_vtotal - mode->crtc_vdisplay;
++		v_de_vs = mode->crtc_vsync_start - mode->crtc_vdisplay;
++	}
++
+ 	/*
+ 	 * When we're setting an interlaced mode, we need
+ 	 * to adjust the vertical timing to suit.

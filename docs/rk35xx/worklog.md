@@ -546,3 +546,13 @@ The vendor kernel, 6.1: its patches and fixes.
   cases pass, rotate-90 and rotate-270 AFBC whole and cropped included.
 - BG24 writeback passes on this kernel (`writeback_formats`); 3D frame packing goes out as one 2D
   picture, 1080 active lines of 2205, no 3D payload.
+
+## 2026-12-16 — Frame-packed 3D on 6.1
+
+- The vendor VOP2 doubles a frame-packed mode's CRTC timings and the connector offers the modes, but
+  the vendor dw-hdmi timed its output from the mode's own lines (1080 active of 2205 at 1080p24),
+  and it drops the vendor InfoFrame for any HDMI 2.0 sink, the 3D structure with it (payload 0).
+- `drm-bridge-dw-hdmi-frame-packing` (6.1) takes the vertical timings from the CRTC's for such a
+  mode and sends the vendor InfoFrame for a 3D mode to any sink. The HK1 by `kexec_once.py`:
+  1080p24, 720p60 and 720p50 frame packing 2205 and 1470 active lines, payload 64; rotation 16 of 16
+  beside.

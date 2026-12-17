@@ -17,6 +17,7 @@ the branch tip Rockchip has fixed part of two, so those carry only the rest.
 | `drm-rockchip-vop2-writeback-composite-refused`         | RK3528 writeback of the composite output refused: the engine writes none of it            |
 | `drm-rockchip-vop2-blend-none-ignores-pixel-alpha`      | a plane in the "None" blend mode blended by its pixels' alpha                             |
 | `drm-rockchip-vop2-rotation-counter-clockwise`          | rotate-90 and rotate-270 swapped on Cluster windows                                       |
+| `drm-bridge-dw-hdmi-frame-packing`                      | frame-packed 3D: both views' lines, and the 3D InfoFrame to HDMI 2.0 sinks                |
 | `drm-rockchip-tve-unknown-connector`                    | the AV jack, never sensed, seen as connected: the console 720x576 on HDMI                 |
 | `phy-rockchip-inno-usb2-supplies-before-vbus`           | a WARN at the USB2 PHY's deferred probe, its OTG VBUS put still on                        |
 | `drm-rockchip-tve-composite-connector`                  | the AV jack as `TV-1`, not `Composite-1` as on every other SoC                            |
