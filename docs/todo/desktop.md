@@ -156,10 +156,12 @@ decoder driver or in the VA driver.
       to 61 a second but shows 17 to 24 at 2256x1504, composited: meson's display refuses the VA
       driver's surfaces, from `/dev/dma_heap/system` (`drmPrimeFDToHandle` fails). Allocated from
       `default_cma_region` the video goes on `meson_overlay_plane` (libliftoff forced on): 53.0 to
-      55.5 on screen at full size, 46.4 to 48.7 full screen. With it the VA suite fails 27 checks,
-      wrong pictures among them; the released module fails 20 to 22 with the system heap too
-      (`h264-refs` 12.6 dB), so the heap's share is unmeasured: the suite once with each heap, on
-      one boot and module. Appendix below.
+      55.5 on screen at full size, 46.4 to 48.7 full screen. On 2026-12-17 the VA suite gave the
+      same verdict on every check both heaps reached, on one module each: 49 on the released module,
+      15 on tvbian-kernel's `0082`. All four runs reset the box: the system heap's in the damage
+      stage (after `damage.jpeg`), the contiguous heap's within 3 min (after `decode.h264-mbaff`,
+      and before the first damage clip). Whether the heap makes the reset come sooner: more runs
+      with each heap, once the reset is fixed. Appendix below.
 - [ ] **YouTube 4K60 at 60 fps, windowed and full screen**: Big Buck Bunny, `youtube.py`. On the M2
       Plus on next2 the best run kept the clock at 0.97× and decoded 53 a second, but showed 8.
       Known so far, in the appendix.

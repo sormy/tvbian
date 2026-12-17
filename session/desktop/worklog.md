@@ -1447,8 +1447,19 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   the session after.
 - Then 32 Chromium plays at 160 px, HEVC and VP9 1080p60, file and MSE, the same boot, kernel, stack
   and clips: 0 underruns, against 11 of 19 HEVC file plays before their probe. The DRM state,
-  `summary` and `active_regs` dumped 4 s into each play, all passing.- tvbian-kernel's lead, a
-  vendor `EOTF` left at an HDR curve on Cluster0: plane 124 has no `EOTF` property on 6.1.172
-  (`modetest -w 124:EOTF:2`: "PLANE 124 has no EOTF property"); its summary reads `eotf[0]`, SDR,
-  `pixel_blend_mode[0]`. A session restart and 3 more rounds: 0 underruns. Their probe had set zpos,
-  rotation and blend mode on Cluster0 and Esmart0 and made two modesets.
+  `summary` and `active_regs` dumped 4 s into each play, all passing.
+- tvbian-kernel's lead, a vendor `EOTF` left at an HDR curve on Cluster0: plane 124 has no `EOTF`
+  property on 6.1.172 (`modetest -w 124:EOTF:2`: "PLANE 124 has no EOTF property"); its summary
+  reads `eotf[0]`, SDR, `pixel_blend_mode[0]`. A session restart and 3 more rounds: 0 underruns.
+  Their probe had set zpos, rotation and blend mode on Cluster0 and Esmart0 and made two modesets.
+
+## 2026-12-17: the M20's heap A/B in the VA suite
+
+- Fresh boots, `tvb-va-driver` from `HEAD` (system heap) against the parked contiguous-heap patch.
+- Released `meson_vdec`: system heap 61 checks then a reset after `va.damage.jpeg`; contiguous 49
+  then a reset after `va.decode.vc1-main-multires`. Same verdict on all 49 shared.
+- tvbian-kernel's `0082` module (md5 `867263f27697`, insmodded): contiguous 15 checks then a reset
+  after `va.decode.h264-mbaff`; system heap 61 then a reset after `va.damage.jpeg`. Same verdict on
+  all 15 shared. The previous boot's journal ends with no oops each time.
+- The heap changes no check's verdict. Whether it brings the reset sooner is unmeasured; the patch
+  stays parked.
