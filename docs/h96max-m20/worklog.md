@@ -3232,3 +3232,6 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   the kernel log streamed to the host: 6 of 6 runs done, 711 to 713 s each, no reset, no oops.
   Before `0083` the same loop reset the box 2 times in 6 (2026-12-15). Six clean runs by chance at
   that rate is 9 %: six more follow.
+- Six more runs the same way: 6 of 6 done, 710 to 714 s, no reset, no oops. 12 clean runs where the
+  rate before `0083` predicts four resets; by chance 0.8 %. The resets were VDEC1's clock running
+  across its power transitions, as with 6.18's H.264 resets; the item is closed.

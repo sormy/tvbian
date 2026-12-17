@@ -6,20 +6,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Critical
 
-- [ ] **7.3.9 stays up through MPEG-2 decodes and short GLES runs**: on the M20, `meson64-next`
-      7.3.9 entered by `kexec_once.py`, a loop of a 640x360 MPEG-2 decode and 15 short GLES runs
-      (`gpuprobe.py` surface mesh) reset the box 2 times in 6 runs of 8 rounds (2026-12-15), 11 and
-      16 min after boot, silently, no oops. Both with `0081`; a third `0081` run, two without it and
-      one with a 1 MiB workspace stayed up. The firmware writes the same on 7.3.9 as on 6.18, to
-      0x423f8 at 4080 wide. 30 min of the GLES runs alone and of the decodes alone stayed up;
-      6.18.68 never reset. `pstore` held nothing after either reset, and says nothing: the kernels
-      lack `PSTORE_CONSOLE`, and the M20's RAM keeps no ramoops record across a firmware reset (a
-      `sysrq c` panic's log gone after its reboot, 2026-12-16). A build with `PSTORE_FTRACE`:
-      `record_ftrace` on, every function logged, reset the box within 2 min, nothing kept
-      (2026-12-16). So no trace kept in RAM can be read after a reset here. Next: the kernel log
-      streamed to the host during the loop, as caught the 6.18 H.264 reset; then 👤 a serial console
-      on the M20's UART.
-
 - [ ] **The HEVC core never left unusable until a reboot**: on the M20, 6.18.68-1, after VA suite
       runs with `meson_vdec` reloaded between them, every HEVC session aborts at its first header:
       `codec_hevc_process_segment_header` returns `EINVAL`, the firmware's parameters garbage (a POC
