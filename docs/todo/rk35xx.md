@@ -71,8 +71,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       15.0 new pictures, at 98 % idle, encoding HEVC by VA; 6.12.69 streams 60. `display.py`'s
       `writeback_stream` (1920x1080 NV12): with the session stopped, one run failed all 40 commits,
       2.9 captures a second; the next none, 39.5 a second, none written by the frame after.
-      Sunshine's first NV12 capture was refused once of two streams, falling back to RGB. Ranked Low
-      while no box ships 7.3.
+      Sunshine's first NV12 capture was refused once of two streams, falling back to RGB. The cap is
+      the patch's: a job ends three frame starts after its commit (`VOP2_WB_JOB_VSYNCS`), two in
+      flight (`VOP2_WB_JOB_MAX`), so at most 40 a second at 60 Hz, and each job's stop stops the
+      engine under the one after. Vendor 6.1 ends a job at its second frame start
+      (`fs_vsync_cnt == 2`). Next: tell from the hardware which frame start latched a job, so one
+      ends each frame. Ranked Low while no box ships 7.3.
 - [ ] **next2's writeback refuses rows it cannot pack**, as 6.1's and 6.12's
       `drm-rockchip-vop2-writeback-packed-rows` does: `writeback_unpacked` (1128 wide, pitch 1128)
       is taken and sheared on 7.3.9.
