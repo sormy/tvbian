@@ -7,6 +7,13 @@ it) and H.264 MVC (its second view is only for 3D).
 
 Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
 
+## High
+
+- [ ] **The screen keeps moving while Chromium plays.** Seen once, 2026-12-17, the 3518D on next2
+      7.3.9 by kexec: HEVC 4K60 at 160 px, 0 flips in the 10 s window while Chromium decoded 60.2 a
+      second; the page's frame callback never ran. The plays before and after showed 59.5 to 60; no
+      kernel or labwc message. Not in 89 other 4K60 plays on that boot.
+
 ## Medium
 
 - [ ] DDR rate changes that never hang the SoC, and a cooling device on them. BL31 v1.21, rkbin's
