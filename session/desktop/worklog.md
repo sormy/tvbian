@@ -1706,3 +1706,24 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   network drop, no rebuild; `hevc_vaapi` on `/dev/dri/va`; audio quantum 256, 0 cycles missed; order
   3546 frames, none older than the one before, none torn, 59.5 new pictures a second; output off
   refused, Sunshine the same pid.
+
+## 2026-12-17: Sunshine on 7.3.9
+
+- The M2 Plus, rk35xx-next2 7.3.9 (local build of 2026-12-16), entered by `kexec_once.py` from
+  6.12.69, itself a kexec: the box reset and came back on its default 6.1.172, 7.3.9 leaving no
+  journal, as `docs/rk35xx/worklog.md` recorded on 2026-12-14. From 6.1.172 it came up.
+- HDMI `disconnected` on 7.3.9 where 6.12 had it forced; forced with the test EDID.
+- `stream.py --seconds 60`: received 20.11, 15.2 new pictures a second, host latency 70.2 ms,
+  `h264_vaapi`: the VA driver offered no HEVC encode on mainline's `rkvenc`, whose formats and
+  `hevc_profile` menu have it. Sunshine's first NV12 writeback capture was refused, so it captured
+  RGB.
+- `backend_request.c` offers `VAProfileHEVCMain` encode where a stateful node takes HEVC. Installed
+  on the box: `vainfo` lists it; the stream encodes `hevc_vaapi`, received 21.97, 15.0 new pictures,
+  70.9 ms, the box 98 % idle, the capture NV12 by writeback, none refused. The encoder is not the
+  limit (`rkvenc` 72 a second at 1080p, `docs/rk35xx/worklog-mainline.md`).
+- `display.py --only writeback_stream,...` on 7.3.9: its session stop skipped labwc (`seatd` not
+  loaded, labwc in the user's scope), so the first two runs competed with it. With labwc stopped by
+  `pkill -x`: `writeback_stream` 40 of 40 commits failed, 2.9 a second; with `drm.debug=0x16`, run
+  again, none failed, 39.5 a second, none written by the frame after, the debug log naming no
+  refusal. `writeback_unpacked`, 1128 wide: taken and sheared, where 6.1 and 6.12 refuse it. Both
+  filed in `docs/todo/rk35xx.md`.

@@ -66,6 +66,16 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **next2's writeback captures each frame, so a stream reaches 60**: on the M2 Plus, 7.3.9 by
+      kexec from 6.1.172, a Sunshine stream of the 2256x1504 test screen receives 21.97 a second,
+      15.0 new pictures, at 98 % idle, encoding HEVC by VA; 6.12.69 streams 60. `display.py`'s
+      `writeback_stream` (1920x1080 NV12): with the session stopped, one run failed all 40 commits,
+      2.9 captures a second; the next none, 39.5 a second, none written by the frame after.
+      Sunshine's first NV12 capture was refused once of two streams, falling back to RGB. Ranked Low
+      while no box ships 7.3.
+- [ ] **next2's writeback refuses rows it cannot pack**, as 6.1's and 6.12's
+      `drm-rockchip-vop2-writeback-packed-rows` does: `writeback_unpacked` (1128 wide, pitch 1128)
+      is taken and sheared on 7.3.9.
 - [ ] **H.264 4:2:2 MBAFF decodes right on the RK3528**: luma exact, chroma wrong, U 17 and V 9 dB,
       on both drivers. next2 refuses it, and FFmpeg's `h264_rkmpp` on vendor 6.1 (`0079`).
 - [ ] **VDPU2 refuses an H.263 picture past its size, in the kernel.** No client sends one: MPP and

@@ -5,6 +5,10 @@ below.
 
 ## Open
 
+- [ ] **`display.py` takes the display from a running session**: on the M2 Plus (7.3.9, 2026-12-17),
+      in a session started by greetd's autologin, `systemctl stop greetd` left labwc running in the
+      user's login session, so `display_free` ran its checks beside it: every writeback commit
+      failed, 40 without a flip. Unmeasured on a box's own session.
 - [ ] **DDC/CI on every board, from one mechanism**: each board's own patch carries its DDC bus, and
       the HK1's lacked it unnoticed; a `display.py` check reaching the monitor at 0x37, no
       `ddcutil`.
