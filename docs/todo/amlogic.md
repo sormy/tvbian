@@ -67,10 +67,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       6.18.68-1 just after `h264-high`, `h264-main-cavlc` and `h264-baseline` passed: next came
       `h264-slices`, which this module decodes to 6 dB through aborts. Its journal was in RAM. The
       sixth, logged (18:16 UTC), ended the same way, in `h264-recover`: a stalled session's abort,
-      whose teardown skipped the pipeline drain. `0082` drains them there too: 15 suite runs over 6
-      h with no reset (2026-12-16, over `0078` to `0081`, so far fewer stalls than the released
-      module's). Committed to 6.18; closed by the release's soak. 7.3 (`meson64-next`) takes it
-      after its own run.
+      whose teardown skipped the pipeline drain. `0082` drains them there too, as the vendor does: 6
+      h of the suite with no reset, loaded 22 min after boot; but another session's two runs with it
+      reset the box minutes after a fresh boot, once in the decode stage after `h264-mbaff`, once
+      before `h264-recover` (2026-12-17). So `0082` is not the fix. Next: the suite from a fresh
+      boot with the log streamed, to catch a reset with `0082`.
 - [ ] **`meson-vdec`'s H.264 uses every CAPTURE buffer the client allocates**: it decodes into the
       first `capture_buf_count` alone (the DPB's need, 11 at least) and skips the rest, so a VA-API
       client holding surfaces starves it: on the M20, 6.18.68-1, `capture=11 allocated=24`, and the

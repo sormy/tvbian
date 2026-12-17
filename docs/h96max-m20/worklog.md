@@ -3139,3 +3139,12 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - An eighth, about 01:13 UTC, 3 min into a suite run after a cold boot, on the released module with
   a VA driver build using the contiguous heap: right after `va.decode.vc1-main-multires`, so in the
   damage stage's first clip, `h264-high`. Every logged or placed reset is in a damaged-H.264 case.
+
+## 2026-12-17 — `0082` does not hold
+
+- Another session, `0082`'s module insmodded right after a cold boot, the VA suite once per boot:
+  reset about 3 min in after `va.decode.h264-mbaff` (decode stage, before any damaged clip), and
+  again after `va.damage.jpeg`, before `h264-recover`. No panic or oops in the journal either time.
+- My 6 h soak with `0082` had loaded it 22 min after boot; the resets without it came at 1 h 50 min
+  and about 4 h, while these came minutes after a fresh boot. `0082`'s message no longer claims the
+  fix; it stays, as the vendor's own teardown.
