@@ -1692,3 +1692,7 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   (`finish_task_switch`), then `_raw_spin_unlock_irqrestore` 5.4 %, `__memcpy_generic` 3.8 %; by
   thread, Chromium's main 14.1 %, `VizCompositorTh` 7.6 %, `Media` 7.4 %. Plays: 29.7 and 27.5 on
   screen, 58.7 and 57.8 decoded; 24.0 and 57.1 under `perf`.
+- `perf record -a -g`, the same play: `__memcpy_generic`'s callers in `Media` are
+  `FFmpegH265ToAnnexBBitstreamConverter::ConvertPacket` 0.79 %, `DecoderBuffer::CopyFrom` 0.35 % and
+  `MojoDecoderBufferWriter`'s data pipe write 0.48 %: the compressed stream, no picture copied on
+  the CPU.

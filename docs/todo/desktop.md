@@ -102,8 +102,9 @@ The order to a desk worth announcing, each step done before the next:
       (62.8 % user, 33.8 % system) at their top 1344 MHz, 56 °C; Chromium's `Media` 50 %, GPU main
       37 %, `VizCompositor` 36 %, labwc 26 % of a core. `perf` finds no hotspot: the kernel's share
       is the threads' wakeups (`finish_task_switch` 7.5 %, `_raw_spin_unlock_irqrestore` 5.4 %),
-      `memcpy` 3.8 %. Next: who calls that `memcpy`, and which of Chromium's per-frame work a flag
-      can drop.
+      `memcpy` 3.8 %. That `memcpy` is the bitstream's: HEVC's conversion to Annex B, a decoder
+      buffer's copy and the pipe to the GPU process, not pictures. Next: which of Chromium's
+      per-frame work a flag can drop.
 - [ ] **The desk's sound outputs named, HDMI first**: on the M2 Plus PipeWire lists HDMI, S/PDIF and
       analog all as "Built-in Audio Stereo" (no ALSA UCM profile for these cards, so the fallback)
       and `art`'s default was analog; set to HDMI by hand, YouTube plays sound on next2.
