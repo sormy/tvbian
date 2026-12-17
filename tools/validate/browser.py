@@ -907,7 +907,7 @@ def play(
     # what WebKit counts is not what reaches the screen: a play is judged by the screen's flips
     if opened.flips is None:
         return f"UNTESTED: no screen; {measured}"
-    measured = f"{opened.flips:.1f} on screen, page {measured}"
+    measured = f"{opened.flips:.1f} of {clip_rate(clip)} on screen, page {measured}"
     if opened.underruns:
         return f"failed: {measured}, the display underran ({opened.underruns} kernel messages)"
     if opened.flips < clip_rate(clip) * PASS_SHARE or media < PASS_SHARE:
