@@ -209,3 +209,11 @@ remote:
 
 Stock's icons follow the framework's own state; nothing in the kernel lights them. The APP, KD and
 cog keys' codes still need a press on a real remote.
+
+The panel's map, from the same vmlinux. `Led_Time_Display` holds the font as one branch per digit,
+each setting or clearing the digit's bit at addresses 0–12; run over each branch, 0–9 give the
+standard a–g patterns with address 0 as a. The digit masks are a table (`0x80, 0x40, 0x20, 0x10`,
+left to right), the icon mask `0x08`. `MDrv_TM1623_ShowBoot` writes `00 00 e0 f0 f0 90 f0`, "boot"
+in that map, and `StandBy` `----`. `MDrv_Test`, the clock's timer, toggles address 8's icon bit: the
+colon. The aging test lights addresses 0, 2, 4, 6, 10 and 12, every icon but the colon.
+`Led_Tm1628_Display` sends `0x03`, `0x44`, then `0xc0`–`0xcd` one byte each; `Display_On` `0x8f`.

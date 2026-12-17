@@ -104,18 +104,30 @@ One user's unit, on the 2026-11-30 image booted from SD (the pull request's repo
 
 ## Front panel
 
-An AiP1628 on three wires. Each even address from 0 to 12 is one segment, and each bit is one digit.
-This is how stock's driver (`Led_Time_Display` and one switch per icon, in its vmlinux) drives it,
-and what an owner saw lighting it up:
+An AiP1628 bit-banged on three wires: PC2 data, PC7 clock, PC12 strobe, least significant bit first.
+Display address 2n is grid n, bit b is segment b; the odd addresses stay 0. Decoded from stock's
+vmlinux, where the font is code, not a table (`Led_Time_Display`, one switch per icon,
+`MDrv_TM1623_ShowBoot` writing "boot" as a check):
 
-| Element               | Address, bit                                  |
-| --------------------- | --------------------------------------------- |
-| segments a–g          | 0, 2, 4, 6, 8, 10, 12                         |
-| digits, left to right | bits 7, 6, 5, 4                               |
-| icons                 | bit 3                                         |
-| USB, card             | stock 0 and 2; one owner lit 4 and 6          |
-| Wi-Fi                 | stock 4 and 6, both                           |
-| APPS, Ethernet        | stock 10 and 12, also its HDMI and CVBS calls |
+| Element               | Grid, segment (address, bit)           |
+| --------------------- | -------------------------------------- |
+| segments a–g          | grids 0–6 (addresses 0, 2, …, 12)      |
+| digits, left to right | segments 7, 6, 5, 4                    |
+| USB icon              | grid 0, segment 3                      |
+| card icon             | grid 1, segment 3                      |
+| Wi-Fi icon            | grids 2 and 3, segment 3, both         |
+| colon                 | grid 4, segment 3; the clock blinks it |
+| APPS icon             | grid 5, segment 3                      |
+| Ethernet icon         | grid 6, segment 3                      |
+
+| Chip command | Stock sends                                    |
+| ------------ | ---------------------------------------------- |
+| mode         | `0x03`: 7 grids, 10 segments                   |
+| data         | `0x44`: fixed address, one byte at `0xc0`+addr |
+| display      | `0x8f`: on, brightness 7 of 7                  |
+
+The clock is hours and minutes, local time; standby shows `----`. One owner lit the USB and card
+icons at grids 2 and 3, against the driver's 0 and 1; one icon at a time on a box settles it.
 
 Stock's Android switches the icons itself: its framework writes `wlanled`, `ethernetled`, `usbled`,
 `cardled` and `appled` under the driver's `aw_vfd` node, which a vendor init script opens
