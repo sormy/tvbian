@@ -10,16 +10,17 @@ deletes old ones, so the newest, prerelease or not, is the base. `packages/deskt
 it so. Its build links LizardByte's own static FFmpeg, which the release pins and its configure step
 downloads.
 
-| Patch  | Does                                                              | Upstream |
-| ------ | ----------------------------------------------------------------- | -------- |
-| `0001` | an OpenGL 2.1 context when OpenGL 3 is refused, and its path      | not sent |
-| `0003` | a stream refused, not a crash, where no output is left to capture | not sent |
-| `0004` | an NV12 capture from the display's writeback, encoded in place    | not sent |
-| `0005` | Linux tray icons by name, from the icon theme                     | not sent |
-| `0006` | the next writeback frame asked for while this one is written      | not sent |
-| `0007` | a 2D texture attached on OpenGL 3.0 and 3.1                       | not sent |
-| `0008` | no flush of an encoder whose encode failed                        | not sent |
-| `0009` | a screencopy's capture buffers kept and copied into again         | not sent |
+| Patch  | Does                                                               | Upstream |
+| ------ | ------------------------------------------------------------------ | -------- |
+| `0001` | an OpenGL 2.1 context when OpenGL 3 is refused, and its path       | not sent |
+| `0003` | a stream refused, not a crash, where no output is left to capture  | not sent |
+| `0004` | an NV12 capture from the display's writeback, encoded in place     | not sent |
+| `0005` | Linux tray icons by name, from the icon theme                      | not sent |
+| `0006` | the next writeback frame asked for while this one is written       | not sent |
+| `0007` | a 2D texture attached on OpenGL 3.0 and 3.1                        | not sent |
+| `0008` | no flush of an encoder whose encode failed                         | not sent |
+| `0009` | a screencopy's capture buffers kept and copied into again          | not sent |
+| `0010` | the writeback's NV12 buffers kept, reused past the encoder's reads | not sent |
 
 On OpenGL 2.1 the function table's OpenGL 3 calls point at extensions lima has: framebuffer objects
 as `EXT_framebuffer_object`, each plane drawn through the one colour attachment, a clear as

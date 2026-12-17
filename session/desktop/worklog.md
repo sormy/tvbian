@@ -1779,3 +1779,17 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - After a `display.py` run the connector was left without the test EDID, at 1024x768: streams there
   received 59.1 to 59.4, 52.2 to 58.4 new. Discarded as a different size; it says the cost grows
   with the picture.
+- Sunshine `0010`: the writeback's NV12 buffers kept with their `wl_buffer`, as `0009` keeps RGB
+  ones, a buffer reused once no frame holds its lease and more than `NV12_IMPORTS_IN_FLIGHT` (8, the
+  encoder's imports kept for reading back) frames came after it. The earlier pool reused after 2
+  frames. Built on upstream 2026.1216.54335, so a baseline of the same release without `0010`.
+- The H313, VP9 clip, three streams each, in this order: with `0010` 58.43, 49.07, 57.9 received
+  (54.9, 44.9, 55.1 new); without 45.3, 45.43, 45.5 (44.4, 44.2, 45.0); with 58.42, 58.26, 58.61
+  (55.9, 56.4, 57.1). None older or torn in any. `strace -c` on `video::capture` mid-stream: no
+  `ioctl` in 3 s, so no allocation; `ppoll` 64 % of its system time.
+- The H313, `stream.py`'s H.264 clip, with `0010`: 52.16 received, 19.8 new pictures, 11 older; the
+  1024 quantum gave the same shape without `0010` (49, 18.8, 16 older): a faster stream takes the
+  engine from the clip's decode.
+- The M2 Plus, 6.1.172, `stream.py`, four streams each: with `0010` 59.99, 60, 59.94, 59.99
+  received, 52.5, 57.0, 53.2, 56.7 new; without 59.92, 59.94, 59.93, 59.87 and 53.1, 57.7, 56.9,
+  56.3. None older or torn. The M2 Plus keeps `0010`.

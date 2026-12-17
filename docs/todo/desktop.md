@@ -608,16 +608,12 @@ to probe:
 - [ ] **Panfrost refuses a dma-buf it cannot import**: given a `memfd`, `panfrost_bo_import` gets no
       GEM handle and dereferences the missing buffer (`pan_bo.c:494`): Sunshine crashed on the H313,
       where lima returns `EGL_BAD_ALLOC`. A Mesa patch upstream can take.
-- [ ] **Sunshine streams the H313's desktop at 60**: 35 to 38 received a second, host latency 62 to
-      69 ms, with the writeback at 59.7 (6.18.68-1, Sunshine `0004` sizing its buffer to whole
-      macroblocks). The encoder is not the limit: in a 28-a-second stream (2026-12-15, `v4l2_qbuf`
-      and `v4l2_dqbuf` traced) each encode took 8.9 ms median, 18.8 p90, a job in flight a third of
-      the time; Sunshine hands it no more: its capture thread waits on the writeback's interrupt and
-      on labwc, and labwc runs 2.3 s of every 4, a fifth of it importing Sunshine's NV12 buffer,
-      allocated anew each frame. Pooling it as `0009` pools RGB cut the imports tenfold but showed
-      old frames: the encoder reads an NV12 frame in place, so a buffer is reused only once its
-      encode is done. With a VP9 1080p60 clip playing instead of H.264: 40.9 to 41.4 received, 37.0
-      to 39.1 new pictures, 54 ms.
+- [ ] **Sunshine streams the H313's desktop at 60**: with Sunshine `0010` keeping the NV12 capture
+      buffers, 58.3 to 58.6 received a second, 55.9 to 57.1 new pictures, 46 ms host latency, none
+      older (2026-12-17, 6.18.68 with `0836` by kexec, a VP9 1080p60 clip, 1616x1080 from the
+      2256x1504 test screen); the same Sunshine without it 45.3 to 45.5. Left: the last few frames a
+      second, measured as before (the encoder's time, the capture thread's waits). An H.264 clip
+      takes the video engine from the encoder: its own item below.
 - [ ] **Moonlight shows a writeback stream's black as black**: its Vulkan renderer shows every
       stream as full range, so the writeback writes full range for a stream (`Broadcast RGB` on its
       connector, asked by wlroots `0010`) and Sunshine `0004` labels it so. On the H313 with

@@ -1,0 +1,238 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 17 Dec 2026 00:00:00 +0000
+Subject: [PATCH] linux/wlgrab: copy NV12 captures into the buffers of earlier
+ frames
+
+An NV12 capture from the display's writeback allocated a DMA-heap
+buffer and a wl_buffer for every frame, which the compositor imported
+anew. On the H313, at 1616x1080, the capture thread then had no idle
+time and held a stream to 45 frames a second.
+
+Keep the NV12 buffers with their wl_buffer, as RGB captures keep
+theirs. The encoder reads an NV12 capture in place and keeps its last
+imports to read back, so a buffer is reused only once no frame holds
+it and more frames than those imports came after it.
+---
+ src/platform/common.h          |  3 ++
+ src/platform/linux/vaapi.cpp   |  4 +-
+ src/platform/linux/wayland.cpp | 89 +++++++++++++++++++++++-----------
+ src/platform/linux/wayland.h   |  5 +-
+ 4 files changed, 68 insertions(+), 33 deletions(-)
+
+diff --git a/src/platform/common.h b/src/platform/common.h
+index 29af9d0..c285b11 100644
+--- a/src/platform/common.h
++++ b/src/platform/common.h
+@@ -82,6 +82,9 @@ namespace nvenc {
+ 
+ namespace platf {
+   // Limited by bits in activeGamepadMask
++  /// NV12 captures the VA encoder keeps imported, as it may read a few pictures back
++  constexpr std::size_t NV12_IMPORTS_IN_FLIGHT = 8;
++
+   constexpr auto MAX_GAMEPADS = 16;  ///< Maximum number of simultaneously tracked gamepads.
+ 
+   constexpr std::uint32_t DPAD_UP = 0x0001;  ///< Moonlight gamepad button mask bit for D-pad up.
+diff --git a/src/platform/linux/vaapi.cpp b/src/platform/linux/vaapi.cpp
+index 540ef3d..8ea8135 100644
+--- a/src/platform/linux/vaapi.cpp
++++ b/src/platform/linux/vaapi.cpp
+@@ -603,8 +603,6 @@ namespace va {
+     std::uint64_t sequence;  ///< Monotonic sequence used to recreate imported EGL resources.
+     egl::rgb_t rgb;  ///< Imported RGB image used before VAAPI conversion.
+ 
+-    /// Imported captures kept for the encoder, which may still read a few pictures back
+-    static constexpr std::size_t IMPORTS_IN_FLIGHT = 8;
+     std::deque<VASurfaceID> imported;  ///< Captures imported as surfaces, oldest first.
+ 
+     /**
+@@ -652,7 +650,7 @@ namespace va {
+         return -1;
+       }
+       imported.push_back(surface);
+-      if (imported.size() > IMPORTS_IN_FLIGHT) {
++      if (imported.size() > platf::NV12_IMPORTS_IN_FLIGHT) {
+         vaDestroySurfaces(va_display, &imported.front(), 1);
+         imported.pop_front();
+       }
+diff --git a/src/platform/linux/wayland.cpp b/src/platform/linux/wayland.cpp
+index ae4cabf..72b49aa 100644
+--- a/src/platform/linux/wayland.cpp
++++ b/src/platform/linux/wayland.cpp
+@@ -446,14 +446,7 @@ namespace wl {
+   void dmabuf_t::cleanup_gbm() {
+     copying = nullptr;
+     capture_buffers.clear();
+-    cleanup_nv12();
+-  }
+-
+-  void dmabuf_t::cleanup_nv12() {
+-    if (nv12_buffer) {
+-      wl_buffer_destroy(nv12_buffer);
+-      nv12_buffer = nullptr;
+-    }
++    nv12_buffers.clear();
+   }
+ 
+   dmabuf_t::capture_buffer_t::~capture_buffer_t() {
+@@ -465,7 +458,9 @@ namespace wl {
+         close(fd);
+       }
+     }
+-    gbm_bo_destroy(bo);
++    if (bo) {
++      gbm_bo_destroy(bo);
++    }
+   }
+ 
+   std::map<std::uint32_t, std::vector<std::uint64_t>> intersect_modifiers(
+@@ -909,33 +904,77 @@ namespace wl {
+     return true;
+   }
+ 
+-  bool dmabuf_t::create_and_copy_nv12(zwlr_screencopy_frame_v1 *frame) {
++  dmabuf_t::capture_buffer_t *dmabuf_t::reusable_nv12_buffer() {
++    // the encoder reads an NV12 capture in place, and may read its last imports back
++    constexpr std::size_t kept_from_reuse = platf::NV12_IMPORTS_IN_FLIGHT + 1;
++    if (nv12_buffers.size() <= kept_from_reuse) {
++      return nullptr;
++    }
++    const auto candidates_end = nv12_buffers.end() - kept_from_reuse;
++    const auto found = std::find_if(nv12_buffers.begin(), candidates_end, [this](const auto &candidate) {
++      return candidate->lease.use_count() == 1 && candidate->sd.width == static_cast<int>(nv12_width) && candidate->sd.height == static_cast<int>(nv12_height);
++    });
++    if (found == candidates_end) {
++      return nullptr;
++    }
++    std::rotate(found, found + 1, nv12_buffers.end());
++    return nv12_buffers.back().get();
++  }
++
++  dmabuf_t::capture_buffer_t *dmabuf_t::allocate_nv12_buffer() {
++    std::erase_if(nv12_buffers, [this](const auto &old) {
++      return old->lease.use_count() == 1 && (old->sd.width != static_cast<int>(nv12_width) || old->sd.height != static_cast<int>(nv12_height));
++    });
++
+     // rows packed: a writeback may have no stride register of its own
+     const std::uint32_t pitch = nv12_width;
+-    const std::uint32_t luma_size = pitch * nv12_height;
+     const int fd = dma_heap_alloc(nv12_buffer_size(pitch, nv12_height));
+     if (fd < 0) {
+       BOOST_LOG(warning) << "[wayland] No NV12 buffer from "sv << DMA_HEAP << ": "sv << std::strerror(errno);
+-      return false;
++      return nullptr;
++    }
++
++    auto buffer = std::make_unique<capture_buffer_t>();
++    buffer->sd.fds.fill(-1);
++    buffer->sd.fds[0] = fd;
++    buffer->sd.fourcc = DRM_FORMAT_NV12;
++    buffer->sd.width = static_cast<int>(nv12_width);
++    buffer->sd.height = static_cast<int>(nv12_height);
++    buffer->sd.modifier = DRM_FORMAT_MOD_LINEAR;
++    buffer->sd.pitches = {pitch, pitch};
++    buffer->sd.offsets = {0, pitch * nv12_height};
++    nv12_buffers.push_back(std::move(buffer));
++    return nv12_buffers.back().get();
++  }
++
++  bool dmabuf_t::create_and_copy_nv12(zwlr_screencopy_frame_v1 *frame) {
++    copying = reusable_nv12_buffer();
++    if (!copying) {
++      copying = allocate_nv12_buffer();
++      if (!copying) {
++        return false;
++      }
+     }
+ 
+     auto next_frame = get_next_frame();
+     next_frame->destroy();
+-    next_frame->sd.fourcc = DRM_FORMAT_NV12;
+-    next_frame->sd.width = nv12_width;
+-    next_frame->sd.height = nv12_height;
+-    next_frame->sd.modifier = DRM_FORMAT_MOD_LINEAR;
+-    next_frame->sd.fds[0] = fd;
+-    next_frame->sd.pitches = {pitch, pitch};
+-    next_frame->sd.offsets = {0, luma_size};
++    next_frame->sd = copying->sd;
++    next_frame->sd.fds.fill(-1);
++    next_frame->sd.fds[0] = fcntl(copying->sd.fds[0], F_DUPFD_CLOEXEC, 0);
++    next_frame->lease = copying->lease;
++    nv12_copy = true;
++
++    if (copying->buffer) {
++      copy_into(frame, copying->buffer);
++      return true;
++    }
+ 
+     auto params = zwp_linux_dmabuf_v1_create_params(dmabuf_interface);
+     for (std::uint32_t plane = 0; plane < 2; ++plane) {
+-      zwp_linux_buffer_params_v1_add(params, fd, plane, next_frame->sd.offsets[plane], pitch, 0, 0);
++      zwp_linux_buffer_params_v1_add(params, copying->sd.fds[0], plane, copying->sd.offsets[plane], copying->sd.pitches[plane], 0, 0);
+     }
+     zwp_linux_buffer_params_v1_add_listener(params, &params_listener, frame);
+     zwp_linux_buffer_params_v1_create(params, nv12_width, nv12_height, DRM_FORMAT_NV12, 0);
+-    nv12_copy = true;
+     return true;
+   }
+ 
+@@ -992,11 +1031,7 @@ namespace wl {
+     auto self = static_cast<dmabuf_t *>(zwlr_screencopy_frame_v1_get_user_data(frame));
+ 
+     zwp_linux_buffer_params_v1_destroy(params);
+-    if (self->nv12_copy) {
+-      self->nv12_buffer = buffer;
+-    } else {
+-      self->copying->buffer = buffer;
+-    }
++    self->copying->buffer = buffer;
+     self->copy_into(frame, buffer);
+   }
+ 
+@@ -1141,7 +1176,6 @@ namespace wl {
+       current_frame->is_shm = false;
+ 
+       copying = nullptr;
+-      cleanup_nv12();
+     }
+ 
+     zwlr_screencopy_frame_v1_destroy(frame);
+@@ -1198,7 +1232,6 @@ namespace wl {
+ 
+     // the buffer the compositor was to fill stays for the next copy
+     copying = nullptr;
+-    cleanup_nv12();
+     cleanup_shm();
+     get_next_frame()->destroy();
+ 
+diff --git a/src/platform/linux/wayland.h b/src/platform/linux/wayland.h
+index 2cb69ba..a81cc55 100644
+--- a/src/platform/linux/wayland.h
++++ b/src/platform/linux/wayland.h
+@@ -641,7 +641,6 @@ namespace wl {
+ 
+     bool init_gbm();
+     void cleanup_gbm();
+-    void cleanup_nv12();
+     bool create_and_copy_dmabuf(zwlr_screencopy_frame_v1 *frame);
+     bool create_and_copy_nv12(zwlr_screencopy_frame_v1 *frame);
+     void create_and_copy_shm(zwlr_screencopy_frame_v1 *frame);
+@@ -694,11 +693,13 @@ namespace wl {
+ 
+     capture_buffer_t *reusable_buffer();
+     capture_buffer_t *allocate_buffer();
++    capture_buffer_t *reusable_nv12_buffer();
++    capture_buffer_t *allocate_nv12_buffer();
+     void copy_into(zwlr_screencopy_frame_v1 *frame, wl_buffer *buffer);
+ 
+     std::vector<std::unique_ptr<capture_buffer_t>> capture_buffers;  ///< Least recently copied into first.
+     capture_buffer_t *copying {nullptr};  ///< The buffer the pending copy fills.
+-    wl_buffer *nv12_buffer {nullptr};  ///< The writeback's NV12 buffer the pending copy fills.
++    std::vector<std::unique_ptr<capture_buffer_t>> nv12_buffers;  ///< The writeback's, least recently copied into first.
+     zwlr_screencopy_frame_v1 *pending_copy {nullptr};  ///< Request whose copy is asked for and not yet answered.
+     bool y_invert {false};
+ 
+-- 
+2.56.1
+
