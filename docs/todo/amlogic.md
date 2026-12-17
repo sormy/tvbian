@@ -160,7 +160,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **HDMI 4096x2160@60 and YCbCr 4:2:0 on request**: mainline `meson` refuses the DCI 4K mode,
       and offers no colour-format property, so a client cannot ask for 4:2:0 to reach 4K60 at 10
       bits.
-- [ ] **Deep suspend, woken by a remote**: the GXLX2 offers `s2idle` only.
+- [ ] **Deep suspend, woken by a remote**: the GXLX2 offers `s2idle` only. Armbian's edge 7.3
+      (2026-12-17) carries `general-add-Amlogic-Meson-GX-PM-Suspend.patch` (system suspend through
+      GX's own PSCI `CPU_SUSPEND` argument) and `meson-gx-dts-add-support-for-GX-PM-and-VRTC.patch`:
+      next, try them on the M20.
 - [ ] **A DRM writeback connector on the VPU's VDIN1 loopback**, so a stream captures the whole
       screen, video planes included, with no GPU copy, as the Rockchip and Allwinner boxes do.
 - [ ] **`meson-venc`'s H.264 takes a screen capture's RGB**: its MFDIN converts 32-bit RGBX to YUV

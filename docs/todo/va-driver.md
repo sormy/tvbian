@@ -70,7 +70,9 @@ Highest first: a tier, then its items in order of reach.
       pictures for it are inexact (`amlogic.md`).
 - [ ] **`ffmpeg9 -hwaccel vaapi` on `meson-gxl` ends MPEG-2 and MPEG-4 with every picture**: the
       last 2 are lost at the end of the stream, at any `-hwaccel_output_delay`; Debian's FFmpeg 7.1
-      gets them.
+      gets them. For MPEG-2, Armbian's edge 7.3 (2026-12-17) carries
+      `general-meson-vdec-parse-queued-mpeg12-eos.patch`: three picture start codes after the
+      sequence end, for the firmware to give its last pictures; ours sends the sequence end alone.
 
 ### 2. Debian's programs playing on the hardware
 
