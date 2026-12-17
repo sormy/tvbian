@@ -1727,3 +1727,22 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   again, none failed, 39.5 a second, none written by the frame after, the debug log naming no
   refusal. `writeback_unpacked`, 1128 wide: taken and sheared, where 6.1 and 6.12 refuse it. Both
   filed in `docs/todo/rk35xx.md`.
+
+## 2026-12-17: the H313's stream and PipeWire's quantum
+
+- The H313 on the local 6.18.68 build (`0836` in the series since 2026-12-14, build 2026-12-16), its
+  image alone entered by `kexec_once.py --kernel=` from the installed 6.18.68 (`sun4i-drm` built
+  in), `wpe`'s session, the test EDID. `stream.py --seconds 60`, Sunshine `h264_vaapi`.
+- `pw-metadata -n settings 0 clock.force-quantum`, as `wpe`:
+
+  | Quantum | Received | New pictures | Older | Host latency | Cycles missed |
+  | ------- | -------- | ------------ | ----- | ------------ | ------------- |
+  | 256     | 38.75    | 39.1         | 0     | 62.3 ms      | 20            |
+  | 1024    | 49.14    | 18.8         | 16    | 59.3 ms      | 0             |
+  | 256     | 39.22    | 38.8         | 1     | 62 ms        | 24            |
+  | 1024    | 49.04    | 18.9         | 9     | 59 ms        | 0             |
+
+- mpv on the box alone, 12 s of the stream's clip at `--fs --hwdec=auto`: 14 frames dropped at
+  either quantum; the clip has no audio, so mpv's timing is not the audio clock's.
+- So the larger quantum leaves Sunshine more CPU to capture, and the screen fewer new pictures. Not
+  measured yet: labwc's commits a second, and which carry a new picture, during each.

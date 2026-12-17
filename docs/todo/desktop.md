@@ -569,7 +569,11 @@ to probe:
       4 %. Batching is no lever: a Python program sending the same pattern (2026-12-17) costs 3.5 %
       of a core idle and 20 % during a stream, and a block's last packet and its parity in one
       `sendmmsg` 19 %: sends cost more on the busy box, not more of them. The H313's streams so far
-      went over Wi-Fi, its Ethernet unplugged.
+      went over Wi-Fi, its Ethernet unplugged. PipeWire's quantum forced to 1024 (2026-12-17,
+      6.18.68 with `0836` by kexec, two streams each): received 49.0 and 49.1 against 38.8 and 39.2
+      at 256, but new pictures 18.8 and 18.9 against 39.1 and 38.8, 9 and 16 frames older than the
+      one before; mpv alone drops 14 in 12 s at either (the clip has no audio). Next: whether more
+      captures take labwc's commits from new pictures.
 - [ ] **The H313 plays 1080p60 without drops while it streams**: its H.264 decoder and encoder share
       one video engine. mpv playing a 1080p60 H.264 clip drops 0 frames in 10 s while idle or while
       `wbcopy` captures 40 a second; while FFmpeg encodes 1616x1080 through VA at 55 a second, 112
