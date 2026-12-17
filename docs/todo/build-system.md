@@ -234,7 +234,11 @@ Each checked by a payload diff against today's build; its scripts go with it.
    debs before Debian's. `packages/desktop/librice`, held: `Mode: git`, its commit in the key.
 
 1. ✅ Files: firmware, `base`, keyring, session.
-2. U-Boot, then boards.
+2. Boards: `tvb-<board>`, its U-Boot inside it as board data, never a package of its own. A U-Boot
+   recipe per SoC, outside `packages/` as it makes no package, holds its source, `series` and config
+   and makes nothing alone; each board builds it with its own tree and, on Allwinner, its factory
+   `boot0`'s DRAM settings, as a kernel builds its modules. A SoC's change rebuilds its boards, a
+   board's its own.
 3. ✅ Debian's sources, `libliftoff` first: `Mode: debian`, `Kind: shadow`, a series; held. Then
    `wlroots` and `labwc`: recipes in their `Build-Depends` order. Then `gstreamer`, and `mesa`: its
    `debian/control.in` stamped too. Then `wpewebkit`: sid's source (`Suite`), our librice added to
