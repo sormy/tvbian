@@ -4,6 +4,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **The 3518D's display does not underrun under a 4K60 video.** Seen once, 2026-12-17, on
+      6.1.172: Chromium's H.264 4K60 through MSE, full screen at 2256x1504 (test EDID), 10 underrun
+      messages, 59.9 on screen; not in 89 other 4K60 plays on it that night.
 - [ ] **The GPU keeps 800 MHz's speed after its clock has moved**: on the M2 Plus, 6.1, the core on
       SCMI, a fragment-heavy 1080p draw takes 28.9 ms fresh from boot and 40.0 ms at the same 800
       MHz once devfreq has set any lower rate, pinned back or not, devfreq and `scmi_clk_gpu`
