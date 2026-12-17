@@ -1542,3 +1542,13 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   rounds alike the threads sleep only in `futex_wait_queue`, `do_epoll_wait` or `0`; no `D` state.
   Whole-round shares within 4 points of each other except `VideoFrameCompo` running (21.2 % against
   12.4 %).
+- A trace with `base,mojom,ipc,sequence_manager` added, 3 rounds: 59.6, 59.4, 54.7. In the 54.7 play
+  the long slices moved: `Media` `OnVideoFrameDecoded` at most 49 ms; `ThreadController active` 393
+  ms on `Chrome_ChildIOThread`, 370 ms on `CrRendererMain`, 516 ms on `CrGpuMain`; nothing over 5 ms
+  traced inside the four stalls over 50 ms.
+- `perf sched record` over each of 14 untraced rounds (60.0 in 8, 59.8 to 59.9 in 3, 57.2, 54.3):
+  the worst wait for a core, the 59.9 round against the 54.3, `Media` 14.2 ms against under 13.4,
+  `VizCompositorThread` 13.4 against 16.6, Chromium's threads together 17.5 against 31.4, the
+  longest in the seconds Chromium starts. Not scheduling. Sunshine runs idle on the box throughout.
+- The `.149` debug package here is build ID `7722acc4…`; the box's `chromium` and `chromium.debian`
+  are `a38d37a6…`: no symbols for a profile.
