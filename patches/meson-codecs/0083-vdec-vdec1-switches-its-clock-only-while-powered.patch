@@ -1,0 +1,92 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 17 Dec 2026 00:00:00 -0500
+Subject: [PATCH] media: meson: vdec: vdec1 switches its clock only while
+ powered
+
+VDEC1 started its clock before powering the domain up and stopped it
+only after powering it down, and pulsed two of its resets just before
+isolating it: the clock ran across both power transitions. On the
+GXLX2 a VA test suite from a cold boot hung the bus within 3.5 min of
+a teardown in four boots of four, the last step logged the reset pulse
+or the isolation after it. The vendor's power sequence powers up, then
+starts the clock; and stops the clock, then powers down, with no reset.
+Do the same: three boots of 50 min each, no hang.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/vdec/vdec_1.c
++++ b/vdec/vdec_1.c
+@@ -313,10 +313,6 @@ static void vdec_1_power_off(struct amvdec_session *sess)
+ 
+ 	amvdec_dmc_close(core, core->platform->dmc_vdec_1);
+ 
+-	amvdec_write_dos(core, DOS_SW_RESET0, BIT(12) | BIT(11));
+-	amvdec_write_dos(core, DOS_SW_RESET0, 0);
+-	amvdec_read_dos(core, DOS_SW_RESET0);
+-
+ 	/* enable vdec1 isolation */
+ 	if (core->platform->revision == VDEC_REVISION_SM1)
+ 		regmap_update_bits(core->regmap_ao, AO_RTI_GEN_PWR_ISO0,
+@@ -326,6 +322,7 @@ static void vdec_1_power_off(struct amvdec_session *sess)
+ 				   GEN_PWR_VDEC_1_ISO, GEN_PWR_VDEC_1_ISO);
+ 	/* power off vdec1 memories */
+ 	amvdec_write_dos(core, DOS_MEM_PD_VDEC, 0xffffffff);
++	clk_disable_unprepare(core->vdec_1_clk);
+ 	/* power off vdec1 */
+ 	if (core->platform->revision == VDEC_REVISION_SM1)
+ 		regmap_update_bits(core->regmap_ao, AO_RTI_GEN_PWR_SLEEP0,
+@@ -342,8 +339,6 @@ static int vdec_1_stop_suspended(struct amvdec_session *sess)
+ 
+ 	vdec_1_power_off(sess);
+ 
+-	clk_disable_unprepare(core->vdec_1_clk);
+-
+ 	return 0;
+ }
+ 
+@@ -448,13 +443,7 @@ static int vdec_1_start(struct amvdec_session *sess)
+ 	struct amvdec_core *core = sess->core;
+ 	int ret;
+ 
+-	/* Configure the vdec clk to the maximum available */
+-	clk_set_rate(core->vdec_1_clk, 666666666);
+-	ret = clk_prepare_enable(core->vdec_1_clk);
+-	if (ret)
+-		return ret;
+-
+-	/* Enable power for VDEC_1 */
++	/* Enable power for VDEC_1, its clock only once the power is up */
+ 	if (core->platform->revision == VDEC_REVISION_SM1)
+ 		regmap_update_bits(core->regmap_ao, AO_RTI_GEN_PWR_SLEEP0,
+ 				   GEN_PWR_VDEC_1_SM1, 0);
+@@ -463,6 +452,12 @@ static int vdec_1_start(struct amvdec_session *sess)
+ 				   GEN_PWR_VDEC_1, 0);
+ 	usleep_range(10, 20);
+ 
++	/* Configure the vdec clk to the maximum available */
++	clk_set_rate(core->vdec_1_clk, 666666666);
++	ret = clk_prepare_enable(core->vdec_1_clk);
++	if (ret)
++		goto power_off;
++
+ 	/* enable VDEC Memories */
+ 	amvdec_write_dos(core, DOS_MEM_PD_VDEC, 0);
+ 	/* Remove VDEC1 Isolation */
+@@ -479,7 +474,15 @@ static int vdec_1_start(struct amvdec_session *sess)
+ 		return 0;
+ 
+ 	vdec_1_power_off(sess);
+-	clk_disable_unprepare(core->vdec_1_clk);
++	return ret;
++
++power_off:
++	if (core->platform->revision == VDEC_REVISION_SM1)
++		regmap_update_bits(core->regmap_ao, AO_RTI_GEN_PWR_SLEEP0,
++				   GEN_PWR_VDEC_1_SM1, GEN_PWR_VDEC_1_SM1);
++	else
++		regmap_update_bits(core->regmap_ao, AO_RTI_GEN_PWR_SLEEP0,
++				   GEN_PWR_VDEC_1, GEN_PWR_VDEC_1);
+ 	return ret;
+ }
+ 

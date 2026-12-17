@@ -3160,3 +3160,15 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - The vendor's `pm_vdec_legacy_power_off` for VDEC1 isolates, powers the memories down, stops the
   clock and powers off; it pulses no reset. Power-on resets the block whole (`0xfffffffc`). Next:
   the same module without the pulse, three fresh boots of 50 min each.
+
+## 2026-12-17 — The clock across VDEC1's power transitions
+
+- The debug module paced 100 ms after each step: two suite runs from a fresh boot, no reset. So a
+  race between steps, not one bad write.
+- The vendor's `pm_vdec_legacy_power_on` powers the domain, waits 10 µs, then starts the clock;
+  `pm_vdec_legacy_power_off` stops the clock before powering down, with no reset pulse. Ours started
+  the clock first and stopped it last, the clock running across both transitions.
+- `0083` follows the vendor's order (checked in the binary: `vdec_1_start` calls
+  `regmap_update_bits` and `usleep_range` before `clk_prepare`). As a `-debug` kernel by
+  `kexec_once.py` after a reboot through the firmware, three cycles of 50 min, 384 stalls and
+  aborts: no reset. Without it, four fresh boots of four reset within 3.5 min.
