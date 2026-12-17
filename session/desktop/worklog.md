@@ -1488,8 +1488,9 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 ## 2026-12-17: Chromium's 4K60 on three RK boards, 6.1
 
 - Held stack, 6.1.172, test EDID, `browser.py --only '4k60$'`: the M2 Plus 6 rounds, the HK1 and the
-  3518D 3 each. H.264 and HEVC 59.7 to 60.0 (the 3518D 57.6 to 59.7); VP9 short in 9 plays of 162
-  below 57 (41.8 to 55.8), all decoding 60 and dropping 8 to 19 a second.
+  3518D 3 each. H.264 and HEVC 59.7 to 60.0 (the 3518D 57.6 to 59.7); VP9 under 57 in 10 of 188
+  plays, with this night's other VP9 runs (41.8 to 56.8), all decoding 60 and dropping 8 to 19 a
+  second.
 - The 3518D and the HK1 lacked `wtype`: every full-screen play "not in full screen". Installed;
   `browser.py` now calls that untested (`7041146`).
 - Sampling every Chromium thread once a second in bash (forks) took over 2.5 s a pass and may have
