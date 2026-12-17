@@ -3191,3 +3191,6 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - The steps of about 4.6 s match the VA driver's `m2m_sync`: a picture not out within its wait, a
   drain (`SYNC_WAIT_MS` 1000) and a new session, repeated. So the decoder holds or drops damaged
   pictures without a word.
+- `v4l2` tracepoints over `header0` through VA: 8 `v4l2_qbuf` on OUTPUT (timestamps 2000 to 9000),
+  no CAPTURE queued, no `v4l2_dqbuf` at all in 4.7 s. The damaged first packet held the SPS, so no
+  source change came; and the input queued was never consumed or returned.
