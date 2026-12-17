@@ -36,15 +36,18 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
  	/* power off vdec1 */
  	if (core->platform->revision == VDEC_REVISION_SM1)
  		regmap_update_bits(core->regmap_ao, AO_RTI_GEN_PWR_SLEEP0,
-@@ -342,8 +339,6 @@ static int vdec_1_stop_suspended(struct amvdec_session *sess)
+@@ -340,11 +337,7 @@ static int vdec_1_power_off(struct amvdec_session *sess)
  
+ static int vdec_1_stop_suspended(struct amvdec_session *sess)
+ {
+-	struct amvdec_core *core = sess->core;
+-
  	vdec_1_power_off(sess);
  
 -	clk_disable_unprepare(core->vdec_1_clk);
 -
  	return 0;
  }
- 
 @@ -448,13 +443,7 @@ static int vdec_1_start(struct amvdec_session *sess)
  	struct amvdec_core *core = sess->core;
  	int ret;
