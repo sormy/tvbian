@@ -1803,3 +1803,14 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   threads in its first 2 s; in the failing play (`Media` from 10320 s) none by `Media`,
   `VideoFrameCompositor` or `VizCompositorThread`. labwc ran 51 to 84 ms once a play, at its start.
   Debian's Chromium resolves to `[unknown]`: no symbols.
+- `chromium-dbgsym` `156.0.8078.149-1~deb13u1` from `debian-security-debug` installed on the HK1.
+  `perf record -a -g -e sched:sched_switch`, filtered to `Media` and `VideoFrameCompo` switching out
+  or in, through `browser.py --only '^vp9-4k60$'` rounds: 30 plays passed in three rounds, the
+  fourth's `mse.full` failed at 44.2 on screen, 15.6 dropped, 60.0 decoded. Every wait of the two
+  threads over 20 ms is in `MessagePumpDefault::Run`'s `WaitableEvent::TimedWait`: idle, no lock.
+  Long idle waits (40 to 300 ms) a play: the failing play's `Media` 2 and `VideoFrameCompo` 2, the
+  clean plays' 0 to 3 and 2 to 6.
+- The GPU process's threads during a play: `chromium` (its main), `VizCompositorTh`, three
+  `ThreadPoolSingl`, `ThreadPoolForeg`, `ThreadPoolServi`, `ThreadPoolPrese`, `ThreadPoolAudio`,
+  `Chrome_ChildIOT`, `GpuWatchdog`, `HangWatcher`, `PerfettoTrace`, `mpp_dec_parser`, `mpp_dec_hal`.
+  Chromium's command line is one space-joined title: match `--type=gpu-process` as a substring.
