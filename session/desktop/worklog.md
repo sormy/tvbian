@@ -1527,3 +1527,18 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   (`CHUNK_DEMUXER_ERROR_APPEND_FAILED`, then "no supported source"): both probes' parts in the box's
   one clip folder. Removed the MP4 copies; a normal VP9 round then 10 of 10, 58.1 to 60. Not the
   container. A first run lost an hour to a lock taken while the box sat idle.
+- Tracing inside `browser.py`: `--trace-startup-format=json` wrote no file in 20 plays (flags from
+  `/etc/chromium.d` or the command line, the file in `/var/tmp` or the home, the stop delayed 10 s);
+  the same flags in a standalone launch wrote 6 to 8 MB. `--trace-startup-format=proto` with the
+  stop delayed 20 s wrote one. The M2 Plus on 6.12, VP9 4K60 full screen, 5 traced rounds: 58.4,
+  58.9, 58.5, 59.6, 55.5 on screen.
+- The 55.5 round's slices over 50 ms, by start: `VizCompositorThread` `Graphics.Pipeline` 208 ms at
+  731 ms, before any renderer stall; then `Media` `MojoVideoDecoder::OnVideoFrameDecoded` and
+  `VideoFrameCompositor` `VideoFrameSubmitter::OnBeginFrame` stalling 50 to 241 ms, six pairs
+  starting and ending within 0.1 ms of each other (1862.4 to 1983.5, 2944.0 to 3018.8): both wait on
+  one lock.
+- A sampler of those threads' state and `wchan` (`/proc`, aimed at 10 ms, reached about 13 a
+  second), 7 untraced rounds: 59.9, 59.8, 60.0, 59.7, 59.7, 59.0, 54.3. In the 60.0 and the 54.3
+  rounds alike the threads sleep only in `futex_wait_queue`, `do_epoll_wait` or `0`; no `D` state.
+  Whole-round shares within 4 points of each other except `VideoFrameCompo` running (21.2 % against
+  12.4 %).
