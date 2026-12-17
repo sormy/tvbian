@@ -138,3 +138,14 @@ never by elimination. A built-in vendor driver is read in the stock kernel itsel
 
 - `board.dtb` gains the base's BIU `fix` lines; not booted on this box. The same lines passed on the
   HK1 and its four siblings.
+
+## 2026-12-17 — the front panel's map from stock's driver
+
+- Stock's 2023 kernel, symbols rebuilt by `vmlinux-to-elf`: `LedShow` looks each character up in a
+  (character, byte) table, `0` as `0x3f`, and `FD655_Disp` writes characters 0 to 3 to commands
+  `0x6e` to `0x68`, grids 4 to 1. Segments a–g are bits 0–6, not tm16xx-display's `3 1 2 6 4 5 0`.
+- `/system/bin/FD655_Demo` writes the icon byte to grid 0: USB disk 1, pause 2, play 3, colon 4
+  (always on), `eth0` up 5, `wlan0` up 6. Bit 0, the timer the owner names, it never sets; the tree
+  keeps it as `alarm`.
+- `src/display-mapper`'s `rockchip-fd655` recipe maps the kernel to the same node. Both trees take
+  its segments; the panel is still unseen lit.
