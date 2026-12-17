@@ -74,8 +74,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       each teardown step (2026-12-17): the box hangs at VDEC1's power-off, whatever ended the
       session; VDEC1's clock ran across its power transitions, where the vendor's sequence powers up
       before starting it and stops it before powering down. `0083` does the same: three fresh boots
-      of 50 min each, no reset, where four of four had reset within 3.5 min. Closed by the release
-      that carries it, checked on it; 7.3 (`meson64-next`) after its own run.
+      of 50 min each, no reset, where four of four had reset within 3.5 min. On 7.3.9 too: three
+      fresh boots of 50 min, no reset. Closed by the release that carries it, checked on it.
 - [ ] **`meson-vdec`'s H.264 uses every CAPTURE buffer the client allocates**: it decodes into the
       first `capture_buf_count` alone (the DPB's need, 11 at least) and skips the rest, so a VA-API
       client holding surfaces starves it: on the M20, 6.18.68-1, `capture=11 allocated=24`, and the
