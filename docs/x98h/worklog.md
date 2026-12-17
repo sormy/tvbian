@@ -217,3 +217,12 @@ left to right), the icon mask `0x08`. `MDrv_TM1623_ShowBoot` writes `00 00 e0 f0
 in that map, and `StandBy` `----`. `MDrv_Test`, the clock's timer, toggles address 8's icon bit: the
 colon. The aging test lights addresses 0, 2, 4, 6, 10 and 12, every icon but the colon.
 `Led_Tm1628_Display` sends `0x03`, `0x44`, then `0xc0`–`0xcd` one byte each; `Display_On` `0x8f`.
+
+## 2026-12-17 — the front panel in the tree
+
+- `board.patch` adds stock's `aw_vfd` as a `spi-gpio` bus: PC7 clock, PC2 data, PC12 strobe, 3-wire,
+  least significant bit first. Its `display@0` is the node `src/display-mapper`'s `yxt-vfd` recipe
+  writes from stock's vmlinux. NAND and SPI0, the other users of those pins, stay disabled.
+- `tools/dtcx` took a digit's `segments` for phandles; it now knows them as numbers.
+- `tvb-tm16xx-modules` gains the SPI backend and builds for every kernel; not yet built for
+  `sunxi64`. Untested: no X98H here.

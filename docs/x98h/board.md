@@ -87,7 +87,7 @@ Marks show what the files prove. Anything that needs a running box stays ❓ unt
 | USB host                |  ❓  | one VBUS switch, PH8, for every port                                         |
 | S/PDIF                  |  ❓  | the controller only; no card yet                                             |
 | remote                  |  ✅  | a user's unit, 2026-12-17: 23 buttons, each its own key; APP, KD, cog unseen |
-| front panel             |  ❌  | a user's unit, 2026-12-17: dark; no panel node, `tm16xx` not for `sunxi64`   |
+| front panel             |  ❌  | a user's unit, 2026-12-17: dark, no node; the node now in, `tm16xx` not yet  |
 | LEDs                    |  ❓  | PH6 power, PH7 standby, colours unknown                                      |
 | recovery button         |  ❓  | PH9, stock's `sys_config` `recovery_key`; FEL in U-Boot                      |
 
@@ -131,8 +131,8 @@ icons at grids 2 and 3, against the driver's 0 and 1; one icon at a time on a bo
 
 Stock's Android switches the icons itself: its framework writes `wlanled`, `ethernetled`, `usbled`,
 `cardled` and `appled` under the driver's `aw_vfd` node, which a vendor init script opens
-(`ro.has.vfd=true`). Mainline has no such service, so each icon is an LED whose trigger says when it
-lights.
+(`ro.has.vfd=true`). Here each icon is an LED: `tvb-base`'s panel service lights Wi-Fi and Ethernet
+on their link and USB on a device plugged in; the card and APPS icons stay dark.
 
 ## Remote
 
