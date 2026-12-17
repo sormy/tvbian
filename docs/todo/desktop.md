@@ -108,30 +108,32 @@ The order to a desk worth announcing, each step done before the next:
       `browser.py --only '4k60$'`, rounds in a row, on several boards a family: RK35xx on `rk35xx`,
       `rk35xx-next` and `rk35xx-next2` first, then `sunxi64` and `meson64`, each on both its
       kernels. On 6.1.172 (2026-12-17, 2256x1504 test EDID): H.264 and HEVC 4K60 hold 59.7 to 60.0
-      in every layout on the M2 Plus, the HK1 and the 3518D, 232 plays (the 3518D 57.6 to 59.7); VP9
-      falls short: in 188 plays, 10 under 57, the worst 41.8, each decoding 59.7 to 60 and dropping
-      3.3 to 19.2 a second, at `page`, `overlay` and MSE. Through the VA driver alone (FFmpeg, the
-      HK1) VP9 decodes a frame in 11.4 ms median but takes 29 ms 5 to 7 times in 600 frames; HEVC
-      and H.264 never pass 15.1. The slow frames are the packets after each keyframe (frames 121,
-      241, 361, 481): superframes carrying a hidden reference frame of about 246 KB beside the shown
-      one, two decodes for one picture (1200 packets, 1212 frames); next2's V4L2 decoder alike (5
-      over 16.7 ms, max 29.5). A passing VP9 play drops 0.1 to 1.0 a second, one superframe every 2
-      s: as if Chromium holds no decoded frame ahead to cover one slow decode. The short plays are
-      not the superframes': a clip encoded without them (`-auto-alt-ref 0 -lag-in-frames 0`, 1200
-      packets, 1200 frames) fell to 40.3 and 54.3 as well. Nor WebM's: the same stream remuxed into
-      MP4 (`vp09`) fell to 46.3 and 44.7 in 60 plays. In a failing play's trace the renderer's
-      `MojoVideoDecoder::OnVideoFrameDecoded` (`Media`) and `VideoFrameSubmitter::OnBeginFrame`
-      (`VideoFrameCompositor`) stall 50 to 241 ms, often starting and ending at the same instant:
-      one lock. No watched thread of the GPU process or renderer waits in the kernel. Nor are they
-      starved of a core: `perf sched`'s worst wait for one is no longer in a failing play than in a
-      clean one. The frames reach labwc late: in a clean play labwc commits 0.6 ms after each flip
-      (median), in a failing one 7.5 ms after when the frame makes the next vblank and 24.2 ms when
-      it misses it, idle in its event loop meanwhile; the video stays on its plane, DDR at 786 MHz
-      and the GPU at 500 MHz throughout. Nor is the box short of CPU: the four cores 54.2 % busy in
-      a failing play, 55.6 % in clean ones, each Chromium thread alike. `--disable-gpu-vsync` leaves
-      it as it is: 3 of 50 plays under 57. Chromium is the late one: from labwc's frame callback to
-      its next commit, median 4.9 ms in a clean play, 15.2 and 16.1 ms in failing ones (its video
-      buffers back from labwc 41 to 44 ms after attach, reused after 290 to 340 ms: no shortage).
+      in every layout on the M2 Plus, the HK1 and the 3518D, 232 plays (the 3518D 57.6 to 59.7). On
+      6.12.69 (2026-12-17, entered by kexec from 6.1) the HK1 and the 3518D pass all 60 plays of one
+      round, VP9 included, 59.0 to 60.1. On 6.1.172 VP9 falls short: in 188 plays, 10 under 57, the
+      worst 41.8, each decoding 59.7 to 60 and dropping 3.3 to 19.2 a second, at `page`, `overlay`
+      and MSE. Through the VA driver alone (FFmpeg, the HK1) VP9 decodes a frame in 11.4 ms median
+      but takes 29 ms 5 to 7 times in 600 frames; HEVC and H.264 never pass 15.1. The slow frames
+      are the packets after each keyframe (frames 121, 241, 361, 481): superframes carrying a hidden
+      reference frame of about 246 KB beside the shown one, two decodes for one picture (1200
+      packets, 1212 frames); next2's V4L2 decoder alike (5 over 16.7 ms, max 29.5). A passing VP9
+      play drops 0.1 to 1.0 a second, one superframe every 2 s: as if Chromium holds no decoded
+      frame ahead to cover one slow decode. The short plays are not the superframes': a clip encoded
+      without them (`-auto-alt-ref 0 -lag-in-frames 0`, 1200 packets, 1200 frames) fell to 40.3 and
+      54.3 as well. Nor WebM's: the same stream remuxed into MP4 (`vp09`) fell to 46.3 and 44.7 in
+      60 plays. In a failing play's trace the renderer's `MojoVideoDecoder::OnVideoFrameDecoded`
+      (`Media`) and `VideoFrameSubmitter::OnBeginFrame` (`VideoFrameCompositor`) stall 50 to 241 ms,
+      often starting and ending at the same instant: one lock. No watched thread of the GPU process
+      or renderer waits in the kernel. Nor are they starved of a core: `perf sched`'s worst wait for
+      one is no longer in a failing play than in a clean one. The frames reach labwc late: in a
+      clean play labwc commits 0.6 ms after each flip (median), in a failing one 7.5 ms after when
+      the frame makes the next vblank and 24.2 ms when it misses it, idle in its event loop
+      meanwhile; the video stays on its plane, DDR at 786 MHz and the GPU at 500 MHz throughout. Nor
+      is the box short of CPU: the four cores 54.2 % busy in a failing play, 55.6 % in clean ones,
+      each Chromium thread alike. `--disable-gpu-vsync` leaves it as it is: 3 of 50 plays under 57.
+      Chromium is the late one: from labwc's frame callback to its next commit, median 4.9 ms in a
+      clean play, 15.2 and 16.1 ms in failing ones (its video buffers back from labwc 41 to 44 ms
+      after attach, reused after 290 to 340 ms: no shortage).
       `--enable-features=WaylandExternalBeginFrameSource` makes every play 20.3 to 20.5 on screen.
       Next: what Chromium waits on between the callback and the commit. On next2 (the HK1, the
       3518D) the same: VP9 under 57 in 3 of 50 plays, H.264 and HEVC 58.6 and up in 99 of 100, but

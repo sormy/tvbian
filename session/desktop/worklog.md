@@ -1658,3 +1658,20 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   `~/.config/labwc/environment` written for the libliftoff test held no such line and was read in
   place of `/etc/xdg`'s. Why this morning's greeter gave up with the connector forced on,
   `/dev/input` then unchecked: not known.
+
+## 2026-12-17: Chromium 4K60 on 6.12
+
+- rk35xx-next 6.12.69 built from HEAD. Installing it was not done (it moves the menu's default): its
+  kernel and module packages extracted under `/var/tmp/k612`, the modules (and the module packages'
+  `updates/`) copied to `/lib/modules/6.12.69-tvb-rk35xx`, an initrd made there by `mkinitramfs`,
+  entered by `kexec_once.py --kernel= --initrd= --tree=/usr/lib/tvb/board.dtb`; the menu's checksum
+  unchanged.
+- First entered from 7.3.9 (itself kexec'd from 6.1): on the HK1 VOP2 logged
+  `[drm:vop2_isr] *ERROR* BUS_ERROR irq err` at the 2256x1504p60 modeset, and reads of
+  `/sys/kernel/debug/dri/0/state` stayed in D state in `drm_modeset_lock`; labwc ran. Round: the
+  3518D 30 of 30 pass; the HK1 27 of 30, an H.264 `full` play whose page never reported, VP9 `full`
+  55.2 and `mse.overlay` 49.3.
+- Rebooted to the default 6.1.172, 6.12.69 entered from there: no BUS_ERROR, the state reads at
+  once: the lock was the 7.3.9 kexec's leftover. Round,
+  `browser.py --only '^(vp9|h264|hevc)-4k60$'`: the 3518D H.264 59.7 to 60.0, HEVC 59.3 to 60.0, VP9
+  59.0 to 60.0; the HK1 H.264 and HEVC 60.0 to 60.1, VP9 59.9 to 60.0; 60 of 60 pass.
