@@ -20,6 +20,7 @@ from elftools.elf.sections import Section, SymbolTableSection
 from elftools.elf.sections import Symbol as ElfSymbol
 from unicorn import (
     UC_ARCH_ARM64,
+    UC_HOOK_CODE,
     UC_HOOK_MEM_FETCH_UNMAPPED,
     UC_HOOK_MEM_READ_UNMAPPED,
     UC_HOOK_MEM_WRITE_UNMAPPED,
@@ -32,6 +33,7 @@ from unicorn.arm64_const import (
     UC_ARM64_REG_PC,
     UC_ARM64_REG_SP,
     UC_ARM64_REG_X0,
+    UC_ARM64_REG_X1,
     UC_ARM64_REG_X18,
 )
 from unicorn.unicorn import Uc
@@ -41,6 +43,7 @@ BASE = 0x10000000
 STUB = 0x08000000
 STACK = 0x09000000
 STACK_SIZE = 0x100000
+TEXT = 0x0A000000
 STEP_LIMIT = 10_000_000
 RETURN_ZERO = struct.pack("<II", 0xD2800000, 0xD65F03C0)  # mov x0, #0; ret
 RET = struct.pack("<I", 0xD65F03C0)
@@ -61,6 +64,7 @@ IMMEDIATE = {
 
 
 UnmappedHook = Callable[["Engine", int, int, int, int, object], bool]
+CodeHook = Callable[["Engine", int, int, object], None]
 
 
 class Engine(Protocol):
@@ -71,7 +75,14 @@ class Engine(Protocol):
     def mem_read(self, address: int, size: int) -> bytearray: ...
     def reg_write(self, reg_id: int, value: int) -> None: ...
     def reg_read(self, reg_id: int) -> int: ...
-    def hook_add(self, htype: int, callback: UnmappedHook) -> int: ...
+    def hook_add(
+        self,
+        htype: int,
+        callback: UnmappedHook | CodeHook,
+        user_data: object = None,
+        begin: int = 1,
+        end: int = 0,
+    ) -> int: ...
     def emu_start(self, begin: int, until: int, timeout: int = 0, count: int = 0) -> None: ...
 
 
@@ -215,11 +226,15 @@ class Image:
 
 
 def stubbed(image: Image, follow: re.Pattern[str]) -> bytes:
-    """The image with every function that does not match follow returning 0 at once."""
+    """The image with every function that does not match follow returning 0 at once.
+
+    An alias of a followed function, another name at its address, is not stubbed.
+    """
     memory = bytearray(image.memory)
-    for name, symbol in image.symbols.items():
+    running = {s.address for name, s in image.symbols.items() if follow.fullmatch(name)}
+    for symbol in image.symbols.values():
         offset = symbol.address - BASE
-        if symbol.function and not follow.fullmatch(name) and 0 <= offset < len(memory):
+        if symbol.function and symbol.address not in running and 0 <= offset < len(memory):
             stub = RETURN_ZERO if symbol.size >= len(RETURN_ZERO) else RET
             memory[offset : offset + len(stub)] = stub
     return bytes(memory)
@@ -240,17 +255,34 @@ class Machine:
         self.uc.mem_map(STUB, PAGE, UC_PROT_ALL)
         self.uc.mem_write(STUB, RETURN_ZERO * (PAGE // len(RETURN_ZERO)))
         self.uc.mem_map(STACK, 2 * STACK_SIZE, UC_PROT_ALL)
+        self.uc.mem_map(TEXT, PAGE, UC_PROT_ALL)
         self.uc.hook_add(
             UC_HOOK_MEM_READ_UNMAPPED | UC_HOOK_MEM_WRITE_UNMAPPED | UC_HOOK_MEM_FETCH_UNMAPPED,
             self.map_unmapped,
         )
+        self.writes: list[tuple[int, int]] = []
 
-    def call(self, function: str, arguments: Sequence[int]) -> None:
+    def record(self, function: str) -> None:
+        """Keep each call to function, stubbed, as the (command, byte) of its first arguments."""
+        address = self.image.symbol(function).address
+        self.uc.hook_add(UC_HOOK_CODE, self.recorded, None, address, address)
+
+    def recorded(self, uc: Engine, *_: object) -> None:
+        self.writes.append((uc.reg_read(UC_ARM64_REG_X0), uc.reg_read(UC_ARM64_REG_X1)))
+
+    def call(self, function: str, arguments: Sequence[int | str]) -> None:
+        """Run function to its return; a text argument is passed as a pointer to its bytes."""
         if len(arguments) > ARGUMENT_REGISTERS:
             raise EmulationError(f"{function}: more than {ARGUMENT_REGISTERS} arguments")
         returned = STUB + PAGE - len(RETURN_ZERO)
-        for register, value in enumerate(arguments):
-            self.uc.reg_write(UC_ARM64_REG_X0 + register, value)
+        text = TEXT
+        for register, argument in enumerate(arguments):
+            self.uc.reg_write(
+                UC_ARM64_REG_X0 + register, text if isinstance(argument, str) else argument
+            )
+            if isinstance(argument, str):
+                self.uc.mem_write(text, argument.encode() + b"\0")
+                text += len(argument) + 1
         self.uc.reg_write(UC_ARM64_REG_SP, STACK + STACK_SIZE)
         self.uc.reg_write(UC_ARM64_REG_X18, STACK + STACK_SIZE)
         self.uc.reg_write(UC_ARM64_REG_LR, returned)

@@ -1,0 +1,14 @@
+description = """Allwinner boxes' yxt_vfd kernel driver (vfd.c): a TM1623-family chip on three
+GPIOs, its digits drawn into Led_Buffer, each icon switched by its own function. Seen on the X98H."""
+symbols = ["Led_Time_Display", "Led_Buffer", "MDrv_TM1623_Init"]
+compatible = ["titanmec,tm1628"]
+digits = "Led_Time_Display(d0*10+d1, d2*10+d3)"
+ram = "Led_Buffer"
+
+[icons]
+usb = "usb_led_switch(1)"
+sd = "card_led_switch(1)"
+wlan = "wlan_led_switch(1)"
+apps = "app_led_switch(1)"
+lan = "ethernet_led_switch(1)"
+colon = "MDrv_Test(2)"

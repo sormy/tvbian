@@ -58,8 +58,39 @@ void blink_tick(void)
 	Led_Buffer[8] ^= 0x08;
 	show_time(12, 34);
 }
+
+static const struct { char key; unsigned char value; } characters[] = {
+	{'0', 0x3f}, {'1', 0x06}, {'2', 0x5b}, {'3', 0x4f}, {'4', 0x66},
+	{'5', 0x6d}, {'6', 0x7d}, {'7', 0x07}, {'8', 0x7f}, {'9', 0x6f},
+};
+
+__attribute__((noinline)) void chip_write(int command, int value)
+{
+	__asm__ volatile("" : : "r"(command), "r"(value));
+}
+
+__attribute__((noinline)) unsigned long text_length(const char *text)
+{
+	unsigned long length = 0;
+	while (text[length])
+		length++;
+	return length;
+}
+
+void led_show(const char *text)
+{
+	unsigned long length = text_length(text);
+	for (unsigned long place = 0; place < length && place < 4; place++)
+		for (int entry = 0; entry < 10; entry++)
+			if (characters[entry].key == text[place])
+				chip_write(0x6e - 2 * place, characters[entry].value);
+}
 """
 
+EXPECTED_WRITTEN_DIGIT = """\t\tdigit@0 {
+\t\t\treg = <0>;
+\t\t\tsegments = <4 0>, <4 1>, <4 2>, <4 3>, <4 4>, <4 5>, <4 6>;
+\t\t};"""
 EXPECTED_DIGIT = """\t\tdigit@0 {
 \t\t\treg = <0>;
 \t\t\tsegments = <0 7>, <1 7>, <2 7>, <3 7>, <4 7>, <5 7>, <6 7>;
@@ -94,12 +125,30 @@ class EmulatedModule(unittest.TestCase):
     def tearDown(self) -> None:
         self.directory.cleanup()
 
-    def map_display(self, *icons: str) -> subprocess.CompletedProcess[str]:
-        command = [sys.executable, "-m", "display_mapper", str(self.module), "--ram"]
-        command += ["Led_Buffer", "--compatible", "titanmec,tm1628"]
-        command += ["--digits", "show_time(d0*10+d1, d2*10+d3)"]
-        command += [f"--icon={icon}" for icon in icons]
+    def run_mapper(self, *options: str) -> subprocess.CompletedProcess[str]:
+        command = [sys.executable, "-m", "display_mapper", "map", str(self.module), *options]
         return subprocess.run(command, check=False, capture_output=True, text=True, cwd=PROJECT)
+
+    def map_display(self, *icons: str) -> subprocess.CompletedProcess[str]:
+        options = ["--ram", "Led_Buffer", "--compatible", "titanmec,tm1628"]
+        options += ["--digits", "show_time(d0*10+d1, d2*10+d3)"]
+        return self.run_mapper(*options, *(f"--icon={icon}" for icon in icons))
+
+    def test_digits_from_the_chip_writes_of_a_text_call(self) -> None:
+        options = ["--compatible", "fdhisi,fd655", "--writes", "chip_write"]
+        options += ["--digits", 'led_show(f"{d0}{d1}{d2}{d3}")']
+        cases = [("its length function followed", ["--follow", "text_length"], 0)]
+        cases += [("its length function returning 0", [], 1)]
+        for name, follow, status in cases:
+            with self.subTest(name):
+                result = self.run_mapper(*options, *follow)
+                self.assertEqual(result.returncode, status, result.stderr)
+                if not status:
+                    self.assertIn(EXPECTED_WRITTEN_DIGIT, result.stdout)
+
+    def test_no_recipe_matches_a_driver_of_its_own(self) -> None:
+        result = self.run_mapper()
+        self.assertIn("recipes matching: none; name one with --recipe", result.stderr)
 
     def test_digits_and_icons_from_the_driver_s_own_calls(self) -> None:
         result = self.map_display("usb=usb_switch(1)", "colon=blink_tick()", "lan=6,3")
@@ -118,9 +167,9 @@ class EmulatedModule(unittest.TestCase):
 
     def test_refuses_an_icon_it_cannot_read(self) -> None:
         cases = [
-            ("usb=usb_switch(d0)", "not integer arithmetic over digits: d0"),
+            ("usb=usb_switch(d0)", "not integer arithmetic or text over digits: d0"),
             ("usb=usb_switch(", "not a call: usb_switch("),
-            ("usb", "--icon usb: give <function>=<call> or <function>=<grid>,<segment>"),
+            ("usb", "--icon usb: give <name>=<call> or <name>=<grid>,<segment>"),
         ]
         for icon, message in cases:
             with self.subTest(icon=icon):

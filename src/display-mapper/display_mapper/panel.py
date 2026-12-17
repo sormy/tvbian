@@ -15,23 +15,47 @@ DIGIT_COUNT = 10
 FONT = ("abcdef", "bc", "abdeg", "abcdg", "bcfg", "acdfg", "acdefg", "abc", "abcdefg", "abcdfg")
 FONT_VARIANTS = {(6, "a"), (7, "f"), (9, "d")}
 
-# Bytes of display RAM per grid: two where a grid drives more than 8 segments.
-BYTES_PER_GRID = {
-    "fdhisi,fd620": 2,
-    "fdhisi,fd628": 2,
-    "princeton,pt6964": 2,
-    "titanmec,tm1618": 2,
-    "titanmec,tm1620": 2,
-    "titanmec,tm1628": 2,
-    "titanmec,tm1638": 2,
-    "wxicore,aip1618": 2,
-    "wxicore,aip1628": 2,
-    "fdhisi,fd650": 1,
-    "fdhisi,fd655": 1,
-    "fdhisi,fd6551": 1,
-    "titanmec,tm1650": 1,
-    "wxicore,aip650": 1,
-    "winrise,hbs658": 1,
+
+@dataclass(frozen=True)
+class Chip:
+    """A controller's display RAM: bytes per grid, and the command writing its first byte."""
+
+    bytes_per_grid: int
+    first_command: int
+    command_step: int
+
+    def ram(self, writes: Sequence[tuple[int, int]]) -> bytes:
+        """Display RAM after a driver's (command, byte) writes, the last write to an address won."""
+        memory = bytearray(GRIDS * self.bytes_per_grid)
+        for command, value in writes:
+            index, rest = divmod(command - self.first_command, self.command_step)
+            if rest or not 0 <= index < len(memory):
+                raise Unsolved(f"command {command:#x} is no display address")
+            memory[index] = value & 0xFF
+        return bytes(memory)
+
+
+GRIDS = 8
+TM1628 = Chip(bytes_per_grid=2, first_command=0xC0, command_step=1)
+TM1650 = Chip(bytes_per_grid=1, first_command=0x68, command_step=2)
+FD655 = Chip(bytes_per_grid=1, first_command=0x66, command_step=2)
+HBS658 = Chip(bytes_per_grid=1, first_command=0xC0, command_step=2)
+CHIPS = {
+    "fdhisi,fd620": TM1628,
+    "fdhisi,fd628": TM1628,
+    "princeton,pt6964": TM1628,
+    "titanmec,tm1618": TM1628,
+    "titanmec,tm1620": TM1628,
+    "titanmec,tm1628": TM1628,
+    "titanmec,tm1638": TM1628,
+    "wxicore,aip1618": TM1628,
+    "wxicore,aip1628": TM1628,
+    "fdhisi,fd650": TM1650,
+    "titanmec,tm1650": TM1650,
+    "wxicore,aip650": TM1650,
+    "fdhisi,fd655": FD655,
+    "fdhisi,fd6551": FD655,
+    "winrise,hbs658": HBS658,
 }
 BITS = 8
 
@@ -58,11 +82,11 @@ class Unsolved(Exception):
     pass
 
 
-def bytes_per_grid(compatible: Sequence[str]) -> int:
+def chip(compatible: Sequence[str]) -> Chip:
     for name in compatible:
-        if name in BYTES_PER_GRID:
-            return BYTES_PER_GRID[name]
-    raise Unsolved(f"no RAM layout known for {', '.join(compatible)}")
+        if name in CHIPS:
+            return CHIPS[name]
+    raise Unsolved(f"no display RAM layout known for {', '.join(compatible)}")
 
 
 def digit_frames(count: int) -> list[tuple[int, ...]]:

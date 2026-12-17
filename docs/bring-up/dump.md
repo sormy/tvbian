@@ -64,7 +64,8 @@ shell on stock is at hand.
    | apps                   | an APK driving the panel, by its package name                     |
 
    A driver found in code, built in, a module or a service, gives its map to `src/display-mapper`,
-   which writes the tm16xx tree node from the driver's own drawing calls.
+   which writes the tm16xx tree node from the driver's own drawing calls: `scan` names the recipe
+   that matches the driver, and a driver no recipe knows is mapped by hand and becomes one.
 
 ## Bites
 

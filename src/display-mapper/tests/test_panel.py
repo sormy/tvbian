@@ -5,13 +5,15 @@ from __future__ import annotations
 import unittest
 
 from display_mapper.panel import (
+    FD655,
     FONT,
     SEGMENTS,
+    TM1628,
     Led,
     PanelMap,
     Position,
     Unsolved,
-    bytes_per_grid,
+    chip,
     digit_frames,
     icon_positions,
     render,
@@ -92,16 +94,32 @@ class Icons(unittest.TestCase):
         self.assertEqual(icon_positions("usb", ram(set(), 2), ram(set(), 2), 2, set()), [])
 
 
-class Layout(unittest.TestCase):
-    def test_bytes_per_grid_from_the_first_known_compatible(self) -> None:
-        cases = [(["wxicore,aip1628", "titanmec,tm1628"], 2), (["fdhisi,fd6551"], 1)]
+class Chips(unittest.TestCase):
+    def test_the_layout_of_the_first_known_compatible(self) -> None:
+        cases = [(["wxicore,aip1628", "titanmec,tm1628"], TM1628), (["fdhisi,fd6551"], FD655)]
         for compatible, expected in cases:
             with self.subTest(compatible=compatible):
-                self.assertEqual(bytes_per_grid(compatible), expected)
+                self.assertEqual(chip(compatible), expected)
 
     def test_refuses_an_unknown_controller(self) -> None:
-        with self.assertRaisesRegex(Unsolved, "no RAM layout known for acme,x1"):
-            bytes_per_grid(["acme,x1"])
+        with self.assertRaisesRegex(Unsolved, "no display RAM layout known for acme,x1"):
+            chip(["acme,x1"])
+
+    def test_writes_land_by_command(self) -> None:
+        cases = [
+            ("FD655, one byte a grid", FD655, [(0x6E, 0x3F), (0x66, 0x10)], {0: 0x10, 4: 0x3F}),
+            ("TM1628, two bytes a grid", TM1628, [(0xC0, 0x80), (0xCD, 0x01)], {0: 0x80, 13: 1}),
+            ("the last write wins", FD655, [(0x68, 1), (0x68, 2)], {1: 2}),
+        ]
+        for name, controller, writes, expected in cases:
+            with self.subTest(name):
+                ram = controller.ram(writes)
+                self.assertEqual({i: v for i, v in enumerate(ram) if v}, expected)
+
+    def test_refuses_a_command_off_the_display(self) -> None:
+        for command in (0x67, 0x48, 0x76):
+            with self.subTest(command=hex(command)), self.assertRaises(Unsolved):
+                FD655.ram([(command, 1)])
 
 
 class Render(unittest.TestCase):

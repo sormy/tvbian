@@ -1,0 +1,17 @@
+description = """Rockchip boxes' fd655_dev kernel driver: an FD655 on two GPIOs, characters looked
+up in its character table and written to the chip by FD655_Disp. The icons are the fifth byte
+/system/bin/FD655_Demo writes to /dev/fd655_dev, its bits read from that program: USB disk
+present, pause, play, the colon always on, eth0 up, wlan0 up. Seen on the H96 Max RK3528."""
+symbols = ["LedShow", "FD655_Disp", "fd655_dev_write"]
+compatible = ["fdhisi,fd655"]
+digits = 'LedShow(f"{d0}{d1}{d2}{d3}", 0)'
+writes = "FD655_Disp"
+follow = "strlen"
+
+[icons]
+usb = "0,1"
+pause = "0,2"
+play = "0,3"
+colon = "0,4"
+lan = "0,5"
+wlan = "0,6"
