@@ -110,9 +110,13 @@ The order to a desk worth announcing, each step done before the next:
       falls short: in 188 plays, 10 under 57, the worst 41.8, each decoding 59.7 to 60 and dropping
       3.3 to 19.2 a second, at `page`, `overlay` and MSE. Through the VA driver alone (FFmpeg, the
       HK1) VP9 decodes a frame in 11.4 ms median but takes 29 ms 5 to 7 times in 600 frames; HEVC
-      and H.264 never pass 15.1. A passing VP9 play drops 0.1 to 1.0 a second, H.264 and HEVC none:
-      as if each slow decode costs a shown frame. Next: Chromium's frames held ahead of the screen
-      during a VP9 play.
+      and H.264 never pass 15.1. The slow frames are the clip's keyframes (frames 121, 241, 361,
+      481, its largest packets, 266 to 280 KB), on next2's V4L2 decoder alike (5 over 16.7 ms, max
+      29.5). A passing VP9 play drops 0.1 to 1.0 a second, one keyframe every 2 s: as if Chromium
+      holds no decoded frame ahead to cover one slow decode. Next: whether its decoder waits for a
+      free output surface while the display holds frames. On next2 (the HK1, the 3518D) the same:
+      VP9 short in 4 of 150 plays, H.264 and HEVC at 59.5 and up, but one HEVC play with a frozen
+      screen (`rk35xx-mainline.md`).
 - [ ] **Chromium starts in a few seconds**: what it loads (`ldd`, `LD_DEBUG=statistics`) and what it
       does at start on a box, network calls, a first run, component updates and services nothing on
       a TV box uses, measured and cut. Appendix below.
