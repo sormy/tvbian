@@ -3136,3 +3136,6 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - A seventh reset, on the released module, in another session's VA suite run 40 min after a cold
   boot (about 01:07 UTC): the last case done was `va.damage.jpeg`, and the next, which never
   reported, is `va.damage.h264-recover`. Three resets in that case now, none in 6 h with `0082`.
+- An eighth, about 01:13 UTC, 3 min into a suite run after a cold boot, on the released module with
+  a VA driver build using the contiguous heap: right after `va.decode.vc1-main-multires`, so in the
+  damage stage's first clip, `h264-high`. Every logged or placed reset is in a damaged-H.264 case.
