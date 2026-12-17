@@ -114,10 +114,12 @@ The order to a desk worth announcing, each step done before the next:
       241, 361, 481): superframes carrying a hidden reference frame of about 246 KB beside the shown
       one, two decodes for one picture (1200 packets, 1212 frames); next2's V4L2 decoder alike (5
       over 16.7 ms, max 29.5). A passing VP9 play drops 0.1 to 1.0 a second, one superframe every 2
-      s: as if Chromium holds no decoded frame ahead to cover one slow decode. Next: whether its
-      decoder waits for a free output surface while the display holds frames. On next2 (the HK1, the
-      3518D) the same: VP9 under 57 in 3 of 50 plays, H.264 and HEVC 58.6 and up in 99 of 100, but
-      one HEVC play with a frozen screen (`rk35xx-mainline.md`).
+      s: as if Chromium holds no decoded frame ahead to cover one slow decode. The short plays are
+      not the superframes': a clip encoded without them (`-auto-alt-ref 0 -lag-in-frames 0`, 1200
+      packets, 1200 frames) fell to 40.3 and 54.3 as well. Next: VP9 in MP4 against WebM, the one
+      other difference. On next2 (the HK1, the 3518D) the same: VP9 under 57 in 3 of 50 plays, H.264
+      and HEVC 58.6 and up in 99 of 100, but one HEVC play with a frozen screen
+      (`rk35xx-mainline.md`).
 - [ ] **Chromium starts in a few seconds**: what it loads (`ldd`, `LD_DEBUG=statistics`) and what it
       does at start on a box, network calls, a first run, component updates and services nothing on
       a TV box uses, measured and cut. Appendix below.

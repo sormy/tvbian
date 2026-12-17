@@ -1516,3 +1516,8 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - 6.12.69 (`rk35xx-next`) on the M2 Plus, installed beside 6.1 (default kept), by `kexec_once.py`, 3
   rounds: VP9 under 57 in 3 of 30 (52.8, 52.5, 44.1; 60 decoded, 8.0 to 19.0 dropped); H.264 and
   HEVC all 60 at 59.6 and up.
+- A/B on the M2 Plus on 6.12: the VP9 clip as made against one re-encoded without hidden frames
+  (`-auto-alt-ref 0 -lag-in-frames 0`, 1200 packets, 1200 frames, largest 217 KB), alternating: as
+  made 20 plays, 2 under 57 (41.4, 51.2); without 11 plays, 2 under 57 (40.3, 54.3). The superframes
+  are not the trigger. The rest of the 12 rounds were lost: this Mac lost the box from 06:46 to
+  07:31 UTC while the box played on (up 5671 s, Chromium starting every 22 s): host side.
