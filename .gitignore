@@ -24,5 +24,6 @@ __pycache__/
 # notes that can't be public: the owner's network and sessions
 *.local.md
 .ruff_cache
+.pytest_cache
 # an editor's own settings, for now
 /.vscode/
