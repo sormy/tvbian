@@ -1572,3 +1572,8 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   frame arrives, which comes later after each vblank in a failing play.
 - Today's VP9 4K60 full-screen rounds since the session restart: 62 of 66 at 59.5 or more, 4 under
   57 (43.1, 55.9, 42.4, 45.9).
+- Wrong turn: the M2 Plus's unreachable spells today were put down to this Mac sleeping. The third,
+  10:34:42 to 10:51:56 UTC, came with this Mac held awake by `caffeinate`, the box up 17732 s after,
+  `setup TXBA failed` four times in it: the box's Wi-Fi. Filed in `swt6621s.md`.
+- The flips-and-commits run ended at round 36 on that spell: 35 rounds, 34 at 59.5 or more, one
+  45.9.
