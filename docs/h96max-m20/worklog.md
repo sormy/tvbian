@@ -3180,3 +3180,14 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - 6.18.68-1 (2026-12-14, after `ebcee32`): `CONFIG_DRM_SIMPLEDRM=y`, and `/sys/class/drm` holds
   `card0` meson-drm and `card1` lima alone, no second display card. 7.3.9's build of today has it
   built in too. The item is closed.
+
+## 2026-12-17 — Damaged H.264 through VA: the time is in the client's waits
+
+- A 200 ms stall limit in `0080` again: the worklog already had it tried and dropped (17 of 20 over
+  3.5 s, against 15 at 400 ms). Reverted before any commit.
+- HEAD's module, the suite's `h264-high` clip damaged as the check does, through VA: `header0` 4.73
+  s and 0 pictures, `header1` 9.53 s (one abort, status 0x21), `sparse0` 17.97 s, `sparse2` 9.52 s,
+  `sparse3` 17.98 s and 29 pictures; clean 0.57 s. No stall logged in any.
+- The steps of about 4.6 s match the VA driver's `m2m_sync`: a picture not out within its wait, a
+  drain (`SYNC_WAIT_MS` 1000) and a new session, repeated. So the decoder holds or drops damaged
+  pictures without a word.

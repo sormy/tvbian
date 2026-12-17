@@ -83,9 +83,14 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       vendor's `vmh264.c` keeps a pool of 64 (`BUFSPEC_POOL_SIZE`) and gives the firmware only
       `mDPB.size` canvas positions, mapping a free buffer onto a free position per picture
       (`get_buf_spec_by_canvas_pos`); ours ties a buffer to a position for good.
-- [ ] **A damaged H.264 stream through VA within the damage check's 3.5 s**: on the M20 each stall
-      on a damaged header now ends at 400 ms (`0080`, was 2 s), but a damaged stream stalls several
-      times: `va.damage.h264-high` still over 3.5 s on 15 of 20 (2026-12-15).
+- [ ] **A damaged H.264 stream through VA within the damage check's 3.5 s**: the time is not the
+      kernel's stalls. On the M20, HEAD (2026-12-17), the 640x360 `h264-high` clip through VA,
+      damaged as the check does: header damage 4.7 s and no picture, sparse damage 9.5 to 18 s for
+      29 or 30, with no stall logged and at most one abort (firmware status 0x21); clean 0.57 s. The
+      times step by about 4.6 s, the VA driver's waits (`SYNC_WAIT_MS`, a drain and a new session
+      each) for pictures the decoder never hands out. Next: a V4L2 QBUF/DQBUF trace of a damaged
+      run, for what the decoder holds; a picture it cannot decode goes out marked damaged, not
+      silently dropped.
 - [ ] **`meson-vdec` keeps its pace beside `meson-venc`**: on the M20, 6.18.68-1, a 1080p60 H.264 VA
       decode's job (`amvdec_m2m_job_start` to `dst_buf_done`) takes a median 10.1 ms and at most
       12.4 alone, and a median 11.0, p99 19.3 and at most 20.5 beside an unpaced 1080p HEVC or H.264
