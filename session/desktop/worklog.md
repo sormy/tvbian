@@ -1577,3 +1577,9 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   `setup TXBA failed` four times in it: the box's Wi-Fi. Filed in `swt6621s.md`.
 - The flips-and-commits run ended at round 36 on that spell: 35 rounds, 34 at 59.5 or more, one
   45.9.
+- `/proc/stat` and each Chromium thread's ticks once a second, no tracer, 12 rounds after a session
+  restart (59.5 to 60.0 in 11, one 45.9): the four cores in the steady play 55.6 % busy in both kept
+  59.9 rounds, 54.2 % in the 45.9 one; `VizCompositorThread` 22, 22 and 20 %, `Media` 17 % in all
+  three, the renderer's main thread 16, 16 and 15 %. The box is not short of CPU.
+- The run ended at round 13 on a fourth Wi-Fi spell, 11:01:36 to 11:09:35 UTC, with no TXBA line in
+  it.
