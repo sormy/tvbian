@@ -75,8 +75,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       the patch's: a job ends three frame starts after its commit (`VOP2_WB_JOB_VSYNCS`), two in
       flight (`VOP2_WB_JOB_MAX`), so at most 40 a second at 60 Hz, and each job's stop stops the
       engine under the one after. Vendor 6.1 ends a job at its second frame start
-      (`fs_vsync_cnt == 2`). Next: tell from the hardware which frame start latched a job, so one
-      ends each frame. Ranked Low while no box ships 7.3.
+      (`fs_vsync_cnt == 2`). In one 7.3.9 boot with no session, `writeback_stream` failed 4 of 4
+      runs alike (40 failed, 40 without a flip, 2.9 a second); the nonblocking commits mostly
+      returned 0, one `EBUSY`. `vop2_wb_commit` takes slots in turn (`wb_job_index`), not the free
+      one, so it can overwrite a job still counting: that job's completion is lost and later ones
+      signal one off. Next: a job takes a free slot, and the hardware says which frame start latched
+      it, so one ends each frame. Ranked Low while no box ships 7.3.
 - [ ] **H.264 4:2:2 MBAFF decodes right on the RK3528**: luma exact, chroma wrong, U 17 and V 9 dB,
       on both drivers. next2 refuses it, and FFmpeg's `h264_rkmpp` on vendor 6.1 (`0079`).
 - [ ] **VDPU2 refuses an H.263 picture past its size, in the kernel.** No client sends one: MPP and
