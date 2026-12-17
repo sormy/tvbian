@@ -4,6 +4,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **6.1's dw-hdmi hotplug with no CEC adapter**: `repo_hpd_event()` reads
+      `hdmi->cec_adap->devnode` though the adapter is optional. Armbian's `rk-6.1-rkr7.2` guards it
+      with `cec_is_registered()` (`45d3aa003`). Next: whether any of our 6.1 trees leaves CEC off.
 - [ ] **`pl330` cyclic DMA without underruns**, which carries I2S and S/PDIF: Armbian (2026-12-17)'s
       `rockchip64` carries `general-pl330-01-fix-periodic-transfers`,
       `-05-fix-unbalanced-power-down` and `-06-fix-buffer-underruns`; mainline lacks them. Next:
