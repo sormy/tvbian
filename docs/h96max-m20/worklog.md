@@ -3133,3 +3133,6 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - The `0082` soak: 15 whole suite runs, 6 h 15 min, no reset; 946 stalls and aborts logged, against
   the released module's 20 000 in 1 h 50 min, as `0080` ends a stall at 400 ms. Before it, two
   resets in 6.5 suite-hours. Committed to 6.18's series.
+- A seventh reset, on the released module, in another session's VA suite run 40 min after a cold
+  boot (about 01:07 UTC): the last case done was `va.damage.jpeg`, and the next, which never
+  reported, is `va.damage.h264-recover`. Three resets in that case now, none in 6 h with `0082`.
