@@ -9,7 +9,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       each of three 7 s), none in the decoder; a local build with `linux-sunxi/0836` and `0296`, by
       kexec, drops 0 (2026-12-16). Closed by the next sunxi64 release, checked on it.
 - [ ] **H616 on 6.18: CEC reads no physical address** where 7.3 reads `1.0.0.0` from the same
-      monitor. 👤 a real screen: an EDID override reaches neither kernel's CEC.
+      monitor. 👤 a real screen: an EDID override reaches neither kernel's CEC. The code that sets
+      it is the same on both: `0103`'s `sun8i_hdmi_enc_hpd_notify`, the bridge connector's hotplug
+      path and `dw-hdmi-cec.c` (read 2026-12-17). Next: on the screen, whether 6.18 calls
+      `hpd_notify` with the screen connected (`/sys/kernel/debug/cec/cec0/status` after a replug).
 - [ ] **HDMI YCbCr 4:2:0 on request on 6.18**: its connector offers no colour-format property. 7.3
       offers RGB, 4:2:2 and 4:2:0 with `linux-sunxi/0299`, each sent as asked (`display.py`'s
       `color_format` on the H313, 2026-12-16).

@@ -3224,3 +3224,11 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - `va.decode.h264-refs` (x264 `-refs 6 -bf 3`): with `0084`, 30 of 30 identical through VA and
   GStreamer in all three runs (two on 6.18.68, one on 7.3.9); without it, failed in two of five HEAD
   runs. The 11-buffer limit was it; the item is closed.
+
+## 2026-12-17 — 7.3.9's MPEG-2 and GLES loop with `0083`
+
+- 7.3.9 `meson64-next` with `0083` and `0084`, entered by `kexec_once.py` after a reboot through the
+  firmware, each run 8 rounds of the 640x360 MPEG-2 decode and 15 `gpuprobe.py` surface mesh runs,
+  the kernel log streamed to the host: 6 of 6 runs done, 711 to 713 s each, no reset, no oops.
+  Before `0083` the same loop reset the box 2 times in 6 (2026-12-15). Six clean runs by chance at
+  that rate is 9 %: six more follow.
