@@ -1584,3 +1584,12 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 - The first entry hung out of reach: 7.3.9's `aic8800` modules were missing, so no Wi-Fi, and this
   box's `tvb-base` 9 has no trial guard. The journal, in RAM after 8 s, kept nothing past it. Back
   by a power cycle on the strip's port 5.
+
+## 2026-12-17 — Wi-Fi rate across 8 boots
+
+- 6.18.68-1, 8 reboots, each followed by 10 s of `iperf3` each way to a Mac on the same Wi-Fi
+  (channel 100, 40 MHz, signal −35 to −36 dBm). Seven boots: 157 to 175 Mbit/s up and 162 to 172
+  down, HE-MCS 11 both ways. Boot 6: up 157 at MCS 11, down 102 at HE-MCS 8.
+- The short side is the download, whose rate the access point picks; the Mac's own link is in the
+  path. One sample a boot says nothing of whether it lasts the boot. Next: on a short boot, the
+  download repeated for minutes, and the Mac's link read alongside.
