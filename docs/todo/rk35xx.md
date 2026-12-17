@@ -13,9 +13,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       RK3528's core, which has no extra address registers, so a macvlan or bridge port gets no
       unicast. Armbian's `rk-6.1-rkr7.2` carries `7a450901b` ("net: stmmac: don't claim
       IFF_UNICAST_FLT without address registers"), with `6a0a08dbd` for the PHY on resume.
-- [ ] **6.1's HDMI codec offers no capture**: `hdmi-codec` offers capture on an output-only port,
-      and PulseAudio's capture stream then turns playback mono. Armbian's `rk-6.1-rkr7.2` carries
-      `fb1076328`. Next: a stereo test tone through PipeWire on an RK3528 box, each channel checked.
 - [ ] **The 3518D's display does not underrun under a 4K60 video.** Seen once, 2026-12-17, on
       6.1.172: Chromium's H.264 4K60 through MSE, full screen at 2256x1504 (test EDID), 10 underrun
       messages, 59.9 on screen; not in 89 other 4K60 plays on it that night.

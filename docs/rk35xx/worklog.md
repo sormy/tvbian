@@ -565,3 +565,9 @@ The vendor kernel, 6.1: its patches and fixes.
   errno 22; `writeback_formats` takes AR24, RG24, RG16 and NV12 at 1920x1080, right.
 - `writeback_stream` in the same boot, no session running: 4 of 4 runs 40 failed, 2.9 a second, as
   before this change.
+
+## 2026-12-17: Armbian's fixes checked against our boxes
+
+- Armbian's `rk-6.1-rkr7.2` turns off `hdmi-codec`'s capture (`fb1076328`), as an advertised HDMI
+  capture made PulseAudio's playback mono. On the M2 Plus, 6.1.172: `arecord -l` lists no capture
+  device on any card, `rockchip,hdmi` included. Nothing to take.
