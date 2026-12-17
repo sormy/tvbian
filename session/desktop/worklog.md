@@ -1760,3 +1760,22 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   | 1024    | 49.0, 48.37  | 47.5, 47.0   | 0, 0  |
 
   8 % more for a 21 ms quantum against 5.3 ms: not taken.
+
+## 2026-12-17: what holds the H313's stream at 45
+
+- The H313, 6.18.68 local (with `0836`: `display.py` `writeback_stream` 59.7 a second, order whole,
+  despite the image's build stamp of 10:16 UTC 2026-12-14), the VP9 numbered clip, capture and
+  encode 1616x1080 from the 2256x1504 test screen: 43.4 to 45.1 received.
+- `top -H` mid-stream: 25 % idle; labwc 57.5 % of a core, mpv 33 % (its `lua/osc` 14 %), Sunshine's
+  `video::capture` 24 %, `session::video` 20 %, `audio` 17.5 %. `perf`: `__pi_clear_page` 3.2 % of
+  the box, all from `video::capture`'s `DMA_HEAP_IOCTL_ALLOC`.
+- The encoder, `v4l2_qbuf`/`v4l2_dqbuf` traced over 5 s: 46.9 frames a second, each 7.2 ms median
+  (9.6 p90, 12.5 max), busy 36 % of the time; a frame submitted every 21.7 ms median, the next one
+  arriving 14.2 ms after a packet. Not the limit.
+- `strace -T` on `video::capture`, 672 ms: no idle; 292 ms in system calls (`ppoll` 167, the heap
+  allocations 34 for 18, `close` 20, Wayland's `sendmsg` and `recvmsg` 53), 381 ms between them,
+  gaps of 3 to 10 ms after a `recvmsg`. Each frame allocates a buffer, closes one, and creates a
+  `wl_buffer` that labwc imports.
+- After a `display.py` run the connector was left without the test EDID, at 1024x768: streams there
+  received 59.1 to 59.4, 52.2 to 58.4 new. Discarded as a different size; it says the cost grows
+  with the picture.
