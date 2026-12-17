@@ -1463,3 +1463,16 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   all 15 shared. The previous boot's journal ends with no oops each time.
 - The heap changes no check's verdict. Whether it brings the reset sooner is unmeasured; the patch
   stays parked.
+
+## 2026-12-17: Sunshine's audio on the H313
+
+- Released 6.18.68, local `tvb-desktop` (its `pipewire-pulse.conf` had been missing: an older local
+  build, quantum 128; reinstalled), Sunshine `0009`, `stream.py --seconds 40`.
+- Only a session's first stream counts: `stream.py` ends with the output-off check, and without
+  `0831` the next stream in that session is frozen (18.8 received, 0.1 new pictures a second).
+- Per thread over 10 s of a stream, % of a core: Sunshine's audio sends 23.1, PipeWire's data loop
+  17.2, `pipewire-pulse` 13.4 and 13.1, WirePlumber 11.7, Opus 10.2. With no stream WirePlumber and
+  PipeWire use nothing.
+- Quantum 256 against 240 (`clock.force-quantum`), fresh session each, two rounds: 38.04 and 38.18
+  received against 37.47 and 38.17, 66 ms either way, 28 to 30 cycles missed against 27. No lever.
+- Sunshine's 11 to 13 % at idle was its start: after 2 min it has used 1.17 s in all.
