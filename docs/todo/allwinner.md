@@ -4,11 +4,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
-- [ ] **The H616 eMMC masks DATA0 while its clock changes**, as its SD hosts do: the H313's eMMC is
-      `sun50i-h616-emmc`, which `sunxi-mmc` matches by its A100 fallback, without `mask_data0`
-      (6.18.44 and 7.3.6). Without the mask, commands after a clock change can time out. Armbian's
-      6.18 carries `drv-mmc-sunxi-mask-data0-when-updating-the-clock-on-h616-emmc.patch`. Not seen
-      on a box: next, eMMC errors in the H313's logs, then the patch.
 - [ ] **`phy-sun4i-usb` disables PHY2's own clock after reaching it for another PHY**: on the H616
       (`needs_phy2_siddq`) it disables `phy->clk2` where it enabled `phy2->clk2` (7.3.6), so one
       clock runs for good and one is cut while in use. Armbian's 6.18 carries
@@ -33,6 +28,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **The H616 eMMC masks DATA0 while its clock changes**, as its SD hosts do: the H313's eMMC is
+      `sun50i-h616-emmc`, which `sunxi-mmc` matches by its A100 fallback, without `mask_data0`
+      (6.18.44 and 7.3.6). Without the mask, commands after a clock change can time out. Armbian's
+      6.18 carries `drv-mmc-sunxi-mask-data0-when-updating-the-clock-on-h616-emmc.patch`. Not seen
+      on a box: next, eMMC errors in the H313's logs, then the patch. The H313's journal holds 47
+      boots (2026-12-17) with no MMC error, its eMMC at HS200. Low until one shows.
 - [ ] **H616: H.264 4K30 in real time**, as the H616 manual lists ("HP@L4.2 up to 4K@30fps"; H313
       boxes' listings say the same, no H313 datasheet found), about 35 fps for headroom: 29 fps, so
       a 4K24 film plays in real time and only 4K30 H.264 falls short; with tiled references, a B
