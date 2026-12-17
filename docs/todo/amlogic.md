@@ -399,3 +399,14 @@ kernel's `vdin` driver is the next source.
   register switch alone does not reach it.
 - Not padding: the stream fetch reads past the write pointer and keeps what it read, so a header
   written there after is missed; 16 KiB of zeros lost as many.
+- 2026-12-17, HEAD (6.18.68, `0078`–`0083`), a 1080p VP9 clip of 120 through `vp9_v4l2m2m`: 2 of 60
+  runs give 119. Traced (`trace_printk` at each parser write and header interrupt): a lost run
+  misses the one header at a packet's start (packet 85, then 52). At that packet's write both runs
+  are alike: the microcode searching (`VP9_DEC_STATUS_REG` 0xff), the HEVC read pointer 304 bytes
+  behind the parser's write pointer, in the last packet's padding. The good run interrupts at the
+  new header (read pointer at its start plus 0x410); the lost run's read pointer runs to the
+  packet's end, no header seen. The search meets the packet while the parser is writing it.
+- Holding the fetch during the write (`HEVC_STREAM_CONTROL` bit 3 cleared, `HEVC_STREAM_WR_PTR` held
+  at the old end, then set to the new end and bit 3 set again): 3 of 90 runs stop at 5 to 31
+  pictures, the read pointer frozen mid-stream. Switching the fetch's pointer source while it
+  streams stalls it; that route is out.
