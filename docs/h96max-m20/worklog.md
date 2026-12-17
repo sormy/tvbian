@@ -3148,3 +3148,15 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - My 6 h soak with `0082` had loaded it 22 min after boot; the resets without it came at 1 h 50 min
   and about 4 h, while these came minutes after a fresh boot. `0082`'s message no longer claims the
   fix; it stays, as the vendor's own teardown.
+
+## 2026-12-17 — The teardown step it hangs at
+
+- `0082`'s module, a fresh boot, loaded at 35 s: reset 90 s into the suite, the log ending on an
+  H.264 stall (400 ms, VIFIFO level 2) and its abort, on a clean clip.
+- A debug module logging each VDEC1 teardown step (`dev_emerg`), a fresh boot: reset 173 s in, after
+  a clean VC-1 case's teardown (`stalled=0`). The last steps streamed: drained, DMC closed, the
+  `DOS_SW_RESET0` bits 11 and 12 pulse; "isolated" never came. So it is no H.264 stall, nor the
+  pipelines: the box hangs at that pulse or the isolation after it.
+- The vendor's `pm_vdec_legacy_power_off` for VDEC1 isolates, powers the memories down, stops the
+  clock and powers off; it pulses no reset. Power-on resets the block whole (`0xfffffffc`). Next:
+  the same module without the pulse, three fresh boots of 50 min each.
