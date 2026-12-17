@@ -116,10 +116,11 @@ The order to a desk worth announcing, each step done before the next:
       over 16.7 ms, max 29.5). A passing VP9 play drops 0.1 to 1.0 a second, one superframe every 2
       s: as if Chromium holds no decoded frame ahead to cover one slow decode. The short plays are
       not the superframes': a clip encoded without them (`-auto-alt-ref 0 -lag-in-frames 0`, 1200
-      packets, 1200 frames) fell to 40.3 and 54.3 as well. Next: VP9 in MP4 against WebM, the one
-      other difference. On next2 (the HK1, the 3518D) the same: VP9 under 57 in 3 of 50 plays, H.264
-      and HEVC 58.6 and up in 99 of 100, but one HEVC play with a frozen screen
-      (`rk35xx-mainline.md`).
+      packets, 1200 frames) fell to 40.3 and 54.3 as well. Nor WebM's: the same stream remuxed into
+      MP4 (`vp09`) fell to 46.3 and 44.7 in 60 plays. Next: a failing play's trace, when decoded
+      frames reach the renderer against when it shows them. On next2 (the HK1, the 3518D) the same:
+      VP9 under 57 in 3 of 50 plays, H.264 and HEVC 58.6 and up in 99 of 100, but one HEVC play with
+      a frozen screen (`rk35xx-mainline.md`).
 - [ ] **Chromium starts in a few seconds**: what it loads (`ldd`, `LD_DEBUG=statistics`) and what it
       does at start on a box, network calls, a first run, component updates and services nothing on
       a TV box uses, measured and cut. Appendix below.

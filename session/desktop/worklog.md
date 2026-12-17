@@ -1521,3 +1521,9 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   made 20 plays, 2 under 57 (41.4, 51.2); without 11 plays, 2 under 57 (40.3, 54.3). The superframes
   are not the trigger. The rest of the 12 rounds were lost: this Mac lost the box from 06:46 to
   07:31 UTC while the box played on (up 5671 s, Chromium starting every 22 s): host side.
+- VP9 in MP4 against WebM, the same stream remuxed (`-c copy`, `vp09`, Opus), the M2 Plus on 6.12, 6
+  rounds each alternating: MP4 60 plays, 2 under 57 (`fullscreen` 46.3 and 44.7); WebM 30 file
+  plays, 1 (`page` 55.4). WebM's MSE plays all failed to load in that run
+  (`CHUNK_DEMUXER_ERROR_APPEND_FAILED`, then "no supported source"): both probes' parts in the box's
+  one clip folder. Removed the MP4 copies; a normal VP9 round then 10 of 10, 58.1 to 60. Not the
+  container. A first run lost an hour to a lock taken while the box sat idle.
