@@ -1679,3 +1679,8 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   6.18.68 (menu checksum unchanged), the 2256x1504 test EDID, `wpe`'s session: 0 of 30 pass. HEVC
   22.9 to 48.7 on screen, VP9 28.2 to 51.7, both decoding 52.2 to 60.2 a second; H.264 6.1 to 15.1,
   decoding 24.9 to 30.6. As on 6.18.68 this morning: the kernel is not the difference.
+- On 7.3.9, a full-screen HEVC 4K60 play with `labwc -d` (a wrapper in `/usr/local/bin`, removed
+  after): 29.6 on screen, 58.3 decoded. 386 buffers "Failed to create texture, the buffer is left to
+  scan-out"; libliftoff's allocation with the video's layer on plane 35 reused from log line 1140 to
+  2099, most of the play. A DRM state read during an earlier play showed plane 35 with the video's
+  rectangle and `fb=0`, unexplained beside the log.

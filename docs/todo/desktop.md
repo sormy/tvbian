@@ -95,6 +95,10 @@ The order to a desk worth announcing, each step done before the next:
       VP9 4K60 decode 52.3 to 59.6 a second and show 23.9 to 54.2; H.264 4K60 decodes 23.9 to 31.2
       and shows 6.7 to 17.0. On 7.3.9 (entered by kexec from 6.18.68) the same: HEVC 22.9 to 48.7 on
       screen and VP9 28.2 to 51.7, decoding 52.2 to 60.2; H.264 6.1 to 15.1, decoding 24.9 to 30.6.
+      In Chromium the video is on a plane too: in a full-screen HEVC play on 7.3.9 (29.6 on screen,
+      58.3 decoded) labwc's debug log keeps the video's layer on plane 35 for most of the play, the
+      GPU unable to sample it (386 buffers "left to scan-out"): the loss is the plane path's, as
+      mpv's.
 - [ ] **The desk's sound outputs named, HDMI first**: on the M2 Plus PipeWire lists HDMI, S/PDIF and
       analog all as "Built-in Audio Stereo" (no ALSA UCM profile for these cards, so the fallback)
       and `art`'s default was analog; set to HDMI by hand, YouTube plays sound on next2.
