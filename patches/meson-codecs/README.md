@@ -89,6 +89,7 @@ in-tree: `patches/linux-meson/` `0002` puts meson-sm1-codecs's decoder under
 | `0079` | H.264 multi: a waiting picture resumes on one free CAPTURE buffer          |
 | `0080` | H.264 multi: a stall ended at 400 ms without progress, not 2 s             |
 | `0081` | MPEG-1/2 multi: a workspace that holds the firmware's macroblock row       |
+| `0082` | VDEC1: a timed-out session's teardown drains its pipelines too             |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |

@@ -3130,3 +3130,6 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - `0082` (a stalled session's teardown drains VDEC1's pipelines too) built into 6.18.68's
   `meson-vdec.ko`, over today's `0078` to `0081`, loaded 22 min after a cold boot; the same soak, up
   to 6 h, started 18:45 UTC. Two resets in 6 h 30 min of the suite without it.
+- The `0082` soak: 15 whole suite runs, 6 h 15 min, no reset; 946 stalls and aborts logged, against
+  the released module's 20 000 in 1 h 50 min, as `0080` ends a stall at 400 ms. Before it, two
+  resets in 6.5 suite-hours. Committed to 6.18's series.

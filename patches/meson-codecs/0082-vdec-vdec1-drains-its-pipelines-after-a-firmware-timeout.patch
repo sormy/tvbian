@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 16 Dec 2026 09:00:00 -0500
+Subject: [PATCH] media: meson: vdec: vdec1 drains its pipelines after a
+ firmware timeout
+
+A session whose firmware timed out was torn down without waiting for
+VDEC1's picture-write, deblock and motion-compensation pipelines, so
+VDEC1 was isolated and powered off with them mid-transfer: the hazard
+the clean path resets them for. On the GXLX2 a VA test suite looping
+over damaged H.264 reset the box twice in 6.5 h, each time just after a
+timed-out session's teardown; with the pipelines drained, 6 h with no
+reset. The vendor's amvdec_pg_enable(false) drains them on every
+power-off; do the same after a timeout.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/vdec/vdec_1.c
++++ b/vdec/vdec_1.c
+@@ -368,8 +368,7 @@ static int vdec_1_stop(struct amvdec_session *sess)
+ 	 * every scheduler yield.  Limit the register polling to final teardown
+ 	 * while VDEC1 is still clocked and before its isolation is asserted.
+ 	 */
+-	if (!READ_ONCE(sess->hardware_stalled))
+-		vdec_1_wait_pipeline_idle(core);
++	vdec_1_wait_pipeline_idle(core);
+ 
+ 	return vdec_1_stop_suspended(sess);
+ }

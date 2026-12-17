@@ -65,8 +65,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       clips alone, 240 decodes in 40 min (161 stalls, 206 pipeline resets), did not reset it. A
       fifth on 2026-12-16 between 16:26 and 16:29 UTC, in another session's VA suite run on
       6.18.68-1 just after `h264-high`, `h264-main-cavlc` and `h264-baseline` passed: next came
-      `h264-slices`, which this module decodes to 6 dB through aborts. Its journal was in RAM. Next:
-      the whole suite again until a second log.
+      `h264-slices`, which this module decodes to 6 dB through aborts. Its journal was in RAM. The
+      sixth, logged (18:16 UTC), ended the same way, in `h264-recover`: a stalled session's abort,
+      whose teardown skipped the pipeline drain. `0082` drains them there too: 15 suite runs over 6
+      h with no reset (2026-12-16, over `0078` to `0081`, so far fewer stalls than the released
+      module's). Committed to 6.18; closed by the release's soak. 7.3 (`meson64-next`) takes it
+      after its own run.
 - [ ] **`meson-vdec`'s H.264 uses every CAPTURE buffer the client allocates**: it decodes into the
       first `capture_buf_count` alone (the DPB's need, 11 at least) and skips the rest, so a VA-API
       client holding surfaces starves it: on the M20, 6.18.68-1, `capture=11 allocated=24`, and the
