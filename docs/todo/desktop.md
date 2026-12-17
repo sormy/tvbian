@@ -97,8 +97,13 @@ The order to a desk worth announcing, each step done before the next:
       screen and VP9 28.2 to 51.7, decoding 52.2 to 60.2; H.264 6.1 to 15.1, decoding 24.9 to 30.6.
       In Chromium the video is on a plane too: in a full-screen HEVC play on 7.3.9 (29.6 on screen,
       58.3 decoded) labwc's debug log keeps the video's layer on plane 35 for most of the play, the
-      GPU unable to sample it (386 buffers "left to scan-out"): the loss is the plane path's, as
-      mpv's.
+      GPU unable to sample it (386 buffers "left to scan-out"): the loss is not the GPU's. The CPU
+      is: during a full-screen HEVC play (27.5 to 29.7 on screen) the four cores are 3.1 % idle
+      (62.8 % user, 33.8 % system) at their top 1344 MHz, 56 °C; Chromium's `Media` 50 %, GPU main
+      37 %, `VizCompositor` 36 %, labwc 26 % of a core. `perf` finds no hotspot: the kernel's share
+      is the threads' wakeups (`finish_task_switch` 7.5 %, `_raw_spin_unlock_irqrestore` 5.4 %),
+      `memcpy` 3.8 %. Next: who calls that `memcpy`, and which of Chromium's per-frame work a flag
+      can drop.
 - [ ] **The desk's sound outputs named, HDMI first**: on the M2 Plus PipeWire lists HDMI, S/PDIF and
       analog all as "Built-in Audio Stereo" (no ALSA UCM profile for these cards, so the fallback)
       and `art`'s default was analog; set to HDMI by hand, YouTube plays sound on next2.

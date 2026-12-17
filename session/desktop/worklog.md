@@ -1684,3 +1684,11 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   scan-out"; libliftoff's allocation with the video's layer on plane 35 reused from log line 1140 to
   2099, most of the play. A DRM state read during an earlier play showed plane 35 with the video's
   rectangle and `fb=0`, unexplained beside the log.
+- The H313's CPU during a full-screen HEVC 4K60 play on 7.3.9, sampled once the video engine's clock
+  is on (`ve` enable count above 0; a sample 28 s after Chromium's start caught it idle): 3.1 %
+  idle, 62.8 % user, 33.8 % system; `ondemand` at the top step, 1344 MHz (85189 of the time units
+  there), 56 °C. Per thread: `Media` 50.4 %, the GPU process's main 37.2 %, `VizCompositor` 36.1 %,
+  a GPU `ThreadPool` 33.5 %, labwc 25.7 %. `perf record -a -F 499`, 6 s: no symbol above 7.5 %
+  (`finish_task_switch`), then `_raw_spin_unlock_irqrestore` 5.4 %, `__memcpy_generic` 3.8 %; by
+  thread, Chromium's main 14.1 %, `VizCompositorTh` 7.6 %, `Media` 7.4 %. Plays: 29.7 and 27.5 on
+  screen, 58.7 and 57.8 decoded; 24.0 and 57.1 under `perf`.
