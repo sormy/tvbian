@@ -1599,3 +1599,16 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   binary; its `begin_frame_source_wayland` logs compiled out): 20 rounds, all 20.3 to 20.5 on
   screen; the commit 0.4 ms after `done`, presented frames 3 refreshes apart 237 times in 316.
   Worse; dropped.
+
+## 2026-12-17 — the M20's Chromium at 4K60
+
+- 6.18.68, tvbian-kernel's `meson-vdec` with `0083` (`/var/tmp/meson-vdec-0083.ko`, md5
+  `15e2c2bf5bcf…`) loaded by `insmod`, local Mesa, `chromium-gles2` installed (lima is GLES 2:
+  `browser.py` found no browser without it), HDMI forced on with the 2256x1504 test EDID.
+- The test greetd config's session first failed to start: its greeter exited five times and hit the
+  start limit, the initial session never ran. After `systemctl reset-failed`, the same config with
+  each command's output sent to a file started labwc for `art`.
+- `browser.py --only '^(vp9|h264|hevc)-4k60$'`, one round, 30 plays: 5.9 to 11.6 on screen, one HEVC
+  `full` play 0.0 (4.5 decoded a second); decoded 22.5 to 32.7 a second, dropped 17.0 to 24.4; the
+  clock 0.32x to 0.65x. `board.md`'s 4K decode to NV12 is about 28 a second: the decoder's limit on
+  this path.

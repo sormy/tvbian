@@ -192,8 +192,11 @@ decoder driver or in the VA driver.
       same verdict on every check both heaps reached, on one module each: 49 on the released module,
       15 on tvbian-kernel's `0082`. All four runs reset the box: the system heap's in the damage
       stage (after `damage.jpeg`), the contiguous heap's within 3 min (after `decode.h264-mbaff`,
-      and before the first damage clip). Whether the heap makes the reset come sooner: more runs
-      with each heap, once the reset is fixed. Appendix below.
+      and before the first damage clip). The reset is fixed in `0083` (meson64 `d11f7b9`): next,
+      more runs with each heap on it. At 4K60 (6.18.68, `0083`'s module, the system heap) H.264,
+      HEVC and VP9 decode 22.5 to 32.7 a second and show 5.9 to 11.6, one HEVC play nothing: the
+      S905L3 decodes 4K to NV12 at about 28 a second, and only its FBC output, which Chromium does
+      not take, reaches 60. Appendix below.
 - [ ] **YouTube 4K60 at 60 fps, windowed and full screen**: Big Buck Bunny, `youtube.py`. On the M2
       Plus on next2 the best run kept the clock at 0.97× and decoded 53 a second, but showed 8.
       Known so far, in the appendix.
