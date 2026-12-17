@@ -60,8 +60,14 @@ Highest first: a tier, then its items in order of reach.
       the CPU. A few above it, as for H.264 and HEVC, lets it lend them.
 - [ ] **`meson-gxl` MPEG-4 Simple now and then wrong**: `mpeg4-sp` gives one picture at 22.8 dB in
       about one run in three, on either driver build.
-- [ ] **`meson-gxl` VC-1 with slices refuses every wrong picture after a drain**: `vc1-ap-slices`
-      lets one through at 17 dB.
+- [ ] **`meson-gxl` interlaced VC-1 through VA as exact as the kernel's**: `vc1-ap-interlaced`
+      (FATE's `ilaced_twomv`) is 13 of 13 out at 13.2 dB Y through VA on the M20, 6.18.68-1, every
+      run since 2026-12-16; `vc1_v4l2m2m` on the same kernel gives 13 of 13 exact (2026-12-17). On
+      2026-12-05 VA gave 5 of 13, exact. The M20's `tvb-va-driver` was a `0+local` build: next, the
+      release's driver against the same clip, then the commits between.
+- [ ] **`meson-gxl` VC-1 with slices refuses every wrong picture**: `vc1-ap-slices` is 30 of 30 out
+      at 3.3 dB Y since 2026-12-16, where 2026-12-05 gave 8 of 30 at 17 dB; the kernel's own
+      pictures for it are inexact (`amlogic.md`).
 - [ ] **`ffmpeg9 -hwaccel vaapi` on `meson-gxl` ends MPEG-2 and MPEG-4 with every picture**: the
       last 2 are lost at the end of the stream, at any `-hwaccel_output_delay`; Debian's FFmpeg 7.1
       gets them.

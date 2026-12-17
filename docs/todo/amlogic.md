@@ -115,11 +115,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       here; the cause is the display not scanning out after its first mode set, the item below.
       2026-12-08, fresh boots, a 1080p HEVC clip of 960 pictures to null: 8.2 s first, 5.7 s next;
       FFmpeg and the clip read first, 6.1 s then 5.7. A minute idle later, cached: 5.7 s.
-- [ ] **VC-1 Advanced profile**: through `tvb-va-driver` 6 of 60 pictures arrive, the rest held or
-      refused; `ffmpeg9`'s `vc1_v4l2m2m` decodes the same stream at 18.9 dB Y, `vc1-ap-slices`
-      at 17. The fix MPEG had, its picture ended by its own packet, needs multi-instance microcode
-      in frame mode: `gxl_vc1_multi` is in CoreELEC's 2025 pack alone, and the vendor tree drives it
-      nowhere: its `vvc1.c` is single-instance and stream-fed.
+- [ ] **VC-1 Advanced profile with slices decodes exact**: on the M20, 6.18.68-1, `vc1_v4l2m2m` on
+      FATE's SA10143 gives 29 of 30 pictures, none exact (Y 33.6, 17.3, 36.9 dB for the first
+      three), as on 2026-12-07; SA20021 (one slice) 60 of 60 and `ilaced_twomv` 13 of 13 exact
+      (2026-12-17). The fix MPEG had, its picture ended by its own packet, needs multi-instance
+      microcode in frame mode: `gxl_vc1_multi` is in CoreELEC's 2025 pack alone, and the vendor tree
+      drives it nowhere: its `vvc1.c` is single-instance and stream-fed.
 - [ ] **Every VC-1 decode gives its pictures**: on 6.18.66 with `0055`, SA00040 once gave none, in
       the first `video.py` run after a kexec; not in 13 decodes since.
 - [ ] **A clean HEVC decode is bit-exact after any damaged run on 6.18**: once on the M20, late in a
