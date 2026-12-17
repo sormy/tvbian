@@ -15,7 +15,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       `hpd_notify` with the screen connected (`/sys/kernel/debug/cec/cec0/status` after a replug).
 - [ ] **HDMI YCbCr 4:2:0 on request on 6.18**: its connector offers no colour-format property. 7.3
       offers RGB, 4:2:2 and 4:2:0 with `linux-sunxi/0299`, each sent as asked (`display.py`'s
-      `color_format` on the H313, 2026-12-16).
+      `color_format` on the H313, 2026-12-16). 6.18's DRM core lacks the property itself
+      (`drm_connector_attach_color_format_property`, its atomic state and the bridges' format choice
+      from it, in `drm_connector.c`, `drm_atomic_uapi.c`, `drm_atomic_helper.c`, `drm_bridge.c` and
+      `drm_edid.c` on 7.3): a core backport, for the owner's review.
 - [ ] **H616: deep suspend, parked.** The H616 has no SCPI core, so TF-A needs its own
       `SYSTEM_SUSPEND`: DRAM self-refresh and a wake path from EL3. Large; s2idle meanwhile.
 
