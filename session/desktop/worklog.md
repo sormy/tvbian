@@ -1565,9 +1565,10 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - Flips (`drm_vblank_event_delivered`), the DDR and GPU clocks, a 60.0 round against 55.9 and 42.4:
   vblanks between flips 1 in 889, 793, 415, 2 in 4, 49, 232; DDR 786 MHz and the GPU 500 MHz in
   every sample. Not the clocks.
-- labwc's atomic commits (`0xc03864bc`, two a frame on fds 0x10 and 0x12) against the flips, 35
-  rounds (33 at 59.5 or more, one 45.9): in the 60.0 round its first commit 0.6 ms after the flip
-  before it (median), the flip 15.7 ms after its last; in the 45.9 round 7.5 ms after when the next
-  flip comes one vblank later (496), 24.2 ms when two (200). labwc commits when Chromium's frame
-  arrives, which comes later after each vblank in a failing play.
-- Today's VP9 4K60 full-screen rounds since the session restart: 59 of 63 at 59.5 or more.
+- labwc's atomic commits (`0xc03864bc`, two a frame on fds 0x10 and 0x12) against the flips, the
+  first 34 rounds (33 at 59.5 or more, one 45.9): in the 60.0 round its first commit 0.6 ms after
+  the flip before it (median), the flip 15.7 ms after its last; in the 45.9 round 7.5 ms after when
+  the next flip comes one vblank later (496), 24.2 ms when two (200). labwc commits when Chromium's
+  frame arrives, which comes later after each vblank in a failing play.
+- Today's VP9 4K60 full-screen rounds since the session restart: 62 of 66 at 59.5 or more, 4 under
+  57 (43.1, 55.9, 42.4, 45.9).
