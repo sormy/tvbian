@@ -46,6 +46,12 @@ The order to a desk worth announcing, each step done before the next:
    driver's encode side tested with its decode.
 
 - [ ] **`tvb-desktop` on every family**: it installs onto the minimal image and logs in.
+- [ ] **The desktop comes up on the M20 after its connector is forced on**: twice on 2026-12-17,
+      with HDMI forced on by debugfs, greetd hit its start limit ("greeter exited without creating a
+      session"), once of them after a reboot. Then an autologin session's labwc stopped with "no
+      input devices" from libinput, while `/dev/input` held `event0` to `event2`. Whether it happens
+      without the forced connector, and why libinput sees no device: unmeasured; next, the greeter's
+      own log at boot.
 - [ ] **A screen in standby costs the desktop nothing**: on the M20 an HDMI sink without an EDID
       sends a hotplug about every 10 s; labwc re-sends the outputs and `swaybg` redraws the SVG in
       pixman each time, 15 to 21 % of a core at idle. With it, `desktop.py` drops 23 and 7 of 600 in
@@ -197,8 +203,11 @@ decoder driver or in the VA driver.
       and before the first damage clip). The reset is fixed in `0083` (meson64 `d11f7b9`): next,
       more runs with each heap on it. At 4K60 (6.18.68, `0083`'s module, the system heap) H.264,
       HEVC and VP9 decode 22.5 to 32.7 a second and show 5.9 to 11.6, one HEVC play nothing: the
-      S905L3 decodes 4K to NV12 at about 28 a second, and only its FBC output, which Chromium does
-      not take, reaches 60. Appendix below.
+      S905L3 decodes 4K to NV12 at about 28 a second; its FBC output decodes 58 to 60 in Chromium,
+      but the stateful VA backend cannot hand it on: Chromium exports each surface before decoding
+      into it, and this backend copies NV12 from CAPTURE into that export on the CPU, which FBC
+      cannot be. 4K60 here needs the surfaces Chromium exports to be the decoder's own CAPTURE
+      buffers, as the request and MPP backends decode into the surface's memory. Appendix below.
 - [ ] **YouTube 4K60 at 60 fps, windowed and full screen**: Big Buck Bunny, `youtube.py`. On the M2
       Plus on next2 the best run kept the clock at 0.97× and decoded 53 a second, but showed 8.
       Known so far, in the appendix.

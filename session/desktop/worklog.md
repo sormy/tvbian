@@ -1617,3 +1617,28 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   HEVC 23.9 to 54.0 on screen, VP9 29.2 to 54.2, both decoding 52.3 to 59.6 a second; H.264 6.7 to
   17.0, decoding 23.9 to 31.2. `160px` highest in each (52.5 to 54.2 for HEVC and VP9), `page`
   lowest.
+- Amlogic FBC for Chromium, tried and reverted. `TVB_VA_AFBC=1` reached the request and MPP backends
+  only; the stateful backend always asked NV12. A change made it ask meson's decoder for `AMF8`
+  under the setting (answered `AMF8`/`AMFA` by depth for HEVC and VP9, NV12 for the rest) and label
+  the picture `DRM_FORMAT_MOD_AMLOGIC_FBC`. 6.18.68 with tvbian-kernel's HEAD `meson-vdec`: HEVC
+  4K60 decodes 58.1 (`full`), 60.2 (`160px`) and 58.6 (`overlay`) a second against about 28 to NV12;
+  15.3, 54.6 and 15.0 on screen; `meson_overlay_plane` at `fb=0`.
+- With wlroots `0006` widened to fold NV12 in Amlogic FBC and `WLR_DRM_FORCE_LIBLIFTOFF=1`, on
+  tvbian-kernel's `-debug` kexec kernel: HEVC `full` 15.6 and `fullscreen` 15.3 on screen, VP9
+  `fullscreen` 17.3 (59.5 decoded), VP9 `full` 3.3. Two HEVC plays after a session restart stalled
+  at 4.8 decoded a second; that kernel carried a VP9 change tvbian-kernel says stalls the decoder.
+  labwc's debug log: `drmPrimeFDToHandle failed: Invalid argument`, the video's layer forced to
+  composition. Chromium's `WAYLAND_DEBUG`: its buffers are 3840x2160 NV12, pitch 3840, modifier 0.
+- A guess, that lima refusing Amlogic's modifier in a GBM import made Chromium copy, was wrong: with
+  Mesa `0004` widened to take it (and the two changes above), back on the released 6.18.68 with
+  HEAD's `meson-vdec`, Chromium still sent 19 linear NV12 buffers and the overlay stayed at `fb=0`.
+- The cause, from the code: Chromium exports each VA surface once, before decoding into it. The
+  request and MPP backends decode into the surface's own memory (`pictures_stay_with_surface`,
+  `plan_layout`); the stateful backend has neither, so the export is a linear buffer of the driver's
+  and each NV12 picture is copied into it from CAPTURE on the CPU. An FBC picture cannot be copied:
+  Chromium's buffers never get it, and the counts above are flips of buffers without the video. All
+  three changes reverted; the diff is kept out of the tree.
+- After tvbian-kernel's reboot, greetd hit its start limit ("greeter exited without creating a
+  session"), and `art`'s labwc stopped at once: `libinput initialization failed, no input devices`,
+  with `event0` to `event2` in `/dev/input`. `WLR_LIBINPUT_NO_DEVICES=1` in its environment let it
+  start.
