@@ -30,9 +30,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       session write past its workspace; with `0081`'s module the same soak ran 2 h 35 min (5 full
       suite runs, 2 cut short) with HEVC whole and no reset. Likely `0081`; closed by such a soak on
       the release that carries it.
-- [ ] **H.264 with many references through VA decodes right**: `va.decode.h264-refs` (x264
-      `-refs 6 -bf 3`) 18.0 dB on the M20, 6.18.68-1, with the VA driver's `f8d6709`; whether the
-      buffer pool's 11 explains it is open.
 
 ## High
 

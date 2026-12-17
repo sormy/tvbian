@@ -3221,3 +3221,6 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   identical through VA and GStreamer. 15 FAILs, two past 6.18's: `va.gstreamer.hevc-main` and
   `va.speed` (`ffmpeg.hevc` 70.7 fps against the 6.18 run's 79.3). Both HEVC, which `0084` does not
   touch: 7.3's against 6.18's, to look at on their own.
+- `va.decode.h264-refs` (x264 `-refs 6 -bf 3`): with `0084`, 30 of 30 identical through VA and
+  GStreamer in all three runs (two on 6.18.68, one on 7.3.9); without it, failed in two of five HEAD
+  runs. The 11-buffer limit was it; the item is closed.
