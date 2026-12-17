@@ -115,8 +115,8 @@ The order to a desk worth announcing, each step done before the next:
       29.5). A passing VP9 play drops 0.1 to 1.0 a second, one keyframe every 2 s: as if Chromium
       holds no decoded frame ahead to cover one slow decode. Next: whether its decoder waits for a
       free output surface while the display holds frames. On next2 (the HK1, the 3518D) the same:
-      VP9 short in 4 of 150 plays, H.264 and HEVC at 59.5 and up, but one HEVC play with a frozen
-      screen (`rk35xx-mainline.md`).
+      VP9 under 57 in 3 of 50 plays, H.264 and HEVC 58.6 and up in 99 of 100, but one HEVC play with
+      a frozen screen (`rk35xx-mainline.md`).
 - [ ] **Chromium starts in a few seconds**: what it loads (`ldd`, `LD_DEBUG=statistics`) and what it
       does at start on a box, network calls, a first run, component updates and services nothing on
       a TV box uses, measured and cut. Appendix below.
