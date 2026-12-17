@@ -4,6 +4,15 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **The H616 eMMC masks DATA0 while its clock changes**, as its SD hosts do: the H313's eMMC is
+      `sun50i-h616-emmc`, which `sunxi-mmc` matches by its A100 fallback, without `mask_data0`
+      (6.18.44 and 7.3.6). Without the mask, commands after a clock change can time out. Armbian's
+      6.18 carries `drv-mmc-sunxi-mask-data0-when-updating-the-clock-on-h616-emmc.patch`. Not seen
+      on a box: next, eMMC errors in the H313's logs, then the patch.
+- [ ] **`phy-sun4i-usb` disables PHY2's own clock after reaching it for another PHY**: on the H616
+      (`needs_phy2_siddq`) it disables `phy->clk2` where it enabled `phy2->clk2` (7.3.6), so one
+      clock runs for good and one is cut while in use. Armbian's 6.18 carries
+      `drv-phy-sun4i-usb-disable-the-clock-that-was-enabled-for-phy2.patch` (2 lines).
 - [ ] **A 1080p60 video in mpv without drops on the shipped 6.18**: on the H313, 6.18.68-1, mpv
       playing a 1080p60 H.264 clip full screen on an idle box drops about 7.5 frames a second (52 in
       each of three 7 s), none in the decoder; a local build with `linux-sunxi/0836` and `0296`, by

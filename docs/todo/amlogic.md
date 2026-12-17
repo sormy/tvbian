@@ -31,6 +31,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **`meson-gx-mmc` waits out an R1b command's busy time**: it programs a fixed 1024 ms and
+      reports no `max_busy_timeout` (6.18.44, 7.3.6), so an erase or cache flush with a longer
+      timeout ends `-110`. Armbian's 6.12 carries `general-mmc-meson-gx-honour-busy-timeout.patch`.
+      Next: `fstrim` on the M20's eMMC, its log read for `erase error -110`.
 - [ ] **Aborted H.264 sessions never hang the box**: Medium: it takes hours of decoding stalled and
       aborted H.264 sessions, which normal playback does not do. Twice on 2026-12-15 the M20
       (6.18.68-1) reset by its watchdog mid-way through the VA suite, once after
