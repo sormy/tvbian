@@ -885,6 +885,8 @@ def play(
         for part, type in MSE_TYPES[clip.stem.split("-", 1)[0]].items():
             query[part] = f"clips/mse/{mse_part(clip, part).name}"
             query[f"{part}type"] = type
+    if width == FULL_SCREEN and not shutil.which("wtype"):
+        return "UNTESTED: no wtype to press the full-screen key: apt install wtype"
     opened = open_page(server, user, home, browser, tag, "page.html", query)
     if opened.report is None:
         return f"failed: the page never reported; {last_line(opened.log)}"
