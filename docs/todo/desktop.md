@@ -93,7 +93,8 @@ The order to a desk worth announcing, each step done before the next:
       and past the manual's 600 MHz PLL range: no headroom in the clock. What else each frame costs
       on its way to the plane, unprofiled. In Chromium on 6.18.68, 2026-12-17, one round: HEVC and
       VP9 4K60 decode 52.3 to 59.6 a second and show 23.9 to 54.2; H.264 4K60 decodes 23.9 to 31.2
-      and shows 6.7 to 17.0.
+      and shows 6.7 to 17.0. On 7.3.9 (entered by kexec from 6.18.68) the same: HEVC 22.9 to 48.7 on
+      screen and VP9 28.2 to 51.7, decoding 52.2 to 60.2; H.264 6.1 to 15.1, decoding 24.9 to 30.6.
 - [ ] **The desk's sound outputs named, HDMI first**: on the M2 Plus PipeWire lists HDMI, S/PDIF and
       analog all as "Built-in Audio Stereo" (no ALSA UCM profile for these cards, so the fallback)
       and `art`'s default was analog; set to HDMI by hand, YouTube plays sound on next2.

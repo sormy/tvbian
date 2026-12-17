@@ -1675,3 +1675,7 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   once: the lock was the 7.3.9 kexec's leftover. Round,
   `browser.py --only '^(vp9|h264|hevc)-4k60$'`: the 3518D H.264 59.7 to 60.0, HEVC 59.3 to 60.0, VP9
   59.0 to 60.0; the HK1 H.264 and HEVC 60.0 to 60.1, VP9 59.9 to 60.0; 60 of 60 pass.
+- The H313 on sunxi64-next 7.3.9, built from HEAD, staged and entered the same way from its default
+  6.18.68 (menu checksum unchanged), the 2256x1504 test EDID, `wpe`'s session: 0 of 30 pass. HEVC
+  22.9 to 48.7 on screen, VP9 28.2 to 51.7, both decoding 52.2 to 60.2 a second; H.264 6.1 to 15.1,
+  decoding 24.9 to 30.6. As on 6.18.68 this morning: the kernel is not the difference.
