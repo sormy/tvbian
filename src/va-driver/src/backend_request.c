@@ -113,6 +113,8 @@ static const struct v4l2_candidate request_candidates[] = {
     /* a Main stream is a High one: clients ask High first */
     { VAProfileH264High, VAEntrypointEncSlice, V4L2_PIX_FMT_H264, H264_PROFILE,
       V4L2_MPEG_VIDEO_H264_PROFILE_MAIN, false },
+    { VAProfileHEVCMain, VAEntrypointEncSlice, V4L2_PIX_FMT_HEVC, V4L2_CID_MPEG_VIDEO_HEVC_PROFILE,
+      V4L2_MPEG_VIDEO_HEVC_PROFILE_MAIN, false },
     { VAProfileJPEGBaseline, VAEntrypointEncPicture, V4L2_PIX_FMT_MJPEG, 0, 0, false },
 };
 
