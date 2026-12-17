@@ -90,9 +90,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       times step by about 4.6 s, the VA driver's waits (`SYNC_WAIT_MS`, a drain and a new session
       each) for pictures the decoder never hands out. Traced (`v4l2` events, `header0`): the client
       queued 8 OUTPUT packets (frames 2 to 9) and no CAPTURE, since no source change came from the
-      damaged first packet's SPS; in 4.7 s not one OUTPUT buffer came back. Next: why the decoder
-      takes in no input before CAPTURE streams, where a stream with no decodable header should still
-      consume and return it.
+      damaged first packet's SPS; in 4.7 s not one OUTPUT buffer came back. Why (kprobes): the first
+      packet is taken, then `codec_h264_multi_can_queue_input` refuses every next one while
+      `input_pending` holds; `codec_h264_multi_input_queued` arms the stall watchdog only when the
+      firmware already waits for input, which needs the decode started by CAPTURE, so the watchdog
+      never runs. Arming it there regardless (a debug build): each stuck packet now ends in a
+      session abort, and the client's reopen costs as much (`header1` 18.0 s, sparse 15.6 to 16.7
+      s). Next: a stuck packet before any SPS skipped within the session, not aborted.
 - [ ] **`meson-vdec` keeps its pace beside `meson-venc`**: on the M20, 6.18.68-1, a 1080p60 H.264 VA
       decode's job (`amvdec_m2m_job_start` to `dst_buf_done`) takes a median 10.1 ms and at most
       12.4 alone, and a median 11.0, p99 19.3 and at most 20.5 beside an unpaced 1080p HEVC or H.264

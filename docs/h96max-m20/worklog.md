@@ -3194,3 +3194,8 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - `v4l2` tracepoints over `header0` through VA: 8 `v4l2_qbuf` on OUTPUT (timestamps 2000 to 9000),
   no CAPTURE queued, no `v4l2_dqbuf` at all in 4.7 s. The damaged first packet held the SPS, so no
   source change came; and the input queued was never consumed or returned.
+- kprobes over `header0`: `can_queue_input` 1 for the first packet, then 0 on every retry while
+  `has_pending_job` is 1; `codec_h264_multi_watchdog_work` never runs. `input_queued` sets
+  `input_pending` but arms the watchdog only if the firmware already waits for input.
+- Armed there unconditionally (a debug build, not kept): `header0` 5.62 s, `header1` 18.02 s, sparse
+  15.6 to 16.7 s, each with aborts logged. The abort hands the cost to the client's reopen.
