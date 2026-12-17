@@ -1,21 +1,22 @@
-# panelmap: a front panel's map from its vendor driver
+# display-mapper: a front panel's map from its vendor driver
 
 A vendor tree gives a panel's pins, never its map: which `<grid segment>` lights each digit's
 segment, and each icon. That lives in the vendor's driver code: a built-in kernel driver, a module
-or a service. `panelmap` runs the driver's own drawing function under emulation and writes the
+or a service. `display-mapper` runs the driver's own drawing function under emulation and writes the
 `display` node the tm16xx driver takes.
 
-Run on the host. The first run fetches its two Python packages through `uv`.
+Run on the host, from this folder; `uv` fetches its two Python packages on the first run.
+`make check` runs its formatters, linters and tests.
 
 ```sh
-tools/panelmap/panelmap.py <vmlinux|module.ko|program> --ram <symbol>[:<bytes>] \
+uv run display-mapper <vmlinux|module.ko|program> --ram <symbol>[:<bytes>] \
   --compatible <name> [--compatible <name>] \
   --digits '<function>(<expression of d0, d1, …>)' \
   [--icon <function>=<call>] [--icon <function>=<grid>,<segment>] [--follow <regex>]
 ```
 
-1. **Find the driver**, as `docs/bring-up/dump.md`'s front-panel step says. A vmlinux comes out of
-   the boot image; a module or program out of its partition.
+1. **Find the driver** in the stock image: a built-in driver in the vmlinux the boot image holds, a
+   module or a program in its partition.
 2. **Name its pieces** from its symbols (`nm`, `objdump -t`):
 
    | Option         | Names                                                            |
@@ -32,7 +33,7 @@ tools/panelmap/panelmap.py <vmlinux|module.ko|program> --ram <symbol>[:<bytes>] 
 On the X98H's stock kernel:
 
 ```sh
-tools/panelmap/panelmap.py vmlinux --ram Led_Buffer \
+uv run display-mapper vmlinux --ram Led_Buffer \
   --compatible wxicore,aip1628 --compatible titanmec,tm1628 \
   --digits 'Led_Time_Display(d0*10+d1, d2*10+d3)' \
   --icon usb='usb_led_switch(1)' --icon sd='card_led_switch(1)' \

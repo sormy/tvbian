@@ -86,7 +86,7 @@ def solve_digits(
     shown: Sequence[tuple[int, ...]], frames: Sequence[bytes], per_grid: int
 ) -> tuple[tuple[Position, ...], ...]:
     lit = [lit_positions(ram, per_grid) for ram in frames]
-    candidates = set().union(*lit)
+    candidates: set[Position] = set[Position]().union(*lit)
     digits: list[tuple[Position, ...]] = []
     for place in range(len(shown[0])):
         segments: list[Position] = []
@@ -143,4 +143,4 @@ def render(compatible: Sequence[str], panel: PanelMap) -> str:
             seen[led.function] = seen.get(led.function, 0) + 1
             lines += ["\t\t};"]
         lines += ["\t};"]
-    return "\n".join(lines + ["};", ""])
+    return "\n".join([*lines, "};", ""])

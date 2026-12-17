@@ -63,9 +63,8 @@ shell on stock is at hand.
    | key layouts            | `usr/keylayout/*.kl`, the remote's named after its address        |
    | apps                   | an APK driving the panel, by its package name                     |
 
-   A driver found in code, built in, a module or a service, gives its map to
-   `tools/panelmap/panelmap.py`, which writes the tm16xx tree node from the driver's own drawing
-   calls.
+   A driver found in code, built in, a module or a service, gives its map to `src/display-mapper`,
+   which writes the tm16xx tree node from the driver's own drawing calls.
 
 ## Bites
 

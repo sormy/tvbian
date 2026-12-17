@@ -1,4 +1,4 @@
-"""tools/panelmap: a vendor-style driver, compiled as a module, mapped through emulation.
+"""display-mapper: a vendor-style driver, compiled as a module, mapped through emulation.
 
 Needs clang's AArch64 target, unicorn and pyelftools; skipped where any is absent.
 """
@@ -13,8 +13,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-TOOL = Path(__file__).resolve().parents[1] / "tools/panelmap"
-sys.path.insert(0, str(TOOL))
+PROJECT = Path(__file__).resolve().parents[1]
+COMPILE = ["clang", "--target=aarch64-linux-gnu", "-O2", "-ffreestanding", "-fno-pic", "-c"]
 
 DRIVER = r"""
 extern int printk(const char *format, ...);
@@ -83,8 +83,7 @@ class EmulatedModule(unittest.TestCase):
         source.write_text(DRIVER)
         self.module = source.with_suffix(".o")
         compiled = subprocess.run(
-            ["clang", "--target=aarch64-linux-gnu", "-O2", "-ffreestanding", "-fno-pic", "-c"]
-            + [str(source), "-o", str(self.module)],
+            [*COMPILE, str(source), "-o", str(self.module)],
             check=False,
             capture_output=True,
             text=True,
@@ -95,15 +94,15 @@ class EmulatedModule(unittest.TestCase):
     def tearDown(self) -> None:
         self.directory.cleanup()
 
-    def panelmap(self, *icons: str) -> subprocess.CompletedProcess[str]:
-        command = [sys.executable, str(TOOL / "panelmap.py"), str(self.module), "--ram"]
+    def map_display(self, *icons: str) -> subprocess.CompletedProcess[str]:
+        command = [sys.executable, "-m", "display_mapper", str(self.module), "--ram"]
         command += ["Led_Buffer", "--compatible", "titanmec,tm1628"]
         command += ["--digits", "show_time(d0*10+d1, d2*10+d3)"]
         command += [f"--icon={icon}" for icon in icons]
-        return subprocess.run(command, check=False, capture_output=True, text=True)
+        return subprocess.run(command, check=False, capture_output=True, text=True, cwd=PROJECT)
 
     def test_digits_and_icons_from_the_driver_s_own_calls(self) -> None:
-        result = self.panelmap("usb=usb_switch(1)", "colon=blink_tick()", "lan=6,3")
+        result = self.map_display("usb=usb_switch(1)", "colon=blink_tick()", "lan=6,3")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(EXPECTED_DIGIT, result.stdout)
         for led in ("led@0,3", 'function = "usb"', "led@4,3", 'function = "colon"', "led@6,3"):
@@ -111,7 +110,7 @@ class EmulatedModule(unittest.TestCase):
                 self.assertIn(led, result.stdout)
 
     def test_refuses_an_icon_call_that_lights_nothing(self) -> None:
-        result = self.panelmap("usb=usb_switch(0)")
+        result = self.map_display("usb=usb_switch(0)")
         self.assertEqual(result.returncode, 1)
         self.assertIn(
             "usb: 100 calls of usb_switch(0) lit no bit outside the digits", result.stderr
@@ -125,7 +124,7 @@ class EmulatedModule(unittest.TestCase):
         ]
         for icon, message in cases:
             with self.subTest(icon=icon):
-                result = self.panelmap(icon)
+                result = self.map_display(icon)
                 self.assertEqual(result.returncode, 1)
                 self.assertIn(message, result.stderr)
 

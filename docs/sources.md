@@ -70,7 +70,7 @@ AIC8800 set comes from Radxa's tree at the driver's commit and moves with the dr
 | `dtc`, `e2tools` on the host             | pinned release tag                       |
 | `rkdeveloptool`, `gxlimg`, `sunxi-fel`   | pinned commit                            |
 | dt-bindings headers                      | pinned commit, per `tools/dtcx/bases/`   |
-| `unicorn`, `pyelftools`, for `panelmap`  | pinned release, in the script's header   |
+| `display-mapper`'s Python packages       | pinned release, in its `pyproject.toml`  |
 
 Host tools carry our patches and touch boards directly; they move by hand.
 

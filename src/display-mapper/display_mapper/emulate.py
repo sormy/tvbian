@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import re
 import struct
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
 from elftools.elf.constants import SH_FLAGS
 from elftools.elf.elffile import ELFFile
@@ -49,6 +50,29 @@ ABS64, ABS32, PREL32 = 257, 258, 261
 ADR_LO21, ADR_PAGE, ADR_PAGE_NC, ADD_LO12 = 274, 275, 276, 277
 TEST_BRANCH, COND_BRANCH, JUMP26, CALL26 = 279, 280, 282, 283
 LOAD_STORE_LO12 = {278: 0, 284: 1, 285: 2, 286: 3, 299: 4}
+# Each instruction relocation's immediate field: its width and shift.
+IMMEDIATE = {
+    ADD_LO12: (12, 10),
+    JUMP26: (26, 0),
+    CALL26: (26, 0),
+    COND_BRANCH: (19, 5),
+    TEST_BRANCH: (14, 5),
+} | dict.fromkeys(LOAD_STORE_LO12, (12, 10))
+
+
+UnmappedHook = Callable[["Engine", int, int, int, int, object], bool]
+
+
+class Engine(Protocol):
+    """The calls made on Unicorn's machine, typed."""
+
+    def mem_map(self, address: int, size: int, perms: int) -> None: ...
+    def mem_write(self, address: int, data: bytes) -> None: ...
+    def mem_read(self, address: int, size: int) -> bytearray: ...
+    def reg_write(self, reg_id: int, value: int) -> None: ...
+    def reg_read(self, reg_id: int) -> int: ...
+    def hook_add(self, htype: int, callback: UnmappedHook) -> int: ...
+    def emu_start(self, begin: int, until: int, timeout: int = 0, count: int = 0) -> None: ...
 
 
 class EmulationError(Exception):
@@ -76,28 +100,22 @@ def bits(value: int, width: int, shift: int) -> int:
 
 def relocated(word: int, kind: int, target: int, place: int) -> int:
     """An instruction or data word with its relocation applied."""
+    if kind in (PREL32, ABS32):
+        return (target - place if kind == PREL32 else target) & 0xFFFFFFFF
     if kind in (ADR_PAGE, ADR_PAGE_NC, ADR_LO21):
-        delta = (page_down(target) - page_down(place)) >> 12 if kind != ADR_LO21 else target - place
-        return (
-            word & ~(bits(-1, 2, 29) | bits(-1, 19, 5))
-            | bits(delta, 2, 29)
-            | bits(delta >> 2, 19, 5)
-        )
+        delta = target - place if kind == ADR_LO21 else (page_down(target) - page_down(place)) >> 12
+        fields = bits(-1, 2, 29) | bits(-1, 19, 5)
+        return word & ~fields | bits(delta, 2, 29) | bits(delta >> 2, 19, 5)
+    if kind not in IMMEDIATE:
+        raise EmulationError(f"relocation type {kind} not handled")
+    width, shift = IMMEDIATE[kind]
     if kind == ADD_LO12:
-        return word & ~bits(-1, 12, 10) | bits(target, 12, 10)
-    if kind in LOAD_STORE_LO12:
-        return word & ~bits(-1, 12, 10) | bits((target & 0xFFF) >> LOAD_STORE_LO12[kind], 12, 10)
-    if kind in (JUMP26, CALL26):
-        return word & ~bits(-1, 26, 0) | bits((target - place) >> 2, 26, 0)
-    if kind == COND_BRANCH:
-        return word & ~bits(-1, 19, 5) | bits((target - place) >> 2, 19, 5)
-    if kind == TEST_BRANCH:
-        return word & ~bits(-1, 14, 5) | bits((target - place) >> 2, 14, 5)
-    if kind == PREL32:
-        return (target - place) & 0xFFFFFFFF
-    if kind == ABS32:
-        return target & 0xFFFFFFFF
-    raise EmulationError(f"relocation type {kind} not handled")
+        value = target
+    elif kind in LOAD_STORE_LO12:
+        value = (target & 0xFFF) >> LOAD_STORE_LO12[kind]
+    else:
+        value = (target - place) >> 2
+    return word & ~bits(-1, width, shift) | bits(value, width, shift)
 
 
 class Image:
@@ -207,12 +225,16 @@ def stubbed(image: Image, follow: re.Pattern[str]) -> bytes:
     return bytes(memory)
 
 
+def arm64() -> Engine:
+    return Uc(UC_ARCH_ARM64, UC_MODE_ARM)
+
+
 class Machine:
     """One run of the binary: calls on it share memory, as the vendor's timer and switches do."""
 
     def __init__(self, image: Image, memory: bytes) -> None:
         self.image = image
-        self.uc = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
+        self.uc = arm64()
         self.uc.mem_map(BASE, len(memory), UC_PROT_ALL)
         self.uc.mem_write(BASE, memory)
         self.uc.mem_map(STUB, PAGE, UC_PROT_ALL)
@@ -240,9 +262,7 @@ class Machine:
         return bytes(self.uc.mem_read(self.image.symbol(name).address, size))
 
     @staticmethod
-    def map_unmapped(
-        uc: Uc, access: int, address: int, size: int, value: int, data: object
-    ) -> bool:
+    def map_unmapped(uc: Engine, access: int, address: int, *_: object) -> bool:
         page = page_down(address)
         uc.mem_map(page, PAGE, UC_PROT_ALL)
         if access == UC_MEM_FETCH_UNMAPPED:

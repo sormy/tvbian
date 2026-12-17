@@ -1,13 +1,10 @@
-"""tools/panelmap/panel.py: a panel's map solved from display-RAM frames, written as a tree node."""
+"""display_mapper.panel: a panel's map solved from display-RAM frames, written as a tree node."""
 
 from __future__ import annotations
 
-import sys
 import unittest
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/panelmap"))
-from panel import (  # noqa: E402
+from display_mapper.panel import (
     FONT,
     SEGMENTS,
     Led,
@@ -45,7 +42,7 @@ def draw(
 ) -> bytes:
     lit = {
         digit[SEGMENTS.index(segment)]
-        for digit, value in zip(digits, shown)
+        for digit, value in zip(digits, shown, strict=True)
         for segment in font[value]
     }
     return ram(lit, per_grid)
@@ -53,7 +50,7 @@ def draw(
 
 class SolveDigits(unittest.TestCase):
     def test_recovers_each_layout(self) -> None:
-        seven_with_f = tuple(f + "f" if value == 7 else f for value, f in enumerate(FONT))
+        seven_with_f = (*FONT[:7], FONT[7] + "f", *FONT[8:])
         cases = [
             ("transposed, two bytes a grid", TRANSPOSED, 2, FONT),
             ("direct, one byte a grid", DIRECT, 1, FONT),

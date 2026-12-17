@@ -1,20 +1,15 @@
-#!/usr/bin/env -S uv run --script
-# /// script
-# requires-python = ">=3.11"
-# dependencies = ["unicorn==2.1.4", "pyelftools==0.33"]
-# ///
 """Extract a front panel's map from its vendor driver and write it as a tm16xx tree node.
 
 The vendor's own drawing function runs under emulation: each call draws known digits into its
 display RAM, and the bits each digit's segments light give their <grid segment> pairs. An icon
 is a call that lights it, or a pair read elsewhere.
 
-  Usage: panelmap.py <vmlinux|module.ko|program> --ram <symbol>[:<bytes>]
+  Usage: display-mapper <vmlinux|module.ko|program> --ram <symbol>[:<bytes>]
              --compatible <name> [--compatible <name>]...
              --digits '<function>(<expression of d0, d1, ...>, ...)'
              [--icon <function>=<call>|<grid>,<segment>]... [--follow <regex>]
 
-  Example: panelmap.py vmlinux --ram Led_Buffer --compatible wxicore,aip1628 \\
+  Example: display-mapper vmlinux --ram Led_Buffer --compatible wxicore,aip1628 \\
              --compatible titanmec,tm1628 --digits 'Led_Time_Display(d0*10+d1, d2*10+d3)' \\
              --icon usb='usb_led_switch(1)' --icon colon='MDrv_Test(2)'
 """
@@ -25,11 +20,12 @@ import argparse
 import ast
 import re
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from emulate import EmulationError, Image, Machine, stubbed
-from panel import (
+from display_mapper.emulate import EmulationError, Image, Machine, stubbed
+from display_mapper.panel import (
     Led,
     PanelMap,
     Position,
@@ -43,12 +39,12 @@ from panel import (
 
 DIGIT_NAME = re.compile(r"d(\d)")
 ICON_CALLS = 100
-OPERATORS = {
-    ast.Add: lambda a, b: a + b,
-    ast.Sub: lambda a, b: a - b,
-    ast.Mult: lambda a, b: a * b,
-    ast.FloorDiv: lambda a, b: a // b,
-    ast.Mod: lambda a, b: a % b,
+OPERATORS: dict[type[ast.operator], Callable[[int, int], int]] = {
+    ast.Add: int.__add__,
+    ast.Sub: int.__sub__,
+    ast.Mult: int.__mul__,
+    ast.FloorDiv: int.__floordiv__,
+    ast.Mod: int.__mod__,
 }
 
 
@@ -89,19 +85,6 @@ def evaluate(node: ast.expr, digits: tuple[int, ...]) -> int:
     raise Unsolved(f"not integer arithmetic over digits: {ast.unparse(node)}")
 
 
-def running(function: str, follow: str) -> re.Pattern[str]:
-    """The functions that run: the one called, and those --follow names."""
-    return re.compile(f"{re.escape(function)}|{follow}" if follow else re.escape(function))
-
-
-def ram_region(image: Image, text: str) -> tuple[str, int]:
-    name, _, size = text.partition(":")
-    length = int(size, 0) if size else image.symbol(name).size
-    if not length:
-        raise Unsolved(f"{name} has no size: give it as {name}:<bytes>")
-    return name, length
-
-
 def arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     parser.add_argument("binary", type=Path)
@@ -113,51 +96,68 @@ def arguments() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def icon(
-    image: Image, follow: str, text: str, ram: tuple[str, int], per_grid: int, digits: set[Position]
-) -> list[Led]:
-    """An icon's LEDs: a pair as given, or what its call lights, repeated as a timer would be."""
-    function, _, source = text.partition("=")
-    if not function or not source:
-        raise Unsolved(f"--icon {text}: give <function>=<call> or <function>=<grid>,<segment>")
-    if re.fullmatch(r"\d+,\d+", source):
-        grid, segment = (int(n) for n in source.split(","))
-        return [Led(function, Position(grid, segment))]
-    call = Call.parse(source)
-    machine = Machine(image, stubbed(image, running(call.function, follow)))
-    for _ in range(ICON_CALLS):
-        machine.call(call.function, call.values(()))
-        lit = icon_positions(function, image.read(*ram), machine.read(*ram), per_grid, digits)
-        if lit:
-            return lit
-    raise Unsolved(f"{function}: {ICON_CALLS} calls of {source} lit no bit outside the digits")
+class Mapper:
+    """One binary's driver: its display RAM, the chip's layout and the functions let run."""
+
+    def __init__(self, image: Image, ram: str, compatible: list[str], follow: str) -> None:
+        self.image = image
+        self.follow = follow
+        self.per_grid = bytes_per_grid(compatible)
+        name, _, size = ram.partition(":")
+        self.ram = (name, int(size, 0) if size else image.symbol(name).size)
+        if not self.ram[1]:
+            raise Unsolved(f"{name} has no size: give it as {name}:<bytes>")
+
+    def machine(self, function: str) -> Machine:
+        """A fresh run where only the called function and those --follow names execute."""
+        escaped = re.escape(function)
+        running = re.compile(f"{escaped}|{self.follow}" if self.follow else escaped)
+        return Machine(self.image, stubbed(self.image, running))
+
+    def digits(self, draw: Call) -> tuple[tuple[Position, ...], ...]:
+        shown = digit_frames(draw.digit_count())
+        frames: list[bytes] = []
+        for digits_shown in shown:
+            machine = self.machine(draw.function)
+            machine.call(draw.function, draw.values(digits_shown))
+            frames.append(machine.read(*self.ram))
+        return solve_digits(shown, frames, self.per_grid)
+
+    def icon(self, text: str, digits: set[Position]) -> list[Led]:
+        """An icon's LEDs: a pair as given, or what its call lights, repeated as a timer is."""
+        function, _, source = text.partition("=")
+        if not function or not source:
+            raise Unsolved(f"--icon {text}: give <function>=<call> or <function>=<grid>,<segment>")
+        if re.fullmatch(r"\d+,\d+", source):
+            grid, segment = (int(n) for n in source.split(","))
+            return [Led(function, Position(grid, segment))]
+        call = Call.parse(source)
+        machine = self.machine(call.function)
+        before = self.image.read(*self.ram)
+        for _ in range(ICON_CALLS):
+            machine.call(call.function, call.values(()))
+            after = machine.read(*self.ram)
+            lit = icon_positions(function, before, after, self.per_grid, digits)
+            if lit:
+                return lit
+        raise Unsolved(f"{function}: {ICON_CALLS} calls of {source} lit no bit outside the digits")
 
 
 def main() -> None:
     options = arguments()
-    per_grid = bytes_per_grid(options.compatible)
-    image = Image(options.binary)
-    ram = ram_region(image, options.ram)
-    draw = Call.parse(options.digits)
-    memory = stubbed(image, running(draw.function, options.follow))
-    shown = digit_frames(draw.digit_count())
-    frames: list[bytes] = []
-    for digits_shown in shown:
-        machine = Machine(image, memory)
-        machine.call(draw.function, draw.values(digits_shown))
-        frames.append(machine.read(*ram))
-    digits = solve_digits(shown, frames, per_grid)
+    mapper = Mapper(Image(options.binary), options.ram, options.compatible, options.follow)
+    digits = mapper.digits(Call.parse(options.digits))
     used = {position for digit in digits for position in digit}
-    leds = [
-        led
-        for text in options.icon
-        for led in icon(image, options.follow, text, ram, per_grid, used)
-    ]
+    leds = [led for text in options.icon for led in mapper.icon(text, used)]
     sys.stdout.write(render(options.compatible, PanelMap(digits, tuple(leds))))
 
 
-if __name__ == "__main__":
+def run() -> None:
     try:
         main()
     except (Unsolved, EmulationError) as error:
-        sys.exit(f"panelmap: {error}")
+        sys.exit(f"display-mapper: {error}")
+
+
+if __name__ == "__main__":
+    run()
