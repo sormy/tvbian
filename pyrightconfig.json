@@ -1,3 +1,10 @@
 {
-  "extraPaths": ["release", "site", "tools/dtcx", "tools/validate", "src/va-driver/tests"]
+  "extraPaths": [
+    "release",
+    "site",
+    "tools/dtcx",
+    "tools/panelmap",
+    "tools/validate",
+    "src/va-driver/tests"
+  ]
 }
