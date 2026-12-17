@@ -5,11 +5,12 @@ below.
 
 ## Open
 
-- [ ] **The mainline kernels carry Armbian's whole family**: every patch in its
-      `patch/kernel/archive/` `rockchip64`, `meson64` and `sunxi` lines that our `rk35xx-next2`,
-      `meson64(-next)` and `sunxi64(-next)` lack, SoCs and boards included (2026-12-17: about 225
-      Rockchip, 53 Amlogic and 490 Allwinner arm64 patches by subject), each backported to the 6.x
-      line, or its reason here. The bug fixes among them first, then SoC support, then boards.
+- [ ] **The mainline kernels carry every patch the other trees have for their family** (Armbian,
+      LibreELEC, CoreELEC, ophub); Armbian first: every patch in its `patch/kernel/archive/`
+      `rockchip64`, `meson64` and `sunxi` lines that our `rk35xx-next2`, `meson64(-next)` and
+      `sunxi64(-next)` lack, SoCs and boards included (2026-12-17: about 225 Rockchip, 53 Amlogic
+      and 490 Allwinner arm64 patches by subject), each backported to the 6.x line, or its reason
+      here. The bug fixes among them first, then SoC support, then boards.
 - [ ] **`lima` recovers from a GPU fault**, on every Mali-400/450 box: Armbian (2026-12-17) carries
       five fixes we lack, on 6.18 and 7.3:
       `drm-lima-let-a-faulted-core-finish-its-bus-transactions-before-the-reset`,
