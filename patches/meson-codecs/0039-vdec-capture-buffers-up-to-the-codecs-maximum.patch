@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Tue, 17 Nov 2026 15:03:38 -0500
+Subject: [PATCH] media: meson: vdec: CAPTURE buffers up to the codec's maximum
+
+0014 capped CAPTURE at 16 buffers above 1080p, so that the decoder's
+workspace still fit the 384 MiB CMA pool it was written for. The cap
+is the codec's own minimum for VP9, leaving a client none spare: a VA
+driver showing a picture while the decoder fills the rest must copy
+every 4K picture out.
+
+Drop the cap: grant the client's count up to the codec's maximum, as
+other V4L2 decoders do, and leave a pool that runs short to vb2, which
+allocates what fits and sets up the queue again with that count. Sizing
+the count from the free CMA instead refuses buffers once the page cache
+fills the pool, though those pages move out on demand: Chromium asking
+for 10 got 4 and gave up, with 236 MiB of the 512 reclaimable.
+
+With cma=512M a 4K VP9 or HEVC stream gets the 24 a client asks for,
+24 x 12.4 MiB beside the 25 MiB the decoder takes when it starts.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ vdec/vdec.c | 5 -----
+ 1 file changed, 5 deletions(-)
+
+diff --git a/vdec/vdec.c b/vdec/vdec.c
+--- a/vdec/vdec.c
++++ b/vdec/vdec.c
+@@ -34,8 +34,6 @@ struct dummy_buf {
+ /* 16 MiB for parsed bitstream swap exchange */
+ #define SIZE_VIFIFO SZ_16M
+ #define VDEC_INACTIVE_TIMEOUT_MS 1000
+-#define VDEC_FHD_PIXELS (1920 * 1088)
+-#define VDEC_MAX_BUFFERS_UHD 16
+ 
+ bool amvdec_fbc_reference = true;
+ module_param_named(fbc_reference, amvdec_fbc_reference, bool, 0644);
+@@ -598,9 +596,6 @@ static void process_num_buffers(struct vb2_queue *q,
+ 	if (is_reqbufs)
+ 		buffers_total = max(buffers_total, fmt_out->min_buffers);
+ 	buffers_total = min(buffers_total, fmt_out->max_buffers);
+-	/* past 1080p, more leaves the CMA pool short of the decoder's workspace */
+-	if (amvdec_ref_width(sess) * amvdec_ref_height(sess) > VDEC_FHD_PIXELS)
+-		buffers_total = min(buffers_total, VDEC_MAX_BUFFERS_UHD);
+ 	*num_buffers = buffers_total - q_num_bufs;
+ 
+ 	/* We need to program the complete CAPTURE buffer list

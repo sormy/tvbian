@@ -50,7 +50,7 @@ drivers/staging/media/meson:meson-codecs/0035-vdec-hevc-and-vp9-at-a-width-not-a
 drivers/staging/media/meson:meson-codecs/0036-vdec-vc1-a-drain-pushes-out-the-two-pictures-the-microcode-holds.patch
 drivers/staging/media/meson:meson-codecs/0037-vdec-a-buffer-sent-as-an-empty-last-is-not-recycled-again.patch
 drivers/staging/media/meson:meson-codecs/0038-vdec-hevc-and-vp9-reference-compressed-pictures-on-g12a.patch
-drivers/staging/media/meson:meson-codecs/0039-vdec-capture-buffers-as-many-as-cma-holds.patch
+drivers/staging/media/meson:meson-codecs/0039-vdec-capture-buffers-up-to-the-codecs-maximum.patch
 drivers/staging/media/meson:meson-codecs/0040-vdec-vp9-a-key-frame-keeps-its-own-size.patch
 drivers/staging/media/meson:meson-codecs/0041-vdec-hevc-an-mmu-body-for-every-capture-buffer.patch
 drivers/staging/media/meson:meson-codecs/0042-vdec-a-stop-gives-back-every-buffer-it-holds.patch

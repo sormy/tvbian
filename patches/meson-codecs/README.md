@@ -47,7 +47,7 @@ in-tree: `patches/linux/tvbian/amlogic/` `0002` puts meson-sm1-codecs's decoder 
 | `0036` | VC-1: a drain pushes out the two held pictures                             |
 | `0037` | a buffer sent as an empty LAST is not recycled again                       |
 | `0038` | HEVC and VP9 reference compressed pictures on G12A                         |
-| `0039` | CAPTURE buffers as many as the free CMA holds                              |
+| `0039` | CAPTURE buffers up to the codec's maximum, as other decoders grant         |
 | `0040` | VP9: a key frame keeps its own size                                        |
 | `0041` | HEVC: an MMU body for a CAPTURE buffer with none, or a short one           |
 | `0042` | a stop gives back every buffer the decoder holds                           |
