@@ -162,10 +162,14 @@ The order to a desk worth announcing, each step done before the next:
       and Chromium's GPU main thread commits 6 to 10 ms after it in 65% of frames but 13 to 16 ms in
       11%: its frame barely fits the 16.7 ms refresh. That thread blocks on nothing a frame: 60 to
       63% of its switches out are its idle message loop, the rest IPC writes, locks, fences, draws
-      and a few buffer allocations a second, none over 5%. Next: Chromium's own trace of its display
-      scheduler (`viz`, `gpu`), its BeginFrame deadline against the draw and swap, in a failing
-      play. On next2 (the HK1, the 3518D) the same: VP9 under 57 in 3 of 50 plays, H.264 and HEVC
-      58.6 and up in 99 of 100, but one HEVC play with a frozen screen (`rk35xx-mainline.md`).
+      and a few buffer allocations a second, none over 5%. Chromium's own trace (`viz`, `gpu`,
+      `media`) shows its BeginFrames come from its own 16.7 ms timer, steady in every play, and a
+      failing play skips the draw at more of them: draw gaps of 29 ms or more are 4 and 11% of
+      frames in two failing plays, 1% in two clean ones. Its swaps are throttled, waiting on labwc's
+      acknowledgement, in most frames of every play. Next: the timer's phase against labwc's flips,
+      failing against clean, Chromium's trace and the flips on one clock. On next2 (the HK1, the
+      3518D) the same: VP9 under 57 in 3 of 50 plays, H.264 and HEVC 58.6 and up in 99 of 100, but
+      one HEVC play with a frozen screen (`rk35xx-mainline.md`).
 - [ ] **Chromium starts in a few seconds**: what it loads (`ldd`, `LD_DEBUG=statistics`) and what it
       does at start on a box, network calls, a first run, component updates and services nothing on
       a TV box uses, measured and cut. Appendix below.

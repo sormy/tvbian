@@ -1840,3 +1840,14 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   5%, a lock in the message loop or `gpu::Scheduler::RunNextTask` 7%, `EGL_CreateSyncKHR` 1 to 2%,
   `GL_DrawArrays`' submit about 1%, `CreateBufferWithModifiers` and `CreateBufferFromHandle` about
   1% each: Chromium allocates and imports a few buffers a second in steady playback.
+- Chromium's startup trace on the HK1: `/etc/chromium.d/zz-tvb-trace` adds
+  `--trace-startup=viz,gpu,media,benchmark --trace-startup-duration=30 --trace-startup-file=/var/tmp/ctrace/$$.json`.
+  browser.py closes Chromium before the trace is renamed, so each play leaves a
+  `.org.chromium.Chromium.*` temp file, Perfetto protobuf, read with the `perfetto` Python package's
+  trace processor. One round: `overlay` 55.4 and `mse.page` 56.0 failed, the other 8 at 57.9 to
+  60.0.
+- In each trace's middle 60%, intervals of `DelayBasedBeginFrameSource::OnTimerTick` average 15.55
+  to 16.74 ms, mostly 13 to 21. Draw (`DisplayScheduler::DrawAndSwap`) gaps of 29 ms or more:
+  `mse.page` (failed) 41 of 382, `overlay` (failed) 12 of 332, `fullscreen` 6 of 494, `mse.overlay`
+  3 of 507. `Swap throttled` falls inside 149 to 417 of the normal gaps in every trace, and inside 1
+  to 22 of the long ones. 15 of `mse.page`'s 41 long gaps hold no `VaapiVideoDecoder::Decode`.
