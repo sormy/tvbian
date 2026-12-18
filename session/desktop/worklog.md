@@ -1826,3 +1826,10 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   55, each second with 2 to 7 flip gaps over 25 ms. Clean plays: 56 to 60, mostly 60, 0 to 3 gaps.
   labwc runs over 12 ms only at a play's start and end, the page loading. Between plays the flips
   stop for 4 s.
+- uprobes with `chromium-dbgsym`: `wl_proxy_marshal_flags` in Chromium's bundled libwayland (opcode
+  6, all `wl_surface`) and wlroots' `wlr_output_commit_state`, with page flips. Five rounds, 50
+  plays, all passed: against about one failing play in 10 to 20 without them, so the probes may
+  perturb the timing. One round's 18729 Chromium surface commits (two a frame, all from the GPU
+  process's main thread) and 9144 labwc output commits, against the flip before each, in ms after
+  it: labwc 0 (70%), 1 (22%); Chromium 6 (13%), 7 (20%), 8 (19%), 9 (13%), 10 (7%), and 13 to 16 ms
+  11%.
