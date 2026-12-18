@@ -86,12 +86,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
-- [ ] **Rockchip's 106 swept patches that conflict on 7.3, ported to next2**: 50 collide with our
-      series, most in `rkvdec` and VOP2, and merge by hand; 56 need rebasing where upstream changed
-      under them, then the HDPTX PHY's HDMI 2.1 and the S/PDIF series. Rocket's NPU first: Armbian's
-      `rk3576-npu-v14` fails 15 hunks on plain 7.3.9 as on ours (2026-12-18), across `rocket_core`,
-      `rocket_job` and `rocket_device`, written against a later Rocket than 7.3's; its RK3568 series
-      (`rocket-rk356x-*`) rides on it. Build-tested only: no box of ours has an NPU. Listed in
+- [ ] **Rockchip's 98 swept patches that conflict on 7.3, ported to next2**: 49 collide with our
+      series, most in `rkvdec` and VOP2, and merge by hand; 49 need rebasing where upstream changed
+      under them, the HDPTX PHY's HDMI 2.1 and the S/PDIF series first. A patch that fails only
+      because an earlier one did shows here as moved: retry it after that one. Listed in
       `patches/linux/armbian/rockchip/README.md` and `libreelec/rockchip/`'s.
 
 - [ ] **The 36 swept Rockchip patches that fail to build on 7.3, ported to next2**: Armbian's and
