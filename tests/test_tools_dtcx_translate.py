@@ -1261,6 +1261,13 @@ AML_FACTORY = """/dts-v1/;
 \t\tcompatible = "aml, meson-snd-card";
 \t};
 
+\tamhdmitx {
+\t\tcompatible = "amlogic, amhdmitx";
+\t\tpinctrl-names = "hdmitx_hpd", "hdmitx_ddc";
+\t\tpinctrl-0 = <&hdmitx_hpd>;
+\t\tpinctrl-1 = <&hdmitx_ddc>;
+\t};
+
 \taocec {
 \t\tcompatible = "amlogic, amlogic-aocec";
 \t\tpinctrl-names = "default";
@@ -1302,6 +1309,8 @@ AML_MAINLINE = """/ {
 	};
 
 	hdmi_tx: hdmi-tx@da800000 {
+		hdmi_tx_tmds_port: port@1 {
+		};
 	};
 
 	aiu: audio-controller@c1105400 {
@@ -1325,6 +1334,7 @@ node sdio aml-slot sd_emmc_a
 node amlogic,aml_wifi aml-pwrseq sd_emmc_a
 node wifi_pwm_conf aml-32k
 node amlogic,amlogic-aocec cec cec_AO hdmi_tx
+node amlogic,amhdmitx hdmi-connector hdmi_tx hdmi_tx_tmds_port hdmitx_ddc gpio 17 18
 node aml,meson-snd-card enable hdmi_sound aiu
 value caps MMC_PM_KEEP_POWER keep-power-in-suspend
 
@@ -1333,10 +1343,12 @@ value caps MMC_CAP_4_BIT_DATA -
 """
 
 
-def amlogic(factory: str = AML_FACTORY) -> tuple[dict[str, Node], Report]:
+def amlogic(
+    factory: str = AML_FACTORY, vocabulary: str = AML_VOCABULARY
+) -> tuple[dict[str, Node], Report]:
     source, report = translate(
         Source.parse(factory),
-        Vocabulary.parse(AML_VOCABULARY),
+        Vocabulary.parse(vocabulary),
         Mainline(Source.parse(AML_MAINLINE)),
         base(),
     )
@@ -1373,6 +1385,25 @@ class AmlogicTest(unittest.TestCase):
         self.assertEqual(cec["status"], '"okay"')
         self.assertEqual(cec["pinctrl-0"], "<&hdmitx_aocec>")
         self.assertEqual(cec["hdmi-phandle"], "<&hdmi_tx>")
+
+    def test_the_ddc_state_becomes_an_i2c_gpio_bus_the_controller_reads_through(self) -> None:
+        nodes, _ = amlogic()
+        hdmi = values(nodes["/hdmi-tx@da800000"])
+        self.assertEqual(hdmi["pinctrl-0"], "<&hdmitx_hpd>")
+        self.assertEqual(hdmi["ddc-i2c-bus"], "<&hdmi_ddc>")
+        bus = nodes["/i2c-ddc"]
+        self.assertEqual(bus.labels, ["hdmi_ddc"])
+        self.assertEqual(values(bus)["compatible"], '"i2c-gpio"')
+        self.assertEqual(values(bus)["sda-gpios"], "<&gpio 17 GPIO_OPEN_DRAIN>")
+        self.assertEqual(values(bus)["scl-gpios"], "<&gpio 18 GPIO_OPEN_DRAIN>")
+
+    def test_without_ddc_arguments_the_controller_keeps_every_vendor_state(self) -> None:
+        vocabulary = AML_VOCABULARY.replace(" hdmitx_ddc gpio 17 18", "")
+        nodes, _ = amlogic(vocabulary=vocabulary)
+        hdmi = values(nodes["/hdmi-tx@da800000"])
+        self.assertEqual(hdmi["pinctrl-0"], "<&hdmitx_hpd>, <&hdmitx_ddc>")
+        self.assertNotIn("ddc-i2c-bus", hdmi)
+        self.assertNotIn("/i2c-ddc", nodes)
 
     def test_one_vendor_node_enables_each_block_it_stands_for(self) -> None:
         nodes, _ = amlogic()

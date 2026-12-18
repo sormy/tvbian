@@ -77,8 +77,8 @@ meets (clocks, resets, the AO UART's, the clock controller's crystal, socinfo an
 monitor), the `*_all_pins` state as `default`, each slot's voltage window as a 3.3 V card rail and
 its `f_max` as the host's 50 MHz, the Wi-Fi power sequence on GPIOX_6 and its 32 kHz clock, HDMI
 enabled with its connector, and the pin functions mainline renames (`cec_ao`, `hdmi_i2c`,
-`remote_input_ao`), and mainline's critical trip, 110 °C, where the factory's 260 °C shuts nothing
-down.
+`remote_input_ao`), the DDC as an `i2c-gpio` bus, and mainline's critical trip, 110 °C, where the
+factory's 260 °C shuts nothing down.
 
 | `board.patch`               | Reason                                                        |
 | --------------------------- | ------------------------------------------------------------- |
@@ -90,7 +90,6 @@ down.
 | USB `dr_mode = "host"`      | the USB-C (port 0) as Android runs it; the USB-A is host only |
 | Ethernet, its MDIO mux      | NOT FITTED: no jack                                           |
 | IR                          | NOT FITTED: no receiver                                       |
-| DDC as `i2c-gpio`           | DDC/CI, which dw-hdmi's own master refuses                    |
 | AO-CEC, AIU, the sound card | the factory's CEC and HDMI audio, as mainline's nodes         |
 
 ## Pinctrl: one word per controller
@@ -234,7 +233,7 @@ Mainline's nodes, grafted beside the vendor's, which bind to nothing:
 | Node                   | Change                                                             |
 | ---------------------- | ------------------------------------------------------------------ |
 | `pwrc`                 | the VPU domain's twelve resets, `vpu`/`vapb` clocks and rates      |
-| `reserved-memory`      | vendor pools disabled; the pool is `cma=`, from `BOARD_CMDLINE`    |
+| `reserved-memory`      | vendor pools disabled; mainline's pool, 512 MiB as `cma=` sets it  |
 | `canvas`, `vpu`        | mainline's, `power-domains = <&pwrc 0>`                            |
 | `hdmi-tx@da800000`     | `gxlx2` + `gxl` fallback, named resets                             |
 | `hdmitx_ddc`           | function `hdmi_ddc` → `hdmi_i2c`                                   |
@@ -267,11 +266,17 @@ binds `amlogic, amlogic-aocec`.
 
 ## DDC
 
-dw-hdmi's own I2C master reads the EDID and refuses DDC/CI with `EOPNOTSUPP`. `i2c-hdmi-ddc` is an
+dw-hdmi's own I2C master reads the EDID and refuses DDC/CI with `EOPNOTSUPP`. `i2c-ddc` is an
 `i2c-gpio` bus on the DDC pins, GPIOH_1 and GPIOH_2, open-drain at 5 µs; `hdmi-tx` reads the EDID
-through it by `ddc-i2c-bus` and keeps only `hdmitx_hpd` of its pins. `hdmitx_ddc_gpio` muxes the two
-pins to `gpio_periphs`: U-Boot leaves them on `hdmi_i2c`, and with no `gpio-ranges` requesting the
-lines does not switch them.
+through it by `ddc-i2c-bus` and keeps only `hdmitx_hpd` of its pins. The translation makes it, from
+`hdmi-connector`'s DDC arguments in the GXL conf.
+
+The bus needs no pin group of its own: the bank's `gpio-ranges` sends each GPIO request through the
+pin controller, which clears the pin's other functions (`meson8_pmx_request_gpio`). ✅ 2026-12-18,
+booted through U-Boot on `6.18.68-tvb-meson64`: periphs mux register 6 reads `0x8000003f`, bits 30
+(`hdmi_sda`) and 29 (`hdmi_scl`) clear, and `/sys/kernel/debug/gpio` shows lines 17 and 18 as
+`sda`/`scl`. The sink attached then answered no DDC on either tree, so EDID and DDC/CI through the
+bus were not read that day.
 
 ## Left vendor-only
 

@@ -21,6 +21,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] 👤 **A sink that answers DDC on the HDMI port**, to read the EDID and DDC/CI through `i2c-ddc`
+      now that it has no pin group of its own: on 2026-12-18 the attached sink answered neither at
+      0x50 nor at 0x37, on the old tree or the new.
 - [ ] **Unbrick from the mask ROM.** Needed only once the eMMC's bootloader is gone; the factory
       U-Boot's burning gadget covers every other path. A USB-boot BL2 from
       `stock/h96max-m20/loader-stages/bl2.sign` and `acs.bin` (format v3), repacked with `gxlimg`

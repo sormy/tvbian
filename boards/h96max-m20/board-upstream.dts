@@ -178,15 +178,11 @@
 		};
 	};
 
-	/* the HDMI DDC lines as a full I2C bus: dw-hdmi's own master reads the EDID but
-	   refuses DDC/CI */
 	hdmi_ddc: i2c-ddc {
 		compatible = "i2c-gpio";
-		sda-gpios = <&gpio GPIOH_1 GPIO_OPEN_DRAIN>;
-		scl-gpios = <&gpio GPIOH_2 GPIO_OPEN_DRAIN>;
+		sda-gpios = <&gpio 17 GPIO_OPEN_DRAIN>;
+		scl-gpios = <&gpio 18 GPIO_OPEN_DRAIN>;
 		i2c-gpio,delay-us = <5>;
-		pinctrl-names = "default";
-		pinctrl-0 = <&hdmitx_ddc_gpio>;
 	};
 };
 
@@ -244,7 +240,6 @@
 /* DWC registers byte-addressed from here, TOP registers 0x8000 on */
 &hdmi_tx {
 	pinctrl-names = "default";
-	/* hot-plug only: the DDC pins are i2c-hdmi-ddc's */
 	pinctrl-0 = <&hdmitx_hpd>;
 	ddc-i2c-bus = <&hdmi_ddc>;
 	status = "okay";
@@ -331,14 +326,6 @@
 		mux {
 			groups = "hdmi_hpd";
 			function = "hdmi_hpd";
-		};
-	};
-
-	/* the DDC pins as GPIOs, for i2c-hdmi-ddc; U-Boot leaves them on hdmi_i2c */
-	hdmitx_ddc_gpio: hdmitx-ddc-pins {
-		mux {
-			groups = "GPIOH_1", "GPIOH_2";
-			function = "gpio_periphs";
 		};
 	};
 };

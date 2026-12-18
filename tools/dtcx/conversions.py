@@ -17,6 +17,8 @@ SYSCONFIG_ON = 1000000  # sys_config's power_sply: 1000000 + mV, the leading 1 t
 VBUS_MICROVOLT = 5000000  # USB's VBUS
 SDIO_MICROVOLT = 3300000  # an SDIO card's supply
 I2C_GPIO_DELAY_US = 5  # half a 100 kHz clock, the TM1650 family's
+# hdmi-connector's optional arguments: the DDC pin state, its bank, the SDA and SCL lines
+DDC_STATE_ARG, DDC_BANK_ARG, DDC_SCL_ARG = 2, 3, 5
 MMC_VDD_33_34 = 0x200000  # the OCR bit for a card at 3.3 V
 NSEC_PER_SEC = 1000000000
 # what aml_slot reads, and what only the vendor's driver does: its pin names for debug, its
@@ -90,6 +92,17 @@ def open_drain(value: str) -> str:
     """A <&bank pin flags> line driven open drain."""
     bank, pin, flags = value.strip("<>").split()
     return f"<{bank} {pin} ({flags} | GPIO_OPEN_DRAIN)>"
+
+
+def vendor_states(node: Node) -> list[Prop]:
+    return [p for p in node.props if re.fullmatch(r"pinctrl-\d+", p.name)]
+
+
+def named_state(node: Node, name: str | None) -> Prop | None:
+    """The pin state pinctrl-names calls name."""
+    names = node.prop("pinctrl-names")
+    spelled = re.findall(r'"([^"]*)"', names.value) if names else []
+    return node.prop(f"pinctrl-{spelled.index(name)}") if name in spelled else None
 
 
 def okay(node: Node) -> bool:
@@ -718,7 +731,8 @@ class Conversions:
             return
         if not okay(controller):
             enabled(controller)
-        states = [p.value for p in fnode.props if re.fullmatch(r"pinctrl-\d+", p.name)]
+        ddc = args[DDC_STATE_ARG] if len(args) > DDC_STATE_ARG else None
+        states = [p.value for p in vendor_states(fnode) if p is not named_state(fnode, ddc)]
         if states and controller.prop("pinctrl-0") is None:
             controller.props += [
                 Prop.of("pinctrl-names", '"default"'),
@@ -730,6 +744,20 @@ class Conversions:
         socket = Node("port", [], [], [], [Node("endpoint", ["hdmi_con_in"], [], [back])])
         props = [Prop.of("compatible", '"hdmi-connector"'), Prop.of("type", '"a"')]
         self.root.children.append(Node("connector", [], [], props, [socket]))
+        if len(args) > DDC_SCL_ARG:
+            self.ddc_bus(controller, *args[DDC_BANK_ARG:])
+
+    def ddc_bus(self, controller: Node, bank: str, sda: str, scl: str) -> None:
+        """The DDC lines as an i2c-gpio bus, which DDC/CI reaches where the controller's own
+        master refuses it; requesting a line as a GPIO takes it from the controller's mux."""
+        props = [
+            Prop.of("compatible", '"i2c-gpio"'),
+            Prop.of("sda-gpios", f"<&{bank} {sda} GPIO_OPEN_DRAIN>"),
+            Prop.of("scl-gpios", f"<&{bank} {scl} GPIO_OPEN_DRAIN>"),
+            Prop.of("i2c-gpio,delay-us", f"<{I2C_GPIO_DELAY_US}>"),
+        ]
+        self.root.children.append(Node("i2c-ddc", ["hdmi_ddc"], [], props))
+        controller.props.append(Prop.of("ddc-i2c-bus", "<&hdmi_ddc>"))
 
     def rk_sound_card(self, fnode: Node, path: str, args: list[str]) -> None:
         """Rockchip's own sound-card driver as mainline's simple-audio-card: its CPU and codec

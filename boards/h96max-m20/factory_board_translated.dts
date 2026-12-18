@@ -1863,7 +1863,8 @@
 			sound-name-prefix = "HDMITX";
 			status = "okay";
 			pinctrl-names = "default";
-			pinctrl-0 = <&hdmitx_hpd>, <&hdmitx_ddc>;
+			pinctrl-0 = <&hdmitx_hpd>;
+			ddc-i2c-bus = <&hdmi_ddc>;
 
 			/* VPU VENC Input */
 			hdmi_tx_venc_port: port@0 {
@@ -2315,5 +2316,12 @@
 				remote-endpoint = <&hdmi_out_con>;
 			};
 		};
+	};
+
+	hdmi_ddc: i2c-ddc {
+		compatible = "i2c-gpio";
+		sda-gpios = <&gpio 17 GPIO_OPEN_DRAIN>;
+		scl-gpios = <&gpio 18 GPIO_OPEN_DRAIN>;
+		i2c-gpio,delay-us = <5>;
 	};
 };

@@ -16,6 +16,11 @@
 #define MICRO_PER_MILLI 1000
 #define HZ_PER_KHZ 1000
 #define I2C_GPIO_DELAY_US 5 /* half a 100 kHz clock, the TM1650 family's */
+/* hdmi-connector's optional arguments: the DDC pin state, its bank, the SDA and SCL lines */
+#define DDC_STATE_ARG 2
+#define DDC_BANK_ARG 3
+#define DDC_SDA_ARG 4
+#define DDC_SCL_ARG 5
 #define MMC_VDD_33_34 0x200000 /* the OCR bit for a card at 3.3 V */
 #define NSEC_PER_SEC 1000000000ULL
 #define GPIO_FLAGS_CELL 2 /* <&controller pin flags> */
@@ -362,14 +367,22 @@ static size_t held(const struct conversions *c, uint32_t microvolt, struct node 
 }
 
 /* The vendor node's pin states, pinctrl-N in its order, joined as written. */
-static struct prop *vendor_states(struct conversions *c, const struct node *fnode)
+/* The vendor's pin states as one pinctrl-0, but the one pinctrl-names calls skip. */
+static struct prop *vendor_states(struct conversions *c, const struct node *fnode,
+				  const char *skip)
 {
+	const struct prop *names = node_prop(fnode, "pinctrl-names");
 	struct prop *states[MAX_STATES];
 	size_t count = 0;
 
-	for (const struct prop *p = fnode->props; p && count < MAX_STATES; p = p->next)
-		if (numbered_state(p->name))
+	for (const struct prop *p = fnode->props; p && count < MAX_STATES; p = p->next) {
+		if (!numbered_state(p->name))
+			continue;
+		size_t index = strtoul(p->name + strlen("pinctrl-"), NULL, 10);
+
+		if (!(skip && names && index < string_count(names) && is(string_at(names, index), skip)))
 			states[count++] = as_written(c, p, p->name);
+	}
 	return count ? joined(c, "pinctrl-0", states, count) : NULL;
 }
 
@@ -650,6 +663,25 @@ static void leds(struct conversions *c, const struct built *b)
 	}
 }
 
+/* The DDC lines as an i2c-gpio bus, which DDC/CI reaches where the controller's own master refuses
+ * it; requesting a line as a GPIO takes it from the controller's mux. */
+static void ddc_bus(struct conversions *c, struct node *controller, const struct built *b)
+{
+	const char *bank = rule_arg(b->rule, DDC_BANK_ARG);
+	uint32_t sda[] = { strtoul(rule_arg(b->rule, DDC_SDA_ARG), NULL, 0), GPIO_OPEN_DRAIN };
+	uint32_t scl[] = { strtoul(rule_arg(b->rule, DDC_SCL_ARG), NULL, 0), GPIO_OPEN_DRAIN };
+	struct node *bus = new_node(c, "i2c-ddc", "hdmi_ddc");
+
+	if (!bus)
+		return;
+	prop_append(bus, string_prop(c, "compatible", "i2c-gpio"));
+	prop_append(bus, referring(c, "sda-gpios", bank, sda, 2));
+	prop_append(bus, referring(c, "scl-gpios", bank, scl, 2));
+	prop_append(bus, number(c, "i2c-gpio,delay-us", I2C_GPIO_DELAY_US));
+	child_append(c->root, bus);
+	prop_append(controller, referring(c, "ddc-i2c-bus", "hdmi_ddc", NULL, 0));
+}
+
 static void hdmi_connector(struct conversions *c, const struct built *b)
 {
 	const char *controller_label = rule_arg(b->rule, 0), *port_label = rule_arg(b->rule, 1);
@@ -664,7 +696,7 @@ static void hdmi_connector(struct conversions *c, const struct built *b)
 	}
 	if (!okay(controller))
 		enabled(c, controller);
-	struct prop *states = vendor_states(c, b->fnode);
+	struct prop *states = vendor_states(c, b->fnode, rule_arg(b->rule, DDC_STATE_ARG));
 
 	if (states && !node_prop(controller, "pinctrl-0")) {
 		prop_append(controller, string_prop(c, "pinctrl-names", "default"));
@@ -685,6 +717,8 @@ static void hdmi_connector(struct conversions *c, const struct built *b)
 	prop_append(connector, string_prop(c, "type", "a"));
 	child_append(connector, socket);
 	child_append(c->root, connector);
+	if (b->rule->nargs > DDC_SCL_ARG)
+		ddc_bus(c, controller, b);
 }
 
 static void bluetooth_reset(struct conversions *c, const struct built *b)
@@ -968,7 +1002,7 @@ static void cec(struct conversions *c, const struct built *b)
 	if (!okay(b->fnode))
 		return;
 	enabled(c, controller);
-	struct prop *states = vendor_states(c, b->fnode);
+	struct prop *states = vendor_states(c, b->fnode, NULL);
 
 	if (states && !node_prop(controller, "pinctrl-0")) {
 		prop_append(controller, string_prop(c, "pinctrl-names", "default"));

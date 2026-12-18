@@ -13,7 +13,7 @@
  
  	cpus {
  		#address-cells = <0x2>;
-@@ -658,7 +660,8 @@
+@@ -670,7 +672,8 @@
  				compatible = "amlogic,meson-gx-ir", "amlogic,meson-gxbb-ir";
  				reg = <0x0 0x00580 0x0 0x40>;
  				interrupts = <GIC_SPI 196 IRQ_TYPE_EDGE_RISING>;
@@ -23,7 +23,7 @@
  				pinctrl-names = "default";
  				pinctrl-0 = <&remote_pins>;
  			};
-@@ -686,6 +689,8 @@
+@@ -698,6 +701,8 @@
  				clocks = <&clkc CLKID_FCLK_DIV4>;
  				clock-names = "ref";
  				mdio-parent-bus = <&mdio0>;
@@ -32,22 +32,7 @@
  
  				external_mdio: mdio@0 {
  					reg = <0x0>;
-@@ -1521,6 +1526,14 @@
- 						bias-disable;
- 					};
- 				};
-+
-+				/* the DDC pins as GPIOs, for i2c-hdmi-ddc; U-Boot leaves them on hdmi_i2c */
-+				hdmitx_ddc_gpio: hdmitx-ddc-pins {
-+					mux {
-+						groups = "GPIOH_1", "GPIOH_2";
-+						function = "gpio_periphs";
-+					};
-+				};
- 			};
- 		};
- 
-@@ -1764,8 +1777,9 @@
+@@ -1776,8 +1781,9 @@
  				vmmc-supply = <&vcc_3v3>;
  				vqmmc-supply = <&vcc_3v3>;
  				max-frequency = <50000000>;
@@ -58,18 +43,7 @@
  			};
  
  			usb2_phy0: phy@78000 {
-@@ -1851,7 +1865,9 @@
- 			sound-name-prefix = "HDMITX";
- 			status = "okay";
- 			pinctrl-names = "default";
--			pinctrl-0 = <&hdmitx_hpd>, <&hdmitx_ddc>;
-+			/* hot-plug only: the DDC pins are i2c-hdmi-ddc's */
-+			pinctrl-0 = <&hdmitx_hpd>;
-+			ddc-i2c-bus = <&hdmi_ddc>;
- 
- 			/* VPU VENC Input */
- 			hdmi_tx_venc_port: port@0 {
-@@ -1903,7 +1919,8 @@
+@@ -1916,7 +1922,8 @@
  			clock-names = "stmmaceth", "clkin0", "clkin1", "timing-adjustment";
  			phy-mode = "rmii";
  			phy-handle = <&internal_phy>;
@@ -79,7 +53,7 @@
  
  			mdio0: mdio {
  				#address-cells = <1>;
-@@ -1922,7 +1939,9 @@
+@@ -1935,7 +1942,9 @@
  			clocks = <&clkc CLKID_USB>, <&clkc CLKID_USB1_DDR_BRIDGE>;
  			clock-names = "usb_ctrl", "ddr";
  			resets = <&reset RESET_USB_OTG>;
@@ -90,7 +64,7 @@
  			phys = <&usb2_phy0>, <&usb2_phy1>;
  			phy-names = "usb2-phy0", "usb2-phy1";
  
-@@ -1967,8 +1986,10 @@
+@@ -1980,8 +1989,10 @@
  		serial4 = &uart_AO_B;
  	};
  
@@ -101,7 +75,7 @@
  	};
  
  	reserved-memory {
-@@ -2021,16 +2042,20 @@
+@@ -2034,16 +2045,20 @@
  		compatible = "gpio-leds";
  		status = "okay";
  
@@ -126,7 +100,7 @@
  		};
  	};
  
-@@ -2082,6 +2107,7 @@
+@@ -2095,6 +2110,7 @@
  				};
  
  				cpu_critical: cpu-critical {
@@ -134,7 +108,7 @@
  					temperature = <110000>;
  					hysteresis = <1000>;
  					type = "critical";
-@@ -2118,6 +2144,7 @@
+@@ -2131,6 +2147,7 @@
  		#address-cells = <2>;
  		#size-cells = <2>;
  		ranges;
@@ -142,7 +116,7 @@
  		stdout-path = "serial0:115200n8";
  
  		simplefb_cvbs: framebuffer-cvbs {
-@@ -2234,7 +2261,8 @@
+@@ -2247,7 +2264,8 @@
  	/* HDMI audio: the AIU's I2S into the HDMI transmitter, inside the SoC */
  	hdmi_sound: sound {
  		compatible = "amlogic,gx-sound-card";
@@ -152,7 +126,7 @@
  		clocks = <&clkc CLKID_MPLL0>,
  			 <&clkc CLKID_MPLL1>,
  			 <&clkc CLKID_MPLL2>;
-@@ -2272,7 +2300,9 @@
+@@ -2285,7 +2303,9 @@
  
  	wifi_pwrseq: sdio-pwrseq {
  		compatible = "mmc-pwrseq-simple";
@@ -163,19 +137,3 @@
  		pinctrl-names = "default";
  		pinctrl-0 = <&wifi_32k_pins>;
  		clocks = <&wifi32k>;
-@@ -2304,4 +2334,15 @@
- 			};
- 		};
- 	};
-+
-+	/* the HDMI DDC lines as a full I2C bus: dw-hdmi's own master reads the EDID but
-+	   refuses DDC/CI */
-+	hdmi_ddc: i2c-ddc {
-+		compatible = "i2c-gpio";
-+		sda-gpios = <&gpio GPIOH_1 GPIO_OPEN_DRAIN>;
-+		scl-gpios = <&gpio GPIOH_2 GPIO_OPEN_DRAIN>;
-+		i2c-gpio,delay-us = <5>;
-+		pinctrl-names = "default";
-+		pinctrl-0 = <&hdmitx_ddc_gpio>;
-+	};
- };

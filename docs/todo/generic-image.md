@@ -39,15 +39,18 @@ Once it boots every board we have, it replaces the per-board images; board direc
 - [ ] A front panel from the vendor's node, as a conversion: `amediatech,yxt_vfd` (x98h),
       `rockchip,fd655_dev` (H96 Max RK3528), `amlogic, fd628_dev` (HK1); the segment map from
       stock's driver.
-- [ ] GXL rules the M20 shows: the HDMI DDC as a full I2C bus, as RK3528's `hdmi-ddc-i2c` conversion
-      makes it.
+- [ ] The M20's prototype tree hung it, seen once (2026-12-18): a kexec into it on
+      `6.18.68-tvb-meson64` from the default, then no network and no trial-guard reboot in 15
+      minutes. Its own tree booted the same way. Next probe: `/sys/fs/pstore` after the power cycle,
+      then the prototype with one difference from the board's tree put back at a time: Ethernet and
+      IR enabled though not fitted, `cap-sdio-irq`, the radio's Bluetooth enable.
 - [ ] `tvb-generic`, a package in `packages/`, not a board: every family's shared files, each used
       where `/proc/device-tree/compatible` names its family; every radio's firmware; `board-id` from
       the stock tree's `model`. On a box U-Boot knows, a first boot installs `tvb-<board>` in its
       place, by the board ID U-Boot leaves in the tree.
-- [ ] One command line for every family: the console from the tree's `stdout-path` (RK3528's
-      defaults lack it), plain `earlycon`, CMA as a per-target `reserved-memory` default instead of
-      `cma=` (16 MiB, the M20's 512 MiB).
+- [ ] One command line for every family: plain `earlycon` and no `cma=`. Every target's defaults now
+      name the console (`stdout-path`) and carry the CMA pool `cma=` sets (16 MiB; GXL's 512 MiB,
+      the M20's), which the kernel skips while `cma=` is given.
 - [ ] `tvb-install` from the generic image writes the box's whole tree: `dtcx2 stock` on the eMMC,
       with the facts Linux reads (the radio's SDIO ID, `PIO_POW_VAL`, the Ethernet PHY's ID); a
       known box gets `tvb-<board>`. It saves stock's trees and boot package into the new system

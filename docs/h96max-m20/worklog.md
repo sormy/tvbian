@@ -1466,10 +1466,11 @@ is sold as.
   stream software decodes to 60 of 60 frames.
 - `kernel/meson64-next.conf` on 7.2.11, kernel.org's stable: 32 of 33 patches as they are; the
   decoder import, which replaces the staging driver whole, regenerated against 7.2's under
-  `patches/linux/tvbian/amlogic/7.2/`, and the 14 decoder patches apply on top. Booted once, back to 6.18 by
-  `U_BOOT_DEFAULT`: Wi-Fi −46 dBm, BT, HDMI, CEC, `GXLX2 (S905L3)`, H.264 and HEVC decode bit-exact,
-  both encoders 60 of 60 frames, nothing failed. A stray `/usr/lib/modules/6.18.44-current-meson64`
-  with the vendor MT7668 fallback's hand-built modules, 58 MB, deleted.
+  `patches/linux/tvbian/amlogic/7.2/`, and the 14 decoder patches apply on top. Booted once, back to
+  6.18 by `U_BOOT_DEFAULT`: Wi-Fi −46 dBm, BT, HDMI, CEC, `GXLX2 (S905L3)`, H.264 and HEVC decode
+  bit-exact, both encoders 60 of 60 frames, nothing failed. A stray
+  `/usr/lib/modules/6.18.44-current-meson64` with the vendor MT7668 fallback's hand-built modules,
+  58 MB, deleted.
 
 ## 2026-10-20 — `/etc/udev/hwdb.bin` masked the packaged keymap
 
@@ -1708,9 +1709,9 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   detector. The same read: `Watchdog detected hard LOCKUP on cpu 1`,
   `Kernel panic - not syncing: Hard LOCKUP`, the box back by itself about a minute later, the record
   in pstore.
-- `patches/linux/tvbian/amlogic/0005` ends the map at `0x7fff`: eight full reads, 32768 registers each, no
-  oops. A kexec of that build hung and the watchdog reset it; kexec with the installed initrd and
-  the live tree boots since, 2026-11-04.
+- `patches/linux/tvbian/amlogic/0005` ends the map at `0x7fff`: eight full reads, 32768 registers
+  each, no oops. A kexec of that build hung and the watchdog reset it; kexec with the installed
+  initrd and the live tree boots since, 2026-11-04.
 
 ## 2026-11-03 — no OSD HDR stage, and `display.py`
 
@@ -1735,8 +1736,8 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - A tree built in a private work volume reproduced the installed 6.18.60 byte for byte: `Image`,
   `mt76.ko`, `meson-vdec.ko`. kexec with the installed initrd and the live tree booted three times
   today, Wi-Fi up each time.
-- `linux/tvbian/amlogic/0006`, `0007`, kexec'd: the connector gains `Colorspace`; `display.py` 10 passed, PQ
-  and HLG with EC 6, SDR EC 0.
+- `linux/tvbian/amlogic/0006`, `0007`, kexec'd: the connector gains `Colorspace`; `display.py` 10
+  passed, PQ and HLG with EC 6, SDR EC 0.
 - Before `meson-codecs/0030`: H.264 4096x2160 gave no frame and 41 `vb2_core_reqbufs` warnings in
   one decode, at `videobuf2-core.c:957`, `WARN_ON(!plane_sizes[i])` on REQBUFS: the 8-bit macroblock
   width wraps to 0 at 4096. High 10 at 1080p decoded at 7.8 dB.
@@ -2025,21 +2026,21 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   never. With the sound core's debug on it does not stall.
 - `rmmod snd_soc_meson_gx_sound_card` oopsed: NULL dereference in `meson_card_clean_references`.
   Modules swapped instead from a boot that loads none of the three, by a modprobe blacklist.
-- IEC 958 passthrough over I2S, `linux/libreelec/allwinner/0500` with an AIU part after `0502`, built as modules:
-  NLPCM at 44.1 to 192 kHz plays, set right; 32 kHz stalls in 2 of 3 rounds and HBR in 3 of 3, at
-  0.55 s. Not staged.
+- IEC 958 passthrough over I2S, `linux/libreelec/allwinner/0500` with an AIU part after `0502`,
+  built as modules: NLPCM at 44.1 to 192 kHz plays, set right; 32 kHz stalls in 2 of 3 rounds and
+  HBR in 3 of 3, at 0.55 s. Not staged.
 
 ## 2026-12-06 — the 7.3 stall is a change of channel count; passthrough plays
 
 - Alternating 2 and 8 channels, S16 at 48 kHz, on 7.3.7: 7 plays of 8 stop with the write error; the
   same channel count every time, none. 7.3's encoder writes the channel mode when its formatter
-  starts, after the FIFO, the front end, has started. `linux/tvbian/amlogic/7.3/0011` starts the FIFO last:
-  10 of 10, and the HDMI audio grid 28 of 28.
+  starts, after the FIFO, the front end, has started. `linux/tvbian/amlogic/7.3/0011` starts the
+  FIFO last: 10 of 10, and the HDMI audio grid 28 of 28.
 - With it, 32 kHz and HBR passthrough pass: their failures were this stall, `display.py` playing
   each case once, right after another channel count.
-- `linux/tvbian/allwinner/0037` and `0500` and `linux/tvbian/amlogic/0012` on 6.18, `0500`, `7.3/0011` and `7.3/0012` on
-  7.3, kernels built with them, by `--kernel`: 6.18.67 and 7.3.8 each pass 34 of 34, LPCM, NLPCM at
-  32 to 192 kHz, HBR at 8 channels and 192 kHz, in real time.
+- `linux/tvbian/allwinner/0037` and `0500` and `linux/tvbian/amlogic/0012` on 6.18, `0500`,
+  `7.3/0011` and `7.3/0012` on 7.3, kernels built with them, by `--kernel`: 6.18.67 and 7.3.8 each
+  pass 34 of 34, LPCM, NLPCM at 32 to 192 kHz, HBR at 8 channels and 192 kHz, in real time.
 
 ## 2026-12-06 — the sound card unloads
 
@@ -2436,9 +2437,9 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 
 ## 2026-12-11 — the kexec resets into 6.18 were the card's unload oops
 
-- From 7.3.7, which lacks `linux/tvbian/amlogic/0013`: `rmmod snd_soc_meson_gx_sound_card` oopses, and a
-  kexec into 6.18.67 after it reset the box 3 of 3, no pstore record. The same kexec without the
-  unload came up.
+- From 7.3.7, which lacks `linux/tvbian/amlogic/0013`: `rmmod snd_soc_meson_gx_sound_card` oopses,
+  and a kexec into 6.18.67 after it reset the box 3 of 3, no pstore record. The same kexec without
+  the unload came up.
 - From 7.3.8, with `0013`: the unload is clean, and a kexec into 6.18.67 after it came up 3 of 3.
 
 ## 2026-12-11 — a damaged H.264 stream hung the box once
@@ -2448,8 +2449,8 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   record, the hung boot's journal kept only its first 10 s.
 - Then, `dmesg -w` streamed to the host: six rounds of the H.264 1080p corrupt cases, 600 damaged
   decodes, every one passing, the box up.
-- 417 of 710 kernel lines in one such run are `linux/tvbian/amlogic/0002`'s `dev_info` at each H.264 source
-  resume and hardware start.
+- 417 of 710 kernel lines in one such run are `linux/tvbian/amlogic/0002`'s `dev_info` at each H.264
+  source resume and hardware start.
 
 ## 2026-12-11 — Lima's resume panic reproduced
 
@@ -3257,3 +3258,22 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   of 10 plays at 59.7-60 decoded a second, 0 of 10 before; H.264 4K30 picks a format in 10 of 10.
 - The released 6.18.68-1 went down in the same suite after `h264-baseline`, back by a power cycle:
   it lacks `0083` and `0084`.
+
+## 2026-12-18 — the translated tree: CMA, the critical trip, the DDC
+
+- The GXL defaults now carry mainline's critical trip, 110 °C, which the patch had set by hand, and
+  a 512 MiB CMA pool, the size `cma=512M` sets. A fresh translation also brings two changes from
+  upstream's dtsi: `secure-monitor` on `ao-secure` and a disabled `audin`.
+- `hdmi-connector` now takes the DDC: the vendor's `hdmitx_ddc` state becomes an `i2c-gpio` bus. The
+  patch's three DDC hunks are gone, along with the GPIO pin group they added.
+- First test: a kexec into the tree on `6.18.68-tvb-meson64`, from the default. `CmaTotal` was
+  524288 kB, and `i2c-ddc` was up on GPIO 17 and 18. The mux bits read clear, but that proves
+  nothing: the default's tree had already switched the pins before the kexec.
+- Second test: the tree booted once through U-Boot as `/usr/lib/tvb/board.dtb`. Periphs mux register
+  6 read `0x8000003f`, both DDC bits clear, and the kernel errors were the default's. The released
+  tree was then put back.
+- The sink attached reads `connected`, but even dw-hdmi reads no EDID from it; 0x50 and 0x37 refuse
+  on both trees. The EDID through the bus waits on a sink that answers DDC.
+- A kexec into the prototype tree (`dtcx2 translate`, no `board.patch`) left the box unreachable for
+  15 minutes, with no trial-guard reboot. Strip port 1 was cycled once both sessions cleared the
+  3518D. pstore was empty after the cut.

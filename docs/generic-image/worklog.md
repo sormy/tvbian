@@ -1,0 +1,73 @@
+# Generic image worklog
+
+## 2026-12-18: a prototype tree, one box a family
+
+The tree the generic image would boot, made as U-Boot would make it: `dtcx2 translate` on the
+board's own `factory_board.dtb` with the target's rules, defaults and fixes, and no `board.patch`.
+Entered by `kexec_once.py --tree` beside the board's own tree on the same kernel, then compared by a
+device inventory (links, Bluetooth, LEDs, inputs, connectors, sound, cpufreq, GPU, video engines,
+regulators, kernel errors) and `probe.py`.
+
+First pass, H313: the translated root had no `compatible`, as the vendor's `sun50iw9` has no
+mainline name. `sun50i-cpufreq-nvmem` keys on `allwinner,sun50i-h616`, so the H616 defaults now name
+the SoC at the root (930d7e2).
+
+### H96 Max H313: `6.18.68-tvb-sunxi64`
+
+Its own tree as the default booted it, up 10 hours; then a kexec into the prototype from it.
+
+| Block                  | Own tree           | Prototype                |
+| ---------------------- | ------------------ | ------------------------ |
+| model                  | the board's        | `sun50iw9`               |
+| Wi-Fi                  | up                 | up                       |
+| Bluetooth              | `hci0`             | none: the radio's chip   |
+| LEDs                   | `power`, `standby` | the same                 |
+| IR keymap              | `rc-h96max-h313`   | `rc-empty`               |
+| sound, connectors, GPU | all present        | the same                 |
+| cpufreq                | to 1344 MHz        | the same                 |
+| regulators             | AXP1530's five     | the same                 |
+| kernel errors          | 0                  | 0                        |
+| `probe.py`, 48 options | —                  | the same, IR's NEC aside |
+
+The writeback connector read `unknown` on the prototype until probed, then `connected`: runtime
+state, not the tree. The bank supplies of PF, PH and PI and the eMMC's `vqmmc` are absent, the
+voltages the same (`PIO_POW_VAL`).
+
+### HK1 RBOX K8S: `7.3.9-tvb-rk35xx-next2`, build of 2026-12-18 07:16
+
+Both trees entered by kexec from the 6.1 default, the kernel `/var/tmp/vmlinuz-test`. `probe.py` did
+not run: it needs `v4l2_request.py` beside it, not copied.
+
+| Block         | Own `next2` tree                          | Prototype                       |
+| ------------- | ----------------------------------------- | ------------------------------- |
+| model         | the board's                               | `Rockchip RK3528 Box Board`     |
+| Wi-Fi         | up                                        | up                              |
+| Bluetooth     | `hci0`                                    | none: the radio's chip          |
+| LEDs          | `display`, `display::colon`, `pwr-*`, mmc | no `display`: the front panel   |
+| IR keymap     | `rc-hk1-rbox-k8s`                         | `rc-empty`                      |
+| Ethernet PHY  | probes                                    | probes; its LED pins refused    |
+| kernel errors | 10                                        | 14: the PHY LED pins on UART3's |
+
+The four new errors are mainline's `fephym0-led-*` groups on pins the vendor gives to UART3. Since
+then (b72c571e), a pin state taken from mainline is dropped where an enabled node's own state muxes
+one of its pins, so the prototype no longer has these groups.
+
+### H96 Max M20: `6.18.68-tvb-meson64`
+
+The prototype was translated after the GXL defaults gained the critical trip and the CMA pool, and
+after `hdmi-connector` gained the DDC. Against the board's own tree, it still differs in:
+
+- the model and `compatible`;
+- Ethernet, its MDIO mux and IR enabled, though this box fits none of them;
+- the two vendor LEDs in place of `power`;
+- `cap-sdio-irq` kept;
+- the radio's Bluetooth enable missing from the power sequence;
+- USB `dr_mode` `otg`.
+
+The own tree's inventory read normally (Wi-Fi, `hci0`, the `power` LED, HDMI, sound, cpufreq, the
+video engines, 5 kernel errors). `probe.py` was not run: this kernel can hang under decode load.
+
+The prototype, entered by kexec from the default, hung the box: no network or SSH for 15 minutes,
+and no trial-guard reboot, so the kernel likely stopped before userspace or with it. A power cycle
+brought it back on the default. pstore was empty. The cause is not measured; the todo names the next
+probes.
