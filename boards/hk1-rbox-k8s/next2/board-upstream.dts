@@ -119,6 +119,8 @@
  *     "rockchip,rk3528-ir-power-key", rockchip,power-key-scancodes, rockchip,pwm-channel
  *   patches/linux-rockchip-mainline/mmc-sdhci-of-dwcmshc-rk3528-taps.patch:
  *     "rockchip,rk3528-dwcmshc"
+ *   patches/linux-rockchip-mainline/armbian/general-driver-tm16xx-led-driver.patch:
+ *     "fdhisi,fd650", "titanmec,tm1650"
  * Left out, the distribution's, not the board's:
  *   /reserved-memory/ramoops@110000
  */
