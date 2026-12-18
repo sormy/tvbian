@@ -38,8 +38,7 @@ driver type stays the factory's `1`. Nothing here has booted.
 
 ## Left as the factory has them
 
-| Node            | Why                                                             |
-| --------------- | --------------------------------------------------------------- |
-| `pwr-wifi` LED  | The only `gpio-leds` entry; no LED seen on the board            |
-| `ir_key` tables | Which of six remotes is bundled is unknown                      |
-| SDIO `pwrseq`   | The M2 Plus's `power-off-delay-us` is its radio's, not this one |
+| Node           | Why                                                             |
+| -------------- | --------------------------------------------------------------- |
+| `pwr-wifi` LED | The only `gpio-leds` entry; no LED seen on the board            |
+| SDIO `pwrseq`  | The M2 Plus's `power-off-delay-us` is its radio's, not this one |

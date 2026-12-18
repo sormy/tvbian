@@ -26,8 +26,8 @@
 | vendor | UART2: `dmas`, `dma-names` dropped            | interrupt mode, as Rockchip's          |
 | both   | UART2: `aicsemi,aic8800-bt`, 1.5 Mbaud        | SDIO `c8a1:0082`: an AIC8800D80        |
 | vendor | IR: `remote_support_psci` `1`                 | the remote wakes the box from off      |
-| vendor | IR `0xfe01`: OK, home, mouse canonical        | the bundled remote                     |
-| next2  | `ir-receiver`: `rc-hk1-rbox-k8s`              | the bundled remote's keymap            |
+| vendor | IR: every `ir_keyN` canonical                 | whichever remote the box shipped with  |
+| next2  | `ir-receiver`: `rc-hk1-rbox-k8s`              | every remote stock knows               |
 | both   | `i2c-display`: the FD650B-S, GPIO4 A2, A3     | the front panel, through TM16xx        |
 | vendor | `fd628-dev`: `disabled`                       | `i2c-display` drives its pins          |
 | vendor | `gpu-bus`: `disabled`                         | lima sets `vdd_logic`; its probe fails |

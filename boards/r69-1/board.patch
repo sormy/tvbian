@@ -79,7 +79,7 @@
  	};
  
  	uart3: serial@ffa08000 {
-@@ -1756,19 +1770,22 @@
+@@ -1756,29 +1770,32 @@
  		status = "okay";
  		remote_pwm_id = <0x03>;
  		handle_cpu_id = <0x01>;
@@ -98,11 +98,10 @@
 +			                     <0x4d KEY_CONFIG>, <0xba KEY_UP>, <0xb9 KEY_DOWN>,
 +			                     <0xb8 KEY_LEFT>, <0xb7 KEY_RIGHT>, <0xd2 KEY_HOMEPAGE>,
  			                     <0xfd KEY_VOLUMEUP>, <0xfc KEY_VOLUMEDOWN>,
--			                     <0xf7 KEY_POWER>, <0xf6 KEY_MUTE>, <0xb5 KEY_MENU>,
+ 			                     <0xf7 KEY_POWER>, <0xf6 KEY_MUTE>, <0xb5 KEY_MENU>,
 -			                     <0xe4 KEY_BACKSPACE>, <0xff KEY_PAGEUP>,
 -			                     <0xfe KEY_PAGEDOWN>, <0xd0 KEY_TEXT>, <0x04 KEY_F6>,
 -			                     <0x14 KEY_F7>, <0x4c KEY_F3>, <0x4b KEY_F8>;
-+			                     <0xf7 KEY_POWER>, <0xf6 0x71>, <0xb5 KEY_MENU>,
 +			                     <0xe4 KEY_BACKSPACE>, <0xff KEY_CHANNELUP>,
 +			                     <0xfe KEY_CHANNELDOWN>, <0xd0 KEY_TOUCHPAD_TOGGLE>,
 +			                     <0x04 KEY_RED>, <0x14 KEY_YELLOW>, <0x4c KEY_BLUE>,
@@ -110,6 +109,96 @@
  		};
  
  		ir_key2 {
+ 			rockchip,usercode = <0xfe02>;
+-			rockchip,key_table = <0xec KEY_ENTER>, <0xe6 KEY_BACK>, <0xe9 KEY_UP>,
++			rockchip,key_table = <0xec KEY_OK>, <0xe6 KEY_BACK>, <0xe9 KEY_UP>,
+ 			                     <0xe5 KEY_DOWN>, <0xae KEY_LEFT>, <0xaf KEY_RIGHT>,
+-			                     <0xee KEY_HOME>, <0xe7 KEY_VOLUMEUP>,
++			                     <0xee KEY_HOMEPAGE>, <0xe7 KEY_VOLUMEUP>,
+ 			                     <0xef KEY_VOLUMEDOWN>, <0xbf KEY_POWER>,
+ 			                     <0xbe KEY_F10>, <0xff KEY_MENU>, <0xbd KEY_BACKSPACE>,
+-			                     <0xbc KEY_CONNECT>, <0xf0 KEY_CALC>, <0xb3 KEY_TEXT>,
++			                     <0xbc KEY_CONNECT>, <0xf0 KEY_CALC>, <0xb3 KEY_TOUCHPAD_TOGGLE>,
+ 			                     <0xb1 KEY_1>, <0xf2 KEY_2>, <0xf3 KEY_3>, <0xb5 KEY_4>,
+ 			                     <0xf6 KEY_5>, <0xf7 KEY_6>, <0xb9 KEY_7>, <0xfa KEY_8>,
+ 			                     <0xfb KEY_9>, <0xb4 KEY_PREVIOUSSONG>,
+@@ -1790,12 +1807,12 @@
+ 		ir_key3 {
+ 			rockchip,usercode = <0xfe01>;
+ 			rockchip,key_table = <0xfd KEY_F13>, <0xf8 KEY_REDO>,
+-			                     <0xde KEY_KPRIGHTPAREN>, <0xda KEY_ESC>, <0xfa KEY_3>;
++			                     <0xde KEY_KPRIGHTPAREN>, <0xda KEY_1>, <0xfa KEY_3>;
+ 		};
+ 
+ 		ir_key4 {
+ 			rockchip,usercode = <0x4db2>;
+-			rockchip,key_table = <0x31 KEY_REPLY>, <0x3a KEY_BACK>, <0x35 KEY_UP>,
++			rockchip,key_table = <0x31 KEY_OK>, <0x3a KEY_BACK>, <0x35 KEY_UP>,
+ 			                     <0x2d KEY_DOWN>, <0x66 KEY_LEFT>, <0x3e KEY_RIGHT>,
+ 			                     <0x7f KEY_VOLUMEUP>, <0xfe KEY_VOLUMEDOWN>,
+ 			                     <0x23 KEY_POWER>, <0x63 KEY_MUTE>, <0x6d KEY_1>,
+@@ -1811,9 +1828,9 @@
+ 
+ 		ir_key5 {
+ 			rockchip,usercode = <0x1608>;
+-			rockchip,key_table = <0x4c KEY_REPLY>, <0x4d KEY_BACK>, <0x4b KEY_UP>,
++			rockchip,key_table = <0x4c KEY_OK>, <0x4d KEY_BACK>, <0x4b KEY_UP>,
+ 			                     <0x4a KEY_DOWN>, <0x49 KEY_LEFT>, <0x48 KEY_RIGHT>,
+-			                     <0x4e KEY_HOME>, <0x0b KEY_VOLUMEUP>,
++			                     <0x4e KEY_HOMEPAGE>, <0x0b KEY_VOLUMEUP>,
+ 			                     <0x0c KEY_VOLUMEDOWN>, <0x23 KEY_POWER>,
+ 			                     <0x45 KEY_MUTE>, <0x44 KEY_MENU>, <0x78 KEY_1>,
+ 			                     <0x77 KEY_2>, <0x76 KEY_3>, <0x75 KEY_4>, <0x74 KEY_5>,
+@@ -1825,11 +1842,11 @@
+ 
+ 		ir_key6 {
+ 			rockchip,usercode = <0xfe01>;
+-			rockchip,key_table = <0xec KEY_REPLY>, <0xe6 KEY_BACK>, <0xe9 KEY_UP>,
++			rockchip,key_table = <0xec KEY_OK>, <0xe6 KEY_BACK>, <0xe9 KEY_UP>,
+ 			                     <0xe5 KEY_DOWN>, <0xae KEY_LEFT>, <0xaf KEY_RIGHT>,
+-			                     <0xee KEY_HOME>, <0xe7 KEY_VOLUMEUP>,
++			                     <0xee KEY_HOMEPAGE>, <0xe7 KEY_VOLUMEUP>,
+ 			                     <0xef KEY_VOLUMEDOWN>, <0xbf KEY_POWER>,
+-			                     <0xbe KEY_MUTE>, <0xb3 KEY_MENU>, <0xff KEY_TEXT>,
++			                     <0xbe KEY_MUTE>, <0xb3 KEY_MENU>, <0xff KEY_TOUCHPAD_TOGGLE>,
+ 			                     <0xb1 KEY_1>, <0xf2 KEY_2>, <0xf3 KEY_3>, <0xb5 KEY_4>,
+ 			                     <0xf6 KEY_5>, <0xf7 KEY_6>, <0xb9 KEY_7>, <0xfa KEY_8>,
+ 			                     <0xfb KEY_9>, <0xfe KEY_0>, <0xbd KEY_EQUAL>,
+@@ -1839,7 +1856,7 @@
+ 
+ 		ir_key7 {
+ 			rockchip,usercode = <0x4cb3>;
+-			rockchip,key_table = <0x31 KEY_REPLY>, <0x3a KEY_BACK>, <0x35 KEY_UP>,
++			rockchip,key_table = <0x31 KEY_OK>, <0x3a KEY_BACK>, <0x35 KEY_UP>,
+ 			                     <0x2d KEY_DOWN>, <0x66 KEY_LEFT>, <0x3e KEY_RIGHT>,
+ 			                     <0x7f KEY_VOLUMEUP>, <0x7e KEY_VOLUMEDOWN>,
+ 			                     <0x23 KEY_POWER>, <0x63 KEY_MUTE>, <0x6d KEY_1>,
+@@ -1855,7 +1872,7 @@
+ 
+ 		ir_key8 {
+ 			rockchip,usercode = <0xdd22>;
+-			rockchip,key_table = <0x31 KEY_REPLY>, <0x6a KEY_BACK>, <0x35 KEY_UP>,
++			rockchip,key_table = <0x31 KEY_OK>, <0x6a KEY_BACK>, <0x35 KEY_UP>,
+ 			                     <0x2d KEY_DOWN>, <0x66 KEY_LEFT>, <0x3e KEY_RIGHT>,
+ 			                     <0x7f KEY_VOLUMEUP>, <0x7e KEY_VOLUMEDOWN>,
+ 			                     <0x23 KEY_POWER>, <0x63 KEY_MUTE>, <0x6d KEY_1>,
+@@ -1866,14 +1883,14 @@
+ 			                     <0x77 0xfb>, <0x2f 0xfc>, <0x32 0xfd>, <0x6e 0xfe>,
+ 			                     <0x7c 0xff>, <0x3c BTN_0>, <0x3a KEY_HELP>,
+ 			                     <0x67 BTN_1>, <0x25 BTN_3>, <0x7d KEY_MENU>,
+-			                     <0x3f KEY_EQUAL>, <0x29 KEY_TEXT>,
++			                     <0x3f KEY_EQUAL>, <0x29 KEY_TOUCHPAD_TOGGLE>,
+ 			                     <0x26 KEY_PLAYPAUSE>, <0x76 KEY_BLUE>,
+ 			                     <0x7b KEY_YELLOW>, <0x69 KEY_F8>;
+ 		};
+ 
+ 		ir_key9 {
+ 			rockchip,usercode = <0x3bc4>;
+-			rockchip,key_table = <0x81 KEY_REPLY>, <0x80 KEY_BACK>, <0x85 KEY_UP>,
++			rockchip,key_table = <0x81 KEY_OK>, <0x80 KEY_BACK>, <0x85 KEY_UP>,
+ 			                     <0x87 KEY_DOWN>, <0x84 KEY_LEFT>, <0x86 KEY_RIGHT>,
+ 			                     <0x99 KEY_VOLUMEUP>, <0x9a KEY_VOLUMEDOWN>,
+ 			                     <0x96 KEY_POWER>, <0x9b KEY_MUTE>, <0x89 KEY_1>,
 @@ -1960,7 +1977,8 @@
  		clocks = <&cru TCLK_WDT_NS>, <&cru PCLK_WDT_NS>;
  		clock-names = "tclk", "pclk";

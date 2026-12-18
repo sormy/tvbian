@@ -218,9 +218,9 @@ SoC's blocks. No board here carries the AIC8800.
   play 3, colon 4, LAN 5, Wi-Fi 6. The product photo (`image2.jpg`) shows those icons and a timer,
   the tree's `alarm` on bit 0, which stock never lights. Unseen lit.
 - The bundled remote: 12 buttons. `ir_key4` (`0x7f80`) is the one factory table holding exactly
-  those buttons, and an owner's keys match it; its OK, home and mouse are canonical, the other
-  tables the factory's. Its usercode is not yet read. On next2, the kernel keymap `rc-h96max-rk3528`
-  holds the same keys.
+  those buttons, and an owner's keys match it; every table's keys are canonical. Its usercode is not
+  yet read. On next2, the kernel keymap `rc-h96max-rk3528` holds the same keys and every other
+  remote stock knows.
 - The U-Boot tree is the M2 Plus's conversion on this board's factory tree: never run.
 - Gigabit Ethernet is an option on H96's listing; this PCB and its image carry 100 Mbit.
 - The image is older than this board's own stock: its radio driver and calibration are from 2023,

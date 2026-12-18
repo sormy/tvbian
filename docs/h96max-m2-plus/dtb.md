@@ -26,7 +26,7 @@ Kernel binary: 6.1.118, ARMv7. U-Boot binary: 2017.09-250331-dirty.
 | Kernel | LED names                        | Shared hooks                                  |
 | Kernel | SDIO `power-off-delay-us` 200 ms | Wi-Fi chip resets between init retries        |
 | Kernel | Recovery button `KEY_VENDOR`     | Mainline's code; factory `KEY_VOLUMEUP`       |
-| Kernel | IR `ir_key6` table               | The bundled remote onto the canonical keymap  |
+| Kernel | IR `ir_keyN` tables              | Every remote onto the canonical keymap        |
 | Kernel | HDMI DDC on `i2c-gpio`           | DDC/CI; dw-hdmi's I2C refuses it              |
 | Kernel | Remove `chosen`                  | U-Boot writes `bootargs` from `extlinux.conf` |
 | U-Boot | Model                            | Identify PCB in banner                        |

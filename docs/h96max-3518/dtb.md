@@ -8,22 +8,22 @@ Base: the box's factory Android DTB, carved from the eMMC `boot` partition
 Rule: every edit must have a functional consumer. Factory values stay untouched unless a named
 consumer needs otherwise; `compatible` and `model` are the two that do.
 
-| Node                 | Change                                                               | Why                                                                       |
-| -------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `/` (root)           | `compatible` prepends `"h96max-3518,rk3518-tvbox"`                   | the Seekwave driver keys board-specific firmware names off it             |
-| `/` (root)           | `compatible` appends `"rockchip,rk3528a"`                            | userspace can't identify this SoC otherwise — see below                   |
-| `/` (root)           | `model` → `H96 Max 3518 3518_ZX_V01`                                 | the factory string names the reference EVB, not this box                  |
-| `pwm@ffa90030` (IR)  | `remote_support_psci` `0` → `1`                                      | IR as ATF wake source (remote wake)                                       |
-| `gpu@ff700000`       | `interrupt-names`/`clocks`/`clock-names` → lima style (`bus`/`core`) | the kernel uses mainline `lima`, not the vendor Mali blob                 |
-| `vop@ff840000`       | `esmart_lb_mode` `[03]` → `[02]`                                     | 🟡 4K line buffer for Esmart0; `03` caps at 2K — no 4K display tried here |
-| `vop@ff840000`       | `support-multi-area` dropped                                         | an Esmart sub-window (`win1`-`win3`) reaches writeback but never HDMI     |
-| `gpio-leds`          | node names `work-green`/`work-red` → `power`/`standby`               | family-uniform `/sys/class/leds` names (shared LED hooks)                 |
-| `watchdog@ffac0000`  | `status` → `okay`                                                    | `/dev/watchdog` for systemd's `RuntimeWatchdogSec` (verified)             |
-| `sdio-pwrseq`        | `power-off-delay-us` → `200000`                                      | ✅ a warm reboot left the Wi-Fi chip unreset; 10 of 10 with it            |
-| `ir_key6` (`0xfb04`) | key table → canonical keymap                                         | ✅ the M2 Plus's for this remote, pressed there                           |
-| `adc-keys`           | `vol-up-key` `linux,code` `KEY_VOLUMEUP` → `KEY_VENDOR`              | ✅ the recovery button, not a volume key: mainline's code for one         |
-| `hdmi@ff8d0000`      | `ddc-i2c-bus` → `i2c-gpio` on the DDC pins                           | ✅ DDC/CI; dw-hdmi's own I2C refuses it                                   |
-| `chosen`             | **removed**                                                          | U-Boot overwrites `bootargs` from `extlinux.conf`                         |
+| Node                | Change                                                               | Why                                                                       |
+| ------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `/` (root)          | `compatible` prepends `"h96max-3518,rk3518-tvbox"`                   | the Seekwave driver keys board-specific firmware names off it             |
+| `/` (root)          | `compatible` appends `"rockchip,rk3528a"`                            | userspace can't identify this SoC otherwise — see below                   |
+| `/` (root)          | `model` → `H96 Max 3518 3518_ZX_V01`                                 | the factory string names the reference EVB, not this box                  |
+| `pwm@ffa90030` (IR) | `remote_support_psci` `0` → `1`                                      | IR as ATF wake source (remote wake)                                       |
+| `gpu@ff700000`      | `interrupt-names`/`clocks`/`clock-names` → lima style (`bus`/`core`) | the kernel uses mainline `lima`, not the vendor Mali blob                 |
+| `vop@ff840000`      | `esmart_lb_mode` `[03]` → `[02]`                                     | 🟡 4K line buffer for Esmart0; `03` caps at 2K — no 4K display tried here |
+| `vop@ff840000`      | `support-multi-area` dropped                                         | an Esmart sub-window (`win1`-`win3`) reaches writeback but never HDMI     |
+| `gpio-leds`         | node names `work-green`/`work-red` → `power`/`standby`               | family-uniform `/sys/class/leds` names (shared LED hooks)                 |
+| `watchdog@ffac0000` | `status` → `okay`                                                    | `/dev/watchdog` for systemd's `RuntimeWatchdogSec` (verified)             |
+| `sdio-pwrseq`       | `power-off-delay-us` → `200000`                                      | ✅ a warm reboot left the Wi-Fi chip unreset; 10 of 10 with it            |
+| every `ir_keyN`     | keys → canonical, by `remote-mapper`                                 | ✅ `0xfb04`'s, the M2 Plus's, pressed there; 🟡 the rest                  |
+| `adc-keys`          | `vol-up-key` `linux,code` `KEY_VOLUMEUP` → `KEY_VENDOR`              | ✅ the recovery button, not a volume key: mainline's code for one         |
+| `hdmi@ff8d0000`     | `ddc-i2c-bus` → `i2c-gpio` on the DDC pins                           | ✅ DDC/CI; dw-hdmi's own I2C refuses it                                   |
+| `chosen`            | **removed**                                                          | U-Boot overwrites `bootargs` from `extlinux.conf`                         |
 
 > **uart0 and `fiq-debugger` stay stock**, console `ttyFIQ0`: the debugger half never initialises
 > (the vendor sets `rockchip,irq-mode-enable = <1>`, so `IRQ fiq not found` is by design), and what

@@ -257,6 +257,7 @@ in their own table.
 | USB hotplug           | ✅   | Unplugged and back: SuperSpeed, `uas`, partitions read |
 | USB 1.1               | ✅   | Logitech receiver at 12M, four HID inputs              |
 | IR table              | ✅   | `ir_key6`, `0xfb04`: every button canonical            |
+| IR tables, the rest   | 🟡   | Every `ir_keyN` canonical, by `remote-mapper`          |
 | IR keymap             | ✅   | Every button over IR, on 6.1 and next2 7.3.9           |
 | BLE keymap            | ✅   | 20 keys canonical, on `bt-remote`; power, mouse open   |
 | Remote boots from off | ✅   | A short press starts the box from off: new `boot_id`   |

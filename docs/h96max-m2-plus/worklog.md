@@ -1069,3 +1069,15 @@ MPP 1.1.0's `osal/mpp_soc.c`, the `rk3528` entry, against `patches/ffmpeg/`; not
   (draws 41.7, 45.5 ms); the earlier "state 1 left 800" was the governor racing the write. The real
   oddity: 800 MHz draws 28.9 ms fresh from boot and 40.0 ms after any lower rate, pinned back to 800
   or not, devfreq and `scmi_clk_gpu` reading 800.
+
+## 2026-12-17 — every remote's keys canonical, on both kernels
+
+- 6.1.172, the normalized `board.dtb` by `kexec_once.py --tree=`: all nine `ir_keyN` tables keep
+  their sizes, eight change digest (`0xfb04` was canonical already). The remote's capabilities lose
+  `KEY_HOME`, `KEY_PAGEUP`, `KEY_PAGEDOWN`, `KEY_SETUP`, `KEY_F13`, `KEY_REPLY`, `KEY_TEXT` and gain
+  nothing: their canonical keys were there already.
+- next2 7.3.9 by `kexec_once.py --kernel=`, the next2 tree: `rc0` loads `rc-h96max-m2-plus`, 246
+  keys, NEC.
+- Wrong turn: the first next2 entry unpacked only `linux-image`'s modules, not the `tvb-*-modules`
+  packages. No Wi-Fi driver, so no network, and the released `tvb-base` has no trial guard: the box
+  sat unreachable until a power cycle. With the module packages it came up at once.
