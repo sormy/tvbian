@@ -126,16 +126,14 @@
  		};
  	};
  
-@@ -2082,7 +2107,8 @@
+@@ -2082,6 +2107,7 @@
  				};
  
  				cpu_critical: cpu-critical {
--					temperature = <260000>;
 +					/* mainline's: the factory's 260 C is past any temperature the SoC reaches alive */
-+					temperature = <110000>;
+ 					temperature = <110000>;
  					hysteresis = <1000>;
  					type = "critical";
- 				};
 @@ -2118,6 +2144,7 @@
  		#address-cells = <2>;
  		#size-cells = <2>;

@@ -332,6 +332,17 @@
 				clocks = <&xtal>;
 			};
 
+			audin: audio-controller@a000 {
+				compatible = "amlogic,gxl-audin", "amlogic,gxbb-audin";
+				reg = <0x0 0xa000 0x0 0x148>;
+				interrupts = <GIC_SPI 7 IRQ_TYPE_EDGE_RISING>;
+				sound-name-prefix = "AUDIN";
+				#sound-dai-cells = <1>;
+				status = "disabled";
+				clocks = <&clkc CLKID_I2S_SPDIF>;
+				resets = <&reset RESET_AUDIN>;
+			};
+
 			saradc: adc@8680 {
 				compatible = "amlogic,meson-gxl-saradc", "amlogic,meson-saradc";
 				reg = <0x0 0x8680 0x0 0x34>;
@@ -413,6 +424,7 @@
 			sec_AO: ao-secure@140 {
 				compatible = "amlogic,meson-gx-ao-secure", "syscon";
 				reg = <0x0 0x140 0x0 0x140>;
+				secure-monitor = <&sm>;
 				amlogic,has-chip-id;
 			};
 
@@ -2082,7 +2094,7 @@
 				};
 
 				cpu_critical: cpu-critical {
-					temperature = <260000>;
+					temperature = <110000>;
 					hysteresis = <1000>;
 					type = "critical";
 				};

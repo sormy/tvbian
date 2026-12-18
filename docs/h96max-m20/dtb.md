@@ -65,8 +65,8 @@ Ethernet, serial — is present at the same address.
 ## How the tree is built
 
 `./build.sh board-dtb` decompiles `factory_board.dtb` against `kernel-gxl-vendor-4.9`, its pins
-named by GXLX's own numbering (`tools/dtcx/headers/dt-bindings/gpio/gxlx.h`, read off this box:
-see `worklog-wifi.md`). `translate.py` writes it in mainline's dialect against the GXLX2 dtsi our
+named by GXLX's own numbering (`tools/dtcx/headers/dt-bindings/gpio/gxlx.h`, read off this box: see
+`worklog-wifi.md`). `translate.py` writes it in mainline's dialect against the GXLX2 dtsi our
 kernels carry (`patches/linux/tvbian/amlogic/0008`), by the vendor base's `.translate.conf`, and
 `board.patch` holds only this board's decisions. Until 2026-11-11 the tree was the factory's with a
 1464-line patch rewriting it by hand; the sections below are that bring-up's record, the evidence
@@ -77,7 +77,8 @@ meets (clocks, resets, the AO UART's, the clock controller's crystal, socinfo an
 monitor), the `*_all_pins` state as `default`, each slot's voltage window as a 3.3 V card rail and
 its `f_max` as the host's 50 MHz, the Wi-Fi power sequence on GPIOX_6 and its 32 kHz clock, HDMI
 enabled with its connector, and the pin functions mainline renames (`cec_ao`, `hdmi_i2c`,
-`remote_input_ao`).
+`remote_input_ao`), and mainline's critical trip, 110 °C, where the factory's 260 °C shuts nothing
+down.
 
 | `board.patch`               | Reason                                                        |
 | --------------------------- | ------------------------------------------------------------- |
@@ -91,7 +92,6 @@ enabled with its connector, and the pin functions mainline renames (`cec_ao`, `h
 | IR                          | NOT FITTED: no receiver                                       |
 | DDC as `i2c-gpio`           | DDC/CI, which dw-hdmi's own master refuses                    |
 | AO-CEC, AIU, the sound card | the factory's CEC and HDMI audio, as mainline's nodes         |
-| critical trip 110 °C        | the factory's 260 °C shuts nothing down                       |
 
 ## Pinctrl: one word per controller
 

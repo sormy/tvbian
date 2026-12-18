@@ -40,7 +40,7 @@ Once it boots every board we have, it replaces the per-board images; board direc
       `rockchip,fd655_dev` (H96 Max RK3528), `amlogic, fd628_dev` (HK1); the segment map from
       stock's driver.
 - [ ] GXL rules the M20 shows: the HDMI DDC as a full I2C bus, as RK3528's `hdmi-ddc-i2c` conversion
-      makes it; a vendor critical trip past the SoC's (260 °C) takes mainline's.
+      makes it.
 - [ ] `tvb-generic`, a package in `packages/`, not a board: every family's shared files, each used
       where `/proc/device-tree/compatible` names its family; every radio's firmware; `board-id` from
       the stock tree's `model`. On a box U-Boot knows, a first boot installs `tvb-<board>` in its
