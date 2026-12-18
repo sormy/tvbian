@@ -1881,3 +1881,7 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - The same round from a copy of browser.py whose clips have no audio track (`-an`, a video MSE
   buffer alone): three rounds, 30 plays, on screen 59.6, 59.8, 59.9 ×4, 60.0 ×23, 60.1. Today's
   rounds with the clips' silent `anullsrc` track: 80 plays, 22 under 59.6, lowest 44.2.
+- PipeWire on the HK1: 48 kHz, `clock.quantum` 1024 (21 ms), min 32, max 2048. Three rounds with the
+  audio track and `clock.force-quantum 256` set after each session start: on screen 47.2 (`page`,
+  failed), 59.2 ×2, 59.4, 59.7, 59.9 ×4, 60.0 ×21: 4 of 30 under 59.6, against 22 of 80 at 1024. Not
+  checked yet that Chromium's stream ran at 256.
