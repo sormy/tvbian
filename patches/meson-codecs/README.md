@@ -94,6 +94,9 @@ in-tree: `patches/linux/tvbian/amlogic/` `0002` puts meson-sm1-codecs's decoder 
 | `0084` | H.264 multi: any CAPTURE buffer behind any free DPB position               |
 | `0085` | single-plane NV12 reports its coded height, where chroma sits              |
 | `0086` | GXLX2 H.264 offers single-plane NV12, as G12A and SM1 do                   |
+| `0087` | VP9 writes single-plane NV12, its chroma where the format reports it       |
+| `0088` | HEVC writes single-plane NV12 the same way                                 |
+| `0089` | GXLX2 HEVC and VP9 offer single-plane NV12                                 |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |
