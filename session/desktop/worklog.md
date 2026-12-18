@@ -1861,3 +1861,11 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   `VideoFrameSubmitter::SubmitFrame` had sent a frame (by its `debug.frame`) not sent before in 14
   of 14, 15 of 24, 22 of 24, 24 of 24, 32 of 32, 33 of 35, 58 of 60 and 59 of 67. The swap before a
   missed draw ended under 9 ms after the flip in 52 to 78%, against 43 to 48% before a normal draw.
+- Each new video frame through viz, by `SubmitFrame` against the next `Surface::ActivateFrame`,
+  `OnBeginFrameDeadline` and `DrawAndSwap`. Frames whose draw came after a gap over 25 ms, failing
+  plays: submit to draw median 4.6, 6.0, 8.8, 9.3 ms, `Swap throttled` between in 3 to 21%; the
+  previous draw to the submit 18.1 to 27.6 ms. Clean plays' few: 10.6 to 13.5 ms and 22 to 58%.
+  Frames drawn on time, every play: submit to activate 1.8 to 2.1 ms, to draw 3.8 to 4.1.
+- The renderer's side: `VideoFrameSubmitter::OnBeginFrame` 16.5 to 16.6 ms apart (median, p90 18.5
+  to 22.1 in failing plays), its submit 0.6 to 0.8 ms after it, for late frames and on-time ones
+  alike.

@@ -170,11 +170,14 @@ The order to a desk worth announcing, each step done before the next:
       of ticks 0 to 2 ms after one), and the deadline, swap and presentation fall alike in failing
       and clean plays; decode submits too (median 1.6 to 1.9 ms). Before a missed draw the renderer
       had submitted a new video frame in all but 0 to 9 of 14 to 67 a trace, after an early swap as
-      often as a late one: viz holds a fresh frame and skips the refresh. Next: per missed draw, the
-      frame's way through viz (`Surface::CommitFrame`, `ActivateFrame`, the deadline,
-      `Swap throttled`). On next2 (the HK1, the 3518D) the same: VP9 under 57 in 3 of 50 plays,
-      H.264 and HEVC 58.6 and up in 99 of 100, but one HEVC play with a frozen screen
-      (`rk35xx-mainline.md`).
+      often as a late one: the frame comes late in the gap, not held by viz: in failing plays it
+      reaches viz 25 to 28 ms after the draw before (median) and is drawn 4.6 to 6 ms later,
+      throttled in 3 to 10%. The renderer sends it 0.7 ms after its own BeginFrame, those 16.6 ms
+      apart: at the BeginFrame before, it had no new frame ready. Next: the renderer's queue of
+      decoded frames at each BeginFrame against the decoder's output, which comes in bursts with
+      gaps of 33 ms or more in about 12% of intervals. On next2 (the HK1, the 3518D) the same: VP9
+      under 57 in 3 of 50 plays, H.264 and HEVC 58.6 and up in 99 of 100, but one HEVC play with a
+      frozen screen (`rk35xx-mainline.md`).
 - [ ] **Chromium starts in a few seconds**: what it loads (`ldd`, `LD_DEBUG=statistics`) and what it
       does at start on a box, network calls, a first run, component updates and services nothing on
       a TV box uses, measured and cut. Appendix below.
