@@ -1963,3 +1963,21 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   numbers for patch 10 were headless too.
 - One `fullscreen` play failed once, not in full screen at its report, while the EDID override had
   just put a connector up; not seen in the other 59.
+
+## 2026-12-18: Chromium's V4L2 decoder with single-buffer NV12 on the M20
+
+- meson-codecs 0085 (single-plane NV12 reports its coded height) and 0086 (GXLX2 H.264 offers NV12),
+  on 6.18.68-tvb-meson64-debug by `kexec_once.py`: H.264 lists `NM12` and `NV12`.
+- `browser.py --only '^h264-1080p60$'`: 10 of 10 plays on `V4L2StatefulVideoDecoder`, 59.7 to 60.0
+  decoded a second, clock 1.00x; before, 0 of 10. Headless: the M20 runs no desktop.
+- A round of HEVC and VP9 1080p60, H.264 4K30, HEVC and VP9 4K60, stopped in VP9 as each play waited
+  out its timeout. Per play log: H.264 4K30 offered `NM12,NV12` and chose a format in 10 of 10, no
+  image processor; VP9 offered `NM12` alone and stalled; HEVC never reached the stateful decoder (no
+  CAPTURE line in 20 of 20). The logs were removed with the run's directory before they were
+  fetched: the counts are from the box.
+- The VA suite on the same kernel failed `vc1-ap` at 13.5 dB, exact the same evening without the two
+  patches. VC-1 offers `NM12` alone and reports 704x480 on the patched kernel, a path 0085 does not
+  change: a rerun on it and on the released kernel decides.
+- VP9 writes its uncompressed picture through the SAO addresses only for `NV12M`; 0087 and 0088 give
+  single-plane `NV12` the same write, chroma at the reported pitch times the coded height (the HEVC
+  core's pitch is 32-aligned, the output size's width 64), and offer it on GXLX2.
