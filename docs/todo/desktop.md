@@ -260,8 +260,11 @@ decoder driver or in the VA driver.
       its buffer itself: HEVC, VP9 and H.264 each the oldest free one queued, and meson-vdec sets
       its canvases from every buffer queued at the start. Queueing only the target's buffer before
       its packet does not steer it: HEVC, 64 pictures, none in its buffer, each in one queued 4 to 8
-      packets before. Next: a `meson-codecs` patch decoding each picture into a buffer the client
-      names for its packet. Appendix below.
+      packets before. Following mainline and FFmpeg practice, no binding of a packet to a buffer
+      goes into `meson-codecs` (the owner, 2026-12-17). A surface following its picture's CAPTURE
+      buffer does not reach Chromium 156: `VaapiVideoDecoder` exports each surface once into its
+      frame pool and shows that dma-buf for every picture decoded into the surface. On hold: 👤
+      which way the owner takes. Appendix below.
 - [ ] **YouTube 4K60 at 60 fps, windowed and full screen**: Big Buck Bunny, `youtube.py`. On the M2
       Plus on next2 the best run kept the clock at 0.97× and decoded 53 a second, but showed 8.
       Known so far, in the appendix.

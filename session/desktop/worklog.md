@@ -1924,3 +1924,10 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   back 4 to 8 packets earlier, the free buffers already queued taken first. VP9 (24 buffers,
   minimum 16) stalled in the probe's own wait loop after CAPTURE was set up; not followed, as VP9
   takes its buffer by the same call.
+- Chromium 156's `media/gpu/vaapi/vaapi_video_decoder.cc`: its frame pool's allocator creates a VA
+  surface, exports it once (`ExportVASurfaceAsNativePixmapDmaBuf`) and wraps the dma-buf as a pool
+  frame; `CreateSurface` then maps the surface ID to that frame (`allocated_va_surfaces_`,
+  `output_frames_`). A surface's memory is fixed for the pool's life.
+- A draft that bound each packet to the CAPTURE buffer queued just before it (HEVC, VP9, H.264
+  multi, over HEAD's 76 vdec patches on v6.18.68) was dropped unbuilt: the owner's decision is no
+  binding in `meson-codecs`.
