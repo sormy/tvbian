@@ -1,6 +1,12 @@
 # Trees swept for kernel patches our families can use. Each source's paths map to a family and a
 # kernel line; a path holds patch files, or names a branch whose own commits are the patches.
 
+# Mainline's history since the oldest line we build: a patch whose subject it has is upstream.
+[mainline]
+url = "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git"
+ref = "linux-7.3.y"
+since = "v6.18"
+
 [[source]]
 name = "armbian"
 url = "https://github.com/armbian/build"

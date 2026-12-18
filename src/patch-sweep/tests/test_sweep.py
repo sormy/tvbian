@@ -40,6 +40,35 @@ class Subject(unittest.TestCase):
         self.assertEqual(sweep.subject_of("no header", "file-name"), "file-name")
 
 
+class Upstream(unittest.TestCase):
+    def test_bare_subject_drops_a_distribution_mark(self) -> None:
+        plain = "drm/rockchip: vop2: Fix Esmart test condition"
+        cases = {
+            f"FROMGIT(6.20): {plain}": plain,
+            f"FROMLIST(v7): {plain}": plain,
+            f"[WIP-HDR]: {plain}": plain,
+            f"LOCAL: {plain}": plain,
+            plain: plain,
+        }
+        for subject, expected in cases.items():
+            with self.subTest(subject=subject):
+                self.assertEqual(sweep.bare_subject(subject), sweep.norm(expected))
+
+    def test_status_ours_then_upstream_then_new(self) -> None:
+        patch = sweep.Patch(
+            "src", Path("x.patch"), "rockchip", "7.3", "FROMGIT(6.20): media: a fix", (), "k1"
+        )
+        mainline = {sweep.bare_subject("media: a fix")}
+        cases = [
+            ({"k1"}, mainline, "ours"),
+            (set[str](), mainline, "upstream"),
+            (set[str](), set[str](), "new"),
+        ]
+        for keys, merged, expected in cases:
+            with self.subTest(expected=expected):
+                self.assertEqual(sweep.status_of(patch, set(), keys, merged), expected)
+
+
 class Key(unittest.TestCase):
     def test_ignores_context_and_whitespace(self) -> None:
         moved = PATCH.replace("@@ -1,3 +1,4 @@", "@@ -9,3 +9,4 @@").replace("+b", "+  b")

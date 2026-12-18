@@ -1,7 +1,7 @@
 """Kernel patches other trees carry for our families, and which of them a patch folder lacks.
 
 fetch   each source of sources.toml into <work>/src, its commits exported as patches
-report  every patch indexed against <ours>: <work>/report.tsv, and new-since-last.tsv
+report  every patch indexed against <ours> and mainline: <work>/report.tsv, and new-since-last.tsv
 check   a family line's new patches applied in order to a git tree: check-<family>-<line>.tsv
 """
 
@@ -36,6 +36,11 @@ SINCE_DEFAULT = "2025-01-01"
 KEY_LENGTH = 16
 SWEEP_IDENTITY = ("-c", "user.name=patch-sweep", "-c", "user.email=patch-sweep@localhost")
 FILES_SHOWN = 200
+# a distribution's mark before an upstream subject: "FROMGIT(6.20): ", "[WIP-HDR]: ", "LOCAL: "
+DISTRIBUTION_MARK = re.compile(
+    r"^(?:\[[^\]]*\]\s*:?\s*|(?:FROMGIT|FROMLIST|BACKPORT|UPSTREAM)\([^)]*\)\s*:\s*|(?:WIP|LOCAL|HACK)\s*:\s*)+",
+    re.IGNORECASE,
+)
 SUBJECT_SHOWN = 100
 
 
@@ -50,6 +55,12 @@ class CommitEntry(TypedDict):
     base: str
     family: str
     line: str
+
+
+class Mainline(TypedDict):
+    url: str
+    ref: str
+    since: str
 
 
 class Source(TypedDict):
@@ -88,6 +99,18 @@ REPORT_FIELDS = tuple(f.name for f in fields(Row))
 
 def norm(text: str) -> str:
     return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
+def bare_subject(subject: str) -> str:
+    """A subject as upstream would title it: a distribution's mark taken off, then normalized."""
+    return norm(DISTRIBUTION_MARK.sub("", subject.strip()))
+
+
+def status_of(patch: Patch, subjects: set[str], keys: set[str], mainline: set[str]) -> str:
+    """ours where we carry it, upstream where mainline has its subject, else new."""
+    if patch.key in keys or norm(patch.subject) in subjects:
+        return "ours"
+    return "upstream" if bare_subject(patch.subject) in mainline else "new"
 
 
 def added_lines_key(text: str) -> str:
@@ -147,6 +170,10 @@ def sources() -> list[Source]:
     return cast(list[Source], tomllib.loads(SOURCES.read_text())["source"])
 
 
+def mainline_source() -> Mainline:
+    return cast(Mainline, tomllib.loads(SOURCES.read_text())["mainline"])
+
+
 def write(path: Path, rows: list[Row]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = ["\t".join(REPORT_FIELDS)]
@@ -172,6 +199,26 @@ class Sweep:
             if "commits" in source:
                 self.fetch_commits(source)
             print(f"fetched {source['name']}")
+        self.fetch_mainline()
+
+    def fetch_mainline(self) -> None:
+        """Mainline's commit subjects since a tag, its trees left out: what it has merged."""
+        source = mainline_source()
+        git = self.work / "mainline.git"
+        if not git.exists():
+            run("git", "init", "-q", "--bare", str(git))
+        run("git", "-C", str(git), "fetch", "-q", "--filter=tree:0",
+            f"--shallow-exclude={source['since']}", source["url"],
+            f"+{source['ref']}:refs/mainline")  # fmt: skip
+        log = run("git", "-C", str(git), "log", "--format=%s", "refs/mainline")
+        (self.work / "mainline-subjects.txt").write_text(log)
+        print(f"fetched mainline: {len(log.splitlines())} subjects since {source['since']}")
+
+    def mainline(self) -> set[str]:
+        """Mainline's subjects as fetched, bare; none before a fetch."""
+        listing = self.work / "mainline-subjects.txt"
+        lines = listing.read_text().splitlines() if listing.exists() else []
+        return {bare_subject(line) for line in lines} - {""}
 
     def fetch_paths(self, source: Source) -> None:
         tree = self.work / "src" / source["name"]
@@ -237,15 +284,15 @@ class Sweep:
 
     def report(self) -> None:
         subjects, keys = self.carried()
+        mainline = self.mainline()
         rows: dict[str, Row] = {}
         for patch in self.candidates():
             if patch.key in rows:
                 first = rows[patch.key]
                 rows[patch.key] = replace(first, origin=f"{first.origin},{patch.origin}")
                 continue
-            ours = patch.key in keys or norm(patch.subject) in subjects
             rows[patch.key] = Row(
-                status="ours" if ours else "new",
+                status=status_of(patch, subjects, keys, mainline),
                 family=patch.family,
                 line=patch.line,
                 kind=kind_of(patch.files),
