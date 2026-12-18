@@ -21,7 +21,8 @@ Once it boots every board we have, it replaces the per-board images; board direc
       directory.
 - [ ] The boot before U-Boot, per SoC: each box's own DDR init, never one shipped for all.
 - [ ] The radio's chip by its SDIO ID, read by U-Boot at boot: it picks the Bluetooth node's
-      compatible and speed, so Wi-Fi and BLE come up. The factory tree cannot say it (appendix).
+      compatible and speed. The factory tree cannot say it (appendix); `tvb-install` reads it from
+      Linux, so this is only for the first boot's Bluetooth.
 - [ ] An H616 bank's rail from `PIO_POW_VAL`, read by U-Boot at boot: the bank's voltage, and the
       PMIC regulator `[power_sply]` sets to it. The factory's `gpio_bias` cannot say it (appendix).
 - [ ] An H616 tree's `sys_config` facts, which a 5.4 tree leaves out, read by U-Boot from the stock
@@ -44,6 +45,13 @@ Once it boots every board we have, it replaces the per-board images; board direc
 - [ ] One command line for every family: the console from the tree's `stdout-path` (RK3528's
       defaults lack it), plain `earlycon`, CMA as a per-target `reserved-memory` default instead of
       `cma=` (16 MiB, the M20's 512 MiB).
+- [ ] `dtcx2 stock <disk or dump>`: the stock tree found on a whole eMMC or its dump (Rockchip's
+      `boot` resource `rk-kernel.dtb`, Allwinner's boot package, Amlogic's not traced), its boot
+      package's `sys_config` read, detected and translated, in C for U-Boot to reuse.
+- [ ] `tvb-install` from the generic image writes the box's whole tree: `dtcx2 stock` on the eMMC,
+      with the facts Linux reads (the radio's SDIO ID, `PIO_POW_VAL`, the Ethernet PHY's ID); a
+      known box gets `tvb-<board>`. It saves stock's trees and boot package into the new system
+      before it overwrites them.
 - [ ] The remote's keymap for a box with no board directory: `src/remote-mapper`'s tables from the
       stock image, put in place at boot or install.
 
