@@ -3,6 +3,13 @@
 One SD image that boots a box we have never seen: U-Boot reads the box's stock tree, translates it
 into the kernel's dialect, and boots one kernel for every family.
 
+Once it boots every board we have, it replaces the per-board images; board directories and their
+`tvb-<board>` packages stay, installed on the boxes it knows.
+
+- [ ] The per-board images retired, once: every family ships a mainline kernel (RK3528's is the
+      vendor's 6.1 today), H616's first stage reads the box's DRAM settings, and known boxes switch
+      to their own package. Until then `./build.sh image <board>` is the generic image with that
+      board's package installed.
 - [ ] GXL's `detect` marker for S905X and S905W vendor trees: `amlogic,meson-gxlx-periphs-pinctrl`
       marks the S905L only, and the S905X's vendor compatible is mainline's too.
 - [ ] A U-Boot command that finds the stock tree on the eMMC, translates it, and boots with it;
