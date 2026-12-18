@@ -133,7 +133,7 @@
  	};
  
  	cpus {
-@@ -2113,6 +2132,7 @@
+@@ -2120,6 +2139,7 @@
  		clock-output-names = "osc24M";
  	};
  
@@ -141,7 +141,7 @@
  	ac200_pwm_clk: ac200-clock {
  		compatible = "pwm-clock";
  		#clock-cells = <0>;
-@@ -2252,6 +2272,7 @@
+@@ -2259,6 +2279,7 @@
  		};
  	};
  
@@ -149,7 +149,7 @@
  	wifi_pwrseq: pwrseq {
  		compatible = "mmc-pwrseq-simple";
  		clocks = <&rtc CLK_OSC32K_FANOUT>;
-@@ -2261,6 +2282,7 @@
+@@ -2268,6 +2289,7 @@
  		assigned-clocks = <&rtc CLK_OSC32K_FANOUT>;
  		assigned-clock-parents = <&ccu CLK_PLL_SYSTEM_32K>;
  		reset-gpios = <&pio 6 18 GPIO_ACTIVE_LOW>;
@@ -157,7 +157,7 @@
  	};
  
  	leds {
-@@ -2269,6 +2291,7 @@
+@@ -2276,6 +2298,7 @@
  		led-0 {
  			label = "power";
  			function = LED_FUNCTION_POWER;
@@ -165,7 +165,7 @@
  			gpios = <&pio 7 6 GPIO_ACTIVE_LOW>;
  			default-state = "on";
  			retain-state-suspended;
-@@ -2278,6 +2301,7 @@
+@@ -2285,6 +2308,7 @@
  		led-1 {
  			label = "standby";
  			function = LED_FUNCTION_STANDBY;
@@ -173,7 +173,7 @@
  			gpios = <&pio 7 7 GPIO_ACTIVE_HIGH>;
  			default-state = "off";
  			retain-state-suspended;
-@@ -2285,6 +2309,7 @@
+@@ -2292,6 +2316,7 @@
  		};
  	};
  
@@ -181,7 +181,7 @@
  	gpio-keys {
  		compatible = "gpio-keys";
  
-@@ -2294,8 +2319,4 @@
+@@ -2301,8 +2326,4 @@
  			gpios = <&pio 7 9 GPIO_ACTIVE_LOW>;
  		};
  	};

@@ -8,83 +8,99 @@
  * turn need others before it:
  *   patches/linux-rockchip/6.12/bluetooth-hci-h4-serdev.patch:
  *     "aicsemi,aic8800-bt"
- *   patches/linux-sunxi/0204-dt-bindings-display-allwinner-Add-DE33-planes.patch:
+ *   patches/linux/libreelec/allwinner/0204-dt-bindings-display-allwinner-Add-DE33-planes.patch:
  *     "allwinner,sun50i-h616-de33-planes", allwinner,plane-mapping
- *   patches/linux-sunxi/0205-drm-sun4i-Add-DE33-shared-plane-driver.patch:
+ *   patches/linux/libreelec/allwinner/0205-drm-sun4i-Add-DE33-shared-plane-driver.patch:
  *     "allwinner,sun50i-h616-de33-planes", allwinner,plane-mapping
- *   patches/linux-sunxi/0206-dt-bindings-display-allwinner-Split-H616-DE33-layer-.patch:
+ *   patches/linux/libreelec/allwinner/0206-dt-bindings-display-allwinner-Split-H616-DE33-layer-.patch:
  *     allwinner,planes
- *   patches/linux-sunxi/0207-drm-sun4i-Switch-DE33-to-split-plane-bindings.patch:
+ *   patches/linux/libreelec/allwinner/0207-drm-sun4i-Switch-DE33-to-split-plane-bindings.patch:
  *     allwinner,planes
- *   patches/linux-sunxi/0208-dt-bindings-display-Add-H616-display-engine-compatib.patch:
+ *   patches/linux/libreelec/allwinner/0208-dt-bindings-display-Add-H616-display-engine-compatib.patch:
  *     "allwinner,sun50i-a64-de2", "allwinner,sun50i-h616-de33",
  *     "allwinner,sun50i-h616-display-engine", "allwinner,sun50i-h616-tcon-tv",
  *     "allwinner,sun50i-h6-dw-hdmi", "allwinner,sun50i-h616-dw-hdmi",
  *     "allwinner,sun50i-h616-hdmi-phy", "allwinner,sun50i-h616-tcon-top"
- *   patches/linux-sunxi/0209-drm-sun4i-Add-support-for-H616-TCON-TOP.patch:
+ *   patches/linux/libreelec/allwinner/0209-drm-sun4i-Add-support-for-H616-TCON-TOP.patch:
  *     "allwinner,sun50i-h616-tcon-top"
- *   patches/linux-sunxi/0211-drm-sun4i-Add-H616-TCON-TV-support.patch:
+ *   patches/linux/libreelec/allwinner/0211-drm-sun4i-Add-H616-TCON-TV-support.patch:
  *     "allwinner,sun50i-h616-tcon-tv"
- *   patches/linux-sunxi/0212-drm-sun4i-Add-support-for-H616-HDMI-PHY.patch:
+ *   patches/linux/libreelec/allwinner/0212-drm-sun4i-Add-support-for-H616-HDMI-PHY.patch:
  *     "allwinner,sun50i-h616-hdmi-phy"
- *   patches/linux-sunxi/0213-drm-sun4i-Add-compatible-for-H616-display-engine.patch:
+ *   patches/linux/libreelec/allwinner/0213-drm-sun4i-Add-compatible-for-H616-display-engine.patch:
  *     "allwinner,sun50i-h616-display-engine"
- *   patches/linux-sunxi/0237-dt-bindings-display-allwinner-Add-the-DE3-and-DE33-writeback.patch:
+ *   patches/linux/tvbian/allwinner/0237-dt-bindings-display-allwinner-Add-the-DE3-and-DE33-writeback.patch:
  *     "allwinner,sun50i-h616-de33-wb", allwinner,top
- *   patches/linux-sunxi/0238-clk-sunxi-ng-de2-Allow-H616-writeback-routing-regist.patch:
+ *   patches/linux/libreelec/allwinner/0238-clk-sunxi-ng-de2-Allow-H616-writeback-routing-regist.patch:
  *     "allwinner,sun50i-h616-de33-wb", allwinner,top
- *   patches/linux-sunxi/0406-drivers-staging-media-sunxi-cedrus-add-H616-variant.patch:
+ *   patches/linux/libreelec/allwinner/0406-drivers-staging-media-sunxi-cedrus-add-H616-variant.patch:
  *     "allwinner,sun50i-h616-video-engine"
- *   patches/linux-sunxi/0424-arm64-dts-allwinner-sun50i-h616-Add-video-engine.patch:
+ *   patches/linux/libreelec/allwinner/0424-arm64-dts-allwinner-sun50i-h616-Add-video-engine.patch:
  *     /soc/video-codec@1c0e000
- *   patches/linux-sunxi/0426-media-sunxi-Add-Allwinner-DI300-deinterlace-driver.patch:
+ *   patches/linux/libreelec/allwinner/0426-media-sunxi-Add-Allwinner-DI300-deinterlace-driver.patch:
  *     "allwinner,sun50i-h616-deinterlace"
- *   patches/linux-sunxi/0435-arm64-dts-allwinner-h616-Add-deinterlace-node.patch:
+ *   patches/linux/libreelec/allwinner/0435-arm64-dts-allwinner-h616-Add-deinterlace-node.patch:
  *     &deinterlace
- *   patches/linux-sunxi/0503-ASoC-sunxi-add-HDMI-audio-machine-driver.patch:
+ *   patches/linux/libreelec/allwinner/0503-ASoC-sunxi-add-HDMI-audio-machine-driver.patch:
  *     "allwinner,sun8i-a83t-hdmi-audio"
- *   patches/linux-sunxi/0520-ASoC-sunxi-add-H616-audio-hub-driver.patch:
+ *   patches/linux/libreelec/allwinner/0520-ASoC-sunxi-add-H616-audio-hub-driver.patch:
  *     "allwinner,sun50i-h616-ahub"
- *   patches/linux-sunxi/0700-arm64-dts-allwinner-h616-Add-display-pipeline.patch:
+ *   patches/linux/libreelec/allwinner/0700-arm64-dts-allwinner-h616-Add-display-pipeline.patch:
  *     &de, /soc/bus@1000000, &hdmi, &hdmi_out, &hdmi_phy, &tcon_top, &tcon_tv0, &tcon_tv1
- *   patches/linux-sunxi/0702-arm64-dts-allwinner-h616-Add-display-writeback.patch:
+ *   patches/linux/libreelec/allwinner/0702-arm64-dts-allwinner-h616-Add-display-writeback.patch:
  *     &writeback, &planes iommus, &mixer0_out #address-cells, &mixer0_out #size-cells,
  *     &mixer0_out_tcon_top_mixer0, &mixer0_out_writeback, &mixer1_out #address-cells, &mixer1_out
  *     #size-cells, &mixer1_out_tcon_top_mixer1, &mixer1_out_writeback
- *   patches/linux-sunxi/0704-arm64-dts-allwinner-h616-add-audio-hub.patch:
+ *   patches/linux/libreelec/allwinner/0704-arm64-dts-allwinner-h616-add-audio-hub.patch:
  *     &ahub
- *   patches/linux-sunxi/0705-arm64-dts-allwinner-h616-add-HDMI-audio-topology.patch:
+ *   patches/linux/libreelec/allwinner/0705-arm64-dts-allwinner-h616-add-HDMI-audio-topology.patch:
  *     &hdmi_sound, &hdmi #sound-dai-cells
- *   patches/linux-sunxi/0707-arm64-dts-allwinner-h616-Put-mixer-0-behind-the-IOMMU.patch:
+ *   patches/linux/libreelec/allwinner/0707-arm64-dts-allwinner-h616-Put-mixer-0-behind-the-IOMMU.patch:
  *     &mixer0 iommus
- *   patches/linux-sunxi/0708-net-stmmac-dwmac-sun8i-Add-support-for-H616-EMAC1.patch:
+ *   patches/linux/tvbian/allwinner/0708-net-stmmac-dwmac-sun8i-Add-support-for-H616-EMAC1.patch:
  *     "allwinner,sun50i-h616-emac1"
- *   patches/linux-sunxi/0709-arm64-dts-allwinner-h616-Add-second-Ethernet-MAC.patch:
+ *   patches/linux/libreelec/allwinner/0709-arm64-dts-allwinner-h616-Add-second-Ethernet-MAC.patch:
  *     &emac1
- *   patches/linux-sunxi/0713-pwm-sun20i-modify-for-h616-support.patch:
+ *   patches/linux/libreelec/allwinner/0713-pwm-sun20i-modify-for-h616-support.patch:
  *     "allwinner,sun50i-h616-pwm"
- *   patches/linux-sunxi/0714-arm64-dts-allwinner-h616-add-PWM-node.patch:
+ *   patches/linux/libreelec/allwinner/0714-arm64-dts-allwinner-h616-add-PWM-node.patch:
  *     &pwm
- *   patches/linux-sunxi/0716-arm64-dts-allwinner-h616-Add-the-AC200-companion.patch:
+ *   patches/linux/libreelec/allwinner/0716-arm64-dts-allwinner-h616-Add-the-AC200-companion.patch:
  *     &ac200_pwm_clk, &pwm5_pin
- *   patches/linux-sunxi/0720-dt-bindings-net-x-powers-add-AC200-AC300-EPHY-packag.patch:
+ *   patches/linux/tvbian/allwinner/0720-dt-bindings-net-x-powers-add-AC200-AC300-EPHY-packag.patch:
  *     "x-powers,ac300-ephy-package"
- *   patches/linux-sunxi/next/0721-net-phy-add-X-Powers-AC200-AC300-EPHY-driver.patch:
+ *   patches/linux/tvbian/allwinner/next/0721-net-phy-add-X-Powers-AC200-AC300-EPHY-driver.patch:
  *     "x-powers,ac300-ephy-package"
- *   patches/linux-sunxi/0723-arm64-dts-allwinner-h616-Describe-the-AC300-EPHY.patch:
+ *   patches/linux/libreelec/allwinner/0723-arm64-dts-allwinner-h616-Describe-the-AC300-EPHY.patch:
  *     &ephy_config, &ac300_ephy_package, &ac300_ephy
- *   patches/linux-sunxi/0725-arm64-dts-allwinner-h616-Add-the-TV-encoder.patch:
+ *   patches/linux/tvbian/allwinner/0725-arm64-dts-allwinner-h616-Add-the-TV-encoder.patch:
  *     &tve_calibration, &tcon_tv1_out_tve, &tve
- *   patches/linux-sunxi/0092-watchdog-sunxi_wdt-Keep-the-watchdog-armed-through-system-sleep.patch:
+ *   patches/linux/tvbian/allwinner/0092-watchdog-sunxi_wdt-Keep-the-watchdog-armed-through-system-sleep.patch:
  *     "allwinner,sun8i-a23-timer"
- *   patches/linux-sunxi/0292-dt-bindings-media-rc-Add-the-X98H-keymap.patch:
+ *   patches/linux/tvbian/allwinner/0292-dt-bindings-media-rc-Add-the-X98H-keymap.patch:
  *     "rc-x98h"
- *   patches/linux-sunxi/0293-media-rc-keymaps-Add-the-X98H-remote.patch:
+ *   patches/linux/tvbian/allwinner/0293-media-rc-keymaps-Add-the-X98H-remote.patch:
  *     "rc-x98h"
- *   patches/linux-sunxi/0089-drm-sun4i-tv-Add-the-H616-TV-encoder.patch:
+ *   patches/linux/tvbian/allwinner/0089-drm-sun4i-tv-Add-the-H616-TV-encoder.patch:
  *     "allwinner,sun50i-h616-tv-encoder"
- *   patches/linux-sunxi/next/0072-media-cedrus-Rework-the-driver-in-preparation-for-en.patch:
+ *   patches/linux/tvbian/allwinner/next/0072-media-cedrus-Rework-the-driver-in-preparation-for-en.patch:
  *     "allwinner,sun50i-h616-video-engine"
+ *   patches/linux/tvbian/allwinner/of-property-fw_devlink-Support-allwinner-sram-links.patch:
+ *     allwinner,sram
+ *   patches/linux/armbian/allwinner/drv-mmc-sunxi-mask-data0-when-updating-the-clock-on-h616-emmc.patch:
+ *     "allwinner,sun50i-h616-emmc"
+ *   patches/linux/armbian/allwinner/0009-dt-bindings-usb-sun4i-a10-musb-Add-A64-compatible-an.patch:
+ *     "allwinner,sun8i-h3-musb"
+ *   patches/linux/armbian/allwinner/0010-dt-bindings-usb-allwinner-sun4i-a10-musb-Allow-idma-.patch:
+ *     "allwinner,sun8i-h3-musb"
+ *   patches/linux/armbian/allwinner/0034-irqchip-gic-Take-the-hardware-spinlock-around-GIC-ac.patch:
+ *     "arm,gic-400"
+ *   patches/linux/armbian/allwinner/dma-sun6i-dma-add-sun50i-h616-support.patch:
+ *     "allwinner,sun50i-h616-dma"
+ *   patches/linux/armbian/allwinner/drv-nvmem-sunxi-add-h616-support.patch:
+ *     "allwinner,sun50i-h616-sid"
+ *   patches/linux/armbian/allwinner/dt-bindings-display-dw-hdmi-add-sun55i-a523-and-sound-dai-cells.patch:
+ *     "allwinner,sun50i-h6-dw-hdmi"
  * Left out, the distribution's, not the board's:
  *   /reserved-memory/ramoops@7e000000
  */
@@ -101,6 +117,15 @@
 	model = "X98H (YB927_141_V1.1)";
 	/* board first; the SoC last, which sun50i-cpufreq-nvmem keys on */
 	compatible = "x98h,h618-tvbox", "allwinner,sun50i-h618";
+
+	reserved-memory {
+		linux,cma {
+			compatible = "shared-dma-pool";
+			reusable;
+			size = <0x0 0x1000000>;
+			linux,cma-default;
+		};
+	};
 
 	thermal-zones {
 		cpu-thermal {
@@ -294,7 +319,6 @@
 		enable-active-high;
 	};
 
-	/* the EPHY's 24 MHz clock: the factory tree's tv_pwm_ch, PWM5 */
 	gpu_opp_table: opp-table-gpu {
 		compatible = "operating-points-v2";
 

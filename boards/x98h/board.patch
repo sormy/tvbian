@@ -25,7 +25,7 @@
  	};
  
  	reserved-memory {
-@@ -63,6 +65,10 @@
+@@ -70,6 +72,10 @@
  		};
  	};
  
@@ -36,7 +36,7 @@
  	cpus {
  		#address-cells = <1>;
  		#size-cells = <0>;
-@@ -575,6 +581,8 @@
+@@ -582,6 +588,8 @@
  			#gpio-cells = <3>;
  			interrupt-controller;
  			#interrupt-cells = <3>;
@@ -45,7 +45,7 @@
  			vcc-pg-supply = <&reg_pio1_8>;
  
  			uart0_ph_pins: uart0-ph-pins {
-@@ -940,6 +948,7 @@
+@@ -947,6 +955,7 @@
  			max-frequency = <100000000>;
  			no-sdio;
  			no-sd;
@@ -53,7 +53,7 @@
  			status = "okay";
  			mmc-ddr-1_8v;
  			mmc-hs200-1_8v;
-@@ -1036,7 +1045,10 @@
+@@ -1043,7 +1052,10 @@
  			pinctrl-names = "default";
  			pinctrl-0 = <&uart1_ph_pins>;
  
@@ -64,7 +64,7 @@
  				reset-gpios = <&pio 6 19 GPIO_ACTIVE_LOW>;
  				device-wakeup-gpios = <&pio 6 17 GPIO_ACTIVE_HIGH>;
  			};
-@@ -1235,6 +1247,7 @@
+@@ -1242,6 +1254,7 @@
  			pmu0: pmic@36 {
  				compatible = "x-powers,axp313a";
  				reg = <0x36>;
@@ -72,7 +72,7 @@
  				#interrupt-cells = <1>;
  				interrupt-controller;
  
-@@ -1263,15 +1276,17 @@
+@@ -1270,15 +1283,17 @@
  
  					reg_aldo1: aldo1 {
  						regulator-name = "axp1530-aldo1";
@@ -94,7 +94,7 @@
  						regulator-always-on;
  					};
  				};
-@@ -1415,12 +1430,13 @@
+@@ -1422,12 +1437,13 @@
  			clocks = <&ccu CLK_BUS_EMAC1>;
  			clock-names = "stmmaceth";
  			phy-mode = "rmii";
@@ -109,7 +109,7 @@
  
  			mdio1: mdio {
  				compatible = "snps,dwmac-mdio";
-@@ -1438,9 +1454,10 @@
+@@ -1445,9 +1461,10 @@
  					#address-cells = <1>;
  					#size-cells = <0>;
  					clocks = <&ac200_pwm_clk>;
@@ -121,7 +121,7 @@
  
  					ac300_ephy: ethernet-phy@0 {
  						compatible = "ethernet-phy-id0044.1400";
-@@ -1593,6 +1610,8 @@
+@@ -1600,6 +1617,8 @@
  			reset-names = "ctrl", "hdcp";
  			phys = <&hdmi_phy>;
  			phy-names = "phy";
@@ -130,7 +130,7 @@
  			status = "okay";
  
  			ports {
-@@ -1636,6 +1655,8 @@
+@@ -1643,6 +1662,8 @@
  			clock-names = "apb", "ir";
  			resets = <&r_ccu RST_R_APB1_IR>;
  			status = "okay";
@@ -139,7 +139,7 @@
  			pinctrl-names = "default";
  			pinctrl-0 = <&s_cir0_pins_a>;
  			wakeup-source;
-@@ -2102,6 +2123,7 @@
+@@ -2109,6 +2130,7 @@
  			assigned-clock-rates = <216000000>;
  			nvmem-cells = <&tve_calibration>;
  			nvmem-cell-names = "calibration";
@@ -147,7 +147,7 @@
  			status = "okay";
  
  			port {
-@@ -2276,6 +2298,7 @@
+@@ -2283,6 +2305,7 @@
  		pinctrl-names = "default";
  		pinctrl-0 = <&pwm5_pin>;
  		pwms = <&pwm 5 42 0>;
@@ -155,7 +155,7 @@
  	};
  
  	gpu_opp_table: opp-table-gpu {
-@@ -2365,6 +2388,102 @@
+@@ -2372,6 +2395,102 @@
  		};
  	};
  
@@ -258,7 +258,7 @@
  	wifi_pwrseq: pwrseq {
  		compatible = "mmc-pwrseq-simple";
  		clocks = <&rtc CLK_OSC32K_FANOUT>;
-@@ -2375,8 +2494,4 @@
+@@ -2382,8 +2501,4 @@
  		assigned-clock-parents = <&ccu CLK_PLL_SYSTEM_32K>;
  		reset-gpios = <&pio 6 18 GPIO_ACTIVE_LOW>;
  	};

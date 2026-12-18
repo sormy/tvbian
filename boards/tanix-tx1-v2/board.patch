@@ -152,7 +152,7 @@
  	};
  
  	cpus {
-@@ -2109,6 +2129,7 @@
+@@ -2116,6 +2136,7 @@
  		pinctrl-names = "default";
  		pinctrl-0 = <&pwm5_pin>;
  		pwms = <&pwm 5 42 0>;
@@ -160,7 +160,7 @@
  	};
  
  	thermal-zones {
-@@ -2241,6 +2262,7 @@
+@@ -2248,6 +2269,7 @@
  		};
  	};
  
@@ -168,7 +168,7 @@
  	wifi_pwrseq: pwrseq {
  		compatible = "mmc-pwrseq-simple";
  		clocks = <&rtc CLK_OSC32K_FANOUT>;
-@@ -2249,7 +2271,8 @@
+@@ -2256,7 +2278,8 @@
  		pinctrl-0 = <&clk_losc_pins_a>;
  		assigned-clocks = <&rtc CLK_OSC32K_FANOUT>;
  		assigned-clock-parents = <&ccu CLK_PLL_SYSTEM_32K>;
@@ -178,7 +178,7 @@
  	};
  
  	leds {
-@@ -2258,6 +2281,7 @@
+@@ -2265,6 +2288,7 @@
  		led-0 {
  			label = "power";
  			function = LED_FUNCTION_POWER;
@@ -186,7 +186,7 @@
  			gpios = <&pio 7 6 GPIO_ACTIVE_HIGH>;
  			default-state = "on";
  			retain-state-suspended;
-@@ -2274,6 +2298,7 @@
+@@ -2281,6 +2305,7 @@
  		};
  	};
  
@@ -194,7 +194,7 @@
  	gpio-keys {
  		compatible = "gpio-keys";
  
-@@ -2283,8 +2308,4 @@
+@@ -2290,8 +2315,4 @@
  			gpios = <&pio 7 9 GPIO_ACTIVE_LOW>;
  		};
  	};

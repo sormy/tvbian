@@ -2104,6 +2104,13 @@
 			console-size = <0x8000>;
 			ftrace-size = <0x40000>;
 		};
+
+		linux,cma {
+			compatible = "shared-dma-pool";
+			reusable;
+			size = <0x0 0x1000000>;
+			linux,cma-default;
+		};
 	};
 
 	osc24M: osc24M-clk {
