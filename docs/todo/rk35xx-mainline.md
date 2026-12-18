@@ -15,7 +15,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       kernel or labwc message. Not in its 59 other 4K60 plays on that boot. Again 2026-12-18, the
       3518D on that day's next2 (imports and the Rocket NPU, by kexec), with patch 10's
       `chromium-gles2`: VP9 4K60 `full`, 0.0 shown and the page 0 frames while decoding 59.8 a
-      second; Chromium's log clean; 1 of 30 plays. Not on 6.1 or 6.12 in 120 plays that day.
+      second; Chromium's log clean; 1 of 30 plays. Not on 6.1 or 6.12 in 120 plays that day. Three
+      more rounds on that next2: 1 of 90, VP9 `overlay`, the same: 0.0 shown, the media clock at
+      0.00x, 59.8 decoded. Both of the day's have the video's clock stopped: the page shows nothing
+      because the media time never moves. Next: Chromium's pipeline, audio and video renderer logs
+      on a frozen play.
 
 ## Medium
 
