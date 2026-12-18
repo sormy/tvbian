@@ -919,10 +919,11 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 
 ## 2026-12-14 — the H313's writeback each frame, and Sunshine still at half
 
-- `linux/tvbian/allwinner/0836`, the next capture's addresses in the writeback's other group and its START
-  written while one runs: `display.py` on 7.3.8, `writeback_stream` 59.8 a second, `writeback_order`
-  120 whole as shown, 0 torn; every other writeback check passes. The checks now allow a quarter
-  frame past the flip for a capture's fence: the H616's interrupt follows the vblank by 0.44 ms.
+- `linux/tvbian/allwinner/0836`, the next capture's addresses in the writeback's other group and its
+  START written while one runs: `display.py` on 7.3.8, `writeback_stream` 59.8 a second,
+  `writeback_order` 120 whole as shown, 0 torn; every other writeback check passes. The checks now
+  allow a quarter frame past the flip for a capture's fence: the H616's interrupt follows the vblank
+  by 0.44 ms.
 - Sunshine on it: 27.05 a second, `stream.order` 25.8 new pictures a second. Traced: labwc commits
   each frame (`0x300` test, `0x201` commit, 121 each in 2 s), but carries a writeback on 28 a
   second; Sunshine's copy request comes 24 to 30 ms after the capture before it signals, after the
@@ -1257,11 +1258,11 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   6.18.68-1 30.1 a second either way, labwc 25 to 31% of a core fresh and 19 to 24% pooled; labwc's
   flips 30 a second while it runs, 60 without. Two in flight: wlroots refuses the second, still
   30.1.
-- 6.18.68-1 was built at 10:16 UTC on 2026-12-14, `linux/tvbian/allwinner/0836` committed at 15:24 UTC: the
-  released kernel lacks it. Kexec of the local sunxi64 build (17:04 today, `0836` and the kernel
-  session's `0296`): 59.6 to 60.0 captures a second, labwc's flips at 60, every picture read back
-  new and in order, one and two in flight. This is the H313's "earlier rate": my 35 to 38 came from
-  a kexec'd kernel with `0836`.
+- 6.18.68-1 was built at 10:16 UTC on 2026-12-14, `linux/tvbian/allwinner/0836` committed at 15:24
+  UTC: the released kernel lacks it. Kexec of the local sunxi64 build (17:04 today, `0836` and the
+  kernel session's `0296`): 59.6 to 60.0 captures a second, labwc's flips at 60, every picture read
+  back new and in order, one and two in flight. This is the H313's "earlier rate": my 35 to 38 came
+  from a kexec'd kernel with `0836`.
 - On that kernel two Sunshine `0009` streams: 26.2 and 36.1 received, 8.3 and 1.7 new pictures, 28
   and 6 older. Reading each picture one capture later without the fence wait stays right in
   `wbcopy`, so an early read is not yet shown. The box is back on 6.18.68-1.
@@ -1981,3 +1982,17 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - VP9 writes its uncompressed picture through the SAO addresses only for `NV12M`; 0087 and 0088 give
   single-plane `NV12` the same write, chroma at the reported pitch times the coded height (the HEVC
   core's pitch is 32-aligned, the output size's width 64), and offer it on GXLX2.
+
+## 2026-12-18: HEVC and VP9 through Chromium's V4L2 decoder on the M20
+
+- 6.18.68-tvb-meson64-debug with meson-codecs 0083 to 0089: HEVC and VP9 list `NV12`; Chromium
+  (patch 11 for HEVC, `PreferV4L2VideoAcceleration`) chose `NV12` in every play, no image processor.
+  Plays: HEVC 1080p60 2 of 10, VP9 1080p60 6 of 10, both 4K60 0 of 10; each failure logged
+  `Failed to allocate enough CAPTURE buffers, requested= 10 actual= 4`.
+- Mid-play, CMA at its lowest (13 MB of 512 free): 5 dma-bufs (4 x 3.5 MB `drm`, one 4 KB), one
+  decoder fd. `echo 1 > /proc/sys/vm/drop_caches`: Cached 1263 to 382 MB, CmaFree 13 to 236 MB,
+  AnonPages unchanged. Page cache holds the CMA; meson-codecs 0039 counts only free CMA pages.
+- The rest of that HEVC 1080p60 round, after the drop: 9 of 10 started; 6 decoded 59.9 to 60.3 a
+  second; overlay 0.0, fullscreen 16.4 and MSE full 5.8, with no kernel error and CAPTURE set up
+  (`NV12`, 10 slots, the driver wanting 7). The one failure, before the drop, got 9 of 10: Chromium
+  gives up one buffer short.
