@@ -17,8 +17,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       watchdog. The 3518D, the same RK3528 and the same SWT6621S on SDIO, passes the same three on
       the released 6.1.172 and on that debug build (2026-12-18: `rc=0`, same boot, 3 counted). The
       HK1 passes them too, on its released 6.1.172 (2026-12-18: `rc=0` each, same boot, 3 suspend
-      entries). Cause unknown. Next: the same test on each other RK35xx box; then 👤 the M2 Plus
-      again on the released 6.1, on serial if attached, which only a person can power-cycle.
+      entries), and the R69-1 on its default, 7.3.9 `next2` (2026-12-18, the same). Cause unknown.
+      Next: the same test on each other RK35xx box; then 👤 the M2 Plus again on the released 6.1,
+      on serial if attached, which only a person can power-cycle.
 - [ ] **`rk35xx-next` on Rockchip's newest 6.12**: `armbian/linux-rockchip`'s `rk-6.12-rkr1.1`
       carries 389 commits by Rockchip, to 2026-09-29, missing from `rockchip-linux/kernel`'s
       `develop-6.12` (June), which `rk35xx-next` follows: VOP2 writeback, dw-hdmi, DMC devfreq, MPP
