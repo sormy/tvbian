@@ -1,0 +1,99 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Fri, 18 Dec 2026 00:03:35 -0500
+Subject: [PATCH] media: meson: vdec: single-plane NV12 reports its coded
+ height
+
+A single-plane NV12 CAPTURE buffer holds chroma after the luma canvas,
+whose height is aligned to the codec's canvas_height_align: 1088 rows
+for a 1080-line H.264 stream. The format reported the visible height,
+so a client placing chroma at bytesperline times height read it 8 rows
+early, and GXLX2 left the format out. The stateful decoder interface
+gives CAPTURE's format the coded size and the visible rectangle by the
+COMPOSE selection, which already reports it. Report the coded height
+for single-plane NV12 from G_FMT, TRY_FMT and S_FMT, and take that
+height back in S_FMT as the session's own picture.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ vdec/vdec.c | 36 ++++++++++++++++++++++++++++++++++--
+ 1 file changed, 34 insertions(+), 2 deletions(-)
+
+diff --git a/vdec/vdec.c b/vdec/vdec.c
+index 7d5a5dc..0fe672d 100644
+--- a/vdec/vdec.c
++++ b/vdec/vdec.c
+@@ -63,6 +63,28 @@ static u32 get_output_size(const struct amvdec_codec_ops *codec_ops,
+ 		ALIGN(height, codec_ops->canvas_height_align ?: 64);
+ }
+ 
++/* a single-plane NV12's chroma follows the luma canvas, this many rows down */
++static u32 vdec_coded_height(const struct amvdec_format *fmt_out, u32 height)
++{
++	return ALIGN(height, fmt_out->codec_ops->canvas_height_align ?: 64);
++}
++
++static bool vdec_has_coded_height(const struct v4l2_format *f)
++{
++	return f->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE &&
++	       f->fmt.pix_mp.pixelformat == V4L2_PIX_FMT_NV12;
++}
++
++/* CAPTURE's format reports the coded height where it places chroma */
++static void vdec_report_coded_height(const struct amvdec_format *fmt_out,
++				     struct v4l2_format *f)
++{
++	struct v4l2_pix_format_mplane *pixmp = &f->fmt.pix_mp;
++
++	if (vdec_has_coded_height(f))
++		pixmp->height = vdec_coded_height(fmt_out, pixmp->height);
++}
++
+ u32 amvdec_get_output_size(struct amvdec_session *sess)
+ {
+ 	return get_output_size(sess->fmt_out->codec_ops,
+@@ -1264,8 +1286,11 @@ vdec_try_fmt_common(struct amvdec_session *sess, u32 size,
+ static int vdec_try_fmt(struct file *file, void *fh, struct v4l2_format *f)
+ {
+ 	struct amvdec_session *sess = file_to_amvdec_session(file);
++	const struct amvdec_format *fmt_out;
+ 
+-	vdec_try_fmt_common(sess, sess->core->platform->num_formats, f);
++	fmt_out = vdec_try_fmt_common(sess, sess->core->platform->num_formats, f);
++	if (fmt_out)
++		vdec_report_coded_height(fmt_out, f);
+ 
+ 	return 0;
+ }
+@@ -1293,6 +1318,7 @@ static int vdec_g_fmt(struct file *file, void *fh, struct v4l2_format *f)
+ 	}
+ 
+ 	vdec_try_fmt_common(sess, sess->core->platform->num_formats, f);
++	vdec_report_coded_height(sess->fmt_out, f);
+ 
+ 	return 0;
+ }
+@@ -1308,6 +1334,10 @@ static int vdec_s_fmt(struct file *file, void *fh, struct v4l2_format *f)
+ 	u32 pixfmt_out = 0, pixfmt_cap = 0;
+ 
+ 	orig_pixmp = *pixmp;
++	/* the coded height G_FMT gave back names the picture it came from */
++	if (vdec_has_coded_height(f) &&
++	    orig_pixmp.height == vdec_coded_height(sess->fmt_out, sess->height))
++		orig_pixmp.height = sess->height;
+ 
+ 	fmt_out = vdec_try_fmt_common(sess, num_formats, f);
+ 	if (!fmt_out)
+@@ -1367,8 +1397,10 @@ static int vdec_s_fmt(struct file *file, void *fh, struct v4l2_format *f)
+ 		sess->fmt_out_set = true;
+ 		if (!vdec_supports_pixfmt_cap(fmt_out, sess->pixfmt_cap))
+ 			sess->pixfmt_cap = fmt_out->pixfmts_cap[0];
+-	} else if (f->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE)
++	} else if (f->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE) {
+ 		sess->pixfmt_cap = format.fmt.pix_mp.pixelformat;
++		vdec_report_coded_height(fmt_out, f);
++	}
+ 
+ 	return 0;
+ }
+

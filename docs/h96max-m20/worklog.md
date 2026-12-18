@@ -3244,3 +3244,16 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   The same decode right after, the kernel log streamed: 13 of 13 pictures exact, no reset.
 - VC-1 runs on VDEC1, whose clock `0083` keeps off across its power transitions; the release lacks
   it. Next: the next release's kernel through the same VC-1 decodes, before calling it gone.
+
+## 2026-12-18 — single-plane NV12 for Chromium's V4L2 decoder
+
+- `meson-codecs/0085`: single-plane NV12 reports the coded height,
+  `ALIGN(height, canvas_height_align ?: 64)`, where `set_canvas_nv12` puts chroma; COMPOSE keeps the
+  visible height. `0086`: GXLX2 H.264 offers NV12 beside NV12M. Drafted by the desktop session.
+- 6.18.68 debug by `kexec_once.py`: with H.264 set, `/dev/video2` lists NM12 and NV12. The VA suite:
+  13 FAILs, the baseline's set, `vc1-ap` 60 of 60 exact. One earlier run's `vc1-ap` at 13.5 dB (with
+  the first `0085`, whose S_FMT mapping was not yet NV12-only) did not recur.
+- Chromium 156's `V4L2StatefulVideoDecoder` (`PreferV4L2VideoAcceleration`) on it: H.264 1080p60 10
+  of 10 plays at 59.7-60 decoded a second, 0 of 10 before; H.264 4K30 picks a format in 10 of 10.
+- The released 6.18.68-1 went down in the same suite after `h264-baseline`, back by a power cycle:
+  it lacks `0083` and `0084`.

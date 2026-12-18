@@ -92,6 +92,8 @@ in-tree: `patches/linux-meson/` `0002` puts meson-sm1-codecs's decoder under
 | `0082` | VDEC1: a timed-out session's teardown drains its pipelines too             |
 | `0083` | VDEC1: its clock only while powered, as the vendor's power sequence        |
 | `0084` | H.264 multi: any CAPTURE buffer behind any free DPB position               |
+| `0085` | single-plane NV12 reports its coded height, where chroma sits              |
+| `0086` | GXLX2 H.264 offers single-plane NV12, as G12A and SM1 do                   |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |

@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Fri, 18 Dec 2026 00:03:35 -0500
+Subject: [PATCH] media: meson: vdec: gxlx2 H.264 offers single-plane NV12
+
+G12A and SM1 offer H.264 as single-plane NV12 beside NV12M; GXLX2,
+which runs the same H.264 multi codec, left it out while the format
+reported the visible height. With the coded height reported, offer it:
+Chromium's V4L2 decoder decodes into the driver's own buffers only in a
+format its renderer takes, which is NV12 and not NV12M.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ vdec/vdec_platform.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/vdec/vdec_platform.c b/vdec/vdec_platform.c
+index 5ebb395..8ff8a8b 100644
+--- a/vdec/vdec_platform.c
++++ b/vdec/vdec_platform.c
+@@ -144,7 +144,7 @@ static const struct amvdec_format vdec_formats_gxlx[] = {
+ 		.vdec_ops = &vdec_1_ops,
+ 		.codec_ops = &codec_h264_g12a_ops,
+ 		.firmware_path = "meson/gxlx2/g12a_h264_multi.bin",
+-		.pixfmts_cap = { V4L2_PIX_FMT_NV12M, 0 },
++		.pixfmts_cap = { V4L2_PIX_FMT_NV12M, V4L2_PIX_FMT_NV12, 0 },
+ 		.flags = V4L2_FMT_FLAG_COMPRESSED |
+ 			 V4L2_FMT_FLAG_DYN_RESOLUTION,
+ 	}, {
+
