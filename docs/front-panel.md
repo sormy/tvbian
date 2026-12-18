@@ -1,4 +1,4 @@
-# Front-panel clock
+# Front-panel clock and icons
 
 A box whose front-panel display has a driver shows the time on it, whatever the chip: the clock runs
 wherever a display named `display` and its colon, `display::colon`, appear under `/sys/class/leds/`.
@@ -22,3 +22,18 @@ systemctl start tvb-front-panel.service
 - A panel with fewer than 8 brightness levels caps `DISPLAY_BRIGHTNESS` at its top one.
 - Asleep, the panel is dark. It redraws at once on waking, and when the system clock or time zone is
   set.
+
+## Icons
+
+A panel's status icons follow the box, set at each minute's update:
+
+| Icon    | Lights                                                      |
+| ------- | ----------------------------------------------------------- |
+| `lan`   | the first wired interface has a link                        |
+| `wlan`  | the first wireless interface has a link                     |
+| `usb`   | a device is plugged into a USB port                         |
+| `play`  | `tvb-front-panel play`                                      |
+| `pause` | `tvb-front-panel pause`; `tvb-front-panel stop` clears both |
+
+A player calls `tvb-front-panel play`, `pause` or `stop`; the `video` group may, so a desktop user's
+player needs no root. An icon whose trigger the kernel lacks stays dark.

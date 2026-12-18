@@ -7,3 +7,4 @@ ConditionPathExists=/sys/class/leds/display::colon/brightness
 Type=oneshot
 EnvironmentFile=-/etc/default/tvb-front-panel
 ExecStart=/usr/lib/tvb/front-panel
+ExecStart=/usr/lib/tvb/front-panel-icons

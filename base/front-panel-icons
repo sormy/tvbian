@@ -1,0 +1,54 @@
+#!/bin/sh
+# the panel's status icons follow the box: LAN and Wi-Fi on their link, USB on a device plugged in
+set -eu
+
+leds=/sys/class/leds
+
+# the first interface of a kind: wired or wireless
+interface() {
+    for net in /sys/class/net/*; do
+        [ -e "$net/device" ] || continue
+        if [ -e "$net/wireless" ] || [ -e "$net/phy80211" ]; then kind=wireless; else kind=wired; fi
+        [ "$kind" = "$1" ] && { basename "$net"; return; }
+    done
+    return 0
+}
+
+# a trigger the LED offers, and the one it runs, shown in brackets
+offers() {
+    tr -d '[]' < "$1/trigger" | tr ' ' '\n' | grep -qx "$2"
+}
+
+runs() {
+    grep -Fq "[$2]" "$1/trigger"
+}
+
+follow_link() {
+    led=$1 name=$2
+    [ -n "$name" ] && offers "$led" netdev || return 0
+    runs "$led" netdev || printf 'netdev\n' > "$led/trigger"
+    [ "$(cat "$led/device_name")" = "$name" ] && return 0
+    printf '%s\n' "$name" > "$led/device_name"
+    printf '1\n' > "$led/link"
+}
+
+follow_usb() {
+    led=$1
+    offers "$led" usbport || return 0
+    runs "$led" usbport || printf 'usbport\n' > "$led/trigger"
+    for port in "$led"/ports/*; do
+        [ -f "$port" ] && [ "$(cat "$port")" != 1 ] && printf '1\n' > "$port"
+    done
+    return 0
+}
+
+modprobe -qa ledtrig-netdev ledtrig-usbport 2>/dev/null || true
+wired=$(interface wired)
+wireless=$(interface wireless)
+for led in "$leds"/display::*; do
+    case "${led##*::}" in
+        lan | lan-*) follow_link "$led" "$wired" ;;
+        wlan | wlan-*) follow_link "$led" "$wireless" ;;
+        usb | usb-*) follow_usb "$led" ;;
+    esac
+done

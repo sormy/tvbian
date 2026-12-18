@@ -59,6 +59,8 @@ below.
       Our U-Boot only; each board's first try with serial attached.
 - [ ] **A box's default kernel survives a kernel install**: the default the regression restores
       holds after `u-boot-update` runs, which today makes the newest kernel the default.
+- [ ] **The players light the panel's play and pause icons**: `tvb-front-panel` with `play`, `pause`
+      or `stop` sets them, and the `video` group may run it; no player runs it yet. Low.
 - [ ] **To consider: keymaps generated from the vendor's table**, so a copy cannot skip Rockchip's
       inverted command bytes, as three of seven did (`docs/remote-keymap.md` has the rule). Against:
       seven small tables, each pressed by hand anyway. Also: one remote, one keymap, as the H313 and

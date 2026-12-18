@@ -85,6 +85,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **The front panel's USB icon on the vendor kernels**: 6.1 and 6.12 build no
+      `CONFIG_USB_LEDS_TRIGGER_USBPORT`, so `tvb-base`'s icon script leaves a panel's `usb` icon
+      dark; next2 builds it as a module.
 - [ ] **next2's writeback captures each frame, so a stream reaches 60**: on the M2 Plus, 7.3.9 by
       kexec from 6.1.172, a Sunshine stream of the 2256x1504 test screen receives 21.97 a second,
       15.0 new pictures, at 98 % idle, encoding HEVC by VA; 6.12.69 streams 60. `display.py`'s

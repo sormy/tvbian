@@ -40,4 +40,6 @@ front-panel.rules => usr/lib/udev/rules.d/70-tvb-front-panel.rules
 front-panel.service => usr/lib/systemd/system/tvb-front-panel.service
 front-panel.timer => usr/lib/systemd/system/tvb-front-panel.timer
 front-panel => usr/lib/tvb/front-panel
+front-panel-icons => usr/lib/tvb/front-panel-icons
+front-panel-playback => usr/bin/tvb-front-panel
 front-panel-sleep => usr/lib/systemd/system-sleep/tvb-front-panel

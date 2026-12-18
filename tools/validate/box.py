@@ -241,6 +241,7 @@ RULES: list[tuple[str, Callable[[str], bool]]] = [
         lambda v: all(a != b for a, b in (s.split(":")[1].split("/") for s in v.split())),
     ),
     (r"buttons\.idle", lambda v: "held: none" in v or "held" not in v),
+    (r"panel\.icons", lambda v: v == "none" or panel_icons_set(v)),
     (r"button\.recovery", lambda v: v in ("KEY_VENDOR", "none")),
     (r"suspend\.s2idle", lambda v: v.startswith("same boot, slept")),
     (r"rtc\.drift\.s", lambda v: abs(int(v)) <= 2),
@@ -2347,7 +2348,62 @@ def input_() -> Iterator[Line]:
         yield "button.recovery", NONE
     yield "leds", " ".join(map(led, sorted(glob.glob("/sys/class/leds/*")))) or NONE
     yield "leds.driven", leds_driven()
+    yield "panel.icons", panel_icons()
     yield "buttons.idle", buttons_idle()
+
+
+PANEL_ICONS = ("lan", "wlan", "usb", "play", "pause")
+ULEDS_NAME = 64  # struct uleds_user_dev: name[LED_MAX_NAME_SIZE], then max_brightness
+
+
+def interface_kinds() -> set[str]:
+    """The kinds of network interface a device backs: wired, wireless."""
+    nets = [n for n in glob.glob("/sys/class/net/*") if Path(f"{n}/device").exists()]
+    return {"wlan" if Path(f"{n}/wireless").exists() else "lan" for n in nets}
+
+
+def panel_icon(path: str) -> str:
+    """An icon's state: the trigger it runs and what that follows, its brightness, or absent where
+    a link icon's kind of interface is."""
+    trigger = re.search(r"\[(\S+)\]", read(f"{path}/trigger"))
+    name = Path(path).name.removeprefix("display::")
+    kind = name.split("-")[0]
+    if kind in ("lan", "wlan") and kind not in interface_kinds():
+        return f"{name}:absent"
+    if not trigger or trigger.group(1) == "none":
+        return f"{name}:{read(f'{path}/brightness')}"
+    follows = read(f"{path}/device_name") if trigger.group(1) == "netdev" else ""
+    return f"{name}:{trigger.group(1)}{'=' + follows if follows else ''}"
+
+
+def panel_icons() -> str:
+    """The front panel's icons as tvb-base sets them: LAN and Wi-Fi following their link, USB its
+    ports, play and pause by the playback command. With no panel, uleds' stand-ins stand in."""
+    icons = sorted(glob.glob("/sys/class/leds/display::*"))
+    if icons:
+        return " ".join(map(panel_icon, icons))
+    if not Path("/dev/uleds").exists() or not Path("/usr/lib/tvb/front-panel-icons").exists():
+        return NONE
+    with contextlib.ExitStack() as stack:
+        for name in PANEL_ICONS:
+            led = stack.enter_context(open("/dev/uleds", "r+b", buffering=0))
+            led.write(f"display::{name}".encode().ljust(ULEDS_NAME, b"\0") + struct.pack("<i", 1))
+        sh("/usr/lib/tvb/front-panel-icons && tvb-front-panel pause")
+        icons = sorted(glob.glob("/sys/class/leds/display::*"))
+        return "stand-ins " + " ".join(map(panel_icon, icons))
+
+
+def panel_icons_set(value: str) -> bool:
+    """LAN and Wi-Fi follow an interface, USB its ports; after "pause", pause alone is lit."""
+    states = dict(s.split(":", 1) for s in value.removeprefix("stand-ins ").split())
+    links = [v for k, v in states.items() if k.split("-")[0] in ("lan", "wlan")]
+    usb = [v for k, v in states.items() if k.split("-")[0] == "usb"]
+    played = not value.startswith("stand-ins") or (states["pause"], states["play"]) == ("1", "0")
+    return (
+        all(v.startswith("netdev=") or v == "absent" for v in links)
+        and all(v == "usbport" for v in usb)
+        and played
+    )
 
 
 def remotectl_tables() -> str:

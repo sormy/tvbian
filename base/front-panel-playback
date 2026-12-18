@@ -1,0 +1,17 @@
+#!/bin/sh
+# tvb-front-panel play | pause | stop: the panel's playback icons, for a player to call
+set -eu
+
+leds=/sys/class/leds
+
+set_icon() {
+    [ -e "$leds/display::$1/brightness" ] || return 0
+    printf '%s\n' "$2" > "$leds/display::$1/brightness"
+}
+
+case "${1:-}" in
+    play) set_icon pause 0; set_icon play 1 ;;
+    pause) set_icon play 0; set_icon pause 1 ;;
+    stop) set_icon play 0; set_icon pause 0 ;;
+    *) echo "usage: tvb-front-panel play | pause | stop" >&2; exit 2 ;;
+esac
