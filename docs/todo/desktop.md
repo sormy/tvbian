@@ -52,8 +52,12 @@ The order to a desk worth announcing, each step done before the next:
       `failed to read Wayland events: Connection reset by peer`), greetd counts
       `greeter exited without creating a session`, and after 5 in a row stops at its start limit: no
       desktop, on a cold boot (released 6.18.68, 2026-12-18) as after a kexec. Some boots get
-      through on the fifth. Next: why the hotplug flaps (meson's HDMI or the sink), and gtkgreet
-      keeping its window with no output.
+      through on the fifth. gtkgreet exits whenever its only output goes: under a headless labwc,
+      `wlr-randr --output HEADLESS-1 --off` ends it with SIGSEGV (exit 139), under gdb with a normal
+      exit. In layer-shell mode it destroys the monitor's window and holds no `GtkApplication`, so
+      the app ends with its last window. Next: gtkgreet holding the application in layer-shell mode
+      (`g_application_hold`), its window recreated on `monitor-added`, as our package with the patch
+      sent upstream; the hotplug flapping is tvbian-kernel's, pending whether a sink is plugged in.
 - [ ] **A screen in standby costs the desktop nothing**: on the M20 an HDMI sink without an EDID
       sends a hotplug about every 10 s; labwc re-sends the outputs and `swaybg` redraws the SVG in
       pixman each time, 15 to 21 % of a core at idle. With it, `desktop.py` drops 23 and 7 of 600 in
