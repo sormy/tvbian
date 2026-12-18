@@ -59,8 +59,10 @@ Once it boots every board we have, it replaces the per-board images; board direc
       before it overwrites them.
 - [ ] ⚡ The SWT6621S's plain NV name: with no board compatible, the driver's
       `SWT6621S_NV_SDIO.<compatible>.bin` is unmatched and it falls back to `SWT6621S_NV_SDIO.bin`,
-      which nothing installs. `tvb-firmware-swt6621s` links it to `SHARE`, as the driver's unset
-      `bt_antenna` will run it; a board's own link still wins until that patch lands.
+      which nothing installs. `tvb-firmware-swt6621s` installs `SHARE`'s bytes under that name, a
+      file, not a link. Once the driver writes the mode from `bt_antenna` (`swt6621s.md`), the
+      file's mode no longer matters: the `ALONE` and `SHARE` copies and the boards' links go, and
+      that file is the only NV file.
 - [ ] Remote keymaps out of the kernel, as mainline's rc-core loads them: every tree's
       `linux,rc-map-name` is `rc-tvbian`, a default; `src/remote-mapper` writes each board's map as
       an `ir-keytable` TOML, which `tvb-<board>` installs with its `rc_maps.cfg` line; the keymap
