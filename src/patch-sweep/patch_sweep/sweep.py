@@ -34,6 +34,7 @@ DRIVER_DEPTH = {"gpu", "media", "staging", "net", "phy", "clk", "soc", "pmdomain
 # how far back a branch is fetched when its source names no date
 SINCE_DEFAULT = "2025-01-01"
 KEY_LENGTH = 16
+SWEEP_IDENTITY = ("-c", "user.name=patch-sweep", "-c", "user.email=patch-sweep@localhost")
 FILES_SHOWN = 200
 SUBJECT_SHOWN = 100
 
@@ -323,7 +324,7 @@ def apply(tree: Path, source: Path, first_file: str) -> str:
 
 def commit(tree: Path, name: str) -> str:
     run("git", "add", "-A", cwd=tree)
-    run("git", "commit", "-qm", name, cwd=tree)
+    run("git", *SWEEP_IDENTITY, "commit", "-qm", name, cwd=tree)
     return "applies"
 
 

@@ -5,8 +5,18 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from patch_sweep import sweep
+
+# a git that has no identity of its own, as in a fresh build container
+NO_GIT_IDENTITY = {
+    "GIT_CONFIG_GLOBAL": "/dev/null",
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "GIT_CONFIG_COUNT": "1",
+    "GIT_CONFIG_KEY_0": "user.useConfigOnly",
+    "GIT_CONFIG_VALUE_0": "true",
+}
 
 PATCH = """From 0000 Mon Sep 17 00:00:00 2001
 Subject: [PATCH v2 3/5] drm/lima: flush the L2 cache
@@ -124,7 +134,8 @@ class Apply(unittest.TestCase):
             here = Path.cwd()
             os.chdir(root)
             try:
-                status = sweep.apply(tree, Path("fix.patch"), "")
+                with mock.patch.dict(os.environ, NO_GIT_IDENTITY):
+                    status = sweep.apply(tree, Path("fix.patch"), "")
             finally:
                 os.chdir(here)
             self.assertEqual(status, "applies")
