@@ -1,0 +1,108 @@
+"""A patch's subject, key, kind and family; a folder's order; a report against our patches."""
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from patchsweep import sweep
+
+PATCH = """From 0000 Mon Sep 17 00:00:00 2001
+Subject: [PATCH v2 3/5] drm/lima: flush the L2 cache
+ after growing the heap
+---
+diff --git a/drivers/gpu/drm/lima/lima_gp.c b/drivers/gpu/drm/lima/lima_gp.c
+--- a/drivers/gpu/drm/lima/lima_gp.c
++++ b/drivers/gpu/drm/lima/lima_gp.c
+@@ -1,3 +1,4 @@
+ a
++b
+"""
+
+
+class Subject(unittest.TestCase):
+    def test_drops_the_tags_and_joins_its_lines(self) -> None:
+        expected = "drm/lima: flush the L2 cache after growing the heap"
+        self.assertEqual(sweep.subject_of(PATCH, "x"), expected)
+
+    def test_falls_back_to_the_name(self) -> None:
+        self.assertEqual(sweep.subject_of("no header", "file-name"), "file-name")
+
+
+class Key(unittest.TestCase):
+    def test_ignores_context_and_whitespace(self) -> None:
+        moved = PATCH.replace("@@ -1,3 +1,4 @@", "@@ -9,3 +9,4 @@").replace("+b", "+  b")
+        self.assertEqual(sweep.added_lines_key(PATCH), sweep.added_lines_key(moved))
+
+    def test_tells_different_content_apart(self) -> None:
+        other = PATCH.replace("+b", "+c")
+        self.assertNotEqual(sweep.added_lines_key(PATCH), sweep.added_lines_key(other))
+
+
+class Kind(unittest.TestCase):
+    def test_kind(self) -> None:
+        cases = {
+            "arch/arm64/boot/dts/rockchip/rk3528-board.dts": "board-dts",
+            "arch/arm64/boot/dts/rockchip/rk3528.dtsi": "soc-dtsi",
+            "Documentation/devicetree/bindings/x.yaml": "bindings",
+            "drivers/gpu/drm/lima/lima_gp.c": "drivers/gpu/drm",
+            "drivers/watchdog/dw_wdt.c": "drivers/watchdog",
+            "sound/soc/rockchip/sai.c": "sound/soc",
+        }
+        for file, kind in cases.items():
+            with self.subTest(file=file):
+                self.assertEqual(sweep.kind_of((file,)), kind)
+
+
+class Family(unittest.TestCase):
+    def test_family(self) -> None:
+        cases = [
+            ("drivers/gpu/drm/rockchip/vop2.c", "all", "rockchip"),
+            ("drivers/staging/media/meson/vdec/vdec.c", "all", "amlogic"),
+            ("drivers/mmc/host/sunxi-mmc.c", "all", "allwinner"),
+            ("drivers/gpu/drm/lima/lima_gp.c", "all", "kernel"),
+            ("drivers/gpu/drm/lima/lima_gp.c", "amlogic", "amlogic"),
+        ]
+        for file, declared, family in cases:
+            with self.subTest(file=file, declared=declared):
+                self.assertEqual(sweep.family_of((file,), declared), family)
+
+
+class Ordered(unittest.TestCase):
+    def test_follows_series_conf(self) -> None:
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            for patch in ("a.patch", "b.patch"):
+                (folder / patch).write_text(PATCH)
+            (folder / "series.conf").write_text("# order\nb.patch\n-a.patch\nmissing.patch\n")
+            self.assertEqual([p.name for p in sweep.ordered(folder)], ["b.patch", "a.patch"])
+
+    def test_by_path_without_series(self) -> None:
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            (folder / "sub").mkdir()
+            for patch in ("sub/a.patch", "b.patch"):
+                (folder / patch).write_text(PATCH)
+            self.assertEqual([p.name for p in sweep.ordered(folder)], ["b.patch", "a.patch"])
+
+
+class Carried(unittest.TestCase):
+    def test_by_content_or_subject(self) -> None:
+        with tempfile.TemporaryDirectory() as name:
+            ours = Path(name)
+            (ours / "0001-lima.patch").write_text(PATCH)
+            subjects, keys = sweep.Sweep(work=ours, ours=ours).carried()
+            self.assertIn(sweep.added_lines_key(PATCH), keys)
+            self.assertIn(sweep.norm(sweep.subject_of(PATCH, "")), subjects)
+
+
+class Rows(unittest.TestCase):
+    def test_write_then_read(self) -> None:
+        row = sweep.Row("new", "amlogic", "7.3", "drivers/gpu/drm", "s", "o:p", "f", "k")
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name) / "report.tsv"
+            sweep.write(path, [row])
+            self.assertEqual(sweep.read(path), [row])
+
+
+if __name__ == "__main__":
+    unittest.main()

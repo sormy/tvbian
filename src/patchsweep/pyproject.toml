@@ -1,0 +1,29 @@
+[project]
+name = "patchsweep"
+version = "0.1"
+description = "List the kernel patches other trees carry and a patch folder lacks"
+requires-python = ">=3.13"
+dependencies = []
+
+[project.scripts]
+patchsweep = "patchsweep.sweep:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = ["black", "pyright", "ruff"]
+
+[tool.black]
+line-length = 100
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "RET", "PTH", "PL", "FURB", "RUF"]
+
+[tool.pyright]
+include = ["patchsweep", "tests"]
+typeCheckingMode = "strict"
