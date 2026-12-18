@@ -2034,3 +2034,7 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   disconnect, gtkgreet logging `GLib-GObject-CRITICAL ... invalid (NULL) class pointer` before the
   compositor reports `Connection reset by peer`. Later in the boot the status settles to mostly
   disconnected.
+- gtkgreet 0.8 (Debian's `0.8-1+b1`) with `-l` under a headless labwc on the M20, as `art`:
+  `wlr-randr --output HEADLESS-1 --off` ended it with SIGSEGV, exit 139; under gdb the same step
+  ended it normally. Its `reload_outputs` destroys the window of a monitor gone, and nothing holds
+  its `GtkApplication`, which ends with its last window. Upstream's head (`347f0c9`) is the same.
