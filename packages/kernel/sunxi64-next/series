@@ -237,6 +237,7 @@ linux-sunxi/0108-mmc-sunxi-reset-the-controller-when-a-stop-goes-unanswered.patc
 linux-sunxi/0047-iommu-sun50i-Add-a-per-master-reset-for-its-consumers.patch
 linux-sunxi/0048-media-cedrus-Reset-the-IOMMU-port-after-a-timeout.patch
 linux-sunxi/0083-media-sunxi-cir-Wake-the-system-from-suspend.patch
+linux-sunxi/0840-media-sunxi-cir-Drop-the-frame-that-woke-the-system.patch
 linux-sunxi/0086-dt-bindings-media-rc-Add-the-Tanix-TX1-V2-keymap.patch
 linux-sunxi/0088-media-rc-keymaps-Add-the-Tanix-TX1-V2-remote.patch
 linux-sunxi/0049-dt-bindings-media-rc-Add-the-H96-Max-H313-keymap.patch
