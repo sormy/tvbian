@@ -46,12 +46,14 @@ The order to a desk worth announcing, each step done before the next:
    driver's encode side tested with its decode.
 
 - [ ] **`tvb-desktop` on every family**: it installs onto the minimal image and logs in.
-- [ ] **The greeter comes up after a kexec** (High): on the M20, kexec'd into
-      6.18.68-tvb-meson64-debug, greetd's greeter exited within 3 s of each of 5 starts,
-      `greeter exited without creating a session`, until greetd's start limit; nothing from labwc or
-      gtkgreet in the journal. One `systemctl reset-failed greetd && systemctl start greetd` 8
-      minutes later brought it up (2026-12-18). Next: a cold boot, then a kexec, with the greeter's
-      output kept.
+- [ ] **The greeter survives a screen that flaps** (High): on the M20, at boot, HDMI with no EDID
+      flips between connected and disconnected about every 0.27 s; gtkgreet exits after a disconnect
+      (`GLib-GObject-CRITICAL ... invalid (NULL) class pointer`, then
+      `failed to read Wayland events: Connection reset by peer`), greetd counts
+      `greeter exited without creating a session`, and after 5 in a row stops at its start limit: no
+      desktop, on a cold boot (released 6.18.68, 2026-12-18) as after a kexec. Some boots get
+      through on the fifth. Next: why the hotplug flaps (meson's HDMI or the sink), and gtkgreet
+      keeping its window with no output.
 - [ ] **A screen in standby costs the desktop nothing**: on the M20 an HDMI sink without an EDID
       sends a hotplug about every 10 s; labwc re-sends the outputs and `swaybg` redraws the SVG in
       pixman each time, 15 to 21 % of a core at idle. With it, `desktop.py` drops 23 and 7 of 600 in

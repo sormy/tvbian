@@ -2027,3 +2027,10 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   every layout. The headless slow layouts were the missing screen. 4K60 fails in all 20: 16.8 to
   40.9 shown, 47 to 59.8 decoded, 7 to 24 dropped a second, composited on Mali-450; HEVC MSE full
   screen decoded nothing once.
+- The greeter on cold boots of the M20's released 6.18.68: one got through on greetd's fifth start,
+  one stopped at the start limit, so a kexec is not the cause. Its output, through a temporary
+  greetd config running `labwc -d`: at boot HDMI-A-1, no EDID ("Failed to parse EDID", 1024x768
+  fallback), flips connected and disconnected about every 0.27 s; each greeter ends after a
+  disconnect, gtkgreet logging `GLib-GObject-CRITICAL ... invalid (NULL) class pointer` before the
+  compositor reports `Connection reset by peer`. Later in the boot the status settles to mostly
+  disconnected.
