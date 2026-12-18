@@ -3,7 +3,7 @@ into each tree for it, translated or not, so a board's patch holds only what is 
 whose patch says otherwise overrides a default; a tree with no such node, or no node a default's
 value names, skips it. The format is in README.md.
 
-Usage: defaults.py [--sdio sdio.conf] <target> <tree.dts>   # the tree with its defaults, on stdout
+Usage: defaults.py [--facts 'k=v ...'] <target> <tree.dts>   # the tree with its defaults, on stdout
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ import sys
 from collections.abc import Collection
 from pathlib import Path
 
-from dtcx import DROP, Default, sdio_ids
+from dtcx import DROP, Default, facts
 from dts import Node, Prop, Source, compatibles, walk
 
 PATH_LABEL = ":/"  # label:/path, a node named by its path that carries that label
@@ -45,11 +45,11 @@ def targets(root: Node, node: str) -> list[Node]:
     return [child]
 
 
-def defaulted(root: Node, defaults: list[Default], sdio: Collection[str] = ()) -> None:
-    """sdio: the SDIO IDs of the box's radio, which pick the defaults keyed by one."""
+def defaulted(root: Node, defaults: list[Default], known: Collection[str] = ()) -> None:
+    """known: the facts about the box, which pick the defaults keyed by one."""
     for default in defaults:
         labels = {label for _, n in walk(root) for label in n.labels}
-        if not labels.issuperset(default.labels) or (default.sdio and default.sdio not in sdio):
+        if not labels.issuperset(default.labels) or (default.fact and default.fact not in known):
             continue
         prop = Prop.of(default.prop, default.value)
         for node in targets(root, default.node):
@@ -67,11 +67,11 @@ def main() -> None:
     parser.add_argument("target")
     parser.add_argument("tree", type=Path)
     parser.add_argument(
-        "--sdio", type=Path, help="the board's sdio.conf: its radio's SDIO IDs, which pick defaults"
+        "--facts", type=facts, default=[], help="BOARD_FACTS: key=value items that pick defaults"
     )
     args = parser.parse_args()
     source = Source.parse(args.tree.read_text())
-    defaulted(source.root, Default.load(args.target), sdio_ids(args.sdio) if args.sdio else [])
+    defaulted(source.root, Default.load(args.target), args.facts)
     sys.stdout.write(source.render())
 
 

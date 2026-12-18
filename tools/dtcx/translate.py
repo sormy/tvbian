@@ -23,7 +23,7 @@ from pathlib import Path
 
 from conversions import NUMBER, REFERENCE, Conversions, gpio, okay, opp_v2, speed_bins, voltage_bins
 from defaults import defaulted
-from dtcx import Base, sdio_ids
+from dtcx import Base, facts
 from dts import Node, Prop, Source, base_name, compatibles, unit, walk
 from mainline import Mainline, patched_soc, pin_functions
 from sys_config import merge
@@ -760,7 +760,7 @@ def translate(
     mainline: Mainline,
     base: Base,
     functions: dict[str, set[str]] | None = None,
-    sdio: Collection[str] = (),
+    known: Collection[str] = (),
 ) -> tuple[Source, Report]:
     translator = Translator(vocabulary, factory.root, mainline)
     root = translator.node(factory.root, "", None, None) or Node("/")
@@ -795,7 +795,7 @@ def translate(
     unselected(root, translator.pin_groups)
     if functions:
         selected_functions(root, functions, translator.report)
-    defaulted(root, base.defaults, sdio)
+    defaulted(root, base.defaults, known)
     head = [f"/* dt-bindings from {base.source} */"] + [f"#include <{h}>" for h in base.headers]
     return Source(["/dts-v1/;", ""] + head, root), translator.report
 
@@ -810,7 +810,7 @@ def main() -> None:
     parser.add_argument("factory", help="the factory tree, as dtcx wrote it")
     parser.add_argument("--config", help="sys_config's tree where the boot package keeps it apart")
     parser.add_argument(
-        "--sdio", type=Path, help="the board's sdio.conf: its radio's SDIO IDs, which pick defaults"
+        "--facts", type=facts, default=[], help="BOARD_FACTS: key=value items that pick defaults"
     )
     args = parser.parse_args()
 
@@ -822,8 +822,7 @@ def main() -> None:
         merge(factory.root, config.root, vocabulary.config_pins, Base.load(args.source).gpio)
     mainline = Mainline(patched_soc(vocabulary.soc, vocabulary.soc_patches, base))
     functions = pin_functions(vocabulary.pin_functions, base)
-    sdio = sdio_ids(args.sdio) if args.sdio else []
-    translated, report = translate(factory, vocabulary, mainline, base, functions, sdio)
+    translated, report = translate(factory, vocabulary, mainline, base, functions, args.facts)
     sys.stdout.write(translated.render())
     if args.report:
         Path(args.report).write_text(report.text())

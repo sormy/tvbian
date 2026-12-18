@@ -187,20 +187,19 @@ class Cells:
 
 DROP = "none"  # a default's value that drops the property
 LABEL = re.compile(r"&([\w-]+)")
-SDIO_ID = re.compile(r"[0-9a-f]{4}:[0-9a-f]{4}")  # vendor:device, as Linux's SDIO_ID reads
-SDIO_DEFAULTS = HERE / "bases" / "sdio.defaults.conf"  # defaults by the radio's SDIO ID
+FACT = re.compile(r"[a-z0-9][a-z0-9.-]*=\S+")  # key=value: sdio=c8a1:0082, swt6621s.antenna=shared
+FACT_DEFAULTS = HERE / "bases" / "facts.defaults.conf"  # defaults by a fact about the box
 
 
-def sdio_id(text: str) -> str:
-    if not SDIO_ID.fullmatch(text.lower()):
-        raise ValueError(f"not an SDIO ID, vendor:device in hex: {text!r}")
+def fact(text: str) -> str:
+    if not FACT.fullmatch(text.lower()):
+        raise ValueError(f"not a fact, key=value: {text!r}")
     return text.lower()
 
 
-def sdio_ids(path: Path) -> list[str]:
-    """A board's sdio.conf: the SDIO IDs its radio is seen with, one a line."""
-    lines = [line.split("#")[0].strip() for line in path.read_text().splitlines()]
-    return [sdio_id(line) for line in lines if line]
+def facts(text: str) -> list[str]:
+    """Facts as a board's BOARD_FACTS writes them: key=value items, space-separated."""
+    return [fact(item) for item in text.split()]
 
 
 @dataclass
@@ -218,28 +217,28 @@ class Fix:
 class Default:
     """`prop = value` on the node `node` names: `&label`, a `/path`, created where only its last
     name is missing, else a compatible or a name with its unit address; an empty value writes a
-    flag, `none` drops the property. With `sdio`, only on a box whose radio has that SDIO ID."""
+    flag, `none` drops the property. With `fact`, only on a box that fact holds for."""
 
     node: str
     prop: str
     value: str
-    sdio: str = ""
+    fact: str = ""
 
     @property
     def labels(self) -> list[str]:
         return LABEL.findall(re.sub(QUOTED, "", self.value))
 
     @staticmethod
-    def parse(text: str, by_sdio: bool = False) -> list[Default]:
-        """by_sdio: each line starts with the SDIO ID it applies to."""
+    def parse(text: str, by_fact: bool = False) -> list[Default]:
+        """by_fact: each line starts with the fact it applies on."""
         defaults = []
         for line in text.splitlines():
             if not line.strip() or line.lstrip().startswith("#"):
                 continue
-            sdio, line = line.split(None, 1) if by_sdio else ("", line)
+            key, line = line.split(None, 1) if by_fact else ("", line)
             words = line.split(None, 2)
             value = words[2] if len(words) > 2 else ""
-            defaults.append(Default(words[0], words[1], value, sdio_id(sdio) if sdio else ""))
+            defaults.append(Default(words[0], words[1], value, fact(key) if key else ""))
         return defaults
 
     @staticmethod
@@ -248,7 +247,7 @@ class Default:
         if not path.is_file():
             return []
         return Default.parse(path.read_text()) + Default.parse(
-            SDIO_DEFAULTS.read_text(), by_sdio=True
+            FACT_DEFAULTS.read_text(), by_fact=True
         )
 
 

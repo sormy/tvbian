@@ -17,7 +17,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools/dtcx"))
 from canonical import Blob  # noqa: E402
-from dtcx import Base, compile_tree, sdio_ids  # noqa: E402
+from dtcx import Base, compile_tree, facts  # noqa: E402
 from dts import Source  # noqa: E402
 from fixes import fixed  # noqa: E402
 from mainline import Mainline, patched_soc, pin_functions  # noqa: E402
@@ -33,12 +33,14 @@ VALUE = " = "  # a report entry's value, dtcx's text of it, which a blob cannot 
 Entry = tuple[str, str, str]
 
 
+def board_conf(board: str) -> dict[str, str]:
+    lines = (REPO / "boards" / board.split("/")[0] / "board.conf").read_text().splitlines()
+    pairs = [line.split("=", 1) for line in lines if line.startswith("BOARD_")]
+    return {key: value.strip('"') for key, value in pairs}
+
+
 def bases(board: str) -> tuple[str, str] | None:
-    conf = dict(
-        line.split("=", 1)
-        for line in (REPO / "boards" / board / "board.conf").read_text().splitlines()
-        if line.startswith("BOARD_KERNEL_DTB_")
-    )
+    conf = board_conf(board)
     source = conf.get("BOARD_KERNEL_DTB_SOURCE", "")
     target = MAINLINE_FOR.get(source, conf.get("BOARD_KERNEL_DTB_TARGET", ""))
     translated = (REPO / "tools/dtcx/bases" / f"{source}.translate.conf").is_file()
@@ -51,10 +53,9 @@ def config(board: str) -> Path | None:
     return path if path.is_file() else None
 
 
-def radio(board: str) -> list[str]:
-    """The SDIO IDs the board's sdio.conf names, as build-dtb.sh reads them."""
-    path = REPO / "boards" / board.split("/")[0] / "sdio.conf"
-    return sdio_ids(path) if path.is_file() else []
+def known(board: str) -> list[str]:
+    """The board's BOARD_FACTS, as build-dtb.sh reads them."""
+    return facts(board_conf(board).get("BOARD_FACTS", ""))
 
 
 def decompiled(source: str, blob: Path) -> Source:
@@ -84,7 +85,7 @@ def expected(board: str, source: str, target: str, work: Path) -> tuple[Path, Co
         )
     mainline = Mainline(patched_soc(vocabulary.soc, vocabulary.soc_patches, base))
     functions = pin_functions(vocabulary.pin_functions, base)
-    tree, report = translate(factory, vocabulary, mainline, base, functions, radio(board))
+    tree, report = translate(factory, vocabulary, mainline, base, functions, known(board))
     out = work / f"{board}.expected.dtb"
     out.write_bytes(compile_tree(fixed(tree.render(), base.fixes), base.root, symbols=False))
     entries: Counter[Entry] = Counter(
@@ -101,7 +102,7 @@ def actual(rules: Path, board: str, work: Path) -> tuple[Path | None, Counter[En
     blob = REPO / "boards" / board / "factory_board.dtb"
     sys_config = config(board)
     options = ["--config", str(sys_config)] if sys_config else []
-    options += [word for id in radio(board) for word in ("--sdio", id)]
+    options += [word for fact in known(board) for word in ("--fact", fact)]
     run = subprocess.run(
         [str(work / "dtcx2"), "translate", *options, str(rules), str(blob), str(out)],
         capture_output=True,

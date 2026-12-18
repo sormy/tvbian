@@ -7,7 +7,7 @@
 #      BOARD_<KIND>_DTB_SOURCE, and refuses a tree that does not decompile back to the blob's own.
 #   2. mechanical, where BOARD_<KIND>_DTB_SOURCE has a bases/<source>.translate.conf — translate.py
 #      writes that tree in the target's dialect, with factory_config.dtb's sys_config sections
-#      where a board keeps one, then the target's defaults, those its sdio.conf's radio picks too:
+#      where a board keeps one, then the target's defaults, those its BOARD_FACTS pick too:
 #      factory_<name>_translated.dts. Else, where the target has a bases/<target>.defaults.conf,
 #      defaults.py writes them into the factory tree: factory_<name>_defaulted.dts.
 #   3. judgement — apply the patch: what we change, and whatever the translation left, the result
@@ -82,18 +82,17 @@ for BOARD in $BOARDS; do
 		CONFIG="$tmp/factory_config.dts"
 		python3 "$DTCX" "$DTCX_FLAGS" "$SOURCE" "$DIR/factory_config.dtb" > "$CONFIG"
 	fi
-	# the radio's SDIO IDs, the board's own for each of its trees
-	SDIO="$BOARDS_DIR/${BOARD%%/*}/sdio.conf"
-	[ -f "$SDIO" ] || SDIO=
+	# facts about the box, the board's own for each of its trees
+	FACTS=$(sed -n 's/^BOARD_FACTS="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$BOARDS_DIR/${BOARD%%/*}/board.conf")
 	# a translation applies where the target is another dialect than the factory's
 	TRANSLATION=
 	[ "$SOURCE" = "$TARGET" ] || [ ! -f "$BASES/$SOURCE.translate.conf" ] || TRANSLATION="$BASES/$SOURCE.translate.conf"
 	if [ -n "$TRANSLATION" ]; then
 		PATCH_BASE="$tmp/factory_${NAME}_translated.dts"
-		python3 "$TRANSLATE" ${CONFIG:+--config "$CONFIG"} ${SDIO:+--sdio "$SDIO"} "$SOURCE" "$TARGET" "$tmp/factory_$NAME.dts" > "$PATCH_BASE"
+		python3 "$TRANSLATE" ${CONFIG:+--config "$CONFIG"} --facts "$FACTS" "$SOURCE" "$TARGET" "$tmp/factory_$NAME.dts" > "$PATCH_BASE"
 	elif [ -f "$BASES/$TARGET.defaults.conf" ]; then
 		PATCH_BASE="$tmp/factory_${NAME}_defaulted.dts"
-		python3 "$DEFAULTS" ${SDIO:+--sdio "$SDIO"} "$TARGET" "$tmp/factory_$NAME.dts" > "$PATCH_BASE"
+		python3 "$DEFAULTS" --facts "$FACTS" "$TARGET" "$tmp/factory_$NAME.dts" > "$PATCH_BASE"
 	fi
 
 	# -F0: a hunk that only applies with fuzz has landed on the wrong node, and the result still

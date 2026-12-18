@@ -134,3 +134,14 @@ probes.
   chip's.
 - `sdio.conf` IDs are each from a box's `SDIO_ID` or a worklog of one, except the X98H's: its
   module's marking, the D80's ID.
+
+## 2026-12-18 — facts in place of SDIO IDs
+
+- `sdio.conf` folds into `board.conf` as `BOARD_FACTS`, space-separated `key=value` items:
+  `sdio=c8a1:0082` today, a stock file's reading (`swt6621s.antenna=…`) next. `=` and not `:`, as an
+  SDIO ID holds a colon itself.
+- `bases/sdio.defaults.conf` is `facts.defaults.conf`, its lines keyed `<key=value>`. The rules blob
+  carries the default's `fact` as a string; dtcx2's `dtcx2_input` takes fact strings, `--fact` on
+  the CLI, in place of `struct dtcx2_sdio`. U-Boot writes the same strings for what it finds.
+- `dtcx2_boards.py`: every board "same". `build-dtb.sh` rebuilds the six boards with facts with no
+  drift from their committed trees.

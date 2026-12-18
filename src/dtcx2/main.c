@@ -2,9 +2,9 @@
 /*
  * dtcx2 on the host, for tests and for trying a rules blob on a box's tree:
  *
- *   dtcx2 translate [--config <config.dtb>] [--sdio <vendor:device>]... <rules> <vendor.dtb>
+ *   dtcx2 translate [--config <config.dtb>] [--fact <key=value>]... <rules> <vendor.dtb>
  *         <out.dtb>          report on stdout: kind, what, where; config is sys_config's tree,
- *                            sdio the radio's ID
+ *                            each fact one about the box (sdio=c8a1:0082)
  *   dtcx2 detect <vendor.dtb> <rules>...             the rules blob that reads the tree
  *   dtcx2 stock <disk> <out.dtb> [<soc> <ram>]       the stock tree on an eMMC or its dump
  *   dtcx2 config <disk> <out.dtb>                    sys_config's tree, where kept apart
@@ -22,9 +22,9 @@
 #include "dtcx2.h"
 
 #define OUT_SIZE (4 * 1024 * 1024)
-#define MAX_SDIO 4
+#define MAX_FACTS 16
 #define TRANSLATE_USAGE \
-	"usage: dtcx2 translate [--config <config.dtb>] [--sdio <vendor:device>]... <rules> " \
+	"usage: dtcx2 translate [--config <config.dtb>] [--fact <key=value>]... <rules> " \
 	"<vendor.dtb> <out.dtb>\n"
 
 static int write_tree(const char *path, const void *tree)
@@ -63,18 +63,6 @@ static void print_note(void *context, const char *kind, const char *what, const 
 	fprintf(context, "%s\t%s\t%s\n", kind, what, where);
 }
 
-/* vendor:device in hex, as Linux's SDIO_ID writes it. */
-static bool parse_sdio(const char *text, struct dtcx2_sdio *id)
-{
-	unsigned int vendor, device;
-	int end = 0;
-
-	if (sscanf(text, "%4x:%4x%n", &vendor, &device, &end) != 2 || text[end])
-		return false;
-	*id = (struct dtcx2_sdio){ vendor, device };
-	return true;
-}
-
 static int translate_usage(void)
 {
 	fprintf(stderr, TRANSLATE_USAGE);
@@ -84,18 +72,20 @@ static int translate_usage(void)
 static int translate(int argc, char **argv)
 {
 	static const struct option options[] = { { "config", required_argument, NULL, 'c' },
-						 { "sdio", required_argument, NULL, 's' },
+						 { "fact", required_argument, NULL, 'f' },
 						 { 0 } };
-	struct dtcx2_sdio sdio[MAX_SDIO];
+	const char *facts[MAX_FACTS];
 	const char *config_path = NULL;
-	struct dtcx2_input in = { .sdio = sdio };
+	struct dtcx2_input in = { .facts = facts };
 	void *rules, *out;
 	int err = DTCX2_BAD_TREE, option;
 
 	while ((option = getopt_long(argc, argv, "", options, NULL)) != -1) {
 		if (option == 'c')
 			config_path = optarg;
-		else if (option != 's' || in.nsdio == MAX_SDIO || !parse_sdio(optarg, &sdio[in.nsdio++]))
+		else if (option == 'f' && in.nfacts < MAX_FACTS && strchr(optarg, '='))
+			facts[in.nfacts++] = optarg;
+		else
 			return translate_usage();
 	}
 	if (argc - optind != 3)

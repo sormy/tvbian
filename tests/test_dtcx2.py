@@ -239,12 +239,12 @@ acme,ccu clock-output-names "ccu"
 &mmc0 mmc-pwrseq <&missing>
 /missing/node reg <1>
 """
-# by the radio's SDIO ID: the box's radio's applies, another's is skipped
+# by a fact about the box: the radio's SDIO ID applies, another's is skipped
 RADIO_DEFAULTS = """
-c8a1:0082 &codec radio "this one"
-5449:0145 &codec radio "another"
+sdio=c8a1:0082 &codec radio "this one"
+sdio=5449:0145 &codec radio "another"
 """
-SDIO = ["c8a1:0082"]
+FACTS = ["sdio=c8a1:0082"]
 # a fix by a name with its unit address, written after the defaults
 FIXES = [Fix("clock@3001000", "clock-frequency", "<24000000>")]
 PIN_FUNCTIONS = {"PF0": {"mmc0", "gpio_in"}, "PF1": {"gpio_in"}, "PH0": {"uart0"}}
@@ -254,7 +254,7 @@ Entry = tuple[str, str, str]
 def fixture_base(name: str) -> Base:
     if name != "target":
         return Base(name, "fixture", "")
-    defaults = Default.parse(DEFAULTS) + Default.parse(RADIO_DEFAULTS, by_sdio=True)
+    defaults = Default.parse(DEFAULTS) + Default.parse(RADIO_DEFAULTS, by_fact=True)
     return Base(name, "fixture", "", fixes=FIXES, defaults=defaults)
 
 
@@ -268,7 +268,9 @@ def translated_by_python(work: Path) -> tuple[Path, Counter[Entry]]:
     base = fixture_base("target")
     vocabulary = Vocabulary.parse(VOCABULARY)
     mainline = Mainline(Source.parse(MAINLINE))
-    tree, report = translate(Source.parse(FACTORY), vocabulary, mainline, base, PIN_FUNCTIONS, SDIO)
+    tree, report = translate(
+        Source.parse(FACTORY), vocabulary, mainline, base, PIN_FUNCTIONS, FACTS
+    )
     out = work / "expected.dtb"
     out.write_bytes(compile_tree(fixed(tree.render(), base.fixes), base.root, symbols=False))
     entries: Counter[Entry] = Counter(
@@ -300,7 +302,14 @@ def translated_by_dtcx2(dtcx2: Path, work: Path) -> tuple[Path, Counter[Entry]]:
     factory.write_bytes(compile_tree(FACTORY, translation.source.root, symbols=False))
     out = work / "dtcx2.dtb"
     run = subprocess.run(
-        [str(dtcx2), "translate", "--sdio", *SDIO, str(rules), str(factory), str(out)],
+        [
+            str(dtcx2),
+            "translate",
+            *[w for f in FACTS for w in ("--fact", f)],
+            str(rules),
+            str(factory),
+            str(out),
+        ],
         capture_output=True,
         text=True,
         check=True,

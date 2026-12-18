@@ -32,8 +32,8 @@ tests/dtcx2_stock.py [board...]    # the stock tree in every backup/ image is fa
 tools/dtcx/rules.py kernel-h616-vendor-4.9 kernel-h616-mainline-6.18 h616.rules
 src/dtcx2/dtcx2 detect boards/<board>/factory_board.dtb *.rules
 src/dtcx2/dtcx2 translate h616.rules boards/<board>/factory_board.dtb board.dtb
-src/dtcx2/dtcx2 translate --config factory_config.dtb --sdio c8a1:0082 h616.rules \
-    factory_board.dtb board.dtb            # a 5.4 image's sys_config; the radio's SDIO ID
+src/dtcx2/dtcx2 translate --config factory_config.dtb --fact sdio=c8a1:0082 h616.rules \
+    factory_board.dtb board.dtb            # a 5.4 image's sys_config; a fact about the box
 ```
 
 `translate` prints the report one entry a line: kind, what, where, tab-separated.

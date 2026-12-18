@@ -6,7 +6,7 @@
 
 #include "internal.h"
 
-#define FORMAT 4
+#define FORMAT 5
 #define PLACEHOLDER_LEN 3 /* {n} or {w} */
 
 static bool digit(char c)

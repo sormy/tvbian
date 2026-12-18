@@ -6,7 +6,8 @@ From loaders to an installed system, and how a running box is changed without lo
 
 1. **The board data**: copy the closest `boards/<board>/`, change only what the dump says.
    - `board.conf`: `BOARD_ID`, `BOARD_NAME`, `BOARD_PCB`, `BOARD_DATE`, `BOARD_FAMILY`,
-     `BOARD_HOSTNAME`, `BOARD_KERNEL`, `BOARD_UBOOT`, `BOARD_DEPENDS`, the `_DTB_SOURCE` and
+     `BOARD_HOSTNAME`, `BOARD_KERNEL`, `BOARD_UBOOT`, `BOARD_DEPENDS`, `BOARD_FACTS` (what the
+     factory tree cannot say, as the radio's `sdio=<vendor:device>`), the `_DTB_SOURCE` and
      `_DTB_TARGET` bases, `BOARD_HOME` and `BOARD_STORE`, and the family's own keys. `BOARD_CMDLINE`
      holds the family's and board's kernel parameters, written out: the serial console and its
      `earlycon`; `cma=`, the pool, a player's peak plus a margin as `docs/video-support.md` measures

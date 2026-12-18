@@ -87,19 +87,15 @@ static struct prop *default_value(struct translator *t, const void *blob, int of
 	return rule_value(t, &rule, name);
 }
 
-/* A default keyed by an SDIO ID, <vendor device>, applies only where the box's radio has it. */
-static bool for_this_radio(struct translator *t, const void *blob, int offset)
+/* A default keyed by a fact applies only on a box that fact holds for. */
+static bool for_this_box(struct translator *t, const void *blob, int offset)
 {
-	int len;
-	const fdt32_t *sdio = fdt_getprop(blob, offset, "sdio", &len);
+	const char *fact = fdt_getprop(blob, offset, "fact", NULL);
 
-	if (!sdio)
+	if (!fact)
 		return true;
-	if (len != 2 * (int)sizeof(*sdio))
-		return false;
-	for (size_t i = 0; i < t->in->nsdio; i++)
-		if (t->in->sdio[i].vendor == fdt32_to_cpu(sdio[0]) &&
-		    t->in->sdio[i].device == fdt32_to_cpu(sdio[1]))
+	for (size_t i = 0; i < t->in->nfacts; i++)
+		if (!strcmp(t->in->facts[i], fact))
 			return true;
 	return false;
 }
@@ -114,7 +110,7 @@ static void apply(struct translator *t, const void *blob, int offset)
 	int count = labels ? fdt_stringlist_count(blob, offset, "value-labels") : 0;
 	struct prop *value;
 
-	if (!target || !name || !for_this_radio(t, blob, offset) || !labels_present(t, labels, count) ||
+	if (!target || !name || !for_this_box(t, blob, offset) || !labels_present(t, labels, count) ||
 	    (path_label && !node_by_label(t->out, path_label)))
 		return;
 	value = default_value(t, blob, offset, name);
