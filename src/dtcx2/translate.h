@@ -87,6 +87,7 @@ struct translator {
 	struct vec shells; /* vendor-only nodes each of whose contents went elsewhere */
 	struct vec pin_groups; /* the vendor's pin groups, translated */
 	struct vec unscaled; /* labels of nodes whose OPP table was withheld */
+	struct vec mainline_pins; /* nodes whose pin state completion took from mainline */
 	struct vec used; /* vendor nodes a property references, pin states and aliases aside */
 	struct vec regulator_names;
 	/* struct built, each: the vendor's operating-points for OPP v2 tables, the supplies their
@@ -123,6 +124,8 @@ void unthrottle(struct translator *t);
 void drop_unreferenced(struct translator *t);
 void drop_unselected(struct translator *t);
 void selected_functions(struct translator *t);
+bool pinctrl_state(const char *name);
+void contested(struct translator *t);
 int resolve(struct translator *t);
 
 /* convert.c */

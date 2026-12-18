@@ -56,6 +56,12 @@ Cells = tuple[tuple[int, int], tuple[int, int]]  # (vendor's, mainline's) addres
 QUESTIONS = ("unresolved ", "unknown ")
 
 
+PIN_STATE = re.compile(r"pinctrl-\d+")
+PINCTRL_PREFIX = "pinctrl-"
+# a rockchip,pins entry: bank, pin, function, configuration
+ROCKCHIP_PIN_CELLS = 4
+
+
 @dataclass
 class Report:
     """What the translation could not decide, one entry a decision with every place it applies:
@@ -118,6 +124,7 @@ class Translator:
         }
         self.lifted: list[Node] = []  # a wrapper's children, for its parent to take
         self.unscaled: set[str] = set()  # labels of nodes whose OPP table was withheld
+        self.mainline_pins: list[Node] = []  # nodes whose pin state completion took from mainline
         self.placed: dict[int, str] = {}  # a node with a counterpart -> mainline's path for it
         self.aliases: list[tuple[list[Prop], Prop, Rule, list[str], str]] = []
         self.current: Node | None = None  # the vendor node whose properties are being read
@@ -356,9 +363,10 @@ class Translator:
         if not enabled and out.prop("status") is None and not stated:
             out.props.append(Prop.of("status", '"okay"'))  # the vendor's: no status is okay
         have = {p.name for p in out.props}
-        out.props = [
-            p for p in mnode.props if p.name not in have and not self.withheld(p.name, mnode)
-        ] + out.props
+        taken = [p for p in mnode.props if p.name not in have and not self.withheld(p.name, mnode)]
+        if any(PIN_STATE.fullmatch(p.name) for p in taken):
+            self.mainline_pins.append(out)
+        out.props = taken + out.props
         if out.prop(OPP_TABLE) is None and self.withheld(OPP_TABLE, mnode):
             self.unscaled.update(out.labels)
         names = {c.name for c in out.children}
@@ -572,6 +580,41 @@ def with_state_of(wrapper: Node, child: Node) -> Node:
     return replace(child, props=[*child.props, *state])
 
 
+def group_pins(group: Node | None) -> set[str]:
+    """The pins a pin group muxes: Rockchip's bank and pin of each rockchip,pins entry, sunxi's
+    pins by name; Amlogic's groups name none, the driver holds them."""
+    if group is None:
+        return set()
+    rockchip = group.prop("rockchip,pins")
+    if rockchip:
+        cells = re.findall(r"&?[\w-]+", rockchip.value)
+        return {f"{cells[i]} {cells[i + 1]}" for i in range(0, len(cells) - 1, ROCKCHIP_PIN_CELLS)}
+    sunxi = group.prop("pins")
+    return set(re.findall(r'"([^"]+)"', sunxi.value)) if sunxi else set()
+
+
+def contested(root: Node, mainline_pins: list[Node], report: Report) -> None:
+    """A pin state completion took from mainline, gone where an enabled node's own pin state muxes
+    one of its pins: the vendor runs that pin as something else on this board."""
+    groups = {label: n for _, n in walk(root) for label in n.labels}
+    taken = {id(n) for n in mainline_pins}
+
+    def pins(node: Node) -> set[str]:
+        states = [p for p in node.props if PIN_STATE.fullmatch(p.name)]
+        return {
+            pin
+            for p in states
+            for label in REFERENCE.findall(p.value)
+            for pin in group_pins(groups.get(label))
+        }
+
+    claimed = set().union(*(pins(n) for _, n in walk(root) if okay(n) and id(n) not in taken))
+    for path, node in walk(root):
+        if id(node) in taken and pins(node) & claimed:
+            node.props = [p for p in node.props if not p.name.startswith(PINCTRL_PREFIX)]
+            report.add(DROPPED, "mainline pin state", path)
+
+
 def selected_functions(root: Node, functions: dict[str, set[str]], report: Report) -> None:
     """Each pin function an enabled node's pin state selects, one mainline's pinctrl has on every
     pin of the group: else the node's whole pinctrl lookup fails, its default state with it. A
@@ -745,6 +788,7 @@ def translate(
         conversions.group_bank_1v8(group, path)
     unthrottled(root, translator.unscaled)
     unreferenced(root, translator.shells)
+    contested(root, translator.mainline_pins, translator.report)
     unselected(root, translator.pin_groups)
     if functions:
         selected_functions(root, functions, translator.report)

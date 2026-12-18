@@ -1046,6 +1046,11 @@
 	status = "okay";
 };
 
+&rmii0_phy {
+	/delete-property/ pinctrl-names;
+	/delete-property/ pinctrl-0;
+};
+
 &sai2 {
 	status = "okay";
 };

@@ -110,7 +110,7 @@ void drop_unselected(struct translator *t)
 	emptied(t, t->out, &referenced);
 }
 
-static bool pinctrl_state(const char *name)
+bool pinctrl_state(const char *name)
 {
 	if (strncmp(name, "pinctrl-", 8) || !name[8])
 		return false;
@@ -161,6 +161,68 @@ static void check_mux(struct translator *t, int pins, const struct node *mux,
 			       arena_printf(t->arena, "pin function %s not on %s, by %s", name, pin,
 					    state->name),
 			       path);
+	}
+}
+
+/* a rockchip,pins entry: bank, pin, function, configuration */
+#define ROCKCHIP_PIN_CELLS 4
+
+/* The pins a pin group muxes: Rockchip's bank and pin of each rockchip,pins entry, sunxi's pins by
+ * name; Amlogic's groups name none, the driver holds them. */
+static void group_pins(struct translator *t, const struct node *group, struct vec *pins)
+{
+	const struct prop *rockchip = group ? node_prop(group, "rockchip,pins") : NULL;
+	const struct prop *sunxi = group ? node_prop(group, "pins") : NULL;
+
+	if (rockchip) {
+		for (size_t i = 0; i + 1 < rockchip->len / sizeof(fdt32_t); i += ROCKCHIP_PIN_CELLS)
+			vec_push(t->arena, pins,
+				 (void *)arena_printf(t->arena, "%u %u", cell(rockchip, i),
+						      cell(rockchip, i + 1)));
+		return;
+	}
+	for (size_t i = 0; sunxi && i < string_count(sunxi); i++)
+		vec_push(t->arena, pins, (void *)string_at(sunxi, i));
+}
+
+static void state_pins(struct translator *t, const struct node *node, struct vec *pins)
+{
+	for (const struct prop *p = node->props; p; p = p->next) {
+		if (!pinctrl_state(p->name))
+			continue;
+		for (size_t i = 0; i < p->nrefs; i++) {
+			const char *label = spelling(t, &p->refs[i]);
+
+			group_pins(t, label ? node_by_label(t->out, label) : NULL, pins);
+		}
+	}
+}
+
+/* A pin state completion took from mainline, gone where an enabled node's own pin state muxes one
+ * of its pins: the vendor runs that pin as something else on this board. */
+void contested(struct translator *t)
+{
+	struct vec claimed = { 0 };
+
+	for (struct node *n = t->out; n; n = next_in_walk(n, t->out))
+		if (okay(n) && !vec_has(&t->mainline_pins, n))
+			state_pins(t, n, &claimed);
+	for (size_t i = 0; i < t->mainline_pins.count; i++) {
+		struct node *n = t->mainline_pins.items[i];
+		struct vec pins = { 0 };
+		bool hit = false;
+
+		state_pins(t, n, &pins);
+		for (size_t p = 0; p < pins.count; p++)
+			hit |= in_texts(&claimed, pins.items[p]);
+		if (!hit)
+			continue;
+		for (struct prop *p = n->props, *next; p; p = next) {
+			next = p->next;
+			if (!strncmp(p->name, "pinctrl-", strlen("pinctrl-")))
+				prop_remove(n, p);
+		}
+		report(&t->report, DROPPED, "mainline pin state", node_path(t->arena, n));
 	}
 }
 

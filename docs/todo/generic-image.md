@@ -36,8 +36,6 @@ Once it boots every board we have, it replaces the per-board images; board direc
 - [ ] A block the box does not fit is turned off: stock leaves them on, and on the H96 Max 3518D the
       unfitted IR receiver costs a shared group-IRQ storm. U-Boot can read the Ethernet PHY's ID
       over MDIO; the IR receiver, SD slot, S/PDIF and analog audio have no probe yet.
-- [ ] A mainline pin group whose pins the vendor muxes to another function is left out: the
-      translation gives HK1's Ethernet PHY its LED groups on the pins stock runs UART3 on.
 - [ ] A front panel from the vendor's node, as a conversion: `amediatech,yxt_vfd` (x98h),
       `rockchip,fd655_dev` (H96 Max RK3528), `amlogic, fd628_dev` (HK1); the segment map from
       stock's driver.

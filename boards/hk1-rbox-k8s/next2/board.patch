@@ -44,17 +44,7 @@
  		};
  
  		tsadc: tsadc@ffad0000 {
-@@ -3326,9 +3329,6 @@
- 					reg = <0x2>;
- 					clocks = <&cru CLK_MACPHY>;
- 					phy-is-integrated;
--					pinctrl-names = "default";
--					pinctrl-0 = <&fephym0_led_link>,
--						    <&fephym0_led_spd>;
- 					resets = <&cru SRST_MACPHY>;
- 					nvmem-cells = <&macphy_txlevel>;
- 					nvmem-cell-names = "txlevel";
-@@ -3773,6 +3773,7 @@
+@@ -3770,6 +3773,7 @@
  	ir-receiver {
  		compatible = "gpio-ir-receiver";
  		gpios = <&gpio4 RK_PC6 GPIO_ACTIVE_LOW>;
@@ -62,7 +52,7 @@
  		wakeup-source;
  	};
  
-@@ -3800,6 +3801,47 @@
+@@ -3797,6 +3801,47 @@
  		i2c-gpio,delay-us = <5>;
  		#address-cells = <1>;
  		#size-cells = <0>;

@@ -15,6 +15,7 @@ from mainline import MESON_FUNCTION, Mainline, amend, numeric_units, touching  #
 from translate import (  # noqa: E402
     QUESTIONS,
     Report,
+    contested,
     rests,
     selected_functions,
     translate,
@@ -1137,6 +1138,71 @@ class LayoutTest(unittest.TestCase):
             (row["opp-supported-hw"], row["opp-microvolt-speed4"]), ("<0x10>", "<900000>")
         )
         self.assertIn(("unresolved", "property opp-supported-hw: vendor bit 4"), report.entries)
+
+
+PINNED = """/ {
+	pinctrl {
+		led: led {
+			rockchip,pins = <4 RK_PC0 2 &pcfg_pull_none>;
+		};
+		uart: uart {
+			rockchip,pins = <4 RK_PB7 3 &pcfg_pull_up>,
+				<4 RK_PC0 3 &pcfg_pull_up>;
+		};
+		spi: spi {
+			pins = "PC0", "PC1";
+		};
+		sdc: sdc {
+			pins = "PC1";
+		};
+	};
+	phy {
+		pinctrl-names = "default";
+		pinctrl-0 = <&led>;
+	};
+	serial {
+		pinctrl-0 = <&uart>;
+		status = "%s";
+	};
+	flash {
+		pinctrl-0 = <&sdc>;
+	};
+	mmc {
+		pinctrl-0 = <&spi>;
+	};
+};
+"""
+
+
+class ContestedTest(unittest.TestCase):
+    def contest(self, status: str, taken: list[str]) -> tuple[dict[str, Node], Report]:
+        root = Source.parse(PINNED % status).root
+        nodes = {path: node for path, node in walk(root)}
+        report = Report()
+        contested(root, [nodes[path] for path in taken], report)
+        return nodes, report
+
+    def test_a_mainline_pin_state_on_a_pin_the_vendor_muxes_goes(self) -> None:
+        nodes, report = self.contest("okay", ["/phy"])
+        self.assertIsNone(nodes["/phy"].prop("pinctrl-0"))
+        self.assertIsNone(nodes["/phy"].prop("pinctrl-names"))
+        self.assertEqual(report.entries, {("none", "mainline pin state"): ["/phy"]})
+
+    def test_a_disabled_node_claims_no_pin(self) -> None:
+        nodes, report = self.contest("disabled", ["/phy"])
+        self.assertIsNotNone(nodes["/phy"].prop("pinctrl-0"))
+        self.assertEqual(report.entries, {})
+
+    def test_pins_by_name_collide_as_rockchip_s_do(self) -> None:
+        nodes, _ = self.contest("okay", ["/mmc"])
+        self.assertIsNone(nodes["/mmc"].prop("pinctrl-0"))
+        self.assertIsNotNone(nodes["/flash"].prop("pinctrl-0"))
+
+    def test_a_vendor_pin_state_is_never_dropped(self) -> None:
+        nodes, report = self.contest("okay", [])
+        devices = ["/phy", "/serial", "/flash", "/mmc"]
+        self.assertTrue(all(nodes[path].prop("pinctrl-0") for path in devices))
+        self.assertEqual(report.entries, {})
 
 
 class PinFunctionTest(unittest.TestCase):

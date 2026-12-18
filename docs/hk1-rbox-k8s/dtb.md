@@ -33,7 +33,6 @@
 | vendor | `gpu-bus`: `disabled`                         | lima sets `vdd_logic`; its probe fails |
 | vendor | `dmc`: `disabled`                             | its DDR rate changes hang the SoC      |
 | vendor | HDMI DDC on `i2c-gpio`, CEC alone on the pins | dw-hdmi's own I2C refuses DDC/CI       |
-| next2  | the PHY's LED pins dropped                    | no jack LEDs; UART3 owns the pins      |
 | U-Boot | boot phases, clock and reset IDs              | mainline U-Boot's bindings             |
 | U-Boot | `serial@ff9f0000`: added                      | the factory kernel's debug console     |
 | U-Boot | `saradc`: `vdd-microvolts` 1.8 V              | mainline's driver needs a reference    |

@@ -149,3 +149,11 @@ never by elimination. A built-in vendor driver is read in the stock kernel itsel
   keeps it as `alarm`.
 - `src/display-mapper`'s `rockchip-fd655` recipe maps the kernel to the same node. Both trees take
   its segments; the panel is still unseen lit.
+
+## 2026-12-18 — the PHY's LED pin state dropped, untested here
+
+- The vendor tree enables PWM4 on `pwm4m0_pins`, GPIO4 B7. Mainline's `rmii0_phy` takes
+  `fephym0_led_spd` on the same pin, and the next2 tree carried both.
+- The translation now drops a pin state it takes from mainline when an enabled node's own state
+  muxes one of its pins, so the next2 tree has no PHY LED pins, as on the HK1. Untested on this
+  board, which is not here; the HK1's tree is the same as before, its patch now without that hunk.

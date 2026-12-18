@@ -169,7 +169,10 @@ power key at power-off), `init-voltage`, `hdmi-ddc-i2c`, `led-roles <name>:<role
 `aml-pwrseq <host>`, `aml-32k`. OPP rows sharing a frequency merge into one row with
 `opp-microvolt-speed<bin>` per speed bin, from a row's own per-bin voltages or its one voltage. An
 OPP table keeps the vendor's rows, and of mainline's only an `opp-suspend` row below them all. Pin
-states without pin groups are not written.
+states without pin groups are not written. A pin state a node takes from mainline's, where the
+vendor's has none, is dropped when an enabled node's own state muxes one of its pins: the board runs
+that pin as something else (`none`, `mainline pin state`). Rockchip and sunxi groups name their
+pins; Amlogic's do not, so theirs always stay.
 
 Each conversion is written twice: in `conversions.py`, and in `src/dtcx2/convert.c` for U-Boot. A
 change to one goes to the other in the same pass; `tests/dtcx2_boards.py` fails while their trees

@@ -743,8 +743,11 @@ static void complete(struct translator *t, struct node *out, struct node *mnode,
 
 		for (struct prop *o = own; o; o = o->next)
 			have |= is(o->name, p->name);
-		if (!have && !withheld(t, p->name, mnode))
-			prop_append(out, prop_copy(t->arena, p));
+		if (have || withheld(t, p->name, mnode))
+			continue;
+		prop_append(out, prop_copy(t->arena, p));
+		if (pinctrl_state(p->name) && !vec_has(&t->mainline_pins, out))
+			vec_push(t->arena, &t->mainline_pins, out);
 	}
 	for (struct prop *p = own, *next; p; p = next) {
 		next = p->next;
@@ -831,6 +834,7 @@ int translate(struct translator *t)
 		return err;
 	unthrottle(t);
 	drop_unreferenced(t);
+	contested(t);
 	drop_unselected(t);
 	selected_functions(t);
 	defaulted(t);
