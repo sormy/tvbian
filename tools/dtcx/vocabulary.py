@@ -142,6 +142,7 @@ class Vocabulary:
     pin_group: list[str] = field(default_factory=list)  # properties that make a node a pin group
     pin_functions: list[str] = field(default_factory=list)  # mainline pinctrl driver sources
     soc_patches: str = ""
+    config_pins: list[str] = field(default_factory=list)  # sys_config's pin controllers by bank
     # (kind, alternatives): what in a blob says this vocabulary reads it, for dtcx2's choice
     detect: list[tuple[str, list[str]]] = field(default_factory=list)
 
@@ -155,6 +156,7 @@ class Vocabulary:
         self.soc = self.soc or other.soc
         self.pin_group = self.pin_group or other.pin_group
         self.soc_patches = self.soc_patches or other.soc_patches
+        self.config_pins = self.config_pins or other.config_pins
 
     @staticmethod
     def load(base: str) -> Vocabulary:
@@ -206,6 +208,8 @@ class Vocabulary:
                 out.soc = words[0]
             elif key == "detect":
                 out.detect.append((words[0], words[1:]))
+            elif key == "config-pins":
+                out.config_pins = words
             elif key == "soc-patches":
                 out.soc_patches = words[0]
             elif key == "rules":

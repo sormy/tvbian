@@ -32,8 +32,14 @@ typedef void (*dtcx2_note)(void *context, const char *kind, const char *what, co
 /* Which rules blob reads this tree: its index, DTCX2_NO_RULES or DTCX2_AMBIGUOUS. */
 int dtcx2_detect(const void *tree, const void *const *rules, int count);
 
+/* What dtcx2_translate reads: the stock tree, and what the box keeps beside it. */
+struct dtcx2_input {
+	const void *vendor; /* the stock kernel tree */
+	const void *config; /* sys_config's tree, where the boot package keeps it apart; or NULL */
+};
+
 /* The vendor tree in mainline's dialect, written into out: DTCX2_OK or an error. */
-int dtcx2_translate(const void *vendor, const void *rules, void *out, size_t size,
+int dtcx2_translate(const struct dtcx2_input *in, const void *rules, void *out, size_t size,
 		    dtcx2_note note, void *context);
 
 /* A vendor's eMMC, or a dump of one, as dtcx2_stock reads it. */
@@ -51,6 +57,12 @@ struct dtcx2_disk {
  */
 int dtcx2_stock(const struct dtcx2_disk *disk, const char *soc, const char *ram, void *out,
 		size_t size);
+
+/*
+ * sys_config's tree, where an Allwinner boot package keeps it apart: inside its item u-boot, as a
+ * 5.4 image packs it. out holds the item while it is searched.
+ */
+int dtcx2_stock_config(const struct dtcx2_disk *disk, void *out, size_t size);
 
 const char *dtcx2_strerror(int error);
 

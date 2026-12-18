@@ -196,6 +196,8 @@ def vocabulary_node(translation: Translation) -> list[str]:
     lines = ["\tvocabulary {"]
     if vocabulary.pin_group:
         lines.append(f"\t\tpin-group = {quoted(vocabulary.pin_group)};")
+    if vocabulary.config_pins:
+        lines.append(f"\t\tconfig-pins = {quoted(vocabulary.config_pins)};")
     # translate.py reads a vendor OPP row's rate only where dtcx wrote it as one 64-bit number
     if "opp-hz" in translation.source.renderers:
         lines.append("\t\topp-hz-rendered;")

@@ -75,6 +75,7 @@ Allwinner, a PhoenixSuit `IMAGEWTY` image, unencrypted where it starts `IMAGEWTY
 | DRAM tables          | `sys_config.fex`: `[dram_para]`, `[dram_paraN]`, `[dram_select_para]` |
 | PMIC boot voltages   | `sys_config.fex` `[power_sply]`, 1000000 + mV                         |
 | recovery key         | `sys_config.fex` `[key_boot_recovery]`, where the tree has none       |
+| `factory_config.dtb` | a 5.4 image's `boot_package.fex`: the tree inside item `u-boot`       |
 | remote keymaps       | `super.fex`, sparse: `simg2img`, then `remote-mapper layouts`         |
 | kernel               | `boot.fex`'s banner; `vmlinux.fex`, bzip2 over a tar of the vmlinux   |
 | radio files          | `super.fex`, Android sparse: `vendor_a`'s `/etc/firmware/`            |

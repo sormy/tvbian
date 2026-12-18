@@ -152,6 +152,8 @@ struct vocabulary {
 	size_t ncells;
 	const char *pin_group;
 	int pin_grouplen;
+	const char *config_pins; /* sys_config's pin controllers: label, then first bank and label */
+	int config_pinslen;
 	bool opp_hz_rendered;
 	const void *mainline;
 	const char *omitted;
@@ -171,6 +173,10 @@ const struct compatible_map *compatible_rule(const struct vocabulary *v, const c
 bool glob_match(const char *pattern, const char *text);
 bool any_glob(const char *list, int len, const char *text);
 bool in_list(const char *list, int len, const char *text);
+
+/* sys_config.c */
+void sys_config_merge(struct arena *arena, const struct vocabulary *v, struct node *kernel,
+		     struct node *config);
 
 /* refs.c */
 int vendor_references(struct arena *arena, const struct vocabulary *v, struct node *root);

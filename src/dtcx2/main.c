@@ -2,12 +2,15 @@
 /*
  * dtcx2 on the host, for tests and for trying a rules blob on a box's tree:
  *
- *   dtcx2 translate <rules> <vendor.dtb> <out.dtb>   report on stdout: kind, what, where
+ *   dtcx2 translate <rules> <vendor.dtb> <out.dtb> [<config.dtb>]   report on stdout: kind,
+ *                                                     what, where; config is sys_config's tree
  *   dtcx2 detect <vendor.dtb> <rules>...             the rules blob that reads the tree
  *   dtcx2 stock <disk> <out.dtb> [<soc> <ram>]       the stock tree on an eMMC or its dump
+ *   dtcx2 config <disk> <out.dtb>                    sys_config's tree, where kept apart
  */
 
 #include <fcntl.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -54,19 +57,22 @@ static void print_note(void *context, const char *kind, const char *what, const 
 	fprintf(context, "%s\t%s\t%s\n", kind, what, where);
 }
 
-static int translate(const char *rules_path, const char *vendor_path, const char *out_path)
+static int translate(const char *rules_path, const char *vendor_path, const char *out_path,
+		     const char *config_path)
 {
-	void *rules = slurp(rules_path), *vendor = slurp(vendor_path), *out = malloc(OUT_SIZE);
+	void *rules = slurp(rules_path), *out = malloc(OUT_SIZE);
+	struct dtcx2_input in = { slurp(vendor_path), config_path ? slurp(config_path) : NULL };
 	int err = DTCX2_BAD_TREE;
 
-	if (rules && vendor && out)
-		err = dtcx2_translate(vendor, rules, out, OUT_SIZE, print_note, stdout);
+	if (rules && in.vendor && (in.config || !config_path) && out)
+		err = dtcx2_translate(&in, rules, out, OUT_SIZE, print_note, stdout);
 	if (!err)
 		err = write_tree(out_path, out);
 	if (err)
 		fprintf(stderr, "dtcx2: %s\n", dtcx2_strerror(err));
 	free(rules);
-	free(vendor);
+	free((void *)in.vendor);
+	free((void *)in.config);
 	free(out);
 	return err ? EXIT_FAILURE : EXIT_SUCCESS;
 }
@@ -113,7 +119,9 @@ static long gunzip(const void *in, size_t in_size, void *out, size_t out_size)
 	return length;
 }
 
-static int stock(const char *disk_path, const char *out_path, const char *soc, const char *ram)
+/* The stock kernel tree, or sys_config's tree where config is asked for. */
+static int stock(const char *disk_path, const char *out_path, const char *soc, const char *ram,
+		 bool config)
 {
 	int fd = open(disk_path, O_RDONLY);
 	struct dtcx2_disk disk = { read_file, gunzip, &fd };
@@ -121,7 +129,8 @@ static int stock(const char *disk_path, const char *out_path, const char *soc, c
 	int err = fd < 0 ? DTCX2_READ_FAILED : out ? DTCX2_OK : DTCX2_NO_MEMORY;
 
 	if (!err)
-		err = dtcx2_stock(&disk, soc, ram, out, OUT_SIZE);
+		err = config ? dtcx2_stock_config(&disk, out, OUT_SIZE) :
+			       dtcx2_stock(&disk, soc, ram, out, OUT_SIZE);
 	if (!err)
 		err = write_tree(out_path, out);
 	if (err)
@@ -134,14 +143,18 @@ static int stock(const char *disk_path, const char *out_path, const char *soc, c
 
 int main(int argc, char **argv)
 {
-	if (argc == 5 && !strcmp(argv[1], "translate"))
-		return translate(argv[2], argv[3], argv[4]);
+	if ((argc == 5 || argc == 6) && !strcmp(argv[1], "translate"))
+		return translate(argv[2], argv[3], argv[4], argc == 6 ? argv[5] : NULL);
 	if (argc >= 4 && !strcmp(argv[1], "detect"))
 		return detect(argv[2], argc - 3, argv + 3);
 	if ((argc == 4 || argc == 6) && !strcmp(argv[1], "stock"))
-		return stock(argv[2], argv[3], argc == 6 ? argv[4] : NULL, argc == 6 ? argv[5] : NULL);
-	fprintf(stderr, "usage: dtcx2 translate <rules> <vendor.dtb> <out.dtb>\n"
+		return stock(argv[2], argv[3], argc == 6 ? argv[4] : NULL, argc == 6 ? argv[5] : NULL,
+			     false);
+	if (argc == 4 && !strcmp(argv[1], "config"))
+		return stock(argv[2], argv[3], NULL, NULL, true);
+	fprintf(stderr, "usage: dtcx2 translate <rules> <vendor.dtb> <out.dtb> [<config.dtb>]\n"
 			"       dtcx2 detect <vendor.dtb> <rules>...\n"
-			"       dtcx2 stock <disk> <out.dtb> [<soc> <ram>]\n");
+			"       dtcx2 stock <disk> <out.dtb> [<soc> <ram>]\n"
+			"       dtcx2 config <disk> <out.dtb>\n");
 	return EXIT_FAILURE;
 }

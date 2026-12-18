@@ -280,6 +280,7 @@ int vocabulary_read(struct arena *arena, const void *blob, struct vocabulary *v)
 		return err;
 	node = fdt_path_offset(blob, "/vocabulary");
 	v->pin_group = fdt_getprop(blob, node, "pin-group", &v->pin_grouplen);
+	v->config_pins = fdt_getprop(blob, node, "config-pins", &v->config_pinslen);
 	v->opp_hz_rendered = fdt_getprop(blob, node, "opp-hz-rendered", NULL) != NULL;
 	node = fdt_path_offset(blob, "/mainline");
 	if (node < 0)

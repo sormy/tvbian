@@ -30,9 +30,10 @@ Once it boots every board we have, it replaces the per-board images; board direc
       Linux, so this is only for the first boot's Bluetooth.
 - [ ] An H616 bank's rail from `PIO_POW_VAL`, read by U-Boot at boot: the bank's voltage, and the
       PMIC regulator `[power_sply]` sets to it. The factory's `gpio_bias` cannot say it (appendix).
-- [ ] An H616 tree's `sys_config` facts, which a 5.4 tree leaves out, read by U-Boot from the stock
-      boot package on the eMMC (appendix): the PMIC's voltages (`power_sply`), the HDMI 1.8 V rail
-      (`hdmi_power0` names it), the recovery key (`key_boot_recovery`), into dtcx2 as facts.
+- [ ] A 5.4 box's `sys_config` into dtcx2 from our U-Boot: `dtcx2_stock_config`, then
+      `dtcx2_translate` with it, as the X98H's tree is built from `factory_config.dtb`. The HDMI 1.8
+      V rail stays in the board's patch: the kernel tree's `hdmi_power0` names it, but no rule yet
+      picks the 1.8 V one.
 - [ ] A block the box does not fit is turned off: stock leaves them on, and on the H96 Max 3518D the
       unfitted IR receiver costs a shared group-IRQ storm. U-Boot can read the Ethernet PHY's ID
       over MDIO; the IR receiver, SD slot, S/PDIF and analog audio have no probe yet.

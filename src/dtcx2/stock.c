@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-/* The stock kernel tree, where each vendor's eMMC keeps it. */
+/* The stock kernel tree, where each vendor's eMMC keeps it, and sys_config's where kept apart. */
 
 #include <libfdt.h>
 #include <stdbool.h>
@@ -19,6 +19,8 @@ static const char SUNXI_MAGIC[] = "sunxi-package";
 #define SUNXI_ITEM_DATA 0x40
 #define SUNXI_MAX_ITEMS 16
 static const char SUNXI_TREE[] = "dtb";
+static const char SUNXI_UBOOT[] = "u-boot";
+#define TREE_ALIGN 4
 
 /* Rockchip: the GPT's boot partition, an Android boot image whose second stage is a resource */
 #define GPT_AT SECTOR
@@ -114,7 +116,36 @@ static int tree_at(const struct dtcx2_disk *disk, uint64_t at, uint32_t limit, v
 	return fdt_check_header(out) ? DTCX2_NO_STOCK : DTCX2_OK;
 }
 
-static int sunxi_package(const struct dtcx2_disk *disk, uint64_t at, void *out, size_t size)
+/* A tree packed somewhere inside an item, as a 5.4 U-Boot carries sys_config's. */
+static int packed_tree(const struct dtcx2_disk *disk, uint64_t at, uint32_t limit, void *out,
+		       size_t size)
+{
+	unsigned char *item = out;
+	_Alignas(8) struct fdt_header header; /* libfdt checks a tree 8-byte aligned */
+	int err;
+
+	if (limit > size)
+		return DTCX2_NO_ROOM;
+	err = read_at(disk, at, item, limit);
+	if (err)
+		return err;
+	for (uint32_t i = 0; i + sizeof(header) <= limit; i += TREE_ALIGN) {
+		memcpy(&header, item + i, sizeof(header));
+		if (fdt_magic(&header) == FDT_MAGIC && fdt_totalsize(&header) <= limit - i &&
+		    !fdt_check_header(&header)) {
+			memmove(out, item + i, fdt_totalsize(&header));
+			return DTCX2_OK;
+		}
+	}
+	return DTCX2_NO_STOCK;
+}
+
+typedef int (*item_reader)(const struct dtcx2_disk *disk, uint64_t at, uint32_t limit, void *out,
+			   size_t size);
+
+/* The boot package's item of that name, read by read. */
+static int sunxi_package(const struct dtcx2_disk *disk, uint64_t at, const char *name,
+			 item_reader read, void *out, size_t size)
 {
 	unsigned char head[SUNXI_ITEMS], item[SUNXI_ITEM_DATA + 8];
 	int err = read_at(disk, at, head, sizeof(head));
@@ -128,23 +159,29 @@ static int sunxi_package(const struct dtcx2_disk *disk, uint64_t at, void *out, 
 		err = read_at(disk, at + SUNXI_ITEMS + i * SUNXI_ITEM_SIZE, item, sizeof(item));
 		if (err)
 			return err;
-		if (!memcmp(item, SUNXI_TREE, sizeof(SUNXI_TREE)))
-			return tree_at(disk, at + le32(item + SUNXI_ITEM_DATA),
-				       le32(item + SUNXI_ITEM_DATA + 4), out, size);
+		if (!strncmp((const char *)item, name, SUNXI_ITEM_DATA))
+			return read(disk, at + le32(item + SUNXI_ITEM_DATA),
+				    le32(item + SUNXI_ITEM_DATA + 4), out, size);
 	}
 	return DTCX2_NO_STOCK;
 }
 
-static int sunxi(const struct dtcx2_disk *disk, void *out, size_t size)
+static int sunxi_item(const struct dtcx2_disk *disk, const char *name, item_reader read,
+		      void *out, size_t size)
 {
 	int err = DTCX2_NO_STOCK;
 
 	for (size_t i = 0; i < sizeof(SUNXI_PACKAGES) / sizeof(*SUNXI_PACKAGES); i++) {
-		err = sunxi_package(disk, SUNXI_PACKAGES[i], out, size);
+		err = sunxi_package(disk, SUNXI_PACKAGES[i], name, read, out, size);
 		if (err != DTCX2_NO_STOCK)
 			return err;
 	}
 	return err;
+}
+
+static int sunxi(const struct dtcx2_disk *disk, void *out, size_t size)
+{
+	return sunxi_item(disk, SUNXI_TREE, tree_at, out, size);
 }
 
 static bool gpt_name_is(const unsigned char *name, const char *want)
@@ -338,4 +375,9 @@ int dtcx2_stock(const struct dtcx2_disk *disk, const char *soc, const char *ram,
 			return err;
 	}
 	return amlogic(disk, soc, ram, out, size);
+}
+
+int dtcx2_stock_config(const struct dtcx2_disk *disk, void *out, size_t size)
+{
+	return sunxi_item(disk, SUNXI_UBOOT, packed_tree, out, size);
 }

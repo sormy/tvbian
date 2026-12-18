@@ -22,6 +22,7 @@ from dts import Source  # noqa: E402
 from fixes import fixed  # noqa: E402
 from mainline import Mainline, patched_soc, pin_functions  # noqa: E402
 from rules import Translation, compile_rules  # noqa: E402
+from sys_config import merge  # noqa: E402
 from translate import translate  # noqa: E402
 from vocabulary import Vocabulary  # noqa: E402
 
@@ -44,21 +45,40 @@ def bases(board: str) -> tuple[str, str] | None:
     return (source, target) if translated and source != target else None
 
 
+def config(board: str) -> Path | None:
+    """sys_config's tree, where the board's boot package keeps it apart."""
+    path = REPO / "boards" / board / "factory_config.dtb"
+    return path if path.is_file() else None
+
+
+def decompiled(source: str, blob: Path) -> Source:
+    return Source.parse(
+        subprocess.run(
+            [sys.executable, str(REPO / "tools/dtcx/dtcx.py"), "-n", source, str(blob)],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+    )
+
+
 def expected(board: str, source: str, target: str, work: Path) -> tuple[Path, Counter[Entry]]:
     """translate.py's tree, its target's fixes written as build-dtb.sh writes them, compiled, and
     its report."""
-    blob = REPO / "boards" / board / "factory_board.dtb"
-    factory = subprocess.run(
-        [sys.executable, str(REPO / "tools/dtcx/dtcx.py"), "-n", source, str(blob)],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout
+    factory = decompiled(source, REPO / "boards" / board / "factory_board.dtb")
     base = Base.load(target)
     vocabulary = Vocabulary.load(source)
+    sys_config = config(board)
+    if sys_config:
+        merge(
+            factory.root,
+            decompiled(source, sys_config).root,
+            vocabulary.config_pins,
+            Base.load(source).gpio,
+        )
     mainline = Mainline(patched_soc(vocabulary.soc, vocabulary.soc_patches, base))
     functions = pin_functions(vocabulary.pin_functions, base)
-    tree, report = translate(Source.parse(factory), vocabulary, mainline, base, functions)
+    tree, report = translate(factory, vocabulary, mainline, base, functions)
     out = work / f"{board}.expected.dtb"
     out.write_bytes(compile_tree(fixed(tree.render(), base.fixes), base.root, symbols=False))
     entries: Counter[Entry] = Counter(
@@ -73,8 +93,10 @@ def actual(rules: Path, board: str, work: Path) -> tuple[Path | None, Counter[En
     """dtcx2's tree and report, from the binary main() built into work."""
     out = work / f"{board}.dtcx2.dtb"
     blob = REPO / "boards" / board / "factory_board.dtb"
+    sys_config = config(board)
     run = subprocess.run(
-        [str(work / "dtcx2"), "translate", str(rules), str(blob), str(out)],
+        [str(work / "dtcx2"), "translate", str(rules), str(blob), str(out)]
+        + ([str(sys_config)] if sys_config else []),
         capture_output=True,
         text=True,
     )

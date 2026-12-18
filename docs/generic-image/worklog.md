@@ -93,3 +93,23 @@ probes.
   sections (`platform`, `target`, `card_boot`). The 4.9 U-Boot's merge writes the same sections
   without the unit address.
 - The image also carries `sys_config.fex` as text, at byte 0xbe13.
+
+## 2026-12-18 — `sys_config` into dtcx and dtcx2
+
+- `dtcx2_translate` takes a `struct dtcx2_input`: the stock tree, and `sys_config`'s tree where the
+  boot package keeps it apart. `dtcx2_stock_config` finds that tree inside item `u-boot`. CLI:
+  `dtcx2 config <disk> <out>`, `dtcx2 translate <rules> <vendor> <out> [<config>]`. Python:
+  `translate.py --config`, `sys_config.py`; `build-dtb.sh` passes a board's `factory_config.dtb`.
+- The merge does what the 4.9 U-Boot does: each section the kernel tree lacks goes under its `/soc`,
+  its unit address dropped. A pin's first cell is a placeholder (0x54 on the X98H, no node in either
+  tree); it becomes the bank's controller by the conf's `config-pins pio L r_pio`.
+- Two bugs on the way. libfdt checks a tree only 8-byte aligned and the X98H's sits 4-aligned in
+  U-Boot: the scan checks an aligned copy of each header. dtcx2 wrote the recovery key's controller
+  as a bare number: a `sys_config` pin has six cells where the 5.4 controller's `#gpio-cells` is 3,
+  so `vendor_references` could not lay it out; the merge records the reference itself.
+- The 4.9 rules now also drop `power_delay`, `charger0`, `fastboot_key`, `recovery_key` (U-Boot's)
+  and `logical_start`. The H313 and TX1 translate unchanged.
+- X98H: the patch loses the AXP voltages and the recovery key, 205 to 172 lines; `board.dtb` the
+  same by `semdiff.py`. `tests/dtcx2_boards.py`: all ten `same`. `dtcx2 config` on an eMMC image
+  holding the X98H's boot package returns the tree byte for byte.
+- The `sysconfig` name clashed with Python's standard module of that name: `sys_config.py`.

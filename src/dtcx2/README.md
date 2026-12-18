@@ -12,8 +12,9 @@ the host, once per vendor dialect, into a rules blob.
 | --------------------------------------------- | ------- | -------------------------------------------------------- |
 | `tools/dtcx/rules.py <source> <target> <out>` | host    | compiles a `.translate.conf` and mainline's SoC tree     |
 | `dtcx2_stock()`                               | U-Boot  | finds the stock tree where its vendor's eMMC keeps it    |
+| `dtcx2_stock_config()`                        | U-Boot  | finds `sys_config`'s tree, where kept apart from it      |
 | `dtcx2_detect()`                              | U-Boot  | picks the rules blob whose `detect` lines the tree meets |
-| `dtcx2_translate()`                           | U-Boot  | the vendor blob in, the translated blob out, a report    |
+| `dtcx2_translate()`                           | U-Boot  | the stock trees in, the translated blob out, a report    |
 
 ## Build and test
 
@@ -31,6 +32,7 @@ tests/dtcx2_stock.py [board...]    # the stock tree in every backup/ image is fa
 tools/dtcx/rules.py kernel-h616-vendor-4.9 kernel-h616-mainline-6.18 h616.rules
 src/dtcx2/dtcx2 detect boards/<board>/factory_board.dtb *.rules
 src/dtcx2/dtcx2 translate h616.rules boards/<board>/factory_board.dtb board.dtb
+src/dtcx2/dtcx2 translate h616.rules factory_board.dtb board.dtb factory_config.dtb  # 5.4 image
 ```
 
 `translate` prints the report one entry a line: kind, what, where, tab-separated.
@@ -38,6 +40,7 @@ src/dtcx2/dtcx2 translate h616.rules boards/<board>/factory_board.dtb board.dtb
 ```sh
 src/dtcx2/dtcx2 stock /dev/mmcblk2 stock.dtb               # box: its eMMC
 src/dtcx2/dtcx2 stock emmc.img stock.dtb gxlx2 2g          # host: an Amlogic dump, its entry
+src/dtcx2/dtcx2 config /dev/mmcblk2 config.dtb             # box: sys_config's tree, if apart
 ```
 
 ## Where the stock tree is
@@ -52,6 +55,12 @@ it fits its container. Of an installed box's eMMC, only Allwinner's boot package
 | Allwinner | boot package (`sunxi-package`) at sector 24576, its copy at 32800        | item `dtb`                           |
 | Rockchip  | the GPT's `boot`: Android boot image to v2, its second stage an `RSCE`   | entry `rk-kernel.dtb`                |
 | Amlogic   | `reserved` at 36 MiB (`MPT`), 4 MiB in, its copy 256 KiB on; gzip or not | the multi-DTB's entry by SoC and RAM |
+
+**`sys_config`**, Allwinner's board settings: the PMIC's rails (`power_sply`), the recovery key, a
+bank's bias. A 4.9 package's U-Boot merges it into item `dtb` under `/soc`. A 5.4 package keeps it
+in a tree packed inside item `u-boot`, 4-byte aligned, which `dtcx2_stock_config` finds and
+`dtcx2_translate` merges as the 4.9 U-Boot does: each section the kernel tree lacks, under its
+`/soc`, its unit address dropped; a pin on its bank's controller by the conf's `config-pins`.
 
 An Amlogic multi-DTB (`AML_`, version 2) names each entry by SoC, platform and variant, its RAM.
 Stock U-Boot picks one by a name built into it; dtcx2 takes the SoC and the RAM size and refuses

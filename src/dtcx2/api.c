@@ -113,18 +113,24 @@ static void survey(struct translator *t)
 	}
 }
 
-int dtcx2_translate(const void *vendor, const void *rules, void *out, size_t size,
+int dtcx2_translate(const struct dtcx2_input *in, const void *rules, void *out, size_t size,
 		    dtcx2_note note, void *context)
 {
 	struct arena arena = { 0 };
 	struct vocabulary v;
 	struct translator t = { .arena = &arena, .v = &v };
+	struct tree config;
 	int err;
 
 	t.report = (struct report){ .note = note, .context = context };
 	err = vocabulary_read(&arena, rules, &v);
 	if (!err)
-		err = tree_read(&arena, vendor, VENDOR, &t.vendor);
+		err = tree_read(&arena, in->vendor, VENDOR, &t.vendor);
+	if (!err && in->config) {
+		err = tree_read(&arena, in->config, VENDOR, &config);
+		if (!err)
+			sys_config_merge(&arena, &v, t.vendor.root, config.root);
+	}
 	if (!err)
 		err = tree_read(&arena, v.mainline, MAINLINE, &t.mainline);
 	if (!err)

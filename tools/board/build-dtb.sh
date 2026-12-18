@@ -6,7 +6,8 @@
 #   1. mechanical — dtcx decompiles the blob as its vendor wrote it, named from the headers of
 #      BOARD_<KIND>_DTB_SOURCE, and refuses a tree that does not decompile back to the blob's own.
 #   2. mechanical, where BOARD_<KIND>_DTB_SOURCE has a bases/<source>.translate.conf — translate.py
-#      writes that tree in the target's dialect, then the target's defaults:
+#      writes that tree in the target's dialect, with factory_config.dtb's sys_config sections
+#      where a board keeps one, then the target's defaults:
 #      factory_<name>_translated.dts. Else, where the target has a bases/<target>.defaults.conf,
 #      defaults.py writes them into the factory tree: factory_<name>_defaulted.dts.
 #   3. judgement — apply the patch: what we change, and whatever the translation left, the result
@@ -75,12 +76,18 @@ for BOARD in $BOARDS; do
 	# everything is written to $tmp first and published only when every check has passed
 	python3 "$DTCX" "$DTCX_FLAGS" "$SOURCE" "$DIR/factory_$NAME.dtb" > "$tmp/factory_$NAME.dts"
 	PATCH_BASE="$tmp/factory_$NAME.dts"
+	# sys_config's tree, where the boot package keeps it apart: merged in as the translation reads it
+	CONFIG=
+	if [ -f "$DIR/factory_config.dtb" ]; then
+		CONFIG="$tmp/factory_config.dts"
+		python3 "$DTCX" "$DTCX_FLAGS" "$SOURCE" "$DIR/factory_config.dtb" > "$CONFIG"
+	fi
 	# a translation applies where the target is another dialect than the factory's
 	TRANSLATION=
 	[ "$SOURCE" = "$TARGET" ] || [ ! -f "$BASES/$SOURCE.translate.conf" ] || TRANSLATION="$BASES/$SOURCE.translate.conf"
 	if [ -n "$TRANSLATION" ]; then
 		PATCH_BASE="$tmp/factory_${NAME}_translated.dts"
-		python3 "$TRANSLATE" "$SOURCE" "$TARGET" "$tmp/factory_$NAME.dts" > "$PATCH_BASE"
+		python3 "$TRANSLATE" ${CONFIG:+--config "$CONFIG"} "$SOURCE" "$TARGET" "$tmp/factory_$NAME.dts" > "$PATCH_BASE"
 	elif [ -f "$BASES/$TARGET.defaults.conf" ]; then
 		PATCH_BASE="$tmp/factory_${NAME}_defaulted.dts"
 		python3 "$DEFAULTS" "$TARGET" "$tmp/factory_$NAME.dts" > "$PATCH_BASE"
@@ -124,6 +131,7 @@ for BOARD in $BOARDS; do
 	else
 		mv "$tmp/factory_$NAME.dts" "$DIR/factory_$NAME.dts"
 	fi
+	[ -z "$CONFIG" ] || mv "$CONFIG" "$DIR/factory_config.dts"
 	[ "$PATCH_BASE" = "$tmp/factory_$NAME.dts" ] || mv "$PATCH_BASE" "$DIR/$(basename "$PATCH_BASE")"
 	cp "$tmp/$NAME.dts" "$DIR/$NAME.dts"
 	# U-Boot's build compiles uboot.dts itself; the kernel's board.dtb is what the package ships

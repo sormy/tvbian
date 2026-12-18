@@ -14,7 +14,7 @@ tools/dtcx/dtcx.py -n <base> factory_board.dtb > factory_board.dts   # kernel tr
 tools/dtcx/dtcx.py --strict <base> factory_uboot.dtb > factory_uboot.dts
 tools/dtcx/dtcx.py --render <base> board.dts > board.dts.new           # re-render a tree, unproven
 tools/dtcx/dtcx.py --include <base>                                    # the base's include root
-tools/dtcx/translate.py <source> <target> factory_board.dts > factory_board_translated.dts
+tools/dtcx/translate.py [--config factory_config.dts] <source> <target> factory_board.dts > factory_board_translated.dts
 tools/dtcx/defaults.py <target> factory_board.dts > factory_board_defaulted.dts  # no translation
 tools/dtcx/semdiff.py <old.dtb> <new.dtb>                              # what changed, by meaning
 tools/dtcx/canonical.py [--base <base>] <a.dtb> <b.dtb>               # equal except phandle numbers
@@ -87,6 +87,11 @@ When a board's `_SOURCE` base has a `<source>.translate.conf`, `translate.py` re
 tree in the `_TARGET` dialect first (`factory_board_translated.dts`). The board's patch then holds
 only the board's own decisions.
 
+A board whose boot package keeps `sys_config` apart (a 5.4 image) keeps that tree as
+`factory_config.dtb`, beside its factory blob. `build-dtb.sh` decompiles it and passes it as
+`--config`: `sys_config.py` merges its sections into the factory tree as the vendor's 4.9 U-Boot
+does, so the 4.9 rules read them on either kernel. dtcx2 does the same in `dtcx2_translate`.
+
 Each vendor node is matched to a node in mainline's SoC dtsi (fetched from the conf's `soc` URL,
 with the `soc-patches` kernel recipe's patches applied). Matching tries, in order: the label (only
 if the address agrees), the unit address or name under the matched parent, a unique CPU address, a
@@ -117,6 +122,7 @@ The conf maps every vendor token to one outcome. Syntax:
 | --------------- | ------------------------------------------------------------------------------- |
 | `soc`           | URL of mainline's SoC dtsi, pinned to a tag                                     |
 | `soc-patches`   | the kernel recipe whose patches to that dtsi we apply                           |
+| `config-pins`   | `<label> [<first bank> <label>]…`: a merged `sys_config` pin's controller       |
 | `detect`        | `<compatible\|node> <alternatives…>`: what tells dtcx2 a tree is this dialect's |
 | `rules`         | `<base>`: that base's conf after this one's rules, its settings where unset     |
 | `cells`         | `<vendor node> <address cells> <size cells>`: mainline's counts under that node |

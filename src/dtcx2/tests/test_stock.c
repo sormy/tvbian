@@ -116,6 +116,31 @@ static void test_sunxi(void)
 	CHECK(stock(NULL, NULL, fdt_totalsize(tree) - 1) == DTCX2_NO_ROOM);
 }
 
+static void test_sunxi_config(void)
+{
+	const uint32_t data = 0x800, code = 0x104;
+	unsigned char *package = disk + SUNXI_PACKAGE;
+
+	blank();
+	make_tree("sys_config");
+	memcpy(package, "sunxi-package", 14);
+	put32(package + 0x20, 1);
+	memcpy(package + 0x40, "u-boot", 7);
+	put32(package + 0x40 + 0x40, data);
+	put32(package + 0x40 + 0x44, code + TREE_ROOM);
+	memset(package + data, 0xea, code);
+	memcpy(package + data + code, tree, fdt_totalsize(tree));
+	memset(out, 0, sizeof(out));
+	CHECK(dtcx2_stock_config(&DISK, out, OUT_SIZE) == DTCX2_OK);
+	CHECK_TEXT(model(), "sys_config");
+	CHECK(dtcx2_stock_config(&DISK, out, code + TREE_ROOM - 1) == DTCX2_NO_ROOM);
+
+	blank();
+	make_tree("kernel");
+	sunxi_package(SUNXI_PACKAGE, "dtb");
+	CHECK(dtcx2_stock_config(&DISK, out, OUT_SIZE) == DTCX2_NO_STOCK);
+}
+
 static void gpt_boot(uint32_t version)
 {
 	const char name[] = "boot";
@@ -241,6 +266,7 @@ int main(void)
 	if (!disk)
 		return 1;
 	test_sunxi();
+	test_sunxi_config();
 	test_rockchip();
 	test_amlogic();
 	test_nothing();
