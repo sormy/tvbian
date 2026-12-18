@@ -14,16 +14,22 @@ into the kernel's dialect, and boots one kernel for every family.
 - [ ] The image saves an unknown box's stock trees and logs to the card, the start of its board
       directory.
 - [ ] The boot before U-Boot, per SoC: each box's own DDR init, never one shipped for all.
-- [ ] Per-box facts U-Boot can read at boot, into the translated tree: the radio's chip by its SDIO
-      ID, an H616 bank's voltage by `PIO_POW_VAL`.
+- [ ] The radio's chip by its SDIO ID, read by U-Boot at boot: it picks the Bluetooth node's
+      compatible and speed, so Wi-Fi and BLE come up. The factory tree cannot say it (appendix).
+- [ ] An H616 bank's rail from `PIO_POW_VAL`, read by U-Boot at boot: the bank's voltage, and the
+      PMIC regulator the factory's `power_sply` sets to it. The factory's `gpio_bias` cannot say it
+      (appendix).
+- [ ] The remote's keymap for a box with no board directory: `src/remote-mapper`'s tables from the
+      stock image, put in place at boot or install.
 
 ## Appendix: what is known
 
 **What a board adds beyond the translation.** The target's defaults (`tools/dtcx/README.md`) give a
 translated tree what every board on the target carries. What is left is each board's own, and its
-factory tree does not say it: the name, the remote's keymap, LED colours, the radio's chip, bank
-rails measured on the box, blocks not fitted, a front panel. `canonical.py` counts it against each
-`board.dtb`, 2026-12-18, the name's two lines included:
+factory tree does not say it: the name, the remote's keymap, the radio's chip, bank rails measured
+on the box, blocks not fitted, a front panel. LED colours count too, but change nothing: every LED
+has its `label`. `canonical.py` counts it against each `board.dtb`, 2026-12-18, the name's two lines
+included:
 
 | Target     | Without defaults | With them |
 | ---------- | ---------------- | --------- |
@@ -33,6 +39,14 @@ rails measured on the box, blocks not fitted, a front panel. `canonical.py` coun
 
 Booting a known box on its translated tree without its patch, by `kexec_once.py --tree`, measures
 what the rest costs; the H313 is the first candidate.
+
+**What the factory tree says of the radio and the banks**, read from each `factory_board.dts`:
+
+| Fact         | The tree's word                        | Wrong on                                      |
+| ------------ | -------------------------------------- | --------------------------------------------- |
+| radio chip   | Rockchip `wifi_chip_type`; H616 none   | HK1 (`rtl8822cs`), H96 Max RK3528 (`ap6275s`) |
+| H616 PC bank | `gpio_bias { pc_bias = <1800>; }`      | Tanix TX1: `PIO_POW_VAL` `0x18`, PC at 3.3 V  |
+| H616 rails   | `power_sply`: ALDO1 1.8 V, DLDO1 3.3 V | none seen                                     |
 
 **One card, three families.** Each family reaches the card its own way, and the places do not
 collide, so one image can carry all three loaders:
