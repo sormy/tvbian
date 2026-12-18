@@ -3,6 +3,29 @@
 What spans families lives here. An item that needs its own page gets one beside this file, listed
 below.
 
+## Plan
+
+The order work resumes in, from 2026-12-18; each step's own item holds its detail.
+
+1. **H313 remote wake**: `linux-sunxi/0840` (the frame that woke the system dropped) and the H313's
+   `common/powerkey.conf` line, both uncommitted, 👤 tested by the remote's power key: once to
+   sleep, once to wake. Then committed with the SRAM-link fix (thermal sensor bound again). Items:
+   `h96max-h313.md` High.
+2. **Rockchip BSP kernels' fixes**: `rk35xx` and `rk35xx-next` series, uncommitted in the tree
+   (dw-hdmi CEC guard, `stmmac` unicast, lima, v4l2-jpeg, videobuf2, pl330 04 and 06, dw_wdt).
+   Tested: dEQP, 10 min of audio, the 3518D's device-suspend test. Before the commit: the released
+   6.1's `va.damage.mpeg2` on the 3518D, the baseline for its `rk_vcodec alloc_task failed`.
+3. **X98H's power key** suspends, as its siblings' do, once its `s2idle` is tested (`x98h.md`).
+4. **M20 deep suspend**: the vendor's GX `pm.c` for what it hands BL30, then the vRTC alarm again;
+   `mt7663s`'s suspend timeout (`amlogic.md`).
+5. **M2 Plus's device-suspend hang**, its SWT6621S first (`rk35xx.md`).
+6. **The whole family adopted**: `src/patch-sweep` `check` on each family's 7.3 tree, Rocket's NPU
+   included, normalized and backported to 6.x (below).
+7. **Four kernels**: `tvb-current`, `tvb-edge`, `tvb-rockchip-current`, `tvb-rockchip-edge`, with
+   the migration and the release's names (below).
+8. **The weekly sweep scheduled**: `patch-sweep` run each week, its `new-since-last.tsv` read and
+   acted on.
+
 ## Open
 
 - [ ] **Two mainline kernels for every family, named as other distributions name theirs** (owner's
@@ -86,11 +109,10 @@ below.
       holds after `u-boot-update` runs, which today makes the newest kernel the default.
 - [ ] **The players light the panel's play and pause icons**: `tvb-front-panel` with `play`, `pause`
       or `stop` sets them, and the `video` group may run it; no player runs it yet. Low.
-- [ ] **Every board's keymap holds every remote its stock knows**, so a box answers whichever remote
-      its batch shipped with: `src/remote-mapper` over each stock image's tree and key layouts, the
-      keys it leaves waiting named from photos and presses, one keymap a board on mainline and every
-      `ir_keyN` normalized on the vendor kernel. Today each board maps its bundled remote alone.
-      Weigh against the IR power item below: more remotes, more boxes one press suspends.
+- [ ] **The canonical keymap takes the TV keys stock names**: `INFO`, `SUBTITLE`, `ZOOM_IN`/`OUT`,
+      `TV_INPUT`, `AUDIO`, `PAGE_UP`/`DOWN`, `STAR`, `POUND` and the like, each traced to a Kodi
+      action as the keymap's keys are, then `remote-mapper` maps them on every board. Each board's
+      `board.md` lists what is left. Low.
 - [ ] **One remote's IR power suspends only its box**: every RK35xx tree takes 9–11 remotes' codes,
       most shared, so one press suspends every box in sight. A per-box setting, off by default.
 - [ ] **Our patches upstream before new ones**: what we carry we rebuild, keep warm and bump.
