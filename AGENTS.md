@@ -186,9 +186,9 @@ anything more than 10% worse than last time is a finding, and so is anything sus
 - **Readable top to bottom**: settings first and named, one step a line, no buried literals. Shell
   runs steps; anything that parses or compares data is Python, `black -l 100`.
 - **A fault is fixed in the layer that has it**, never worked around in another. The fix goes into
-  the package's source, which is rebuilt. A binary patch only for a package too heavy to rebuild
-  weekly on a cheap GitHub runner, as Chromium with PGO; a feature its build leaves out still means
-  building it.
+  the package's source, which is rebuilt. A package too heavy to rebuild weekly on a cheap GitHub
+  runner, as Chromium with PGO, is patched in its binary instead, a feature its build leaves out
+  too; it is rebuilt only where no binary patch can do it.
 - **Follow trusted upstreams; pin only what is unmaintained or risky.** `docs/sources.md` says
   which.
 - **A kernel recipe's `series` lists each patch, one path a line**: no loops or globs.
