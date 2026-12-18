@@ -21,7 +21,10 @@ below.
       command line or tree. `tvb-edge` first, as no box ships it, proven on one box per family; then
       `tvb-current`, with transitional packages (`Replaces`, `Breaks`) for the family metapackages.
       The RK35xx boards default to `tvb-current` once it passes their regression; the Rockchip
-      kernels stay installable.
+      kernels stay installable. Four kernels in all, their caches kept across the rename: ccache's
+      base is the kernel's own tree, not `/build`, so a renamed or merged kernel, and its debug
+      build, hit the same entries; the Rockchip git caches (`/build/cache/rk35xx.git`) move to the
+      new names, not refetched.
 
 - [ ] **The mainline kernels carry every patch the other trees have for their family** (Armbian,
       LibreELEC, CoreELEC, ophub); Armbian first: every patch in its `patch/kernel/archive/`
