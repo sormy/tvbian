@@ -361,18 +361,5 @@ distributions, unchanged, after ours in the series; each folder's README gives e
 `src/patch-sweep` finds new ones. The ones that fail to build on 7.3 are a todo in
 `docs/todo/rk35xx.md`.
 
-Not taken:
-
-| Patch                                                               | Why                                                                                            |
-| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `rk356x-add-rkvdec2-support.patch`                                  | the same sram node as LibreELEC rockchip-0177, the upstream vdpu346 series for mainline rkvdec |
-| `913-debug-tcpm-fusb302.patch`                                      | debug console tracing, marked do-not-merge by its source                                       |
-| `kernel-6.8-tools-cgroup-makefile.patch`                            | tools/ only: nothing the package builds                                                        |
-| `general-fortify-disable-colored-diagnostics-in-test_fortify.patch` | a test script only: nothing the package builds                                                 |
-| `general-add-overlay-compilation-support.patch`                     | Armbian's overlay packaging in Kbuild; our build installs trees itself                         |
-| `general-rockchip-overlays.patch`                                   | Armbian's overlay packaging in Kbuild; our build installs trees itself                         |
-| `general-add-overlay-configfs.patch`                                | a configfs overlay uAPI never merged upstream: no private uAPI                                 |
-| `rk3308-acodec-vendor-driver.patch`                                 | replaces mainline's RK3308 codec driver with the vendor's                                      |
-| `general-increasing_DMA_block_memory_allocation_to_2048.patch`      | fixes every box's atomic pool at 2 MiB; coherent_pool= already sets it                         |
-| `temporary-workaround-dma-reset.patch`                              | stmmac carries on after a failed DMA reset: hides the fault                                    |
-| `general-workaround-broadcom-bt-serdev.patch`                       | drops the invalid-address quirk for every Broadcom Bluetooth chip                              |
+Not taken: `patches/declined.toml`, each with its reason; `src/patch-sweep` keeps them out of every
+sweep and names any entry gone stale.

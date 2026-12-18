@@ -1,0 +1,565 @@
+# Patches another tree carries that we chose not to adopt, each with why. patch-sweep reads it:
+# a declined patch is never checked, and an entry no source still needs is printed as stale.
+
+# rockchip
+[[declined]]
+subject = "rockchip64-edge: add rkvdec2 for rk356x"
+reason = "the same sram node as LibreELEC rockchip-0177, the upstream vdpu346 series for mainline rkvdec"
+
+[[declined]]
+subject = "DEBUG: usb: typec: tcpm/fusb302: console PD tracing for Blade 3 (DO NOT UPSTREAM)"
+reason = "debug console tracing, marked do-not-merge by its source"
+
+[[declined]]
+subject = "rockchip: bump edge kernel to 6.8"
+reason = "tools/ only: nothing the package builds"
+
+[[declined]]
+subject = "fortify: Disable colored diagnostics in test_fortify.sh"
+reason = "a test script only: nothing the package builds"
+
+[[declined]]
+subject = "compile .scr and install overlays in right path"
+reason = "Armbian's overlay packaging in Kbuild; our build installs trees itself"
+
+[[declined]]
+subject = "add overlays framework for rockchip (scripts/Makefile.build only)"
+reason = "Armbian's overlay packaging in Kbuild; our build installs trees itself"
+
+[[declined]]
+subject = "OF: DT-Overlay configfs interface"
+reason = "a configfs overlay uAPI never merged upstream: no private uAPI"
+
+[[declined]]
+subject = "Revert to RK3308 Vendor Codec driver for linux 6.19"
+reason = "replaces mainline's RK3308 codec driver with the vendor's"
+
+[[declined]]
+subject = "Increasing DMA block memory allocation to 2048k on all relevant kernels."
+reason = "fixes every box's atomic pool at 2 MiB; coherent_pool= already sets it"
+
+[[declined]]
+subject = "workaround for rockchip gigabit ethernet not able to init dma"
+reason = "stmmac carries on after a failed DMA reset: hides the fault"
+
+[[declined]]
+subject = "Workaround to make several broadcom bluetooth serdev devices work even without proper MAC address"
+reason = "drops the invalid-address quirk for every Broadcom Bluetooth chip"
+
+# amlogic
+[[declined]]
+subject = "LOCAL: set meson-gx cma pool to 512MB"
+reason = "fixes CMA at 512 MB on every box without cma=; ours sizes it per board, measured"
+
+[[declined]]
+subject = "LOCAL: set meson-s4 cma pool to 512MB"
+reason = "fixes CMA at 512 MB on every box without cma=; ours sizes it per board, measured"
+
+[[declined]]
+subject = "LOCAL: arm64: dts: amlogic: gx: add dummy mali GPU regulator"
+reason = "invents a fixed 950 mV GPU regulator to silence a log line; an OPP at another voltage would fail"
+
+[[declined]]
+subject = "LOCAL: arm64: dts: amlogic: gxm: add dummy mali GPU regulator"
+reason = "invents a fixed 950 mV GPU regulator to silence a log line; an OPP at another voltage would fail"
+
+[[declined]]
+subject = "LOCAL: arm64: dts: amlogic: g12: add dummy mali GPU regulator"
+reason = "invents a fixed 950 mV GPU regulator to silence a log line; an OPP at another voltage would fail"
+
+[[declined]]
+subject = "LOCAL: arm64: fix Kodi sysinfo CPU information"
+reason = "changes every arm64 box's /proc/cpuinfo for one application"
+
+[[declined]]
+subject = "general: meson64 overlays"
+reason = "Armbian's overlay packaging; our build installs trees itself"
+
+[[declined]]
+subject = "HACK: media: cec: silence CEC timeout message"
+reason = "hides a CEC timeout message"
+
+[[declined]]
+subject = "media: videobuf2: dma-contig: fix cache maintenance of non-coherent buffers"
+reason = "ours, media-videobuf2-dma-contig-dmabuf-cpu-access-sync, covers it"
+
+[[declined]]
+subject = "media: uapi: add the Amlogic AM21B and AM21C compressed formats"
+reason = "Amlogic compressed pixel formats upstream never merged: no private uAPI"
+
+[[declined]]
+subject = "media: Documentation: biblio: add VC-1, MPEG-4 Part 2 and H.263"
+reason = "a second VC-1/MPEG-4 stateless uAPI beside ours, which our VA driver uses"
+
+[[declined]]
+subject = "media: v4l2-ctrls: add VC-1 profile and level controls"
+reason = "a second VC-1/MPEG-4 stateless uAPI beside ours, which our VA driver uses"
+
+[[declined]]
+subject = "media: uapi: add VC-1 stateless decoder pixel format and controls"
+reason = "a second VC-1/MPEG-4 stateless uAPI beside ours, which our VA driver uses"
+
+[[declined]]
+subject = "media: uapi: add MPEG-4 Part 2 and H.263 stateless decoder support"
+reason = "a second VC-1/MPEG-4 stateless uAPI beside ours, which our VA driver uses"
+
+[[declined]]
+subject = "HACK: arm64: meson: add Amlogic Meson GX PM Suspend"
+reason = "changes suspend on every GX box: tested on the M20 alone first, a todo"
+
+[[declined]]
+subject = "HACK: arm64: dts: meson: add support for GX PM and Virtual RTC"
+reason = "changes suspend on every GX box: tested on the M20 alone first, a todo"
+
+[[declined]]
+subject = "arm64: dts: meson: jethub-j80: add rtc/vrtc aliases"
+reason = "an alias to the vRTC node, which only the GX suspend tree patch above adds"
+
+[[declined]]
+subject = "HACK: arm64: dts: meson: add rtc/vrtc aliases to Khadas VIM"
+reason = "an alias to the vRTC node, which only the GX suspend tree patch above adds"
+
+[[declined]]
+subject = "LOCAL: arm64: dts: meson: add rtc/vrtc aliases to Minix NEO U9-H"
+reason = "an alias to the vRTC node, which only the GX suspend tree patch above adds"
+
+# allwinner
+[[declined]]
+subject = "ARM: sunxi: Add A13 suspend to RAM support"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: sunxi: sunxi_cpu0_hotplug_support_set is not supported on A83T"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: sunxi: Skip secure CNTVOFF init on A83T when booted via PSCI"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: sunxi: Select ARM_PSCI for sun8i"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: Add support for the Sapomat device"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: sun8i-h3-orange-pi-one: Enable all gpio header UARTs"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t: Add cedrus video codec support to A83T [untested]"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t: Add i2s0 pins"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: axp81x: Add charger LED"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-h3: Enable hdmi sound card on boards with hdmi"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t: Add hdmi sound card"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t: Enable hdmi sound card on boards with hdmi"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-h3: Use my own more aggressive OPPs on H3"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t: Improve CPU OPP tables (go up to 1.8GHz)"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t: Increase clock-latency-ns to 2ms"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t: Add missing GPU trip point"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun5i: Allow to use sun5i-a13-gpadc-iio from DT"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun5i: Add soc handle"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t: Add SCPI protocol"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t: Give Linux more privileges over SCPI"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t: Add MBUS node"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun5i-a13-pocketbook-touch-lux-3: Add PocketBook Touch Lux 3 display/ctp support"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun5i-a13-pocketbook-touch-lux-3: Add RTC clock-cells"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t-tbs-a711: Add PN544 NFC support"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t-tbs-a711: Add powerup/down support for the 3G modem"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t-tbs-a711: Add sound support via AC100 codec"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t-tbs-a711: Add regulators to the accelerometer"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t-tbs-a711: Add camera sensors (HM5065, GC2145)"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t-tbs-a711: Add flash led support"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t-tbs-a711: Enable charging LED"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t-tbs-a711: Add support for the vibrator motor"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t-tbs-a711: Increase voltage on the vibrator"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-h2-plus-bananapi-m2-zero: Enable HDMI audio"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-h3-orangepi-pc: Increase max CPUX voltage to 1.4V"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: sun8i-a83t: Add USB OTG DMA register region"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: sunxi-h3-h5: Add USB OTG DMA register region"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: sun5i: Wire up USB OTG DMA"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t-tbs-a711: Describe camera mounting"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t: Add UART DMA channels"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t-tbs-a711: Add pin bank supplies"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t-tbs-a711: Add speaker amplifier supply"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t-tbs-a711: Add touchscreen IOVCC supply"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t: Add the ISP"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t-tbs-a711: Enable the ISP"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t-tbs-a711: Gate the speaker amplifier"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t-tbs-a711: Add the accelerometer mount matrix"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t-tbs-a711: Smooth backlight brightness scale"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t-tbs-a711: Enable headset jack detection"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: sun5i: pocketbook-touch-lux-3: Use the upstream tps65185 binding"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: sun5i: pocketbook-touch-lux-3: Smooth CIE compensated backlight"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: sun5i: pocketbook-touch-lux-3: Backlight minimum duty offset"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: sun8i-a83t-tbs-a711: Use edge IRQ for the NFC controller"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t: Use the non-secure SCPI channels"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-a83t-tbs-a711: Add DCDC ramp delays"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm/patch: call flush_icache ASAP after writing new instruction."
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm:dts: h3-nanopi-neo Add regulator, leds, mmc2"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm:dts: h3-nanopi-neo-air Add regulator camera wifi bluetooth otg"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm:dts: h3-orangepi-2 Add regulator vdd cpu"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm: dts: sun4i-a10-cubieboard green LED mmc0 default-trigger"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "Enable DMA support for the Allwinner A10 EMAC, which already exist in the sun4i-emac driver"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "Add HDMI support for pcDuino 1 and 2 by including HDMI and DE nodes"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm:dts:sun5i-a13-olinuxino Add panel lcd-olinuxino-4.3 needed to fix overlay tests"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm:dts:sun5i-a13-olinuxino-micro add panel lcd-olinuxino-4.3"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: sun7i: add the external 32k crystal"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm: dts: sun7i-a20-bananapro: add AXP209 regulators"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm:dts: sun7i-a20-bananapro add hdmi-connector, de"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm:dts: sun7i-a20-cubietruck add alias uart2"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm:dts:sun7i-a20 Disable OOB IRQ for brcm-wifi on Cubietruck and Banana-Pro"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: sun7i: cubietruck: run the RTC from the 32k crystal"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: sun7i: add the TV encoders and the Cubietruck VGA output"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm:dts:sun7i-a20: olimex-som(204)-evb,olinuxino-micro decrease dcdc2 min voltage"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm:dts:sun7i-a20-olinuxino-lime2 enable audio codec"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm:dts:sun7i-a20-olinuxino-micro-emmc Add vqmmc node"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm:dts: a20-orangepi and mini fix phy-mode, hdmi"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "fix: cpu opp table sun8i-a83t"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm: dts: sun8i-h2-plus-orangepi-zero: fix usb_otg dr_mode"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm:dts: sun8i-h2-plus-orangepi-zero fix xradio interrupt"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm:dts:sun8i-h3 add thermal zones"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm:dts:sun8i-h3-bananapi-m2-plus add wifi_pwrseq"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm:dts: sun8i-h3-nanopi add leds pio pins"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: sun8i: nanopiduo2: enable ethernet"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm:dts: sun8i-h3-orangepi-pc-plus add wifi_pwrseq"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm: dts: sun8i: h3: reduce opp-microvolt to prevent not supported by regulator error"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: sun8i-h3-zeropi: drop the K1 power key"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dma-mapping: do not cross sparsemem sections in dcache clean loop"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm:dts: sun8i-r40 add clk_out_a fix bananam2ultra"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm:dts: sun8i-r40 bananapi-m2-ultra add codec analog"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm: dts: sun8i-r40: bananapi-m2-ultra: enable USB0 OTG as host"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm:dts: sun8i-v3s/s3-pinecube enable sound codec"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: sun9i: a80: add HDMI"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: sun9i: a80: add I2S1 and HDMI audio"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: sun9i: a80: add the DMA controller"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm:dts: sun9i-a80 add thermal sensor"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm:dts: sun9i-a80 add thermal zone"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: sun9i: a80: add CPU OPP tables and thermal trips"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: sun9i: a80-cubieboard4: add CPU supplies"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm: dts: sun9i-a80-cubieboard4: enable Bluetooth"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: sun9i: a80-cubieboard4: enable HDMI audio"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: sun9i: a80-cubieboard4: enable HDMI"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm: dts: sun9i-a80-cubieboard4: enable USB host"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "arm:dts:sunxi-h3-h5.dtsi add i2s0 i2s1 pins"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "ARM: dts: sun8i: r40: bananapi-m2-ultra: limit eMMC clock to 37.5 MHz"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "Makefile: CONFIG_SHELL fix for builddeb packaging"
+reason = "Armbian's overlay and image packaging in Kbuild; our build installs trees itself"
+
+[[declined]]
+subject = "scripts: add overlay compilation support"
+reason = "Armbian's overlay and image packaging in Kbuild; our build installs trees itself"
+
+[[declined]]
+subject = "sun50i-h616: add overlays and fixup"
+reason = "Armbian's overlay and image packaging in Kbuild; our build installs trees itself"
+
+[[declined]]
+subject = "Enable creation of __symbols__ node"
+reason = "Armbian's overlay and image packaging in Kbuild; our build installs trees itself"
+
+[[declined]]
+subject = "drv:of: Device Tree Overlay ConfigFS interface"
+reason = "a configfs overlay uAPI never merged upstream: no private uAPI"
+
+[[declined]]
+subject = "Revert \"usb: dwc3: Abort suspend on soft disconnect failure\""
+reason = "reverts an upstream fix: we follow mainline"
+
+[[declined]]
+subject = "Revert \"drm/sun4i: lvds: Invert the LVDS polarity\""
+reason = "reverts an upstream fix: we follow mainline"
+
+[[declined]]
+subject = "Revert \"media: sun6i-csi: Take the bus width from the format when there is no endpoint\""
+reason = "reverts an upstream fix: we follow mainline"

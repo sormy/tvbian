@@ -26,9 +26,8 @@ the rest are LibreELEC's own.
 
 ## Not taken
 
-| Patch                                                             | Why                                                   |
-| ----------------------------------------------------------------- | ----------------------------------------------------- |
-| `0035-ARM-dts-sun8i-r40-bananapi-m2-ultra-limit-eMMC-clock.patch` | 32-bit arch/arm only: nothing our arm64 kernel builds |
+Not taken: `patches/declined.toml`, each with its reason; `src/patch-sweep` keeps them out of every
+sweep and names any entry gone stale.
 
 ## Fails to build on 7.3
 

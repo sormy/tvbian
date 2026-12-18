@@ -225,7 +225,8 @@ anything more than 10% worse than last time is a finding, and so is anything sus
   `patch/kernel/archive/` (`rockchip64`, `meson64`, `sunxi`) and its vendor tree
   `armbian/linux-rockchip`; LibreELEC's `projects/*/patches/linux`; CoreELEC's; ophub's trees
   (`unifreq/linux-*`, `ophub/linux-*`). `src/patch-sweep/` sweeps them, weekly: its README is the
-  procedure. A patch we lack is adopted, normalized into our layout, or its todo says why not.
+  procedure. A patch we lack is adopted, normalized into our layout, or declined in
+  `patches/declined.toml` with why.
 - **A mainline kernel takes every patch its family can use**, SoCs and boards we have no box for
   included: coverage beyond what we test. It builds, and the boxes we have still pass.
 - **A fix on a 7.x kernel is backported to the family's 6.x kernels** that carry the code, adapted
