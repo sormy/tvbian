@@ -261,10 +261,17 @@ decoder driver or in the VA driver.
       its canvases from every buffer queued at the start. Queueing only the target's buffer before
       its packet does not steer it: HEVC, 64 pictures, none in its buffer, each in one queued 4 to 8
       packets before. Following mainline and FFmpeg practice, no binding of a packet to a buffer
-      goes into `meson-codecs` (the owner, 2026-12-17). A surface following its picture's CAPTURE
-      buffer does not reach Chromium 156: `VaapiVideoDecoder` exports each surface once into its
-      frame pool and shows that dma-buf for every picture decoded into the surface. On hold: 👤
-      which way the owner takes. Appendix below.
+      goes into `meson-codecs` (the owner, 2026-12-17), and VA's `VaapiVideoDecoder` exports each
+      surface once. Debian's arm64 Chromium carries its own V4L2 decoder, stateful included, picked
+      by `PreferV4L2VideoAcceleration`; it keeps the picture to buffer map, in the decoder's own
+      buffers where CAPTURE's format is one the renderer takes. On the M20 it opens `/dev/video2`
+      and plays nothing: CAPTURE offers `NM12` alone (the single-buffer `NV12` todo on
+      `amlogic.md`). Next: that fix, then 4K60 as Amlogic FBC, which Chromium maps only for
+      Qualcomm's `QC08C`. Appendix below.
+- [ ] **Chromium's V4L2 decoder converts a format its renderer does not take** (Medium): on the M20
+      (6.18.68, `PreferV4L2VideoAcceleration`) H.264 from CAPTURE as `NM12` sets up an image
+      processor, and CAPTURE is never allocated: no picture, 10 of 10 plays never report
+      (2026-12-18).
 - [ ] **YouTube 4K60 at 60 fps, windowed and full screen**: Big Buck Bunny, `youtube.py`. On the M2
       Plus on next2 the best run kept the clock at 0.97× and decoded 53 a second, but showed 8.
       Known so far, in the appendix.

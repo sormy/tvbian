@@ -1931,3 +1931,23 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - A draft that bound each packet to the CAPTURE buffer queued just before it (HEVC, VP9, H.264
   multi, over HEAD's 76 vdec patches on v6.18.68) was dropped unbuilt: the owner's decision is no
   binding in `meson-codecs`.
+
+## 2026-12-18: Chromium's own V4L2 decoder on the M20
+
+- Debian's arm64 Chromium 156 is built with `use_v4l2_codec=true` beside `use_vaapi=true`
+  (`debian/rules`); `media/base/decoder.cc` picks V4L2 over VA with `PreferV4L2VideoAcceleration`,
+  off by default. Its stateful decoder is `V4L2StatefulVideoDecoder`, picked where the decoder lists
+  H.264, VP8 or VP9 as a stateful format.
+- The M20, released 6.18.68-1, the feature added by a temporary `/etc/chromium.d` file:
+  `browser.py --only '^h264-1080p60$'`, 10 of 10 plays never report. The GPU process holds
+  `/dev/video2` and not the VA driver's node.
+- One play by hand with `--vmodule=*v4l2*=4,video_decoder_pipeline=3`: the source change comes,
+  CAPTURE reads `NM12` 1920x1080, 11 buffers wanted; the pipeline logs `Initializing ImageProcessor`
+  and CAPTURE stays at 0 buffers while OUTPUT fills to 13 of 16.
+- `video_decoder_pipeline.cc`: on Linux without VA's allocator, a CAPTURE format the renderer takes
+  (`NV12`) lets the driver allocate and keeps the map; any other sets up an image processor.
+  `v4l2-ctl --list-formats` per coded format on the M20: `NM12` for every codec, `AMF8`/`AMFA` too
+  for HEVC and VP9, `YM12` for MPEG-4 and MJPEG; no single-buffer `NV12`.
+- Why: meson-vdec's single-buffer `NV12` reports the visible height while `set_canvas_nv12` puts
+  chroma at `get_output_size`, the height aligned (1088 for 1080): the bring-up's "chroma 8 rows
+  low", after which GXLX2 kept `NM12` alone.

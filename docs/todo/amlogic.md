@@ -19,6 +19,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
+- [ ] **meson-vdec's single-buffer NV12 on GXLX2, at the layout it writes**: the format reports the
+      visible height (1080) while the canvases put chroma after the aligned one (1088,
+      `get_output_size`), chroma 8 rows low to any client, so GXLX2 offers `NM12` alone. Chromium's
+      own V4L2 decoder decodes zero-copy only into a format its renderer takes, `NV12`. The fix: the
+      coded height in the format, the visible one in COMPOSE, and `NV12` offered again.
 - [ ] **4K60 video on the M20's screen without glitches**: 4K30 plays clean, 4K60 glitches (watched
       2026-10-16), the scanout buffer whole. That the video plane cannot read 750 MB/s of NV12 is a
       guess, never measured. Untried: HEVC and VP9 on the plane as Amlogic FBC, which passes the
