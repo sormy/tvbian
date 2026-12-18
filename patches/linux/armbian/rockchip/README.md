@@ -246,6 +246,7 @@ Status: Armbian's own marker where it has one; the rest are downstream in Armbia
 | `media-rkvdec-clocks-runtime-pm.patch`                                                    | armbian/linux-rockchip | media: rkvdec: Leave the clocks to runtime PM                                                                                   |
 | `general-pmdomain-rockchip-put-only-the-clocks-that-were-got.patch`                       | ARCHEOLOGY             | rockchip64: pmdomain: put only the clocks that were got; it replaced ours                                                       |
 | `7.3/rk3576-npu-v14.patch`                                                                | adapted                | accel/rocket: request the core clocks by name: its IOMMU binding hunk merged with ours                                          |
+| `7.3/rk3576-0010-drm-rockchip-vop2-fix-gamma-lut-write-mask.patch`                        | adapted                | drm/rockchip: vop2: fix gamma LUT port select on rk3576: its masked write after ours, which updates the port's field alone      |
 | `rk3588-npu-dvfs-v2.patch`                                                                |                        | accel/rocket: keep core slots stable across unbind and rebind                                                                   |
 | `rocket-rk356x-01-accel-rocket-Introduce-per-SoC-rocket_soc_data.patch`                   |                        | accel: rocket: Introduce per-SoC rocket_soc_data                                                                                |
 | `rocket-rk356x-02-accel-rocket-Add-RK3568-SoC-support.patch`                              |                        | accel: rocket: Add RK3568 SoC support                                                                                           |
@@ -277,7 +278,6 @@ changes; otherwise upstream changed under them. A todo in `docs/todo/rk35xx.md`.
 | `rk3562-0024-devfreq-add-DDR-firmware-frequency-control.patch`                     | collides with ours: `drivers/devfreq/Kconfig`                                      |
 | `rk3562-0030-media-rkvdec-add-VDPU382-decoding.patch`                              | collides with ours: `drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-h264.c` |
 | `rk3562-0032-media-rga-add-RK3562-RGA2e-support.patch`                             | collides with ours: `drivers/media/platform/rockchip/rga/rga-hw.c`                 |
-| `rk3576-0010-drm-rockchip-vop2-fix-gamma-lut-write-mask.patch`                     | collides with ours: `drivers/gpu/drm/rockchip/rockchip_drm_vop2.c`                 |
 | `rk3576-0013-mmc-sdhci-dwcmshc-rk3576-dll-tap-calibration.patch`                   | collides with ours: `drivers/mmc/host/sdhci-of-dwcmshc.c`                          |
 | `rk3576-0014-mmc-sdhci-dwcmshc-rk3562-dll-settings.patch`                          | collides with ours: `drivers/mmc/host/sdhci-of-dwcmshc.c`                          |
 | `rk3576-pmdomain-power-off-npu-subtree-at-probe.patch`                             | collides with ours: `drivers/pmdomain/rockchip/pm-domains.c`                       |

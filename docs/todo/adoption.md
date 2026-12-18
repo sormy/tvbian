@@ -31,7 +31,7 @@ ophub's kernel patches lives here, not on its family's page. Ranked as everywher
       imported patches that touch its code, then its own probe before and after on the same box.
       None measured yet (2026-12-18).
 
-- [ ] **Rockchip's 93 swept patches that conflict on 7.3, ported to next2**: 44 touch a file our
+- [ ] **Rockchip's 92 swept patches that conflict on 7.3, ported to next2**: 43 touch a file our
       series changes and 49 need rebasing where upstream changed under them, the HDPTX PHY's HDMI
       2.1 and the S/PDIF series first. "Touches ours" says nothing of purpose: read each beside
       ours. Of those read (2026-12-18): LibreELEC's colour-format and background-colour postings
@@ -41,9 +41,9 @@ ophub's kernel patches lives here, not on its family's page. Ranked as everywher
       (`pmdomain-clear-failed-clock`) does and also quiets the deferred-probe error the HK1 logs
       each boot, which now replaces ours in `next2`; LibreELEC's RK3576 gamma LUT port select
       (`rk3576-0010`) and ours (`drm-rockchip-vop2-lut-port-sel-fields`) fix different faults on one
-      line and merge, its masked write on the RK3576, ours elsewhere; `general-dw-wdt-3`, skipped on
-      6.x for its helper, is in `next2` with Armbian's 7.3 `-6`. A patch that fails only because an
-      earlier one did shows as moved: retry it after that one. Listed in
+      line and are merged in `next2`, its masked write on the RK3576 after ours; `general-dw-wdt-3`,
+      skipped on 6.x for its helper, is in `next2` with Armbian's 7.3 `-6`. A patch that fails only
+      because an earlier one did shows as moved: retry it after that one. Listed in
       `patches/linux/armbian/rockchip/README.md` and `libreelec/rockchip/`'s.
 
 - [ ] **The 36 swept Rockchip patches that fail to build on 7.3, ported to next2**: Armbian's and

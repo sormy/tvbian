@@ -114,6 +114,7 @@ linux/tvbian/rockchip/dt-bindings-rk3528-vop-gamma-lut.patch
 linux/tvbian/rockchip/arm64-dts-rk3528-vop-gamma-lut.patch
 linux/tvbian/rockchip/drm-rockchip-vop2-rk3528-gamma-lut.patch
 linux/tvbian/rockchip/drm-rockchip-vop2-lut-port-sel-fields.patch
+linux/armbian/rockchip/7.3/rk3576-0010-drm-rockchip-vop2-fix-gamma-lut-write-mask.patch
 linux/tvbian/rockchip/drm-rockchip-vop2-rk3528-cluster-rotate.patch
 linux/tvbian/rockchip/media-rkvenc-rk3528-source-formats.patch
 linux/tvbian/rockchip/media-rkvenc-rk3528-more-sources.patch
