@@ -2019,3 +2019,11 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   asking for little: the `full` play's 15 s fed 315 packets, the decoder showed 311, then the test
   closed the browser. They are the layouts that paint 0 frames with no screen; VP9 in the same
   layouts decodes 60. The earlier round's play that stopped taking input is not reproduced here.
+- The M20 had no desktop all day: after each kexec greetd's greeter exited within 3 s, 5 times, and
+  greetd stopped at its start limit; `browser.py` read the missing session as no screen. Restarted
+  once, the greeter came up; `art` logged in by a `/run` greetd config, HDMI forced on with
+  `edid-boe-2256x1504.bin`.
+- On screen, the same build: HEVC and VP9 1080p60 pass 10 of 10 each, 59.2 to 60.0 of 60 shown,
+  every layout. The headless slow layouts were the missing screen. 4K60 fails in all 20: 16.8 to
+  40.9 shown, 47 to 59.8 decoded, 7 to 24 dropped a second, composited on Mali-450; HEVC MSE full
+  screen decoded nothing once.

@@ -19,12 +19,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
-- [ ] **HEVC through Chromium's V4L2 decoder runs slow in some layouts on the M20**: with the
-      revised 0039, HEVC decoded 0 to 17 a second in the layouts that paint nothing with no screen,
-      where VP9 decodes 60 (2026-12-18). meson-codecs 0090's prints show the decoder within the 7
-      buffers it reports, at most 2 references held back, every input wait cleared: Chromium asks
-      for few packets. Once a play stopped taking input with both OUTPUT buffers queued, not seen
-      again. Next: the same round with a screen, a desktop forced on an EDID.
+- [ ] **meson-vdec's HEVC stopped taking input once with both OUTPUT buffers queued**: one Chromium
+      play on the M20, headless, 6.18.68 debug (2026-12-18): no CAPTURE buffer ready, 2 of the 4
+      queued holding pictures waiting for display order. Not seen in 30 HEVC plays since, nor on
+      screen, where HEVC 1080p60 passes 10 of 10. meson-codecs 0090 (@debug) prints holds and input
+      waits; closed by a run long enough to have caught it.
 - [ ] **meson-vdec's single-buffer NV12 on GXLX2, at the layout it writes**: Chromium's own V4L2
       decoder decodes zero-copy only into `NV12`, and GXLX2 offered `NM12` alone, its single-buffer
       format once reporting the visible height while chroma sat after the coded one. meson-codecs

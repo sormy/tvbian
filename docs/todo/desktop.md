@@ -46,6 +46,12 @@ The order to a desk worth announcing, each step done before the next:
    driver's encode side tested with its decode.
 
 - [ ] **`tvb-desktop` on every family**: it installs onto the minimal image and logs in.
+- [ ] **The greeter comes up after a kexec** (High): on the M20, kexec'd into
+      6.18.68-tvb-meson64-debug, greetd's greeter exited within 3 s of each of 5 starts,
+      `greeter exited without creating a session`, until greetd's start limit; nothing from labwc or
+      gtkgreet in the journal. One `systemctl reset-failed greetd && systemctl start greetd` 8
+      minutes later brought it up (2026-12-18). Next: a cold boot, then a kexec, with the greeter's
+      output kept.
 - [ ] **A screen in standby costs the desktop nothing**: on the M20 an HDMI sink without an EDID
       sends a hotplug about every 10 s; labwc re-sends the outputs and `swaybg` redraws the SVG in
       pixman each time, 15 to 21 % of a core at idle. With it, `desktop.py` drops 23 and 7 of 600 in
@@ -265,11 +271,11 @@ decoder driver or in the VA driver.
       surface once. Debian's arm64 Chromium carries its own V4L2 decoder, stateful included, picked
       by `PreferV4L2VideoAcceleration`; it keeps the picture to buffer map, in the decoder's own
       buffers where CAPTURE's format is one the renderer takes. On the M20 with single-buffer `NV12`
-      offered (meson-codecs 0085 and 0086, held), H.264 plays on it: 1080p60 decoded 59.7 to 60.0 a
-      second in 10 of 10, headless (2026-12-18), and 4K30 chose `NV12` in 10 of 10. VP9 and HEVC
-      wait on the same (the `amlogic.md` todo); HEVC reaches the stateful decoder by
-      `chromium-gles2`'s patch 11. Next: those, then 4K60 as Amlogic FBC, which Chromium maps only
-      for Qualcomm's `QC08C`. Appendix below.
+      (meson-codecs 0085 to 0089) and CAPTURE up to the codec's maximum (0039), on screen (2256x1504
+      forced, 6.18.68 debug, 2026-12-18): HEVC and VP9 1080p60 pass 10 of 10 each, 59.2 to 60.0 of
+      60 shown. At 4K60 all 20 fail: 16.8 to 40.9 shown, 47 to 59.8 decoded, 7 to 24 dropped a
+      second; one HEVC MSE full-screen play decoded nothing. Next: 4K60 as Amlogic FBC, which
+      Chromium maps only for Qualcomm's `QC08C`. Appendix below.
 - [ ] **Chromium's V4L2 decoder converts a format its renderer does not take** (Medium): on the M20
       (6.18.68, `PreferV4L2VideoAcceleration`) H.264 from CAPTURE as `NM12` sets up an image
       processor, and CAPTURE is never allocated: no picture, 10 of 10 plays never report
@@ -612,12 +618,12 @@ to probe:
       lima's fragment interrupt and its encode thread 2.23 s: both wait on the GPU's jobs. A capture
       without the GPU needs the VPU's VDIN1 loopback as a writeback connector (`amlogic.md`).
 - [ ] **A stream from the H313 reaches 60 a second**: the released 6.18.68-1 lacks
-      `linux/tvbian/allwinner/0836` (built before it was committed), so its writeback captures every other
-      refresh, 30 a second. A kernel with it captures 60 a second, every picture new and in order
-      (`research/writeback-capture-rate`). On it a Sunshine `0009` stream receives 34.6 to 36.1 a
-      second (2026-12-16, kexec of a local build): the box is 82 % busy, and Sunshine's audio of a
-      silent desktop takes about 1.2 cores (perf, 2026-12-16): PipeWire's data loop 12.5 % of the
-      box, Sunshine's Opus encode 6.8 %, its audio sends 5.7 %, `pipewire-pulse` 3.6 %; 5 ms
+      `linux/tvbian/allwinner/0836` (built before it was committed), so its writeback captures every
+      other refresh, 30 a second. A kernel with it captures 60 a second, every picture new and in
+      order (`research/writeback-capture-rate`). On it a Sunshine `0009` stream receives 34.6 to
+      36.1 a second (2026-12-16, kexec of a local build): the box is 82 % busy, and Sunshine's audio
+      of a silent desktop takes about 1.2 cores (perf, 2026-12-16): PipeWire's data loop 12.5 % of
+      the box, Sunshine's Opus encode 6.8 %, its audio sends 5.7 %, `pipewire-pulse` 3.6 %; 5 ms
       packets, Moonlight's choice. Opus at Sunshine's settings takes 5.9 % of a core for silence. A
       5.3 ms period (`tvb-desktop`) cuts its missed cycles from 192 to 15 in 10 s. With
       `stream_audio = disabled`: 54.2 to 55.5 received, 57 % idle. On the released kernel
