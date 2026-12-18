@@ -7,24 +7,16 @@ below.
 
 The order work resumes in, from 2026-12-18; each step's own item holds its detail.
 
-1. **H313 remote wake**: `linux-sunxi/0840` (the frame that woke the system dropped) and the H313's
-   `common/powerkey.conf` line, both uncommitted, 👤 tested by the remote's power key: once to
-   sleep, once to wake. Then committed with the SRAM-link fix (thermal sensor bound again). Items:
-   `h96max-h313.md` High.
-2. **Rockchip BSP kernels' fixes**: `rk35xx` and `rk35xx-next` series, uncommitted in the tree
-   (dw-hdmi CEC guard, `stmmac` unicast, lima, v4l2-jpeg, videobuf2, pl330 04 and 06, dw_wdt).
-   Tested: dEQP, 10 min of audio, the 3518D's device-suspend test. Before the commit: the released
-   6.1's `va.damage.mpeg2` on the 3518D, the baseline for its `rk_vcodec alloc_task failed`.
-3. **X98H's power key** suspends, as its siblings' do, once its `s2idle` is tested (`x98h.md`).
-4. **M20 deep suspend**, Armbian's `linux-meson/general-add-Amlogic-Meson-GX-PM-Suspend` on an
+1. **X98H's power key** suspends, as its siblings' do, once its `s2idle` is tested (`x98h.md`).
+2. **M20 deep suspend**, Armbian's `linux-meson/general-add-Amlogic-Meson-GX-PM-Suspend` on an
    uncommitted `@debug` line of `meson64`'s series: the vendor's GX `pm.c` for what it hands BL30,
    then the vRTC alarm again; `mt7663s`'s suspend timeout (`amlogic.md`).
-5. **M2 Plus's device-suspend hang**, its SWT6621S first (`rk35xx.md`).
-6. **The whole family adopted**: `src/patch-sweep` `check` on each family's 7.3 tree, Rocket's NPU
+3. **M2 Plus's device-suspend hang**, its SWT6621S first (`rk35xx.md`).
+4. **The whole family adopted**: `src/patch-sweep` `check` on each family's 7.3 tree, Rocket's NPU
    included, normalized and backported to 6.x (below).
-7. **Four kernels**: `tvb-current`, `tvb-edge`, `tvb-rockchip-current`, `tvb-rockchip-edge`, with
+5. **Four kernels**: `tvb-current`, `tvb-edge`, `tvb-rockchip-current`, `tvb-rockchip-edge`, with
    the migration and the release's names (below).
-8. **The weekly sweep scheduled**: `patch-sweep` run each week, its `new-since-last.tsv` read and
+6. **The weekly sweep scheduled**: `patch-sweep` run each week, its `new-since-last.tsv` read and
    acted on.
 
 ## Open

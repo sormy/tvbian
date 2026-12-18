@@ -4,6 +4,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **A damaged MPEG-2 stream through VA leaves the kernel quiet on 6.1**: `va.damage.mpeg2` fails
+      on `rk_vcodec: mpp_process_task_default:589: alloc_task failed.` on the 3518D's released
+      6.1.172 and on the M2 Plus's 6.1 and 6.12 debug builds (2026-12-17), where the M2 Plus passed
+      it on 2026-12-10. Both boxes run a `0+local` `tvb-va-driver`. Next: the released driver on the
+      same case.
 - [ ] **The M2 Plus comes back from a device-suspend test on 6.1**: on 6.1.172-tvb-rk35xx-debug
       (2026-12-17, by `kexec_once.py`, with the adopted `dw_wdt`, `pl330` and `lima` fixes), three
       `pm_test=devices` suspends dropped SSH at once and the box stayed unreachable past 12 min:
