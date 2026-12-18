@@ -81,3 +81,15 @@ probes.
   reordered properties.
 - Nine compiled trees are byte-identical to the last commit. The X98H's differs in two phandle
   numbers and that order, the same by `semdiff.py`. `tests/dtcx2_boards.py`: all ten `same`.
+
+## 2026-12-18 — where a 5.4 image keeps `sys_config`
+
+- The X98H's flashing image, `backup/internet/`: its boot package (`sunxi-package`, at byte
+  0x135800) holds `u-boot`, `monitor`, `dtbo`, `optee` and `dtb`. Item `dtb` is the kernel's tree,
+  with no `sys_config` section; it does carry `hdmi_power0 = "aldo1"`.
+- `sys_config` is a tree inside item `u-boot`, 0xd1a4c into it, 18558 bytes: under `/soc@29000000`,
+  `power_sply@4500000c` (ALDO1 1.8 V, DLDO1 3.3 V), `key_boot_recovery@45000028` (`recovery_key` on
+  PH9, by U-Boot's own phandle for the pin controller), an empty `gpio_bias`, and the U-Boot-only
+  sections (`platform`, `target`, `card_boot`). The 4.9 U-Boot's merge writes the same sections
+  without the unit address.
+- The image also carries `sys_config.fex` as text, at byte 0xbe13.

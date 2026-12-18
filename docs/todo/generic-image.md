@@ -92,7 +92,7 @@ what the rest costs; the H313 is the first candidate.
 | Image                                         | Kernel | `sys_config` in             |
 | --------------------------------------------- | ------ | --------------------------- |
 | Tanix TX1's eMMC, `backup/`                   | 4.9    | U-Boot's `dtb`              |
-| X98H's `boot_package.fex`, `backup/internet/` | 5.4    | its own tree, beside U-Boot |
+| X98H's `boot_package.fex`, `backup/internet/` | 5.4    | a tree inside item `u-boot` |
 
 Both hold `power_sply`: ALDO1 1.8 V, DLDO1 3.3 V. X98H's also holds `key_boot_recovery` (PH9), and
 its `dtb` `hdmi_power0 = "aldo1"`. Neither names the radio's chip, and x98h's `gpio_bias` is empty.
