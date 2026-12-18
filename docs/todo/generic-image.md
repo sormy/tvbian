@@ -25,15 +25,15 @@ Once it boots every board we have, it replaces the per-board images; board direc
       USB stick's `aml_autoscript` (`docs/amlogic-burning-mode.md`), not yet tried as a first boot.
       Today a GXL box first needs `amlcmd`'s recipe over the OTG cable, or the serial prompt.
 - [ ] The boot before U-Boot, per SoC: each box's own DDR init, never one shipped for all.
-- [ ] The radio's chip by its SDIO ID, read by U-Boot at boot: it picks the Bluetooth node's
-      compatible and speed. The factory tree cannot say it (appendix); `tvb-install` reads it from
-      Linux, so this is only for the first boot's Bluetooth.
+- [ ] The radio's chip by its SDIO ID, read by U-Boot at boot and passed in `dtcx2_input`: a rule by
+      chip writes the Bluetooth node's compatible and speed and the power sequence's delays. The
+      factory tree cannot say it (appendix); `tvb-install` reads it from Linux, so this is only for
+      the first boot's Bluetooth. On the host, dtcx takes the same fact from the board's
+      `boards/<board>/sdio.conf`, and the radio hunks leave the board patches.
 - [ ] An H616 bank's rail from `PIO_POW_VAL`, read by U-Boot at boot: the bank's voltage, and the
       PMIC regulator `[power_sply]` sets to it. The factory's `gpio_bias` cannot say it (appendix).
 - [ ] A 5.4 box's `sys_config` into dtcx2 from our U-Boot: `dtcx2_stock_config`, then
-      `dtcx2_translate` with it, as the X98H's tree is built from `factory_config.dtb`. The HDMI 1.8
-      V rail stays in the board's patch: the kernel tree's `hdmi_power0` names it, but no rule yet
-      picks the 1.8 V one.
+      `dtcx2_translate` with it, as the X98H's tree is built from `factory_config.dtb`.
 - [ ] A block the box does not fit is turned off: stock leaves them on, and on the H96 Max 3518D the
       unfitted IR receiver costs a shared group-IRQ storm. U-Boot can read the Ethernet PHY's ID
       over MDIO; the IR receiver, SD slot, S/PDIF and analog audio have no probe yet.
