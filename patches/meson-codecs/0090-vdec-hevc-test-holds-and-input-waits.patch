@@ -1,0 +1,64 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Fri, 18 Dec 2026 13:12:29 -0500
+Subject: [PATCH] media: meson: vdec: hevc says when it holds a buffer and
+ input waits
+
+Debug only. A client's HEVC play through the stateful decoder stops
+taking input with both OUTPUT buffers queued. Print each CAPTURE
+buffer the codec keeps back as a reference, with how many it holds,
+and each packet frame-based HEVC turns away, with the CAPTURE buffers
+ready and the codec's pending count, to see what the decoder lacks.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ vdec/codec_hevc.c | 7 +++++++
+ vdec/esparser.c   | 6 +++++-
+ 2 files changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/vdec/codec_hevc.c b/vdec/codec_hevc.c
+index 3ac54c7..7ad0712 100644
+--- a/vdec/codec_hevc.c
++++ b/vdec/codec_hevc.c
+@@ -488,6 +488,7 @@ codec_hevc_hold_capture_buf(struct amvdec_session *sess,
+ 	struct codec_hevc *hevc = sess->priv;
+ 	struct hevc_frame *frame;
+ 	bool hold = false;
++	u32 held = 0;
+ 
+ 	if (!hevc)
+ 		return false;
+@@ -503,8 +504,14 @@ codec_hevc_hold_capture_buf(struct amvdec_session *sess,
+ 		}
+ 		break;
+ 	}
++	list_for_each_entry(frame, &hevc->ref_frames_list, list)
++		held += frame->requeued;
+ 	mutex_unlock(&hevc->lock);
+ 
++	if (hold)
++		dev_dbg(sess->core->dev, "held reference vbuf %u, %u held\n",
++			vbuf->vb2_buf.index, held);
++
+ 	return hold;
+ }
+ 
+diff --git a/vdec/esparser.c b/vdec/esparser.c
+index f46735a..9b61e86 100644
+--- a/vdec/esparser.c
++++ b/vdec/esparser.c
+@@ -329,8 +329,12 @@ esparser_queue_locked(struct amvdec_session *sess,
+ 	if (codec_ops->can_queue_input &&
+ 	    sess->fmt_out->pixfmt == V4L2_PIX_FMT_HEVC && sess->streamon_cap) {
+ 		if (!v4l2_m2m_num_dst_bufs_ready(sess->m2m_ctx) ||
+-		    esparser_vififo_get_free_space(sess) < payload_size)
++		    esparser_vififo_get_free_space(sess) < payload_size) {
++			dev_dbg(core->dev, "esparser: input waits, %u CAPTURE ready, %u pending\n",
++				v4l2_m2m_num_dst_bufs_ready(sess->m2m_ctx),
++				codec_ops->num_pending_bufs(sess));
+ 			return -EAGAIN;
++		}
+ 	} else if ((sess->fmt_out->pixfmt == V4L2_PIX_FMT_VP9 ||
+ 		    sess->fmt_out->pixfmt == V4L2_PIX_FMT_HEVC) &&
+ 		   sess->streamon_cap) {
+
