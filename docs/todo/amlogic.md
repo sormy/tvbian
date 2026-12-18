@@ -20,9 +20,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 ## High
 
 - [ ] **HEVC through Chromium's V4L2 decoder stalls in some plays with its buffers granted**: on the
-      M20 with CMA freed, 3 of 9 HEVC 1080p60 plays decoded 0, 5.8 and 16.4 a second, with CAPTURE
-      set up (`NV12`, 10 slots, the driver wanting 7) and no kernel error (2026-12-18). Next: the
-      buffers' owners during a stalled play, on the build with 0039's fix.
+      M20 with the revised 0039, 12 of 20 HEVC plays stalled at 0, about 6 or about 16 decoded a
+      second, where VP9 played 20 of 20 (2026-12-18). The decoder stops taking input with both
+      OUTPUT buffers queued: no CAPTURE buffer is ready, 2 of the 4 queued hold pictures waiting for
+      display order, and HEVC reports the DPB size, 7, as its minimum while holding back returned
+      references. Next: count the held-back buffers at the stall.
 - [ ] **meson-vdec's single-buffer NV12 on GXLX2, at the layout it writes**: Chromium's own V4L2
       decoder decodes zero-copy only into `NV12`, and GXLX2 offered `NM12` alone, its single-buffer
       format once reporting the visible height while chroma sat after the coded one. meson-codecs
