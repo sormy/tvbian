@@ -1067,3 +1067,8 @@
 - Reinstalled with `dpkg -i` from the host's `7.3.9-0+local` builds of 2026-12-16 (the kernel on the
   box is 2026-12-14's, same version): every module file back, next2 on the network again, and
   `display.py`'s `rotation` 17 passed, 3 refused, none wrong.
+
+## 2026-12-18 — `mode-maskrom` from the defaults
+
+- `mode-maskrom` now comes from the vendor 6.1 defaults: `reboot maskrom` is Rockchip's generic
+  path, untested on this box, not known broken. The tree gains only that property (`semdiff.py`).

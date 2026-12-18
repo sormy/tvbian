@@ -885,13 +885,12 @@
 			mode-charge = <0x5242c30b>;
 			mode-fastboot = <0x5242c309>;
 			mode-loader = <0x5242c301>;
-			/* Factory SPL reads this flag to enter Maskrom. */
-			mode-maskrom = <0xef08a53c>;
 			mode-normal = <0x5242c300>;
 			mode-recovery = <0x5242c303>;
 			mode-ums = <0x5242c30c>;
 			mode-panic = <0x5242c307>;
 			mode-watchdog = <0x5242c308>;
+			mode-maskrom = <0xef08a53c>;
 		};
 	};
 

@@ -789,6 +789,7 @@
 			mode-panic = <0x5242c307>;
 			mode-watchdog = <0x5242c308>;
 			phandle = <0xe1>;
+			mode-maskrom = <0xef08a53c>;
 		};
 	};
 

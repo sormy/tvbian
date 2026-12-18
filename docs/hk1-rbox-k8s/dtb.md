@@ -46,8 +46,7 @@ The other IR key tables stay as the factory wrote them, 24 codes unnamed.
 
 ## Not taken from the siblings
 
-| Graft                         | Why not                                      |
-| ----------------------------- | -------------------------------------------- |
-| `reboot-mode` `mode-maskrom`  | the factory SPL's handling of it is untested |
-| HDMI DDC as an `i2c-gpio` bus | HDMI fails at hot-plug detect first          |
-| LED labels `power`, `standby` | the box has no LEDs                          |
+| Graft                         | Why not                             |
+| ----------------------------- | ----------------------------------- |
+| HDMI DDC as an `i2c-gpio` bus | HDMI fails at hot-plug detect first |
+| LED labels `power`, `standby` | the box has no LEDs                 |

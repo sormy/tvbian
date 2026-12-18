@@ -15,16 +15,7 @@
  
  	aliases {
  		ethernet0 = &gmac0;
-@@ -957,6 +958,8 @@
- 			mode-charge = <0x5242c30b>;
- 			mode-fastboot = <0x5242c309>;
- 			mode-loader = <0x5242c301>;
-+			/* Factory SPL reads this flag to enter Maskrom. */
-+			mode-maskrom = <0xef08a53c>;
- 			mode-normal = <0x5242c300>;
- 			mode-recovery = <0x5242c303>;
- 			mode-ums = <0x5242c30c>;
-@@ -1082,8 +1085,8 @@
+@@ -1083,8 +1084,8 @@
  		             <GIC_SPI 90 IRQ_TYPE_LEVEL_HIGH>,
  		             <GIC_SPI 91 IRQ_TYPE_LEVEL_HIGH>;
  		interrupt-names = "gp", "gpmmu", "pp", "pp0", "ppmmu0", "pp1", "ppmmu1";
@@ -35,7 +26,7 @@
  		assigned-clocks = <&scmi_clk SCMI_CLK_GPU>;
  		assigned-clock-rates = <300000000>;
  		power-domains = <&power RK3528_PD_GPU>;
-@@ -1190,7 +1193,8 @@
+@@ -1191,7 +1192,8 @@
  		clocks = <&scmi_clk SCMI_CLK_GPU>;
  		clock-names = "bus";
  		operating-points-v2 = <&gpu_bus_opp_table>;
@@ -45,7 +36,7 @@
  		bus-supply = <&vdd_logic>;
  		phandle = <0xf4>;
  	};
-@@ -1967,42 +1971,42 @@
+@@ -1968,42 +1970,42 @@
  
  		ir_key1 {
  			rockchip,usercode = <0x4040>;
@@ -99,7 +90,7 @@
  			                     <0xbe KEY_1>, <0xba KEY_2>, <0xb2 KEY_3>, <0xbd KEY_4>,
  			                     <0xf9 KEY_5>, <0xb1 KEY_6>, <0xfc KEY_7>, <0xf8 KEY_8>,
  			                     <0xb0 KEY_9>, <0xb6 KEY_0>, <0xb5 KEY_BACKSPACE>;
-@@ -2010,86 +2014,87 @@
+@@ -2011,86 +2013,87 @@
  
  		ir_key4 {
  			rockchip,usercode = <0x7f80>;
@@ -212,7 +203,7 @@
  			                     <0xc6 BTN_4>, <0xd6 0xfb>, <0xd7 0x10e>, <0xcc 0xfc>,
  			                     <0xc3 BTN_8>, <0xd1 0xfd>, <0xd2 0xfe>, <0xd3 0xff>,
  			                     <0xd4 BTN_0>, <0xc7 0xfd>, <0xc8 0xfe>, <0xc9 0xff>,
-@@ -4627,6 +4632,8 @@
+@@ -4628,6 +4631,8 @@
  		pinctrl-names = "default";
  		pinctrl-0 = <&wifi_enable_h>, <&clkm1_32k_out>;
  		post-power-on-delay-ms = <200>;
@@ -221,7 +212,7 @@
  		reset-gpios = <&gpio3 RK_PB2 GPIO_ACTIVE_LOW>;
  		status = "okay";
  		phandle = <0x85>;
-@@ -4671,7 +4678,8 @@
+@@ -4672,7 +4677,8 @@
  		compatible = "gpio-leds";
  		phandle = <0x1d0>;
  
@@ -231,7 +222,7 @@
  			gpios = <&gpio4 RK_PC1 GPIO_ACTIVE_LOW>;
  			linux,default-trigger = "none";
  			default-state = "on";
-@@ -4679,7 +4687,7 @@
+@@ -4680,7 +4686,7 @@
  			retain-state-shutdown;
  		};
  

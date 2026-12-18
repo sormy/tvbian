@@ -24,7 +24,7 @@
  		center-supply = <&vdd_logic>;
  		phandle = <0xb1>;
  	};
-@@ -1069,8 +1070,8 @@
+@@ -1070,8 +1071,8 @@
  		             <GIC_SPI 90 IRQ_TYPE_LEVEL_HIGH>,
  		             <GIC_SPI 91 IRQ_TYPE_LEVEL_HIGH>;
  		interrupt-names = "gp", "gpmmu", "pp", "pp0", "ppmmu0", "pp1", "ppmmu1";
@@ -35,7 +35,7 @@
  		assigned-clocks = <&scmi_clk SCMI_CLK_GPU>;
  		assigned-clock-rates = <300000000>;
  		power-domains = <&power RK3528_PD_GPU>;
-@@ -1174,7 +1175,7 @@
+@@ -1175,7 +1176,7 @@
  		clocks = <&scmi_clk SCMI_CLK_GPU>;
  		clock-names = "bus";
  		operating-points-v2 = <&gpu_bus_opp_table>;
@@ -44,7 +44,7 @@
  		bus-supply = <&vdd_logic>;
  		phandle = <0xe4>;
  	};
-@@ -1688,12 +1689,15 @@
+@@ -1689,12 +1690,15 @@
  		clock-names = "baudclk", "apb_pclk";
  		reg-shift = <2>;
  		reg-io-width = <4>;
@@ -62,7 +62,7 @@
  	};
  
  	uart3: serial@ffa08000 {
-@@ -1929,14 +1933,14 @@
+@@ -1930,14 +1934,14 @@
  
  		ir_key1 {
  			rockchip,usercode = <0xff00>;
@@ -80,7 +80,7 @@
  			                     <0xf8 KEY_F14>, <0xaf KEY_F15>, <0xed KEY_VOLUMEDOWN>,
  			                     <0xee KEY_F16>, <0xb3 KEY_VOLUMEDOWN>,
  			                     <0xf1 KEY_VOLUMEDOWN>, <0xf2 KEY_VOLUMEDOWN>,
-@@ -1946,21 +1950,21 @@
+@@ -1947,21 +1951,21 @@
  
  		ir_key2 {
  			rockchip,usercode = <0x7f80>;
@@ -108,7 +108,7 @@
  			                     <0xbe KEY_1>, <0xba KEY_2>, <0xb2 KEY_3>, <0xbd KEY_4>,
  			                     <0xf9 KEY_5>, <0xb1 KEY_6>, <0xfc KEY_7>, <0xf8 KEY_8>,
  			                     <0xb0 KEY_9>, <0xb6 KEY_0>, <0xb5 KEY_BACKSPACE>;
-@@ -1968,13 +1972,13 @@
+@@ -1969,13 +1973,13 @@
  
  		ir_key4 {
  			rockchip,usercode = <0x4db2>;
@@ -124,7 +124,7 @@
  			                     <0x72 KEY_SETUP>, <0x7a 0xf9>, <0x79 0xfa>,
  			                     <0x77 0xfb>, <0x29 0xfc>, <0x32 0xfd>, <0x6e 0xfe>,
  			                     <0x7c 0xff>, <0x3c BTN_0>, <0x67 BTN_1>, <0x25 BTN_2>,
-@@ -1984,9 +1988,9 @@
+@@ -1985,9 +1989,9 @@
  
  		ir_key5 {
  			rockchip,usercode = <0x1608>;
@@ -136,7 +136,7 @@
  			                     <0x0c KEY_VOLUMEDOWN>, <0x23 KEY_POWER>,
  			                     <0x45 KEY_MUTE>, <0x44 KEY_MENU>, <0x78 KEY_1>,
  			                     <0x77 KEY_2>, <0x76 KEY_3>, <0x75 KEY_4>, <0x74 KEY_5>,
-@@ -1997,17 +2001,17 @@
+@@ -1998,17 +2002,17 @@
  		};
  
  		ir_key6 {
@@ -160,7 +160,7 @@
  			                     <0x6c KEY_HIRAGANA>, <0x33 KEY_HENKAN>,
  			                     <0x71 KEY_KATAKANAHIRAGANA>, <0x70 KEY_MUHENKAN>,
  			                     <0x37 KEY_KPJPCOMMA>;
-@@ -2015,13 +2019,13 @@
+@@ -2016,13 +2020,13 @@
  
  		ir_key7 {
  			rockchip,usercode = <0x4cb3>;
@@ -176,7 +176,7 @@
  			                     <0x72 KEY_SETUP>, <0x7a 0xf9>, <0x79 0xfa>,
  			                     <0x77 0xfb>, <0x29 0xfc>, <0x32 0xfd>, <0x6e 0xfe>,
  			                     <0x7c 0xff>, <0x3c BTN_0>, <0x67 BTN_1>, <0x25 BTN_2>,
-@@ -2031,53 +2035,53 @@
+@@ -2032,53 +2036,53 @@
  
  		ir_key8 {
  			rockchip,usercode = <0xdd22>;
@@ -246,7 +246,7 @@
  		};
  	};
  
-@@ -4313,7 +4317,7 @@
+@@ -4314,7 +4318,7 @@
  		phandle = <0x1bd>;
  
  		vol-up-key {
@@ -255,7 +255,7 @@
  			linux,code = <KEY_VENDOR>;
  			press-threshold-microvolt = <1750>;
  		};
-@@ -4581,7 +4585,9 @@
+@@ -4582,7 +4586,9 @@
  		compatible = "mmc-pwrseq-simple";
  		pinctrl-names = "default";
  		pinctrl-0 = <&wifi_reset>, <&clkm0_32k_out>;
@@ -266,7 +266,7 @@
  		phandle = <0x7c>;
  	};
  
-@@ -4602,18 +4608,67 @@
+@@ -4603,18 +4609,67 @@
  		rockchip,grf = <&grf>;
  		wifi_chip_type = "rtl8822cs";
  		pinctrl-names = "default";

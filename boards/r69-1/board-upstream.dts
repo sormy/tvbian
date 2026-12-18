@@ -344,8 +344,6 @@
 	mode-ums = <0x5242c30c>;
 	mode-panic = <0x5242c307>;
 	mode-watchdog = <0x5242c308>;
-	/* `reboot maskrom` from the OS: the factory SPL reads this register
-	 * on the way up and hands to the BootROM — no button, no serial */
 	mode-maskrom = <0xef08a53c>;
 };
 

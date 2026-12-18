@@ -16,17 +16,7 @@
  
  	aliases {
  		ethernet0 = &gmac0;
-@@ -783,6 +785,9 @@
- 			mode-charge = <0x5242c30b>;
- 			mode-fastboot = <0x5242c309>;
- 			mode-loader = <0x5242c301>;
-+			/* `reboot maskrom` from the OS: the factory SPL reads this register
-+			 * on the way up and hands to the BootROM — no button, no serial */
-+			mode-maskrom = <0xef08a53c>;
- 			mode-normal = <0x5242c300>;
- 			mode-recovery = <0x5242c303>;
- 			mode-ums = <0x5242c30c>;
-@@ -908,8 +913,8 @@
+@@ -909,8 +911,8 @@
  		             <GIC_SPI 90 IRQ_TYPE_LEVEL_HIGH>,
  		             <GIC_SPI 91 IRQ_TYPE_LEVEL_HIGH>;
  		interrupt-names = "gp", "gpmmu", "pp", "pp0", "ppmmu0", "pp1", "ppmmu1";
@@ -37,7 +27,7 @@
  		assigned-clocks = <&scmi_clk SCMI_CLK_GPU>;
  		assigned-clock-rates = <300000000>;
  		power-domains = <&power RK3528_PD_GPU>;
-@@ -1753,42 +1758,42 @@
+@@ -1754,42 +1756,42 @@
  
  		ir_key1 {
  			rockchip,usercode = <0x4040>;
@@ -91,7 +81,7 @@
  			                     <0xbe KEY_1>, <0xba KEY_2>, <0xb2 KEY_3>, <0xbd KEY_4>,
  			                     <0xf9 KEY_5>, <0xb1 KEY_6>, <0xfc KEY_7>, <0xf8 KEY_8>,
  			                     <0xb0 KEY_9>, <0xb6 KEY_0>, <0xb5 KEY_BACKSPACE>;
-@@ -1796,83 +1801,84 @@
+@@ -1797,83 +1799,84 @@
  
  		ir_key4 {
  			rockchip,usercode = <0x7f80>;
@@ -201,7 +191,7 @@
  			                     <0xc6 BTN_4>, <0xd6 0xfb>, <0xd7 0x10e>, <0xcc 0xfc>,
  			                     <0xc3 BTN_8>, <0xd1 0xfd>, <0xd2 0xfe>, <0xd3 0xff>,
  			                     <0xd4 BTN_0>, <0xc7 0xfd>, <0xc8 0xfe>, <0xc9 0xff>,
-@@ -4314,6 +4320,8 @@
+@@ -4315,6 +4318,8 @@
  		pinctrl-names = "default";
  		pinctrl-0 = <&wifi_enable_h>, <&clkm1_32k_out>;
  		post-power-on-delay-ms = <200>;
@@ -210,7 +200,7 @@
  		reset-gpios = <&gpio3 RK_PB2 GPIO_ACTIVE_LOW>;
  		status = "okay";
  		phandle = <0x79>;
-@@ -4358,7 +4366,9 @@
+@@ -4359,7 +4364,9 @@
  		compatible = "gpio-leds";
  		phandle = <0x1c7>;
  
@@ -221,7 +211,7 @@
  			gpios = <&gpio4 RK_PC1 GPIO_ACTIVE_LOW>;
  			linux,default-trigger = "none";
  			default-state = "on";
-@@ -4366,7 +4376,8 @@
+@@ -4367,7 +4374,8 @@
  			retain-state-shutdown;
  		};
  

@@ -613,3 +613,5 @@ The vendor kernel, 6.1: its patches and fixes.
   - The LED renames and keymaps, which a default cannot write.
 - Each patch lost 1 to 2 more hunks (16 to 31 lines). The compiled trees change only by the empty
   `/chosen`.
+- `mode-maskrom` joined the vendor 6.1 defaults: the HK1 had left it out only as untested. Five
+  patches lost a hunk; the HK1's tree gains the property, the rest compile unchanged.
