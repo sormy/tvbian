@@ -16,9 +16,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       interrupt carries the wake but `meson-gx-mmc` never arms it as a wake source, and `btmtksdio`
       keeps the card powered only in runtime suspend. The other route is the combo chip's host-wake
       GPIO 100, which needs the chip-side pin for the low-power command. Until one works, the M20's
-      keys ignore suspend and poweroff. For the GPIO route, `irq-meson-gpio` offers no wake:
-      Armbian's edge 7.3 (2026-12-17) carries `general-irqchip-meson-gpio-allow-wakeup.patch`
-      (`IRQCHIP_SKIP_SET_WAKE`).
+      keys ignore suspend and poweroff. For the GPIO route, `irq-meson-gpio` now lets a GPIO
+      interrupt wake (`linux-meson/general-irqchip-meson-gpio-allow-wakeup`, in `meson64`).
 
 ## Low
 

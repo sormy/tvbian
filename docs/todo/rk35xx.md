@@ -19,25 +19,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       same three `pm_test=devices` suspends pass on the released 6.1.172 and on the debug build with
       the fixes alike: `rc=0`, same boot, 3 counted. So not those fixes on the RK3528 itself; the M2
       Plus's own parts, its SWT6621S on SDIO first, are what differ.
-- [ ] **6.1's dw-hdmi hotplug with no CEC adapter**: `repo_hpd_event()` reads
-      `hdmi->cec_adap->devnode` though the adapter is optional. Armbian's `rk-6.1-rkr7.2` guards it
-      with `cec_is_registered()` (`45d3aa003`). Next: whether any of our 6.1 trees leaves CEC off.
-- [ ] **`pl330` cyclic DMA without underruns**, which carries I2S and S/PDIF: Armbian (2026-12-17)'s
-      `rockchip64` carries `general-pl330-01-fix-periodic-transfers`,
-      `-05-fix-unbalanced-power-down` and `-06-fix-buffer-underruns`; mainline lacks them. Next:
-      `xrun`s on a long HDMI playback on next2.
-- [ ] **`dw_wdt` across suspend**: Armbian (2026-12-17)'s `rockchip64` carries seven watchdog fixes
-      that assert its reset over system suspend and keep it deasserted when resume fails. Next:
-      next2's watchdog after a suspend cycle.
 - [ ] **`rk35xx-next` on Rockchip's newest 6.12**: `armbian/linux-rockchip`'s `rk-6.12-rkr1.1`
       carries 389 commits by Rockchip, to 2026-09-29, missing from `rockchip-linux/kernel`'s
       `develop-6.12` (June), which `rk35xx-next` follows: VOP2 writeback, dw-hdmi, DMC devfreq, MPP
       and RGA fixes, and the RK3528's PWM clock source. Where Rockchip publishes them is the owner's
       call (`docs/sources.md`).
-- [ ] **6.1's GMAC passes a secondary unicast address**: `stmmac` claims `IFF_UNICAST_FLT` on the
-      RK3528's core, which has no extra address registers, so a macvlan or bridge port gets no
-      unicast. Armbian's `rk-6.1-rkr7.2` carries `7a450901b` ("net: stmmac: don't claim
-      IFF_UNICAST_FLT without address registers"), with `6a0a08dbd` for the PHY on resume.
 - [ ] **The 3518D's display does not underrun under a 4K60 video.** Seen once, 2026-12-17, on
       6.1.172: Chromium's H.264 4K60 through MSE, full screen at 2256x1504 (test EDID), 10 underrun
       messages, 59.9 on screen; not in 89 other 4K60 plays on it that night.

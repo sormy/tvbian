@@ -31,9 +31,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
-- [ ] **HDMI audio's CTS/N set once its clock runs**: Armbian (2026-12-17)'s `meson64` carries
-      `general-drm-dw-hdmi-call-hdmi_set_cts_n-after-clock.patch` for every dw-hdmi Amlogic SoC.
-      Next: whether the M20's sound starts on each mode change.
 - [ ] **Aborted H.264 sessions never hang the box**: Medium: it takes hours of decoding stalled and
       aborted H.264 sessions, which normal playback does not do. Twice on 2026-12-15 the M20
       (6.18.68-1) reset by its watchdog mid-way through the VA suite, once after
