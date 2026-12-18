@@ -303,6 +303,8 @@ def dts_files(origin: str, folder: Path, entry: PathEntry) -> list[Patch]:
 
 def apply(tree: Path, source: Path, first_file: str) -> str:
     """applies, upstream (already in the tree), present (a dts file there), or conflict."""
+    # patch runs in the tree: a path relative to here would find no file there
+    source = source.resolve()
     if source.suffix != ".patch":
         target = tree / first_file
         if target.exists():

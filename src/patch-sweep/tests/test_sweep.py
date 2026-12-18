@@ -1,5 +1,7 @@
 """A patch's subject, key, kind and family; a folder's order; a report against our patches."""
 
+import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -102,6 +104,31 @@ class Rows(unittest.TestCase):
             path = Path(name) / "report.tsv"
             sweep.write(path, [row])
             self.assertEqual(sweep.read(path), [row])
+
+
+class Apply(unittest.TestCase):
+    def test_a_relative_patch_path_applies_in_the_tree(self) -> None:
+        patch = PATCH.replace("@@ -1,3 +1,4 @@", "@@ -1 +1,2 @@")
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            tree = root / "tree"
+            (tree / "drivers/gpu/drm/lima").mkdir(parents=True)
+            (tree / "drivers/gpu/drm/lima/lima_gp.c").write_text("a\n")
+            for command in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "base"]):
+                subprocess.run(
+                    ["git", "-c", "user.email=t@t", "-c", "user.name=t", *command],
+                    cwd=tree,
+                    check=True,
+                )
+            (root / "fix.patch").write_text(patch)
+            here = Path.cwd()
+            os.chdir(root)
+            try:
+                status = sweep.apply(tree, Path("fix.patch"), "")
+            finally:
+                os.chdir(here)
+            self.assertEqual(status, "applies")
+            self.assertEqual((tree / "drivers/gpu/drm/lima/lima_gp.c").read_text(), "a\nb\n")
 
 
 if __name__ == "__main__":
