@@ -2,14 +2,14 @@ Subject: [PATCH] auxdisplay: build TM16xx I2C against TVBian kernels
 
 diff --git a/drivers/auxdisplay/Kbuild b/drivers/auxdisplay/Kbuild
 new file mode 100644
-index 0000000..e26590f
+index 0000000..fbb7817
 --- /dev/null
 +++ b/drivers/auxdisplay/Kbuild
-@@ -0,0 +1,14 @@
+@@ -0,0 +1,20 @@
 +# SPDX-License-Identifier: GPL-2.0
 +ccflags-y += -include $(src)/tm16xx_compat.h
 +
-+obj-m += tm16xx.o tm16xx_i2c.o
++obj-m += tm16xx.o tm16xx_i2c.o tm16xx_spi.o
 +tm16xx-y := tm16xx_core.o
 +
 +ifeq ($(VERSION).$(PATCHLEVEL),6.1)
@@ -18,6 +18,12 @@ index 0000000..e26590f
 +
 +ifneq ($(filter 6.1 6.12,$(VERSION).$(PATCHLEVEL)),)
 +ccflags-y += -DTVB_TOKEN_NAMESPACE
++endif
++
++# ours where the kernel's lacks linedisp_attach, as 6.x's does, or is not built
++ifeq ($(VERSION),6)
++obj-m += line-display.o
++else ifeq ($(CONFIG_LINEDISP),)
 +obj-m += line-display.o
 +endif
 diff --git a/drivers/auxdisplay/line-display.c b/drivers/auxdisplay/line-display.c
@@ -169,6 +175,16 @@ index 29031ce..0e916a1 100644
 @@ -330,4 +334,4 @@ module_i2c_driver(tm16xx_i2c_driver);
  MODULE_AUTHOR("Jean-François Lessard");
  MODULE_DESCRIPTION("TM16xx-i2c LED Display Controllers");
+ MODULE_LICENSE("GPL");
+-MODULE_IMPORT_NS("TM16XX");
++MODULE_IMPORT_NS(TM16XX_NAMESPACE);
+diff --git a/drivers/auxdisplay/tm16xx_spi.c b/drivers/auxdisplay/tm16xx_spi.c
+index 9bd3882..c245919 100644
+--- a/drivers/auxdisplay/tm16xx_spi.c
++++ b/drivers/auxdisplay/tm16xx_spi.c
+@@ -395,4 +395,4 @@ module_spi_driver(tm16xx_spi_driver);
+ MODULE_AUTHOR("Jean-François Lessard");
+ MODULE_DESCRIPTION("TM16xx-spi LED Display Controllers");
  MODULE_LICENSE("GPL");
 -MODULE_IMPORT_NS("TM16XX");
 +MODULE_IMPORT_NS(TM16XX_NAMESPACE);

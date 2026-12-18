@@ -87,7 +87,7 @@ Marks show what the files prove. Anything that needs a running box stays ❓ unt
 | USB host                |  ❓  | one VBUS switch, PH8, for every port                                         |
 | S/PDIF                  |  ❓  | the controller only; no card yet                                             |
 | remote                  |  ✅  | a user's unit, 2026-12-17: 23 buttons, each its own key; APP, KD, cog unseen |
-| front panel             |  ❌  | a user's unit, 2026-12-17: dark, no node; the node now in, `tm16xx` not yet  |
+| front panel             |  ❓  | the node and `tm16xx` in since a user's unit was dark, 2026-12-17            |
 | LEDs                    |  ❓  | PH6 power, PH7 standby, colours unknown                                      |
 | recovery button         |  ❓  | PH9, stock's `sys_config` `recovery_key`; FEL in U-Boot                      |
 

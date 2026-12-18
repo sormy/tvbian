@@ -226,3 +226,5 @@ colon. The aging test lights addresses 0, 2, 4, 6, 10 and 12, every icon but the
 - `tools/dtcx` took a digit's `segments` for phandles; it now knows them as numbers.
 - `tvb-tm16xx-modules` gains the SPI backend and builds for every kernel; not yet built for
   `sunxi64`. Untested: no X98H here.
+- Later the same day: `tvb-tm16xx-modules` built on all seven kernels, with `tm16xx_spi.ko`; on the
+  M20's 6.18 the meson64 build's four modules load and unload without a symbol error.
