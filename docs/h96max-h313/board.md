@@ -83,7 +83,7 @@ In the bring-up checklist's order, each kernel's mark side by side; numbers read
 | s2idle 20 s               | ✅  | ✅  | RTC wake, same boot                                |
 | s2idle 100 s              | ✅  | ✅  | RTC wake, same boot, Wi-Fi associated              |
 | s2idle after Wi-Fi reload | ✅  | ✅  | 3 of 3 after a full reload, Wi-Fi back each time   |
-| s2idle, remote wake       | ✅  | ❓  | power key, same boot, Wi-Fi back                   |
+| s2idle, remote wake       | ✅  | ❓  | power key, same boot, Wi-Fi back; awake after it   |
 | deep suspend              | ❌  | ❌  | H616: no SCPI; s2idle only                         |
 | RTC                       | ✅  | ✅  | `sun6i-rtc` keeps time                             |
 | HDMI planes and compose   | ✅  | ✅  | display.py 35/35 with writeback                    |

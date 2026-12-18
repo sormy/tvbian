@@ -1593,3 +1593,14 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 - The short side is the download, whose rate the access point picks; the Mac's own link is in the
   path. One sample a boot says nothing of whether it lasts the boot. Next: on a short boot, the
   download repeated for minutes, and the Mac's link read alongside.
+
+## 2026-12-18 — the power key suspends, and the wake press stays a wake
+
+- The H313's `package.list` lacked `common/powerkey.conf`: `logind`'s default powered it off on any
+  power key, and another box's remote, sharing the table, powered it off from across the room. With
+  the file, a short press suspends (`s2idle`) and a long press powers off, as on its siblings.
+- Then each wake suspended again: the waking NEC frame was decoded ~77 ms after `PM: suspend exit`
+  and `logind` read `Power key pressed short`; 7 suspends a boot, 1–2 s awake each.
+- `linux-sunxi/0840` drops what the receiver takes in while `pm_suspend_in_progress()`: the frame
+  loses its leader, and its repeats find no key to repeat. 6.18.68 debug by `kexec_once.py`, 👤 the
+  remote's power key twice: 2 suspends, 2 resumes, no `Power key pressed short` after either.
