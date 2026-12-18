@@ -18,8 +18,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       second; Chromium's log clean; 1 of 30 plays. Not on 6.1 or 6.12 in 120 plays that day. Three
       more rounds on that next2: 1 of 90, VP9 `overlay`, the same: 0.0 shown, the media clock at
       0.00x, 59.8 decoded. Both of the day's have the video's clock stopped: the page shows nothing
-      because the media time never moves. Next: Chromium's pipeline, audio and video renderer logs
-      on a frozen play.
+      because the media time never moves. With Chromium's pipeline, audio and video renderer logs on
+      (`browser.py`'s `--vmodule`), 30 more VP9 plays: no freeze. Next: those logs from the next
+      frozen play.
 
 ## Medium
 
