@@ -21,7 +21,7 @@ Translated from the stock Android 12 tree (Allwinner's 5.4 kernel) to mainline 6
 | AV         | the TV encoder, enabled                            | the AV jack, `pcb-top.webp` |
 | LEDs       | PH6 power, active-low; PH7 standby                 | factory `gpio_para`         |
 | Recovery   | PH9, `gpio-keys` `KEY_VENDOR`                      | `sys_config` `recovery_key` |
-| IR         | PH10, `rc-x98h`: 27 of the remote's 30 keys        | stock `customer_ir_fe01.kl` |
+| IR         | PH10, `rc-x98h`: 12 stock remotes, 342 keys        | stock `customer_ir_*.kl`    |
 | Addresses  | `ethernet0` EMAC1, `ethernet1` Wi-Fi, `bluetooth0` | U-Boot's MACs               |
 | Crash log  | `ramoops` at 0x7e000000                            | the family's                |
 

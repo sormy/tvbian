@@ -24,34 +24,34 @@
 
 ## Changed
 
-| Change                                     | Why                                                     |
-| ------------------------------------------ | ------------------------------------------------------- |
-| vendor-only nodes gone                     | no mainline binding                                     |
-| pin groups: `pins`, `function`, `bias-*`   | U-Boot skips the legacy `allwinner,*` names             |
-| uart0: no drive strength                   | vendor `0xffffffff` reads as 0 mA                       |
-| `mmc2` `allwinner,sample-delay = <20>`     | stock's DDR52 tuning; `linux-sunxi/0044`                |
-| PMIC rails: the vendor's span              | boot voltages stand; DCDC2 held to the CPU's OPPs       |
-| GPU and other zones: 110 °C critical       | no cooling map, as mainline                             |
-| `mmc0` (SD) kept, disabled                 | `sunxi-u-boot.dtsi` aliases it; no slot is fitted       |
-| `secmon@40000000` reserved                 | TF-A's BL31, in the vendor's secure window              |
-| `ramoops@7e000000`, 1 MiB                  | the crash log, in the rank the DRAM fix made whole      |
-| display engine and `hdmi-connector`        | mainline's H616 display pipeline                        |
-| `deinterlace@1420000`, IOMMU master 1      | the factory's `di` on mainline's DI300 binding          |
-| `video-codec@1c0e000`, `ve_sram`           | the factory's `ve@01c0e000`, for Cedrus                 |
-| mixer0 `iommus = <&iommu 0>`, `0707`       | mixer 0 is the DRM device's DMA device                  |
-| `audio-hub@5097000`, `sound-hdmi`          | HDMI audio, LibreELEC's hub; DAI 1 the HDMI's           |
-| `&hdmi` `#sound-dai-cells = <0>`           | the hub's codec                                         |
-| `ir@7040000` `linux,rc-map-name`           | the stock remote: `rc-tanix-tx1-v2`, `linux-sunxi/0088` |
-| `planes@100000` `iommus`, beside mixer0's  | buffers map through it; one IOMMU group                 |
-| `tcon-top` TV1 clocks and output           | the TCON-TOP driver reads `tcon-top-tv1`                |
-| `ve_sram` `allwinner,sun50i-h616-ve-sram`  | upstream's name, on both kernels by `0046`              |
-| `tcon_tv1`, TCON-TOP TV1 endpoints         | the composite path: mixer1, TCON-TV1, the encoder       |
-| `tv-encoder@6524000`, top at `0x06520000`  | the AV jack's composite; PLL-VIDEO1 at 216 MHz          |
-| SID `tve-calibration@2c`                   | the encoder's DAC calibration, from the efuse           |
-| CPU OPPs: stock's, `opp-microvolt-speed4`  | stock's ladder for SID `0x5c00`, to 1344 MHz at 1.12 V  |
-| alias `ethernet0` on `wifi@1`              | U-Boot's stable Wi-Fi MAC                               |
-| pin banks on the rails `PIO_POW_VAL` reads | PC and PG measure 3.3 V; stock names no bank supply     |
-| `mmc2` `vqmmc-supply` on DLDO1             | its bank, PC, at 3.3 V; stock's ALDO1 set it to 1.8 V   |
+| Change                                     | Why                                                       |
+| ------------------------------------------ | --------------------------------------------------------- |
+| vendor-only nodes gone                     | no mainline binding                                       |
+| pin groups: `pins`, `function`, `bias-*`   | U-Boot skips the legacy `allwinner,*` names               |
+| uart0: no drive strength                   | vendor `0xffffffff` reads as 0 mA                         |
+| `mmc2` `allwinner,sample-delay = <20>`     | stock's DDR52 tuning; `linux-sunxi/0044`                  |
+| PMIC rails: the vendor's span              | boot voltages stand; DCDC2 held to the CPU's OPPs         |
+| GPU and other zones: 110 °C critical       | no cooling map, as mainline                               |
+| `mmc0` (SD) kept, disabled                 | `sunxi-u-boot.dtsi` aliases it; no slot is fitted         |
+| `secmon@40000000` reserved                 | TF-A's BL31, in the vendor's secure window                |
+| `ramoops@7e000000`, 1 MiB                  | the crash log, in the rank the DRAM fix made whole        |
+| display engine and `hdmi-connector`        | mainline's H616 display pipeline                          |
+| `deinterlace@1420000`, IOMMU master 1      | the factory's `di` on mainline's DI300 binding            |
+| `video-codec@1c0e000`, `ve_sram`           | the factory's `ve@01c0e000`, for Cedrus                   |
+| mixer0 `iommus = <&iommu 0>`, `0707`       | mixer 0 is the DRM device's DMA device                    |
+| `audio-hub@5097000`, `sound-hdmi`          | HDMI audio, LibreELEC's hub; DAI 1 the HDMI's             |
+| `&hdmi` `#sound-dai-cells = <0>`           | the hub's codec                                           |
+| `ir@7040000` `linux,rc-map-name`           | every stock remote: `rc-tanix-tx1-v2`, `linux-sunxi/0088` |
+| `planes@100000` `iommus`, beside mixer0's  | buffers map through it; one IOMMU group                   |
+| `tcon-top` TV1 clocks and output           | the TCON-TOP driver reads `tcon-top-tv1`                  |
+| `ve_sram` `allwinner,sun50i-h616-ve-sram`  | upstream's name, on both kernels by `0046`                |
+| `tcon_tv1`, TCON-TOP TV1 endpoints         | the composite path: mixer1, TCON-TV1, the encoder         |
+| `tv-encoder@6524000`, top at `0x06520000`  | the AV jack's composite; PLL-VIDEO1 at 216 MHz            |
+| SID `tve-calibration@2c`                   | the encoder's DAC calibration, from the efuse             |
+| CPU OPPs: stock's, `opp-microvolt-speed4`  | stock's ladder for SID `0x5c00`, to 1344 MHz at 1.12 V    |
+| alias `ethernet0` on `wifi@1`              | U-Boot's stable Wi-Fi MAC                                 |
+| pin banks on the rails `PIO_POW_VAL` reads | PC and PG measure 3.3 V; stock names no bank supply       |
+| `mmc2` `vqmmc-supply` on DLDO1             | its bank, PC, at 3.3 V; stock's ALDO1 set it to 1.8 V     |
 
 The sample delay is this unit's; another unit may tune differently.
 

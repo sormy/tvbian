@@ -304,6 +304,29 @@ NEC, address 0x80; the stock remote is the Tanix TX3 mini's. `linux-sunxi/0088`,
 | ⌫                   | `0x8044`                            | `KEY_BACKSPACE`                    |
 | 1/a                 | `0x8058`                            | `KEY_SUBTITLE`                     |
 
+## IR keys left unmapped
+
+`remote-mapper` leaves these keys out of `rc-tanix-tx1-v2`. Stock names each by a generic key (`F5`,
+`CALL`, a raw code), which only the printed label explains, or by a TV key the canonical keymap has
+no key for yet (`INFO`, `ZOOM_IN`). The other keys of every stock remote are mapped: 65 of 386 left,
+read from stock firmware 2026-12-17. A key here is mapped from a report of the scancode
+`ir-keytable -t` prints and the button's label.
+
+| Table                 | Usercode | Left     | Stock's names                                                                                                                                       |
+| --------------------- | -------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `customer_ir_2992.kl` | `0x2992` | 1 of 36  | `TV_SYSTEM`                                                                                                                                         |
+| `customer_ir_4040.kl` | `0x4040` | 1 of 25  | `APP_VIDEO`                                                                                                                                         |
+| `customer_ir_4cb3.kl` | `0x4cb3` | 6 of 39  | `EXPAND`, `AUDIO`, `FAVOURITE`, `POUND`, `LOOP`, `STAR`                                                                                             |
+| `customer_ir_7f80.kl` | `0x7f80` | 1 of 32  | `ENTER`                                                                                                                                             |
+| `customer_ir_9f00.kl` | `0x9f00` | 13 of 48 | `TV_SYSTEM`, `HELP`, `LOOP`, `ZOOM_IN`, `INFO`, `EXPAND`, `FAVOURITE`, `BROWSER`, `AUDIO`, `SUBTITLE`, `MOVIE`, `ZOOM_OUT`, `APPS`                  |
+| `customer_ir_ba04.kl` | `0xba04` | 1 of 1   | `F10`                                                                                                                                               |
+| `customer_ir_bc00.kl` | `0xbc00` | 2 of 32  | `TV_SYSTEM`, `HISENSE_FAC_NEC_DMP`                                                                                                                  |
+| `customer_ir_dd22.kl` | `0xdd22` | 9 of 42  | `FORWARD`, `AVR_POWER`, `PAGE_DOWN`, `MUSIC`, `MUTE`, `STAR`, `AVR_INPUT`, `POUND`, `PAGE_UP`                                                       |
+| `customer_ir_fb04.kl` | `0xfb04` | 9 of 39  | `TV_SYSTEM`, `HELP`, `EXPAND`, `FAVOURITE`, `BROWSER`, `SUBTITLE`, `MOVIE`, `ZOOM_OUT`, `APPS`                                                      |
+| `customer_ir_fc00.kl` | `0xfc00` | 11 of 12 | `HISENSE_FAC_NEC_M`, `HISENSE_FAC_NEC_MAC`, `HISENSE_FAC_NEC_AGING`, `F2`, `HISENSE_FAC_NEC_OK`, `F4`, `HISENSE_FAC_NEC_IP`, `F7`, `F5`, `F3`, `F1` |
+| `customer_ir_fe01.kl` | `0xfe01` | 6 of 33  | `CALENDAR`, `APPS`, `ZOOM_IN`, `ZOOM_OUT`, `INFO`, `CALCULATOR`                                                                                     |
+| `customer_ir_ff00.kl` | `0xff00` | 5 of 35  | `ENTER`, `APPS`, `MOVIE`, `FAVOURITE`, `TV`                                                                                                         |
+
 ## Quirks
 
 - **RAM:** two ranks, each 3/4 populated. Mainline's H616 DRAM driver left a hole at `0x70000000`;

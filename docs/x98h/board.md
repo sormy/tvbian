@@ -139,7 +139,30 @@ on their link and USB on a device plugged in; the card and APPS icons stay dark.
 
 `rc-x98h` maps 27 of the 30 keys, taken from stock's `customer_ir_fe01.kl` (NEC address 0x01). The
 APP, KD and cog keys send some of stock's F1–F11, MUSIC and EXPLORER codes. Which ones needs a press
-on a real remote.
+on a real remote. The keymap also holds the 11 other remotes stock knows, each key as its layout
+reads.
+
+## IR keys left unmapped
+
+`remote-mapper` leaves these keys out of `rc-x98h`. Stock names each by a generic key (`F5`, `CALL`,
+a raw code), which only the printed label explains, or by a TV key the canonical keymap has no key
+for yet (`INFO`, `ZOOM_IN`). The other keys of every stock remote are mapped: 72 of 414 left, read
+from stock firmware 2026-12-17. A key here is mapped from a report of the scancode `ir-keytable -t`
+prints and the button's label.
+
+| Table                 | Usercode | Left     | Stock's names                                                                                                                                       |
+| --------------------- | -------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `customer_ir_2992.kl` | `0x2992` | 1 of 36  | `TV_SYSTEM`                                                                                                                                         |
+| `customer_ir_4cb3.kl` | `0x4cb3` | 6 of 39  | `EXPAND`, `AUDIO`, `FAVOURITE`, `POUND`, `LOOP`, `STAR`                                                                                             |
+| `customer_ir_7f00.kl` | `0x7f00` | 2 of 27  | `TV_INPUT`, `INFO`                                                                                                                                  |
+| `customer_ir_9f00.kl` | `0x9f00` | 13 of 48 | `TV_SYSTEM`, `HELP`, `LOOP`, `ZOOM_IN`, `INFO`, `EXPAND`, `FAVOURITE`, `BROWSER`, `AUDIO`, `SUBTITLE`, `MOVIE`, `ZOOM_OUT`, `APPS`                  |
+| `customer_ir_bc00.kl` | `0xbc00` | 2 of 32  | `TV_SYSTEM`, `HISENSE_FAC_NEC_DMP`                                                                                                                  |
+| `customer_ir_bf00.kl` | `0xbf00` | 2 of 36  | `TV_INPUT`, `INFO`                                                                                                                                  |
+| `customer_ir_dd22.kl` | `0xdd22` | 9 of 42  | `FORWARD`, `AVR_POWER`, `PAGE_DOWN`, `MUSIC`, `MUTE`, `STAR`, `AVR_INPUT`, `POUND`, `PAGE_UP`                                                       |
+| `customer_ir_fb04.kl` | `0xfb04` | 9 of 39  | `TV_SYSTEM`, `HELP`, `EXPAND`, `FAVOURITE`, `BROWSER`, `SUBTITLE`, `MOVIE`, `ZOOM_OUT`, `APPS`                                                      |
+| `customer_ir_fc00.kl` | `0xfc00` | 11 of 12 | `HISENSE_FAC_NEC_M`, `HISENSE_FAC_NEC_MAC`, `HISENSE_FAC_NEC_AGING`, `F2`, `HISENSE_FAC_NEC_OK`, `F4`, `HISENSE_FAC_NEC_IP`, `F7`, `F5`, `F3`, `F1` |
+| `customer_ir_fe01.kl` | `0xfe01` | 12 of 44 | `F4`, `MUSIC`, `EXPLORER`, `F7`, `F9`, `F3`, `F8`, `F6`, `F2`, `F1`, `F11`, `F5`                                                                    |
+| `customer_ir_ff00.kl` | `0xff00` | 5 of 35  | `ENTER`, `APPS`, `MOVIE`, `FAVOURITE`, `TV`                                                                                                         |
 
 ## Known gaps
 
