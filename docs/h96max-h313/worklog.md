@@ -1604,3 +1604,13 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 - `linux-sunxi/0840` drops what the receiver takes in while `pm_suspend_in_progress()`: the frame
   loses its leader, and its repeats find no key to repeat. 6.18.68 debug by `kexec_once.py`, 👤 the
   remote's power key twice: 2 suspends, 2 resumes, no `Power key pressed short` after either.
+
+## 2026-12-18 — every stock remote's keymap, on both kernels
+
+- sunxi64 6.18.68 and sunxi64-next 7.3.9 at HEAD (`138d6df` with `b12f81b`), each by
+  `kexec_once.py --kernel=` from the released default, its `tvb-*-modules` packages beside: `rc1`
+  loads `rc-h96max-h313`, 352 keys, NEC; Wi-Fi up. `0x002c`/`0x0040`, the `0xff00` remote's
+  `CHANNELDOWN`/`CHANNELUP`, read `KEY_CHANNELDOWN`/`KEY_CHANNELUP`.
+- The build's release names the installed kernel's: the installed `/lib/modules/6.18.68-tvb-sunxi64`
+  was renamed aside for the run and back after, so a reset in between would have booted the default
+  against the build's modules.
