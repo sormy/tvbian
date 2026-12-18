@@ -184,6 +184,23 @@ linux-rockchip-mainline/media-rkvdec-clocks-runtime-pm.patch
 linux-rockchip-mainline/media-videobuf2-dma-contig-fail-not-oom.patch
 
 # test hooks, in a TVB_BUILD_DEBUG=1 build only: a job made to fail, for its recovery's check
+linux/7.3/drm-lima-let-a-faulted-core-finish-its-bus-transactions-before-the-reset.patch
+linux/7.3/drm-lima-flush-the-L2-cache-and-TLB-after-growing-the-heap.patch
+linux/drm-lima-do-not-handle-a-GP-MMU-fault-as-an-out-of-heap-condition.patch
+linux/7.3/drm-lima-cancel-a-pending-heap-recovery-in-the-timeout-handler.patch
+linux/7.3/drm-lima-do-not-use-the-scheduler-entity-when-saving-an-error-task.patch
+linux/7.3/drv-media-v4l2-core-v4l2-jpeg-fix-segment-length-handling-in-the-header-parser.patch
+linux/7.3/general-pl330-01-fix-periodic-transfers.patch
+linux/7.3/general-pl330-02-add-support-for-interleaved-transfers.patch
+linux/7.3/general-pl330-04-bigger-mcode-buffer.patch
+linux/7.3/general-pl330-05-fix-unbalanced-power-down.patch
+linux/7.3/general-pl330-06-fix-buffer-underruns.patch
+linux/general-dw-wdt-1-deassert-reset-before-register-access.patch
+linux/general-dw-wdt-2-check-reset-deassert-error.patch
+linux/general-dw-wdt-4-hold-reset-across-suspend.patch
+linux/general-dw-wdt-5-clean-up-resume-error-paths.patch
+linux/general-dw-wdt-6-keep-reset-deasserted-on-failed-resume.patch
+linux/general-dw-wdt-7-fail-suspend-if-reset-assert-fails.patch
 linux-rockchip-mainline/media-rkvdec-test-failure.patch @debug
 linux-rockchip-mainline/media-hantro-vdpu2-test-failure.patch @debug
 linux-rockchip-mainline/media-rockchip-vdpp-test-failure.patch @debug
