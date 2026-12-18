@@ -67,14 +67,16 @@ Once it boots every board we have, it replaces the per-board images; board direc
 - [ ] `tvb-remote-select` pairs a remote: "press every key you have", the input device grabbed and
       raw scancodes read; each per-remote map from `src/remote-mapper` (every stock's tables,
       v4l-utils' keymaps) ranked by the pressed codes it holds; the remotes holding all listed; a
-      tie asks for a key they differ on. The pick goes in one file on the boot partition
-      (`/boot/tvb/remote.conf`: the remote, its POWER and the codes U-Boot needs), which every layer
-      reads; Linux applies it at boot (`ir-keytable`, rc-core's wake filter) and at once after the
-      pick. A remote no map knows is learned, each key pressed once. Unpaired, the box loads the
-      maps of the remotes its stock tree names (Rockchip's key tables; H616's `ir_power_key_code`
-      list, each POWER code naming a remote), with their wake list; a box whose tree names none
-      loads all maps merged without their contested codes (appendix), and the first login suggests
-      pairing.
+      tie asks for a key they differ on. Maps are stored pristine, each key as stock's table names
+      it; normalization, on by default, gives each key its canonical key (`docs/remote-keymap.md`)
+      at the pick, from the shared rules and the remote's own label decisions stored beside its map.
+      The pick goes in one file on the boot partition (`/boot/tvb/remote.conf`: the remote, whether
+      normalized, its POWER and the codes U-Boot needs), which every layer reads; Linux applies it
+      at boot (`ir-keytable`, rc-core's wake filter) and at once after the pick. A remote no map
+      knows is learned, each key pressed once. Unpaired, the box loads the maps of the remotes its
+      stock tree names (Rockchip's key tables; H616's `ir_power_key_code` list, each POWER code
+      naming a remote), normalized, with their wake list; a box whose tree names none loads all maps
+      merged without their contested codes (appendix), and the first login suggests pairing.
 - [ ] The paired remote wakes the box from sleep and off: its POWER code into rc-core's
       `wakeup_protocols` and `wakeup_filter`, which the wake hardware's driver arms; unpaired, the
       tree's list. The known remotes hold 29 POWER codes, past every wake list's room (RK3528 PWM
