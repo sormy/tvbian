@@ -14,6 +14,12 @@
  *     "amlogic,meson-gxlx2-dw-hdmi"
  *   patches/linux/tvbian/amlogic/0008-arm64-dts-amlogic-Add-the-GXLX2-S905L3-SoC.patch:
  *     the dtsi, which it creates
+ *   patches/linux/armbian/amlogic/general-soc-0004-arm64-dts-meson-add-dts-links-to-secure-monitor-for-.patch:
+ *     &sec_AO secure-monitor
+ *   patches/linux/armbian/amlogic/jethome-0001-Fix-meson64-add-gpio-irq-patch-from-https-lkml.org-l.patch:
+ *     "amlogic,meson-gpio-intc"
+ *   patches/linux/libreelec/amlogic/amlogic-0189-dt-bindings-media-add-the-Amlogic-G12A-video-deinter.patch:
+ *     "amlogic,canvas", amlogic,canvas
  *   patches/meson-codecs/0004-venc-h264-gxlx2.patch:
  *     "amlogic,amvenc_avc", "amlogic,gxlx-vdec"
  *   patches/meson-codecs/0005-venc-hevc-gxlx2.patch:
@@ -71,6 +77,12 @@
 					cpu = <&cpu3>;
 				};
 			};
+		};
+	};
+
+	reserved-memory {
+		linux,cma {
+			size = <0x0 0x20000000>;
 		};
 	};
 
