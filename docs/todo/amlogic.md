@@ -193,7 +193,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       17.5 MiB, which stays within the 1024 ms. Low: the patch would only lift that cap.
 - [ ] **HEVC on 7.3.9 as on 6.18**: on the M20, 7.3.9 `meson64-next` (2026-12-17), the VA suite's
       `ffmpeg.hevc` speed is 70.7 fps against 79.3 on 6.18.68 the same day, and
-      `va.gstreamer.hevc-main` fails where 6.18 passes; seen in one run each.
+      `va.gstreamer.hevc-main` fails where 6.18 passes; seen in one run each. Again on 7.3.9 with
+      Armbian's fixes (2026-12-17): `va.gstreamer.hevc-scaling` at 9.5 dB where `hevc-main` passed;
+      the failure moves between HEVC cases, the same 9.5 dB, and the speed check passed (74.7 fps).
 - [ ] **A 704x396 MPEG-2 clip decodes exact**: a `testsrc2` clip of that size, `mpeg2video`
       `-g 12 -bf 2 -q:v 4`, comes out of `mpeg2_v4l2m2m` with 449 8-pixel runs past ±16 in picture
       19 on the M20, 6.18.68-1 (2026-12-15), the same on a fresh boot; 704x400, 704x480, 704x576,
