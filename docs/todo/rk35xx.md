@@ -87,6 +87,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **`linux-vendor-rockchip/mmc-dw-mmc-rockchip-per-host-inherit.patch`, in a series or gone**:
+      no kernel's series has named it since series exist (2026-12-16); it came in with the August
+      collection under `patches/`. `patch-sweep ours` lists it unused (2026-12-18). Next: read what
+      it does, and whether 6.1 and 6.12 need it.
+
 - [ ] **The vendor IR driver's power-key wake codes fit the PWM**: `rockchip_pwm_remotectl` writes
       each table's `KEY_POWER` to the PWM's capture registers, 10 of them, 16 on PWM v4, and checks
       the limit only after a write. The HK1's tree holds 12 across 11 tables. Probe: the RK3528

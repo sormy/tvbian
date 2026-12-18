@@ -24,6 +24,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **`linux/tvbian/allwinner/0021-mmc-sunxi-Unwind-probe-failures.patch`, in a series or gone**:
+      neither Allwinner series names it, though the folder README says it "stays out of `-next`",
+      implying 6.18 takes it. `patch-sweep ours` lists it unused (2026-12-18). Next: whether
+      6.18.68's stable branch carries the same unwinding, as 7.3.7's does.
+
 - [ ] **H616: H.264 4K30 in real time**, as the H616 manual lists ("HP@L4.2 up to 4K@30fps"; H313
       boxes' listings say the same, no H313 datasheet found), about 35 fps for headroom: 29 fps, so
       a 4K24 film plays in real time and only 4K30 H.264 falls short; with tiled references, a B

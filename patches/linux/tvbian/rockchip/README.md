@@ -153,7 +153,7 @@ A row naming Armbian's or LibreELEC's patch points at `../../armbian/rockchip/` 
 | `soc-rockchip-pm-config.patch`                             | BL31's sleep mode, wake sources and PWM regulators from the tree                                                |
 | `dt-bindings-rockchip-pm-config-virtual-poweroff.patch`    | `rockchip,virtual-poweroff` in that node                                                                        |
 | `soc-rockchip-pm-config-virtual-poweroff.patch`            | power-off as a sleep the remote ends, as Rockchip's kernel                                                      |
-| `watchdog-dw-wdt-stop-at-power-off.patch`                  | the watchdog's counter stopped at power-off, which a firmware sleep keeps powered                               |
+| `7.3/watchdog-dw-wdt-stop-at-power-off.patch`              | the watchdog's counter stopped at power-off, which a firmware sleep keeps powered                               |
 | `dt-bindings-rockchip-ir-power-key.patch`                  | the IR power key at power-off: the PWM block, its interrupt, the pin's two states                               |
 | `soc-rockchip-ir-power-key.patch`                          | power-off ends on the remote's power key alone: the PWM channel's NEC matcher, not the GPIO                     |
 | `drm-rockchip-vop2-rk3528-sdr2hdr-colorop.patch`           | RK3528: SDR planes to PQ, a colorop pipeline                                                                    |
