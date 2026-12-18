@@ -1820,3 +1820,9 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   `WorkerThread::WaitForWork` (idle workers) and `ZygoteHostImpl::FinishSandboxedZygoteLaunch` (page
   start) only. MPP's two threads, per play: 1094 to 1530 waits, 107 to 115 of them over 40 ms, 7.0
   to 7.4 a second, the failing plays inside that spread. MPP's library has no symbols.
+- `perf record -e drm:drm_vblank_event_delivered -e sched:sched_switch` (labwc only) through a
+  round: `mse.fullscreen` failed at 54.6 on screen, 60.0 decoded, 6.4 dropped; the other 9 at 59.4
+  to 60.0. Page flips a second in its window: 58, 53, 51, 58, 56, 57, 57, 54, 54, 55, 55, 54, 54,
+  55, each second with 2 to 7 flip gaps over 25 ms. Clean plays: 56 to 60, mostly 60, 0 to 3 gaps.
+  labwc runs over 12 ms only at a play's start and end, the page loading. Between plays the flips
+  stop for 4 s.

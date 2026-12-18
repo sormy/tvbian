@@ -155,10 +155,13 @@ The order to a desk worth announcing, each step done before the next:
       40 to 300 ms as often as a clean play's (2 and 2, against 0 to 6): the renderer keeps its
       pace. Nor does the GPU process: its main, `VizCompositorTh` and workers wait over 20 ms only
       idle or at page start, and MPP's `mpp_dec_parser` and `mpp_dec_hal` wait 40 ms or more 7.0 to
-      7.4 times a second in every play, failing or clean. Next: labwc's side, its surface commits
-      against KMS page flips, in a failing play. On next2 (the HK1, the 3518D) the same: VP9 under
-      57 in 3 of 50 plays, H.264 and HEVC 58.6 and up in 99 of 100, but one HEVC play with a frozen
-      screen (`rk35xx-mainline.md`).
+      7.4 times a second in every play, failing or clean. A failing play (`mse.fullscreen` 54.6) is
+      a steady shortfall, not stalls: labwc's page flips run 51 to 58 a second through the whole
+      play, 3 to 7 refreshes missed every second, against 60 and 0 to 3 in clean plays, and labwc
+      never runs 12 ms unbroken in it. Next: whether each missed refresh had a new Chromium commit
+      waiting, from Chromium's `wl_surface.commit` times against labwc's. On next2 (the HK1, the
+      3518D) the same: VP9 under 57 in 3 of 50 plays, H.264 and HEVC 58.6 and up in 99 of 100, but
+      one HEVC play with a frozen screen (`rk35xx-mainline.md`).
 - [ ] **Chromium starts in a few seconds**: what it loads (`ldd`, `LD_DEBUG=statistics`) and what it
       does at start on a box, network calls, a first run, component updates and services nothing on
       a TV box uses, measured and cut. Appendix below.
