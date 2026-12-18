@@ -619,3 +619,8 @@ The vendor kernel, 6.1: its patches and fixes.
   core on `SCMI_CLK_GPU`. The H96 Max RK3528 and R69-1 patches still had both on `ACLK_GPU_MALI`,
   left from before the other four moved on 2026-12-15. Their trees now differ only in the core's
   clock (`semdiff.py`), untested on either box; the R69-1's soak is on `docs/todo/rk35xx.md`.
+- What else the translator could take from the vendor trees: nothing. The next2 patches' radio hunks
+  (the AIC8800's Bluetooth `compatible` and `max-speed`, the radio's `power-off-delay-us`) cannot
+  key on `wlan-platdata`'s `wifi_chip_type`: it reads `ap6275s` on the three Seekwave boards and on
+  the H96 Max RK3528, `rtl8822cs` on the HK1, both of which carry an AIC8800. They wait on the
+  radio's SDIO ID as a fact.
