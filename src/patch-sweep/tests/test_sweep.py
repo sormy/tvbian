@@ -59,15 +59,19 @@ class Upstream(unittest.TestCase):
             "src", Path("x.patch"), "rockchip", "7.3", "FROMGIT(6.20): media: a fix", (), "k1"
         )
         fix = {sweep.bare_subject("media: a fix")}
+        none = set[str]()
         cases = [
-            ({"k1"}, fix, set[str](), "ours"),
-            (set[str](), fix, fix, "upstream"),
-            (set[str](), set[str](), fix, "declined"),
-            (set[str](), set[str](), set[str](), "new"),
+            ({"k1"}, fix, none, none, "ours"),
+            (none, fix, fix, {"k1"}, "upstream"),
+            (none, none, fix, {"k1"}, "in-tree"),
+            (none, none, fix, none, "declined"),
+            (none, none, none, none, "new"),
         ]
-        for keys, merged, declined, expected in cases:
+        for keys, merged, declined, in_tree, expected in cases:
             with self.subTest(expected=expected):
-                self.assertEqual(sweep.status_of(patch, set(), keys, merged, declined), expected)
+                known = sweep.Known(set(), keys, merged, declined, in_tree)
+                status = sweep.status_of(patch, known)
+                self.assertEqual(status, expected)
 
     def test_stale_declined_entries(self) -> None:
         def row(subject: str, status: str) -> sweep.Row:

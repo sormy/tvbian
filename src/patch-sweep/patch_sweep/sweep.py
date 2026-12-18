@@ -38,6 +38,8 @@ SINCE_DEFAULT = "2025-01-01"
 KEY_LENGTH = 16
 SWEEP_IDENTITY = ("-c", "user.name=patch-sweep", "-c", "user.email=patch-sweep@localhost")
 FILES_SHOWN = 200
+# check's verdicts for a patch our tree already has: it applies in reverse, or its file exists
+IN_TREE_VERDICTS = {"upstream", "present"}
 # a distribution's mark before an upstream subject: "FROMGIT(6.20): ", "[WIP-HDR]: ", "LOCAL: "
 DISTRIBUTION_MARK = re.compile(
     r"^(?:\[[^\]]*\]\s*:?\s*|(?:FROMGIT|FROMLIST|BACKPORT|UPSTREAM)\([^)]*\)\s*:\s*|(?:WIP|LOCAL|HACK)\s*:\s*)+",
@@ -130,16 +132,28 @@ def bare_subject(subject: str) -> str:
     return norm(DISTRIBUTION_MARK.sub("", subject.strip()))
 
 
-def status_of(
-    patch: Patch, subjects: set[str], keys: set[str], mainline: set[str], declined: set[str]
-) -> str:
-    """ours where we carry it, upstream where mainline has it, declined where we chose not to."""
-    if patch.key in keys or norm(patch.subject) in subjects:
+@dataclass(frozen=True)
+class Known:
+    """What a candidate patch is matched against, each set as bare subjects or added-line keys."""
+
+    subjects: set[str]
+    keys: set[str]
+    mainline: set[str]
+    declined: set[str]
+    in_tree: set[str]
+
+
+def status_of(patch: Patch, known: Known) -> str:
+    """ours where we carry it, upstream where mainline has it, in-tree where a check found our tree
+    has it, declined where we chose not to, else new."""
+    if patch.key in known.keys or norm(patch.subject) in known.subjects:
         return "ours"
     bare = bare_subject(patch.subject)
-    if bare in mainline:
+    if bare in known.mainline:
         return "upstream"
-    return "declined" if bare in declined else "new"
+    if patch.key in known.in_tree:
+        return "in-tree"
+    return "declined" if bare in known.declined else "new"
 
 
 def stale(declined: list[Declined], rows: list[Row]) -> list[tuple[Declined, str]]:
@@ -274,6 +288,15 @@ class Sweep:
             return []
         return cast(list[Declined], tomllib.loads(self.declined_file.read_text())["declined"])
 
+    def in_tree(self) -> set[str]:
+        """The keys of patches a check found our tree already has: reversed cleanly, or present."""
+        return {
+            row.key
+            for check in self.work.glob("check-*.tsv")
+            for row in read(check)
+            if row.status in IN_TREE_VERDICTS
+        }
+
     def mainline(self) -> set[str]:
         """Mainline's subjects as fetched, bare; none before a fetch."""
         listing = self.work / "mainline-subjects.txt"
@@ -350,6 +373,7 @@ class Sweep:
         mainline = self.mainline()
         declined = self.declined()
         refused = {bare_subject(entry["subject"]) for entry in declined}
+        known = Known(subjects, keys, mainline, refused, self.in_tree())
         rows: dict[str, Row] = {}
         for patch in self.candidates():
             if patch.key in rows:
@@ -357,7 +381,7 @@ class Sweep:
                 rows[patch.key] = replace(first, origin=f"{first.origin},{patch.origin}")
                 continue
             rows[patch.key] = Row(
-                status=status_of(patch, subjects, keys, mainline, refused),
+                status=status_of(patch, known),
                 family=patch.family,
                 line=patch.line,
                 kind=kind_of(patch.files),
