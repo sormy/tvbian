@@ -118,7 +118,7 @@ int dtcx2_translate(const struct dtcx2_input *in, const void *rules, void *out, 
 {
 	struct arena arena = { 0 };
 	struct vocabulary v;
-	struct translator t = { .arena = &arena, .v = &v };
+	struct translator t = { .arena = &arena, .v = &v, .in = in };
 	struct tree config;
 	int err;
 

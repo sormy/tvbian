@@ -14,8 +14,8 @@ tools/dtcx/dtcx.py -n <base> factory_board.dtb > factory_board.dts   # kernel tr
 tools/dtcx/dtcx.py --strict <base> factory_uboot.dtb > factory_uboot.dts
 tools/dtcx/dtcx.py --render <base> board.dts > board.dts.new           # re-render a tree, unproven
 tools/dtcx/dtcx.py --include <base>                                    # the base's include root
-tools/dtcx/translate.py [--config factory_config.dts] <source> <target> factory_board.dts > factory_board_translated.dts
-tools/dtcx/defaults.py <target> factory_board.dts > factory_board_defaulted.dts  # no translation
+tools/dtcx/translate.py [--config factory_config.dts] [--sdio sdio.conf] <source> <target> factory_board.dts > factory_board_translated.dts
+tools/dtcx/defaults.py [--sdio sdio.conf] <target> factory_board.dts > factory_board_defaulted.dts  # no translation
 tools/dtcx/semdiff.py <old.dtb> <new.dtb>                              # what changed, by meaning
 tools/dtcx/canonical.py [--base <base>] <a.dtb> <b.dtb>               # equal except phandle numbers
 tools/dtcx/devices.py [--all] board.dtb                                # a block described twice
@@ -221,6 +221,15 @@ A line whose node is missing, or whose value names a label the tree lacks, is sk
 board on the target contradicts is not one: a board without the value, its block fitted, keeps it
 out. Unlike a `fix`, a default never stops the build. dtcx2 writes the target's `fix` lines after
 its defaults.
+
+A radio's wiring (its UART, reset and wake pins) comes from the factory tree, where the translation
+writes the `bluetooth` node; only the chip, which an SDIO scan reads, says what that node is. Those
+facts, the Bluetooth's compatible and speed, are defaults keyed by the chip's SDIO ID in
+`bases/sdio.defaults.conf`, read with every target's defaults:
+`<vendor:device> <node> <prop> [value]`. One applies only where the box's radio has that ID. A
+board's `boards/<board>/sdio.conf` holds only the IDs, one a line, for its trees on every kernel;
+`build-dtb.sh` passes it as `--sdio` to `translate.py` or `defaults.py`. On a box, U-Boot passes the
+ID it enumerates to dtcx2 in `dtcx2_input`.
 
 ## Comparing trees: semdiff.py
 

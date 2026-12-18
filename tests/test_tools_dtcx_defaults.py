@@ -4,12 +4,13 @@ and the labels its value names are there."""
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/dtcx"))
 from defaults import defaulted  # noqa: E402
-from dtcx import Default  # noqa: E402
+from dtcx import Default, sdio_ids  # noqa: E402
 from dts import Source  # noqa: E402
 
 TREE = """/ {
@@ -78,6 +79,35 @@ class DefaultsTest(unittest.TestCase):
         self.assertEqual(
             [Default("&wdt", "#cells", "<1>")], Default.parse("# why\n\n&wdt #cells <1>")
         )
+
+
+class SdioTest(unittest.TestCase):
+    RADIO = 'c8a1:0082 &wdt label "radio"'
+
+    def radio(self, sdio: list[str]) -> str:
+        source = Source.parse(TREE)
+        defaulted(source.root, Default.parse(self.RADIO, by_sdio=True), sdio)
+        return source.render()
+
+    def test_a_default_by_sdio_id_applies_on_that_radio_only(self) -> None:
+        self.assertIn('label = "radio";', self.radio(["5449:0145", "c8a1:0082"]))
+        for sdio in [[], ["5449:0145"]]:
+            with self.subTest(sdio):
+                self.assertEqual(Source.parse(TREE).render(), self.radio(sdio))
+
+    def test_an_id_is_read_in_either_case(self) -> None:
+        self.assertEqual("c8a1:0082", Default.parse("C8A1:0082 &wdt a", by_sdio=True)[0].sdio)
+
+    def test_a_malformed_id_is_refused(self) -> None:
+        for line in ["c8a1 &wdt a", "c8a1:82 &wdt a", "c8a1:00820 &wdt a"]:
+            with self.subTest(line), self.assertRaises(ValueError):
+                Default.parse(line, by_sdio=True)
+
+    def test_sdio_conf_one_id_a_line_comments_skipped(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            conf = Path(tmp) / "sdio.conf"
+            conf.write_text("# the radio\n\nC8A1:0082\n5449:0145  # another unit\n")
+            self.assertEqual(["c8a1:0082", "5449:0145"], sdio_ids(conf))
 
 
 if __name__ == "__main__":

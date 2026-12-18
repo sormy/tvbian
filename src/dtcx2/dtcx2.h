@@ -32,10 +32,18 @@ typedef void (*dtcx2_note)(void *context, const char *kind, const char *what, co
 /* Which rules blob reads this tree: its index, DTCX2_NO_RULES or DTCX2_AMBIGUOUS. */
 int dtcx2_detect(const void *tree, const void *const *rules, int count);
 
-/* What dtcx2_translate reads: the stock tree, and what the box keeps beside it. */
+/* An SDIO card's ID: function 1's vendor and device, as Linux's SDIO_ID reads them. */
+struct dtcx2_sdio {
+	uint16_t vendor;
+	uint16_t device;
+};
+
+/* What dtcx2_translate reads: the stock tree, and what the box keeps beside it or reports. */
 struct dtcx2_input {
 	const void *vendor; /* the stock kernel tree */
 	const void *config; /* sys_config's tree, where the boot package keeps it apart; or NULL */
+	const struct dtcx2_sdio *sdio; /* the radio's IDs, which pick the defaults keyed by one */
+	size_t nsdio;
 };
 
 /* The vendor tree in mainline's dialect, written into out: DTCX2_OK or an error. */

@@ -17,7 +17,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools/dtcx"))
 from canonical import Blob  # noqa: E402
-from dtcx import Base, compile_tree  # noqa: E402
+from dtcx import Base, compile_tree, sdio_ids  # noqa: E402
 from dts import Source  # noqa: E402
 from fixes import fixed  # noqa: E402
 from mainline import Mainline, patched_soc, pin_functions  # noqa: E402
@@ -51,6 +51,12 @@ def config(board: str) -> Path | None:
     return path if path.is_file() else None
 
 
+def radio(board: str) -> list[str]:
+    """The SDIO IDs the board's sdio.conf names, as build-dtb.sh reads them."""
+    path = REPO / "boards" / board.split("/")[0] / "sdio.conf"
+    return sdio_ids(path) if path.is_file() else []
+
+
 def decompiled(source: str, blob: Path) -> Source:
     return Source.parse(
         subprocess.run(
@@ -78,7 +84,7 @@ def expected(board: str, source: str, target: str, work: Path) -> tuple[Path, Co
         )
     mainline = Mainline(patched_soc(vocabulary.soc, vocabulary.soc_patches, base))
     functions = pin_functions(vocabulary.pin_functions, base)
-    tree, report = translate(factory, vocabulary, mainline, base, functions)
+    tree, report = translate(factory, vocabulary, mainline, base, functions, radio(board))
     out = work / f"{board}.expected.dtb"
     out.write_bytes(compile_tree(fixed(tree.render(), base.fixes), base.root, symbols=False))
     entries: Counter[Entry] = Counter(
@@ -94,9 +100,10 @@ def actual(rules: Path, board: str, work: Path) -> tuple[Path | None, Counter[En
     out = work / f"{board}.dtcx2.dtb"
     blob = REPO / "boards" / board / "factory_board.dtb"
     sys_config = config(board)
+    options = ["--config", str(sys_config)] if sys_config else []
+    options += [word for id in radio(board) for word in ("--sdio", id)]
     run = subprocess.run(
-        [str(work / "dtcx2"), "translate", str(rules), str(blob), str(out)]
-        + ([str(sys_config)] if sys_config else []),
+        [str(work / "dtcx2"), "translate", *options, str(rules), str(blob), str(out)],
         capture_output=True,
         text=True,
     )

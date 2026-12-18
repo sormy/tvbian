@@ -25,11 +25,10 @@ Once it boots every board we have, it replaces the per-board images; board direc
       USB stick's `aml_autoscript` (`docs/amlogic-burning-mode.md`), not yet tried as a first boot.
       Today a GXL box first needs `amlcmd`'s recipe over the OTG cable, or the serial prompt.
 - [ ] The boot before U-Boot, per SoC: each box's own DDR init, never one shipped for all.
-- [ ] The radio's chip by its SDIO ID, read by U-Boot at boot and passed in `dtcx2_input`: a rule by
-      chip writes the Bluetooth node's compatible and speed and the power sequence's delays. The
-      factory tree cannot say it (appendix); `tvb-install` reads it from Linux, so this is only for
-      the first boot's Bluetooth. On the host, dtcx takes the same fact from the board's
-      `boards/<board>/sdio.conf`, and the radio hunks leave the board patches.
+- [ ] The radio's SDIO ID read by our U-Boot at boot into `dtcx2_input`'s `sdio`, which picks the
+      chip's defaults (`tools/dtcx/bases/sdio.defaults.conf`), as `sdio.conf` does on the host. The
+      factory tree cannot say the chip (appendix); `tvb-install` reads it from Linux, so this is
+      only for the first boot's Bluetooth.
 - [ ] An H616 bank's rail from `PIO_POW_VAL`, read by U-Boot at boot: the bank's voltage, and the
       PMIC regulator `[power_sply]` sets to it. The factory's `gpio_bias` cannot say it (appendix).
 - [ ] A 5.4 box's `sys_config` into dtcx2 from our U-Boot: `dtcx2_stock_config`, then

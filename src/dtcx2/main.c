@@ -2,14 +2,16 @@
 /*
  * dtcx2 on the host, for tests and for trying a rules blob on a box's tree:
  *
- *   dtcx2 translate <rules> <vendor.dtb> <out.dtb> [<config.dtb>]   report on stdout: kind,
- *                                                     what, where; config is sys_config's tree
+ *   dtcx2 translate [--config <config.dtb>] [--sdio <vendor:device>]... <rules> <vendor.dtb>
+ *         <out.dtb>          report on stdout: kind, what, where; config is sys_config's tree,
+ *                            sdio the radio's ID
  *   dtcx2 detect <vendor.dtb> <rules>...             the rules blob that reads the tree
  *   dtcx2 stock <disk> <out.dtb> [<soc> <ram>]       the stock tree on an eMMC or its dump
  *   dtcx2 config <disk> <out.dtb>                    sys_config's tree, where kept apart
  */
 
 #include <fcntl.h>
+#include <getopt.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,6 +22,10 @@
 #include "dtcx2.h"
 
 #define OUT_SIZE (4 * 1024 * 1024)
+#define MAX_SDIO 4
+#define TRANSLATE_USAGE \
+	"usage: dtcx2 translate [--config <config.dtb>] [--sdio <vendor:device>]... <rules> " \
+	"<vendor.dtb> <out.dtb>\n"
 
 static int write_tree(const char *path, const void *tree)
 {
@@ -57,17 +63,51 @@ static void print_note(void *context, const char *kind, const char *what, const 
 	fprintf(context, "%s\t%s\t%s\n", kind, what, where);
 }
 
-static int translate(const char *rules_path, const char *vendor_path, const char *out_path,
-		     const char *config_path)
+/* vendor:device in hex, as Linux's SDIO_ID writes it. */
+static bool parse_sdio(const char *text, struct dtcx2_sdio *id)
 {
-	void *rules = slurp(rules_path), *out = malloc(OUT_SIZE);
-	struct dtcx2_input in = { slurp(vendor_path), config_path ? slurp(config_path) : NULL };
-	int err = DTCX2_BAD_TREE;
+	unsigned int vendor, device;
+	int end = 0;
 
+	if (sscanf(text, "%4x:%4x%n", &vendor, &device, &end) != 2 || text[end])
+		return false;
+	*id = (struct dtcx2_sdio){ vendor, device };
+	return true;
+}
+
+static int translate_usage(void)
+{
+	fprintf(stderr, TRANSLATE_USAGE);
+	return EXIT_FAILURE;
+}
+
+static int translate(int argc, char **argv)
+{
+	static const struct option options[] = { { "config", required_argument, NULL, 'c' },
+						 { "sdio", required_argument, NULL, 's' },
+						 { 0 } };
+	struct dtcx2_sdio sdio[MAX_SDIO];
+	const char *config_path = NULL;
+	struct dtcx2_input in = { .sdio = sdio };
+	void *rules, *out;
+	int err = DTCX2_BAD_TREE, option;
+
+	while ((option = getopt_long(argc, argv, "", options, NULL)) != -1) {
+		if (option == 'c')
+			config_path = optarg;
+		else if (option != 's' || in.nsdio == MAX_SDIO || !parse_sdio(optarg, &sdio[in.nsdio++]))
+			return translate_usage();
+	}
+	if (argc - optind != 3)
+		return translate_usage();
+	rules = slurp(argv[optind]);
+	in.vendor = slurp(argv[optind + 1]);
+	in.config = config_path ? slurp(config_path) : NULL;
+	out = malloc(OUT_SIZE);
 	if (rules && in.vendor && (in.config || !config_path) && out)
 		err = dtcx2_translate(&in, rules, out, OUT_SIZE, print_note, stdout);
 	if (!err)
-		err = write_tree(out_path, out);
+		err = write_tree(argv[optind + 2], out);
 	if (err)
 		fprintf(stderr, "dtcx2: %s\n", dtcx2_strerror(err));
 	free(rules);
@@ -143,8 +183,8 @@ static int stock(const char *disk_path, const char *out_path, const char *soc, c
 
 int main(int argc, char **argv)
 {
-	if ((argc == 5 || argc == 6) && !strcmp(argv[1], "translate"))
-		return translate(argv[2], argv[3], argv[4], argc == 6 ? argv[5] : NULL);
+	if (argc >= 2 && !strcmp(argv[1], "translate"))
+		return translate(argc - 1, argv + 1);
 	if (argc >= 4 && !strcmp(argv[1], "detect"))
 		return detect(argv[2], argc - 3, argv + 3);
 	if ((argc == 4 || argc == 6) && !strcmp(argv[1], "stock"))
@@ -152,7 +192,7 @@ int main(int argc, char **argv)
 			     false);
 	if (argc == 4 && !strcmp(argv[1], "config"))
 		return stock(argv[2], argv[3], NULL, NULL, true);
-	fprintf(stderr, "usage: dtcx2 translate <rules> <vendor.dtb> <out.dtb> [<config.dtb>]\n"
+	fprintf(stderr, TRANSLATE_USAGE
 			"       dtcx2 detect <vendor.dtb> <rules>...\n"
 			"       dtcx2 stock <disk> <out.dtb> [<soc> <ram>]\n"
 			"       dtcx2 config <disk> <out.dtb>\n");

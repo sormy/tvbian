@@ -187,6 +187,20 @@ class Cells:
 
 DROP = "none"  # a default's value that drops the property
 LABEL = re.compile(r"&([\w-]+)")
+SDIO_ID = re.compile(r"[0-9a-f]{4}:[0-9a-f]{4}")  # vendor:device, as Linux's SDIO_ID reads
+SDIO_DEFAULTS = HERE / "bases" / "sdio.defaults.conf"  # defaults by the radio's SDIO ID
+
+
+def sdio_id(text: str) -> str:
+    if not SDIO_ID.fullmatch(text.lower()):
+        raise ValueError(f"not an SDIO ID, vendor:device in hex: {text!r}")
+    return text.lower()
+
+
+def sdio_ids(path: Path) -> list[str]:
+    """A board's sdio.conf: the SDIO IDs its radio is seen with, one a line."""
+    lines = [line.split("#")[0].strip() for line in path.read_text().splitlines()]
+    return [sdio_id(line) for line in lines if line]
 
 
 @dataclass
@@ -204,29 +218,38 @@ class Fix:
 class Default:
     """`prop = value` on the node `node` names: `&label`, a `/path`, created where only its last
     name is missing, else a compatible or a name with its unit address; an empty value writes a
-    flag, `none` drops the property."""
+    flag, `none` drops the property. With `sdio`, only on a box whose radio has that SDIO ID."""
 
     node: str
     prop: str
     value: str
+    sdio: str = ""
 
     @property
     def labels(self) -> list[str]:
         return LABEL.findall(re.sub(QUOTED, "", self.value))
 
     @staticmethod
-    def parse(text: str) -> list[Default]:
-        lines = [line.split(None, 2) for line in text.splitlines()]
-        return [
-            Default(words[0], words[1], words[2] if len(words) > 2 else "")
-            for words in lines
-            if words and not words[0].startswith("#")
-        ]
+    def parse(text: str, by_sdio: bool = False) -> list[Default]:
+        """by_sdio: each line starts with the SDIO ID it applies to."""
+        defaults = []
+        for line in text.splitlines():
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            sdio, line = line.split(None, 1) if by_sdio else ("", line)
+            words = line.split(None, 2)
+            value = words[2] if len(words) > 2 else ""
+            defaults.append(Default(words[0], words[1], value, sdio_id(sdio) if sdio else ""))
+        return defaults
 
     @staticmethod
     def load(target: str) -> list[Default]:
         path = HERE / "bases" / f"{target}.defaults.conf"
-        return Default.parse(path.read_text()) if path.is_file() else []
+        if not path.is_file():
+            return []
+        return Default.parse(path.read_text()) + Default.parse(
+            SDIO_DEFAULTS.read_text(), by_sdio=True
+        )
 
 
 @dataclass

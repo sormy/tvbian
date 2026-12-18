@@ -21,7 +21,7 @@ from mainline import patched_soc, pin_functions
 from references import ENTRIES, REFERENCES, Dialect
 from vocabulary import Rule, Vocabulary
 
-FORMAT = 3
+FORMAT = 4
 OMIT_IF_NO_REF = "/omit-if-no-ref/"
 # rules whose arguments are DTS value text, compiled ahead so dtcx2 needs no DTS parser
 IMPLIES = "implies"
@@ -298,6 +298,9 @@ def defaults_node(target: Base) -> list[str]:
         lines.append(f"\t\tdefault-{index} {{")
         lines.append(f"\t\t\tnode = {json.dumps(default.node)};")
         lines.append(f"\t\t\tprop = {json.dumps(default.prop)};")
+        if default.sdio:
+            vendor, device = default.sdio.split(":")
+            lines.append(f"\t\t\tsdio = <0x{vendor} 0x{device}>;")
         if default.value == DROP:
             lines.append("\t\t\tdrop;")
         elif id(default) in values:

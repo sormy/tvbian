@@ -8,13 +8,13 @@ It needs libfdt and the C library's string functions, nothing else; the caller r
 inflates gzip. It never parses DTS text: what needs a parser, a preprocessor or a network is done on
 the host, once per vendor dialect, into a rules blob.
 
-| Step                                          | Runs on | Does                                                     |
-| --------------------------------------------- | ------- | -------------------------------------------------------- |
-| `tools/dtcx/rules.py <source> <target> <out>` | host    | compiles a `.translate.conf` and mainline's SoC tree     |
-| `dtcx2_stock()`                               | U-Boot  | finds the stock tree where its vendor's eMMC keeps it    |
-| `dtcx2_stock_config()`                        | U-Boot  | finds `sys_config`'s tree, where kept apart from it      |
-| `dtcx2_detect()`                              | U-Boot  | picks the rules blob whose `detect` lines the tree meets |
-| `dtcx2_translate()`                           | U-Boot  | the stock trees in, the translated blob out, a report    |
+| Step                                          | Runs on | Does                                                      |
+| --------------------------------------------- | ------- | --------------------------------------------------------- |
+| `tools/dtcx/rules.py <source> <target> <out>` | host    | compiles a `.translate.conf` and mainline's SoC tree      |
+| `dtcx2_stock()`                               | U-Boot  | finds the stock tree where its vendor's eMMC keeps it     |
+| `dtcx2_stock_config()`                        | U-Boot  | finds `sys_config`'s tree, where kept apart from it       |
+| `dtcx2_detect()`                              | U-Boot  | picks the rules blob whose `detect` lines the tree meets  |
+| `dtcx2_translate()`                           | U-Boot  | the stock trees and the radio's ID in; the tree, a report |
 
 ## Build and test
 
@@ -32,7 +32,8 @@ tests/dtcx2_stock.py [board...]    # the stock tree in every backup/ image is fa
 tools/dtcx/rules.py kernel-h616-vendor-4.9 kernel-h616-mainline-6.18 h616.rules
 src/dtcx2/dtcx2 detect boards/<board>/factory_board.dtb *.rules
 src/dtcx2/dtcx2 translate h616.rules boards/<board>/factory_board.dtb board.dtb
-src/dtcx2/dtcx2 translate h616.rules factory_board.dtb board.dtb factory_config.dtb  # 5.4 image
+src/dtcx2/dtcx2 translate --config factory_config.dtb --sdio c8a1:0082 h616.rules \
+    factory_board.dtb board.dtb            # a 5.4 image's sys_config; the radio's SDIO ID
 ```
 
 `translate` prints the report one entry a line: kind, what, where, tab-separated.
@@ -115,7 +116,9 @@ pattern's cell is compiled renumbered.
 
 A `default-N` has `node` and `prop` as the line writes them, then `value` with `value-at` and
 `value-labels` as a rule's, `path-label` for an alias, or `drop`. A `fix` line is one too, its value
-written whatever the vendor's: refusing an unexpected value is `fixes.py`'s, on known boards.
+written whatever the vendor's: refusing an unexpected value is `fixes.py`'s, on known boards. A
+default keyed by a radio has `sdio = <vendor device>`, and applies only where `dtcx2_input` names
+that ID.
 
 ### Detection
 

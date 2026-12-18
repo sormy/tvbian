@@ -65,6 +65,7 @@ struct alias {
 struct translator {
 	struct arena *arena;
 	const struct vocabulary *v;
+	const struct dtcx2_input *in;
 	struct report report;
 	struct tree vendor, mainline;
 	struct node *out;

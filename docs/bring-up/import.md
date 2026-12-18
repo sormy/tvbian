@@ -27,7 +27,9 @@ run.
    one image: the newest one that matches the box. An owner's dump only confirms the match.
 4. **Classify the DRAM init** against the SoC vendor's public blobs: equal is the public blob, a few
    bytes off is vendor tuning, no match is the vendor's own build. Note it in the worklog.
-5. **Write `board.conf`** from the closest board's, with `BOARD_SUPPORT=not_tested`.
+5. **Write `board.conf`** from the closest board's, with `BOARD_SUPPORT=not_tested`, and
+   `sdio.conf`: the radio's SDIO ID, read from `SDIO_ID` in `/sys/bus/sdio/devices/*:1/uevent`, or
+   from its module marking until a box is read, saying which.
 6. **Write the trees**: empty patches, then `./build.sh board-dtb <board>` and `uboot-dtb <board>`;
    apply the family's recipe from the closest board's patch. Per-board rows (names, LEDs, remote,
    radio UART, Ethernet) come from this factory tree, the image's files and the photos, each naming

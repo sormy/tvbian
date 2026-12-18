@@ -113,3 +113,24 @@ probes.
   same by `semdiff.py`. `tests/dtcx2_boards.py`: all ten `same`. `dtcx2 config` on an eMMC image
   holding the X98H's boot package returns the tree byte for byte.
 - The `sysconfig` name clashed with Python's standard module of that name: `sys_config.py`.
+
+## 2026-12-18 — the radio's chip by its SDIO ID
+
+- Defaults keyed by an SDIO ID, `tools/dtcx/bases/sdio.defaults.conf`, read with every target's: the
+  AIC8800 Bluetooth's compatible and 1.5 Mbaud for `c8a1:0082` (the D80, and the D40L, which
+  enumerates as it) and `5449:0145` (the AIC8801, as the H96 Max RK3528's patch had it).
+- A board's `sdio.conf` holds only IDs: the scan says the chip, never where it is wired. The node
+  the default names is the `bluetooth` node the translation already writes from the vendor's rfkill,
+  low-power or platform-data node.
+- `translate.py` and `defaults.py` take `--sdio sdio.conf`; dtcx2 takes `dtcx2_input.sdio`, its CLI
+  `--sdio vendor:device`, and `translate` moved to options (`--config` too). The rules blob's
+  defaults carry `sdio = <vendor device>`; format 3 to 4, as an older dtcx2 would apply them all.
+- Five patches lose their Bluetooth hunks: the H313's and X98H's, and the HK1's, R69-1's and H96 Max
+  RK3528's next2. Each `board.dtb` the same by `semdiff.py`; `tests/dtcx2_boards.py` all ten `same`.
+  dtcx2 on the X98H: no compatible without an ID, both properties with either.
+- Left by hand: the vendor 6.1 trees' Bluetooth nodes, which their patches create whole, the factory
+  tree having none to default into; and the power sequences' delays, which differ between boards
+  with the same ID (200 ms after power-on on the H313, none on the X98H), so they are not the
+  chip's.
+- `sdio.conf` IDs are each from a box's `SDIO_ID` or a worklog of one, except the X98H's: its
+  module's marking, the D80's ID.
