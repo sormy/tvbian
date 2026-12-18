@@ -1,0 +1,995 @@
+/dts-v1/;
+
+/* dt-bindings from orangepi-xunlong/linux-orangepi orange-pi-5.4-sun50iw9 (3a4a29414d558664847202f4d8919b8ab8bcf4a8), include/ */
+#include <dt-bindings/clock/sun50iw9-ccu.h>
+#include <dt-bindings/clock/sun50iw9-r-ccu.h>
+#include <dt-bindings/clock/sun50iw9-ccu-rtc.h>
+#include <dt-bindings/reset/sun50iw9-ccu.h>
+#include <dt-bindings/reset/sun50iw9-r-ccu.h>
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/interrupt-controller/arm-gic.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/input/linux-event-codes.h>
+#include <dt-bindings/thermal/thermal.h>
+
+/ {
+	model = "sun50iw9";
+	compatible = "allwinner,h616", "arm,sun50iw9p1";
+	#address-cells = <2>;
+	#size-cells = <2>;
+
+	aliases@45100000 {
+		nand0 = "/soc@29000000/nand0@04011000";
+		disp = "/soc@29000000/disp@01000000";
+		hdmi = "/soc@29000000/hdmi@06000000";
+		tv0 = "/soc@29000000/tv0@01c94000";
+		lcd0 = "/soc@29000000/lcd0@01c0c000";
+		pmu0 = "/soc@29000000/pinctrl@0300b000/twi@0x07081400/pmu";
+		ir0 = "/soc@29000000/s_cir@07040000";
+		twi5 = "/soc@29000000/pinctrl@0300b000/twi@0x07081400";
+	};
+
+	soc@29000000 {
+		#address-cells = <2>;
+		#size-cells = <2>;
+
+		pinctrl@0300b000 {
+			compatible = "allwinner,sun50iw12p1-pinctrl";
+			device_type = "pio";
+			gpio-controller;
+			#size-cells = <0>;
+			#gpio-cells = <6>;
+			input-debounce = <0 0 0 0 0 0 0 0 0>;
+			phandle = <0x20>;
+
+			pinctrl@07022000 {
+
+				s_twi0@0 {
+					allwinner,pins = "PL0", "PL1";
+					allwinner,pname = "s_twi0_scl", "s_twi0_sda";
+					allwinner,function = "s_twi0";
+					allwinner,muxsel = <3>;
+					allwinner,drive = <1>;
+					allwinner,pull = <1>;
+					phandle = <0x01>;
+				};
+
+				s_twi0@1 {
+					allwinner,pins = "PL0", "PL1";
+					allwinner,function = "io_disabled";
+					allwinner,muxsel = <7>;
+					allwinner,drive = <1>;
+					allwinner,pull = <0>;
+					phandle = <0x02>;
+				};
+			};
+
+			twi@0x07081400 {
+				#address-cells = <1>;
+				#size-cells = <0>;
+				no_suspend = <1>;
+				clock-frequency = <200000>;
+				pinctrl-0 = <&{/soc@29000000/pinctrl@0300b000/pinctrl@07022000/s_twi0@0}>;
+				pinctrl-1 = <&{/soc@29000000/pinctrl@0300b000/pinctrl@07022000/s_twi0@1}>;
+				device_type = "twi5";
+				status = "okay";
+
+				pmu {
+					compatible = "x-powers,axp1530";
+					reg = <0x36>;
+					wakeup-source;
+
+					regulators {
+
+						dcdc1 {
+							regulator-name = "axp1530-dcdc1";
+						};
+
+						dcdc2 {
+							regulator-name = "axp1530-dcdc2";
+						};
+
+						dcdc3 {
+							regulator-name = "axp1530-dcdc3";
+						};
+
+						ldo1 {
+							regulator-name = "axp1530-aldo1";
+						};
+
+						ldo2 {
+							regulator-name = "axp1530-dldo1";
+						};
+					};
+				};
+			};
+
+			sdc0@0 {
+				allwinner,pins = "PF0", "PF1", "PF2", "PF3", "PF4", "PF5";
+				allwinner,function = "sdc0";
+				allwinner,muxsel = <2>;
+				allwinner,drive = <3>;
+				allwinner,pull = <1>;
+				phandle = <0x03>;
+			};
+
+			sdc0@1 {
+			};
+
+			sdc0@2 {
+			};
+
+			sdc2@0 {
+				allwinner,pins = "PC1", "PC5", "PC6", "PC8", "PC9", "PC10", "PC11", "PC13", "PC14", "PC15", "PC16";
+				allwinner,function = "sdc2";
+				allwinner,muxsel = <3>;
+				allwinner,drive = <2>;
+				allwinner,pull = <1>;
+				phandle = <0x04>;
+			};
+
+			sdc2@1 {
+				allwinner,pins = "PC0", "PC1", "PC5", "PC6", "PC8", "PC9", "PC10", "PC11", "PC13", "PC14", "PC15", "PC16";
+				allwinner,function = "io_disabled";
+				allwinner,muxsel = <7>;
+				allwinner,drive = <1>;
+				allwinner,pull = <1>;
+			};
+
+			sdc2@2 {
+				allwinner,pins = "PC0";
+				allwinner,function = "sdc2";
+				allwinner,muxsel = <3>;
+				allwinner,drive = <2>;
+				allwinner,pull = <2>;
+				phandle = <0x05>;
+			};
+
+			nand0@0 {
+				allwinner,pins = "PC0", "PC1", "PC2", "PC5", "PC8", "PC9", "PC10", "PC11", "PC12", "PC13", "PC14", "PC15", "PC16";
+				allwinner,pname = "nand0_we", "nand0_ale", "nand0_cle", "nand0_nre", "nand0_d0", "nand0_d1", "nand0_d2", "nand0_d3", "nand0_d4", "nand0_d5", "nand0_d6", "nand0_d7", "nand0_ndqs";
+				allwinner,function = "nand0";
+				allwinner,muxsel = <2>;
+				allwinner,drive = <3>;
+				allwinner,pull = <0>;
+				phandle = <0x06>;
+			};
+
+			nand0@1 {
+				allwinner,pins = "PC4", "PC6", "PC3", "PC7";
+				allwinner,pname = "nand0_ce0", "nand0_rb0", "nand0_ce1", "nand0_rb1";
+				allwinner,function = "nand0";
+				allwinner,muxsel = <2>;
+				allwinner,drive = <3>;
+				allwinner,pull = <1>;
+				phandle = <0x07>;
+			};
+
+			nand0@2 {
+				allwinner,pins = "PC0", "PC1", "PC2", "PC3", "PC4", "PC5", "PC6", "PC7", "PC8", "PC9", "PC10", "PC11", "PC12", "PC13", "PC14", "PC15", "PC16";
+				allwinner,function = "io_disabled";
+				allwinner,muxsel = <7>;
+				allwinner,drive = <1>;
+				allwinner,pull = <0>;
+				phandle = <0x08>;
+			};
+
+			s_twi@0x07081400 {
+			};
+
+			lvds0@0 {
+			};
+
+			lvds0@1 {
+			};
+
+			lvds1@0 {
+			};
+
+			lvds1@1 {
+			};
+
+			lvds2@0 {
+			};
+
+			lvds2@1 {
+			};
+
+			lvds3@0 {
+			};
+
+			lvds3@1 {
+			};
+
+			lcd1_lvds2link@0 {
+			};
+
+			lcd1_lvds2link@1 {
+			};
+
+			lvds2link@0 {
+			};
+
+			lvds2link@1 {
+			};
+
+			rgb24@0 {
+				allwinner,pins = "PD0", "PD1", "PD2", "PD3", "PD4", "PD5", "PD6", "PD7", "PD8", "PD9", "PD10", "PD11", "PD12", "PD13", "PD14", "PD15", "PD16", "PD17", "PD18", "PD19", "PD20", "PD21", "PD22", "PD23", "PD24", "PD25", "PD26", "PD27";
+				allwinner,pname = "PD0", "PD1", "PD2", "PD3", "PD4", "PD5", "PD6", "PD7", "PD8", "PD9", "PD10", "PD11", "PD12", "PD13", "PD14", "PD15", "PD16", "PD17", "PD18", "PD19", "PD20", "PD21", "PD22", "PD23", "PD24", "PD25", "PD26", "PD27";
+				allwinner,function = "rgb24";
+				allwinner,muxsel = <2>;
+				allwinner,drive = <3>;
+				allwinner,pull = <0>;
+				phandle = <0x12>;
+			};
+
+			rgb24@1 {
+				allwinner,pins = "PD0", "PD1", "PD2", "PD3", "PD4", "PD5", "PD6", "PD7", "PD8", "PD9", "PD10", "PD11", "PD12", "PD13", "PD14", "PD15", "PD16", "PD17", "PD18", "PD19", "PD20", "PD21", "PD22", "PD23", "PD24", "PD25", "PD26", "PD27";
+				allwinner,pname = "PD0", "PD1", "PD2", "PD3", "PD4", "PD5", "PD6", "PD7", "PD8", "PD9", "PD10", "PD11", "PD12", "PD13", "PD14", "PD15", "PD16", "PD17", "PD18", "PD19", "PD20", "PD21", "PD22", "PD23", "PD24", "PD25", "PD26", "PD27";
+				allwinner,function = "rgb24_suspend";
+				allwinner,muxsel = <7>;
+				allwinner,drive = <3>;
+				allwinner,pull = <0>;
+				phandle = <0x13>;
+			};
+
+			rgb18@0 {
+			};
+
+			rgb18@1 {
+			};
+
+			eink@0 {
+			};
+
+			eink@1 {
+			};
+
+			dsi4lane@0 {
+			};
+
+			dsi4lane@1 {
+			};
+
+			pwm0@0 {
+			};
+
+			pwm0@1 {
+			};
+
+			pwm1@0 {
+			};
+
+			pwm1@1 {
+			};
+
+			s_cir0@0 {
+				allwinner,pins = "PH10";
+				allwinner,function = "ir";
+				allwinner,muxsel = <3>;
+				allwinner,drive = <2>;
+				allwinner,pull = <1>;
+				phandle = <0x18>;
+			};
+
+			s_cir0@1 {
+				allwinner,pins = "PH10";
+				allwinner,function = "gpio_in";
+				phandle = <0x19>;
+			};
+
+			spi1@0 {
+				allwinner,pins = "PH6", "PH7", "PH8";
+				allwinner,pname = "spi1_sclk", "spi1_mosi", "spi1_miso";
+				allwinner,function = "spi1";
+			};
+
+			spi1@1 {
+				allwinner,pins = "PH5", "PH9";
+				allwinner,pname = "spi1_cs0", "spi1_cs1";
+				allwinner,function = "spi1";
+			};
+
+			spi1@2 {
+				allwinner,pins = "PH5", "PH6", "PH7", "PH8", "PH9";
+				allwinner,function = "io_disabled";
+			};
+
+			twi0@0 {
+				allwinner,pins = "PA0", "PA1";
+				allwinner,pname = "twi0_scl", "twi0_sda";
+				allwinner,function = "twi0";
+				allwinner,muxsel = <4>;
+				allwinner,drive = <1>;
+				allwinner,pull = <0>;
+			};
+
+			twi0@1 {
+				allwinner,pins = "PA0", "PA1";
+				allwinner,function = "io_disabled";
+				allwinner,muxsel = <7>;
+				allwinner,drive = <1>;
+				allwinner,pull = <0>;
+			};
+
+			twi1@0 {
+				allwinner,pins = "PA2", "PA3";
+				allwinner,pname = "twi1_scl", "twi1_sda";
+				allwinner,function = "twi1";
+				allwinner,muxsel = <4>;
+				allwinner,drive = <1>;
+				allwinner,pull = <0>;
+			};
+
+			twi1@1 {
+				allwinner,pins = "PA2", "PA3";
+				allwinner,function = "io_disabled";
+				allwinner,muxsel = <7>;
+				allwinner,drive = <1>;
+				allwinner,pull = <0>;
+			};
+
+			twi2@0 {
+				allwinner,pins = "PH2", "PH3";
+				allwinner,pname = "twi2_scl", "twi2_sda";
+				allwinner,function = "twi2";
+				allwinner,muxsel = <5>;
+				allwinner,drive = <1>;
+				allwinner,pull = <0>;
+			};
+
+			twi2@1 {
+				allwinner,pins = "PH2", "PH3";
+				allwinner,function = "io_disabled";
+				allwinner,muxsel = <7>;
+				allwinner,drive = <1>;
+				allwinner,pull = <0>;
+			};
+
+			twi3@0 {
+				allwinner,pins = "PA10", "PA11";
+				allwinner,pname = "twi3_scl", "twi3_sda";
+				allwinner,function = "twi3";
+				allwinner,muxsel = <2>;
+				allwinner,drive = <1>;
+				allwinner,pull = <1>;
+			};
+
+			twi3@1 {
+				allwinner,pins = "PA10", "PA11";
+				allwinner,function = "io_disabled";
+				allwinner,muxsel = <7>;
+				allwinner,drive = <1>;
+				allwinner,pull = <0>;
+			};
+
+			twi4@0 {
+				allwinner,pins = "PG15", "PG16";
+				allwinner,pname = "twi4_scl", "twi4_sda";
+				allwinner,function = "twi4";
+				allwinner,muxsel = <5>;
+				allwinner,drive = <1>;
+				allwinner,pull = <0>;
+			};
+
+			twi4@1 {
+				allwinner,pins = "PG15", "PG16";
+				allwinner,function = "io_disabled";
+				allwinner,muxsel = <7>;
+				allwinner,drive = <1>;
+				allwinner,pull = <0>;
+			};
+
+			sdc1@0 {
+				allwinner,pins = "PG0", "PG1", "PG2", "PG3", "PG4", "PG5";
+				allwinner,function = "sdc1";
+				allwinner,muxsel = <2>;
+				allwinner,drive = <3>;
+				allwinner,pull = <1>;
+			};
+
+			pwm5@0 {
+				allwinner,pins = "PA12";
+				allwinner,function = "pwm5";
+				allwinner,muxsel = <2>;
+				allwinner,drive = <0xffffffff>;
+				allwinner,pull = <0>;
+				allwinner,data = <0xffffffff>;
+			};
+
+			pwm5@1 {
+				allwinner,pins = "PA12";
+				allwinner,function = "io_disabled";
+				allwinner,muxsel = <7>;
+				allwinner,drive = <0xffffffff>;
+				allwinner,pull = <0>;
+				allwinner,data = <0xffffffff>;
+			};
+
+			standby@0 {
+				allwinner,pins = "PH6";
+				allwinner,function = "gpio_out";
+				allwinner,muxsel = <1>;
+				allwinner,data = <1>;
+				allwinner,drive = <0>;
+				allwinner,pull = <0>;
+				phandle = <0x22>;
+			};
+
+			standby@1 {
+				allwinner,pins = "PH7";
+				allwinner,function = "gpio_out";
+				allwinner,muxsel = <1>;
+				allwinner,data = <0>;
+				allwinner,drive = <2>;
+				allwinner,pull = <2>;
+				phandle = <0x21>;
+			};
+		};
+
+		ir_boot_recovery@45000024 {
+			device_type = "ir_boot_recovery";
+			status = "okay";
+			ir_work_mode = <1>;
+			ir_press_times = <2>;
+			ir_detect_time = <1>;
+			ir_key_no_duplicate = <0>;
+			ir_recovery_key_code0 = <0x11>;
+			ir_addr_code0 = <0xfe01>;
+			ir_recovery_key_code1 = <0x19>;
+			ir_addr_code1 = <0xfe01>;
+			ir_recovery_key_code2 = <0x4c>;
+			ir_addr_code2 = <0xfe01>;
+			ir_recovery_key_code3 = <0x00>;
+			ir_addr_code3 = <0xfe01>;
+		};
+
+		key_boot_recovery@45000028 {
+			device_type = "key_boot_recovery";
+			recovery_key_used = <1>;
+			press_mode_enable = <0>;
+			key_work_mode = <0>;
+			short_press_mode = <0>;
+			long_press_mode = <1>;
+			key_press_time = <2000>;
+			recovery_key = <0x54 0x07 0x09 0x00 0xffffffff 0xffffffff 0xffffffff>;
+		};
+
+		power_sply@4500000c {
+			device_type = "power_sply";
+			dcdc1_vol = <1000960>;
+			dcdc2_vol = <1001150>;
+			aldo1_vol = <1001800>;
+			dldo1_vol = <1003300>;
+		};
+
+		power_delay@4500024 {
+			device_type = "power_delay";
+		};
+
+		platform@45000004 {
+			device_type = "platform";
+			eraseflag = <1>;
+			next_work = <0x03>;
+			debug_mode = <1>;
+		};
+
+		boot_init_gpio@4 {
+			device_type = "boot_init_gpio";
+			logical_start = <40960>;
+			gpio0 = <0x54 0x07 0x06 0x01 0xffffffff 0xffffffff 0x01>;
+		};
+
+		target@45000008 {
+			device_type = "target";
+			boot_clock = <1416>;
+			storage_type = <0xffffffff>;
+			burn_key = <1>;
+			dragonboard_test = <0>;
+			advert_enable = <0>;
+		};
+
+		charger0@45000010 {
+			device_type = "charger0";
+		};
+
+		card_boot@45000014 {
+			device_type = "card_boot";
+			logical_start = <40960>;
+			sprite_gpio0 = <0x54 0x07 0x06 0x01 0xffffffff 0xffffffff 0x01>;
+		};
+
+		gpio_bias@45000018 {
+			device_type = "gpio_bias";
+		};
+
+		fastboot_key@4500001c {
+			device_type = "fastboot_key";
+			key_max = <42>;
+			key_min = <38>;
+		};
+
+		recovery_key@45000020 {
+			device_type = "recovery_key";
+			key_max = <31>;
+			key_min = <28>;
+		};
+
+		pwm@300a000 {
+		};
+
+		pwm0@300a010 {
+		};
+
+		pwm1@300a011 {
+		};
+
+		pwm2@300a012 {
+		};
+
+		pwm3@300a013 {
+		};
+
+		pwm4@300a014 {
+		};
+
+		pwm5@300a015 {
+		};
+
+		pwm6@300a016 {
+		};
+
+		pwm7@300a017 {
+		};
+
+		pwm8@300a018 {
+		};
+
+		pwm9@300a019 {
+		};
+
+		card0_boot_para@2 {
+			device_type = "card0_boot_para";
+			card_ctrl = <0>;
+			card_high_speed = <1>;
+			card_line = <4>;
+			pinctrl-0 = <&{/soc@29000000/pinctrl@0300b000/sdc0@0}>;
+		};
+
+		card2_boot_para@3 {
+			device_type = "card2_boot_para";
+			card_ctrl = <2>;
+			card_high_speed = <1>;
+			card_line = <8>;
+			pinctrl-0 = <&{/soc@29000000/pinctrl@0300b000/sdc2@0}>,
+			            <&{/soc@29000000/pinctrl@0300b000/sdc2@2}>;
+			sdc_ex_dly_used = <2>;
+			sdc_io_1v8 = <1>;
+		};
+
+		nand0@04011000 {
+			device_type = "nand0";
+			reg = <0x00 0x4011000 0x00 0x1000>;
+			pinctrl-0 = <&{/soc@29000000/pinctrl@0300b000/nand0@0}>,
+			            <&{/soc@29000000/pinctrl@0300b000/nand0@1}>;
+			pinctrl-1 = <&{/soc@29000000/pinctrl@0300b000/nand0@2}>;
+			compatible = "allwinner,sun50iw9-nand";
+			pinctrl-names = "default", "sleep";
+			nand0_regulator1 = "vcc-nand";
+			nand0_regulator2 = "none";
+			nand0_cache_level = <1437248085>;
+			nand0_flush_cache_num = <1437248085>;
+			nand0_capacity_level = <1437248085>;
+			nand0_id_number_ctl = <1437248085>;
+			nand0_print_level = <1437248085>;
+			nand0_p0 = <0x55aaaa55>;
+			nand0_p1 = <0x55aaaa55>;
+			nand0_p2 = <0x55aaaa55>;
+			nand0_p3 = <0x55aaaa55>;
+			chip_code = "sun50iw9";
+			status = "disabled";
+		};
+
+		disp@01000000 {
+			compatible = "allwinner,sunxi-disp";
+			reg = <0x00 0x1000000 0x00 0x1400000 0x00 0x6510000 0x00 0x200 0x00 0x6511000 0x00 0x1000 0x00 0x6512000 0x00 0x1000 0x00 0x6515000 0x00 0x1000 0x00 0x6516000 0x00 0x1000>;
+			interrupts = <0x00 0x58 0x04 0x00 0x40 0x04 0x00 0x41 0x04 0x00 0x42 0x04 0x00 0x43 0x04>;
+			clocks = <&{/clocks/de}>,
+			         <&{/clocks/display_top}>,
+			         <&{/clocks/tcon_lcd}>,
+			         <&{/clocks/tcon_lcd1}>,
+			         <&{/clocks/tcon_tv}>,
+			         <&{/clocks/tcon_tv1}>,
+			         <&{/clocks/lvds}>;
+			boot_disp = <0>;
+			fb_base = <0>;
+			status = "okay";
+			disp_init_enable = <1>;
+			disp_mode = <0>;
+			screen0_output_type = <3>;
+			screen0_output_mode = <10>;
+			screen0_output_format = <0>;
+			screen0_output_bits = <0>;
+			screen0_output_eotf = <4>;
+			screen0_output_cs = <257>;
+			screen0_output_dvi_hdmi = <2>;
+			screen0_output_range = <2>;
+			screen0_output_scan = <0>;
+			screen0_output_aspect_ratio = <8>;
+			screen1_output_type = <2>;
+			screen1_output_mode = <11>;
+			screen1_output_format = <1>;
+			screen1_output_bits = <0>;
+			screen1_output_eotf = <4>;
+			screen1_output_cs = <260>;
+			screen1_output_dvi_hdmi = <0>;
+			screen1_output_range = <2>;
+			screen1_output_scan = <0>;
+			screen1_output_aspect_ratio = <8>;
+			dev0_output_type = <4>;
+			dev0_output_mode = <10>;
+			dev0_screen_id = <0>;
+			dev0_do_hpd = <1>;
+			dev1_output_type = <2>;
+			dev1_output_mode = <11>;
+			dev1_screen_id = <1>;
+			dev1_do_hpd = <1>;
+			dev2_output_type = <0>;
+			def_output_dev = <0>;
+			hdmi_mode_check = <1>;
+			fb0_format = <0>;
+			fb0_width = <1280>;
+			fb0_height = <720>;
+			fb1_format = <0>;
+			fb1_width = <0>;
+			fb1_height = <0>;
+			chn_cfg_mode = <1>;
+			disp_para_zone = <1>;
+		};
+
+		tv0@01c94000 {
+			compatible = "allwinner,sunxi-tv";
+			reg = <0x00 0x6520000 0x00 0x100 0x00 0x6524000 0x00 0x3fc>;
+			clocks = <&{/clocks/tve_top}>, <&{/clocks/tve}>;
+			device_type = "tv0";
+			pinctrl-names = "active", "sleep";
+			status = "okay";
+			interface = <1>;
+			dac_type0 = <0>;
+			dac_src0 = <0>;
+		};
+
+		lcd0@01c0c000 {
+			compatible = "allwinner,sunxi-lcd0";
+			pinctrl-names = "active", "sleep";
+			status = "okay";
+			lcd_used = <0>;
+			lcd_driver_name = "default_lcd";
+			lcd_backlight = <50>;
+			lcd_if = <0>;
+			lcd_x = <1280>;
+			lcd_y = <800>;
+			lcd_width = <150>;
+			lcd_height = <94>;
+			lcd_dclk_freq = <70>;
+			lcd_pwm_used = <0>;
+			lcd_pwm_ch = <0>;
+			lcd_pwm_freq = <50000>;
+			lcd_pwm_pol = <0>;
+			lcd_pwm_max_limit = <255>;
+			lcd_hbp = <20>;
+			lcd_ht = <1418>;
+			lcd_hspw = <10>;
+			lcd_vbp = <10>;
+			lcd_vt = <814>;
+			lcd_vspw = <5>;
+			lcd_lvds_if = <0>;
+			lcd_lvds_colordepth = <0>;
+			lcd_lvds_mode = <0>;
+			lcd_frm = <0>;
+			lcd_hv_clk_phase = <0>;
+			lcd_hv_sync_polarity = <0>;
+			lcd_gamma_en = <0>;
+			lcd_bright_curve_en = <0>;
+			lcd_cmap_en = <0>;
+			deu_mode = <0>;
+			lcdgamma4iep = <22>;
+			smart_color = <90>;
+			lcd_pin_power = "bldo1";
+			lcd_power = "dc1sw";
+			pinctrl-0 = <&{/soc@29000000/pinctrl@0300b000/rgb24@0}>;
+			pinctrl-1 = <&{/soc@29000000/pinctrl@0300b000/rgb24@1}>;
+		};
+
+		lcd1@01c0c001 {
+			compatible = "allwinner,sunxi-lcd1";
+			pinctrl-names = "active", "sleep";
+			status = "okay";
+		};
+
+		hdmi@06000000 {
+			compatible = "allwinner,sunxi-hdmi";
+			reg = <0x00 0x6000000 0x00 0x100000>;
+			interrupts = <0x00 0x3f 0x00>;
+			clocks = <&{/clocks/hdmi}>,
+			         <&{/clocks/hdmi_slow}>,
+			         <&{/clocks/hdmi_hdcp}>,
+			         <&{/clocks/hdmi_cec}>;
+			status = "okay";
+			hdmi_used = <1>;
+			hdmi_power_cnt = <2>;
+			hdmi_power0 = "vcc-hdmi";
+			hdmi_power1 = "vdd-hdmi";
+			hdmi_hdcp_enable = <1>;
+			hdmi_hdcp22_enable = <1>;
+			hdmi_cts_compatibility = <0>;
+			hdmi_cec_support = <1>;
+			hdmi_cec_super_standby = <0>;
+			hdmi_skip_bootedid = <1>;
+			ddc_en_io_ctrl = <0>;
+			power_io_ctrl = <0x00>;
+		};
+
+		s_cir@07040000 {
+			compatible = "allwinner,s_cir";
+			pinctrl-names = "default", "sleep";
+			pinctrl-0 = <&{/soc@29000000/pinctrl@0300b000/s_cir0@0}>;
+			pinctrl-1 = <&{/soc@29000000/pinctrl@0300b000/s_cir0@1}>;
+			s_cir0_used = <1>;
+			ir_power_key_code0 = <64>;
+			ir_addr_code0 = <0xfe01>;
+			ir_power_key_code1 = <26>;
+			ir_addr_code1 = <0xfb04>;
+			ir_power_key_code2 = <242>;
+			ir_addr_code2 = <0x2992>;
+			ir_power_key_code3 = <87>;
+			ir_addr_code3 = <0x9f00>;
+			ir_power_key_code4 = <220>;
+			ir_addr_code4 = <0x4cb3>;
+			ir_power_key_code5 = <24>;
+			ir_addr_code5 = <0xff00>;
+			ir_power_key_code6 = <220>;
+			ir_addr_code6 = <0xdd22>;
+			ir_power_key_code7 = <13>;
+			ir_addr_code7 = <0xbc00>;
+			ir_power_key_code8 = <77>;
+			ir_addr_code8 = <0x4040>;
+			wakeup-source;
+			status = "okay";
+		};
+
+		spi@05010000 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "disabled";
+
+			spi-nand {
+				compatible = "spi-nand";
+				spi-max-frequency = <100000000>;
+				reg = <0x00>;
+				spi-rx-bus-width = <4>;
+				spi-tx-bus-width = <4>;
+				status = "disabled";
+			};
+
+			spi_board0 {
+				device_type = "spi_board0";
+				compatible = "m25p80";
+				spi-max-frequency = <100000000>;
+				m25p,fast-read = <0x01>;
+				reg = <0x00>;
+				spi-rx-bus-width = <1>;
+				spi-tx-bus-width = <1>;
+				status = "disabled";
+			};
+		};
+	};
+
+	interrupt-controller@3020000 {
+		compatible = "arm,cortex-a15-gic", "arm,cortex-a9-gic";
+		#interrupt-cells = <3>;
+		#address-cells = <0>;
+		device_type = "gic";
+		interrupt-controller;
+		reg = <0x00 0x3021000 0x00 0x1000 0x00 0x3022000 0x00 0x2000 0x00 0x3024000 0x00 0x2000 0x00 0x3026000 0x00 0x2000>;
+		interrupts = <GIC_PPI 9 (GIC_CPU_MASK_SIMPLE(4) | IRQ_TYPE_LEVEL_HIGH)>;
+		interrupt-parent = <&{/interrupt-controller@3020000}>;
+		phandle = <0x1a>;
+	};
+
+	clocks {
+		compatible = "allwinner,clk-init";
+		device_type = "clocks";
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+		reg = <0x00 0x3001000 0x00 0x1000 0x00 0x7010000 0x00 0x400 0x00 0x7000000 0x00 0x04>;
+
+		pll_periph1 {
+			#clock-cells = <0>;
+			compatible = "allwinner,pll-clock";
+			assigned-clocks = <&{/clocks/pll_periph1}>;
+			assigned-clock-rates = <600000000>;
+			lock-mode = "new";
+			clock-output-names = "pll_periph1";
+			phandle = <0x1b>;
+		};
+
+		pll_video0x4 {
+			#clock-cells = <0>;
+			compatible = "allwinner,pll-clock";
+			lock-mode = "new";
+			clock-output-names = "pll_video0x4";
+			phandle = <0x1f>;
+		};
+
+		pll_video1 {
+			#clock-cells = <0>;
+			compatible = "allwinner,pll-clock";
+			lock-mode = "new";
+			assigned-clocks = <&{/clocks/pll_video1}>;
+			assigned-clock-rates = <432000000>;
+			clock-output-names = "pll_video1";
+			phandle = <0x1c>;
+		};
+
+		pll_video2 {
+			#clock-cells = <0>;
+			compatible = "allwinner,pll-clock";
+			lock-mode = "new";
+			assigned-clocks = <&{/clocks/pll_video2}>;
+			clock-output-names = "pll_video2";
+			phandle = <0x1d>;
+		};
+
+		pll_de {
+			#clock-cells = <0>;
+			compatible = "allwinner,pll-clock";
+			assigned-clocks = <&{/clocks/pll_de}>;
+			assigned-clock-rates = <696000000>;
+			lock-mode = "new";
+			clock-output-names = "pll_de";
+			phandle = <0x1e>;
+		};
+
+		de {
+			#clock-cells = <0>;
+			compatible = "allwinner,periph-clock";
+			assigned-clock-parents = <&{/clocks/pll_de}>;
+			assigned-clock-rates = <696000000>;
+			assigned-clocks = <&{/clocks/de}>;
+			clock-output-names = "de";
+			phandle = <0x09>;
+		};
+
+		hdmi {
+			#clock-cells = <0>;
+			compatible = "allwinner,periph-clock";
+			assigned-clock-parents = <&{/clocks/pll_video2}>;
+			assigned-clocks = <&{/clocks/hdmi}>;
+			clock-output-names = "hdmi";
+			phandle = <0x14>;
+		};
+
+		hdmi_slow {
+			#clock-cells = <0>;
+			compatible = "allwinner,periph-clock";
+			assigned-clocks = <&{/clocks/hdmi_slow}>;
+			clock-output-names = "hdmi_slow";
+			phandle = <0x15>;
+		};
+
+		hdmi_cec {
+			#clock-cells = <0>;
+			compatible = "allwinner,periph-clock";
+			assigned-clocks = <&{/clocks/hdmi_cec}>;
+			clock-output-names = "hdmi_cec";
+			phandle = <0x17>;
+		};
+
+		display_top {
+			#clock-cells = <0>;
+			compatible = "allwinner,periph-clock";
+			clock-output-names = "display_top";
+			phandle = <0x0a>;
+		};
+
+		tcon_lcd {
+			#clock-cells = <0>;
+			compatible = "allwinner,periph-clock";
+			clock-output-names = "tcon_lcd";
+			assigned-clock-parents = <&{/clocks/pll_video0x4}>;
+			assigned-clocks = <&{/clocks/tcon_lcd}>;
+			phandle = <0x0b>;
+		};
+
+		tcon_lcd1 {
+			#clock-cells = <0>;
+			compatible = "allwinner,periph-clock";
+			clock-output-names = "tcon_lcd1";
+			assigned-clock-parents = <&{/clocks/pll_video1}>;
+			assigned-clocks = <&{/clocks/tcon_lcd1}>;
+			phandle = <0x0c>;
+		};
+
+		tcon_tv {
+			#clock-cells = <0>;
+			compatible = "allwinner,periph-clock";
+			assigned-clock-parents = <&{/clocks/pll_video2}>;
+			assigned-clocks = <&{/clocks/tcon_tv}>;
+			clock-output-names = "tcon_tv";
+			phandle = <0x0d>;
+		};
+
+		tcon_tv1 {
+			#clock-cells = <0>;
+			compatible = "allwinner,periph-clock";
+			assigned-clock-parents = <&{/clocks/pll_video1}>;
+			assigned-clocks = <&{/clocks/tcon_tv1}>;
+			clock-output-names = "tcon_tv1";
+			phandle = <0x0e>;
+		};
+
+		lvds {
+			#clock-cells = <0>;
+			compatible = "allwinner,periph-clock";
+			clock-output-names = "lvds";
+			assigned-clocks = <&{/clocks/lvds}>;
+			phandle = <0x0f>;
+		};
+
+		tve {
+			#clock-cells = <0>;
+			compatible = "allwinner,periph-clock";
+			clock-output-names = "tve";
+			assigned-clock-parents = <&{/clocks/pll_video1}>;
+			assigned-clocks = <&{/clocks/tve}>;
+			phandle = <0x11>;
+		};
+
+		tve_top {
+			#clock-cells = <0>;
+			compatible = "allwinner,periph-clock";
+			clock-output-names = "tve_top";
+			assigned-clock-parents = <&{/clocks/pll_video1}>;
+			assigned-clocks = <&{/clocks/tve_top}>;
+			phandle = <0x10>;
+		};
+
+		hdmi_hdcp {
+			#clock-cells = <0>;
+			compatible = "allwinner,periph-clock";
+			assigned-clock-parents = <&{/clocks/pll_periph1}>;
+			assigned-clocks = <&{/clocks/hdmi_hdcp}>;
+			clock-output-names = "hdmi_hdcp";
+			phandle = <0x16>;
+		};
+	};
+
+	usb0-vbus {
+		compatible = "regulator-fixed";
+		gpio = <&{/soc@29000000/pinctrl@0300b000} 7 8 1 2 0 GPIO_ACTIVE_LOW>;
+		regulator-name = "usb0-vbus";
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		enable-active-high;
+	};
+
+	box_start_os0 {
+		compatible = "allwinner,box_start_os";
+		start_type = <1>;
+		irkey_used = <0>;
+		pmukey_used = <0>;
+		pmukey_num = <0>;
+		led_power = <0>;
+		led_state = <0>;
+		pinctrl-0 = <&{/soc@29000000/pinctrl@0300b000/standby@1}>;
+		pinctrl-1 = <&{/soc@29000000/pinctrl@0300b000/standby@0}>;
+	};
+
+	gpu@0x01800000 {
+		gpu_idle = <1>;
+		dvfs_status = <1>;
+		operating-points = <600000 950000 576000 950000 540000 950000 504000 950000 456000 950000 420000 950000 384000 950000 360000 950000 336000 950000 306000 950000>;
+	};
+};

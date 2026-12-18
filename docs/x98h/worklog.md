@@ -125,9 +125,9 @@
 - Stock's `system_a` `/system/usr/keylayout/customer_ir_fe01.kl`: 42 scancodes for NEC address
   `0xfe01` (address 0x01, its inverse 0xfe), power 64, as the vendor tree's wake list and the PR
   owner's capture. `sys_config`'s IR recovery codes 0x11, 0x19 and 0x4c are its home, back and menu.
-- `rc-x98h` (`patches/linux/tvbian/allwinner/0292`–`0293`, `checkpatch --strict` clean): the 27 buttons the
-  layout names, as their labels read. The remote has 30 (the listing photo); APP, KD and the gear
-  are among stock's F1–F11, MUSIC and EXPLORER, which one each is the remote's to show.
+- `rc-x98h` (`patches/linux/tvbian/allwinner/0292`–`0293`, `checkpatch --strict` clean): the 27
+  buttons the layout names, as their labels read. The remote has 30 (the listing photo); APP, KD and
+  the gear are among stock's F1–F11, MUSIC and EXPLORER, which one each is the remote's to show.
 - The digits moved from `KEY_NUMERIC_0`–`9` to `KEY_0`–`9`, `docs/remote-keymap.md`'s canonical
   keys: the numeric codes sit above 255, which X11 does not carry.
 
@@ -228,3 +228,11 @@ colon. The aging test lights addresses 0, 2, 4, 6, 10 and 12, every icon but the
   `sunxi64`. Untested: no X98H here.
 - Later the same day: `tvb-tm16xx-modules` built on all seven kernels, with `tm16xx_spi.ko`; on the
   M20's 6.18 the meson64 build's four modules load and unload without a symbol error.
+
+## 2026-12-18 — `sys_config` from the boot package
+
+- `factory_config.dtb`: the `sys_config` tree inside `boot_package.fex`'s item `u-boot`, from the
+  flashing image in `backup/internet/` (package at byte 0x135800, the tree 0xd1a4c into the item).
+- The translation merges it: ALDO1 1.8 V and DLDO1 3.3 V from `power_sply`, the recovery key on PH9
+  from `key_boot_recovery`. The patch no longer writes either; `board.dtb` is the same by
+  `semdiff.py`.

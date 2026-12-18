@@ -43,29 +43,7 @@
  				reset-gpios = <&pio 6 19 GPIO_ACTIVE_LOW>;
  				device-wakeup-gpios = <&pio 6 17 GPIO_ACTIVE_HIGH>;
  			};
-@@ -1270,15 +1280,17 @@
- 
- 					reg_aldo1: aldo1 {
- 						regulator-name = "axp1530-aldo1";
--						regulator-min-microvolt = <500000>;
--						regulator-max-microvolt = <3500000>;
-+						/* sys_config's power_sply, which the vendor's U-Boot sets */
-+						regulator-min-microvolt = <1800000>;
-+						regulator-max-microvolt = <1800000>;
- 						regulator-always-on;
- 					};
- 
- 					reg_dldo1: dldo1 {
- 						regulator-name = "axp1530-dldo1";
--						regulator-min-microvolt = <500000>;
--						regulator-max-microvolt = <3500000>;
-+						/* sys_config's power_sply, which the vendor's U-Boot sets */
-+						regulator-min-microvolt = <3300000>;
-+						regulator-max-microvolt = <3300000>;
- 						regulator-always-on;
- 					};
- 				};
-@@ -1600,6 +1612,8 @@
+@@ -1600,6 +1610,8 @@
  			reset-names = "ctrl", "hdcp";
  			phys = <&hdmi_phy>;
  			phy-names = "phy";
@@ -74,7 +52,7 @@
  			status = "okay";
  
  			ports {
-@@ -1643,6 +1657,8 @@
+@@ -1643,6 +1655,8 @@
  			clock-names = "apb", "ir";
  			resets = <&r_ccu RST_R_APB1_IR>;
  			status = "okay";
@@ -83,7 +61,7 @@
  			pinctrl-names = "default";
  			pinctrl-0 = <&s_cir0_pins_a>;
  			wakeup-source;
-@@ -2283,6 +2299,7 @@
+@@ -2283,6 +2297,7 @@
  		pinctrl-names = "default";
  		pinctrl-0 = <&pwm5_pin>;
  		pwms = <&pwm 5 42 0>;
@@ -91,21 +69,10 @@
  	};
  
  	gpu_opp_table: opp-table-gpu {
-@@ -2372,6 +2389,102 @@
+@@ -2372,6 +2387,91 @@
  		};
  	};
  
-+	/* stock's recovery_key, PH9, which its sys_config names and its tree does not */
-+	gpio-keys {
-+		compatible = "gpio-keys";
-+
-+		key {
-+			label = "recovery";
-+			linux,code = <KEY_VENDOR>;
-+			gpios = <&pio 7 9 GPIO_ACTIVE_LOW>;
-+		};
-+	};
-+
 +	/* stock's aw_vfd: an AiP1628 on PC2, PC7, PC12; its map read from stock's driver */
 +	spi {
 +		compatible = "spi-gpio";
@@ -194,9 +161,9 @@
  	wifi_pwrseq: pwrseq {
  		compatible = "mmc-pwrseq-simple";
  		clocks = <&rtc CLK_OSC32K_FANOUT>;
-@@ -2382,8 +2495,4 @@
- 		assigned-clock-parents = <&ccu CLK_PLL_SYSTEM_32K>;
- 		reset-gpios = <&pio 6 18 GPIO_ACTIVE_LOW>;
+@@ -2392,8 +2492,4 @@
+ 			gpios = <&pio 7 9 GPIO_ACTIVE_LOW>;
+ 		};
  	};
 -
 -	chosen {

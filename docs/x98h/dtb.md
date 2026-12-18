@@ -1,7 +1,8 @@
 # X98H device tree
 
 Translated from the stock Android 12 tree (Allwinner's 5.4 kernel) to mainline 6.18 with
-`kernel-h616-vendor-5.4`. `board.patch` holds the changes below. Built, not yet booted.
+`kernel-h616-vendor-5.4`, with its boot package's `sys_config` (`factory_config.dtb`) merged in;
+`board.patch` holds the rest. Built, not yet booted.
 
 | Block      | Mainline description                               | Source                      |
 | ---------- | -------------------------------------------------- | --------------------------- |

@@ -405,17 +405,6 @@
 		};
 	};
 
-	/* stock's recovery_key, PH9, which its sys_config names and its tree does not */
-	gpio-keys {
-		compatible = "gpio-keys";
-
-		key {
-			label = "recovery";
-			linux,code = <KEY_VENDOR>;
-			gpios = <&pio 7 9 GPIO_ACTIVE_LOW>; /* PH9 */
-		};
-	};
-
 	/* stock's aw_vfd: an AiP1628 on PC2, PC7, PC12; its map read from stock's driver */
 	spi {
 		compatible = "spi-gpio";
@@ -510,6 +499,16 @@
 		assigned-clocks = <&rtc CLK_OSC32K_FANOUT>;
 		assigned-clock-parents = <&ccu CLK_PLL_SYSTEM_32K>;
 		reset-gpios = <&pio 6 18 GPIO_ACTIVE_LOW>; /* PG18 */
+	};
+
+	gpio-keys {
+		compatible = "gpio-keys";
+
+		key {
+			label = "recovery";
+			linux,code = <KEY_VENDOR>;
+			gpios = <&pio 7 9 GPIO_ACTIVE_LOW>; /* PH9 */
+		};
 	};
 };
 
@@ -794,18 +793,16 @@
 
 			reg_aldo1: aldo1 {
 				regulator-name = "axp1530-aldo1";
-				/* sys_config's power_sply, which the vendor's U-Boot sets */
+				regulator-always-on;
 				regulator-min-microvolt = <1800000>;
 				regulator-max-microvolt = <1800000>;
-				regulator-always-on;
 			};
 
 			reg_dldo1: dldo1 {
 				regulator-name = "axp1530-dldo1";
-				/* sys_config's power_sply, which the vendor's U-Boot sets */
+				regulator-always-on;
 				regulator-min-microvolt = <3300000>;
 				regulator-max-microvolt = <3300000>;
-				regulator-always-on;
 			};
 		};
 	};

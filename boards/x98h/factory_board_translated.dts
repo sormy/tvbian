@@ -1270,16 +1270,16 @@
 
 					reg_aldo1: aldo1 {
 						regulator-name = "axp1530-aldo1";
-						regulator-min-microvolt = <500000>;
-						regulator-max-microvolt = <3500000>;
 						regulator-always-on;
+						regulator-min-microvolt = <1800000>;
+						regulator-max-microvolt = <1800000>;
 					};
 
 					reg_dldo1: dldo1 {
 						regulator-name = "axp1530-dldo1";
-						regulator-min-microvolt = <500000>;
-						regulator-max-microvolt = <3500000>;
 						regulator-always-on;
+						regulator-min-microvolt = <3300000>;
+						regulator-max-microvolt = <3300000>;
 					};
 				};
 			};
@@ -2381,6 +2381,16 @@
 		assigned-clocks = <&rtc CLK_OSC32K_FANOUT>;
 		assigned-clock-parents = <&ccu CLK_PLL_SYSTEM_32K>;
 		reset-gpios = <&pio 6 18 GPIO_ACTIVE_LOW>;
+	};
+
+	gpio-keys {
+		compatible = "gpio-keys";
+
+		key {
+			label = "recovery";
+			linux,code = <KEY_VENDOR>;
+			gpios = <&pio 7 9 GPIO_ACTIVE_LOW>;
+		};
 	};
 
 	chosen {
