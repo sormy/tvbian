@@ -54,11 +54,16 @@ takes seconds on the box.
     twice and skips the next: on the HK1, VP9 4K60 played muted fell under 59.6 a second in 22 of 80
     plays, unmuted in none of 30. The constructor now starts the flag true, so a muted video renders
     silence to its real sink and keeps the sink's clock: on the HK1, headless, 30 muted plays
-    decoded 58.7 to 60.0 a second on 6.1 and 60 on 7.3.9 next2 58.7 to 60.2.
+    decoded 58.7 to 60.0 a second on 6.1, and 60 on 7.3.9 next2 58.7 to 60.2.
+11. **HEVC reaches a stateful V4L2 decoder.** `V4L2StatefulVideoDecoder::Decode` answers HEVC
+    `NOTIMPLEMENTED()` with `kUnsupportedCodec`; the branch to it is now a no-op, so HEVC is queued
+    in whole frames, as VP8 and VP9 are. Chromium takes this decoder only with
+    `PreferV4L2VideoAcceleration`. On the M20, HEVC 1080p60 reached CAPTURE's setup in 10 of 10
+    plays, 0 of 10 before (2026-12-18).
 
 Each binary patch has its source form in `patches/`, against Chromium's tree at the release
 `patch.py` targets: `0001` is patch 3's, the form sent upstream; `0002` is patch 8's, `0003` patch
-9's. Patches 1, 2, 4 to 7 and 10 have none yet.
+9's, `0004` patch 11's. Patches 1, 2, 4 to 7 and 10 have none yet.
 
 ## Use
 

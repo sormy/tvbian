@@ -22,6 +22,8 @@ found exactly once, or nothing is written.
 10. A muted video renders its audio into a null sink, whose clock is a timer: a 60 fps video then shows a frame twice
    and skips the next. AudioRendererImpl's constructor starts render_muted_audio_ true, so a muted video keeps its
    real sink at volume 0 and the sink's clock.
+11. V4L2StatefulVideoDecoder::Decode answers HEVC NOTIMPLEMENTED with kUnsupportedCodec: queue it in whole frames,
+   as every codec but H.264 is, which a stateful decoder takes.
 """
 
 import mmap
@@ -78,6 +80,9 @@ NE = 0x1
 ATTRIBUTES_WITHOUT_FALLBACK = bytes.fromhex("0000000100010001")
 ATTRIBUTES_WITH_FALLBACK = bytes.fromhex("0100000100010001")
 VIDEO_CODEC_AV1 = 10
+MOV_W1_UNSUPPORTED_CODEC = 0x52801921  # mov w1, #DecoderStatus::Codes::kUnsupportedCodec
+LOG_FILE_REGISTER = 1  # a log line's source file, its second argument
+BLOCK_REACH = 12  # words from a block's start to its log line, and from there to its status
 R_AARCH64_RELATIVE = 1027
 EQ, MI, HI, GT = 0x0, 0x4, 0x8, 0xC
 B_REACH, B_COND_REACH = 1 << 27, 1 << 20
@@ -679,6 +684,24 @@ def render_muted_audio(binary: Binary) -> Patches:
     return {pc: (clear, STRB_W8_X19 | offset << 10)}
 
 
+def stateful_hevc(binary: Binary) -> Patches:
+    sites = []
+    for log in binary.references(
+        *binary.strings("../../media/gpu/v4l2/v4l2_stateful_video_decoder.cc")
+    ):
+        after = [binary.word(log + 4 * i) for i in range(1, BLOCK_REACH)]
+        if binary.word(log) & 0x1F != LOG_FILE_REGISTER or MOV_W1_UNSUPPORTED_CODEC not in after:
+            continue
+        for start in range(log, log - 4 * BLOCK_REACH, -4):
+            sites += [
+                pc
+                for pc in binary.branches_to(start)
+                if binary.word(pc) & 0xFF00001F == 0x54000000 | EQ
+            ]
+    site = only(sites, "V4L2StatefulVideoDecoder::Decode's HEVC branch")
+    return {site: (binary.word(site), NOP)}
+
+
 def main(source: str, destination: str) -> None:
     binary = Binary(source)
     overlay = OverlayCheck(binary)
@@ -693,6 +716,7 @@ def main(source: str, destination: str) -> None:
         | scissor_to_content_bounds(binary)
         | keep_composited_videos(binary)
         | render_muted_audio(binary)
+        | stateful_hevc(binary)
     )
     for pc, (instruction, _) in patches.items():
         if binary.word(pc) != instruction:

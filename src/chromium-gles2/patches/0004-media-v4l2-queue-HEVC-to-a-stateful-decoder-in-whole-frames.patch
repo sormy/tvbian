@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Fri, 18 Dec 2026 03:43:50 -0500
+Subject: [PATCH] media: v4l2: queue HEVC to a stateful decoder in whole frames
+
+V4L2StatefulVideoDecoder answered every HEVC buffer NOTIMPLEMENTED with
+kUnsupportedCodec, though a stateful decoder takes HEVC as it takes VP8
+and VP9: whole frames, each in its own OUTPUT buffer. Queue HEVC as
+those are; only H.264 goes through the frame reassembler.
+---
+ media/gpu/v4l2/v4l2_stateful_video_decoder.cc | 5 -----
+ 1 file changed, 5 deletions(-)
+
+diff --git a/media/gpu/v4l2/v4l2_stateful_video_decoder.cc b/media/gpu/v4l2/v4l2_stateful_video_decoder.cc
+index e262ad22..7f995018 100644
+--- a/media/gpu/v4l2/v4l2_stateful_video_decoder.cc
++++ b/media/gpu/v4l2/v4l2_stateful_video_decoder.cc
+@@ -510,11 +510,6 @@ void V4L2StatefulVideoDecoder::Decode(scoped_refptr<DecoderBuffer> buffer,
+       decoder_buffer_and_callbacks_.push(std::move(a));
+     }
+ 
+-  } else if (VideoCodecProfileToVideoCodec(config_.profile()) ==
+-             VideoCodec::kHEVC) {
+-    NOTIMPLEMENTED();
+-    std::move(decode_cb).Run(DecoderStatus::Codes::kUnsupportedCodec);
+-    return;
+   } else {
+     decoder_buffer_and_callbacks_.emplace(std::move(buffer),
+                                           std::move(decode_cb));
+-- 
+2.56.1
+
