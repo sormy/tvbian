@@ -269,11 +269,12 @@ decoder driver or in the VA driver.
       second in 10 of 10, headless (2026-12-18), and 4K30 chose `NV12` in 10 of 10. VP9 waits on the
       same for VP9 (the `amlogic.md` todo); HEVC never reaches the stateful decoder. Next: those,
       then 4K60 as Amlogic FBC, which Chromium maps only for Qualcomm's `QC08C`. Appendix below.
-- [ ] **Chromium's V4L2 decoder never takes HEVC from a stateful decoder** (Medium): with
-      `PreferV4L2VideoAcceleration` on the M20, HEVC 1080p60 and 4K60 never reach
-      `V4L2StatefulVideoDecoder` (20 of 20 plays, 2026-12-18); `IsV4L2DecoderStateful()` checks only
-      H.264, VP8 and VP9. Next: which decoder Chromium picks for HEVC then, and whether a binary
-      patch adds HEVC to that check.
+- [ ] **Chromium's stateful V4L2 decoder leaves HEVC unimplemented** (Medium): with
+      `PreferV4L2VideoAcceleration` on the M20, HEVC 1080p60 and 4K60 never configure CAPTURE (20 of
+      20 plays, 2026-12-18). Chromium 156's `V4L2StatefulVideoDecoder::Decode` answers HEVC
+      `NOTIMPLEMENTED()` with `kUnsupportedCodec`; H.264 goes through its frame reassembler, every
+      other codec in whole frames. Next: a binary patch sending HEVC down the whole-frame branch, as
+      meson-vdec's HEVC takes whole frames from the VA driver.
 - [ ] **Chromium's V4L2 decoder converts a format its renderer does not take** (Medium): on the M20
       (6.18.68, `PreferV4L2VideoAcceleration`) H.264 from CAPTURE as `NM12` sets up an image
       processor, and CAPTURE is never allocated: no picture, 10 of 10 plays never report
