@@ -284,3 +284,13 @@ linux-sunxi/0836-drm-sun4i-wb-Start-the-next-capture-while-one-is-written.patch
 linux-sunxi/0839-drm-sun4i-wb-Write-full-range-YCbCr-when-asked.patch
 linux-sunxi/0294-drm-sun4i-planes-Type-a-third-UI-channel-as-the-cursor.patch
 linux-sunxi/0295-drm-sun4i-sun8i-Add-the-pixel-blend-mode-property.patch
+linux/drm-lima-let-a-faulted-core-finish-its-bus-transactions-before-the-reset.patch
+linux/drm-lima-flush-the-L2-cache-and-TLB-after-growing-the-heap.patch
+linux/drm-lima-do-not-handle-a-GP-MMU-fault-as-an-out-of-heap-condition.patch
+linux/drm-lima-cancel-a-pending-heap-recovery-in-the-timeout-handler.patch
+linux/drm-lima-do-not-use-the-scheduler-entity-when-saving-an-error-task.patch
+linux/media-videobuf2-dma-contig-dmabuf-cpu-access-sync.patch
+linux/drv-media-v4l2-core-v4l2-jpeg-fix-segment-length-handling-in-the-header-parser.patch
+linux-sunxi/of-property-fw_devlink-Support-allwinner-sram-links.patch
+linux-sunxi/drv-mmc-sunxi-mask-data0-when-updating-the-clock-on-h616-emmc.patch
+linux-sunxi/drv-phy-sun4i-usb-disable-the-clock-that-was-enabled-for-phy2.patch
