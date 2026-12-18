@@ -2038,3 +2038,14 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   `wlr-randr --output HEADLESS-1 --off` ended it with SIGSEGV, exit 139; under gdb the same step
   ended it normally. Its `reload_outputs` destroys the window of a monitor gone, and nothing holds
   its `GtkApplication`, which ends with its last window. Upstream's head (`347f0c9`) is the same.
+
+## 2026-12-18: `chromium-gles2` with patches 10 and 11, 4K60 on 6.1
+
+- Built by `./build.sh package packages/desktop/chromium-gles2` (held). On the M2 Plus its patched
+  binary is byte-identical to `patch.py` run on `chromium.debian`, patch 11's site among those
+  patched.
+- 6.1.172, a desktop logged in by a `/run` greetd config, HDMI forced on with
+  `edid-boe-2256x1504.bin`, `browser.py --only '4k60$'` then three `^vp9-4k60$` rounds:
+  - M2 Plus: H.264 59.9 to 60.0, HEVC 59.7 to 60.0, VP9 59.5 to 60.0; VP9 30 more 59.6 to 60.0.
+  - 3518D: H.264 58.6 to 60.0, HEVC 57.3 to 60.0, VP9 57.7 to 59.7; VP9 30 more 57.6 to 60.0.
+- VP9 4K60: 80 of 80 pass, where before patch 10 10 of 188 plays fell under 57.

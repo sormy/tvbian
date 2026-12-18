@@ -193,10 +193,13 @@ The order to a desk worth announcing, each step done before the next:
       and Chromium then renders the audio into a null sink, its clock a timer. Unmuted (no label),
       30 plays, 59.8 to 60.0; without an audio track, 30, 59.6 to 60.1; muted, 22 of 80 under 59.6
       (2026-12-17). PipeWire's quantum at 256 left 4 of 30 under. `chromium-gles2`'s patch 10 keeps
-      a muted video on its real sink: 30 muted plays 58.7 to 60.0, all passing. Next: the package
-      rebuilt and installed on the RK boxes, then VP9 rounds on every kernel. On next2 (the HK1, the
-      3518D) the same: VP9 under 57 in 3 of 50 plays, H.264 and HEVC 58.6 and up in 99 of 100, but
-      one HEVC play with a frozen screen (`rk35xx-mainline.md`).
+      a muted video on its real sink: 30 muted plays 58.7 to 60.0, all passing. The package built
+      with patches 10 and 11 (its binary byte-identical to `patch.py`'s), on 6.1.172 on screen
+      (2256x1504 forced, 2026-12-18): the M2 Plus passes 30 of 30 4K60 plays, then VP9 30 of 30
+      more, 59.5 to 60.0; the 3518D 30 of 30, then VP9 30 of 30 more, 57.3 to 60.0. Next: the same
+      rounds on `rk35xx-next` and `rk35xx-next2`. On next2 (the HK1, the 3518D) the same: VP9 under
+      57 in 3 of 50 plays, H.264 and HEVC 58.6 and up in 99 of 100, but one HEVC play with a frozen
+      screen (`rk35xx-mainline.md`).
 - [ ] **A 4K60 video keeps 60 under a page element that changes**: browser.py's `--label`, a text
       updated each second over the player, holds VP9 4K60 at 55.9 to 57.2 in `overlay`,
       `fullscreen`, `page` and MSE on the HK1 (6.1.172, 2026-12-17), 3 to 4 dropped a second, where
