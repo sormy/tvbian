@@ -1869,3 +1869,8 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - The renderer's side: `VideoFrameSubmitter::OnBeginFrame` 16.5 to 16.6 ms apart (median, p90 18.5
   to 22.1 in failing plays), its submit 0.6 to 0.8 ms after it, for late frames and on-time ones
   alike.
+- `Pre-submit buffering`: 752 slices averaging 224 ms in the failing `fullscreen`, 698 averaging 233
+  ms in the clean `mse.fullscreen`: the renderer holds about 13 decoded frames ahead in both.
+  `PlatformVideoFramePool` releases 777 to 872, no waits on it. The HK1 runs `chromium-gles2`'s
+  patched binary, `WaylandOverlayDelegation`, `TVB_VA_AFBC=1`, and labwc with
+  `WLR_DRM_FORCE_LIBLIFTOFF=1`.

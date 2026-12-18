@@ -173,11 +173,12 @@ The order to a desk worth announcing, each step done before the next:
       often as a late one: the frame comes late in the gap, not held by viz: in failing plays it
       reaches viz 25 to 28 ms after the draw before (median) and is drawn 4.6 to 6 ms later,
       throttled in 3 to 10%. The renderer sends it 0.7 ms after its own BeginFrame, those 16.6 ms
-      apart: at the BeginFrame before, it had no new frame ready. Next: the renderer's queue of
-      decoded frames at each BeginFrame against the decoder's output, which comes in bursts with
-      gaps of 33 ms or more in about 12% of intervals. On next2 (the HK1, the 3518D) the same: VP9
-      under 57 in 3 of 50 plays, H.264 and HEVC 58.6 and up in 99 of 100, but one HEVC play with a
-      frozen screen (`rk35xx-mainline.md`).
+      apart: at the BeginFrame before, it had no new frame ready. Not for want of frames: each waits
+      224 to 233 ms in `Pre-submit buffering`, about 13 decoded ahead, failing or clean; the AFBC
+      switch and `chromium-gles2`'s nine patches are on. Next: the frame `VideoRendererAlgorithm`
+      picks at each BeginFrame, its timestamp against the BeginFrame's deadlines, in a failing play.
+      On next2 (the HK1, the 3518D) the same: VP9 under 57 in 3 of 50 plays, H.264 and HEVC 58.6 and
+      up in 99 of 100, but one HEVC play with a frozen screen (`rk35xx-mainline.md`).
 - [ ] **Chromium starts in a few seconds**: what it loads (`ldd`, `LD_DEBUG=statistics`) and what it
       does at start on a box, network calls, a first run, component updates and services nothing on
       a TV box uses, measured and cut. Appendix below.
