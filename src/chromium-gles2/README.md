@@ -1,7 +1,7 @@
 # Chromium on GLES 2, video on Wayland overlays
 
 Debian's arm64 Chromium draws in software on a GLES 2 GPU such as the Mali-450 (`lima`), and puts no
-video on a hardware plane. `patch.py` rewrites a copy of the binary in nine places, rather than
+video on a hardware plane. `patch.py` rewrites a copy of the binary in ten places, rather than
 rebuilding Chromium: a build with Debian's profile-guided optimisation takes hours on a large
 machine, compute a small distribution cannot spend on each upgrade, and without it the binary loses
 that optimisation. Patching keeps Debian's build, its optimisation and its security updates, and
@@ -48,10 +48,16 @@ takes seconds on the box.
    climbs back: a VP9 4K60 file showed 8 to 43 a second. `OverlayProcessorUsingStrategy`'s
    constructor now leaves `damage_rate_threshold` off; `changing_threshold` still keeps a quad that
    does not change off the planes.
+10. **A muted video keeps its audio sink's clock.** `AudioRendererImpl` plays a muted video's audio
+    into a null sink, its clock a timer, unless `render_muted_audio_` is set, and nothing outside
+    the media pipeline sets it. Timed by that timer, a 60 fps video on a 60 Hz screen shows a frame
+    twice and skips the next: on the HK1, VP9 4K60 played muted fell under 59.6 a second in 22 of 80
+    plays, unmuted in none of 30. The constructor now starts the flag true, so a muted video renders
+    silence to its real sink and keeps the sink's clock: 30 muted plays, 58.7 to 60.0.
 
 Each binary patch has its source form in `patches/`, against Chromium's tree at the release
 `patch.py` targets: `0001` is patch 3's, the form sent upstream; `0002` is patch 8's, `0003` patch
-9's. Patches 1, 2 and 4 to 7 have none yet.
+9's. Patches 1, 2, 4 to 7 and 10 have none yet.
 
 ## Use
 

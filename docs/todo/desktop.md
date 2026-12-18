@@ -180,14 +180,11 @@ The order to a desk worth announcing, each step done before the next:
       deadlines a steady 16.7 ms apart. Muted playback drives them: browser.py's page plays muted,
       and Chromium then renders the audio into a null sink, its clock a timer. Unmuted (no label),
       30 plays, 59.8 to 60.0; without an audio track, 30, 59.6 to 60.1; muted, 22 of 80 under 59.6
-      (2026-12-17). PipeWire's quantum at 256 left 4 of 30 under. This build has no
-      `SuspendMutedAudio` feature to turn off. Next: a `chromium-gles2` patch keeping a muted video
-      on its real sink at volume 0: `AudioRendererImpl` plays the real sink when
-      `volume_ || render_muted_audio_`, and `render_muted_audio_` starts false
-      (`audio_renderer_impl.h`), set only through `SetRenderMutedAudio`, which nothing outside the
-      media pipeline calls; the patch starts it true. On next2 (the HK1, the 3518D) the same: VP9
-      under 57 in 3 of 50 plays, H.264 and HEVC 58.6 and up in 99 of 100, but one HEVC play with a
-      frozen screen (`rk35xx-mainline.md`).
+      (2026-12-17). PipeWire's quantum at 256 left 4 of 30 under. `chromium-gles2`'s patch 10 keeps
+      a muted video on its real sink: 30 muted plays 58.7 to 60.0, all passing. Next: the package
+      rebuilt and installed on the RK boxes, then VP9 rounds on every kernel. On next2 (the HK1, the
+      3518D) the same: VP9 under 57 in 3 of 50 plays, H.264 and HEVC 58.6 and up in 99 of 100, but
+      one HEVC play with a frozen screen (`rk35xx-mainline.md`).
 - [ ] **A 4K60 video keeps 60 under a page element that changes**: browser.py's `--label`, a text
       updated each second over the player, holds VP9 4K60 at 55.9 to 57.2 in `overlay`,
       `fullscreen`, `page` and MSE on the HK1 (6.1.172, 2026-12-17), 3 to 4 dropped a second, where

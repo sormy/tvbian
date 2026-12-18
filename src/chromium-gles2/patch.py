@@ -19,6 +19,9 @@ found exactly once, or nothing is written.
 9. Viz's overlay prioritisation drops a candidate whose modelled power gain is below 0, as a video composited by a
    slow GPU after a stuttering start is, and it never climbs back: OverlayProcessorUsingStrategy's constructor
    leaves damage_rate_threshold off; changing_threshold still keeps a still quad off the planes.
+10. A muted video renders its audio into a null sink, whose clock is a timer: a 60 fps video then shows a frame twice
+   and skips the next. AudioRendererImpl's constructor starts render_muted_audio_ true, so a muted video keeps its
+   real sink at volume 0 and the sink's clock.
 """
 
 import mmap
@@ -62,6 +65,15 @@ TRACKER_RATE_LOW, TRACKER_RATE_HIGH = (
     0xD2933348,
     0xF2A7D328,
 )  # x8 = 0.3f: the tracker config after it
+LDRB_W9_X0_MASK, LDRB_W9_X0 = 0xFFC003FF, 0x39400009  # ldrb w9, [x0, #render_muted_audio_]
+AND_W8_W1_1, CMP_W9_W8 = 0x12000028, 0x6B08013F
+LDR_S0_X0_MASK, LDR_S0_X0 = 0xFFC003FF, 0xBD400000  # ldr s0, [x0, #volume_]
+FCMP_S0_ZERO = 0x1E202008
+STRB_W8_X0 = 0x39000008  # strb w8, [x0, #render_muted_audio_]
+STRB_WZR_X19, STRB_W8_X19 = 0x3900027F, 0x39000268  # strb wzr|w8, [x19, #render_muted_audio_]
+MOV_W8_1 = 0x52800028
+MOVZ_MASK, MOVZ, ONE_F_HIGH = 0x7F800000, 0x52800000, 0x3F80  # volume_'s 1.0f, 0x3f800000
+SETTER_SEARCH, CONSTRUCTOR_SEARCH = 8, 8
 NE = 0x1
 ATTRIBUTES_WITHOUT_FALLBACK = bytes.fromhex("0000000100010001")
 ATTRIBUTES_WITH_FALLBACK = bytes.fromhex("0100000100010001")
@@ -620,6 +632,53 @@ def keep_composited_videos(binary: Binary) -> Patches:
     return {pc: (MOV_W8_BOTH_THRESHOLDS, MOV_W8_CHANGING_ONLY)}
 
 
+def render_muted_audio_offset(binary: Binary) -> int:
+    """render_muted_audio_'s offset in AudioRendererImpl, from SetRenderMutedAudio: the flag compared
+    with its argument and stored, then the volume compared with 0."""
+    offsets = [
+        offset
+        for pc in binary.pcs_where(binary.words & LDRB_W9_X0_MASK == LDRB_W9_X0)
+        if binary.word(pc + 4) == AND_W8_W1_1
+        for window in [[binary.word(pc + 4 * k) for k in range(2, SETTER_SEARCH + 2)]]
+        if CMP_W9_W8 in window
+        and FCMP_S0_ZERO in window
+        and any(word & LDR_S0_X0_MASK == LDR_S0_X0 for word in window)
+        for offset in [(binary.word(pc) >> 10) & 0xFFF]
+        if STRB_W8_X0 | offset << 10 in window
+    ]
+    return only(offsets, "AudioRendererImpl::SetRenderMutedAudio")
+
+
+def keeps_w8(word: int) -> bool:
+    """A word that leaves w8 alone: no branch, and w8 only as a store's source."""
+    is_store = word & 0x3B400000 == 0x39000000
+    return not is_branch(word) and (is_store or word & 0x1F != 8)
+
+
+def loads_one_f(binary: Binary, start: int, end: int) -> bool:
+    return any(
+        word & MOVZ_MASK == MOVZ and (word >> 5) & 0xFFFF == ONE_F_HIGH
+        for word in (binary.word(pc) for pc in range(start, end, 4))
+    )
+
+
+def render_muted_audio(binary: Binary) -> Patches:
+    """The constructor's clear: w8 holds 1 since a mov nothing after it overwrites, and the function
+    before it sets volume_ to 1.0f."""
+    offset = render_muted_audio_offset(binary)
+    clear = STRB_WZR_X19 | offset << 10
+    sites = [
+        pc
+        for pc in binary.pcs_where(binary.words == clear)
+        for k in range(1, CONSTRUCTOR_SEARCH + 1)
+        if binary.word(pc - 4 * k) == MOV_W8_1
+        and all(keeps_w8(binary.word(pc - 4 * j)) for j in range(1, k))
+        and loads_one_f(binary, binary.function_start(pc), pc)
+    ]
+    pc = only(sites, "AudioRendererImpl's constructor clearing render_muted_audio_")
+    return {pc: (clear, STRB_W8_X19 | offset << 10)}
+
+
 def main(source: str, destination: str) -> None:
     binary = Binary(source)
     overlay = OverlayCheck(binary)
@@ -633,6 +692,7 @@ def main(source: str, destination: str) -> None:
         | square_rounded_overlays(binary)
         | scissor_to_content_bounds(binary)
         | keep_composited_videos(binary)
+        | render_muted_audio(binary)
     )
     for pc, (instruction, _) in patches.items():
         if binary.word(pc) != instruction:

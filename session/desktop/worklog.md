@@ -1896,3 +1896,12 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   three rounds, 30 plays, 59.8, 59.9 ×7, 60.0 ×22. Muted playback is what skips. Chromium 156's
   binary holds no `SuspendMutedAudio` string; it holds `SetRenderMutedAudio` and
   `kRenderMutedAudio`.
+- `render_muted_audio_` is offset 552 in `AudioRendererImpl` (`SetRenderMutedAudio`'s
+  `ldrb w9, [x0, #552]`); the constructor clears it with `strb wzr, [x19, #552]` at 0x420eb20, `w8`
+  holding 1 since 0x420eb08. The word made `strb w8, [x19, #552]` in a copy of the installed binary,
+  swapped in for three muted rounds: 30 plays, 58.7, 59.7 ×2, 59.8 ×2, 59.9 ×6, 60.0 ×19. In
+  `patch.py` as patch 10: its output from Debian's binary differs from the installed one in that
+  word alone; the suite passes against it on the box. With it, a muted play opens a Chromium stream
+  in PipeWire (`pw-top`: F32LE, 48 kHz, quantum 1024, on the `acodec` sink).
+- `./build.sh package-test packages/desktop/chromium-gles2` stops in the planner: its container's
+  `git ls-remote` of kernel.org's stable tree exits 128, while the host's reaches it.
