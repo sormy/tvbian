@@ -160,10 +160,12 @@ The order to a desk worth announcing, each step done before the next:
       play, 3 to 7 refreshes missed every second, against 60 and 0 to 3 in clean plays, and labwc
       never runs 12 ms unbroken in it. In clean plays labwc composites 0 to 1 ms after each flip,
       and Chromium's GPU main thread commits 6 to 10 ms after it in 65% of frames but 13 to 16 ms in
-      11%: its frame barely fits the 16.7 ms refresh. Next: what that thread waits on between the
-      frame callback and its commit, waits of 1 to 16 ms. On next2 (the HK1, the 3518D) the same:
-      VP9 under 57 in 3 of 50 plays, H.264 and HEVC 58.6 and up in 99 of 100, but one HEVC play with
-      a frozen screen (`rk35xx-mainline.md`).
+      11%: its frame barely fits the 16.7 ms refresh. That thread blocks on nothing a frame: 60 to
+      63% of its switches out are its idle message loop, the rest IPC writes, locks, fences, draws
+      and a few buffer allocations a second, none over 5%. Next: Chromium's own trace of its display
+      scheduler (`viz`, `gpu`), its BeginFrame deadline against the draw and swap, in a failing
+      play. On next2 (the HK1, the 3518D) the same: VP9 under 57 in 3 of 50 plays, H.264 and HEVC
+      58.6 and up in 99 of 100, but one HEVC play with a frozen screen (`rk35xx-mainline.md`).
 - [ ] **Chromium starts in a few seconds**: what it loads (`ldd`, `LD_DEBUG=statistics`) and what it
       does at start on a box, network calls, a first run, component updates and services nothing on
       a TV box uses, measured and cut. Appendix below.

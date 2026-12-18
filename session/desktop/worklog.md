@@ -1833,3 +1833,10 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   process's main thread) and 9144 labwc output commits, against the flip before each, in ms after
   it: labwc 0 (70%), 1 (22%); Chromium 6 (13%), 7 (20%), 8 (19%), 9 (13%), 10 (7%), and 13 to 16 ms
   11%.
+- `perf record -g -e sched:sched_switch` of `chromium` threads switching out, one round, all 10
+  passed. A `perf` string filter needs quotes (`prev_comm == "chromium"`); unquoted, perf exits 255
+  and leaves an empty file. The GPU process's main thread (Ozone, Wayland, `gpu::` frames), about
+  243 switches out a second: `MessagePumpDefault::Run`'s idle wait 60 to 63%, mojo channel writes
+  5%, a lock in the message loop or `gpu::Scheduler::RunNextTask` 7%, `EGL_CreateSyncKHR` 1 to 2%,
+  `GL_DrawArrays`' submit about 1%, `CreateBufferWithModifiers` and `CreateBufferFromHandle` about
+  1% each: Chromium allocates and imports a few buffers a second in steady playback.
