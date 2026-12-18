@@ -78,7 +78,7 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       board where the GPU has its own rail, the GPU runs at 875 mV.
 - [ ] PVTM's per-chip floor (`mbist-vmin`) and OTP's voltage offset (`opp-info`) applied; both are
       no-ops on every chip read here.
-- [ ] Every mainline patch sendable upstream as it stands: `patches/linux-rockchip-mainline`, the
+- [ ] Every mainline patch sendable upstream as it stands: `patches/linux/tvbian/rockchip`, the
       RK3528 dtsi changes among them, one change each, checkpatch `--strict` clean, each property in
       a binding. Not there yet: PVTM binning, vendor properties, and a cpufreq module that measures
       the GPU. Board trees stay downstream.

@@ -688,7 +688,8 @@ to probe:
 - [ ] **Moonlight shows a writeback stream's black as black**: its Vulkan renderer shows every
       stream as full range, so the writeback writes full range for a stream (`Broadcast RGB` on its
       connector, asked by wlroots `0010`) and Sunshine `0004` labels it so. On the H313 with
-      `linux-sunxi` `0839` black reads 0 (was 28); the RK3528's writeback waits for its own.
+      `linux/tvbian/allwinner` `0839` black reads 0 (was 28); the RK3528's writeback waits for its
+      own.
 - [ ] **A stream from an HDR screen shown right in SDR**: streams are SDR only, as no encoder takes
       10-bit (MPP refuses HEVC Main 10 on the M2 Plus, VA on the M20). labwc 0.20's `<core><hdr>`
       puts a screen in HDR on wlroots 0.20's Vulkan renderer; once a desktop does, its writeback

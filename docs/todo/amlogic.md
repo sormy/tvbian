@@ -338,8 +338,8 @@ matches no driver.
 Every chip `vdec` matches (GXBB, GXL, GXLX, GXM, G12A, G12B, SM1) takes the decoder's flow fixes
 (`meson-codecs` `0006`–`0042` outside the format tables): drains, seeks, source changes, canvases,
 CMA bounds, the IDR and width fixes, the stop that gives buffers back. Every GX and G12 chip takes
-HDMI's `Colorspace` (`linux-meson` `0006`, `0007`). The GXLX2's own stay its own: the G12A-class
-setup (`0001`), HEVC to 4096x2304 (`0018`), the GXLX2 HDMI match and the encoders.
+HDMI's `Colorspace` (`linux/tvbian/amlogic` `0006`, `0007`). The GXLX2's own stay its own: the
+G12A-class setup (`0001`), HEVC to 4096x2304 (`0018`), the GXLX2 HDMI match and the encoders.
 
 | Block                                    | SoCs our patches miss      | Size        |
 | ---------------------------------------- | -------------------------- | ----------- |
