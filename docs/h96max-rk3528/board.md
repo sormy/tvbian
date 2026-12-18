@@ -165,6 +165,7 @@ SoC's blocks. No board here carries the AIC8800.
 | CEC, DDC/CI                 | ❓   | Not run; the DDC bus is the M2 Plus's graft |
 | AV jack, SPDIF              | ❓   | Not run                                     |
 | GPU under lima              | 🟡   | The M2 Plus's, the same GPU node            |
+| GPU core on SCMI, 800 MHz   | 🟡   | The 3518's and the M2 Plus's                |
 | Planes, colour, pacing, HDR | ❓   | Not run                                     |
 | Front clock LCD             | ❌   | No ACK at 0x24; lines swapped, untested     |
 

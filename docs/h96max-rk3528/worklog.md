@@ -157,3 +157,9 @@ never by elimination. A built-in vendor driver is read in the stock kernel itsel
 - The translation now drops a pin state it takes from mainline when an enabled node's own state
   muxes one of its pins, so the next2 tree has no PHY LED pins, as on the HK1. Untested on this
   board, which is not here; the HK1's tree is the same as before, its patch now without that hunk.
+
+## 2026-12-18 — the GPU's core on SCMI
+
+- The vendor 6.1 tree takes the GPU's clocks from the target's defaults: the core on `SCMI_CLK_GPU`,
+  up to 800 MHz, where the patch had held it on the CRU's 498 MHz. Untested on this board, ✅ on the
+  3518 and the M2 Plus.

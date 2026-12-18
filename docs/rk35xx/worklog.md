@@ -615,3 +615,7 @@ The vendor kernel, 6.1: its patches and fixes.
   `/chosen`.
 - `mode-maskrom` joined the vendor 6.1 defaults: the HK1 had left it out only as untested. Five
   patches lost a hunk; the HK1's tree gains the property, the rest compile unchanged.
+- The GPU's `clocks` and `clock-names` joined the vendor 6.1 defaults: every factory tree has the
+  core on `SCMI_CLK_GPU`. The H96 Max RK3528 and R69-1 patches still had both on `ACLK_GPU_MALI`,
+  left from before the other four moved on 2026-12-15. Their trees now differ only in the core's
+  clock (`semdiff.py`), untested on either box; the R69-1's soak is on `docs/todo/rk35xx.md`.

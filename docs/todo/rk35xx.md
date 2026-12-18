@@ -78,10 +78,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       run; the 8 times shrink at 160 px holds on its own.
 - [ ] **4K60 video on a display plane in the desktop.** The GPU composites 4K at about 46 fps, so
       mpv drops frames wherever `labwc` composites the video.
-- [ ] **The GPU on stock's SCMI clock**, 800 MHz instead of the CRU's 498 MHz cap, on every board,
-      each soaked (done where a board's `board.md` lists its GPU on SCMI); and `gpu-bus` scaling
-      `vdd_logic` with it, once `rockchip_bus.c` asks for its `bus` regulator, not `pvtm`. Once
-      every board runs it, its `clocks` and `clock-names` move into the vendor 6.1 defaults.
+- [ ] **The GPU on stock's SCMI clock, soaked on the R69-1**: the vendor 6.1 defaults put every
+      board's core on SCMI, 800 MHz, soaked where a board's `board.md` says so; and `gpu-bus`
+      scaling `vdd_logic` with it, once `rockchip_bus.c` asks for its `bus` regulator, not `pvtm`.
 - [ ] 👤 The M2 Plus on next2: a 4K video scaled 2.58 times down in Chromium's watch page, whole on
       screen, with no stripes or garbage.
 

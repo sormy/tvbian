@@ -2344,3 +2344,9 @@ nothing failed. The previous tree is kept at `/root/board.dtb.known-good`.
   the next press resumed it at 22:53:40, `aicsdio` back.
 - 6.1, Bluetooth powered off, `evtest` on `ir-remote` (`ffa90030.pwm`): the R69's remote, every
   button, 22 keys, none `KEY_UNKNOWN`; power held off by `systemd-inhibit`.
+
+## 2026-12-18 — the GPU's core on SCMI
+
+- The vendor 6.1 tree takes the GPU's clocks from the target's defaults: the core on `SCMI_CLK_GPU`,
+  up to 800 MHz, where the patch had held it on the CRU's 498 MHz. Untested here: the box runs
+  next2, and the change is ✅ on the 3518 and the M2 Plus.

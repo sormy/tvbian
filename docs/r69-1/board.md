@@ -78,6 +78,9 @@ sequential write, ~50% on random-4K read IOPS**; reads match, both on the ceilin
 
 ✅ **Renders on screen** — mainline **lima**, `GL_RENDERER: Mali450`, Mesa 25.0.7, OpenGL ES 2.0.
 
+🟡 **The vendor 6.1 tree runs the core on SCMI, up to 800 MHz**, as the 3518's ✅ and the M2 Plus's
+✅; not yet run or soaked here.
+
 | Scene class                          | FPS                            |
 | ------------------------------------ | ------------------------------ |
 | texture, bump, gouraud/blinn shading | **61** (vsync-capped at 60 Hz) |
