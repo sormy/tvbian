@@ -1,4 +1,4 @@
-# USB, remote, buttons, LEDs
+# USB, remote, buttons, LEDs, front panel
 
 ## Do
 
@@ -11,7 +11,12 @@
    tree (Allwinner `ir_addr_codeN`, Rockchip `ir_key`) and the vendor's `usr/keylayout/` name the
    codes; grep mainline's `drivers/media/rc/keymaps/` for one captured scancode. After a cold boot,
    `ir-keytable -r` lists every button against the canonical keymap in `docs/remote-keymap.md`.
-3. **The human's presses**, last: under `evtest`, saying the order; each button's icon seen, on the
+3. **The front panel, end to end**: its map from stock's driver (`dump.md` step 7,
+   `src/display-mapper`) is the tree's node, on an `i2c-gpio` or `spi-gpio` bus with a tm16xx
+   compatible; each icon is named by the function `tvb-base`'s panel service lights (`lan`, `wlan`,
+   `usb`, `sd`, `hdmi`, `bluetooth`, `power`, `play`, `pause`, `colon`). The board's kernel builds
+   `tvb-tm16xx-modules`; on the box the clock runs and `box.py --suite input` prints `panel.icons`.
+4. **The human's presses**, last: under `evtest`, saying the order; each button's icon seen, on the
    remote or a photo, before its key is chosen.
 
 ## Bites
@@ -23,6 +28,8 @@
   keymap: build it as a module.
 - **A bound node is the receiver, not the remote**: IR is ✅ only on key events.
 - **A name in a message is not an icon**: "rewind" was `|<<`.
+- **An icon named by a function the panel service lacks stays dark**: add the function to
+  `base/front-panel-icons` with its test in `box.py`, or say in `board.md` why it stays dark.
 
 ## Check
 
@@ -40,4 +47,10 @@
       `base/input-names.rules`
 - [ ] **R5** A recovery button the kernel sees sends `KEY_VENDOR` on `/dev/input/recovery-button`; a
       FEL or maskrom button only the boot ROM reads is ➖
+- [ ] **J1** The panel's node is `src/display-mapper`'s from stock's driver, every icon named by a
+      function the panel service lights or its reason in `board.md`
+- [ ] **J2** `tvb-tm16xx-modules-<release>` installed with the kernel, the driver bound:
+      `/sys/class/leds/display` present, `dmesg | grep tm16xx` clean
+- [ ] **J3** `tvb-front-panel.timer` active; `box.py`'s `panel.icons` passes
+- [ ] **J4** 👤 The clock shows the time; each icon lit alone matches the one printed on the panel
 - [ ] **E1** 👤 The LEDs on, off and asleep match the factory's

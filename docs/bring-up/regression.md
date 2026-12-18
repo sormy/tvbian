@@ -125,7 +125,7 @@ The unattended pass proves a device answers; these need a person, a screen or a 
 | The recovery button  | held at power-on, U-Boot or the boot ROM answers on OTG        | `input.md`   |
 | The recovery path    | the service mode reads the eMMC; restores are the family's     | `storage.md` |
 | Buttons and LEDs     | the power button; each LED's colour and state                  | `input.md`   |
-| The front panel      | the clock shown, the time zone and brightness set              | `input.md`   |
+| The front panel      | the clock, time zone, brightness; each icon as printed         | `input.md`   |
 | The serial pads      | their labels match the signals; the console at its baud        | `system.md`  |
 
 Once the recovery path is proven on a board, its unattended pass may install to the eMMC with

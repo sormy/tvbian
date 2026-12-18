@@ -34,7 +34,7 @@ sibling.
 | `power.md`      | sleep, wake, off, draw                                         |
 | `storage.md`    | eMMC, SD, install, the service mode on our U-Boot              |
 | `network.md`    | Ethernet, Wi-Fi, Bluetooth, addresses                          |
-| `input.md`      | USB, the remote, buttons, LEDs                                 |
+| `input.md`      | USB, the remote, buttons, LEDs, the front panel                |
 | `chip.md`       | a driver for a chip that has none                              |
 | `family.md`     | what every board of a new family inherits                      |
 | `alias.md`      | another box on a listed board's image                          |
