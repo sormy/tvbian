@@ -1874,3 +1874,10 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   `PlatformVideoFramePool` releases 777 to 872, no waits on it. The HK1 runs `chromium-gles2`'s
   patched binary, `WaylandOverlayDelegation`, `TVB_VA_AFBC=1`, and labwc with
   `WLR_DRM_FORCE_LIBLIFTOFF=1`.
+- Frames `VideoRendererImpl::Render` picks (`debug.frame`'s `timestamp:`), step to step past the
+  first 10%: failing `fullscreen` 42 repeats, 33 skips, 27 repeats followed by a skip; `overlay` 10,
+  9, 8; `mse.page` 56, 55, 38; `overlay` (earlier round) 13, 12, 11. Clean plays: 0 to 4 repeats, no
+  skip. `UpdateCurrentFrame`'s `deadline_min` steps 17 ms in all, a few 33.
+- The same round from a copy of browser.py whose clips have no audio track (`-an`, a video MSE
+  buffer alone): three rounds, 30 plays, on screen 59.6, 59.8, 59.9 ×4, 60.0 ×23, 60.1. Today's
+  rounds with the clips' silent `anullsrc` track: 80 plays, 22 under 59.6, lowest 44.2.

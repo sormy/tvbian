@@ -175,10 +175,14 @@ The order to a desk worth announcing, each step done before the next:
       throttled in 3 to 10%. The renderer sends it 0.7 ms after its own BeginFrame, those 16.6 ms
       apart: at the BeginFrame before, it had no new frame ready. Not for want of frames: each waits
       224 to 233 ms in `Pre-submit buffering`, about 13 decoded ahead, failing or clean; the AFBC
-      switch and `chromium-gles2`'s nine patches are on. Next: the frame `VideoRendererAlgorithm`
-      picks at each BeginFrame, its timestamp against the BeginFrame's deadlines, in a failing play.
-      On next2 (the HK1, the 3518D) the same: VP9 under 57 in 3 of 50 plays, H.264 and HEVC 58.6 and
-      up in 99 of 100, but one HEVC play with a frozen screen (`rk35xx-mainline.md`).
+      switch and `chromium-gles2`'s nine patches are on. The picks are the fault: a failing play
+      repeats a frame and then skips one, 8 to 38 times (clean plays: no skip, 0 to 4 repeats), at
+      deadlines a steady 16.7 ms apart. The audio clock drives them: the same clips without an audio
+      track, 30 plays, all 59.6 or more on screen, 24 at 60.0; with their silent track, 22 of 80
+      under 59.6 (2026-12-17). Next: the audio output's clock, PipeWire's quantum and Chromium's
+      audio buffer, with the audio track back. On next2 (the HK1, the 3518D) the same: VP9 under 57
+      in 3 of 50 plays, H.264 and HEVC 58.6 and up in 99 of 100, but one HEVC play with a frozen
+      screen (`rk35xx-mainline.md`).
 - [ ] **Chromium starts in a few seconds**: what it loads (`ldd`, `LD_DEBUG=statistics`) and what it
       does at start on a box, network calls, a first run, component updates and services nothing on
       a TV box uses, measured and cut. Appendix below.
