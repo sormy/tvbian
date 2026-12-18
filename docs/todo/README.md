@@ -40,6 +40,11 @@ below.
         installs.
       - Proven by the release guard, then a box on today's release upgraded by apt on each family,
         booting the new kernel and its tree.
+      - The release follows the names: `release/notes.sh`'s rows show each board's default kernel
+        and the opt-in ones its trees boot (`tvb-edge`; on RK35xx boards also `tvb-current` and
+        `tvb-rockchip-edge`), its footer names them for `apt install` in place of `<family>-next`;
+        `release/plan.sh` reads the new `BOARD_KERNEL`; the release workflow's ccache keys are the
+        four kernels'.
 
 - [ ] **The mainline kernels carry every patch the other trees have for their family** (Armbian,
       LibreELEC, CoreELEC, ophub); Armbian first: every patch in its `patch/kernel/archive/`
