@@ -292,8 +292,14 @@ decoder driver or in the VA driver.
       (meson-codecs 0085 to 0089) and CAPTURE up to the codec's maximum (0039), on screen (2256x1504
       forced, 6.18.68 debug, 2026-12-18): HEVC and VP9 1080p60 pass 10 of 10 each, 59.2 to 60.0 of
       60 shown. At 4K60 all 20 fail: 16.8 to 40.9 shown, 47 to 59.8 decoded, 7 to 24 dropped a
-      second; one HEVC MSE full-screen play decoded nothing. Next: 4K60 as Amlogic FBC, which
-      Chromium maps only for Qualcomm's `QC08C`. Appendix below.
+      second; one HEVC MSE full-screen play decoded nothing. Next: 4K60 as Amlogic FBC. The M20's
+      `meson_overlay_plane` takes `AMLOGIC_FBC` (basic and scatter, with and without memory saving)
+      for `YUV420_8BIT` and `YUV420_10BIT` (`drm_info`, 6.18.68, 2026-12-18). Chromium (156) handles
+      a compressed format only for Qualcomm's: `QC08C` on the path where its client brings a frame
+      pool with `DRM_FORMAT_MOD_QCOM_COMPRESSED` (`v4l2_stateful_video_decoder.cc`,
+      `v4l2_queue.cc`); on ours, the driver's buffers, a CAPTURE format must be in its `Fourcc`
+      table, which lacks `AMF8`. The path: Chromium taking `AMF8` as `YUV420_8BIT` with Amlogic's
+      modifier, and labwc putting it on the overlay plane, as lima cannot sample it. Appendix below.
 - [ ] **Chromium's V4L2 decoder converts a format its renderer does not take** (Medium): on the M20
       (6.18.68, `PreferV4L2VideoAcceleration`) H.264 from CAPTURE as `NM12` sets up an image
       processor, and CAPTURE is never allocated: no picture, 10 of 10 plays never report
