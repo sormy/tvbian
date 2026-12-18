@@ -64,10 +64,13 @@ Once it boots every board we have, it replaces the per-board images; board direc
       711 NEC scancodes, mostly at the addresses 0x0000, 0x0004 and 0x0022 (appendix). A box with no
       board directory gets the boards' maps merged, the contested codes left out, until its own
       remote tables are read from its stock image.
-- [ ] Any remote on any box: each board's map merged with every other board's and v4l-utils' keymaps
-      where they do not clash, its own key winning a clash (4 to 36 codes a board, appendix); every
-      rc-core protocol enabled; and a learning step for a remote no map knows, each key pressed once
-      into `/etc/rc_keymaps/learned.toml`, which wins over the shipped maps.
+- [ ] Any remote on any box, paired by the user: `src/remote-mapper` writes one map per remote
+      (every stock's tables, v4l-utils' keymaps), every rc-core protocol enabled. Unpaired, the box
+      loads the maps merged without their contested codes (appendix). Pairing asks for any key: its
+      NEC address picks the remote, or the few sharing it, which a second key the candidates
+      disagree on (OK, BACK) or a list with photos tells apart. A remote no map knows is learned,
+      each key pressed once into `/etc/rc_keymaps/learned.toml`. The pick is one `rc_maps.cfg` line,
+      changed by pairing again.
 
 ## Appendix: what is known
 
