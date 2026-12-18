@@ -10,7 +10,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       neither the watchdog (89 s) nor the trial guard brought it back. Seen once. Unknown whether a
       hang or Wi-Fi alone, and whether the released 6.1 does the same; the new `dw_wdt` holds its
       reset across suspend, so a hang there leaves no watchdog. Next: 👤 a power cycle, then the
-      same test on the released 6.1, on serial if one is attached.
+      same test on the released 6.1, on serial if one is attached. On the 3518D (2026-12-18), the
+      same three `pm_test=devices` suspends pass on the released 6.1.172 and on the debug build with
+      the fixes alike: `rc=0`, same boot, 3 counted. So not those fixes on the RK3528 itself; the M2
+      Plus's own parts, its SWT6621S on SDIO first, are what differ.
 - [ ] **6.1's dw-hdmi hotplug with no CEC adapter**: `repo_hpd_event()` reads
       `hdmi->cec_adap->devnode` though the adapter is optional. Armbian's `rk-6.1-rkr7.2` guards it
       with `cec_is_registered()` (`45d3aa003`). Next: whether any of our 6.1 trees leaves CEC off.
