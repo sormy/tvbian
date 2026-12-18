@@ -52,5 +52,6 @@
 - [ ] **J2** `tvb-tm16xx-modules-<release>` installed with the kernel, the driver bound:
       `/sys/class/leds/display` present, `dmesg | grep tm16xx` clean
 - [ ] **J3** `tvb-front-panel.timer` active; `box.py`'s `panel.icons` passes
-- [ ] **J4** 👤 The clock shows the time; each icon lit alone matches the one printed on the panel
+- [ ] **J4** 👤 The clock shows the time; each icon lit alone matches the one printed on the panel;
+      with no box here, the product photos show the icons stock's code names
 - [ ] **E1** 👤 The LEDs on, off and asleep match the factory's

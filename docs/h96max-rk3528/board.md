@@ -215,7 +215,8 @@ SoC's blocks. No board here carries the AIC8800.
 - The front clock LCD: clock on GPIO4 C4 and data on C3, by stock's driver code. The map is stock's
   (2023 image), read by `src/display-mapper`'s `rockchip-fd655` recipe: digits on grids 4 to 1,
   segments a–g on bits 0–6; the icons on grid 0 as stock's `FD655_Demo` sets them, USB 1, pause 2,
-  play 3, colon 4, LAN 5, Wi-Fi 6. Unseen lit.
+  play 3, colon 4, LAN 5, Wi-Fi 6. The product photo (`image2.jpg`) shows those icons and a timer,
+  the tree's `alarm` on bit 0, which stock never lights. Unseen lit.
 - The bundled remote: 12 buttons. `ir_key4` (`0x7f80`) is the one factory table holding exactly
   those buttons, and an owner's keys match it; its OK, home and mouse are canonical, the other
   tables the factory's. Its usercode is not yet read. On next2, the kernel keymap `rc-h96max-rk3528`

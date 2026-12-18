@@ -127,7 +127,8 @@ vmlinux, where the font is code, not a table (`Led_Time_Display`, one switch per
 | display      | `0x8f`: on, brightness 7 of 7                  |
 
 The clock is hours and minutes, local time; standby shows `----`. One owner lit the USB and card
-icons at grids 2 and 3, against the driver's 0 and 1; one icon at a time on a box settles it.
+icons at grids 2 and 3, against the driver's 0 and 1; the tree follows the driver. The product photo
+(`image3.webp`) shows `USB` over `CARD` left of a two-arc Wi-Fi, the order of grids 0 to 3.
 
 Stock's Android switches the icons itself: its framework writes `wlanled`, `ethernetled`, `usbled`,
 `cardled` and `appled` under the driver's `aw_vfd` node, which a vendor init script opens
