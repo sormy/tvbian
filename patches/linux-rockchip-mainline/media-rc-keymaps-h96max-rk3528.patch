@@ -6,6 +6,13 @@ Map each as its label reads, and the mouse button, which toggles a
 pointer in the vendor's software, as KEY_TOUCHPAD_TOGGLE for a pointer
 mode to follow.
 
+Map every remote the stock firmware knows, not only the bundled one: a box
+ships with whichever remote its batch came with. Each key is what the
+vendor's table and Android's key layouts make of it, one key per printed
+label; a key only its label names, such as an app button, is mapped where
+that remote was seen. A NEC scancode carries its address, so the remotes
+never collide.
+
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
 diff --git a/drivers/media/rc/keymaps/Makefile b/drivers/media/rc/keymaps/Makefile
@@ -23,30 +30,142 @@ diff --git a/drivers/media/rc/keymaps/rc-h96max-rk3528.c b/drivers/media/rc/keym
 new file mode 100644
 --- /dev/null
 +++ b/drivers/media/rc/keymaps/rc-h96max-rk3528.c
-@@ -0,0 +1,49 @@
+@@ -0,0 +1,161 @@
 +// SPDX-License-Identifier: GPL-2.0+
 +
 +#include <media/rc-map.h>
 +#include <linux/module.h>
 +
 +/*
-+ * Keymap for the H96 Max RK3528's stock remote. The mouse button toggles a
-+ * pointer mode, as the vendor's software does with it.
++ * Keymap for every remote the H96 Max RK3528's stock firmware knows, each key as
++ * its vendor table means it.
 + */
 +
 +static struct rc_map_table h96max_rk3528[] = {
-+	{ 0x8081, KEY_POWER },
-+	{ 0x8083, KEY_MENU },
-+	{ 0x8073, KEY_HOMEPAGE },
++	/* ir_key1, NECX */
++	{ 0x40400d, KEY_OK },
++	{ 0x404045, KEY_BACK },
++	{ 0x40400b, KEY_UP },
++	{ 0x40400e, KEY_DOWN },
++	{ 0x404010, KEY_LEFT },
++	{ 0x404011, KEY_RIGHT },
++	{ 0x404042, KEY_HOMEPAGE },
++	{ 0x404015, KEY_VOLUMEUP },
++	{ 0x40401c, KEY_VOLUMEDOWN },
++	{ 0x40401d, KEY_SEARCH },
++	{ 0x40404d, KEY_POWER },
++	{ 0x404043, KEY_MUTE },
++	{ 0x404013, KEY_MENU },
++	{ 0x404040, KEY_YELLOW },
++	{ 0x40401f, KEY_BLUE },
++	{ 0x40401e, KEY_CHANNELUP },
++	{ 0x404016, KEY_CONFIG },
++	{ 0x40400f, KEY_TOUCHPAD_TOGGLE },
++	/* ir_key2, NEC */
++	{ 0x0006, KEY_HOMEPAGE },
++	{ 0x0040, KEY_BACK },
++	{ 0x0004, KEY_MENU },
++	{ 0x0055, KEY_OK },
++	{ 0x0046, KEY_UP },
++	{ 0x0016, KEY_DOWN },
++	{ 0x0047, KEY_LEFT },
++	{ 0x0015, KEY_RIGHT },
++	{ 0x0014, KEY_VOLUMEDOWN },
++	{ 0x0010, KEY_VOLUMEUP },
++	{ 0x0008, KEY_MUTE },
++	{ 0x0018, KEY_POWER },
++	{ 0x0003, KEY_POWER },
++	{ 0x0056, KEY_VOLUMEDOWN },
++	{ 0x0057, KEY_PLAYPAUSE },
++	{ 0x001f, KEY_VOLUMEDOWN },
++	{ 0x005a, KEY_VOLUMEDOWN },
++	{ 0x0054, KEY_CONFIG },
++	{ 0x0048, KEY_TOUCHPAD_TOGGLE },
++	{ 0x0017, KEY_TOUCHPAD_TOGGLE },
++	{ 0x0012, KEY_VOLUMEDOWN },
++	{ 0x004c, KEY_VOLUMEDOWN },
++	{ 0x000e, KEY_VOLUMEDOWN },
++	{ 0x000d, KEY_VOLUMEDOWN },
++	{ 0x000c, KEY_SEARCH },
++	{ 0x004b, KEY_VOLUMEDOWN },
++	{ 0x005b, KEY_CONFIG },
++	{ 0x0041, KEY_SEARCH },
++	/* ir_key3, NECX */
++	{ 0xcc1d11, KEY_OK },
++	{ 0xcc1d0f, KEY_BACK },
++	{ 0xcc1d07, KEY_UP },
++	{ 0xcc1d44, KEY_DOWN },
++	{ 0xcc1d10, KEY_LEFT },
++	{ 0xcc1d12, KEY_RIGHT },
++	{ 0xcc1d03, KEY_HOMEPAGE },
++	{ 0xcc1d0e, KEY_VOLUMEUP },
++	{ 0xcc1d02, KEY_VOLUMEDOWN },
++	{ 0xcc1d48, KEY_SEARCH },
++	{ 0xcc1d00, KEY_POWER },
++	{ 0xcc1d0c, KEY_MUTE },
++	{ 0xcc1d40, KEY_MENU },
++	{ 0xcc1d06, KEY_BLUE },
++	{ 0xcc1d0a, KEY_CHANNELUP },
++	{ 0xcc1d4c, KEY_TOUCHPAD_TOGGLE },
++	{ 0xcc1d41, KEY_1 },
++	{ 0xcc1d45, KEY_2 },
++	{ 0xcc1d4d, KEY_3 },
++	{ 0xcc1d42, KEY_4 },
++	{ 0xcc1d4e, KEY_6 },
++	{ 0xcc1d4f, KEY_9 },
++	{ 0xcc1d49, KEY_0 },
++	{ 0xcc1d4a, KEY_BACKSPACE },
++	/* ir_key4, NEC */
++	{ 0x8013, KEY_OK },
++	{ 0x8027, KEY_BACK },
 +	{ 0x8038, KEY_UP },
 +	{ 0x8040, KEY_DOWN },
 +	{ 0x8037, KEY_LEFT },
 +	{ 0x8039, KEY_RIGHT },
-+	{ 0x8013, KEY_OK },
-+	{ 0x8027, KEY_BACK },
-+	{ 0x8089, KEY_VOLUMEDOWN },
++	{ 0x8073, KEY_HOMEPAGE },
 +	{ 0x8087, KEY_VOLUMEUP },
++	{ 0x8089, KEY_VOLUMEDOWN },
++	{ 0x8081, KEY_POWER },
++	{ 0x8083, KEY_MENU },
 +	{ 0x8048, KEY_TOUCHPAD_TOGGLE },
++	/* ir_key5, NEC */
++	{ 0x0113, KEY_OK },
++	{ 0x0119, KEY_BACK },
++	{ 0x0116, KEY_UP },
++	{ 0x011a, KEY_DOWN },
++	{ 0x0151, KEY_LEFT },
++	{ 0x0150, KEY_RIGHT },
++	{ 0x0111, KEY_HOMEPAGE },
++	{ 0x0118, KEY_VOLUMEUP },
++	{ 0x0110, KEY_VOLUMEDOWN },
++	{ 0x0140, KEY_POWER },
++	{ 0x0141, KEY_MUTE },
++	{ 0x014c, KEY_MENU },
++	{ 0x0100, KEY_TOUCHPAD_TOGGLE },
++	{ 0x014e, KEY_1 },
++	{ 0x010d, KEY_2 },
++	{ 0x010c, KEY_3 },
++	{ 0x014a, KEY_4 },
++	{ 0x0109, KEY_5 },
++	{ 0x0108, KEY_6 },
++	{ 0x0146, KEY_7 },
++	{ 0x0105, KEY_8 },
++	{ 0x0104, KEY_9 },
++	{ 0x0101, KEY_0 },
++	{ 0x0142, KEY_BACKSPACE },
++	{ 0x0143, KEY_CONFIG },
++	/* ir_key6, NECX */
++	{ 0x1fdce, KEY_OK },
++	{ 0x1fdd0, KEY_BACK },
++	{ 0x1fdca, KEY_UP },
++	{ 0x1fdd2, KEY_DOWN },
++	{ 0x1fd99, KEY_LEFT },
++	{ 0x1fdc1, KEY_RIGHT },
++	{ 0x1fd95, KEY_HOMEPAGE },
++	{ 0x1fda1, KEY_VOLUMEUP },
++	{ 0x1fdb8, KEY_VOLUMEDOWN },
++	{ 0x1fddc, KEY_POWER },
++	{ 0x1fdc5, KEY_TOUCHPAD_TOGGLE },
 +};
 +
 +static struct rc_map_list h96max_rk3528_map = {
