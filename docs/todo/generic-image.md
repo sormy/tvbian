@@ -50,7 +50,9 @@ Once it boots every board we have, it replaces the per-board images; board direc
       place, by the board ID U-Boot leaves in the tree.
 - [ ] One command line for every family: plain `earlycon` and no `cma=`. Every target's defaults now
       name the console (`stdout-path`) and carry the CMA pool `cma=` sets (16 MiB; GXL's 512 MiB,
-      the M20's), which the kernel skips while `cma=` is given.
+      the M20's), which the kernel skips while `cma=` is given. With no board-level command line
+      left, `/chosen`'s rule is revisited: the RK3528 vendor defaults drop its `bootargs` today
+      because U-Boot writes them from `extlinux.conf`.
 - [ ] `tvb-install` from the generic image writes the box's whole tree: `dtcx2 stock` on the eMMC,
       with the facts Linux reads (the radio's SDIO ID, `PIO_POW_VAL`, the Ethernet PHY's ID); a
       known box gets `tvb-<board>`. It saves stock's trees and boot package into the new system
