@@ -24,15 +24,6 @@
  	};
  
  	reserved-memory {
-@@ -2866,7 +2866,7 @@
- 			resets = <&cru SRST_A_VOP>, <&cru SRST_H_VOP>,
- 			 <&cru SRST_D_VOP0>, <&cru SRST_D_VOP1>;
- 			status = "okay";
--			esmart_lb_mode = [02];
-+			esmart_lb_mode = [02]; /* Esmart0 a 4K line buffer for HDMI */
- 
- 			vop_out: ports {
- 				#address-cells = <1>;
 @@ -3008,6 +3008,8 @@
  			pinctrl-0 = <&uart2m1_xfer>, <&uart2m1_ctsn>, <&uart2m1_rtsn>;
  
@@ -42,7 +33,7 @@
  				reset-gpios = <&gpio1 RK_PC1 GPIO_ACTIVE_LOW>;
  				device-wakeup-gpios = <&gpio1 RK_PB4 GPIO_ACTIVE_HIGH>;
  			};
-@@ -3834,6 +3836,7 @@
+@@ -3831,6 +3833,7 @@
  	ir-receiver {
  		compatible = "gpio-ir-receiver";
  		gpios = <&gpio4 RK_PC6 GPIO_ACTIVE_LOW>;
@@ -50,7 +41,7 @@
  		wakeup-source;
  	};
  
-@@ -3844,6 +3847,77 @@
+@@ -3841,6 +3844,77 @@
  		i2c-gpio,delay-us = <5>;
  		#address-cells = <1>;
  		#size-cells = <0>;

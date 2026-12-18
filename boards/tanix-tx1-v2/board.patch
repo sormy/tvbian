@@ -120,15 +120,7 @@
  
  					ac300_ephy: ethernet-phy@0 {
  						compatible = "ethernet-phy-id0044.1400";
-@@ -1756,6 +1771,7 @@
- 			};
- 		};
- 
-+		/* the AV jack's composite output */
- 		tve: tv-encoder@6524000 {
- 			compatible = "allwinner,sun50i-h616-tv-encoder";
- 			reg = <0x06524000 0x400>, <0x06520000 0x100>;
-@@ -1879,8 +1895,10 @@
+@@ -1879,8 +1894,10 @@
  		};
  	};
  
@@ -139,7 +131,7 @@
  		serial1 = &uart1;
  		serial2 = &uart2;
  		serial3 = &uart3;
-@@ -1890,8 +1908,10 @@
+@@ -1890,8 +1907,10 @@
  		spi1 = &spi1;
  		mmc0 = &mmc0;
  		mmc2 = &mmc2;
@@ -152,7 +144,7 @@
  	};
  
  	cpus {
-@@ -2116,6 +2136,7 @@
+@@ -2116,6 +2135,7 @@
  		pinctrl-names = "default";
  		pinctrl-0 = <&pwm5_pin>;
  		pwms = <&pwm 5 42 0>;
@@ -160,7 +152,7 @@
  	};
  
  	thermal-zones {
-@@ -2248,6 +2269,7 @@
+@@ -2248,6 +2268,7 @@
  		};
  	};
  
@@ -168,7 +160,7 @@
  	wifi_pwrseq: pwrseq {
  		compatible = "mmc-pwrseq-simple";
  		clocks = <&rtc CLK_OSC32K_FANOUT>;
-@@ -2256,7 +2278,8 @@
+@@ -2256,7 +2277,8 @@
  		pinctrl-0 = <&clk_losc_pins_a>;
  		assigned-clocks = <&rtc CLK_OSC32K_FANOUT>;
  		assigned-clock-parents = <&ccu CLK_PLL_SYSTEM_32K>;
@@ -178,7 +170,7 @@
  	};
  
  	leds {
-@@ -2265,6 +2288,7 @@
+@@ -2265,6 +2287,7 @@
  		led-0 {
  			label = "power";
  			function = LED_FUNCTION_POWER;
@@ -186,15 +178,7 @@
  			gpios = <&pio 7 6 GPIO_ACTIVE_HIGH>;
  			default-state = "on";
  			retain-state-suspended;
-@@ -2281,6 +2305,7 @@
- 		};
- 	};
- 
-+	/* the recovery button on PH9 (board.md), stock's recovery_key */
- 	gpio-keys {
- 		compatible = "gpio-keys";
- 
-@@ -2290,8 +2315,4 @@
+@@ -2290,8 +2313,4 @@
  			gpios = <&pio 7 9 GPIO_ACTIVE_LOW>;
  		};
  	};

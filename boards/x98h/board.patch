@@ -12,20 +12,7 @@
  
  	aliases {
  		serial0 = &uart0;
-@@ -33,10 +34,11 @@
- 		mmc0 = &mmc0;
- 		mmc2 = &mmc2;
- 		spi0 = &spi0;
--		spi1 = &spi1;
-+		/* U-Boot's stable MACs for EMAC1 and the Wi-Fi; its Bluetooth address */
- 		ethernet0 = &emac1;
- 		ethernet1 = &sdio_wifi;
- 		bluetooth0 = &bt;
-+		spi1 = &spi1;
- 	};
- 
- 	reserved-memory {
-@@ -70,6 +72,10 @@
+@@ -70,6 +71,10 @@
  		};
  	};
  
@@ -36,7 +23,7 @@
  	cpus {
  		#address-cells = <1>;
  		#size-cells = <0>;
-@@ -582,6 +588,8 @@
+@@ -582,6 +587,8 @@
  			#gpio-cells = <3>;
  			interrupt-controller;
  			#interrupt-cells = <3>;
@@ -45,15 +32,7 @@
  			vcc-pg-supply = <&reg_pio1_8>;
  
  			uart0_ph_pins: uart0-ph-pins {
-@@ -947,6 +955,7 @@
- 			max-frequency = <100000000>;
- 			no-sdio;
- 			no-sd;
-+			/* the eMMC, which the vendor's U-Boot enables at boot */
- 			status = "okay";
- 			mmc-ddr-1_8v;
- 			mmc-hs200-1_8v;
-@@ -1043,7 +1052,10 @@
+@@ -1043,7 +1050,10 @@
  			pinctrl-names = "default";
  			pinctrl-0 = <&uart1_ph_pins>;
  
@@ -64,15 +43,7 @@
  				reset-gpios = <&pio 6 19 GPIO_ACTIVE_LOW>;
  				device-wakeup-gpios = <&pio 6 17 GPIO_ACTIVE_HIGH>;
  			};
-@@ -1242,6 +1254,7 @@
- 			pmu0: pmic@36 {
- 				compatible = "x-powers,axp313a";
- 				reg = <0x36>;
-+				/* the pair the AXP313A binding requires */
- 				#interrupt-cells = <1>;
- 				interrupt-controller;
- 
-@@ -1270,15 +1283,17 @@
+@@ -1270,15 +1280,17 @@
  
  					reg_aldo1: aldo1 {
  						regulator-name = "axp1530-aldo1";
@@ -94,34 +65,7 @@
  						regulator-always-on;
  					};
  				};
-@@ -1422,12 +1437,13 @@
- 			clocks = <&ccu CLK_BUS_EMAC1>;
- 			clock-names = "stmmaceth";
- 			phy-mode = "rmii";
-+			/* the AC300 EPHY, at MDIO address 0 by the owner's bus scan */
-+			phy-handle = <&ac300_ephy>;
- 			status = "okay";
- 			pinctrl-names = "default";
- 			pinctrl-0 = <&gmac1_pins_a>;
- 			allwinner,tx-delay-ps = <700>;
- 			allwinner,rx-delay-ps = <3100>;
--			phy-handle = <&ac300_ephy>;
- 
- 			mdio1: mdio {
- 				compatible = "snps,dwmac-mdio";
-@@ -1445,9 +1461,10 @@
- 					#address-cells = <1>;
- 					#size-cells = <0>;
- 					clocks = <&ac200_pwm_clk>;
-+					/* the board's 3.3 V rail */
-+					vcc-supply = <&reg_dldo1>;
- 					nvmem-cells = <&ephy_config>;
- 					nvmem-cell-names = "configuration";
--					vcc-supply = <&reg_dldo1>;
- 
- 					ac300_ephy: ethernet-phy@0 {
- 						compatible = "ethernet-phy-id0044.1400";
-@@ -1600,6 +1617,8 @@
+@@ -1600,6 +1612,8 @@
  			reset-names = "ctrl", "hdcp";
  			phys = <&hdmi_phy>;
  			phy-names = "phy";
@@ -130,7 +74,7 @@
  			status = "okay";
  
  			ports {
-@@ -1643,6 +1662,8 @@
+@@ -1643,6 +1657,8 @@
  			clock-names = "apb", "ir";
  			resets = <&r_ccu RST_R_APB1_IR>;
  			status = "okay";
@@ -139,15 +83,7 @@
  			pinctrl-names = "default";
  			pinctrl-0 = <&s_cir0_pins_a>;
  			wakeup-source;
-@@ -2109,6 +2130,7 @@
- 			assigned-clock-rates = <216000000>;
- 			nvmem-cells = <&tve_calibration>;
- 			nvmem-cell-names = "calibration";
-+			/* the AV jack's composite output */
- 			status = "okay";
- 
- 			port {
-@@ -2283,6 +2305,7 @@
+@@ -2283,6 +2299,7 @@
  		pinctrl-names = "default";
  		pinctrl-0 = <&pwm5_pin>;
  		pwms = <&pwm 5 42 0>;
@@ -155,7 +91,7 @@
  	};
  
  	gpu_opp_table: opp-table-gpu {
-@@ -2372,6 +2395,102 @@
+@@ -2372,6 +2389,102 @@
  		};
  	};
  
@@ -258,7 +194,7 @@
  	wifi_pwrseq: pwrseq {
  		compatible = "mmc-pwrseq-simple";
  		clocks = <&rtc CLK_OSC32K_FANOUT>;
-@@ -2382,8 +2501,4 @@
+@@ -2382,8 +2495,4 @@
  		assigned-clock-parents = <&ccu CLK_PLL_SYSTEM_32K>;
  		reset-gpios = <&pio 6 18 GPIO_ACTIVE_LOW>;
  	};

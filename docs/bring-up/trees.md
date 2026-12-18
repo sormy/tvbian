@@ -25,6 +25,7 @@ patch, targeting mainline's tree.
      checked by `conversion.md`), not in a board's patch.
    - The patch holds only the board's own decisions. Disable a block the board lacks; never delete
      it.
+   - A value the conf writes keeps its reason there: the patch neither comments nor moves it.
 4. **Every property is the factory's value**, or has a one-line comment saying why not. Check any
    value taken from a sibling's mainline tree against the dump, line by line. Change one thing per
    test boot, following the factory, never inventing a third value.

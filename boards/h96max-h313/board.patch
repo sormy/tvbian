@@ -51,15 +51,7 @@
  				reset-gpios = <&pio 6 19 GPIO_ACTIVE_LOW>;
  				device-wakeup-gpios = <&pio 6 17 GPIO_ACTIVE_HIGH>;
  			};
-@@ -948,6 +958,7 @@
- 			status = "disabled";
- 		};
- 
-+		/* the eMMC, which the vendor's U-Boot enables at boot */
- 		mmc2: mmc@4022000 {
- 			compatible = "allwinner,sun50i-h616-emmc",
- 				     "allwinner,sun50i-a100-emmc";
-@@ -1031,6 +1042,7 @@
+@@ -1031,6 +1041,7 @@
  			mmc-pwrseq = <&wifi_pwrseq>;
  			non-removable;
  			vmmc-supply = <&reg_dldo1>;
@@ -67,7 +59,7 @@
  
  			sdio_wifi: wifi@1 {
  				reg = <1>;
-@@ -1288,6 +1300,7 @@
+@@ -1288,6 +1299,7 @@
  			};
  		};
  
@@ -75,7 +67,7 @@
  		emac1: ethernet@5030000 {
  			compatible = "allwinner,sun50i-h616-emac1";
  			syscon = <&syscon>;
-@@ -1301,10 +1314,10 @@
+@@ -1301,10 +1313,10 @@
  			pinctrl-names = "default";
  			pinctrl-0 = <&gmac1_pins_a>;
  			phy-mode = "rmii";
@@ -87,7 +79,7 @@
  
  			mdio1: mdio {
  				compatible = "snps,dwmac-mdio";
-@@ -1322,9 +1335,9 @@
+@@ -1322,9 +1334,9 @@
  					#address-cells = <1>;
  					#size-cells = <0>;
  					clocks = <&ac200_pwm_clk>;
@@ -98,15 +90,7 @@
  
  					ac300_ephy: ethernet-phy@0 {
  						compatible = "ethernet-phy-id0044.1400";
-@@ -1766,6 +1779,7 @@
- 			};
- 		};
- 
-+		/* the AV jack's composite output */
- 		tve: tv-encoder@6524000 {
- 			compatible = "allwinner,sun50i-h616-tv-encoder";
- 			reg = <0x06524000 0x400>, <0x06520000 0x100>;
-@@ -1889,8 +1903,12 @@
+@@ -1889,8 +1901,12 @@
  		};
  	};
  
@@ -119,7 +103,7 @@
  		serial1 = &uart1;
  		serial2 = &uart2;
  		serial3 = &uart3;
-@@ -1900,9 +1918,10 @@
+@@ -1900,9 +1916,10 @@
  		spi1 = &spi1;
  		mmc0 = &mmc0;
  		mmc2 = &mmc2;
@@ -133,15 +117,7 @@
  	};
  
  	cpus {
-@@ -2120,6 +2139,7 @@
- 		clock-output-names = "osc24M";
- 	};
- 
-+	/* the AC300 EPHY's 24 MHz clock */
- 	ac200_pwm_clk: ac200-clock {
- 		compatible = "pwm-clock";
- 		#clock-cells = <0>;
-@@ -2259,6 +2279,7 @@
+@@ -2259,6 +2276,7 @@
  		};
  	};
  
@@ -149,7 +125,7 @@
  	wifi_pwrseq: pwrseq {
  		compatible = "mmc-pwrseq-simple";
  		clocks = <&rtc CLK_OSC32K_FANOUT>;
-@@ -2268,6 +2289,7 @@
+@@ -2268,6 +2286,7 @@
  		assigned-clocks = <&rtc CLK_OSC32K_FANOUT>;
  		assigned-clock-parents = <&ccu CLK_PLL_SYSTEM_32K>;
  		reset-gpios = <&pio 6 18 GPIO_ACTIVE_LOW>;
@@ -157,7 +133,7 @@
  	};
  
  	leds {
-@@ -2276,6 +2298,7 @@
+@@ -2276,6 +2295,7 @@
  		led-0 {
  			label = "power";
  			function = LED_FUNCTION_POWER;
@@ -165,7 +141,7 @@
  			gpios = <&pio 7 6 GPIO_ACTIVE_LOW>;
  			default-state = "on";
  			retain-state-suspended;
-@@ -2285,6 +2308,7 @@
+@@ -2285,6 +2305,7 @@
  		led-1 {
  			label = "standby";
  			function = LED_FUNCTION_STANDBY;
@@ -173,15 +149,7 @@
  			gpios = <&pio 7 7 GPIO_ACTIVE_HIGH>;
  			default-state = "off";
  			retain-state-suspended;
-@@ -2292,6 +2316,7 @@
- 		};
- 	};
- 
-+	/* the AV jack's button on PH9 (board.md), stock's recovery_key */
- 	gpio-keys {
- 		compatible = "gpio-keys";
- 
-@@ -2301,8 +2326,4 @@
+@@ -2301,8 +2322,4 @@
  			gpios = <&pio 7 9 GPIO_ACTIVE_LOW>;
  		};
  	};

@@ -54,7 +54,6 @@
 	};
 
 	chosen {
-		/* earlycon, in BOARD_CMDLINE, takes its console from here */
 		stdout-path = "serial0:115200n8";
 	};
 

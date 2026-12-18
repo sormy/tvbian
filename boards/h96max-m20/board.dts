@@ -2110,7 +2110,6 @@
 				};
 
 				cpu_critical: cpu-critical {
-					/* mainline's: the factory's 260 C is past any temperature the SoC reaches alive */
 					temperature = <110000>;
 					hysteresis = <1000>;
 					type = "critical";
@@ -2147,7 +2146,6 @@
 		#address-cells = <2>;
 		#size-cells = <2>;
 		ranges;
-		/* earlycon, in BOARD_CMDLINE, takes its console from here */
 		stdout-path = "serial0:115200n8";
 
 		simplefb_cvbs: framebuffer-cvbs {

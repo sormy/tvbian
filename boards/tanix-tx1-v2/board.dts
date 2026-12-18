@@ -1771,7 +1771,6 @@
 			};
 		};
 
-		/* the AV jack's composite output */
 		tve: tv-encoder@6524000 {
 			compatible = "allwinner,sun50i-h616-tv-encoder";
 			reg = <0x06524000 0x400>, <0x06520000 0x100>;
@@ -2305,7 +2304,6 @@
 		};
 	};
 
-	/* the recovery button on PH9 (board.md), stock's recovery_key */
 	gpio-keys {
 		compatible = "gpio-keys";
 

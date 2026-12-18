@@ -34,11 +34,10 @@
 		mmc0 = &mmc0;
 		mmc2 = &mmc2;
 		spi0 = &spi0;
-		/* U-Boot's stable MACs for EMAC1 and the Wi-Fi; its Bluetooth address */
+		spi1 = &spi1;
 		ethernet0 = &emac1;
 		ethernet1 = &sdio_wifi;
 		bluetooth0 = &bt;
-		spi1 = &spi1;
 	};
 
 	reserved-memory {
@@ -955,7 +954,6 @@
 			max-frequency = <100000000>;
 			no-sdio;
 			no-sd;
-			/* the eMMC, which the vendor's U-Boot enables at boot */
 			status = "okay";
 			mmc-ddr-1_8v;
 			mmc-hs200-1_8v;
@@ -1254,7 +1252,6 @@
 			pmu0: pmic@36 {
 				compatible = "x-powers,axp313a";
 				reg = <0x36>;
-				/* the pair the AXP313A binding requires */
 				#interrupt-cells = <1>;
 				interrupt-controller;
 
@@ -1437,13 +1434,12 @@
 			clocks = <&ccu CLK_BUS_EMAC1>;
 			clock-names = "stmmaceth";
 			phy-mode = "rmii";
-			/* the AC300 EPHY, at MDIO address 0 by the owner's bus scan */
-			phy-handle = <&ac300_ephy>;
 			status = "okay";
 			pinctrl-names = "default";
 			pinctrl-0 = <&gmac1_pins_a>;
 			allwinner,tx-delay-ps = <700>;
 			allwinner,rx-delay-ps = <3100>;
+			phy-handle = <&ac300_ephy>;
 
 			mdio1: mdio {
 				compatible = "snps,dwmac-mdio";
@@ -1461,10 +1457,9 @@
 					#address-cells = <1>;
 					#size-cells = <0>;
 					clocks = <&ac200_pwm_clk>;
-					/* the board's 3.3 V rail */
-					vcc-supply = <&reg_dldo1>;
 					nvmem-cells = <&ephy_config>;
 					nvmem-cell-names = "configuration";
+					vcc-supply = <&reg_dldo1>;
 
 					ac300_ephy: ethernet-phy@0 {
 						compatible = "ethernet-phy-id0044.1400";
@@ -2130,7 +2125,6 @@
 			assigned-clock-rates = <216000000>;
 			nvmem-cells = <&tve_calibration>;
 			nvmem-cell-names = "calibration";
-			/* the AV jack's composite output */
 			status = "okay";
 
 			port {

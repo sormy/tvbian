@@ -29,15 +29,6 @@
  		pinctrl-0 = <&wifi_enable_h>, <&clkm1_32k_out>, <&i2s0m0_lrck>, <&i2s0m0_sclk>, <&i2s0m0_sdi>, <&i2s0m0_sdo>;
  	};
  
-@@ -2667,7 +2669,7 @@
- 			resets = <&cru SRST_A_VOP>, <&cru SRST_H_VOP>,
- 			 <&cru SRST_D_VOP0>, <&cru SRST_D_VOP1>;
- 			status = "okay";
--			esmart_lb_mode = [02];
-+			esmart_lb_mode = [02]; /* Esmart0 a 4K line buffer for HDMI */
- 
- 			vop_out: ports {
- 				#address-cells = <1>;
 @@ -3596,6 +3598,7 @@
  	ir-receiver {
  		compatible = "gpio-ir-receiver";

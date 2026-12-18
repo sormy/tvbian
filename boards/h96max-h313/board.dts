@@ -958,7 +958,6 @@
 			status = "disabled";
 		};
 
-		/* the eMMC, which the vendor's U-Boot enables at boot */
 		mmc2: mmc@4022000 {
 			compatible = "allwinner,sun50i-h616-emmc",
 				     "allwinner,sun50i-a100-emmc";
@@ -1779,7 +1778,6 @@
 			};
 		};
 
-		/* the AV jack's composite output */
 		tve: tv-encoder@6524000 {
 			compatible = "allwinner,sun50i-h616-tv-encoder";
 			reg = <0x06524000 0x400>, <0x06520000 0x100>;
@@ -2139,7 +2137,6 @@
 		clock-output-names = "osc24M";
 	};
 
-	/* the AC300 EPHY's 24 MHz clock */
 	ac200_pwm_clk: ac200-clock {
 		compatible = "pwm-clock";
 		#clock-cells = <0>;
@@ -2316,7 +2313,6 @@
 		};
 	};
 
-	/* the AV jack's button on PH9 (board.md), stock's recovery_key */
 	gpio-keys {
 		compatible = "gpio-keys";
 

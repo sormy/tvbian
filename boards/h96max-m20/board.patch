@@ -100,23 +100,7 @@
  		};
  	};
  
-@@ -2095,6 +2110,7 @@
- 				};
- 
- 				cpu_critical: cpu-critical {
-+					/* mainline's: the factory's 260 C is past any temperature the SoC reaches alive */
- 					temperature = <110000>;
- 					hysteresis = <1000>;
- 					type = "critical";
-@@ -2131,6 +2147,7 @@
- 		#address-cells = <2>;
- 		#size-cells = <2>;
- 		ranges;
-+		/* earlycon, in BOARD_CMDLINE, takes its console from here */
- 		stdout-path = "serial0:115200n8";
- 
- 		simplefb_cvbs: framebuffer-cvbs {
-@@ -2247,7 +2264,8 @@
+@@ -2247,7 +2262,8 @@
  	/* HDMI audio: the AIU's I2S into the HDMI transmitter, inside the SoC */
  	hdmi_sound: sound {
  		compatible = "amlogic,gx-sound-card";
@@ -126,7 +110,7 @@
  		clocks = <&clkc CLKID_MPLL0>,
  			 <&clkc CLKID_MPLL1>,
  			 <&clkc CLKID_MPLL2>;
-@@ -2285,7 +2303,9 @@
+@@ -2285,7 +2301,9 @@
  
  	wifi_pwrseq: sdio-pwrseq {
  		compatible = "mmc-pwrseq-simple";

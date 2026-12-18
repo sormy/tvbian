@@ -71,3 +71,13 @@ The prototype, entered by kexec from the default, hung the box: no network or SS
 and no trial-guard reboot, so the kernel likely stopped before userspace or with it. A power cycle
 brought it back on the default. pstore was empty. The cause is not measured; the todo names the next
 probes.
+
+## 2026-12-18 — patches stop restating the confs
+
+- Ten kernel patches commented or moved a value the translator's conf or the target's defaults
+  already write, with its reason there: the RK3528 next2 `esmart_lb_mode` and the HK1's watchdog,
+  the M20's critical trip and `stdout-path`, and the H313, TX1 and X98H nodes the Allwinner
+  translation enables. Those hunks are gone, 1 to 6 a patch; the X98H also lost three that only
+  reordered properties.
+- Nine compiled trees are byte-identical to the last commit. The X98H's differs in two phandle
+  numbers and that order, the same by `semdiff.py`. `tests/dtcx2_boards.py`: all ten `same`.

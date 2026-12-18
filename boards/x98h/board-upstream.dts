@@ -157,11 +157,10 @@
 		mmc0 = &mmc0;
 		mmc2 = &mmc2;
 		spi0 = &spi0;
-		/* U-Boot's stable MACs for EMAC1 and the Wi-Fi; its Bluetooth address */
+		spi1 = &spi1;
 		ethernet0 = &emac1;
 		ethernet1 = &sdio_wifi;
 		bluetooth0 = &bt;
-		spi1 = &spi1;
 	};
 
 	chosen {
@@ -524,7 +523,6 @@
  * on those, based on the SID.
  */
 &ac300_ephy_package {
-	/* the board's 3.3 V rail */
 	vcc-supply = <&reg_dldo1>;
 	status = "okay";
 };
@@ -593,12 +591,11 @@
 
 &emac1 {
 	phy-mode = "rmii";
-	/* the AC300 EPHY, at MDIO address 0 by the owner's bus scan */
-	phy-handle = <&ac300_ephy>;
 	pinctrl-names = "default";
 	pinctrl-0 = <&gmac1_pins_a>;
 	allwinner,tx-delay-ps = <700>;
 	allwinner,rx-delay-ps = <3100>;
+	phy-handle = <&ac300_ephy>;
 	status = "okay";
 };
 
@@ -671,7 +668,6 @@
 	mmc-hs200-1_8v;
 	vmmc-supply = <&reg_dldo1>;
 	vqmmc-supply = <&reg_aldo1>;
-	/* the eMMC, which the vendor's U-Boot enables at boot */
 	status = "okay";
 };
 
@@ -770,7 +766,6 @@
 	pmu0: pmic@36 {
 		compatible = "x-powers,axp313a";
 		reg = <0x36>;
-		/* the pair the AXP313A binding requires */
 		#interrupt-cells = <1>;
 		interrupt-controller;
 
@@ -831,7 +826,6 @@
 };
 
 &tve {
-	/* the AV jack's composite output */
 	status = "okay";
 };
 

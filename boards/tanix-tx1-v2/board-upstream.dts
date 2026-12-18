@@ -289,7 +289,6 @@
 		};
 	};
 
-	/* the recovery button on PH9 (board.md), stock's recovery_key */
 	gpio-keys {
 		compatible = "gpio-keys";
 
@@ -567,7 +566,6 @@
 	};
 };
 
-/* the AV jack's composite output */
 &tve {
 	status = "okay";
 };
