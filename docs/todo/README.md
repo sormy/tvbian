@@ -20,6 +20,19 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
 
 ## Open
 
+- [ ] **`patch-sweep` does the whole adoption, not just `check`**: today pruning a family's applying
+      patches to a set that builds, and sorting its conflicts, ran from helpers outside the repo
+      (`build/patch-sweep/prune.py`, `classify.py`, `upstream-check.sh`). Move them into
+      `src/patch-sweep` as commands, with tests, and their lessons into its README: a dry run
+      misjudges a patch that edits one file twice, so apply for real and reset; a patch that fails
+      only because an earlier one did looks like a conflict, so retry it after; a reverse check
+      misses a patch merged in a changed form, so match subjects against mainline's history; the
+      build volume's `linux` trees can lag the series, so check against a tree made from today's.
+      Also read each source's `dts-directories` from its `0000.patching_config.yaml` in place of the
+      hard-coded `dt_64`.
+- [ ] **What the imports fix, measured**: for each open Amlogic, Allwinner and Rockchip todo, the
+      imported patches that touch its code, then its own probe before and after on the same box.
+      None measured yet (2026-12-18).
 - [ ] **Two mainline kernels for every family, named as other distributions name theirs** (owner's
       decision, 2026-12-17):
 
