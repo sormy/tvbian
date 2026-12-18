@@ -1,0 +1,31 @@
+From 45d3aa003acbd30bf5933e009f93c87727791cf3 Mon Sep 17 00:00:00 2001
+From: novadusk <berringtoni36@gmail.com>
+Date: Sun, 11 Oct 2026 18:51:52 +0800
+Subject: [PATCH] drm: dw-hdmi: guard optional CEC adapter in HPD worker
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+repo_hpd_event() reads devnode.registered from hdmi->cec_adap.
+That adapter is optional, so use cec_is_registered() to avoid
+dereferencing a NULL pointer while handling hotplug events.
+
+Signed-off-by: 赵文强 <berringtoni36@gmail.com>
+Assisted-by: LLM
+---
+ drivers/gpu/drm/bridge/synopsys/dw-hdmi.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/gpu/drm/bridge/synopsys/dw-hdmi.c b/drivers/gpu/drm/bridge/synopsys/dw-hdmi.c
+index e95153f7edae4..ba9ea41f277b9 100644
+--- a/drivers/gpu/drm/bridge/synopsys/dw-hdmi.c
++++ b/drivers/gpu/drm/bridge/synopsys/dw-hdmi.c
+@@ -458,7 +458,7 @@ static void repo_hpd_event(struct work_struct *p_work)
+ 			if (hdmi->plat_data->set_ddc_io)
+ 				hdmi->plat_data->set_ddc_io(data, hdmi->hpd_state);
+ #if IS_REACHABLE(CONFIG_DRM_DW_HDMI_CEC)
+-			if (hdmi->cec_adap->devnode.registered)
++			if (cec_is_registered(hdmi->cec_adap))
+ 				cec_queue_pin_hpd_event(hdmi->cec_adap,
+ 							hdmi->hpd_state,
+ 							ktime_get());

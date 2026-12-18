@@ -1,0 +1,59 @@
+From 7a450901b9f6beb30c12e0362e627a7f1d3c03c6 Mon Sep 17 00:00:00 2001
+From: Ricardo Pardini <ricardo@pardini.net>
+Date: Tue, 15 Sep 2026 18:46:30 +0200
+Subject: [PATCH] net: stmmac: don't claim IFF_UNICAST_FLT without address
+ registers
+
+dwmac4_setup() and dwmac1000_setup() set IFF_UNICAST_FLT unconditionally,
+and unicast_filter_entries defaults to 1. On a core with no additional
+MAC address registers, a secondary address is written to the missing
+MAC_ADDRESS1 and never matches, while the flag keeps __dev_set_rx_mode()
+from falling back to promiscuous mode.
+
+RK3528 is such a core: DSA user ports get no unicast until a second port
+pushes netdev_uc_count() past the filter size.
+
+Withdraw the flag when the 1-31 address bank is empty. The 32/64 banks
+don't count, since the filter is programmed from register 1. XGMAC does
+not report the count, so leave it alone.
+
+MAC_HW_FEATURE0, GMAC1:
+  RK3528 (Radxa E24C):     0x100163e7  ADDMACADRSEL=0 32SEL=0 64SEL=0
+  RK3588 (Orange Pi 5B):   0x1a1173f7  ADDMACADRSEL=4 32SEL=0 64SEL=0
+
+Signed-off-by: Ricardo Pardini <ricardo@pardini.net>
+Assisted-By: Claude Opus 5 <noreply@anthropic.com>
+---
+ .../net/ethernet/stmicro/stmmac/stmmac_main.c | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
+
+diff --git a/drivers/net/ethernet/stmicro/stmmac/stmmac_main.c b/drivers/net/ethernet/stmicro/stmmac/stmmac_main.c
+index 1581bcb6a0167..e01582dbfb696 100644
+--- a/drivers/net/ethernet/stmicro/stmmac/stmmac_main.c
++++ b/drivers/net/ethernet/stmicro/stmmac/stmmac_main.c
+@@ -7000,6 +7000,25 @@ static int stmmac_hw_init(struct stmmac_priv *priv)
+ 					ilog2(priv->hw->multicast_filter_bins);
+ 		}
+ 
++		/*
++		 * The MAC setup callbacks claim IFF_UNICAST_FLT unconditionally,
++		 * and plat->unicast_filter_entries defaults to one whether or not
++		 * the core was synthesized with any additional MAC address
++		 * registers. On a core without them, the filter is programmed to
++		 * a register that does not exist, nothing ever matches, and the
++		 * core skips its own promiscuous fallback because the flag
++		 * promised filtering that cannot happen. Secondary unicast
++		 * addresses - a DSA user port's MAC, a macvlan - are then dropped
++		 * silently. Withdraw the promise so the core falls back instead.
++		 *
++		 * The filter starts at register 1, so only the 1-31 bank counts.
++		 * XGMAC does not report that bank in dma_cap, so leave it alone.
++		 */
++		if (!priv->plat->has_xgmac && !priv->dma_cap.multi_addr) {
++			priv->hw->unicast_filter_entries = 0;
++			priv->dev->priv_flags &= ~IFF_UNICAST_FLT;
++		}
++
+ 		/* TXCOE doesn't work in thresh DMA mode */
+ 		if (priv->plat->force_thresh_dma_mode)
+ 			priv->plat->tx_coe = 0;
