@@ -833,5 +833,6 @@ int translate(struct translator *t)
 	drop_unreferenced(t);
 	drop_unselected(t);
 	selected_functions(t);
+	defaulted(t);
 	return t->arena->failed ? DTCX2_NO_MEMORY : resolve(t);
 }

@@ -14,7 +14,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools/dtcx"))
 import dtcx  # noqa: E402
-from dtcx import Base, compile_tree  # noqa: E402
+from dtcx import Base, Default, compile_tree  # noqa: E402
 from dts import Source  # noqa: E402
 from mainline import Mainline  # noqa: E402
 from rules import Translation, compile_rules  # noqa: E402
@@ -221,12 +221,26 @@ prop mmc{n}@aliases disp@aliases alias
 # no mainline driver selects it
 state sleep none
 """
+# one of each kind: by label, by path and created, by compatible; a value, a flag, a drop, a
+# reference, an alias; skipped where a label or a parent is missing
+DEFAULTS = """
+&mmc0 max-frequency <52000000>
+&mmc0 non-removable
+&mmc0 bus-width none
+&mmc0 vmmc-supply <&ccu 1>
+&codec status "okay"
+acme,ccu clock-output-names "ccu"
+/chosen stdout-path "serial0:115200n8"
+/aliases disk0 &mmc0
+&mmc0 mmc-pwrseq <&missing>
+/missing/node reg <1>
+"""
 PIN_FUNCTIONS = {"PF0": {"mmc0", "gpio_in"}, "PF1": {"gpio_in"}, "PH0": {"uart0"}}
 Entry = tuple[str, str, str]
 
 
 def fixture_base(name: str) -> Base:
-    return Base(name, "fixture", "")
+    return Base(name, "fixture", "", defaults=Default.parse(DEFAULTS) if name == "target" else [])
 
 
 def dtc_on_path() -> None:

@@ -6,7 +6,7 @@
 
 #include "internal.h"
 
-#define FORMAT 2
+#define FORMAT 3
 #define PLACEHOLDER_LEN 3 /* {n} or {w} */
 
 static bool digit(char c)
@@ -298,5 +298,6 @@ int vocabulary_read(struct arena *arena, const void *blob, struct vocabulary *v)
 		return DTCX2_BAD_RULES;
 	dialect_read(blob, "/references/vendor", &v->vendor);
 	v->renumber = fdt_path_offset(blob, "/renumber");
-	return v->renumber < 0 ? DTCX2_BAD_RULES : DTCX2_OK;
+	v->defaults = fdt_path_offset(blob, "/defaults");
+	return v->renumber < 0 || v->defaults < 0 ? DTCX2_BAD_RULES : DTCX2_OK;
 }

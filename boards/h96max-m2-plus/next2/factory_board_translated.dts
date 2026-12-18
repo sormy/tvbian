@@ -2821,7 +2821,7 @@
 			resets = <&cru SRST_A_VOP>, <&cru SRST_H_VOP>,
 			 <&cru SRST_D_VOP0>, <&cru SRST_D_VOP1>;
 			status = "okay";
-			esmart_lb_mode = [03];
+			esmart_lb_mode = [02];
 
 			vop_out: ports {
 				#address-cells = <1>;
@@ -3229,7 +3229,7 @@
 			clocks = <&cru TCLK_WDT_NS>, <&cru PCLK_WDT_NS>;
 			clock-names = "tclk", "pclk";
 			interrupts = <GIC_SPI 28 IRQ_TYPE_LEVEL_HIGH>;
-			status = "disabled";
+			status = "okay";
 		};
 
 		tsadc: tsadc@ffad0000 {

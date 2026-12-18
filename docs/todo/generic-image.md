@@ -14,13 +14,25 @@ into the kernel's dialect, and boots one kernel for every family.
 - [ ] The image saves an unknown box's stock trees and logs to the card, the start of its board
       directory.
 - [ ] The boot before U-Boot, per SoC: each box's own DDR init, never one shipped for all.
+- [ ] Per-box facts U-Boot can read at boot, into the translated tree: the radio's chip by its SDIO
+      ID, an H616 bank's voltage by `PIO_POW_VAL`.
 
 ## Appendix: what is known
 
-**What a board adds beyond the translation.** Each board's `board.patch` changes 48 to 134 lines on
-top of `translate.py`'s output: LED names, a front panel's digits, the recovery button, vendor nodes
-disabled for doing harm. A generic box lacks all of it. Booting a known box on its translated tree
-without its patch, by `kexec_once.py --tree`, measures that gap; the H313 is the first candidate.
+**What a board adds beyond the translation.** The target's defaults (`tools/dtcx/README.md`) give a
+translated tree what every board on the target carries. What is left is each board's own, and its
+factory tree does not say it: the name, the remote's keymap, LED colours, the radio's chip, bank
+rails measured on the box, blocks not fitted, a front panel. `canonical.py` counts it against each
+`board.dtb`, 2026-12-18, the name's two lines included:
+
+| Target     | Without defaults | With them |
+| ---------- | ---------------- | --------- |
+| H616 6.18  | 25 to 41         | 12 to 28  |
+| RK3528 7.3 | 6 to 21          | 4 to 19   |
+| GXL 6.18   | 24               | 23        |
+
+Booting a known box on its translated tree without its patch, by `kexec_once.py --tree`, measures
+what the rest costs; the H313 is the first candidate.
 
 **One card, three families.** Each family reaches the card its own way, and the places do not
 collide, so one image can carry all three loaders:

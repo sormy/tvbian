@@ -158,6 +158,7 @@ struct vocabulary {
 	int omittedlen;
 	int references; /* offset of /references */
 	int renumber; /* offset of /renumber: cells mainline's headers number apart */
+	int defaults; /* offset of /defaults: what every board on the target carries */
 	struct dialect vendor;
 };
 

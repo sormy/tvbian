@@ -11,37 +11,31 @@
  
  	aliases {
  		serial0 = &uart0;
-@@ -32,6 +34,10 @@
+@@ -32,10 +34,11 @@
  		mmc0 = &mmc0;
  		mmc2 = &mmc2;
  		spi0 = &spi0;
+-		spi1 = &spi1;
 +		/* U-Boot's stable MACs for EMAC1 and the Wi-Fi; its Bluetooth address */
-+		ethernet0 = &emac1;
-+		ethernet1 = &sdio_wifi;
-+		bluetooth0 = &bt;
- 		spi1 = &spi1;
+ 		ethernet0 = &emac1;
+ 		ethernet1 = &sdio_wifi;
+ 		bluetooth0 = &bt;
++		spi1 = &spi1;
  	};
  
-@@ -49,6 +55,18 @@
- 			reg = <0x0 0x40000000 0x0 0x40000>;
- 			no-map;
+ 	reserved-memory {
+@@ -62,6 +65,10 @@
  		};
-+
-+		ramoops@7e000000 {
-+			compatible = "ramoops";
-+			reg = <0x0 0x7e000000 0x0 0x100000>;
-+			record-size = <0x8000>;
-+			console-size = <0x8000>;
-+			ftrace-size = <0x40000>;
-+		};
-+	};
-+
+ 	};
+ 
 +	chosen {
 +		stdout-path = "serial0:115200n8";
- 	};
- 
++	};
++
  	cpus {
-@@ -563,6 +581,8 @@
+ 		#address-cells = <1>;
+ 		#size-cells = <0>;
+@@ -574,6 +581,8 @@
  			#gpio-cells = <3>;
  			interrupt-controller;
  			#interrupt-cells = <3>;
@@ -50,17 +44,15 @@
  			vcc-pg-supply = <&reg_pio1_8>;
  
  			uart0_ph_pins: uart0-ph-pins {
-@@ -928,7 +948,8 @@
+@@ -939,6 +948,7 @@
  			max-frequency = <100000000>;
  			no-sdio;
  			no-sd;
--			status = "disabled";
 +			/* the eMMC, which the vendor's U-Boot enables at boot */
-+			status = "okay";
+ 			status = "okay";
  			mmc-ddr-1_8v;
  			mmc-hs200-1_8v;
- 			vmmc-supply = <&reg_dldo1>;
-@@ -1024,7 +1045,10 @@
+@@ -1035,7 +1045,10 @@
  			pinctrl-names = "default";
  			pinctrl-0 = <&uart1_ph_pins>;
  
@@ -71,17 +63,15 @@
  				reset-gpios = <&pio 6 19 GPIO_ACTIVE_LOW>;
  				device-wakeup-gpios = <&pio 6 17 GPIO_ACTIVE_HIGH>;
  			};
-@@ -1223,6 +1247,9 @@
+@@ -1234,6 +1247,7 @@
  			pmu0: pmic@36 {
  				compatible = "x-powers,axp313a";
  				reg = <0x36>;
 +				/* the pair the AXP313A binding requires */
-+				#interrupt-cells = <1>;
-+				interrupt-controller;
+ 				#interrupt-cells = <1>;
+ 				interrupt-controller;
  
- 				regulators {
- 					reg_dcdc1: dcdc1 {
-@@ -1249,15 +1276,17 @@
+@@ -1262,15 +1276,17 @@
  
  					reg_aldo1: aldo1 {
  						regulator-name = "axp1530-aldo1";
@@ -103,7 +93,7 @@
  						regulator-always-on;
  					};
  				};
-@@ -1401,6 +1430,8 @@
+@@ -1414,12 +1430,13 @@
  			clocks = <&ccu CLK_BUS_EMAC1>;
  			clock-names = "stmmaceth";
  			phy-mode = "rmii";
@@ -112,7 +102,13 @@
  			status = "okay";
  			pinctrl-names = "default";
  			pinctrl-0 = <&gmac1_pins_a>;
-@@ -1423,9 +1454,10 @@
+ 			allwinner,tx-delay-ps = <700>;
+ 			allwinner,rx-delay-ps = <3100>;
+-			phy-handle = <&ac300_ephy>;
+ 
+ 			mdio1: mdio {
+ 				compatible = "snps,dwmac-mdio";
+@@ -1437,9 +1454,10 @@
  					#address-cells = <1>;
  					#size-cells = <0>;
  					clocks = <&ac200_pwm_clk>;
@@ -120,11 +116,11 @@
 +					vcc-supply = <&reg_dldo1>;
  					nvmem-cells = <&ephy_config>;
  					nvmem-cell-names = "configuration";
--					status = "disabled";
+-					vcc-supply = <&reg_dldo1>;
  
  					ac300_ephy: ethernet-phy@0 {
  						compatible = "ethernet-phy-id0044.1400";
-@@ -1578,6 +1610,8 @@
+@@ -1592,6 +1610,8 @@
  			reset-names = "ctrl", "hdcp";
  			phys = <&hdmi_phy>;
  			phy-names = "phy";
@@ -133,7 +129,7 @@
  			status = "okay";
  
  			ports {
-@@ -1621,6 +1655,8 @@
+@@ -1635,6 +1655,8 @@
  			clock-names = "apb", "ir";
  			resets = <&r_ccu RST_R_APB1_IR>;
  			status = "okay";
@@ -142,30 +138,26 @@
  			pinctrl-names = "default";
  			pinctrl-0 = <&s_cir0_pins_a>;
  			wakeup-source;
-@@ -2087,7 +2123,8 @@
+@@ -2101,6 +2123,7 @@
  			assigned-clock-rates = <216000000>;
  			nvmem-cells = <&tve_calibration>;
  			nvmem-cell-names = "calibration";
--			status = "disabled";
 +			/* the AV jack's composite output */
-+			status = "okay";
+ 			status = "okay";
  
  			port {
- 				tve_in_tcon_tv1: endpoint {
-@@ -2261,7 +2298,7 @@
+@@ -2275,6 +2298,7 @@
  		pinctrl-names = "default";
  		pinctrl-0 = <&pwm5_pin>;
  		pwms = <&pwm 5 42 0>;
--		status = "disabled";
 +		/* the EPHY's 24 MHz clock: the factory tree's tv_pwm_ch, PWM5 */
  	};
  
  	gpu_opp_table: opp-table-gpu {
-@@ -2350,6 +2387,102 @@
- 			};
+@@ -2364,6 +2388,102 @@
  		};
  	};
-+
+ 
 +	/* stock's recovery_key, PH9, which its sys_config names and its tree does not */
 +	gpio-keys {
 +		compatible = "gpio-keys";
@@ -261,6 +253,16 @@
 +			};
 +		};
 +	};
- 
++
  	wifi_pwrseq: pwrseq {
  		compatible = "mmc-pwrseq-simple";
+ 		clocks = <&rtc CLK_OSC32K_FANOUT>;
+@@ -2374,8 +2494,4 @@
+ 		assigned-clock-parents = <&ccu CLK_PLL_SYSTEM_32K>;
+ 		reset-gpios = <&pio 6 18 GPIO_ACTIVE_LOW>;
+ 	};
+-
+-	chosen {
+-		stdout-path = "serial0:115200n8";
+-	};
+ };

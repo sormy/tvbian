@@ -128,4 +128,7 @@ int resolve(struct translator *t);
 /* convert.c */
 int conversions(struct translator *t);
 
+/* defaults.c */
+void defaulted(struct translator *t);
+
 #endif

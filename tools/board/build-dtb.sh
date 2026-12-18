@@ -6,7 +6,8 @@
 #   1. mechanical — dtcx decompiles the blob as its vendor wrote it, named from the headers of
 #      BOARD_<KIND>_DTB_SOURCE, and refuses a tree that does not decompile back to the blob's own.
 #   2. mechanical, where BOARD_<KIND>_DTB_SOURCE has a bases/<source>.translate.conf — translate.py
-#      writes that tree in the target's dialect: factory_<name>_translated.dts.
+#      writes that tree in the target's dialect, then the target's defaults:
+#      factory_<name>_translated.dts.
 #   3. judgement — apply the patch: what we change, and whatever the translation left, the result
 #      naming and compiling against the target's headers.
 #

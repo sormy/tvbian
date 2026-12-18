@@ -34,16 +34,7 @@
  			pinctrl-names = "default";
  			pinctrl-0 = <&s_cir0_pins_a>;
  			status = "okay";
-@@ -691,6 +700,8 @@
- 			pmu0: pmic@36 {
- 				compatible = "x-powers,axp313a";
- 				reg = <0x36>;
-+				#interrupt-cells = <1>;
-+				interrupt-controller;
- 
- 				regulators {
- 					reg_dcdc1: dcdc1 {
-@@ -859,6 +870,7 @@
+@@ -862,6 +871,7 @@
  			status = "okay";
  		};
  
@@ -51,7 +42,7 @@
  		spdif: spdif@5093000 {
  			compatible = "allwinner,sun50i-h616-spdif";
  			reg = <0x05093000 0x400>;
-@@ -871,7 +883,7 @@
+@@ -874,7 +884,7 @@
  			#sound-dai-cells = <0>;
  			pinctrl-names = "default";
  			pinctrl-0 = <&spdif_pins_a>;
@@ -60,7 +51,7 @@
  		};
  
  		codec: codec@5096000 {
-@@ -938,6 +950,7 @@
+@@ -941,6 +951,7 @@
  			status = "disabled";
  		};
  
@@ -68,12 +59,9 @@
  		mmc2: mmc@4022000 {
  			compatible = "allwinner,sun50i-h616-emmc",
  				     "allwinner,sun50i-a100-emmc";
-@@ -960,12 +973,16 @@
- 			max-frequency = <50000000>;
- 			no-sdio;
+@@ -965,10 +976,14 @@
  			no-sd;
--			status = "disabled";
-+			status = "okay";
+ 			status = "okay";
  			mmc-ddr-1_8v;
 +			/* stock's tuned DDR52 sample delay, sdc_tm4_sm2_freq0 in its runtime tree */
 +			allwinner,sample-delay = <20>;
@@ -87,7 +75,7 @@
  		mmc0: mmc@4020000 {
  			compatible = "allwinner,sun50i-h616-mmc",
  				     "allwinner,sun50i-a100-mmc";
-@@ -988,7 +1005,7 @@
+@@ -991,7 +1006,7 @@
  			cd-gpios = <&pio 8 16 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
  			no-sdio;
  			no-mmc;
@@ -96,7 +84,7 @@
  			vmmc-supply = <&reg_dldo1>;
  		};
  
-@@ -1018,6 +1035,7 @@
+@@ -1021,6 +1036,7 @@
  			mmc-pwrseq = <&wifi_pwrseq>;
  			non-removable;
  			vmmc-supply = <&reg_dldo1>;
@@ -104,7 +92,7 @@
  
  			sdio_wifi: wifi@1 {
  				reg = <1>;
-@@ -1274,6 +1292,7 @@
+@@ -1277,6 +1293,7 @@
  			};
  		};
  
@@ -112,16 +100,26 @@
  		emac1: ethernet@5030000 {
  			compatible = "allwinner,sun50i-h616-emac1";
  			syscon = <&syscon>;
-@@ -1289,7 +1308,7 @@
+@@ -1292,8 +1309,7 @@
  			phy-mode = "rmii";
  			allwinner,tx-delay-ps = <700>;
  			allwinner,rx-delay-ps = <3100>;
 -			status = "okay";
+-			phy-handle = <&ac300_ephy>;
 +			status = "disabled";
  
  			mdio1: mdio {
  				compatible = "snps,dwmac-mdio";
-@@ -1751,6 +1770,7 @@
+@@ -1313,7 +1329,7 @@
+ 					clocks = <&ac200_pwm_clk>;
+ 					nvmem-cells = <&ephy_config>;
+ 					nvmem-cell-names = "configuration";
+-					vcc-supply = <&reg_dldo1>;
++					status = "disabled";
+ 
+ 					ac300_ephy: ethernet-phy@0 {
+ 						compatible = "ethernet-phy-id0044.1400";
+@@ -1755,6 +1771,7 @@
  			};
  		};
  
@@ -129,16 +127,7 @@
  		tve: tv-encoder@6524000 {
  			compatible = "allwinner,sun50i-h616-tv-encoder";
  			reg = <0x06524000 0x400>, <0x06520000 0x100>;
-@@ -1763,7 +1783,7 @@
- 			assigned-clock-rates = <216000000>;
- 			nvmem-cells = <&tve_calibration>;
- 			nvmem-cell-names = "calibration";
--			status = "disabled";
-+			status = "okay";
- 
- 			port {
- 				tve_in_tcon_tv1: endpoint {
-@@ -1874,8 +1894,10 @@
+@@ -1878,8 +1895,10 @@
  		};
  	};
  
@@ -149,33 +138,28 @@
  		serial1 = &uart1;
  		serial2 = &uart2;
  		serial3 = &uart3;
-@@ -1887,6 +1909,10 @@
+@@ -1889,8 +1908,10 @@
+ 		spi1 = &spi1;
+ 		mmc0 = &mmc0;
  		mmc2 = &mmc2;
- 	};
- 
-+	chosen {
-+		stdout-path = "serial0:115200n8";
+-		ethernet0 = &emac1;
+-		ethernet1 = &sdio_wifi;
 +	};
 +
- 	cpus {
- 		#address-cells = <1>;
- 		#size-cells = <0>;
-@@ -2078,6 +2104,14 @@
- 			reg = <0x0 0x40000000 0x0 0x40000>;
- 			no-map;
- 		};
-+
-+		ramoops@7e000000 {
-+			compatible = "ramoops";
-+			reg = <0x0 0x7e000000 0x0 0x100000>;
-+			record-size = <0x8000>;
-+			console-size = <0x8000>;
-+			ftrace-size = <0x40000>;
-+		};
++	chosen {
++		stdout-path = "serial0:115200n8";
  	};
  
- 	osc24M: osc24M-clk {
-@@ -2227,6 +2261,7 @@
+ 	cpus {
+@@ -2108,6 +2129,7 @@
+ 		pinctrl-names = "default";
+ 		pinctrl-0 = <&pwm5_pin>;
+ 		pwms = <&pwm 5 42 0>;
++		status = "disabled";
+ 	};
+ 
+ 	thermal-zones {
+@@ -2240,6 +2262,7 @@
  		};
  	};
  
@@ -183,7 +167,7 @@
  	wifi_pwrseq: pwrseq {
  		compatible = "mmc-pwrseq-simple";
  		clocks = <&rtc CLK_OSC32K_FANOUT>;
-@@ -2235,7 +2270,8 @@
+@@ -2248,7 +2271,8 @@
  		pinctrl-0 = <&clk_losc_pins_a>;
  		assigned-clocks = <&rtc CLK_OSC32K_FANOUT>;
  		assigned-clock-parents = <&ccu CLK_PLL_SYSTEM_32K>;
@@ -193,7 +177,7 @@
  	};
  
  	leds {
-@@ -2244,6 +2280,7 @@
+@@ -2257,6 +2281,7 @@
  		led-0 {
  			label = "power";
  			function = LED_FUNCTION_POWER;
@@ -201,14 +185,20 @@
  			gpios = <&pio 7 6 GPIO_ACTIVE_HIGH>;
  			default-state = "on";
  			retain-state-suspended;
-@@ -2260,9 +2297,9 @@
+@@ -2273,6 +2298,7 @@
  		};
  	};
  
 +	/* the recovery button on PH9 (board.md), stock's recovery_key */
  	gpio-keys {
  		compatible = "gpio-keys";
--		status = "disabled";
  
- 		key {
- 			label = "recovery";
+@@ -2282,8 +2308,4 @@
+ 			gpios = <&pio 7 9 GPIO_ACTIVE_LOW>;
+ 		};
+ 	};
+-
+-	chosen {
+-		stdout-path = "serial0:115200n8";
+-	};
+ };

@@ -51,7 +51,7 @@ boots mainline only.
 
 ## The rules blob
 
-A flattened device tree; `dtc -I dtb -O dts` shows one. Format 2:
+A flattened device tree; `dtc -I dtb -O dts` shows one. Format 3:
 
 | Node               | Holds                                                                 |
 | ------------------ | --------------------------------------------------------------------- |
@@ -63,6 +63,7 @@ A flattened device tree; `dtc -I dtb -O dts` shows one. Format 2:
 | `/references`      | references.py's model: a node per property, the vendor dialect's own  |
 | `/renumber`        | vendor-to-mainline numbers of cells dtcx names, a table a naming      |
 | `/pin-functions`   | each pin's mux functions, from mainline's pinctrl driver              |
+| `/defaults`        | the target's defaults in order, a `default-N` per line                |
 
 A rule node has `pattern`, `action`, `args` and `scope`, as the conf writes them. A rule whose
 arguments are DTS value text, `implies` and `clock … as`, also has `value`, its bytes compiled with
@@ -79,6 +80,9 @@ name the two headers number apart moves (`GPIOX_6` is 85 for the vendor, 88 for 
 their provider, Meson's pins by bank. dtcx2 renumbers the vendor tree as it reads it, and a `clock`
 pattern's cell is compiled renumbered.
 
+A `default-N` has `node` and `prop` as the line writes them, then `value` with `value-at` and
+`value-labels` as a rule's, `path-label` for an alias, or `drop`.
+
 ### Detection
 
 A vendor tree is read by the one blob all of whose `detect` lines hold, a line holding where any of
@@ -93,7 +97,8 @@ Each vendor node is read in tree order, as `translate.py` reads it: its node rul
 in mainline's tree (by label, under its counterpart parent, by its CPU address or its name), its
 properties by their rules, its children. Then the passes after the walk, in `translate.py`'s order:
 aliases, mainline's properties and nodes where the vendor's lack them, relocation under mainline's
-parents, conversions, unthrottled cooling maps, shells and unselected pin groups dropped.
+parents, conversions, unthrottled cooling maps, shells and unselected pin groups dropped, the
+target's defaults.
 
 A reference is kept as the node it names, not a number. When the tree is whole, each one is bound as
 dtc binds the translated text: by the label the text spells (the vendor's label through the `label`
@@ -110,6 +115,7 @@ drops each `/omit-if-no-ref/` node nothing references.
 | `props.c`     | property rules, pin states, `reg` cells, aliases                |
 | `finish.c`    | the passes after the walk, binding references                   |
 | `convert.c`   | the conversions                                                 |
+| `defaults.c`  | the target's defaults                                           |
 
 ## Status
 

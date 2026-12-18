@@ -15,13 +15,13 @@ from functools import cached_property
 from pathlib import Path
 
 from canonical import Blob
-from dtcx import MESON_AO, MESON_EE, Base, compile_tree
+from dtcx import DROP, MESON_AO, MESON_EE, Base, compile_tree
 from dts import Node, Source, walk
 from mainline import patched_soc, pin_functions
 from references import ENTRIES, REFERENCES, Dialect
 from vocabulary import Rule, Vocabulary
 
-FORMAT = 2
+FORMAT = 3
 OMIT_IF_NO_REF = "/omit-if-no-ref/"
 # rules whose arguments are DTS value text, compiled ahead so dtcx2 needs no DTS parser
 IMPLIES = "implies"
@@ -100,6 +100,14 @@ def bytestring(blob: bytes) -> str:
     return "[" + " ".join(f"{b:02x}" for b in blob) + "]"
 
 
+def value_lines(value: Value) -> list[str]:
+    lines = [f"\t\t\tvalue = {bytestring(value.data)};"]
+    if value.refs:
+        lines.append(f"\t\t\tvalue-at = <{' '.join(str(at) for at, _ in value.refs)}>;")
+        lines.append(f"\t\t\tvalue-labels = {quoted([label for _, label in value.refs])};")
+    return lines
+
+
 def rule_node(name: str, rule: Rule, value: Value | None, pattern: str) -> list[str]:
     lines = [f"\t\t{name} {{", f"\t\t\tpattern = {json.dumps(pattern)};"]
     lines.append(f"\t\t\taction = {json.dumps(rule.action)};")
@@ -108,10 +116,7 @@ def rule_node(name: str, rule: Rule, value: Value | None, pattern: str) -> list[
     if rule.scope:
         lines.append(f"\t\t\tscope = {json.dumps(rule.scope)};")
     if value is not None:
-        lines.append(f"\t\t\tvalue = {bytestring(value.data)};")
-        if value.refs:
-            lines.append(f"\t\t\tvalue-at = <{' '.join(str(at) for at, _ in value.refs)}>;")
-            lines.append(f"\t\t\tvalue-labels = {quoted([label for _, label in value.refs])};")
+        lines += value_lines(value)
     return lines + ["\t\t};"]
 
 
@@ -279,6 +284,27 @@ def renumber_node(translation: Translation) -> list[str]:
     return lines + ["\t};"]
 
 
+def defaults_node(target: Base) -> list[str]:
+    """The target's defaults in order: a value compiled, an alias's label, or a drop."""
+    defaults = target.defaults
+    valued = [d for d in defaults if d.value != DROP and not d.value.startswith("&")]
+    compiled = compiled_values([d.value for d in valued], target) if valued else []
+    values = {id(d): v for d, v in zip(valued, compiled)}
+    lines = ["\tdefaults {"]
+    for index, default in enumerate(defaults):
+        lines.append(f"\t\tdefault-{index} {{")
+        lines.append(f"\t\t\tnode = {json.dumps(default.node)};")
+        lines.append(f"\t\t\tprop = {json.dumps(default.prop)};")
+        if default.value == DROP:
+            lines.append("\t\t\tdrop;")
+        elif id(default) in values:
+            lines += value_lines(values[id(default)])
+        else:
+            lines.append(f"\t\t\tpath-label = {json.dumps(default.value[1:])};")
+        lines.append("\t\t};")
+    return lines + ["\t};"]
+
+
 def pins_node(functions: dict[str, set[str]]) -> list[str]:
     lines = ["\tpin-functions {"]
     for pin, names in sorted(functions.items()):
@@ -300,6 +326,7 @@ def compile_rules(translation: Translation) -> bytes:
     lines += references_node(translation)
     lines += renumber_node(translation)
     lines += pins_node(translation.functions)
+    lines += defaults_node(translation.target)
     lines.append("};")
     return compile_tree("\n".join(lines) + "\n", translation.target.root, symbols=True)
 

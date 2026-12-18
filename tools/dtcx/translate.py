@@ -21,6 +21,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from conversions import NUMBER, REFERENCE, Conversions, gpio, okay, opp_v2, speed_bins, voltage_bins
+from defaults import defaulted
 from dtcx import Base
 from dts import Node, Prop, Source, base_name, compatibles, unit, walk
 from mainline import Mainline, patched_soc, pin_functions
@@ -747,6 +748,7 @@ def translate(
     unselected(root, translator.pin_groups)
     if functions:
         selected_functions(root, functions, translator.report)
+    defaulted(root, base.defaults)
     head = [f"/* dt-bindings from {base.source} */"] + [f"#include <{h}>" for h in base.headers]
     return Source(["/dts-v1/;", ""] + head, root), translator.report
 

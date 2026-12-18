@@ -136,16 +136,15 @@
  					hysteresis = <1000>;
  					type = "critical";
  				};
-@@ -2118,6 +2144,8 @@
+@@ -2118,6 +2144,7 @@
  		#address-cells = <2>;
  		#size-cells = <2>;
  		ranges;
 +		/* earlycon, in BOARD_CMDLINE, takes its console from here */
-+		stdout-path = "serial0:115200n8";
+ 		stdout-path = "serial0:115200n8";
  
  		simplefb_cvbs: framebuffer-cvbs {
- 			compatible = "amlogic,simple-framebuffer",
-@@ -2233,7 +2261,8 @@
+@@ -2234,7 +2261,8 @@
  	/* HDMI audio: the AIU's I2S into the HDMI transmitter, inside the SoC */
  	hdmi_sound: sound {
  		compatible = "amlogic,gx-sound-card";
@@ -155,7 +154,7 @@
  		clocks = <&clkc CLKID_MPLL0>,
  			 <&clkc CLKID_MPLL1>,
  			 <&clkc CLKID_MPLL2>;
-@@ -2271,7 +2300,9 @@
+@@ -2272,7 +2300,9 @@
  
  	wifi_pwrseq: sdio-pwrseq {
  		compatible = "mmc-pwrseq-simple";
@@ -166,7 +165,7 @@
  		pinctrl-names = "default";
  		pinctrl-0 = <&wifi_32k_pins>;
  		clocks = <&wifi32k>;
-@@ -2303,4 +2334,15 @@
+@@ -2304,4 +2334,15 @@
  			};
  		};
  	};

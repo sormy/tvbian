@@ -185,6 +185,10 @@ class Cells:
     prefixes: tuple[str, ...]
 
 
+DROP = "none"  # a default's value that drops the property
+LABEL = re.compile(r"&([\w-]+)")
+
+
 @dataclass
 class Fix:
     """A property every tree on a base carries on a node its vendor writes without it, or `over`
@@ -194,6 +198,34 @@ class Fix:
     prop: str
     value: str
     over: str = ""
+
+
+@dataclass
+class Default:
+    """`prop = value` on the node `node` names: `&label`, a `/path`, created where only its last
+    name is missing, or a compatible; an empty value writes a flag, `none` drops the property."""
+
+    node: str
+    prop: str
+    value: str
+
+    @property
+    def labels(self) -> list[str]:
+        return LABEL.findall(re.sub(QUOTED, "", self.value))
+
+    @staticmethod
+    def parse(text: str) -> list[Default]:
+        lines = [line.split(None, 2) for line in text.splitlines()]
+        return [
+            Default(words[0], words[1], words[2] if len(words) > 2 else "")
+            for words in lines
+            if words and not words[0].startswith("#")
+        ]
+
+    @staticmethod
+    def load(target: str) -> list[Default]:
+        path = HERE / "bases" / f"{target}.defaults.conf"
+        return Default.parse(path.read_text()) if path.is_file() else []
 
 
 @dataclass
@@ -213,6 +245,7 @@ class Base:
     soc: str = ""  # the SoC dtsi a board file written against this base includes
     soc_patches: str = ""  # the kernel recipe whose patches to that dtsi our kernel applies
     fixes: list[Fix] = field(default_factory=list)
+    defaults: list[Default] = field(default_factory=list)  # bases/<name>.defaults.conf
 
     @property
     def dialect(self) -> Dialect:
@@ -227,7 +260,7 @@ class Base:
         path = HERE / "bases" / f"{name}.conf"
         if not path.is_file():
             sys.exit(f"no base {name}: {path} does not exist")
-        base = Base(name, "", "")
+        base = Base(name, "", "", defaults=Default.load(name))
         for raw in path.read_text().splitlines():
             line = raw.split(" # ", 1)[0].strip()
             if not line or line.startswith("#"):

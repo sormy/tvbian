@@ -1,6 +1,6 @@
 --- factory_board_translated.dts
 +++ board.dts
-@@ -15,11 +15,11 @@
+@@ -16,11 +16,11 @@
  #include <dt-bindings/suspend/rockchip-rk3528.h>
  
  / {
@@ -14,7 +14,7 @@
  
  	aliases {
  		ethernet0 = &gmac0;
-@@ -1618,7 +1618,7 @@
+@@ -1619,7 +1619,7 @@
  
  	acodec_sound: acodec-sound {
  		compatible = "simple-audio-card";
@@ -23,7 +23,7 @@
  		simple-audio-card,name = "rk3528-acodec";
  		simple-audio-card,format = "i2s";
  		simple-audio-card,mclk-fs = <256>;
-@@ -1658,7 +1658,7 @@
+@@ -1659,7 +1659,7 @@
  
  	spdif-sound {
  		compatible = "simple-audio-card";
@@ -32,7 +32,7 @@
  		simple-audio-card,name = "ROCKCHIP,SPDIF";
  		simple-audio-card,mclk-fs = <128>;
  
-@@ -1785,12 +1785,14 @@
+@@ -1786,12 +1786,14 @@
  		vin-supply = <&vcc5v0_sys>;
  	};
  
@@ -47,7 +47,7 @@
  		pinctrl-0 = <&wifi_enable_h>, <&clkm1_32k_out>, <&i2s0m0_lrck>, <&i2s0m0_sclk>, <&i2s0m0_sdi>, <&i2s0m0_sdo>;
  	};
  
-@@ -2238,7 +2240,7 @@
+@@ -2251,7 +2253,7 @@
  			nvmem-cell-names = "out-current", "version";
  			power-domains = <&power RK3528_PD_VO>;
  			rockchip,grf = <&vo_grf>;
@@ -56,25 +56,16 @@
  
  			port {
  				tve_in_vp1: endpoint {
-@@ -2642,7 +2644,7 @@
+@@ -2655,7 +2657,7 @@
  			resets = <&cru SRST_A_VOP>, <&cru SRST_H_VOP>,
  			 <&cru SRST_D_VOP0>, <&cru SRST_D_VOP1>;
  			status = "okay";
--			esmart_lb_mode = [03];
+-			esmart_lb_mode = [02];
 +			esmart_lb_mode = [02]; /* Esmart0 a 4K line buffer for HDMI */
  
  			vop_out: ports {
  				#address-cells = <1>;
-@@ -3046,7 +3048,7 @@
- 			clocks = <&cru TCLK_WDT_NS>, <&cru PCLK_WDT_NS>;
- 			clock-names = "tclk", "pclk";
- 			interrupts = <GIC_SPI 28 IRQ_TYPE_LEVEL_HIGH>;
--			status = "disabled";
-+			status = "okay";
- 		};
- 
- 		tsadc: tsadc@ffad0000 {
-@@ -3138,7 +3140,7 @@
+@@ -3151,7 +3153,7 @@
  			#sound-dai-cells = <0>;
  			pinctrl-names = "default";
  			pinctrl-0 = <&spdifm0_pins>;
@@ -83,7 +74,7 @@
  		};
  
  		gmac0: ethernet@ffbd0000 {
-@@ -3165,7 +3167,7 @@
+@@ -3178,7 +3180,7 @@
  			snps,mtl-tx-config = <&gmac0_mtl_tx_setup>;
  			snps,tso;
  			clock_in_out = "input";
@@ -92,7 +83,7 @@
  
  			mdio0: mdio {
  				compatible = "snps,dwmac-mdio";
-@@ -3301,7 +3303,7 @@
+@@ -3314,7 +3316,7 @@
  			resets = <&cru SRST_H_SDMMC0>;
  			reset-names = "reset";
  			max-frequency = <150000000>;
@@ -101,7 +92,7 @@
  			bus-width = <4>;
  			cap-mmc-highspeed;
  			cap-sd-highspeed;
-@@ -3521,7 +3523,7 @@
+@@ -3534,7 +3536,7 @@
  			resets = <&cru SRST_P_ACODEC>;
  			reset-names = "acodec";
  			#sound-dai-cells = <0>;
@@ -110,7 +101,7 @@
  			pa-ctl-gpios = <&gpio0 RK_PA0 GPIO_ACTIVE_HIGH>;
  		};
  
-@@ -3567,6 +3567,7 @@
+@@ -3567,6 +3569,7 @@
  	};
  
  	ir-power-key {
@@ -118,7 +109,7 @@
  		compatible = "rockchip,rk3528-ir-power-key";
  		reg = <0x0 0xffa90000 0x0 0x100>;
  		interrupts-extended = <&gic GIC_SPI 54 IRQ_TYPE_LEVEL_HIGH>, <&gpio4 RK_PC6 IRQ_TYPE_EDGE_BOTH>;
-@@ -3554,8 +3556,10 @@
+@@ -3581,8 +3584,10 @@
  	};
  
  	ir-receiver {

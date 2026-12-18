@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/* The target's defaults, in their order: what every board on it carries, set on the translated
+ * tree, as translate.py's defaulted() does. */
+#include <string.h>
+#include "translate.h"
+
+static bool labels_present(struct translator *t, const char *labels, int count)
+{
+	for (int i = 0; i < count; i++, labels += strlen(labels) + 1)
+		if (!node_by_label(t->out, labels))
+			return false;
+	return true;
+}
+
+static bool compatible_with(struct translator *t, const struct node *node, const char *name)
+{
+	const char **names;
+	size_t count = compatibles(t->arena, node, &names);
+
+	for (size_t i = 0; i < count; i++)
+		if (!strcmp(names[i], name))
+			return true;
+	return false;
+}
+
+/* The node a /path names, created where only its last name is missing. */
+static struct node *at_path(struct translator *t, const char *path)
+{
+	const char *slash = strrchr(path, '/');
+	char *parent_path = arena_strdup(t->arena, path);
+	struct node *parent, *node = node_by_path(t->out, path);
+
+	if (node || !parent_path)
+		return node;
+	parent_path[slash - path] = '\0';
+	parent = slash == path ? t->out : node_by_path(t->out, parent_path);
+	if (!parent)
+		return NULL;
+	node = node_new(t->arena, slash + 1, OUTPUT);
+	if (node)
+		child_append(parent, node);
+	return node;
+}
+
+static void set(struct translator *t, struct node *node, const struct prop *value, bool drop)
+{
+	struct prop *old = node_prop(node, value->name), *copy;
+
+	if (drop) {
+		if (old)
+			prop_remove(node, old);
+		return;
+	}
+	copy = prop_copy(t->arena, value);
+	if (!copy)
+		return;
+	if (!old) {
+		prop_append(node, copy);
+	} else {
+		copy->next = old->next;
+		*old = *copy;
+	}
+}
+
+static struct prop *default_value(struct translator *t, const void *blob, int offset,
+				  const char *name)
+{
+	struct rule rule = { 0 };
+	const char *path_label = fdt_getprop(blob, offset, "path-label", NULL);
+	struct prop *prop;
+	int len;
+
+	if (path_label) {
+		prop = prop_new(t->arena, name, NULL, 0);
+		if (prop) {
+			prop->side = OUTPUT;
+			prop->path_label = path_label;
+		}
+		return prop;
+	}
+	rule.value = fdt_getprop(blob, offset, "value", &rule.valuelen);
+	rule.value_at = fdt_getprop(blob, offset, "value-at", &len);
+	rule.nvalue_refs = rule.value_at ? len / (int)sizeof(fdt32_t) : 0;
+	rule.value_labels = fdt_getprop(blob, offset, "value-labels", NULL);
+	return rule_value(t, &rule, name);
+}
+
+static void apply(struct translator *t, const void *blob, int offset)
+{
+	const char *target = fdt_getprop(blob, offset, "node", NULL);
+	const char *name = fdt_getprop(blob, offset, "prop", NULL);
+	const char *path_label = fdt_getprop(blob, offset, "path-label", NULL);
+	const char *labels = fdt_getprop(blob, offset, "value-labels", NULL);
+	bool drop = fdt_getprop(blob, offset, "drop", NULL) != NULL;
+	int count = labels ? fdt_stringlist_count(blob, offset, "value-labels") : 0;
+	struct prop *value;
+
+	if (!target || !name || !labels_present(t, labels, count) ||
+	    (path_label && !node_by_label(t->out, path_label)))
+		return;
+	value = default_value(t, blob, offset, name);
+	if (!value)
+		return;
+	if (target[0] == '/') {
+		struct node *node = at_path(t, target);
+
+		if (node)
+			set(t, node, value, drop);
+		return;
+	}
+	for (struct node *n = next_in_walk(t->out, t->out); n; n = next_in_walk(n, t->out))
+		if (target[0] == '&' ? has_label(n, target + 1) : compatible_with(t, n, target))
+			set(t, n, value, drop);
+}
+
+void defaulted(struct translator *t)
+{
+	const void *blob = t->v->blob;
+	int child;
+
+	fdt_for_each_subnode(child, blob, t->v->defaults)
+		apply(t, blob, child);
+}

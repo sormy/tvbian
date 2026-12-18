@@ -1,6 +1,6 @@
 --- factory_board_translated.dts
 +++ board.dts
-@@ -15,11 +15,11 @@
+@@ -16,11 +16,11 @@
  #include <dt-bindings/suspend/rockchip-rk3528.h>
  
  / {
@@ -14,7 +14,7 @@
  
  	aliases {
  		ethernet0 = &gmac0;
-@@ -2003,12 +2003,14 @@
+@@ -2004,12 +2004,14 @@
  		vin-supply = <&vcc5v0_sys>;
  	};
  
@@ -29,25 +29,16 @@
  		pinctrl-0 = <&wifi_enable_h>, <&clkm1_32k_out>, <&i2s0m0_lrck>, <&i2s0m0_sclk>, <&i2s0m0_sdi>, <&i2s0m0_sdo>;
  	};
  
-@@ -2808,7 +2810,7 @@
+@@ -2821,7 +2823,7 @@
  			resets = <&cru SRST_A_VOP>, <&cru SRST_H_VOP>,
  			 <&cru SRST_D_VOP0>, <&cru SRST_D_VOP1>;
  			status = "okay";
--			esmart_lb_mode = [03];
+-			esmart_lb_mode = [02];
 +			esmart_lb_mode = [02]; /* Esmart0 a 4K line buffer for HDMI */
  
  			vop_out: ports {
  				#address-cells = <1>;
-@@ -3216,7 +3218,7 @@
- 			clocks = <&cru TCLK_WDT_NS>, <&cru PCLK_WDT_NS>;
- 			clock-names = "tclk", "pclk";
- 			interrupts = <GIC_SPI 28 IRQ_TYPE_LEVEL_HIGH>;
--			status = "disabled";
-+			status = "okay";
- 		};
- 
- 		tsadc: tsadc@ffad0000 {
-@@ -3787,6 +3789,7 @@
+@@ -3814,6 +3816,7 @@
  	ir-receiver {
  		compatible = "gpio-ir-receiver";
  		gpios = <&gpio4 RK_PC6 GPIO_ACTIVE_LOW>;

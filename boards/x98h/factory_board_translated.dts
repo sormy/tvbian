@@ -33,6 +33,9 @@
 		mmc2 = &mmc2;
 		spi0 = &spi0;
 		spi1 = &spi1;
+		ethernet0 = &emac1;
+		ethernet1 = &sdio_wifi;
+		bluetooth0 = &bt;
 	};
 
 	reserved-memory {
@@ -48,6 +51,14 @@
 		secmon@40000000 {
 			reg = <0x0 0x40000000 0x0 0x40000>;
 			no-map;
+		};
+
+		ramoops@7e000000 {
+			compatible = "ramoops";
+			reg = <0x0 0x7e000000 0x0 0x100000>;
+			record-size = <0x8000>;
+			console-size = <0x8000>;
+			ftrace-size = <0x40000>;
 		};
 	};
 
@@ -928,7 +939,7 @@
 			max-frequency = <100000000>;
 			no-sdio;
 			no-sd;
-			status = "disabled";
+			status = "okay";
 			mmc-ddr-1_8v;
 			mmc-hs200-1_8v;
 			vmmc-supply = <&reg_dldo1>;
@@ -1223,6 +1234,8 @@
 			pmu0: pmic@36 {
 				compatible = "x-powers,axp313a";
 				reg = <0x36>;
+				#interrupt-cells = <1>;
+				interrupt-controller;
 
 				regulators {
 					reg_dcdc1: dcdc1 {
@@ -1406,6 +1419,7 @@
 			pinctrl-0 = <&gmac1_pins_a>;
 			allwinner,tx-delay-ps = <700>;
 			allwinner,rx-delay-ps = <3100>;
+			phy-handle = <&ac300_ephy>;
 
 			mdio1: mdio {
 				compatible = "snps,dwmac-mdio";
@@ -1425,7 +1439,7 @@
 					clocks = <&ac200_pwm_clk>;
 					nvmem-cells = <&ephy_config>;
 					nvmem-cell-names = "configuration";
-					status = "disabled";
+					vcc-supply = <&reg_dldo1>;
 
 					ac300_ephy: ethernet-phy@0 {
 						compatible = "ethernet-phy-id0044.1400";
@@ -2087,7 +2101,7 @@
 			assigned-clock-rates = <216000000>;
 			nvmem-cells = <&tve_calibration>;
 			nvmem-cell-names = "calibration";
-			status = "disabled";
+			status = "okay";
 
 			port {
 				tve_in_tcon_tv1: endpoint {
@@ -2261,7 +2275,6 @@
 		pinctrl-names = "default";
 		pinctrl-0 = <&pwm5_pin>;
 		pwms = <&pwm 5 42 0>;
-		status = "disabled";
 	};
 
 	gpu_opp_table: opp-table-gpu {
@@ -2360,5 +2373,9 @@
 		assigned-clocks = <&rtc CLK_OSC32K_FANOUT>;
 		assigned-clock-parents = <&ccu CLK_PLL_SYSTEM_32K>;
 		reset-gpios = <&pio 6 18 GPIO_ACTIVE_LOW>;
+	};
+
+	chosen {
+		stdout-path = "serial0:115200n8";
 	};
 };

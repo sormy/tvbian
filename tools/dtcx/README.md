@@ -91,13 +91,13 @@ with the `soc-patches` kernel recipe's patches applied). Matching tries, in orde
 if the address agrees), the unit address or name under the matched parent, a unique CPU address, a
 unique name. A node whose compatible says it is another block never matches. Several vendor nodes at
 one address become one node. SoC facts come from mainline, board facts from the factory tree.
-Translation never deletes mainline content and never fixes vendor content. A fix every board on a
-base needs is a `fix` line in that base's conf: `fixes.py` writes it into each tree on the base
-after the board's patch, translated or not, on the node a compatible or a name with its unit address
-names. A value already there is kept when it agrees; a fix written `over` the vendor's value
-replaces exactly that value; any other value, or a fix matching no node, stops the build. A board's
-own fix goes in its patch. `reg` is converted to mainline's cell counts, and `"vendor, name"` reads
-as `vendor,name`.
+Translation never deletes mainline content and never fixes vendor content; the target's defaults
+(below) are its last step. A fix every board on a base needs is a `fix` line in that base's conf:
+`fixes.py` writes it into each tree on the base after the board's patch, translated or not, on the
+node a compatible or a name with its unit address names. A value already there is kept when it
+agrees; a fix written `over` the vendor's value replaces exactly that value; any other value, or a
+fix matching no node, stops the build. A board's own fix goes in its patch. `reg` is converted to
+mainline's cell counts, and `"vendor, name"` reads as `vendor,name`.
 
 The conf maps every vendor token to one outcome. Syntax:
 
@@ -180,6 +180,32 @@ node, property or pin state dropped from an enabled node), `unresolved` (a quest
 question on a node the vendor disabled), `unsupported`, and `unknown` (a token the conf does not
 name; never guessed). A conf is done when nothing is unknown and every `none` names what it did on
 the vendor kernel and why mainline needs none of it.
+
+## Defaults
+
+A target base's `<target>.defaults.conf` holds what every board on that target carries where the
+block is fitted, learned from the boards' patches. `translate.py` writes it into each translated
+tree as its last step, so a board's patch holds only what is the board's own, and overrides a
+default where it must. dtcx2 applies the same lines, so a box with no patch gets them too.
+
+A line is `<node> <prop> [value]`:
+
+| Node         | Names                                                  |
+| ------------ | ------------------------------------------------------ |
+| `&label`     | the node with that label                               |
+| `/path`      | that node, created where only its last name is missing |
+| a compatible | every node with it                                     |
+
+| Value    | Writes                                |
+| -------- | ------------------------------------- |
+| DTS text | the property, over the vendor's value |
+| left out | a flag                                |
+| `none`   | drops the property                    |
+| `&label` | in `/aliases`, that node's path       |
+
+A line whose node is missing, or whose value names a label the tree lacks, is skipped. A default any
+board on the target contradicts is not one: a board without the value, its block fitted, keeps it
+out. Unlike a `fix`, a default never stops the build.
 
 ## Comparing trees: semdiff.py
 
