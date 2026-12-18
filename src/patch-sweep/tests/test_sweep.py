@@ -106,6 +106,14 @@ class Carried(unittest.TestCase):
             self.assertIn(sweep.added_lines_key(PATCH), keys)
             self.assertIn(sweep.norm(sweep.subject_of(PATCH, "")), subjects)
 
+    def test_a_patch_that_only_deletes_matches_by_subject_alone(self) -> None:
+        deletion = PATCH.replace("+b\n", "-b\n")
+        with tempfile.TemporaryDirectory() as name:
+            ours = Path(name)
+            (ours / "0001-lima.patch").write_text(deletion)
+            _, keys = sweep.Sweep(work=ours, ours=ours).carried()
+            self.assertNotIn(sweep.added_lines_key(""), keys)
+
 
 class Rows(unittest.TestCase):
     def test_write_then_read(self) -> None:

@@ -233,7 +233,7 @@ class Sweep:
             text = path.read_text(errors="replace")
             subjects |= {norm(subject_of(text, "")), norm(re.sub(r"^\d+-", "", path.stem))}
             keys.add(added_lines_key(text))
-        return subjects - {""}, keys
+        return subjects - {""}, keys - {added_lines_key("")}
 
     def report(self) -> None:
         subjects, keys = self.carried()
