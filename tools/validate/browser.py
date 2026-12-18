@@ -87,9 +87,12 @@ DECODER = re.compile(
 # Chromium's hardware decoders, each logging its making at this verbosity
 CHROMIUM_DECODER_LOG = [
     "--enable-logging=stderr",
-    "--vmodule=vaapi_video_decoder=2,v4l2_video_decoder=2",
+    "--vmodule=vaapi_video_decoder=2,v4l2_video_decoder=2,v4l2_stateful_video_decoder=2",
 ]
 CHROMIUM_DECODER = re.compile(r"\] ((?:Vaapi|V4L2)VideoDecoder)\(\)")
+# the stateful decoder's making logs only in a debug build: its other lines name its file
+CHROMIUM_STATEFUL_DECODER = re.compile(r"/v4l2_stateful_video_decoder\.cc:\d+\]")
+STATEFUL_DECODER_NAME = "V4L2StatefulVideoDecoder"
 WARMUP_S = 5
 WINDOW_S = 10
 LOAD_TIMEOUT_S = 90
@@ -896,6 +899,8 @@ def play(
         return "failed: the page was not in full screen at its report"
     fps, media = float(opened.report["fps"]), float(opened.report["media"])
     made = set(DECODER.findall(opened.log)) | set(CHROMIUM_DECODER.findall(opened.log))
+    if CHROMIUM_STATEFUL_DECODER.search(opened.log):
+        made.add(STATEFUL_DECODER_NAME)
     decoders = "+".join(sorted(made)) or "decoder unknown"
     measured = f"{fps:.1f} fps, {media:.2f}x, {opened.report['size']}, {decoders}"
     if "decoded" in opened.report:
