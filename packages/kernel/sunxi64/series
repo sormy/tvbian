@@ -204,6 +204,7 @@ linux-sunxi/0080-media-cedrus-Put-the-H.264-SPS-timing-fields-in-orde.patch
 linux-sunxi/0081-media-cedrus-Crop-the-H.264-encoder-s-picture-to-its.patch
 linux-sunxi/0082-media-cedrus-Keep-the-H.264-encoder-s-references-out.patch
 linux-sunxi/0083-media-sunxi-cir-Wake-the-system-from-suspend.patch
+linux-sunxi/0840-media-sunxi-cir-Drop-the-frame-that-woke-the-system.patch
 linux-sunxi/0084-media-cedrus-Rate-control-the-H.264-encoder-by-frame.patch
 linux-sunxi/0085-media-cedrus-Keep-P010-the-10-bit-H.265-default.patch
 linux-sunxi/0086-dt-bindings-media-rc-Add-the-Tanix-TX1-V2-keymap.patch

@@ -1,0 +1,50 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] media: sunxi-cir: Drop the frame that woke the system
+
+A remote's power key that wakes the system from suspend is decoded once
+the system is back, and systemd-logind suspends it again at once: the
+box sleeps for as long as the key is held or pressed. Drop what the
+receiver takes in while the system is still suspending or resuming. The
+frame loses its leader, so the decoder never reports it, and the repeat
+frames that follow find no key held to repeat.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/drivers/media/rc/sunxi-cir.c
++++ b/drivers/media/rc/sunxi-cir.c
+@@ -17,6 +17,7 @@
+ #include <linux/of.h>
+ #include <linux/platform_device.h>
+ #include <linux/reset.h>
++#include <linux/suspend.h>
+ #include <media/rc-core.h>
+ 
+ #define SUNXI_IR_DEV "sunxi-ir"
+@@ -105,6 +106,8 @@
+ 	unsigned int cnt, rc;
+ 	struct sunxi_ir *ir = dev_id;
+ 	struct ir_raw_event rawir = {};
++	/* the frame that woke the system, reported, would suspend it again */
++	bool waking = pm_suspend_in_progress();
+ 
+ 	status = readl(ir->base + SUNXI_IR_RXSTA_REG);
+ 
+@@ -120,6 +123,8 @@
+ 		for (cnt = 0; cnt < rc; cnt++) {
+ 			/* for each bit in fifo */
+ 			dt = readb(ir->base + SUNXI_IR_RXFIFO_REG);
++			if (waking)
++				continue;
+ 			rawir.pulse = (dt & 0x80) != 0;
+ 			rawir.duration = ((dt & 0x7f) + 1) *
+ 					 ir->rc->rx_resolution;
+@@ -127,6 +132,9 @@
+ 		}
+ 	}
+ 
++	if (waking)
++		return IRQ_HANDLED;
++
+ 	if (status & REG_RXSTA_ROI) {
+ 		ir_raw_event_overflow(ir->rc);
+ 	} else if (status & REG_RXSTA_RPE) {

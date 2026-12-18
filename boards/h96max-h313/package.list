@@ -1,6 +1,7 @@
 # The board package adds the tree and U-Boot through package/board.sh.
 0755 common/led-shutdown /usr/lib/systemd/system-shutdown/tvb-led
 0755 common/led-sleep /usr/lib/systemd/system-sleep/tvb-led
+0644 common/powerkey.conf /usr/lib/systemd/logind.conf.d/zz-tvb-powerkey.conf
 0755 common/tvb-install /usr/sbin/tvb-install
 0644 common/preserve-sectors.sunxi-h616 /usr/lib/tvb/preserve-sectors
 0644 common/watchdog-thresh.sunxi-h616 /usr/lib/sysctl.d/tvb-watchdog-thresh.conf
