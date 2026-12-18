@@ -21,6 +21,9 @@ Once it boots every board we have, it replaces the per-board images; board direc
 - [ ] One kernel for every family: mainline arm64, the families' drivers and patches as modules.
 - [ ] The image saves an unknown box's stock trees and logs to the card, the start of its board
       directory.
+- [ ] GXL's first boot without the cable: the button held at power-on runs `update`, which runs a
+      USB stick's `aml_autoscript` (`docs/amlogic-burning-mode.md`), not yet tried as a first boot.
+      Today a GXL box first needs `amlcmd`'s recipe over the OTG cable, or the serial prompt.
 - [ ] The boot before U-Boot, per SoC: each box's own DDR init, never one shipped for all.
 - [ ] The radio's chip by its SDIO ID, read by U-Boot at boot: it picks the Bluetooth node's
       compatible and speed. The factory tree cannot say it (appendix); `tvb-install` reads it from
@@ -95,19 +98,22 @@ Both hold `power_sply`: ALDO1 1.8 V, DLDO1 3.3 V. X98H's also holds `key_boot_re
 its `dtb` `hdmi_power0 = "aldo1"`. Neither names the radio's chip, and x98h's `gpio_bias` is empty.
 X98H's is the image's package, the one a flash writes; its eMMC copy is not read.
 
-**One card, three families.** Each family reaches the card its own way, and the places do not
-collide, so one image can carry all three loaders:
+**One image, three families.** Each family reaches the image its own way, and the places do not
+collide, so one image can carry all three loaders. It goes on a USB stick for a box with no card
+slot, as the M20:
 
-| Family | How the box reaches the card                                    | On the card                  |
+| Family | How the box reaches the image                                   | On the image                 |
 | ------ | --------------------------------------------------------------- | ---------------------------- |
 | RK3528 | the eMMC's idbloader SPL loads the card's FIT before the eMMC's | U-Boot FIT at sector 16384   |
 | H616   | the boot ROM tries the card first                               | SPL and U-Boot at sector 16  |
-| GXL    | stock U-Boot runs `aml_autoscript` from the card's first FAT    | the script, our U-Boot after |
+| GXL    | stock U-Boot, its environment changed once: `aml_autoscript`    | the script, our U-Boot after |
 
 Sources: `docs/rockchip-maskrom.md` (the boot order), `docs/h96max-m20/worklog.md`
-(`recovery_from_sdcard`). The H616's SPL is the open part: mainline's needs the board's DRAM
-settings, which the stock `boot0` on the eMMC holds. Reading them there at boot is a probe, never
-run.
+(`recovery_from_sdcard`). GXL's environment change is `amlcmd`'s recipe over the OTG cable, setting
+`bootcmd` to `run usb_on recovery_from_udisk storeboot` (`docs/amlcmd/worklog.md`), or the serial
+prompt; the first boot's `aml_autoscript` then keeps it, and every later power-on boots the image.
+The H616's SPL is the open part: mainline's needs the board's DRAM settings, which the stock `boot0`
+on the eMMC holds. Reading them there at boot is a probe, never run.
 
 **The translation in U-Boot.** `src/dtcx2` is `translate.py` in C on libfdt; `tools/dtcx/rules.py`
 compiles each vendor dialect's conf and mainline's SoC tree into a rules blob U-Boot carries, one a
