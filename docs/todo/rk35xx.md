@@ -87,11 +87,20 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
-- [ ] **Rockchip's 98 swept patches that conflict on 7.3, ported to next2**: 49 collide with our
-      series, most in `rkvdec` and VOP2, and merge by hand; 49 need rebasing where upstream changed
-      under them, the HDPTX PHY's HDMI 2.1 and the S/PDIF series first. A patch that fails only
-      because an earlier one did shows here as moved: retry it after that one. Listed in
-      `patches/linux/armbian/rockchip/README.md` and `libreelec/rockchip/`'s.
+- [ ] **Rockchip's 95 swept patches that conflict on 7.3, ported to next2**: 46 touch a file our
+      series changes and 49 need rebasing where upstream changed under them, the HDPTX PHY's HDMI
+      2.1 and the S/PDIF series first. "Touches ours" says nothing of purpose: read each beside
+      ours. Of those read (2026-12-18): LibreELEC's colour-format and background-colour postings
+      (`0087`, `0103`, `0105`) are in 7.3 already in a later form, found by reading 7.3, where the
+      reverse check misses a patch changed in review; Armbian's
+      `general-pmdomain-rockchip-put-only-the-     clocks-that-were-got` fixes the bug ours
+      (`pmdomain-clear-failed-clock`) does and also quiets the deferred-probe error the HK1 logs
+      each boot, so it replaces ours; LibreELEC's RK3576 gamma LUT port select (`rk3576-0010`) and
+      ours (`drm-rockchip-vop2-lut-port-sel-fields`) fix different faults on one line and merge, its
+      masked write on the RK3576, ours elsewhere; `general-dw-wdt-3`, skipped on 6.x for its helper,
+      applies to 7.3. A patch that fails only because an earlier one did shows as moved: retry it
+      after that one. Listed in `patches/linux/armbian/rockchip/README.md` and
+      `libreelec/rockchip/`'s.
 
 - [ ] **The 36 swept Rockchip patches that fail to build on 7.3, ported to next2**: Armbian's and
       LibreELEC's patches that apply to 7.3.9 but break its build. Each is ported or its line below

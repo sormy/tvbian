@@ -96,15 +96,15 @@ changes; otherwise upstream changed under them. A todo in `docs/todo/rk35xx.md`.
 | `rockchip-0084-FROMLIST-v5-phy-rockchip-samsung-hdptx-Switch-to-dri.patch` | upstream moved on                                                                  |
 | `rockchip-0085-FROMLIST-v5-phy-rockchip-samsung-hdptx-Extend-rk_hdp.patch` | upstream moved on                                                                  |
 | `rockchip-0086-FROMLIST-v5-phy-rockchip-samsung-hdptx-Add-HDMI-2.1-.patch` | upstream moved on                                                                  |
-| `rockchip-0087-FROMLIST-v7-drm-Add-new-general-DRM-property-color-f.patch` | collides with ours: `drivers/gpu/drm/drm_atomic_uapi.c`                            |
+| `rockchip-0087-FROMLIST-v7-drm-Add-new-general-DRM-property-color-f.patch` | in 7.3 already, merged in a later form                                             |
 | `rockchip-0089-FROMLIST-v7-drm-bridge-Act-on-the-DRM-color-format-p.patch` | upstream moved on                                                                  |
 | `rockchip-0090-FROMLIST-v7-drm-display-hdmi-state-helper-Act-on-col.patch` | upstream moved on                                                                  |
 | `rockchip-0091-FROMLIST-v7-drm-display-hdmi-state-helper-Try-subsam.patch` | upstream moved on                                                                  |
 | `rockchip-0095-FROMLIST-v7-drm-rockchip-vop2-Recognise-10-12-bit-YU.patch` | collides with ours: `drivers/gpu/drm/rockchip/rockchip_drm_vop2.c`                 |
 | `rockchip-0097-FROMLIST-v7-drm-bridge-dw-hdmi-qp-Implement-atomic_g.patch` | upstream moved on                                                                  |
 | `rockchip-0098-FROMLIST-v7-drm-rockchip-dw_hdmi_qp-Implement-color-.patch` | upstream moved on                                                                  |
-| `rockchip-0103-FROMLIST-v7-drm-Add-CRTC-background-color-property.patch`   | collides with ours: `drivers/gpu/drm/drm_atomic.c`                                 |
-| `rockchip-0105-FROMLIST-v7-drm-rockchip-vop2-Support-setting-custom.patch` | collides with ours: `drivers/gpu/drm/rockchip/rockchip_drm_vop2.c`                 |
+| `rockchip-0103-FROMLIST-v7-drm-Add-CRTC-background-color-property.patch`   | in 7.3 already, merged in a later form                                             |
+| `rockchip-0105-FROMLIST-v7-drm-rockchip-vop2-Support-setting-custom.patch` | in 7.3 already, merged in a later form                                             |
 | `rockchip-0111-FROMLIST-v3-drm-bridge-connector-Switch-to-using-det.patch` | upstream moved on                                                                  |
 | `rockchip-0112-FROMLIST-v3-drm-bridge-dw-hdmi-qp-Add-high-TMDS-cloc.patch` | upstream moved on                                                                  |
 | `rockchip-0113-FROMLIST-v3-drm-rockchip-dw_hdmi_qp-Do-not-send-HPD-.patch` | upstream moved on                                                                  |
