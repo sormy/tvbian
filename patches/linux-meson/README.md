@@ -81,3 +81,33 @@ Lima is runtime-suspended, both branches are gated, the switch never completes, 
 panics with an asynchronous SError in `lima_pmu_resume()`. `0014` sets `CLK_OPS_PARENT_ENABLE`, so
 the clock core runs both branches around the switch. `g12a.c`'s Mali mux has the same flags; no box
 of ours runs it.
+
+## Imported
+
+`armbian/` and `libreelec/` hold the family's patches from those distributions, unchanged, after
+ours in `meson64-next`'s series; each folder's README gives every patch's status. `src/patch-sweep`
+finds new ones. The ones that fail to build on 7.3 are a todo in `docs/todo/amlogic.md`.
+
+Not taken:
+
+| Patch                                                                     | Why                                                                                              |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `amlogic-0001-LOCAL-set-meson-gx-cma-pool-to-512MB.patch`                 | fixes CMA at 512 MB on every box without cma=; ours sizes it per board, measured                 |
+| `amlogic-0003-LOCAL-set-meson-s4-cma-pool-to-512MB.patch`                 | fixes CMA at 512 MB on every box without cma=; ours sizes it per board, measured                 |
+| `amlogic-0010-LOCAL-arm64-dts-amlogic-gx-add-dummy-mali-GPU-regula.patch` | invents a fixed 950 mV GPU regulator to silence a log line; an OPP at another voltage would fail |
+| `amlogic-0011-LOCAL-arm64-dts-amlogic-gxm-add-dummy-mali-GPU-regul.patch` | invents a fixed 950 mV GPU regulator to silence a log line; an OPP at another voltage would fail |
+| `amlogic-0012-LOCAL-arm64-dts-amlogic-g12-add-dummy-mali-GPU-regul.patch` | invents a fixed 950 mV GPU regulator to silence a log line; an OPP at another voltage would fail |
+| `general-fix-Kodi-sysinfo-CPU-information.patch`                          | changes every arm64 box's /proc/cpuinfo for one application                                      |
+| `general-meson64-overlays.patch`                                          | Armbian's overlay packaging; our build installs trees itself                                     |
+| `general-media-cec-silence-CEC-timeout-message-HACK.patch`                | hides a CEC timeout message                                                                      |
+| `amlogic-0138-media-videobuf2-dma-contig-fix-cache-maintenance-of-.patch` | ours, media-videobuf2-dma-contig-dmabuf-cpu-access-sync, covers it                               |
+| `amlogic-0140-media-uapi-add-the-Amlogic-AM21B-and-AM21C-compresse.patch` | Amlogic compressed pixel formats upstream never merged: no private uAPI                          |
+| `amlogic-0141-media-Documentation-biblio-add-VC-1-MPEG-4-Part-2-an.patch` | a second VC-1/MPEG-4 stateless uAPI beside ours, which our VA driver uses                        |
+| `amlogic-0142-media-v4l2-ctrls-add-VC-1-profile-and-level-controls.patch` | a second VC-1/MPEG-4 stateless uAPI beside ours, which our VA driver uses                        |
+| `amlogic-0143-media-uapi-add-VC-1-stateless-decoder-pixel-format-a.patch` | a second VC-1/MPEG-4 stateless uAPI beside ours, which our VA driver uses                        |
+| `amlogic-0144-media-uapi-add-MPEG-4-Part-2-and-H.263-stateless-dec.patch` | a second VC-1/MPEG-4 stateless uAPI beside ours, which our VA driver uses                        |
+| `general-add-Amlogic-Meson-GX-PM-Suspend.patch`                           | changes suspend on every GX box; the M20's deep-suspend todo tests it                            |
+| `meson-gx-dts-add-support-for-GX-PM-and-VRTC.patch`                       | changes suspend on every GX box; the M20's deep-suspend todo tests it                            |
+| `board-jethub-j80-add-rtc-vrtc-aliases.patch`                             | an alias to the vRTC node, which only the GX suspend tree patch above adds                       |
+| `board-khadas-vims-add-rtc-vrtc-aliases.patch`                            | an alias to the vRTC node, which only the GX suspend tree patch above adds                       |
+| `amlogic-0009-LOCAL-arm64-dts-meson-add-rtc-vrtc-aliases-to-Minix-.patch` | an alias to the vRTC node, which only the GX suspend tree patch above adds                       |

@@ -188,6 +188,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **The 11 swept Amlogic patches that fail to build on 7.3, ported to meson64-next**: Armbian's
+      and LibreELEC's patches that apply to 7.3.9 but break its build. Each is ported or its line
+      below says why not. Most are LibreELEC's HDMI deep colour and 8-channel S/PDIF work; why each
+      fails is not yet read.
+
 - [ ] **Deep suspend, woken by a remote**: the GXLX2 offers `s2idle` only. With Armbian's
       `general-add-Amlogic-Meson-GX-PM-Suspend` and a tree with `system-suspend` and
       `amlogic,meson-vrtc` (2026-12-18, 6.18.68 debug by `kexec_once.py`), `mem_sleep` offers `deep`
@@ -436,3 +441,23 @@ kernel's `vdin` driver is the next source.
   `HEVC_STREAM_FIFO_CTL` 0x2000xxxx: bit 29 alone above the low 16 bits, which move with the fetch's
   fill (0x0808 to 0x4848). No hole size field shows beside bit 29 to widen; a guess at its bits is
   the next probe only with a register description.
+
+## Appendix: swept Amlogic patches that fail to build on 7.3
+
+`src/patch-sweep` `check` on 7.3.9 with our series, then pruned (2026-12-18): each line is the file
+that failed once the patch was applied with the rest.
+
+| Patch                                                                     | Fails in                                                        |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `board-t95z-add-rc-remote-keymap.patch`                                   | no longer applies once others are dropped                       |
+| `general-driver-tm16xx-v6.patch`                                          | no longer applies once others are dropped                       |
+| `amlogic-0174-arm64-dts-meson-gx-carry-HDMI-audio-from-the-SPDIF-e.patch` | arch/arm64/boot/dts/amlogic/meson-gxbb-odroidc2-hifishield.dts  |
+| `amlogic-0174-arm64-dts-meson-gx-carry-HDMI-audio-from-the-SPDIF-e.patch` | arch/arm64/boot/dts/amlogic/meson-gxbb-odroidc2-hifishield2.dts |
+| `amlogic-0127-drm-meson-encoder_hdmi-offer-10-bit-deep-color-on-GX.patch` | drivers/gpu/drm/meson/meson_encoder_hdmi.c                      |
+| `amlogic-0178-ASoC-meson-axg-spdifout-support-eight-channels.patch`       | sound/soc/meson/axg-spdifout.c                                  |
+| `amlogic-0159-VSETTI-ASoC-meson-gx-add-gx_stream_prepare.patch`           | sound/soc/meson/gx-formatter.c                                  |
+| `amlogic-0113-WIP-arm64-dts-amlogic-add-Odroid-C2-HiFi-Shield-boar.patch` | arch/arm64/boot/dts/amlogic/meson-gxbb-odroidc2-hifishield.dts  |
+| `amlogic-0114-WIP-arm64-dts-amlogic-add-Odroid-C2-HiFi-Shield2-boa.patch` | arch/arm64/boot/dts/amlogic/meson-gxbb-odroidc2-hifishield2.dts |
+| `amlogic-0126-drm-meson-encoder_hdmi-add-deep-color-output.patch`         | drivers/gpu/drm/meson/meson_encoder_hdmi.c                      |
+| `amlogic-0071-FROMLIST-v1-drm-meson-encoder_hdmi-Report-ycbcr_420_.patch` | drivers/gpu/drm/meson/meson_encoder_hdmi.c                      |
+| `amlogic-0070-FROMLIST-v1-drm-meson-encoder_hdmi-Use-bridge-connec.patch` | drivers/gpu/drm/meson/meson_encoder_hdmi.c                      |
