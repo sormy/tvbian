@@ -4,6 +4,7 @@ fetch   each source of sources.toml into <work>/src, its commits exported as pat
 report  every patch indexed against <ours>, mainline and <declined>: <work>/report.tsv, and
         new-since-last.tsv; a declined entry no source still needs is printed as stale
 check   a family line's new patches applied in order to a git tree: check-<family>-<line>.tsv
+ours    every patch in <ours>: the kernels whose series use it, the sources that carry it: ours.tsv
 """
 
 from __future__ import annotations
@@ -101,6 +102,23 @@ class Row:
 
 
 REPORT_FIELDS = tuple(f.name for f in fields(Row))
+
+
+@dataclass(frozen=True)
+class Carried:
+    path: str
+    kernels: str
+    origins: str
+
+
+def series_paths(text: str) -> list[str]:
+    """The patch paths a series lists, its folder prefix and flags taken off."""
+    paths: list[str] = []
+    for line in text.splitlines():
+        entry = line.split("#", 1)[0].split()
+        if entry:
+            paths.append(entry[0].split(":", 1)[-1])
+    return paths
 
 
 def norm(text: str) -> str:
@@ -218,6 +236,15 @@ class Sweep:
     work: Path
     ours: Path
     declined_file: Path
+    series: tuple[Path, ...]
+
+    def used(self) -> dict[str, set[str]]:
+        """Each patch a kernel's series lists, by its path in ours, with the kernels listing it."""
+        kernels: dict[str, set[str]] = {}
+        for series in self.series:
+            for path in series_paths(series.read_text()):
+                kernels.setdefault(path, set()).add(series.parent.name)
+        return kernels
 
     def fetch(self) -> None:
         for source in sources():
@@ -306,10 +333,13 @@ class Sweep:
         return found
 
     def carried(self) -> tuple[set[str], set[str]]:
-        """The subjects and keys of every patch in ours."""
+        """The subjects and keys of every patch in ours that a kernel uses."""
         subjects: set[str] = set()
         keys: set[str] = set()
+        used = self.used()
         for path in self.ours.rglob("*.patch"):
+            if path.relative_to(self.ours).as_posix() not in used:
+                continue
             text = path.read_text(errors="replace")
             subjects |= {norm(subject_of(text, "")), norm(re.sub(r"^\d+-", "", path.stem))}
             keys.add(added_lines_key(text))
@@ -349,6 +379,39 @@ class Sweep:
         print(f"new since the last report: {len(fresh)}")
         for entry, why in stale(declined, list(rows.values())):
             print(f"stale in {self.declined_file}: {entry['subject']}: {why}")
+
+    def carried_report(self) -> None:
+        """Every patch in ours: the kernels using it, the sources carrying it by key or subject."""
+        by_key: dict[str, set[str]] = {}
+        by_subject: dict[str, set[str]] = {}
+        for patch in self.candidates():
+            by_key.setdefault(patch.key, set()).add(patch.origin)
+            by_subject.setdefault(bare_subject(patch.subject), set()).add(patch.origin)
+        used = self.used()
+        rows: list[Carried] = []
+        for path in sorted(self.ours.rglob("*.patch")):
+            text = path.read_text(errors="replace")
+            key, subject = added_lines_key(text), bare_subject(subject_of(text, ""))
+            origins = by_key.get(key, set()) | by_subject.get(subject, set())
+            name = path.relative_to(self.ours).as_posix()
+            rows.append(
+                Carried(name, ",".join(sorted(used.get(name, set()))), ",".join(sorted(origins)))
+            )
+        out = self.work / "ours.tsv"
+        out.write_text(
+            "path\tkernels\torigins\n"
+            + "".join(f"{r.path}\t{r.kernels}\t{r.origins}\n" for r in rows)
+        )
+        # a folder no series names at all is applied whole, by a script, not patch by patch
+        listed = {r.path.split("/", 1)[0] for r in rows if r.kernels}
+        unused = [r for r in rows if not r.kernels and r.path.split("/", 1)[0] in listed]
+        whole = {r.path.split("/", 1)[0] for r in rows} - listed
+        print(f"imported, used:   {sum(1 for r in rows if r.kernels and r.origins)}")
+        print(f"ours alone, used: {sum(1 for r in rows if r.kernels and not r.origins)}")
+        print(f"folders no series names, applied whole: {', '.join(sorted(whole))}")
+        print(f"in a series folder, used by none: {len(unused)}")
+        for r in unused:
+            print(f"  unused {r.path}")
 
     def check(self, tree: Path, family: str, lines: list[str]) -> None:
         """A line's new patches applied in order to a git tree, each one committed that applies."""
@@ -419,6 +482,13 @@ def main() -> None:
     parser.add_argument("--work", type=Path, default=Path("build/patch-sweep"), help="its files")
     parser.add_argument("--ours", type=Path, default=Path("patches"), help="the patches we carry")
     parser.add_argument(
+        "--series",
+        type=Path,
+        nargs="*",
+        default=sorted(Path("packages").glob("*/*/series")),
+        help="the series whose patches count as adopted: every package's",
+    )
+    parser.add_argument(
         "--declined",
         type=Path,
         default=Path("patches/declined.toml"),
@@ -427,16 +497,21 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("fetch")
     commands.add_parser("report")
+    commands.add_parser("ours")
     checking = commands.add_parser("check")
     checking.add_argument("--tree", type=Path, required=True, help="a git tree, our series applied")
     checking.add_argument("--family", required=True, choices=FAMILIES)
     checking.add_argument("--line", required=True, help="the source lines, comma-separated")
     args = parser.parse_args()
-    sweep = Sweep(work=args.work, ours=args.ours, declined_file=args.declined)
+    sweep = Sweep(
+        work=args.work, ours=args.ours, declined_file=args.declined, series=tuple(args.series)
+    )
     if args.command == "fetch":
         sweep.fetch()
     elif args.command == "report":
         sweep.report()
+    elif args.command == "ours":
+        sweep.carried_report()
     else:
         sweep.check(args.tree, args.family, args.line.split(","))
 

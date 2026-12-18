@@ -146,26 +146,41 @@ class Ordered(unittest.TestCase):
             self.assertEqual([p.name for p in sweep.ordered(folder)], ["b.patch", "a.patch"])
 
 
+def using(ours: Path, *names: str) -> sweep.Sweep:
+    """A sweep of ours whose one kernel's series lists names."""
+    series = ours / "kernel" / "series"
+    series.parent.mkdir()
+    series.write_text("".join(f"{n}\n" for n in names))
+    return sweep.Sweep(work=ours, ours=ours, declined_file=ours / "declined.toml", series=(series,))
+
+
 class Carried(unittest.TestCase):
     def test_by_content_or_subject(self) -> None:
         with tempfile.TemporaryDirectory() as name:
             ours = Path(name)
             (ours / "0001-lima.patch").write_text(PATCH)
-            subjects, keys = sweep.Sweep(
-                work=ours, ours=ours, declined_file=ours / "declined.toml"
-            ).carried()
+            subjects, keys = using(ours, "0001-lima.patch").carried()
             self.assertIn(sweep.added_lines_key(PATCH), keys)
             self.assertIn(sweep.norm(sweep.subject_of(PATCH, "")), subjects)
+
+    def test_a_patch_no_kernel_uses_is_not_carried(self) -> None:
+        with tempfile.TemporaryDirectory() as name:
+            ours = Path(name)
+            (ours / "0001-lima.patch").write_text(PATCH)
+            subjects, keys = using(ours).carried()
+            self.assertEqual((subjects, keys), (set(), set()))
 
     def test_a_patch_that_only_deletes_matches_by_subject_alone(self) -> None:
         deletion = PATCH.replace("+b\n", "-b\n")
         with tempfile.TemporaryDirectory() as name:
             ours = Path(name)
             (ours / "0001-lima.patch").write_text(deletion)
-            _, keys = sweep.Sweep(
-                work=ours, ours=ours, declined_file=ours / "declined.toml"
-            ).carried()
+            _, keys = using(ours, "0001-lima.patch").carried()
             self.assertNotIn(sweep.added_lines_key(""), keys)
+
+    def test_series_paths(self) -> None:
+        text = "# a comment\nlinux/a.patch\ndrivers/x:codecs/b.patch @debug\n\n"
+        self.assertEqual(sweep.series_paths(text), ["linux/a.patch", "codecs/b.patch"])
 
 
 class Rows(unittest.TestCase):
