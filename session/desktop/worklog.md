@@ -2056,5 +2056,6 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
     build with no `/dev/mpp_service`; no result taken on it.
   - The 3518D on next2 7.3.9 (imports, Rocket NPU, its committed next2 tree): 28 of 30, H.264 57.5
     to 60.0, HEVC 59.1 to 59.9, VP9 58.4 to 59.8; HEVC full screen 56.5 (4.2 dropped a second); VP9
-    `full` 0.0 shown, 0 page frames, 59.8 decoded, Chromium's log clean. `rocket.ko` present, not
-    loaded.
+    `full` 0.0 shown, 0 page frames, 59.8 decoded, Chromium's log clean. `rocket.ko` present,
+    unbound: the RK3528 has no NPU. tvbian-kernel put each box's installed module set back
+    afterwards; the day's sets stay in `/var/tmp/next-0418` and `next2-0418`.
