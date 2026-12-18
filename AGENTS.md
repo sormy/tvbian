@@ -223,6 +223,9 @@ anything more than 10% worse than last time is a finding, and so is anything sus
 - **A fix on a 7.x kernel is backported to the family's 6.x kernels** that carry the code, adapted
   where the code differs.
 - **A vendor kernel follows its vendor.** We carry a patch on it only to fix a bug.
+- **No private uAPI.** A control, ioctl or property only our client would use cannot go upstream, so
+  we never add one: a feature uses the interface mainline offers, as its other clients do, or waits
+  for one.
 - **The datasheet says what the hardware can do.** If the vendor code fails at it, that's a bug; our
   driver makes it work or refuses it, and the refusal is a todo.
 - **Refuse rather than show garbage**; garbage beats a crash, a hang or a long freeze. A frame
