@@ -2352,7 +2352,7 @@ def input_() -> Iterator[Line]:
     yield "buttons.idle", buttons_idle()
 
 
-PANEL_ICONS = ("lan", "wlan", "usb", "play", "pause")
+PANEL_ICONS = ("lan", "wlan", "usb", "sd", "hdmi", "bluetooth", "power", "play", "pause")
 ULEDS_NAME = 64  # struct uleds_user_dev: name[LED_MAX_NAME_SIZE], then max_brightness
 
 
@@ -2394,14 +2394,19 @@ def panel_icons() -> str:
 
 
 def panel_icons_set(value: str) -> bool:
-    """LAN and Wi-Fi follow an interface, USB its ports; after "pause", pause alone is lit."""
+    """LAN and Wi-Fi follow an interface, USB its ports, power stays on, card and screen show 0 or
+    1; after "pause", pause alone is lit."""
     states = dict(s.split(":", 1) for s in value.removeprefix("stand-ins ").split())
     links = [v for k, v in states.items() if k.split("-")[0] in ("lan", "wlan")]
     usb = [v for k, v in states.items() if k.split("-")[0] == "usb"]
+    power = [v for k, v in states.items() if k.split("-")[0] == "power"]
+    shown = [v for k, v in states.items() if k.split("-")[0] in ("sd", "hdmi")]
     played = not value.startswith("stand-ins") or (states["pause"], states["play"]) == ("1", "0")
     return (
         all(v.startswith("netdev=") or v == "absent" for v in links)
         and all(v == "usbport" for v in usb)
+        and all(v == "default-on" for v in power)
+        and all(v in ("0", "1") for v in shown)
         and played
     )
 

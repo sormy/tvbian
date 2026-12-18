@@ -25,15 +25,36 @@ systemctl start tvb-front-panel.service
 
 ## Icons
 
-A panel's status icons follow the box, set at each minute's update:
+A panel's status icons follow the box, set at each minute's update and at once when a card or a
+screen comes or goes; a link and a USB device switch theirs as they happen:
 
-| Icon    | Lights                                                      |
-| ------- | ----------------------------------------------------------- |
-| `lan`   | the first wired interface has a link                        |
-| `wlan`  | the first wireless interface has a link                     |
-| `usb`   | a device is plugged into a USB port                         |
-| `play`  | `tvb-front-panel play`                                      |
-| `pause` | `tvb-front-panel pause`; `tvb-front-panel stop` clears both |
+| Icon        | Lights                                                      |
+| ----------- | ----------------------------------------------------------- |
+| `lan`       | the box's wired interface has a link                        |
+| `wlan`      | the box's wireless interface has a link                     |
+| `usb`       | a device is plugged into a USB port                         |
+| `sd`        | a card is in the SD slot                                    |
+| `hdmi`      | a screen is connected                                       |
+| `bluetooth` | Bluetooth is powered                                        |
+| `power`     | the box is on                                               |
+| `play`      | `tvb-front-panel play`                                      |
+| `pause`     | `tvb-front-panel pause`; `tvb-front-panel stop` clears both |
 
 A player calls `tvb-front-panel play`, `pause` or `stop`; the `video` group may, so a desktop user's
-player needs no root. An icon whose trigger the kernel lacks stays dark.
+player needs no root. A USB network adapter lights `lan` or `wlan` only on a box without its own. An
+icon whose trigger the kernel lacks stays dark.
+
+## By hand
+
+The panel is a set of LEDs under `/sys/class/leds/`, on the box, as root:
+
+| Path                                         | Write                                |
+| -------------------------------------------- | ------------------------------------ |
+| `/sys/class/leds/display/message`            | the text to show: `echo 1234 > …`    |
+| `/sys/class/leds/display/brightness`         | `0` off, `1` up to `max_brightness`  |
+| `/sys/class/leds/display::<icon>/brightness` | `1` on, `0` off                      |
+| `/sys/class/leds/display::<icon>/trigger`    | what lights it on its own, or `none` |
+
+The service redraws the clock and resets the icons each minute:
+`systemctl stop tvb-front-panel.timer` first keeps what you write;
+`systemctl start tvb-front-panel.timer` gives the panel back.

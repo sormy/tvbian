@@ -1,15 +1,18 @@
 #!/bin/sh
-# the panel's status icons follow the box: LAN and Wi-Fi on their link, USB on a device plugged in
+# the panel's status icons follow the box: its links, devices plugged in, card, screen and power
 set -eu
 
 leds=/sys/class/leds
 
-# the first interface of a kind: wired or wireless
+# an interface of a kind, wired or wireless: the box's own before one on USB
 interface() {
-    for net in /sys/class/net/*; do
-        [ -e "$net/device" ] || continue
-        if [ -e "$net/wireless" ] || [ -e "$net/phy80211" ]; then kind=wireless; else kind=wired; fi
-        [ "$kind" = "$1" ] && { basename "$net"; return; }
+    for bus in internal usb; do
+        for net in /sys/class/net/*; do
+            [ -e "$net/device" ] || continue
+            if [ -e "$net/wireless" ] || [ -e "$net/phy80211" ]; then kind=wireless; else kind=wired; fi
+            case "$(readlink -f "$net/device")" in */usb*) on=usb ;; *) on=internal ;; esac
+            [ "$kind" = "$1" ] && [ "$on" = "$bus" ] && { basename "$net"; return; }
+        done
     done
     return 0
 }
@@ -42,7 +45,24 @@ follow_usb() {
     return 0
 }
 
-modprobe -qa ledtrig-netdev ledtrig-usbport 2>/dev/null || true
+follow() {
+    offers "$1" "$2" || return 0
+    runs "$1" "$2" || printf '%s\n' "$2" > "$1/trigger"
+}
+
+show() {
+    runs "$1" none || printf 'none\n' > "$1/trigger"
+    printf '%s\n' "$2" > "$1/brightness"
+}
+
+# 1 where any of the files holds the line, else 0
+holds() {
+    line=$1
+    shift
+    if cat "$@" 2>/dev/null | grep -qx "$line"; then echo 1; else echo 0; fi
+}
+
+modprobe -qa ledtrig-netdev ledtrig-usbport ledtrig-default-on 2>/dev/null || true
 wired=$(interface wired)
 wireless=$(interface wireless)
 for led in "$leds"/display::*; do
@@ -50,5 +70,9 @@ for led in "$leds"/display::*; do
         lan | lan-*) follow_link "$led" "$wired" ;;
         wlan | wlan-*) follow_link "$led" "$wireless" ;;
         usb | usb-*) follow_usb "$led" ;;
+        sd | sd-*) show "$led" "$(holds SD /sys/bus/mmc/devices/*/type)" ;;
+        hdmi | hdmi-*) show "$led" "$(holds connected /sys/class/drm/card*-HDMI-A-*/status)" ;;
+        bluetooth | bluetooth-*) follow "$led" bluetooth-power ;;
+        power | power-*) follow "$led" default-on ;;
     esac
 done

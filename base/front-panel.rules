@@ -1,2 +1,5 @@
 ACTION=="add", SUBSYSTEM=="leds", KERNEL=="display", TAG+="systemd", ENV{SYSTEMD_WANTS}+="tvb-front-panel.timer"
 ACTION=="add", SUBSYSTEM=="leds", KERNEL=="display::play|display::pause", RUN+="/bin/chgrp video /sys%p/brightness", RUN+="/bin/chmod g+w /sys%p/brightness"
+# a card or a screen coming or going redraws the panel's icons at once
+ACTION=="add|remove", SUBSYSTEM=="mmc", RUN+="/usr/bin/systemctl --no-block start tvb-front-panel.service"
+ACTION=="change", SUBSYSTEM=="drm", RUN+="/usr/bin/systemctl --no-block start tvb-front-panel.service"
