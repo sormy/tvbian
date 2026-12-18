@@ -169,6 +169,12 @@ class SourceTest(unittest.TestCase):
         self.assertEqual(mmc.props[1].comments, ["/* the vendor's own */"])
         self.assertEqual(mmc.props[1].statement, ["bus-width = <4>;"])
 
+    def test_a_comment_before_a_closing_brace_stays_in_its_node(self) -> None:
+        tree = "/ {\n\tclk {\n\t\tpwms = <&pwm 5>;\n\t\t/* PWM5 */\n\t};\n\n\tgpu {\n\t};\n};\n"
+        source = Source.parse(tree)
+        self.assertEqual(source.root.children[0].tail, ["/* PWM5 */"])
+        self.assertEqual(source.render().lstrip("\n"), tree)
+
     def test_a_comment_line_that_reads_as_a_statement_stays_a_comment(self) -> None:
         text = (
             "/ {\n\t/* 1.8 V signalling it never switches\n\t   to; 50 MHz */\n\tmax = <5>;\n};\n"

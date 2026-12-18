@@ -53,6 +53,7 @@ class Node:
     lead: list[str] = field(default_factory=list)  # comments and flags such as /omit-if-no-ref/
     props: list[Prop] = field(default_factory=list)
     children: list[Node] = field(default_factory=list)
+    tail: list[str] = field(default_factory=list)  # the comment lines before its closing brace
 
     def prop(self, name: str) -> Prop | None:
         return next((p for p in self.props if p.name == name), None)
@@ -128,7 +129,8 @@ class Source:
                     overlays.append(node)
                 stack.append(node)
             elif stripped == NODE_CLOSE:
-                stack.pop()
+                stack.pop().tail = pending
+                pending = []
             elif not stack:
                 continue  # between top-level blocks
             elif stripped.startswith(("//", "/omit-if-no-ref/")):
@@ -170,7 +172,7 @@ def render(node: Node, depth: int) -> list[str]:
         if node.props or child is not node.children[0]:
             out.append("")
         out += render(child, depth + 1)
-    return out + [pad + NODE_CLOSE]
+    return out + [pad + INDENT + line for line in node.tail] + [pad + NODE_CLOSE]
 
 
 def walk(node: Node, path: str = "") -> list[tuple[str, Node]]:
