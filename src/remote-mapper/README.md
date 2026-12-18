@@ -119,3 +119,6 @@ has no IR receiver.
 - NEC remotes only; a layout for another protocol, such as `customer_rc5_ir_04.kl`, is skipped.
 - `layouts` reads ext4 laid out whole, as an eMMC image holds it. An Android sparse image, such as
   an Allwinner package's `super.fex`, is unpacked by `simg2img` first; EROFS is not read.
+- A key only its printed label names, such as an app or voice button, stays out until someone
+  presses it on that remote. Stock keeps no text tying such a key to an app (the X98H's images,
+  2026-12-17); its key layouts name it `F5` or `CALL`.
