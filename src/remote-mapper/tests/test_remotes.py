@@ -4,7 +4,7 @@ from pathlib import Path
 
 from remote_mapper.keys import LabelError, Protocol, check_labels, labelled, protocol, remote
 from remote_mapper.mainline import keymaps, matches
-from remote_mapper.render import Conflict, key_tables, keymap, scancodes
+from remote_mapper.render import Conflict, key_tables, keymap, normalized, scancodes
 from remote_mapper.tables import (
     Table,
     Vendor,
@@ -147,6 +147,15 @@ class Render(unittest.TestCase):
     def test_key_tables_hold_sixty_keys(self) -> None:
         table = Table("ir_key1", 0xFB04, tuple((c, "KEY_1") for c in range(60)), Vendor.ROCKCHIP)
         self.assertEqual(key_tables([remote(table, [])]).count("KEY_1>"), 60)
+
+    def test_normalize_rewrites_only_stocks_keys_in_place(self) -> None:
+        (table,) = rockchip_tables(ROCKCHIP)
+        stock = remote(table, [{232: "DPAD_CENTER", 194: "SETTINGS"}])
+        board = ROCKCHIP.replace("<0x8c KEY_F13>", "<0x8c KEY_RED>")
+        text, changed = normalized(board, [stock])
+        self.assertEqual(changed, 1)
+        self.assertIn("<0xf7 KEY_POWER>, <0xec KEY_OK>, <0x8c KEY_RED>;", text)
+        self.assertEqual(text.replace("KEY_OK", "KEY_REPLY"), board)
 
 
 class Mainline(unittest.TestCase):

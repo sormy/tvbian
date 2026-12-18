@@ -39,7 +39,20 @@ Run on the host, from this folder; it needs Python and e2tools' `e2ls` and `e2cp
    ```
 
    A keymap also needs its line in the keymaps `Makefile` and its `RC_MAP_` name in
-   `include/media/rc-map.h`. The `ir_keyN` nodes replace the factory tree's in the board's patch.
+   `include/media/rc-map.h`.
+
+5. **Or normalize a board's tree in place**, for the vendor kernel: each key still stock's takes its
+   canonical key, a key the board already chose stays, nothing else moves. The board's patch is then
+   the diff from the factory tree (host, repo root):
+
+   ```sh
+   patch -p0 -o /tmp/board.dts boards/<board>/factory_board.dts < boards/<board>/board.patch
+   uv --project src/remote-mapper run remote-mapper map boards/<board>/factory_board.dts \
+     --keylayout /tmp/<board>-layouts --normalize /tmp/board.dts > /tmp/board.new.dts
+   diff -u --label factory_board.dts --label board.dts boards/<board>/factory_board.dts \
+     /tmp/board.new.dts > boards/<board>/board.patch
+   ./build.sh board-dtb <board>
+   ```
 
 ## Where each vendor keeps its remotes
 
@@ -97,8 +110,9 @@ key that differs would be a wrong reading; one that waits needs its printed labe
 | Tanix TX1 V2                 | 13      | `rc-tanix-tx1-v2`   | 30   | `1/a`, Android's `PERIOD`      |
 | X98H                         | 12      | `rc-x98h`           | 26   | `@`, Android's `AT`            |
 
-None differs. The vendor kernel's bundled table on the RK3528, `ir_key4`, comes back key for key;
-the others are stock's, the keys the import normalizes. The M20 has no IR receiver.
+None differs. The vendor kernel's bundled table on the RK3528, `ir_key4`, comes back key for key.
+Each keymap above, and each board's `ir_keyN` tables, hold every one of its board's remotes. The M20
+has no IR receiver.
 
 ## Limits
 

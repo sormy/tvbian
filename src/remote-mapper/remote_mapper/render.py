@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import re
+
 from remote_mapper.keys import Protocol, Remote
-from remote_mapper.tables import COMMAND, Vendor
+from remote_mapper.tables import COMMAND, ROCKCHIP_NODE, ROCKCHIP_PAIR, Vendor, linux_name, number
 
 VENDOR_KEYS = 60
 KEYMAP = """\
@@ -81,6 +83,41 @@ def keymap(name: str, title: str, remotes: list[Remote]) -> str:
         protocol=protocol.value,
         macro=f"RC_MAP_{ident.upper()}",
     )
+
+
+def normalized(tree: str, remotes: list[Remote]) -> tuple[str, int]:
+    """A tree's `ir_keyN` pairs given their canonical keys, in place, and how many changed.
+
+    A pair changes only where it still holds stock's key: a key chosen by its label stays.
+    """
+    stock = {
+        (r.table.source, k.command): k
+        for r in remotes
+        if r.table.vendor is Vendor.ROCKCHIP
+        for k in r.keys
+    }
+    changed = 0
+
+    def node(found: re.Match[str]) -> str:
+        name = found.group(1)
+
+        def pair(item: re.Match[str]) -> str:
+            nonlocal changed
+            key = stock.get((name, ~number(item.group(1)) & COMMAND))
+            held = item.group(2)
+            if (
+                not key
+                or not key.canonical
+                or held == key.canonical
+                or linux_name(held) != key.vendor
+            ):
+                return item.group(0)
+            changed += 1
+            return f"<{item.group(1)} {key.canonical}>"
+
+        return ROCKCHIP_PAIR.sub(pair, found.group(0))
+
+    return ROCKCHIP_NODE.sub(node, tree), changed
 
 
 def key_tables(remotes: list[Remote]) -> str:

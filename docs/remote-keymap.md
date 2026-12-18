@@ -116,7 +116,8 @@ reads.
 
 Edit the `ir_keyN` table through `boards/<board>/board.patch`, then `./build.sh board-dtb <board>` —
 the scancode-to-keycode pairs are plain data in the tree, and the tree is the lowest layer that can
-express it.
+express it. `remote-mapper map --normalize` makes every table canonical in place, keeping the keys a
+board chose.
 
 ### A vendor table into a mainline keymap
 

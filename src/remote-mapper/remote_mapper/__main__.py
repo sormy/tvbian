@@ -4,7 +4,7 @@ remote-mapper layouts <image> <folder>    every key layout in a stock eMMC image
 remote-mapper scan <tree> [--keylayout <dir>]... [--layout <file>] [--key <label>]...
     [--usercode <code>]... [--keymaps <dir>]
 remote-mapper map <tree> [--keylayout <dir>]... [--layout <file>] [--key <label>]...
-    [--usercode <code>]... (--keymap rc-<board> --title <model> | --key-tables)
+    [--usercode <code>]... (--keymap rc-<board> --title <model> | --key-tables | --normalize <dts>)
 
 A label is <usercode>:<command>=KEY_<name>: a key the printed button names.
 """
@@ -18,7 +18,7 @@ from pathlib import Path
 from remote_mapper.extract import ExtractError, extract
 from remote_mapper.keys import LabelError, Remote, check_labels, labelled, remote
 from remote_mapper.mainline import keymaps, matches
-from remote_mapper.render import Conflict, key_tables, keymap
+from remote_mapper.render import Conflict, key_tables, keymap, normalized
 from remote_mapper.tables import TableError, device_layout, layout, layouts, tables
 
 GENERIC = "Generic.kl"
@@ -54,10 +54,12 @@ def arguments() -> argparse.Namespace:
             command.add_argument("--keymap", help="rc-<board>: a mainline keymap")
             command.add_argument("--title", default="", help="the model, in the keymap's text")
             command.add_argument("--key-tables", action="store_true", help="vendor ir_keyN")
+            command.add_argument("--normalize", type=Path, help="a tree whose ir_keyN to rewrite")
     return parser.parse_args()
 
 
-def remotes(options: argparse.Namespace) -> list[Remote]:
+def all_remotes(options: argparse.Namespace) -> list[Remote]:
+    """Every stock table read, each key's meaning through the layouts; none dropped or labelled."""
     found = layouts(options.keylayout)
     tree = options.tree.read_text()
     named = device_layout(tree)
@@ -65,7 +67,12 @@ def remotes(options: argparse.Namespace) -> list[Remote]:
     chain = [layout(path) for path in (own, found.get(GENERIC)) if path]
     used = [own or f"no {named or 'device layout'}", found.get(GENERIC, f"no {GENERIC}")]
     print("layouts:", *used, file=sys.stderr)
-    every = [remote(table, chain) for table in tables(tree, found)]
+    return [remote(table, chain) for table in tables(tree, found)]
+
+
+def remotes(options: argparse.Namespace) -> list[Remote]:
+    """The remotes to write: the first table for a usercode, labels applied."""
+    every = all_remotes(options)
     labels: dict[tuple[int, int], str] = dict(options.key)
     check_labels(every, labels)
     wanted: list[int] | None = options.usercode
@@ -112,6 +119,11 @@ def main() -> None:
     options = arguments()
     if options.command == "layouts":
         layouts_out(options.image, options.folder)
+        return
+    if options.command == "map" and options.normalize:
+        text, changed = normalized(options.normalize.read_text(), all_remotes(options))
+        sys.stdout.write(text)
+        print(f"{changed} keys made canonical", file=sys.stderr)
         return
     every = remotes(options)
     if not every:
