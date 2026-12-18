@@ -57,6 +57,15 @@ Once it boots every board we have, it replaces the per-board images; board direc
       with the facts Linux reads (the radio's SDIO ID, `PIO_POW_VAL`, the Ethernet PHY's ID); a
       known box gets `tvb-<board>`. It saves stock's trees and boot package into the new system
       before it overwrites them.
+- [ ] A guideline in `AGENTS.md`'s Kernel and drivers, then each radio driver checked against it: a
+      wireless driver is board-abstract. It never keys on the board's name or root compatible, and
+      takes no per-board file; what differs between boards is a fact that can be read from the stock
+      Android setup (its device tree, `sys_config`, its vendor files, the SDIO ID), carried as a
+      tree property its driver reads, and written by dtcx2 or the board's patch. Unset, the driver
+      takes the choice safe on every board and logs that it did. Today the SWT6621S breaks it: its
+      NV variant comes from the root compatible, through each board's `package.list` link
+      (`bt_antenna` in `swt6621s.md` is the fix). The AIC8800, ATBM6031 and MT7668 drivers to be
+      checked the same way.
 - [ ] ⚡ The SWT6621S's plain NV name: with no board compatible, the driver's
       `SWT6621S_NV_SDIO.<compatible>.bin` is unmatched and it falls back to `SWT6621S_NV_SDIO.bin`,
       which nothing installs. `tvb-firmware-swt6621s` installs `SHARE`'s bytes under that name, a
