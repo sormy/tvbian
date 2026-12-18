@@ -24,8 +24,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       idle CMA and is migrated out on allocation. On the M20 mid-play (6.18.68 debug, Chromium's
       V4L2 decoder) CmaFree was 13 MB of 512 with 5 small dma-bufs alive; dropping the page cache
       gave 236 MB. Chromium asks for 10 and gets the codec's minimum, 4, and fails: HEVC 1080p60
-      played 2 of 10, VP9 6 of 10, both 4K60 0 of 10 (2026-12-18). The fix sizes the cap from the
-      pool and leaves a shortfall to the allocation.
+      played 2 of 10, VP9 6 of 10, both 4K60 0 of 10 (2026-12-18). The fix, folded into 0039: no CMA
+      arithmetic, the client's count up to the codec's maximum, a full pool left to vb2's partial
+      allocation.
+- [ ] **HEVC through Chromium's V4L2 decoder stalls in some plays with its buffers granted**: on the
+      M20 with CMA freed, 3 of 9 HEVC 1080p60 plays decoded 0, 5.8 and 16.4 a second, with CAPTURE
+      set up (`NV12`, 10 slots, the driver wanting 7) and no kernel error (2026-12-18). Next: the
+      buffers' owners during a stalled play, on the build with 0039's fix.
 - [ ] **meson-vdec's single-buffer NV12 on GXLX2, at the layout it writes**: Chromium's own V4L2
       decoder decodes zero-copy only into `NV12`, and GXLX2 offered `NM12` alone, its single-buffer
       format once reporting the visible height while chroma sat after the coded one. meson-codecs
