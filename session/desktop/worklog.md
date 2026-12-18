@@ -1892,3 +1892,7 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   without `video.muted = false`), one round: the same six at 55.9 to 57.2, `full` and `160px` 59.7
   and 60.0. The label, a text updated each second over the player, costs them 4 a second: `--label`
   plays measure an element over the video, not the audio.
+- Unmuted without the label (a copy of browser.py setting `video.muted = false` for every play):
+  three rounds, 30 plays, 59.8, 59.9 ×7, 60.0 ×22. Muted playback is what skips. Chromium 156's
+  binary holds no `SuspendMutedAudio` string; it holds `SetRenderMutedAudio` and
+  `kRenderMutedAudio`.
