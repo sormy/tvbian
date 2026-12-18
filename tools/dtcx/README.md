@@ -20,6 +20,7 @@ tools/dtcx/canonical.py [--base <base>] <a.dtb> <b.dtb>               # equal ex
 tools/dtcx/devices.py [--all] board.dtb                                # a block described twice
 tools/dtcx/upstream.py --prove board.dtb <source> <target> board.dts   # the tree as a board file
 tools/dtcx/bindings.py <kernel tree> packages/kernel/<kernel> <out dir> # bindings with our patches
+tools/dtcx/rules.py <source> <target> <out.rules>                     # the translation for dtcx2
 ```
 
 ## Proofs
@@ -115,6 +116,7 @@ The conf maps every vendor token to one outcome. Syntax:
 | --------------- | ------------------------------------------------------------------------------- |
 | `soc`           | URL of mainline's SoC dtsi, pinned to a tag                                     |
 | `soc-patches`   | the kernel recipe whose patches to that dtsi we apply                           |
+| `detect`        | `<compatible\|node> <alternatives…>`: what tells dtcx2 a tree is this dialect's |
 | `rules`         | `<base>`: that base's conf after this one's rules, its settings where unset     |
 | `cells`         | `<vendor node> <address cells> <size cells>`: mainline's counts under that node |
 | `pin-group`     | the property that makes a node a pin group; unselected groups are dropped       |
@@ -162,11 +164,16 @@ vendor's own description: `pwrseq [parent]`, `vbus`, `enable <label>`, `boot-vol
 `bank-bias`, `recovery-key <level>`, `cec <controller> <hdmi>`, `rk-sound-card`, `pwm-ir` (with the
 power key at power-off), `init-voltage`, `hdmi-ddc-i2c`, `led-roles <name>:<role>…`,
 `adc-recovery <key>`, `shared-reset` and `host-vbus` (each an `also`), `console`, `radio-pcm`,
-`gpu-power`, `rk-bluetooth`, `rk-wlan`, and for Amlogic `aml-slot <host>`, `aml-pwrseq <host>`,
-`aml-32k`. OPP rows sharing a frequency merge into one row with `opp-microvolt-speed<bin>` per speed
-bin, from a row's own per-bin voltages or its one voltage. An OPP table keeps the vendor's rows, and
-of mainline's only an `opp-suspend` row below them all. Pin states without pin groups are not
-written.
+`gpu-power`, `rk-bluetooth`, `rk-wlan`, `panel-bus <clock> <data>`,
+`supply <consumer> <property> <rail>` (an `also`), and for Amlogic `aml-slot <host>`,
+`aml-pwrseq <host>`, `aml-32k`. OPP rows sharing a frequency merge into one row with
+`opp-microvolt-speed<bin>` per speed bin, from a row's own per-bin voltages or its one voltage. An
+OPP table keeps the vendor's rows, and of mainline's only an `opp-suspend` row below them all. Pin
+states without pin groups are not written.
+
+Each conversion is written twice: in `conversions.py`, and in `src/dtcx2/convert.c` for U-Boot. A
+change to one goes to the other in the same pass; `tests/dtcx2_boards.py` fails while their trees
+differ.
 
 `--report <file>` lists every decision the conf made away from the vendor, one a line: `none` (a
 node, property or pin state dropped from an enabled node), `unresolved` (a question), `dormant` (a

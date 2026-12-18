@@ -1,0 +1,32 @@
+# dtcx2 on the host: the library, its command and its unit tests, built into OUT. libfdt from
+# pkg-config, or LIBFDT_CFLAGS and LIBFDT_LIBS.
+
+OUT ?= .
+LIBFDT_CFLAGS ?= $(shell pkg-config --cflags libfdt 2>/dev/null || echo -I/opt/homebrew/include)
+LIBFDT_LIBS ?= $(shell pkg-config --libs libfdt 2>/dev/null || echo -L/opt/homebrew/lib -lfdt)
+CFLAGS ?= -O2 -g
+override CFLAGS += -std=c11 -Wall -Wextra -Werror -D_DEFAULT_SOURCE -I. $(LIBFDT_CFLAGS)
+LIBRARY := $(addprefix $(OUT)/,tree.o rules.o refs.o translate.o props.o finish.o convert.o \
+	report.o api.o)
+TESTS := $(addprefix $(OUT)/tests/,test_rules test_tree)
+
+all: $(OUT)/dtcx2
+
+$(OUT)/dtcx2: $(OUT)/main.o $(LIBRARY)
+	$(CC) $(CFLAGS) -o $@ $^ $(LIBFDT_LIBS)
+
+$(OUT)/tests/%: tests/%.c tests/check.h $(LIBRARY)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -o $@ $< $(LIBRARY) $(LIBFDT_LIBS)
+
+test: $(TESTS)
+	@for t in $(TESTS); do $$t || exit 1; done
+
+$(OUT)/%.o: %.c *.h
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+clean:
+	rm -f $(OUT)/dtcx2 $(OUT)/*.o $(TESTS)
+
+.PHONY: all test clean

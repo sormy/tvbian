@@ -1,0 +1,4 @@
+/dtcx2
+*.o
+/tests/test_*
+!/tests/test_*.c

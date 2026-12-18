@@ -99,6 +99,7 @@ class Pattern:
     """A vendor token with {n} for an instance number, {w} for a word, * for any text."""
 
     def __init__(self, text: str) -> None:
+        self.text = text
         escaped = re.escape(text).replace(r"\{n\}", r"(\d+)").replace(r"\{w\}", r"([a-z]+)")
         self.regex = re.compile(f"^{escaped.replace(r'\*', '.*')}$")
 
@@ -141,6 +142,8 @@ class Vocabulary:
     pin_group: list[str] = field(default_factory=list)  # properties that make a node a pin group
     pin_functions: list[str] = field(default_factory=list)  # mainline pinctrl driver sources
     soc_patches: str = ""
+    # (kind, alternatives): what in a blob says this vocabulary reads it, for dtcx2's choice
+    detect: list[tuple[str, list[str]]] = field(default_factory=list)
 
     def inherit(self, other: Vocabulary) -> None:
         """Another base's rules after this one's, so this one's win; its settings where unset."""
@@ -201,6 +204,8 @@ class Vocabulary:
                 out.pin_group = words
             elif key == "soc":
                 out.soc = words[0]
+            elif key == "detect":
+                out.detect.append((words[0], words[1:]))
             elif key == "soc-patches":
                 out.soc_patches = words[0]
             elif key == "rules":

@@ -3,8 +3,9 @@
 One SD image that boots a box we have never seen: U-Boot reads the box's stock tree, translates it
 into the kernel's dialect, and boots one kernel for every family.
 
-- [ ] dtcx's translation in C: the same tree as `translate.py` from every board's factory tree, byte
-      for byte, built with libfdt alone.
+- [ ] GXL's `detect` marker for S905X and S905W vendor trees: `amlogic,meson-gxlx-periphs-pinctrl`
+      marks the S905L only, and the S905X's vendor compatible is mainline's too.
+- [ ] dtcx2 applies the target base's `fix` lines, as `fixes.py` does after a board's patch.
 - [ ] A U-Boot command that finds the stock tree on the eMMC, translates it, and boots with it;
       `board.dtb` where the box is known.
 - [ ] A box no rule covers boots degraded, never wrong: a vendor node without a proven rule is left
@@ -21,15 +22,29 @@ top of `translate.py`'s output: LED names, a front panel's digits, the recovery 
 disabled for doing harm. A generic box lacks all of it. Booting a known box on its translated tree
 without its patch, by `kexec_once.py --tree`, measures that gap; the H313 is the first candidate.
 
-**The size of the port.** `translate.py` is 783 lines, `conversions.py` 916, with `dts.py`,
-`vocabulary.py`, `mainline.py` and `references.py` beside them; a base's `.translate.conf` is 175 to
-577 lines. The translation reads mainline's SoC dtsi as a target; U-Boot would carry it compiled,
-one blob a SoC. The decompiler, `canonical.py`, `semdiff.py` and `upstream.py` stay host tools.
+**One card, three families.** Each family reaches the card its own way, and the places do not
+collide, so one image can carry all three loaders:
+
+| Family | How the box reaches the card                                    | On the card                  |
+| ------ | --------------------------------------------------------------- | ---------------------------- |
+| RK3528 | the eMMC's idbloader SPL loads the card's FIT before the eMMC's | U-Boot FIT at sector 16384   |
+| H616   | the boot ROM tries the card first                               | SPL and U-Boot at sector 16  |
+| GXL    | stock U-Boot runs `aml_autoscript` from the card's first FAT    | the script, our U-Boot after |
+
+Sources: `docs/rockchip-maskrom.md` (the boot order), `docs/h96max-m20/worklog.md`
+(`recovery_from_sdcard`). The H616's SPL is the open part: mainline's needs the board's DRAM
+settings, which the stock `boot0` on the eMMC holds. Reading them there at boot is a probe, never
+run.
+
+**The translation in U-Boot.** `src/dtcx2` is `translate.py` in C on libfdt; `tools/dtcx/rules.py`
+compiles each vendor dialect's conf and mainline's SoC tree into a rules blob U-Boot carries, one a
+dialect (`src/dtcx2/README.md`). The decompiler, `canonical.py`, `semdiff.py` and `upstream.py` stay
+host tools.
 
 **Where the stock tree is.** In a Rockchip firmware image, `boot.img`'s `RSCE` resource,
-`rk-kernel.dtb`; on the eMMC, the `boot` partition holds that image. In an Allwinner image,
-`sunxi.fex`; where it sits on the eMMC is not traced yet, nor Amlogic's. Each needs a reader in
-U-Boot.
+`rk-kernel.dtb`; on the eMMC, the `boot` partition holds that image. On the Tanix TX1's eMMC, the
+boot package at sectors 24576 and 32800 holds the `dtb` (`docs/tanix-tx1-v2/board.md`); Amlogic's is
+not traced yet. Each needs a reader in U-Boot.
 
 **Before U-Boot.** A box runs only its own factory DDR init. Allwinner's boot ROM tries the SD card
 first, but mainline U-Boot's H616 DRAM settings are per board. Rockchip and Amlogic boot the eMMC
