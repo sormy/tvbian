@@ -115,8 +115,10 @@ The order to a desk worth announcing, each step done before the next:
       37 %, `VizCompositor` 36 %, labwc 26 % of a core. `perf` finds no hotspot: the kernel's share
       is the threads' wakeups (`finish_task_switch` 7.5 %, `_raw_spin_unlock_irqrestore` 5.4 %),
       `memcpy` 3.8 %. That `memcpy` is the bitstream's: HEVC's conversion to Annex B, a decoder
-      buffer's copy and the pipe to the GPU process, not pictures. Next: which of Chromium's
-      per-frame work a flag can drop.
+      buffer's copy and the pipe to the GPU process, not pictures. With `chromium-gles2`'s patches
+      10 and 11 (6.18.68, 2026-12-18, one round) the same: HEVC and VP9 decode 51.7 to 60.3 and show
+      22.0 to 51.4, H.264 decodes 22.6 to 31.9 and shows 5.2 to 11.4; 0 of 30 pass. Next: which of
+      Chromium's per-frame work a flag can drop.
 - [ ] **The desk's sound outputs named, HDMI first**: on the M2 Plus PipeWire lists HDMI, S/PDIF and
       analog all as "Built-in Audio Stereo" (no ALSA UCM profile for these cards, so the fallback)
       and `art`'s default was analog; set to HDMI by hand, YouTube plays sound on next2.
