@@ -30,6 +30,13 @@ into the kernel's dialect, and boots one kernel for every family.
       stock's driver.
 - [ ] GXL rules the M20 shows: the HDMI DDC as a full I2C bus, as RK3528's `hdmi-ddc-i2c` conversion
       makes it; a vendor critical trip past the SoC's (260 °C) takes mainline's.
+- [ ] `tvb-generic`, a package in `packages/`, not a board: every family's shared files, each used
+      where `/proc/device-tree/compatible` names its family; every radio's firmware; `board-id` from
+      the stock tree's `model`. On a box U-Boot knows, a first boot installs `tvb-<board>` in its
+      place, by the board ID U-Boot leaves in the tree.
+- [ ] One command line for every family: the console from the tree's `stdout-path` (RK3528's
+      defaults lack it), plain `earlycon`, CMA as a per-target `reserved-memory` default instead of
+      `cma=` (16 MiB, the M20's 512 MiB).
 - [ ] The remote's keymap for a box with no board directory: `src/remote-mapper`'s tables from the
       stock image, put in place at boot or install.
 
