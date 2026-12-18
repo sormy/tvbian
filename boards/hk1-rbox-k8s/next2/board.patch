@@ -17,7 +17,7 @@
  	};
  
  	xin24m: clock-xin24m {
-@@ -2770,7 +2771,7 @@
+@@ -2782,7 +2783,7 @@
  			resets = <&cru SRST_A_VOP>, <&cru SRST_H_VOP>,
  			 <&cru SRST_D_VOP0>, <&cru SRST_D_VOP1>;
  			status = "okay";
@@ -26,7 +26,7 @@
  
  			vop_out: ports {
  				#address-cells = <1>;
-@@ -2913,6 +2914,8 @@
+@@ -2925,6 +2926,8 @@
  			pinctrl-0 = <&uart2m0_xfer>, <&uart2m0_ctsn>, <&uart2m0_rtsn>;
  
  			bluetooth {
@@ -35,7 +35,7 @@
  				reset-gpios = <&gpio3 RK_PC2 GPIO_ACTIVE_LOW>;
  			};
  		};
-@@ -3183,7 +3186,7 @@
+@@ -3195,7 +3198,7 @@
  			clocks = <&cru TCLK_WDT_NS>, <&cru PCLK_WDT_NS>;
  			clock-names = "tclk", "pclk";
  			interrupts = <GIC_SPI 28 IRQ_TYPE_LEVEL_HIGH>;
@@ -44,7 +44,7 @@
  		};
  
  		tsadc: tsadc@ffad0000 {
-@@ -3314,9 +3317,6 @@
+@@ -3326,9 +3329,6 @@
  					reg = <0x2>;
  					clocks = <&cru CLK_MACPHY>;
  					phy-is-integrated;
@@ -54,7 +54,7 @@
  					resets = <&cru SRST_MACPHY>;
  					nvmem-cells = <&macphy_txlevel>;
  					nvmem-cell-names = "txlevel";
-@@ -3761,6 +3761,7 @@
+@@ -3773,6 +3773,7 @@
  	ir-receiver {
  		compatible = "gpio-ir-receiver";
  		gpios = <&gpio4 RK_PC6 GPIO_ACTIVE_LOW>;
@@ -62,7 +62,7 @@
  		wakeup-source;
  	};
  
-@@ -3788,5 +3789,46 @@
+@@ -3800,6 +3801,47 @@
  		i2c-gpio,delay-us = <5>;
  		#address-cells = <1>;
  		#size-cells = <0>;
@@ -108,4 +108,5 @@
 +			};
 +		};
  	};
- };
+ 
+ 	chosen {

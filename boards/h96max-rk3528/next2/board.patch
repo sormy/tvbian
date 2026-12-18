@@ -24,7 +24,7 @@
  	};
  
  	reserved-memory {
-@@ -2854,7 +2854,7 @@
+@@ -2866,7 +2866,7 @@
  			resets = <&cru SRST_A_VOP>, <&cru SRST_H_VOP>,
  			 <&cru SRST_D_VOP0>, <&cru SRST_D_VOP1>;
  			status = "okay";
@@ -33,7 +33,7 @@
  
  			vop_out: ports {
  				#address-cells = <1>;
-@@ -2996,6 +2996,8 @@
+@@ -3008,6 +3008,8 @@
  			pinctrl-0 = <&uart2m1_xfer>, <&uart2m1_ctsn>, <&uart2m1_rtsn>;
  
  			bluetooth {
@@ -42,7 +42,7 @@
  				reset-gpios = <&gpio1 RK_PC1 GPIO_ACTIVE_LOW>;
  				device-wakeup-gpios = <&gpio1 RK_PB4 GPIO_ACTIVE_HIGH>;
  			};
-@@ -3822,6 +3824,7 @@
+@@ -3834,6 +3836,7 @@
  	ir-receiver {
  		compatible = "gpio-ir-receiver";
  		gpios = <&gpio4 RK_PC6 GPIO_ACTIVE_LOW>;
@@ -50,7 +50,7 @@
  		wakeup-source;
  	};
  
-@@ -3832,6 +3835,77 @@
+@@ -3844,6 +3847,77 @@
  		i2c-gpio,delay-us = <5>;
  		#address-cells = <1>;
  		#size-cells = <0>;

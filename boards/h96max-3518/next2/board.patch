@@ -29,7 +29,7 @@
  		pinctrl-0 = <&wifi_enable_h>, <&clkm1_32k_out>, <&i2s0m0_lrck>, <&i2s0m0_sclk>, <&i2s0m0_sdi>, <&i2s0m0_sdo>;
  	};
  
-@@ -2655,7 +2657,7 @@
+@@ -2667,7 +2669,7 @@
  			resets = <&cru SRST_A_VOP>, <&cru SRST_H_VOP>,
  			 <&cru SRST_D_VOP0>, <&cru SRST_D_VOP1>;
  			status = "okay";
@@ -38,7 +38,7 @@
  
  			vop_out: ports {
  				#address-cells = <1>;
-@@ -3584,6 +3586,7 @@
+@@ -3596,6 +3598,7 @@
  	ir-receiver {
  		compatible = "gpio-ir-receiver";
  		gpios = <&gpio4 RK_PC6 GPIO_ACTIVE_LOW>;

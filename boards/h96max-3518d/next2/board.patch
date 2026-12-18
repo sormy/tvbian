@@ -47,7 +47,7 @@
  		pinctrl-0 = <&wifi_enable_h>, <&clkm1_32k_out>, <&i2s0m0_lrck>, <&i2s0m0_sclk>, <&i2s0m0_sdi>, <&i2s0m0_sdo>;
  	};
  
-@@ -2251,7 +2253,7 @@
+@@ -2263,7 +2265,7 @@
  			nvmem-cell-names = "out-current", "version";
  			power-domains = <&power RK3528_PD_VO>;
  			rockchip,grf = <&vo_grf>;
@@ -56,7 +56,7 @@
  
  			port {
  				tve_in_vp1: endpoint {
-@@ -2655,7 +2657,7 @@
+@@ -2667,7 +2669,7 @@
  			resets = <&cru SRST_A_VOP>, <&cru SRST_H_VOP>,
  			 <&cru SRST_D_VOP0>, <&cru SRST_D_VOP1>;
  			status = "okay";
@@ -65,7 +65,7 @@
  
  			vop_out: ports {
  				#address-cells = <1>;
-@@ -3151,7 +3153,7 @@
+@@ -3163,7 +3165,7 @@
  			#sound-dai-cells = <0>;
  			pinctrl-names = "default";
  			pinctrl-0 = <&spdifm0_pins>;
@@ -74,7 +74,7 @@
  		};
  
  		gmac0: ethernet@ffbd0000 {
-@@ -3178,7 +3180,7 @@
+@@ -3190,7 +3192,7 @@
  			snps,mtl-tx-config = <&gmac0_mtl_tx_setup>;
  			snps,tso;
  			clock_in_out = "input";
@@ -83,7 +83,7 @@
  
  			mdio0: mdio {
  				compatible = "snps,dwmac-mdio";
-@@ -3314,7 +3316,7 @@
+@@ -3326,7 +3328,7 @@
  			resets = <&cru SRST_H_SDMMC0>;
  			reset-names = "reset";
  			max-frequency = <150000000>;
@@ -92,7 +92,7 @@
  			bus-width = <4>;
  			cap-mmc-highspeed;
  			cap-sd-highspeed;
-@@ -3534,7 +3536,7 @@
+@@ -3546,7 +3548,7 @@
  			resets = <&cru SRST_P_ACODEC>;
  			reset-names = "acodec";
  			#sound-dai-cells = <0>;
@@ -101,7 +101,7 @@
  			pa-ctl-gpios = <&gpio0 RK_PA0 GPIO_ACTIVE_HIGH>;
  		};
  
-@@ -3567,6 +3569,7 @@
+@@ -3579,6 +3581,7 @@
  	};
  
  	ir-power-key {
@@ -109,7 +109,7 @@
  		compatible = "rockchip,rk3528-ir-power-key";
  		reg = <0x0 0xffa90000 0x0 0x100>;
  		interrupts-extended = <&gic GIC_SPI 54 IRQ_TYPE_LEVEL_HIGH>, <&gpio4 RK_PC6 IRQ_TYPE_EDGE_BOTH>;
-@@ -3581,8 +3584,10 @@
+@@ -3593,8 +3596,10 @@
  	};
  
  	ir-receiver {
