@@ -71,6 +71,7 @@ AIC8800 set comes from Radxa's tree at the driver's commit and moves with the dr
 | `rkdeveloptool`, `gxlimg`, `sunxi-fel`   | pinned commit                            |
 | dt-bindings headers                      | pinned commit, per `tools/dtcx/bases/`   |
 | `display-mapper`'s Python packages       | pinned release, in its `pyproject.toml`  |
+| `remote-mapper`'s `input-event-codes.h`  | mainline's UAPI header, copied by hand   |
 
 Host tools carry our patches and touch boards directly; they move by hand.
 

@@ -86,10 +86,11 @@ below.
       holds after `u-boot-update` runs, which today makes the newest kernel the default.
 - [ ] **The players light the panel's play and pause icons**: `tvb-front-panel` with `play`, `pause`
       or `stop` sets them, and the `video` group may run it; no player runs it yet. Low.
-- [ ] **To consider: keymaps generated from the vendor's table**, so a copy cannot skip Rockchip's
-      inverted command bytes, as three of seven did (`docs/remote-keymap.md` has the rule). Against:
-      seven small tables, each pressed by hand anyway. Also: one remote, one keymap, as the H313 and
-      the H96 Max boxes carry the same table twice.
+- [ ] **Every board's keymap holds every remote its stock knows**, so a box answers whichever remote
+      its batch shipped with: `src/remote-mapper` over each stock image's tree and key layouts, the
+      keys it leaves waiting named from photos and presses, one keymap a board on mainline and every
+      `ir_keyN` normalized on the vendor kernel. Today each board maps its bundled remote alone.
+      Weigh against the IR power item below: more remotes, more boxes one press suspends.
 - [ ] **One remote's IR power suspends only its box**: every RK35xx tree takes 9–11 remotes' codes,
       most shared, so one press suspends every box in sight. A per-box setting, off by default.
 - [ ] **Our patches upstream before new ones**: what we carry we rebuild, keep warm and bump.

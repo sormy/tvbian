@@ -110,6 +110,10 @@ nothing to map them to.
 
 ## Fixing IR
 
+`src/remote-mapper` writes every remote stock knows, each key canonical, as a mainline keymap or the
+vendor kernel's `ir_keyN` nodes, from stock's tree and key layouts; the tables below are what it
+reads.
+
 Edit the `ir_keyN` table through `boards/<board>/board.patch`, then `./build.sh board-dtb <board>` —
 the scancode-to-keycode pairs are plain data in the tree, and the tree is the lowest layer that can
 express it.

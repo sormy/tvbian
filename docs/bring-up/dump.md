@@ -65,7 +65,9 @@ shell on stock is at hand.
 
    A driver found in code, built in, a module or a service, gives its map to `src/display-mapper`,
    which writes the tm16xx tree node from the driver's own drawing calls: `scan` names the recipe
-   that matches the driver, and a driver no recipe knows is mapped by hand and becomes one.
+   that matches the driver, and a driver no recipe knows is mapped by hand and becomes one. The tree
+   and every `usr/keylayout/` folder go to `src/remote-mapper`, which reads every remote stock
+   knows.
 
 ## Bites
 

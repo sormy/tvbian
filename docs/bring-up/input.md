@@ -7,10 +7,12 @@
    three at once, each said disposable or not. `lsusb -t` first, then each stick under `fio` and
    `stress-ng` together; `fio` sized to the link, 256 MB read and 128 MB write on `480M`, 1 GB on
    `5000M`; raw reads `--readonly`, writes only to a disposable one.
-2. **IR, before any key is pressed**: `ir-keytable -s rcN -p all -t` decodes with no keymap; stock's
-   tree (Allwinner `ir_addr_codeN`, Rockchip `ir_key`) and the vendor's `usr/keylayout/` name the
-   codes; grep mainline's `drivers/media/rc/keymaps/` for one captured scancode. After a cold boot,
-   `ir-keytable -r` lists every button against the canonical keymap in `docs/remote-keymap.md`.
+2. **IR, every remote stock knows, before any key is pressed**: the batch's remote is one of several
+   stock answers. `src/remote-mapper` reads them all from stock's tree and key layouts (`dump.md`
+   step 7), each key normalized to the canonical keymap in `docs/remote-keymap.md`, and names the
+   mainline keymaps that already hold one; the keys it leaves waiting are named from photos and
+   presses. `ir-keytable -s rcN -p all -t` decodes with no keymap. After a cold boot,
+   `ir-keytable -r` lists every remote's buttons.
 3. **The front panel, end to end**: its map from stock's driver (`dump.md` step 7,
    `src/display-mapper`) is the tree's node, on an `i2c-gpio` or `spi-gpio` bus with a tm16xx
    compatible; each icon is named by the function `tvb-base`'s panel service lights (`lan`, `wlan`,
@@ -54,4 +56,6 @@
 - [ ] **J3** `tvb-front-panel.timer` active; `box.py`'s `panel.icons` passes
 - [ ] **J4** 👤 The clock shows the time; each icon lit alone matches the one printed on the panel;
       with no box here, the product photos show the icons stock's code names
+- [ ] **R7** The keymap holds every remote `remote-mapper` finds in stock, each key canonical or its
+      wait named in `board.md`
 - [ ] **E1** 👤 The LEDs on, off and asleep match the factory's
