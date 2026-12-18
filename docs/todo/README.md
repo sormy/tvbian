@@ -9,8 +9,8 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
 
 1. **X98H's power key** suspends, as its siblings' do, once its `s2idle` is tested (`x98h.md`).
 2. **M2 Plus's device-suspend hang**, its SWT6621S first (`rk35xx.md`).
-3. **The whole family adopted**: `src/patch-sweep` `check` on each family's 7.3 tree, Rocket's NPU
-   included, normalized and backported to 6.x (below).
+3. **The whole family adopted**: Rockchip's 7.3 imports are in; next its conflicts, then Amlogic and
+   Allwinner, then 6.x (below).
 4. **Four kernels**: `tvb-current`, `tvb-edge`, `tvb-rockchip-current`, `tvb-rockchip-edge`, with
    the migration and the release's names (below).
 5. **The weekly sweep scheduled**: `patch-sweep` run each week, its `new-since-last.tsv` read and
@@ -64,7 +64,11 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       `rockchip64`, `meson64` and `sunxi` lines that our `rk35xx-next2`, `meson64(-next)` and
       `sunxi64(-next)` lack, SoCs and boards included (2026-12-17: about 225 Rockchip, 53 Amlogic
       and 490 Allwinner arm64 patches by subject), each backported to the 6.x line, or its reason
-      here. The bug fixes among them first, then SoC support, then boards.
+      here. The bug fixes among them first, then SoC support, then boards. Rockchip on 7.3 is in
+      `rk35xx-next2` (2026-12-18): 270 that build, unchanged, under
+      `patches/linux-rockchip-mainline/`; the 36 that fail to build are `rk35xx.md`'s. Left:
+      Rockchip's 109 that conflict (Rocket's NPU among them), Amlogic and Allwinner the same way,
+      then the 6.x backports.
 - [ ] **`display.py` takes the display from a running session**: on the M2 Plus (7.3.9, 2026-12-17),
       in a session started by greetd's autologin, `systemctl stop greetd` left labwc running in the
       user's login session, so `display_free` ran its checks beside it: every writeback commit
