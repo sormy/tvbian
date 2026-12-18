@@ -244,3 +244,40 @@ Status: Armbian's own marker where it has one; the rest are downstream in Armbia
 | `rocket-rk356x-10-accel-rocket-Return-the-error-when-a-job-of-a-submit.patch`             |            | accel: rocket: Return the error when a job of a submit fails                                                                    |
 | `rocket-rk356x-12-arm64-dts-rockchip-rk356x-Use-the-RK3568-IOMMU-compa.patch`             |            | arm64: dts: rockchip: rk356x: Use the RK3568 IOMMU compatible for the NPU MMU                                                   |
 | `wifi-4003-add-bcm43342-chip.patch`                                                       |            | add broadcom bcm43342 chip id                                                                                                   |
+
+## Conflicts on 7.3
+
+`src/patch-sweep` `check` on 7.3.9 with our series (2026-12-18): patches that do not apply. In 7.3
+already where they apply in reverse to it; colliding with ours where they touch a file our series
+changes; otherwise upstream changed under them. A todo in `docs/todo/rk35xx.md`.
+
+| Patch                                                                              | Why                                                                                |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `board-h96-max-v58-ir-01-media-rc-keymap.patch`                                    | collides with ours: `drivers/media/rc/keymaps/Makefile`                            |
+| `general-add-hdmi-mks-ips50-resolutions.patch`                                     | collides with ours: `drivers/phy/rockchip/phy-rockchip-inno-hdmi.c`                |
+| `general-cryptov1-trng.patch`                                                      | collides with ours: `drivers/crypto/Kconfig`                                       |
+| `general-dw-wdt-3-use-devm-reset-control-deasserted.patch`                         | collides with ours: `drivers/watchdog/dw_wdt.c`                                    |
+| `general-pmdomain-rockchip-put-only-the-clocks-that-were-got.patch`                | collides with ours: `drivers/pmdomain/rockchip/pm-domains.c`                       |
+| `general-v4l2-iep-driver.patch`                                                    | collides with ours: `drivers/media/platform/rockchip/Kconfig`                      |
+| `media-0003-rk3568-disable-hantro-h264.patch`                                      | collides with ours: `drivers/media/platform/verisilicon/hantro_drv.c`              |
+| `rk3328-add-dmc-driver.patch`                                                      | collides with ours: `drivers/devfreq/Kconfig`                                      |
+| `rk3328-add-rga-node.patch`                                                        | upstream moved on                                                                  |
+| `rk3562-0003-soc-rockchip-add-Clock-Subunit-CSU-driver.patch`                      | collides with ours: `drivers/soc/rockchip/Kconfig`                                 |
+| `rk3562-0010-drm-rockchip-add-RK3562-VOP2-support.patch`                           | collides with ours: `drivers/gpu/drm/rockchip/rockchip_drm_vop2.c`                 |
+| `rk3562-0021-devfreq-event-add-DFI-monitoring.patch`                               | collides with ours: `drivers/devfreq/event/rockchip-dfi.c`                         |
+| `rk3562-0024-devfreq-add-DDR-firmware-frequency-control.patch`                     | collides with ours: `drivers/devfreq/Kconfig`                                      |
+| `rk3562-0030-media-rkvdec-add-VDPU382-decoding.patch`                              | collides with ours: `drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-h264.c` |
+| `rk3562-0032-media-rga-add-RK3562-RGA2e-support.patch`                             | collides with ours: `drivers/media/platform/rockchip/rga/rga-hw.c`                 |
+| `rk3576-0010-drm-rockchip-vop2-fix-gamma-lut-write-mask.patch`                     | collides with ours: `drivers/gpu/drm/rockchip/rockchip_drm_vop2.c`                 |
+| `rk3576-0013-mmc-sdhci-dwcmshc-rk3576-dll-tap-calibration.patch`                   | collides with ours: `drivers/mmc/host/sdhci-of-dwcmshc.c`                          |
+| `rk3576-0014-mmc-sdhci-dwcmshc-rk3562-dll-settings.patch`                          | collides with ours: `drivers/mmc/host/sdhci-of-dwcmshc.c`                          |
+| `rk3576-npu-v14.patch`                                                             | collides with ours: `Documentation/devicetree/bindings/iommu/rockchip`             |
+| `rk3576-pmdomain-power-off-npu-subtree-at-probe.patch`                             | collides with ours: `drivers/pmdomain/rockchip/pm-domains.c`                       |
+| `rk3576-pmdomain-rockchip-flag-the-RK3576-GPU-domain-as-needing-a-regulator.patch` | collides with ours: `drivers/pmdomain/rockchip/pm-domains.c`                       |
+| `rk3588-npu-dvfs-v2.patch`                                                         | upstream moved on                                                                  |
+| `rocket-rk356x-01-accel-rocket-Introduce-per-SoC-rocket_soc_data.patch`            | upstream moved on                                                                  |
+| `rocket-rk356x-02-accel-rocket-Add-RK3568-SoC-support.patch`                       | upstream moved on                                                                  |
+| `rocket-rk356x-04-accel-rocket-Keep-the-IOMMU-domain-attached-across-j.patch`      | upstream moved on                                                                  |
+| `rocket-rk356x-05-dt-bindings-npu-rockchip-rk3588-rknn-core-Add-RK3568.patch`      | upstream moved on                                                                  |
+| `rocket-rk356x-08-accel-rocket-Count-the-RK3568-command-stream-in-si.patch`        | upstream moved on                                                                  |
+| `rocket-rk356x-11-accel-rocket-Change-the-NPU-rate-only-between-jobs.patch`        | upstream moved on                                                                  |
