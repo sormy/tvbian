@@ -51,8 +51,8 @@ changes; otherwise upstream changed under them. A todo in `docs/todo/rk35xx.md`.
 
 | Patch                                                                      | Why                                                                                |
 | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `rockchip-0005-FROMGIT-6.20-phy-rockchip-samsung-hdptx-Pre-compute-.patch` | upstream moved on                                                                  |
-| `rockchip-0006-FROMGIT-6.20-phy-rockchip-samsung-hdptx-Cleanup-TMDS.patch` | upstream moved on                                                                  |
+| `rockchip-0005-FROMGIT-6.20-phy-rockchip-samsung-hdptx-Pre-compute-.patch` | in 7.3 already, merged in a later form                                             |
+| `rockchip-0006-FROMGIT-6.20-phy-rockchip-samsung-hdptx-Cleanup-TMDS.patch` | in 7.3 already, merged in a later form                                             |
 | `rockchip-0008-FROMGIT-6.20-drm-rockchip-vop2-Switch-impossible-pos.patch` | in 7.3 already                                                                     |
 | `rockchip-0009-FROMGIT-6.20-drm-rockchip-vop2-Fix-Esmart-test-condi.patch` | collides with ours: `drivers/gpu/drm/rockchip/rockchip_drm_vop2.c`                 |
 | `rockchip-0010-FROMGIT-6.20-drm-rockchip-vop2-Enforce-scaling-worka.patch` | collides with ours: `drivers/gpu/drm/rockchip/rockchip_drm_vop2.c`                 |
@@ -89,13 +89,13 @@ changes; otherwise upstream changed under them. A todo in `docs/todo/rk35xx.md`.
 | `rockchip-0062-FROMLIST-v12-dt-bindings-vendor-prefixes-Add-Verisil.patch` | collides with ours: `Documentation/devicetree/bindings/vendor-prefixes.yaml`       |
 | `rockchip-0064-FROMLIST-v12-iommu-Add-verisilicon-IOMMU-driver.patch`      | collides with ours: `MAINTAINERS`                                                  |
 | `rockchip-0067-FROMLIST-v12-arm64-defconfig-enable-Verisilicon-IOMM.patch` | upstream moved on                                                                  |
-| `rockchip-0079-FROMLIST-v5-phy-rockchip-samsung-hdptx-Consistently-.patch` | upstream moved on                                                                  |
-| `rockchip-0080-FROMLIST-v5-phy-rockchip-samsung-hdptx-Enable-lane-o.patch` | upstream moved on                                                                  |
-| `rockchip-0082-FROMLIST-v5-phy-rockchip-samsung-hdptx-Compute-clk-r.patch` | upstream moved on                                                                  |
-| `rockchip-0083-FROMLIST-v5-phy-rockchip-samsung-hdptx-Drop-hw_rate-.patch` | upstream moved on                                                                  |
-| `rockchip-0084-FROMLIST-v5-phy-rockchip-samsung-hdptx-Switch-to-dri.patch` | upstream moved on                                                                  |
-| `rockchip-0085-FROMLIST-v5-phy-rockchip-samsung-hdptx-Extend-rk_hdp.patch` | upstream moved on                                                                  |
-| `rockchip-0086-FROMLIST-v5-phy-rockchip-samsung-hdptx-Add-HDMI-2.1-.patch` | upstream moved on                                                                  |
+| `rockchip-0079-FROMLIST-v5-phy-rockchip-samsung-hdptx-Consistently-.patch` | in 7.3 already, merged in a later form                                             |
+| `rockchip-0080-FROMLIST-v5-phy-rockchip-samsung-hdptx-Enable-lane-o.patch` | in 7.3 already, merged in a later form                                             |
+| `rockchip-0082-FROMLIST-v5-phy-rockchip-samsung-hdptx-Compute-clk-r.patch` | in 7.3 already, merged in a later form                                             |
+| `rockchip-0083-FROMLIST-v5-phy-rockchip-samsung-hdptx-Drop-hw_rate-.patch` | in 7.3 already, merged in a later form                                             |
+| `rockchip-0084-FROMLIST-v5-phy-rockchip-samsung-hdptx-Switch-to-dri.patch` | in 7.3 already, merged in a later form                                             |
+| `rockchip-0085-FROMLIST-v5-phy-rockchip-samsung-hdptx-Extend-rk_hdp.patch` | in 7.3 already, merged in a later form                                             |
+| `rockchip-0086-FROMLIST-v5-phy-rockchip-samsung-hdptx-Add-HDMI-2.1-.patch` | in 7.3 already, merged in a later form                                             |
 | `rockchip-0087-FROMLIST-v7-drm-Add-new-general-DRM-property-color-f.patch` | in 7.3 already, merged in a later form                                             |
 | `rockchip-0089-FROMLIST-v7-drm-bridge-Act-on-the-DRM-color-format-p.patch` | upstream moved on                                                                  |
 | `rockchip-0090-FROMLIST-v7-drm-display-hdmi-state-helper-Act-on-col.patch` | upstream moved on                                                                  |
@@ -116,13 +116,13 @@ changes; otherwise upstream changed under them. A todo in `docs/todo/rk35xx.md`.
 | `rockchip-0145-FROMLIST-v1-phy-rockchip-snps-pcie3-Add-phy_calibrat.patch` | upstream moved on                                                                  |
 | `rockchip-0146-FROMLIST-v1-phy-rockchip-snps-pcie3-Increase-sram-in.patch` | upstream moved on                                                                  |
 | `rockchip-0148-FROMLIST-v1-phy-rockchip-snps-pcie3-Only-check-PHY1-.patch` | upstream moved on                                                                  |
-| `rockchip-0151-FROMLIST-v2-ASoC-rockchip-spdif-Move-DT-compatible-t.patch` | upstream moved on                                                                  |
-| `rockchip-0152-FROMLIST-v2-ASoC-rockchip-spdif-Fully-convert-to-dev.patch` | upstream moved on                                                                  |
-| `rockchip-0153-FROMLIST-v2-ASoC-rockchip-spdif-Use-dev_err_probe.patch`    | upstream moved on                                                                  |
-| `rockchip-0155-FROMLIST-v2-ASoC-rockchip-spdif-Swap-PCM-and-DAI-com.patch` | upstream moved on                                                                  |
-| `rockchip-0156-FROMLIST-v2-ASoC-rockchip-spdif-Add-support-for-set-.patch` | upstream moved on                                                                  |
-| `rockchip-0157-FROMLIST-v2-ASoC-rockchip-spdif-Add-support-for-form.patch` | upstream moved on                                                                  |
-| `rockchip-0158-FROMLIST-v2-ASoC-rockchip-spdif-Fill-IEC958-CS-info-.patch` | upstream moved on                                                                  |
+| `rockchip-0151-FROMLIST-v2-ASoC-rockchip-spdif-Move-DT-compatible-t.patch` | in 7.3 already, merged in a later form                                             |
+| `rockchip-0152-FROMLIST-v2-ASoC-rockchip-spdif-Fully-convert-to-dev.patch` | in 7.3 already, merged in a later form                                             |
+| `rockchip-0153-FROMLIST-v2-ASoC-rockchip-spdif-Use-dev_err_probe.patch`    | in 7.3 already, merged in a later form                                             |
+| `rockchip-0155-FROMLIST-v2-ASoC-rockchip-spdif-Swap-PCM-and-DAI-com.patch` | in 7.3 already, merged in a later form                                             |
+| `rockchip-0156-FROMLIST-v2-ASoC-rockchip-spdif-Add-support-for-set-.patch` | in 7.3 already, merged in a later form                                             |
+| `rockchip-0157-FROMLIST-v2-ASoC-rockchip-spdif-Add-support-for-form.patch` | in 7.3 already, merged in a later form                                             |
+| `rockchip-0158-FROMLIST-v2-ASoC-rockchip-spdif-Fill-IEC958-CS-info-.patch` | in 7.3 already, merged in a later form                                             |
 | `rockchip-0160-FROMLIST-v1-media-rkvdec-vp9-Fix-probs-struct-alignm.patch` | collides with ours: `drivers/media/platform/rockchip/rkvdec/rkvdec-vp9.c`          |
 | `rockchip-0162-FROMLIST-v1-media-rkvdec-reduce-excessive-stack-usag.patch` | collides with ours: `drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu383-h264.c` |
 | `rockchip-0167-FROMLIST-v1-drm-rockchip-dw_dp-Simplify-error-handli.patch` | upstream moved on                                                                  |

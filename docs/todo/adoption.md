@@ -31,12 +31,14 @@ ophub's kernel patches lives here, not on its family's page. Ranked as everywher
       imported patches that touch its code, then its own probe before and after on the same box.
       None measured yet (2026-12-18).
 
-- [ ] **Rockchip's 92 swept patches that conflict on 7.3, ported to next2**: 43 touch a file our
-      series changes and 49 need rebasing where upstream changed under them, the HDPTX PHY's HDMI
-      2.1 and the S/PDIF series first. "Touches ours" says nothing of purpose: read each beside
-      ours. Of those read (2026-12-18): LibreELEC's colour-format and background-colour postings
-      (`0087`, `0103`, `0105`) are in 7.3 already in a later form, found by reading 7.3, where the
-      reverse check misses a patch changed in review; Armbian's
+- [ ] **Rockchip's 76 swept patches that conflict on 7.3, ported to next2**: 43 touch a file our
+      series changes and 33 need rebasing where upstream changed under them. LibreELEC's HDPTX PHY
+      HDMI 2.1 (FRL) series and its S/PDIF series are in 7.3 already in a later form (2026-12-18:
+      7.3.9's `phy-rockchip-samsung-hdptx.c` has FRL and no `hw_rate`; its `rockchip_spdif.c` has
+      `dev_err_probe`, `S32_LE`, IEC958 status and `set_sysclk`). "Touches ours" says nothing of
+      purpose: read each beside ours. Of those read (2026-12-18): LibreELEC's colour-format and
+      background-colour postings (`0087`, `0103`, `0105`) are in 7.3 already in a later form, found
+      by reading 7.3, where the reverse check misses a patch changed in review; Armbian's
       `general-pmdomain-rockchip-put-only-the-     clocks-that-were-got` fixes the bug ours
       (`pmdomain-clear-failed-clock`) does and also quiets the deferred-probe error the HK1 logs
       each boot, which now replaces ours in `next2`; LibreELEC's RK3576 gamma LUT port select
