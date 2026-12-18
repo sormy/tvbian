@@ -87,26 +87,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
-- [ ] **Rockchip's 95 swept patches that conflict on 7.3, ported to next2**: 46 touch a file our
-      series changes and 49 need rebasing where upstream changed under them, the HDPTX PHY's HDMI
-      2.1 and the S/PDIF series first. "Touches ours" says nothing of purpose: read each beside
-      ours. Of those read (2026-12-18): LibreELEC's colour-format and background-colour postings
-      (`0087`, `0103`, `0105`) are in 7.3 already in a later form, found by reading 7.3, where the
-      reverse check misses a patch changed in review; Armbian's
-      `general-pmdomain-rockchip-put-only-the-     clocks-that-were-got` fixes the bug ours
-      (`pmdomain-clear-failed-clock`) does and also quiets the deferred-probe error the HK1 logs
-      each boot, so it replaces ours; LibreELEC's RK3576 gamma LUT port select (`rk3576-0010`) and
-      ours (`drm-rockchip-vop2-lut-port-sel-fields`) fix different faults on one line and merge, its
-      masked write on the RK3576, ours elsewhere; `general-dw-wdt-3`, skipped on 6.x for its helper,
-      applies to 7.3. A patch that fails only because an earlier one did shows as moved: retry it
-      after that one. Listed in `patches/linux/armbian/rockchip/README.md` and
-      `libreelec/rockchip/`'s.
-
-- [ ] **The 36 swept Rockchip patches that fail to build on 7.3, ported to next2**: Armbian's and
-      LibreELEC's patches that apply to 7.3.9 but break its build. Each is ported or its line below
-      says why not. The RK3568's VDPU346 decoder (LibreELEC `rockchip-0176`, posted upstream) needs
-      today's `rkvdec.c`; the RK3562 series lacks an early dependency.
-
 - [ ] **The vendor IR driver's power-key wake codes fit the PWM**: `rockchip_pwm_remotectl` writes
       each table's `KEY_POWER` to the PWM's capture registers, 10 of them, 16 on PWM v4, and checks
       the limit only after a write. The HK1's tree holds 12 across 11 tables. Probe: the RK3528
@@ -253,47 +233,3 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
   and `0019` refuses both, so no H.263+ picture reached the engine, at 352x288 or 1920x1088.
 - Measuring it needs an FFmpeg built without `0019`'s refusal of those two, decoding H.263+ at
   1920x1088, 1936x1072 and 1920x1104.
-
-## Appendix: swept patches that fail to build on 7.3
-
-`src/patch-sweep` `check` on 7.3.9 with our series, then pruned (2026-12-18): each line is the file
-that failed once the patch was applied with the rest.
-
-| Patch                                                                      | Fails in                                                        |
-| -------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `rk3576-pwm-v5-with-fix-for-v7.2.patch`                                    | no longer applies once others are dropped                       |
-| `rk3588-1301-drm-dw-hdmi-qp-HDMI-2.0-scrambling.patch`                     | no longer applies once others are dropped                       |
-| `board-rk3328-roc-cc-dts-ram-profile.patch`                                | arch/arm64/boot/dts/rockchip/rk3328-dram-renegade-timing.dtsi   |
-| `board-nanopi-r2s.patch`                                                   | arch/arm64/boot/dts/rockchip/rk3328-nanopi-r2.dtsi              |
-| `board-nanopi-r2c-plus.patch`                                              | arch/arm64/boot/dts/rockchip/rk3328-nanopi-r2c-plus.dts         |
-| `board-orangepi-r1-plus.patch`                                             | arch/arm64/boot/dts/rockchip/rk3328-orangepi-r1-plus.dtsi       |
-| `board-rk3328-roc-pc-dts-ram-profile.patch`                                | arch/arm64/boot/dts/rockchip/rk3328-roc-pc-dram-timing.dtsi     |
-| `board-rk3328-roc-pc.patch`                                                | arch/arm64/boot/dts/rockchip/rk3328-roc-pc.dts                  |
-| `board-rockpi3-enable-dmc.patch`                                           | arch/arm64/boot/dts/rockchip/rk3328-rock-pi-e.dts               |
-| `rk3562-0033-arm64-dts-add-RGA2e.patch`                                    | arch/arm64/boot/dts/rockchip/rk3562.dtsi                        |
-| `board-armsom-cm5-io-03-bluetooth.patch`                                   | arch/arm64/boot/dts/rockchip/rk3576-armsom-cm5.dtsi             |
-| `board-lckfb-tspi-3m-01-onboard-hardware.patch`                            | arch/arm64/boot/dts/rockchip/rk3576-lckfb-tspi-3m.dts           |
-| `rockchip-0187-WIP-HDR-gpu-hdmi-Always-install-colorspace-connector.patch` | drivers/gpu/drm/drm_connector.c                                 |
-| `rockchip-0179-WIP-media-rkvdec-Add-VP9-support-for-the-VDPU346-var.patch` | drivers/media/platform/rockchip/rkvdec/rkvdec.c                 |
-| `rockchip-0065-FROMLIST-v12-media-verisilicon-AV1-Restore-IOMMU-con.patch` | drivers/media/platform/verisilicon/rockchip_vpu981_hw_av1_dec.c |
-| `rk3562-0005-net-stmmac-dwmac-rk-add-RK3562-GMAC-support.patch`            | drivers/net/ethernet/stmicro/stmmac/dwmac-rk.c                  |
-| `rk3562-0019-thermal-rockchip-add-calibrated-TSADC-support.patch`          | drivers/thermal/rockchip_thermal.c                              |
-| `rockchip-0088-FROMLIST-v7-drm-Add-enum-conversions-between-DRM_COL.patch` | include/drm/drm_connector.h                                     |
-| `rk3328-roc-cc-add-missing-nodes.patch`                                    | arch/arm64/boot/dts/rockchip/rk3328-roc.dtsi                    |
-| `rk3562-0031-arm64-dts-add-VDPU382-decoder.patch`                          | arch/arm64/boot/dts/rockchip/rk3562.dtsi                        |
-| `board-armsom-cm5-io-02-npu.patch`                                         | arch/arm64/boot/dts/rockchip/rk3576-armsom-cm5.dtsi             |
-| `rockchip-0100-FROMLIST-v7-drm-connector-Register-color-format-prop.patch` | drivers/gpu/drm/drm_connector.c                                 |
-| `rockchip-0176-FROMLIST-v3-media-rkvdec-Add-support-for-the-VDPU346.patch` | drivers/media/platform/rockchip/rkvdec/rkvdec.c                 |
-| `rk3528-thermal.patch`                                                     | drivers/thermal/rockchip_thermal.c                              |
-| `board-rk3328-roc-cc-dts-enable-dmc.patch`                                 | arch/arm64/boot/dts/rockchip/rk3328-roc.dtsi                    |
-| `rk3562-0027-arm64-dts-add-JPEG-decoder.patch`                             | arch/arm64/boot/dts/rockchip/rk3562.dtsi                        |
-| `rockchip-0029-FROMGIT-6.20-media-rkvdec-Disable-multicore-support.patch`  | drivers/media/platform/rockchip/rkvdec/rkvdec.c                 |
-| `rk3562-0025-arm64-dts-add-DDR-memory-controller.patch`                    | arch/arm64/boot/dts/rockchip/rk3562.dtsi                        |
-| `rk3562-0023-arm64-dts-add-watchdog.patch`                                 | arch/arm64/boot/dts/rockchip/rk3562.dtsi                        |
-| `rk3562-0022-arm64-dts-add-DFI-monitoring.patch`                           | arch/arm64/boot/dts/rockchip/rk3562.dtsi                        |
-| `rk3562-0020-arm64-dts-rockchip-add-TSADC-and-thermal-zones.patch`         | arch/arm64/boot/dts/rockchip/rk3562.dtsi                        |
-| `rk3562-0017-arm64-dts-rockchip-mark-the-RK3562-GPU-power-domain-.patch`   | arch/arm64/boot/dts/rockchip/rk3562.dtsi                        |
-| `rk3562-0013-arm64-dts-rockchip-add-SAI-nodes-for-RK3562.patch`            | arch/arm64/boot/dts/rockchip/rk3562.dtsi                        |
-| `rk3562-0012-arm64-dts-rockchip-add-RK3562-display-nodes.patch`            | arch/arm64/boot/dts/rockchip/rk3562.dtsi                        |
-| `rk3562-0006-arm64-dts-rockchip-add-RK3562-GMAC-nodes.patch`               | arch/arm64/boot/dts/rockchip/rk3562.dtsi                        |
-| `rk3562-0004-arm64-dts-rockchip-add-RK3562-CSU-node.patch`                 | arch/arm64/boot/dts/rockchip/rk3562.dtsi                        |

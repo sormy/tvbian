@@ -79,6 +79,9 @@ Every container and volume you make is labelled `project=tvbian`; an unlabelled 
 - **Todos go on their scope's page** in `docs/todo/`: `README.md` (project-wide, and the index),
   `<family>.md`, `<chip>.md`, `<board>.md`, `<topic>.md`. An item says the goal in a line or two;
   what was tried goes in the page's appendix. A done item is deleted.
+- **A theme the owner selects gets its own page**, `docs/todo/<theme>.md`, listed under Themes in
+  `README.md`: every item of that theme lives there, ranked as everywhere, not on its scope's page.
+  Unselecting a theme folds its items back into their scope pages.
 - **A todo is ranked when filed**, under its rank's heading on a family, chip or board page, by what
   a user of a deployed box meets. The target path is booting, staying up, the network, the remote,
   HDMI picture and sound, video in the players and the browser, the desktop and its stream.

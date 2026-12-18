@@ -6,28 +6,23 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 - [ ] **A 1080p60 video in mpv without drops on the shipped 6.18**: on the H313, 6.18.68-1, mpv
       playing a 1080p60 H.264 clip full screen on an idle box drops about 7.5 frames a second (52 in
-      each of three 7 s), none in the decoder; a local build with `linux/tvbian/allwinner/0836` and `0296`, by
-      kexec, drops 0 (2026-12-16). Closed by the next sunxi64 release, checked on it.
+      each of three 7 s), none in the decoder; a local build with `linux/tvbian/allwinner/0836` and
+      `0296`, by kexec, drops 0 (2026-12-16). Closed by the next sunxi64 release, checked on it.
 - [ ] **H616 on 6.18: CEC reads no physical address** where 7.3 reads `1.0.0.0` from the same
       monitor. 👤 a real screen: an EDID override reaches neither kernel's CEC. The code that sets
       it is the same on both: `0103`'s `sun8i_hdmi_enc_hpd_notify`, the bridge connector's hotplug
       path and `dw-hdmi-cec.c` (read 2026-12-17). Next: on the screen, whether 6.18 calls
       `hpd_notify` with the screen connected (`/sys/kernel/debug/cec/cec0/status` after a replug).
 - [ ] **HDMI YCbCr 4:2:0 on request on 6.18**: its connector offers no colour-format property. 7.3
-      offers RGB, 4:2:2 and 4:2:0 with `linux/tvbian/allwinner/0299`, each sent as asked (`display.py`'s
-      `color_format` on the H313, 2026-12-16). 6.18's DRM core lacks the property itself
-      (`drm_connector_attach_color_format_property`, its atomic state and the bridges' format choice
-      from it, in `drm_connector.c`, `drm_atomic_uapi.c`, `drm_atomic_helper.c`, `drm_bridge.c` and
-      `drm_edid.c` on 7.3): a core backport, for the owner's review.
+      offers RGB, 4:2:2 and 4:2:0 with `linux/tvbian/allwinner/0299`, each sent as asked
+      (`display.py`'s `color_format` on the H313, 2026-12-16). 6.18's DRM core lacks the property
+      itself (`drm_connector_attach_color_format_property`, its atomic state and the bridges' format
+      choice from it, in `drm_connector.c`, `drm_atomic_uapi.c`, `drm_atomic_helper.c`,
+      `drm_bridge.c` and `drm_edid.c` on 7.3): a core backport, for the owner's review.
 - [ ] **H616: deep suspend, parked.** The H616 has no SCPI core, so TF-A needs its own
       `SYSTEM_SUSPEND`: DRAM self-refresh and a wake path from EL3. Large; s2idle meanwhile.
 
 ## Low
-
-- [ ] **The 136 swept Allwinner patches that fail to build on 7.3, ported to sunxi64-next**:
-      Armbian's and LibreELEC's patches that apply to 7.3.9 but break its build, listed with the
-      failing file in `patches/linux/armbian/allwinner/README.md` and `libreelec/README.md`. Each is
-      ported or its line there says why not.
 
 - [ ] **H616: H.264 4K30 in real time**, as the H616 manual lists ("HP@L4.2 up to 4K@30fps"; H313
       boxes' listings say the same, no H313 datasheet found), about 35 fps for headroom: 29 fps, so
@@ -37,9 +32,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **H616 display: no `RCQ sync timed out`.** `sun50i-planes` logs it on 7.3.7 now and then at
       1080i60, the mode otherwise kept at pace (`display.py`'s `rating`), and on 2026-12-06 alone.
       The self-timed case is fixed by `linux/tvbian/allwinner/0297`. See the appendix.
-- [ ] **H616 writeback each frame, at the refresh rate**: `linux/tvbian/allwinner/0836` writes 59.8 captures a
-      second at 1080p60 on 7.3.8 and 59.7 on 6.18.67, every `display.py` writeback check passing;
-      done once `fuseamp`'s suite passes on it. See the appendix.
+- [ ] **H616 writeback each frame, at the refresh rate**: `linux/tvbian/allwinner/0836` writes 59.8
+      captures a second at 1080p60 on 7.3.8 and 59.7 on 6.18.67, every `display.py` writeback check
+      passing; done once `fuseamp`'s suite passes on it. See the appendix.
 - [ ] **MJPEG at 4:0:0 on Cedrus**, refused at QBUF today: the engine has a 4:0:0 mode, which ends
       after one MCU without reading the picture's data. See the appendix.
 - [ ] **Reboot into FEL from Linux, parked.** Stock writes "boot efex" to `misc` and its U-Boot
@@ -125,10 +120,10 @@ flip:
   1080p24, 1080p60, 1080i60 and 1080i50 (each waits out its frame or field, 41.7 ms at 24 Hz); 60
   non-blocking plane commits each followed at once by a mode change, 1080p60 and 1080p50. No RCQ
   line in any.
-- Drawn once each by full `display.py` runs with `linux/tvbian/allwinner/0833` on 7.3.8 (writeback ladders,
-  compose, blend, rotation, cursor). Not it alone: 180 captures at 1080p60, 1080p24 and 4K24 on
-  6.18.66, and five runs of the writeback ladders on 7.3.8, drew none, though a 24 Hz frame, 41.7
-  ms, outlasts the 40 ms poll.
+- Drawn once each by full `display.py` runs with `linux/tvbian/allwinner/0833` on 7.3.8 (writeback
+  ladders, compose, blend, rotation, cursor). Not it alone: 180 captures at 1080p60, 1080p24 and
+  4K24 on 6.18.66, and five runs of the writeback ladders on 7.3.8, drew none, though a 24 Hz frame,
+  41.7 ms, outlasts the 40 ms poll.
 - Reproduced on 7.3.8 and 6.18.67: `display.py --only writeback_self_timed` draws it once a run, at
   the modeset back to the screen after the two self-timed captures, the mixer's queue armed by the
   last self-timed commit never consumed. Not the shared fetch engine's order: arming the mixer's
