@@ -1951,3 +1951,15 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - Why: meson-vdec's single-buffer `NV12` reports the visible height while `set_canvas_nv12` puts
   chroma at `get_output_size`, the height aligned (1088 for 1080): the bring-up's "chroma 8 rows
   low", after which GXLX2 kept `NM12` alone.
+
+## 2026-12-18: patch 10 on the HK1's next2
+
+- The HK1 on 7.3.9 next2 by `kexec_once.py`, Debian's Chromium 156.0.8078.149 patched on the box by
+  `patch.py` (one byte from the installed one), `browser.py --only '^vp9-4k60$'`, six rounds of ten:
+  every play decoded 58.7 to 60.2 a second, the clock 1.00x, 0 waits. `160px` showed 56.4 to 58.9;
+  `page` 47.5 to 57.6, 0.8 to 1.4 dropped a second.
+- Every play is `UNTESTED: no screen`: the HK1 runs no greetd, so `browser.py` plays in a headless
+  labwc and counts no flips. Forcing HDMI on with the BOE EDID changes nothing for that. The 6.1
+  numbers for patch 10 were headless too.
+- One `fullscreen` play failed once, not in full screen at its report, while the EDID override had
+  just put a connector up; not seen in the other 59.

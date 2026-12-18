@@ -53,7 +53,8 @@ takes seconds on the box.
     the media pipeline sets it. Timed by that timer, a 60 fps video on a 60 Hz screen shows a frame
     twice and skips the next: on the HK1, VP9 4K60 played muted fell under 59.6 a second in 22 of 80
     plays, unmuted in none of 30. The constructor now starts the flag true, so a muted video renders
-    silence to its real sink and keeps the sink's clock: 30 muted plays, 58.7 to 60.0.
+    silence to its real sink and keeps the sink's clock: on the HK1, headless, 30 muted plays
+    decoded 58.7 to 60.0 a second on 6.1 and 60 on 7.3.9 next2 58.7 to 60.2.
 
 Each binary patch has its source form in `patches/`, against Chromium's tree at the release
 `patch.py` targets: `0001` is patch 3's, the form sent upstream; `0002` is patch 8's, `0003` patch
