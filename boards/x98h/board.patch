@@ -1,17 +1,18 @@
 --- factory_board_translated.dts
 +++ board.dts
-@@ -20,7 +20,9 @@
+@@ -20,8 +20,9 @@
  	interrupt-parent = <&gic>;
  	#address-cells = <2>;
  	#size-cells = <2>;
 -	model = "sun50iw9";
+-	compatible = "allwinner,sun50i-h616";
 +	model = "X98H (YB927_141_V1.1)";
 +	/* board first; the SoC last, which sun50i-cpufreq-nvmem keys on */
 +	compatible = "x98h,h618-tvbox", "allwinner,sun50i-h618";
  
  	aliases {
  		serial0 = &uart0;
-@@ -32,10 +34,11 @@
+@@ -33,10 +34,11 @@
  		mmc0 = &mmc0;
  		mmc2 = &mmc2;
  		spi0 = &spi0;
@@ -24,7 +25,7 @@
  	};
  
  	reserved-memory {
-@@ -62,6 +65,10 @@
+@@ -63,6 +65,10 @@
  		};
  	};
  
@@ -35,7 +36,7 @@
  	cpus {
  		#address-cells = <1>;
  		#size-cells = <0>;
-@@ -574,6 +581,8 @@
+@@ -575,6 +581,8 @@
  			#gpio-cells = <3>;
  			interrupt-controller;
  			#interrupt-cells = <3>;
@@ -44,7 +45,7 @@
  			vcc-pg-supply = <&reg_pio1_8>;
  
  			uart0_ph_pins: uart0-ph-pins {
-@@ -939,6 +948,7 @@
+@@ -940,6 +948,7 @@
  			max-frequency = <100000000>;
  			no-sdio;
  			no-sd;
@@ -52,7 +53,7 @@
  			status = "okay";
  			mmc-ddr-1_8v;
  			mmc-hs200-1_8v;
-@@ -1035,7 +1045,10 @@
+@@ -1036,7 +1045,10 @@
  			pinctrl-names = "default";
  			pinctrl-0 = <&uart1_ph_pins>;
  
@@ -63,7 +64,7 @@
  				reset-gpios = <&pio 6 19 GPIO_ACTIVE_LOW>;
  				device-wakeup-gpios = <&pio 6 17 GPIO_ACTIVE_HIGH>;
  			};
-@@ -1234,6 +1247,7 @@
+@@ -1235,6 +1247,7 @@
  			pmu0: pmic@36 {
  				compatible = "x-powers,axp313a";
  				reg = <0x36>;
@@ -71,7 +72,7 @@
  				#interrupt-cells = <1>;
  				interrupt-controller;
  
-@@ -1262,15 +1276,17 @@
+@@ -1263,15 +1276,17 @@
  
  					reg_aldo1: aldo1 {
  						regulator-name = "axp1530-aldo1";
@@ -93,7 +94,7 @@
  						regulator-always-on;
  					};
  				};
-@@ -1414,12 +1430,13 @@
+@@ -1415,12 +1430,13 @@
  			clocks = <&ccu CLK_BUS_EMAC1>;
  			clock-names = "stmmaceth";
  			phy-mode = "rmii";
@@ -108,7 +109,7 @@
  
  			mdio1: mdio {
  				compatible = "snps,dwmac-mdio";
-@@ -1437,9 +1454,10 @@
+@@ -1438,9 +1454,10 @@
  					#address-cells = <1>;
  					#size-cells = <0>;
  					clocks = <&ac200_pwm_clk>;
@@ -120,7 +121,7 @@
  
  					ac300_ephy: ethernet-phy@0 {
  						compatible = "ethernet-phy-id0044.1400";
-@@ -1592,6 +1610,8 @@
+@@ -1593,6 +1610,8 @@
  			reset-names = "ctrl", "hdcp";
  			phys = <&hdmi_phy>;
  			phy-names = "phy";
@@ -129,7 +130,7 @@
  			status = "okay";
  
  			ports {
-@@ -1635,6 +1655,8 @@
+@@ -1636,6 +1655,8 @@
  			clock-names = "apb", "ir";
  			resets = <&r_ccu RST_R_APB1_IR>;
  			status = "okay";
@@ -138,7 +139,7 @@
  			pinctrl-names = "default";
  			pinctrl-0 = <&s_cir0_pins_a>;
  			wakeup-source;
-@@ -2101,6 +2123,7 @@
+@@ -2102,6 +2123,7 @@
  			assigned-clock-rates = <216000000>;
  			nvmem-cells = <&tve_calibration>;
  			nvmem-cell-names = "calibration";
@@ -146,7 +147,7 @@
  			status = "okay";
  
  			port {
-@@ -2275,6 +2298,7 @@
+@@ -2276,6 +2298,7 @@
  		pinctrl-names = "default";
  		pinctrl-0 = <&pwm5_pin>;
  		pwms = <&pwm 5 42 0>;
@@ -154,7 +155,7 @@
  	};
  
  	gpu_opp_table: opp-table-gpu {
-@@ -2364,6 +2388,102 @@
+@@ -2365,6 +2388,102 @@
  		};
  	};
  
@@ -257,7 +258,7 @@
  	wifi_pwrseq: pwrseq {
  		compatible = "mmc-pwrseq-simple";
  		clocks = <&rtc CLK_OSC32K_FANOUT>;
-@@ -2374,8 +2494,4 @@
+@@ -2375,8 +2494,4 @@
  		assigned-clock-parents = <&ccu CLK_PLL_SYSTEM_32K>;
  		reset-gpios = <&pio 6 18 GPIO_ACTIVE_LOW>;
  	};

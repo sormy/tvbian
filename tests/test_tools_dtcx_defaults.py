@@ -49,6 +49,7 @@ class DefaultsTest(unittest.TestCase):
             ("&uart0 status none", 'serial@1000 {\n\t\tcompatible = "acme,uart";\n\t\tclock'),
             ('/chosen stdout-path "serial0:115200n8"', 'chosen {\n\t\tstdout-path = "serial0'),
             ("/aliases serial1 &wdt", "\t\tserial1 = &wdt;\n"),
+            ('/ model "Box"', '/ {\n\tcompatible = "acme,soc";\n\tmodel = "Box";'),
             ("&uart0 dmas <&wdt 1>", "\t\tdmas = <&wdt 1>;\n"),
         ]:
             with self.subTest(line):

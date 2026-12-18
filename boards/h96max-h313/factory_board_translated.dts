@@ -21,6 +21,7 @@
 	#address-cells = <2>;
 	#size-cells = <2>;
 	model = "sun50iw9";
+	compatible = "allwinner,sun50i-h616";
 
 	soc {
 		compatible = "simple-bus";

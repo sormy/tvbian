@@ -1,17 +1,18 @@
 --- factory_board_translated.dts
 +++ board.dts
-@@ -20,7 +20,9 @@
+@@ -20,8 +20,9 @@
  	interrupt-parent = <&gic>;
  	#address-cells = <2>;
  	#size-cells = <2>;
 -	model = "sun50iw9";
+-	compatible = "allwinner,sun50i-h616";
 +	model = "H96 Max H313 (BA979_627_V1.0)";
 +	/* board first; the SoC last, which sun50i-cpufreq-nvmem keys on */
 +	compatible = "h96max-h313,h313-tvbox", "allwinner,sun50i-h616";
  
  	soc {
  		compatible = "simple-bus";
-@@ -74,8 +76,12 @@
+@@ -75,8 +76,12 @@
  			interrupt-controller;
  			#interrupt-cells = <3>;
  			input-debounce = <0 0 0 0 0 0 0>;
@@ -24,7 +25,7 @@
  
  			clk_losc_pins_a: clk-losc-a-pins {
  				pins = "PG10";
-@@ -432,6 +438,8 @@
+@@ -433,6 +438,8 @@
  				 <&r_ccu CLK_IR>;
  			clock-names = "apb", "ir";
  			resets = <&r_ccu RST_R_APB1_IR>;
@@ -33,7 +34,7 @@
  			pinctrl-names = "default";
  			pinctrl-0 = <&s_cir0_pins_a>;
  			status = "okay";
-@@ -484,6 +492,7 @@
+@@ -485,6 +492,7 @@
  			status = "okay";
  		};
  
@@ -41,7 +42,7 @@
  		uart1: serial@5000400 {
  			compatible = "snps,dw-apb-uart";
  			reg = <0x05000400 0x400>;
-@@ -500,6 +509,8 @@
+@@ -501,6 +509,8 @@
  			status = "okay";
  
  			bt: bluetooth {
@@ -50,7 +51,7 @@
  				reset-gpios = <&pio 6 19 GPIO_ACTIVE_LOW>;
  				device-wakeup-gpios = <&pio 6 17 GPIO_ACTIVE_HIGH>;
  			};
-@@ -947,6 +958,7 @@
+@@ -948,6 +958,7 @@
  			status = "disabled";
  		};
  
@@ -58,7 +59,7 @@
  		mmc2: mmc@4022000 {
  			compatible = "allwinner,sun50i-h616-emmc",
  				     "allwinner,sun50i-a100-emmc";
-@@ -1030,6 +1042,7 @@
+@@ -1031,6 +1042,7 @@
  			mmc-pwrseq = <&wifi_pwrseq>;
  			non-removable;
  			vmmc-supply = <&reg_dldo1>;
@@ -66,7 +67,7 @@
  
  			sdio_wifi: wifi@1 {
  				reg = <1>;
-@@ -1287,6 +1300,7 @@
+@@ -1288,6 +1300,7 @@
  			};
  		};
  
@@ -74,7 +75,7 @@
  		emac1: ethernet@5030000 {
  			compatible = "allwinner,sun50i-h616-emac1";
  			syscon = <&syscon>;
-@@ -1300,10 +1314,10 @@
+@@ -1301,10 +1314,10 @@
  			pinctrl-names = "default";
  			pinctrl-0 = <&gmac1_pins_a>;
  			phy-mode = "rmii";
@@ -86,7 +87,7 @@
  
  			mdio1: mdio {
  				compatible = "snps,dwmac-mdio";
-@@ -1321,9 +1335,9 @@
+@@ -1322,9 +1335,9 @@
  					#address-cells = <1>;
  					#size-cells = <0>;
  					clocks = <&ac200_pwm_clk>;
@@ -97,7 +98,7 @@
  
  					ac300_ephy: ethernet-phy@0 {
  						compatible = "ethernet-phy-id0044.1400";
-@@ -1765,6 +1779,7 @@
+@@ -1766,6 +1779,7 @@
  			};
  		};
  
@@ -105,7 +106,7 @@
  		tve: tv-encoder@6524000 {
  			compatible = "allwinner,sun50i-h616-tv-encoder";
  			reg = <0x06524000 0x400>, <0x06520000 0x100>;
-@@ -1888,8 +1903,12 @@
+@@ -1889,8 +1903,12 @@
  		};
  	};
  
@@ -118,7 +119,7 @@
  		serial1 = &uart1;
  		serial2 = &uart2;
  		serial3 = &uart3;
-@@ -1899,9 +1918,10 @@
+@@ -1900,9 +1918,10 @@
  		spi1 = &spi1;
  		mmc0 = &mmc0;
  		mmc2 = &mmc2;
@@ -132,7 +133,7 @@
  	};
  
  	cpus {
-@@ -2112,6 +2132,7 @@
+@@ -2113,6 +2132,7 @@
  		clock-output-names = "osc24M";
  	};
  
@@ -140,7 +141,7 @@
  	ac200_pwm_clk: ac200-clock {
  		compatible = "pwm-clock";
  		#clock-cells = <0>;
-@@ -2251,6 +2272,7 @@
+@@ -2252,6 +2272,7 @@
  		};
  	};
  
@@ -148,7 +149,7 @@
  	wifi_pwrseq: pwrseq {
  		compatible = "mmc-pwrseq-simple";
  		clocks = <&rtc CLK_OSC32K_FANOUT>;
-@@ -2260,6 +2282,7 @@
+@@ -2261,6 +2282,7 @@
  		assigned-clocks = <&rtc CLK_OSC32K_FANOUT>;
  		assigned-clock-parents = <&ccu CLK_PLL_SYSTEM_32K>;
  		reset-gpios = <&pio 6 18 GPIO_ACTIVE_LOW>;
@@ -156,7 +157,7 @@
  	};
  
  	leds {
-@@ -2268,6 +2291,7 @@
+@@ -2269,6 +2291,7 @@
  		led-0 {
  			label = "power";
  			function = LED_FUNCTION_POWER;
@@ -164,7 +165,7 @@
  			gpios = <&pio 7 6 GPIO_ACTIVE_LOW>;
  			default-state = "on";
  			retain-state-suspended;
-@@ -2277,6 +2301,7 @@
+@@ -2278,6 +2301,7 @@
  		led-1 {
  			label = "standby";
  			function = LED_FUNCTION_STANDBY;
@@ -172,7 +173,7 @@
  			gpios = <&pio 7 7 GPIO_ACTIVE_HIGH>;
  			default-state = "off";
  			retain-state-suspended;
-@@ -2284,6 +2309,7 @@
+@@ -2285,6 +2309,7 @@
  		};
  	};
  
@@ -180,7 +181,7 @@
  	gpio-keys {
  		compatible = "gpio-keys";
  
-@@ -2293,8 +2319,4 @@
+@@ -2294,8 +2319,4 @@
  			gpios = <&pio 7 9 GPIO_ACTIVE_LOW>;
  		};
  	};

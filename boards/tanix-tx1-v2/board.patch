@@ -1,17 +1,18 @@
 --- factory_board_translated.dts
 +++ board.dts
-@@ -20,7 +20,9 @@
+@@ -20,8 +20,9 @@
  	interrupt-parent = <&gic>;
  	#address-cells = <2>;
  	#size-cells = <2>;
 -	model = "sun50iw9";
+-	compatible = "allwinner,sun50i-h616";
 +	model = "Tanix TX1 (QHZIW_H313_TX1_EMCP_V2.0)";
 +	/* board first; the SoC last, which sun50i-cpufreq-nvmem keys on */
 +	compatible = "tanix-tx1-v2,h313-tvbox", "allwinner,sun50i-h616";
  
  	soc {
  		compatible = "simple-bus";
-@@ -74,7 +76,12 @@
+@@ -75,7 +76,12 @@
  			interrupt-controller;
  			#interrupt-cells = <3>;
  			input-debounce = <0 0 0 0 0 0 0>;
@@ -25,7 +26,7 @@
  
  			clk_losc_pins_a: clk-losc-a-pins {
  				pins = "PG10";
-@@ -431,6 +438,8 @@
+@@ -432,6 +438,8 @@
  				 <&r_ccu CLK_IR>;
  			clock-names = "apb", "ir";
  			resets = <&r_ccu RST_R_APB1_IR>;
@@ -34,7 +35,7 @@
  			pinctrl-names = "default";
  			pinctrl-0 = <&s_cir0_pins_a>;
  			status = "okay";
-@@ -862,6 +871,7 @@
+@@ -863,6 +871,7 @@
  			status = "okay";
  		};
  
@@ -42,7 +43,7 @@
  		spdif: spdif@5093000 {
  			compatible = "allwinner,sun50i-h616-spdif";
  			reg = <0x05093000 0x400>;
-@@ -874,7 +884,7 @@
+@@ -875,7 +884,7 @@
  			#sound-dai-cells = <0>;
  			pinctrl-names = "default";
  			pinctrl-0 = <&spdif_pins_a>;
@@ -51,7 +52,7 @@
  		};
  
  		codec: codec@5096000 {
-@@ -941,6 +951,7 @@
+@@ -942,6 +951,7 @@
  			status = "disabled";
  		};
  
@@ -59,7 +60,7 @@
  		mmc2: mmc@4022000 {
  			compatible = "allwinner,sun50i-h616-emmc",
  				     "allwinner,sun50i-a100-emmc";
-@@ -965,10 +976,14 @@
+@@ -966,10 +976,14 @@
  			no-sd;
  			status = "okay";
  			mmc-ddr-1_8v;
@@ -75,7 +76,7 @@
  		mmc0: mmc@4020000 {
  			compatible = "allwinner,sun50i-h616-mmc",
  				     "allwinner,sun50i-a100-mmc";
-@@ -991,7 +1006,7 @@
+@@ -992,7 +1006,7 @@
  			cd-gpios = <&pio 8 16 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
  			no-sdio;
  			no-mmc;
@@ -84,7 +85,7 @@
  			vmmc-supply = <&reg_dldo1>;
  		};
  
-@@ -1021,6 +1036,7 @@
+@@ -1022,6 +1036,7 @@
  			mmc-pwrseq = <&wifi_pwrseq>;
  			non-removable;
  			vmmc-supply = <&reg_dldo1>;
@@ -92,7 +93,7 @@
  
  			sdio_wifi: wifi@1 {
  				reg = <1>;
-@@ -1277,6 +1293,7 @@
+@@ -1278,6 +1293,7 @@
  			};
  		};
  
@@ -100,7 +101,7 @@
  		emac1: ethernet@5030000 {
  			compatible = "allwinner,sun50i-h616-emac1";
  			syscon = <&syscon>;
-@@ -1292,8 +1309,7 @@
+@@ -1293,8 +1309,7 @@
  			phy-mode = "rmii";
  			allwinner,tx-delay-ps = <700>;
  			allwinner,rx-delay-ps = <3100>;
@@ -110,7 +111,7 @@
  
  			mdio1: mdio {
  				compatible = "snps,dwmac-mdio";
-@@ -1313,7 +1329,7 @@
+@@ -1314,7 +1329,7 @@
  					clocks = <&ac200_pwm_clk>;
  					nvmem-cells = <&ephy_config>;
  					nvmem-cell-names = "configuration";
@@ -119,7 +120,7 @@
  
  					ac300_ephy: ethernet-phy@0 {
  						compatible = "ethernet-phy-id0044.1400";
-@@ -1755,6 +1771,7 @@
+@@ -1756,6 +1771,7 @@
  			};
  		};
  
@@ -127,7 +128,7 @@
  		tve: tv-encoder@6524000 {
  			compatible = "allwinner,sun50i-h616-tv-encoder";
  			reg = <0x06524000 0x400>, <0x06520000 0x100>;
-@@ -1878,8 +1895,10 @@
+@@ -1879,8 +1895,10 @@
  		};
  	};
  
@@ -138,7 +139,7 @@
  		serial1 = &uart1;
  		serial2 = &uart2;
  		serial3 = &uart3;
-@@ -1889,8 +1908,10 @@
+@@ -1890,8 +1908,10 @@
  		spi1 = &spi1;
  		mmc0 = &mmc0;
  		mmc2 = &mmc2;
@@ -151,7 +152,7 @@
  	};
  
  	cpus {
-@@ -2108,6 +2129,7 @@
+@@ -2109,6 +2129,7 @@
  		pinctrl-names = "default";
  		pinctrl-0 = <&pwm5_pin>;
  		pwms = <&pwm 5 42 0>;
@@ -159,7 +160,7 @@
  	};
  
  	thermal-zones {
-@@ -2240,6 +2262,7 @@
+@@ -2241,6 +2262,7 @@
  		};
  	};
  
@@ -167,7 +168,7 @@
  	wifi_pwrseq: pwrseq {
  		compatible = "mmc-pwrseq-simple";
  		clocks = <&rtc CLK_OSC32K_FANOUT>;
-@@ -2248,7 +2271,8 @@
+@@ -2249,7 +2271,8 @@
  		pinctrl-0 = <&clk_losc_pins_a>;
  		assigned-clocks = <&rtc CLK_OSC32K_FANOUT>;
  		assigned-clock-parents = <&ccu CLK_PLL_SYSTEM_32K>;
@@ -177,7 +178,7 @@
  	};
  
  	leds {
-@@ -2257,6 +2281,7 @@
+@@ -2258,6 +2281,7 @@
  		led-0 {
  			label = "power";
  			function = LED_FUNCTION_POWER;
@@ -185,7 +186,7 @@
  			gpios = <&pio 7 6 GPIO_ACTIVE_HIGH>;
  			default-state = "on";
  			retain-state-suspended;
-@@ -2273,6 +2298,7 @@
+@@ -2274,6 +2298,7 @@
  		};
  	};
  
@@ -193,7 +194,7 @@
  	gpio-keys {
  		compatible = "gpio-keys";
  
-@@ -2282,8 +2308,4 @@
+@@ -2283,8 +2308,4 @@
  			gpios = <&pio 7 9 GPIO_ACTIVE_LOW>;
  		};
  	};

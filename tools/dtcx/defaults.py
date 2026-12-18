@@ -16,6 +16,8 @@ def targets(root: Node, node: str) -> list[Node]:
         return [n for n in nodes if node[1:] in n.labels]
     if not node.startswith("/"):
         return [n for n in nodes if node == n.name or node in compatibles(n)]
+    if node == "/":
+        return [root]
     parent_path, _, name = node.rpartition("/")
     parent = root if not parent_path else dict(walk(root)).get(parent_path)
     if parent is None:
