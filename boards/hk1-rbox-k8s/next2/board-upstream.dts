@@ -121,6 +121,8 @@
  *     "rockchip,rk3528-dwcmshc"
  *   patches/linux/armbian/rockchip/general-driver-tm16xx-led-driver.patch:
  *     "fdhisi,fd650", "titanmec,tm1650"
+ *   patches/linux/armbian/rockchip/rocket-rk356x-05-dt-bindings-npu-rockchip-rk3588-rknn-core-Add-RK3568.patch:
+ *     rockchip,pmu
  * Left out, the distribution's, not the board's:
  *   /reserved-memory/ramoops@110000
  */
@@ -1091,9 +1093,9 @@
 	status = "okay";
 
 	bluetooth {
-		compatible = "aicsemi,aic8800-bt"; /* SDIO c8a1:0082, an AIC8800D80, not rtl8822cs */
-		max-speed = <1500000>;
 		reset-gpios = <&gpio3 RK_PC2 GPIO_ACTIVE_LOW>;
+		compatible = "aicsemi,aic8800-bt";
+		max-speed = <1500000>;
 	};
 };
 

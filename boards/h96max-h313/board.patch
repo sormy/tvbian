@@ -34,24 +34,7 @@
  			pinctrl-names = "default";
  			pinctrl-0 = <&s_cir0_pins_a>;
  			status = "okay";
-@@ -485,6 +492,7 @@
- 			status = "okay";
- 		};
- 
-+		/* the AIC8800's Bluetooth, bound on the serdev bus by bluetooth-hci-h4-serdev */
- 		uart1: serial@5000400 {
- 			compatible = "snps,dw-apb-uart";
- 			reg = <0x05000400 0x400>;
-@@ -501,6 +509,8 @@
- 			status = "okay";
- 
- 			bt: bluetooth {
-+				compatible = "aicsemi,aic8800-bt";
-+				max-speed = <1500000>;
- 				reset-gpios = <&pio 6 19 GPIO_ACTIVE_LOW>;
- 				device-wakeup-gpios = <&pio 6 17 GPIO_ACTIVE_HIGH>;
- 			};
-@@ -1031,6 +1041,7 @@
+@@ -1033,6 +1040,7 @@
  			mmc-pwrseq = <&wifi_pwrseq>;
  			non-removable;
  			vmmc-supply = <&reg_dldo1>;
@@ -59,7 +42,7 @@
  
  			sdio_wifi: wifi@1 {
  				reg = <1>;
-@@ -1288,6 +1299,7 @@
+@@ -1290,6 +1298,7 @@
  			};
  		};
  
@@ -67,7 +50,7 @@
  		emac1: ethernet@5030000 {
  			compatible = "allwinner,sun50i-h616-emac1";
  			syscon = <&syscon>;
-@@ -1301,10 +1313,10 @@
+@@ -1303,10 +1312,10 @@
  			pinctrl-names = "default";
  			pinctrl-0 = <&gmac1_pins_a>;
  			phy-mode = "rmii";
@@ -79,7 +62,7 @@
  
  			mdio1: mdio {
  				compatible = "snps,dwmac-mdio";
-@@ -1322,9 +1334,9 @@
+@@ -1324,9 +1333,9 @@
  					#address-cells = <1>;
  					#size-cells = <0>;
  					clocks = <&ac200_pwm_clk>;
@@ -90,7 +73,7 @@
  
  					ac300_ephy: ethernet-phy@0 {
  						compatible = "ethernet-phy-id0044.1400";
-@@ -1889,8 +1901,12 @@
+@@ -1891,8 +1900,12 @@
  		};
  	};
  
@@ -103,7 +86,7 @@
  		serial1 = &uart1;
  		serial2 = &uart2;
  		serial3 = &uart3;
-@@ -1900,9 +1916,10 @@
+@@ -1902,9 +1915,10 @@
  		spi1 = &spi1;
  		mmc0 = &mmc0;
  		mmc2 = &mmc2;
@@ -117,7 +100,7 @@
  	};
  
  	cpus {
-@@ -2259,6 +2276,7 @@
+@@ -2261,6 +2275,7 @@
  		};
  	};
  
@@ -125,7 +108,7 @@
  	wifi_pwrseq: pwrseq {
  		compatible = "mmc-pwrseq-simple";
  		clocks = <&rtc CLK_OSC32K_FANOUT>;
-@@ -2268,6 +2286,7 @@
+@@ -2270,6 +2285,7 @@
  		assigned-clocks = <&rtc CLK_OSC32K_FANOUT>;
  		assigned-clock-parents = <&ccu CLK_PLL_SYSTEM_32K>;
  		reset-gpios = <&pio 6 18 GPIO_ACTIVE_LOW>;
@@ -133,7 +116,7 @@
  	};
  
  	leds {
-@@ -2276,6 +2295,7 @@
+@@ -2278,6 +2294,7 @@
  		led-0 {
  			label = "power";
  			function = LED_FUNCTION_POWER;
@@ -141,7 +124,7 @@
  			gpios = <&pio 7 6 GPIO_ACTIVE_LOW>;
  			default-state = "on";
  			retain-state-suspended;
-@@ -2285,6 +2305,7 @@
+@@ -2287,6 +2304,7 @@
  		led-1 {
  			label = "standby";
  			function = LED_FUNCTION_STANDBY;
@@ -149,7 +132,7 @@
  			gpios = <&pio 7 7 GPIO_ACTIVE_HIGH>;
  			default-state = "off";
  			retain-state-suspended;
-@@ -2301,8 +2322,4 @@
+@@ -2303,8 +2321,4 @@
  			gpios = <&pio 7 9 GPIO_ACTIVE_LOW>;
  		};
  	};

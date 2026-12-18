@@ -1050,12 +1050,11 @@
 			pinctrl-names = "default";
 			pinctrl-0 = <&uart1_ph_pins>;
 
-			/* the AIC8800D80's Bluetooth, on the serdev bus */
 			bt: bluetooth {
-				compatible = "aicsemi,aic8800-bt";
-				max-speed = <1500000>;
 				reset-gpios = <&pio 6 19 GPIO_ACTIVE_LOW>;
 				device-wakeup-gpios = <&pio 6 17 GPIO_ACTIVE_HIGH>;
+				compatible = "aicsemi,aic8800-bt";
+				max-speed = <1500000>;
 			};
 		};
 

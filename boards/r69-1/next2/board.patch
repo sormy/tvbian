@@ -35,16 +35,7 @@
  			default-state = "on";
  			retain-state-suspended;
  			retain-state-shutdown;
-@@ -2749,6 +2750,8 @@
- 			pinctrl-0 = <&uart2m0_xfer>, <&uart2m0_ctsn>, <&uart2m0_rtsn>;
- 
- 			bluetooth {
-+				compatible = "aicsemi,aic8800-bt"; /* the AIC8800's Bluetooth half */
-+				max-speed = <1500000>;
- 				reset-gpios = <&gpio3 RK_PC1 GPIO_ACTIVE_LOW>;
- 				device-wakeup-gpios = <&gpio3 RK_PB4 GPIO_ACTIVE_HIGH>;
- 			};
-@@ -3588,6 +3591,7 @@
+@@ -3590,6 +3591,7 @@
  	ir-receiver {
  		compatible = "gpio-ir-receiver";
  		gpios = <&gpio4 RK_PC6 GPIO_ACTIVE_LOW>;

@@ -2926,9 +2926,9 @@
 			pinctrl-0 = <&uart2m0_xfer>, <&uart2m0_ctsn>, <&uart2m0_rtsn>;
 
 			bluetooth {
-				compatible = "aicsemi,aic8800-bt"; /* SDIO c8a1:0082, an AIC8800D80, not rtl8822cs */
-				max-speed = <1500000>;
 				reset-gpios = <&gpio3 RK_PC2 GPIO_ACTIVE_LOW>;
+				compatible = "aicsemi,aic8800-bt";
+				max-speed = <1500000>;
 			};
 		};
 

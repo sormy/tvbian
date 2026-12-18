@@ -3008,10 +3008,10 @@
 			pinctrl-0 = <&uart2m1_xfer>, <&uart2m1_ctsn>, <&uart2m1_rtsn>;
 
 			bluetooth {
-				compatible = "aicsemi,aic8800-bt"; /* the AIC8800's Bluetooth half */
-				max-speed = <1500000>;
 				reset-gpios = <&gpio1 RK_PC1 GPIO_ACTIVE_LOW>;
 				device-wakeup-gpios = <&gpio1 RK_PB4 GPIO_ACTIVE_HIGH>;
+				compatible = "aicsemi,aic8800-bt";
+				max-speed = <1500000>;
 			};
 		};
 

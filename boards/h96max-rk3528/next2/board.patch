@@ -24,16 +24,7 @@
  	};
  
  	reserved-memory {
-@@ -3008,6 +3008,8 @@
- 			pinctrl-0 = <&uart2m1_xfer>, <&uart2m1_ctsn>, <&uart2m1_rtsn>;
- 
- 			bluetooth {
-+				compatible = "aicsemi,aic8800-bt"; /* the AIC8800's Bluetooth half */
-+				max-speed = <1500000>;
- 				reset-gpios = <&gpio1 RK_PC1 GPIO_ACTIVE_LOW>;
- 				device-wakeup-gpios = <&gpio1 RK_PB4 GPIO_ACTIVE_HIGH>;
- 			};
-@@ -3831,6 +3833,7 @@
+@@ -3833,6 +3833,7 @@
  	ir-receiver {
  		compatible = "gpio-ir-receiver";
  		gpios = <&gpio4 RK_PC6 GPIO_ACTIVE_LOW>;
@@ -41,7 +32,7 @@
  		wakeup-source;
  	};
  
-@@ -3841,6 +3844,77 @@
+@@ -3843,6 +3844,77 @@
  		i2c-gpio,delay-us = <5>;
  		#address-cells = <1>;
  		#size-cells = <0>;

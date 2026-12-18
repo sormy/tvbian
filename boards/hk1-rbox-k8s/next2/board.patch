@@ -17,16 +17,7 @@
  	};
  
  	xin24m: clock-xin24m {
-@@ -2925,6 +2926,8 @@
- 			pinctrl-0 = <&uart2m0_xfer>, <&uart2m0_ctsn>, <&uart2m0_rtsn>;
- 
- 			bluetooth {
-+				compatible = "aicsemi,aic8800-bt"; /* SDIO c8a1:0082, an AIC8800D80, not rtl8822cs */
-+				max-speed = <1500000>;
- 				reset-gpios = <&gpio3 RK_PC2 GPIO_ACTIVE_LOW>;
- 			};
- 		};
-@@ -3770,6 +3773,7 @@
+@@ -3772,6 +3773,7 @@
  	ir-receiver {
  		compatible = "gpio-ir-receiver";
  		gpios = <&gpio4 RK_PC6 GPIO_ACTIVE_LOW>;
@@ -34,7 +25,7 @@
  		wakeup-source;
  	};
  
-@@ -3797,6 +3801,47 @@
+@@ -3799,6 +3801,47 @@
  		i2c-gpio,delay-us = <5>;
  		#address-cells = <1>;
  		#size-cells = <0>;
