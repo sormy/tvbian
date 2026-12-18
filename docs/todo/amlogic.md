@@ -19,6 +19,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
+- [ ] **meson-vdec grants a client too few CAPTURE buffers once page cache fills CMA**: meson-codecs
+      0039 caps CAPTURE at what free CMA holds, counting only free pages, while page cache borrows
+      idle CMA and is migrated out on allocation. On the M20 mid-play (6.18.68 debug, Chromium's
+      V4L2 decoder) CmaFree was 13 MB of 512 with 5 small dma-bufs alive; dropping the page cache
+      gave 236 MB. Chromium asks for 10 and gets the codec's minimum, 4, and fails: HEVC 1080p60
+      played 2 of 10, VP9 6 of 10, both 4K60 0 of 10 (2026-12-18). The fix sizes the cap from the
+      pool and leaves a shortfall to the allocation.
 - [ ] **meson-vdec's single-buffer NV12 on GXLX2, at the layout it writes**: Chromium's own V4L2
       decoder decodes zero-copy only into `NV12`, and GXLX2 offered `NM12` alone, its single-buffer
       format once reporting the visible height while chroma sat after the coded one. meson-codecs
