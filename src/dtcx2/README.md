@@ -4,13 +4,14 @@ dtcx2 writes a vendor device tree in mainline's dialect, the tree `tools/dtcx/tr
 from the blob alone. It is written for U-Boot. A generic card boots a box nobody has seen: U-Boot
 finds the stock tree on the eMMC, dtcx2 translates it, and the kernel boots on the result.
 
-It needs libfdt and the C library's string functions, nothing else. It never parses DTS text: what
-needs a parser, a preprocessor or a network is done on the host, once per vendor dialect, into a
-rules blob.
+It needs libfdt and the C library's string functions, nothing else; the caller reads the disk and
+inflates gzip. It never parses DTS text: what needs a parser, a preprocessor or a network is done on
+the host, once per vendor dialect, into a rules blob.
 
 | Step                                          | Runs on | Does                                                     |
 | --------------------------------------------- | ------- | -------------------------------------------------------- |
 | `tools/dtcx/rules.py <source> <target> <out>` | host    | compiles a `.translate.conf` and mainline's SoC tree     |
+| `dtcx2_stock()`                               | U-Boot  | finds the stock tree where its vendor's eMMC keeps it    |
 | `dtcx2_detect()`                              | U-Boot  | picks the rules blob whose `detect` lines the tree meets |
 | `dtcx2_translate()`                           | U-Boot  | the vendor blob in, the translated blob out, a report    |
 
@@ -23,6 +24,7 @@ make -C src/dtcx2                 # dtcx2, the host command
 make -C src/dtcx2 test            # the C unit tests
 python3 -m unittest tests.test_dtcx2   # the unit tests, and parity on a fixture
 tests/dtcx2_boards.py [board...]   # parity on every board's factory tree
+tests/dtcx2_stock.py [board...]    # the stock tree in every backup/ image is factory_board.dtb
 ```
 
 ```sh
@@ -32,6 +34,28 @@ src/dtcx2/dtcx2 translate h616.rules boards/<board>/factory_board.dtb board.dtb
 ```
 
 `translate` prints the report one entry a line: kind, what, where, tab-separated.
+
+```sh
+src/dtcx2/dtcx2 stock /dev/mmcblk2 stock.dtb               # box: its eMMC
+src/dtcx2/dtcx2 stock emmc.img stock.dtb gxlx2 2g          # host: an Amlogic dump, its entry
+```
+
+## Where the stock tree is
+
+`dtcx2_stock` tries each layout in turn, and takes a tree only where `fdt_check_header` passes and
+it fits its container. Of an installed box's eMMC, only Allwinner's boot package survives
+`tvb-install` (the H313's, ✅): a Rockchip install replaces the GPT and an Amlogic one the DTB in
+`reserved`.
+
+| Vendor    | Where                                                                    | The tree                             |
+| --------- | ------------------------------------------------------------------------ | ------------------------------------ |
+| Allwinner | boot package (`sunxi-package`) at sector 24576, its copy at 32800        | item `dtb`                           |
+| Rockchip  | the GPT's `boot`: Android boot image to v2, its second stage an `RSCE`   | entry `rk-kernel.dtb`                |
+| Amlogic   | `reserved` at 36 MiB (`MPT`), 4 MiB in, its copy 256 KiB on; gzip or not | the multi-DTB's entry by SoC and RAM |
+
+An Amlogic multi-DTB (`AML_`, version 2) names each entry by SoC, platform and variant, its RAM.
+Stock U-Boot picks one by a name built into it; dtcx2 takes the SoC and the RAM size and refuses
+anything but one match. The M20's stock U-Boot logs its pick: `gxlx2`, `p291`, `2g`.
 
 ## Proof: the same tree as translate.py
 
@@ -117,6 +141,7 @@ drops each `/omit-if-no-ref/` node nothing references.
 | `finish.c`    | the passes after the walk, binding references                   |
 | `convert.c`   | the conversions                                                 |
 | `defaults.c`  | the target's defaults                                           |
+| `stock.c`     | the stock tree on a vendor's eMMC                               |
 
 ## Status
 
@@ -126,6 +151,7 @@ drops each `/omit-if-no-ref/` node nothing references.
 | the factory trees                      | ✅ tree and report equal translate.py's, on all 10 boards |
 | detection on the factory trees         | ✅ each board its own base, mainline none                 |
 | `fix` lines of the target base         | ✅ written after the defaults, as `fixes.py` writes them  |
+| the stock tree on the eMMC             | ✅ equal to `factory_board.dtb` in all 8 `backup/` images |
 | U-Boot command                         | not written                                               |
 
 The open work is in `docs/todo/generic-image.md`.

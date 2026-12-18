@@ -7,17 +7,17 @@ LIBFDT_LIBS ?= $(shell pkg-config --libs libfdt 2>/dev/null || echo -L/opt/homeb
 CFLAGS ?= -O2 -g
 override CFLAGS += -std=c11 -Wall -Wextra -Werror -D_DEFAULT_SOURCE -I. $(LIBFDT_CFLAGS)
 LIBRARY := $(addprefix $(OUT)/,tree.o rules.o refs.o translate.o props.o finish.o convert.o \
-	defaults.o report.o api.o)
-TESTS := $(addprefix $(OUT)/tests/,test_rules test_tree)
+	defaults.o report.o stock.o api.o)
+TESTS := $(addprefix $(OUT)/tests/,test_rules test_tree test_stock)
 
 all: $(OUT)/dtcx2
 
 $(OUT)/dtcx2: $(OUT)/main.o $(LIBRARY)
-	$(CC) $(CFLAGS) -o $@ $^ $(LIBFDT_LIBS)
+	$(CC) $(CFLAGS) -o $@ $^ $(LIBFDT_LIBS) -lz
 
 $(OUT)/tests/%: tests/%.c tests/check.h $(LIBRARY)
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) -o $@ $< $(LIBRARY) $(LIBFDT_LIBS)
+	$(CC) $(CFLAGS) -o $@ $< $(LIBRARY) $(LIBFDT_LIBS) -lz
 
 test: $(TESTS)
 	@for t in $(TESTS); do $$t || exit 1; done

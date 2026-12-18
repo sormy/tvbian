@@ -163,6 +163,12 @@ const char *dtcx2_strerror(int error)
 		return "no rules read this tree";
 	case DTCX2_AMBIGUOUS:
 		return "more than one rules blob reads this tree";
+	case DTCX2_NO_STOCK:
+		return "no stock tree where its vendor keeps one";
+	case DTCX2_NO_ENTRY:
+		return "not one multi-DTB entry for this SoC and RAM";
+	case DTCX2_READ_FAILED:
+		return "the disk could not be read";
 	}
 	return "unknown error";
 }

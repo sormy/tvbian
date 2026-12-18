@@ -50,9 +50,6 @@ Once it boots every board we have, it replaces the per-board images; board direc
 - [ ] One command line for every family: the console from the tree's `stdout-path` (RK3528's
       defaults lack it), plain `earlycon`, CMA as a per-target `reserved-memory` default instead of
       `cma=` (16 MiB, the M20's 512 MiB).
-- [ ] `dtcx2 stock <disk or dump>`: the stock tree found on a whole eMMC or its dump (Rockchip's
-      `boot` resource `rk-kernel.dtb`, Allwinner's boot package, Amlogic's not traced), its boot
-      package's `sys_config` read, detected and translated, in C for U-Boot to reuse.
 - [ ] `tvb-install` from the generic image writes the box's whole tree: `dtcx2 stock` on the eMMC,
       with the facts Linux reads (the radio's SDIO ID, `PIO_POW_VAL`, the Ethernet PHY's ID); a
       known box gets `tvb-<board>`. It saves stock's trees and boot package into the new system
@@ -120,10 +117,10 @@ compiles each vendor dialect's conf and mainline's SoC tree into a rules blob U-
 dialect (`src/dtcx2/README.md`). The decompiler, `canonical.py`, `semdiff.py` and `upstream.py` stay
 host tools.
 
-**Where the stock tree is.** In a Rockchip firmware image, `boot.img`'s `RSCE` resource,
-`rk-kernel.dtb`; on the eMMC, the `boot` partition holds that image. On the Tanix TX1's eMMC, the
-boot package at sectors 24576 and 32800 holds the `dtb` (`docs/tanix-tx1-v2/board.md`); Amlogic's is
-not traced yet. Each needs a reader in U-Boot.
+**Where the stock tree is.** `dtcx2_stock` reads it on each vendor's eMMC, by the layouts in
+`src/dtcx2/README.md`: Allwinner's boot package, Rockchip's `boot` resource, Amlogic's multi-DTB in
+`reserved`. ✅ equal to `factory_board.dtb` in all 8 `backup/` images and on the H313's eMMC
+(`tests/dtcx2_stock.py`).
 
 **Before U-Boot.** A box runs only its own factory DDR init. Allwinner's boot ROM tries the SD card
 first, but mainline U-Boot's H616 DRAM settings are per board. Rockchip and Amlogic boot the eMMC
