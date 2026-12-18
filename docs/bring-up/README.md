@@ -19,6 +19,10 @@ The effort goes where this board differs from them: its wiring, RAM, eMMC, ports
 and its heat: sisters by block are not sisters by heat, and a stick runs hotter than its box
 sibling.
 
+**Two parts come out of stock by tool, not by hand**: the front panel's map from its driver
+(`src/display-mapper`), and every remote stock knows, normalized to the canonical keymap for both
+kernels (`src/remote-mapper`). A box's own remote is one of them, pressed to confirm.
+
 | File            | Covers                                                         |
 | --------------- | -------------------------------------------------------------- |
 | `contact.md`    | photos, a way in, the SoC read off the box, the kind           |

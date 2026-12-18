@@ -2,7 +2,8 @@
 
 A Linux key means what Android's layouts make of it: the device's own layout, else `Generic.kl`.
 Android's name then gives the canonical key, one per printed label, as `docs/remote-keymap.md`
-chooses them. A name with no canonical key waits on the printed label.
+chooses them. A name with no canonical key waits on the printed label. Rockchip's Android names
+its mouse key `PROFILE_SWITCH`: the H96 Max remote's command 0x2f, `MOUSE` on Allwinner.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ CANONICAL = {
     "HOME": "KEY_HOMEPAGE",
     "MENU": "KEY_MENU",
     "MOUSE": "KEY_TOUCHPAD_TOGGLE",
+    "PROFILE_SWITCH": "KEY_TOUCHPAD_TOGGLE",
     "SEARCH": "KEY_SEARCH",
     "VOICE_ASSIST": "KEY_SEARCH",
     "SETTINGS": "KEY_CONFIG",
@@ -71,9 +73,12 @@ class Key:
 
 @dataclass(frozen=True)
 class Remote:
+    """A table's keys; a command listed again is `shadowed`: its driver takes the first."""
+
     table: Table
     protocol: Protocol
     keys: tuple[Key, ...]
+    shadowed: tuple[Key, ...] = ()
 
     def scancode(self, command: int) -> int:
         """Address then command; extended NEC keeps both address bytes."""
@@ -126,9 +131,11 @@ def labelled(each: Remote, labels: dict[tuple[int, int], str]) -> Remote:
 
 
 def remote(table: Table, layouts: list[dict[int, str]]) -> Remote:
-    keys = tuple(
-        Key(command, vendor, said, canonical(said))
-        for command, vendor in table.keys
-        for said in [meaning(table, vendor, layouts)]
-    )
-    return Remote(table, protocol(table.usercode), keys)
+    first: dict[int, Key] = {}
+    shadowed: list[Key] = []
+    for command, vendor in table.keys:
+        said = meaning(table, vendor, layouts)
+        key = Key(command, vendor, said, canonical(said))
+        if first.setdefault(command, key) is not key:
+            shadowed.append(key)
+    return Remote(table, protocol(table.usercode), tuple(first.values()), tuple(shadowed))

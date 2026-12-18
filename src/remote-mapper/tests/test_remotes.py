@@ -5,7 +5,15 @@ from pathlib import Path
 from remote_mapper.keys import LabelError, Protocol, check_labels, labelled, protocol, remote
 from remote_mapper.mainline import keymaps, matches
 from remote_mapper.render import Conflict, key_tables, keymap, scancodes
-from remote_mapper.tables import Table, amlogic_tables, layout, rockchip_tables, tables
+from remote_mapper.tables import (
+    Table,
+    Vendor,
+    amlogic_tables,
+    device_layout,
+    layout,
+    rockchip_tables,
+    tables,
+)
 
 ROCKCHIP = """
 		ir_key1 {
@@ -20,7 +28,9 @@ AMLOGIC = """
 			keymap = <0x400074 0x13001c>;
 		};
 """
-GENERIC = "key 116   POWER\nkey 232   DPAD_CENTER\nkey 28    ENTER\nkey usage 0x0c0221 SEARCH\n"
+GENERIC = (
+    "key 09 8\nkey 116   POWER\nkey 232   DPAD_CENTER\nkey 28    ENTER\nkey usage 0x0c0221 SEARCH\n"
+)
 
 
 def written(folder: Path, name: str, text: str) -> Path:
@@ -47,10 +57,16 @@ class Tables(unittest.TestCase):
         self.assertEqual([(t.source, t.usercode) for t in found], [(kl.name, 0xFE01)])
         self.assertEqual(found[0].keys, ((19, "DPAD_CENTER"), (64, "POWER")))
 
+    def test_the_device_layout_is_named_after_the_remotes_pwm_block(self) -> None:
+        tree = 'pwm@ff420030 {\n};\npwm@ffa90030 {\ncompatible = "rockchip,remotectl-pwm";\n'
+        for text, expected in ((tree, "ffa90030_pwm.kl"), ("pwm@ff420030 {\n};", None)):
+            with self.subTest(expected=expected):
+                self.assertEqual(device_layout(text), expected)
+
     def test_layout_skips_usage_lines(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             parsed = layout(written(Path(folder), "Generic.kl", GENERIC))
-        self.assertEqual(parsed, {116: "POWER", 232: "DPAD_CENTER", 28: "ENTER"})
+        self.assertEqual(parsed, {9: "8", 116: "POWER", 232: "DPAD_CENTER", 28: "ENTER"})
 
 
 class Keys(unittest.TestCase):
@@ -62,7 +78,7 @@ class Keys(unittest.TestCase):
     def test_scancodes(self) -> None:
         for usercode, expected in ((0xFB04, 0x0408), (0xFB05, 0x05FB08)):
             with self.subTest(usercode=hex(usercode)):
-                each = remote(Table("t", usercode, ((0x08, "KEY_POWER"),), android=False), [])
+                each = remote(Table("t", usercode, ((0x08, "KEY_POWER"),), Vendor.ROCKCHIP), [])
                 self.assertEqual(each.scancode(0x08), expected)
 
     def test_a_layout_gives_a_vendor_key_its_meaning(self) -> None:
@@ -85,6 +101,12 @@ class Keys(unittest.TestCase):
             with self.subTest(labels=labels), self.assertRaises(LabelError):
                 check_labels([remote(table, [])], labels)
 
+    def test_a_command_listed_twice_keeps_its_first_key(self) -> None:
+        table = Table("t", 0xFB04, ((0x07, "KEY_UP"), (0x07, "KEY_8")), Vendor.ROCKCHIP)
+        each = remote(table, [])
+        self.assertEqual([k.vendor for k in each.keys], ["KEY_UP"])
+        self.assertEqual([k.vendor for k in each.shadowed], ["KEY_8"])
+
     def test_without_a_layout_only_canonical_names_pass(self) -> None:
         (table,) = rockchip_tables(ROCKCHIP)
         self.assertEqual([k.vendor for k in remote(table, []).waiting()], ["KEY_REPLY", "KEY_F13"])
@@ -92,31 +114,46 @@ class Keys(unittest.TestCase):
 
 class Render(unittest.TestCase):
     def test_keymap_holds_every_remote_under_one_protocol(self) -> None:
-        plain = remote(Table("a", 0xFB04, ((0x08, "KEY_POWER"),), android=False), [])
-        extended = remote(Table("b", 0xFB05, ((0x08, "KEY_MUTE"),), android=False), [])
+        plain = remote(Table("a", 0xFB04, ((0x08, "KEY_POWER"),), Vendor.ROCKCHIP), [])
+        extended = remote(Table("b", 0xFB05, ((0x08, "KEY_MUTE"),), Vendor.ROCKCHIP), [])
         text = keymap("rc-test-box", "Test Box", [plain, extended])
         for line in ("{ 0x0408, KEY_POWER }", "{ 0x5fb08, KEY_MUTE }", "RC_PROTO_NEC,", "test_box"):
             with self.subTest(line=line):
                 self.assertIn(line, text)
 
     def test_one_scancode_two_keys_is_refused(self) -> None:
-        first = remote(Table("a", 0xFB04, ((0x08, "KEY_POWER"),), android=False), [])
-        second = remote(Table("b", 0xFB04, ((0x08, "KEY_MUTE"),), android=False), [])
+        first = remote(Table("a", 0xFB04, ((0x08, "KEY_POWER"),), Vendor.ROCKCHIP), [])
+        second = remote(Table("b", 0xFB04, ((0x08, "KEY_MUTE"),), Vendor.ROCKCHIP), [])
         with self.assertRaises(Conflict):
             scancodes([first, second])
 
     def test_key_tables_invert_back(self) -> None:
         (table,) = rockchip_tables(ROCKCHIP)
         text = key_tables([remote(table, [{232: "DPAD_CENTER"}])])
-        self.assertIn("<0xf7 KEY_POWER>, <0xec KEY_OK>;", text)
+        self.assertIn("<0xf7 KEY_POWER>, <0xec KEY_OK>, <0x8c KEY_F13>;", text)
         self.assertEqual(
             rockchip_tables(text.replace("ir_key1 {", "\t\tir_key1 {"))[0].usercode, 0xFB04
         )
 
+    def test_key_tables_refuse_what_the_vendor_driver_cannot_hold(self) -> None:
+        for table in (
+            Table("ir_key1", 0xFB04, tuple((c, "KEY_1") for c in range(61)), Vendor.ROCKCHIP),
+            Table("ir_key2", 0xFB04, tuple((c % 2, "KEY_1") for c in range(61)), Vendor.ROCKCHIP),
+            Table("customer_ir_fb04.kl", 0xFB04, ((0x08, "POWER"),), Vendor.ALLWINNER),
+        ):
+            with self.subTest(table=table.source), self.assertRaises(Conflict):
+                key_tables([remote(table, [])])
+
+    def test_key_tables_hold_sixty_keys(self) -> None:
+        table = Table("ir_key1", 0xFB04, tuple((c, "KEY_1") for c in range(60)), Vendor.ROCKCHIP)
+        self.assertEqual(key_tables([remote(table, [])]).count("KEY_1>"), 60)
+
 
 class Mainline(unittest.TestCase):
     def test_a_keymap_holding_half_the_scancodes_matches(self) -> None:
-        each = remote(Table("t", 0xFE01, ((0x40, "KEY_POWER"), (0x13, "KEY_OK")), False), [])
+        each = remote(
+            Table("t", 0xFE01, ((0x40, "KEY_POWER"), (0x13, "KEY_OK")), Vendor.ROCKCHIP), []
+        )
         with tempfile.TemporaryDirectory() as folder:
             nec = ".rc_proto = RC_PROTO_NEC,\n"
             written(Path(folder), "rc-x.c", nec + "{ 0x140, KEY_POWER },\n{ 0x199, KEY_OK },\n")

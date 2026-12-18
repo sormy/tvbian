@@ -28,8 +28,9 @@ run.
    radio UART, Ethernet) come from this factory tree, the image's files and the photos, each naming
    its source. A sibling's value is a question, not a row: ask, never guess or eliminate. Search the
    tree and the image's settings files before calling a part absent. If no `dtcx` base reads this
-   vendor's kernel, add the base and its translation first (`trees.md`, `family.md` step 7). A
-   remote's keymap uses `docs/remote-keymap.md`'s canonical keys.
+   vendor's kernel, add the base and its translation first (`trees.md`, `family.md` step 7). The
+   remotes come from `src/remote-mapper`: every remote stock knows, each key canonical, a keymap for
+   mainline and the `ir_keyN` nodes for Rockchip's vendor kernel.
 7. **Build**: `./build.sh loader <board>`, `uboot <board>`, `board <board>`, `image <board>`.
 8. **Review before it ships**, a second pass over everything the image writes: every hunk of the
    patches read against this factory tree, every per-board row against its named source, the loader
@@ -69,7 +70,7 @@ Allwinner, a PhoenixSuit `IMAGEWTY` image, unencrypted where it starts `IMAGEWTY
 | DRAM tables          | `sys_config.fex`: `[dram_para]`, `[dram_paraN]`, `[dram_select_para]` |
 | PMIC boot voltages   | `sys_config.fex` `[power_sply]`, 1000000 + mV                         |
 | recovery key         | `sys_config.fex` `[key_boot_recovery]`, where the tree has none       |
-| remote keymap        | `super.fex` `system_a`: `/system/usr/keylayout/customer_ir_<addr>.kl` |
+| remote keymaps       | `super.fex`, sparse: `simg2img`, then `remote-mapper layouts`         |
 | kernel               | `boot.fex`'s banner; `vmlinux.fex`, bzip2 over a tar of the vmlinux   |
 | radio files          | `super.fex`, Android sparse: `vendor_a`'s `/etc/firmware/`            |
 | public DRAM settings | U-Boot's sunxi DRAM defconfigs                                        |
@@ -78,8 +79,8 @@ Allwinner, a PhoenixSuit `IMAGEWTY` image, unencrypted where it starts `IMAGEWTY
   header's word at 0x3c.
 - `vmlinux.fex` is the vendor kernel with its symbols. `llvm-objdump` shows what its drivers do,
   such as how it picks the CPU's speed bin or drives a front panel.
-- The remote's layout file is named after its NEC address, the vendor tree's `ir_addr_code`. It
-  covers every remote the vendor ships on that address, so it has more keys than one remote.
+- A remote's layout file, `customer_ir_<usercode>.kl`, is named after its NEC address. It covers
+  every remote the vendor ships on that address, so it has more keys than one remote.
 - `[dram_select_para]` picks a table by strap pins; which one a box runs is what its eMMC copy
   trained, and an image may change one table and not the others.
 
@@ -121,10 +122,10 @@ then low per bit is the clock.
 - **A property's name is not its wiring**: a vendor driver can ignore its node, or name its pins the
   other way round. Where its log disagrees with the tree, its code decides (above). An unexplained
   disagreement is a question, never a note the row ships past.
-- **A remote's table is picked by its keys, never by elimination**: the one factory table holding
-  exactly the photo's buttons is normalized, the others stay the factory's. Where several fit, all
-  stay the factory's; the usercode, from the driver's `code_print`, is one owner step on the todo
-  page.
+- **Every remote stock knows is mapped, not the one in the photo**: a batch may ship any of them.
+  The photo's remote names the keys `remote-mapper` leaves waiting, such as its app buttons; which
+  table is the bundled one, where several fit, is the driver's `code_print`, one owner step on the
+  todo page.
 - **An image can be older than the boards in the field.** Its driver and firmware dates against an
   owner's boot log show it; read a chip's revision from that log, not from what the image supports.
 - **A node is not a part, a name not a use**: every factory tree enables `sdmmc`, slot or not; a

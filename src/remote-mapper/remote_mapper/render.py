@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from remote_mapper.keys import Protocol, Remote
-from remote_mapper.tables import COMMAND
+from remote_mapper.tables import COMMAND, Vendor
 
+VENDOR_KEYS = 60
 KEYMAP = """\
 // SPDX-License-Identifier: GPL-2.0+
 
@@ -83,10 +84,22 @@ def keymap(name: str, title: str, remotes: list[Remote]) -> str:
 
 
 def key_tables(remotes: list[Remote]) -> str:
-    """The vendor kernel's `ir_keyN` nodes, each command inverted as its driver reads it."""
+    """Rockchip's vendor kernel's `ir_keyN` nodes, stock's with canonical keys.
+
+    Its driver reads each command inverted, and at most `MAX_NUM_KEYS` (60) keys a table, unchecked:
+    more overrun the next table. A key with no canonical one keeps stock's: a key left out is dead.
+    """
     nodes: list[str] = []
     for remote in remotes:
-        pairs = ", ".join(f"<{~k.command & COMMAND:#04x} {k.canonical}>" for k in remote.mapped())
+        if remote.table.vendor is not Vendor.ROCKCHIP:
+            raise Conflict(f"{remote.table.source}: only Rockchip's vendor kernel takes ir_keyN")
+        if len(remote.table.keys) > VENDOR_KEYS:
+            raise Conflict(
+                f"{remote.table.source}: {len(remote.table.keys)} keys, the driver holds 60"
+            )
+        pairs = ", ".join(
+            f"<{~k.command & COMMAND:#04x} {k.canonical or k.vendor}>" for k in remote.keys
+        )
         nodes.append(
             f"{remote.table.source} {{\n"
             f"\trockchip,usercode = <{remote.table.usercode:#06x}>;\n"

@@ -95,6 +95,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **The vendor IR driver's power-key wake codes fit the PWM**: `rockchip_pwm_remotectl` writes
+      each table's `KEY_POWER` to the PWM's capture registers, 10 of them, 16 on PWM v4, and checks
+      the limit only after a write. The HK1's tree holds 12 across 11 tables. Probe: the RK3528
+      PWM's version, as the driver reads it; on v4 all 12 fit.
+
 - [ ] **The front panel's USB icon on the vendor kernels**: 6.1 and 6.12 build no
       `CONFIG_USB_LEDS_TRIGGER_USBPORT`, so `tvb-base`'s icon script leaves a panel's `usb` icon
       dark; next2 builds it as a module.
