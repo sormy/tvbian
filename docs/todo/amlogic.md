@@ -163,10 +163,15 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **HDMI 4096x2160@60 and YCbCr 4:2:0 on request**: mainline `meson` refuses the DCI 4K mode,
       and offers no colour-format property, so a client cannot ask for 4:2:0 to reach 4K60 at 10
       bits.
-- [ ] **Deep suspend, woken by a remote**: the GXLX2 offers `s2idle` only. Armbian's edge 7.3
-      (2026-12-17) carries `general-add-Amlogic-Meson-GX-PM-Suspend.patch` (system suspend through
-      GX's own PSCI `CPU_SUSPEND` argument) and `meson-gx-dts-add-support-for-GX-PM-and-VRTC.patch`:
-      next, try them on the M20.
+- [ ] **Deep suspend, woken by a remote**: the GXLX2 offers `s2idle` only. With Armbian's
+      `general-add-Amlogic-Meson-GX-PM-Suspend` and a tree with `system-suspend` and
+      `amlogic,meson-vrtc` (2026-12-18, 6.18.68 debug by `kexec_once.py`), `mem_sleep` offers `deep`
+      and the vRTC registers. `rtcwake -m mem -s 30` first fails at `mt7663s`, whose suspend times
+      out (`-110`); with it and `btmtksdio` unloaded the box suspends and never comes back, the 30 s
+      alarm unanswered, until a power cycle. The vendor's `amlogic, pm` node also names an
+      `exit_reg` (`0xc810023c`) and shares the vRTC's `0xc81000a8` as its `debug_reg`: the vendor
+      hands BL30 more than the PSCI call. Next: 👤 the remote's power key while suspended; the
+      vendor's GX `pm.c` for what it writes before `CPU_SUSPEND`.
 - [ ] **A DRM writeback connector on the VPU's VDIN1 loopback**, so a stream captures the whole
       screen, video planes included, with no GPU copy, as the Rockchip and Allwinner boxes do.
 - [ ] **`meson-venc`'s H.264 takes a screen capture's RGB**: its MFDIN converts 32-bit RGBX to YUV
