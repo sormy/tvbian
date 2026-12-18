@@ -183,6 +183,11 @@ The order to a desk worth announcing, each step done before the next:
       audio buffer, with the audio track back. On next2 (the HK1, the 3518D) the same: VP9 under 57
       in 3 of 50 plays, H.264 and HEVC 58.6 and up in 99 of 100, but one HEVC play with a frozen
       screen (`rk35xx-mainline.md`).
+- [ ] **A 4K60 video keeps 60 under a page element that changes**: browser.py's `--label`, a text
+      updated each second over the player, holds VP9 4K60 at 55.9 to 57.2 in `overlay`,
+      `fullscreen`, `page` and MSE on the HK1 (6.1.172, 2026-12-17), 3 to 4 dropped a second, where
+      without it they reach 59.6 to 60; a player's controls do the same on a site. Until then
+      `--label` numbers measure the label: its plays are no baseline.
 - [ ] **Chromium starts in a few seconds**: what it loads (`ldd`, `LD_DEBUG=statistics`) and what it
       does at start on a box, network calls, a first run, component updates and services nothing on
       a TV box uses, measured and cut. Appendix below.
