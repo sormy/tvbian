@@ -15,7 +15,7 @@ from functools import cached_property
 from pathlib import Path
 
 from canonical import Blob
-from dtcx import DROP, MESON_AO, MESON_EE, Base, compile_tree
+from dtcx import DROP, MESON_AO, MESON_EE, Base, Default, compile_tree
 from dts import Node, Source, walk
 from mainline import patched_soc, pin_functions
 from references import ENTRIES, REFERENCES, Dialect
@@ -285,8 +285,9 @@ def renumber_node(translation: Translation) -> list[str]:
 
 
 def defaults_node(target: Base) -> list[str]:
-    """The target's defaults in order: a value compiled, an alias's label, or a drop."""
-    defaults = target.defaults
+    """The target's defaults, then its fixes, in order: a value compiled, an alias's label, or a
+    drop. A fix's value is written whatever the vendor's: fixes.py checks that on known boards."""
+    defaults = target.defaults + [Default(f.node, f.prop, f.value) for f in target.fixes]
     valued = [d for d in defaults if d.value != DROP and not d.value.startswith("&")]
     compiled = compiled_values([d.value for d in valued], target) if valued else []
     values = {id(d): v for d, v in zip(valued, compiled)}

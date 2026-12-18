@@ -14,8 +14,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools/dtcx"))
 import dtcx  # noqa: E402
-from dtcx import Base, Default, compile_tree  # noqa: E402
+from dtcx import Base, Default, Fix, compile_tree  # noqa: E402
 from dts import Source  # noqa: E402
+from fixes import fixed  # noqa: E402
 from mainline import Mainline  # noqa: E402
 from rules import Translation, compile_rules  # noqa: E402
 from translate import translate  # noqa: E402
@@ -235,12 +236,16 @@ acme,ccu clock-output-names "ccu"
 &mmc0 mmc-pwrseq <&missing>
 /missing/node reg <1>
 """
+# a fix by a name with its unit address, written after the defaults
+FIXES = [Fix("clock@3001000", "clock-frequency", "<24000000>")]
 PIN_FUNCTIONS = {"PF0": {"mmc0", "gpio_in"}, "PF1": {"gpio_in"}, "PH0": {"uart0"}}
 Entry = tuple[str, str, str]
 
 
 def fixture_base(name: str) -> Base:
-    return Base(name, "fixture", "", defaults=Default.parse(DEFAULTS) if name == "target" else [])
+    if name != "target":
+        return Base(name, "fixture", "")
+    return Base(name, "fixture", "", fixes=FIXES, defaults=Default.parse(DEFAULTS))
 
 
 def dtc_on_path() -> None:
@@ -255,7 +260,7 @@ def translated_by_python(work: Path) -> tuple[Path, Counter[Entry]]:
     mainline = Mainline(Source.parse(MAINLINE))
     tree, report = translate(Source.parse(FACTORY), vocabulary, mainline, base, PIN_FUNCTIONS)
     out = work / "expected.dtb"
-    out.write_bytes(compile_tree(tree.render(), base.root, symbols=False))
+    out.write_bytes(compile_tree(fixed(tree.render(), base.fixes), base.root, symbols=False))
     entries: Counter[Entry] = Counter(
         (kind, what.split(VALUE)[0], place.split(VALUE)[0] or "/")
         for (kind, what), places in report.entries.items()

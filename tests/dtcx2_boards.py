@@ -19,6 +19,7 @@ sys.path.insert(0, str(REPO / "tools/dtcx"))
 from canonical import Blob  # noqa: E402
 from dtcx import Base, compile_tree  # noqa: E402
 from dts import Source  # noqa: E402
+from fixes import fixed  # noqa: E402
 from mainline import Mainline, patched_soc, pin_functions  # noqa: E402
 from rules import Translation, compile_rules  # noqa: E402
 from translate import translate  # noqa: E402
@@ -44,7 +45,8 @@ def bases(board: str) -> tuple[str, str] | None:
 
 
 def expected(board: str, source: str, target: str, work: Path) -> tuple[Path, Counter[Entry]]:
-    """translate.py's tree, compiled as build-dtb.sh compiles it, and its report."""
+    """translate.py's tree, its target's fixes written as build-dtb.sh writes them, compiled, and
+    its report."""
     blob = REPO / "boards" / board / "factory_board.dtb"
     factory = subprocess.run(
         [sys.executable, str(REPO / "tools/dtcx/dtcx.py"), "-n", source, str(blob)],
@@ -58,7 +60,7 @@ def expected(board: str, source: str, target: str, work: Path) -> tuple[Path, Co
     functions = pin_functions(vocabulary.pin_functions, base)
     tree, report = translate(Source.parse(factory), vocabulary, mainline, base, functions)
     out = work / f"{board}.expected.dtb"
-    out.write_bytes(compile_tree(tree.render(), base.root, symbols=False))
+    out.write_bytes(compile_tree(fixed(tree.render(), base.fixes), base.root, symbols=False))
     entries: Counter[Entry] = Counter(
         (kind, what.split(VALUE)[0], place.split(VALUE)[0] or "/")
         for (kind, what), places in report.entries.items()

@@ -63,7 +63,7 @@ A flattened device tree; `dtc -I dtb -O dts` shows one. Format 3:
 | `/references`      | references.py's model: a node per property, the vendor dialect's own  |
 | `/renumber`        | vendor-to-mainline numbers of cells dtcx names, a table a naming      |
 | `/pin-functions`   | each pin's mux functions, from mainline's pinctrl driver              |
-| `/defaults`        | the target's defaults in order, a `default-N` per line                |
+| `/defaults`        | the target's defaults, then its fixes, a `default-N` per line         |
 
 A rule node has `pattern`, `action`, `args` and `scope`, as the conf writes them. A rule whose
 arguments are DTS value text, `implies` and `clock … as`, also has `value`, its bytes compiled with
@@ -81,7 +81,8 @@ their provider, Meson's pins by bank. dtcx2 renumbers the vendor tree as it read
 pattern's cell is compiled renumbered.
 
 A `default-N` has `node` and `prop` as the line writes them, then `value` with `value-at` and
-`value-labels` as a rule's, `path-label` for an alias, or `drop`.
+`value-labels` as a rule's, `path-label` for an alias, or `drop`. A `fix` line is one too, its value
+written whatever the vendor's: refusing an unexpected value is `fixes.py`'s, on known boards.
 
 ### Detection
 
@@ -98,7 +99,7 @@ in mainline's tree (by label, under its counterpart parent, by its CPU address o
 properties by their rules, its children. Then the passes after the walk, in `translate.py`'s order:
 aliases, mainline's properties and nodes where the vendor's lack them, relocation under mainline's
 parents, conversions, unthrottled cooling maps, shells and unselected pin groups dropped, the
-target's defaults.
+target's defaults and fixes.
 
 A reference is kept as the node it names, not a number. When the tree is whole, each one is bound as
 dtc binds the translated text: by the label the text spells (the vendor's label through the `label`
@@ -124,7 +125,7 @@ drops each `/omit-if-no-ref/` node nothing references.
 | rules compiler, detection, translation | ✅ the fixture's tree and report equal translate.py's     |
 | the factory trees                      | ✅ tree and report equal translate.py's, on all 10 boards |
 | detection on the factory trees         | ✅ each board its own base, mainline none                 |
-| `fix` lines of the target base         | not applied yet: `fixes.py` runs after a board's patch    |
+| `fix` lines of the target base         | ✅ written after the defaults, as `fixes.py` writes them  |
 | U-Boot command                         | not written                                               |
 
 The open work is in `docs/todo/generic-image.md`.

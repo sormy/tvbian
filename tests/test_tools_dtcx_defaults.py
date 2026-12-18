@@ -44,6 +44,7 @@ class DefaultsTest(unittest.TestCase):
         for line, expected in [
             ('&uart0 status "okay"', '\t\tstatus = "okay";\n\t\tclock-frequency'),
             ("acme,wdt timeout-sec <30>", "\t\ttimeout-sec = <30>;\n\t};"),
+            ("watchdog@2000 timeout-sec <30>", "\t\ttimeout-sec = <30>;\n\t};"),
             ("&wdt always-running", "\t\talways-running;\n"),
             ("&uart0 status none", 'serial@1000 {\n\t\tcompatible = "acme,uart";\n\t\tclock'),
             ('/chosen stdout-path "serial0:115200n8"', 'chosen {\n\t\tstdout-path = "serial0'),

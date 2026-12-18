@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-/* The target's defaults, in their order: what every board on it carries, set on the translated
- * tree, as translate.py's defaulted() does. */
+/* The target's defaults, then its fixes, in their order: what every board on it carries, set on
+ * the translated tree, as translate.py's defaulted() and then fixes.py do. */
 #include <string.h>
 #include "translate.h"
 
@@ -108,9 +108,13 @@ static void apply(struct translator *t, const void *blob, int offset)
 			set(t, node, value, drop);
 		return;
 	}
-	for (struct node *n = next_in_walk(t->out, t->out); n; n = next_in_walk(n, t->out))
-		if (target[0] == '&' ? has_label(n, target + 1) : compatible_with(t, n, target))
+	for (struct node *n = next_in_walk(t->out, t->out); n; n = next_in_walk(n, t->out)) {
+		bool named = target[0] == '&' ? has_label(n, target + 1) :
+			     !strcmp(n->name, target) || compatible_with(t, n, target);
+
+		if (named)
 			set(t, n, value, drop);
+	}
 }
 
 void defaulted(struct translator *t)

@@ -190,11 +190,11 @@ default where it must. dtcx2 applies the same lines, so a box with no patch gets
 
 A line is `<node> <prop> [value]`:
 
-| Node         | Names                                                  |
-| ------------ | ------------------------------------------------------ |
-| `&label`     | the node with that label                               |
-| `/path`      | that node, created where only its last name is missing |
-| a compatible | every node with it                                     |
+| Node     | Names                                                  |
+| -------- | ------------------------------------------------------ |
+| `&label` | the node with that label                               |
+| `/path`  | that node, created where only its last name is missing |
+| other    | every node with that compatible, or that name and unit |
 
 | Value    | Writes                                |
 | -------- | ------------------------------------- |
@@ -205,7 +205,8 @@ A line is `<node> <prop> [value]`:
 
 A line whose node is missing, or whose value names a label the tree lacks, is skipped. A default any
 board on the target contradicts is not one: a board without the value, its block fitted, keeps it
-out. Unlike a `fix`, a default never stops the build.
+out. Unlike a `fix`, a default never stops the build. dtcx2 writes the target's `fix` lines after
+its defaults.
 
 ## Comparing trees: semdiff.py
 

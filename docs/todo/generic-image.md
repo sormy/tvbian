@@ -5,7 +5,6 @@ into the kernel's dialect, and boots one kernel for every family.
 
 - [ ] GXL's `detect` marker for S905X and S905W vendor trees: `amlogic,meson-gxlx-periphs-pinctrl`
       marks the S905L only, and the S905X's vendor compatible is mainline's too.
-- [ ] dtcx2 applies the target base's `fix` lines, as `fixes.py` does after a board's patch.
 - [ ] A U-Boot command that finds the stock tree on the eMMC, translates it, and boots with it;
       `board.dtb` where the box is known.
 - [ ] A box no rule covers boots degraded, never wrong: a vendor node without a proven rule is left
@@ -31,11 +30,11 @@ on the box, blocks not fitted, a front panel. LED colours count too, but change 
 has its `label`. `canonical.py` counts it against each `board.dtb`, 2026-12-18, the name's two lines
 included:
 
-| Target     | Without defaults | With them |
-| ---------- | ---------------- | --------- |
-| H616 6.18  | 25 to 41         | 12 to 28  |
-| RK3528 7.3 | 6 to 21          | 4 to 19   |
-| GXL 6.18   | 24               | 23        |
+| Target     | Translated alone | With defaults and fixes |
+| ---------- | ---------------- | ----------------------- |
+| H616 6.18  | 25 to 41         | 12 to 28                |
+| RK3528 7.3 | 6 to 21          | 4 to 19                 |
+| GXL 6.18   | 24               | 21                      |
 
 Booting a known box on its translated tree without its patch, by `kexec_once.py --tree`, measures
 what the rest costs; the H313 is the first candidate.

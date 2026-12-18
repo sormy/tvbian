@@ -203,7 +203,8 @@ class Fix:
 @dataclass
 class Default:
     """`prop = value` on the node `node` names: `&label`, a `/path`, created where only its last
-    name is missing, or a compatible; an empty value writes a flag, `none` drops the property."""
+    name is missing, else a compatible or a name with its unit address; an empty value writes a
+    flag, `none` drops the property."""
 
     node: str
     prop: str
