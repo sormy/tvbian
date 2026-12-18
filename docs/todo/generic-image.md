@@ -10,6 +10,8 @@ Once it boots every board we have, it replaces the per-board images; board direc
       vendor's 6.1 today), H616's first stage reads the box's DRAM settings, and known boxes switch
       to their own package. Until then `./build.sh image <board>` is the generic image with that
       board's package installed.
+- [ ] The import route deprecated (`docs/bring-up/import.md`, `docs/board-import.local.md`) once the
+      generic image boots a box we have never seen; its loader and DRAM items go with it.
 - [ ] GXL's `detect` marker for S905X and S905W vendor trees: `amlogic,meson-gxlx-periphs-pinctrl`
       marks the S905L only, and the S905X's vendor compatible is mainline's too.
 - [ ] A U-Boot command that finds the stock tree on the eMMC, translates it, and boots with it;

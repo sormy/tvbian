@@ -9,7 +9,7 @@ folder is the whole procedure: this file, read whole first, then one phase at a 
 | chip   | a Wi-Fi, BT or other chip has no driver          | as a board, with `chip.md` before `finish.md`         |
 | family | the SoC family is new                            | `contact.md`, `family.md`, then as a board            |
 | alias  | a listed board's hardware, another name          | `alias.md` alone                                      |
-| import | no box, a similar board here, its stock image    | `import.md` alone                                     |
+| import | no box, a similar board here, its stock image    | `import.md` alone, until the generic image works      |
 | otg    | the box in hand, no serial, a similar board here | `otg.md`, then as a board from `trees.md`             |
 
 **A board of a known family with known chips is mostly authoring**: its trees (`trees.md`) and its
