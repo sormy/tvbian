@@ -36,6 +36,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **VC-1 Advanced through VA exact in every run**: `va.decode.vc1-ap` fell to 13.5 dB once on
+      the M20 (2026-12-18, 6.18.68 debug with `meson-codecs` 0085/0086, which leave VC-1's NM12
+      untouched), where the same box passed 60 of 60 exact hours earlier. Seen once. Next: the suite
+      again on that kernel, then on the released one.
 - [ ] **Aborted H.264 sessions never hang the box**: Medium: it takes hours of decoding stalled and
       aborted H.264 sessions, which normal playback does not do. Twice on 2026-12-15 the M20
       (6.18.68-1) reset by its watchdog mid-way through the VA suite, once after
