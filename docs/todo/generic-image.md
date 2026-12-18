@@ -57,6 +57,10 @@ Once it boots every board we have, it replaces the per-board images; board direc
       with the facts Linux reads (the radio's SDIO ID, `PIO_POW_VAL`, the Ethernet PHY's ID); a
       known box gets `tvb-<board>`. It saves stock's trees and boot package into the new system
       before it overwrites them.
+- [ ] ⚡ The SWT6621S's plain NV name: with no board compatible, the driver's
+      `SWT6621S_NV_SDIO.<compatible>.bin` is unmatched and it falls back to `SWT6621S_NV_SDIO.bin`,
+      which nothing installs. `tvb-firmware-swt6621s` links it to the default variant; a board's own
+      link still wins. The default is open (`swt6621s.md`).
 - [ ] Remote keymaps out of the kernel, as mainline's rc-core loads them: every tree's
       `linux,rc-map-name` is `rc-tvbian`, a default; `src/remote-mapper` writes each board's map as
       an `ir-keytable` TOML, which `tvb-<board>` installs with its `rc_maps.cfg` line; the keymap
