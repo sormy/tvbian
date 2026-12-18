@@ -150,7 +150,7 @@ linux/libreelec/allwinner/0014-mmc-sunxi-fix-unusuable-eMMC-on-some-H6-boards-by
 linux/libreelec/allwinner/0019-mmc-sunxi-Preserve-regulator-errors-in-set_ios.patch
 linux/libreelec/allwinner/0020-mmc-sunxi-Propagate-reset-lookup-errors.patch
 linux/libreelec/allwinner/0022-mmc-sunxi-Handle-runtime-resume-failures.patch
-linux/tvbian/allwinner/0023-mmc-sunxi-Avoid-duplicate-reset-during-suspend.patch
+linux/libreelec/allwinner/0023-mmc-sunxi-Avoid-duplicate-reset-during-suspend.patch
 linux/libreelec/allwinner/0024-mmc-sunxi-Set-the-IDMA-DMA-mask.patch
 linux/libreelec/allwinner/0025-mmc-sunxi-Build-IDMA-descriptors-from-mapped-SG-list.patch
 linux/libreelec/allwinner/0026-mmc-sunxi-Distinguish-CRC-and-timeout-errors.patch

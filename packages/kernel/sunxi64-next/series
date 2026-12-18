@@ -1,6 +1,6 @@
 linux/libreelec/allwinner/0001-Input-axp20x-pek-allow-wakeup-after-shutdown.patch
 linux/libreelec/allwinner/0002-clk-Implement-protected-clocks-for-all-OF-clock-prov.patch
-linux/tvbian/allwinner/0003-Revert-clk-qcom-Support-protected-clocks-property.patch
+linux/libreelec/allwinner/0003-Revert-clk-qcom-Support-protected-clocks-property.patch
 linux/libreelec/allwinner/0004-ARM-dts-sunxi-h3-h5-Protect-SCP-clocks.patch
 linux/libreelec/allwinner/0005-arm64-dts-allwinner-a64-Protect-SCP-clocks.patch
 linux/libreelec/allwinner/0006-arm64-dts-allwinner-h6-Protect-SCP-clocks.patch
@@ -23,7 +23,7 @@ linux/libreelec/allwinner/0018-arm64-dts-allwinner-h6-Add-GPU-OPP-to-all-boards.
 linux/libreelec/allwinner/0019-mmc-sunxi-Preserve-regulator-errors-in-set_ios.patch
 linux/libreelec/allwinner/0020-mmc-sunxi-Propagate-reset-lookup-errors.patch
 linux/libreelec/allwinner/0022-mmc-sunxi-Handle-runtime-resume-failures.patch
-linux/tvbian/allwinner/0023-mmc-sunxi-Avoid-duplicate-reset-during-suspend.patch
+linux/libreelec/allwinner/0023-mmc-sunxi-Avoid-duplicate-reset-during-suspend.patch
 linux/libreelec/allwinner/0024-mmc-sunxi-Set-the-IDMA-DMA-mask.patch
 linux/libreelec/allwinner/0025-mmc-sunxi-Build-IDMA-descriptors-from-mapped-SG-list.patch
 linux/libreelec/allwinner/0026-mmc-sunxi-Distinguish-CRC-and-timeout-errors.patch
