@@ -1996,3 +1996,18 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   second; overlay 0.0, fullscreen 16.4 and MSE full 5.8, with no kernel error and CAPTURE set up
   (`NV12`, 10 slots, the driver wanting 7). The one failure, before the drop, got 9 of 10: Chromium
   gives up one buffer short.
+
+## 2026-12-18: the HEVC stall in Chromium's V4L2 decoder, on the M20
+
+- Revised meson-codecs 0039 (CAPTURE up to the codec's maximum): 40 of 40 HEVC and VP9 plays got
+  their buffers with no `drop_caches`. VP9 1080p60 10 of 10 at 59.9 to 60.4 decoded a second, VP9
+  4K60 10 of 10 at 55.8 to 60.7. HEVC stalled in 12 of 20, at 0, about 6 or about 16.
+- Chromium at `v4l2_stateful_video_decoder=4`, a stalled play: OUTPUT 2 of 2 and CAPTURE 4 of 10
+  queued to the driver, 12 frames decoded, then none. Chromium is not starving the decoder.
+- `meson_vdec` dynamic debug, the first stalled play: pictures 0 to 12 decoded, 0 to 9 output; 10
+  and 12 wait on 11 for display order. Then no packet entered the parser for 15 s, with both OUTPUT
+  buffers queued; the stop gave back buffers 7 and 9 (pictures 10 and 12).
+- Frame-based HEVC takes a packet only with a CAPTURE buffer ready. Of the 4 queued, 2 hold the
+  reordered pictures; the other 2 were not ready. `codec_hevc_hold_capture_buf` keeps a returned
+  buffer still referenced. HEVC reports `min_buffers` = the DPB size, 7; H.264 reports refs + 5. Not
+  measured: how many buffers were held back at the stall.
