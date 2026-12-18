@@ -2011,3 +2011,11 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   reordered pictures; the other 2 were not ready. `codec_hevc_hold_capture_buf` keeps a returned
   buffer still referenced. HEVC reports `min_buffers` = the DPB size, 7; H.264 reports refs + 5. Not
   measured: how many buffers were held back at the stall.
+- meson-codecs 0090's prints (`held reference`, `input waits`), one HEVC 1080p60 round on the M20:
+  at most 2 references held back (896 times 1, 557 times 2); input waited 2,176 times with 0 CAPTURE
+  ready and 2 to 4 pending, each wait cleared. The decoder stays inside the 7 it reports
+  (`max_dec_pic_buffering` 4 + 1 + `HEVC_DPB_BUFFER_MARGIN` 2), so a larger minimum is no fix.
+- No play deadlocked this round. The slow ones (`full` 16.4 a second, `mse.full` 5.8) were Chromium
+  asking for little: the `full` play's 15 s fed 315 packets, the decoder showed 311, then the test
+  closed the browser. They are the layouts that paint 0 frames with no screen; VP9 in the same
+  layouts decodes 60. The earlier round's play that stopped taking input is not reproduced here.
