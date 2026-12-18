@@ -29,6 +29,8 @@ folders.
 | `6.1/general-dw-wdt-2-check-reset-deassert-error`  | 6.1's probe unwinds by `goto out_disable_pclk`             |
 | `general-dw-wdt-6`                                 | its comment: remove, not devres, asserts the reset         |
 
-Not taken: Armbian's `dw-wdt-3`, which needs `devm_reset_control_get_optional_shared_deasserted()`
-and on 7.3.9 leaves a `goto out_assert_rst` without its label; the rest of the series stands without
-it. On Rockchip's 6.1 and 6.12, `pl330-01`, `-02` and `-05`: Rockchip's driver has them.
+On 7.3 (`rk35xx-next2`) Armbian's whole series applies: `7.3/general-dw-wdt-3`, which needs
+`devm_reset_control_get_optional_shared_deasserted()`, and Armbian's own `7.3/general-dw-wdt-6`
+after it; our `watchdog-dw-wdt-stop-at-power-off` follows them as its `7.3` copy, returning where
+`dw-wdt-3` removed the `out_assert_rst` label. The 6.x kernels lack that helper and keep the series
+without `-3`. On Rockchip's 6.1 and 6.12, `pl330-01`, `-02` and `-05`: Rockchip's driver has them.

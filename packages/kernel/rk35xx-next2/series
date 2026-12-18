@@ -45,7 +45,7 @@ linux/tvbian/rockchip/media-rga-rk3528-formats.patch
 linux/tvbian/rockchip/media-rga-csc-quantization.patch
 linux/tvbian/rockchip/media-rockchip-iep2.patch
 linux/tvbian/rockchip/pmdomain-rockchip-skip-qos-idle-only.patch
-linux/tvbian/rockchip/pmdomain-clear-failed-clock.patch
+linux/armbian/rockchip/general-pmdomain-rockchip-put-only-the-clocks-that-were-got.patch
 linux/tvbian/rockchip/devfreq-rockchip-dfi-rk3528.patch
 linux/tvbian/rockchip/devfreq-rockchip-dfi-ddr3.patch
 linux/tvbian/rockchip/devfreq-skip-suspended-device.patch
@@ -155,7 +155,6 @@ linux/tvbian/rockchip/dt-bindings-rockchip-pm-config-virtual-poweroff.patch
 linux/tvbian/rockchip/soc-rockchip-pm-config-virtual-poweroff.patch
 linux/tvbian/rockchip/dt-bindings-rockchip-ir-power-key.patch
 linux/tvbian/rockchip/soc-rockchip-ir-power-key.patch
-linux/tvbian/rockchip/watchdog-dw-wdt-stop-at-power-off.patch
 linux/tvbian/rockchip/drm-rockchip-vop2-rk3528-sdr2hdr-colorop.patch
 linux/tvbian/rockchip/drm-colorop-hlg-inv-eotf.patch
 linux/tvbian/rockchip/drm-rockchip-vop2-rk3528-sdr2hlg.patch
@@ -197,10 +196,12 @@ linux/armbian/common/7.3/general-pl330-05-fix-unbalanced-power-down.patch
 linux/armbian/common/7.3/general-pl330-06-fix-buffer-underruns.patch
 linux/armbian/common/general-dw-wdt-1-deassert-reset-before-register-access.patch
 linux/armbian/common/general-dw-wdt-2-check-reset-deassert-error.patch
+linux/armbian/common/7.3/general-dw-wdt-3-use-devm-reset-control-deasserted.patch
 linux/armbian/common/general-dw-wdt-4-hold-reset-across-suspend.patch
 linux/armbian/common/general-dw-wdt-5-clean-up-resume-error-paths.patch
-linux/armbian/common/general-dw-wdt-6-keep-reset-deasserted-on-failed-resume.patch
+linux/armbian/common/7.3/general-dw-wdt-6-keep-reset-deasserted-on-failed-resume.patch
 linux/armbian/common/general-dw-wdt-7-fail-suspend-if-reset-assert-fails.patch
+linux/tvbian/rockchip/7.3/watchdog-dw-wdt-stop-at-power-off.patch
 linux/tvbian/rockchip/media-rkvdec-test-failure.patch @debug
 linux/tvbian/rockchip/media-hantro-vdpu2-test-failure.patch @debug
 linux/tvbian/rockchip/media-rockchip-vdpp-test-failure.patch @debug

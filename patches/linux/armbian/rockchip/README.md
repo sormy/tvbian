@@ -244,6 +244,7 @@ Status: Armbian's own marker where it has one; the rest are downstream in Armbia
 | `rocket-rk356x-10-accel-rocket-Return-the-error-when-a-job-of-a-submit.patch`             |                        | accel: rocket: Return the error when a job of a submit fails                                                                    |
 | `rocket-rk356x-12-arm64-dts-rockchip-rk356x-Use-the-RK3568-IOMMU-compa.patch`             |                        | arm64: dts: rockchip: rk356x: Use the RK3568 IOMMU compatible for the NPU MMU                                                   |
 | `media-rkvdec-clocks-runtime-pm.patch`                                                    | armbian/linux-rockchip | media: rkvdec: Leave the clocks to runtime PM                                                                                   |
+| `general-pmdomain-rockchip-put-only-the-clocks-that-were-got.patch`                       | ARCHEOLOGY             | rockchip64: pmdomain: put only the clocks that were got; it replaced ours                                                       |
 | `7.3/rk3576-npu-v14.patch`                                                                | adapted                | accel/rocket: request the core clocks by name: its IOMMU binding hunk merged with ours                                          |
 | `rk3588-npu-dvfs-v2.patch`                                                                |                        | accel/rocket: keep core slots stable across unbind and rebind                                                                   |
 | `rocket-rk356x-01-accel-rocket-Introduce-per-SoC-rocket_soc_data.patch`                   |                        | accel: rocket: Introduce per-SoC rocket_soc_data                                                                                |
@@ -266,8 +267,6 @@ changes; otherwise upstream changed under them. A todo in `docs/todo/rk35xx.md`.
 | `board-h96-max-v58-ir-01-media-rc-keymap.patch`                                    | collides with ours: `drivers/media/rc/keymaps/Makefile`                            |
 | `general-add-hdmi-mks-ips50-resolutions.patch`                                     | collides with ours: `drivers/phy/rockchip/phy-rockchip-inno-hdmi.c`                |
 | `general-cryptov1-trng.patch`                                                      | collides with ours: `drivers/crypto/Kconfig`                                       |
-| `general-dw-wdt-3-use-devm-reset-control-deasserted.patch`                         | collides with ours: `drivers/watchdog/dw_wdt.c`                                    |
-| `general-pmdomain-rockchip-put-only-the-clocks-that-were-got.patch`                | collides with ours: `drivers/pmdomain/rockchip/pm-domains.c`                       |
 | `general-v4l2-iep-driver.patch`                                                    | collides with ours: `drivers/media/platform/rockchip/Kconfig`                      |
 | `media-0003-rk3568-disable-hantro-h264.patch`                                      | collides with ours: `drivers/media/platform/verisilicon/hantro_drv.c`              |
 | `rk3328-add-dmc-driver.patch`                                                      | collides with ours: `drivers/devfreq/Kconfig`                                      |

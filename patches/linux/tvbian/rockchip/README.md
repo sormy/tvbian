@@ -231,9 +231,12 @@ idle-only domains (VPU, VO, RKVENC), which have no power switch. Without it, pow
 faulted at the PMU acknowledgement offset `0x1120`. Its companion, skipping a deferring domain, is
 not carried: RK3528's GPU domain defers on the CRU, and skipped it never registers.
 
-`pmdomain-clear-failed-clock.patch` clears an error pointer before bulk clock cleanup. It addresses
-the observed `__clk_put` warning on deferred probe. Selected by next2: the same deferred probe now
-leaves taint at zero and produces no `__clk_put` warning.
+Armbian's `general-pmdomain-rockchip-put-only-the-clocks-that-were-got` replaced ours
+(`pmdomain-clear-failed-clock`): the same fix, an error pointer kept from `clk_bulk_put()`, plus
+`dev_err_probe()`, so the HK1 no longer logs "failed to get clk" each boot (2026-12-18).
+
+`7.3/watchdog-dw-wdt-stop-at-power-off.patch` is ours on top of Armbian's 7.3 `dw-wdt` series, which
+takes the reset into devres: probe returns where the 6.x copy unwinds to `out_assert_rst`.
 
 `media-v4l2-afbc-formats.patch` is Benjamin Gaignard's "[RFC v2] media: Add AFBC pixel formats"
 (linux-media, 2026-04-17), rebased to 7.3.4: the fill hook sits in `v4l2_fill_pixfmt_mp_aligned`,
@@ -268,9 +271,8 @@ from the series order and confirmed when the patch is prepared.
   RK3576 half)
 - IOMMU: `iommu-rockchip-reset-a-bank-stuck-on-a-fault`, `iommu-rockchip-attach-only` with
   `dt-bindings-rockchip-iommu-dlr`
-- Power, clocks, devfreq: `pmdomain-clear-failed-clock`, `devfreq-skip-suspended-device`,
-  `devfreq-rockchip-dfi-ddr3`, `drm-lima-devfreq-cooling-energy-model`,
-  `regulator-pwm-reach-the-requested-minimum`
+- Power, clocks, devfreq: `devfreq-skip-suspended-device`, `devfreq-rockchip-dfi-ddr3`,
+  `drm-lima-devfreq-cooling-energy-model`, `regulator-pwm-reach-the-requested-minimum`
 - Sound: `asoc-hdmi-codec-jack-type`, `asoc-simple-card-link-jacks`, `asoc-rockchip-sai-tdm-lanes`,
   `asoc-rockchip-sai-12k-24k`
 - RK3528 blocks mainline already describes: `arm64-dts-rk3528-reboot-mode`,
