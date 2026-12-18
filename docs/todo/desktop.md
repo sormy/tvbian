@@ -166,10 +166,15 @@ The order to a desk worth announcing, each step done before the next:
       `media`) shows its BeginFrames come from its own 16.7 ms timer, steady in every play, and a
       failing play skips the draw at more of them: draw gaps of 29 ms or more are 4 and 11% of
       frames in two failing plays, 1% in two clean ones. Its swaps are throttled, waiting on labwc's
-      acknowledgement, in most frames of every play. Next: the timer's phase against labwc's flips,
-      failing against clean, Chromium's trace and the flips on one clock. On next2 (the HK1, the
-      3518D) the same: VP9 under 57 in 3 of 50 plays, H.264 and HEVC 58.6 and up in 99 of 100, but
-      one HEVC play with a frozen screen (`rk35xx-mainline.md`).
+      acknowledgement, in most frames of every play. The timer is locked to labwc's flips (81 to 93%
+      of ticks 0 to 2 ms after one), and the deadline, swap and presentation fall alike in failing
+      and clean plays; decode submits too (median 1.6 to 1.9 ms). Before a missed draw the renderer
+      had submitted a new video frame in all but 0 to 9 of 14 to 67 a trace, after an early swap as
+      often as a late one: viz holds a fresh frame and skips the refresh. Next: per missed draw, the
+      frame's way through viz (`Surface::CommitFrame`, `ActivateFrame`, the deadline,
+      `Swap throttled`). On next2 (the HK1, the 3518D) the same: VP9 under 57 in 3 of 50 plays,
+      H.264 and HEVC 58.6 and up in 99 of 100, but one HEVC play with a frozen screen
+      (`rk35xx-mainline.md`).
 - [ ] **Chromium starts in a few seconds**: what it loads (`ldd`, `LD_DEBUG=statistics`) and what it
       does at start on a box, network calls, a first run, component updates and services nothing on
       a TV box uses, measured and cut. Appendix below.

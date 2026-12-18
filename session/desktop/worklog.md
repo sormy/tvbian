@@ -1851,3 +1851,13 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   `mse.page` (failed) 41 of 382, `overlay` (failed) 12 of 332, `fullscreen` 6 of 494, `mse.overlay`
   3 of 507. `Swap throttled` falls inside 149 to 417 of the normal gaps in every trace, and inside 1
   to 22 of the long ones. 15 of `mse.page`'s 41 long gaps hold no `VaapiVideoDecoder::Decode`.
+- A round with the startup trace and `perf record -e drm:drm_vblank_event_delivered` together
+  (`overlay` 55.5 and `fullscreen` 56.5 failed). The trace's clock snapshots map it to
+  `CLOCK_MONOTONIC` (`to_monotonic()`). Against the flip before: `OnTimerTick` 0 to 2 ms in 81 to
+  93%, `OnBeginFrameDeadline` mostly 4 to 10, `DrawAndSwap`'s end 6 to 14, `WaitForPresentation`'s
+  end 2 to 4, alike in failing and clean plays. `VaapiWrapper::Execute_Locked` past the first 10%:
+  median 1.6 to 1.9 ms, at most one over 16 ms, in all eight traces; the 239 ms was startup.
+- Draw gaps over 25 ms a second: failing 2.8, 3.3, 4.5, 6.3; clean 1.5, 1.9, 2.0, 2.9. Before each,
+  `VideoFrameSubmitter::SubmitFrame` had sent a frame (by its `debug.frame`) not sent before in 14
+  of 14, 15 of 24, 22 of 24, 24 of 24, 32 of 32, 33 of 35, 58 of 60 and 59 of 67. The swap before a
+  missed draw ended under 9 ms after the flip in 52 to 78%, against 43 to 48% before a normal draw.
