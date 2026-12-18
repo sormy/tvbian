@@ -15,6 +15,7 @@ tools/dtcx/dtcx.py --strict <base> factory_uboot.dtb > factory_uboot.dts
 tools/dtcx/dtcx.py --render <base> board.dts > board.dts.new           # re-render a tree, unproven
 tools/dtcx/dtcx.py --include <base>                                    # the base's include root
 tools/dtcx/translate.py <source> <target> factory_board.dts > factory_board_translated.dts
+tools/dtcx/defaults.py <target> factory_board.dts > factory_board_defaulted.dts  # no translation
 tools/dtcx/semdiff.py <old.dtb> <new.dtb>                              # what changed, by meaning
 tools/dtcx/canonical.py [--base <base>] <a.dtb> <b.dtb>               # equal except phandle numbers
 tools/dtcx/devices.py [--all] board.dtb                                # a block described twice
@@ -189,16 +190,19 @@ the vendor kernel and why mainline needs none of it.
 
 A target base's `<target>.defaults.conf` holds what every board on that target carries where the
 block is fitted, learned from the boards' patches. `translate.py` writes it into each translated
-tree as its last step, so a board's patch holds only what is the board's own, and overrides a
-default where it must. dtcx2 applies the same lines, so a box with no patch gets them too.
+tree as its last step; a tree kept in its factory dialect gets it from `defaults.py`
+(`factory_board_defaulted.dts`). Either way the board's patch applies on top, holds only what is the
+board's own, and overrides a default where it must. dtcx2 applies the same lines, so a box with no
+patch gets them too.
 
 A line is `<node> <prop> [value]`:
 
-| Node     | Names                                                  |
-| -------- | ------------------------------------------------------ |
-| `&label` | the node with that label                               |
-| `/path`  | that node, created where only its last name is missing |
-| other    | every node with that compatible, or that name and unit |
+| Node      | Names                                                  |
+| --------- | ------------------------------------------------------ |
+| `&label`  | the node with that label                               |
+| `/path`   | that node, created where only its last name is missing |
+| `l:/path` | the same, labelled `l`; a later line can reference it  |
+| other     | every node with that compatible, or that name and unit |
 
 | Value    | Writes                                |
 | -------- | ------------------------------------- |

@@ -4,6 +4,8 @@
 #include <string.h>
 #include "translate.h"
 
+#define PATH_LABEL ":/" /* label:/path, a node named by its path that carries that label */
+
 static bool labels_present(struct translator *t, const char *labels, int count)
 {
 	for (int i = 0; i < count; i++, labels += strlen(labels) + 1)
@@ -101,11 +103,20 @@ static void apply(struct translator *t, const void *blob, int offset)
 	value = default_value(t, blob, offset, name);
 	if (!value)
 		return;
-	if (target[0] == '/') {
-		struct node *node = at_path(t, target);
+	const char *labelled = strstr(target, PATH_LABEL);
 
-		if (node)
-			set(t, node, value, drop);
+	if (target[0] == '/' || (target[0] != '&' && labelled)) {
+		struct node *node = at_path(t, labelled ? labelled + 1 : target);
+		char *label = labelled ? arena_strdup(t->arena, target) : NULL;
+
+		if (!node)
+			return;
+		if (label) {
+			label[labelled - target] = '\0';
+			if (!has_label(node, label))
+				label_add(t->arena, node, label);
+		}
+		set(t, node, value, drop);
 		return;
 	}
 	for (struct node *n = next_in_walk(t->out, t->out); n; n = next_in_walk(n, t->out)) {

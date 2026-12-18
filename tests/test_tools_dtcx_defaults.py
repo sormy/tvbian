@@ -55,6 +55,11 @@ class DefaultsTest(unittest.TestCase):
             with self.subTest(line):
                 self.assertIn(expected, applied(line))
 
+    def test_a_labelled_path_creates_a_node_a_later_line_can_reference(self) -> None:
+        tree = applied('bus:/i2c-bus compatible "i2c-gpio"\n&uart0 i2c-bus <&bus>')
+        self.assertIn('\tbus: i2c-bus {\n\t\tcompatible = "i2c-gpio";\n\t};', tree)
+        self.assertIn("\t\ti2c-bus = <&bus>;\n", tree)
+
     def test_skipped_where_its_node_or_label_is_missing(self) -> None:
         for line in [
             '&missing status "okay"',

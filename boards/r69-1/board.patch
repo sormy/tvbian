@@ -1,4 +1,4 @@
---- factory_board.dts
+--- factory_board_defaulted.dts
 +++ board.dts
 @@ -13,11 +13,13 @@
  #include <dt-bindings/suspend/rockchip-rk3528.h>
@@ -16,7 +16,7 @@
  
  	aliases {
  		ethernet0 = &gmac0;
-@@ -791,6 +793,9 @@
+@@ -785,6 +787,9 @@
  			mode-charge = <0x5242c30b>;
  			mode-fastboot = <0x5242c309>;
  			mode-loader = <0x5242c301>;
@@ -26,41 +26,18 @@
  			mode-normal = <0x5242c300>;
  			mode-recovery = <0x5242c303>;
  			mode-ums = <0x5242c30c>;
-@@ -915,9 +920,10 @@
- 		             <GIC_SPI 93 IRQ_TYPE_LEVEL_HIGH>,
+@@ -910,8 +915,8 @@
  		             <GIC_SPI 90 IRQ_TYPE_LEVEL_HIGH>,
  		             <GIC_SPI 91 IRQ_TYPE_LEVEL_HIGH>;
--		interrupt-names = "Mali_GP_IRQ", "Mali_GP_MMU_IRQ", "IRQPP", "Mali_PP0_IRQ", "Mali_PP0_MMU_IRQ", "Mali_PP1_IRQ", "Mali_PP1_MMU_IRQ";
+ 		interrupt-names = "gp", "gpmmu", "pp", "pp0", "ppmmu0", "pp1", "ppmmu1";
 -		clocks = <&scmi_clk SCMI_CLK_GPU>, <&cru ACLK_GPU_MALI>, <&cru PCLK_GPU_ROOT>;
 -		clock-names = "clk_mali", "aclk_gpu_mali", "pclk_gpu";
-+		/* names mainline lima expects; the vendor Mali blob used its own */
-+		interrupt-names = "gp", "gpmmu", "pp", "pp0", "ppmmu0", "pp1", "ppmmu1";
 +		clocks = <&cru ACLK_GPU_MALI>, <&cru ACLK_GPU_MALI>;
 +		clock-names = "bus", "core";
  		assigned-clocks = <&scmi_clk SCMI_CLK_GPU>;
  		assigned-clock-rates = <300000000>;
  		power-domains = <&power RK3528_PD_GPU>;
-@@ -1158,8 +1164,9 @@
- 		iommus = <&vop_mmu>;
- 		rockchip,grf = <&grf>;
- 		status = "okay";
--		esmart_lb_mode = [03];
--		support-multi-area;
-+		/* factory 03 caps every Esmart window at 2K; 02 gives Esmart0 a 4K line buffer */
-+		esmart_lb_mode = [02];
-+		/* support-multi-area dropped: an Esmart sub-window (win1-3) never reaches HDMI */
- 		phandle = <0xeb>;
- 
- 		vop_out: ports {
-@@ -1397,6 +1404,7 @@
- 		rockchip,cts-manual;
- 		pinctrl-names = "default";
- 		pinctrl-0 = <&hdmi_pins>;
-+		ddc-i2c-bus = <&hdmi_ddc>;
- 		phys = <&hdmiphy>;
- 		phy-names = "hdmi";
- 		#sound-dai-cells = <0>;
-@@ -1497,11 +1505,17 @@
+@@ -1491,11 +1496,17 @@
  		clock-names = "baudclk", "apb_pclk";
  		reg-shift = <2>;
  		reg-io-width = <4>;
@@ -79,7 +56,7 @@
  	};
  
  	uart3: serial@ffa08000 {
-@@ -1756,29 +1770,32 @@
+@@ -1750,29 +1761,32 @@
  		status = "okay";
  		remote_pwm_id = <0x03>;
  		handle_cpu_id = <0x01>;
@@ -122,7 +99,7 @@
  			                     <0xb1 KEY_1>, <0xf2 KEY_2>, <0xf3 KEY_3>, <0xb5 KEY_4>,
  			                     <0xf6 KEY_5>, <0xf7 KEY_6>, <0xb9 KEY_7>, <0xfa KEY_8>,
  			                     <0xfb KEY_9>, <0xb4 KEY_PREVIOUSSONG>,
-@@ -1790,12 +1807,12 @@
+@@ -1784,12 +1798,12 @@
  		ir_key3 {
  			rockchip,usercode = <0xfe01>;
  			rockchip,key_table = <0xfd KEY_F13>, <0xf8 KEY_REDO>,
@@ -137,7 +114,7 @@
  			                     <0x2d KEY_DOWN>, <0x66 KEY_LEFT>, <0x3e KEY_RIGHT>,
  			                     <0x7f KEY_VOLUMEUP>, <0xfe KEY_VOLUMEDOWN>,
  			                     <0x23 KEY_POWER>, <0x63 KEY_MUTE>, <0x6d KEY_1>,
-@@ -1811,9 +1828,9 @@
+@@ -1805,9 +1819,9 @@
  
  		ir_key5 {
  			rockchip,usercode = <0x1608>;
@@ -149,7 +126,7 @@
  			                     <0x0c KEY_VOLUMEDOWN>, <0x23 KEY_POWER>,
  			                     <0x45 KEY_MUTE>, <0x44 KEY_MENU>, <0x78 KEY_1>,
  			                     <0x77 KEY_2>, <0x76 KEY_3>, <0x75 KEY_4>, <0x74 KEY_5>,
-@@ -1825,11 +1842,11 @@
+@@ -1819,11 +1833,11 @@
  
  		ir_key6 {
  			rockchip,usercode = <0xfe01>;
@@ -164,7 +141,7 @@
  			                     <0xb1 KEY_1>, <0xf2 KEY_2>, <0xf3 KEY_3>, <0xb5 KEY_4>,
  			                     <0xf6 KEY_5>, <0xf7 KEY_6>, <0xb9 KEY_7>, <0xfa KEY_8>,
  			                     <0xfb KEY_9>, <0xfe KEY_0>, <0xbd KEY_EQUAL>,
-@@ -1839,7 +1856,7 @@
+@@ -1833,7 +1847,7 @@
  
  		ir_key7 {
  			rockchip,usercode = <0x4cb3>;
@@ -173,7 +150,7 @@
  			                     <0x2d KEY_DOWN>, <0x66 KEY_LEFT>, <0x3e KEY_RIGHT>,
  			                     <0x7f KEY_VOLUMEUP>, <0x7e KEY_VOLUMEDOWN>,
  			                     <0x23 KEY_POWER>, <0x63 KEY_MUTE>, <0x6d KEY_1>,
-@@ -1855,7 +1872,7 @@
+@@ -1849,7 +1863,7 @@
  
  		ir_key8 {
  			rockchip,usercode = <0xdd22>;
@@ -182,7 +159,7 @@
  			                     <0x2d KEY_DOWN>, <0x66 KEY_LEFT>, <0x3e KEY_RIGHT>,
  			                     <0x7f KEY_VOLUMEUP>, <0x7e KEY_VOLUMEDOWN>,
  			                     <0x23 KEY_POWER>, <0x63 KEY_MUTE>, <0x6d KEY_1>,
-@@ -1866,14 +1883,14 @@
+@@ -1860,14 +1874,14 @@
  			                     <0x77 0xfb>, <0x2f 0xfc>, <0x32 0xfd>, <0x6e 0xfe>,
  			                     <0x7c 0xff>, <0x3c BTN_0>, <0x3a KEY_HELP>,
  			                     <0x67 BTN_1>, <0x25 BTN_3>, <0x7d KEY_MENU>,
@@ -199,55 +176,7 @@
  			                     <0x87 KEY_DOWN>, <0x84 KEY_LEFT>, <0x86 KEY_RIGHT>,
  			                     <0x99 KEY_VOLUMEUP>, <0x9a KEY_VOLUMEDOWN>,
  			                     <0x96 KEY_POWER>, <0x9b KEY_MUTE>, <0x89 KEY_1>,
-@@ -1960,7 +1977,8 @@
- 		clocks = <&cru TCLK_WDT_NS>, <&cru PCLK_WDT_NS>;
- 		clock-names = "tclk", "pclk";
- 		interrupts = <GIC_SPI 28 IRQ_TYPE_LEVEL_HIGH>;
--		status = "disabled";
-+		/* /dev/watchdog for systemd RuntimeWatchdogSec - also the only hang recorder */
-+		status = "okay";
- 		phandle = <0x10e>;
- 	};
- 
-@@ -3202,12 +3220,15 @@
- 		hdmi {
- 
- 			hdmi_pins: hdmi-pins {
--				rockchip,pins = <0 RK_PA3 1 &pcfg_pull_none>,
--				                <0 RK_PA4 1 &pcfg_pull_none>,
--				                <0 RK_PA5 1 &pcfg_pull_none>;
-+				rockchip,pins = <0 RK_PA3 1 &pcfg_pull_none>;
- 				phandle = <0x3c>;
- 			};
- 
-+			hdmi_ddc_gpio: hdmi-ddc-gpio {
-+				rockchip,pins = <0 RK_PA4 RK_FUNC_GPIO &pcfg_pull_none>,
-+				                <0 RK_PA5 RK_FUNC_GPIO &pcfg_pull_none>;
-+			};
-+
- 			hdmi_pins_idle: hdmi-pins-idle {
- 				rockchip,pins = <0 RK_PA3 1 &pcfg_pull_none>,
- 				                <0 RK_PA4 RK_FUNC_GPIO &pcfg_output_low_pull_down>,
-@@ -4185,6 +4206,18 @@
- 		};
- 	};
- 
-+	/* the HDMI DDC lines as a full I2C bus: dw-hdmi's own master reads the EDID but refuses DDC/CI */
-+	hdmi_ddc: i2c-hdmi-ddc {
-+		compatible = "i2c-gpio";
-+		sda-gpios = <&gpio0 RK_PA5 GPIO_OPEN_DRAIN>;
-+		scl-gpios = <&gpio0 RK_PA4 GPIO_OPEN_DRAIN>;
-+		i2c-gpio,delay-us = <5>;
-+		pinctrl-names = "default";
-+		pinctrl-0 = <&hdmi_ddc_gpio>;
-+		#address-cells = <1>;
-+		#size-cells = <0>;
-+	};
-+
- 	adc_keys: adc-keys {
- 		status = "okay";
- 		compatible = "adc-keys";
-@@ -4196,7 +4229,8 @@
+@@ -4136,7 +4150,8 @@
  
  		vol-up-key {
  			label = "volume up";
@@ -257,7 +186,7 @@
  			press-threshold-microvolt = <1750>;
  		};
  	};
-@@ -4463,33 +4497,36 @@
+@@ -4403,34 +4418,36 @@
  		compatible = "fdhisi,fd650";
  		sda-gpio = <&gpio4 RK_PB0 GPIO_ACTIVE_HIGH>;
  		scl-gpio = <&gpio4 RK_PB1 GPIO_ACTIVE_HIGH>;
@@ -301,8 +230,9 @@
 -		bootargs = "earlycon=uart8250,mmio32,0xff9f0000 console=ttyFIQ0 driver_async_probe=dwmmc_rockchip,rockchip-drm drm_kms_helper.fbdev_emulation=0";
 -		phandle = <0x1ce>;
 -	};
+-
 +	/* chosen dropped: U-Boot overwrites /chosen/bootargs with extlinux.conf's append before
 +	 * handing the tree to Linux, so anything here is inert */
- 
  	fiq-debugger {
  		compatible = "rockchip,fiq-debugger";
+ 		rockchip,serial-id = <0x00>;

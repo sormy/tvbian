@@ -102,9 +102,7 @@
 		#size-cells = <0>;
 
 		cpu-map {
-
 			cluster0 {
-
 				core0 {
 					cpu = <&cpu0>;
 				};
@@ -257,7 +255,6 @@
 		memory-region-names = "drm-logo", "drm-cubic-lut";
 
 		route {
-
 			route_hdmi: route-hdmi {
 				status = "okay";
 				logo,uboot = "logo.bmp";
@@ -339,7 +336,6 @@
 	};
 
 	firmware {
-
 		scmi: scmi {
 			compatible = "arm,scmi-smc";
 			shmem = <&scmi_shmem>;
@@ -414,7 +410,6 @@
 			thermal-sensors = <&tsadc 0>;
 
 			trips {
-
 				threshold: trip-point-0 {
 					temperature = <95000>;
 					hysteresis = <2000>;
@@ -435,7 +430,6 @@
 			};
 
 			cooling-maps {
-
 				map0 {
 					trip = <&target>;
 					cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
@@ -843,7 +837,6 @@
 		             <GIC_SPI 93 IRQ_TYPE_LEVEL_HIGH>,
 		             <GIC_SPI 90 IRQ_TYPE_LEVEL_HIGH>,
 		             <GIC_SPI 91 IRQ_TYPE_LEVEL_HIGH>;
-		/* names mainline lima expects; the vendor Mali blob used its own */
 		interrupt-names = "gp", "gpmmu", "pp", "pp0", "ppmmu0", "pp1", "ppmmu1";
 		clocks = <&cru ACLK_GPU_MALI>, <&cru ACLK_GPU_MALI>;
 		clock-names = "bus", "core";
@@ -1075,9 +1068,7 @@
 		iommus = <&vop_mmu>;
 		rockchip,grf = <&grf>;
 		status = "okay";
-		/* factory 03 caps every Esmart window at 2K; 02 gives Esmart0 a 4K line buffer */
 		esmart_lb_mode = [02];
-		/* support-multi-area dropped: an Esmart sub-window (win1-3) never reaches HDMI */
 
 		vop_out: ports {
 			#address-cells = <1>;
@@ -1300,12 +1291,12 @@
 		rockchip,cts-manual;
 		pinctrl-names = "default";
 		pinctrl-0 = <&hdmi_pins>;
-		ddc-i2c-bus = <&hdmi_ddc>;
 		phys = <&hdmiphy>;
 		phy-names = "hdmi";
 		#sound-dai-cells = <0>;
 		hpd-gpios = <&gpio0 RK_PA2 GPIO_ACTIVE_HIGH>;
 		status = "okay";
+		ddc-i2c-bus = <&hdmi_ddc>;
 
 		ports {
 			#address-cells = <1>;
@@ -1840,7 +1831,6 @@
 		clocks = <&cru TCLK_WDT_NS>, <&cru PCLK_WDT_NS>;
 		clock-names = "tclk", "pclk";
 		interrupts = <GIC_SPI 28 IRQ_TYPE_LEVEL_HIGH>;
-		/* /dev/watchdog for systemd RuntimeWatchdogSec - also the only hang recorder */
 		status = "okay";
 	};
 
@@ -2824,14 +2814,12 @@
 		};
 
 		arm {
-
 			arm_pins: arm-pins {
 				rockchip,pins = <4 RK_PC4 3 &pcfg_pull_none>;
 			};
 		};
 
 		clk {
-
 			clkm0_32k_out: clkm0-32k-out {
 				rockchip,pins = <3 RK_PC3 3 &pcfg_pull_none>;
 			};
@@ -2842,7 +2830,6 @@
 		};
 
 		emmc {
-
 			emmc_rstnout: emmc-rstnout {
 				rockchip,pins = <1 RK_PD6 1 &pcfg_pull_none>;
 			};
@@ -2872,14 +2859,12 @@
 		};
 
 		eth {
-
 			eth_pins: eth-pins {
 				rockchip,pins = <3 RK_PB5 2 &pcfg_pull_none_drv_level_2>;
 			};
 		};
 
 		fephy {
-
 			fephym0_led_dpx: fephym0-led_dpx {
 				rockchip,pins = <4 RK_PB5 2 &pcfg_pull_none>;
 			};
@@ -2906,7 +2891,6 @@
 		};
 
 		fspi {
-
 			fspi_pins: fspi-pins {
 				rockchip,pins = <1 RK_PD5 2 &pcfg_pull_none>,
 				                <1 RK_PC4 2 &pcfg_pull_none>,
@@ -2925,21 +2909,14 @@
 		};
 
 		gpu {
-
 			gpu_pins: gpu-pins {
 				rockchip,pins = <4 RK_PC3 3 &pcfg_pull_none>;
 			};
 		};
 
 		hdmi {
-
 			hdmi_pins: hdmi-pins {
 				rockchip,pins = <0 RK_PA3 1 &pcfg_pull_none>;
-			};
-
-			hdmi_ddc_gpio: hdmi-ddc-gpio {
-				rockchip,pins = <0 RK_PA4 RK_FUNC_GPIO &pcfg_pull_none>,
-				                <0 RK_PA5 RK_FUNC_GPIO &pcfg_pull_none>;
 			};
 
 			hdmi_pins_idle: hdmi-pins-idle {
@@ -2947,10 +2924,13 @@
 				                <0 RK_PA4 RK_FUNC_GPIO &pcfg_output_low_pull_down>,
 				                <0 RK_PA5 RK_FUNC_GPIO &pcfg_output_low_pull_down>;
 			};
+
+			hdmi_ddc_gpio: hdmi-ddc-gpio {
+				rockchip,pins = <0 RK_PA4 RK_FUNC_GPIO &pcfg_pull_none>, <0 RK_PA5 RK_FUNC_GPIO &pcfg_pull_none>;
+			};
 		};
 
 		hsm {
-
 			hsmm0_pins: hsmm0-pins {
 				rockchip,pins = <2 RK_PA2 4 &pcfg_pull_none>;
 			};
@@ -2961,7 +2941,6 @@
 		};
 
 		i2c0 {
-
 			i2c0m0_xfer: i2c0m0-xfer {
 				rockchip,pins = <4 RK_PC4 2 &pcfg_pull_none_smt>,
 				                <4 RK_PC3 2 &pcfg_pull_none_smt>;
@@ -2974,7 +2953,6 @@
 		};
 
 		i2c1 {
-
 			i2c1m0_xfer: i2c1m0-xfer {
 				rockchip,pins = <4 RK_PA3 2 &pcfg_pull_none_smt>,
 				                <4 RK_PA2 2 &pcfg_pull_none_smt>;
@@ -2987,7 +2965,6 @@
 		};
 
 		i2c2 {
-
 			i2c2m0_xfer: i2c2m0-xfer {
 				rockchip,pins = <0 RK_PA4 2 &pcfg_pull_none_smt>,
 				                <0 RK_PA5 2 &pcfg_pull_none_smt>;
@@ -3000,7 +2977,6 @@
 		};
 
 		i2c3 {
-
 			i2c3m0_xfer: i2c3m0-xfer {
 				rockchip,pins = <1 RK_PA0 2 &pcfg_pull_none_smt>,
 				                <1 RK_PA1 2 &pcfg_pull_none_smt>;
@@ -3013,7 +2989,6 @@
 		};
 
 		i2c4 {
-
 			i2c4_xfer: i2c4-xfer {
 				rockchip,pins = <2 RK_PA0 4 &pcfg_pull_none_smt>,
 				                <2 RK_PA1 4 &pcfg_pull_none_smt>;
@@ -3021,7 +2996,6 @@
 		};
 
 		i2c5 {
-
 			i2c5m0_xfer: i2c5m0-xfer {
 				rockchip,pins = <1 RK_PB2 3 &pcfg_pull_none_smt>,
 				                <1 RK_PB3 3 &pcfg_pull_none_smt>;
@@ -3034,7 +3008,6 @@
 		};
 
 		i2c6 {
-
 			i2c6m0_xfer: i2c6m0-xfer {
 				rockchip,pins = <3 RK_PB2 5 &pcfg_pull_none_smt>,
 				                <3 RK_PB3 5 &pcfg_pull_none_smt>;
@@ -3047,7 +3020,6 @@
 		};
 
 		i2c7 {
-
 			i2c7_xfer: i2c7-xfer {
 				rockchip,pins = <2 RK_PA5 4 &pcfg_pull_none_smt>,
 				                <2 RK_PA6 4 &pcfg_pull_none_smt>;
@@ -3055,7 +3027,6 @@
 		};
 
 		i2s0 {
-
 			i2s0m0_lrck: i2s0m0-lrck {
 				rockchip,pins = <3 RK_PB6 1 &pcfg_pull_none_smt>;
 			};
@@ -3098,7 +3069,6 @@
 		};
 
 		i2s1 {
-
 			i2s1_lrck: i2s1-lrck {
 				rockchip,pins = <4 RK_PA6 1 &pcfg_pull_none_smt>;
 			};
@@ -3145,7 +3115,6 @@
 		};
 
 		jtag {
-
 			jtagm0_pins: jtagm0-pins {
 				rockchip,pins = <2 RK_PA2 2 &pcfg_pull_none>,
 				                <2 RK_PA3 2 &pcfg_pull_none>,
@@ -3162,7 +3131,6 @@
 		};
 
 		pcie {
-
 			pciem0_pins: pciem0-pins {
 				rockchip,pins = <3 RK_PA6 5 &pcfg_pull_none>,
 				                <3 RK_PB0 5 &pcfg_pull_none>,
@@ -3177,7 +3145,6 @@
 		};
 
 		pdm {
-
 			pdm_clk0: pdm-clk0 {
 				rockchip,pins = <4 RK_PB5 3 &pcfg_pull_none>;
 			};
@@ -3204,14 +3171,12 @@
 		};
 
 		pmu {
-
 			pmu_pins: pmu-pins {
 				rockchip,pins = <4 RK_PA0 4 &pcfg_pull_none>;
 			};
 		};
 
 		pwm0 {
-
 			pwm0m0_pins: pwm0m0-pins {
 				rockchip,pins = <4 RK_PC3 1 &pcfg_pull_none_drv_level_0>;
 			};
@@ -3222,7 +3187,6 @@
 		};
 
 		pwm1 {
-
 			pwm1m0_pins: pwm1m0-pins {
 				rockchip,pins = <4 RK_PC4 1 &pcfg_pull_none_drv_level_0>;
 			};
@@ -3233,7 +3197,6 @@
 		};
 
 		pwm2 {
-
 			pwm2m0_pins: pwm2m0-pins {
 				rockchip,pins = <4 RK_PC5 1 &pcfg_pull_none_drv_level_0>;
 			};
@@ -3244,7 +3207,6 @@
 		};
 
 		pwm3 {
-
 			pwm3m0_pins: pwm3m0-pins {
 				rockchip,pins = <4 RK_PC6 1 &pcfg_pull_none_drv_level_0>;
 			};
@@ -3255,7 +3217,6 @@
 		};
 
 		pwm4 {
-
 			pwm4m0_pins: pwm4m0-pins {
 				rockchip,pins = <4 RK_PB7 1 &pcfg_pull_none_drv_level_0>;
 			};
@@ -3266,7 +3227,6 @@
 		};
 
 		pwm5 {
-
 			pwm5m0_pins: pwm5m0-pins {
 				rockchip,pins = <4 RK_PC0 1 &pcfg_pull_none_drv_level_0>;
 			};
@@ -3277,7 +3237,6 @@
 		};
 
 		pwm6 {
-
 			pwm6m0_pins: pwm6m0-pins {
 				rockchip,pins = <4 RK_PC1 1 &pcfg_pull_none_drv_level_0>;
 			};
@@ -3292,7 +3251,6 @@
 		};
 
 		pwm7 {
-
 			pwm7m0_pins: pwm7m0-pins {
 				rockchip,pins = <4 RK_PC2 1 &pcfg_pull_none_drv_level_0>;
 			};
@@ -3303,7 +3261,6 @@
 		};
 
 		pwr {
-
 			pwr_pins: pwr-pins {
 				rockchip,pins = <4 RK_PC2 2 &pcfg_pull_none>,
 				                <4 RK_PB6 1 &pcfg_pull_none>;
@@ -3311,7 +3268,6 @@
 		};
 
 		ref {
-
 			refm0_pins: refm0-pins {
 				rockchip,pins = <0 RK_PA1 1 &pcfg_pull_none>;
 			};
@@ -3322,7 +3278,6 @@
 		};
 
 		rgmii {
-
 			rgmii_miim: rgmii-miim {
 				rockchip,pins = <3 RK_PB6 2 &pcfg_pull_none_drv_level_2>,
 				                <3 RK_PB7 2 &pcfg_pull_none_drv_level_2>;
@@ -3362,7 +3317,6 @@
 		};
 
 		scr {
-
 			scrm0_pins: scrm0-pins {
 				rockchip,pins = <1 RK_PA2 3 &pcfg_pull_none>,
 				                <1 RK_PA1 3 &pcfg_pull_none>,
@@ -3379,7 +3333,6 @@
 		};
 
 		sdio0 {
-
 			sdio0_bus4: sdio0-bus4 {
 				rockchip,pins = <1 RK_PA0 1 &pcfg_pull_up_drv_level_2>,
 				                <1 RK_PA1 1 &pcfg_pull_up_drv_level_2>,
@@ -3405,7 +3358,6 @@
 		};
 
 		sdio1 {
-
 			sdio1_bus4: sdio1-bus4 {
 				rockchip,pins = <3 RK_PA6 1 &pcfg_pull_up_drv_level_2>,
 				                <3 RK_PA7 1 &pcfg_pull_up_drv_level_2>,
@@ -3431,7 +3383,6 @@
 		};
 
 		sdmmc {
-
 			sdmmc_bus4: sdmmc-bus4 {
 				rockchip,pins = <2 RK_PA0 1 &pcfg_pull_up_drv_level_2>,
 				                <2 RK_PA1 1 &pcfg_pull_up_drv_level_2>,
@@ -3457,7 +3408,6 @@
 		};
 
 		spdif {
-
 			spdifm0_pins: spdifm0-pins {
 				rockchip,pins = <4 RK_PA0 1 &pcfg_pull_none>;
 			};
@@ -3472,7 +3422,6 @@
 		};
 
 		spi0 {
-
 			spi0_pins: spi0-pins {
 				rockchip,pins = <4 RK_PB4 2 &pcfg_pull_none_drv_level_2>,
 				                <4 RK_PB3 2 &pcfg_pull_none_drv_level_2>,
@@ -3489,7 +3438,6 @@
 		};
 
 		spi1 {
-
 			spi1_pins: spi1-pins {
 				rockchip,pins = <1 RK_PB6 2 &pcfg_pull_none_drv_level_2>,
 				                <1 RK_PC0 2 &pcfg_pull_none_drv_level_2>,
@@ -3506,7 +3454,6 @@
 		};
 
 		tsi0 {
-
 			tsi0_pins: tsi0-pins {
 				rockchip,pins = <3 RK_PB2 3 &pcfg_pull_none>,
 				                <3 RK_PB1 3 &pcfg_pull_none>,
@@ -3524,7 +3471,6 @@
 		};
 
 		tsi1 {
-
 			tsi1_pins: tsi1-pins {
 				rockchip,pins = <3 RK_PA5 3 &pcfg_pull_none>,
 				                <3 RK_PA4 3 &pcfg_pull_none>,
@@ -3534,7 +3480,6 @@
 		};
 
 		uart0 {
-
 			uart0m0_xfer: uart0m0-xfer {
 				rockchip,pins = <4 RK_PC7 1 &pcfg_pull_up>,
 				                <4 RK_PD0 1 &pcfg_pull_up>;
@@ -3547,7 +3492,6 @@
 		};
 
 		uart1 {
-
 			uart1m0_xfer: uart1m0-xfer {
 				rockchip,pins = <4 RK_PA7 2 &pcfg_pull_up>,
 				                <4 RK_PA6 2 &pcfg_pull_up>;
@@ -3568,7 +3512,6 @@
 		};
 
 		uart2 {
-
 			uart2m0_xfer: uart2m0-xfer {
 				rockchip,pins = <3 RK_PA0 1 &pcfg_pull_up>,
 				                <3 RK_PA1 1 &pcfg_pull_up>;
@@ -3597,7 +3540,6 @@
 		};
 
 		uart3 {
-
 			uart3m0_xfer: uart3m0-xfer {
 				rockchip,pins = <4 RK_PB0 2 &pcfg_pull_up>,
 				                <4 RK_PB1 2 &pcfg_pull_up>;
@@ -3618,7 +3560,6 @@
 		};
 
 		uart4 {
-
 			uart4_xfer: uart4-xfer {
 				rockchip,pins = <2 RK_PA2 3 &pcfg_pull_up>,
 				                <2 RK_PA3 3 &pcfg_pull_up>;
@@ -3634,7 +3575,6 @@
 		};
 
 		uart5 {
-
 			uart5m0_xfer: uart5m0-xfer {
 				rockchip,pins = <1 RK_PA2 2 &pcfg_pull_up>,
 				                <1 RK_PA3 2 &pcfg_pull_up>;
@@ -3663,7 +3603,6 @@
 		};
 
 		uart6 {
-
 			uart6m0_xfer: uart6m0-xfer {
 				rockchip,pins = <3 RK_PA7 4 &pcfg_pull_up>,
 				                <3 RK_PA6 4 &pcfg_pull_up>;
@@ -3684,7 +3623,6 @@
 		};
 
 		uart7 {
-
 			uart7m0_xfer: uart7m0-xfer {
 				rockchip,pins = <3 RK_PB3 4 &pcfg_pull_up>,
 				                <3 RK_PB2 4 &pcfg_pull_up>;
@@ -3713,7 +3651,6 @@
 		};
 
 		usb {
-
 			vcc5v0_host_en: vcc5v0-host-en {
 				rockchip,pins = <4 RK_PB5 RK_FUNC_GPIO &pcfg_pull_none>;
 			};
@@ -3724,7 +3661,6 @@
 		};
 
 		sdio-pwrseq {
-
 			wifi_enable_h: wifi-enable-h {
 				rockchip,pins = <3 RK_PB2 RK_FUNC_GPIO &pcfg_pull_none>;
 			};
@@ -3735,21 +3671,18 @@
 		};
 
 		wireless-wlan {
-
 			wifi_host_wake_irq: wifi-host-wake-irq {
 				rockchip,pins = <3 RK_PB3 RK_FUNC_GPIO &pcfg_pull_down>;
 			};
 		};
 
 		wireless-bluetooth {
-
 			uart2m0_gpios: uart2m0-gpios {
 				rockchip,pins = <3 RK_PA2 RK_FUNC_GPIO &pcfg_pull_none>;
 			};
 		};
 
 		leds {
-
 			led_power_pin: led-power-pin {
 				rockchip,pins = <4 RK_PB3 RK_FUNC_GPIO &pcfg_pull_none>;
 			};
@@ -3770,18 +3703,6 @@
 		simple-audio-card,codec {
 			sound-dai = <&acodec>;
 		};
-	};
-
-	/* the HDMI DDC lines as a full I2C bus: dw-hdmi's own master reads the EDID but refuses DDC/CI */
-	hdmi_ddc: i2c-hdmi-ddc {
-		compatible = "i2c-gpio";
-		sda-gpios = <&gpio0 RK_PA5 GPIO_OPEN_DRAIN>;
-		scl-gpios = <&gpio0 RK_PA4 GPIO_OPEN_DRAIN>;
-		i2c-gpio,delay-us = <5>;
-		pinctrl-names = "default";
-		pinctrl-0 = <&hdmi_ddc_gpio>;
-		#address-cells = <1>;
-		#size-cells = <0>;
 	};
 
 	adc_keys: adc-keys {
@@ -4069,7 +3990,6 @@
 
 	/* chosen dropped: U-Boot overwrites /chosen/bootargs with extlinux.conf's append before
 	 * handing the tree to Linux, so anything here is inert */
-
 	fiq-debugger {
 		compatible = "rockchip,fiq-debugger";
 		rockchip,serial-id = <0x00>;
@@ -4114,5 +4034,16 @@
 			ftrace-size = <0x00>;
 			record-size = <0x14000>;
 		};
+	};
+
+	hdmi_ddc: i2c-hdmi-ddc {
+		compatible = "i2c-gpio";
+		sda-gpios = <&gpio0 RK_PA5 GPIO_OPEN_DRAIN>;
+		scl-gpios = <&gpio0 RK_PA4 GPIO_OPEN_DRAIN>;
+		i2c-gpio,delay-us = <5>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&hdmi_ddc_gpio>;
+		#address-cells = <1>;
+		#size-cells = <0>;
 	};
 };

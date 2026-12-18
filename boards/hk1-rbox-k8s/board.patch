@@ -1,4 +1,4 @@
---- factory_board.dts
+--- factory_board_defaulted.dts
 +++ board.dts
 @@ -13,11 +13,12 @@
  #include <dt-bindings/suspend/rockchip-rk3528.h>
@@ -15,7 +15,7 @@
  
  	aliases {
  		ethernet0 = &gmac0;
-@@ -413,7 +414,7 @@
+@@ -410,7 +411,7 @@
  		system-status-level = <1 8>;
  		auto-min-freq = <324000>;
  		auto-freq-en = <0x00>;
@@ -24,20 +24,18 @@
  		center-supply = <&vdd_logic>;
  		phandle = <0xb1>;
  	};
-@@ -1074,9 +1075,9 @@
- 		             <GIC_SPI 93 IRQ_TYPE_LEVEL_HIGH>,
+@@ -1069,8 +1070,8 @@
  		             <GIC_SPI 90 IRQ_TYPE_LEVEL_HIGH>,
  		             <GIC_SPI 91 IRQ_TYPE_LEVEL_HIGH>;
--		interrupt-names = "Mali_GP_IRQ", "Mali_GP_MMU_IRQ", "IRQPP", "Mali_PP0_IRQ", "Mali_PP0_MMU_IRQ", "Mali_PP1_IRQ", "Mali_PP1_MMU_IRQ";
+ 		interrupt-names = "gp", "gpmmu", "pp", "pp0", "ppmmu0", "pp1", "ppmmu1";
 -		clocks = <&scmi_clk SCMI_CLK_GPU>, <&cru ACLK_GPU_MALI>, <&cru PCLK_GPU_ROOT>;
 -		clock-names = "clk_mali", "aclk_gpu_mali", "pclk_gpu";
-+		interrupt-names = "gp", "gpmmu", "pp", "pp0", "ppmmu0", "pp1", "ppmmu1"; /* Lima bindings */
 +		clocks = <&scmi_clk SCMI_CLK_GPU>, <&cru ACLK_GPU_MALI>;
 +		clock-names = "core", "bus";
  		assigned-clocks = <&scmi_clk SCMI_CLK_GPU>;
  		assigned-clock-rates = <300000000>;
  		power-domains = <&power RK3528_PD_GPU>;
-@@ -1180,7 +1181,7 @@
+@@ -1174,7 +1175,7 @@
  		clocks = <&scmi_clk SCMI_CLK_GPU>;
  		clock-names = "bus";
  		operating-points-v2 = <&gpu_bus_opp_table>;
@@ -46,25 +44,7 @@
  		bus-supply = <&vdd_logic>;
  		phandle = <0xe4>;
  	};
-@@ -1354,8 +1355,7 @@
- 		iommus = <&vop_mmu>;
- 		rockchip,grf = <&grf>;
- 		status = "okay";
--		esmart_lb_mode = [03];
--		support-multi-area;
-+		esmart_lb_mode = [02]; /* Esmart0 a 4K line buffer; sub-windows never reach HDMI */
- 		phandle = <0xe9>;
- 
- 		vop_out: ports {
-@@ -1593,6 +1593,7 @@
- 		pinctrl-names = "default", "sleep";
- 		pinctrl-0 = <&hdmi_pins>;
- 		pinctrl-1 = <&hdmi_pins>;
-+		ddc-i2c-bus = <&hdmi_ddc>;
- 		phys = <&hdmiphy>;
- 		phy-names = "hdmi";
- 		#sound-dai-cells = <0>;
-@@ -1694,12 +1695,15 @@
+@@ -1688,12 +1689,15 @@
  		clock-names = "baudclk", "apb_pclk";
  		reg-shift = <2>;
  		reg-io-width = <4>;
@@ -82,7 +62,7 @@
  	};
  
  	uart3: serial@ffa08000 {
-@@ -1930,19 +1934,19 @@
+@@ -1924,19 +1928,19 @@
  		status = "okay";
  		remote_pwm_id = <0x03>;
  		handle_cpu_id = <0x01>;
@@ -106,7 +86,7 @@
  			                     <0xf8 KEY_F14>, <0xaf KEY_F15>, <0xed KEY_VOLUMEDOWN>,
  			                     <0xee KEY_F16>, <0xb3 KEY_VOLUMEDOWN>,
  			                     <0xf1 KEY_VOLUMEDOWN>, <0xf2 KEY_VOLUMEDOWN>,
-@@ -1952,21 +1956,21 @@
+@@ -1946,21 +1950,21 @@
  
  		ir_key2 {
  			rockchip,usercode = <0x7f80>;
@@ -134,7 +114,7 @@
  			                     <0xbe KEY_1>, <0xba KEY_2>, <0xb2 KEY_3>, <0xbd KEY_4>,
  			                     <0xf9 KEY_5>, <0xb1 KEY_6>, <0xfc KEY_7>, <0xf8 KEY_8>,
  			                     <0xb0 KEY_9>, <0xb6 KEY_0>, <0xb5 KEY_BACKSPACE>;
-@@ -1974,13 +1978,13 @@
+@@ -1968,13 +1972,13 @@
  
  		ir_key4 {
  			rockchip,usercode = <0x4db2>;
@@ -150,7 +130,7 @@
  			                     <0x72 KEY_SETUP>, <0x7a 0xf9>, <0x79 0xfa>,
  			                     <0x77 0xfb>, <0x29 0xfc>, <0x32 0xfd>, <0x6e 0xfe>,
  			                     <0x7c 0xff>, <0x3c BTN_0>, <0x67 BTN_1>, <0x25 BTN_2>,
-@@ -1990,9 +1994,9 @@
+@@ -1984,9 +1988,9 @@
  
  		ir_key5 {
  			rockchip,usercode = <0x1608>;
@@ -162,7 +142,7 @@
  			                     <0x0c KEY_VOLUMEDOWN>, <0x23 KEY_POWER>,
  			                     <0x45 KEY_MUTE>, <0x44 KEY_MENU>, <0x78 KEY_1>,
  			                     <0x77 KEY_2>, <0x76 KEY_3>, <0x75 KEY_4>, <0x74 KEY_5>,
-@@ -2003,17 +2007,17 @@
+@@ -1997,17 +2001,17 @@
  		};
  
  		ir_key6 {
@@ -186,7 +166,7 @@
  			                     <0x6c KEY_HIRAGANA>, <0x33 KEY_HENKAN>,
  			                     <0x71 KEY_KATAKANAHIRAGANA>, <0x70 KEY_MUHENKAN>,
  			                     <0x37 KEY_KPJPCOMMA>;
-@@ -2021,13 +2025,13 @@
+@@ -2015,13 +2019,13 @@
  
  		ir_key7 {
  			rockchip,usercode = <0x4cb3>;
@@ -202,7 +182,7 @@
  			                     <0x72 KEY_SETUP>, <0x7a 0xf9>, <0x79 0xfa>,
  			                     <0x77 0xfb>, <0x29 0xfc>, <0x32 0xfd>, <0x6e 0xfe>,
  			                     <0x7c 0xff>, <0x3c BTN_0>, <0x67 BTN_1>, <0x25 BTN_2>,
-@@ -2037,53 +2041,53 @@
+@@ -2031,53 +2035,53 @@
  
  		ir_key8 {
  			rockchip,usercode = <0xdd22>;
@@ -272,54 +252,7 @@
  		};
  	};
  
-@@ -2151,7 +2155,7 @@
- 		clocks = <&cru TCLK_WDT_NS>, <&cru PCLK_WDT_NS>;
- 		clock-names = "tclk", "pclk";
- 		interrupts = <GIC_SPI 28 IRQ_TYPE_LEVEL_HIGH>;
--		status = "disabled";
-+		status = "okay"; /* Recover from kernel hangs. */
- 		phandle = <0x109>;
- 	};
- 
-@@ -3392,12 +3396,15 @@
- 		hdmi {
- 
- 			hdmi_pins: hdmi-pins {
--				rockchip,pins = <0 RK_PA3 1 &pcfg_pull_none>,
--				                <0 RK_PA4 1 &pcfg_pull_none>,
--				                <0 RK_PA5 1 &pcfg_pull_none>;
-+				rockchip,pins = <0 RK_PA3 1 &pcfg_pull_none>;
- 				phandle = <0x3d>;
- 			};
- 
-+			hdmi_ddc_gpio: hdmi-ddc-gpio {
-+				rockchip,pins = <0 RK_PA4 RK_FUNC_GPIO &pcfg_pull_none>,
-+				                <0 RK_PA5 RK_FUNC_GPIO &pcfg_pull_none>;
-+			};
-+
- 			hdmi_pins_idle: hdmi-pins-idle {
- 				rockchip,pins = <0 RK_PA3 1 &pcfg_pull_none>,
- 				                <0 RK_PA4 RK_FUNC_GPIO &pcfg_output_low_pull_down>,
-@@ -4362,6 +4369,18 @@
- 		};
- 	};
- 
-+	/* the HDMI DDC lines as a full I2C bus: dw-hdmi's own master reads the EDID but refuses DDC/CI */
-+	hdmi_ddc: i2c-hdmi-ddc {
-+		compatible = "i2c-gpio";
-+		sda-gpios = <&gpio0 RK_PA5 GPIO_OPEN_DRAIN>;
-+		scl-gpios = <&gpio0 RK_PA4 GPIO_OPEN_DRAIN>;
-+		i2c-gpio,delay-us = <5>;
-+		pinctrl-names = "default";
-+		pinctrl-0 = <&hdmi_ddc_gpio>;
-+		#address-cells = <1>;
-+		#size-cells = <0>;
-+	};
-+
- 	adc_keys: adc-keys {
- 		status = "okay";
- 		compatible = "adc-keys";
-@@ -4372,8 +4391,8 @@
+@@ -4313,8 +4317,8 @@
  		phandle = <0x1bd>;
  
  		vol-up-key {
@@ -330,7 +263,7 @@
  			press-threshold-microvolt = <1750>;
  		};
  	};
-@@ -4583,7 +4602,6 @@
+@@ -4524,7 +4528,6 @@
  	};
  
  	chosen: chosen {
@@ -338,7 +271,7 @@
  		phandle = <0x1c4>;
  	};
  
-@@ -4641,7 +4659,9 @@
+@@ -4582,7 +4585,9 @@
  		compatible = "mmc-pwrseq-simple";
  		pinctrl-names = "default";
  		pinctrl-0 = <&wifi_reset>, <&clkm0_32k_out>;
@@ -349,7 +282,7 @@
  		phandle = <0x7c>;
  	};
  
-@@ -4662,18 +4682,67 @@
+@@ -4603,18 +4608,67 @@
  		rockchip,grf = <&grf>;
  		wifi_chip_type = "rtl8822cs";
  		pinctrl-names = "default";
@@ -361,7 +294,7 @@
  		phandle = <0x1c8>;
  	};
  
-+	i2c-display { /* Factory panel uses GPIO4 A3 and A2. */
++	i2c-display {
 +		compatible = "i2c-gpio";
 +		sda-gpios = <&gpio4 RK_PA2 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
 +		scl-gpios = <&gpio4 RK_PA3 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;

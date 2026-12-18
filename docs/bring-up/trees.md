@@ -19,6 +19,8 @@ patch, targeting mainline's tree.
    `tools/dtcx/canonical.py`.
    - Where the `_SOURCE` base has a `.translate.conf`, the build first translates the factory tree
      to the target dialect (`factory_board_translated.dts`), and the patch is against that.
+     Otherwise, where the target has a `.defaults.conf`, the patch is against the factory tree with
+     those defaults written in (`factory_board_defaulted.dts`).
    - A change every board on the base needs goes in the `.translate.conf` (`family.md`, step 7,
      checked by `conversion.md`), not in a board's patch.
    - The patch holds only the board's own decisions. Disable a block the board lacks; never delete

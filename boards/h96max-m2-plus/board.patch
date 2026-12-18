@@ -1,4 +1,4 @@
---- factory_board.dts
+--- factory_board_defaulted.dts
 +++ board.dts
 @@ -13,11 +13,12 @@
  #include <dt-bindings/suspend/rockchip-rk3528.h>
@@ -15,7 +15,7 @@
  
  	aliases {
  		ethernet0 = &gmac0;
-@@ -963,6 +964,8 @@
+@@ -957,6 +958,8 @@
  			mode-charge = <0x5242c30b>;
  			mode-fastboot = <0x5242c309>;
  			mode-loader = <0x5242c301>;
@@ -24,21 +24,18 @@
  			mode-normal = <0x5242c300>;
  			mode-recovery = <0x5242c303>;
  			mode-ums = <0x5242c30c>;
-@@ -1087,9 +1090,10 @@
- 		             <GIC_SPI 93 IRQ_TYPE_LEVEL_HIGH>,
+@@ -1082,8 +1085,8 @@
  		             <GIC_SPI 90 IRQ_TYPE_LEVEL_HIGH>,
  		             <GIC_SPI 91 IRQ_TYPE_LEVEL_HIGH>;
--		interrupt-names = "Mali_GP_IRQ", "Mali_GP_MMU_IRQ", "IRQPP", "Mali_PP0_IRQ", "Mali_PP0_MMU_IRQ", "Mali_PP1_IRQ", "Mali_PP1_MMU_IRQ";
+ 		interrupt-names = "gp", "gpmmu", "pp", "pp0", "ppmmu0", "pp1", "ppmmu1";
 -		clocks = <&scmi_clk SCMI_CLK_GPU>, <&cru ACLK_GPU_MALI>, <&cru PCLK_GPU_ROOT>;
 -		clock-names = "clk_mali", "aclk_gpu_mali", "pclk_gpu";
-+		/* Mainline lima bindings replace the vendor Mali names. */
-+		interrupt-names = "gp", "gpmmu", "pp", "pp0", "ppmmu0", "pp1", "ppmmu1";
 +		clocks = <&scmi_clk SCMI_CLK_GPU>, <&cru ACLK_GPU_MALI>;
 +		clock-names = "core", "bus";
  		assigned-clocks = <&scmi_clk SCMI_CLK_GPU>;
  		assigned-clock-rates = <300000000>;
  		power-domains = <&power RK3528_PD_GPU>;
-@@ -1196,7 +1200,8 @@
+@@ -1190,7 +1193,8 @@
  		clocks = <&scmi_clk SCMI_CLK_GPU>;
  		clock-names = "bus";
  		operating-points-v2 = <&gpu_bus_opp_table>;
@@ -48,26 +45,7 @@
  		bus-supply = <&vdd_logic>;
  		phandle = <0xf4>;
  	};
-@@ -1370,8 +1375,8 @@
- 		iommus = <&vop_mmu>;
- 		rockchip,grf = <&grf>;
- 		status = "okay";
--		esmart_lb_mode = [03];
--		support-multi-area;
-+		/* Give Esmart0 a 4K line buffer; sub-windows do not reach HDMI. */
-+		esmart_lb_mode = [02];
- 		phandle = <0xf9>;
- 
- 		vop_out: ports {
-@@ -1609,6 +1614,7 @@
- 		rockchip,cts-manual;
- 		pinctrl-names = "default";
- 		pinctrl-0 = <&hdmi_pins>;
-+		ddc-i2c-bus = <&hdmi_ddc>;
- 		phys = <&hdmiphy>;
- 		phy-names = "hdmi";
- 		#sound-dai-cells = <0>;
-@@ -1968,47 +1974,48 @@
+@@ -1962,47 +1966,48 @@
  		status = "okay";
  		remote_pwm_id = <0x03>;
  		handle_cpu_id = <0x01>;
@@ -128,7 +106,7 @@
  			                     <0xbe KEY_1>, <0xba KEY_2>, <0xb2 KEY_3>, <0xbd KEY_4>,
  			                     <0xf9 KEY_5>, <0xb1 KEY_6>, <0xfc KEY_7>, <0xf8 KEY_8>,
  			                     <0xb0 KEY_9>, <0xb6 KEY_0>, <0xb5 KEY_BACKSPACE>;
-@@ -2016,86 +2023,87 @@
+@@ -2010,86 +2015,87 @@
  
  		ir_key4 {
  			rockchip,usercode = <0x7f80>;
@@ -241,55 +219,7 @@
  			                     <0xc6 BTN_4>, <0xd6 0xfb>, <0xd7 0x10e>, <0xcc 0xfc>,
  			                     <0xc3 BTN_8>, <0xd1 0xfd>, <0xd2 0xfe>, <0xd3 0xff>,
  			                     <0xd4 BTN_0>, <0xc7 0xfd>, <0xc8 0xfe>, <0xc9 0xff>,
-@@ -2175,7 +2183,8 @@
- 		clocks = <&cru TCLK_WDT_NS>, <&cru PCLK_WDT_NS>;
- 		clock-names = "tclk", "pclk";
- 		interrupts = <GIC_SPI 28 IRQ_TYPE_LEVEL_HIGH>;
--		status = "disabled";
-+		/* Let systemd recover a hung kernel. */
-+		status = "okay";
- 		phandle = <0x11a>;
- 	};
- 
-@@ -3435,12 +3444,15 @@
- 		hdmi {
- 
- 			hdmi_pins: hdmi-pins {
--				rockchip,pins = <0 RK_PA3 1 &pcfg_pull_none>,
--				                <0 RK_PA4 1 &pcfg_pull_none>,
--				                <0 RK_PA5 1 &pcfg_pull_none>;
-+				rockchip,pins = <0 RK_PA3 1 &pcfg_pull_none>;
- 				phandle = <0x3e>;
- 			};
- 
-+			hdmi_ddc_gpio: hdmi-ddc-gpio {
-+				rockchip,pins = <0 RK_PA4 RK_FUNC_GPIO &pcfg_pull_none>,
-+				                <0 RK_PA5 RK_FUNC_GPIO &pcfg_pull_none>;
-+			};
-+
- 			hdmi_pins_idle: hdmi-pins-idle {
- 				rockchip,pins = <0 RK_PA3 1 &pcfg_pull_none>,
- 				                <0 RK_PA4 RK_FUNC_GPIO &pcfg_output_low_pull_down>,
-@@ -4410,6 +4422,18 @@
- 		};
- 	};
- 
-+	/* the HDMI DDC lines as a full I2C bus: dw-hdmi's own master reads the EDID but refuses DDC/CI */
-+	hdmi_ddc: i2c-hdmi-ddc {
-+		compatible = "i2c-gpio";
-+		sda-gpios = <&gpio0 RK_PA5 GPIO_OPEN_DRAIN>;
-+		scl-gpios = <&gpio0 RK_PA4 GPIO_OPEN_DRAIN>;
-+		i2c-gpio,delay-us = <5>;
-+		pinctrl-names = "default";
-+		pinctrl-0 = <&hdmi_ddc_gpio>;
-+		#address-cells = <1>;
-+		#size-cells = <0>;
-+	};
-+
- 	adc_keys: adc-keys {
- 		status = "okay";
- 		compatible = "adc-keys";
-@@ -4421,7 +4445,8 @@
+@@ -4362,7 +4368,8 @@
  
  		vol-up-key {
  			label = "volume up";
@@ -299,7 +229,7 @@
  			press-threshold-microvolt = <1750>;
  		};
  	};
-@@ -4686,6 +4711,8 @@
+@@ -4627,6 +4634,8 @@
  		pinctrl-names = "default";
  		pinctrl-0 = <&wifi_enable_h>, <&clkm1_32k_out>;
  		post-power-on-delay-ms = <200>;
@@ -308,7 +238,7 @@
  		reset-gpios = <&gpio3 RK_PB2 GPIO_ACTIVE_LOW>;
  		status = "okay";
  		phandle = <0x85>;
-@@ -4730,7 +4757,8 @@
+@@ -4671,7 +4680,8 @@
  		compatible = "gpio-leds";
  		phandle = <0x1d0>;
  
@@ -318,7 +248,7 @@
  			gpios = <&gpio4 RK_PC1 GPIO_ACTIVE_LOW>;
  			linux,default-trigger = "none";
  			default-state = "on";
-@@ -4738,7 +4766,7 @@
+@@ -4679,7 +4689,7 @@
  			retain-state-shutdown;
  		};
  
@@ -327,7 +257,7 @@
  			gpios = <&gpio4 RK_PB3 GPIO_ACTIVE_LOW>;
  			linux,default-trigger = "none";
  			default-state = "off";
-@@ -4747,10 +4775,7 @@
+@@ -4688,11 +4698,7 @@
  		};
  	};
  
@@ -335,7 +265,8 @@
 -		bootargs = "earlycon=uart8250,mmio32,0xff9f0000 console=ttyFIQ0 driver_async_probe=dwmmc_rockchip,rockchip-drm drm_kms_helper.fbdev_emulation=0";
 -		phandle = <0x1d1>;
 -	};
+-
 +	/* chosen dropped: U-Boot replaces /chosen/bootargs with extlinux.conf's append */
- 
  	fiq-debugger {
  		compatible = "rockchip,fiq-debugger";
+ 		rockchip,serial-id = <0x00>;

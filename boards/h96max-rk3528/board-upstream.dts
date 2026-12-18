@@ -110,7 +110,16 @@
 		};
 	};
 
-	/* the HDMI DDC lines as a full I2C bus: dw-hdmi's own master reads the EDID but refuses DDC/CI */
+	leds: gpio-leds {
+		compatible = "gpio-leds";
+
+		pwr-wifi {
+			gpios = <&gpio1 RK_PA6 GPIO_ACTIVE_HIGH>;
+			linux,default-trigger = "none";
+			default-state = "on";
+		};
+	};
+
 	hdmi_ddc: i2c-hdmi-ddc {
 		compatible = "i2c-gpio";
 		sda-gpios = <&gpio0 RK_PA5 GPIO_OPEN_DRAIN>;
@@ -120,16 +129,6 @@
 		pinctrl-0 = <&hdmi_ddc_gpio>;
 		#address-cells = <1>;
 		#size-cells = <0>;
-	};
-
-	leds: gpio-leds {
-		compatible = "gpio-leds";
-
-		pwr-wifi {
-			gpios = <&gpio1 RK_PA6 GPIO_ACTIVE_HIGH>;
-			linux,default-trigger = "none";
-			default-state = "on";
-		};
 	};
 };
 
@@ -221,7 +220,6 @@
 };
 
 &gpu {
-	/* Mainline lima bindings replace the vendor Mali names. */
 	interrupt-names = "gp", "gpmmu", "pp", "pp0", "ppmmu0", "pp1", "ppmmu1";
 	clocks = <&cru ACLK_GPU_MALI>, <&cru ACLK_GPU_MALI>;
 	clock-names = "bus", "core";
@@ -251,8 +249,8 @@
 &hdmi {
 	/delete-property/ rockchip,cts-manual;
 	pinctrl-names = "default", "idle";
-	ddc-i2c-bus = <&hdmi_ddc>;
 	pinctrl-1 = <&hdmi_pins_idle>;
+	ddc-i2c-bus = <&hdmi_ddc>;
 };
 
 &hdmi_pins {
@@ -286,8 +284,7 @@
 &pinctrl {
 	hdmi {
 		hdmi_ddc_gpio: hdmi-ddc-gpio {
-			rockchip,pins = <0 RK_PA4 RK_FUNC_GPIO &pcfg_pull_none>,
-			                <0 RK_PA5 RK_FUNC_GPIO &pcfg_pull_none>;
+			rockchip,pins = <0 RK_PA4 RK_FUNC_GPIO &pcfg_pull_none>, <0 RK_PA5 RK_FUNC_GPIO &pcfg_pull_none>;
 		};
 	};
 };
@@ -501,12 +498,10 @@
 
 &vop {
 	/delete-property/ support-multi-area;
-	/* Give Esmart0 a 4K line buffer; sub-windows do not reach HDMI. */
 	esmart_lb_mode = [02];
 };
 
 &wdt {
-	/* Let systemd recover a hung kernel. */
 	status = "okay";
 };
 

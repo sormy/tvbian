@@ -1,19 +1,34 @@
 """A target's defaults: what every board on it has been given, learned from their patches, written
-into its translated trees so a board's patch holds only what is its own. A board whose patch says
-otherwise overrides a default; a tree with no such node, or no node a default's value names, skips
-it. The format is in README.md.
+into each tree for it, translated or not, so a board's patch holds only what is its own. A board
+whose patch says otherwise overrides a default; a tree with no such node, or no node a default's
+value names, skips it. The format is in README.md.
+
+Usage: defaults.py <target> <tree.dts>   # the tree with the target's defaults, on stdout
 """
 
 from __future__ import annotations
 
+import argparse
+import sys
+from pathlib import Path
+
 from dtcx import DROP, Default
-from dts import Node, Prop, compatibles, walk
+from dts import Node, Prop, Source, compatibles, walk
+
+PATH_LABEL = ":/"  # label:/path, a node named by its path that carries that label
 
 
 def targets(root: Node, node: str) -> list[Node]:
     nodes = [n for _, n in walk(root)]
     if node.startswith("&"):
         return [n for n in nodes if node[1:] in n.labels]
+    label, at, path = node.partition(PATH_LABEL)
+    if at:
+        found = targets(root, f"/{path}")
+        for n in found:
+            if label not in n.labels:
+                n.labels.append(label)
+        return found
     if not node.startswith("/"):
         return [n for n in nodes if node == n.name or node in compatibles(n)]
     if node == "/":
@@ -30,8 +45,8 @@ def targets(root: Node, node: str) -> list[Node]:
 
 
 def defaulted(root: Node, defaults: list[Default]) -> None:
-    labels = {label for _, n in walk(root) for label in n.labels}
     for default in defaults:
+        labels = {label for _, n in walk(root) for label in n.labels}
         if not labels.issuperset(default.labels):
             continue
         prop = Prop.of(default.prop, default.value)
@@ -43,3 +58,17 @@ def defaulted(root: Node, defaults: list[Default]) -> None:
                 node.props.append(prop)
             else:
                 node.props[at] = prop
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Write a target's defaults into a tree.")
+    parser.add_argument("target")
+    parser.add_argument("tree", type=Path)
+    args = parser.parse_args()
+    source = Source.parse(args.tree.read_text())
+    defaulted(source.root, Default.load(args.target))
+    sys.stdout.write(source.render())
+
+
+if __name__ == "__main__":
+    main()

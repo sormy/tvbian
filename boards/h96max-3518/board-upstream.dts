@@ -26,18 +26,6 @@
 		};
 	};
 
-	/* the HDMI DDC lines as a full I2C bus: dw-hdmi's own master reads the EDID but refuses DDC/CI */
-	hdmi_ddc: i2c-hdmi-ddc {
-		compatible = "i2c-gpio";
-		sda-gpios = <&gpio0 RK_PA5 GPIO_OPEN_DRAIN>;
-		scl-gpios = <&gpio0 RK_PA4 GPIO_OPEN_DRAIN>;
-		i2c-gpio,delay-us = <5>;
-		pinctrl-names = "default";
-		pinctrl-0 = <&hdmi_ddc_gpio>;
-		#address-cells = <1>;
-		#size-cells = <0>;
-	};
-
 	seekwcn_boot: seekwcn_boot {
 		compatible = "seekwave,sv6160lite";
 		dma_type = <0x01>;
@@ -70,6 +58,17 @@
 			retain-state-shutdown;
 		};
 	};
+
+	hdmi_ddc: i2c-hdmi-ddc {
+		compatible = "i2c-gpio";
+		sda-gpios = <&gpio0 RK_PA5 GPIO_OPEN_DRAIN>;
+		scl-gpios = <&gpio0 RK_PA4 GPIO_OPEN_DRAIN>;
+		i2c-gpio,delay-us = <5>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&hdmi_ddc_gpio>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+	};
 };
 
 &adc_keys {
@@ -97,7 +96,6 @@
 };
 
 &gpu {
-	/* names mainline lima expects; the vendor Mali blob used its own */
 	interrupt-names = "gp", "gpmmu", "pp", "pp0", "ppmmu0", "pp1", "ppmmu1";
 	clocks = <&scmi_clk SCMI_CLK_GPU>, <&cru ACLK_GPU_MALI>;
 	clock-names = "core", "bus";
@@ -134,8 +132,7 @@
 &pinctrl {
 	hdmi {
 		hdmi_ddc_gpio: hdmi-ddc-gpio {
-			rockchip,pins = <0 RK_PA4 RK_FUNC_GPIO &pcfg_pull_none>,
-			                <0 RK_PA5 RK_FUNC_GPIO &pcfg_pull_none>;
+			rockchip,pins = <0 RK_PA4 RK_FUNC_GPIO &pcfg_pull_none>, <0 RK_PA5 RK_FUNC_GPIO &pcfg_pull_none>;
 		};
 	};
 };
@@ -373,12 +370,10 @@
 
 &vop {
 	/delete-property/ support-multi-area;
-	/* factory 03 caps every Esmart window at 2K; 02 gives Esmart0 a 4K line buffer */
 	esmart_lb_mode = [02];
 };
 
 &wdt {
-	/* /dev/watchdog for systemd RuntimeWatchdogSec - also the only hang recorder */
 	status = "okay";
 };
 

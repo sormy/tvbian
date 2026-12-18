@@ -577,3 +577,23 @@ The vendor kernel, 6.1: its patches and fixes.
   `clk_hevc_ca_rkvdec`, `aclk_rkvdec` and `hclk_rkvdec` still read enable count 1, prepare 2, idle:
   another consumer, named by the codec's node, holds them, while the `vdec` power domain reads
   `off-0`. HEVC 1280x720 through `v4l2request` with it: 60 of 60 frames identical to software.
+
+## 2026-12-18 — the vendor 6.1 trees start from the target's defaults
+
+- Six changes sat in every RK3528 board's `board.patch` for the vendor 6.1 kernel:
+  - lima's interrupt names;
+  - `esmart_lb_mode` `[02]`;
+  - `support-multi-area` dropped;
+  - the watchdog enabled;
+  - the HDMI DDC as an `i2c-gpio` bus.
+- Only translated trees took a target's defaults, so each patch carried these changes by hand.
+- `build-dtb.sh` now runs `defaults.py` on a tree it keeps in its factory dialect, when the target
+  has a defaults file. The patch applies to `factory_board_defaulted.dts`.
+- The defaults now live in `kernel-rk3528-vendor-6.1.defaults.conf`. The DDC bus needed a labelled
+  node, so the format gained `label:/path`, in dtcx2 too.
+- The six patches lost 4 or 5 hunks and 66 to 70 lines each. Each compiled tree equals the one
+  before by semdiff, except a few vendor properties that hold raw phandles to a GPIO bank
+  (`gpio_chip_en`, `WIFI,host_wake_irq`): they moved by one with dtc's numbering, still naming the
+  same bank.
+- `board.dts` lost the blank line after a property-less node's `{`, as dts.py writes it, along with
+  the patches' comments for these changes; their reasons are in the conf.

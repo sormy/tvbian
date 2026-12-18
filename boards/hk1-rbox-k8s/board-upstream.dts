@@ -33,18 +33,6 @@
 		status = "disabled";
 	};
 
-	/* the HDMI DDC lines as a full I2C bus: dw-hdmi's own master reads the EDID but refuses DDC/CI */
-	hdmi_ddc: i2c-hdmi-ddc {
-		compatible = "i2c-gpio";
-		sda-gpios = <&gpio0 RK_PA5 GPIO_OPEN_DRAIN>;
-		scl-gpios = <&gpio0 RK_PA4 GPIO_OPEN_DRAIN>;
-		i2c-gpio,delay-us = <5>;
-		pinctrl-names = "default";
-		pinctrl-0 = <&hdmi_ddc_gpio>;
-		#address-cells = <1>;
-		#size-cells = <0>;
-	};
-
 	leds: gpio-leds {
 		compatible = "gpio-leds";
 
@@ -124,6 +112,17 @@
 		compatible = "amlogic, dummy-charger";
 		status = "okay";
 	};
+
+	hdmi_ddc: i2c-hdmi-ddc {
+		compatible = "i2c-gpio";
+		sda-gpios = <&gpio0 RK_PA5 GPIO_OPEN_DRAIN>;
+		scl-gpios = <&gpio0 RK_PA4 GPIO_OPEN_DRAIN>;
+		i2c-gpio,delay-us = <5>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&hdmi_ddc_gpio>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+	};
 };
 
 &adc_keys {
@@ -163,7 +162,7 @@
 };
 
 &gpu {
-	interrupt-names = "gp", "gpmmu", "pp", "pp0", "ppmmu0", "pp1", "ppmmu1"; /* Lima bindings */
+	interrupt-names = "gp", "gpmmu", "pp", "pp0", "ppmmu0", "pp1", "ppmmu1";
 	clocks = <&scmi_clk SCMI_CLK_GPU>, <&cru ACLK_GPU_MALI>;
 	clock-names = "core", "bus";
 	mali-supply = <&vdd_logic>;
@@ -195,8 +194,8 @@
 	/delete-property/ rockchip,cts-manual;
 	pinctrl-names = "default", "sleep";
 	pinctrl-1 = <&hdmi_pins>;
-	ddc-i2c-bus = <&hdmi_ddc>;
 	cec-enable;
+	ddc-i2c-bus = <&hdmi_ddc>;
 };
 
 &hdmi_pins {
@@ -214,8 +213,7 @@
 &pinctrl {
 	hdmi {
 		hdmi_ddc_gpio: hdmi-ddc-gpio {
-			rockchip,pins = <0 RK_PA4 RK_FUNC_GPIO &pcfg_pull_none>,
-			                <0 RK_PA5 RK_FUNC_GPIO &pcfg_pull_none>;
+			rockchip,pins = <0 RK_PA4 RK_FUNC_GPIO &pcfg_pull_none>, <0 RK_PA5 RK_FUNC_GPIO &pcfg_pull_none>;
 		};
 	};
 
@@ -628,11 +626,11 @@
 
 &vop {
 	/delete-property/ support-multi-area;
-	esmart_lb_mode = [02]; /* Esmart0 a 4K line buffer; sub-windows never reach HDMI */
+	esmart_lb_mode = [02];
 };
 
 &wdt {
-	status = "okay"; /* Recover from kernel hangs. */
+	status = "okay";
 };
 
 &wifi_host_wake_irq {

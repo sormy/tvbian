@@ -222,9 +222,12 @@ prop mmc{n}@aliases disp@aliases alias
 # no mainline driver selects it
 state sleep none
 """
-# one of each kind: by label, by path and created, by compatible; a value, a flag, a drop, a
-# reference, an alias; skipped where a label or a parent is missing
+# one of each kind: by label, by path and created, by a labelled path, by compatible; a value, a
+# flag, a drop, a reference, one to a label a line above created, an alias; skipped where a label or
+# a parent is missing
 DEFAULTS = """
+bus:/i2c-bus compatible "i2c-gpio"
+&mmc0 i2c-bus <&bus>
 &mmc0 max-frequency <52000000>
 &mmc0 non-removable
 &mmc0 bus-width none

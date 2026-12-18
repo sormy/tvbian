@@ -7,7 +7,8 @@
 #      BOARD_<KIND>_DTB_SOURCE, and refuses a tree that does not decompile back to the blob's own.
 #   2. mechanical, where BOARD_<KIND>_DTB_SOURCE has a bases/<source>.translate.conf — translate.py
 #      writes that tree in the target's dialect, then the target's defaults:
-#      factory_<name>_translated.dts.
+#      factory_<name>_translated.dts. Else, where the target has a bases/<target>.defaults.conf,
+#      defaults.py writes them into the factory tree: factory_<name>_defaulted.dts.
 #   3. judgement — apply the patch: what we change, and whatever the translation left, the result
 #      naming and compiling against the target's headers.
 #
@@ -20,6 +21,7 @@ BASES="$REPO/tools/dtcx/bases"
 DTC="$REPO/build/bin/dtc"
 DTCX="$REPO/tools/dtcx/dtcx.py"
 TRANSLATE="$REPO/tools/dtcx/translate.py"
+DEFAULTS="$REPO/tools/dtcx/defaults.py"
 UPSTREAM="$REPO/tools/dtcx/upstream.py"
 FIXES="$REPO/tools/dtcx/fixes.py"
 CANONICAL="$REPO/tools/dtcx/canonical.py"
@@ -79,6 +81,9 @@ for BOARD in $BOARDS; do
 	if [ -n "$TRANSLATION" ]; then
 		PATCH_BASE="$tmp/factory_${NAME}_translated.dts"
 		python3 "$TRANSLATE" "$SOURCE" "$TARGET" "$tmp/factory_$NAME.dts" > "$PATCH_BASE"
+	elif [ -f "$BASES/$TARGET.defaults.conf" ]; then
+		PATCH_BASE="$tmp/factory_${NAME}_defaulted.dts"
+		python3 "$DEFAULTS" "$TARGET" "$tmp/factory_$NAME.dts" > "$PATCH_BASE"
 	fi
 
 	# -F0: a hunk that only applies with fuzz has landed on the wrong node, and the result still
