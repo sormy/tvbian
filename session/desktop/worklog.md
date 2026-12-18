@@ -1885,3 +1885,10 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   audio track and `clock.force-quantum 256` set after each session start: on screen 47.2 (`page`,
   failed), 59.2 ×2, 59.4, 59.7, 59.9 ×4, 60.0 ×21: 4 of 30 under 59.6, against 22 of 80 at 1024. Not
   checked yet that Chromium's stream ran at 256.
+- browser.py's page plays muted unless `--label`, so every round above played muted: Chromium's
+  audio renderer ran with no PipeWire stream and no sound device open (`pw-top`, its fds), its clock
+  a timer. With `--label`, three rounds: `full` and `160px` 59.7 to 60.1, the other six plays 54.9
+  to 56.6 in every round, 3.0 to 4.9 dropped a second. The label alone, the video kept muted (a copy
+  without `video.muted = false`), one round: the same six at 55.9 to 57.2, `full` and `160px` 59.7
+  and 60.0. The label, a text updated each second over the player, costs them 4 a second: `--label`
+  plays measure an element over the video, not the audio.
