@@ -8,15 +8,12 @@ below.
 The order work resumes in, from 2026-12-18; each step's own item holds its detail.
 
 1. **X98H's power key** suspends, as its siblings' do, once its `s2idle` is tested (`x98h.md`).
-2. **M20 deep suspend**, Armbian's `linux-meson/general-add-Amlogic-Meson-GX-PM-Suspend` on an
-   uncommitted `@debug` line of `meson64`'s series: the vendor's GX `pm.c` for what it hands BL30,
-   then the vRTC alarm again; `mt7663s`'s suspend timeout (`amlogic.md`).
-3. **M2 Plus's device-suspend hang**, its SWT6621S first (`rk35xx.md`).
-4. **The whole family adopted**: `src/patch-sweep` `check` on each family's 7.3 tree, Rocket's NPU
+2. **M2 Plus's device-suspend hang**, its SWT6621S first (`rk35xx.md`).
+3. **The whole family adopted**: `src/patch-sweep` `check` on each family's 7.3 tree, Rocket's NPU
    included, normalized and backported to 6.x (below).
-5. **Four kernels**: `tvb-current`, `tvb-edge`, `tvb-rockchip-current`, `tvb-rockchip-edge`, with
+4. **Four kernels**: `tvb-current`, `tvb-edge`, `tvb-rockchip-current`, `tvb-rockchip-edge`, with
    the migration and the release's names (below).
-6. **The weekly sweep scheduled**: `patch-sweep` run each week, its `new-since-last.tsv` read and
+5. **The weekly sweep scheduled**: `patch-sweep` run each week, its `new-since-last.tsv` read and
    acted on.
 
 ## Open
