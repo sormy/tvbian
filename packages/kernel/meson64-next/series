@@ -92,6 +92,11 @@ drivers/staging/media/meson:meson-codecs/0081-vdec-mpeg12-multi-workspace-holds-
 drivers/staging/media/meson:meson-codecs/0082-vdec-vdec1-drains-its-pipelines-after-a-firmware-timeout.patch
 drivers/staging/media/meson:meson-codecs/0083-vdec-vdec1-switches-its-clock-only-while-powered.patch
 drivers/staging/media/meson:meson-codecs/0084-vdec-h264-multi-decodes-into-any-capture-buffer.patch
+drivers/staging/media/meson:meson-codecs/0085-vdec-single-plane-NV12-reports-its-coded-height.patch
+drivers/staging/media/meson:meson-codecs/0086-vdec-gxlx2-H.264-offers-single-plane-NV12.patch
+drivers/staging/media/meson:meson-codecs/0087-vdec-vp9-writes-single-plane-NV12.patch @debug
+drivers/staging/media/meson:meson-codecs/0088-vdec-hevc-writes-single-plane-NV12.patch @debug
+drivers/staging/media/meson:meson-codecs/0089-vdec-gxlx2-HEVC-and-VP9-offer-single-plane-NV12.patch @debug
 drivers/net/wireless/mediatek/mt76:mt76-mt7668/0001-mt76-sdio-support-a-part-that-counts-transmit-credit-in-frames.patch
 drivers/net/wireless/mediatek/mt76:mt76-mt7668/0002-mt76-sdio-let-a-driver-shorten-the-data-rings.patch
 drivers/net/wireless/mediatek/mt76:mt76-mt7668/0003-mt76-sdio-poll-for-transmit-credit-where-the-host-has-no-card-interrupt.patch
