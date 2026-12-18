@@ -26,6 +26,21 @@ below.
       build, hit the same entries; the Rockchip git caches (`/build/cache/rk35xx.git`) move to the
       new names, not refetched.
 
+      A box moves by a plain `apt upgrade`, nothing done by hand:
+
+      - Transitional metapackages: `linux-image-tvb-meson64` and `-sunxi64` depend on
+        `linux-image-tvb-current`; `-rk35xx` on `-tvb-rockchip-current`, `-rk35xx-next` on
+        `-tvb-rockchip-edge`, `-rk35xx-next2` on `-tvb-edge`.
+      - Old kernels stay installed, their tree links too: a boot menu fallback until `autoremove`.
+      - Boards depend on the new names; RK35xx boards on `tvb-rockchip-current` until
+        `tvb-current` passes their regression, so a newer mainline never becomes their default
+        unasked.
+      - `package/board-fdt.postinst` picks the tree by name: `-tvb-rockchip-*` the board's Rockchip
+        tree, `-tvb-current` and `-tvb-edge` its mainline tree; `*-next2` still maps for old
+        installs.
+      - Proven by the release guard, then a box on today's release upgraded by apt on each family,
+        booting the new kernel and its tree.
+
 - [ ] **The mainline kernels carry every patch the other trees have for their family** (Armbian,
       LibreELEC, CoreELEC, ophub); Armbian first: every patch in its `patch/kernel/archive/`
       `rockchip64`, `meson64` and `sunxi` lines that our `rk35xx-next2`, `meson64(-next)` and
