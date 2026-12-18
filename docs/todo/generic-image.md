@@ -71,6 +71,14 @@ Once it boots every board we have, it replaces the per-board images; board direc
       disagree on (OK, BACK) or a list with photos tells apart. A remote no map knows is learned,
       each key pressed once into `/etc/rc_keymaps/learned.toml`. The pick is one `rc_maps.cfg` line,
       changed by pairing again.
+- [ ] The paired remote wakes the box from sleep and off: its POWER code into rc-core's
+      `wakeup_protocols` and `wakeup_filter`, which the wake hardware's driver arms; unpaired, the
+      tree's list. The known remotes hold 29 POWER codes, past every wake list's room (RK3528 PWM
+      10, 16 on v4; H616's `ir_power_key_code` 9), so none can wake on all. RK3528: our
+      `soc-rockchip-ir-power-key` takes its codes from the tree, not from the receiver's
+      `gpio-ir-recv`, whose filter it would have to follow: the first probe. H616 and Amlogic: the
+      code handed to the firmware that waits, once their deep suspend exists. `s2idle` wakes through
+      the kernel's decoder and follows the pairing already.
 
 ## Appendix: what is known
 
