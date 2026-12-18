@@ -87,7 +87,7 @@ DECODER = re.compile(
 # Chromium's hardware decoders, each logging its making at this verbosity
 CHROMIUM_DECODER_LOG = [
     "--enable-logging=stderr",
-    "--vmodule=vaapi_video_decoder=2,v4l2_video_decoder=2,v4l2_stateful_video_decoder=2",
+    "--vmodule=vaapi_video_decoder=2,v4l2_video_decoder=2,v4l2_stateful_video_decoder=2,pipeline_impl=2,audio_renderer_impl=2,video_renderer_impl=2,audio_output_device=2",
 ]
 CHROMIUM_DECODER = re.compile(r"\] ((?:Vaapi|V4L2)VideoDecoder)\(\)")
 # the stateful decoder's making logs only in a debug build: its other lines name its file
