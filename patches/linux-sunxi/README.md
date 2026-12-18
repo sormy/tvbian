@@ -415,3 +415,9 @@ PCM keeps its application pointer rewindable. Not yet submitted.
 
 `0905` skips the relock wait after a rate change for a PLL the clock core gated again: thermal
 throttling the idle GPU on 7.3 warned in `ccu_helper_wait_for_lock`. Not yet submitted.
+
+## Imported
+
+`armbian/` and `libreelec/` hold the family's patches from those distributions, unchanged, after
+ours in `sunxi64-next`'s series. Each folder's README gives every patch's status, the patches not
+taken and why, and those that fail to build on 7.3. `src/patch-sweep` finds new ones.
