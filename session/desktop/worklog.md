@@ -2059,3 +2059,16 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
     `full` 0.0 shown, 0 page frames, 59.8 decoded, Chromium's log clean. `rocket.ko` present,
     unbound: the RK3528 has no NPU. tvbian-kernel put each box's installed module set back
     afterwards; the day's sets stay in `/var/tmp/next-0418` and `next2-0418`.
+
+## 2026-12-18: the H313's Chromium 4K60, where the CPU goes
+
+- `perf record -a -g -F 499` for 8 s of HEVC 4K60 `full` (22.2 shown, 57.3 decoded), 6.18.68,
+  `chromium-dbgsym`: by thread `chromium` (main threads) 17.2 %, `ThreadPoolSingl` (the decoder)
+  15.9 %, `Media` 12.1 %, `Chrome_ChildIOT` 9.8 %, `VizCompositorTh` 9.0 %, labwc 5.9 %; idle 1.7 %.
+  By object Chromium 49.5 %, kernel 36.4 %, libc 8.3 %, the VA driver 0.4 %.
+- Flat: `partition_alloc` and the task scheduler lead Chromium's own symbols at about 1 % each; the
+  kernel's `finish_task_switch` 7.8 %, `_raw_spin_unlock_irqrestore` 5.1 %. Inclusive, the decoder
+  thread's `H265Decoder::Decode` 8.6 % and mojo `Transmit` 6.4 %; a main thread's
+  `Connector::ReadAllAvailableMessages` 14.8 %; `Media`'s `SendMessage` 7 %, futex 4.8 %.
+- `--in-process-gpu`, one HEVC round: 11.1 to 27.2 shown (without it 22.0 to 51.4), decoding 52.6 to
+  60.0. A dead end.

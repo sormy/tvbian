@@ -117,8 +117,13 @@ The order to a desk worth announcing, each step done before the next:
       `memcpy` 3.8 %. That `memcpy` is the bitstream's: HEVC's conversion to Annex B, a decoder
       buffer's copy and the pipe to the GPU process, not pictures. With `chromium-gles2`'s patches
       10 and 11 (6.18.68, 2026-12-18, one round) the same: HEVC and VP9 decode 51.7 to 60.3 and show
-      22.0 to 51.4, H.264 decodes 22.6 to 31.9 and shows 5.2 to 11.4; 0 of 30 pass. Next: which of
-      Chromium's per-frame work a flag can drop.
+      22.0 to 51.4, H.264 decodes 22.6 to 31.9 and shows 5.2 to 11.4; 0 of 30 pass. `perf` with
+      `chromium-dbgsym` over 8 s of a HEVC `full` play (22.2 shown): idle 1.7 %, Chromium's code
+      49.5 %, the kernel 36.4 %, `tvb_drv_video.so` 0.4 %; no hot function, the time in messages
+      between processes: the decoder thread's `H265Decoder::Decode` 8.6 % and its mojo sends 6.4 %,
+      the busiest main thread's message dispatch 14.8 %, `Media`'s sends 7 %, the kernel's thread
+      switches 7.8 %. `--in-process-gpu` made it worse: 11.1 to 27.2 shown. Next: which of
+      Chromium's per-frame messages a flag can drop.
 - [ ] **The desk's sound outputs named, HDMI first**: on the M2 Plus PipeWire lists HDMI, S/PDIF and
       analog all as "Built-in Audio Stereo" (no ALSA UCM profile for these cards, so the fallback)
       and `art`'s default was analog; set to HDMI by hand, YouTube plays sound on next2.
