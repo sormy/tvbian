@@ -104,7 +104,7 @@
   no H616 HDMI: no TCON TV, HDMI PHY or pipeline nodes, and no H616 Cedrus. The vendor's is
   Allwinner's 4.9 BSP. Chosen: `sunxi64`, kernel.org longterm (6.18.58), Armbian's
   `linux-sunxi64-current.config` (6.18) as the base, and Jernej Škrabec's H616 display series,
-  `patches.drm/0001`–`0041` from Armbian `sunxi-6.18` at `fac57a0`: `patches/linux-sunxi/`. All 41
+  `patches.drm/0001`–`0041` from Armbian `sunxi-6.18` at `fac57a0`: `patches/linux/tvbian/allwinner/`. All 41
   apply on 6.18.58; the fragment pins `DRM_SUN8I_MIXER`, `TCON_TOP`, `DW_HDMI`, `DW_HDMI_CEC`.
   Cedrus (Armbian's `add-vpu-node` and `patches.media`) waits for the codec lines. Armbian carries
   no AltoBeam driver, in its patches or `drivers_network.sh`: the ATBM6031 is a chip bring-up.
@@ -245,7 +245,7 @@
   timeout, and no watchdog: `sunxi_wdt` gives its 16 s hardware limit as `max_timeout`, so systemd's
   `RuntimeWatchdogSec=80` failed
   (`Failed to set watchdog hardware timeout to 1min 20s: Invalid argument`).
-  `kernel/sunxi64.fragment` drops the hung-task panic; `patches/linux-sunxi/0042` gives the 16 s as
+  `kernel/sunxi64.fragment` drops the hung-task panic; `patches/linux/tvbian/allwinner/0042` gives the 16 s as
   `max_hw_heartbeat_ms`, as `meson_gxbb_wdt` does, and the core pings in between.
 - HDMI, by eye on the TV: the panel's native 2K at 60 Hz, no artifacts; the console in 8x16 (the
   kernel on the box predates the `TER16x32` fragment).
@@ -388,7 +388,7 @@
   `stbc=0`, `sgi=0`, the `performance` governor (25.3 up, 18.0 down); SDIO interrupts (the host has
   `MMC_CAP_SDIO_IRQ`, `ksdioirqd` waits on it). Bar: the M20 on the same access point, 2.4 GHz, ~90
   Mbit/s TCP both ways. The chip is 1T1R 802.11n, SDIO 2.0, 50 MHz.
-- Hardware decode: `patches/linux-sunxi/0045` (Cedrus, the H616 on the H6 variant) and `0046` (SRAM
+- Hardware decode: `patches/linux/armbian/allwinner/0045` (Cedrus, the H616 on the H6 variant) and `0046` (SRAM
   C1), Jernej Škrabec's as Armbian carries them; the tree gains `video-codec@1c0e000` (the factory's
   `ve@01c0e000`, SPI 93) and `ve_sram`. One-shot boot from `/boot/test/`:
   `cedrus 1c0e000.video-codec: Device registered as /dev/video0`. `patches/ffmpeg/` (Kwiboo's
@@ -441,7 +441,7 @@
   not attached. `iommus = <&iommu 0>` on mixer0, as mainline's H6: no IOMMU interrupt at idle, HDMI
   connected; `sun4i-drm display-engine: late IOMMU probe at driver bind, something fishy here!` with
   a backtrace, the path mainline's H6 takes too.
-- `patches/linux-sunxi/0047` exports `sun50i_iommu_reset_master()`, `0048` calls it from Cedrus's
+- `patches/linux/tvbian/allwinner/0047` exports `sun50i_iommu_reset_master()`, `0048` calls it from Cedrus's
   watchdog after the engine's reset. One-shot boot, then installed: after VP8 at 2560, 3840, 4096
   and 7680, HEVC, H.264 and MPEG-2 at 7680, ten frames each, H.264 decodes bit exact every time. VP8
   at 3840 and 4096 times out every frame: 60 timeouts, ffmpeg still running at 120 s.
@@ -466,7 +466,7 @@
 - Three warm reboots in a row: up and `running` in ~20 s each, `/dev/video0` there, `hwclock -r`
   keeping time across them. The only error-level lines are the ATBM firmware's banner
   (`Input buffers: 29 x 1648 bytes`, `WSM firmware … ver: 19040`), printed at error level.
-- HDMI audio: Armbian's AHUB port as `linux-sunxi/0049`, `0050`; the tree gains `ahub_dam_plat`,
+- HDMI audio: Armbian's AHUB port as `linux/tvbian/allwinner/0049`, `0050`; the tree gains `ahub_dam_plat`,
   `ahub1_plat`, `ahub1_mach` (codec `&hdmi`, `#sound-dai-cells` on it) and pll-audio-hs/-4x by
   number, 17 and 20, which mainline's header leaves out. One-shot boot: `1 [HDMI ]: HDMI - HDMI`;
   `speaker-test -D plughw:1,0` plays at 48000 Hz, no error. Armbian's `ahub_dam_mach` fails
@@ -552,7 +552,7 @@
   each, and zlib grows it (1.0003).
 - LibreELEC's Allwinner video series (LibreELEC.tv `96d9f0f`) on our tree, in a second build volume,
   `tvb-scratch`: `0409`–`0425` apply but for two hunks — `0411`'s H616 variant (fuzz) and its blank
-  lines in the watchdog, dropped; `0406` is our `0045`. Kept as `linux-sunxi/0051`–`0066`. Booted by
+  lines in the watchdog, dropped; `0406` is our `0045`. Kept as `linux/tvbian/allwinner/0051`–`0066`. Booted by
   kexec: `/dev/video0` adds `VP9F`, `SVC1`, and `P010` and AFBC on CAPTURE.
 - kexec with the tree from disk left 472 MB: U-Boot writes the memory size into the tree it boots.
   4K Main10 then ran out (`cedrus … dma alloc of size 40435712 failed`, the OOM killer). With the
@@ -564,7 +564,7 @@
   refused by the hwaccel, 33 fps in software. The M20's `research/ffmpeg-v4l2m2m/build.sh` now takes
   `patches/ffmpeg/` and is not rebuilt since.
 - DI300: LibreELEC's `0426` builds after one fix, 6.18's `v4l2_m2m_buf_copy_metadata()` taking
-  `copy_frame_flags` (`linux-sunxi/0068`); the node, LibreELEC's `0435`, at `0x01420000`, SPI 89,
+  `copy_frame_flags` (`linux/tvbian/allwinner/0068`); the node, LibreELEC's `0435`, at `0x01420000`, SPI 89,
   IOMMU master 1 — the factory tree has none. kexec with the tree's memory set from the live one
   (`fdtput … /memory@40000000 reg 0 40000000 0 60000000`):
   `sun50i-di300 … registered as /dev/video0`, Cedrus on `video1`. ffmpeg 9.0.2 with LibreELEC's
@@ -594,7 +594,7 @@
 
 ## 2026-10-25
 
-- H.264 encoder: Bootlin's `cedrus/h264-encoding` (`4e9497947c56`) rebased onto `linux-sunxi/0068`
+- H.264 encoder: Bootlin's `cedrus/h264-encoding` (`4e9497947c56`) rebased onto `linux/tvbian/allwinner/0068`
   with an H616 variant, kexec'd: decode unchanged, encode faults on its first job —
   `Page fault for 0x000000000000f000 (master 3, dir rd)`, frame timeout, 0 bytes. Bootlin writes the
   MV and deblocking addresses as 0; given buffers, the fault moved to `0x21c01000` and followed the
@@ -630,7 +630,7 @@
   1366×768 from rawvideo sheared: ffmpeg copied at the frame's 1366 linesize into a 1376 stride
   (`ffmpeg/0016`); from `testsrc2`'s padded frames it was already right. A page-aligned 1366×768
   buffer faulted one byte past its end — the ISP reads past the chroma plane; a row of slack.
-- `./build.sh kernel kernel/sunxi64.conf` with `linux-sunxi/0069`–`0082`: applies and builds;
+- `./build.sh kernel kernel/sunxi64.conf` with `linux/tvbian/allwinner/0069`–`0082`: applies and builds;
   installed. ffmpeg PSNR against source, rawvideo in: 45.9 dB at 640×360, 46.1 at 1366×768, 46.5 at
   1080p, 47.1 at 2160p; decode unchanged — H.264, HEVC, VP8, VP9 identical, VC-1 Advanced identical.
 - HEVC Main10 through ffmpeg to software frames fails on the installed kernel as on this one: ffmpeg
@@ -646,7 +646,7 @@
 - IR keys after a kexec: `rc_core: IR keymap rc-tanix-tx3mini not found`, then `rc-empty` — the
   driver is built in and probes at 2.9 s, before the rootfs carries the keymap module; udev's
   `rc_maps.cfg` matches the map the driver names, now `rc-empty`. The earlier keys came from a
-  keymap loaded by hand. `IR_SUNXI=m` in the fragment. `linux-sunxi/0083` gives the receiver
+  keymap loaded by hand. `IR_SUNXI=m` in the fragment. `linux/tvbian/allwinner/0083` gives the receiver
   `power/wakeup` `enabled`. A kexec from the 472 MB boot with the tree from disk (the box lacks
   `fdtput`, so no memory fix) never came back: not on the network, no watchdog reset.
 - The power cycle came up off the network: no answer at 192.168.1.245 or by name, no unknown host in
@@ -707,7 +707,7 @@
 - 7.2's planes, `drm_info`: five planes offering NV12, NV21, NV16, P010, YUYV, `YUV420_8BIT` and
   `YUV420_10BIT`, with four `ARM_AFBC` modifier entries; 6.18 offers no YUV format at all.
 - IR keymap, final: the `hwdb` corrections never held — udev's `ir-keytable -a /etc/rc_maps.cfg`
-  reloads `tanix_tx3mini.toml` when the receiver appears. `linux-sunxi/0088` adds `rc-tanix-tx1`:
+  reloads `tanix_tx3mini.toml` when the receiver appears. `linux/tvbian/allwinner/0088` adds `rc-tanix-tx1`:
   the TX3 mini's codes on the canonical keys (`KEY_HOMEPAGE`, `KEY_BACKSPACE`, `KEY_NEXTSONG`,
   `KEY_PREVIOUSSONG`, Mouse as `KEY_TOUCHPAD_TOGGLE`); `rc_maps.cfg` has no entry for it, so it
   stays. `hwdb` dropped. `ir-keytable -r`: 31 keys. A hand-copied `hwdb` no package owned had kept
@@ -741,7 +741,7 @@
   PLL-VIDEO1 reached 432 MHz but `tve0` stayed on PLL-VIDEO0. HDMI's TCON is on PLL-VIDEO0 too.
 - The encoder clock: the parent alone, assigned, took (`tve0` on PLL-VIDEO1); with a rate, the
   framework re-parented it to PLL-VIDEO0 — 216 MHz there needs PLL-VIDEO0 changed, HDMI holds it,
-  and `tve0` stayed at 942/2. `linux-sunxi/0090`, `CLK_SET_RATE_NO_REPARENT` on `tve0`: 216 MHz off
+  and `tve0` stayed at 942/2. `linux/tvbian/allwinner/0090`, `CLK_SET_RATE_NO_REPARENT` on `tve0`: 216 MHz off
   PLL-VIDEO1, HDMI's PLL-VIDEO0 untouched. A leading 0 in `assigned-clock-parents` dropped the list.
 - Composite on 6.18: `0089` (`sun4i_tv`, LibreELEC's quirks with the H616 encoder) and `0091`
   (LibreELEC's `0209`, the H616 TCON-TOP, whose TV1 gate TCON-TV1 needs); 6.18's binding lacks
@@ -757,7 +757,7 @@
   `KEY_PREVIOUSSONG`/`KEY_NEXTSONG` give `XF86AudioPrev`/`Next`, Kodi's `SkipPrevious`/`SkipNext`;
   `KEY_REWIND`/`KEY_FASTFORWARD` give `XF86AudioRewind`/`Forward`, Kodi's `Rewind`/`FastForward`
   (xkeyboard-config `symbols/inet`, Kodi `LibInputKeyboard.cpp`, `keyboard.xml`). Upstream's
-  `KEY_PREVIOUS`/`KEY_NEXT` have no keysym. `linux-sunxi/0088` changed.
+  `KEY_PREVIOUS`/`KEY_NEXT` have no keysym. `linux/tvbian/allwinner/0088` changed.
 - IR, 1/a (`0x8058`): kept mainline's `KEY_SUBTITLE`. It reaches Kodi as `XF86Subtitle`, key name
   `subtitle` (`XBMC_keytable.cpp`); `keyboard.xml` binds nothing to it, `remote.xml` binds it to
   `DialogSelectSubtitle`. No evdev code means a digits-or-letters toggle.
@@ -799,7 +799,7 @@
   the Wi-Fi MAC, `…73:d1`; no driver code writes a BD address. File removed, a reboot: `-NoBle-`, no
   `hci0`, TCP 62.4 up, 66.6 down.
 - 6.18 on 7.2's display stack. LibreELEC's display patches one by one on 6.18: 34 of 75 fail, nearly
-  all because `0001`–`0040` were an older DE33 series than 7.2 merged. `linux-sunxi/6.18/0001` takes
+  all because `0001`–`0040` were an older DE33 series than 7.2 merged. `linux/tvbian/allwinner/6.18/0001` takes
   7.2.12's `sun4i`, `bridge/synopsys`, `ccu-sun8i-de2.c`, `sun50i-iommu.c`, `dw_hdmi.h`; then
   LibreELEC's `0100`–`0106`, `0200`–`0275` less `0236`, `0409`, `0500`, `0901`, `0902` apply clean,
   81 of 81, and ours `0041`–`0088` after them, 48 of 48, with `7.2/0089`. `6.18/0003`: 108 errors to
@@ -825,7 +825,7 @@
 - Sleep past the watchdog: the first regression pass slept 120 s in s2idle and came back a new boot,
   nothing in `pstore`. `sunxi_wdt` has no PM ops on 6.18 or 7.2, and the timer (16 s hardware
   maximum, the core pinging for systemd's 80 s) runs on in s2idle. Every sleep before was 6–10 s.
-  `linux-sunxi/0092` stops it on suspend, starts it on resume: `rtcwake -m freeze -s 40`, 42 s, same
+  `linux/tvbian/allwinner/0092` stops it on suspend, starts it on resume: `rtcwake -m freeze -s 40`, 42 s, same
   `boot_id`; after it, mode register `0x030090b8` reads `0xb1`, enabled at 16 s, and `state`
   `active`.
 - Regulatory domain: `iw reg set DE` returned 0 and `iw reg get` stayed `country 00`. At boot,
@@ -907,7 +907,7 @@
   (a static `fbimport`: dma-heap buffer, `drmPrimeFDToHandle`, `drmModeAddFB2WithModifiers`,
   `drmModeRmFB`, close; 30 rounds): NV12 4.4 ms, P010 8.7 ms on 6.18.59, nearly all import and
   close, 0.7 µs a 4 KiB page. `sun50i-iommu` advertised `pgsize_bitmap = SZ_4K` though LibreELEC's
-  `0409` writes runs: one call, one entry flushed, per page. `linux-sunxi/0093` advertises 4 KiB–1
+  `0409` writes runs: one call, one entry flushed, per page. `linux/tvbian/allwinner/0093` advertises 4 KiB–1
   MiB: NV12 1.8 ms, P010 3.7 ms; HEVC Main10 4K still bit exact, no IOMMU fault.
 - Final regression, 6.18.59 installed and 7.2.13 by kexec, both with LibreELEC's audio and `0093`:
   audio 3.05–3.13 s for 3 s on both cards and kernels; 4K import NV12 1.71 / 1.73 ms, P010 3.31 /
@@ -926,7 +926,7 @@
 - Decoder scaling, Cedrus. The VE probed with the engine clocked by an HEVC decode: H.265
   `SDRT_CTRL` (`0x550`) reads back `0x3f00` after all ones, the ratio bits as on the H713; the
   H713's polyphase block at VE `0xf00` reads 0 here, absent.
-- `linux-sunxi/0094`: the secondary output writes the scaled NV12 picture at the start of the
+- `linux/tvbian/allwinner/0094`: the secondary output writes the scaled NV12 picture at the start of the
   CAPTURE buffer, the full reconstruction hidden after it, as P010's. Built as a renamed module
   (`sunxi-cedrus-scale`, driver `cedrus-test`) and bound in place of the built-in driver, no reboot.
   Unscaled output unchanged: H.264 1080p and HEVC 4K MD5 equal to the built-in driver's, HEVC Main10
@@ -945,7 +945,7 @@
 - AV jack: a composite-to-HDMI converter showed no signal and its speakers clicked, the codec idle
   (`pcm0p` closed throughout) and unchanged with the line out driven by silence. Clearing `PAD_SEL`
   (bit 1) in TCON TV1's `GCTL` (`0x06516000`) silenced it; setting it again for 20 s brought the
-  clicks back. LibreELEC's `0211` sets it on every H616 TV TCON at bind; `linux-sunxi/0095` sets it
+  clicks back. LibreELEC's `0211` sets it on every H616 TV TCON at bind; `linux/tvbian/allwinner/0095` sets it
   at mode set, for HDMI only.
 - Composite: `Composite-1` reports disconnected (no load sense); forced on (`status` `on`), the
   console's client set 480i on `crtc-1` and every commit after timed out waiting for vblank. TCON
@@ -1198,7 +1198,7 @@
   Fuseamp `--check-playback` 0/481 and 0/485 dropped, both `hevc_v4l2request`. JellyCon lists a menu
   level in 2.4–2.8 s. Kodi's idle is its main thread (25%) with the GUI plane's framebuffer
   unchanged over 2 s: the loop, not drawing. `videoscreen.limitguisize` 1080 leaves it as it was.
-- 6.18.60 with `linux-sunxi/0095`: the HDR InfoFrame follows Kodi at one mode, read at `0x10e3` and
+- 6.18.60 with `linux/tvbian/allwinner/0095`: the HDR InfoFrame follows Kodi at one mode, read at `0x10e3` and
   `0x1168`: SDR menu off; a 4K HDR10 film on, PQ, 1000/0.005 nits, MaxCLL 2339, MaxFALL 994, its
   own; straight on to another, MaxCLL 313, MaxFALL 137; back to the menu off. Each matches the
   connector's `HDR_OUTPUT_METADATA` byte for byte.
@@ -1797,7 +1797,7 @@ gain, the unit's own DRAM init on the eMMC, is not worth it; the install keeps w
 
 ## 2026-11-13 — the watchdog armed through sleep
 
-- `linux-sunxi/0092` reworked: the watchdog stays armed in s2idle, and the timer block's channel 1
+- `linux/tvbian/allwinner/0092` reworked: the watchdog stays armed in s2idle, and the timer block's channel 1
   (IRQ 49) pings it every 8 s, only while the system idles in the s2idle loop. The first version
   stopped the watchdog across sleep, which left the H313 dead after a 100 s s2idle.
 - 6.18.63 and 7.3.4: `rtcwake -m freeze` for 120 s and 300 s kept the same `boot_id`, with 15 and 37

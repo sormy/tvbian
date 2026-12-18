@@ -612,7 +612,7 @@ to probe:
       lima's fragment interrupt and its encode thread 2.23 s: both wait on the GPU's jobs. A capture
       without the GPU needs the VPU's VDIN1 loopback as a writeback connector (`amlogic.md`).
 - [ ] **A stream from the H313 reaches 60 a second**: the released 6.18.68-1 lacks
-      `linux-sunxi/0836` (built before it was committed), so its writeback captures every other
+      `linux/tvbian/allwinner/0836` (built before it was committed), so its writeback captures every other
       refresh, 30 a second. A kernel with it captures 60 a second, every picture new and in order
       (`research/writeback-capture-rate`). On it a Sunshine `0009` stream receives 34.6 to 36.1 a
       second (2026-12-16, kexec of a local build): the box is 82 % busy, and Sunshine's audio of a
@@ -827,7 +827,7 @@ having no driver for the VPU's VDIN loopback. Mainline VOP2 on next2 is unchecke
 
 ## Appendix: Chromium's video on the M20
 
-- 7.3.8 with `linux-meson/0014`, a 2256x1504 EDID forced, a test login,
+- 7.3.8 with `linux/tvbian/amlogic/0014`, a 2256x1504 EDID forced, a test login,
   `browser.py --only h264-1080p60`: the GPU on `simple_ondemand` or held at 744 MHz, the same 16 to
   24 on screen for a window or full screen; the composited frame, not the GPU's clock, is the limit.
 - `WLR_DRM_FORCE_LIBLIFTOFF=1` changes nothing: the overlay plane (NV12, YU12 and others) has an
@@ -847,7 +847,7 @@ having no driver for the VPU's VDIN loopback. Mainline VOP2 on next2 is unchecke
   own memory from `/dev/dma_heap/system`. From `default_cma_region` (root-only, opened to `video`
   for the probe) the layer goes on plane 40 as NV12, mpv's and Chromium's.
 - meson-vdec's H.264 trace at each source resume, about 28 lines a second and a fifth of a core in
-  journald, is `dev_dbg` in `linux-meson/0002` since; plays not measured again.
+  journald, is `dev_dbg` in `linux/tvbian/amlogic/0002` since; plays not measured again.
 
 ## Appendix: Chromium's start
 

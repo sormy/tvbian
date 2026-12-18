@@ -2,7 +2,7 @@
 
 Patches over `meson-sm1-codecs` at `eb7a444`: its out-of-tree decoder (the mainline staging
 meson-vdec with SM1 work) and its two encoders, ported to the S905L3. On TVBian the decoder is
-in-tree: `patches/linux-meson/` `0002` puts meson-sm1-codecs's decoder under
+in-tree: `patches/linux/tvbian/amlogic/` `0002` puts meson-sm1-codecs's decoder under
 `drivers/staging/media/meson/vdec/`, and the `vdec` patches here apply there. The encoders, `0004`,
 `0005`, `0016`, `0019`, `0056` and `0066`, build out of tree from the same pin,
 `packages/modules/meson-venc`.

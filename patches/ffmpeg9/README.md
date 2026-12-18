@@ -99,7 +99,7 @@ Debian's source format refuses a patch that changes a file twice, and applies no
 series that came as one file is split a commit a file, and `0001-01`, `0001-05`, `0012` and `0027`
 have their context refreshed, their changes as written.
 
-`0019` takes the private controls of `linux-sunxi/0805`: it finds the video packets and H.263 GOB
+`0019` takes the private controls of `linux/tvbian/allwinner/0805`: it finds the video packets and H.263 GOB
 headers in the VOP itself and queues one request each. A stream the driver refuses at the VOL probe,
 or with H.263 annexes or interlaced B-VOPs, decodes in software.
 
@@ -116,7 +116,7 @@ The reader brackets its reads with `DMA_BUF_IOCTL_SYNC`; the decoder and the dis
 frames through their IOMMUs either way.
 
 `0037`'s `cacheable` does the same for `v4l2request`'s CAPTURE buffers, where the queue offers cache
-hints (Cedrus with `linux-sunxi/0813`, rkvdec and Hantro on `rk35xx-next2`): the driver syncs them
+hints (Cedrus with `linux/tvbian/allwinner/0813`, rkvdec and Hantro on `rk35xx-next2`): the driver syncs them
 at QBUF and DQBUF, so a picture read between dequeue and requeue is coherent; `DMA_BUF_IOCTL_SYNC`
 syncs them only on `rk35xx-next2`, whose videobuf2 carries the fix.
 
@@ -141,7 +141,7 @@ On the box:
 ffmpeg9 -hide_banner -hwaccel v4l2request -hwaccel_output_format drm_prime -i clip.mkv -f null -
 ```
 
-Scaled by the decoder to fit 1080 lines, on a kernel with `linux-sunxi/0094`:
+Scaled by the decoder to fit 1080 lines, on a kernel with `linux/tvbian/allwinner/0094`:
 
 ```bash
 ffmpeg9 -hide_banner -init_hw_device v4l2request=v4:,capture_max_height=1080 -hwaccel v4l2request -hwaccel_device v4 -hwaccel_output_format drm_prime -i clip.mkv -f null -
@@ -168,7 +168,7 @@ ffmpeg9 -hide_banner -f lavfi -i testsrc2=size=1920x1080:rate=30 -frames:v 300 -
 
 ## Results
 
-Tanix TX1 V2.0 (H313), 2026-10-25, the kernel with `linux-sunxi/0051`–`0066`: one video-engine
+Tanix TX1 V2.0 (H313), 2026-10-25, the kernel with `linux/tvbian/allwinner/0051`–`0066`: one video-engine
 interrupt per frame, PSNR against the software decode.
 
 | Codec                | Size       | fps | Against the software decode        |
@@ -188,5 +188,5 @@ The deinterlacer, `-vf deinterlace_v4l2m2m` after a `drm_prime` decode, gives a 
 `deinterlace_v4l2m2m=rate=frame` a frame per frame, where the driver has a "Frame per Frame"
 control.
 
-The MPEG-4 and H.263 rows are 2026-10-31's, with `linux-sunxi/0805`–`0806`: the engine's IDCT is not
+The MPEG-4 and H.263 rows are 2026-10-31's, with `linux/tvbian/allwinner/0805`–`0806`: the engine's IDCT is not
 FFmpeg's, so they compare by PSNR, not bit for bit.

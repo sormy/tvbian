@@ -29,7 +29,7 @@
 | vendor-only nodes gone                     | no mainline binding                                       |
 | pin groups: `pins`, `function`, `bias-*`   | U-Boot skips the legacy `allwinner,*` names               |
 | uart0: no drive strength                   | vendor `0xffffffff` reads as 0 mA                         |
-| `mmc2` `allwinner,sample-delay = <20>`     | stock's DDR52 tuning; `linux-sunxi/0044`                  |
+| `mmc2` `allwinner,sample-delay = <20>`     | stock's DDR52 tuning; `linux/tvbian/allwinner/0044`                  |
 | PMIC rails: the vendor's span              | boot voltages stand; DCDC2 held to the CPU's OPPs         |
 | GPU and other zones: 110 °C critical       | no cooling map, as mainline                               |
 | `mmc0` (SD) kept, disabled                 | `sunxi-u-boot.dtsi` aliases it; no slot is fitted         |
@@ -41,7 +41,7 @@
 | mixer0 `iommus = <&iommu 0>`, `0707`       | mixer 0 is the DRM device's DMA device                    |
 | `audio-hub@5097000`, `sound-hdmi`          | HDMI audio, LibreELEC's hub; DAI 1 the HDMI's             |
 | `&hdmi` `#sound-dai-cells = <0>`           | the hub's codec                                           |
-| `ir@7040000` `linux,rc-map-name`           | every stock remote: `rc-tanix-tx1-v2`, `linux-sunxi/0088` |
+| `ir@7040000` `linux,rc-map-name`           | every stock remote: `rc-tanix-tx1-v2`, `linux/tvbian/allwinner/0088` |
 | `planes@100000` `iommus`, beside mixer0's  | buffers map through it; one IOMMU group                   |
 | `tcon-top` TV1 clocks and output           | the TCON-TOP driver reads `tcon-top-tv1`                  |
 | `ve_sram` `allwinner,sun50i-h616-ve-sram`  | upstream's name, on both kernels by `0046`                |

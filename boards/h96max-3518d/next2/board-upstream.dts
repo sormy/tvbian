@@ -6,111 +6,111 @@
  * Needs, beyond it, found by name and so best-effort: each
  * patch adding a name the tree uses or a dtsi change it keeps, which may in
  * turn need others before it:
- *   patches/linux-rockchip-mainline/dt-bindings-seekwave.patch:
+ *   patches/linux/tvbian/rockchip/dt-bindings-seekwave.patch:
  *     "seekwave,sv6160lite"
- *   patches/linux-rockchip-mainline/dt-bindings-rk3528.patch:
+ *   patches/linux/tvbian/rockchip/dt-bindings-rk3528.patch:
  *     "rockchip,rk3528-vdec", "rockchip,rk3528-tsadc", rockchip,grf, rockchip,hw-tshut-mode,
  *     rockchip,hw-tshut-polarity, rockchip,hw-tshut-temp, "rockchip,rk3528-vop", rockchip,pmu,
  *     "rockchip,rk3528-dw-hdmi", "rockchip,rk3528-hdmi-phy"
- *   patches/linux-rockchip-mainline/dt-bindings-rk3528-audio.patch:
+ *   patches/linux/tvbian/rockchip/dt-bindings-rk3528-audio.patch:
  *     "rockchip,rk3528-sai", "rockchip,rk3576-sai"
- *   patches/linux-rockchip-mainline/dt-bindings-rk3528-core-grf.patch:
+ *   patches/linux/tvbian/rockchip/dt-bindings-rk3528-core-grf.patch:
  *     "rockchip,rk3528-core-grf"
- *   patches/linux-rockchip-mainline/dt-bindings-rk3528-rga.patch:
+ *   patches/linux/tvbian/rockchip/dt-bindings-rk3528-rga.patch:
  *     "rockchip,rk3528-rga"
- *   patches/linux-rockchip-mainline/dt-bindings-rockchip-iep2.patch:
+ *   patches/linux/tvbian/rockchip/dt-bindings-rockchip-iep2.patch:
  *     "rockchip,rk3528-iep"
- *   patches/linux-rockchip-mainline/dt-bindings-rockchip-vdpp.patch:
+ *   patches/linux/tvbian/rockchip/dt-bindings-rockchip-vdpp.patch:
  *     "rockchip,rk3528-vdpp"
- *   patches/linux-rockchip-mainline/dt-bindings-rockchip-iommu-dlr.patch:
+ *   patches/linux/tvbian/rockchip/dt-bindings-rockchip-iommu-dlr.patch:
  *     rockchip,disable-device-link-resume
- *   patches/linux-rockchip-mainline/dt-bindings-rockchip-grf-rk3528-pmu.patch:
+ *   patches/linux/tvbian/rockchip/dt-bindings-rockchip-grf-rk3528-pmu.patch:
  *     "rockchip,rk3528-pmu-grf"
- *   patches/linux-rockchip-mainline/dt-bindings-rk3528-gpu-grf.patch:
+ *   patches/linux/tvbian/rockchip/dt-bindings-rk3528-gpu-grf.patch:
  *     "rockchip,rk3528-gpu-grf"
- *   patches/linux-rockchip-mainline/dt-bindings-devfreq-rockchip-dfi-rk3528.patch:
+ *   patches/linux/tvbian/rockchip/dt-bindings-devfreq-rockchip-dfi-rk3528.patch:
  *     "rockchip,rk3528-dfi"
- *   patches/linux-rockchip-mainline/dt-bindings-rockchip-rk3528-dmc.patch:
+ *   patches/linux/tvbian/rockchip/dt-bindings-rockchip-rk3528-dmc.patch:
  *     "rockchip,rk3528-dmc"
- *   patches/linux-rockchip-mainline/media-rkvdec-rk3528.patch:
+ *   patches/linux/tvbian/rockchip/media-rkvdec-rk3528.patch:
  *     "rockchip,rk3528-vdec"
- *   patches/linux-rockchip-mainline/media-hantro-rk3528-bindings.patch:
+ *   patches/linux/tvbian/rockchip/media-hantro-rk3528-bindings.patch:
  *     "rockchip,rk3528-vpu"
- *   patches/linux-rockchip-mainline/media-hantro-rk3528.patch:
+ *   patches/linux/tvbian/rockchip/media-hantro-rk3528.patch:
  *     "rockchip,rk3528-vpu"
- *   patches/linux-rockchip-mainline/media-rga-rk3528.patch:
+ *   patches/linux/tvbian/rockchip/media-rga-rk3528.patch:
  *     "rockchip,rk3528-rga"
- *   patches/linux-rockchip-mainline/media-rockchip-iep2.patch:
+ *   patches/linux/tvbian/rockchip/media-rockchip-iep2.patch:
  *     "rockchip,rk3528-iep"
- *   patches/linux-rockchip-mainline/devfreq-rockchip-dfi-rk3528.patch:
+ *   patches/linux/tvbian/rockchip/devfreq-rockchip-dfi-rk3528.patch:
  *     "rockchip,rk3528-dfi"
- *   patches/linux-rockchip-mainline/devfreq-rk3528-dmc.patch:
+ *   patches/linux/tvbian/rockchip/devfreq-rk3528-dmc.patch:
  *     "rockchip,rk3528-dmc"
- *   patches/linux-rockchip-mainline/thermal-rk3528.patch:
+ *   patches/linux/tvbian/rockchip/thermal-rk3528.patch:
  *     "rockchip,rk3528-tsadc", rockchip,hw-tshut-mode
- *   patches/linux-rockchip-mainline/cpufreq-rockchip-pvtm.patch:
+ *   patches/linux/tvbian/rockchip/cpufreq-rockchip-pvtm.patch:
  *     "rockchip,rk3528", "rockchip,rk3528-mali", rockchip,grf, rockchip,pvtm-freq,
  *     rockchip,pvtm-offset, rockchip,pvtm-sample-time, rockchip,pvtm-volt,
  *     rockchip,pvtm-voltage-sel
- *   patches/linux-rockchip-mainline/drm-rk3528.patch:
+ *   patches/linux/tvbian/rockchip/drm-rk3528.patch:
  *     "rockchip,rk3528-dw-hdmi", "rockchip,rk3528-vop", "rockchip,rk3528-hdmi-phy"
- *   patches/linux-rockchip-mainline/drm-rk3528-tve.patch:
+ *   patches/linux/tvbian/rockchip/drm-rk3528-tve.patch:
  *     rockchip,grf
- *   patches/linux-rockchip-mainline/iommu-rockchip-attach-only.patch:
+ *   patches/linux/tvbian/rockchip/iommu-rockchip-attach-only.patch:
  *     rockchip,disable-device-link-resume
- *   patches/linux-rockchip-mainline/arm64-dts-rk3528-media-display.patch:
+ *   patches/linux/tvbian/rockchip/arm64-dts-rk3528-media-display.patch:
  *     &core_grf, &test_version, &macphy_txlevel, &vdac_out_current, &rng, &rga, &rga_mmu, &iep,
  *     &iep_mmu, &vdpp, &jpegd, &jpegd_mmu, &vpu, &vdpu_mmu, &vdec_mmu, &vdec, &sram, &sai2, &vop,
  *     &vop_mmu, &rkvenc, &rkvenc_mmu, &hdmi, &hdmiphy, &sai3, &tsadc, &display_subsystem
- *   patches/linux-rockchip-mainline/arm64-dts-rk3528-dfi.patch:
+ *   patches/linux/tvbian/rockchip/arm64-dts-rk3528-dfi.patch:
  *     &pmu_grf, &dfi
- *   patches/linux-rockchip-mainline/arm64-dts-rk3528-reboot-mode.patch:
+ *   patches/linux/tvbian/rockchip/arm64-dts-rk3528-reboot-mode.patch:
  *     &pmu_grf compatible, &reboot_mode
- *   patches/linux-rockchip-mainline/arm64-dts-rk3528-reboot-mode-ours.patch:
+ *   patches/linux/tvbian/rockchip/arm64-dts-rk3528-reboot-mode-ours.patch:
  *     &reboot_mode mode-maskrom
- *   patches/linux-rockchip-mainline/arm64-dts-rk3528-gpu-grf.patch:
+ *   patches/linux/tvbian/rockchip/arm64-dts-rk3528-gpu-grf.patch:
  *     &gpu_grf
- *   patches/linux-rockchip-mainline/arm64-dts-rk3528-gpu-bus-clock.patch:
+ *   patches/linux/tvbian/rockchip/arm64-dts-rk3528-gpu-bus-clock.patch:
  *     &gpu assigned-clock-rates
- *   patches/linux-rockchip-mainline/arm64-dts-rk3528-dmc.patch:
+ *   patches/linux/tvbian/rockchip/arm64-dts-rk3528-dmc.patch:
  *     &dmc, &dmc_opp_table
- *   patches/linux-rockchip-mainline/media-rkjpegd-v7-bindings.patch:
+ *   patches/linux/tvbian/rockchip/media-rkjpegd-v7-bindings.patch:
  *     "rockchip,rk3588-jpegd"
- *   patches/linux-rockchip-mainline/media-rkjpegd-v7-driver.patch:
+ *   patches/linux/tvbian/rockchip/media-rkjpegd-v7-driver.patch:
  *     "rockchip,rk3588-jpegd"
- *   patches/linux-rockchip-mainline/media-rkvenc-rk3528-bindings.patch:
+ *   patches/linux/tvbian/rockchip/media-rkvenc-rk3528-bindings.patch:
  *     "rockchip,rk3528-rkvenc"
- *   patches/linux-rockchip-mainline/media-rkvenc-rk3528-vepu540c.patch:
+ *   patches/linux/tvbian/rockchip/media-rkvenc-rk3528-vepu540c.patch:
  *     "rockchip,rk3528-rkvenc"
- *   patches/linux-rockchip-mainline/media-rockchip-vdpp.patch:
+ *   patches/linux/tvbian/rockchip/media-rockchip-vdpp.patch:
  *     "rockchip,rk3528-vdpp"
- *   patches/linux-rockchip-mainline/arm64-dts-rk3528-vop-gamma-lut.patch:
+ *   patches/linux/tvbian/rockchip/arm64-dts-rk3528-vop-gamma-lut.patch:
  *     &vop reg, &vop reg-names
- *   patches/linux-rockchip-mainline/dt-bindings-crypto-rockchip-rk3568.patch:
+ *   patches/linux/tvbian/rockchip/dt-bindings-crypto-rockchip-rk3568.patch:
  *     "rockchip,rk3568-crypto"
- *   patches/linux-rockchip-mainline/crypto-rockchip-rk3568-offloader.patch:
+ *   patches/linux/tvbian/rockchip/crypto-rockchip-rk3568-offloader.patch:
  *     "rockchip,rk3568-crypto"
- *   patches/linux-rockchip-mainline/dt-bindings-crypto-rockchip-rk3528.patch:
+ *   patches/linux/tvbian/rockchip/dt-bindings-crypto-rockchip-rk3528.patch:
  *     "rockchip,rk3528-crypto"
- *   patches/linux-rockchip-mainline/crypto-rockchip-rk3528.patch:
+ *   patches/linux/tvbian/rockchip/crypto-rockchip-rk3528.patch:
  *     "rockchip,rk3528-crypto"
- *   patches/linux-rockchip-mainline/arm64-dts-rk3528-crypto.patch:
+ *   patches/linux/tvbian/rockchip/arm64-dts-rk3528-crypto.patch:
  *     &crypto
- *   patches/linux-rockchip-mainline/arm64-dts-rk3528-sai0-sai1.patch:
+ *   patches/linux/tvbian/rockchip/arm64-dts-rk3528-sai0-sai1.patch:
  *     &sai0
- *   patches/linux-rockchip-mainline/arm64-dts-rk3528-emmc-txclk-tapnum.patch:
+ *   patches/linux/tvbian/rockchip/arm64-dts-rk3528-emmc-txclk-tapnum.patch:
  *     &sdhci rockchip,txclk-tapnum
- *   patches/linux-rockchip-mainline/dt-bindings-rockchip-pm-config.patch:
+ *   patches/linux/tvbian/rockchip/dt-bindings-rockchip-pm-config.patch:
  *     "rockchip,pm-rk3528", rockchip,pwm-regulator-config, rockchip,sleep-mode-config,
  *     rockchip,wakeup-config
- *   patches/linux-rockchip-mainline/soc-rockchip-pm-config.patch:
+ *   patches/linux/tvbian/rockchip/soc-rockchip-pm-config.patch:
  *     "rockchip,pm-rk3528", rockchip,pwm-regulator-config, rockchip,sleep-mode-config,
  *     rockchip,wakeup-config
- *   patches/linux-rockchip-mainline/dt-bindings-rockchip-pm-config-virtual-poweroff.patch:
+ *   patches/linux/tvbian/rockchip/dt-bindings-rockchip-pm-config-virtual-poweroff.patch:
  *     rockchip,virtual-poweroff
- *   patches/linux-rockchip-mainline/soc-rockchip-pm-config-virtual-poweroff.patch:
+ *   patches/linux/tvbian/rockchip/soc-rockchip-pm-config-virtual-poweroff.patch:
  *     rockchip,virtual-poweroff
- *   patches/linux-rockchip-mainline/mmc-sdhci-of-dwcmshc-rk3528-taps.patch:
+ *   patches/linux/tvbian/rockchip/mmc-sdhci-of-dwcmshc-rk3528-taps.patch:
  *     "rockchip,rk3528-dwcmshc"
  * Left out, the distribution's, not the board's:
  *   /reserved-memory/ramoops@110000

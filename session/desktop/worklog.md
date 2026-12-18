@@ -919,7 +919,7 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 
 ## 2026-12-14 — the H313's writeback each frame, and Sunshine still at half
 
-- `linux-sunxi/0836`, the next capture's addresses in the writeback's other group and its START
+- `linux/tvbian/allwinner/0836`, the next capture's addresses in the writeback's other group and its START
   written while one runs: `display.py` on 7.3.8, `writeback_stream` 59.8 a second, `writeback_order`
   120 whole as shown, 0 torn; every other writeback check passes. The checks now allow a quarter
   frame past the flip for a capture's fence: the H616's interrupt follows the vblank by 0.44 ms.
@@ -971,7 +971,7 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - Experiment 3 (the whole engine's CRU reset when `VE_MODE` still has `ENC_ENABLE`): no timeout in
   two 300 s runs, 7354 and 7392 resets. The clip decoded by `-hwaccel v4l2request` during a VA
   encode: all 1800 frame MD5s identical to a decode alone, three runs. The encode beside mpv stays
-  at 25 a second. Kept as `linux-sunxi/0837`.
+  at 25 a second. Kept as `linux/tvbian/allwinner/0837`.
 - `0837` committed after the same test on 6.18.68 and 7.3.9: no timeout in 300 s, every frame MD5
   identical. Sunshine on 7.3.9 with `0837`, two `stream.py` runs: 26.9 and 28.5 new pictures a
   second, the second run after the output-off step no longer frozen, no cedrus timeout. The freeze
@@ -1257,7 +1257,7 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   6.18.68-1 30.1 a second either way, labwc 25 to 31% of a core fresh and 19 to 24% pooled; labwc's
   flips 30 a second while it runs, 60 without. Two in flight: wlroots refuses the second, still
   30.1.
-- 6.18.68-1 was built at 10:16 UTC on 2026-12-14, `linux-sunxi/0836` committed at 15:24 UTC: the
+- 6.18.68-1 was built at 10:16 UTC on 2026-12-14, `linux/tvbian/allwinner/0836` committed at 15:24 UTC: the
   released kernel lacks it. Kexec of the local sunxi64 build (17:04 today, `0836` and the kernel
   session's `0296`): 59.6 to 60.0 captures a second, labwc's flips at 60, every picture read back
   new and in order, one and two in flight. This is the H313's "earlier rate": my 35 to 38 came from

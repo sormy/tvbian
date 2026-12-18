@@ -1345,7 +1345,7 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 - The full `display.py` run this came from also failed `blend` (no property: 177, 37, 0 for 227,
   62, 0) and `writeback-stream` (60 of 60 commits failed) on 6.18.66: not looked at yet.
 
-## 2026-12-10 — a nonblocking commit refused after its flip while capturing (`linux-sunxi/0831`)
+## 2026-12-10 — a nonblocking commit refused after its flip while capturing (`linux/tvbian/allwinner/0831`)
 
 - `writeback-stream` on 6.18.67 and 7.3.8: every second commit -EBUSY,
   `[PLANE:43:plane-1] busy with a previous commit` with `drm.debug=0x10`. Reproduced with a probe:
@@ -1371,7 +1371,7 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   past wrong in XRGB8888 and NV12. NV12's matches the BSP's 4:2:0 line buffer; XRGB8888's does not,
   the BSP allowing 4096. On the todo.
 
-## 2026-12-11 — writeback past 2048 wide, and its RCQ wait (`linux-sunxi/0832`, `0833`)
+## 2026-12-11 — writeback past 2048 wide, and its RCQ wait (`linux/tvbian/allwinner/0832`, `0833`)
 
 - The capture lifted past 2048, at 4K30, a row's colour changes found: at width W, its first and
   last W - 2048 pixels swapped, from 2064 to 3584. The fine scaler's line buffer, 2048 pixels.
@@ -1387,7 +1387,7 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 ## 2026-12-12 — the remote armed as a wake source
 
 - The factory tree's IR node carries `wakeup-source`; the H616 4.9 translation dropped it, written
-  before `linux-sunxi/0083` taught `sunxi-cir` to read it. The rule keeps it now.
+  before `linux/tvbian/allwinner/0083` taught `sunxi-cir` to read it. The rule keeps it now.
 - `board.dtb` with it, by kexec, 6.18.66 and 7.3.8: `rc1`'s `power/wakeup` reads `enabled`, so
   `wake.remote` counts it armed; `rtcwake -m freeze -s 10` sleeps and resumes as before. The remote
   pressed during sleep is the 👤 item.
@@ -1576,7 +1576,7 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 
 - The connector had no colour-format property: `drm_bridge_connector` attaches it only for an HDMI
   bridge, and dw-hdmi is not one. 7.3's bridge chain already filters its bus formats by the
-  property's request. `linux-sunxi/0299` attaches it in `sun8i_dw_hdmi_bind` with RGB, 4:2:2 and,
+  property's request. `linux/tvbian/allwinner/0299` attaches it in `sun8i_dw_hdmi_bind` with RGB, 4:2:2 and,
   where the controller allows it, 4:2:0: the mixer has no YUV 4:4:4 bus format.
 - `display.py --only color_format`, 7.3.9 `sunxi64-next` with `0299` by `kexec_once.py` over the
   6.18 entry: 4:2:0 at 1080p and 4K60 at 8 bits, 4:2:2 at both, RGB at 4K all sent as asked; 4:4:4
@@ -1601,7 +1601,7 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   the file, a short press suspends (`s2idle`) and a long press powers off, as on its siblings.
 - Then each wake suspended again: the waking NEC frame was decoded ~77 ms after `PM: suspend exit`
   and `logind` read `Power key pressed short`; 7 suspends a boot, 1–2 s awake each.
-- `linux-sunxi/0840` drops what the receiver takes in while `pm_suspend_in_progress()`: the frame
+- `linux/tvbian/allwinner/0840` drops what the receiver takes in while `pm_suspend_in_progress()`: the frame
   loses its leader, and its repeats find no key to repeat. 6.18.68 debug by `kexec_once.py`, 👤 the
   remote's power key twice: 2 suspends, 2 resumes, no `Power key pressed short` after either.
 

@@ -91,7 +91,7 @@ and their PRs. That is the only copy.
   `tvb-<name>-modules-<kernelrelease>`. What could go upstream, a fix or a port of an in-tree
   driver, is a kernel patch.
 - **Adopted from Armbian** where a box needs it: copied as files into `patches/<topic>/`, keeping
-  the original `From:`. For meson, `patches/linux-meson/`: GX socinfo through the secure monitor, GX
+  the original `From:`. For meson, `patches/linux/tvbian/amlogic/`: GX socinfo through the secure monitor, GX
   suspend and VRTC, the MMC core clocks, HDMI-audio codec selection, the GPIO IRQ fix. The aiu patch
   is rebased for 6.18.57 once, there.
 - **One that lands upstream** leaves ours on the bump that pins it in: GX socinfo's first patch is

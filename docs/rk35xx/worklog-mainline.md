@@ -8,7 +8,7 @@ The mainline kernel, next2: its patches, translation and tests.
 - Candidate source: `zte-cloud-computer/w132d-linux-mainline`, commit
   `d9bfd153f813b7f35280db6d356ca35106d37577`, downloaded to `build/rebase/w132d-mainline`.
 - Its rkvdec, thermal and display patches imported unchanged into
-  `patches/linux-rockchip-mainline/`; all apply to Linux 7.3.4.
+  `patches/linux/tvbian/rockchip/`; all apply to Linux 7.3.4.
 - Its rkvdec patch selects the VDPU381 variant for RK3528's VDPU382: a candidate, not a verified
   hardware equivalence.
 - `kernel/rk35xx-next2.*`: mainline's arm64 defconfig with only Rockchip among `CONFIG_ARCH_*`, plus
@@ -241,7 +241,7 @@ Read from MPP develop, vendor 6.1 and mainline 7.3.4; nothing run.
   buffer from `filterd_fbc_on`. Mainline's `rkvdec-vdpu381-regs.h` already has `fbc_e`,
   `reg014_fbc_param_set` and the stride registers.
 - V4L2: Cedrus already carries AFBC as `V4L2_PIX_FMT_YUV420_8_AFBC_16X16_SPLIT` (`AS12`) and the
-  10-bit `AS01` (`patches/linux-sunxi/0058`), and FFmpeg's `0018` asks a v4l2request driver for its
+  10-bit `AS01` (`patches/linux/libreelec/allwinner/0058`), and FFmpeg's `0018` asks a v4l2request driver for its
   AFBC format through the device option `afbc`. Rockchip's decoder writes AFBC 16x16 sparse, not
   split (`0025` exports vendor's frames with `BLOCK_SIZE_16x16 | SPARSE`), so rkvdec needs sibling
   sparse formats beside Jernej's, offered after NV12 so a client composing with the GPU (lima
@@ -2003,7 +2003,7 @@ Read: "RK3528 Datasheet", Rev 1.4, © 2025 Rockchip, pages 6-15 (features), from
 - `research/rk3528-hdr/README.md` and `research/rk3528-crypto-ccm/README.md` are now the HDR Vivid
   and AES CCM appendices of `docs/todo/rk35xx-mainline.md`, beside the items they serve.
   `ccm-experiment.patch` moved to
-  `patches/linux-rockchip-mainline/crypto-rockchip-rk2-ccm-experiment.patch`, in no kernel conf. The
+  `patches/linux/tvbian/rockchip/crypto-rockchip-rk2-ccm-experiment.patch`, in no kernel conf. The
   earlier entries' `research/` paths name where they were.
 
 ## 2026-11-29 — the GPU stuck at 300 MHz (issue #12)
@@ -2336,7 +2336,7 @@ Read: "RK3528 Datasheet", Rev 1.4, © 2025 Rockchip, pages 6-15 (features), from
   Now the rounded value is bounded by `S16_MAX`. The 3518 on next2 by kexec: 31.9 taken, 31.9999 and
   32 refused; `display.py` colorop's 13 checks pass there, the first run on that box, with "a
   coefficient past Q10's range refused" new.
-- The next2 patches read for upstream, the result in `patches/linux-rockchip-mainline/README.md`'s
+- The next2 patches read for upstream, the result in `patches/linux/tvbian/rockchip/README.md`'s
   Upstream section. `checkpatch.pl --strict` given a patch's path read some as source files (1142
   "trailing whitespace" errors, each a diff's blank context line); on stdin 120 of 162 are clean,
   the rest a `MAINTAINERS` entry or a lore link, the imports aside. What blocks the most: W132D's
@@ -3165,7 +3165,7 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
 
 - The HK1, next2 7.3.9 by `kexec_once.py`, `display.py --only hdmi_audio`: IEC 61937 passthrough
   went out as LPCM, `AUD_CONF1` 0x18 and `AUD_CONF2` 0x4, at every rate, as the item said.
-- `linux-sunxi/0500` (Jernej Skrabec's dw-hdmi IEC958 and HBR support, carried for the H616) added
+- `linux/libreelec/allwinner/0500` (Jernej Skrabec's dw-hdmi IEC958 and HBR support, carried for the H616) added
   to `packages/kernel/rk35xx-next2/series` after next2's dw-hdmi patches: it applies and builds. Its
   `dw-hdmi-i2s-audio.ko` swapped in: passthrough at 32, 44.1 and 48 kHz passes, NLPCM with the
   21-bit BPCUV word; LPCM unchanged, 10 cases passing as before.

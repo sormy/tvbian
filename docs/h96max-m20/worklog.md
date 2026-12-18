@@ -1466,7 +1466,7 @@ is sold as.
   stream software decodes to 60 of 60 frames.
 - `kernel/meson64-next.conf` on 7.2.11, kernel.org's stable: 32 of 33 patches as they are; the
   decoder import, which replaces the staging driver whole, regenerated against 7.2's under
-  `patches/linux-meson/7.2/`, and the 14 decoder patches apply on top. Booted once, back to 6.18 by
+  `patches/linux/tvbian/amlogic/7.2/`, and the 14 decoder patches apply on top. Booted once, back to 6.18 by
   `U_BOOT_DEFAULT`: Wi-Fi −46 dBm, BT, HDMI, CEC, `GXLX2 (S905L3)`, H.264 and HEVC decode bit-exact,
   both encoders 60 of 60 frames, nothing failed. A stray `/usr/lib/modules/6.18.44-current-meson64`
   with the vendor MT7668 fallback's hand-built modules, 58 MB, deleted.
@@ -1708,7 +1708,7 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   detector. The same read: `Watchdog detected hard LOCKUP on cpu 1`,
   `Kernel panic - not syncing: Hard LOCKUP`, the box back by itself about a minute later, the record
   in pstore.
-- `patches/linux-meson/0005` ends the map at `0x7fff`: eight full reads, 32768 registers each, no
+- `patches/linux/tvbian/amlogic/0005` ends the map at `0x7fff`: eight full reads, 32768 registers each, no
   oops. A kexec of that build hung and the watchdog reset it; kexec with the installed initrd and
   the live tree boots since, 2026-11-04.
 
@@ -1735,7 +1735,7 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - A tree built in a private work volume reproduced the installed 6.18.60 byte for byte: `Image`,
   `mt76.ko`, `meson-vdec.ko`. kexec with the installed initrd and the live tree booted three times
   today, Wi-Fi up each time.
-- `linux-meson/0006`, `0007`, kexec'd: the connector gains `Colorspace`; `display.py` 10 passed, PQ
+- `linux/tvbian/amlogic/0006`, `0007`, kexec'd: the connector gains `Colorspace`; `display.py` 10 passed, PQ
   and HLG with EC 6, SDR EC 0.
 - Before `meson-codecs/0030`: H.264 4096x2160 gave no frame and 41 `vb2_core_reqbufs` warnings in
   one decode, at `videobuf2-core.c:957`, `WARN_ON(!plane_sizes[i])` on REQBUFS: the 8-bit macroblock
@@ -2025,7 +2025,7 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   never. With the sound core's debug on it does not stall.
 - `rmmod snd_soc_meson_gx_sound_card` oopsed: NULL dereference in `meson_card_clean_references`.
   Modules swapped instead from a boot that loads none of the three, by a modprobe blacklist.
-- IEC 958 passthrough over I2S, `linux-sunxi/0500` with an AIU part after `0502`, built as modules:
+- IEC 958 passthrough over I2S, `linux/libreelec/allwinner/0500` with an AIU part after `0502`, built as modules:
   NLPCM at 44.1 to 192 kHz plays, set right; 32 kHz stalls in 2 of 3 rounds and HBR in 3 of 3, at
   0.55 s. Not staged.
 
@@ -2033,11 +2033,11 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 
 - Alternating 2 and 8 channels, S16 at 48 kHz, on 7.3.7: 7 plays of 8 stop with the write error; the
   same channel count every time, none. 7.3's encoder writes the channel mode when its formatter
-  starts, after the FIFO, the front end, has started. `linux-meson/7.3/0011` starts the FIFO last:
+  starts, after the FIFO, the front end, has started. `linux/tvbian/amlogic/7.3/0011` starts the FIFO last:
   10 of 10, and the HDMI audio grid 28 of 28.
 - With it, 32 kHz and HBR passthrough pass: their failures were this stall, `display.py` playing
   each case once, right after another channel count.
-- `linux-sunxi/0037` and `0500` and `linux-meson/0012` on 6.18, `0500`, `7.3/0011` and `7.3/0012` on
+- `linux/tvbian/allwinner/0037` and `0500` and `linux/tvbian/amlogic/0012` on 6.18, `0500`, `7.3/0011` and `7.3/0012` on
   7.3, kernels built with them, by `--kernel`: 6.18.67 and 7.3.8 each pass 34 of 34, LPCM, NLPCM at
   32 to 192 kHz, HBR at 8 channels and 192 kHz, in real time.
 
@@ -2046,7 +2046,7 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - `rmmod snd_soc_meson_gx_sound_card` oopsed on 7.3.7 and on 6.18.66, the module left loaded, at
   `meson_card_clean_references+0x54`: a load of `link->cpus` from a pointer of about 3.
   `snd_soc_register_card()` had made the card the device's drvdata, which `meson_card_remove()` read
-  as its `meson_card`. `linux-meson/0013` takes the card from the drvdata.
+  as its `meson_card`. `linux/tvbian/amlogic/0013` takes the card from the drvdata.
 - With it, load, play, unload, three rounds: 7.3.7 with the module built against its headers, and
   6.18.67 built with it, by `--kernel`: 3 of 3 each, no kernel line.
 - A kexec into 6.18.66 with the card and `card-utils` modules blacklisted in `modprobe.d` reset the
@@ -2436,7 +2436,7 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 
 ## 2026-12-11 — the kexec resets into 6.18 were the card's unload oops
 
-- From 7.3.7, which lacks `linux-meson/0013`: `rmmod snd_soc_meson_gx_sound_card` oopses, and a
+- From 7.3.7, which lacks `linux/tvbian/amlogic/0013`: `rmmod snd_soc_meson_gx_sound_card` oopses, and a
   kexec into 6.18.67 after it reset the box 3 of 3, no pstore record. The same kexec without the
   unload came up.
 - From 7.3.8, with `0013`: the unload is clean, and a kexec into 6.18.67 after it came up 3 of 3.
@@ -2448,7 +2448,7 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   record, the hung boot's journal kept only its first 10 s.
 - Then, `dmesg -w` streamed to the host: six rounds of the H.264 1080p corrupt cases, 600 damaged
   decodes, every one passing, the box up.
-- 417 of 710 kernel lines in one such run are `linux-meson/0002`'s `dev_info` at each H.264 source
+- 417 of 710 kernel lines in one such run are `linux/tvbian/amlogic/0002`'s `dev_info` at each H.264 source
   resume and hardware start.
 
 ## 2026-12-11 — Lima's resume panic reproduced
@@ -2458,7 +2458,7 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   (`fclk_div3`, `max_freq` capped): the same panic, 130 s after boot. Both a rate change while both
   Mali branches are gated; a glitch-free mux switched without its inputs running.
 
-## 2026-12-11 — `linux-meson/0014`: the Mali mux switched with both branches on
+## 2026-12-11 — `linux/tvbian/amlogic/0014`: the Mali mux switched with both branches on
 
 - `CLK_OPS_PARENT_ENABLE` on `gxbb_mali`. On 7.3.8 and 6.18.67, each entered by kexec, the panic's
   steps: Lima runtime-suspended, the governor set to `performance` at 744 MHz, then 666 MHz
@@ -2474,7 +2474,7 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 ## 2026-12-11 — `meson-vdec`'s H.264 traces at debug level
 
 - A Chromium H.264 1080p60 play logged `H.264 source resume` about 28 times a second, `journald` at
-  about 21% of a core. `linux-meson/0002` and `7.2/0002`: the seven H.264 state traces from
+  about 21% of a core. `linux/tvbian/amlogic/0002` and `7.2/0002`: the seven H.264 state traces from
   `dev_info` to `dev_dbg`.
 - Modules by `insmod`, 7.3.8 and 6.18.67, H.264 `decode`, `lockstep` and `corrupt`: none of the
   seven traces logged; the 19 decode and lockstep verdicts as in today's earlier runs, the corrupt

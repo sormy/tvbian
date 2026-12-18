@@ -1072,7 +1072,7 @@
 
 ## 2026-12-11 — the M20's H.264 1080p60: not the GPU's clock
 
-- 7.3.8 with `linux-meson/0014` by kexec, 2256x1504 EDID forced, test login, `--only h264-1080p60`,
+- 7.3.8 with `linux/tvbian/amlogic/0014` by kexec, 2256x1504 EDID forced, test login, `--only h264-1080p60`,
   file and MSE plays:
   - `simple_ondemand`: full 19.2, overlay 19.8, fullscreen 18.7, page 24.2 on screen; 160px 44.4,
     MSE 160px 57.3; 51 to 61 decoded.

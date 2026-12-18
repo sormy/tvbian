@@ -12,7 +12,7 @@
 
 - `bluetooth-hci-h4-aic8800-bdaddr.patch` derived the address from `system_serial`, empty on
   mainline. It now reads the root `serial-number`, as `99-stable-mac` does; a 7.x copy in
-  `patches/linux-rockchip-mainline/` uses `hci_set_quirk()`.
+  `patches/linux/tvbian/rockchip/` uses `hci_set_quirk()`.
 
 ## 2026-11-21 — AIC8800 `96` and `97` on the vendor kernels
 

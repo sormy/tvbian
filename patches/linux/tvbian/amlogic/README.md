@@ -1,22 +1,25 @@
-# linux-meson — mainline kernel patches for Amlogic boards
+# linux/amlogic — mainline kernel patches for Amlogic boards
 
 Applied to the `meson64` kernel through `packages/kernel/meson64`; each leaves on the bump that
 brings it from upstream.
 
-| Patch                                                 | Holds                                             | Upstream                     |
-| ----------------------------------------------------- | ------------------------------------------------- | ---------------------------- |
-| `0001`                                                | `meson-gx-socinfo`: GXLX2 `0x2a`, S905L3          | not sent; linux-amlogic list |
-| `0002`                                                | staging `vdec` from meson-sm1-codecs              | not for upstream             |
-| `0003`                                                | `venc`: DMT modes up to 3840x2160                 | `26ce0b87a815`, 6.19         |
-| `0005`                                                | `dw-hdmi`: the regmap ends at the DWC             | not sent                     |
-| `0006`                                                | `dw-hdmi`: AVI colorimetry from `Colorspace`      | `linux-sunxi/0260`'s half    |
-| `0007`                                                | meson HDMI: the `Colorspace` property             | not sent                     |
-| `0011`                                                | `gx-card`: the FIFO starts after the encoder      | not sent; 7.3 only           |
-| `0012`                                                | AIU: IEC958 subframes to HDMI over I2S            | not sent; `7.3/` for 7.3     |
-| `0013`                                                | `card-utils`: the card from the device at remove  | not sent; both kernels       |
-| `0014`                                                | `gxbb`: both Mali branches on while the mux moves | not sent; both kernels       |
-| `general-drm-dw-hdmi-call-hdmi_set_cts_n-after-clock` | `dw-hdmi`: audio CTS/N once its clock runs        | Armbian `meson64`            |
-| `general-irqchip-meson-gpio-allow-wakeup`             | `meson-gpio`: a GPIO interrupt wakes the system   | Armbian `meson64`            |
+A row naming Armbian's or LibreELEC's patch points at `../../armbian/amlogic/` or
+`../../libreelec/amlogic/`, where it lives; the rest are ours, here.
+
+| Patch                                                 | Holds                                             | Upstream                                |
+| ----------------------------------------------------- | ------------------------------------------------- | --------------------------------------- |
+| `0001`                                                | `meson-gx-socinfo`: GXLX2 `0x2a`, S905L3          | not sent; linux-amlogic list            |
+| `0002`                                                | staging `vdec` from meson-sm1-codecs              | not for upstream                        |
+| `0003`                                                | `venc`: DMT modes up to 3840x2160                 | `26ce0b87a815`, 6.19                    |
+| `0005`                                                | `dw-hdmi`: the regmap ends at the DWC             | not sent                                |
+| `0006`                                                | `dw-hdmi`: AVI colorimetry from `Colorspace`      | `linux/libreelec/allwinner/0260`'s half |
+| `0007`                                                | meson HDMI: the `Colorspace` property             | not sent                                |
+| `0011`                                                | `gx-card`: the FIFO starts after the encoder      | not sent; 7.3 only                      |
+| `0012`                                                | AIU: IEC958 subframes to HDMI over I2S            | not sent; `7.3/` for 7.3                |
+| `0013`                                                | `card-utils`: the card from the device at remove  | not sent; both kernels                  |
+| `0014`                                                | `gxbb`: both Mali branches on while the mux moves | not sent; both kernels                  |
+| `general-drm-dw-hdmi-call-hdmi_set_cts_n-after-clock` | `dw-hdmi`: audio CTS/N once its clock runs        | Armbian `meson64`                       |
+| `general-irqchip-meson-gpio-allow-wakeup`             | `meson-gpio`: a GPIO interrupt wakes the system   | Armbian `meson64`                       |
 
 ## 0001
 
@@ -46,9 +49,9 @@ interrupts off, and the next reader hard-locked. Both kernels take it.
 
 The connector had HDR_OUTPUT_METADATA and no `Colorspace`, so under HDR the AVI InfoFrame kept
 dw-hdmi's BT.601/BT.709 colorimetry: EC 0, and a TV may show BT.2020 pictures as BT.709. `0006` is
-Jernej Skrabec's `linux-sunxi/0260` without its sun8i half: dw-hdmi takes the colorimetry from the
-property once userspace sets it. `0007` attaches it beside HDR_OUTPUT_METADATA and takes a change as
-a mode change. PQ and HLG now send EC 6, BT.2020.
+Jernej Skrabec's `linux/libreelec/allwinner/0260` without its sun8i half: dw-hdmi takes the
+colorimetry from the property once userspace sets it. `0007` attaches it beside HDR_OUTPUT_METADATA
+and takes a change as a mode change. PQ and HLG now send EC 6, BT.2020.
 
 ## 0011
 
@@ -61,9 +64,9 @@ differed from the last one ran a moment in the old mode and stalled: 7 plays of 
 
 The AIU offers `IEC958_SUBFRAME_LE` on the I2S FIFO, the I2S encoder and the HDMI control, and a
 component `.copy` moves each subframe into the word dw-hdmi samples: B, P, C, U and V from bit 31,
-then the 16-bit payload. mmap is refused for the format. With `linux-sunxi/0500`, the dw-hdmi I2S
-side, and on 6.18 `linux-sunxi/0037`, the subframe definitions: AC-3, DTS and E-AC-3 as NLPCM at 32
-to 192 kHz, TrueHD and DTS-HD MA as HBR at 8 channels and 192 kHz.
+then the 16-bit payload. mmap is refused for the format. With `linux/libreelec/allwinner/0500`, the
+dw-hdmi I2S side, and on 6.18 `linux/tvbian/allwinner/0037`, the subframe definitions: AC-3, DTS and
+E-AC-3 as NLPCM at 32 to 192 kHz, TrueHD and DTS-HD MA as HBR at 8 channels and 192 kHz.
 
 ## 0013
 
@@ -84,9 +87,10 @@ of ours runs it.
 
 ## Imported
 
-`armbian/` and `libreelec/` hold the family's patches from those distributions, unchanged, after
-ours in `meson64-next`'s series; each folder's README gives every patch's status. `src/patch-sweep`
-finds new ones. The ones that fail to build on 7.3 are a todo in `docs/todo/amlogic.md`.
+`../../armbian/amlogic/` and `../../libreelec/amlogic/` hold the family's patches from those
+distributions, unchanged, after ours in `meson64-next`'s series; each folder's README gives every
+patch's status. `src/patch-sweep` finds new ones. The ones that fail to build on 7.3 are a todo in
+`docs/todo/amlogic.md`.
 
 Not taken:
 

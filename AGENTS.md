@@ -26,6 +26,7 @@ Debian. We carry only what upstream can't know.
 | `packages/<group>/<name>/`  | a package's recipe and `debian/`                               |
 | `src/<name>/`               | our own code, buildable alone                                  |
 | `patches/<upstream>/`       | patches, and a `README.md` with each one's upstream status     |
+| `patches/linux/<source>/`   | mainline patches by source (`tvbian`, `armbian`), by family    |
 | `stock/<board>/`            | factory evidence: dumps, logs, partition maps                  |
 | `backup/`                   | each board's factory eMMC image (gitignored)                   |
 | `docs/*.md`                 | a topic: build, release, service modes, video                  |

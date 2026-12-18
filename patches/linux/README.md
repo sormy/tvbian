@@ -1,31 +1,14 @@
-# linux — kernel patches every family's kernel takes
+# linux — patches for mainline Linux
 
-A patch here fixes a driver no single family owns: the GPU, videobuf2, the JPEG parser, the
-DesignWare watchdog, the PL330 DMA engine. Each kernel's series lists the ones its code has. A
-folder holds the copy for a kernel line whose code differs: `7.3/` for the 7.3 kernels, `6.1/` for
-Rockchip's 6.1; the top level is the 6.18 copy, which the other lines take where it applies.
+One upstream, every family's mainline kernel. Ours under `tvbian/`, other distributions' under
+theirs, each by family, each folder with its own `README.md`. A copy adapted to our tree or an older
+kernel stays with its source, in a version folder or noted in the README that lists it.
 
-| Patch                                                                  | Holds                                          | From                 |
-| ---------------------------------------------------------------------- | ---------------------------------------------- | -------------------- |
-| `media-videobuf2-dma-contig-dmabuf-cpu-access-sync`                    | dma-buf CPU access syncs non-coherent buffers  | ours                 |
-| `drv-media-v4l2-core-v4l2-jpeg-fix-segment-length-handling-in-the-...` | JPEG header segment lengths                    | Armbian `sunxi`      |
-| `drm-lima-let-a-faulted-core-finish-its-bus-transactions-...`          | a faulted core's bus drained before its reset  | Armbian `sunxi`      |
-| `drm-lima-flush-the-L2-cache-and-TLB-after-growing-the-heap`           | the heap's growth seen by the GPU              | Armbian `sunxi`      |
-| `drm-lima-do-not-handle-a-GP-MMU-fault-as-an-out-of-heap-condition`    | an MMU fault not taken for heap exhaustion     | Armbian `sunxi`      |
-| `drm-lima-cancel-a-pending-heap-recovery-in-the-timeout-handler`       | no heap recovery on a reset core               | Armbian `sunxi`      |
-| `drm-lima-do-not-use-the-scheduler-entity-when-saving-an-error-task`   | an error task's name from the task             | Armbian `sunxi`      |
-| `general-dw-wdt-1`, `-2`, `-4` to `-7`                                 | the watchdog's reset held across suspend       | Armbian `rockchip64` |
-| `general-pl330-04-bigger-mcode-buffer`, `-06-fix-buffer-underruns`     | cyclic DMA without underruns                   | Armbian `rockchip64` |
-| `7.3/general-pl330-01`, `-02`, `-05`                                   | periodic and interleaved transfers, runtime PM | Armbian `rockchip64` |
+| Folder                | Holds                                                    |
+| --------------------- | -------------------------------------------------------- |
+| `tvbian/common/`      | ours that every family's kernel takes                    |
+| `tvbian/<family>/`    | ours for that family: `rockchip`, `amlogic`, `allwinner` |
+| `armbian/<family>/`   | Armbian's; `common/` for the kernel-wide ones            |
+| `libreelec/<family>/` | LibreELEC's                                              |
 
-| Variant                                            | Differs                                                    |
-| -------------------------------------------------- | ---------------------------------------------------------- |
-| `6.1/drm-lima-let-a-faulted-core-finish-...`       | 6.1's `mmu resume` log line in its context                 |
-| `6.1/drm-lima-cancel-a-pending-heap-recovery-...`  | `cancel_work_sync()` twice: 6.1 has no `disable_work_sync` |
-| `6.1/drm-lima-do-not-use-the-scheduler-entity-...` | `strscpy()` with its size, as 6.1 takes it                 |
-| `6.1/general-dw-wdt-2-check-reset-deassert-error`  | 6.1's probe unwinds by `goto out_disable_pclk`             |
-| `general-dw-wdt-6`                                 | its comment: remove, not devres, asserts the reset         |
-
-Not taken: Armbian's `dw-wdt-3`, which needs `devm_reset_control_get_optional_shared_deasserted()`
-and on 7.3.9 leaves a `goto out_assert_rst` without its label; the rest of the series stands without
-it. On Rockchip's 6.1 and 6.12, `pl330-01`, `-02` and `-05`: Rockchip's driver has them.
+Rockchip's vendor kernel is another upstream: `patches/linux-rockchip/`.

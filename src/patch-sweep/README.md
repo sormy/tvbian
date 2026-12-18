@@ -3,9 +3,9 @@
 Other distributions carry kernel patches for our three families. `patch-sweep` fetches their trees,
 indexes every patch, drops what a patch folder already carries, and lists the rest by family, kernel
 line and what each touches. It runs on the host; `--ours` names the patch folder (`patches/`) and
-`--work` its own files (`build/patch-sweep/`), both relative to where it runs. In this repo, from the
-checkout: `uv run --project src/patch-sweep patch-sweep <command>`. `make check` in its folder runs
-its formatters, linters and tests.
+`--work` its own files (`build/patch-sweep/`), both relative to where it runs. In this repo, from
+the checkout: `uv run --project src/patch-sweep patch-sweep <command>`. `make check` in its folder
+runs its formatters, linters and tests.
 
 ## The weekly sweep
 
@@ -16,9 +16,10 @@ its formatters, linters and tests.
    `patch-sweep check --tree <tree> --family <family> --line <lines>`. It applies the line's new
    patches in the source's order, commits each that applies, and writes
    `check-<family>-<lines>.tsv`: `applies`, `upstream` (already in the tree) or `conflict`.
-4. Adopt what applies, as `AGENTS.md` says: into `patches/<upstream>/`, one copy a patch, a series
-   line in every kernel of the family that has the code, backported to the 6.x kernels. A patch not
-   taken gets its reason on its family's todo page.
+4. Adopt what applies, as `AGENTS.md` says: into `patches/linux/<source>/<family>/` for mainline,
+   `patches/<upstream>/<source>/` otherwise, one copy a patch, a series line in every kernel of the
+   family that has the code, backported to the 6.x kernels. A patch not taken gets its reason on its
+   family's todo page.
 
 ## Sources
 

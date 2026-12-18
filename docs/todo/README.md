@@ -66,7 +66,7 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       and 490 Allwinner arm64 patches by subject), each backported to the 6.x line, or its reason
       here. The bug fixes among them first, then SoC support, then boards. Rockchip on 7.3 is in
       `rk35xx-next2` (2026-12-18): 270 that build, unchanged, under
-      `patches/linux-rockchip-mainline/`; the 36 that fail to build are `rk35xx.md`'s. Left:
+      `patches/linux/tvbian/rockchip/`; the 36 that fail to build are `rk35xx.md`'s. Left:
       Rockchip's 109 that conflict (Rocket's NPU among them), Amlogic and Allwinner the same way,
       then the 6.x backports.
 - [ ] **`display.py` takes the display from a running session**: on the M2 Plus (7.3.9, 2026-12-17),
@@ -260,7 +260,7 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       trees, headers and vendor properties: data beside what it describes, not tool code. The
       boards' `BOARD_*_DTB_SOURCE` and `_TARGET` name them.
 
-- [ ] **`patches/linux-sunxi/`: folders by subsystem.** 255 patches in one list, ours squeezed into
+- [ ] **`patches/linux/tvbian/allwinner/`: folders by subsystem.** 255 patches in one list, ours squeezed into
       the gaps of LibreELEC's numbering, `0099` against its `0100`. Split by the files a patch
       touches into `soc/`, `mmc/`, `sound/`, `drm/`, `media/`, `dts/`, numbered per folder, applied
       in that order, a patch spanning two in the later. Origin goes in each folder's README. A

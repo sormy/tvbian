@@ -261,7 +261,7 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
     must read zero, so a misparse is refused, not sent.
   - The references are VA's `last`, `golden` and `alt` surfaces, each by its timestamp.
 
-- **VC-1 (`linux-sunxi/0064`, `0065`):** one request a picture, or a field, with the slice
+- **VC-1 (`linux/tvbian/allwinner/0064`, `0065`):** one request a picture, or a field, with the slice
   parameters and bitplanes controls, kept privately in `src/vc1-ctrls.h`:
   - The data from the picture header on, as VA gives it, later slices behind their start codes;
     `data_bit_offset` is VA's `macroblock_offset`.
@@ -270,7 +270,7 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   - VA's bitplanes, a nibble a macroblock, unpacked into Cedrus's planes of a bit each.
   - A skipped P picture still goes as a request, for its timestamp, then gets its forward reference
     copied in: Cedrus reconstructs nothing for it.
-- **MPEG-4, H.263 (`linux-sunxi/0805`, `0806`):** the engine reads no header, so each run of
+- **MPEG-4, H.263 (`linux/tvbian/allwinner/0805`, `0806`):** the engine reads no header, so each run of
   macroblocks is a request: a VOP's video packets, found at their resync markers, or H.263's GOBs,
   at their start codes. Each run's first macroblock and quantiser come from its packet or GOB
   header; the VOP's own come from VA. VA's zigzag matrices go as they are, MPEG-4's defaults where

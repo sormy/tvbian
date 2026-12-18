@@ -6,13 +6,13 @@
  * Needs, beyond it, found by name and so best-effort: each
  * patch adding a name the tree uses or a dtsi change it keeps, which may in
  * turn need others before it:
- *   patches/linux-meson/0009-dt-bindings-display-meson-dw-hdmi-Add-GXLX2-and-ddc-i2c-bus.patch:
+ *   patches/linux/tvbian/amlogic/0009-dt-bindings-display-meson-dw-hdmi-Add-GXLX2-and-ddc-i2c-bus.patch:
  *     "amlogic,meson-gxlx2-dw-hdmi"
- *   patches/linux-meson/0010-dt-bindings-media-amlogic-gx-vdec-Add-the-GXLX-mailbox-interrupt.patch:
+ *   patches/linux/tvbian/amlogic/0010-dt-bindings-media-amlogic-gx-vdec-Add-the-GXLX-mailbox-interrupt.patch:
  *     "amlogic,gxlx-vdec"
  *   patches/meson-dw-hdmi/0001-drm-meson-dw-hdmi-add-GXLX2-support.patch:
  *     "amlogic,meson-gxlx2-dw-hdmi"
- *   patches/linux-meson/0008-arm64-dts-amlogic-Add-the-GXLX2-S905L3-SoC.patch:
+ *   patches/linux/tvbian/amlogic/0008-arm64-dts-amlogic-Add-the-GXLX2-S905L3-SoC.patch:
  *     the dtsi, which it creates
  *   patches/meson-codecs/0004-venc-h264-gxlx2.patch:
  *     "amlogic,amvenc_avc", "amlogic,gxlx-vdec"

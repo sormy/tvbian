@@ -1,10 +1,13 @@
-# linux-sunxi — mainline kernel patches for Allwinner boards
+# linux/allwinner — mainline kernel patches for Allwinner boards
 
 Applied through `packages/kernel/sunxi64` (6.18) and `packages/kernel/sunxi64-next` (newest stable,
 7.3), each listing its patches one by one; each leaves on the bump that brings it from upstream. The
 top level is the current kernel's series, 6.18's; `next/` holds what only `-next` does: patches
 written for its API, and rewrites of top-level ones it takes in their place (`0103`, `0246`, `0257`,
 `0263`, `0265`, `0276`, `0281`, `0282`, `0289`, `0712`, `0721`, for 7.3).
+
+A row naming Armbian's or LibreELEC's patch points at `../../armbian/allwinner/` or
+`../../libreelec/allwinner/`, where it lives; the rest are ours, here.
 
 | Patch                                                           | Holds                                                                               |
 | --------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
@@ -418,6 +421,7 @@ throttling the idle GPU on 7.3 warned in `ccu_helper_wait_for_lock`. Not yet sub
 
 ## Imported
 
-`armbian/` and `libreelec/` hold the family's patches from those distributions, unchanged, after
-ours in `sunxi64-next`'s series. Each folder's README gives every patch's status, the patches not
-taken and why, and those that fail to build on 7.3. `src/patch-sweep` finds new ones.
+`../../armbian/allwinner/` and `../../libreelec/allwinner/` hold the family's patches from those
+distributions, unchanged, after ours in `sunxi64-next`'s series. Each folder's README gives every
+patch's status, the patches not taken and why, and those that fail to build on 7.3.
+`src/patch-sweep` finds new ones.

@@ -2,6 +2,9 @@
 
 Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on the H96 Max M2 Plus.
 
+A row naming Armbian's or LibreELEC's patch points at `../../armbian/rockchip/` or
+`../../libreelec/rockchip/`, where it lives; the rest are ours, here.
+
 | Patch                                                      | Adds                                                                                                            |
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `dt-bindings-rk3528.patch`                                 | Media, PHY, thermal bindings                                                                                    |
@@ -214,8 +217,8 @@ the stateless MPEG-2 controls, so they are our interface, read by our FFmpeg, un
 for MPEG-1.
 
 `media-hantro-vdpu2-mpeg4.patch` is ours: VDPU2 decodes an MPEG-4 VOP or H.263 picture whole, with
-the registers MPP gives it, on the private MPEG-4 controls of `patches/linux-sunxi/0805`, which come
-with the VC-1 ones of `0422` they build on.
+the registers MPP gives it, on the private MPEG-4 controls of `patches/linux/tvbian/allwinner/0805`,
+which come with the VC-1 ones of `0422` they build on.
 
 The three VP9 patches are a posted series, imported as written: patchwork series 1134753,
 `<20260726-b4-add-rkvdec2-vp9-vdpu381-v1-0-180fb2d1f10c@gmail.com>`, by Venkata Atchuta Bheemeswara
@@ -351,9 +354,10 @@ driver.
 
 ## Imported
 
-`armbian/` and `libreelec/` hold the family's patches from those distributions, unchanged, after
-ours in the series; each folder's README gives every patch's status. `src/patch-sweep` finds new
-ones. The ones that fail to build on 7.3 are a todo in `docs/todo/rk35xx.md`.
+`../../armbian/rockchip/` and `../../libreelec/rockchip/` hold the family's patches from those
+distributions, unchanged, after ours in the series; each folder's README gives every patch's status.
+`src/patch-sweep` finds new ones. The ones that fail to build on 7.3 are a todo in
+`docs/todo/rk35xx.md`.
 
 Not taken:
 

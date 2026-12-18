@@ -125,7 +125,7 @@
 - Stock's `system_a` `/system/usr/keylayout/customer_ir_fe01.kl`: 42 scancodes for NEC address
   `0xfe01` (address 0x01, its inverse 0xfe), power 64, as the vendor tree's wake list and the PR
   owner's capture. `sys_config`'s IR recovery codes 0x11, 0x19 and 0x4c are its home, back and menu.
-- `rc-x98h` (`patches/linux-sunxi/0292`–`0293`, `checkpatch --strict` clean): the 27 buttons the
+- `rc-x98h` (`patches/linux/tvbian/allwinner/0292`–`0293`, `checkpatch --strict` clean): the 27 buttons the
   layout names, as their labels read. The remote has 30 (the listing photo); APP, KD and the gear
   are among stock's F1–F11, MUSIC and EXPLORER, which one each is the remote's to show.
 - The digits moved from `KEY_NUMERIC_0`–`9` to `KEY_0`–`9`, `docs/remote-keymap.md`'s canonical

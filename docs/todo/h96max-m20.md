@@ -17,7 +17,7 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       keeps the card powered only in runtime suspend. The other route is the combo chip's host-wake
       GPIO 100, which needs the chip-side pin for the low-power command. Until one works, the M20's
       keys ignore suspend and poweroff. For the GPIO route, `irq-meson-gpio` now lets a GPIO
-      interrupt wake (`linux-meson/general-irqchip-meson-gpio-allow-wakeup`, in `meson64`).
+      interrupt wake (`linux/tvbian/amlogic/general-irqchip-meson-gpio-allow-wakeup`, in `meson64`).
 
 ## Low
 

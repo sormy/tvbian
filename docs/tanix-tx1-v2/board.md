@@ -286,7 +286,7 @@ so the factory tree's `vp9@01c00000` has no hardware behind it on the H616.
 
 ## IR remote — 2026-10-25
 
-NEC, address 0x80; the stock remote is the Tanix TX3 mini's. `linux-sunxi/0088`, `rc-tanix-tx1-v2`:
+NEC, address 0x80; the stock remote is the Tanix TX3 mini's. `linux/tvbian/allwinner/0088`, `rc-tanix-tx1-v2`:
 
 | Button              | Scancode                            | Key                                |
 | ------------------- | ----------------------------------- | ---------------------------------- |
@@ -331,7 +331,7 @@ read from stock firmware 2026-12-17. A key here is mapped from a report of the s
 
 - **RAM:** two ranks, each 3/4 populated. Mainline's H616 DRAM driver left a hole at `0x70000000`;
   `patches/u-boot/0004` keeps the ranks contiguous, and the SPL reports `DRAM: 1536 MiB` itself.
-- **eMMC:** DDR52 needs stock's output phase and sample delay (`patches/linux-sunxi/0043`, `0044`,
+- **eMMC:** DDR52 needs stock's output phase and sample delay (`patches/linux/tvbian/allwinner/0043`, `0044`,
   `allwinner,sample-delay = <20>`); at mainline's defaults writes fail and the request hangs.
 - **GPU:** one Mali-G31 shader core (`shader_present=0x1`, the hardware's own count).
 - **Video engine:** decode bit exact, H.264 and VP8 to 4096×2304, HEVC and VP9 to 8192×4320, at 10
