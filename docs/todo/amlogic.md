@@ -24,7 +24,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       format once reporting the visible height while chroma sat after the coded one. meson-codecs
       0085 (the coded height in the format) and 0086 (H.264 offers `NV12`) are in meson64, not yet
       in meson64-next; 0087 and 0088 give VP9 the same, held on `@debug` lines until built and
-      tested.
+      tested. HEVC still offers `NM12` alone: its uncompressed write, as VP9's was, is set only for
+      `NV12M` (`codec_hevc.c`).
 - [ ] **4K60 video on the M20's screen without glitches**: 4K30 plays clean, 4K60 glitches (watched
       2026-10-16), the scanout buffer whole. That the video plane cannot read 750 MB/s of NV12 is a
       guess, never measured. Untried: HEVC and VP9 on the plane as Amlogic FBC, which passes the
