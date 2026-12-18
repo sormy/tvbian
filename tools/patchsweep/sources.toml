@@ -1,0 +1,64 @@
+# Trees swept for kernel patches our families can use. Each source's paths map to a family and a
+# kernel line; a path holds patch files, or names a branch whose own commits are the patches.
+
+[[source]]
+name = "armbian"
+url = "https://github.com/armbian/build"
+paths = [
+  { path = "patch/kernel/archive/rockchip64-7.3", family = "rockchip", line = "7.3" },
+  { path = "patch/kernel/archive/rockchip64-6.18", family = "rockchip", line = "6.18" },
+  { path = "patch/kernel/archive/meson64-7.3", family = "amlogic", line = "7.3" },
+  { path = "patch/kernel/archive/meson64-6.18", family = "amlogic", line = "6.18" },
+  { path = "patch/kernel/archive/sunxi-7.3", family = "allwinner", line = "7.3" },
+  { path = "patch/kernel/archive/sunxi-6.18", family = "allwinner", line = "6.18" },
+]
+
+[[source]]
+name = "libreelec"
+url = "https://github.com/LibreELEC/LibreELEC.tv"
+paths = [
+  { path = "packages/linux/patches/rockchip", family = "rockchip", line = "mainline" },
+  { path = "projects/Amlogic/patches/linux", family = "amlogic", line = "mainline" },
+  { path = "projects/Allwinner/patches/linux", family = "allwinner", line = "mainline" },
+]
+
+[[source]]
+name = "armbian-rockchip-vendor"
+url = "https://github.com/armbian/linux-rockchip"
+since = "2024-06-01"
+commits = [
+  { branch = "rk-6.1-rkr7.2", base = "https://github.com/rockchip-linux/kernel develop-6.1", family = "rockchip", line = "vendor-6.1" },
+  { branch = "rk-6.12-rkr1.1", base = "https://github.com/rockchip-linux/kernel develop-6.12", family = "rockchip", line = "vendor-6.12" },
+]
+
+[[source]]
+name = "ophub"
+url = "https://github.com/unifreq/linux-6.18.y"
+since = "2025-12-01"
+commits = [
+  { branch = "main", base = "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git linux-6.18.y", family = "all", line = "6.18" },
+]
+
+[[source]]
+name = "ophub-fork"
+url = "https://github.com/ophub/linux-6.18.y"
+since = "2025-12-01"
+commits = [
+  { branch = "main", base = "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git linux-6.18.y", family = "all", line = "6.18" },
+]
+
+[[source]]
+name = "ophub-rockchip-6.1"
+url = "https://github.com/unifreq/linux-6.1.y-rockchip"
+since = "2024-06-01"
+commits = [
+  { branch = "main", base = "https://github.com/rockchip-linux/kernel develop-6.1", family = "rockchip", line = "vendor-6.1" },
+]
+
+[[source]]
+name = "ophub-rockchip-6.12"
+url = "https://github.com/unifreq/linux-6.12.y-rockchip"
+since = "2025-06-01"
+commits = [
+  { branch = "main", base = "https://github.com/rockchip-linux/kernel develop-6.12", family = "rockchip", line = "vendor-6.12" },
+]
