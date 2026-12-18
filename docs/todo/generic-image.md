@@ -64,6 +64,10 @@ Once it boots every board we have, it replaces the per-board images; board direc
       711 NEC scancodes, mostly at the addresses 0x0000, 0x0004 and 0x0022 (appendix). A box with no
       board directory gets the boards' maps merged, the contested codes left out, until its own
       remote tables are read from its stock image.
+- [ ] Any remote on any box: each board's map merged with every other board's and v4l-utils' keymaps
+      where they do not clash, its own key winning a clash (4 to 36 codes a board, appendix); every
+      rc-core protocol enabled; and a learning step for a remote no map knows, each key pressed once
+      into `/etc/rc_keymaps/learned.toml`, which wins over the shipped maps.
 
 ## Appendix: what is known
 
@@ -145,3 +149,7 @@ knows) hold 711 NEC scancodes; 41 have different keys on different boards. The M
 RK3528 and HK1 agree with each other, as do the TX1 and X98H; the H313 and R69-1 differ from all.
 Conflicting pairs, by address: 0x0000 107, 0x0004 32, 0x0022 27, 0x4040 12, 0x0080 12, 0x0001 6,
 0x00b3 6, 0x00bf 1.
+
+Each board's map merged with all others', its own key winning a clash, reads all 711 codes; the
+other boards' codes it reads as its own key instead: H313 31, M2 Plus 34, H96 Max RK3528 23, HK1 26,
+R69-1 4, TX1 36, X98H 33.
