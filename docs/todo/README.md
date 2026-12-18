@@ -16,8 +16,9 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
    Tested: dEQP, 10 min of audio, the 3518D's device-suspend test. Before the commit: the released
    6.1's `va.damage.mpeg2` on the 3518D, the baseline for its `rk_vcodec alloc_task failed`.
 3. **X98H's power key** suspends, as its siblings' do, once its `s2idle` is tested (`x98h.md`).
-4. **M20 deep suspend**: the vendor's GX `pm.c` for what it hands BL30, then the vRTC alarm again;
-   `mt7663s`'s suspend timeout (`amlogic.md`).
+4. **M20 deep suspend**, Armbian's `linux-meson/general-add-Amlogic-Meson-GX-PM-Suspend` on an
+   uncommitted `@debug` line of `meson64`'s series: the vendor's GX `pm.c` for what it hands BL30,
+   then the vRTC alarm again; `mt7663s`'s suspend timeout (`amlogic.md`).
 5. **M2 Plus's device-suspend hang**, its SWT6621S first (`rk35xx.md`).
 6. **The whole family adopted**: `src/patch-sweep` `check` on each family's 7.3 tree, Rocket's NPU
    included, normalized and backported to 6.x (below).
