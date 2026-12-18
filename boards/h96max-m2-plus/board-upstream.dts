@@ -17,7 +17,6 @@
 	/* The radio's NV from the first; rk3528a, last, is MPP's only RK3528 with VP9, which this decodes. */
 	compatible = "h96max-m2-plus,rk3528-tvbox", "rockchip,rk3528-evb1-ddr4-v10", "rockchip,rk3528", "rockchip,rk3528a";
 	model = "H96 Max M2 Plus (M2_P_ZX_20250328)";
-	/delete-node/ chosen;
 
 	firmware {
 		optee {
@@ -70,9 +69,12 @@
 
 &adc_keys {
 	vol-up-key {
-		/* The recovery button, not a volume key: mainline's code for one. */
 		linux,code = <KEY_VENDOR>;
 	};
+};
+
+&chosen {
+	/delete-property/ bootargs;
 };
 
 &cpu0_opp_table {
@@ -142,7 +144,6 @@
 };
 
 &pwm3 {
-	/* Register IR as an ATF wake source. */
 	remote_support_psci = <0x01>;
 
 	ir_key1 {

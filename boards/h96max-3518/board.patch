@@ -37,14 +37,7 @@
  		assigned-clocks = <&scmi_clk SCMI_CLK_GPU>;
  		assigned-clock-rates = <300000000>;
  		power-domains = <&power RK3528_PD_GPU>;
-@@ -1748,47 +1753,48 @@
- 		status = "okay";
- 		remote_pwm_id = <0x03>;
- 		handle_cpu_id = <0x01>;
--		remote_support_psci = <0x00>;
-+		/* IR as an ATF wake source, so the remote can power the box on */
-+		remote_support_psci = <0x01>;
- 		phandle = <0x107>;
+@@ -1753,42 +1758,42 @@
  
  		ir_key1 {
  			rockchip,usercode = <0x4040>;
@@ -98,7 +91,7 @@
  			                     <0xbe KEY_1>, <0xba KEY_2>, <0xb2 KEY_3>, <0xbd KEY_4>,
  			                     <0xf9 KEY_5>, <0xb1 KEY_6>, <0xfc KEY_7>, <0xf8 KEY_8>,
  			                     <0xb0 KEY_9>, <0xb6 KEY_0>, <0xb5 KEY_BACKSPACE>;
-@@ -1796,83 +1802,84 @@
+@@ -1796,83 +1801,84 @@
  
  		ir_key4 {
  			rockchip,usercode = <0x7f80>;
@@ -208,17 +201,7 @@
  			                     <0xc6 BTN_4>, <0xd6 0xfb>, <0xd7 0x10e>, <0xcc 0xfc>,
  			                     <0xc3 BTN_8>, <0xd1 0xfd>, <0xd2 0xfe>, <0xd3 0xff>,
  			                     <0xd4 BTN_0>, <0xc7 0xfd>, <0xc8 0xfe>, <0xc9 0xff>,
-@@ -4079,7 +4086,8 @@
- 
- 		vol-up-key {
- 			label = "volume up";
--			linux,code = <KEY_VOLUMEUP>;
-+			/* The recovery button, not a volume key: mainline's code for one. */
-+			linux,code = <KEY_VENDOR>;
- 			press-threshold-microvolt = <1750>;
- 		};
- 	};
-@@ -4314,6 +4322,8 @@
+@@ -4314,6 +4320,8 @@
  		pinctrl-names = "default";
  		pinctrl-0 = <&wifi_enable_h>, <&clkm1_32k_out>;
  		post-power-on-delay-ms = <200>;
@@ -227,7 +210,7 @@
  		reset-gpios = <&gpio3 RK_PB2 GPIO_ACTIVE_LOW>;
  		status = "okay";
  		phandle = <0x79>;
-@@ -4358,7 +4368,9 @@
+@@ -4358,7 +4366,9 @@
  		compatible = "gpio-leds";
  		phandle = <0x1c7>;
  
@@ -238,7 +221,7 @@
  			gpios = <&gpio4 RK_PC1 GPIO_ACTIVE_LOW>;
  			linux,default-trigger = "none";
  			default-state = "on";
-@@ -4366,7 +4378,8 @@
+@@ -4366,7 +4376,8 @@
  			retain-state-shutdown;
  		};
  
@@ -248,17 +231,3 @@
  			gpios = <&gpio4 RK_PB3 GPIO_ACTIVE_LOW>;
  			linux,default-trigger = "none";
  			default-state = "off";
-@@ -4375,11 +4388,8 @@
- 		};
- 	};
- 
--	chosen: chosen {
--		bootargs = "earlycon=uart8250,mmio32,0xff9f0000 console=ttyFIQ0 driver_async_probe=dwmmc_rockchip,rockchip-drm drm_kms_helper.fbdev_emulation=0";
--		phandle = <0x1c8>;
--	};
--
-+	/* chosen dropped: U-Boot overwrites /chosen/bootargs with extlinux.conf's append before
-+	 * handing the tree to Linux, so anything here is inert */
- 	fiq-debugger {
- 		compatible = "rockchip,fiq-debugger";
- 		rockchip,serial-id = <0x00>;

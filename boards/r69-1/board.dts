@@ -1630,7 +1630,6 @@
 		status = "okay";
 		remote_pwm_id = <0x03>;
 		handle_cpu_id = <0x01>;
-		/* IR as an ATF wake source, so the remote can power the box on */
 		remote_support_psci = <0x01>;
 
 		ir_key1 {
@@ -3715,7 +3714,6 @@
 
 		vol-up-key {
 			label = "volume up";
-			/* The recovery button, not a volume key: mainline's code for one. */
 			linux,code = <KEY_VENDOR>;
 			press-threshold-microvolt = <1750>;
 		};
@@ -3988,8 +3986,9 @@
 		};
 	};
 
-	/* chosen dropped: U-Boot overwrites /chosen/bootargs with extlinux.conf's append before
-	 * handing the tree to Linux, so anything here is inert */
+	chosen: chosen {
+	};
+
 	fiq-debugger {
 		compatible = "rockchip,fiq-debugger";
 		rockchip,serial-id = <0x00>;

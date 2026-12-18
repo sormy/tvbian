@@ -25,7 +25,7 @@ Both from the stock image `H96 Max RK3528 20230630.1201`. Kernel base `rk3528-ev
 | Kernel | Recovery button `KEY_VENDOR`      | Mainline's code; factory `KEY_VOLUMEUP`  |
 | Kernel | `uart2`: no `dmas`                | Interrupt mode, as the R69-1             |
 | Kernel | `uart2`: AIC8800 BT serdev        | Stock runs Bluetooth on `/dev/ttyS2`     |
-| Kernel | `/chosen` dropped                 | U-Boot rewrites `bootargs`               |
+| Kernel | `/chosen`: `bootargs` dropped     | U-Boot rewrites `bootargs`               |
 | Kernel | Front panel: FD6551 on `i2c-gpio` | The clock; `fd655_dev` off, SCL on C4    |
 | U-Boot | Model                             | Identify the PCB in the banner           |
 | U-Boot | Mainline clock/reset headers      | 2026.10 bindings                         |

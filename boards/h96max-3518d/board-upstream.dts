@@ -18,7 +18,6 @@
 	 * rk3528a last, because rkmpp has no rk3518 entry and cannot otherwise find the VPU */
 	compatible = "h96max-3518d,rk3518-tvbox", "rockchip,rk3518-evb1-ddr4-v10", "rockchip,rk3518", "rockchip,rk3528a";
 	model = "H96 Max 3518D (3518_DG_ZX_V01)";
-	/delete-node/ chosen;
 
 	firmware {
 		optee {
@@ -88,9 +87,12 @@
 
 &adc_keys {
 	vol-up-key {
-		/* The recovery button, not a volume key: mainline's code for one. */
 		linux,code = <KEY_VENDOR>;
 	};
+};
+
+&chosen {
+	/delete-property/ bootargs;
 };
 
 &cpu0_opp_table {

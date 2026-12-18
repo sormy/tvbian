@@ -128,7 +128,7 @@
 &adc_keys {
 	vol-up-key {
 		label = "recovery";
-		linux,code = <KEY_VENDOR>; /* AV-jack recovery button */
+		linux,code = <KEY_VENDOR>;
 	};
 };
 
@@ -251,7 +251,7 @@
 };
 
 &pwm3 {
-	remote_support_psci = <0x01>; /* the remote wakes the box from off */
+	remote_support_psci = <0x01>;
 
 	ir_key1 {
 		rockchip,usercode = <0xff00>;

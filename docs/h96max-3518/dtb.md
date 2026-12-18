@@ -23,7 +23,7 @@ consumer needs otherwise; `compatible` and `model` are the two that do.
 | every `ir_keyN`     | keys → canonical, by `remote-mapper`                                 | ✅ `0xfb04`'s, the M2 Plus's, pressed there; 🟡 the rest                  |
 | `adc-keys`          | `vol-up-key` `linux,code` `KEY_VOLUMEUP` → `KEY_VENDOR`              | ✅ the recovery button, not a volume key: mainline's code for one         |
 | `hdmi@ff8d0000`     | `ddc-i2c-bus` → `i2c-gpio` on the DDC pins                           | ✅ DDC/CI; dw-hdmi's own I2C refuses it                                   |
-| `chosen`            | **removed**                                                          | U-Boot overwrites `bootargs` from `extlinux.conf`                         |
+| `chosen`            | `bootargs` dropped                                                   | U-Boot overwrites `bootargs` from `extlinux.conf`                         |
 
 > **uart0 and `fiq-debugger` stay stock**, console `ttyFIQ0`: the debugger half never initialises
 > (the vendor sets `rockchip,irq-mode-enable = <1>`, so `IRQ fiq not found` is by design), and what

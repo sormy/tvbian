@@ -56,14 +56,7 @@
  	};
  
  	uart3: serial@ffa08000 {
-@@ -1750,29 +1761,32 @@
- 		status = "okay";
- 		remote_pwm_id = <0x03>;
- 		handle_cpu_id = <0x01>;
--		remote_support_psci = <0x00>;
-+		/* IR as an ATF wake source, so the remote can power the box on */
-+		remote_support_psci = <0x01>;
- 		phandle = <0x108>;
+@@ -1755,24 +1766,26 @@
  
  		ir_key1 {
  			rockchip,usercode = <0xfb05>;
@@ -99,7 +92,7 @@
  			                     <0xb1 KEY_1>, <0xf2 KEY_2>, <0xf3 KEY_3>, <0xb5 KEY_4>,
  			                     <0xf6 KEY_5>, <0xf7 KEY_6>, <0xb9 KEY_7>, <0xfa KEY_8>,
  			                     <0xfb KEY_9>, <0xb4 KEY_PREVIOUSSONG>,
-@@ -1784,12 +1798,12 @@
+@@ -1784,12 +1797,12 @@
  		ir_key3 {
  			rockchip,usercode = <0xfe01>;
  			rockchip,key_table = <0xfd KEY_F13>, <0xf8 KEY_REDO>,
@@ -114,7 +107,7 @@
  			                     <0x2d KEY_DOWN>, <0x66 KEY_LEFT>, <0x3e KEY_RIGHT>,
  			                     <0x7f KEY_VOLUMEUP>, <0xfe KEY_VOLUMEDOWN>,
  			                     <0x23 KEY_POWER>, <0x63 KEY_MUTE>, <0x6d KEY_1>,
-@@ -1805,9 +1819,9 @@
+@@ -1805,9 +1818,9 @@
  
  		ir_key5 {
  			rockchip,usercode = <0x1608>;
@@ -126,7 +119,7 @@
  			                     <0x0c KEY_VOLUMEDOWN>, <0x23 KEY_POWER>,
  			                     <0x45 KEY_MUTE>, <0x44 KEY_MENU>, <0x78 KEY_1>,
  			                     <0x77 KEY_2>, <0x76 KEY_3>, <0x75 KEY_4>, <0x74 KEY_5>,
-@@ -1819,11 +1833,11 @@
+@@ -1819,11 +1832,11 @@
  
  		ir_key6 {
  			rockchip,usercode = <0xfe01>;
@@ -141,7 +134,7 @@
  			                     <0xb1 KEY_1>, <0xf2 KEY_2>, <0xf3 KEY_3>, <0xb5 KEY_4>,
  			                     <0xf6 KEY_5>, <0xf7 KEY_6>, <0xb9 KEY_7>, <0xfa KEY_8>,
  			                     <0xfb KEY_9>, <0xfe KEY_0>, <0xbd KEY_EQUAL>,
-@@ -1833,7 +1847,7 @@
+@@ -1833,7 +1846,7 @@
  
  		ir_key7 {
  			rockchip,usercode = <0x4cb3>;
@@ -150,7 +143,7 @@
  			                     <0x2d KEY_DOWN>, <0x66 KEY_LEFT>, <0x3e KEY_RIGHT>,
  			                     <0x7f KEY_VOLUMEUP>, <0x7e KEY_VOLUMEDOWN>,
  			                     <0x23 KEY_POWER>, <0x63 KEY_MUTE>, <0x6d KEY_1>,
-@@ -1849,7 +1863,7 @@
+@@ -1849,7 +1862,7 @@
  
  		ir_key8 {
  			rockchip,usercode = <0xdd22>;
@@ -159,7 +152,7 @@
  			                     <0x2d KEY_DOWN>, <0x66 KEY_LEFT>, <0x3e KEY_RIGHT>,
  			                     <0x7f KEY_VOLUMEUP>, <0x7e KEY_VOLUMEDOWN>,
  			                     <0x23 KEY_POWER>, <0x63 KEY_MUTE>, <0x6d KEY_1>,
-@@ -1860,14 +1874,14 @@
+@@ -1860,14 +1873,14 @@
  			                     <0x77 0xfb>, <0x2f 0xfc>, <0x32 0xfd>, <0x6e 0xfe>,
  			                     <0x7c 0xff>, <0x3c BTN_0>, <0x3a KEY_HELP>,
  			                     <0x67 BTN_1>, <0x25 BTN_3>, <0x7d KEY_MENU>,
@@ -176,17 +169,7 @@
  			                     <0x87 KEY_DOWN>, <0x84 KEY_LEFT>, <0x86 KEY_RIGHT>,
  			                     <0x99 KEY_VOLUMEUP>, <0x9a KEY_VOLUMEDOWN>,
  			                     <0x96 KEY_POWER>, <0x9b KEY_MUTE>, <0x89 KEY_1>,
-@@ -4136,7 +4150,8 @@
- 
- 		vol-up-key {
- 			label = "volume up";
--			linux,code = <KEY_VOLUMEUP>;
-+			/* The recovery button, not a volume key: mainline's code for one. */
-+			linux,code = <KEY_VENDOR>;
- 			press-threshold-microvolt = <1750>;
- 		};
- 	};
-@@ -4403,34 +4418,36 @@
+@@ -4403,25 +4416,30 @@
  		compatible = "fdhisi,fd650";
  		sda-gpio = <&gpio4 RK_PB0 GPIO_ACTIVE_HIGH>;
  		scl-gpio = <&gpio4 RK_PB1 GPIO_ACTIVE_HIGH>;
@@ -225,14 +208,3 @@
  			phandle = <0x1cd>;
  		};
  	};
- 
--	chosen: chosen {
--		bootargs = "earlycon=uart8250,mmio32,0xff9f0000 console=ttyFIQ0 driver_async_probe=dwmmc_rockchip,rockchip-drm drm_kms_helper.fbdev_emulation=0";
--		phandle = <0x1ce>;
--	};
--
-+	/* chosen dropped: U-Boot overwrites /chosen/bootargs with extlinux.conf's append before
-+	 * handing the tree to Linux, so anything here is inert */
- 	fiq-debugger {
- 		compatible = "rockchip,fiq-debugger";
- 		rockchip,serial-id = <0x00>;

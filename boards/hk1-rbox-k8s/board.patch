@@ -62,13 +62,7 @@
  	};
  
  	uart3: serial@ffa08000 {
-@@ -1924,19 +1928,19 @@
- 		status = "okay";
- 		remote_pwm_id = <0x03>;
- 		handle_cpu_id = <0x01>;
--		remote_support_psci = <0x00>;
-+		remote_support_psci = <0x01>; /* the remote wakes the box from off */
- 		phandle = <0x103>;
+@@ -1929,14 +1933,14 @@
  
  		ir_key1 {
  			rockchip,usercode = <0xff00>;
@@ -252,26 +246,16 @@
  		};
  	};
  
-@@ -4313,8 +4317,8 @@
+@@ -4313,7 +4317,7 @@
  		phandle = <0x1bd>;
  
  		vol-up-key {
 -			label = "volume up";
--			linux,code = <KEY_VOLUMEUP>;
 +			label = "recovery";
-+			linux,code = <KEY_VENDOR>; /* AV-jack recovery button */
+ 			linux,code = <KEY_VENDOR>;
  			press-threshold-microvolt = <1750>;
  		};
- 	};
-@@ -4524,7 +4528,6 @@
- 	};
- 
- 	chosen: chosen {
--		bootargs = "earlycon=uart8250,mmio32,0xff9f0000 console=ttyFIQ0 driver_async_probe=dwmmc_rockchip,rockchip-drm drm_kms_helper.fbdev_emulation=0";
- 		phandle = <0x1c4>;
- 	};
- 
-@@ -4582,7 +4585,9 @@
+@@ -4581,7 +4585,9 @@
  		compatible = "mmc-pwrseq-simple";
  		pinctrl-names = "default";
  		pinctrl-0 = <&wifi_reset>, <&clkm0_32k_out>;
@@ -282,7 +266,7 @@
  		phandle = <0x7c>;
  	};
  
-@@ -4603,18 +4608,67 @@
+@@ -4602,18 +4608,67 @@
  		rockchip,grf = <&grf>;
  		wifi_chip_type = "rtl8822cs";
  		pinctrl-names = "default";

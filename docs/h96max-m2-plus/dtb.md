@@ -28,7 +28,7 @@ Kernel binary: 6.1.118, ARMv7. U-Boot binary: 2017.09-250331-dirty.
 | Kernel | Recovery button `KEY_VENDOR`     | Mainline's code; factory `KEY_VOLUMEUP`       |
 | Kernel | IR `ir_keyN` tables              | Every remote onto the canonical keymap        |
 | Kernel | HDMI DDC on `i2c-gpio`           | DDC/CI; dw-hdmi's I2C refuses it              |
-| Kernel | Remove `chosen`                  | U-Boot writes `bootargs` from `extlinux.conf` |
+| Kernel | `chosen`: `bootargs` dropped     | U-Boot writes `bootargs` from `extlinux.conf` |
 | U-Boot | Model                            | Identify PCB in banner                        |
 | U-Boot | Mainline clock/reset headers     | 2026.10 bindings                              |
 | U-Boot | `bootph-*` properties            | Mainline pre-relocation probing               |

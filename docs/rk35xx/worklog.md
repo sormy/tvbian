@@ -597,3 +597,19 @@ The vendor kernel, 6.1: its patches and fixes.
   same bank.
 - `board.dts` lost the blank line after a property-less node's `{`, as dts.py writes it, along with
   the patches' comments for these changes; their reasons are in the conf.
+
+## 2026-12-18 — three more vendor 6.1 defaults
+
+- The recovery key as `KEY_VENDOR` was the same in all six patches. Two more became defaults on the
+  rule that only a fitted block counts: `remote_support_psci` 1, where the 3518D's IR is unfitted
+  and disabled, and `/chosen`'s `bootargs` dropped. Five boards had dropped the whole node and the
+  HK1 only `bootargs`; all six now keep an empty `/chosen`, as the HK1 has booted with through the
+  same vendor U-Boot.
+- Left in the patches:
+  - `mode-maskrom`: the HK1 leaves it out, its SPL untested.
+  - The GPU's clocks: the RK3528 and R69-1 still run `core` on the CRU.
+  - The radio's `power-off-delay-us`: Seekwave's alone.
+  - Unfitted blocks disabled, as each board's own.
+  - The LED renames and keymaps, which a default cannot write.
+- Each patch lost 1 to 2 more hunks (16 to 31 lines). The compiled trees change only by the empty
+  `/chosen`.

@@ -1924,7 +1924,7 @@
 		status = "okay";
 		remote_pwm_id = <0x03>;
 		handle_cpu_id = <0x01>;
-		remote_support_psci = <0x00>;
+		remote_support_psci = <0x01>;
 		phandle = <0x103>;
 
 		ir_key1 {
@@ -4314,7 +4314,7 @@
 
 		vol-up-key {
 			label = "volume up";
-			linux,code = <KEY_VOLUMEUP>;
+			linux,code = <KEY_VENDOR>;
 			press-threshold-microvolt = <1750>;
 		};
 	};
@@ -4524,7 +4524,6 @@
 	};
 
 	chosen: chosen {
-		bootargs = "earlycon=uart8250,mmio32,0xff9f0000 console=ttyFIQ0 driver_async_probe=dwmmc_rockchip,rockchip-drm drm_kms_helper.fbdev_emulation=0";
 		phandle = <0x1c4>;
 	};
 
