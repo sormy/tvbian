@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Artem Butusov <art.sormy@gmail.com>
-Date: Fri, 18 Dec 2026 02:44:31 -0500
+Date: Fri, 18 Dec 2026 03:45:04 -0500
 Subject: [PATCH] media: meson: vdec: vp9 writes single-plane NV12
 
 VP9 wrote its uncompressed pictures only to a two-plane NV12M buffer.
@@ -9,28 +9,59 @@ format says it is: the pitch the format reports times the coded height.
 The HEVC core's uncompressed write keeps a 32-byte pitch, so a width
 that is not a multiple of 64 places chroma before the output size,
 which aligns the width to 64. amvdec_nv12_chroma_offset() gives that
-offset from the same two values the format reports.
+offset from the same two values the format reports, and the HEVC core's
+common header gains the write's test and chroma address, for the HEVC
+codec to share.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
-diff --git a/vdec/codec_vp9.c b/vdec/codec_vp9.c
-index cfd509a..b655e92 100644
---- a/vdec/codec_vp9.c
-+++ b/vdec/codec_vp9.c
-@@ -932,6 +932,12 @@ static void codec_vp9_set_mcrcc(struct amvdec_session *sess)
- 	amvdec_write_dos(core, HEVCD_MCRCC_CTL1, 0xff0);
+ vdec/codec_hevc_common.h | 18 ++++++++++++++++++
+ vdec/codec_vp9.c         | 10 ++++------
+ vdec/vdec.c              |  8 ++++++++
+ vdec/vdec.h              |  1 +
+ 4 files changed, 31 insertions(+), 6 deletions(-)
+
+diff --git a/vdec/codec_hevc_common.h b/vdec/codec_hevc_common.h
+index c2de392..ad482f9 100644
+--- a/vdec/codec_hevc_common.h
++++ b/vdec/codec_hevc_common.h
+@@ -8,6 +8,7 @@
+ #define __MESON_VDEC_HEVC_COMMON_H_
+ 
+ #include <linux/scatterlist.h>
++#include <media/videobuf2-dma-contig.h>
+ 
+ #include "vdec.h"
+ 
+@@ -50,6 +51,23 @@ static inline int codec_hevc_use_fbc(struct amvdec_session *sess, int is_10bit)
+ 		sess->core->platform->revision >= VDEC_REVISION_G12A);
  }
  
-+static bool vp9_writes_nv12(const struct amvdec_session *sess)
++/* Returns true if CAPTURE takes the uncompressed write as NV12, in one plane or two */
++static inline bool codec_hevc_writes_nv12(struct amvdec_session *sess)
 +{
 +	return sess->pixfmt_cap == V4L2_PIX_FMT_NV12M ||
 +	       sess->pixfmt_cap == V4L2_PIX_FMT_NV12;
 +}
 +
- static void codec_vp9_set_sao(struct amvdec_session *sess,
- 			      struct vb2_buffer *vb)
- {
-@@ -961,11 +967,13 @@ static void codec_vp9_set_sao(struct amvdec_session *sess,
++/* The uncompressed write's chroma: after the luma in one plane, or its own */
++static inline dma_addr_t codec_hevc_nv12_chroma(struct amvdec_session *sess,
++						struct vb2_buffer *vb)
++{
++	if (sess->pixfmt_cap == V4L2_PIX_FMT_NV12)
++		return vb2_dma_contig_plane_dma_addr(vb, 0) +
++		       amvdec_nv12_chroma_offset(sess);
++	return vb2_dma_contig_plane_dma_addr(vb, 1);
++}
++
+ /* Returns 1 if CAPTURE gets the decoder's second, uncompressed write */
+ static inline int codec_hevc_use_downsample(struct amvdec_session *sess,
+ 					    int is_10bit)
+diff --git a/vdec/codec_vp9.c b/vdec/codec_vp9.c
+index cfd509a..ae75e0b 100644
+--- a/vdec/codec_vp9.c
++++ b/vdec/codec_vp9.c
+@@ -961,11 +961,9 @@ static void codec_vp9_set_sao(struct amvdec_session *sess,
  		amvdec_write_dos(core, HEVC_CM_BODY_START_ADDR, buf_y_paddr);
  	}
  
@@ -39,27 +70,23 @@ index cfd509a..b655e92 100644
 -		       vb2_dma_contig_plane_dma_addr(vb, 0);
 -		buf_u_v_paddr =
 -		       vb2_dma_contig_plane_dma_addr(vb, 1);
-+	if (vp9_writes_nv12(sess)) {
++	if (codec_hevc_writes_nv12(sess)) {
 +		buf_y_paddr = vb2_dma_contig_plane_dma_addr(vb, 0);
-+		if (sess->pixfmt_cap == V4L2_PIX_FMT_NV12)
-+			buf_u_v_paddr = buf_y_paddr +
-+					amvdec_nv12_chroma_offset(sess);
-+		else
-+			buf_u_v_paddr = vb2_dma_contig_plane_dma_addr(vb, 1);
++		buf_u_v_paddr = codec_hevc_nv12_chroma(sess, vb);
  		amvdec_write_dos(core, HEVC_SAO_Y_START_ADDR, buf_y_paddr);
  		amvdec_write_dos(core, HEVC_SAO_C_START_ADDR, buf_u_v_paddr);
  		amvdec_write_dos(core, HEVC_SAO_Y_WPTR, buf_y_paddr);
-@@ -996,7 +1004,7 @@ static void codec_vp9_set_sao(struct amvdec_session *sess,
+@@ -996,7 +994,7 @@ static void codec_vp9_set_sao(struct amvdec_session *sess,
  			amvdec_write_dos_bits(core, HEVC_DBLK_CFGB, BIT(8));
  
  		/* enable second, uncompressed write */
 -		if (sess->pixfmt_cap == V4L2_PIX_FMT_NV12M)
-+		if (vp9_writes_nv12(sess))
++		if (codec_hevc_writes_nv12(sess))
  			amvdec_write_dos_bits(core, HEVC_DBLK_CFGB, BIT(9));
  
  		/* dblk pipeline mode=1 for performance */
 diff --git a/vdec/vdec.c b/vdec/vdec.c
-index 0fe672d..01c1723 100644
+index 0fe672d..644b5ce 100644
 --- a/vdec/vdec.c
 +++ b/vdec/vdec.c
 @@ -1184,6 +1184,14 @@ static u32 vdec_cap_stride(const struct amvdec_format *fmt_out, u32 width)
@@ -78,7 +105,7 @@ index 0fe672d..01c1723 100644
  vdec_try_fmt_common(struct amvdec_session *sess, u32 size,
  		    struct v4l2_format *f)
 diff --git a/vdec/vdec.h b/vdec/vdec.h
-index defb5e5..b51c5d0 100644
+index defb5e5..51b3518 100644
 --- a/vdec/vdec.h
 +++ b/vdec/vdec.h
 @@ -483,6 +483,7 @@ static inline struct amvdec_session *file_to_amvdec_session(struct file *filp)
@@ -89,3 +116,4 @@ index defb5e5..b51c5d0 100644
  bool amvdec_session_is_current(struct amvdec_session *sess);
  int amvdec_m2m_job_start(struct amvdec_session *sess);
  bool amvdec_m2m_begin_yield(struct amvdec_session *sess);
+

@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Fri, 18 Dec 2026 03:45:15 -0500
+Subject: [PATCH] media: meson: vdec: hevc writes single-plane NV12
+
+HEVC wrote its uncompressed pictures only to a two-plane NV12M buffer,
+as VP9 did. Give single-plane NV12 the same write through the HEVC
+core's common test and chroma address: the chroma at the reported pitch
+times the coded height.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ vdec/codec_hevc.c | 10 ++++------
+ 1 file changed, 4 insertions(+), 6 deletions(-)
+
+diff --git a/vdec/codec_hevc.c b/vdec/codec_hevc.c
+index 04bf7c7..3ac54c7 100644
+--- a/vdec/codec_hevc.c
++++ b/vdec/codec_hevc.c
+@@ -1314,11 +1314,9 @@ codec_hevc_set_sao(struct amvdec_session *sess, struct hevc_frame *frame)
+ 		amvdec_write_dos(core, HEVC_CM_BODY_START_ADDR, buf_y_paddr);
+ 	}
+ 
+-	if (sess->pixfmt_cap == V4L2_PIX_FMT_NV12M) {
+-		buf_y_paddr =
+-		       vb2_dma_contig_plane_dma_addr(vb, 0);
+-		buf_u_v_paddr =
+-		       vb2_dma_contig_plane_dma_addr(vb, 1);
++	if (codec_hevc_writes_nv12(sess)) {
++		buf_y_paddr = vb2_dma_contig_plane_dma_addr(vb, 0);
++		buf_u_v_paddr = codec_hevc_nv12_chroma(sess, vb);
+ 		amvdec_write_dos(core, HEVC_SAO_Y_START_ADDR, buf_y_paddr);
+ 		amvdec_write_dos(core, HEVC_SAO_C_START_ADDR, buf_u_v_paddr);
+ 		amvdec_write_dos(core, HEVC_SAO_Y_WPTR, buf_y_paddr);
+@@ -1354,7 +1352,7 @@ codec_hevc_set_sao(struct amvdec_session *sess, struct hevc_frame *frame)
+ 				val |= BIT(8);
+ 
+ 			/* enable second, uncompressed write */
+-			if (sess->pixfmt_cap == V4L2_PIX_FMT_NV12M)
++			if (codec_hevc_writes_nv12(sess))
+ 				val |= BIT(9);
+ 
+ 			/* dblk pipeline mode=1 for performance */
+

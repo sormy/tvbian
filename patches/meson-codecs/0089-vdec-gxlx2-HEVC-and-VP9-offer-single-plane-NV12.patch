@@ -1,0 +1,69 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Fri, 18 Dec 2026 03:45:20 -0500
+Subject: [PATCH] media: meson: vdec: gxlx2 HEVC and VP9 offer single-plane
+ NV12
+
+Chromium's V4L2 decoder decodes into the driver's own buffers only in a
+format its renderer takes, NV12, and HEVC and VP9 on GXLX2 offered
+NV12M and Amlogic FBC. Offer NV12 after them. The list then holds four
+formats and its terminator, so it grows to five, and ENUM_FMT is
+bounded by its size.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ vdec/vdec.c          | 3 ++-
+ vdec/vdec.h          | 2 +-
+ vdec/vdec_platform.c | 4 ++--
+ 3 files changed, 5 insertions(+), 4 deletions(-)
+
+diff --git a/vdec/vdec.c b/vdec/vdec.c
+index 644b5ce..01c1723 100644
+--- a/vdec/vdec.c
++++ b/vdec/vdec.c
+@@ -1460,7 +1460,8 @@ static int vdec_enum_fmt(struct file *file, void *fh, struct v4l2_fmtdesc *f)
+ 			return vdec_enum_any_fmt_cap(platform, f);
+ 
+ 		fmt_out = sess->fmt_out;
+-		if (f->index >= 4 || !fmt_out->pixfmts_cap[f->index])
++		if (f->index >= ARRAY_SIZE(fmt_out->pixfmts_cap) ||
++		    !fmt_out->pixfmts_cap[f->index])
+ 			return -EINVAL;
+ 
+ 		f->pixelformat = fmt_out->pixfmts_cap[f->index];
+diff --git a/vdec/vdec.h b/vdec/vdec.h
+index 51b3518..b51c5d0 100644
+--- a/vdec/vdec.h
++++ b/vdec/vdec.h
+@@ -297,7 +297,7 @@ struct amvdec_format {
+ 	struct amvdec_codec_ops *codec_ops;
+ 
+ 	char *firmware_path;
+-	u32 pixfmts_cap[4];
++	u32 pixfmts_cap[5];
+ };
+ 
+ enum amvdec_status {
+diff --git a/vdec/vdec_platform.c b/vdec/vdec_platform.c
+index 8ff8a8b..cefe05b 100644
+--- a/vdec/vdec_platform.c
++++ b/vdec/vdec_platform.c
+@@ -119,7 +119,7 @@ static const struct amvdec_format vdec_formats_gxlx[] = {
+ 		.codec_ops = &codec_hevc_g12a_ops,
+ 		.firmware_path = "meson/vdec/g12a_hevc_mmu.bin",
+ 		.pixfmts_cap = { V4L2_PIX_FMT_NV12M, V4L2_PIX_FMT_AM_FBC8,
+-				 V4L2_PIX_FMT_AM_FBC10, 0 },
++				 V4L2_PIX_FMT_AM_FBC10, V4L2_PIX_FMT_NV12, 0 },
+ 		.flags = V4L2_FMT_FLAG_COMPRESSED |
+ 			 V4L2_FMT_FLAG_DYN_RESOLUTION,
+ 	}, {
+@@ -132,7 +132,7 @@ static const struct amvdec_format vdec_formats_gxlx[] = {
+ 		.codec_ops = &codec_vp9_ops,
+ 		.firmware_path = "meson/vdec/g12a_vp9.bin",
+ 		.pixfmts_cap = { V4L2_PIX_FMT_NV12M, V4L2_PIX_FMT_AM_FBC8,
+-				 V4L2_PIX_FMT_AM_FBC10, 0 },
++				 V4L2_PIX_FMT_AM_FBC10, V4L2_PIX_FMT_NV12, 0 },
+ 		.flags = V4L2_FMT_FLAG_COMPRESSED |
+ 			 V4L2_FMT_FLAG_DYN_RESOLUTION,
+ 	}, {
+
