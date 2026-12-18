@@ -255,7 +255,12 @@ decoder driver or in the VA driver.
       but the stateful VA backend cannot hand it on: Chromium exports each surface before decoding
       into it, and this backend copies NV12 from CAPTURE into that export on the CPU, which FBC
       cannot be. 4K60 here needs the surfaces Chromium exports to be the decoder's own CAPTURE
-      buffers, as the request and MPP backends decode into the surface's memory. Appendix below.
+      buffers, as the request and MPP backends decode into the surface's memory: an FBC CAPTURE
+      buffer is the picture, its header with body pages the decoder keeps. A stateful decoder picks
+      its buffer itself: HEVC, VP9 and H.264 each the oldest free one queued, and meson-vdec sets
+      its canvases from every buffer queued at the start. Next probe: whether queueing only the
+      target's buffer before its packet lands each picture there, for all three codecs; if not, a
+      `meson-codecs` patch decoding into a buffer the client names. Appendix below.
 - [ ] **YouTube 4K60 at 60 fps, windowed and full screen**: Big Buck Bunny, `youtube.py`. On the M2
       Plus on next2 the best run kept the clock at 0.97× and decoded 53 a second, but showed 8.
       Known so far, in the appendix.

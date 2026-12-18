@@ -1905,3 +1905,15 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   in PipeWire (`pw-top`: F32LE, 48 kHz, quantum 1024, on the `acodec` sink).
 - `./build.sh package-test packages/desktop/chromium-gles2` stops in the planner: its container's
   `git ls-remote` of kernel.org's stable tree exits 128, while the host's reaches it.
+
+## 2026-12-17: the M20's stateful backend decoding into Chromium's surfaces
+
+- meson-sm1-codecs `eb7a444`: both queues take `VB2_MMAP | VB2_DMABUF` on `vb2_dma_contig`, so an
+  imported CAPTURE buffer must be contiguous. `amvdec_set_canvases` walks the CAPTURE buffers queued
+  when the codec configures and writes their addresses into canvases: an index keeps its memory for
+  the session, imported or not. HEVC (`codec_hevc.c` new frame), VP9 (`codec_vp9.c`, skipping a
+  buffer still referenced) and H.264 multi (`codec_h264_g12a.c`, with our `0084`) each decode into
+  `v4l2_m2m_dst_buf_remove`'s buffer, the oldest free one queued.
+- So the surface Chromium exports can be CAPTURE buffer `i` only if each picture is steered into its
+  target's buffer. To probe: after the start, queue a buffer back only when its surface is the next
+  target, just before that packet.
