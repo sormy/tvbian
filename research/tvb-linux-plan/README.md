@@ -96,7 +96,7 @@ and their PRs. That is the only copy.
   is rebased for 6.18.57 once, there.
 - **One that lands upstream** leaves ours on the bump that pins it in: GX socinfo's first patch is
   already in mainline's tree, so it drops when meson's series moves past it. Those in
-  `patches/linux-rockchip/` stay ours: Armbian closed their PRs unmerged, and Rockchip takes no
+  `patches/linux-vendor-rockchip/` stay ours: Armbian closed their PRs unmerged, and Rockchip takes no
   outside patches.
 
 ### Board trees

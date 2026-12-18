@@ -15,7 +15,7 @@ linux/libreelec/allwinner/0014-mmc-sunxi-fix-unusuable-eMMC-on-some-H6-boards-by
 linux/libreelec/allwinner/0015-arm64-dts-allwinner-sun50i-h6-tanix-mmc-rtw88-keep-p.patch
 linux/libreelec/allwinner/0016-linux-bluetooth-btrtl-add-hci_ver-0x8-for-rtl8822cs_.patch
 linux/libreelec/allwinner/0017-Bluetooth-btrtl-Add-support-for-RTL8822BS-UART.patch
-linux-rockchip/6.12/bluetooth-hci-h4-serdev.patch
+linux-vendor-rockchip/6.12/bluetooth-hci-h4-serdev.patch
 linux/tvbian/allwinner/0040-Bluetooth-hci_h4-Give-an-AIC8800-without-efuse-the-t.patch
 linux/tvbian/allwinner/0051-usb-musb-sunxi-Put-the-USB-PHY-before-unregistering-it.patch
 linux/tvbian/allwinner/next/0039-gpiolib-Hog-the-line-the-chip-s-xlate-names.patch

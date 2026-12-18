@@ -2270,7 +2270,7 @@ Two rules out of it:
 
 - **Check whether a layer is executing before tuning it.** One `modetest`-style look at
   `le_accept_list` would have redirected the whole effort on day one.
-- **A DKMS driver is shippable here; a kernel patch is not.** `patches/linux-rockchip/README.md`
+- **A DKMS driver is shippable here; a kernel patch is not.** `patches/linux-vendor-rockchip/README.md`
   says as much, and it makes the driver the _first_ place to look for a fix on this family, not the
   last. The user pointed this out; it should have been obvious from the repo's own layout.
 

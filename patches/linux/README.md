@@ -11,4 +11,4 @@ kernel stays with its source, in a version folder or noted in the README that li
 | `armbian/<family>/`   | Armbian's; `common/` for the kernel-wide ones            |
 | `libreelec/<family>/` | LibreELEC's                                              |
 
-Rockchip's vendor kernel is another upstream: `patches/linux-rockchip/`.
+Rockchip's vendor kernel is another upstream: `patches/linux-vendor-rockchip/`.

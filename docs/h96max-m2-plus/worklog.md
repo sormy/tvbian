@@ -368,7 +368,7 @@
   at the second clock, 300 kHz, one at the first (`sdio-cycles-next-poweroff200.log`); without it 11
   of 20 failed.
 - 6.12's `rockchip-dfi` has no RK3528 entry, so the DMC waited on its devfreq event forever. Ported
-  as `patches/linux-rockchip/6.12/devfreq-event-rockchip-dfi-rk3528.patch`: `dmc` probes as on 6.1.
+  as `patches/linux-vendor-rockchip/6.12/devfreq-event-rockchip-dfi-rk3528.patch`: `dmc` probes as on 6.1.
   It stays at 786 MHz with no transition, as on 6.1: the factory's `auto-freq-en = <0>`.
 - DDR at idle, 6.12 with the DFI port, `max_freq` capped through sysfs: 48.1 °C averaged over 5 min
   at 786 MHz after 5 min settling, 46.3 °C over the next 5 min at 324 MHz (`ddr-idle-next.log`). The

@@ -6,7 +6,7 @@ The vendor kernel, 6.1: its patches and fixes.
 
 - next2's `watchdog-dw-wdt-stop-at-power-off.patch` ported to the vendor 6.1 `dw_wdt.c`, from
   `rockchip-linux/kernel` `develop-6.1`, as
-  `patches/linux-rockchip/watchdog-dw-wdt-stop-at-power-off.patch` in `kernel/rk35xx.conf`: the same
+  `patches/linux-vendor-rockchip/watchdog-dw-wdt-stop-at-power-off.patch` in `kernel/rk35xx.conf`: the same
   added lines; the vendor tree has the sys-off API and the optional `pclk`.
   `patch -p1 --dry-run -F0` against the fetched file: clean. Not yet built or tested on a box: the
   HK1's session was building vendor 6.1.

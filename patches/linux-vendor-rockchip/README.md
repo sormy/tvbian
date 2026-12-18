@@ -1,4 +1,4 @@
-# linux-rockchip — kernel patches
+# linux-vendor-rockchip — kernel patches
 
 Board-independent fixes for Rockchip's vendor kernel. TVBian's `packages/kernel/rk35xx` applies them
 to `rockchip-linux/kernel` `develop-6.1`; `packages/kernel/rk35xx-next` applies those it lists to

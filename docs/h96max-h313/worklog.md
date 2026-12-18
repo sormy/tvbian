@@ -424,7 +424,7 @@ Log paths in this table are under `build/logs/new-board/`.
 - Stock: UART1 PG6–PG9 with RTS/CTS, `bt_rst_n` PG19 driven high by the vendor rfkill, `bt_wake`
   PG17 high, host wake PG16. The board tree had no UART1.
 - Tree: UART1 enabled, `aicsemi,aic8800-bt` at 1.5 Mbaud, as on the R69-1; gpio-hogs hold PG19 and
-  PG17 high. Kernel: `linux-rockchip/6.12/bluetooth-hci-h4-serdev.patch` on both sunxi kernels.
+  PG17 high. Kernel: `linux-vendor-rockchip/6.12/bluetooth-hci-h4-serdev.patch` on both sunxi kernels.
 - First boot: no `hci0`. The conf edit had asserted on 6.18's conf, missing the anchor, and written
   nothing; the build carried 267 patches as before. Fixed per conf.
 - The hogs landed on PA6, an EMAC1 RMII pin, and the second failed: 7.x's `gpiochip_add_hog()` hogs
