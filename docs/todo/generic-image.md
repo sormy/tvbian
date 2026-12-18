@@ -57,8 +57,13 @@ Once it boots every board we have, it replaces the per-board images; board direc
       with the facts Linux reads (the radio's SDIO ID, `PIO_POW_VAL`, the Ethernet PHY's ID); a
       known box gets `tvb-<board>`. It saves stock's trees and boot package into the new system
       before it overwrites them.
-- [ ] The remote's keymap for a box with no board directory: `src/remote-mapper`'s tables from the
-      stock image, put in place at boot or install.
+- [ ] Remote keymaps out of the kernel, as mainline's rc-core loads them: every tree's
+      `linux,rc-map-name` is `rc-tvbian`, a default; `src/remote-mapper` writes each board's map as
+      an `ir-keytable` TOML, which `tvb-<board>` installs with its `rc_maps.cfg` line; the keymap
+      patches leave the kernel. One map cannot serve every box: the boards' maps disagree on 41 of
+      711 NEC scancodes, mostly at the addresses 0x0000, 0x0004 and 0x0022 (appendix). A box with no
+      board directory gets the boards' maps merged, the contested codes left out, until its own
+      remote tables are read from its stock image.
 
 ## Appendix: what is known
 
@@ -132,3 +137,11 @@ first, so the factory loader there would chain to the card.
 **One kernel.** The vendor kernels, rk35xx 6.1 and 6.12, are Rockchip's alone. `meson64-next`,
 `sunxi64-next` and `rk35xx-next2` all build kernel.org's stable 7.3, each with its own config and
 patches: one config and every family's patches on one tree would make the generic kernel.
+
+### Remote keymaps, merged (2026-12-18)
+
+The seven mainline keymaps in `patches/linux/tvbian/` (each the merge of every remote its stock
+knows) hold 711 NEC scancodes; 41 have different keys on different boards. The M2 Plus, H96 Max
+RK3528 and HK1 agree with each other, as do the TX1 and X98H; the H313 and R69-1 differ from all.
+Conflicting pairs, by address: 0x0000 107, 0x0004 32, 0x0022 27, 0x4040 12, 0x0080 12, 0x0001 6,
+0x00b3 6, 0x00bf 1.
