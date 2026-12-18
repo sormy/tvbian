@@ -4,6 +4,16 @@ The board's open items.
 
 Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
 
+## High
+
+- [ ] **HDMI reports no phantom connects with nothing plugged in**: at boot the M20's HDMI-A-1 flips
+      between connected and disconnected about every 0.27 s with no EDID, about 10 times per greeter
+      run, then settles to disconnected (2026-12-18, 6.18.68 released and debug, cold boots and
+      after a kexec; the owner confirms no sink is attached). After boot, 100 status reads 0.1 s
+      apart all read disconnected; the kernel logs nothing about the hotplugs. It ends the greeter
+      (`desktop.md`). Next: the HPD source's filter and pin setup in `meson_dw_hdmi`, set against
+      the vendor 4.9 kernel's; then the same boot on the vendor kernel.
+
 ## Medium
 
 - [ ] **Wi-Fi stays on 2.4 GHz.** Not mt76: both bands join, and `0013` reloads the firmware for a
