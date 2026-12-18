@@ -58,15 +58,35 @@ class Upstream(unittest.TestCase):
         patch = sweep.Patch(
             "src", Path("x.patch"), "rockchip", "7.3", "FROMGIT(6.20): media: a fix", (), "k1"
         )
-        mainline = {sweep.bare_subject("media: a fix")}
+        fix = {sweep.bare_subject("media: a fix")}
         cases = [
-            ({"k1"}, mainline, "ours"),
-            (set[str](), mainline, "upstream"),
-            (set[str](), set[str](), "new"),
+            ({"k1"}, fix, set[str](), "ours"),
+            (set[str](), fix, fix, "upstream"),
+            (set[str](), set[str](), fix, "declined"),
+            (set[str](), set[str](), set[str](), "new"),
         ]
-        for keys, merged, expected in cases:
+        for keys, merged, declined, expected in cases:
             with self.subTest(expected=expected):
-                self.assertEqual(sweep.status_of(patch, set(), keys, merged), expected)
+                self.assertEqual(sweep.status_of(patch, set(), keys, merged, declined), expected)
+
+    def test_stale_declined_entries(self) -> None:
+        def row(subject: str, status: str) -> sweep.Row:
+            return sweep.Row(status, "rockchip", "7.3", "x", subject, "src", "", subject)
+
+        rows = [row("drm: still declined", "declined"), row("drm: merged since", "upstream")]
+        declined: list[sweep.Declined] = [
+            {"subject": "drm: still declined", "reason": "r"},
+            {"subject": "drm: merged since", "reason": "r"},
+            {"subject": "drm: gone from every source", "reason": "r"},
+        ]
+        found = {entry["subject"]: why for entry, why in sweep.stale(declined, rows)}
+        self.assertEqual(
+            found,
+            {
+                "drm: merged since": "it is upstream now",
+                "drm: gone from every source": "no source carries it",
+            },
+        )
 
 
 class Key(unittest.TestCase):
@@ -131,7 +151,9 @@ class Carried(unittest.TestCase):
         with tempfile.TemporaryDirectory() as name:
             ours = Path(name)
             (ours / "0001-lima.patch").write_text(PATCH)
-            subjects, keys = sweep.Sweep(work=ours, ours=ours).carried()
+            subjects, keys = sweep.Sweep(
+                work=ours, ours=ours, declined_file=ours / "declined.toml"
+            ).carried()
             self.assertIn(sweep.added_lines_key(PATCH), keys)
             self.assertIn(sweep.norm(sweep.subject_of(PATCH, "")), subjects)
 
@@ -140,7 +162,9 @@ class Carried(unittest.TestCase):
         with tempfile.TemporaryDirectory() as name:
             ours = Path(name)
             (ours / "0001-lima.patch").write_text(deletion)
-            _, keys = sweep.Sweep(work=ours, ours=ours).carried()
+            _, keys = sweep.Sweep(
+                work=ours, ours=ours, declined_file=ours / "declined.toml"
+            ).carried()
             self.assertNotIn(sweep.added_lines_key(""), keys)
 
 

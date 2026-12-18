@@ -1,7 +1,8 @@
 """Kernel patches other trees carry for our families, and which of them a patch folder lacks.
 
 fetch   each source of sources.toml into <work>/src, its commits exported as patches
-report  every patch indexed against <ours> and mainline: <work>/report.tsv, and new-since-last.tsv
+report  every patch indexed against <ours>, mainline and <declined>: <work>/report.tsv, and
+        new-since-last.tsv; a declined entry no source still needs is printed as stale
 check   a family line's new patches applied in order to a git tree: check-<family>-<line>.tsv
 """
 
@@ -63,6 +64,11 @@ class Mainline(TypedDict):
     since: str
 
 
+class Declined(TypedDict):
+    subject: str
+    reason: str
+
+
 class Source(TypedDict):
     name: str
     url: str
@@ -106,11 +112,31 @@ def bare_subject(subject: str) -> str:
     return norm(DISTRIBUTION_MARK.sub("", subject.strip()))
 
 
-def status_of(patch: Patch, subjects: set[str], keys: set[str], mainline: set[str]) -> str:
-    """ours where we carry it, upstream where mainline has its subject, else new."""
+def status_of(
+    patch: Patch, subjects: set[str], keys: set[str], mainline: set[str], declined: set[str]
+) -> str:
+    """ours where we carry it, upstream where mainline has it, declined where we chose not to."""
     if patch.key in keys or norm(patch.subject) in subjects:
         return "ours"
-    return "upstream" if bare_subject(patch.subject) in mainline else "new"
+    bare = bare_subject(patch.subject)
+    if bare in mainline:
+        return "upstream"
+    return "declined" if bare in declined else "new"
+
+
+def stale(declined: list[Declined], rows: list[Row]) -> list[tuple[Declined, str]]:
+    """Each declined entry no longer needed: no source carries it, or it is ours or upstream now."""
+    statuses: dict[str, set[str]] = {}
+    for row in rows:
+        statuses.setdefault(bare_subject(row.subject), set()).add(row.status)
+    found: list[tuple[Declined, str]] = []
+    for entry in declined:
+        status = statuses.get(bare_subject(entry["subject"]), set())
+        if not status:
+            found.append((entry, "no source carries it"))
+        elif "declined" not in status:
+            found.append((entry, f"it is {'/'.join(sorted(status))} now"))
+    return found
 
 
 def added_lines_key(text: str) -> str:
@@ -191,6 +217,7 @@ class Sweep:
 
     work: Path
     ours: Path
+    declined_file: Path
 
     def fetch(self) -> None:
         for source in sources():
@@ -213,6 +240,12 @@ class Sweep:
         log = run("git", "-C", str(git), "log", "--format=%s", "refs/mainline")
         (self.work / "mainline-subjects.txt").write_text(log)
         print(f"fetched mainline: {len(log.splitlines())} subjects since {source['since']}")
+
+    def declined(self) -> list[Declined]:
+        """The patches we chose not to adopt, with why; none without the file."""
+        if not self.declined_file.exists():
+            return []
+        return cast(list[Declined], tomllib.loads(self.declined_file.read_text())["declined"])
 
     def mainline(self) -> set[str]:
         """Mainline's subjects as fetched, bare; none before a fetch."""
@@ -285,6 +318,8 @@ class Sweep:
     def report(self) -> None:
         subjects, keys = self.carried()
         mainline = self.mainline()
+        declined = self.declined()
+        refused = {bare_subject(entry["subject"]) for entry in declined}
         rows: dict[str, Row] = {}
         for patch in self.candidates():
             if patch.key in rows:
@@ -292,7 +327,7 @@ class Sweep:
                 rows[patch.key] = replace(first, origin=f"{first.origin},{patch.origin}")
                 continue
             rows[patch.key] = Row(
-                status=status_of(patch, subjects, keys, mainline),
+                status=status_of(patch, subjects, keys, mainline, refused),
                 family=patch.family,
                 line=patch.line,
                 kind=kind_of(patch.files),
@@ -312,6 +347,8 @@ class Sweep:
         for (family, status), count in sorted(summary.items()):
             print(f"{family:10} {status:5} {count}")
         print(f"new since the last report: {len(fresh)}")
+        for entry, why in stale(declined, list(rows.values())):
+            print(f"stale in {self.declined_file}: {entry['subject']}: {why}")
 
     def check(self, tree: Path, family: str, lines: list[str]) -> None:
         """A line's new patches applied in order to a git tree, each one committed that applies."""
@@ -381,6 +418,12 @@ def main() -> None:
     )
     parser.add_argument("--work", type=Path, default=Path("build/patch-sweep"), help="its files")
     parser.add_argument("--ours", type=Path, default=Path("patches"), help="the patches we carry")
+    parser.add_argument(
+        "--declined",
+        type=Path,
+        default=Path("patches/declined.toml"),
+        help="the patches we chose not to adopt, each with its reason",
+    )
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("fetch")
     commands.add_parser("report")
@@ -389,7 +432,7 @@ def main() -> None:
     checking.add_argument("--family", required=True, choices=FAMILIES)
     checking.add_argument("--line", required=True, help="the source lines, comma-separated")
     args = parser.parse_args()
-    sweep = Sweep(work=args.work, ours=args.ours)
+    sweep = Sweep(work=args.work, ours=args.ours, declined_file=args.declined)
     if args.command == "fetch":
         sweep.fetch()
     elif args.command == "report":

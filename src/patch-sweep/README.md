@@ -9,7 +9,8 @@ runs its formatters, linters and tests.
 
 ## The weekly sweep
 
-1. `patch-sweep fetch`: each source of `sources.toml`, updated.
+1. `patch-sweep fetch`: each source of `sources.toml`, updated, and mainline's commit subjects since
+   its `[mainline]` tag, trees left out: what mainline has merged.
 2. `patch-sweep report`: `report.tsv`, every patch, and `new-since-last.tsv`, the new ones since the
    last report. Read the second.
 3. For each family with new patches, prepare a git tree with our series applied, then
@@ -18,8 +19,9 @@ runs its formatters, linters and tests.
    `check-<family>-<lines>.tsv`: `applies`, `upstream` (already in the tree) or `conflict`.
 4. Adopt what applies, as `AGENTS.md` says: into `patches/linux/<source>/<family>/` for mainline,
    `patches/<upstream>/<source>/` otherwise, one copy a patch, a series line in every kernel of the
-   family that has the code, backported to the 6.x kernels. A patch not taken gets its reason on its
-   family's todo page.
+   family that has the code, backported to the 6.x kernels. A patch not taken gets an entry in
+   `patches/declined.toml` with its reason: `report` never offers it again, and prints an entry gone
+   stale, its patch dropped by every source or merged upstream since.
 
 ## Sources
 
@@ -29,11 +31,11 @@ those whose subject its `base` lacks, exported one patch a commit. ophub's trees
 Rockchip vendor tree are of that kind. A source's `family = "all"` is sorted by the files each patch
 touches.
 
-| Column   | Holds                                                                 |
-| -------- | --------------------------------------------------------------------- |
-| `status` | `new`, or `ours` when `patches/` carries it by subject or added lines |
-| `family` | `rockchip`, `amlogic`, `allwinner`, or `kernel` when it touches none  |
-| `line`   | the source's kernel line: `6.18`, `7.3`, `mainline`, `vendor-6.1`     |
-| `kind`   | `board-dts`, `soc-dtsi`, `bindings`, or the driver area it touches    |
-| `origin` | every source that carries it, the first with its path                 |
-| `key`    | a hash of the lines it adds, the same patch's key in every source     |
+| Column   | Holds                                                                                                                                                                                                |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `status` | `ours` when `patches/` carries it by subject or added lines; `upstream` when mainline has its subject, a distribution's mark taken off; `declined` when `patches/declined.toml` names it; else `new` |
+| `family` | `rockchip`, `amlogic`, `allwinner`, or `kernel` when it touches none                                                                                                                                 |
+| `line`   | the source's kernel line: `6.18`, `7.3`, `mainline`, `vendor-6.1`                                                                                                                                    |
+| `kind`   | `board-dts`, `soc-dtsi`, `bindings`, or the driver area it touches                                                                                                                                   |
+| `origin` | every source that carries it, the first with its path                                                                                                                                                |
+| `key`    | a hash of the lines it adds, the same patch's key in every source                                                                                                                                    |
