@@ -4,6 +4,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **The M2 Plus comes back from a device-suspend test on 6.1**: on 6.1.172-tvb-rk35xx-debug
+      (2026-12-17, by `kexec_once.py`, with the adopted `dw_wdt`, `pl330` and `lima` fixes), three
+      `pm_test=devices` suspends dropped SSH at once and the box stayed unreachable past 12 min:
+      neither the watchdog (89 s) nor the trial guard brought it back. Seen once. Unknown whether a
+      hang or Wi-Fi alone, and whether the released 6.1 does the same; the new `dw_wdt` holds its
+      reset across suspend, so a hang there leaves no watchdog. Next: 👤 a power cycle, then the
+      same test on the released 6.1, on serial if one is attached.
 - [ ] **6.1's dw-hdmi hotplug with no CEC adapter**: `repo_hpd_event()` reads
       `hdmi->cec_adap->devnode` though the adapter is optional. Armbian's `rk-6.1-rkr7.2` guards it
       with `cec_is_registered()` (`45d3aa003`). Next: whether any of our 6.1 trees leaves CEC off.
