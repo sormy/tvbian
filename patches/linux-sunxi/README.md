@@ -6,110 +6,113 @@ top level is the current kernel's series, 6.18's; `next/` holds what only `-next
 written for its API, and rewrites of top-level ones it takes in their place (`0103`, `0246`, `0257`,
 `0263`, `0265`, `0276`, `0281`, `0282`, `0289`, `0712`, `0721`, for 7.3).
 
-| Patch          | Holds                                                                               |
-| -------------- | ----------------------------------------------------------------------------------- |
-| `0034`         | 7.2.12's display drivers                                                            |
-| `0036`         | 7.2's display drivers on 6.18's API                                                 |
-| `0037`         | 7.2's IEC958 subframe definitions                                                   |
-| `0038`         | the H616 audio hub on 6.18's ASoC API                                               |
-| `0001`–`0033`  | LibreELEC's: MMC, clocks, SCPI, wake, Bluetooth                                     |
-| `0100`–`0903`  | LibreELEC's: HDMI, display, video, audio, AC200                                     |
-| `0039`, `0041` | 6.18: upstream's H616 SRAM bindings, as in 7.3; and `next/0043`, the sample delay's |
-| `0040`         | `hci_h4`: an AIC8800 without eFuse, the tree's address                              |
-| `0042`         | `sunxi_wdt`: timeouts past its 16 s                                                 |
-| `0043`         | `sunxi-mmc`: the vendor's output phase in DDR                                       |
-| `0045`         | Cedrus: the H616 on the H6 variant                                                  |
-| `0046`         | upstream's H616 SRAM regions, several per device                                    |
-| `0047`         | `sun50i-iommu`: a master's port reset, exported                                     |
-| `0048`         | Cedrus: reset its IOMMU port after a timeout                                        |
-| `0049`–`0050`  | the H96 Max H313's remote keymap, `rc-h96max-h313`                                  |
-| `0051`         | `musb` sunxi: unbinds without a NULL dereference                                    |
-| `0052`–`0063`  | Cedrus: VP9, P010 10-bit, AFBC out on the H616                                      |
-| `0064`–`0065`  | VC-1: parsed-slice uAPI and Cedrus decoding                                         |
-| `0066`         | Cedrus: AFBC out for HEVC                                                           |
-| `0067`         | the DI300 deinterlacer                                                              |
-| `0068`         | `0067` on 6.18's `v4l2_m2m_buf_copy_metadata()`                                     |
-| `0069`–`0074`  | Cedrus: Bootlin's H.264 encoder, for the V3s                                        |
-| `0075`–`0088`  | Cedrus encode, P010; IR wake, the remote                                            |
-| `0089`         | `sun4i_tv`: the H616 TV encoder                                                     |
-| `0090`         | `tve0` kept on its assigned parent                                                  |
-| `0091`         | mixer: the H616 display engine at 696 MHz                                           |
-| `0092`         | `sunxi_wdt`: armed through system sleep, pinged                                     |
-| `0093`         | `sun50i-iommu`: page sizes to 1 MiB advertised                                      |
-| `0094`         | Cedrus: CAPTURE scaled by 2 or 4 via COMPOSE                                        |
-| `0095`         | bridge connector: a mode set on HDR change                                          |
-| `0096`         | planes: AFBC past the scaler alone refused                                          |
-| `0097`         | Cedrus: 10-bit H.265 scaled as P010                                                 |
-| `0098`         | TCON-TOP: the H616's TV1 gate at bit 21                                             |
-| `0099`         | VI scaler: edge-directed only to enlarge                                            |
-| `0107`         | `sunxi-mmc`: the H616's UHS modes, the sample phase tuned                           |
-| `0108`         | `sunxi-mmc`: a stop left unanswered resets the controller                           |
-| `0276`         | DE33: the CDC 3D LUT on the VI planes                                               |
-| `0277`         | TCON: FIFO underflows counted in debugfs                                            |
-| `0278`         | DE33: 10-bit RGB and YCbCr 4:2:2 out                                                |
-| `0279`         | UI layers: no scaling past the line buffer                                          |
-| `0280`         | dw-hdmi: an HDR10+ VSIF, sent in place                                              |
-| `0281`         | CRTC: `HDR10PLUS_VSIF`, no mode set to change it                                    |
-| `0282`         | ccu: MP clocks round to the closest rate                                            |
-| `0283`         | H616: video clocks round to the closest rate                                        |
-| `0284`         | no early flip event on a TCON CRTC                                                  |
-| `0285`         | H616: TV TCON rates reachable by HDMI                                               |
-| `0287`         | dw-hdmi: 4:2:2 on the PHY's 8-bit setting                                           |
-| `0288`         | H616 PHY: PLL settings bounded by TMDS rate                                         |
-| `0289`         | dw-hdmi: HDR in 10 bits, RGB or 4:2:2                                               |
-| `0290`         | dw-hdmi: HDMI or DVI from the connector, its override                               |
-| `0291`         | dw-hdmi: HDR10+ at a mode with no HDMI VIC                                          |
-| `0292`–`0293`  | the X98H's remote keymap, `rc-x98h`                                                 |
-| `0294`         | DE33: the last UI channel of three or more, the cursor plane                        |
-| `0295`         | sun8i planes: the pixel blend mode, premultiplied by default as KMS assumes         |
-| `0296`         | sun4i crtc: a writeback connector joining or leaving needs no modeset               |
-| `0297`         | sun4i crtc: a self-timed CRTC's unfetched queue written at its disable              |
-| `0298`         | sun4i crtc: no vblanks on a self-timed CRTC, so no 1 s vblank waits                 |
-| `0299`         | dw-hdmi: the color format property, RGB, 4:2:2 and 4:2:0; 7.3 only                  |
-| `0310`         | `sun8i-ce`: AES CTR on the H616                                                     |
-| `0311`         | `sun8i-ce`: single DES, DES and TDES CTR on the H616                                |
-| `0312`         | `sun8i-ce`: AES XTS on the H616, as the vendor's RAES                               |
-| `0313`         | `sun8i-ce`: AES CTS on the H616, Linux's CS3                                        |
-| `0314`         | `sun8i-ce`: HMAC-SHA1 and HMAC-SHA256 on the H616                                   |
-| `0315`         | `sun8i-ce`: AES, DES and TDES CBC-MAC on the H616                                   |
-| `0316`         | `ccm`: `cbcmac` instantiated for the ahash core's fallback                          |
-| `0317`         | `sun8i-ce`: RSA on the H616, 512 to 4096 bits; `next/0317` for 7.3                  |
-| `0318`         | `sun8i-ce`: ECDH on P-192, P-256 and P-384; `next/0318` for 7.3                     |
-| `0319`         | `sun8i-ce`: ECDSA verification, P-192 to P-521; `next/0319` for 7.3                 |
-| `0320`         | `sun8i-ce`: the engine reset after a task that fails or times out                   |
-| `0800`–`0804`  | Cedrus: VP8 to 4096 wide, JPEG both ways                                            |
-| `0805`–`0806`  | Cedrus: MPEG-4 Part 2 and H.263 decode                                              |
-| `0807`         | Cedrus: a coded format sized by its own engine                                      |
-| `0808`         | Cedrus: HEVC and VP9's largest picture, measured                                    |
-| `0809`         | Cedrus: a missing HEVC reference skipped quietly                                    |
-| `0810`         | Cedrus: scaled H.264 referenced from tiles                                          |
-| `0811`         | Cedrus: VP9's low 2 bits plane by frame height                                      |
-| `0812`         | Cedrus: H.264 and HEVC lines at a 32-byte pitch                                     |
-| `0813`         | Cedrus: cache hints on the capture queue                                            |
-| `0814`         | Cedrus: VC-1 lines at a 32-byte pitch                                               |
-| `0815`         | Cedrus: VC-1 Main                                                                   |
-| `0822`         | Cedrus: full-size H.264 references in 32x32 tiles                                   |
-| `0823`         | Cedrus: an H.265 slice refused whose reference holds no picture                     |
-| `0824`         | Cedrus: the engine reset after a picture it fails                                   |
-| `0825`         | `v4l2-jpeg`: a scan refused that selects a Huffman table past 1                     |
-| `0826`         | Cedrus: the watchdog sized to the picture                                           |
-| `0827`         | Cedrus: MPEG-1 decoded in its own mode, its full-pel vectors taken                  |
-| `0828`         | Cedrus: a JPEG it cannot decode refused at QBUF                                     |
-| `0829`         | Cedrus: a 4:1:1 JPEG decoded into planar 4:1:1                                      |
-| `0830`         | Cedrus: only the picture formats the coded format and its depth produce             |
-| `0837`         | Cedrus: the engine reset before a decode that follows an encode                     |
-| `0838`         | Cedrus: the H.264 encoder's colour range in its VUI                                 |
-| `0831`         | sun4i: an idle plane's flip done before the planes                                  |
-| `0832`         | sun4i writeback: unscaled RGB past the H616's 2048 pixels, to 297 MHz               |
-| `0833`         | sun4i writeback: its RCQ fetch waited for two of the mode's frames                  |
-| `0834`         | sun4i writeback: a screen-timed capture written directly, two frames not three      |
-| `0835`         | sun4i writeback: a self-timed capture's RCQ not polled before its start             |
-| `0836`         | sun4i writeback: the next capture started while one is written, 60 a second         |
-| `0839`         | sun4i writeback: full-range YCbCr when its `Broadcast RGB` is `Full`                |
-| `0522`         | audio hub: its clock high enough for 8 ch at 192 kHz                                |
-| `0523`         | sunxi-hdmi: the HDMI jack                                                           |
-| `0904`         | audio hub: rewinds for ordinary HDMI PCM                                            |
-| `0905`         | sunxi-ng: a gated PLL not waited on to relock                                       |
+| Patch                                                           | Holds                                                                               |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `0034`                                                          | 7.2.12's display drivers                                                            |
+| `0036`                                                          | 7.2's display drivers on 6.18's API                                                 |
+| `0037`                                                          | 7.2's IEC958 subframe definitions                                                   |
+| `0038`                                                          | the H616 audio hub on 6.18's ASoC API                                               |
+| `0001`–`0033`                                                   | LibreELEC's: MMC, clocks, SCPI, wake, Bluetooth                                     |
+| `0100`–`0903`                                                   | LibreELEC's: HDMI, display, video, audio, AC200                                     |
+| `0039`, `0041`                                                  | 6.18: upstream's H616 SRAM bindings, as in 7.3; and `next/0043`, the sample delay's |
+| `0040`                                                          | `hci_h4`: an AIC8800 without eFuse, the tree's address                              |
+| `0042`                                                          | `sunxi_wdt`: timeouts past its 16 s                                                 |
+| `0043`                                                          | `sunxi-mmc`: the vendor's output phase in DDR                                       |
+| `0045`                                                          | Cedrus: the H616 on the H6 variant                                                  |
+| `0046`                                                          | upstream's H616 SRAM regions, several per device                                    |
+| `0047`                                                          | `sun50i-iommu`: a master's port reset, exported                                     |
+| `0048`                                                          | Cedrus: reset its IOMMU port after a timeout                                        |
+| `0049`–`0050`                                                   | the H96 Max H313's remote keymap, `rc-h96max-h313`                                  |
+| `0051`                                                          | `musb` sunxi: unbinds without a NULL dereference                                    |
+| `0052`–`0063`                                                   | Cedrus: VP9, P010 10-bit, AFBC out on the H616                                      |
+| `0064`–`0065`                                                   | VC-1: parsed-slice uAPI and Cedrus decoding                                         |
+| `0066`                                                          | Cedrus: AFBC out for HEVC                                                           |
+| `0067`                                                          | the DI300 deinterlacer                                                              |
+| `0068`                                                          | `0067` on 6.18's `v4l2_m2m_buf_copy_metadata()`                                     |
+| `0069`–`0074`                                                   | Cedrus: Bootlin's H.264 encoder, for the V3s                                        |
+| `0075`–`0088`                                                   | Cedrus encode, P010; IR wake, the remote                                            |
+| `0089`                                                          | `sun4i_tv`: the H616 TV encoder                                                     |
+| `0090`                                                          | `tve0` kept on its assigned parent                                                  |
+| `0091`                                                          | mixer: the H616 display engine at 696 MHz                                           |
+| `0092`                                                          | `sunxi_wdt`: armed through system sleep, pinged                                     |
+| `0093`                                                          | `sun50i-iommu`: page sizes to 1 MiB advertised                                      |
+| `0094`                                                          | Cedrus: CAPTURE scaled by 2 or 4 via COMPOSE                                        |
+| `0095`                                                          | bridge connector: a mode set on HDR change                                          |
+| `0096`                                                          | planes: AFBC past the scaler alone refused                                          |
+| `0097`                                                          | Cedrus: 10-bit H.265 scaled as P010                                                 |
+| `0098`                                                          | TCON-TOP: the H616's TV1 gate at bit 21                                             |
+| `0099`                                                          | VI scaler: edge-directed only to enlarge                                            |
+| `0107`                                                          | `sunxi-mmc`: the H616's UHS modes, the sample phase tuned                           |
+| `0108`                                                          | `sunxi-mmc`: a stop left unanswered resets the controller                           |
+| `0276`                                                          | DE33: the CDC 3D LUT on the VI planes                                               |
+| `0277`                                                          | TCON: FIFO underflows counted in debugfs                                            |
+| `0278`                                                          | DE33: 10-bit RGB and YCbCr 4:2:2 out                                                |
+| `0279`                                                          | UI layers: no scaling past the line buffer                                          |
+| `0280`                                                          | dw-hdmi: an HDR10+ VSIF, sent in place                                              |
+| `0281`                                                          | CRTC: `HDR10PLUS_VSIF`, no mode set to change it                                    |
+| `0282`                                                          | ccu: MP clocks round to the closest rate                                            |
+| `0283`                                                          | H616: video clocks round to the closest rate                                        |
+| `0284`                                                          | no early flip event on a TCON CRTC                                                  |
+| `0285`                                                          | H616: TV TCON rates reachable by HDMI                                               |
+| `0287`                                                          | dw-hdmi: 4:2:2 on the PHY's 8-bit setting                                           |
+| `0288`                                                          | H616 PHY: PLL settings bounded by TMDS rate                                         |
+| `0289`                                                          | dw-hdmi: HDR in 10 bits, RGB or 4:2:2                                               |
+| `0290`                                                          | dw-hdmi: HDMI or DVI from the connector, its override                               |
+| `0291`                                                          | dw-hdmi: HDR10+ at a mode with no HDMI VIC                                          |
+| `0292`–`0293`                                                   | the X98H's remote keymap, `rc-x98h`                                                 |
+| `0294`                                                          | DE33: the last UI channel of three or more, the cursor plane                        |
+| `0295`                                                          | sun8i planes: the pixel blend mode, premultiplied by default as KMS assumes         |
+| `0296`                                                          | sun4i crtc: a writeback connector joining or leaving needs no modeset               |
+| `0297`                                                          | sun4i crtc: a self-timed CRTC's unfetched queue written at its disable              |
+| `0298`                                                          | sun4i crtc: no vblanks on a self-timed CRTC, so no 1 s vblank waits                 |
+| `0299`                                                          | dw-hdmi: the color format property, RGB, 4:2:2 and 4:2:0; 7.3 only                  |
+| `0310`                                                          | `sun8i-ce`: AES CTR on the H616                                                     |
+| `0311`                                                          | `sun8i-ce`: single DES, DES and TDES CTR on the H616                                |
+| `0312`                                                          | `sun8i-ce`: AES XTS on the H616, as the vendor's RAES                               |
+| `0313`                                                          | `sun8i-ce`: AES CTS on the H616, Linux's CS3                                        |
+| `0314`                                                          | `sun8i-ce`: HMAC-SHA1 and HMAC-SHA256 on the H616                                   |
+| `0315`                                                          | `sun8i-ce`: AES, DES and TDES CBC-MAC on the H616                                   |
+| `0316`                                                          | `ccm`: `cbcmac` instantiated for the ahash core's fallback                          |
+| `0317`                                                          | `sun8i-ce`: RSA on the H616, 512 to 4096 bits; `next/0317` for 7.3                  |
+| `0318`                                                          | `sun8i-ce`: ECDH on P-192, P-256 and P-384; `next/0318` for 7.3                     |
+| `0319`                                                          | `sun8i-ce`: ECDSA verification, P-192 to P-521; `next/0319` for 7.3                 |
+| `0320`                                                          | `sun8i-ce`: the engine reset after a task that fails or times out                   |
+| `0800`–`0804`                                                   | Cedrus: VP8 to 4096 wide, JPEG both ways                                            |
+| `0805`–`0806`                                                   | Cedrus: MPEG-4 Part 2 and H.263 decode                                              |
+| `0807`                                                          | Cedrus: a coded format sized by its own engine                                      |
+| `0808`                                                          | Cedrus: HEVC and VP9's largest picture, measured                                    |
+| `0809`                                                          | Cedrus: a missing HEVC reference skipped quietly                                    |
+| `0810`                                                          | Cedrus: scaled H.264 referenced from tiles                                          |
+| `0811`                                                          | Cedrus: VP9's low 2 bits plane by frame height                                      |
+| `0812`                                                          | Cedrus: H.264 and HEVC lines at a 32-byte pitch                                     |
+| `0813`                                                          | Cedrus: cache hints on the capture queue                                            |
+| `0814`                                                          | Cedrus: VC-1 lines at a 32-byte pitch                                               |
+| `0815`                                                          | Cedrus: VC-1 Main                                                                   |
+| `0822`                                                          | Cedrus: full-size H.264 references in 32x32 tiles                                   |
+| `0823`                                                          | Cedrus: an H.265 slice refused whose reference holds no picture                     |
+| `0824`                                                          | Cedrus: the engine reset after a picture it fails                                   |
+| `0825`                                                          | `v4l2-jpeg`: a scan refused that selects a Huffman table past 1                     |
+| `0826`                                                          | Cedrus: the watchdog sized to the picture                                           |
+| `0827`                                                          | Cedrus: MPEG-1 decoded in its own mode, its full-pel vectors taken                  |
+| `0828`                                                          | Cedrus: a JPEG it cannot decode refused at QBUF                                     |
+| `0829`                                                          | Cedrus: a 4:1:1 JPEG decoded into planar 4:1:1                                      |
+| `0830`                                                          | Cedrus: only the picture formats the coded format and its depth produce             |
+| `0837`                                                          | Cedrus: the engine reset before a decode that follows an encode                     |
+| `0838`                                                          | Cedrus: the H.264 encoder's colour range in its VUI                                 |
+| `0831`                                                          | sun4i: an idle plane's flip done before the planes                                  |
+| `0832`                                                          | sun4i writeback: unscaled RGB past the H616's 2048 pixels, to 297 MHz               |
+| `0833`                                                          | sun4i writeback: its RCQ fetch waited for two of the mode's frames                  |
+| `0834`                                                          | sun4i writeback: a screen-timed capture written directly, two frames not three      |
+| `0835`                                                          | sun4i writeback: a self-timed capture's RCQ not polled before its start             |
+| `0836`                                                          | sun4i writeback: the next capture started while one is written, 60 a second         |
+| `0839`                                                          | sun4i writeback: full-range YCbCr when its `Broadcast RGB` is `Full`                |
+| `0522`                                                          | audio hub: its clock high enough for 8 ch at 192 kHz                                |
+| `0523`                                                          | sunxi-hdmi: the HDMI jack                                                           |
+| `0904`                                                          | audio hub: rewinds for ordinary HDMI PCM                                            |
+| `0905`                                                          | sunxi-ng: a gated PLL not waited on to relock                                       |
+| `of-property-fw_devlink-Support-allwinner-sram-links`           | Cedrus probes after its SRAM controller                                             |
+| `drv-mmc-sunxi-mask-data0-when-updating-the-clock-on-h616-emmc` | the H616 eMMC masks DATA0 as its SD hosts do                                        |
+| `drv-phy-sun4i-usb-disable-the-clock-that-was-enabled-for-phy2` | PHY2's clock, not the PHY's own, disabled after use                                 |
 
 `0522` runs the audio hub at the highest clock its dividers allow, 98.304 or 90.3168 MHz as the
 vendor's: at 24.576 MHz eight channels at 192 kHz played at half speed towards HDMI. `0523` gives

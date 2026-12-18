@@ -326,3 +326,13 @@ linux-sunxi/0296-drm-sun4i-crtc-A-writeback-connector-joining-needs-no-modeset.p
 linux-sunxi/0297-drm-sun4i-Write-an-unfetched-queue-at-a-self-timed-CRTC-s-disable.patch
 linux-sunxi/0298-drm-sun4i-crtc-No-vblanks-on-a-self-timed-CRTC.patch
 linux-sunxi/0299-drm-sun4i-dw-hdmi-Offer-the-color-format-property.patch
+linux/7.3/drm-lima-let-a-faulted-core-finish-its-bus-transactions-before-the-reset.patch
+linux/7.3/drm-lima-flush-the-L2-cache-and-TLB-after-growing-the-heap.patch
+linux/drm-lima-do-not-handle-a-GP-MMU-fault-as-an-out-of-heap-condition.patch
+linux/7.3/drm-lima-cancel-a-pending-heap-recovery-in-the-timeout-handler.patch
+linux/7.3/drm-lima-do-not-use-the-scheduler-entity-when-saving-an-error-task.patch
+linux/media-videobuf2-dma-contig-dmabuf-cpu-access-sync.patch
+linux/7.3/drv-media-v4l2-core-v4l2-jpeg-fix-segment-length-handling-in-the-header-parser.patch
+linux-sunxi/of-property-fw_devlink-Support-allwinner-sram-links.patch
+linux-sunxi/drv-mmc-sunxi-mask-data0-when-updating-the-clock-on-h616-emmc.patch
+linux-sunxi/drv-phy-sun4i-usb-disable-the-clock-that-was-enabled-for-phy2.patch

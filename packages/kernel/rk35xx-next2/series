@@ -27,7 +27,7 @@ linux-rockchip-mainline/media-rkvdec-vdpu381-hevc-afbc.patch
 linux-rockchip-mainline/media-rkvdec-vdpu381-h264-vp9-afbc.patch
 linux-rockchip-mainline/media-rkvdec-vdpu381-colmv-compress.patch
 linux-rockchip-mainline/media-videobuf2-dma-contig-noncoherent-attrs.patch
-linux-rockchip-mainline/media-videobuf2-dma-contig-dmabuf-cpu-access-sync.patch
+linux/media-videobuf2-dma-contig-dmabuf-cpu-access-sync.patch
 linux-rockchip-mainline/media-rkvdec-cache-hints.patch
 linux-rockchip-mainline/media-hantro-rk3528-bindings.patch
 linux-rockchip-mainline/media-hantro-rk3528.patch

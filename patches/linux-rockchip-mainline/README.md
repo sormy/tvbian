@@ -41,7 +41,6 @@ Experimental RK3528 patches for `rk35xx-next2`, the mainline kernel tested on th
 | `media-rkvdec-vdpu381-h264-vp9-afbc.patch`                 | H.264 and VP9 AFBC output                                                                                       |
 | `media-rkvdec-vdpu381-colmv-compress.patch`                | Collocated MVs compressed                                                                                       |
 | `media-videobuf2-dma-contig-noncoherent-attrs.patch`       | Non-coherent alloc, attrs it takes                                                                              |
-| `media-videobuf2-dma-contig-dmabuf-cpu-access-sync.patch`  | Dma-buf CPU access syncs                                                                                        |
 | `media-videobuf2-dma-contig-fail-not-oom.patch`            | A buffer the memory cannot hold fails, no OOM kill                                                              |
 | `media-rkvdec-cache-hints.patch`                           | Cache hints on the capture queue                                                                                |
 | `media-rkvdec-vp9-rename-get-ref-buf.patch`                | VP9 for VDPU381, 1/3                                                                                            |
