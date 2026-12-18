@@ -12,7 +12,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **The screen keeps moving while Chromium plays.** Seen once, 2026-12-17, the 3518D on next2
       7.3.9 by kexec: HEVC 4K60 at 160 px, 0 flips in the 10 s window while Chromium decoded 60.2 a
       second; the page's frame callback never ran. The plays before and after showed 59.5 to 60; no
-      kernel or labwc message. Not in its 59 other 4K60 plays on that boot.
+      kernel or labwc message. Not in its 59 other 4K60 plays on that boot. Again 2026-12-18, the
+      3518D on that day's next2 (imports and the Rocket NPU, by kexec), with patch 10's
+      `chromium-gles2`: VP9 4K60 `full`, 0.0 shown and the page 0 frames while decoding 59.8 a
+      second; Chromium's log clean; 1 of 30 plays. Not on 6.1 or 6.12 in 120 plays that day.
 
 ## Medium
 

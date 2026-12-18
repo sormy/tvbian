@@ -2049,3 +2049,12 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   - M2 Plus: H.264 59.9 to 60.0, HEVC 59.7 to 60.0, VP9 59.5 to 60.0; VP9 30 more 59.6 to 60.0.
   - 3518D: H.264 58.6 to 60.0, HEVC 57.3 to 60.0, VP9 57.7 to 59.7; VP9 30 more 57.6 to 60.0.
 - VP9 4K60: 80 of 80 pass, where before patch 10 10 of 188 plays fell under 57.
+- The same 4K60 round on each kernel line's build of the day, by kexec, matched modules swapped into
+  `/lib/modules` (the old sets kept beside as `.old0629` and `.pkg1214`), then back to 6.1:
+  - The M2 Plus on `rk35xx-next` 6.12.69 (built 15:19, 830e255's fixes): 30 of 30, H.264 59.6 to
+    60.1, HEVC 59.9 to 60.0, VP9 59.1 to 60.0. The 6.12.69 installed before was a 2026-06-29 local
+    build with no `/dev/mpp_service`; no result taken on it.
+  - The 3518D on next2 7.3.9 (imports, Rocket NPU, its committed next2 tree): 28 of 30, H.264 57.5
+    to 60.0, HEVC 59.1 to 59.9, VP9 58.4 to 59.8; HEVC full screen 56.5 (4.2 dropped a second); VP9
+    `full` 0.0 shown, 0 page frames, 59.8 decoded, Chromium's log clean. `rocket.ko` present, not
+    loaded.
