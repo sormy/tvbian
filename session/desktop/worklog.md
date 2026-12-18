@@ -1917,3 +1917,10 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - So the surface Chromium exports can be CAPTURE buffer `i` only if each picture is steered into its
   target's buffer. To probe: after the start, queue a buffer back only when its surface is the next
   target, just before that packet.
+- The probe, a Python client of `/dev/video2` on the M20 (released 6.18.68-1, without `0084`): every
+  CAPTURE buffer queued at the start, then after each had come out once, one buffer given back just
+  before each packet, the one out longest. A synthetic 1080p HEVC (x265, 3 B-frames, AUDs), 15
+  buffers, minimum 7: 88 pictures, 64 steered, none in its buffer; each landed in the buffer given
+  back 4 to 8 packets earlier, the free buffers already queued taken first. VP9 (24 buffers,
+  minimum 16) stalled in the probe's own wait loop after CAPTURE was set up; not followed, as VP9
+  takes its buffer by the same call.
