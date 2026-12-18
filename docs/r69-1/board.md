@@ -217,6 +217,24 @@ remote (`usb:v2B54p1600`) despite the different IR usercodes. ❓ **BLE keys:** 
 `hwdb` remap for that id, ✅ on the 3518D and the M20; this handset's IR usercodes differ from
 theirs, and its scancodes have not been captured here. `docs/remote-keymap.md` has the pass.
 
+## IR keys left unmapped
+
+`remote-mapper` leaves these keys out of `rc-r69-1` and keeps stock's key in the vendor tree's
+`ir_keyN`. Stock names each by a generic key (`F5`, `CALL`, a raw code), which only the printed
+label explains, or by a TV key the canonical keymap has no key for yet (`INFO`, `ZOOM_IN`). The
+other keys of every stock remote are mapped: 94 of 256 left, read from stock firmware 2026-12-17. A
+key here is mapped from a report of the scancode `ir-keytable -t` prints and the button's label.
+
+| Table     | Usercode | Left     | Stock's names                                                                                                                                                                                     |
+| --------- | -------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ir_key2` | `0xfe02` | 7 of 32  | `ENVELOPE`, `TV_INPUT_VGA_1`, `TV_INPUT_COMPONENT_2`, `TV`, `TV_INPUT_COMPOSITE_1`, `TV_INPUT_COMPOSITE_2`, `TV_INPUT_COMPONENT_1`                                                                |
+| `ir_key3` | `0xfe01` | 3 of 5   | `TV`, `TV_INPUT_COMPONENT_1`, `TV_INPUT_COMPOSITE_1`                                                                                                                                              |
+| `ir_key4` | `0x4db2` | 16 of 37 | `PAGE_DOWN`, `PAGE_UP`, `F9`, `BUTTON_1`, `BUTTON_2`, `BUTTON_3`, `BUTTON_4`, `BUTTON_5`, `EQUALS`, 7 raw codes                                                                                   |
+| `ir_key5` | `0x1608` | 6 of 28  | `EQUALS`, `F9`, `BUTTON_1`, 3 raw codes                                                                                                                                                           |
+| `ir_key7` | `0x4cb3` | 16 of 37 | `PAGE_DOWN`, `PAGE_UP`, `F9`, `BUTTON_1`, `BUTTON_2`, `BUTTON_3`, `BUTTON_4`, `BUTTON_5`, `EQUALS`, 7 raw codes                                                                                   |
+| `ir_key8` | `0xdd22` | 16 of 41 | `PAGE_DOWN`, `PAGE_UP`, `F9`, `BUTTON_1`, `HELP`, `BUTTON_2`, `BUTTON_4`, `EQUALS`, `F8`, 7 raw codes                                                                                             |
+| `ir_key9` | `0x3bc4` | 30 of 54 | `PAGE_DOWN`, `PAGE_UP`, `F9`, `BUTTON_5`, `BUTTON_9`, `BUTTON_1`, `BUTTON_10`, `HELP`, `BUTTON_2`, `BUTTON_3`, `BUTTON_4`, `MOVE_END`, `BUTTON_8`, `EQUALS`, `BUTTON_6`, `BUTTON_7`, 13 raw codes |
+
 ## Bluetooth
 
 `tvb-r69-1` depends on `bluez`. The controller binds through serdev, so no unit of ours starts it.

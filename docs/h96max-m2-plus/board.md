@@ -462,6 +462,25 @@ With a real screen that takes YCbCr, the writeback refuses YCbCr output
 - Wi-Fi: 5 GHz, channel 40, 40 MHz, country `00`.
 - Bluetooth: HCI 5.3; codec capability reads bypassed by the packaged driver option.
 
+## IR keys left unmapped
+
+`remote-mapper` leaves these keys out of `rc-h96max-m2-plus` and keeps stock's key in the vendor
+tree's `ir_keyN`. Stock names each by a generic key (`F5`, `CALL`, a raw code), which only the
+printed label explains, or by a TV key the canonical keymap has no key for yet (`INFO`, `ZOOM_IN`).
+The other keys of every stock remote are mapped: 57 of 276 left, read from stock firmware
+2026-12-17. A key here is mapped from a report of the scancode `ir-keytable -t` prints and the
+button's label.
+
+| Table     | Usercode | Left     | Stock's names                                                                                                                                                       |
+| --------- | -------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ir_key1` | `0x4040` | 4 of 22  | `MICMUTE`, `F15`, `CALCULATOR`, `MODE`                                                                                                                              |
+| `ir_key2` | `0xff00` | 3 of 31  | `CALL`, `F15`, `CALCULATOR`                                                                                                                                         |
+| `ir_key5` | `0xfeaa` | 4 of 29  | `CALCULATOR`, `PREVIOUS`, `A`, `NEXT`                                                                                                                               |
+| `ir_key6` | `0xfb04` | 2 of 34  | `F4`, `F5`                                                                                                                                                          |
+| `ir_key7` | `0xfe01` | 4 of 29  | `CALCULATOR`, `PREVIOUS`, `A`, `NEXT`                                                                                                                               |
+| `ir_key8` | `0xdd22` | 13 of 41 | `BUTTON_1`, `HELP`, `BUTTON_2`, `BUTTON_4`, `EQUALS`, `F8`, 7 raw codes                                                                                             |
+| `ir_key9` | `0x3bc4` | 27 of 54 | `BUTTON_5`, `BUTTON_9`, `BUTTON_1`, `BUTTON_10`, `HELP`, `BUTTON_2`, `BUTTON_3`, `BUTTON_4`, `MOVE_END`, `BUTTON_8`, `EQUALS`, `BUTTON_6`, `BUTTON_7`, 13 raw codes |
+
 ## Known gaps
 
 - Untested, waiting on a person: a TV at 4K60; the scaled picture to a plane waits on our test.

@@ -209,6 +209,22 @@ SoC's blocks. No board here carries the AIC8800.
 | Input device names     | 🟡   | `base/input-names.rules`, every board            |
 | LEDs                   | ➖   | None on the board; the clock LCD instead         |
 
+## IR keys left unmapped
+
+`remote-mapper` leaves these keys out of `rc-h96max-rk3528` and keeps stock's key in the vendor
+tree's `ir_keyN`. Stock names each by a generic key (`F5`, `CALL`, a raw code), which only the
+printed label explains, or by a TV key the canonical keymap has no key for yet (`INFO`, `ZOOM_IN`).
+The other keys of every stock remote are mapped: 12 of 130 left, read from stock firmware
+2026-12-17. A key here is mapped from a report of the scancode `ir-keytable -t` prints and the
+button's label.
+
+| Table     | Usercode | Left    | Stock's names                          |
+| --------- | -------- | ------- | -------------------------------------- |
+| `ir_key1` | `0x4040` | 4 of 22 | `MICMUTE`, `F15`, `CALCULATOR`, `MODE` |
+| `ir_key2` | `0xff00` | 3 of 31 | `CALL`, `F15`, `CALCULATOR`            |
+| `ir_key5` | `0xfe01` | 4 of 29 | `CALCULATOR`, `PREVIOUS`, `A`, `NEXT`  |
+| `ir_key6` | `0xfd01` | 1 of 12 | `F6`                                   |
+
 ## Known gaps
 
 - Nothing here has run on the box: every ❓ above.

@@ -211,6 +211,26 @@ HDMI writeback rejects capture after a composite test. HDMI display commits stil
 | The front panel      | ✅  | ✅    | Clock, time zone and brightness 1 to 8            |
 | The serial pads      | ✅  | ✅    | `GND RX TX` as labelled, 1500000 baud             |
 
+## IR keys left unmapped
+
+`remote-mapper` leaves these keys out of `rc-hk1-rbox-k8s` and keeps stock's key in the vendor
+tree's `ir_keyN`. Stock names each by a generic key (`F5`, `CALL`, a raw code), which only the
+printed label explains, or by a TV key the canonical keymap has no key for yet (`INFO`, `ZOOM_IN`).
+The other keys of every stock remote are mapped: 71 of 300 left, read from stock firmware
+2026-12-17. A key here is mapped from a report of the scancode `ir-keytable -t` prints and the
+button's label.
+
+| Table      | Usercode | Left     | Stock's names                                                                                 |
+| ---------- | -------- | -------- | --------------------------------------------------------------------------------------------- |
+| `ir_key1`  | `0xff00` | 4 of 31  | `F14`, `F15`, `F16`, `ALL_APPS`                                                               |
+| `ir_key4`  | `0x4db2` | 14 of 37 | `ALL_APPS`, `BUTTON_1`, `BUTTON_2`, `BUTTON_3`, `BUTTON_4`, `BUTTON_5`, `EQUALS`, 7 raw codes |
+| `ir_key5`  | `0x1608` | 6 of 28  | `EQUALS`, `ALL_APPS`, `BUTTON_1`, 3 raw codes                                                 |
+| `ir_key6`  | `0xfe01` | 7 of 34  | `ALL_APPS`, `ZENKAKU_HANKAKU`, `HIRAGANA`, `HENKAN`, `KATAKANA_HIRAGANA`, `YEN`               |
+| `ir_key7`  | `0x4cb3` | 14 of 37 | `ALL_APPS`, `BUTTON_1`, `BUTTON_2`, `BUTTON_3`, `BUTTON_4`, `BUTTON_5`, `EQUALS`, 7 raw codes |
+| `ir_key8`  | `0xdd22` | 14 of 41 | `ALL_APPS`, `BUTTON_1`, `HELP`, `BUTTON_2`, `BUTTON_4`, `EQUALS`, `F8`, 7 raw codes           |
+| `ir_key9`  | `0x7788` | 6 of 22  | `ALL_APPS`, `F11`, `F6`, `F8`, `F4`, `F5`                                                     |
+| `ir_key10` | `0xf709` | 6 of 22  | `ALL_APPS`, `F11`, `F6`, `F8`, `F4`, `F7`                                                     |
+
 ## Known gaps
 
 | Advertised feature                  | TVBian test gap                     |
