@@ -606,8 +606,6 @@
 };
 
 &hdmi {
-	/* stock's hdmi_power0, ALDO1 at 1.8 V */
-	hvcc-supply = <&reg_aldo1>;
 	status = "okay";
 };
 

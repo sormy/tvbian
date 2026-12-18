@@ -18,7 +18,7 @@ Translated from the stock Android 12 tree (Allwinner's 5.4 kernel) to mainline 6
 | Ethernet   | EMAC1 RMII PA0–PA9, the AC300 at MDIO 0            | owner's MDIO scan           |
 | EPHY clock | PWM5, 24 MHz                                       | factory `tv_pwm_ch`         |
 | USB        | one VBUS switch, PH8, on all four PHY ports        | factory `drvvbus-supply`    |
-| HDMI       | DE33, TCON TV0, HDMI on ALDO1, its sound card      | factory tree                |
+| HDMI       | DE33, TCON TV0, HDMI, its sound card               | factory tree                |
 | AV         | the TV encoder, enabled                            | the AV jack, `pcb-top.webp` |
 | LEDs       | PH6 power, active-low; PH7 standby                 | factory `gpio_para`         |
 | Recovery   | PH9, `gpio-keys` `KEY_VENDOR`                      | `sys_config` `recovery_key` |

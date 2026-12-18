@@ -236,3 +236,6 @@ colon. The aging test lights addresses 0, 2, 4, 6, 10 and 12, every icon but the
 - The translation merges it: ALDO1 1.8 V and DLDO1 3.3 V from `power_sply`, the recovery key on PH9
   from `key_boot_recovery`. The patch no longer writes either; `board.dtb` is the same by
   `semdiff.py`.
+- HDMI's `hvcc-supply` dropped from the patch: mainline's sun8i dw-hdmi takes a dummy regulator
+  without one, ALDO1 is `regulator-always-on`, and the TX1 shows HDMI picture, hot-plug and audio
+  with none. `board.dtb` differs by that property alone (`semdiff.py`); untested on this box.

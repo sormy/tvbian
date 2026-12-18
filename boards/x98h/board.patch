@@ -43,16 +43,7 @@
  				reset-gpios = <&pio 6 19 GPIO_ACTIVE_LOW>;
  				device-wakeup-gpios = <&pio 6 17 GPIO_ACTIVE_HIGH>;
  			};
-@@ -1600,6 +1610,8 @@
- 			reset-names = "ctrl", "hdcp";
- 			phys = <&hdmi_phy>;
- 			phy-names = "phy";
-+			/* stock's hdmi_power0, ALDO1 at 1.8 V */
-+			hvcc-supply = <&reg_aldo1>;
- 			status = "okay";
- 
- 			ports {
-@@ -1643,6 +1655,8 @@
+@@ -1643,6 +1653,8 @@
  			clock-names = "apb", "ir";
  			resets = <&r_ccu RST_R_APB1_IR>;
  			status = "okay";
@@ -61,7 +52,7 @@
  			pinctrl-names = "default";
  			pinctrl-0 = <&s_cir0_pins_a>;
  			wakeup-source;
-@@ -2283,6 +2297,7 @@
+@@ -2283,6 +2295,7 @@
  		pinctrl-names = "default";
  		pinctrl-0 = <&pwm5_pin>;
  		pwms = <&pwm 5 42 0>;
@@ -69,7 +60,7 @@
  	};
  
  	gpu_opp_table: opp-table-gpu {
-@@ -2372,6 +2387,91 @@
+@@ -2372,6 +2385,91 @@
  		};
  	};
  
@@ -161,7 +152,7 @@
  	wifi_pwrseq: pwrseq {
  		compatible = "mmc-pwrseq-simple";
  		clocks = <&rtc CLK_OSC32K_FANOUT>;
-@@ -2392,8 +2492,4 @@
+@@ -2392,8 +2490,4 @@
  			gpios = <&pio 7 9 GPIO_ACTIVE_LOW>;
  		};
  	};
