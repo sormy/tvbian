@@ -17,10 +17,9 @@ into the kernel's dialect, and boots one kernel for every family.
       compatible and speed, so Wi-Fi and BLE come up. The factory tree cannot say it (appendix).
 - [ ] An H616 bank's rail from `PIO_POW_VAL`, read by U-Boot at boot: the bank's voltage, and the
       PMIC regulator `[power_sply]` sets to it. The factory's `gpio_bias` cannot say it (appendix).
-- [ ] An H616 5.4 tree's `sys_config` facts, which the tree leaves out: the PMIC's voltages
-      (`[power_sply]`), the HDMI 1.8 V rail (`hdmi_power0` names it), the recovery key
-      (`[key_boot_recovery]`). Stock reads them from `sys_config`; whether the boot package on the
-      eMMC carries it is the probe.
+- [ ] An H616 tree's `sys_config` facts, which a 5.4 tree leaves out, read by U-Boot from the stock
+      boot package on the eMMC (appendix): the PMIC's voltages (`power_sply`), the HDMI 1.8 V rail
+      (`hdmi_power0` names it), the recovery key (`key_boot_recovery`), into dtcx2 as facts.
 - [ ] A block the box does not fit is turned off: stock leaves them on, and on the H96 Max 3518D the
       unfitted IR receiver costs a shared group-IRQ storm. U-Boot can read the Ethernet PHY's ID
       over MDIO; the IR receiver, SD slot, S/PDIF and analog audio have no probe yet.
@@ -59,6 +58,18 @@ what the rest costs; the H313 is the first candidate.
 | radio chip   | Rockchip `wifi_chip_type`; H616 none   | HK1 (`rtl8822cs`), H96 Max RK3528 (`ap6275s`) |
 | H616 PC bank | `gpio_bias { pc_bias = <1800>; }`      | Tanix TX1: `PIO_POW_VAL` `0x18`, PC at 3.3 V  |
 | H616 rails   | `power_sply`: ALDO1 1.8 V, DLDO1 3.3 V | none seen                                     |
+
+**`sys_config` in the stock boot package**, the `sunxi-package` at eMMC sectors 24576 and 32800
+(items `u-boot`, `monitor`, `dtbo`, `dtb`, and `optee` on 5.4), read 2026-12-18:
+
+| Image                                         | Kernel | `sys_config` in             |
+| --------------------------------------------- | ------ | --------------------------- |
+| Tanix TX1's eMMC, `backup/`                   | 4.9    | U-Boot's `dtb`              |
+| X98H's `boot_package.fex`, `backup/internet/` | 5.4    | its own tree, beside U-Boot |
+
+Both hold `power_sply`: ALDO1 1.8 V, DLDO1 3.3 V. X98H's also holds `key_boot_recovery` (PH9), and
+its `dtb` `hdmi_power0 = "aldo1"`. Neither names the radio's chip, and x98h's `gpio_bias` is empty.
+X98H's is the image's package, the one a flash writes; its eMMC copy is not read.
 
 **One card, three families.** Each family reaches the card its own way, and the places do not
 collide, so one image can carry all three loaders:
