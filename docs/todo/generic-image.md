@@ -16,8 +16,21 @@ into the kernel's dialect, and boots one kernel for every family.
 - [ ] The radio's chip by its SDIO ID, read by U-Boot at boot: it picks the Bluetooth node's
       compatible and speed, so Wi-Fi and BLE come up. The factory tree cannot say it (appendix).
 - [ ] An H616 bank's rail from `PIO_POW_VAL`, read by U-Boot at boot: the bank's voltage, and the
-      PMIC regulator the factory's `power_sply` sets to it. The factory's `gpio_bias` cannot say it
-      (appendix).
+      PMIC regulator `[power_sply]` sets to it. The factory's `gpio_bias` cannot say it (appendix).
+- [ ] An H616 5.4 tree's `sys_config` facts, which the tree leaves out: the PMIC's voltages
+      (`[power_sply]`), the HDMI 1.8 V rail (`hdmi_power0` names it), the recovery key
+      (`[key_boot_recovery]`). Stock reads them from `sys_config`; whether the boot package on the
+      eMMC carries it is the probe.
+- [ ] A block the box does not fit is turned off: stock leaves them on, and on the H96 Max 3518D the
+      unfitted IR receiver costs a shared group-IRQ storm. U-Boot can read the Ethernet PHY's ID
+      over MDIO; the IR receiver, SD slot, S/PDIF and analog audio have no probe yet.
+- [ ] A mainline pin group whose pins the vendor muxes to another function is left out: the
+      translation gives HK1's Ethernet PHY its LED groups on the pins stock runs UART3 on.
+- [ ] A front panel from the vendor's node, as a conversion: `amediatech,yxt_vfd` (x98h),
+      `rockchip,fd655_dev` (H96 Max RK3528), `amlogic, fd628_dev` (HK1); the segment map from
+      stock's driver.
+- [ ] GXL rules the M20 shows: the HDMI DDC as a full I2C bus, as RK3528's `hdmi-ddc-i2c` conversion
+      makes it; a vendor critical trip past the SoC's (260 °C) takes mainline's.
 - [ ] The remote's keymap for a box with no board directory: `src/remote-mapper`'s tables from the
       stock image, put in place at boot or install.
 
