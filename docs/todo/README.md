@@ -12,14 +12,14 @@ below.
       | ---------------- | -------------------------------------------------- | ------------- |
       | `tvb-current`    | `meson64`, `sunxi64`, and Rockchip backported      | mainline 6.18 |
       | `tvb-edge`       | `meson64-next`, `sunxi64-next`, `rk35xx-next2`     | mainline 7.3  |
-      | `vendor-current` | `rk35xx`                                           | Rockchip 6.1  |
-      | `vendor-edge`    | `rk35xx-next`                                      | Rockchip 6.12 |
+      | `rockchip-current` | `rk35xx`                                           | Rockchip 6.1  |
+      | `rockchip-edge`    | `rk35xx-next`                                      | Rockchip 6.12 |
 
-      Release names follow: `7.3.9-tvb-edge`. One series and one config per mainline kernel; a
+      Release names follow: `7.3.9-tvb-edge`, `6.1.172-rockchip-current`; a vendor kernel is named after its vendor, as a second vendor's would be. One series and one config per mainline kernel; a
       choice one family made alone moves to its boards' command line or tree. `tvb-edge` first, as
       no box ships it, proven on one box per family; then `tvb-current`, with transitional packages
       (`Replaces`, `Breaks`) for the family metapackages. The RK35xx boards default to
-      `tvb-current` once it passes their regression; the vendor kernels stay installable.
+      `tvb-current` once it passes their regression; the Rockchip kernels stay installable.
 
 - [ ] **The mainline kernels carry every patch the other trees have for their family** (Armbian,
       LibreELEC, CoreELEC, ophub); Armbian first: every patch in its `patch/kernel/archive/`
