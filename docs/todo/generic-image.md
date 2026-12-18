@@ -64,13 +64,17 @@ Once it boots every board we have, it replaces the per-board images; board direc
       711 NEC scancodes, mostly at the addresses 0x0000, 0x0004 and 0x0022 (appendix). A box with no
       board directory gets the boards' maps merged, the contested codes left out, until its own
       remote tables are read from its stock image.
-- [ ] Any remote on any box, paired by the user: `src/remote-mapper` writes one map per remote
-      (every stock's tables, v4l-utils' keymaps), every rc-core protocol enabled. Unpaired, the box
-      loads the maps merged without their contested codes (appendix). Pairing asks for any key: its
-      NEC address picks the remote, or the few sharing it, which a second key the candidates
-      disagree on (OK, BACK) or a list with photos tells apart. A remote no map knows is learned,
-      each key pressed once into `/etc/rc_keymaps/learned.toml`. The pick is one `rc_maps.cfg` line,
-      changed by pairing again.
+- [ ] `tvb-remote-select` pairs a remote: "press every key you have", the input device grabbed and
+      raw scancodes read; each per-remote map from `src/remote-mapper` (every stock's tables,
+      v4l-utils' keymaps) ranked by the pressed codes it holds; the remotes holding all listed; a
+      tie asks for a key they differ on. The pick goes in one file on the boot partition
+      (`/boot/tvb/remote.conf`: the remote, its POWER and the codes U-Boot needs), which every layer
+      reads; Linux applies it at boot (`ir-keytable`, rc-core's wake filter) and at once after the
+      pick. A remote no map knows is learned, each key pressed once. Unpaired, the box loads the
+      maps of the remotes its stock tree names (Rockchip's key tables; H616's `ir_power_key_code`
+      list, each POWER code naming a remote), with their wake list; a box whose tree names none
+      loads all maps merged without their contested codes (appendix), and the first login suggests
+      pairing.
 - [ ] The paired remote wakes the box from sleep and off: its POWER code into rc-core's
       `wakeup_protocols` and `wakeup_filter`, which the wake hardware's driver arms; unpaired, the
       tree's list. The known remotes hold 29 POWER codes, past every wake list's room (RK3528 PWM
@@ -79,6 +83,9 @@ Once it boots every board we have, it replaces the per-board images; board direc
       `gpio-ir-recv`, whose filter it would have to follow: the first probe. H616 and Amlogic: the
       code handed to the firmware that waits, once their deep suspend exists. `s2idle` wakes through
       the kernel's decoder and follows the pairing already.
+- [ ] 👤 Decide: the remote in U-Boot, from `/boot/tvb/remote.conf`: a menu on HDMI (normal, boot
+      from USB or SD, the loader), entered only by a held key (OK for 3 s) so a stray press cannot
+      reach the loader. Mainline U-Boot has no IR input: a NEC decoder per family's IR block.
 
 ## Appendix: what is known
 
