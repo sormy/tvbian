@@ -185,6 +185,8 @@ anything more than 10% worse than last time is a finding, and so is anything sus
 - **Less code. Names over comments**; a comment says only a non-obvious why, shorter than the code.
 - **Readable top to bottom**: settings first and named, one step a line, no buried literals. Shell
   runs steps; anything that parses or compares data is Python, `black -l 100`.
+- **A fault is fixed in the layer that has it**, never worked around in another. A feature a Debian
+  package leaves out is built from that package's source and patched, however heavy the build.
 - **Follow trusted upstreams; pin only what is unmaintained or risky.** `docs/sources.md` says
   which.
 - **A kernel recipe's `series` lists each patch, one path a line**: no loops or globs.
@@ -223,9 +225,6 @@ anything more than 10% worse than last time is a finding, and so is anything sus
 - **A fix on a 7.x kernel is backported to the family's 6.x kernels** that carry the code, adapted
   where the code differs.
 - **A vendor kernel follows its vendor.** We carry a patch on it only to fix a bug.
-- **A fault is fixed in the layer that has it**: Chromium, the VA driver or the kernel, never worked
-  around in another. What Debian's Chromium does not compile in is built from its source and
-  patched.
 - **No private uAPI.** A control, ioctl or property only our client would use cannot go upstream, so
   we never add one: a feature uses the interface mainline offers, as its other clients do, or waits
   for one.
