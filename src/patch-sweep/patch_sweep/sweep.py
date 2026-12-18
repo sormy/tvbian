@@ -329,7 +329,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawTextHelpFormatter
     )
-    parser.add_argument("--work", type=Path, default=Path("build/patchsweep"), help="its files")
+    parser.add_argument("--work", type=Path, default=Path("build/patch-sweep"), help="its files")
     parser.add_argument("--ours", type=Path, default=Path("patches"), help="the patches we carry")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("fetch")

@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from patchsweep import sweep
+from patch_sweep import sweep
 
 PATCH = """From 0000 Mon Sep 17 00:00:00 2001
 Subject: [PATCH v2 3/5] drm/lima: flush the L2 cache

@@ -1,12 +1,12 @@
 [project]
-name = "patchsweep"
+name = "patch-sweep"
 version = "0.1"
 description = "List the kernel patches other trees carry and a patch folder lacks"
 requires-python = ">=3.13"
 dependencies = []
 
 [project.scripts]
-patchsweep = "patchsweep.sweep:main"
+patch-sweep = "patch_sweep.sweep:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -25,5 +25,5 @@ line-length = 100
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "RET", "PTH", "PL", "FURB", "RUF"]
 
 [tool.pyright]
-include = ["patchsweep", "tests"]
+include = ["patch_sweep", "tests"]
 typeCheckingMode = "strict"

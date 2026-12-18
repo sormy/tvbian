@@ -216,7 +216,7 @@ anything more than 10% worse than last time is a finding, and so is anything sus
 - **Sweep other trees for patches, every kernel line of a family**: Armbian's
   `patch/kernel/archive/` (`rockchip64`, `meson64`, `sunxi`) and its vendor tree
   `armbian/linux-rockchip`; LibreELEC's `projects/*/patches/linux`; CoreELEC's; ophub's trees
-  (`unifreq/linux-*`, `ophub/linux-*`). `src/patchsweep/` sweeps them, weekly: its README is the
+  (`unifreq/linux-*`, `ophub/linux-*`). `src/patch-sweep/` sweeps them, weekly: its README is the
   procedure. A patch we lack is adopted, normalized into our layout, or its todo says why not.
 - **A mainline kernel takes every patch its family can use**, SoCs and boards we have no box for
   included: coverage beyond what we test. It builds, and the boxes we have still pass.

@@ -71,7 +71,7 @@ wheels = [
 ]
 
 [[package]]
-name = "patchsweep"
+name = "patch-sweep"
 version = "0.1"
 source = { editable = "." }
 
