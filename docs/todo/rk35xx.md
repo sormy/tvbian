@@ -9,16 +9,15 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       6.1.172 and on the M2 Plus's 6.1 and 6.12 debug builds (2026-12-17), where the M2 Plus passed
       it on 2026-12-10. Both boxes run a `0+local` `tvb-va-driver`. Next: the released driver on the
       same case.
-- [ ] **The M2 Plus comes back from a device-suspend test on 6.1**: on 6.1.172-tvb-rk35xx-debug
-      (2026-12-17, by `kexec_once.py`, with the adopted `dw_wdt`, `pl330` and `lima` fixes), three
-      `pm_test=devices` suspends dropped SSH at once and the box stayed unreachable past 12 min:
-      neither the watchdog (89 s) nor the trial guard brought it back. Seen once. Unknown whether a
-      hang or Wi-Fi alone, and whether the released 6.1 does the same; the new `dw_wdt` holds its
-      reset across suspend, so a hang there leaves no watchdog. Next: 👤 a power cycle, then the
-      same test on the released 6.1, on serial if one is attached. On the 3518D (2026-12-18), the
-      same three `pm_test=devices` suspends pass on the released 6.1.172 and on the debug build with
-      the fixes alike: `rc=0`, same boot, 3 counted. So not those fixes on the RK3528 itself; the M2
-      Plus's own parts, its SWT6621S on SDIO first, are what differ.
+- [ ] **Every RK35xx box comes back from a device-suspend test on 6.1**: `pm_test=devices`, three
+      suspends, then the box answers. Seen failing once, on the M2 Plus (6.1.172-tvb-rk35xx-debug
+      with the adopted `dw_wdt`, `pl330` and `lima` fixes, 2026-12-17, by `kexec_once.py`): SSH
+      dropped at once and the box stayed unreachable past 12 min, the watchdog (89 s) and the trial
+      guard both silent; the new `dw_wdt` holds its reset across suspend, so a hang there leaves no
+      watchdog. The 3518D, the same RK3528 and the same SWT6621S on SDIO, passes the same three on
+      the released 6.1.172 and on that debug build (2026-12-18: `rc=0`, same boot, 3 counted). Cause
+      unknown. Next: the same test on each RK35xx box, the HK1 and the R69-1 first; then 👤 the M2
+      Plus again on the released 6.1, on serial if attached, which only a person can power-cycle.
 - [ ] **`rk35xx-next` on Rockchip's newest 6.12**: `armbian/linux-rockchip`'s `rk-6.12-rkr1.1`
       carries 389 commits by Rockchip, to 2026-09-29, missing from `rockchip-linux/kernel`'s
       `develop-6.12` (June), which `rk35xx-next` follows: VOP2 writeback, dw-hdmi, DMC devfreq, MPP

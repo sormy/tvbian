@@ -8,7 +8,8 @@ below.
 The order work resumes in, from 2026-12-18; each step's own item holds its detail.
 
 1. **X98H's power key** suspends, as its siblings' do, once its `s2idle` is tested (`x98h.md`).
-2. **M2 Plus's device-suspend hang**, its SWT6621S first (`rk35xx.md`).
+2. **Every RK35xx box through a device-suspend test**: seen hanging once, on the M2 Plus; each box
+   tested in turn (`rk35xx.md`).
 3. **The whole family adopted**: every family's 7.3 imports are in, under
    `patches/linux/<source>/<family>/`; next the patches that conflicted (Rockchip's 109, Rocket's
    NPU among them; Amlogic's 55; Allwinner's 81), then 6.x (below).
