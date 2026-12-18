@@ -170,8 +170,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       out (`-110`); with it and `btmtksdio` unloaded the box suspends and never comes back, the 30 s
       alarm unanswered, until a power cycle. The vendor's `amlogic, pm` node also names an
       `exit_reg` (`0xc810023c`) and shares the vRTC's `0xc81000a8` as its `debug_reg`: the vendor
-      hands BL30 more than the PSCI call. Next: 👤 the remote's power key while suspended; the
-      vendor's GX `pm.c` for what it writes before `CPU_SUSPEND`.
+      hands BL30 more than the PSCI call. The M20 has no IR receiver and no button Linux sees: its
+      wakes are the vRTC alarm and the BLE remote through the MT7668's host-wake GPIO 100. Next: the
+      vendor's GX `pm.c` for what it writes before `CPU_SUSPEND`, then the alarm again.
 - [ ] **A DRM writeback connector on the VPU's VDIN1 loopback**, so a stream captures the whole
       screen, video planes included, with no GPU copy, as the Rockchip and Allwinner boxes do.
 - [ ] **`meson-venc`'s H.264 takes a screen capture's RGB**: its MFDIN converts 32-bit RGBX to YUV
