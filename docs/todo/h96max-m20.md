@@ -6,6 +6,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
+- [ ] **IPv4 lost after the access point changes channel**: on 6.18.68, the access point's switch to
+      5260 MHz (DFS) at 06:12:06 UTC cost the beacons; Wi-Fi rejoined, but every DHCPv4 try then got
+      no lease for 30 min while IPv6 kept working (2026-12-19, its journal; seen once). Next: force
+      a channel switch on the access point and watch DHCPv4's requests and replies
+      (`tcpdump -i wlan0     port 67 or port 68`) after the rejoin.
+
 - [ ] **HDMI reports no phantom connects with nothing plugged in**: at boot the M20's HDMI-A-1 flips
       between connected and disconnected about every 0.27 s with no EDID, about 10 times per greeter
       run, then settles to disconnected (2026-12-18, 6.18.68 released and debug, cold boots and
