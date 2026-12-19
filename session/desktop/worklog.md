@@ -2080,8 +2080,15 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   block of VICs 97, 16, 4, an HDMI VSDB and an HF-VSDB at 600 MHz, VOP2 runs 3840x2160p60 at
   `dclk_vop0` 594 MHz. Kept as `tools/validate/edid-qemu-3840x2160.bin`.
 - `stream.py`, 6.1.172, Moonlight at 1920x1080: at 2256x1504 58.5 received, 55.4 new pictures, all
-  pass; at 3840x2160 received 58.8, 59.0, 53.1 and new pictures 42.8, 50.1, 46.2. Network loss on
-  the box's Wi-Fi 0.7 to 6.8 % between runs.
+  pass; at 3840x2160 received 58.8, 59.0, 53.1 and new pictures 42.8, 50.1, 46.2. Moonlight's frames
+  lost to the network 0.7 to 6.8 % between runs.
 - Sunshine captures NV12 at 1920x1080 through the writeback, scaled there, `hevc_vaapi` on rkmpp.
 - `mpv` alone on the 4K screen: 0 drops in 15 s. During a stream: 12 in 30 s, now counted by
   `stream.py` (its counter restarts at each loop of the clip, so a poller on the box sums it).
+- Is that loss the box's Wi-Fi (SWT6621S, 6.1.172, -36 dBm, 5.5 GHz, power save off)? Both ends are
+  on Wi-Fi. UDP from the box to the Mac (`iperf3`, then a paced sender: N packets of 1400 bytes back
+  to back every 1/60 s): steady 20 and 100 Mbit/s 0 %; bursts of 30, 60 and 200 for 15 s 0 % (200 is
+  134 Mbit/s); bursts of 60 for 60 s 0.02 %. The link saturates near 95 Mbit/s steady.
+  `iperf3 -b 20M/N` does not pace: it sent about 190 Mbit/s.
+- Across a 4K stream: UDP send-buffer errors 0, the qdisc 0 dropped, `wlan0` 7 of 24414 dropped;
+  that stream lost 0 % of its frames. No sign of the driver; the Mac's side is uncounted.
