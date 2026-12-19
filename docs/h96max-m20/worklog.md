@@ -3286,6 +3286,12 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   `reg` is `0x7fe5b000`, U-Boot's own, not the tree's `0x80000000`: U-Boot overwrites it, and
   `kexec_once.py` copies the running one. No record of a reset blamed on the RAM size was found; the
   line came with the translation (2026-11-13) and goes.
+- The kexecs above prove nothing about memory: `kexec_once.py` hands on the running tree's `reg`.
+  Through U-Boot: a reboot on the tree holding `0x80000000` came up with `0x7fe5b000`; a reboot on
+  the tree without `reg` came up with `0x7fe5b000` and `MemTotal` 1968696 kB, Wi-Fi and `hci0` up.
+  U-Boot writes the node whatever the tree says.
+  `stress-ng --vm 4 --vm-bytes 85% --vm-method all --verify`, 20 minutes over 1.3 GB: 4 passed, 0
+  failed, nothing in `dmesg`.
 - `sdio-pwrseq` without GPIOX_17: ten kexecs and two cold boots, Wi-Fi associated and `hci0`
   `UP RUNNING` on each. GPIOX_17 reads as an input pulled down, so low: on this board it is not the
   Bluetooth enable the factory's `bt-dev` node names. It goes.
