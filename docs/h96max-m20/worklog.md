@@ -3295,3 +3295,12 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - `sdio-pwrseq` without GPIOX_17: ten kexecs and two cold boots, Wi-Fi associated and `hci0`
   `UP RUNNING` on each. GPIOX_17 reads as an input pulled down, so low: on this board it is not the
   Bluetooth enable the factory's `bt-dev` node names. It goes.
+
+## 2026-12-19 — the HDMI sound card keeps the SoC tree's name
+
+- `hdmi-audio.rules` and `hdmi-audio.conf` find the card by its driver, `gx-sound-card`, not by the
+  id `H96MAXM20`; the patch no longer renames the card, which is `GXLX2-HDMI`, id `GXLX2HDMI`.
+- Baseline: 6.18.68-tvb-meson64, the box's tree with only the card's `model` changed, entered by
+  `kexec_once.py --tree`, the two files installed by hand. After boot `AIU HDMI CTRL SRC` reads I2S.
+  Set to DISABLED, `systemctl restart alsa-restore` brings back I2S; set to DISABLED again,
+  `udevadm trigger --action=add` on `controlC0` brings back I2S.

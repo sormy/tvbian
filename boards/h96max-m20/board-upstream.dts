@@ -227,8 +227,6 @@
 
 /* HDMI audio: the AIU's I2S into the HDMI transmitter, inside the SoC */
 &hdmi_sound {
-	/* the ALSA id the board's hdmi-audio files key on */
-	model = "H96-MAX-M20";
 	status = "okay";
 };
 

@@ -78,13 +78,3 @@
  		};
  	};
  
-@@ -2247,7 +2262,8 @@
- 	/* HDMI audio: the AIU's I2S into the HDMI transmitter, inside the SoC */
- 	hdmi_sound: sound {
- 		compatible = "amlogic,gx-sound-card";
--		model = "GXLX2-HDMI";
-+		/* the ALSA id the board's hdmi-audio files key on */
-+		model = "H96-MAX-M20";
- 		clocks = <&clkc CLKID_MPLL0>,
- 			 <&clkc CLKID_MPLL1>,
- 			 <&clkc CLKID_MPLL2>;
