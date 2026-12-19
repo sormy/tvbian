@@ -5,6 +5,13 @@ ophub's kernel patches lives here, not on its family's page. Ranked as everywher
 
 ## Low
 
+- [ ] **next2 on 7.3.10**: kernel.org's stable branch moved to 7.3.10 (2026-12-19); `meson64-next`
+      and `sunxi64-next` build on it, three of ours and one of LibreELEC's now upstream. next2's
+      RK3576 power-domain fixes are upstream too and `v9-06` (PCIe) is adapted; left, the NPU chain:
+      `7.3/rk3576-npu-v14` (14 hunks, 7.3.10 carries the named clocks and the job lock in its own
+      form), `rk3588-npu-dvfs-v2`, `rocket-rk356x-01`, `-03`, `-04`, each ported onto 7.3.10's
+      `rocket`.
+
 - [ ] ⚡ **`tvb-tm16xx`'s stub recipe deleted the release after its empty package ships**: every
       kernel builds the TM16xx driver itself; the stub only carries `apt upgrade` over.
 

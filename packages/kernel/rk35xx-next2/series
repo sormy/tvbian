@@ -411,7 +411,7 @@ linux/armbian/rockchip/rk3568-pcie-dw-rockchip-system-suspend-v9-02-Restore-vpci
 linux/armbian/rockchip/rk3568-pcie-dw-rockchip-system-suspend-v9-03-Move-devm_phy_get-out-of-phy_init.patch
 linux/armbian/rockchip/rk3568-pcie-dw-rockchip-system-suspend-v9-04-Add-helper-function-for-enhanced-LTS.patch
 linux/armbian/rockchip/rk3568-pcie-dw-rockchip-system-suspend-v9-05-Add-helper-function-for-controller-m.patch
-linux/armbian/rockchip/rk3568-pcie-dw-rockchip-system-suspend-v9-06-Add-helper-function-for-DLL-interrup.patch
+linux/armbian/rockchip/7.3/rk3568-pcie-dw-rockchip-system-suspend-v9-06-Add-helper-function-for-DLL-interrup.patch
 linux/armbian/rockchip/rk3568-pcie-dw-rockchip-system-suspend-v9-07-Add-pme_turn_off-support.patch
 linux/armbian/rockchip/rk3568-pcie-dw-rockchip-system-suspend-v9-08-Set-broken-L1SS-resume-flag.patch
 linux/armbian/rockchip/rk3568-pcie-dw-rockchip-system-suspend-v9-09-Add-system-PM-support.patch
