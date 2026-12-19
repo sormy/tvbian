@@ -13,13 +13,13 @@ ophub's kernel patches lives here, not on its family's page. Ranked as everywher
       backports and the TM16xx switch. Each kernel by `kexec_once.py` on each of its family's boxes,
       its bring-up checks and suites, and every number set against its last run.
 
-- [ ] **Amlogic's 31 swept patches that conflict on 7.3, ported to meson64-next**: of the 55, the
-      four TM16xx are carried as posted, 13 of LibreELEC's `amvdec` stack wait on its Low item
-      (`declined.toml`), and 7 are in meson64-next, adapted where only their added lines' place had
-      moved (2026-12-19); none of the 55 is in mainline by subject (2026-12-18), so each is read
-      beside ours. Two need the owner's call first, decided 2026-12-18 (below). Then: the dw-hdmi
-      hotplug rework (`FROMLIST`, IRQ halves merged, a scheduled HPD worker) beside the M20's
-      phantom hotplug (`h96max-m20.md`); Armbian's staging-decoder fixes (9) beside `meson-codecs`;
+- [ ] **Amlogic's 22 swept patches that conflict on 7.3, ported to meson64-next**: of the 55, the
+      four TM16xx are ours as posted, 13 of LibreELEC's `amvdec` stack wait on its Low item and
+      Armbian's 9 staging-decoder fixes are superseded by `meson-codecs` (`declined.toml`), and 7
+      are in meson64-next, adapted where only their added lines' place had moved (2026-12-19); none
+      of the 55 is in mainline by subject (2026-12-18), so each is read beside ours. Two need the
+      owner's call first, decided 2026-12-18 (below). Then: the dw-hdmi hotplug rework (`FROMLIST`,
+      IRQ halves merged, a scheduled HPD worker) beside the M20's phantom hotplug (`h96max-m20.md`);
       the AIU, AUDIN and S/PDIF audio work (~7) beside our IEC958 patches; rtw88 SDIO (6), retried
       in order; socinfo and board trees (~7).
 
