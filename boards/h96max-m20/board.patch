@@ -32,17 +32,6 @@
  
  				external_mdio: mdio@0 {
  					reg = <0x0>;
-@@ -1776,8 +1781,9 @@
- 				vmmc-supply = <&vcc_3v3>;
- 				vqmmc-supply = <&vcc_3v3>;
- 				max-frequency = <50000000>;
-+				/* no cap-sdio-irq, which the factory's caps ask for: with it the MT7668's events arrive
-+				   late or not at all; ksdioirqd's polling associates in 3 s (dtb.md) */
- 				keep-power-in-suspend;
--				cap-sdio-irq;
- 			};
- 
- 			usb2_phy0: phy@78000 {
 @@ -1916,7 +1922,8 @@
  			clock-names = "stmmaceth", "clkin0", "clkin1", "timing-adjustment";
  			phy-mode = "rmii";
