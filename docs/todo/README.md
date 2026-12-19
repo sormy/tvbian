@@ -7,10 +7,10 @@ below.
 
 Selected by the owner; each page holds every item of its theme, whatever the family.
 
-| Page               | Theme                                                                        |
-| ------------------ | ---------------------------------------------------------------------------- |
-| `adoption.md`      | other distributions' kernel patches: imports, ports, the sweep               |
-| `generic-image.md` | one image for every box: the translator, facts, patch lines without a source |
+| Page               | Theme                                                                                                 |
+| ------------------ | ----------------------------------------------------------------------------------------------------- |
+| `adoption.md`      | other distributions' kernel patches: imports, ports, the sweep; on hold, stability first (2026-12-19) |
+| `generic-image.md` | one image for every box: the translator, facts, patch lines without a source                          |
 
 ## Plan
 

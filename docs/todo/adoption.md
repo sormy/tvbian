@@ -3,14 +3,27 @@
 A selected theme (`AGENTS.md`): every item of adopting Armbian's, LibreELEC's, CoreELEC's and
 ophub's kernel patches lives here, not on its family's page. Ranked as everywhere.
 
+**On hold** (owner's call, 2026-12-19): stability first. Every item keeps its rank.
+
+Where it stands, 2026-12-19:
+
+| Family    | Conflicts left | Fail to build | Done                                                          |
+| --------- | -------------- | ------------- | ------------------------------------------------------------- |
+| Rockchip  | 17 of 34       | 36            | 16 adopted (2 since upstream in 7.3.10), 1 in our tree        |
+| Amlogic   | 17 of 55       | 11            | 7 adapted, 30 declined or parked, the 4 TM16xx ours as posted |
+| Allwinner | 80             | 136           | not started                                                   |
+
+The 6.18 backports of the imports are not started. The regression on 7.3.9 (M20, H313, R69-1) found
+two regressions, both traced: LibreELEC's `0137` (declined) and FFmpeg's deinterlace abort
+(`video.md`). next2 does not build on 7.3.10 yet; `meson64-next` and `sunxi64-next` do.
+
 ## Low
 
 - [ ] **next2 on 7.3.10**: kernel.org's stable branch moved to 7.3.10 (2026-12-19); `meson64-next`
       and `sunxi64-next` build on it, three of ours and one of LibreELEC's now upstream. next2's
-      RK3576 power-domain fixes are upstream too and `v9-06` (PCIe) is adapted; left, the NPU chain:
-      `7.3/rk3576-npu-v14` (14 hunks, 7.3.10 carries the named clocks and the job lock in its own
-      form), `rk3588-npu-dvfs-v2`, `rocket-rk356x-01`, `-03`, `-04`, each ported onto 7.3.10's
-      `rocket`.
+      RK3576 power-domain fixes are upstream too and `v9-06` (PCIe) is adapted; `7.3/rk3576-npu-v14`
+      is rebased mail by mail, its first four mails upstream; left, the rest of the NPU chain:
+      `rk3588-npu-dvfs-v2`, `rocket-rk356x-01`, `-03`, `-04`, each ported onto 7.3.10's `rocket`.
 
 - [ ] ⚡ **`tvb-tm16xx`'s stub recipe deleted the release after its empty package ships**: every
       kernel builds the TM16xx driver itself; the stub only carries `apt upgrade` over.
