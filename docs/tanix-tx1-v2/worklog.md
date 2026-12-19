@@ -1827,3 +1827,10 @@ gain, the unit's own DRAM init on the eMMC, is not worth it; the install keeps w
 - `board.dtb` gains the factory tree's `wakeup-source` on the IR node, from the H616 4.9
   translation's rule; not booted on this box, which is off the network. The same line passed on the
   H96 Max H313.
+
+## 2026-12-19 — the Wi-Fi power sequence's 200 ms stays
+
+- The H313 dropped its own 200 ms `post-power-on-delay-ms` after ten kexecs, three reboots and two
+  cold boots (its worklog). The TX1's radio is the ATBM6031, which no box here carries, so that
+  result does not carry over: the TX1 keeps its delay, copied from a community port and never
+  measured.

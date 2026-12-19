@@ -239,3 +239,9 @@ colon. The aging test lights addresses 0, 2, 4, 6, 10 and 12, every icon but the
 - HDMI's `hvcc-supply` dropped from the patch: mainline's sun8i dw-hdmi takes a dummy regulator
   without one, ALDO1 is `regulator-always-on`, and the TX1 shows HDMI picture, hot-plug and audio
   with none. `board.dtb` differs by that property alone (`semdiff.py`); untested on this box.
+
+## 2026-12-19 — the H313's bank facts do not fit
+
+- `BOARD_FACTS` with the H313's `vcc-pc=1800 vcc-pf=3300 vcc-pg=1800 vcc-ph=3300 vcc-pi=3300`, the
+  same `PIO_POW_VAL` `0x5c` one unit reads: `semdiff.py` shows `mmc@4021000`'s `vqmmc-supply` moved
+  from ALDO1 to the fixed 1.8 V rail, short of stock's `power_sply`. Not applied.

@@ -133,10 +133,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       tree property its driver reads, and written by dtcx2 or the board's patch. Unset, the driver
       takes the choice safe on every board and logs that it did. The SWT6621S follows it: its NV
       file by `bt_antenna`. The AIC8800, ATBM6031 and MT7668 drivers to be checked the same way.
-- [ ] ⚡ **The TX1's Wi-Fi power-sequence 200 ms `post-power-on-delay-ms`**, copied from a community
-      port (its worklog, 2026-10), never measured; the H313 runs without its own since 2026-12-18.
-      Probe as the H313's (its worklog): the tree without it by `kexec_once.py --tree`, ten kexecs,
-      then installed, reboots and cold boots; Wi-Fi up on each. Kept only if one fails.
 - [ ] 👤 **The R69-1's LEDs on the factory tree's polarity**: the factory tree drives `normal`
       (GPIO4_C1) active-high; the board's patch makes it active-low, and no worklog records why.
       Boot the tree without that line, by `kexec_once.py --tree`, and look: blue while running, red
@@ -156,8 +152,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] The RK3528 translation's dropped xHCI quirks shown safe with a USB 3 device in the port; the
       boot logo, and `system-monitor`'s floors (PVTM's low-temperature item in
       `rk35xx-mainline.md`).
-- [ ] The X98H's pin banks' supplies by `PIO_POW_VAL` `0x5c` and stock's `power_sply`: PG on ALDO1,
-      not the vendor's fixed `reg_pio1_8`; PF, PH and PI on DLDO1, which the tree leaves out.
+- [ ] The H616 banks' rails from stock's `power_sply`, beside `PIO_POW_VAL`: the X98H's PG on ALDO1
+      and PF, PH, PI on DLDO1, as its `sys_config` names them. Its `0x5c` facts alone move the Wi-Fi
+      host's `vqmmc` from ALDO1 to the fixed 1.8 V rail (2026-12-19). Proven by build and semdiff;
+      untested on the X98H, which is not here.
 
 ## Appendix: what is known
 
