@@ -53,17 +53,6 @@
  			phys = <&usb2_phy0>, <&usb2_phy1>;
  			phy-names = "usb2-phy0", "usb2-phy1";
  
-@@ -1980,8 +1989,10 @@
- 		serial4 = &uart_AO_B;
- 	};
- 
-+	/* 2 GiB, where stock's linux,usable-memory ends; U-Boot writes what it finds at boot */
- 	memory@0 {
- 		device_type = "memory";
-+		reg = <0x0 0x0 0x0 0x80000000>;
- 	};
- 
- 	reserved-memory {
 @@ -2034,16 +2045,20 @@
  		compatible = "gpio-leds";
  		status = "okay";
@@ -99,14 +88,3 @@
  		clocks = <&clkc CLKID_MPLL0>,
  			 <&clkc CLKID_MPLL1>,
  			 <&clkc CLKID_MPLL2>;
-@@ -2285,7 +2301,9 @@
- 
- 	wifi_pwrseq: sdio-pwrseq {
- 		compatible = "mmc-pwrseq-simple";
--		reset-gpios = <&gpio GPIOX_6 GPIO_ACTIVE_LOW>;
-+		/* the combo chip's Bluetooth enable too, the factory's bt-dev gpio_en: both halves
-+		   power up together, before the SDIO bus probes */
-+		reset-gpios = <&gpio GPIOX_6 GPIO_ACTIVE_LOW>, <&gpio GPIOX_17 GPIO_ACTIVE_LOW>;
- 		pinctrl-names = "default";
- 		pinctrl-0 = <&wifi_32k_pins>;
- 		clocks = <&wifi32k>;

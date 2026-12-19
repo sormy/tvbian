@@ -3277,3 +3277,15 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - A kexec into the prototype tree (`dtcx2 translate`, no `board.patch`) left the box unreachable for
   15 minutes, with no trial-guard reboot. Strip port 1 was cycled once both sessions cleared the
   3518D. pstore was empty after the cut.
+
+## 2026-12-18 — the tree's 2 GiB and GPIOX_17, probed
+
+- Baseline: 6.18.68-tvb-meson64, the box's installed tree, each probe that tree with one value
+  changed, entered by `kexec_once.py --tree`, then installed and booted cold from strip port 1.
+- `memory@0` without `reg`: three kexecs, `MemTotal` 1968696 kB each, as the default boot. The live
+  `reg` is `0x7fe5b000`, U-Boot's own, not the tree's `0x80000000`: U-Boot overwrites it, and
+  `kexec_once.py` copies the running one. No record of a reset blamed on the RAM size was found; the
+  line came with the translation (2026-11-13) and goes.
+- `sdio-pwrseq` without GPIOX_17: ten kexecs and two cold boots, Wi-Fi associated and `hci0`
+  `UP RUNNING` on each. GPIOX_17 reads as an input pulled down, so low: on this board it is not the
+  Bluetooth enable the factory's `bt-dev` node names. It goes.

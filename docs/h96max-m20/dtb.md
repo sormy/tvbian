@@ -85,7 +85,6 @@ factory's 260 °C shuts nothing down.
 | `model`, `compatible`       | identity; the factory's model is only "Amlogic"               |
 | `stdout-path`               | `earlycon` in `BOARD_CMDLINE` takes its console from it       |
 | LED `power`, active low     | the one LED, the factory's `sys_red`; `sys_green` NOT FITTED  |
-| pwrseq: GPIOX_17            | the combo chip's Bluetooth enable powers up with its Wi-Fi    |
 | no `cap-sdio-irq`           | the factory caps ask for it; the MT7668 then loses events     |
 | USB `dr_mode = "host"`      | the USB-C (port 0) as Android runs it; the USB-A is host only |
 | Ethernet, its MDIO mux      | NOT FITTED: no jack                                           |
@@ -218,9 +217,11 @@ index copied into our tree lands on the wrong pad and the node does nothing.
 Read the number off a mainline tree for the same SoC, or off
 `/sys/kernel/debug/pinctrl/pinctrl@4b0-pinctrl-meson/pins` on the box. Both name the pin.
 
-`sdio_pwrseq` drives GPIOX_6 and GPIOX_17 as active-low resets, so the combo chip is powered down
-and back up on every MMC power cycle. Without that the part keeps whatever state the last boot left
-it in, and the firmware download fails in a different place each time.
+`sdio_pwrseq` drives GPIOX_6 as an active-low reset, so the combo chip is powered down and back up
+on every MMC power cycle. The factory's `bt-dev` `gpio_en`, GPIOX_17, is left undriven: it idles low
+on its pull-down, and Bluetooth comes up cold and warm without it (✅ measured 2026-12-18). Without
+that the part keeps whatever state the last boot left it in, and the firmware download fails in a
+different place each time.
 
 The board has one LED, blue, on `GPIODV_24`: the factory's `sys_red`, active low as its disabled
 `sysled` node says, which is why the factory's active-high "off" lit it. `sys_green` on `GPIOZ_14`

@@ -40,19 +40,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       and committed beside the board as Rockchip's `maskrom_loader.bin` is; then `amlcmd` loads it
       and U-Boot, which takes bulk writes and BL2's USB stage — `pyamlboot` has both. Safe to try:
       `amlcmd set_usb_boot 2` enters the ROM, a power cut leaves it.
-- [ ] ⚡ **The tree's `memory@0` `reg` of 2 GiB**, which `board.patch` writes against the tree's own
-      design (worklog 2026-11-12: no size, U-Boot writes `reg` at boot). It came with the
-      translation (2026-11-13), unexplained; a kexec, with no U-Boot to write it, is the likely
-      reason. Probe: the tree without it by `kexec_once.py --tree`; if the kexec then finds no
-      memory, `kexec_once.py` copies the running `reg` into the tree, and the line goes.
 - [ ] 👤 **The LED asleep and off, against stock**: `power` lit while up matches stock's level
       (`dtb.md`). Asleep (`systemctl suspend`) and after `poweroff`, neither ours nor stock's was
       looked at; ours should go dark, with no LED hook and no `retain-state-shutdown`. Seen as
       wanted, nothing to do; else the board's LED hooks.
-- [ ] ⚡ **Is GPIOX_17 in `sdio_pwrseq` needed?** The factory's `bt-dev` `gpio_en` was folded into
-      the Wi-Fi's power sequence as a second reset, read from the tree, never measured. Probe: a
-      tree with GPIOX_6 alone, by `kexec_once.py --tree`; Wi-Fi and `hci0` up, then again after a
-      warm reboot. Kept if either fails, and its comment then says which.
 - [ ] **The MT7668S's known gaps** in mainline mt76, as its patches list them.
 
 ## Appendix: SCPI after a kexec
