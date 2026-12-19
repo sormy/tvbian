@@ -2350,3 +2350,20 @@ nothing failed. The previous tree is kept at `/root/board.dtb.known-good`.
 - The vendor 6.1 tree takes the GPU's clocks from the target's defaults: the core on `SCMI_CLK_GPU`,
   up to 800 MHz, where the patch had held it on the CRU's 498 MHz. Untested here: the box runs
   next2, and the change is ✅ on the 3518 and the M2 Plus.
+
+## 2026-12-19 — the LEDs' polarity, measured
+
+- The factory tree has `normal` (GPIO4_C1) active-high and `standby` (GPIO4_B3) active-low; the
+  board's patch makes both active-low. A kexec into the installed tree with only `power` set
+  active-high, as the factory's: driven on, the pin high, the LED dark.
+- On the 6.1.172 default, each LED's pin set through its `brightness`, the colour 👤 seen:
+
+  | GPIO4_C1 | GPIO4_B3 | LED          |
+  | -------- | -------- | ------------ |
+  | high     | high     | dark         |
+  | low      | high     | blue         |
+  | high     | low      | red          |
+  | low      | low      | blue and red |
+
+- Both active-low: the factory tree is wrong on `normal`, and the patch's line stays, a value the
+  generic image cannot read from the box.

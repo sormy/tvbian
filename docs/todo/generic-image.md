@@ -57,7 +57,7 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       becomes a target rule or a fact's default, or the box does without it. Those with no source
       need another answer: the name (a generic name; nothing keys on a board's compatible), a block
       not fitted with nothing to probe (left on unless it does harm, the harm then probed for), the
-      R69-1's LED polarity (stock's own state while Android runs).
+      R69-1's power LED, active-high in its factory tree and active-low on the board.
 - [ ] LEDs found by what they do, not renamed per board: the shared LED hooks by `function`, or a
       target rule from the vendor's `label` and `linux,default-trigger`; the five boards' renames
       then go.
@@ -139,11 +139,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       tree property its driver reads, and written by dtcx2 or the board's patch. Unset, the driver
       takes the choice safe on every board and logs that it did. The SWT6621S follows it: its NV
       file by `bt_antenna`. The AIC8800, ATBM6031 and MT7668 drivers to be checked the same way.
-- [ ] 👤 **The R69-1's LEDs on the factory tree's polarity**: the factory tree drives `normal`
-      (GPIO4_C1) active-high; the board's patch makes it active-low, and no worklog records why.
-      Boot the tree without that line, by `kexec_once.py --tree`, and look: blue while running, red
-      once powered off. Right: the line leaves the patch. Wrong: it stays, a value the generic image
-      cannot guess.
 - [ ] **To consider: `board.dts` that includes the factory tree, in place of `board.patch`** (and
       `uboot.dts` for `uboot.patch`): `#include "factory_board_translated.dts"`, then the board's
       decisions as `&label { }` amendments, `/delete-property/` and `/delete-node/`. No context
@@ -189,7 +184,7 @@ and its comment, 2026-12-18. A line with no source on the box is one the generic
 | radio: BT compatible, power-off, enables    | all                                       | the SDIO ID: a fact's default            |
 | block not fitted, turned off                | 3518D, M20, TX1, R69-1, M2 Plus           | the PHY's ID; none for IR, jacks, slots  |
 | LED renamed `power`/`standby`               | 3518, 3518D, M2 Plus, R69-1, M20          | the vendor's label or trigger: a rule    |
-| LED polarity the factory tree has wrong     | R69-1, M20                                | M20: its `sysled`; R69-1: 👤 `rk35xx.md` |
+| LED polarity the factory tree has wrong     | R69-1, M20                                | M20: its `sysled`; R69-1: none, measured |
 | a vendor node that fails on mainline        | HK1 (`dmc`, GPU), M2 Plus (`pvtm`), UARTs | the SoC: a target rule                   |
 | stock's runtime values (sample delay, USB)  | TX1, M20                                  | stock's runtime tree or its init         |
 | the EPHY: AC300 by the SID, its clock       | H313, X98H                                | the SID; `tv_pwm_ch`                     |
