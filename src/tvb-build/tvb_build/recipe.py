@@ -42,6 +42,8 @@ LOCAL_SEPARATORS = {"own": "-", "shadow": "~", KERNEL: "-", MODULE: "-"}
 COMMIT = "Commit"
 # a git source's folders, the rest of its repository never fetched
 SUBDIRS = "Subdirs"
+# a git source's copies elsewhere, tried in order when its own cannot be listed
+MIRROR = "Mirror"
 # the kernel recipe whose defconfig and fragment a kernel builds on
 EXTENDS = "Extends"
 # a kernel's kernel.org release kind, in place of a pattern
@@ -348,8 +350,8 @@ def refuse_fields_of_other_modes(relative: Path, mode: str | None, fields: Parag
         raise RecipeError(f"{relative}: {SUBMODULES}: {SUBMODULES_ON} is for a git source only")
     if mode != "path" and IGNORE_INPUTS in fields:
         raise RecipeError(f"{relative}: {IGNORE_INPUTS} names a path source's files, and only its")
-    if mode != "git" and (COMMIT in fields or SUBDIRS in fields):
-        raise RecipeError(f"{relative}: {COMMIT} and {SUBDIRS} are a git source's")
+    if mode != "git" and any(f in fields for f in (COMMIT, SUBDIRS, MIRROR)):
+        raise RecipeError(f"{relative}: {COMMIT}, {SUBDIRS} and {MIRROR} are a git source's")
     if mode == "git" and sum(f in fields for f in ("Matching-Pattern", COMMIT, FOLLOW)) != 1:
         raise RecipeError(
             f"{relative}: a git source takes a Matching-Pattern, {COMMIT} or {FOLLOW}"
@@ -409,8 +411,9 @@ def upstream(repo: Path, relative: Path, fields: Paragraph) -> Source:
     if mode == "git":
         submodules = fields.get(SUBMODULES) == SUBMODULES_ON
         subdirs = tuple(fields.get(SUBDIRS, "").split())
+        mirrors = tuple(fields.get(MIRROR, "").split())
         return GitSource(
-            source, pattern, submodules, fields.get(COMMIT), subdirs, fields.get(FOLLOW)
+            source, pattern, submodules, fields.get(COMMIT), subdirs, fields.get(FOLLOW), mirrors
         )
     if mode == "http" and pattern is not None:
         sha256 = fields["Sha256"]

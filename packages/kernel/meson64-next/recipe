@@ -1,6 +1,7 @@
 # meson64-next: meson64's patches, config and fragment on kernel.org's newest stable series, to
 # see the next series coming. Its metapackage is opt-in.
 Source: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git
+Mirror: https://github.com/gregkh/linux.git
 Mode: git
 Follow: stable
 Kind: kernel

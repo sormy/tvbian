@@ -75,11 +75,13 @@ make -C src/rkhdrvivid OUT=../../build/out/stage/rkhdrvivid/src/build check TARG
 top and a `series`, a line `<folder in the tree>:<patch>` where a patch applies below the root. A
 `-next` kernel names its base in `Extends`, taking its defconfig and fragment, its own fragment
 after. `Follow: longterm` or `stable` builds kernel.org's newest release of that kind, its series
-followed without a bump. Its version is its tree's Makefile's. A kernel's out-of-tree drivers,
-`packages/modules/<name>/` recipes, `Kind: module`, whose `Kernels` names it or a pattern matching
-it (`rk35xx*`; none is `*`, every kernel), build in its step into
-`tvb-<name>-modules-<kernelrelease>`; the metapackage depends on them, and a driver's change
-rebuilds every kernel it names. A local build is versioned `0+local`, a shadow's
+followed without a bump. Its version is its tree's Makefile's. A git source's `Mirror` names copies
+of its repository, tried in order when its own cannot be listed; a source pinned to a commit, as a
+plan's is, fetches that commit from whichever answers (`gregkh/linux` on GitHub for kernel.org's
+stable tree). A kernel's out-of-tree drivers, `packages/modules/<name>/` recipes, `Kind: module`,
+whose `Kernels` names it or a pattern matching it (`rk35xx*`; none is `*`, every kernel), build in
+its step into `tvb-<name>-modules-<kernelrelease>`; the metapackage depends on them, and a driver's
+change rebuilds every kernel it names. A local build is versioned `0+local`, a shadow's
 `<Debian's>~0+local`, below every published one and Debian's:
 `apt install --allow-downgrades ./<deb>` puts it on a box, and `apt upgrade` brings the archive's
 back. A board builds once `packages/kernel/` has its `BOARD_KERNEL`. `TVB_BUILD_SUITE=forky` builds

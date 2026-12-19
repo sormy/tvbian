@@ -228,6 +228,19 @@ class GitSource:
     subdirs: tuple[str, ...] = ()
     # kernel.org's release kind, longterm or stable, in place of a pattern
     follow: str | None = None
+    # the same repository elsewhere, tried in order when url cannot be listed
+    mirrors: tuple[str, ...] = ()
+
+    @cached_property
+    def listing(self) -> tuple[str, dict[str, str]]:
+        """The first of url and its mirrors that lists its refs, and those refs."""
+        failed: list[str] = []
+        for address in (self.url, *self.mirrors):
+            try:
+                return address, remote_refs(address)
+            except subprocess.CalledProcessError as error:
+                failed.append(f"{address}: {str(error.stderr).strip()}")
+        raise SourceError("; ".join(failed))
 
     @cached_property
     def ref(self) -> Ref:
@@ -237,7 +250,7 @@ class GitSource:
         pattern = re.compile(wanted)
         matching = [
             Ref(name, commit, found.group(1))
-            for name, commit in remote_refs(self.url).items()
+            for name, commit in self.listing[1].items()
             if (found := pattern.fullmatch(name))
         ]
         if not matching:
@@ -257,12 +270,12 @@ class GitSource:
 
     def read(self, path: str) -> str:
         """One file at the ref's commit, fetched alone: GitHub's raw file, or cgit's plain one."""
-        commit = self.ref.commit
-        if self.url.startswith(GITHUB):
-            project = self.url.removeprefix(GITHUB).removesuffix(".git")
+        commit, origin = self.ref.commit, self.listing[0]
+        if origin.startswith(GITHUB):
+            project = origin.removeprefix(GITHUB).removesuffix(".git")
             address = f"{GITHUB_RAW}{project}/{commit}/{path}"
         else:
-            address = f"{self.url}/plain/{path}?id={commit}"
+            address = f"{origin}/plain/{path}?id={commit}"
         return fetch_text(address)
 
     def unpack(self, into: Path) -> None:
@@ -271,7 +284,7 @@ class GitSource:
         in_tree = ("-C", str(into))
         git(*in_tree, "init", "-q")
         # origin, which a relative submodule URL is resolved against
-        git(*in_tree, "remote", "add", "origin", self.url)
+        git(*in_tree, "remote", "add", "origin", self.listing[0])
         blobless = ["--filter=blob:none"] if self.subdirs else []
         git(*in_tree, "fetch", "-q", "--depth", "1", *blobless, "origin", self.ref.name)
         fetched = git(*in_tree, "rev-parse", "FETCH_HEAD^{commit}").strip()

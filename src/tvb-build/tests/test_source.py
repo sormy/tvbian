@@ -55,6 +55,19 @@ class Git(unittest.TestCase):
         source = GitSource(self.url, r"refs/tags/v(0\.9)")
         self.assertEqual(source.inputs(), [f"source={self.commits['v0.9']}"])
 
+    def test_a_mirror_when_the_source_cannot_be_listed(self) -> None:
+        missing = (self.root / "missing").as_uri()
+        source = GitSource(missing, r"refs/tags/v(0\.9)", mirrors=(missing, self.url))
+        into = self.root / "stage/src"
+        source.unpack(into)
+        self.assertEqual((into / "VERSION").read_text(), "0.9\n")
+        self.assertEqual(source.inputs(), [f"source={self.commits['v0.9']}"])
+
+    def test_no_address_answering_is_an_error(self) -> None:
+        missing = (self.root / "missing").as_uri()
+        with self.assertRaises(SourceError):
+            GitSource(missing, r"refs/tags/v(0\.9)", mirrors=(missing,)).version()
+
     def test_nothing_matching_is_an_error(self) -> None:
         with self.assertRaises(SourceError):
             GitSource(self.url, r"refs/tags/v(2\.\d+)").version()
