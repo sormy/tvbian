@@ -130,9 +130,9 @@ Every container and volume you make is labelled `project=tvbian`; an unlabelled 
 
 ## Commits
 
-**Classify each change before committing it, by blast radius and risk.** High on either waits for
-the owner's review; the rest is committed without asking once tested and swept. Pushing always needs
-the owner's word.
+**Classify each change before committing it, by blast radius and risk.** High on both waits for the
+owner's review; the rest is committed without asking once tested and swept. Pushing always needs the
+owner's word.
 
 | Blast radius | Change reaches                          |
 | ------------ | --------------------------------------- |
@@ -142,11 +142,11 @@ the owner's word.
 | medium       | a driver or package on several boards   |
 | high         | a family's shipped kernel               |
 
-| Risk         | Change                                                       |
-| ------------ | ------------------------------------------------------------ |
-| low          | tests, docs, worklogs                                        |
-| low, medium  | the build system, by what it touches; a kernel media fix     |
-| by its scope | any other kernel change: the owner's review unless it is low |
+| Risk        | Change                                                   |
+| ----------- | -------------------------------------------------------- |
+| low         | tests, docs, worklogs; a message, comment or name        |
+| low, medium | the build system, by what it touches; a kernel media fix |
+| high        | any other kernel change                                  |
 
 A media fix's worst case is a decoder or encoder that stops working. A tested media or display fix
 is committed without review on any kernel.
