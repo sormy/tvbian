@@ -1592,7 +1592,7 @@ class Box:
     ):
         """layers: (plane, buffer, (x, y, w, h), {property: value or enum name}); every other plane off.
         A plane's EOTF goes back to SDR, its rotation to none, its color pipeline to bypass, its
-        pixel blend mode to KMS's default, unless a layer sets it; objects: other objects'
+        pixel blend mode to KMS's default where offered, unless a layer sets it; objects: other objects'
         {property id: value}, as colorops'. A capture is waited for, unless fences takes its
         writeback's fence, to wait on and close."""
         changes = {
@@ -1622,7 +1622,8 @@ class Box:
                 )
             if "COLOR_PIPELINE" in props:
                 values["COLOR_PIPELINE"] = 0
-            if "pixel blend mode" in props:
+            blend = props.get("pixel blend mode")
+            if blend and "Pre-multiplied" in self.drm.enums(blend[2]):
                 values["pixel blend mode"] = "Pre-multiplied"
             values.update(extra)
             for name in OPTIONAL_PLANE_PROPS - set(props):
@@ -3698,11 +3699,6 @@ class Box:
         banded.fill_rgb(CURSOR_RGB, alpha=0)
         third = CURSOR_SIDE // 3
         banded.fill_rgb(CURSOR_RGB, rows=range(third, CURSOR_SIDE - third))
-        picture = AfbcQuadrants(self.drm, QUADRANT_RGB)
-        scale = capture.width / width
-        diff = lambda a, b: max(abs(x - y) for x, y in zip(a, b))
-        quadrant = lambda px, py: QUADRANT_RGB[(2 * px // width, 2 * py // height)]
-        seen = lambda px, py: capture.pixel(int(px * scale), int(py * scale))
         afbc_planes = [
             p
             for p, t in types.items()
@@ -3710,6 +3706,14 @@ class Box:
             and XRGB8888 in self.plane_info(p)["formats"]
             and AFBC_16X16 in self.modifiers(self.drm.props(p, OBJ_PLANE))
         ]
+        if not afbc_planes:
+            print("SKIP cursor-over-afbc: no plane takes AFBC")
+            return
+        picture = AfbcQuadrants(self.drm, QUADRANT_RGB)
+        scale = capture.width / width
+        diff = lambda a, b: max(abs(x - y) for x, y in zip(a, b))
+        quadrant = lambda px, py: QUADRANT_RGB[(2 * px // width, 2 * py // height)]
+        seen = lambda px, py: capture.pixel(int(px * scale), int(py * scale))
         places = (
             ("in the top left quadrant", (width // 4 - CURSOR_SIDE, height // 4)),
             ("in the bottom right quadrant", (3 * width // 4, 3 * height // 4)),
