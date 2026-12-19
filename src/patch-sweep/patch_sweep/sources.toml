@@ -2,8 +2,9 @@
 # kernel line; a path holds patch files, or names a branch whose own commits are the patches.
 
 # Mainline's history since the oldest line we build: a patch whose subject it has is upstream.
+# Stable by its GitHub mirror, which takes a tree-less fetch and spares kernel.org our weekly load.
 [mainline]
-url = "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git"
+url = "https://github.com/gregkh/linux"
 ref = "linux-7.3.y"
 since = "v6.18"
 
@@ -42,7 +43,7 @@ name = "ophub"
 url = "https://github.com/unifreq/linux-6.18.y"
 since = "2025-12-01"
 commits = [
-  { branch = "main", base = "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git linux-6.18.y", family = "all", line = "6.18" },
+  { branch = "main", base = "https://github.com/gregkh/linux linux-6.18.y", family = "all", line = "6.18" },
 ]
 
 [[source]]
@@ -50,7 +51,7 @@ name = "ophub-fork"
 url = "https://github.com/ophub/linux-6.18.y"
 since = "2025-12-01"
 commits = [
-  { branch = "main", base = "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git linux-6.18.y", family = "all", line = "6.18" },
+  { branch = "main", base = "https://github.com/gregkh/linux linux-6.18.y", family = "all", line = "6.18" },
 ]
 
 [[source]]
