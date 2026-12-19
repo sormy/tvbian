@@ -5,15 +5,21 @@ ophub's kernel patches lives here, not on its family's page. Ranked as everywher
 
 ## Low
 
+- [ ] **LibreELEC's `amvdec`, evaluated beside `meson-codecs`** (owner's call, 2026-12-18): build
+      LibreELEC's new Amlogic decoder driver (~16 patches) beside ours on `meson64-next`, run the VA
+      suite on the M20 against each, and compare what decodes, its pictures and its rates; the owner
+      decides from that. Not posted upstream, so either way the evidence decides.
+- [ ] **TM16xx by the upstream-posted driver, every kernel** (owner's call, 2026-12-18): adopt
+      LibreELEC's `FROMLIST(v6)` auxdisplay TM16xx driver (4 patches) on every kernel and retire our
+      out-of-tree `tvb-tm16xx`: each board's tree moved to its binding, and `tvb-front-panel` to its
+      interfaces, each panel checked on its box.
+
 - [ ] **Amlogic's 55 swept patches that conflict on 7.3, ported to meson64-next**: none is in
       mainline by subject (2026-12-18), so each is read beside ours. Two need the owner's call
-      first: LibreELEC's new `amvdec` decoder driver (~16: core, MPEG-2, H.264, HEVC, VP9, VC-1, AV1
-      on S4, a deinterlacer), a second driver beside our `meson-codecs`; and the upstream-posted
-      TM16xx auxdisplay driver (4, `FROMLIST v6`), for the chips our out-of-tree `tvb-tm16xx`
-      drives. Then: the dw-hdmi hotplug rework (`FROMLIST`, IRQ halves merged, a scheduled HPD
-      worker) beside the M20's phantom hotplug (`h96max-m20.md`); Armbian's staging-decoder fixes
-      (9) beside `meson-codecs`; the AIU, AUDIN and S/PDIF audio work (~7) beside our IEC958
-      patches; rtw88 SDIO (6), retried in order; socinfo and board trees (~7).
+      first, decided 2026-12-18 (below). Then: the dw-hdmi hotplug rework (`FROMLIST`, IRQ halves
+      merged, a scheduled HPD worker) beside the M20's phantom hotplug (`h96max-m20.md`); Armbian's
+      staging-decoder fixes (9) beside `meson-codecs`; the AIU, AUDIN and S/PDIF audio work (~7)
+      beside our IEC958 patches; rtw88 SDIO (6), retried in order; socinfo and board trees (~7).
 
 - [ ] **The mainline kernels carry every patch the other trees have for their family** (Armbian,
       LibreELEC, CoreELEC, ophub); Armbian first: every patch in its `patch/kernel/archive/`
