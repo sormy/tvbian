@@ -6,12 +6,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
-- [ ] **IPv4 lost after the access point changes channel**: on 6.18.68, the access point's switch to
-      5260 MHz (DFS) at 06:12:06 UTC cost the beacons; Wi-Fi rejoined, but every DHCPv4 try then got
-      no lease for 30 min while IPv6 kept working (2026-12-19, its journal; seen once).
-      `nmcli con up` on the same connection got a lease at once. Next: force a channel switch on the
-      access point and watch DHCPv4's requests and replies
-      (`tcpdump -i wlan0     port 67 or port 68`) after the rejoin.
+- [ ] **IPv4 lost after Wi-Fi rejoins**: Wi-Fi rejoins, but every DHCPv4 try then gets no lease
+      while IPv6 keeps working; `nmcli con up` on the same connection gets a lease at once. Seen
+      twice on 2026-12-19, by its journal: on 6.18.68 at 06:12:06 UTC after the access point's
+      switch to 5260 MHz (DFS) cost the beacons, lost for 30 min; on 7.3.9 at 11:29:17 UTC after a
+      disconnect the box made itself (reason 4), with no channel switch logged. Next: watch DHCPv4's
+      requests and replies after a rejoin (`tcpdump -i wlan0 port 67 or port 68`), forcing one by a
+      disconnect.
 
 - [ ] **HDMI reports no phantom connects with nothing plugged in**: at boot the M20's HDMI-A-1 flips
       between connected and disconnected about every 0.27 s with no EDID, about 10 times per greeter
