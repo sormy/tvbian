@@ -93,6 +93,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **The RK3528's GPU stops at 700 MHz on 6.1, its glmark2 score doubled**: on the R69-1,
+      6.1.172-12 with the tree that clocks the GPU core by SCMI (2026-12-19 regression), devfreq
+      offers 700 and 800 MHz but the performance governor gets 700, while `clk_summary` shows
+      `scmi_clk_gpu` at 300 MHz; glmark2 went from 55 (2026-11-27) to 111. Which clock the GPU runs
+      at, then and now, is not measured. Next: the GPU's rate read from the CRU and SCMI at each
+      devfreq step, against the factory kernel's.
+
 - [ ] **`linux-vendor-rockchip/mmc-dw-mmc-rockchip-per-host-inherit.patch`, in a series or gone**:
       no kernel's series has named it since series exist (2026-12-16); it came in with the August
       collection under `patches/`. `patch-sweep ours` lists it unused (2026-12-18). Next: read what
