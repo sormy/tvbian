@@ -53,8 +53,11 @@ KERNELS = "Kernels"
 MAKE_ARGS = "Make-Args"
 # a kernel's repo files its build reads besides its own, by glob
 INPUTS = "Inputs"
+# a module the kernel now carries: one release of an empty package, the reason its value, so an
+# upgrade swaps it out; the recipe goes the release after
+TRANSITIONAL = "Transitional"
 # each kind's own fields
-KIND_FIELDS = {KERNEL: {EXTENDS, FOLLOW, INPUTS}, MODULE: {KERNELS, MAKE_ARGS}}
+KIND_FIELDS = {KERNEL: {EXTENDS, FOLLOW, INPUTS}, MODULE: {KERNELS, MAKE_ARGS, TRANSITIONAL}}
 BUILD_DEPENDS = ["Build-Depends", "Build-Depends-Arch", "Build-Depends-Indep"]
 # a build dependency's architecture list, [amd64 arm64] or [!armel]
 ARCHITECTURE_LIST = re.compile(r"\[([^\]]*)\]")

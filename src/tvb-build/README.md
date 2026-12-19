@@ -64,8 +64,11 @@ tree's Makefile's, read at the commit alone. It makes `linux-image-<release>` an
 `linux-image-tvb-<name>`, the metapackage depending on them at that exact version, whose
 `X-Tvb-Inputs` stands for the set; the release is the version and the last fragment's
 `CONFIG_LOCALVERSION`. A module's `Subdirs` are the folders `make M=` builds, its `Make-Args` that
-make's arguments, split as a shell would. A kernel's `Inputs` names, by glob, the repo files its
-build reads besides its own, such as the keys its fragment points the kernel at.
+make's arguments, split as a shell would. A module the kernel now builds itself takes
+`Transitional: <why>`: for one release its package is empty and depends on the new kernel, so an
+`apt upgrade` swaps the old driver out; the release after, its recipe goes. A kernel's `Inputs`
+names, by glob, the repo files its build reads besides its own, such as the keys its fragment points
+the kernel at.
 
 A kernel's or module's key holds what its build reads, not the files saying it: the options its
 defconfig and fragments end up setting, the commit its source resolves to, the patches it applies,

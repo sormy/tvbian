@@ -60,6 +60,24 @@ class KernelRepo(unittest.TestCase):
         return recipe.every(self.root)
 
 
+class Transitional(KernelRepo):
+    def test_a_module_takes_it_and_a_kernel_does_not(self) -> None:
+        self.write("packages/modules/wifi/recipe", WIFI + "Transitional: the kernel builds it\n")
+        module = self.load("packages/modules/wifi")
+        self.assertEqual(module.fields[recipe.TRANSITIONAL], "the kernel builds it")
+        kernel_recipe = self.root / "packages/kernel/box/recipe"
+        kernel_recipe.write_text(kernel_recipe.read_text() + "Transitional: no\n")
+        with self.assertRaises(recipe.RecipeError):
+            self.load("packages/kernel/box")
+
+    def test_its_package_depends_on_the_new_kernel_and_says_why(self) -> None:
+        fields = kernel.transitional_fields(
+            "wifi", "7.3.9-tvb-box", "7.3.9-2", "the kernel builds it"
+        )
+        self.assertIn("Depends: linux-image-7.3.9-tvb-box (= 7.3.9-2)\n", fields)
+        self.assertIn(" Empty: the kernel builds it. Safe to remove.\n", fields)
+
+
 class Load(KernelRepo):
     def test_series_places_each_patch(self) -> None:
         box = self.load("packages/kernel/box")

@@ -15,7 +15,7 @@ from tvb_build import linux
 from tvb_build.build import environment
 from tvb_build.config import Config
 from tvb_build.plan import INPUTS_FIELD
-from tvb_build.recipe import MAKE_ARGS, SUBDIRS, TREE_ROOT, Recipe, RecipeError
+from tvb_build.recipe import MAKE_ARGS, SUBDIRS, TRANSITIONAL, TREE_ROOT, Recipe, RecipeError
 from tvb_build.source import LINUX_MAKEFILE, GitSource, linux_version
 
 ARCHITECTURE = "arm64"
@@ -29,6 +29,16 @@ UNSHIPPED = "linux-libc-dev_"
 MERGE_CONFIG = "scripts/kconfig/merge_config.sh"
 MODULE_MODE = 0o644
 SCRIPT_MODE = 0o755
+
+
+def transitional_fields(driver: str, krel: str, version: str, reason: str) -> str:
+    """An empty driver package's control fields: it holds the slot until an upgrade drops it."""
+    return (
+        f"Depends: linux-image-{krel} (= {version})\n"
+        f"Section: kernel\nPriority: optional\n"
+        f"Description: TVBian's {driver} driver for Linux {krel}, now the kernel's own\n"
+        f" Empty: {reason}. Safe to remove.\n"
+    )
 
 
 def patch(tree: Path, series: list[tuple[str, Path]]) -> None:
@@ -133,10 +143,19 @@ class KernelBuild:
     def module_deb(self, driver: Recipe) -> None:
         """A vendor driver with no road upstream, built against the kernel's tree, not imported
         into it; its package depends on that kernel's exact build."""
+        name = f"tvb-{driver.name}-modules-{self.krel}"
+        if TRANSITIONAL in driver.fields:
+            root = self.stage / "packages" / name
+            (root / "DEBIAN").mkdir(parents=True)
+            reason = driver.fields[TRANSITIONAL]
+            self.package(
+                root, name, transitional_fields(driver.name, self.krel, self.version, reason)
+            )
+            print(f"✓ {name}: transitional, empty")
+            return
         source = self.stage / "modules" / driver.name
         driver.upstream.unpack(source)
         patch(source, driver.series())
-        name = f"tvb-{driver.name}-modules-{self.krel}"
         root = self.stage / "packages" / name
         installed = root / "usr/lib/modules" / self.krel / "updates" / f"tvb-{driver.name}"
         installed.mkdir(parents=True)
