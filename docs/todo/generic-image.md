@@ -20,6 +20,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       board tree, no DDR blob. The eMMC's factory idbloader trains DRAM and loads the card's FIT; a
       step that needs the DDR init reads it from that idbloader, never from the image. First probed
       from the 3518's SD card, its eMMC still Android.
+- [ ] **A Rockchip router where the SPL would start BL31**: the FIT's only configuration names it as
+      the firmware; it reads the SoC from the ATAGs the box's own loader left at 2 MiB - 8 KiB
+      (`ATAG_SOC_INFO` where written, else `ATAG_SERIAL`'s UART base), copies that SoC's BL31 and
+      U-Boot from the FIT to their load addresses, and starts that BL31. The vendor SPL takes the
+      first configuration whatever the SoC (`docs/generic-image/worklog.md`), so the FIT cannot
+      choose. RK3528 first; another SoC built and checked on the host, untested.
 - [ ] **`./build.sh image unified`, a card for every RK3528 box**: no board's files; the
       `rk35xx-next2` kernel, every radio's firmware, `u-boot-tvb-rockchip`'s FIT at sectors 16384
       and 20480, the rules blob in `/boot/dtcx`, an extlinux entry with no tree line, so it boots

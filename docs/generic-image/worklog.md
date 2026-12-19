@@ -163,3 +163,21 @@ box of its family where the board is not here:
 | M20 (GXL)                         | no 2 GiB `reg`                 | U-Boot boots, 20 min of `stress-ng`      |
 | M20 (GXL)                         | sound card `HDMI`              | booted, the source held at I2S           |
 | R69-1, H96 Max RK3528 next2, X98H | bytes only                     | no change in meaning                     |
+
+## 2026-12-19 — Rockchip: how a card could pick its SoC's U-Boot
+
+Read in `rockchip-linux/u-boot` `next-dev` (1c535d6), the source the vendor SPLs come from:
+
+- **The vendor SPL takes the first FIT configuration.** `fit_find_config_node()` returns the first
+  configuration `board_fit_config_name_match()` accepts, and Rockchip's
+  (`arch/arm/mach-rockchip/spl.c`) accepts every one: "Just empty function now - can't decide what
+  to choose". A FIT with a configuration per SoC therefore always boots the first: routing needs
+  code of our own, run where the SPL would start BL31.
+- **ATAGs are left in DRAM at 2 MiB - 8 KiB** (`ATAGS_OFFSET` in `rk_atags.h`), a chain from
+  `ATAG_CORE` (`0x54410001`). The SPL reads `ATAG_SERIAL` (`0x54410050`) from the stage before it,
+  the DDR init: its `addr` is the debug UART's base, which differs by SoC (RK3528's `0xff9f0000`).
+  DRAM starts at 0 on every Rockchip arm64 SoC, so a router can read the chain on any of them
+  without touching a register the SoC may lack.
+- **`ATAG_SOC_INFO` (`0x54410057`, `name` the SoC in hex, `0x3528`) is written in source only by
+  RV1126's DDR driver.** Whether the closed DDR blobs of other SoCs write it is unknown. Next: dump
+  the ATAG chain on the 3518 at its first boot of `u-boot-tvb-rockchip` (`md 0x1fe000`).
