@@ -47,11 +47,15 @@ ophub's kernel patches lives here, not on its family's page. Ranked as everywher
       imported patches that touch its code, then its own probe before and after on the same box.
       None measured yet (2026-12-18).
 
-- [ ] **Rockchip's 34 swept patches that conflict on 7.3, ported to next2**: 20 touch a file our
-      series changes and 14 need rebasing where upstream changed under them. Of the 109, 11 are
-      adopted and 64 in 7.3 already: 42 found by their subjects in mainline's 6.18..7.3.9 history
-      (2026-12-18, exact matches only), the rest by reading 7.3. LibreELEC's HDPTX PHY HDMI 2.1
-      (FRL) series and its S/PDIF series are in 7.3 already in a later form (2026-12-18: 7.3.9's
+- [ ] **Rockchip's 17 swept patches that conflict on 7.3, ported to next2 by hand**: of the 34 open,
+      16 are in next2 since 2026-12-19, 13 of them adapted where only their added lines' place had
+      moved, and `0059` (PCI BARs) is in our tree. Left, each changing lines our tree has otherwise:
+      `rk3562-0030` (rkvdec VDPU382, our `rkvdec_device_run()` reworked), the dw-hdmi-qp postings
+      `0111`–`0113`, `0182`, `0184`, PCIe `0141`, `0145`, `0146`, `0148`, rkvdec VP9 `0160`, `0178`,
+      `0180`, the RK3576/RK3562 sdhci DLL `0013`, `0014`, RGA2e `0032` and `media-0003`. Of the 109,
+      11 are adopted and 64 in 7.3 already: 42 found by their subjects in mainline's 6.18..7.3.9
+      history (2026-12-18, exact matches only), the rest by reading 7.3. LibreELEC's HDPTX PHY HDMI
+      2.1 (FRL) series and its S/PDIF series are in 7.3 already in a later form (2026-12-18: 7.3.9's
       `phy-rockchip-samsung-hdptx.c` has FRL and no `hw_rate`; its `rockchip_spdif.c` has
       `dev_err_probe`, `S32_LE`, IEC958 status and `set_sysclk`). "Touches ours" says nothing of
       purpose: read each beside ours. Of those read (2026-12-18): LibreELEC's colour-format and

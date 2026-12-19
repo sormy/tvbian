@@ -104,3 +104,10 @@ CONFIG_DRM_ACCEL_ROCKET=m
 # front-panel LED controllers: the TM16xx auxdisplay driver, upstream-posted
 CONFIG_TM16XX_I2C=m
 CONFIG_TM16XX_SPI=m
+# the swept Rockchip drivers, for SoCs our boxes lack: built so they compile
+CONFIG_CRYPTO_DEV_ROCKCHIP=m
+CONFIG_CRYPTO_DEV_ROCKCHIP_TRNG=y
+CONFIG_VIDEO_ROCKCHIP_IEP=m
+CONFIG_ARM_RK3328_DMC_DEVFREQ=m
+CONFIG_ROCKCHIP_CSU=m
+CONFIG_ARM_RK3562_DMC_DEVFREQ=m
