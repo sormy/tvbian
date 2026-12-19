@@ -1777,6 +1777,7 @@
 				vqmmc-supply = <&vcc_3v3>;
 				max-frequency = <50000000>;
 				keep-power-in-suspend;
+				cap-sdio-irq;
 			};
 
 			usb2_phy0: phy@78000 {

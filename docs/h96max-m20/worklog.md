@@ -3329,3 +3329,7 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - The same without the fact, which only adds `cap-sdio-irq` on `mmc@70000`: the first kexec left the
   box unreachable for over 8 minutes, as on 2026-12-18 (that prototype predates the fact). Neither
   the lockup detectors nor the trial guard reset it; strip port 1 was cycled, pstore empty.
+- The same tree with `modprobe.blacklist=mt7663s,btmtksdio`: unreachable again after the kexec,
+  once. Neither MT7668 driver loads there, so the hang is the host's side with `cap-sdio-irq`.
+- `cap-sdio-irq` is kept out by the board's patch again, as before 2026-12-18; the fact rule that
+  did it stays in `facts.defaults.conf`, commented, until its todo decides.

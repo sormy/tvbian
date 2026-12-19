@@ -10,6 +10,15 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **`cap-sdio-irq` on the M20's SDIO host: a driver fix or a translator rule.** The factory's
+      caps ask for it, the translator writes it, and with it the box hangs at boot on 6.18.68,
+      beyond the lockup detectors and the trial guard (2026-12-19, `docs/h96max-m20/worklog.md`). It
+      hung with `mt7663s` and `btmtksdio` blacklisted too, once: the host's side, `meson-gx-mmc`,
+      not the MT7668 patches. Today the board's patch deletes it; the rule that would,
+      `sdio=037a:7608     mmc@70000 cap-sdio-irq none`, sits commented in `facts.defaults.conf`.
+      Either the kernel takes the interrupt as the vendor's does, and the tree keeps it; or a rule
+      drops it, keyed by the platform (GXL's SDIO host) or by the radio (the MT7668), whichever the
+      cause proves to be. Next: the blacklisted run repeated, then serial on the hang.
 - [ ] GXL's `detect` marker for S905X and S905W vendor trees: `amlogic,meson-gxlx-periphs-pinctrl`
       marks the S905L only, and the S905X's vendor compatible is mainline's too.
 - [ ] A U-Boot command that finds the stock tree on the eMMC, translates it, and boots with it;
