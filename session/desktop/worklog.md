@@ -2099,3 +2099,6 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   geometry, so that column is ignored.
 - At 2256x1504 Sunshine captured 1120x752, not 1080p (its log): the earlier 55.4 of 58.5 is a
   smaller picture, not a like-for-like baseline. `wbcopy` there refused 1920x1080 and 1616x1080.
+- More `wbcopy` sizes on the 4K screen: 3840x2160 40.0 a second, copy 13.0 ms mean, 0 refused;
+  1920x1080 40.0, 15.3 ms; 2560x1440 refused every copy. The writeback takes the output whole or
+  halved, and four times the pixels keep the same rate.

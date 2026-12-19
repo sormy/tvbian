@@ -647,8 +647,9 @@ to probe:
       of frames lost to the network, not the box: its socket, queue and driver drop 0.03 %), 42.8 to
       50.1 new pictures a second, while the box's `mpv` drops 12 in 30 s (`stream.py`, 2026-12-18).
       The writeback is the limit: `research/writeback-capture-rate`'s `wbcopy`, NV12 1920x1080 from
-      the 4K screen, 39.3 to 40.1 captures a second, 15.7 ms a copy, one or two in flight; 960x540
-      is refused. A copy fits one refresh, so the rate may be a commit taking two refreshes, as on
+      the 4K screen, 39.3 to 40.1 captures a second, 15.7 ms a copy, one or two in flight; the whole
+      3840x2160 the same, 40.0, 13.0 ms a copy, so the rate is not bandwidth; 960x540 and 2560x1440
+      are refused. A copy fits one refresh, so the rate may be a commit taking two refreshes, as on
       the H313 before `0836`, rather than the hardware: labwc's flips during a capture would show
       it.
 - [ ] **Sunshine streams the M20's desktop at full rate**: on 6.18.68-1, 2256x1504 (test EDID), HEVC
