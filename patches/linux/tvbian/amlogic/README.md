@@ -6,20 +6,19 @@ brings it from upstream.
 A row naming Armbian's or LibreELEC's patch points at `../../armbian/amlogic/` or
 `../../libreelec/amlogic/`, where it lives; the rest are ours, here.
 
-| Patch                                                 | Holds                                             | Upstream                                  |
-| ----------------------------------------------------- | ------------------------------------------------- | ----------------------------------------- |
-| `0001`                                                | `meson-gx-socinfo`: GXLX2 `0x2a`, S905L3          | not sent; linux-amlogic list              |
-| `0002`                                                | staging `vdec` from meson-sm1-codecs              | not for upstream                          |
-| `0003`                                                | `venc`: DMT modes up to 3840x2160                 | `26ce0b87a815`, 6.19                      |
-| `0005`                                                | `dw-hdmi`: the regmap ends at the DWC             | upstream in 7.3.10 (`0x7e12`); 6.18 alone |
-| `0006`                                                | `dw-hdmi`: AVI colorimetry from `Colorspace`      | `linux/libreelec/allwinner/0260`'s half   |
-| `0007`                                                | meson HDMI: the `Colorspace` property             | not sent                                  |
-| `0011`                                                | `gx-card`: the FIFO starts after the encoder      | not sent; 7.3 only                        |
-| `0012`                                                | AIU: IEC958 subframes to HDMI over I2S            | not sent; `7.3/` for 7.3                  |
-| `0013`                                                | `card-utils`: the card from the device at remove  | not sent; both kernels                    |
-| `0014`                                                | `gxbb`: both Mali branches on while the mux moves | not sent; both kernels                    |
-| `general-drm-dw-hdmi-call-hdmi_set_cts_n-after-clock` | `dw-hdmi`: audio CTS/N once its clock runs        | Armbian `meson64`                         |
-| `general-irqchip-meson-gpio-allow-wakeup`             | `meson-gpio`: a GPIO interrupt wakes the system   | Armbian `meson64`                         |
+| Patch                                                 | Holds                                             | Upstream                                |
+| ----------------------------------------------------- | ------------------------------------------------- | --------------------------------------- |
+| `0001`                                                | `meson-gx-socinfo`: GXLX2 `0x2a`, S905L3          | not sent; linux-amlogic list            |
+| `0002`                                                | staging `vdec` from meson-sm1-codecs              | not for upstream                        |
+| `0003`                                                | `venc`: DMT modes up to 3840x2160                 | `26ce0b87a815`, 6.19                    |
+| `0006`                                                | `dw-hdmi`: AVI colorimetry from `Colorspace`      | `linux/libreelec/allwinner/0260`'s half |
+| `0007`                                                | meson HDMI: the `Colorspace` property             | not sent                                |
+| `0011`                                                | `gx-card`: the FIFO starts after the encoder      | not sent; 7.3 only                      |
+| `0012`                                                | AIU: IEC958 subframes to HDMI over I2S            | not sent; `7.3/` for 7.3                |
+| `0013`                                                | `card-utils`: the card from the device at remove  | not sent; both kernels                  |
+| `0014`                                                | `gxbb`: both Mali branches on while the mux moves | not sent; both kernels                  |
+| `general-drm-dw-hdmi-call-hdmi_set_cts_n-after-clock` | `dw-hdmi`: audio CTS/N once its clock runs        | Armbian `meson64`                       |
+| `general-irqchip-meson-gpio-allow-wakeup`             | `meson-gpio`: a GPIO interrupt wakes the system   | Armbian `meson64`                       |
 
 ## 0001
 
