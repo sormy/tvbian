@@ -93,7 +93,6 @@ the rest are LibreELEC's own, unposted.
 | `amlogic-0133-drm-bridge-dw-hdmi-always-enable-the-HDCP-keep-out-w.patch` |              | drm/bridge: dw-hdmi: always enable the HDCP keep-out window                    |
 | `amlogic-0134-drm-bridge-dw-hdmi-implement-the-HDR-DRM-infoframe-c.patch` |              | drm/bridge: dw-hdmi: implement the HDR DRM infoframe callbacks                 |
 | `amlogic-0136-drm-meson-overlay-fix-the-Amlogic-FBC-memory-saving-.patch` |              | drm/meson: overlay: fix the Amlogic FBC memory saving mode check               |
-| `amlogic-0137-drm-meson-plane-expose-the-pixel-blend-mode.patch`          |              | drm/meson: plane: expose the pixel blend mode                                  |
 | `amlogic-0153-dt-bindings-media-amlogic-gx-vdec-update-maintainers.patch` |              | dt-bindings: media: amlogic,gx-vdec: update maintainers                        |
 | `amlogic-0154-dt-bindings-media-amlogic-gx-vdec-VP9-is-not-availab.patch` |              | dt-bindings: media: amlogic,gx-vdec: VP9 is not available on GXBB and GXLX     |
 | `amlogic-0157-ASoC-meson-card-expose-internal-PCM-controls-on-the-.patch` |              | ASoC: meson: card: expose internal PCM controls on the front-ends              |

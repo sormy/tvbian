@@ -567,3 +567,7 @@ reason = "reverts an upstream fix: we follow mainline"
 [[declined]]
 subject = "tm16xx driver from Jean-François Lessard rebase upon 6.19"
 reason = "Armbian's older snapshot of the TM16xx driver; every kernel takes the upstream-posted v6 series or its backport"
+
+[[declined]]
+subject = "drm/meson: plane: expose the pixel blend mode"
+reason = "with it, meson64-next's page flips fail: display.py's pacing on the M20 refuses every commit from the 134th, errno 22 (2026-12-19, bisected to this patch); without it they pass"
