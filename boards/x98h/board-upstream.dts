@@ -101,6 +101,10 @@
  *     "allwinner,sun50i-h616-sid"
  *   patches/linux/armbian/allwinner/dt-bindings-display-dw-hdmi-add-sun55i-a523-and-sound-dai-cells.patch:
  *     "allwinner,sun50i-h6-dw-hdmi"
+ *   patches/linux/posted/common/tm16xx-v6-3-dt-bindings-auxdisplay-add-titan-micro-electronics-t.patch:
+ *     "titanmec,tm1628", "wxicore,aip1628"
+ *   patches/linux/posted/common/tm16xx-v6-7-auxdisplay-tm16xx-add-support-for-spi-based-controll.patch:
+ *     "titanmec,tm1628"
  * Left out, the distribution's, not the board's:
  *   /reserved-memory/ramoops@7e000000
  */
