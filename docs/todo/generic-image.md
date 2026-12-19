@@ -110,6 +110,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       from the same file. `tools/dtcx/bases/facts.defaults.conf` writes `bt_antenna = <2>` on
       `alone`, `<1>` on `shared`; with neither, the driver runs shared and warns. Stock's factory
       trees set no `bt_antenna`.
+- [ ] A front panel from the vendor's node, as a conversion: `amediatech,yxt_vfd` (x98h),
+      `rockchip,fd655_dev` (H96 Max RK3528), `amlogic, fd628_dev` (HK1); the segment map from
+      stock's driver.
 
 ## Low
 
@@ -117,9 +120,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       menu on HDMI, its trade-offs reviewed first; a held key on the remote that enters the boot
       ROM's loader (maskrom, FEL or Amlogic's burning mode) or boots from USB. Mainline U-Boot has
       no IR input: a NEC decoder per family's IR block, its map from `/boot/tvb/remote.conf`.
-- [ ] A front panel from the vendor's node, as a conversion: `amediatech,yxt_vfd` (x98h),
-      `rockchip,fd655_dev` (H96 Max RK3528), `amlogic, fd628_dev` (HK1); the segment map from
-      stock's driver.
 - [ ] The per-board images retired, once: every family ships a mainline kernel (RK3528's is the
       vendor's 6.1 today), H616's first stage reads the box's DRAM settings, and known boxes switch
       to their own package. Until then `./build.sh image <board>` is the generic image with that
