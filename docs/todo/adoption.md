@@ -18,10 +18,10 @@ ophub's kernel patches lives here, not on its family's page. Ranked as everywher
       Armbian's 9 staging-decoder fixes are superseded by `meson-codecs` (`declined.toml`), and 7
       are in meson64-next, adapted where only their added lines' place had moved (2026-12-19); none
       of the 55 is in mainline by subject (2026-12-18), so each is read beside ours. Two need the
-      owner's call first, decided 2026-12-18 (below). Then: the dw-hdmi hotplug rework (`FROMLIST`,
-      IRQ halves merged, a scheduled HPD worker) beside the M20's phantom hotplug (`h96max-m20.md`);
-      the AIU, AUDIN and S/PDIF audio work (~7) beside our IEC958 patches; rtw88 SDIO (6), retried
-      in order; socinfo and board trees (~7).
+      owner's call first, decided 2026-12-18 (below). The dw-hdmi HPD rework (`0064`, `0068`,
+      `0075`, `0076`) is declined: ported, it made the M20's boot flap worse. Left: the AIU, AUDIN
+      and S/PDIF audio work (~7) beside our IEC958 patches; rtw88 SDIO (6), retried in order;
+      socinfo and board trees (~7).
 
 - [ ] **The mainline kernels carry every patch the other trees have for their family** (Armbian,
       LibreELEC, CoreELEC, ophub); Armbian first: every patch in its `patch/kernel/archive/`
