@@ -1072,3 +1072,19 @@
 
 - `mode-maskrom` now comes from the vendor 6.1 defaults: `reboot maskrom` is Rockchip's generic
   path, untested on this box, not known broken. The tree gains only that property (`semdiff.py`).
+
+## 2026-12-18 — the front panel by the kernel's own TM16xx driver
+
+- Baseline on the stock 6.1.172 with the out-of-tree `tvb-tm16xx`: `display` and `display::colon`,
+  `num_chars` 4, `brightness` 3, `scroll_step_ms` 500, the clock in `message`, `tm16xx-i2c` bound.
+- 6.12.69, installed with the default kept on 6.1 and entered by `kexec_once.py`: `tm16xx`,
+  `tm16xx_i2c` and `line-display` from `kernel/drivers/auxdisplay/`, the same attributes plus
+  `max_brightness` 8, `message` takes `TEST`, the colon follows writes.
+- 7.3.9 next2 entered by kexec from that 6.12 never came up: no 7.3.9 boot in the journal, the
+  watchdog back on 6.1 about 90 s later. Entered from the 6.1 default it was up in about 45 s, so
+  the hang is the 6.12-to-7.3 kexec alone, not repeated. On 7.3.9 the panel matches 6.12.
+- A `tm16xx_spi.ko` in 7.3.9's `updates/tvb-tm16xx`, copied from a Mac on 2026-12-14 and owned by no
+  package, shadowed the in-tree module; removed, `depmod` run.
+- The new 6.1.172 by `kexec_once.py --kernel=` from its package, untouched on disk; its in-tree
+  modules loaded by hand over the old ones (`matrix-keymap` first): the panel matches 6.12.
+- The colon reading 0 just after writing 1 is `tvb-front-panel.timer` blinking it each half second.

@@ -5,6 +5,10 @@ ophub's kernel patches lives here, not on its family's page. Ranked as everywher
 
 ## Low
 
+- [ ] ⚡ **`tvb-tm16xx` deleted the release after its empty transitional package ships**: its
+      recipe, its `series` and `patches/tm16xx/`. Every kernel builds the TM16xx driver itself; the
+      empty package only carries `apt upgrade` over.
+
 - [ ] **Every kernel retested on every board of its family, once adoption is done** (owner's call,
       2026-12-18): the last step of this page, after the conflicts, the build failures, the 6.x
       backports and the TM16xx switch. Each kernel by `kexec_once.py` on each of its family's boxes,
@@ -14,18 +18,6 @@ ophub's kernel patches lives here, not on its family's page. Ranked as everywher
       LibreELEC's new Amlogic decoder driver (~16 patches) beside ours on `meson64-next`, run the VA
       suite on the M20 against each, and compare what decodes, its pictures and its rates; the owner
       decides from that. Not posted upstream, so either way the evidence decides.
-- [ ] **TM16xx by the upstream-posted driver, every kernel** (owner's call, 2026-12-18): adopt
-      LibreELEC's `FROMLIST(v6)` auxdisplay TM16xx driver (4 patches) on every kernel and retire our
-      out-of-tree `tvb-tm16xx`: each board's tree moved to its binding, and `tvb-front-panel` to its
-      interfaces, each panel checked on its box. State (2026-12-18): 7.3 builds the posted series as
-      it stands; 6.18 takes mainline's 7 `linedisp` commits (6.19's attribute attachment, two later
-      fixes) before it, all applying clean; Rockchip's 6.1 and 6.12 miss more of `linedisp`'s
-      history, so each takes one backport patch of Lessard's `tm16xx-display` at our pin (driver,
-      7.3's `line-display`, `tm16xx_compat.h`), the same code `tvb-tm16xx` builds there today. It
-      lands in one set with `tvb-tm16xx` as a `Transitional` module (tvb-build's, 0788a284) and
-      Armbian's older in-tree copy in `next2` declined; my diff of the series and fragment lines
-      waits outside the tree. Panel checked on the HK1 alone, fd650 digits.
-
 - [ ] **Amlogic's 55 swept patches that conflict on 7.3, ported to meson64-next**: none is in
       mainline by subject (2026-12-18), so each is read beside ours. Two need the owner's call
       first, decided 2026-12-18 (below). Then: the dw-hdmi hotplug rework (`FROMLIST`, IRQ halves
