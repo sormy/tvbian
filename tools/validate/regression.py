@@ -281,7 +281,8 @@ def kernel_debs(
 ) -> list[str]:
     """Each release's newest-built kernel image and, of its very version, the out-of-tree modules
     of each family the box has and each kernel metapackage it has, whose release pins its image's
-    version: one build of each, where several sit side by side."""
+    version: one build of each, where several sit side by side. A metapackage depends on every
+    module package of its image's build, so with one, every such module comes."""
     wanted, names = [], {d.name for d in debs}
     for release in releases:
         images = [d for d in debs if d.name.startswith(f"linux-image-{release}_")]
@@ -290,11 +291,20 @@ def kernel_debs(
         image = max(images, key=lambda d: d.stat().st_mtime)
         version = image.name.split("_")[1]
         wanted.append(image.name)
-        for family in {f.split("-modules-")[0] for f in families}:
-            module = f"{family}-modules-{release}_{version}_arm64.deb"
-            if any(d.name == module for d in debs):
-                wanted.append(module)
-        wanted += [n for meta in metas if (n := f"{meta}_{version}_arm64.deb") in names]
+        built_metas = [n for meta in metas if (n := f"{meta}_{version}_arm64.deb") in names]
+        modules = {
+            n
+            for n in names
+            if re.fullmatch(
+                rf"tvb-.+-modules-{re.escape(release)}_{re.escape(version)}_arm64\.deb", n
+            )
+        }
+        if not built_metas:
+            installed = {
+                f"{f.split('-modules-')[0]}-modules-{release}_{version}_arm64.deb" for f in families
+            }
+            modules &= installed
+        wanted += sorted(modules) + built_metas
     return wanted
 
 

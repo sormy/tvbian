@@ -164,6 +164,29 @@ class KernelDebsTest(unittest.TestCase):
             regression.kernel_debs(debs, [r], []), [f"linux-image-{r}_7.3.7-0+local_arm64.deb"]
         )
 
+    def test_a_metapackage_brings_every_module_of_its_build(self) -> None:
+        """A module the box never had comes when the metapackage depends on it."""
+        r = self.RELEASE
+        meta = "linux-image-tvb-meson64"
+        debs = self.debs(
+            [
+                f"linux-image-{r}_6.18.69-1_arm64.deb",
+                f"{meta}_6.18.69-1_arm64.deb",
+                f"tvb-meson-venc-modules-{r}_6.18.69-1_arm64.deb",
+                f"tvb-tm16xx-modules-{r}_6.18.69-1_arm64.deb",
+                f"tvb-tm16xx-modules-{r}_6.18.68-1_arm64.deb",
+            ]
+        )
+        self.assertEqual(
+            sorted(regression.kernel_debs(debs, [r], [f"tvb-meson-venc-modules-{r}"], (meta,))),
+            [
+                f"linux-image-{r}_6.18.69-1_arm64.deb",
+                f"{meta}_6.18.69-1_arm64.deb",
+                f"tvb-meson-venc-modules-{r}_6.18.69-1_arm64.deb",
+                f"tvb-tm16xx-modules-{r}_6.18.69-1_arm64.deb",
+            ],
+        )
+
     def test_a_module_of_another_version_is_left(self) -> None:
         r = self.RELEASE
         debs = self.debs(
