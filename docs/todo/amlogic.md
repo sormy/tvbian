@@ -37,6 +37,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **`meson-codecs` as a stateless decoder** (owner's call, 2026-12-19): the same engines behind
+      V4L2's request API, as Allwinner's and Rockchip's mainline decoders, so FFmpeg's `v4l2request`
+      and the VA driver drive Amlogic as every other chip; every codec it decodes today kept,
+      mainline uAPI only. LibreELEC's `amvdec` as it stands: the appendix.
+
 - [ ] **GStreamer's 8-bit HEVC exact in every run on 7.3**: on the M20, 7.3.9 by `kexec_once.py`
       with neither the 2026-12-18 imports nor `meson-codecs` 0085/0086, one of two VA suite runs
       decoded `va.gstreamer.hevc-main`, `-slices` and `-scaling` at 9.5–9.7 dB, all 30 frames; the
@@ -197,6 +202,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       decoder back.
 
 ## Low
+
+- [ ] **LibreELEC's `amvdec` considered again, reworked, not as it stands** (owner's call,
+      2026-12-19): ours decodes more today. Its engine code is a reference for the stateless
+      `meson-codecs`; any of it taken needs mainline uAPI only and every codec ours has kept. What
+      was measured: the appendix.
 
 - [ ] **meson-vdec's HEVC stopped taking input once with both OUTPUT buffers queued**: one Chromium
       play on the M20, headless, 6.18.68 debug (2026-12-18): no CAPTURE buffer ready, 2 of the 4
@@ -476,3 +486,21 @@ commit, after the mode.
   `HEVC_STREAM_FIFO_CTL` 0x2000xxxx: bit 29 alone above the low 16 bits, which move with the fetch's
   fill (0x0808 to 0x4848). No hole size field shows beside bit 29 to widen; a guess at its bits is
   the next probe only with a register description.
+
+## Appendix: LibreELEC's `amvdec`, measured
+
+Its stateless decoder, tried 2026-12-18/19 on the M20 (`7.3.9-tvb-amvdec`, by kexec from 6.18.68):
+`meson64-next`'s series without `meson-codecs`, staging's decoder removed by hand, LibreELEC's
+`0140`–`0151`, `0155`, `0229`.
+
+| Check                    | Our `meson-codecs` (stateful)                  | `amvdec` (stateless)                                        |
+| ------------------------ | ---------------------------------------------- | ----------------------------------------------------------- |
+| Codecs                   | H.264, HEVC, VP9, MPEG-1/2/4, MJPEG            | H.264, HEVC, MPEG-2, VC-1 slices                            |
+| `video.py` decode suites | H.264 3840x2160, HEVC 4096x2304, VP9 3840x2160 | every case refused                                          |
+| uAPI                     | mainline                                       | `AM21B`/`AM21C`, VC-1, MPEG-4/H.263 stateless: not mainline |
+
+- Our FFmpeg's `v4l2request` fails at
+  `Failed to select a CAPTURE format S264 ... Invalid argument (22)`: it takes no `NM12`, so nothing
+  decodes.
+- Its own uAPI patches `0140`–`0144` are needed for the driver to compile.
+- Its only output format is `NM12`.

@@ -3304,3 +3304,18 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   `kexec_once.py --tree`, the two files installed by hand. After boot `AIU HDMI CTRL SRC` reads I2S.
   Set to DISABLED, `systemctl restart alsa-restore` brings back I2S; set to DISABLED again,
   `udevadm trigger --action=add` on `controlC0` brings back I2S.
+
+## 2026-12-19 — LibreELEC's `amvdec` beside `meson-codecs`
+
+- Baseline, `meson64-next` 7.3.9 by `kexec_once.py` from 6.18.68: `video.py --engine meson`, the
+  decoder suites. H.264 to 3840x2160 at 24.5 fps, HEVC to 4096x2304 at 51.6, VP9 to 3840x2160 at
+  73.3, MPEG-2 to 4000x2250, MPEG-4 to 2048x2048, MJPEG to 4096x4096.
+- Trial `7.3.9-tvb-amvdec`: the same series without `meson-codecs`, staging's decoder removed by
+  hand (`0139` deletes the files as LibreELEC's earlier patches left them), LibreELEC's
+  `0140`–`0151`, `0155`, `0229`. Without `0140`–`0144`, its own uAPI, the driver does not compile.
+- Entered by `kexec_once.py --kernel=` from 6.18.68: `meson_amvdec` binds `video0` with
+  `/dev/media0`. Output formats `S264`, `S265`, `MG2S`, `SVC1`; capture `NM12` only. No VP9.
+- `video.py --engine sunxi` (`v4l2request`): every case refused. By hand, our FFmpeg stops at
+  `Failed to select a CAPTURE format S264 of /dev/video0: Invalid argument (22)`.
+- Owner's call: `meson-codecs` to become stateless (Medium, `amlogic.md`); `amvdec` considered again
+  only reworked (Low). The box is back on 6.18.68, the trial's files removed.

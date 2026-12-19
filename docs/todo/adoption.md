@@ -14,10 +14,6 @@ ophub's kernel patches lives here, not on its family's page. Ranked as everywher
       backports and the TM16xx switch. Each kernel by `kexec_once.py` on each of its family's boxes,
       its bring-up checks and suites, and every number set against its last run.
 
-- [ ] **LibreELEC's `amvdec`, evaluated beside `meson-codecs`** (owner's call, 2026-12-18): build
-      LibreELEC's new Amlogic decoder driver (~16 patches) beside ours on `meson64-next`, run the VA
-      suite on the M20 against each, and compare what decodes, its pictures and its rates; the owner
-      decides from that. Not posted upstream, so either way the evidence decides.
 - [ ] **Amlogic's 55 swept patches that conflict on 7.3, ported to meson64-next**: none is in
       mainline by subject (2026-12-18), so each is read beside ours. Two need the owner's call
       first, decided 2026-12-18 (below). Then: the dw-hdmi hotplug rework (`FROMLIST`, IRQ halves
