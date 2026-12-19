@@ -19,6 +19,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
+- [ ] **meson64-next's page flips fail**: `display.py`'s `pacing`, 60 s of flip-paced nonblocking
+      commits on the M20, ends 817,742 of 817,806 commits failed on 7.3.9 (2026-12-19); 7.3.7 passed
+      it on 2026-12-03, 3,601 at 60/s, none failed, and 6.18.68 passes it today. The same run
+      refuses a PQ and an HLG InfoFrame (errno 13, then 22), passed on 6.18.68, and crashes in
+      `deep_colour`'s `set_mode`. Next: 7.3.9 without the 2026-12-18 Amlogic imports, then 7.3.7
+      with them.
+
 - [ ] **meson-vdec's single-buffer NV12 on GXLX2, at the layout it writes**: Chromium's own V4L2
       decoder decodes zero-copy only into `NV12`, and GXLX2 offered `NM12` alone, its single-buffer
       format once reporting the visible height while chroma sat after the coded one. meson-codecs
