@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """A Moonlight stream of the box's desktop, from the host, while the box plays a synthetic clip:
 Moonlight's frames received, decoded and shown a second, the frames the network dropped, the box's
-latency and Moonlight's waits for a keyframe; Sunshine's keyframe requests, import failures and
-capture or encoder rebuilds; its sound's period in PipeWire and the cycles missed. On macOS,
-Moonlight's window recorded: each frame's number, drawn in bars across the clip's top, read back to
-find frames older than the one before, frames torn, and the new pictures a second. Then a stream
-asked while the box's output is off: Sunshine refuses it and keeps running, and the output comes
-back on.
+latency and Moonlight's waits for a keyframe; the clip's frames the box's player dropped; Sunshine's
+keyframe requests, import failures and capture or encoder rebuilds; its sound's period in PipeWire
+and the cycles missed. On macOS, Moonlight's window recorded: each frame's number, drawn in bars
+across the clip's top, read back to find frames older than the one before, frames torn, and the new
+pictures a second. Then a stream asked while the box's output is off: Sunshine refuses it and keeps
+running, and the output comes back on.
 
 On the host, with Moonlight paired with the box's Sunshine:
   stream.py --box root@<box> [--seconds 30]
@@ -43,6 +43,26 @@ CLIP = REPO / "build/validate/stream/numbered-1080p60.mp4"
 CLIP_SECONDS = 30
 BOX_CLIP = "/var/tmp/tvb-stream-clip.mp4"
 LOCKER = "swaylock"
+PLAYER_SOCKET = "tvb-stream-mpv.sock"
+PLAYER_DROPS = """
+import json, socket, sys, time
+ask = b'{"command": ["get_property", "frame-drop-count"]}\\n'
+last = total = 0
+while True:
+    try:
+        with socket.socket(socket.AF_UNIX) as player:
+            player.connect(sys.argv[1])
+            player.sendall(ask)
+            now = json.loads(player.recv(4096).splitlines()[0]).get("data") or 0
+    except OSError:
+        break
+    total += now - last if now >= last else now
+    last = now
+    with open(sys.argv[2], "w") as out:
+        out.write(str(total))
+    time.sleep(0.5)
+"""
+PLAYER_DROPS_FILE = "tvb-stream-drops"
 SUNSHINE_UNIT = "app-dev.lizardbyte.app.Sunshine.service"
 SUNSHINE_LOG = ".config/sunshine/sunshine.log"
 FIRST_PACKET_TIMEOUT_S = 30
@@ -247,6 +267,20 @@ class Desktop:
         found = AUDIO_SINK.findall(self.as_user("pw-top -b -n 2"))
         return (int(found[-1][0]), int(found[-1][1])) if found else None
 
+    def count_player_drops(self) -> None:
+        """Sums the clip's mpv drops, whose count restarts at each loop, until mpv quits."""
+        script = shlex.quote(PLAYER_DROPS)
+        out = f"{self.runtime}/{PLAYER_DROPS_FILE}"
+        poller = f"setsid python3 -c {script} {self.player_socket()} {out}"
+        self.as_user(f"rm -f {out}; {poller} </dev/null >/dev/null 2>&1 &")
+
+    def player_drops(self) -> int | None:
+        found = self.as_user(f"cat {self.runtime}/{PLAYER_DROPS_FILE} 2>/dev/null")
+        return int(found) if found.isdigit() else None
+
+    def player_socket(self) -> str:
+        return f"{self.runtime}/{PLAYER_SOCKET}"
+
     def locked(self) -> bool:
         return bool(self.run(f"pgrep -u {self.user} -x {LOCKER}"))
 
@@ -407,7 +441,8 @@ def stream(desktop: Desktop, host: str, seconds: int, work: Path) -> Iterator[tu
         with CLIP.open("rb") as clip:
             subprocess.run(SSH + [desktop.box, f"cat > {BOX_CLIP}"], stdin=clip, check=True)
     desktop.as_user(
-        f"setsid mpv --really-quiet --fs --loop --hwdec=auto {BOX_CLIP} >/dev/null 2>&1 </dev/null &"
+        f"setsid mpv --really-quiet --fs --loop --hwdec=auto"
+        f" --input-ipc-server={desktop.player_socket()} {BOX_CLIP} >/dev/null 2>&1 </dev/null &"
     )
     pid, start = desktop.sunshine_pid(), desktop.sunshine_log_lines()
     locked = desktop.locked()
@@ -417,6 +452,7 @@ def stream(desktop: Desktop, host: str, seconds: int, work: Path) -> Iterator[tu
             yield "desktop", f"failed: no picture within {FIRST_PACKET_TIMEOUT_S} s"
             return
         sink_at_start = desktop.audio_sink()
+        desktop.count_player_drops()
         recording = (
             Recording(seconds, work / "moonlight.mp4", moonlight.process.pid)
             if sys.platform == "darwin"
@@ -430,6 +466,7 @@ def stream(desktop: Desktop, host: str, seconds: int, work: Path) -> Iterator[tu
 
         streamed = wait_for(ended, seconds)
         sink_at_end = desktop.audio_sink()
+        drops = desktop.player_drops()
         rows = recording.rows(lambda window: order_points(desktop, window)) if recording else None
     finally:
         log = moonlight.stop()
@@ -439,6 +476,8 @@ def stream(desktop: Desktop, host: str, seconds: int, work: Path) -> Iterator[tu
     events = sunshine_events(streamed_log)
     found = ", ".join(f"{k} {v:g}" for k, v in (stats or {}).items())
     found += "; Sunshine " + ", ".join(f"{k} {v}" for k, v in events.items())
+    if drops is not None:
+        found += f"; the box's player dropped {drops}"
     if streamed:
         yield "desktop", f"failed: Moonlight ended the stream early; {found}"
     elif stats is None or not stats.get("shown"):
