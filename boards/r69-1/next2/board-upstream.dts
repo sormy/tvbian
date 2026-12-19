@@ -430,9 +430,9 @@
 	sdio_pwrseq: sdio-pwrseq {
 		compatible = "mmc-pwrseq-simple";
 		pinctrl-names = "default";
+		pinctrl-0 = <&wifi_enable_h>, <&clkm1_32k_out>;
 		post-power-on-delay-ms = <200>;
 		reset-gpios = <&gpio3 RK_PB2 GPIO_ACTIVE_LOW>;
-		pinctrl-0 = <&wifi_enable_h>, <&clkm1_32k_out>;
 		status = "okay";
 	};
 

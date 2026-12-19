@@ -50,56 +50,6 @@
  		emac1: ethernet@5030000 {
  			compatible = "allwinner,sun50i-h616-emac1";
  			syscon = <&syscon>;
-@@ -1303,10 +1312,10 @@
- 			pinctrl-names = "default";
- 			pinctrl-0 = <&gmac1_pins_a>;
- 			phy-mode = "rmii";
-+			phy-handle = <&ac300_ephy>;
- 			allwinner,tx-delay-ps = <700>;
- 			allwinner,rx-delay-ps = <3100>;
- 			status = "okay";
--			phy-handle = <&ac300_ephy>;
- 
- 			mdio1: mdio {
- 				compatible = "snps,dwmac-mdio";
-@@ -1324,9 +1333,9 @@
- 					#address-cells = <1>;
- 					#size-cells = <0>;
- 					clocks = <&ac200_pwm_clk>;
-+					vcc-supply = <&reg_dldo1>;
- 					nvmem-cells = <&ephy_config>;
- 					nvmem-cell-names = "configuration";
--					vcc-supply = <&reg_dldo1>;
- 
- 					ac300_ephy: ethernet-phy@0 {
- 						compatible = "ethernet-phy-id0044.1400";
-@@ -1891,8 +1900,12 @@
- 		};
- 	};
- 
-+	/* ethernet aliases: U-Boot's stable MACs for EMAC1 and the Wi-Fi */
- 	aliases {
- 		serial0 = &uart0;
-+		ethernet0 = &emac1;
-+		ethernet1 = &sdio_wifi;
-+		bluetooth0 = &bt;
- 		serial1 = &uart1;
- 		serial2 = &uart2;
- 		serial3 = &uart3;
-@@ -1902,9 +1915,10 @@
- 		spi1 = &spi1;
- 		mmc0 = &mmc0;
- 		mmc2 = &mmc2;
--		ethernet0 = &emac1;
--		ethernet1 = &sdio_wifi;
--		bluetooth0 = &bt;
-+	};
-+
-+	chosen {
-+		stdout-path = "serial0:115200n8";
- 	};
- 
- 	cpus {
 @@ -2261,6 +2275,7 @@
  		};
  	};
@@ -132,12 +82,3 @@
  			gpios = <&pio 7 7 GPIO_ACTIVE_HIGH>;
  			default-state = "off";
  			retain-state-suspended;
-@@ -2303,8 +2321,4 @@
- 			gpios = <&pio 7 9 GPIO_ACTIVE_LOW>;
- 		};
- 	};
--
--	chosen {
--		stdout-path = "serial0:115200n8";
--	};
- };

@@ -145,12 +145,8 @@
 		};
 	};
 
-	/* ethernet aliases: U-Boot's stable MACs for EMAC1 and the Wi-Fi */
 	aliases {
 		serial0 = &uart0;
-		ethernet0 = &emac1;
-		ethernet1 = &sdio_wifi;
-		bluetooth0 = &bt;
 		serial1 = &uart1;
 		serial2 = &uart2;
 		serial3 = &uart3;
@@ -160,10 +156,9 @@
 		spi1 = &spi1;
 		mmc0 = &mmc0;
 		mmc2 = &mmc2;
-	};
-
-	chosen {
-		stdout-path = "serial0:115200n8";
+		ethernet0 = &emac1;
+		ethernet1 = &sdio_wifi;
+		bluetooth0 = &bt;
 	};
 
 	cpu_opp_table: opp-table-cpu {
@@ -309,6 +304,10 @@
 			gpios = <&pio 7 9 GPIO_ACTIVE_LOW>; /* PH9 */
 		};
 	};
+
+	chosen {
+		stdout-path = "serial0:115200n8";
+	};
 };
 
 &ac200_pwm_clk {
@@ -381,9 +380,9 @@
 	pinctrl-names = "default";
 	pinctrl-0 = <&gmac1_pins_a>;
 	phy-mode = "rmii";
-	phy-handle = <&ac300_ephy>;
 	allwinner,tx-delay-ps = <700>;
 	allwinner,rx-delay-ps = <3100>;
+	phy-handle = <&ac300_ephy>;
 	status = "okay";
 };
 

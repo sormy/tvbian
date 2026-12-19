@@ -14,16 +14,6 @@
  
  	aliases {
  		ethernet0 = &gmac0;
-@@ -2070,8 +2070,8 @@
- 	sdio_pwrseq: sdio-pwrseq {
- 		compatible = "mmc-pwrseq-simple";
- 		pinctrl-names = "default";
--		pinctrl-0 = <&wifi_enable_h>, <&clkm1_32k_out>;
- 		reset-gpios = <&gpio4 RK_PA4 GPIO_ACTIVE_LOW>;
-+		pinctrl-0 = <&wifi_enable_h>, <&clkm1_32k_out>;
- 	};
- 
- 	reserved-memory {
 @@ -3833,6 +3833,7 @@
  	ir-receiver {
  		compatible = "gpio-ir-receiver";

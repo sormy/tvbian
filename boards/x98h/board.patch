@@ -12,17 +12,6 @@
  
  	aliases {
  		serial0 = &uart0;
-@@ -70,6 +71,10 @@
- 		};
- 	};
- 
-+	chosen {
-+		stdout-path = "serial0:115200n8";
-+	};
-+
- 	cpus {
- 		#address-cells = <1>;
- 		#size-cells = <0>;
 @@ -582,6 +587,8 @@
  			#gpio-cells = <3>;
  			interrupt-controller;
@@ -141,12 +130,3 @@
  	wifi_pwrseq: pwrseq {
  		compatible = "mmc-pwrseq-simple";
  		clocks = <&rtc CLK_OSC32K_FANOUT>;
-@@ -2394,8 +2489,4 @@
- 			gpios = <&pio 7 9 GPIO_ACTIVE_LOW>;
- 		};
- 	};
--
--	chosen {
--		stdout-path = "serial0:115200n8";
--	};
- };

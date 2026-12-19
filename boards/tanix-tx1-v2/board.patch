@@ -131,16 +131,12 @@
  		serial1 = &uart1;
  		serial2 = &uart2;
  		serial3 = &uart3;
-@@ -1890,8 +1907,10 @@
+@@ -1890,8 +1907,6 @@
  		spi1 = &spi1;
  		mmc0 = &mmc0;
  		mmc2 = &mmc2;
 -		ethernet0 = &emac1;
 -		ethernet1 = &sdio_wifi;
-+	};
-+
-+	chosen {
-+		stdout-path = "serial0:115200n8";
  	};
  
  	cpus {
@@ -178,12 +174,3 @@
  			gpios = <&pio 7 6 GPIO_ACTIVE_HIGH>;
  			default-state = "on";
  			retain-state-suspended;
-@@ -2290,8 +2313,4 @@
- 			gpios = <&pio 7 9 GPIO_ACTIVE_LOW>;
- 		};
- 	};
--
--	chosen {
--		stdout-path = "serial0:115200n8";
--	};
- };

@@ -1909,10 +1909,6 @@
 		mmc2 = &mmc2;
 	};
 
-	chosen {
-		stdout-path = "serial0:115200n8";
-	};
-
 	cpus {
 		#address-cells = <1>;
 		#size-cells = <0>;
@@ -2312,5 +2308,9 @@
 			linux,code = <KEY_VENDOR>;
 			gpios = <&pio 7 9 GPIO_ACTIVE_LOW>;
 		};
+	};
+
+	chosen {
+		stdout-path = "serial0:115200n8";
 	};
 };
