@@ -26,6 +26,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       from the DDR init's report (where it leaves one: a probe), the eMMC's size and mode from the
       MMC core, the radio from its SDIO ID, the Ethernet's speed from the PHY. A value not found is
       left out, never guessed.
+- [ ] **The download key only where the stock tree puts it**: the unified U-Boot reads SARADC
+      channel 1, as mainline's `rockchip_dnl_key_pressed()` does and every RK3528 board here wires
+      it. On a box with nothing there and the line low, every boot would enter the download mode.
+      The channel and threshold from the stock tree's `adc-keys` key for recovery instead, none
+      found, no check.
 - [ ] **`dtcx`, a U-Boot command around `src/dtcx2`**: the stock tree from the eMMC (`dtcx2_stock`),
       `sys_config` where the boot package keeps it apart (`dtcx2_stock_config`), the radio's SDIO ID
       as the fact `sdio=<vendor:device>`, translated by the rules blob `dtcx2_detect` picks into
