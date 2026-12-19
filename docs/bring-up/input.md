@@ -16,8 +16,9 @@
 3. **The front panel, end to end**: its map from stock's driver (`dump.md` step 7,
    `src/display-mapper`) is the tree's node, on an `i2c-gpio` or `spi-gpio` bus with a tm16xx
    compatible; each icon is named by the function `tvb-base`'s panel service lights (`lan`, `wlan`,
-   `usb`, `sd`, `hdmi`, `bluetooth`, `power`, `play`, `pause`, `colon`). The board's kernel builds
-   `tvb-tm16xx-modules`; on the box the clock runs and `box.py --suite input` prints `panel.icons`.
+   `usb`, `sd`, `hdmi`, `bluetooth`, `power`, `play`, `pause`, `colon`). The kernel's own TM16xx
+   driver (`CONFIG_TM16XX`) binds it; on the box the clock runs and `box.py --suite input` prints
+   `panel.icons`.
 4. **The human's presses**, last: under `evtest`, saying the order; each button's icon seen, on the
    remote or a photo, before its key is chosen.
 
@@ -51,8 +52,8 @@
       FEL or maskrom button only the boot ROM reads is ➖
 - [ ] **J1** The panel's node is `src/display-mapper`'s from stock's driver, every icon named by a
       function the panel service lights or its reason in `board.md`
-- [ ] **J2** `tvb-tm16xx-modules-<release>` installed with the kernel, the driver bound:
-      `/sys/class/leds/display` present, `dmesg | grep tm16xx` clean
+- [ ] **J2** The kernel's TM16xx driver bound: `/sys/class/leds/display` present,
+      `dmesg | grep tm16xx` clean
 - [ ] **J3** `tvb-front-panel.timer` active; `box.py`'s `panel.icons` passes
 - [ ] **J4** 👤 The clock shows the time; each icon lit alone matches the one printed on the panel;
       with no box here, the product photos show the icons stock's code names
