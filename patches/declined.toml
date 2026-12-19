@@ -659,3 +659,23 @@ reason = "staging's decoder, which meson-codecs replaces whole; the same area is
 [[declined]]
 subject = "media: meson: vdec: resume when CAPTURE is already set up"
 reason = "staging's decoder, which meson-codecs replaces whole; the same area is meson-codecs 0027"
+
+[[declined]]
+subject = "fixup! drm/meson: encoder_hdmi: fix undefined err_put_node label"
+reason = "fixes a build break LibreELEC's earlier patch made by removing err_put_node; our meson_encoder_hdmi.c keeps the label and builds"
+
+[[declined]]
+subject = "FROMLIST(v7): drm: bridge: dw_hdmi: Merge top and bottom half IRQ handlers"
+reason = "the dw-hdmi HPD rework, ported to our tree, makes the M20's boot flap worse: 30 greeter exits, page flips refused from commit 66 (errno 22), against 0 and none without it on 7.3.10 (2026-12-19)"
+
+[[declined]]
+subject = "FROMLIST(v1): drm/meson: dw-hdmi: Drop call to drm_bridge_hpd_notify()"
+reason = "the dw-hdmi HPD rework, ported to our tree, makes the M20's boot flap worse: 30 greeter exits, page flips refused from commit 66 (errno 22), against 0 and none without it on 7.3.10 (2026-12-19)"
+
+[[declined]]
+subject = "FROMLIST(v1): drm/bridge: dw-hdmi: Export dw_hdmi_schedule_hpd_work() helper"
+reason = "the dw-hdmi HPD rework, ported to our tree, makes the M20's boot flap worse: 30 greeter exits, page flips refused from commit 66 (errno 22), against 0 and none without it on 7.3.10 (2026-12-19)"
+
+[[declined]]
+subject = "FROMLIST(v1): drm/meson: dw-hdmi: Use dw_hdmi_schedule_hpd_work() helper"
+reason = "the dw-hdmi HPD rework, ported to our tree, makes the M20's boot flap worse: 30 greeter exits, page flips refused from commit 66 (errno 22), against 0 and none without it on 7.3.10 (2026-12-19)"

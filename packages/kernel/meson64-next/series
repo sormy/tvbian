@@ -8,7 +8,6 @@ linux/tvbian/amlogic/0010-dt-bindings-media-amlogic-gx-vdec-Add-the-GXLX-mailbox
 meson-dw-hdmi/0001-drm-meson-dw-hdmi-add-GXLX2-support.patch
 linux/tvbian/amlogic/0001-soc-amlogic-meson-gx-socinfo-add-GXLX2-and-S905L3-IDs.patch
 linux/tvbian/amlogic/7.2/0002-media-meson-vdec-take-the-decoder-from-meson-sm1-codecs.patch
-linux/tvbian/amlogic/0005-drm-meson-dw-hdmi-end-the-register-map-at-the-DWC-block.patch
 linux/tvbian/amlogic/0006-drm-bridge-dw-hdmi-Support-Colorspace-property-for-AVI-colorimetry.patch
 linux/tvbian/amlogic/0007-drm-meson-encoder_hdmi-Attach-the-Colorspace-property.patch
 linux/tvbian/amlogic/0008-arm64-dts-amlogic-Add-the-GXLX2-S905L3-SoC.patch
