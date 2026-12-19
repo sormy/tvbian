@@ -299,7 +299,9 @@ decoder driver or in the VA driver.
       pool with `DRM_FORMAT_MOD_QCOM_COMPRESSED` (`v4l2_stateful_video_decoder.cc`,
       `v4l2_queue.cc`); on ours, the driver's buffers, a CAPTURE format must be in its `Fourcc`
       table, which lacks `AMF8`. The path: Chromium taking `AMF8` as `YUV420_8BIT` with Amlogic's
-      modifier, and labwc putting it on the overlay plane, as lima cannot sample it. Appendix below.
+      modifier, and labwc putting it on the overlay plane, as lima cannot sample it. Debian's binary
+      carries no `QC08C` or `QC10C` constant (its `NV12` shows 53 sites by the same search), so
+      there is no branch to repoint: this is a source change, rebuilt. Appendix below.
 - [ ] **Chromium's V4L2 decoder converts a format its renderer does not take** (Medium): on the M20
       (6.18.68, `PreferV4L2VideoAcceleration`) H.264 from CAPTURE as `NM12` sets up an image
       processor, and CAPTURE is never allocated: no picture, 10 of 10 plays never report
