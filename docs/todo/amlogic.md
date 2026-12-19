@@ -410,8 +410,19 @@ encoder to 1080p60 beside H.264's, VP9 Profile 2 to 8K24 and HDMI 2.1, no AV1.
 Mainline `meson-drm` exposes HDMI and composite only. The M20's stock system points at a loopback in
 the hardware: its tree has a `vdin1` node, IRQ 85, disabled, with a 16 MiB `vdin1_cma` pool that
 stock's kernel reserves; `vdin_drv_init` runs at boot, and Android's `screen_control` service, which
-records the screen, runs. Which VIU output VDIN1 takes, and in what formats, is unread: the vendor
-kernel's `vdin` driver is the next source.
+records the screen, runs. Read in CoreELEC's `linux-amlogic` `amlogic-4.9-20`,
+`drivers/amlogic/media/vin/tvin/vdin`, 2026-12-18:
+
+| What                 | The vendor driver                                                                  |
+| -------------------- | ---------------------------------------------------------------------------------- |
+| Source, whole screen | `TVIN_PORT_VIU1` before SM1, `TVIN_PORT_VIU1_WB0_VPP` from SM1 (`vdin_drv.c`)      |
+| Source, video only   | `TVIN_PORT_VIU1_WB0_VD1`                                                           |
+| Mux                  | `VDIN_COM_CTRL0`'s `VDIN_SEL`: 7 for `VIU1_WB0`, 9 for `VIU1_WB1` (`vdin_set_top`) |
+| Memory formats       | NV12 or NV21 converted from YUV or RGB input, in the engine (`vdin_ctl.c`)         |
+
+Open: for `TVIN_PORT_VIU1` itself `vdin_set_top` leaves the mux at 0, so this tree does not show how
+the GXL selects the whole screen; the M20's stock kernel, running `screen_control`, is the next
+source, read from its `/dev/vdin1` setup in a stock boot log or its registers there.
 
 ## Appendix: VP9's lost picture
 
