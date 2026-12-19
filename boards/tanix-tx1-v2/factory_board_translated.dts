@@ -2261,7 +2261,7 @@
 		pinctrl-0 = <&clk_losc_pins_a>;
 		assigned-clocks = <&rtc CLK_OSC32K_FANOUT>;
 		assigned-clock-parents = <&ccu CLK_PLL_SYSTEM_32K>;
-		reset-gpios = <&pio 6 18 GPIO_ACTIVE_LOW>;
+		reset-gpios = <&pio 6 18 GPIO_ACTIVE_LOW>, <&pio 6 19 GPIO_ACTIVE_LOW>;
 	};
 
 	leds {

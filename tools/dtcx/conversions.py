@@ -209,8 +209,9 @@ class Conversions:
 
     def pwrseq(self, fnode: Node, path: str, args: list[str]) -> None:
         """The vendor's wlan node as mmc-pwrseq-simple: wlan_regon held low keeps the chip in reset,
-        its 32 kHz clock through the clock vocabulary, fed from args (a parent) where given, on the
-        MMC bus wlan_busnum names, which holds a soldered card: non-removable."""
+        as does chip_en where it names a line, which the vendor raises with it; its 32 kHz clock
+        through the clock vocabulary, fed from args (a parent) where given, on the MMC bus
+        wlan_busnum names, which holds a soldered card: non-removable."""
         regon, bus = fnode.prop("wlan_regon"), fnode.prop("wlan_busnum")
         if regon is None or bus is None:
             self.report(UNRESOLVED, "node wlan: no wlan_regon or wlan_busnum", path)
@@ -230,7 +231,11 @@ class Conversions:
         if args and clock is not None:
             props.append(Prop.of("assigned-clocks", clock.value))
             props.append(Prop.of("assigned-clock-parents", f"<{' '.join(args)}>"))
-        props.append(Prop.of("reset-gpios", self.relabel(gpio(regon.value, "low"))))
+        resets = [gpio(regon.value, "low")]
+        enable = fnode.prop("chip_en")
+        if enable is not None and enable.value:
+            resets.append(gpio(enable.value, "low"))
+        props.append(Prop.of("reset-gpios", self.relabel(", ".join(resets))))
         bus_label = f"mmc{int(bus.value.strip('<>'), 0)}"
         pwrseq = Prop.of("mmc-pwrseq", "<&wifi_pwrseq>")
         self.add(Node("pwrseq", ["wifi_pwrseq"], [], props), bus_label, pwrseq)

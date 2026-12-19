@@ -454,7 +454,14 @@ static void pwrseq(struct conversions *c, const struct built *b)
 		prop_append(node, renamed(c, clock, "assigned-clocks"));
 		prop_append(node, rule_value(c->t, b->rule, "assigned-clock-parents"));
 	}
-	prop_append(node, sunxi_spec(c->t, regon, "reset-gpios", GPIO_ACTIVE_LOW, false));
+	/* chip_en, where it names a line, the vendor raises with wlan_regon */
+	const struct prop *enable = node_prop(fnode, "chip_en");
+	struct prop *resets[] = {
+		sunxi_spec(c->t, regon, "reset-gpios", GPIO_ACTIVE_LOW, false),
+		enable ? sunxi_spec(c->t, enable, "reset-gpios", GPIO_ACTIVE_LOW, false) : NULL,
+	};
+
+	prop_append(node, resets[1] ? joined(c, "reset-gpios", resets, 2) : resets[0]);
 
 	const char *host_label = arena_printf(c->t->arena, "mmc%u", cell(bus, 0));
 	struct node *host = labelled(c, host_label);

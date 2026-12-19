@@ -2121,6 +2121,25 @@ class Bsp54Test(unittest.TestCase):
             conversions.host_vbus(host, "/h", [])
         self.assertEqual(values(phy), {"usb2_vbus-supply": "<&vbus>"})
 
+    def test_chip_en_joins_the_power_sequence_where_it_names_a_line(self) -> None:
+        cases = [
+            ([], "<&pio 6 18 GPIO_ACTIVE_LOW>"),
+            ([Prop.of("chip_en")], "<&pio 6 18 GPIO_ACTIVE_LOW>"),
+            (
+                [Prop.of("chip_en", "<&pio 6 19 1 0 0 0>")],
+                "<&pio 6 18 GPIO_ACTIVE_LOW>, <&pio 6 19 GPIO_ACTIVE_LOW>",
+            ),
+        ]
+        for enable, resets in cases:
+            root = Node("/", [], [], [], [Node("mmc@4021000", ["mmc1"], [], [])])
+            conversions = Conversions(
+                root, lambda *_: None, lambda v: v, lambda *_: [], lambda *a: a[1]
+            )
+            props = [Prop.of("wlan_regon", "<&pio 6 18 1 0 0 0>"), Prop.of("wlan_busnum", "<1>")]
+            conversions.pwrseq(Node("wlan", [], [], props + enable), "/wlan", [])
+            pwrseq = next(n for _, n in walk(root) if n.name == "pwrseq")
+            self.assertEqual(values(pwrseq)["reset-gpios"], resets, enable)
+
     def test_a_wifi_host_wake_line_is_asked_not_dropped(self) -> None:
         asked: list[str] = []
         root = Node("/", [], [], [], [Node("mmc@4021000", ["mmc1"], [], [])])
