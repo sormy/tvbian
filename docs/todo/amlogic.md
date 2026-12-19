@@ -37,6 +37,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **meson64-next refuses the deep-colour HDMI mode set on 7.3.10**: `display.py` records
+      `hdmi: no     mode set (21 modes, errno 22)` before its `deep_colour` check on the M20
+      (2026-12-19); the same suite with the same patches on 7.3.9 ended without it, though whether
+      that run reached `deep_colour` is not known. Next: the same check on 7.3.9 and 7.3.10, the
+      mode and its max bpc printed.
+
 - [ ] **The OSD planes' pixel blend mode, exposed without breaking page flips**: LibreELEC's `0137`
       offers None and Coverage, but with it `display.py`'s `pacing` on the M20 refuses every commit
       from the 134th with errno 22 (7.3.9, 2026-12-19), so it is declined. Next: the failing

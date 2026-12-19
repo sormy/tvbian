@@ -13,7 +13,7 @@ ophub's kernel patches lives here, not on its family's page. Ranked as everywher
       backports and the TM16xx switch. Each kernel by `kexec_once.py` on each of its family's boxes,
       its bring-up checks and suites, and every number set against its last run.
 
-- [ ] **Amlogic's 22 swept patches that conflict on 7.3, ported to meson64-next**: of the 55, the
+- [ ] **Amlogic's 17 swept patches that conflict on 7.3, ported to meson64-next**: of the 55, the
       four TM16xx are ours as posted, 13 of LibreELEC's `amvdec` stack wait on its Low item and
       Armbian's 9 staging-decoder fixes are superseded by `meson-codecs` (`declined.toml`), and 7
       are in meson64-next, adapted where only their added lines' place had moved (2026-12-19); none
