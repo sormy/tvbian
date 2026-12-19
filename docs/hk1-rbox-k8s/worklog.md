@@ -1088,3 +1088,14 @@
 - The new 6.1.172 by `kexec_once.py --kernel=` from its package, untouched on disk; its in-tree
   modules loaded by hand over the old ones (`matrix-keymap` first): the panel matches 6.12.
 - The colon reading 0 just after writing 1 is `tvb-front-panel.timer` blinking it each half second.
+
+## 2026-12-19 — the front panel on the kernel's own TM16xx driver, as an upgrade
+
+- Host: `dpkg -i` of the local `linux-image-6.1.172-tvb-rk35xx` (`6.1.172-0+local`), its empty
+  `tvb-tm16xx-modules` and its Wi-Fi modules over the released `6.1.172-11`, then a reboot through
+  U-Boot. The released kernel's files are kept in `/var/tmp/released-6.1.172` on the box.
+- `updates/tvb-tm16xx/` gone; `tm16xx`, `tm16xx_i2c` and `line-display` load from
+  `kernel/drivers/auxdisplay/`, bound to `tm16xx-i2c`; `display/message` shows the time.
+- The owner saw the panel show the correct time.
+- The regenerated `extlinux.conf` defaulted to the installed 7.3.9 next2, not the board's 6.1: set
+  back by hand, reported to `tvbian-packaging`.
