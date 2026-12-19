@@ -145,3 +145,21 @@ probes.
   the CLI, in place of `struct dtcx2_sdio`. U-Boot writes the same strings for what it finds.
 - `dtcx2_boards.py`: every board "same". `build-dtb.sh` rebuilds the six boards with facts with no
   drift from their committed trees.
+
+## 2026-12-19 — every shipped tree's change since 2026-12-18, swept
+
+`semdiff.py` of each `board.dtb` and `next2/board.dtb` at `02188393^` against today's; the memory
+node's `reg`, which semdiff leaves to U-Boot, added by hand. Each change tested on its box, or on a
+box of its family where the board is not here:
+
+| Board (family)                    | Change                         | Tested                                   |
+| --------------------------------- | ------------------------------ | ---------------------------------------- |
+| 3518D, M2 Plus (RK3528)           | SWT6621S `bt_antenna`          | 3518D 6.1, 7.3; M2 Plus 6.1, 6.12        |
+| 3518, M2 Plus next2 (RK3528)      | the same                       | the M2 Plus's, same chip and value       |
+| H313 (H616)                       | no 200 ms Wi-Fi delay          | 10 kexecs, 3 reboots, 2 cold boots       |
+| H313 (H616)                       | LED `color` dropped            | its translated tree booted, both LEDs    |
+| TX1 (H616), not here              | LED `color` dropped            | the H313's, same SoC and LED driver      |
+| M20 (GXL)                         | GPIOX_17 out of the power seq. | 10 kexecs, 2 cold boots, a U-Boot reboot |
+| M20 (GXL)                         | no 2 GiB `reg`                 | U-Boot boots, 20 min of `stress-ng`      |
+| M20 (GXL)                         | sound card `HDMI`              | booted, the source held at I2S           |
+| R69-1, H96 Max RK3528 next2, X98H | bytes only                     | no change in meaning                     |

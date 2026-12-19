@@ -3333,3 +3333,8 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   once. Neither MT7668 driver loads there, so the hang is the host's side with `cap-sdio-irq`.
 - `cap-sdio-irq` is kept out by the board's patch again, as before 2026-12-18; the fact rule that
   did it stays in `facts.defaults.conf`, commented, until its todo decides.
+- The blacklisted run repeated: unreachable again, recovered by strip port 1. Two hangs in two with
+  neither MT7668 driver loaded.
+- The HDMI card named `HDMI` (`0008`): booted by `kexec_once.py --tree` with the board's new audio
+  files, the card registers as `HDMI`, `AIU HDMI CTRL SRC` reads I2S after boot and again after
+  DISABLED and `systemctl restart alsa-restore`.
