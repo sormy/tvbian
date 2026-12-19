@@ -46,8 +46,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       reason. Probe: the tree without it by `kexec_once.py --tree`; if the kexec then finds no
       memory, `kexec_once.py` copies the running `reg` into the tree, and the line goes.
 - [ ] 👤 **The LED asleep and off, against stock**: `power` lit while up matches stock's level
-      (`dtb.md`); asleep (`systemctl suspend`) and after `poweroff` it goes dark, and stock's state
-      in each was never looked at. Seen working, nothing to do; else its hook.
+      (`dtb.md`). Asleep (`systemctl suspend`) and after `poweroff`, neither ours nor stock's was
+      looked at; ours should go dark, with no LED hook and no `retain-state-shutdown`. Seen as
+      wanted, nothing to do; else the board's LED hooks.
 - [ ] ⚡ **Is GPIOX_17 in `sdio_pwrseq` needed?** The factory's `bt-dev` `gpio_en` was folded into
       the Wi-Fi's power sequence as a second reset, read from the tree, never measured. Probe: a
       tree with GPIOX_6 alone, by `kexec_once.py --tree`; Wi-Fi and `hci0` up, then again after a
