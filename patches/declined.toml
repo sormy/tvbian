@@ -571,3 +571,71 @@ reason = "Armbian's older snapshot of the TM16xx driver; every kernel takes the 
 [[declined]]
 subject = "drm/meson: plane: expose the pixel blend mode"
 reason = "with it, meson64-next's page flips fail: display.py's pacing on the M20 refuses every commit from the 134th, errno 22 (2026-12-19, bisected to this patch); without it they pass"
+
+[[declined]]
+subject = "FROMLIST(v6): auxdisplay: Add TM16xx 7-segment LED matrix display controllers driver"
+reason = "carried as posted upstream (v6) in patches/linux/posted/common, the same content"
+
+[[declined]]
+subject = "FROMLIST(v6): auxdisplay: TM16xx: Add keypad support for scanning matrix keys"
+reason = "carried as posted upstream (v6) in patches/linux/posted/common, the same content"
+
+[[declined]]
+subject = "FROMLIST(v6): auxdisplay: TM16xx: Add support for I2C-based controllers"
+reason = "carried as posted upstream (v6) in patches/linux/posted/common, the same content"
+
+[[declined]]
+subject = "FROMLIST(v6): auxdisplay: TM16xx: Add support for SPI-based controllers"
+reason = "carried as posted upstream (v6) in patches/linux/posted/common, the same content"
+
+[[declined]]
+subject = "media: amlogic: add the video decoder core"
+reason = "LibreELEC's amvdec stack: considered again only reworked, docs/todo/amlogic.md (Low); ours decodes more today"
+
+[[declined]]
+subject = "media: amlogic: amvdec: add MPEG-2 decoding"
+reason = "LibreELEC's amvdec stack: considered again only reworked, docs/todo/amlogic.md (Low); ours decodes more today"
+
+[[declined]]
+subject = "media: amlogic: amvdec: add H.264 decoding"
+reason = "LibreELEC's amvdec stack: considered again only reworked, docs/todo/amlogic.md (Low); ours decodes more today"
+
+[[declined]]
+subject = "fixup! media: amlogic: amvdec: add H.264 decoding"
+reason = "LibreELEC's amvdec stack: considered again only reworked, docs/todo/amlogic.md (Low); ours decodes more today"
+
+[[declined]]
+subject = "fixup! media: amlogic: amvdec: add H.264 decoding"
+reason = "LibreELEC's amvdec stack: considered again only reworked, docs/todo/amlogic.md (Low); ours decodes more today"
+
+[[declined]]
+subject = "media: amlogic: amvdec: add HEVC decoding"
+reason = "LibreELEC's amvdec stack: considered again only reworked, docs/todo/amlogic.md (Low); ours decodes more today"
+
+[[declined]]
+subject = "media: amlogic: amvdec: add VP9 decoding"
+reason = "LibreELEC's amvdec stack: considered again only reworked, docs/todo/amlogic.md (Low); ours decodes more today"
+
+[[declined]]
+subject = "arm64: defconfig: enable the Amlogic video decoder"
+reason = "LibreELEC's amvdec stack: considered again only reworked, docs/todo/amlogic.md (Low); ours decodes more today"
+
+[[declined]]
+subject = "media: amlogic: amvdec: export HEVC basic-layout compressed frames on GXM"
+reason = "LibreELEC's amvdec stack: considered again only reworked, docs/todo/amlogic.md (Low); ours decodes more today"
+
+[[declined]]
+subject = "dt-bindings: media: amlogic,gx-vdec: add the S4 decoder"
+reason = "LibreELEC's amvdec stack: considered again only reworked, docs/todo/amlogic.md (Low); ours decodes more today"
+
+[[declined]]
+subject = "media: amlogic: amvdec: add S4 support"
+reason = "LibreELEC's amvdec stack: considered again only reworked, docs/todo/amlogic.md (Low); ours decodes more today"
+
+[[declined]]
+subject = "media: amlogic: amvdec: add VC-1 decoding"
+reason = "LibreELEC's amvdec stack: considered again only reworked, docs/todo/amlogic.md (Low); ours decodes more today"
+
+[[declined]]
+subject = "media: amlogic: amvdec: add AV1 decoding on S4"
+reason = "LibreELEC's amvdec stack: considered again only reworked, docs/todo/amlogic.md (Low); ours decodes more today"
