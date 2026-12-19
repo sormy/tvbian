@@ -166,11 +166,3 @@
  	};
  
  	leds {
-@@ -2265,6 +2287,7 @@
- 		led-0 {
- 			label = "power";
- 			function = LED_FUNCTION_POWER;
-+			color = <LED_COLOR_ID_BLUE>;
- 			gpios = <&pio 7 6 GPIO_ACTIVE_HIGH>;
- 			default-state = "on";
- 			retain-state-suspended;
