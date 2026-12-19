@@ -71,8 +71,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       hands over cleanly, its `pstore` console ending at the watchdog's close, no oops; with its
       display unbound first, next2 still resets. next2 dies before its own `pstore`: its `earlycon`
       over serial is the next look.
-- [ ] The RK3528 translation's dropped xHCI quirks shown safe with a USB 3 device in the port; the
-      boot logo, and `system-monitor`'s floors (PVTM's low-temperature item above).
 - [ ] SDR104 working with the M2 Plus's SD card; the vendor uses `rockchip,use-v2-tuning`.
 - [ ] The encoder's ARGB1555 and ARGB4444 sources, as MPP sets them. Each so set stops the SoC's
       buses, the MMC hosts with them, past the watchdog, so both are refused.

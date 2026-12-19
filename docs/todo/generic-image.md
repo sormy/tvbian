@@ -6,12 +6,10 @@ into the kernel's dialect, and boots one kernel for every family.
 Once it boots every board we have, it replaces the per-board images; board directories and their
 `tvb-<board>` packages stay, installed on the boxes it knows.
 
-- [ ] The per-board images retired, once: every family ships a mainline kernel (RK3528's is the
-      vendor's 6.1 today), H616's first stage reads the box's DRAM settings, and known boxes switch
-      to their own package. Until then `./build.sh image <board>` is the generic image with that
-      board's package installed.
-- [ ] The import route deprecated (`docs/bring-up/import.md`, `docs/board-import.local.md`) once the
-      generic image boots a box we have never seen; its loader and DRAM items go with it.
+Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
+
+## Medium
+
 - [ ] GXL's `detect` marker for S905X and S905W vendor trees: `amlogic,meson-gxlx-periphs-pinctrl`
       marks the S905L only, and the S905X's vendor compatible is mainline's too.
 - [ ] A U-Boot command that finds the stock tree on the eMMC, translates it, and boots with it;
@@ -71,13 +69,6 @@ Once it boots every board we have, it replaces the per-board images; board direc
       with the facts Linux reads (the radio's SDIO ID, `PIO_POW_VAL`, the Ethernet PHY's ID); a
       known box gets `tvb-<board>`. It saves stock's trees and boot package into the new system
       before it overwrites them.
-- [ ] A guideline in `AGENTS.md`'s Kernel and drivers, then each radio driver checked against it: a
-      wireless driver is board-abstract. It never keys on the board's name or root compatible, and
-      takes no per-board file; what differs between boards is a fact that can be read from the stock
-      Android setup (its device tree, `sys_config`, its vendor files, the SDIO ID), carried as a
-      tree property its driver reads, and written by dtcx2 or the board's patch. Unset, the driver
-      takes the choice safe on every board and logs that it did. The SWT6621S follows it: its NV
-      file by `bt_antenna`. The AIC8800, ATBM6031 and MT7668 drivers to be checked the same way.
 - [ ] Remote keymaps out of the kernel, as mainline's rc-core loads them: every tree's
       `linux,rc-map-name` is `rc-tvbian`, a default; `src/remote-mapper` writes each board's map as
       an `ir-keytable` TOML, which `tvb-<board>` installs with its `rc_maps.cfg` line; the keymap
@@ -109,6 +100,59 @@ Once it boots every board we have, it replaces the per-board images; board direc
 - [ ] 👤 Decide: the remote in U-Boot, from `/boot/tvb/remote.conf`: a menu on HDMI (normal, boot
       from USB or SD, the loader), entered only by a held key (OK for 3 s) so a stray press cannot
       reach the loader. Mainline U-Boot has no IR input: a NEC decoder per family's IR block.
+- [ ] **A vendor tree reaches mainline in a build step, not by hand**: `tools/dtcx/translate.py` and
+      a `.translate.conf` per vendor base, for the H616 and GXL boards. Left: the H616's open
+      questions (ADC keys, the AC200, LCD) and its speed-grade bits but `0x5c00`'s; the GXL's (the
+      virtual RTC, the vendor's SPI); the RK3528 stays vendor.
+- [ ] **`bt_antenna` from the stock image, as a fact**: stock keeps the box's own NV file in
+      `vendor`'s `/etc/firmware/`, `vendor` a logical partition in `super` (Android 14's liblp;
+      plain ext4 on the 3518). On a box, dtcx2 finds `vendor` in `super`, U-Boot's ext4 reads the
+      file through `dtcx2_disk`, and the parse yields the fact `swt6621s.bt_antenna=shared` or
+      `=alone` in `dtcx2_input`'s `facts`; on the host, the board's `BOARD_FACTS` carries it, read
+      from the same file. `tools/dtcx/bases/facts.defaults.conf` writes `bt_antenna = <2>` on
+      `alone`, `<1>` on `shared`; with neither, the driver runs shared and warns. Stock's factory
+      trees set no `bt_antenna`.
+
+## Low
+
+- [ ] The per-board images retired, once: every family ships a mainline kernel (RK3528's is the
+      vendor's 6.1 today), H616's first stage reads the box's DRAM settings, and known boxes switch
+      to their own package. Until then `./build.sh image <board>` is the generic image with that
+      board's package installed.
+- [ ] The import route deprecated (`docs/bring-up/import.md`, `docs/board-import.local.md`) once the
+      generic image boots a box we have never seen; its loader and DRAM items go with it.
+- [ ] A guideline in `AGENTS.md`'s Kernel and drivers, then each radio driver checked against it: a
+      wireless driver is board-abstract. It never keys on the board's name or root compatible, and
+      takes no per-board file; what differs between boards is a fact that can be read from the stock
+      Android setup (its device tree, `sys_config`, its vendor files, the SDIO ID), carried as a
+      tree property its driver reads, and written by dtcx2 or the board's patch. Unset, the driver
+      takes the choice safe on every board and logs that it did. The SWT6621S follows it: its NV
+      file by `bt_antenna`. The AIC8800, ATBM6031 and MT7668 drivers to be checked the same way.
+- [ ] ⚡ **The TX1's Wi-Fi power-sequence 200 ms `post-power-on-delay-ms`**, copied from a community
+      port (its worklog, 2026-10), never measured; the H313 runs without its own since 2026-12-18.
+      Probe as the H313's (its worklog): the tree without it by `kexec_once.py --tree`, ten kexecs,
+      then installed, reboots and cold boots; Wi-Fi up on each. Kept only if one fails.
+- [ ] 👤 **The R69-1's LEDs on the factory tree's polarity**: the factory tree drives `normal`
+      (GPIO4_C1) active-high; the board's patch makes it active-low, and no worklog records why.
+      Boot the tree without that line, by `kexec_once.py --tree`, and look: blue while running, red
+      once powered off. Right: the line leaves the patch. Wrong: it stays, a value the generic image
+      cannot guess.
+- [ ] **To consider: `board.dts` that includes the factory tree, in place of `board.patch`** (and
+      `uboot.dts` for `uboot.patch`): `#include "factory_board_translated.dts"`, then the board's
+      decisions as `&label { }` amendments, `/delete-property/` and `/delete-node/`. No context
+      lines to break when the translation changes, and it reads like mainline's board files; a
+      comment-only hunk has no place, the flat tree becomes a build output, and dtc's order makes
+      the proof a sorted compare. Every board converts in one pass, each dtb proven
+      sorted-identical. `upstream.py` already writes that view against the SoC dtsi, proven
+      equivalent within semdiff's coverage.
+- [ ] **`tools/dtcx/bases/`: out of `tools/`.** Each `.conf` describes a kernel's or a U-Boot's
+      trees, headers and vendor properties: data beside what it describes, not tool code. The
+      boards' `BOARD_*_DTB_SOURCE` and `_TARGET` name them.
+- [ ] The RK3528 translation's dropped xHCI quirks shown safe with a USB 3 device in the port; the
+      boot logo, and `system-monitor`'s floors (PVTM's low-temperature item in
+      `rk35xx-mainline.md`).
+- [ ] The X98H's pin banks' supplies by `PIO_POW_VAL` `0x5c` and stock's `power_sply`: PG on ALDO1,
+      not the vendor's fixed `reg_pio1_8`; PF, PH and PI on DLDO1, which the tree leaves out.
 
 ## Appendix: what is known
 

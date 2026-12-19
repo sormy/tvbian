@@ -7,9 +7,10 @@ below.
 
 Selected by the owner; each page holds every item of its theme, whatever the family.
 
-| Page          | Theme                                                          |
-| ------------- | -------------------------------------------------------------- |
-| `adoption.md` | other distributions' kernel patches: imports, ports, the sweep |
+| Page               | Theme                                                                        |
+| ------------------ | ---------------------------------------------------------------------------- |
+| `adoption.md`      | other distributions' kernel patches: imports, ports, the sweep               |
+| `generic-image.md` | one image for every box: the translator, facts, patch lines without a source |
 
 ## Plan
 
@@ -135,15 +136,6 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       `u-boot.bin` with the family's layout, the one `image/build.sh` uses, run by hand and by
       `tvb-install` on its target; upgrades stay sector-free.
 
-- [ ] **To consider: `board.dts` that includes the factory tree, in place of `board.patch`** (and
-      `uboot.dts` for `uboot.patch`): `#include "factory_board_translated.dts"`, then the board's
-      decisions as `&label { }` amendments, `/delete-property/` and `/delete-node/`. No context
-      lines to break when the translation changes, and it reads like mainline's board files; a
-      comment-only hunk has no place, the flat tree becomes a build output, and dtc's order makes
-      the proof a sorted compare. Every board converts in one pass, each dtb proven
-      sorted-identical. `upstream.py` already writes that view against the SoC dtsi, proven
-      equivalent within semdiff's coverage.
-
 - [ ] **DDC/CI on the H616**: its boxes run DDC on the HDMI block's own pads, not PI0/PI1, so the
       `i2c-gpio` graft cannot reach them, and dw-hdmi's I2C master refuses DDC/CI; whether the sun8i
       HDMI PHY can drive those pads by bit-bang is the question.
@@ -183,11 +175,6 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       a `tvb-remote learn` that prompts each canonical key and writes its file (a DT overlay for the
       vendor driver, which reads tables only from the tree). Names: by handset (`h96max`, `tanix`,
       `h96max-rk3528`) or by code (`nec-04`…), one notation either way.
-
-- [ ] **A vendor tree reaches mainline in a build step, not by hand**: `tools/dtcx/translate.py` and
-      a `.translate.conf` per vendor base, for the H616 and GXL boards. Left: the H616's open
-      questions (ADC keys, the AC200, LCD) and its speed-grade bits but `0x5c00`'s; the GXL's (the
-      virtual RTC, the vendor's SPI); the RK3528 stays vendor.
 
 - [ ] **Every script reads as `AGENTS.md` asks**: settings named at the top, one step a line, Python
       where it parses.
@@ -255,10 +242,6 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
 - [ ] **Docs: the family READMEs, one structure.** The same sections in the same order, each install
       route with its commands: only `README_ROCKCHIP.md` spells out the OTG install today;
       `README_AMLOGIC.md` and `README_ALLWINNER.md` defer or leave steps out.
-
-- [ ] **`tools/dtcx/bases/`: out of `tools/`.** Each `.conf` describes a kernel's or a U-Boot's
-      trees, headers and vendor properties: data beside what it describes, not tool code. The
-      boards' `BOARD_*_DTB_SOURCE` and `_TARGET` name them.
 
 - [ ] **`patches/linux/tvbian/allwinner/`: folders by subsystem.** 255 patches in one list, ours
       squeezed into the gaps of LibreELEC's numbering, `0099` against its `0100`. Split by the files
