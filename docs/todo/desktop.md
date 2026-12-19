@@ -640,6 +640,12 @@ to probe:
       on its plane throughout; seen in that boot only. After a reboot 18 rounds held 39.4 to 41.4
       (MSE 40.8 to 42.5), across a session restart, the VA suite and a lock, and after a round under
       `perf` (36.0 itself); the dma-buf count, unreclaimable slab and labwc's files flat.
+- [ ] **A 4K60 desktop streams 60 new pictures a second** (Medium): the M2 Plus on 6.1.172, forced
+      to 3840x2160@60 (`tools/validate/edid-qemu-3840x2160.bin`), Sunshine capturing NV12 at
+      1920x1080 through the display's writeback, `hevc_vaapi`: 53 to 59 received, 42.8 to 50.1 new
+      pictures a second, while the box's `mpv` drops 12 in 30 s; at 2256x1504, 55.4 of 58.5
+      (`stream.py`, 2026-12-18). Next: the writeback's completions a second at 4K60 against the
+      capture's.
 - [ ] **Sunshine streams the M20's desktop at full rate**: on 6.18.68-1, 2256x1504 (test EDID), HEVC
       by VA, mpv playing a 1080p60 clip, Sunshine with `0009`: 11.0 to 11.4 received a second, 5.6
       to 6.3 new pictures, host latency 229 to 241 ms. lima's fragment pipe 98 % busy, but not its

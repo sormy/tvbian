@@ -2072,3 +2072,16 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   `Connector::ReadAllAvailableMessages` 14.8 %; `Media`'s `SendMessage` 7 %, futex 4.8 %.
 - `--in-process-gpu`, one HEVC round: 11.1 to 27.2 shown (without it 22.0 to 51.4), decoding 52.6 to
   60.0. A dead end.
+
+## 2026-12-18: Sunshine at 4K60 on the M2 Plus
+
+- A 4K60 test screen: `qemu-edid -x 3840 -y 2160` alone leaves 3840x2160 out of the mode list (no
+  CTA block, so DVI's clock limit); with its first timing set to CTA's VIC 97 (594 MHz) and a CTA
+  block of VICs 97, 16, 4, an HDMI VSDB and an HF-VSDB at 600 MHz, VOP2 runs 3840x2160p60 at
+  `dclk_vop0` 594 MHz. Kept as `tools/validate/edid-qemu-3840x2160.bin`.
+- `stream.py`, 6.1.172, Moonlight at 1920x1080: at 2256x1504 58.5 received, 55.4 new pictures, all
+  pass; at 3840x2160 received 58.8, 59.0, 53.1 and new pictures 42.8, 50.1, 46.2. Network loss on
+  the box's Wi-Fi 0.7 to 6.8 % between runs.
+- Sunshine captures NV12 at 1920x1080 through the writeback, scaled there, `hevc_vaapi` on rkmpp.
+- `mpv` alone on the 4K screen: 0 drops in 15 s. During a stream: 12 in 30 s, now counted by
+  `stream.py` (its counter restarts at each loop of the clip, so a poller on the box sums it).
