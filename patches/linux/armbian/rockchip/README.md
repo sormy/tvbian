@@ -256,8 +256,6 @@ Status: Armbian's own marker where it has one; the rest are downstream in Armbia
 | `7.3/rk3562-0021-devfreq-event-add-DFI-monitoring.patch`                                  | adapted                | devfreq: event: rockchip-dfi: add RK3562 monitoring: its PMU-list line after the RK3528's                                       |
 | `7.3/rk3562-0024-devfreq-add-DDR-firmware-frequency-control.patch`                        | adapted                | devfreq: add RK3562 DDR firmware frequency control: its Makefile line after the RK3328 DMC's                                    |
 | `rk3328-add-rga-node.patch`                                                               |                        | rk3328: add RGA node                                                                                                            |
-| `rk3576-pmdomain-power-off-npu-subtree-at-probe.patch`                                    |                        | pmdomain: rockchip: switch off the subdomains of a regulator domain at probe                                                    |
-| `rk3576-pmdomain-rockchip-flag-the-RK3576-GPU-domain-as-needing-a-regulator.patch`        |                        | pmdomain: rockchip: flag the RK3576 GPU domain as needing a regulator                                                           |
 | `rk3588-npu-dvfs-v2.patch`                                                                |                        | accel/rocket: keep core slots stable across unbind and rebind                                                                   |
 | `rocket-rk356x-01-accel-rocket-Introduce-per-SoC-rocket_soc_data.patch`                   |                        | accel: rocket: Introduce per-SoC rocket_soc_data                                                                                |
 | `rocket-rk356x-02-accel-rocket-Add-RK3568-SoC-support.patch`                              |                        | accel: rocket: Add RK3568 SoC support                                                                                           |
@@ -274,22 +272,20 @@ Status: Armbian's own marker where it has one; the rest are downstream in Armbia
 already where they apply in reverse to it; colliding with ours where they touch a file our series
 changes; otherwise upstream changed under them. A todo in `docs/todo/rk35xx.md`.
 
-| Patch                                                                              | Why                                                                                |
-| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `board-h96-max-v58-ir-01-media-rc-keymap.patch`                                    | collides with ours: `drivers/media/rc/keymaps/Makefile`                            |
-| `general-add-hdmi-mks-ips50-resolutions.patch`                                     | collides with ours: `drivers/phy/rockchip/phy-rockchip-inno-hdmi.c`                |
-| `general-cryptov1-trng.patch`                                                      | collides with ours: `drivers/crypto/Kconfig`                                       |
-| `general-v4l2-iep-driver.patch`                                                    | collides with ours: `drivers/media/platform/rockchip/Kconfig`                      |
-| `media-0003-rk3568-disable-hantro-h264.patch`                                      | collides with ours: `drivers/media/platform/verisilicon/hantro_drv.c`              |
-| `rk3328-add-dmc-driver.patch`                                                      | collides with ours: `drivers/devfreq/Kconfig`                                      |
-| `rk3328-add-rga-node.patch`                                                        | upstream moved on                                                                  |
-| `rk3562-0003-soc-rockchip-add-Clock-Subunit-CSU-driver.patch`                      | collides with ours: `drivers/soc/rockchip/Kconfig`                                 |
-| `rk3562-0010-drm-rockchip-add-RK3562-VOP2-support.patch`                           | collides with ours: `drivers/gpu/drm/rockchip/rockchip_drm_vop2.c`                 |
-| `rk3562-0021-devfreq-event-add-DFI-monitoring.patch`                               | collides with ours: `drivers/devfreq/event/rockchip-dfi.c`                         |
-| `rk3562-0024-devfreq-add-DDR-firmware-frequency-control.patch`                     | collides with ours: `drivers/devfreq/Kconfig`                                      |
-| `rk3562-0030-media-rkvdec-add-VDPU382-decoding.patch`                              | collides with ours: `drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-h264.c` |
-| `rk3562-0032-media-rga-add-RK3562-RGA2e-support.patch`                             | collides with ours: `drivers/media/platform/rockchip/rga/rga-hw.c`                 |
-| `rk3576-0013-mmc-sdhci-dwcmshc-rk3576-dll-tap-calibration.patch`                   | collides with ours: `drivers/mmc/host/sdhci-of-dwcmshc.c`                          |
-| `rk3576-0014-mmc-sdhci-dwcmshc-rk3562-dll-settings.patch`                          | collides with ours: `drivers/mmc/host/sdhci-of-dwcmshc.c`                          |
-| `rk3576-pmdomain-power-off-npu-subtree-at-probe.patch`                             | collides with ours: `drivers/pmdomain/rockchip/pm-domains.c`                       |
-| `rk3576-pmdomain-rockchip-flag-the-RK3576-GPU-domain-as-needing-a-regulator.patch` | collides with ours: `drivers/pmdomain/rockchip/pm-domains.c`                       |
+| Patch                                                            | Why                                                                                |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `board-h96-max-v58-ir-01-media-rc-keymap.patch`                  | collides with ours: `drivers/media/rc/keymaps/Makefile`                            |
+| `general-add-hdmi-mks-ips50-resolutions.patch`                   | collides with ours: `drivers/phy/rockchip/phy-rockchip-inno-hdmi.c`                |
+| `general-cryptov1-trng.patch`                                    | collides with ours: `drivers/crypto/Kconfig`                                       |
+| `general-v4l2-iep-driver.patch`                                  | collides with ours: `drivers/media/platform/rockchip/Kconfig`                      |
+| `media-0003-rk3568-disable-hantro-h264.patch`                    | collides with ours: `drivers/media/platform/verisilicon/hantro_drv.c`              |
+| `rk3328-add-dmc-driver.patch`                                    | collides with ours: `drivers/devfreq/Kconfig`                                      |
+| `rk3328-add-rga-node.patch`                                      | upstream moved on                                                                  |
+| `rk3562-0003-soc-rockchip-add-Clock-Subunit-CSU-driver.patch`    | collides with ours: `drivers/soc/rockchip/Kconfig`                                 |
+| `rk3562-0010-drm-rockchip-add-RK3562-VOP2-support.patch`         | collides with ours: `drivers/gpu/drm/rockchip/rockchip_drm_vop2.c`                 |
+| `rk3562-0021-devfreq-event-add-DFI-monitoring.patch`             | collides with ours: `drivers/devfreq/event/rockchip-dfi.c`                         |
+| `rk3562-0024-devfreq-add-DDR-firmware-frequency-control.patch`   | collides with ours: `drivers/devfreq/Kconfig`                                      |
+| `rk3562-0030-media-rkvdec-add-VDPU382-decoding.patch`            | collides with ours: `drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-h264.c` |
+| `rk3562-0032-media-rga-add-RK3562-RGA2e-support.patch`           | collides with ours: `drivers/media/platform/rockchip/rga/rga-hw.c`                 |
+| `rk3576-0013-mmc-sdhci-dwcmshc-rk3576-dll-tap-calibration.patch` | collides with ours: `drivers/mmc/host/sdhci-of-dwcmshc.c`                          |
+| `rk3576-0014-mmc-sdhci-dwcmshc-rk3562-dll-settings.patch`        | collides with ours: `drivers/mmc/host/sdhci-of-dwcmshc.c`                          |

@@ -505,8 +505,6 @@ linux/armbian/rockchip/7.3/rk3562-0003-soc-rockchip-add-Clock-Subunit-CSU-driver
 linux/armbian/rockchip/7.3/rk3562-0010-drm-rockchip-add-RK3562-VOP2-support.patch
 linux/armbian/rockchip/7.3/rk3562-0021-devfreq-event-add-DFI-monitoring.patch
 linux/armbian/rockchip/7.3/rk3562-0024-devfreq-add-DDR-firmware-frequency-control.patch
-linux/armbian/rockchip/rk3576-pmdomain-power-off-npu-subtree-at-probe.patch
-linux/armbian/rockchip/rk3576-pmdomain-rockchip-flag-the-RK3576-GPU-domain-as-needing-a-regulator.patch
 linux/libreelec/rockchip/7.3/rockchip-0067-FROMLIST-v12-arm64-defconfig-enable-Verisilicon-IOMM.patch
 linux/libreelec/rockchip/7.3/rockchip-0095-FROMLIST-v7-drm-rockchip-vop2-Recognise-10-12-bit-YU.patch
 linux/libreelec/rockchip/7.3/rockchip-0097-FROMLIST-v7-drm-bridge-dw-hdmi-qp-Implement-atomic_g.patch
