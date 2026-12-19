@@ -323,3 +323,10 @@ linux/posted/common/tm16xx-v6-4-auxdisplay-add-tm16xx-7-segment-led-matrix-displ
 linux/posted/common/tm16xx-v6-5-auxdisplay-tm16xx-add-keypad-support-for-scanning-ma.patch
 linux/posted/common/tm16xx-v6-6-auxdisplay-tm16xx-add-support-for-i2c-based-controll.patch
 linux/posted/common/tm16xx-v6-7-auxdisplay-tm16xx-add-support-for-spi-based-controll.patch
+linux/libreelec/amlogic/7.3/amlogic-0031-FROMGIT-7.5-arm64-dts-amlogic-meson-sm1-odroid-hc4-a.patch
+linux/libreelec/amlogic/7.3/amlogic-0125-drm-meson-dw_hdmi-key-PHY-setup-on-the-TMDS-characte.patch
+linux/libreelec/amlogic/7.3/amlogic-0135-drm-meson-update-the-HDR-infoframe-without-a-modeset.patch
+linux/libreelec/amlogic/7.3/amlogic-0169-drm-bridge-dw-hdmi-support-the-SPDIF-audio-input.patch
+linux/libreelec/amlogic/7.3/amlogic-0177-ASoC-meson-axg-spdifout-signal-non-PCM.patch
+linux/libreelec/amlogic/7.3/amlogic-0190-media-amlogic-add-a-video-deinterlacer-driver.patch
+linux/libreelec/amlogic/7.3/amlogic-0220-mmc-meson-gx-add-the-S4-interface-3-tuning.patch
