@@ -19,11 +19,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
-- [ ] **meson-vdec's HEVC stopped taking input once with both OUTPUT buffers queued**: one Chromium
-      play on the M20, headless, 6.18.68 debug (2026-12-18): no CAPTURE buffer ready, 2 of the 4
-      queued holding pictures waiting for display order. Not seen in 30 HEVC plays since, nor on
-      screen, where HEVC 1080p60 passes 10 of 10. meson-codecs 0090 (@debug) prints holds and input
-      waits; closed by a run long enough to have caught it.
 - [ ] **meson-vdec's single-buffer NV12 on GXLX2, at the layout it writes**: Chromium's own V4L2
       decoder decodes zero-copy only into `NV12`, and GXLX2 offered `NM12` alone, its single-buffer
       format once reporting the visible height while chroma sat after the coded one. meson-codecs
@@ -203,6 +198,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **meson-vdec's HEVC stopped taking input once with both OUTPUT buffers queued**: one Chromium
+      play on the M20, headless, 6.18.68 debug (2026-12-18): no CAPTURE buffer ready, 2 of the 4
+      queued holding pictures waiting for display order. Not seen in 30 HEVC plays since, nor on
+      screen, where HEVC 1080p60 passes 10 of 10. meson-codecs 0090 (@debug) prints holds and input
+      waits; closed by a run long enough to have caught it.
 - [ ] **Deep suspend, woken by a remote**: the GXLX2 offers `s2idle` only. With Armbian's
       `general-add-Amlogic-Meson-GX-PM-Suspend` and a tree with `system-suspend` and
       `amlogic,meson-vrtc` (2026-12-18, 6.18.68 debug by `kexec_once.py`), `mem_sleep` offers `deep`

@@ -9,19 +9,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
-- [ ] **The screen keeps moving while Chromium plays.** Seen once, 2026-12-17, the 3518D on next2
-      7.3.9 by kexec: HEVC 4K60 at 160 px, 0 flips in the 10 s window while Chromium decoded 60.2 a
-      second; the page's frame callback never ran. The plays before and after showed 59.5 to 60; no
-      kernel or labwc message. Not in its 59 other 4K60 plays on that boot. Again 2026-12-18, the
-      3518D on that day's next2 (imports and the Rocket NPU, by kexec), with patch 10's
-      `chromium-gles2`: VP9 4K60 `full`, 0.0 shown and the page 0 frames while decoding 59.8 a
-      second; Chromium's log clean; 1 of 30 plays. Not on 6.1 or 6.12 in 120 plays that day. Three
-      more rounds on that next2: 1 of 90, VP9 `overlay`, the same: 0.0 shown, the media clock at
-      0.00x, 59.8 decoded. Both of the day's have the video's clock stopped: the page shows nothing
-      because the media time never moves. With Chromium's pipeline, audio and video renderer logs on
-      (`browser.py`'s `--vmodule`), 30 more VP9 plays and 120 of every codec (2026-12-18, 23:00): no
-      freeze. Next: those logs from the next frozen play.
-
 ## Medium
 
 - [ ] DDR rate changes that never hang the SoC, and a cooling device on them. BL31 v1.21, rkbin's
@@ -44,6 +31,21 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       R69-1, now that UART2 has RTS; no H4 errors in the log.
 
 ## Low
+
+- [ ] **The screen keeps moving while Chromium plays.** Seen once, 2026-12-17, the 3518D on next2
+      7.3.9 by kexec: HEVC 4K60 at 160 px, 0 flips in the 10 s window while Chromium decoded 60.2 a
+      second; the page's frame callback never ran. The plays before and after showed 59.5 to 60; no
+      kernel or labwc message. Not in its 59 other 4K60 plays on that boot. Again 2026-12-18, the
+      3518D on that day's next2 (imports and the Rocket NPU, by kexec), with patch 10's
+      `chromium-gles2`: VP9 4K60 `full`, 0.0 shown and the page 0 frames while decoding 59.8 a
+      second; Chromium's log clean; 1 of 30 plays. Not on 6.1 or 6.12 in 120 plays that day. Three
+      more rounds on that next2: 1 of 90, VP9 `overlay`, the same: 0.0 shown, the media clock at
+      0.00x, 59.8 decoded. Both of the day's have the video's clock stopped: the page shows nothing
+      because the media time never moves. With Chromium's pipeline, audio and video renderer logs on
+      (`browser.py`'s `--vmodule`), 30 more VP9 plays and 120 of every codec (2026-12-18, 23:00): no
+      freeze. Low by the owner's call (hard to reproduce). Every play was on that day's next2 build,
+      `0418`; next2 has been rebuilt since, and no newer build has been run. Next: those logs from a
+      frozen play on the current next2.
 
 - [ ] next2 commits a mode whose HDMI PHY power-on then fails, the link left as it was: dw-hdmi
       stops its setup silently. The encoder's atomic check calls `phy_validate`, but the inno PHY's
