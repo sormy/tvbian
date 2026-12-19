@@ -16,6 +16,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **A hang nothing recovers**: `cap-sdio-irq` on the MT7668's host (as the factory caps ask)
+      hangs the box at boot, and neither the soft and hard lockup detectors nor `tvb-base`'s trial
+      guard reset it; pstore stays empty (2026-12-19, its worklog). The tree ships without it; the
+      hang itself breaks "nothing needs a reboot to recover". Next: the meson watchdog armed by
+      systemd (`RuntimeWatchdogSec`) and the same kexec, then serial to see where it stops.
 - [ ] **Wi-Fi stays on 2.4 GHz.** Not mt76: both bands join, and `0013` reloads the firmware for a
       switch between the access point's two BSSIDs. The box's network pins `bssid=` to the 2.4 GHz
       radio, and with no `bgscan` nothing re-picks once joined. Next: the SSID alone plus `bgscan`,

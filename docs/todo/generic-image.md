@@ -48,11 +48,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       then go.
 - [ ] A vendor node that fails on mainline is the target's rule, not a board's: the HK1's `dmc` and
       GPU supply, the M2 Plus's `pvtm`, the RK3528 UARTs' `dma-names`, the SoC compatible.
-- [ ] The M20's prototype tree hung it, seen once (2026-12-18): a kexec into it on
-      `6.18.68-tvb-meson64` from the default, then no network and no trial-guard reboot in 15
-      minutes. Its own tree booted the same way. Next probe: `/sys/fs/pstore` after the power cycle,
-      then the prototype with one difference from the board's tree put back at a time: Ethernet and
-      IR enabled though not fitted, `cap-sdio-irq`, the radio's Bluetooth enable.
 - [ ] `tvb-generic`, a package in `packages/`, not a board: every family's shared files, each used
       where `/proc/device-tree/compatible` names its family; every radio's firmware; `board-id` from
       the stock tree's `model`. On a box U-Boot knows, a first boot installs `tvb-<board>` in its

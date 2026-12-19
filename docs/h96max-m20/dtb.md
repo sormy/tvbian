@@ -85,7 +85,7 @@ factory's 260 °C shuts nothing down.
 | `model`, `compatible`       | identity; the factory's model is only "Amlogic"               |
 | `stdout-path`               | `earlycon` in `BOARD_CMDLINE` takes its console from it       |
 | LED `power`, active low     | the one LED, the factory's `sys_red`; `sys_green` NOT FITTED  |
-| no `cap-sdio-irq`           | the factory caps ask for it; the MT7668 then loses events     |
+| no `cap-sdio-irq`           | the factory caps ask for it; with it the box hangs at boot    |
 | USB `dr_mode = "host"`      | the USB-C (port 0) as Android runs it; the USB-A is host only |
 | Ethernet, its MDIO mux      | NOT FITTED: no jack                                           |
 | IR                          | NOT FITTED: no receiver                                       |
@@ -169,7 +169,8 @@ descriptions. Those are the remainder of the port, not mis-spellings, and they a
 the factory tree does not, and with it the part's firmware events arrive late or not at all: the
 first scan after load returns nothing, association never completes, and a connection that does form
 runs at ~320 ms with 10-20% loss. Without it the host falls back to `ksdioirqd` polling and the same
-box associates in 3 s at 11 ms. Both Wi-Fi drivers and `btmtksdio` were affected.
+box associates in 3 s at 11 ms. Both Wi-Fi drivers and `btmtksdio` were affected. On 6.18.68 the box
+now hangs at boot with it, beyond any watchdog (✅ 2026-12-19).
 
 **`default` is the only pinctrl state Linux applies.** The vendor names its states for its own
 driver's lookup — `emmc_clk_cmd_pins`, `sdio_all_pins` — so none of them is applied at probe. The

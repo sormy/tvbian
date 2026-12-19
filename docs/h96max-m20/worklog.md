@@ -3319,3 +3319,13 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   `Failed to select a CAPTURE format S264 of /dev/video0: Invalid argument (22)`.
 - Owner's call: `meson-codecs` to become stateless (Medium, `amlogic.md`); `amvdec` considered again
   only reworked (Low). The box is back on 6.18.68, the trial's files removed.
+
+## 2026-12-19 — the prototype tree's hang is `cap-sdio-irq`
+
+- Baseline: 6.18.68-tvb-meson64, each round a reboot to the default, then `kexec_once.py --tree`.
+- `dtcx2 translate --fact sdio=037a:7608`, no patch: six kexecs, every one up in about 32 s, Wi-Fi
+  associated, `hci0` `UP RUNNING`. Against the default: `eth0` and `meson-ir` present, the LEDs
+  `sys_green` and `sys_red`, and `dwc2 c9100000.usb: probe ... failed with error -16`.
+- The same without the fact, which only adds `cap-sdio-irq` on `mmc@70000`: the first kexec left the
+  box unreachable for over 8 minutes, as on 2026-12-18 (that prototype predates the fact). Neither
+  the lockup detectors nor the trial guard reset it; strip port 1 was cycled, pstore empty.
