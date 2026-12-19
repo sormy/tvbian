@@ -2092,3 +2092,10 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
   `iperf3 -b 20M/N` does not pace: it sent about 190 Mbit/s.
 - Across a 4K stream: UDP send-buffer errors 0, the qdisc 0 dropped, `wlan0` 7 of 24414 dropped;
   that stream lost 0 % of its frames. No sign of the driver; the Mac's side is uncounted.
+- The capture alone, `wbcopy pool:4` (the H313's 2026-12-16 build), the stream clip in `mpv` on the
+  4K screen: 1920x1080 40.1 and 39.3 a second, copy 15.3 and 15.7 ms mean, 1 in flight; 2 in flight
+  40.0, 417 refused. 960x540 refused every copy. Its frame-number reading says 0.1 new a second
+  here, which `stream.py`'s 42.8 to 50.1 contradicts: its bars are read in the wrong place on this
+  geometry, so that column is ignored.
+- At 2256x1504 Sunshine captured 1120x752, not 1080p (its log): the earlier 55.4 of 58.5 is a
+  smaller picture, not a like-for-like baseline. `wbcopy` there refused 1920x1080 and 1616x1080.
