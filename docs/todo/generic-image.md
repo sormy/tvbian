@@ -127,22 +127,21 @@ on the box, blocks not fitted, a front panel. `canonical.py` counts it against e
 **Every patch line by where a box could read it**, from each `board.patch` and `next2/board.patch`
 and its comment, 2026-12-18. A line with no source on the box is one the generic image goes without:
 
-| Patch line                                  | Boards                          | Source on the box                        |
-| ------------------------------------------- | ------------------------------- | ---------------------------------------- |
-| `model`, the board's compatible             | all                             | none: stock names the SoC's EVB          |
-| a SoC compatible (`rk3528a`, the H616 last) | RK3528 boards, H616 boards, M20 | the SoC's ID: a target rule              |
-| remote keymap (`rc-map-name`, `key_table`)  | all with IR                     | stock's key layouts, in its system image |
-| front panel                                 | H96 Max RK3528, HK1, X98H       | stock's panel driver and its config      |
-| radio: BT compatible, power-off, enables    | all                             | the SDIO ID: a fact's default            |
-
-| block not fitted, turned off | 3518D, M20, TX1, R69-1, M2 Plus | the PHY's ID; none for IR, jacks,
-slots | | LED renamed `power`/`standby` | 3518, 3518D, M2 Plus, R69-1, M20 | the vendor's label or
-trigger: a rule | | LED polarity the factory tree has wrong | R69-1, M20 | M20: its `sysled`; R69-1:
-none | | a vendor node that fails on mainline | HK1 (`dmc`, GPU), M2 Plus (`pvtm`), UARTs | the SoC:
-a target rule | | stock's runtime values (sample delay, USB) | TX1, M20 | stock's runtime tree or
-its init | | the EPHY: AC300 by the SID, its clock | H313, X98H | the SID; `tv_pwm_ch` | |
-`ethernet0` on the Wi-Fi with no jack | TX1 | follows a PHY not fitted | | the ALSA id the board's
-files key on | M20 | none: the files should not key on a board |
+| Patch line                                  | Boards                                    | Source on the box                         |
+| ------------------------------------------- | ----------------------------------------- | ----------------------------------------- |
+| `model`, the board's compatible             | all                                       | none: stock names the SoC's EVB           |
+| a SoC compatible (`rk3528a`, the H616 last) | RK3528 boards, H616 boards, M20           | the SoC's ID: a target rule               |
+| remote keymap (`rc-map-name`, `key_table`)  | all with IR                               | stock's key layouts, in its system image  |
+| front panel                                 | H96 Max RK3528, HK1, X98H                 | stock's panel driver and its config       |
+| radio: BT compatible, power-off, enables    | all                                       | the SDIO ID: a fact's default             |
+| block not fitted, turned off                | 3518D, M20, TX1, R69-1, M2 Plus           | the PHY's ID; none for IR, jacks, slots   |
+| LED renamed `power`/`standby`               | 3518, 3518D, M2 Plus, R69-1, M20          | the vendor's label or trigger: a rule     |
+| LED polarity the factory tree has wrong     | R69-1, M20                                | M20: its `sysled`; R69-1: none            |
+| a vendor node that fails on mainline        | HK1 (`dmc`, GPU), M2 Plus (`pvtm`), UARTs | the SoC: a target rule                    |
+| stock's runtime values (sample delay, USB)  | TX1, M20                                  | stock's runtime tree or its init          |
+| the EPHY: AC300 by the SID, its clock       | H313, X98H                                | the SID; `tv_pwm_ch`                      |
+| `ethernet0` on the Wi-Fi with no jack       | TX1                                       | follows a PHY not fitted                  |
+| the ALSA id the board's files key on        | M20                                       | none: the files should not key on a board |
 
 Booting a known box on its translated tree without its patch, by `kexec_once.py --tree`, measures
 what the rest costs; the H313 is the first candidate.
