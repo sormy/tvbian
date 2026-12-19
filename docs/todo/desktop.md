@@ -210,8 +210,10 @@ The order to a desk worth announcing, each step done before the next:
       `rk35xx-next` (6.12.69, the M2 Plus, by kexec) 30 of 30, 59.1 to 60.1. On that day's next2
       (7.3.9, the 3518D) 28 of 30, 57.5 to 60.0: HEVC full screen 56.5 shown, dropping 4.2 a second,
       and a VP9 play with a frozen screen (`rk35xx-mainline.md`). The frozen play did not recur in
-      150 more and is Low. Next: HEVC full screen on the current next2, then Allwinner and Amlogic.
-      On next2 on 2026-12-17 (the HK1, the 3518D): VP9 under 57 in 3 of 50 plays, before patch 10.
+      150 more and is Low. HEVC 4K60 on the 3518D on the current next2 ✅ passes 20 of 20 plays,
+      every placement in both rounds, full screen 58.2 to 59.7 of 60 on screen (2026-12-19). Next:
+      Allwinner and Amlogic. On next2 on 2026-12-17 (the HK1, the 3518D): VP9 under 57 in 3 of 50
+      plays, before patch 10.
 - [ ] **A 4K60 video keeps 60 under a page element that changes**: browser.py's `--label`, a text
       updated each second over the player, holds VP9 4K60 at 55.9 to 57.2 in `overlay`,
       `fullscreen`, `page` and MSE on the HK1 (6.1.172, 2026-12-17), 3 to 4 dropped a second, where
