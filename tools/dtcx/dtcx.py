@@ -187,7 +187,7 @@ class Cells:
 
 DROP = "none"  # a default's value that drops the property
 LABEL = re.compile(r"&([\w-]+)")
-FACT = re.compile(r"[a-z0-9][a-z0-9.-]*=\S+")  # key=value: sdio=c8a1:0082, swt6621s.antenna=shared
+FACT = re.compile(r"[a-z0-9][a-z0-9._-]*=\S+")  # key=value, as sdio=c8a1:0082
 FACT_DEFAULTS = HERE / "bases" / "facts.defaults.conf"  # defaults by a fact about the box
 
 

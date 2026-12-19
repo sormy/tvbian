@@ -106,8 +106,8 @@ class FactTest(unittest.TestCase):
 
     def test_board_facts_space_separated(self) -> None:
         self.assertEqual(
-            ["sdio=c8a1:0082", "swt6621s.antenna=shared"],
-            facts("  sdio=C8A1:0082 swt6621s.antenna=shared "),
+            ["sdio=c8a1:0082", "swt6621s.bt_antenna=shared"],
+            facts("  sdio=C8A1:0082 swt6621s.bt_antenna=shared "),
         )
         self.assertEqual([], facts(""))
 
