@@ -9,6 +9,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
+- [ ] **next2 deinterlaces nothing**: `video.py`'s `deinterlace` gives 0 of 6 frames for `h264i` and
+      `h264i422frame`, field and frame, on 7.3.9 (2026-12-19 regression, R69-1, with the 16 Rockchip
+      patches adopted that night not yet committed); 7.3.7 gave 6 of 6 on 2026-12-03. Next: the same
+      suite on 7.3.9 without those 16, then without the 2026-12-17 imports.
+
 ## Medium
 
 - [ ] DDR rate changes that never hang the SoC, and a cooling device on them. BL31 v1.21, rkbin's
