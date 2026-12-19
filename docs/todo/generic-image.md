@@ -10,6 +10,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **One card boots any Rockchip, Allwinner or Amlogic box**: each family's loader where its boot
+      path looks (Rockchip's FIT at sector 16384, Allwinner's SPL at sector 16, Amlogic's
+      `aml_autoscript` on a FAT), each routing to its SoC's U-Boot: Rockchip by a FIT configuration
+      per SoC or a router at EL3, Amlogic by the stock U-Boot's `soc`, Allwinner by an SPL per SoC
+      that reads the box's DRAM settings from `boot0`. Nothing writes the eMMC's idbloader, boot
+      package, vendor storage or secure storage; they are only read.
 - [ ] **One U-Boot for every RK3528 box, `uboot/rk3528-dtcx.conf`**: mainline's `generic-rk3528`, no
       board tree, no DDR blob. The eMMC's factory idbloader trains DRAM and loads the card's FIT; a
       step that needs the DDR init reads it from that idbloader, never from the image. First probed
