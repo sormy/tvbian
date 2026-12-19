@@ -88,6 +88,14 @@ FFmpeg's, and what no chip has measured yet.
 
 ## FFmpeg
 
+- [ ] **Our `ffmpeg` aborts on two inputs through a V4L2 deinterlacer**: `video.py`'s `deinterlace`
+      graph, the hardware-decoded input through `deinterlace_v4l2m2m` and the same clip through
+      `bwdif` into `psnr`, stops at
+      `Assertion best_input >= 0 failed at     src/fftools/ffmpeg_filter.c:2125` (7.1.6+tvb2, the
+      3518D on next2, 2026-12-19); it passed on 2026-12-03. The filter alone gives its frames, so
+      players are untouched, but the RK3528's deinterlace check measures nothing. Next: the same
+      graph on our FFmpeg as of 2026-12-03, then each FFmpeg commit since.
+
 - [ ] `v4l2request` passes the driver's `ENOMEM` on: a buffer the memory cannot hold reads as
       "Invalid data found when processing input".
 - [ ] `ffmpeg9` floats to FFmpeg's newest release, its signature checked, held or not: its recipe
