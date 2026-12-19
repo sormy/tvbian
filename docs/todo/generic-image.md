@@ -136,7 +136,7 @@ and its comment, 2026-12-18. A line with no source on the box is one the generic
 | radio: BT compatible, power-off, enables    | all                                       | the SDIO ID: a fact's default             |
 | block not fitted, turned off                | 3518D, M20, TX1, R69-1, M2 Plus           | the PHY's ID; none for IR, jacks, slots   |
 | LED renamed `power`/`standby`               | 3518, 3518D, M2 Plus, R69-1, M20          | the vendor's label or trigger: a rule     |
-| LED polarity the factory tree has wrong     | R69-1, M20                                | M20: its `sysled`; R69-1: none            |
+| LED polarity the factory tree has wrong     | R69-1, M20                                | M20: its `sysled`; R69-1: 👤 `rk35xx.md`  |
 | a vendor node that fails on mainline        | HK1 (`dmc`, GPU), M2 Plus (`pvtm`), UARTs | the SoC: a target rule                    |
 | stock's runtime values (sample delay, USB)  | TX1, M20                                  | stock's runtime tree or its init          |
 | the EPHY: AC300 by the SID, its clock       | H313, X98H                                | the SID; `tv_pwm_ch`                      |

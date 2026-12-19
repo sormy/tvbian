@@ -93,6 +93,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] 👤 **The R69-1's LEDs on the factory tree's polarity**: the factory tree drives `normal`
+      (GPIO4_C1) active-high; the board's patch makes it active-low, and no worklog records why.
+      Boot the tree without that line, by `kexec_once.py --tree`, and look: blue while running, red
+      once powered off. Right: the line leaves the patch. Wrong: it stays, a value the generic image
+      cannot guess.
 - [ ] **`linux-vendor-rockchip/mmc-dw-mmc-rockchip-per-host-inherit.patch`, in a series or gone**:
       no kernel's series has named it since series exist (2026-12-16); it came in with the August
       collection under `patches/`. `patch-sweep ours` lists it unused (2026-12-18). Next: read what
