@@ -10,6 +10,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] ⚡ **Nothing leaves the tree unreported.** Three removals write no report entry today: a
+      defaults or facts line set to `none` (`defaults.c`'s `set()`: the RK3528's `bootargs` and
+      `support-multi-area`, the M20's `cap-sdio-irq` while that rule was live), the LED rule's
+      `linux,default-trigger` (`convert.c`), and the cooling maps of a device whose OPP table was
+      withheld (`finish.c`'s `unthrottle()`). Each a `dropped` entry with what and where, in dtcx2
+      and its Python twin alike; `tests/dtcx2_boards.py` keeps them equal.
 - [ ] **`cap-sdio-irq` on the M20's SDIO host: a driver fix or a translator rule.** The factory's
       caps ask for it, the translator writes it, and with it the box hangs at boot on 6.18.68,
       beyond the lockup detectors and the trial guard (2026-12-19, `docs/h96max-m20/worklog.md`). It
