@@ -420,9 +420,23 @@ records the screen, runs. Read in CoreELEC's `linux-amlogic` `amlogic-4.9-20`,
 | Mux                  | `VDIN_COM_CTRL0`'s `VDIN_SEL`: 7 for `VIU1_WB0`, 9 for `VIU1_WB1` (`vdin_set_top`) |
 | Memory formats       | NV12 or NV21 converted from YUV or RGB input, in the engine (`vdin_ctl.c`)         |
 
-Open: for `TVIN_PORT_VIU1` itself `vdin_set_top` leaves the mux at 0, so this tree does not show how
-the GXL selects the whole screen; the M20's stock kernel, running `screen_control`, is the next
-source, read from its `/dev/vdin1` setup in a stock boot log or its registers there.
+Before G12A the source is picked by a second driver, `viuin`
+(`drivers/amlogic/media/vin/tvin/viu/viuin.c`), which the M20's stock kernel loads
+(`stock/h96max-m20/dmesg.txt`: `viuin_probe probe ok`). Its `viuin_open` taps the encoder that
+drives the screen, so the capture is the whole blended screen at the output's timing:
+
+| Step                           | `viuin_open` on GXBB, GXL, GXM                                         |
+| ------------------------------ | ---------------------------------------------------------------------- |
+| Which encoder feeds the screen | `VPU_VIU_VENC_MUX_CTRL` (0x271a) bits 1:0: ENCL, ENCI, ENCP, ENCT      |
+| VDIN's source                  | the same register's bits 7:4 and 11:8 set to 8, 1, 2 or 4 for that one |
+| 2160 lines above 30 a second   | `VPU_VIU2VDIN_HDN_CTRL` (0x2780) = `0x40f00`: halved across            |
+| VDIN's input mux               | `VDIN_COM_CTRL0`'s `VDIN_SEL`: left at 0 for this port in this tree    |
+
+Open: `VDIN_SEL` for this port, which an older 4.9 tree or the stock kernel's registers show;
+whether a 4K60 screen can be captured unhalved on the GXL (the vendor always halves it, which may be
+a limit or a choice). Mainline's `meson_vpp_setup_mux` writes the whole `VPU_VIU_VENC_MUX_CTRL`
+(`meson_vpp.c`), clearing VDIN's bits at every mode set: a writeback connector sets them in its own
+commit, after the mode.
 
 ## Appendix: VP9's lost picture
 
