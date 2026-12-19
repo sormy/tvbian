@@ -14,8 +14,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       2026-12-15, the second time after 4 suite runs, 1 h 50 min. Every register read of a stuck
       session matches a healthy one's; only memory differs. The released module lets each MPEG-2
       session write past its workspace; with `0081`'s module the same soak ran 2 h 35 min (5 full
-      suite runs, 2 cut short) with HEVC whole and no reset. Likely `0081`; closed by such a soak on
-      the release that carries it.
+      suite runs, 2 cut short) with HEVC whole and no reset. Likely `0081`: a 6 h 15 min soak of 15
+      whole suite runs with `0082` over it, no reset (2026-12-16, its worklog); both are in
+      meson64's series, not yet released. Closed by such a soak on the release that carries them.
 
 ## High
 
