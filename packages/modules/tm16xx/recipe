@@ -1,6 +1,2 @@
-Source: https://github.com/jefflessard/tm16xx-display.git
-Mode: git
-Commit: 3bd8337744ce417445ceb103ed222067ba736728
 Kind: module
-Subdirs: drivers/auxdisplay
-Transitional: the kernel's own TM16xx driver replaces it
+Stub: the kernel's own TM16xx driver replaces it

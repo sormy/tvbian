@@ -5,9 +5,8 @@ ophub's kernel patches lives here, not on its family's page. Ranked as everywher
 
 ## Low
 
-- [ ] ⚡ **`tvb-tm16xx` deleted the release after its empty transitional package ships**: its
-      recipe, its `series`, `patches/tm16xx/` and its row in `docs/sources.md`. Every kernel builds
-      the TM16xx driver itself; the empty package only carries `apt upgrade` over.
+- [ ] ⚡ **`tvb-tm16xx`'s stub recipe deleted the release after its empty package ships**: every
+      kernel builds the TM16xx driver itself; the stub only carries `apt upgrade` over.
 
 - [ ] **Every kernel retested on every board of its family, once adoption is done** (owner's call,
       2026-12-18): the last step of this page, after the conflicts, the build failures, the 6.x

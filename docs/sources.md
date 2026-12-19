@@ -31,7 +31,6 @@ reached `develop-6.1` and no tagged kernel. Moving a kernel to another series is
 | `swt6621s`   | sormy/swt6621s               | pinned `COMMIT`    | KickPi's SDK copy, kept pristine    |
 | `meson-venc` | ray38080289/meson-sm1-codecs | pinned `COMMIT`    | the kernel imports a snapshot of it |
 | `atbm6031`   | gtxaspec/atbm-wifi           | pinned `COMMIT`    | one maintainer, untagged            |
-| `tm16xx`     | jefflessard/tm16xx-display   | pinned `COMMIT`    | driver and binding snapshot         |
 
 Seekwave publishes no driver: `sormy/swt6621s` holds the copy in KickPi's Linux SDK, checked against
 KickPi's checksum, each SDK commit as KickPi made it. A newer drop is a new branch there, made daily
