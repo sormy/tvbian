@@ -4,6 +4,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **`display.py` on 6.1.172 passes on the RK3528**: the M2 Plus, 2026-12-18, connector off, 194
+      passed and 15 failed. Untracked: AFBC on plane 124 rotated 90 or 270 puts the quadrants in the
+      wrong places (cropped or not); `writeback-self-timed` refused (errno 22) with no screen;
+      `writeback-no-modeset` refuses a capture leaving the CRTC (errno 22); `blend` shows (255,
+      112, 0) for (200, 100, 0); the rating loses 4K50, 1080p50, 1080i60, 1080i50, 720p50, 576p50
+      and 576i50 of the broadcast modes. Next: each on the HK1, to tell the board from the kernel.
 - [ ] **A damaged MPEG-2 stream through VA leaves the kernel quiet on 6.1**: `va.damage.mpeg2` fails
       on `rk_vcodec: mpp_process_task_default:589: alloc_task failed.` on the 3518D's released
       6.1.172 and on the M2 Plus's 6.1 and 6.12 debug builds (2026-12-17), where the M2 Plus passed
@@ -203,6 +209,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - 2026-12-17, the HK1, 6.1.172 at 3840x2160p30: 1000 `AR24` captures at 3712x2160, 891 refused (FIFO
   full, 523 such lines logged), 109 right, none wrong or unwritten. The one wrong capture of 140 did
   not recur, where its rate predicts seven; the item is closed.
+- The M2 Plus, 6.1.172, 2026-12-18, `display.py` with the connector off: `RG24`, `RG16` and `NV12`
+  right at 3840x2160 at 4K60, 4K30 and 4K24; `AR24` refused at full size, right at 1920x1080.
 
 ## Appendix: composite writeback on 6.1
 

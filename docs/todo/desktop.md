@@ -640,11 +640,6 @@ to probe:
       on its plane throughout; seen in that boot only. After a reboot 18 rounds held 39.4 to 41.4
       (MSE 40.8 to 42.5), across a session restart, the VA suite and a lock, and after a round under
       `perf` (36.0 itself); the dma-buf count, unreclaimable slab and labwc's files flat.
-- [ ] **The RK3528's writeback above 1920x1080 is right or refused** (Medium): the datasheet's limit
-      is 1920x1080 (`datasheets/RK3528 datasheet V1.4.pdf`, Write back), yet 6.1.172 takes a
-      3840x2160 NV12 copy of a 4K screen at 40 a second (`wbcopy`, 2026-12-18), its pictures
-      unchecked. Next: one such copy compared with the screen; garbage means the driver refuses the
-      size.
 - [ ] **A 4K60 desktop streams 60 new pictures a second** (Low, the owner's call 2026-12-18: 40 at
       4K is acceptable; the stock firmware caps its capture at 1080p, by the owner): the M2 Plus on
       6.1.172, forced to 3840x2160@60 (`tools/validate/edid-qemu-3840x2160.bin`), Sunshine capturing
