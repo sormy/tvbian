@@ -6,15 +6,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
-- [ ] **IPv4 lost after Wi-Fi rejoins**: Wi-Fi rejoins, but every DHCPv4 try then gets no lease
-      while IPv6 keeps working; `nmcli con up` on the same connection gets a lease at once. Seen
-      twice on 2026-12-19, by its journal: on 6.18.68 at 06:12:06 UTC after the access point's
-      switch to 5260 MHz (DFS) cost the beacons, lost for 30 min; on 7.3.9 at 11:29:17 UTC after a
-      disconnect the box made itself (reason 4), with no channel switch logged.
-      `iw dev wlan0 disconnect` under NetworkManager kept IPv4 and drew no DHCP traffic, but the
-      journal showed nothing of it either (7.3.10, 2026-12-19). Next: a drop long enough that
-      NetworkManager restarts DHCPv4, with `tcpdump` (now installed) capturing it.
-
 - [ ] **HDMI reports no phantom connects with nothing plugged in**: at boot the M20's HDMI-A-1 flips
       between connected and disconnected about every 0.27 s with no EDID, about 10 times per greeter
       run, then settles to disconnected (2026-12-18, 6.18.68 released and debug, cold boots and
@@ -24,10 +15,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       the vendor 4.9 kernel's; then the same boot on the vendor kernel.
 
 ## Medium
-
-- [ ] **The journal stops recording**: on the M20, 7.3.10 entered by kexec, the last entry was at
-      14:03:10 UTC while the box ran on, NTP-synced, to 16:34 and later (2026-12-19). Next: whether
-      journald runs and writes to its RAM journal, and `tvb-journal-spill`'s state.
 
 - [ ] **A hang nothing recovers**: `cap-sdio-irq` on the MT7668's host (as the factory caps ask)
       hangs the box at boot, and neither the soft and hard lockup detectors nor `tvb-base`'s trial

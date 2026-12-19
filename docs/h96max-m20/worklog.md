@@ -3338,3 +3338,18 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - The HDMI card named `HDMI` (`0008`): booted by `kexec_once.py --tree` with the board's new audio
   files, the card registers as `HDMI`, `AIU HDMI CTRL SRC` reads I2S after boot and again after
   DISABLED and `systemctl restart alsa-restore`.
+
+## 2026-12-19 — IPv4 and the journal, off the baseline
+
+- Both IPv4 losses were seen off the baseline, so they are not todos until seen on it: at 06:12 UTC
+  on 6.18.68-1, 8 min after an interrupted regression deploy put local `tvb-base` and
+  `tvb-h96max-m20` builds on the box; at 11:29 UTC on a local 7.3.9 entered by kexec. Each time
+  Wi-Fi rejoined and DHCPv4 got no lease while IPv6 worked; `nmcli con up` brought it back.
+- `iw dev wlan0 disconnect` on a local 7.3.10 kept IPv4, drew no DHCP traffic, and left nothing in
+  the journal, whose last entry was 14:03 UTC at 16:34 UTC. How the RAM journal shows entries was
+  not checked, so this is not a finding.
+- The M20's Wi-Fi is mainline `mt76` (`mt7663s`), shipped in the kernel package: no 7.3 kernel
+  booted here lacked its Wi-Fi driver.
+- Back to the baseline: `tvb-base` and `tvb-h96max-m20` to the released 9, the local 7.3.9 and
+  7.3.10 kernels removed, booted on 6.18.68-1 (IPv4 up). The desktop session's held stack is left as
+  it was.
