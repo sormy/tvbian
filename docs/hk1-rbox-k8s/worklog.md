@@ -1099,3 +1099,10 @@
 - The owner saw the panel show the correct time.
 - The regenerated `extlinux.conf` defaulted to the installed 7.3.9 next2, not the board's 6.1: set
   back by hand, reported to `tvbian-packaging`.
+
+## 2026-12-19 — the panel's clock on the kernel's TM16xx driver, seen
+
+- 👤 After the TM16xx migration test (6.1.172 with the in-tree driver and the empty
+  `tvb-tm16xx` stub, rebooted through U-Boot): the front panel shows the correct time. Only a
+  person can see that the segments form the right digits; the driver's `message` reads what was
+  sent, not what lit.
