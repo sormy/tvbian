@@ -1,0 +1,59 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] skw: the NV file for the antenna layout the tree names
+
+The vendor ships an NV file for each Bluetooth antenna layout: _SHARE,
+one antenna shared with Wi-Fi with TDD coexistence, and _ALONE, its own
+antenna with FDD. Its driver picks one at build time, and the tree's
+bt_antenna (1 shared, 2 standalone) was read only for a debug command.
+Pick the file by bt_antenna instead, so one build serves either
+layout. An unset or unknown bt_antenna is shared, the layout safe on
+either, with a warning.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ .../seekwaveplatform_lite/skwutil/skw_boot.c   | 18 +++++++++++++++---
+ 1 file changed, 15 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/seekwaveplatform_lite/skwutil/skw_boot.c b/drivers/seekwaveplatform_lite/skwutil/skw_boot.c
+index 6c52ec5..35b35e2 100755
+--- a/drivers/seekwaveplatform_lite/skwutil/skw_boot.c
++++ b/drivers/seekwaveplatform_lite/skwutil/skw_boot.c
+@@ -60,6 +60,11 @@ struct gpio_desc *g_chipen_pin;
+ static int chip_enable = 0;
+ module_param(chip_enable, int, S_IRUGO);
+ 
++/* the vendor tree's bt_antenna, which picks the NV file for that antenna layout */
++enum skw_bt_antenna { SKW_ANTENNA_UNSET, SKW_ANTENNA_SHARED, SKW_ANTENNA_ALONE };
++#define SWT6621S_SDIO_NV_SHARED "SWT6621S_NV_SDIO_SHARE.bin"
++#define SWT6621S_SDIO_NV_ALONE "SWT6621S_NV_SDIO_ALONE.bin"
++
+ static char *firmware_dir = "";
+ module_param(firmware_dir, charp, 0644);
+ MODULE_PARM_DESC(firmware_dir, "Firmware subdirectory under standard firmware path (e.g. \"seekwave\"). Empty means root directory.");
+@@ -493,8 +498,14 @@ static int seekwave_boot_parse_dt(struct platform_device *pdev, struct seekwave_
+ 	if (chip_enable || test_debug)
+ 		return dev_err_probe(dev, -EOPNOTSUPP, "use DT GPIO descriptors, without numeric GPIO overrides\n");
+ 
+-	if (skw_of_property_read(dev->of_node, "bt_antenna", &boot_data->bt_antenna))
+-		boot_data->bt_antenna = SKW_BT_ANTENNA_CFG;
++	if (skw_of_property_read(dev->of_node, "bt_antenna", &boot_data->bt_antenna) ||
++	    boot_data->bt_antenna == SKW_ANTENNA_UNSET) {
++		dev_warn(dev, "bt_antenna unset: antenna type unknown, assuming shared\n");
++		boot_data->bt_antenna = SKW_ANTENNA_SHARED;
++	} else if (boot_data->bt_antenna > SKW_ANTENNA_ALONE) {
++		dev_warn(dev, "bt_antenna %u unknown, assuming shared\n", boot_data->bt_antenna);
++		boot_data->bt_antenna = SKW_ANTENNA_SHARED;
++	}
+ 	boot_data->dma_type = skw_use_sdma ? SDMA : ADMA;
+ 
+ 	boot_data->host_gpio = skw_boot_gpio(dev, "host-wake", "gpio_host_wake", GPIOD_IN);
+@@ -643,7 +654,8 @@ static int seekwave_boot_probe(struct  platform_device *pdev)
+ #else
+ 			boot_data->iram_file_path = SWT6621S_SDIO_IRAM_NAME;
+ 			boot_data->dram_file_path = SWT6621S_SDIO_DRAM_NAME;
+-			boot_data->skw_nv_name = SWT6621S_SDIO_NV_NAME;
++			boot_data->skw_nv_name = boot_data->bt_antenna == SKW_ANTENNA_ALONE ?
++				SWT6621S_SDIO_NV_ALONE : SWT6621S_SDIO_NV_SHARED;
+ #endif
+ 		}
+ 	} else if (!strncmp(local_chip_id,"SV6160",6)) {

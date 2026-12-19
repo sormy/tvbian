@@ -41,6 +41,10 @@ leaves out its `Makefile` hunk, which `0020` carries. The rest fix the driver:
   the receive rate. The driver warned on each poll and reported the missing airtime and inactive
   time as zero; it now fills only what the reply carries and reports a short reply once. The reply's
   length comes back while the command lock is still held, so a later command cannot change it.
+- `0022` — the vendor ships an NV file for each Bluetooth antenna layout, `_SHARE` (shared with
+  Wi-Fi, TDD coexistence) and `_ALONE` (its own, FDD), and its driver picks one at build time. The
+  tree's `bt_antenna` (1 shared, 2 standalone) picks it instead. Unset or unknown is shared, with a
+  warning.
 
 ## Mainline
 

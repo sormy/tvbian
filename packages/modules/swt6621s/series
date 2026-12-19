@@ -16,3 +16,4 @@ external/rkwifibt/drivers/ea6x21qx:swt6621s/0013-skw-no-recovery-without-a-boot-
 external/rkwifibt/drivers/ea6x21qx:swt6621s/0014-skw-an-address-from-the-soc-serial-not-random.patch
 external/rkwifibt/drivers/ea6x21qx:swt6621s/0015-skw-quiet-optional-board-firmware.patch
 external/rkwifibt/drivers/ea6x21qx:swt6621s/0016-skw-short-get-sta-reply.patch
+external/rkwifibt/drivers/ea6x21qx:swt6621s/0022-skw-nv-file-for-the-antenna-layout.patch
