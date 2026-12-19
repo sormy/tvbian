@@ -10,6 +10,18 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **One U-Boot for every RK3528 box, `uboot/rk3528-dtcx.conf`**: mainline's `generic-rk3528`, no
+      board tree, no DDR blob. The eMMC's factory idbloader trains DRAM and loads the card's FIT; a
+      step that needs the DDR init reads it from that idbloader, never from the image. First probed
+      from the 3518's SD card, its eMMC still Android.
+- [ ] **`dtcx`, a U-Boot command around `src/dtcx2`**: the stock tree from the eMMC (`dtcx2_stock`),
+      `sys_config` where the boot package keeps it apart (`dtcx2_stock_config`), the radio's SDIO ID
+      as the fact `sdio=<vendor:device>`, translated by the rules blob `dtcx2_detect` picks into
+      `fdt_addr`, which extlinux boots; `board.dtb` where the box is known. The facts pick the
+      chip's defaults (`tools/dtcx/bases/facts.defaults.conf`), as `BOARD_FACTS` does on the host.
+- [ ] **An SDIO card's IDs in mainline U-Boot**, a patch sent upstream: `mmc` identifies an SDIO
+      card (CMD5, CMD3, CMD7) and reads each function's vendor and device from its CIS (CMD52).
+      Mainline U-Boot stops at an SDIO card today.
 - [ ] ⚡ **Nothing leaves the tree unreported.** Three removals write no report entry today: a
       defaults or facts line set to `none` (`defaults.c`'s `set()`: the RK3528's `bootargs` and
       `support-multi-area`, the M20's `cap-sdio-irq` while that rule was live), the LED rule's
@@ -27,8 +39,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       cause proves to be. Next: serial on the hang.
 - [ ] GXL's `detect` marker for S905X and S905W vendor trees: `amlogic,meson-gxlx-periphs-pinctrl`
       marks the S905L only, and the S905X's vendor compatible is mainline's too.
-- [ ] A U-Boot command that finds the stock tree on the eMMC, translates it, and boots with it;
-      `board.dtb` where the box is known.
 - [ ] A box no rule covers boots degraded, never wrong: a vendor node without a proven rule is left
       out and reported, not guessed.
 - [ ] One kernel for every family: mainline arm64, the families' drivers and patches as modules.
@@ -37,19 +47,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] GXL's first boot without the cable: the button held at power-on runs `update`, which runs a
       USB stick's `aml_autoscript` (`docs/amlogic-burning-mode.md`), not yet tried as a first boot.
       Today a GXL box first needs `amlcmd`'s recipe over the OTG cable, or the serial prompt.
-- [ ] The boot before U-Boot, per SoC: each box's own DDR init, never one shipped for all.
-- [ ] The radio's SDIO ID read by our U-Boot at boot into `dtcx2_input`'s `facts` as
-      `sdio=<vendor:device>`, which picks the chip's defaults
-      (`tools/dtcx/bases/facts.defaults.conf`), as a board's `BOARD_FACTS` does on the host. The
-      factory tree cannot say the chip (appendix); `tvb-install` reads it from Linux, so this is
-      only for the first boot's Bluetooth.
 - [ ] An H616 bank's voltage read by our U-Boot at boot: `PIO_POW_VAL` (`0x0300b348`), one bit a
       bank from PA, set at 1.8 V, into `dtcx2_input`'s `facts` as `vcc-p<bank>=<mV>` for each bank
       mainline's pin controller supplies. The translator already turns those facts into the banks'
       supplies and the wired hosts' `vqmmc-supply` (`tools/dtcx/README.md`, Defaults), as the H313's
       and TX1's `BOARD_FACTS` do on the host.
-- [ ] A 5.4 box's `sys_config` into dtcx2 from our U-Boot: `dtcx2_stock_config`, then
-      `dtcx2_translate` with it, as the X98H's tree is built from `factory_config.dtb`.
 - [ ] A block the box does not fit is turned off: stock leaves them on, and on the H96 Max 3518D the
       unfitted IR receiver costs a shared group-IRQ storm. U-Boot can read the Ethernet PHY's ID
       over MDIO; the IR receiver, SD slot, S/PDIF and analog audio have no probe yet.
