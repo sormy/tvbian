@@ -40,6 +40,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       and committed beside the board as Rockchip's `maskrom_loader.bin` is; then `amlcmd` loads it
       and U-Boot, which takes bulk writes and BL2's USB stage — `pyamlboot` has both. Safe to try:
       `amlcmd set_usb_boot 2` enters the ROM, a power cut leaves it.
+- [ ] ⚡ **Is GPIOX_17 in `sdio_pwrseq` needed?** The factory's `bt-dev` `gpio_en` was folded into
+      the Wi-Fi's power sequence as a second reset, read from the tree, never measured. Probe: a
+      tree with GPIOX_6 alone, by `kexec_once.py --tree`; Wi-Fi and `hci0` up, then again after a
+      warm reboot. Kept if either fails, and its comment then says which.
 - [ ] **The MT7668S's known gaps** in mainline mt76, as its patches list them.
 
 ## Appendix: SCPI after a kexec

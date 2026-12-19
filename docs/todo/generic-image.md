@@ -44,8 +44,8 @@ Once it boots every board we have, it replaces the per-board images; board direc
 - [ ] No patch line without a source on the box (appendix, every patch line): each kind of line
       becomes a target rule or a fact's default, or the box does without it. Those with no source
       need another answer: the name (a generic name; nothing keys on a board's compatible), a block
-      not fitted with nothing to probe (left on unless it does harm, the harm then probed for), an
-      LED's polarity (stock's own state while Android runs), the M20's ALSA id.
+      not fitted with nothing to probe (left on unless it does harm, the harm then probed for), the
+      R69-1's LED polarity (stock's own state while Android runs), the M20's ALSA id.
 - [ ] LEDs found by what they do, not renamed per board: the shared LED hooks by `function`, or a
       target rule from the vendor's `label` and `linux,default-trigger`; the five boards' renames
       then go.
@@ -138,7 +138,7 @@ and its comment, 2026-12-18. A line with no source on the box is one the generic
 | H616 bank rails, `vqmmc-supply`             | H313, TX1, X98H                           | `PIO_POW_VAL`                             |
 | block not fitted, turned off                | 3518D, M20, TX1, R69-1, M2 Plus           | the PHY's ID; none for IR, jacks, slots   |
 | LED renamed `power`/`standby`               | 3518, 3518D, M2 Plus, R69-1, M20          | the vendor's label or trigger: a rule     |
-| LED polarity the factory tree has wrong     | R69-1, M20                                | none                                      |
+| LED polarity the factory tree has wrong     | R69-1, M20                                | M20: its `sysled`; R69-1: none            |
 | a vendor node that fails on mainline        | HK1 (`dmc`, GPU), M2 Plus (`pvtm`), UARTs | the SoC: a target rule                    |
 | stock's runtime values (sample delay, USB)  | TX1, M20                                  | stock's runtime tree or its init          |
 | the EPHY: AC300 by the SID, its clock       | H313, X98H                                | the SID; `tv_pwm_ch`                      |
