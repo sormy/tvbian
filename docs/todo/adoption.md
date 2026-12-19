@@ -5,6 +5,11 @@ ophub's kernel patches lives here, not on its family's page. Ranked as everywher
 
 ## Low
 
+- [ ] **Every kernel retested on every board of its family, once adoption is done** (owner's call,
+      2026-12-18): the last step of this page, after the conflicts, the build failures, the 6.x
+      backports and the TM16xx switch. Each kernel by `kexec_once.py` on each of its family's boxes,
+      its bring-up checks and suites, and every number set against its last run.
+
 - [ ] **LibreELEC's `amvdec`, evaluated beside `meson-codecs`** (owner's call, 2026-12-18): build
       LibreELEC's new Amlogic decoder driver (~16 patches) beside ours on `meson64-next`, run the VA
       suite on the M20 against each, and compare what decodes, its pictures and its rates; the owner
