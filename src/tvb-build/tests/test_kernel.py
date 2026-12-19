@@ -18,6 +18,7 @@ MODULE = "Source: https://example.org/wifi.git\nMode: git\nCommit: {}\nKind: mod
 COMMIT = "a" * 40
 MIRROR = "https://mirror.example.org/linux.git"
 WIFI = MODULE.format(COMMIT, "box box-next")
+STUB_WIFI = "Kind: module\nKernels: box box-next\nStub: the kernel builds it\n"
 FRAGMENT = 'CONFIG_LOCALVERSION="-tvb-box"\nCONFIG_B=y\n'
 CERTS = "Inputs: keyring/regdb/*.x509\n"
 BOX_SERIES_REST = "linux/t.patch @debug  # a test hook\ndrivers/x:linux/b.patch\n"
@@ -60,20 +61,26 @@ class KernelRepo(unittest.TestCase):
         return recipe.every(self.root)
 
 
-class Transitional(KernelRepo):
-    def test_a_module_takes_it_and_a_kernel_does_not(self) -> None:
-        self.write("packages/modules/wifi/recipe", WIFI + "Transitional: the kernel builds it\n")
+class Stub(KernelRepo):
+    def test_a_module_takes_it_with_its_recipe_as_its_one_input(self) -> None:
+        self.write("packages/modules/wifi/recipe", STUB_WIFI)
         module = self.load("packages/modules/wifi")
-        self.assertEqual(module.fields[recipe.TRANSITIONAL], "the kernel builds it")
+        self.assertEqual(module.fields[recipe.STUB], "the kernel builds it")
+        self.assertEqual([line.split()[0] for line in module.upstream.inputs()], ["source/recipe"])
+
+    def test_a_source_beside_it_is_refused(self) -> None:
+        self.write("packages/modules/wifi/recipe", WIFI + "Stub: the kernel builds it\n")
+        with self.assertRaises(recipe.RecipeError):
+            self.load("packages/modules/wifi")
+
+    def test_a_kernel_does_not_take_it(self) -> None:
         kernel_recipe = self.root / "packages/kernel/box/recipe"
-        kernel_recipe.write_text(kernel_recipe.read_text() + "Transitional: no\n")
+        kernel_recipe.write_text(kernel_recipe.read_text() + "Stub: no\n")
         with self.assertRaises(recipe.RecipeError):
             self.load("packages/kernel/box")
 
     def test_its_package_depends_on_the_new_kernel_and_says_why(self) -> None:
-        fields = kernel.transitional_fields(
-            "wifi", "7.3.9-tvb-box", "7.3.9-2", "the kernel builds it"
-        )
+        fields = kernel.stub_fields("wifi", "7.3.9-tvb-box", "7.3.9-2", "the kernel builds it")
         self.assertIn("Depends: linux-image-7.3.9-tvb-box (= 7.3.9-2)\n", fields)
         self.assertIn(" Empty: the kernel builds it. Safe to remove.\n", fields)
 

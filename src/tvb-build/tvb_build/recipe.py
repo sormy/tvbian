@@ -55,9 +55,9 @@ MAKE_ARGS = "Make-Args"
 INPUTS = "Inputs"
 # a module the kernel now carries: one release of an empty package, the reason its value, so an
 # upgrade swaps it out; the recipe goes the release after
-TRANSITIONAL = "Transitional"
+STUB = "Stub"
 # each kind's own fields
-KIND_FIELDS = {KERNEL: {EXTENDS, FOLLOW, INPUTS}, MODULE: {KERNELS, MAKE_ARGS, TRANSITIONAL}}
+KIND_FIELDS = {KERNEL: {EXTENDS, FOLLOW, INPUTS}, MODULE: {KERNELS, MAKE_ARGS, STUB}}
 BUILD_DEPENDS = ["Build-Depends", "Build-Depends-Arch", "Build-Depends-Indep"]
 # a build dependency's architecture list, [amd64 arm64] or [!armel]
 ARCHITECTURE_LIST = re.compile(r"\[([^\]]*)\]")
@@ -383,6 +383,10 @@ def refuse_series_of_other_kinds(relative: Path, recipe: Recipe) -> None:
 
 def upstream(repo: Path, relative: Path, fields: Paragraph) -> Source:
     mode, source = fields.get("Mode"), fields.get("Source", "")
+    if STUB in fields:
+        if mode or source:
+            raise RecipeError(f"{relative}: a stub module builds no source")
+        return FilesSource(repo / relative / RECIPE, str(relative), ())
     pattern, suite = fields.get("Matching-Pattern"), fields.get("Suite")
     refuse_fields_of_other_modes(relative, mode, fields)
     if mode == "path":
