@@ -2289,7 +2289,6 @@
 		pinctrl-names = "default";
 		pinctrl-0 = <&pwm5_pin>;
 		pwms = <&pwm 5 42 0>;
-		/* the EPHY's 24 MHz clock: the factory tree's tv_pwm_ch, PWM5 */
 	};
 
 	gpu_opp_table: opp-table-gpu {
