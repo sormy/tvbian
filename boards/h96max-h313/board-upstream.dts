@@ -373,7 +373,6 @@
 	status = "okay";
 };
 
-/* the SID selects the AC300 EPHY, not the AC200 */
 &emac1 {
 	pinctrl-names = "default";
 	pinctrl-0 = <&gmac1_pins_a>;

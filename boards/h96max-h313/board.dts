@@ -1297,7 +1297,6 @@
 			};
 		};
 
-		/* the SID selects the AC300 EPHY, not the AC200 */
 		emac1: ethernet@5030000 {
 			compatible = "allwinner,sun50i-h616-emac1";
 			syscon = <&syscon>;

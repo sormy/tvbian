@@ -21,14 +21,6 @@
  			pinctrl-names = "default";
  			pinctrl-0 = <&s_cir0_pins_a>;
  			status = "okay";
-@@ -1290,6 +1298,7 @@
- 			};
- 		};
- 
-+		/* the SID selects the AC300 EPHY, not the AC200 */
- 		emac1: ethernet@5030000 {
- 			compatible = "allwinner,sun50i-h616-emac1";
- 			syscon = <&syscon>;
 @@ -2261,6 +2275,7 @@
  		};
  	};
