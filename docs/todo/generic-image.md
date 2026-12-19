@@ -16,8 +16,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       from the 3518's SD card, its eMMC still Android.
 - [ ] **`./build.sh image unified`, a card for every RK3528 box**: no board's files; the
       `rk35xx-next2` kernel, every radio's firmware, `u-boot-dtcx-rockchip`'s FIT at sectors 16384
-      and 20480, the rules blob in `/boot/dtcx`, and an extlinux entry with no tree line, so it
-      boots the tree `dtcx` left at `$fdt_addr`. No idbloader: the eMMC's factory one runs first.
+      and 20480, the rules blob in `/boot/dtcx`, an extlinux entry with no tree line, so it boots
+      the tree `dtcx` left at `$fdt_addr`, and the RK3528 boards' command line. No idbloader: the
+      eMMC's factory one runs first.
 - [ ] **`dtcx`, a U-Boot command around `src/dtcx2`**: the stock tree from the eMMC (`dtcx2_stock`),
       `sys_config` where the boot package keeps it apart (`dtcx2_stock_config`), the radio's SDIO ID
       as the fact `sdio=<vendor:device>`, translated by the rules blob `dtcx2_detect` picks into
