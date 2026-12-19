@@ -181,3 +181,21 @@ Read in `rockchip-linux/u-boot` `next-dev` (1c535d6), the source the vendor SPLs
 - **`ATAG_SOC_INFO` (`0x54410057`, `name` the SoC in hex, `0x3528`) is written in source only by
   RV1126's DDR driver.** Whether the closed DDR blobs of other SoCs write it is unknown. Next: dump
   the ATAG chain on the 3518 at its first boot of `u-boot-tvb-rockchip` (`md 0x1fe000`).
+
+## 2026-12-19 — which ATAGs the RK3528 boxes' own loaders write, read from their idbloaders
+
+Each `boards/<board>/factory_idbloader.bin` split by its header (the DDR init at the `0x78` entry,
+the SPL after it) and its AArch64 code scanned for each ATAG magic built by `movz`/`movk` (none is a
+literal):
+
+| Board          | DDR init                 | Its tags                           | SPL's tags            |
+| -------------- | ------------------------ | ---------------------------------- | --------------------- |
+| 3518, 3518D    | `ddr-v1.11 … 56f70fd2ad` | CORE, SERIAL, BOOT1_PARAM          | CORE, SERIAL, BOOTDEV |
+| M2 Plus, R69-1 | `ddr-v1.11 … 56f70fd2ad` | CORE, SERIAL, BOOT1_PARAM          | CORE, SERIAL, BOOTDEV |
+| H96 Max RK3528 | `DDR V1.05 … 2eef4a672d` | CORE, SERIAL, DDR_MEM, BOOT1_PARAM | CORE, SERIAL, BOOTDEV |
+| HK1            | `DDR V1.07 … 4fe5906c9d` | CORE, SERIAL, DDR_MEM, BOOT1_PARAM | CORE, SERIAL, BOOTDEV |
+
+- No DDR init or SPL here builds `ATAG_SOC_INFO` (`0x54410057`): a router cannot count on it.
+- Every DDR init writes `ATAG_SERIAL`, and the 3518's builds `0xff9f0000`, UART0's base, and
+  `0xffa0xxxx` with `movz`/`movk`: the tag's `addr` is a per-SoC fingerprint. A code scan shows what
+  the code can write, not what it left: the chain read at a first boot (`md 0x1fe000`) confirms it.
