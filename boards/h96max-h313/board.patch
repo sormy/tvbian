@@ -21,19 +21,3 @@
  			pinctrl-names = "default";
  			pinctrl-0 = <&s_cir0_pins_a>;
  			status = "okay";
-@@ -2261,6 +2275,7 @@
- 		};
- 	};
- 
-+	/* PG18 is Wi-Fi reset; PG19 belongs to Bluetooth. */
- 	wifi_pwrseq: pwrseq {
- 		compatible = "mmc-pwrseq-simple";
- 		clocks = <&rtc CLK_OSC32K_FANOUT>;
-@@ -2270,6 +2285,7 @@
- 		assigned-clocks = <&rtc CLK_OSC32K_FANOUT>;
- 		assigned-clock-parents = <&ccu CLK_PLL_SYSTEM_32K>;
- 		reset-gpios = <&pio 6 18 GPIO_ACTIVE_LOW>;
-+		post-power-on-delay-ms = <200>;
- 	};
- 
- 	leds {

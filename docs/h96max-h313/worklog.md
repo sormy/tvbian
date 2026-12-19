@@ -424,7 +424,8 @@ Log paths in this table are under `build/logs/new-board/`.
 - Stock: UART1 PG6–PG9 with RTS/CTS, `bt_rst_n` PG19 driven high by the vendor rfkill, `bt_wake`
   PG17 high, host wake PG16. The board tree had no UART1.
 - Tree: UART1 enabled, `aicsemi,aic8800-bt` at 1.5 Mbaud, as on the R69-1; gpio-hogs hold PG19 and
-  PG17 high. Kernel: `linux-vendor-rockchip/6.12/bluetooth-hci-h4-serdev.patch` on both sunxi kernels.
+  PG17 high. Kernel: `linux-vendor-rockchip/6.12/bluetooth-hci-h4-serdev.patch` on both sunxi
+  kernels.
 - First boot: no `hci0`. The conf edit had asserted on 6.18's conf, missing the anchor, and written
   nothing; the build carried 267 patches as before. Fixed per conf.
 - The hogs landed on PA6, an EMAC1 RMII pin, and the second failed: 7.x's `gpiochip_add_hog()` hogs
@@ -1576,8 +1577,8 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 
 - The connector had no colour-format property: `drm_bridge_connector` attaches it only for an HDMI
   bridge, and dw-hdmi is not one. 7.3's bridge chain already filters its bus formats by the
-  property's request. `linux/tvbian/allwinner/0299` attaches it in `sun8i_dw_hdmi_bind` with RGB, 4:2:2 and,
-  where the controller allows it, 4:2:0: the mixer has no YUV 4:4:4 bus format.
+  property's request. `linux/tvbian/allwinner/0299` attaches it in `sun8i_dw_hdmi_bind` with RGB,
+  4:2:2 and, where the controller allows it, 4:2:0: the mixer has no YUV 4:4:4 bus format.
 - `display.py --only color_format`, 7.3.9 `sunxi64-next` with `0299` by `kexec_once.py` over the
   6.18 entry: 4:2:0 at 1080p and 4K60 at 8 bits, 4:2:2 at both, RGB at 4K all sent as asked; 4:4:4
   not offered. The check now skips a format the connector does not offer and asks for 4:2:0.
@@ -1601,9 +1602,10 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   the file, a short press suspends (`s2idle`) and a long press powers off, as on its siblings.
 - Then each wake suspended again: the waking NEC frame was decoded ~77 ms after `PM: suspend exit`
   and `logind` read `Power key pressed short`; 7 suspends a boot, 1–2 s awake each.
-- `linux/tvbian/allwinner/0840` drops what the receiver takes in while `pm_suspend_in_progress()`: the frame
-  loses its leader, and its repeats find no key to repeat. 6.18.68 debug by `kexec_once.py`, 👤 the
-  remote's power key twice: 2 suspends, 2 resumes, no `Power key pressed short` after either.
+- `linux/tvbian/allwinner/0840` drops what the receiver takes in while `pm_suspend_in_progress()`:
+  the frame loses its leader, and its repeats find no key to repeat. 6.18.68 debug by
+  `kexec_once.py`, 👤 the remote's power key twice: 2 suspends, 2 resumes, no
+  `Power key pressed short` after either.
 
 ## 2026-12-18 — every stock remote's keymap, on both kernels
 
@@ -1614,3 +1616,10 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 - The build's release names the installed kernel's: the installed `/lib/modules/6.18.68-tvb-sunxi64`
   was renamed aside for the run and back after, so a reset in between would have booted the default
   against the build's modules.
+
+## 2026-12-18 — the Wi-Fi power sequence's 200 ms, probed
+
+- Baseline: 6.18.68-tvb-sunxi64, the box's installed tree; the probe that tree without
+  `post-power-on-delay-ms`. Ten kexecs into it, three reboots through U-Boot and two cold boots from
+  strip port 5 with it installed: Wi-Fi associated at HE-MCS 11 and `hci0` `UP RUNNING` each time,
+  no MMC error. The delay, copied from a port and never measured, goes.

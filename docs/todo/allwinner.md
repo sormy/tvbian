@@ -24,11 +24,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
-- [ ] ⚡ **The Wi-Fi power sequence's 200 ms `post-power-on-delay-ms`** on the H313 and the TX1: the
-      TX1's was copied from a community port (its worklog, 2026-10), the H313's the same, never
-      measured; the X98H runs without one. Probe: each board's tree without it, by
-      `kexec_once.py     --tree`, then ten warm reboots, Wi-Fi up on each. Kept only on a board that
-      fails.
+- [ ] ⚡ **The TX1's Wi-Fi power-sequence 200 ms `post-power-on-delay-ms`**, copied from a community
+      port (its worklog, 2026-10), never measured; the H313 runs without its own since 2026-12-18.
+      Probe as the H313's (its worklog): the tree without it by `kexec_once.py --tree`, ten kexecs,
+      then installed, reboots and cold boots; Wi-Fi up on each. Kept only if one fails.
 - [ ] **`linux/tvbian/allwinner/0021-mmc-sunxi-Unwind-probe-failures.patch`, in a series or gone**:
       neither Allwinner series names it, though the folder README says it "stays out of `-next`",
       implying 6.18 takes it. `patch-sweep ours` lists it unused (2026-12-18). Next: whether
