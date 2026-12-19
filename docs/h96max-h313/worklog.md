@@ -1623,3 +1623,14 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   `post-power-on-delay-ms`. Ten kexecs into it, three reboots through U-Boot and two cold boots from
   strip port 5 with it installed: Wi-Fi associated at HE-MCS 11 and `hci0` `UP RUNNING` each time,
   no MMC error. The delay, copied from a port and never measured, goes.
+
+## 2026-12-19 — the translated tree with no patch
+
+- `tools/dtcx/rules.py kernel-h616-vendor-4.9 kernel-h616-mainline-6.18`, then `dtcx2 translate`
+  with the board's six `BOARD_FACTS` on `factory_board.dtb`. `semdiff.py` against `board.dtb`: the
+  root compatible, the model and `linux,rc-map-name` on `ir@7040000`; nothing else.
+- Baseline: 6.18.68-tvb-sunxi64, its default boot. `kexec_once.py --tree` into the translated tree:
+  Wi-Fi associated, `hci0` `UP RUNNING`, HDMI and Composite connectors, both sound cards, the
+  `power` and `standby` LEDs, three video devices, four thermal zones and six CPU speeds, no failed
+  unit and no probe failure, as on the default. The model reads `sun50iw9`. The IR receiver loads
+  `rc-empty`, its decoders off: the remote does nothing.

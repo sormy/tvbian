@@ -187,7 +187,9 @@ and its comment, 2026-12-18. A line with no source on the box is one the generic
 | `ethernet0` on the Wi-Fi with no jack       | TX1                                       | follows a PHY not fitted                 |
 
 Booting a known box on its translated tree without its patch, by `kexec_once.py --tree`, measures
-what the rest costs; the H313 is the first candidate.
+what the rest costs. The H313, 2026-12-19: `dtcx2 translate` with its `BOARD_FACTS`, no patch,
+differs from its shipped tree in the compatible, the model and the IR map's name alone; every block
+came up as on its default but the remote, whose receiver loads `rc-empty` and decodes nothing.
 
 **What the factory tree says of the radio and the banks**, read from each `factory_board.dts`:
 
