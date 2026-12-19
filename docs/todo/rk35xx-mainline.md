@@ -11,6 +11,14 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **next2 entered by kexec resets the R69-1 about 90 s later**: from the release build
+      `6.1.172-12`, with `tvb-base` 10 and `tvb-r69-1` built 2026-12-19, `kexec_once.py` into
+      `7.3.10-1` and into 7.3.9 (local) each came back on 6.1 after about 90 s, with today's
+      `board-next2.dtb` and with the released one alike; no journal or pstore of the 7.3 boot. The
+      same box ran 7.3.9 by kexec earlier that day. systemd arms the watchdog for 80 s at kexec
+      (`KExecWatchdogSec=80`, unchanged since 2026-11-28). Next: the kexec from 6.12, and with
+      `KExecWatchdogSec=0`, to tell a watchdog reset from a crash; serial on the box if both fail.
+
 - [ ] DDR rate changes that never hang the SoC, and a cooling device on them. BL31 v1.21, rkbin's
       newest, hangs within a few changes on both kernels, so the driver offers the loader's rate
       alone.
