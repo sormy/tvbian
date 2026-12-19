@@ -12,15 +12,6 @@
  
  	aliases {
  		serial0 = &uart0;
-@@ -582,6 +587,8 @@
- 			#gpio-cells = <3>;
- 			interrupt-controller;
- 			#interrupt-cells = <3>;
-+			/* the eMMC's pads, at its 1.8 V vqmmc rail */
-+			vcc-pc-supply = <&reg_aldo1>;
- 			vcc-pg-supply = <&reg_pio1_8>;
- 
- 			uart0_ph_pins: uart0-ph-pins {
 @@ -1645,6 +1652,8 @@
  			clock-names = "apb", "ir";
  			resets = <&r_ccu RST_R_APB1_IR>;

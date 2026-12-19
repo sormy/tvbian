@@ -789,6 +789,8 @@ def translate(
         conversions.opp_range(rail, opps)
     for group, path in translator.low_banks:
         conversions.group_bank_1v8(group, path)
+    conversions.measured_banks(known)
+    conversions.hosts_supply_banks()
     unthrottled(root, translator.unscaled)
     unreferenced(root, translator.shells)
     contested(root, translator.mainline_pins, translator.report)

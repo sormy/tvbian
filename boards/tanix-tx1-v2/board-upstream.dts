@@ -403,7 +403,6 @@
 	};
 };
 
-/* the eMMC, which the vendor's U-Boot enables at boot */
 &mmc2 {
 	pinctrl-0 = <&sdc2_pins_a>, <&sdc2_pins_c>;
 	max-frequency = <50000000>;
@@ -415,7 +414,6 @@
 	/* stock's tuned DDR52 sample delay, sdc_tm4_sm2_freq0 in its runtime tree */
 	allwinner,sample-delay = <20>;
 	vmmc-supply = <&reg_dldo1>;
-	/* the eMMC's bank, PC, measures 3.3 V */
 	vqmmc-supply = <&reg_dldo1>;
 	status = "okay";
 };
@@ -438,7 +436,6 @@
 
 &pio {
 	input-debounce = <0 0 0 0 0 0 0>;
-	/* each bank's rail at the voltage PIO_POW_VAL measures on the box */
 	vcc-pc-supply = <&reg_dldo1>;
 	vcc-pf-supply = <&reg_dldo1>;
 	vcc-pg-supply = <&reg_dldo1>;

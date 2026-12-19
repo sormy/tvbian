@@ -13,6 +13,8 @@
 #define VBUS_MICROVOLT 5000000
 #define SDIO_MICROVOLT 3300000
 #define LOW_BANK_MILLIVOLT 1800
+#define MIXED_BANKS '?' /* pin groups spanning banks */
+#define MAX_BANKS ('z' - 'a' + 1)
 #define MICRO_PER_MILLI 1000
 #define HZ_PER_KHZ 1000
 #define I2C_GPIO_DELAY_US 5 /* half a 100 kHz clock, the TM1650 family's */
@@ -793,13 +795,10 @@ static void bank_bias(struct conversions *c, const struct built *b)
 			bank_supply(c, p->name[1], cell(p, 0), b->path);
 }
 
-/* The bank of a pin group a host runs at 1.8 V, the vendor's sdio-used-1v8. */
-static void group_bank_1v8(struct conversions *c, const char *group, const char *path)
+/* bank folded with a pin group's banks: 0 before any pin, MIXED_BANKS once two differ. */
+static char group_bank(const struct node *group, char bank)
 {
-	const struct node *node = labelled(c, group);
-	const struct prop *pins = node ? node_prop(node, "pins") : NULL;
-	char bank = 0;
-	bool one = true;
+	const struct prop *pins = group ? node_prop(group, "pins") : NULL;
 
 	for (size_t i = 0; pins && is_strings(pins) && i < string_count(pins); i++) {
 		const char *pin = string_at(pins, i);
@@ -808,15 +807,112 @@ static void group_bank_1v8(struct conversions *c, const char *group, const char 
 		if (pin[0] != 'P' || pin[1] < 'A' || pin[1] > 'Z' || !*digits ||
 		    strspn(digits, "0123456789") != strlen(digits))
 			continue;
-		one = one && (!bank || bank == pin[1]);
-		bank = pin[1];
+		char letter = (char)(pin[1] - 'A' + 'a');
+
+		bank = !bank || bank == letter ? letter : MIXED_BANKS;
 	}
-	if (!bank || !one) {
+	return bank;
+}
+
+/* The bank of a pin group a host runs at 1.8 V, the vendor's sdio-used-1v8. */
+static void group_bank_1v8(struct conversions *c, const char *group, const char *path)
+{
+	char bank = group_bank(labelled(c, group), 0);
+
+	if (!bank || bank == MIXED_BANKS) {
 		note(c, UNRESOLVED, arena_printf(c->t->arena, "sdio-used-1v8: no one bank in %s", group),
 		     path);
 		return;
 	}
-	bank_supply(c, (char)(bank - 'A' + 'a'), LOW_BANK_MILLIVOLT, path);
+	bank_supply(c, bank, LOW_BANK_MILLIVOLT, path);
+}
+
+static bool mmc_host(const struct node *node)
+{
+	const struct prop *compatible = node_prop(node, "compatible");
+
+	for (size_t i = 0; compatible && is_strings(compatible) && i < string_count(compatible); i++) {
+		const char *name = string_at(compatible, i);
+		size_t len = strlen(name);
+
+		if ((len >= strlen("-mmc") && is(name + len - strlen("-mmc"), "-mmc")) ||
+		    (len >= strlen("-emmc") && is(name + len - strlen("-emmc"), "-emmc")))
+			return true;
+	}
+	return false;
+}
+
+/* The bank a host wired to its device, eMMC or SDIO, enabled or left to U-Boot, has its pins in:
+ * its I/O signals at that bank's voltage. An SD slot's card switches its own. */
+static char host_bank(struct conversions *c, const struct node *host)
+{
+	const struct prop *pins = node_prop(host, "pinctrl-0");
+	char bank = 0;
+
+	if (!mmc_host(host) || !node_prop(host, "non-removable"))
+		return 0;
+	for (size_t r = 0; pins && r < pins->nrefs; r++)
+		bank = group_bank(labelled(c, spelling(c->t, &pins->refs[r])), bank);
+	return bank == MIXED_BANKS ? 0 : bank;
+}
+
+/* A fact vcc-p<bank>=<mV>, a bank's voltage measured on the box: its bank, or 0. */
+static char measured_bank(const char *fact, uint32_t *millivolt)
+{
+	const char *digits = fact + strlen("vcc-px=");
+
+	if (strncmp(fact, "vcc-p", strlen("vcc-p")) || fact[5] < 'a' || fact[5] > 'z' ||
+	    fact[6] != '=' || !*digits || strspn(digits, "0123456789") != strlen(digits))
+		return 0;
+	*millivolt = (uint32_t)strtoul(digits, NULL, 10);
+	return fact[5];
+}
+
+/* Each bank's voltage measured on the box, PIO_POW_VAL on an H616: its supply, over the vendor's
+ * word, and each wired host's on it as its vqmmc-supply. */
+static void measured_banks(struct conversions *c)
+{
+	char measured[MAX_BANKS + 1] = { 0 };
+	size_t count = 0;
+	struct node *pio = labelled(c, "pio");
+
+	for (size_t i = 0; i < c->t->in->nfacts && count < MAX_BANKS; i++) {
+		uint32_t millivolt = 0;
+		char bank = measured_bank(c->t->in->facts[i], &millivolt);
+
+		if (bank) {
+			bank_supply(c, bank, millivolt, c->t->in->facts[i]);
+			measured[count++] = bank;
+		}
+	}
+	for (size_t i = 0; pio && count && i < c->nodes.count; i++) {
+		struct node *host = c->nodes.items[i];
+		char bank = host_bank(c, host);
+		const struct prop *supply =
+			bank && strchr(measured, bank) ?
+				node_prop(pio, arena_printf(c->t->arena, "vcc-p%c-supply", bank)) :
+				NULL;
+
+		if (supply)
+			put(host, renamed(c, supply, "vqmmc-supply"));
+	}
+}
+
+/* A bank with no supply of its own, under a wired host: the host's vqmmc rail, which its device
+ * signals at. */
+static void hosts_supply_banks(struct conversions *c)
+{
+	struct node *pio = labelled(c, "pio");
+
+	for (size_t i = 0; pio && i < c->nodes.count; i++) {
+		struct node *host = c->nodes.items[i];
+		char bank = host_bank(c, host);
+		const struct prop *vqmmc = node_prop(host, "vqmmc-supply");
+		const char *name = arena_printf(c->t->arena, "vcc-p%c-supply", bank);
+
+		if (bank && vqmmc && !node_prop(pio, name))
+			prop_append(pio, renamed(c, vqmmc, name));
+	}
 }
 
 static void recovery_key(struct conversions *c, const struct built *b)
@@ -2009,5 +2105,7 @@ int conversions(struct translator *t)
 		for (size_t r = 0; pins && r < pins->nrefs; r++)
 			group_bank_1v8(&c, spelling(t, &pins->refs[r]), b->path);
 	}
+	measured_banks(&c);
+	hosts_supply_banks(&c);
 	return t->arena->failed ? DTCX2_NO_MEMORY : DTCX2_OK;
 }

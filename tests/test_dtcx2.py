@@ -15,7 +15,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools/dtcx"))
 import dtcx  # noqa: E402
 from dtcx import Base, Default, Fix, compile_tree  # noqa: E402
-from dts import Source  # noqa: E402
+from dts import Source, walk  # noqa: E402
 from fixes import fixed  # noqa: E402
 from mainline import Mainline  # noqa: E402
 from rules import Translation, compile_rules  # noqa: E402
@@ -164,6 +164,49 @@ MAINLINE = """/ {
 \t\t\t\tpins = "PF0", "PF1";
 \t\t\t\tfunction = "mmc0";
 \t\t\t};
+
+\t\t\tmmc1_pins: mmc1-pins {
+\t\t\t\tpins = "PG0", "PG1";
+\t\t\t\tfunction = "mmc1";
+\t\t\t};
+
+\t\t\tmmc2_pins: mmc2-pins {
+\t\t\t\tpins = "PC0", "PC1";
+\t\t\t\tfunction = "mmc2";
+\t\t\t};
+\t\t};
+
+\t\treg_low: regulator-low {
+\t\t\tcompatible = "regulator-fixed";
+\t\t\tregulator-min-microvolt = <1800000>;
+\t\t\tregulator-max-microvolt = <1800000>;
+\t\t};
+
+\t\treg_high: regulator-high {
+\t\t\tcompatible = "regulator-fixed";
+\t\t\tregulator-min-microvolt = <3300000>;
+\t\t\tregulator-max-microvolt = <3300000>;
+\t\t};
+
+\t\t/* an SDIO host on a bank the box measured */
+\t\tmmc1: mmc@4021000 {
+\t\t\tcompatible = "acme,box-mmc";
+\t\t\treg = <0x04021000 0x1000>;
+\t\t\tpinctrl-names = "default";
+\t\t\tpinctrl-0 = <&mmc1_pins>;
+\t\t\tnon-removable;
+\t\t\tstatus = "disabled";
+\t\t};
+
+\t\t/* an eMMC host on a bank it did not, at its own 1.8 V signalling */
+\t\tmmc2: mmc@4022000 {
+\t\t\tcompatible = "acme,box-emmc";
+\t\t\treg = <0x04022000 0x1000>;
+\t\t\tpinctrl-names = "default";
+\t\t\tpinctrl-0 = <&mmc2_pins>;
+\t\t\tnon-removable;
+\t\t\tvqmmc-supply = <&reg_low>;
+\t\t\tstatus = "disabled";
 \t\t};
 
 \t\tserial@5000000 {
@@ -244,10 +287,17 @@ RADIO_DEFAULTS = """
 sdio=c8a1:0082 &codec radio "this one"
 sdio=5449:0145 &codec radio "another"
 """
-FACTS = ["sdio=c8a1:0082"]
+# the radio's SDIO ID; a bank measured at 3.3 V, and one at a voltage no rail holds
+FACTS = ["sdio=c8a1:0082", "vcc-pg=3300", "vcc-pz=1234"]
 # a fix by a name with its unit address, written after the defaults
 FIXES = [Fix("clock@3001000", "clock-frequency", "<24000000>")]
-PIN_FUNCTIONS = {"PF0": {"mmc0", "gpio_in"}, "PF1": {"gpio_in"}, "PH0": {"uart0"}}
+PIN_FUNCTIONS = {
+    "PF0": {"mmc0", "gpio_in"},
+    "PF1": {"gpio_in"},
+    "PH0": {"uart0"},
+    **{pin: {"mmc1"} for pin in ("PG0", "PG1")},
+    **{pin: {"mmc2"} for pin in ("PC0", "PC1")},
+}
 Entry = tuple[str, str, str]
 
 
@@ -319,6 +369,40 @@ def translated_by_dtcx2(dtcx2: Path, work: Path) -> tuple[Path, Counter[Entry]]:
         for kind, what, where in (line.split("\t") for line in run.stdout.splitlines())
     )
     return out, entries
+
+
+class BankRailsTest(unittest.TestCase):
+    """The fixture's banks, as both translators write them."""
+
+    def setUp(self) -> None:
+        tree, self.report = translate(
+            Source.parse(FACTORY),
+            Vocabulary.parse(VOCABULARY),
+            Mainline(Source.parse(MAINLINE)),
+            fixture_base("target"),
+            PIN_FUNCTIONS,
+            FACTS,
+        )
+        self.nodes = {path: node for path, node in walk(tree.root)}
+
+    def value(self, path: str, name: str) -> str | None:
+        prop = self.nodes[path].prop(name)
+        return prop.statement[0].split(" = ")[1].rstrip(";") if prop else None
+
+    def test_a_measured_bank_is_supplied_and_its_wired_host_signals_at_it(self) -> None:
+        self.assertEqual(self.value("/soc/pinctrl@300b000", "vcc-pg-supply"), "<&reg_high>")
+        self.assertEqual(self.value("/soc/mmc@4021000", "vqmmc-supply"), "<&reg_high>")
+
+    def test_an_unmeasured_bank_takes_its_wired_hosts_rail(self) -> None:
+        self.assertEqual(self.value("/soc/pinctrl@300b000", "vcc-pc-supply"), "<&reg_low>")
+        self.assertEqual(self.value("/soc/mmc@4022000", "vqmmc-supply"), "<&reg_low>")
+
+    def test_an_sd_slot_switches_its_own(self) -> None:
+        self.assertIsNone(self.value("/soc/mmc@4020000", "vqmmc-supply"))
+        self.assertIsNone(self.value("/soc/pinctrl@300b000", "vcc-pf-supply"))
+
+    def test_a_voltage_no_rail_holds_is_a_question(self) -> None:
+        self.assertIn(("unresolved", "pz at 1234 mV: 0 rails hold it"), self.report.entries)
 
 
 class Dtcx2Test(unittest.TestCase):

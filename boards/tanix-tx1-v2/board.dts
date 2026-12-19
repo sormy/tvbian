@@ -76,7 +76,6 @@
 			interrupt-controller;
 			#interrupt-cells = <3>;
 			input-debounce = <0 0 0 0 0 0 0>;
-			/* each bank's rail at the voltage PIO_POW_VAL measures on the box */
 			vcc-pc-supply = <&reg_dldo1>;
 			vcc-pf-supply = <&reg_dldo1>;
 			vcc-pg-supply = <&reg_dldo1>;
@@ -951,7 +950,6 @@
 			status = "disabled";
 		};
 
-		/* the eMMC, which the vendor's U-Boot enables at boot */
 		mmc2: mmc@4022000 {
 			compatible = "allwinner,sun50i-h616-emmc",
 				     "allwinner,sun50i-a100-emmc";
@@ -979,7 +977,6 @@
 			/* stock's tuned DDR52 sample delay, sdc_tm4_sm2_freq0 in its runtime tree */
 			allwinner,sample-delay = <20>;
 			vmmc-supply = <&reg_dldo1>;
-			/* the eMMC's bank, PC, measures 3.3 V */
 			vqmmc-supply = <&reg_dldo1>;
 		};
 

@@ -12,19 +12,6 @@
  
  	soc {
  		compatible = "simple-bus";
-@@ -75,8 +76,12 @@
- 			interrupt-controller;
- 			#interrupt-cells = <3>;
- 			input-debounce = <0 0 0 0 0 0 0>;
-+			/* each bank's rail at the voltage PIO_POW_VAL measures on the box */
- 			vcc-pc-supply = <&reg_aldo1>;
-+			vcc-pf-supply = <&reg_dldo1>;
- 			vcc-pg-supply = <&reg_aldo1>;
-+			vcc-ph-supply = <&reg_dldo1>;
-+			vcc-pi-supply = <&reg_dldo1>;
- 
- 			clk_losc_pins_a: clk-losc-a-pins {
- 				pins = "PG10";
 @@ -433,6 +438,8 @@
  				 <&r_ccu CLK_IR>;
  			clock-names = "apb", "ir";
@@ -34,14 +21,6 @@
  			pinctrl-names = "default";
  			pinctrl-0 = <&s_cir0_pins_a>;
  			status = "okay";
-@@ -1033,6 +1040,7 @@
- 			mmc-pwrseq = <&wifi_pwrseq>;
- 			non-removable;
- 			vmmc-supply = <&reg_dldo1>;
-+			vqmmc-supply = <&reg_aldo1>;
- 
- 			sdio_wifi: wifi@1 {
- 				reg = <1>;
 @@ -1290,6 +1298,7 @@
  			};
  		};

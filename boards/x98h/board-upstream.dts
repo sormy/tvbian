@@ -685,9 +685,8 @@
 };
 
 &pio {
-	/* the eMMC's pads, at its 1.8 V vqmmc rail */
-	vcc-pc-supply = <&reg_aldo1>;
 	vcc-pg-supply = <&reg_pio1_8>;
+	vcc-pc-supply = <&reg_aldo1>;
 
 	sdc0_pins_a: sdc0-a-pins {
 		pins = "PF0", "PF1", "PF2", "PF3", "PF4", "PF5";

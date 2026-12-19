@@ -232,6 +232,13 @@ and speed, are in `bases/facts.defaults.conf`, read with every target's defaults
 `build-dtb.sh` passes them as `--facts` to `translate.py` or `defaults.py`. On a box, U-Boot passes
 what it finds to dtcx2 in `dtcx2_input`'s `facts`.
 
+A bank's voltage measured on the box is a fact too, `vcc-p<bank>=<mV>` (`PIO_POW_VAL` on an H616),
+which a conversion reads rather than a default: the bank's supply is the one regulator held at that
+voltage, over the vendor's word, and each host wired to its device on that bank, eMMC or SDIO, gets
+the same rail as its `vqmmc-supply`. A bank no fact measures, under a wired host with a
+`vqmmc-supply`, takes that rail. An SD slot's card switches its own voltage, so its host is left
+alone.
+
 ## Comparing trees: semdiff.py
 
 `semdiff.py` compares two trees by meaning, even when their layouts differ. Nodes are paired by the

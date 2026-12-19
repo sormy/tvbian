@@ -5,7 +5,7 @@ the conf's action (vocabulary.BUILT), written into the translated tree once it i
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 
 from dts import Node, Prop, base_name, walk
 from vocabulary import UNRESOLVED
@@ -16,6 +16,9 @@ CELL = re.compile(r"\b(0x[0-9a-fA-F]+|[0-9]+)\b")
 SYSCONFIG_ON = 1000000  # sys_config's power_sply: 1000000 + mV, the leading 1 the rail's on
 VBUS_MICROVOLT = 5000000  # USB's VBUS
 SDIO_MICROVOLT = 3300000  # an SDIO card's supply
+BANK_FACT = re.compile(r"vcc-p([a-z])=(\d+)")  # a bank's voltage measured on the box, in mV
+MMC_HOST = re.compile(r'-e?mmc"')  # an MMC host's compatible: SD, SDIO or eMMC
+GROUP_PIN = re.compile(r'"P([A-Z])\d+"')
 I2C_GPIO_DELAY_US = 5  # half a 100 kHz clock, the TM1650 family's
 # hdmi-connector's optional arguments: the DDC pin state, its bank, the SDA and SCL lines
 DDC_STATE_ARG, DDC_BANK_ARG, DDC_SCL_ARG = 2, 3, 5
@@ -431,13 +434,55 @@ class Conversions:
 
     def group_bank_1v8(self, group: str, path: str) -> None:
         """The bank of a pin group a host runs at 1.8 V, the vendor's sdio-used-1v8."""
-        node = self.by_label.get(group)
-        listed = node.prop("pins") if node else None
-        pins = re.findall(r'"P([A-Z])\d+"', listed.value) if listed else []
-        if len(set(pins)) != 1:
+        bank = self.bank_of([group])
+        if bank is None:
             self.report(UNRESOLVED, f"sdio-used-1v8: no one bank in {group}", path)
             return
-        self.bank_supply(pins[0].lower(), 1800, path)
+        self.bank_supply(bank, 1800, path)
+
+    def bank_of(self, groups: list[str]) -> str | None:
+        """The one bank all these pin groups' pins are in, if one."""
+        listed = [self.by_label[g].prop("pins") for g in groups if g in self.by_label]
+        banks = {b.lower() for pins in listed if pins for b in GROUP_PIN.findall(pins.value)}
+        return banks.pop() if len(banks) == 1 else None
+
+    def host_banks(self) -> list[tuple[Node, str]]:
+        """Each host wired to its device, eMMC or SDIO, enabled or left to U-Boot, with the bank its
+        pins are in: its I/O signals at that bank's voltage. An SD slot's card switches its own."""
+        banks = []
+        for host in self.nodes:
+            pins = host.prop("pinctrl-0")
+            if not MMC_HOST.search(compatible_of(host)) or host.prop("non-removable") is None:
+                continue
+            bank = self.bank_of(REFERENCE.findall(pins.value)) if pins else None
+            if bank is not None:
+                banks.append((host, bank))
+        return banks
+
+    def measured_banks(self, known: Collection[str]) -> None:
+        """Each bank's voltage measured on the box, vcc-p<bank>=<mV>, PIO_POW_VAL on an H616: its
+        supply, over the vendor's word, and each wired host's on it as its vqmmc-supply."""
+        measured = [m for fact in known if (m := BANK_FACT.fullmatch(fact))]
+        for bank in measured:
+            self.bank_supply(bank[1], int(bank[2]), bank[0])
+        pio = self.by_label.get("pio")
+        if pio is None or not measured:
+            return
+        for host, bank in self.host_banks():
+            supply = pio.prop(f"vcc-p{bank}-supply")
+            if supply is not None and bank in {m[1] for m in measured}:
+                put(host, Prop.of("vqmmc-supply", supply.value))
+
+    def hosts_supply_banks(self) -> None:
+        """A bank with no supply of its own, under a wired host: the host's vqmmc rail, which its
+        device signals at."""
+        pio = self.by_label.get("pio")
+        if pio is None:
+            return
+        for host, bank in self.host_banks():
+            vqmmc = host.prop("vqmmc-supply")
+            if vqmmc is not None and pio.prop(f"vcc-p{bank}-supply") is None:
+                pio.props.append(Prop.of(f"vcc-p{bank}-supply", vqmmc.value))
 
     def bluetooth_reset(self, fnode: Node, path: str, args: list[str]) -> None:
         """The vendor rfkill's reset line, args[0], held low for reset and raised to leave it: kept

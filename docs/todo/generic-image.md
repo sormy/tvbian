@@ -30,12 +30,11 @@ Once it boots every board we have, it replaces the per-board images; board direc
       (`tools/dtcx/bases/facts.defaults.conf`), as a board's `BOARD_FACTS` does on the host. The
       factory tree cannot say the chip (appendix); `tvb-install` reads it from Linux, so this is
       only for the first boot's Bluetooth.
-- [ ] An H616 bank's rail by the translator, not each board's patch: a fact per bank's voltage,
-      `h616.vcc-pf=3300`, from `PIO_POW_VAL` (`0x0300b348`); a known board's `BOARD_FACTS` from its
-      measurement, a box's from U-Boot reading the register at boot. A conversion writes
-      `vcc-p<bank>-supply` as the PMIC regulator `[power_sply]` sets to that voltage. The factory's
-      `gpio_bias` cannot say it (appendix). The H313's PF, PH, PI and the TX1's five banks then
-      leave their patches.
+- [ ] An H616 bank's voltage read by our U-Boot at boot: `PIO_POW_VAL` (`0x0300b348`), one bit a
+      bank from PA, set at 1.8 V, into `dtcx2_input`'s `facts` as `vcc-p<bank>=<mV>` for each bank
+      mainline's pin controller supplies. The translator already turns those facts into the banks'
+      supplies and the wired hosts' `vqmmc-supply` (`tools/dtcx/README.md`, Defaults), as the H313's
+      and TX1's `BOARD_FACTS` do on the host.
 - [ ] A 5.4 box's `sys_config` into dtcx2 from our U-Boot: `dtcx2_stock_config`, then
       `dtcx2_translate` with it, as the X98H's tree is built from `factory_config.dtb`.
 - [ ] A block the box does not fit is turned off: stock leaves them on, and on the H96 Max 3518D the
@@ -128,22 +127,22 @@ on the box, blocks not fitted, a front panel. `canonical.py` counts it against e
 **Every patch line by where a box could read it**, from each `board.patch` and `next2/board.patch`
 and its comment, 2026-12-18. A line with no source on the box is one the generic image goes without:
 
-| Patch line                                  | Boards                                    | Source on the box                         |
-| ------------------------------------------- | ----------------------------------------- | ----------------------------------------- |
-| `model`, the board's compatible             | all                                       | none: stock names the SoC's EVB           |
-| a SoC compatible (`rk3528a`, the H616 last) | RK3528 boards, H616 boards, M20           | the SoC's ID: a target rule               |
-| remote keymap (`rc-map-name`, `key_table`)  | all with IR                               | stock's key layouts, in its system image  |
-| front panel                                 | H96 Max RK3528, HK1, X98H                 | stock's panel driver and its config       |
-| radio: BT compatible, power-off, enables    | all                                       | the SDIO ID: a fact's default             |
-| H616 bank rails, `vqmmc-supply`             | H313, TX1, X98H                           | `PIO_POW_VAL`                             |
-| block not fitted, turned off                | 3518D, M20, TX1, R69-1, M2 Plus           | the PHY's ID; none for IR, jacks, slots   |
-| LED renamed `power`/`standby`               | 3518, 3518D, M2 Plus, R69-1, M20          | the vendor's label or trigger: a rule     |
-| LED polarity the factory tree has wrong     | R69-1, M20                                | M20: its `sysled`; R69-1: none            |
-| a vendor node that fails on mainline        | HK1 (`dmc`, GPU), M2 Plus (`pvtm`), UARTs | the SoC: a target rule                    |
-| stock's runtime values (sample delay, USB)  | TX1, M20                                  | stock's runtime tree or its init          |
-| the EPHY: AC300 by the SID, its clock       | H313, X98H                                | the SID; `tv_pwm_ch`                      |
-| `ethernet0` on the Wi-Fi with no jack       | TX1                                       | follows a PHY not fitted                  |
-| the ALSA id the board's files key on        | M20                                       | none: the files should not key on a board |
+| Patch line                                  | Boards                          | Source on the box                        |
+| ------------------------------------------- | ------------------------------- | ---------------------------------------- |
+| `model`, the board's compatible             | all                             | none: stock names the SoC's EVB          |
+| a SoC compatible (`rk3528a`, the H616 last) | RK3528 boards, H616 boards, M20 | the SoC's ID: a target rule              |
+| remote keymap (`rc-map-name`, `key_table`)  | all with IR                     | stock's key layouts, in its system image |
+| front panel                                 | H96 Max RK3528, HK1, X98H       | stock's panel driver and its config      |
+| radio: BT compatible, power-off, enables    | all                             | the SDIO ID: a fact's default            |
+
+| block not fitted, turned off | 3518D, M20, TX1, R69-1, M2 Plus | the PHY's ID; none for IR, jacks,
+slots | | LED renamed `power`/`standby` | 3518, 3518D, M2 Plus, R69-1, M20 | the vendor's label or
+trigger: a rule | | LED polarity the factory tree has wrong | R69-1, M20 | M20: its `sysled`; R69-1:
+none | | a vendor node that fails on mainline | HK1 (`dmc`, GPU), M2 Plus (`pvtm`), UARTs | the SoC:
+a target rule | | stock's runtime values (sample delay, USB) | TX1, M20 | stock's runtime tree or
+its init | | the EPHY: AC300 by the SID, its clock | H313, X98H | the SID; `tv_pwm_ch` | |
+`ethernet0` on the Wi-Fi with no jack | TX1 | follows a PHY not fitted | | the ALSA id the board's
+files key on | M20 | none: the files should not key on a board |
 
 Booting a known box on its translated tree without its patch, by `kexec_once.py --tree`, measures
 what the rest costs; the H313 is the first candidate.

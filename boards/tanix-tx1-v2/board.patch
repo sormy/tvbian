@@ -12,20 +12,6 @@
  
  	soc {
  		compatible = "simple-bus";
-@@ -75,7 +76,12 @@
- 			interrupt-controller;
- 			#interrupt-cells = <3>;
- 			input-debounce = <0 0 0 0 0 0 0>;
--			vcc-pc-supply = <&reg_aldo1>;
-+			/* each bank's rail at the voltage PIO_POW_VAL measures on the box */
-+			vcc-pc-supply = <&reg_dldo1>;
-+			vcc-pf-supply = <&reg_dldo1>;
-+			vcc-pg-supply = <&reg_dldo1>;
-+			vcc-ph-supply = <&reg_dldo1>;
-+			vcc-pi-supply = <&reg_dldo1>;
- 
- 			clk_losc_pins_a: clk-losc-a-pins {
- 				pins = "PG10";
 @@ -432,6 +438,8 @@
  				 <&r_ccu CLK_IR>;
  			clock-names = "apb", "ir";
@@ -52,24 +38,14 @@
  		};
  
  		codec: codec@5096000 {
-@@ -942,6 +951,7 @@
- 			status = "disabled";
- 		};
- 
-+		/* the eMMC, which the vendor's U-Boot enables at boot */
- 		mmc2: mmc@4022000 {
- 			compatible = "allwinner,sun50i-h616-emmc",
- 				     "allwinner,sun50i-a100-emmc";
-@@ -966,10 +976,14 @@
+@@ -966,10 +976,13 @@
  			no-sd;
  			status = "okay";
  			mmc-ddr-1_8v;
 +			/* stock's tuned DDR52 sample delay, sdc_tm4_sm2_freq0 in its runtime tree */
 +			allwinner,sample-delay = <20>;
  			vmmc-supply = <&reg_dldo1>;
--			vqmmc-supply = <&reg_aldo1>;
-+			/* the eMMC's bank, PC, measures 3.3 V */
-+			vqmmc-supply = <&reg_dldo1>;
+ 			vqmmc-supply = <&reg_dldo1>;
  		};
  
 +		/* NOT FITTED: no SD slot; kept off, U-Boot aliases it as mmc0 */
@@ -85,14 +61,6 @@
  			vmmc-supply = <&reg_dldo1>;
  		};
  
-@@ -1022,6 +1036,7 @@
- 			mmc-pwrseq = <&wifi_pwrseq>;
- 			non-removable;
- 			vmmc-supply = <&reg_dldo1>;
-+			vqmmc-supply = <&reg_dldo1>;
- 
- 			sdio_wifi: wifi@1 {
- 				reg = <1>;
 @@ -1278,6 +1293,7 @@
  			};
  		};

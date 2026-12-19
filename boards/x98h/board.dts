@@ -583,9 +583,8 @@
 			#gpio-cells = <3>;
 			interrupt-controller;
 			#interrupt-cells = <3>;
-			/* the eMMC's pads, at its 1.8 V vqmmc rail */
-			vcc-pc-supply = <&reg_aldo1>;
 			vcc-pg-supply = <&reg_pio1_8>;
+			vcc-pc-supply = <&reg_aldo1>;
 
 			uart0_ph_pins: uart0-ph-pins {
 				pins = "PH0", "PH1";

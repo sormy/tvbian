@@ -75,7 +75,11 @@
 			interrupt-controller;
 			#interrupt-cells = <3>;
 			input-debounce = <0 0 0 0 0 0 0>;
-			vcc-pc-supply = <&reg_aldo1>;
+			vcc-pc-supply = <&reg_dldo1>;
+			vcc-pf-supply = <&reg_dldo1>;
+			vcc-pg-supply = <&reg_dldo1>;
+			vcc-ph-supply = <&reg_dldo1>;
+			vcc-pi-supply = <&reg_dldo1>;
 
 			clk_losc_pins_a: clk-losc-a-pins {
 				pins = "PG10";
@@ -967,7 +971,7 @@
 			status = "okay";
 			mmc-ddr-1_8v;
 			vmmc-supply = <&reg_dldo1>;
-			vqmmc-supply = <&reg_aldo1>;
+			vqmmc-supply = <&reg_dldo1>;
 		};
 
 		mmc0: mmc@4020000 {
@@ -1022,6 +1026,7 @@
 			mmc-pwrseq = <&wifi_pwrseq>;
 			non-removable;
 			vmmc-supply = <&reg_dldo1>;
+			vqmmc-supply = <&reg_dldo1>;
 
 			sdio_wifi: wifi@1 {
 				reg = <1>;

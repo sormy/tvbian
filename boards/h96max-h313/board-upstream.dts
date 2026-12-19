@@ -481,7 +481,6 @@
 
 &pio {
 	input-debounce = <0 0 0 0 0 0 0>;
-	/* each bank's rail at the voltage PIO_POW_VAL measures on the box */
 	vcc-pc-supply = <&reg_aldo1>;
 	vcc-pf-supply = <&reg_dldo1>;
 	vcc-pg-supply = <&reg_aldo1>;
