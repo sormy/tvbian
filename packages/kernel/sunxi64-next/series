@@ -788,3 +788,9 @@ linux/libreelec/allwinner/0427-media-sun8i-di-Don-t-sleep-while-waiting-for-coef
 linux/libreelec/allwinner/0430-media-Documentation-biblio-add-SMPTE-421M-VC-1.patch
 linux/libreelec/allwinner/0522-ASoC-hdmi-codec-Notify-ELD-control-changes.patch
 linux/libreelec/allwinner/0621-clk-sunxi-ng-h6-Keep-both-parents-running-while-switching-VP9-clock.patch
+linux/posted/common/tm16xx-v6-1-dt-bindings-vendor-prefixes-add-fdhisi-titanmec-prin.patch
+linux/posted/common/tm16xx-v6-3-dt-bindings-auxdisplay-add-titan-micro-electronics-t.patch
+linux/posted/common/tm16xx-v6-4-auxdisplay-add-tm16xx-7-segment-led-matrix-display-c.patch
+linux/posted/common/tm16xx-v6-5-auxdisplay-tm16xx-add-keypad-support-for-scanning-ma.patch
+linux/posted/common/tm16xx-v6-6-auxdisplay-tm16xx-add-support-for-i2c-based-controll.patch
+linux/posted/common/tm16xx-v6-7-auxdisplay-tm16xx-add-support-for-spi-based-controll.patch

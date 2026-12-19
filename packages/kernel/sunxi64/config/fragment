@@ -160,3 +160,6 @@ CONFIG_TEST_LOCKUP=m
 CONFIG_CRYPTO_BENCHMARK=m
 # the kernel's self-tests check each algorithm it registers, their verdict in /proc/crypto
 CONFIG_CRYPTO_SELFTESTS=y
+# front-panel LED controllers: the TM16xx auxdisplay driver, upstream-posted
+CONFIG_TM16XX_I2C=m
+CONFIG_TM16XX_SPI=m

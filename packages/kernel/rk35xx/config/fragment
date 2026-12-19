@@ -57,3 +57,6 @@ CONFIG_CRYPTO_DEV_ROCKCHIP_V3=y
 CONFIG_ROCKCHIP_VIDEO_TUNNEL=m
 # vendor storage on the eMMC alone: no box has the SPI flash the MTD backend waits for, deferred forever
 # CONFIG_ROCKCHIP_MTD_VENDOR_STORAGE is not set
+# front-panel LED controllers: the TM16xx auxdisplay driver, upstream-posted
+CONFIG_TM16XX_I2C=m
+CONFIG_TM16XX_SPI=m

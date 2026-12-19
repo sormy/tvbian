@@ -112,10 +112,10 @@ diff --git a/drivers/auxdisplay/Makefile b/drivers/auxdisplay/Makefile
 index 111111111111..222222222222 100644
 --- a/drivers/auxdisplay/Makefile
 +++ b/drivers/auxdisplay/Makefile
-@@ -16,3 +16,4 @@ obj-$(CONFIG_LINEDISP)		+= line-display.o
- obj-$(CONFIG_MAX6959)		+= max6959.o
- obj-$(CONFIG_PARPORT_PANEL)	+= panel.o
- obj-$(CONFIG_SEG_LED_GPIO)	+= seg-led-gpio.o
+@@ -21,3 +21,4 @@
+ tm16xx-$(CONFIG_TM16XX_KEYPAD)	+= tm16xx_keypad.o
+ obj-$(CONFIG_TM16XX_I2C)	+= tm16xx_i2c.o
+ obj-$(CONFIG_TM16XX_SPI)	+= tm16xx_spi.o
 +obj-$(CONFIG_LCD_VK2C21)	+= lcd-vk2c21.o
 diff --git a/drivers/auxdisplay/lcd-vk2c21.c b/drivers/auxdisplay/lcd-vk2c21.c
 new file mode 100644

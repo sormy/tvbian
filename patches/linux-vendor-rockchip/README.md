@@ -10,6 +10,9 @@ to `rockchip-linux/kernel` `develop-6.1`; `packages/kernel/rk35xx-next` applies 
 | `net-stmmac-skip-absent-mdio-reset-gpio`                       | a WARN + ~416 lines of trace at every boot; Rockchip fixed one call site                  |
 | `bluetooth-hci-h4-serdev`                                      | serdev `hci_h4`: BT with no `hciattach`, once it answers steadily                         |
 | `bluetooth-hci-h4-aic8800-bdaddr`                              | the AIC8800's BT on a made-up address: Wi-Fi's + 1 instead                                |
+| `auxdisplay-tm16xx-in-tree`, `6.12/…`                          | the front panel by the kernel's TM16xx driver, not `tvb-tm16xx`                           |
+| `device-property-add-scoped-fwnode-child-node-iterators`       | mainline's `448097bbd383`, for the TM16xx driver                                          |
+| `lib-bitmap-add-bitmap-read-write`                             | 6.1 only: mainline's `63c15822b8dd`, for the TM16xx driver                                |
 | `drm-rockchip-vop2-writeback-rgb888`                           | writeback's 24-bit format offered as RGB888, the byte order it writes                     |
 | `drm-rockchip-vop2-writeback-packed-rows`                      | RK3528 writeback: a width or pitch its packed rows cannot fill refused                    |
 | `drm-rockchip-vop2-writeback-overflow-fails`                   | RK3528 writeback: a capture whose FIFO filled fails, not handed out part black            |
@@ -82,6 +85,10 @@ cleanly and that these boxes would use. Each is validated on a box before it joi
 
 ❓ whether the RK3528's FEPHY is the v1 that `develop-6.1`'s `rockchip-fephy` fixes key on: the
 driver reads it from register `0xfc`.
+
+The TM16xx patch is the driver as posted upstream (v6) with mainline 7.3's `line-display`, adapted
+only where the vendor kernel's interfaces differ; `line-display`'s old-API users here (`ht16k33`,
+`img-ascii-lcd`, on 6.12 also `max6959`, `seg-led-gpio`) are not built and would need porting.
 
 ## Upstream
 

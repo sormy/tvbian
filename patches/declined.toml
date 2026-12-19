@@ -563,3 +563,7 @@ reason = "reverts an upstream fix: we follow mainline"
 [[declined]]
 subject = "Revert \"media: sun6i-csi: Take the bus width from the format when there is no endpoint\""
 reason = "reverts an upstream fix: we follow mainline"
+
+[[declined]]
+subject = "tm16xx driver from Jean-François Lessard rebase upon 6.19"
+reason = "Armbian's older snapshot of the TM16xx driver; every kernel takes the upstream-posted v6 series or its backport"

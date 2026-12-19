@@ -1,564 +1,46 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Paolo Sabatino <paolo.sabatino@gmail.com>
-Date: Sat, 7 Mar 2026 13:48:06 +0100
-Subject: =?UTF-8?q?tm16xx=20driver=20from=20Jean-Fran=C3=A7ois=20L?=
- =?UTF-8?q?essard=20rebase=20upon=206.19?=
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] auxdisplay: TM16xx in-tree on Rockchip's 6.12
 
+The TM16xx front-panel driver as posted upstream (v6, patchwork series
+1026379), with mainline 7.3's line-display it needs (linedisp_attach()
+came in 6.19). Adapted only where 6.12 differs: symbol namespaces as
+bare tokens (string literals came in 6.13), from_timer() (renamed
+timer_container_of() in 6.16), timer.h in place of timer_types.h,
+kzalloc()/kmalloc() for the typed kzalloc_obj()/kmalloc_obj(), and
+fwnode_get_child_node_count()'s body as a local helper. line-display's
+other users here (ht16k33, img-ascii-lcd, max6959 and seg-led-gpio) keep
+the old API and are not built by this kernel.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
- Documentation/devicetree/bindings/auxdisplay/titanmec,tm16xx.yaml | 463 ++++++++++
- Documentation/devicetree/bindings/vendor-prefixes.yaml            |  10 +
- drivers/auxdisplay/Kconfig                                        |  50 +
- drivers/auxdisplay/Makefile                                       |   5 +
- drivers/auxdisplay/tm16xx.h                                       | 197 ++++
- drivers/auxdisplay/tm16xx_core.c                                  | 463 ++++++++++
- drivers/auxdisplay/tm16xx_i2c.c                                   | 332 +++++++
- drivers/auxdisplay/tm16xx_keypad.c                                | 196 ++++
- drivers/auxdisplay/tm16xx_spi.c                                   | 397 ++++++++
- 9 files changed, 2113 insertions(+)
-
-diff --git a/Documentation/devicetree/bindings/auxdisplay/titanmec,tm16xx.yaml b/Documentation/devicetree/bindings/auxdisplay/titanmec,tm16xx.yaml
-new file mode 100644
-index 000000000000..111111111111
---- /dev/null
-+++ b/Documentation/devicetree/bindings/auxdisplay/titanmec,tm16xx.yaml
-@@ -0,0 +1,463 @@
-+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
-+%YAML 1.2
-+---
-+$id: http://devicetree.org/schemas/auxdisplay/titanmec,tm16xx.yaml#
-+$schema: http://devicetree.org/meta-schemas/core.yaml#
-+
-+title: Auxiliary displays based on TM16xx and compatible LED controllers
-+
-+maintainers:
-+  - Jean-François Lessard <jefflessard3@gmail.com>
-+
-+description: |
-+  LED matrix controllers used in auxiliary display devices that drive individual
-+  LED icons and 7-segment digit groups through a grid/segment addressing scheme.
-+  Controllers manage a matrix of LEDs organized as grids (columns/banks in
-+  vendor datasheets) and segments (rows/bit positions in vendor datasheets).
-+  Maximum brightness and grid/segment indices are controller-specific.
-+  Controller-specific maximum are validated in the driver.
-+
-+  The controller is agnostic of the display layout. Board-specific LED wiring is
-+  described through child nodes that specify grid/segment coordinates for
-+  individual icons and segment mapping for 7-segment digits.
-+
-+  The bindings use separate 'leds' and 'digits' containers to accommodate
-+  different addressing schemes:
-+  - LEDs use 2-cell addressing (grid, segment) for matrix coordinates
-+  - Digits use 1-cell addressing with explicit segment mapping
-+
-+  The controller node exposes a logical LED-like control for the aggregate
-+  display brightness. Child nodes describe individual icons and 7-seg digits.
-+  The top-level control supports only label and brightness-related properties
-+  and does not support other common LED properties such as color or function.
-+  Child LED nodes use the standard LED binding.
-+
-+  Optional keypad scanning is supported when both 'linux,keymap' and
-+  'poll-interval' properties are specified.
-+
-+properties:
-+  compatible:
-+    oneOf:
-+      - items:
-+          - enum:
-+              - fdhisi,fd628
-+              - princeton,pt6964
-+              - wxicore,aip1628
-+          - const: titanmec,tm1628
-+      - items:
-+          - enum:
-+              - wxicore,aip1618
-+          - const: titanmec,tm1618
-+      - items:
-+          - enum:
-+              - fdhisi,fd650
-+              - wxicore,aip650
-+          - const: titanmec,tm1650
-+      - enum:
-+          - fdhisi,fd620
-+          - fdhisi,fd655
-+          - fdhisi,fd6551
-+          - titanmec,tm1618
-+          - titanmec,tm1620
-+          - titanmec,tm1628
-+          - titanmec,tm1638
-+          - titanmec,tm1650
-+          - winrise,hbs658
-+
-+  reg:
-+    maxItems: 1
-+
-+  label:
-+    description:
-+      The label for the top-level LED. If omitted, the label is taken from the
-+      node name (excluding the unit address). It has to uniquely identify a
-+      device, i.e. no other LED class device can be assigned the same label.
-+
-+  max-brightness:
-+    minimum: 0  # 0=off
-+    maximum: 8  # Maximum across all TM16xx controllers
-+    description:
-+      Normally the maximum brightness is determined by the hardware and this
-+      property is not required. This property is used to put a software limit
-+      on the brightness apart from what the driver says, as it could happen
-+      that a LED can be made so bright that it gets damaged or causes damage
-+      due to restrictions in a specific system, such as mounting conditions.
-+
-+  default-brightness:
-+    minimum: 0  # 0=off
-+    maximum: 8  # Maximum across all TM16xx controllers
-+    description:
-+      Brightness to be set if LED's default state is on. Used only during
-+      initialization. If the option is not set then max brightness is used.
-+
-+  digits:
-+    type: object
-+    description: Container for 7-segment digit group definitions
-+    additionalProperties: false
-+
-+    properties:
-+      "#address-cells":
-+        const: 1
-+      "#size-cells":
-+        const: 0
-+
-+    patternProperties:
-+      "^digit@[0-9]+$":
-+        type: object
-+        unevaluatedProperties: false
-+
-+        properties:
-+          reg:
-+            description:
-+              Digit position identifier numbered sequentially left-to-right,
-+              with reg=0 representing the leftmost digit position as displayed
-+              to the user.
-+            maxItems: 1
-+
-+          segments:
-+            $ref: /schemas/types.yaml#/definitions/uint32-matrix
-+            description: |
-+              Array of grid/segment coordinate pairs for each 7-segment position.
-+              Each entry is <grid segment> mapping to standard 7-segment positions
-+              in order: a, b, c, d, e, f, g
-+
-+              Standard 7-segment layout:
-+                 aaa
-+                f   b
-+                f   b
-+                 ggg
-+                e   c
-+                e   c
-+                 ddd
-+            items:
-+              items:
-+                - description: Grid index
-+                - description: Segment index
-+            minItems: 7
-+            maxItems: 7
-+
-+        required:
-+          - reg
-+          - segments
-+
-+  leds:
-+    type: object
-+    description: Container for individual LED icon definitions
-+    additionalProperties: false
-+
-+    properties:
-+      "#address-cells":
-+        const: 2
-+      "#size-cells":
-+        const: 0
-+
-+    patternProperties:
-+      "^led@[0-9]+,[0-9]+$":
-+        type: object
-+        $ref: /schemas/leds/common.yaml#
-+        unevaluatedProperties: false
-+
-+        properties:
-+          reg:
-+            description:
-+              Grid and segment indices as <grid segment> of this individual LED icon
-+
-+        required:
-+          - reg
-+
-+dependencies:
-+  poll-interval:
-+    - linux,keymap
-+  linux,keymap:
-+    - poll-interval
-+  autorepeat:
-+    - linux,keymap
-+    - poll-interval
-+
-+required:
-+  - compatible
-+  - reg
-+
-+allOf:
-+  - $ref: /schemas/leds/common.yaml#
-+    properties:
-+      color: false
-+      function: false
-+      function-enumerator: false
-+  - $ref: /schemas/input/input.yaml#
-+  - $ref: /schemas/input/matrix-keymap.yaml#
-+  # SPI controllers require 3-wire (combined MISO/MOSI line)
-+  - if:
-+      properties:
-+        compatible:
-+          contains:
-+            enum:
-+              - fdhisi,fd620
-+              - fdhisi,fd628
-+              - princeton,pt6964
-+              - titanmec,tm1618
-+              - titanmec,tm1620
-+              - titanmec,tm1628
-+              - titanmec,tm1638
-+              - wxicore,aip1618
-+              - wxicore,aip1628
-+    then:
-+      $ref: /schemas/spi/spi-peripheral-props.yaml#
-+      properties:
-+        spi-3wire: true
-+      required:
-+        - spi-3wire
-+
-+unevaluatedProperties: false
-+
-+examples:
-+  - |
-+    #include <dt-bindings/leds/common.h>
-+
-+    // I2C example: Magicsee N5 TV box with fd655 controller
-+    i2c {
-+      #address-cells = <1>;
-+      #size-cells = <0>;
-+
-+      display@24 {
-+        reg = <0x24>;
-+        compatible = "fdhisi,fd655";
-+
-+        digits {
-+          #address-cells = <1>;
-+          #size-cells = <0>;
-+          digit@0 {
-+            reg = <0>;
-+            segments = <1 3>, <1 4>, <1 5>, <1 0>, <1 1>, <1 2>, <1 6>;
-+          };
-+          digit@1 {
-+            reg = <1>;
-+            segments = <2 3>, <2 4>, <2 5>, <2 0>, <2 1>, <2 2>, <2 6>;
-+          };
-+          digit@2 {
-+            reg = <2>;
-+            segments = <3 3>, <3 4>, <3 5>, <3 0>, <3 1>, <3 2>, <3 6>;
-+          };
-+          digit@3 {
-+            reg = <3>;
-+            segments = <4 3>, <4 4>, <4 5>, <4 0>, <4 1>, <4 2>, <4 6>;
-+          };
-+        };
-+
-+        leds {
-+          #address-cells = <2>;
-+          #size-cells = <0>;
-+          led@0,0 {
-+            reg = <0 0>;
-+            function = LED_FUNCTION_ALARM;
-+          };
-+          led@0,1 {
-+            reg = <0 1>;
-+            function = LED_FUNCTION_USB;
-+          };
-+          led@0,2 {
-+            reg = <0 2>;
-+            function = "play";
-+          };
-+          led@0,3 {
-+            reg = <0 3>;
-+            function = "pause";
-+          };
-+          led@0,4 {
-+            reg = <0 4>;
-+            function = "colon";
-+          };
-+          led@0,5 {
-+            reg = <0 5>;
-+            function = LED_FUNCTION_LAN;
-+          };
-+          led@0,6 {
-+            reg = <0 6>;
-+            function = LED_FUNCTION_WLAN;
-+          };
-+        };
-+      };
-+    };
-+
-+  - |
-+    #include <dt-bindings/input/input.h>
-+
-+    // SPI example: TM1638 module with keypad support
-+    spi {
-+      #address-cells = <1>;
-+      #size-cells = <0>;
-+
-+      display@0 {
-+        reg = <0>;
-+        compatible = "titanmec,tm1638";
-+        spi-3wire;
-+        spi-lsb-first;
-+        spi-max-frequency = <500000>;
-+
-+        label = "tm1638";
-+        default-brightness = <2>;
-+        max-brightness = <4>;
-+        poll-interval = <100>;
-+        linux,keymap = <MATRIX_KEY(2, 0, KEY_F1)
-+                        MATRIX_KEY(2, 2, KEY_F2)
-+                        MATRIX_KEY(2, 4, KEY_F3)
-+                        MATRIX_KEY(2, 6, KEY_F4)
-+                        MATRIX_KEY(2, 1, KEY_F5)
-+                        MATRIX_KEY(2, 3, KEY_F6)
-+                        MATRIX_KEY(2, 5, KEY_F7)
-+                        MATRIX_KEY(2, 7, KEY_F8)>;
-+
-+        digits {
-+          #address-cells = <1>;
-+          #size-cells = <0>;
-+
-+          digit@0 {
-+            reg = <0>;
-+            segments = <7 0>, <7 1>, <7 2>, <7 3>, <7 4>, <7 5>, <7 6>;
-+          };
-+
-+          digit@1 {
-+            reg = <1>;
-+            segments = <6 0>, <6 1>, <6 2>, <6 3>, <6 4>, <6 5>, <6 6>;
-+          };
-+
-+          digit@2 {
-+            reg = <2>;
-+            segments = <5 0>, <5 1>, <5 2>, <5 3>, <5 4>, <5 5>, <5 6>;
-+          };
-+
-+          digit@3 {
-+            reg = <3>;
-+            segments = <4 0>, <4 1>, <4 2>, <4 3>, <4 4>, <4 5>, <4 6>;
-+          };
-+
-+          digit@4 {
-+            reg = <4>;
-+            segments = <3 0>, <3 1>, <3 2>, <3 3>, <3 4>, <3 5>, <3 6>;
-+          };
-+
-+          digit@5 {
-+            reg = <5>;
-+            segments = <2 0>, <2 1>, <2 2>, <2 3>, <2 4>, <2 5>, <2 6>;
-+          };
-+
-+          digit@6 {
-+            reg = <6>;
-+            segments = <1 0>, <1 1>, <1 2>, <1 3>, <1 4>, <1 5>, <1 6>;
-+          };
-+
-+          digit@7 {
-+            reg = <7>;
-+            segments = <0 0>, <0 1>, <0 2>, <0 3>, <0 4>, <0 5>, <0 6>;
-+          };
-+        };
-+
-+        leds {
-+          #address-cells = <2>;
-+          #size-cells = <0>;
-+
-+          led@0,7 {
-+            reg = <0 7>;
-+          };
-+
-+          led@1,7 {
-+            reg = <1 7>;
-+          };
-+
-+          led@2,7 {
-+            reg = <2 7>;
-+          };
-+
-+          led@3,7 {
-+            reg = <3 7>;
-+          };
-+
-+          led@4,7 {
-+            reg = <4 7>;
-+          };
-+
-+          led@5,7 {
-+            reg = <5 7>;
-+          };
-+
-+          led@6,7 {
-+            reg = <6 7>;
-+          };
-+
-+          led@7,7 {
-+            reg = <7 7>;
-+          };
-+        };
-+      };
-+    };
-+
-+  - |
-+    #include <dt-bindings/leds/common.h>
-+
-+    // SPI example: X96 Max with transposed layout (fd628 with tm1628 fallback)
-+    spi {
-+      #address-cells = <1>;
-+      #size-cells = <0>;
-+
-+      display@0 {
-+        reg = <0>;
-+        compatible = "fdhisi,fd628", "titanmec,tm1628";
-+        spi-3wire;
-+        spi-lsb-first;
-+        spi-max-frequency = <500000>;
-+
-+        digits {
-+          #address-cells = <1>;
-+          #size-cells = <0>;
-+          digit@0 {
-+            reg = <0>;
-+            segments = <0 7>, <1 7>, <2 7>, <3 7>, <4 7>, <5 7>, <6 7>;
-+          };
-+          digit@1 {
-+            reg = <1>;
-+            segments = <0 6>, <1 6>, <2 6>, <3 6>, <4 6>, <5 6>, <6 6>;
-+          };
-+          digit@2 {
-+            reg = <2>;
-+            segments = <0 5>, <1 5>, <2 5>, <3 5>, <4 5>, <5 5>, <6 5>;
-+          };
-+          digit@3 {
-+            reg = <3>;
-+            segments = <0 4>, <1 4>, <2 4>, <3 4>, <4 4>, <5 4>, <6 4>;
-+          };
-+        };
-+
-+        leds {
-+          #address-cells = <2>;
-+          #size-cells = <0>;
-+          led@0,3 {
-+            reg = <0 3>;
-+            function = "apps";
-+          };
-+          led@1,3 {
-+            reg = <1 3>;
-+            function = "setup";
-+          };
-+          led@2,3 {
-+            reg = <2 3>;
-+            function = LED_FUNCTION_USB;
-+          };
-+          led@3,3 {
-+            reg = <3 3>;
-+            function = LED_FUNCTION_SD;
-+          };
-+          led@4,3 {
-+            reg = <4 3>;
-+            function = "colon";
-+          };
-+          led@5,3 {
-+            reg = <5 3>;
-+            function = "hdmi";
-+          };
-+          led@6,3 {
-+            reg = <6 3>;
-+            function = "video";
-+          };
-+        };
-+      };
-+    };
-diff --git a/Documentation/devicetree/bindings/vendor-prefixes.yaml b/Documentation/devicetree/bindings/vendor-prefixes.yaml
-index 111111111111..222222222222 100644
---- a/Documentation/devicetree/bindings/vendor-prefixes.yaml
-+++ b/Documentation/devicetree/bindings/vendor-prefixes.yaml
-@@ -606,6 +606,8 @@ patternProperties:
-     description: Fastrax Oy
-   "^fcs,.*":
-     description: Fairchild Semiconductor
-+  "^fdhisi,.*":
-+    description: Fuzhou Fuda Hisi Microelectronics Co., Ltd.
-   "^feixin,.*":
-     description: Shenzhen Feixin Photoelectic Co., Ltd
-   "^feiyang,.*":
-@@ -1373,6 +1375,8 @@ patternProperties:
-     description: Prime View International (PVI)
-   "^primux,.*":
-     description: Primux Trading, S.L.
-+  "^princeton,.*":
-+    description: Princeton Technology Corp.
-   "^probox2,.*":
-     description: PROBOX2 (by W2COMP Co., Ltd.)
-   "^pri,.*":
-@@ -1746,6 +1750,8 @@ patternProperties:
-     description: Texas Instruments
-   "^tianma,.*":
-     description: Tianma Micro-electronics Co., Ltd.
-+  "^titanmec,.*":
-+    description: Shenzhen Titan Micro Electronics Co., Ltd.
-   "^tlm,.*":
-     description: Trusted Logic Mobility
-   "^tmt,.*":
-@@ -1919,6 +1925,8 @@ patternProperties:
-     description: Wingtech Technology Co., Ltd.
-   "^winlink,.*":
-     description: WinLink Co., Ltd
-+  "^winrise,.*":
-+    description: Shenzhen Winrise Technology Co., Ltd.
-   "^winsen,.*":
-     description: Winsen Corp.
-   "^winstar,.*":
-@@ -1935,6 +1943,8 @@ patternProperties:
-     description: Wobo
-   "^wolfvision,.*":
-     description: WolfVision GmbH
-+  "^wxicore,.*":
-+    description: Wuxi i-Core Electronics Co., Ltd.
-   "^x-powers,.*":
-     description: X-Powers
-   "^xen,.*":
-diff --git a/drivers/auxdisplay/Kconfig b/drivers/auxdisplay/Kconfig
-index 111111111111..222222222222 100644
+diff -ruN a/drivers/auxdisplay/Kconfig b/drivers/auxdisplay/Kconfig
 --- a/drivers/auxdisplay/Kconfig
 +++ b/drivers/auxdisplay/Kconfig
-@@ -539,6 +539,56 @@ config LCD_VK2C21
- 
- 	  The display text is controlled via sysfs.
+@@ -539,6 +539,58 @@
+ 	  line and the Linux version on the second line, but that's
+ 	  still useful.
  
 +config TM16XX
-+	tristate
-+	depends on INPUT
-+	select INPUT_MATRIXKMAP
++	tristate "TM16xx LED matrix display controllers" if COMPILE_TEST
 +	select LEDS_CLASS
 +	select LEDS_TRIGGERS
 +	select LINEDISP
 +	select NEW_LEDS
-+	select TM16XX_KEYPAD if (INPUT)
 +	help
-+	  Core TM16XX-compatible 7-segment LED controllers module
++	  Core support for TM16xx-compatible 7-segment LED matrix display
++	  controllers from multiple vendors (Titan Micro, Fuda Hisi, i-Core,
++	  Princeton, Winrise). Provides LED class integration for display
++	  control and optional keypad scanning support.
 +
++	depends on INPUT
++	select INPUT_MATRIXKMAP
++	select TM16XX_KEYPAD if (INPUT)
 +config TM16XX_KEYPAD
 +	bool
 +	depends on TM16XX
 +	help
-+	  Enable keyscan support for TM16XX driver.
++	  Enable optional keyscan support for TM16XX driver.
 +
 +config TM16XX_I2C
 +	tristate "TM16XX-compatible I2C 7-segment LED controllers with keyscan"
@@ -591,29 +73,462 @@ index 111111111111..222222222222 100644
 +	  To compile this driver as a module, choose M here: the module
 +	  will be called tm16xx_spi and you will also get tm16xx for the
 +	  core module.
-+
+ endif # AUXDISPLAY
+ 
  #
- # Character LCD with non-conforming interface section
- #
-diff --git a/drivers/auxdisplay/Makefile b/drivers/auxdisplay/Makefile
-index 111111111111..222222222222 100644
+diff -ruN a/drivers/auxdisplay/Makefile b/drivers/auxdisplay/Makefile
 --- a/drivers/auxdisplay/Makefile
 +++ b/drivers/auxdisplay/Makefile
-@@ -17,3 +17,8 @@ obj-$(CONFIG_MAX6959)		+= max6959.o
+@@ -16,3 +16,10 @@
+ obj-$(CONFIG_MAX6959)		+= max6959.o
  obj-$(CONFIG_PARPORT_PANEL)	+= panel.o
  obj-$(CONFIG_SEG_LED_GPIO)	+= seg-led-gpio.o
- obj-$(CONFIG_LCD_VK2C21)	+= lcd-vk2c21.o
++
++# TM16xx: the driver as posted upstream (v6)
 +obj-$(CONFIG_TM16XX)		+= tm16xx.o
 +tm16xx-y			+= tm16xx_core.o
 +tm16xx-$(CONFIG_TM16XX_KEYPAD)	+= tm16xx_keypad.o
 +obj-$(CONFIG_TM16XX_I2C)	+= tm16xx_i2c.o
 +obj-$(CONFIG_TM16XX_SPI)	+= tm16xx_spi.o
-diff --git a/drivers/auxdisplay/tm16xx.h b/drivers/auxdisplay/tm16xx.h
-new file mode 100644
-index 000000000000..111111111111
---- /dev/null
+diff -ruN a/drivers/auxdisplay/line-display.c b/drivers/auxdisplay/line-display.c
+--- a/drivers/auxdisplay/line-display.c
++++ b/drivers/auxdisplay/line-display.c
+@@ -6,20 +6,23 @@
+  * Author: Paul Burton <paul.burton@mips.com>
+  *
+  * Copyright (C) 2021 Glider bv
++ * Copyright (C) 2025 Jean-François Lessard
+  */
+ 
+ #ifndef CONFIG_PANEL_BOOT_MESSAGE
+ #include <generated/utsrelease.h>
+ #endif
+ 
+-#include <linux/container_of.h>
++#include <linux/cleanup.h>
+ #include <linux/device.h>
+ #include <linux/export.h>
+ #include <linux/idr.h>
+ #include <linux/jiffies.h>
+ #include <linux/kstrtox.h>
++#include <linux/list.h>
+ #include <linux/module.h>
+ #include <linux/slab.h>
++#include <linux/spinlock.h>
+ #include <linux/string.h>
+ #include <linux/sysfs.h>
+ #include <linux/timer.h>
+@@ -32,6 +35,87 @@
+ #define DEFAULT_SCROLL_RATE	(HZ / 2)
+ 
+ /**
++ * struct linedisp_attachment - Holds the device to linedisp mapping
++ * @list: List entry for the linedisp_attachments list
++ * @device: Pointer to the device where linedisp attributes are added
++ * @linedisp: Pointer to the linedisp mapped to the device
++ * @direct: true for directly attached device using linedisp_attach(),
++ *	    false for child registered device using linedisp_register()
++ */
++struct linedisp_attachment {
++	struct list_head list;
++	struct device *device;
++	struct linedisp *linedisp;
++	bool direct;
++};
++
++static LIST_HEAD(linedisp_attachments);
++static DEFINE_SPINLOCK(linedisp_attachments_lock);
++
++static int create_attachment(struct device *dev, struct linedisp *linedisp, bool direct)
++{
++	struct linedisp_attachment *attachment;
++
++	attachment = kzalloc(sizeof(*attachment), GFP_KERNEL);
++	if (!attachment)
++		return -ENOMEM;
++
++	attachment->device = dev;
++	attachment->linedisp = linedisp;
++	attachment->direct = direct;
++
++	guard(spinlock)(&linedisp_attachments_lock);
++	list_add(&attachment->list, &linedisp_attachments);
++
++	return 0;
++}
++
++static struct linedisp *delete_attachment(struct device *dev, bool direct)
++{
++	struct linedisp_attachment *attachment;
++	struct linedisp *linedisp;
++
++	guard(spinlock)(&linedisp_attachments_lock);
++
++	list_for_each_entry(attachment, &linedisp_attachments, list) {
++		if (attachment->device == dev &&
++		    attachment->direct == direct)
++			break;
++	}
++
++	if (list_entry_is_head(attachment, &linedisp_attachments, list))
++		return NULL;
++
++	linedisp = attachment->linedisp;
++	list_del(&attachment->list);
++	kfree(attachment);
++
++	return linedisp;
++}
++
++static struct linedisp *to_linedisp(struct device *dev)
++{
++	struct linedisp_attachment *attachment;
++
++	guard(spinlock)(&linedisp_attachments_lock);
++
++	list_for_each_entry(attachment, &linedisp_attachments, list) {
++		if (attachment->device == dev)
++			break;
++	}
++
++	if (list_entry_is_head(attachment, &linedisp_attachments, list))
++		return NULL;
++
++	return attachment->linedisp;
++}
++
++static inline bool should_scroll(struct linedisp *linedisp)
++{
++	return linedisp->message_len > linedisp->num_chars && linedisp->scroll_rate;
++}
++
++/**
+  * linedisp_scroll() - scroll the display by a character
+  * @t: really a pointer to the private data structure
+  *
+@@ -62,8 +146,7 @@
+ 	linedisp->scroll_pos %= linedisp->message_len;
+ 
+ 	/* rearm the timer */
+-	if (linedisp->message_len > num_chars && linedisp->scroll_rate)
+-		mod_timer(&linedisp->timer, jiffies + linedisp->scroll_rate);
++	mod_timer(&linedisp->timer, jiffies + linedisp->scroll_rate);
+ }
+ 
+ /**
+@@ -84,13 +167,13 @@
+ 	char *new_msg;
+ 
+ 	/* stop the scroll timer */
+-	del_timer_sync(&linedisp->timer);
++	timer_delete_sync(&linedisp->timer);
+ 
+ 	if (count == -1)
+ 		count = strlen(msg);
+ 
+ 	/* if the string ends with a newline, trim it */
+-	if (msg[count - 1] == '\n')
++	if (count && msg[count - 1] == '\n')
+ 		count--;
+ 
+ 	if (!count) {
+@@ -113,8 +196,16 @@
+ 	linedisp->message_len = count;
+ 	linedisp->scroll_pos = 0;
+ 
+-	/* update the display */
+-	linedisp_scroll(&linedisp->timer);
++	if (should_scroll(linedisp)) {
++		/* display scrolling message */
++		linedisp_scroll(&linedisp->timer);
++	} else {
++		/* display static message */
++		memset(linedisp->buf, ' ', linedisp->num_chars);
++		memcpy(linedisp->buf, linedisp->message,
++		       umin(linedisp->num_chars, linedisp->message_len));
++		linedisp->ops->update(linedisp);
++	}
+ 
+ 	return 0;
+ }
+@@ -133,7 +224,7 @@
+ static ssize_t message_show(struct device *dev, struct device_attribute *attr,
+ 			    char *buf)
+ {
+-	struct linedisp *linedisp = container_of(dev, struct linedisp, dev);
++	struct linedisp *linedisp = to_linedisp(dev);
+ 
+ 	return sysfs_emit(buf, "%s\n", linedisp->message);
+ }
+@@ -152,7 +243,7 @@
+ static ssize_t message_store(struct device *dev, struct device_attribute *attr,
+ 			     const char *buf, size_t count)
+ {
+-	struct linedisp *linedisp = container_of(dev, struct linedisp, dev);
++	struct linedisp *linedisp = to_linedisp(dev);
+ 	int err;
+ 
+ 	err = linedisp_display(linedisp, buf, count);
+@@ -161,10 +252,20 @@
+ 
+ static DEVICE_ATTR_RW(message);
+ 
++static ssize_t num_chars_show(struct device *dev, struct device_attribute *attr,
++			      char *buf)
++{
++	struct linedisp *linedisp = to_linedisp(dev);
++
++	return sysfs_emit(buf, "%u\n", linedisp->num_chars);
++}
++
++static DEVICE_ATTR_RO(num_chars);
++
+ static ssize_t scroll_step_ms_show(struct device *dev,
+ 				   struct device_attribute *attr, char *buf)
+ {
+-	struct linedisp *linedisp = container_of(dev, struct linedisp, dev);
++	struct linedisp *linedisp = to_linedisp(dev);
+ 
+ 	return sysfs_emit(buf, "%u\n", jiffies_to_msecs(linedisp->scroll_rate));
+ }
+@@ -173,7 +274,7 @@
+ 				    struct device_attribute *attr,
+ 				    const char *buf, size_t count)
+ {
+-	struct linedisp *linedisp = container_of(dev, struct linedisp, dev);
++	struct linedisp *linedisp = to_linedisp(dev);
+ 	unsigned int ms;
+ 	int err;
+ 
+@@ -181,12 +282,12 @@
+ 	if (err)
+ 		return err;
+ 
++	timer_delete_sync(&linedisp->timer);
++
+ 	linedisp->scroll_rate = msecs_to_jiffies(ms);
+-	if (linedisp->message && linedisp->message_len > linedisp->num_chars) {
+-		del_timer_sync(&linedisp->timer);
+-		if (linedisp->scroll_rate)
+-			linedisp_scroll(&linedisp->timer);
+-	}
++
++	if (should_scroll(linedisp))
++		linedisp_scroll(&linedisp->timer);
+ 
+ 	return count;
+ }
+@@ -195,7 +296,7 @@
+ 
+ static ssize_t map_seg_show(struct device *dev, struct device_attribute *attr, char *buf)
+ {
+-	struct linedisp *linedisp = container_of(dev, struct linedisp, dev);
++	struct linedisp *linedisp = to_linedisp(dev);
+ 	struct linedisp_map *map = linedisp->map;
+ 
+ 	memcpy(buf, &map->map, map->size);
+@@ -205,7 +306,7 @@
+ static ssize_t map_seg_store(struct device *dev, struct device_attribute *attr,
+ 			     const char *buf, size_t count)
+ {
+-	struct linedisp *linedisp = container_of(dev, struct linedisp, dev);
++	struct linedisp *linedisp = to_linedisp(dev);
+ 	struct linedisp_map *map = linedisp->map;
+ 
+ 	if (count != map->size)
+@@ -223,6 +324,7 @@
+ 
+ static struct attribute *linedisp_attrs[] = {
+ 	&dev_attr_message.attr,
++	&dev_attr_num_chars.attr,
+ 	&dev_attr_scroll_step_ms.attr,
+ 	&dev_attr_map_seg7.attr,
+ 	&dev_attr_map_seg14.attr,
+@@ -232,7 +334,7 @@
+ static umode_t linedisp_attr_is_visible(struct kobject *kobj, struct attribute *attr, int n)
+ {
+ 	struct device *dev = kobj_to_dev(kobj);
+-	struct linedisp *linedisp = container_of(dev, struct linedisp, dev);
++	struct linedisp *linedisp = to_linedisp(dev);
+ 	struct linedisp_map *map = linedisp->map;
+ 	umode_t mode = attr->mode;
+ 
+@@ -321,12 +423,101 @@
+ #endif
+ 
+ /**
++ * linedisp_attach - attach a character line display
++ * @linedisp: pointer to character line display structure
++ * @dev: pointer of the device to attach to
++ * @num_chars: the number of characters that can be displayed
++ * @ops: character line display operations
++ *
++ * Directly attach the line-display sysfs attributes to the passed device.
++ * The caller is responsible for calling linedisp_detach() to release resources
++ * after use.
++ *
++ * Return: zero on success, else a negative error code.
++ */
++int linedisp_attach(struct linedisp *linedisp, struct device *dev,
++		    unsigned int num_chars, const struct linedisp_ops *ops)
++{
++	int err;
++
++	memset(linedisp, 0, sizeof(*linedisp));
++	linedisp->ops = ops;
++	linedisp->num_chars = num_chars;
++	linedisp->scroll_rate = DEFAULT_SCROLL_RATE;
++
++	linedisp->buf = kzalloc(linedisp->num_chars, GFP_KERNEL);
++	if (!linedisp->buf)
++		return -ENOMEM;
++
++	/* initialise a character mapping, if required */
++	err = linedisp_init_map(linedisp);
++	if (err)
++		goto out_free_buf;
++
++	/* initialise a timer for scrolling the message */
++	timer_setup(&linedisp->timer, linedisp_scroll, 0);
++
++	err = create_attachment(dev, linedisp, true);
++	if (err)
++		goto out_del_timer;
++
++	/* display a default message */
++	err = linedisp_display(linedisp, LINEDISP_INIT_TEXT, -1);
++	if (err)
++		goto out_del_attach;
++
++	/* add attribute groups to target device */
++	err = device_add_groups(dev, linedisp_groups);
++	if (err)
++		goto out_del_attach;
++
++	return 0;
++
++out_del_attach:
++	delete_attachment(dev, true);
++out_del_timer:
++	timer_delete_sync(&linedisp->timer);
++out_free_buf:
++	kfree(linedisp->buf);
++	return err;
++}
++EXPORT_SYMBOL_NS_GPL(linedisp_attach, LINEDISP);
++
++/**
++ * linedisp_detach - detach a character line display
++ * @dev: pointer of the device to detach from, that was previously
++ *	 attached with linedisp_attach()
++ */
++void linedisp_detach(struct device *dev)
++{
++	struct linedisp *linedisp;
++
++	linedisp = delete_attachment(dev, true);
++	if (!linedisp)
++		return;
++
++	timer_delete_sync(&linedisp->timer);
++
++	device_remove_groups(dev, linedisp_groups);
++
++	kfree(linedisp->map);
++	kfree(linedisp->message);
++	kfree(linedisp->buf);
++}
++EXPORT_SYMBOL_NS_GPL(linedisp_detach, LINEDISP);
++
++/**
+  * linedisp_register - register a character line display
+  * @linedisp: pointer to character line display structure
+  * @parent: parent device
+  * @num_chars: the number of characters that can be displayed
+  * @ops: character line display operations
+  *
++ * Register the line-display sysfs attributes to a new device named
++ * "linedisp.N" added to the passed parent device.
++ * The caller is responsible for calling linedisp_unregister() to release
++ * resources after use.
++ *
+  * Return: zero on success, else a negative error code.
+  */
+ int linedisp_register(struct linedisp *linedisp, struct device *parent,
+@@ -362,21 +553,25 @@
+ 	/* initialise a timer for scrolling the message */
+ 	timer_setup(&linedisp->timer, linedisp_scroll, 0);
+ 
+-	err = device_add(&linedisp->dev);
++	err = create_attachment(&linedisp->dev, linedisp, false);
+ 	if (err)
+ 		goto out_del_timer;
+ 
+ 	/* display a default message */
+ 	err = linedisp_display(linedisp, LINEDISP_INIT_TEXT, -1);
+ 	if (err)
+-		goto out_del_dev;
++		goto out_del_attach;
++
++	err = device_add(&linedisp->dev);
++	if (err)
++		goto out_del_attach;
+ 
+ 	return 0;
+ 
+-out_del_dev:
+-	device_del(&linedisp->dev);
++out_del_attach:
++	delete_attachment(&linedisp->dev, false);
+ out_del_timer:
+-	del_timer_sync(&linedisp->timer);
++	timer_delete_sync(&linedisp->timer);
+ out_put_device:
+ 	put_device(&linedisp->dev);
+ 	return err;
+@@ -391,7 +586,8 @@
+ void linedisp_unregister(struct linedisp *linedisp)
+ {
+ 	device_del(&linedisp->dev);
+-	del_timer_sync(&linedisp->timer);
++	delete_attachment(&linedisp->dev, false);
++	timer_delete_sync(&linedisp->timer);
+ 	put_device(&linedisp->dev);
+ }
+ EXPORT_SYMBOL_NS_GPL(linedisp_unregister, LINEDISP);
+diff -ruN a/drivers/auxdisplay/line-display.h b/drivers/auxdisplay/line-display.h
+--- a/drivers/auxdisplay/line-display.h
++++ b/drivers/auxdisplay/line-display.h
+@@ -6,13 +6,14 @@
+  * Author: Paul Burton <paul.burton@mips.com>
+  *
+  * Copyright (C) 2021 Glider bv
++ * Copyright (C) 2025 Jean-François Lessard
+  */
+ 
+ #ifndef _LINEDISP_H
+ #define _LINEDISP_H
+ 
+ #include <linux/device.h>
+-#include <linux/timer_types.h>
++#include <linux/timer.h>
+ 
+ #include <linux/map_to_7segment.h>
+ #include <linux/map_to_14segment.h>
+@@ -81,6 +82,9 @@
+ 	unsigned int id;
+ };
+ 
++int linedisp_attach(struct linedisp *linedisp, struct device *dev,
++		    unsigned int num_chars, const struct linedisp_ops *ops);
++void linedisp_detach(struct device *dev);
+ int linedisp_register(struct linedisp *linedisp, struct device *parent,
+ 		      unsigned int num_chars, const struct linedisp_ops *ops);
+ void linedisp_unregister(struct linedisp *linedisp);
+diff -ruN a/drivers/auxdisplay/tm16xx.h b/drivers/auxdisplay/tm16xx.h
+--- a/drivers/auxdisplay/tm16xx.h
 +++ b/drivers/auxdisplay/tm16xx.h
-@@ -0,0 +1,197 @@
+@@ -0,0 +1,200 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
 + * TM16xx and compatible LED display/keypad controller driver
@@ -625,8 +540,11 @@ index 000000000000..111111111111
 +#ifndef _TM16XX_H
 +#define _TM16XX_H
 +
++#include <linux/bits.h>
 +#include <linux/bitfield.h>
 +#include <linux/leds.h>
++#include <linux/mutex.h>
++#include <linux/types.h>
 +#include <linux/workqueue.h>
 +
 +#include "line-display.h"
@@ -706,7 +624,6 @@ index 000000000000..111111111111
 +#define FD655_CTRL_BR_MASK	GENMASK(6, 5)
 +#define FD655_CTRL_ON		(1 << 0)
 +
-+#define FD6551_CMD_CTRL		0x48
 +#define FD6551_CTRL_BR_MASK	GENMASK(3, 1)
 +#define FD6551_CTRL_ON		(1 << 0)
 +
@@ -716,13 +633,14 @@ index 000000000000..111111111111
 +	((on) ? (FIELD_PREP(prefix##_CTRL_BR_MASK, (val)) | prefix##_CTRL_ON) : 0)
 +
 +/* Forward declarations */
++struct device;
 +struct tm16xx_display;
 +struct tm16xx_digit;
 +struct tm16xx_led;
 +struct tm16xx_keypad;
 +
 +/**
-+ * DOC: struct tm16xx_controller - Controller-specific operations and limits
++ * struct tm16xx_controller - Controller-specific operations and limits
 + * @max_grids: Maximum number of grids supported by the controller.
 + * @max_segments: Maximum number of segments supported by the controller.
 + * @max_brightness: Maximum brightness level supported by the controller.
@@ -735,14 +653,14 @@ index 000000000000..111111111111
 + * Holds function pointers and limits for controller-specific operations.
 + */
 +struct tm16xx_controller {
-+	const u8 max_grids;
-+	const u8 max_segments;
-+	const u8 max_brightness;
-+	const u8 max_key_rows;
-+	const u8 max_key_cols;
-+	int (*const init)(struct tm16xx_display *display);
-+	int (*const data)(struct tm16xx_display *display, u8 index, unsigned int grid);
-+	int (*const keys)(struct tm16xx_display *display);
++	u8 max_grids;
++	u8 max_segments;
++	u8 max_brightness;
++	u8 max_key_rows;
++	u8 max_key_cols;
++	int (*init)(struct tm16xx_display *display);
++	int (*data)(struct tm16xx_display *display, u8 index, unsigned int grid);
++	int (*keys)(struct tm16xx_display *display);
 +};
 +
 +/**
@@ -811,20 +729,29 @@ index 000000000000..111111111111
 +		for (int _c = 0; _c < (display)->controller->max_key_cols; _c++)
 +
 +#endif /* _TM16XX_H */
-diff --git a/drivers/auxdisplay/tm16xx_core.c b/drivers/auxdisplay/tm16xx_core.c
-new file mode 100644
-index 000000000000..111111111111
---- /dev/null
+diff -ruN a/drivers/auxdisplay/tm16xx_core.c b/drivers/auxdisplay/tm16xx_core.c
+--- a/drivers/auxdisplay/tm16xx_core.c
 +++ b/drivers/auxdisplay/tm16xx_core.c
-@@ -0,0 +1,463 @@
+@@ -0,0 +1,500 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * TM16xx and compatible LED display/keypad controller driver
 + * Supports TM16xx, FD6xx, PT6964, HBS658, AIP16xx and related chips.
 + *
++ * Concurrency model:
++ * - Atomic display state bitmap writes for LED triggers in atomic context
++ * - Non-atomic display state reads in flush work provide eventual consistency
++ * - Mutex serializes hardware I2C/SPI transactions (sleeping context)
++ * - Workqueue prevents same work item running concurrently
++ *
++ * Uses explicit resource management (non-devm) for LEDs and workqueues
++ * to enforce removal ordering: unregister LEDs first to stop triggers
++ * before hardware cleanup, preventing use-after-free.
++ *
 + * Copyright (C) 2025 Jean-François Lessard
 + */
 +
++#include <linux/bits.h>
 +#include <linux/bitfield.h>
 +#include <linux/bitmap.h>
 +#include <linux/cleanup.h>
@@ -833,17 +760,31 @@ index 000000000000..111111111111
 +#include <linux/leds.h>
 +#include <linux/map_to_7segment.h>
 +#include <linux/module.h>
++#include <linux/mutex.h>
 +#include <linux/property.h>
 +#include <linux/sysfs.h>
++#include <linux/types.h>
 +#include <linux/workqueue.h>
 +
 +#include "line-display.h"
++
 +#include "tm16xx.h"
++
++/* mainline's fwnode_get_child_node_count(), which this kernel lacks */
++static unsigned int tm16xx_child_node_count(const struct fwnode_handle *fwnode)
++{
++	struct fwnode_handle *child;
++	unsigned int count = 0;
++
++	fwnode_for_each_child_node(fwnode, child)
++		count++;
++
++	return count;
++}
 +
 +#define TM16XX_DIGIT_SEGMENTS	7
 +
-+#define linedisp_to_tm16xx(display) \
-+	container_of(display, struct tm16xx_display, linedisp)
++#define linedisp_to_tm16xx(display)	container_of(display, struct tm16xx_display, linedisp)
 +
 +/**
 + * struct tm16xx_led - Individual LED icon mapping
@@ -885,7 +826,9 @@ index 000000000000..111111111111
 + * @display: pointer to tm16xx_display
 + * @hwgrid: grid index
 + * @hwseg: segment index
-+ * @on: true to turn on, false to turn off
++ * @on: %true to turn on, %false to turn off
++ *
++ * Atomic display state bitmap writes. May execute in atomic context.
 + */
 +static inline void tm16xx_set_seg(const struct tm16xx_display *display,
 +				  const u8 hwgrid, const u8 hwseg, const bool on)
@@ -898,75 +841,85 @@ index 000000000000..111111111111
 + * @display: pointer to tm16xx_display
 + * @index: grid index
 + *
++ * Non-atomic display state reads. Flush work provide eventual consistency.
++ *
 + * Return: bit pattern of all segments for the given grid
 + */
 +static inline unsigned int tm16xx_get_grid(const struct tm16xx_display *display,
 +					   const unsigned int index)
 +{
-+	return bitmap_read(display->state, index * display->num_hwseg,
-+			   display->num_hwseg);
++	return bitmap_read(display->state, index * display->num_hwseg, display->num_hwseg);
 +}
 +
 +/* main display */
 +/**
 + * tm16xx_display_flush_init() - Workqueue to configure controller and set brightness
 + * @work: pointer to work_struct
++ *
++ * Configures controller and sets brightness. If an error occurs the error code
++ * is stored in flush_status for upper layers to handle.
++ *
++ * Flush operations use mutex to serialize hardware transactions. Workqueue
++ * allows non-atomic context and ensures the same work never runs concurrently.
 + */
 +static void tm16xx_display_flush_init(struct work_struct *work)
 +{
-+	struct tm16xx_display *display = container_of(work,
-+						      struct tm16xx_display,
-+						      flush_init);
++	struct tm16xx_display *display = container_of(work, struct tm16xx_display, flush_init);
 +	int ret;
 +
-+	if (display->controller->init) {
-+		scoped_guard(mutex, &display->lock) {
-+			ret = display->controller->init(display);
-+			display->flush_status = ret;
-+		}
-+		if (ret)
-+			dev_err(display->dev,
-+				"Failed to configure controller: %d\n", ret);
-+	}
++	if (!display->controller->init)
++		return;
++
++	guard(mutex)(&display->lock);
++
++	ret = display->controller->init(display);
++	display->flush_status = ret;
++	if (ret)
++		dev_err(display->dev, "Failed to configure controller: %d\n", ret);
 +}
 +
 +/**
 + * tm16xx_display_flush_data() - Workqueue to update display data to controller
 + * @work: pointer to work_struct
++ *
++ * Updates all hardware grids with current display state. If an error occurs
++ * during any grid write, the operation is interrupted and the error code is
++ * stored in flush_status for upper layers to handle.
++ *
++ * Flush operations use mutex to serialize hardware transactions. Workqueue
++ * allows non-atomic context and ensures the same work never runs concurrently.
 + */
 +static void tm16xx_display_flush_data(struct work_struct *work)
 +{
-+	struct tm16xx_display *display = container_of(work,
-+						      struct tm16xx_display,
-+						      flush_display);
++	struct tm16xx_display *display = container_of(work, struct tm16xx_display, flush_display);
 +	unsigned int grid, i;
 +	int ret = 0;
 +
-+	scoped_guard(mutex, &display->lock) {
-+		if (display->controller->data) {
-+			for (i = 0; i < display->num_hwgrid; i++) {
-+				grid = tm16xx_get_grid(display, i);
-+				ret = display->controller->data(display, i, grid);
-+				if (ret) {
-+					dev_err(display->dev,
-+						"Failed to write display data: %d\n",
-+						ret);
-+					break;
-+				}
-+			}
-+		}
++	if (!display->controller->data)
++		return;
 +
-+		display->flush_status = ret;
++	guard(mutex)(&display->lock);
++
++	for (i = 0; i < display->num_hwgrid; i++) {
++		grid = tm16xx_get_grid(display, i);
++		ret = display->controller->data(display, i, grid);
++		if (ret) {
++			dev_err(display->dev, "Failed to write display data: %d\n", ret);
++			break;
++		}
 +	}
++
++	display->flush_status = ret;
 +}
 +
 +/**
 + * tm16xx_brightness_set() - Set display main LED brightness
 + * @led_cdev: pointer to led_classdev
 + * @brightness: new brightness value
++ *
++ * Cannot sleep. Display brightness can be set by LED trigger in atomic context.
 + */
-+static void tm16xx_brightness_set(struct led_classdev *led_cdev,
-+				  enum led_brightness brightness)
++static void tm16xx_brightness_set(struct led_classdev *led_cdev, enum led_brightness brightness)
 +{
 +	struct tm16xx_display *display = dev_get_drvdata(led_cdev->dev->parent);
 +
@@ -978,9 +931,10 @@ index 000000000000..111111111111
 + * tm16xx_led_set() - Set state of an individual LED icon
 + * @led_cdev: pointer to led_classdev
 + * @value: new brightness (0/1)
++ *
++ * Cannot sleep. LED brightness can be set by LED trigger in atomic context.
 + */
-+static void tm16xx_led_set(struct led_classdev *led_cdev,
-+			   enum led_brightness value)
++static void tm16xx_led_set(struct led_classdev *led_cdev, enum led_brightness value)
 +{
 +	struct tm16xx_led *led = container_of(led_cdev, struct tm16xx_led, cdev);
 +	struct tm16xx_display *display = dev_get_drvdata(led_cdev->dev->parent);
@@ -994,13 +948,25 @@ index 000000000000..111111111111
 +	struct linedisp *linedisp = &display->linedisp;
 +	struct linedisp_map *map = linedisp->map;
 +	struct tm16xx_digit *digit;
++	int seg_pattern, ret = 0;
 +	unsigned int i, j;
-+	int seg_pattern;
 +	bool val;
 +
-+	for (i = 0; i < display->num_digits && i < count; i++) {
++	for (i = 0; i < display->num_digits; i++) {
 +		digit = &display->digits[i];
-+		seg_pattern = map_to_seg7(&map->map.seg7, buf[i]);
++
++		if (i < count) {
++			seg_pattern = map_to_seg7(&map->map.seg7, buf[i]);
++			if (seg_pattern < 0) {
++				dev_err(display->dev,
++					"Invalid mapping to 7 segment at position %u: %c",
++					i, buf[i]);
++				ret = -EINVAL;
++				seg_pattern = 0;
++			}
++		} else {
++			seg_pattern = 0;
++		}
 +
 +		for (j = 0; j < TM16XX_DIGIT_SEGMENTS; j++) {
 +			val = seg_pattern & BIT(j);
@@ -1008,14 +974,8 @@ index 000000000000..111111111111
 +		}
 +	}
 +
-+	for (; i < display->num_digits; i++) {
-+		digit = &display->digits[i];
-+		for (j = 0; j < TM16XX_DIGIT_SEGMENTS; j++)
-+			tm16xx_set_seg(display, digit->hwgrids[j], digit->hwsegs[j], 0);
-+	}
-+
 +	schedule_work(&display->flush_display);
-+	return 0;
++	return ret;
 +}
 +
 +static int tm16xx_linedisp_get_map_type(struct linedisp *linedisp)
@@ -1047,13 +1007,13 @@ index 000000000000..111111111111
 +
 +static int tm16xx_parse_fwnode(struct device *dev, struct tm16xx_display *display)
 +{
-+	struct tm16xx_led *led;
-+	struct tm16xx_digit *digit;
 +	unsigned int max_hwgrid = 0, max_hwseg = 0;
-+	unsigned int i, j;
-+	int ret;
 +	u32 segments[TM16XX_DIGIT_SEGMENTS * 2];
++	struct tm16xx_digit *digit;
++	struct tm16xx_led *led;
++	unsigned int i, j;
 +	u32 reg[2];
++	int ret;
 +
 +	struct fwnode_handle *digits_node __free(fwnode_handle) =
 +		device_get_named_child_node(dev, "digits");
@@ -1061,65 +1021,56 @@ index 000000000000..111111111111
 +		device_get_named_child_node(dev, "leds");
 +
 +	/* parse digits */
-+	if (digits_node) {
-+		display->num_digits = fwnode_get_child_node_count(digits_node);
++	display->num_digits = tm16xx_child_node_count(digits_node);
++	if (display->num_digits) {
++		display->digits = devm_kcalloc(dev, display->num_digits,
++					       sizeof(*display->digits), GFP_KERNEL);
++		if (!display->digits)
++			return -ENOMEM;
 +
-+		if (display->num_digits) {
-+			display->digits = devm_kcalloc(dev, display->num_digits,
-+						       sizeof(*display->digits),
-+						       GFP_KERNEL);
-+			if (!display->digits)
-+				return -ENOMEM;
++		i = 0;
++		fwnode_for_each_available_child_node_scoped(digits_node, child) {
++			digit = &display->digits[i];
 +
-+			i = 0;
-+			fwnode_for_each_available_child_node_scoped(digits_node, child) {
-+				digit = &display->digits[i];
++			ret = fwnode_property_read_u32(child, "reg", reg);
++			if (ret)
++				return ret;
 +
-+				ret = fwnode_property_read_u32(child, "reg", reg);
-+				if (ret)
-+					return ret;
++			ret = fwnode_property_read_u32_array(child, "segments", segments,
++							     TM16XX_DIGIT_SEGMENTS * 2);
++			if (ret < 0)
++				return ret;
 +
-+				ret = fwnode_property_read_u32_array(child,
-+								     "segments", segments,
-+								     TM16XX_DIGIT_SEGMENTS * 2);
-+				if (ret < 0)
-+					return ret;
-+
-+				for (j = 0; j < TM16XX_DIGIT_SEGMENTS; ++j) {
-+					digit->hwgrids[j] = segments[2 * j];
-+					digit->hwsegs[j] = segments[2 * j + 1];
-+					max_hwgrid = umax(max_hwgrid, digit->hwgrids[j]);
-+					max_hwseg = umax(max_hwseg, digit->hwsegs[j]);
-+				}
-+				i++;
++			for (j = 0; j < TM16XX_DIGIT_SEGMENTS; ++j) {
++				digit->hwgrids[j] = segments[2 * j];
++				digit->hwsegs[j] = segments[2 * j + 1];
++				max_hwgrid = umax(max_hwgrid, digit->hwgrids[j]);
++				max_hwseg = umax(max_hwseg, digit->hwsegs[j]);
 +			}
++			i++;
 +		}
 +	}
 +
 +	/* parse leds */
-+	if (leds_node) {
-+		display->num_leds = fwnode_get_child_node_count(leds_node);
++	display->num_leds = tm16xx_child_node_count(leds_node);
++	if (display->num_leds) {
++		display->leds = devm_kcalloc(dev, display->num_leds,
++					     sizeof(*display->leds), GFP_KERNEL);
++		if (!display->leds)
++			return -ENOMEM;
 +
-+		if (display->num_leds) {
-+			display->leds = devm_kcalloc(dev, display->num_leds,
-+						     sizeof(*display->leds),
-+						     GFP_KERNEL);
-+			if (!display->leds)
-+				return -ENOMEM;
++		i = 0;
++		fwnode_for_each_available_child_node_scoped(leds_node, child) {
++			led = &display->leds[i];
++			ret = fwnode_property_read_u32_array(child, "reg", reg, 2);
++			if (ret < 0)
++				return ret;
 +
-+			i = 0;
-+			fwnode_for_each_available_child_node_scoped(leds_node, child) {
-+				led = &display->leds[i];
-+				ret = fwnode_property_read_u32_array(child, "reg", reg, 2);
-+				if (ret < 0)
-+					return ret;
-+
-+				led->hwgrid = reg[0];
-+				led->hwseg = reg[1];
-+				max_hwgrid = umax(max_hwgrid, led->hwgrid);
-+				max_hwseg = umax(max_hwseg, led->hwseg);
-+				i++;
-+			}
++			led->hwgrid = reg[0];
++			led->hwseg = reg[1];
++			max_hwgrid = umax(max_hwgrid, led->hwgrid);
++			max_hwseg = umax(max_hwseg, led->hwseg);
++			i++;
 +		}
 +	}
 +
@@ -1141,17 +1092,11 @@ index 000000000000..111111111111
 +	return 0;
 +}
 +
-+/**
-+ * tm16xx_probe() - Probe and initialize display device, register LEDs
-+ * @display: pointer to tm16xx_display
-+ *
-+ * Return: 0 on success, negative error code on failure
-+ */
 +int tm16xx_probe(struct tm16xx_display *display)
 +{
-+	struct device *dev = display->dev;
 +	struct led_classdev *main = &display->main_led;
-+	struct led_init_data led_init = {0};
++	struct led_init_data led_init = {};
++	struct device *dev = display->dev;
 +	struct fwnode_handle *leds_node;
 +	struct tm16xx_led *led;
 +	unsigned int nbits, i;
@@ -1168,18 +1113,29 @@ index 000000000000..111111111111
 +
 +	ret = devm_mutex_init(display->dev, &display->lock);
 +	if (ret)
-+		return dev_err_probe(dev, ret, "Failed to initialize mutex\n");
++		return ret;
++
++	/*
++	 * Explicit (non-devm) resource management and specific order shutdown sequence
++	 * required to prevent hardware access races when triggers attempt to update
++	 * the display during removal:
++	 * 1. unregister LEDs to stop triggers
++	 * 2. clear display
++	 * 3. turn off display
++	 */
 +
 +	INIT_WORK(&display->flush_init, tm16xx_display_flush_init);
 +	INIT_WORK(&display->flush_display, tm16xx_display_flush_data);
 +
 +	/* Initialize main LED properties */
-+	led_init.fwnode = dev_fwnode(dev); /* apply label property */
++	led_init.fwnode = dev_fwnode(dev);
++	/* max_brightness: handle default value and enforce hardware ceiling */
 +	main->max_brightness = display->controller->max_brightness;
 +	device_property_read_u32(dev, "max-brightness", &main->max_brightness);
 +	main->max_brightness = umin(main->max_brightness,
 +				    display->controller->max_brightness);
 +
++	/* brightness: handle default value and enforce max ceiling */
 +	main->brightness = main->max_brightness;
 +	device_property_read_u32(dev, "default-brightness", &main->brightness);
 +	main->brightness = umin(main->brightness, main->max_brightness);
@@ -1200,6 +1156,7 @@ index 000000000000..111111111111
 +	fwnode_for_each_available_child_node_scoped(leds_node, child) {
 +		led_init.fwnode = child;
 +		led = &display->leds[i];
++		/* Individual leds are hardware-constrained to on/off */
 +		led->cdev.max_brightness = 1;
 +		led->cdev.brightness_set = tm16xx_led_set;
 +		led->cdev.flags = LED_RETAIN_AT_SHUTDOWN | LED_CORE_SUSPENDRESUME;
@@ -1240,12 +1197,8 @@ index 000000000000..111111111111
 +	led_classdev_unregister(main);
 +	return ret;
 +}
-+EXPORT_SYMBOL_NS(tm16xx_probe, "TM16XX");
++EXPORT_SYMBOL_NS_GPL(tm16xx_probe, TM16XX);
 +
-+/**
-+ * tm16xx_remove() - Remove display, unregister LEDs, blank output
-+ * @display: pointer to tm16xx_display
-+ */
 +void tm16xx_remove(struct tm16xx_display *display)
 +{
 +	unsigned int nbits = tm16xx_led_nbits(display);
@@ -1274,18 +1227,16 @@ index 000000000000..111111111111
 +	schedule_work(&display->flush_init);
 +	flush_work(&display->flush_init);
 +}
-+EXPORT_SYMBOL_NS(tm16xx_remove, "TM16XX");
++EXPORT_SYMBOL_NS_GPL(tm16xx_remove, TM16XX);
 +
 +MODULE_AUTHOR("Jean-François Lessard");
 +MODULE_DESCRIPTION("TM16xx LED Display Controllers");
 +MODULE_LICENSE("GPL");
-+MODULE_IMPORT_NS("LINEDISP");
-diff --git a/drivers/auxdisplay/tm16xx_i2c.c b/drivers/auxdisplay/tm16xx_i2c.c
-new file mode 100644
-index 000000000000..111111111111
---- /dev/null
++MODULE_IMPORT_NS(LINEDISP);
+diff -ruN a/drivers/auxdisplay/tm16xx_i2c.c b/drivers/auxdisplay/tm16xx_i2c.c
+--- a/drivers/auxdisplay/tm16xx_i2c.c
 +++ b/drivers/auxdisplay/tm16xx_i2c.c
-@@ -0,0 +1,332 @@
+@@ -0,0 +1,333 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * TM16xx and compatible LED display/keypad controller driver
@@ -1299,6 +1250,7 @@ index 000000000000..111111111111
 +#include <linux/i2c.h>
 +#include <linux/mod_devicetable.h>
 +#include <linux/module.h>
++#include <linux/types.h>
 +
 +#include "tm16xx.h"
 +
@@ -1470,7 +1422,7 @@ index 000000000000..111111111111
 +	const enum led_brightness brightness = display->main_led.brightness;
 +	u8 cmds[2];
 +
-+	cmds[0] = FD6551_CMD_CTRL;
++	cmds[0] = FD655_CMD_CTRL;
 +	cmds[1] = TM16XX_CTRL_BRIGHTNESS(brightness, ~(brightness - 1), FD6551);
 +
 +	return tm16xx_i2c_write(display, cmds, ARRAY_SIZE(cmds));
@@ -1617,13 +1569,11 @@ index 000000000000..111111111111
 +MODULE_AUTHOR("Jean-François Lessard");
 +MODULE_DESCRIPTION("TM16xx-i2c LED Display Controllers");
 +MODULE_LICENSE("GPL");
-+MODULE_IMPORT_NS("TM16XX");
-diff --git a/drivers/auxdisplay/tm16xx_keypad.c b/drivers/auxdisplay/tm16xx_keypad.c
-new file mode 100644
-index 000000000000..111111111111
---- /dev/null
++MODULE_IMPORT_NS(TM16XX);
+diff -ruN a/drivers/auxdisplay/tm16xx_keypad.c b/drivers/auxdisplay/tm16xx_keypad.c
+--- a/drivers/auxdisplay/tm16xx_keypad.c
 +++ b/drivers/auxdisplay/tm16xx_keypad.c
-@@ -0,0 +1,196 @@
+@@ -0,0 +1,192 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * TM16xx and compatible LED display/keypad controller driver
@@ -1637,7 +1587,9 @@ index 000000000000..111111111111
 +#include <linux/device.h>
 +#include <linux/input.h>
 +#include <linux/input/matrix_keypad.h>
++#include <linux/mutex.h>
 +#include <linux/property.h>
++#include <linux/types.h>
 +
 +#include "tm16xx.h"
 +
@@ -1700,7 +1652,7 @@ index 000000000000..111111111111
 + * @display: pointer to tm16xx_display
 + * @row: row index
 + * @col: column index
-+ * @pressed: true if pressed, false otherwise
++ * @pressed: %true if pressed, %false otherwise
 + */
 +void tm16xx_set_key(const struct tm16xx_display *display, const int row,
 +		    const int col, const bool pressed)
@@ -1708,7 +1660,7 @@ index 000000000000..111111111111
 +	__assign_bit(row * display->controller->max_key_cols + col,
 +		     display->keypad->state, pressed);
 +}
-+EXPORT_SYMBOL_NS(tm16xx_set_key, "TM16XX");
++EXPORT_SYMBOL_NS_GPL(tm16xx_set_key, TM16XX);
 +
 +/**
 + * tm16xx_keypad_poll() - Polls the keypad, reports events
@@ -1723,8 +1675,8 @@ index 000000000000..111111111111
 +	struct tm16xx_keypad *keypad = display->keypad;
 +	const unsigned short *keycodes = keypad->input->keycode;
 +	unsigned int nbits = tm16xx_key_nbits(display);
-+	unsigned int bit;
 +	int row, col, scancode;
++	unsigned int bit;
 +	bool pressed;
 +	int ret;
 +
@@ -1756,19 +1708,13 @@ index 000000000000..111111111111
 +	bitmap_copy(keypad->last_state, keypad->state, nbits);
 +}
 +
-+/**
-+ * tm16xx_keypad_probe() - Initialize keypad/input device
-+ * @display: pointer to tm16xx_display
-+ *
-+ * Return: 0 on success, negative error code on failure
-+ */
 +int tm16xx_keypad_probe(struct tm16xx_display *display)
 +{
 +	const unsigned int rows = display->controller->max_key_rows;
 +	const unsigned int cols = display->controller->max_key_cols;
++	unsigned int poll_interval, nbits;
 +	struct tm16xx_keypad *keypad;
 +	struct input_dev *input;
-+	unsigned int poll_interval, nbits;
 +	int ret;
 +
 +	if (!display->controller->keys || !rows || !cols)
@@ -1820,12 +1766,10 @@ index 000000000000..111111111111
 +
 +	return 0;
 +}
-diff --git a/drivers/auxdisplay/tm16xx_spi.c b/drivers/auxdisplay/tm16xx_spi.c
-new file mode 100644
-index 000000000000..111111111111
---- /dev/null
+diff -ruN a/drivers/auxdisplay/tm16xx_spi.c b/drivers/auxdisplay/tm16xx_spi.c
+--- a/drivers/auxdisplay/tm16xx_spi.c
 +++ b/drivers/auxdisplay/tm16xx_spi.c
-@@ -0,0 +1,397 @@
+@@ -0,0 +1,398 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * TM16xx and compatible LED display/keypad controller driver
@@ -1838,6 +1782,7 @@ index 000000000000..111111111111
 +#include <linux/device.h>
 +#include <linux/mod_devicetable.h>
 +#include <linux/module.h>
++#include <linux/types.h>
 +#include <linux/spi/spi.h>
 +
 +#include "tm16xx.h"
@@ -2004,8 +1949,8 @@ index 000000000000..111111111111
 +
 +static int tm1628_keys(struct tm16xx_display *display)
 +{
-+	u8 *cmd = display->spi_buffer;
 +	u8 *codes = display->spi_buffer;
++	u8 *cmd = display->spi_buffer;
 +	unsigned int i;
 +	int bit, byte;
 +	bool value;
@@ -2035,8 +1980,8 @@ index 000000000000..111111111111
 +
 +static int tm1638_keys(struct tm16xx_display *display)
 +{
-+	u8 *cmd = display->spi_buffer;
 +	u8 *codes = display->spi_buffer;
++	u8 *cmd = display->spi_buffer;
 +	unsigned int i;
 +	int bit, byte;
 +	bool value;
@@ -2066,8 +2011,8 @@ index 000000000000..111111111111
 +
 +static int tm1618_keys(struct tm16xx_display *display)
 +{
-+	u8 *cmd = display->spi_buffer;
 +	u8 *codes = display->spi_buffer;
++	u8 *cmd = display->spi_buffer;
 +	unsigned int i;
 +	int ret;
 +
@@ -2105,8 +2050,8 @@ index 000000000000..111111111111
 +
 +static int fd620_keys(struct tm16xx_display *display)
 +{
-+	u8 *cmd = display->spi_buffer;
 +	u8 *codes = display->spi_buffer;
++	u8 *cmd = display->spi_buffer;
 +	unsigned int i;
 +	int ret;
 +
@@ -2222,7 +2167,4 @@ index 000000000000..111111111111
 +MODULE_AUTHOR("Jean-François Lessard");
 +MODULE_DESCRIPTION("TM16xx-spi LED Display Controllers");
 +MODULE_LICENSE("GPL");
-+MODULE_IMPORT_NS("TM16XX");
--- 
-Armbian
-
++MODULE_IMPORT_NS(TM16XX);

@@ -295,3 +295,15 @@ linux/armbian/common/drv-media-v4l2-core-v4l2-jpeg-fix-segment-length-handling-i
 linux/tvbian/allwinner/of-property-fw_devlink-Support-allwinner-sram-links.patch
 linux/armbian/allwinner/drv-mmc-sunxi-mask-data0-when-updating-the-clock-on-h616-emmc.patch
 linux/armbian/allwinner/drv-phy-sun4i-usb-disable-the-clock-that-was-enabled-for-phy2.patch
+linux/mainline/common/0001-docs-ABI-auxdisplay-document-linedisp-library-sysfs-.patch
+linux/mainline/common/0002-auxdisplay-linedisp-encapsulate-container_of-usage-w.patch
+linux/mainline/common/0003-auxdisplay-linedisp-display-static-message-when-leng.patch
+linux/mainline/common/0004-auxdisplay-linedisp-add-num_chars-sysfs-attribute.patch
+linux/mainline/common/0005-auxdisplay-linedisp-support-attribute-attachment-to-.patch
+linux/mainline/common/0007-auxdisplay-line-display-fix-NULL-dereference-in-line.patch
+linux/posted/common/tm16xx-v6-1-dt-bindings-vendor-prefixes-add-fdhisi-titanmec-prin.patch
+linux/posted/common/tm16xx-v6-3-dt-bindings-auxdisplay-add-titan-micro-electronics-t.patch
+linux/posted/common/tm16xx-v6-4-auxdisplay-add-tm16xx-7-segment-led-matrix-display-c.patch
+linux/posted/common/tm16xx-v6-5-auxdisplay-tm16xx-add-keypad-support-for-scanning-ma.patch
+linux/posted/common/tm16xx-v6-6-auxdisplay-tm16xx-add-support-for-i2c-based-controll.patch
+linux/posted/common/tm16xx-v6-7-auxdisplay-tm16xx-add-support-for-spi-based-controll.patch

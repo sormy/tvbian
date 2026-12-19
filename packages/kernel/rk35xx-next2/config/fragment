@@ -101,3 +101,6 @@ CONFIG_ROCKCHIP_IR_POWER_KEY=y
 # Rocket, the RK3568/RK3576/RK3588 NPU: a module no RK3528 loads
 CONFIG_DRM_ACCEL=y
 CONFIG_DRM_ACCEL_ROCKET=m
+# front-panel LED controllers: the TM16xx auxdisplay driver, upstream-posted
+CONFIG_TM16XX_I2C=m
+CONFIG_TM16XX_SPI=m

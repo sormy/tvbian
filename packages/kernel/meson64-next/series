@@ -318,3 +318,9 @@ linux/libreelec/amlogic/amlogic-0225-arm64-dts-amlogic-meson-s4-add-the-OP-TEE-n
 linux/libreelec/amlogic/amlogic-0228-arm64-dts-amlogic-meson-s4-add-the-video-decoder.patch
 linux/libreelec/amlogic/amlogic-0231-media-cec-meson-ao-cec-g12a-don-t-report-OK-on-an-in.patch
 linux/libreelec/amlogic/amlogic-0232-media-cec-meson-ao-cec-g12a-delay-reporting-an-initi.patch
+linux/posted/common/tm16xx-v6-1-dt-bindings-vendor-prefixes-add-fdhisi-titanmec-prin.patch
+linux/posted/common/tm16xx-v6-3-dt-bindings-auxdisplay-add-titan-micro-electronics-t.patch
+linux/posted/common/tm16xx-v6-4-auxdisplay-add-tm16xx-7-segment-led-matrix-display-c.patch
+linux/posted/common/tm16xx-v6-5-auxdisplay-tm16xx-add-keypad-support-for-scanning-ma.patch
+linux/posted/common/tm16xx-v6-6-auxdisplay-tm16xx-add-support-for-i2c-based-controll.patch
+linux/posted/common/tm16xx-v6-7-auxdisplay-tm16xx-add-support-for-spi-based-controll.patch
