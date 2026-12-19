@@ -1,303 +1,4 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Igor Paunovic <royalnet026@gmail.com>
-Date: Thu, 24 Sep 2026 22:21:21 +1200
-Subject: accel/rocket: request the core clocks by name
-
-rocket_core_init() hands core->clks to devm_clk_bulk_get() without ever
-setting the .id members. The rocket_core array is allocated with
-devm_kcalloc() in rocket_device_init(), and rocket_probe() only fills in
-.rdev, .dev and .index, so all four clk_bulk_data entries are requested
-with a NULL con_id (unlike core->resets, whose ids are set a few lines
-above).
-
-clk_get(dev, NULL) ends up in of_clk_get_hw(np, 0, NULL), and
-of_parse_clkspec() only consults "clock-names" when a name was passed, so
-the index stays 0 for all four entries. Every entry therefore ends up
-holding a handle to the *first* clock of the DT "clocks" property, i.e.
-ACLK_NPUn. Nothing fails: probe succeeds and the driver believes it owns
-four different clocks.
-
-The consequence is that rocket_device_runtime_resume() prepares and enables
-the AXI clock four times, while hclk, pclk and - most importantly - the NPU
-compute clock ("npu", SCMI_CLK_NPU on RK3588) are never prepared or enabled
-by this driver at all. The NPU still works only because the Rockchip
-power-domain driver sets GENPD_FLAG_PM_CLK and its attach_dev() callback
-walks the device node with of_clk_get() and adds every clock to the pm_clk
-list, so genpd happens to keep the remaining clocks running. The bug is
-therefore latent today, but it means the driver holds no reference to the
-clock that actually feeds the NPU, which stands in the way of any future
-frequency scaling (OPP/devfreq) work.
-
-Found on an Orange Pi 5 Plus (RK3588) by reading the live clock tree:
-/sys/kernel/debug/clk/clk_summary shows four "fdab0000.npu" consumer
-handles on aclk_npu0 (and likewise on aclk_npu1/aclk_npu2 for the other two
-cores), while hclk_npu0, pclk_npu_root and scmi_clk_npu have no
-"fdab0000.npu" consumer at all - their only consumers are the
-"npu@fdab0000" handles created by the power-domain driver via of_clk_get().
-
-Set the ids explicitly, in the order mandated by the binding
-(Documentation/devicetree/bindings/npu/rockchip,rk3588-rknn-core.yaml):
-aclk, hclk, npu, pclk. After the change the driver holds one handle per
-distinct clock and clk_bulk_prepare_enable() covers all four.
-
-Note that this is a user-visible tightening for out-of-tree DTs: the old
-NULL-id requests resolved by index and succeeded no matter what
-"clock-names" contained, while the named requests fail probe with -ENOENT
-when one of the four names is missing. That is the right outcome for
-in-tree users - the binding requires exactly these four clock-names and
-rk3588-base.dtsi carries them on all three cores - but a DT that relied on
-the permissive lookup goes from silently running on the wrong clock handles
-to not probing at all, so record the change here where git log will find
-it.
-
-Fixes: ed98261b4168 ("accel/rocket: Add a new driver for Rockchip's NPU")
-Signed-off-by: Igor Paunovic <royalnet026@gmail.com>
-Tested-by: Sidong Yang <sidong.yang@furiosa.ai>
-Tested-by: Diederik de Haas <diederik@cknow-tech.com>  # NanoPC-T6 LTS, NanoPC-T6 Plus
-Reviewed-by: Sebastian Reichel <sebastian.reichel@collabora.com>
-Reviewed-by: Jiaxing Hu <gahing@gahingwoo.com>
-Signed-off-by: Jiaxing Hu <gahing@gahingwoo.com>
-Link: https://patch.msgid.link/20260924102135.92217-2-gahing@gahingwoo.com
----
- drivers/accel/rocket/rocket_core.c | 4 ++++
- 1 file changed, 4 insertions(+)
-
-diff --git a/drivers/accel/rocket/rocket_core.c b/drivers/accel/rocket/rocket_core.c
-index 111111111111..222222222222 100644
---- a/drivers/accel/rocket/rocket_core.c
-+++ b/drivers/accel/rocket/rocket_core.c
-@@ -28,6 +28,10 @@ int rocket_core_init(struct rocket_core *core)
- 	if (err)
- 		return dev_err_probe(dev, err, "failed to get resets for core %d\n", core->index);
- 
-+	core->clks[0].id = "aclk";
-+	core->clks[1].id = "hclk";
-+	core->clks[2].id = "npu";
-+	core->clks[3].id = "pclk";
- 	err = devm_clk_bulk_get(dev, ARRAY_SIZE(core->clks), core->clks);
- 	if (err)
- 		return dev_err_probe(dev, err, "failed to get clocks for core %d\n", core->index);
--- 
-Armbian
-
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Jiaxing Hu <gahing@gahingwoo.com>
-Date: Thu, 24 Sep 2026 22:21:22 +1200
-Subject: accel/rocket: take the completion register writes under job_lock
-
-rocket_job_handle_irq() writes OPERATION_ENABLE and INTERRUPT_CLEAR before
-taking job_lock, while rocket_job_hw_submit() writes OPERATION_ENABLE under
-it, so a completion can write its zero after a submit has written its one
-and stop a task that has just started. Move both writes inside the existing
-scoped_guard().
-
-Fixes: 0810d5ad88a1 ("accel/rocket: Add job submission IOCTL")
-Signed-off-by: Jiaxing Hu <gahing@gahingwoo.com>
-Tested-by: Igor Paunovic <royalnet026@gmail.com> # RK3588, three cores, induced reset, JOB_TIMEOUT_MS=2
-Link: https://patch.msgid.link/20260924102135.92217-3-gahing@gahingwoo.com
----
- drivers/accel/rocket/rocket_job.c | 12 +++++++---
- 1 file changed, 9 insertions(+), 3 deletions(-)
-
-diff --git a/drivers/accel/rocket/rocket_job.c b/drivers/accel/rocket/rocket_job.c
-index 111111111111..222222222222 100644
---- a/drivers/accel/rocket/rocket_job.c
-+++ b/drivers/accel/rocket/rocket_job.c
-@@ -345,10 +345,15 @@ static void rocket_job_handle_irq(struct rocket_core *core)
- {
- 	pm_runtime_mark_last_busy(core->dev);
- 
--	rocket_pc_writel(core, OPERATION_ENABLE, 0x0);
--	rocket_pc_writel(core, INTERRUPT_CLEAR, 0x1ffff);
-+	scoped_guard(mutex, &core->job_lock) {
-+		/*
-+		 * Stopping the block belongs under the lock. hw_submit() writes
-+		 * OPERATION_ENABLE too, and outside the lock this zero can land
-+		 * after that one and stop a task that has only just started.
-+		 */
-+		rocket_pc_writel(core, OPERATION_ENABLE, 0x0);
-+		rocket_pc_writel(core, INTERRUPT_CLEAR, 0x1ffff);
- 
--	scoped_guard(mutex, &core->job_lock)
- 		if (core->in_flight_job) {
- 			if (core->in_flight_job->next_task_idx < core->in_flight_job->task_count) {
- 				rocket_job_hw_submit(core, core->in_flight_job);
-@@ -360,6 +365,7 @@ static void rocket_job_handle_irq(struct rocket_core *core)
- 			pm_runtime_put_autosuspend(core->dev);
- 			core->in_flight_job = NULL;
- 		}
-+	}
- }
- 
- static void
--- 
-Armbian
-
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Jiaxing Hu <gahing@gahingwoo.com>
-Date: Thu, 24 Sep 2026 22:21:23 +1200
-Subject: accel/rocket: wait for a running IRQ handler before resetting a core
-
-drm_sched_stop() does not wait for a threaded handler that is already
-running. Call synchronize_irq() after it, outside job_lock, which the
-handler takes.
-
-Before the sync, mask the block's interrupt and clear its raw status, so
-that an active core cannot signal a completion after it. Do that under
-job_lock, since rocket_job_hw_submit() arms the same mask under that lock,
-and only when pm_runtime_get_if_active() returns a positive count: the
-reset holds no runtime PM reference, and with the domain down a register
-access takes an async SError.
-
-Igor Paunovic's induced-reset runs on RK3588, including a two-task job that
-puts hw_submit() on the IRQ thread, found no fault; as he put it, "this
-does not show the race is closed".
-
-Link: https://lore.kernel.org/all/20260819073530.6087-1-royalnet026@gmail.com/
-Link: https://lore.kernel.org/all/CAEWPSH5mxTbUkNouxm6yecMZYvDowquhvYvhaXQ8HoMtHD5U1g@mail.gmail.com/
-Link: https://lore.kernel.org/all/20260912113717.6819-1-royalnet026@gmail.com/
-Link: https://lore.kernel.org/all/20260916132824.13527-1-royalnet026@gmail.com/
-Link: https://lore.kernel.org/all/20260919103422.148834-1-royalnet026@gmail.com/
-Suggested-by: Igor Paunovic <royalnet026@gmail.com>
-Signed-off-by: Jiaxing Hu <gahing@gahingwoo.com>
-Tested-by: Igor Paunovic <royalnet026@gmail.com> # RK3588, three cores, induced reset, JOB_TIMEOUT_MS=2
-Link: https://patch.msgid.link/20260924102135.92217-4-gahing@gahingwoo.com
----
- drivers/accel/rocket/rocket_job.c | 71 +++++++++-
- 1 file changed, 68 insertions(+), 3 deletions(-)
-
-diff --git a/drivers/accel/rocket/rocket_job.c b/drivers/accel/rocket/rocket_job.c
-index 111111111111..222222222222 100644
---- a/drivers/accel/rocket/rocket_job.c
-+++ b/drivers/accel/rocket/rocket_job.c
-@@ -377,9 +377,74 @@ rocket_reset(struct rocket_core *core, struct drm_sched_job *bad)
- 	drm_sched_stop(&core->sched, bad);
- 
- 	/*
--	 * Remaining interrupts have been handled, but we might still have
--	 * stuck jobs. Let's make sure the PM counters stay balanced by
--	 * manually calling pm_runtime_put_noidle().
-+	 * Mask the block before waiting. hw_submit() arms INTERRUPT_MASK on
-+	 * every submit and only the hardirq clears it, so on an ordinary
-+	 * timeout it is still live and a completion can arrive after the sync
-+	 * returns. The next submit re-arms it, so nothing is lost here.
-+	 *
-+	 * Only when the device is already awake, though. This function holds no
-+	 * runtime PM reference of its own: the only one in the window belongs to
-+	 * in_flight_job, and the completion path may have put it and cleared the
-+	 * pointer before the timeout worker got here. drm_sched_stop() above can
-+	 * block for a long time, and it drops every pending job's credits, so
-+	 * rocket_job_is_idle() is true and nothing keeps the core resumed. On
-+	 * this hardware a register access with the domain down takes an async
-+	 * SError, so a reset must not be the thing that causes one.
-+	 *
-+	 * Only a positive answer will do. pm_runtime_get_if_active() tests
-+	 * power.disable_depth before power.runtime_status, so -EINVAL MASKS a
-+	 * suspended device rather than excluding one: pm_runtime_force_suspend(),
-+	 * which is this driver's own system suspend callback, disables runtime PM
-+	 * first and turns the clocks off second, and rocket_core_fini() suspends
-+	 * the core and disables before it cancels the timeout worker. Both leave
-+	 * the domain down with -EINVAL on offer.
-+	 *
-+	 * The cost is the other half of that ambiguity. A core that is still up
-+	 * with runtime PM disabled (pm_runtime_force_suspend() before its
-+	 * callback has run, or CONFIG_PM=n under COMPILE_TEST) is left unmasked,
-+	 * because writing to it would mean writing to the half that is down as
-+	 * well.
-+	 *
-+	 * Clear the raw status along with the mask, the way the completion path
-+	 * does. Masking alone leaves the DPU bit latched until
-+	 * rocket_core_reset(), and the hardirq decides on raw status alone, so a
-+	 * fault from the IOMMU that shares this line would wake the thread again
-+	 * and what the comment below asserts would stop being true.
-+	 *
-+	 * UNDER job_lock, because rocket_job_hw_submit() arms this same
-+	 * register and always runs under that lock. reset.pending is set here
-+	 * without the lock and read there with it, so a submit that has already
-+	 * passed its check can re-arm the mask after this clears it, and then
-+	 * the synchronize_irq() below fences a handler that is no longer the
-+	 * one that matters: the block is left running a task with its
-+	 * interrupt live. rocket_job_handle_irq() avoids the same race on
-+	 * OPERATION_ENABLE by making its completion writes under this lock.
-+	 *
-+	 * pm_runtime_get_if_active() does not invoke a callback -- it only
-+	 * takes a reference on an already-active device -- and
-+	 * pm_runtime_put_autosuspend() is asynchronous, so neither can re-enter
-+	 * this driver's runtime PM callbacks while the lock is held.
-+	 */
-+	scoped_guard(mutex, &core->job_lock) {
-+		if (pm_runtime_get_if_active(core->dev) > 0) {
-+			rocket_pc_writel(core, INTERRUPT_MASK, 0x0);
-+			rocket_pc_writel(core, INTERRUPT_CLEAR, 0x1ffff);
-+			pm_runtime_put_autosuspend(core->dev);
-+		}
-+	}
-+
-+	/*
-+	 * drm_sched_stop() returns without waiting for a threaded handler that
-+	 * is already running, so wait for one here. This has to stay outside
-+	 * job_lock: the handler takes that lock, so waiting for it while
-+	 * holding it would deadlock instead of fencing anything.
-+	 */
-+	synchronize_irq(core->irq);
-+
-+	/*
-+	 * No handler is running now, but we might still have stuck jobs. Let's
-+	 * make sure the PM counters stay balanced by manually calling
-+	 * pm_runtime_put_noidle().
- 	 */
- 	scoped_guard(mutex, &core->job_lock) {
- 		if (core->in_flight_job)
--- 
-Armbian
-
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Jiaxing Hu <gahing@gahingwoo.com>
-Date: Thu, 24 Sep 2026 22:21:24 +1200
-Subject: accel/rocket: let the core suspend after a reset
-
-rocket_reset() drops the in-flight job's runtime PM reference with
-pm_runtime_put_noidle(), which requests nothing, so the core does not
-suspend until something else asks and its power domain does not cycle. On
-RK3576 the domain's power-on resets the NPU bus interface; without it the
-IOMMU stops answering and the job after a timeout fails.
-
-Use pm_runtime_put_autosuspend(), as the completion path does. On a ROCK 4D
-the job after a timeout goes from 0 to 128 of 128 channels correct.
-
-Link: https://lore.kernel.org/all/20260819073530.6087-1-royalnet026@gmail.com/
-Fixes: 0810d5ad88a1 ("accel/rocket: Add job submission IOCTL")
-Signed-off-by: Jiaxing Hu <gahing@gahingwoo.com>
-Tested-by: Igor Paunovic <royalnet026@gmail.com> # RK3588, three cores, induced reset, JOB_TIMEOUT_MS=2
-Link: https://patch.msgid.link/20260924102135.92217-5-gahing@gahingwoo.com
----
- drivers/accel/rocket/rocket_job.c | 6 +++---
- 1 file changed, 3 insertions(+), 3 deletions(-)
-
-diff --git a/drivers/accel/rocket/rocket_job.c b/drivers/accel/rocket/rocket_job.c
-index 111111111111..222222222222 100644
---- a/drivers/accel/rocket/rocket_job.c
-+++ b/drivers/accel/rocket/rocket_job.c
-@@ -443,12 +443,12 @@ rocket_reset(struct rocket_core *core, struct drm_sched_job *bad)
- 
- 	/*
- 	 * No handler is running now, but we might still have stuck jobs. Let's
--	 * make sure the PM counters stay balanced by manually calling
--	 * pm_runtime_put_noidle().
-+	 * make sure the PM counters stay balanced by putting the reference the
-+	 * job took, and request idle while doing it so the core can suspend.
- 	 */
- 	scoped_guard(mutex, &core->job_lock) {
- 		if (core->in_flight_job)
--			pm_runtime_put_noidle(core->dev);
-+			pm_runtime_put_autosuspend(core->dev);
- 
- 		iommu_detach_group(NULL, core->iommu_group);
- 
--- 
-Armbian
-
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Jiaxing Hu <gahing@gahingwoo.com>
 Date: Thu, 24 Sep 2026 22:21:25 +1200
 Subject: accel/rocket: factor the completion tail out of the IRQ handler
@@ -311,12 +12,10 @@ Link: https://patch.msgid.link/20260924102135.92217-6-gahing@gahingwoo.com
 ---
  drivers/accel/rocket/rocket_job.c | 31 ++++++----
  1 file changed, 20 insertions(+), 11 deletions(-)
-
 diff --git a/drivers/accel/rocket/rocket_job.c b/drivers/accel/rocket/rocket_job.c
-index 111111111111..222222222222 100644
 --- a/drivers/accel/rocket/rocket_job.c
 +++ b/drivers/accel/rocket/rocket_job.c
-@@ -341,6 +341,25 @@ static struct dma_fence *rocket_job_run(struct drm_sched_job *sched_job)
+@@ -345,6 +345,25 @@ static struct dma_fence *rocket_job_run(struct drm_sched_job *sched_job)
  	return ERR_PTR(ret);
  }
  
@@ -333,7 +32,7 @@ index 111111111111..222222222222 100644
 +		return;
 +	}
 +
-+	iommu_detach_group(NULL, iommu_group_get(core->dev));
++	iommu_detach_group(NULL, core->iommu_group);
 +	dma_fence_signal(core->in_flight_job->done_fence);
 +	pm_runtime_put_autosuspend(core->dev);
 +	core->in_flight_job = NULL;
@@ -342,7 +41,7 @@ index 111111111111..222222222222 100644
  static void rocket_job_handle_irq(struct rocket_core *core)
  {
  	pm_runtime_mark_last_busy(core->dev);
-@@ -354,17 +373,7 @@ static void rocket_job_handle_irq(struct rocket_core *core)
+@@ -358,17 +377,7 @@ static void rocket_job_handle_irq(struct rocket_core *core)
  		rocket_pc_writel(core, OPERATION_ENABLE, 0x0);
  		rocket_pc_writel(core, INTERRUPT_CLEAR, 0x1ffff);
  
@@ -352,7 +51,7 @@ index 111111111111..222222222222 100644
 -				return;
 -			}
 -
--			iommu_detach_group(NULL, iommu_group_get(core->dev));
+-			iommu_detach_group(NULL, core->iommu_group);
 -			dma_fence_signal(core->in_flight_job->done_fence);
 -			pm_runtime_put_autosuspend(core->dev);
 -			core->in_flight_job = NULL;
@@ -362,7 +61,7 @@ index 111111111111..222222222222 100644
  }
  
 -- 
-Armbian
+2.43.0
 
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Jiaxing Hu <gahing@gahingwoo.com>
@@ -380,9 +79,7 @@ Link: https://patch.msgid.link/20260924102135.92217-7-gahing@gahingwoo.com
 ---
  Documentation/devicetree/bindings/npu/rockchip,rk3588-rknn-core.yaml | 47 +++++++++-
  1 file changed, 44 insertions(+), 3 deletions(-)
-
 diff --git a/Documentation/devicetree/bindings/npu/rockchip,rk3588-rknn-core.yaml b/Documentation/devicetree/bindings/npu/rockchip,rk3588-rknn-core.yaml
-index 111111111111..222222222222 100644
 --- a/Documentation/devicetree/bindings/npu/rockchip,rk3588-rknn-core.yaml
 +++ b/Documentation/devicetree/bindings/npu/rockchip,rk3588-rknn-core.yaml
 @@ -21,6 +21,7 @@ properties:
@@ -473,7 +170,7 @@ index 111111111111..222222222222 100644
  additionalProperties: false
  
 -- 
-Armbian
+2.43.0
 
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Jiaxing Hu <gahing@gahingwoo.com>
@@ -490,9 +187,7 @@ Link: https://patch.msgid.link/20260924102135.92217-8-gahing@gahingwoo.com
 ---
  Documentation/devicetree/bindings/power/rockchip,power-controller.yaml | 8 ++++++++
  1 file changed, 8 insertions(+)
-
 diff --git a/Documentation/devicetree/bindings/power/rockchip,power-controller.yaml b/Documentation/devicetree/bindings/power/rockchip,power-controller.yaml
-index 111111111111..222222222222 100644
 --- a/Documentation/devicetree/bindings/power/rockchip,power-controller.yaml
 +++ b/Documentation/devicetree/bindings/power/rockchip,power-controller.yaml
 @@ -136,6 +136,13 @@ $defs:
@@ -518,7 +213,7 @@ index 111111111111..222222222222 100644
                      #power-domain-cells = <0>;
                  };
 -- 
-Armbian
+2.43.0
 
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Jiaxing Hu <gahing@gahingwoo.com>
@@ -535,12 +230,10 @@ Link: https://patch.msgid.link/20260924102135.92217-9-gahing@gahingwoo.com
 ---
  Documentation/devicetree/bindings/iommu/rockchip,iommu.yaml | 28 ++++++++++
  1 file changed, 28 insertions(+)
-
 diff --git a/Documentation/devicetree/bindings/iommu/rockchip,iommu.yaml b/Documentation/devicetree/bindings/iommu/rockchip,iommu.yaml
-index 111111111111..222222222222 100644
 --- a/Documentation/devicetree/bindings/iommu/rockchip,iommu.yaml
 +++ b/Documentation/devicetree/bindings/iommu/rockchip,iommu.yaml
-@@ -26,6 +26,7 @@
+@@ -26,6 +26,7 @@ properties:
        - items:
            - enum:
                - rockchip,rk3576-iommu
@@ -548,7 +241,7 @@ index 111111111111..222222222222 100644
                - rockchip,rk3588-iommu
            - const: rockchip,rk3568-iommu
  
-@@ -46,14 +47,20 @@
+@@ -46,14 +47,20 @@ properties:
      items:
        - description: Core clock
        - description: Interface clock
@@ -571,7 +264,7 @@ index 111111111111..222222222222 100644
  
    "#iommu-cells":
      const: 0
-@@ -83,6 +90,25 @@
+@@ -83,6 +90,25 @@ required:
    - clock-names
    - "#iommu-cells"
  
@@ -598,7 +291,7 @@ index 111111111111..222222222222 100644
  
  examples:
 -- 
-Armbian
+2.43.0
 
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Jiaxing Hu <gahing@gahingwoo.com>
@@ -627,9 +320,7 @@ Link: https://patch.msgid.link/20260924102135.92217-10-gahing@gahingwoo.com
 ---
  drivers/pmdomain/rockchip/pm-domains.c | 56 ++++++----
  1 file changed, 34 insertions(+), 22 deletions(-)
-
 diff --git a/drivers/pmdomain/rockchip/pm-domains.c b/drivers/pmdomain/rockchip/pm-domains.c
-index 111111111111..222222222222 100644
 --- a/drivers/pmdomain/rockchip/pm-domains.c
 +++ b/drivers/pmdomain/rockchip/pm-domains.c
 @@ -18,6 +18,7 @@
@@ -648,43 +339,42 @@ index 111111111111..222222222222 100644
  };
  
  struct rockchip_pmu_info {
-@@ -185,7 +187,7 @@ struct rockchip_pmu {
+@@ -186,7 +188,7 @@ struct rockchip_pmu {
  	.need_regulator = regulator,			\
  }
  
--#define DOMAIN_M_O_R_G(_name, p_offset, pwr, status, m_offset, m_status, r_status, r_offset, req, idle, ack, g_mask, wakeup)	\
-+#define DOMAIN_M_O_R_G_W(_name, p_offset, pwr, status, m_offset, m_status, r_status, r_offset, req, idle, ack, g_mask, delay, wakeup, regulator)	\
+-#define DOMAIN_M_O_R_G(_name, p_offset, pwr, status, m_offset, m_status, r_status, r_offset, req, idle, ack, g_mask, wakeup, regulator)	\
++#define DOMAIN_M_O_R_G(_name, p_offset, pwr, status, m_offset, m_status, r_status, r_offset, req, idle, ack, g_mask, delay, wakeup, regulator)	\
  {							\
  	.name = _name,					\
  	.pwr_offset = p_offset,				\
-@@ -200,8 +202,10 @@ struct rockchip_pmu {
+@@ -201,6 +203,7 @@ struct rockchip_pmu {
  	.req_mask = (req),				\
  	.idle_mask = (idle),				\
  	.clk_ungate_mask = (g_mask),			\
 +	.delay_us = (delay),				\
  	.ack_mask = (ack),				\
  	.active_wakeup = wakeup,			\
-+	.need_regulator = regulator,			\
- }
- 
- #define DOMAIN_M_R(_name, pwr, status, req, idle, ack, wakeup, regulator)	\
-@@ -258,8 +262,11 @@ struct rockchip_pmu {
+ 	.need_regulator = regulator,			\
+@@ -260,11 +263,11 @@ struct rockchip_pmu {
  #define DOMAIN_RK3568(name, pwr, req, wakeup, regulator)		\
  	DOMAIN_M_R(name, pwr, pwr, req, req, req, wakeup, regulator)
  
 -#define DOMAIN_RK3576(name, p_offset, pwr, status, r_status, r_offset, req, idle, g_mask, wakeup)	\
--	DOMAIN_M_O_R_G(name, p_offset, pwr, status, 0, r_status, r_status, r_offset, req, idle, idle, g_mask, wakeup)
+-	DOMAIN_M_O_R_G(name, p_offset, pwr, status, 0, r_status, r_status, r_offset, req, idle, idle, g_mask, wakeup, false)
 +#define DOMAIN_RK3576(name, p_offset, pwr, status, r_status, r_offset, req, idle, g_mask, delay, wakeup)	\
-+	DOMAIN_M_O_R_G_W(name, p_offset, pwr, status, 0, r_status, r_status, r_offset, req, idle, idle, g_mask, delay, wakeup, false)
-+
++	DOMAIN_M_O_R_G(name, p_offset, pwr, status, 0, r_status, r_status, r_offset, req, idle, idle, g_mask, delay, wakeup, false)
+ 
+-#define DOMAIN_RK3576_R(name, p_offset, pwr, status, r_status, r_offset, req, idle, g_mask, wakeup)	\
+-	DOMAIN_M_O_R_G(name, p_offset, pwr, status, 0, r_status, r_status, r_offset, req, idle, idle, g_mask, wakeup, true)
 +#define DOMAIN_RK3576_R(name, p_offset, pwr, status, r_status, r_offset, req, idle, g_mask, delay, wakeup)	\
-+	DOMAIN_M_O_R_G_W(name, p_offset, pwr, status, 0, r_status, r_status, r_offset, req, idle, idle, g_mask, delay, wakeup, true)
++	DOMAIN_M_O_R_G(name, p_offset, pwr, status, 0, r_status, r_status, r_offset, req, idle, idle, g_mask, delay, wakeup, true)
  
  /*
   * Dynamic Memory Controller may need to coordinate with us -- see
-@@ -686,6 +693,10 @@ static int rockchip_pd_power(struct rockchip_pm_domain *pd, bool power_on)
- 		if (ret < 0)
+@@ -714,6 +717,10 @@ static int rockchip_pd_power(struct rockchip_pm_domain *pd, bool power_on)
  			goto out;
+ 		}
  
 +		/* Some domains need to settle before the QoS registers answer. */
 +		if (pd->info->delay_us)
@@ -693,7 +383,7 @@ index 111111111111..222222222222 100644
  		rockchip_pmu_restore_qos(pd);
  	}
  
-@@ -1344,25 +1355,26 @@ static const struct rockchip_domain_info rk3568_pm_domains[] = {
+@@ -1419,25 +1426,25 @@ static const struct rockchip_domain_info rk3568_pm_domains[] = {
  };
  
  static const struct rockchip_domain_info rk3576_pm_domains[] = {
@@ -715,9 +405,8 @@ index 111111111111..222222222222 100644
 -	[RK3576_PD_NPUTOP]	= DOMAIN_RK3576("nputop", 0x4, BIT(6),  0,      BIT(22), 0x0, 0x18,    0x18,    0x18,    false),
 -	[RK3576_PD_NPU0]	= DOMAIN_RK3576("npu0",   0x4, BIT(7),  0,      BIT(23), 0x0, BIT(1),  BIT(1),  0x1a,    false),
 -	[RK3576_PD_NPU1]	= DOMAIN_RK3576("npu1",   0x4, BIT(8),  0,      BIT(24), 0x0, BIT(2),  BIT(2),  0x1c,    false),
--	[RK3576_PD_GPU]		= DOMAIN_RK3576("gpu",    0x4, BIT(9),  0,      BIT(25), 0x0, BIT(0),  BIT(0),  BIT(0),  false),
-+	/*                                            name    p_offset pwr      status  r_status r_offset req      idle     g_mask   delay wakeup */
-+	[RK3576_PD_NPU]		= DOMAIN_RK3576_R("npu",  0x0, BIT(0),  BIT(0), 0,       0x0, 0,       0,       0,       0,    false),
+-	[RK3576_PD_GPU]		= DOMAIN_RK3576_R("gpu",  0x4, BIT(9),  0,      BIT(25), 0x0, BIT(0),  BIT(0),  BIT(0),  false),
++	[RK3576_PD_NPU]		= DOMAIN_RK3576_R("npu",    0x0, BIT(0),  BIT(0), 0,       0x0, 0,       0,       0,       0,    false),
 +	[RK3576_PD_NVM]		= DOMAIN_RK3576("nvm",    0x0, BIT(6),  0,      BIT(6),  0x4, BIT(2),  BIT(18), BIT(2),  0,    false),
 +	[RK3576_PD_SDGMAC]	= DOMAIN_RK3576("sdgmac", 0x0, BIT(7),  0,      BIT(7),  0x4, BIT(1),  BIT(17), 0x6,     0,    false),
 +	[RK3576_PD_AUDIO]	= DOMAIN_RK3576("audio",  0x0, BIT(8),  0,      BIT(8),  0x4, BIT(0),  BIT(16), BIT(0),  0,    false),
@@ -735,12 +424,12 @@ index 111111111111..222222222222 100644
 +	[RK3576_PD_NPUTOP]	= DOMAIN_RK3576("nputop", 0x4, BIT(6),  0,      BIT(22), 0x0, 0x18,    0x18,    0x18,    15,   false),
 +	[RK3576_PD_NPU0]	= DOMAIN_RK3576("npu0",   0x4, BIT(7),  0,      BIT(23), 0x0, BIT(1),  BIT(1),  0x1a,    15,   false),
 +	[RK3576_PD_NPU1]	= DOMAIN_RK3576("npu1",   0x4, BIT(8),  0,      BIT(24), 0x0, BIT(2),  BIT(2),  0x1c,    15,   false),
-+	[RK3576_PD_GPU]		= DOMAIN_RK3576("gpu",    0x4, BIT(9),  0,      BIT(25), 0x0, BIT(0),  BIT(0),  BIT(0),  0,    false),
++	[RK3576_PD_GPU]		= DOMAIN_RK3576_R("gpu",  0x4, BIT(9),  0,      BIT(25), 0x0, BIT(0),  BIT(0),  BIT(0),  0,    false),
  };
  
  static const struct rockchip_domain_info rk3588_pm_domains[] = {
 -- 
-Armbian
+2.43.0
 
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Jiaxing Hu <gahing@gahingwoo.com>
@@ -762,9 +451,7 @@ Link: https://patch.msgid.link/20260924102135.92217-11-gahing@gahingwoo.com
 ---
  drivers/pmdomain/rockchip/pm-domains.c | 33 +++++++++-
  1 file changed, 32 insertions(+), 1 deletion(-)
-
 diff --git a/drivers/pmdomain/rockchip/pm-domains.c b/drivers/pmdomain/rockchip/pm-domains.c
-index 111111111111..222222222222 100644
 --- a/drivers/pmdomain/rockchip/pm-domains.c
 +++ b/drivers/pmdomain/rockchip/pm-domains.c
 @@ -19,6 +19,7 @@
@@ -780,12 +467,12 @@ index 111111111111..222222222222 100644
  	struct device_node *node;
  	struct regulator *supply;
 +	struct reset_control *reset;
+ 	bool off_at_probe;
  };
  
- struct rockchip_pmu {
-@@ -693,6 +695,21 @@ static int rockchip_pd_power(struct rockchip_pm_domain *pd, bool power_on)
- 		if (ret < 0)
+@@ -717,6 +719,21 @@ static int rockchip_pd_power(struct rockchip_pm_domain *pd, bool power_on)
  			goto out;
+ 		}
  
 +		/*
 +		 * Optional: some domains need their reset cycled once power
@@ -805,7 +492,7 @@ index 111111111111..222222222222 100644
  		/* Some domains need to settle before the QoS registers answer. */
  		if (pd->info->delay_us)
  			udelay(pd->info->delay_us);
-@@ -898,6 +915,14 @@ static int rockchip_pm_add_one_domain(struct rockchip_pmu *pmu,
+@@ -923,6 +940,14 @@ static int rockchip_pm_add_one_domain(struct rockchip_pmu *pmu,
  	if (error)
  		goto err_put_clocks;
  
@@ -820,7 +507,7 @@ index 111111111111..222222222222 100644
  	pd->num_qos = of_count_phandle_with_args(node, "pm_qos",
  						 NULL);
  
-@@ -973,11 +998,13 @@ static int rockchip_pm_add_one_domain(struct rockchip_pmu *pmu,
+@@ -1005,11 +1030,13 @@ static int rockchip_pm_add_one_domain(struct rockchip_pmu *pmu,
  	clk_bulk_unprepare(pd->num_clks, pd->clks);
  err_put_clocks:
  	clk_bulk_put(i, pd->clks);
@@ -834,7 +521,7 @@ index 111111111111..222222222222 100644
  	int ret;
  
  	/*
-@@ -992,11 +1019,15 @@ static void rockchip_pm_remove_one_domain(struct rockchip_pm_domain *pd)
+@@ -1024,11 +1051,15 @@ static void rockchip_pm_remove_one_domain(struct rockchip_pm_domain *pd)
  	clk_bulk_unprepare(pd->num_clks, pd->clks);
  	clk_bulk_put(pd->num_clks, pd->clks);
  
@@ -852,7 +539,7 @@ index 111111111111..222222222222 100644
  }
  
 -- 
-Armbian
+2.43.0
 
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Jiaxing Hu <gahing@gahingwoo.com>
@@ -872,9 +559,7 @@ Link: https://patch.msgid.link/20260924102135.92217-12-gahing@gahingwoo.com
  drivers/accel/rocket/rocket_core.h |  7 +++
  drivers/accel/rocket/rocket_drv.c  | 26 ++++++++--
  3 files changed, 34 insertions(+), 7 deletions(-)
-
 diff --git a/drivers/accel/rocket/rocket_core.c b/drivers/accel/rocket/rocket_core.c
-index 111111111111..222222222222 100644
 --- a/drivers/accel/rocket/rocket_core.c
 +++ b/drivers/accel/rocket/rocket_core.c
 @@ -23,7 +23,7 @@ int rocket_core_init(struct rocket_core *core)
@@ -887,9 +572,9 @@ index 111111111111..222222222222 100644
  	if (err)
  		return dev_err_probe(dev, err, "failed to get resets for core %d\n", core->index);
 @@ -32,7 +32,7 @@ int rocket_core_init(struct rocket_core *core)
- 	core->clks[1].id = "hclk";
- 	core->clks[2].id = "npu";
- 	core->clks[3].id = "pclk";
+ 	core->clks[ROCKET_CLK_HCLK].id = "hclk";
+ 	core->clks[ROCKET_CLK_NPU].id = "npu";
+ 	core->clks[ROCKET_CLK_PCLK].id = "pclk";
 -	err = devm_clk_bulk_get(dev, ARRAY_SIZE(core->clks), core->clks);
 +	err = devm_clk_bulk_get(dev, core->soc->num_clks, core->clks);
  	if (err)
@@ -908,12 +593,11 @@ index 111111111111..222222222222 100644
 +	reset_control_bulk_deassert(core->soc->num_resets, core->resets);
  }
 diff --git a/drivers/accel/rocket/rocket_core.h b/drivers/accel/rocket/rocket_core.h
-index 111111111111..222222222222 100644
 --- a/drivers/accel/rocket/rocket_core.h
 +++ b/drivers/accel/rocket/rocket_core.h
-@@ -27,9 +27,16 @@
- #define rocket_core_writel(core, reg, value) \
- 	writel(value, (core)->core_iomem + (REG_CORE_##reg) - REG_CORE_S_STATUS)
+@@ -35,9 +35,16 @@ enum rocket_clk {
+ 	ROCKET_CLK_MAX,
+ };
  
 +/* Per-SoC differences, selected by the of_device_id match data. */
 +struct rocket_soc_data {
@@ -929,10 +613,9 @@ index 111111111111..222222222222 100644
  	 * Hardware number of the core: its position among the core nodes in
  	 * the devicetree.
 diff --git a/drivers/accel/rocket/rocket_drv.c b/drivers/accel/rocket/rocket_drv.c
-index 111111111111..222222222222 100644
 --- a/drivers/accel/rocket/rocket_drv.c
 +++ b/drivers/accel/rocket/rocket_drv.c
-@@ -173,12 +173,26 @@ static int rocket_core_hw_index(struct device *dev)
+@@ -174,12 +174,26 @@ static int rocket_core_hw_index(struct device *dev)
  
  static int rocket_probe(struct platform_device *pdev)
  {
@@ -958,8 +641,8 @@ index 111111111111..222222222222 100644
 +
  	if (rdev == NULL) {
  		/* First core probing, initialize DRM device. */
- 		rdev = rocket_device_init(drm_dev, &rocket_drm_driver);
-@@ -197,6 +211,7 @@ static int rocket_probe(struct platform_device *pdev)
+ 		rdev_group = devres_open_group(&drm_dev->dev, NULL, GFP_KERNEL);
+@@ -203,6 +217,7 @@ static int rocket_probe(struct platform_device *pdev)
  
  	rdev->cores[core].rdev = rdev;
  	rdev->cores[core].dev = &pdev->dev;
@@ -967,7 +650,7 @@ index 111111111111..222222222222 100644
  	rdev->cores[core].index = index;
  
  	rdev->num_cores++;
-@@ -234,8 +249,13 @@ static void rocket_remove(struct platform_device *pdev)
+@@ -242,8 +257,13 @@ static void rocket_remove(struct platform_device *pdev)
  	}
  }
  
@@ -982,7 +665,7 @@ index 111111111111..222222222222 100644
  	{}
  };
  MODULE_DEVICE_TABLE(of, dt_match);
-@@ -261,7 +281,7 @@ static int rocket_device_runtime_resume(struct device *dev)
+@@ -269,7 +289,7 @@ static int rocket_device_runtime_resume(struct device *dev)
  	if (core < 0)
  		return -ENODEV;
  
@@ -991,7 +674,7 @@ index 111111111111..222222222222 100644
  	if (err) {
  		dev_err(dev, "failed to enable (%d) clocks for core %d\n", err, core);
  		return err;
-@@ -281,7 +301,7 @@ static int rocket_device_runtime_suspend(struct device *dev)
+@@ -289,7 +309,7 @@ static int rocket_device_runtime_suspend(struct device *dev)
  	if (!rocket_job_is_idle(&rdev->cores[core]))
  		return -EBUSY;
  
@@ -1001,7 +684,7 @@ index 111111111111..222222222222 100644
  	return 0;
  }
 -- 
-Armbian
+2.43.0
 
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Jiaxing Hu <gahing@gahingwoo.com>
@@ -1028,9 +711,7 @@ Link: https://patch.msgid.link/20260924102135.92217-13-gahing@gahingwoo.com
  drivers/accel/rocket/rocket_drv.h    |  2 +
  drivers/accel/rocket/rocket_job.c    | 39 +++++++++-
  6 files changed, 81 insertions(+), 11 deletions(-)
-
 diff --git a/drivers/accel/rocket/rocket_core.c b/drivers/accel/rocket/rocket_core.c
-index 111111111111..222222222222 100644
 --- a/drivers/accel/rocket/rocket_core.c
 +++ b/drivers/accel/rocket/rocket_core.c
 @@ -8,6 +8,7 @@
@@ -1050,12 +731,12 @@ index 111111111111..222222222222 100644
  	core->resets[1].id = "srst_h";
  	err = devm_reset_control_bulk_get_exclusive(&pdev->dev, core->soc->num_resets,
 @@ -32,6 +34,9 @@ int rocket_core_init(struct rocket_core *core)
- 	core->clks[1].id = "hclk";
- 	core->clks[2].id = "npu";
- 	core->clks[3].id = "pclk";
+ 	core->clks[ROCKET_CLK_HCLK].id = "hclk";
+ 	core->clks[ROCKET_CLK_NPU].id = "npu";
+ 	core->clks[ROCKET_CLK_PCLK].id = "pclk";
 +	/* RK3576 clocks the CBUF separately; the compute path stalls without these. */
-+	core->clks[4].id = "aclk_cbuf";
-+	core->clks[5].id = "hclk_cbuf";
++	core->clks[ROCKET_CLK_ACLK_CBUF].id = "aclk_cbuf";
++	core->clks[ROCKET_CLK_HCLK_CBUF].id = "hclk_cbuf";
  	err = devm_clk_bulk_get(dev, core->soc->num_clks, core->clks);
  	if (err)
  		return dev_err_probe(dev, err, "failed to get clocks for core %d\n", core->index);
@@ -1082,10 +763,16 @@ index 111111111111..222222222222 100644
  
  	err = rocket_job_init(core);
 diff --git a/drivers/accel/rocket/rocket_core.h b/drivers/accel/rocket/rocket_core.h
-index 111111111111..222222222222 100644
 --- a/drivers/accel/rocket/rocket_core.h
 +++ b/drivers/accel/rocket/rocket_core.h
-@@ -29,8 +29,10 @@
+@@ -32,13 +32,17 @@ enum rocket_clk {
+ 	ROCKET_CLK_HCLK,
+ 	ROCKET_CLK_NPU,
+ 	ROCKET_CLK_PCLK,
++	ROCKET_CLK_ACLK_CBUF,
++	ROCKET_CLK_HCLK_CBUF,
+ 	ROCKET_CLK_MAX,
+ };
  
  /* Per-SoC differences, selected by the of_device_id match data. */
  struct rocket_soc_data {
@@ -1098,17 +785,7 @@ index 111111111111..222222222222 100644
  };
  
  struct rocket_core {
-@@ -47,7 +49,7 @@ struct rocket_core {
- 	void __iomem *pc_iomem;
- 	void __iomem *cna_iomem;
- 	void __iomem *core_iomem;
--	struct clk_bulk_data clks[4];
-+	struct clk_bulk_data clks[6];
- 	struct reset_control_bulk_data resets[2];
- 
- 	struct iommu_group *iommu_group;
 diff --git a/drivers/accel/rocket/rocket_device.c b/drivers/accel/rocket/rocket_device.c
-index 111111111111..222222222222 100644
 --- a/drivers/accel/rocket/rocket_device.c
 +++ b/drivers/accel/rocket/rocket_device.c
 @@ -9,6 +9,7 @@
@@ -1133,10 +810,9 @@ index 111111111111..222222222222 100644
  			num_cores++;
  
 diff --git a/drivers/accel/rocket/rocket_drv.c b/drivers/accel/rocket/rocket_drv.c
-index 111111111111..222222222222 100644
 --- a/drivers/accel/rocket/rocket_drv.c
 +++ b/drivers/accel/rocket/rocket_drv.c
-@@ -252,13 +252,23 @@ static void rocket_remove(struct platform_device *pdev)
+@@ -260,13 +260,23 @@ static void rocket_remove(struct platform_device *pdev)
  static const struct rocket_soc_data rk3588_soc_data = {
  	.num_clks = 4,
  	.num_resets = 2,
@@ -1162,7 +838,7 @@ index 111111111111..222222222222 100644
  
  static int find_core_for_dev(struct device *dev)
  {
-@@ -317,7 +327,7 @@ static struct platform_driver rocket_driver = {
+@@ -325,7 +335,7 @@ static struct platform_driver rocket_driver = {
  	.driver	 = {
  		.name = "rocket",
  		.pm = pm_ptr(&rocket_pm_ops),
@@ -1172,7 +848,6 @@ index 111111111111..222222222222 100644
  };
  
 diff --git a/drivers/accel/rocket/rocket_drv.h b/drivers/accel/rocket/rocket_drv.h
-index 111111111111..222222222222 100644
 --- a/drivers/accel/rocket/rocket_drv.h
 +++ b/drivers/accel/rocket/rocket_drv.h
 @@ -6,10 +6,12 @@
@@ -1189,7 +864,6 @@ index 111111111111..222222222222 100644
  struct rocket_vm {
  	struct iommu_domain *domain;
 diff --git a/drivers/accel/rocket/rocket_job.c b/drivers/accel/rocket/rocket_job.c
-index 111111111111..222222222222 100644
 --- a/drivers/accel/rocket/rocket_job.c
 +++ b/drivers/accel/rocket/rocket_job.c
 @@ -21,6 +21,30 @@
@@ -1246,7 +920,7 @@ index 111111111111..222222222222 100644
  	rocket_pc_writel(core, TASK_DMA_BASE_ADDR, PC_TASK_DMA_BASE_ADDR_DMA_BASE_ADDR(0x0));
  
 -- 
-Armbian
+2.43.0
 
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Jiaxing Hu <gahing@gahingwoo.com>
@@ -1262,12 +936,10 @@ Link: https://patch.msgid.link/20260924102135.92217-14-gahing@gahingwoo.com
 ---
  arch/arm64/boot/dts/rockchip/rk3576.dtsi | 12 ++++++++--
  1 file changed, 10 insertions(+), 2 deletions(-)
-
 diff --git a/arch/arm64/boot/dts/rockchip/rk3576.dtsi b/arch/arm64/boot/dts/rockchip/rk3576.dtsi
-index 111111111111..222222222222 100644
 --- a/arch/arm64/boot/dts/rockchip/rk3576.dtsi
 +++ b/arch/arm64/boot/dts/rockchip/rk3576.dtsi
-@@ -1070,14 +1070,22 @@ power-domain@RK3576_PD_NPUTOP {
+@@ -1071,14 +1071,22 @@ power-domain@RK3576_PD_NPUTOP {
  						power-domain@RK3576_PD_NPU0 {
  							reg = <RK3576_PD_NPU0>;
  							clocks = <&cru HCLK_RKNN_ROOT>,
@@ -1293,7 +965,7 @@ index 111111111111..222222222222 100644
  							#power-domain-cells = <0>;
  						};
 -- 
-Armbian
+2.43.0
 
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Jiaxing Hu <gahing@gahingwoo.com>
@@ -1315,12 +987,10 @@ Link: https://patch.msgid.link/20260924102135.92217-15-gahing@gahingwoo.com
 ---
  arch/arm64/boot/dts/rockchip/rk3576.dtsi | 74 +++++++++-
  1 file changed, 73 insertions(+), 1 deletion(-)
-
 diff --git a/arch/arm64/boot/dts/rockchip/rk3576.dtsi b/arch/arm64/boot/dts/rockchip/rk3576.dtsi
-index 111111111111..222222222222 100644
 --- a/arch/arm64/boot/dts/rockchip/rk3576.dtsi
 +++ b/arch/arm64/boot/dts/rockchip/rk3576.dtsi
-@@ -1042,7 +1042,7 @@ power: power-controller {
+@@ -1043,7 +1043,7 @@ power: power-controller {
  				#address-cells = <1>;
  				#size-cells = <0>;
  
@@ -1329,7 +999,7 @@ index 111111111111..222222222222 100644
  					reg = <RK3576_PD_NPU>;
  					#power-domain-cells = <1>;
  					#address-cells = <1>;
-@@ -1269,6 +1269,78 @@ power-domain@RK3576_PD_VO1 {
+@@ -1270,6 +1270,78 @@ power-domain@RK3576_PD_VO1 {
  			};
  		};
  
@@ -1409,5 +1079,5 @@ index 111111111111..222222222222 100644
  			compatible = "rockchip,rk3576-mali", "arm,mali-bifrost";
  			reg = <0x0 0x27800000 0x0 0x20000>;
 -- 
-Armbian
+2.43.0
 
