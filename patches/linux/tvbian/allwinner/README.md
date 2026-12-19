@@ -208,10 +208,11 @@ patches:
 | `0276`, `0281`, `0289` | the CDC LUT, HDR10+, HDR's formats on 7.3's API   |
 | `0282`                 | the MP closest rate on 7.3's `determine_rate`     |
 | `0712`                 | the sun20i PWM in 7.3's `drivers/pwm/Makefile`    |
-| `0039`                 | gpiolib: a hog on the line the chip's xlate names |
 | `0721`                 | the ACx00 EPHY on 7.3's autonomous-EEE hook       |
 
-`0021` stays out of `-next`: 7.3.7's stable branch carries the same probe unwinding.
+`0021` stays out of `-next`: 7.3.7's stable branch carries the same probe unwinding. `0027` and
+`0719` stay out of `-next`, and `next/0039` is gone: 7.3.10 carries the first two, and its
+`of_gpiochip_get_hog_desc()` hogs the line the chip's xlate names, as `0039` did.
 
 ## LibreELEC's series and ours
 

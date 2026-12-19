@@ -18,7 +18,6 @@ linux/libreelec/allwinner/0017-Bluetooth-btrtl-Add-support-for-RTL8822BS-UART.pa
 linux-vendor-rockchip/6.12/bluetooth-hci-h4-serdev.patch
 linux/tvbian/allwinner/0040-Bluetooth-hci_h4-Give-an-AIC8800-without-efuse-the-t.patch
 linux/tvbian/allwinner/0051-usb-musb-sunxi-Put-the-USB-PHY-before-unregistering-it.patch
-linux/tvbian/allwinner/next/0039-gpiolib-Hog-the-line-the-chip-s-xlate-names.patch
 linux/libreelec/allwinner/0018-arm64-dts-allwinner-h6-Add-GPU-OPP-to-all-boards.patch
 linux/libreelec/allwinner/0019-mmc-sunxi-Preserve-regulator-errors-in-set_ios.patch
 linux/libreelec/allwinner/0020-mmc-sunxi-Propagate-reset-lookup-errors.patch
@@ -27,7 +26,6 @@ linux/libreelec/allwinner/0023-mmc-sunxi-Avoid-duplicate-reset-during-suspend.pa
 linux/libreelec/allwinner/0024-mmc-sunxi-Set-the-IDMA-DMA-mask.patch
 linux/libreelec/allwinner/0025-mmc-sunxi-Build-IDMA-descriptors-from-mapped-SG-list.patch
 linux/libreelec/allwinner/0026-mmc-sunxi-Distinguish-CRC-and-timeout-errors.patch
-linux/tvbian/allwinner/0027-mmc-sunxi-Report-manual-stop-errors-correctly.patch
 linux/libreelec/allwinner/0028-mmc-sunxi-Ratelimit-manual-stop-errors.patch
 linux/libreelec/allwinner/0029-mmc-sunxi-Use-readl_poll_timeout.patch
 linux/libreelec/allwinner/0030-mmc-sunxi-Name-cleared-IDMA-status-bits.patch
@@ -215,7 +213,6 @@ linux/libreelec/allwinner/0715-pwm-sun20i-Route-the-source-clock-to-the-output-f
 linux/libreelec/allwinner/0716-arm64-dts-allwinner-h616-Add-the-AC200-companion.patch
 linux/libreelec/allwinner/0717-arm64-dts-allwinner-x96-mate-Wire-up-the-AC200-EPHY.patch
 linux/libreelec/allwinner/0718-arm64-dts-allwinner-x96q-Enable-Ethernet.patch
-linux/tvbian/allwinner/0719-regulator-axp20x-AXP313A-set-ramp_delay.patch
 linux/tvbian/allwinner/0720-dt-bindings-net-x-powers-add-AC200-AC300-EPHY-packag.patch
 linux/tvbian/allwinner/next/0721-net-phy-add-X-Powers-AC200-AC300-EPHY-driver.patch
 linux/libreelec/allwinner/0722-net-phy-ac200-Leave-PHY-packages-to-the-ACx00-driver.patch
