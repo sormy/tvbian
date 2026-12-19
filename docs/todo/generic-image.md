@@ -19,6 +19,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       and 20480, the rules blob in `/boot/dtcx`, an extlinux entry with no tree line, so it boots
       the tree `dtcx` left at `$fdt_addr`, and the RK3528 boards' command line. No idbloader: the
       eMMC's factory one runs first.
+- [ ] **A box with no board package names itself by what it has**, in the login banner where
+      `board-name` goes:
+      `Rockchip RK3528, 2 GB DDR3, 16 GB eMMC HS400, Wi-Fi AIC8800, Ethernet 100M`. Each value read
+      on the box: the SoC from the tree's compatible, the RAM's size from the memory node, its type
+      from the DDR init's report (where it leaves one: a probe), the eMMC's size and mode from the
+      MMC core, the radio from its SDIO ID, the Ethernet's speed from the PHY. A value not found is
+      left out, never guessed.
 - [ ] **`dtcx`, a U-Boot command around `src/dtcx2`**: the stock tree from the eMMC (`dtcx2_stock`),
       `sys_config` where the boot package keeps it apart (`dtcx2_stock_config`), the radio's SDIO ID
       as the fact `sdio=<vendor:device>`, translated by the rules blob `dtcx2_detect` picks into
