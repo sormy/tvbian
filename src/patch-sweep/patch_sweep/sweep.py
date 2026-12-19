@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import tomllib
 from dataclasses import dataclass, fields, replace
+from email.header import decode_header, make_header
 from pathlib import Path
 from typing import NotRequired, TypedDict, cast
 
@@ -179,8 +180,12 @@ def added_lines_key(text: str) -> str:
 
 
 def subject_of(text: str, fallback: str) -> str:
+    """A patch's subject, its MIME-encoded words decoded, as a mail header may carry them."""
     found = SUBJECT.search(text)
-    return re.sub(r"\s+", " ", found.group(1)).strip() if found else fallback
+    if not found:
+        return fallback
+    joined = re.sub(r"\s+", " ", found.group(1)).strip()
+    return str(make_header(decode_header(joined)))
 
 
 def kind_of(files: tuple[str, ...]) -> str:

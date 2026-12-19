@@ -36,6 +36,10 @@ class Subject(unittest.TestCase):
         expected = "drm/lima: flush the L2 cache after growing the heap"
         self.assertEqual(sweep.subject_of(PATCH, "x"), expected)
 
+    def test_decodes_mime_encoded_words(self) -> None:
+        text = "Subject: =?UTF-8?q?tm16xx=20driver=20from=20Jean-Fran=C3=A7ois?=\n"
+        self.assertEqual(sweep.subject_of(text, "x"), "tm16xx driver from Jean-François")
+
     def test_falls_back_to_the_name(self) -> None:
         self.assertEqual(sweep.subject_of("no header", "file-name"), "file-name")
 
