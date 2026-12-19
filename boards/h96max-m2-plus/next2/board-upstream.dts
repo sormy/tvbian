@@ -470,6 +470,7 @@
 		host-wake-gpios = <&gpio3 RK_PB3 GPIO_ACTIVE_LOW>;
 		chip-wake-gpios = <&gpio3 RK_PB4 GPIO_ACTIVE_HIGH>;
 		reset-gpios = <&gpio3 RK_PB2 GPIO_ACTIVE_LOW>;
+		bt_antenna = <2>;
 		status = "okay";
 	};
 

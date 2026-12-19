@@ -231,3 +231,37 @@
 - `iperf3` to the 3518 over Wi-Fi in 2-minute rounds, alternating direction, each round followed by
   a fresh TCP connect and a ping: 15:50 to 18:51, 89 rounds, 120.3 to 148.3 Mbit/s, no failed
   transfer, connect or ping; no driver line in `dmesg` after boot. The item is closed.
+
+## 2026-12-18 — the NV file by the tree's `bt_antenna`
+
+- The vendor's driver reads `bt_antenna` from its `seekwave,sv6160lite` node (1 shared, 2
+  standalone; our `0009` kept the read) but only a debug command uses it. The NV file decides: the
+  `_SHARE` and `_ALONE` files differ in `CMCFG` bytes 0 (antenna bit) and 4 (coexistence, TDD or
+  FDD), and each board linked its own by its root compatible.
+- First try: the driver writing the tree's mode into those two bytes of whatever file loaded. It
+  worked (the CMCFG sent to the chip, dumped from the IRAM image, was `ALONE`'s exactly from the
+  `SHARE` file), but taught the driver the file's layout. Replaced by `0022`: `bt_antenna` picks the
+  vendor's own file, `_ALONE` for 2, `_SHARE` for 1, unset or unknown (with a warning).
+- Reloading the modules to test failed on the shipped modules too: the chip never answers the next
+  download (todo). Each case was instead a fresh boot by `kexec_once.py`, a `swt.test` word letting
+  a oneshot unit `insmod` the modules under test, `modprobe.blacklist=` keeping the shipped ones
+  out.
+- ✅ measured 2026-12-18, each with Wi-Fi up and `hci0` `UP RUNNING`:
+
+  | Box (old file)    | Kernel | `bt_antenna` | NV file loaded              |
+  | ----------------- | ------ | ------------ | --------------------------- |
+  | 3518D (`SHARE`)   | 6.1    | unset        | `_SHARE`, warning           |
+  | 3518D             | 6.1    | 1            | `_SHARE`                    |
+  | 3518D             | 6.1    | 2            | `_ALONE`                    |
+  | 3518D             | 6.1    | 3            | `_SHARE`, warning (unknown) |
+  | 3518D             | 7.3    | unset        | `_SHARE`, warning           |
+  | 3518D             | 7.3    | 2            | `_ALONE`                    |
+  | M2 Plus (`ALONE`) | 6.1    | unset        | `_SHARE`, warning           |
+  | M2 Plus           | 6.1    | 2            | `_ALONE`                    |
+  | M2 Plus           | 6.12   | unset        | `_SHARE`, warning           |
+  | M2 Plus           | 6.12   | 2            | `_ALONE`                    |
+
+- The boards' antenna is now a fact, `BOARD_FACTS="swt6621s.bt_antenna=alone"` (the 3518, the M2
+  Plus) or `=shared` (the 3518D), from the file each one's stock ran; `facts.defaults.conf` writes
+  `bt_antenna` `<2>` or `<1>`. The per-board NV links are gone; `tvb-firmware-swt6621s` installs
+  both files under their own names. The 3518 is untested here: same chip and file as the M2 Plus.

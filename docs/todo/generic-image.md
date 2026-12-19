@@ -63,16 +63,8 @@ Once it boots every board we have, it replaces the per-board images; board direc
       takes no per-board file; what differs between boards is a fact that can be read from the stock
       Android setup (its device tree, `sys_config`, its vendor files, the SDIO ID), carried as a
       tree property its driver reads, and written by dtcx2 or the board's patch. Unset, the driver
-      takes the choice safe on every board and logs that it did. Today the SWT6621S breaks it: its
-      NV variant comes from the root compatible, through each board's `package.list` link
-      (`bt_antenna` in `swt6621s.md` is the fix). The AIC8800, ATBM6031 and MT7668 drivers to be
-      checked the same way.
-- [ ] ⚡ The SWT6621S's plain NV name: with no board compatible, the driver's
-      `SWT6621S_NV_SDIO.<compatible>.bin` is unmatched and it falls back to `SWT6621S_NV_SDIO.bin`,
-      which nothing installs. `tvb-firmware-swt6621s` installs `SHARE`'s bytes under that name, a
-      file, not a link. Once the driver writes the mode from `bt_antenna` (`swt6621s.md`), the
-      file's mode no longer matters: the `ALONE` and `SHARE` copies and the boards' links go, and
-      that file is the only NV file.
+      takes the choice safe on every board and logs that it did. The SWT6621S follows it: its NV
+      file by `bt_antenna`. The AIC8800, ATBM6031 and MT7668 drivers to be checked the same way.
 - [ ] Remote keymaps out of the kernel, as mainline's rc-core loads them: every tree's
       `linux,rc-map-name` is `rc-tvbian`, a default; `src/remote-mapper` writes each board's map as
       an `ir-keytable` TOML, which `tvb-<board>` installs with its `rc_maps.cfg` line; the keymap

@@ -4353,6 +4353,7 @@
 		gpio_chip_wake = <&gpio3 RK_PB4 GPIO_ACTIVE_HIGH>;
 		gpio_chip_en = <&gpio3 RK_PB2 GPIO_ACTIVE_HIGH>;
 		phandle = <0x1c6>;
+		bt_antenna = <2>;
 	};
 
 	leds: gpio-leds {

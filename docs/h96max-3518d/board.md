@@ -159,9 +159,9 @@ player that requires one will not run.
 **Only 1200 and 1416 MHz are offered** by cpufreq, and `ondemand` sits at 1416 MHz. There is no
 higher OPP to unlock.
 
-**Wi-Fi and Bluetooth share one antenna and coexist by TDD** — the radio firmware is the vendor's
-`_SHARE` variant. ❓ The cost is unmeasured: quote a Wi-Fi number here only with the Bluetooth state
-stated alongside it.
+**Wi-Fi and Bluetooth share one antenna and coexist by TDD** — the tree's `bt_antenna = <1>` picks
+the vendor's `_SHARE` NV file. ❓ The cost is unmeasured: quote a Wi-Fi number here only with the
+Bluetooth state stated alongside it.
 
 ## Power — the regulation is weak, and a hot-plug browns the box out ❌
 
