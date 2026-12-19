@@ -98,9 +98,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       `gpio-ir-recv`, whose filter it would have to follow: the first probe. H616 and Amlogic: the
       code handed to the firmware that waits, once their deep suspend exists. `s2idle` wakes through
       the kernel's decoder and follows the pairing already.
-- [ ] 👤 Decide: the remote in U-Boot, from `/boot/tvb/remote.conf`: a menu on HDMI (normal, boot
-      from USB or SD, the loader), entered only by a held key (OK for 3 s) so a stray press cannot
-      reach the loader. Mainline U-Boot has no IR input: a NEC decoder per family's IR block.
 - [ ] **A vendor tree reaches mainline in a build step, not by hand**: `tools/dtcx/translate.py` and
       a `.translate.conf` per vendor base, for the H616 and GXL boards. Left: the H616's open
       questions (ADC keys, the AC200, LCD) and its speed-grade bits but `0x5c00`'s; the GXL's (the
@@ -116,6 +113,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **The remote in U-Boot, once the image boots and installs**: nice to have, not required. A
+      menu on HDMI, its trade-offs reviewed first; a held key on the remote that enters the boot
+      ROM's loader (maskrom, FEL or Amlogic's burning mode) or boots from USB. Mainline U-Boot has
+      no IR input: a NEC decoder per family's IR block, its map from `/boot/tvb/remote.conf`.
 - [ ] A front panel from the vendor's node, as a conversion: `amediatech,yxt_vfd` (x98h),
       `rockchip,fd655_dev` (H96 Max RK3528), `amlogic, fd628_dev` (HK1); the segment map from
       stock's driver.
