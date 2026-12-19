@@ -301,7 +301,11 @@ decoder driver or in the VA driver.
       table, which lacks `AMF8`. The path: Chromium taking `AMF8` as `YUV420_8BIT` with Amlogic's
       modifier, and labwc putting it on the overlay plane, as lima cannot sample it. Debian's binary
       carries no `QC08C` or `QC10C` constant (its `NV12` shows 53 sites by the same search), so
-      there is no branch to repoint: this is a source change, rebuilt. Appendix below.
+      there is no branch to repoint: this is a source change, rebuilt. The gate is labwc (0.8.3,
+      wlroots 0.18.2): its `zwp_linux_dmabuf_v1` offers one tranche, lima's formats, with neither
+      `YUV420_8BIT` nor `AMLOGIC_FBC`, and the primary plane takes no FBC (`drm_info`, 2026-12-18).
+      So a client's FBC buffer needs labwc to place it on the overlay plane first; Chromium's change
+      comes after. Appendix below.
 - [ ] **Chromium's V4L2 decoder converts a format its renderer does not take** (Medium): on the M20
       (6.18.68, `PreferV4L2VideoAcceleration`) H.264 from CAPTURE as `NM12` sets up an image
       processor, and CAPTURE is never allocated: no picture, 10 of 10 plays never report
