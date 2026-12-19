@@ -2102,3 +2102,20 @@ installed" otherwise. The WebKit items wait on the held WPE stack being installe
 - More `wbcopy` sizes on the 4K screen: 3840x2160 40.0 a second, copy 13.0 ms mean, 0 refused;
   1920x1080 40.0, 15.3 ms; 2560x1440 refused every copy. The writeback takes the output whole or
   halved, and four times the pixels keep the same rate.
+
+## 2026-12-19: gtkgreet through a screen that goes
+
+Under a headless labwc on the M2 Plus (6.1.172), `gtkgreet -l -c true` as the greeter runs it.
+
+- First probe: `wlr-randr --output HEADLESS-1 --off` as soon as `gtkgreet` appeared. Debian's
+  0.8-1+b1 and ours with `g_application_hold` both died with SIGSEGV (139), the core in
+  `layer_surface_set_monitor`. The hold looked useless.
+- gtk-layer-shell 0.9.1 lists "handle monitors appearing and disappearing more correctly" (PR #198,
+  four commits); Debian has 0.9.0. Built with them: still 139 in 2 of 3, 0 in the third. A wrong
+  turn: dropped.
+- The probe was the wrong case: off within 0.5 s of the start, before the first window is mapped.
+  With 3 s first: Debian's gtkgreet exits 0 in 3 of 3 (the app ends with its last window); with the
+  hold it stays up through off and on in 3 of 3 on either library, its window drawn again (`grim`:
+  11462 bytes, against 3079 for the empty screen).
+- The M20's case, 20 off/on flaps 0.27 s apart from the greeter's start: Debian's 0 of 5 alive, ours
+  5 of 5 alive and drawn, on either library. The crash in the first instant stays, Low.
