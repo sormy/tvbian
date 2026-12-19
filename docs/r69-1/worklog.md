@@ -2367,3 +2367,8 @@ nothing failed. The previous tree is kept at `/root/board.dtb.known-good`.
 
 - Both active-low: the factory tree is wrong on `normal`, and the patch's line stays, a value the
   generic image cannot read from the box.
+- Why stock looked right: its own `/sys/kernel/debug/gpio` (`stock/r69-1/gpio.txt`) has `normal`
+  active-high yet driven `lo`, though its trigger is `default-on`; `standby` active-low, driven
+  `hi`, though its trigger is `timer`. Both are in their "off" state, so something under Android
+  turned both triggers off after boot, and "off" on the wrongly active-high `normal` lights it
+  blue. What wrote them is unknown: stock's init scripts and lights HAL were not dumped.
