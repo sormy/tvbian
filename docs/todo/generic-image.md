@@ -30,8 +30,12 @@ Once it boots every board we have, it replaces the per-board images; board direc
       (`tools/dtcx/bases/facts.defaults.conf`), as a board's `BOARD_FACTS` does on the host. The
       factory tree cannot say the chip (appendix); `tvb-install` reads it from Linux, so this is
       only for the first boot's Bluetooth.
-- [ ] An H616 bank's rail from `PIO_POW_VAL`, read by U-Boot at boot: the bank's voltage, and the
-      PMIC regulator `[power_sply]` sets to it. The factory's `gpio_bias` cannot say it (appendix).
+- [ ] An H616 bank's rail by the translator, not each board's patch: a fact per bank's voltage,
+      `h616.vcc-pf=3300`, from `PIO_POW_VAL` (`0x0300b348`); a known board's `BOARD_FACTS` from its
+      measurement, a box's from U-Boot reading the register at boot. A conversion writes
+      `vcc-p<bank>-supply` as the PMIC regulator `[power_sply]` sets to that voltage. The factory's
+      `gpio_bias` cannot say it (appendix). The H313's PF, PH, PI and the TX1's five banks then
+      leave their patches.
 - [ ] A 5.4 box's `sys_config` into dtcx2 from our U-Boot: `dtcx2_stock_config`, then
       `dtcx2_translate` with it, as the X98H's tree is built from `factory_config.dtb`.
 - [ ] A block the box does not fit is turned off: stock leaves them on, and on the H96 Max 3518D the
