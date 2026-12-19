@@ -640,15 +640,17 @@ to probe:
       on its plane throughout; seen in that boot only. After a reboot 18 rounds held 39.4 to 41.4
       (MSE 40.8 to 42.5), across a session restart, the VA suite and a lock, and after a round under
       `perf` (36.0 itself); the dma-buf count, unreclaimable slab and labwc's files flat.
-- [ ] **A 4K60 desktop streams 60 new pictures a second** (Medium): the M2 Plus on 6.1.172, forced
-      to 3840x2160@60 (`tools/validate/edid-qemu-3840x2160.bin`), Sunshine capturing NV12 at
-      1920x1080 through the display's writeback, `hevc_vaapi`: 53 to 59 received (0 to 6.8 % of
-      frames lost to the network, not the box: its socket, queue and driver drop 0.03 %), 42.8 to
+- [ ] **A 4K60 desktop streams 60 new pictures a second** (Low, the owner's call 2026-12-18: 40 at
+      4K is acceptable; the stock firmware caps its capture at 1080p, by the owner): the M2 Plus on
+      6.1.172, forced to 3840x2160@60 (`tools/validate/edid-qemu-3840x2160.bin`), Sunshine capturing
+      NV12 at 1920x1080 through the display's writeback, `hevc_vaapi`: 53 to 59 received (0 to 6.8 %
+      of frames lost to the network, not the box: its socket, queue and driver drop 0.03 %), 42.8 to
       50.1 new pictures a second, while the box's `mpv` drops 12 in 30 s (`stream.py`, 2026-12-18).
       The writeback is the limit: `research/writeback-capture-rate`'s `wbcopy`, NV12 1920x1080 from
       the 4K screen, 39.3 to 40.1 captures a second, 15.7 ms a copy, one or two in flight; 960x540
-      is refused. Next: labwc's flips during a capture, as on the H313 before `0836`, where each
-      commit with a writeback took two refreshes.
+      is refused. A copy fits one refresh, so the rate may be a commit taking two refreshes, as on
+      the H313 before `0836`, rather than the hardware: labwc's flips during a capture would show
+      it.
 - [ ] **Sunshine streams the M20's desktop at full rate**: on 6.18.68-1, 2256x1504 (test EDID), HEVC
       by VA, mpv playing a 1080p60 clip, Sunshine with `0009`: 11.0 to 11.4 received a second, 5.6
       to 6.3 new pictures, host latency 229 to 241 ms. lima's fragment pipe 98 % busy, but not its
