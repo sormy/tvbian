@@ -48,9 +48,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       then go.
 - [ ] A vendor node that fails on mainline is the target's rule, not a board's: the HK1's `dmc` and
       GPU supply, the M2 Plus's `pvtm`, the RK3528 UARTs' `dma-names`, the SoC compatible.
-- [ ] A front panel from the vendor's node, as a conversion: `amediatech,yxt_vfd` (x98h),
-      `rockchip,fd655_dev` (H96 Max RK3528), `amlogic, fd628_dev` (HK1); the segment map from
-      stock's driver.
 - [ ] The M20's prototype tree hung it, seen once (2026-12-18): a kexec into it on
       `6.18.68-tvb-meson64` from the default, then no network and no trial-guard reboot in 15
       minutes. Its own tree booted the same way. Next probe: `/sys/fs/pstore` after the power cycle,
@@ -115,6 +112,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] A front panel from the vendor's node, as a conversion: `amediatech,yxt_vfd` (x98h),
+      `rockchip,fd655_dev` (H96 Max RK3528), `amlogic, fd628_dev` (HK1); the segment map from
+      stock's driver.
 - [ ] The per-board images retired, once: every family ships a mainline kernel (RK3528's is the
       vendor's 6.1 today), H616's first stage reads the box's DRAM settings, and known boxes switch
       to their own package. Until then `./build.sh image <board>` is the generic image with that
