@@ -1,0 +1,4 @@
+# Debian's own source, the greeter kept running while its only screen is gone
+Source: gtkgreet
+Mode: debian
+Kind: shadow

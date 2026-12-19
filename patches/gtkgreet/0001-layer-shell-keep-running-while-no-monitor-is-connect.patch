@@ -1,0 +1,36 @@
+From fc09e658dac7d829a0b1afdf5afbfe05b4fa906d Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sat, 19 Dec 2026 00:22:10 -0500
+Subject: [PATCH] layer-shell: keep running while no monitor is connected
+
+In layer-shell mode each monitor gets its own window, and a window is
+destroyed when its monitor is removed. GtkApplication quits once its
+last window is gone, so unplugging the only monitor, or a display that
+briefly drops its connection while it comes up, ends gtkgreet, and the
+greeter it serves sees it exit without a session.
+
+Hold the application in layer-shell mode, so that it keeps running
+with no windows; monitor-added already creates a window for the new
+monitor.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ gtkgreet/main.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/gtkgreet/main.c b/gtkgreet/main.c
+index da3664e..ac5389c 100644
+--- a/gtkgreet/main.c
++++ b/gtkgreet/main.c
+@@ -82,6 +82,8 @@ static GOptionEntry entries[] =
+ 
+     static gboolean setup_layer_shell() {
+         if (gtkgreet->use_layer_shell) {
++            // Monitors come and go: keep running with none, until one is added again.
++            g_application_hold(G_APPLICATION(gtkgreet->app));
+             reload_outputs();
+             GdkDisplay *display = gdk_display_get_default();
+             g_signal_connect(display, "monitor-added", G_CALLBACK(monitors_changed), NULL);
+-- 
+2.56.1
+
