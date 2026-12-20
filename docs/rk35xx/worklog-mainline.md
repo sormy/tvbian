@@ -158,7 +158,7 @@ The mainline kernel, next2: its patches, translation and tests.
   a channel runs, mainline at probe, so on the R69-1 PWM5 took the Ethernet LED's pin. It is `none`
   now.
 
-## 2026-11-17 — the generator's conversions into dtcx, batch 2
+## 2026-11-17 — the generator's conversions into dtxpy, batch 2
 
 - The vendor's SAI, S/PDIF, RNG, display subsystem and simple cards map onto mainline's by
   compatible; SAI0, SAI1 and their cards (Bluetooth PCM, the microphone array) are unsupported:
@@ -193,7 +193,7 @@ The mainline kernel, next2: its patches, translation and tests.
   the differences were the prefetch threshold (1, not MPEG-2's 8), the quarter-pel filter taps in 59
   and 153 (set for every picture), and H.263's VOP time resolution (30000, fixed in MPP).
 
-## 2026-11-18 — the next2 generator's fixes into dtcx
+## 2026-11-18 — the next2 generator's fixes into dtxpy
 
 - A withheld `operating-points-v2` takes the cooling maps naming its node (`translate.py`,
   `unthrottled`): the GPU's map left the five trees' `board.patch`.
@@ -920,7 +920,7 @@ Read: "RK3528 Datasheet", Rev 1.4, © 2025 Rockchip, pages 6-15 (features), from
   vop2's CRTC check (drm.debug 0x14: `[CRTC:386:video_port0] atomic driver check failed`); `sdr2pq`
   alone then passed, and the next full run passed 67 of 67.
 - A board's build now prints each unresolved and unknown item under its counts
-  (`tools/dtcx/translate.py`); before, only the counts reached the build. The HK1's one: its HDMI
+  (`tools/dtxpy/translate.py`); before, only the counts reached the build. The HK1's one: its HDMI
   node's `sleep` pin state, the same `hdmi_pins` as `default`. `state sleep same` keeps it, the
   vendor's as set: no other board's tree carries a sleep state.
 - The R69-1's, `h96max-rk3528`'s and the HK1's next2 trees regenerated: OP-TEE dropped; the crypto
@@ -992,7 +992,7 @@ Read: "RK3528 Datasheet", Rev 1.4, © 2025 Rockchip, pages 6-15 (features), from
   has set the clock, waiting up to 90 s, and says the gap is unknown otherwise.
 - Remote wake on next2: `soc-rockchip-pm-config.patch` hands BL31 the board's
   `rockchip,sleep-mode-config`, `wakeup-config` and `pwm-regulator-config`; the translator keeps the
-  vendor's `rockchip,pm-rk3528` node, Rockchip's flag header as a local dtcx header, and gives the
+  vendor's `rockchip,pm-rk3528` node, Rockchip's flag header as a local dtxpy header, and gives the
   IR receiver `wakeup-source`. On the 3518: the driver bound, BL31 took every value,
   `wake.remote 1 of 1 armed: rc0:enabled`, `mem_sleep` deep. A key waking it needs a hand.
   `soc-rockchip-pm-config-virtual-poweroff.patch` makes power-off the vendor's sleep the remote

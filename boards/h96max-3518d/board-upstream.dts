@@ -1,7 +1,7 @@
 /dts-v1/;
 
 /*
- * Written by tools/dtcx/upstream.py from board.dts: a view, not edited.
+ * Written by tools/dtxpy/upstream.py from board.dts: a view, not edited.
  * Over rockchip-linux/kernel at 77168c8d5ab8.
  */
 

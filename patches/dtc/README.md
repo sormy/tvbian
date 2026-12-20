@@ -12,7 +12,7 @@ dtc  :  clocks = <0x02 0xaf>;
 dtc  :  clocks = <&cru 0xaf>;          # -P
 ```
 
-`tools/dtcx` decompiles with `-P` and `-n`: it names an argument's constant only where `-P` has
+`tools/dtxpy` decompiles with `-P` and `-n`: it names an argument's constant only where `-P` has
 marked where each entry starts, and vanilla dtc fails the round trip on six of our trees.
 
 ```sh
@@ -36,8 +36,8 @@ and others), and dtc's writer prints the marks as labels.
 A 0 where a phandle is due is an empty entry, one cell. A property is marked only if its whole value
 decodes; otherwise (`interrupt-map`, a target without its `#*-cells`) it stays numeric. The list
 must be declared, because a value alone cannot tell a phandle from a number like `bus-width = <4>`.
-Every name in it is also in `tools/dtcx/references.py`; `tests/test_tools_dtcx_references.py` fails
-if they disagree, so add a new name to both.
+Every name in it is also in `tools/dtxpy/references.py`; `tests/test_tools_dtxpy_references.py`
+fails if they disagree, so add a new name to both.
 
 Mistakes in the list are silent either way:
 
@@ -52,7 +52,7 @@ A round trip catches neither, so check a new name against the vendor dtsi.
 
 Explicit `phandle = <N>;` properties are kept, so the output recompiles byte-identical, with or
 without `__symbols__`. `make test` enforces it. The factory trees keep these lines; a board's
-`board.dts` drops them, proven equal except for numbering by `tools/dtcx/canonical.py`.
+`board.dts` drops them, proven equal except for numbering by `tools/dtxpy/canonical.py`.
 
 Never ship a sorted (`-s`) tree: sorting reorders the blob. It is only for comparing trees.
 

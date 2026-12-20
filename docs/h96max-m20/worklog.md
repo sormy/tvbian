@@ -3274,7 +3274,7 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   tree was then put back.
 - The sink attached reads `connected`, but even dw-hdmi reads no EDID from it; 0x50 and 0x37 refuse
   on both trees. The EDID through the bus waits on a sink that answers DDC.
-- A kexec into the prototype tree (`dtcx2 translate`, no `board.patch`) left the box unreachable for
+- A kexec into the prototype tree (`dtx translate`, no `board.patch`) left the box unreachable for
   15 minutes, with no trial-guard reboot. Strip port 1 was cycled once both sessions cleared the
   3518D. pstore was empty after the cut.
 
@@ -3323,7 +3323,7 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 ## 2026-12-19 — the prototype tree's hang is `cap-sdio-irq`
 
 - Baseline: 6.18.68-tvb-meson64, each round a reboot to the default, then `kexec_once.py --tree`.
-- `dtcx2 translate --fact sdio=037a:7608`, no patch: six kexecs, every one up in about 32 s, Wi-Fi
+- `dtx translate --fact sdio=037a:7608`, no patch: six kexecs, every one up in about 32 s, Wi-Fi
   associated, `hci0` `UP RUNNING`. Against the default: `eth0` and `meson-ir` present, the LEDs
   `sys_green` and `sys_red`, and `dwc2 c9100000.usb: probe ... failed with error -16`.
 - The same without the fact, which only adds `cap-sdio-irq` on `mmc@70000`: the first kexec left the

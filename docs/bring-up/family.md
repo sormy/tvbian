@@ -35,7 +35,7 @@ In order: each stage is the way back for the next.
    `ramoops` with pstore built in, Debian's regulatory database key trusted.
 7. **Translate the vendor dialect** when the factory trees are the SoC vendor's and we ship mainline
    (sunxi and Amlogic now; Rockchip if it moves to mainline). Write a
-   `tools/dtcx/bases/<source>.translate.conf` (`tools/dtcx/README.md`) so each board's patch holds
+   `tools/dtxpy/bases/<source>.translate.conf` (`tools/dtxpy/README.md`) so each board's patch holds
    only its own decisions.
    - Pin `soc` to mainline's SoC dtsi at a tag, and `soc-patches` to the `-next` conf (the superset
      both kernels' trees are written from).
@@ -53,14 +53,14 @@ In order: each stage is the way back for the next.
      patch. A variant with no mainline dtsi gets one (the GXLX2's `meson-gxlx2-s905l3.dtsi`).
    - **Name each cell from the table its own driver used.** That may not be the family's header:
      GXLX numbers GPIOH with 13 pins, GXL with 10, so every M20 pin from BOOT on is 3 higher than
-     `gxl.h` says. A table no public tree has is read off the box and kept in `tools/dtcx/headers/`,
-     with its evidence.
+     `gxl.h` says. A table no public tree has is read off the box and kept in
+     `tools/dtxpy/headers/`, with its evidence.
    - **Diff a translated tree against the last proven one before booting it**:
-     `tools/dtcx/semdiff.py <proven.dtb> <new.dtb>`. Explain every line it prints by the conf or the
-     patch; anything else is a bug.
-   - **The final tree has an upstream view**: `tools/dtcx/upstream.py --prove board.dtb` writes the
+     `tools/dtxpy/semdiff.py <proven.dtb> <new.dtb>`. Explain every line it prints by the conf or
+     the patch; anything else is a bug.
+   - **The final tree has an upstream view**: `tools/dtxpy/upstream.py --prove board.dtb` writes the
      SoC dtsi plus only the board's changes, and proves it describes the dtb
-     (`tools/dtcx/README.md`). Its size is what an upstream board file would be; a block in it that
+     (`tools/dtxpy/README.md`). Its size is what an upstream board file would be; a block in it that
      no board fact explains is a bug.
    - **The view's base is tried, not assumed** (`BOARD_KERNEL_DTB_BASE`): build the view over each
      upstream board of the SoC and keep the one that shrinks it most; else the SoC dtsi.

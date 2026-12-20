@@ -100,7 +100,7 @@ resume, in their dmesg). Wi-Fi and Bluetooth down.
 - The owner's unit: `tm16xx-i2c 8-0024: -ENXIO`, no acknowledge, with SCL on line 147 (GPIO4 C3), as
   the factory node's `clk_pin` names it.
 - Stock's own driver logs `leds_clk = 148`, `leds_dat = 147`: clock on C4. Swapped in `board.patch`
-  and in the dtcx rule that builds next2's bus. Both trees rebuilt, not run.
+  and in the dtxpy rule that builds next2's bus. Both trees rebuilt, not run.
 - Its code confirms it: `objdump` on the stock `boot.img`'s kernel finds the probe by the address of
   its `leds_clk = %d` string. The probe never reads `clk_pin` or `dat_pin`; it stores 148 and 147.
   The byte writer puts each bit on 147 and pulses 148, MSB first.

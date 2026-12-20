@@ -68,7 +68,7 @@ make's arguments, split as a shell would. A module the kernel now builds itself 
 `Stub: <why>`, and no source. Its package is empty and depends on the new kernel, so an
 `apt upgrade` swaps the old driver out; the release after, its recipe goes. A kernel's `Inputs`
 names, by glob, the repo files its build reads besides its own, such as the keys its fragment points
-the kernel at. An `own` recipe's does too, as U-Boot's reads `src/dtcx2`; nothing else takes the
+the kernel at. An `own` recipe's does too, as U-Boot's reads `src/dtx`; nothing else takes the
 field.
 
 A kernel's or module's key holds what its build reads, not the files saying it: the options its

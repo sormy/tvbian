@@ -56,7 +56,7 @@ Allwinner's H616 BSP (`sun50iw9`) is in Orange Pi's `orangepi-xunlong/linux-oran
 `orange-pi-4.9-sun50iw9`, `-5.4-sun50iw9` and `-6.1-sun50iw9`. None applies to mainline's drivers as
 a patch: each gives the register sequences a port follows. Paths are on the 5.4 branch at
 `3a4a29414d558664847202f4d8919b8ab8bcf4a8`, the commit
-`tools/dtcx/bases/kernel-h616-vendor-5.4.conf` pins.
+`tools/dtxpy/bases/kernel-h616-vendor-5.4.conf` pins.
 
 | Gap                    | Reference                                                            |
 | ---------------------- | -------------------------------------------------------------------- |

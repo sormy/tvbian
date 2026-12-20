@@ -1,9 +1,9 @@
 # Import bring-up
 
 **Deprecated once the generic image works** (`docs/todo/generic-image.md`): a box with no board
-directory then boots it, U-Boot translating its stock tree with `dtcx2` and `tvb-install` writing
-the box's whole tree, which hand-written imports cannot match at scale. Until then this route
-stands. The tables of where each family's image keeps its files stay, for reading a stock image.
+directory then boots it, U-Boot translating its stock tree with `dtx` and `tvb-install` writing the
+box's whole tree, which hand-written imports cannot match at scale. Until then this route stands.
+The tables of where each family's image keeps its files stay, for reading a stock image.
 
 A board built from its stock firmware image with no box in hand, beside a similar board already
 here. The riskiest route: no box boots its image before an owner does, so a wrong tree, loader or
@@ -34,7 +34,7 @@ run.
    apply the family's recipe from the closest board's patch. Per-board rows (names, LEDs, remote,
    radio UART, Ethernet) come from this factory tree, the image's files and the photos, each naming
    its source. A sibling's value is a question, not a row: ask, never guess or eliminate. Search the
-   tree and the image's settings files before calling a part absent. If no `dtcx` base reads this
+   tree and the image's settings files before calling a part absent. If no `dtxpy` base reads this
    vendor's kernel, add the base and its translation first (`trees.md`, `family.md` step 7). The
    remotes come from `src/remote-mapper`: every remote stock knows, each key canonical, a keymap for
    mainline and the `ir_keyN` nodes for Rockchip's vendor kernel.

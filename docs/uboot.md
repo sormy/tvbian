@@ -25,7 +25,7 @@ it. Whether a board has ever booted its own belongs in that board's `board.md`.
 
 To enable a board: set `BOARD_UBOOT_DTB_SOURCE` and `BOARD_UBOOT_DTB_TARGET` in its `board.conf`,
 write `boards/<board>/uboot.patch` against `factory_uboot.dts`
-(`tools/dtcx/dtcx.py --strict <source> factory_uboot.dtb`), run `./build.sh uboot-dtb <board>` and
+(`tools/dtxpy/dtxpy.py --strict <source> factory_uboot.dtb`), run `./build.sh uboot-dtb <board>` and
 `./build.sh uboot <board>`, boot it once with serial attached, confirm the recovery button reaches
 Maskrom — then commit the tree and set `BOARD_UBOOT=rk3528`.
 
@@ -61,8 +61,8 @@ mark every judgement hunk.
 
 Two stages, each auditable alone:
 
-1. **Mechanical.** `tools/dtcx/` decompiles the blob into `factory_uboot.dts` as the vendor U-Boot's
-   source wrote it, every clock and reset cell named from its `rk3528-cru.h`, the board's
+1. **Mechanical.** `tools/dtxpy/` decompiles the blob into `factory_uboot.dts` as the vendor
+   U-Boot's source wrote it, every clock and reset cell named from its `rk3528-cru.h`, the board's
    `BOARD_UBOOT_DTB_SOURCE`. The tree is written only once it decompiles back to the blob's own.
 2. **Judgement.** `boards/<board>/uboot.patch` turns that into `uboot.dts`, which must compile
    against `BOARD_UBOOT_DTB_TARGET`: mainline's two headers, the reset names mainline spells

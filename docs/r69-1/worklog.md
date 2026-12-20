@@ -1289,7 +1289,7 @@ control lookup on a known-good phandle killed that theory. What the search did t
 defect one layer over, in the upstreaming tooling.
 
 `snps,axi-config`, `snps,mtl-rx-config` and `snps,mtl-tx-config` reach the controller's own
-`stmmac-axi-config` / `rx-queues-config` / `tx-queues-config` subnodes by bare phandle. dtcx's
+`stmmac-axi-config` / `rx-queues-config` / `tx-queues-config` subnodes by bare phandle. dtxpy's
 property table did not list them, so they decompiled as numbers, and `gen-overrides.py` copied the
 numbers into the include-based tree — which allocates its own phandles:
 
@@ -1314,11 +1314,11 @@ shipped.
 
 Auditing the rest of the table against `rk3528.dtsi` found the mirror-image error.
 `rockchip,taskqueue-node` and `rockchip,resetgroup-node` are MPP **indices** (`<0>` … `<4>`), not
-phandles; listing them made dtcx invent `&cru`, `&cpu0`, `&gic` from the index value. Neither
+phandles; listing them made dtxpy invent `&cru`, `&cpu0`, `&gic` from the index value. Neither
 direction shows up in a round trip — the value recompiles to the same number in the same tree — so
 `make test` passed the whole time. Every other vendor entry checked out.
 
-Fixed: dtcx patch 0001 no longer claims the two index properties, new patch 0005 adds the three
+Fixed: dtxpy patch 0001 no longer claims the two index properties, new patch 0005 adds the three
 stmmac ones, `scripts/check-refs.py` fails the build if a name seen as `<&label>` anywhere also
 appears as a bare cell list, and `scripts/remap-phandles.py` translates the native tree's phandle
 values onto the patched tree's by node path so the diff compares every line including them. Both

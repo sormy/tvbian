@@ -583,7 +583,7 @@ class Deployment:
         lines = [f"tree.repo {'same' if same else f'differs, box {on_box[:8]}'}"]
         lines += [] if same else ["FAIL tree.repo"]
         board = ROOT / "boards" / self.board
-        prove = [sys.executable, str(ROOT / "tools/dtcx/upstream.py"), "--prove"]
+        prove = [sys.executable, str(ROOT / "tools/dtxpy/upstream.py"), "--prove"]
         prove += [
             str(board / "board.dtb"),
             *upstream_args(self.board),

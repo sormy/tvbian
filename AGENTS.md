@@ -208,7 +208,7 @@ anything more than 10% worse than last time is a finding, and so is anything sus
 - **Translated from the board's own factory tree**, never copied from a sibling's. A sibling's patch
   shows which nodes need work, never their values.
 - **What the translator can do, it does**: a vendor node with a mainline counterpart is a rule in
-  `tools/dtcx/bases/`, not a hand edit. A board's patch holds only what no vendor node carries.
+  `tools/dtxpy/bases/`, not a hand edit. A board's patch holds only what no vendor node carries.
 - **Nothing vendor is dropped blindly.** A dropped node names what it did on the vendor kernel and
   why mainline needs nothing, from the driver or a runtime diff of pins, GPIOs, regulators and
   clocks. Compare IOMUX registers, not `pinmux-pins`.

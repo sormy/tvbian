@@ -65,7 +65,7 @@ Ethernet, serial — is present at the same address.
 ## How the tree is built
 
 `./build.sh board-dtb` decompiles `factory_board.dtb` against `kernel-gxl-vendor-4.9`, its pins
-named by GXLX's own numbering (`tools/dtcx/headers/dt-bindings/gpio/gxlx.h`, read off this box: see
+named by GXLX's own numbering (`tools/dtxpy/headers/dt-bindings/gpio/gxlx.h`, read off this box: see
 `worklog-wifi.md`). `translate.py` writes it in mainline's dialect against the GXLX2 dtsi our
 kernels carry (`patches/linux/tvbian/amlogic/0008`), by the vendor base's `.translate.conf`, and
 `board.patch` holds only this board's decisions. Until 2026-11-11 the tree was the factory's with a

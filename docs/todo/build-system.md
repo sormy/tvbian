@@ -63,7 +63,7 @@ Builds and tests from a sparse checkout of its prefix alone: its own Make, Meson
 
 | Today            | Moves to         | Loses                                |
 | ---------------- | ---------------- | ------------------------------------ |
-| `tools/dtcx`     | `src/dtcx`       |                                      |
+| `tools/dtxpy`    | `src/dtxpy`      |                                      |
 | `tools/validate` | `src/board-test` | its host half, to `tools/regression` |
 
 `tvb-board-test` comes last, after a refactor splits the suite: what runs on the box reads only the

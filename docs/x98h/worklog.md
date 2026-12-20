@@ -36,7 +36,7 @@
 
 - `kernel-h616-vendor-5.4`: Orange Pi's `orange-pi-5.4-sun50iw9` at `3a4a2941`, Allwinner's 5.4 BSP;
   its `sun50iw9-ccu.h` values equal the blob's cells on 17 nodes checked by hand.
-- `dtcx.py -n`: 220 cells named, none left. Two dtcx faults found on the way: sunxi's three-cell
+- `dtxpy.py -n`: 220 cells named, none left. Two dtxpy faults found on the way: sunxi's three-cell
   GPIOs rendered pin as flags (`<&pio 5 GPIO_OPEN_DRAIN 17>`), and a `#define` after a guard and a
   blank line was swallowed (`CLK_RTC_1K`). Every other board's decompile is unchanged by both.
 
@@ -175,7 +175,7 @@ Each lesson is now in `docs/bring-up/`, `AGENTS.md`, a test or the tools; this i
 - The recovery key was called absent because the 5.4 tree has none; it is in `sys_config.fex`. A
   per-board FEL-key setting was built and then undone. Found by the owner.
 - `import.md` had no Allwinner layout; worked out from the images.
-- `dtcx` only knew the 4.9 kernel's trees; unfixed, the tree would have had no CPU scaling, no USB
+- `dtxpy` only knew the 4.9 kernel's trees; unfixed, the tree would have had no CPU scaling, no USB
   power, the SD pins at 1.8 V and no HDMI audio.
 - Our U-Boot would have run this DDR3 at LPDDR3's 1.2 V; found by comparing with the PR owner's
   tree.
@@ -223,7 +223,7 @@ colon. The aging test lights addresses 0, 2, 4, 6, 10 and 12, every icon but the
 - `board.patch` adds stock's `aw_vfd` as a `spi-gpio` bus: PC7 clock, PC2 data, PC12 strobe, 3-wire,
   least significant bit first. Its `display@0` is the node `src/display-mapper`'s `yxt-vfd` recipe
   writes from stock's vmlinux. NAND and SPI0, the other users of those pins, stay disabled.
-- `tools/dtcx` took a digit's `segments` for phandles; it now knows them as numbers.
+- `tools/dtxpy` took a digit's `segments` for phandles; it now knows them as numbers.
 - `tvb-tm16xx-modules` gains the SPI backend and builds for every kernel; not yet built for
   `sunxi64`. Untested: no X98H here.
 - Later the same day: `tvb-tm16xx-modules` built on all seven kernels, with `tm16xx_spi.ko`; on the

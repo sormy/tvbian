@@ -39,7 +39,7 @@ shell on stock is at hand.
    build U-Boot from it: carved from the image at the `d00dfeed` magic in the boot partition, the
    size in the next four bytes.
 4. **The bases**: vendor or mainline and the version of the kernel and U-Boot, from the boot banner,
-   `/proc/version` and the binaries' strings, set the `_DTB_SOURCE` bases in `tools/dtcx/bases/`. A
+   `/proc/version` and the binaries' strings, set the `_DTB_SOURCE` bases in `tools/dtxpy/bases/`. A
    base's source is the SoC vendor's own repository where it publishes one; else the base says which
    it uses and why. A missing base is written, never routed around.
 5. **What differs per unit**, from stock's boot log and runtime tree: RAM size and ranks, the eMMC's

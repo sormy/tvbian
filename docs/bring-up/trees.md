@@ -9,14 +9,14 @@ patch, targeting mainline's tree.
 1. **Read a finished `factory_board.dts`** of an existing board first, to see what a good decompile
    looks like.
 2. Run `./build.sh tool dtc`, then `./build.sh board-dtb <board>` and `uboot-dtb <board>`. This
-   decompiles the factory blobs with `tools/dtcx/dtcx.py` against the `_SOURCE` bases. Extend the
+   decompiles the factory blobs with `tools/dtxpy/dtxpy.py` against the `_SOURCE` bases. Extend the
    base until only addresses and bitmasks stay hex: interrupts named, vendor quantities in decimal,
    vendor GPIO and reference properties declared.
 3. **Copy `factory_board.dts` to `board.dts`, edit it, and diff it into `board.patch`** (the same
    for U-Boot). Never start from the generated `board.dts`: it has no explicit phandles, so a diff
    against the factory tree would delete hundreds of lines. The build regenerates `board.dts` and
    `board.dtb` (committed), drops the explicit phandles and proves the result equal with
-   `tools/dtcx/canonical.py`.
+   `tools/dtxpy/canonical.py`.
    - Where the `_SOURCE` base has a `.translate.conf`, the build first translates the factory tree
      to the target dialect (`factory_board_translated.dts`), and the patch is against that.
      Otherwise, where the target has a `.defaults.conf`, the patch is against the factory tree with

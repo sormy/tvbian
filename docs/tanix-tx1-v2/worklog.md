@@ -206,7 +206,7 @@
   `./build.sh board-dtb` regenerates it byte-identically. Caught on the way: the vendor's
   `allwinner,drive = <0xffffffff>` ("leave") reads in mainline's legacy binding as (n + 1) × 10 mA,
   which wraps to 0 and would fail the console's pin group.
-- `dtcx`: a GIC proxy counts as the GIC; a gpio specifier with no flags renders decimal after its
+- `dtxpy`: a GIC proxy counts as the GIC; a gpio specifier with no flags renders decimal after its
   reference; all ones stays hex; `refargs`, a reference and its numeric arguments.
 - One tree in stock, checked: the `boot` partition (Android boot image v2) holds no FDT; the
   kernel's `/sys/firmware/fdt` (`stock/…/board-runtime.dtb`) is the boot package's `dtb` with 67

@@ -5,7 +5,7 @@
 from it and is reachable over SSH, so the grafts below are ✅ unless marked otherwise.
 
 Factory tree: `boards/h96max-3518d/factory_board.dtb`, carved from the `boot` partition (not from
-`/proc/device-tree` — U-Boot edits that one). `tools/dtcx/` decompiles it byte-identically.
+`/proc/device-tree` — U-Boot edits that one). `tools/dtxpy/` decompiles it byte-identically.
 
 ## It is four lines away from the H96 Max
 

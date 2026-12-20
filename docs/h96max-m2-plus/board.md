@@ -99,7 +99,7 @@ in their own table.
 | Check                 | Mark | Evidence                                             |
 | --------------------- | ---- | ---------------------------------------------------- |
 | Trees and patches     | ✅   | Factory DTS and patches generated                    |
-| Decompile names       | ✅   | dtcx: no unnamed cells                               |
+| Decompile names       | ✅   | dtxpy: no unnamed cells                              |
 | Changes explained     | ✅   | Tree changes explain their hardware or driver reason |
 | Disabled nodes marked | ➖   | No node disabled in the board patch                  |
 | IOMMU quiet at idle   | ✅   | No IOMMU interrupt in 30 s idle                      |

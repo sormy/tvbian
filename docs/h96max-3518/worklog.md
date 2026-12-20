@@ -1761,7 +1761,7 @@ Not yet checked across a reflash, which is the case that would settle it.
 ### 2026-08-17 — the submission tree wired ethernet to the PHY
 
 Found on the R69 and true here for the same reason. `snps,axi-config`, `snps,mtl-rx-config` and
-`snps,mtl-tx-config` reach the controller's own queue-config subnodes by bare phandle, dtcx's
+`snps,mtl-tx-config` reach the controller's own queue-config subnodes by bare phandle, dtxpy's
 property table did not list them, and the numbers were copied into the include-based tree, which
 allocates its own:
 
@@ -1777,7 +1777,7 @@ carries the factory numbering, where `0x71` is the queue-config node.
 
 The whole `&gmac0` override was those three properties and nothing else, so it is gone. `board.dtb`
 is byte-identical before and after. The tooling fix and the mirror-image error in
-`rockchip,taskqueue-node` are in the R69 worklog and in `dtcx/README.md`.
+`rockchip,taskqueue-node` are in the R69 worklog and in `dtxpy/README.md`.
 
 ### 2026-08-17 — annotated submission file dropped
 
@@ -2763,8 +2763,8 @@ card once the same DDR blob was on its eMMC. The eMMC's FIT is 2026.10 again.
 
 - `vdec` and `vdec_mmu` enabled; no power domain, as the dtsi patch describes. `video0: rkvdec`
   offers `S264` and `S265`. next2 DTB `7186bb1d…`.
-- The proof flagged `sram` renumbering as a difference: `tools/dtcx/references.py` now knows `sram`
-  as a bare phandle. 169 dtcx tests pass; other boards' translations byte-identical.
+- The proof flagged `sram` renumbering as a difference: `tools/dtxpy/references.py` now knows `sram`
+  as a bare phandle. 169 dtxpy tests pass; other boards' translations byte-identical.
 - `video.py` had no mainline Rockchip engine: borrowing `sunxi` counted Cedrus interrupts, so every
   hardware decode read `software`, and its `VP9F` format query crashed the box script, read as a
   hang. New `rkvdec` engine: `video-codec` interrupts, H.264/HEVC formats, no JPEG, no MPEG-1.

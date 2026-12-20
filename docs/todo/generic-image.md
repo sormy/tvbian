@@ -16,7 +16,7 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       per SoC or a router at EL3, Amlogic by the stock U-Boot's `soc`, Allwinner by an SPL per SoC
       that reads the box's DRAM settings from `boot0`. Nothing writes the eMMC's idbloader, boot
       package, vendor storage or secure storage; they are only read.
-- [ ] **One U-Boot for every RK3528 box, `uboot/rk3528-dtcx.conf`**: mainline's `generic-rk3528`, no
+- [ ] **One U-Boot for every RK3528 box, `uboot/rk3528-dtx.conf`**: mainline's `generic-rk3528`, no
       board tree, no DDR blob. The eMMC's factory idbloader trains DRAM and loads the card's FIT; a
       step that needs the DDR init reads it from that idbloader, never from the image. First probed
       from the 3518's SD card, its eMMC still Android.
@@ -29,8 +29,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       router reads it only on an A53 for now, so the RK356x and RK3588 park.
 - [ ] **`./build.sh image unified`, a card for every RK3528 box**: no board's files; the
       `rk35xx-next2` kernel, every radio's firmware, `u-boot-one`'s Rockchip FIT at sectors 16384
-      and 20480, the rules blob in `/boot/dtcx`, an extlinux entry with no tree line, so it boots
-      the tree `dtcx` left at `$fdt_addr`, and the RK3528 boards' command line. No idbloader: the
+      and 20480, the rules blob in `/boot/dtx`, an extlinux entry with no tree line, so it boots the
+      tree `dtx` left at `$fdt_addr`, and the RK3528 boards' command line. No idbloader: the
       eMMC's factory one runs first.
 - [ ] **A box with no board package names itself by what it has**, in the login banner where
       `board-name` goes:
@@ -44,14 +44,14 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       it. On a box with nothing there and the line low, every boot would enter the download mode.
       The channel and threshold from the stock tree's `adc-keys` key for recovery instead, none
       found, no check.
-- [ ] **`dtcx`, a U-Boot command around `src/dtcx2`**: the stock tree from the eMMC (`dtcx2_stock`),
-      `sys_config` where the boot package keeps it apart (`dtcx2_stock_config`), the facts stock's
-      files state (`dtcx2_stock_facts`), translated by the rules blob `dtcx2_detect` picks into
+- [ ] **`dtx`, a U-Boot command around `src/dtx`**: the stock tree from the eMMC (`dtx_stock`),
+      `sys_config` where the boot package keeps it apart (`dtx_stock_config`), the facts stock's
+      files state (`dtx_stock_facts`), translated by the rules blob `dtx_detect` picks into
       `fdt_addr`, which extlinux boots; `board.dtb` where the box is known. The facts pick the
-      chip's defaults (`tools/dtcx/bases/facts.defaults.conf`), as `BOARD_FACTS` does on the host.
+      chip's defaults (`tools/dtxpy/bases/facts.defaults.conf`), as `BOARD_FACTS` does on the host.
 - [ ] **The radios' `sdio=` facts gone into their drivers**: the unified card reads no SDIO ID. The
       AIC8800's Bluetooth binds by a compatible only its `sdio=` fact writes, at the `max-speed` the
-      same fact sets. Instead dtcx2 writes the UART Bluetooth node only where the stock tree enables
+      same fact sets. Instead dtx writes the UART Bluetooth node only where the stock tree enables
       `wireless-bluetooth`, with one generic compatible, and the H4 serdev driver names the chip by
       what the controller reports, its quirks and speed by that. The SWT6621S's 200 ms
       `power-off-delay-us` goes if a warm reboot needs it no longer, else into its driver.
@@ -59,8 +59,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       defaults or facts line set to `none` (`defaults.c`'s `set()`: the RK3528's `bootargs` and
       `support-multi-area`, the M20's `cap-sdio-irq` while that rule was live), the LED rule's
       `linux,default-trigger` (`convert.c`), and the cooling maps of a device whose OPP table was
-      withheld (`finish.c`'s `unthrottle()`). Each a `dropped` entry with what and where, in dtcx2
-      and its Python twin alike; `tests/dtcx2_boards.py` keeps them equal.
+      withheld (`finish.c`'s `unthrottle()`). Each a `dropped` entry with what and where, in dtx and
+      its Python twin alike; `tests/dtx_boards.py` keeps them equal.
 - [ ] **`cap-sdio-irq` on the M20's SDIO host: a driver fix or a translator rule.** The factory's
       caps ask for it, the translator writes it, and with it the box hangs at boot on 6.18.68,
       beyond the lockup detectors and the trial guard (2026-12-19, `docs/h96max-m20/worklog.md`). It
@@ -81,10 +81,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       USB stick's `aml_autoscript` (`docs/amlogic-burning-mode.md`), not yet tried as a first boot.
       Today a GXL box first needs `amlcmd`'s recipe over the OTG cable, or the serial prompt.
 - [ ] An H616 bank's voltage read by our U-Boot at boot: `PIO_POW_VAL` (`0x0300b348`), one bit a
-      bank from PA, set at 1.8 V, into `dtcx2_input`'s `facts` as `vcc-p<bank>=<mV>` for each bank
+      bank from PA, set at 1.8 V, into `dtx_input`'s `facts` as `vcc-p<bank>=<mV>` for each bank
       mainline's pin controller supplies. The translator already turns those facts into the banks'
-      supplies and the wired hosts' `vqmmc-supply` (`tools/dtcx/README.md`, Defaults), as the H313's
-      and TX1's `BOARD_FACTS` do on the host.
+      supplies and the wired hosts' `vqmmc-supply` (`tools/dtxpy/README.md`, Defaults), as the
+      H313's and TX1's `BOARD_FACTS` do on the host.
 - [ ] A block the box does not fit is turned off: stock leaves them on, and on the H96 Max 3518D the
       unfitted IR receiver costs a shared group-IRQ storm. U-Boot can read the Ethernet PHY's ID
       over MDIO; the IR receiver, SD slot, S/PDIF and analog audio have no probe yet.
@@ -107,7 +107,7 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       the M20's), which the kernel skips while `cma=` is given. With no board-level command line
       left, `/chosen`'s rule is revisited: the RK3528 vendor defaults drop its `bootargs` today
       because U-Boot writes them from `extlinux.conf`.
-- [ ] `tvb-install` from the generic image writes the box's whole tree: `dtcx2 stock` on the eMMC,
+- [ ] `tvb-install` from the generic image writes the box's whole tree: `dtx stock` on the eMMC,
       with the facts Linux reads (the radio's SDIO ID, `PIO_POW_VAL`, the Ethernet PHY's ID); a
       known box gets `tvb-<board>`. It saves stock's trees and boot package into the new system
       before it overwrites them.
@@ -139,8 +139,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       `gpio-ir-recv`, whose filter it would have to follow: the first probe. H616 and Amlogic: the
       code handed to the firmware that waits, once their deep suspend exists. `s2idle` wakes through
       the kernel's decoder and follows the pairing already.
-- [ ] **A vendor tree reaches mainline in a build step, not by hand**: `tools/dtcx/translate.py` and
-      a `.translate.conf` per vendor base, for the H616 and GXL boards. Left: the H616's open
+- [ ] **A vendor tree reaches mainline in a build step, not by hand**: `tools/dtxpy/translate.py`
+      and a `.translate.conf` per vendor base, for the H616 and GXL boards. Left: the H616's open
       questions (ADC keys, the AC200, LCD) and its speed-grade bits but `0x5c00`'s; the GXL's (the
       virtual RTC, the vendor's SPI); the RK3528 stays vendor.
 - [ ] A front panel from the vendor's node, as a conversion: `amediatech,yxt_vfd` (x98h),
@@ -163,7 +163,7 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       wireless driver is board-abstract. It never keys on the board's name or root compatible, and
       takes no per-board file; what differs between boards is a fact that can be read from the stock
       Android setup (its device tree, `sys_config`, its vendor files, the SDIO ID), carried as a
-      tree property its driver reads, and written by dtcx2 or the board's patch. Unset, the driver
+      tree property its driver reads, and written by dtx or the board's patch. Unset, the driver
       takes the choice safe on every board and logs that it did. The SWT6621S follows it: its NV
       file by `bt_antenna`. The AIC8800, ATBM6031 and MT7668 drivers to be checked the same way.
 - [ ] **To consider: `board.dts` that includes the factory tree, in place of `board.patch`** (and
@@ -174,7 +174,7 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       the proof a sorted compare. Every board converts in one pass, each dtb proven
       sorted-identical. `upstream.py` already writes that view against the SoC dtsi, proven
       equivalent within semdiff's coverage.
-- [ ] **`tools/dtcx/bases/`: out of `tools/`.** Each `.conf` describes a kernel's or a U-Boot's
+- [ ] **`tools/dtxpy/bases/`: out of `tools/`.** Each `.conf` describes a kernel's or a U-Boot's
       trees, headers and vendor properties: data beside what it describes, not tool code. The
       boards' `BOARD_*_DTB_SOURCE` and `_TARGET` name them.
 - [ ] The RK3528 translation's dropped xHCI quirks shown safe with a USB 3 device in the port; the
@@ -187,7 +187,7 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Appendix: what is known
 
-**What a board adds beyond the translation.** The target's defaults (`tools/dtcx/README.md`) give a
+**What a board adds beyond the translation.** The target's defaults (`tools/dtxpy/README.md`) give a
 translated tree what every board on the target carries. What is left is each board's own, and its
 factory tree does not say it: the name, the remote's keymap, the radio's chip, bank rails measured
 on the box, blocks not fitted, a front panel. `canonical.py` counts it against each `board.dtb`,
@@ -218,9 +218,9 @@ and its comment, 2026-12-18. A line with no source on the box is one the generic
 | `ethernet0` on the Wi-Fi with no jack       | TX1                                       | follows a PHY not fitted                 |
 
 Booting a known box on its translated tree without its patch, by `kexec_once.py --tree`, measures
-what the rest costs. The H313, 2026-12-19: `dtcx2 translate` with its `BOARD_FACTS`, no patch,
-differs from its shipped tree in the compatible, the model and the IR map's name alone; every block
-came up as on its default but the remote, whose receiver loads `rc-empty` and decodes nothing.
+what the rest costs. The H313, 2026-12-19: `dtx translate` with its `BOARD_FACTS`, no patch, differs
+from its shipped tree in the compatible, the model and the IR map's name alone; every block came up
+as on its default but the remote, whose receiver loads `rc-empty` and decodes nothing.
 
 **What the factory tree says of the radio and the banks**, read from each `factory_board.dts`:
 
@@ -259,15 +259,15 @@ prompt; the first boot's `aml_autoscript` then keeps it, and every later power-o
 The H616's SPL is the open part: mainline's needs the board's DRAM settings, which the stock `boot0`
 on the eMMC holds. Reading them there at boot is a probe, never run.
 
-**The translation in U-Boot.** `src/dtcx2` is `translate.py` in C on libfdt; `tools/dtcx/rules.py`
+**The translation in U-Boot.** `src/dtx` is `translate.py` in C on libfdt; `tools/dtxpy/rules.py`
 compiles each vendor dialect's conf and mainline's SoC tree into a rules blob U-Boot carries, one a
-dialect (`src/dtcx2/README.md`). The decompiler, `canonical.py`, `semdiff.py` and `upstream.py` stay
+dialect (`src/dtx/README.md`). The decompiler, `canonical.py`, `semdiff.py` and `upstream.py` stay
 host tools.
 
-**Where the stock tree is.** `dtcx2_stock` reads it on each vendor's eMMC, by the layouts in
-`src/dtcx2/README.md`: Allwinner's boot package, Rockchip's `boot` resource, Amlogic's multi-DTB in
+**Where the stock tree is.** `dtx_stock` reads it on each vendor's eMMC, by the layouts in
+`src/dtx/README.md`: Allwinner's boot package, Rockchip's `boot` resource, Amlogic's multi-DTB in
 `reserved`. ✅ equal to `factory_board.dtb` in all 8 `backup/` images and on the H313's eMMC
-(`tests/dtcx2_stock.py`).
+(`tests/dtx_stock.py`).
 
 **Before U-Boot.** A box runs only its own factory DDR init. Allwinner's boot ROM tries the SD card
 first, but mainline U-Boot's H616 DRAM settings are per board. Rockchip and Amlogic boot the eMMC

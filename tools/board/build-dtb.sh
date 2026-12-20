@@ -3,7 +3,7 @@
 # board.dtb; uboot -> factory_uboot.dts and uboot.dts.
 #
 # Stages, each auditable on its own:
-#   1. mechanical — dtcx decompiles the blob as its vendor wrote it, named from the headers of
+#   1. mechanical — dtxpy decompiles the blob as its vendor wrote it, named from the headers of
 #      BOARD_<KIND>_DTB_SOURCE, and refuses a tree that does not decompile back to the blob's own.
 #   2. mechanical, where BOARD_<KIND>_DTB_SOURCE has a bases/<source>.translate.conf — translate.py
 #      writes that tree in the target's dialect, with factory_config.dtb's sys_config sections
@@ -18,21 +18,21 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 BOARDS_DIR="$REPO/boards"
-BASES="$REPO/tools/dtcx/bases"
+BASES="$REPO/tools/dtxpy/bases"
 DTC="$REPO/build/bin/dtc"
-DTCX="$REPO/tools/dtcx/dtcx.py"
-TRANSLATE="$REPO/tools/dtcx/translate.py"
-DEFAULTS="$REPO/tools/dtcx/defaults.py"
-UPSTREAM="$REPO/tools/dtcx/upstream.py"
-FIXES="$REPO/tools/dtcx/fixes.py"
-CANONICAL="$REPO/tools/dtcx/canonical.py"
-# an explicit phandle as dtc and dtcx write one, a trailing comment allowed
+DTXPY="$REPO/tools/dtxpy/dtxpy.py"
+TRANSLATE="$REPO/tools/dtxpy/translate.py"
+DEFAULTS="$REPO/tools/dtxpy/defaults.py"
+UPSTREAM="$REPO/tools/dtxpy/upstream.py"
+FIXES="$REPO/tools/dtxpy/fixes.py"
+CANONICAL="$REPO/tools/dtxpy/canonical.py"
+# an explicit phandle as dtc and dtxpy write one, a trailing comment allowed
 EXPLICIT_PHANDLE='^\s*(linux,)?phandle\s*=\s*<[^<>]*>;\s*(/\*.*\*/)?\s*$'
 
 case "${1:-}" in
-	kernel) NAME=board; KEY=BOARD_KERNEL; DTCX_FLAGS=-n; DTC_FLAGS=-@ ;;
+	kernel) NAME=board; KEY=BOARD_KERNEL; DTXPY_FLAGS=-n; DTC_FLAGS=-@ ;;
 	# the factory U-Boot blob has no __symbols__ to drop or rebuild
-	uboot) NAME=uboot; KEY=BOARD_UBOOT; DTCX_FLAGS=--strict; DTC_FLAGS= ;;
+	uboot) NAME=uboot; KEY=BOARD_UBOOT; DTXPY_FLAGS=--strict; DTC_FLAGS= ;;
 	*) echo "usage: $0 <kernel|uboot> [board...]"; exit 1 ;;
 esac
 shift
@@ -67,20 +67,20 @@ for BOARD in $BOARDS; do
 	VIEW_BASE=$(sed -n "s/^${KEY}_DTB_BASE=//p" "$DIR/board.conf")
 	for base in "$SOURCE" "$TARGET"; do
 		[ -f "$BASES/$base.conf" ] ||
-			{ echo "boards/$BOARD/board.conf: ${KEY}_DTB_SOURCE/_TARGET names no base in tools/dtcx/bases/: '$base'"; exit 1; }
+			{ echo "boards/$BOARD/board.conf: ${KEY}_DTB_SOURCE/_TARGET names no base in tools/dtxpy/bases/: '$base'"; exit 1; }
 	done
 	TARGET_SOURCE=$(sed -n 's/^source //p' "$BASES/$TARGET.conf")
-	TARGET_INCLUDE=$(python3 "$DTCX" --include "$TARGET")
+	TARGET_INCLUDE=$(python3 "$DTXPY" --include "$TARGET")
 
 	printf '  %s %s:' "$BOARD" "$NAME" >&2
 	# everything is written to $tmp first and published only when every check has passed
-	python3 "$DTCX" "$DTCX_FLAGS" "$SOURCE" "$DIR/factory_$NAME.dtb" > "$tmp/factory_$NAME.dts"
+	python3 "$DTXPY" "$DTXPY_FLAGS" "$SOURCE" "$DIR/factory_$NAME.dtb" > "$tmp/factory_$NAME.dts"
 	PATCH_BASE="$tmp/factory_$NAME.dts"
 	# sys_config's tree, where the boot package keeps it apart: merged in as the translation reads it
 	CONFIG=
 	if [ -f "$DIR/factory_config.dtb" ]; then
 		CONFIG="$tmp/factory_config.dts"
-		python3 "$DTCX" "$DTCX_FLAGS" "$SOURCE" "$DIR/factory_config.dtb" > "$CONFIG"
+		python3 "$DTXPY" "$DTXPY_FLAGS" "$SOURCE" "$DIR/factory_config.dtb" > "$CONFIG"
 	fi
 	# facts about the box, the board's own for each of its trees
 	FACTS=$(sed -n 's/^BOARD_FACTS="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$BOARDS_DIR/${BOARD%%/*}/board.conf")

@@ -2,10 +2,10 @@
 
 ## 2026-12-18: a prototype tree, one box a family
 
-The tree the generic image would boot, made as U-Boot would make it: `dtcx2 translate` on the
-board's own `factory_board.dtb` with the target's rules, defaults and fixes, and no `board.patch`.
-Entered by `kexec_once.py --tree` beside the board's own tree on the same kernel, then compared by a
-device inventory (links, Bluetooth, LEDs, inputs, connectors, sound, cpufreq, GPU, video engines,
+The tree the generic image would boot, made as U-Boot would make it: `dtx translate` on the board's
+own `factory_board.dtb` with the target's rules, defaults and fixes, and no `board.patch`. Entered
+by `kexec_once.py --tree` beside the board's own tree on the same kernel, then compared by a device
+inventory (links, Bluetooth, LEDs, inputs, connectors, sound, cpufreq, GPU, video engines,
 regulators, kernel errors) and `probe.py`.
 
 First pass, H313: the translated root had no `compatible`, as the vendor's `sun50iw9` has no
@@ -80,7 +80,7 @@ probes.
   translation enables. Those hunks are gone, 1 to 6 a patch; the X98H also lost three that only
   reordered properties.
 - Nine compiled trees are byte-identical to the last commit. The X98H's differs in two phandle
-  numbers and that order, the same by `semdiff.py`. `tests/dtcx2_boards.py`: all ten `same`.
+  numbers and that order, the same by `semdiff.py`. `tests/dtx_boards.py`: all ten `same`.
 
 ## 2026-12-18 — where a 5.4 image keeps `sys_config`
 
@@ -94,40 +94,40 @@ probes.
   without the unit address.
 - The image also carries `sys_config.fex` as text, at byte 0xbe13.
 
-## 2026-12-18 — `sys_config` into dtcx and dtcx2
+## 2026-12-18 — `sys_config` into dtxpy and dtx
 
-- `dtcx2_translate` takes a `struct dtcx2_input`: the stock tree, and `sys_config`'s tree where the
-  boot package keeps it apart. `dtcx2_stock_config` finds that tree inside item `u-boot`. CLI:
-  `dtcx2 config <disk> <out>`, `dtcx2 translate <rules> <vendor> <out> [<config>]`. Python:
+- `dtx_translate` takes a `struct dtx_input`: the stock tree, and `sys_config`'s tree where the boot
+  package keeps it apart. `dtx_stock_config` finds that tree inside item `u-boot`. CLI:
+  `dtx config <disk> <out>`, `dtx translate <rules> <vendor> <out> [<config>]`. Python:
   `translate.py --config`, `sys_config.py`; `build-dtb.sh` passes a board's `factory_config.dtb`.
 - The merge does what the 4.9 U-Boot does: each section the kernel tree lacks goes under its `/soc`,
   its unit address dropped. A pin's first cell is a placeholder (0x54 on the X98H, no node in either
   tree); it becomes the bank's controller by the conf's `config-pins pio L r_pio`.
 - Two bugs on the way. libfdt checks a tree only 8-byte aligned and the X98H's sits 4-aligned in
-  U-Boot: the scan checks an aligned copy of each header. dtcx2 wrote the recovery key's controller
-  as a bare number: a `sys_config` pin has six cells where the 5.4 controller's `#gpio-cells` is 3,
-  so `vendor_references` could not lay it out; the merge records the reference itself.
+  U-Boot: the scan checks an aligned copy of each header. dtx wrote the recovery key's controller as
+  a bare number: a `sys_config` pin has six cells where the 5.4 controller's `#gpio-cells` is 3, so
+  `vendor_references` could not lay it out; the merge records the reference itself.
 - The 4.9 rules now also drop `power_delay`, `charger0`, `fastboot_key`, `recovery_key` (U-Boot's)
   and `logical_start`. The H313 and TX1 translate unchanged.
 - X98H: the patch loses the AXP voltages and the recovery key, 205 to 172 lines; `board.dtb` the
-  same by `semdiff.py`. `tests/dtcx2_boards.py`: all ten `same`. `dtcx2 config` on an eMMC image
-  holding the X98H's boot package returns the tree byte for byte.
+  same by `semdiff.py`. `tests/dtx_boards.py`: all ten `same`. `dtx config` on an eMMC image holding
+  the X98H's boot package returns the tree byte for byte.
 - The `sysconfig` name clashed with Python's standard module of that name: `sys_config.py`.
 
 ## 2026-12-18 — the radio's chip by its SDIO ID
 
-- Defaults keyed by an SDIO ID, `tools/dtcx/bases/sdio.defaults.conf`, read with every target's: the
-  AIC8800 Bluetooth's compatible and 1.5 Mbaud for `c8a1:0082` (the D80, and the D40L, which
+- Defaults keyed by an SDIO ID, `tools/dtxpy/bases/sdio.defaults.conf`, read with every target's:
+  the AIC8800 Bluetooth's compatible and 1.5 Mbaud for `c8a1:0082` (the D80, and the D40L, which
   enumerates as it) and `5449:0145` (the AIC8801, as the H96 Max RK3528's patch had it).
 - A board's `sdio.conf` holds only IDs: the scan says the chip, never where it is wired. The node
   the default names is the `bluetooth` node the translation already writes from the vendor's rfkill,
   low-power or platform-data node.
-- `translate.py` and `defaults.py` take `--sdio sdio.conf`; dtcx2 takes `dtcx2_input.sdio`, its CLI
+- `translate.py` and `defaults.py` take `--sdio sdio.conf`; dtx takes `dtx_input.sdio`, its CLI
   `--sdio vendor:device`, and `translate` moved to options (`--config` too). The rules blob's
-  defaults carry `sdio = <vendor device>`; format 3 to 4, as an older dtcx2 would apply them all.
+  defaults carry `sdio = <vendor device>`; format 3 to 4, as an older dtx would apply them all.
 - Five patches lose their Bluetooth hunks: the H313's and X98H's, and the HK1's, R69-1's and H96 Max
-  RK3528's next2. Each `board.dtb` the same by `semdiff.py`; `tests/dtcx2_boards.py` all ten `same`.
-  dtcx2 on the X98H: no compatible without an ID, both properties with either.
+  RK3528's next2. Each `board.dtb` the same by `semdiff.py`; `tests/dtx_boards.py` all ten `same`.
+  dtx on the X98H: no compatible without an ID, both properties with either.
 - Left by hand: the vendor 6.1 trees' Bluetooth nodes, which their patches create whole, the factory
   tree having none to default into; and the power sequences' delays, which differ between boards
   with the same ID (200 ms after power-on on the H313, none on the X98H), so they are not the
@@ -141,9 +141,9 @@ probes.
   `sdio=c8a1:0082` today, a stock file's reading (`swt6621s.antenna=…`) next. `=` and not `:`, as an
   SDIO ID holds a colon itself.
 - `bases/sdio.defaults.conf` is `facts.defaults.conf`, its lines keyed `<key=value>`. The rules blob
-  carries the default's `fact` as a string; dtcx2's `dtcx2_input` takes fact strings, `--fact` on
-  the CLI, in place of `struct dtcx2_sdio`. U-Boot writes the same strings for what it finds.
-- `dtcx2_boards.py`: every board "same". `build-dtb.sh` rebuilds the six boards with facts with no
+  carries the default's `fact` as a string; dtx's `dtx_input` takes fact strings, `--fact` on the
+  CLI, in place of `struct dtx_sdio`. U-Boot writes the same strings for what it finds.
+- `dtx_boards.py`: every board "same". `build-dtb.sh` rebuilds the six boards with facts with no
   drift from their committed trees.
 
 ## 2026-12-19 — every shipped tree's change since 2026-12-18, swept
@@ -243,7 +243,7 @@ The owner chose hardware alone for the SoC: an ATAG is the loader's word, a regi
 - **Where**: `vendor` is a logical partition of the GPT's `super` (liblp metadata at `0x3000`), one
   129 MiB linear extent on the 3518, plain ext4: 4 KiB blocks, 32-byte group descriptors, extents of
   depth 0, `/etc/firmware` not hash-indexed (`debugfs` on the extracted partition).
-- **`dtcx2_stock_facts`** reads it: GPT, liblp, ext4, the flags. `dtcx2 facts` on the three factory
-  images prints `alone`, `shared`, `alone`, each equal to `BOARD_FACTS`. `cmd/dtcx` appends the
-  facts to `$dtcx_facts` and prints each; patch `0009` compiles clean with `-Werror` for the RK3528.
-  Not yet booted.
+- **`dtx_stock_facts`** reads it: GPT, liblp, ext4, the flags. `dtx facts` on the three factory
+  images prints `alone`, `shared`, `alone`, each equal to `BOARD_FACTS`. `cmd/dtx` appends the facts
+  to `$dtx_facts` and prints each; patch `0009` compiles clean with `-Werror` for the RK3528. Not
+  yet booted.

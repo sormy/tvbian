@@ -3,7 +3,7 @@
 | Tree   | Factory source                           | Patch               |
 | ------ | ---------------------------------------- | ------------------- |
 | vendor | Android boot, RSCE entry `rk-kernel.dtb` | `board.patch`       |
-| next2  | the vendor tree, translated by dtcx      | `next2/board.patch` |
+| next2  | the vendor tree, translated by dtxpy     | `next2/board.patch` |
 | U-Boot | Factory U-Boot FIT, `fdt` payload        | `uboot.patch`       |
 
 ## Changes

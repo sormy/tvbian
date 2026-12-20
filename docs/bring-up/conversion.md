@@ -19,19 +19,19 @@ describes the revision its author had.
 2. **Answer the questions on the box, not from another tree.** Measure the rail, the bank voltage,
    the GPIO level. On the H616, `PIO_POW_VAL` at `0x0300b348` reads each bank's voltage, one bit per
    bank, 1 for 1.8 V. A patch line that overrides stock names its measurement in a comment.
-3. **Semdiff against the last proven tree**: `tools/dtcx/semdiff.py <proven.dtb> <new.dtb>` (for a
+3. **Semdiff against the last proven tree**: `tools/dtxpy/semdiff.py <proven.dtb> <new.dtb>` (for a
    first board, against stock's dtb). Explain every line by the conf, the board's patch or a dtsi
    patch. Anything else is a bug: fix it in the tool, with a test that fails without the fix.
 4. **Prove the upstream view**:
-   `tools/dtcx/upstream.py --prove board.dtb <source> <target> board.dts` writes the board as
-   mainline would and must show no difference from `board.dtb` (`tools/dtcx/README.md` lists what a
+   `tools/dtxpy/upstream.py --prove board.dtb <source> <target> board.dts` writes the board as
+   mainline would and must show no difference from `board.dtb` (`tools/dtxpy/README.md` lists what a
    view may leave out). Read its header (the patches the board needs beyond its base kernel, found
    by name, so best-effort) and its size: a block no board fact explains is a bug.
 5. **Validate against the bindings** the tree is written for: the tag of the conf's `soc` URL plus
-   the kernel recipe's binding patches (`tools/dtcx/bindings.py`, then `dt-mk-schema` and
+   the kernel recipe's binding patches (`tools/dtxpy/bindings.py`, then `dt-mk-schema` and
    `dt-validate`). Every finding except the board's own compatible gets a `dt-bindings:` patch,
    listed ahead of the patch that adds the compatible or property, in both kernels' series.
-6. **No block described twice**: `tools/dtcx/devices.py board.dtb`. Proof and schemas pass a block
+6. **No block described twice**: `tools/dtxpy/devices.py board.dtb`. Proof and schemas pass a block
    described twice (a vendor root node and the dtsi's node for one SRAM); merge the two by label.
 7. **Deploy so a failure can recover**: a box reachable only over Wi-Fi rolls back to the previous
    tree by itself if the new one brings no network up (a one-shot unit checks for an address three

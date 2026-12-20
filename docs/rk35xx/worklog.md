@@ -590,7 +590,7 @@ The vendor kernel, 6.1: its patches and fixes.
 - `build-dtb.sh` now runs `defaults.py` on a tree it keeps in its factory dialect, when the target
   has a defaults file. The patch applies to `factory_board_defaulted.dts`.
 - The defaults now live in `kernel-rk3528-vendor-6.1.defaults.conf`. The DDC bus needed a labelled
-  node, so the format gained `label:/path`, in dtcx2 too.
+  node, so the format gained `label:/path`, in dtx too.
 - The six patches lost 4 or 5 hunks and 66 to 70 lines each. Each compiled tree equals the one
   before by semdiff, except a few vendor properties that hold raw phandles to a GPIO bank
   (`gpio_chip_en`, `WIFI,host_wake_irq`): they moved by one with dtc's numbering, still naming the

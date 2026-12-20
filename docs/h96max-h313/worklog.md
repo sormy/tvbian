@@ -83,7 +83,7 @@
 - Matching 124389-byte FDTs at disk offsets 13725696 and 17936384. Saved
   `boards/h96max-h313/factory_board.dtb`; SHA-256
   `7288e0ed6f6ae677f610a4f98af0ea6e86b8cea5c4010f2c8a4efbf120c2e13f`.
-- `dtcx.py -n kernel-h616-vendor-4.9` produced `factory_board.dts`; round-trip check passed.
+- `dtxpy.py -n kernel-h616-vendor-4.9` produced `factory_board.dts`; round-trip check passed.
 - Tree configures AXP1530, EMAC1 RMII and AC200 on TWI3/PWM5. Wi-Fi SDIO1 reset PG18; Bluetooth
   reset PG19. Chip identity still unknown.
 - LED policy in tree: PH6 power, PH7 standby; colors and polarity require checking.
@@ -592,7 +592,7 @@ Log paths in this table are under `build/logs/new-board/`.
 
 ## 2026-11-22 — the cause: two names for the eMMC
 
-- Since the dtcx translation (`c748986`, 2026-11-13) the tree names the eMMC `mmc2`, as stock's
+- Since the dtxpy translation (`c748986`, 2026-11-13) the tree names the eMMC `mmc2`, as stock's
   does. U-Boot adds its own name, `mmc1`, and takes whichever comes first, so the eMMC became
   U-Boot's device 2. Booting from the eMMC looks for device 1 and finds nothing.
 - It showed from the SD too: a U-Boot built today came up with the SID's MACs instead of stock's,
@@ -1626,9 +1626,9 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
 
 ## 2026-12-19 — the translated tree with no patch
 
-- `tools/dtcx/rules.py kernel-h616-vendor-4.9 kernel-h616-mainline-6.18`, then `dtcx2 translate`
-  with the board's six `BOARD_FACTS` on `factory_board.dtb`. `semdiff.py` against `board.dtb`: the
-  root compatible, the model and `linux,rc-map-name` on `ir@7040000`; nothing else.
+- `tools/dtxpy/rules.py kernel-h616-vendor-4.9 kernel-h616-mainline-6.18`, then `dtx translate` with
+  the board's six `BOARD_FACTS` on `factory_board.dtb`. `semdiff.py` against `board.dtb`: the root
+  compatible, the model and `linux,rc-map-name` on `ir@7040000`; nothing else.
 - Baseline: 6.18.68-tvb-sunxi64, its default boot. `kexec_once.py --tree` into the translated tree:
   Wi-Fi associated, `hci0` `UP RUNNING`, HDMI and Composite connectors, both sound cards, the
   `power` and `standby` LEDs, three video devices, four thermal zones and six CPU speeds, no failed

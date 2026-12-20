@@ -25,7 +25,7 @@
 - Stock `vendor_dlkm:/lib/modules/modules.load` lists `8822cs.ko`, `8822es.ko`, `8852be.ko` and the
   AIC8800 stack. The WLAN node's RTL8822CS label is a candidate. The HK5246F module's SDIO ID will
   identify the device at first boot.
-- The board model test and 192 dtcx tests passed.
+- The board model test and 192 dtxpy tests passed.
 - Built U-Boot v2026.10, the board package and a Trixie SD candidate with kernel
   `6.1.172-tvb-rk35xx`. U-Boot reported warnings on the inherited factory SPI, clock, DMA and
   interrupt descriptions and omitted optional OP-TEE.
@@ -100,7 +100,7 @@
   could not access memory fast enough. Mainline exposed no Bluetooth controller.
 - Confirmed from mainline MMC core that it reads `sd-uhs-ddr50` and `fixed-emmc-driver-type`. The
   translation now preserves both. An X88 translation comparison showed only the intended eMMC
-  drive-strength property added. All 192 dtcx tests passed.
+  drive-strength property added. All 192 dtxpy tests passed.
 - The image builder now checks that extlinux's direct DTB paths or per-kernel DTB links resolve. The
   HK1 image built with the links and its embedded mainline DTB matched the first boot test.
 - The warm return to 6.1 restored USB Ethernet and Bluetooth. The SDIO card was absent, including
@@ -151,7 +151,7 @@
   Wi-Fi, USB Ethernet and Bluetooth.
 - Both vendor and mainline DesignWare MMC drivers consume `card-detect-delay` before they rescan
   after a controller card-detect event. The RK3528 translator now preserves the HK1's 500 ms value.
-  The mainline DTB proof and 194 dtcx tests passed. The SD image rebuilt and passed `xz -t`; SD
+  The mainline DTB proof and 194 dtxpy tests passed. The SD image rebuilt and passed `xz -t`; SD
   hotplug remains unverified.
 - The stock Android PWM keylayout and DTB contain multiple handset tables. Mainline's GPIO IR
   receiver uses stock GPIO4 C6. The bundled handset's address still needs a capture.
@@ -269,9 +269,9 @@
   manual loading after reboot. See `build/logs/hk1-rbox-k8s/fd650b-i2c-trace.log`.
 - Added the TM16xx I²C module to the RK35xx vendor and next2 build lists. The standard module
   packager produced three modules for 6.1.172 and two for 7.3.5. Both generated board trees now
-  carry the factory-backed panel wiring and clock mapping. The dtcx proof needed three literal
+  carry the factory-backed panel wiring and clock mapping. The dtxpy proof needed three literal
   properties declared in the mainline base to distinguish their numbers from reassigned phandles.
-  Both tree proofs and all 194 dtcx tests passed.
+  Both tree proofs and all 194 dtxpy tests passed.
 - Installed the built board package and both matching TM16xx module packages on the SD system.
   Mainline 7.3.5 and vendor 6.1.172 each loaded the packaged I²C driver automatically and exposed
   four characters and the colon control. Both returned `1234` and colon brightness 1 after the test
