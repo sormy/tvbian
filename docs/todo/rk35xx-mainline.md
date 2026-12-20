@@ -12,10 +12,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **next2 boots from an SD card through U-Boot on the 3518**: the card's CMD11 succeeds, but
       after the switch to 1.8 V it holds DAT0 low (`Signal voltage switch failed`), and the power
       cycle that follows does not free it, so the root never appears. Any `sd-uhs-*` mode does it,
-      SDR12 alone too; without them the card runs at 50 MHz high speed. Kexec from 6.1 hid it: the
-      card was already at 1.8 V. All six RK3528 next2 trees carry the modes. What was tried is in
-      the appendix; next probe: the SD pads' IOC registers and GPIO4 after 6.1's switch against
-      next2's.
+      SDR12 alone too; without them the card runs at 50 MHz high speed. It passed on 2026-11-16:
+      7.3.4 through the 3518's own U-Boot, after a reboot from vendor 6.12, an SA64G card at SDR104
+      (`build/rebase/next2-first-userspace-journal.log`). Today's fails differ in five ways: a cold
+      power cycle, the generic U-Boot, 7.3.10, an SH64G card, dtx's tree. Next probe: on the unified
+      card, 6.1 first, then a reboot into next2; a pass names the cold start.
 
 ## High
 
