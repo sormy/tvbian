@@ -20,13 +20,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       board tree, no DDR blob. The eMMC's factory idbloader trains DRAM and loads the card's FIT; a
       step that needs the DDR init reads it from that idbloader, never from the image. First probed
       from the 3518's SD card, its eMMC still Android.
-- [ ] **Boot the Rockchip router on the 3518**: `src/rockchip-router`, the FIT's only firmware,
-      started by the box's own SPL as its BL31. It picks the SoC by the boot core's `MIDR_EL1` and
-      the GIC base in `CBAR_EL1`, copies that SoC's BL31 and U-Boot out of its table, and starts
-      that BL31; an unknown SoC parks it, and the box boots its eMMC once the card is out. Built and
-      checked on the host, RK3528 its only row; each SoC added is a row in the package's `socs`, its
-      two registers read on a box of it. Whether the Cortex-A55 has `CBAR_EL1` is unchecked: the
-      router reads it only on an A53 for now, so the RK356x and RK3588 park.
+- [ ] **Boot the Rockchip router on the 3518**: `src/u-boot-one`, the FIT's only firmware, started
+      by the box's own SPL as its BL31. It picks the SoC by the boot core's `MIDR_EL1` and the GIC
+      base in `CBAR_EL1`, copies that SoC's BL31 and U-Boot out of its table, and starts that BL31;
+      an unknown SoC parks it, and the box boots its eMMC once the card is out. Built and checked on
+      the host, RK3528 its only row; each SoC added is a row in the package's `socs`, its two
+      registers read on a box of it. Whether the Cortex-A55 has `CBAR_EL1` is unchecked: the router
+      reads it only on an A53 for now, so the RK356x and RK3588 park.
 - [ ] **`./build.sh image unified`, a card for every RK3528 box**: no board's files; the
       `rk35xx-next2` kernel, every radio's firmware, `u-boot-tvb-rockchip`'s FIT at sectors 16384
       and 20480, the rules blob in `/boot/dtcx`, an extlinux entry with no tree line, so it boots
