@@ -28,7 +28,7 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       registers read on a box of it. Whether the Cortex-A55 has `CBAR_EL1` is unchecked: the router
       reads it only on an A53 for now, so the RK356x and RK3588 park.
 - [ ] **`./build.sh image unified`, a card for every RK3528 box**: no board's files; the
-      `rk35xx-next2` kernel, every radio's firmware, `u-boot-tvb-rockchip`'s FIT at sectors 16384
+      `rk35xx-next2` kernel, every radio's firmware, `u-boot-one`'s Rockchip FIT at sectors 16384
       and 20480, the rules blob in `/boot/dtcx`, an extlinux entry with no tree line, so it boots
       the tree `dtcx` left at `$fdt_addr`, and the RK3528 boards' command line. No idbloader: the
       eMMC's factory one runs first.
