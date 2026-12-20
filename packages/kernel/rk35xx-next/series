@@ -48,3 +48,4 @@ linux/armbian/common/general-dw-wdt-6-keep-reset-deasserted-on-failed-resume.pat
 linux/armbian/common/general-dw-wdt-7-fail-suspend-if-reset-assert-fails.patch
 linux-vendor-rockchip/device-property-add-scoped-fwnode-child-node-iterators.patch
 linux-vendor-rockchip/6.12/auxdisplay-tm16xx-in-tree.patch
+linux/tvbian/common/mmc-recover-a-card-that-fails-the-uhs-voltage-switch.patch

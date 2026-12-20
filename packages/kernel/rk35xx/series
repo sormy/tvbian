@@ -49,3 +49,4 @@ linux/armbian/common/general-dw-wdt-7-fail-suspend-if-reset-assert-fails.patch
 linux-vendor-rockchip/lib-bitmap-add-bitmap-read-write.patch
 linux-vendor-rockchip/device-property-add-scoped-fwnode-child-node-iterators.patch
 linux-vendor-rockchip/auxdisplay-tm16xx-in-tree.patch
+linux/tvbian/common/mmc-recover-a-card-that-fails-the-uhs-voltage-switch.patch

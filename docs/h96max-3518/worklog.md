@@ -3116,3 +3116,40 @@ card once the same DDR blob was on its eMMC. The eMMC's FIT is 2026.10 again.
   released 6.1.172. Next probes, both hands-on: this box cold with the JC1S5/SA64G card (swaps the
   one variable that differed from November), and the socket's VDD measured during u-boot's E14
   toggle (whether E14 moves the rail at all on this PCB).
+
+## 2026-12-20 — the fallback patch: the card does not come back through power cycling
+
+- The patch under test, `mmc: recover a card that fails the UHS voltage switch`: `mmc_power_cycle`
+  holds the card off 10 ms instead of the spec's 1 ms floor, and `mmc_sd_get_cid` power cycles and
+  retries a card that goes silent after a switch attempt, once warned, until the retries run out —
+  then the S18R bit drops and the card initialises at high speed instead of the attach failing.
+  checkpatch --strict clean; applies to vendor 6.1 (develop-6.1) as it stands, and 6.18.44's copy of
+  both functions is identical to 7.3.10's. Wired into the rk35xx-next2, rk35xx and rk35xx-next
+  series; built `-0+local` and verified on the box.
+- The first test run never reached the kernel: the scp'd test kernel was invisible to u-boot. The
+  power cut came ~10 s after the copy, with the file still in the page cache — u-boot reads raw ext4
+  and does not replay the journal, so the file existed only to the running kernel. probe13 recovered
+  the box from the u-boot prompt it was already at (rm the properties, booti the shipped kernel,
+  login in 14 s), the file survived the journal replay, two `sync`s with a commit window between,
+  and probe12 re-ran. probe12 now checks "bytes read" after each load; sync before any power cut.
+- The second run (cold boot, `/boot/vmlinuz-uhs-fallback-test`, `#0+local`): the card healthy under
+  u-boot — SH64G, SD High Speed 50 MHz, SD 3.0, 59.5 GiB — and the switch attempt identical to the
+  trace boot: `request=1` at 1.576 s (ret=0, 1800000, UHS_REG 0x1), back to 3.3 V at 1.590 s.
+- Then the patch's loop ran exactly as written: "Busy; trying anyway" and command timeouts every
+  ~1.2 s; the one-shot warning **"Card silent after a failed voltage switch, power cycling"** at
+  6.249 s; power cycles every iteration (the request=0 probes on each power-up) — and the card never
+  answered again. Retries ran out: "Skipping voltage switch" at 26.872 s, the clean attempt failing
+  8 ms later (faster than the ~1.6 s an iteration had taken; mechanism not examined),
+  `-110 whilst initialising SD card` at 26.880 s, then the ladder: 300 kHz at 28.02 s,
+  `-22 whilst initialising SDIO card` at 32.58 s, "Card stuck being busy!" at 33.65 s, repeating to
+  ~39.2 s, then silence under `rootwait`. Log:
+  `build/logs/h96max-3518/20261220-uhs-fallback-test.log`.
+- The reading: the SH64G latches after a failed switch in a way more than ten 10 ms `vcc_sd` cycles
+  do not release. Either E1 does not electrically drive the socket, or the card latches regardless
+  of its supply. The patch does what it says — warns, retries, degrades the negotiation, hands a
+  dead card to the ladder instead of dying silently — but on this board and card no software path
+  reaches a mounted root. The two 👤 probes decide: a JC1S5/SA64G card in this box (a completed
+  switch indicts the SH64G), and the socket's VDD measured through the u-boot E1/E14 toggles (an
+  unmoving VDD indicts the wiring).
+- The box recovered with probe11 (login 21:18:59) and the test kernel was removed from the card's
+  /boot afterwards.

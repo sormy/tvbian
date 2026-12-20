@@ -496,3 +496,4 @@ linux/libreelec/rockchip/7.3/rockchip-0067-FROMLIST-v12-arm64-defconfig-enable-V
 linux/libreelec/rockchip/7.3/rockchip-0095-FROMLIST-v7-drm-rockchip-vop2-Recognise-10-12-bit-YU.patch
 linux/libreelec/rockchip/7.3/rockchip-0097-FROMLIST-v7-drm-bridge-dw-hdmi-qp-Implement-atomic_g.patch
 linux/libreelec/rockchip/7.3/rockchip-0132-FROMLIST-v7-arm64-dts-rockchip-Sort-nodes-properties.patch
+linux/tvbian/common/mmc-recover-a-card-that-fails-the-uhs-voltage-switch.patch
