@@ -1787,7 +1787,7 @@ for one comment per block produced invented ones. The file existed only to hold 
 `build.sh` emits `armbian-native.dts` as `header.dts` plus generated overrides and compiles that.
 This board's departures from its factory tree are now listed in its `header.dts`, checked against
 `armbian.patch`: the compatible ordering the Seekwave firmware naming depends on, the lima clock and
-interrupt names, ttyS0, the IR wake source, the watchdog, the sd-uhs-* removal, the LED rename, and
+interrupt names, ttyS0, the IR wake source, the watchdog, the sd-uhs-\* removal, the LED rename, and
 the dropped chosen/fiq-debugger.
 
 ### 2026-08-17 — same broken submission, same box, no ethernet
@@ -3025,3 +3025,94 @@ card once the same DDR blob was on its eMMC. The eMMC's FIT is 2026.10 again.
   committed tree; devfreq 800 MHz; `vdd_cpu` 914 mV.
 - 10 min of mesh draws, 94 runs, the GPU suspended between them: 48 °C at most, the draw still 36.4
   ms, no lima, SCMI or thermal line in `dmesg`.
+
+## 2026-12-20 — UHS voltage switch with the SH64G card
+
+- On the unified card's 3518 boot, next2 7.3.10 with an MMC-core diagnostic patch: Wi-Fi SDIO
+  released DAT0 within 1 µs after the 1.8 V switch; the SH64G SD card still held DAT0 low 100 ms
+  after the clock restarted. The card did not complete CMD11's voltage switch.
+- The MMC core's UHS-switch function and DesignWare `dw_mci_switch_voltage` in 7.3.6 match the
+  vendor 6.1 code in the relevant path. This does not establish whether 7.3.10 differs.
+- The v7.3.6-to-v7.3.10 stable diff has no changes in `mmc_set_uhs_voltage` or
+  `dw_mci_switch_voltage`. It moves clock-phase parsing earlier in `dw_mmc.c` for a SoCFPGA init
+  ordering bug; whether that affects this Rockchip host remains untested.
+- Mainline 7.3.6 has no RK3528 I/O-domain driver or RK3528 I/O-domain node. This is a candidate
+  cause, not yet established by a voltage measurement.
+- Diagnostic log: `mmc1` SDIO released DAT0 after 1 µs; `mmc2` SD remained busy after 100170 µs,
+  then timed out on CMD0. See `build/logs/h96max-3518/20261220-uhs-dat-probe.log`.
+- U-Boot identified `E1` as GPIO4 PA1, the board's active-low `vcc_sd` enable. It began as input
+  low; `gpio set E1` drove it high, `gpio clear E1` drove it low, with one second between them. The
+  7.3.10 kernel still failed SD initialization (`-110`, then `no support for card's volts`):
+  `build/logs/h96max-3518/20261220-uhs-vcc-cut.log`.
+- With the four `sd-uhs-*` properties removed from the U-Boot tree, the same kernel booted the card
+  as high-speed SDXC and reached `tvbian login:`:
+  `build/logs/h96max-3518/20261220-uhs-high-speed-recovery.log`.
+- A stale card state from the prior boot does not explain the switch failure: it remains after a
+  one-second card-supply cutoff. Next probe: measure the SD pad supply and DAT/CMD levels during
+  CMD11, then compare them with a working UHS switch.
+
+## 2026-12-20 — toggling the rail GPIOs in u-boot changes nothing the card shows
+
+- Recovery over serial, twice: `fdt rm /soc/mmc@ffc30000 sd-uhs-*` (×4) in u-boot, menu choice 1
+  (l0, the shipped Dec-19 7.3.10). Clean boot, no switch attempt in `dmesg`, SH64G at HS 49.8 MHz /
+  3.30 V, root on SD; the Wi-Fi SDIO sits at SDR104 198 MHz, its CMD11 needing no regulator. This
+  entry first read the 0x7cebc000 handoff as extlinux loading a card DTB file that never reached the
+  kernel's tree; both halves were wrong — the conf carries no FDT line, and the handoff is U-Boot
+  relocating the translated tree, edits included. The next entry shows it.
+- In u-boot with the card enumerated (SH64G, HS 50 MHz, 4-bit, SD 3.0): `gpio clear E14` (gpio 142,
+  the `vccio_sd` select) → `mmc rescan` → the card enumerates identically; `gpio set E14` →
+  identical; a one-second `vcc_sd` cutoff via E1 → identical. The toggles have no _observable_
+  electrical effect on the card. Two readings survive: E14 does not drive the card's rail at all, or
+  the rail moves the card VDD and the SoC's SD pads together and 50 MHz keeps working at 1.8 V. A
+  running card whose one side alone moved would lose 3.3 V-signalling comms.
+- The topology that makes the question sharp: the SoC's SD pads are GPIO2 bank (RK_PA0–PA5,
+  `pcfg_pull_up_drv_level_2` in factory and mainline pinctrl alike); both rail GPIOs are GPIO4 — E14
+  (RK_PB6) drives `vccio_sd` (regulator-gpio, ACTIVE_HIGH, 1.8 V state → 0, 3.3 V → 1, vin
+  `vcc5v0_sys`), E1 (RK_PA1) enables `vcc_sd` (ACTIVE LOW, vin `vcc_3v3_s3`). Which rail powers the
+  GPIO2 bank's VCCIO is board hardware that no tree describes.
+- The live tree is dtx-translated to the mainline layout: `/soc/mmc@ffbf0000` (eMMC,
+  `mmc-hs200-1_8v`), `/soc/mmc@ffc20000` (Wi-Fi SDIO, `sd-uhs-sdr104`, `mmc-pwrseq`, no vqmmc),
+  `/soc/mmc@ffc30000` (SD); regulators top-level with hyphenated names (`vcc-sd`, `vccio-sd`).
+  u-boot `fdt rm` works on those paths.
+- Serial log: `build/logs/h96max-3518/20261220-uboot-gpio-toggle.log`.
+
+## 2026-12-20 — the cold-boot trace, and the card DTB that never existed
+
+- First clean cold-boot capture (probe10: a 150 s listener on the M2 Plus serial, the box
+  strip-cycled at 20:49; its 10 s kicks missed the 2–3 s autoboot countdown, extlinux auto-selected
+  the trace entry, and the box hung on the same SD death). The switch attempt at kernel time: card
+  identified at 400 kHz; at 1.622 s `request=1` →
+  `regulator-ret=0 vqmmc-now=1800000 UHS_REG-after=0x1` — the regulator-gpio toggled to the 1.8 V
+  state and the pad register was set, everything the tree asks for. At 1.636 s (14 ms later) the
+  core fell back to `request=0`. "Busy; trying anyway" at 2.17 s, a command timeout at 2.90 s,
+  `-110 whilst initialising SD card` at 2.93 s; the retry ladder died the same way (300 kHz, then
+  200 kHz: "Card stuck being busy!", `-22`), and the last kernel line is at 13.07 s — silence after,
+  the root device never appearing under `rootwait`. Log:
+  `build/logs/h96max-3518/20261220-uhs-cold-boot-trace.log`.
+- `regulator-ret=1` means "already at the target voltage, no switch happened" (7.3.6
+  `drivers/mmc/core/regulator.c`) — benign, on every `request=0` probe at 3.3 V. The Wi-Fi SDIO
+  completed SDR104 in the same boot with its vqmmc IS_ERR (`-19`): that slot's pad bank is 1.8 V in
+  hardware and needs no rail switch.
+- The two probes before it failed on the serial side, not the box: the port opened after the box had
+  already booted and hung (probe8), and the FTDI adapter re-enumerated at 20:49–20:50 — back-power
+  through the UART pin during the strip-off is the likely cause, unproven (probe9).
+- probe11 recovered the box and settled the tree question. At the u-boot prompt: the dtx tree's
+  `/vccio-sd` is E14 (gpio4, pin 14), states `<1800000 0 3300000 1>` — identical to the factory and
+  repo trees; the card's extlinux.conf carries no FDT line in any entry. `fdt rm` of the four
+  properties the tree carries (ddr50 absent: `FDT_ERR_NOTFOUND`), `booti` on `${fdt_addr}`: login in
+  13 s, SD at HS 49.8 MHz / 3.30 V, the live tree without the properties. Log:
+  `build/logs/h96max-3518/20261220-uhs-recovery-probe11.log`.
+- The "card's own DTB, 97,857 B, provenance unknown" was a misread of U-Boot's handoff.
+  `Loading Device Tree to 7cebc000` (extlinux flow) and `to 7bd3e000` (manual `booti`) relocate the
+  same dtx-translated tree — 0x17E41 = 97,857 B in both — to the top of DRAM for the kernel handoff.
+  The kernel's machine model ("Rockchip RK3518 EVB1 DDR4 V10 Board") is the factory tree's, carried
+  through the translation. No DTB file is loaded on this chain; the repo's 99,023 B `board.dtb` is
+  not involved.
+- The failure is now fully deterministic and the card-marginal theory is dead: all 7 boots without
+  the rm attempted the switch and died `-110` (dat-probe, vcc-cut, 100 ms ×2, trace ×2,
+  uhsreg-first); all 8 with it enumerated HS and logged in. The card always asserts UHS. What
+  remains is physical, and November sharpens it: the JC1S5 completed this same switch on vendor
+  6.1.172 (SDR104, 40/40 warm, 60.0 MB/s), while the SH64G does not complete it on 7.3.10 or on
+  released 6.1.172. Next probes, both hands-on: this box cold with the JC1S5/SA64G card (swaps the
+  one variable that differed from November), and the socket's VDD measured during u-boot's E14
+  toggle (whether E14 moves the rail at all on this PCB).

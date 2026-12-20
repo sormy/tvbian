@@ -4,15 +4,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Critical
 
-- [ ] **An SD card cold-booted on the 3518 through the unified card's chain fails its 1.8 V switch,
-      on 6.1 as on next2**: the card holds DAT0 low after CMD11, and next2's power cycle, 4 ms long,
-      does not free it, so the root never appears. Any `sd-uhs-*` mode does it; without them the
-      card runs at 50 MHz high speed. Released 6.1.172 on its own tree fails the same way (serial,
-      2026-12-20). Every pass started from a card another kernel had switched: next2 by kexec from
-      6.1, and 7.3.4 after a reboot from vendor 6.12 through the board's own U-Boot (2026-11-16, an
-      SA64G card). Today's chain differs: the vendor SPL on a stock eMMC, the generic U-Boot, an
-      SH64G card. Next probe: this card cold through the board's own loader, then the SA64G card
-      through this chain.
+- [ ] **The RK3528 SD UHS switch leaves the SH64G card holding DAT0**: the 3518's SD root fails
+      deterministically with `sd-uhs-*` in the tree (7 of 7 boots died `-110`, 8 of 8 without them
+      booted at 50 MHz), on 7.3.10 and released 6.1.172 alike, while the framework does everything
+      the tree asks. The same switch completed on a JC1S5 card in November. 👤 Probes: cold-boot
+      with the JC1S5/SA64G card — the one variable that differed — and measure the socket's VDD
+      during u-boot's E14 toggle. Details and logs: `docs/h96max-3518/worklog.md`.
 
 ## Medium
 

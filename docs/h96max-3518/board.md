@@ -270,9 +270,14 @@ comes up native: the vendor PHY computes its PLL for any rate up to 600 MHz. ✅
 unset in the factory tree: about 1 ms, too short to restart the chip. 200 ms in `sdio-pwrseq`: 10
 warm reboots of 10 with `wlan0`.
 
-✅ **The SD root comes back at SDR104**, 40 warm reboots of 40 with `sd-uhs-*` in the tree. The root
-loss that once had UHS stripped was seen under Armbian's stack; the disproven tree changes are in
-`dtb.md`, the history in `worklog.md`.
+❌ **The SD root fails during the UHS voltage switch** on the SH64G card: next2 7.3.10 left DAT0 low
+100 ms after CMD11; released 6.1.172 also failed to enumerate the card (2026-12-20). Deterministic:
+7 of 7 boots with `sd-uhs-*` in the tree attempted the switch and died; 8 of 8 with them removed
+enumerated at high speed and logged in — the removal reaches the kernel (U-Boot relocates the
+translated tree to the kernel whatever the extlinux conf says). A one-second `vcc_sd` cutoff and the
+u-boot E14/E1 toggles did not change what the card shows. The earlier JC1S5 pass at SDR104 (40/40
+warm reboots, vendor 6.1.172, November) completed the same switch. Logs and probe details are in
+`worklog.md`.
 
 ## Serial console
 
