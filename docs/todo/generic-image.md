@@ -52,6 +52,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **An SDIO card's IDs in mainline U-Boot**, a patch sent upstream: `mmc` identifies an SDIO
       card (CMD5, CMD3, CMD7) and reads each function's vendor and device from its CIS (CMD52).
       Mainline U-Boot stops at an SDIO card today.
+- [ ] **The SWT6621S's antenna as a fact on an unknown box**: `swt6621s.bt_antenna=alone` or
+      `=shared` picks the chip's NV file, and only `BOARD_FACTS` sets it; the unified card passes no
+      facts. The stock Android loads `SWT6621S_NV_SDIO.bin`, a copy of the `_ALONE` or `_SHARE`
+      file, from its vendor partition. Next probe: where that file sits on the 3518D's eMMC, and
+      whether U-Boot can read it there.
 - [ ] ⚡ **Nothing leaves the tree unreported.** Three removals write no report entry today: a
       defaults or facts line set to `none` (`defaults.c`'s `set()`: the RK3528's `bootargs` and
       `support-multi-area`, the M20's `cap-sdio-irq` while that rule was live), the LED rule's
