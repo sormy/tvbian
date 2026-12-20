@@ -2,11 +2,13 @@
 /* The stock kernel tree, where each vendor's eMMC keeps it, and sys_config's where kept apart. */
 
 #include <libfdt.h>
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "disk.h"
 #include "dtx.h"
+#include "vendor.h"
 
 /* Allwinner: the boot package its boot0 loads, and the copy it falls back to */
 static const uint64_t SUNXI_PACKAGES[] = { 24576 * SECTOR, 32800 * SECTOR };
@@ -41,9 +43,7 @@ static const char RESOURCE_ENTRY_MAGIC[] = "ENTR";
 #define RESOURCE_ENTRY_HEADER 268
 static const char RESOURCE_TREE[] = "rk-kernel.dtb";
 
-/* Amlogic: the reserved partition at 36 MiB, its tree 4 MiB in and the copy after it */
-#define RESERVED_AT (36ULL << 20)
-static const char RESERVED_MAGIC[] = "MPT";
+/* Amlogic: the reserved partition, opening with the MPT, its tree 4 MiB in and the copy after it */
 static const uint64_t AMLOGIC_TREES[] = { 4ULL << 20, (4ULL << 20) + (256 << 10) };
 #define AMLOGIC_TREE_SIZE (256 << 10)
 #define MULTI_MAX (2 << 20)
@@ -58,6 +58,10 @@ static const char MULTI_MAGIC[] = "AML_";
 #define MULTI_MAX_ENTRIES 64
 /* the version whose entries are soc, platform and variant */
 #define MULTI_SUPPORTED 2
+/* stock Android names the platform stock U-Boot picks by */
+static const char BUILD_PROP[] = "/build.prop";
+static const char PLATFORM_KEY[] = "ro.board.platform=";
+#define BUILD_PROP_MAX (64 << 10)
 
 /* A tree at `at`, inside a container's limit bytes, copied into out and checked there: a tree
    inside a container need not sit where libfdt can read it. */
@@ -232,36 +236,62 @@ static void multi_name(const unsigned char *field, char *name)
 	name[length] = '\0';
 }
 
-static int multi_entry(const unsigned char *multi, size_t length, const char *soc,
-		       const char *ram, void *out, size_t size)
+/* What picks a multi-DTB entry, as stock U-Boot does: SoC, platform and RAM. */
+struct pick {
+	const char *soc, *ram;
+	char platform[MULTI_NAME_SIZE + 1];
+};
+
+/* The entries matching pick, the platform too where with_platform; the last one in *found. */
+static uint32_t multi_matches(const unsigned char *multi, uint32_t count, const struct pick *pick,
+			      bool with_platform, const unsigned char **found)
 {
-	uint32_t count = le32(multi + MULTI_COUNT), found = 0, offset = 0, limit = 0;
+	uint32_t matches = 0;
+
+	for (uint32_t i = 0; i < count; i++) {
+		const unsigned char *entry = multi + MULTI_ENTRIES + i * MULTI_ENTRY_SIZE;
+		char soc[MULTI_NAME_SIZE + 1], platform[MULTI_NAME_SIZE + 1];
+		char variant[MULTI_NAME_SIZE + 1];
+
+		multi_name(entry, soc);
+		multi_name(entry + MULTI_NAME_SIZE, platform);
+		multi_name(entry + 2 * MULTI_NAME_SIZE, variant);
+		if (!strcmp(soc, pick->soc) && !strcmp(variant, pick->ram) &&
+		    (!with_platform || !strcmp(platform, pick->platform))) {
+			matches++;
+			*found = entry;
+		}
+	}
+	return matches;
+}
+
+static int multi_entry(const unsigned char *multi, size_t length, const struct pick *pick,
+		       void *out, size_t size)
+{
+	uint32_t count = le32(multi + MULTI_COUNT), matches = 0, offset, limit;
+	const unsigned char *entry = NULL;
 
 	if (le32(multi + MULTI_VERSION) != MULTI_SUPPORTED || count > MULTI_MAX_ENTRIES ||
 	    MULTI_ENTRIES + count * MULTI_ENTRY_SIZE > length)
 		return DTX_NO_STOCK;
-	for (uint32_t i = 0; soc && ram && i < count; i++) {
-		const unsigned char *entry = multi + MULTI_ENTRIES + i * MULTI_ENTRY_SIZE;
-		char entry_soc[MULTI_NAME_SIZE + 1], variant[MULTI_NAME_SIZE + 1];
-
-		multi_name(entry, entry_soc);
-		multi_name(entry + 2 * MULTI_NAME_SIZE, variant);
-		if (!strcmp(entry_soc, soc) && !strcmp(variant, ram)) {
-			found++;
-			offset = le32(entry + MULTI_ENTRY_DATA);
-			limit = le32(entry + MULTI_ENTRY_DATA + 4);
-		}
-	}
-	if (found != 1)
+	if (!pick->soc || !pick->ram)
 		return DTX_NO_ENTRY;
+	if (*pick->platform)
+		matches = multi_matches(multi, count, pick, true, &entry);
+	if (!matches)
+		matches = multi_matches(multi, count, pick, false, &entry);
+	if (matches != 1)
+		return DTX_NO_ENTRY;
+	offset = le32(entry + MULTI_ENTRY_DATA);
+	limit = le32(entry + MULTI_ENTRY_DATA + 4);
 	if (offset > length || limit > length - offset)
 		return DTX_NO_STOCK;
 	return copy_tree(multi + offset, limit, out, size);
 }
 
 /* One copy of the tree: gzip or not, one tree or a multi-DTB. */
-static int amlogic_copy(const unsigned char *stored, unsigned char *multi, const char *soc,
-			const char *ram, const struct dtx_disk *disk, void *out, size_t size)
+static int amlogic_copy(const unsigned char *stored, unsigned char *multi, const struct pick *pick,
+			const struct dtx_disk *disk, void *out, size_t size)
 {
 	const unsigned char *tree = stored;
 	long length = AMLOGIC_TREE_SIZE;
@@ -273,28 +303,60 @@ static int amlogic_copy(const unsigned char *stored, unsigned char *multi, const
 		tree = multi;
 	}
 	if (!memcmp(tree, MULTI_MAGIC, strlen(MULTI_MAGIC)))
-		return multi_entry(tree, length, soc, ram, out, size);
+		return multi_entry(tree, length, pick, out, size);
 	return copy_tree(tree, length, out, size);
+}
+
+/* The platform stock Android's build.prop names, or "" where it names none that fits. */
+static void stock_platform(const struct dtx_disk *disk, char *platform)
+{
+	char *prop = malloc(BUILD_PROP_MAX + 1);
+	size_t length, keep;
+	const char *at;
+
+	*platform = '\0';
+	if (!prop || vendor_file(disk, BUILD_PROP, prop, BUILD_PROP_MAX, &length)) {
+		free(prop);
+		return;
+	}
+	prop[length] = '\0';
+	at = prop;
+	while (at && strncmp(at, PLATFORM_KEY, strlen(PLATFORM_KEY))) {
+		at = strchr(at, '\n');
+		if (at)
+			at++;
+	}
+	if (at) {
+		at += strlen(PLATFORM_KEY);
+		keep = strcspn(at, "\r\n");
+		if (keep <= MULTI_NAME_SIZE) {
+			memcpy(platform, at, keep);
+			platform[keep] = '\0';
+		}
+	}
+	free(prop);
 }
 
 static int amlogic(const struct dtx_disk *disk, const char *soc, const char *ram, void *out,
 		   size_t size)
 {
-	unsigned char magic[sizeof(RESERVED_MAGIC)], *stored, *multi;
-	int err = read_at(disk, RESERVED_AT, magic, sizeof(magic));
+	unsigned char magic[sizeof(MPT_MAGIC)], *stored, *multi;
+	struct pick pick = { .soc = soc, .ram = ram };
+	int err = read_at(disk, MPT_AT, magic, sizeof(magic));
 
 	if (err)
 		return err;
-	if (memcmp(magic, RESERVED_MAGIC, sizeof(RESERVED_MAGIC)))
+	if (memcmp(magic, MPT_MAGIC, sizeof(MPT_MAGIC)))
 		return DTX_NO_STOCK;
+	stock_platform(disk, pick.platform);
 	stored = malloc(AMLOGIC_TREE_SIZE);
 	multi = malloc(MULTI_MAX);
 	err = stored && multi ? DTX_NO_STOCK : DTX_NO_MEMORY;
 	for (size_t i = 0; err == DTX_NO_STOCK && i < sizeof(AMLOGIC_TREES) / sizeof(*AMLOGIC_TREES);
 	     i++) {
-		err = read_at(disk, RESERVED_AT + AMLOGIC_TREES[i], stored, AMLOGIC_TREE_SIZE);
+		err = read_at(disk, MPT_AT + AMLOGIC_TREES[i], stored, AMLOGIC_TREE_SIZE);
 		if (!err)
-			err = amlogic_copy(stored, multi, soc, ram, disk, out, size);
+			err = amlogic_copy(stored, multi, &pick, disk, out, size);
 	}
 	free(stored);
 	free(multi);

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
- * A file in a stock Android's vendor partition: a logical partition of the GPT's super, as
- * Android's liblp lays it out, holding ext4. Only what Android writes is read: linear extents,
- * extent-mapped inodes of depth 0; anything else is no stock.
+ * A file in a stock Android's vendor partition, holding ext4: a logical partition of the GPT's
+ * super, as Android's liblp lays it out, or the Amlogic MPT's own. Only what Android writes is
+ * read: linear extents, extent-mapped inodes of depth 0; anything else is no stock.
  */
 
 #include <stdlib.h>
@@ -152,7 +152,19 @@ static int lp_extents(const struct dtx_disk *disk, uint64_t super, uint64_t tabl
 	return DTX_OK;
 }
 
-/* The vendor partition's extents, from super's liblp metadata. */
+/* The MPT's vendor partition, one extent. */
+static int mpt_volume(const struct dtx_disk *disk, struct volume *v)
+{
+	int err = mpt_partition(disk, VENDOR_PARTITION, &v->at[0], &v->length[0]);
+
+	if (err || !v->length[0])
+		return err ? err : DTX_NO_STOCK;
+	v->disk = disk;
+	v->count = 1;
+	return DTX_OK;
+}
+
+/* The vendor partition's extents, from super's liblp metadata, or else the MPT's. */
 static int vendor_volume(const struct dtx_disk *disk, struct volume *v)
 {
 	unsigned char header[LP_HEADER_MAX], partition[LP_PARTITION_SIZE];
@@ -161,7 +173,7 @@ static int vendor_volume(const struct dtx_disk *disk, struct volume *v)
 	int err = gpt_partition(disk, SUPER_PARTITION, &super);
 
 	if (err || !super)
-		return err ? err : DTX_NO_STOCK;
+		return err ? err : mpt_volume(disk, v);
 	err = read_at(disk, super + LP_METADATA_AT, header, sizeof(header));
 	if (err)
 		return err;

@@ -2,6 +2,7 @@
 /* dtx_stock on synthetic disks: each vendor's layout, its fallbacks and refusals. */
 
 #include <libfdt.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <zlib.h>
@@ -19,6 +20,17 @@
 #define PAGE 2048u
 #define RESERVED (36u << 20)
 #define AMLOGIC_TREE (RESERVED + (4u << 20))
+/* the MPT's vendor partition: a 1 KiB-block ext4 holding /build.prop */
+#define VENDOR (44u << 20)
+#define VENDOR_SIZE (16u << 10)
+#define BLOCK 1024u
+#define INODE_SIZE 256u
+#define INODES_PER_GROUP 16u
+#define INODE_TABLE_BLOCK 3u
+#define ROOT 2u
+#define BUILD_PROP 12u
+#define ROOT_BLOCK 7u
+#define BUILD_PROP_BLOCK 8u
 
 static unsigned char *disk;
 /* libfdt reads a tree only at an 8-byte boundary */
@@ -49,6 +61,12 @@ static long gunzip(const void *in, size_t in_size, void *to, size_t to_size)
 }
 
 static const struct dtx_disk DISK = { read_disk, gunzip, NULL };
+
+static void put16(unsigned char *at, uint16_t value)
+{
+	at[0] = value;
+	at[1] = value >> 8;
+}
 
 static void put32(unsigned char *at, uint32_t value)
 {
@@ -185,7 +203,7 @@ static void test_rockchip(void)
 	CHECK(stock(NULL, NULL, OUT_SIZE) == DTX_NO_STOCK);
 }
 
-/* One AML_ v2 container of two entries, each this tree. */
+/* One AML_ v2 container of two entries, each a tree whose model is its platform. */
 static size_t multi_dtb(unsigned char *at, const char *second_soc)
 {
 	const char *socs[] = { "gxlx2", second_soc }, *platforms[] = { "p291", "p271" };
@@ -208,6 +226,7 @@ static size_t multi_dtb(unsigned char *at, const char *second_soc)
 		}
 		put32(entry + 48, first + i * TREE_ROOM);
 		put32(entry + 52, TREE_ROOM);
+		make_tree(platforms[i]);
 		memcpy(at + first + i * TREE_ROOM, tree, fdt_totalsize(tree));
 	}
 	return 0x200 + 2 * TREE_ROOM;
@@ -219,6 +238,86 @@ static void reserved(void)
 	memcpy(disk + RESERVED, "MPT", 4);
 }
 
+static unsigned char *inode(uint32_t number)
+{
+	return disk + VENDOR + INODE_TABLE_BLOCK * BLOCK + (number - 1) * INODE_SIZE;
+}
+
+/* An inode whose one extent maps block 0 of the file to block. */
+static void file(uint32_t number, uint16_t mode, uint32_t size, uint32_t block)
+{
+	unsigned char *at = inode(number), *head = at + 40;
+
+	put16(at, mode);
+	put32(at + 4, size);
+	put32(at + 32, 0x80000);
+	put16(head, 0xf30a);
+	put16(head + 2, 1);
+	put16(head + 4, 4);
+	put16(head + 12 + 4, 1);
+	put32(head + 12 + 8, block);
+}
+
+static void dirent(unsigned char *dir, uint32_t *at, uint32_t number, const char *name, bool last)
+{
+	uint16_t record = last ? BLOCK - *at : (8 + strlen(name) + 3) & ~3u;
+
+	put32(dir + *at, number);
+	put16(dir + *at + 4, record);
+	dir[*at + 6] = strlen(name);
+	memcpy(dir + *at + 8, name, strlen(name));
+	*at += record;
+}
+
+/* The MPT's vendor partition holding /build.prop, its text prop. */
+static void vendor(const char *prop)
+{
+	unsigned char *table = disk + RESERVED, *entry = table + 0x18, *sb = disk + VENDOR + BLOCK;
+	unsigned char *root = disk + VENDOR + ROOT_BLOCK * BLOCK;
+	uint32_t at = 0;
+
+	put32(table + 0x10, 1);
+	memcpy(entry, "vendor", 7);
+	put64(entry + 16, VENDOR_SIZE);
+	put64(entry + 24, VENDOR);
+	put32(sb + 20, 1);
+	put32(sb + 40, INODES_PER_GROUP);
+	put16(sb + 56, 0xef53);
+	put16(sb + 88, INODE_SIZE);
+	put32(disk + VENDOR + 2 * BLOCK + 8, INODE_TABLE_BLOCK);
+	file(ROOT, 0x41ed, BLOCK, ROOT_BLOCK);
+	dirent(root, &at, ROOT, ".", false);
+	dirent(root, &at, ROOT, "..", false);
+	dirent(root, &at, BUILD_PROP, "build.prop", true);
+	file(BUILD_PROP, 0x81a4, strlen(prop), BUILD_PROP_BLOCK);
+	memcpy(disk + VENDOR + BUILD_PROP_BLOCK * BLOCK, prop, strlen(prop));
+}
+
+/* Two entries of one SoC and RAM, told apart by the platform stock Android's build.prop names. */
+static void test_amlogic_platform(void)
+{
+	reserved();
+	multi_dtb(disk + AMLOGIC_TREE, "gxlx2");
+	vendor("my.ro.board.platform=p291\nro.board.platform=p271\nro.build.type=user\n");
+	CHECK(stock("gxlx2", "2g", OUT_SIZE) == DTX_OK);
+	CHECK_TEXT(model(), "p271");
+
+	vendor("ro.board.platform=p291");
+	CHECK(stock("gxlx2", "2g", OUT_SIZE) == DTX_OK);
+	CHECK_TEXT(model(), "p291");
+
+	vendor("ro.board.platform=p999\n");
+	CHECK(stock("gxlx2", "2g", OUT_SIZE) == DTX_NO_ENTRY);
+	vendor("ro.board.platform=p271-and-far-too-long\n");
+	CHECK(stock("gxlx2", "2g", OUT_SIZE) == DTX_NO_ENTRY);
+
+	reserved();
+	multi_dtb(disk + AMLOGIC_TREE, "gxl");
+	vendor("ro.board.platform=p999\n");
+	CHECK(stock("gxlx2", "2g", OUT_SIZE) == DTX_OK);
+	CHECK_TEXT(model(), "p291");
+}
+
 static void test_amlogic(void)
 {
 	unsigned char multi[0x200 + 2 * TREE_ROOM];
@@ -226,11 +325,10 @@ static void test_amlogic(void)
 	uLongf packed;
 	z_stream stream = { 0 };
 
-	make_tree("multi");
 	reserved();
 	multi_dtb(disk + AMLOGIC_TREE, "gxl");
 	CHECK(stock("gxlx2", "2g", OUT_SIZE) == DTX_OK);
-	CHECK_TEXT(model(), "multi");
+	CHECK_TEXT(model(), "p291");
 	CHECK(stock("gxlx2", "1g", OUT_SIZE) == DTX_NO_ENTRY);
 	CHECK(stock(NULL, NULL, OUT_SIZE) == DTX_NO_ENTRY);
 
@@ -251,7 +349,7 @@ static void test_amlogic(void)
 	deflateEnd(&stream);
 	CHECK(packed > 0);
 	CHECK(stock("gxlx2", "2g", OUT_SIZE) == DTX_OK);
-	CHECK_TEXT(model(), "multi");
+	CHECK_TEXT(model(), "p291");
 }
 
 static void test_nothing(void)
@@ -269,6 +367,7 @@ int main(void)
 	test_sunxi_config();
 	test_rockchip();
 	test_amlogic();
+	test_amlogic_platform();
 	test_nothing();
 	free(disk);
 	DONE();

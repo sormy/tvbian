@@ -271,6 +271,14 @@ The owner chose hardware alone for the SoC: an ATAG is the loader's word, a regi
 - Wrong turn: reading the partition with `dd bs=1M skip=` from `xz -dc` gave zeros: `dd` takes a
   pipe's short reads as blocks. `head -c` then `tail -c` reads it whole.
 
+- dtx now picks by SoC, platform and RAM. On the M20 backup's first 1.8 GiB, through its `vendor`:
+  `vendor_file` reads the 4135-byte `/build.prop`, `dtx stock … gxlx2 2g` gives entry 5, equal to
+  `factory_board.dtb`, and `gxlx2 1g` gives `gxlx2_p291_1g`.
+- `src/dtx/tests/test_backups.c` replays the reads `dtx_stock` and `dtx_stock_facts` made on five
+  factory images (M20, 3518, 3518D, H313, TX1): 296 KB of fixtures, a read not recorded failing.
+  `dtx_stock_config` is left out: on both Allwinner images it searches two 1 MiB `u-boot` items to
+  find no packed `sys_config`, and no backup has one.
+
 ## 2026-12-19 — where Linux installs keep the device tree
 
 Read from each distribution's image builder, not from an image (`armbian/build` main, `LibreELEC.tv`

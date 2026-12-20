@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-/* Reading a stock eMMC: its little-endian fields and its GPT partitions. */
+/* Reading a stock eMMC: its little-endian fields, its GPT and Amlogic MPT partitions. */
 
 #include <stdbool.h>
 #include <string.h>
@@ -14,6 +14,15 @@
 #define GPT_ENTRY_FIRST 32
 #define GPT_ENTRY_NAME 56
 #define GPT_NAME_CHARS 36
+
+const char MPT_MAGIC[] = "MPT";
+#define MPT_COUNT 0x10
+#define MPT_ENTRIES 0x18
+#define MPT_ENTRY_SIZE 40
+#define MPT_MAX_ENTRIES 32
+#define MPT_NAME_SIZE 16
+#define MPT_ENTRY_LENGTH 16
+#define MPT_ENTRY_OFFSET 24
 
 uint16_t le16(const unsigned char *at)
 {
@@ -69,3 +78,26 @@ int gpt_partition(const struct dtx_disk *disk, const char *want, uint64_t *start
 	return DTX_OK;
 }
 
+int mpt_partition(const struct dtx_disk *disk, const char *want, uint64_t *start,
+		  uint64_t *length)
+{
+	unsigned char table[MPT_ENTRIES + MPT_MAX_ENTRIES * MPT_ENTRY_SIZE];
+	int err = read_at(disk, MPT_AT, table, sizeof(table));
+	uint32_t count = le32(table + MPT_COUNT);
+
+	*start = *length = 0;
+	if (err)
+		return err;
+	if (memcmp(table, MPT_MAGIC, sizeof(MPT_MAGIC)) || count > MPT_MAX_ENTRIES)
+		return DTX_OK;
+	for (uint32_t i = 0; i < count; i++) {
+		const unsigned char *entry = table + MPT_ENTRIES + i * MPT_ENTRY_SIZE;
+
+		if (!strncmp((const char *)entry, want, MPT_NAME_SIZE)) {
+			*start = le64(entry + MPT_ENTRY_OFFSET);
+			*length = le64(entry + MPT_ENTRY_LENGTH);
+			return DTX_OK;
+		}
+	}
+	return DTX_OK;
+}

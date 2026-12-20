@@ -29,6 +29,7 @@ make -C src/dtx test            # the C unit tests
 python3 -m unittest tests.test_dtx   # the unit tests, and parity on a fixture
 tests/dtx_boards.py [board...]   # parity on every board's factory tree
 tests/dtx_stock.py [board...]    # the stock tree in every backup/ image is factory_board.dtb
+src/dtx/tests/test_backups record <disk.img> src/dtx/tests/backups/<board>.reads.gz [<soc> <ram>]
 ```
 
 ```sh
@@ -54,11 +55,11 @@ src/dtx/dtx facts emmc.img                             # host: the facts stock's
 fits its container. Of an installed box's eMMC, only Allwinner's boot package survives `tvb-install`
 (the H313's, ✅): a Rockchip install replaces the GPT and an Amlogic one the DTB in `reserved`.
 
-| Vendor    | Where                                                                    | The tree                             |
-| --------- | ------------------------------------------------------------------------ | ------------------------------------ |
-| Allwinner | boot package (`sunxi-package`) at sector 24576, its copy at 32800        | item `dtb`                           |
-| Rockchip  | the GPT's `boot`: Android boot image to v2, its second stage an `RSCE`   | entry `rk-kernel.dtb`                |
-| Amlogic   | `reserved` at 36 MiB (`MPT`), 4 MiB in, its copy 256 KiB on; gzip or not | the multi-DTB's entry by SoC and RAM |
+| Vendor    | Where                                                                    | The tree                                    |
+| --------- | ------------------------------------------------------------------------ | ------------------------------------------- |
+| Allwinner | boot package (`sunxi-package`) at sector 24576, its copy at 32800        | item `dtb`                                  |
+| Rockchip  | the GPT's `boot`: Android boot image to v2, its second stage an `RSCE`   | entry `rk-kernel.dtb`                       |
+| Amlogic   | `reserved` at 36 MiB (`MPT`), 4 MiB in, its copy 256 KiB on; gzip or not | the multi-DTB's entry by SoC, platform, RAM |
 
 A tree kept as a file by a Linux install (Armbian, LibreELEC, TVBian) is not found yet: the goal is
 that U-Boot reads it by its boot config and dtx translates it like any other
@@ -71,8 +72,11 @@ in a tree packed inside item `u-boot`, 4-byte aligned, which `dtx_stock_config` 
 its unit address dropped; a pin on its bank's controller by the conf's `config-pins`.
 
 An Amlogic multi-DTB (`AML_`, version 2) names each entry by SoC, platform and variant, its RAM.
-Stock U-Boot picks one by a name built into it; dtx takes the SoC and the RAM size and refuses
-anything but one match. The M20's stock U-Boot logs its pick: `gxlx2`, `p291`, `2g`.
+Stock U-Boot picks one by SoC and platform built into it and the RAM it measures; the M20's logs
+`gxlx2`, `p291`, `2g`. dtx takes the SoC and the RAM size from its caller and the platform from
+stock Android's `/build.prop` (`ro.board.platform`) in the MPT's `vendor`, and refuses anything but
+one match. Where no entry has that platform, or `build.prop` names none, it matches SoC and RAM
+alone.
 
 ## Facts from stock files
 
@@ -94,12 +98,15 @@ dtx is right when it writes the tree `translate.py` writes. Both run on the same
 `canonical.py` compares the two compiled trees: equal but for phandle numbers. The reports compare
 entry by entry, without the value text after `=`, which only dtxpy's decompile can give.
 
-| Test                  | Covers                                                                        |
-| --------------------- | ----------------------------------------------------------------------------- |
-| `tests/test_rules.c`  | patterns as vocabulary.py's regexes match, `fill`, globs                      |
-| `tests/test_tree.c`   | unit addresses, dtc's string guess, a blob round trip                         |
-| `tests/test_dtx.py`   | a fixture through both translators: tree, report, detection                   |
-| `tests/dtx_boards.py` | every board's factory tree through both; needs our `dtc`, the fetched headers |
+| Test                   | Covers                                                                                                    |
+| ---------------------- | --------------------------------------------------------------------------------------------------------- |
+| `tests/test_rules.c`   | patterns as vocabulary.py's regexes match, `fill`, globs                                                  |
+| `tests/test_tree.c`    | unit addresses, dtc's string guess, a blob round trip                                                     |
+| `tests/test_stock.c`   | each vendor's stock layout on synthetic disks, the multi-DTB pick                                         |
+| `tests/test_facts.c`   | the SWT6621S antenna through liblp and ext4, synthetic                                                    |
+| `tests/test_backups.c` | the stock readers on the reads real factory eMMCs served, kept in `tests/backups/`: a read not kept fails |
+| `tests/test_dtx.py`    | a fixture through both translators: tree, report, detection                                               |
+| `tests/dtx_boards.py`  | every board's factory tree through both; needs our `dtc`, the fetched headers                             |
 
 A board kept on its vendor kernel is tried against mainline's base for its SoC: the generic image
 boots mainline only.
@@ -174,9 +181,9 @@ each `/omit-if-no-ref/` node nothing references.
 | `finish.c`      | the passes after the walk, binding references                   |
 | `convert.c`     | the conversions                                                 |
 | `defaults.c`    | the target's defaults                                           |
-| `disk.c`        | a stock eMMC's fields and its GPT                               |
+| `disk.c`        | a stock eMMC's fields, its GPT and Amlogic's MPT                |
 | `stock.c`       | the stock tree on a vendor's eMMC                               |
-| `vendor.c`      | a file in stock Android's `vendor`: liblp, then ext4            |
+| `vendor.c`      | a file in stock Android's `vendor`: liblp or the MPT, then ext4 |
 | `stock_facts.c` | the facts stock's files state                                   |
 
 ## Status

@@ -8,7 +8,7 @@ CFLAGS ?= -O2 -g
 override CFLAGS += -std=c11 -Wall -Wextra -Werror -D_DEFAULT_SOURCE -I. $(LIBFDT_CFLAGS)
 LIBRARY := $(addprefix $(OUT)/,tree.o rules.o refs.o translate.o props.o finish.o convert.o \
 	defaults.o report.o disk.o stock.o vendor.o stock_facts.o sys_config.o api.o)
-TESTS := $(addprefix $(OUT)/tests/,test_rules test_tree test_stock test_facts)
+TESTS := $(addprefix $(OUT)/tests/,test_rules test_tree test_stock test_facts test_backups)
 
 all: $(OUT)/dtx
 
