@@ -219,3 +219,7 @@ The owner chose hardware alone for the SoC: an ATAG is the loader's word, a regi
   table 64 KiB on), and a tree for the SPL. Each BL31 segment in its table is byte-identical to
   binman's FIT at the same address; U-Boot loads at `0x800000` with its tree right after it,
   identical to binman's. Not yet booted.
+- **The same on four more boxes**, all four cores each, on 6.1.172: the 3518D and the R69-1
+  (RK3518), the M2 Plus and the HK1 (RK3528) read `midr 0x410fd034 cbar 0xfed00000`, as the 3518.
+  The two chips are one SoC to the router. The H96 Max RK3528 was off the network. The row is in
+  `src/u-boot-one/rockchip.conf`.
