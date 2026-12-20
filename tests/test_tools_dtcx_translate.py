@@ -1510,10 +1510,6 @@ class QuestionsTest(unittest.TestCase):
         )
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 RK_FACTORY = """/dts-v1/;
 
 / {
@@ -2162,3 +2158,7 @@ class Bsp54Test(unittest.TestCase):
         )
         conversions.pwrseq(wlan, "/wlan", [])
         self.assertIn("unresolved wlan_hostwake: the chip's out-of-band wake line", asked)
+
+
+if __name__ == "__main__":
+    unittest.main()
