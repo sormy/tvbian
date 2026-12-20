@@ -247,3 +247,68 @@ The owner chose hardware alone for the SoC: an ATAG is the loader's word, a regi
   images prints `alone`, `shared`, `alone`, each equal to `BOARD_FACTS`. `cmd/dtx` appends the facts
   to `$dtx_facts` and prints each; patch `0009` compiles clean with `-Werror` for the RK3528. Not
   yet booted.
+
+## 2026-12-19 — the signs that tell a tree's vendor and kernel version
+
+- **Compatibles in all six RK3528 factory trees, never in upstream 7.3's `rk3528.dtsi`**: 52, among
+  them `rockchip,pm-rk3528` (the vendor dialect's `detect` today), `rockchip,fiq-debugger`,
+  `rockchip,mpp-service`, `rockchip,rk3528-grf`.
+- **In upstream, never in a factory tree**, by the release that added it (`rk3528.dtsi` at each tag
+  from GitHub): `rockchip,rk3528-qos` 6.15, the SoC's first, so in every release; `-vo-grf`,
+  `-vpu-grf`, `-gmac` 6.16; `-mali`, `-spi` 6.17; `-pipe-phy-grf` 6.18; `-wdt` 7.2.
+- Our next2 trees add more (`rk3528-crypto`, `-rkvenc`, `-vdec`, `-ir-power-key`): our patches, not
+  upstream's, so no sign of another distribution's tree.
+
+## 2026-12-19 — how the M20's stock U-Boot picks its multi-DTB entry
+
+- Its BL33, decrypted by `gxlimg -t bl3x -d` and LZ4-inflated, carries the names `gxlx2_p291_1g`,
+  `_2g`, `_3g`, chosen by measured DDR size; any other size logs
+  `DDR size: 0x%x, multi-dt doesn't support` and takes `gxlx2_p291_2g`. The stock environment
+  (`factory-env.bin`) uses `aml_dt` and never sets it.
+- So SoC and platform are compiled in, the variant is the RAM. The platform is also in stock
+  Android's `vendor` partition (ext4, the MPT's `vendor` at 0x5d600000): `/build.prop` reads
+  `ro.board.platform=p291` and `ro.product.vendor.device=p291`.
+- Wrong turn: reading the partition with `dd bs=1M skip=` from `xz -dc` gave zeros: `dd` takes a
+  pipe's short reads as blocks. `head -c` then `tail -c` reads it whole.
+
+## 2026-12-19 — where Linux installs keep the device tree
+
+Read from each distribution's image builder, not from an image (`armbian/build` main, `LibreELEC.tv`
+master, `ophub/amlogic-s9xxx-armbian` main):
+
+| Distribution         | Partition                         | Boot config                                       | Tree                                          |
+| -------------------- | --------------------------------- | ------------------------------------------------- | --------------------------------------------- |
+| Armbian, default     | ext4 root, `/boot/`; or boot part | `boot.scr` + `armbianEnv.txt`: `fdtfile=`         | `dtb/<fdtfile>`, then `overlays`, `fixup.scr` |
+| Armbian, some boards | as above                          | `extlinux/extlinux.conf`: `fdt` or `fdtdir`       | that file, then `fdtoverlays`                 |
+| LibreELEC, Amlogic   | FAT, first                        | `uEnv.ini`: `dtb_name=` (boxes); `extlinux` `FDT` | `/amlogic/<dtb>`                              |
+| LibreELEC, Rockchip  | FAT, first                        | `extlinux/extlinux.conf`: `FDTDIR /`              | U-Boot's own `fdtfile`, in no file            |
+| ophub, Amlogic       | FAT `BOOT`, first                 | `uEnv.txt`: `FDT=`                                | `/dtb/amlogic/<dtb>`                          |
+| ophub, Rockchip      | first                             | `boot.scr` + `armbianEnv.txt`: `fdtfile=`         | `dtb/<fdtfile>`, then overlays                |
+
+- Armbian writes `fdtfile` only when the board sets `BOOT_FDT_FILE`; without it the name is U-Boot's
+  default, as with LibreELEC's Rockchip `FDTDIR`.
+- ophub's H96 Max M2 (RK3528) boots `rockchip/rk3528-mangopi-m28k.dtb`: a Linux install's tree is
+  the distribution's pick, not the box's own.
+- Bindings are a stable ABI, so one mainline dialect reads every version's tree: an older one only
+  lacks blocks added since (the RK3528's GPU in 6.17, its watchdog in 7.2).
+
+## 2026-12-19 — the SWT6621S's `power-off-delay-us`, per board
+
+`mmc-pwrseq-simple` holds the card in reset 200 ms when it powers it off, before an init retry. Each
+box on 6.1.172-11, its installed tree with the delay removed (the `fdt/<kernel>/board.dtb` swapped,
+the original kept beside it and restored after).
+
+| Board   | Entered by           | Runs | Wi-Fi | First SDIO init |
+| ------- | -------------------- | ---- | ----- | --------------- |
+| 3518    | kexec                | 10   | 10    | 10              |
+| 3518D   | kexec                | 10   | 10    | 10              |
+| M2 Plus | kexec                | 3    | 2     | 2               |
+| 3518D   | warm reboot (U-Boot) | 10   | 10    | 10              |
+
+- Wrong turn: kexec proves nothing here. Its first init never failed, so the retry the delay serves
+  never ran. Warm reboots through U-Boot do fail it: the 3518's worklog, the M2 Plus's 9 of 20
+  without the delay on 6.12 (2026-11).
+- The M2 Plus's third kexec came up without network and was not recovered by `tvb-base`'s trial
+  guard: `docs/todo/h96max-m2-plus.md`. Restored by a power cycle.
+- So the delay stays with the M2 Plus and the 3518, in their board patches, and goes from the
+  3518D's tree.

@@ -14,6 +14,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **A trial kernel without network did not come back by itself.** Seen once, 2026-12-19, on
+      6.1.172-11 entered by kexec from itself, its tree without the SWT6621S's `power-off-delay-us`:
+      unreachable for over 14 minutes until a power cycle. Systemd armed the watchdog (1 min 29 s,
+      at 5.99 s) and it never fired, so PID 1 lived; no pstore record, so no panic. `tvb-base`'s
+      trial guard, a reboot at 300 s without a default route, never shut it down: the persistent
+      journal, synced last at 7.4 s, before the SDIO card was identified, holds no shutdown and no
+      later boot. Next probe: the same entry with the serial console.
 - [ ] **The serial pins outlined on a PCB photo**, TX · GND · RX named.
 - [ ] **The USB 3 root port logs `config error`** with nothing plugged. Not seen in four boots of
       6.1.172 on 2026-12-12, a HID receiver in the port.

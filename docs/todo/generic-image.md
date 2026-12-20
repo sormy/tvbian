@@ -30,8 +30,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **`./build.sh image unified`, a card for every RK3528 box**: no board's files; the
       `rk35xx-next2` kernel, every radio's firmware, `u-boot-one`'s Rockchip FIT at sectors 16384
       and 20480, the rules blob in `/boot/dtx`, an extlinux entry with no tree line, so it boots the
-      tree `dtx` left at `$fdt_addr`, and the RK3528 boards' command line. No idbloader: the
-      eMMC's factory one runs first.
+      tree `dtx` left at `$fdt_addr`, and the RK3528 boards' command line. No idbloader: the eMMC's
+      factory one runs first.
 - [ ] **A box with no board package names itself by what it has**, in the login banner where
       `board-name` goes:
       `Rockchip RK3528, 2 GB DDR3, 16 GB eMMC HS400, Wi-Fi AIC8800, Ethernet 100M`. Each value read
@@ -54,7 +54,33 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       same fact sets. Instead dtx writes the UART Bluetooth node only where the stock tree enables
       `wireless-bluetooth`, with one generic compatible, and the H4 serdev driver names the chip by
       what the controller reports, its quirks and speed by that. The SWT6621S's 200 ms
-      `power-off-delay-us` goes if a warm reboot needs it no longer, else into its driver.
+      `power-off-delay-us` goes into the patches of the boards that need it: the M2 Plus, 9 of 20
+      warm reboots without it on 6.12 (`docs/h96max-m2-plus/worklog.md`, 2026-11), and the 3518,
+      whose warm reboots retry the SDIO init (its worklog). The 3518D needs none: 10 of 10 warm
+      reboots through U-Boot without it on 6.1.172-11, 2026-12-19, each first init good.
+- [ ] **dtx takes any device tree and writes the variant TVBian boots**: a vendor's dialect,
+      mainline's of any version, another distribution's. Today only the vendor dialects have rules,
+      so a box whose eMMC holds a mainline tree matches none and `dtx` falls back to U-Boot's
+      generic tree. Each input becomes a source dialect with its `detect` lines, every one ending in
+      the target's defaults, fact defaults and fixes. Mainline's is one dialect for every version:
+      identity rules, each node its counterpart and each property `same`. Bindings are a stable ABI,
+      deprecated but never renamed, so an older tree only lacks the blocks added since (the RK3528's
+      GPU in 6.17, its watchdog in 7.2), which the target's dtsi brings. Detection tells the
+      vendor's tree from mainline's: `rockchip,pm-rk3528` in every RK3528 factory tree, never
+      upstream; `rockchip,rk3528-qos` in every upstream release since 6.15, in no factory tree.
+- [ ] **The stock tree found on a Linux install too, after Android's layouts**: a box running
+      Armbian, LibreELEC, ophub's builds or TVBian itself keeps its tree as a file, named by its
+      boot config. U-Boot finds and loads it, in `u-boot-one`'s preboot script; dtx gets the tree
+      and its source as a fact, and translates it like any other. The script reads, at each
+      partition's root and under `/boot/`: `extlinux/extlinux.conf` (`fdt`, `fdtoverlays`),
+      `armbianEnv.txt` (`fdtfile`, `overlays`, `user_overlays`, `overlay_prefix`), `uEnv.txt`
+      (`FDT=`), `uEnv.ini` (`dtb_name=`), the last three by `env import -t`; overlays by
+      `fdt apply`, as the distribution's script applies them. Where no file names the tree (`FDTDIR`
+      alone, or no `fdtfile`), there is none to take. The Android stock tree is the box's own; a
+      Linux one is the distribution's pick, often a sibling's (ophub's H96 Max M2 boots
+      `rk3528-mangopi-m28k.dtb`), so the source fact reaches the report. An installed TVBian box
+      needs this most: its install replaces the Rockchip GPT and the Amlogic DTB, leaving
+      `/usr/lib/tvb/board.dtb`.
 - [ ] ⚡ **Nothing leaves the tree unreported.** Three removals write no report entry today: a
       defaults or facts line set to `none` (`defaults.c`'s `set()`: the RK3528's `bootargs` and
       `support-multi-area`, the M20's `cap-sdio-irq` while that rule was live), the LED rule's

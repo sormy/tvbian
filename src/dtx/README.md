@@ -1,8 +1,10 @@
 # dtx: device tree translation in C
 
-dtx writes a vendor device tree in mainline's dialect, the tree `tools/dtxpy/translate.py` writes,
-from the blob alone. It is written for U-Boot. A generic card boots a box nobody has seen: U-Boot
-finds the stock tree on the eMMC, dtx translates it, and the kernel boots on the result.
+dtx takes the device tree a box carries and writes the variant TVBian boots: today a vendor tree in
+mainline's dialect, the tree `tools/dtxpy/translate.py` writes, from the blob alone; any input, a
+mainline tree or another distribution's among them, is the goal (`docs/todo/generic-image.md`). It
+is written for U-Boot. A generic card boots a box nobody has seen: U-Boot finds the stock tree on
+the eMMC, dtx translates it, and the kernel boots on the result.
 
 It needs libfdt and the C library's string functions, nothing else; the caller reads the disk and
 inflates gzip. It never parses DTS text: what needs a parser, a preprocessor or a network is done on
@@ -57,6 +59,10 @@ fits its container. Of an installed box's eMMC, only Allwinner's boot package su
 | Allwinner | boot package (`sunxi-package`) at sector 24576, its copy at 32800        | item `dtb`                           |
 | Rockchip  | the GPT's `boot`: Android boot image to v2, its second stage an `RSCE`   | entry `rk-kernel.dtb`                |
 | Amlogic   | `reserved` at 36 MiB (`MPT`), 4 MiB in, its copy 256 KiB on; gzip or not | the multi-DTB's entry by SoC and RAM |
+
+A tree kept as a file by a Linux install (Armbian, LibreELEC, TVBian) is not found yet: the goal is
+that U-Boot reads it by its boot config and dtx translates it like any other
+(`docs/todo/generic-image.md`).
 
 **`sys_config`**, Allwinner's board settings: the PMIC's rails (`power_sply`), the recovery key, a
 bank's bias. A 4.9 package's U-Boot merges it into item `dtb` under `/soc`. A 5.4 package keeps it
