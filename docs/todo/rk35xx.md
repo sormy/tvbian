@@ -2,6 +2,18 @@
 
 Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
 
+## Critical
+
+- [ ] **An SD card cold-booted on the 3518 through the unified card's chain fails its 1.8 V switch,
+      on 6.1 as on next2**: the card holds DAT0 low after CMD11, and next2's power cycle, 4 ms long,
+      does not free it, so the root never appears. Any `sd-uhs-*` mode does it; without them the
+      card runs at 50 MHz high speed. Released 6.1.172 on its own tree fails the same way (serial,
+      2026-12-20). Every pass started from a card another kernel had switched: next2 by kexec from
+      6.1, and 7.3.4 after a reboot from vendor 6.12 through the board's own U-Boot (2026-11-16, an
+      SA64G card). Today's chain differs: the vendor SPL on a stock eMMC, the generic U-Boot, an
+      SH64G card. Next probe: this card cold through the board's own loader, then the SA64G card
+      through this chain.
+
 ## Medium
 
 - [ ] **`display.py` on 6.1.172 passes on the RK3528**: the M2 Plus, 2026-12-18, connector off, 194
@@ -257,3 +269,32 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
   and `0019` refuses both, so no H.263+ picture reached the engine, at 352x288 or 1920x1088.
 - Measuring it needs an FFmpeg built without `0019`'s refusal of those two, decoding H.263+ at
   1920x1088, 1936x1072 and 1920x1104.
+
+## Appendix: the SD card's 1.8 V switch on the 3518
+
+On the 3518 over serial, 2026-12-20, next2 7.3.10 booted cold (power strip) through the generic
+U-Boot on dtx's translation of the stock tree, which equals `next2/board.dtb` but for `model`,
+`compatible` and `rc-map-name`. Each row is one cold boot, the tree edited at U-Boot's prompt. An
+added property needs `fdt resize` first: dtx's tree has no slack, and `fdt set` without it fails
+with `FDT_ERR_NOSPACE`.
+
+| Edit                                                       | The SD card                         |
+| ---------------------------------------------------------- | ----------------------------------- |
+| none                                                       | ❌ CMD0 timeouts, no root           |
+| `sd-uhs-*` removed                                         | ✅ high speed, 50 MHz, `login:`     |
+| `sd-uhs-sdr12` alone kept                                  | ❌                                  |
+| `vqmmc-supply` removed                                     | ❌                                  |
+| GPIO4's `power-domains` (venc) removed                     | ❌                                  |
+| `vccio-sd` `regulator-settling-time-us = <100000>`, traced | ❌ 103 ms at 1.8 V before the check |
+| none, released 6.1.172 on the 3518's own 6.1 tree          | ❌ the same CMD0 timeouts           |
+
+- MMC debug: ACMD41 returns `c1ff8000` (S18A), CMD11 returns `00000320`, the clock stops, restarts
+  11 ms later, and `card_busy` fails at once.
+- `trace_event=regulator:*,gpio:gpio_value tp_printk`: `vccio_sd`'s GPIO4 pin 14 goes low at the
+  switch and high again after the failure; the power cycle that follows never disables `vcc_sd` (pin
+  1); the later ones hold it off 4 ms, too short to reset a card the 3.3 V pull-ups feed.
+- Equal in the vendor 6.1 and mainline 7.3.6 sources: dw_mmc's `dw_mci_switch_voltage` and CMD11
+  path, the core's `mmc_set_uhs_voltage`, the RK3528 pull, drive and Schmitt maths, and the trees'
+  regulators and SD pin configs. Neither tree has an IO-voltage domain.
+- The passes all started from a card another kernel had switched: kexec from 6.1 (the 3518's
+  regression runs, SDR104 at 1.80 V), and a reboot from vendor 6.12 (2026-11-16).
