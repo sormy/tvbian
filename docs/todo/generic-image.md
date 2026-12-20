@@ -45,18 +45,16 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       The channel and threshold from the stock tree's `adc-keys` key for recovery instead, none
       found, no check.
 - [ ] **`dtcx`, a U-Boot command around `src/dtcx2`**: the stock tree from the eMMC (`dtcx2_stock`),
-      `sys_config` where the boot package keeps it apart (`dtcx2_stock_config`), the radio's SDIO ID
-      as the fact `sdio=<vendor:device>`, translated by the rules blob `dtcx2_detect` picks into
+      `sys_config` where the boot package keeps it apart (`dtcx2_stock_config`), the facts stock's
+      files state (`dtcx2_stock_facts`), translated by the rules blob `dtcx2_detect` picks into
       `fdt_addr`, which extlinux boots; `board.dtb` where the box is known. The facts pick the
       chip's defaults (`tools/dtcx/bases/facts.defaults.conf`), as `BOARD_FACTS` does on the host.
-- [ ] **An SDIO card's IDs in mainline U-Boot**, a patch sent upstream: `mmc` identifies an SDIO
-      card (CMD5, CMD3, CMD7) and reads each function's vendor and device from its CIS (CMD52).
-      Mainline U-Boot stops at an SDIO card today.
-- [ ] **The SWT6621S's antenna as a fact on an unknown box**: `swt6621s.bt_antenna=alone` or
-      `=shared` picks the chip's NV file, and only `BOARD_FACTS` sets it; the unified card passes no
-      facts. The stock Android loads `SWT6621S_NV_SDIO.bin`, a copy of the `_ALONE` or `_SHARE`
-      file, from its vendor partition. Next probe: where that file sits on the 3518D's eMMC, and
-      whether U-Boot can read it there.
+- [ ] **The radios' `sdio=` facts gone into their drivers**: the unified card reads no SDIO ID. The
+      AIC8800's Bluetooth binds by a compatible only its `sdio=` fact writes, at the `max-speed` the
+      same fact sets. Instead dtcx2 writes the UART Bluetooth node only where the stock tree enables
+      `wireless-bluetooth`, with one generic compatible, and the H4 serdev driver names the chip by
+      what the controller reports, its quirks and speed by that. The SWT6621S's 200 ms
+      `power-off-delay-us` goes if a warm reboot needs it no longer, else into its driver.
 - [ ] ⚡ **Nothing leaves the tree unreported.** Three removals write no report entry today: a
       defaults or facts line set to `none` (`defaults.c`'s `set()`: the RK3528's `bootargs` and
       `support-multi-area`, the M20's `cap-sdio-irq` while that rule was live), the LED rule's
@@ -145,14 +143,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       a `.translate.conf` per vendor base, for the H616 and GXL boards. Left: the H616's open
       questions (ADC keys, the AC200, LCD) and its speed-grade bits but `0x5c00`'s; the GXL's (the
       virtual RTC, the vendor's SPI); the RK3528 stays vendor.
-- [ ] **`bt_antenna` from the stock image, as a fact**: stock keeps the box's own NV file in
-      `vendor`'s `/etc/firmware/`, `vendor` a logical partition in `super` (Android 14's liblp;
-      plain ext4 on the 3518). On a box, dtcx2 finds `vendor` in `super`, U-Boot's ext4 reads the
-      file through `dtcx2_disk`, and the parse yields the fact `swt6621s.bt_antenna=shared` or
-      `=alone` in `dtcx2_input`'s `facts`; on the host, the board's `BOARD_FACTS` carries it, read
-      from the same file. `tools/dtcx/bases/facts.defaults.conf` writes `bt_antenna = <2>` on
-      `alone`, `<1>` on `shared`; with neither, the driver runs shared and warns. Stock's factory
-      trees set no `bt_antenna`.
 - [ ] A front panel from the vendor's node, as a conversion: `amediatech,yxt_vfd` (x98h),
       `rockchip,fd655_dev` (H96 Max RK3528), `amlogic, fd628_dev` (HK1); the segment map from
       stock's driver.

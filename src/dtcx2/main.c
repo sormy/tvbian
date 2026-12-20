@@ -8,6 +8,7 @@
  *   dtcx2 detect <vendor.dtb> <rules>...             the rules blob that reads the tree
  *   dtcx2 stock <disk> <out.dtb> [<soc> <ram>]       the stock tree on an eMMC or its dump
  *   dtcx2 config <disk> <out.dtb>                    sys_config's tree, where kept apart
+ *   dtcx2 facts <disk>                               the facts its stock firmware states
  */
 
 #include <fcntl.h>
@@ -171,6 +172,25 @@ static int stock(const char *disk_path, const char *out_path, const char *soc, c
 	return err ? EXIT_FAILURE : EXIT_SUCCESS;
 }
 
+/* The facts the stock firmware states, one a line. */
+static int facts(const char *disk_path)
+{
+	int fd = open(disk_path, O_RDONLY);
+	struct dtcx2_disk disk = { read_file, gunzip, &fd };
+	const char *found[MAX_FACTS];
+	size_t count;
+
+	if (fd < 0) {
+		fprintf(stderr, "dtcx2: %s\n", dtcx2_strerror(DTCX2_READ_FAILED));
+		return EXIT_FAILURE;
+	}
+	count = dtcx2_stock_facts(&disk, found, MAX_FACTS);
+	for (size_t i = 0; i < count; i++)
+		printf("%s\n", found[i]);
+	close(fd);
+	return EXIT_SUCCESS;
+}
+
 int main(int argc, char **argv)
 {
 	if (argc >= 2 && !strcmp(argv[1], "translate"))
@@ -182,9 +202,12 @@ int main(int argc, char **argv)
 			     false);
 	if (argc == 4 && !strcmp(argv[1], "config"))
 		return stock(argv[2], argv[3], NULL, NULL, true);
+	if (argc == 3 && !strcmp(argv[1], "facts"))
+		return facts(argv[2]);
 	fprintf(stderr, TRANSLATE_USAGE
 			"       dtcx2 detect <vendor.dtb> <rules>...\n"
 			"       dtcx2 stock <disk> <out.dtb> [<soc> <ram>]\n"
-			"       dtcx2 config <disk> <out.dtb>\n");
+			"       dtcx2 config <disk> <out.dtb>\n"
+			"       dtcx2 facts <disk>\n");
 	return EXIT_FAILURE;
 }

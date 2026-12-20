@@ -13,6 +13,7 @@ the host, once per vendor dialect, into a rules blob.
 | `tools/dtcx/rules.py <source> <target> <out>` | host    | compiles a `.translate.conf` and mainline's SoC tree      |
 | `dtcx2_stock()`                               | U-Boot  | finds the stock tree where its vendor's eMMC keeps it     |
 | `dtcx2_stock_config()`                        | U-Boot  | finds `sys_config`'s tree, where kept apart from it       |
+| `dtcx2_stock_facts()`                         | U-Boot  | reads facts from the files stock installs for its board   |
 | `dtcx2_detect()`                              | U-Boot  | picks the rules blob whose `detect` lines the tree meets  |
 | `dtcx2_translate()`                           | U-Boot  | the stock trees and the radio's ID in; the tree, a report |
 
@@ -42,6 +43,7 @@ src/dtcx2/dtcx2 translate --config factory_config.dtb --fact sdio=c8a1:0082 h616
 src/dtcx2/dtcx2 stock /dev/mmcblk2 stock.dtb               # box: its eMMC
 src/dtcx2/dtcx2 stock emmc.img stock.dtb gxlx2 2g          # host: an Amlogic dump, its entry
 src/dtcx2/dtcx2 config /dev/mmcblk2 config.dtb             # box: sys_config's tree, if apart
+src/dtcx2/dtcx2 facts emmc.img                             # host: the facts stock's files state
 ```
 
 ## Where the stock tree is
@@ -66,6 +68,20 @@ in a tree packed inside item `u-boot`, 4-byte aligned, which `dtcx2_stock_config
 An Amlogic multi-DTB (`AML_`, version 2) names each entry by SoC, platform and variant, its RAM.
 Stock U-Boot picks one by a name built into it; dtcx2 takes the SoC and the RAM size and refuses
 anything but one match. The M20's stock U-Boot logs its pick: `gxlx2`, `p291`, `2g`.
+
+## Facts from stock files
+
+`dtcx2_stock_facts` reads files stock Android installs for its board and turns each into a fact, as
+`BOARD_FACTS` writes it on the host. It reads only: the GPT's `super`, Android's liblp metadata 12
+KiB into it, the logical partition `vendor` by its linear extents, then ext4 by inodes of extents to
+depth 0. Anything else, a newer Android's erofs among them, gives no fact.
+
+| File in `vendor`                     | Fact                                     | Read from                    |
+| ------------------------------------ | ---------------------------------------- | ---------------------------- |
+| `/etc/firmware/SWT6621S_NV_SDIO.bin` | `swt6621s.bt_antenna=shared` or `=alone` | bytes `0x20`, `0x24`: 0 or 1 |
+
+The SWT6621S's two vendor NV files differ in those two bytes alone; stock installs one as
+`SWT6621S_NV_SDIO.bin`. A file of another size, or flags that disagree, gives no fact.
 
 ## Proof: the same tree as translate.py
 
@@ -142,18 +158,21 @@ dtc binds the translated text: by the label the text spells (the vendor's label 
 rules, mainline's own), else by path. dtcx2 then numbers the phandles, writes `__symbols__`, and
 drops each `/omit-if-no-ref/` node nothing references.
 
-| File          | Holds                                                           |
-| ------------- | --------------------------------------------------------------- |
-| `api.c`       | `dtcx2_detect`, `dtcx2_translate`                               |
-| `tree.c`      | the arena, the tree, blob in and out, values as dtc prints them |
-| `rules.c`     | the rules blob, patterns, `fill`                                |
-| `refs.c`      | which cells are phandles                                        |
-| `translate.c` | node rules, counterparts, completion, relocation                |
-| `props.c`     | property rules, pin states, `reg` cells, aliases                |
-| `finish.c`    | the passes after the walk, binding references                   |
-| `convert.c`   | the conversions                                                 |
-| `defaults.c`  | the target's defaults                                           |
-| `stock.c`     | the stock tree on a vendor's eMMC                               |
+| File            | Holds                                                           |
+| --------------- | --------------------------------------------------------------- |
+| `api.c`         | `dtcx2_detect`, `dtcx2_translate`                               |
+| `tree.c`        | the arena, the tree, blob in and out, values as dtc prints them |
+| `rules.c`       | the rules blob, patterns, `fill`                                |
+| `refs.c`        | which cells are phandles                                        |
+| `translate.c`   | node rules, counterparts, completion, relocation                |
+| `props.c`       | property rules, pin states, `reg` cells, aliases                |
+| `finish.c`      | the passes after the walk, binding references                   |
+| `convert.c`     | the conversions                                                 |
+| `defaults.c`    | the target's defaults                                           |
+| `disk.c`        | a stock eMMC's fields and its GPT                               |
+| `stock.c`       | the stock tree on a vendor's eMMC                               |
+| `vendor.c`      | a file in stock Android's `vendor`: liblp, then ext4            |
+| `stock_facts.c` | the facts stock's files state                                   |
 
 ## Status
 
@@ -164,6 +183,7 @@ drops each `/omit-if-no-ref/` node nothing references.
 | detection on the factory trees         | ✅ each board its own base, mainline none                 |
 | `fix` lines of the target base         | ✅ written after the defaults, as `fixes.py` writes them  |
 | the stock tree on the eMMC             | ✅ equal to `factory_board.dtb` in all 8 `backup/` images |
-| U-Boot command                         | not written                                               |
+| facts from stock files                 | ✅ equal to `BOARD_FACTS` in 3 SWT6621S `backup/` images  |
+| U-Boot command                         | `patches/u-boot/0009`, not yet booted on a box            |
 
 The open work is in `docs/todo/generic-image.md`.

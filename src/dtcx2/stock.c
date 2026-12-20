@@ -2,13 +2,11 @@
 /* The stock kernel tree, where each vendor's eMMC keeps it, and sys_config's where kept apart. */
 
 #include <libfdt.h>
-#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "disk.h"
 #include "dtcx2.h"
-
-#define SECTOR 512ULL
 
 /* Allwinner: the boot package its boot0 loads, and the copy it falls back to */
 static const uint64_t SUNXI_PACKAGES[] = { 24576 * SECTOR, 32800 * SECTOR };
@@ -23,14 +21,6 @@ static const char SUNXI_UBOOT[] = "u-boot";
 #define TREE_ALIGN 4
 
 /* Rockchip: the GPT's boot partition, an Android boot image whose second stage is a resource */
-#define GPT_AT SECTOR
-#define GPT_ENTRIES 72
-#define GPT_COUNT 80
-#define GPT_ENTRY_SIZE 84
-#define GPT_MAX_ENTRIES 128
-#define GPT_ENTRY_FIRST 32
-#define GPT_ENTRY_NAME 56
-#define GPT_NAME_CHARS 36
 static const char BOOT_PARTITION[] = "boot";
 static const char ANDROID_MAGIC[] = "ANDROID!";
 #define ANDROID_KERNEL_SIZE 8
@@ -69,16 +59,6 @@ static const char MULTI_MAGIC[] = "AML_";
 /* the version whose entries are soc, platform and variant */
 #define MULTI_SUPPORTED 2
 
-static uint32_t le32(const unsigned char *at)
-{
-	return at[0] | at[1] << 8 | at[2] << 16 | (uint32_t)at[3] << 24;
-}
-
-static uint64_t le64(const unsigned char *at)
-{
-	return le32(at) | (uint64_t)le32(at + 4) << 32;
-}
-
 /* A tree at `at`, inside a container's limit bytes, copied into out and checked there: a tree
    inside a container need not sit where libfdt can read it. */
 static int copy_tree(const unsigned char *at, size_t limit, void *out, size_t size)
@@ -90,11 +70,6 @@ static int copy_tree(const unsigned char *at, size_t limit, void *out, size_t si
 		return DTCX2_NO_ROOM;
 	memcpy(out, at, fdt_totalsize(at));
 	return fdt_check_header(out) ? DTCX2_NO_STOCK : DTCX2_OK;
-}
-
-static int read_at(const struct dtcx2_disk *disk, uint64_t at, void *buf, size_t size)
-{
-	return disk->read(disk->context, at, buf, size) ? DTCX2_READ_FAILED : DTCX2_OK;
 }
 
 /* A tree held in a container's limit bytes at `at`, into out. */
@@ -182,41 +157,6 @@ static int sunxi_item(const struct dtcx2_disk *disk, const char *name, item_read
 static int sunxi(const struct dtcx2_disk *disk, void *out, size_t size)
 {
 	return sunxi_item(disk, SUNXI_TREE, tree_at, out, size);
-}
-
-static bool gpt_name_is(const unsigned char *name, const char *want)
-{
-	size_t i = 0;
-
-	for (; i < GPT_NAME_CHARS && want[i]; i++)
-		if (name[2 * i] != (unsigned char)want[i] || name[2 * i + 1])
-			return false;
-	return i == GPT_NAME_CHARS || (!name[2 * i] && !name[2 * i + 1]);
-}
-
-/* The byte where the named partition starts, or 0. */
-static int gpt_partition(const struct dtcx2_disk *disk, const char *want, uint64_t *start)
-{
-	unsigned char header[GPT_ENTRY_SIZE + 4], entry[GPT_ENTRY_NAME + 2 * GPT_NAME_CHARS];
-	int err = read_at(disk, GPT_AT, header, sizeof(header));
-	uint32_t count = le32(header + GPT_COUNT), entry_size = le32(header + GPT_ENTRY_SIZE);
-
-	*start = 0;
-	if (err)
-		return err;
-	if (memcmp(header, "EFI PART", 8) || count > GPT_MAX_ENTRIES || entry_size < sizeof(entry))
-		return DTCX2_OK;
-	for (uint32_t i = 0; i < count; i++) {
-		err = read_at(disk, le64(header + GPT_ENTRIES) * SECTOR + i * entry_size, entry,
-			      sizeof(entry));
-		if (err)
-			return err;
-		if (gpt_name_is(entry + GPT_ENTRY_NAME, want)) {
-			*start = le64(entry + GPT_ENTRY_FIRST) * SECTOR;
-			return DTCX2_OK;
-		}
-	}
-	return DTCX2_OK;
 }
 
 static uint64_t pages(uint32_t bytes, uint32_t page)

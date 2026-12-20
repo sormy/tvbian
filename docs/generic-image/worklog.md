@@ -223,3 +223,27 @@ The owner chose hardware alone for the SoC: an ATAG is the loader's word, a regi
   (RK3518), the M2 Plus and the HK1 (RK3528) read `midr 0x410fd034 cbar 0xfed00000`, as the 3518.
   The two chips are one SoC to the router. The H96 Max RK3528 was off the network. The row is in
   `src/u-boot-one/rockchip.conf`.
+
+## 2026-12-19 — the wireless facts: SDIO in U-Boot dropped, the antenna read from stock's files
+
+- **SDIO identification in U-Boot, written and dropped.** Two patches passed `checkpatch --strict`:
+  the RK3528's SDIO clocks, and CMD5, CMD3, CMD7 and CMD52 reading each function's IDs from its CIS.
+  Untried on a box: whether the radio answers before its reset line and 32 kHz clock are driven is
+  unknown. The owner chose the drivers instead: a radio's quirks are its driver's, so `sdio=` facts
+  go (todo). Linux keeps its SDIO bus private (`sdio_bus_type` is static), so a Bluetooth driver
+  names its chip by what the controller reports, not by the SDIO ID.
+- **What each `sdio=` fact sets**: the AIC8800's Bluetooth `compatible` and `max-speed`; the
+  SWT6621S's 200 ms `power-off-delay-us`. The AIC8800's reset and address quirks already key on the
+  compatible in `hci_h4`. The stock tree enables `wireless-bluetooth` only where Bluetooth is on a
+  UART: `okay` on the R69-1 and HK1, `disabled` on the SWT6621S boxes.
+- **The antenna is in stock's files.** Each factory image holds three NV files in `vendor`'s
+  `/etc/firmware/`: `_ALONE`, `_SHARE`, and `SWT6621S_NV_SDIO.bin`, a byte copy of one. The copy is
+  `_ALONE` on the 3518 and M2 Plus, `_SHARE` on the 3518D: each board's `BOARD_FACTS`. The two
+  vendor files differ in bytes `0x20` and `0x24` alone, 1 in `_ALONE`, 0 in `_SHARE`.
+- **Where**: `vendor` is a logical partition of the GPT's `super` (liblp metadata at `0x3000`), one
+  129 MiB linear extent on the 3518, plain ext4: 4 KiB blocks, 32-byte group descriptors, extents of
+  depth 0, `/etc/firmware` not hash-indexed (`debugfs` on the extracted partition).
+- **`dtcx2_stock_facts`** reads it: GPT, liblp, ext4, the flags. `dtcx2 facts` on the three factory
+  images prints `alone`, `shared`, `alone`, each equal to `BOARD_FACTS`. `cmd/dtcx` appends the
+  facts to `$dtcx_facts` and prints each; patch `0009` compiles clean with `-Werror` for the RK3528.
+  Not yet booted.

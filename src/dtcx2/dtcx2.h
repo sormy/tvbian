@@ -67,6 +67,12 @@ int dtcx2_stock(const struct dtcx2_disk *disk, const char *soc, const char *ram,
  */
 int dtcx2_stock_config(const struct dtcx2_disk *disk, void *out, size_t size);
 
+/*
+ * Facts about the box its stock firmware states in the files it installs, key=value as
+ * dtcx2_input takes them, into facts: how many, at most max. One it cannot read is left out.
+ */
+size_t dtcx2_stock_facts(const struct dtcx2_disk *disk, const char **facts, size_t max);
+
 const char *dtcx2_strerror(int error);
 
 #endif
