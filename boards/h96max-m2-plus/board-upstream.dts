@@ -374,6 +374,7 @@
 
 &sdio_pwrseq {
 	reset-gpios = <&gpio3 RK_PB2 GPIO_ACTIVE_LOW>;
+	/* A warm reboot fails the first SDIO init; its retry restarts the chip only after 200 ms off. */
 	power-off-delay-us = <200000>;
 };
 

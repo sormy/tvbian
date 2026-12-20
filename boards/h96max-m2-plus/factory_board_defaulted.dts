@@ -4631,7 +4631,6 @@
 		reset-gpios = <&gpio3 RK_PB2 GPIO_ACTIVE_LOW>;
 		status = "okay";
 		phandle = <0x85>;
-		power-off-delay-us = <200000>;
 	};
 
 	wireless_bluetooth: wireless-bluetooth {

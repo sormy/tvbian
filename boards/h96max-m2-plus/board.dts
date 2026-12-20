@@ -4175,9 +4175,10 @@
 		pinctrl-names = "default";
 		pinctrl-0 = <&wifi_enable_h>, <&clkm1_32k_out>;
 		post-power-on-delay-ms = <200>;
+		/* A warm reboot fails the first SDIO init; its retry restarts the chip only after 200 ms off. */
+		power-off-delay-us = <200000>;
 		reset-gpios = <&gpio3 RK_PB2 GPIO_ACTIVE_LOW>;
 		status = "okay";
-		power-off-delay-us = <200000>;
 	};
 
 	wireless_bluetooth: wireless-bluetooth {

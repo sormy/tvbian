@@ -45,6 +45,7 @@ tested and broken · ➖ not on this board. Nothing is inherited from the siblin
 | Ethernet, USB adapter      |  ✅   | RTL8153 (`r8152`) — works, but **USB 2.0 speed only** and see the power section  |
 | Wi-Fi 5 GHz                |  ✅   | numbers above; no sag under load, no latch                                       |
 | Wi-Fi 2.4 GHz              |  ✅   | numbers above; the box roams to it on its own                                    |
+| Wi-Fi after a warm reboot  |  ✅   | 10 of 10 without `power-off-delay-us`, first SDIO init good, 2026-12-19          |
 | Bluetooth                  |  ✅   | `hci0`, BT 5.4 over SDIO, LE scan finds 10+ devices                              |
 | **Input**                  |       |                                                                                  |
 | Remote over BLE, keys      |  ✅   | `/dev/input/bt-remote` — must be **trusted**, see quirks                         |

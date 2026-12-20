@@ -53,11 +53,7 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       AIC8800's Bluetooth binds by a compatible only its `sdio=` fact writes, at the `max-speed` the
       same fact sets. Instead dtx writes the UART Bluetooth node only where the stock tree enables
       `wireless-bluetooth`, with one generic compatible, and the H4 serdev driver names the chip by
-      what the controller reports, its quirks and speed by that. The SWT6621S's 200 ms
-      `power-off-delay-us` goes into the patches of the boards that need it: the M2 Plus, 9 of 20
-      warm reboots without it on 6.12 (`docs/h96max-m2-plus/worklog.md`, 2026-11), and the 3518,
-      whose warm reboots retry the SDIO init (its worklog). The 3518D needs none: 10 of 10 warm
-      reboots through U-Boot without it on 6.1.172-11, 2026-12-19, each first init good.
+      what the controller reports, its quirks and speed by that.
 - [ ] **dtx takes any device tree and writes the variant TVBian boots**: a vendor's dialect,
       mainline's of any version, another distribution's. Today only the vendor dialects have rules,
       so a box whose eMMC holds a mainline tree matches none and `dtx` falls back to U-Boot's
