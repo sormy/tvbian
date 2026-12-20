@@ -39,11 +39,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       from the DDR init's report (where it leaves one: a probe), the eMMC's size and mode from the
       MMC core, the radio from its SDIO ID, the Ethernet's speed from the PHY. A value not found is
       left out, never guessed.
-- [ ] **The download key only where the stock tree puts it**: the unified U-Boot reads SARADC
-      channel 1, as mainline's `rockchip_dnl_key_pressed()` does and every RK3528 board here wires
-      it. On a box with nothing there and the line low, every boot would enter the download mode.
-      The channel and threshold from the stock tree's `adc-keys` key for recovery instead, none
-      found, no check.
+- [ ] **The download key on the stock firmware's channel and threshold**: the unified U-Boot reads
+      SARADC channel 1 at mainline's threshold, so a box wired otherwise, or with channel 1 low,
+      misses the key or enters the download mode on every boot. Decide where the channel and
+      threshold come from and where the check runs; findings in the appendix.
 - [ ] **`dtx`, a U-Boot command around `src/dtx`**: the stock tree from the eMMC (`dtx_stock`),
       `sys_config` where the boot package keeps it apart (`dtx_stock_config`), the facts stock's
       files state (`dtx_stock_facts`), translated by the rules blob `dtx_detect` picks into
@@ -310,3 +309,23 @@ Conflicting pairs, by address: 0x0000 107, 0x0004 32, 0x0022 27, 0x4040 12, 0x00
 Each board's map merged with all others', its own key winning a clash, reads all 711 codes; the
 other boards' codes it reads as its own key instead: H313 31, M2 Plus 34, H96 Max RK3528 23, HK1 26,
 R69-1 4, TX1 36, X98H 33.
+
+### The download key's channel and threshold (2026-12-20)
+
+Both factory trees of every RK3528 board here carry an `adc-keys` node:
+
+| Tree                | Channel       | Key                                    | Press threshold |
+| ------------------- | ------------- | -------------------------------------- | --------------- |
+| `factory_uboot.dts` | `<&saradc 1>` | `KEY_VOLUMEUP`, every board            | `9`             |
+| `factory_board.dts` | `<&saradc 1>` | `KEY_VOLUMEUP`; `KEY_F11` on the 3518D | `1750` µV       |
+
+- The stock U-Boot's tree is the source: it is the tree the vendor's U-Boot reads the key from. The
+  kernel's tree is the fallback, and its key code can be remapped.
+- Mainline calls `rockchip_dnl_key_pressed()` in `board_late_init()`, before `preboot`, where `dtx`
+  runs. A check on a channel `dtx` found runs in the preboot script (`adc single`, then the
+  `BOOT_BROM_DOWNLOAD` flag and `reset`), with mainline's own check left out.
+- Unknown: the unit of the stock U-Boot tree's `9`, and whether the vendor's U-Boot picks the key by
+  `KEY_VOLUMEUP`. Next probe: the vendor U-Boot's adc-key driver and its
+  `rockchip_dnl_key_pressed()`.
+- Allwinner states its key in `sys_config`'s `[key_boot_recovery]`; Amlogic's source is not looked
+  at.
