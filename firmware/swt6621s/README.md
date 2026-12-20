@@ -2,7 +2,8 @@
 
 Shared by every board carrying this radio. `packages/modules/tvb-firmware-swt6621s` builds
 `tvb-firmware-swt6621s` from this folder, both NV variants under their own names: the driver asks
-for the one the tree's `bt_antenna` names (`patches/swt6621s/README.md`).
+for the one the tree's `bt_antenna` names (`patches/swt6621s/README.md`). Links in `swt6621s/` keep
+the paths a driver without that patch reaches through a board's own link.
 
 Every file is the one in KickPi's Linux SDK, `rk356x-linux-2026092909`, from the driver drop's
 `SDIO-Firmware/` and matching the checksums there; `sv6160lite.nvbin` from beside the Bluetooth
