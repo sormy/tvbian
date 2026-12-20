@@ -192,7 +192,12 @@ jobs:
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v7
-      # the tests need dpkg, dpkg-deb and cc, and the runner has them
+      # the runner has dpkg, dpkg-deb and cc; dtx builds against libfdt and zlib, and its parity
+      # test compiles a tree with a dtc, which it has not
+      - name: Install libfdt, zlib and dtc
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfdt-dev zlib1g-dev device-tree-compiler
       - run: python3 -m unittest discover -s tests -v
       - uses: astral-sh/setup-uv@v10.4.2
       - run: make -C src/tvb-build check

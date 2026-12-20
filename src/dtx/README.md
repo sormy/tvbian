@@ -21,7 +21,8 @@ the host, once per vendor dialect, into a rules blob.
 
 ## Build and test
 
-On the host, with libfdt (Debian's `libfdt-dev`, Homebrew's `dtc`):
+On the host, with libfdt and zlib (Debian's `libfdt-dev` and `zlib1g-dev`, Homebrew's `dtc`) and a
+`dtc` on PATH where the tests compile a tree:
 
 ```sh
 make -C src/dtx                 # dtx, the host command
