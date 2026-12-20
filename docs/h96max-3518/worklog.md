@@ -3169,7 +3169,7 @@ cold trace boot (probe10). Both ran the same kernel, `/boot/vmlinuz-uhs-trace` (
 | ----------------------------------------- | -------------- | -------------- |
 | `request=1` (CMD11 switch attempt)        | 1.622 s        | 1.569 s        |
 | back to 3.3 V                             | 1.636 s        | 1.583 s        |
-| first ACMD41 timeout                      | 2.897 s        | 2.854 s        |
+| first command timeout                     | 2.897 s        | 2.854 s        |
 | `error -110 whilst initialising SD card`  | 2.934 s        | 2.891 s        |
 | `error -22 whilst initialising SDIO card` | 7.528 s        | 7.355 s        |
 
@@ -3181,6 +3181,11 @@ the factor. The card dies whether or not its supply was cut between boots.
   `return err` (sd.c:880): no retry, no warning. The recovery patch was never in this kernel; the
   `request=0` lines ~2 ms after each timeout are the host driver's `set_ios` at 3.3 V, not the
   loop's power cycles.
+- The recurring `Timeout sending command (cmd 0x202000 arg 0x0)` is dw_mci's own CMD0 —
+  `dw_mci_setup_bus`'s clock-off send (`SDMMC_CMD_UPD_CLK | SDMMC_CMD_PRV_DAT_WAIT`, dw_mmc.c:1119)
+  — timing out while the card holds DAT0, each preceded by `Busy; trying anyway`. The core's CMD8
+  and ACMD41 response timeouts print nothing here, so the failing app_op_cond leaves no driver-side
+  trace of its own.
 - u-boot runs the SD at high speed 50 MHz, 3.3 V — it never attempts the UHS switch — and the same
   u-boot precedes both the cold and the warm boot, so its card state cannot explain any difference.
   (HS400 and HS200 are eMMC modes; the eMMC runs HS200 fine. The SD card's top mode is SDR104 via
@@ -3196,8 +3201,10 @@ the factor. The card dies whether or not its supply was cut between boots.
   retries.
 - The box was left hung by the warm test (rootwait) and recovered with a strip cycle plus probe11
   (login 22:05:46): card at high speed, clean boot, no switch attempted.
-- Card observations: `/usr/lib/tvb/board-id` is absent and the hostname is the generic `tvbian` —
-  this card looks like a generic-era install; worth telling whoever owns the image work.
+- Card observations: the card carries the unified image's signatures — hostname `tvbian`
+  (unified.sh's), `/boot/dtx/rk3528.rules`, extlinux entries with no tree line, no
+  `/usr/lib/tvb/board-id` — so it is likely a unified-card install with the investigation's
+  additions on top, which the cleanup pass removed.
 
 Logs: `build/logs/h96max-3518/20261220-uhs-cold-boot-trace.log` (probe10, cold),
 `20261220-uhs-warm-reboot.log` (probe14, warm).
@@ -3212,8 +3219,9 @@ UTC — the version-string object never changed, so its cached date label persis
 file mtimes inside the deb are likewise unreliable (container-VM clock). probe15 cold-booted the
 test kernel with no `fdt rm`: the switch is attempted, the card latches, the loop power-cycles.
 
-- The 1 s is visible in the trace: ~1.00–1.02 s between each app_op_cond timeout and the next
-  power-up `set_ios` print (5.077→6.079, 7.263→8.266, 9.440→10.452, 20.657→21.679).
+- The 1 s is visible in the trace: each cycle's power-up `set_ios` print follows a Timeout print
+  ~1.00–1.02 s later (5.077→6.079, 7.263→8.266, 9.440→10.452, 20.657→21.679) — the off-delay between
+  power-off and power-up.
 - The switch died identically (`request=1` @1.609, back to 3.3 V @1.623). The loop's one-shot
   warning fired @3.926 ("Card silent after a failed voltage switch, power cycling").
 - The card never answered again — through every 1 s cycle: 20 Busy/Timeout pairs, retries ran out,
@@ -3231,5 +3239,7 @@ the decider; the JC1S5 cold card swap remains the other half of the comparison.
 
 The 1 s edit was reverted after the test; the committed patch stands as the review unit (the
 off-time value it carries is now measured against nothing on this card — the owner may trim the
-`core.c` hunk at review if the loop alone is preferred). The test kernel remains on the card at
-`/boot/vmlinuz-uhs-por1s`. The box recovered with probe11 (login 22:18:08).
+`core.c` hunk at review if the loop alone is preferred). The box recovered with probe11 (login
+22:18:08). A cleanup pass afterwards restored the card to the unified image's own files: the
+hand-appended `lprobe` entry removed with `default l0` restored, its trace kernel, the probe-era
+kernels, the 6.1 remnants and the test kernel gone; `/boot/dtx` and the installed kernel stayed.
