@@ -32,6 +32,11 @@ a tiny distro on one GitHub account's free runners. It aims to be:
       arm64 runner has 4 cores and 16 GB.
 - [ ] A shadow whose patches Debian's version carries, every one applying in reverse, fails the
       plan: "retired: Debian's <version> carries its patches; delete the recipe"
+- [ ] **`./build.sh boards` rebuilds the loaders byte-identical.** On 2026-12-19, on `c88a2be7` with
+      no loader input changed, it rewrote four: the M2 Plus's and HK1's `maskrom_loader.bin` (from
+      byte 17) and the H313's and TX1's `fel_loader.bin` (from byte 13), the 3518s' not. Both are
+      header bytes, so likely the stamps: the idbloader's `git log --follow --diff-filter=AM` time,
+      the U-Boot tag's. Next probe: the stamp each run used against the committed loader's.
 
 ## Appendix: the design
 
