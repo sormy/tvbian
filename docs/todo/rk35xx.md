@@ -4,13 +4,14 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
-- [ ] **A kexec from 6.12.69-12 kills any 7.3 before its console**: on the HK1 (2026-12-20), from
-      6.12.69-12, 7.3.10-1 and 7.3.9 entered by `kexec_once.py` leave no pstore record and the box
-      resets about 90 s later; from 6.1.172-12 the same 7.3.10 boots in 20 s. On 2026-11-27 the
-      regression entered next2 from 6.12 on the HK1 and the R69-1. Not the drivers this release adds
-      to 6.12: 7.3 fails alike with `rk-crypto`, pl330, lima, TM16xx, `dw_wdt` or stmmac kept out.
-      It breaks the regression's way into next2, which follows 6.12. Next: bisect 6.12's changes
-      since its last release, patches and config.
+- [ ] **A kexec from 6.12 kills any 7.3 before its console**: on the HK1 (2026-12-20), 7.3.10-1 and
+      7.3.9 entered by `kexec_once.py` from 6.12.69-12, from the released 6.12.69-11, and from
+      6.12.69-12 built without MMC vendor storage leave no pstore record and the box resets about 90
+      s later; from 6.1.172-12, cold or itself entered by kexec, 7.3.10 boots in 15–20 s. Keeping
+      out `rk-crypto`, pl330, lima, TM16xx, `dw_wdt` or stmmac changes nothing. On 2026-11-27 the
+      regression entered 7.3.6 from 6.12 on the HK1 and the R69-1, so what changed is on 7.3's side.
+      It breaks the regression's way into next2, which follows 6.12; a box booting next2 through
+      U-Boot never meets it. Next: bisect next2 between 7.3.6 and 7.3.9.
 
 ## Medium
 
