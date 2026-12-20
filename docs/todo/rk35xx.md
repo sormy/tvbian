@@ -2,6 +2,16 @@
 
 Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
 
+## High
+
+- [ ] **A kexec from 6.12.69-12 kills any 7.3 before its console**: on the HK1 (2026-12-20), from
+      6.12.69-12, 7.3.10-1 and 7.3.9 entered by `kexec_once.py` leave no pstore record and the box
+      resets about 90 s later; from 6.1.172-12 the same 7.3.10 boots in 20 s. On 2026-11-27 the
+      regression entered next2 from 6.12 on the HK1 and the R69-1. Not the drivers this release adds
+      to 6.12: 7.3 fails alike with `rk-crypto`, pl330, lima, TM16xx, `dw_wdt` or stmmac kept out.
+      It breaks the regression's way into next2, which follows 6.12. Next: bisect 6.12's changes
+      since its last release, patches and config.
+
 ## Medium
 
 - [ ] **`display.py` on 6.1.172 passes on the RK3528**: the M2 Plus, 2026-12-18, connector off, 194
