@@ -171,7 +171,8 @@ anything more than 10% worse than last time is a finding, and so is anything sus
 ## Code
 
 - **Less code. Names over comments**; a comment says only a non-obvious why, shorter than the code.
-- **No wrapper for a trivial thing**: run the commands; a rule, not a script, prevents a misuse.
+- **No wrapper for a trivial thing** unless the owner agrees it is worth having: run the commands; a
+  rule, not a script, prevents a misuse.
 - **Readable top to bottom**: settings first and named, one step a line, no buried literals. Shell
   runs steps and never parses or compares data: a script that does is Python, `black -l 100`; a
   project in another language does it in its own.
