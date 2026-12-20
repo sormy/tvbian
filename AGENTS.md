@@ -188,7 +188,8 @@ anything more than 10% worse than last time is a finding, and so is anything sus
 
 - **Less code. Names over comments**; a comment says only a non-obvious why, shorter than the code.
 - **Readable top to bottom**: settings first and named, one step a line, no buried literals. Shell
-  runs steps; anything that parses or compares data is Python, `black -l 100`.
+  runs steps and never parses or compares data: a script that does is Python, `black -l 100`; a
+  project in another language does it in its own.
 - **A fault is fixed in the layer that has it**, never worked around in another. The fix goes into
   the package's source, which is rebuilt. A package too heavy to rebuild weekly on a cheap GitHub
   runner, as Chromium with PGO, is patched in its binary instead, a feature its build leaves out
