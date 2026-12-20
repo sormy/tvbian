@@ -7,6 +7,15 @@ it) and H.264 MVC (its second view is only for 3D).
 
 Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
 
+## Critical
+
+- [ ] **next2 boots from an SD card through U-Boot on the 3518**: its tree's UHS modes
+      (`sd-uhs-sdr12` to `sdr104`, `vqmmc-supply` the GPIO-switched `vccio_sd`) leave the card
+      stuck: CMD0 timeouts, `no support for card's volts`, no root (serial, 2026-12-20, the unified
+      card). Without them it runs at 50 MHz high speed. Entered by kexec from 6.1, the card was
+      already switched, so earlier runs passed. Next probe: what `vccio_sd` puts out at CMD0 after
+      U-Boot; the M2 Plus's SDR104 item below may share the cause.
+
 ## High
 
 ## Medium
