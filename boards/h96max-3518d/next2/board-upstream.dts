@@ -112,6 +112,8 @@
  *     rockchip,virtual-poweroff
  *   patches/linux/tvbian/rockchip/mmc-sdhci-of-dwcmshc-rk3528-taps.patch:
  *     "rockchip,rk3528-dwcmshc"
+ *   patches/linux/armbian/rockchip/7.3/rk3328-add-dmc-driver.patch:
+ *     rockchip,grf, rockchip,pmu
  * Left out, the distribution's, not the board's:
  *   /reserved-memory/ramoops@110000
  */
