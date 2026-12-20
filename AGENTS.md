@@ -130,26 +130,10 @@ Every container and volume you make is labelled `project=tvbian`; an unlabelled 
 
 ## Commits
 
-**Classify each change before committing it, by blast radius and risk.** High on both waits for the
-owner's review; the rest is committed without asking once tested and swept. Pushing always needs the
-owner's word.
-
-| Blast radius | Change reaches                          |
-| ------------ | --------------------------------------- |
-| none         | a held package: no box gets it from apt |
-| none         | a kernel no box runs yet, as next2      |
-| low          | one board                               |
-| medium       | a driver or package on several boards   |
-| high         | a family's shipped kernel               |
-
-| Risk        | Change                                                   |
-| ----------- | -------------------------------------------------------- |
-| low         | tests, docs, worklogs; a message, comment or name        |
-| low, medium | the build system, by what it touches; a kernel media fix |
-| high        | any other kernel change                                  |
-
-A media fix's worst case is a decoder or encoder that stops working. A tested media or display fix
-is committed without review on any kernel.
+**A design choice for a new initiative waits for the owner's review**: a new package, tool, layout
+or interface, or a new way of doing something the repo already does. Everything else, kernel
+patches, bug fixes, tests, docs and worklogs, is committed without asking once tested and swept.
+Pushing always needs the owner's word.
 
 - **Nothing is committed untested; the test is sized by what the change can break**, decided before
   running anything:
