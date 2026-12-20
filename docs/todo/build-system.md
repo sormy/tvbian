@@ -36,7 +36,8 @@ a tiny distro on one GitHub account's free runners. It aims to be:
       no loader input changed, it rewrote four: the M2 Plus's and HK1's `maskrom_loader.bin` (from
       byte 17) and the H313's and TX1's `fel_loader.bin` (from byte 13), the 3518s' not. Both are
       header bytes, so likely the stamps: the idbloader's `git log --follow --diff-filter=AM` time,
-      the U-Boot tag's. Next probe: the stamp each run used against the committed loader's.
+      the U-Boot tag's. The guard's full run on `6786676d` rewrote none. Next probe: the stamp each
+      run used against the committed loader's.
 
 ## Appendix: the design
 
