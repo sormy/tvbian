@@ -278,8 +278,10 @@ did not change what the card shows, and the mmc fallback patch — which warns a
 negotiation to high speed — found the card does not come back through ten-plus `vcc_sd` power cycles
 either (2026-12-20): either E1 does not drive the socket or the card latches. A warm reboot with the
 card supply continuous dies within 40 ms of the cold trace boot on the same kernel — the card dies
-cold or warm alike (2026-12-20). The earlier JC1S5 pass at SDR104 (40/40 warm reboots,
-vendor 6.1.172, November) completed the same switch. Logs and probe details are in `worklog.md`.
+cold or warm alike (2026-12-20). A 1 s `vcc_sd` power-off per cycle does not revive the latched card
+either (2026-12-20) — the off-time is not the factor; the leading reading is that E1 does not drive
+the socket. The earlier JC1S5 pass at SDR104 (40/40 warm reboots, vendor 6.1.172, November)
+completed the same switch. Logs and probe details are in `worklog.md`.
 
 ## Serial console
 

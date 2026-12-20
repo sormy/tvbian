@@ -10,10 +10,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       the tree asks. The mmc fallback patch warns and degrades the negotiation, but the card never
       returns through ten-plus 10 ms `vcc_sd` power cycles (2026-12-20), and a warm reboot with the
       card supply continuous dies like the cold one — power continuity is not the factor. The same
-      switch completed on a JC1S5 card in November. A 1 s power-off of the latched card is being
-      tested (2026-12-20): revives ⇒ the fallback works; stays silent ⇒ wiring. 👤 Probes: cold-boot
-      with the JC1S5/SA64G card — the one variable that differed — and measure the socket's VDD
-      through u-boot's E1/E14 toggles. Details and logs: `docs/h96max-3518/worklog.md`.
+      switch completed on a JC1S5 card in November. A 1 s power-off of the latched card stays silent
+      too (2026-12-20) — the off-time is not the factor; the wiring reading leads. 👤 Probes:
+      cold-boot with the JC1S5/SA64G card — the one variable that differed — and measure the
+      socket's VDD through u-boot's E1/E14 toggles. Details and logs: `docs/h96max-3518/worklog.md`.
 
 ## Medium
 

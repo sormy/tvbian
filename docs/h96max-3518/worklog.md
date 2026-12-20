@@ -3201,3 +3201,35 @@ the factor. The card dies whether or not its supply was cut between boots.
 
 Logs: `build/logs/h96max-3518/20261220-uhs-cold-boot-trace.log` (probe10, cold),
 `20261220-uhs-warm-reboot.log` (probe14, warm).
+
+## 2026-12-20 — a one-second power-off does not revive the latched card; the wiring reading leads
+
+Test: the recovery patch with the off-time raised 10 ms → 1 s (`mmc_delay(1000)`), rebuilt as
+`/boot/vmlinuz-uhs-por1s`. The deb (`linux-image-7.3.10-tvb-rk35xx-next2_7.3.10-0+local`) carries
+both patches' strings and differs from the pre-edit image; ccache is content-keyed, so `core.o` and
+`sd.o` recompiled from the edited patch. The embedded banner date still reads 2026-12-19 12:51:56
+UTC — the version-string object never changed, so its cached date label persists across builds; the
+file mtimes inside the deb are likewise unreliable (container-VM clock). probe15 cold-booted the
+test kernel with no `fdt rm`: the switch is attempted, the card latches, the loop power-cycles.
+
+- The 1 s is visible in the trace: ~1.00–1.02 s between each app_op_cond timeout and the next
+  power-up `set_ios` print (5.077→6.079, 7.263→8.266, 9.440→10.452, 20.657→21.679).
+- The switch died identically (`request=1` @1.609, back to 3.3 V @1.623). The loop's one-shot
+  warning fired @3.926 ("Card silent after a failed voltage switch, power cycling").
+- The card never answered again — through every 1 s cycle: 20 Busy/Timeout pairs, retries ran out,
+  "Skipping voltage switch" @30.451, the clean attempt -110 8 ms later (the same fast failure the 10
+  ms run showed; mechanism still not examined), then the ladder and silence under `rootwait`.
+  probe15 exited RC 7 at 240 s. Log: `build/logs/h96max-3518/20261220-uhs-por1s.log`.
+
+The verdict: a full second of off-time does not reset the latch, so the discharge-timing hypothesis
+is dead for any plausible socket capacitance. What leads now: E1/`vcc_sd` does not electrically cut
+the socket's power — every tree is EVB-reference wiring (`vcc_sd` = fixed regulator on E1 from
+`vcc_3v3_s3`; `vccio_sd` = gpio regulator on E14 from `vcc5v0_sys`) and no tree describes what the
+board's PCB actually routes to the socket — or SH64G latches deeper than power-on-reset, which no
+card should survive a true POR. The 👤 meter probe on socket VDD through the E1/E14 toggles is now
+the decider; the JC1S5 cold card swap remains the other half of the comparison.
+
+The 1 s edit was reverted after the test; the committed patch stands as the review unit (the
+off-time value it carries is now measured against nothing on this card — the owner may trim the
+`core.c` hunk at review if the loop alone is preferred). The test kernel remains on the card at
+`/boot/vmlinuz-uhs-por1s`. The box recovered with probe11 (login 22:18:08).
