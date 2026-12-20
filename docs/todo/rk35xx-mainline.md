@@ -284,26 +284,28 @@ tables:
 
 ## Appendix: the SD card's 1.8 V switch on next2
 
-On the 3518 over serial, 2026-12-20, next2 7.3.10 booted through U-Boot on dtx's translation of the
-stock tree, which equals `next2/board.dtb` but for `model`, `compatible` and `rc-map-name`. Each row
-is one cold boot with the tree edited at U-Boot's prompt.
+On the 3518 over serial, 2026-12-20, next2 7.3.10 booted cold (power strip) through the generic
+U-Boot on dtx's translation of the stock tree, which equals `next2/board.dtb` but for `model`,
+`compatible` and `rc-map-name`. Each row is one cold boot, the tree edited at U-Boot's prompt. An
+added property needs `fdt resize` first: dtx's tree has no slack, and `fdt set` without it fails
+with `FDT_ERR_NOSPACE`.
 
-| Edit                                              | The SD card                     |
-| ------------------------------------------------- | ------------------------------- |
-| none                                              | ❌ CMD0 timeouts, no root       |
-| `sd-uhs-*` removed                                | ✅ high speed, 50 MHz, `login:` |
-| `sd-uhs-sdr12` alone kept                         | ❌                              |
-| `vccio-sd` `gpios-states = <1>`                   | ❌                              |
-| `vqmmc-supply` removed                            | ❌                              |
-| `vcc-sd` `regulator-boot-on`                      | ❌                              |
-| GPIO4's `power-domains` (venc) removed            | ❌                              |
-| `vccio-sd` `regulator-settling-time-us = <50000>` | ❌                              |
+| Edit                                                       | The SD card                         |
+| ---------------------------------------------------------- | ----------------------------------- |
+| none                                                       | ❌ CMD0 timeouts, no root           |
+| `sd-uhs-*` removed                                         | ✅ high speed, 50 MHz, `login:`     |
+| `sd-uhs-sdr12` alone kept                                  | ❌                                  |
+| `vqmmc-supply` removed                                     | ❌                                  |
+| GPIO4's `power-domains` (venc) removed                     | ❌                                  |
+| `vccio-sd` `regulator-settling-time-us = <100000>`, traced | ❌ 103 ms at 1.8 V before the check |
 
-- With MMC debug on: ACMD41 returns `c1ff8000` (S18A), CMD11 returns `00000320`, the clock stops,
-  restarts 11 ms later, and `card_busy` fails at once. The power cycle then holds `Vdd 0` for 1.4 s
-  and the card stays busy.
-- In the initramfs shell afterwards: `vccio_sd` at 3300 mV, GPIO4 pins 1 and 14 claimed as plain
-  GPIO (`MUX UNCLAIMED`), `vcc-sd` off by its active-low pin.
+- MMC debug: ACMD41 returns `c1ff8000` (S18A), CMD11 returns `00000320`, the clock stops, restarts
+  11 ms later, and `card_busy` fails at once.
+- `trace_event=regulator:*,gpio:gpio_value tp_printk`: `vccio_sd`'s GPIO4 pin 14 goes low at the
+  switch and high again after the failure; the power cycle that follows never disables `vcc_sd` (pin
+  1); the later ones hold it off 4 ms, too short to reset a card the 3.3 V pull-ups feed.
 - Equal in the vendor 6.1 and mainline 7.3.6 sources: dw_mmc's `dw_mci_switch_voltage` and CMD11
   path, the core's `mmc_set_uhs_voltage`, the RK3528 pull, drive and Schmitt maths, and the trees'
   regulators and SD pin configs. Neither tree has an IO-voltage domain.
+- The passes all started from a card another kernel had switched: kexec from 6.1 (the 3518's
+  regression runs, SDR104 at 1.80 V), and a reboot from vendor 6.12 (2026-11-16).
