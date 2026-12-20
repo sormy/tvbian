@@ -53,13 +53,14 @@ FOLLOWED = {"longterm", "stable"}
 KERNELS = "Kernels"
 # a module's make arguments, split as a shell would
 MAKE_ARGS = "Make-Args"
-# a kernel's repo files its build reads besides its own, by glob
+# a kernel's or own recipe's repo files its build reads besides its own, by glob
 INPUTS = "Inputs"
+INPUT_KINDS = {KERNEL, "own"}
 # a module the kernel now carries: one release of an empty package, the reason its value, so an
 # upgrade swaps it out; the recipe goes the release after
 STUB = "Stub"
 # each kind's own fields
-KIND_FIELDS = {KERNEL: {EXTENDS, FOLLOW, INPUTS}, MODULE: {KERNELS, MAKE_ARGS, STUB}}
+KIND_FIELDS = {KERNEL: {EXTENDS, FOLLOW}, MODULE: {KERNELS, MAKE_ARGS, STUB}}
 BUILD_DEPENDS = ["Build-Depends", "Build-Depends-Arch", "Build-Depends-Indep"]
 # a build dependency's architecture list, [amd64 arm64] or [!armel]
 ARCHITECTURE_LIST = re.compile(r"\[([^\]]*)\]")
@@ -362,6 +363,8 @@ def refuse_fields_of_other_kinds(repo: Path, relative: Path, kind: str, fields: 
     for owner, owned in KIND_FIELDS.items():
         if kind != owner and owned & fields.keys():
             raise RecipeError(f"{relative}: {sorted(owned & fields.keys())} are a {owner}'s")
+    if INPUTS in fields and kind not in INPUT_KINDS:
+        raise RecipeError(f"{relative}: {INPUTS} are a kernel's or an own recipe's")
     if kind == KERNEL and fields.get("Mode") != "git":
         raise RecipeError(f"{relative}: a kernel's version is its tree's Makefile's: Mode git")
     if fields.get(FOLLOW, next(iter(FOLLOWED))) not in FOLLOWED:

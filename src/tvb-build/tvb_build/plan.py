@@ -86,12 +86,14 @@ def inputs_key(recipe: Recipe, settings: Settings, linked: dict[str, str]) -> st
 
 
 def package_inputs(recipe: Recipe) -> list[str]:
-    """Every file in its folder, its source, every patch its series names."""
+    """Every file in its folder, the files its Inputs name, its source, every patch its series
+    names."""
     lines = [
         f"package/{f} {digest(recipe.folder / f)}"
         for f in tracked_files(recipe.folder)
         if f != Path(RECIPE)
     ]
+    lines += [f"input/{file.relative_to(recipe.repo)} {digest(file)}" for file in recipe.inputs]
     lines += recipe.upstream.inputs()
     lines += [f"patch/{p.relative_to(recipe.repo)} {digest(p)}" for p in recipe.patches]
     return lines

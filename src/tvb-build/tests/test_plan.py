@@ -36,6 +36,13 @@ class InputsKey(RepoTestCase):
                 self.write(name, text)
                 self.assertNotEqual(self.key(), before)
 
+    def test_moved_by_a_file_its_inputs_name(self) -> None:
+        self.write("src/shared/shared.c", "int shared;\n")
+        self.write("packages/media/lib/recipe", RECIPE + "Inputs: src/shared/*.c\n")
+        before = self.key()
+        self.write("src/shared/shared.c", "int shared2;\n")
+        self.assertNotEqual(self.key(), before)
+
     def test_moved_by_a_setting(self) -> None:
         for changed in [
             replace(SETTINGS, suite="forky"),
