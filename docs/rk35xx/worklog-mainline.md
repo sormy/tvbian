@@ -7,8 +7,8 @@ The mainline kernel, next2: its patches, translation and tests.
 - A mainline 7.x `rk35xx-next2`, first tested on the H96 Max 3518.
 - Candidate source: `zte-cloud-computer/w132d-linux-mainline`, commit
   `d9bfd153f813b7f35280db6d356ca35106d37577`, downloaded to `build/rebase/w132d-mainline`.
-- Its rkvdec, thermal and display patches imported unchanged into
-  `patches/linux/tvbian/rockchip/`; all apply to Linux 7.3.4.
+- Its rkvdec, thermal and display patches imported unchanged into `patches/linux/tvbian/rockchip/`;
+  all apply to Linux 7.3.4.
 - Its rkvdec patch selects the VDPU381 variant for RK3528's VDPU382: a candidate, not a verified
   hardware equivalence.
 - `kernel/rk35xx-next2.*`: mainline's arm64 defconfig with only Rockchip among `CONFIG_ARCH_*`, plus
@@ -241,11 +241,11 @@ Read from MPP develop, vendor 6.1 and mainline 7.3.4; nothing run.
   buffer from `filterd_fbc_on`. Mainline's `rkvdec-vdpu381-regs.h` already has `fbc_e`,
   `reg014_fbc_param_set` and the stride registers.
 - V4L2: Cedrus already carries AFBC as `V4L2_PIX_FMT_YUV420_8_AFBC_16X16_SPLIT` (`AS12`) and the
-  10-bit `AS01` (`patches/linux/libreelec/allwinner/0058`), and FFmpeg's `0018` asks a v4l2request driver for its
-  AFBC format through the device option `afbc`. Rockchip's decoder writes AFBC 16x16 sparse, not
-  split (`0025` exports vendor's frames with `BLOCK_SIZE_16x16 | SPARSE`), so rkvdec needs sibling
-  sparse formats beside Jernej's, offered after NV12 so a client composing with the GPU (lima
-  samples no AFBC) never gets them unasked; `0018` maps each to its modifier.
+  10-bit `AS01` (`patches/linux/libreelec/allwinner/0058`), and FFmpeg's `0018` asks a v4l2request
+  driver for its AFBC format through the device option `afbc`. Rockchip's decoder writes AFBC 16x16
+  sparse, not split (`0025` exports vendor's frames with `BLOCK_SIZE_16x16 | SPARSE`), so rkvdec
+  needs sibling sparse formats beside Jernej's, offered after NV12 so a client composing with the
+  GPU (lima samples no AFBC) never gets them unasked; `0018` maps each to its modifier.
 
 ## 2026-11-19 — the CPU clock is not its request on next2
 
@@ -3165,10 +3165,10 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
 
 - The HK1, next2 7.3.9 by `kexec_once.py`, `display.py --only hdmi_audio`: IEC 61937 passthrough
   went out as LPCM, `AUD_CONF1` 0x18 and `AUD_CONF2` 0x4, at every rate, as the item said.
-- `linux/libreelec/allwinner/0500` (Jernej Skrabec's dw-hdmi IEC958 and HBR support, carried for the H616) added
-  to `packages/kernel/rk35xx-next2/series` after next2's dw-hdmi patches: it applies and builds. Its
-  `dw-hdmi-i2s-audio.ko` swapped in: passthrough at 32, 44.1 and 48 kHz passes, NLPCM with the
-  21-bit BPCUV word; LPCM unchanged, 10 cases passing as before.
+- `linux/libreelec/allwinner/0500` (Jernej Skrabec's dw-hdmi IEC958 and HBR support, carried for the
+  H616) added to `packages/kernel/rk35xx-next2/series` after next2's dw-hdmi patches: it applies and
+  builds. Its `dw-hdmi-i2s-audio.ko` swapped in: passthrough at 32, 44.1 and 48 kHz passes, NLPCM
+  with the 21-bit BPCUV word; LPCM unchanged, 10 cases passing as before.
 - Past 48 kHz, with and without `0500`: 88.2 and 96 kHz play 3 s of LPCM in 5.6 and 6.0 s; 176.4 and
   192 kHz hang `aplay`, LPCM and passthrough alike. The 8-channel HBR case is not offered.
 - `display.py`'s `play_reading` died on the first hang (`subprocess.TimeoutExpired`); it now kills
@@ -3209,3 +3209,23 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
   takes `--initrd=`, and `mkinitramfs -o /var/tmp/...` built one with it.
 - With it: 1080p 4:2:0 sent (`FC_AVICONF0` `0x63`), `color_format` 8 of 8. One PHY power-on failure
   still logged in the run, its rate not captured.
+
+## 2026-12-19 — next2 entered by kexec hung: the crypto node's PKA clock
+
+- Symptom: from 6.1.172 and 6.12.69 built 2026-12-19, every `kexec_once.py` into next2's 7.3 reset
+  the box about 90 s later (R69-1, HK1). pstore held 7.3's log: a CPU in hard lockup about 0.5 s
+  after `Freeing initrd memory`, deaf to the NMI, `Kernel panic - not syncing: Hard LOCKUP`.
+- Wrong turns: no journal was read as "dies before userspace", but the journal lives in RAM and a
+  reset loses it; a kexec into the released 6.1.172-11 from the new 6.1 was taken as a clean test,
+  but hardware state carries across a kexec. GPU forced active and the CPU at 2016 MHz, 1.05 V:
+  still hung. The R69-1 was lost to a boot entry apt wrote for the released 6.1 (labelled "Debian
+  GNU/Linux 13 (trixie)"), set as default unread.
+- From a cold-booted 6.1.172-11, 7.3.9 booted (HK1). The new 6.1's config builds in
+  `CONFIG_CRYPTO_DEV_ROCKCHIP_V3`; with `initcall_blacklist=crypto_driver_init`, 7.3.9 booted.
+- Cause: the vendor tree gives the crypto engine four SCMI clocks, `SCMI_PKA_CRYPTO` among them; our
+  `arm64-dts-rk3528-crypto.patch` gave three. The vendor driver gates all four at idle, a kexec
+  keeps them so, and 7.3's `rk2-crypto` enables only the tree's three before its registers. A cold
+  boot starts with the PKA clock on, which hid it.
+- Fix: the PKA clock in the node and the binding (the RK3528 takes four); the six RK3528 next2 trees
+  regenerated by `build-dtb.sh`. From the new 6.1, crypto bound, 7.3.9 entered by kexec with the
+  HK1's regenerated tree: up in 17 s.

@@ -1992,8 +1992,8 @@
 			reg = <0x0 0xffc40000 0x0 0x2000>;
 			interrupts = <GIC_SPI 19 IRQ_TYPE_LEVEL_HIGH>;
 			clocks = <&scmi_clk SCMI_CORE_CRYPTO>, <&scmi_clk SCMI_ACLK_CRYPTO>,
-			 <&scmi_clk SCMI_HCLK_CRYPTO>;
-			clock-names = "core", "aclk", "hclk";
+			 <&scmi_clk SCMI_HCLK_CRYPTO>, <&scmi_clk SCMI_PKA_CRYPTO>;
+			clock-names = "core", "aclk", "hclk", "pka";
 			resets = <&cru SRST_CORE_CRYPTO>;
 			reset-names = "core";
 		};

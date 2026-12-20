@@ -2,16 +2,6 @@
 
 Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
 
-## High
-
-- [ ] **The 2026-12-19 vendor kernels hang the next kernel entered by kexec**: on the RK3528, a
-      kexec from 6.1.172 or 6.12.69 built with that day's patches into next2's 7.3 hard-locks a CPU
-      about 0.5 s after `Freeing initrd memory`, before 7.3's first PVTM read; the CPU ignores the
-      NMI and the box resets (pstore: `Watchdog detected hard LOCKUP`,
-      `Kernel panic - not     syncing: Hard LOCKUP`). From a cold-booted 6.1.172-11 the same 7.3.9
-      boots in 22 s (HK1). Not the GPU's runtime state (forced active) nor the CPU rail (2016 MHz,
-      1.05 V). It breaks the regression's way into next2. Next: bisect the 6.1 series' new patches.
-
 ## Medium
 
 - [ ] **`display.py` on 6.1.172 passes on the RK3528**: the M2 Plus, 2026-12-18, connector off, 194
@@ -102,6 +92,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       screen, with no stripes or garbage.
 
 ## Low
+
+- [ ] **Unbinding the RK3528's crypto engine oopses 6.1**: on the HK1, 6.1.172 built 2026-12-19,
+      `echo ffc40000.crypto > /sys/bus/platform/drivers/rk-crypto/unbind` oopsed the kernel
+      (2026-12-19), which then failed to kexec. Next: the oops's trace, from the same unbind.
 
 - [ ] **The RK3528's GPU stops at 700 MHz on 6.1, its glmark2 score doubled**: on the R69-1,
       6.1.172-12 with the tree that clocks the GPU core by SCMI (2026-12-19 regression), devfreq

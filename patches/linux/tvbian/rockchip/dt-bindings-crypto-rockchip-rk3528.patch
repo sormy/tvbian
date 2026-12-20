@@ -3,7 +3,9 @@ Subject: [PATCH] dt-bindings: crypto: rockchip: Add the RK3528's crypto engine
 
 The RK3528's crypto engine is the RK3568's second-generation one, with
 version registers the vendor's driver reads beside it: describe it with
-the RK3568's compatible as its fallback.
+the RK3568's compatible as its fallback. Its public-key accelerator has a
+clock of its own, which the block's registers need: the RK3528 takes it
+as a fourth clock.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
@@ -18,3 +20,50 @@ diff --git a/Documentation/devicetree/bindings/crypto/rockchip,rk3588-crypto.yam
                - rockchip,rk3588-crypto
            - const: rockchip,rk3568-crypto
  
+@@ -27,16 +28,20 @@
+     maxItems: 1
+ 
+   clocks:
++    minItems: 3
+     items:
+       - description: Core clock for the crypto IP internal logic
+       - description: AXI interconnect clock interface
+       - description: AHB interface clock
++      - description: Public-key accelerator clock
+ 
+   clock-names:
++    minItems: 3
+     items:
+       - const: core
+       - const: aclk
+       - const: hclk
++      - const: pka
+ 
+   resets:
+     minItems: 1
+@@ -58,6 +63,25 @@
+   - resets
+   - reset-names
+ 
++allOf:
++  - if:
++      properties:
++        compatible:
++          contains:
++            const: rockchip,rk3528-crypto
++    then:
++      properties:
++        clocks:
++          minItems: 4
++        clock-names:
++          minItems: 4
++    else:
++      properties:
++        clocks:
++          maxItems: 3
++        clock-names:
++          maxItems: 3
++
+ additionalProperties: false
+ 
+ examples:
