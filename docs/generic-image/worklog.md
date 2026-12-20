@@ -199,3 +199,23 @@ literal):
 - Every DDR init writes `ATAG_SERIAL`, and the 3518's builds `0xff9f0000`, UART0's base, and
   `0xffa0xxxx` with `movz`/`movk`: the tag's `addr` is a per-SoC fingerprint. A code scan shows what
   the code can write, not what it left: the chain read at a first boot (`md 0x1fe000`) confirms it.
+
+## 2026-12-19 — the Rockchip router: the SoC from MIDR_EL1 and CBAR_EL1
+
+The owner chose hardware alone for the SoC: an ATAG is the loader's word, a register the chip's.
+
+- **`MIDR_EL1` names the core, not the SoC**: the RK3528, RK3328 and RK3399 boot on a Cortex-A53. On
+  the A53, `CBAR_EL1` holds the GIC's base, fixed per SoC: the pair names one.
+- **Read on the 3518**, all four cores, by a module built against its 6.1.172 headers that prints
+  both and refuses to load: `midr 0x410fd034 cbar 0xfed00000`. The base matches the tree's GIC
+  distributor at `0xfed01000`.
+- **The router builds its own BL31 handoff**, TF-A's version 1 as mainline's SPL fills it, and
+  passes U-Boot's tree as the platform argument. The vendor SPL's own parameters may sit in SRAM,
+  which the RK3528's BL31 overwrites (`0xfe48d000`, `0xfe490000`).
+- **It runs uncached**: the vendor SPL turns the caches and MMU off before it jumps
+  (`spl_cleanup_before_jump`), so the router copies with aligned accesses only, then invalidates the
+  I-cache.
+- **Built**: `u-boot-tvb-rockchip`'s FIT holds only the router, at `0x0a000000` (576 B of code, its
+  table 64 KiB on), and a tree for the SPL. Each BL31 segment in its table is byte-identical to
+  binman's FIT at the same address; U-Boot loads at `0x800000` with its tree right after it,
+  identical to binman's. Not yet booted.

@@ -46,6 +46,7 @@ Not a spec — one box, one kernel. If yours lands in the same ballpark, nothing
 
 | What               | Result                                                                  |
 | ------------------ | ----------------------------------------------------------------------- |
+| MIDR_EL1, CBAR_EL1 | `0x410fd034` (Cortex-A53 r0p4), `0xfed00000`; 2026-12-19                |
 | Ethernet           | **87 Mbit/s goodput** — wire speed for 100FD, both directions           |
 | Wi-Fi (5 GHz, ax)  | **414 Mbit/s down / 380 Mbit/s up** to a wired peer, −34 dBm            |
 | Wi-Fi, Wi-Fi peer  | **210 up / 133 down**, −30 dBm; 6.1, 2026-12-13                         |
