@@ -8,10 +8,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       deterministically with `sd-uhs-*` in the tree (7 of 7 boots died `-110`, 8 of 8 without them
       booted at 50 MHz), on 7.3.10 and released 6.1.172 alike, while the framework does everything
       the tree asks. The mmc fallback patch warns and degrades the negotiation, but the card never
-      returns through ten-plus `vcc_sd` power cycles (2026-12-20). The same switch completed on a
-      JC1S5 card in November. 👤 Probes: cold-boot with the JC1S5/SA64G card — the one variable that
-      differed — and measure the socket's VDD through u-boot's E1/E14 toggles. Details and logs:
-      `docs/h96max-3518/worklog.md`.
+      returns through ten-plus 10 ms `vcc_sd` power cycles (2026-12-20), and a warm reboot with the
+      card supply continuous dies like the cold one — power continuity is not the factor. The same
+      switch completed on a JC1S5 card in November. A 1 s power-off of the latched card is being
+      tested (2026-12-20): revives ⇒ the fallback works; stays silent ⇒ wiring. 👤 Probes: cold-boot
+      with the JC1S5/SA64G card — the one variable that differed — and measure the socket's VDD
+      through u-boot's E1/E14 toggles. Details and logs: `docs/h96max-3518/worklog.md`.
 
 ## Medium
 

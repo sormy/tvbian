@@ -3153,3 +3153,51 @@ card once the same DDR blob was on its eMMC. The eMMC's FIT is 2026.10 again.
   unmoving VDD indicts the wiring).
 - The box recovered with probe11 (login 21:18:59) and the test kernel was removed from the card's
   /boot afterwards.
+
+## 2026-12-20 — the warm reboot dies like the cold one; the fast -110 is vanilla code
+
+The owner's questions: could only a cold start init the card well? Could u-boot init the SD and
+leave it in a bad state? Does u-boot run the SD at HS400?
+
+Test: `sysrq-b` from a running box — the card supply never cut (warm) — with a passive serial
+listener (probe14), autoboot left at the default `lprobe` entry, compared against the same day's
+cold trace boot (probe10). Both ran the same kernel, `/boot/vmlinuz-uhs-trace` (built 2026-12-20
+20:12; trace patches, no recovery patch). The shipped `vmlinuz-7.3.10-tvb-rk35xx-next2` is vanilla
+(built 2026-12-19; neither the trace strings nor the recovery warning are in the image).
+
+| Event                                     | Cold (probe10) | Warm (probe14) |
+| ----------------------------------------- | -------------- | -------------- |
+| `request=1` (CMD11 switch attempt)        | 1.622 s        | 1.569 s        |
+| back to 3.3 V                             | 1.636 s        | 1.583 s        |
+| first ACMD41 timeout                      | 2.897 s        | 2.854 s        |
+| `error -110 whilst initialising SD card`  | 2.934 s        | 2.891 s        |
+| `error -22 whilst initialising SDIO card` | 7.528 s        | 7.355 s        |
+
+Both die within ~40 ms of each other on the same kernel: cold-versus-warm power continuity is not
+the factor. The card dies whether or not its supply was cut between boots.
+
+- The fast -110 — against the fallback-test kernel's ~25 s loop — is vanilla `mmc_sd_get_cid`: after
+  the switch's -EAGAIN, `try_again` re-runs `mmc_send_app_op_cond`, and the silent card hits
+  `return err` (sd.c:880): no retry, no warning. The recovery patch was never in this kernel; the
+  `request=0` lines ~2 ms after each timeout are the host driver's `set_ios` at 3.3 V, not the
+  loop's power cycles.
+- u-boot runs the SD at high speed 50 MHz, 3.3 V — it never attempts the UHS switch — and the same
+  u-boot precedes both the cold and the warm boot, so its card state cannot explain any difference.
+  (HS400 and HS200 are eMMC modes; the eMMC runs HS200 fine. The SD card's top mode is SDR104 via
+  the 1.8 V switch.)
+- The earlier one-second `vcc_sd` cutoffs (u-boot side) were on an unlatched card — before the
+  kernel boot, or on a healthy card enumerated in u-boot. The latched card has never been given a
+  full second.
+- Next probe (unattended): the recovery patch's off-time 10 ms → 1 s (`mmc_delay(1000)`), checkpatch
+  clean, rebuilt as `vmlinuz-uhs-por1s`; probe15 cold-boots it with no `fdt rm`. A login at high
+  speed about a minute in ⇒ the 1 s power-off revives the latched card ⇒ the fallback works as
+  designed. No login ⇒ the off-time hypothesis is dead and the wiring/meter probe decides. If the
+  card does come back, the shipping version can skip the switch earlier than burning all ten
+  retries.
+- The box was left hung by the warm test (rootwait) and recovered with a strip cycle plus probe11
+  (login 22:05:46): card at high speed, clean boot, no switch attempted.
+- Card observations: `/usr/lib/tvb/board-id` is absent and the hostname is the generic `tvbian` —
+  this card looks like a generic-era install; worth telling whoever owns the image work.
+
+Logs: `build/logs/h96max-3518/20261220-uhs-cold-boot-trace.log` (probe10, cold),
+`20261220-uhs-warm-reboot.log` (probe14, warm).

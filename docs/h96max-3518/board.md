@@ -276,9 +276,10 @@ warm reboots of 10 with `wlan0`.
 enumerated at high speed and logged in. A one-second `vcc_sd` cutoff and the u-boot E14/E1 toggles
 did not change what the card shows, and the mmc fallback patch — which warns and degrades the
 negotiation to high speed — found the card does not come back through ten-plus `vcc_sd` power cycles
-either (2026-12-20): either E1 does not drive the socket or the card latches. The earlier JC1S5 pass
-at SDR104 (40/40 warm reboots, vendor 6.1.172, November) completed the same switch. Logs and probe
-details are in `worklog.md`.
+either (2026-12-20): either E1 does not drive the socket or the card latches. A warm reboot with the
+card supply continuous dies within 40 ms of the cold trace boot on the same kernel — the card dies
+cold or warm alike (2026-12-20). The earlier JC1S5 pass at SDR104 (40/40 warm reboots,
+vendor 6.1.172, November) completed the same switch. Logs and probe details are in `worklog.md`.
 
 ## Serial console
 
