@@ -11,16 +11,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
-- [ ] **next2 entered by kexec resets the box about 90 s later**: on 2026-12-19, every
-      `kexec_once.py` into 7.3 came back on 6.1 after about 90 s, with no journal or pstore of the
-      7.3 boot. On the R69-1: `7.3.10-1` and 7.3.9, today's `board-next2.dtb` and the released one,
-      from `6.1.172-12` and from `6.12.69-12`. On the HK1: 7.3.9 from a local 6.1 and from the
-      released `6.1.172-11` (its built-in `dw_wdt` included), though the same kernel, initrd, tree
-      and command line booted there by kexec on 2026-12-18 at 22:49; only that 6.1 install changed
-      on the box since. The R69-1 ran 7.3.9 by kexec on 2026-12-19 morning. systemd arms the
-      watchdog for 80 s at kexec (`KExecWatchdogSec=80`). Cause unknown. Next: the 7.3 boot on the
-      serial console.
-
 - [ ] DDR rate changes that never hang the SoC, and a cooling device on them. BL31 v1.21, rkbin's
       newest, hangs within a few changes on both kernels, so the driver offers the loader's rate
       alone.

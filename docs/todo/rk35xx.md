@@ -2,6 +2,16 @@
 
 Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
 
+## High
+
+- [ ] **The 2026-12-19 vendor kernels hang the next kernel entered by kexec**: on the RK3528, a
+      kexec from 6.1.172 or 6.12.69 built with that day's patches into next2's 7.3 hard-locks a CPU
+      about 0.5 s after `Freeing initrd memory`, before 7.3's first PVTM read; the CPU ignores the
+      NMI and the box resets (pstore: `Watchdog detected hard LOCKUP`,
+      `Kernel panic - not     syncing: Hard LOCKUP`). From a cold-booted 6.1.172-11 the same 7.3.9
+      boots in 22 s (HK1). Not the GPU's runtime state (forced active) nor the CPU rail (2016 MHz,
+      1.05 V). It breaks the regression's way into next2. Next: bisect the 6.1 series' new patches.
+
 ## Medium
 
 - [ ] **`display.py` on 6.1.172 passes on the RK3528**: the M2 Plus, 2026-12-18, connector off, 194
