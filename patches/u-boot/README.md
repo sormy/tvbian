@@ -1,10 +1,11 @@
 # u-boot — patches on mainline
 
-Eight patches on mainline U-Boot. `uboot/rk3528.conf` applies `0003`, target code, to every RK3528
-board's build; `uboot/sunxi-h616.conf` applies `0004`–`0008` to the H616 boards'. `0001` and `0002`
-are in `scripts/dtc/pylibfdt`, which `binman` needs and which assumes a Linux host: they built the
-FIT on macOS, and the build now runs in the container, so nothing applies them. They are kept to
-send upstream.
+Ten patches on mainline U-Boot. `uboot/rk3528.conf` applies `0003`, target code, to every RK3528
+board's build; `uboot/sunxi-h616.conf` applies `0004`–`0008` to the H616 boards'.
+`packages/boot/u-boot-one/series` applies `0003`, `0009` and `0010` to the unified card's U-Boot.
+`0001` and `0002` are in `scripts/dtc/pylibfdt`, which `binman` needs and which assumes a Linux
+host: they built the FIT on macOS, and the build now runs in the container, so nothing applies them.
+They are kept to send upstream.
 
 | Patch  | Fixes                                                                           |
 | ------ | ------------------------------------------------------------------------------- |
@@ -16,6 +17,8 @@ send upstream.
 | `0006` | sunxi: the Bluetooth address on the tree's `bluetooth0` alias                   |
 | `0007` | sunxi: a GPIO key held at power-on enters FEL                                   |
 | `0008` | sunxi: the eMMC stays `mmc1` when the board tree aliases it `mmc2`              |
+| `0009` | `dtx`: the box's stock tree, translated at boot; ours alone, no upstream path   |
+| `0010` | RK3528 generic: the SARADC enabled, so the download key can be read             |
 
 `libfdt.i_shipped` guards every other Python 2 call behind `PY_VERSION_HEX`; these two were missed.
 swig ≤ 4.2 emitted compatibility defines that hid them, and 4.3 dropped Python 2 along with the
@@ -51,3 +54,12 @@ that FEL started skips the check.
 the first name it finds, so the eMMC became device 2, while booting from the eMMC looks for device
 
 1. The box did not boot, and `0005` fell back to the SID's MACs. The patch drops the tree's `mmc2`.
+
+`0009` is the generic image's: `dtx` finds the stock kernel tree on the eMMC, reads the facts its
+stock firmware's files state, and translates the tree with `src/dtx`, copied into `lib/dtx` by the
+build. It needs that library, so it stays ours.
+
+`0010`: the RK3528 SoC tree leaves the SARADC disabled, and without a reference the driver fails to
+probe, so `rockchip_dnl_key_pressed()` never saw a held key. The generic tree enables it, the
+reference at 1.8 V as the RK3528 boards' trees give it; `ADC` and `SARADC_ROCKCHIP` are the build's,
+as `uboot/rk3528.conf` sets them for the boards. Sendable as it stands.

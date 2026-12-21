@@ -1,0 +1,34 @@
+From fae2569a3a1eae199771966402895b500ffb9520 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sat, 19 Dec 2026 20:35:23 -0500
+Subject: [PATCH 10/10] rockchip: rk3528-generic: enable the SARADC for the
+ download key
+
+Rockchip boards wire their download (recovery) key to SARADC channel
+1, which rockchip_dnl_key_pressed() reads. The RK3528 SoC tree leaves
+the SARADC disabled, and without a reference the driver fails to probe.
+Enable it in the generic board's U-Boot tree, the reference at 1.8 V as
+the RK3528 boards' trees give it, so a build with ADC and
+SARADC_ROCKCHIP reads a held key.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ arch/arm/dts/rk3528-generic-u-boot.dtsi | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/arch/arm/dts/rk3528-generic-u-boot.dtsi b/arch/arm/dts/rk3528-generic-u-boot.dtsi
+index 9e1fb2a7..b5eafb43 100644
+--- a/arch/arm/dts/rk3528-generic-u-boot.dtsi
++++ b/arch/arm/dts/rk3528-generic-u-boot.dtsi
+@@ -1,3 +1,8 @@
+ // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+ 
+ #include "rk3528-u-boot.dtsi"
++
++&saradc {
++	vdd-microvolts = <1800000>;
++	status = "okay";
++};
+-- 
+2.56.1
+

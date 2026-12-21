@@ -341,8 +341,17 @@ def main() -> None:
     parser.add_argument("source", help="the factory tree's base, whose translate.conf to compile")
     parser.add_argument("target", help="the base the translated tree is written against")
     parser.add_argument("out", help="the rules blob to write")
+    parser.add_argument(
+        "--defaults",
+        action="append",
+        default=[],
+        help="a defaults conf this blob alone adds to the target's, as its tree's last lines",
+    )
     args = parser.parse_args()
-    rules = compile_rules(Translation.load(args.source, args.target))
+    translation = Translation.load(args.source, args.target)
+    for path in args.defaults:
+        translation.target.defaults += Default.parse(Path(path).read_text())
+    rules = compile_rules(translation)
     Path(args.out).write_bytes(rules)
 
 

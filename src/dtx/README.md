@@ -114,7 +114,8 @@ boots mainline only.
 
 ## The rules blob
 
-A flattened device tree; `dtc -I dtb -O dts` shows one. Format 3:
+A flattened device tree; `dtc -I dtb -O dts` shows one, its `dtx-rules` numbering the format both
+write and check:
 
 | Node               | Holds                                                                 |
 | ------------------ | --------------------------------------------------------------------- |

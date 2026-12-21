@@ -21,7 +21,7 @@ tools/dtxpy/canonical.py [--base <base>] <a.dtb> <b.dtb>               # equal e
 tools/dtxpy/devices.py [--all] board.dtb                                # a block described twice
 tools/dtxpy/upstream.py --prove board.dtb <source> <target> board.dts   # the tree as a board file
 tools/dtxpy/bindings.py <kernel tree> packages/kernel/<kernel> <out dir> # bindings with our patches
-tools/dtxpy/rules.py <source> <target> <out.rules>                     # the translation for dtx
+tools/dtxpy/rules.py <source> <target> <out.rules> [--defaults <conf>] # the translation for dtx
 ```
 
 ## Proofs

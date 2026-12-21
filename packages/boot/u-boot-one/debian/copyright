@@ -1,0 +1,13 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: U-Boot
+Source: https://source.denx.de/u-boot/u-boot
+
+Files: *
+Copyright: U-Boot's contributors
+License: GPL-2.0-or-later
+ On Debian systems, the full text of the GNU General Public License version 2 can be found in
+ /usr/share/common-licenses/GPL-2.
+
+Files: debian/*
+Copyright: 2026 Artem Butusov
+License: GPL-2.0-or-later

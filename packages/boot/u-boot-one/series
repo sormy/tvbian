@@ -1,0 +1,3 @@
+u-boot/0003-rockchip-take-the-mac-address-from-vendor-storage.patch
+u-boot/0009-cmd-dtx-translate-the-stock-device-tree-at-boot.patch
+u-boot/0010-rockchip-rk3528-generic-enable-the-saradc-for-the-download-key.patch

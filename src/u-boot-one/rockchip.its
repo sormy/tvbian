@@ -1,0 +1,43 @@
+/dts-v1/;
+
+/ {
+	description = "TVBian Rockchip router";
+	#address-cells = <1>;
+
+	images {
+		router {
+			description = "router";
+			data = /incbin/("router.img");
+			type = "firmware";
+			arch = "arm64";
+			os = "arm-trusted-firmware";
+			compression = "none";
+			load = <@ROUTER_BASE@>;
+			entry = <@ROUTER_BASE@>;
+			hash {
+				algo = "sha256";
+			};
+		};
+
+		fdt {
+			description = "the SPL's tree";
+			data = /incbin/("spl.dtb");
+			type = "flat_dt";
+			arch = "arm64";
+			compression = "none";
+			hash {
+				algo = "sha256";
+			};
+		};
+	};
+
+	configurations {
+		default = "config";
+
+		config {
+			description = "TVBian Rockchip router";
+			firmware = "router";
+			fdt = "fdt";
+		};
+	};
+};

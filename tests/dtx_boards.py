@@ -17,7 +17,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools/dtxpy"))
 from canonical import Blob  # noqa: E402
-from dtxpy import Base, compile_tree, facts  # noqa: E402
+from dtxpy import Base, Default, compile_tree, facts  # noqa: E402
 from dts import Source  # noqa: E402
 from fixes import fixed  # noqa: E402
 from mainline import Mainline, patched_soc, pin_functions  # noqa: E402
@@ -29,8 +29,16 @@ from vocabulary import Vocabulary  # noqa: E402
 DTX = REPO / "src/dtx"
 # the generic image boots mainline only: a board kept on its vendor kernel is tried on this one
 MAINLINE_FOR = {"kernel-rk3528-vendor-6.1": "kernel-rk3528-mainline-7.3"}
+# the unified card's blob carries a defaults conf beside its target's, as build.sh image unified
+# builds it: the card's stopgaps, which no board's base carries
+CARD_DEFAULTS = {"kernel-rk3528-mainline-7.3": REPO / "image/unified.dtx.defaults.conf"}
 VALUE = " = "  # a report entry's value, dtxpy's text of it, which a blob cannot give
 Entry = tuple[str, str, str]
+
+
+def card_defaults(target: str) -> list[Default]:
+    conf = CARD_DEFAULTS.get(target)
+    return Default.parse(conf.read_text()) if conf else []
 
 
 def board_conf(board: str) -> dict[str, str]:
@@ -74,6 +82,7 @@ def expected(board: str, source: str, target: str, work: Path) -> tuple[Path, Co
     its report."""
     factory = decompiled(source, REPO / "boards" / board / "factory_board.dtb")
     base = Base.load(target)
+    base.defaults += card_defaults(target)
     vocabulary = Vocabulary.load(source)
     sys_config = config(board)
     if sys_config:
@@ -178,8 +187,10 @@ def main() -> None:
         subprocess.run(["make", "-s", "-C", str(DTX), f"OUT={work}"], check=True)
         compiled: dict[tuple[str, str], Path] = {}
         for pair in sorted({p for p in map(bases, every) if p is not None}):
+            translation = Translation.load(*pair)
+            translation.target.defaults += card_defaults(pair[1])
             compiled[pair] = work / f"{pair[0]}.rules"
-            compiled[pair].write_bytes(compile_rules(Translation.load(*pair)))
+            compiled[pair].write_bytes(compile_rules(translation))
         wrong = misdetected(boards, compiled, work)
         failed += bool(wrong)
         print("detection: " + ("right" if not wrong else f"{len(wrong)} wrong"))

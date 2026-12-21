@@ -1,0 +1,31 @@
+#!/usr/bin/make -f
+
+# src/u-boot-one builds the image from this U-Boot tree, with dtx's library compiled into it and
+# rkbin's BL31s; both src folders are the recipe's Inputs
+UBOOT_ONE = /repo/src/u-boot-one
+DTX = /repo/src/dtx
+RKBIN = https://github.com/rockchip-linux/rkbin.git
+RKBIN_COMMIT = ecb4fcbe954edf38b3ae037d5de6d9f5bccf81f4
+ONE = $(MAKE) -f $(UBOOT_ONE)/Makefile O=$(CURDIR)/build
+FIT = debian/u-boot-one/usr/lib/u-boot-one/rockchip.itb
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	cp $(filter-out %/main.c,$(wildcard $(DTX)/*.c)) $(DTX)/*.h lib/dtx/
+	git init -q rkbin && git -C rkbin fetch -q --depth=1 $(RKBIN) $(RKBIN_COMMIT) && \
+	  git -C rkbin checkout -q FETCH_HEAD
+
+override_dh_auto_build:
+	$(ONE) rockchip.itb UBOOT=$(CURDIR) RKBIN=$(CURDIR)/rkbin
+
+override_dh_auto_test:
+	$(ONE) test
+
+override_dh_auto_install:
+	install -D -m 644 build/rockchip.itb $(FIT)
+
+override_dh_auto_clean:
+	rm -rf rkbin build
+	dh_auto_clean

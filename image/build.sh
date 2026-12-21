@@ -12,53 +12,19 @@ case "$BOARD_FAMILY" in meson-gxl | rk35xx | sunxi-h616) ;; *) echo "– $BOARD:
 SUITE=${TVB_BUILD_SUITE:?}
 DATE=${TVB_BUILD_DATE:-$(date -u +%F)}
 WORK=/work/image/$BOARD
-ROOT=$WORK/root
 NAME=tvbian-$BOARD-$SUITE-$DATE
 rm -rf "$WORK" && mkdir -p "$WORK" /out/images
 
-newest() {  # the last built /out/debs/<package>_*.deb: a release's revision outsorts 0+local
-  local deb
-  deb=$(find /out/debs -name "$1_*.deb" -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)
-  [ -n "$deb" ] || { echo "✗ no $1 in build/out/debs: build it first" >&2; exit 1; }
-  echo "$deb"
-}
-META=$(newest "linux-image-tvb-$BOARD_KERNEL")
-DEBS="$META $(newest "tvb-$BOARD") $(newest tvb-base) $(newest tvb-archive-keyring)"
-# the kernel and its drivers, as the metapackage names them
-for k in $(dpkg-deb -f "$META" Depends | tr "," "\n" | sed 's/^ *//; s/ .*//'); do
-  DEBS="$DEBS $(newest "$k")"
-done
+# shellcheck source=/dev/null
+. /repo/image/rootfs.sh
+DEBS="$(kernel_debs "$(newest "linux-image-tvb-$BOARD_KERNEL")") $(newest "tvb-$BOARD")"
+DEBS="$DEBS $(newest tvb-base) $(newest tvb-archive-keyring)"
 for f in $(dpkg-deb -f "$(newest "tvb-$BOARD")" Depends | tr "," "\n" | sed -n "s/^ *\(tvb-firmware-[a-z0-9]*\).*/\1/p"); do
   DEBS="$DEBS $(newest "$f")"
 done
 
 # ---- the rootfs: Debian minbase, the shared list, our debs, the image's settings ----
-PACKAGES=$(sed 's/#.*//' /repo/image/packages.list | tr -s ' \n' ',' | sed 's/^,//; s/,$//')
-UUID=$(cat /proc/sys/kernel/random/uuid)
-# shellcheck disable=SC2016  # the hooks expand $1, the chroot, when mmdebstrap runs them
-mmdebstrap --variant=minbase --mode=root --architectures=arm64 \
-  --components=main,non-free-firmware --include="$PACKAGES" \
-  --customize-hook='bash /repo/package/install-list.sh /repo/image/rootfs/package.list /repo/image/rootfs "$1"' \
-  --customize-hook="echo $BOARD_HOSTNAME >\"\$1/etc/hostname\"" \
-  --customize-hook="printf '127.0.0.1\tlocalhost\n127.0.1.1\t$BOARD_HOSTNAME\n' >\"\$1/etc/hosts\"" \
-  --customize-hook="echo 'UUID=$UUID / ext4 defaults,noatime,x-systemd.growfs 0 1' >\"\$1/etc/fstab\"" \
-  --customize-hook="mkdir -p \"\$1/tmp/tvb\" && cp $DEBS \"\$1/tmp/tvb/\"" \
-  --customize-hook='chroot "$1" env TVB_SKIP_BOARD_CHECK=1 sh -c "apt-get install -y --no-install-recommends /tmp/tvb/*.deb && rm -r /tmp/tvb"' \
-  --customize-hook='echo root:1234 | chroot "$1" chpasswd && chroot "$1" chage -d 0 root' \
-  --customize-hook='rm -f "$1"/etc/ssh/ssh_host_*' \
-  --customize-hook='rm -f "$1/etc/update-motd.d/10-uname"; : >"$1/etc/motd"' \
-  --customize-hook='chroot "$1" update-initramfs -c -k all 2>/dev/null || chroot "$1" update-initramfs -u -k all' \
-  --customize-hook='chroot "$1" u-boot-update' \
-  --customize-hook='rm -f "$1/var/lib/dbus/machine-id"' \
-  "$SUITE" "$ROOT" \
-  "deb http://deb.debian.org/debian $SUITE main non-free-firmware" \
-  "deb http://deb.debian.org/debian $SUITE-updates main non-free-firmware" \
-  "deb http://security.debian.org/debian-security $SUITE-security main non-free-firmware"
-# a first boot: mmdebstrap's cleanup leaves the file empty, which systemd does not count as one,
-# so the first-boot units, sshd's host keys among them, would never run
-echo uninitialized >"$ROOT/etc/machine-id"
-# the build container's DNS; NetworkManager writes the box's own
-rm -f "$ROOT/etc/resolv.conf"
+build_rootfs "$BOARD_HOSTNAME" "$DEBS"
 FDT_ENTRIES=$(awk '$1 == "fdt" {print $2}' "$ROOT/boot/extlinux/extlinux.conf")
 [ -n "$FDT_ENTRIES" ] || { echo "✗ extlinux.conf names no board tree"; exit 1; }
 for fdt in $FDT_ENTRIES; do
@@ -69,15 +35,7 @@ for fdt in $FDT_ENTRIES; do
   echo "✗ extlinux.conf names an invalid board tree: $fdt"
   exit 1
 done
-# a box without an RTC starts its first boot at this file's time, not systemd's months-old build
-# date, so no file in the image is from its future
-touch "$ROOT/usr/lib/clock-epoch"
-
-# a quarter free, so first boot has room before it grows to the medium
-ROOT_MIB=$(( $(du -sm "$ROOT" | cut -f1) * 5 / 4 + 256 ))
-mkfs.ext4 -q -L tvbian -U "$UUID" -d "$ROOT" "$WORK/root.ext4" "${ROOT_MIB}M"
-ROOT_COUNT=$((ROOT_MIB * 2048))
-echo "✓ rootfs: $ROOT_MIB MiB"
+make_rootfs_image
 
 # ---- the disk ----
 bytes() { local b; for b in "$@"; do printf "$(printf '\\%03o' "$b")"; done; }

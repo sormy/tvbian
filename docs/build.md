@@ -53,6 +53,7 @@ Every host also needs `cc`, `patch`, `fdtput`, `fsck.ext4`, `python3` and `npx p
 ./build.sh package-test packages/media/rkhdrvivid   # host: its whole folder, tests run
 ./build.sh debs                         # host: all of the above, every kernel and board
 ./build.sh image h96max-m20             # host: build/out/images/, from build/out/debs/
+./build.sh image unified                # host: the same, one card for every RK3528 box
 ./build.sh test                         # host: tests/, src/tvb-build's and src/va-driver's
 ```
 
@@ -196,9 +197,9 @@ Everything is published from this repo, as GitHub releases.
 | checksums   | `SHA256SUMS`, signed, beside the images                 |
 | signing key | `keyring/tvb-archive-keyring.gpg`; CI signs from secret |
 
-An image is named `tvbian-<board>-<codename>-<YYYY-MM-DD>.img.xz`, so a downloaded file still says
-what it is, and a board's images sort together. Every image is kept, so a past one can be flashed to
-bisect.
+An image is named `tvbian-<board>-<codename>-<YYYY-MM-DD>.img.xz`, the unified card naming its board
+`unified`, so a downloaded file still says what it is, and a board's images sort together. Every
+image is kept, so a past one can be flashed to bisect.
 
 `apt` expires, since GitHub holds at most 1000 assets in a release. `release/expire.py` keeps each
 package's newest version, and an older one for `TVB_APT_KEEP_DAYS` after something newer replaced
@@ -230,8 +231,17 @@ triggers are in `site/README.md`.
 
 `mmdebstrap --variant=minbase` of the suite, plus one list, `image/packages.list`, shared by every
 board, `tvb-base`, and the two files of image state in `image/rootfs/`. A board adds packages only
-through `tvb-<board>`'s `Depends:`; nothing per image. Every package is Debian's except the `tvb-*`
-ones, so `apt upgrade` keeps the whole box current. No desktop, no recommends, no translations.
+through `tvb-<board>`'s `Depends:`. Every package is Debian's except the `tvb-*` ones, so
+`apt upgrade` keeps the whole box current. No desktop, no recommends, no translations.
+
+An image build takes its debs from `build/out/debs/`, or from `TVB_BUILD_DEBS`, where another build
+wrote them.
+
+The unified card, `./build.sh image unified`, is one image for every RK3528 box: no board's package,
+the `rk35xx-next2` kernel, every radio's firmware, `u-boot-one`'s FIT, and dtx's rules blobs in
+`/boot/dtx`, which U-Boot's preboot translates the box's stock tree by. `image/unified.sh` writes
+its menu from the RK3528 boards' command line, and its rules from `image/unified.dtx.defaults.conf`
+beside the target base's defaults.
 
 Each build reads the suite's codename from Debian's `stable` alias, so a new Debian release
 publishes the week it lands. A box never moves on its own: its `sources.list` names the codename.

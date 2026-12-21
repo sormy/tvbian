@@ -10,6 +10,7 @@
 #          ./build.sh session-check <name>    that package in a clean Debian, its labwc run headless
 #          ./build.sh debs                    all of the above
 #          ./build.sh image <board>           its image, from build/out/debs/
+#          ./build.sh image unified           one image for every RK3528 box, its tree by U-Boot
 #          ./build.sh images                  every board's image
 #          ./build.sh repo [--key <file>]     build/out/debs/ as a signed flat apt repo
 #          ./build.sh plan                    each group's version against the published repo
@@ -157,6 +158,21 @@ for c in json.load(sys.stdin):
   fi
 }
 
+# the unified image's rules blobs, one a SoC: the stock trees' dialect, the kernel it boots. Built
+# on the host, as the board trees are: the translator fetches the SoC's sources
+UNIFIED_RULES="rk3528:kernel-rk3528-vendor-6.1:kernel-rk3528-mainline-7.3"
+# the card's own stopgaps for the box it is tried on, which only its rules carry
+UNIFIED_DEFAULTS=image/unified.dtx.defaults.conf
+unified_rules() {
+  local entry soc source target
+  mkdir -p "$OUT/dtxpy"
+  for entry in $UNIFIED_RULES; do
+    IFS=: read -r soc source target <<<"$entry"
+    python3 tools/dtxpy/rules.py "$source" "$target" "$OUT/dtxpy/$soc.rules" \
+      --defaults "$UNIFIED_DEFAULTS"
+  done
+}
+
 run() {  # run a command inside the image, the repo read-only at /repo
   local rel="" ccache=()
   "$RT" image inspect "$IMAGE" >/dev/null 2>&1 ||
@@ -261,7 +277,11 @@ case "$1" in
   debs)
     run "${TVB_BUILD[@]}" build
     for b in $(boards); do board "$b"; done ;;
-  image) run bash image/build.sh "${2:?usage: ./build.sh image <board>}" ;;
+  image)
+    case "${2:?usage: ./build.sh image <board>|unified}" in
+      unified) unified_rules && run bash image/unified.sh ;;
+      *) run bash image/build.sh "$2" ;;
+    esac ;;
   images) for b in $(boards); do run bash image/build.sh "$b"; done ;;
   plan)
     rm -rf "$OUT/debs" "$OUT/images" "$OUT/release"

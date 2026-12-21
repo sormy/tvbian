@@ -19,7 +19,7 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **One U-Boot for every RK3528 box, `uboot/rk3528-dtx.conf`**: mainline's `generic-rk3528`, no
       board tree, no DDR blob. The eMMC's factory idbloader trains DRAM and loads the card's FIT; a
       step that needs the DDR init reads it from that idbloader, never from the image. First probed
-      from the 3518's SD card, its eMMC still Android.
+      from an RK3528 box whose eMMC is still stock; the 3518's holds TVBian (worklog, 2026-12-20).
 - [ ] **Boot the Rockchip router on the 3518**: `src/u-boot-one`, the FIT's only firmware, started
       by the box's own SPL as its BL31. It picks the SoC by the boot core's `MIDR_EL1` and the GIC
       base in `CBAR_EL1`, copies that SoC's BL31 and U-Boot out of its table, and starts that BL31;
@@ -53,6 +53,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       same fact sets. Instead dtx writes the UART Bluetooth node only where the stock tree enables
       `wireless-bluetooth`, with one generic compatible, and the H4 serdev driver names the chip by
       what the controller reports, its quirks and speed by that.
+- [ ] **The unified card's own defaults gone**: `image/unified.dtx.defaults.conf`, which only its
+      rules blobs carry, sets the 3518's 200 ms `power-off-delay-us` on every box it boots; the M2
+      Plus needs it too, the HK1 2 s. Gone once each radio's driver resets its own chip.
 - [ ] **dtx takes any device tree and writes the variant TVBian boots**: a vendor's dialect,
       mainline's of any version, another distribution's. Today only the vendor dialects have rules,
       so a box whose eMMC holds a mainline tree matches none and `dtx` falls back to U-Boot's

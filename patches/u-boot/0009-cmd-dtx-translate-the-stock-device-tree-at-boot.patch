@@ -1,0 +1,235 @@
+From 93564e381a30d23cbfbd3c533548fd7896ec41b3 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sat, 19 Dec 2026 20:35:23 -0500
+Subject: [PATCH 09/10] cmd: dtx: translate the box's stock device tree at boot
+
+A generic image boots a box it has never seen. dtx finds the stock
+kernel tree where the vendor's eMMC layout keeps it, translates it into
+mainline's dialect with its rules, and leaves it at $fdt_addr_r,
+named by $fdt_addr, which an extlinux label without an fdt line boots.
+
+The library's sources, TVBian's src/dtx, are copied into lib/dtx by
+the build.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ cmd/Kconfig      |   7 +++
+ cmd/Makefile     |   2 +
+ cmd/dtx.c        | 135 +++++++++++++++++++++++++++++++++++++++++++++++
+ lib/Makefile     |   1 +
+ lib/dtx/Makefile |   7 +++
+ lib/dtx/libfdt.h |   3 ++
+ 6 files changed, 155 insertions(+)
+ create mode 100644 cmd/dtx.c
+ create mode 100644 lib/dtx/Makefile
+ create mode 100644 lib/dtx/libfdt.h
+
+diff --git a/cmd/Kconfig b/cmd/Kconfig
+index ff90a870..594049e0 100644
+--- a/cmd/Kconfig
++++ b/cmd/Kconfig
+@@ -571,6 +571,13 @@ config CMD_ELF_FDT_SETUP
+ 	  allows to bring additional system info (e.g. /memory node) to
+ 	  the Operating System or application.
+ 
++config CMD_DTX
++	bool "dtx"
++	depends on OF_LIBFDT && GZIP && BLK
++	help
++	  Find the board's stock device tree where its vendor's eMMC layout keeps
++	  it, and translate it into mainline's dialect with dtx's rules.
++
+ config CMD_FDT
+ 	bool "Flattened Device Tree utility commands"
+ 	default y
+diff --git a/cmd/Makefile b/cmd/Makefile
+index ce772e55..fac2cc98 100644
+--- a/cmd/Makefile
++++ b/cmd/Makefile
+@@ -83,6 +83,8 @@ obj-$(CONFIG_CMD_EXT4) += ext4.o
+ obj-$(CONFIG_CMD_EXT2) += ext2.o
+ obj-$(CONFIG_CMD_FAT) += fat.o
+ obj-$(CONFIG_CMD_FDT) += fdt.o
++obj-$(CONFIG_CMD_DTX) += dtx.o
++CFLAGS_dtx.o += -I$(srctree)/lib/dtx
+ obj-$(CONFIG_CMD_SQUASHFS) += sqfs.o
+ obj-$(CONFIG_CMD_SELECT_FONT) += font.o
+ obj-$(CONFIG_CMD_FLASH) += flash.o
+diff --git a/cmd/dtx.c b/cmd/dtx.c
+new file mode 100644
+index 00000000..65284208
+--- /dev/null
++++ b/cmd/dtx.c
+@@ -0,0 +1,135 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * dtx: the box's stock device tree, found on its eMMC, in mainline's dialect, by the first rules
++ * blob whose detect lines it meets. The tree lands at $fdt_addr_r and $fdt_addr names it, which
++ * an extlinux label without an fdt line boots.
++ */
++
++#include <blk.h>
++#include <command.h>
++#include <env.h>
++#include <gzip.h>
++#include <malloc.h>
++#include <mapmem.h>
++#include <part.h>
++#include <vsprintf.h>
++#include <linux/sizes.h>
++#include <dtx.h>
++
++#define TREE_ROOM SZ_1M
++#define MAX_RULES 8
++#define MAX_FACTS 16
++
++static int disk_read(void *context, u64 offset, void *buf, size_t size)
++{
++	struct blk_desc *desc = context;
++	lbaint_t first = offset / desc->blksz;
++	lbaint_t count = DIV_ROUND_UP(offset + size, desc->blksz) - first;
++	void *bounce = malloc(count * desc->blksz);
++	int ret = -1;
++
++	if (!bounce)
++		return ret;
++	if (blk_dread(desc, first, count, bounce) == count) {
++		memcpy(buf, bounce + offset % desc->blksz, size);
++		ret = 0;
++	}
++	free(bounce);
++	return ret;
++}
++
++static long inflate(const void *in, size_t in_size, void *out, size_t out_size)
++{
++	unsigned long len = in_size;
++
++	return gunzip(out, out_size, (unsigned char *)in, &len) ? -1 : len;
++}
++
++static void print_note(void *context, const char *kind, const char *what, const char *where)
++{
++	(*(int *)context)++;
++	printf("  %s\t%s\t%s\n", kind, what, where);
++}
++
++/* $dtx_facts, key=value words split in place into facts; the stock firmware's follow. */
++static size_t split_facts(char *words, const char **facts)
++{
++	size_t count = 0;
++
++	for (char *word = strtok(words, " "); word && count < MAX_FACTS; word = strtok(NULL, " "))
++		facts[count++] = word;
++	return count;
++}
++
++static int failed(const char *step, int error)
++{
++	printf("dtx: %s: %s\n", step, dtx_strerror(error));
++	return CMD_RET_FAILURE;
++}
++
++static int translate(struct blk_desc *desc, const void *const *rules, int nrules, void *stock,
++		     void *config)
++{
++	struct dtx_disk disk = { .read = disk_read, .gunzip = inflate, .context = desc };
++	const char *facts[MAX_FACTS];
++	char *words = strdup(env_get("dtx_facts") ?: "");
++	ulong at = env_get_hex("fdt_addr_r", 0);
++	struct dtx_input in = { .vendor = stock, .facts = facts };
++	int notes = 0, pick, error;
++
++	error = dtx_stock(&disk, env_get("dtx_soc"), env_get("dtx_ram"), stock, TREE_ROOM);
++	if (error)
++		return failed("the stock tree", error);
++	if (!dtx_stock_config(&disk, config, TREE_ROOM))
++		in.config = config;
++	pick = dtx_detect(stock, rules, nrules);
++	if (pick < 0)
++		return failed("detect", pick);
++	in.nfacts = split_facts(words, facts);
++	in.nfacts += dtx_stock_facts(&disk, facts + in.nfacts, MAX_FACTS - in.nfacts);
++	printf("dtx: rules %d, %zu facts%s\n", pick, in.nfacts, in.config ? ", sys_config" : "");
++	for (size_t i = 0; i < in.nfacts; i++)
++		printf("  fact\t%s\n", facts[i]);
++	error = dtx_translate(&in, rules[pick], map_sysmem(at, TREE_ROOM), TREE_ROOM,
++			      print_note, &notes);
++	free(words);
++	if (error)
++		return failed("translate", error);
++	printf("dtx: %d notes; the tree at 0x%lx\n", notes, at);
++	env_set_hex("fdt_addr", at);
++	return CMD_RET_SUCCESS;
++}
++
++static int do_dtx(struct cmd_tbl *cmdtp, int flag, int argc, char *const argv[])
++{
++	const void *rules[MAX_RULES];
++	int nrules = argc - 3;
++	struct blk_desc *desc;
++	void *stock, *config;
++	int ret;
++
++	if (nrules < 1 || nrules > MAX_RULES)
++		return CMD_RET_USAGE;
++	desc = blk_get_dev(argv[1], dectoul(argv[2], NULL));
++	if (!desc) {
++		printf("dtx: no %s %s\n", argv[1], argv[2]);
++		return CMD_RET_FAILURE;
++	}
++	for (int i = 0; i < nrules; i++)
++		rules[i] = map_sysmem(hextoul(argv[3 + i], NULL), 0);
++	stock = malloc(TREE_ROOM);
++	config = malloc(TREE_ROOM);
++	ret = stock && config ? translate(desc, rules, nrules, stock, config) :
++				failed("memory", DTX_NO_MEMORY);
++	free(stock);
++	free(config);
++	return ret;
++}
++
++U_BOOT_CMD(dtx, 3 + MAX_RULES, 0, do_dtx,
++	   "the stock device tree in mainline's dialect",
++	   "<interface> <dev> <rules addr>...\n"
++	   "    - translate the tree the eMMC's vendor layout keeps by the first rules blob\n"
++	   "      that reads it, into $fdt_addr_r; $fdt_addr then names it.\n"
++	   "      $dtx_facts: key=value facts about the box, beside those its stock\n"
++	   "      firmware's files state; $dtx_soc, $dtx_ram: an Amlogic multi-DTB's entry");
+diff --git a/lib/Makefile b/lib/Makefile
+index 222378a8..80bb2fae 100644
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -35,6 +35,7 @@ obj-$(CONFIG_CIRCBUF) += circbuf.o
+ obj-y += crc8.o
+ obj-$(CONFIG_ERRNO_STR) += errno_str.o
+ obj-$(CONFIG_FIT) += fdtdec_common.o
++obj-$(CONFIG_CMD_DTX) += dtx/
+ obj-$(CONFIG_TEST_FDTDEC) += fdtdec_test.o
+ obj-$(CONFIG_GZIP_COMPRESSED) += gzip.o
+ 
+diff --git a/lib/dtx/Makefile b/lib/dtx/Makefile
+new file mode 100644
+index 00000000..9d9f073b
+--- /dev/null
++++ b/lib/dtx/Makefile
+@@ -0,0 +1,7 @@
++# SPDX-License-Identifier: GPL-2.0+
++# dtx's library, its sources copied in from the TVBian tree's src/dtx.
++
++# U-Boot's stdint.h declares no fixed-width types; linux/types.h does
++ccflags-y += -I$(src) -include linux/types.h
++obj-y += tree.o rules.o refs.o translate.o props.o finish.o convert.o defaults.o report.o \
++	 disk.o stock.o vendor.o stock_facts.o sys_config.o api.o
+diff --git a/lib/dtx/libfdt.h b/lib/dtx/libfdt.h
+new file mode 100644
+index 00000000..6c7f93b5
+--- /dev/null
++++ b/lib/dtx/libfdt.h
+@@ -0,0 +1,3 @@
++/* SPDX-License-Identifier: GPL-2.0+ */
++/* dtx includes libfdt as its host build finds it; U-Boot's is linux/libfdt.h */
++#include <linux/libfdt.h>
+-- 
+2.56.1
+

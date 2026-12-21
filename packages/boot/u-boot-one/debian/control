@@ -1,0 +1,28 @@
+Source: u-boot-one
+Section: admin
+Priority: optional
+Maintainer: TVBian <archive@tvbian.com>
+Build-Depends: debhelper-compat (= 13),
+ bc,
+ bison,
+ flex,
+ git,
+ ca-certificates,
+ device-tree-compiler,
+ libgnutls28-dev,
+ libssl-dev,
+ python3-dev,
+ python3-pyelftools,
+ python3-setuptools,
+ swig,
+ uuid-dev
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: u-boot-one
+Architecture: arm64
+Depends: ${misc:Depends}
+Description: one boot loader for every box of a family, Rockchip for now
+ A FIT the eMMC's factory idbloader loads from an SD card. Its router picks the SoC by its boot core
+ and GIC base and starts that SoC's mainline U-Boot, on the generic tree. U-Boot's dtx command finds
+ the box's stock device tree on the eMMC and translates it into mainline's dialect for the kernel.

@@ -1,0 +1,16 @@
+# one bootloader package for every family, Rockchip for now: a router picks each SoC's U-Boot, on
+# mainline's generic tree with no DDR blob; the box's own loader trains DRAM, dtx translates its tree
+Source: https://github.com/u-boot/u-boot.git
+Mode: git
+Matching-Pattern: refs/tags/v(2026\.10)
+Kind: own
+Inputs:
+ src/dtx/*.c
+ src/dtx/*.h
+ src/u-boot-one/*.[chS]
+ src/u-boot-one/*.lds
+ src/u-boot-one/*.conf
+ src/u-boot-one/*.its
+ src/u-boot-one/Makefile
+ src/u-boot-one/tests/*.c
+Held: unreleased yet
