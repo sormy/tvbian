@@ -320,3 +320,63 @@ the original kept beside it and restored after).
   guard: `docs/todo/h96max-m2-plus.md`. Restored by a power cycle.
 - So the delay stays with the M2 Plus and the 3518, in their board patches, and goes from the
   3518D's tree.
+
+## 2026-12-20 — the unified card on the 3518: the chain runs, no stock tree to read
+
+The card (`tvbian-unified-trixie-2026-12-20.img.xz`) boots the 3518 to a login, on U-Boot's own
+generic tree: no HDMI, Ethernet or Wi-Fi, so it looks dead without serial. Serial, from power-on:
+
+| Stage                               | Seen                                                                     |
+| ----------------------------------- | ------------------------------------------------------------------------ |
+| eMMC's SPL, the vendor's            | `U-Boot SPL 2017.09 … fwver: v1.06`, `Trying fit image at 0x4000 sector` |
+| the router, then BL31               | `Checking router … sha256(…) + OK`, BL31 v1.21, `RK3518 SoC`             |
+| `u-boot-one`'s U-Boot               | `U-Boot 2026.10`, `Model: Generic RK3528`, `132544 bytes read`           |
+| `dtx`                               | `no stock tree where its vendor keeps one`                               |
+| extlinux, `7.3.10-tvb-rk35xx-next2` | `Machine model: Generic RK3528`, `tvbian login:` at ~4.5 s               |
+
+- The 3518's eMMC holds a TVBian install (GPT, one ext4 `tvbian` partition, its own U-Boot at 16384)
+  but still the vendor's idbloader at 64. Android's partitions, where `dtx` looks, are gone.
+- Wrong turn: before serial was checked, the failure was put down to TVBian's SPL loading the eMMC's
+  U-Boot. The vendor SPL loads the card's FIT first.
+
+## 2026-12-20 — the unified card boots the 3518 on its stock tree
+
+The 3518's eMMC restored from `backup/h96max-3518-stock.img.xz` over USB, the box put into Maskrom
+from the card's U-Boot over serial (`mw.l 0xff370200 0xef08a53c; reset`). The `wl 0` stopped at 85%
+(`Write LBA failed!`): every partition but `userdata` written, and the backup GPT still the old one.
+
+| Stage                         | Seen on serial                                                               |
+| ----------------------------- | ---------------------------------------------------------------------------- |
+| `dtx`                         | `rules 0, 1 facts` (`swt6621s.bt_antenna=alone`), 459 notes                  |
+| U-Boot                        | `Booting using the fdt blob at 0x12000000`                                   |
+| `7.3.10-tvb-rk35xx-next2`     | `Machine model: Rockchip RK3518 EVB1 DDR4 V10 Board`                         |
+| the SD card, the root         | ❌ CMD0 timeouts, `no support for card's volts`, waits for root              |
+| UHS dropped at U-Boot's `fdt` | ✅ `new high speed SDXC card`, root mounted, `tvbian login:`, on the network |
+
+- The fault is the next2 tree's UHS on a boot through U-Boot, not `dtx`: the translated tree equals
+  the 3518's `next2/board.dtb` but for `model`, `compatible` and `rc-map-name`. Tracked in
+  `docs/todo/rk35xx.md`; the 2026-12-20 deep dive is in `docs/h96max-3518/worklog.md`.
+
+## 2026-12-20 — the card's first version swept, and the two gaps it found closed
+
+Swept the staged change before review: 32 files, the card's build, `src/u-boot-one`, `u-boot-one`'s
+package, the two U-Boot patches and their docs. What holds up, and how it was checked:
+
+| Claim                                             | Evidence                                                                                                                             |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| the packer, the router's lookup, the router       | ✅ `make -C src/u-boot-one all test`: 54 checks, 0 failed, an AArch64 EXEC at `ROUTER_BASE`, its `.bss` and stack clear of the table |
+| the card's rules over every RK3528 box            | ✅ `tests/dtx_boards.py` on the six: detection right, tree and report same                                                           |
+| the stopgap reaches the blob, and only through it | ✅ `--defaults` writes `power-off-delay-us = <0x30d40>`; without it, absent                                                          |
+| the repo's suite                                  | ✅ 562 tests OK, in a Linux container                                                                                                |
+
+- `src/u-boot-one`'s tests cannot build on macOS: `<elf.h>` is not there. They run in the container.
+- Closed: `docs/build.md` now says the card exists, where its debs come from and that its rules are
+  the target's plus `image/unified.dtx.defaults.conf`; `tests/test_tools_dtxpy_rules.py` covers
+  `--defaults`, and fails with the flag's append removed; `image/unified.sh` is executable, as
+  `image/build.sh` is.
+- `u-boot-one` is `Held`, so `plan_all` skips it (`src/tvb-build/tvb_build/__main__.py:48`) and the
+  release makes nothing from it: the guard has no path of this change to check until the hold lifts.
+- The RK3528 command line is written a fourth time in `image/unified.sh`: left so, 2026-12-20.
+- `src/dtx/README.md` called the rules blob format 3, where both sides are 5: the Python translator
+  was 3, went to 4 in `ac014963` and to 5, and the C port opened at 2. The doc's number was the
+  stale thing, so the sentence now names the `dtx-rules` property instead of a value.
