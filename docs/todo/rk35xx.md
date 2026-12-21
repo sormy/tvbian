@@ -7,13 +7,14 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **The RK3528 SD UHS switch leaves the SH64G card holding DAT0**: the 3518's SD root fails
       deterministically with `sd-uhs-*` in the tree (7 of 7 boots died `-110`, 8 of 8 without them
       booted at 50 MHz), on 7.3.10 and released 6.1.172 alike, while the framework does everything
-      the tree asks. The mmc fallback patch warns and degrades the negotiation, but the card never
-      returns through ten-plus 10 ms `vcc_sd` power cycles (2026-12-20), and a warm reboot with the
-      card supply continuous dies like the cold one — power continuity is not the factor. The same
-      switch completed on a JC1S5 card in November. A 1 s power-off of the latched card stays silent
-      too (2026-12-20) — the off-time is not the factor; the wiring reading leads. 👤 Probes:
-      cold-boot with the JC1S5/SA64G card — the one variable that differed — and measure the
-      socket's VDD through u-boot's E1/E14 toggles. Details and logs: `docs/h96max-3518/worklog.md`.
+      the tree asks. A fallback patch that power-cycled the card and retried at high speed was
+      removed (2026-12-21): the card never answered through ten-plus 10 ms `vcc_sd` power cycles
+      (2026-12-20), so it only made the hang 24 s slower, and a warm reboot with the card supply
+      continuous dies like the cold one — power continuity is not the factor. The same switch
+      completed on a JC1S5 card in November. A 1 s power-off of the latched card stays silent too
+      (2026-12-20) — the off-time is not the factor; the wiring reading leads. 👤 Probes: cold-boot
+      with the JC1S5/SA64G card — the one variable that differed — and measure the socket's VDD
+      through u-boot's E1/E14 toggles. Details and logs: `docs/h96max-3518/worklog.md`.
 
 ## Medium
 

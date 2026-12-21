@@ -3243,3 +3243,13 @@ off-time value it carries is now measured against nothing on this card — the o
 22:18:08). A cleanup pass afterwards restored the card to the unified image's own files: the
 hand-appended `lprobe` entry removed with `default l0` restored, its trace kernel, the probe-era
 kernels, the 6.1 remnants and the test kernel gone; `/boot/dtx` and the installed kernel stayed.
+
+## 2026-12-21 — the UHS-switch fallback patch removed
+
+- `mmc: recover a card that fails the UHS voltage switch` is out of the rk35xx, rk35xx-next and
+  next2 series: on the SH64G it degraded the negotiation as written, but the card never answered
+  again, so the boot hung as before, about 24 s later. It would help only a card that fails the 1.8
+  V switch without latching, which no box here has shown.
+- Every UHS mode needs the 1.8 V switch (`sd-uhs-sdr12` alone failed too), so there is no lower UHS
+  mode to fall back to. Next: stock Android on this board with the SH64G, to see whether the board
+  can switch at all.
