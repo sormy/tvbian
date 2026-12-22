@@ -27,10 +27,14 @@ two regressions, both traced: LibreELEC's `0137` (declined) and FFmpeg's deinter
       mfpwm, rkvdec's HEVC v3, five Armbian `update to v6.18.x` bumps to decline), 8 upstream. Next:
       adopt the 19, build next2, kexec it on the HK1; then the 27.
 
-- [ ] **ophub's two Rockchip vendor trees, first swept 2026-12-22**: 1,338 commits, mostly USB Wi-Fi
-      and Bluetooth backports (`rtw88`, `btusb`) and other boards' trees; a vendor kernel takes only
-      fixes for our boxes. 👤 The owner's call: decline by source and path (a `patch-sweep`
-      feature), one `declined.toml` entry each, or drop the two sources.
+- [ ] **ophub's two Rockchip vendor trees, first swept 2026-12-22**: 1,338 commits on
+      `rockchip-linux/kernel` `develop-6.1` and `develop-6.12`, the base our vendor kernels build
+      from. The USB Wi-Fi and Bluetooth dongle drivers wait (owner's call). Of 92 on core platform
+      paths, take first: `mmc: dw_mmc-rockchip: add rk3528 compatible and fix f_min` (375 kHz ID
+      clock, its own match entry, clock phases set at init) and the 14 `video: rockchip: mpp`
+      memory-safety fixes (OOB, use-after-free, double free). Next: `patch-sweep check` on 6.1 and
+      6.12 trees with our series, adopt what applies, build, kexec on the HK1; then the MMC patch on
+      the 3518 with `sd-uhs-*` kept, to see whether the SH64G still latches.
 
 - [ ] **`tvb-tm16xx`'s stub recipe kept while an upgrade from before it is supported**: a box on a
       release before 6.1.172-12 still has the real `tvb-tm16xx-modules`, pinned to its kernel; the
