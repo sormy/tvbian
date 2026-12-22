@@ -88,6 +88,11 @@ DROP_MAX = 0.01
 WARMUP_S = 1.0
 # what tvb-va-driver's mpv.conf picks in a Wayland session
 SHIPPED_HWDEC, SHIPPED_VO = "vaapi", "dmabuf-wayland"
+# the decoder playbin builds, as tvb-va-driver ranks them: its own, or on meson GStreamer's V4L2
+GST_DECODER = re.compile(r"\b(va|v4l2)[a-z0-9]*dec\d+\b")
+MESON_DECODER = Path("/sys/bus/platform/drivers/meson-vdec")
+# one clip a codec: the decoder picked does not change with the size
+GST_CLIPS = "*-1080p60.mp4"
 # tvb-va-driver's link to the node its engines' VA driver opens
 VA_DEVICE = "/dev/dri/va"
 # each DRM device's atomic state, and a YUV buffer in it: a video the display shows itself
@@ -456,6 +461,20 @@ def live_playback(live: Live, clip: Path, where: str) -> Line:
     return key, f"{verdict}: {shown}, the engine at {decoded:.0f} fps"
 
 
+def live_gstreamer(live: Live, clip: Path) -> Line:
+    """The decoder playbin picks in the session, by GStreamer's own verbose report."""
+    key = f"live.gstreamer.{clip.stem}"
+    sink = ["video-sink=fakevideosink sync=false", "audio-sink=fakesink"]
+    rc, log = live.run(["gst-launch-1.0", "-v", "playbin", f"uri={clip.as_uri()}", *sink])
+    decoders = sorted({m.group(0) for m in GST_DECODER.finditer(log)})
+    want = "v4l2" if MESON_DECODER.is_dir() else "va"
+    if rc != 0 or not decoders:
+        return key, f"failed: no va or v4l2 decoder: {last_line(log)}"
+    if not all(d.startswith(want) for d in decoders):
+        return key, f"failed: {', '.join(decoders)}, not {want}"
+    return key, f"pass: {', '.join(decoders)}"
+
+
 def desktop_user() -> str | None:
     """The box's first account with a home: who a desktop session runs as."""
     for entry in Path("/etc/passwd").read_text().splitlines():
@@ -528,6 +547,8 @@ def live_checks(clips: Path) -> Iterator[Line]:
     yield live_idle(live)
     for clip in sorted(clips.glob("*.mp4")):
         yield live_playback(live, clip, "live")
+    for clip in sorted(clips.glob(GST_CLIPS)):
+        yield live_gstreamer(live, clip)
 
 
 def alsa_default() -> Line:
