@@ -1,0 +1,4 @@
+# Debian's own source, a hardware-decoded picture in its colours on GL 2.1 without float textures
+Source: mpv
+Mode: debian
+Kind: shadow

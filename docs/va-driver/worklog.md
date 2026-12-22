@@ -1086,3 +1086,35 @@ yet tried past it.
 - Giving back every held picture's buffer before STOP, on the stock module: `h264-high` and
   `h264-baseline` 30 of 30, `vc1-ap` 60 of 60, MPEG-2 unchanged at 68 dB or better.
   `vc1-ap-interlaced` still wrong, lowest frame 14.5 dB.
+
+## 2026-12-22: `mpv --hwdec=vaapi` on lima in the wrong colours
+
+On a host-made H.264 High 1080p60 clip with B frames (`testsrc2`, 1800 frames), the held stack of
+2026-12-22, 2256x1504 test EDID, a frame paused at 5 s by grim against software decode:
+
+| Box                    | `--vo=gpu --hwdec=vaapi` | `vaapi-copy` |
+| ---------------------- | ------------------------ | ------------ |
+| M2 Plus, lima, MPP     | 9.0 dB                   | 46.1 dB      |
+| M20, lima, meson-vdec  | 8.8 dB                   | 46.1 dB      |
+| H313, panfrost, Cedrus | 64.3 dB                  | 64.3 dB      |
+
+The bars showed Cr at maximum: green and yellow orange, blue magenta, cyan pink. Wrong turns, then
+the cause:
+
+- Not the decode: `vaapi-copy` matches. Not the export: an `LD_PRELOAD` shim on `eglCreateImageKHR`
+  read the imported planes' centres, `R8` 1920x1080 and `GR88` 960x540 at offset 1920x1088, pitch
+  1920, byte for byte the software frame's (`29…`, `f0 6e…`).
+- Not lima's import: a probe filling a `GR88` dma-buf with U 0x40, V 0xC0 samples R=40 G=c0 on lima
+  and panfrost, at 64x64 and 960x540, at an offset, by `glEGLImageTargetTexture2DOES` and on desktop
+  GL by `glEGLImageTargetTexStorageEXT` too. On lima's GLES 2 the storage call is refused (0x502),
+  as Mesa wants ES 3.0 or `ARB_texture_storage`, but lima does not list the extension there and mpv
+  uses it only on desktop GL.
+- `--opengl-es=yes` the same 9.0 dB; software decode through `--vo=gpu`, NV12 included, right.
+- mpv: on lima's desktop GL 2.1 with `ARB_texture_rg` and no float textures its format table has
+  `l8` and `la8`, no `r8` or `rg8` (`F_GL2F` wants float textures and FBOs too), and samples a
+  two-component plane's second component from alpha. Its interop asks for `ARB_texture_rg` alone and
+  imports the chroma as `GR88`, whose alpha is 1.
+
+`patches/mpv/0001` offers `r8` and `rg8` there, sampled, not rendered. With it: the M2 Plus 46.1 dB,
+as `vaapi-copy`; the M20 in the clip's colours, at frame 294 where `vaapi-copy` shows 300; the H313
+64.3 dB, unchanged.

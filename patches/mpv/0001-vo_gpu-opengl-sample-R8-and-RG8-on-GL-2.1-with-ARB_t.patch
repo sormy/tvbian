@@ -1,0 +1,79 @@
+From b579c046e0b2190c6a357f1f24c7ea016fd4cd08 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Tue, 22 Dec 2026 11:11:00 -0500
+Subject: [PATCH] vo_gpu: opengl: sample R8 and RG8 on GL 2.1 with
+ ARB_texture_rg
+
+GL 2.1 gets r8 and rg8 only with float textures and FBOs too
+(F_GL2F); without them it falls back to l8 and la8, and a
+two-component plane is read as luminance-alpha, its second component
+from alpha. The EGL dma-buf interop imports an NV12 chroma plane as a
+GR88 image all the same, as it requires ARB_texture_rg alone, and an
+RG texture's alpha is 1: every picture's Cr reads as its maximum.
+
+Seen with VA-API on lima (Mali-450), whose desktop GL is 2.1 with
+ARB_texture_rg but no float textures: a hardware-decoded picture
+showed green and yellow as orange, blue as magenta.
+
+Offer r8 and rg8 there as filterable, not renderable, formats, ahead
+of the luminance ones, so uploads and imports both sample R and RG.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ video/out/opengl/formats.c | 13 +++++++++----
+ video/out/opengl/formats.h |  1 +
+ 2 files changed, 10 insertions(+), 4 deletions(-)
+
+diff --git a/video/out/opengl/formats.c b/video/out/opengl/formats.c
+index dd0e89d..8e351ee 100644
+--- a/video/out/opengl/formats.c
++++ b/video/out/opengl/formats.c
+@@ -25,6 +25,8 @@ const struct gl_format gl_formats[] = {
+     {"rgb16",   GL_RGB16,    GL_RGB,             T_U16, F_TF | F_EXT16},
+ 
+     // GL2 legacy. Ignores possibly present FBO extensions (no CF flag set).
++    {"r8",      GL_R8,       GL_RED,             T_U8,  F_TF | F_GL2RG},
++    {"rg8",     GL_RG8,      GL_RG,              T_U8,  F_TF | F_GL2RG},
+     {"l8",    GL_LUMINANCE8, GL_LUMINANCE,       T_U8,  F_TF | F_GL2},
+     {"la8", GL_LUMINANCE8_ALPHA8, GL_LUMINANCE_ALPHA, T_U8,  F_TF | F_GL2},
+     {"rgb8",    GL_RGB8,     GL_RGB,             T_U8,  F_TF | F_GL2},
+@@ -104,6 +106,10 @@ const struct gl_format gl_formats[] = {
+ // Return an or-ed combination of all F_ flags that apply.
+ int gl_format_feature_flags(GL *gl)
+ {
++    bool gl2f = gl->version == 210 &&
++                (gl->mpgl_caps & MPGL_CAP_ARB_FLOAT) &&
++                (gl->mpgl_caps & MPGL_CAP_TEX_RG) &&
++                (gl->mpgl_caps & MPGL_CAP_FB);
+     return (gl->version == 210 ? F_GL2 : 0)
+          | (gl->version >= 300 ? F_GL3 : 0)
+          | (gl->es == 200 ? F_ES2 : 0)
+@@ -112,10 +118,9 @@ int gl_format_feature_flags(GL *gl)
+          | (gl->mpgl_caps & MPGL_CAP_EXT16 ? F_EXT16 : 0)
+          | ((gl->es >= 300 &&
+             (gl->mpgl_caps & MPGL_CAP_EXT_CR_HFLOAT)) ? F_EXTF16 : 0)
+-         | ((gl->version == 210 &&
+-            (gl->mpgl_caps & MPGL_CAP_ARB_FLOAT) &&
+-            (gl->mpgl_caps & MPGL_CAP_TEX_RG) &&
+-            (gl->mpgl_caps & MPGL_CAP_FB)) ? F_GL2F : 0)
++         | (gl2f ? F_GL2F : 0)
++         | ((gl->version == 210 && (gl->mpgl_caps & MPGL_CAP_TEX_RG) && !gl2f)
++            ? F_GL2RG : 0)
+          | (gl->mpgl_caps & MPGL_CAP_APPLE_RGB_422 ? F_APPL : 0);
+ }
+ 
+diff --git a/video/out/opengl/formats.h b/video/out/opengl/formats.h
+index f727a3b..b94125b 100644
+--- a/video/out/opengl/formats.h
++++ b/video/out/opengl/formats.h
+@@ -25,6 +25,7 @@ enum {
+     F_EXTF16    = 1 << 6, // GL_EXT_color_buffer_half_float
+     F_GL2F      = 1 << 7, // GL2.1-only with texture_rg + texture_float + FBOs
+     F_APPL      = 1 << 8, // GL_APPLE_rgb_422
++    F_GL2RG     = 1 << 9, // GL2.1-only with texture_rg, without F_GL2F
+ 
+     // Feature flags. They are additional and signal presence of features.
+     F_CR        = 1 << 16, // color-renderable
+-- 
+2.56.1
+

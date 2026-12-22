@@ -15,7 +15,9 @@ Highest first: a tier, then its items in order of reach.
       black once, and hung the box at its first decode after a kexec; 7.3.7 decodes it right, and
       `h264_v4l2m2m` did on 7.3.8.
 - [ ] **`mpv.export-order` on the M20**: on 7.3.7 frames 5 to 10 show black, then the rest as
-      stepped, with the stable export and without.
+      stepped, with the stable export and without. On 6.18.70 (2026-12-22), `--start=5 --pause` on
+      an H.264 1080p60 clip shows frame 294 by `--vo=gpu` and 300 by `vaapi-copy`: the exported
+      surface holds a picture six frames old.
 - [ ] **`meson-gxl` exported surfaces at full rate**: an exported surface keeps memory of its own,
       system heap, each picture copied in by the CPU, and meson-drm cannot scan it out. With a
       screen, mpv drops H.264 1080p60 242 of 600 and every 4K clip over half, where exporting the
@@ -80,8 +82,12 @@ Highest first: a tier, then its items in order of reach.
       stock `meson_vdec`, driver at `f8d6709`) the suite fails `va.gstreamer.h264-refs`, `hevc-odd`,
       `hevc-switch` and the MPEG-2 clips, and `va.speed.hevc` and `vp9`.
 - [ ] **`mpv --hwdec=vaapi` on `rk35xx` and `meson-gxl`**: through Wayland, as on `sunxi-h616`. On
-      `meson-gxl`, with the system heap, VP9 and HEVC play with no copy; H.264 stops after about 11
-      pictures, mpv waiting on one meson holds, and the drain losing its references.
+      the M20 (6.18.70, the stack of 2026-12-22, 2256x1504 test EDID) H.264 High 1080p60 with B
+      frames no longer stops: `vaapi-copy` headless decodes 600 frames in 7.9 s, none damaged, and
+      `--vo=dmabuf-wayland` keeps the clip's clock (763 frames in 12 s) but drops about 15 a second
+      at the display. `--vo=gpu` shows the clip's colours on lima since `packages/media/mpv`: the M2
+      Plus 46.1 dB against software, as `vaapi-copy`; the M20 right by eye, its frame six old
+      (`mpv.export-order`). Next: where the 15 drops a second go.
 - [ ] **Chromium's sandbox**: every engine's device opened in `vaInitialize`, before the sandbox
       closes; today each opens at its first context. Not yet reproduced: the appendix.
 - [ ] **Chromium's linear YouTube 4K60 VP9 on the M2 Plus**: decode calls p99 216 ms, 10 pictures a
