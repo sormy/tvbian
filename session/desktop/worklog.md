@@ -2135,3 +2135,22 @@ first: 0 removed), the M20 on 6.18.70, HDMI flapping at boot with nothing plugge
 
 Each boot logged 19 to 46 hotplug runs of `tvb-front-panel`. The exits left are gtkgreet's own, then
 `greeter.sh`'s `labwc --exit`; the first-instant crash seen under headless labwc is the likely one.
+
+## 2026-12-22: HEVC 4K60 on the H313, a bandwidth limit, not Chromium's messages
+
+The H313 on 6.18.70, the held stack of 2026-12-22, its session at 2256x1504, `browser.py` and mpv on
+the same 4K60 HEVC clip:
+
+| Player                                                       | Shown a second     | Decoded a second |
+| ------------------------------------------------------------ | ------------------ | ---------------- |
+| Chromium, full window / full screen / overlay                | 19.8 / 22.5 / 22.7 | 57.7 to 60.2     |
+| Chromium, 160 px                                             | 47.3               | 59.7             |
+| Chromium, `--disable-features=UseSurfaceLayerForVideo`, full | 26.9               | about 60         |
+| mpv `dmabuf-wayland`, 600 frames                             | 242 shown          |                  |
+| mpv `gpu`, 600 frames                                        | 289 shown          |                  |
+
+Mid-play Chromium runs no video-decoder process: the decoder is in its GPU process (83 % of a core),
+the renderer 110 %. Decoding to null through VA: 57.7 fps alone, 46.4 beside one core copying a 64
+MB buffer, 58.0 alone again. The DRAM is at the factory's 600 MHz. So the engine is short of memory
+bandwidth, and anything showing the picture takes some; a flag that drops Chromium's messages can't
+give it back.
