@@ -94,6 +94,15 @@ The order to a desk worth announcing, each step done before the next:
       a person has seen the picture through the desktop's hole.
 - [ ] 👤 On the M20, with libliftoff on (`WLR_DRM_FORCE_LIBLIFTOFF=1` for labwc), a 1080p video in
       mpv full screen shows its picture, not black, and the pointer over it.
+- [ ] **An AFBC video without a plane drawn by the GPU on the H313** (High): in Chromium a HEVC 4K
+      video at half the width or 160 px, and a 1080p one at 160 px, is a white or black rectangle
+      (6.18.70, 2026-12-22, seen in screenshots). DE33 shrinks an AFBC picture only so far
+      (`linux/tvbian/allwinner/0096`: 4K to about 1127 lines at 2256x1504), gives one video a plane,
+      and Panfrost on Mesa 25.0.7 cannot sample AFBC YUV. Mesa 25.2 can: "panfrost: add support for
+      AFBC modifiers on YUV formats" and what it needs, backported in place of our `0006`; wlroots
+      then advertises the format by itself. Then mpv lists it when the compositor does.
+- [ ] **`browser.py` sees the picture, not only the flips**: it gave those white rectangles 48 to 55
+      of 60 on screen.
 - [ ] **Chromium's 1080p60 on the H313 on every refresh**: H.264 shows 48 to 51 of 60 in each of
       `browser.py`'s ten layouts (6.18.70, 2026-12-22), all 60 decoded, where mpv shows 59.8 on the
       same screen. About 7 frames a second come one refresh late, with 31 % of the CPU idle. Not the
@@ -130,13 +139,12 @@ The order to a desk worth announcing, each step done before the next:
       drops 425 of 600 against 309, and `dmabuf-wayland` stops at "Format 'YU08' with modifier
       '(0800000000000061)' is not supported by the compositor": labwc does not advertise it. An mpv
       built without that check plays it on the plane: 45 to 51 of 600 dropped in the first second,
-      going full screen, then at most one, against 429 to 437 in linear. For mpv, the owner's
-      choice: how labwc advertises a format its GPU cannot draw, so a video that loses its plane
-      does not go black, and how mpv then asks for AFBC. In Chromium a bare page shows 36 to 38 of
-      60 where `browser.py`'s page shows 27: its `requestVideoFrameCallback` costs the rest. Without
-      the audio track, 47; with `--audio-buffer-size=4096`, 42, at 85 ms of sound latency, which
-      games and calls would feel: the owner's choice. Next: what holds the silent clip at 47 with 21
-      % of the CPU idle.
+      going full screen, then at most one, against 429 to 437 in linear. mpv gets AFBC windowed and
+      full screen (owner, 2026-12-22), after the item above. In Chromium a bare page shows 36 to 38
+      of 60 where `browser.py`'s page shows 27: its `requestVideoFrameCallback` costs the rest.
+      Without the audio track, 47; with `--audio-buffer-size=4096`, 42, at 85 ms of sound latency,
+      which games and calls would feel: the owner's choice. Next: what holds the silent clip at 47
+      with 21 % of the CPU idle.
 - [ ] **mpv's `--vo=gpu` on the H313 without a GPU fault**: linear HEVC 4K60, Panfrost logged
       `TRANSLATION_FAULT_3`, then `js fault, JOB_BUS_FAULT`, once in one play (6.18.70, 2026-12-22),
       and twice earlier that day, untied to a play. None in the AFBC plays on the plane.

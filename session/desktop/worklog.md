@@ -2207,3 +2207,18 @@ to 51.2 in all ten. The spacing of the flips over 10 s, H.264 1080p60, full scre
 | Chromium, `ondemand`                 | 51.1, 50.2, 51.0, 50.9 | 30 to 31 % | 70, 77, 71, 78   |
 | Chromium, `performance`              | 51.0, 50.6             | 34 %       | 77, 73           |
 | Chromium, the clip without its sound | 52.7                   | 39 %       | 64               |
+
+The owner's choice: mpv in AFBC windowed and full screen. The throwaway mpv, windowed at half the
+screen, the planes read from the DRM state, ten times over 5 s:
+
+| Window at 1127x633                  | The video's plane | Dropped in 5 s |
+| ----------------------------------- | ----------------- | -------------- |
+| HEVC 4K60, linear                   | NV12              | 151            |
+| HEVC 4K60, AFBC                     | none              | not counted    |
+| HEVC 1080p60, AFBC                  | YU08, AFBC        | 0              |
+| The same beside a second AFBC video | the first's alone | 0              |
+
+Kernel `0096` refuses the 4K window: the scaler cannot shrink it that far and AFBC skips the coarse
+stage. Chromium meets the same today, its HEVC pictures AFBC: 4K at `50vw` and 160 px and 1080p at
+160 px have no plane, and grim, which then sees all there is, shows a white or black rectangle.
+1080p at `50vw` and 4K at `100vw` are on a plane.
