@@ -20,6 +20,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
+- [ ] **VP9 on the M20 at its 2026-12-18 speed**: on 6.18.70 (2026-12-22) every VP9 clip, 1080p and
+      4K, decodes at about 5 pictures a second through VA (100 in 20 s), with
+      `VP9: no CAPTURE buffer, frame dropped` in the kernel log; `vp9_v4l2m2m` fails at once with
+      -22. The suite of 2026-12-18 decoded the 4K clip at 80 fps. HEVC and H.264 run at speed. Next:
+      the same clip on 6.18.69 by `kexec_once.py --kernel=`, then without meson-codecs 0087 to 0089,
+      out of `@debug` since `a5547e66`.
 - [ ] **meson-vdec's single-buffer NV12 on GXLX2, at the layout it writes**: Chromium's own V4L2
       decoder decodes zero-copy only into `NV12`, and GXLX2 offered `NM12` alone, its single-buffer
       format once reporting the visible height while chroma sat after the coded one. meson-codecs
