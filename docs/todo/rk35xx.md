@@ -16,7 +16,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       with the JC1S5/SA64G card — the one variable that differed — and measure the socket's VDD
       through u-boot's E1/E14 toggles. The card itself switches: in a USB reader on the host it read
       1 GiB at 92.5 MB/s (2026-12-21), beyond 3.3 V high speed's ~25 MB/s, so the fault is on the
-      3518's side. Details and logs: `docs/h96max-3518/worklog.md`.
+      3518's side. The 3518's stock Android kernel fails it alike: hot-plugged into a running
+      Android 14 (2026-12-21, console via the M2 Plus), every attempt from 400 down to 187.5 kHz
+      ended `Card stuck being busy!` and `no support for card's volts`, so the fault is the board's,
+      not our kernels or trees. Details and logs: `docs/h96max-3518/worklog.md`.
 
 ## Medium
 
