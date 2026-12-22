@@ -29,21 +29,12 @@ two regressions, both traced: LibreELEC's `0137` (declined) and FFmpeg's deinter
 
 - [ ] **ophub's two Rockchip vendor trees, first swept 2026-12-22**: 1,338 commits on
       `rockchip-linux/kernel` `develop-6.1` and `develop-6.12`, the base our vendor kernels build
-      from. The USB Wi-Fi and Bluetooth dongle drivers wait (owner's call). Of 92 on core platform
-      paths, take first: `mmc: dw_mmc-rockchip: add rk3528 compatible and fix f_min` (375 kHz ID
-      clock, its own match entry, clock phases set at init) and the 14 `video: rockchip: mpp`
-      memory-safety fixes (OOB, use-after-free, double free). Dry-run on our patched sources
-      (2026-12-22): 8 MPP fixes apply on each of 6.1 and 6.12 (`mpp_check_req` OOB, `RESET_SESSION`
-      use-after-free, fd type confusion, iep2 and rkvdec OOBs, overflows), and the `dw_mmc` patch on
-      6.1; 6 (6.1) and 5 (6.12) more conflict, likely needing the first ones applied in order; 8 and
-      5 are already in Rockchip's `develop`. Blast radius: the MPP fixes reach every Rockchip box's
-      hardware video on both shipped vendor kernels, a media fix: test the video and VA suites on
-      one RK3528 box per kernel. The `dw_mmc` patch reaches the RK3528's SD slot and SDIO Wi-Fi (the
-      eMMC is SDHCI): test SD and Wi-Fi, cold and warm boots, on each RK3528 board kind on 6.1, then
-      the 3518 with `sd-uhs-*` kept. Applied in ophub's order on copies of our sources: 6.1 takes 14
-      with 2 conflicts, 6.12 takes 13 with 1. Next: export those into
-      `patches/linux-vendor-rockchip/`, add them to both series, port the 3 conflicts, build, and
-      test as above.
+      from. The USB Wi-Fi and Bluetooth dongle drivers wait (owner's call). Adopted: 13 MPP fixes on
+      both kernels and the RK3528 `dw_mmc` patch on 6.1 (`patches/linux-vendor-rockchip/ophub/`).
+      Left: port `video: rockchip: mpp: Fix OOB read of trans table on invalid fmt` (6.1, 6.12) and
+      `rkvenc2: Fix u32 overflow` (6.1), which conflict with our tree; boot the `dw_mmc` patch on
+      the 3518 with `sd-uhs-*` kept, to see whether the SH64G still latches; read the rest of the 92
+      commits on core platform paths.
 
 - [ ] **`tvb-tm16xx`'s stub recipe kept while an upgrade from before it is supported**: a box on a
       release before 6.1.172-12 still has the real `tvb-tm16xx-modules`, pinned to its kernel; the
