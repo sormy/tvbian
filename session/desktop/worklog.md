@@ -2196,3 +2196,14 @@ the kernel's DRM trace over 10 s, from 18 s after the start, plays interleaved:
 The first round of plays read 0 flips: `browser.py` leaves the trace's `tracing_on` at 0. The sound
 goes through PipeWire at 1024 samples; Chromium's `Media` thread wakes 153 times a second,
 `pipewire-pulse` 167, the two data loops 132 and 69.
+
+`browser.py` without its callback, the same session: HEVC 4K60 `full` 33.8, `160px` 50.6, `overlay`
+24.4, `fullscreen` 24.6, `page` 22.1; through MSE 39.8, 54.6, 32.5, 31.0, 25.3. H.264 1080p60 47.6
+to 51.2 in all ten. The spacing of the flips over 10 s, H.264 1080p60, full screen:
+
+| Play                                 | Flips a second         | CPU idle   | One refresh late |
+| ------------------------------------ | ---------------------- | ---------- | ---------------- |
+| mpv                                  | 59.8                   | 80 %       | 2                |
+| Chromium, `ondemand`                 | 51.1, 50.2, 51.0, 50.9 | 30 to 31 % | 70, 77, 71, 78   |
+| Chromium, `performance`              | 51.0, 50.6             | 34 %       | 77, 73           |
+| Chromium, the clip without its sound | 52.7                   | 39 %       | 64               |

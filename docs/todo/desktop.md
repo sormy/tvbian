@@ -94,6 +94,12 @@ The order to a desk worth announcing, each step done before the next:
       a person has seen the picture through the desktop's hole.
 - [ ] 👤 On the M20, with libliftoff on (`WLR_DRM_FORCE_LIBLIFTOFF=1` for labwc), a 1080p video in
       mpv full screen shows its picture, not black, and the pointer over it.
+- [ ] **Chromium's 1080p60 on the H313 on every refresh**: H.264 shows 48 to 51 of 60 in each of
+      `browser.py`'s ten layouts (6.18.70, 2026-12-22), all 60 decoded, where mpv shows 59.8 on the
+      same screen. About 7 frames a second come one refresh late, with 31 % of the CPU idle. Not the
+      sound (52.7 without its track) nor the CPU's governor (`performance` the same). HEVC 4K60
+      without sound stops at 47 with 21 % idle, perhaps for the same reason. Next: a Chromium trace,
+      to see which step a late frame waits on.
 - [ ] **HEVC 4K60 on the H313 without drops**: on a plane, `desktop.py` drops 388 of 600; the engine
       decodes it at 60 fps to null, Cedrus's H616 rate of 624 MHz, Allwinner's own for this engine
       and past the manual's 600 MHz PLL range: no headroom in the clock. What else each frame costs
