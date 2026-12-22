@@ -65,8 +65,8 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **3D in hardware**: `glmark2-es2-wayland` runs on the GPU, not `llvmpipe`, on both kernels.
 - [ ] **Video in hardware in the desk's apps**: Falkon and mpv play H.264 and HEVC 1080p through
       VA-API, CPU under 30 %, on each family.
-- [ ] **The defaults above, shipped by `tvb-desktop`**, each checked by the app's own report (mpv's
-      `hwdec-current`), not assumed.
+- [ ] **GStreamer's default above checked by its own report**, as `desktop.py` checks mpv's
+      `hwdec-current` and `current-vo`: the decoder `playbin` picks, not assumed.
 - [ ] **Encode in hardware** where the SoC has an encoder: `ffmpeg -c:v h264_v4l2m2m` or the MPP
       encoder from a webcam, measured.
 - [ ] **Our VA-API driver is published** in the repo, so `apt` picks ours over Debian's.

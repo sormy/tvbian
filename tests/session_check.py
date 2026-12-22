@@ -86,6 +86,8 @@ PLAYED_SHARE = 0.95
 DROP_MAX = 0.01
 # going full screen drops a handful: judged apart
 WARMUP_S = 1.0
+# what tvb-va-driver's mpv.conf picks in a Wayland session
+SHIPPED_HWDEC, SHIPPED_VO = "vaapi", "dmabuf-wayland"
 # tvb-va-driver's link to the node its engines' VA driver opens
 VA_DEVICE = "/dev/dri/va"
 # each DRM device's atomic state, and a YUV buffer in it: a video the display shows itself
@@ -420,7 +422,7 @@ def live_playback(live: Live, clip: Path, where: str) -> Line:
     if decoded < clip_rate:
         return key, f"skipped: the engine decodes {decoded:.0f} fps of the clip's {clip_rate:.0f}"
     status = "STATUS ${=time-pos} ${hwdec-current} ${estimated-frame-count} ${frame-drop-count}"
-    status += " ${=duration}"
+    status += " ${=duration} ${current-vo}"
     on_plane: list[bool] = []
     sampler = threading.Timer(PLANE_SAMPLE_S, lambda: on_plane.append(video_on_plane()))
     started = time.monotonic()
@@ -431,13 +433,15 @@ def live_playback(live: Live, clip: Path, where: str) -> Line:
     samples = [
         line.split()[1:]
         for line in log.replace("\r", "\n").splitlines()
-        if line.startswith("STATUS ") and len(line.split()) == 6
+        if line.startswith("STATUS ") and len(line.split()) == 7
     ]
     if rc != 0 or not samples:
         return key, f"failed: {last_line(log)}"
-    position, hwdec, frames, dropped, duration = samples[-1]
-    if hwdec != "vaapi":
-        return key, f"failed: decoded by {hwdec}, not vaapi"
+    position, hwdec, frames, dropped, duration, vo = samples[-1]
+    if hwdec != SHIPPED_HWDEC:
+        return key, f"failed: decoded by {hwdec}, not {SHIPPED_HWDEC}"
+    if vo != SHIPPED_VO:
+        return key, f"failed: shown by {vo}, not {SHIPPED_VO}"
     length = float(duration) * PLAYED_SHARE
     if float(position) < length or wall < length:
         return (
