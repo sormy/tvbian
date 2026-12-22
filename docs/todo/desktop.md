@@ -116,12 +116,13 @@ The order to a desk worth announcing, each step done before the next:
       49.5 %, the kernel 36.4 %, `tvb_drv_video.so` 0.4 %; no hot function, the time in messages
       between processes: the decoder thread's `H265Decoder::Decode` 8.6 % and its mojo sends 6.4 %,
       the busiest main thread's message dispatch 14.8 %, `Media`'s sends 7 %, the kernel's thread
-      switches 7.8 %. `--in-process-gpu` made it worse: 11.1 to 27.2 shown. Not Chromium's alone
-      (6.18.70, 2026-12-22): mpv shows the same clip at about 25 a second on the plane (358 of 600
-      dropped) and through the GPU (311), and Chromium without `UseSurfaceLayerForVideo` is
-      unchanged. The decoder is short of memory bandwidth: to null 57.7 fps alone, 46.4 beside one
-      core copying 64 MB; the DRAM is at the factory's 600 MHz. Next: whether the vendor plays 4K60
-      with the engine writing AFBC for the plane, fewer bytes a frame.
+      switches 7.8 %. `--in-process-gpu` made it worse: 11.1 to 27.2 shown. On 6.18.70 (2026-12-22)
+      Chromium's picture is on its plane in AFBC and `full` still shows 22.2; without
+      `UseSurfaceLayerForVideo`, 26.9 against 19.8 in one round each, the other layouts unchanged.
+      mpv decodes linear, which is short of memory bandwidth: to null 57.8 fps, 46.4 beside one core
+      copying memory, against 73.1 and 57.1 in AFBC. `TVB_VA_AFBC=1` does not carry mpv over:
+      `dmabuf-wayland` reports no frame, `gpu` drops 425 of 600 against 309. Next: for mpv, why
+      `dmabuf-wayland` refuses the AFBC picture; for Chromium, the CPU each frame costs.
 - [ ] **The desk's sound outputs named, HDMI first**: on the M2 Plus PipeWire lists HDMI, S/PDIF and
       analog all as "Built-in Audio Stereo" (no ALSA UCM profile for these cards, so the fallback)
       and `art`'s default was analog; set to HDMI by hand, YouTube plays sound on next2.

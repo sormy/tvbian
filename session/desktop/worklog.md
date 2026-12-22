@@ -2136,7 +2136,7 @@ first: 0 removed), the M20 on 6.18.70, HDMI flapping at boot with nothing plugge
 Each boot logged 19 to 46 hotplug runs of `tvb-front-panel`. The exits left are gtkgreet's own, then
 `greeter.sh`'s `labwc --exit`; the first-instant crash seen under headless labwc is the likely one.
 
-## 2026-12-22: HEVC 4K60 on the H313, a bandwidth limit, not Chromium's messages
+## 2026-12-22: HEVC 4K60 on the H313: mpv short of bandwidth, Chromium not
 
 The H313 on 6.18.70, the held stack of 2026-12-22, its session at 2256x1504, `browser.py` and mpv on
 the same 4K60 HEVC clip:
@@ -2151,6 +2151,18 @@ the same 4K60 HEVC clip:
 
 Mid-play Chromium runs no video-decoder process: the decoder is in its GPU process (83 % of a core),
 the renderer 110 %. Decoding to null through VA: 57.7 fps alone, 46.4 beside one core copying a 64
-MB buffer, 58.0 alone again. The DRAM is at the factory's 600 MHz. So the engine is short of memory
-bandwidth, and anything showing the picture takes some; a flag that drops Chromium's messages can't
-give it back.
+MB buffer, 58.0 alone again. The DRAM is at the factory's 600 MHz.
+
+First read as one bandwidth limit for every player: wrong. Those timings are linear, and Chromium
+decodes AFBC (`TVB_VA_AFBC=1`, set by `tvb-va-driver`). Sampled during its play, the 3840x2160 plane
+is `YU08`, modifier `0x800000000000061`, and `full` shows 22.2 of 60 all the same.
+
+| HEVC 4K60                     | Linear          | `TVB_VA_AFBC=1`   |
+| ----------------------------- | --------------- | ----------------- |
+| To null                       | 57.8 fps        | 73.1 fps          |
+| To null, one core copying     | 46.4 fps        | 57.1 fps          |
+| mpv `dmabuf-wayland`, dropped | 358, 437 of 600 | no frame reported |
+| mpv `gpu`, dropped            | 311, 309 of 600 | 425 of 600        |
+
+A plane switched off keeps its old `src-pos` in the DRM state file: only one with a framebuffer says
+what is shown.
