@@ -1041,6 +1041,15 @@ static struct engine_picture *picture_of(struct request_ctx *rq, unsigned index)
     return p;
 }
 
+/* FFmpeg makes its surfaces as it needs them and creates a context with none: its first picture's
+ * says what they take */
+static bool asks_compressed_late(const struct request_ctx *rq, const struct surface *target)
+{
+    const struct context *ctx = rq->ctx;
+    bool first = !ctx->num_targets && !rq->last_timestamp;
+    return first && target->takes_compressed && !ctx->targets_take_compressed;
+}
+
 static int request_decode_picture(struct driver *drv, struct context *ctx,
                                   const struct picture *pic)
 {
@@ -1062,10 +1071,15 @@ static int request_decode_picture(struct driver *drv, struct context *ctx,
     const struct request_codec *codec = codec_for(ctx->config->codec->kind);
     if (codec->picture_size)
         codec->picture_size(pic, &width, &height);
-    if (!rq->dump && width && (width != rq->width || height != rq->height)) {
+    bool resized = width && (width != rq->width || height != rq->height);
+    bool asks_compressed = asks_compressed_late(rq, target);
+    if (!rq->dump && (resized || asks_compressed)) {
         request_decoder_close(ctx);
-        ctx->width = width;
-        ctx->height = height;
+        if (resized) {
+            ctx->width = width;
+            ctx->height = height;
+        }
+        ctx->targets_take_compressed |= asks_compressed;
         if ((ret = request_decoder_open(drv, ctx)) < 0)
             return ret;
         rq = ctx->engine;

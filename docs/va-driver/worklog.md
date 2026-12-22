@@ -1148,3 +1148,17 @@ The suite on the M20 with the fix: `mpv.export-order` passes, 60 frames each sho
 The suite again from a fresh boot of 6.18.70, with the fix: the same 13 failures, `export-order`
 passing, and every speed case at its 2026-12-18 rate or better (HEVC 79.3 fps, VP9 77.3 through
 FFmpeg). The VP9 slowness of the first run was a decoder state a reboot clears (`amlogic.md`).
+
+## 2026-12-22: a client's AFBC request lost through FFmpeg
+
+A throwaway mpv listing Cedrus's AFBC modifier in `AVVAAPIFramesContext.attributes` still got linear
+pictures on the H313 (6.18.70). FFmpeg 7.1 sets `initial_pool_size` to 0 on VA-API 1 and makes each
+surface as it is needed, so `vaCreateContext` gets no targets, and the driver read none as none
+asking. It now looks at the first picture's surface too and opens the session anew. With that, HEVC
+4K60 switched between linear and AFBC in mid-play, by `hwdec` set again, four times full screen and
+four in a half-size window: the plane `NV12` or `YU08` as asked, in the small window none for AFBC.
+Each switch froze the picture 0.2 to 3.0 s, mpv decoding again from the last key frame.
+
+The suite on the H313: 112 passes, and the 7 failures of 2026-12-18, all damage cases. Its speed
+cases are 10 to 15 % under that day's, FFmpeg's own V4L2 path as much: the screen, forced on at
+2256x1504, takes the memory's time. HEVC 4K to null: 57.1 fps with it on, 67.3 off, 55.8 on again.

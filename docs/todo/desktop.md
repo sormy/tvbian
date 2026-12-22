@@ -100,9 +100,10 @@ The order to a desk worth announcing, each step done before the next:
       lines at 2256x1504), labwc gives one video a plane, and the Mali-G31 there was built without
       AFBC (`AFBC_FEATURES` 0x10001; Mesa 26.1.6 told otherwise faults and draws black). 1080p and
       smaller stay linear since 2026-12-22. mpv in AFBC windowed and full screen (owner, 2026-12-22)
-      needs the same answer. Next: labwc sends each surface dmabuf feedback with the AFBC a plane
-      would take at its size, and mpv decodes to what it lists; Chromium asks for no format in
-      mid-play.
+      needs the same answer. mpv can switch in mid-play, at a freeze of 0.2 to 3 s (2026-12-22, a
+      throwaway build). Next: labwc tests whether a plane would take the video in AFBC at its size
+      and says so in the surface's dmabuf feedback, and mpv follows it once the window has settled;
+      `desktop.py` then sees 4K on its plane in AFBC. Chromium asks for no format in mid-play.
 - [ ] **`browser.py` sees the picture, not only the flips**: it gave those white rectangles 48 to 55
       of 60 on screen.
 - [ ] **Chromium's 1080p60 on the H313 on every refresh**: H.264 shows 48 to 51 of 60 in each of
