@@ -2119,3 +2119,19 @@ Under a headless labwc on the M2 Plus (6.1.172), `gtkgreet -l -c true` as the gr
   11462 bytes, against 3079 for the empty screen).
 - The M20's case, 20 off/on flaps 0.27 s apart from the greeter's start: Debian's 0 of 5 alive, ours
   5 of 5 alive and drawn, on either library. The crash in the first instant stays, Low.
+
+## 2026-12-22: gtkgreet on the M20's boot
+
+The release had taken the held desktop stack off every box: with `tvb-desktop` gone, so was its
+greetd drop-in, and greetd ran Debian's `agreety` on VT 7. That was the "greetd fails" reported
+after the regression, not the kernel. The stack rebuilt and put back (14 packages, `apt-get -s`
+first: 0 removed), the M20 on 6.18.70, HDMI flapping at boot with nothing plugged in:
+
+| gtkgreet        | Boots         | Reached the greeter | Exits a boot          |
+| --------------- | ------------- | ------------------- | --------------------- |
+| ours            | 4 reboots     | 4                   | 1, 1, 2, 2            |
+| ours            | 2 port cycles | 2                   | 1, 1                  |
+| Debian 0.8-1+b1 | 2 reboots     | 0                   | 5, then greetd failed |
+
+Each boot logged 19 to 46 hotplug runs of `tvb-front-panel`. The exits left are gtkgreet's own, then
+`greeter.sh`'s `labwc --exit`; the first-instant crash seen under headless labwc is the likely one.

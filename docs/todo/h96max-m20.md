@@ -10,9 +10,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       between connected and disconnected about every 0.27 s with no EDID, about 10 times per greeter
       run, then settles to disconnected (2026-12-18, 6.18.68 released and debug, cold boots and
       after a kexec; the owner confirms no sink is attached). After boot, 100 status reads 0.1 s
-      apart all read disconnected; the kernel logs nothing about the hotplugs. It ends the greeter
-      (`desktop.md`). Next: the HPD source's filter and pin setup in `meson_dw_hdmi`, set against
-      the vendor 4.9 kernel's; then the same boot on the vendor kernel.
+      apart all read disconnected; the kernel logs nothing about the hotplugs. Our gtkgreet holds
+      through it, restarted 1 or 2 times a boot (`desktop.md`). Next: the HPD source's filter and
+      pin setup in `meson_dw_hdmi`, set against the vendor 4.9 kernel's; then the same boot on the
+      vendor kernel.
 
 ## Medium
 

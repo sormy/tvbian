@@ -46,21 +46,14 @@ The order to a desk worth announcing, each step done before the next:
    driver's encode side tested with its decode.
 
 - [ ] **`tvb-desktop` on every family**: it installs onto the minimal image and logs in.
-- [ ] **The greeter survives a screen that flaps** (High): on the M20, at boot, HDMI with no EDID
-      flips between connected and disconnected about every 0.27 s; gtkgreet exits after a
-      disconnect, greetd counts `greeter exited without creating a session`, and after 5 in a row
-      stops at its start limit: no desktop (released 6.18.68, 2026-12-18). In layer-shell mode
-      gtkgreet destroys a gone monitor's window and the `GtkApplication` ends with its last window.
-      `packages/desktop/gtkgreet` holds the application (`patches/gtkgreet/`): under a headless
-      labwc on the M2 Plus, 20 off/on flaps 0.27 s apart from the greeter's start ✅ end 5 of 5 runs
-      with the greeter alive and drawn, against 0 of 5 for Debian's 0.8-1+b1 (2026-12-19). Next: a
-      cold boot of the M20 with the package; the flapping itself is on `h96max-m20.md`.
-- [ ] **The greeter outlives a screen gone in its first instant** (Low): under a headless labwc on
-      the M2 Plus, `wlr-randr --output HEADLESS-1 --off` within 0.5 s of gtkgreet's start crashes it
-      in `layer_surface_set_monitor` (SIGSEGV): 3 of 3 with the hold patch on Debian's
-      gtk-layer-shell 0.9.0, 2 of 3 without it on 0.9.1's monitor fixes (2026-12-19). The 0.27 s
-      flap test does not reach it. Next: gtkgreet's frames with its debug symbols, to name the
-      monitor it passes.
+- [ ] **The greeter outlives a screen gone in its first instant** (Low): on the M20 (6.18.70,
+      2026-12-22), with HDMI flapping at boot and nothing plugged in, `packages/desktop/gtkgreet`
+      exits 1 or 2 times a boot before it holds, in 6 boots (2 by power cycle), greetd restarting it
+      each time; Debian's 0.8-1+b1 exits 5 times and greetd gives up, in 2 of 2. Under a headless
+      labwc on the M2 Plus, `wlr-randr --output HEADLESS-1 --off` within 0.5 s of gtkgreet's start
+      crashes it in `layer_surface_set_monitor` (SIGSEGV): 3 of 3 with the hold patch on Debian's
+      gtk-layer-shell 0.9.0, 2 of 3 without it on 0.9.1's monitor fixes (2026-12-19). Next:
+      gtkgreet's frames with its debug symbols, to name the monitor it passes.
 - [ ] **A screen in standby costs the desktop nothing**: on the M20 an HDMI sink without an EDID
       sends a hotplug about every 10 s; labwc re-sends the outputs and `swaybg` redraws the SVG in
       pixman each time, 15 to 21 % of a core at idle. With it, `desktop.py` drops 23 and 7 of 600 in
