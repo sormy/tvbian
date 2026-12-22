@@ -95,7 +95,8 @@ Highest first: a tier, then its items in order of reach.
 - [ ] **Chromium's linear YouTube 4K60 VP9 on the M2 Plus**: decode calls p99 216 ms, 10 pictures a
       second shown, where AFBC shows 56.8.
 - [ ] **4K in Debian's programs**: linear frames carry 1080p; 4K needs AFBC end to end, which a
-      program gets only by listing the modifier at surface creation, and only Panfrost samples.
+      program gets only by listing the modifier at surface creation, and no GPU of ours is known to
+      sample: not Mali-450, nor the H313's Mali-G31.
 - [ ] **MPP's AFBC layout refused when it differs from the plan**: the driver plans it from MPP
       1.1.0's own sizing, checked on the RK3528; a mismatch now lands in spare buffers it cannot
       copy. Reached only under the switch below, and never yet seen: first a size where they differ.

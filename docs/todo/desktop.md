@@ -94,13 +94,15 @@ The order to a desk worth announcing, each step done before the next:
       a person has seen the picture through the desktop's hole.
 - [ ] 👤 On the M20, with libliftoff on (`WLR_DRM_FORCE_LIBLIFTOFF=1` for labwc), a 1080p video in
       mpv full screen shows its picture, not black, and the pointer over it.
-- [ ] **An AFBC video without a plane drawn by the GPU on the H313** (High): in Chromium a HEVC 4K
-      video at half the width or 160 px, and a 1080p one at 160 px, is a white or black rectangle
-      (6.18.70, 2026-12-22, seen in screenshots). DE33 shrinks an AFBC picture only so far
-      (`linux/tvbian/allwinner/0096`: 4K to about 1127 lines at 2256x1504), gives one video a plane,
-      and Panfrost on Mesa 25.0.7 cannot sample AFBC YUV. Mesa 25.2 can: "panfrost: add support for
-      AFBC modifiers on YUV formats" and what it needs, backported in place of our `0006`; wlroots
-      then advertises the format by itself. Then mpv lists it when the compositor does.
+- [ ] **An AFBC video without a plane shown on the H313** (High): in Chromium a HEVC 4K video at
+      half the width or 160 px, and a 1080p one at 160 px, is a white or black rectangle (6.18.70,
+      2026-12-22, seen in screenshots). DE33 shrinks an AFBC picture only so far
+      (`linux/tvbian/allwinner/0096`: 4K to about 1127 lines at 2256x1504), and labwc gives one
+      video a plane. The GPU cannot step in: its Mali-G31 was built without AFBC (`AFBC_FEATURES`
+      0x10001), and Mesa 26.1.6 told otherwise logs `DATA_INVALID_FAULT` and draws black. In work:
+      the VA driver keeps 1080p and smaller linear. Then 4K in a small window, which mpv in AFBC
+      windowed (owner, 2026-12-22) needs too: the decoder told to write linear while the video has
+      no plane.
 - [ ] **`browser.py` sees the picture, not only the flips**: it gave those white rectangles 48 to 55
       of 60 on screen.
 - [ ] **Chromium's 1080p60 on the H313 on every refresh**: H.264 shows 48 to 51 of 60 in each of
@@ -559,7 +561,7 @@ to probe:
       (`research/va-driver/afbc-detect.patch`), but GStreamer's `va` offers downstream only the
       linear modifier a plain surface exports (`sys/va/gstvacaps.c`); then `tvbvideoplanesink`
       taking `DMA_DRM` caps with it, and labwc putting it on the one plane that reads it (Cluster0
-      on the RK3528). Less memory traffic at 4K60; Panfrost on the H313 samples AFBC too.
+      on the RK3528). Less memory traffic at 4K60;
 - [ ] **A texture per page buffer**: `WebWidget::paintGL` binds each frame's EGLImage to its one
       texture with `glEGLImageTargetTexture2DOES`; WPE keeps the EGLImage per buffer already, so a
       texture per buffer would leave nothing to rebind.

@@ -2222,3 +2222,11 @@ Kernel `0096` refuses the 4K window: the scaler cannot shrink it that far and AF
 stage. Chromium meets the same today, its HEVC pictures AFBC: 4K at `50vw` and 160 px and 1080p at
 160 px have no plane, and grim, which then sees all there is, shows a white or black rectangle.
 1080p at `50vw` and 4K at `100vw` are on a plane.
+
+Wrong turn: Mesa 25.2's AFBC YUV support as the fix. 4 of its 18 commits apply to 25.0.7, so
+Debian's 26.1.6 from `trixie-backports` was unpacked in `/var/tmp` on the H313 instead. EGL there
+lists `YU08` and no AFBC modifier for any format. The GPU's `AFBC_FEATURES` reads 0x10001, which
+Mesa takes as built without AFBC. With an `LD_PRELOAD` shim answering 0, EGL lists AFBC for `YU08`,
+and a headless labwc drawing mpv's 4K AFBC frame logs `js fault, DATA_INVALID_FAULT` and shows
+black, the pointer gone too; without the shim, and on our Mesa, black with the pointer; the linear
+frame is right.
