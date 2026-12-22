@@ -308,7 +308,8 @@ on a box, and say when it's free. A box vanishing mid-run looks like a hang to t
   missing and the box looks hung.
 - **Never write a boot file in place**: write beside it, check, then `mv`, joined by `&&`.
 - **Never downgrade or remove a package on a box**: an older kernel is entered by
-  `kexec_once.py --kernel=`.
+  `kexec_once.py --kernel=`. A held stack's local builds, shadows included, go on a test box without
+  asking; a release's baseline takes them off, so they go back on freshly built.
 - **A box runs only its own factory DDR blob** without the owner's word: most boxes recover only
   through U-Boot, which runs after DDR init.
 - **A job that hung a box once is retried only where the eMMC can be restored**: maskrom path
