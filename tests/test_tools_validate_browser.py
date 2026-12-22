@@ -51,10 +51,10 @@ class ServerTest(unittest.TestCase):
                 self.assertEqual(self.get("/clip.webm", {"Range": wanted}), (status, body))
 
     def test_report_kept_by_tag(self) -> None:
-        self.get("/report?tag=chromium-vp9-4k60&fps=59.9&media=1.00&size=3840x2160")
+        self.get("/report?tag=chromium-vp9-4k60&clock=1.00&size=3840x2160")
         self.assertEqual(
             self.server.reports["chromium-vp9-4k60"],
-            {"fps": "59.9", "media": "1.00", "size": "3840x2160"},
+            {"clock": "1.00", "size": "3840x2160"},
         )
 
     def test_key_wanted_by_tag_not_reported(self) -> None:

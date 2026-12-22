@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Each installed browser playing synthetic clips on a box, as a file and through Media Source
 Extensions as video sites stream, at the window's size, in a site's small player, under a player's
-control bar, and in HTML full screen with that bar, entered by a key `wtype` presses: the frames it
-presents, by requestVideoFrameCallback, whether the
-video engine decoded them, the decoder WebKit made, and any underrun the display driver logged. Then a call between two peers in one page:
-its codec, the frames encoded and received, and whether the box's encoder encoded them. On a
+control bar, and in HTML full screen with that bar, entered by a key `wtype` presses: the screen's
+flips, the clock playback keeps, whether the video engine decoded the frames, the decoder WebKit
+made, and any underrun the display driver logged. Then a call between two peers in one
+page: its codec, the frames encoded and received, and whether the box's encoder encoded them. On a
 screen, a screenshot taken while a clip plays: it finishes, whatever the display's planes hold.
 
 On the host:
@@ -260,17 +260,7 @@ if (params.get("video")) {
   });
 } else video.src = params.get("src");
 video.play().catch(e => report({error: `play rejected: ${e}`}));
-let measuring = false, frames = 0, played = 0, lastMedia = null, began = 0;
-const counted = (now, meta) => {
-  if (measuring) {
-    frames++;
-    if (lastMedia !== null && meta.mediaTime > lastMedia) played += meta.mediaTime - lastMedia;
-  }
-  lastMedia = meta.mediaTime;
-  video.requestVideoFrameCallback(counted);
-};
-if (!video.requestVideoFrameCallback) report({error: "no requestVideoFrameCallback"});
-else video.requestVideoFrameCallback(counted);
+let measuring = false, began = 0;
 // the browser's own count of the frames it decoded and dropped, over the same window
 const quality = () => video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality()
   : {totalVideoFrames: 0, droppedVideoFrames: 0};
@@ -293,7 +283,7 @@ video.addEventListener("playing", () => {
   setTimeout(() => { measuring = true; began = performance.now(); firstQuality = quality(); firstClock = video.currentTime; }, WARMUP * 1000);
   setTimeout(() => {
     const seconds = (performance.now() - began) / 1000, last = quality();
-    report({fps: frames / seconds, media: played / seconds, size: `${video.videoWidth}x${video.videoHeight}`,
+    report({size: `${video.videoWidth}x${video.videoHeight}`,
       decoded: (last.totalVideoFrames - firstQuality.totalVideoFrames) / seconds,
       dropped: (last.droppedVideoFrames - firstQuality.droppedVideoFrames) / seconds,
       clock: (video.currentTime - firstClock) / seconds, waits,
@@ -872,8 +862,8 @@ def play(
     server: Server, user: str, home: Path, browser: Browser, clip: Path, mse: bool, width: str
 ) -> str:
     """One clip in one browser, as a file or through MSE, at a width: the screen's flips against
-    the clip's rate, with the page's own count, the engine's interrupts and the decoder the browser made
-    beside them."""
+    the clip's rate, with the page's clock, the engine's interrupts and the decoder the browser made
+    beside them. No callback a frame: on a slow box it costs frames."""
     tag = f"{browser.name}-{clip.stem}{'-mse' if mse else ''}-{width}"
     query = {"src": f"clips/{clip.name}"}
     if width in (OVERLAY, FULL_SCREEN, IN_PAGE):
@@ -897,27 +887,26 @@ def play(
         return f"failed: {opened.report['error']}"
     if width == FULL_SCREEN and opened.report.get("fullscreen") != "true":
         return "failed: the page was not in full screen at its report"
-    fps, media = float(opened.report["fps"]), float(opened.report["media"])
+    clock = float(opened.report["clock"])
     made = set(DECODER.findall(opened.log)) | set(CHROMIUM_DECODER.findall(opened.log))
     if CHROMIUM_STATEFUL_DECODER.search(opened.log):
         made.add(STATEFUL_DECODER_NAME)
     decoders = "+".join(sorted(made)) or "decoder unknown"
-    measured = f"{fps:.1f} fps, {media:.2f}x, {opened.report['size']}, {decoders}"
+    measured = f"clock {clock:.2f}x, {opened.report['size']}, {decoders}"
     if "decoded" in opened.report:
         measured += f", {float(opened.report['decoded']):.1f} decoded and "
         measured += f"{float(opened.report['dropped']):.1f} dropped a second"
     if "waits" in opened.report:
-        measured += f", clock {float(opened.report['clock']):.2f}x"
         measured += f", {opened.report['waits']} waits for {float(opened.report['waited']):.1f} s"
     if not opened.engine_irqs:
         return f"failed: {measured}, but the video engine's interrupts did not move"
     # what WebKit counts is not what reaches the screen: a play is judged by the screen's flips
     if opened.flips is None:
         return f"UNTESTED: no screen; {measured}"
-    measured = f"{opened.flips:.1f} of {clip_rate(clip)} on screen, page {measured}"
+    measured = f"{opened.flips:.1f} of {clip_rate(clip)} on screen, {measured}"
     if opened.underruns:
         return f"failed: {measured}, the display underran ({opened.underruns} kernel messages)"
-    if opened.flips < clip_rate(clip) * PASS_SHARE or media < PASS_SHARE:
+    if opened.flips < clip_rate(clip) * PASS_SHARE or clock < PASS_SHARE:
         return f"failed: {measured}"
     return f"pass: {measured}"
 
