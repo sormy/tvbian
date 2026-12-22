@@ -148,6 +148,9 @@ Pushing always needs the owner's word.
 
   Whole suites and the regression run only where the table says; never on every edit.
 
+- **A package the release stops building leaves a stub**: an empty package of the same name, kept at
+  least six months after the release that ships it, so `apt upgrade` moves a box on from any older
+  release. A renamed board is the exception: its `board.md` says how to move.
 - **A change to what a package installs passes the release guard before its push**:
   `./build.sh plan`, then `./build.sh packages`.
 - **Sweep the diff three times by reading it**, no subagents or review tools: every hunk belongs to
