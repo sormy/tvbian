@@ -189,6 +189,8 @@ struct surface {
     bool exported;
     unsigned images;
     bool submitted;
+    /* pictures begun on it: a stamp tells one due from before it was reused */
+    unsigned begun;
     /* its place in the order its engine hands pictures out, where the engine keeps one */
     uint64_t out_order;
     /* its picture came, held as is or copied into its own memory */

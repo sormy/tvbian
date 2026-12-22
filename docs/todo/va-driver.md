@@ -15,9 +15,11 @@ Highest first: a tier, then its items in order of reach.
       black once, and hung the box at its first decode after a kexec; 7.3.7 decodes it right, and
       `h264_v4l2m2m` did on 7.3.8.
 - [ ] **`mpv.export-order` on the M20**: on 7.3.7 frames 5 to 10 show black, then the rest as
-      stepped, with the stable export and without. On 6.18.70 (2026-12-22), `--start=5 --pause` on
-      an H.264 1080p60 clip shows frame 294 by `--vo=gpu` and 300 by `vaapi-copy`: the exported
-      surface holds a picture six frames old.
+      stepped, with the stable export and without. 6.18.70 passes since the m2m backend stamps a
+      surface's reuse (2026-12-22).
+- [ ] **A seek through the lavc backend shows the clip's frame**: it stamps a packet with its
+      surface's id alone, as the m2m backend did when a seek on the M20 showed a picture six frames
+      old. Next: `mpv --hwdec=vaapi --pause --start=<t>` on a VC-1 clip, against `vaapi-copy`.
 - [ ] **`meson-gxl` exported surfaces at full rate**: an exported surface keeps memory of its own,
       system heap, each picture copied in by the CPU, and meson-drm cannot scan it out. With a
       screen, mpv drops H.264 1080p60 242 of 600 and every 4K clip over half, where exporting the

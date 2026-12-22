@@ -272,13 +272,15 @@ static int setup_queue(const struct m2m *m, struct m2m_queue *q, unsigned count,
     return 0;
 }
 
+static const struct timeval NO_STAMP;
+
 static int queue_buffer(const struct m2m *m, struct m2m_queue *q, unsigned index, size_t bytes,
-                        unsigned timestamp)
+                        struct timeval stamp)
 {
     unsigned planes_used = num_planes(m, q);
     struct v4l2_plane planes[VIDEO_MAX_PLANES] = { 0 };
     struct v4l2_buffer buffer = { .index = index, .type = q->type, .memory = V4L2_MEMORY_MMAP,
-                                  .timestamp = { .tv_usec = timestamp } };
+                                  .timestamp = stamp };
     const struct m2m_buffer *b = &q->buffers[index];
     /* a picture goes to the GPU unread; a CPU read syncs the dma-buf itself */
     if (q == &m->capture)
@@ -465,7 +467,7 @@ static int setup_capture(struct m2m *m)
     ret = setup_queue(m, &m->capture, count, true);
     m->copies_out = m->capture.count <= (unsigned)min_buffers.value;
     for (unsigned i = 0; !ret && i < m->capture.count; i++)
-        ret = queue_buffer(m, &m->capture, i, 0, 0);
+        ret = queue_buffer(m, &m->capture, i, 0, NO_STAMP);
     if (!ret)
         ret = stream(m->fd, &m->capture, true);
     /* the decoder starts now: the setup's own time is no quiet of its */
@@ -478,7 +480,7 @@ static void release_m2m_picture(struct engine_picture *picture)
     struct m2m_picture *p = (struct m2m_picture *)picture;
     struct m2m *m = p->m;
     if (p->generation == m->generation && m->capture.streaming)
-        queue_buffer(m, &m->capture, p->index, 0, 0);
+        queue_buffer(m, &m->capture, p->index, 0, NO_STAMP);
     for (unsigned i = 0; i < p->base.num_objects; i++)
         close(p->base.fds[i]);
     free(p);
@@ -521,13 +523,20 @@ static struct engine_picture *picture_of(struct m2m *m, unsigned index)
     return &p->base;
 }
 
+/* the surface a picture was stamped with, unless a later picture was begun on it since */
+static struct surface *stamped_surface(struct driver *drv, const struct v4l2_buffer *buffer)
+{
+    struct surface *s = surface_of(drv, buffer->timestamp.tv_usec);
+    return s && buffer->timestamp.tv_sec == s->begun ? s : NULL;
+}
+
 /* one decoded picture onto the surface it was stamped with; a picture for none goes back */
 static int deliver(struct driver *drv, struct m2m *m, const struct v4l2_buffer *buffer,
                    size_t bytesused)
 {
-    struct surface *s = surface_of(drv, buffer->timestamp.tv_usec);
+    struct surface *s = stamped_surface(drv, buffer);
     if (!bytesused || buffer->flags & V4L2_BUF_FLAG_ERROR || !s)
-        return queue_buffer(m, &m->capture, buffer->index, 0, 0);
+        return queue_buffer(m, &m->capture, buffer->index, 0, NO_STAMP);
     struct engine_picture *p = picture_of(m, buffer->index);
     if (!m->copies_out)
         surface_drop_unseen_backing(s);
@@ -545,7 +554,8 @@ static int take_pictures(struct driver *drv, struct m2m *m, VASurfaceID wanted)
     while (m->capture.streaming && !(ret = dequeue_buffer(m, &m->capture, &buffer, planes))) {
         if ((ret = deliver(drv, m, &buffer, planes[0].bytesused)) < 0)
             return ret;
-        got |= buffer.timestamp.tv_usec == wanted && planes[0].bytesused;
+        got |= planes[0].bytesused && buffer.timestamp.tv_usec == wanted &&
+               stamped_surface(drv, &buffer);
         if (buffer.flags & V4L2_BUF_FLAG_LAST)
             return got ? 1 : -EPIPE;
     }
@@ -672,7 +682,9 @@ static int m2m_decode(struct driver *drv, struct context *ctx, const struct anne
         return -E2BIG;
     memcpy(m->output.buffers[index].map[0], au->data, au->size);
     /* stamped always: an unstamped packet's pictures all came back at 0 */
-    if ((ret = queue_buffer(m, &m->output, index, au->size, ctx->target)) < 0)
+    const struct surface *target = surface_of(drv, ctx->target);
+    struct timeval stamp = { .tv_sec = target ? target->begun : 0, .tv_usec = ctx->target };
+    if ((ret = queue_buffer(m, &m->output, index, au->size, stamp)) < 0)
         return ret;
     m->active_ms = monotonic_ms();
     if (!m->announces_size && !m->capture.streaming && (ret = setup_capture(m)) < 0)
@@ -778,7 +790,7 @@ static int m2m_encoder_open(struct driver *drv, struct context *ctx, const struc
     if (!ret)
         ret = setup_queue(m, &m->capture, OUTPUT_BUFFERS, false);
     for (unsigned i = 0; !ret && i < m->capture.count; i++)
-        ret = queue_buffer(m, &m->capture, i, 0, 0);
+        ret = queue_buffer(m, &m->capture, i, 0, NO_STAMP);
     if (!ret)
         ret = stream(m->fd, &m->output, true);
     return ret ? ret : stream(m->fd, &m->capture, true);
@@ -857,13 +869,13 @@ static int m2m_encode(struct context *ctx, struct surface *input, bool idr, stru
         if ((ret = queue_imported_input(m, index, input->backing, input->height)) < 0)
             return ret;
     } else if ((ret = copy_input(m, index, input->backing, input->height)) < 0 ||
-               (ret = queue_buffer(m, &m->output, index, WHOLE_PLANES, 0)) < 0) {
+               (ret = queue_buffer(m, &m->output, index, WHOLE_PLANES, NO_STAMP)) < 0) {
         return ret;
     }
     if (poll(&pfd, 1, ENCODE_WAIT_MS) <= 0 || dequeue_buffer(m, &m->capture, &buffer, planes))
         return -ETIMEDOUT;
     ret = annexb_append_raw(out, m->capture.buffers[buffer.index].map[0], planes[0].bytesused);
-    queue_buffer(m, &m->capture, buffer.index, 0, 0);
+    queue_buffer(m, &m->capture, buffer.index, 0, NO_STAMP);
     return ret;
 }
 

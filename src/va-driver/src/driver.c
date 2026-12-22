@@ -467,6 +467,7 @@ static VAStatus begin_picture(VADriverContextP ctx, VAContextID context_id, VASu
     if (!is_encode(c->config->offer->entrypoint)) {
         pthread_mutex_lock(&drv->lock);
         surface_bind_picture(s, NULL);
+        s->begun++;
         s->submitted = false;
         s->delivered = false;
         s->damaged = false;

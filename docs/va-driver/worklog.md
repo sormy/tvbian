@@ -1118,3 +1118,29 @@ the cause:
 `patches/mpv/0001` offers `r8` and `rg8` there, sampled, not rendered. With it: the M2 Plus 46.1 dB,
 as `vaapi-copy`; the M20 in the clip's colours, at frame 294 where `vaapi-copy` shows 300; the H313
 64.3 dB, unchanged.
+
+## 2026-12-22: a seek on the M20 showed a picture six frames old
+
+The M20 (6.18.70, the held stack of 2026-12-22, our mpv), an H.264 High 1080p60 clip with B frames
+and a keyframe every 120: `mpv --vo=gpu --hwdec=vaapi --pause --start=<t>`, grim, against
+`vaapi-copy` and software shots at nearby frames.
+
+| Start    | Frames decoded past the keyframe | `vaapi` against `vaapi-copy`       |
+| -------- | -------------------------------- | ---------------------------------- |
+| 2 s, 8 s | 0                                | identical                          |
+| 3.5 s    | 90                               | 17.6 dB                            |
+| 5 s      | 60                               | 20.3 dB; 46.1 dB against frame 294 |
+
+The cause: mpv drops the frames a seek decodes past without waiting on them, and FFmpeg hands a
+dropped frame's surface out again while meson's stateful decoder still holds its picture, stamped
+with that surface's id alone. That picture comes out later, lands on the reused surface, marks the
+new picture delivered, and the wait returns it. The fix stamps each packet with the surface's count
+of pictures begun as well: a picture from before a reuse goes back to the decoder. Built once with a
+print on each such drop: 42 at 5 s, 61 at 3.5 s, and both seeks then identical to `vaapi-copy`.
+
+FFmpeg's own decoder in the lavc backend stamps by the surface id alone too; not tried.
+
+The suite on the M20 with the fix: `mpv.export-order` passes, 60 frames each shown as stepped; the
+13 failures are the 13 of 2026-12-18. Its HEVC and VP9 speed cases timed out after the damage cases,
+`hevc_v4l2m2m` too; run alone, HEVC is at speed and VP9 takes 122 s, with this change and without
+(`amlogic.md`).
