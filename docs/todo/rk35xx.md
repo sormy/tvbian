@@ -14,7 +14,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       completed on a JC1S5 card in November. A 1 s power-off of the latched card stays silent too
       (2026-12-20) — the off-time is not the factor; the wiring reading leads. 👤 Probes: cold-boot
       with the JC1S5/SA64G card — the one variable that differed — and measure the socket's VDD
-      through u-boot's E1/E14 toggles. Details and logs: `docs/h96max-3518/worklog.md`.
+      through u-boot's E1/E14 toggles. The card itself switches: in a USB reader on the host it read
+      1 GiB at 92.5 MB/s (2026-12-21), beyond 3.3 V high speed's ~25 MB/s, so the fault is on the
+      3518's side. Details and logs: `docs/h96max-3518/worklog.md`.
 
 ## Medium
 
