@@ -40,8 +40,10 @@ two regressions, both traced: LibreELEC's `0137` (declined) and FFmpeg's deinter
       hardware video on both shipped vendor kernels, a media fix: test the video and VA suites on
       one RK3528 box per kernel. The `dw_mmc` patch reaches the RK3528's SD slot and SDIO Wi-Fi (the
       eMMC is SDHCI): test SD and Wi-Fi, cold and warm boots, on each RK3528 board kind on 6.1, then
-      the 3518 with `sd-uhs-*` kept. Next: apply the series in its order on both trees, then build
-      and test as above.
+      the 3518 with `sd-uhs-*` kept. Applied in ophub's order on copies of our sources: 6.1 takes 14
+      with 2 conflicts, 6.12 takes 13 with 1. Next: export those into
+      `patches/linux-vendor-rockchip/`, add them to both series, port the 3 conflicts, build, and
+      test as above.
 
 - [ ] **`tvb-tm16xx`'s stub recipe kept while an upgrade from before it is supported**: a box on a
       release before 6.1.172-12 still has the real `tvb-tm16xx-modules`, pinned to its kernel; the
