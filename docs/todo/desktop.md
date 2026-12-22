@@ -94,15 +94,15 @@ The order to a desk worth announcing, each step done before the next:
       a person has seen the picture through the desktop's hole.
 - [ ] 👤 On the M20, with libliftoff on (`WLR_DRM_FORCE_LIBLIFTOFF=1` for labwc), a 1080p video in
       mpv full screen shows its picture, not black, and the pointer over it.
-- [ ] **An AFBC video without a plane shown on the H313** (High): in Chromium a HEVC 4K video at
-      half the width or 160 px, and a 1080p one at 160 px, is a white or black rectangle (6.18.70,
-      2026-12-22, seen in screenshots). DE33 shrinks an AFBC picture only so far
-      (`linux/tvbian/allwinner/0096`: 4K to about 1127 lines at 2256x1504), and labwc gives one
-      video a plane. The GPU cannot step in: its Mali-G31 was built without AFBC (`AFBC_FEATURES`
-      0x10001), and Mesa 26.1.6 told otherwise logs `DATA_INVALID_FAULT` and draws black. In work:
-      the VA driver keeps 1080p and smaller linear. Then 4K in a small window, which mpv in AFBC
-      windowed (owner, 2026-12-22) needs too: the decoder told to write linear while the video has
-      no plane.
+- [ ] **A 4K video without a plane shown on the H313** (High): in Chromium a HEVC 4K video at half
+      the width or 160 px is a white or black rectangle (6.18.70, 2026-12-22, seen in screenshots).
+      DE33 shrinks an AFBC picture only so far (`linux/tvbian/allwinner/0096`: 4K to about 1127
+      lines at 2256x1504), labwc gives one video a plane, and the Mali-G31 there was built without
+      AFBC (`AFBC_FEATURES` 0x10001; Mesa 26.1.6 told otherwise faults and draws black). 1080p and
+      smaller stay linear since 2026-12-22. mpv in AFBC windowed and full screen (owner, 2026-12-22)
+      needs the same answer. Next: labwc sends each surface dmabuf feedback with the AFBC a plane
+      would take at its size, and mpv decodes to what it lists; Chromium asks for no format in
+      mid-play.
 - [ ] **`browser.py` sees the picture, not only the flips**: it gave those white rectangles 48 to 55
       of 60 on screen.
 - [ ] **Chromium's 1080p60 on the H313 on every refresh**: H.264 shows 48 to 51 of 60 in each of

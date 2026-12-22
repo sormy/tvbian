@@ -53,18 +53,24 @@
 #endif
 #define AFBC_16X16_SPARSE (AFBC_FORMAT_MOD_BLOCK_SIZE_16x16 | AFBC_FORMAT_MOD_SPARSE)
 
+/* 1080p, in the coded lines a decoder counts */
+#define FULL_HD_CODED_PIXELS (1920u * 1088u)
+
 /* an AFBC a decoder may write, and its modifier */
 struct afbc_layout {
     uint32_t eight_bit;
     uint32_t ten_bit;
     uint64_t modifier;
+    /* up to this size the switch leaves pictures linear: the H313's GPU cannot draw AFBC, and its
+     * display has no plane for a small or a second one */
+    unsigned linear_pixels_max;
 };
 
 static const struct afbc_layout afbc_layouts[] = {
     { V4L2_PIX_FMT_YUV420_8_AFBC_16X16_SPLIT, V4L2_PIX_FMT_YUV420_10_AFBC_16X16_SPLIT,
-      DRM_FORMAT_MOD_ARM_AFBC(AFBC_16X16_SPARSE | AFBC_FORMAT_MOD_SPLIT) },
+      DRM_FORMAT_MOD_ARM_AFBC(AFBC_16X16_SPARSE | AFBC_FORMAT_MOD_SPLIT), FULL_HD_CODED_PIXELS },
     { V4L2_PIX_FMT_AFBC_YUV420_16x16, V4L2_PIX_FMT_AFBC_YUV420_16x16_10,
-      DRM_FORMAT_MOD_ARM_AFBC(AFBC_16X16_SPARSE) },
+      DRM_FORMAT_MOD_ARM_AFBC(AFBC_16X16_SPARSE), 0 },
 };
 #define NUM_AFBC_LAYOUTS (sizeof(afbc_layouts) / sizeof(afbc_layouts[0]))
 
@@ -74,6 +80,13 @@ static const struct afbc_layout *afbc_layout_of(uint64_t modifier)
         if (afbc_layouts[i].modifier == modifier)
             return &afbc_layouts[i];
     return NULL;
+}
+
+/* a client that lists no modifier gets AFBC by the switch, past the size its decoder's stays linear */
+static bool afbc_switched_on(const struct driver *drv, const struct context *ctx)
+{
+    const struct afbc_layout *afbc = afbc_layout_of(drv->compressed_modifier);
+    return afbc && afbc_chosen() && ctx->width * ctx->height > afbc->linear_pixels_max;
 }
 
 #define VLD VAEntrypointVLD
@@ -982,7 +995,7 @@ static int request_decoder_open(struct driver *drv, struct context *ctx)
     rq->ctx = ctx;
     if (!(rq->codec_state = calloc(1, codec->state_size)))
         return -ENOMEM;
-    if (ctx->targets_take_compressed || afbc_chosen())
+    if (ctx->targets_take_compressed || afbc_switched_on(drv, ctx))
         rq->compressed_modifier = drv->compressed_modifier;
     if (dump)
         return (rq->dump = fopen(dump, "a")) ? 0 : -errno;

@@ -149,11 +149,13 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   display does not read; derive and images are refused, as the CPU cannot read it.
 - **AFBC for a client that lists no modifier:** `TVB_VA_AFBC=1`, or `afbc=1` in
   `/etc/tvb-va-driver.conf` for every client, makes every 8-bit H.264, HEVC and VP9 decode AFBC
-  whatever the client listed; the package sets it for Chromium, whose 4K60 needs it: the request
-  backend's CAPTURE, and MPP's `MPP_FRAME_FBC_AFBC_V2` decoded into the surfaces in place, laid out
-  from MPP's own sizing when the surface is made. A client that reads pictures on the CPU is refused
-  under it. While `$XDG_RUNTIME_DIR/tvb-screen-captured` exists, as labwc keeps it during a screen
-  capture, a new decoder writes linear instead: the GPU composites a capture, and cannot read AFBC.
+  whatever the client listed, on Cedrus only one larger than 1080p: the H313's GPU cannot draw AFBC,
+  and its display has no plane for a small player or a second video; the package sets it for
+  Chromium, whose 4K60 needs it: the request backend's CAPTURE, and MPP's `MPP_FRAME_FBC_AFBC_V2`
+  decoded into the surfaces in place, laid out from MPP's own sizing when the surface is made. A
+  client that reads pictures on the CPU is refused under it. While
+  `$XDG_RUNTIME_DIR/tvb-screen-captured` exists, as labwc keeps it during a screen capture, a new
+  decoder writes linear instead: the GPU composites a capture, and cannot read AFBC.
 - **`meson-gxl` scaled decode:** a `VAProcPipelineParameterBuffer` on an HEVC or VP9 decode context
   (`VAConfigAttribDecProcessing`) asks the decoder's scaled CAPTURE through the COMPOSE selection
   (`meson-codecs/0017`). Only 1/2 and 1/4 in both directions, as the decoder takes; any other size
@@ -230,7 +232,8 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
     bits; an NV15 picture read back is narrowed or widened by NEON, straight from the decoder's
     cached memory.
 - **Formats the GPUs sample:** Cedrus's tiled NV12 (`NV12_32L32`) is read only by the display
-  engine; Panfrost samples linear NV12, P010 and AFBC, Lima linear NV12.
+  engine; Panfrost samples linear NV12 and P010, and no AFBC on the H313's Mali-G31, built without
+  it; Lima samples linear NV12.
   - On the H616, Panfrost (Mali-G31) takes all three.
   - Panfrost imports a plane only at a pitch and offset of whole 64 bytes; Cedrus pads a row to 32,
     so a decoder's buffer is lent or exported only where it is so aligned, and a surface laid out
@@ -261,8 +264,8 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
     must read zero, so a misparse is refused, not sent.
   - The references are VA's `last`, `golden` and `alt` surfaces, each by its timestamp.
 
-- **VC-1 (`linux/tvbian/allwinner/0064`, `0065`):** one request a picture, or a field, with the slice
-  parameters and bitplanes controls, kept privately in `src/vc1-ctrls.h`:
+- **VC-1 (`linux/tvbian/allwinner/0064`, `0065`):** one request a picture, or a field, with the
+  slice parameters and bitplanes controls, kept privately in `src/vc1-ctrls.h`:
   - The data from the picture header on, as VA gives it, later slices behind their start codes;
     `data_bit_offset` is VA's `macroblock_offset`.
   - PQINDEX from VA's PQUANT and quantizer kind, through SMPTE 421M's table 36.
@@ -270,9 +273,9 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   - VA's bitplanes, a nibble a macroblock, unpacked into Cedrus's planes of a bit each.
   - A skipped P picture still goes as a request, for its timestamp, then gets its forward reference
     copied in: Cedrus reconstructs nothing for it.
-- **MPEG-4, H.263 (`linux/tvbian/allwinner/0805`, `0806`):** the engine reads no header, so each run of
-  macroblocks is a request: a VOP's video packets, found at their resync markers, or H.263's GOBs,
-  at their start codes. Each run's first macroblock and quantiser come from its packet or GOB
+- **MPEG-4, H.263 (`linux/tvbian/allwinner/0805`, `0806`):** the engine reads no header, so each run
+  of macroblocks is a request: a VOP's video packets, found at their resync markers, or H.263's
+  GOBs, at their start codes. Each run's first macroblock and quantiser come from its packet or GOB
   header; the VOP's own come from VA. VA's zigzag matrices go as they are, MPEG-4's defaults where
   not loaded. FFmpeg fills H.263's VOL fields from a context that has none, so only the short-header
   flag is taken from them.

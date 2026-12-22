@@ -2230,3 +2230,18 @@ Mesa takes as built without AFBC. With an `LD_PRELOAD` shim answering 0, EGL lis
 and a headless labwc drawing mpv's 4K AFBC frame logs `js fault, DATA_INVALID_FAULT` and shows
 black, the pointer gone too; without the shim, and on our Mesa, black with the pointer; the linear
 frame is right.
+
+The VA driver keeping 1080p linear, tried on both decoders of the request backend. Chromium, a bare
+page at 2256x1504, flips a second and CPU idle:
+
+| 1080p60, full width         | AFBC       | Linear              |
+| --------------------------- | ---------- | ------------------- |
+| H313, Cedrus, HEVC          | 56.8, 41 % | 52.1 and 52.8, 34 % |
+| H313, Cedrus, VP9           | 58.8, 47 % | 53.5, 39 %          |
+| 3518D, rkvdec, 7.3.10, HEVC | 59.7, 65 % | 57.6, 56 %          |
+| 3518D, rkvdec, 7.3.10, VP9  | 58.2, 69 % | 58.3, 62 %          |
+
+On the H313 the 160 px player shows its picture in linear, a rectangle in AFBC. On the 3518D the
+AFBC one has a plane, 240x135, so linear only costs there: the limit is Cedrus's alone. At the
+limit, 1920x1080 (1088 coded) is NV12 on its plane, 1920x1096 and 4K are AFBC. The 3518D, entered by
+kexec from 6.1.172, keeps its AFBC at 1080p with the driver as committed.
