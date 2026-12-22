@@ -122,9 +122,15 @@ The order to a desk worth announcing, each step done before the next:
       mpv decodes linear, which is short of memory bandwidth: to null 57.8 fps, 46.4 beside one core
       copying memory, against 73.1 and 57.1 in AFBC. `TVB_VA_AFBC=1` does not carry mpv over: `gpu`
       drops 425 of 600 against 309, and `dmabuf-wayland` stops at "Format 'YU08' with modifier
-      '(0800000000000061)' is not supported by the compositor": labwc does not advertise it. Next:
-      for mpv, a probe build without that check, to see whether AFBC on the plane keeps 60, before
-      choosing how labwc advertises it; for Chromium, the CPU each frame costs.
+      '(0800000000000061)' is not supported by the compositor": labwc does not advertise it. An mpv
+      built without that check plays it on the plane: 45 to 51 of 600 dropped in the first second,
+      going full screen, then at most one, against 429 to 437 in linear. For mpv, the owner's
+      choice: how labwc advertises a format its GPU cannot draw, so a video that loses its plane
+      does not go black, and how mpv then asks for AFBC. For Chromium, next: the CPU each frame
+      costs.
+- [ ] **mpv's `--vo=gpu` on the H313 without a GPU fault**: linear HEVC 4K60, Panfrost logged
+      `TRANSLATION_FAULT_3`, then `js fault, JOB_BUS_FAULT`, once in one play (6.18.70, 2026-12-22),
+      and twice earlier that day, untied to a play. None in the AFBC plays on the plane.
 - [ ] **The desk's sound outputs named, HDMI first**: on the M2 Plus PipeWire lists HDMI, S/PDIF and
       analog all as "Built-in Audio Stereo" (no ALSA UCM profile for these cards, so the fallback)
       and `art`'s default was analog; set to HDMI by hand, YouTube plays sound on next2.

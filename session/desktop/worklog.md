@@ -2166,3 +2166,17 @@ is `YU08`, modifier `0x800000000000061`, and `full` shows 22.2 of 60 all the sam
 
 A plane switched off keeps its old `src-pos` in the DRM state file: only one with a framebuffer says
 what is shown.
+
+mpv refuses the AFBC picture itself: "Format 'YU08' with modifier '(0800000000000061)' is not
+supported by the compositor". `vo_wayland_valid_format` reads the compositor's default feedback, and
+Panfrost cannot draw AFBC YUV (`patches/mesa/README.md`). A throwaway mpv 0.40.0 that takes that
+modifier, run from `/var/tmp`, HEVC 4K60 full screen by `dmabuf-wayland`; in the first two rounds
+the picture was seen on its plane as `YU08`, with a framebuffer:
+
+| Run    | Dropped of 600 | After the first second            |
+| ------ | -------------- | --------------------------------- |
+| Linear | 432, 429, 429  | 390 in the third, the one sampled |
+| AFBC   | 50, 46, 45, 51 | 0 and 1 in the last two, sampled  |
+
+Frames counted by mpv, the picture not looked at by a person. A linear `--vo=gpu` play in the same
+session logged a Panfrost page fault.
