@@ -1,0 +1,313 @@
+From 9894d2efe36a39f0cd1dc4fb8fa33901d0c3bf22 Mon Sep 17 00:00:00 2001
+From: Yandong Lin <yandong.lin@rock-chips.com>
+Date: Mon, 21 Sep 2026 17:00:08 +0800
+Subject: [PATCH] video: rockchip: mpp: Fix OOB in
+ mpp_extract_reg_offset_info()
+
+mpp_extract_reg_offset_info() validated the entry count with a floor
+division "cnt = req->size / sizeof(elem[0])" while copy_from_user()
+copied the raw req->size, so a size of 641..647 passed the count check
+but wrote up to 7 bytes of user controlled data past the end of the
+80-entry elem[] array. Reject sizes that are not a multiple of the
+element size, and propagate the return value at all call sites so a
+rejected request aborts the task instead of being ignored.
+
+Add the same multiple-of-element-size check to mpp_extract_rcb_info()
+and rkvenc2_extract_rcb_info() for consistency.
+
+Change-Id: I55f8bc80cec206a9fc7095a03147b8d7f4669a17
+Signed-off-by: Yandong Lin <yandong.lin@rock-chips.com>
+---
+ drivers/video/rockchip/mpp/mpp_av1dec.c  |  4 +++-
+ drivers/video/rockchip/mpp/mpp_common.c  |  8 +++++++-
+ drivers/video/rockchip/mpp/mpp_iep2.c    |  5 ++++-
+ drivers/video/rockchip/mpp/mpp_jpgdec.c  |  4 +++-
+ drivers/video/rockchip/mpp/mpp_jpgenc.c  |  4 +++-
+ drivers/video/rockchip/mpp/mpp_rkvdec.c  |  4 +++-
+ drivers/video/rockchip/mpp/mpp_rkvdec2.c | 19 +++++++++++++++----
+ drivers/video/rockchip/mpp/mpp_rkvenc.c  |  4 +++-
+ drivers/video/rockchip/mpp/mpp_rkvenc2.c | 19 +++++++++++++++----
+ drivers/video/rockchip/mpp/mpp_vdpp.c    |  4 +++-
+ drivers/video/rockchip/mpp/mpp_vdpu1.c   |  4 +++-
+ drivers/video/rockchip/mpp/mpp_vdpu2.c   |  4 +++-
+ drivers/video/rockchip/mpp/mpp_vepu1.c   |  4 +++-
+ drivers/video/rockchip/mpp/mpp_vepu2.c   |  4 +++-
+ 14 files changed, 71 insertions(+), 20 deletions(-)
+
+diff --git a/drivers/video/rockchip/mpp/mpp_av1dec.c b/drivers/video/rockchip/mpp/mpp_av1dec.c
+index 33fdc776be..07a3443bda 100644
+--- a/drivers/video/rockchip/mpp/mpp_av1dec.c
++++ b/drivers/video/rockchip/mpp/mpp_av1dec.c
+@@ -360,7 +360,9 @@ static int av1dec_extract_task_msg(struct av1dec_task *task,
+ 			}
+ 		} break;
+ 		case MPP_CMD_SET_REG_ADDR_OFFSET: {
+-			mpp_extract_reg_offset_info(&task->off_inf, req);
++			ret = mpp_extract_reg_offset_info(&task->off_inf, req);
++			if (ret)
++				goto fail;
+ 		} break;
+ 		default:
+ 			break;
+diff --git a/drivers/video/rockchip/mpp/mpp_common.c b/drivers/video/rockchip/mpp/mpp_common.c
+index f4ab403ef4..72fb460cef 100644
+--- a/drivers/video/rockchip/mpp/mpp_common.c
++++ b/drivers/video/rockchip/mpp/mpp_common.c
+@@ -1950,7 +1950,13 @@ int mpp_extract_reg_offset_info(struct reg_offset_info *off_inf,
+ 				struct mpp_request *req)
+ {
+ 	int max_size = ARRAY_SIZE(off_inf->elem);
+-	int cnt = req->size / sizeof(off_inf->elem[0]);
++	int cnt;
++
++	if (req->size % sizeof(off_inf->elem[0])) {
++		mpp_err("error: req_size %x\n", req->size);
++		return -EINVAL;
++	}
++	cnt = req->size / sizeof(off_inf->elem[0]);
+ 
+ 	if ((cnt + off_inf->cnt) > max_size) {
+ 		mpp_err("count %d, total %d, max_size %d\n",
+diff --git a/drivers/video/rockchip/mpp/mpp_iep2.c b/drivers/video/rockchip/mpp/mpp_iep2.c
+index 8a90b3bfa7..9411406183 100644
+--- a/drivers/video/rockchip/mpp/mpp_iep2.c
++++ b/drivers/video/rockchip/mpp/mpp_iep2.c
+@@ -307,6 +307,7 @@ static int iep2_extract_task_msg(struct iep_task *task,
+ 				 struct mpp_task_msgs *msgs)
+ {
+ 	u32 i;
++	int ret;
+ 	struct mpp_request *req;
+ 
+ 	for (i = 0; i < msgs->req_cnt; i++) {
+@@ -327,7 +328,9 @@ static int iep2_extract_task_msg(struct iep_task *task,
+ 			       req, sizeof(*req));
+ 		} break;
+ 		case MPP_CMD_SET_REG_ADDR_OFFSET: {
+-			mpp_extract_reg_offset_info(&task->off_inf, req);
++			ret = mpp_extract_reg_offset_info(&task->off_inf, req);
++			if (ret)
++				return ret;
+ 		} break;
+ 		default:
+ 			break;
+diff --git a/drivers/video/rockchip/mpp/mpp_jpgdec.c b/drivers/video/rockchip/mpp/mpp_jpgdec.c
+index 4e1e05fc5f..58d3dc304e 100644
+--- a/drivers/video/rockchip/mpp/mpp_jpgdec.c
++++ b/drivers/video/rockchip/mpp/mpp_jpgdec.c
+@@ -223,7 +223,9 @@ static int jpgdec_extract_task_msg(struct jpgdec_task *task,
+ 			       req, sizeof(*req));
+ 		} break;
+ 		case MPP_CMD_SET_REG_ADDR_OFFSET: {
+-			mpp_extract_reg_offset_info(&task->off_inf, req);
++			ret = mpp_extract_reg_offset_info(&task->off_inf, req);
++			if (ret)
++				return ret;
+ 		} break;
+ 		default:
+ 			break;
+diff --git a/drivers/video/rockchip/mpp/mpp_jpgenc.c b/drivers/video/rockchip/mpp/mpp_jpgenc.c
+index 4de78eab74..6cb3f90a3c 100644
+--- a/drivers/video/rockchip/mpp/mpp_jpgenc.c
++++ b/drivers/video/rockchip/mpp/mpp_jpgenc.c
+@@ -218,7 +218,9 @@ static int jpgenc_extract_task_msg(struct jpgenc_task *task, struct mpp_task_msg
+ 			memcpy(&task->r_reqs[task->r_req_cnt++], req, sizeof(*req));
+ 		} break;
+ 		case MPP_CMD_SET_REG_ADDR_OFFSET: {
+-			mpp_extract_reg_offset_info(&task->off_inf, req);
++			ret = mpp_extract_reg_offset_info(&task->off_inf, req);
++			if (ret)
++				return ret;
+ 		} break;
+ 		default:
+ 			break;
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvdec.c b/drivers/video/rockchip/mpp/mpp_rkvdec.c
+index e86c31fb37..4ff2690cb4 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvdec.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvdec.c
+@@ -693,7 +693,9 @@ static int rkvdec_extract_task_msg(struct rkvdec_task *task,
+ 			       req, sizeof(*req));
+ 		} break;
+ 		case MPP_CMD_SET_REG_ADDR_OFFSET: {
+-			mpp_extract_reg_offset_info(&task->off_inf, req);
++			ret = mpp_extract_reg_offset_info(&task->off_inf, req);
++			if (ret)
++				return ret;
+ 		} break;
+ 		default:
+ 			break;
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvdec2.c b/drivers/video/rockchip/mpp/mpp_rkvdec2.c
+index 7680b02886..ed8b7351ee 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvdec2.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvdec2.c
+@@ -297,7 +297,13 @@ static int mpp_extract_rcb_info(struct rkvdec2_rcb_info *rcb_inf,
+ 				struct mpp_request *req)
+ {
+ 	u32 max_size = ARRAY_SIZE(rcb_inf->elem);
+-	u32 cnt = req->size / sizeof(rcb_inf->elem[0]);
++	u32 cnt;
++
++	if (req->size % sizeof(rcb_inf->elem[0])) {
++		mpp_err("error: req_size %x\n", req->size);
++		return -EINVAL;
++	}
++	cnt = req->size / sizeof(rcb_inf->elem[0]);
+ 
+ 	if (req->size > sizeof(rcb_inf->elem)) {
+ 		mpp_err("count %d,max_size %d\n", cnt, max_size);
+@@ -361,13 +367,18 @@ static int rkvdec2_extract_task_msg(struct mpp_session *session,
+ 			memcpy(&task->r_reqs[task->r_req_cnt++], req, sizeof(*req));
+ 		} break;
+ 		case MPP_CMD_SET_REG_ADDR_OFFSET: {
+-			mpp_extract_reg_offset_info(&task->off_inf, req);
++			ret = mpp_extract_reg_offset_info(&task->off_inf, req);
++			if (ret)
++				return ret;
+ 		} break;
+ 		case MPP_CMD_SET_RCB_INFO: {
+ 			struct rkvdec2_session_priv *priv = session->priv;
+ 
+-			if (priv)
+-				mpp_extract_rcb_info(&priv->rcb_inf, req);
++			if (priv) {
++				ret = mpp_extract_rcb_info(&priv->rcb_inf, req);
++				if (ret)
++					return ret;
++			}
+ 		} break;
+ 		default:
+ 			break;
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvenc.c b/drivers/video/rockchip/mpp/mpp_rkvenc.c
+index aff0f937a2..06b710deef 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvenc.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvenc.c
+@@ -311,7 +311,9 @@ static int rkvenc_extract_task_msg(struct rkvenc_task *task,
+ 			       req, sizeof(*req));
+ 		} break;
+ 		case MPP_CMD_SET_REG_ADDR_OFFSET: {
+-			mpp_extract_reg_offset_info(&task->off_inf, req);
++			ret = mpp_extract_reg_offset_info(&task->off_inf, req);
++			if (ret)
++				return ret;
+ 		} break;
+ 		default:
+ 			break;
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvenc2.c b/drivers/video/rockchip/mpp/mpp_rkvenc2.c
+index 13642964e8..696f7daa98 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvenc2.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvenc2.c
+@@ -912,7 +912,13 @@ static int rkvenc2_extract_rcb_info(struct rkvenc2_rcb_info *rcb_inf,
+ 				    struct mpp_request *req)
+ {
+ 	int max_size = ARRAY_SIZE(rcb_inf->elem);
+-	int cnt = req->size / sizeof(rcb_inf->elem[0]);
++	int cnt;
++
++	if (req->size % sizeof(rcb_inf->elem[0])) {
++		mpp_err("error: req_size %x\n", req->size);
++		return -EINVAL;
++	}
++	cnt = req->size / sizeof(rcb_inf->elem[0]);
+ 
+ 	if (req->size > sizeof(rcb_inf->elem)) {
+ 		mpp_err("count %d,max_size %d\n", cnt, max_size);
+@@ -993,13 +999,18 @@ static int rkvenc_extract_task_msg(struct mpp_session *session,
+ 			}
+ 		} break;
+ 		case MPP_CMD_SET_REG_ADDR_OFFSET: {
+-			mpp_extract_reg_offset_info(&task->off_inf, req);
++			ret = mpp_extract_reg_offset_info(&task->off_inf, req);
++			if (ret)
++				goto fail;
+ 		} break;
+ 		case MPP_CMD_SET_RCB_INFO: {
+ 			struct rkvenc2_session_priv *priv = session->priv;
+ 
+-			if (priv)
+-				rkvenc2_extract_rcb_info(&priv->rcb_inf, req);
++			if (priv) {
++				ret = rkvenc2_extract_rcb_info(&priv->rcb_inf, req);
++				if (ret)
++					goto fail;
++			}
+ 		} break;
+ 		default:
+ 			break;
+diff --git a/drivers/video/rockchip/mpp/mpp_vdpp.c b/drivers/video/rockchip/mpp/mpp_vdpp.c
+index 5405ff1504..c0fbe37466 100644
+--- a/drivers/video/rockchip/mpp/mpp_vdpp.c
++++ b/drivers/video/rockchip/mpp/mpp_vdpp.c
+@@ -280,7 +280,9 @@ static int vdpp_extract_task_msg(struct vdpp_task *task,
+ 			memcpy(&task->r_reqs[task->r_req_cnt++], req, sizeof(*req));
+ 		} break;
+ 		case MPP_CMD_SET_REG_ADDR_OFFSET: {
+-			mpp_extract_reg_offset_info(&task->off_inf, req);
++			ret = mpp_extract_reg_offset_info(&task->off_inf, req);
++			if (ret)
++				return ret;
+ 		} break;
+ 		default:
+ 			break;
+diff --git a/drivers/video/rockchip/mpp/mpp_vdpu1.c b/drivers/video/rockchip/mpp/mpp_vdpu1.c
+index e33976bb3b..1a62c612c7 100644
+--- a/drivers/video/rockchip/mpp/mpp_vdpu1.c
++++ b/drivers/video/rockchip/mpp/mpp_vdpu1.c
+@@ -328,7 +328,9 @@ static int vdpu_extract_task_msg(struct vdpu_task *task,
+ 			       req, sizeof(*req));
+ 		} break;
+ 		case MPP_CMD_SET_REG_ADDR_OFFSET: {
+-			mpp_extract_reg_offset_info(&task->off_inf, req);
++			ret = mpp_extract_reg_offset_info(&task->off_inf, req);
++			if (ret)
++				return ret;
+ 		} break;
+ 		default:
+ 			break;
+diff --git a/drivers/video/rockchip/mpp/mpp_vdpu2.c b/drivers/video/rockchip/mpp/mpp_vdpu2.c
+index 3ef7a9651f..12810d63a0 100644
+--- a/drivers/video/rockchip/mpp/mpp_vdpu2.c
++++ b/drivers/video/rockchip/mpp/mpp_vdpu2.c
+@@ -285,7 +285,9 @@ static int vdpu_extract_task_msg(struct vdpu_task *task,
+ 			       req, sizeof(*req));
+ 		} break;
+ 		case MPP_CMD_SET_REG_ADDR_OFFSET: {
+-			mpp_extract_reg_offset_info(&task->off_inf, req);
++			ret = mpp_extract_reg_offset_info(&task->off_inf, req);
++			if (ret)
++				return ret;
+ 		} break;
+ 		default:
+ 			break;
+diff --git a/drivers/video/rockchip/mpp/mpp_vepu1.c b/drivers/video/rockchip/mpp/mpp_vepu1.c
+index f70d43625a..f81dbe1cb8 100644
+--- a/drivers/video/rockchip/mpp/mpp_vepu1.c
++++ b/drivers/video/rockchip/mpp/mpp_vepu1.c
+@@ -204,7 +204,9 @@ static int vepu_extract_task_msg(struct vepu_task *task,
+ 			       req, sizeof(*req));
+ 		} break;
+ 		case MPP_CMD_SET_REG_ADDR_OFFSET: {
+-			mpp_extract_reg_offset_info(&task->off_inf, req);
++			ret = mpp_extract_reg_offset_info(&task->off_inf, req);
++			if (ret)
++				return ret;
+ 		} break;
+ 		default:
+ 			break;
+diff --git a/drivers/video/rockchip/mpp/mpp_vepu2.c b/drivers/video/rockchip/mpp/mpp_vepu2.c
+index 9c1f99e07e..0f7246a710 100644
+--- a/drivers/video/rockchip/mpp/mpp_vepu2.c
++++ b/drivers/video/rockchip/mpp/mpp_vepu2.c
+@@ -254,7 +254,9 @@ static int vepu_extract_task_msg(struct vepu_task *task,
+ 			       req, sizeof(*req));
+ 		} break;
+ 		case MPP_CMD_SET_REG_ADDR_OFFSET: {
+-			mpp_extract_reg_offset_info(&task->off_inf, req);
++			ret = mpp_extract_reg_offset_info(&task->off_inf, req);
++			if (ret)
++				return ret;
+ 		} break;
+ 		default:
+ 			break;
+-- 
+2.56.1
+

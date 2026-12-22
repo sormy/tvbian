@@ -1,0 +1,172 @@
+From 21baba5c5b1a8799fd4e823b7f6a89257cf7cf49 Mon Sep 17 00:00:00 2001
+From: Yandong Lin <yandong.lin@rock-chips.com>
+Date: Mon, 19 Oct 2026 16:58:19 +0800
+Subject: [PATCH] video: rockchip: mpp: Fix double free on concurrent
+ GET_RESULT
+
+Root cause:
+the GET_RESULT wait path in mpp_wait_result_default() and its copies
+in rkvdec2_link and rkvenc2 peek at the first pending task and pop it
+after collecting the result, dropping the task kref outside
+pending_lock. Two threads sharing one session (threads, or a fork
+inheriting the fd) that both issue GET_RESULT pick up the same task,
+both collect its result, and both drop the kref, so the task is freed
+early and the second drop operates on freed memory.
+
+Solution:
+hold the session lifecycle lock lock_session from the peek of the
+first pending task across the wait and the result collection until
+the task is popped and released, so exactly one GET_RESULT at a time
+owns the head of the pending list and the pop and the kref drop stay
+paired. A concurrent second GET_RESULT now blocks until the first one
+finishes and then picks up the next task. The session reset, release
+and detach paths already run under lock_session when aborting the
+pending list, so they wait for an in-flight GET_RESULT to finish
+first; the wait is bounded by the hardware completing the task or its
+timeout work firing. The detach path of mpp_session_cleanup_detach()
+did not hold the lock, so it is taken explicitly there.
+
+Change-Id: Id12ac6900732d7be7a3834819a1a6736676f8551
+Signed-off-by: Yandong Lin <yandong.lin@rock-chips.com>
+---
+ drivers/video/rockchip/mpp/mpp_common.c       |  5 +++++
+ drivers/video/rockchip/mpp/mpp_rkvdec2_link.c |  3 +++
+ drivers/video/rockchip/mpp/mpp_rkvenc2.c      | 18 +++++++++++++++---
+ 3 files changed, 23 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/video/rockchip/mpp/mpp_common.c b/drivers/video/rockchip/mpp/mpp_common.c
+index 0b530759ea..c72e722be7 100644
+--- a/drivers/video/rockchip/mpp/mpp_common.c
++++ b/drivers/video/rockchip/mpp/mpp_common.c
+@@ -347,7 +347,9 @@ void mpp_session_cleanup_detach(struct mpp_taskqueue *queue, struct kthread_work
+ 					session->device_type, session->index,
+ 					atomic_read(&queue->detach_count), task_count);
+ 
++			mutex_lock(&session->lock_session);
+ 			mpp_session_clear_pending(session);
++			mutex_unlock(&session->lock_session);
+ 		} else if (atomic_read(&session->release_request) > 0) {
+ 			mpp_dbg_session("queue detach %d\n",
+ 					atomic_read(&queue->detach_count));
+@@ -1009,8 +1011,10 @@ static int mpp_wait_result_default(struct mpp_session *session,
+ 	struct mpp_task *task;
+ 	struct mpp_dev *mpp;
+ 
++	mutex_lock(&session->lock_session);
+ 	task = mpp_session_get_pending_task(session);
+ 	if (!task) {
++		mutex_unlock(&session->lock_session);
+ 		mpp_err("session %d:%d pending list is empty!\n",
+ 			session->pid, session->index);
+ 		return -EIO;
+@@ -1028,6 +1032,7 @@ static int mpp_wait_result_default(struct mpp_session *session,
+ 		       task->task_index, task->state);
+ 
+ 	mpp_session_pop_pending(session, task);
++	mutex_unlock(&session->lock_session);
+ 
+ 	return ret;
+ }
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvdec2_link.c b/drivers/video/rockchip/mpp/mpp_rkvdec2_link.c
+index 121d213b64..bcfd15c395 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvdec2_link.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvdec2_link.c
+@@ -1451,8 +1451,10 @@ int rkvdec2_link_wait_result(struct mpp_session *session,
+ 	struct mpp_task *mpp_task;
+ 	int ret;
+ 
++	mutex_lock(&session->lock_session);
+ 	mpp_task = mpp_session_get_pending_task(session);
+ 	if (!mpp_task) {
++		mutex_unlock(&session->lock_session);
+ 		mpp_err("session %p pending list is empty!\n", session);
+ 		return -EIO;
+ 	}
+@@ -1469,6 +1471,7 @@ int rkvdec2_link_wait_result(struct mpp_session *session,
+ 		       mpp_task->task_index, mpp_task->state);
+ 
+ 	mpp_session_pop_pending(session, mpp_task);
++	mutex_unlock(&session->lock_session);
+ 	return ret;
+ }
+ 
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvenc2.c b/drivers/video/rockchip/mpp/mpp_rkvenc2.c
+index b38624f5ce..ac00fb6fdf 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvenc2.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvenc2.c
+@@ -2823,12 +2823,14 @@ static int rkvenc2_wait_result(struct mpp_session *session,
+ 	u32 task_id;
+ 	int ret = 0;
+ 
++	mutex_lock(&session->lock_session);
+ 	mutex_lock(&session->pending_lock);
+ 	task = list_first_entry_or_null(&session->pending_list,
+ 					struct mpp_task,
+ 					pending_link);
+ 	mutex_unlock(&session->pending_lock);
+ 	if (!task) {
++		mutex_unlock(&session->lock_session);
+ 		mpp_err("session %p pending list is empty!\n", session);
+ 		return -EIO;
+ 	}
+@@ -2845,7 +2847,9 @@ task_done_ret:
+ 		if (ret == -ERESTARTSYS)
+ 			mpp_err("wait task break by signal in normal mode\n");
+ 
+-		return rkvenc2_task_default_process(mpp, task);
++		ret = rkvenc2_task_default_process(mpp, task);
++		mutex_unlock(&session->lock_session);
++		return ret;
+ 
+ 	}
+ 
+@@ -2856,6 +2860,7 @@ task_done_ret:
+ 									     &slice_info, 1));
+ 			if (ret == -ERESTARTSYS) {
+ 				mpp_err("wait task break by signal in slice all mode\n");
++				mutex_unlock(&session->lock_session);
+ 				return 0;
+ 			}
+ 			mpp_dbg_slice("task %d rd %3d len %d %s\n",
+@@ -2871,6 +2876,7 @@ task_done_ret:
+ 
+ 	if (copy_from_user(&cfg, req->data, sizeof(cfg))) {
+ 		mpp_err("copy_from_user failed\n");
++		mutex_unlock(&session->lock_session);
+ 		return -EINVAL;
+ 	}
+ 
+@@ -2884,6 +2890,7 @@ task_done_ret:
+ 								     &slice_info, 1));
+ 		if (ret == -ERESTARTSYS) {
+ 			mpp_err("wait task break by signal in slice one mode\n");
++			mutex_unlock(&session->lock_session);
+ 			return 0;
+ 		}
+ 		mpp_dbg_slice("core %d task %d rd %3d len %d %s\n", task_id,
+@@ -2909,15 +2916,20 @@ task_done_ret:
+ 			goto task_done_ret;
+ 		}
+ 
+-		if (cfg.count_ret >= cfg.count_max)
++		if (cfg.count_ret >= cfg.count_max) {
++			mutex_unlock(&session->lock_session);
+ 			return 0;
++		}
+ 
+-		if (ret < 0)
++		if (ret < 0) {
++			mutex_unlock(&session->lock_session);
+ 			return ret;
++		}
+ 	} while (!ret);
+ 
+ 	rkvenc2_task_timeout_process(session, task);
+ 
++	mutex_unlock(&session->lock_session);
+ 	return ret;
+ }
+ 
+-- 
+2.56.1
+

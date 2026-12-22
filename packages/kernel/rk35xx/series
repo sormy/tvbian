@@ -49,3 +49,16 @@ linux/armbian/common/general-dw-wdt-7-fail-suspend-if-reset-assert-fails.patch
 linux-vendor-rockchip/lib-bitmap-add-bitmap-read-write.patch
 linux-vendor-rockchip/device-property-add-scoped-fwnode-child-node-iterators.patch
 linux-vendor-rockchip/auxdisplay-tm16xx-in-tree.patch
+linux-vendor-rockchip/ophub/video-rockchip-mpp-fix-oob-access-in-mpp-check-req.patch
+linux-vendor-rockchip/ophub/video-rockchip-mpp-fix-oob-in-mpp-extract-reg-offset-info.patch
+linux-vendor-rockchip/ophub/video-rockchip-mpp-iep2-fix-unbounded-copy-of-user-requests.patch
+linux-vendor-rockchip/ophub/video-rockchip-mpp-fix-32-bit-wrap-in-av1dec-rkvenc2-class-ranges.patch
+linux-vendor-rockchip/ophub/video-rockchip-mpp-fix-w-reqs-r-reqs-overflow-in-av1dec-rkvenc2.patch
+linux-vendor-rockchip/ophub/video-rockchip-mpp-av1dec-fix-trans-class-loop-and-class-bound.patch
+linux-vendor-rockchip/ophub/video-rockchip-mpp-fix-uaf-of-dma-session-on-reset-session.patch
+linux-vendor-rockchip/ophub/video-rockchip-mpp-fix-type-confusion-on-session-fd-switch.patch
+linux-vendor-rockchip/ophub/video-rockchip-mpp-iep2-fix-oob-access-of-osd-area-config.patch
+linux-vendor-rockchip/ophub/video-rockchip-mpp-rkvdec-fix-oob-access-when-filling-scaling-list.patch
+linux-vendor-rockchip/ophub/video-rockchip-mpp-fix-buffer-bound-checks-in-fd-translate.patch
+linux-vendor-rockchip/ophub/video-rockchip-mpp-fix-double-free-on-concurrent-get-result.patch
+linux-vendor-rockchip/ophub/video-rockchip-mpp-fix-over-strict-offset-bound-check-in-fd-translate.patch

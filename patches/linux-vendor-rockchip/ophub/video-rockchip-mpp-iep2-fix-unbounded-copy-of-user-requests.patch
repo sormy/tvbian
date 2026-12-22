@@ -1,0 +1,56 @@
+From 0ff60e09619c9d03de5fc23ffcd1098b0885cc59 Mon Sep 17 00:00:00 2001
+From: Yandong Lin <yandong.lin@rock-chips.com>
+Date: Tue, 22 Sep 2026 14:20:53 +0800
+Subject: [PATCH] video: rockchip: mpp: iep2: Fix unbounded copy of user
+ requests
+
+iep2 performed no validation on the user request size at all:
+MPP_CMD_SET_REG_WRITE copied the raw req->size into the fixed
+task->params array and MPP_CMD_SET_REG_READ later copied task->output
+back to userspace with the raw req->size, giving an unprivileged user
+of /dev/mpp_service an unbounded kernel heap out-of-bounds write and
+read. Reject requests whose size exceeds the array size.
+
+Change-Id: I0cd3be59b2431b8142932385da1b9df102840e5f
+Signed-off-by: Yandong Lin <yandong.lin@rock-chips.com>
+---
+ drivers/video/rockchip/mpp/mpp_iep2.c | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/video/rockchip/mpp/mpp_iep2.c b/drivers/video/rockchip/mpp/mpp_iep2.c
+index 9411406183..ed1a1de76a 100644
+--- a/drivers/video/rockchip/mpp/mpp_iep2.c
++++ b/drivers/video/rockchip/mpp/mpp_iep2.c
+@@ -317,6 +317,10 @@ static int iep2_extract_task_msg(struct iep_task *task,
+ 
+ 		switch (req->cmd) {
+ 		case MPP_CMD_SET_REG_WRITE: {
++			if (req->size > sizeof(task->params)) {
++				mpp_err("error: req_size %x\n", req->size);
++				return -EINVAL;
++			}
+ 			if (copy_from_user(&task->params,
+ 					   req->data, req->size)) {
+ 				mpp_err("copy_from_user params failed\n");
+@@ -324,6 +328,10 @@ static int iep2_extract_task_msg(struct iep_task *task,
+ 			}
+ 		} break;
+ 		case MPP_CMD_SET_REG_READ: {
++			if (req->size > sizeof(task->output)) {
++				mpp_err("error: req_size %x\n", req->size);
++				return -EINVAL;
++			}
+ 			memcpy(&task->r_reqs[task->r_req_cnt++],
+ 			       req, sizeof(*req));
+ 		} break;
+@@ -770,7 +778,6 @@ static int iep2_result(struct mpp_dev *mpp,
+ 	struct mpp_request *req;
+ 	struct iep_task *task = to_iep_task(mpp_task);
+ 
+-	/* FIXME may overflow the kernel */
+ 	for (i = 0; i < task->r_req_cnt; i++) {
+ 		req = &task->r_reqs[i];
+ 
+-- 
+2.56.1
+

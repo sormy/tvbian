@@ -1,0 +1,277 @@
+From f01877556b388b6a77abd8ebd9a392e34a70096a Mon Sep 17 00:00:00 2001
+From: Yandong Lin <yandong.lin@rock-chips.com>
+Date: Mon, 21 Sep 2026 16:59:11 +0800
+Subject: [PATCH] video: rockchip: mpp: Fix OOB access in mpp_check_req()
+
+mpp_check_req() validates the user-supplied register offset/size before
+the per-hardware SET_REG_WRITE/READ handlers copy data to/from the
+kzalloc'ed task->reg array. The validation had three defects:
+
+1. The upper-bound check rejected "req_off > max_size" instead of
+   "req_off >= max_size", so an offset equal to sizeof(task->reg)
+   passed and the following copy started one-past-the-end.
+2. The trim path set req->size to the overflow amount
+   (req_off + req->size - max_size) instead of the remaining space
+   (max_size - req_off), so a partially out-of-bound request kept
+   its original length and the copy still ran past reg[].
+3. req_off was a signed int while req->offset is u32, so an offset
+   with the top bit set became negative and bypassed the signed
+   upper-bound comparison.
+
+With offset == sizeof(task->reg) the first two defects combine:
+validation passes and req->size is left unchanged, giving an
+unprivileged user of /dev/mpp_service a kernel heap out-of-bounds
+write with attacker controlled length and content, plus an
+out-of-bounds read on the SET_REG_READ path. It is reachable from
+all codec drivers using this helper (rkvdec2, rkvdec, vdpu1/2,
+vepu1/2, jpgenc, jpgdec, rkvenc, vdpp).
+
+Evaluate req_off and the bounds in u32 (the base/max_size parameters
+are now u32 as well), reject offsets that reach the end of the
+buffer, and use the subtraction form "req->size > max_size - req_off"
+for the upper bound so a huge req->size cannot wrap the 32-bit
+addition. A request that extends past the end of the buffer is now
+rejected with -EINVAL instead of being silently trimmed to the
+remaining space, which used to hand the hardware a truncated
+register state and, on the read path, copy back fewer bytes than
+requested. A rejected SET_REG_WRITE also aborts the whole task in
+every driver instead of being silently skipped.
+
+Reported-by: Louis Clinckx <lclinckx@proton.me>
+Change-Id: Ib8d469f79efcba2970aff8a1f9e37a9e5269cc21
+Signed-off-by: Yandong Lin <yandong.lin@rock-chips.com>
+---
+ drivers/video/rockchip/mpp/mpp_common.c  | 14 +++++++-------
+ drivers/video/rockchip/mpp/mpp_common.h  |  4 ++--
+ drivers/video/rockchip/mpp/mpp_jpgdec.c  |  2 +-
+ drivers/video/rockchip/mpp/mpp_jpgenc.c  |  2 +-
+ drivers/video/rockchip/mpp/mpp_rkvdec.c  |  2 +-
+ drivers/video/rockchip/mpp/mpp_rkvdec2.c |  2 +-
+ drivers/video/rockchip/mpp/mpp_rkvenc.c  |  8 ++++----
+ drivers/video/rockchip/mpp/mpp_vdpp.c    |  8 ++++----
+ drivers/video/rockchip/mpp/mpp_vdpu1.c   |  2 +-
+ drivers/video/rockchip/mpp/mpp_vdpu2.c   |  2 +-
+ drivers/video/rockchip/mpp/mpp_vepu1.c   |  2 +-
+ drivers/video/rockchip/mpp/mpp_vepu2.c   |  2 +-
+ 12 files changed, 25 insertions(+), 25 deletions(-)
+
+diff --git a/drivers/video/rockchip/mpp/mpp_common.c b/drivers/video/rockchip/mpp/mpp_common.c
+index 80c263ac08..f4ab403ef4 100644
+--- a/drivers/video/rockchip/mpp/mpp_common.c
++++ b/drivers/video/rockchip/mpp/mpp_common.c
+@@ -1911,10 +1911,10 @@ int mpp_translate_reg_address(struct mpp_session *session,
+ 	return 0;
+ }
+ 
+-int mpp_check_req(struct mpp_request *req, int base,
+-		  int max_size, u32 off_s, u32 off_e)
++int mpp_check_req(struct mpp_request *req, u32 base,
++		  u32 max_size, u32 off_s, u32 off_e)
+ {
+-	int req_off;
++	u32 req_off;
+ 
+ 	if (req->offset < base) {
+ 		mpp_err("error: base %x, offset %x\n",
+@@ -1922,7 +1922,7 @@ int mpp_check_req(struct mpp_request *req, int base,
+ 		return -EINVAL;
+ 	}
+ 	req_off = req->offset - base;
+-	if ((req_off + req->size) < off_s) {
++	if (req_off < off_s && req->size < off_s - req_off) {
+ 		mpp_err("error: req_off %x, req_size %x, off_s %x\n",
+ 			req_off, req->size, off_s);
+ 		return -EINVAL;
+@@ -1932,15 +1932,15 @@ int mpp_check_req(struct mpp_request *req, int base,
+ 			off_e, max_size);
+ 		return -EINVAL;
+ 	}
+-	if (req_off > max_size) {
++	if (req_off >= max_size) {
+ 		mpp_err("error: req_off %x, max_size %x\n",
+ 			req_off, max_size);
+ 		return -EINVAL;
+ 	}
+-	if ((req_off + req->size) > max_size) {
++	if (req->size > max_size - req_off) {
+ 		mpp_err("error: req_off %x, req_size %x, max_size %x\n",
+ 			req_off, req->size, max_size);
+-		req->size = req_off + req->size - max_size;
++		return -EINVAL;
+ 	}
+ 
+ 	return 0;
+diff --git a/drivers/video/rockchip/mpp/mpp_common.h b/drivers/video/rockchip/mpp/mpp_common.h
+index e88243e786..7e4356028e 100644
+--- a/drivers/video/rockchip/mpp/mpp_common.h
++++ b/drivers/video/rockchip/mpp/mpp_common.h
+@@ -633,8 +633,8 @@ int mpp_translate_reg_address(struct mpp_session *session,
+ 			      struct mpp_task *task, int fmt,
+ 			      u32 *reg, struct reg_offset_info *off_inf);
+ 
+-int mpp_check_req(struct mpp_request *req, int base,
+-		  int max_size, u32 off_s, u32 off_e);
++int mpp_check_req(struct mpp_request *req, u32 base,
++		  u32 max_size, u32 off_s, u32 off_e);
+ int mpp_extract_reg_offset_info(struct reg_offset_info *off_inf,
+ 				struct mpp_request *req);
+ int mpp_query_reg_offset_info(struct reg_offset_info *off_inf,
+diff --git a/drivers/video/rockchip/mpp/mpp_jpgdec.c b/drivers/video/rockchip/mpp/mpp_jpgdec.c
+index 12953686ac..4e1e05fc5f 100644
+--- a/drivers/video/rockchip/mpp/mpp_jpgdec.c
++++ b/drivers/video/rockchip/mpp/mpp_jpgdec.c
+@@ -203,7 +203,7 @@ static int jpgdec_extract_task_msg(struct jpgdec_task *task,
+ 			ret = mpp_check_req(req, 0, sizeof(task->reg),
+ 					    off_s, off_e);
+ 			if (ret)
+-				continue;
++				return ret;
+ 			if (copy_from_user((u8 *)task->reg + req->offset,
+ 					   req->data, req->size)) {
+ 				mpp_err("copy_from_user reg failed\n");
+diff --git a/drivers/video/rockchip/mpp/mpp_jpgenc.c b/drivers/video/rockchip/mpp/mpp_jpgenc.c
+index d1cb7c1115..4de78eab74 100644
+--- a/drivers/video/rockchip/mpp/mpp_jpgenc.c
++++ b/drivers/video/rockchip/mpp/mpp_jpgenc.c
+@@ -198,7 +198,7 @@ static int jpgenc_extract_task_msg(struct jpgenc_task *task, struct mpp_task_msg
+ 			ret = mpp_check_req(req, 0, sizeof(task->reg), off_s, off_e);
+ 
+ 			if (ret)
+-				continue;
++				return ret;
+ 
+ 			if (copy_from_user((u8 *)task->reg + req->offset, req->data, req->size)) {
+ 				mpp_err("copy_from_user reg failed\n");
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvdec.c b/drivers/video/rockchip/mpp/mpp_rkvdec.c
+index 89214c2c7e..e86c31fb37 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvdec.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvdec.c
+@@ -673,7 +673,7 @@ static int rkvdec_extract_task_msg(struct rkvdec_task *task,
+ 			ret = mpp_check_req(req, 0, sizeof(task->reg),
+ 					    off_s, off_e);
+ 			if (ret)
+-				continue;
++				return ret;
+ 			if (copy_from_user((u8 *)task->reg + req->offset,
+ 					   req->data, req->size)) {
+ 				mpp_err("copy_from_user reg failed\n");
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvdec2.c b/drivers/video/rockchip/mpp/mpp_rkvdec2.c
+index dc43ba6dac..7680b02886 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvdec2.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvdec2.c
+@@ -334,7 +334,7 @@ static int rkvdec2_extract_task_msg(struct mpp_session *session,
+ 			off_e = hw_info->reg_end * sizeof(u32);
+ 			ret = mpp_check_req(req, 0, sizeof(task->reg), off_s, off_e);
+ 			if (ret)
+-				continue;
++				return ret;
+ 			if (copy_from_user((u8 *)task->reg + req->offset,
+ 					   req->data, req->size)) {
+ 				mpp_err("copy_from_user reg failed\n");
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvenc.c b/drivers/video/rockchip/mpp/mpp_rkvenc.c
+index 5ab7441b17..aff0f937a2 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvenc.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvenc.c
+@@ -263,8 +263,8 @@ static int rkvenc_extract_task_msg(struct rkvenc_task *task,
+ 
+ 		switch (req->cmd) {
+ 		case MPP_CMD_SET_REG_WRITE: {
+-			int req_base;
+-			int max_size;
++			u32 req_base;
++			u32 max_size;
+ 			u8 *dst = NULL;
+ 
+ 			if (req->offset >= RKVENC_L2_OFFSET) {
+@@ -291,8 +291,8 @@ static int rkvenc_extract_task_msg(struct rkvenc_task *task,
+ 			       req, sizeof(*req));
+ 		} break;
+ 		case MPP_CMD_SET_REG_READ: {
+-			int req_base;
+-			int max_size;
++			u32 req_base;
++			u32 max_size;
+ 
+ 			if (req->offset >= RKVENC_L2_OFFSET) {
+ 				req_base = RKVENC_L2_OFFSET;
+diff --git a/drivers/video/rockchip/mpp/mpp_vdpp.c b/drivers/video/rockchip/mpp/mpp_vdpp.c
+index cca6ddcfb5..5405ff1504 100644
+--- a/drivers/video/rockchip/mpp/mpp_vdpp.c
++++ b/drivers/video/rockchip/mpp/mpp_vdpp.c
+@@ -236,8 +236,8 @@ static int vdpp_extract_task_msg(struct vdpp_task *task,
+ 
+ 		switch (req->cmd) {
+ 		case MPP_CMD_SET_REG_WRITE: {
+-			int req_base;
+-			int max_size;
++			u32 req_base;
++			u32 max_size;
+ 			u8 *dst = NULL;
+ 
+ 			if (req->offset >= hw_info->zme_reg_off) {
+@@ -262,8 +262,8 @@ static int vdpp_extract_task_msg(struct vdpp_task *task,
+ 			memcpy(&task->w_reqs[task->w_req_cnt++], req, sizeof(*req));
+ 		} break;
+ 		case MPP_CMD_SET_REG_READ: {
+-			int req_base;
+-			int max_size;
++			u32 req_base;
++			u32 max_size;
+ 
+ 			if (req->offset >= hw_info->zme_reg_off) {
+ 				req_base = hw_info->zme_reg_off;
+diff --git a/drivers/video/rockchip/mpp/mpp_vdpu1.c b/drivers/video/rockchip/mpp/mpp_vdpu1.c
+index 5109bde2c2..e33976bb3b 100644
+--- a/drivers/video/rockchip/mpp/mpp_vdpu1.c
++++ b/drivers/video/rockchip/mpp/mpp_vdpu1.c
+@@ -308,7 +308,7 @@ static int vdpu_extract_task_msg(struct vdpu_task *task,
+ 			ret = mpp_check_req(req, 0, sizeof(task->reg),
+ 					    off_s, off_e);
+ 			if (ret)
+-				continue;
++				return ret;
+ 			if (copy_from_user((u8 *)task->reg + req->offset,
+ 					   req->data, req->size)) {
+ 				mpp_err("copy_from_user reg failed\n");
+diff --git a/drivers/video/rockchip/mpp/mpp_vdpu2.c b/drivers/video/rockchip/mpp/mpp_vdpu2.c
+index 3d6cd244b0..3ef7a9651f 100644
+--- a/drivers/video/rockchip/mpp/mpp_vdpu2.c
++++ b/drivers/video/rockchip/mpp/mpp_vdpu2.c
+@@ -265,7 +265,7 @@ static int vdpu_extract_task_msg(struct vdpu_task *task,
+ 			ret = mpp_check_req(req, 0, sizeof(task->reg),
+ 					    off_s, off_e);
+ 			if (ret)
+-				continue;
++				return ret;
+ 			if (copy_from_user((u8 *)task->reg + req->offset,
+ 					   req->data, req->size)) {
+ 				mpp_err("copy_from_user reg failed\n");
+diff --git a/drivers/video/rockchip/mpp/mpp_vepu1.c b/drivers/video/rockchip/mpp/mpp_vepu1.c
+index 59b4f9ffc5..f70d43625a 100644
+--- a/drivers/video/rockchip/mpp/mpp_vepu1.c
++++ b/drivers/video/rockchip/mpp/mpp_vepu1.c
+@@ -184,7 +184,7 @@ static int vepu_extract_task_msg(struct vepu_task *task,
+ 			ret = mpp_check_req(req, 0, sizeof(task->reg),
+ 					    off_s, off_e);
+ 			if (ret)
+-				continue;
++				return ret;
+ 			if (copy_from_user((u8 *)task->reg + req->offset,
+ 					   req->data, req->size)) {
+ 				mpp_err("copy_from_user reg failed\n");
+diff --git a/drivers/video/rockchip/mpp/mpp_vepu2.c b/drivers/video/rockchip/mpp/mpp_vepu2.c
+index d92609ef25..9c1f99e07e 100644
+--- a/drivers/video/rockchip/mpp/mpp_vepu2.c
++++ b/drivers/video/rockchip/mpp/mpp_vepu2.c
+@@ -234,7 +234,7 @@ static int vepu_extract_task_msg(struct vepu_task *task,
+ 			ret = mpp_check_req(req, 0, sizeof(task->reg),
+ 					    off_s, off_e);
+ 			if (ret)
+-				continue;
++				return ret;
+ 			if (copy_from_user((u8 *)task->reg + req->offset,
+ 					   req->data, req->size)) {
+ 				mpp_err("copy_from_user reg failed\n");
+-- 
+2.56.1
+

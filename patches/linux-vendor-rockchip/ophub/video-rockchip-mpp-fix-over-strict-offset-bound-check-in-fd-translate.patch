@@ -1,0 +1,125 @@
+From e7732119da9b610975164578b3383fee38ca4560 Mon Sep 17 00:00:00 2001
+From: Yandong Lin <yandong.lin@rock-chips.com>
+Date: Tue, 3 Nov 2026 14:55:58 +0800
+Subject: [PATCH] video: rockchip: mpp: Fix over-strict offset bound check in
+ fd translate
+
+The offset bound checks introduced by the fd translate fix reject
+an offset equal to the buffer size, but bottom-top layouts - like
+the bitstream address written by the encoders - use the end of the
+buffer as their base, so an offset of the whole buffer length is a
+valid programmed address. Relax the checks from offset >= len to
+offset > len in mpp_translate_reg_address() and in the offset
+loops of av1dec, rkvenc2, iep2, rkvdec, vdpu1 and vdpu2.
+
+Fixes: 671b8475903c ("video: rockchip: mpp: Fix buffer bound checks in fd translate")
+Change-Id: I58594695959feae50e1ae46672fd050fa5c23b33
+Signed-off-by: Yandong Lin <yandong.lin@rock-chips.com>
+---
+ drivers/video/rockchip/mpp/mpp_av1dec.c  | 2 +-
+ drivers/video/rockchip/mpp/mpp_common.c  | 6 +++++-
+ drivers/video/rockchip/mpp/mpp_iep2.c    | 2 +-
+ drivers/video/rockchip/mpp/mpp_rkvdec.c  | 2 +-
+ drivers/video/rockchip/mpp/mpp_rkvenc2.c | 2 +-
+ drivers/video/rockchip/mpp/mpp_vdpu1.c   | 2 +-
+ drivers/video/rockchip/mpp/mpp_vdpu2.c   | 2 +-
+ 7 files changed, 11 insertions(+), 7 deletions(-)
+
+diff --git a/drivers/video/rockchip/mpp/mpp_av1dec.c b/drivers/video/rockchip/mpp/mpp_av1dec.c
+index eae14748d2..34bc333a20 100644
+--- a/drivers/video/rockchip/mpp/mpp_av1dec.c
++++ b/drivers/video/rockchip/mpp/mpp_av1dec.c
+@@ -488,7 +488,7 @@ static void *av1dec_alloc_task(struct mpp_session *session,
+ 						goto fail;
+ 					}
+ 					total = (u64)(reg[tbl[j]] - mem_region->iova) + offset;
+-					if (total >= mem_region->len) {
++					if (total > mem_region->len) {
+ 						mpp_err("reg[%d]: offset %llu over buffer len %lx\n",
+ 							tbl[j], total, mem_region->len);
+ 						goto fail;
+diff --git a/drivers/video/rockchip/mpp/mpp_common.c b/drivers/video/rockchip/mpp/mpp_common.c
+index c72e722be7..b1ab7e1db9 100644
+--- a/drivers/video/rockchip/mpp/mpp_common.c
++++ b/drivers/video/rockchip/mpp/mpp_common.c
+@@ -1985,7 +1985,11 @@ int mpp_translate_reg_address(struct mpp_session *session,
+ 		if (off_inf)
+ 			offset += mpp_query_reg_offset_info(off_inf, tbl[i]);
+ 
+-		if (offset >= mem_region->len) {
++		/* allow the offset to point at the very end of the buffer:
++		 * bottom-top layouts like the bitstream address use the
++		 * buffer end as their base
++		 */
++		if (offset > mem_region->len) {
+ 			mpp_err("reg[%3d]: fd %d offset %llu over buffer len %lx\n",
+ 				tbl[i], usr_fd, offset, mem_region->len);
+ 			return -EINVAL;
+diff --git a/drivers/video/rockchip/mpp/mpp_iep2.c b/drivers/video/rockchip/mpp/mpp_iep2.c
+index 8176acc219..797c6b6394 100644
+--- a/drivers/video/rockchip/mpp/mpp_iep2.c
++++ b/drivers/video/rockchip/mpp/mpp_iep2.c
+@@ -287,7 +287,7 @@ static int iep2_process_reg_fd(struct mpp_session *session,
+ 
+ 		if (session->msg_flags & MPP_FLAGS_REG_NO_OFFSET)
+ 			offset = mpp_query_reg_offset_info(&task->off_inf, mem_region->reg_idx);
+-		if (offset >= mem_region->len) {
++		if (offset > mem_region->len) {
+ 			mpp_err("reg[%3d]: fd %d offset %u over buffer len %lx\n",
+ 				mem_region->reg_idx, usr_fd, offset, mem_region->len);
+ 			return -EINVAL;
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvdec.c b/drivers/video/rockchip/mpp/mpp_rkvdec.c
+index efbbd3ec1f..cd9c9430e0 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvdec.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvdec.c
+@@ -655,7 +655,7 @@ static int rkvdec_process_reg_fd(struct mpp_session *session,
+ 			return -EINVAL;
+ 		}
+ 
+-		if (offset >= mem_region->len) {
++		if (offset > mem_region->len) {
+ 			mpp_err("reg[%03d]: fd %d offset %llu over buffer len %lx\n",
+ 				idx, fd, offset, mem_region->len);
+ 			return -EINVAL;
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvenc2.c b/drivers/video/rockchip/mpp/mpp_rkvenc2.c
+index ac00fb6fdf..9eabdc18d1 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvenc2.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvenc2.c
+@@ -1395,7 +1395,7 @@ static void *rkvenc_alloc_task(struct mpp_session *session,
+ 					goto fail;
+ 				}
+ 				total = (u64)(reg[tbl[j]] - mem_region->iova) + off;
+-				if (total >= mem_region->len) {
++				if (total > mem_region->len) {
+ 					mpp_err("reg[%d]: offset %llu over buffer len %lx\n",
+ 						tbl[j], total, mem_region->len);
+ 					goto fail;
+diff --git a/drivers/video/rockchip/mpp/mpp_vdpu1.c b/drivers/video/rockchip/mpp/mpp_vdpu1.c
+index 1a7898c967..9f78365493 100644
+--- a/drivers/video/rockchip/mpp/mpp_vdpu1.c
++++ b/drivers/video/rockchip/mpp/mpp_vdpu1.c
+@@ -278,7 +278,7 @@ static int vdpu_process_reg_fd(struct mpp_session *session,
+ 				idx, task->reg[idx], fd);
+ 			goto fail;
+ 		}
+-		if (offset >= mem_region->len) {
++		if (offset > mem_region->len) {
+ 			mpp_err("reg[%03d]: fd %d offset %llu over buffer len %lx\n",
+ 				idx, fd, offset, mem_region->len);
+ 			goto fail;
+diff --git a/drivers/video/rockchip/mpp/mpp_vdpu2.c b/drivers/video/rockchip/mpp/mpp_vdpu2.c
+index e76f9b19d4..6f8dc53143 100644
+--- a/drivers/video/rockchip/mpp/mpp_vdpu2.c
++++ b/drivers/video/rockchip/mpp/mpp_vdpu2.c
+@@ -238,7 +238,7 @@ static int vdpu_process_reg_fd(struct mpp_session *session,
+ 				idx, task->reg[idx], fd);
+ 			return -EINVAL;
+ 		}
+-		if (offset >= mem_region->len) {
++		if (offset > mem_region->len) {
+ 			mpp_err("reg[%3d]: fd %d offset %llu over buffer len %lx\n",
+ 				idx, fd, offset, mem_region->len);
+ 			return -EINVAL;
+-- 
+2.56.1
+

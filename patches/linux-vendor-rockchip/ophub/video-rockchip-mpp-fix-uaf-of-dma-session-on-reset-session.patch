@@ -1,0 +1,361 @@
+From ebe78947b51b94239ae7f5045499001eab5d8f2f Mon Sep 17 00:00:00 2001
+From: Yandong Lin <yandong.lin@rock-chips.com>
+Date: Sun, 20 Sep 2026 10:31:14 +0800
+Subject: [PATCH] video: rockchip: mpp: Fix UAF of dma session on RESET_SESSION
+
+The MPP_CMD_RESET_SESSION path frees session->dma via
+mpp_dma_session_destroy() but leaves the pointer dangling, unlike
+mpp_session_deinit_default() which sets it to NULL after the same
+destroy call. An unprivileged user of /dev/mpp_service can trigger:
+
+1. A double free by calling MPP_CMD_RESET_SESSION and then closing
+   the fd, which makes mpp_session_deinit_default() destroy the
+   already freed session again.
+2. A use-after-free via MPP_CMD_RELEASE_FD and MPP_CMD_TRANS_FD_TO_IOVA,
+   which dereference and walk the freed object; through the freed
+   used_list the release callback reaches an attacker controlled
+   indirect call (attach->dmabuf->ops->unmap_dma_buf) once the object
+   is reclaimed.
+
+Close the dma session lifecycle gaps found in review:
+
+- RESET_SESSION does a full teardown under a new per-session mutex:
+  destroy the dma session, release the driver private data via
+  free_session(), remove the session from the workqueue attach list,
+  restore the default session callbacks and clear session->mpp, so
+  the session returns to its post-open state and a subsequent
+  MPP_CMD_INIT_CLIENT_TYPE rebuilds everything without leaking the
+  old dma session or priv. The removal only takes the session off
+  the attach list; mpp_session_detach_workqueue(), whose consumer
+  frees the session, stays reserved for the release path, and
+  mpp_session_cleanup_detach() is hardened to only free sessions
+  that were actually closed (release_request set).
+
+- MPP_CMD_INIT_CLIENT_TYPE runs under the same mutex, closing the
+  check-then-commit race that let two threads on one fd both pass
+  the duplicate-init check and corrupt the workqueue list. A failed
+  init no longer leaves a half initialized session behind, and the
+  unwind destroys the dma session under the iommu write lock.
+
+- mpp_session_deinit_default() and rkvdec2_link_session_deinit()
+  tear down the dma session under the same per-session mutex with
+  the iommu write lock, so a concurrent RESET on the same fd can no
+  longer double free the dma session or the driver private data.
+
+- mpp_task_attach_fd() read session->dma before taking the iommu
+  read lock, so a concurrent RESET could free the dma session
+  between the read and the import. Read the pointer inside the
+  lock, where the destroy path cannot run.
+
+- mpp_dma_release() and mpp_dma_find_buffer_fd() dereferenced the
+  session dma pointer without a NULL check; both are reached after
+  a reset through task finalize and the vepu2/rkvenc2 task paths.
+  Return -EINVAL/NULL instead.
+
+Reported-by: Louis Clinckx <lclinckx@proton.me>
+Change-Id: I9d89220484922e2309a6c274092dfd73da9feee3
+Signed-off-by: Yandong Lin <yandong.lin@rock-chips.com>
+---
+ drivers/video/rockchip/mpp/mpp_common.c       | 108 +++++++++++++++---
+ drivers/video/rockchip/mpp/mpp_common.h       |   2 +
+ drivers/video/rockchip/mpp/mpp_iommu.c        |  12 +-
+ drivers/video/rockchip/mpp/mpp_rkvdec2_link.c |   3 +
+ 4 files changed, 105 insertions(+), 20 deletions(-)
+
+diff --git a/drivers/video/rockchip/mpp/mpp_common.c b/drivers/video/rockchip/mpp/mpp_common.c
+index 72fb460cef..035204422d 100644
+--- a/drivers/video/rockchip/mpp/mpp_common.c
++++ b/drivers/video/rockchip/mpp/mpp_common.c
+@@ -345,7 +345,7 @@ void mpp_session_cleanup_detach(struct mpp_taskqueue *queue, struct kthread_work
+ 					atomic_read(&queue->detach_count), task_count);
+ 
+ 			mpp_session_clear_pending(session);
+-		} else {
++		} else if (atomic_read(&session->release_request) > 0) {
+ 			mpp_dbg_session("queue detach %d\n",
+ 					atomic_read(&queue->detach_count));
+ 
+@@ -377,6 +377,7 @@ static struct mpp_session *mpp_session_init(void)
+ 	INIT_LIST_HEAD(&session->pending_list);
+ 	INIT_LIST_HEAD(&session->service_link);
+ 	INIT_LIST_HEAD(&session->session_link);
++	mutex_init(&session->lock_session);
+ 
+ 	atomic_set(&session->task_count, 0);
+ 	atomic_set(&session->release_request, 0);
+@@ -394,17 +395,22 @@ static void mpp_session_deinit_default(struct mpp_session *session)
+ 	if (session->mpp) {
+ 		struct mpp_dev *mpp = session->mpp;
+ 
++		mutex_lock(&session->lock_session);
++
+ 		if (mpp->dev_ops->free_session)
+ 			mpp->dev_ops->free_session(session);
+ 
+ 		mpp_session_clear_pending(session);
+ 
+ 		if (session->dma) {
+-			mpp_iommu_down_read(mpp->iommu_info);
++			mpp_iommu_down_write(mpp->iommu_info);
+ 			mpp_dma_session_destroy(session->dma);
+-			mpp_iommu_up_read(mpp->iommu_info);
++			mpp_iommu_up_write(mpp->iommu_info);
+ 			session->dma = NULL;
+ 		}
++		session->mpp = NULL;
++
++		mutex_unlock(&session->lock_session);
+ 	}
+ 
+ 	if (session->srv) {
+@@ -463,6 +469,28 @@ static void mpp_session_detach_workqueue(struct mpp_session *session)
+ 	mpp_taskqueue_trigger_work(mpp);
+ }
+ 
++/*
++ * Remove the session from the attach list only. Unlike
++ * mpp_session_detach_workqueue() this does not hand the session to the
++ * detach worker, which frees it; it is for a reset that keeps the
++ * session alive for a later MPP_CMD_INIT_CLIENT_TYPE.
++ */
++static void mpp_session_del_from_workqueue(struct mpp_session *session)
++{
++	struct mpp_taskqueue *queue;
++	struct mpp_dev *mpp;
++
++	if (!session->mpp || !session->mpp->queue)
++		return;
++
++	mpp = session->mpp;
++	queue = mpp->queue;
++
++	mutex_lock(&queue->session_lock);
++	list_del_init(&session->session_link);
++	mutex_unlock(&queue->session_lock);
++}
++
+ static int
+ mpp_session_push_pending(struct mpp_session *session,
+ 			 struct mpp_task *task)
+@@ -1287,6 +1315,7 @@ static int mpp_process_request(struct mpp_session *session,
+ 	} break;
+ 	case MPP_CMD_INIT_CLIENT_TYPE: {
+ 		u32 client_type;
++		struct mpp_dma_session *dma;
+ 
+ 		if (get_user(client_type, (u32 __user *)req->data))
+ 			return -EFAULT;
+@@ -1302,8 +1331,33 @@ static int mpp_process_request(struct mpp_session *session,
+ 		if (!mpp)
+ 			return -EINVAL;
+ 
++		mutex_lock(&session->lock_session);
++		if (session->dma) {
++			mpp_err("session %d:%d already init client %d\n",
++				session->pid, session->index, session->device_type);
++			mutex_unlock(&session->lock_session);
++			return -EINVAL;
++		}
++
++		dma = mpp_dma_session_create(mpp->dev, mpp->session_max_buffers);
++		if (IS_ERR_OR_NULL(dma)) {
++			mutex_unlock(&session->lock_session);
++			return -ENOMEM;
++		}
++
++		if (mpp->dev_ops && mpp->dev_ops->init_session) {
++			ret = mpp->dev_ops->init_session(session);
++			if (ret) {
++				mpp_iommu_down_write(mpp->iommu_info);
++				mpp_dma_session_destroy(dma);
++				mpp_iommu_up_write(mpp->iommu_info);
++				mutex_unlock(&session->lock_session);
++				return ret;
++			}
++		}
++
+ 		session->device_type = (enum MPP_DEVICE_TYPE)client_type;
+-		session->dma = mpp_dma_session_create(mpp->dev, mpp->session_max_buffers);
++		session->dma = dma;
+ 		session->mpp = mpp;
+ 		if (mpp->dev_ops) {
+ 			if (mpp->dev_ops->process_task)
+@@ -1318,13 +1372,8 @@ static int mpp_process_request(struct mpp_session *session,
+ 				session->deinit = mpp->dev_ops->deinit;
+ 		}
+ 		session->index = atomic_fetch_inc(&mpp->session_index);
+-		if (mpp->dev_ops && mpp->dev_ops->init_session) {
+-			ret = mpp->dev_ops->init_session(session);
+-			if (ret)
+-				return ret;
+-		}
+-
+ 		mpp_session_attach_workqueue(session, mpp->queue);
++		mutex_unlock(&session->lock_session);
+ 	} break;
+ 	case MPP_CMD_INIT_DRIVER_DATA: {
+ 		u32 val;
+@@ -1391,16 +1440,30 @@ static int mpp_process_request(struct mpp_session *session,
+ 					 val, val == 0, 1000, 500000);
+ 		if (ret == -ETIMEDOUT) {
+ 			mpp_err("wait task running time out\n");
+-		} else {
+-			mpp = session->mpp;
+-			if (!mpp)
+-				return -EINVAL;
++			return ret;
++		}
+ 
+-			mpp_session_clear_pending(session);
++		mpp = session->mpp;
++		if (!mpp)
++			return -EINVAL;
++
++		mutex_lock(&session->lock_session);
++		mpp_session_clear_pending(session);
++		if (session->dma) {
+ 			mpp_iommu_down_write(mpp->iommu_info);
+-			ret = mpp_dma_session_destroy(session->dma);
++			mpp_dma_session_destroy(session->dma);
++			session->dma = NULL;
+ 			mpp_iommu_up_write(mpp->iommu_info);
+ 		}
++		if (mpp->dev_ops && mpp->dev_ops->free_session)
++			mpp->dev_ops->free_session(session);
++		mpp_session_del_from_workqueue(session);
++		session->process_task = mpp_process_task_default;
++		session->wait_result = mpp_wait_result_default;
++		session->deinit = mpp_session_deinit_default;
++		session->mpp = NULL;
++		mutex_unlock(&session->lock_session);
++
+ 		return ret;
+ 	} break;
+ 	case MPP_CMD_TRANS_FD_TO_IOVA: {
+@@ -1449,6 +1512,10 @@ static int mpp_process_request(struct mpp_session *session,
+ 		u32 count;
+ 		u32 data[MPP_MAX_REG_TRANS_NUM];
+ 
++		mpp = session->mpp;
++		if (!mpp)
++			return -EINVAL;
++
+ 		if (req->size <= 0 ||
+ 		    req->size > sizeof(data))
+ 			return -EINVAL;
+@@ -1459,13 +1526,16 @@ static int mpp_process_request(struct mpp_session *session,
+ 			return -EINVAL;
+ 		}
+ 		count = req->size / sizeof(u32);
++		mpp_iommu_down_read(mpp->iommu_info);
+ 		for (i = 0; i < count; i++) {
+ 			ret = mpp_dma_release_fd(session->dma, data[i]);
+ 			if (ret) {
+ 				mpp_err("release fd %d failed.\n", data[i]);
++				mpp_iommu_up_read(mpp->iommu_info);
+ 				return ret;
+ 			}
+ 		}
++		mpp_iommu_up_read(mpp->iommu_info);
+ 	} break;
+ 	default: {
+ 		mpp = session->mpp;
+@@ -1809,11 +1879,10 @@ mpp_task_attach_fd(struct mpp_task *task, int fd)
+ 	struct mpp_mem_region *mem_region = NULL, *loop = NULL, *n;
+ 	struct mpp_dma_buffer *buffer = NULL;
+ 	struct mpp_dev *mpp = task->session->mpp;
+-	struct mpp_dma_session *dma = task->session->dma;
+ 	u32 mem_num = ARRAY_SIZE(task->mem_regions);
+ 	bool found = false;
+ 
+-	if (fd <= 0 || !dma || !mpp)
++	if (fd <= 0 || !mpp)
+ 		return ERR_PTR(-EINVAL);
+ 
+ 	if (task->mem_count > mem_num) {
+@@ -1835,7 +1904,8 @@ mpp_task_attach_fd(struct mpp_task *task, int fd)
+ 		mem_region->is_dup = true;
+ 	} else {
+ 		mpp_iommu_down_read(mpp->iommu_info);
+-		buffer = mpp_dma_import_fd(mpp->iommu_info, dma, fd, 0);
++		buffer = mpp_dma_import_fd(mpp->iommu_info,
++					   task->session->dma, fd, 0);
+ 		mpp_iommu_up_read(mpp->iommu_info);
+ 		if (IS_ERR(buffer)) {
+ 			mpp_err("can't import dma-buf %d\n", fd);
+diff --git a/drivers/video/rockchip/mpp/mpp_common.h b/drivers/video/rockchip/mpp/mpp_common.h
+index 7e4356028e..b07a4a6288 100644
+--- a/drivers/video/rockchip/mpp/mpp_common.h
++++ b/drivers/video/rockchip/mpp/mpp_common.h
+@@ -342,6 +342,8 @@ struct mpp_session {
+ 	struct mpp_service *srv;
+ 	struct mpp_dev *mpp;
+ 	struct mpp_dma_session *dma;
++	/* lock for session init/reset and dma session lifecycle */
++	struct mutex lock_session;
+ 
+ 	/* lock for session task pending list */
+ 	struct mutex pending_lock;
+diff --git a/drivers/video/rockchip/mpp/mpp_iommu.c b/drivers/video/rockchip/mpp/mpp_iommu.c
+index ff93d7f75e..f50fb8bf55 100644
+--- a/drivers/video/rockchip/mpp/mpp_iommu.c
++++ b/drivers/video/rockchip/mpp/mpp_iommu.c
+@@ -36,6 +36,9 @@ mpp_dma_find_buffer_fd(struct mpp_dma_session *dma, int fd)
+ 	struct mpp_dma_buffer *buffer = NULL, *n;
+ 	int find = 0;
+ 
++	if (!dma)
++		return NULL;
++
+ 	dmabuf = dma_buf_get(fd);
+ 	if (IS_ERR(dmabuf))
+ 		return NULL;
+@@ -126,6 +129,9 @@ mpp_dma_remove_extra_buffer(struct mpp_dma_session *dma)
+ int mpp_dma_release(struct mpp_dma_session *dma,
+ 		    struct mpp_dma_buffer *buffer)
+ {
++	if (!dma)
++		return -EINVAL;
++
+ 	mutex_lock(&dma->list_mutex);
+ 	kref_put(&buffer->ref, mpp_dma_release_buffer);
+ 	mutex_unlock(&dma->list_mutex);
+@@ -135,9 +141,13 @@ int mpp_dma_release(struct mpp_dma_session *dma,
+ 
+ int mpp_dma_release_fd(struct mpp_dma_session *dma, int fd)
+ {
+-	struct device *dev = dma->dev;
++	struct device *dev;
+ 	struct mpp_dma_buffer *buffer = NULL;
+ 
++	if (!dma)
++		return -EINVAL;
++
++	dev = dma->dev;
+ 	buffer = mpp_dma_find_buffer_fd(dma, fd);
+ 	if (IS_ERR_OR_NULL(buffer)) {
+ 		dev_err(dev, "can not find %d buffer in list\n", fd);
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvdec2_link.c b/drivers/video/rockchip/mpp/mpp_rkvdec2_link.c
+index 2e457fedcd..121d213b64 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvdec2_link.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvdec2_link.c
+@@ -1540,6 +1540,8 @@ void rkvdec2_link_session_deinit(struct mpp_session *session)
+ 
+ 	mpp_debug_enter();
+ 
++	mutex_lock(&session->lock_session);
++
+ 	rkvdec2_free_session(session);
+ 
+ 	if (session->dma) {
+@@ -1549,6 +1551,7 @@ void rkvdec2_link_session_deinit(struct mpp_session *session)
+ 		mpp_iommu_up_write(mpp->iommu_info);
+ 		session->dma = NULL;
+ 	}
++	mutex_unlock(&session->lock_session);
+ 	if (session->srv) {
+ 		struct mpp_service *srv = session->srv;
+ 
+-- 
+2.56.1
+

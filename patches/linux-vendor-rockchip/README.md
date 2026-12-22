@@ -101,3 +101,27 @@ Sent to `armbian/linux-rockchip`, all closed without merging:
 | `bluetooth-hci-h4-serdev`                | `#526` |
 
 `bluetooth-hci-h4-aic8800-bdaddr` and `mmc-dw-mmc-rockchip-per-host-inherit`: not submitted.
+
+## From ophub's trees
+
+`ophub/` holds fixes from ophub's `unifreq/linux-6.1.y-rockchip` and `-6.12.y-rockchip`, as their
+authors wrote them, in those trees' order; both kernels take them, and `ophub/6.12/` holds the one
+that differs on 6.12. The `video-rockchip-mpp-*` fixes are Rockchip's own, not yet in its public
+`develop` branches: each is dropped once `develop` carries it. ✅ 2026-12-22 on the M2 Plus, 6.1 and
+6.12: `video.py run --suite decode` finds nothing worse than the released kernels.
+
+| Patch                                                                   | Fixes                                                   |
+| ----------------------------------------------------------------------- | ------------------------------------------------------- |
+| `video-rockchip-mpp-fix-oob-access-in-mpp-check-req`                    | an out-of-bounds access checking a request              |
+| `video-rockchip-mpp-fix-oob-in-mpp-extract-reg-offset-info`             | an out-of-bounds access reading register offsets        |
+| `video-rockchip-mpp-iep2-fix-unbounded-copy-of-user-requests`           | IEP2 copying requests unbounded                         |
+| `video-rockchip-mpp-fix-32-bit-wrap-in-av1dec-rkvenc2-class-ranges`     | a 32-bit wrap in AV1-decoder and encoder ranges         |
+| `video-rockchip-mpp-fix-w-reqs-r-reqs-overflow-in-av1dec-rkvenc2`       | a request-count overflow in the AV1 decoder and encoder |
+| `video-rockchip-mpp-av1dec-fix-trans-class-loop-and-class-bound`        | the AV1 decoder's class loop past its bound             |
+| `video-rockchip-mpp-fix-uaf-of-dma-session-on-reset-session`            | a use-after-free of a DMA session on reset              |
+| `video-rockchip-mpp-fix-type-confusion-on-session-fd-switch`            | a type confusion switching a session's fd; `6.12/…`     |
+| `video-rockchip-mpp-iep2-fix-oob-access-of-osd-area-config`             | an out-of-bounds access in IEP2's OSD areas             |
+| `video-rockchip-mpp-rkvdec-fix-oob-access-when-filling-scaling-list`    | an out-of-bounds access filling rkvdec's scaling list   |
+| `video-rockchip-mpp-fix-buffer-bound-checks-in-fd-translate`            | buffer bounds unchecked translating fds                 |
+| `video-rockchip-mpp-fix-double-free-on-concurrent-get-result`           | a double free on concurrent results                     |
+| `video-rockchip-mpp-fix-over-strict-offset-bound-check-in-fd-translate` | the previous fix's bound one too strict                 |

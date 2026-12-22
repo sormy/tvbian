@@ -1,0 +1,645 @@
+From 21ef534aff677c970ae7c340716b8fba3eea5958 Mon Sep 17 00:00:00 2001
+From: Yandong Lin <yandong.lin@rock-chips.com>
+Date: Tue, 29 Sep 2026 14:47:32 +0800
+Subject: [PATCH] video: rockchip: mpp: Fix buffer bound checks in fd translate
+
+The fd translation path of the task message processing had two
+groups of bound gaps around the register offset handling.
+
+- mpp_task_attach_fd() checked "mem_count > mem_num" but then used
+  mem_regions[mem_count], so a batch of registers referencing more
+  than 80 distinct buffers wrote one entry past the end of the array
+  and chained it into the region list, corrupting the task object.
+  Use >=.
+
+- The page offset carried in the register value ("reg >> 10", up to
+  4MB) was programmed as iova + offset without ever being compared
+  with the length of the attached buffer, letting the device DMA
+  past the end of the dma-buf into neighbouring IOVA space - or
+  into physical memory on SoCs without an IOMMU.
+
+The register offset entries supplied by userspace via
+MPP_CMD_SET_REG_ADDR_OFFSET were also applied by
+mpp_translate_reg_offset_info() with "reg[elem[index]] += offset",
+where the element index was never validated: the u32 index gave an
+unbounded out-of-bounds 32-bit add over the task register array, a
+heap corruption primitive reachable from every codec driver that
+consumed the offset info. Instead of applying the offsets in a
+separate pass that indexes the register array with the user
+supplied index, fetch the offset for a register inside
+mpp_translate_reg_address() while the fd it belongs to is being
+translated, and add it to the programmed address there. The user
+controlled index is then only used for a lookup, never as an array
+index, and mpp_translate_reg_offset_info() along with its per-driver
+calls is removed.
+
+The offset check covers the folded register offset info entry; the
+same unchecked pattern existed in the hand-rolled fd loops of rkvdec
+(VP9 REFCOLMV), vdpu1/vdpu2 (H264 DMV) and iep2. av1dec and rkvenc2
+apply the offset info entries of their class buffers separately;
+they look up the region their register was translated to, with the
+lookup limited to the regions attached by that very translation
+round since the class-local register indexes of one table collide
+with the indexes of other tables, and reject an offset info entry
+that does not fit into the space left after the packed offset, or one
+handed out for a register whose fd carried no buffer at all -
+a skipped translation would otherwise turn the offset into the full
+register value, an arbitrary DMA address.
+The attach error of those loops is unified to -EINVAL. The register
+offset and the packed offset are summed in u64 before the
+comparison (size_t would still be 32 bit wide on arm32), so a huge
+offset info value cannot wrap the sum past the check.
+
+Three registers are consumed outside the translation tables but do
+carry a user supplied offset: the H264 DMV bases of vdpu1/vdpu2 and
+the VP9 REFCOLMV base of rkvdec (whose offset is scaled by 16 for
+4K); those special loops fetch and bound-check their offset as well.
+
+This is still a lower bound: it verifies the start of the access,
+not the length of the burst the device performs from it.
+
+The bitstream buffer offset fetched from the offset info for the
+stream buffer is compared with the buffer size before the cache sync,
+and the encoded stream length read back from the hardware is summed
+with it in u64 and clamped to the buffer.
+
+Change-Id: Ie1ad480a47cdf08fab19eab62c429e0e4520f7a1
+Signed-off-by: Yandong Lin <yandong.lin@rock-chips.com>
+---
+ drivers/video/rockchip/mpp/mpp_av1dec.c  | 21 +++++++++
+ drivers/video/rockchip/mpp/mpp_common.c  | 59 +++++++++++++-----------
+ drivers/video/rockchip/mpp/mpp_common.h  |  6 +--
+ drivers/video/rockchip/mpp/mpp_iep2.c    |  5 ++
+ drivers/video/rockchip/mpp/mpp_jpgdec.c  |  9 +---
+ drivers/video/rockchip/mpp/mpp_jpgenc.c  |  9 +---
+ drivers/video/rockchip/mpp/mpp_rkvdec.c  | 24 +++++-----
+ drivers/video/rockchip/mpp/mpp_rkvdec2.c |  2 -
+ drivers/video/rockchip/mpp/mpp_rkvenc.c  |  2 -
+ drivers/video/rockchip/mpp/mpp_rkvenc2.c | 35 ++++++++++++--
+ drivers/video/rockchip/mpp/mpp_vdpp.c    |  9 +---
+ drivers/video/rockchip/mpp/mpp_vdpu1.c   | 20 ++++----
+ drivers/video/rockchip/mpp/mpp_vdpu2.c   | 20 ++++----
+ drivers/video/rockchip/mpp/mpp_vepu1.c   | 10 +---
+ drivers/video/rockchip/mpp/mpp_vepu2.c   | 10 ++--
+ 15 files changed, 138 insertions(+), 103 deletions(-)
+
+diff --git a/drivers/video/rockchip/mpp/mpp_av1dec.c b/drivers/video/rockchip/mpp/mpp_av1dec.c
+index 99221c8660..2c2a9f6851 100644
+--- a/drivers/video/rockchip/mpp/mpp_av1dec.c
++++ b/drivers/video/rockchip/mpp/mpp_av1dec.c
+@@ -438,6 +438,7 @@ static void *av1dec_alloc_task(struct mpp_session *session,
+ 	/* process fd in register */
+ 	if (!(msgs->flags & MPP_FLAGS_REG_FD_NO_TRANS)) {
+ 		int cnt;
++		u32 region_from;
+ 		const u16 *tbl;
+ 		u32 offset;
+ 		struct av1dec_hw_info *hw = task->hw_info;
+@@ -461,6 +462,7 @@ static void *av1dec_alloc_task(struct mpp_session *session,
+ 				if (!reg)
+ 					continue;
+ 
++				region_from = mpp_task->mem_count;
+ 				ret = mpp_translate_reg_address(session, mpp_task, fmt, reg, NULL);
+ 				if (ret)
+ 					goto fail;
+@@ -468,8 +470,27 @@ static void *av1dec_alloc_task(struct mpp_session *session,
+ 				cnt = mpp->var->trans_info[fmt].count;
+ 				tbl = mpp->var->trans_info[fmt].table;
+ 				for (j = 0; j < cnt; j++) {
++					struct mpp_mem_region *mem_region;
++					u64 total;
++
+ 					offset = mpp_query_reg_offset_info(&task->off_inf,
+ 									tbl[j] + base_idx);
++					if (!offset)
++						continue;
++
++					mem_region = mpp_task_find_region_by_reg(mpp_task, tbl[j],
++										region_from);
++					if (!mem_region) {
++						mpp_err("reg[%d]: offset %u without buffer\n",
++							tbl[j], offset);
++						goto fail;
++					}
++					total = (u64)(reg[tbl[j]] - mem_region->iova) + offset;
++					if (total >= mem_region->len) {
++						mpp_err("reg[%d]: offset %llu over buffer len %lx\n",
++							tbl[j], total, mem_region->len);
++						goto fail;
++					}
+ 					mpp_debug(DEBUG_IOMMU,
+ 						"reg[%d] + offset %d\n", tbl[j] + base_idx, offset);
+ 					reg[tbl[j]] += offset;
+diff --git a/drivers/video/rockchip/mpp/mpp_common.c b/drivers/video/rockchip/mpp/mpp_common.c
+index 0d4b77dd90..8fd6667e31 100644
+--- a/drivers/video/rockchip/mpp/mpp_common.c
++++ b/drivers/video/rockchip/mpp/mpp_common.c
+@@ -1895,8 +1895,8 @@ mpp_task_attach_fd(struct mpp_task *task, int fd)
+ 	if (fd <= 0 || !mpp)
+ 		return ERR_PTR(-EINVAL);
+ 
+-	if (task->mem_count > mem_num) {
+-		mpp_err("mem_count %d must less than %d\n", task->mem_count, mem_num);
++	if (task->mem_count >= mem_num) {
++		mpp_err("mem_count %u must less than %u\n", task->mem_count, mem_num);
+ 		return ERR_PTR(-ENOMEM);
+ 	}
+ 
+@@ -1957,7 +1957,7 @@ int mpp_translate_reg_address(struct mpp_session *session,
+ 
+ 	for (i = 0; i < cnt; i++) {
+ 		int usr_fd;
+-		u32 offset;
++		u64 offset;
+ 		struct mpp_mem_region *mem_region = NULL;
+ 
+ 		if (session->msg_flags & MPP_FLAGS_REG_NO_OFFSET) {
+@@ -1977,8 +1977,16 @@ int mpp_translate_reg_address(struct mpp_session *session,
+ 				tbl[i], reg[tbl[i]], usr_fd);
+ 			return PTR_ERR(mem_region);
+ 		}
+-		mpp_debug(DEBUG_IOMMU,
+-			  "reg[%3d]: %d => %pad, offset %10d, size %lx\n",
++
++		if (off_inf)
++			offset += mpp_query_reg_offset_info(off_inf, tbl[i]);
++
++		if (offset >= mem_region->len) {
++			mpp_err("reg[%3d]: fd %d offset %llu over buffer len %lx\n",
++				tbl[i], usr_fd, offset, mem_region->len);
++			return -EINVAL;
++		}
++		mpp_debug(DEBUG_IOMMU, "reg[%3d]: %d => %pad, offset %llu, size %lx\n",
+ 			  tbl[i], usr_fd, &mem_region->iova,
+ 			  offset, mem_region->len);
+ 		mem_region->reg_idx = tbl[i];
+@@ -1990,6 +1998,26 @@ int mpp_translate_reg_address(struct mpp_session *session,
+ 	return 0;
+ }
+ 
++struct mpp_mem_region *
++mpp_task_find_region_by_reg(struct mpp_task *task, u32 reg_idx,
++			    u32 region_from)
++{
++	u32 i;
++
++	/*
++	 * The class-local register index of one translation table can
++	 * collide with the index of another table whose buffers were
++	 * attached earlier, so only search the regions attached by the
++	 * translation round that started at region_from.
++	 */
++	for (i = region_from; i < task->mem_count; i++) {
++		if (task->mem_regions[i].reg_idx == reg_idx)
++			return &task->mem_regions[i];
++	}
++
++	return NULL;
++}
++
+ int mpp_check_req(struct mpp_request *req, u32 base,
+ 		  u32 max_size, u32 off_s, u32 off_e)
+ {
+@@ -2069,27 +2097,6 @@ int mpp_query_reg_offset_info(struct reg_offset_info *off_inf,
+ 	return 0;
+ }
+ 
+-int mpp_translate_reg_offset_info(struct mpp_task *task,
+-				  struct reg_offset_info *off_inf,
+-				  u32 *reg)
+-{
+-	mpp_debug_enter();
+-
+-	if (off_inf) {
+-		int i;
+-
+-		for (i = 0; i < off_inf->cnt; i++) {
+-			mpp_debug(DEBUG_IOMMU, "reg[%d] + offset %d\n",
+-				  off_inf->elem[i].index,
+-				  off_inf->elem[i].offset);
+-			reg[off_inf->elem[i].index] += off_inf->elem[i].offset;
+-		}
+-	}
+-	mpp_debug_leave();
+-
+-	return 0;
+-}
+-
+ int mpp_task_init(struct mpp_session *session, struct mpp_task *task)
+ {
+ 	INIT_LIST_HEAD(&task->pending_link);
+diff --git a/drivers/video/rockchip/mpp/mpp_common.h b/drivers/video/rockchip/mpp/mpp_common.h
+index 3a0cf3904f..d818ae6ff8 100644
+--- a/drivers/video/rockchip/mpp/mpp_common.h
++++ b/drivers/video/rockchip/mpp/mpp_common.h
+@@ -632,15 +632,15 @@ int mpp_translate_reg_address(struct mpp_session *session,
+ 			      struct mpp_task *task, int fmt,
+ 			      u32 *reg, struct reg_offset_info *off_inf);
+ 
++struct mpp_mem_region *
++mpp_task_find_region_by_reg(struct mpp_task *task, u32 reg_idx,
++			    u32 region_from);
+ int mpp_check_req(struct mpp_request *req, u32 base,
+ 		  u32 max_size, u32 off_s, u32 off_e);
+ int mpp_extract_reg_offset_info(struct reg_offset_info *off_inf,
+ 				struct mpp_request *req);
+ int mpp_query_reg_offset_info(struct reg_offset_info *off_inf,
+ 			      u32 index);
+-int mpp_translate_reg_offset_info(struct mpp_task *task,
+-				  struct reg_offset_info *off_inf,
+-				  u32 *reg);
+ int mpp_task_init(struct mpp_session *session,
+ 		  struct mpp_task *task);
+ int mpp_task_finish(struct mpp_session *session,
+diff --git a/drivers/video/rockchip/mpp/mpp_iep2.c b/drivers/video/rockchip/mpp/mpp_iep2.c
+index 2f9b81863a..8176acc219 100644
+--- a/drivers/video/rockchip/mpp/mpp_iep2.c
++++ b/drivers/video/rockchip/mpp/mpp_iep2.c
+@@ -287,6 +287,11 @@ static int iep2_process_reg_fd(struct mpp_session *session,
+ 
+ 		if (session->msg_flags & MPP_FLAGS_REG_NO_OFFSET)
+ 			offset = mpp_query_reg_offset_info(&task->off_inf, mem_region->reg_idx);
++		if (offset >= mem_region->len) {
++			mpp_err("reg[%3d]: fd %d offset %u over buffer len %lx\n",
++				mem_region->reg_idx, usr_fd, offset, mem_region->len);
++			return -EINVAL;
++		}
+ 
+ 		mpp_debug(DEBUG_IOMMU, "reg[%3d]: %3d => %pad + offset %u\n",
+ 			  iep2_addr_rnum[i], usr_fd, &mem_region->iova, offset);
+diff --git a/drivers/video/rockchip/mpp/mpp_jpgdec.c b/drivers/video/rockchip/mpp/mpp_jpgdec.c
+index 58d3dc304e..83973ae4df 100644
+--- a/drivers/video/rockchip/mpp/mpp_jpgdec.c
++++ b/drivers/video/rockchip/mpp/mpp_jpgdec.c
+@@ -169,16 +169,9 @@ static int jpgdec_process_reg_fd(struct mpp_session *session,
+ 				 struct jpgdec_task *task,
+ 				 struct mpp_task_msgs *msgs)
+ {
+-	int ret = 0;
+ 
+-	ret = mpp_translate_reg_address(session, &task->mpp_task,
++	return mpp_translate_reg_address(session, &task->mpp_task,
+ 					JPEGDEC_FMT_DEFAULT, task->reg, &task->off_inf);
+-	if (ret)
+-		return ret;
+-
+-	mpp_translate_reg_offset_info(&task->mpp_task,
+-				      &task->off_inf, task->reg);
+-	return 0;
+ }
+ 
+ static int jpgdec_extract_task_msg(struct jpgdec_task *task,
+diff --git a/drivers/video/rockchip/mpp/mpp_jpgenc.c b/drivers/video/rockchip/mpp/mpp_jpgenc.c
+index 18b9f070f7..402b3c7fc7 100644
+--- a/drivers/video/rockchip/mpp/mpp_jpgenc.c
++++ b/drivers/video/rockchip/mpp/mpp_jpgenc.c
+@@ -165,16 +165,9 @@ static struct mpp_trans_info jpgenc_v1_trans[] = {
+ 
+ static int jpgenc_process_reg_fd(struct mpp_session *session, struct jpgenc_task *task)
+ {
+-	int ret = 0;
+ 
+-	ret = mpp_translate_reg_address(session, &task->mpp_task,
++	return mpp_translate_reg_address(session, &task->mpp_task,
+ 					JPGENC_FMT_DEFAULT, task->reg, &task->off_inf);
+-
+-	if (ret)
+-		return ret;
+-
+-	mpp_translate_reg_offset_info(&task->mpp_task, &task->off_inf, task->reg);
+-	return 0;
+ }
+ 
+ static int jpgenc_extract_task_msg(struct jpgenc_task *task, struct mpp_task_msgs *msgs)
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvdec.c b/drivers/video/rockchip/mpp/mpp_rkvdec.c
+index d4d73774e6..1310c34e35 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvdec.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvdec.c
+@@ -613,7 +613,6 @@ static int rkvdec_process_reg_fd(struct mpp_session *session,
+ 				 struct rkvdec_task *task,
+ 				 struct mpp_task_msgs *msgs)
+ {
+-	int ret = 0;
+ 	u32 fmt = RKVDEC_GET_FORMAT(task->reg[RKVDEC_REG_SYS_CTRL_INDEX]);
+ 
+ 	/*
+@@ -632,8 +631,7 @@ static int rkvdec_process_reg_fd(struct mpp_session *session,
+ 	 */
+ 	if (fmt == RKVDEC_FMT_VP9D) {
+ 		int fd;
+-		u32 offset;
+-		dma_addr_t iova = 0;
++		u64 offset = 0;
+ 		struct mpp_mem_region *mem_region = NULL;
+ 		int idx = RKVDEC_REG_VP9_REFCOLMV_BASE_INDEX;
+ 
+@@ -644,25 +642,25 @@ static int rkvdec_process_reg_fd(struct mpp_session *session,
+ 			fd = task->reg[idx] & 0x3ff;
+ 			offset = task->reg[idx] >> 10 << 4;
+ 		}
++		offset += mpp_query_reg_offset_info(&task->off_inf, idx);
+ 		mem_region = mpp_task_attach_fd(&task->mpp_task, fd);
+ 		if (IS_ERR(mem_region)) {
+ 			mpp_err("reg[%03d]: %08x fd %d attach failed\n",
+ 				idx, task->reg[idx], fd);
+-			return -EFAULT;
++			return -EINVAL;
++		}
++
++		if (offset >= mem_region->len) {
++			mpp_err("reg[%03d]: fd %d offset %llu over buffer len %lx\n",
++				idx, fd, offset, mem_region->len);
++			return -EINVAL;
+ 		}
+ 
+-		iova = mem_region->iova;
+-		task->reg[idx] = iova + offset;
++		task->reg[idx] = mem_region->iova + offset;
+ 	}
+ 
+-	ret = mpp_translate_reg_address(session, &task->mpp_task,
++	return mpp_translate_reg_address(session, &task->mpp_task,
+ 					fmt, task->reg, &task->off_inf);
+-	if (ret)
+-		return ret;
+-
+-	mpp_translate_reg_offset_info(&task->mpp_task,
+-				      &task->off_inf, task->reg);
+-	return 0;
+ }
+ 
+ static int rkvdec_extract_task_msg(struct rkvdec_task *task,
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvdec2.c b/drivers/video/rockchip/mpp/mpp_rkvdec2.c
+index 641c51a8b3..9bc2516acf 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvdec2.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvdec2.c
+@@ -467,8 +467,6 @@ int rkvdec2_task_init(struct mpp_dev *mpp, struct mpp_session *session,
+ 						fmt, task->reg, &task->off_inf);
+ 		if (ret)
+ 			goto fail;
+-
+-		mpp_translate_reg_offset_info(mpp_task, &task->off_inf, task->reg);
+ 	}
+ 
+ 	task->strm_addr = task->reg[RKVDEC_REG_RLC_BASE_INDEX];
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvenc.c b/drivers/video/rockchip/mpp/mpp_rkvenc.c
+index e96b58d6d1..8e3b71fc45 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvenc.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvenc.c
+@@ -355,8 +355,6 @@ static void *rkvenc_alloc_task(struct mpp_session *session,
+ 						task->reg, &task->off_inf);
+ 		if (ret)
+ 			goto fail;
+-		mpp_translate_reg_offset_info(mpp_task,
+-					      &task->off_inf, task->reg);
+ 	}
+ 	task->link_mode = RKVENC_MODE_ONEFRAME;
+ 	task->clk_mode = CLK_MODE_NORMAL;
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvenc2.c b/drivers/video/rockchip/mpp/mpp_rkvenc2.c
+index 14658a41f5..e6a3424273 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvenc2.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvenc2.c
+@@ -1221,6 +1221,7 @@ static void *rkvenc_alloc_task(struct mpp_session *session,
+ 		u32 i, j;
+ 		int cnt;
+ 		u32 off;
++		u32 region_from;
+ 		const u16 *tbl;
+ 		struct rkvenc_hw_info *hw = task->hw_info;
+ 		int fd_bs = -1;
+@@ -1243,6 +1244,7 @@ static void *rkvenc_alloc_task(struct mpp_session *session,
+ 									    bs_index + ss);
+ 			}
+ 
++			region_from = mpp_task->mem_count;
+ 			ret = mpp_translate_reg_address(session, mpp_task, fmt, reg, NULL);
+ 			if (ret)
+ 				goto fail;
+@@ -1250,7 +1252,26 @@ static void *rkvenc_alloc_task(struct mpp_session *session,
+ 			cnt = mpp->var->trans_info[fmt].count;
+ 			tbl = mpp->var->trans_info[fmt].table;
+ 			for (j = 0; j < cnt; j++) {
++				struct mpp_mem_region *mem_region;
++				u64 total;
++
+ 				off = mpp_query_reg_offset_info(&task->off_inf, tbl[j] + ss);
++				if (!off)
++					continue;
++
++				mem_region = mpp_task_find_region_by_reg(mpp_task, tbl[j],
++									region_from);
++				if (!mem_region) {
++					mpp_err("reg[%d]: offset %u without buffer\n",
++						tbl[j], off);
++					goto fail;
++				}
++				total = (u64)(reg[tbl[j]] - mem_region->iova) + off;
++				if (total >= mem_region->len) {
++					mpp_err("reg[%d]: offset %llu over buffer len %lx\n",
++						tbl[j], total, mem_region->len);
++					goto fail;
++				}
+ 				mpp_debug(DEBUG_IOMMU, "reg[%d] + offset %d\n", tbl[j] + ss, off);
+ 				reg[tbl[j]] += off;
+ 			}
+@@ -1260,8 +1281,14 @@ static void *rkvenc_alloc_task(struct mpp_session *session,
+ 			struct mpp_dma_buffer *bs_buf =
+ 					mpp_dma_find_buffer_fd(session->dma, fd_bs);
+ 
+-			if (bs_buf && task->offset_bs > 0)
++			if (bs_buf && task->offset_bs > 0) {
++				if (task->offset_bs >= bs_buf->size) {
++					mpp_err("bs offset %u over buffer size %lx\n",
++						task->offset_bs, bs_buf->size);
++					goto fail;
++				}
+ 				mpp_dma_buf_sync(bs_buf, 0, task->offset_bs, DMA_TO_DEVICE, false);
++			}
+ 			task->bs_buf = bs_buf;
+ 		}
+ 	}
+@@ -1927,9 +1954,11 @@ static int rkvenc_finish(struct mpp_dev *mpp, struct mpp_task *mpp_task)
+ 
+ 	if (task->bs_buf) {
+ 		u32 bs_size = mpp_read(mpp, 0x4064);
++		u64 len = (u64)bs_size + task->offset_bs;
+ 
+-		mpp_dma_buf_sync(task->bs_buf, 0, bs_size + task->offset_bs,
+-				 DMA_FROM_DEVICE, true);
++		if (len > task->bs_buf->size)
++			len = task->bs_buf->size;
++		mpp_dma_buf_sync(task->bs_buf, 0, (u32)len, DMA_FROM_DEVICE, true);
+ 	}
+ 
+ 	/* revert hack for irq status */
+diff --git a/drivers/video/rockchip/mpp/mpp_vdpp.c b/drivers/video/rockchip/mpp/mpp_vdpp.c
+index c0fbe37466..3dbe9f61d5 100644
+--- a/drivers/video/rockchip/mpp/mpp_vdpp.c
++++ b/drivers/video/rockchip/mpp/mpp_vdpp.c
+@@ -209,16 +209,9 @@ static int vdpp_process_reg_fd(struct mpp_session *session,
+ 				 struct vdpp_task *task,
+ 				 struct mpp_task_msgs *msgs)
+ {
+-	int ret = 0;
+ 
+-	ret = mpp_translate_reg_address(session, &task->mpp_task,
++	return mpp_translate_reg_address(session, &task->mpp_task,
+ 					VDPP_FMT_DEFAULT, task->reg, &task->off_inf);
+-	if (ret)
+-		return ret;
+-
+-	mpp_translate_reg_offset_info(&task->mpp_task,
+-				      &task->off_inf, task->reg);
+-	return 0;
+ }
+ 
+ static int vdpp_extract_task_msg(struct vdpp_task *task,
+diff --git a/drivers/video/rockchip/mpp/mpp_vdpu1.c b/drivers/video/rockchip/mpp/mpp_vdpu1.c
+index 1a62c612c7..b4a5e0d10d 100644
+--- a/drivers/video/rockchip/mpp/mpp_vdpu1.c
++++ b/drivers/video/rockchip/mpp/mpp_vdpu1.c
+@@ -254,8 +254,7 @@ static int vdpu_process_reg_fd(struct mpp_session *session,
+ 	 */
+ 	if (likely(fmt == VDPU1_FMT_H264D)) {
+ 		int fd;
+-		u32 offset;
+-		dma_addr_t iova = 0;
++		u64 offset = 0;
+ 		u32 idx = VDPU1_REG_DIR_MV_BASE_INDEX;
+ 		struct mpp_mem_region *mem_region = NULL;
+ 
+@@ -266,24 +265,27 @@ static int vdpu_process_reg_fd(struct mpp_session *session,
+ 			fd = task->reg[idx] & 0x3ff;
+ 			offset = task->reg[idx] >> 10 << 4;
+ 		}
++		offset += mpp_query_reg_offset_info(&task->off_inf, idx);
+ 		mem_region = mpp_task_attach_fd(&task->mpp_task, fd);
+ 		if (IS_ERR(mem_region)) {
+ 			mpp_err("reg[%03d]: %08x fd %d attach failed\n",
+ 				idx, task->reg[idx], fd);
+ 			goto fail;
+ 		}
++		if (offset >= mem_region->len) {
++			mpp_err("reg[%03d]: fd %d offset %llu over buffer len %lx\n",
++				idx, fd, offset, mem_region->len);
++			goto fail;
++		}
+ 
+-		iova = mem_region->iova;
+-		mpp_debug(DEBUG_IOMMU, "DMV[%3d]: %3d => %pad + offset %10d\n",
+-			  idx, fd, &iova, offset);
+-		task->reg[idx] = iova + offset;
++		mpp_debug(DEBUG_IOMMU, "DMV[%3d]: %3d => %pad + offset %llu\n",
++			  idx, fd, &mem_region->iova, offset);
++		task->reg[idx] = mem_region->iova + offset;
+ 	}
+ 
+-	mpp_translate_reg_offset_info(&task->mpp_task,
+-				      &task->off_inf, task->reg);
+ 	return 0;
+ fail:
+-	return -EFAULT;
++	return -EINVAL;
+ }
+ 
+ static int vdpu_extract_task_msg(struct vdpu_task *task,
+diff --git a/drivers/video/rockchip/mpp/mpp_vdpu2.c b/drivers/video/rockchip/mpp/mpp_vdpu2.c
+index 12810d63a0..483f9852a1 100644
+--- a/drivers/video/rockchip/mpp/mpp_vdpu2.c
++++ b/drivers/video/rockchip/mpp/mpp_vdpu2.c
+@@ -214,8 +214,7 @@ static int vdpu_process_reg_fd(struct mpp_session *session,
+ 
+ 	if (likely(fmt == VDPU2_FMT_H264D)) {
+ 		int fd;
+-		u32 offset;
+-		dma_addr_t iova = 0;
++		u64 offset = 0;
+ 		struct mpp_mem_region *mem_region = NULL;
+ 		int idx = VDPU2_REG_DIR_MV_BASE_INDEX;
+ 
+@@ -226,20 +225,23 @@ static int vdpu_process_reg_fd(struct mpp_session *session,
+ 			fd = task->reg[idx] & 0x3ff;
+ 			offset = task->reg[idx] >> 10 << 4;
+ 		}
++		offset += mpp_query_reg_offset_info(&task->off_inf, idx);
+ 		mem_region = mpp_task_attach_fd(&task->mpp_task, fd);
+ 		if (IS_ERR(mem_region)) {
+ 			mpp_err("reg[%3d]: %08x fd %d attach failed\n",
+ 				idx, task->reg[idx], fd);
+-			return -EFAULT;
++			return -EINVAL;
++		}
++		if (offset >= mem_region->len) {
++			mpp_err("reg[%3d]: fd %d offset %llu over buffer len %lx\n",
++				idx, fd, offset, mem_region->len);
++			return -EINVAL;
+ 		}
+ 
+-		iova = mem_region->iova;
+-		mpp_debug(DEBUG_IOMMU, "DMV[%3d]: %3d => %pad + offset %10d\n",
+-			  idx, fd, &iova, offset);
+-		task->reg[idx] = iova + offset;
++		mpp_debug(DEBUG_IOMMU, "DMV[%3d]: %3d => %pad + offset %llu\n",
++			  idx, fd, &mem_region->iova, offset);
++		task->reg[idx] = mem_region->iova + offset;
+ 	}
+-	mpp_translate_reg_offset_info(&task->mpp_task,
+-				      &task->off_inf, task->reg);
+ 	return 0;
+ }
+ 
+diff --git a/drivers/video/rockchip/mpp/mpp_vepu1.c b/drivers/video/rockchip/mpp/mpp_vepu1.c
+index d3a757ac2e..65fda42e70 100644
+--- a/drivers/video/rockchip/mpp/mpp_vepu1.c
++++ b/drivers/video/rockchip/mpp/mpp_vepu1.c
+@@ -148,18 +148,10 @@ static int vepu_process_reg_fd(struct mpp_session *session,
+ 			       struct vepu_task *task,
+ 			       struct mpp_task_msgs *msgs)
+ {
+-	int ret = 0;
+ 	int fmt = VEPU1_GET_FORMAT(task->reg[VEPU1_REG_ENC_EN_INDEX]);
+ 
+-	ret = mpp_translate_reg_address(session, &task->mpp_task,
++	return mpp_translate_reg_address(session, &task->mpp_task,
+ 					fmt, task->reg, &task->off_inf);
+-	if (ret)
+-		return ret;
+-
+-	mpp_translate_reg_offset_info(&task->mpp_task,
+-				      &task->off_inf, task->reg);
+-
+-	return 0;
+ }
+ 
+ static int vepu_extract_task_msg(struct vepu_task *task,
+diff --git a/drivers/video/rockchip/mpp/mpp_vepu2.c b/drivers/video/rockchip/mpp/mpp_vepu2.c
+index e08ca393ab..8c95bf8f96 100644
+--- a/drivers/video/rockchip/mpp/mpp_vepu2.c
++++ b/drivers/video/rockchip/mpp/mpp_vepu2.c
+@@ -197,15 +197,19 @@ static int vepu_process_reg_fd(struct mpp_session *session,
+ 	if (ret)
+ 		return ret;
+ 
+-	mpp_translate_reg_offset_info(&task->mpp_task,
+-				      &task->off_inf, task->reg);
+ 
+ 	if (fmt == VEPU2_FMT_JPEGE) {
+ 		struct mpp_dma_buffer *bs_buf = mpp_dma_find_buffer_fd(session->dma, fd_bs);
+ 
+ 		task->offset_bs = mpp_query_reg_offset_info(&task->off_inf, VEPU2_REG_OUT_INDEX);
+-		if (bs_buf && task->offset_bs > 0)
++		if (bs_buf && task->offset_bs > 0) {
++			if (task->offset_bs >= bs_buf->size) {
++				mpp_err("bs offset %u over buffer size %lx\n",
++					task->offset_bs, bs_buf->size);
++				return -EINVAL;
++			}
+ 			mpp_dma_buf_sync(bs_buf, 0, task->offset_bs, DMA_TO_DEVICE, false);
++		}
+ 		task->bs_buf = bs_buf;
+ 	}
+ 
+-- 
+2.56.1
+

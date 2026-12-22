@@ -1,0 +1,180 @@
+From a74eaa2df07bcfc1936d6cd46f51e083bc774726 Mon Sep 17 00:00:00 2001
+From: Yandong Lin <yandong.lin@rock-chips.com>
+Date: Mon, 21 Sep 2026 17:00:48 +0800
+Subject: [PATCH] video: rockchip: mpp: Fix 32-bit wrap in av1dec/rkvenc2 class
+ ranges
+
+av1dec and rkvenc2 computed the request end address
+"req->offset + req->size - sizeof(u32)" in 32-bit arithmetic. For a
+large req->size the value wraps, the class range check then matches on
+a wrapped end address and update_req() produces a near-4GB length that
+overflows the small per-class register buffers on both the write and
+read paths. Evaluate the end address in u64 and clamp it to the class
+base_e, and index the destination with the clamped offset instead of
+the raw one so a request starting below a class base cannot underflow
+the destination pointer either.
+
+A size of 1..3 bytes would still underflow the end address in u64 and
+then match every class, so reject request sizes that are not a
+multiple of sizeof(u32) in the two extract paths as well. Also make
+rkvenc_get_class_reg()/rkvenc_get_class_msg() treat base_e as
+inclusive, consistent with the range clamping above, so a legitimate
+request for the last register of a class no longer fails.
+
+Change-Id: I40ba930045f4b7236430faf990e1ab4054c164af
+Signed-off-by: Yandong Lin <yandong.lin@rock-chips.com>
+---
+ drivers/video/rockchip/mpp/mpp_av1dec.c  | 23 +++++++++++++++-------
+ drivers/video/rockchip/mpp/mpp_rkvenc2.c | 25 ++++++++++++++++--------
+ 2 files changed, 33 insertions(+), 15 deletions(-)
+
+diff --git a/drivers/video/rockchip/mpp/mpp_av1dec.c b/drivers/video/rockchip/mpp/mpp_av1dec.c
+index 07a3443bda..bf466928e6 100644
+--- a/drivers/video/rockchip/mpp/mpp_av1dec.c
++++ b/drivers/video/rockchip/mpp/mpp_av1dec.c
+@@ -235,7 +235,8 @@ static bool req_over_class(struct mpp_request *req,
+ 			   struct av1dec_task *task, int class)
+ {
+ 	bool ret;
+-	u32 base_s, base_e, req_e;
++	u64 req_e;
++	u32 base_s, base_e;
+ 	struct av1dec_hw_info *hw = task->hw_info;
+ 
+ 	if (class > hw->reg_class_num)
+@@ -243,7 +244,7 @@ static bool req_over_class(struct mpp_request *req,
+ 
+ 	base_s = hw->reg_class[class].base_s;
+ 	base_e = hw->reg_class[class].base_e;
+-	req_e = req->offset + req->size - sizeof(u32);
++	req_e = (u64)req->offset + req->size - sizeof(u32);
+ 
+ 	ret = (req->offset <= base_e && req_e >= base_s) ? true : false;
+ 
+@@ -281,7 +282,8 @@ static int av1dec_update_req(struct av1dec_task *task, int class,
+ 			     struct mpp_request *req_in,
+ 			     struct mpp_request *req_out)
+ {
+-	u32 base_s, base_e, req_e, s, e;
++	u64 req_e;
++	u32 base_s, base_e, s;
+ 	struct av1dec_hw_info *hw = task->hw_info;
+ 
+ 	if (class > hw->reg_class_num)
+@@ -289,12 +291,13 @@ static int av1dec_update_req(struct av1dec_task *task, int class,
+ 
+ 	base_s = hw->reg_class[class].base_s;
+ 	base_e = hw->reg_class[class].base_e;
+-	req_e = req_in->offset + req_in->size - sizeof(u32);
++	req_e = (u64)req_in->offset + req_in->size - sizeof(u32);
+ 	s = max(req_in->offset, base_s);
+-	e = min(req_e, base_e);
++	if (req_e > base_e)
++		req_e = base_e;
+ 
+ 	req_out->offset = s;
+-	req_out->size = e - s + sizeof(u32);
++	req_out->size = req_e - s + sizeof(u32);
+ 	req_out->data = (u8 *)req_in->data + (s - req_in->offset);
+ 	mpp_debug(DEBUG_TASK_INFO, "req_out->offset=%08x, req_out->size=%d\n",
+ 		  req_out->offset, req_out->size);
+@@ -322,6 +325,12 @@ static int av1dec_extract_task_msg(struct av1dec_task *task,
+ 		if (!req->size)
+ 			continue;
+ 
++		if (req->size % sizeof(u32)) {
++			mpp_err("error: req_size %x\n", req->size);
++			ret = -EINVAL;
++			goto fail;
++		}
++
+ 		switch (req->cmd) {
+ 		case MPP_CMD_SET_REG_WRITE: {
+ 			u32 class;
+@@ -337,7 +346,7 @@ static int av1dec_extract_task_msg(struct av1dec_task *task,
+ 
+ 				base = task->reg_class[class].base;
+ 				regs = (u32 *)task->reg_class[class].data;
+-				regs += MPP_BASE_TO_IDX(req->offset - base);
++				regs += MPP_BASE_TO_IDX(wreq->offset - base);
+ 				if (copy_from_user(regs, wreq->data, wreq->size)) {
+ 					mpp_err("copy_from_user fail, offset %08x\n", wreq->offset);
+ 					ret = -EIO;
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvenc2.c b/drivers/video/rockchip/mpp/mpp_rkvenc2.c
+index 5d459cc7d6..b387797911 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvenc2.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvenc2.c
+@@ -796,12 +796,13 @@ static bool req_over_class(struct mpp_request *req,
+ 			   struct rkvenc_task *task, int class)
+ {
+ 	bool ret;
+-	u32 base_s, base_e, req_e;
++	u64 req_e;
++	u32 base_s, base_e;
+ 	struct rkvenc_hw_info *hw = task->hw_info;
+ 
+ 	base_s = hw->reg_msg[class].base_s;
+ 	base_e = hw->reg_msg[class].base_e;
+-	req_e = req->offset + req->size - sizeof(u32);
++	req_e = (u64)req->offset + req->size - sizeof(u32);
+ 
+ 	ret = (req->offset <= base_e && req_e >= base_s) ? true : false;
+ 
+@@ -846,17 +847,19 @@ static int rkvenc_update_req(struct rkvenc_task *task, int class,
+ 			     struct mpp_request *req_in,
+ 			     struct mpp_request *req_out)
+ {
+-	u32 base_s, base_e, req_e, s, e;
++	u64 req_e;
++	u32 base_s, base_e, s;
+ 	struct rkvenc_hw_info *hw = task->hw_info;
+ 
+ 	base_s = hw->reg_msg[class].base_s;
+ 	base_e = hw->reg_msg[class].base_e;
+-	req_e = req_in->offset + req_in->size - sizeof(u32);
++	req_e = (u64)req_in->offset + req_in->size - sizeof(u32);
+ 	s = max(req_in->offset, base_s);
+-	e = min(req_e, base_e);
++	if (req_e > base_e)
++		req_e = base_e;
+ 
+ 	req_out->offset = s;
+-	req_out->size = e - s + sizeof(u32);
++	req_out->size = req_e - s + sizeof(u32);
+ 	req_out->data = (u8 *)req_in->data + (s - req_in->offset);
+ 
+ 	return 0;
+@@ -877,7 +880,7 @@ static int rkvenc_get_class_msg(struct rkvenc_task *task,
+ 	for (i = 0; i < hw->reg_class; i++) {
+ 		base_s = hw->reg_msg[i].base_s;
+ 		base_e = hw->reg_msg[i].base_e;
+-		if (addr >= base_s && addr < base_e) {
++		if (addr >= base_s && addr <= base_e) {
+ 			found = true;
+ 			msg->offset = base_s;
+ 			msg->size = task->reg[i].size;
+@@ -899,7 +902,7 @@ static u32 *rkvenc_get_class_reg(struct rkvenc_task *task, u32 addr)
+ 	for (i = 0; i < hw->reg_class; i++) {
+ 		base_s = hw->reg_msg[i].base_s;
+ 		base_e = hw->reg_msg[i].base_e;
+-		if (addr >= base_s && addr < base_e) {
++		if (addr >= base_s && addr <= base_e) {
+ 			reg = (u8 *)task->reg[i].data + (addr - base_s);
+ 			break;
+ 		}
+@@ -949,6 +952,12 @@ static int rkvenc_extract_task_msg(struct mpp_session *session,
+ 		if (!req->size)
+ 			continue;
+ 
++		if (req->size % sizeof(u32)) {
++			mpp_err("error: req_size %x\n", req->size);
++			ret = -EINVAL;
++			goto fail;
++		}
++
+ 		switch (req->cmd) {
+ 		case MPP_CMD_SET_REG_WRITE: {
+ 			void *data;
+-- 
+2.56.1
+

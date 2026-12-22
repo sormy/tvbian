@@ -1,0 +1,119 @@
+From 0fb5f1758e2f1b3b5b9c0dd565aa5b17b1f7b4c9 Mon Sep 17 00:00:00 2001
+From: Yandong Lin <yandong.lin@rock-chips.com>
+Date: Mon, 21 Sep 2026 17:01:07 +0800
+Subject: [PATCH] video: rockchip: mpp: Fix w_reqs/r_reqs overflow in
+ av1dec/rkvenc2
+
+av1dec and rkvenc2 append to task->w_reqs[]/task->r_reqs[] once per
+register class for every user request, but the arrays only hold
+MPP_MAX_MSG_NUM entries, so a batch of requests overlapping every
+class overflowed them with user controlled mpp_request entries.
+Reject the request when the arrays are full, checking the capacity
+before allocating the per-class register buffer, and check the
+*_update_req() return value while at it.
+
+Change-Id: I3bc8cb01d8c89eb38f49ebff29ed52bf4c81a2ef
+Signed-off-by: Yandong Lin <yandong.lin@rock-chips.com>
+---
+ drivers/video/rockchip/mpp/mpp_av1dec.c  | 21 +++++++++++++++++++--
+ drivers/video/rockchip/mpp/mpp_rkvenc2.c | 24 ++++++++++++++++++++++--
+ 2 files changed, 41 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/video/rockchip/mpp/mpp_av1dec.c b/drivers/video/rockchip/mpp/mpp_av1dec.c
+index bf466928e6..f7cfb005a3 100644
+--- a/drivers/video/rockchip/mpp/mpp_av1dec.c
++++ b/drivers/video/rockchip/mpp/mpp_av1dec.c
+@@ -341,8 +341,17 @@ static int av1dec_extract_task_msg(struct av1dec_task *task,
+ 				if (!req_over_class(req, task, class))
+ 					continue;
+ 				mpp_debug(DEBUG_TASK_INFO, "found write_calss %d\n", class);
++				/* one entry per class per request, array holds MPP_MAX_MSG_NUM */
++				if (task->w_req_cnt >= MPP_MAX_MSG_NUM) {
++					mpp_err("w_req_cnt %u is full\n",
++						task->w_req_cnt);
++					ret = -EINVAL;
++					goto fail;
++				}
+ 				wreq = &task->w_reqs[task->w_req_cnt];
+-				av1dec_update_req(task, class, req, wreq);
++				ret = av1dec_update_req(task, class, req, wreq);
++				if (ret)
++					goto fail;
+ 
+ 				base = task->reg_class[class].base;
+ 				regs = (u32 *)task->reg_class[class].data;
+@@ -363,8 +372,16 @@ static int av1dec_extract_task_msg(struct av1dec_task *task,
+ 				if (!req_over_class(req, task, class))
+ 					continue;
+ 				mpp_debug(DEBUG_TASK_INFO, "found read_calss %d\n", class);
++				if (task->r_req_cnt >= MPP_MAX_MSG_NUM) {
++					mpp_err("r_req_cnt %u is full\n",
++						task->r_req_cnt);
++					ret = -EINVAL;
++					goto fail;
++				}
+ 				rreq = &task->r_reqs[task->r_req_cnt];
+-				av1dec_update_req(task, class, req, rreq);
++				ret = av1dec_update_req(task, class, req, rreq);
++				if (ret)
++					goto fail;
+ 				task->r_req_cnt++;
+ 			}
+ 		} break;
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvenc2.c b/drivers/video/rockchip/mpp/mpp_rkvenc2.c
+index b387797911..06e79f90d0 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvenc2.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvenc2.c
+@@ -967,13 +967,23 @@ static int rkvenc_extract_task_msg(struct mpp_session *session,
+ 				if (!req_over_class(req, task, j))
+ 					continue;
+ 
++				/* one entry per class per request, array holds MPP_MAX_MSG_NUM */
++				if (task->w_req_cnt >= MPP_MAX_MSG_NUM) {
++					mpp_err("w_req_cnt %u is full\n",
++						task->w_req_cnt);
++					ret = -EINVAL;
++					goto fail;
++				}
++
+ 				ret = rkvenc_alloc_class_msg(task, j);
+ 				if (ret) {
+ 					mpp_err("alloc class msg %d fail.\n", j);
+ 					goto fail;
+ 				}
+ 				wreq = &task->w_reqs[task->w_req_cnt];
+-				rkvenc_update_req(task, j, req, wreq);
++				ret = rkvenc_update_req(task, j, req, wreq);
++				if (ret)
++					goto fail;
+ 				data = rkvenc_get_class_reg(task, wreq->offset);
+ 				if (!data) {
+ 					mpp_err("get class reg fail, offset %08x\n", wreq->offset);
+@@ -996,13 +1006,23 @@ static int rkvenc_extract_task_msg(struct mpp_session *session,
+ 				if (!req_over_class(req, task, j))
+ 					continue;
+ 
++				/* one entry per class per request, array holds MPP_MAX_MSG_NUM */
++				if (task->r_req_cnt >= MPP_MAX_MSG_NUM) {
++					mpp_err("r_req_cnt %u is full\n",
++						task->r_req_cnt);
++					ret = -EINVAL;
++					goto fail;
++				}
++
+ 				ret = rkvenc_alloc_class_msg(task, j);
+ 				if (ret) {
+ 					mpp_err("alloc class msg reg %d fail.\n", j);
+ 					goto fail;
+ 				}
+ 				rreq = &task->r_reqs[task->r_req_cnt];
+-				rkvenc_update_req(task, j, req, rreq);
++				ret = rkvenc_update_req(task, j, req, rreq);
++				if (ret)
++					goto fail;
+ 				task->reg[j].valid = 1;
+ 				task->r_req_cnt++;
+ 			}
+-- 
+2.56.1
+
