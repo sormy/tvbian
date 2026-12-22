@@ -6,6 +6,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
+## Medium
+
 - [ ] **HDMI reports no phantom connects with nothing plugged in**: at boot the M20's HDMI-A-1 flips
       between connected and disconnected about every 0.27 s with no EDID, about 10 times per greeter
       run, then settles to disconnected (2026-12-18, 6.18.68 released and debug, cold boots and
@@ -14,8 +16,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       through it, restarted 1 or 2 times a boot (`desktop.md`). Next: the HPD source's filter and
       pin setup in `meson_dw_hdmi`, set against the vendor 4.9 kernel's; then the same boot on the
       vendor kernel.
-
-## Medium
 
 - [ ] **A hang nothing recovers**: `cap-sdio-irq` on the MT7668's host (as the factory caps ask)
       hangs the box at boot, and neither the soft and hard lockup detectors nor `tvb-base`'s trial
