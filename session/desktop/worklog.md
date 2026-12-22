@@ -2180,3 +2180,19 @@ the picture was seen on its plane as `YU08`, with a framebuffer:
 
 Frames counted by mpv, the picture not looked at by a person. A linear `--vo=gpu` play in the same
 session logged a Panfrost page fault.
+
+Chromium 156 on the same clip, now a bare looping `<video>` in a kiosk page: the screen's flips by
+the kernel's DRM trace over 10 s, from 18 s after the start, plays interleaved:
+
+| Page                                   | Flips a second         | CPU idle           |
+| -------------------------------------- | ---------------------- | ------------------ |
+| `requestVideoFrameCallback` each frame | 27.5, 26.5             | 5.6, 4.6 %         |
+| The same and `browser.py`'s logging    | 27.9, 26.5             | 5.7, 4.3 %         |
+| Bare                                   | 37.8, 35.6, 36.8, 38.3 | 11.2 down to 7.3 % |
+| Bare, `muted`                          | 37.6, 36.8             | 10.7, 10.0 %       |
+| Bare, `--audio-buffer-size=4096`       | 41.7, 42.2             | 17.4, 17.9 %       |
+| Bare, the clip without its audio track | 47.3, 46.9, 47.4       | 20.8 to 21.5 %     |
+
+The first round of plays read 0 flips: `browser.py` leaves the trace's `tracing_on` at 0. The sound
+goes through PipeWire at 1024 samples; Chromium's `Media` thread wakes 153 times a second,
+`pipewire-pulse` 167, the two data loops 132 and 69.

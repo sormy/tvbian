@@ -126,8 +126,15 @@ The order to a desk worth announcing, each step done before the next:
       built without that check plays it on the plane: 45 to 51 of 600 dropped in the first second,
       going full screen, then at most one, against 429 to 437 in linear. For mpv, the owner's
       choice: how labwc advertises a format its GPU cannot draw, so a video that loses its plane
-      does not go black, and how mpv then asks for AFBC. For Chromium, next: the CPU each frame
-      costs.
+      does not go black, and how mpv then asks for AFBC. In Chromium a bare page shows 36 to 38 of
+      60 where `browser.py`'s page shows 27: its `requestVideoFrameCallback` costs the rest. Without
+      the audio track, 47; with `--audio-buffer-size=4096`, 42, at 85 ms of sound latency, which
+      games and calls would feel: the owner's choice. Next: what holds the silent clip at 47 with 21
+      % of the CPU idle.
+- [ ] **`browser.py` measures a play without slowing it**: `requestVideoFrameCallback` on every
+      frame takes about 10 of 37 flips a second from HEVC 4K60 in Chromium on the H313. The flips,
+      the browser's own decoded and dropped counts and the clock need no callback; every box's
+      figures move with the change, so they are measured again with it.
 - [ ] **mpv's `--vo=gpu` on the H313 without a GPU fault**: linear HEVC 4K60, Panfrost logged
       `TRANSLATION_FAULT_3`, then `js fault, JOB_BUS_FAULT`, once in one play (6.18.70, 2026-12-22),
       and twice earlier that day, untied to a play. None in the AFBC plays on the plane.
