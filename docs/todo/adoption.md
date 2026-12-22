@@ -19,6 +19,19 @@ two regressions, both traced: LibreELEC's `0137` (declined) and FFmpeg's deinter
 
 ## Low
 
+- [ ] **Rockchip's 55 patches new in the 2026-12-22 sweep, on next2**: `patch-sweep check` on 7.3.10
+      with next2's committed series (`build/patch-sweep/check-rockchip-7.3+6.18.tsv`): 19 apply (the
+      RK3528 USB controller and PHY nodes, the RK3568 IOMMU and rocket NPU tables below 4 GiB,
+      `gpio: rockchip` input direction on IRQ request, rkvdec's VDPU346 and RK3288 variants, boards
+      we have no box for), 27 conflict (our own RK3528 thermal driver, dw_mmc v2 tuning, PWMv4 and
+      mfpwm, rkvdec's HEVC v3, five Armbian `update to v6.18.x` bumps to decline), 8 upstream. Next:
+      adopt the 19, build next2, kexec it on the HK1; then the 27.
+
+- [ ] **ophub's two Rockchip vendor trees, first swept 2026-12-22**: 1,338 commits, mostly USB Wi-Fi
+      and Bluetooth backports (`rtw88`, `btusb`) and other boards' trees; a vendor kernel takes only
+      fixes for our boxes. 👤 The owner's call: decline by source and path (a `patch-sweep`
+      feature), one `declined.toml` entry each, or drop the two sources.
+
 - [ ] **`tvb-tm16xx`'s stub recipe kept while an upgrade from before it is supported**: a box on a
       release before 6.1.172-12 still has the real `tvb-tm16xx-modules`, pinned to its kernel; the
       empty stub of the same name is what lets `apt upgrade` move its kernel on. Deleting it holds
