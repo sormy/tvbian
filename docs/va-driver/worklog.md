@@ -1144,3 +1144,7 @@ The suite on the M20 with the fix: `mpv.export-order` passes, 60 frames each sho
 13 failures are the 13 of 2026-12-18. Its HEVC and VP9 speed cases timed out after the damage cases,
 `hevc_v4l2m2m` too; run alone, HEVC is at speed and VP9 takes 122 s, with this change and without
 (`amlogic.md`).
+
+The suite again from a fresh boot of 6.18.70, with the fix: the same 13 failures, `export-order`
+passing, and every speed case at its 2026-12-18 rate or better (HEVC 79.3 fps, VP9 77.3 through
+FFmpeg). The VP9 slowness of the first run was a decoder state a reboot clears (`amlogic.md`).

@@ -20,13 +20,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
-- [ ] **meson-vdec's VP9 recovers without a reboot**: on the M20 (2026-12-22), after the VA suite
-      every VP9 clip, 1080p and 4K, decoded at about 5 pictures a second through VA (100 in 20 s)
-      with `VP9: no CAPTURE buffer, frame dropped`, and `vp9_v4l2m2m` failed at once with -22; the
-      same entered by kexec on 6.18.69 and 6.18.68, and with the desktop stopped. A reboot through
-      U-Boot cleared it: 300 pictures in 1.0 s. One damaged decode of each of the suite's three
-      kinds left it well. The suite's VP9 speed failed so on 2026-12-15 too, and passed 12-16 and
-      12-18. Next: the suite from a fresh boot, then a clean VP9 decode, to tie it to one case.
 - [ ] **meson-vdec's single-buffer NV12 on GXLX2, at the layout it writes**: Chromium's own V4L2
       decoder decodes zero-copy only into `NV12`, and GXLX2 offered `NM12` alone, its single-buffer
       format once reporting the visible height while chroma sat after the coded one. meson-codecs
@@ -224,6 +217,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **meson-vdec's VP9 recovers without a reboot**: seen on the M20 on 6.18.70 (2026-12-22), after
+      hours of mpv plays and seeks and then the VA suite, and in the suite of 2026-12-15: every VP9
+      clip decoded at about 5 pictures a second through VA with
+      `VP9: no CAPTURE buffer, frame dropped`, and `vp9_v4l2m2m` failed at once with -22; kexec into
+      6.18.69 or 6.18.68 kept it, a reboot through U-Boot cleared it (300 pictures in 1.0 s). The
+      suite from a fresh boot left it well. Closed by a day of plays without it.
 - [ ] **LibreELEC's `amvdec` considered again, reworked, not as it stands** (owner's call,
       2026-12-19): ours decodes more today. Its engine code is a reference for the stateless
       `meson-codecs`; any of it taken needs mainline uAPI only and every codec ours has kept. What
