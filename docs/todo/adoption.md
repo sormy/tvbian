@@ -32,9 +32,16 @@ two regressions, both traced: LibreELEC's `0137` (declined) and FFmpeg's deinter
       from. The USB Wi-Fi and Bluetooth dongle drivers wait (owner's call). Of 92 on core platform
       paths, take first: `mmc: dw_mmc-rockchip: add rk3528 compatible and fix f_min` (375 kHz ID
       clock, its own match entry, clock phases set at init) and the 14 `video: rockchip: mpp`
-      memory-safety fixes (OOB, use-after-free, double free). Next: `patch-sweep check` on 6.1 and
-      6.12 trees with our series, adopt what applies, build, kexec on the HK1; then the MMC patch on
-      the 3518 with `sd-uhs-*` kept, to see whether the SH64G still latches.
+      memory-safety fixes (OOB, use-after-free, double free). Dry-run on our patched sources
+      (2026-12-22): 8 MPP fixes apply on each of 6.1 and 6.12 (`mpp_check_req` OOB, `RESET_SESSION`
+      use-after-free, fd type confusion, iep2 and rkvdec OOBs, overflows), and the `dw_mmc` patch on
+      6.1; 6 (6.1) and 5 (6.12) more conflict, likely needing the first ones applied in order; 8 and
+      5 are already in Rockchip's `develop`. Blast radius: the MPP fixes reach every Rockchip box's
+      hardware video on both shipped vendor kernels, a media fix: test the video and VA suites on
+      one RK3528 box per kernel. The `dw_mmc` patch reaches the RK3528's SD slot and SDIO Wi-Fi (the
+      eMMC is SDHCI): test SD and Wi-Fi, cold and warm boots, on each RK3528 board kind on 6.1, then
+      the 3518 with `sd-uhs-*` kept. Next: apply the series in its order on both trees, then build
+      and test as above.
 
 - [ ] **`tvb-tm16xx`'s stub recipe kept while an upgrade from before it is supported**: a box on a
       release before 6.1.172-12 still has the real `tvb-tm16xx-modules`, pinned to its kernel; the
