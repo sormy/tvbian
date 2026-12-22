@@ -2245,3 +2245,22 @@ On the H313 the 160 px player shows its picture in linear, a rectangle in AFBC. 
 AFBC one has a plane, 240x135, so linear only costs there: the limit is Cedrus's alone. At the
 limit, 1920x1080 (1088 coded) is NV12 on its plane, 1920x1096 and 4K are AFBC. The 3518D, entered by
 kexec from 6.1.172, keeps its AFBC at 1080p with the driver as committed.
+
+## 2026-12-22: mpv in AFBC where a plane takes it
+
+labwc `0003` and mpv `0002`, the H313 on 6.18.70 at 2256x1504. labwc's answers for a 3840x2160
+video: offered at 2256x1269 and 2028x1140, not at 80 % or half the screen; never for 1080p.
+
+| H313      | Linear, mpv's count | `desktop.py` after                     |
+| --------- | ------------------- | -------------------------------------- |
+| HEVC 4K60 | 358 to 437 of 600   | 0 of 600, 31 in the first 3 s, in AFBC |
+| VP9 4K60  | not measured        | 0 of 600, 40 in the first 3 s, in AFBC |
+
+From full screen to a small window the first new frame comes 0.7 to 2.1 s after the offer ends, six
+plays, by mpv's log; the window is then linear and drops about 40 a second. Timing it by grim misled
+twice: one screenshot takes 2.6 s there.
+
+The first mpv `0002` started its decoder before the seek: VP9 4K30 fell back to software. On the M2
+Plus nothing switches: the MPP backend refuses the modifier. Its VP9 4K60, six plays each, dropped
+95 to 211 of 600 with the old labwc and mpv and 153 to 192 with the new, all in the first 2 to 5 s.
+labwc's test there takes 33 ms, once a video.

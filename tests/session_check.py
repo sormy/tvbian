@@ -84,8 +84,10 @@ UTIME_FIELD, STIME_FIELD = 11, 12
 PLAYED_SHARE = 0.95
 # of the frames a clip shows once playing, the share mpv may drop
 DROP_MAX = 0.01
-# going full screen drops a handful: judged apart
-WARMUP_S = 1.0
+# going full screen drops a handful, and a 4K video changing to AFBC a second later: judged apart
+WARMUP_S = 3.0
+# measured linear, which a player may better in AFBC
+ENGINE_SHARE = 0.9
 # what tvb-va-driver's mpv.conf picks in a Wayland session
 SHIPPED_HWDEC, SHIPPED_VO = "vaapi", "dmabuf-wayland"
 # the decoder playbin builds, as tvb-va-driver ranks them: its own, or on meson GStreamer's V4L2
@@ -97,7 +99,9 @@ GST_CLIPS = "*-1080p60.mp4"
 VA_DEVICE = "/dev/dri/va"
 # each DRM device's atomic state, and a YUV buffer in it: a video the display shows itself
 DRM_STATES = Path("/sys/kernel/debug/dri")
-VIDEO_FORMAT = re.compile(r"format=(NV|P0|YU)")
+VIDEO_BUFFER = re.compile(r"format=(?:NV|P0|YU).*\n\s*modifier=(0x[0-9a-f]+)")
+# Arm's vendor code, 8, and its AFBC type, 0
+AFBC_MODIFIER = re.compile(r"0x80[0-9a-f]{13}$")
 # into the clip: past going full screen, short of the end
 PLANE_SAMPLE_S = 5.0
 
@@ -411,9 +415,23 @@ def decode_rates(live: Live, clip: Path) -> tuple[float, float] | None:
     return float(clip_rate.group(1)), float(decoded[-1])
 
 
-def video_on_plane() -> bool:
-    """A video buffer on a display plane, not composited by the GPU."""
-    return any(VIDEO_FORMAT.search(state.read_text()) for state in DRM_STATES.glob("*/state"))
+def video_shown() -> str:
+    """How the screen gets the video: from a display plane, and in which layout, or by the GPU."""
+    for state in DRM_STATES.glob("*/state"):
+        if video := VIDEO_BUFFER.search(state.read_text()):
+            return "on a plane in AFBC" if AFBC_MODIFIER.match(video[1]) else "on a plane"
+    return "composited"
+
+
+def drops_before(samples: list[tuple[float, int]], end: float) -> int:
+    """Frames dropped up to a position: mpv counts from 0 again when its decoder starts anew."""
+    total = previous = 0
+    for position, count in samples:
+        if position > end:
+            break
+        total += count - previous if count >= previous else count
+        previous = count
+    return total
 
 
 def live_playback(live: Live, clip: Path, where: str) -> Line:
@@ -424,12 +442,12 @@ def live_playback(live: Live, clip: Path, where: str) -> Line:
     if rates is None:
         return key, "failed: ffmpeg decoded nothing through VA"
     clip_rate, decoded = rates
-    if decoded < clip_rate:
+    if decoded < clip_rate * ENGINE_SHARE:
         return key, f"skipped: the engine decodes {decoded:.0f} fps of the clip's {clip_rate:.0f}"
     status = "STATUS ${=time-pos} ${hwdec-current} ${estimated-frame-count} ${frame-drop-count}"
     status += " ${=duration} ${current-vo}"
-    on_plane: list[bool] = []
-    sampler = threading.Timer(PLANE_SAMPLE_S, lambda: on_plane.append(video_on_plane()))
+    seen: list[str] = []
+    sampler = threading.Timer(PLANE_SAMPLE_S, lambda: seen.append(video_shown()))
     started = time.monotonic()
     sampler.start()
     rc, log = live.run(["mpv", "--fs", "--ao=null", f"--term-status-msg={status}", str(clip)])
@@ -453,11 +471,12 @@ def live_playback(live: Live, clip: Path, where: str) -> Line:
             key,
             f"failed: played {float(position):.1f} of {float(duration):.1f} s in {wall:.1f} s",
         )
-    warm = next((int(s[3]) for s in samples if float(s[0]) >= WARMUP_S), int(dropped))
-    steady = int(dropped) - warm
+    drops = [(float(s[0]), int(s[3])) for s in samples]
+    warm = drops_before(drops, WARMUP_S)
+    steady = drops_before(drops, float(position)) - warm
     verdict = "pass" if steady <= int(frames) * DROP_MAX else "failed"
     shown = f"{steady} of {frames} dropped, {warm} going full screen"
-    shown += ", on a plane" if on_plane == [True] else ", composited"
+    shown += f", {seen[0]}" if seen else ", ended before it was looked at"
     return key, f"{verdict}: {shown}, the engine at {decoded:.0f} fps"
 
 

@@ -1,2 +1,3 @@
 labwc/0001-output-show-the-largest-uncovered-client-buffer-on-a-hardware-plane.patch
 labwc/0002-screen-capture-a-flag-file-while-a-client-captures-a.patch
+labwc/0003-output-tell-a-large-video-the-AFBC-layouts-a-plane-takes.patch

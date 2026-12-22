@@ -1,1 +1,2 @@
 mpv/0001-vo_gpu-opengl-sample-R8-and-RG8-on-GL-2.1-with-ARB_t.patch
+mpv/0002-vo_dmabuf_wayland-decode-in-the-compressed-layouts-a-plane-takes.patch

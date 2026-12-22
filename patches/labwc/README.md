@@ -9,6 +9,7 @@ H96 Max M2 Plus. `packages/desktop/labwc` rebuilds Debian's `labwc` with it.
 | ------ | ----------------------------------------------------------------- | -------- |
 | `0001` | the largest opaque dmabuf that nothing covers, on an output layer | not sent |
 | `0002` | `$XDG_RUNTIME_DIR/tvb-screen-captured` while a client captures    | not sent |
+| `0003` | a 4K video told the AFBC layouts a plane takes it in              | not sent |
 
 It needs wlroots' libliftoff interface, `WLR_DRM_FORCE_LIBLIFTOFF=1`, the only DRM interface that
 takes output layers, and on the RK3528 a plane search with time to finish (`patches/wlroots`).
@@ -25,3 +26,11 @@ picture, which stays on its plane and is missing from the capture. While screenc
 holds an output's rendering, and for three seconds after its last frame, labwc keeps
 `$XDG_RUNTIME_DIR/tvb-screen-captured`; the VA driver writes linear pictures while it exists. A
 labwc that crashed leaves it behind, and the next one removes it as it starts.
+
+`0003`: at 4K60 a linear picture is more than the H313's memory carries beside its decoder, and its
+GPU cannot draw AFBC, so the desktop offers AFBC to no one by default. Once a video larger than
+1080p has kept its place on a plane for a second, labwc asks the kernel by
+`DRM_MODE_ATOMIC_TEST_ONLY`, with a scratch buffer, which AFBC layouts a plane would take there, and
+sends them in that surface's own dmabuf feedback. It withdraws them when the video is in sight
+without a plane, or a new size fails the test. The test takes 33 ms on the RK3528. mpv follows it
+(`patches/mpv/0002`).

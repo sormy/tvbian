@@ -1,0 +1,515 @@
+From eced5d0cf58ac4b7dbdf265ac24cbf2907259466 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Tue, 22 Dec 2026 17:56:01 -0500
+Subject: [PATCH] output: tell a large video the AFBC layouts a plane takes it
+ in
+
+A 4K60 video read linear from memory can be more than a TV box's DRAM
+carries beside its decoder: on an H313, 26 of 60 frames shown, where
+AFBC shows them all. The GPU there cannot draw AFBC, and the display
+only shrinks an AFBC picture so far, so it cannot be offered to every
+client at every size: a small window would be blank.
+
+Once a video larger than 1080p has kept its place on a plane for a
+second, ask the kernel, by an atomic commit that only tests, which AFBC
+layouts any plane would take in its stead, with a scratch buffer of its
+size. Send those as the scanout tranche of the surface's own dmabuf
+feedback, and withdraw them once the video is in sight but off its
+plane, or a new size fails the test. No default feedback changes.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ include/output-compressed.h |  22 +++
+ meson.build                 |   3 +-
+ protocols/meson.build       |   1 +
+ src/meson.build             |   1 +
+ src/output-compressed.c     | 345 ++++++++++++++++++++++++++++++++++++
+ src/output-planes.c         |  18 ++
+ 6 files changed, 388 insertions(+), 2 deletions(-)
+ create mode 100644 include/output-compressed.h
+ create mode 100644 src/output-compressed.c
+
+diff --git a/include/output-compressed.h b/include/output-compressed.h
+new file mode 100644
+index 00000000..863b26c4
+--- /dev/null
++++ b/include/output-compressed.h
+@@ -0,0 +1,22 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#ifndef LABWC_OUTPUT_COMPRESSED_H
++#define LABWC_OUTPUT_COMPRESSED_H
++
++struct output;
++struct output_compressed;
++struct wlr_output_layer_state;
++struct wlr_scene_buffer;
++
++/*
++ * A large video told, by its surface's dmabuf feedback, in which AFBC layouts
++ * a display plane would take it at the size it is shown, and told when that
++ * ends. The GPU may be unable to draw them, so they are in no other feedback.
++ */
++struct output_compressed *output_compressed_create(struct output *output);
++void output_compressed_destroy(struct output_compressed *compressed);
++
++/* After each commit: the video a plane shows and how, or NULL */
++void output_compressed_update(struct output_compressed *compressed,
++	struct wlr_scene_buffer *video, const struct wlr_output_layer_state *state);
++
++#endif /* LABWC_OUTPUT_COMPRESSED_H */
+diff --git a/meson.build b/meson.build
+index a21c69bc..9a06da77 100644
+--- a/meson.build
++++ b/meson.build
+@@ -63,8 +63,7 @@ wayland_protos = dependency('wayland-protocols', version: '>=1.35')
+ xkbcommon = dependency('xkbcommon')
+ xcb = dependency('xcb', required: get_option('xwayland'))
+ xcb_icccm = dependency('xcb-icccm', required: get_option('xwayland'))
+-drm_full = dependency('libdrm')
+-drm = drm_full.partial_dependency(compile_args: true, includes: true)
++drm = dependency('libdrm')
+ xml2 = dependency('libxml-2.0')
+ glib = dependency('glib-2.0')
+ cairo = dependency('cairo')
+diff --git a/protocols/meson.build b/protocols/meson.build
+index 9a90c091..a1e7258b 100644
+--- a/protocols/meson.build
++++ b/protocols/meson.build
+@@ -14,6 +14,7 @@ wayland_scanner_server = generator(
+ )
+ 
+ server_protocols = [
++	wl_protocol_dir / 'stable/linux-dmabuf/linux-dmabuf-v1.xml',
+ 	wl_protocol_dir / 'stable/xdg-shell/xdg-shell.xml',
+ 	wl_protocol_dir / 'unstable/pointer-constraints/pointer-constraints-unstable-v1.xml',
+ 	wl_protocol_dir / 'stable/tablet/tablet-v2.xml',
+diff --git a/src/meson.build b/src/meson.build
+index d390eea0..da9215cb 100644
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -14,6 +14,7 @@ labwc_sources = files(
+   'osd.c',
+   'osd-field.c',
+   'output.c',
++  'output-compressed.c',
+   'output-planes.c',
+   'output-state.c',
+   'output-virtual.c',
+diff --git a/src/output-compressed.c b/src/output-compressed.c
+new file mode 100644
+index 00000000..84c7098b
+--- /dev/null
++++ b/src/output-compressed.c
+@@ -0,0 +1,345 @@
++// SPDX-License-Identifier: GPL-2.0-only
++#include "output-compressed.h"
++#include <drm_fourcc.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/stat.h>
++#include <time.h>
++#include <wlr/backend.h>
++#include <wlr/render/drm_format_set.h>
++#include <wlr/types/wlr_buffer.h>
++#include <wlr/types/wlr_linux_dmabuf_v1.h>
++#include <wlr/types/wlr_output_layer.h>
++#include <wlr/types/wlr_scene.h>
++#include <wlr/util/log.h>
++#include <xf86drm.h>
++#include <xf86drmMode.h>
++#include "common/macros.h"
++#include "common/mem.h"
++#include "labwc.h"
++#include "linux-dmabuf-v1-protocol.h"
++
++/* Up to 1080p, in coded lines, memory carries a video linear, which the GPU can draw too */
++#define LINEAR_PIXELS_MAX (1920 * 1088)
++
++/* A client starts its decoder anew to follow: told once its window has kept its size */
++#define SETTLED_MS 1000
++/* Off its plane for longer than a restack takes */
++#define OFF_PLANE_MS 200
++
++/* AFBC's largest superblock, and room for its headers and 4:2:0 bodies */
++#define AFBC_ALIGN 32
++#define AFBC_ALIGNED(size) (((size) + AFBC_ALIGN - 1) / AFBC_ALIGN * AFBC_ALIGN)
++#define AFBC_BITS_PER_PIXEL_MAX 16
++
++struct output_compressed {
++	struct output *output;
++	/* The video last on a plane, and where */
++	struct wlr_scene_buffer *video;
++	struct wl_listener video_destroy;
++	int width, height;
++	struct wlr_box box;
++	int64_t box_since_ms;
++	int64_t seen_on_plane_ms;
++	bool tested;
++	bool offered;
++};
++
++static int64_t
++now_ms(void)
++{
++	struct timespec now;
++	clock_gettime(CLOCK_MONOTONIC, &now);
++	return (int64_t)now.tv_sec * 1000 + now.tv_nsec / 1000000;
++}
++
++static bool
++is_afbc(uint64_t modifier)
++{
++	return fourcc_mod_is_vendor(modifier, ARM)
++		&& ((modifier >> 52) & 0xf) == DRM_FORMAT_MOD_ARM_TYPE_AFBC;
++}
++
++static uint32_t
++plane_property(int fd, uint32_t plane, const char *name, uint64_t *value)
++{
++	uint32_t id = 0;
++	drmModeObjectProperties *all = drmModeObjectGetProperties(fd, plane, DRM_MODE_OBJECT_PLANE);
++	for (uint32_t i = 0; all && !id && i < all->count_props; i++) {
++		drmModePropertyRes *property = drmModeGetProperty(fd, all->props[i]);
++		if (property && !strcmp(property->name, name)) {
++			id = property->prop_id;
++			*value = all->prop_values[i];
++		}
++		drmModeFreeProperty(property);
++	}
++	drmModeFreeObjectProperties(all);
++	return id;
++}
++
++static bool
++set_plane(drmModeAtomicReq *request, int fd, uint32_t plane, const char *name, uint64_t value)
++{
++	uint64_t current;
++	uint32_t id = plane_property(fd, plane, name, &current);
++	return id && drmModeAtomicAddProperty(request, plane, id, value) >= 0;
++}
++
++static bool
++plane_shows_video(int fd, uint32_t plane, const struct wlr_box *box)
++{
++	uint64_t fb = 0, x = 0, y = 0, width = 0, height = 0;
++	plane_property(fd, plane, "FB_ID", &fb);
++	plane_property(fd, plane, "CRTC_X", &x);
++	plane_property(fd, plane, "CRTC_Y", &y);
++	plane_property(fd, plane, "CRTC_W", &width);
++	plane_property(fd, plane, "CRTC_H", &height);
++	if (!fb || (int)x != box->x || (int)y != box->y || (int)width != box->width
++			|| (int)height != box->height) {
++		return false;
++	}
++	/* The primary may fill the same box: a video is not RGB */
++	drmModeFB2 *info = drmModeGetFB2(fd, fb);
++	bool video = info && info->pixel_format == DRM_FORMAT_NV12;
++	for (int i = 0; info && i < 4; i++) {
++		bool repeated = false;
++		for (int j = 0; j < i; j++) {
++			repeated |= info->handles[j] == info->handles[i];
++		}
++		if (info->handles[i] && !repeated) {
++			drmCloseBufferHandle(fd, info->handles[i]);
++		}
++	}
++	drmModeFreeFB2(info);
++	return video;
++}
++
++/* Would this plane take the buffer in place of the one showing the video: a test, nothing changes */
++static bool
++plane_takes(int fd, uint32_t plane, uint32_t showing, uint32_t fb, uint32_t width, uint32_t height)
++{
++	static const char *const placed[] = { "CRTC_ID", "CRTC_X", "CRTC_Y", "CRTC_W", "CRTC_H" };
++	drmModeAtomicReq *request = drmModeAtomicAlloc();
++	if (!request) {
++		return false;
++	}
++	bool ok = set_plane(request, fd, plane, "FB_ID", fb)
++		&& set_plane(request, fd, plane, "SRC_X", 0)
++		&& set_plane(request, fd, plane, "SRC_Y", 0)
++		&& set_plane(request, fd, plane, "SRC_W", (uint64_t)width << 16)
++		&& set_plane(request, fd, plane, "SRC_H", (uint64_t)height << 16);
++	for (size_t i = 0; ok && plane != showing && i < ARRAY_SIZE(placed); i++) {
++		uint64_t value;
++		ok = plane_property(fd, showing, placed[i], &value)
++			&& set_plane(request, fd, plane, placed[i], value);
++	}
++	if (plane != showing) {
++		ok = ok && set_plane(request, fd, showing, "FB_ID", 0)
++			&& set_plane(request, fd, showing, "CRTC_ID", 0);
++	}
++	ok = ok && !drmModeAtomicCommit(fd, request, DRM_MODE_ATOMIC_TEST_ONLY, NULL);
++	drmModeAtomicFree(request);
++	return ok;
++}
++
++static uint32_t
++afbc_framebuffer(int fd, uint32_t handle, uint32_t width, uint32_t height, uint64_t modifier)
++{
++	uint32_t handles[4] = { handle }, offsets[4] = { 0 }, fb = 0;
++	uint32_t pitches[4] = { AFBC_ALIGNED(width) };
++	uint64_t modifiers[4] = { modifier };
++	return drmModeAddFB2WithModifiers(fd, AFBC_ALIGNED(width), AFBC_ALIGNED(height),
++		DRM_FORMAT_YUV420_8BIT, handles, pitches, offsets, modifiers, &fb,
++		DRM_MODE_FB_MODIFIERS) ? 0 : fb;
++}
++
++/* The AFBC layouts a plane would take the video in, where it is shown now */
++static void
++taken_layouts(int fd, const struct output_compressed *compressed, struct wlr_drm_format_set *layouts)
++{
++	uint32_t handle, pitch, showing = 0;
++	uint64_t size;
++	drmModePlaneRes *planes = drmModeGetPlaneResources(fd);
++	for (uint32_t i = 0; planes && !showing && i < planes->count_planes; i++) {
++		if (plane_shows_video(fd, planes->planes[i], &compressed->box)) {
++			showing = planes->planes[i];
++		}
++	}
++	if (!showing || drmModeCreateDumbBuffer(fd, AFBC_ALIGNED(compressed->width),
++			AFBC_ALIGNED(compressed->height), AFBC_BITS_PER_PIXEL_MAX, 0,
++			&handle, &pitch, &size)) {
++		drmModeFreePlaneResources(planes);
++		return;
++	}
++	for (uint32_t i = 0; i < planes->count_planes; i++) {
++		uint32_t plane = planes->planes[i];
++		uint64_t blob_id = 0, fb_now = 0;
++		plane_property(fd, plane, "FB_ID", &fb_now);
++		if ((fb_now && plane != showing) || !plane_property(fd, plane, "IN_FORMATS", &blob_id)) {
++			continue;
++		}
++		drmModePropertyBlobRes *blob = drmModeGetPropertyBlob(fd, blob_id);
++		drmModeFormatModifierIterator iter = { 0 };
++		while (blob && drmModeFormatModifierBlobIterNext(blob, &iter)) {
++			if (iter.fmt != DRM_FORMAT_YUV420_8BIT || !is_afbc(iter.mod)
++					|| wlr_drm_format_set_has(layouts, iter.fmt, iter.mod)) {
++				continue;
++			}
++			uint32_t fb = afbc_framebuffer(fd, handle, compressed->width,
++				compressed->height, iter.mod);
++			if (fb && plane_takes(fd, plane, showing, fb, compressed->width,
++					compressed->height)) {
++				wlr_drm_format_set_add(layouts, iter.fmt, iter.mod);
++			}
++			if (fb) {
++				drmModeRmFB(fd, fb);
++			}
++		}
++		drmModeFreePropertyBlob(blob);
++	}
++	drmModeDestroyDumbBuffer(fd, handle);
++	drmModeFreePlaneResources(planes);
++}
++
++static void
++withdraw(struct output_compressed *compressed)
++{
++	if (compressed->offered) {
++		wlr_log(WLR_INFO, "a %dx%d video: no longer AFBC", compressed->width, compressed->height);
++		wlr_linux_dmabuf_v1_set_surface_feedback(compressed->output->server->linux_dmabuf,
++			wlr_scene_surface_try_from_buffer(compressed->video)->surface, NULL);
++	}
++	compressed->offered = false;
++}
++
++static void
++offer(struct output_compressed *compressed, int fd, struct wlr_drm_format_set *layouts)
++{
++	const struct wlr_linux_dmabuf_feedback_v1_init_options options = {
++		.main_renderer = compressed->output->server->renderer,
++	};
++	struct wlr_linux_dmabuf_feedback_v1 feedback;
++	struct stat device;
++	if (fstat(fd, &device) || !wlr_linux_dmabuf_feedback_v1_init_with_options(&feedback, &options)) {
++		return;
++	}
++	struct wlr_linux_dmabuf_feedback_v1_tranche *last =
++		wlr_linux_dmabuf_feedback_add_tranche(&feedback);
++	if (last) {
++		/* Preferred over what the GPU draws: first */
++		struct wlr_linux_dmabuf_feedback_v1_tranche *first = feedback.tranches.data;
++		*last = *first;
++		*first = (struct wlr_linux_dmabuf_feedback_v1_tranche){
++			.target_device = device.st_rdev,
++			.flags = ZWP_LINUX_DMABUF_FEEDBACK_V1_TRANCHE_FLAGS_SCANOUT,
++			.formats = *layouts,
++		};
++		*layouts = (struct wlr_drm_format_set){ 0 };
++		compressed->offered = wlr_linux_dmabuf_v1_set_surface_feedback(
++			compressed->output->server->linux_dmabuf,
++			wlr_scene_surface_try_from_buffer(compressed->video)->surface, &feedback);
++	}
++	wlr_linux_dmabuf_feedback_v1_finish(&feedback);
++	wlr_log(WLR_INFO, "a %dx%d video shown at %dx%d: a plane takes it in AFBC",
++		compressed->width, compressed->height, compressed->box.width, compressed->box.height);
++}
++
++static void
++forget(struct output_compressed *compressed)
++{
++	if (compressed->video) {
++		wl_list_remove(&compressed->video_destroy.link);
++	}
++	compressed->video = NULL;
++	compressed->offered = false;
++	compressed->tested = false;
++}
++
++static void
++handle_video_destroy(struct wl_listener *listener, void *data)
++{
++	struct output_compressed *compressed = wl_container_of(listener, compressed, video_destroy);
++	forget(compressed);
++}
++
++/* Left its plane while still in sight, as shrunk past what the plane scales */
++static bool
++lost_its_plane(const struct output_compressed *compressed)
++{
++	int x, y;
++	return compressed->video && now_ms() - compressed->seen_on_plane_ms > OFF_PLANE_MS
++		&& wlr_scene_node_coords(&compressed->video->node, &x, &y);
++}
++
++void
++output_compressed_update(struct output_compressed *compressed, struct wlr_scene_buffer *video,
++		const struct wlr_output_layer_state *state)
++{
++	if (!video) {
++		if (lost_its_plane(compressed)) {
++			withdraw(compressed);
++		}
++		return;
++	}
++	struct wlr_dmabuf_attributes dmabuf;
++	if (!wlr_buffer_get_dmabuf(state->buffer, &dmabuf)) {
++		return;
++	}
++	if (video != compressed->video) {
++		if (compressed->video) {
++			withdraw(compressed);
++		}
++		forget(compressed);
++		compressed->video = video;
++		compressed->video_destroy.notify = handle_video_destroy;
++		wl_signal_add(&video->node.events.destroy, &compressed->video_destroy);
++		compressed->width = 0;
++	}
++	compressed->seen_on_plane_ms = now_ms();
++	bool linear = dmabuf.format == DRM_FORMAT_NV12;
++	/* An AFBC buffer is wider and taller than its video by up to a block: the same size still */
++	bool resized = linear && (dmabuf.width != compressed->width || dmabuf.height != compressed->height);
++	if (resized || !wlr_box_equal(&state->dst_box, &compressed->box)) {
++		compressed->box = state->dst_box;
++		compressed->box_since_ms = now_ms();
++		compressed->tested = false;
++		if (linear) {
++			compressed->width = dmabuf.width;
++			compressed->height = dmabuf.height;
++		}
++	}
++	if (compressed->tested || !linear || dmabuf.width * dmabuf.height <= LINEAR_PIXELS_MAX
++			|| now_ms() - compressed->box_since_ms < SETTLED_MS) {
++		return;
++	}
++	compressed->tested = true;
++	int fd = wlr_backend_get_drm_fd(compressed->output->wlr_output->backend);
++	struct wlr_drm_format_set layouts = { 0 };
++	if (fd >= 0) {
++		taken_layouts(fd, compressed, &layouts);
++	}
++	if (!layouts.len) {
++		withdraw(compressed);
++	} else if (!compressed->offered) {
++		offer(compressed, fd, &layouts);
++	}
++	wlr_drm_format_set_finish(&layouts);
++}
++
++struct output_compressed *
++output_compressed_create(struct output *output)
++{
++	struct output_compressed *compressed = znew(*compressed);
++	compressed->output = output;
++	return compressed;
++}
++
++void
++output_compressed_destroy(struct output_compressed *compressed)
++{
++	if (compressed->video) {
++		withdraw(compressed);
++	}
++	forget(compressed);
++	free(compressed);
++}
+diff --git a/src/output-planes.c b/src/output-planes.c
+index 96821142..9aafa472 100644
+--- a/src/output-planes.c
++++ b/src/output-planes.c
+@@ -17,6 +17,7 @@
+ #include <wlr/util/transform.h>
+ #include "common/mem.h"
+ #include "labwc.h"
++#include "output-compressed.h"
+ 
+ /* Smaller buffers cost the GPU too little to be worth a plane */
+ #define MIN_OUTPUT_FRACTION 8
+@@ -47,6 +48,7 @@ struct plane_layer {
+ 
+ struct output_planes {
+ 	struct output *output;
++	struct output_compressed *compressed;
+ 	struct plane_layer layers[LAYER_COUNT];
+ 	struct wlr_output_layer_state states[LAYER_COUNT];
+ 	size_t state_count;
+@@ -407,6 +409,7 @@ output_planes_init(struct output *output)
+ 	}
+ 	struct output_planes *planes = znew(*planes);
+ 	planes->output = output;
++	planes->compressed = output_compressed_create(output);
+ 	for (int i = 0; i < LAYER_COUNT; i++) {
+ 		planes->layers[i].planes = planes;
+ 		planes->layers[i].layer = wlr_output_layer_create(output->wlr_output);
+@@ -426,6 +429,7 @@ output_planes_finish(struct output *output)
+ 		drop_stand_in(&planes->layers[i]);
+ 		wlr_output_layer_destroy(planes->layers[i].layer);
+ 	}
++	output_compressed_destroy(planes->compressed);
+ 	free(planes);
+ 	output->planes = NULL;
+ }
+@@ -525,6 +529,19 @@ output_planes_prepare(struct output *output, struct wlr_output_state *state)
+ 	wlr_output_state_set_layers(state, planes->states, planes->state_count);
+ }
+ 
++static void
++update_compressed(struct output_planes *planes)
++{
++	for (size_t i = 0; i < planes->state_count; i++) {
++		struct wlr_scene_buffer *shown = planes->layers[i].shown;
++		if (shown && planes->states[i].buffer && planes->states[i].accepted && is_video(shown)) {
++			output_compressed_update(planes->compressed, shown, &planes->states[i]);
++			return;
++		}
++	}
++	output_compressed_update(planes->compressed, NULL, NULL);
++}
++
+ void
+ output_planes_committed(struct output *output)
+ {
+@@ -532,6 +549,7 @@ output_planes_committed(struct output *output)
+ 	if (!planes) {
+ 		return;
+ 	}
++	update_compressed(planes);
+ 	struct wlr_scene_buffer *refused = NULL;
+ 	bool underlay = false;
+ 	for (size_t i = 0; i < planes->state_count; i++) {
+-- 
+2.56.1
+

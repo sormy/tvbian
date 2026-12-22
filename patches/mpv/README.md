@@ -7,6 +7,12 @@ EGL dma-buf interop imports an NV12 chroma plane as a `GR88` image all the same,
 its Cr at maximum. `0001` offers `r8` and `rg8` there as sampled, not rendered, formats.
 `packages/media/mpv` rebuilds Debian's `mpv` with it.
 
-| Patch  | Does                                                 | Upstream |
-| ------ | ---------------------------------------------------- | -------- |
-| `0001` | `r8` and `rg8` on GL 2.1 with `ARB_texture_rg` alone | not sent |
+| Patch  | Does                                                      | Upstream |
+| ------ | --------------------------------------------------------- | -------- |
+| `0001` | `r8` and `rg8` on GL 2.1 with `ARB_texture_rg` alone      | not sent |
+| `0002` | VA-API surfaces in the AFBC layouts the compositor offers | not sent |
+
+`0002` reads the video surface's own dmabuf feedback, not the default one, and has the decoder's
+surfaces ask for the AFBC layouts it lists for 4:2:0. When they change, the decoder starts anew from
+the current frame, at the seek: started before it, VP9 met packets without their references and fell
+back to software. Our labwc sends the offer (`patches/labwc/0003`).

@@ -1,4 +1,4 @@
-# Debian's own source, a hardware-decoded picture in its colours on GL 2.1 without float textures
+# Debian's own source, its decoded pictures in their colours on GL 2.1, 4K in AFBC on a plane
 Source: mpv
 Mode: debian
 Kind: shadow
