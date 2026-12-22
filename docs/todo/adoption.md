@@ -19,6 +19,11 @@ two regressions, both traced: LibreELEC's `0137` (declined) and FFmpeg's deinter
 
 ## Low
 
+- [ ] **`tvb-tm16xx`'s stub recipe kept while an upgrade from before it is supported**: a box on a
+      release before 6.1.172-12 still has the real `tvb-tm16xx-modules`, pinned to its kernel; the
+      empty stub of the same name is what lets `apt upgrade` move its kernel on. Deleting it holds
+      such a box's kernel back. Delete it only when upgrades from those releases are dropped.
+
 - [ ] **next2 on 7.3.10**: kernel.org's stable branch moved to 7.3.10 (2026-12-19); `meson64-next`
       and `sunxi64-next` build on it, three of ours and one of LibreELEC's now upstream. next2's
       RK3576 power-domain fixes are upstream too and `v9-06` (PCIe) is adapted; `7.3/rk3576-npu-v14`
