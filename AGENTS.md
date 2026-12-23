@@ -307,6 +307,10 @@ on a box, and say when it's free. A box vanishing mid-run looks like a hang to t
   tree. Any reset falls back to the default. Without kexec, `tools/validate/boot_once.py` boots it
   once. Install the package only after it boots and passes. A kernel so entered that reaches no
   network or cannot write its root reboots to the default after 300 s, by `tvb-base`'s trial guard.
+- **A kernel entered by `--kernel=` runs the installed release's modules.** A series change to a
+  structure a module shares crashes that module and hangs the reboot (a field added to
+  `struct serdev_device_driver` oopsed `hci_uart`): keep such a module out of every run compared by
+  `module_blacklist=<module>`, or install the build's modules.
 - **kexec doesn't test a boot through U-Boot.** Boot a new kernel through U-Boot once on a box with
   serial attached, before any other box does.
 - **A kernel line comes up on one board first**, every bring-up phase, before a risky change reaches
