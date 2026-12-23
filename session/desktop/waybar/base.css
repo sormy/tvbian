@@ -53,6 +53,10 @@ window#waybar.dock .modules-center {
   padding: 0 4px;
 }
 
+#image.empty {
+  padding: 0;
+}
+
 #taskbar button {
   padding: 0 4px;
   border-radius: 10px;
