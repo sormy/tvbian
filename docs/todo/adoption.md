@@ -29,16 +29,13 @@ two regressions, both traced: LibreELEC's `0137` (declined) and FFmpeg's deinter
 
 - [ ] **ophub's two Rockchip vendor trees, first swept 2026-12-22**: 1,338 commits on
       `rockchip-linux/kernel` `develop-6.1` and `develop-6.12`, the base our vendor kernels build
-      from. The USB Wi-Fi and Bluetooth dongle drivers wait (owner's call). Adopted: 13 MPP fixes on
-      both kernels and the RK3528 `dw_mmc` patch on 6.1 (`patches/linux-vendor-rockchip/ophub/`).
-      `rkvenc2: Fix u32 overflow` is in our tree already in another form (`rkvenc2_calc_timeout_thd`
-      divides before it multiplies). Left:
-      `video: rockchip: mpp: Fix OOB read of trans table on invalid fmt` rewrites
-      `mpp_translate_reg_address`, which Rockchip's `develop` has since reworked around a
-      per-session table; our fallback `trans_info[fmt]` still indexes by an unbounded `fmt`, so the
-      fix is ported to that code, not merged by hunk; boot the `dw_mmc` patch on the 3518 with
-      `sd-uhs-*` kept, to see whether the SH64G still latches; read the rest of the 92 commits on
-      core platform paths.
+      from. The USB Wi-Fi and Bluetooth dongle drivers wait (owner's call). Adopted: 19 MPP fixes on
+      both kernels and the RK3528 `dw_mmc` patch on 6.1 (`patches/linux-vendor-rockchip/ophub/`); 13
+      more are in `develop` already, and so is `rkvenc2: Fix u32 overflow` in another form. All 92
+      commits on core platform paths are read. Left, each a closer look before adopting or
+      declining: `sdhci-of-dwcmshc` sync rkr7.2 (the eMMC's HS200/HS400 clock guard), the S/PDIF
+      `maxburst` 8 to 4, 6.12's fbdev hotplug as a `drm_client`, `phy-rockchip-inno-usb2` sync
+      rkr7.2, and the XRGB/XBGR2101010 cluster formats in `drm: sync from k6.1-rkr6.2`.
 
 - [ ] **`tvb-tm16xx`'s stub recipe kept while an upgrade from before it is supported**: a box on a
       release before 6.1.172-12 still has the real `tvb-tm16xx-modules`, pinned to its kernel; the
