@@ -20,6 +20,7 @@ change, so the budget costs little. `packages/desktop/wlroots` rebuilds Debian's
 | `0010` | an NV12 screencopy filled by the display's writeback                        | not sendable as is             |
 | `0011` | a test commit tells which output layers a plane takes                       | not sent                       |
 | `0012` | the composited content left off the display for a commit                    | not sent                       |
+| `0013` | the lines above a picture in an AFBC buffer skipped                         | TVBian only                    |
 
 `0005` lets a video decoded to AFBC, which the Mali-450 cannot sample, reach the plane that reads
 it: without it wlroots drops the buffer at commit, and the surface keeps its previous one. A texture
@@ -63,3 +64,12 @@ the screen. The package provides `wlroots-layer-tests` (`0000`), which our labwc
 primary plane off. Every other commit shows it again, so a compositor that stops asking has it back;
 one that would need composition for a layer fails rather than show black. The package provides
 `wlroots-hidden-composition` for it.
+
+`0013` is TVBian only: an agreement between `src/va-driver` and this backend by a field made for
+something else, which upstream has no other user for. Rockchip's decoders begin an H.264 or HEVC
+picture 4 lines down its AFBC buffer, and neither VA-API nor linux-dmabuf can say so; Chromium
+showed it 4 lines low. The driver puts the lines, times the pitch, into the byte offset of the
+second plane, which AFBC does not have and Chromium passes on unread. The framebuffer is made as
+much taller and scanned out from below them. A value other than 0 to 16 whole lines is ignored, and
+none reaches KMS, which refuses an offset for a plane that is not there. mpv takes the surface as
+one plane and crops by itself (`patches/mpv/0005`).

@@ -1,0 +1,115 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 10:23:22 -0500
+Subject: [PATCH] backend/drm: skip the lines above a picture in an AFBC buffer
+
+TVBian only: the agreement is between tvb-va-driver and this backend, by a
+field made for something else, and upstream has no other user.
+
+Rockchip's decoders begin an H.264 or HEVC picture 4 lines down its AFBC
+buffer. Neither VA-API nor linux-dmabuf can say so, and Chromium shows
+the buffer from its top: 4 lines of padding, the picture's last 4 lost.
+
+The driver tells the lines by the byte offset of the second plane, which
+AFBC does not have and Chromium passes on unread. Make the framebuffer
+as much taller and scan out from below them. A value that is not a few
+whole lines is ignored.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ backend/drm/fb.c            | 21 +++++++++++++++++++++
+ backend/drm/libliftoff.c    |  2 +-
+ include/backend/drm/fb.h    |  2 ++
+ types/wlr_linux_dmabuf_v1.c |  4 ++--
+ 4 files changed, 26 insertions(+), 3 deletions(-)
+
+diff --git a/backend/drm/fb.c b/backend/drm/fb.c
+index 575f32d..f077f01 100644
+--- a/backend/drm/fb.c
++++ b/backend/drm/fb.c
+@@ -140,6 +140,22 @@ static void poison_buffer(struct wlr_drm_backend *drm,
+ 	wlr_log(WLR_DEBUG, "Poisoning buffer");
+ }
+ 
++// tvb-va-driver tells in how many lines above its picture an AFBC buffer has, as
++// the byte offset of a plane the format does not have. Anything but a few whole
++// lines is not that.
++#define AFBC_LINES_ABOVE_PLANE 1
++#define AFBC_LINES_ABOVE_MAX 16
++
++static uint32_t afbc_lines_above(const struct wlr_dmabuf_attributes *attribs) {
++	uint32_t offset = attribs->offset[AFBC_LINES_ABOVE_PLANE];
++	uint32_t stride = attribs->stride[0];
++	if (attribs->format != DRM_FORMAT_YUV420_8BIT || attribs->n_planes != 1 ||
++			offset % stride != 0 || offset / stride > AFBC_LINES_ABOVE_MAX) {
++		return 0;
++	}
++	return offset / stride;
++}
++
+ static struct wlr_drm_fb *drm_fb_create(struct wlr_drm_backend *drm,
+ 		struct wlr_buffer *buf, const struct wlr_drm_format_set *formats) {
+ 	struct wlr_dmabuf_attributes attribs;
+@@ -185,6 +201,11 @@ static struct wlr_drm_fb *drm_fb_create(struct wlr_drm_backend *drm,
+ 		}
+ 	}
+ 
++	fb->lines_above = afbc_lines_above(&attribs);
++	attribs.height += fb->lines_above;
++	if (attribs.n_planes <= AFBC_LINES_ABOVE_PLANE) {
++		attribs.offset[AFBC_LINES_ABOVE_PLANE] = 0; // KMS refuses one for a plane not there
++	}
+ 	fb->id = get_fb_for_bo(drm, &attribs, handles);
+ 	if (!fb->id) {
+ 		wlr_log(WLR_DEBUG, "Failed to import BO in KMS");
+diff --git a/backend/drm/libliftoff.c b/backend/drm/libliftoff.c
+index f74fedf..8675936 100644
+--- a/backend/drm/libliftoff.c
++++ b/backend/drm/libliftoff.c
+@@ -223,7 +223,7 @@ static bool set_layer_props(struct wlr_drm_backend *drm,
+ 	}
+ 
+ 	uint64_t src_x = to_fp16(src_box.x);
+-	uint64_t src_y = to_fp16(src_box.y);
++	uint64_t src_y = to_fp16(src_box.y + (fb != NULL ? fb->lines_above : 0));
+ 	uint64_t src_w = to_fp16(src_box.width);
+ 	uint64_t src_h = to_fp16(src_box.height);
+ 
+diff --git a/include/backend/drm/fb.h b/include/backend/drm/fb.h
+index 91d0fff..ace3a39 100644
+--- a/include/backend/drm/fb.h
++++ b/include/backend/drm/fb.h
+@@ -10,6 +10,8 @@ struct wlr_drm_fb {
+ 	struct wl_list link; // wlr_drm_backend.fbs
+ 
+ 	uint32_t id;
++	// lines above the picture in a decoder's AFBC buffer
++	uint32_t lines_above;
+ };
+ 
+ bool drm_fb_import(struct wlr_drm_fb **fb, struct wlr_drm_backend *drm,
+diff --git a/types/wlr_linux_dmabuf_v1.c b/types/wlr_linux_dmabuf_v1.c
+index 788dc79..a907f76 100644
+--- a/types/wlr_linux_dmabuf_v1.c
++++ b/types/wlr_linux_dmabuf_v1.c
+@@ -233,7 +233,8 @@ static bool is_arm_afbc(uint64_t modifier) {
+ }
+ 
+ /* Arm's AFBC holds 4:2:0 in one plane, as YUV420_8BIT; a client that knows only
+- * NV12, such as a video decoder's exported surface, lists a second plane too. */
++ * NV12, such as a video decoder's exported surface, lists a second plane too. The
++ * second plane's offset stays: AFBC_LINES_ABOVE_PLANE in the DRM backend. */
+ static void fold_afbc_nv12(struct wlr_dmabuf_attributes *attribs) {
+ 	if (attribs->format != DRM_FORMAT_NV12 || !is_arm_afbc(attribs->modifier)) {
+ 		return;
+@@ -242,7 +243,6 @@ static void fold_afbc_nv12(struct wlr_dmabuf_attributes *attribs) {
+ 		close(attribs->fd[i]);
+ 		attribs->fd[i] = -1;
+ 		attribs->stride[i] = 0;
+-		attribs->offset[i] = 0;
+ 	}
+ 	attribs->n_planes = 1;
+ 	attribs->format = DRM_FORMAT_YUV420_8BIT;
+-- 
+2.56.1
+

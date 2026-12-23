@@ -11,3 +11,4 @@ wlroots/0009-backend-drm-commit-output-layers-alone-without-blocking.patch
 wlroots/0010-screencopy-fill-an-NV12-buffer-through-the-display-s-writeback.patch
 wlroots/0011-backend-drm-tell-which-layers-a-test-commit-would-show.patch
 wlroots/0012-output-leave-the-composited-content-off-the-display.patch
+wlroots/0013-backend-drm-skip-the-lines-above-a-picture-in-an-AFB.patch
