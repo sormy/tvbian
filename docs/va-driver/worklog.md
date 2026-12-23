@@ -1215,3 +1215,19 @@ own V4L2 decoder there with planes on alone: `browser.py`, ten layouts a clip, H
 The heap was tied to resets of the box before kernel `0083`. From CMA, MBAFF H.264 and a JPEG, the
 cases before, decoded three times whole and three times damaged, twice over, and H.264, HEVC, VP9
 and MPEG-2 once over: no reset, every whole decode ending well.
+
+The suite's `va.decode.mpeg4-interlaced` and `va.damage.h264-high` fail on the M20 with or without
+the CMA heap, and did in its reports before it. The driver from before against this one, by hand,
+twice each:
+
+| Check                            | System heap     | CMA             |
+| -------------------------------- | --------------- | --------------- |
+| `mpeg4-interlaced`, worst Y PSNR | 38.7, 38.7 dB   | 38.7, 38.7 dB   |
+| `h264-high`, clean               | 0.46, 0.45 s    | 0.44, 0.42 s    |
+| `h264-high`, `header` 0 to 4     | 4.7 to 16.7 s   | 4.7 to 16.7 s   |
+| `h264-high`, `sparse` 0 to 4     | 14.9 to 16.7 s  | 10.0 to 16.7 s  |
+| a 1080p buffer read by the CPU   | 1195, 1291 MB/s | 1193, 1208 MB/s |
+| H.264 1080p through `hwdownload` | 86.2, 86.8 fps  | 86.5, 86.4 fps  |
+| VP9 1080p through `hwdownload`   | 92.2, 95.4 fps  | 92.0, 95.2 fps  |
+
+A kernel probe on each heap's allocator showed the surfaces come from the one named.
