@@ -63,11 +63,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       client queued back while still a reference included, and a shown reference let go
       (`codec_vp9_show_frame()`) tries no held input again. Next: the module's dynamic debug over
       one noex run, to see which picture holds each buffer when the frame is dropped.
-- [ ] **meson-vdec's VP9 never spins on CAPTURE buffers that are all references**: mainline's
-      `codec_vp9_get_new_frame()` (from `00c43088aa68`) requeues each ready buffer still held as a
-      reference and takes the next, forever when every one is, in the interrupt thread with the
-      codec's lock held. Found by reading, not seen on a box. Next: meson-codecs `0102`, each ready
-      buffer tried once, on the box in build 618d.
 - [ ] **meson-vdec's VP9 shows an existing frame**: `codec_vp9_show_existing_frame()` only logs, and
       `codec_vp9_process_frame()` goes on as for a new frame: it takes a CAPTURE buffer and starts a
       decode with no slice data (read 2026-12-23, not yet run). A stateful decoder hands out the
