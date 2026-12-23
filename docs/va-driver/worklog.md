@@ -1315,3 +1315,33 @@ The 3518D (6.1.172), Chromium, 1080p in AFBC:
 - Rotated, filtered, half opaque and canvas videos show 1.3 to 4.5 s after their page. YouTube at
   2160p stayed in AFBC from its start through full screen; a fade of 2 s goes linear and is back
   some seconds later.
+
+## 2026-12-23: a 4K decoder drained before its first picture
+
+HEVC 4K60 in mpv on the M20 (6.18.70) now and then lost its references about a second into a play,
+the kernel's `Missing L0 reference`, and showed a dark or broken picture for up to half a second.
+Suspected first: `5c3aec25`, whose release of a picture waits for the GPU. Not so: the drivers
+before and after it fail alike, and that wait comes to 24 to 139 ms in a whole 10 s play, 37 ms the
+longest.
+
+By the kernel's `v4l2_qbuf` and `v4l2_dqbuf` events the driver sent `V4L2_DEC_CMD_STOP` 242 ms after
+CAPTURE started, its limit for a quiet decoder at 4K, and the first picture came 101 ms after that.
+From CAPTURE queued to the first picture, through FFmpeg, six plays each:
+
+| Clip        | Idle          | Every core and the GPU busy |
+| ----------- | ------------- | --------------------------- |
+| HEVC 4K     | 219 to 234 ms | 237 to 285 ms               |
+| VP9 4K      | 193 to 216 ms | 203 to 349 ms               |
+| VP9 1080p   | 62 to 74 ms   | not run                     |
+| H.264 1080p | 12 to 17 ms   | not run                     |
+
+Until a session's first picture the limit is now three times as long: 720 ms at 4K, 180 at 1080p.
+Plays of 2.5 s that lost references:
+
+| mpv, limit                     | Without it | With it |
+| ------------------------------ | ---------- | ------- |
+| mpv with `0003`, set to 160 ms | 5 of 5     | 0 of 5  |
+| mpv without `0003`, as shipped | 3 of 20    | 0 of 20 |
+
+Seen once and not explained: references lost 10 s into a play with no new session, the picture dark
+for 0.5 s.

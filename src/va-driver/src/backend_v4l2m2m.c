@@ -36,6 +36,9 @@
 #define SYNC_WAIT_MS 1000
 /* a decoder quiet for twice its slowest 1080p picture, meson's 30 ms, holds it */
 #define QUIET_MS 60
+/* times that before its first picture: meson's takes 74 ms to one at 1080p and 340 at 4K, its
+ * references' memory allocated first */
+#define FIRST_PICTURE_QUIET 3
 #define FULL_HD_PIXELS (1920u * 1080u)
 #define ENCODE_WAIT_MS 2000
 #define PERCENT 100
@@ -72,6 +75,8 @@ struct m2m {
     struct annexb joined;
     /* when the decoder last took a packet or gave anything back */
     uint64_t active_ms;
+    /* CAPTURE gave a picture since it was set up */
+    bool started;
     /* opened after a drain: the old session's references are gone */
     bool lost_references;
     bool announces_size;
@@ -483,6 +488,7 @@ static int setup_capture(struct m2m *m)
         ret = stream(m->fd, &m->capture, true);
     /* the decoder starts now: the setup's own time is no quiet of its */
     m->active_ms = monotonic_ms();
+    m->started = false;
     return ret;
 }
 
@@ -568,6 +574,7 @@ static int take_pictures(struct driver *drv, struct m2m *m, VASurfaceID wanted)
     struct v4l2_buffer buffer;
     int got = 0, ret;
     while (m->capture.streaming && !(ret = dequeue_buffer(m, &m->capture, &buffer, planes))) {
+        m->started = true;
         if ((ret = deliver(drv, m, &buffer, planes[0].bytesused)) < 0)
             return ret;
         got |= planes[0].bytesused && buffer.timestamp.tv_usec == wanted &&
@@ -920,8 +927,9 @@ static int free_capture(struct driver *drv, const struct m2m *m)
 /* a larger picture takes longer: a 4K one, four times a 1080p one's */
 static uint64_t quiet_ms(const struct context *ctx)
 {
+    const struct m2m *m = ctx->engine;
     unsigned pictures = ctx->width * ctx->height / FULL_HD_PIXELS;
-    return QUIET_MS * (pictures > 1 ? pictures : 1);
+    return QUIET_MS * (pictures > 1 ? pictures : 1) * (m->started ? 1 : FIRST_PICTURE_QUIET);
 }
 
 /* the decoder holds pictures until later packets come, which a client waiting on one never sends:
