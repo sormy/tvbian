@@ -27,6 +27,8 @@ found exactly once, or nothing is written.
 12. A video whose decode fails after its first frame is given up (DecoderStream<video>::OnDecodeDone): select a new
    decoder instead, as for a new stream, which goes on from the next key frame; the VA driver fails one to change layout.
 13. VP9Decoder::Decode takes a frame its parser refuses as fatal; before the first key frame, skip one that is none.
+14. OverlayCandidateFactory::FromTextureQuad cuts a clipped candidate to its visible part, which a plane can show, only
+   for protected video: cut every one, or CanHandleCandidate refuses a video a pixel out of view.
 """
 
 import mmap
@@ -66,6 +68,10 @@ CMP_W0_1, CMP_W0_2 = 0x7100041F, 0x7100081F
 LDR_W8_X19, LDR_W8_VP9_STATE = 0xB9400268, 0xB9400A68  # ldr w8, [x19, #8]
 CBZ_W8_THREE_ON = 0x34000068  # cbz w8, three words on: a key frame's type is 0
 CBNZ_W0 = 0x35000000
+CBZ_MASK, CBZ_W8 = 0xFF00001F, 0x34000008
+TBNZ_BIT0_MASK, TBNZ_BIT0 = 0xFFF80000, 0x37000000  # tbnz wN, #0
+MOV_W8_HARDWARE_PROTECTION = 0x52800068  # mov w8, #OverlayPriorityHint::kHardwareProtection
+CLIP_TEST_REACH = 8  # words from the call of FromDrawQuadResource to the test of requires_overlay
 B_GT = 0x5400000C
 MOV_X0, MOV_W2 = 0xAA0003E0, 0x52800002
 LABEL_REACH, SELECTED_REACH, PARSER_REACH = 40, 100, 1200
@@ -623,6 +629,32 @@ def square_rounded_overlays(binary: Binary) -> Patches:
     return {test: (word, b_cond(test, success, NE))}
 
 
+def cut_clipped_overlays(binary: Binary) -> Patches:
+    """HandleClipAndSubsampling, inlined: cbz w8 (requires_overlay) jumps past it to where the priority hint is
+    chosen, whose hardware-protection branch the code within assumes: that goes to the choice a video gets.
+    """
+    from_draw_quad = binary.function_start(next(iter(square_rounded_overlays(binary))))
+    sites = []
+    for call in binary.calls_to(from_draw_quad):
+        for test in range(call + 4, call + 4 * CLIP_TEST_REACH, 4):
+            word, delegated = binary.word(test), binary.word(test - 4)
+            if word & CBZ_MASK != CBZ_W8 or delegated & TBNZ_BIT0_MASK != TBNZ_BIT0:
+                continue
+            hint = branch_target(test, word)
+            again, protected = binary.word(hint), hint + 4
+            if (
+                branch_target(test - 4, delegated) == hint
+                and again & CBZ_MASK == CBZ_W8
+                and binary.word(protected) == MOV_W8_HARDWARE_PROTECTION
+            ):
+                sites.append((test, word, protected, branch_target(hint, again)))
+    test, word, protected, unprotected = only(sites, "FromTextureQuad's clip of protected video")
+    return {
+        test: (word, NOP),
+        protected: (MOV_W8_HARDWARE_PROTECTION, b(protected, unprotected)),
+    }
+
+
 def scissor_to_content_bounds(binary: Binary) -> Patches:
     bounds = only(
         [
@@ -928,6 +960,7 @@ def main(source: str, destination: str) -> None:
         | no_av1(binary)
         | fractional_overlays(binary)
         | square_rounded_overlays(binary)
+        | cut_clipped_overlays(binary)
         | scissor_to_content_bounds(binary)
         | keep_composited_videos(binary)
         | render_muted_audio(binary)

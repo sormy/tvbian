@@ -1,7 +1,7 @@
 # Chromium on GLES 2, video on Wayland overlays
 
 Debian's arm64 Chromium draws in software on a GLES 2 GPU such as the Mali-450 (`lima`), and puts no
-video on a hardware plane. `patch.py` rewrites a copy of the binary in thirteen places, rather than
+video on a hardware plane. `patch.py` rewrites a copy of the binary in fourteen places, rather than
 rebuilding Chromium: a build with Debian's profile-guided optimisation takes hours on a large
 machine, compute a small distribution cannot spend on each upgrade, and without it the binary loses
 that optimisation. Patching keeps Debian's build, its optimisation and its security updates, and
@@ -70,11 +70,16 @@ takes seconds on the box.
 13. **A VP9 decoder may start between key frames.** `VP9Decoder::Decode` takes a frame its parser
     refuses as fatal; before the first key frame, one that is none now ends the buffer, as the
     decoder would drop it anyway. It sits in what 12 leaves of the old block.
+14. **A video partly out of view stays on its overlay.** Viz cuts a clipped candidate to its visible
+    part (`OverlayCandidateFactory::HandleClipAndSubsampling`) for protected video alone; any other
+    kept its clip, which `CanHandleCandidate` refuses, so a video scrolled one pixel out of view was
+    drawn by the GPU, black where it was in AFBC, which the Mali-450 cannot sample. Every NV12 and
+    P010 candidate is now cut.
 
 Each binary patch has its source form in `patches/`, against Chromium's tree at the release
 `patch.py` targets: `0001` is patch 3's, the form sent upstream; `0002` is patch 8's, `0003` patch
-9's, `0004` patch 11's, `0005` patch 12's, `0006` patch 13's; the last two were never compiled.
-Patches 1, 2, 4 to 7 and 10 have none yet.
+9's, `0004` patch 11's, `0005` patch 12's, `0006` patch 13's, `0007` patch 14's; the last three were
+never compiled. Patches 1, 2, 4 to 7 and 10 have none yet.
 
 ## Use
 
@@ -119,6 +124,7 @@ Each site is found from anchors that survive a rebuild:
 | 4     | the `base::Location` `IsDecoderSupportedVideoType`; its callee comparing the codec with 10 |
 | 5     | the `WaylandOverlayDelegation` feature, by its name's relocation; each `IsEnabled`         |
 | 7     | `mov w0, #kFailMaskFilterNotSupported` beside a `b`, and the `b.ne` testing the mask bit   |
+| 14    | a call of patch 7's function; the `tbnz`, `cbz` past the clip to `mov w8, #3`              |
 | 9     | `mov w8, #0x101; strh w8, [x0, …]` before the tracker's 0.3f, `mov x8, #0x999a; movk …`    |
 
 Struct offsets (the clip, the display rect) are read from the function's own loads. Patch 3's cave

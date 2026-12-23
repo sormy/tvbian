@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 00:00:00 +0000
+Subject: [PATCH] viz: cut every clipped video overlay to its visible part
+
+Outside delegated compositing, a clip is baked into a candidate's
+display and uv rects only for protected video, which needs an overlay
+to be shown at all. Any other video keeps its clip_rect, and platforms
+that cannot clip, as Wayland's CanHandleCandidate, refuse it: a video
+scrolled one pixel out of view leaves its plane for the GPU, which on a
+small one drops frames, and which cannot sample some of a decoder's
+layouts at all.
+
+Cut every NV12 and P010 candidate. The source rect lands on whole
+chroma samples, so the picture may shift by less than a pixel of the
+source as the video moves between overlay and composition.
+---
+ .../service/display/overlay_candidate_factory.cc   | 14 ++++++--------
+ 1 file changed, 6 insertions(+), 8 deletions(-)
+
+diff --git a/components/viz/service/display/overlay_candidate_factory.cc b/components/viz/service/display/overlay_candidate_factory.cc
+index d0377af..dfce6ef 100644
+--- a/components/viz/service/display/overlay_candidate_factory.cc
++++ b/components/viz/service/display/overlay_candidate_factory.cc
+@@ -676,8 +676,7 @@ OverlayCandidate::CandidateStatus OverlayCandidateFactory::FromTextureQuad(
+   auto rtn =
+       FromDrawQuadResource(quad, quad->resource_id, y_flipped, candidate);
+   if (rtn == CandidateStatus::kSuccess) {
+-    // Only handle clip rect for required overlays
+-    if (!context_.is_delegated_context && candidate.requires_overlay) {
++    if (!context_.is_delegated_context) {
+       HandleClipAndSubsampling(candidate);
+     }
+ 
+@@ -704,12 +703,11 @@ OverlayCandidate::CandidateStatus OverlayCandidateFactory::FromTextureQuad(
+ 
+ void OverlayCandidateFactory::HandleClipAndSubsampling(
+     OverlayCandidate& candidate) const {
+-  // The purpose of this is to enable overlays that are required (i.e. protected
+-  // content) to be able to be shown in all cases. This will allow them to pass
+-  // the clipping check and also the 2x alignment requirement for subsampling in
+-  // the Intel DRM driver. This should not be used in cases where the surface
+-  // will not always be promoted to an overlay as it will lead to shifting of
+-  // the content when it switches between composition and overlay.
++  // The purpose of this is to let a clipped video pass the clipping check of a
++  // platform that cannot clip overlays, and the 2x alignment requirement for
++  // subsampling in the Intel DRM driver. Protected content needs an overlay to
++  // be shown at all; for the rest, the picture may shift by less than a pixel
++  // of the source when it switches between composition and overlay.
+   if (!candidate.clip_rect)
+     return;
+ 
