@@ -105,8 +105,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       (`mode_config.max_width`/`max_height`, `meson_drv.c:288`, one limit for every plane), so a
       4096x2304 HEVC clip, which the decoder plays, gets no plane on the M20 and drops heavily
       (2026-12-23). That is the driver's figure, not a measured one. Next: the vendor's VD1 and
-      scaler limits on GXL, then a test kernel with the video plane's limit raised past 4096 and the
-      clip played, at the limit and one step past.
+      scaler limits on GXLX2, then a test kernel with the video plane's limit raised past 4096 and
+      the clip played, at the limit and one step past.
 - [ ] **meson-vdec's VP9 holds a decoded picture until the next packet**: the firmware raises no
       interrupt at a picture's end (`codec_vp9.c:1325`), and `codec_vp9_decoded_work()` polls its
       status only for `VP9_DECODE_POLL_MS`, 100 ms (`:1352`), then gives up without a word. A
