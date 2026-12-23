@@ -377,17 +377,18 @@ decoder driver or in the VA driver.
       session may raise its priority: `LimitNICE=0` and `LimitRTPRIO=0`, no `rtkit`, and the user is
       not in the group PipeWire's own limits name (the H313 and the M2 Plus, 2026-12-23). So labwc,
       PipeWire's data loops and whatever Chromium would put ahead run at nice 0 beside the page's
-      threads. With the limits raised Chromium puts its display, media and I/O threads at -8 and
-      PipeWire's loops go real time by themselves; with labwc at -8 too, YouTube 1080p60 on the H313
-      shows 43.7 and 41.7, as shipped 32.7 and 34.4 (2026-12-23, 4 of 10 plays). Next: that nothing
-      starves, sound's underruns, the least that keeps the gain, then `tvb-desktop` sets it.
+      threads. With the limits raised Chromium puts its display, media and I/O threads at -8 by
+      themselves, and on the M2 Plus PipeWire's loops go real time; the H313's and the M20's kernels
+      refuse that to all (`CONFIG_RT_GROUP_SCHED`), so there it is nice alone; with labwc at -8 too,
+      YouTube 1080p60 on the H313 shows 43.7 and 41.7, as shipped 32.7 and 34.4 (2026-12-23, 4 of 10
+      plays). Next: that nothing starves, sound's underruns, the least that keeps the gain, then
+      `tvb-desktop` sets it.
 - [ ] **YouTube's 4K60 on the M2 Plus as fast as before 2026-12-23's driver** (High): 32.7 shown
       with the VA driver installed at 15:26 UTC, 52.1 with the one of the night before, one play
       each, while a local 4K60 clip runs at 59 with both. A commit between `1074cab4` and
       `54e14889`; not `f4d8a9ba`, as the 4K picture is on its plane in AFBC after YouTube's step up.
-      The suspect is `399b9bb9`: once a picture was refused, the driver reads the display's planes
-      four times a second on the decoder's thread, 3.9 ms in the median and 17 at worst on the
-      3518D. Next: a play with `TVB_VA_RESTARTS=0`. Before the next release.
+      Nor `399b9bb9`, which reads the display's planes on the decoder's thread: without its restarts
+      31.8. Next: the builds alternating, each play from a cool start. Before the next release.
 - [ ] **A 4K60 play on the H313 keeps to AFBC from its start** (Medium): in 2 of 5 HEVC plays, each
       the first after a session's start, single pictures came in NV12 every tenth of a second or so
       (6.18.70, 2026-12-23). The cause is unknown.
