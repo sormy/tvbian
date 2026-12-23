@@ -71,7 +71,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       most 8 references. HEVC already sizes its DPB from the SPS, `max_dec_pic_buffering` + 1 + 2 (7
       for a 4K clip). At 4K a compressed buffer is 13 MB at 8 bits, 17 at 10: on the M20 512 MB of
       CMA refused VP9 once (2026-12-23). Next: VP9 4K60 plays with the minimum at 16, 12, 10 and 9,
-      0 dropped and the picture checked.
+      0 dropped and the picture checked. A 4K60 clip plays without drops at 16, 12, 10 and 9; a clip
+      holding eight references has no checksum-right run at any count yet, 16 included, and at 8 the
+      M20 went silent past its watchdog (2026-12-23, after two failed plays in that boot). The
+      minimum never goes under the stream's references plus one, and 16 stays until the checksums
+      pass.
 - [ ] **The M20's empty HDMI port stays "disconnected"**: with nothing plugged in it reads connected
       in 5 of 8 looks half a second apart, with no EDID (6.18.70, 2026-12-23). Six uevents a second
       reach udev, each starts `tvb-front-panel.service`, and in 40 min of uptime systemd took 13 min
