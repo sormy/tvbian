@@ -1231,3 +1231,6 @@ twice each:
 | VP9 1080p through `hwdownload`   | 92.2, 95.4 fps  | 92.0, 95.2 fps  |
 
 A kernel probe on each heap's allocator showed the surfaces come from the one named.
+
+The whole suite on the M20 with `aed62997` (6.18.70, 2026-12-22): 13 FAILs, each one of the 13 of
+the run before it that day, none new.
