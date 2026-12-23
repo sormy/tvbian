@@ -20,18 +20,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
-- [ ] **meson-vdec's VP9 breaks every stream that adapts its probabilities backward**: YouTube's
-      854x480 and 640x360 streams, captured from the page, break in every run on the M20 from
-      picture 2 or 3 on, and later key frames don't heal it (5 of 5 for each of three, 6.18.71 with
-      the VP9 series, 2026-12-23). All seven captured have `frame_parallel_decoding_mode=0` with
-      `refresh_frame_context=1`; the 1280x720 stream that is right in 40 of 40, and every test clip
-      of ours, have it at 1. libvpx clips at 854x480 with that flag alone changed: at 0, 0 of 5
-      right with 1 or 2 tile columns; at 1, 5 of 5, so neither tiles nor width matter. Released
-      6.18.70 breaks the same bytes. Suspect, by reading: `adapt_coef_probs()`'s mode and MV walk
-      ends in a bare `else` (mainline `5e1a33759a57`), so every count past a region's first updates
-      the class0 hp probability instead of its own. Next: meson-codecs `0099` (with `0100`, an
-      intra-only frame adapted as a key frame) on the box, against the seven captures and the libvpx
-      clips.
 - [ ] **meson-vdec's H.264 breaks single pictures in some plays**: on the M20, a 1080p30 clip with 3
       B pictures (x264 veryfast) comes out 150 of 150 with pictures 62, 68, 72, 106 and 110 broken,
       each alone, in 6 of 40 runs on released 6.18.70 by kexec at `cma=768M`, 0 of 30 by a plain
@@ -57,13 +45,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       references don't explain it all. Unexplained. Next: the page and the clip on the hidden-frame
       fix's kernel; whether meson-vdec handles an inter frame of a new size predicting from
       references of the old one, as YouTube steps its size up mid-stream.
-- [ ] **meson-vdec's VP9 keeps a hidden frame while it is a reference**:
-      `codec_vp9_rm_noshow_frame()` frees the first hidden frame as the next one comes and gives its
-      buffer back, asking neither `codec_vp9_is_ref()` nor whether it is `prev_frame`, as the other
-      removal path does; `codec_vp9_sync_ref()` then misses it. FFmpeg's `vp9_v4l2m2m` on 6.18.70, a
-      clip's packets with the show-existing ones taken out: 89 of 90 pictures wrong, 168 "couldn't
-      find VP9 ref"; an ordinary clip, 0 (2026-12-23). Next: keep a hidden frame while it is a
-      reference or `prev_frame`, the same clip against its MD5s.
+- [ ] **meson-vdec's VP9 decodes a stream with hidden frames to its end**: meson-codecs `0092` keeps
+      a hidden frame while it is a reference, and the clips with them come out right, but stop: noex
+      after 41 of 180 pictures, plain8 and eight after 46, through `vp9_v4l2m2m` on 6.18.71 with
+      `0092` to `0100` (2026-12-23), and noex after 33 without `0092`. Suspect, by reading: a hidden
+      picture's buffer goes back to the CAPTURE queue without the held input being tried again
+      (`codec_vp9_show_frame()`). Next: meson-codecs `0101`, the three clips to their end against
+      their MD5s, then eight-ins.
 - [ ] **meson-vdec's VP9 shows an existing frame**: `codec_vp9_show_existing_frame()` only logs, and
       `codec_vp9_process_frame()` goes on as for a new frame: it takes a CAPTURE buffer and starts a
       decode with no slice data (read 2026-12-23, not yet run). A stateful decoder hands out the
@@ -113,18 +101,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       CAPTURE STREAMOFF/ON restarts the codec (`ref_frame_map` reset, 868) and decodes the next
       inter frame with none. Next: after either, inter frames refused, or their pictures marked
       damaged, until a key frame; a clip drained mid-GOP, against its MD5s.
-- [ ] **VP9 on `meson-vdec` misses a frame's header**: the ucode misses a header written while it
-      searches the VIFIFO, since `meson-codecs/0054`. A lost shown frame loses its picture; a lost
-      reference, hidden or shown, leaves its slot stale, so later pictures are wrong until a key
-      frame, with no "couldn't find VP9 ref" line. It is YouTube's broken picture on the M20: its
-      720p VP9 stream raw through `vp9_v4l2m2m` on 6.18.70 raised 997 headers in each of 7 right
-      runs, 996 or 995 in each of 7 wrong ones, each skip where its run breaks (2026-12-23); 1080p
-      loses a picture in 1 run in 6 through VA and 1 in 30 raw, on 6.18.67 and 7.3.8. A client that
-      queues 16 packets broke in 0 of 9 runs, and the same client one packet at a time in 0 of 8,
-      for a reason not known. Next: no search while the parser writes a packet, and a skip counted
-      against the frames queued, marking pictures damaged until the key frame. Fixed when 40 runs in
-      a row are clean with the debug lines on; a client that waits on each picture must not stall
-      either. See the appendix.
 
 ## Medium
 
@@ -361,10 +337,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
-- [ ] **meson-vdec's VP9 allocates its stop frame from CMA each time** ⚡: meson-codecs `0097`
-      writes the frame it stops the search at through a `dma_alloc_coherent()` per frame; on the M20
-      (6.18.71 with the VP9 series, 2026-12-23) one logged `page dumped because: migration failure`
-      from `esparser_queue_vp9_frame()`. Goal: one buffer per session, allocated at start.
 - [ ] **meson-vdec's REQBUFS warned once in the page allocator at 4K**: on the M20, 6.18.70
       (2026-12-22), mpv playing 4K through VA near the end of the desktop suite: one WARNING at
       `mm/page_alloc.c:5387` from `vdec_reqbufs`, then `dma alloc of size 8355840 failed` at 30784
