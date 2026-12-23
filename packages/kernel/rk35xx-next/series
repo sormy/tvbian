@@ -22,6 +22,7 @@ linux-vendor-rockchip/6.12/regulator-pwm-init-voltage-over-boot-on-duty.patch
 linux-vendor-rockchip/6.12/iommu-rockchip-identity-domain-is-no-rk-domain.patch
 linux-vendor-rockchip/6.12/soc-rockchip-mmc-vendor-storage.patch
 linux-vendor-rockchip/drm-rockchip-vop2-esmart-lb-mode-param.patch
+linux-vendor-rockchip/drm-rockchip-vop2-rk3528-cluster-refuse-8x-down.patch
 linux-vendor-rockchip/drm-rockchip-dw-hdmi-rk3528-hpd-at-detect.patch
 linux-vendor-rockchip/drm-rockchip-dw-hdmi-max-bpc-deep-colour.patch
 linux-vendor-rockchip/drm-lima-devfreq-rockchip-opp.patch
