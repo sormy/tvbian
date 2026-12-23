@@ -3442,3 +3442,49 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   hardware reset is neither. The test kernel builds it on.
 - Next run, a test-only `wb-8`: VDIN1 writing a 64x1 window, then the whole frame, ramoops read
   after each reset.
+
+## 2026-12-23 — YouTube's page on 6.18.71 with the VP9 fixes
+
+Kernel 618b (module `bf661ac7f2429180`), by kexec, `cma=768M`, the desktop at 2256x1504, a fresh
+Chromium profile a play, 90 s each, a screenshot every 3 to 4 s.
+
+| Play | Asked of the player | Sizes              | Seen                                  |
+| ---- | ------------------- | ------------------ | ------------------------------------- |
+| a1   | nothing             | 854x480            | 32 pictures, all right                |
+| a2   | 720p60 at 15 s      | 854x480, 1280x720  | 30 pictures, all right, the step too  |
+| a3   | 2160p60 at 15 s     | 640x360, 3840x2160 | right until the step, a spinner after |
+| a4   | nothing             | 854x480            | 35 pictures, all right                |
+| a5   | nothing             | not known          | the box switched itself off           |
+
+- **a3, 2160p60 does not play:** 27 frames in some 25 s, the clock at 9.0 s, then a new start that
+  stood too. 10 migration failures from `vdec_reqbufs`; a2 had 16 and played. The screenshots take 3
+  s of a core each. The cause is unknown; the next probe is the same play with four screenshots, the
+  threads' load and the free memory once a second.
+- **a5, the box off:** its journal ends in order: `cpu-thermal: critical temperature reached` and
+  `HARDWARE PROTECTION shutdown`, 21:33:54 UTC. The trip is at 110 °C.
+
+## 2026-12-23 — it heats up to its shutdown, and the throttling does not hold it
+
+6.18.70, a plain boot, the CPU's sensor read ten times a second, with the four cores once. A run
+ended itself at 100 °C, so the last ten degrees to the shutdown are not recorded.
+
+| Load                                       | Reached                    |
+| ------------------------------------------ | -------------------------- |
+| Four busy cores, 1752 MHz                  | 75 °C in 160 s             |
+| YouTube's page, a screenshot every 2 s     | 93 °C in 207 s, 100 in 496 |
+| The same, the CPU held at 1000 MHz         | 86 °C, level from 110 s on |
+| Cores busy a second, idle a second, 10 min | 85 °C, 71 to 79 later      |
+
+- **The heat is real, not a reading:** no step over 5 °C between two readings in any run, none of
+  them through 23057 changes of the CPU's rate either, which share the sensor's SCPI channel. No
+  SCPI or timeout line in the kernel's log.
+- **The throttling never passes step 4 of 8,** mostly 3 or 4: 1200 or 1000 MHz, at 100 °C as at 88.
+  The tree sets no limit there. Above 93 °C the reading changed between two 100 ms polls in 57 % of
+  them, 999 times up and 997 down, and the step went up and down with it, 2282 times in six minutes.
+- The CPU's cap that held the load at 86 °C is a test, not the cure: the page drops half its
+  pictures with it and without it, for the screenshots.
+
+## 2026-12-23 — a metapackage left on the box
+
+`linux-image-tvb-meson64` 6.18.71-0+local went on the box with a test kernel by a wildcard. The
+default stays 6.18.70. The next baseline puts the package right.
