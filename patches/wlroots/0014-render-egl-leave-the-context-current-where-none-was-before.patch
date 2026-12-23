@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 10:06:28 -0500
+Subject: [PATCH] render/egl: leave the context current where none was before
+
+Each texture import, update and destruction makes the context current
+and then restores what was: for a compositor without GL of its own,
+nothing. Unbinding flushes, which on Panfrost allocates, maps and unmaps
+buffers, and the next call binds the context again.
+
+A caller's own context is restored as before.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ render/egl.c | 18 +++++++-----------
+ 1 file changed, 7 insertions(+), 11 deletions(-)
+
+diff --git a/render/egl.c b/render/egl.c
+index 19868ca..088262b 100644
+--- a/render/egl.c
++++ b/render/egl.c
+@@ -657,6 +657,9 @@ bool wlr_egl_make_current(struct wlr_egl *egl,
+ 		save_context->draw_surface = eglGetCurrentSurface(EGL_DRAW);
+ 		save_context->read_surface = eglGetCurrentSurface(EGL_READ);
+ 	}
++	if (eglGetCurrentContext() == egl->context) {
++		return true;
++	}
+ 	if (!eglMakeCurrent(egl->display, EGL_NO_SURFACE, EGL_NO_SURFACE,
+ 			egl->context)) {
+ 		wlr_log(WLR_ERROR, "eglMakeCurrent failed");
+@@ -675,20 +678,13 @@ bool wlr_egl_unset_current(struct wlr_egl *egl) {
+ }
+ 
+ bool wlr_egl_restore_context(struct wlr_egl_context *context) {
+-	// If the saved context is a null-context, we must use the current
+-	// display instead of the saved display because eglMakeCurrent() can't
+-	// handle EGL_NO_DISPLAY.
+-	EGLDisplay display = context->display == EGL_NO_DISPLAY ?
+-		eglGetCurrentDisplay() : context->display;
+-
+-	// If the current display is also EGL_NO_DISPLAY, we assume that there
+-	// is currently no context set and no action needs to be taken to unset
+-	// the context.
+-	if (display == EGL_NO_DISPLAY) {
++	// Nothing was current: ours stays, as unbinding it flushes and the next
++	// call binds it again
++	if (context->context == EGL_NO_CONTEXT) {
+ 		return true;
+ 	}
+ 
+-	return eglMakeCurrent(display, context->draw_surface,
++	return eglMakeCurrent(context->display, context->draw_surface,
+ 			context->read_surface, context->context);
+ }
+ 
+-- 
+2.56.1
+

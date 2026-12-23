@@ -12,3 +12,4 @@ wlroots/0010-screencopy-fill-an-NV12-buffer-through-the-display-s-writeback.patc
 wlroots/0011-backend-drm-tell-which-layers-a-test-commit-would-show.patch
 wlroots/0012-output-leave-the-composited-content-off-the-display.patch
 wlroots/0013-backend-drm-skip-the-lines-above-a-picture-in-an-AFB.patch
+wlroots/0014-render-egl-leave-the-context-current-where-none-was-before.patch

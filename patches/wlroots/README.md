@@ -21,6 +21,7 @@ change, so the budget costs little. `packages/desktop/wlroots` rebuilds Debian's
 | `0011` | a test commit tells which output layers a plane takes                       | not sent                       |
 | `0012` | the composited content left off the display for a commit                    | not sent                       |
 | `0013` | the lines above a picture in an AFBC buffer skipped                         | TVBian only                    |
+| `0014` | the GL context left bound where none was before                             | not sent                       |
 
 `0005` lets a video decoded to AFBC, which the Mali-450 cannot sample, reach the plane that reads
 it: without it wlroots drops the buffer at commit, and the surface keeps its previous one. A texture
@@ -73,3 +74,10 @@ second plane, which AFBC does not have and Chromium passes on unread. The frameb
 much taller and scanned out from below them. A value other than 0 to 16 whole lines is ignored, and
 none reaches KMS, which refuses an offset for a plane that is not there. mpv takes the surface as
 one plane and crops by itself (`patches/mpv/0005`).
+
+`0014`: each import, update or end of a client's texture binds the GL context and then restores what
+was bound before, in labwc nothing. Unbinding flushes, and on Panfrost a flush allocates, maps and
+unmaps buffers, though a video on a plane is never drawn. Left bound, labwc takes 2.5 ms of CPU a
+frame where it took 3.4, the H313 playing 1080p60 full screen in Chromium (6.18.70, 2026-12-23).
+Another renderer's context is still restored, and a renderer made anew after a GPU reset binds its
+own: tried on the H313 by a preloaded library that reports the reset, as Mesa reports none there.
