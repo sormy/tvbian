@@ -511,12 +511,14 @@ static VAStatus create_surfaces2(VADriverContextP ctx, unsigned format, unsigned
                                  unsigned height, VASurfaceID *ids, unsigned num_surfaces,
                                  VASurfaceAttrib *attribs, unsigned num_attribs)
 {
-    struct creation c = { .fourcc = fourcc_for_gpu(ctx, format) };
+    struct creation c = { 0 };
     VAStatus status = parse_attributes(attribs, num_attribs, &c);
     if (status != VA_STATUS_SUCCESS)
         return status;
     if (format != VA_RT_FORMAT_YUV420 && format != VA_RT_FORMAT_YUV420_10)
         return VA_STATUS_ERROR_UNSUPPORTED_RT_FORMAT;
+    if (!c.fourcc)
+        c.fourcc = fourcc_for_gpu(ctx, format);
     uint64_t compressed = DRIVER(ctx)->compressed_modifier;
     bool takes_linear = !c.modifiers || lists_modifier(c.modifiers, DRM_FORMAT_MOD_LINEAR);
     bool takes_compressed = compressed && lists_modifier(c.modifiers, compressed);
