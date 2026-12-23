@@ -22,6 +22,14 @@
 #include "settings.h"
 #include "v4l2.h"
 
+/* Amlogic's own compressed picture, 8-bit, by meson-vdec's name (meson-codecs 0025): the header of
+ * its scatter layout. Its basic layout is never asked for: written so, it hangs the S905L3. */
+#define V4L2_PIX_FMT_AM_FBC8 v4l2_fourcc('A', 'M', 'F', '8')
+#define AM_FBC8_MODIFIER                                                                           \
+    DRM_FORMAT_MOD_AMLOGIC_FBC(AMLOGIC_FBC_LAYOUT_SCATTER, AMLOGIC_FBC_OPTION_MEM_SAVING)
+/* the layout has no pitch and the display reads none; Wayland's dmabuf protocol refuses 0 */
+#define AM_FBC8_NOMINAL_PITCH 64
+
 #define MAX_BUFFERS 32
 #define OUTPUT_BUFFERS 8
 #define CODED_BUFFER_SIZE (4 << 20)
@@ -70,6 +78,8 @@ struct m2m {
     bool dynamic_resolution;
     /* CAPTURE got no buffer past the decoder's own: pictures are copied out at once */
     bool copies_out;
+    /* the client's surfaces list AM_FBC8_MODIFIER: CAPTURE in it where the stream allows */
+    bool compressed;
     /* the hidden VP9 frames since the last shown one, sent with the next */
     struct vp9_superframe superframe;
     /* when the decoder last took a packet or gave anything back */
@@ -376,6 +386,25 @@ static bool holds_pictures(uint32_t pixelformat)
            pixelformat == V4L2_PIX_FMT_VC1_ANNEX_G;
 }
 
+/* meson lists it for a codec that writes it, once that is chosen */
+static bool writes_fbc(void)
+{
+    struct v4l2_format coded = { .type = V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE,
+                                 .fmt.pix_mp = { .pixelformat = V4L2_PIX_FMT_HEVC,
+                                                 .width = 1920, .height = 1080,
+                                                 .num_planes = 1 } };
+    bool mplane;
+    uint32_t flags;
+    int fd = v4l2_open_coded(V4L2_PIX_FMT_HEVC, true, &mplane, &flags);
+    if (fd < 0)
+        return false;
+    bool listed = mplane && !ioctl(fd, VIDIOC_S_FMT, &coded) &&
+                  v4l2_queue_takes(fd, V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE,
+                                   V4L2_PIX_FMT_AM_FBC8, &flags);
+    close(fd);
+    return listed;
+}
+
 static int m2m_init(struct driver *drv)
 {
     static struct v4l2_candidate kept[NUM_CANDIDATES];
@@ -387,6 +416,7 @@ static int m2m_init(struct driver *drv)
             kept[count++] = m2m_candidates[i];
     drv->offers = offers;
     drv->num_offers = v4l2_offers(kept, count, offers);
+    drv->compressed_modifier = writes_fbc() ? AM_FBC8_MODIFIER : 0;
     return drv->num_offers ? 0 : -ENODEV;
 }
 
@@ -430,9 +460,25 @@ static uint32_t drm_format_of_capture(const struct m2m *m)
         return DRM_FORMAT_NV12;
     case V4L2_PIX_FMT_YUV420M:
         return DRM_FORMAT_YUV420;
+    case V4L2_PIX_FMT_AM_FBC8:
+        return DRM_FORMAT_YUV420_8BIT;
     default:
         return 0;
     }
+}
+
+static bool is_fbc(const struct m2m *m)
+{
+    return pixel_format(m, &m->capture) == V4L2_PIX_FMT_AM_FBC8;
+}
+
+static bool set_capture_format(struct m2m *m, uint32_t pixelformat)
+{
+    if (m->mplane)
+        m->capture.format.fmt.pix_mp.pixelformat = pixelformat;
+    else
+        m->capture.format.fmt.pix.pixelformat = pixelformat;
+    return !ioctl(m->fd, VIDIOC_S_FMT, &m->capture.format);
 }
 
 /* CAPTURE's buffers given back; a picture handed out keeps its own by its dma-buf */
@@ -461,14 +507,11 @@ static int setup_capture(struct m2m *m)
     /* NV12 asked for; a decoder that writes three planes alone, as meson's MJPEG, is taken so,
      * and anything else refused */
     uint32_t nv12 = m->mplane ? V4L2_PIX_FMT_NV12M : V4L2_PIX_FMT_NV12;
-    if (pixel_format(m, &m->capture) != nv12) {
-        if (m->mplane)
-            m->capture.format.fmt.pix_mp.pixelformat = nv12;
-        else
-            m->capture.format.fmt.pix.pixelformat = nv12;
-        if (ioctl(m->fd, VIDIOC_S_FMT, &m->capture.format) < 0)
-            return -errno;
-    }
+    /* a 10-bit stream or another codec's answers in another format, and goes on as NV12 */
+    bool fbc = m->compressed && !m->scaled_width && set_capture_format(m, V4L2_PIX_FMT_AM_FBC8) &&
+               pixel_format(m, &m->capture) == V4L2_PIX_FMT_AM_FBC8;
+    if (!fbc && pixel_format(m, &m->capture) != nv12 && !set_capture_format(m, nv12))
+        return -errno;
     if (!drm_format_of_capture(m))
         return -ENOTSUP;
     ioctl(m->fd, VIDIOC_G_CTRL, &min_buffers);
@@ -517,13 +560,15 @@ static struct engine_picture *picture_of(struct m2m *m, unsigned index)
     *p = (struct m2m_picture){ .m = m, .index = index, .generation = m->generation };
     p->base = (struct engine_picture){
         .drm_format = drm_format_of_capture(m),
-        .modifier = DRM_FORMAT_MOD_LINEAR,
+        .modifier = is_fbc(m) ? AM_FBC8_MODIFIER : DRM_FORMAT_MOD_LINEAR,
         .width = format_width(m, q),
         .height = height,
         .num_objects = objects,
         .release = release_m2m_picture,
     };
-    if (objects == 1) {
+    if (is_fbc(m)) {
+        p->base.plane_pitch[0] = AM_FBC8_NOMINAL_PITCH;
+    } else if (objects == 1) {
         /* single-plane NV12: chroma follows luma in the one buffer */
         p->base.plane_offset[1] = bytes_per_line(m, q, 0) * height;
         p->base.plane_pitch[0] = p->base.plane_pitch[1] = bytes_per_line(m, q, 0);
@@ -557,7 +602,8 @@ static int deliver(struct driver *drv, struct m2m *m, const struct v4l2_buffer *
     if (!bytesused || buffer->flags & V4L2_BUF_FLAG_ERROR || !s)
         return queue_buffer(m, &m->capture, buffer->index, 0, NO_STAMP);
     struct engine_picture *p = picture_of(m, buffer->index);
-    bool copied = m->copies_out || m->held + CAPTURE_RESERVE > m->capture.count;
+    /* a compressed one the CPU cannot read is held always */
+    bool copied = !is_fbc(m) && (m->copies_out || m->held + CAPTURE_RESERVE > m->capture.count);
     if (!copied)
         surface_drop_replaced_backing(drv, s);
     int ret = p ? surface_bind_picture(s, p) : -ENOMEM;
@@ -680,6 +726,8 @@ static int m2m_decode(struct driver *drv, struct context *ctx, const struct anne
     /* taken at the next source change: the first picture's, before CAPTURE exists */
     m->scaled_width = ctx->scaled_width;
     m->scaled_height = ctx->scaled_height;
+    const struct surface *target = surface_of(drv, ctx->target);
+    m->compressed = drv->compressed_modifier && target && target->takes_compressed;
     /* refused rather than decoded wrong, until a picture that predicts from nothing */
     if (m->lost_references && ctx->packet.predicted && held_pictures == HELD_REFUSE)
         return -ENODATA;
@@ -704,7 +752,6 @@ static int m2m_decode(struct driver *drv, struct context *ctx, const struct anne
         return -E2BIG;
     memcpy(m->output.buffers[index].map[0], au->data, au->size);
     /* stamped always: an unstamped packet's pictures all came back at 0 */
-    const struct surface *target = surface_of(drv, ctx->target);
     struct timeval stamp = { .tv_sec = target ? target->begun : 0, .tv_usec = ctx->target };
     if ((ret = queue_buffer(m, &m->output, index, au->size, stamp)) < 0)
         return ret;
@@ -917,7 +964,7 @@ static int free_capture(struct driver *drv, const struct m2m *m)
         const struct m2m_picture *p = s && s->picture && s->picture->release == release_m2m_picture
                                           ? (const struct m2m_picture *)s->picture
                                           : NULL;
-        if (p && !s->picture_exported && p->m == m && p->generation == m->generation)
+        if (p && !is_fbc(m) && !s->picture_exported && p->m == m && p->generation == m->generation)
             ret = surface_ensure_backing(s);
     }
     return ret;

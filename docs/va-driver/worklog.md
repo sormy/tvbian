@@ -1394,3 +1394,29 @@ An ordinary 4K clip, each picture synced before the next, sometimes goes wrong t
 from the 17th picture on, after a drain, as the decoder held a picture back for 340 ms and more;
 some for 15 pictures from the 112th on, with no drain, the old driver's included. Neither is
 explained.
+
+## 2026-12-23: Amlogic's compression in the VA driver
+
+On 6.18.71 with meson-codecs `0091`, which keeps a compressed picture's body in its CAPTURE buffer,
+the M20's decoder writes `AMF8` for a client whose surfaces list the modifier: 8-bit HEVC and VP9,
+scaled or 10-bit ones stay NV12. HEVC and VP9 4K60 in the desktop drop 23 to 45 frames in the first
+3 s, then none. With free memory overwritten all the time, seeks, closes, kills and pauses showed no
+wrong picture in 3275 reads on 6.18.71, 143 on 6.18.70, whose decoder frees the body at a stop. The
+driver does not check for it: driver and kernel ship together.
+
+The body needs CMA in one piece, 12.8 MB at 4K. At `cma=640M` one of 22 was refused with 99 MB free,
+the largest run 12.0. The change from NV12 to compressed holds both decoders' buffers for a moment.
+Lowest free, in MB, one play each:
+
+| Desktop, 4K60 clip     | `cma=512M` | `cma=640M` |
+| ---------------------- | ---------- | ---------- |
+| 2256x1504, HEVC        | 78         | 125        |
+| 2256x1504, HEVC 10-bit | 120        | 147        |
+| 2256x1504, VP9         | 81         | 90         |
+| 3840x2160, HEVC        | 105        | 87         |
+| 3840x2160, HEVC 10-bit | 119        | 147        |
+| 3840x2160, VP9         | 54         | 143        |
+
+At 512 HEVC on the 3840x2160 desktop got 10 of its 22 buffers. Chromium with YouTube at 4K60 and
+four more tabs had 517 MB available at the least at 512, 496 at 640, no swap to speak of and no
+kill.
