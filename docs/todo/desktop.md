@@ -369,12 +369,13 @@ decoder driver or in the VA driver.
       buffer (`0005`). At 3840x2160 it shows 28.5 and 40.1, under 5 before, the CPU at 86 to 97 %.
       In a window, 27 to 30, and on a 3:2 panel the glow behind the video is in sight and still
       costs its redraws, and the window's rounded corners keep the video off its plane. At 3840x2160
-      the first 25 s of a play show 26 to 53, with a dip to 33 after 10 s while the CPU has 1.6
-      cores to spare, its cause unknown.
-- [ ] **A paused video keeps its plane through a screen capture** (Medium): in Chromium an AFBC or
-      4K video loses it once a capture ends, black: 4 of 10 on the H313, 3 of 34 with labwc's sooner
-      retry (`eeef268e`), none of them a refused plane, so not its cure (2026-12-23). Without a
-      capture 3 of 30 on the M2 Plus that morning, none of 154 since.
+      the first 25 s of a play show 26 to 53, with 3.5 to 3.9 of the 4 cores busy in the slow
+      patches, by the page's script or by the video arriving over Wi-Fi; one dip to 26 to 28 at the
+      same moment of each play is not explained, and a lower priority for the script's threads does
+      not change it.
+- [ ] **YouTube in a window on the M2 Plus's 4K screen without a display underrun** (High): VOP2
+      logs `POST_BUF_EMPTY` hundreds of times (6.1.172, 3840x2160, 2026-12-23), none in a
+      full-screen play. Whether it shows, and which planes are on then, is not measured.
 - [ ] 👤 **The M2 Plus's desktop with a hardware pointer** (Low): `art`'s
       `~/.config/labwc/environment` there, a copy of our settings of 2026-11-23, still has
       `WLR_NO_HARDWARE_CURSORS=1`, so labwc draws the pointer and composes while it shows. If nobody
@@ -387,8 +388,9 @@ decoder driver or in the VA driver.
       Chromium's drawing for the rest of the play. Not reproduced on demand; the cause is unknown.
       Five that day, all in YouTube plays.
 - [ ] **Panfrost on the H313 without a scheduler timeout** (Medium): `gpu sched timeout, js=0` four
-      times on 2026-12-23 in YouTube plays, the CPU at 95 to 99 % (6.18.70). Whether the job is over
-      500 ms or its end is seen late is not measured.
+      times on 2026-12-23 in YouTube plays, the CPU at 95 to 99 % (6.18.70). One traced: a job of
+      Chromium's ran alone for 520 ms at 600 MHz until the timeout, the job before it 88 ms, where
+      99 % end within 10.5. Why it ran on is unknown.
 - [ ] **`grim` sees the video of a full-screen page** (Low): on the RK3528 its image is black where
       an AFBC video is, the page's text there; right on the H313, whose video was linear
       (2026-12-23).
@@ -417,8 +419,11 @@ decoder driver or in the VA driver.
       three processes, 20 % the page's compiling and garbage, 16 % its script, 11 % the decoder's
       thread, 5 % labwc. A frame costs 35 wakeups and 61 thread switches. No gain, one play each,
       against 37 of 60: `--disable-low-end-device-mode`, IPC straight to the compositor,
-      `NoCompositorFrameAcks`. The CPU runs at stock's top for its bin, 1344 MHz. Next: V8's heap
-      flags, then the costliest hops.
+      `NoCompositorFrameAcks`. The CPU runs at stock's top for its bin, 1344 MHz. Nor V8's heap
+      flags: 35.7 and 38.8 against 37.7 twice. Of the 61 switches 35 hand work over and 24 are
+      threads pushed off a busy core. The costliest hops outside the page's script, a decoded frame:
+      the decoder's thread 4.6 ms, the browser process to labwc 2.1, Chromium's compositor to the
+      page's 1.8. Next: what the decoder's thread does in 4.6 ms, the engine decoding.
 - [ ] **YouTube's full screen takes its full-screen layout**: on the M2 Plus on next2 its button
       fills the screen with the watch page, sidebar beside the video, and Chromium composites the
       video, 25 a second for 1080p60. 👤 Whether a person's click shows the same. Its button pressed
