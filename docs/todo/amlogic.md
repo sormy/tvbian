@@ -65,6 +65,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **meson-vdec's VP9 CAPTURE minimum follows the stream**: GXL's and GXLX's VP9 ask 16 buffers
+      whatever the stream holds, in two places (`min_buffers` in `vdec_platform.c`, and the DPB of
+      16 `codec_vp9.c` reports at the header), and a client adds its own, 22 in all. VP9 holds at
+      most 8 references. HEVC already sizes its DPB from the SPS, `max_dec_pic_buffering` + 1 + 2 (7
+      for a 4K clip). At 4K a compressed buffer is 13 MB at 8 bits, 17 at 10: on the M20 512 MB of
+      CMA refused VP9 once (2026-12-23). Next: VP9 4K60 plays with the minimum at 16, 12, 10 and 9,
+      0 dropped and the picture checked.
 - [ ] **The M20's empty HDMI port stays "disconnected"**: with nothing plugged in it reads connected
       in 5 of 8 looks half a second apart, with no EDID (6.18.70, 2026-12-23). Six uevents a second
       reach udev, each starts `tvb-front-panel.service`, and in 40 min of uptime systemd took 13 min
