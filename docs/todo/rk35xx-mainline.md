@@ -32,6 +32,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **rocket keeps a core's slot across unbind and rebind**: `rocket_probe()` puts a core at
+      `num_cores` and `rocket_remove()` only decrements it, so on a multi-core NPU (RK3588)
+      unbinding core 0 and binding it again overwrites a live core's slot and a second unbind oopses
+      in `drm_sched_fini` (Armbian's `rk3588-npu-dvfs-v2`, mail 1, which also stops `rocket_open()`
+      using a stale `cores[0].dev`). In next2 since mainline's rocket; the fix rides on the NPU v18
+      port in `adoption.md`, or is ported alone onto v14.
 - [ ] **next2's clock subunit built in, for the RK3562 GMAC**: `CONFIG_ROCKCHIP_CSU=m` with
       `CONFIG_DWMAC_ROCKCHIP=y` (`packages/kernel/rk35xx-next2/config/fragment`), so
       `rockchip_csu.h`'s `IS_REACHABLE` stubs the calls Armbian's `rk3562-0005` GMAC adds. Set it
