@@ -16,7 +16,9 @@ Debian. We carry only what upstream can't know.
 - **Boards stay downstream.** A patch to an upstream that takes patches is sendable as it stands:
   one change, its project's style (`checkpatch.pl --strict` for the kernel), a `Signed-off-by`. A
   fix to a carried patch is folded into it. Imported code stays as its source wrote it.
-  Vendor-kernel patches have no upstream path: the least code that is correct on our boxes.
+  Vendor-kernel patches have no upstream path: the least code that is correct on our boxes. A patch
+  that works around a fault instead of fixing it has `quirk` in its name. A patch never to be sent
+  is marked `TVBian only` in its README, with why.
 
 | Where                       | Holds                                                          |
 | --------------------------- | -------------------------------------------------------------- |

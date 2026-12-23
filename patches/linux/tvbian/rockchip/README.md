@@ -25,7 +25,7 @@ A row naming Armbian's or LibreELEC's patch points at `../../armbian/rockchip/` 
 | `arm64-dts-rk3528-media-display.patch`                     | SoC block descriptions                                                                                          |
 | `arm64-dts-rk3528-dfi.patch`                               | PMU GRF and DDR monitor nodes                                                                                   |
 | `arm64-dts-rk3528-reboot-mode.patch`                       | The PMU GRF's reboot-mode child, with mainline's modes                                                          |
-| `arm64-dts-rk3528-reboot-mode-ours.patch`                  | Downstream: `reboot maskrom`                                                                                    |
+| `arm64-dts-rk3528-reboot-mode-ours.patch`                  | TVBian only: `reboot maskrom`                                                                                   |
 | `arm64-dts-rk3528-gpu-grf.patch`                           | The GPU GRF node                                                                                                |
 | `arm64-dts-rk3528-gpu-bus-clock.patch`                     | GPU bus at 498 MHz                                                                                              |
 | `arm64-dts-rk3528-dmc.patch`                               | The DMC node and its table                                                                                      |
@@ -192,7 +192,7 @@ A row naming Armbian's or LibreELEC's patch points at `../../armbian/rockchip/` 
 | `devfreq-rockchip-dfi-ddr3.patch`                          | The DFI counts DDR3                                                                                             |
 | `devfreq-skip-suspended-device.patch`                      | No rate change while suspended; the chosen one set at resume                                                    |
 | `devfreq-rk3528-dmc.patch`                                 | RK3528 DDR scaling                                                                                              |
-| `devfreq-rk3528-dmc-hold-rate.patch`                       | Downstream: the loader's DDR rate alone, until a BL31 changes it safely                                         |
+| `devfreq-rk3528-dmc-hold-rate.patch`                       | TVBian only: the loader's DDR rate alone, until a BL31 changes it safely                                        |
 
 The media, thermal, display and original binding patches were imported from
 [W132D Linux](https://github.com/zte-cloud-computer/w132d-linux-mainline), commit
@@ -345,7 +345,7 @@ series first.
 - `arm64-dts-rk3528-gpu-bus-clock`: a rate set in the tree, to be argued from the datasheet
 - `bluetooth-hci-h4-aic8800-bdaddr`: for a chip whose driver is out of tree
 
-**Stays downstream**: `arm64-dts-rk3528-reboot-mode-ours`, codes mainline does not name;
+**TVBian only**: `arm64-dts-rk3528-reboot-mode-ours`, codes mainline does not name;
 `devfreq-rk3528-dmc-hold-rate`, a firmware fault's workaround; boards stay downstream (`AGENTS.md`):
 `media-rc-keymaps-h96max-m2-plus`, `-r69-1`, `-hk1-rbox-k8s`, `-h96max-rk3528`; and
 `dt-bindings-vendor-prefixes-seekwave` with `dt-bindings-seekwave`, a binding for an out-of-tree

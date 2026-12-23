@@ -17,7 +17,7 @@ They are kept to send upstream.
 | `0006` | sunxi: the Bluetooth address on the tree's `bluetooth0` alias                   |
 | `0007` | sunxi: a GPIO key held at power-on enters FEL                                   |
 | `0008` | sunxi: the eMMC stays `mmc1` when the board tree aliases it `mmc2`              |
-| `0009` | `dtx`: the box's stock tree, translated at boot; ours alone, no upstream path   |
+| `0009` | `dtx`: the box's stock tree, translated at boot; TVBian only                    |
 | `0010` | RK3528 generic: the SARADC enabled, so the download key can be read             |
 
 `libfdt.i_shipped` guards every other Python 2 call behind `PY_VERSION_HEX`; these two were missed.
