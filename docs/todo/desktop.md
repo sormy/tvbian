@@ -379,9 +379,13 @@ decoder driver or in the VA driver.
 - [ ] **A 4K60 play on the M20 stays compressed to its end** (Medium): with free memory filled by
       the page cache, labwc withdrew the FBC layouts mid-play in 1 of 8 VP9 plays, and mpv went on
       in NV12, dropping frames to the end of the clip (6.18.71, 2026-12-23). The cause is unknown.
-- [ ] **YouTube in a window on the M2 Plus's 4K screen without a display underrun** (High): VOP2
-      logs `POST_BUF_EMPTY` hundreds of times (6.1.172, 3840x2160, 2026-12-23), none in a
-      full-screen play. Whether it shows, and which planes are on then, is not measured.
+- [ ] **A 4K video in a small window on a 4K60 screen without a display underrun on the RK3528**
+      (High): on the M2 Plus (6.1.172, 2026-12-23) Cluster0 underruns once an AFBC video is shrunk
+      too far down, 1,700 to 5,400 times a second: past 5.3 times on a clip that compresses well,
+      past 3.6 on noise. YouTube at 2160p in its window, 767x431, is there. The kernel refuses only
+      from 8 times. The first limit is about 2,760 source pixels a microsecond of an output line,
+      the second memory traffic. The kernel's part: to refuse by the rate, and to see whether the
+      display's memory priority can rise. What the picture looks like then is not known.
 - [ ] 👤 **The M2 Plus's desktop with a hardware pointer** (Low): `art`'s
       `~/.config/labwc/environment` there, a copy of our settings of 2026-11-23, still has
       `WLR_NO_HARDWARE_CURSORS=1`, so labwc draws the pointer and composes while it shows. If nobody
