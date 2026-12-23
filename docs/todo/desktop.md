@@ -406,11 +406,11 @@ decoder driver or in the VA driver.
       times in 9 hours on 2026-12-23 (6.18.70), in YouTube plays: a fragment job of Chromium's that
       never ends. In both dumps it is the same surface, about 380 small quads into 2304x1088 of
       plain RGBA, no video in it, and the job's own header says it was done while its slot stays
-      active: the end was never signalled. The flush at the job's end is the suspect, not measured.
-      Not the GPU's rate changes (one came at a fixed 600 MHz), not memory (821 and 863 MB free).
-      Next: a test kernel that cleans without invalidating at the end and logs `GPU_STATUS` and
-      `L2_READY` at the timeout; `PAN_MESA_DEBUG=sync` in Chromium, as one submitted chain never ran
-      either.
+      active: the end was never signalled. Not the GPU's rate changes (one came at a fixed 600 MHz),
+      not memory (821 and 863 MB free). The suspect, not measured: Arm's erratum TTRX_921, evictions
+      lost when the shader cores power down; Arm's driver flushes the L2 before each power-down,
+      panfrost doesn't, and here the GPU powers down several times a second. Next: plays with it
+      kept on (`power/control`), then `PAN_MESA_DEBUG=nocrc` and `sync`.
 - [ ] **`grim` sees the video of a full-screen page** (Low): on the RK3528 its image is black where
       an AFBC video is, the page's text there; right on the H313, whose video was linear
       (2026-12-23).
