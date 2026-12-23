@@ -85,12 +85,17 @@ The order to a desk worth announcing, each step done before the next:
       row above.
 - [ ] **Falkon's first window sooner** (Low): 10 s.
 - [ ] **A video on a display plane on Amlogic** (High): `tvb-desktop` turns wlroots' libliftoff
-      interface on for VOP2 and sun4i's DE3, not here: on by default once a person has seen the
-      picture, the item below. With it on the M20 (6.18.70, 2026-12-22, 2256x1504) passes 28 of 30
-      Chromium plays at 1080p60, 6 of 30 without, and mpv drops none after 3 s.
-- [ ] 👤 On the M20, `/root/planes-on` as root, then `Videos/test-1080p60.mp4` in mpv in a window
-      and full screen: its picture smooth and not black, the pointer and another window over it.
+      interface on for VOP2 and sun4i's DE3, not here: on by default once its picture is proved
+      right, by the VPP's pixel probe: in work. With it on the M20 (6.18.70, 2026-12-22, 2256x1504)
+      passes 28 of 30 Chromium plays at 1080p60, 6 of 30 without, and mpv drops none after 3 s.
+- [ ] 👤 **The M20's 1080p video on its plane, seen once** (Low): with a TV on it, `/root/planes-on`
+      as root (the desktop restarts and logs in), then `Videos/test-1080p60.mp4` in mpv in a window
+      and full screen: smooth and not black, the pointer and another window over it.
       `/root/planes-off` undoes it.
+- [ ] 👤 **The desk's look chosen** (Low): WhiteSur, macOS's, as now, or a neutral one from Debian,
+      Adwaita with Papirus icons: dark and light either way, title bars and dock with it. The owner
+      does not need macOS copied (2026-12-22). For Adwaita: no theme package of ours, icons of 187
+      MB; on the 3518D GTK and Qt apps draw alike in both.
 - [ ] **Chromium's small 4K video smooth on the H313** (Low): shown since 2026-12-22, linear and
       drawn by the GPU, at 10 to 18 of 60 a second in the 160 px player and in a page, where memory
       runs short.
