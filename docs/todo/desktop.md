@@ -378,8 +378,10 @@ decoder driver or in the VA driver.
 - [ ] **YouTube's 4K60 on the M2 Plus as fast as before 2026-12-23's driver** (High): 32.7 shown
       with the VA driver installed at 15:26 UTC, 52.1 with the one of the night before, one play
       each, while a local 4K60 clip runs at 59 with both. A commit between `1074cab4` and
-      `54e14889`; the suspect is `f4d8a9ba`, linear up to 1080p, where YouTube starts before it
-      steps up. Before the next release.
+      `54e14889`; not `f4d8a9ba`, as the 4K picture is on its plane in AFBC after YouTube's step up.
+      The suspect is `399b9bb9`: once a picture was refused, the driver reads the display's planes
+      four times a second on the decoder's thread, 3.9 ms in the median and 17 at worst on the
+      3518D. Next: a play with `TVB_VA_RESTARTS=0`. Before the next release.
 - [ ] **A 4K60 play on the H313 keeps to AFBC from its start** (Medium): in 2 of 5 HEVC plays, each
       the first after a session's start, single pictures came in NV12 every tenth of a second or so
       (6.18.70, 2026-12-23). The cause is unknown.
