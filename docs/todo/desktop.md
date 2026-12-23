@@ -84,11 +84,9 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **Lean on the M2 Plus**: only what the desk needs started at login, measured against the 1080p
       row above.
 - [ ] **Falkon's first window sooner** (Low): 10 s.
-- [ ] **mpv plays 10-bit video on the RK3528 in 10 bits, without drops** (High): `NV15` straight to
-      the plane, none dropped once playing at 1080p60 and 4K30 in HEVC, mpv at 23 to 30 % of a core,
-      where our driver's narrowing to 8 bits by the CPU dropped 86 of 480 and 116 of 240 in VP9 (the
-      3518D, 2026-12-23). To land. Then 4K60, 150 to 240 dropped a play: HEVC decodes at 1.01 times
-      real time so; next: `YU10`, the same in AFBC.
+- [ ] **mpv plays 10-bit VP9 at 4K60 on the RK3528 without drops** (Medium): 316 of 600 dropped (the
+      3518D, 6.1.172, 2026-12-23): in `NV15` the engine decodes 55 a second. HEVC at 4K60, and both
+      at 1080p60 and 4K30, drop none, in 10 bits on the plane. Next: `YU10`, the same in AFBC.
 - [ ] **The 3518D holds through 10-bit video** (Low): it hung once, silent for 11 minutes, on the
       fourth 10-bit clip in a row (6.1.172, builds of ours unshipped, 2026-12-23); 70 more plays,
       750 times the plane on and off a size and four boots were clean. Closed by a night of the same
@@ -101,13 +99,11 @@ The order to a desk worth announcing, each step done before the next:
       second at 1080p60. HEVC Main10 is refused with error 4. Next: `NV15` to the plane under
       Chromium's P010, and the RGA's NV12 for a picture that must be drawn. The RGA makes 200 of
       those a second at 1080p, 51 at 4K.
-- [ ] **AFBC pictures at their own line on the RK3528** (High): H.264 and HEVC, in Chromium on the
-      3518D and in mpv at 4K on the M2 Plus, are shown 4 lines low: 4 lines of padding on top, the
-      last 4 lost, on 288 edges of 288 (2026-12-23); VP9 is exact. MPP begins its AFBC picture 4
-      lines down, and VA-API has no field to say so. MPP fixes those lines by codec, and AFBC's
-      blocks of 16 lines allow no such plane offset. In work: mpv beginning its crop there, H.264
-      and HEVC decoded linear where that keeps the rate, then Chromium's visible rectangle for 4K
-      HEVC.
+- [ ] **4K HEVC in Chromium at its own line on the RK3528** (High): it is shown 4 lines low, 4 lines
+      of padding on top and the last 4 lost (the 3518D, 2026-12-23): MPP begins its AFBC picture 4
+      lines down, and VA-API has no field to say so. H.264, everything up to 1080p and mpv are
+      right. Linear is no way out: 52 a second at 4K60, 59 in AFBC. Next: a surface 4 lines taller,
+      Chromium's visible rectangle from line 4.
 - [ ] **A drawn video shows from its first picture** (Low): it is black until the next key frame, a
       paused one until it plays, and one of two videos of a size for good, if the other is on a
       plane.
@@ -397,7 +393,8 @@ decoder driver or in the VA driver.
       Plus (6.1.172) logged `gp task error int_state=0 status=2a` within five minutes, one an MMU
       page fault half an hour before (2026-12-23). After the last one the kernel dropped all of
       Chromium's drawing for the rest of the play. Not reproduced on demand; the cause is unknown.
-      Five that day, all in YouTube plays.
+      Five that day, all in YouTube plays. The 3518D logged an MMU page fault twice that day, each
+      once in a whole `desktop.py` run, and went on drawing.
 - [ ] **Panfrost on the H313 without a scheduler timeout** (Medium): `gpu sched timeout, js=0` four
       times on 2026-12-23 in YouTube plays, the CPU at 95 to 99 % (6.18.70). One traced: a job of
       Chromium's ran alone for 520 ms at 600 MHz until the timeout, the job before it 88 ms, where
