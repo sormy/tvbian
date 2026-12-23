@@ -135,6 +135,13 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   NV15 as it is, uncopied, as `DRM_FORMAT_NV15`; a surface without a picture yet is exported so too,
   black, as mpv asks by it which format it will get. Separate layers, derive and images go through
   the same unpacking into P010. Lima cannot sample P010 either way.
+- **A client that names no pixel format gets what its GPU reads**: Chromium asks for a 10-bit
+  surface and draws some videos itself, and a picture the GPU cannot read is black. The box's GPU
+  driver is asked, once, whether it takes P010 (`gbm_device_is_format_supported`): on Panfrost such
+  a surface is P010, on Lima NV12, each picture narrowed. A 10-bit config also answers
+  `VA_RT_FORMAT_YUV420`, without which Chromium refuses HEVC Main 10. Its frame pool must take NV12
+  back for the P010 it asked for, which `chromium-gles2`'s patch 16 sees to: without it each frame
+  stays allocated, up to the bound below.
 - **Memory a client brings gets every picture**: it is never dropped for an engine's own buffer, as
   the driver's own is while no client has seen it.
 - **What clients ask for (host, the CPU engine):** FFmpeg and mpv `--hwdec=vaapi-copy` take P010

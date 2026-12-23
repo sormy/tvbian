@@ -1,7 +1,7 @@
 # Chromium on GLES 2, video on Wayland overlays
 
 Debian's arm64 Chromium draws in software on a GLES 2 GPU such as the Mali-450 (`lima`), and puts no
-video on a hardware plane. `patch.py` rewrites a copy of the binary in fourteen places, rather than
+video on a hardware plane. `patch.py` rewrites a copy of the binary in sixteen places, rather than
 rebuilding Chromium: a build with Debian's profile-guided optimisation takes hours on a large
 machine, compute a small distribution cannot spend on each upgrade, and without it the binary loses
 that optimisation. Patching keeps Debian's build, its optimisation and its security updates, and
@@ -82,11 +82,17 @@ takes seconds on the box.
     gathered so far as it reaches a layer that wholly covers it: opaque by its frames, on its
     target's own effect, upright, not 3D sorted. A copy or a cached pass keeps its damage. Where the
     layer leaves bars, or in a window, the light is seen and redraws as before.
+16. **A 10-bit video's frames are reused where the driver gives them in 8 bits.** The VA driver
+    answers Chromium's request for P010 with NV12 where the GPU reads no P010.
+    `PlatformVideoFramePool::OnFrameReleased` takes a frame back only in the format asked for, so
+    none was reused and each stayed allocated: 4 MB a frame at 1080p60, a 2 GB box out of memory in
+    seconds. It now also takes a frame whose lines are as long as those the pool was allocated with.
+    What notices a stream's new format, in `Initialize`, is untouched.
 
 Each binary patch has its source form in `patches/`, against Chromium's tree at the release
 `patch.py` targets: `0001` is patch 3's, the form sent upstream; `0002` is patch 8's, `0003` patch
-9's, `0004` patch 11's, `0005` patch 12's, `0006` patch 13's, `0007` patch 14's, `0008` patch 15's;
-the last four were never compiled. Patches 1, 2, 4 to 7 and 10 have none yet.
+9's, `0004` patch 11's, `0005` patch 12's, `0006` patch 13's, `0007` patch 14's, `0008` patch 15's,
+`0009` patch 16's; the last five were never compiled. Patches 1, 2, 4 to 7 and 10 have none yet.
 
 ## Use
 
@@ -134,6 +140,7 @@ Each site is found from anchors that survive a rebuild:
 | 14    | a call of patch 7's function; the `tbnz`, `cbz` past the clip to `mov w8, #3`              |
 | 9     | `mov w8, #0x101; strh w8, [x0, …]` before the tracker's 0.3f, `mov x8, #0x999a; movk …`    |
 | 15    | the loop's seven words from a layer's target to its tracker; `OcclusionTracker`'s own test |
+| 16    | the trace event `PlatformVideoFramePool::OnFrameReleased`; its caller's 14-word test       |
 
 Struct offsets (the clip, the display rect) are read from the function's own loads. Patch 3's cave
 goes in the longest run of zero words in `.text`, the alignment before V8's embedded blob, once no
@@ -143,6 +150,7 @@ like padding elsewhere are the targets of failed `CHECK`s.
 
 | Debian build               | Result                                               |
 | -------------------------- | ---------------------------------------------------- |
+| `156.0.8078.159-1~deb13u1` | every site                                           |
 | `156.0.8078.129-1~deb13u1` | every site                                           |
 | `156.0.8078.114-1~deb13u1` | every site                                           |
 | `156.0.8078.108-1~deb13u1` | patches 1–6; 7 not tried                             |

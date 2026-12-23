@@ -6,6 +6,7 @@ Build-Depends: debhelper-compat (= 13),
  pkgconf,
  libva-dev,
  libdrm-dev,
+ libgbm-dev,
  librockchip-mpp-dev,
 # make check: the CPU test engine on FFmpeg's decoders, run by the clients a box runs
  libavcodec-dev <!nocheck>,

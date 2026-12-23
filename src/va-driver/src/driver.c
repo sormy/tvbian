@@ -179,8 +179,9 @@ static bool decodes_scaled(const struct backend *b, const struct config *config)
 static unsigned attribute_value(const struct backend *b, const struct config *config,
                                 VAConfigAttribType type)
 {
+    /* an NV12 surface takes a 10-bit picture narrowed */
     if (type == VAConfigAttribRTFormat)
-        return config->rt_format;
+        return config->rt_format | VA_RT_FORMAT_YUV420;
     if (type == VAConfigAttribDecProcessing)
         return decodes_scaled(b, config) ? VA_DEC_PROCESSING : VA_DEC_PROCESSING_NONE;
     if (type == VAConfigAttribMaxPictureWidth && config->offer->max_width)

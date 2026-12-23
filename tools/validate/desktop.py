@@ -66,22 +66,29 @@ BANDS_FILTER = (
     "drawbox=y=ih-32:h=32:color=blue:t=fill,scale=out_color_matrix=bt709:out_range=tv,"
     "format=yuv420p"
 )
+# the quadrants again for a stream that changes its depth, the 10-bit part mirrored to tell it by
+UPRIGHT, MIRRORED = "upright-8bit.mp4", "mirrored-10bit.mp4"
+MIRRORED_FILTER = QUADRANTS_FILTER.replace("format=yuv420p", "hflip,format=yuv420p10le")
+SEGMENT = ["-t", "4", "-tag:v", "hvc1", "-movflags", "frag_keyframe+empty_moov+default_base_moof"]
 BT709 = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
 
 
 def make_pictures() -> None:
     """The still clips a check knows the colours of."""
-    for name, source, encoder in (
-        (QUADRANTS, QUADRANTS_FILTER, "h264"),
-        (RAMP, RAMP_FILTER, "hevc10"),
-        (BANDS, BANDS_FILTER, "hevc"),
+    for name, source, encoder, muxing in (
+        (QUADRANTS, QUADRANTS_FILTER, "h264", []),
+        (RAMP, RAMP_FILTER, "hevc10", []),
+        (BANDS, BANDS_FILTER, "hevc", []),
+        (UPRIGHT, QUADRANTS_FILTER, "hevc", SEGMENT),
+        (MIRRORED, MIRRORED_FILTER, "hevc10", SEGMENT),
     ):
         path = CLIPS / name
         if path.exists():
             continue
-        encode = [*BT709, "-color_range", "tv", *ENCODERS[encoder], "-g", "120", str(path)]
+        encode = [*BT709, "-color_range", "tv", *ENCODERS[encoder], "-g", "120"]
         subprocess.run(
-            ["ffmpeg", "-v", "error", "-y", "-filter_complex", source, *encode], check=True
+            ["ffmpeg", "-v", "error", "-y", "-filter_complex", source, *encode, *muxing, str(path)],
+            check=True,
         )
 
 

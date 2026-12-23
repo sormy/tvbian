@@ -1,0 +1,40 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 13:00:00 -0500
+Subject: [PATCH] media/gpu: reuse a frame allocated in another format than
+ asked
+
+PlatformVideoFramePool compares a returned frame's format with the one the
+pool was asked for. A VA-API driver may answer a request for 10 bits with an
+NV12 surface, where the GPU reads no P010: no frame then compares equal, so
+none is reused, and VaapiVideoDecoder keeps the surface of each until the next
+resolution change. At 1080p60 that is 4 MB a frame, and a box with 2 GB is out
+of memory within seconds.
+
+Take a frame whose lines are as long as those the pool's layout was allocated
+with, too. A frame of the format asked for is taken as before, and Initialize()
+still clears the pool for a new format.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/media/gpu/chromeos/platform_video_frame_pool.cc
++++ b/media/gpu/chromeos/platform_video_frame_pool.cc
+@@ -354,7 +354,17 @@
+   CHECK(it != frames_in_use_.end());
+   frames_in_use_.erase(it);
+ 
+-  if (IsSameFormat_Locked(origin_frame->format(), origin_frame->coded_size(),
++  // An allocator may answer the pool's format with another, as a VA-API driver
++  // that has no 10-bit surfaces for the GPU does with NV12: |frame_layout_| then
++  // has the asked fourcc and the allocated planes. Such a frame is the pool's
++  // own if its lines are as long, and is lost, not reused, if refused here.
++  const bool same_lines =
++      frame_layout_ && frame_layout_->planes()[0].stride ==
++                           origin_frame->layout().planes()[0].stride;
++  const VideoPixelFormat format =
++      same_lines ? frame_layout_->fourcc().ToVideoPixelFormat()
++                 : origin_frame->format();
++  if (IsSameFormat_Locked(format, origin_frame->coded_size(),
+                           origin_frame->visible_rect(),
+                           origin_frame->metadata().hw_protected)) {
+     InsertFreeFrame_Locked(std::move(origin_frame));

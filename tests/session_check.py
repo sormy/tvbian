@@ -15,6 +15,7 @@ Prints `session.<check> verdict` lines; exits 1 on any failure.
 from __future__ import annotations
 
 import argparse
+import base64
 import importlib.machinery
 import importlib.util
 import json
@@ -177,6 +178,32 @@ RAMP_SPOTS = 32
 # a 4K picture, grey, a red band along its top and a blue one along its bottom
 BANDS = "hevc-2160p-bands.mkv"
 BANDS_LINES, BAND_LINES = 2160, 32
+# one stream that changes its depth at one size, its 10-bit parts mirrored
+DEPTH_PARTS = {
+    "upright-8bit.mp4": 'video/mp4; codecs="hvc1.1.6.L123.B0"',
+    "mirrored-10bit.mp4": 'video/mp4; codecs="hvc1.2.4.L123.B0"',
+}
+DEPTH_CHANGES = ["8 bits", "10 bits", "8 bits", "10 bits", "8 bits"]
+PART_S = 4
+DEPTH_STYLES = {"page": "", "rotated": "transform:rotate(3deg)"}
+DEPTH_PAGE = """<!doctype html><style>body{margin:0;background:#404040;overflow:hidden}
+video{display:block;width:100vw;STYLE}</style><video autoplay muted></video><script>
+const parts = PARTS.map(([type, data]) =>
+  [type, Uint8Array.from(atob(data), (byte) => byte.charCodeAt(0))]);
+const source = new MediaSource();
+document.querySelector("video").src = URL.createObjectURL(source);
+source.addEventListener("sourceopen", async () => {
+  const buffer = source.addSourceBuffer(parts[0][0]);
+  for (let i = 0; i < CHANGES; i++) {
+    const [type, data] = parts[i % 2];
+    buffer.changeType(type);
+    buffer.timestampOffset = i * PART_S;
+    buffer.appendBuffer(data);
+    await new Promise((done) => (buffer.onupdateend = done));
+  }
+  source.endOfStream();
+});
+</script>"""
 OFF_LINES_MAX = 2.0  # half of what MPP's AFBC starts down, and past what a capture's rows round to
 GREY_TOLERANCE = 12  # a writeback's full range read as limited, and not yet the wallpaper
 UNREAD_GREEN: Colour = (0, 138, 0)  # YUV of zeros: a picture the GPU was let read and could not
@@ -798,6 +825,44 @@ def browser_pictures(live: Live, clip: Path) -> Iterator[Line]:
         yield drawn_picture(live, clip, name, style)
 
 
+def depth_shown(picture: Capture) -> str:
+    """Which part of the stream the screen shows, by where its quadrants are."""
+    width, height = picture.screen
+    seen: list[Colour] = []
+    for part, mirrored in (("8 bits", False), ("10 bits", True)):
+        spots = [(1 - x if mirrored else x, y) for x, y in QUADRANT_COLOURS.values()]
+        seen = [picture.colour(int(width * x), int(height * y)) for x, y in spots]
+        if all(near(got, wanted) for got, wanted in zip(seen, QUADRANT_COLOURS)):
+            return part
+    return f"neither: {seen}"
+
+
+def depth_change(live: Live, clips: Path, name: str, style: str) -> Line:
+    """A stream goes to 10 bits and back at one size: no picture of another part comes back in the
+    frames the browser keeps across the change."""
+    key = f"live.picture.depth-change.{name}"
+    parts = [
+        [kind, base64.b64encode((clips / part).read_bytes()).decode()]
+        for part, kind in DEPTH_PARTS.items()
+    ]
+    page = DEPTH_PAGE.replace("STYLE", style).replace("PARTS", json.dumps(parts))
+    page = page.replace("CHANGES", str(len(DEPTH_CHANGES))).replace("PART_S", str(PART_S))
+    shown: list[str] = []
+    with browser_page(live, page):
+        started = wait_for(
+            lambda: (seen := capture(live.display)) is not None and "bits" in depth_shown(seen)
+        )
+        if not started:
+            return key, "failed: the stream never showed"
+        end = time.monotonic() + PART_S * len(DEPTH_CHANGES) + PICTURE_SETTLE_S
+        while time.monotonic() < end:
+            picture = capture(live.display)
+            if picture and (part := depth_shown(picture)) != (shown[-1] if shown else ""):
+                shown.append(part)
+    verdict = "pass" if shown == DEPTH_CHANGES else "failed"
+    return key, f"{verdict}: {', then '.join(shown)}"
+
+
 def as_drawn(name: str, colour: Colour) -> Colour:
     """The colour over the page's grey, through the style's opacity."""
     share = 0.5 if name == "half-opaque" else 1.0
@@ -888,6 +953,8 @@ def live_picture(live: Live, clips: Path) -> Iterator[Line]:
                 yield ramp_picture(live, clips / RAMP)
                 yield from lines_pictures(live, clips / BANDS)
                 yield from browser_pictures(live, clips / QUADRANTS)
+                for name, style in DEPTH_STYLES.items():
+                    yield depth_change(live, clips, name, style)
     finally:
         live.run([*rescale, str(head["scale"])])
 

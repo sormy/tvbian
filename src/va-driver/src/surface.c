@@ -16,6 +16,7 @@
 #include <va/va_drmcommon.h>
 
 #include "driver.h"
+#include "gpu.h"
 #include "memory.h"
 #include "pixels.h"
 
@@ -492,11 +493,25 @@ static VAStatus destroy_surfaces(VADriverContextP ctx, VASurfaceID *ids, int num
     return VA_STATUS_SUCCESS;
 }
 
+/* what a client gets that names no pixel format, as Chromium, which draws some of its videos: 10 bits
+ * where its GPU reads them, else 8, as a picture the GPU cannot read is black */
+static uint32_t fourcc_for_gpu(VADriverContextP ctx, unsigned rt_format)
+{
+    static enum { UNASKED, READS, READS_NOT } ten_bit = UNASKED;
+    const struct drm_state *drm = ctx->drm_state;
+    uint32_t fourcc = surface_fourcc_of(rt_format);
+    if (fourcc != VA_FOURCC_P010 || !drm || drm->fd < 0)
+        return fourcc;
+    if (ten_bit == UNASKED)
+        ten_bit = gpu_reads(drm->fd, DRM_FORMAT_P010) ? READS : READS_NOT;
+    return ten_bit == READS ? fourcc : VA_FOURCC_NV12;
+}
+
 static VAStatus create_surfaces2(VADriverContextP ctx, unsigned format, unsigned width,
                                  unsigned height, VASurfaceID *ids, unsigned num_surfaces,
                                  VASurfaceAttrib *attribs, unsigned num_attribs)
 {
-    struct creation c = { .fourcc = surface_fourcc_of(format) };
+    struct creation c = { .fourcc = fourcc_for_gpu(ctx, format) };
     VAStatus status = parse_attributes(attribs, num_attribs, &c);
     if (status != VA_STATUS_SUCCESS)
         return status;

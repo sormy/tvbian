@@ -29,15 +29,15 @@ PKG_CONFIG ?= pkg-config
 # the displays, a client on GBM opening the display's primary node where it has no render node
 GPU_DRIVERS = lima panfrost panthor etnaviv v3d msm
 DISPLAY_DRIVERS = rockchip sun4i-drm meson
-FRONT_END = driver picture surface pixels encode vpp bitstream settings drawn memory h264 hevc vp8 \
-	vp9 mpeg2 jpeg mpeg4 vc1
+FRONT_END = driver picture surface pixels encode vpp bitstream settings drawn gpu memory h264 hevc \
+	vp8 vp9 mpeg2 jpeg mpeg4 vc1
 REQUEST = backend_request request_h264 request_hevc request_vp8 request_vp9 vp9_header \
 	request_mpeg2 request_mpeg4 request_vc1
 V4L2M2M = backend_v4l2m2m v4l2
 sources = $(patsubst %,src/%.c,$(1))
 HEADERS = $(wildcard src/*.h)
 
-VA = libva libdrm
+VA = libva libdrm gbm
 # nothing exported but the init symbol; MPP's own symbols stay inside
 SHARED = -fPIC -shared -fvisibility=hidden -Wl,--exclude-libs,ALL -Wl,-Bsymbolic \
 	-Wl,--no-undefined -Wl,-z,defs

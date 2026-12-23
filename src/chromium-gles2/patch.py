@@ -31,6 +31,8 @@ found exactly once, or nothing is written.
    for protected video: cut every one, or CanHandleCandidate refuses a video a pixel out of view.
 15. cc draws nothing that lies wholly behind an opaque layer, yet counts its damage: a page animating behind its
    full-screen video redraws the screen for nothing. DamageTracker::UpdateDamageTracking drops such damage.
+16. PlatformVideoFramePool::OnFrameReleased reuses a frame only in the format the pool asked for, yet the VA driver may
+   answer 10 bits in NV12: each frame then stays allocated. Reuse one whose lines are as long as the pool's, too.
 """
 
 import mmap
@@ -160,6 +162,26 @@ LDR_W9_X0_MASK, LDR_W9_X0 = 0xFFC003FF, 0xB9400009
 LDRB_MASK, LDRB = 0xFFC00000, 0x39400000
 # LayerImpl's flags in declaration order, from contents_opaque_: draws_content_, contributes_to_drawn_…
 DRAWS_CONTENT_AFTER_OPAQUE, CONTRIBUTES_AFTER_OPAQUE = 3, 4
+# OnFrameReleased's test of a returned frame against the pool's layout: its format, then its size
+FRAME_TEST = [
+    (0xFFC003FF, ADD_X0_X19),  # add x0, x19, #frame_layout_
+    (0xFC000000, 0x94000000),  # bl Fourcc::ToVideoPixelFormat
+    (0xFFFFFFFF, 0x6B16001F),  # cmp w0, w22
+    (0xFF00001F, 0x54000001),  # b.ne to where the frame is dropped
+    (0xFFC003FF, 0x39400268),  # ldrb w8, [x19, #whether there is a layout]
+    (0xFFF8001F, 0x36000008),  # tbz w8, #0
+    (0xFFC003FF, 0xB9400268),  # ldr w8, [x19, #the layout's width]
+    (0xFFFFFFFF, 0xB94002A9),  # ldr w9, [x21]
+    (0xFFFFFFFF, 0x6B09011F),  # cmp w8, w9
+    (0xFF00001F, 0x54000001),
+    (0xFFC003FF, 0xB9400268),  # ldr w8, [x19, #the layout's height]
+    (0xFFFFFFFF, 0xB94006A9),  # ldr w9, [x21, #4]
+    (0xFFFFFFFF, 0x6B09011F),
+    (0xFF00001F, 0x54000001),
+]
+# in a GpuBufferLayout, and the latter in a VideoFrameLayout too
+SIZE_IN_LAYOUT, PLANES_AFTER_SIZE = 4, 12
+CMP_X8_X9 = 0xEB09011F
 # DamageAccumulator: is_valid_rect_, x_, y_, right_, bottom_, reasons_; contributing_surfaces_ follows
 ACCUMULATED_RECT, ACCUMULATED_REASONS, ACCUMULATOR_BYTES = 4, 20, 24
 
@@ -192,6 +214,10 @@ def b_cond(pc: int, target: int, condition: int) -> int:
     if not -B_COND_REACH <= target - pc < B_COND_REACH:
         fail(f"{pc:#x} cannot branch conditionally to {target:#x}")
     return 0x54000000 | (((target - pc) >> 2) & 0x7FFFF) << 5 | condition
+
+
+def ldur_x(register: int, base: int, offset: int) -> int:
+    return 0xF8400000 | (offset & 0x1FF) << 12 | base << 5 | register
 
 
 def adrp(pc: int, register: int, target: int) -> int:
@@ -1023,6 +1049,42 @@ def restart_decoder(binary: Binary) -> Patches:
     return {pc: (old, new) for pc, (old, new) in patches.items() if old != new}
 
 
+def reuse_frames_as_allocated(binary: Binary) -> Patches:
+    """The test's own words, its width and height compared as one, take the lengths of the first lines."""
+    helper = only(
+        [
+            binary.function_start(trace)
+            for trace in binary.references(
+                *binary.strings("PlatformVideoFramePool::OnFrameReleased")
+            )
+        ],
+        "OnFrameReleased's trace event",
+    )
+    start = binary.function_start(only(sorted(binary.calls_to(helper)), "OnFrameReleased"))
+    tests = [pc for pc in binary.matches(FRAME_TEST) if start <= pc < helper]
+    test = only(tests, "OnFrameReleased's test of a frame")
+    pcs = [test + 4 * i for i in range(len(FRAME_TEST))]
+    if np.any(np.isin(binary.branch_targets, pcs[1:])):
+        fail(f"a branch lands in the test at {test:#x}")
+    size = immediate(binary.word(test)) + SIZE_IN_LAYOUT
+    differs = branch_target(pcs[3], binary.word(pcs[3]))
+    words = [
+        *(binary.word(pc) for pc in pcs[:3]),
+        b_cond(pcs[3], pcs[10], EQ),
+        ldur_x(8, 19, size + PLANES_AFTER_SIZE),
+        ldur_x(9, 21, PLANES_AFTER_SIZE),
+        ldur_x(8, 8, 0),
+        ldur_x(9, 9, 0),
+        CMP_X8_X9,
+        b_cond(pcs[9], differs, NE),
+        ldur_x(8, 19, size),
+        ldur_x(9, 21, 0),
+        CMP_X8_X9,
+        b_cond(pcs[13], differs, NE),
+    ]
+    return {pc: (binary.word(pc), word) for pc, word in zip(pcs, words) if binary.word(pc) != word}
+
+
 class HiddenDamage:
     """cc::DamageTracker::UpdateDamageTracking adds up what each layer changes in its target, back to
     front. What an opaque layer wholly hides is not drawn, as OcclusionTracker has it, so its damage is
@@ -1207,6 +1269,7 @@ def main(source: str, destination: str) -> None:
         | render_muted_audio(binary)
         | stateful_hevc(binary)
         | restart_decoder(binary)
+        | reuse_frames_as_allocated(binary)
         | hidden.patches(binary, hidden_cave)
     )
     for pc, (instruction, _) in patches.items():
