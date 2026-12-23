@@ -383,18 +383,14 @@ decoder driver or in the VA driver.
       clean one. Three writeback captures during 5,300 underruns a second were right, so only the
       screen can tell (6.1.172, 2026-12-23).
 - [ ] **The desktop's video and sound run ahead of a page's scripts** (High): no process of the
-      session may raise its priority: `LimitNICE=0` and `LimitRTPRIO=0`, no `rtkit`, and the user is
-      not in the group PipeWire's own limits name (the H313 and the M2 Plus, 2026-12-23). So labwc,
-      PipeWire's data loops and whatever Chromium would put ahead run at nice 0 beside the page's
-      threads. With the limits raised Chromium puts its display, media and I/O threads at -8 by
-      themselves, and on the M2 Plus PipeWire's loops go real time; the H313's and the M20's kernels
-      refuse that to all (`CONFIG_RT_GROUP_SCHED`), so there it is nice alone; with labwc at -8 too,
-      YouTube 1080p60 on the H313 shows 41.7 to 46.2 in four plays, as shipped 32.7 to 34.4 in three
-      (2026-12-23). That is with Chromium started by the test, in a control group of its own: the
-      kernel shares the CPU between groups first, and a user's Chromium, started from the dock, sits
-      in labwc's. Under a load on all cores the raised side was worse, the clock at 0.73. Next: the
-      same in the session's group, Debian's `pipewire` group alone and with labwc at -8, then what
-      starves.
+      session may raise its priority, so labwc, PipeWire and what Chromium would put ahead run at
+      nice 0 beside the page's threads. YouTube 1080p60 on the H313, Chromium started in the
+      session's own group, five plays each (6.18.70, 2026-12-23): as shipped 32.1 shown a second,
+      with the limits raised 37.8, with labwc at -8 as well 40.1. Under a load on all cores 20 to 27
+      against 35. But labwc answers in 8 ms instead of 4 without its own -8, and the sound had
+      errors in 3 of 3 runs against 1 of 4. Next: the same with PipeWire in real time, which the
+      released H313 and M20 kernels refuse to all; then a limits file in `tvb-desktop`, for the
+      owner to see.
 - [ ] **The browser tests start a browser as the dock does** (High): `browser.py`, `youtube.py` and
       `desktop.py` start it over ssh or from a unit, outside the session's control group, so labwc
       and PipeWire had a group's share of the CPU against it. Every shown rate of a YouTube play up
