@@ -3253,3 +3253,19 @@ kernels, the 6.1 remnants and the test kernel gone; `/boot/dtx` and the installe
 - Every UHS mode needs the 1.8 V switch (`sd-uhs-sdr12` alone failed too), so there is no lower UHS
   mode to fall back to. Next: stock Android on this board with the SH64G, to see whether the board
   can switch at all.
+
+## 2026-12-22 — ophub's `dw_mmc` RK3528 patch against the SH64G
+
+- Each boot from a cold power-on (strip port off 8 s), stopped in U-Boot over the M2 Plus's serial,
+  `load mmc 1:1` of the kernel and `boards/h96max-3518/board.dtb` (the 6.1 tree, `sd-uhs-*` kept)
+  from the card's root, `booti` with no initramfs and `root=PARTUUID=`. Nothing in the menu.
+- Released 6.1.172-12: the card is busy from the first check after 400 kHz (`Busy; trying anyway`
+  0.58 s in), then `error -110 whilst initialising SD card` and the 300, 200 and 187.5 kHz retries;
+  no `login:`. Log: `/var/tmp/sd61-released.log` on the M2 Plus.
+- 6.1.172 with `mmc-dw-mmc-rockchip-add-rk3528-compatible-and-fix-f-min`: the same, ending
+  `no support for card's volts` and `Card stuck being busy!`. The patch is in effect: the SDIO host
+  starts at 375 kHz and reaches SDR104 at 198 MHz. In this boot the SD host was `mmc1` and the SDIO
+  host `mmc2`, the reverse of the released boot; one boot can't say whether the patch or probe
+  timing did that. Log: `/var/tmp/sd61-ophub.log`.
+- The default `next2` 7.3.10 boot after them died the same way from cold: the unified image's tree
+  keeps `sd-uhs-*` too. Recovered by the U-Boot `fdt rm` of the four modes; the card at high speed.

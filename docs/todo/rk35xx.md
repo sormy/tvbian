@@ -19,7 +19,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       3518's side. The 3518's stock Android kernel fails it alike: hot-plugged into a running
       Android 14 (2026-12-21, console via the M2 Plus), every attempt from 400 down to 187.5 kHz
       ended `Card stuck being busy!` and `no support for card's volts`, so the fault is the board's,
-      not our kernels or trees. Details and logs: `docs/h96max-3518/worklog.md`.
+      not our kernels or trees. ophub's `dw_mmc` RK3528 patch (375 kHz identification clock, phases
+      set at init) changes nothing: a cold boot of 6.1.172 with it and the 3518's own tree died the
+      same way (2026-12-22). Details and logs: `docs/h96max-3518/worklog.md`.
 
 ## Medium
 
