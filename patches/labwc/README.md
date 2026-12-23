@@ -33,6 +33,19 @@ where nothing on the screen changes: a play's first pictures may lie in memory t
 read. On the M20 half the 4K plays took 7 s to their plane and now all take 2.5 to 3.2 (6.18.70,
 2026-12-23). It needs our wlroots' `0011`; `0000` makes the package depend on it and on `0012`.
 
+A buffer gets a plane from an eighth of the output on; a video counts by the pixels it is read from
+as well, since a 4K one costs the GPU as much shown small. A linear 4K60 video in a still page on
+the M2 Plus, GPU load and frames dropped a second (6.1.172, 2026-12-23):
+
+| Shown at | Screen    | By its place alone | By its own pixels too |
+| -------- | --------- | ------------------ | --------------------- |
+| 1280x720 | 3840x2160 | 80 %, 40           | 0 %, 1                |
+| 768x432  | 3840x2160 | 75 %, 31           | 0 %, 0.5              |
+| 768x432  | 2256x1504 | 46 %, 17           | 0 %, 0.1              |
+| 480x270  | 2256x1504 | 43 %, 3            | 0 %, 0.1              |
+
+The RK3528's planes scale down 8 times: past it the kernel refuses, and the video is composited.
+
 A commit of the plane's surface, or of a window it sits in, asks for a frame. The windows matter:
 wlroots' scene asks none for a surface of which nothing is seen, and Chromium at a pause may commit
 only its window, wholly under the video, and draw nothing more until it is answered. On the H313 2

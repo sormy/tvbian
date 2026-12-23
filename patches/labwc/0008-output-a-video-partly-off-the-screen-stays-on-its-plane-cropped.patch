@@ -1,4 +1,4 @@
-From ea9e1655a06017c56b16ee779283b75d72d9a6b5 Mon Sep 17 00:00:00 2001
+From d4aeb6f6c5ce8b7d7a3f9ac92b2b73dcfd9a45b0 Mon Sep 17 00:00:00 2001
 From: Artem Butusov <art.sormy@gmail.com>
 Date: Wed, 23 Dec 2026 08:09:18 -0500
 Subject: [PATCH] output: a video partly off the screen stays on its plane,
@@ -14,23 +14,14 @@ Show the part in sight.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
- src/output-planes.c | 33 ++++++++++++++++++++++++++++-----
- 1 file changed, 28 insertions(+), 5 deletions(-)
+ src/output-planes.c | 31 ++++++++++++++++++++++++++-----
+ 1 file changed, 26 insertions(+), 5 deletions(-)
 
 diff --git a/src/output-planes.c b/src/output-planes.c
-index 4d8857fb..218f2538 100644
+index 841e5e60..feb527d3 100644
 --- a/src/output-planes.c
 +++ b/src/output-planes.c
-@@ -128,6 +128,8 @@ handle_retry(void *data)
- 	return 0;
- }
- 
-+static bool is_video(struct wlr_scene_buffer *buffer);
-+
- static bool
- plane_eligible(struct output_planes *planes, struct wlr_scene_buffer *buffer,
- 		const struct wlr_box *box, const struct wlr_box *output_box)
-@@ -143,7 +145,11 @@ plane_eligible(struct output_planes *planes, struct wlr_scene_buffer *buffer,
+@@ -172,7 +172,11 @@ plane_eligible(struct output_planes *planes, struct wlr_scene_buffer *buffer,
  		return false;
  	}
  	struct wlr_box inside;
@@ -43,7 +34,7 @@ index 4d8857fb..218f2538 100644
  		return false;
  	}
  	/* A buffer the GPU cannot sample, as AFBC on the Mali-450, shows on a plane or not at all */
-@@ -506,16 +512,33 @@ fill_state(struct plane_layer *layer, struct wlr_output_layer_state *state,
+@@ -522,16 +526,33 @@ fill_state(struct plane_layer *layer, struct wlr_output_layer_state *state,
  	wlr_scene_node_set_position(&layer->stand_in->node,
  		layer->shown->node.x, layer->shown->node.y);
  	wlr_scene_rect_set_size(layer->stand_in, box->width, box->height);

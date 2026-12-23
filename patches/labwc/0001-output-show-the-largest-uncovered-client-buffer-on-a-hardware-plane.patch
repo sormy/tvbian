@@ -1,4 +1,4 @@
-From 9e4659320140ab31f21a991682a72df763419746 Mon Sep 17 00:00:00 2001
+From 045ef6cdee64945f1769364f651d8edc02eedaf6 Mon Sep 17 00:00:00 2001
 From: Artem Butusov <art.sormy@gmail.com>
 Date: Sat, 21 Nov 2026 00:00:00 +0000
 Subject: [PATCH] output: show the largest uncovered client buffer on a
@@ -12,7 +12,9 @@ plane and scale it there, at no GPU cost.
 Each frame, the largest opaque dmabuf client buffer that nothing above
 it covers, and that fills at least an eighth of the output, or that the
 GPU cannot sample at all, as AFBC on a Mali-450, is taken out of
-composition onto an output layer. While a capture holds the output, as
+composition onto an output layer. A video counts by its own pixels too:
+a linear 4K one shown at 768x432 dropped 17 frames a second composited
+on a Mali-450, and none on a plane. While a capture holds the output, as
 wlroots' scene does, nothing the GPU can draw goes on a plane. An opaque
 rect stands in its place in the scene, so what lies beneath it, as the
 window a page is part of, damages nothing when it repaints. The
@@ -36,9 +38,9 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
  include/output-planes.h    |  40 ++
  src/common/scene-helpers.c |  14 +-
  src/meson.build            |   1 +
- src/output-planes.c        | 767 +++++++++++++++++++++++++++++++++++++
+ src/output-planes.c        | 782 +++++++++++++++++++++++++++++++++++++
  src/output.c               |   4 +
- 6 files changed, 826 insertions(+), 1 deletion(-)
+ 6 files changed, 841 insertions(+), 1 deletion(-)
  create mode 100644 include/output-planes.h
  create mode 100644 src/output-planes.c
 
@@ -157,10 +159,10 @@ index 40cf0f69..1d3667dd 100644
    'overlay.c',
 diff --git a/src/output-planes.c b/src/output-planes.c
 new file mode 100644
-index 00000000..d9d68e62
+index 00000000..834f99f0
 --- /dev/null
 +++ b/src/output-planes.c
-@@ -0,0 +1,767 @@
+@@ -0,0 +1,782 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +#include "output-planes.h"
 +#include <math.h>
@@ -310,6 +312,34 @@ index 00000000..d9d68e62
 +	return 0;
 +}
 +
++/* A decoder's picture: YUV, opaque, and drawn by the GPU at a cost or, in AFBC, not at all */
++static bool
++is_video(struct wlr_scene_buffer *buffer)
++{
++	struct wlr_dmabuf_attributes dmabuf;
++	if (!wlr_buffer_get_dmabuf(buffer->buffer, &dmabuf)) {
++		return false;
++	}
++	switch (dmabuf.format) {
++	case DRM_FORMAT_NV12:
++	case DRM_FORMAT_P010:
++	case DRM_FORMAT_YUV420_8BIT:
++	case DRM_FORMAT_YUV420_10BIT:
++		return true;
++	default:
++		return false;
++	}
++}
++
++/* What a plane or the GPU reads of the buffer to show it, at whatever size */
++static double
++source_pixels(struct wlr_scene_buffer *buffer)
++{
++	const struct wlr_fbox *src = &buffer->src_box;
++	return wlr_fbox_empty(src) ? (double)buffer->buffer->width * buffer->buffer->height
++		: src->width * src->height;
++}
++
 +static bool
 +plane_eligible(struct output_planes *planes, struct wlr_scene_buffer *buffer,
 +		const struct wlr_box *box, const struct wlr_box *output_box)
@@ -337,8 +367,14 @@ index 00000000..d9d68e62
 +	if (planes->output->wlr_output->attach_render_locks > 0) {
 +		return false;
 +	}
-+	return (int64_t)box->width * box->height * MIN_OUTPUT_FRACTION
-+		>= (int64_t)output_box->width * output_box->height;
++	if ((int64_t)box->width * box->height * MIN_OUTPUT_FRACTION
++			>= (int64_t)output_box->width * output_box->height) {
++		return true;
++	}
++	/* A 4K video costs as much shown small */
++	struct wlr_output *output = planes->output->wlr_output;
++	return is_video(buffer) && source_pixels(buffer) * MIN_OUTPUT_FRACTION
++		>= (double)output->width * output->height;
 +}
 +
 +/* Few buffers are big enough to qualify: windows and their large subsurfaces */
@@ -432,25 +468,6 @@ index 00000000..d9d68e62
 +	pixman_region32_init_rect(region, 0, 0, candidate->box.width, candidate->box.height);
 +	pixman_region32_subtract(region, region, &candidate->buffer->opaque_region);
 +	pixman_region32_translate(region, candidate->box.x, candidate->box.y);
-+}
-+
-+/* A decoder's picture: YUV, opaque, and drawn by the GPU at a cost or, in AFBC, not at all */
-+static bool
-+is_video(struct wlr_scene_buffer *buffer)
-+{
-+	struct wlr_dmabuf_attributes dmabuf;
-+	if (!wlr_buffer_get_dmabuf(buffer->buffer, &dmabuf)) {
-+		return false;
-+	}
-+	switch (dmabuf.format) {
-+	case DRM_FORMAT_NV12:
-+	case DRM_FORMAT_P010:
-+	case DRM_FORMAT_YUV420_8BIT:
-+	case DRM_FORMAT_YUV420_10BIT:
-+		return true;
-+	default:
-+		return false;
-+	}
 +}
 +
 +/*
