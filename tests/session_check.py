@@ -35,6 +35,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import NamedTuple
 
+from covered_window import unanswered
 from screencopy import Capture, Colour, Refused, capture
 
 DEBS = Path("/out/debs")
@@ -132,6 +133,7 @@ COVER = ["fuzzel", "--dmenu", "--width=8", "--lines=3", "--prompt= ", "--backgro
 BESIDE_PX = 16
 # windows, a layer or a page moving between planes
 PICTURE_SETTLE_S = 2.0
+WINDOW_COMMITS = 5
 FORCED_PLANES = "WLR_DRM_FORCE_LIBLIFTOFF"
 VIDEO_FORMATS = ("NV", "P0", "YU")
 PLANE_BOX = re.compile(r"crtc-pos=(\d+)x(\d+)\+(\d+)\+(\d+)")
@@ -789,6 +791,16 @@ def live_picture(live: Live, clip: Path) -> Iterator[Line]:
         live.run([*rescale, str(head["scale"])])
 
 
+def live_covered_window(live: Live) -> Line:
+    """A window wholly under its video, on a plane of its own, still hears when to draw next."""
+    key = "live.covered-window"
+    if not live.forces_planes:
+        return key, "skipped: this session puts no video on a plane"
+    missed = unanswered(live.display, PICTURE_SETTLE_S, WINDOW_COMMITS)
+    asked = f"{WINDOW_COMMITS} commits of the window alone"
+    return key, f"failed: {missed} of {asked} unanswered" if missed else f"pass: {asked} answered"
+
+
 def live_gstreamer(live: Live, clip: Path) -> Line:
     """The decoder playbin picks in the session, by GStreamer's own verbose report."""
     key = f"live.gstreamer.{clip.stem}"
@@ -906,6 +918,7 @@ def live_checks(clips: Path) -> Iterator[Line]:
     yield live_scale(live)
     yield live_idle(live)
     yield live_sound(live)
+    yield live_covered_window(live)
     yield from live_picture(live, clips / QUADRANTS)
     for clip in sorted(clips.glob("*.mp4")):
         yield live_playback(live, clip, "live")

@@ -31,6 +31,13 @@ where nothing on the screen changes: a play's first pictures may lie in memory t
 read. On the M20 half the 4K plays took 7 s to their plane and now all take 2.5 to 3.2 (6.18.70,
 2026-12-23). It needs our wlroots' `0011`; `0000` makes the package depend on it and on `0012`.
 
+A commit of the plane's surface, or of a window it sits in, asks for a frame. The windows matter:
+wlroots' scene asks none for a surface of which nothing is seen, and Chromium at a pause may commit
+only its window, wholly under the video, and draw nothing more until it is answered. On the H313 2
+of 18 such pauses were left waiting, one until a screen capture 6.7 s later, and that video came
+back drawn by the page, off its plane. With the windows watched none of 30 waits (6.18.70,
+2026-12-23). `tools/validate/desktop.py` checks it as `live.covered-window`.
+
 `0002`: a capture copies what the GPU composites, and the Mali-450 cannot read a decoder's AFBC
 picture, which stays on its plane and is missing from the capture. While screencopy or dmabuf export
 holds an output's rendering, and for three seconds after its last frame, labwc keeps

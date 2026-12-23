@@ -20,7 +20,7 @@ from va_driver import SSH, remote
 
 REPO = Path(__file__).resolve().parents[2]
 CHECK = REPO / "tests/session_check.py"
-SCREENCOPY = REPO / "tests/screencopy.py"
+WAYLAND_CLIENTS = (REPO / "tests/screencopy.py", REPO / "tests/covered_window.py")
 CLIPS = REPO / "build/validate/desktop/clips"
 CHECK_TIMEOUT = 1800
 CLIP_SECONDS = 10
@@ -84,7 +84,8 @@ def send(box: str, box_dir: str) -> None:
     assert untar.stdin
     with tarfile.open(fileobj=untar.stdin, mode="w|") as tar:
         tar.add(CHECK, CHECK.name)
-        tar.add(SCREENCOPY, SCREENCOPY.name)
+        for client in WAYLAND_CLIENTS:
+            tar.add(client, client.name)
         tar.add(CLIPS, "clips")
     untar.stdin.close()
     if untar.wait() != 0:

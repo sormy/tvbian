@@ -462,7 +462,7 @@ index 00000000..0be5d189
 +	free(compressed);
 +}
 diff --git a/src/output-planes.c b/src/output-planes.c
-index d508602d..9c71f6ac 100644
+index d9d68e62..f234c75d 100644
 --- a/src/output-planes.c
 +++ b/src/output-planes.c
 @@ -18,6 +18,7 @@
@@ -473,7 +473,7 @@ index d508602d..9c71f6ac 100644
  
  /* Smaller buffers cost the GPU too little to be worth a plane */
  #define MIN_OUTPUT_FRACTION 8
-@@ -58,6 +59,7 @@ struct refusal {
+@@ -65,6 +66,7 @@ struct refusal {
  
  struct output_planes {
  	struct output *output;
@@ -481,15 +481,15 @@ index d508602d..9c71f6ac 100644
  	struct plane_layer layers[LAYER_COUNT];
  	struct wlr_output_layer_state states[LAYER_COUNT];
  	size_t state_count;
-@@ -448,6 +450,7 @@ output_planes_init(struct output *output)
+@@ -482,6 +484,7 @@ output_planes_init(struct output *output)
  	struct output_planes *planes = znew(*planes);
  	planes->output = output;
  	planes->retry = wl_event_loop_add_timer(output->server->wl_event_loop, handle_retry, planes);
 +	planes->compressed = output_compressed_create(output);
  	for (int i = 0; i < LAYER_COUNT; i++) {
  		planes->layers[i].planes = planes;
- 		planes->layers[i].layer = wlr_output_layer_create(output->wlr_output);
-@@ -468,6 +471,7 @@ output_planes_finish(struct output *output)
+ 		wl_list_init(&planes->layers[i].watched);
+@@ -503,6 +506,7 @@ output_planes_finish(struct output *output)
  		wlr_output_layer_destroy(planes->layers[i].layer);
  	}
  	wl_event_source_remove(planes->retry);
@@ -497,7 +497,7 @@ index d508602d..9c71f6ac 100644
  	free(planes);
  	output->planes = NULL;
  }
-@@ -588,6 +592,19 @@ forget_refusals(struct output_planes *planes)
+@@ -623,6 +627,19 @@ forget_refusals(struct output_planes *planes)
  	}
  }
  
@@ -517,7 +517,7 @@ index d508602d..9c71f6ac 100644
  static struct wlr_scene_buffer *
  refused_buffer(struct output_planes *planes, bool *underlay)
  {
-@@ -679,6 +696,7 @@ output_planes_committed(struct output *output)
+@@ -714,6 +731,7 @@ output_planes_committed(struct output *output)
  	if (!planes) {
  		return;
  	}
