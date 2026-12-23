@@ -237,7 +237,7 @@ The order to a desk worth announcing, each step done before the next:
       every placement in both rounds, full screen 58.2 to 59.7 of 60 on screen (2026-12-19). Next:
       Allwinner and Amlogic. On next2 on 2026-12-17 (the HK1, the 3518D): VP9 under 57 in 3 of 50
       plays, before patch 10. The M2 Plus on 6.1.172 passes 10 of 10 layouts in each codec, one
-      round (2026-12-22).
+      round (2026-12-22). VP9 passes 30 of 30 more, 59.6 to 60.0.
 - [ ] **A 4K60 video keeps 60 under a page element that changes**: browser.py's `--label`, a text
       updated each second over the player, holds VP9 4K60 at 55.9 to 57.2 in `overlay`,
       `fullscreen`, `page` and MSE on the HK1 (6.1.172, 2026-12-17), 3 to 4 dropped a second, where
@@ -260,20 +260,6 @@ decoder driver or in the VA driver.
       have none in `src/chromium-gles2/patches/`.
 - [ ] 👤 On the M2 Plus on 6.1, a YouTube video left for another page, as you left it before:
       whether its picture stays on screen. Leaving by a page load or by YouTube's logo clears it.
-- [ ] **VP9 4K60 in Chromium at its rate on every run on 6.1**: on the M2 Plus `mse.fullscreen`
-      falls short in 4 of 21 VP9 rounds, the first two after other 4K60 cases (2026-12-16): 43.9 and
-      54.7 on screen, 18.5 and 5.8 dropped a second, 60 decoded. No display underrun logged, no
-      thermal or clock cap (67 °C, 2016 MHz): frames decoded in time are dropped before they are
-      presented. A failing run's trace (`--trace-startup`, 52.5 on screen): the GPU process swaps
-      every 33.3 ms or sooner, while the renderer's `VideoFrameSubmitter::SubmitFrame` stops for
-      over 34 ms 46 times in 15 s, over 100 ms 7 times: the renderer stalls:
-      `MojoVideoDecoder::OnVideoFrameDecoded` on its `Media` thread runs past 34 ms 105 times (worst
-      140 ms) and `VideoFrameSubmitter::OnBeginFrame` on `VideoFrameCompositor` 175 times (worst 237
-      ms), with nothing traced inside either. A passing full-screen play keeps the four cores 39 %
-      busy. Sampled every 10 ms in 9 passing rounds, both threads sleep in `futex_wait_queue` 63 to
-      74 % of the time. In all, 4 of 21 rounds failed on 2026-12-16, none of the last 9; a failing
-      round's samples not yet caught. H.264 and HEVC 4K60 hold 58.8 to 60 in every case of the same
-      runs.
 - [ ] **A video exactly 8× down on 6.1 without a display underrun** (Low): on the M2 Plus (6.1.172,
       2256x1504 at scale 1.5) an AFBC video on Cluster0 underruns at exactly 8× down, the most the
       plane takes, in bursts of up to 2 s: 1080p at 160 px in 12 of 48 plays, at 161 px in 0 of 48;

@@ -2437,3 +2437,8 @@ bar draws, and the switch between light and dark passes both ways.
 In the logged-in session on the 3518D a bar recoloured as it ran kept Sunshine's tray icon of the
 dark theme, white on the light bar: waybar 0.12.0 loads a tray icon again only as its app changes
 it. So a switch starts the bar anew and recolours the dock alone as it runs.
+
+VP9 4K60 in Chromium on the M2 Plus (6.1.172, 2026-12-22): 40 of 40 plays pass, 59.6 to 60.0 of 60
+on screen. The shortfall of 2026-12-16, 4 of 21 rounds, was the muted video's null sink, which
+`chromium-gles2`'s patch 10 took out two days later; none of the 80 VP9 plays recorded there since
+fell short.
