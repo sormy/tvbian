@@ -1,4 +1,4 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 64896f6e9828e26c0e599aae6e55a2ffd33bb641 Mon Sep 17 00:00:00 2001
 From: Artem Butusov <art.sormy@gmail.com>
 Date: Wed, 23 Dec 2026 09:23:32 -0500
 Subject: [PATCH] vo_dmabuf_wayland: skip the lines above a Rockchip AFBC
@@ -15,11 +15,11 @@ Only for AFBC: elsewhere a driver may pad below the picture.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
- video/out/vo_dmabuf_wayland.c | 44 +++++++++++++++++++++++------------
- 1 file changed, 29 insertions(+), 15 deletions(-)
+ video/out/vo_dmabuf_wayland.c | 28 ++++++++++++++++++++++------
+ 1 file changed, 22 insertions(+), 6 deletions(-)
 
 diff --git a/video/out/vo_dmabuf_wayland.c b/video/out/vo_dmabuf_wayland.c
-index f4dd51b..8ae8818 100644
+index 88c8717..98903ac 100644
 --- a/video/out/vo_dmabuf_wayland.c
 +++ b/video/out/vo_dmabuf_wayland.c
 @@ -64,6 +64,7 @@ struct buffer {
@@ -38,23 +38,16 @@ index f4dd51b..8ae8818 100644
      struct mpv_global *global;
  
      struct ra_ctx *ctx;
-@@ -181,6 +183,23 @@ done:
+@@ -181,6 +183,16 @@ done:
  }
  
  #if HAVE_VAAPI
-+// Arm's AFBC holds NV12 in one plane, which DRM names apart from it.
-+static bool holds_nv12_compressed(uint32_t format, uint64_t modifier)
-+{
-+    return format == DRM_FORMAT_YUV420_8BIT && fourcc_mod_is_vendor(modifier, ARM) &&
-+           ((modifier >> 52) & 0xf) == DRM_FORMAT_MOD_ARM_TYPE_AFBC;
-+}
-+
 +// Rockchip's decoders begin an AFBC picture some lines down its buffer. VA-API
 +// has no field for it: the driver exports the surface as much taller.
 +static int lines_above(struct mp_image *src, const VADRMPRIMESurfaceDescriptor *desc)
 +{
 +    AVHWFramesContext *frames = (void *)src->hwctx->data;
-+    if (!holds_nv12_compressed(desc->layers[0].drm_format, desc->objects[0].drm_format_modifier))
++    if (!fourcc_mod_is_vendor(desc->objects[0].drm_format_modifier, ARM))
 +        return 0;
 +    return MPMAX(0, (int)desc->height - frames->height);
 +}
@@ -62,7 +55,7 @@ index f4dd51b..8ae8818 100644
  static uintptr_t dmabuf_id(int fd)
  {
      struct stat st;
-@@ -229,6 +248,7 @@ static void vaapi_dmabuf_importer(struct buffer *buf, struct mp_image *src,
+@@ -229,6 +241,7 @@ static void vaapi_dmabuf_importer(struct buffer *buf, struct mp_image *src,
      }
      buf->id = dmabuf_id(desc.objects[0].fd);
      buf->drm_format = desc.layers[layer_no].drm_format;
@@ -70,7 +63,7 @@ index f4dd51b..8ae8818 100644
      if (!ra_compatible_format(p->ctx->ra, buf->drm_format, desc.objects[0].drm_format_modifier)) {
          MP_VERBOSE(vo, "%s(%016" PRIx64 ") is not supported.\n",
                     mp_tag_str(buf->drm_format), desc.objects[0].drm_format_modifier);
-@@ -374,7 +394,8 @@ static struct buffer *buffer_create(struct vo *vo, struct vo_frame *frame)
+@@ -374,7 +387,8 @@ static struct buffer *buffer_create(struct vo *vo, struct vo_frame *frame)
          return NULL;
      }
  
@@ -80,7 +73,7 @@ index f4dd51b..8ae8818 100644
                                                            buf->drm_format, 0);
      zwp_linux_buffer_params_v1_destroy(params);
      wl_buffer_add_listener(buf->buffer, &buffer_listener, buf);
-@@ -508,19 +529,20 @@ error1:
+@@ -508,19 +522,20 @@ error1:
      close(fd);
  }
  
@@ -105,7 +98,7 @@ index f4dd51b..8ae8818 100644
      }
  }
  
-@@ -564,7 +586,7 @@ static void resize(struct vo *vo)
+@@ -564,7 +579,7 @@ static void resize(struct vo *vo)
      wp_viewport_set_destination(wl->osd_viewport, lround(vo->dwidth / wl->scaling_factor),
                                                    lround(vo->dheight / wl->scaling_factor));
      wl_subsurface_set_position(wl->osd_subsurface, lround((0 - dst.x0) / wl->scaling_factor), lround((0 - dst.y0) / wl->scaling_factor));
@@ -114,7 +107,7 @@ index f4dd51b..8ae8818 100644
  
      mp_mutex_lock(&vo->params_mutex);
      vo->target_params->w = mp_rect_w(dst);
-@@ -647,6 +669,7 @@ static bool draw_frame(struct vo *vo, struct vo_frame *frame)
+@@ -647,6 +662,7 @@ static bool draw_frame(struct vo *vo, struct vo_frame *frame)
          if (buf && buf->frame) {
              vo_wayland_handle_color(wl);
              struct mp_image *image = buf->frame->current;
@@ -122,22 +115,6 @@ index f4dd51b..8ae8818 100644
              wl_surface_attach(wl->video_surface, buf->buffer, 0, 0);
              wl_surface_damage_buffer(wl->video_surface, 0, 0, image->w,
                                       image->h);
-@@ -745,15 +768,6 @@ done:
-     return 0;
- }
- 
--#if HAVE_VAAPI
--// Arm's AFBC holds NV12 in one plane, which DRM names apart from it.
--static bool holds_nv12_compressed(uint32_t format, uint64_t modifier)
--{
--    return format == DRM_FORMAT_YUV420_8BIT && fourcc_mod_is_vendor(modifier, ARM) &&
--           ((modifier >> 52) & 0xf) == DRM_FORMAT_MOD_ARM_TYPE_AFBC;
--}
--#endif
--
- // Have the decoder ask for the compressed layouts the compositor lists now.
- // Return whether they changed.
- static bool update_hwdec_layouts(struct vo *vo)
 -- 
 2.56.1
 

@@ -7,18 +7,19 @@ EGL dma-buf interop imports an NV12 chroma plane as a `GR88` image all the same,
 its Cr at maximum. `0001` offers `r8` and `rg8` there as sampled, not rendered, formats.
 `packages/media/mpv` rebuilds Debian's `mpv` with it.
 
-| Patch  | Does                                                      | Upstream |
-| ------ | --------------------------------------------------------- | -------- |
-| `0001` | `r8` and `rg8` on GL 2.1 with `ARB_texture_rg` alone      | not sent |
-| `0002` | VA-API surfaces in the AFBC layouts the compositor offers | not sent |
-| `0003` | VA-API `wl_buffer`s kept by their memory, not by surface  | not sent |
-| `0004` | 10-bit frames shown in 10 bits while a plane takes them   | not sent |
-| `0005` | the lines above a Rockchip AFBC picture skipped           | not sent |
+| Patch  | Does                                                            | Upstream |
+| ------ | --------------------------------------------------------------- | -------- |
+| `0001` | `r8` and `rg8` on GL 2.1 with `ARB_texture_rg` alone            | not sent |
+| `0002` | VA-API surfaces in the compressed layouts the compositor offers | not sent |
+| `0003` | VA-API `wl_buffer`s kept by their memory, not by surface        | not sent |
+| `0004` | 10-bit frames shown in 10 bits while a plane takes them         | not sent |
+| `0005` | the lines above a Rockchip AFBC picture skipped                 | not sent |
 
 `0002` reads the video surface's own dmabuf feedback, not the default one, and has the decoder's
-surfaces ask for the AFBC layouts it lists for 4:2:0. When they change, the decoder starts anew from
-the current frame, at the seek: started before it, VP9 met packets without their references and fell
-back to software. Our labwc sends the offer (`patches/labwc/0003`).
+surfaces ask for the layouts it lists for 4:2:0 in Arm's AFBC or Amlogic's scatter FBC. When they
+change, the decoder starts anew from the current frame, at the seek: started before it, VP9 met
+packets without their references and fell back to software. Our labwc sends the offer
+(`patches/labwc/0003`).
 
 `0003` lets a VA driver hand out the decoder's own buffer, another for each picture of a surface, in
 place of a copy into the surface's memory: `src/va-driver` does so for the M20's decoder.
@@ -31,3 +32,5 @@ while the video is on a plane (`patches/labwc/0007`).
 `0005`: Rockchip's decoders begin an H.264 or HEVC picture 4 lines down its AFBC buffer, so it was
 shown 4 lines low, padding on top and its last 4 lines lost. VA-API cannot say so; `src/va-driver`
 exports the surface as much taller, and mpv now starts below what an AFBC surface is taller by.
+Measured on the M2 Plus: 4.00 lines low before, 0.00 after. Amlogic's pictures begin at the first
+line and are left alone.

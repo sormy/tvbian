@@ -1,4 +1,4 @@
-From f7e1a98c62de0836f204b81cd655b2a26ce71635 Mon Sep 17 00:00:00 2001
+From 6f073fdea8fe9c139cf8ad73a32c83e8d3e657e6 Mon Sep 17 00:00:00 2001
 From: Artem Butusov <art.sormy@gmail.com>
 Date: Tue, 22 Dec 2026 18:02:55 -0500
 Subject: [PATCH] vo_dmabuf_wayland: decode in the compressed layouts a plane
@@ -22,6 +22,8 @@ old one, not before, for a change of --hwdec too.
 A driver with none of them refuses the surface, and gets asked for
 nothing.
 
+Amlogic's FBC, in its scatter layout, is taken alike.
+
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
  filters/f_decoder_wrapper.h   |  1 +
@@ -31,12 +33,12 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
  player/video.c                | 14 ++++++++++
  video/decode/vd_lavc.c        |  9 +++++++
  video/out/vo.h                |  6 ++++-
- video/out/vo_dmabuf_wayland.c | 41 ++++++++++++++++++++++++++++
+ video/out/vo_dmabuf_wayland.c | 46 ++++++++++++++++++++++++++++++++
  video/out/wayland_common.c    | 16 ++++++-----
  video/out/wayland_common.h    |  7 +++++
  video/vaapi.c                 | 50 +++++++++++++++++++++++++++++++++++
  video/vaapi.h                 |  9 +++++++
- 12 files changed, 149 insertions(+), 16 deletions(-)
+ 12 files changed, 154 insertions(+), 16 deletions(-)
 
 diff --git a/filters/f_decoder_wrapper.h b/filters/f_decoder_wrapper.h
 index a352dc0..11001c1 100644
@@ -174,7 +176,7 @@ index 8d1a893..460eda7 100644
  
  enum mp_voctrl {
 diff --git a/video/out/vo_dmabuf_wayland.c b/video/out/vo_dmabuf_wayland.c
-index 70614c8..ea59eaa 100644
+index 70614c8..4593a51 100644
 --- a/video/out/vo_dmabuf_wayland.c
 +++ b/video/out/vo_dmabuf_wayland.c
 @@ -15,6 +15,7 @@
@@ -185,15 +187,20 @@ index 70614c8..ea59eaa 100644
  #include <libavutil/hwcontext_drm.h>
  #include <sys/mman.h>
  #include <unistd.h>
-@@ -716,6 +717,44 @@ done:
+@@ -716,6 +717,49 @@ done:
      return 0;
  }
  
 +#if HAVE_VAAPI
-+// Arm's AFBC holds NV12 in one plane, which DRM names apart from it.
++// Arm's AFBC and Amlogic's FBC, in its scatter layout, hold NV12 in one plane,
++// which DRM names apart from it.
 +static bool holds_nv12_compressed(uint32_t format, uint64_t modifier)
 +{
-+    return format == DRM_FORMAT_YUV420_8BIT && fourcc_mod_is_vendor(modifier, ARM) &&
++    if (format != DRM_FORMAT_YUV420_8BIT)
++        return false;
++    if (fourcc_mod_is_vendor(modifier, AMLOGIC))
++        return (modifier & 0xff) == AMLOGIC_FBC_LAYOUT_SCATTER;
++    return fourcc_mod_is_vendor(modifier, ARM) &&
 +           ((modifier >> 52) & 0xf) == DRM_FORMAT_MOD_ARM_TYPE_AFBC;
 +}
 +#endif
@@ -230,7 +237,7 @@ index 70614c8..ea59eaa 100644
  static int control(struct vo *vo, uint32_t request, void *data)
  {
      struct priv *p = vo->priv;
-@@ -736,6 +775,8 @@ static int control(struct vo *vo, uint32_t request, void *data)
+@@ -736,6 +780,8 @@ static int control(struct vo *vo, uint32_t request, void *data)
          resize(vo);
      if (events & VO_EVENT_EXPOSE)
          vo->want_redraw = true;
