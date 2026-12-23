@@ -32,6 +32,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **The eMMC host refuses a clock at or below 52 MHz in HS400 once a boot**: on the HK1, next2
+      7.3.10 released and local (2026-12-22),
+      `sdhci-dwcmshc ffbf0000.mmc: Can't reduce the clock below 52MHz in HS200/HS400 mode`,
+      mainline's guard (3009738a855); the eMMC runs on. Its tree has HS400 with enhanced strobe, so
+      which core step asks is unknown. Next probe: a stack dump at the guard.
+
 - [ ] **A kexec from 6.12 kills any 7.3 before its console**: on the HK1 (2026-12-20), 7.3.10-1 and
       7.3.9 entered by `kexec_once.py` from 6.12.69-12, from the released 6.12.69-11, and from
       6.12.69-12 built without MMC vendor storage leave no pstore record and the box resets about 90
