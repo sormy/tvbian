@@ -20,6 +20,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
+- [ ] **A compressed CAPTURE picture's body outlives its decoder session**: meson-codecs 0025 hands
+      the client only the FBC header in the CAPTURE buffer; the body pages are the decoder's MMU
+      pool, freed at STREAMOFF, a size change or close while an exported header may still be on VD1,
+      which then reads freed memory. vb2's lifetime is not enough, as an exported dma-buf outlives
+      the queue. Next: the body inside the CAPTURE buffer, its `sizeimage` the header plus the
+      largest body, so it lives exactly as long as the dma-buf.
 - [ ] **A DRM writeback connector on the VPU's VDIN1 loopback**, so a stream captures the whole
       screen, video planes included, with no GPU copy, as the Rockchip and Allwinner boxes do. Next
       in line, the owner's call of 2026-12-23: every check of the M20's picture waits on it too,
@@ -33,12 +39,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **4K60 video on the M20's screen without glitches**: 4K30 plays clean, 4K60 glitches (watched
       2026-10-16), the scanout buffer whole. That the video plane cannot read 750 MB/s of NV12 is a
       guess, never measured. Untried: HEVC and VP9 on the plane as Amlogic FBC, which passes the
-      atomic checks but was never watched, and the vendor's read priorities (`osd_hw.c` marks each
-      OSD's FIFO request urgent; VD1's are unset in mainline). Through the desktop the video plane
-      gets only NV12: the VA driver has no Amlogic FBC export, and at 4K copies each picture when
-      CMA grants the decoder too few buffers; mpv on the plane dropped 297 of 600 at VP9 4K60
-      (7.3.8, 2026-12-13). FBC through VA needs the compositor to put it on the plane, since the GPU
-      cannot read it.
+      atomic checks but was never watched. VD1 already reads urgent in mainline: `VD_URGENT_LUMA`
+      and `_CHROMA` for linear formats, `AFBC_MIF_URGENT(3)` for FBC (`meson_overlay.c`). Through
+      the desktop the video plane gets only NV12: the VA driver has no Amlogic FBC export, and at 4K
+      copies each picture when CMA grants the decoder too few buffers; mpv on the plane dropped 297
+      of 600 at VP9 4K60 (7.3.8, 2026-12-13). FBC through VA needs the compositor to put it on the
+      plane, since the GPU cannot read it.
 
 - [ ] **Chromium's HEVC 4K60 by MSE decodes nothing in 2 of 10 plays**: on the M20, 6.18.70
       (2026-12-22), its own V4L2 decoder, full screen and in a page: two back-to-back plays held the
