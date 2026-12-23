@@ -101,13 +101,14 @@ def package_inputs(recipe: Recipe) -> list[str]:
 
 def tree_inputs(recipe: Recipe, settings: Settings) -> list[str]:
     """A kernel's or module's, as its build reads them: the files its Inputs name, the options its
-    config sets, its commit, the patches it applies in order, the toolchain. No comment, blank
-    line or patch it does not apply moves them."""
+    config sets, the kernels retired into it, its commit, the patches it applies in order, the
+    toolchain. No comment, blank line or patch it does not apply moves them."""
     named = sorted({file for r in recipe.chain for file in r.inputs})
     lines = [f"input/{file.relative_to(recipe.repo)} {digest(file)}" for file in named]
     if recipe.kind == KERNEL:
         config = [linux.defconfig(recipe.chain), *linux.fragments(recipe.chain)]
         lines += sorted(linux.wanted_options(config).values())
+        lines += [f"replaces/{name}" for name in recipe.replaced]
     lines += recipe.upstream.inputs()
     lines += [
         f"patch/{folder}:{p.relative_to(recipe.repo)} {digest(p)}"

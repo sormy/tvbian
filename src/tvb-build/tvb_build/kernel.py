@@ -15,8 +15,8 @@ from tvb_build import linux
 from tvb_build.build import deliver, environment
 from tvb_build.config import Config
 from tvb_build.plan import INPUTS_FIELD
-from tvb_build.recipe import MAKE_ARGS, STUB, SUBDIRS, TREE_ROOT, Recipe, RecipeError
-from tvb_build.source import LINUX_MAKEFILE, GitSource, linux_version
+from tvb_build.recipe import MAKE_ARGS, SUBDIRS, TREE_ROOT, Recipe, RecipeError
+from tvb_build.source import LINUX_MAKEFILE, GitSource, StubSource, linux_version
 
 ARCHITECTURE = "arm64"
 # U-Boot's booti takes the plain Image, not the Image.gz arm64 packages by default
@@ -150,10 +150,10 @@ class KernelBuild:
         """A vendor driver with no road upstream, built against the kernel's tree, not imported
         into it; its package depends on that kernel's exact build."""
         name = f"tvb-{driver.name}-modules-{self.krel}"
-        if STUB in driver.fields:
+        if isinstance(driver.upstream, StubSource):
             root = self.stage / "packages" / name
             (root / "DEBIAN").mkdir(parents=True)
-            reason = driver.fields[STUB]
+            reason = driver.upstream.why
             self.package(root, name, stub_fields(driver.name, self.krel, self.version, reason))
             print(f"✓ {name}: stub, empty")
             return

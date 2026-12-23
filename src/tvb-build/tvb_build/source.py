@@ -450,4 +450,23 @@ class DebianSource:
         return []
 
 
-Source = PathSource | FilesSource | GitSource | HttpSource | DebianSource
+@dataclass(frozen=True)
+class StubSource:
+    """A retired module's: no files, the reason its package is empty its one input."""
+
+    why: str
+
+    def version(self) -> str:
+        return ""
+
+    def inputs(self) -> list[str]:
+        return [f"stub {self.why}"]
+
+    def unpack(self, into: Path) -> None:
+        into.mkdir(parents=True, exist_ok=True)
+
+    def history(self) -> list[Path]:
+        return []
+
+
+Source = PathSource | FilesSource | GitSource | HttpSource | DebianSource | StubSource

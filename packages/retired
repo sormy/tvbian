@@ -1,0 +1,15 @@
+# What a release stops building, one paragraph each. An entry makes an empty package of the old
+# name, so `apt upgrade` moves a box on from any older release, and stays at least six months after
+# its Since, the day the release shipping it empty came out: `./build.sh plan` names those past it.
+#
+# Kernel: a kernel folder renamed or merged. Its linux-image-tvb-<folder> depends on the
+# metapackage of the kernel recipe its By names, whose build makes it and counts on from its
+# revisions.
+#
+# Module: a module folder whose driver the kernel now carries. Each kernel its Kernels names, by
+# folder or pattern as a module recipe's (none: every kernel), makes an empty
+# tvb-<folder>-modules-<release> depending on it, saying Why.
+
+Module: tm16xx
+Why: the kernel's own TM16xx driver replaces it
+Since: 2026-12-21

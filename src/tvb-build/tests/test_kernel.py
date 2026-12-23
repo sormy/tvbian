@@ -19,7 +19,8 @@ MODULE = "Source: https://example.org/wifi.git\nMode: git\nCommit: {}\nKind: mod
 COMMIT = "a" * 40
 MIRROR = "https://mirror.example.org/linux.git"
 WIFI = MODULE.format(COMMIT, "box box-next")
-STUB_WIFI = "Kind: module\nKernels: box box-next\nStub: the kernel builds it\n"
+RETIRED_WIFI = "Module: wifi\nWhy: the kernel builds it\nSince: 2026-12-21\n"
+RETIRED_BOX_NEXT = "Kernel: box-next\nBy: {}\nSince: 2026-12-21\n"
 FRAGMENT = 'CONFIG_LOCALVERSION="-tvb-box"\nCONFIG_B=y\n'
 CERTS = "Inputs: keyring/regdb/*.x509\n"
 BOX_SERIES_REST = "linux/t.patch @debug  # a test hook\ndrivers/x:linux/b.patch\n"
@@ -63,22 +64,42 @@ class KernelRepo(unittest.TestCase):
 
 
 class Stub(KernelRepo):
-    def test_a_module_takes_it_with_its_recipe_as_its_one_input(self) -> None:
-        self.write("packages/modules/wifi/recipe", STUB_WIFI)
-        module = self.load("packages/modules/wifi")
-        self.assertEqual(module.fields[recipe.STUB], "the kernel builds it")
-        self.assertEqual([line.split()[0] for line in module.upstream.inputs()], ["source/recipe"])
+    """wifi retired: the kernel builds it now."""
 
-    def test_a_source_beside_it_is_refused(self) -> None:
-        self.write("packages/modules/wifi/recipe", WIFI + "Stub: the kernel builds it\n")
-        with self.assertRaises(recipe.RecipeError):
-            self.load("packages/modules/wifi")
+    def setUp(self) -> None:
+        super().setUp()
+        (self.root / "packages/modules/wifi/recipe").unlink()
+        (self.root / "packages/modules/wifi/series").unlink()
 
-    def test_a_kernel_does_not_take_it(self) -> None:
-        kernel_recipe = self.root / "packages/kernel/box/recipe"
-        kernel_recipe.write_text(kernel_recipe.read_text() + "Stub: no\n")
+    def retire(self, kernels: str = "") -> None:
+        self.write("packages/retired", RETIRED_WIFI + kernels)
+
+    def wifi(self) -> recipe.Recipe:
+        (found,) = [r for r in self.every() if r.relative == "packages/modules/wifi"]
+        return found
+
+    def test_its_reason_is_its_one_input(self) -> None:
+        self.retire()
+        self.assertEqual(self.wifi().upstream.inputs(), ["stub the kernel builds it"])
+
+    def test_it_builds_against_the_kernels_it_names_or_every_one(self) -> None:
+        cases = [("every kernel", "", {"box", "box-next"}), ("one", "Kernels: box\n", {"box"})]
+        for name, kernels, built in cases:
+            with self.subTest(name):
+                self.retire(kernels)
+                recipes = self.every()
+                kernels_of_wifi = {
+                    r.name
+                    for r in recipes
+                    if r.kind == recipe.KERNEL and self.wifi() in linux.modules(r, recipes)
+                }
+                self.assertEqual(kernels_of_wifi, built)
+
+    def test_one_still_a_recipe_is_refused(self) -> None:
+        self.retire()
+        self.write("packages/modules/wifi/recipe", WIFI)
         with self.assertRaises(recipe.RecipeError):
-            self.load("packages/kernel/box")
+            self.every()
 
     def test_its_package_depends_on_the_new_kernel_and_says_why(self) -> None:
         fields = kernel.stub_fields("wifi", "7.3.9-tvb-box", "7.3.9-2", "the kernel builds it")
@@ -93,7 +114,8 @@ class Transitional(KernelRepo):
         super().setUp()
         (self.root / "packages/kernel/box-next/recipe").unlink()
         (self.root / "packages/kernel/box-next/config/fragment").unlink()
-        self.write("packages/kernel/edge/recipe", NEXT + "Transitional: box-next\n")
+        self.write("packages/kernel/edge/recipe", NEXT)
+        self.write("packages/retired", RETIRED_BOX_NEXT.format("edge"))
 
     def test_its_metapackages_come_first(self) -> None:
         chain = self.load("packages/kernel/edge").chain
@@ -124,10 +146,16 @@ class Transitional(KernelRepo):
                 index = [plan.Published(package, "7.3.11-10", "linux-upstream", "", "x")]
                 self.assertEqual(plan.decide(edge, "aaaa", index), plan.Decision(version, "new"))
 
-    def test_a_replaced_kernel_still_a_recipe_is_refused(self) -> None:
-        self.write("packages/kernel/box-next/recipe", NEXT)
-        with self.assertRaises(recipe.RecipeError):
-            self.every()
+    def test_refused_still_a_recipe_or_into_no_kernel(self) -> None:
+        cases = [
+            ("still a recipe", "packages/kernel/box-next/recipe", NEXT),
+            ("into no kernel", "packages/retired", RETIRED_BOX_NEXT.format("gone")),
+        ]
+        for name, path, text in cases:
+            with self.subTest(name):
+                self.write(path, text)
+                with self.assertRaises(recipe.RecipeError):
+                    self.every()
 
 
 class Load(KernelRepo):
@@ -201,6 +229,10 @@ class Load(KernelRepo):
             self.load("packages/media/lib")
 
 
+RETIRED_OLD = "Module: old\nWhy: gone\nKernels: box-next\nSince: 2026-12-21\n"
+RETIRED_OLDER = "\nKernel: older\nBy: box\nSince: 2026-12-21\n"
+
+
 class Keys(KernelRepo):
     def keys(self) -> dict[str, str]:
         return plan.keys(self.every(), SETTINGS)
@@ -235,6 +267,9 @@ class Keys(KernelRepo):
             ("packages/kernel/box/series", "linux/a.patch\n", {"box"}),
             ("patches/linux/a.patch", "changed", {"box"}),
             ("packages/kernel/box/recipe", KERNEL.replace("c" * 40, "e" * 40) + CERTS, {"box"}),
+            ("packages/retired", RETIRED_OLD, {"box-next"}),
+            ("packages/retired", RETIRED_OLD.replace("gone", "went"), {"box-next"}),
+            ("packages/retired", RETIRED_OLD.replace("gone", "went") + RETIRED_OLDER, {"box"}),
         ]
         for name, text, moved in cases:
             with self.subTest(name=name, text=text):

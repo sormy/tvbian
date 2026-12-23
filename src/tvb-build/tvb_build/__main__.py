@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import datetime
 import os
 import subprocess
 import sys
 from dataclasses import replace
 from pathlib import Path
 
-from tvb_build import build, config, kernel, linux, plan, recipe, source
+from tvb_build import build, config, kernel, linux, plan, recipe, retired, source
 from tvb_build.config import Config
 from tvb_build.plan import Settings
 
@@ -59,6 +60,8 @@ def plan_all(repo: Path, current: Config) -> None:
         if decision.state == "published":
             debs = plan.debs_of(r, recipes, decision, published)
             plan.fetch(debs, current.apt_url, current.debs)
+    for entry in retired.load(repo).expired(datetime.date.today()):
+        print(f"{retired.FILE}: {entry}, kept six months: its entry may go", file=sys.stderr)
 
 
 def pinned(r: recipe.Recipe, commit: str | None) -> recipe.Recipe:
@@ -150,7 +153,12 @@ def main(argv: list[str]) -> int:
             test_all(repo, args.folders, current)
         else:
             build_all(repo, args.folder, (args.version, args.commit), current)
-    except (config.ConfigError, recipe.RecipeError, source.SourceError) as error:
+    except (
+        config.ConfigError,
+        recipe.RecipeError,
+        retired.RetiredError,
+        source.SourceError,
+    ) as error:
         print(f"✗ {error}", file=sys.stderr)
         return 1
     return 0

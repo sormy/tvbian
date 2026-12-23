@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 
-from tvb_build import deb822
+from tvb_build import deb822, retired
 from tvb_build.deb822 import Paragraph
 from tvb_build.source import (
     EVERY_FILE,
@@ -20,6 +20,7 @@ from tvb_build.source import (
     HttpSource,
     PathSource,
     Source,
+    StubSource,
     linux_version,
 )
 
@@ -49,8 +50,6 @@ EXTENDS = "Extends"
 # a kernel's kernel.org release kind, in place of a pattern
 FOLLOW = "Follow"
 FOLLOWED = {"longterm", "stable"}
-# the kernels a kernel replaces, by folder name: each one's metapackage, empty, now installs it
-TRANSITIONAL = "Transitional"
 # a module's kernels, by folder name
 KERNELS = "Kernels"
 # a module's make arguments, split as a shell would
@@ -58,11 +57,10 @@ MAKE_ARGS = "Make-Args"
 # a kernel's or own recipe's repo files its build reads besides its own, by glob
 INPUTS = "Inputs"
 INPUT_KINDS = {KERNEL, "own"}
-# a module the kernel now carries: one release of an empty package, the reason its value, so an
-# upgrade swaps it out; the recipe goes the release after
-STUB = "Stub"
 # each kind's own fields
-KIND_FIELDS = {KERNEL: {EXTENDS, FOLLOW, TRANSITIONAL}, MODULE: {KERNELS, MAKE_ARGS, STUB}}
+KIND_FIELDS = {KERNEL: {EXTENDS, FOLLOW}, MODULE: {KERNELS, MAKE_ARGS}}
+# where a retired module's recipe was, naming its stub
+MODULES = "packages/modules"
 BUILD_DEPENDS = ["Build-Depends", "Build-Depends-Arch", "Build-Depends-Indep"]
 # a build dependency's architecture list, [amd64 arm64] or [!armel]
 ARCHITECTURE_LIST = re.compile(r"\[([^\]]*)\]")
@@ -172,9 +170,10 @@ class Recipe:
             source = {**source, "Build-Depends": f"{self.added_build_depends}, {debian}"}
         return [source, *binaries]
 
-    @property
+    @cached_property
     def replaced(self) -> list[str]:
-        return self.fields.get(TRANSITIONAL, "").split()
+        """The kernels retired into this one, by folder name."""
+        return retired.load(self.repo).replaced_by(self.name)
 
     @property
     def metas(self) -> list[str]:
@@ -400,10 +399,6 @@ def refuse_series_of_other_kinds(relative: Path, recipe: Recipe) -> None:
 
 def upstream(repo: Path, relative: Path, fields: Paragraph) -> Source:
     mode, source = fields.get("Mode"), fields.get("Source", "")
-    if STUB in fields:
-        if mode or source:
-            raise RecipeError(f"{relative}: a stub module builds no source")
-        return FilesSource(repo / relative / RECIPE, str(relative), ())
     pattern, suite = fields.get("Matching-Pattern"), fields.get("Suite")
     refuse_fields_of_other_modes(relative, mode, fields)
     if mode == "path":
@@ -503,13 +498,23 @@ def every(repo: Path) -> list[Recipe]:
     """Every recipe, in build order."""
     paths = sorted(repo.glob(f"packages/*/*/{RECIPE}"))
     recipes = [load(repo, path.parent) for path in paths]
-    refuse_replaced_kernels(recipes)
-    return build_order(recipes)
+    gone = retired.load(repo)
+    refuse_retired_recipes(recipes, gone)
+    return build_order([*recipes, *(stub(repo, m) for m in gone.modules)])
 
 
-def refuse_replaced_kernels(recipes: list[Recipe]) -> None:
-    """A replaced kernel builds no more: its metapackage is its replacement's."""
-    kernels = {r.name for r in recipes if r.kind == KERNEL}
-    for r in recipes:
-        if r.kind == KERNEL and (kept := kernels & set(r.replaced)):
-            raise RecipeError(f"{r.relative}: replaces {', '.join(sorted(kept))}, still a recipe")
+def stub(repo: Path, module: retired.Module) -> Recipe:
+    """A retired module, building an empty package against the kernels it names."""
+    kernels = {KERNELS: module.kernels} if module.kernels else {}
+    fields = {"Kind": MODULE, **kernels}
+    return Recipe(repo / MODULES / module.name, repo, fields, StubSource(module.why))
+
+
+def refuse_retired_recipes(recipes: list[Recipe], gone: retired.Retired) -> None:
+    """A retired package builds no more; a kernel retires into one still built."""
+    built = {(r.kind, r.name) for r in recipes}
+    entries = [(KERNEL, k.name) for k in gone.kernels] + [(MODULE, m.name) for m in gone.modules]
+    if kept := [name for kind, name in entries if (kind, name) in built]:
+        raise RecipeError(f"{retired.FILE}: {', '.join(kept)} retired, still a recipe")
+    if lost := [k.name for k in gone.kernels if (KERNEL, k.by) not in built]:
+        raise RecipeError(f"{retired.FILE}: {', '.join(lost)} retired into no kernel recipe")

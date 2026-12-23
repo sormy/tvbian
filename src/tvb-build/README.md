@@ -64,17 +64,19 @@ tree's Makefile's, read at the commit alone. It makes `linux-image-<release>` an
 `linux-image-tvb-<name>`, the metapackage depending on them at that exact version, whose
 `X-Tvb-Inputs` stands for the set; the release is the version and the last fragment's
 `CONFIG_LOCALVERSION`. A module's `Subdirs` are the folders `make M=` builds, its `Make-Args` that
-make's arguments, split as a shell would. A module the kernel now builds itself becomes a stub:
-`Stub: <why>`, and no source. Its package is empty and depends on the new kernel, so an
-`apt upgrade` swaps the old driver out, on a box coming from any older release: the recipe stays at
-least six months after the release that ships its stub. A kernel that replaces others, renamed or
-merged, names their folders in `Transitional`: its build also makes each one's
-`linux-image-tvb-<old>`, empty, depending on its own metapackage, so an `apt upgrade` moves their
-boxes onto it, and its revision counts on from theirs, so those packages sort above what they
-replace. A replaced kernel's recipe is gone; the field stays at least six months after the release
-that ships it. A kernel's `Inputs` names, by glob, the repo files its build reads besides its own,
-such as the keys its fragment points the kernel at. An `own` recipe's does too, as U-Boot's reads
-`src/dtx`; nothing else takes the field.
+make's arguments, split as a shell would. A package the release stops building is listed in
+`packages/retired`, one deb822 paragraph each, kept at least six months after its `Since`, the day
+the release shipping it empty came out; `plan` names, on stderr, each entry past that. A `Module`
+the kernel now builds itself, with its `Why` and the `Kernels` it was for (none, every kernel),
+makes an empty `tvb-<name>-modules-<release>` in each of their builds, depending on the new kernel,
+so an `apt upgrade` swaps the old driver out on a box coming from any older release. A `Kernel`
+renamed or merged names, in `By`, the kernel folder taking over its boxes: that kernel's build also
+makes its `linux-image-tvb-<old>`, empty, depending on its own metapackage, and its revision counts
+on from the old one's, so that package sorts above what it replaces. A retired package's recipe is
+gone, and a `Kernel` retires into a kernel recipe; either otherwise is refused. A kernel's `Inputs`
+names, by glob, the repo files its build reads besides its own, such as the keys its fragment points
+the kernel at. An `own` recipe's does too, as U-Boot's reads `src/dtx`; nothing else takes the
+field.
 
 A kernel's or module's key holds what its build reads, not the files saying it: the options its
 defconfig and fragments end up setting, the commit its source resolves to, the patches it applies,
