@@ -337,6 +337,12 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       what of ours no such kernel carries, as our out-of-tree Wi-Fi modules are built per kernel.
       Each tested on every board through the regression, its gaps against ours written in the
       board's `board.md`.
+- [ ] **Panfrost carries Arm's errata for our Malis** (Low): Arm's kbase lists 12 hardware issues
+      for a G31 r0p0 (`mali_base_hwconfig_issues.h`, `armbian/linux-rockchip` `rk-6.1-rkr7.2`),
+      where `panfrost_issues.h` lists one; each checked for what kbase does about it, and the ones
+      panfrost lacks written as a sendable series, each tied to the GPU ids kbase names. The same
+      for each Mali a box of ours has. `TTRX_921`, an L2 clean before a shader power-off, is on the
+      H313's GPU-timeout item.
 
 ## Bigger todos
 
