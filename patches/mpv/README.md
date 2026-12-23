@@ -11,8 +11,12 @@ its Cr at maximum. `0001` offers `r8` and `rg8` there as sampled, not rendered, 
 | ------ | --------------------------------------------------------- | -------- |
 | `0001` | `r8` and `rg8` on GL 2.1 with `ARB_texture_rg` alone      | not sent |
 | `0002` | VA-API surfaces in the AFBC layouts the compositor offers | not sent |
+| `0003` | VA-API `wl_buffer`s kept by their memory, not by surface  | not sent |
 
 `0002` reads the video surface's own dmabuf feedback, not the default one, and has the decoder's
 surfaces ask for the AFBC layouts it lists for 4:2:0. When they change, the decoder starts anew from
 the current frame, at the seek: started before it, VP9 met packets without their references and fell
 back to software. Our labwc sends the offer (`patches/labwc/0003`).
+
+`0003` lets a VA driver hand out the decoder's own buffer, another for each picture of a surface, in
+place of a copy into the surface's memory: `src/va-driver` does so for the M20's decoder.

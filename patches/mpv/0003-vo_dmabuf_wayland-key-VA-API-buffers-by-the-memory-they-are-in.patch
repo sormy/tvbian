@@ -1,0 +1,113 @@
+From 0fad2d0813e9c29bf80a7bf75ad3655d7dac1e0d Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 03:09:06 -0500
+Subject: [PATCH] vo_dmabuf_wayland: key VA-API buffers by the memory they are
+ in
+
+A wl_buffer was kept for each VA surface, by its ID, and shown for every
+later picture of that surface. A driver whose decoder picks its own
+output buffers, as a stateful V4L2 one does, can only honor that by
+copying each picture into the surface's memory: at 4K30 a small box's CPU
+already drops frames so.
+
+Export the surface for each frame and find its wl_buffer by the inode of
+the dma-buf it is in, so that the driver can hand out the decoder's own
+buffer. Where a surface keeps its memory, nothing changes but the cost
+of the export.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ video/out/vo_dmabuf_wayland.c | 38 ++++++++++++++++++++++++++++++-----
+ 1 file changed, 33 insertions(+), 5 deletions(-)
+
+diff --git a/video/out/vo_dmabuf_wayland.c b/video/out/vo_dmabuf_wayland.c
+index ea59eaa..9e9e269 100644
+--- a/video/out/vo_dmabuf_wayland.c
++++ b/video/out/vo_dmabuf_wayland.c
+@@ -18,6 +18,7 @@
+ #include <drm_fourcc.h>
+ #include <libavutil/hwcontext_drm.h>
+ #include <sys/mman.h>
++#include <sys/stat.h>
+ #include <unistd.h>
+ #include "config.h"
+ 
+@@ -179,6 +180,33 @@ done:
+     return format;
+ }
+ 
++#if HAVE_VAAPI
++static uintptr_t dmabuf_id(int fd)
++{
++    struct stat st;
++    return fstat(fd, &st) == 0 ? st.st_ino : 0;
++}
++#endif
++
++// The memory the surface's picture is in: a driver may hand out a decoder's
++// buffer as it is, another one each time the surface is decoded into.
++static uintptr_t vaapi_memory_id(struct vo *vo, struct mp_image *src)
++{
++    uintptr_t id = 0;
++#if HAVE_VAAPI
++    struct priv *p = vo->priv;
++    VADRMPRIMESurfaceDescriptor desc = {0};
++    VADisplay display = ra_get_native_resource(p->ctx->ra, "VADisplay");
++    VAStatus status = vaExportSurfaceHandle(display, vaapi_surface_id(src),
++                                            VA_SURFACE_ATTRIB_MEM_TYPE_DRM_PRIME_2,
++                                            VA_EXPORT_SURFACE_COMPOSED_LAYERS | VA_EXPORT_SURFACE_READ_ONLY, &desc);
++    if (CHECK_VA_STATUS(vo, "vaExportSurfaceHandle()"))
++        id = dmabuf_id(desc.objects[0].fd);
++    close_file_descriptors(&desc);
++#endif
++    return id;
++}
++
+ static void vaapi_dmabuf_importer(struct buffer *buf, struct mp_image *src,
+                                   struct zwp_linux_buffer_params_v1 *params)
+ {
+@@ -190,8 +218,7 @@ static void vaapi_dmabuf_importer(struct buffer *buf, struct mp_image *src,
+ 
+     /* composed has single layer */
+     int layer_no = 0;
+-    buf->id = vaapi_surface_id(src);
+-    VAStatus status = vaExportSurfaceHandle(display, buf->id, VA_SURFACE_ATTRIB_MEM_TYPE_DRM_PRIME_2,
++    VAStatus status = vaExportSurfaceHandle(display, vaapi_surface_id(src), VA_SURFACE_ATTRIB_MEM_TYPE_DRM_PRIME_2,
+                                             VA_EXPORT_SURFACE_COMPOSED_LAYERS | VA_EXPORT_SURFACE_READ_ONLY, &desc);
+ 
+     if (!CHECK_VA_STATUS(vo, "vaExportSurfaceHandle()")) {
+@@ -200,6 +227,7 @@ static void vaapi_dmabuf_importer(struct buffer *buf, struct mp_image *src,
+             MP_VERBOSE(vo, "vaExportSurfaceHandle: composed layers not supported.\n");
+         goto done;
+     }
++    buf->id = dmabuf_id(desc.objects[0].fd);
+     buf->drm_format = desc.layers[layer_no].drm_format;
+     if (!ra_compatible_format(p->ctx->ra, buf->drm_format, desc.objects[0].drm_format_modifier)) {
+         MP_VERBOSE(vo, "%s(%016" PRIx64 ") is not supported.\n",
+@@ -270,12 +298,12 @@ static void drmprime_dmabuf_importer(struct buffer *buf, struct mp_image *src,
+     }
+ }
+ 
+-static intptr_t surface_id(struct vo *vo, struct mp_image *src)
++static uintptr_t buffer_id(struct vo *vo, struct mp_image *src)
+ {
+     struct priv *p = vo->priv;
+     switch(p->hwdec_type) {
+     case HWDEC_VAAPI:
+-        return vaapi_surface_id(src);
++        return vaapi_memory_id(vo, src);
+     case HWDEC_DRMPRIME:
+         return drmprime_surface_id(src);
+     default:
+@@ -303,7 +331,7 @@ static struct buffer *buffer_check(struct vo *vo, struct vo_frame *frame)
+     if (wl_list_length(&p->buffer_list) < WL_BUFFERS_WANTED)
+         goto done;
+ 
+-    uintptr_t id = surface_id(vo, frame->current);
++    uintptr_t id = buffer_id(vo, frame->current);
+     struct buffer *buf;
+     wl_list_for_each(buf, &p->buffer_list, link) {
+         if (buf->id == id) {
+-- 
+2.56.1
+
