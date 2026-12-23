@@ -87,10 +87,11 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **mpv plays 10-bit VP9 at 4K60 on the RK3528 without drops** (Medium): 316 of 600 dropped (the
       3518D, 6.1.172, 2026-12-23): in `NV15` the engine decodes 55 a second. HEVC at 4K60, and both
       at 1080p60 and 4K30, drop none, in 10 bits on the plane. Next: `YU10`, the same in AFBC.
-- [ ] **The 3518D holds through 10-bit video** (Low): it hung once, silent for 11 minutes, on the
-      fourth 10-bit clip in a row (6.1.172, builds of ours unshipped, 2026-12-23); 70 more plays,
-      750 times the plane on and off a size and four boots were clean. Closed by a night of the same
-      rounds.
+- [ ] **The 3518D holds through 10-bit video** (High): it went silent for 11 minutes on the fourth
+      10-bit clip in a row, and again in a test on 2026-12-23 (6.1.172, builds of ours unshipped).
+      The second time its memory ran out: 1.6 GB free fell to 30 MB in some 20 s, the box alive but
+      starved, so no watchdog. What takes it is not known, nor whether the first was the same. Next:
+      the same clip with every buffer counted.
 - [ ] **A stream's or a player's first question answered in 10 bits on mainline** (Low): `rkvdec`
       still names P010 for a surface with no picture yet, so mpv would narrow 10-bit video there.
 - [ ] **10-bit video plays in Chromium in hardware, in 10 bits** (High): on the 3518D (2026-12-23)
@@ -370,12 +371,13 @@ decoder driver or in the VA driver.
 - [ ] **A 4K60 play on the H313 keeps to AFBC from its start** (Medium): in 2 of 5 HEVC plays, each
       the first after a session's start, single pictures came in NV12 every tenth of a second or so
       (6.18.70, 2026-12-23). The cause is unknown.
-- [ ] **YouTube in Chromium shows a right picture on the M20** (High): smeared colour, scattered
-      blocks and a sharp edge down the middle, on the released 6.18.70 ten seconds into the first
-      play (right at 60 s) and on 6.18.71 (2026-12-23). The kernel drops hidden frames that are
-      still references (`amlogic.md`), but the break on 6.18.70 came with none logged as lost, so
-      the cause is not known. Next: the video's size at that moment, 1080p60, and the page on the
-      kernel with both VP9 fixes.
+- [ ] **YouTube in Chromium shows a right picture on the M20** (High): smeared colour and scattered
+      blocks until the next key frame, on the released 6.18.70 as on 6.18.71 (2026-12-23). The
+      kernel's decoder does it by itself: the page's first 900 pictures at 1280x720, fed by FFmpeg
+      without our driver, came wrong in 6 of 18 runs, no message logged, starting at the same few
+      pictures. Fixed is 20 clean runs in a row; the reproducer is with the kernel's item
+      (`amlogic.md`). Ours beside it: the VA driver drains a late decoder in mid-stream, and VP9
+      then goes on without its references; in work.
 - [ ] **4K 10-bit HEVC on a plane on the M20** (Medium): mpv gets it as P010, it is narrowed to NV12
       by the CPU and drawn by the GPU, some 150 frames dropped in 14 s (6.18.71, 2026-12-23); the
       same with the packages of the day before. 4096x2304 HEVC gets no plane either and drops
@@ -402,7 +404,9 @@ decoder driver or in the VA driver.
 - [ ] **Panfrost on the H313 without a scheduler timeout** (Medium): `gpu sched timeout, js=0` four
       times on 2026-12-23 in YouTube plays, the CPU at 95 to 99 % (6.18.70). One traced: a job of
       Chromium's ran alone for 520 ms at 600 MHz until the timeout, the job before it 88 ms, where
-      99 % end within 10.5. Why it ran on is unknown.
+      99 % end within 10.5. Why it ran on is unknown. One dumped at 16:12 UTC: 1080p60 on its plane,
+      863 MB free; after it the GPU took neither a soft nor a hard reset at first,
+      `error powering up gpu L2`, so its power or clock is the suspect.
 - [ ] **`grim` sees the video of a full-screen page** (Low): on the RK3528 its image is black where
       an AFBC video is, the page's text there; right on the H313, whose video was linear
       (2026-12-23).
