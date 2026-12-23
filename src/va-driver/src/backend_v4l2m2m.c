@@ -86,6 +86,9 @@ struct m2m {
     uint64_t active_ms;
     /* CAPTURE gave a picture since it was set up */
     bool started;
+    /* surfaces whose pictures are still to come, in the order sent */
+    VASurfaceID due[MAX_BUFFERS];
+    unsigned first_due, num_due;
     /* opened after a drain: the old session's references are gone */
     bool lost_references;
     bool announces_size;
@@ -603,7 +606,7 @@ static int deliver(struct driver *drv, struct m2m *m, const struct v4l2_buffer *
                    size_t bytesused)
 {
     struct surface *s = stamped_surface(drv, buffer);
-    if (!bytesused || buffer->flags & V4L2_BUF_FLAG_ERROR || !s)
+    if (!bytesused || !s)
         return queue_buffer(m, &m->capture, buffer->index, 0, NO_STAMP);
     struct engine_picture *p = picture_of(m, buffer->index);
     /* a compressed one the CPU cannot read is held always */
@@ -611,11 +614,33 @@ static int deliver(struct driver *drv, struct m2m *m, const struct v4l2_buffer *
     if (!copied)
         surface_drop_replaced_backing(drv, s);
     int ret = p ? surface_bind_picture(s, p) : -ENOMEM;
+    s->damaged = buffer->flags & V4L2_BUF_FLAG_ERROR;
     return ret || !copied ? ret : surface_ensure_backing(s);
 }
 
 /* every decoded picture ready, onto its surface: 1 if the wanted surface's came, -EPIPE at the
  * last of a drain */
+/* VP8 and VP9 give each shown picture as it is decoded: none is held back for a later one */
+static bool reorders(const struct context *ctx)
+{
+    return ctx->config->codec->kind != CODEC_VP8 && ctx->config->codec->kind != CODEC_VP9;
+}
+
+static unsigned place_in_due(const struct m2m *m, VASurfaceID id)
+{
+    unsigned place = 0;
+    while (place < m->num_due && m->due[(m->first_due + place) % MAX_BUFFERS] != id)
+        place++;
+    return place;
+}
+
+/* the oldest due up to this place given back, or overtaken by one that was: lost, not late */
+static void forget_due(struct m2m *m, unsigned count)
+{
+    m->first_due = (m->first_due + count) % MAX_BUFFERS;
+    m->num_due -= count;
+}
+
 static int take_pictures(struct driver *drv, struct m2m *m, VASurfaceID wanted)
 {
     struct v4l2_plane planes[VIDEO_MAX_PLANES];
@@ -625,6 +650,9 @@ static int take_pictures(struct driver *drv, struct m2m *m, VASurfaceID wanted)
         m->started = true;
         if ((ret = deliver(drv, m, &buffer, planes[0].bytesused)) < 0)
             return ret;
+        unsigned place = place_in_due(m, buffer.timestamp.tv_usec);
+        if (planes[0].bytesused && place < m->num_due)
+            forget_due(m, place + 1);
         got |= planes[0].bytesused && buffer.timestamp.tv_usec == wanted &&
                stamped_surface(drv, &buffer);
         if (buffer.flags & V4L2_BUF_FLAG_LAST)
@@ -733,7 +761,8 @@ static int m2m_decode(struct driver *drv, struct context *ctx, const struct anne
     const struct surface *target = surface_of(drv, ctx->target);
     m->compressed = drv->compressed_modifier && target && target->takes_compressed;
     /* refused rather than decoded wrong, until a picture that predicts from nothing */
-    if (m->lost_references && ctx->packet.predicted && held_pictures == HELD_REFUSE)
+    bool predicted = ctx->packet.predicted || (!reorders(ctx) && ctx->packet.headerless);
+    if (m->lost_references && predicted && held_pictures == HELD_REFUSE)
         return -ENODATA;
     m->lost_references = false;
     bool hidden = ctx->config->codec->kind == CODEC_VP9 && ctx->packet.hidden;
@@ -760,6 +789,9 @@ static int m2m_decode(struct driver *drv, struct context *ctx, const struct anne
     if ((ret = queue_buffer(m, &m->output, index, au->size, stamp)) < 0)
         return ret;
     m->active_ms = monotonic_ms();
+    if (m->num_due == MAX_BUFFERS)
+        forget_due(m, 1);
+    m->due[(m->first_due + m->num_due++) % MAX_BUFFERS] = ctx->target;
     if (!m->announces_size && !m->capture.streaming && (ret = setup_capture(m)) < 0)
         return ret;
     /* what is done already; a picture still held is sync's to wait for */
@@ -993,8 +1025,11 @@ static int m2m_sync(struct driver *drv, struct context *ctx, VASurfaceID id, boo
         return -ENODEV;
     if ((ret = service(drv, m, id, false, 0)) != 0)
         return ret < 0 ? ret : 0;
+    if (!reorders(ctx) && place_in_due(m, id) == m->num_due)
+        return -ENODATA;
     /* STOP starts no drain while CAPTURE is not streaming: no LAST would come */
-    if (!m->capture.streaming || (!last && monotonic_ms() - m->active_ms < quiet_ms(ctx)))
+    if (!m->capture.streaming ||
+        (!last && (!reorders(ctx) || monotonic_ms() - m->active_ms < quiet_ms(ctx))))
         return 0;
     if ((ret = free_capture(drv, m)) < 0)
         return ret;

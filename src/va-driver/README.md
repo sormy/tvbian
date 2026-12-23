@@ -384,10 +384,14 @@ VA carries none of these whole.
     buffer given back: each picture still to decode waits for one, and LAST too. Meson's session
     ends at a drain, so the stream goes on in a new one, its headers sent again; the old one stays
     while surfaces hold its pictures.
+  - VP8 and VP9 never reorder, so no picture is held back and none is drained for in mid-stream: one
+    that a later one overtakes is lost, and its sync fails at once.
+  - A picture the decoder marks with an error is shown, marked damaged. mpv, Chromium and FFmpeg
+    play on.
   - MPEG-1/2/4 and VC-1 hold their last pictures until more stream comes, and a new session has no
-    references: after a drain mid-stream, a predicted picture is refused until the next intra one. A
-    client that syncs each picture before sending the next, as FFmpeg's command line, gets missing
-    pictures, never wrong ones; one that feeds ahead gets them all.
+    references: after a drain mid-stream, a predicted picture is refused until the next intra one,
+    in VP8 and VP9 too. A client that syncs each picture before sending the next, as FFmpeg's
+    command line, gets missing pictures, never wrong ones; one that feeds ahead gets them all.
   - `VAAPI_HELD_PICTURES`, or `held-pictures =` in `/etc/tvb-va-driver.conf`, sets that: `refuse`,
     the default; `off`, not offered; `decoded`, every picture as it comes, wrong or not.
   - A format without `V4L2_FMT_FLAG_DYN_RESOLUTION`, as MPEG-1/2/4 and MJPEG, or a decoder without a

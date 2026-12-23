@@ -1416,3 +1416,23 @@ Lowest free, in MB, one play each:
 
 In a second set at 512 HEVC got 10 of its 22 buffers. Chromium with YouTube at 4K60 and four more
 tabs had 517 MB available at the least at 512, 496 at 640, no swap to speak of and no kill.
+
+## 2026-12-23: YouTube's broken pictures on the M20
+
+YouTube's page in Chromium shows smeared pictures for seconds on 6.18.70, some plays and not others,
+at 1280x720 as well. The driver's own packets, dumped as it queued them, decode right in libvpx and
+FFmpeg: 1914 of 1914.
+
+- The kernel's decoder alone breaks them, by FFmpeg's `vp9_v4l2m2m`: 6 of 18 runs of 900 pictures,
+  and 11 of 28 in a second set. A right run raises 997 frame headers, a wrong one 996 or 995: the
+  firmware skips one. A shown frame skipped is a picture lost; a hidden one breaks what follows up
+  to the next key frame. The cure is the kernel's.
+- The driver made it worse: after 60 ms without a picture it drained the decoder, whose references
+  go with it. VP8 and VP9 give each picture as it is decoded, so a drain brings back nothing: it is
+  gone in mid-stream. Six replays had 3 drains, each after a full second in which the decoder gave
+  nothing.
+- With every 300th packet dropped on purpose mpv and Chromium play on in hardware. The pictures
+  after it are smeared up to the next key frame, with edges at 25, 50 and 75 % of the width, VP9's
+  tile columns.
+- The driver threw away pictures the decoder marks with an error. They are shown now, marked
+  damaged, as the other backends do: with 3 of every 50 marked, mpv, Chromium and FFmpeg play on.
