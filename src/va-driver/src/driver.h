@@ -116,6 +116,9 @@ struct config {
  * client listed */
 #define AFBC_ENV "TVB_VA_AFBC"
 #define AFBC_KEY "afbc"
+/* set for a client that starts its decoder anew after a decode fails, as our Chromium does */
+#define RESTARTS_ENV "TVB_VA_RESTARTS"
+#define RESTARTS_KEY "restarts"
 /* the setting, unless a stream captures the screen: a GPU composites a capture, and it cannot
  * read AFBC */
 bool afbc_chosen(void);
@@ -236,6 +239,10 @@ struct context {
     unsigned scaled_height;
     /* every render target listed the compressed modifier at creation */
     bool targets_take_compressed;
+    /* an AFBC video nothing showed, when it was created: its layout was chosen by that */
+    bool video_unseen;
+    /* its client starts another decoder where one fails, and gets AFBC by the switch */
+    bool restarts;
     struct picture pic;
     /* the slice parameters the next slice data buffer belongs to */
     const struct va_buffer *slice_params;

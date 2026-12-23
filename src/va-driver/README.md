@@ -157,7 +157,10 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   decoded into the surfaces in place, laid out from MPP's own sizing when the surface is made. A
   client that reads pictures on the CPU is refused under it. While
   `$XDG_RUNTIME_DIR/tvb-screen-captured` exists, as labwc keeps it during a screen capture, a new
-  decoder writes linear instead: the GPU composites a capture, and cannot read AFBC.
+  decoder writes linear instead: the GPU composites a capture, and cannot read AFBC. So it does
+  while `tvb-video-unseen` exists there, which labwc keeps while an AFBC video has no plane; with
+  `TVB_VA_RESTARTS=1`, set by `chromium-gles2`, a decoder already running fails one decode as the
+  file comes or goes, and Chromium starts another in the other layout.
 - **`meson-gxl` scaled decode:** a `VAProcPipelineParameterBuffer` on an HEVC or VP9 decode context
   (`VAConfigAttribDecProcessing`) asks the decoder's scaled CAPTURE through the COMPOSE selection
   (`meson-codecs/0017`). Only 1/2 and 1/4 in both directions, as the decoder takes; any other size

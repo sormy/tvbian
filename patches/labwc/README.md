@@ -5,11 +5,12 @@ and the page scrolls at 29 fps. The display hardware can show that buffer on an 
 scale it there; with `0001`, Falkon scrolls a plain page at 57 fps and a rich one at 42 fps on the
 H96 Max M2 Plus. `packages/desktop/labwc` rebuilds Debian's `labwc` with it.
 
-| Patch  | Does                                                              | Upstream |
-| ------ | ----------------------------------------------------------------- | -------- |
-| `0001` | the largest opaque dmabuf that nothing covers, on an output layer | not sent |
-| `0002` | `$XDG_RUNTIME_DIR/tvb-screen-captured` while a client captures    | not sent |
-| `0003` | a 4K video told the AFBC layouts a plane takes it in              | not sent |
+| Patch  | Does                                                                  | Upstream |
+| ------ | --------------------------------------------------------------------- | -------- |
+| `0001` | the largest opaque dmabuf that nothing covers, on an output layer     | not sent |
+| `0002` | `$XDG_RUNTIME_DIR/tvb-screen-captured` while a client captures        | not sent |
+| `0003` | a 4K video told the AFBC layouts a plane takes it in                  | not sent |
+| `0004` | `$XDG_RUNTIME_DIR/tvb-video-unseen` while nothing shows an AFBC video | not sent |
 
 It needs wlroots' libliftoff interface, `WLR_DRM_FORCE_LIBLIFTOFF=1`, the only DRM interface that
 takes output layers, and on the RK3528 a plane search with time to finish (`patches/wlroots`).
@@ -32,5 +33,11 @@ GPU cannot draw AFBC, so the desktop offers AFBC to no one by default. Once a vi
 1080p has kept its place on a plane for a second, labwc asks the kernel by
 `DRM_MODE_ATOMIC_TEST_ONLY`, with a scratch buffer, which AFBC layouts a plane would take there, and
 sends them in that surface's own dmabuf feedback. It withdraws them when the video is in sight
-without a plane, or a new size fails the test. The test takes 33 ms on the RK3528. mpv follows it
+without a plane, or a new size fails the test. Where the one plane taking AFBC shows the desktop, as
+the RK3528's Cluster0 often does, the test has the two trade places. mpv follows it
 (`patches/mpv/0002`).
+
+`0004`: a browser's decoder writes AFBC by a switch and does not follow the feedback. When its video
+is in sight for 200 ms with no plane to take it and no GPU to draw it, labwc makes the file, and
+removes it once that surface is gone or a plane would take a video there in AFBC. The VA driver then
+decodes linear, and has our Chromium change over in mid-play (`src/chromium-gles2`, patch 12).

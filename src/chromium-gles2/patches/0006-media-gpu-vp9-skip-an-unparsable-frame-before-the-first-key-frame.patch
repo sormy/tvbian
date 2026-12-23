@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Tue, 22 Dec 2026 21:45:00 -0500
+Subject: [PATCH] media/gpu: VP9Decoder: skip an unparsable frame before the first key frame
+
+A decoder started between key frames drops what comes before the next one,
+but parses it first, and the parser refuses a frame whose references it has
+not seen, which is taken as fatal. Before the first key frame, end the buffer
+at such a frame instead. A key frame that does not parse stays an error.
+
+Vp9Parser gains current_frame_is_key(), the type of the header it was parsing.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/media/gpu/vp9_decoder.cc
++++ b/media/gpu/vp9_decoder.cc
+@@ -202,6 +202,11 @@
+           return kRanOutOfStreamData;
+ 
+         case Vp9Parser::kInvalidStream:
++          // Started between key frames, the parser lacks the frames this one
++          // refers to: it would be dropped below all the same.
++          if (state_ != kDecoding && !parser_.current_frame_is_key()) {
++            return kRanOutOfStreamData;
++          }
+           DVLOG(1) << "Error parsing stream";
+           SetError();
+           return kDecodeError;
+--- a/media/parsers/vp9_parser.h
++++ b/media/parsers/vp9_parser.h
+@@ -393,6 +393,11 @@
+   // Clear parser state and return to an initialized state.
+   void Reset();
+ 
++  // Whether the last frame parsed, or refused, says it is a key frame.
++  bool current_frame_is_key() const {
++    return curr_frame_header_.IsKeyframe();
++  }
++
+   // Determines if the passed in VP9 frame data contains a superframe or not.
+   static bool IsSuperframe(base::span<const uint8_t> stream,
+                            const DecryptConfig* decrypt_config);

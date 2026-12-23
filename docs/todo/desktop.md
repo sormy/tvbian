@@ -58,8 +58,6 @@ The order to a desk worth announcing, each step done before the next:
       costs 1.9 s of CPU on the 3518D (6.1.172, 2026-12-22, simulated by forcing it off for 0.5 s),
       18 % of a core at one every 10 s; 5.0 s before the small wallpaper. Left: `scale-outputs`
       about 0.5 s, labwc and waybar 0.35 s each. Next: measured on the M20 with its real sink.
-- [ ] **mpv plays VP9 4K60 on the RK3528 without drops**: `desktop.py`, the M2 Plus on 6.1, drops
-      83, 38 of 600; H.264 4K60, 280, is past the engine at that clip's bitrate. Appendix below.
 - [ ] **The desktop runs at 1080p on every family**, idle CPU under 5 %, no dropped frames moving a
       window; 4K output only where the GPU holds it.
 - [ ] **3D in hardware**: `glmark2-es2-wayland` runs on the GPU, not `llvmpipe`, on both kernels.
@@ -95,16 +93,13 @@ The order to a desk worth announcing, each step done before the next:
       from 211, 30 and 63 to 1, 0 and 0. In work: the driver's half.
 - [ ] 👤 On the M20, with libliftoff on (`WLR_DRM_FORCE_LIBLIFTOFF=1` for labwc), a 1080p video in
       mpv full screen shows its picture, not black, and the pointer over it.
-- [ ] **Chromium's 4K video shown where no plane takes it** (High): `browser.py` finds no picture
-      for HEVC 4K60 on the H313 in the 160 px player and in the `page` layout, a video inside a web
-      page, and on the M2 Plus (6.1.172) in the 160 px player, as a file and by MSE (2026-12-22). An
-      AFBC picture needs a plane, which shrinks it only so far: DE33 4K to about 1127 lines at
-      2256x1504 (`linux/tvbian/allwinner/0096`), VOP2's Cluster 8 times. Neither GPU draws AFBC, and
-      labwc gives one video a plane. mpv goes linear there since labwc `0003` and mpv `0002`;
-      Chromium asks for no format in mid-play and gets AFBC by a switch. In work: Chromium's decoder
-      started anew after a failed decode in mid-play, which a copy of the binary with 20 changed
-      words does for HEVC, VP9 and H.264, and a flag from labwc that has the VA driver fail one
-      decode and go linear, or back.
+- [ ] **Chromium's small 4K video smooth on the H313** (Low): shown since 2026-12-22, linear and
+      drawn by the GPU, at 10 to 18 of 60 a second in the 160 px player and in a page, where memory
+      runs short.
+- [ ] **Chromium's page kept when its decoder starts anew** (Low): one page crashed as HEVC 4K60
+      went from linear to AFBC in mid-play (the H313, 2026-12-22, a throwaway VA driver), not again
+      in 25 more by hand nor in the 60 plays of `browser.py` after. Closed by a week of use without
+      it.
 - [ ] 👤 **mpv's 4K in AFBC seen by a person on the H313** (Medium): full screen, to a small window
       and back: the picture whole, gone for no more than about 2 s as it shrinks.
 - [ ] **Chromium's 1080p60 on the H313 on every refresh**: H.264 shows 48 to 51 of 60 in each of

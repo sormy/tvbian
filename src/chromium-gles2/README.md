@@ -1,7 +1,7 @@
 # Chromium on GLES 2, video on Wayland overlays
 
 Debian's arm64 Chromium draws in software on a GLES 2 GPU such as the Mali-450 (`lima`), and puts no
-video on a hardware plane. `patch.py` rewrites a copy of the binary in ten places, rather than
+video on a hardware plane. `patch.py` rewrites a copy of the binary in thirteen places, rather than
 rebuilding Chromium: a build with Debian's profile-guided optimisation takes hours on a large
 machine, compute a small distribution cannot spend on each upgrade, and without it the binary loses
 that optimisation. Patching keeps Debian's build, its optimisation and its security updates, and
@@ -61,9 +61,19 @@ takes seconds on the box.
     `PreferV4L2VideoAcceleration`. On the M20, HEVC 1080p60 reached CAPTURE's setup in 10 of 10
     plays, 0 of 10 before (2026-12-18).
 
+12. **A video goes on after a decode error.** `DecoderStream::OnDecodeDone` gives a video up when a
+    decode fails after its first frame. The block that did now selects a new decoder from a new
+    list, which goes on from the next key frame. The VA driver fails one decode so to change a video
+    between AFBC and linear, where the display has no plane for it and the GPU cannot draw it:
+    `chromium-flags` tells it with `TVB_VA_RESTARTS=1` that this Chromium goes on.
+13. **A VP9 decoder may start between key frames.** `VP9Decoder::Decode` takes a frame its parser
+    refuses as fatal; before the first key frame, one that is none now ends the buffer, as the
+    decoder would drop it anyway. It sits in what 12 leaves of the old block.
+
 Each binary patch has its source form in `patches/`, against Chromium's tree at the release
 `patch.py` targets: `0001` is patch 3's, the form sent upstream; `0002` is patch 8's, `0003` patch
-9's, `0004` patch 11's. Patches 1, 2, 4 to 7 and 10 have none yet.
+9's, `0004` patch 11's, `0005` patch 12's, `0006` patch 13's; the last two were never compiled.
+Patches 1, 2, 4 to 7 and 10 have none yet.
 
 ## Use
 

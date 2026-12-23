@@ -2365,3 +2365,24 @@ Void: `/usr/bin/chromium` empties `CHROMIUM_FLAGS` before it reads `/etc/chromiu
 `browser.py --env CHROMIUM_FLAGS=` reaches nothing. The H313's play without
 `UseSurfaceLayerForVideo`, taken out above, tested nothing. A file in `/etc/chromium.d` does reach
 it.
+
+## 2026-12-22: no blank 4K video in Chromium, and 4K60 VP9 in mpv on the RK3528
+
+labwc `0004`, the VA driver and Chromium patches 12 and 13, from packages. `browser.py`, HEVC and
+VP9 4K60 and HEVC 1080p60, 30 plays a box: a picture in every one.
+
+| 4K60, flips a second | H313, 6.18.70                          | M2 Plus, 6.1.172             |
+| -------------------- | -------------------------------------- | ---------------------------- |
+| `full` and larger    | HEVC 22.9 to 38.5, VP9 40.0 to 48.7    | all pass                     |
+| `160px`              | 11.9 to 18.4, without a picture before | all pass, without one before |
+| `page`               | 9.4 to 10.3, without a picture before  | all pass                     |
+
+The M2 Plus passes 29 of 30, its miss the known underrun of HEVC 1080p60 at 160 px. The first labwc
+`0004` took a video on its plane for one nothing showed, as the scene lists it between two
+placements, and had it change layout every few seconds: 10 a second on the H313, 50 on the M2 Plus.
+
+labwc `0003`'s test now trades the video's plane with a busy one: on the M2 Plus the desktop sits on
+Cluster0, the one plane that takes AFBC, in most sessions, and AFBC was offered in 0 of 5; now in 5
+of 5. mpv's VP9 4K60 there: 51 to 65 of 600 dropped in six plays, none after 3 s, against 104 to
+224; by `desktop.py` 0 after 3 s. The 33 ms given above for this test came from a trace without a
+test commit in it, and is void.

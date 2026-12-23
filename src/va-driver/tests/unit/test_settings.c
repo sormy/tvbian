@@ -50,11 +50,11 @@ int main(void)
     /* a capture's flag file in the runtime directory, and none */
     char dir[] = "/tmp/tvb-runtime-XXXXXX";
     CHECK(mkdtemp(dir), "mkdtemp");
-    CHECK(!screen_captured_in(dir) && !screen_captured_in(NULL), "captured without its flag");
+    CHECK(!flag_in(dir, CAPTURED_FLAG) && !flag_in(NULL, CAPTURED_FLAG), "captured without its flag");
     char flag[sizeof(dir) + 32];
-    snprintf(flag, sizeof(flag), "%s/tvb-screen-captured", dir);
+    snprintf(flag, sizeof(flag), "%s/" CAPTURED_FLAG, dir);
     write_config(flag, "");
-    CHECK(screen_captured_in(dir), "not captured with its flag");
+    CHECK(flag_in(dir, CAPTURED_FLAG) && !flag_in(dir, UNSEEN_FLAG), "not captured with its flag");
     unlink(flag);
     rmdir(dir);
     return unit_report("settings");

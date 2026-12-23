@@ -16,3 +16,6 @@ case "$CHROMIUM_FLAGS" in
 esac
 unset popup
 export CHROMIUM_FLAGS
+# patches 12 and 13: a decoder that fails in mid-play is started anew, so the VA driver may fail one to
+# change a video's layout where no plane shows it
+export TVB_VA_RESTARTS=1

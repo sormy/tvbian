@@ -70,7 +70,7 @@ void *handle_take(struct driver *drv, struct handle_table *t, VAGenericID id)
 
 bool afbc_chosen(void)
 {
-    return setting_is_on(setting(AFBC_ENV, AFBC_KEY)) && !screen_captured();
+    return setting_is_on(setting(AFBC_ENV, AFBC_KEY)) && !screen_captured() && !video_unseen();
 }
 
 const struct codec *codec_of(VAProfile profile)
@@ -328,6 +328,9 @@ static VAStatus create_context(VADriverContextP ctx, VAConfigID config_id, int w
         return VA_STATUS_ERROR_ALLOCATION_FAILED;
     c->config = config;
     c->num_targets = num_targets;
+    c->video_unseen = video_unseen();
+    c->restarts = setting_is_on(setting(RESTARTS_ENV, RESTARTS_KEY)) &&
+                  setting_is_on(setting(AFBC_ENV, AFBC_KEY));
     c->targets_take_compressed = num_targets > 0;
     for (int i = 0; i < num_targets; i++) {
         const struct surface *s = handle_get(drv, &drv->surfaces, targets[i]);
@@ -538,8 +541,16 @@ static VAStatus decoded(struct surface *s, int ret)
     return VA_STATUS_SUCCESS;
 }
 
+/* Chromium keeps a decoder's layout for its life, and starts another once a decode fails */
+static bool wants_other_layout(const struct context *c)
+{
+    return c->restarts && video_unseen() != c->video_unseen;
+}
+
 static VAStatus decode_end_picture(struct driver *drv, struct context *c)
 {
+    if (wants_other_layout(c))
+        return VA_STATUS_ERROR_DECODING_ERROR;
     struct surface *s = handle_get(drv, &drv->surfaces, c->target);
     struct packet_info info = { 0 };
     if (!s)

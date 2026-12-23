@@ -1,0 +1,233 @@
+From 00c6751179a3ecbb1577e91d27905d5826a468e1 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Tue, 22 Dec 2026 21:02:06 -0500
+Subject: [PATCH] output: a flag file while a client's AFBC video is shown by
+ nothing
+
+A browser's decoder writes AFBC by a switch, not by what the surface's
+dmabuf feedback lists. Where no plane takes the picture, as in a small
+player, and the GPU cannot draw it, the video is a blank rectangle.
+
+Keep $XDG_RUNTIME_DIR/tvb-video-unseen from 200 ms after such a video
+comes into sight, until its surface goes or a plane would take it at
+its new size: the VA driver then decodes linear, which the GPU draws.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ include/output-compressed.h |   7 +++
+ src/output-compressed.c     | 119 ++++++++++++++++++++++++++++++++++--
+ src/output-planes.c         |   1 +
+ 3 files changed, 122 insertions(+), 5 deletions(-)
+
+diff --git a/include/output-compressed.h b/include/output-compressed.h
+index 863b26c4..36f1378b 100644
+--- a/include/output-compressed.h
++++ b/include/output-compressed.h
+@@ -19,4 +19,11 @@ void output_compressed_destroy(struct output_compressed *compressed);
+ void output_compressed_update(struct output_compressed *compressed,
+ 	struct wlr_scene_buffer *video, const struct wlr_output_layer_state *state);
+ 
++/*
++ * $XDG_RUNTIME_DIR/tvb-video-unseen exists while a client shows an AFBC video
++ * that no plane takes and the GPU cannot draw, until it is gone or a plane
++ * would take it: for a decoder whose client cannot follow the feedback
++ */
++void output_compressed_check_unseen(struct output_compressed *compressed);
++
+ #endif /* LABWC_OUTPUT_COMPRESSED_H */
+diff --git a/src/output-compressed.c b/src/output-compressed.c
+index 0be5d189..e3669eef 100644
+--- a/src/output-compressed.c
++++ b/src/output-compressed.c
+@@ -1,15 +1,21 @@
+ // SPDX-License-Identifier: GPL-2.0-only
++#define _POSIX_C_SOURCE 200809L
+ #include "output-compressed.h"
+ #include <drm_fourcc.h>
++#include <fcntl.h>
++#include <limits.h>
++#include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+ #include <sys/stat.h>
+ #include <time.h>
++#include <unistd.h>
+ #include <wlr/backend.h>
+ #include <wlr/render/drm_format_set.h>
+ #include <wlr/types/wlr_buffer.h>
+ #include <wlr/types/wlr_linux_dmabuf_v1.h>
+ #include <wlr/types/wlr_output_layer.h>
++#include <wlr/types/wlr_output_layout.h>
+ #include <wlr/types/wlr_scene.h>
+ #include <wlr/util/log.h>
+ #include <xf86drm.h>
+@@ -27,11 +33,21 @@
+ /* Off its plane for longer than a restack takes */
+ #define OFF_PLANE_MS 200
+ 
++#define UNSEEN_FLAG "tvb-video-unseen"
++
+ /* AFBC's largest superblock, and room for its headers and 4:2:0 bodies */
+ #define AFBC_ALIGN 32
+ #define AFBC_ALIGNED(size) (((size) + AFBC_ALIGN - 1) / AFBC_ALIGN * AFBC_ALIGN)
+ #define AFBC_BITS_PER_PIXEL_MAX 16
+ 
++static int64_t
++now_ms(void)
++{
++	struct timespec now;
++	clock_gettime(CLOCK_MONOTONIC, &now);
++	return (int64_t)now.tv_sec * 1000 + now.tv_nsec / 1000000;
++}
++
+ struct output_compressed {
+ 	struct output *output;
+ 	/* The video last on a plane, and where */
+@@ -43,14 +59,101 @@ struct output_compressed {
+ 	int64_t seen_on_plane_ms;
+ 	bool tested;
+ 	bool offered;
++	/* A video in sight that neither a plane nor the GPU shows, and since when */
++	struct wlr_scene_buffer *unseen;
++	int64_t unseen_since_ms;
++	/* The one the flag file was made for */
++	struct wlr_scene_buffer *flagged;
++	struct wl_listener flagged_destroy;
+ };
+ 
+-static int64_t
+-now_ms(void)
++static void
++flag_path(char *path, size_t size)
+ {
+-	struct timespec now;
+-	clock_gettime(CLOCK_MONOTONIC, &now);
+-	return (int64_t)now.tv_sec * 1000 + now.tv_nsec / 1000000;
++	const char *runtime_dir = getenv("XDG_RUNTIME_DIR");
++	snprintf(path, size, "%s/" UNSEEN_FLAG, runtime_dir ? runtime_dir : "/tmp");
++}
++
++static void
++lower_flag(struct output_compressed *compressed)
++{
++	if (!compressed->flagged) {
++		return;
++	}
++	wl_list_remove(&compressed->flagged_destroy.link);
++	compressed->flagged = NULL;
++	char path[PATH_MAX];
++	flag_path(path, sizeof(path));
++	unlink(path);
++	wlr_log(WLR_INFO, "videos may be AFBC again");
++}
++
++static void
++handle_flagged_destroy(struct wl_listener *listener, void *data)
++{
++	struct output_compressed *compressed =
++		wl_container_of(listener, compressed, flagged_destroy);
++	lower_flag(compressed);
++}
++
++static void
++raise_flag(struct output_compressed *compressed, struct wlr_scene_buffer *video)
++{
++	char path[PATH_MAX];
++	flag_path(path, sizeof(path));
++	int fd = open(path, O_WRONLY | O_CREAT | O_CLOEXEC, 0644);
++	if (fd < 0) {
++		wlr_log_errno(WLR_ERROR, "unable to create %s", path);
++		return;
++	}
++	close(fd);
++	if (compressed->flagged) {
++		wl_list_remove(&compressed->flagged_destroy.link);
++	}
++	compressed->flagged = video;
++	compressed->flagged_destroy.notify = handle_flagged_destroy;
++	wl_signal_add(&video->node.events.destroy, &compressed->flagged_destroy);
++	wlr_log(WLR_INFO, "a %dx%d AFBC video no plane shows: linear asked for",
++		video->buffer_width, video->buffer_height);
++}
++
++struct unseen_search {
++	struct wlr_box output_box;
++	struct wlr_scene_buffer *found;
++};
++
++/* A buffer left to composition that the GPU could not import: nothing draws it */
++static void
++find_unseen(struct wlr_scene_buffer *buffer, int x, int y, void *data)
++{
++	struct unseen_search *search = data;
++	struct wlr_client_buffer *client = buffer->buffer ? wlr_client_buffer_get(buffer->buffer) : NULL;
++	struct wlr_box inside, box = { x, y, buffer->dst_width, buffer->dst_height };
++	if (client && !client->texture && wlr_box_intersection(&inside, &box, &search->output_box)) {
++		search->found = buffer;
++	}
++}
++
++void
++output_compressed_check_unseen(struct output_compressed *compressed)
++{
++	struct output *output = compressed->output;
++	struct unseen_search search = { 0 };
++	wlr_output_layout_get_box(output->server->output_layout, output->wlr_output, &search.output_box);
++	wlr_scene_node_for_each_buffer(&output->server->scene->tree.node, find_unseen, &search);
++	/* On its plane moments ago: the scene lists it between two placements */
++	if (search.found == compressed->video
++			&& now_ms() - compressed->seen_on_plane_ms <= OFF_PLANE_MS) {
++		search.found = NULL;
++	}
++	if (search.found != compressed->unseen) {
++		compressed->unseen = search.found;
++		compressed->unseen_since_ms = now_ms();
++	}
++	if (search.found && search.found != compressed->flagged
++			&& now_ms() - compressed->unseen_since_ms > OFF_PLANE_MS) {
++		raise_flag(compressed, search.found);
++	}
+ }
+ 
+ static bool
+@@ -255,6 +358,7 @@ offer(struct output_compressed *compressed, int fd, struct wlr_drm_format_set *l
+ 			wlr_scene_surface_try_from_buffer(compressed->video)->surface, &feedback);
+ 	}
+ 	wlr_linux_dmabuf_feedback_v1_finish(&feedback);
++	lower_flag(compressed);
+ 	wlr_log(WLR_INFO, "a %dx%d video shown at %dx%d: a plane takes it in AFBC",
+ 		compressed->width, compressed->height, compressed->box.width, compressed->box.height);
+ }
+@@ -346,6 +450,10 @@ output_compressed_create(struct output *output)
+ {
+ 	struct output_compressed *compressed = znew(*compressed);
+ 	compressed->output = output;
++	/* One left by a labwc that crashed */
++	char path[PATH_MAX];
++	flag_path(path, sizeof(path));
++	unlink(path);
+ 	return compressed;
+ }
+ 
+@@ -356,5 +464,6 @@ output_compressed_destroy(struct output_compressed *compressed)
+ 		withdraw(compressed);
+ 	}
+ 	forget(compressed);
++	lower_flag(compressed);
+ 	free(compressed);
+ }
+diff --git a/src/output-planes.c b/src/output-planes.c
+index 9aafa472..b2415ec4 100644
+--- a/src/output-planes.c
++++ b/src/output-planes.c
+@@ -550,6 +550,7 @@ output_planes_committed(struct output *output)
+ 		return;
+ 	}
+ 	update_compressed(planes);
++	output_compressed_check_unseen(planes->compressed);
+ 	struct wlr_scene_buffer *refused = NULL;
+ 	bool underlay = false;
+ 	for (size_t i = 0; i < planes->state_count; i++) {
+-- 
+2.56.1
+

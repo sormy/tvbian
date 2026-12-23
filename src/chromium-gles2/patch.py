@@ -24,6 +24,9 @@ found exactly once, or nothing is written.
    real sink at volume 0 and the sink's clock.
 11. V4L2StatefulVideoDecoder::Decode answers HEVC NOTIMPLEMENTED with kUnsupportedCodec: queue it in whole frames,
    as every codec but H.264 is, which a stateful decoder takes.
+12. A video whose decode fails after its first frame is given up (DecoderStream<video>::OnDecodeDone): select a new
+   decoder instead, as for a new stream, which goes on from the next key frame; the VA driver fails one to change layout.
+13. VP9Decoder::Decode takes a frame its parser refuses as fatal; before the first key frame, skip one that is none.
 """
 
 import mmap
@@ -31,6 +34,7 @@ import shutil
 import struct
 import sys
 from collections.abc import Iterator
+from dataclasses import dataclass
 from typing import NoReturn
 
 import numpy as np
@@ -50,6 +54,19 @@ MOV_W8_ONE_HUNDREDTH_LOW, MOVK_W8_ONE_HUNDREDTH_HIGH, FMOV_S0_W8 = (
     0x1E270100,
 )
 MOV_W0_WZR = 0x2A1F03E0
+AUTIASP, MOV_X0_X19, MOV_W0_2 = 0xD50323BF, 0xAA1303E0, 0x52800040
+MOV_W8_ERROR_STATE = 0x528000C8  # mov w8, #State::kStateError
+MOV_W8_REINITIALIZING, MOV_W9_REINITIALIZING = 0x52800088, 0x52800089  # kStateReinitializingDecoder
+ADD_X0_X19, ADD_X0_X0, ADD_X1 = 0x91000260, 0x91000000, 0x91000001
+LDR_X8_X21_PRE, STR_WZR_X21, STRB_WZR_X21 = 0xF8400EA8, 0xB90002BF, 0x390002BF
+STR_WZR_X19, STRB_WZR_X19 = 0xB900027F, 0x3900027F
+STR_W8_STATE = 0xB9002268  # str w8, [x19, #0x20]
+CMP_W0_1, CMP_W0_2 = 0x7100041F, 0x7100081F
+LDR_W8_X19, LDR_W8_VP9_STATE = 0xB9400268, 0xB9400A68  # ldr w8, [x19, #8]
+CBZ_W8_THREE_ON = 0x34000068  # cbz w8, three words on: a key frame's type is 0
+CBNZ_W0 = 0x35000000
+MOV_X0, MOV_W2 = 0xAA0003E0, 0x52800002
+LABEL_REACH, PARSER_REACH = 40, 1200
 MOV_W0_MASK_FILTER_NOT_SUPPORTED = (
     0x528001E0  # mov w0, #CandidateStatus::kFailMaskFilterNotSupported
 )
@@ -108,6 +125,10 @@ def b(pc: int, target: int) -> int:
     if not -B_REACH <= target - pc < B_REACH:
         fail(f"{pc:#x} cannot branch to {target:#x}")
     return 0x14000000 | ((target - pc) >> 2) & 0x3FFFFFF
+
+
+def bl(pc: int, target: int) -> int:
+    return b(pc, target) | 0x80000000
 
 
 def b_cond(pc: int, target: int, condition: int) -> int:
@@ -702,6 +723,164 @@ def stateful_hevc(binary: Binary) -> Patches:
     return {site: (binary.word(site), NOP)}
 
 
+def immediate(word: int) -> int:
+    """The 12-bit immediate of an ADD, a load or a store, unscaled."""
+    return word >> 10 & 0xFFF
+
+
+def find(binary: Binary, start: int, reach: int, mask: int, value: int, what: str) -> int:
+    """The first instruction from start, within reach, whose bits under mask are value."""
+    for pc in range(start, start + 4 * reach, 4):
+        if binary.word(pc) & mask == value:
+            return pc
+    fail(f"no {what} after {start:#x}")
+
+
+def next_calls(binary: Binary, start: int, count: int) -> list[int]:
+    calls = [pc for pc in range(start, start + 4 * LABEL_REACH, 4) if is_bl(binary.word(pc))]
+    return [branch_target(pc, binary.word(pc)) for pc in calls[:count]]
+
+
+def labels(binary: Binary, log: int, stream: str) -> bool:
+    """A log line made just before log names the stream: "video" or "audio"."""
+    at = {
+        binary.offset(target)
+        for pc in range(log - 4 * LABEL_REACH, log, 4)
+        if is_adrp(binary.word(pc))
+        for _, target in binary.uses(pc)
+    }
+    return any(binary.data[a : a + len(stream)] == stream.encode() for a in at)
+
+
+@dataclass
+class DecoderRestart:
+    """DecoderStream<video>::OnDecodeDone's last branch, where a decode failed after the first frame:
+    it logs the error and gives the video up. It now drops the failed decoder's work, as the branch
+    above it does before the first frame, and selects a decoder from a new list."""
+
+    site: int
+    words: list[int]
+
+    @classmethod
+    def found(cls, binary: Binary) -> "DecoderRestart":
+        log = only(
+            [
+                pc
+                for pc in binary.references(*binary.strings(" decode error!"))
+                if labels(binary, pc, "video")
+            ],
+            "the video decode error's log",
+        )
+        start = binary.function_start(log)
+        site = find(binary, log, LABEL_REACH, 0xFFFFFFFF, MOV_W8_ERROR_STATE, "error state")
+        done = find(binary, site, LABEL_REACH, 0xFF00001F, 0xB4000008, "return without a reader")
+        # the fallback before the first frame: weak pointers dropped, nothing pending, no end of stream
+        state = only(
+            [pc for pc in range(start, log, 4) if binary.word(pc) == MOV_W9_REINITIALIZING],
+            "the fallback's state",
+        )
+        drop = state - 12
+        if binary.word(drop) & 0xFFC003FF != ADD_X0_X19 or not is_bl(binary.word(drop + 4)):
+            fail(f"no weak pointers dropped at {drop:#x}")
+        fields = find(binary, state, 4, 0xFFE00FFF, LDR_X8_X21_PRE, "stream's fields")
+        base = immediate(binary.word(fields)) >> 2
+        pending = base + 4 * immediate(
+            binary.word(find(binary, state, 5, 0xFFC003FF, STR_WZR_X21, "pending count"))
+        )
+        end_of_stream = base + immediate(
+            binary.word(find(binary, state, 5, 0xFFC003FF, STRB_WZR_X21, "end of stream"))
+        )
+        # ReinitializeDecoder(), the tail call: it finalizes the selector, prepends the decoder, begins a selection
+        tail = only(
+            [
+                branch_target(pc + 4, binary.word(pc + 4))
+                for pc in range(start, log, 4)
+                if binary.word(pc) == AUTIASP and is_b(binary.word(pc + 4))
+            ],
+            "ReinitializeDecoder()",
+        )
+        selector = find(binary, tail, LABEL_REACH, 0xFFC003FF, ADD_X0_X0, "decoder selector")
+        finalize, _, begin = next_calls(binary, selector, 3)
+        words = [
+            binary.word(drop),
+            bl(site + 4, branch_target(drop + 4, binary.word(drop + 4))),
+            STR_WZR_X19 | pending // 4 << 10,
+            STRB_WZR_X19 | end_of_stream << 10,
+            MOV_W8_REINITIALIZING,
+            STR_W8_STATE,
+            ADD_X0_X19 | immediate(binary.word(selector)) << 10,
+            bl(site + 28, finalize),
+            MOV_X0_X19,
+            bl(site + 36, begin),
+        ]
+        words.append(b(site + 4 * len(words), branch_target(done, binary.word(done))))
+        return cls(site, words)
+
+
+def skip_unparsed_vp9(binary: Binary, cave: int) -> tuple[int, list[int]]:
+    """VP9Decoder::Decode takes a frame its parser refuses as fatal, though a decoder started between
+    key frames has not seen its references and would skip it: before the first key frame, a frame that
+    is no key frame now ends the buffer instead."""
+    sites = []
+    for log in binary.references(*binary.strings("Invalid profile: ")):
+        start = binary.function_start(log)
+        sites += [
+            pc
+            for pc in range(start, log, 4)
+            if binary.word(pc) == CMP_W0_2
+            and binary.word(pc + 8) == CMP_W0_1
+            and is_bl(binary.word(pc - 4))
+            and binary.word(pc + 16) & 0xFF00001F == CBNZ_W0
+        ]
+    result = only(sites, "VP9Decoder::Decode's parser result")
+    skip, invalid = (branch_target(pc, binary.word(pc)) for pc in (result + 4, result + 12))
+    if binary.word(invalid) != MOV_X0_X19:
+        fail(f"no SetError() at {invalid:#x}")
+    parse = binary.callee(result - 4)
+    argument = max(
+        pc
+        for pc in range(result - 4 * LABEL_REACH, result, 4)
+        if binary.word(pc) & 0xFFC003FF == ADD_X0_X19
+    )
+    parser = immediate(binary.word(argument))
+    copies = [
+        pc
+        for pc in range(parse, parse + 4 * PARSER_REACH, 4)
+        if binary.word(pc) & 0xFFC0001F == ADD_X1
+        and binary.word(pc + 4) & 0xFFE0FFFF == MOV_X0
+        and binary.word(pc + 8) & 0xFFE0001F == MOV_W2
+        and is_bl(binary.word(pc + 12))
+    ]
+    header = immediate(binary.word(only(copies, "the parser's frame header")))
+    frame_type = parser + header + 4
+    return invalid, [
+        LDR_W8_VP9_STATE,
+        CMP_W8_1,
+        b_cond(cave + 8, cave + 28, EQ),
+        LDR_W8_X19 | frame_type // 4 << 10,
+        CBZ_W8_THREE_ON,
+        MOV_W0_2,
+        b(cave + 24, skip),
+        MOV_X0_X19,
+        b(cave + 32, invalid + 4),
+    ]
+
+
+def restart_decoder(binary: Binary) -> Patches:
+    restart = DecoderRestart.found(binary)
+    cave = restart.site + 4 * len(restart.words)
+    invalid, skip = skip_unparsed_vp9(binary, cave)
+    words = restart.words + skip
+    end = restart.site + 4 * len(words)
+    entered = (binary.branch_targets > restart.site) & (binary.branch_targets < end)
+    outside = (binary.branch_pcs < restart.site) | (binary.branch_pcs >= end + 4 * LABEL_REACH)
+    if np.any(entered & outside):
+        fail(f"a branch lands in the given-up block at {restart.site:#x}")
+    patches = {pc: (binary.word(pc), word) for pc, word in zip(range(restart.site, end, 4), words)}
+    patches[invalid] = (MOV_X0_X19, b(invalid, cave))
+    return {pc: (old, new) for pc, (old, new) in patches.items() if old != new}
+
+
 def main(source: str, destination: str) -> None:
     binary = Binary(source)
     overlay = OverlayCheck(binary)
@@ -717,6 +896,7 @@ def main(source: str, destination: str) -> None:
         | keep_composited_videos(binary)
         | render_muted_audio(binary)
         | stateful_hevc(binary)
+        | restart_decoder(binary)
     )
     for pc, (instruction, _) in patches.items():
         if binary.word(pc) != instruction:

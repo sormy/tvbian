@@ -1,4 +1,4 @@
-From eced5d0cf58ac4b7dbdf265ac24cbf2907259466 Mon Sep 17 00:00:00 2001
+From 95cbff36f5609b31a97d236fcc76663ca56c2935 Mon Sep 17 00:00:00 2001
 From: Artem Butusov <art.sormy@gmail.com>
 Date: Tue, 22 Dec 2026 17:56:01 -0500
 Subject: [PATCH] output: tell a large video the AFBC layouts a plane takes it
@@ -23,9 +23,9 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
  meson.build                 |   3 +-
  protocols/meson.build       |   1 +
  src/meson.build             |   1 +
- src/output-compressed.c     | 345 ++++++++++++++++++++++++++++++++++++
+ src/output-compressed.c     | 360 ++++++++++++++++++++++++++++++++++++
  src/output-planes.c         |  18 ++
- 6 files changed, 388 insertions(+), 2 deletions(-)
+ 6 files changed, 403 insertions(+), 2 deletions(-)
  create mode 100644 include/output-compressed.h
  create mode 100644 src/output-compressed.c
 
@@ -97,10 +97,10 @@ index d390eea0..da9215cb 100644
    'output-virtual.c',
 diff --git a/src/output-compressed.c b/src/output-compressed.c
 new file mode 100644
-index 00000000..84c7098b
+index 00000000..0be5d189
 --- /dev/null
 +++ b/src/output-compressed.c
-@@ -0,0 +1,345 @@
+@@ -0,0 +1,360 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +#include "output-compressed.h"
 +#include <drm_fourcc.h>
@@ -217,30 +217,43 @@ index 00000000..84c7098b
 +	return video;
 +}
 +
-+/* Would this plane take the buffer in place of the one showing the video: a test, nothing changes */
++/* One plane given what another has now of the named properties */
++static bool
++copy_plane(drmModeAtomicReq *request, int fd, uint32_t from, uint32_t to,
++		const char *const *names, size_t count)
++{
++	bool ok = true;
++	for (size_t i = 0; ok && i < count; i++) {
++		uint64_t value;
++		ok = plane_property(fd, from, names[i], &value)
++			&& set_plane(request, fd, to, names[i], value);
++	}
++	return ok;
++}
++
++/*
++ * Would this plane take the buffer in place of the one showing the video: a
++ * test, nothing changes. What the plane shows, as the desktop where it is the
++ * only one that takes AFBC, trades places with the video.
++ */
 +static bool
 +plane_takes(int fd, uint32_t plane, uint32_t showing, uint32_t fb, uint32_t width, uint32_t height)
 +{
++	static const char *const shown[] = { "FB_ID", "SRC_X", "SRC_Y", "SRC_W", "SRC_H" };
 +	static const char *const placed[] = { "CRTC_ID", "CRTC_X", "CRTC_Y", "CRTC_W", "CRTC_H" };
 +	drmModeAtomicReq *request = drmModeAtomicAlloc();
 +	if (!request) {
 +		return false;
 +	}
-+	bool ok = set_plane(request, fd, plane, "FB_ID", fb)
++	bool ok = plane == showing || (copy_plane(request, fd, plane, showing, shown, ARRAY_SIZE(shown))
++		&& copy_plane(request, fd, plane, showing, placed, ARRAY_SIZE(placed))
++		&& copy_plane(request, fd, showing, plane, placed, ARRAY_SIZE(placed)));
++	ok = ok && set_plane(request, fd, plane, "FB_ID", fb)
 +		&& set_plane(request, fd, plane, "SRC_X", 0)
 +		&& set_plane(request, fd, plane, "SRC_Y", 0)
 +		&& set_plane(request, fd, plane, "SRC_W", (uint64_t)width << 16)
-+		&& set_plane(request, fd, plane, "SRC_H", (uint64_t)height << 16);
-+	for (size_t i = 0; ok && plane != showing && i < ARRAY_SIZE(placed); i++) {
-+		uint64_t value;
-+		ok = plane_property(fd, showing, placed[i], &value)
-+			&& set_plane(request, fd, plane, placed[i], value);
-+	}
-+	if (plane != showing) {
-+		ok = ok && set_plane(request, fd, showing, "FB_ID", 0)
-+			&& set_plane(request, fd, showing, "CRTC_ID", 0);
-+	}
-+	ok = ok && !drmModeAtomicCommit(fd, request, DRM_MODE_ATOMIC_TEST_ONLY, NULL);
++		&& set_plane(request, fd, plane, "SRC_H", (uint64_t)height << 16)
++		&& !drmModeAtomicCommit(fd, request, DRM_MODE_ATOMIC_TEST_ONLY, NULL);
 +	drmModeAtomicFree(request);
 +	return ok;
 +}
@@ -276,9 +289,11 @@ index 00000000..84c7098b
 +	}
 +	for (uint32_t i = 0; i < planes->count_planes; i++) {
 +		uint32_t plane = planes->planes[i];
-+		uint64_t blob_id = 0, fb_now = 0;
-+		plane_property(fd, plane, "FB_ID", &fb_now);
-+		if ((fb_now && plane != showing) || !plane_property(fd, plane, "IN_FORMATS", &blob_id)) {
++		uint64_t blob_id = 0, crtc = 0, video_crtc = 0;
++		plane_property(fd, plane, "CRTC_ID", &crtc);
++		plane_property(fd, showing, "CRTC_ID", &video_crtc);
++		bool of_another_output = crtc && crtc != video_crtc;
++		if (of_another_output || !plane_property(fd, plane, "IN_FORMATS", &blob_id)) {
 +			continue;
 +		}
 +		drmModePropertyBlobRes *blob = drmModeGetPropertyBlob(fd, blob_id);
