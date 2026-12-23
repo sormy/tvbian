@@ -4,15 +4,18 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
-- [ ] **The SH64G card hangs the 3518's SD boot after the 1.8 V switch; nothing recovers it**: with
-      the factory's `sd-uhs-*`, that card held DAT0 after CMD11 in 7 of 7 cold boots on 7.3.10, on
-      released 6.1.172, and on stock's Android 14 alike; ten-plus `vcc_sd` power cycles of 10 ms to
-      1 s never revived it, and a fallback patch retrying at high speed only made the hang 24 s
-      slower. The slot itself does UHS: the JC1S5 runs SDR104 at 148.5 MHz there (2026-12-23), and
-      the SH64G switches in a host's USB reader (92.5 MB/s). Next: whether `vcc_sd`'s GPIO reaches
-      the socket's VDD (u-boot's E1 toggles, measured), and a power cycle with the SD pins driven
-      low, in case the 3.3 V pull-ups feed the card while it is off. Details and logs:
-      `docs/h96max-3518/worklog.md`.
+- [ ] **A card that fails the 1.8 V switch hangs the 3518's SD boot: no fallback to high speed**:
+      the slot runs UHS, but nothing recovers a card that cannot switch. With the factory's
+      `sd-uhs-*`, the SH64G held DAT0 after CMD11 in 7 of 7 cold boots on 7.3.10, on released
+      6.1.172, and on stock's Android 14 alike; ten-plus `vcc_sd` power cycles of 10 ms to 1 s never
+      revived it, and a fallback patch retrying at high speed only made the hang 24 s slower. The
+      slot itself does UHS: the JC1S5 runs SDR104 at 148.5 MHz there (2026-12-23), and the SH64G
+      switches in a host's USB reader (92.5 MB/s). The owner suspects the driver: after the failed
+      switch the core's power cycle never turns `vcc_sd` off, later ones hold it off 4 ms, and every
+      cycle leaves the SD pins pulled up to 3.3 V, which can feed the card. Next: a recovery in
+      dw_mmc that drives the SD pins low (their GPIO state) with `vcc_sd` off for 100 ms, then
+      retries at high speed; if the SH64G still stays silent, the socket's VDD measured through
+      u-boot's E1 toggles. Details and logs: `docs/h96max-3518/worklog.md`.
 - [ ] **The RK3528 Cluster refuses a downscale past its read rate, not past a fixed 8x**: on the M2
       Plus, 6.1.172 (VOP 498 MHz, DDR 786 MHz), 4K AFBC of a clip that compresses well underruns on
       Cluster0 (POST_BUF_EMPTY) once it reads past about 2,834 source px/µs, 5.69 a VOP clock
@@ -118,9 +121,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       scaling `vdd_logic` with it, once `rockchip_bus.c` asks for its `bus` regulator, not `pvtm`.
 - [ ] 👤 The M2 Plus on next2: a 4K video scaled 2.58 times down in Chromium's watch page, whole on
       screen, with no stripes or garbage.
-
-## Low
-
 - [ ] **The 6.1 line-buffer refusal logs nothing**: on the 3518D, 6.1.172 with
       `drm-rockchip-vop2-refuse-a-layer-past-its-line-buffer`, a refused layer returned errno 22 but
       no "wider than its line buffer" line came with `drm.debug=0x4` (2026-12-23), though the config
@@ -291,7 +291,7 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - Measuring it needs an FFmpeg built without `0019`'s refusal of those two, decoding H.263+ at
   1920x1088, 1936x1072 and 1920x1104.
 
-## Appendix: the SD card's 1.8 V switch on the 3518
+## Appendix: the SH64G card's failed 1.8 V switch on the 3518
 
 On the 3518 over serial, 2026-12-20, next2 7.3.10 booted cold (power strip) through the generic
 U-Boot on dtx's translation of the stock tree, which equals `next2/board.dtb` but for `model`,
@@ -317,8 +317,9 @@ with `FDT_ERR_NOSPACE`.
 - Equal in the vendor 6.1 and mainline 7.3.6 sources: dw_mmc's `dw_mci_switch_voltage` and CMD11
   path, the core's `mmc_set_uhs_voltage`, the RK3528 pull, drive and Schmitt maths, and the trees'
   regulators and SD pin configs. Neither tree has an IO-voltage domain.
-- The passes all started from a card another kernel had switched: kexec from 6.1 (the 3518's
-  regression runs, SDR104 at 1.80 V), and a reboot from vendor 6.12 (2026-11-16).
+- Other cards pass the switch on this slot from a cold boot: the JC1S5 at SDR104, 148.5 MHz, 1.80 V
+  (2026-12-23); and earlier from a kexec out of 6.1 (the regression runs) and a reboot from vendor
+  6.12 (2026-11-16).
 
 ## Appendix: the VOP's memory bandwidth on vendor 6.1
 

@@ -273,18 +273,12 @@ warm reboots of 10 with `wlan0`.
 ✅ **The SD slot runs UHS-I SDR104**: the JC1S5 card at 148.5 MHz, 4 bits, 1.80 V, reading 63.4 MB/s
 (`dd … bs=4M count=128 iflag=direct`), a cold boot of the unified image (2026-12-23).
 
-❌ **The SD root fails during the UHS voltage switch** on the SH64G card: next2 7.3.10 left DAT0 low
-100 ms after CMD11; released 6.1.172 also failed to enumerate the card (2026-12-20). Deterministic:
-7 of 7 boots with `sd-uhs-*` in the tree attempted the switch and died; 8 of 8 with them removed
-enumerated at high speed and logged in. A one-second `vcc_sd` cutoff and the u-boot E14/E1 toggles
-did not change what the card shows, and the mmc fallback patch — which warns and degrades the
-negotiation to high speed — found the card does not come back through ten-plus `vcc_sd` power cycles
-either (2026-12-20): either E1 does not drive the socket or the card latches. A warm reboot with the
-card supply continuous dies within 40 ms of the cold trace boot on the same kernel — the card dies
-cold or warm alike (2026-12-20). A 1 s `vcc_sd` power-off per cycle does not revive the latched card
-either (2026-12-20) — the off-time is not the factor; the leading reading is that E1 does not drive
-the socket. The earlier JC1S5 pass at SDR104 (40/40 warm reboots, vendor 6.1.172, November)
-completed the same switch. Logs and probe details are in `worklog.md`.
+❌ **A card that fails the 1.8 V switch is not recovered**: nothing falls back to high speed, so the
+boot hangs. The SH64G card shows it: after CMD11 it held DAT0 low, in 7 of 7 boots on next2 7.3.10,
+on released 6.1.172 and on stock's Android 14 alike (2026-12-20). A fallback patch that power-cycled
+`vcc_sd` and retried at high speed never got an answer from it, through ten-plus cycles of 10 ms to
+1 s; the leading reading is that `vcc_sd`'s GPIO does not cut the socket's VDD. With `sd-uhs-*`
+removed it boots at high speed, 8 of 8. Logs and probe details are in `worklog.md`.
 
 ## Serial console
 

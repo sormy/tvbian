@@ -90,9 +90,9 @@ ALERT!  UUID=… does not exist.  Dropping to a shell!
 
 `regulator-boot-on` and the `mmc-pwrseq` swap targeted the same 1.8 V theory and failed too, as did
 `driver_async_probe=dwmmc_rockchip,rockchip-drm` — the factory's own setting, confirmed present in
-the failing boot's cmdline. Removing the UHS modes outright stopped it under Armbian. An earlier
-TVBian run passed with UHS enabled; the later SH64G failure is recorded in the board worklog and
-Rockchip todo.
+the failing boot's cmdline. Removing the UHS modes outright stopped it under Armbian. TVBian runs
+UHS: the slot runs SDR104 (the JC1S5, 2026-12-23); a card that fails the 1.8 V switch is not
+recovered, the SH64G among them, as the board worklog and Rockchip todo record.
 
 ## next2
 
