@@ -55,7 +55,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       what the controller reports, its quirks and speed by that.
 - [ ] **The unified card's own defaults gone**: `image/unified.dtx.defaults.conf`, which only its
       rules blobs carry, sets the 3518's 200 ms `power-off-delay-us` on every box it boots; the M2
-      Plus needs it too, the HK1 2 s. Gone once each radio's driver resets its own chip.
+      Plus needs it too, the HK1 2 s. Gone once each delay is proved unneeded or its driver resets its
+      chip (`swt6621s.md`, `aic8800.md`).
 - [ ] **dtx takes any device tree and writes the variant TVBian boots**: a vendor's dialect,
       mainline's of any version, another distribution's. Today only the vendor dialects have rules,
       so a box whose eMMC holds a mainline tree matches none and `dtx` falls back to U-Boot's
@@ -85,15 +86,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       `linux,default-trigger` (`convert.c`), and the cooling maps of a device whose OPP table was
       withheld (`finish.c`'s `unthrottle()`). Each a `dropped` entry with what and where, in dtx and
       its Python twin alike; `tests/dtx_boards.py` keeps them equal.
-- [ ] **`cap-sdio-irq` on the M20's SDIO host: a driver fix or a translator rule.** The factory's
+- [ ] **`cap-sdio-irq` on the M20's SDIO host: a bug, fixed in the kernel.** The factory's
       caps ask for it, the translator writes it, and with it the box hangs at boot on 6.18.68,
       beyond the lockup detectors and the trial guard (2026-12-19, `docs/h96max-m20/worklog.md`). It
       hung with `mt7663s` and `btmtksdio` blacklisted too, twice in two: the host's side,
-      `meson-gx-mmc`, not the MT7668 patches. Today the board's patch deletes it; the rule that
-      would, `sdio=037a:7608 mmc@70000 cap-sdio-irq none`, sits commented in `facts.defaults.conf`.
-      Either the kernel takes the interrupt as the vendor's does, and the tree keeps it; or a rule
-      drops it, keyed by the platform (GXL's SDIO host) or by the radio (the MT7668), whichever the
-      cause proves to be. Next: serial on the hang.
+      `meson-gx-mmc`, not the MT7668 patches. Today the board's patch deletes it. The kernel takes
+      the interrupt as the vendor's does, the tree keeps what the factory asks, and the board's
+      line goes. Next: serial on the hang.
 - [ ] GXL's `detect` marker for S905X and S905W vendor trees: `amlogic,meson-gxlx-periphs-pinctrl`
       marks the S905L only, and the S905X's vendor compatible is mainline's too.
 - [ ] A box no rule covers boots degraded, never wrong: a vendor node without a proven rule is left
