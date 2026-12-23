@@ -84,9 +84,6 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **Lean on the M2 Plus**: only what the desk needs started at login, measured against the 1080p
       row above.
 - [ ] **Falkon's first window sooner** (Low): 10 s.
-- [ ] **mpv plays 10-bit VP9 at 4K60 on the RK3528 without drops** (Medium): 316 of 600 dropped (the
-      3518D, 6.1.172, 2026-12-23): in `NV15` the engine decodes 55 a second. HEVC at 4K60, and both
-      at 1080p60 and 4K30, drop none, in 10 bits on the plane. Next: `YU10`, the same in AFBC.
 - [ ] **The 3518D holds through 10-bit video** (Low): it went silent once for 11 minutes, on the
       fourth 10-bit clip in a row (6.1.172, builds of ours unshipped, 2026-12-23); 70 more plays,
       750 times the plane on and off a size and four boots were clean. The cause is not known. Two
@@ -409,6 +406,10 @@ decoder driver or in the VA driver.
       as on another screen. On the box, in the desktop's terminal:
       `mpv --fs --loop hevc10-ramp.mkv`, the clip from `build/validate/desktop/clips/`. By the
       numbers 10-bit 4K60 drops none there since 2026-12-23.
+- [ ] **10-bit 1080p in mpv on the M20 without drops, in 10 bits** (Medium): 30 to 78 frames lost in
+      the first 3 s, none after, and shown in 8 bits (6.18.71, 2026-12-23): labwc offers the
+      compressed layouts above 1080p alone, the only way to 10 bits there. Next: offered to 10-bit
+      video at any size.
 - [ ] **4096x2304 video on a plane on the M20** (Medium): meson DRM takes no framebuffer over
       3840x2160, so mpv draws it and drops heavily (6.18.71, 2026-12-23); the kernel's side is on
       `amlogic.md`.
