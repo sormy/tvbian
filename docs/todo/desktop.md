@@ -451,7 +451,11 @@ decoder driver or in the VA driver.
       bare page shows the same clip at 58.4 of 60, full screen with sound off, the box 49 % busy
       (2026-12-23): Chromium has room, YouTube's page takes it. Ours to cut there, in per cent of a
       core: sound 27, labwc 19, of it about 5 to bind and unbind the GL context a buffer, the VA
-      driver 4. Next: those three, then YouTube again.
+      driver 4. The GL context's part is gone (wlroots `0014`), the driver's is written: with both,
+      YouTube shows 35.5 and 35.9 against 33.9, 35.3 and 32.3. A larger sound buffer is no way: at
+      2048 samples the sound trails the picture by 36 to 56 ms and a pause takes 208 ms, against 6
+      to 28 and 93 to 110. Next: why one sound period costs eight wakeups, then what makes the
+      page's script dear.
 - [ ] **YouTube's full screen takes its full-screen layout**: on the M2 Plus on next2 its button
       fills the screen with the watch page, sidebar beside the video, and Chromium composites the
       video, 25 a second for 1080p60. 👤 Whether a person's click shows the same. Its button pressed
