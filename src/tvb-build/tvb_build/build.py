@@ -208,12 +208,20 @@ def check_static(recipe: Recipe, ours: set[str], debs: Path, architecture: str) 
             )
 
 
+def deliver(built: Path, debs: Path) -> None:
+    """Each deb appears whole: another recipe's build may be reading them."""
+    debs.mkdir(parents=True, exist_ok=True)
+    for deb in sorted(built.glob("*.deb")):
+        partial = debs / f".{deb.name}.partial"
+        shutil.copy2(deb, partial)
+        partial.replace(debs / deb.name)
+        print(f"✓ {deb.name}")
+
+
 def build(recipe: Recipe, version: str, key: str, config: Config) -> None:
     """The debs, into config.debs; our own code's without its tests, which test() runs."""
     tree = build_tree(recipe, version, key, config, profiles(recipe))
-    config.debs.mkdir(parents=True, exist_ok=True)
-    for deb in sorted(tree.parent.glob("*.deb")):
-        shutil.copy2(deb, config.debs / deb.name)
+    deliver(tree.parent, config.debs)
 
 
 def test(recipe: Recipe, version: str, key: str, config: Config) -> None:

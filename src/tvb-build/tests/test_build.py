@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
@@ -134,6 +135,20 @@ class Stage(RepoTestCase):
         changelog = (tree / "debian/changelog").read_text()
         self.assertTrue(changelog.startswith("lib (0.3-1) trixie; urgency=medium\n"))
         self.assertIn(" -- Us <us@example.org>  ", changelog)
+
+
+class Deliver(unittest.TestCase):
+    def test_a_new_deb_replaces_the_old_and_nothing_partial_stays(self) -> None:
+        with tempfile.TemporaryDirectory() as scratch:
+            built, debs = Path(scratch, "built"), Path(scratch, "debs")
+            built.mkdir()
+            debs.mkdir()
+            (debs / "a_1.deb").write_text("old")
+            (built / "a_1.deb").write_text("new")
+            (built / "a_1.changes").touch()
+            build.deliver(built, debs)
+            self.assertEqual([p.name for p in debs.iterdir()], ["a_1.deb"])
+            self.assertEqual((debs / "a_1.deb").read_text(), "new")
 
 
 class Environment(RepoTestCase):

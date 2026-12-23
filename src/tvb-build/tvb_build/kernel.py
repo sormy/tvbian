@@ -12,7 +12,7 @@ from functools import cached_property
 from pathlib import Path
 
 from tvb_build import linux
-from tvb_build.build import environment
+from tvb_build.build import deliver, environment
 from tvb_build.config import Config
 from tvb_build.plan import INPUTS_FIELD
 from tvb_build.recipe import MAKE_ARGS, STUB, SUBDIRS, TREE_ROOT, Recipe, RecipeError
@@ -89,10 +89,7 @@ class KernelBuild:
             self.module_deb(driver)
         if not self.config.debug:
             self.meta_deb()
-        self.config.debs.mkdir(parents=True, exist_ok=True)
-        for deb in sorted(self.stage.glob("*.deb")):
-            shutil.copy2(deb, self.config.debs / deb.name)
-            print(f"✓ {deb.name}")
+        deliver(self.stage, self.config.debs)
 
     @cached_property
     def env(self) -> dict[str, str]:
