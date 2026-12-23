@@ -2580,3 +2580,10 @@ video at 1.5, the video is black in 2 of 221 captures against 117 of 219, at sca
 cut at any side or by its box it is right and on its plane in H.264, HEVC, VP9 and 4K60 HEVC, its
 edges within 0.5 px at scale 1 and 2 px at 1.5. Mesa logs `fixed-rate compression not enabled` each
 time Chromium draws an AFBC picture itself.
+
+labwc `0005` from its recipe, `youtube.py` as it waits for YouTube's own page (`2a98ace7`), full
+screen on a 1920x1080 screen: the M2 Plus shows 48.9 and 45.7 of 60 at 2160p60, 37.5 with the labwc
+before; the H313 23.5 at 1080p60. Chromium closed in full screen 20 times of 20 without harm, a
+notification over the page shown. In YouTube's real full screen the H313 (2256x1504, the labwc
+before) shows 1080p60 at 11.8 to 20.7 with the glow and 26.7 to 36.2 without, the video on its
+plane, the CPU at 94 to 99 %.

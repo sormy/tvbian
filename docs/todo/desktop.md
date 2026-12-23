@@ -358,14 +358,20 @@ decoder driver or in the VA driver.
       window the video's rounded corners keep it off its plane as well. The page stays whole: the
       fix is a cheaper redraw. On a 16:9 screen the video covers the glow whole and Chromium redraws
       all the same: 31 to 42 at 1920x1080, 60 without the glow; 1 to 22 at 3840x2160, 48 to 54
-      without. labwc `0005`, showing a full-screen page's own buffer in place of its copy, brings
-      1920x1080 to 53 and 58 of 60 against 26 and 42 (in review); 3840x2160 stays at 5 to 17,
-      Chromium's own redraw of the glow taking 317 ms there, short of memory. Next: Chromium leaving
-      out what lies wholly behind an opaque video.
+      without. labwc `0005` shows a full-screen page's own buffer in place of its copy: 45.7 and
+      48.9 of 60 at 1920x1080 by `youtube.py`, 37.5 before; 3840x2160 stays at 5 to 17, Chromium's
+      own redraw of the glow taking 317 ms there, short of memory. Next: Chromium leaving out what
+      lies wholly behind an opaque video.
 - [ ] **lima draws on after a `gp task error`** (High): three YouTube plays in Chromium on the M2
       Plus (6.1.172) logged `gp task error int_state=0 status=2a` within five minutes, one an MMU
       page fault half an hour before (2026-12-23). After the last one the kernel dropped all of
       Chromium's drawing for the rest of the play. Not reproduced on demand; the cause is unknown.
+      Five that day, all in YouTube plays.
+- [ ] **Panfrost on the H313 without a scheduler timeout** (Low):
+      `gpu sched timeout, js=0, status=0x8` once in a YouTube play (6.18.70, 2026-12-23).
+- [ ] **`grim` sees the video of a full-screen page** (Low): on the RK3528 its image is black where
+      an AFBC video is, the page's text there; right on the H313, whose video was linear
+      (2026-12-23).
 - [ ] **Chromium answers a frame before the next one's flip** (Low): `WaylandFrameManager`
       acknowledges a frame once the one before has its buffer released, so not before a flip, and
       two frames in flight leave about one refresh of slack (`MaybeProcessSubmittedFrames`,
@@ -383,8 +389,9 @@ decoder driver or in the VA driver.
       play at 30 in a window keeps the box above 90 % as well (2026-12-23): the page and its drawing
       cost it, not the video. In work. At 1080p60 a frame takes 34 ms (median) from its draw to the
       display's answer, with two in flight at most: too long for 60, and mostly spent waiting for a
-      CPU, the draw itself 3.4 ms. With YouTube's watch page around it (2026-12-23) 1080p60 shows 12
-      of 60 at 99 % CPU, the video on no plane; its real full screen is not measured yet.
+      CPU, the draw itself 3.4 ms. In YouTube's real full screen (2026-12-23), the video on its
+      plane, 1080p60 shows 12 to 21 of 60 at 98 % CPU, with the glow hidden 27 to 36: the glow costs
+      half, then the CPU. labwc `0005` is not used here, the cause unknown.
 - [ ] **YouTube's full screen takes its full-screen layout**: on the M2 Plus on next2 its button
       fills the screen with the watch page, sidebar beside the video, and Chromium composites the
       video, 25 a second for 1080p60. 👤 Whether a person's click shows the same. Its button pressed
