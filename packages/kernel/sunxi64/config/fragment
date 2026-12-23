@@ -42,6 +42,9 @@ CONFIG_DPM_WATCHDOG_TIMEOUT=60
 # audio threads wait on no kernel loop
 CONFIG_PREEMPT=y
 CONFIG_HZ_300=y
+# every family: real-time priority for a process in any cgroup, as an audio server under
+# systemd needs; the group budget refuses it outside the root group
+# CONFIG_RT_GROUP_SCHED is not set
 # every family: a CPU stuck without timer interrupts, or one that never yields, panics into that
 # reboot; the watchdog only proves PID 1 runs, on another CPU
 CONFIG_SOFTLOCKUP_DETECTOR=y
