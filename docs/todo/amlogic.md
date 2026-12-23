@@ -89,6 +89,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **meson-vdec's VP9 holds a decoded picture until the next packet**: the firmware raises no
+      interrupt at a picture's end (`codec_vp9.c:1325`), and `codec_vp9_decoded_work()` polls its
+      status only for `VP9_DECODE_POLL_MS`, 100 ms (`:1352`), then gives up without a word. A
+      picture not done by then goes out at the next packet's header interrupt, so a gap in the input
+      holds it back; a player that drains on a late picture then meets the drain fault above. Read
+      in the 6.18 tree (2026-12-23), not measured. Next: ftrace of `v4l2`/`vb2` events on YouTube's
+      720p page, a packet's queueing against the last picture's hand-out.
 - [ ] **A missing VP9 reference leaves the others in their slots**: `codec_vp9_set_refs()` and
       `codec_vp9_set_mc()` fill the canvas and reference-info tables through auto-incrementing ports
       and skip a missing reference, so each later reference lands in the slot before its own and the
