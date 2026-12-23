@@ -3383,3 +3383,22 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - Run 2, input 7 and 0xe4: the box reset seconds after `display.py` started, before its log got a
   line and before the journal flushed; no pstore record. Back on 6.18.70 by itself. What reset it is
   not measured. Next: a one-shot capture with `dmesg -w` streamed to the host, `drm.debug` on.
+
+## 2026-12-23 — a framebuffer taller than the mode, and writeback's third run
+
+- Test kernel: meson64-next 7.3.10 with `mode_config.max_height` raised to 8192 (`max_width` 4096),
+  kexec'd from 6.18.70 with `module_blacklist=hci_uart`, desktop stopped, the connector forced on
+  with a 2160p60 EDID.
+- fuseamp's `ui_proto_box`, a 3776-line picture scrolled by the plane's source window: 240 frames,
+  16.6 ms median, 0% past a refresh, 7.3% of the screen drawn; redrawn instead, 77 frames, 50.0 ms,
+  100% past a refresh.
+- A legacy `SETCRTC` pan through 3840-wide XRGB buffers, four offsets each down to the last screen:
+  2160, 4096, 8191 and 8192 lines all set, 60-61 vblanks a second at every offset. The picture was
+  not seen: the M20 has no capture yet. 8192 was accepted although the canvas height field
+  (`DMC_CAV_LUT_DATAH` bits 9-21) holds 8191 at most: the limit belongs at 8191.
+- Writeback, VDIN input 7, `drm.debug=0x16`, `dmesg -w` streamed to the host: `display.py`'s first
+  job was refused XR24 and AR24, then committed NV12 with a full modeset enabling the writeback
+  encoder; the commit finished at 57.13 s and the log ends there, no oops. `meson-vdin1` counted 0
+  before the run. The box reset and came back on 6.18.70 by itself. With input 0 VDIN never wrote
+  and never reset, so the reset follows the enable once VDIN can write. Next: the canvas and address
+  VDIN writes to, read back on an enable without a job.
