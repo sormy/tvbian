@@ -113,9 +113,9 @@ The order to a desk worth announcing, each step done before the next:
       dropped after the first 3 s in HEVC and VP9, a hard clip too, and no wrong picture through
       seeks, size switches and closing, on a 6.18.71 whose decoder keeps a picture's memory in its
       buffer (`meson-codecs/0091`, 2026-12-23); 143 of the readings were wrong on 6.18.70. To land:
-      that kernel, the VA driver, labwc and mpv in review, and more CMA: at 512 MB the decoder gets
-      18 of 22 buffers, at 640 all, 140 MB left. Before: 10-bit and a 3840x2160 desktop measured,
-      and Chromium in what is left of 2 GB.
+      that kernel, the VA driver, labwc and mpv in review, and more CMA: at 512 MB the decoder once
+      got 10 of 22 buffers, and 640 refused one with 99 MB free in pieces, both on a 2256x1504
+      desktop. Chromium keeps 496 MB at 640. Before: 768 measured, on a 3840x2160 desktop too.
 - [ ] **A screenshot holds a video in the M20's own compression** (Low): the GPU cannot read it; it
       waits on the display's writeback (`amlogic.md`).
 - [ ] **H.264 4K30 on the M20 as good as before its copy went** (Medium): mpv drops 143 to 150
@@ -378,8 +378,10 @@ decoder driver or in the VA driver.
       (6.18.70, 2026-12-23). The cause is unknown.
 - [ ] **A 4K60 play on the M20 stays compressed to its end** (Medium): labwc `0003` counts a stalled
       picture as time off its plane, and once that passes 200 ms it withdraws the FBC layouts for
-      the rest of the play: 1 of 8 VP9 plays, 1 of 2 HEVC on a 3840x2160 desktop, 232 frames dropped
-      in it (6.18.71, 2026-12-23); forced 2 of 2, control 0 of 2. The fix is written, to test.
+      the rest of the play: 1 of 8 VP9 plays, 1 of 2 HEVC, 232 frames dropped in it (6.18.71,
+      2026-12-23); forced 2 of 2, control 0 of 2. With the fix, and labwc's offer sent again once
+      wlroots has replaced it, a refused video is back in FBC within 0.2 s, 4 of 4, the decoder not
+      started anew. To land.
 - [ ] **A 4K60 play on the M20 without a stall of a second** (Medium): two were logged, 810 and 1264
       ms (6.18.71, 2026-12-23). Whether the decoder gives nothing or labwc shows nothing is not
       known.
