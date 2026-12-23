@@ -2620,3 +2620,10 @@ The green of a drawn 4K video on the H313: Mesa takes an NV12 import for `R8_G8B
 it counts as RGB, and `0006` let the GPU sample AFBC it cannot read. With formats of several planes
 refused (`decab379`) the video, rotated, filtered, half opaque or in a canvas, is black at first and
 right after 1.4 to 4.1 s, never green in samples 0.1 s apart (6.18.70, 4K HEVC).
+
+YouTube 2160p60 full screen on the M2 Plus at 1920x1080 with the pointer drawn by labwc 56.6 to 59.1
+shown (mean 58.1), on a plane of its own 52.9 to 58.4 (56.0), five plays each: the page's buffer on
+Esmart0, the pointer on Esmart2, the video on Cluster0 throughout. On the H313 at 1080p60, 37.3 and
+36.6 as shipped; one play each: 36.2 with `--disable-low-end-device-mode`, which left 100 MB less
+free, 37.1 with IPC straight to the compositor, 34.6 with `NoCompositorFrameAcks`. YouTube ends a
+play signed out about 25 s after its own page has started.
