@@ -46,7 +46,8 @@ Highest first: a tier, then its items in order of reach.
       sparse 9.5 to 18 s; clean 0.57 s), the time in `m2m_sync`'s waits, a drain and a new session
       each, about 4.6 s a step. The kernel ends each stuck chunk by aborting the session, or drops
       packets it cannot configure from; the VA driver could reopen at the abort, not after its
-      waits. Measured in `docs/h96max-m20/worklog.md`, 2026-12-17.
+      waits. Measured in `docs/h96max-m20/worklog.md`, 2026-12-17, and the same with surfaces from
+      the CMA heap, 2026-12-22.
 - [ ] **A lost picture out without a second's wait**: with MPP, a picture lost when nothing later
       has come out yet waits the sync's full second before it is given up black. Known so far: the
       appendix.

@@ -276,7 +276,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       kernel on the same clip, to tell the firmware from the driver.
 - [ ] **VC-1 and interlaced MPEG-4 decode exact**: SMPTE's SA00040 (176×144) and SA00050 differ from
       software at the bottom of every picture, SA00040's first from row 120; SA10143 (interlaced
-      fields) comes out one picture short; interlaced MPEG-4 at 44 dB.
+      fields) comes out one picture short; interlaced MPEG-4's worst picture through VA is at 38.7
+      dB (6.18.70).
 - [ ] **Interlaced H.264 conceals a damaged picture**: `video.py`'s `conceal` on the M20, 6.18.68-1,
       gives 2 pictures of 3 where software gives 3. The damage falls in the P picture's packet; the
       I and the P come out, the B between them never does: no slice header for it reaches the
