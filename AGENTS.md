@@ -333,6 +333,9 @@ on a box, and say when it's free. A box vanishing mid-run looks like a hang to t
 ### On the box
 
 - **After a reboot, read `/usr/lib/tvb/board-id`**: a hostname can briefly reach another box.
+- **A hang takes its log along**: the journal lives in RAM and reaches the eMMC when nearly full,
+  daily and at shutdown, so a boot that hung keeps its first seconds alone. Before a run that may
+  hang a box, `journalctl --flush`, then `journalctl --sync` every few seconds, or `netconsole`.
 - **Host keys change**: use `-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null`.
 - **`pkill -x` or a PID over SSH**, never `pkill -f`, which kills your own session.
 - **FFmpeg in a script piped to `ssh … sh -s` needs `-nostdin`.**
