@@ -133,7 +133,8 @@ folders, where the owner can't see it grow.
 - **❌ only for what was tried.** A limitation being fixed is current, not permanent.
 - **A date on a claim is evidence** (`✅ measured 2026-08-20`); history goes in the worklog.
 - **A guide** a user follows is by task, generic across boards and hosts, without internals or ❓.
-- `npx prettier --write` every markdown file you touch.
+- `npx prettier --write` every markdown file you touch; in `build/tmp/`, which git ignores, add
+  `--ignore-path=` or prettier skips it.
 
 ## Commits
 
