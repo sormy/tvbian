@@ -363,8 +363,9 @@ decoder driver or in the VA driver.
       costs its redraws, and the window's rounded corners keep the video off its plane. At 3840x2160
       the first 25 s of a play show 26 to 53, with 3.5 to 3.9 of the 4 cores busy in the slow
       patches, by the page's script or by the video arriving over Wi-Fi; one dip to 26 to 28 at the
-      same moment of each play is not explained, and a lower priority for the script's threads does
-      not change it.
+      same moment of each play is not explained. The box loses two of its CPUs to heat in such plays
+      (`h96max-m2-plus.md`), and the video's buffer ran empty in one; whether these are the dips is
+      being checked.
 - [ ] 👤 On the M2 Plus with a 4K60 screen (Medium): whether the display's underrun shows. On the
       box, `python3     /var/tmp/ytl/sweep.py hevc-2160p60.mp4 60 500x281`, then `960x540` for a
       clean one. Three writeback captures during 5,300 underruns a second were right, so only the
@@ -408,13 +409,13 @@ decoder driver or in the VA driver.
       Five that day, all in YouTube plays. The 3518D logged an MMU page fault twice that day, each
       once in a whole `desktop.py` run, and went on drawing.
 - [ ] **Panfrost on the H313 without a scheduler timeout** (Medium): `gpu sched timeout, js=0` in
-      YouTube plays (6.18.70, 2026-12-23), some 50 s after Chromium's start, about when the page
-      goes full screen. On demand: YouTube in a 1920x1080 window, full screen and back with a pause
-      and a play, times out after 2 or 3 rounds. In four dumps a fragment job into 2304x1088 of
-      plain RGBA is done by its own header and its end is never signalled. Not the GPU's rate
-      changes, not memory, not its power-down (Arm's erratum TTRX_921): with it never suspended, 2
-      rounds twice. Next: `PAN_MESA_DEBUG=nocrc`, each step alone, then the kernel's side: whether
-      the interrupt is raised at all, and the flush at the job's end.
+      YouTube plays (6.18.70, 2026-12-23), about when the page goes full screen: a fragment job
+      drawing the page with its glow is done by its own header, and the GPU never raises its
+      interrupt. On demand in 30 s, without a network: two canvases of 110x75 stretched and fading
+      behind a playing video, full screen and back (`build/tmp/desktop/ytf/glowpage.html`). None in
+      20 rounds with the glow hidden, nor with the video paused. Not the GPU's rate changes, its
+      power-down, memory or `nocrc`. Next: each step alone, then a debug kernel that reads the GPU
+      at the timeout and varies the flush at the job's end.
 - [ ] **`grim` sees the video of a full-screen page** (Low): on the RK3528 its image is black where
       an AFBC video is, the page's text there; right on the H313, whose video was linear
       (2026-12-23).
