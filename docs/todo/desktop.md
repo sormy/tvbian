@@ -401,9 +401,12 @@ decoder driver or in the VA driver.
 - [ ] **4K 10-bit video on a plane on the M20** (Medium): mpv narrows it on the CPU and draws it on
       the GPU, 204 frames dropped a play in HEVC and 14 in VP9 after the first 3 s, with the
       morning's builds. With our driver and mpv taking the decoder's 10-bit FBC, none in either, nor
-      in 8 bits from the first frame on, twice each (6.18.71, 2026-12-23). Not to land yet: on top
-      of the day's last driver commits 2 of 4 plays failed, one never starting, one stopping at 3.5
-      s. 4096x2304 gets no plane as meson DRM takes no framebuffer over 3840x2160.
+      in 8 bits from the first frame on, twice each (6.18.71, 2026-12-23). To land, once the suites
+      have passed. 4096x2304 gets no plane as meson DRM takes no framebuffer over 3840x2160.
+- [ ] **Every 4K60 play in mpv starts and ends on the M20** (Low): one never started and the next
+      stopped at 3.5 s, once, 2 of 31 plays (6.18.71 with the VP9 patches, the driver at `3104e8bd`
+      with the 10-bit work, 2026-12-23); the same run twice again and 16 more plays were good. In
+      the first no layouts were offered and no plane was taken. Every play's log is kept since.
 - [ ] **A 4K60 decoder on the M20 gets its buffers every time** (Low): at `cma=768M` 1 of 34 plays
       was refused 12.8 MB, `EBUSY`, some 570 MB in use (6.18.71, 2026-12-23). When it shows again,
       `func     alloc_contig_dump_pages +p` in dynamic debug names the page that would not move; one
