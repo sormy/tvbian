@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 14:10:00 -0500
+Subject: [PATCH] media: meson: vdec: vp9: adapt every mode and mv context
+
+Backward adaptation walks the mode and motion vector counts two at a
+time, stepping the probability it updates by one. Since the last
+branch that picks a region's first probability became a bare else,
+every count past a region's first, from the second intra/inter context
+on, updates the class0 hp probability instead of its own. A stream
+coded with frame parallel decoding off loses step from its first inter
+frames and stays wrong past key frames.
+
+Pick the class0 hp probability only at its own counts, as Amlogic's
+driver does, and start the walk at the intra/inter probability before
+the loop, which keeps it visibly initialized.
+
+Fixes: 5e1a33759a57 ("media: meson/vdec: always init coef_node_start")
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ruN a/vdec/codec_vp9.c b/vdec/codec_vp9.c
+--- a/vdec/codec_vp9.c
++++ b/vdec/codec_vp9.c
+@@ -1960,14 +1960,12 @@
+ 
+ 	if (cur_kf == 0) {
+ 		/* mode_mv_merge_probs - merge_intra_inter_prob */
++		coef_node_start = VP9_INTRA_INTER_START;
+ 		for (coef_count_node_start = VP9_INTRA_INTER_COUNT_START;
+ 		     coef_count_node_start < (VP9_MV_CLASS0_HP_1_COUNT_START +
+ 					      VP9_MV_CLASS0_HP_1_COUNT_SIZE);
+ 		     coef_count_node_start += 2) {
+ 			if (coef_count_node_start ==
+-					VP9_INTRA_INTER_COUNT_START)
+-				coef_node_start = VP9_INTRA_INTER_START;
+-			else if (coef_count_node_start ==
+ 					VP9_COMP_INTER_COUNT_START)
+ 				coef_node_start = VP9_COMP_INTER_START;
+ 			else if (coef_count_node_start ==
+@@ -1988,7 +1986,8 @@
+ 			else if (coef_count_node_start ==
+ 					VP9_MV_BITS_1_COUNT_START)
+ 				coef_node_start = VP9_MV_BITS_1_START;
+-			else /* node_start == VP9_MV_CLASS0_HP_0_COUNT_START */
++			else if (coef_count_node_start ==
++					VP9_MV_CLASS0_HP_0_COUNT_START)
+ 				coef_node_start = VP9_MV_CLASS0_HP_0_START;
+ 
+ 			den = count[coef_count_node_start] +

@@ -104,6 +104,7 @@ in-tree: `patches/linux/tvbian/amlogic/` `0002` puts meson-sm1-codecs's decoder 
 | `0096` | VP9 marks pictures after a missed header damaged                           |
 | `0097` | VP9 stops its search at the end of the input                               |
 | `0098` | VP9 sets the deblock pipeline from the stream's width                      |
+| `0099` | VP9 adapts every mode and MV context                                       |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |
@@ -285,4 +286,7 @@ recycle. MJPEG and MPEG-4 drained and restarted 15 times gave 23 of these double
 
 ## Upstream
 
-Not submitted.
+Not submitted. `0099` fixes mainline's VP9 backward adaptation, broken by `5e1a33759a57` ("media:
+meson/vdec: always init coef_node_start"): sendable. On the M20, libvpx clips coded with frame
+parallel decoding off, at three sizes, and seven of YouTube's 360p and 480p streams decode right
+with it (2026-12-23); without it every one breaks.
