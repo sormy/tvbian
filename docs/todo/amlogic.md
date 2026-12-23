@@ -337,6 +337,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **The M20 went silent in a YouTube play**: about 16:34 on 2026-12-23, Chromium through the VA
+      driver at small sizes, 6.18.71 with meson-codecs `0091` to `0100`: no network, no log read
+      yet. Suspect, by reading: `codec_vp9_take_capture()` (mainline's loop in
+      `codec_vp9_get_new_frame()`) rotates the ready CAPTURE buffers forever when two or more are
+      all still references, in the interrupt thread with the codec's lock held. Next: the pstore or
+      journal of that boot; meson-codecs `0102`, each ready buffer tried once. Closed by a day of
+      plays without it.
 - [ ] **meson-vdec's VP9 takes its whole workspace from CMA at each start**: `codec_vp9_start()`
       allocates 28.6 MiB contiguous (`SIZE_WORKSPACE`, 24 motion-vector buffers sized for 4K) for
       every session. On the M20 one start of five YouTube plays logged
