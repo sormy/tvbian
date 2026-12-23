@@ -1,7 +1,8 @@
 #!/bin/sh
 # client buffers, a video's among them, on display planes (our labwc), searched long enough for VOP2;
-# measured on VOP2 and sun4i's DE3
-if [ -d /sys/bus/platform/drivers/rockchip-vop2 ] || [ -d /sys/bus/platform/drivers/sun4i-drm ]; then
+# measured on VOP2, sun4i's DE3 and Amlogic's VPU
+if [ -d /sys/bus/platform/drivers/rockchip-vop2 ] || [ -d /sys/bus/platform/drivers/sun4i-drm ] ||
+    [ -d /sys/bus/platform/drivers/meson-drm ]; then
     echo WLR_DRM_FORCE_LIBLIFTOFF=1
     echo WLR_DRM_LIBLIFTOFF_TIMEOUT_MS=16
 fi

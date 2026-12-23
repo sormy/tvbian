@@ -89,19 +89,19 @@ The order to a desk worth announcing, each step done before the next:
       video black at scale 1, under a page's own controls too, on the 3518D, the H313 and the M20,
       and every test passed: they count frames. Fixed in `eb3b1460`: 88 captures of 88 right
       (2026-12-23).
-- [ ] **A video on a display plane on Amlogic** (High): `tvb-desktop` turns wlroots' libliftoff
-      interface on for VOP2 and sun4i's DE3, not here: on once the item above is fixed. With it on
-      the M20 (6.18.70, 2026-12-22, 2256x1504) 28 of 30 Chromium plays at 1080p60 keep their rate, 6
-      of 30 without, and mpv drops none after 3 s; those runs counted frames and did not look at the
-      picture.
+- [ ] **A 4K video on a display plane on the M20** (High): mpv draws it by the GPU and drops 104 of
+      300 at 30 and 276 of 600 at 60 in HEVC, 112 and 290 in VP9, decoded at 55 to 65 a second
+      (6.18.70, 2026-12-23). The plane takes contiguous memory alone, and the VA driver takes 4K
+      surfaces from the system heap, as a 4K play leaves 64 MB of the CMA free. 1080p60 is on it by
+      default: 30 of 30 plays in Chromium, 57.7 to 60.0, and none of 600 dropped in mpv. Next: what
+      holds the CMA in a 4K play, and VD1's AFBC.
 - [ ] **Composited BT.709 video in its own colours on the M20** (Low): drawn by the GPU, pure red
       comes out as 231, on the video plane as 253 (2026-12-23), as if by BT.601's coefficients.
 - [ ] **Chromium's HEVC back on its plane after a screenshot on the M20** (Low): it stays drawn by
       the GPU (2026-12-23); the cause is not looked into.
-- [ ] 👤 **The M20's 1080p video on its plane, seen once** (Low): with a TV on it, `/root/planes-on`
-      as root (the desktop restarts and logs in), then `Videos/test-1080p60.mp4` in mpv in a window
-      and full screen: smooth and not black, the pointer and another window over it.
-      `/root/planes-off` undoes it.
+- [ ] 👤 **The M20's 1080p video on its plane, seen once** (Low): with a TV on it,
+      `Videos/test-1080p60.mp4` of `art` in mpv in a window and full screen: smooth and not black,
+      the pointer and another window over it. The display's pixel probe reads it right.
 - [ ] 👤 **The desk's look chosen** (Low): WhiteSur, macOS's, as now, or a neutral one from Debian,
       Adwaita with Papirus icons: dark and light either way, title bars and dock with it. The owner
       does not need macOS copied (2026-12-22). For Adwaita: no theme package of ours, icons of 187

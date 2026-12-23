@@ -2544,3 +2544,8 @@ an uncovered video right, as labwc puts it above the desktop; covered it goes be
 it was black under a window, the launcher and a page's own bar, 4K HEVC in AFBC on the H313 too. At
 1.5 right. With `0004` fixed 60 of 60 captures right on the 3518D and 28 of 28 on the H313. The
 H313's writeback takes NV12 at 1616x1080, not at 2256x1504.
+
+The M20 on 6.18.70 with libliftoff on by `tvb-desktop`'s generator, the packages as built,
+2256x1504: `browser.py` passes Chromium's 1080p60 in 30 of 30 plays, 57.7 to 60.0 of 60 on screen;
+`desktop.py` drops 0 of 600 in H.264, HEVC and VP9 1080p60 after 3 s, on the plane. 4K is
+composited: 104 of 300 and 276 of 600 dropped in HEVC, 112 and 290 in VP9.
