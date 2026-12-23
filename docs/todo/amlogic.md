@@ -20,6 +20,15 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
+- [ ] **meson-vdec's VP9 loses references mid-play**: YouTube's 4K60 page in Chromium on the M20
+      shows a destroyed picture, 15 "couldn't find VP9 ref" lines a boot, at `cma=640M` and 768M
+      (6.18.71 with `0091`, 2026-12-23): smeared blocks and a sharp vertical edge at about 52 % of
+      the width, perhaps a tile-column boundary. An ordinary 4K VP9 clip, each picture synced before
+      the next: 2 of 5 runs wrong from the 17th picture on after the decoder held one back for 340
+      ms, others 15 wrong from the 112th on, once on the old VA driver too. Unexplained, and whether
+      released 6.18.70 shows it is unknown. Next: the page and the clip on the hidden-frame fix's
+      kernel, then whether a missing reference leaves the frame's segment map, probabilities or
+      above context stale.
 - [ ] **meson-vdec's VP9 keeps a hidden frame while it is a reference**:
       `codec_vp9_rm_noshow_frame()` frees the first hidden frame as the next one comes and gives its
       buffer back, asking neither `codec_vp9_is_ref()` nor whether it is `prev_frame`, as the other
@@ -77,11 +86,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       whole, and the CAPTURE queue allocates by `vb2-dma-contig`, one allocator a queue, where NV12
       needs it. Next: whether VD1 or the decoder takes a body base as well, then an import that asks
       a scatter FBC for its header's piece alone.
-- [ ] **meson-vdec's VP9 loses references mid-play**: an ordinary 4K VP9 clip, each picture synced
-      before the next, on the M20: 2 of 5 runs wrong from the 17th picture on after the decoder held
-      one back for 340 ms, others 15 wrong from the 112th on without that, once on the old VA driver
-      too (2026-12-23). Unexplained. Next: the run repeated once the hidden-frame fix is in, as it
-      may be the same fault.
 - [ ] **Wrong pictures from the decoder with free memory overwritten**: on the M20, 7.3.11, paused
       seeks while a program overwrites free memory read 2, 0, 2, 2 and 115 wrong pictures in 5 FBC
       runs, and 0, 55 and 1337 in 3 NV12 runs, which `0091` does not touch, one wrong value (252) in
