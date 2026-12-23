@@ -26,17 +26,14 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 ## High
 
 - [ ] **An RK3528 Esmart window refuses a layer past its line buffer**: on the 3518D, 6.1.172,
-      2256x1504, with the desktop on Esmart2 (2K of the 4K/2K/2K split) and a video ending past
-      x=2048, the screen is black from the video's right edge to the screen's, in the video's rows
-      alone: black 3 of 3 times ending at 2160, 0 of 4 with the desktop on Esmart0; clean ending at
-      2047, mixed at 2048 (writeback captures). 6.1's check is not read yet; 7.3's
-      `vop2_plane_atomic_check` checks only the SoC's `max_input`, and our
-      `drm-rk3528-vop2-esmart-lb-mode.patch` gives no window its split's width. The 2256-wide
-      desktop alone on Esmart2 shows clean, so what the limit covers is not measured yet. Next: the
-      desktop alone with a pattern past x=2048, and a solid-colour video, to tell which plane goes
-      black; then the check in the plane test, 6.1, 6.12 and 7.3, so libliftoff picks Esmart0.
-
-## Medium
+      line-buffer mode 2 (4K/2K/2K), Esmart2 scans out only its first 2048 columns and repeats
+      columns 2046 and 2047 to the screen's edge, on every row, with or without a video (a 2256-wide
+      desktop whose colour tells its column, read back by the writeback). A transparent hole for a
+      video at the repeated columns turns that repeat black in the video's rows. Esmart0 is right
+      at 2256. 6.1's check is not read yet; 7.3's `vop2_plane_atomic_check` checks only the SoC's
+      `max_input`, and our `drm-rk3528-vop2-esmart-lb-mode.patch` gives no window its split's width.
+      Next: whether a scaled layer's limit counts the source or the destination, and Esmart1 at
+      2256; then the check in the plane test, 6.1, 6.12 and 7.3, so libliftoff picks Esmart0.
 
 - [ ] **`display.py` on 6.1.172 passes on the RK3528**: the M2 Plus, 2026-12-18, connector off, 194
       passed and 15 failed. Untracked: AFBC on plane 124 rotated 90 or 270 puts the quadrants in the
