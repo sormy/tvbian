@@ -1413,10 +1413,6 @@ Lowest free, in MB, one play each:
 | 2256x1504, HEVC        | 78         | 125        |
 | 2256x1504, HEVC 10-bit | 120        | 147        |
 | 2256x1504, VP9         | 81         | 90         |
-| 3840x2160, HEVC        | 105        | 87         |
-| 3840x2160, HEVC 10-bit | 119        | 147        |
-| 3840x2160, VP9         | 54         | 143        |
 
-At 512 HEVC on the 3840x2160 desktop got 10 of its 22 buffers. Chromium with YouTube at 4K60 and
-four more tabs had 517 MB available at the least at 512, 496 at 640, no swap to speak of and no
-kill.
+In a second set at 512 HEVC got 10 of its 22 buffers. Chromium with YouTube at 4K60 and four more
+tabs had 517 MB available at the least at 512, 496 at 640, no swap to speak of and no kill.
