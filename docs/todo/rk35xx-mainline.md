@@ -41,6 +41,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **NV15 on the RK3399's RGA in tvb-edge**: the merged kernel keeps our RGA NV15 and leaves out
+      megi's `0052`, which implements it too, with another workaround for unscaled 10-bit, and would
+      override ours on the RK3528. That drops NV15 on the RK3399, a SoC we have no box for, and
+      `0052`'s tolerance of imported buffers larger than the frame. Next: the RK3399's NV15 added to
+      our patch, the size tolerance weighed against mainline's checks.
 - [ ] **rocket keeps a core's slot across unbind and rebind**: `rocket_probe()` puts a core at
       `num_cores` and `rocket_remove()` only decrements it, so on a multi-core NPU (RK3588)
       unbinding core 0 and binding it again overwrites a live core's slot and a second unbind oopses
