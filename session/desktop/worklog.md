@@ -2549,3 +2549,9 @@ The M20 on 6.18.70 with libliftoff on by `tvb-desktop`'s generator, the packages
 2256x1504: `browser.py` passes Chromium's 1080p60 in 30 of 30 plays, 57.7 to 60.0 of 60 on screen;
 `desktop.py` drops 0 of 600 in H.264, HEVC and VP9 1080p60 after 3 s, on the plane. 4K is
 composited: 104 of 300 and 276 of 600 dropped in HEVC, 112 and 290 in VP9.
+
+`desktop.py` reads the blended picture since `ff7940af`: on the 3518D 9 of 9 right with wlroots
+`0004` fixed, 3 black without. Chromium there, 1080p H.264 at scale 1, eight layouts of a page by
+the writeback: the three with the video whole are right and on a plane, scrolled or not; the five
+with it partly cut off, one by a single pixel, are black and on none. Three of those with
+`TVB_VA_AFBC=0` are right, drawn by the GPU.

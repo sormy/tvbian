@@ -84,11 +84,17 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **Lean on the M2 Plus**: only what the desk needs started at login, measured against the 1080p
       row above.
 - [ ] **Falkon's first window sooner** (Low): 10 s.
-- [ ] **A test that looks at a video's picture on its plane** (High): covered and uncovered, at
-      scale 1 and 1.5, by the display's writeback. wlroots `0004` left the hole under a covered
-      video black at scale 1, under a page's own controls too, on the 3518D, the H313 and the M20,
-      and every test passed: they count frames. Fixed in `eb3b1460`: 88 captures of 88 right
-      (2026-12-23).
+- [ ] **Chromium's video partly out of view is not black** (High): on the 3518D (6.1.172,
+      2026-12-23) a 1080p video cut off by one pixel is: scrolled past its top, below the screen's
+      edge, under a scrollbar or cropped by its own box. Chromium's Wayland overlays refuse a
+      clipped candidate (`wayland_overlay_manager.cc:87`), it draws the video itself, and the
+      Mali-450 reads no AFBC; linear it is right. In work: the candidate cropped to what shows, by
+      Chromium's own `HandleClipAndSubsampling`, which it keeps for protected video.
+- [ ] **A video Chromium draws itself goes linear, never black** (High): rotated, blended or in a
+      pass of its own, it never reaches labwc, so nothing tells the VA driver (read in the source,
+      not tried). Next: a signal from where Chromium draws it.
+- [ ] ⚡ **The picture test on the M20** (Low): `desktop.py` reads a video on its plane by the
+      display's writeback, right on the 3518D; the M20 has no writeback yet.
 - [ ] **A 4K video on a display plane on the M20, without a copy** (High): mpv drops 276 to 290 of
       600 at 4K60 by `desktop.py` (6.18.70, 2026-12-23), decoded at 55 to 65 a second. The VA driver
       copies each picture from the decoder's buffer into the surface's own memory, as a client keeps
