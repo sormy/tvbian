@@ -1,6 +1,7 @@
 // the menu bar: the launcher on the left, the status on the right; Wi-Fi is nm-applet's, in the tray
 {
   "layer": "top",
+  "reload_style_on_change": true,
   "position": "top",
   "height": 26,
   "modules-left": ["custom/menu"],

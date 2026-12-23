@@ -74,9 +74,6 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **The dock's window icons sharp after the screen's scale changes** (Low): launchers redraw on
       a waybar signal, which nothing sends yet; waybar 0.12.0's taskbar has no redraw, so open
       windows' icons stay blurred without a waybar patch or a dock restart.
-- [ ] ⚡ **The colour scheme switched without restarting the bar and dock** (Low): `tvb-appearance`
-      restarts both, and they blink off and back. `reload_style_on_change` and one CSS file a user,
-      which imports the dark or the light one, switched both live on the 3518D (2026-12-22).
 - [ ] **The bar's status as icons**: display, Bluetooth and volume drawn as icons; Wi-Fi as its
       signal, without the network's name.
 - [ ] **The desktop fluid at the screen's own resolution on Mali-450**: at 4K, `wdisplays` and a

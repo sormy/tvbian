@@ -71,6 +71,7 @@ MIN_COLOURS = 64
 # what labwc keeps in the runtime directory while a client captures the screen
 CAPTURED_FLAG = "tvb-screen-captured"
 CASE_TIMEOUT = 300
+BAR_PIXEL = "400,4 1x1"  # clear of the bar's text
 REPORT_PREFIX = "session."
 SCALE_OUTPUTS = Path("/usr/libexec/tvb-desktop/scale-outputs")
 # a compositor on the GPU maps Mesa's driver; pixman maps neither
@@ -239,28 +240,39 @@ def panels() -> Line:
     return "headless.autostart", "pass" if not wrong else f"failed: {'; '.join(wrong)}"
 
 
-def waybar_style() -> str:
-    _, listing = run(["pgrep", "-u", "root", "-a", "-x", "waybar"])
-    styles = {word for word in listing.split() if word.endswith(".css")}
-    return " ".join(sorted(Path(s).name for s in styles))
+def waybar_pids() -> list[str]:
+    return run(["pgrep", "-u", "root", "-x", "waybar"])[1].split()
+
+
+def bar_is_light(session: Session) -> bool:
+    """The brightness of a pixel of the bar, clear of its text."""
+    grim = ["grim", "-t", "ppm", "-g", BAR_PIXEL, "-"]
+    shot = subprocess.run(grim, env=session.env, capture_output=True, timeout=CASE_TIMEOUT)
+    return len(shot.stdout) > 3 and sum(shot.stdout[-3:]) / 3 > 128
+
+
+def restyled(session: Session, running: list[str], light: bool) -> str:
+    if waybar_pids() != running:
+        return "failed: the bar and the dock started anew"
+    return "pass" if bar_is_light(session) == light else "failed: the bar kept its colours"
 
 
 def appearance(session: Session) -> Iterator[Line]:
     override = Path.home() / ".config/labwc/themerc-override"
+    running = waybar_pids()
     rc, log = run(["tvb-appearance", "light"], session.env)
     if rc != 0:
         yield "appearance.light", f"failed: {last_line(log)}"
         return
     yield settings(session.env, LIGHT, "appearance.light")
     yield "appearance.light.labwc", "pass" if override.exists() else "failed: no themerc-override"
-    wait_for(lambda: waybar_style() == "light.css" and counts({"waybar": 2})["waybar"] == 2)
-    style = waybar_style()
-    yield "appearance.light.panels", (
-        "pass" if style == "light.css" else f"failed: {style or 'none'}"
-    )
+    wait_for(lambda: bar_is_light(session))
+    yield "appearance.light.panels", restyled(session, running, light=True)
     run(["tvb-appearance", "dark"], session.env)
     yield settings(session.env, DARK, "appearance.dark")
     yield "appearance.dark.labwc", "failed: themerc-override left" if override.exists() else "pass"
+    wait_for(lambda: not bar_is_light(session))
+    yield "appearance.dark.panels", restyled(session, running, light=False)
 
 
 def scale(session: Session) -> Line:

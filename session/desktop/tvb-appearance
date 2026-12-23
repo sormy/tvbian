@@ -33,4 +33,4 @@ case $mode in
   *) echo "usage: tvb-appearance light|dark|toggle" >&2; exit 2 ;;
 esac
 labwc --reconfigure
-"$PANELS" >/dev/null 2>&1 &
+"$PANELS" restyle >/dev/null 2>&1 &

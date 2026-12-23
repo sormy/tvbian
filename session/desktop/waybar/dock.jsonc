@@ -1,6 +1,7 @@
 // the dock: a launcher for each app installed, under its window's icon, then the open windows
 {
   "layer": "top",
+  "reload_style_on_change": true,
   "position": "bottom",
   "height": 56,
   "margin-bottom": 6,

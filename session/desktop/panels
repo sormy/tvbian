@@ -1,13 +1,20 @@
 #!/bin/sh
-# Start the bar and the dock in the session's colour scheme, in place of any running; the user's own
-# waybar config, where there is one, instead, styled by the scheme unless it has its own style too
+# panels [restyle]: the bar and the dock in the session's colour scheme, started in place of any
+# running, or with `restyle` recoloured as they run. The user's own waybar config, where there is one,
+# is started instead each time, styled by the scheme unless it has its own style too
 set -eu
 SHARE=/usr/share/tvb-desktop/waybar
 USER_WAYBAR=$HOME/.config/waybar
-pkill -x -u "$(id -u)" waybar || true
+STYLE=$XDG_RUNTIME_DIR/tvb-waybar.css
 scheme=dark
 [ "$(gsettings get org.gnome.desktop.interface color-scheme)" != "'prefer-light'" ] || scheme=light
+# both reload it as it changes
+echo "@import url(\"$SHARE/$scheme.css\");" > "$STYLE"
+if [ "${1:-}" = restyle ] && [ ! -d "$USER_WAYBAR" ] && pgrep -x -u "$(id -u)" waybar >/dev/null; then
+  exit 0
+fi
+pkill -x -u "$(id -u)" waybar || true
 [ ! -f "$USER_WAYBAR/style.css" ] || exec waybar
-[ ! -d "$USER_WAYBAR" ] || exec waybar -s "$SHARE/$scheme.css"
-waybar -c "$SHARE/bar.jsonc" -s "$SHARE/$scheme.css" &
-exec waybar -c "$SHARE/dock.jsonc" -s "$SHARE/$scheme.css"
+[ ! -d "$USER_WAYBAR" ] || exec waybar -s "$STYLE"
+waybar -c "$SHARE/bar.jsonc" -s "$STYLE" &
+exec waybar -c "$SHARE/dock.jsonc" -s "$STYLE"

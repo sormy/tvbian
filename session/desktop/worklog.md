@@ -2402,3 +2402,6 @@ On the 3518D (6.1.172), the desk drawn off screen on wlroots' headless backend.
 - With no default sink mpv fails to start or hangs, hence the silent "No output".
 - Stopping greetd leaves the desktop running, and `loginctl terminate-session` then does nothing,
   the session already closing; `systemctl stop session-<n>.scope` ends it.
+- `tvb-appearance` recolours the bar and the dock as they run: waybar reloads its style as the file
+  changes, one CSS file a user that imports the dark or the light one. `session_check.py` reads a
+  pixel of the bar and the two processes' numbers, there and back twice, on the H313 (6.18.70).
