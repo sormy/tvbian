@@ -1475,3 +1475,12 @@ after it, of 600:
 - 2 of 31 plays went wrong, both in one run: one never started, one stopped at 3.5 s. Neither came
   back in 27 more, the same run repeated among them. The cause is unknown.
 - The grey steps on the plane are on their level by the display's pixel probe.
+
+## 2026-12-23: "linear" in Chromium was AFBC
+
+- Chromium's client file exported `TVB_VA_AFBC=1` over whatever its caller had set, since 2026-12-12
+  (`598a2d50`). A run started with 0 decoded in AFBC all the same: on the M2 Plus its 4K60 video was
+  `YU08` on Cluster0. A value given is kept now: 0 gives `NV12`, 1 `YU08`, none AFBC.
+- So the linear runs of `tools/validate/youtube.py` from that day on measured AFBC twice. The two
+  linear YouTube figures in `docs/chromium-gles2/worklog.md`, 4.5 flips a second and 20.2 on screen,
+  were written down on 2026-12-07 and 2026-12-09, before it.
