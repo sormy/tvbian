@@ -1283,3 +1283,21 @@ way, and the plane's reads cost it a little more.
 The suite's decode cases: 32 pass with the damage ones, `mpeg4-interlaced` and two VC-1 fail as
 before. `va.damage.vp9-p0` and `h264-high` run past their limit as before, VP9's times the same on
 both.
+
+## 2026-12-23: Amlogic FBC holds 4K60 on the M20's plane
+
+6.18.70 at 2256x1504, no desktop running: a KMS client on FFmpeg's `v4l2m2m` puts each decoded frame
+on VD1, one a refresh, none dropped; `afbc=8,10` gives `YUV420_8BIT` with Amlogic's scatter layout
+and memory saving (`0xa00000000000102`), a 288 KiB header a picture. The primary plane, transparent,
+is scanned out or off. Frames shown a second:
+
+| Clip                        | FBC, primary on | FBC, primary off | NV12, primary on | NV12, primary off |
+| --------------------------- | --------------- | ---------------- | ---------------- | ----------------- |
+| HEVC 4K60, `testsrc2`       | 60.0            | 60.0             | 49.1             | 60.0              |
+| VP9 4K60, `testsrc2`        | 60.0            | 60.0             | not run          | 57.3              |
+| HEVC 4K60, noise, 45 Mbit/s | 53.5            | 60.0             | not run          | 44.1              |
+
+Decode alone, with no display of the video: HEVC 82 in FBC and 58 in NV12, VP9 95 and 77, the noise
+73 in FBC. The greys stepped in order by the pixel probe; one backward read in a VP9 play, none when
+run again, and one in each FBC play of the noise, not looked into. Not tried: 10-bit, H.264, which
+has no FBC output, and a 4K screen.
