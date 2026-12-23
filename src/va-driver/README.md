@@ -17,17 +17,17 @@ a box of each family known here; no image installs it yet.
   package installs `tvb_drv_video.so` under each GPU's name in the Makefile's `GPU_DRIVERS`, and
   udev links that node as `/dev/dri/va`. A client on GBM opens the display's primary node where the
   display has no render node, so the driver is also linked under each name in `DISPLAY_DRIVERS`. The
-  udev rule also opens `/dev/dma_heap/system` to the `video` group, where a desktop user's surfaces
-  get their own memory. A user-environment generator has GStreamer's `va` plugin load the driver
-  (`GST_VA_ALL_DRIVERS`), ranks GStreamer's own stateless decoders out, every node's, and on meson
-  ranks the `va` decoders out: meson's holds each picture until later packets, which GStreamer,
-  syncing each first, never sends; GStreamer's own V4L2 decoders feed ahead there, and the `va`
-  encoders stay, ranked first, as GStreamer ranks them out. Where the engine is MPP or a stateless
-  decoder, it turns Firefox's decoder sandbox off (`MOZ_DISABLE_RDD_SANDBOX`), which opens
-  `/dev/video*` alone. It ships the browsers' VA defaults too, each leaving VA off unless told:
-  Firefox's decode, Chromium's decode and encode, mpv's defaults, and Sunshine's encoder; Chromium
-  without QUIC too, whose per-packet work leaves a TV box's CPU too little for a 4K stream. Each is
-  a file in `clients/`, to read or copy for a client set up by hand.
+  udev rule also opens `/dev/dma_heap/system` and `default_cma_region` to the `video` group, where a
+  desktop user's surfaces get their own memory. A user-environment generator has GStreamer's `va`
+  plugin load the driver (`GST_VA_ALL_DRIVERS`), ranks GStreamer's own stateless decoders out, every
+  node's, and on meson ranks the `va` decoders out: meson's holds each picture until later packets,
+  which GStreamer, syncing each first, never sends; GStreamer's own V4L2 decoders feed ahead there,
+  and the `va` encoders stay, ranked first, as GStreamer ranks them out. Where the engine is MPP or
+  a stateless decoder, it turns Firefox's decoder sandbox off (`MOZ_DISABLE_RDD_SANDBOX`), which
+  opens `/dev/video*` alone. It ships the browsers' VA defaults too, each leaving VA off unless
+  told: Firefox's decode, Chromium's decode and encode, mpv's defaults, and Sunshine's encoder;
+  Chromium without QUIC too, whose per-packet work leaves a TV box's CPU too little for a 4K stream.
+  Each is a file in `clients/`, to read or copy for a client set up by hand.
 - **Linking:** libmpp is linked in statically; the driver exports `__vaDriverInit_1_22` alone, so
   the library's symbols meet no other copy in a process. The MPP it links must start its platform
   probe on its first use, which the driver makes only where `/dev/mpp_service` is, not at load.
@@ -392,7 +392,10 @@ VA carries none of these whole.
 - **Mapped on first use:** a surface's memory is mmapped only when the CPU reads or writes it; a
   picture the engine decodes into and a client never reads costs no mapping.
 - **Owned memory:** a surface gets its own dma-buf, from `/dev/dma_heap/system` or lent by Cedrus
-  (see above), when a client needs it fixed:
+  (see above), when a client needs it fixed. Beside `meson-drm`, whose planes show contiguous memory
+  alone, one of up to 1080p comes from `/dev/dma_heap/default_cma_region`, or from `system` where
+  that has no room; a 4K one from `system`, as the decoder's own 4K pictures fill the contiguous
+  memory:
   - Kodi's fresh export;
   - VLC's derive and buffer handle;
   - GStreamer's pool export;

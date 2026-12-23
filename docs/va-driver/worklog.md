@@ -1192,3 +1192,26 @@ library alone, and the M2 Plus's driver holds nothing of it.
 `desktop.py` with that labwc: every case passes, VP9 4K60 0 of 600 and 66 in the first 3 s. The
 suite: 118 pass and `va.damage.mpeg2` fails, as on 2026-12-17; its speeds are 3 to 10 % under that
 day's, MPP's own through FFmpeg as much, with a screen forced on at 2256x1504 now.
+
+## 2026-12-22: surfaces the M20's display can show
+
+meson's display has no IOMMU and its planes refuse the system heap's scattered memory, so every
+video was drawn by the Mali-450. Beside `meson-drm` a surface of up to 1080p now comes from
+`default_cma_region`. A 4K play leaves 64 MB of the 512 MB CMA free on the old driver already, so 4K
+surfaces stay in the system heap. 6.18.70, 2256x1504, mpv through `dmabuf-wayland`, 12 s plays,
+frames dropped after the first 3 s:
+
+| Clip          | Planes off, system heap | Planes off, CMA   | Planes on, system heap | Planes on, CMA |
+| ------------- | ----------------------- | ----------------- | ---------------------- | -------------- |
+| H.264 1080p60 | 187, 74, 126, 142       | 84, 251, 123, 204 | 55                     | 0, 0           |
+| HEVC 1080p60  | 36, 36, 50, 114         | 10, 26, 48, 107   | 52                     | 0, 0           |
+| VP9 1080p60   | 60, 174, 111, 147       | 69, 42, 139, 133  | 116                    | 0              |
+| HEVC 4K60     | 378                     | 382, system       | 374                    | 376, system    |
+
+Planes on is `WLR_DRM_FORCE_LIBLIFTOFF=1` for labwc, off on this box by default. Chromium takes its
+own V4L2 decoder there with planes on alone: `browser.py`, ten layouts a clip, H.264 10 of 10, VP9
+10 of 10, HEVC 8 of 10 (`fullscreen` 54.8 and `page` 54.1 as a file), against 6 of 30 as shipped.
+
+The heap was tied to resets of the box before kernel `0083`. From CMA, MBAFF H.264 and a JPEG, the
+cases before, decoded three times whole and three times damaged, twice over, and H.264, HEVC, VP9
+and MPEG-2 once over: no reset, every whole decode ending well.

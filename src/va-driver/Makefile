@@ -94,10 +94,11 @@ $(OUT)/70-tvb-va-driver.rules:
 	mkdir -p $(@D)
 	{ for gpu in $(GPU_DRIVERS); do \
 		echo "SUBSYSTEM==\"drm\", KERNEL==\"renderD*\", DRIVERS==\"$$gpu\", SYMLINK+=\"dri/va\""; \
-	done; echo 'SUBSYSTEM=="dma_heap", KERNEL=="system", GROUP="video", MODE="0660"'; } >$@
+	done; \
+	echo 'SUBSYSTEM=="dma_heap", KERNEL=="system|default_cma_region", GROUP="video", MODE="0660"'; } >$@
 
 # /dev/dri/va: the GPU's render node, for a program that opens only the node it is named, as
-# Chromium does; the system heap for the video group: a surface's memory, exported to the compositor
+# Chromium does; the heaps for the video group: a surface's memory, exported to the compositor
 install: all $(OUT)/70-tvb-va-driver.rules $(OUT)/environment.sh
 	install -Dm644 $(OUT)/tvb_drv_video.so $(DESTDIR)$(DRIDIR)/tvb_drv_video.so
 	for gpu in $(GPU_DRIVERS) $(DISPLAY_DRIVERS); do ln -sf tvb_drv_video.so $(DESTDIR)$(DRIDIR)/$${gpu}_drv_video.so; done

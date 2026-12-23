@@ -3,6 +3,11 @@
 export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --hardware-video-device-path=/dev/dri/va"
 # Chromium keeps the last --enable-features alone: these join one already given
 tvb_features=VaapiVideoDecoder,AcceleratedVideoEncoder,VaapiIgnoreDriverChecks,VaapiVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxGL
+# meson's V4L2 decoder hands out pictures its display shows as they are, where the desktop puts video
+# on planes; drawn by the GPU they are slower than the VA driver's
+if [ -d /sys/bus/platform/drivers/meson-vdec ] && [ "$WLR_DRM_FORCE_LIBLIFTOFF" = 1 ]; then
+    tvb_features=PreferV4L2VideoAcceleration,$tvb_features
+fi
 case "$CHROMIUM_FLAGS" in
 *--enable-features=*)
     CHROMIUM_FLAGS=$(printf '%s' "$CHROMIUM_FLAGS" | sed "s/--enable-features=/&$tvb_features,/") ;;

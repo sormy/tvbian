@@ -19,6 +19,11 @@
 #include "pixels.h"
 
 #define DMA_HEAP "/dev/dma_heap/system"
+/* meson's display has no IOMMU: its planes show contiguous memory alone */
+#define CONTIGUOUS_DISPLAY "/sys/bus/platform/drivers/meson-drm"
+#define CONTIGUOUS_HEAP "/dev/dma_heap/default_cma_region"
+/* a 1080p surface, its chroma plane as large as its luma: the decoder's 4K pictures need the rest */
+#define CONTIGUOUS_SIZE_MAX (1920 * 1088 * 2)
 /* how long a sync waits for a held picture, looking every SYNC_POLL_MS */
 #define SYNC_PATIENCE_MS 1000
 #define SYNC_POLL_MS 5
@@ -101,17 +106,27 @@ static int memfd_alloc(size_t size)
     return fd;
 }
 
-/* a dma-buf from the system heap; a memfd only where there is no heap, as on the host: no GPU
- * imports one, so a heap the user may not open is a failure */
-int dmabuf_alloc(size_t size)
+static int heap_alloc(const char *path, size_t size)
 {
-    int heap = open(DMA_HEAP, O_RDWR | O_CLOEXEC);
+    int heap = open(path, O_RDWR | O_CLOEXEC);
     if (heap < 0)
-        return errno == ENOENT ? memfd_alloc(size) : -1;
+        return -1;
     struct dma_heap_allocation_data alloc = { .len = size, .fd_flags = O_RDWR | O_CLOEXEC };
     int ret = ioctl(heap, DMA_HEAP_IOCTL_ALLOC, &alloc);
     close(heap);
     return ret ? -1 : (int)alloc.fd;
+}
+
+/* a dma-buf the display can show where it takes one, else from the system heap; a memfd only where
+ * there is no heap, as on the host: no GPU imports one, so a heap the user may not open is a failure */
+int dmabuf_alloc(size_t size)
+{
+    int fd = -1;
+    if (size <= CONTIGUOUS_SIZE_MAX && access(CONTIGUOUS_DISPLAY, F_OK) == 0)
+        fd = heap_alloc(CONTIGUOUS_HEAP, size);
+    if (fd < 0)
+        fd = heap_alloc(DMA_HEAP, size);
+    return fd < 0 && errno == ENOENT ? memfd_alloc(size) : fd;
 }
 
 static struct backing *backing_from_fd(int fd, size_t size, unsigned pitch, unsigned chroma_offset)
