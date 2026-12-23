@@ -1,0 +1,146 @@
+From 14dd211582a97a49fdaebfbf0268c61f7c85fcb5 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 04:24:08 -0500
+Subject: [PATCH] output: leave the composited content off the display
+
+While a video on an output layer is all there is to see, the display
+engine still reads the composited buffer, transparent or hidden, each
+refresh: 814 MB/s at 2256x1504. On the S905L3 that takes a 4K60 NV12
+video from 60 frames a second to 49.
+
+wlr_output_set_composition_hidden() has the libliftoff interface leave
+the primary plane off for the next commit, if that has no buffer. Every
+other commit shows it again, so a compositor that stops asking has it back,
+and one that would need composition for a layer fails rather than show
+black.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ backend/drm/libliftoff.c       | 23 ++++++++++++++++++++---
+ include/wlr/types/wlr_output.h | 15 +++++++++++++++
+ types/output/output.c          | 14 +++++++++++++-
+ 3 files changed, 48 insertions(+), 4 deletions(-)
+
+diff --git a/backend/drm/libliftoff.c b/backend/drm/libliftoff.c
+index 9c84d0e..f74fedf 100644
+--- a/backend/drm/libliftoff.c
++++ b/backend/drm/libliftoff.c
+@@ -175,6 +175,12 @@ static bool disable_plane(struct wlr_drm_plane *plane) {
+ 	return liftoff_layer_set_property(plane->liftoff_layer, "FB_ID", 0) == 0;
+ }
+ 
++// The layers are all there is to see: the primary plane stays off
++static bool composition_hidden(const struct wlr_drm_connector_state *state) {
++	return state->connector->output.composition_hidden &&
++		!(state->base->committed & WLR_OUTPUT_STATE_BUFFER);
++}
++
+ static uint64_t to_fp16(double v) {
+ 	return (uint64_t)round(v * (1 << 16));
+ }
+@@ -338,9 +344,14 @@ static bool add_connector(drmModeAtomicReq *req,
+ 				underlays += state->base->layers[i].layer->underlay;
+ 			}
+ 		}
+-		ok = ok &&
+-			set_plane_props(crtc->primary, crtc->primary->liftoff_layer, state->primary_fb, 0, 0, underlays) &&
+-			set_plane_props(crtc->primary, crtc->liftoff_composition_layer, state->primary_fb, 0, 0, underlays);
++		if (composition_hidden(state)) {
++			ok = ok && disable_plane(crtc->primary) &&
++				liftoff_layer_set_property(crtc->liftoff_composition_layer, "FB_ID", 0) == 0;
++		} else {
++			ok = ok &&
++				set_plane_props(crtc->primary, crtc->primary->liftoff_layer, state->primary_fb, 0, 0, underlays) &&
++				set_plane_props(crtc->primary, crtc->liftoff_composition_layer, state->primary_fb, 0, 0, underlays);
++		}
+ 		liftoff_layer_set_property(crtc->primary->liftoff_layer,
+ 			"FB_DAMAGE_CLIPS", state->fb_damage_clips);
+ 		liftoff_layer_set_property(crtc->liftoff_composition_layer,
+@@ -475,6 +486,12 @@ static bool commit(struct wlr_drm_backend *drm,
+ 			goto out;
+ 		}
+ 
++		if (composition_hidden(&state->connectors[i]) &&
++				liftoff_output_needs_composition(crtc->liftoff)) {
++			wlr_drm_conn_log(conn, WLR_DEBUG, "A layer needs the hidden composition");
++			goto out;
++		}
++
+ 		if (crtc->cursor &&
+ 				liftoff_layer_needs_composition(crtc->cursor->liftoff_layer)) {
+ 			wlr_drm_conn_log(conn, WLR_DEBUG, "Failed to scan-out cursor plane");
+diff --git a/include/wlr/types/wlr_output.h b/include/wlr/types/wlr_output.h
+index ead4703..27a00a9 100644
+--- a/include/wlr/types/wlr_output.h
++++ b/include/wlr/types/wlr_output.h
+@@ -211,6 +211,10 @@ struct wlr_output {
+ 	struct wlr_addon_set addons;
+ 
+ 	void *data;
++
++	// The next commit, if without a buffer, leaves the composited content off:
++	// see wlr_output_set_composition_hidden()
++	bool composition_hidden;
+ };
+ 
+ struct wlr_output_event_damage {
+@@ -293,6 +297,17 @@ bool wlr_output_init_render(struct wlr_output *output,
+  * modes, returns NULL.
+  */
+ struct wlr_output_mode *wlr_output_preferred_mode(struct wlr_output *output);
++/**
++ * Leave the output's composited content off the display while its layers are
++ * all there is to see, which spares the display engine reading it. It lasts
++ * until the next commit is made, and that commit alone goes without: every
++ * other one, and one with a buffer, shows the content. A commit the backend
++ * cannot show every layer of this way fails.
++ *
++ * Only the DRM backend's libliftoff interface does so.
++ */
++void wlr_output_set_composition_hidden(struct wlr_output *output, bool hidden);
++
+ /**
+  * Set the output name.
+  *
+diff --git a/types/output/output.c b/types/output/output.c
+index 818f454..97fa127 100644
+--- a/types/output/output.c
++++ b/types/output/output.c
+@@ -192,6 +192,10 @@ struct wlr_output *wlr_output_from_resource(struct wl_resource *resource) {
+ 	return wl_resource_get_user_data(resource);
+ }
+ 
++void wlr_output_set_composition_hidden(struct wlr_output *output, bool hidden) {
++	output->composition_hidden = hidden;
++}
++
+ void wlr_output_set_name(struct wlr_output *output, const char *name) {
+ 	assert(output->global == NULL);
+ 
+@@ -708,7 +712,7 @@ void output_apply_commit(struct wlr_output *output, const struct wlr_output_stat
+ 	wl_signal_emit_mutable(&output->events.commit, &event);
+ }
+ 
+-bool wlr_output_commit_state(struct wlr_output *output,
++static bool output_commit_state(struct wlr_output *output,
+ 		const struct wlr_output_state *state) {
+ 	uint32_t unchanged = output_compare_state(output, state);
+ 
+@@ -747,6 +751,14 @@ bool wlr_output_commit_state(struct wlr_output *output,
+ 	return true;
+ }
+ 
++bool wlr_output_commit_state(struct wlr_output *output,
++		const struct wlr_output_state *state) {
++	bool ok = output_commit_state(output, state);
++	// Asked for anew each time, so a caller that stops asking has it back
++	output->composition_hidden = false;
++	return ok;
++}
++
+ void wlr_output_send_frame(struct wlr_output *output) {
+ 	output->frame_pending = false;
+ 	if (output->enabled) {
+-- 
+2.56.1
+

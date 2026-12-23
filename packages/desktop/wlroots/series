@@ -1,4 +1,4 @@
-wlroots/0000-debian-provide-wlroots-layer-tests.patch
+wlroots/0000-debian-provide-what-our-labwc-needs.patch
 wlroots/0001-backend-drm-handle-custom-modes-in-connect_drm_connector.patch
 wlroots/0002-backend-drm-fix-enabling-an-output-with-a-custom-mode-set.patch
 wlroots/0003-backend-drm-libliftoff-allocation-timeout-from-WLR_DRM_LIBLIFTOFF_TIMEOUT_MS.patch
@@ -10,3 +10,4 @@ wlroots/0008-render-gles2-scissor-each-draw-to-the-region-it-covers.patch
 wlroots/0009-backend-drm-commit-output-layers-alone-without-blocking.patch
 wlroots/0010-screencopy-fill-an-NV12-buffer-through-the-display-s-writeback.patch
 wlroots/0011-backend-drm-tell-which-layers-a-test-commit-would-show.patch
+wlroots/0012-output-leave-the-composited-content-off-the-display.patch
