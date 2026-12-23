@@ -91,6 +91,10 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **Chromium's small 4K video smooth on the H313** (Low): shown since 2026-12-22, linear and
       drawn by the GPU, at 10 to 18 of 60 a second in the 160 px player and in a page, where memory
       runs short.
+- [ ] **An H.264 file's picture back sooner after its decoder starts anew** (Low): as its player
+      shrinks to or grows from a tiny one, the picture stands for 2.0 to 3.8 s on the M2 Plus
+      (2026-12-22, a key frame every 2 s), HEVC and VP9 for up to 2.0. Likely the packets queued
+      before the switch, about 2 s of them, which carry no parameter sets; not measured.
 - [ ] **Chromium's page kept when its decoder starts anew** (Low): one page crashed as HEVC 4K60
       went from linear to AFBC in mid-play (the H313, 2026-12-22, a throwaway VA driver), not again
       in 25 more by hand nor in the 60 plays of `browser.py` after. Closed by a week of use without

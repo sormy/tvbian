@@ -8,21 +8,26 @@ stream may well decode on: a hardware decoder can fail on one picture, or
 its driver need another picture layout. Before the first frame DecoderStream
 falls back to the next decoder. Do as much after it, for video: drop what the
 failed decoder still owes and select a decoder from a new list. The new one
-skips to the next key frame, and one that fails before its first frame falls
+skips to the next key frame, with a new bitstream converter, as an H.264
+file's sends the parameter sets once; and one that fails before its first frame falls
 back as ever, so an undecodable stream still ends.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
 --- a/media/filters/decoder_stream.cc
 +++ b/media/filters/decoder_stream.cc
-@@ -689,6 +689,19 @@
+@@ -689,6 +689,23 @@
          MEDIA_LOG(ERROR, media_log_)
              << GetStreamTypeString() << " decode error!";
  
 +        if constexpr (StreamType == DemuxerStream::VIDEO) {
 +          // A decoder that worked until now may again: select one anew, which
 +          // goes on from the next key frame. The failed one is not offered, as
-+          // it would keep its old frames.
++          // it would keep its old frames. An H.264 file's parameter sets go out
++          // once a bitstream converter, so the stream starts a new one too.
++          if (StreamTraits::NeedsBitstreamConversion(decoder_.get())) {
++            stream_->EnableBitstreamConverter();
++          }
 +          fallback_weak_factory_.InvalidateWeakPtrs();
 +          pending_decode_requests_ = 0;
 +          decoding_eos_ = false;

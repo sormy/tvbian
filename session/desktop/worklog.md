@@ -2405,3 +2405,8 @@ On the 3518D (6.1.172), the desk drawn off screen on wlroots' headless backend.
 - `tvb-appearance` recolours the bar and the dock as they run: waybar reloads its style as the file
   changes, one CSS file a user that imports the dark or the light one. `session_check.py` reads a
   pixel of the bar and the two processes' numbers, there and back twice, on the H313 (6.18.70).
+- Chromium patch 12 as of `c29f9d86` stopped an H.264 file for good at its first switch of layout, 6
+  of 6 on the M2 Plus (6.1.172): the file's parameter sets go out once a bitstream converter, and
+  the new decoder got none. With a new converter on each restart, 12 of 12 plays go on, opened at
+  140 px or shrunk to it and widened; `browser.py` passes H.264 4K60 in 10 of 10 layouts, 9 of 10
+  before. HEVC and VP9 as before.

@@ -61,12 +61,14 @@ ADD_X0_X19, ADD_X0_X0, ADD_X1 = 0x91000260, 0x91000000, 0x91000001
 LDR_X8_X21_PRE, STR_WZR_X21, STRB_WZR_X21 = 0xF8400EA8, 0xB90002BF, 0x390002BF
 STR_WZR_X19, STRB_WZR_X19 = 0xB900027F, 0x3900027F
 STR_W8_STATE = 0xB9002268  # str w8, [x19, #0x20]
+TBZ_W0_FIVE_ON = 0x360000A0  # tbz w0, #0, .+20
 CMP_W0_1, CMP_W0_2 = 0x7100041F, 0x7100081F
 LDR_W8_X19, LDR_W8_VP9_STATE = 0xB9400268, 0xB9400A68  # ldr w8, [x19, #8]
 CBZ_W8_THREE_ON = 0x34000068  # cbz w8, three words on: a key frame's type is 0
 CBNZ_W0 = 0x35000000
+B_GT = 0x5400000C
 MOV_X0, MOV_W2 = 0xAA0003E0, 0x52800002
-LABEL_REACH, PARSER_REACH = 40, 1200
+LABEL_REACH, SELECTED_REACH, PARSER_REACH = 40, 100, 1200
 MOV_W0_MASK_FILTER_NOT_SUPPORTED = (
     0x528001E0  # mov w0, #CandidateStatus::kFailMaskFilterNotSupported
 )
@@ -756,10 +758,13 @@ def labels(binary: Binary, log: int, stream: str) -> bool:
 class DecoderRestart:
     """DecoderStream<video>::OnDecodeDone's last branch, where a decode failed after the first frame:
     it logs the error and gives the video up. It now drops the failed decoder's work, as the branch
-    above it does before the first frame, and selects a decoder from a new list."""
+    above it does before the first frame, and selects a decoder from a new list. The stream's bitstream
+    converter starts anew with it: an H.264 file's parameter sets go out once a converter."""
 
     site: int
     words: list[int]
+    cleanup: int
+    unused: int
 
     @classmethod
     def found(cls, binary: Binary) -> "DecoderRestart":
@@ -801,20 +806,44 @@ class DecoderRestart:
         )
         selector = find(binary, tail, LABEL_REACH, 0xFFC003FF, ADD_X0_X0, "decoder selector")
         finalize, _, begin = next_calls(binary, selector, 3)
-        words = [
+        words = converter_restart(binary)
+        drop_site = site + 4 * len(words)
+        words += [
             binary.word(drop),
-            bl(site + 4, branch_target(drop + 4, binary.word(drop + 4))),
+            bl(drop_site + 4, branch_target(drop + 4, binary.word(drop + 4))),
             STR_WZR_X19 | pending // 4 << 10,
             STRB_WZR_X19 | end_of_stream << 10,
             MOV_W8_REINITIALIZING,
             STR_W8_STATE,
             ADD_X0_X19 | immediate(binary.word(selector)) << 10,
-            bl(site + 28, finalize),
+            bl(drop_site + 28, finalize),
             MOV_X0_X19,
-            bl(site + 36, begin),
+            bl(drop_site + 36, begin),
         ]
         words.append(b(site + 4 * len(words), branch_target(done, binary.word(done))))
-        return cls(site, words)
+        # the error result's cleanup by its kind, a chain of branches the block ends in
+        kinds = find(binary, done, LABEL_REACH, 0xFF00001F, B_GT, "the error result's cleanup")
+        end = 4 + next(
+            pc for pc in range(kinds, kinds + 4 * LABEL_REACH, 4) if is_b(binary.word(pc))
+        )
+        return cls(site, words, end, branch_target(kinds, binary.word(kinds)))
+
+
+def converter_restart(binary: Binary) -> list[int]:
+    """The end of DecoderStream<video>::OnDecoderSelected: a new bitstream converter where the decoder
+    needs one, in code that runs anywhere, without the state stored between its loads."""
+    log = only(
+        [
+            pc
+            for pc in binary.references(*binary.strings(" decoding, config: "))
+            if labels(binary, pc, "video")
+        ],
+        "the selected video decoder's log",
+    )
+    skip = find(binary, log, SELECTED_REACH, 0xFFFFFFFF, TBZ_W0_FIVE_ON, "converter's condition")
+    if binary.word(skip - 16) != STR_W8_STATE:
+        fail(f"no state stored at {skip - 16:#x}")
+    return [binary.word(skip - 20), *(binary.word(pc) for pc in range(skip - 12, skip + 20, 4))]
 
 
 def skip_unparsed_vp9(binary: Binary, cave: int) -> tuple[int, list[int]]:
@@ -868,16 +897,23 @@ def skip_unparsed_vp9(binary: Binary, cave: int) -> tuple[int, list[int]]:
 
 def restart_decoder(binary: Binary) -> Patches:
     restart = DecoderRestart.found(binary)
-    cave = restart.site + 4 * len(restart.words)
-    invalid, skip = skip_unparsed_vp9(binary, cave)
-    words = restart.words + skip
-    end = restart.site + 4 * len(words)
-    entered = (binary.branch_targets > restart.site) & (binary.branch_targets < end)
-    outside = (binary.branch_pcs < restart.site) | (binary.branch_pcs >= end + 4 * LABEL_REACH)
-    if np.any(entered & outside):
+    invalid, skip = skip_unparsed_vp9(binary, restart.unused)
+    # both blocks are given up: entered at the site, else only from one another
+    ends = [(restart.site, restart.cleanup), (restart.unused, restart.unused + 4 * len(skip))]
+    if restart.site + 4 * len(restart.words) > restart.cleanup:
+        fail(f"{len(restart.words)} words do not fit at {restart.site:#x}")
+    pcs, targets = binary.branch_pcs, binary.branch_targets
+    inside = np.any([(pcs >= start) & (pcs < end) for start, end in ends], axis=0)
+    entered = np.any([(targets >= start) & (targets < end) for start, end in ends], axis=0)
+    if np.any(entered & (targets != restart.site) & ~inside):
         fail(f"a branch lands in the given-up block at {restart.site:#x}")
-    patches = {pc: (binary.word(pc), word) for pc, word in zip(range(restart.site, end, 4), words)}
-    patches[invalid] = (MOV_X0_X19, b(invalid, cave))
+    blocks = ((restart.site, restart.words), (restart.unused, skip))
+    patches = {
+        start + 4 * i: (binary.word(start + 4 * i), word)
+        for start, words in blocks
+        for i, word in enumerate(words)
+    }
+    patches[invalid] = (MOV_X0_X19, b(invalid, restart.unused))
     return {pc: (old, new) for pc, (old, new) in patches.items() if old != new}
 
 

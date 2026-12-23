@@ -65,7 +65,8 @@ takes seconds on the box.
     decode fails after its first frame. The block that did now selects a new decoder from a new
     list, which goes on from the next key frame. The VA driver fails one decode so to change a video
     between AFBC and linear, where the display has no plane for it and the GPU cannot draw it:
-    `chromium-flags` tells it with `TVB_VA_RESTARTS=1` that this Chromium goes on.
+    `chromium-flags` tells it with `TVB_VA_RESTARTS=1` that this Chromium goes on. The stream starts
+    a new bitstream converter too, as an H.264 file's sends the parameter sets once.
 13. **A VP9 decoder may start between key frames.** `VP9Decoder::Decode` takes a frame its parser
     refuses as fatal; before the first key frame, one that is none now ends the buffer, as the
     decoder would drop it anyway. It sits in what 12 leaves of the old block.
