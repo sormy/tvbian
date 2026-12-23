@@ -1345,3 +1345,9 @@ Plays of 2.5 s that lost references:
 
 Seen once and not explained: references lost 10 s into a play with no new session, the picture dark
 for 0.5 s.
+
+10-bit VP9 on the 3518D (6.1.172), 2026-12-23: Chromium's hardware path shows 15.9 a second at
+1080p60, all black, its own decoder 7.3 at 1080p60, 8.2 at 1080p30, 1.8 at 4K60 and 3.1 at 4K30, all
+white, an 8-bit clip by the same decoder right; so keeping the 10-bit profiles from it only trades
+black for white. mpv through the driver's narrowing by the CPU drops 86 of 480 at 1080p60, 116 of
+240 at 4K30, 260 of 480 at 4K60.

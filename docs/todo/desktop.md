@@ -84,11 +84,15 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **Lean on the M2 Plus**: only what the desk needs started at login, measured against the 1080p
       row above.
 - [ ] **Falkon's first window sooner** (Low): 10 s.
-- [ ] **10-bit video plays in Chromium in hardware** (High): on the 3518D (2026-12-23) VP9 Profile 2
-      is taken, decoded in hardware and black, no plane showing it and the GPU unable to draw it;
-      HEVC Main10 is refused with error 4, and black too once our driver answers as Chromium asks.
-      mpv plays both kinds right. In work: Chromium not offered them, for software to play VP9
-      meanwhile. Then the picture on its plane.
+- [ ] **mpv plays 10-bit video on the RK3528 in 10 bits, without drops** (High): our VA driver
+      unpacks MPP's `NV15` to 8 bits by the CPU, and mpv drops 86 of 480 at 1080p60, 116 of 240 at
+      4K30 and 260 of 480 at 4K60 (the 3518D, 2026-12-23). VOP2's planes take `NV15`, Cluster0
+      `YU10` in AFBC as well. In work: the picture handed over as it is.
+- [ ] **10-bit video plays in Chromium in hardware, in 10 bits** (High): on the 3518D (2026-12-23)
+      VP9 Profile 2 is decoded in hardware and black: Chromium offers its pictures as P010, which no
+      VOP2 window takes, and the Mali-450 has no 16-bit textures. In software it is solid white, 7 a
+      second at 1080p60. HEVC Main10 is refused with error 4. Next: `NV15` to the plane under
+      Chromium's P010, and the RGA's NV12 for a picture that must be drawn.
 - [ ] **AFBC pictures at their own line on the RK3528** (Low): H.264 and HEVC sit 4 source lines low
       in Chromium on the 3518D, VP9 is exact (2026-12-23); the decoder's 4-line offset is likely,
       not shown.
