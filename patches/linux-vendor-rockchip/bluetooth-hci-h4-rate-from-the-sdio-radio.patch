@@ -6,8 +6,10 @@ Subject: [PATCH] Bluetooth: hci_h4: bind beside a known SDIO radio, at its
 
 The port's node names no chip, so the tree cannot say the baud either. The
 radio's Wi-Fi does: bind only once an SDIO function in the table has
-enumerated, and run at the rate measured for it. Until one has, the probe
-is deferred; a radio not in the table binds nothing.
+enumerated, and run at its rate. The table is every AIC8800 and AIC8801
+the vendor's driver takes, at the 1.5 Mbaud AIC's own tools open the port
+at, measured on the D80. Until one has, the probe is deferred; a radio not
+in the table binds nothing.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 
@@ -23,13 +25,25 @@ diff --git a/drivers/bluetooth/hci_h4.c b/drivers/bluetooth/hci_h4.c
  #include <linux/property.h>
  #include <linux/serdev.h>
  #include <linux/delay.h>
-@@ -286,11 +287,21 @@ static const struct hci_uart_proto h4_serdev_proto = {
+@@ -286,11 +287,33 @@ static const struct hci_uart_proto h4_serdev_proto = {
  	.setup		= h4_serdev_setup,
  };
  
++/* the rate AIC's own tools open the port at */
++#define H4_AIC_BAUD	1500000
++
 +/* a UART says nothing of what is on it: the SDIO radio beside it does, and the rate it runs at */
 +static const struct sdio_device_id h4_radios[] = {
-+	{ SDIO_DEVICE(0xc8a1, 0x0082), .driver_data = 1500000 },	/* AIC8800D80, D40L */
++	{ SDIO_DEVICE(0x5449, 0x0145), .driver_data = H4_AIC_BAUD },	/* AIC8801 */
++	{ SDIO_DEVICE(0xc8a1, 0xc08d), .driver_data = H4_AIC_BAUD },	/* AIC8800DC */
++	{ SDIO_DEVICE(0xc8a1, 0x0082), .driver_data = H4_AIC_BAUD },	/* AIC8800D80, D40L */
++	{ SDIO_DEVICE(0xc8a1, 0x9081), .driver_data = H4_AIC_BAUD },	/* AIC8800D80N */
++	{ SDIO_DEVICE(0xc8a1, 0x9082), .driver_data = H4_AIC_BAUD },	/* AIC8800D80LN */
++	{ SDIO_DEVICE(0xc8a1, 0x9083), .driver_data = H4_AIC_BAUD },	/* AIC8800D80WN */
++	{ SDIO_DEVICE(0xc8a1, 0x9084), .driver_data = H4_AIC_BAUD },	/* AIC8800D40N */
++	{ SDIO_DEVICE(0xc8a1, 0x9085), .driver_data = H4_AIC_BAUD },	/* AIC8800D40LN */
++	{ SDIO_DEVICE(0xc8a1, 0x9086), .driver_data = H4_AIC_BAUD },	/* AIC8800D40WN */
++	{ SDIO_DEVICE(0xc8a1, 0x2082), .driver_data = H4_AIC_BAUD },	/* AIC8800D80X2 */
 +	{ }
 +};
 +
@@ -46,7 +60,7 @@ diff --git a/drivers/bluetooth/hci_h4.c b/drivers/bluetooth/hci_h4.c
  
  	/* the chip out of reset and awake, held so for as long as it is bound */
  	line = devm_gpiod_get_optional(&serdev->dev, "reset", GPIOD_OUT_LOW);
-@@ -307,8 +318,7 @@ static int h4_serdev_probe(struct serdev_device *serdev)
+@@ -307,8 +330,7 @@ static int h4_serdev_probe(struct serdev_device *serdev)
  	h4->hu.serdev = serdev;
  	serdev_device_set_drvdata(serdev, h4);
  

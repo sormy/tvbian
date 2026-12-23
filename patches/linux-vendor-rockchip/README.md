@@ -10,7 +10,7 @@ to `rockchip-linux/kernel` `develop-6.1`; `packages/kernel/rk35xx-next` applies 
 | `net-stmmac-skip-absent-mdio-reset-gpio`                       | a WARN + ~416 lines of trace at every boot; Rockchip fixed one call site                  |
 | `bluetooth-hci-h4-serdev`                                      | serdev `hci_h4`: BT with no `hciattach`; the wait the same for every controller           |
 | `bluetooth-hci-h4-aic8800-bdaddr`                              | the AIC8800's BT on a made-up address: Wi-Fi's + 1 instead                                |
-| `bluetooth-hci-h4-rate-from-the-sdio-radio`                    | binds beside a known SDIO radio, at its measured rate; after `common/mmc-sdio-find-…`     |
+| `bluetooth-hci-h4-rate-from-the-sdio-radio`                    | binds beside an AIC8800 or AIC8801, at 1.5 Mbaud; after `common/mmc-sdio-find-…`          |
 | `tty-serdev-bind-a-port-with-no-compatible`, `6.12/…`          | serdev creates and binds a port the tree gives no compatible, so a board names no radio   |
 | `auxdisplay-tm16xx-in-tree`, `6.12/…`                          | the front panel by the kernel's TM16xx driver, not `tvb-tm16xx`                           |
 | `device-property-add-scoped-fwnode-child-node-iterators`       | mainline's `448097bbd383`, for the TM16xx driver                                          |

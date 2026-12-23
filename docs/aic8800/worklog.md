@@ -345,3 +345,17 @@ On the HK1, ✅ 2026-12-22, kexec'd from its default (released 6.1.172-12) the s
 2 s after it at `68:8F:C9:E1:CF:00`, as on the released kernel, company ID 2875; no oops. On 7.3.10
 the insert needs `pwrseq-core` loaded first, as it needs `btrtl` and the rest on every line. All
 five kernel lines are now proven on a box.
+
+## 2026-12-23 — every AIC8800 and AIC8801 in `hci_h4`'s table
+
+- The table now holds every ID radxa's `aicwf_sdio.c` (`d0b8883`) takes: `5449:0145` (AIC8801),
+  `c8a1:c08d` (DC), `c8a1:0082` (D80, D40L), `c8a1:9081`–`9086` (D80N, D80LN, D80WN, D40N, D40LN,
+  D40WN), `c8a1:2082` (D80X2). All at 1.5 Mbaud, `H4_AIC_BAUD`: the rate AIC's own tools open the
+  port at (`bt_test.c`, `stack_example.c`: `BAUDRATE 1500000`), measured on the D80 only.
+- The owner's call: the AIC8801 is assumed to work as the D80 does, its company ID 2875 included.
+  The H96 Max RK3528 unit that carries it will not be seen again, so its todo is gone. Only the D80
+  is ✅; the rest are 🟡 by the vendor's tools.
+- ✅ On the H313, kexec'd from its default (released 6.18.70-1) to `sunxi64-next` 7.3.10 with the
+  ten-entry `hci_uart`: `serial0-0` bound by `hci_uart_h4`, `hci0` `UP RUNNING` 2 s after the insert
+  at `88:00:D4:D4:3A:B3`, company ID 2875, no oops. All five kernel lines' modules carry the ten
+  IDs.
