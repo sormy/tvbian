@@ -39,9 +39,10 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
 
 | The M20 cool in a play | the vendor's `power_allocator` numbers, to come: it switched itself off
 at 110 °C | none | | Real-time priority under systemd | `CONFIG_RT_GROUP_SCHED` off in `meson64`,
-`sunxi64`, `rk35xx-next2` and `tvb-edge`, as `rk35xx` has it | none | | No black beside a video |
-VOP2's line-buffer check, in on 6.1, 6.12 and 7.3 | none | | Video in Chromium | none |
-`chromium-gles2`, Mesa, `tvb-va-driver`, labwc and wlroots |
+`sunxi64`, `rk35xx-next2` and `tvb-edge`, as `rk35xx` has it | none | | No black beside a video | |
+A 4K video in a small window on the RK3528 | the read-rate refusal for AFBC alone, to come | labwc
+`0001` by the source's size: in | VOP2's line-buffer check, in on 6.1, 6.12 and 7.3 | none | | Video
+in Chromium | none | `chromium-gles2`, Mesa, `tvb-va-driver`, labwc and wlroots |
 
 - [ ] **Two mainline kernels for every family, named as other distributions name theirs** (owner's
       decision, 2026-12-17):
