@@ -162,11 +162,27 @@ static unsigned min_of(unsigned a, unsigned b)
     return a < b ? a : b;
 }
 
+/* An engine ignores a dma-buf's fences: the GPU's work on a surface is waited for here, and past
+ * the patience the engine goes ahead. DMA_BUF_SYNC_READ: the fences a reader waits for. */
+static void wait_fences(int fd, uint32_t access)
+{
+    struct dma_buf_export_sync_file fences = { .flags = access, .fd = -1 };
+    if (ioctl(fd, DMA_BUF_IOCTL_EXPORT_SYNC_FILE, &fences) < 0)
+        return;
+    struct pollfd fence = { .fd = fences.fd, .events = POLLIN };
+    poll(&fence, 1, SYNC_PATIENCE_MS);
+    close(fences.fd);
+}
+
 static void release_picture(struct surface *s)
 {
+    /* the engine writes its buffer again: the compositor's reads of it done first */
+    if (s->picture_exported)
+        wait_fences(s->picture->fds[0], DMA_BUF_SYNC_WRITE);
     if (s->picture && s->picture->release)
         s->picture->release(s->picture);
     s->picture = NULL;
+    s->picture_exported = false;
 }
 
 static int copy_picture_to_backing(struct surface *s, const struct engine_picture *picture)
@@ -198,28 +214,18 @@ int surface_adopt_backing(struct surface *s, int fd, const struct backing_layout
     return ret;
 }
 
-/* An engine ignores a dma-buf's fences: the GPU's work on a surface is waited for here, and past
- * the patience the engine goes ahead. DMA_BUF_SYNC_READ: the fences a reader waits for. */
-static void wait_fences(const struct surface *s, uint32_t access)
-{
-    struct dma_buf_export_sync_file fences = { .flags = access, .fd = -1 };
-    if (!s->backing || ioctl(s->backing->fd, DMA_BUF_IOCTL_EXPORT_SYNC_FILE, &fences) < 0)
-        return;
-    struct pollfd fence = { .fd = fences.fd, .events = POLLIN };
-    poll(&fence, 1, SYNC_PATIENCE_MS);
-    close(fences.fd);
-}
-
 /* before an engine reads it: the GPU's draw into it done */
 void surface_wait_writes(const struct surface *s)
 {
-    wait_fences(s, DMA_BUF_SYNC_READ);
+    if (s->backing)
+        wait_fences(s->backing->fd, DMA_BUF_SYNC_READ);
 }
 
 /* before an engine writes it: the compositor's reads of the picture it held done too */
 void surface_wait_idle(const struct surface *s)
 {
-    wait_fences(s, DMA_BUF_SYNC_WRITE);
+    if (s->backing)
+        wait_fences(s->backing->fd, DMA_BUF_SYNC_WRITE);
 }
 
 int surface_ensure_backing(struct surface *s)
@@ -259,6 +265,18 @@ void surface_drop_unseen_backing(struct surface *s)
         backing_free(s->backing);
         s->backing = NULL;
     }
+}
+
+static bool lends_picture(const struct driver *drv, const struct surface *s)
+{
+    return drv->exports_each_picture && engine->lends_pictures && !s->exported_empty && !s->images;
+}
+
+void surface_drop_replaced_backing(const struct driver *drv, struct surface *s)
+{
+    if (lends_picture(drv, s))
+        s->exported = false;
+    surface_drop_unseen_backing(s);
 }
 
 void surface_mark_decoded(struct surface *s)
@@ -688,6 +706,17 @@ static void export_compressed(const struct engine_picture *p, uint32_t fourcc, b
     out->height += p->top_offset;
 }
 
+/* a client that exports a surface again for a later picture reads what it is given each time */
+static void note_export(struct driver *drv, struct surface *s)
+{
+    if (!s->delivered) {
+        s->exported_empty = true;
+        return;
+    }
+    drv->exports_each_picture |= s->exported_picture && s->exported_picture != s->begun;
+    s->exported_picture = s->begun;
+}
+
 static VAStatus export_surface_handle(VADriverContextP ctx, VASurfaceID surface_id,
                                       uint32_t mem_type, uint32_t flags, void *descriptor)
 {
@@ -709,13 +738,16 @@ static VAStatus export_surface_handle(VADriverContextP ctx, VASurfaceID surface_
     out->height = s->height;
     pthread_mutex_lock(&drv->lock);
     drv->layout_seen = true;
-    /* memory the surface keeps: a client holds what it exported, as mpv's dmabuf-wayland does a
-     * wl_buffer, and shows it for the surface's later pictures */
+    note_export(drv, s);
+    /* memory the surface keeps, until the client is seen to export each picture: one may hold what
+     * it exported, as a wl_buffer, and show it for the surface's later pictures */
     if (is_compressed_picture(s->picture))
         export_compressed(s->picture, s->fourcc, separate, out);
-    else if (engine && engine->pictures_stay_with_surface &&
-             exportable(s->picture, s->fourcc, separate))
+    else if (engine && exportable(s->picture, s->fourcc, separate) &&
+             (engine->pictures_stay_with_surface || (!s->backing && lends_picture(drv, s)))) {
         export_picture(s->picture, s->fourcc, separate, out);
+        s->picture_exported = engine->lends_pictures;
+    }
     else if (ensure_decodable_backing(drv, surface_id, s) == 0)
         export_backing(s, separate, out);
     else

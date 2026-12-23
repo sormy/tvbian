@@ -30,6 +30,8 @@
 #define EXTRA_CAPTURE 16
 /* what those pictures may take in all, at 4K two dozen of them */
 #define CAPTURE_BUDGET (288u << 20)
+/* CAPTURE buffers never lent out: meson's VP9 takes no packet with 3 or fewer */
+#define CAPTURE_RESERVE 6
 #define OUTPUT_WAIT_MS 200
 #define SYNC_WAIT_MS 1000
 /* a decoder quiet for twice its slowest 1080p picture, meson's 30 ms, holds it */
@@ -77,6 +79,8 @@ struct m2m {
     bool imports_input;
     unsigned refs;
     unsigned generation;
+    /* CAPTURE buffers of this generation the surfaces hold */
+    unsigned held;
     int num_targets;
     /* the scaled CAPTURE asked (meson-codecs 0017), set as CAPTURE is next allocated */
     unsigned scaled_width;
@@ -428,16 +432,23 @@ static uint32_t drm_format_of_capture(const struct m2m *m)
     }
 }
 
+/* CAPTURE's buffers given back; a picture handed out keeps its own by its dma-buf */
+static void release_capture(struct m2m *m)
+{
+    struct v4l2_requestbuffers none = { .type = m->capture.type, .memory = V4L2_MEMORY_MMAP };
+    if (m->capture.streaming)
+        stream(m->fd, &m->capture, false);
+    unmap_queue(&m->capture);
+    ioctl(m->fd, VIDIOC_REQBUFS, &none);
+    m->generation++;
+    m->held = 0;
+}
+
 /* the decoder told its picture size: CAPTURE again, held pictures orphaned, not waited for */
 static int setup_capture(struct m2m *m)
 {
     struct v4l2_control min_buffers = { .id = V4L2_CID_MIN_BUFFERS_FOR_CAPTURE };
-    if (m->capture.streaming)
-        stream(m->fd, &m->capture, false);
-    unmap_queue(&m->capture);
-    struct v4l2_requestbuffers release = { .type = m->capture.type, .memory = V4L2_MEMORY_MMAP };
-    ioctl(m->fd, VIDIOC_REQBUFS, &release);
-    m->generation++;
+    release_capture(m);
     int ret = request_scaling(m);
     if (ret < 0)
         return ret;
@@ -479,8 +490,11 @@ static void release_m2m_picture(struct engine_picture *picture)
 {
     struct m2m_picture *p = (struct m2m_picture *)picture;
     struct m2m *m = p->m;
-    if (p->generation == m->generation && m->capture.streaming)
-        queue_buffer(m, &m->capture, p->index, 0, NO_STAMP);
+    if (p->generation == m->generation) {
+        m->held--;
+        if (m->capture.streaming)
+            queue_buffer(m, &m->capture, p->index, 0, NO_STAMP);
+    }
     for (unsigned i = 0; i < p->base.num_objects; i++)
         close(p->base.fds[i]);
     free(p);
@@ -520,6 +534,7 @@ static struct engine_picture *picture_of(struct m2m *m, unsigned index)
         p->base.sizes[i] = b->length[i];
     }
     m->refs++;
+    m->held++;
     return &p->base;
 }
 
@@ -538,10 +553,11 @@ static int deliver(struct driver *drv, struct m2m *m, const struct v4l2_buffer *
     if (!bytesused || buffer->flags & V4L2_BUF_FLAG_ERROR || !s)
         return queue_buffer(m, &m->capture, buffer->index, 0, NO_STAMP);
     struct engine_picture *p = picture_of(m, buffer->index);
-    if (!m->copies_out)
-        surface_drop_unseen_backing(s);
+    bool copied = m->copies_out || m->held + CAPTURE_RESERVE > m->capture.count;
+    if (!copied)
+        surface_drop_replaced_backing(drv, s);
     int ret = p ? surface_bind_picture(s, p) : -ENOMEM;
-    return ret || !m->copies_out ? ret : surface_ensure_backing(s);
+    return ret || !copied ? ret : surface_ensure_backing(s);
 }
 
 /* every decoded picture ready, onto its surface: 1 if the wanted surface's came, -EPIPE at the
@@ -701,8 +717,7 @@ static void m2m_close(struct context *ctx)
         return;
     if (m->fd >= 0) {
         stream(m->fd, &m->output, false);
-        if (m->capture.streaming)
-            stream(m->fd, &m->capture, false);
+        release_capture(m);
     }
     m->capture.streaming = false;
     m2m_put(m);
@@ -886,7 +901,8 @@ static int decoder_command(const struct m2m *m, uint32_t cmd)
 }
 
 /* every picture of this session a surface holds, copied into the surface's own memory so its
- * CAPTURE buffer goes back: each picture a drain still decodes waits for one, and its LAST too */
+ * CAPTURE buffer goes back: each picture a drain still decodes waits for one, and its LAST too.
+ * One the client may be showing stays: the reserve serves the drain. */
 static int free_capture(struct driver *drv, const struct m2m *m)
 {
     int ret = 0;
@@ -895,7 +911,7 @@ static int free_capture(struct driver *drv, const struct m2m *m)
         const struct m2m_picture *p = s && s->picture && s->picture->release == release_m2m_picture
                                           ? (const struct m2m_picture *)s->picture
                                           : NULL;
-        if (p && p->m == m && p->generation == m->generation)
+        if (p && !s->picture_exported && p->m == m && p->generation == m->generation)
             ret = surface_ensure_backing(s);
     }
     return ret;
@@ -951,6 +967,7 @@ const struct backend backend_v4l2m2m = {
     .scaled_codecs = 1u << CODEC_HEVC | 1u << CODEC_VP9,
     .max_scale_factor = 4,
     .sync = m2m_sync,
+    .lends_pictures = true,
     .encoder_open = m2m_encoder_open,
     .encode = m2m_encode,
     .encoder_close = m2m_close,

@@ -1250,3 +1250,36 @@ the run before it that day, none new.
 - With those backings from the CMA heap too (a throwaway build), 82 to 118 MB free and the video on
   `meson_overlay_plane`. Drops after the first 3 s: VP9 331 and 322 by 9 s, HEVC 168 and 146 by 6 s,
   as many as composited, 412 and 148. The copy, 746 MB a second at 60, is what is left.
+
+## 2026-12-23: the decoder's own buffer for a client that exports each picture
+
+The M20 on 6.18.70. Importing each surface on CAPTURE (`V4L2_MEMORY_DMABUF`) was dropped on reading
+the decoder: VP9 requeues a hidden frame's buffer at the tail, skips one still referenced, and takes
+no packet with three or fewer buffers ready, so the order queued is not the order written. Instead a
+surface exported again for a later picture marks a client that reads each export, and its pictures
+go out uncopied; mpv does so with `patches/mpv/0003`. Drops after the first 3 s at 2256x1504, a clip
+whose centre steps by a grey a frame, the 60 fps clips at half speed for 30:
+
+| Clip                    | Before       | After         |
+| ----------------------- | ------------ | ------------- |
+| HEVC 4K30               | 264          | 0, 0, 0       |
+| VP9 4K30, hidden frames | 162          | 0, 0, 0       |
+| H.264, VP9 1080p60      | 0            | 0             |
+| HEVC 4K60               | 280          | 348           |
+| VP9 4K60                | 335          | 363           |
+| H.264 4K30              | 52, 103, 114 | 143, 150, 145 |
+| H.264 4K at 24 fps      | 141, 115     | 139, 73       |
+
+At 4K30 the CPU is 82 to 86 % idle, 65 to 67 % before. On its plane every picture came in order,
+read by the VPP's pixel probe, across a pause, seeks, and VP9 going from 1080p to 4K and back. A
+grey the GPU draws reads lower there than on the plane (a paused 15 as 13), so that probe judges the
+plane alone.
+
+The copy was not 4K60's limit, as the entry above has it: memory is. The decoder with no display of
+its video does 64 to 69 fps with the screen off, 57 to 60 with a 1080p desktop, 52 to 56 at
+2256x1504, and the plane then reads 746 MB/s more. H.264 4K decodes at 25 fps, short of 30 either
+way, and the plane's reads cost it a little more.
+
+The suite's decode cases: 32 pass with the damage ones, `mpeg4-interlaced` and two VC-1 fail as
+before. `va.damage.vp9-p0` and `h264-high` run past their limit as before, VP9's times the same on
+both.

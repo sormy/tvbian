@@ -382,8 +382,11 @@ VA carries none of these whole.
 - **Late binding:** both engines choose their own CAPTURE buffer, so a picture binds to its surface
   late, in whichever buffer the engine chose. An exported surface therefore gets memory of its own
   and each picture copied in by the CPU: a client keeps what it exported, as mpv's `dmabuf-wayland`
-  keeps a `wl_buffer` a surface, and shows it for the surface's later pictures. A picture is read in
-  place where nothing was exported, and copied when it is read in another layout.
+  kept a `wl_buffer` a surface, and shows it for the surface's later pictures. A client that exports
+  a surface again for a later picture reads each export: on `v4l2m2m` its pictures then go out in
+  the decoder's own buffers, uncopied. Six CAPTURE buffers are never lent, a picture past them is
+  copied, and one lent goes back to the decoder once the GPU has read it. A picture is read in place
+  where nothing was exported, and copied when it is read in another layout.
 - **A context closed** first drains the pictures its surfaces still wait for: FFmpeg closes one at a
   size change, and a site's player switches size mid-stream.
 

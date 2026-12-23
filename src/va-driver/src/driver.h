@@ -191,6 +191,12 @@ struct surface {
     /* the client sees its memory: exported once, or through the derived images still open */
     bool exported;
     unsigned images;
+    /* the picture it was last exported with, by its begun; 0 for none */
+    unsigned exported_picture;
+    /* exported before it had a picture: the client keeps that memory for the later ones */
+    bool exported_empty;
+    /* the client sees the engine's own buffer, so its picture is not copied out under it */
+    bool picture_exported;
     bool submitted;
     /* pictures begun on it: a stamp tells one due from before it was reused */
     unsigned begun;
@@ -290,6 +296,8 @@ struct backend {
     bool decodes_into_backing;
     /* a surface's pictures land in the same engine memory each time, so it exports as it is */
     bool pictures_stay_with_surface;
+    /* a picture may go out in the engine's own buffer to a client that exports each */
+    bool lends_pictures;
     /* a new surface's layout as the engine writes the profile the client last set up to decode,
      * so its pictures land in place even in memory the client sees; false where none */
     bool (*plan_layout)(VAProfile decoding, uint32_t fourcc, unsigned width, unsigned height,
@@ -321,6 +329,9 @@ struct driver {
     struct handle_table images;
     /* a surface was exported: a client may take its layout for every surface's */
     bool layout_seen;
+    /* a surface was exported again for a later picture: the client reads each export, so a picture
+     * goes out in the engine's own buffer */
+    bool exports_each_picture;
     /* the profile of the newest config if it decodes, which surfaces made next are for; none after
      * an encode or video-processing config, whose surfaces a decoder's layout would not suit */
     VAProfile decoding;
@@ -368,6 +379,8 @@ void surface_wait_idle(const struct surface *s);
 int surface_adopt_backing(struct surface *s, int fd, const struct backing_layout *layout);
 /* memory of its own the client has not seen, given up so an engine's buffer can stand in */
 void surface_drop_unseen_backing(struct surface *s);
+/* the same, and memory seen by a client that exports each picture */
+void surface_drop_replaced_backing(const struct driver *drv, struct surface *s);
 /* its picture decoded straight into its own memory */
 void surface_mark_decoded(struct surface *s);
 /* a picture lost: black, marked damaged, so that a client reads neither a failure nor what the
