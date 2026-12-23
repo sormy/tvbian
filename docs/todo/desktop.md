@@ -377,11 +377,11 @@ decoder driver or in the VA driver.
       (6.18.70, 2026-12-23). The cause is unknown.
 - [ ] **YouTube in Chromium shows a right picture on the M20** (High): smeared colour and scattered
       blocks until the next key frame, on the released 6.18.70 as on 6.18.71 (2026-12-23). The
-      kernel's decoder does it by itself: the page's first 900 pictures at 1280x720, fed by FFmpeg
-      without our driver, came wrong in 6 of 18 runs, no message logged, starting at the same few
-      pictures. Fixed is 20 clean runs in a row; the reproducer is with the kernel's item
-      (`amlogic.md`). Ours beside it: the VA driver drains a late decoder in mid-stream, and VP9
-      then goes on without its references; in work.
+      kernel's decoder skips a frame's header now and then: of 14 runs of the page's bytes without
+      our driver the 7 wrong ones each had one or two too few, the 7 right ones none. Its fix is the
+      kernel's (`amlogic.md`); done is 40 clean runs, then the page by picture. Ours beside it: the
+      VA driver drains a late decoder in mid-stream, and VP9 then goes on without its references; in
+      work.
 - [ ] **4K 10-bit HEVC on a plane on the M20** (Medium): mpv gets it as P010, it is narrowed to NV12
       by the CPU and drawn by the GPU, some 150 frames dropped in 14 s (6.18.71, 2026-12-23); the
       same with the packages of the day before. 4096x2304 HEVC gets no plane either and drops
