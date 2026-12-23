@@ -97,10 +97,16 @@ The order to a desk worth announcing, each step done before the next:
       tested, held for the owner: labwc has to tell the driver which video is on a plane, by one
       file in the session's runtime directory, `tvb-video-shown`. It can replace `tvb-video-unseen`,
       `tvb-video-drawn` and Mesa's `0007`, as fast or faster in the cases measured. Left before a
-      commit: the H313.
+      commit: on the H313 the page hung once after a video had gone back to its plane, not again in
+      the same case nor in the whole list.
 - [ ] **A video that Chromium begins to draw stays in sight** (Medium): its place is empty until the
-      next key frame, 1.5 to 3 s on a clip with one a second, longer on YouTube (the 3518D,
-      2026-12-23).
+      next key frame, 1.5 to 3 s on a clip with one a second, up to 5 on YouTube (the 3518D,
+      2026-12-23). The RK3528's decoder can write a half-size linear copy beside each AFBC picture,
+      switched on in mid-play from the next picture on, in VP9, HEVC and H.264, without a cost while
+      it's off (`82b8f296`, a probe). Held for the owner: an agreement between our driver and Mesa
+      on where the copy lies, and a small MPP patch.
+- [ ] **10-bit 4K plays in Chromium on the H313** (High): nothing on its plane, and Chromium's GPU
+      process restarts, as GBM refuses the compressed P010 picture (6.18.70, 2026-12-23).
 - [ ] **A second video of the same size shows in Chromium** (Low): at 4K it stays blank while the
       first is on a plane (the 3518D, 2026-12-23).
 - [ ] **A 4K video that changes its codec or depth in one page shows no old pictures** (Medium): on
