@@ -171,3 +171,12 @@ through it to what lies beneath.
  	} else if (node->type == WLR_SCENE_NODE_BUFFER) {
  		struct wlr_scene_buffer *buffer = wlr_scene_buffer_from_node(node);
  
+@@ -1550,7 +1572,7 @@
+ 		struct wlr_scene_rect *rect = wlr_scene_rect_from_node(node);
+ 		float *black = (float[4]){ 0.f, 0.f, 0.f, 1.f };
+ 
+-		if (memcmp(rect->color, black, sizeof(float) * 4) == 0) {
++		if (!rect->punch && memcmp(rect->color, black, sizeof(float) * 4) == 0) {
+ 			return false;
+ 		}
+ 	}
