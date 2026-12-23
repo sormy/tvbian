@@ -393,12 +393,12 @@ decoder driver or in the VA driver.
       clip we test with has it at 1. Next: the kernel's adaptation against libvpx's, then such a
       clip in our suites. Our VA driver no longer drains a late decoder in mid-stream, which broke
       it as well.
-- [ ] **4K 10-bit video on a plane on the M20** (Medium): released, mpv narrows it on the CPU and
-      draws it on the GPU, 204 frames dropped a play in HEVC and 14 in VP9 after the first 3 s. With
-      our driver and mpv taking the decoder's 10-bit FBC, none in either, nor in 8 bits from the
-      first frame on, twice each (6.18.71, 2026-12-23). Not to land yet: on top of the day's last
-      driver commits 2 of 4 plays failed, one never starting, one stopping at 3.5 s. 4096x2304 gets
-      no plane as meson DRM takes no framebuffer over 3840x2160.
+- [ ] **4K 10-bit video on a plane on the M20** (Medium): mpv narrows it on the CPU and draws it on
+      the GPU, 204 frames dropped a play in HEVC and 14 in VP9 after the first 3 s, with the
+      morning's builds. With our driver and mpv taking the decoder's 10-bit FBC, none in either, nor
+      in 8 bits from the first frame on, twice each (6.18.71, 2026-12-23). Not to land yet: on top
+      of the day's last driver commits 2 of 4 plays failed, one never starting, one stopping at 3.5
+      s. 4096x2304 gets no plane as meson DRM takes no framebuffer over 3840x2160.
 - [ ] **A 4K60 decoder on the M20 gets its buffers every time** (Low): at `cma=768M` 1 of 34 plays
       was refused 12.8 MB, `EBUSY`, some 570 MB in use (6.18.71, 2026-12-23). When it shows again,
       `func     alloc_contig_dump_pages +p` in dynamic debug names the page that would not move; one
