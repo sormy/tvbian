@@ -3415,3 +3415,16 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   `ASFIFO_CTRL3` `e4`, VENC mux `22a`, `HHI_VPU_MEM_PD_REG0` 0. The setup is what the code means;
   the reset is the write's path to memory. Next: the vendor's VPU write arbiter port for VDIN1 and
   any DMC protection of the VPU master.
+
+## 2026-12-23 — writeback with the vendor's VDIN1 MIF bits
+
+- Vendor read for GXL: no VPU write arbiter, DMC, secure-register or SMC write on the VDIN path;
+  `WR_CTRL` and `WR_CTRL2` match ours for NV12. The one write it always makes for VDIN1, at probe
+  and with no chip check: `VDIN_MISC_CTRL` (`0x2782`) bits 16 and 17 set, bit 18 cleared.
+- A debug switch `meson_drm.wb_misc` sets them before the write enable. Writes off: `MISC_CTRL`
+  reads `00000000` at the enable, `display.py` ran to the end, no reset.
+- Writes on with `wb_misc=1`: the box reset as before, back on 6.18.70 by itself. The streamed log
+  ends at the writeback connector's probe (51.06 s), before the first `wb:` line, so the run does
+  not show the bits written before the reset; the previous boot's journal is not kept.
+- Next: the write logged by a path that survives the reset, then the VPU `CLKB` gate the vendor
+  switches, the vendor's order (`req_en` before the datapath enable), and `words_swap`.
