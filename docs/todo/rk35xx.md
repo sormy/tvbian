@@ -2,29 +2,17 @@
 
 Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
 
-## Critical
-
-- [ ] **The RK3528 SD UHS switch leaves the SH64G card holding DAT0**: the 3518's SD root fails
-      deterministically with `sd-uhs-*` in the tree (7 of 7 boots died `-110`, 8 of 8 without them
-      booted at 50 MHz), on 7.3.10 and released 6.1.172 alike, while the framework does everything
-      the tree asks. A fallback patch that power-cycled the card and retried at high speed was
-      removed (2026-12-21): the card never answered through ten-plus 10 ms `vcc_sd` power cycles
-      (2026-12-20), so it only made the hang 24 s slower, and a warm reboot with the card supply
-      continuous dies like the cold one — power continuity is not the factor. The same switch
-      completed on a JC1S5 card in November. A 1 s power-off of the latched card stays silent too
-      (2026-12-20) — the off-time is not the factor; the wiring reading leads. 👤 Probes: cold-boot
-      with the JC1S5/SA64G card — the one variable that differed — and measure the socket's VDD
-      through u-boot's E1/E14 toggles. The card itself switches: in a USB reader on the host it read
-      1 GiB at 92.5 MB/s (2026-12-21), beyond 3.3 V high speed's ~25 MB/s, so the fault is on the
-      3518's side. The 3518's stock Android kernel fails it alike: hot-plugged into a running
-      Android 14 (2026-12-21, console via the M2 Plus), every attempt from 400 down to 187.5 kHz
-      ended `Card stuck being busy!` and `no support for card's volts`, so the fault is the board's,
-      not our kernels or trees. ophub's `dw_mmc` RK3528 patch (375 kHz identification clock, phases
-      set at init) changes nothing: a cold boot of 6.1.172 with it and the 3518's own tree died the
-      same way (2026-12-22). Details and logs: `docs/h96max-3518/worklog.md`.
-
 ## High
 
+- [ ] **The SH64G card hangs the 3518's SD boot after the 1.8 V switch; nothing recovers it**: with
+      the factory's `sd-uhs-*`, that card held DAT0 after CMD11 in 7 of 7 cold boots on 7.3.10, on
+      released 6.1.172, and on stock's Android 14 alike; ten-plus `vcc_sd` power cycles of 10 ms to
+      1 s never revived it, and a fallback patch retrying at high speed only made the hang 24 s
+      slower. The slot itself does UHS: the JC1S5 runs SDR104 at 148.5 MHz there (2026-12-23), and
+      the SH64G switches in a host's USB reader (92.5 MB/s). Next: whether `vcc_sd`'s GPIO reaches
+      the socket's VDD (u-boot's E1 toggles, measured), and a power cycle with the SD pins driven
+      low, in case the 3.3 V pull-ups feed the card while it is off. Details and logs:
+      `docs/h96max-3518/worklog.md`.
 - [ ] **The RK3528 Cluster refuses a downscale past its read rate, not past a fixed 8x**: on the M2
       Plus, 6.1.172 (VOP 498 MHz, DDR 786 MHz), 4K AFBC of a clip that compresses well underruns on
       Cluster0 (POST_BUF_EMPTY) once it reads past about 2,834 source px/µs, 5.69 a VOP clock
@@ -136,8 +124,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **The 6.1 line-buffer refusal logs nothing**: on the 3518D, 6.1.172 with
       `drm-rockchip-vop2-refuse-a-layer-past-its-line-buffer`, a refused layer returned errno 22 but
       no "wider than its line buffer" line came with `drm.debug=0x4` (2026-12-23), though the config
-      routes DRM debug outside dynamic debug. Next: `cat /sys/module/drm/parameters/debug` and
-      the refusing commit with the plane check's other debug lines in `dmesg`.
+      routes DRM debug outside dynamic debug. Next: `cat /sys/module/drm/parameters/debug` and the
+      refusing commit with the plane check's other debug lines in `dmesg`.
 - [ ] **Unbinding the RK3528's crypto engine oopses 6.1**: on the HK1, 6.1.172 built 2026-12-19,
       `echo ffc40000.crypto > /sys/bus/platform/drivers/rk-crypto/unbind` oopsed the kernel
       (2026-12-19), which then failed to kexec. Next: the oops's trace, from the same unbind.

@@ -3270,3 +3270,34 @@ kernels, the 6.1 remnants and the test kernel gone; `/boot/dtx` and the installe
   the repo names a host by number. Log: `/var/tmp/sd61-ophub.log`.
 - The default `next2` 7.3.10 boot after them died the same way from cold: the unified image's tree
   keeps `sd-uhs-*` too. Recovered by the U-Boot `fdt rm` of the four modes; the card at high speed.
+
+## 2026-12-23 — UHS dropped from both trees
+
+- The owner's decision: the factory's `sd-uhs-sdr12/25/50/104` go from the SD node of both trees
+  (`board.patch`, `next2/board.patch`), as the slot fails the 1.8 V switch on our kernels and on
+  stock's Android alike. `./build.sh board-dtb h96max-3518 h96max-3518/next2`:
+  `0 differences from board.dtb` on both.
+- Not yet booted: the 3518 is out on another job. The U-Boot edit of the same four properties booted
+  next2 7.3.10 in 8 of 8 (2026-12-20); the 6.1 tree without them is untested.
+- Still open: a second card to tell the board from the card, and a recovery from a failed switch
+  (`docs/todo/rk35xx.md`).
+
+## 2026-12-23 — the JC1S5 card runs SDR104 on the unified image
+
+A cold boot by the strip, the Samsung JC1S5 (64 GB) written with `tvbian-unified-trixie-2026-12-23`,
+whose tree keeps the factory's `sd-uhs-*`; console through the FTDI on the M2 Plus.
+
+- The factory SPL read the card's FIT at sector `0x4000` with a bad `router` hash, then booted the
+  copy at `0x5000`; the card's two copies match the image's sha256 (1 MiB each, read back from the
+  box), so the SPL misread the first. The first write of the day never reached the card: its GPT was
+  not the image's and sector 16384 read zeros, so that boot fell back to the eMMC's Android.
+- 7.3.10-tvb-rk35xx-next2 came up from `mmcblk2p1`:
+  `mmc2: new UHS-I speed SDR104 SDXC card at address 59b4`; debugfs `ios` reads 148.5 MHz, 4 bits,
+  1.80 V.
+- `dd if=/dev/mmcblk2 bs=4M count=128 iflag=direct`: 512 MiB in 8.46 s, **63.4 MB/s**.
+
+So the slot does the 1.8 V switch; the SH64G's hang after CMD11 is that card in this slot, as
+stock's Android fails it too.
+
+The drop of `sd-uhs-*` from both trees, held until this test, is undone: the trees keep the
+factory's UHS modes, and the SH64G's hang is a todo of its own.
