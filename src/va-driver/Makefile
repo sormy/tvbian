@@ -41,7 +41,7 @@ VA = libva libdrm gbm
 # nothing exported but the init symbol; MPP's own symbols stay inside
 SHARED = -fPIC -shared -fvisibility=hidden -Wl,--exclude-libs,ALL -Wl,-Bsymbolic \
 	-Wl,--no-undefined -Wl,-z,defs
-DRIVER_SOURCES = $(call sources,$(FRONT_END) backend backend_mpp $(REQUEST) $(V4L2M2M))
+DRIVER_SOURCES = $(call sources,$(FRONT_END) backend backend_mpp rga $(REQUEST) $(V4L2M2M))
 # the CPU test engine: FFmpeg's decoders, the Cedrus backend writing its controls out
 HOST_SOURCES = $(call sources,$(FRONT_END) backend backend_lavc $(REQUEST) $(V4L2M2M))
 UNIT_TESTS = $(patsubst tests/unit/%.c,$(OUT)/host/unit/%,$(wildcard tests/unit/test_*.c)) \

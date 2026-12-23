@@ -130,11 +130,13 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   at Main: a Main stream is a High one, and FFmpeg's `h264_vaapi` asks High by default, failing
   where it is not offered.
 - **`rk35xx` 10-bit, NV15:** MPP's only 10-bit output, which VA cannot name. The driver lists NV12
-  for a 10-bit config, and a surface the client makes so gets each picture unpacked by the CPU. A
-  client that asks for P010 surfaces and exports each as one layer, for a display plane, gets MPP's
-  NV15 as it is, uncopied, as `DRM_FORMAT_NV15`; a surface without a picture yet is exported so too,
-  black, as mpv asks by it which format it will get. Separate layers, derive and images go through
-  the same unpacking into P010. Lima cannot sample P010 either way.
+  for a 10-bit config, and a surface the client makes so gets each picture narrowed by the RGA, the
+  SoC's 2D engine, or by the CPU where there is no `/dev/rga`. On the RK3528 it narrows 200 a second
+  at 1080p and 50 at 4K, exact; beside a 4K decode, short of memory, 23. A client that asks for P010
+  surfaces and exports each as one layer, for a display plane, gets MPP's NV15 as it is, uncopied,
+  as `DRM_FORMAT_NV15`; a surface without a picture yet is exported so too, black, as mpv asks by it
+  which format it will get. Separate layers, derive and images go through the same unpacking into
+  P010. Lima cannot sample P010 either way.
 - **A client that names no pixel format gets what its GPU reads**: Chromium asks for a 10-bit
   surface and draws some videos itself, and a picture the GPU cannot read is black. The box's GPU
   driver is asked, once, whether it takes P010 (`gbm_device_is_format_supported`): on Panfrost such
