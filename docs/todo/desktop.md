@@ -84,14 +84,15 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **Lean on the M2 Plus**: only what the desk needs started at login, measured against the 1080p
       row above.
 - [ ] **Falkon's first window sooner** (Low): 10 s.
-- [ ] **mpv plays 10-bit video on the RK3528 in 10 bits, without drops** (High): our VA driver
-      unpacks MPP's `NV15` to 8 bits by the CPU, and mpv drops 86 of 480 at 1080p60, 116 of 240 at
-      4K30 and 260 of 480 at 4K60 (the 3518D, 2026-12-23). VOP2's planes take `NV15`, Cluster0
-      `YU10` in AFBC as well. In work: the picture handed over as it is. With it so, builds of ours
-      unshipped, HEVC drops none at 1080p60 and 4K30, 173 of 599 at 4K60, mpv's CPU 97 % to 30 at
-      1080p60. On hold: a VP9 1080p60 clip hung the box, and its armed watchdog did not bring it
-      back in 6 minutes, though it does after a crash. Next: that picture's pitch and offsets
-      against what VOP2 reads.
+- [ ] **mpv plays 10-bit video on the RK3528 in 10 bits, without drops** (High): `NV15` straight to
+      the plane, none dropped once playing at 1080p60 and 4K30 in HEVC, mpv at 23 to 30 % of a core,
+      where our driver's narrowing to 8 bits by the CPU dropped 86 of 480 and 116 of 240 in VP9 (the
+      3518D, 2026-12-23). To land. Then 4K60, 150 to 240 dropped a play: HEVC decodes at 1.01 times
+      real time so; next: `YU10`, the same in AFBC.
+- [ ] **The 3518D holds through 10-bit video** (Low): it hung once, silent for 11 minutes, on the
+      fourth 10-bit clip in a row (6.1.172, builds of ours unshipped, 2026-12-23); 70 more plays,
+      750 times the plane on and off a size and four boots were clean. Closed by a night of the same
+      rounds.
 - [ ] **A stream's or a player's first question answered in 10 bits on mainline** (Low): `rkvdec`
       still names P010 for a surface with no picture yet, so mpv would narrow 10-bit video there.
 - [ ] **10-bit video plays in Chromium in hardware, in 10 bits** (High): on the 3518D (2026-12-23)
@@ -103,8 +104,10 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **AFBC pictures at their own line on the RK3528** (High): H.264 and HEVC, in Chromium on the
       3518D and in mpv at 4K on the M2 Plus, are shown 4 lines low: 4 lines of padding on top, the
       last 4 lost, on 288 edges of 288 (2026-12-23); VP9 is exact. MPP begins its AFBC picture 4
-      lines down, and VA-API has no field to say so. Next: MPP asked for a picture that begins at
-      its first line, or the offset carried to the plane.
+      lines down, and VA-API has no field to say so. MPP fixes those lines by codec, and AFBC's
+      blocks of 16 lines allow no such plane offset. In work: mpv beginning its crop there, H.264
+      and HEVC decoded linear where that keeps the rate, then Chromium's visible rectangle for 4K
+      HEVC.
 - [ ] **A drawn video shows from its first picture** (Low): it is black until the next key frame, a
       paused one until it plays, and one of two videos of a size for good, if the other is on a
       plane.
