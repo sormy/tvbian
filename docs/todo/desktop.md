@@ -324,7 +324,8 @@ decoder driver or in the VA driver.
       comes after. Appendix below.
 - [ ] **YouTube 4K60 at 60 fps, windowed and full screen**: Big Buck Bunny, `youtube.py`. On the M2
       Plus on next2 the best run kept the clock at 0.97× and decoded 53 a second, but showed 8.
-      Known so far, in the appendix.
+      Known so far, in the appendix. On 6.1.172 (2026-12-23) it shows 45 in a window and 44 full
+      screen, 59 to 63 decoded, at 0.85 and 0.95× speed and 88 % CPU.
 - [ ] **YouTube's script within the CPU**: on the M2 Plus on next2 a 1080p60 play keeps the
       renderer's main thread at 82 to 87% of a core and its `ServiceWorker` thread at 78 to 88%, the
       CPU at 2016 MHz 96% of the time; to try: an ad blocker. YouTube's TV interface serves this
@@ -336,7 +337,9 @@ decoder driver or in the VA driver.
       and its workers 29 to 67, but Chromium's browser process 39 to 51, its GPU process's main 47
       to 49, `VizCompositorTh` 21 and labwc 17: work a frame, to be found by `perf` and cut. A 240p
       play at 30 in a window keeps the box above 90 % as well (2026-12-23): the page and its drawing
-      cost it, not the video. In work.
+      cost it, not the video. In work. At 1080p60 a frame takes 34 ms (median) from its draw to the
+      display's answer, with two in flight at most: too long for 60, and mostly spent waiting for a
+      CPU, the draw itself 3.4 ms.
 - [ ] **YouTube's full screen takes its full-screen layout**: on the M2 Plus on next2 its button
       fills the screen with the watch page, sidebar beside the video, and Chromium composites the
       video, 25 a second for 1080p60. 👤 Whether a person's click shows the same.
