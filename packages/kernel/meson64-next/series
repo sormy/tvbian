@@ -171,6 +171,8 @@ linux/armbian/amlogic/meson64-reboot-01-driver.patch
 linux/armbian/amlogic/meson64-reboot-02-port-to-gpiod.patch
 linux/armbian/amlogic/meson64-reboot-04-dt-regulator-supplies.patch
 linux/armbian/amlogic/x-PATCH-v9-3-3-PCI-dwc-Remove-redundant-MPS-configuration.patch
+linux/armbian/amlogic/general-clk-meson-g12a-restore-cpu-clocks-after-firmware-suspend.patch
+linux/armbian/amlogic/general-serial-meson-restore-the-port-after-hibernation.patch
 linux/libreelec/amlogic/amlogic-0013-FROMGIT-7.5-ASoC-dt-bindings-add-amlogic-gxbb-audin.patch
 linux/libreelec/amlogic/amlogic-0014-FROMGIT-7.5-ASoC-meson-build-gx-formatter-as-a-separ.patch
 linux/libreelec/amlogic/amlogic-0015-FROMGIT-7.5-ASoC-meson-aiu-encoder-i2s-ensure-clk-di.patch

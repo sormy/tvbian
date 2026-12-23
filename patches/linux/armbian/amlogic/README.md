@@ -61,3 +61,5 @@ Status: Armbian's own marker where it has one; the rest are downstream in Armbia
 | `meson64-reboot-02-port-to-gpiod.patch`                                          |              | power: reset: meson64-reboot: port to gpiod                                                            |
 | `meson64-reboot-04-dt-regulator-supplies.patch`                                  |              | arm64: dts: amlogic: point meson64-reboot at the SD regulators                                         |
 | `x-PATCH-v9-3-3-PCI-dwc-Remove-redundant-MPS-configuration.patch`                |              | PCI: Match the hierarchy's MPS to a device's MPSS as necessary                                         |
+| `general-clk-meson-g12a-restore-cpu-clocks-after-firmware-suspend.patch`         |              | clk: meson: g12a: restore the CPU clocks after a firmware suspend                                      |
+| `general-serial-meson-restore-the-port-after-hibernation.patch`                  |              | serial: meson: Restore the port after hibernation                                                      |
