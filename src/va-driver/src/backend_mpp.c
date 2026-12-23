@@ -40,6 +40,8 @@
 #define MPP_AFBC DRM_FORMAT_MOD_ARM_AFBC(AFBC_FORMAT_MOD_BLOCK_SIZE_16x16 | AFBC_FORMAT_MOD_SPARSE)
 #define AFBC_BLOCK_PIXELS 256
 #define AFBC_HEADER_BYTES 16
+/* up to 1080p memory carries every picture linear, which the GPU can draw too */
+#define LINEAR_PIXELS_MAX (1920 * 1088)
 /* an 8-bit 4:2:0 block's slot, 128-byte aligned */
 #define AFBC_BLOCK_BYTES 384
 /* H.264's and HEVC's pictures start 4 rows down, 16 rows past the picture for deblocking */
@@ -164,9 +166,9 @@ static bool has_afbc(VAProfile profile)
 }
 
 /* by the switch, for a client that lists no modifier */
-static bool afbc_wanted(VAProfile profile)
+static bool afbc_wanted(VAProfile profile, unsigned width, unsigned height)
 {
-    return afbc_chosen() && has_afbc(profile);
+    return afbc_chosen() && has_afbc(profile) && width * height > LINEAR_PIXELS_MAX;
 }
 
 static unsigned align_up(unsigned value, unsigned alignment)
@@ -314,7 +316,7 @@ static int mpp_decoder_open(struct driver *drv, struct context *ctx)
         return -ENODEV;
     MppFrameFormat afbc = MPP_FRAME_FBC_AFBC_V2;
     bool asked = ctx->targets_take_compressed && has_afbc(ctx->config->offer->profile);
-    if ((asked || afbc_wanted(ctx->config->offer->profile)) &&
+    if ((asked || afbc_wanted(ctx->config->offer->profile, ctx->width, ctx->height)) &&
         d->mpi->control(d->ctx, MPP_DEC_SET_OUTPUT_FORMAT, &afbc) != MPP_OK)
         return -ENOTSUP;
     /* a JPEG's 4:2:2 or 4:4:4 converted by the engine to the NV12 a surface takes */
@@ -480,7 +482,7 @@ static bool plan_mpp_layout(VAProfile decoding, uint32_t fourcc, unsigned width,
 {
     if (fourcc != VA_FOURCC_NV12)
         return false;
-    if (afbc_wanted(decoding)) {
+    if (afbc_wanted(decoding, width, height)) {
         *out = afbc_layout(decoding, width, height);
         return true;
     }

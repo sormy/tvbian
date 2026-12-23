@@ -133,7 +133,7 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   for a 10-bit config, and a surface the client makes so gets each picture unpacked by the CPU. A
   client that asks for P010 surfaces and exports each as one layer, for a display plane, gets MPP's
   NV15 as it is, uncopied, as `DRM_FORMAT_NV15`; a surface without a picture yet is exported so too,
-  blank, as mpv asks by it which format it will get. Separate layers, derive and images go through
+  black, as mpv asks by it which format it will get. Separate layers, derive and images go through
   the same unpacking into P010. Lima cannot sample P010 either way.
 - **What clients ask for (host, the CPU engine):** FFmpeg and mpv `--hwdec=vaapi-copy` take P010
   whenever a 10-bit config lists it, even second; with NV12 listed alone both decode HEVC Main 10
@@ -151,12 +151,12 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   with separate layers as the surface's NV12 or P010 layers on that one plane, the second a copy the
   display does not read; derive and images are refused, as the CPU cannot read it.
 - **AFBC for a client that lists no modifier:** `TVB_VA_AFBC=1`, or `afbc=1` in
-  `/etc/tvb-va-driver.conf` for every client, makes every 8-bit H.264, HEVC and VP9 decode AFBC
-  whatever the client listed, on Cedrus only one larger than 1080p: the H313's GPU cannot draw AFBC,
-  and its display has no plane for a small player or a second video; the package sets it for
-  Chromium, whose 4K60 needs it: the request backend's CAPTURE, and MPP's `MPP_FRAME_FBC_AFBC_V2`
-  decoded into the surfaces in place, laid out from MPP's own sizing when the surface is made. A
-  client that reads pictures on the CPU is refused under it. While
+  `/etc/tvb-va-driver.conf` for every client, makes every 8-bit H.264, HEVC and VP9 decode larger
+  than 1080p AFBC whatever the client listed: up to 1080p memory carries it linear, the GPUs here
+  cannot draw AFBC, and a display may have no plane for a small player or a second video; the
+  package sets it for Chromium, whose 4K60 needs it: the request backend's CAPTURE, and MPP's
+  `MPP_FRAME_FBC_AFBC_V2` decoded into the surfaces in place, laid out from MPP's own sizing when
+  the surface is made. A client that reads pictures on the CPU is refused under it. While
   `$XDG_RUNTIME_DIR/tvb-screen-captured` exists, as labwc keeps it during a screen capture, a new
   decoder writes linear instead: the GPU composites a capture, and cannot read AFBC. So it does
   while `tvb-video-unseen` exists there, which labwc keeps while an AFBC video has no plane; with
