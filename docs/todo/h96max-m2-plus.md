@@ -6,11 +6,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
-- [ ] **Chromium's 4K YouTube on a 4K screen with all four CPUs**: it alone takes the SoC to 105 °C,
-      where Rockchip's system monitor takes CPUs 2 and 3 offline, for 42 s in one play (2026-12-23),
-      31 times in 10 minutes with a Sunshine stream beside it. No cooling step comes before: the CPU
-      stays at 2016 MHz, the first waits for 110 °C. Next: frames and heat with the CPU capped at
-      1800 and 1608 MHz, then a cooling step in the tree below 105 °C.
+- [ ] **Chromium's 4K YouTube on a 4K screen with all four CPUs**: in plays back to back it takes
+      the SoC to 105 °C, where Rockchip's system monitor takes CPUs 2 and 3 offline: 8 times on
+      2026-12-23, 70 s in all, 31 times in 10 minutes with a Sunshine stream beside it. One play
+      from a cool start peaks at 88 °C with all four. No cooling step comes before: the CPU stays at
+      2016 MHz, the first waits for 110 °C. Next: frames and heat with the CPU capped at 1800 and
+      1608 MHz.
 - [ ] **A TV at 4K60.** Picture and sound, replugged, the TV remote's mute and volume over CEC.
 - [ ] **`rk35xx-next`: the combined soak and hours of traffic.** 30 minutes of CPU, RAM, eMMC and
       Wi-Fi load, then hours of Wi-Fi traffic, on 6.12.

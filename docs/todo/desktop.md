@@ -363,9 +363,9 @@ decoder driver or in the VA driver.
       costs its redraws, and the window's rounded corners keep the video off its plane. At 3840x2160
       the first 25 s of a play show 26 to 53, with 3.5 to 3.9 of the 4 cores busy in the slow
       patches, by the page's script or by the video arriving over Wi-Fi; one dip to 26 to 28 at the
-      same moment of each play is not explained. The box loses two of its CPUs to heat in such plays
-      (`h96max-m2-plus.md`), and the video's buffer ran empty in one; whether these are the dips is
-      being checked.
+      same moment of each play is not explained. It is not heat. In the evening's plays the video's
+      clock ran at 0.83 to 0.95 as its buffer ran empty, on a link that carries 80 to 100 Mbit/s;
+      who is late, YouTube, Chromium or the box, is next.
 - [ ] 👤 On the M2 Plus with a 4K60 screen (Medium): whether the display's underrun shows. On the
       box, `python3     /var/tmp/ytl/sweep.py hevc-2160p60.mp4 60 500x281`, then `960x540` for a
       clean one. Three writeback captures during 5,300 underruns a second were right, so only the
@@ -412,10 +412,11 @@ decoder driver or in the VA driver.
       YouTube plays (6.18.70, 2026-12-23), about when the page goes full screen: a fragment job
       drawing the page with its glow is done by its own header, and the GPU never raises its
       interrupt. On demand in 30 s, without a network: two canvases of 110x75 stretched and fading
-      behind a playing video, full screen and back (`build/tmp/desktop/ytf/glowpage.html`). None in
-      20 rounds with the glow hidden, nor with the video paused. Not the GPU's rate changes, its
-      power-down, memory or `nocrc`. Next: each step alone, then a debug kernel that reads the GPU
-      at the timeout and varies the flush at the job's end.
+      behind a playing video, full screen and back (`build/tmp/desktop/ytf/glowpage.html`). It takes
+      three together: the glow in the page, moving or still, a video that plays, and the switch to
+      or from full screen; none in 12 to 20 rounds without any one of them. Not the GPU's rate
+      changes, its power-down, memory or `nocrc`. Next: each step alone, then a debug kernel that
+      reads the GPU at the timeout and varies the flush at the job's end.
 - [ ] **`grim` sees the video of a full-screen page** (Low): on the RK3528 its image is black where
       an AFBC video is, the page's text there; right on the H313, whose video was linear
       (2026-12-23).
