@@ -2414,3 +2414,18 @@ On the 3518D (6.1.172), the desk drawn off screen on wlroots' headless backend.
   counted: 8× down 4 of 24 plays (HEVC 2 of 11, VP9 2 of 11, H.264 0 of 2), 7.9× 0 of 24, 7.1× and
   5.3× 0 of 6 each. Counting the kernel log's lines by position missed them all: its buffer wraps.
 - A clip's loop is a seek, which starts a stopped H.264 file again and hides the stop from a test.
+
+## 2026-12-22: YouTube on the H313
+
+`youtube.py`, 6.18.70, 2256x1504, AFBC, the patched Chromium.
+
+| Asked, mode   | Shown | Decoded | Dropped | Clock | CPU  | Played                   |
+| ------------- | ----- | ------- | ------- | ----- | ---- | ------------------------ |
+| 1080p, window | 28.2  | 55.2    | 28.6    | 0.84× | 96 % | VP9 1920x1080 at 60      |
+| 1080p, full   | 31.1  | 56.4    | 29.9    | 0.79× | 96 % | VP9 1920x1080 at 60      |
+| 2160p, window | 29.9  | 24.3    | 4.9     | 0.90× | 94 % | 640x360, no 4K picture   |
+| 2160p, full   | 45.5  | 1.3     | 0.8     | 0.27× | 97 % | 3840x2160, nothing ahead |
+
+By thread over 10 s, twice, at 1080p in a window, percent of a core: the page's main 86 and 65, its
+thread pool 29 and 67, Chromium's browser process 51 and 39, its GPU process's main 47 and 49 and
+`VizCompositorTh` 21 and 22, labwc 16 and 18.
