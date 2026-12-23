@@ -1,0 +1,267 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 09:30:00 -0500
+Subject: [PATCH] media: meson: vdec: vp9: show an existing frame
+
+A VP9 frame may only show a picture decoded before, often an alternate
+reference kept hidden until then. The driver only logged it: it took a
+CAPTURE buffer and set up a decode for a header that codes no size and
+no picture, so the picture never left, the packet's timestamp went to
+the next picture, and a client feeding whole packets got wrong pictures.
+
+Hand out the picture in the named reference slot with the packet's
+timestamp, refresh no reference and keep the previous frame for motion
+vectors, as libvpx does, and let the firmware search the next start
+code, as Amlogic's driver does. A picture not yet handed out leaves as
+it is: its buffer stays kept from the decoder while it is a reference,
+as a shown picture's already is, so no copy is made. One the client
+holds already is copied into a free buffer; a compressed one is refused,
+as its header addresses its own body pages.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ruN a/vdec/codec_vp9.c b/vdec/codec_vp9.c
+--- a/vdec/codec_vp9.c
++++ b/vdec/codec_vp9.c
+@@ -488,6 +488,8 @@
+ 
+ 	struct vp9_frame *cur_frame;
+ 	struct vp9_frame *prev_frame;
++	/* the last header showed an existing frame: it refreshed no reference */
++	bool showed_existing;
+ };
+ 
+ static int div_r32(s64 m, int n)
+@@ -695,6 +697,7 @@
+ 	/* the frames are gone; do not leave dangling pointers to them */
+ 	vp9->prev_frame = NULL;
+ 	vp9->cur_frame = NULL;
++	vp9->showed_existing = false;
+ 	mutex_unlock(&vp9->lock);
+ }
+ 
+@@ -1150,9 +1153,6 @@
+ 		++ref_index;
+ 	}
+ 
+-	if (param->p.show_existing_frame)
+-		return;
+-
+ 	for (; ref_index < REF_FRAMES; ++ref_index)
+ 		vp9->ref_frame_map[ref_index] =
+ 			vp9->next_ref_frame_map[ref_index];
+@@ -1257,6 +1257,24 @@
+ 	amvdec_write_dos(core, VP9D_MPP_REF_SCALE_ENBL, scale);
+ }
+ 
++/* a CAPTURE buffer that holds no picture the decoder keeps */
++static struct vb2_v4l2_buffer *codec_vp9_take_capture(struct amvdec_session *sess)
++{
++	struct codec_vp9 *vp9 = sess->priv;
++	struct vb2_v4l2_buffer *vbuf = v4l2_m2m_dst_buf_remove(sess->m2m_ctx);
++
++	while (vbuf && codec_vp9_get_frame_by_idx(vp9, vbuf->vb2_buf.index)) {
++		struct vb2_v4l2_buffer *old_vbuf = vbuf;
++
++		vbuf = v4l2_m2m_dst_buf_remove(sess->m2m_ctx);
++		v4l2_m2m_buf_queue(sess->m2m_ctx, old_vbuf);
++	}
++	if (!vbuf)
++		dev_err(sess->core->dev, "No dst buffer available\n");
++
++	return vbuf;
++}
++
+ static struct vp9_frame *codec_vp9_get_new_frame(struct amvdec_session *sess)
+ {
+ 	struct codec_vp9 *vp9 = sess->priv;
+@@ -1268,25 +1286,12 @@
+ 	if (!new_frame)
+ 		return NULL;
+ 
+-	vbuf = v4l2_m2m_dst_buf_remove(sess->m2m_ctx);
++	vbuf = codec_vp9_take_capture(sess);
+ 	if (!vbuf) {
+-		dev_err(sess->core->dev, "No dst buffer available\n");
+ 		kfree(new_frame);
+ 		return NULL;
+ 	}
+ 
+-	while (codec_vp9_get_frame_by_idx(vp9, vbuf->vb2_buf.index)) {
+-		struct vb2_v4l2_buffer *old_vbuf = vbuf;
+-
+-		vbuf = v4l2_m2m_dst_buf_remove(sess->m2m_ctx);
+-		v4l2_m2m_buf_queue(sess->m2m_ctx, old_vbuf);
+-		if (!vbuf) {
+-			dev_err(sess->core->dev, "No dst buffer available\n");
+-			kfree(new_frame);
+-			return NULL;
+-		}
+-	}
+-
+ 	new_frame->vbuf = vbuf;
+ 	new_frame->index = vbuf->vb2_buf.index;
+ 	new_frame->intra_only = param->p.intra_only;
+@@ -1302,14 +1307,71 @@
+ 	return new_frame;
+ }
+ 
+-static void codec_vp9_show_existing_frame(struct codec_vp9 *vp9)
++static void codec_vp9_hand_out(struct amvdec_session *sess,
++			       struct vp9_frame *frame)
+ {
+-	union rpm_param *param = &vp9->rpm_param;
++	struct codec_vp9 *vp9 = sess->priv;
+ 
+-	if (!param->p.show_existing_frame)
+-		return;
++	amvdec_dst_buf_done(sess, frame->vbuf, V4L2_FIELD_NONE, 0);
++	frame->done = 1;
++	vp9->frames_num--;
++	if (!frame->show)
++		WRITE_ONCE(vp9->hidden_num, vp9->hidden_num - 1);
++}
++
++/* a packet that shows no picture leaves with its timestamp */
++static void codec_vp9_drop_packet(struct amvdec_session *sess)
++{
++	struct amvdec_timestamp_info timestamp;
+ 
+-	pr_debug("showing frame %u\n", param->p.frame_to_show_idx);
++	if (!amvdec_take_ts(sess, &timestamp))
++		atomic_dec(&sess->esparser_queued_bufs);
++}
++
++/*
++ * A frame that shows a decoded one again: the picture in that reference
++ * slot leaves with this packet's timestamp, and nothing is decoded or
++ * refreshed. One not yet handed out leaves as it is, kept from the decoder
++ * while referenced; one the client holds already is copied.
++ */
++static void codec_vp9_show_existing_frame(struct amvdec_session *sess)
++{
++	struct codec_vp9 *vp9 = sess->priv;
++	u32 slot = vp9->rpm_param.p.frame_to_show_idx;
++	struct vb2_v4l2_buffer *copy;
++	struct vp9_frame *frame;
++
++	/* the picture before it is done: the firmware reached this header */
++	if (vp9->cur_frame && vp9->cur_frame->show && !vp9->cur_frame->done)
++		codec_vp9_hand_out(sess, vp9->cur_frame);
++
++	frame = slot < REF_FRAMES ?
++		codec_vp9_get_frame_by_idx(vp9, vp9->ref_frame_map[slot]) : NULL;
++	if (!frame) {
++		dev_warn_ratelimited(sess->core->dev,
++				     "VP9: slot %u to show holds no picture, frame dropped\n",
++				     slot);
++		codec_vp9_drop_packet(sess);
++	} else if (!frame->done) {
++		codec_vp9_hand_out(sess, frame);
++	} else if (amvdec_fbc_capture(sess)) {
++		/* a compressed header addresses its own body: a copy would not */
++		dev_warn_ratelimited(sess->core->dev,
++				     "VP9: a compressed picture shown twice, frame dropped\n");
++		codec_vp9_drop_packet(sess);
++	} else {
++		copy = codec_vp9_take_capture(sess);
++		if (copy) {
++			amvdec_copy_picture(copy, frame->vbuf);
++			amvdec_dst_buf_done(sess, copy, V4L2_FIELD_NONE, 0);
++		} else {
++			codec_vp9_drop_packet(sess);
++		}
++	}
++
++	vp9->showed_existing = true;
++	/* nothing to decode: the firmware searches the next start code */
++	amvdec_write_dos(sess->core, VP9_DEC_STATUS_REG, VP9_10B_DECODE_SLICE);
+ }
+ 
+ /*
+@@ -1347,11 +1409,8 @@
+ 	}
+ 
+ 	cur = vp9->cur_frame;
+-	if (cur && cur->show && !cur->done) {
+-		amvdec_dst_buf_done(sess, cur->vbuf, V4L2_FIELD_NONE, 0);
+-		cur->done = 1;
+-		vp9->frames_num--;
+-	}
++	if (cur && cur->show && !cur->done)
++		codec_vp9_hand_out(sess, cur);
+ unlock:
+ 	mutex_unlock(&vp9->lock);
+ }
+@@ -1378,7 +1437,6 @@
+ 	if (param->p.frame_type != KEY_FRAME)
+ 		codec_vp9_sync_ref(vp9);
+ 	codec_vp9_update_next_ref(vp9);
+-	codec_vp9_show_existing_frame(vp9);
+ 
+ 	if (codec_hevc_use_mmu(core->platform->revision, sess,
+ 			       vp9->is_10bit) &&
+@@ -1558,12 +1616,8 @@
+ 		if (tmp == vp9->cur_frame)
+ 			continue;
+ 
+-		if (tmp->show && !tmp->done) {
+-			pr_debug("Doning %u\n", tmp->index);
+-			amvdec_dst_buf_done(sess, tmp->vbuf, V4L2_FIELD_NONE, 0);
+-			tmp->done = 1;
+-			vp9->frames_num--;
+-		}
++		if (tmp->show && !tmp->done)
++			codec_vp9_hand_out(sess, tmp);
+ 
+ 		if (codec_vp9_is_ref(vp9, tmp) || tmp == vp9->prev_frame)
+ 			continue;
+@@ -2268,9 +2322,16 @@
+ 		vp9->frame_refs[i] = NULL;
+ 
+ 	vp9->prev_frame = vp9->cur_frame;
+-	codec_vp9_update_ref(vp9);
++	if (!vp9->showed_existing)
++		codec_vp9_update_ref(vp9);
++	vp9->showed_existing = false;
+ 
+ 	codec_vp9_fetch_rpm(sess);
++	if (vp9->rpm_param.p.show_existing_frame) {
++		codec_vp9_show_existing_frame(sess);
++		codec_vp9_show_frame(sess);
++		goto unlock;
++	}
+ 	if (codec_vp9_process_rpm(vp9)) {
+ 		if (vp9->width > sess->fmt_out->max_width ||
+ 		    vp9->height > sess->fmt_out->max_height) {
+diff -ruN a/vdec/vdec_helpers.c b/vdec/vdec_helpers.c
+--- a/vdec/vdec_helpers.c
++++ b/vdec/vdec_helpers.c
+@@ -722,7 +722,7 @@
+ 	kfree(out);
+ }
+ 
+-static void amvdec_copy_picture(struct vb2_v4l2_buffer *dst, struct vb2_v4l2_buffer *src)
++void amvdec_copy_picture(struct vb2_v4l2_buffer *dst, struct vb2_v4l2_buffer *src)
+ {
+ 	unsigned int plane;
+ 
+@@ -731,6 +731,7 @@
+ 		       vb2_plane_vaddr(&src->vb2_buf, plane),
+ 		       vb2_plane_size(&src->vb2_buf, plane));
+ }
++EXPORT_SYMBOL_GPL(amvdec_copy_picture);
+ 
+ /* one CAPTURE picture into another, by firmware index; none where the kernel maps neither */
+ void amvdec_copy_picture_idx(struct amvdec_session *sess, u32 dst_idx, u32 src_idx)
+diff -ruN a/vdec/vdec_helpers.h b/vdec/vdec_helpers.h
+--- a/vdec/vdec_helpers.h
++++ b/vdec/vdec_helpers.h
+@@ -87,6 +87,7 @@
+ void amvdec_remove_ts(struct amvdec_session *sess, u64 ts);
+ void amvdec_mark_last_ts_repeat(struct amvdec_session *sess);
+ void amvdec_mark_ts_damaged(struct amvdec_session *sess, u32 offset);
++void amvdec_copy_picture(struct vb2_v4l2_buffer *dst, struct vb2_v4l2_buffer *src);
+ void amvdec_copy_picture_idx(struct amvdec_session *sess, u32 dst_idx, u32 src_idx);
+ bool amvdec_capture_returned(struct amvdec_session *sess, struct vb2_v4l2_buffer *vbuf,
+ 			     bool spare);
