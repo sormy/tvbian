@@ -360,8 +360,13 @@ decoder driver or in the VA driver.
       buffer (`0005`). At 3840x2160 it shows 28.5 and 40.1, under 5 before, the CPU at 86 to 97 %.
       In a window, 27 to 30, and on a 3:2 panel the glow behind the video is in sight and still
       costs its redraws, and the window's rounded corners keep the video off its plane.
-- [ ] **A paused video keeps its plane** (High): in Chromium on the M2 Plus an AFBC video lost it in
-      3 of 30 pauses and went black (6.1.172, 2026-12-23); the cause is unknown.
+- [ ] **A paused video keeps its plane** (Low): in Chromium on the M2 Plus an AFBC video lost it in
+      3 of 30 pauses and went black (6.1.172, `chromium-gles2` 13, with and without 15, 2026-12-23),
+      then in none of 124, labwc's log without a refusal. Closed by a longer run without one.
+- [ ] 👤 **The M2 Plus's desktop with a hardware pointer** (Low): `art`'s
+      `~/.config/labwc/environment` there, a copy of our settings of 2026-11-23, still has
+      `WLR_NO_HARDWARE_CURSORS=1`, so labwc draws the pointer and composes while it shows. If nobody
+      wants it so, the file can go: the package sets the rest.
 - [ ] **An animation begun while a page loads runs in Chromium** (Low): it stayed frozen in 11 of 16
       starts on the M2 Plus (2026-12-23); Debian's own build not tried.
 - [ ] **lima draws on after a `gp task error`** (High): three YouTube plays in Chromium on the M2
@@ -394,9 +399,10 @@ decoder driver or in the VA driver.
       CPU, the draw itself 3.4 ms. In YouTube's real full screen (2026-12-23), the video on its
       plane, 1080p60 shows 12 to 21 of 60 at 98 % CPU, with the glow hidden 27 to 36: the glow costs
       half, then the CPU. With `chromium-gles2` 15 it shows 34 on a 1920x1080 screen, 27 before, at
-      95 % CPU. labwc `0005` is not used here: Chromium draws its page in Arm's 16x16 interleaved
-      layout, which the DE33 cannot show. Next: a linear page there, and what the CPU does, by
-      profile.
+      95 % CPU. labwc `0005` is not used here and would gain little: its copy takes at most 13 % of
+      the GPU. Of the CPU's busy time 37 % is Chromium passing a frame along, over nine threads in
+      three processes, 20 % the page's compiling and garbage, 16 % its script, 11 % the decoder's
+      thread, 5 % labwc. In work: which of those steps a frame can do without.
 - [ ] **YouTube's full screen takes its full-screen layout**: on the M2 Plus on next2 its button
       fills the screen with the watch page, sidebar beside the video, and Chromium composites the
       video, 25 a second for 1080p60. 👤 Whether a person's click shows the same. Its button pressed

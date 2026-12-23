@@ -2608,3 +2608,10 @@ and drops the profile where only 10 bits are offered; with both offered it takes
 makes 10-bit surfaces all the same, and `eglCreateImage` fails for every picture: black. VP9 Profile
 2 is black so today. FFmpeg, GStreamer and mpv choose as before with both offered, an HDR10 clip's
 colours and a dark ramp of ten steps right in mpv.
+
+The H313's CPU by `perf` in YouTube's real full screen, 1080p60 on a 1920x1080 screen, a browser
+open for three minutes, 33 of 60 shown at 99 % busy: Chromium passing frames along 37 %, the page's
+compiling and garbage collection 20 %, its script 16 %, the decoder's thread 11 %, labwc 5 %;
+wlroots, the VA driver, Mesa and labwc's own code about 1.5 % together. A new browser's housekeeping
+took 9 % more. Chromium asks for the default dmabuf feedback alone, never a surface's, so labwc
+cannot steer its page's layout.
