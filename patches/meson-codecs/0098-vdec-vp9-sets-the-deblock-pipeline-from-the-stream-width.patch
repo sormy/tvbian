@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 14:00:00 -0500
+Subject: [PATCH] media: meson: vdec: vp9: set the deblock pipeline from the
+ stream width
+
+The deblock pipeline mode was chosen from the CAPTURE width, which is
+the picture divided by the double-write ratio, or what the client set.
+Amlogic's driver chooses it from the frame's own width, 1280 and up.
+Follow it.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ruN a/vdec/codec_vp9.c b/vdec/codec_vp9.c
+--- a/vdec/codec_vp9.c
++++ b/vdec/codec_vp9.c
+@@ -1023,7 +1023,7 @@
+ 			amvdec_write_dos_bits(core, HEVC_DBLK_CFGB, BIT(9));
+ 
+ 		/* dblk pipeline mode=1 for performance */
+-		if (sess->width >= 1280)
++		if (vp9->width >= 1280)
+ 			amvdec_write_dos_bits(core, HEVC_DBLK_CFGB, BIT(4));
+ 
+ 		pr_debug("HEVC_DBLK_CFGB: %08X\n",
