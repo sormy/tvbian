@@ -402,11 +402,17 @@ decoder driver or in the VA driver.
       runs of 40 right, 7 of 14 before), and it adapted VP9's probabilities wrong, which YouTube's
       360p and 480p use (`0099`: every captured stream right, all broken before). Left: the page
       itself, five times by picture.
-- [ ] **4K 10-bit video on a plane on the M20** (Medium): mpv narrows it on the CPU and draws it on
-      the GPU, 204 frames dropped a play in HEVC and 14 in VP9 after the first 3 s, with the
-      morning's builds. With our driver and mpv taking the decoder's 10-bit FBC, none in either, nor
-      in 8 bits from the first frame on, twice each (6.18.71, 2026-12-23). To land, once the suites
-      have passed. 4096x2304 gets no plane as meson DRM takes no framebuffer over 3840x2160.
+- [ ] 👤 On the M20 (Medium): 10-bit video by eye, a grey ramp smooth without steps and its colours
+      as on another screen. On the box, in the desktop's terminal:
+      `mpv --fs --loop hevc10-ramp.mkv`, the clip from `build/validate/desktop/clips/`. By the
+      numbers 10-bit 4K60 drops none there since 2026-12-23.
+- [ ] **4096x2304 video on a plane on the M20** (Medium): meson DRM takes no framebuffer over
+      3840x2160, so mpv draws it and drops heavily (6.18.71, 2026-12-23); the kernel's side is on
+      `amlogic.md`.
+- [ ] **YouTube's 2160p60 plays in Chromium on the M20** (High): 27 frames in 25 s, the page
+      buffering, once, with heavy screenshots beside it (6.18.71 with the VP9 fixes, 2026-12-23);
+      ten failed page migrations for the decoder's buffers in the log. Not repeated yet. Next: a
+      quiet play.
 - [ ] **Every 4K60 play in mpv starts and ends on the M20** (Low): one never started and the next
       stopped at 3.5 s, once, 2 of 31 plays (6.18.71 with the VP9 patches, the driver at `3104e8bd`
       with the 10-bit work, 2026-12-23); the same run twice again and 16 more plays were good. In
