@@ -165,12 +165,6 @@ static bool has_afbc(VAProfile profile)
            profile == VAProfileVP9Profile0;
 }
 
-/* by the switch, for a client that lists no modifier */
-static bool afbc_wanted(VAProfile profile, unsigned width, unsigned height)
-{
-    return afbc_chosen() && has_afbc(profile) && width * height > LINEAR_PIXELS_MAX;
-}
-
 static unsigned align_up(unsigned value, unsigned alignment)
 {
     return (value + alignment - 1) & ~(alignment - 1);
@@ -200,6 +194,13 @@ static MppCodingType coding_of(VAProfile profile)
     default:
         return MPP_VIDEO_CodingAVC;
     }
+}
+
+/* by the switch, for a client that lists no modifier: H.264, 40 a second at 4K, keeps up linear */
+static bool afbc_wanted(VAProfile profile, unsigned width, unsigned height)
+{
+    return afbc_chosen() && has_afbc(profile) && coding_of(profile) != MPP_VIDEO_CodingAVC &&
+           width * height > LINEAR_PIXELS_MAX;
 }
 
 static bool takes_coding(uint32_t cap_coding, MppCodingType coding)
