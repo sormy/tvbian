@@ -41,6 +41,15 @@ def stub_fields(driver: str, krel: str, version: str, reason: str) -> str:
     )
 
 
+def transitional_fields(replaced: str, family: str, version: str) -> str:
+    """A replaced kernel's metapackage's control fields: empty, it installs its replacement."""
+    return (
+        f"Depends: {linux.META}{family} (= {version})\nSection: oldlibs\nPriority: optional\n"
+        f"Description: TVBian's {replaced} kernel, now {family}: transitional package\n"
+        f" Installs TVBian's {family} kernel. Safe to remove.\n"
+    )
+
+
 def patch(tree: Path, series: list[tuple[str, Path]]) -> None:
     for folder, file in series:
         command = ["patch", "-s", "-p1", "--forward", "--batch", "-d", str(tree / folder)]
@@ -198,6 +207,15 @@ class KernelBuild:
             f"Description: TVBian's {family} kernel\n"
             f" Depends on the newest {family} kernel TVBian builds.\n",
         )
+        for replaced in self.kernel.replaced:
+            self.transitional_deb(replaced)
+
+    def transitional_deb(self, replaced: str) -> None:
+        """The replaced kernel's metapackage: an upgrade moves its boxes onto this one."""
+        root = self.stage / f"meta-{replaced}"
+        (root / "DEBIAN").mkdir(parents=True)
+        fields = transitional_fields(replaced, self.kernel.name, self.version)
+        self.package(root, linux.META + replaced, fields)
 
     def package(self, root: Path, name: str, fields: str) -> None:
         """A deb beside bindeb-pkg's, its control's first fields as every package's."""

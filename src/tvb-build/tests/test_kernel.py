@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from unittest import mock
 
 from tests.repo_fixture import SETTINGS
 from tvb_build import kernel, linux, plan, recipe
@@ -83,6 +84,50 @@ class Stub(KernelRepo):
         fields = kernel.stub_fields("wifi", "7.3.9-tvb-box", "7.3.9-2", "the kernel builds it")
         self.assertIn("Depends: linux-image-7.3.9-tvb-box (= 7.3.9-2)\n", fields)
         self.assertIn(" Empty: the kernel builds it. Safe to remove.\n", fields)
+
+
+class Transitional(KernelRepo):
+    """box-next renamed edge, taking over box-next's boxes."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        (self.root / "packages/kernel/box-next/recipe").unlink()
+        (self.root / "packages/kernel/box-next/config/fragment").unlink()
+        self.write("packages/kernel/edge/recipe", NEXT + "Transitional: box-next\n")
+
+    def test_its_metapackages_come_first(self) -> None:
+        chain = self.load("packages/kernel/edge").chain
+        self.assertEqual(
+            linux.packages(chain, [], "7.3.11-1", debug=False)[:3],
+            ["linux-image-tvb-edge", "linux-image-tvb-box-next", "linux-image-7.3.11-tvb-box"],
+        )
+        self.assertEqual(
+            linux.packages(chain, [], "7.3.11-0+local", debug=True),
+            ["linux-image-7.3.11-tvb-box-debug", "linux-headers-7.3.11-tvb-box-debug"],
+        )
+
+    def test_the_replaced_metapackage_installs_the_new_kernel(self) -> None:
+        fields = kernel.transitional_fields("box-next", "edge", "7.3.11-1")
+        self.assertIn("Depends: linux-image-tvb-edge (= 7.3.11-1)\n", fields)
+        self.assertIn("Section: oldlibs\n", fields)
+
+    @mock.patch.object(recipe.Recipe, "upstream_version", "7.3.11")
+    def test_the_count_goes_on_from_the_replaced_kernel(self) -> None:
+        edge = self.load("packages/kernel/edge")
+        cases = [
+            ("the replaced kernel's, same upstream", "linux-image-tvb-box-next", "7.3.11-11"),
+            ("its own", "linux-image-tvb-edge", "7.3.11-11"),
+            ("another kernel's", "linux-image-tvb-box", "7.3.11-1"),
+        ]
+        for name, package, version in cases:
+            with self.subTest(name):
+                index = [plan.Published(package, "7.3.11-10", "linux-upstream", "", "x")]
+                self.assertEqual(plan.decide(edge, "aaaa", index), plan.Decision(version, "new"))
+
+    def test_a_replaced_kernel_still_a_recipe_is_refused(self) -> None:
+        self.write("packages/kernel/box-next/recipe", NEXT)
+        with self.assertRaises(recipe.RecipeError):
+            self.every()
 
 
 class Load(KernelRepo):

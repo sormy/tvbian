@@ -67,9 +67,14 @@ tree's Makefile's, read at the commit alone. It makes `linux-image-<release>` an
 make's arguments, split as a shell would. A module the kernel now builds itself becomes a stub:
 `Stub: <why>`, and no source. Its package is empty and depends on the new kernel, so an
 `apt upgrade` swaps the old driver out, on a box coming from any older release: the recipe stays at
-least six months after the release that ships its stub. A kernel's `Inputs` names, by glob, the repo
-files its build reads besides its own, such as the keys its fragment points the kernel at. An `own`
-recipe's does too, as U-Boot's reads `src/dtx`; nothing else takes the field.
+least six months after the release that ships its stub. A kernel that replaces others, renamed or
+merged, names their folders in `Transitional`: its build also makes each one's
+`linux-image-tvb-<old>`, empty, depending on its own metapackage, so an `apt upgrade` moves their
+boxes onto it, and its revision counts on from theirs, so those packages sort above what they
+replace. A replaced kernel's recipe is gone; the field stays at least six months after the release
+that ships it. A kernel's `Inputs` names, by glob, the repo files its build reads besides its own,
+such as the keys its fragment points the kernel at. An `own` recipe's does too, as U-Boot's reads
+`src/dtx`; nothing else takes the field.
 
 A kernel's or module's key holds what its build reads, not the files saying it: the options its
 defconfig and fragments end up setting, the commit its source resolves to, the patches it applies,

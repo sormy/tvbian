@@ -66,8 +66,8 @@ def modules(kernel: Recipe, recipes: list[Recipe]) -> list[Recipe]:
 
 
 def packages(chain: list[Recipe], drivers: list[Recipe], version: str, debug: bool) -> list[str]:
-    """Each package a kernel's build makes; the metapackage, a release's alone, first."""
+    """Each package a kernel's build makes; the metapackages, a release's alone, first."""
     krel = release(chain, version, debug)
     made = [f"linux-image-{krel}", f"linux-headers-{krel}"]
     made += [f"tvb-{m.name}-modules-{krel}" for m in drivers]
-    return made if debug else [META + chain[-1].name, *made]
+    return made if debug else [*(META + n for n in chain[-1].metas), *made]

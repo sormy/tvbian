@@ -49,6 +49,8 @@ EXTENDS = "Extends"
 # a kernel's kernel.org release kind, in place of a pattern
 FOLLOW = "Follow"
 FOLLOWED = {"longterm", "stable"}
+# the kernels a kernel replaces, by folder name: each one's metapackage, empty, now installs it
+TRANSITIONAL = "Transitional"
 # a module's kernels, by folder name
 KERNELS = "Kernels"
 # a module's make arguments, split as a shell would
@@ -60,7 +62,7 @@ INPUT_KINDS = {KERNEL, "own"}
 # upgrade swaps it out; the recipe goes the release after
 STUB = "Stub"
 # each kind's own fields
-KIND_FIELDS = {KERNEL: {EXTENDS, FOLLOW}, MODULE: {KERNELS, MAKE_ARGS, STUB}}
+KIND_FIELDS = {KERNEL: {EXTENDS, FOLLOW, TRANSITIONAL}, MODULE: {KERNELS, MAKE_ARGS, STUB}}
 BUILD_DEPENDS = ["Build-Depends", "Build-Depends-Arch", "Build-Depends-Indep"]
 # a build dependency's architecture list, [amd64 arm64] or [!armel]
 ARCHITECTURE_LIST = re.compile(r"\[([^\]]*)\]")
@@ -156,9 +158,10 @@ class Recipe:
     @cached_property
     def control(self) -> list[Paragraph]:
         if self.kind == KERNEL:
-            # the metapackage, whose inputs stand for every package the build makes
-            meta = {"Package": f"linux-image-tvb-{self.name}", "Architecture": "any"}
-            return [{"Source": self.name}, meta]
+            # the metapackage, whose inputs stand for every package the build makes, then the
+            # metapackages of the kernels it replaces
+            metas = [{"Package": f"linux-image-tvb-{n}", "Architecture": "any"} for n in self.metas]
+            return [{"Source": self.name}, *metas]
         if self.kind == MODULE:
             return [{"Source": self.name}]
         if not isinstance(self.upstream, DebianSource):
@@ -168,6 +171,15 @@ class Recipe:
             debian = source.get("Build-Depends", "")
             source = {**source, "Build-Depends": f"{self.added_build_depends}, {debian}"}
         return [source, *binaries]
+
+    @property
+    def replaced(self) -> list[str]:
+        return self.fields.get(TRANSITIONAL, "").split()
+
+    @property
+    def metas(self) -> list[str]:
+        """A kernel's metapackages, by kernel: its own, then each it replaces."""
+        return [self.name, *self.replaced]
 
     @property
     def source_package(self) -> str:
@@ -490,4 +502,14 @@ def build_order(recipes: list[Recipe]) -> list[Recipe]:
 def every(repo: Path) -> list[Recipe]:
     """Every recipe, in build order."""
     paths = sorted(repo.glob(f"packages/*/*/{RECIPE}"))
-    return build_order([load(repo, path.parent) for path in paths])
+    recipes = [load(repo, path.parent) for path in paths]
+    refuse_replaced_kernels(recipes)
+    return build_order(recipes)
+
+
+def refuse_replaced_kernels(recipes: list[Recipe]) -> None:
+    """A replaced kernel builds no more: its metapackage is its replacement's."""
+    kernels = {r.name for r in recipes if r.kind == KERNEL}
+    for r in recipes:
+        if r.kind == KERNEL and (kept := kernels & set(r.replaced)):
+            raise RecipeError(f"{r.relative}: replaces {', '.join(sorted(kept))}, still a recipe")

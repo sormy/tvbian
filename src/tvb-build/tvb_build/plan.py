@@ -152,10 +152,13 @@ def parse_index(text: str) -> list[Published]:
 
 
 def decide(recipe: Recipe, key: str, published: list[Published]) -> Decision:
-    """Published at the version whose inputs match, else new at its upstream's next revision."""
+    """Published at the version whose inputs match, else new at its upstream's next revision,
+    counted over every package it makes: a kernel's count goes on from those it replaces, so their
+    metapackages upgrade."""
     first = recipe.binaries[0]["Package"]
-    mine = [p for p in published if p.package == first]
-    matching = [p for p in mine if p.inputs == key]
+    names = {b["Package"] for b in recipe.binaries}
+    mine = [p for p in published if p.package in names]
+    matching = [p for p in mine if p.package == first and p.inputs == key]
     if matching:
         return Decision(matching[-1].version, "published")
     revision = re.compile(re.escape(recipe.version("")) + r"(\d+)")
