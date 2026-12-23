@@ -23,6 +23,20 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       set at init) changes nothing: a cold boot of 6.1.172 with it and the 3518's own tree died the
       same way (2026-12-22). Details and logs: `docs/h96max-3518/worklog.md`.
 
+## High
+
+- [ ] **The RK3528 Cluster refuses a downscale past its read rate, not past a fixed 8x**: on the M2
+      Plus, 6.1.172 (VOP 498 MHz, DDR 786 MHz), a 3840x2160 AFBC video on Cluster0 at 767x431 in a
+      window on a 4K screen underruns (POST_BUF_EMPTY, 1,700 to 2,300 a second at 6x), clean at
+      788x443 and full screen (2026-12-23). The limit is source width x vertical ratio over the line
+      time, about 2,760 px/us (5.5 a VOP clock): 4K60 clean at 5.33x, underruns at 5.48x; 2256x1504
+      clean at 7.9x. A clip that hardly compresses fails sooner, by memory traffic (4K60 3.62x
+      clean, 3.84x not; video and desktop near 4.5 to 5.0 GB/s). The 1080p failure at exactly 8x at
+      half that rate stays its own refusal. Next: the rate refusal from the mode and the VOP clock;
+      before any refusal for the memory traffic, whether the vendor raises DDR for such a sum (dmc's
+      `vop_bw` table), the VOP's QoS or outstanding reads, and this board's top DDR rate; linear at
+      these ratios is unmeasured.
+
 ## Medium
 
 - [ ] **`display.py` on 6.1.172 passes on the RK3528**: the M2 Plus, 2026-12-18, connector off, 194
