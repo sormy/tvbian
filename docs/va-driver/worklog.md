@@ -1301,3 +1301,17 @@ Decode alone, with no display of the video: HEVC 82 in FBC and 58 in NV12, VP9 9
 73 in FBC. The greys stepped in order by the pixel probe; one backward read in a VP9 play, none when
 run again, and one in each FBC play of the noise, not looked into. Not tried: 10-bit, H.264, which
 has no FBC output, and a 4K screen.
+
+## 2026-12-23: a video its client draws, told from one on a plane
+
+The 3518D (6.1.172), Chromium, 1080p in AFBC:
+
+- Mesa refuses each AFBC picture's memory once as a texture, two refusals for each of some 20
+  pictures within a second and none after, so a video that is drawn and one that fades in look
+  alike: 28 refusals for a 4K60 one that then took its plane.
+- The planes tell them apart: a client reads each one's framebuffer by `drmModeGetFB2` in about 1
+  ms. No plane with a video of that size for 1 s after a refusal, and the decoder goes on linear;
+  one with it for 3 s, and it is back in AFBC.
+- Rotated, filtered, half opaque and canvas videos show 1.3 to 4.5 s after their page. YouTube at
+  2160p stayed in AFBC from its start through full screen; a fade of 2 s goes linear and is back
+  some seconds later.
