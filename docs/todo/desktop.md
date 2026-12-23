@@ -110,10 +110,11 @@ The order to a desk worth announcing, each step done before the next:
       Chromium has the frame but does not draw it: two are in flight already (`Swap throttled`,
       `max_pending_swaps` 2), each taking about 25 ms from draw to acknowledged, in one of ten far
       longer. Three in flight crash its GPU process and give 52. Not the sound (52.7 without its
-      track), the CPU's governor, its display threads' priority, nor a copied picture. In AFBC the
-      same 1080p60 HEVC showed 57, linear 52. HEVC 4K60 without sound stops at 47 with 21 % idle,
-      perhaps for the same reason. Next: the trace of AFBC beside linear, to see which step is
-      longer.
+      track), the CPU's governor, its display threads' priority, nor a copied picture. No step of
+      its own is longer in linear than in AFBC (52 against 57 for HEVC): the slow tenth of all of
+      them is, as memory runs short, and a smaller screen helps: at 1920x1080 H.264 shows 52, HEVC
+      54, VP9 56, and HEVC 4K60 50 where 2256x1504 gives 34. Next: whether Chromium can draw earlier
+      in the refresh, its draw now ending a few ms before it.
 - [ ] **HEVC 4K60 on the H313 without drops**: on a plane, `desktop.py` drops 388 of 600; the engine
       decodes it at 60 fps to null, Cedrus's H616 rate of 624 MHz, Allwinner's own for this engine
       and past the manual's 600 MHz PLL range: no headroom in the clock. What else each frame costs

@@ -2289,3 +2289,23 @@ What did not close it, bare page, flips a second:
 `perf` over a linear HEVC 1080p60 play finds no hot function: `memcpy` 3 % in all, the kernel 40 %,
 in thread switches. No switch in this Chromium sets the limit but `--double-buffer-compositing`,
 which lowers it.
+
+The same play in linear and in AFBC, the AFBC by the VA driver of that morning bind-mounted, traced
+in `viz,gpu,wayland,ozone` alone, which leaves the rate as it is; two rounds each, median and 90th
+percentile in ms:
+
+| HEVC 1080p60, 2256x1504 | Linear                   | AFBC                     |
+| ----------------------- | ------------------------ | ------------------------ |
+| flips a second          | 50.3, 51.1               | 55.0, 54.6               |
+| draw to commit          | 4.3 / 14.3, 4.6 / 12.3   | 4.1 / 11.0, 4.2 / 12.1   |
+| commit to flip          | 9.3 / 17.1, 8.8 / 16.6   | 8.8 / 16.0, 9.0 / 15.0   |
+| commit to acknowledged  | 12.5 / 22.1, 12.3 / 20.4 | 12.3 / 18.5, 11.9 / 17.2 |
+
+The screen's own reads count too. The bare page, flips a second, two interleaved rounds:
+
+| Clip          | 2256x1504, scale 1.5 | 1920x1080, scale 1 |
+| ------------- | -------------------- | ------------------ |
+| H.264 1080p60 | 50.8, 51.1           | 52.1, 52.4         |
+| HEVC 1080p60  | 52.1, 52.1           | 54.3, 54.6         |
+| VP9 1080p60   | 52.3, 52.6           | 56.4, 55.9         |
+| HEVC 4K60     | 33 to 36 (earlier)   | 49.9               |
