@@ -380,9 +380,13 @@ decoder driver or in the VA driver.
 - [ ] **A 4K60 play on the H313 keeps to AFBC from its start** (Medium): in 2 of 5 HEVC plays, each
       the first after a session's start, single pictures came in NV12 every tenth of a second or so
       (6.18.70, 2026-12-23). The cause is unknown.
-- [ ] **A 4K60 play on the M20 stays compressed to its end** (Medium): with free memory filled by
-      the page cache, labwc withdrew the FBC layouts mid-play in 1 of 8 VP9 plays, and mpv went on
-      in NV12, dropping frames to the end of the clip (6.18.71, 2026-12-23). The cause is unknown.
+- [ ] **A 4K60 play on the M20 stays compressed to its end** (Medium): labwc `0003` counts a stalled
+      picture as time off its plane, and once that passes 200 ms it withdraws the FBC layouts for
+      the rest of the play: 1 of 8 VP9 plays, 1 of 2 HEVC on a 3840x2160 desktop, 232 frames dropped
+      in it (6.18.71, 2026-12-23); forced 2 of 2, control 0 of 2. The fix is written, to test.
+- [ ] **A 4K60 play on the M20 without a stall of a second** (Medium): two were logged, 810 and 1264
+      ms (6.18.71, 2026-12-23). Whether the decoder gives nothing or labwc shows nothing is not
+      known.
 - [ ] 👤 **The M2 Plus's desktop with a hardware pointer** (Low): `art`'s
       `~/.config/labwc/environment` there, a copy of our settings of 2026-11-23, still has
       `WLR_NO_HARDWARE_CURSORS=1`, so labwc draws the pointer and composes while it shows. If nobody
