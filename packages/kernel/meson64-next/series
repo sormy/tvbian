@@ -331,3 +331,6 @@ linux/libreelec/amlogic/7.3/amlogic-0169-drm-bridge-dw-hdmi-support-the-SPDIF-au
 linux/libreelec/amlogic/7.3/amlogic-0177-ASoC-meson-axg-spdifout-signal-non-PCM.patch
 linux/libreelec/amlogic/7.3/amlogic-0190-media-amlogic-add-a-video-deinterlacer-driver.patch
 linux/libreelec/amlogic/7.3/amlogic-0220-mmc-meson-gx-add-the-S4-interface-3-tuning.patch
+linux/armbian/amlogic/7.3/general-soc-0001-soc-amlogic-meson-gx-socinfo-move-common-code-to-hea.patch
+linux/armbian/amlogic/7.3/general-soc-0002-soc-amlogic-meson-gx-socinfo-sm-Add-Amlogic-secure-m.patch
+linux/armbian/amlogic/7.3/board-t95z-add-rc-remote-keymap.patch

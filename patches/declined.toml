@@ -327,6 +327,10 @@ reason = "an alias to the vRTC node, which only the GX suspend tree patch above 
 subject = "LOCAL: arm64: dts: meson: add rtc/vrtc aliases to Minix NEO U9-H"
 reason = "an alias to the vRTC node, which only the GX suspend tree patch above adds"
 
+[[declined]]
+subject = "ASoC: meson: aiu: Fix HDMI codec control selection"
+reason = "superseded by linux/libreelec/amlogic/amlogic-0167 (each HDMI source its own output DAI, same three fields)"
+
 # allwinner
 [[declined]]
 subject = "arm:dts: h3-nanopi-neo Add regulator, mmc2"
