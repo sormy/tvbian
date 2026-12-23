@@ -35,9 +35,8 @@ two regressions, both traced: LibreELEC's `0137` (declined) and FFmpeg's deinter
       more are in `develop` already, and so is `rkvenc2: Fix u32 overflow` in another form. All 92
       commits on core platform paths are read. Of the five read closer, four are in `develop`
       already (the `sdhci-of-dwcmshc` clock guard, S/PDIF `maxburst` 4, the `phy-rockchip-inno-usb2`
-      sync, the 2101010 cluster formats); left: 6.12's fbdev as a `drm_client` with a hotplug
-      callback, so a screen connected after boot gets the console, reproduced on 6.12 before
-      adopting.
+      sync, the 2101010 cluster formats); the fifth, 6.12's fbdev as a `drm_client` with a hotplug
+      callback, is adopted.
 
 - [ ] **`tvb-tm16xx`'s stub recipe kept while an upgrade from before it is supported**: a box on a
       release before 6.1.172-12 still has the real `tvb-tm16xx-modules`, pinned to its kernel; the

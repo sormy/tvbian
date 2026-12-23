@@ -67,3 +67,5 @@ linux-vendor-rockchip/ophub/video-rockchip-mpp-remove-unvalidated-grf-write-of-i
 linux-vendor-rockchip/ophub/video-rockchip-mpp-allow-unlimited-segment-size-for-dma-mapping.patch
 linux-vendor-rockchip/ophub/6.12/video-rockchip-mpp-fix-oob-read-of-trans-table-on-invalid-fmt.patch
 linux-vendor-rockchip/ophub/video-rockchip-mpp-restrict-session-info-procfs-nodes-to-root.patch
+linux-vendor-rockchip/ophub/6.12/drm-rockchip-register-the-fbdev-helper-as-a-drm-client-with-a-hotplug-callback.patch
+linux-vendor-rockchip/ophub/6.12/drm-rockchip-commit-the-modeset-after-a-deferred-fbdev-setup.patch

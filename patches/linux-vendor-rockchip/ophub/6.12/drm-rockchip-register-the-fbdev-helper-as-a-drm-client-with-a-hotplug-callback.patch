@@ -1,0 +1,78 @@
+From 6d233c12f675c22c6bb37d13e0eb2788ea893c28 Mon Sep 17 00:00:00 2001
+From: uniqfreq <flippy@sina.com>
+Date: Thu, 8 Oct 2026 16:43:08 +0800
+Subject: [PATCH] drm/rockchip: register the fbdev helper as a drm_client with
+ a hotplug callback
+
+drm_kms_helper_hotplug_event() no longer calls drm_driver.output_poll_changed (the hook was removed upstream); it now only notifies registered drm_clients. The legacy fbdev helper is created through drm_fb_helper_init() -> drm_client_init(..., NULL) and therefore has no .hotplug callback, so a deferred fbdev setup is never retried when a connector connects after DRM init.
+
+On rk3576-100ask-dshanpi-a1 the only display is a Type-C DP sink whose alternate mode is negotiated about one second after the display-subsystem has bound, so drm_fb_helper_initial_config() defers ("Cannot find any crtc or sizes"), nothing retries it and DP stays dark even though the DP link itself trains fine (a manual modetest -s works).
+
+Register the helper client with a hotplug callback that forwards to drm_fb_helper_hotplug_event(), the same way drm_fbdev_dma does.
+---
+ drivers/gpu/drm/rockchip/rockchip_drm_fbdev.c | 35 +++++++++++++++++++
+ 1 file changed, 35 insertions(+)
+
+diff --git a/drivers/gpu/drm/rockchip/rockchip_drm_fbdev.c b/drivers/gpu/drm/rockchip/rockchip_drm_fbdev.c
+index 419e56a44..049cd73dc 100644
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_fbdev.c
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_fbdev.c
+@@ -107,6 +107,31 @@ static const struct drm_fb_helper_funcs rockchip_drm_fb_helper_funcs = {
+ 	.fb_probe = rockchip_drm_fbdev_create,
+ };
+ 
++/*
++ * Upstream removed the drm_driver.output_poll_changed hook, which used to be
++ * the only way the legacy fbdev helper learned about a connector that appears
++ * after the initial config (drm_kms_helper_hotplug_event() now only notifies
++ * registered drm_clients). Register the fbdev helper as a proper client with a
++ * hotplug callback, otherwise the deferred fbdev setup is never retried and a
++ * display that connects slightly after DRM init (e.g. a Type-C DP sink, whose
++ * alternate mode is negotiated ~1s after the display-subsystem has bound)
++ * stays dark until something performs a modeset from userspace.
++ */
++static int rockchip_drm_fbdev_client_hotplug(struct drm_client_dev *client)
++{
++	struct drm_device *dev = client->dev;
++
++	if (dev->fb_helper)
++		return drm_fb_helper_hotplug_event(dev->fb_helper);
++
++	return 0;
++}
++
++static const struct drm_client_funcs rockchip_drm_fbdev_client_funcs = {
++	.owner		= THIS_MODULE,
++	.hotplug	= rockchip_drm_fbdev_client_hotplug,
++};
++
+ int rockchip_drm_fbdev_init(struct drm_device *dev)
+ {
+ 	struct rockchip_drm_private *private = dev->dev_private;
+@@ -123,6 +148,14 @@ int rockchip_drm_fbdev_init(struct drm_device *dev)
+ 
+ 	drm_fb_helper_prepare(dev, helper, PREFERRED_BPP, &rockchip_drm_fb_helper_funcs);
+ 
++	ret = drm_client_init(dev, &helper->client, "fbdev",
++			      &rockchip_drm_fbdev_client_funcs);
++	if (ret) {
++		DRM_DEV_ERROR(dev->dev,
++			      "Failed to initialize fbdev client - %d.\n", ret);
++		return ret;
++	}
++
+ 	ret = drm_fb_helper_init(dev, helper);
+ 	if (ret < 0) {
+ 		DRM_DEV_ERROR(dev->dev,
+@@ -131,6 +164,8 @@ int rockchip_drm_fbdev_init(struct drm_device *dev)
+ 		return ret;
+ 	}
+ 
++	drm_client_register(&helper->client);
++
+ 	ret = drm_fb_helper_initial_config(helper);
+ 	if (ret < 0) {
+ 		DRM_DEV_ERROR(dev->dev,
+-- 
+2.56.1
+

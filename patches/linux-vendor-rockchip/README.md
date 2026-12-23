@@ -110,28 +110,35 @@ that differ on 6.12. The `video-rockchip-mpp-*` fixes are Rockchip's own, not ye
 `develop` branches: each is dropped once `develop` carries it. ✅ 2026-12-22 on the M2 Plus, 6.1 and
 6.12: `video.py run --suite decode` finds nothing worse than the released kernels.
 
-| Patch                                                                   | Fixes                                                                  |
-| ----------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `video-rockchip-mpp-fix-oob-access-in-mpp-check-req`                    | an out-of-bounds access checking a request                             |
-| `video-rockchip-mpp-fix-oob-in-mpp-extract-reg-offset-info`             | an out-of-bounds access reading register offsets                       |
-| `video-rockchip-mpp-iep2-fix-unbounded-copy-of-user-requests`           | IEP2 copying requests unbounded                                        |
-| `video-rockchip-mpp-fix-32-bit-wrap-in-av1dec-rkvenc2-class-ranges`     | a 32-bit wrap in AV1-decoder and encoder ranges                        |
-| `video-rockchip-mpp-fix-w-reqs-r-reqs-overflow-in-av1dec-rkvenc2`       | a request-count overflow in the AV1 decoder and encoder                |
-| `video-rockchip-mpp-av1dec-fix-trans-class-loop-and-class-bound`        | the AV1 decoder's class loop past its bound                            |
-| `video-rockchip-mpp-fix-uaf-of-dma-session-on-reset-session`            | a use-after-free of a DMA session on reset                             |
-| `video-rockchip-mpp-fix-type-confusion-on-session-fd-switch`            | a type confusion switching a session's fd; `6.12/…`                    |
-| `video-rockchip-mpp-iep2-fix-oob-access-of-osd-area-config`             | an out-of-bounds access in IEP2's OSD areas                            |
-| `video-rockchip-mpp-rkvdec-fix-oob-access-when-filling-scaling-list`    | an out-of-bounds access filling rkvdec's scaling list                  |
-| `video-rockchip-mpp-fix-buffer-bound-checks-in-fd-translate`            | buffer bounds unchecked translating fds                                |
-| `video-rockchip-mpp-fix-double-free-on-concurrent-get-result`           | a double free on concurrent results                                    |
-| `video-rockchip-mpp-fix-over-strict-offset-bound-check-in-fd-translate` | the previous fix's bound one too strict                                |
-| `video-rockchip-mpp-validate-rcb-elements-from-userspace`               | a heap write past `task->reg` through a user's RCB index               |
-| `video-rockchip-mpp-remove-session-trans-table-override`                | a user's own translation table, unchecked: the ioctl refused           |
-| `video-rockchip-mpp-remove-unvalidated-grf-write-of-init-driver-data`   | any user's write to GRF 0x5d8: the ioctl refused                       |
-| `video-rockchip-mpp-allow-unlimited-segment-size-for-dma-mapping`       | an import over 64 KiB split, its size under-recorded                   |
-| `video-rockchip-mpp-fix-oob-read-of-trans-table-on-invalid-fmt`         | a table read past its end on a bad format; `6.12/…`                    |
-| `video-rockchip-mpp-restrict-session-info-procfs-nodes-to-root`         | IOVA layout readable by any user in procfs                             |
-| `mmc-dw-mmc-rockchip-add-rk3528-compatible-and-fix-f-min`               | an RK3528 ID clock under 375 kHz; phases stale after warm reboot (6.1) |
+| Patch                                                                            | Fixes                                                                   |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `video-rockchip-mpp-fix-oob-access-in-mpp-check-req`                             | an out-of-bounds access checking a request                              |
+| `video-rockchip-mpp-fix-oob-in-mpp-extract-reg-offset-info`                      | an out-of-bounds access reading register offsets                        |
+| `video-rockchip-mpp-iep2-fix-unbounded-copy-of-user-requests`                    | IEP2 copying requests unbounded                                         |
+| `video-rockchip-mpp-fix-32-bit-wrap-in-av1dec-rkvenc2-class-ranges`              | a 32-bit wrap in AV1-decoder and encoder ranges                         |
+| `video-rockchip-mpp-fix-w-reqs-r-reqs-overflow-in-av1dec-rkvenc2`                | a request-count overflow in the AV1 decoder and encoder                 |
+| `video-rockchip-mpp-av1dec-fix-trans-class-loop-and-class-bound`                 | the AV1 decoder's class loop past its bound                             |
+| `video-rockchip-mpp-fix-uaf-of-dma-session-on-reset-session`                     | a use-after-free of a DMA session on reset                              |
+| `video-rockchip-mpp-fix-type-confusion-on-session-fd-switch`                     | a type confusion switching a session's fd; `6.12/…`                     |
+| `video-rockchip-mpp-iep2-fix-oob-access-of-osd-area-config`                      | an out-of-bounds access in IEP2's OSD areas                             |
+| `video-rockchip-mpp-rkvdec-fix-oob-access-when-filling-scaling-list`             | an out-of-bounds access filling rkvdec's scaling list                   |
+| `video-rockchip-mpp-fix-buffer-bound-checks-in-fd-translate`                     | buffer bounds unchecked translating fds                                 |
+| `video-rockchip-mpp-fix-double-free-on-concurrent-get-result`                    | a double free on concurrent results                                     |
+| `video-rockchip-mpp-fix-over-strict-offset-bound-check-in-fd-translate`          | the previous fix's bound one too strict                                 |
+| `video-rockchip-mpp-validate-rcb-elements-from-userspace`                        | a heap write past `task->reg` through a user's RCB index                |
+| `video-rockchip-mpp-remove-session-trans-table-override`                         | a user's own translation table, unchecked: the ioctl refused            |
+| `video-rockchip-mpp-remove-unvalidated-grf-write-of-init-driver-data`            | any user's write to GRF 0x5d8: the ioctl refused                        |
+| `video-rockchip-mpp-allow-unlimited-segment-size-for-dma-mapping`                | an import over 64 KiB split, its size under-recorded                    |
+| `video-rockchip-mpp-fix-oob-read-of-trans-table-on-invalid-fmt`                  | a table read past its end on a bad format; `6.12/…`                     |
+| `video-rockchip-mpp-restrict-session-info-procfs-nodes-to-root`                  | IOVA layout readable by any user in procfs                              |
+| `mmc-dw-mmc-rockchip-add-rk3528-compatible-and-fix-f-min`                        | an RK3528 ID clock under 375 kHz; phases stale after warm reboot (6.1)  |
+| `drm-rockchip-register-the-fbdev-helper-as-a-drm-client-with-a-hotplug-callback` | a screen connected after boot never gets the console; `6.12/…` only     |
+| `drm-rockchip-commit-the-modeset-after-a-deferred-fbdev-setup`                   | the console's mode never committed after that late setup; `6.12/…` only |
 
 `mmc-dw-mmc-rockchip-add-rk3528-compatible-and-fix-f-min` is ophub's own. ✅ 2026-12-22 on the M2
 Plus, 6.1: Wi-Fi joins over the patched host (`rockchip,rk3528-dw-mshc` at `ffc20000`).
+
+The fbdev pair is ophub's own, for 6.12, whose fbdev helper lost `output_poll_changed`. ✅
+2026-12-22 on the HK1, 6.12.69, HDMI disconnected at boot then forced on: released, no `fb0` and no
+CRTC active after 10 s (`Cannot find any crtc or sizes`); with the pair, `fb0` and an active CRTC at
+once.

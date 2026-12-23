@@ -1,0 +1,48 @@
+From 7fd4a93a011f23f80c4d3351e5966844435896ce Mon Sep 17 00:00:00 2001
+From: uniqfreq <flippy@sina.com>
+Date: Thu, 8 Oct 2026 16:56:44 +0800
+Subject: [PATCH] drm/rockchip: commit the modeset after a deferred fbdev setup
+
+The deferred-setup branch of drm_fb_helper_hotplug_event() returns right after __drm_fb_helper_initial_config_and_unlock() and does not perform the drm_fb_helper_set_par() that the normal branch does. The fbdev is created (fb0 appears) but the CRTC never gets the mode committed (modetest reports crtc->fb = 0, no vop2_crtc_atomic_enable), so the display stays black.
+
+Call drm_fb_helper_set_par() after the hotplug event to commit the modeset.
+---
+ drivers/gpu/drm/rockchip/rockchip_drm_fbdev.c | 20 ++++++++++++++++---
+ 1 file changed, 17 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/gpu/drm/rockchip/rockchip_drm_fbdev.c b/drivers/gpu/drm/rockchip/rockchip_drm_fbdev.c
+index 049cd73dc..701e86b28 100644
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_fbdev.c
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_fbdev.c
+@@ -120,11 +120,25 @@ static const struct drm_fb_helper_funcs rockchip_drm_fb_helper_funcs = {
+ static int rockchip_drm_fbdev_client_hotplug(struct drm_client_dev *client)
+ {
+ 	struct drm_device *dev = client->dev;
++	struct drm_fb_helper *fb_helper = dev->fb_helper;
++	int ret;
+ 
+-	if (dev->fb_helper)
+-		return drm_fb_helper_hotplug_event(dev->fb_helper);
++	if (!fb_helper)
++		return 0;
+ 
+-	return 0;
++	ret = drm_fb_helper_hotplug_event(fb_helper);
++
++	/*
++	 * The deferred-setup branch of drm_fb_helper_hotplug_event() returns
++	 * right after the initial config, without the drm_fb_helper_set_par()
++	 * that the normal branch performs to commit the modeset. Do it here so
++	 * the CRTCs are actually programmed when the fbdev is created for a
++	 * connector that appeared after DRM init.
++	 */
++	if (!ret && fb_helper->info)
++		drm_fb_helper_set_par(fb_helper->info);
++
++	return ret;
+ }
+ 
+ static const struct drm_client_funcs rockchip_drm_fbdev_client_funcs = {
+-- 
+2.56.1
+
