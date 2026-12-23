@@ -84,13 +84,14 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **Lean on the M2 Plus**: only what the desk needs started at login, measured against the 1080p
       row above.
 - [ ] **Falkon's first window sooner** (Low): 10 s.
-- [ ] **No black beside a video on Cluster0** (High): on the 3518D (6.1.172, 2026-12-23, scale 1.5)
-      a 1920x1080 AFBC video shown unscaled at times leaves the screen black to its right, in its
-      own rows, read by the writeback; the desktop's layer holds the right pixels there. Whether the
-      screen shows it or the writeback alone is open. Next: the same scene's registers and another
-      capture path.
-- [ ] **HEVC Main10 plays in Chromium on the RK3528** (Medium): a 10-bit clip showed nothing on the
-      3518D (2026-12-23); not looked into.
+- [ ] **VOP2 refuses a layer wider than its window holds** (High): on the RK3528 the driver takes a
+      desktop wider than 2048 on Esmart2, whose line buffer holds 2048. A video that ends past 2048
+      then has black to its right, in its rows: 9 of 9 captures with the desktop on Esmart2, none of
+      4 on Esmart0 (the 3518D, 6.1.172, 2256x1504, 2026-12-23), so on 1440p and 4K screens. Next:
+      the kernel's plane check refuses it.
+- [ ] ⚡ **HEVC Main10 plays in Chromium on the RK3528** (Medium): the page gets error 4, where mpv
+      plays the clip right on a plane (the 3518D, 2026-12-23). Likely, from the source: Chromium
+      asks for the 8-bit format for it and our VA driver offers 10 bits alone. In work.
 - [ ] **AFBC pictures at their own line on the RK3528** (Low): H.264 and HEVC sit 4 source lines low
       in Chromium on the 3518D, VP9 is exact (2026-12-23); the decoder's 4-line offset is likely,
       not shown.

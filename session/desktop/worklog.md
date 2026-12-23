@@ -2587,3 +2587,8 @@ before; the H313 23.5 at 1080p60. Chromium closed in full screen 20 times of 20 
 notification over the page shown. In YouTube's real full screen the H313 (2256x1504, the labwc
 before) shows 1080p60 at 11.8 to 20.7 with the glow and 26.7 to 36.2 without, the video on its
 plane, the CPU at 94 to 99 %.
+
+The 3518D (6.1.172) with our mpv and labwc `0005`: `desktop.py` passes all it runs, 4K60 HEVC and
+VP9 0 of 600 dropped in AFBC. The black beside a video there: in every capture with the 2256-wide
+desktop on Esmart2 and the video ending at 2160, never with it on Esmart0; clean with the video
+ending at 2047, black from 2056, linear and AFBC alike.
