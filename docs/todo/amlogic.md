@@ -48,6 +48,14 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **The M20's empty HDMI port stays "disconnected"**: with nothing plugged in it reads connected
+      in 5 of 8 looks half a second apart, with no EDID (6.18.70, 2026-12-23). Six uevents a second
+      reach udev, each starts `tvb-front-panel.service`, and in 40 min of uptime systemd took 13 min
+      of CPU, 32 % of a core, udev and labwc 8 to 9 % each; the log takes three
+      `Unknown ELD version 0` lines a second. Next: what the hot-plug pin reads, and its pull
+      against the factory tree's. The dw-hdmi rework in `declined.toml` made the flapping at boot
+      worse.
+
 - [ ] **The OSD planes' pixel blend mode, exposed without breaking page flips**: LibreELEC's `0137`
       offers None and Coverage, but with it `display.py`'s `pacing` on the M20 refuses every commit
       from the 134th with errno 22 (7.3.9, 2026-12-19), so it is declined. Next: the failing
