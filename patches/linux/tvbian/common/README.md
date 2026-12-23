@@ -31,8 +31,10 @@ folders.
 | `general-dw-wdt-6`                                 | its comment: remove, not devres, asserts the reset         |
 | `6.1/mmc-sdio-find-the-entry-a-present-function-…` | 6.1 declares `sdio_register_driver()`, not a macro         |
 
-On 7.3 (`rk35xx-next2`) Armbian's whole series applies: `7.3/general-dw-wdt-3`, which needs
+On 7.3 (`rk35xx-next2`) the stable release 7.3.11 holds the reset across suspend itself, as `-4`,
+`-5` and `-7` do, so next2 takes `-1`, `-2`, `7.3/general-dw-wdt-3`, which needs
 `devm_reset_control_get_optional_shared_deasserted()`, and Armbian's own `7.3/general-dw-wdt-6`
-after it; our `watchdog-dw-wdt-stop-at-power-off` follows them as its `7.3` copy, returning where
-`dw-wdt-3` removed the `out_assert_rst` label. The 6.x kernels lack that helper and keep the series
-without `-3`. On Rockchip's 6.1 and 6.12, `pl330-01`, `-02` and `-05`: Rockchip's driver has them.
+after it, whose resume still deasserts the reset after the clocks; our
+`watchdog-dw-wdt-stop-at-power-off` follows them as its `7.3` copy, returning where `dw-wdt-3`
+removed the `out_assert_rst` label. The 6.x kernels lack that helper and keep the series without
+`-3`. On Rockchip's 6.1 and 6.12, `pl330-01`, `-02` and `-05`: Rockchip's driver has them.
