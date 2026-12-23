@@ -381,8 +381,8 @@ VA carries none of these whole.
     the default; `off`, not offered; `decoded`, every picture as it comes, wrong or not.
   - A format without `V4L2_FMT_FLAG_DYN_RESOLUTION`, as MPEG-1/2/4 and MJPEG, or a decoder without a
     source-change event, as Cedrus's JPEG node, gets CAPTURE after its first packet.
-  - A hidden VP9 frame goes out with the next in one superframe, as the encoder wrote them: sent
-    alone, it takes a CAPTURE buffer as a picture, and the decoder drops the next shown one.
+  - Hidden VP9 frames go out with the next shown one in one superframe, as the encoder wrote them:
+    one sent alone takes a CAPTURE buffer as a picture, and the decoder drops the next shown one.
   - CAPTURE holds the surfaces' pictures and 16 more, within 288 MiB. Where the kernel grants fewer,
     as MJPEG's 4 and MPEG-4's 8, each picture is copied into its surface and its buffer queued
     again.

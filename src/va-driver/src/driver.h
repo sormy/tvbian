@@ -86,9 +86,17 @@ struct codec {
 extern const struct codec codec_h264, codec_hevc, codec_vp9, codec_vp8, codec_mpeg2, codec_jpeg,
     codec_mpeg4, codec_vc1;
 
-/* a hidden VP9 frame and the frame after it as one superframe, as an encoder writes them: for a
+#define VP9_SUPERFRAME_FRAMES 8
+/* hidden VP9 frames and the shown one after them as one packet, as an encoder writes them: for a
  * decoder that takes each packet for a picture to output */
-int vp9_superframe(struct annexb *out, const struct annexb *hidden, const struct annexb *shown);
+struct vp9_superframe {
+    struct annexb data;
+    uint32_t sizes[VP9_SUPERFRAME_FRAMES];
+    unsigned frames;
+};
+int vp9_superframe_add(struct vp9_superframe *superframe, const struct annexb *frame);
+/* data is whole after it, and the next frame added starts another */
+int vp9_superframe_end(struct vp9_superframe *superframe);
 
 #define MPEG4_MATRIX_SIZE 64
 /* ISO/IEC 14496-2's default quantiser matrices, in zigzag scan order */

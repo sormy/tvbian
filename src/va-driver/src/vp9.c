@@ -6,7 +6,6 @@
 
 #define SUPERFRAME_MARKER 0xc0
 #define SUPERFRAME_SIZE_BYTES 4
-#define SUPERFRAME_FRAMES 2
 #define BYTE_BITS 8
 
 static int append_le(struct annexb *out, uint32_t value)
@@ -17,21 +16,27 @@ static int append_le(struct annexb *out, uint32_t value)
     return annexb_append_raw(out, bytes, sizeof(bytes));
 }
 
-int vp9_superframe(struct annexb *out, const struct annexb *hidden, const struct annexb *shown)
+int vp9_superframe_add(struct vp9_superframe *superframe, const struct annexb *frame)
 {
-    const uint8_t marker = SUPERFRAME_MARKER | (SUPERFRAME_SIZE_BYTES - 1) << 3 |
-                           (SUPERFRAME_FRAMES - 1);
-    out->size = 0;
-    int ret = annexb_append_raw(out, hidden->data, hidden->size);
+    if (superframe->frames == VP9_SUPERFRAME_FRAMES)
+        return -E2BIG;
+    if (!superframe->frames)
+        superframe->data.size = 0;
+    int ret = annexb_append_raw(&superframe->data, frame->data, frame->size);
     if (!ret)
-        ret = annexb_append_raw(out, shown->data, shown->size);
-    if (!ret)
-        ret = annexb_append_raw(out, &marker, 1);
-    if (!ret)
-        ret = append_le(out, hidden->size);
-    if (!ret)
-        ret = append_le(out, shown->size);
-    return ret ? ret : annexb_append_raw(out, &marker, 1);
+        superframe->sizes[superframe->frames++] = frame->size;
+    return ret;
+}
+
+int vp9_superframe_end(struct vp9_superframe *superframe)
+{
+    const uint8_t marker =
+        SUPERFRAME_MARKER | (SUPERFRAME_SIZE_BYTES - 1) << 3 | (superframe->frames - 1);
+    int ret = annexb_append_raw(&superframe->data, &marker, 1);
+    for (unsigned i = 0; !ret && i < superframe->frames; i++)
+        ret = append_le(&superframe->data, superframe->sizes[i]);
+    superframe->frames = 0;
+    return ret ? ret : annexb_append_raw(&superframe->data, &marker, 1);
 }
 
 static int vp9_build_packet(void *state, const struct picture *pic, struct annexb *out,

@@ -1370,3 +1370,27 @@ its decoder.
 
 The RK3528's RGA from `NV15` to NV12, on the 3518D (6.1.172), exact: 200 pictures a second at 1080p,
 114 at 1440p, 51 at 4K, under 5 % of the CPU.
+
+## 2026-12-23: VP9 with several hidden frames in a row
+
+A two-pass libvpx encode with `-auto-alt-ref 6` has up to 4 hidden frames in a row, and shows many
+of them later by a show-existing header. mpv shows it wrong on the M20 (6.18.70). Three faults:
+
+- The driver kept one hidden frame for the next shown one, so of two in a row the first was lost.
+  All go out now, in one superframe.
+- meson-vdec forgets a hidden frame when the next one comes, still referenced or not:
+  `couldn't find VP9 ref`. Its own decoder alone, by FFmpeg's `vp9_v4l2m2m`, fed the encoder's
+  packets without the show-existing ones, gives 89 of 90 pictures wrong, as many as through the
+  driver; an ordinary clip 0 of 90. So the driver's half shows nothing until the kernel's is fixed.
+- meson-vdec does not carry out show-existing, and VA does not tell a driver of it: a hidden frame's
+  surface is never written.
+
+For the last, the driver could send a show-existing header after each hidden frame: 300 of 300
+pictures stay exact in libvpx's and FFmpeg's decoders. Rewriting the hidden frame as shown was tried
+in both and dropped: the picture after it is wrong, as VP9 borrows motion vectors only from a shown
+one.
+
+An ordinary 4K clip, each picture synced before the next, sometimes goes wrong too: two of five runs
+from the 17th picture on, after a drain, as the decoder held a picture back for 340 ms and more;
+some for 15 pictures from the 112th on, with no drain, the old driver's included. Neither is
+explained.

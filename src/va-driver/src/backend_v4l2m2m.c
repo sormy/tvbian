@@ -70,9 +70,8 @@ struct m2m {
     bool dynamic_resolution;
     /* CAPTURE got no buffer past the decoder's own: pictures are copied out at once */
     bool copies_out;
-    /* a hidden VP9 frame, sent with the next in one superframe */
-    struct annexb hidden;
-    struct annexb joined;
+    /* the hidden VP9 frames since the last shown one, sent with the next */
+    struct vp9_superframe superframe;
     /* when the decoder last took a packet or gave anything back */
     uint64_t active_ms;
     /* CAPTURE gave a picture since it was set up */
@@ -341,8 +340,7 @@ static void m2m_put(struct m2m *m)
     unmap_queue(&m->output);
     unmap_queue(&m->capture);
     close(m->fd);
-    annexb_free(&m->hidden);
-    annexb_free(&m->joined);
+    annexb_free(&m->superframe.data);
     free(m);
 }
 
@@ -686,16 +684,17 @@ static int m2m_decode(struct driver *drv, struct context *ctx, const struct anne
     if (m->lost_references && ctx->packet.predicted && held_pictures == HELD_REFUSE)
         return -ENODATA;
     m->lost_references = false;
-    if (ctx->config->codec->kind == CODEC_VP9 && ctx->packet.hidden) {
-        m->hidden.size = 0;
-        return annexb_append_raw(&m->hidden, au->data, au->size);
-    }
-    if (m->hidden.size) {
-        ret = vp9_superframe(&m->joined, &m->hidden, au);
-        m->hidden.size = 0;
-        if (ret)
+    bool hidden = ctx->config->codec->kind == CODEC_VP9 && ctx->packet.hidden;
+    if (hidden || m->superframe.frames) {
+        if ((ret = vp9_superframe_add(&m->superframe, au)) < 0) {
+            m->superframe.frames = 0;
             return ret;
-        au = &m->joined;
+        }
+        if (hidden)
+            return 0;
+        if ((ret = vp9_superframe_end(&m->superframe)) < 0)
+            return ret;
+        au = &m->superframe.data;
     }
     while ((index = free_output(m)) < 0)
         if ((ret = service(drv, m, VA_INVALID_ID, true, OUTPUT_WAIT_MS)) < 0 ||
