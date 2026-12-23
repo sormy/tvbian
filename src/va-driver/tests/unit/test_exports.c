@@ -1,5 +1,6 @@
 /* surface.c: what an export hands out: a client that keeps its first export finds each picture
- * there; one that exports each picture gets the engine's own buffer. */
+ * there; one that exports each picture gets the engine's own buffer; one that brings memory of its
+ * own finds each picture in that. */
 #define _GNU_SOURCE
 #include <drm_fourcc.h>
 #include <stdlib.h>
@@ -131,6 +132,38 @@ static void test_engine_that_lends_none(void)
     CHECK(export(id, 3) == kept, "memory changed");
 }
 
+static void test_brought_by_the_client(void)
+{
+    int memory = memfd_create("client", 0);
+    CHECK(ftruncate(memory, PICTURE_SIZE) == 0, "ftruncate");
+    const uint8_t *map = mmap(NULL, PICTURE_SIZE, PROT_READ, MAP_SHARED, memory, 0);
+    VADRMPRIMESurfaceDescriptor d = {
+        .fourcc = VA_FOURCC_NV12, .width = WIDTH, .height = HEIGHT, .num_objects = 1,
+        .objects = { { .fd = memory, .size = PICTURE_SIZE } }, .num_layers = 1,
+        .layers = { { .drm_format = DRM_FORMAT_NV12, .num_planes = 2,
+                      .offset = { 0, WIDTH * HEIGHT }, .pitch = { WIDTH, WIDTH } } },
+    };
+    VASurfaceAttrib attribs[] = {
+        { VASurfaceAttribMemoryType, VA_SURFACE_ATTRIB_SETTABLE,
+          { VAGenericValueTypeInteger, { .i = VA_SURFACE_ATTRIB_MEM_TYPE_DRM_PRIME_2 } } },
+        { VASurfaceAttribExternalBufferDescriptor, VA_SURFACE_ATTRIB_SETTABLE,
+          { VAGenericValueTypePointer, { .p = &d } } },
+    };
+    VASurfaceID id;
+    surface_set_engine(&lending);
+    VAStatus status = vt.vaCreateSurfaces2(&ctx, VA_RT_FORMAT_YUV420, WIDTH, HEIGHT, &id, 1,
+                                           attribs, 2);
+    CHECK(status == VA_STATUS_SUCCESS, "status %d", status);
+    for (int each = 0; status == VA_STATUS_SUCCESS && each < 2; each++) {
+        drv.exports_each_picture = each;
+        for (uint8_t value = 1; value < 3; value++) {
+            decode(id, value);
+            CHECK(map[0] == value, "holds %d, wanted %d", map[0], value);
+        }
+    }
+    close(memory);
+}
+
 int main(void)
 {
     pthread_mutexattr_t recursive;
@@ -143,5 +176,6 @@ int main(void)
     test_exported_each();
     test_exported_before_its_picture();
     test_engine_that_lends_none();
+    test_brought_by_the_client();
     return unit_report("exports");
 }

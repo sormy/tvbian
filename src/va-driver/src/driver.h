@@ -179,6 +179,8 @@ struct backing {
     /* an engine's compressed layout, lent as the surface's memory; 0 for linear */
     uint64_t modifier;
     unsigned top_offset;
+    /* brought by the client, which looks for each picture there */
+    bool imported;
 };
 
 /* Where a surface's planes lie in memory of its own. */

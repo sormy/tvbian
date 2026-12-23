@@ -294,7 +294,7 @@ static int ensure_decodable_backing(struct driver *drv, VASurfaceID id, struct s
 
 void surface_drop_unseen_backing(struct surface *s)
 {
-    if (s->backing && !s->exported && !s->images) {
+    if (s->backing && !s->backing->imported && !s->exported && !s->images) {
         backing_free(s->backing);
         s->backing = NULL;
     }
@@ -522,6 +522,8 @@ static VAStatus create_surfaces2(VADriverContextP ctx, unsigned format, unsigned
                 s->backing = import_external(c.external, i);
             else if (c.memory_type == VA_SURFACE_ATTRIB_MEM_TYPE_DRM_PRIME_2)
                 s->backing = import_prime2(c.external);
+            if (s->backing)
+                s->backing->imported = true;
         }
         ids[i] = s && (s->backing || !c.external) ? handle_add(DRIVER(ctx), &DRIVER(ctx)->surfaces, s)
                                                    : VA_INVALID_ID;
