@@ -58,7 +58,9 @@ surface is made; the import stays, as a decoder's picture is only sampled.
 `0006` is ours: `0004` for Panfrost. Panfrost on 25.0 has no AFBC mode for a YUV format, so it
 refuses the modifier, and the H616's decoder writes VP9 and HEVC 4K60 in AFBC, its linear output
 short of 60. A YUV dma-buf whose AFBC modifier the GPU cannot compress is now imported external
-only, with no layout, and marked compressed: the display reads it, the GPU never samples it.
+only, with no layout, and marked compressed: the display reads it, the GPU never samples it. An NV12
+import is sampled as `R8_G8B8_420_UNORM`, which Mesa counts as RGB: a format of several planes is
+refused too, or a drawn 4K video is green on the H313.
 
 `0007` is a quirk, TVBian only: Mesa could not take a file in the session's runtime directory as an
 interface between two drivers. A video drawn by its client, not shown on a plane, is black in AFBC,

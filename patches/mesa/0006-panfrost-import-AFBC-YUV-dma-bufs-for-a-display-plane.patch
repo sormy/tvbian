@@ -14,9 +14,9 @@ image of it is then refused as a texture, and a compositor that would
 have drawn compressed bytes gets an error instead.
 ---
  src/gallium/drivers/panfrost/pan_resource.c |    9 +++++++--
- src/gallium/drivers/panfrost/pan_resource.h |   11 +++++++++++
+ src/gallium/drivers/panfrost/pan_resource.h |   13 +++++++++++++
  src/gallium/drivers/panfrost/pan_screen.c   |    6 ++++++
- 3 files changed, 24 insertions(+), 2 deletions(-)
+ 3 files changed, 26 insertions(+), 2 deletions(-)
 
 --- a/src/gallium/drivers/panfrost/pan_resource.h
 +++ b/src/gallium/drivers/panfrost/pan_resource.h
@@ -28,17 +28,19 @@ have drawn compressed bytes gets an error instead.
  #include "util/u_range.h"
  #include "pan_minmax_cache.h"
  #include "pan_screen.h"
-@@ -204,4 +205,14 @@
+@@ -204,4 +205,16 @@
  void panfrost_blit_no_afbc_legalization(struct pipe_context *pipe,
                                          const struct pipe_blit_info *info);
  
 +/* A decoder's AFBC picture in a YUV format the GPU has no AFBC mode for: imported
-+ * for a display plane to scan out, never sampled. */
++ * for a display plane to scan out, never sampled. The format an NV12 import is
++ * sampled in, R8_G8B8_420, counts as RGB, but has its planes. */
 +static inline bool
 +panfrost_afbc_display_only(const struct panfrost_device *dev, uint64_t modifier,
 +                           enum pipe_format format)
 +{
-+   return drm_is_afbc(modifier) && util_format_is_yuv(format) &&
++   bool yuv = util_format_is_yuv(format) || util_format_get_num_planes(format) > 1;
++   return drm_is_afbc(modifier) && yuv &&
 +          !panfrost_format_supports_afbc(dev->arch, format);
 +}
 +
