@@ -136,9 +136,11 @@ FORCED_PLANES = "WLR_DRM_FORCE_LIBLIFTOFF"
 VIDEO_FORMATS = ("NV", "P0", "YU")
 PLANE_BOX = re.compile(r"crtc-pos=(\d+)x(\d+)\+(\d+)\+(\d+)")
 PAGE = """<!doctype html><style>body{margin:0;background:#000;overflow:hidden}
-video{display:block;width:100vw;height:100vh;object-fit:contain}
+video{display:block;width:100vw;LAYOUT}
 div{position:fixed;top:48%;width:100%;height:4%;background:rgba(0,0,0,.5);color:#fff}</style>
 <video autoplay loop muted src="CLIP"></video><div>controls</div>"""
+# whole, and with its top out of view, as a page scrolled: a browser may show only one of them
+PAGE_LAYOUTS = {"page": "height:100vh;object-fit:contain", "page.cut": "margin-top:-9px"}
 CHROMIUM = ["chromium", "--ozone-platform=wayland", "--kiosk", "--no-first-run"]
 CHROMIUM += ["--password-store=basic", "--autoplay-policy=no-user-gesture-required"]
 
@@ -645,14 +647,14 @@ def mpv_pictures(live: Live, clip: Path, scale: str) -> Iterator[Line]:
                 yield f"{key}.covered", picture_verdict(live, beside, covered=True)
 
 
-def page_picture(live: Live, clip: Path) -> Line:
+def page_picture(live: Live, clip: Path, name: str, layout: str) -> Line:
     """A page that draws over its own video, as a player's controls do."""
-    key = "live.picture.scale-1.page"
+    key = f"live.picture.scale-1.{name}"
     if not shutil.which(CHROMIUM[0]):
         return key, "skipped: no Chromium"
     with tempfile.TemporaryDirectory(prefix="tvb-picture.", dir="/var/tmp") as home:
         page = Path(home) / "page.html"
-        page.write_text(PAGE.replace("CLIP", clip.as_uri()))
+        page.write_text(PAGE.replace("CLIP", clip.as_uri()).replace("LAYOUT", layout))
         run(["chown", "-R", live.user, home])
         with live.running([*CHROMIUM, f"--user-data-dir={home}/profile", page.as_uri()]):
             wait_for(lambda: shown_plane() is not None)
@@ -684,7 +686,8 @@ def live_picture(live: Live, clip: Path) -> Iterator[Line]:
             time.sleep(PICTURE_SETTLE_S)
             yield from mpv_pictures(live, clip, scale)
             if scale == PICTURE_SCALES[0]:
-                yield page_picture(live, clip)
+                for name, layout in PAGE_LAYOUTS.items():
+                    yield page_picture(live, clip, name, layout)
     finally:
         live.run([*rescale, str(head["scale"])])
 
