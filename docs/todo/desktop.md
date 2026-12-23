@@ -103,15 +103,16 @@ The order to a desk worth announcing, each step done before the next:
       0.6 to 3 s. In work: Mesa telling it, and the decoder staying linear.
 - [ ] ⚡ **The picture test on the M20** (Low): `desktop.py` reads a video on its plane by the
       display's writeback, right on the 3518D; the M20 has no writeback yet.
-- [ ] **4K60 on the M20 within its memory's bandwidth** (High): mpv drops 346 to 363 frames of a
-      4K60 play after 3 s (6.18.70, 2026-12-23) with the video on its plane and no copy of it left.
-      The decoder alone makes 64 to 69 a second with the screen off, 52 to 56 with the desktop on
-      it, and the plane reads 750 MB/s of NV12 more. Next: the decoder's own compressed frames (FBC)
-      shown by the plane, as the vendor does, with no NV12 written.
-- [ ] **4K30 on the M20's plane without a copy** (High): the VA driver hands a client that exports
-      each picture the decoder's own buffer, and mpv keys its buffers by their memory: drops after 3
-      s fall from 264 to 0 in HEVC and 162 to 0 in VP9, every picture in order (6.18.70,
-      2026-12-23). In work: the last checks.
+- [ ] **4K60 on the M20 in the decoder's own compression** (High): shown so by VD1 without a
+      desktop, 4K60 holds 60 a second in HEVC and VP9; a hard clip 53.5, and 60 with the desktop's
+      plane off; NV12 holds 49 and 44 (6.18.70, 2026-12-23). mpv in the desktop drops 346 to 363
+      frames of a play in NV12. In work: labwc turning the desktop's plane off under a video that
+      covers it. Then the kernel keeping a picture's memory while a screen shows it, and the layout
+      in the VA driver, labwc and mpv.
+- [ ] **H.264 4K30 on the M20 as good as before its copy went** (Medium): mpv drops 143 to 150
+      frames after 3 s, 52 to 114 with the copy (6.18.70, 2026-12-23), HEVC and VP9 none. The
+      decoder makes 25 a second of that clip; the plane's reads probably slow it further. Next: the
+      same with the desktop's plane off.
 - [ ] **Composited BT.709 video in its own colours on the M20** (Low): drawn by the GPU, pure red
       comes out as 231, on the video plane as 253 (2026-12-23), as if by BT.601's coefficients.
 - [ ] **Chromium's HEVC back on its plane after a screenshot on the M20** (Low): it stays drawn by
