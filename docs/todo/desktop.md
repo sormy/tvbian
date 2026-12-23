@@ -363,9 +363,9 @@ decoder driver or in the VA driver.
       costs its redraws, and the window's rounded corners keep the video off its plane. At 3840x2160
       the first 25 s of a play show 26 to 53, with 3.5 to 3.9 of the 4 cores busy in the slow
       patches, by the page's script or by the video arriving over Wi-Fi; one dip to 26 to 28 at the
-      same moment of each play is not explained. It is not heat. In the evening's plays the video's
-      clock ran at 0.83 to 0.95 as its buffer ran empty, on a link that carries 80 to 100 Mbit/s;
-      who is late, YouTube, Chromium or the box, is next.
+      same moment of each play is not explained. It is neither heat nor the network: YouTube sends
+      at 90 to 115 Mbit/s and seconds are buffered; the evening's slow plays are the item on the VA
+      driver below.
 - [ ] 👤 On the M2 Plus with a 4K60 screen (Medium): whether the display's underrun shows. On the
       box, `python3     /var/tmp/ytl/sweep.py hevc-2160p60.mp4 60 500x281`, then `960x540` for a
       clean one. Three writeback captures during 5,300 underruns a second were right, so only the
@@ -375,6 +375,11 @@ decoder driver or in the VA driver.
       not in the group PipeWire's own limits name (the H313 and the M2 Plus, 2026-12-23). So labwc,
       PipeWire's data loops and whatever Chromium would put ahead run at nice 0 beside the page's
       threads. Next: YouTube and sound's underruns with the limits raised, five plays a side.
+- [ ] **YouTube's 4K60 on the M2 Plus as fast as before 2026-12-23's driver** (High): 32.7 shown
+      with the VA driver installed at 15:26 UTC, 52.1 with the one of the night before, one play
+      each, while a local 4K60 clip runs at 59 with both. A commit between `1074cab4` and
+      `54e14889`; the suspect is `f4d8a9ba`, linear up to 1080p, where YouTube starts before it
+      steps up. Before the next release.
 - [ ] **A 4K60 play on the H313 keeps to AFBC from its start** (Medium): in 2 of 5 HEVC plays, each
       the first after a session's start, single pictures came in NV12 every tenth of a second or so
       (6.18.70, 2026-12-23). The cause is unknown.
@@ -417,8 +422,8 @@ decoder driver or in the VA driver.
       drawing the page with its glow is done by its own header, and the GPU never raises its
       interrupt. On demand in 30 s, without a network: two canvases of 110x75 stretched and fading
       behind a playing video, full screen and back (`build/tmp/desktop/ytf/glowpage.html`). It takes
-      three together: the glow in the page, moving or still, a video that plays, and the switch to
-      or from full screen; none in 12 to 20 rounds without any one of them. Not the GPU's rate
+      the glow in the page, a playing video decoded by the engine, and the way out of full screen:
+      1, 1 and 5 rounds to a hit, none in 3 times 12 with the CPU decoding. Not the GPU's rate
       changes, its power-down, memory or `nocrc`. Next: each step alone, then a debug kernel that
       reads the GPU at the timeout and varies the flush at the job's end.
 - [ ] **`grim` sees the video of a full-screen page** (Low): on the RK3528 its image is black where
