@@ -429,6 +429,7 @@ static VAStatus map_buffer(VADriverContextP ctx, VABufferID buf_id, void **data)
     if (!b)
         return VA_STATUS_ERROR_INVALID_BUFFER;
     sync_derived(b, DMA_BUF_SYNC_START);
+    b->untouched = false;
     *data = b->data;
     return VA_STATUS_SUCCESS;
 }

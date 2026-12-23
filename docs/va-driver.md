@@ -59,7 +59,8 @@ decoded back.
 - **Limits come from the engine:** V4L2's frame sizes, or the size `TRY_FMT` clamps to, and its
   profile menus; on the H313 a 10-bit size is probed with the stream header Cedrus checks. MPP
   reports its SoC's decoders and encoders as 8K, 4K or 1080p classes.
-- **RK35xx 10-bit** comes out of MPP as NV15, unpacked to P010 or narrowed to NV12 by the CPU.
+- **RK35xx 10-bit** comes out of MPP as NV15: handed to a display plane as it is, unpacked to P010
+  or narrowed to NV12 by the CPU for a client that draws it.
 - **RK35xx interlaced MPEG-2 and MPEG-4, H313 interlaced MPEG-4** are refused, as through `ffmpeg9`.
 - **S905L3 10-bit** is written by the decoder as 8 bits, widened into the client's P010.
 - **S905L3 MPEG-1/2/4 and VC-1** hold their last pictures until more stream comes. A player that

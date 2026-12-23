@@ -1054,6 +1054,7 @@ const struct backend backend_mpp = {
     .copy_picture = cpu_copy_picture,
     .plan_layout = plan_mpp_layout,
     .decodes_into_backing = true,
+    .packs_ten_bit = true,
     .encoder_open = mpp_encoder_open,
     .encode = mpp_encode,
     .encoder_close = mpp_encoder_close,

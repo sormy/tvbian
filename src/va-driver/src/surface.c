@@ -45,6 +45,9 @@ uint64_t monotonic_ms(void)
 #define SURFACE_SIZE_MIN 16
 #define SURFACE_SIZE_MAX 8192
 #define NUM_SURFACE_ATTRIBS 8
+/* four samples in five bytes */
+#define NV15_GROUP_BYTES 5
+#define NV15_PITCH(width) ((width) / 4 * NV15_GROUP_BYTES)
 #define ALIGN(value, to) (((value) + (to) - 1) / (to) * (to))
 
 #ifndef DRM_FORMAT_NV15
@@ -624,13 +627,9 @@ static void fill_layers(VADRMPRIMESurfaceDescriptor *out, uint32_t fourcc, uint3
     }
 }
 
-/* as the surface's format, or NV15 for a 10-bit surface's display planes: one layer, as NV15
- * has no per-plane formats */
-static bool exportable(const struct engine_picture *p, uint32_t fourcc, bool separate)
+static bool exportable(const struct engine_picture *p, uint32_t fourcc)
 {
-    bool nv15 = p && p->drm_format == DRM_FORMAT_NV15 && fourcc == VA_FOURCC_P010 && !separate;
-    if (!p || !(p->drm_format == drm_format_of(fourcc) || nv15) ||
-        p->modifier != DRM_FORMAT_MOD_LINEAR)
+    if (!p || p->drm_format != drm_format_of(fourcc) || p->modifier != DRM_FORMAT_MOD_LINEAR)
         return false;
     for (unsigned i = 0; i < PICTURE_PLANES; i++)
         if (p->plane_pitch[i] % GPU_PLANE_ALIGN || p->plane_offset[i] % GPU_PLANE_ALIGN)
@@ -706,6 +705,59 @@ static void export_compressed(const struct engine_picture *p, uint32_t fourcc, b
     out->height += p->top_offset;
 }
 
+/* for a display plane: NV15 has no formats a layer a plane, and few GPUs draw it */
+static bool exports_packed(const struct surface *s, bool separate)
+{
+    bool packed = s->picture ? s->picture->drm_format == DRM_FORMAT_NV15
+                             : engine && engine->packs_ten_bit;
+    /* a picture given up is black in memory of its own */
+    bool readable = s->backing && !(s->damaged && !s->picture);
+    return packed && s->fourcc == VA_FOURCC_P010 && !separate && !readable;
+}
+
+/* one 10-bit code throughout */
+static void fill_packed(uint8_t *plane, size_t size, uint64_t code)
+{
+    const uint64_t group = code | code << 10 | code << 20 | code << 30;
+    for (size_t i = 0; i + NV15_GROUP_BYTES <= size; i += NV15_GROUP_BYTES)
+        memcpy(plane + i, &group, NV15_GROUP_BYTES);
+}
+
+/* the picture as it is; where there is none, black laid out alike, also for a client that asks by
+ * a new surface which format it will get */
+static VAStatus export_packed(struct surface *s, VADRMPRIMESurfaceDescriptor *out)
+{
+    if (s->picture) {
+        export_picture(s->picture, s->fourcc, false, out);
+        s->picture_exported = true;
+        return VA_STATUS_SUCCESS;
+    }
+    unsigned pitch = NV15_PITCH(ALIGN(s->width, GPU_PLANE_ALIGN));
+    unsigned rows = ALIGN(s->height, HEIGHT_ALIGN);
+    size_t size = ALIGN((size_t)pitch * rows * 3 / 2, (size_t)sysconf(_SC_PAGESIZE));
+    int fd = dmabuf_alloc(size);
+    struct backing *black = fd < 0 ? NULL : backing_from_fd(fd, size, pitch, pitch * rows);
+    uint8_t *map = black ? backing_map(black) : NULL;
+    if (!map) {
+        backing_free(black);
+        return VA_STATUS_ERROR_ALLOCATION_FAILED;
+    }
+    sync_backing(black, DMA_BUF_SYNC_START);
+    fill_packed(map, black->chroma_offset, BLACK_LUMA << 2);
+    fill_packed(map + black->chroma_offset, black->chroma_offset / 2, NEUTRAL_CHROMA << 2);
+    sync_backing(black, DMA_BUF_SYNC_END);
+    const struct engine_picture blank = { .drm_format = DRM_FORMAT_NV15,
+                                          .modifier = DRM_FORMAT_MOD_LINEAR,
+                                          .num_objects = 1,
+                                          .fds = { fd },
+                                          .sizes = { size },
+                                          .plane_offset = { 0, pitch * rows },
+                                          .plane_pitch = { pitch, pitch } };
+    export_picture(&blank, s->fourcc, false, out);
+    backing_free(black);
+    return VA_STATUS_SUCCESS;
+}
+
 /* a client that exports a surface again for a later picture reads what it is given each time */
 static void note_export(struct driver *drv, struct surface *s)
 {
@@ -743,7 +795,9 @@ static VAStatus export_surface_handle(VADriverContextP ctx, VASurfaceID surface_
      * it exported, as a wl_buffer, and show it for the surface's later pictures */
     if (is_compressed_picture(s->picture))
         export_compressed(s->picture, s->fourcc, separate, out);
-    else if (engine && exportable(s->picture, s->fourcc, separate) &&
+    else if (exports_packed(s, separate))
+        status = export_packed(s, out);
+    else if (engine && exportable(s->picture, s->fourcc) &&
              (engine->pictures_stay_with_surface || (!s->backing && lends_picture(drv, s)))) {
         export_picture(s->picture, s->fourcc, separate, out);
         s->picture_exported = engine->lends_pictures;
@@ -821,6 +875,7 @@ static VAStatus derive_image(VADriverContextP ctx, VASurfaceID surface_id, VAIma
     if (is_compressed(s))
         return VA_STATUS_ERROR_UNIMPLEMENTED;
     pthread_mutex_lock(&drv->lock);
+    bool empty = !s->backing && !s->picture;
     int ret = ensure_decodable_backing(drv, surface_id, s);
     pthread_mutex_unlock(&drv->lock);
     uint8_t *map = ret ? NULL : backing_map(s->backing);
@@ -829,7 +884,8 @@ static VAStatus derive_image(VADriverContextP ctx, VASurfaceID surface_id, VAIma
         return VA_STATUS_ERROR_ALLOCATION_FAILED;
     const struct backing *backing = s->backing;
     *b = (struct va_buffer){ .type = VAImageBufferType, .element_size = backing->size,
-                             .num_elements = 1, .data = map, .derived_from = s };
+                             .num_elements = 1, .data = map, .derived_from = s,
+                             .untouched = empty };
     s->images++;
     *image = (VAImage){
         .format = s->fourcc == VA_FOURCC_P010 ? image_formats[1] : image_formats[0],
@@ -855,10 +911,14 @@ static VAStatus destroy_image(VADriverContextP ctx, VAImageID image_id)
     if (!image)
         return VA_STATUS_ERROR_INVALID_IMAGE;
     struct va_buffer *b = handle_take(drv, &drv->buffers, image->buf);
-    if (b && b->derived_from)
+    if (b && b->derived_from) {
         b->derived_from->images--;
-    else if (b)
+        /* as FFmpeg asks each pool's first surface what it derives */
+        if (b->untouched && !b->derived_from->delivered)
+            surface_drop_unseen_backing(b->derived_from);
+    } else if (b) {
         free(b->data);
+    }
     free(b);
     free(image);
     return VA_STATUS_SUCCESS;
@@ -1012,6 +1072,7 @@ static VAStatus acquire_buffer_handle(VADriverContextP ctx, VABufferID buf_id, V
     if (!b->derived_from || (info->mem_type && !(info->mem_type & (VA_SURFACE_ATTRIB_MEM_TYPE_DRM_PRIME |
                                                                     VA_SURFACE_ATTRIB_MEM_TYPE_KERNEL_DRM))))
         return VA_STATUS_ERROR_UNSUPPORTED_MEMORY_TYPE;
+    b->untouched = false;
     info->handle = b->derived_from->backing->fd;
     info->type = b->type;
     info->mem_type = VA_SURFACE_ATTRIB_MEM_TYPE_DRM_PRIME;

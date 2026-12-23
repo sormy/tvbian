@@ -131,9 +131,10 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   where it is not offered.
 - **`rk35xx` 10-bit, NV15:** MPP's only 10-bit output, which VA cannot name. The driver lists NV12
   for a 10-bit config, and a surface the client makes so gets each picture unpacked by the CPU. A
-  client that asks for P010 surfaces gets MPP's NV15 as it is: exported as one `DRM_FORMAT_NV15`
-  layer, for display planes; their separate-layer export, derive and images go through the same
-  unpacking into P010. Lima cannot sample P010 either way.
+  client that asks for P010 surfaces and exports each as one layer, for a display plane, gets MPP's
+  NV15 as it is, uncopied, as `DRM_FORMAT_NV15`; a surface without a picture yet is exported so too,
+  blank, as mpv asks by it which format it will get. Separate layers, derive and images go through
+  the same unpacking into P010. Lima cannot sample P010 either way.
 - **What clients ask for (host, the CPU engine):** FFmpeg and mpv `--hwdec=vaapi-copy` take P010
   whenever a 10-bit config lists it, even second; with NV12 listed alone both decode HEVC Main 10
   and VP9 profile 2 into NV12 surfaces, FFmpeg's `hwdownload` and its automatic copy alike. Every

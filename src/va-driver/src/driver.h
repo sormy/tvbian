@@ -35,6 +35,8 @@ struct va_buffer {
     void *data;
     /* a derived image's buffer: the surface's own memory, not freed with the buffer */
     struct surface *derived_from;
+    /* derived from a surface still without memory, and never read or written through */
+    bool untouched;
 };
 
 struct slice {
@@ -310,6 +312,8 @@ struct backend {
     bool pictures_stay_with_surface;
     /* a picture may go out in the engine's own buffer to a client that exports each */
     bool lends_pictures;
+    /* its 10-bit pictures are NV15, which one layer of a P010 surface is exported as */
+    bool packs_ten_bit;
     /* a new surface's layout as the engine writes the profile the client last set up to decode,
      * so its pictures land in place even in memory the client sees; false where none */
     bool (*plan_layout)(VAProfile decoding, uint32_t fourcc, unsigned width, unsigned height,
