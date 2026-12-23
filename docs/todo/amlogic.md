@@ -76,6 +76,16 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       Chromium HEVC play stopped with both OUTPUT buffers queued, no CAPTURE buffer ready and 2 of 4
       holding pictures for display order. Next probe: the 4K60 plays again on meson-codecs 0090
       (@debug), which prints holds and input waits.
+- [ ] **meson-vdec's VP9 decodes on after a drain without its references**: a VP9 drain
+      (`V4L2_DEC_CMD_STOP`, `async_drain`) ends in `codec_vp9_flush_output()` (`codec_vp9.c:673`),
+      which frees every picture but leaves `ref_frame_map` naming their CAPTURE indices; START keeps
+      the stream (`drain_keeps_stream`, `vdec.c:1503`), so the next inter frame decodes at once.
+      `codec_vp9_sync_ref()` (1168) then finds a reference only where a picture decoded since the
+      drain reuses that index, the current one included (`codec_vp9_get_new_frame()` lists it first,
+      1291): a wrong reference, silently; elsewhere "couldn't find VP9 ref" (read 2026-12-23). A
+      CAPTURE STREAMOFF/ON restarts the codec (`ref_frame_map` reset, 868) and decodes the next
+      inter frame with none. Next: after either, inter frames refused, or their pictures marked
+      damaged, until a key frame; a clip drained mid-GOP, against its MD5s.
 
 ## Medium
 
