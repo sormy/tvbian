@@ -115,7 +115,8 @@ The order to a desk worth announcing, each step done before the next:
       buffer (`meson-codecs/0091`, 2026-12-23); 143 of the readings were wrong on 6.18.70. To land:
       that kernel, the VA driver, labwc and mpv in review, and more CMA: at 512 MB the decoder once
       got 10 of 22 buffers, and 640 refused one with 99 MB free in pieces, both on a 2256x1504
-      desktop. Chromium keeps 496 MB at 640. Before: 768 measured, on a 3840x2160 desktop too.
+      desktop. At 768 a play takes 642 at most, on either desktop, and 1 of 19 plays was still
+      refused a buffer, by lent pages that would not move.
 - [ ] **A screenshot holds a video in the M20's own compression** (Low): the GPU cannot read it; it
       waits on the display's writeback (`amlogic.md`).
 - [ ] **H.264 4K30 on the M20 as good as before its copy went** (Medium): mpv drops 143 to 150
@@ -382,6 +383,14 @@ decoder driver or in the VA driver.
       2026-12-23); forced 2 of 2, control 0 of 2. With the fix, and labwc's offer sent again once
       wlroots has replaced it, a refused video is back in FBC within 0.2 s, 4 of 4, the decoder not
       started anew. To land.
+- [ ] **4K 10-bit HEVC on a plane on the M20** (Medium): mpv gets it as P010, it is narrowed to NV12
+      by the CPU and drawn by the GPU, some 150 frames dropped in 14 s (6.18.71, 2026-12-23); the
+      same with the packages of the day before. 4096x2304 HEVC gets no plane either and drops
+      heavily; the plane's limit is not read yet. Next: whether the decoder, meson DRM and our
+      driver each have the 10-bit FBC format.
+- [ ] **A 4K60 decoder on the M20 gets its buffers every time** (Medium): at `cma=768M` 1 of 19
+      plays was refused 12.8 MB, `EBUSY`, some 570 MB in use (6.18.71, 2026-12-23). Next: which lent
+      page blocks it, and for how long.
 - [ ] **A 4K60 play on the M20 without a stall of a second** (Medium): two were logged, 810 and 1264
       ms (6.18.71, 2026-12-23). Whether the decoder gives nothing or labwc shows nothing is not
       known.
