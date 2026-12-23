@@ -1,0 +1,60 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: retro98boy <retro98boy@qq.com>
+Date: Sat, 29 Aug 2026 15:59:16 +0800
+Subject: [PATCH 31/34] mmc: sdhci-of-dwcmshc: add RK3562 DLL settings
+
+Add a dedicated RK3562 match entry and per-SoC DLL configuration for the DesignWare MMC host. Use the vendor-derived HS200/HS400 tap values, dynamic DLL lock calibration, HS400 CMDOUT edge selection, and the RK3562 low-speed DLL bypass behavior while preserving the existing RK3576 calibration and other SoC paths.
+
+[ported to TVBian's 7.3 tree: on our per-SoC taps (mmc-sdhci-of-dwcmshc-rk3528-taps) in place of a second rockchip_emmc_data: the RK3562 entry with Rockchip's values, the RK3528's; the low-clock DLL bypass is not taken, as the RK3528 runs without it]
+---
+ drivers/mmc/host/sdhci-of-dwcmshc.c | 30 +++++++++++++++++++++++++++++
+ 1 file changed, 30 insertions(+)
+
+diff --git a/drivers/mmc/host/sdhci-of-dwcmshc.c b/drivers/mmc/host/sdhci-of-dwcmshc.c
+index ca45c897f..ad1bb494c 100644
+--- a/drivers/mmc/host/sdhci-of-dwcmshc.c
++++ b/drivers/mmc/host/sdhci-of-dwcmshc.c
+@@ -2210,6 +2210,32 @@ static const struct rockchip_pltfm_data sdhci_dwcmshc_rk3528_pdata = {
+ 	.revision = 1,
+ };
+ 
++/* RK3562 DLL settings from the Rockchip vendor driver. */
++static const struct rockchip_dll_taps rk3562_dll_taps = {
++	.hs200_txclk = 12,
++	.hs400_txclk = 6,
++	.hs400_cmdout = 6,
++	.strbin = 3,
++	.strbin_delay = 10,
++};
++
++static const struct rockchip_pltfm_data sdhci_dwcmshc_rk3562_pdata = {
++	.dwcmshc_pdata = {
++		.pdata = {
++			.ops = &sdhci_dwcmshc_rk35xx_ops,
++			.quirks = SDHCI_QUIRK_CAP_CLOCK_BASE_BROKEN |
++				  SDHCI_QUIRK_BROKEN_TIMEOUT_VAL,
++			.quirks2 = SDHCI_QUIRK2_PRESET_VALUE_BROKEN |
++				   SDHCI_QUIRK2_CLOCK_DIV_ZERO_BROKEN,
++		},
++		.cqhci_host_ops = &rk35xx_cqhci_ops,
++		.init = dwcmshc_rk35xx_init,
++		.postinit = dwcmshc_rk35xx_postinit,
++	},
++	.taps = &rk3562_dll_taps,
++	.revision = 1,
++};
++
+ /* HS400 taps from Rockchip's kernel; without them sustained HS400 I/O times out */
+ static const struct rockchip_dll_taps rk3576_dll_taps = {
+ 	.hs400_txclk = 7,
+@@ -2421,6 +2447,10 @@ static const struct of_device_id sdhci_dwcmshc_dt_ids[] = {
+ 		.compatible = "rockchip,rk3528-dwcmshc",
+ 		.data = &sdhci_dwcmshc_rk3528_pdata,
+ 	},
++	{
++		.compatible = "rockchip,rk3562-dwcmshc",
++		.data = &sdhci_dwcmshc_rk3562_pdata,
++	},
+ 	{
+ 		.compatible = "rockchip,rk3588-dwcmshc",
+ 		.data = &sdhci_dwcmshc_rk3588_pdata,

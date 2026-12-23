@@ -1,0 +1,69 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: crackerjacques <jack@supremeoverlordjabs.co>
+Date: Wed, 29 Jul 2026 19:19:21 +0200
+Subject: [PATCH 30/34] board: anbernic-rg-vita-pro - fix eMMC HS400 timeouts
+ (rk3576 DLL calibration)
+
+Add a dwcmshc patch that ports the vendor rk3576 HS400 DLL tap
+calibration (revision 1 only): read the locked DLL value from
+DLL_STATUS0 and feed it back as the tap-value select on every DLL clock
+line, use taps 7/7/5 and BOTH_CLK_EDGE on CMDOUT.
+Without it the mainline HS400 timing has almost no margin on this board.
+Under sustained I/O (kernel compile, large apt transaction) the eMMC
+stalls with "mmc0: Timeout waiting for hardware interrupt" on
+CMD13/CMD18/CMD24 and grinds to a halt. Forcing HS200 makes it vanish,
+which pins it on the HS400 timing rather than the card (pristine
+PRE_EOL/LIFE_TIME, clean fsck). With the calibration the card stays in
+HS400-ES at 200MHz and the timeouts are gone.
+
+[ported to TVBian's 7.3 tree: on our per-SoC taps (mmc-sdhci-of-dwcmshc-rk3528-taps): the RK3576 gets taps 7/7/5 and the lock value at HS400 alone, by a hs400_only flag; its receive clock also takes ORI_GATE, as the RK3528's]
+---
+ drivers/mmc/host/sdhci-of-dwcmshc.c | 14 ++++++++++++++
+ 1 file changed, 14 insertions(+)
+
+diff --git a/drivers/mmc/host/sdhci-of-dwcmshc.c b/drivers/mmc/host/sdhci-of-dwcmshc.c
+index 88668402f..ca45c897f 100644
+--- a/drivers/mmc/host/sdhci-of-dwcmshc.c
++++ b/drivers/mmc/host/sdhci-of-dwcmshc.c
+@@ -339,6 +339,8 @@ struct rockchip_dll_taps {
+ 	u8 hs400_cmdout;
+ 	u8 strbin;
+ 	u8 strbin_delay;
++	/* the taps and the lock value apply at HS400 alone */
++	bool hs400_only;
+ };
+ 
+ struct rockchip_pltfm_data {
+@@ -777,6 +779,9 @@ static void dwcmshc_rk3568_set_clock(struct sdhci_host *host, unsigned int clock
+ 	u32 extra, reg, tap_sel = 0;
+ 	int err;
+ 
++	if (taps && taps->hs400_only && host->mmc->ios.timing != MMC_TIMING_MMC_HS400)
++		taps = NULL;
++
+ 	host->mmc->actual_clock = 0;
+ 
+ 	if (clock == 0) {
+@@ -2205,6 +2210,14 @@ static const struct rockchip_pltfm_data sdhci_dwcmshc_rk3528_pdata = {
+ 	.revision = 1,
+ };
+ 
++/* HS400 taps from Rockchip's kernel; without them sustained HS400 I/O times out */
++static const struct rockchip_dll_taps rk3576_dll_taps = {
++	.hs400_txclk = 7,
++	.hs400_cmdout = 7,
++	.strbin = 5,
++	.hs400_only = true,
++};
++
+ static const struct rockchip_pltfm_data sdhci_dwcmshc_rk3576_pdata = {
+ 	.dwcmshc_pdata = {
+ 		.pdata = {
+@@ -2218,6 +2231,7 @@ static const struct rockchip_pltfm_data sdhci_dwcmshc_rk3576_pdata = {
+ 		.init = dwcmshc_rk35xx_init,
+ 		.postinit = dwcmshc_rk3576_postinit,
+ 	},
++	.taps = &rk3576_dll_taps,
+ 	.revision = 1,
+ };
+ 

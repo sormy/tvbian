@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: retro98boy <retro98boy@qq.com>
+Date: Sat, 24 Oct 2026 09:25:08 +0800
+Subject: [PATCH 28/34] media: rga: add RK3562 RGA2e support
+
+Add an RK3562-only RGA2e variant using slave command mode.
+Use the external IOMMU and reset command state between jobs.
+Support RGB and NV12/NV21 copies, scaling, conversion, rotation and mirroring.
+Map RGA2e mirror axes without changing older variants.
+
+[ported to TVBian's 7.3 tree: the RK3562 compatible on our RGA2E (media-rga-rk3528), which already drives this block through its external IOMMU with a watchdog and reset; Armbian's second rga2e_hw, slave command mode and mirror mapping (ours: media-rga-mirror-axes) not taken]
+---
+ drivers/media/platform/rockchip/rga/rga.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/drivers/media/platform/rockchip/rga/rga.c b/drivers/media/platform/rockchip/rga/rga.c
+index 7c9d93aad..9305d4449 100644
+--- a/drivers/media/platform/rockchip/rga/rga.c
++++ b/drivers/media/platform/rockchip/rga/rga.c
+@@ -994,6 +994,10 @@ static const struct dev_pm_ops rga_pm = {
+ };
+ 
+ static const struct of_device_id rockchip_rga_match[] = {
++	{
++		.compatible = "rockchip,rk3562-rga",
++		.data = &rga2e_hw,
++	},
+ 	{
+ 		.compatible = "rockchip,rk3528-rga",
+ 		.data = &rga2e_hw,

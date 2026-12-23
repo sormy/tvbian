@@ -186,6 +186,70 @@ reason = "stmmac carries on after a failed DMA reset: hides the fault"
 subject = "Workaround to make several broadcom bluetooth serdev devices work even without proper MAC address"
 reason = "drops the invalid-address quirk for every Broadcom Bluetooth chip"
 
+[[declined]]
+subject = "rockchip64-edge: disable hantro g1 h264 decoder on rk356x"
+reason = "breaks our behaviour: drops the working Hantro G1 H.264 decoder on RK3328/RK356x; decoder choice belongs to userspace"
+
+[[declined]]
+subject = "pmdomain: rockchip: manage the RK3576 NPU domain supply"
+reason = "needs the NPU v18 port, its own todo in docs/todo/adoption.md"
+
+[[declined]]
+subject = "dt-bindings: pwm: Add a new binding for rockchip,rk3576-pwm"
+reason = "linux/armbian/rockchip/rk3576-pwm-v5-with-fix-for-v7.2.patch in rk35xx-next2 series"
+
+[[declined]]
+subject = "accel/rocket: keep core slots stable across unbind and rebind"
+reason = "needs the NPU v18 port, its own todo in docs/todo/adoption.md; its slot fix (mail 1) applies to our v14 bug too"
+
+[[declined]]
+subject = "dt-bindings: npu: rockchip,rk3588-rknn-core: Add RK3568"
+reason = "needs the RK3568 rocket driver support (Add RK3568 SoC support), built on the NPU v18 port"
+
+[[declined]]
+subject = "arm64: dts: rockchip: rk356x: Add the NPU and its IOMMU"
+reason = "needs the RK3568 rocket driver support (Add RK3568 SoC support), built on the NPU v18 port"
+
+[[declined]]
+subject = "arm64: dts: rockchip: rk3568-rock-3b: Enable the NPU"
+reason = "needs the RK3568 rocket driver support (Add RK3568 SoC support), built on the NPU v18 port"
+
+[[declined]]
+subject = "arm64: dts: rockchip: rk356x: Use the RK3568 IOMMU compatible for the NPU MMU"
+reason = "needs the RK3568 rocket driver support (Add RK3568 SoC support), built on the NPU v18 port"
+
+[[declined]]
+subject = "accel: rocket: Introduce per-SoC rocket_soc_data"
+reason = "needs the NPU v18 port, its own todo in docs/todo/adoption.md"
+
+[[declined]]
+subject = "accel: rocket: Derive DMA width and core count from match data"
+reason = "needs the NPU v18 port, its own todo in docs/todo/adoption.md"
+
+[[declined]]
+subject = "accel: rocket: Add RK3568 SoC support"
+reason = "needs the NPU v18 port, its own todo in docs/todo/adoption.md"
+
+[[declined]]
+subject = "accel: rocket: Keep the IOMMU domain attached across jobs"
+reason = "needs the NPU v18 port, its own todo in docs/todo/adoption.md"
+
+[[declined]]
+subject = "accel: rocket: Count the RK3568 command stream in single entries"
+reason = "needs the NPU v18 port, its own todo in docs/todo/adoption.md"
+
+[[declined]]
+subject = "accel: rocket: Keep GEM buffer pages below 4 GiB on 32-bit NPU SoCs"
+reason = "needs the NPU v18 port, its own todo in docs/todo/adoption.md"
+
+[[declined]]
+subject = "accel: rocket: Change the NPU rate only between jobs"
+reason = "needs the NPU v18 port, its own todo in docs/todo/adoption.md (rocket_devfreq.c)"
+
+[[declined]]
+subject = "arm64: dts: rockchip: rk3566-radxa-zero-3: Enable the NPU"
+reason = "needs the RK3568 rocket driver support (Add RK3568 SoC support), built on the NPU v18 port"
+
 # amlogic
 [[declined]]
 subject = "LOCAL: set meson-gx cma pool to 512MB"

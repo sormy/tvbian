@@ -1,0 +1,170 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Ricardo Pardini <ricardo@pardini.net>
+Date: Tue, 15 Sep 2026 23:05:08 +0200
+Subject: [PATCH 13/34] dt-bindings: thermal: rockchip: Add RK3528 compatible
+
+The RK3528 TSADC has a single channel and needs the GRF to enable the
+sensor's analog part, like RK3568 does. Its calibration trim is stored
+in OTP and described per sensor, like RK3576.
+
+It also gates the sensor's analog part with a clock of its own, so
+describe a third clock for it.
+
+Signed-off-by: Ricardo Pardini <ricardo@pardini.net>
+
+thermal/drivers/rockchip: Support RK3528 SoC in the thermal driver:
+
+Add the conversion table, chip data and init sequence for the single
+TSADC channel on RK3528.
+
+The controller is the same generation as the one on RK3576, so the
+register access, alarm and tshut helpers are reused as-is. Two details
+differ: the sensor runs in Q mode, so the code is inverted against
+TSADCV3_Q_MAX_VAL before the OTP trim is applied, and the analog part
+is enabled through the VPU GRF rather than a dedicated register.
+
+RK3528 also gates the analog part with a clock of its own. Claim it as
+an optional clock, as leaving it disabled does not stop the sensor from
+converting, it just biases every reading low. On a Radxa E24C the
+readings come out about 9 degrees below what the vendor kernel, which
+enables all of the tsadc clocks, reports for the same load.
+
+Signed-off-by: Ricardo Pardini <ricardo@pardini.net>
+
+[ported to TVBian's 7.3 tree: the driver and node are our thermal-rk3528 and dt-bindings-rk3528; taken: the binding and the tsadc_tsen clock claim, which ours lacks]
+---
+ .../bindings/thermal/rockchip-thermal.yaml    | 32 ++++++++++++++++---
+ drivers/thermal/rockchip_thermal.c            | 19 +++++++++++
+ 2 files changed, 47 insertions(+), 4 deletions(-)
+
+diff --git a/Documentation/devicetree/bindings/thermal/rockchip-thermal.yaml b/Documentation/devicetree/bindings/thermal/rockchip-thermal.yaml
+index f623f1fd8..704ac08f6 100644
+--- a/Documentation/devicetree/bindings/thermal/rockchip-thermal.yaml
++++ b/Documentation/devicetree/bindings/thermal/rockchip-thermal.yaml
+@@ -21,6 +21,7 @@ properties:
+       - rockchip,rk3328-tsadc
+       - rockchip,rk3368-tsadc
+       - rockchip,rk3399-tsadc
++      - rockchip,rk3528-tsadc
+       - rockchip,rk3568-tsadc
+       - rockchip,rk3576-tsadc
+       - rockchip,rk3588-tsadc
+@@ -34,12 +35,11 @@ properties:
+ 
+   clocks:
+     minItems: 2
+-    maxItems: 2
++    maxItems: 3
+ 
+   clock-names:
+-    items:
+-      - const: tsadc
+-      - const: apb_pclk
++    minItems: 2
++    maxItems: 3
+ 
+   nvmem-cells:
+     items:
+@@ -120,6 +120,28 @@ required:
+   - resets
+ 
+ allOf:
++  - if:
++      properties:
++        compatible:
++          contains:
++            const: rockchip,rk3528-tsadc
++    then:
++      properties:
++        clocks:
++          minItems: 3
++        clock-names:
++          items:
++            - const: tsadc
++            - const: tsadc_tsen
++            - const: apb_pclk
++    else:
++      properties:
++        clocks:
++          maxItems: 2
++        clock-names:
++          items:
++            - const: tsadc
++            - const: apb_pclk
+   - if:
+       properties:
+         compatible:
+@@ -128,6 +150,7 @@ allOf:
+               - rockchip,px30-tsadc
+               - rockchip,rk3366-tsadc
+               - rockchip,rk3399-tsadc
++              - rockchip,rk3528-tsadc
+               - rockchip,rk3568-tsadc
+     then:
+       required:
+@@ -151,6 +174,7 @@ allOf:
+           compatible:
+             contains:
+               enum:
++                - rockchip,rk3528-tsadc
+                 - rockchip,rk3568-tsadc
+                 - rockchip,rk3576-tsadc
+     then:
+diff --git a/drivers/thermal/rockchip_thermal.c b/drivers/thermal/rockchip_thermal.c
+index e58199cc1..0eff38616 100644
+--- a/drivers/thermal/rockchip_thermal.c
++++ b/drivers/thermal/rockchip_thermal.c
+@@ -146,6 +146,7 @@ struct rockchip_thermal_sensor {
+  * @sensors: array of thermal sensors
+  * @clk: the controller clock is divided by the exteral 24MHz
+  * @pclk: the advanced peripherals bus clock
++ * @tsen_clk: the optional clock of the sensor's analog part
+  * @grf: the general register file will be used to do static set by software
+  * @regs: the base address of tsadc controller
+  * @trim_base: major component of sensor trim value, in Celsius
+@@ -165,6 +166,7 @@ struct rockchip_thermal_data {
+ 
+ 	struct clk *clk;
+ 	struct clk *pclk;
++	struct clk *tsen_clk;
+ 
+ 	struct regmap *grf;
+ 	void __iomem *regs;
+@@ -1889,6 +1891,15 @@ static int rockchip_thermal_probe(struct platform_device *pdev)
+ 		return dev_err_probe(&pdev->dev, PTR_ERR(thermal->pclk),
+ 				     "failed to get apb_pclk clock.\n");
+ 
++	/*
++	 * Some SoCs gate the sensor's analog part separately, and the readings
++	 * are off if it is left disabled.
++	 */
++	thermal->tsen_clk = devm_clk_get_optional_enabled(&pdev->dev, "tsadc_tsen");
++	if (IS_ERR(thermal->tsen_clk))
++		return dev_err_probe(&pdev->dev, PTR_ERR(thermal->tsen_clk),
++				     "failed to get tsadc_tsen clock.\n");
++
+ 	rockchip_thermal_reset_controller(thermal->reset);
+ 
+ 	error = rockchip_configure_from_dt(&pdev->dev, np, thermal);
+@@ -1968,6 +1979,7 @@ static int __maybe_unused rockchip_thermal_suspend(struct device *dev)
+ 
+ 	thermal->chip->control(thermal->regs, false);
+ 
++	clk_disable(thermal->tsen_clk);
+ 	clk_disable(thermal->pclk);
+ 	clk_disable(thermal->clk);
+ 
+@@ -1995,6 +2007,13 @@ static int __maybe_unused rockchip_thermal_resume(struct device *dev)
+ 		return error;
+ 	}
+ 
++	error = clk_enable(thermal->tsen_clk);
++	if (error) {
++		clk_disable(thermal->pclk);
++		clk_disable(thermal->clk);
++		return error;
++	}
++
+ 	rockchip_thermal_reset_controller(thermal->reset);
+ 
+ 	tsadc->initialize(thermal->grf, thermal->regs, thermal->tshut_polarity);
