@@ -2,10 +2,11 @@
 """Each installed browser playing synthetic clips on a box, as a file and through Media Source
 Extensions as video sites stream, at the window's size, in a site's small player, under a player's
 control bar, and in HTML full screen with that bar, entered by a key `wtype` presses: the screen's
-flips, the clock playback keeps, whether the video engine decoded the frames, the decoder WebKit
-made, and any underrun the display driver logged. Then a call between two peers in one
-page: its codec, the frames encoded and received, and whether the box's encoder encoded them. On a
-screen, a screenshot taken while a clip plays: it finishes, whatever the display's planes hold.
+flips, whether the clip's picture is on the screen, the clock playback keeps, whether the video
+engine decoded the frames, the decoder WebKit made, and any underrun the display driver logged. Then
+a call between two peers in one page: its codec, the frames encoded and received, and whether the
+box's encoder encoded them. On a screen, a screenshot taken while a clip plays: it finishes, whatever
+the display's planes hold.
 
 On the host:
   browser.py run --box root@<box> [--only REGEX] [--browsers falkon-wpe,chromium,...]
@@ -105,6 +106,16 @@ CAPTURE_CLIP = "h264-1080p60.mp4"
 DRI_STATES = "/sys/kernel/debug/dri/*/state"
 MODIFIER = re.compile(r"modifier=(0x[0-9a-f]+)")
 LINEAR = "0x0"
+# a video buffer in a plane's state, which lists a framebuffer only where the plane shows one
+VIDEO_BUFFER = re.compile(r"format=(NV|P0|YU)")
+# testsrc2's yellow, magenta and cyan bars, as (red, green, blue) near full or near none
+BARS = ((True, True, False), (True, False, True), (False, True, True))
+FULL_MIN, NONE_MAX = 200, 60
+# of each bar in the smallest player, 160 px wide, a tenth
+BAR_PIXELS_MIN = 250
+# labwc's while a screenshot is taken and a little after: a VA decoder opened under it writes linear
+CAPTURED_FLAG = "tvb-screen-captured"
+CAPTURED_FLAG_TIMEOUT_S = 10
 PASS_SHARE = 0.95
 # the video's layouts: the window's size, a site's small player, a player's control bar over the
 # video, and that player in HTML full screen
@@ -880,7 +891,17 @@ def play(
             query[f"{part}type"] = type
     if width == FULL_SCREEN and not shutil.which("wtype"):
         return "UNTESTED: no wtype to press the full-screen key: apt install wtype"
-    opened = open_page(server, user, home, browser, tag, "page.html", query)
+    shown: list[bool] = []
+
+    def looked_at() -> bool:
+        """Once the page has reported, its measured window over, and while it still plays."""
+        if tag not in server.reports:
+            return False
+        if server.screen and "error" not in server.reports[tag]:
+            shown.append(picture_shown(user, server.screen))
+        return True
+
+    opened = open_page(server, user, home, browser, tag, "page.html", query, looked_at)
     if opened.report is None:
         return f"failed: the page never reported; {last_line(opened.log)}"
     if "error" in opened.report:
@@ -904,6 +925,8 @@ def play(
     if opened.flips is None:
         return f"UNTESTED: no screen; {measured}"
     measured = f"{opened.flips:.1f} of {clip_rate(clip)} on screen, {measured}"
+    if shown == [False]:
+        return f"failed: no picture on the screen; {measured}"
     if opened.underruns:
         return f"failed: {measured}, the display underran ({opened.underruns} kernel messages)"
     if opened.flips < clip_rate(clip) * PASS_SHARE or clock < PASS_SHARE:
@@ -919,6 +942,37 @@ def plane_modifiers() -> str:
     return ", ".join(sorted(found - {LINEAR})) or "linear only"
 
 
+def grim(user: str, env: dict[str, str]) -> list[str]:
+    """A screenshot of the user's desktop, as a PPM on standard output."""
+    taken = ["runuser", "-u", user, "--", "env", *[f"{k}={v}" for k, v in env.items()]]
+    return taken + ["timeout", str(SCREENSHOT_TIMEOUT_S), "grim", "-t", "ppm", "-"]
+
+
+def shows_bars(ppm: bytes) -> bool:
+    """The clip's picture in a screenshot: enough pixels of each of three of its bars."""
+    pixels = ppm.split(b"\n", 3)[-1]
+    full = bytes(level >= FULL_MIN for level in range(256))
+    none = bytes(level <= NONE_MAX for level in range(256))
+    for bar in BARS:
+        matches = -1
+        for channel, lit in enumerate(bar):
+            near = pixels[channel::3].translate(full if lit else none)
+            matches &= int.from_bytes(near)
+        if matches.bit_count() < BAR_PIXELS_MIN:
+            return False
+    return True
+
+
+def picture_shown(user: str, screen: dict[str, str]) -> bool:
+    """The clip on the screen: on a display plane, which a screenshot misses, or drawn by the GPU."""
+    if any(VIDEO_BUFFER.search(s.read_text()) for s in Path("/").glob(DRI_STATES[1:])):
+        return True
+    shot = subprocess.run(grim(user, screen), capture_output=True)
+    flag = Path(screen["XDG_RUNTIME_DIR"]) / CAPTURED_FLAG
+    wait_for(lambda: not flag.exists(), CAPTURED_FLAG_TIMEOUT_S)
+    return shot.returncode == 0 and shows_bars(shot.stdout)
+
+
 def capture(server: Server, user: str, home: Path, browser: Browser, clip: Path) -> str:
     """A screenshot while the clip plays, as a stream or a screen recorder takes one."""
     screen = server.screen
@@ -930,11 +984,11 @@ def capture(server: Server, user: str, home: Path, browser: Browser, clip: Path)
     def screenshot() -> bool:
         if tag not in server.reports:
             return False
-        grim = ["runuser", "-u", user, "--", "env", *[f"{k}={v}" for k, v in screen.items()]]
-        grim += ["timeout", str(SCREENSHOT_TIMEOUT_S), "grim", "-t", "ppm", "-"]
         planes = plane_modifiers()
         start = time.monotonic()
-        done = subprocess.run(grim, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        done = subprocess.run(
+            grim(user, screen), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True
+        )
         took = time.monotonic() - start
         if done.returncode == 0:
             shot.append(f"pass: taken in {took:.1f} s, planes {planes}")

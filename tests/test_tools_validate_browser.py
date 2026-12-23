@@ -1,6 +1,7 @@
 """tools/validate/browser.py: the page server's ranges, reports and key requests, a clip's rate by
 its name, the clips a box lacks, what hides the desktop, a lock that ends a run, a screenshot
-taken during a play, the display's underrun messages, and which Falkon is ours."""
+taken during a play, the clip's picture in one, the display's underrun messages, and which Falkon is ours.
+"""
 
 from __future__ import annotations
 
@@ -186,6 +187,31 @@ class CaptureTest(unittest.TestCase):
         ]:
             with self.subTest(rc=rc, reported=reported):
                 self.assertEqual(self.verdict(reported, rc, seconds, stderr), expected)
+
+
+class PictureTest(unittest.TestCase):
+    GREEN_PAGE = bytes((0, 136, 0))
+    BARS = (bytes((255, 255, 0)), bytes((255, 0, 255)), bytes((0, 255, 255)))
+
+    def shot(self, *pixels: bytes) -> bytes:
+        return b"P6\n100 60\n255\n" + self.GREEN_PAGE * 3000 + b"".join(pixels)
+
+    def test_the_bars_of_the_clip_or_not(self) -> None:
+        enough, short = browser.BAR_PIXELS_MIN, browser.BAR_PIXELS_MIN - 1
+        yellow, magenta, cyan = self.BARS
+        for name, shot, expected in [
+            ("the clip", self.shot(yellow * enough, magenta * enough, cyan * enough), True),
+            (
+                "one bar too small",
+                self.shot(yellow * enough, magenta * enough, cyan * short),
+                False,
+            ),
+            ("a white rectangle", self.shot(b"\xff" * 9000), False),
+            ("a black rectangle", self.shot(bytes(9000)), False),
+            ("nothing", b"", False),
+        ]:
+            with self.subTest(name):
+                self.assertEqual(browser.shows_bars(shot), expected)
 
 
 class UnderrunsTest(unittest.TestCase):

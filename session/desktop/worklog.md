@@ -2309,3 +2309,13 @@ The screen's own reads count too. The bare page, flips a second, two interleaved
 | HEVC 1080p60  | 52.1, 52.1           | 54.3, 54.6         |
 | VP9 1080p60   | 52.3, 52.6           | 56.4, 55.9         |
 | HEVC 4K60     | 33 to 36 (earlier)   | 49.9               |
+
+`browser.py` now looks at the screen once a play's window is over: the video on a plane, or else
+three of testsrc2's bars in a screenshot. Chromium, HEVC, both boxes at 2256x1504, ten layouts each:
+
+| Clip         | H313, 6.18.70                         | M2 Plus, 6.1.172                     |
+| ------------ | ------------------------------------- | ------------------------------------ |
+| HEVC 1080p60 | file 51.0 to 53.7, MSE 58.0 to 59.9   | 59.7 to 60.0, one underrun at 160 px |
+| HEVC 4K60    | 20.6 to 43.0; no picture: 160px, page | 59.8 to 60.0; no picture: 160px      |
+
+The plays without a picture counted 22.5 to 60.0 flips a second.

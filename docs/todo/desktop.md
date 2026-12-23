@@ -94,16 +94,16 @@ The order to a desk worth announcing, each step done before the next:
       a person has seen the picture through the desktop's hole.
 - [ ] 👤 On the M20, with libliftoff on (`WLR_DRM_FORCE_LIBLIFTOFF=1` for labwc), a 1080p video in
       mpv full screen shows its picture, not black, and the pointer over it.
-- [ ] **Chromium's small 4K video shown on the H313** (High): a HEVC 4K video at half the width or
-      160 px is a white or black rectangle (6.18.70, 2026-12-22, seen in screenshots). DE33 shrinks
-      an AFBC picture only so far (`linux/tvbian/allwinner/0096`: 4K to about 1127 lines at
-      2256x1504), labwc gives one video a plane, and the Mali-G31 there has no AFBC. mpv goes linear
-      there since labwc `0003` and mpv `0002`; Chromium asks for no format in mid-play and gets AFBC
-      by a switch. Next: whether Chromium's decoder can be made to start anew as mpv's does.
+- [ ] **Chromium's 4K video shown where no plane takes it** (High): `browser.py` finds no picture
+      for HEVC 4K60 on the H313 in the 160 px player and in the `page` layout, a video inside a web
+      page, and on the M2 Plus (6.1.172) in the 160 px player, as a file and by MSE (2026-12-22). An
+      AFBC picture needs a plane, which shrinks it only so far: DE33 4K to about 1127 lines at
+      2256x1504 (`linux/tvbian/allwinner/0096`), VOP2's Cluster 8 times. Neither GPU draws AFBC, and
+      labwc gives one video a plane. mpv goes linear there since labwc `0003` and mpv `0002`;
+      Chromium asks for no format in mid-play and gets AFBC by a switch. Next: whether Chromium's
+      decoder can be made to start anew as mpv's does.
 - [ ] 👤 **mpv's 4K in AFBC seen by a person on the H313** (Medium): full screen, to a small window
       and back: the picture whole, gone for no more than about 2 s as it shrinks.
-- [ ] **`browser.py` sees the picture, not only the flips**: it gave those white rectangles 48 to 55
-      of 60 on screen.
 - [ ] **Chromium's 1080p60 on the H313 on every refresh**: H.264 shows 48 to 51 of 60 in each of
       `browser.py`'s ten layouts (6.18.70, 2026-12-22), all 60 decoded, where mpv shows 59.8 on the
       same screen. About 7 frames a second come one refresh late, with 31 % of the CPU idle.
@@ -113,8 +113,9 @@ The order to a desk worth announcing, each step done before the next:
       track), the CPU's governor, its display threads' priority, nor a copied picture. No step of
       its own is longer in linear than in AFBC (52 against 57 for HEVC): the slow tenth of all of
       them is, as memory runs short, and a smaller screen helps: at 1920x1080 H.264 shows 52, HEVC
-      54, VP9 56, and HEVC 4K60 50 where 2256x1504 gives 34. Next: whether Chromium can draw earlier
-      in the refresh, its draw now ending a few ms before it.
+      54, VP9 56, and HEVC 4K60 50 where 2256x1504 gives 34. By MSE, as sites stream, HEVC 1080p60
+      shows 58 to 60 there in all five layouts where the file shows 51 to 54, unexplained. Next:
+      whether Chromium can draw earlier in the refresh, its draw now ending a few ms before it.
 - [ ] **HEVC 4K60 on the H313 without drops**: on a plane, `desktop.py` drops 388 of 600; the engine
       decodes it at 60 fps to null, Cedrus's H616 rate of 624 MHz, Allwinner's own for this engine
       and past the manual's 600 MHz PLL range: no headroom in the clock. What else each frame costs
