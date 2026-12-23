@@ -106,10 +106,14 @@ The order to a desk worth announcing, each step done before the next:
       of 60 on screen.
 - [ ] **Chromium's 1080p60 on the H313 on every refresh**: H.264 shows 48 to 51 of 60 in each of
       `browser.py`'s ten layouts (6.18.70, 2026-12-22), all 60 decoded, where mpv shows 59.8 on the
-      same screen. About 7 frames a second come one refresh late, with 31 % of the CPU idle. Not the
-      sound (52.7 without its track) nor the CPU's governor (`performance` the same). HEVC 4K60
-      without sound stops at 47 with 21 % idle, perhaps for the same reason. Next: a Chromium trace,
-      to see which step a late frame waits on.
+      same screen. About 7 frames a second come one refresh late, with 31 % of the CPU idle.
+      Chromium has the frame but does not draw it: two are in flight already (`Swap throttled`,
+      `max_pending_swaps` 2), each taking about 25 ms from draw to acknowledged, in one of ten far
+      longer. Three in flight crash its GPU process and give 52. Not the sound (52.7 without its
+      track), the CPU's governor, its display threads' priority, nor a copied picture. In AFBC the
+      same 1080p60 HEVC showed 57, linear 52. HEVC 4K60 without sound stops at 47 with 21 % idle,
+      perhaps for the same reason. Next: the trace of AFBC beside linear, to see which step is
+      longer.
 - [ ] **HEVC 4K60 on the H313 without drops**: on a plane, `desktop.py` drops 388 of 600; the engine
       decodes it at 60 fps to null, Cedrus's H616 rate of 624 MHz, Allwinner's own for this engine
       and past the manual's 600 MHz PLL range: no headroom in the clock. What else each frame costs

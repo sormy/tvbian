@@ -2264,3 +2264,28 @@ The first mpv `0002` started its decoder before the seek: VP9 4K30 fell back to 
 Plus nothing switches: the MPP backend refuses the modifier. Its VP9 4K60, six plays each, dropped
 95 to 211 of 600 with the old labwc and mpv and 153 to 192 with the new, all in the first 2 to 5 s.
 labwc's test there takes 33 ms, once a video.
+
+## 2026-12-22: why Chromium's 1080p60 is late on the H313
+
+A `--trace-startup` of the bare page with the kernel's flips on the same clock, H.264 1080p60, 6 s,
+the trace itself lowering it to 36 a second. 232 times Chromium marked `Swap throttled`, two swaps
+pending of two. By the trace, median and 90th percentile:
+
+| Step                                   | ms         |
+| -------------------------------------- | ---------- |
+| draw to the Wayland commit             | 8.3, 18.7  |
+| commit to the next flip                | 9.7, 19.2  |
+| commit to the swap acknowledged        | 13.3, 30.7 |
+| flip to the presentation feedback read | 3.5, 9.8   |
+
+What did not close it, bare page, flips a second:
+
+| Change                                                                   | With                                        | Without                |
+| ------------------------------------------------------------------------ | ------------------------------------------- | ---------------------- |
+| Limit of 3: `mov w0, #3` at `0xd7f0de4` of 156.0.8078.159, by bind mount | 52.1; then GPU process crashes, 3.6 and 4.0 | 49.9, 50.4, 50.4       |
+| The same, HEVC 4K60                                                      | crashed; 32.2                               | 33.1, 35.9             |
+| labwc and Chromium's display threads at nice -10                         | 49.5, 48.3, 49.8                            | 48.7, 50.6, 50.6, 50.8 |
+
+`perf` over a linear HEVC 1080p60 play finds no hot function: `memcpy` 3 % in all, the kernel 40 %,
+in thread switches. No switch in this Chromium sets the limit but `--double-buffer-compositing`,
+which lowers it.
