@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 04:00:00 -0500
+Subject: [PATCH] drm/meson: take framebuffers as tall as a canvas
+
+The planes read their buffers through the DMC canvas table, whose height
+field is 13 bits: 8191 lines. Capping framebuffers at the tallest mode
+refuses a buffer taller than the screen, which a client scrolls through
+by moving the plane's source window instead of redrawing. Allow what a
+canvas holds; modes are still bounded by the encoders.
+
+On a GXL board, 3840-wide XRGB buffers of 4096 and 8191 lines were set at
+offsets down to their last screen with 60 vblanks a second at 2160p60;
+one of 8192 lines is refused.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ drivers/gpu/drm/meson/meson_drv.c | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/gpu/drm/meson/meson_drv.c b/drivers/gpu/drm/meson/meson_drv.c
+--- a/drivers/gpu/drm/meson/meson_drv.c
++++ b/drivers/gpu/drm/meson/meson_drv.c
+@@ -40,6 +40,9 @@
+ #include "meson_vpp.h"
+ #include "meson_rdma.h"
+ 
++/* A scanout buffer's height is a canvas's: 13 bits in DMC_CAV_LUT_DATAH */
++#define MESON_FB_MAX_HEIGHT 8191
++
+ #define DRIVER_NAME "meson"
+ #define DRIVER_DESC "Amlogic Meson DRM driver"
+ 
+@@ -286,7 +289,7 @@
+ 	if (ret)
+ 		goto free_canvas_vd1_2;
+ 	drm->mode_config.max_width = 3840;
+-	drm->mode_config.max_height = 2160;
++	drm->mode_config.max_height = MESON_FB_MAX_HEIGHT;
+ 	drm->mode_config.funcs = &meson_mode_config_funcs;
+ 	drm->mode_config.helper_private	= &meson_mode_config_helpers;
+ 
+-- 
+2.47.0

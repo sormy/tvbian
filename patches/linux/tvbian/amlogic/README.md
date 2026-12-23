@@ -17,6 +17,7 @@ A row naming Armbian's or LibreELEC's patch points at `../../armbian/amlogic/` o
 | `0012`                                                | AIU: IEC958 subframes to HDMI over I2S            | not sent; `7.3/` for 7.3                         |
 | `0013`                                                | `card-utils`: the card from the device at remove  | not sent; both kernels                           |
 | `0014`                                                | `gxbb`: both Mali branches on while the mux moves | not sent; both kernels                           |
+| `0015`                                                | `meson_drv`: framebuffers as tall as a canvas     | not sent; both kernels                           |
 | `general-drm-dw-hdmi-call-hdmi_set_cts_n-after-clock` | `dw-hdmi`: audio CTS/N once its clock runs        | Armbian `meson64`                                |
 | `general-irqchip-meson-gpio-allow-wakeup`             | `meson-gpio`: a GPIO interrupt wakes the system   | Armbian `meson64`                                |
 
@@ -83,6 +84,15 @@ Lima is runtime-suspended, both branches are gated, the switch never completes, 
 panics with an asynchronous SError in `lima_pmu_resume()`. `0014` sets `CLK_OPS_PARENT_ENABLE`, so
 the clock core runs both branches around the switch. `g12a.c`'s Mali mux has the same flags; no box
 of ours runs it.
+
+## 0015
+
+The planes read through the DMC canvas table, whose height field is 13 bits, so a scanout buffer can
+be 8191 lines; meson-drm capped it at the 2160 of the tallest mode. A client scrolls a picture
+taller than the screen by moving the plane's source window, without redrawing: on the M20 a
+3776-line picture scrolled at 16.6 ms a frame, 0% past a refresh, against 50 ms redrawn. Buffers of
+4096 and 8191 lines set at offsets down to their last screen kept 60 vblanks a second, and one of
+8192 is refused, on 6.18 and 7.3 (2026-12-23).
 
 ## Imported
 
