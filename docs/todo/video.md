@@ -40,7 +40,9 @@ FFmpeg's, and what no chip has measured yet.
 - [ ] next2's encoder takes HEVC past 5120x2880: its cap followed MPP's wide encodes garbling, which
       was MPP's line buffer sized short; whether the mainline driver sizes it the same way is
       unknown.
-- [ ] AFBC and the ½ picture together: MPP stalls asked for both.
+- [ ] AFBC and the ½ picture together in FFmpeg: MPP does both on the RK3528, H.264, HEVC and VP9 at
+      4K at full rate (3518D, 6.1.172, 2026-12-23); `rkmppdec` refuses it, as they stalled on
+      2026-10-31. In 10 bits our MPP patch `0005` leaves the ½ picture out.
 - [ ] The ½ picture against RGA2 scaling a full decode, at 4K HEVC.
 - [ ] RGA in FFmpeg: `jellyfin-ffmpeg`'s `scale_rkrga`, `vpp_rkrga` and `overlay_rkrga` scale and
       convert on the RGA, not the CPU, for a player the decoder's ½ picture does not fit.

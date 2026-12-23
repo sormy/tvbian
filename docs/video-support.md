@@ -196,7 +196,8 @@ less `CmaFree` from `/proc/meminfo`, which counts page cache in the pool too.
 
 1. Refused today, the decoder shrinking the video instead; the hardware shrinks them cleanly to
    about 1.7×.
-2. MPP stalls asked for both, so it is not asked: shrunk frames come uncompressed, with a warning.
+2. The shrunk picture is never compressed. The RK3528's decoder writes it beside a compressed one of
+   full size (H.264, HEVC and VP9 in 8 bits, 2026-12-23), but our FFmpeg asks for one of them alone.
 3. Decoded frames reach the display driver; nothing has been shown on a screen yet.
 
 A video larger than the screen comes either shrunk while decoding, as plain frames, or compressed at
