@@ -105,8 +105,8 @@ Sent to `armbian/linux-rockchip`, all closed without merging:
 ## From ophub's trees
 
 `ophub/` holds fixes from ophub's `unifreq/linux-6.1.y-rockchip` and `-6.12.y-rockchip`, as their
-authors wrote them, in those trees' order; both kernels take them, and `ophub/6.12/` holds the one
-that differs on 6.12. The `video-rockchip-mpp-*` fixes are Rockchip's own, not yet in its public
+authors wrote them, in those trees' order; both kernels take them, and `ophub/6.12/` holds those
+that differ on 6.12. The `video-rockchip-mpp-*` fixes are Rockchip's own, not yet in its public
 `develop` branches: each is dropped once `develop` carries it. ✅ 2026-12-22 on the M2 Plus, 6.1 and
 6.12: `video.py run --suite decode` finds nothing worse than the released kernels.
 
@@ -125,6 +125,12 @@ that differs on 6.12. The `video-rockchip-mpp-*` fixes are Rockchip's own, not y
 | `video-rockchip-mpp-fix-buffer-bound-checks-in-fd-translate`            | buffer bounds unchecked translating fds                                |
 | `video-rockchip-mpp-fix-double-free-on-concurrent-get-result`           | a double free on concurrent results                                    |
 | `video-rockchip-mpp-fix-over-strict-offset-bound-check-in-fd-translate` | the previous fix's bound one too strict                                |
+| `video-rockchip-mpp-validate-rcb-elements-from-userspace`               | a heap write past `task->reg` through a user's RCB index               |
+| `video-rockchip-mpp-remove-session-trans-table-override`                | a user's own translation table, unchecked: the ioctl refused           |
+| `video-rockchip-mpp-remove-unvalidated-grf-write-of-init-driver-data`   | any user's write to GRF 0x5d8: the ioctl refused                       |
+| `video-rockchip-mpp-allow-unlimited-segment-size-for-dma-mapping`       | an import over 64 KiB split, its size under-recorded                   |
+| `video-rockchip-mpp-fix-oob-read-of-trans-table-on-invalid-fmt`         | a table read past its end on a bad format; `6.12/…`                    |
+| `video-rockchip-mpp-restrict-session-info-procfs-nodes-to-root`         | IOVA layout readable by any user in procfs                             |
 | `mmc-dw-mmc-rockchip-add-rk3528-compatible-and-fix-f-min`               | an RK3528 ID clock under 375 kHz; phases stale after warm reboot (6.1) |
 
 `mmc-dw-mmc-rockchip-add-rk3528-compatible-and-fix-f-min` is ophub's own. ✅ 2026-12-22 on the M2

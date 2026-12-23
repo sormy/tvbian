@@ -1,0 +1,763 @@
+From 556c333be5b0b9b88108b3ef7521df12189fa17c Mon Sep 17 00:00:00 2001
+From: Yandong Lin <yandong.lin@rock-chips.com>
+Date: Tue, 29 Sep 2026 14:52:58 +0800
+Subject: [PATCH] video: rockchip: mpp: Fix OOB read of trans table on invalid
+ fmt
+
+The format read from the hardware registers is 1 or 2 bits wide
+depending on the SoC. Combined with the per-class base format an OSD
+class could produce formats like 0x1003, one past the last entry of
+the trans_rkvenc_* tables, whose size is derived from the highest
+designated initializer. Reading count/table past the array yields a
+garbage pointer that is dereferenced as the translation table.
+
+Densify the format id layout: keep the codec select in the low bits
+(matching the hardware register field) and change the OSD base from
+0x1000 to a single flag bit, so the tables only hold 7 entries each
+instead of spanning a 4099 entry sparse array (~64KB per table of
+mostly zeros). The format composition changes from an addition to a
+bitwise OR. A raw task format beyond the codec field (which would alias the
+OSD flag bit), a composed format beyond RKVENC_FMT_BUTT, or one
+without a table is rejected before it indexes the table.
+
+Also check the format register offset against the class register
+buffer in rkvenc_task_get_format() - evaluated in size_t so a base
+below the class start cannot wrap - and validate the bitpos/bitlen
+window so the shift cannot read past the register. Free the
+per-class register buffers when the format probing fails; that
+error path jumped straight to free_task and leaked the buffers
+allocated during message extraction.
+
+The format register value also indexes the per-variant trans_info
+array of rkvdec2, vdpu1, vdpu2 and rkvdec without any bound check:
+rkvdec2 keeps 10 bits of the format field (fmt up to 1023 against
+tables of 2 to 5 entries), vdpu1/vdpu2 keep 4 bits (up to 15 against
+12 entries) and rkvdec 2 bits (fmt 3 against a 3 entry table). Give
+the sparsely initialized trans arrays an explicit size so every fmt
+below the format count is in bounds and the holes are zeroed, reject
+fmt values beyond it at the call sites, and reject formats without a
+translation table in mpp_translate_reg_address() itself.
+
+The table is now selected by the caller and handed to
+mpp_translate_reg_address() as a struct mpp_trans_info pointer, so the
+function no longer resolves the table from the format index and the
+callers that walk the table afterwards for their offset info reuse the
+same lookup.
+
+Change-Id: I6747a3ff37b44ba476207f785407e972ce501653
+Signed-off-by: Yandong Lin <yandong.lin@rock-chips.com>
+---
+ drivers/video/rockchip/mpp/mpp_av1dec.c  |   4 +-
+ drivers/video/rockchip/mpp/mpp_common.c  |  15 +--
+ drivers/video/rockchip/mpp/mpp_common.h  |   3 +-
+ drivers/video/rockchip/mpp/mpp_jpgdec.c  |   7 +-
+ drivers/video/rockchip/mpp/mpp_jpgenc.c  |   7 +-
+ drivers/video/rockchip/mpp/mpp_rkvdec.c  |  12 +-
+ drivers/video/rockchip/mpp/mpp_rkvdec2.c |  16 ++-
+ drivers/video/rockchip/mpp/mpp_rkvdec2.h |   1 +
+ drivers/video/rockchip/mpp/mpp_rkvenc.c  |   8 +-
+ drivers/video/rockchip/mpp/mpp_rkvenc2.c | 160 +++++++++++++++++++++--
+ drivers/video/rockchip/mpp/mpp_vdpp.c    |   7 +-
+ drivers/video/rockchip/mpp/mpp_vdpu1.c   |  10 +-
+ drivers/video/rockchip/mpp/mpp_vdpu2.c   |  10 +-
+ drivers/video/rockchip/mpp/mpp_vepu1.c   |  10 +-
+ drivers/video/rockchip/mpp/mpp_vepu2.c   |  10 +-
+ 15 files changed, 239 insertions(+), 41 deletions(-)
+
+diff --git a/drivers/video/rockchip/mpp/mpp_av1dec.c b/drivers/video/rockchip/mpp/mpp_av1dec.c
+index 2c2a9f6851..eae14748d2 100644
+--- a/drivers/video/rockchip/mpp/mpp_av1dec.c
++++ b/drivers/video/rockchip/mpp/mpp_av1dec.c
+@@ -463,7 +463,9 @@ static void *av1dec_alloc_task(struct mpp_session *session,
+ 					continue;
+ 
+ 				region_from = mpp_task->mem_count;
+-				ret = mpp_translate_reg_address(session, mpp_task, fmt, reg, NULL);
++				ret = mpp_translate_reg_address(session, mpp_task,
++								&mpp->var->trans_info[fmt],
++								reg, NULL);
+ 				if (ret)
+ 					goto fail;
+ 
+diff --git a/drivers/video/rockchip/mpp/mpp_common.c b/drivers/video/rockchip/mpp/mpp_common.c
+index 8adebb3dee..0b530759ea 100644
+--- a/drivers/video/rockchip/mpp/mpp_common.c
++++ b/drivers/video/rockchip/mpp/mpp_common.c
+@@ -1936,24 +1936,23 @@ mpp_task_attach_fd(struct mpp_task *task, int fd)
+ }
+ 
+ int mpp_translate_reg_address(struct mpp_session *session,
+-			      struct mpp_task *task, int fmt,
++			      struct mpp_task *task,
++			      struct mpp_trans_info *trans,
+ 			      u32 *reg, struct reg_offset_info *off_inf)
+ {
+ 	int i;
+ 	int cnt;
+ 	const u16 *tbl;
+-	struct mpp_trans_info *trans_info;
+-	struct mpp_dev *mpp;
+ 
+ 	mpp_debug_enter();
+ 
+-	mpp = mpp_get_task_used_device(task, session);
+-	if (!mpp)
++	if (!trans)
+ 		return -EINVAL;
+ 
+-	trans_info = mpp->var->trans_info;
+-	cnt = trans_info[fmt].count;
+-	tbl = trans_info[fmt].table;
++	cnt = trans->count;
++	tbl = trans->table;
++	if (!tbl || !cnt)
++		return -EINVAL;
+ 
+ 	for (i = 0; i < cnt; i++) {
+ 		int usr_fd;
+diff --git a/drivers/video/rockchip/mpp/mpp_common.h b/drivers/video/rockchip/mpp/mpp_common.h
+index d818ae6ff8..f1af58f28f 100644
+--- a/drivers/video/rockchip/mpp/mpp_common.h
++++ b/drivers/video/rockchip/mpp/mpp_common.h
+@@ -629,7 +629,8 @@ struct mpp_taskqueue *mpp_taskqueue_init(struct device *dev);
+ struct mpp_mem_region *
+ mpp_task_attach_fd(struct mpp_task *task, int fd);
+ int mpp_translate_reg_address(struct mpp_session *session,
+-			      struct mpp_task *task, int fmt,
++			      struct mpp_task *task,
++			      struct mpp_trans_info *trans,
+ 			      u32 *reg, struct reg_offset_info *off_inf);
+ 
+ struct mpp_mem_region *
+diff --git a/drivers/video/rockchip/mpp/mpp_jpgdec.c b/drivers/video/rockchip/mpp/mpp_jpgdec.c
+index 83973ae4df..a6c13af66f 100644
+--- a/drivers/video/rockchip/mpp/mpp_jpgdec.c
++++ b/drivers/video/rockchip/mpp/mpp_jpgdec.c
+@@ -169,9 +169,14 @@ static int jpgdec_process_reg_fd(struct mpp_session *session,
+ 				 struct jpgdec_task *task,
+ 				 struct mpp_task_msgs *msgs)
+ {
++	struct mpp_dev *mpp = mpp_get_task_used_device(&task->mpp_task, session);
++
++	if (!mpp)
++		return -EINVAL;
+ 
+ 	return mpp_translate_reg_address(session, &task->mpp_task,
+-					JPEGDEC_FMT_DEFAULT, task->reg, &task->off_inf);
++					&mpp->var->trans_info[JPEGDEC_FMT_DEFAULT],
++					task->reg, &task->off_inf);
+ }
+ 
+ static int jpgdec_extract_task_msg(struct jpgdec_task *task,
+diff --git a/drivers/video/rockchip/mpp/mpp_jpgenc.c b/drivers/video/rockchip/mpp/mpp_jpgenc.c
+index 402b3c7fc7..83c38f2d36 100644
+--- a/drivers/video/rockchip/mpp/mpp_jpgenc.c
++++ b/drivers/video/rockchip/mpp/mpp_jpgenc.c
+@@ -165,9 +165,14 @@ static struct mpp_trans_info jpgenc_v1_trans[] = {
+ 
+ static int jpgenc_process_reg_fd(struct mpp_session *session, struct jpgenc_task *task)
+ {
++	struct mpp_dev *mpp = mpp_get_task_used_device(&task->mpp_task, session);
++
++	if (!mpp)
++		return -EINVAL;
+ 
+ 	return mpp_translate_reg_address(session, &task->mpp_task,
+-					JPGENC_FMT_DEFAULT, task->reg, &task->off_inf);
++					&mpp->var->trans_info[JPGENC_FMT_DEFAULT],
++					task->reg, &task->off_inf);
+ }
+ 
+ static int jpgenc_extract_task_msg(struct jpgenc_task *task, struct mpp_task_msgs *msgs)
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvdec.c b/drivers/video/rockchip/mpp/mpp_rkvdec.c
+index 1310c34e35..efbbd3ec1f 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvdec.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvdec.c
+@@ -87,6 +87,7 @@
+ #define RKVDEC_FMT_H265D		(0)
+ #define RKVDEC_FMT_H264D		(1)
+ #define RKVDEC_FMT_VP9D			(2)
++#define RKVDEC_V1_FMT_BUTT		(3)
+ 
+ #define RKVDEC_REG_RLC_BASE		0x010
+ #define RKVDEC_REG_RLC_BASE_INDEX	(4)
+@@ -232,14 +233,14 @@ static const u16 trans_tbl_vp9d[] = {
+ 	4, 6, 7, 11, 12, 13, 14, 15, 16
+ };
+ 
+-static struct mpp_trans_info rk_hevcdec_trans[] = {
++static struct mpp_trans_info rk_hevcdec_trans[RKVDEC_V1_FMT_BUTT] = {
+ 	[RKVDEC_FMT_H265D] = {
+ 		.count = ARRAY_SIZE(trans_tbl_h265d),
+ 		.table = trans_tbl_h265d,
+ 	},
+ };
+ 
+-static struct mpp_trans_info rkvdec_v1_trans[] = {
++static struct mpp_trans_info rkvdec_v1_trans[RKVDEC_V1_FMT_BUTT] = {
+ 	[RKVDEC_FMT_H265D] = {
+ 		.count = ARRAY_SIZE(trans_tbl_h265d),
+ 		.table = trans_tbl_h265d,
+@@ -613,8 +614,12 @@ static int rkvdec_process_reg_fd(struct mpp_session *session,
+ 				 struct rkvdec_task *task,
+ 				 struct mpp_task_msgs *msgs)
+ {
++	struct mpp_dev *mpp = mpp_get_task_used_device(&task->mpp_task, session);
+ 	u32 fmt = RKVDEC_GET_FORMAT(task->reg[RKVDEC_REG_SYS_CTRL_INDEX]);
+ 
++	if (!mpp || fmt >= RKVDEC_V1_FMT_BUTT)
++		return -EINVAL;
++
+ 	/*
+ 	 * special offset scale case
+ 	 *
+@@ -660,7 +665,8 @@ static int rkvdec_process_reg_fd(struct mpp_session *session,
+ 	}
+ 
+ 	return mpp_translate_reg_address(session, &task->mpp_task,
+-					fmt, task->reg, &task->off_inf);
++					&mpp->var->trans_info[fmt],
++					task->reg, &task->off_inf);
+ }
+ 
+ static int rkvdec_extract_task_msg(struct rkvdec_task *task,
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvdec2.c b/drivers/video/rockchip/mpp/mpp_rkvdec2.c
+index 9bc2516acf..f883b5da87 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvdec2.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvdec2.c
+@@ -129,7 +129,7 @@ static const u16 trans_tbl_avs2d[] = {
+ 	192, 193, 194, 195, 196, 197, 198, 199
+ };
+ 
+-static struct mpp_trans_info rkvdec_v2_trans[] = {
++static struct mpp_trans_info rkvdec_v2_trans[RKVDEC_FMT_BUTT] = {
+ 	[RKVDEC_FMT_H265D] = {
+ 		.count = ARRAY_SIZE(trans_tbl_h265d),
+ 		.table = trans_tbl_h265d,
+@@ -191,7 +191,7 @@ static const u16 trans_vdpu383_tbl_av1d[] = {
+ 	222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232
+ };
+ 
+-static struct mpp_trans_info rkvdec_vdpu383_trans[] = {
++static struct mpp_trans_info rkvdec_vdpu383_trans[RKVDEC_FMT_BUTT] = {
+ 	[RKVDEC_FMT_H265D] = {
+ 		.count = ARRAY_SIZE(trans_vdpu383_tbl_h265d),
+ 		.table = trans_vdpu383_tbl_h265d,
+@@ -243,7 +243,7 @@ static const u16 trans_vdpu384a_tbl_h264d[] = {
+ 	222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232
+ };
+ 
+-static struct mpp_trans_info rkvdec_vdpu384a_trans[] = {
++static struct mpp_trans_info rkvdec_vdpu384a_trans[RKVDEC_FMT_BUTT] = {
+ 	[RKVDEC_FMT_H265D] = {
+ 		.count = ARRAY_SIZE(trans_vdpu384a_tbl_h265d),
+ 		.table = trans_vdpu384a_tbl_h265d,
+@@ -270,7 +270,7 @@ static const u16 trans_vdpu384b_tbl_gen[] = {
+ 	222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232
+ };
+ 
+-static struct mpp_trans_info rkvdec_vdpu384b_trans[] = {
++static struct mpp_trans_info rkvdec_vdpu384b_trans[RKVDEC_FMT_BUTT] = {
+ 	[RKVDEC_FMT_H265D] = {
+ 		.count = ARRAY_SIZE(trans_vdpu384b_tbl_gen),
+ 		.table = trans_vdpu384b_tbl_gen,
+@@ -463,8 +463,14 @@ int rkvdec2_task_init(struct mpp_dev *mpp, struct mpp_session *session,
+ 		int reg_fmt = mpp_task->hw_info->reg_fmt;
+ 		u32 fmt = RKVDEC_GET_FORMAT(task->reg[reg_fmt]);
+ 
++		if (fmt >= RKVDEC_FMT_BUTT) {
++			mpp_err("invalid fmt %u\n", fmt);
++			ret = -EINVAL;
++			goto fail;
++		}
+ 		ret = mpp_translate_reg_address(session, mpp_task,
+-						fmt, task->reg, &task->off_inf);
++						&mpp->var->trans_info[fmt],
++						task->reg, &task->off_inf);
+ 		if (ret)
+ 			goto fail;
+ 	}
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvdec2.h b/drivers/video/rockchip/mpp/mpp_rkvdec2.h
+index 1d14d18493..7f3ffb81c7 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvdec2.h
++++ b/drivers/video/rockchip/mpp/mpp_rkvdec2.h
+@@ -102,6 +102,7 @@ enum RKVDEC_FMT {
+ 	RKVDEC_FMT_VP9D		= 2,
+ 	RKVDEC_FMT_AVS2		= 3,
+ 	RKVDEC_FMT_AV1D		= 4,
++	RKVDEC_FMT_BUTT,
+ };
+ 
+ #define RKVDEC_MAX_RCB_NUM		(16)
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvenc.c b/drivers/video/rockchip/mpp/mpp_rkvenc.c
+index 8e3b71fc45..bb474938a4 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvenc.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvenc.c
+@@ -238,7 +238,7 @@ static const u16 trans_tbl_h265e[] = {
+ 	126, 127, 128, 129, 130, 131, 95, 96
+ };
+ 
+-static struct mpp_trans_info trans_rk_rkvenc[] = {
++static struct mpp_trans_info trans_rk_rkvenc[RKVENC_FMT_BUTT] = {
+ 	[RKVENC_FMT_H264E] = {
+ 		.count = ARRAY_SIZE(trans_tbl_h264e),
+ 		.table = trans_tbl_h264e,
+@@ -348,10 +348,12 @@ static void *rkvenc_alloc_task(struct mpp_session *session,
+ 	if (ret)
+ 		goto fail;
+ 	task->fmt = RKVENC_GET_FORMAT(task->reg[RKVENC_ENC_PIC_INDEX]);
++	if (task->fmt >= RKVENC_FMT_BUTT)
++		goto fail;
+ 	/* process fd in register */
+ 	if (!(msgs->flags & MPP_FLAGS_REG_FD_NO_TRANS)) {
+-		ret = mpp_translate_reg_address(session,
+-						mpp_task, task->fmt,
++		ret = mpp_translate_reg_address(session, mpp_task,
++						&mpp->var->trans_info[task->fmt],
+ 						task->reg, &task->off_inf);
+ 		if (ret)
+ 			goto fail;
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvenc2.c b/drivers/video/rockchip/mpp/mpp_rkvenc2.c
+index e6a3424273..b38624f5ce 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvenc2.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvenc2.c
+@@ -68,7 +68,8 @@ enum RKVENC_FORMAT_TYPE {
+ 	RKVENC_FMT_H265E	= RKVENC_FMT_BASE + 1,
+ 	RKVENC_FMT_JPEGE	= RKVENC_FMT_BASE + 2,
+ 
+-	RKVENC_FMT_OSD_BASE	= 0x1000,
++	/* flag bit for the OSD variants, keeps the id layout dense */
++	RKVENC_FMT_OSD_BASE	= 0x0004,
+ 	RKVENC_FMT_H264E_OSD	= RKVENC_FMT_OSD_BASE + 0,
+ 	RKVENC_FMT_H265E_OSD	= RKVENC_FMT_OSD_BASE + 1,
+ 	RKVENC_FMT_JPEGE_OSD	= RKVENC_FMT_OSD_BASE + 2,
+@@ -99,6 +100,7 @@ enum RKVENC_VEPU_TYPE {
+ 	RKVENC_VEPU_540C	= 1,
+ 	RKVENC_VEPU_510		= 2,
+ 	RKVENC_VEPU_511		= 3,
++	RKVENC_VEPU_511A	= 4,
+ 	RKVENC_VEPU_BUTT,
+ };
+ 
+@@ -577,6 +579,80 @@ static struct rkvenc_hw_info rkvenc_511_hw_info = {
+ 	.vepu_type =  RKVENC_VEPU_511,
+ };
+ 
++static struct rkvenc_hw_info rkvenc_511a_hw_info = {
++	.hw = {
++		.reg_num = 254,
++		.reg_id = 0,
++		.reg_en = 4,
++		.reg_start = 160,
++		.reg_end = 253,
++	},
++	.reg_class = RKVENC_CLASS_BUTT,
++	.reg_msg[RKVENC_CLASS_BASE] = {
++		.base_s = 0x0000,
++		.base_e = 0x0120,
++	},
++	.reg_msg[RKVENC_CLASS_PIC] = {
++		.base_s = 0x0270,
++		.base_e = 0x0538,
++	},
++	.reg_msg[RKVENC_CLASS_RC] = {
++		.base_s = 0x1000,
++		.base_e = 0x1160,
++	},
++	.reg_msg[RKVENC_CLASS_PAR] = {
++		.base_s = 0x1700,
++		.base_e = 0x19cc,
++	},
++	.reg_msg[RKVENC_CLASS_SQI] = {
++		.base_s = 0x2000,
++		.base_e = 0x216c,
++	},
++	.reg_msg[RKVENC_CLASS_SCL] = {
++		.base_s = 0x2200,
++		.base_e = 0x2e40,
++	},
++	.reg_msg[RKVENC_CLASS_OSD] = {
++		.base_s = 0x3000,
++		.base_e = 0x3264,
++	},
++	.reg_msg[RKVENC_CLASS_ST] = {
++		.base_s = 0x4000,
++		.base_e = 0x424c,
++	},
++	.reg_msg[RKVENC_CLASS_DEBUG] = {
++		.base_s = 0x5000,
++		.base_e = 0x523c,
++	},
++	.fd_class = RKVENC_CLASS_FD_BUTT,
++	.fd_reg[RKVENC_CLASS_FD_BASE] = {
++		.class = RKVENC_CLASS_PIC,
++		.base_fmt = RKVENC_FMT_BASE,
++	},
++	.fd_reg[RKVENC_CLASS_FD_OSD] = {
++		.class = RKVENC_CLASS_OSD,
++		.base_fmt = RKVENC_FMT_OSD_BASE,
++	},
++	.fmt_reg = {
++		.class = RKVENC_CLASS_PIC,
++		.base = 0x0300,
++		.bitpos = 0,
++		.bitlen = 2,
++	},
++	.enc_start_base = 0x0010,
++	.enc_clr_base = 0x0014,
++	.int_en_base = 0x0020,
++	.int_mask_base = 0x0024,
++	.int_clr_base = 0x0028,
++	.int_sta_base = 0x002c,
++	.enc_wdg_base = 0x0038,
++
++	.err_mask = 0x27d0,
++	.enc_rsl = 0x0310,
++	.dcsh_class_ofst = 0,
++	.vepu_type = RKVENC_VEPU_511A,
++};
++
+ static struct rkvenc_hw_info rkvenc_540c_hw_info = {
+ 	.hw = {
+ 		.reg_num = 254,
+@@ -717,7 +793,7 @@ static const u32 rkvenc2_timeout_thd_by_rsl[5][2] = {
+ 	{15360*8640,	800}
+ };
+ 
+-static struct mpp_trans_info trans_rkvenc_v2[] = {
++static struct mpp_trans_info trans_rkvenc_v2[RKVENC_FMT_BUTT] = {
+ 	[RKVENC_FMT_H264E] = {
+ 		.count = ARRAY_SIZE(trans_tbl_h264e_v2),
+ 		.table = trans_tbl_h264e_v2,
+@@ -736,7 +812,7 @@ static struct mpp_trans_info trans_rkvenc_v2[] = {
+ 	},
+ };
+ 
+-static struct mpp_trans_info trans_rkvenc_540c[] = {
++static struct mpp_trans_info trans_rkvenc_540c[RKVENC_FMT_BUTT] = {
+ 	[RKVENC_FMT_H264E] = {
+ 		.count = ARRAY_SIZE(trans_tbl_h264e_540c),
+ 		.table = trans_tbl_h264e_540c,
+@@ -763,7 +839,34 @@ static struct mpp_trans_info trans_rkvenc_540c[] = {
+ 	},
+ };
+ 
+-static struct mpp_trans_info trans_rkvenc_511[] = {
++static struct mpp_trans_info trans_rkvenc_511[RKVENC_FMT_BUTT] = {
++	[RKVENC_FMT_H264E] = {
++		.count = ARRAY_SIZE(trans_tbl_h264e_540c),
++		.table = trans_tbl_h264e_540c,
++	},
++	[RKVENC_FMT_H264E_OSD] = {
++		.count = ARRAY_SIZE(trans_tbl_h264e_540c_osd),
++		.table = trans_tbl_h264e_540c_osd,
++	},
++	[RKVENC_FMT_H265E] = {
++		.count = ARRAY_SIZE(trans_tbl_h265e_540c),
++		.table = trans_tbl_h265e_540c,
++	},
++	[RKVENC_FMT_H265E_OSD] = {
++		.count = ARRAY_SIZE(trans_tbl_h265e_540c_osd),
++		.table = trans_tbl_h265e_540c_osd,
++	},
++	[RKVENC_FMT_JPEGE] = {
++		.count = ARRAY_SIZE(trans_tbl_jpege),
++		.table = trans_tbl_jpege,
++	},
++	[RKVENC_FMT_JPEGE_OSD] = {
++		.count = ARRAY_SIZE(trans_tbl_jpege_osd),
++		.table = trans_tbl_jpege_osd,
++	},
++};
++
++static struct mpp_trans_info trans_rkvenc_511a[RKVENC_FMT_BUTT] = {
+ 	[RKVENC_FMT_H264E] = {
+ 		.count = ARRAY_SIZE(trans_tbl_h264e_540c),
+ 		.table = trans_tbl_h264e_540c,
+@@ -1075,8 +1178,18 @@ static int rkvenc_task_get_format(struct mpp_dev *mpp,
+ 		return -EINVAL;
+ 
+ 	offset = hw->fmt_reg.base - class_base;
++	if ((size_t)offset + sizeof(u32) > class_size) {
++		mpp_err("fmt reg offset %u over class size %u\n",
++			offset, class_size);
++		return -EINVAL;
++	}
++	if (bitpos >= sizeof(u32) * 8 || bitlen >= sizeof(u32) * 8 ||
++	    bitlen > sizeof(u32) * 8 - bitpos) {
++		mpp_err("invalid fmt reg bitpos %u bitlen %u\n", bitpos, bitlen);
++		return -EINVAL;
++	}
+ 	val = class_reg[offset/sizeof(u32)];
+-	task->fmt = (val >> bitpos) & ((1 << bitlen) - 1);
++	task->fmt = (val >> bitpos) & ((1u << bitlen) - 1);
+ 
+ 	return 0;
+ }
+@@ -1157,7 +1270,9 @@ static void rkvenc2_check_split_task(struct mpp_dev *mpp, struct rkvenc_task *ta
+ 	u32 reg_enc_pic		= 0;
+ 	u32 reg_slt_split	= 0;
+ 
+-	if (hw->vepu_type == RKVENC_VEPU_510) {
++	if (hw->vepu_type == RKVENC_VEPU_510 ||
++	    hw->vepu_type == RKVENC_VEPU_511 ||
++	    hw->vepu_type == RKVENC_VEPU_511A) {
+ 		reg_enc_pic = RKVENC510_REG_ENC_PIC;
+ 		reg_slt_split = RKVENC510_REG_SLI_SPLIT;
+ 	} else {
+@@ -1215,7 +1330,7 @@ static void *rkvenc_alloc_task(struct mpp_session *session,
+ 	/* get format */
+ 	ret = rkvenc_task_get_format(mpp, task);
+ 	if (ret)
+-		goto free_task;
++		goto fail;
+ 	/* process fd in register */
+ 	if (!(msgs->flags & MPP_FLAGS_REG_FD_NO_TRANS)) {
+ 		u32 i, j;
+@@ -1226,15 +1341,26 @@ static void *rkvenc_alloc_task(struct mpp_session *session,
+ 		struct rkvenc_hw_info *hw = task->hw_info;
+ 		int fd_bs = -1;
+ 
++		if (task->fmt >= RKVENC_FMT_OSD_BASE) {
++			mpp_err("invalid task fmt %u\n", task->fmt);
++			goto fail;
++		}
++
+ 		for (i = 0; i < hw->fd_class; i++) {
+ 			u32 class = hw->fd_reg[i].class;
+-			u32 fmt = hw->fd_reg[i].base_fmt + task->fmt;
++			u32 fmt = hw->fd_reg[i].base_fmt | task->fmt;
+ 			u32 *reg = task->reg[class].data;
+ 			u32 ss = hw->reg_msg[class].base_s / sizeof(u32);
+ 
+ 			if (!reg)
+ 				continue;
+ 
++			if (fmt >= RKVENC_FMT_BUTT ||
++			    !mpp->var->trans_info[fmt].table) {
++				mpp_err("invalid fmt %u on class %u\n", fmt, class);
++				goto fail;
++			}
++
+ 			if (fmt == RKVENC_FMT_JPEGE && class == RKVENC_CLASS_PIC && fd_bs == -1) {
+ 				int bs_index;
+ 
+@@ -1245,7 +1371,9 @@ static void *rkvenc_alloc_task(struct mpp_session *session,
+ 			}
+ 
+ 			region_from = mpp_task->mem_count;
+-			ret = mpp_translate_reg_address(session, mpp_task, fmt, reg, NULL);
++			ret = mpp_translate_reg_address(session, mpp_task,
++							&mpp->var->trans_info[fmt],
++							reg, NULL);
+ 			if (ret)
+ 				goto fail;
+ 
+@@ -2880,6 +3008,14 @@ static const struct mpp_dev_var rkvenc_511_data = {
+ 	.dev_ops = &vepu540c_dev_ops_v2,
+ };
+ 
++static const struct mpp_dev_var rkvenc_511a_data = {
++	.device_type = MPP_DEVICE_RKVENC,
++	.hw_info = &rkvenc_511a_hw_info.hw,
++	.trans_info = trans_rkvenc_511a,
++	.hw_ops = &rkvenc_hw_ops,
++	.dev_ops = &vepu540c_dev_ops_v2,
++};
++
+ static const struct mpp_dev_var rkvenc_ccu_data = {
+ 	.device_type = MPP_DEVICE_RKVENC,
+ 	.hw_info = &rkvenc_v2_hw_info.hw,
+@@ -2932,6 +3068,12 @@ static const struct of_device_id mpp_rkvenc_dt_match[] = {
+ 		.data = &rkvenc_540c_data,
+ 	},
+ #endif
++#ifdef CONFIG_CPU_RK3572
++	{
++		.compatible = "rockchip,rkv-encoder-rk3572",
++		.data = &rkvenc_511a_data,
++	},
++#endif
+ #ifdef CONFIG_CPU_RK3588
+ 	{
+ 		.compatible = "rockchip,rkv-encoder-v2-core",
+diff --git a/drivers/video/rockchip/mpp/mpp_vdpp.c b/drivers/video/rockchip/mpp/mpp_vdpp.c
+index 3dbe9f61d5..8bf9d3e3ba 100644
+--- a/drivers/video/rockchip/mpp/mpp_vdpp.c
++++ b/drivers/video/rockchip/mpp/mpp_vdpp.c
+@@ -209,9 +209,14 @@ static int vdpp_process_reg_fd(struct mpp_session *session,
+ 				 struct vdpp_task *task,
+ 				 struct mpp_task_msgs *msgs)
+ {
++	struct mpp_dev *mpp = mpp_get_task_used_device(&task->mpp_task, session);
++
++	if (!mpp)
++		return -EINVAL;
+ 
+ 	return mpp_translate_reg_address(session, &task->mpp_task,
+-					VDPP_FMT_DEFAULT, task->reg, &task->off_inf);
++					&mpp->var->trans_info[VDPP_FMT_DEFAULT],
++					task->reg, &task->off_inf);
+ }
+ 
+ static int vdpp_extract_task_msg(struct vdpp_task *task,
+diff --git a/drivers/video/rockchip/mpp/mpp_vdpu1.c b/drivers/video/rockchip/mpp/mpp_vdpu1.c
+index b4a5e0d10d..1a7898c967 100644
+--- a/drivers/video/rockchip/mpp/mpp_vdpu1.c
++++ b/drivers/video/rockchip/mpp/mpp_vdpu1.c
+@@ -80,6 +80,7 @@
+ #define	VDPU1_FMT_VP7D			9
+ #define	VDPU1_FMT_VP8D			10
+ #define	VDPU1_FMT_AVSD			11
++#define	VDPU1_FMT_BUTT			12
+ 
+ #define VDPU1_REG_STREAM_RLC_BASE	0x030
+ #define VDPU1_REG_STREAM_RLC_BASE_INDEX	(12)
+@@ -177,7 +178,7 @@ static const u16 trans_tbl_vp8d[] = {
+ 	10, 12, 13, 14, 18, 19, 22, 23, 24, 25, 26, 27, 28, 29, 40
+ };
+ 
+-static struct mpp_trans_info vdpu_v1_trans[] = {
++static struct mpp_trans_info vdpu_v1_trans[VDPU1_FMT_BUTT] = {
+ 	[VDPU1_FMT_H264D] = {
+ 		.count = ARRAY_SIZE(trans_tbl_h264d),
+ 		.table = trans_tbl_h264d,
+@@ -233,10 +234,15 @@ static int vdpu_process_reg_fd(struct mpp_session *session,
+ 			       struct mpp_task_msgs *msgs)
+ {
+ 	int ret = 0;
++	struct mpp_dev *mpp = mpp_get_task_used_device(&task->mpp_task, session);
+ 	int fmt = VDPU1_GET_FORMAT(task->reg[VDPU1_REG_SYS_CTRL_INDEX]);
+ 
++	if (!mpp || fmt >= VDPU1_FMT_BUTT)
++		return -EINVAL;
++
+ 	ret = mpp_translate_reg_address(session, &task->mpp_task,
+-					fmt, task->reg, &task->off_inf);
++					&mpp->var->trans_info[fmt],
++					task->reg, &task->off_inf);
+ 	if (ret)
+ 		return ret;
+ 	/*
+diff --git a/drivers/video/rockchip/mpp/mpp_vdpu2.c b/drivers/video/rockchip/mpp/mpp_vdpu2.c
+index 483f9852a1..e76f9b19d4 100644
+--- a/drivers/video/rockchip/mpp/mpp_vdpu2.c
++++ b/drivers/video/rockchip/mpp/mpp_vdpu2.c
+@@ -51,6 +51,7 @@
+ #define VDPU2_FMT_VP7D				9
+ #define VDPU2_FMT_VP8D				10
+ #define VDPU2_FMT_AVSD				11
++#define VDPU2_FMT_BUTT				12
+ 
+ #define VDPU2_REG_DEC_INT			0x0dc
+ #define VDPU2_REG_DEC_INT_INDEX			(55)
+@@ -149,7 +150,7 @@ static const u16 trans_tbl_vp8d[] = {
+ 	61, 63, 64, 131, 136, 137, 140, 141, 142, 143, 144, 145, 146, 147, 149
+ };
+ 
+-static struct mpp_trans_info vdpu_v2_trans[] = {
++static struct mpp_trans_info vdpu_v2_trans[VDPU2_FMT_BUTT] = {
+ 	[VDPU2_FMT_H264D] = {
+ 		.count = ARRAY_SIZE(trans_tbl_h264d),
+ 		.table = trans_tbl_h264d,
+@@ -205,10 +206,15 @@ static int vdpu_process_reg_fd(struct mpp_session *session,
+ 			       struct mpp_task_msgs *msgs)
+ {
+ 	int ret = 0;
++	struct mpp_dev *mpp = mpp_get_task_used_device(&task->mpp_task, session);
+ 	int fmt = VDPU2_GET_FORMAT(task->reg[VDPU2_REG_SYS_CTRL_INDEX]);
+ 
++	if (!mpp || fmt >= VDPU2_FMT_BUTT)
++		return -EINVAL;
++
+ 	ret = mpp_translate_reg_address(session, &task->mpp_task,
+-					fmt, task->reg, &task->off_inf);
++					&mpp->var->trans_info[fmt],
++					task->reg, &task->off_inf);
+ 	if (ret)
+ 		return ret;
+ 
+diff --git a/drivers/video/rockchip/mpp/mpp_vepu1.c b/drivers/video/rockchip/mpp/mpp_vepu1.c
+index 65fda42e70..a02f3f50f0 100644
+--- a/drivers/video/rockchip/mpp/mpp_vepu1.c
++++ b/drivers/video/rockchip/mpp/mpp_vepu1.c
+@@ -60,6 +60,7 @@
+ #define VEPU1_FMT_VP8E			(1)
+ #define VEPU1_FMT_JPEGE			(2)
+ #define VEPU1_FMT_H264E			(3)
++#define VEPU1_FMT_BUTT			(4)
+ 
+ #define VEPU1_REG_CLR_CACHE_BASE	0xc10
+ 
+@@ -125,7 +126,7 @@ static const u16 trans_tbl_vp8e[] = {
+ 	5, 6, 7, 8, 9, 10, 11, 12, 13, 16, 17, 26, 51, 52, 58, 59, 71
+ };
+ 
+-static struct mpp_trans_info trans_rk_vepu1[] = {
++static struct mpp_trans_info trans_rk_vepu1[VEPU1_FMT_BUTT] = {
+ 	[VEPU1_FMT_RESERVED] = {
+ 		.count = 0,
+ 		.table = NULL,
+@@ -148,10 +149,15 @@ static int vepu_process_reg_fd(struct mpp_session *session,
+ 			       struct vepu_task *task,
+ 			       struct mpp_task_msgs *msgs)
+ {
++	struct mpp_dev *mpp = mpp_get_task_used_device(&task->mpp_task, session);
+ 	int fmt = VEPU1_GET_FORMAT(task->reg[VEPU1_REG_ENC_EN_INDEX]);
+ 
++	if (!mpp || fmt >= VEPU1_FMT_BUTT)
++		return -EINVAL;
++
+ 	return mpp_translate_reg_address(session, &task->mpp_task,
+-					fmt, task->reg, &task->off_inf);
++					&mpp->var->trans_info[fmt],
++					task->reg, &task->off_inf);
+ }
+ 
+ static int vepu_extract_task_msg(struct vepu_task *task,
+diff --git a/drivers/video/rockchip/mpp/mpp_vepu2.c b/drivers/video/rockchip/mpp/mpp_vepu2.c
+index 8c95bf8f96..5becbc6b54 100644
+--- a/drivers/video/rockchip/mpp/mpp_vepu2.c
++++ b/drivers/video/rockchip/mpp/mpp_vepu2.c
+@@ -53,6 +53,7 @@
+ #define VEPU2_FMT_VP8E				(1)
+ #define VEPU2_FMT_JPEGE				(2)
+ #define VEPU2_FMT_H264E				(3)
++#define VEPU2_FMT_BUTT				(4)
+ 
+ #define VEPU2_REG_MB_CTRL			0x1a0
+ #define VEPU2_REG_MB_CTRL_INDEX			(104)
+@@ -160,7 +161,7 @@ static const u16 trans_tbl_vp8e[] = {
+ 	76, 77, 78, 80, 81, 106, 108,
+ };
+ 
+-static struct mpp_trans_info trans_rk_vepu2[] = {
++static struct mpp_trans_info trans_rk_vepu2[VEPU2_FMT_BUTT] = {
+ 	[VEPU2_FMT_RESERVED] = {
+ 		.count = 0,
+ 		.table = NULL,
+@@ -185,15 +186,20 @@ static int vepu_process_reg_fd(struct mpp_session *session,
+ {
+ 	int ret;
+ 	int fd_bs;
++	struct mpp_dev *mpp = mpp_get_task_used_device(&task->mpp_task, session);
+ 	int fmt = VEPU2_GET_FORMAT(task->reg[VEPU2_REG_ENC_EN_INDEX]);
+ 
++	if (!mpp || fmt >= VEPU2_FMT_BUTT)
++		return -EINVAL;
++
+ 	if (session->msg_flags & MPP_FLAGS_REG_NO_OFFSET)
+ 		fd_bs = task->reg[VEPU2_REG_OUT_INDEX];
+ 	else
+ 		fd_bs = task->reg[VEPU2_REG_OUT_INDEX] & 0x3ff;
+ 
+ 	ret = mpp_translate_reg_address(session, &task->mpp_task,
+-					fmt, task->reg, &task->off_inf);
++					&mpp->var->trans_info[fmt],
++					task->reg, &task->off_inf);
+ 	if (ret)
+ 		return ret;
+ 
+-- 
+2.56.1
+

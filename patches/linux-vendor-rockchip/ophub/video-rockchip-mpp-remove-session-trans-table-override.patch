@@ -1,0 +1,106 @@
+From 66d19dc210f20597c454ffb5c48929ff3be3d490 Mon Sep 17 00:00:00 2001
+From: Yandong Lin <yandong.lin@rock-chips.com>
+Date: Tue, 29 Sep 2026 14:49:25 +0800
+Subject: [PATCH] video: rockchip: mpp: Remove session trans table override
+
+MPP_CMD_INIT_TRANS_TABLE installs a per-session register translation
+table that is used as "reg[tbl[i]]" on every task, and the u16
+entries were never validated against the size of the register array
+they index - the kernel translation tables are built from known
+register indexes, the session override instead handed userspace
+direct control of the array index, an out-of-bounds read and write
+of up to 256KB past the task register array.
+
+No userspace in the tree ever installs such a table; the command is
+only named in a legacy capability range check. Remove the command
+and the session table mechanism entirely - mpp_translate_reg_address()
+always uses the per-device kernel table now, whose entries are
+compile-time constants maintained next to the register arrays they
+index. The uapi enum is kept for binary compatibility and the
+command is rejected with -EOPNOTSUPP.
+
+Change-Id: Ice414741dee9dd766e7b99ef1fe6d32a91bd77a8
+Signed-off-by: Yandong Lin <yandong.lin@rock-chips.com>
+---
+ drivers/video/rockchip/mpp/mpp_common.c | 39 +++++++------------------
+ drivers/video/rockchip/mpp/mpp_common.h |  3 --
+ 2 files changed, 11 insertions(+), 31 deletions(-)
+
+diff --git a/drivers/video/rockchip/mpp/mpp_common.c b/drivers/video/rockchip/mpp/mpp_common.c
+index 9bbf6a83e3..7a15e72737 100644
+--- a/drivers/video/rockchip/mpp/mpp_common.c
++++ b/drivers/video/rockchip/mpp/mpp_common.c
+@@ -1389,25 +1389,9 @@ static int mpp_process_request(struct mpp_session *session,
+ 		if (mpp->grf_info->grf)
+ 			regmap_write(mpp->grf_info->grf, 0x5d8, val);
+ 	} break;
+-	case MPP_CMD_INIT_TRANS_TABLE: {
+-		if (session && req->size) {
+-			int trans_tbl_size = sizeof(session->trans_table);
+-
+-			if (req->size > trans_tbl_size) {
+-				mpp_err("init table size %d more than %d\n",
+-					req->size, trans_tbl_size);
+-				return -ENOMEM;
+-			}
+-
+-			if (copy_from_user(session->trans_table,
+-					   req->data, req->size)) {
+-				mpp_err("copy_from_user failed\n");
+-				return -EINVAL;
+-			}
+-			session->trans_count =
+-				req->size / sizeof(session->trans_table[0]);
+-		}
+-	} break;
++	case MPP_CMD_INIT_TRANS_TABLE:
++		mpp_err("cmd INIT_TRANS_TABLE is not supported\n");
++		return -EOPNOTSUPP;
+ 	case MPP_CMD_SET_REG_WRITE:
+ 	case MPP_CMD_SET_REG_READ:
+ 	case MPP_CMD_SET_REG_ADDR_OFFSET:
+@@ -1966,19 +1950,18 @@ int mpp_translate_reg_address(struct mpp_session *session,
+ 	int i;
+ 	int cnt;
+ 	const u16 *tbl;
++	struct mpp_trans_info *trans_info;
++	struct mpp_dev *mpp;
+ 
+ 	mpp_debug_enter();
+ 
+-	if (session->trans_count > 0) {
+-		cnt = session->trans_count;
+-		tbl = session->trans_table;
+-	} else {
+-		struct mpp_dev *mpp = mpp_get_task_used_device(task, session);
+-		struct mpp_trans_info *trans_info = mpp->var->trans_info;
++	mpp = mpp_get_task_used_device(task, session);
++	if (!mpp)
++		return -EINVAL;
+ 
+-		cnt = trans_info[fmt].count;
+-		tbl = trans_info[fmt].table;
+-	}
++	trans_info = mpp->var->trans_info;
++	cnt = trans_info[fmt].count;
++	tbl = trans_info[fmt].table;
+ 
+ 	for (i = 0; i < cnt; i++) {
+ 		int usr_fd;
+diff --git a/drivers/video/rockchip/mpp/mpp_common.h b/drivers/video/rockchip/mpp/mpp_common.h
+index b07a4a6288..3a0cf3904f 100644
+--- a/drivers/video/rockchip/mpp/mpp_common.h
++++ b/drivers/video/rockchip/mpp/mpp_common.h
+@@ -353,9 +353,6 @@ struct mpp_session {
+ 	pid_t pid;
+ 	atomic_t task_count;
+ 	atomic_t release_request;
+-	/* trans info set by user */
+-	int trans_count;
+-	u16 trans_table[MPP_MAX_REG_TRANS_NUM];
+ 	u32 msg_flags;
+ 	/* link to mpp_service session_list */
+ 	struct list_head service_link;
+-- 
+2.56.1
+

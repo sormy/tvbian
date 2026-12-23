@@ -1,0 +1,105 @@
+From e48248e3b4c78cb57b94b18f13fd8b9b706a5b61 Mon Sep 17 00:00:00 2001
+From: Yandong Lin <yandong.lin@rock-chips.com>
+Date: Tue, 29 Sep 2026 14:54:30 +0800
+Subject: [PATCH] video: rockchip: mpp: Restrict session info procfs nodes to
+ root
+
+The sessions-summary node dumps the IOVA and, on SoCs without an
+IOMMU, the physical buffer layout of every mpp session. It was world
+readable (0444), letting an unprivileged process learn the buffer
+layout of other processes' media sessions. The per-device
+sessions-info nodes iterate the session list and dump the same
+information through the same 0444 nodes. Use 0400 for all of them.
+
+Change-Id: I53920aa2a35df437ae3519310815ef610e1b14a1
+Signed-off-by: Yandong Lin <yandong.lin@rock-chips.com>
+---
+ drivers/video/rockchip/mpp/mpp_jpgenc.c  | 2 +-
+ drivers/video/rockchip/mpp/mpp_rkvenc.c  | 2 +-
+ drivers/video/rockchip/mpp/mpp_rkvenc2.c | 2 +-
+ drivers/video/rockchip/mpp/mpp_service.c | 2 +-
+ drivers/video/rockchip/mpp/mpp_vepu1.c   | 2 +-
+ drivers/video/rockchip/mpp/mpp_vepu2.c   | 2 +-
+ 6 files changed, 6 insertions(+), 6 deletions(-)
+
+diff --git a/drivers/video/rockchip/mpp/mpp_jpgenc.c b/drivers/video/rockchip/mpp/mpp_jpgenc.c
+index 6cb3f90a3c..18b9f070f7 100644
+--- a/drivers/video/rockchip/mpp/mpp_jpgenc.c
++++ b/drivers/video/rockchip/mpp/mpp_jpgenc.c
+@@ -414,7 +414,7 @@ static int jpgenc_procfs_init(struct mpp_dev *mpp)
+ 	mpp_procfs_create_u32("hclk", 0644, enc->procfs, &enc->hclk_info.debug_rate_hz);
+ 	mpp_procfs_create_u32("session_buffers", 0644, enc->procfs, &mpp->session_max_buffers);
+ 	mpp_procfs_create_u32("link_mode", 0644, enc->procfs, &enc->link_mode);
+-	proc_create_single_data("sessions-info", 0444, enc->procfs, jpgenc_show_session_info, mpp);
++	proc_create_single_data("sessions-info", 0400, enc->procfs, jpgenc_show_session_info, mpp);
+ 
+ 	mpp_debug_leave();
+ 	return 0;
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvenc.c b/drivers/video/rockchip/mpp/mpp_rkvenc.c
+index 06b710deef..e96b58d6d1 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvenc.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvenc.c
+@@ -823,7 +823,7 @@ static int rkvenc_procfs_init(struct mpp_dev *mpp)
+ 	mpp_procfs_create_u32("session_buffers", 0644,
+ 			      enc->procfs, &mpp->session_max_buffers);
+ 	/* for show session info */
+-	proc_create_single_data("sessions-info", 0444,
++	proc_create_single_data("sessions-info", 0400,
+ 				enc->procfs, rkvenc_show_session_info, mpp);
+ 
+ 	return 0;
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvenc2.c b/drivers/video/rockchip/mpp/mpp_rkvenc2.c
+index 06e79f90d0..14658a41f5 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvenc2.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvenc2.c
+@@ -2159,7 +2159,7 @@ static int rkvenc_procfs_init(struct mpp_dev *mpp)
+ 	mpp_procfs_create_u32("session_buffers", 0644,
+ 			      enc->procfs, &mpp->session_max_buffers);
+ 	/* for show session info */
+-	proc_create_single_data("sessions-info", 0444,
++	proc_create_single_data("sessions-info", 0400,
+ 				enc->procfs, rkvenc_show_session_info, mpp);
+ 
+ 	return 0;
+diff --git a/drivers/video/rockchip/mpp/mpp_service.c b/drivers/video/rockchip/mpp/mpp_service.c
+index 5cb9056acb..fc5a456f48 100644
+--- a/drivers/video/rockchip/mpp/mpp_service.c
++++ b/drivers/video/rockchip/mpp/mpp_service.c
+@@ -367,7 +367,7 @@ static int mpp_procfs_init(struct mpp_service *srv)
+ 	/* show version */
+ 	proc_create_single("version", 0444, srv->procfs, mpp_show_version);
+ 	/* for show session info */
+-	proc_create_single_data("sessions-summary", 0444,
++	proc_create_single_data("sessions-summary", 0400,
+ 				srv->procfs, mpp_show_session_summary, srv);
+ 	/* show support dev cmd */
+ 	proc_create_single("supports-cmd", 0444, srv->procfs, mpp_show_support_cmd);
+diff --git a/drivers/video/rockchip/mpp/mpp_vepu1.c b/drivers/video/rockchip/mpp/mpp_vepu1.c
+index f81dbe1cb8..d3a757ac2e 100644
+--- a/drivers/video/rockchip/mpp/mpp_vepu1.c
++++ b/drivers/video/rockchip/mpp/mpp_vepu1.c
+@@ -576,7 +576,7 @@ static int vepu_procfs_init(struct mpp_dev *mpp)
+ 	mpp_procfs_create_u32("session_buffers", 0644,
+ 			      enc->procfs, &mpp->session_max_buffers);
+ 	/* for show session info */
+-	proc_create_single_data("sessions-info", 0444,
++	proc_create_single_data("sessions-info", 0400,
+ 				enc->procfs, vepu_show_session_info, mpp);
+ 
+ 	return 0;
+diff --git a/drivers/video/rockchip/mpp/mpp_vepu2.c b/drivers/video/rockchip/mpp/mpp_vepu2.c
+index 0f7246a710..e08ca393ab 100644
+--- a/drivers/video/rockchip/mpp/mpp_vepu2.c
++++ b/drivers/video/rockchip/mpp/mpp_vepu2.c
+@@ -707,7 +707,7 @@ static int vepu_procfs_init(struct mpp_dev *mpp)
+ 	mpp_procfs_create_u32("session_buffers", 0644,
+ 			      enc->procfs, &mpp->session_max_buffers);
+ 	/* for show session info */
+-	proc_create_single_data("sessions-info", 0444,
++	proc_create_single_data("sessions-info", 0400,
+ 				enc->procfs, vepu_show_session_info, mpp);
+ 
+ 	return 0;
+-- 
+2.56.1
+

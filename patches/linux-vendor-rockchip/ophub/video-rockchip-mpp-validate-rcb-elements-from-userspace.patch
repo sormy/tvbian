@@ -1,0 +1,88 @@
+From ccd56024f055b2289efc8d15d4f0b3d68e4aa0a8 Mon Sep 17 00:00:00 2001
+From: Yandong Lin <yandong.lin@rock-chips.com>
+Date: Mon, 21 Sep 2026 17:00:25 +0800
+Subject: [PATCH] video: rockchip: mpp: Validate RCB elements from userspace
+
+The RCB info is supplied by userspace via MPP_CMD_SET_RCB_INFO and
+kept in the session, and is applied to task->reg[] on every task
+submit.
+
+rkvdec2 mpp_set_rcbbuf() wrote task->reg[rcb elem index] with the
+index taken directly from the payload without any bounds check, an
+arbitrary kernel heap out-of-bounds write. Reject a payload holding
+an out-of-range register index in mpp_extract_rcb_info() so the bad
+data never enters the session, and keep a bounds check on the use
+site as defense in depth.
+
+The applied size check "(rcb_offset + rcb_size) > rcb_size" also
+wrapped in 32-bit arithmetic for a large rcb_size, letting a wrapped
+sum pass and program an IOVA beyond the RCB SRAM into the register.
+Use an overflow-free form. The same fix is applied to the identical
+pattern in rkvenc2_set_rcbbuf().
+
+Change-Id: I7e230f09a2cd7f080a87d25e0ec06896d1e8f6f2
+Signed-off-by: Yandong Lin <yandong.lin@rock-chips.com>
+---
+ drivers/video/rockchip/mpp/mpp_rkvdec2.c | 18 ++++++++++++++++--
+ drivers/video/rockchip/mpp/mpp_rkvenc2.c |  2 +-
+ 2 files changed, 17 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvdec2.c b/drivers/video/rockchip/mpp/mpp_rkvdec2.c
+index ed8b7351ee..641c51a8b3 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvdec2.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvdec2.c
+@@ -297,7 +297,7 @@ static int mpp_extract_rcb_info(struct rkvdec2_rcb_info *rcb_inf,
+ 				struct mpp_request *req)
+ {
+ 	u32 max_size = ARRAY_SIZE(rcb_inf->elem);
+-	u32 cnt;
++	u32 cnt, i;
+ 
+ 	if (req->size % sizeof(rcb_inf->elem[0])) {
+ 		mpp_err("error: req_size %x\n", req->size);
+@@ -313,6 +313,15 @@ static int mpp_extract_rcb_info(struct rkvdec2_rcb_info *rcb_inf,
+ 		mpp_err("copy_from_user failed\n");
+ 		return -EINVAL;
+ 	}
++
++	for (i = 0; i < cnt; i++) {
++		if (rcb_inf->elem[i].index >= RKVDEC_REG_NUM) {
++			mpp_err("invalid rcb reg_idx %u\n",
++				rcb_inf->elem[i].index);
++			rcb_inf->cnt = 0;
++			return -EINVAL;
++		}
++	}
+ 	rcb_inf->cnt = cnt;
+ 
+ 	return 0;
+@@ -411,7 +420,12 @@ int mpp_set_rcbbuf(struct mpp_dev *mpp, struct mpp_session *session,
+ 		for (i = 0; i < rcb_inf->cnt; i++) {
+ 			reg_idx = rcb_inf->elem[i].index;
+ 			rcb_size = rcb_inf->elem[i].size;
+-			if ((rcb_offset + rcb_size) > dec->rcb_size) {
++			if (reg_idx >= RKVDEC_REG_NUM) {
++				mpp_err("invalid rcb reg_idx %u\n", reg_idx);
++				continue;
++			}
++			if (rcb_offset >= dec->rcb_size ||
++			    rcb_size > dec->rcb_size - rcb_offset) {
+ 				mpp_debug(DEBUG_SRAM_INFO,
+ 					  "rcb: reg %d use original buffer\n", reg_idx);
+ 				continue;
+diff --git a/drivers/video/rockchip/mpp/mpp_rkvenc2.c b/drivers/video/rockchip/mpp/mpp_rkvenc2.c
+index 696f7daa98..5d459cc7d6 100644
+--- a/drivers/video/rockchip/mpp/mpp_rkvenc2.c
++++ b/drivers/video/rockchip/mpp/mpp_rkvenc2.c
+@@ -1073,7 +1073,7 @@ static int rkvenc2_set_rcbbuf(struct mpp_dev *mpp, struct mpp_session *session,
+ 			rcb_size = rcb_inf->elem[i].size;
+ 
+ 			if (rcb_offset > enc->sram_size ||
+-			    (rcb_offset + rcb_size) > enc->sram_used)
++			    rcb_size > enc->sram_used - rcb_offset)
+ 				continue;
+ 
+ 			mpp_debug(DEBUG_SRAM_INFO, "rcb: reg %d offset %d, size %d\n",
+-- 
+2.56.1
+

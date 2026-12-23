@@ -61,3 +61,9 @@ linux-vendor-rockchip/ophub/video-rockchip-mpp-rkvdec-fix-oob-access-when-fillin
 linux-vendor-rockchip/ophub/video-rockchip-mpp-fix-buffer-bound-checks-in-fd-translate.patch
 linux-vendor-rockchip/ophub/video-rockchip-mpp-fix-double-free-on-concurrent-get-result.patch
 linux-vendor-rockchip/ophub/video-rockchip-mpp-fix-over-strict-offset-bound-check-in-fd-translate.patch
+linux-vendor-rockchip/ophub/video-rockchip-mpp-validate-rcb-elements-from-userspace.patch
+linux-vendor-rockchip/ophub/video-rockchip-mpp-remove-session-trans-table-override.patch
+linux-vendor-rockchip/ophub/video-rockchip-mpp-remove-unvalidated-grf-write-of-init-driver-data.patch
+linux-vendor-rockchip/ophub/video-rockchip-mpp-allow-unlimited-segment-size-for-dma-mapping.patch
+linux-vendor-rockchip/ophub/6.12/video-rockchip-mpp-fix-oob-read-of-trans-table-on-invalid-fmt.patch
+linux-vendor-rockchip/ophub/video-rockchip-mpp-restrict-session-info-procfs-nodes-to-root.patch

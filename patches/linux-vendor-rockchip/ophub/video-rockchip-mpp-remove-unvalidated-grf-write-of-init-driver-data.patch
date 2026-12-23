@@ -1,0 +1,51 @@
+From 42646b1ba54f4d9b4781fb26e7a880efdce9801e Mon Sep 17 00:00:00 2001
+From: Yandong Lin <yandong.lin@rock-chips.com>
+Date: Tue, 29 Sep 2026 14:50:37 +0800
+Subject: [PATCH] video: rockchip: mpp: Remove unvalidated GRF write of
+ INIT_DRIVER_DATA
+
+MPP_CMD_INIT_DRIVER_DATA wrote an arbitrary 32 bit userspace value
+into the GRF register at offset 0x5d8 without any validation or
+capability check. The GRF controls IO domain voltage, pinmux and
+clock gating, so an unprivileged writer can destabilize the board or
+physically damage the SoC. No userspace in the tree ever issues this
+command.
+
+Remove the GRF write and reject the command with -EOPNOTSUPP so old
+userspace gets an explicit error instead of a silent success. The
+uapi enum is kept for binary compatibility.
+
+Change-Id: I77df3f44506d253b5f1e9d88c2ad8755eb93cac5
+Signed-off-by: Yandong Lin <yandong.lin@rock-chips.com>
+---
+ drivers/video/rockchip/mpp/mpp_common.c | 14 +++-----------
+ 1 file changed, 3 insertions(+), 11 deletions(-)
+
+diff --git a/drivers/video/rockchip/mpp/mpp_common.c b/drivers/video/rockchip/mpp/mpp_common.c
+index 7a15e72737..0d4b77dd90 100644
+--- a/drivers/video/rockchip/mpp/mpp_common.c
++++ b/drivers/video/rockchip/mpp/mpp_common.c
+@@ -1378,17 +1378,9 @@ static int mpp_process_request(struct mpp_session *session,
+ 		mpp_session_attach_workqueue(session, mpp->queue);
+ 		mutex_unlock(&session->lock_session);
+ 	} break;
+-	case MPP_CMD_INIT_DRIVER_DATA: {
+-		u32 val;
+-
+-		mpp = session->mpp;
+-		if (!mpp)
+-			return -EINVAL;
+-		if (get_user(val, (u32 __user *)req->data))
+-			return -EFAULT;
+-		if (mpp->grf_info->grf)
+-			regmap_write(mpp->grf_info->grf, 0x5d8, val);
+-	} break;
++	case MPP_CMD_INIT_DRIVER_DATA:
++		mpp_err("cmd INIT_DRIVER_DATA is not supported\n");
++		return -EOPNOTSUPP;
+ 	case MPP_CMD_INIT_TRANS_TABLE:
+ 		mpp_err("cmd INIT_TRANS_TABLE is not supported\n");
+ 		return -EOPNOTSUPP;
+-- 
+2.56.1
+

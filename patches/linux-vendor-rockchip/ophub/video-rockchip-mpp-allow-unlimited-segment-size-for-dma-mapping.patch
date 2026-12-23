@@ -1,0 +1,44 @@
+From 07dec18ecf46b9a8039f2511fbf51d916c7bfb25 Mon Sep 17 00:00:00 2001
+From: Yandong Lin <yandong.lin@rock-chips.com>
+Date: Tue, 29 Sep 2026 17:56:36 +0800
+Subject: [PATCH] video: rockchip: mpp: Allow unlimited segment size for dma
+ mapping
+
+dma_map_sg() splits a mapped buffer into multiple output segments
+whenever a segment exceeds the device max_seg_size, which defaults to
+64K when the driver does not set one. The whole buffer is still mapped
+into one contiguous iova range, but the scatterlist then holds several
+segments - and mpp_dma_import_fd() records only the length of the
+first one as the buffer size, so every register offset beyond it was
+rejected by the bounds check and buffers larger than 64K broke.
+
+The mpp hardware works on the contiguous iova range and has no segment
+size limit, so lift the software limit with dma_set_max_seg_size():
+the merged output scatterlist then stays a single segment covering the
+whole buffer and the recorded size is the full length.
+
+Change-Id: Ice0a94c7ad22699e9b365407014e83a7c73e4c1c
+Signed-off-by: Yandong Lin <yandong.lin@rock-chips.com>
+---
+ drivers/video/rockchip/mpp/mpp_common.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/drivers/video/rockchip/mpp/mpp_common.c b/drivers/video/rockchip/mpp/mpp_common.c
+index 8fd6667e31..8adebb3dee 100644
+--- a/drivers/video/rockchip/mpp/mpp_common.c
++++ b/drivers/video/rockchip/mpp/mpp_common.c
+@@ -2275,6 +2275,11 @@ int mpp_dev_probe(struct mpp_dev *mpp,
+ 	mpp->hw_ops = mpp->var->hw_ops;
+ 	mpp->dev_ops = mpp->var->dev_ops;
+ 
++	/* the hardware has no dma segment size limit, keep mapped
++	 * scatterlists from being split into 64K segments by default
++	 */
++	dma_set_max_seg_size(dev, UINT_MAX);
++
+ 	/* Get and attach to service */
+ 	ret = mpp_attach_service(mpp, dev);
+ 	if (ret) {
+-- 
+2.56.1
+
