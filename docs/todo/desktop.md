@@ -436,8 +436,11 @@ decoder driver or in the VA driver.
       the decoder's thread 4.6 ms, the browser process to labwc 2.1, Chromium's compositor to the
       page's 1.8. Of the decoder's thread 1.4 ms is the floor, a bare VA loop's; about 0.7 is our VA
       driver's to save (its flag file opened every frame, its buffers freed and allocated again),
-      0.4 tells the GPU's thread of each picture, and a second thread takes 2.7 to pass messages.
-      Next: the CPU a shown frame by thread, YouTube against a bare page with the same clip.
+      0.4 tells the GPU's thread of each picture, and a second thread takes 2.7 to pass messages. A
+      bare page shows the same clip at 58.4 of 60, full screen with sound off, the box 49 % busy
+      (2026-12-23): Chromium has room, YouTube's page takes it. Ours to cut there, in per cent of a
+      core: sound 27, labwc 19, of it about 4 to bind and unbind the GL context a buffer, the VA
+      driver 4. Next: those three, then YouTube again.
 - [ ] **YouTube's full screen takes its full-screen layout**: on the M2 Plus on next2 its button
       fills the screen with the watch page, sidebar beside the video, and Chromium composites the
       video, 25 a second for 1080p60. 👤 Whether a person's click shows the same. Its button pressed
