@@ -13,7 +13,7 @@ SMOOTH = youtube.FRAME_RATE * youtube.PASS_SHARE
 
 
 def window(flips: float, clock: float, irqs: float, paused: bool) -> youtube.Window:
-    return youtube.Window(flips, 60.0, 0.0, clock, irqs, 0.5, {"paused": paused})
+    return youtube.Window(flips, 60.0, 0.0, clock, irqs, 0.5, 0, {"paused": paused})
 
 
 class VerdictTest(unittest.TestCase):
