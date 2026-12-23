@@ -11,6 +11,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **Writeback on next2's RK3528**: the 3518D refuses every capture with
+      `Writeback-1 driver     check failed`, on released 7.3.10 and on 7.3.11 (2026-12-23), so the
+      pictures of a box on next2 cannot be checked. Next: the writeback connector's atomic check
+      under `drm.debug=0x6`, to name the refusing condition.
 - [ ] DDR rate changes that never hang the SoC, and a cooling device on them. BL31 v1.21, rkbin's
       newest, hangs within a few changes on both kernels, so the driver offers the loader's rate
       alone.
