@@ -3488,3 +3488,38 @@ ended itself at 100 °C, so the last ten degrees to the shutdown are not recorde
 
 `linux-image-tvb-meson64` 6.18.71-0+local went on the box with a test kernel by a wildcard. The
 default stays 6.18.70. The next baseline puts the package right.
+
+## 2026-12-23 — VP9's held input, the endless buffer search, and a gate that counts references
+
+Build 618d: 6.18.71 with meson-codecs `0091` to `0102`, `meson-vdec.ko` sha256 `dbefcaee…`,
+`cma=768M`, through FFmpeg's `vp9_v4l2m2m`.
+
+| Run                                    | Result                                       |
+| -------------------------------------- | -------------------------------------------- |
+| 720p reproducer, 40 runs               | 40 right, every picture; no kernel line      |
+| The same through our VA driver         | 8 of 8                                       |
+| Flag-0 clips, the captures             | right, twice                                 |
+| The size step, c2-00, 10 runs          | 813 of 813 nine times; 812 once              |
+| noex, plain8, eight, five runs each    | none to its end: 33-41 of 180                |
+| `No dst buffer available`, RT throttle | one a stopped run, 15 in 15; throttling none |
+
+- **`0101`** tries held input again when a hidden picture's buffer comes back. Alone it ends no
+  clip.
+- **`0102`** tries each ready CAPTURE buffer once. Where mainline's search went round forever, in
+  the interrupt thread with the codec's lock held, it gives up once, the frame is dropped and FFmpeg
+  stops with its error. Both committed as they are.
+- **The reference count was off.** A shown picture handed out stays a reference, and once the client
+  queues its buffer back, the input gate counts it as free (`esparser.c:376`): input goes in with no
+  buffer to decode into. A reference let go while its buffer waits in the ready queue tried no input
+  again.
+- **`0103`, drafted, not built:** VP9 holds a returned buffer while it is a reference, by the
+  `hold_capture_buf` op HEVC uses. The ready queue then holds only free buffers and the gate's count
+  is right. A buffer let go goes back through `vdec_requeue_capture()` with the input tried again; a
+  drain gives held buffers back, a stop returns them as active. QBUF takes `sess->lock`, then
+  `vp9->lock`, the order the parser's work already has; the gate takes no codec lock.
+- **0103's risk:** the gate keeps a reserve of 3 buffers. With references no longer counted it may
+  close while a buffer is free, until the client gives one back. The noex debug run shows who holds
+  each buffer when the frame is dropped; that log decides the reserve.
+- The headers counted were 996 in 39 runs and 995 once, with every picture right. The suite stops
+  reading the log 0.3 s after FFmpeg's 900th picture, so the count past it is timing; a run's own
+  log, kept, would show a hole mid-stream if there were one.
