@@ -3,8 +3,10 @@
 # to the board's tree translated for it; runs before zz-u-boot-menu writes the menu
 set -e
 links=${TVB_FDT_LINKS:-/usr/lib/tvb/fdt}
+# every mainline kernel boots the next2 tree; the Rockchip kernels, the vendor's dialect, the board's
 case "$1" in
-*-next2) tree=board-next2.dtb ;;
+*-tvb-current | *-tvb-current-debug | *-tvb-edge | *-tvb-edge-debug | *-next2 | *-next2-debug)
+  tree=board-next2.dtb ;;
 *) tree=board.dtb ;;
 esac
 # a kernel with no tree to boot stops its install before the menu makes it the default

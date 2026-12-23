@@ -24,7 +24,15 @@ def shipped(root: Path, *trees: str) -> Path:
 
 class BoardFdtTest(unittest.TestCase):
     def test_a_kernel_links_the_tree_translated_for_it(self) -> None:
-        cases = [("7.3.4-tvb-rk35xx-next2", "board-next2.dtb"), ("6.1.172-tvb-rk35xx", "board.dtb")]
+        cases = [
+            ("7.3.4-tvb-rk35xx-next2", "board-next2.dtb"),
+            ("6.1.172-tvb-rk35xx", "board.dtb"),
+            ("7.3.11-tvb-edge", "board-next2.dtb"),
+            ("7.3.11-tvb-edge-debug", "board-next2.dtb"),
+            ("6.18.71-tvb-current", "board-next2.dtb"),
+            ("6.1.172-tvb-rockchip-current", "board.dtb"),
+            ("6.12.69-tvb-rockchip-edge", "board.dtb"),
+        ]
         for version, tree in cases:
             with self.subTest(version=version), tempfile.TemporaryDirectory() as tmp:
                 links = shipped(Path(tmp), "board.dtb", "board-next2.dtb")
