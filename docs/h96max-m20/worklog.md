@@ -3402,3 +3402,16 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   before the run. The box reset and came back on 6.18.70 by itself. With input 0 VDIN never wrote
   and never reset, so the reset follows the enable once VDIN can write. Next: the canvas and address
   VDIN writes to, read back on an enable without a job.
+
+## 2026-12-23 — 0015 at its limit, and writeback with VDIN's writes off
+
+- `0015` (framebuffer height 8191) on local 6.18.70 and 7.3.10 builds: 8191-line buffers set at four
+  offsets down to the last screen, 60-61 vblanks a second; 8192 refused with `EINVAL`.
+- Writeback with a debug patch reading the setup back and a `meson_drm.wb_req_en` switch, VDIN
+  input 7. Writes off: `display.py --no-ladder` ran to the end, `meson-vdin1` counted 22, no reset.
+  Writes on: the box reset within milliseconds of the enable, back on 6.18.70 by itself.
+- Read back at the enable: luma canvas 4 at `0x60500000`, pitch 1920, 1080 lines; chroma canvas 5
+  1920x1080 bytes on; `VDIN_COM_CTRL0` `00800900`, `WR_CTRL` `88c42704`, `WR_CTRL2` `00042005`,
+  `ASFIFO_CTRL3` `e4`, VENC mux `22a`, `HHI_VPU_MEM_PD_REG0` 0. The setup is what the code means;
+  the reset is the write's path to memory. Next: the vendor's VPU write arbiter port for VDIN1 and
+  any DMC protection of the VPU master.
