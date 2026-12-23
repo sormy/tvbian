@@ -97,6 +97,7 @@ in-tree: `patches/linux/tvbian/amlogic/` `0002` puts meson-sm1-codecs's decoder 
 | `0087` | VP9 writes single-plane NV12, its chroma where the format reports it       |
 | `0088` | HEVC writes single-plane NV12 the same way                                 |
 | `0089` | GXLX2 HEVC and VP9 offer single-plane NV12                                 |
+| `0091` | a compressed CAPTURE buffer carries its body after the header              |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |
@@ -177,10 +178,11 @@ packet's timestamp.
 ## 0025
 
 The CAPTURE formats `AMF8` and `AMFA` hand the client the decoder's compressed reference itself: the
-header of Amlogic FBC's scatter layout, 288 KiB, whose body pages the decoder keeps per buffer while
-the buffer lives. The display's video plane reads it as `DRM_FORMAT_YUV420_8BIT` or `_10BIT` with
-`DRM_FORMAT_MOD_AMLOGIC_FBC`, scatter, memory saving at 8 bits; nothing else can. A 10-bit stream
-stays 10-bit, and there is no second, uncompressed write.
+header of Amlogic FBC's scatter layout, 288 KiB, followed in the same buffer by the body pages it
+maps (`0091`), so a picture on the display outlives the decoder session that made it. The display's
+video plane reads it as `DRM_FORMAT_YUV420_8BIT` or `_10BIT` with `DRM_FORMAT_MOD_AMLOGIC_FBC`,
+scatter, memory saving at 8 bits; nothing else can. A 10-bit stream stays 10-bit, and there is no
+second, uncompressed write.
 
 A request for either answers with the stream's bit depth once the headers are parsed, and a queue of
 the other depth is not ready for the stream, so the client learns it from the source change.

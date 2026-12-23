@@ -1,0 +1,127 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 05:30:00 -0500
+Subject: [PATCH] media: meson: vdec: a compressed CAPTURE buffer carries its
+ body
+
+An AMF8 or AMFA CAPTURE buffer held only the compressed picture's header;
+the body pages it maps came from the decoder and were freed at STREAMOFF,
+a size change or close. A client's exported header could still be on the
+display then, which read freed memory.
+
+Size the buffer for the header and the largest body of the stream at its
+bit depth, and map the frame MMU onto the pages after the header. The body
+then lives exactly as long as the buffer and every dma-buf exported from
+it, and the decoder allocates none for such a queue.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ruN a/vdec/codec_hevc_common.c b/vdec/codec_hevc_common.c
+--- a/vdec/codec_hevc_common.c
++++ b/vdec/codec_hevc_common.c
+@@ -359,6 +359,9 @@
+ 		if (!use_mmu && comm->fbc_buffer_vaddr[idx])
+ 			continue;
+ 
++		if (use_mmu && amvdec_fbc_capture(sess))
++			continue;
++
+ 		if (use_mmu) {
+ 			sgt = codec_hevc_alloc_mmu_body(dev, am21_size);
+ 			if (IS_ERR(sgt))
+@@ -470,6 +473,21 @@
+ 	if (nb_pages > comm->mmu_map_size / sizeof(*mmu_map))
+ 		return -E2BIG;
+ 
++	/* A compressed CAPTURE carries its body after the header: it lives as long as the buffer */
++	if (amvdec_fbc_capture(sess)) {
++		dma_addr_t body = vb2_dma_contig_plane_dma_addr(vb, 0) + AMVDEC_FBC_HEADER_SIZE;
++
++		if (vb2_plane_size(vb, 0) <
++		    AMVDEC_FBC_HEADER_SIZE + ((size_t)nb_pages << PAGE_SHIFT))
++			return -ENOSPC;
++		if (((body >> PAGE_SHIFT) + nb_pages) > U32_MAX)
++			return -ERANGE;
++		for (i = 0; i < nb_pages; i++)
++			mmu_map[i] = (body >> PAGE_SHIFT) + i;
++		dma_wmb();
++		return 0;
++	}
++
+ 	/*
+ 	 * A buffer the client held while the bodies were made has none, and one
+ 	 * made for a smaller picture is short: give it one of the picture's size.
+diff -ruN a/vdec/vdec_helpers.c b/vdec/vdec_helpers.c
+--- a/vdec/vdec_helpers.c
++++ b/vdec/vdec_helpers.c
+@@ -146,6 +146,14 @@
+ }
+ EXPORT_SYMBOL_GPL(amvdec_amfbc_size);
+ 
++/* A compressed CAPTURE buffer: the header, then the body pages it maps, freed with the buffer */
++u32 amvdec_fbc_capture_size(u32 width, u32 height, bool is_10bit)
++{
++	return AMVDEC_FBC_HEADER_SIZE +
++	       PAGE_ALIGN(amvdec_amfbc_size(width, height, is_10bit, true));
++}
++EXPORT_SYMBOL_GPL(amvdec_fbc_capture_size);
++
+ static int canvas_alloc(struct amvdec_session *sess, u8 *canvas_id)
+ {
+ 	int ret;
+diff -ruN a/vdec/vdec_helpers.h b/vdec/vdec_helpers.h
+--- a/vdec/vdec_helpers.h
++++ b/vdec/vdec_helpers.h
+@@ -43,6 +43,7 @@
+ 			   bool use_mmu);
+ u32 amvdec_amfbc_head_size(u32 width, u32 height);
+ u32 amvdec_amfbc_size(u32 width, u32 height, bool is_10bit, bool use_mmu);
++u32 amvdec_fbc_capture_size(u32 width, u32 height, bool is_10bit);
+ 
+ /**
+  * amvdec_dst_buf_done_idx() - Signal that a buffer is done decoding
+diff -ruN a/vdec/vdec.c b/vdec/vdec.c
+--- a/vdec/vdec.c
++++ b/vdec/vdec.c
+@@ -89,6 +89,12 @@
+ }
+ EXPORT_SYMBOL_GPL(amvdec_get_output_size);
+ 
++static u32 vdec_fbc_capture_size(struct amvdec_session *sess)
++{
++	return amvdec_fbc_capture_size(sess->width, sess->height,
++				       sess->pixfmt_cap == V4L2_PIX_FMT_AM_FBC10);
++}
++
+ static void vdec_set_current_session(struct amvdec_core *core,
+ 				     struct amvdec_session *sess)
+ {
+@@ -657,7 +663,7 @@
+ 			case V4L2_PIX_FMT_AM_FBC8:
+ 			case V4L2_PIX_FMT_AM_FBC10:
+ 				if (*num_planes != 1 ||
+-				    sizes[0] < AMVDEC_FBC_HEADER_SIZE)
++				    sizes[0] < vdec_fbc_capture_size(sess))
+ 					return -EINVAL;
+ 				break;
+ 			case V4L2_PIX_FMT_NV12M:
+@@ -697,7 +703,7 @@
+ 			break;
+ 		case V4L2_PIX_FMT_AM_FBC8:
+ 		case V4L2_PIX_FMT_AM_FBC10:
+-			sizes[0] = AMVDEC_FBC_HEADER_SIZE;
++			sizes[0] = vdec_fbc_capture_size(sess);
+ 			*num_planes = 1;
+ 			break;
+ 		case V4L2_PIX_FMT_NV12M:
+@@ -1236,7 +1242,9 @@
+ 				pixmp->pixelformat = sess->bitdepth > 8 ?
+ 					V4L2_PIX_FMT_AM_FBC10 :
+ 					V4L2_PIX_FMT_AM_FBC8;
+-			pfmt[0].sizeimage = AMVDEC_FBC_HEADER_SIZE;
++			pfmt[0].sizeimage = amvdec_fbc_capture_size(pixmp->width, pixmp->height,
++								    pixmp->pixelformat ==
++								    V4L2_PIX_FMT_AM_FBC10);
+ 			pfmt[0].bytesperline = 0;
+ 			pixmp->num_planes = 1;
+ 		} else if (pixmp->pixelformat == V4L2_PIX_FMT_NV12M) {
