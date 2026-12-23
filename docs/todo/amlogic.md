@@ -48,14 +48,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
-- [ ] **meson64-next refuses HDMI mode sets after `display.py`'s first screen**: on the M20, the
-      release build `7.3.10-1` (2026-12-19 regression), every fresh mode set after the first
-      screen's checks fails with errno 22 on every CRTC: `hdmi: no mode set (21 modes, errno 22)`
-      three times, before `rating` and for the later sink sets; `deep_colour` then crashes on the
-      missing CRTC. 6.18.69 on the same box sets every mode. Which state the earlier checks leave is
-      not measured. Next: the mode set retried after each check of the first screen, to find the one
-      after which it fails.
-
 - [ ] **The OSD planes' pixel blend mode, exposed without breaking page flips**: LibreELEC's `0137`
       offers None and Coverage, but with it `display.py`'s `pacing` on the M20 refuses every commit
       from the 134th with errno 22 (7.3.9, 2026-12-19), so it is declined. Next: the failing

@@ -3353,3 +3353,16 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - Back to the baseline: `tvb-base` and `tvb-h96max-m20` to the released 9, the local 7.3.9 and
   7.3.10 kernels removed, booted on 6.18.68-1 (IPv4 up). The desktop session's held stack is left as
   it was.
+
+## 2026-12-23 — `display.py`'s refused mode sets were the test's
+
+- On released 7.3.10 (`7.3.10-1`, kexec from 6.18.70), the full run reproduced one
+  `hdmi: no mode set (21 modes, errno 22)`: the ladder screen's first `Box()`, so the rating was
+  skipped. The sink sets and `deep_colour` passed, 43 passed and 0 failed.
+- Not state from a check: after no check at all, the ladder screen's first mode set failed in 1 of 5
+  tries; after `afbc_video`, which does nothing here, in 3 of 4.
+- `drm.debug=0x16` at a failure: the commit set 3840x2160 and left the primary plane on its
+  1920x1080 framebuffer, and meson's plane check refused it, `Plane must cover entire CRTC`.
+- `display.py`'s `Box()` now detaches the CRTC's planes before that mode set, and `detach_planes`
+  reads which planes the card has on the CRTC. 0 of 12 failed, and the full run passed 45 of 45 with
+  the rating: every offered mode, 480p60 to 4K60, kept pace.

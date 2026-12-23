@@ -1513,6 +1513,12 @@ class Box:
                 self.writeback = c.connector_id
             if c.connector_type == CONNECTOR_HDMIA and c.connection == 1:
                 self.hdmi_connector = c.connector_id
+        pr = self.drm.call("planes", PlaneRes())
+        self.plane_ids = self.drm.ids(pr.count_planes)
+        self.drm.call(
+            "planes",
+            PlaneRes(planes=ctypes.addressof(self.plane_ids), count_planes=pr.count_planes),
+        )
         if self.hdmi_connector and res.count_crtcs:
             modes = self.connector_modes()
             shown = self.crtc is not None and any(bytes(m) == bytes(self.mode) for m in modes)
@@ -1524,21 +1530,16 @@ class Box:
                 error = None
                 for i in active + [i for i in range(res.count_crtcs) if i not in active]:
                     self.crtc, self.index = crtcs[i], i
-                    error = self.set_mode(modes[0]) if modes else None
+                    error = (self.detach_planes() or self.set_mode(modes[0])) if modes else None
                     if not error:
                         break
                 if not modes or error:
                     print(f"RECORD hdmi: no mode set ({len(modes)} modes, errno {error})")
                     self.crtc = self.index = None
-        pr = self.drm.call("planes", PlaneRes())
-        ids = self.drm.ids(pr.count_planes)
-        self.drm.call(
-            "planes", PlaneRes(planes=ctypes.addressof(ids), count_planes=pr.count_planes)
-        )
         names = plane_names()
         self.planes, self.region_planes = [], []
-        for i in range(pr.count_planes):
-            p = self.drm.call("plane", Plane(plane_id=ids[i]))
+        for plane_id in self.plane_ids:
+            p = self.drm.call("plane", Plane(plane_id=plane_id))
             if self.crtc is not None and p.possible_crtcs & 1 << self.index:
                 # a region shows only with its window: the regions check alone composes it
                 region = REGION_NAME.match(names.get(p.plane_id, ""))
@@ -2603,10 +2604,15 @@ class Box:
     def detach_planes(self):
         """Every plane off the CRTC: a buffer left from before, the console's, may not cover the next
         mode, which a plane that must cover the CRTC refuses."""
+        on_crtc = [
+            p
+            for p in self.plane_ids
+            if self.drm.call("plane", Plane(plane_id=p)).crtc_id == self.crtc
+        ]
         return self.drm.commit(
             {
                 p: {self.prop(p, OBJ_PLANE, "FB_ID"): 0, self.prop(p, OBJ_PLANE, "CRTC_ID"): 0}
-                for p in self.planes
+                for p in on_crtc
             }
         )
 
