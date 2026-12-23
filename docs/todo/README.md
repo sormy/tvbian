@@ -35,10 +35,13 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       | Needs                     | Kernel                                            | User space                                  |
       | ------------------------- | ------------------------------------------------- | ------------------------------------------- |
       | 4K60 on the M20 | `meson-codecs/0091`, in on 6.18 and 7.3; `cma=768M` in its board package | `tvb-va-driver`, labwc, wlroots, mpv: in |
-      | VP9 on the M20, YouTube's too | `meson-codecs/0092` to `0094`, `0096` to `0100`, in on 6.18, to come on 7.3; YouTube's page to be seen right, two hidden frames in a row still end a play | `tvb-va-driver`: in; its show-existing header to come |
-      | Real-time priority under systemd | `CONFIG_RT_GROUP_SCHED` off in `meson64`, `sunxi64`, `rk35xx-next2` and `tvb-edge`, as `rk35xx` has it | none |
-      | No black beside a video   | VOP2's line-buffer check, in on 6.1, 6.12 and 7.3 | none                                        |
-      | Video in Chromium         | none                                              | `chromium-gles2`, Mesa, `tvb-va-driver`, labwc and wlroots |
+      | VP9 on the M20, YouTube's too | `meson-codecs/0092` to `0094`, `0096` to `0100` in on 6.18; `0101` and `0102` on test; 7.3 to come | `tvb-va-driver`: in; its show-existing header to come |
+
+| The M20 cool in a play | the vendor's `power_allocator` numbers, to come: it switched itself off
+at 110 °C | none | | Real-time priority under systemd | `CONFIG_RT_GROUP_SCHED` off in `meson64`,
+`sunxi64`, `rk35xx-next2` and `tvb-edge`, as `rk35xx` has it | none | | No black beside a video |
+VOP2's line-buffer check, in on 6.1, 6.12 and 7.3 | none | | Video in Chromium | none |
+`chromium-gles2`, Mesa, `tvb-va-driver`, labwc and wlroots |
 
 - [ ] **Two mainline kernels for every family, named as other distributions name theirs** (owner's
       decision, 2026-12-17):
