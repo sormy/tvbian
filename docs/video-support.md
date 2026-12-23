@@ -161,7 +161,7 @@ with the clip already in memory:
 
 | Case                                         | H313    | RK3518      | RK3528A        | S905L3      |
 | -------------------------------------------- | ------- | ----------- | -------------- | ----------- |
-| Pool, `cma=` in `BOARD_CMDLINE`              | 16 MiB  | 16 MiB      | 16 MiB         | 512 MiB     |
+| Pool, `cma=` in `BOARD_CMDLINE`              | 16 MiB  | 16 MiB      | 16 MiB         | 768 MiB     |
 | Video and display IOMMU                      | yes     | yes         | yes            | no          |
 | Idle use                                     | 1.5 MiB | 1.2-2.3 MiB | 3.0 MiB        | ≤ 42 MiB    |
 | 4K H.264, HEVC, VP9                          | ❓      | ❓          | 0 MiB, 8K HEVC | 291-294 MiB |
@@ -170,16 +170,17 @@ with the clip already in memory:
 | 4K VP9, compressed frames                    | ❓      | ❓          | ❓             | 87 MiB      |
 | Seek, 4K VP9                                 | ❓      | ❓          | ❓             | 311 MiB     |
 | Resolution change, 720p, 1080p               | ❓      | ❓          | ❓             | 90-96 MiB   |
-| A player's peak, the system's share included | 1.5 MiB | 2.3 MiB     | 3.0 MiB        | 397 MiB     |
+| A player's peak, the system's share included | 1.5 MiB | 2.3 MiB     | 3.0 MiB        | 642 MiB     |
 
 A player's peak is a 4K60 screen with a 4K video plane and the interface, flipped at a player's
 pace, while the engine decodes: on the H313 4K Main10 with AFBC frames and Wi-Fi busy, on the RK3518
 8K HEVC with AFBC frames, on the RK3528A 8K HEVC 8- and 10-bit frames uncompressed, a seek and Wi-Fi
-busy, on the S905L3 4K60 HEVC and VP9, 8 and 10 bits, copied out. A pool is that peak plus a margin,
-29% on the S905L3 for fragmentation and a seek's reallocation. The H313's decoder allocates through
-its IOMMU from ordinary memory: a large pool starves it, and on 512 MiB a 24 Mpixel JPEG exhausted
-the 1.5 GiB box. The S905L3's kernel has no CMA debugfs or sysfs: in use is `CmaTotal` less
-`CmaFree` from `/proc/meminfo`, which counts page cache in the pool too.
+busy, on the S905L3 4K60 HEVC changing to compressed frames, when two decoders' buffers exist at
+once, on a 2256x1504 desktop. A pool is that peak plus a margin, 20% on the S905L3 for
+fragmentation. The H313's decoder allocates through its IOMMU from ordinary memory: a large pool
+starves it, and on 512 MiB a 24 Mpixel JPEG exhausted the 1.5 GiB box. The S905L3's kernel has no
+CMA debugfs or sysfs: its peak is from the `cma` trace events since boot, its other rows `CmaTotal`
+less `CmaFree` from `/proc/meminfo`, which counts page cache in the pool too.
 
 ## Output and display
 

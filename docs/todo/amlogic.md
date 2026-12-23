@@ -35,12 +35,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       being written until both are done. Every client that feeds whole packets meets it: FFmpeg's
       `v4l2m2m`, Chromium on the M20; any two-pass libvpx encode with alt-refs has it. Next: a 4K
       clip with 287 show-existing frames against its MD5s, on the M20, before and after.
-- [ ] **FBC's CMA on the M20**: meson-codecs `0091` puts the FBC body in its CAPTURE buffer, so a 4K
-      stream takes 22 compressed buffers of 12.8 MB, each in one piece. On a 2256x1504 desktop
-      (2026-12-23), 512 MB refused four allocations (HEVC got 10 of 22); 640 MB refused one, by
-      fragmentation: 12.8 MB asked with 99 MB free, the largest piece 12.0 MB. Next: 768 MB on that
-      desktop with the mode read before each play, a 3840x2160 desktop (not yet measured) and
-      4096x2304 clips, then `cma=` in the M20's `board.conf`.
 - [ ] **A DRM writeback connector on the VPU's VDIN1 loopback**, so a stream captures the whole
       screen, video planes included, with no GPU copy, as the Rockchip and Allwinner boxes do. Next
       in line, the owner's call of 2026-12-23: every check of the M20's picture waits on it too,

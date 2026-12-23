@@ -184,6 +184,25 @@ on GXLX2 takes the sequence and then decodes nothing.
 | HEVC encode, 8 Mbit/s            | 720p 51.1, 1080p 44.9, 4K 38.7 dB in 11.6 s |
 | Decoder CMA, a 4K clip           | 291-331 MiB; compressed, Main10 139, VP9 87 |
 
+The CMA pool, `cma=768M`, on 6.18.71 with meson-codecs `0091`, 2026-12-23: 4K60 in mpv, full screen
+in the desktop, twelve plays in a row without a reboot, by the kernel's `cma` trace events:
+
+| Peak allocated    | 3840x2160 desktop | 2256x1504 desktop |
+| ----------------- | ----------------- | ----------------- |
+| The desktop alone | 70 MiB            | 32 MiB            |
+| HEVC              | 568 MiB           | 642 MiB           |
+| VP9               | 520 MiB           | 494 MiB           |
+| HEVC, 10-bit      | 428 MiB           | 391 MiB           |
+| HEVC, 4096x2304   | 436 MiB           | not run           |
+
+- The peak is the change to compressed pictures, when two decoders' buffers exist at once; at 642
+  MiB mpv changed twice.
+- A larger pool does not exclude a refusal: 1 in 19 plays at 768 MiB, a 12.8 MiB buffer, with room
+  lent to other memory and some page of it not movable. At 640 MiB one was refused with 99 MiB free,
+  the largest piece 12.0.
+- Chromium with YouTube's 4K60 page and four more tabs leaves at least 559 MiB of memory available,
+  swaps 10 MiB and has nothing killed. At 512 MiB of pool it was 517, at 640 it was 496.
+
 ## eMMC over the OTG port
 
 `amlcmd` drives the burning gadget; `docs/amlogic-burning-mode.md` is the procedure.
