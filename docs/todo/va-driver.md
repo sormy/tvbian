@@ -86,7 +86,8 @@ Highest first: a tier, then its items in order of reach.
       `--vo=dmabuf-wayland` keeps the clip's clock (763 frames in 12 s) but drops about 15 a second
       at the display. `--vo=gpu` shows the clip's colours on lima since `packages/media/mpv`: the M2
       Plus 46.1 dB against software, as `vaapi-copy`; the M20 right by eye, its frame six old
-      (`mpv.export-order`). Next: where the 15 drops a second go.
+      (`mpv.export-order`). The drops are the GPU's compositing: the display plane refuses surfaces
+      from the system heap (`desktop.md`).
 - [ ] **Chromium's sandbox**: every engine's device opened in `vaInitialize`, before the sandbox
       closes; today each opens at its first context. Not yet reproduced: the appendix.
 - [ ] **Chromium's linear YouTube 4K60 VP9 on the M2 Plus**: decode calls p99 216 ms, 10 pictures a

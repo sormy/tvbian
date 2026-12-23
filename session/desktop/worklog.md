@@ -2141,13 +2141,12 @@ Each boot logged 19 to 46 hotplug runs of `tvb-front-panel`. The exits left are 
 The H313 on 6.18.70, the held stack of 2026-12-22, its session at 2256x1504, `browser.py` and mpv on
 the same 4K60 HEVC clip:
 
-| Player                                                       | Shown a second     | Decoded a second |
-| ------------------------------------------------------------ | ------------------ | ---------------- |
-| Chromium, full window / full screen / overlay                | 19.8 / 22.5 / 22.7 | 57.7 to 60.2     |
-| Chromium, 160 px                                             | 47.3               | 59.7             |
-| Chromium, `--disable-features=UseSurfaceLayerForVideo`, full | 26.9               | about 60         |
-| mpv `dmabuf-wayland`, 600 frames                             | 242 shown          |                  |
-| mpv `gpu`, 600 frames                                        | 289 shown          |                  |
+| Player                                        | Shown a second     | Decoded a second |
+| --------------------------------------------- | ------------------ | ---------------- |
+| Chromium, full window / full screen / overlay | 19.8 / 22.5 / 22.7 | 57.7 to 60.2     |
+| Chromium, 160 px                              | 47.3               | 59.7             |
+| mpv `dmabuf-wayland`, 600 frames              | 242 shown          |                  |
+| mpv `gpu`, 600 frames                         | 289 shown          |                  |
 
 Mid-play Chromium runs no video-decoder process: the decoder is in its GPU process (83 % of a core),
 the renderer 110 %. Decoding to null through VA: 57.7 fps alone, 46.4 beside one core copying a 64
@@ -2323,22 +2322,46 @@ The plays without a picture counted 22.5 to 60.0 flips a second.
 ## 2026-12-22: scale and standby, on the 3518D
 
 6.1.172, synthetic EDIDs. A screen plugged in after login already got its scale: kanshi reruns
-`scale-outputs`. An EDID giving its aspect ratio as its size (160x90 mm) got 2048x1152 at 2.5, now its
-own mode at 1; a 145x95 mm panel, which arrives as 140x100, a 4:3 mode at 2.25, now its own at 3.25.
+`scale-outputs`. An EDID giving its aspect ratio as its size (160x90 mm) got 2048x1152 at 2.5, now
+its own mode at 1; a 145x95 mm panel, which arrives as 140x100, a 4:3 mode at 2.25, now its own at
+3.25.
 
 A drop of the connector for 0.5 s and its return cost 5.0 s of CPU, now 1.9 s. swaybg drew
-`wallpaper.svg` at its declared 3840 px in 3.3 s; declared 960 wide 0.39 s, 480 0.27 s, 240 0.24 s. It is
-480x270 now, 62 dB against the old picture, with 32 MB less memory. A hotplug event without a drop costs
-nothing measurable.
+`wallpaper.svg` at its declared 3840 px in 3.3 s; declared 960 wide 0.39 s, 480 0.27 s, 240 0.24 s.
+It is 480x270 now, 62 dB against the old picture, with 32 MB less memory. A hotplug event without a
+drop costs nothing measurable.
 
 ## 2026-12-22: Chromium's decoder started anew in mid-play
 
 The H313, Chromium 156.0.8078.159, 4K60 clips with a key frame every 2 s, a throwaway VA driver that
-fails one decode when a flag file comes or goes and then decodes in the other layout. Unpatched, a decode
-that fails after the first frame ends the video. `DecoderStream<video>::OnDecodeDone`'s last branch sent
-to `ReinitializeDecoder` instead kept the failed decoder, first in the new list, with its old frames:
-HEVC went on over stale pictures, VP9 failed, two pages of four crashed. Sent to `BeginDecoderSelection`
-after `FinalizeDecoderSelection`, a new decoder comes: HEVC and H.264 went on, one page crashed (HEVC to
-AFBC), not again in 13 more. VP9 needed its parser's refusal of a frame between key frames, before the
-first one, taken as a frame to skip. Then 12 of 12: VP9 three times each way, HEVC to AFBC four times,
-VP9 and H.264 in the 160 px player, their pictures in the screenshots, back 0.5 to 2.4 s after the flag.
+fails one decode when a flag file comes or goes and then decodes in the other layout. Unpatched, a
+decode that fails after the first frame ends the video. `DecoderStream<video>::OnDecodeDone`'s last
+branch sent to `ReinitializeDecoder` instead kept the failed decoder, first in the new list, with
+its old frames: HEVC went on over stale pictures, VP9 failed, two pages of four crashed. Sent to
+`BeginDecoderSelection` after `FinalizeDecoderSelection`, a new decoder comes: HEVC and H.264 went
+on, one page crashed (HEVC to AFBC), not again in 13 more. VP9 needed its parser's refusal of a
+frame between key frames, before the first one, taken as a frame to skip. Then 12 of 12: VP9 three
+times each way, HEVC to AFBC four times, VP9 and H.264 in the 160 px player, their pictures in the
+screenshots, back 0.5 to 2.4 s after the flag.
+
+## 2026-12-22: 1080p60 on the M20
+
+6.18.70, 2256x1504 by the BOE EDID, that day's stack. Chromium by `browser.py`, ten layouts a clip,
+frames on screen of 60:
+
+| Clip          | As shipped: VA, GPU       | V4L2 decoder and planes              |
+| ------------- | ------------------------- | ------------------------------------ |
+| H.264 1080p60 | 2 pass, the rest 20 to 30 | 9 pass, `fullscreen` 53.6            |
+| HEVC 1080p60  | 2 pass, the rest 19 to 26 | 10 pass, 59.2 to 60.0                |
+| VP9 1080p60   | 2 pass, the rest 19 to 26 | 10 pass, 58.1 to 60.0                |
+| HEVC 4K60     | 4 to 8                    | 4 to 26, 2 MSE plays decoded nothing |
+
+mpv by `dmabuf-wayland`, planes on, 12 s plays, drops after the first 3 s: 211, 30 and 63 for H.264,
+HEVC and VP9 1080p60 with the VA driver's surfaces from `/dev/dma_heap/system`, 1, 0 and 0 with
+`default_cma_region` bind-mounted over it, on `meson_overlay_plane`; HEVC 4K60 339. Planes alone
+leave mpv composited.
+
+Void: `/usr/bin/chromium` empties `CHROMIUM_FLAGS` before it reads `/etc/chromium.d`, so
+`browser.py --env CHROMIUM_FLAGS=` reaches nothing. The H313's play without
+`UseSurfaceLayerForVideo`, taken out above, tested nothing. A file in `/etc/chromium.d` does reach
+it.

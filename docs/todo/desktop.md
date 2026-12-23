@@ -54,10 +54,10 @@ The order to a desk worth announcing, each step done before the next:
       crashes it in `layer_surface_set_monitor` (SIGSEGV): 3 of 3 with the hold patch on Debian's
       gtk-layer-shell 0.9.0, 2 of 3 without it on 0.9.1's monitor fixes (2026-12-19). Next:
       gtkgreet's frames with its debug symbols, to name the monitor it passes.
-- [ ] **A screen in standby costs the desktop nothing** (Low): each drop and return of the connector costs
-      1.9 s of CPU on the 3518D (6.1.172, 2026-12-22, simulated by forcing it off for 0.5 s), 18 % of a
-      core at one every 10 s; 5.0 s before the small wallpaper. Left: `scale-outputs` about 0.5 s, labwc
-      and waybar 0.35 s each. Next: measured on the M20 with its real sink.
+- [ ] **A screen in standby costs the desktop nothing** (Low): each drop and return of the connector
+      costs 1.9 s of CPU on the 3518D (6.1.172, 2026-12-22, simulated by forcing it off for 0.5 s),
+      18 % of a core at one every 10 s; 5.0 s before the small wallpaper. Left: `scale-outputs`
+      about 0.5 s, labwc and waybar 0.35 s each. Next: measured on the M20 with its real sink.
 - [ ] **mpv plays VP9 4K60 on the RK3528 without drops**: `desktop.py`, the M2 Plus on 6.1, drops
       83, 38 of 600; H.264 4K60, 280, is past the engine at that clip's bitrate. Appendix below.
 - [ ] **The desktop runs at 1080p on every family**, idle CPU under 5 %, no dropped frames moving a
@@ -86,10 +86,13 @@ The order to a desk worth announcing, each step done before the next:
       row above.
 - [ ] **Falkon finished as an app**: blank icons (`qt6-svg-plugins` missing), tabs without a close
       button, 10 s to its first window, Qt's own theme in place of the system's.
-- [ ] **A video on a display plane on Amlogic**: `tvb-desktop` turns wlroots' libliftoff interface
-      on for VOP2 and sun4i's DE3. On the M20, forced on, every 1080p60 clip and VP9 4K goes on the
-      overlay under the primary, H.264 1080p60 0 dropped of 600 (239 composited). On by default once
-      a person has seen the picture through the desktop's hole.
+- [ ] **A video on a display plane on Amlogic** (High): `tvb-desktop` turns wlroots' libliftoff
+      interface on for VOP2 and sun4i's DE3, not here: on by default once a person has seen the
+      picture, the item below. On the M20 (6.18.70, 2026-12-22, 2256x1504) `browser.py` passes 29 of
+      30 Chromium plays at 1080p60 with it and Chromium's V4L2 decoder, 6 of 30 as shipped, the rest
+      at 19 to 30 a second; either alone does not do it. mpv needs the VA driver's surfaces from
+      contiguous memory, which its plane takes: drops after 3 s of H.264, HEVC and VP9 1080p60 fall
+      from 211, 30 and 63 to 1, 0 and 0. In work: the driver's half.
 - [ ] 👤 On the M20, with libliftoff on (`WLR_DRM_FORCE_LIBLIFTOFF=1` for labwc), a 1080p video in
       mpv full screen shows its picture, not black, and the pointer over it.
 - [ ] **Chromium's 4K video shown where no plane takes it** (High): `browser.py` finds no picture
@@ -98,7 +101,10 @@ The order to a desk worth announcing, each step done before the next:
       AFBC picture needs a plane, which shrinks it only so far: DE33 4K to about 1127 lines at
       2256x1504 (`linux/tvbian/allwinner/0096`), VOP2's Cluster 8 times. Neither GPU draws AFBC, and
       labwc gives one video a plane. mpv goes linear there since labwc `0003` and mpv `0002`;
-      Chromium asks for no format in mid-play and gets AFBC by a switch. In work: Chromium's decoder started anew after a failed decode in mid-play, which a copy of the binary with 20 changed words does for HEVC, VP9 and H.264, and a flag from labwc that has the VA driver fail one decode and go linear, or back.
+      Chromium asks for no format in mid-play and gets AFBC by a switch. In work: Chromium's decoder
+      started anew after a failed decode in mid-play, which a copy of the binary with 20 changed
+      words does for HEVC, VP9 and H.264, and a flag from labwc that has the VA driver fail one
+      decode and go linear, or back.
 - [ ] 👤 **mpv's 4K in AFBC seen by a person on the H313** (Medium): full screen, to a small window
       and back: the picture whole, gone for no more than about 2 s as it shrinks.
 - [ ] **Chromium's 1080p60 on the H313 on every refresh**: H.264 shows 48 to 51 of 60 in each of
@@ -136,15 +142,14 @@ The order to a desk worth announcing, each step done before the next:
       between processes: the decoder thread's `H265Decoder::Decode` 8.6 % and its mojo sends 6.4 %,
       the busiest main thread's message dispatch 14.8 %, `Media`'s sends 7 %, the kernel's thread
       switches 7.8 %. `--in-process-gpu` made it worse: 11.1 to 27.2 shown. On 6.18.70 (2026-12-22)
-      Chromium's picture is on its plane in AFBC and `full` still shows 22.2; without
-      `UseSurfaceLayerForVideo`, 26.9 against 19.8 in one round each, the other layouts unchanged.
-      mpv decodes linear, which is short of memory bandwidth: to null 57.8 fps, 46.4 beside one core
-      copying memory, against 73.1 and 57.1 in AFBC. mpv now takes AFBC where a plane shows it: HEVC
-      and VP9 4K60 drop 0 of 600 after the first 3 s (2026-12-22). In Chromium a bare page shows 36
-      to 38 of 60 where `browser.py`'s page shows 27: its `requestVideoFrameCallback` costs the
-      rest. Without the audio track, 47; with `--audio-buffer-size=4096`, 42, at 85 ms of sound
-      latency, which games and calls would feel: the owner's choice. Next: what holds the silent
-      clip at 47 with 21 % of the CPU idle.
+      Chromium's picture is on its plane in AFBC and `full` still shows 22.2. mpv decodes linear,
+      which is short of memory bandwidth: to null 57.8 fps, 46.4 beside one core copying memory,
+      against 73.1 and 57.1 in AFBC. mpv now takes AFBC where a plane shows it: HEVC and VP9 4K60
+      drop 0 of 600 after the first 3 s (2026-12-22). In Chromium a bare page shows 36 to 38 of 60
+      where `browser.py`'s page shows 27: its `requestVideoFrameCallback` costs the rest. Without
+      the audio track, 47; with `--audio-buffer-size=4096`, 42, at 85 ms of sound latency, which
+      games and calls would feel: the owner's choice. Next: what holds the silent clip at 47 with 21
+      % of the CPU idle.
 - [ ] **mpv's `--vo=gpu` on the H313 without a GPU fault**: linear HEVC 4K60, Panfrost logged
       `TRANSLATION_FAULT_3`, then `js fault, JOB_BUS_FAULT`, once in one play (6.18.70, 2026-12-22),
       and twice earlier that day, untied to a play. None in the AFBC plays on the plane.
@@ -332,10 +337,6 @@ decoder driver or in the VA driver.
       `YUV420_8BIT` nor `AMLOGIC_FBC`, and the primary plane takes no FBC (`drm_info`, 2026-12-18).
       So a client's FBC buffer needs labwc to place it on the overlay plane first; Chromium's change
       comes after. Appendix below.
-- [ ] **Chromium's V4L2 decoder converts a format its renderer does not take** (Medium): on the M20
-      (6.18.68, `PreferV4L2VideoAcceleration`) H.264 from CAPTURE as `NM12` sets up an image
-      processor, and CAPTURE is never allocated: no picture, 10 of 10 plays never report
-      (2026-12-18).
 - [ ] **YouTube 4K60 at 60 fps, windowed and full screen**: Big Buck Bunny, `youtube.py`. On the M2
       Plus on next2 the best run kept the clock at 0.97× and decoded 53 a second, but showed 8.
       Known so far, in the appendix.
