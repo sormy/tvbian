@@ -36,6 +36,14 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       (7.3.8, 2026-12-13). FBC through VA needs the compositor to put it on the plane, since the GPU
       cannot read it.
 
+- [ ] **Chromium's HEVC 4K60 by MSE decodes nothing in 2 of 10 plays**: on the M20, 6.18.70
+      (2026-12-22), its own V4L2 decoder, full screen and in a page: two back-to-back plays held the
+      clock at 0.00x for the whole 10 s window; the other 8 decoded 25 to 48 pictures a second. No
+      kernel log was read for them, so the cause is unknown. Once before (6.18.68 debug, 2026-12-18,
+      headless) a Chromium HEVC play stopped with both OUTPUT buffers queued, no CAPTURE buffer
+      ready and 2 of 4 holding pictures for display order. Next probe: the 4K60 plays again on
+      meson-codecs 0090 (@debug), which prints holds and input waits.
+
 ## Medium
 
 - [ ] **meson64-next refuses HDMI mode sets after `display.py`'s first screen**: on the M20, the
@@ -217,6 +225,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **meson-vdec's REQBUFS warned once in the page allocator at 4K**: on the M20, 6.18.70
+      (2026-12-22), mpv playing 4K through VA near the end of the desktop suite: one WARNING at
+      `mm/page_alloc.c:5387` from `vdec_reqbufs`, then `dma alloc of size 8355840 failed` at 30784
+      s; the play went on, and CMA showed 466 of 512 MB free shortly after. Closed by a desktop
+      suite long enough to have caught it.
 - [ ] **meson-vdec's VP9 recovers without a reboot**: seen on the M20 on 6.18.70 (2026-12-22), after
       hours of mpv plays and seeks and then the VA suite, and in the suite of 2026-12-15: every VP9
       clip decoded at about 5 pictures a second through VA with
@@ -228,11 +241,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       `meson-codecs`; any of it taken needs mainline uAPI only and every codec ours has kept. What
       was measured: the appendix.
 
-- [ ] **meson-vdec's HEVC stopped taking input once with both OUTPUT buffers queued**: one Chromium
-      play on the M20, headless, 6.18.68 debug (2026-12-18): no CAPTURE buffer ready, 2 of the 4
-      queued holding pictures waiting for display order. Not seen in 30 HEVC plays since, nor on
-      screen, where HEVC 1080p60 passes 10 of 10. meson-codecs 0090 (@debug) prints holds and input
-      waits; closed by a run long enough to have caught it.
 - [ ] **Deep suspend, woken by a remote**: the GXLX2 offers `s2idle` only. With Armbian's
       `general-add-Amlogic-Meson-GX-PM-Suspend` and a tree with `system-suspend` and
       `amlogic,meson-vrtc` (2026-12-18, 6.18.68 debug by `kexec_once.py`), `mem_sleep` offers `deep`
