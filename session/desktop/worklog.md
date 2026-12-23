@@ -2512,3 +2512,24 @@ nothing lies over the video, at scale 1 in a window too. With punched rects let 
 Chromium, H.264, HEVC and VP9, windowed, full screen, under a window and under the pointer, 170 to
 300 points a scene right, but for two single points that read right when repeated. The plays counted
 as passes here before counted frames alone.
+
+## 2026-12-23: what YouTube's page costs on the M2 Plus
+
+6.1.172, 2160p60 VP9 in AFBC, 2256x1504, parts of the page hidden by a style sheet in turn within
+one play, 6 s a row, after YouTube's own page has come:
+
+| Mode        | As it is                           | Corners square                   | And the glow hidden               |
+| ----------- | ---------------------------------- | -------------------------------- | --------------------------------- |
+| Full screen | 13.6, 9.5 shown, 75 % dropped      | not run                          | 55.8, 59.2 shown, 12, 1 % dropped |
+| Window      | 14.5, 14.6 shown, 65, 63 % dropped | 14.2 to 19.3, 56 to 68 % dropped | 54.6, 59.3 shown, 11, 1 % dropped |
+
+- With its rounded corners the video in a window is on Cluster0 0 % of the time, without them 100 %,
+  5 changes of 5; in full screen it is there either way.
+- With the glow the GPU runs 86 to 148 jobs a second, without it 0 to 15. With its fade alone
+  paused, 8 % dropped against 63. A redraw in full screen: 13 ms in Chromium's first pass, 14 to 20
+  in its page's, 25 to 27 in labwc's copy, the GPU 96 % busy. The glow shows in bars of 78 px above
+  and below the video on this 3:2 screen.
+- The player's controls hidden or shown: no difference.
+- On the H313 at 1080p60, before that page came: from a draw to the display's answer 34 ms (median),
+  55 at the 90th percentile, the draw itself 3.4 ms of CPU; Chromium's display threads at nice -10
+  or real-time gave no clear gain.

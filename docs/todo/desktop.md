@@ -333,10 +333,23 @@ decoder driver or in the VA driver.
       `YUV420_8BIT` nor `AMLOGIC_FBC`, and the primary plane takes no FBC (`drm_info`, 2026-12-18).
       So a client's FBC buffer needs labwc to place it on the overlay plane first; Chromium's change
       comes after. Appendix below.
-- [ ] **YouTube 4K60 at 60 fps, windowed and full screen**: Big Buck Bunny, `youtube.py`. On the M2
-      Plus on next2 the best run kept the clock at 0.97× and decoded 53 a second, but showed 8.
-      Known so far, in the appendix. On 6.1.172 (2026-12-23) it shows 45 in a window and 44 full
-      screen, 59 to 63 decoded, at 0.85 and 0.95× speed and 88 % CPU.
+- [ ] **YouTube 4K60 at 60 fps, windowed and full screen** (High): Big Buck Bunny, `youtube.py`. The
+      M2 Plus on 6.1.172 (2256x1504, 2026-12-23) shows 10 to 14 of 60 full screen and 14 in a window
+      once YouTube's own page has come, about half a minute into a play; the 45 before that are its
+      placeholder's. The glow behind the video, two canvases of 110x75 stretched over the window and
+      faded in 75 steps over 5 s, redraws the whole screen 15 times a second, a redraw taking the
+      Mali-450 about 58 ms, 26 of them labwc's copy of the page. Without it 56 to 59 of 60. In a
+      window the video's rounded corners keep it off its plane as well. The page stays whole: the
+      fix is a cheaper redraw. In work: labwc showing a full-screen page's own buffer, and the same
+      on a 16:9 screen, where the video covers the glow.
+- [ ] **lima draws on after a `gp task error`** (High): three YouTube plays in Chromium on the M2
+      Plus (6.1.172) logged `gp task error int_state=0 status=2a` within five minutes, one an MMU
+      page fault half an hour before (2026-12-23). After the last one the kernel dropped all of
+      Chromium's drawing for the rest of the play. Not reproduced on demand; the cause is unknown.
+- [ ] **Chromium answers a frame before the next one's flip** (Low): `WaylandFrameManager`
+      acknowledges a frame once the one before has its buffer released, so not before a flip, and
+      two frames in flight leave about one refresh of slack (`MaybeProcessSubmittedFrames`,
+      156.0.8078.159). Not the M2 Plus's limit on YouTube; to check on the H313.
 - [ ] **YouTube's script within the CPU**: on the M2 Plus on next2 a 1080p60 play keeps the
       renderer's main thread at 82 to 87% of a core and its `ServiceWorker` thread at 78 to 88%, the
       CPU at 2016 MHz 96% of the time; to try: an ad blocker. YouTube's TV interface serves this
