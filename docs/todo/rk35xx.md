@@ -26,16 +26,21 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 ## High
 
 - [ ] **The RK3528 Cluster refuses a downscale past its read rate, not past a fixed 8x**: on the M2
-      Plus, 6.1.172 (VOP 498 MHz, DDR 786 MHz), a 3840x2160 AFBC video on Cluster0 at 767x431 in a
-      window on a 4K screen underruns (POST_BUF_EMPTY, 1,700 to 2,300 a second at 6x), clean at
-      788x443 and full screen (2026-12-23). The limit is source width x vertical ratio over the line
-      time, about 2,760 px/us (5.5 a VOP clock): 4K60 clean at 5.33x, underruns at 5.48x; 2256x1504
-      clean at 7.9x. A clip that hardly compresses fails sooner, by memory traffic (4K60 3.62x
-      clean, 3.84x not; video and desktop near 4.5 to 5.0 GB/s). The 1080p failure at exactly 8x at
-      half that rate stays its own refusal. Next: the rate refusal from the mode and the VOP clock;
-      before any refusal for the memory traffic, whether the vendor raises DDR for such a sum (dmc's
-      `vop_bw` table), the VOP's QoS or outstanding reads, and this board's top DDR rate; linear at
-      these ratios is unmeasured.
+      Plus, 6.1.172 (VOP 498 MHz, DDR 786 MHz), 4K AFBC of a clip that compresses well underruns on
+      Cluster0 (POST_BUF_EMPTY) once it reads past about 2,834 source px/µs, 5.69 a VOP clock
+      (2026-12-23): 4K60 clean at 720x405 (2,765), underruns at 701x394 (2,842); 2256x1504 clean at
+      483x272 (2,834), underruns at 480x270 (2,855). The 1080p failure at exactly 8x, at half that
+      rate, stays its own refusal. Next: `drm-rockchip-vop2-rk3528-cluster-refuse-past-read-rate`
+      built and played at 2,834 and 2,842 on the 4K60 and 2256x1504 screens. Linear at these ratios
+      is unmeasured.
+- [ ] **YouTube 2160p in a window on a 4K screen underruns below the read rate**: on the M2 Plus,
+      6.1.172, 3840x2160 AFBC on Cluster0 at 767x431 on 4K60 underruns (POST_BUF_EMPTY), clean at
+      788x443 and full screen (2026-12-23). It reads 2,598 px/µs, below the 2,765 a lone clip played
+      clean, so memory bandwidth runs short with the desktop on top. A clip that hardly compresses
+      fails sooner alone too: 4K60 clean at 3.62x, not at 3.84x, video and desktop near 4.5 to 5.0
+      GB/s. The vendor kernel widens no margin on this board (appendix). Next: the VOP's QoS
+      priority raised by hand through `/dev/mem` at `qos_vop`'s own offsets, while the VOP is
+      active, then the same play.
 
 ## Medium
 
@@ -326,3 +331,17 @@ with `FDT_ERR_NOSPACE`.
   regulators and SD pin configs. Neither tree has an IO-voltage domain.
 - The passes all started from a card another kernel had switched: kexec from 6.1 (the 3518's
   regression runs, SDR104 at 1.80 V), and a reboot from vendor 6.12 (2026-11-16).
+
+## Appendix: the VOP's memory bandwidth on vendor 6.1
+
+Read in Rockchip's `develop-6.1` at `77168c8d` and the M2 Plus's factory tree, 2026-12-23.
+
+| What                       | On the M2 Plus                                         | Where                                       |
+| -------------------------- | ------------------------------------------------------ | ------------------------------------------- |
+| DDR raised for the VOP     | never: only with `auto-freq-en`, which the tree sets 0 | `rockchip_dmc_common.c:112`, `:121`, `:151` |
+| A VOP bandwidth table      | none: no `vop-bw-dmc-freq` in the tree                 | `factory_board.dts:404`                     |
+| Memory scheduler latency   | never set: the RK3528's dmc init has no hook           | `rockchip_dmc.c:1800`                       |
+| VOP aclk                   | fixed at 498 MHz: no `rockchip,aclk-*-mode-rates`      | `rockchip_drm_vop2.c:19490`                 |
+| VOP QoS (`qos@ff270500`)   | present, referenced by nothing                         | `factory_board.dts:888`                     |
+| QoS the vop2 driver writes | only the RK3572's MMU                                  | `rockchip_vop2_reg.c:6449`                  |
+| Top DDR rate               | 786 MHz, pinned; load-based scaling hung the box       | `docs/h96max-m2-plus/board.md`              |
