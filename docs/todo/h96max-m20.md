@@ -4,6 +4,15 @@ The board's open items.
 
 Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
 
+## Critical
+
+- [ ] **The box does not switch itself off in a YouTube play**: at 21:33:54 UTC on 2026-12-23 the
+      kernel read the critical 110 °C and powered it off, an orderly shutdown, in Chromium playing
+      at 480p with screenshots taken beside it (6.18.71 with the VP9 fixes). It throttles from 75
+      and 85 °C, and `stress-ng` peaks at 86, so whether it was that hot or one reading of the SCPI
+      sensor was wrong is not known; the factory's tree never powers off (260 °C). Next: the sensor
+      ten times a second under the same load.
+
 ## High
 
 ## Medium
