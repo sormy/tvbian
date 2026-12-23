@@ -2467,3 +2467,18 @@ Sunshine's sound calls by `pactl` on the H313: a null sink made the default, the
 default set back, leaves that one in `default.configured.audio.sink`. With no set-back and the null
 sink gone, the default is HDMI as a TV comes on, or the Analog chosen before, after a restart of
 WirePlumber too.
+
+Sunshine `0011`, on the 3518D (6.1.172, PipeWire 1.4.2, WirePlumber 0.5.8) with a small program
+around Sunshine's own `audio::capture()`: after two streams with the screen off and nothing chosen,
+HDMI is the default as the screen comes on, a restart of WirePlumber between or not, where it stayed
+on the other output before; an output the user chose is kept. Leaving out the set-back alone was not
+enough: a saved null sink is taken again as soon as the next stream loads it, so a stream that keeps
+the host's sound unloads them. A default saved by an earlier stream goes with `wpctl clear-default`,
+once.
+
+YouTube at 4K60 full screen on the H313 (6.18.70), sampled every 10 s for as long as it played, 150
+s, on a new profile and again on the same one: the page's process alone takes 150 to 210 % of a core
+throughout, and the profile's cache changes nothing. By `perf` with Chromium's symbols about 60 s
+after the start, the page's main thread (21 % of all samples) scans and parses scripts, and its pool
+(17 %) mostly marks and sweeps V8's heap. YouTube fell to 480p to 1080p by itself within a minute
+and stopped the video after about 150 s.

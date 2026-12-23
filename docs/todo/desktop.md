@@ -150,11 +150,9 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **mpv's `--vo=gpu` on the H313 without a GPU fault**: linear HEVC 4K60, Panfrost logged
       `TRANSLATION_FAULT_3`, then `js fault, JOB_BUS_FAULT`, once in one play (6.18.70, 2026-12-22),
       and twice earlier that day, untied to a play. None in the AFBC plays on the plane.
-- [ ] **A stream leaves the desk's sound output as it was** (High): Sunshine sets the output back as
-      a stream ends, which PipeWire saves as the user's choice: a box streamed with no TV connected
-      stays silent on a TV connected later (its calls repeated on the H313, 2026-12-23). Left alone,
-      WirePlumber goes back by itself, to the user's own choice or to HDMI. In work: a Sunshine
-      patch.
+- [ ] 👤 **A Moonlight stream with the TV off, then the TV on** (Low): the sound comes from the TV,
+      and in a stream after it. Sunshine `0011` leaves the output alone at a stream's end, tested
+      with Sunshine's own audio code and no client (the 3518D, 2026-12-23).
 - [ ] **Measured on a `lima` box and a `panfrost` box**: frame rate of the desktop, a 1080p video in
       Falkon, memory after login.
 - [ ] **Every window's buttons as Chromium draws them**: its three title buttons, on the left, in
