@@ -219,6 +219,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **8K in real time on the DDR3 boxes**: decode and display together at 8K, fps and dropped
       frames, against an LPDDR3 box. The 8K line today is the engine alone; bandwidth is what DDR3
       lacks.
+- [ ] **power_allocator leaves a late cooling device uncooled, silently**: on a kernel whose zones
+      run it (next2, by default), a cooling device without an energy model is refused only if it is
+      bound when the governor binds (`gov_power_allocator.c:595-606`, 6.18.70); one bound after is
+      skipped by every step (`:430`, `:554`, `:677`), no line logged. Lima was such a device until
+      `drm-lima-devfreq-cooling-energy-model`. No box seen hurt. Next: on each next2 board, every
+      `cooling_device*` its zone binds against `/sys/kernel/debug/energy_model/`.
 
 ## Appendix: the encoder after a job it cannot finish
 
