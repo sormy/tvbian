@@ -150,9 +150,9 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **mpv's `--vo=gpu` on the H313 without a GPU fault**: linear HEVC 4K60, Panfrost logged
       `TRANSLATION_FAULT_3`, then `js fault, JOB_BUS_FAULT`, once in one play (6.18.70, 2026-12-22),
       and twice earlier that day, untied to a play. None in the AFBC plays on the plane.
-- [ ] ⚡ **The desk's sound names checked where there is S/PDIF** (Low): the M2 Plus. HDMI and
-      Analog are right on the H313, HDMI alone on the 3518D (2026-12-22). `tools/validate` checks
-      the names and the default on every box.
+- [ ] ⚡ **The desk's sound names in `tools/validate`** (Low): HDMI, Analog and S/PDIF by the card,
+      HDMI the default while its screen is connected, on every box; by hand they are right on the M2
+      Plus, the H313 and the 3518D (2026-12-22).
 - [ ] **A stream leaves the desk's sound output as it was** (Low): `wpe` on the H313 had Analog
       saved as its chosen output beside `sink-sunshine-stereo` (2026-12-22), and a chosen one goes
       before HDMI. Whether Sunshine saved it, setting the output back after a stream, is not shown.
@@ -268,8 +268,11 @@ decoder driver or in the VA driver.
 - [ ] **A video exactly 8× down on 6.1 without a display underrun** (Low): on the M2 Plus (6.1.172,
       2256x1504 at scale 1.5) an AFBC video on Cluster0 underruns at exactly 8× down, the most the
       plane takes, in bursts of up to 2 s: 1080p at 160 px in 12 of 48 plays, at 161 px in 0 of 48;
-      4K at 320 px in 8 of 12, at 322 px in 0 of 6 (2026-12-22, VOP2's interrupts counted). Next:
-      the kernel refusing 8× there, then 24 plays at 160 px and 12 at 320 px.
+      4K at 320 px in 8 of 12, at 322 px in 0 of 6 (2026-12-22, VOP2's interrupts counted). A 6.1
+      kernel that refuses 8× there has none in 36 plays, each drawn by the GPU instead. Next: that
+      kernel released, and the same on 6.12 and next2.
+- [ ] **A 4K60 video in a small window at 60 on the M2 Plus** (Low): past the plane's 8× down it is
+      drawn by the GPU, at 47 to 58 of 60 a second at 318 and 320 px (6.1.172, 2026-12-22).
 - [ ] **Chromium's call shown at its received rate on 6.1**: on the M2 Plus 30 a second sent and
       decoded in hardware, none dropped; presented 29.1 to 29.2 in most runs, 24.9 and 25.8 in one
       run of three or four. Decoded frames come 33.6 ms apart ± 11 to 15 ms, the canvas source's 60

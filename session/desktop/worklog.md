@@ -2446,3 +2446,8 @@ fell short.
 Sound on the H313 (6.18.70, the packaged `tvb-desktop`): its cards read Analog and HDMI. With
 nothing saved HDMI is the default while the screen is connected and Analog while not, 3 of 3
 replugs; Analog once chosen stays through a replug.
+
+The M2 Plus on 6.1.172 with Cluster windows refusing exactly 8× down, by kexec: 1080p at 160 px 0 of
+24 plays underran and 4K at 320 px 0 of 12, against 12 of 48 and 8 of 12; all fell back to linear
+with a right picture, 59.4 to 59.9 and 53.2 to 57.6 a second. At 161, 322 and 1500 px 11 of 11 kept
+the plane. Its sound cards read Analog, HDMI and S/PDIF.
