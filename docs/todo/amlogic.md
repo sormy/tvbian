@@ -55,12 +55,14 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       fix's kernel; whether meson-vdec handles an inter frame of a new size predicting from
       references of the old one, as YouTube steps its size up mid-stream.
 - [ ] **meson-vdec's VP9 decodes a stream with hidden frames to its end**: meson-codecs `0092` keeps
-      a hidden frame while it is a reference, and the clips with them come out right, but stop: noex
-      after 41 of 180 pictures, plain8 and eight after 46, through `vp9_v4l2m2m` on 6.18.71 with
-      `0092` to `0100` (2026-12-23), and noex after 33 without `0092`. Suspect, by reading: a hidden
-      picture's buffer goes back to the CAPTURE queue without the held input being tried again
-      (`codec_vp9_show_frame()`). Next: meson-codecs `0101`, the three clips to their end against
-      their MD5s, then eight-ins.
+      a hidden frame while it is a reference, and the clips with them come out right, but stop
+      through `vp9_v4l2m2m` on 6.18.71 with `0092` to `0102` (build 618d, 2026-12-23, five runs
+      each): noex after 41 of 180 pictures four times and 33 once, plain8 after 33 to 37, eight
+      after 37, each with one `No dst buffer available` and FFmpeg's error. Suspect, by reading: the
+      input gate counts every ready CAPTURE buffer as free (`esparser.c:376`), a shown picture the
+      client queued back while still a reference included, and a shown reference let go
+      (`codec_vp9_show_frame()`) tries no held input again. Next: the module's dynamic debug over
+      one noex run, to see which picture holds each buffer when the frame is dropped.
 - [ ] **meson-vdec's VP9 never spins on CAPTURE buffers that are all references**: mainline's
       `codec_vp9_get_new_frame()` (from `00c43088aa68`) requeues each ready buffer still held as a
       reference and takes the next, forever when every one is, in the interrupt thread with the
@@ -357,6 +359,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       Whether the kernel or FFmpeg's wrapper drops it is not known. Next: the same bytes through our
       VA driver, `V4L2_BUF_FLAG_LAST` and the source-change event traced. The stream:
       `build/tmp/desktop/m20/vp9/b/c2-00.ivf`.
+- [ ] **meson-vdec's VP9 lost the last picture before a size step once**: the c2-00 clip came out
+      812 of 813 pictures in one of ten runs through `vp9_v4l2m2m`, the picture before the step
+      missing, on 6.18.71 with meson-codecs `0092` to `0102` (build 618d, 2026-12-23); the other
+      nine were whole. Closed by a run long enough to have caught it.
 - [ ] **meson-vdec's VP9 takes its whole workspace from CMA at each start**: `codec_vp9_start()`
       allocates 28.6 MiB contiguous (`SIZE_WORKSPACE`, 24 motion-vector buffers sized for 4K) for
       every session. On the M20 one start of five YouTube plays logged
