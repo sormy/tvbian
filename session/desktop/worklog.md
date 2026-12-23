@@ -2602,3 +2602,9 @@ heap grew in 313 of 313 calls, no `gp task error` meanwhile.
 The H313 (6.18.70) with `chromium-gles2` 14: scrolling past a 1080p H.264 video, no black in 102
 captures at scale 1 nor in 107 at 1.5; 4K HEVC in AFBC on its plane is right, cut at its top too.
 The same clip drawn by Chromium is solid green, Mesa refusing nothing.
+
+10-bit in Chromium on the 3518D (6.1.172): it asks a VA driver for the 8-bit format for HEVC Main10
+and drops the profile where only 10 bits are offered; with both offered it takes the stream and
+makes 10-bit surfaces all the same, and `eglCreateImage` fails for every picture: black. VP9 Profile
+2 is black so today. FFmpeg, GStreamer and mpv choose as before with both offered, an HDR10 clip's
+colours and a dark ramp of ten steps right in mpv.

@@ -84,16 +84,19 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **Lean on the M2 Plus**: only what the desk needs started at login, measured against the 1080p
       row above.
 - [ ] **Falkon's first window sooner** (Low): 10 s.
-- [ ] ⚡ **HEVC Main10 plays in Chromium on the RK3528** (Medium): the page gets error 4, where mpv
-      plays the clip right on a plane (the 3518D, 2026-12-23). Likely, from the source: Chromium
-      asks for the 8-bit format for it and our VA driver offers 10 bits alone. In work.
+- [ ] **10-bit video plays in Chromium in hardware** (High): on the 3518D (2026-12-23) VP9 Profile 2
+      is taken, decoded in hardware and black, no plane showing it and the GPU unable to draw it;
+      HEVC Main10 is refused with error 4, and black too once our driver answers as Chromium asks.
+      mpv plays both kinds right. In work: Chromium not offered them, for software to play VP9
+      meanwhile. Then the picture on its plane.
 - [ ] **AFBC pictures at their own line on the RK3528** (Low): H.264 and HEVC sit 4 source lines low
       in Chromium on the 3518D, VP9 is exact (2026-12-23); the decoder's 4-line offset is likely,
       not shown.
 - [ ] **A 4K video Chromium draws itself shows on the H313** (High): rotated, filtered, half opaque
-      or in a canvas it is solid green in AFBC (6.18.70, 2026-12-23), right with AFBC off. Lima
-      refuses such a picture and the VA driver goes linear, right on the 3518D; Panfrost seems to
-      take it, on a GPU built without AFBC. In work, in Mesa.
+      or in a canvas it is solid green in AFBC (6.18.70, 2026-12-23), right with AFBC off. From the
+      source: Chromium imports the two planes one by one, and Panfrost refuses those before Mesa's
+      `0007` sees the picture, so the VA driver is told nothing. In work: `0006` letting them in,
+      never to be sampled.
 - [ ] **A drawn video shows from its first picture** (Low): it is black until the next key frame, a
       paused one until it plays, and one of two videos of a size for good, if the other is on a
       plane.
