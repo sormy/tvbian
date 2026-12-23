@@ -327,6 +327,14 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
 - [ ] **Every test's limit a few times its work**: a round per-operation ceiling far above the work
       (`video.py`'s 60 s a decode case, `stream.py`'s 30 s first packet and 20 s refusal,
       `browser.py`'s 90 s load, `youtube.py`'s 60 and 90 s) scaled from a clean run or measured.
+- [ ] **Other distributions' kernels as packages**: Ophub's, Armbian's, LibreELEC's and CoreELEC's
+      kernels offered beside ours, their binaries as they ship them, not rebuilt (the owner's ask of
+      2026-12-23). A new package kind, so its design waits for the owner's review. To settle in it:
+      where each publishes binaries (Armbian's apt `linux-image-*` debs, Ophub's release tarballs,
+      LibreELEC's and CoreELEC's kernels inside their system images, which ship no debs); which tree
+      boots each (theirs, or our board's); and what of ours no such kernel carries, as our
+      out-of-tree Wi-Fi modules are built per kernel. Each tested on every board through the
+      regression, its gaps against ours written in the board's `board.md`.
 
 ## Bigger todos
 
