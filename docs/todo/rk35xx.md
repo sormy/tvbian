@@ -125,6 +125,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **The 6.1 line-buffer refusal logs nothing**: on the 3518D, 6.1.172 with
+      `drm-rockchip-vop2-refuse-a-layer-past-its-line-buffer`, a refused layer returned errno 22 but
+      no "wider than its line buffer" line came with `drm.debug=0x4` (2026-12-23), though the config
+      routes DRM debug outside dynamic debug. Next: `cat /sys/module/drm/parameters/debug` and
+      the refusing commit with the plane check's other debug lines in `dmesg`.
 - [ ] **Unbinding the RK3528's crypto engine oopses 6.1**: on the HK1, 6.1.172 built 2026-12-19,
       `echo ffc40000.crypto > /sys/bus/platform/drivers/rk-crypto/unbind` oopsed the kernel
       (2026-12-19), which then failed to kexec. Next: the oops's trace, from the same unbind.
