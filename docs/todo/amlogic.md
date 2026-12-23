@@ -38,11 +38,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 - [ ] **Chromium's HEVC 4K60 by MSE decodes nothing in 2 of 10 plays**: on the M20, 6.18.70
       (2026-12-22), its own V4L2 decoder, full screen and in a page: two back-to-back plays held the
-      clock at 0.00x for the whole 10 s window; the other 8 decoded 25 to 48 pictures a second. No
-      kernel log was read for them, so the cause is unknown. Once before (6.18.68 debug, 2026-12-18,
-      headless) a Chromium HEVC play stopped with both OUTPUT buffers queued, no CAPTURE buffer
-      ready and 2 of 4 holding pictures for display order. Next probe: the 4K60 plays again on
-      meson-codecs 0090 (@debug), which prints holds and input waits.
+      clock at 0.00x for the whole 10 s window; the other 8 decoded 25 to 48 pictures a second. The
+      kernel log over the run has only `HEVC ucode RPM layout: multi`, once a play, the stalled two
+      included: no timeout, no `no CAPTURE buffer`, no abort. The session starts its microcode and
+      nothing follows; the cause is unknown. Once before (6.18.68 debug, 2026-12-18, headless) a
+      Chromium HEVC play stopped with both OUTPUT buffers queued, no CAPTURE buffer ready and 2 of 4
+      holding pictures for display order. Next probe: the 4K60 plays again on meson-codecs 0090
+      (@debug), which prints holds and input waits.
 
 ## Medium
 
