@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 
 from screencopy import Capture, sizes
-from session_check import VideoPlane, is_unread, video_plane, wrong_colours
+from session_check import VideoPlane, is_unread, lines_off, video_plane, wrong_colours
 
 SCREEN = (64, 48)
 RED, GREEN, BLUE = (63, 102, 240), (173, 42, 26), (32, 240, 118)
@@ -109,6 +109,29 @@ class Unread(unittest.TestCase):
         for style, got, wanted in self.CASES:
             with self.subTest(style=style, got=got):
                 self.assertEqual(is_unread(style, got), wanted)
+
+
+class LinesOff(unittest.TestCase):
+    """A 4K video's bands on a 1080-line plane, half a row a line."""
+
+    HEIGHT = 1080
+    PLANE = VideoPlane("plane-0", 16, HEIGHT, 0, 0, 0, 1)
+
+    def shown(self, rows_down: int) -> Capture:
+        def code(y: int) -> tuple[int, int, int]:
+            line = y - rows_down
+            return RED if 0 <= line < 16 else BLUE if line >= self.HEIGHT - 16 else (126, 128, 128)
+
+        luma = bytes(code(y)[0] for y in range(self.HEIGHT) for _ in range(16))
+        chroma = bytes(
+            part for y in range(0, self.HEIGHT, 2) for _ in range(8) for part in code(y)[1:]
+        )
+        return Capture((16, self.HEIGHT), (16, self.HEIGHT), luma + chroma)
+
+    def test_lines_off(self) -> None:
+        for rows_down, wanted in ((0, [0.0, 0.0]), (2, [4.0, 4.0])):
+            with self.subTest(rows_down):
+                self.assertEqual(lines_off(self.shown(rows_down), self.PLANE), wanted)
 
 
 if __name__ == "__main__":

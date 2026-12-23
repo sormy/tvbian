@@ -13,6 +13,7 @@ its Cr at maximum. `0001` offers `r8` and `rg8` there as sampled, not rendered, 
 | `0002` | VA-API surfaces in the AFBC layouts the compositor offers | not sent |
 | `0003` | VA-API `wl_buffer`s kept by their memory, not by surface  | not sent |
 | `0004` | 10-bit frames shown in 10 bits while a plane takes them   | not sent |
+| `0005` | the lines above a Rockchip AFBC picture skipped           | not sent |
 
 `0002` reads the video surface's own dmabuf feedback, not the default one, and has the decoder's
 surfaces ask for the AFBC layouts it lists for 4:2:0. When they change, the decoder starts anew from
@@ -26,3 +27,7 @@ place of a copy into the surface's memory: `src/va-driver` does so for the M20's
 to 8 bits for good where the GPU cannot draw it. It now asks again as the video surface's feedback
 changes, and the output chain starts or stops converting; the decoder goes on. Our labwc offers NV15
 while the video is on a plane (`patches/labwc/0007`).
+
+`0005`: Rockchip's decoders begin an H.264 or HEVC picture 4 lines down its AFBC buffer, so it was
+shown 4 lines low, padding on top and its last 4 lines lost. VA-API cannot say so; `src/va-driver`
+exports the surface as much taller, and mpv now starts below what an AFBC surface is taller by.

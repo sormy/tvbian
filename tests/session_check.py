@@ -164,6 +164,10 @@ PAGE_GREY: Colour = (64, 64, 64)
 # a 10-bit grey ramp, black at the left to white at the right: read at so many places
 RAMP = "hevc10-ramp.mkv"
 RAMP_SPOTS = 32
+# a 4K picture, grey, a red band along its top and a blue one along its bottom
+BANDS = "hevc-2160p-bands.mkv"
+BANDS_LINES, BAND_LINES = 2160, 32
+OFF_LINES_MAX = 2.0  # half of what MPP's AFBC starts down, and past what a capture's rows round to
 GREY_TOLERANCE = 12  # a writeback's full range read as limited, and not yet the wallpaper
 UNREAD_GREEN: Colour = (0, 138, 0)  # YUV of zeros: a picture the GPU was let read and could not
 DRAWN_WIDTH = 0.6  # of the screen's
@@ -705,6 +709,36 @@ def ramp_picture(live: Live, clip: Path) -> Line:
     return key, f"pass: {shown}, {RAMP_SPOTS} greys right"
 
 
+def lines_off(picture: Capture, plane: VideoPlane) -> list[float]:
+    """How many of its own lines low the video's two band borders are shown."""
+    x, _ = plane.spot(0.5, 0)
+    screen_rows = plane.height / BANDS_LINES
+    rows = range(plane.y, plane.y + plane.height)
+    red = [y for y in rows if near(picture.colour(x, y), (255, 0, 0))]
+    blue = [y for y in rows if near(picture.colour(x, y), (0, 0, 255))]
+    if not red or not blue:
+        return []
+    borders = (max(red) + 1 - plane.y, min(blue) - plane.y)
+    wanted = (BAND_LINES * screen_rows, plane.height - BAND_LINES * screen_rows)
+    return [(got - want) / screen_rows for got, want in zip(borders, wanted)]
+
+
+def lines_picture(live: Live, clip: Path) -> Line:
+    """A 4K picture is shown from its first line to its last, wherever its decoder begins it."""
+    key = "live.picture.lines"
+    with live.running(["mpv", "--fs", "--loop", "--ao=null", str(clip)]):
+        wait_for(lambda: video_shown().compressed)
+        time.sleep(PICTURE_SETTLE_S)
+        plane, shown, picture = shown_plane(), video_shown(), capture(live.display)
+    if plane is None or picture is None:
+        return key, "failed: the video is not on a plane"
+    off = lines_off(picture, plane)
+    if not off:
+        return key, f"failed: {shown}, a band is not in sight"
+    verdict = "pass" if max(abs(lines) for lines in off) < OFF_LINES_MAX else "failed"
+    return key, f"{verdict}: {shown}, its borders {off[0]:+.1f} and {off[1]:+.1f} lines off"
+
+
 def mpv_pictures(live: Live, clip: Path, scale: str) -> Iterator[Line]:
     desktop = capture(live.display)
     for layout, option in (("window", WINDOWED), ("full", FULL_SCREEN)):
@@ -808,7 +842,7 @@ def drawn_picture(live: Live, clip: Path, name: str, style: str) -> Line:
         return key, f"pass: right after {after:.1f} s"
 
 
-def live_picture(live: Live, clip: Path, ramp: Path) -> Iterator[Line]:
+def live_picture(live: Live, clips: Path) -> Iterator[Line]:
     """A video on a display plane, as the display blends it with the desktop: read by its writeback,
     since a flip or a frame counted says nothing of what is seen."""
     key = "live.picture"
@@ -831,10 +865,11 @@ def live_picture(live: Live, clip: Path, ramp: Path) -> Iterator[Line]:
         for scale in PICTURE_SCALES:
             live.run([*rescale, scale])
             time.sleep(PICTURE_SETTLE_S)
-            yield from mpv_pictures(live, clip, scale)
+            yield from mpv_pictures(live, clips / QUADRANTS, scale)
             if scale == PICTURE_SCALES[0]:
-                yield ramp_picture(live, ramp)
-                yield from browser_pictures(live, clip)
+                yield ramp_picture(live, clips / RAMP)
+                yield lines_picture(live, clips / BANDS)
+                yield from browser_pictures(live, clips / QUADRANTS)
     finally:
         live.run([*rescale, str(head["scale"])])
 
@@ -967,7 +1002,7 @@ def live_checks(clips: Path) -> Iterator[Line]:
     yield live_idle(live)
     yield live_sound(live)
     yield live_covered_window(live)
-    yield from live_picture(live, clips / QUADRANTS, clips / RAMP)
+    yield from live_picture(live, clips)
     for clip in sorted(clips.glob("*.mp4")):
         yield live_playback(live, clip, "live")
     for clip in sorted(clips.glob(GST_CLIPS)):

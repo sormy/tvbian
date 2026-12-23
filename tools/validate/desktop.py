@@ -59,6 +59,13 @@ RAMP_FILTER = (
     "color=black:s=1920x1080:r=60:d=10,format=yuv420p10le,"
     "geq=lum='64+876*(X+0.5)/W':cb=512:cr=512"
 )
+# grey, its top 32 lines red and its bottom 32 blue, 4K to be AFBC
+BANDS = "hevc-2160p-bands.mkv"
+BANDS_FILTER = (
+    "color=gray:s=3840x2160:r=30:d=10,drawbox=h=32:color=red:t=fill,"
+    "drawbox=y=ih-32:h=32:color=blue:t=fill,scale=out_color_matrix=bt709:out_range=tv,"
+    "format=yuv420p"
+)
 BT709 = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
 
 
@@ -67,6 +74,7 @@ def make_pictures() -> None:
     for name, source, encoder in (
         (QUADRANTS, QUADRANTS_FILTER, "h264"),
         (RAMP, RAMP_FILTER, "hevc10"),
+        (BANDS, BANDS_FILTER, "hevc"),
     ):
         path = CLIPS / name
         if path.exists():

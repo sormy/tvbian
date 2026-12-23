@@ -2,3 +2,4 @@ mpv/0001-vo_gpu-opengl-sample-R8-and-RG8-on-GL-2.1-with-ARB_t.patch
 mpv/0002-vo_dmabuf_wayland-decode-in-the-compressed-layouts-a-plane-takes.patch
 mpv/0003-vo_dmabuf_wayland-key-VA-API-buffers-by-the-memory-they-are-in.patch
 mpv/0004-vo_dmabuf_wayland-follow-the-compositor-into-and-out.patch
+mpv/0005-vo_dmabuf_wayland-skip-the-lines-above-a-Rockchip-AF.patch
