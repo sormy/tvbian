@@ -108,9 +108,14 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **4K60 on the M20 in the decoder's own compression** (High): shown so by VD1 without a
       desktop, 4K60 holds 60 a second in HEVC and VP9; a hard clip 53.5, and 60 with the desktop's
       plane off; NV12 holds 49 and 44 (6.18.70, 2026-12-23). mpv in the desktop drops 346 to 363
-      frames of a play in NV12. In work: labwc turning the desktop's plane off under a video that
-      covers it. Then the kernel keeping a picture's memory while a screen shows it, and the layout
-      in the VA driver, labwc and mpv.
+      frames of a play in NV12. With the desktop's plane off under the video, by labwc in review,
+      still 179 to 360: mpv starts half a second late and has no speed to spare to catch up. Next:
+      the kernel keeping a picture's memory while a screen shows it, and the layout in the VA
+      driver, labwc and mpv.
+- [ ] **The M20's HEVC keeps its reference pictures** (High): since `5c3aec25` one 4K60 play of 10
+      lost some, dark for 80 and 480 ms, none of 10 with the driver before (6.18.70, 2026-12-23);
+      mostly after the decoder was started anew a second into the play. Suspected: the driver's wait
+      for the GPU taken for a stalled decoder. In work, before that commit is released.
 - [ ] **H.264 4K30 on the M20 as good as before its copy went** (Medium): mpv drops 143 to 150
       frames after 3 s, 52 to 114 with the copy (6.18.70, 2026-12-23), HEVC and VP9 none. The
       decoder makes 25 a second of that clip; the plane's reads probably slow it further. Next: the
