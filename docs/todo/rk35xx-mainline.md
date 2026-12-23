@@ -32,6 +32,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **Reading the VOP2's whole regmap hangs next2**: reading
+      `/sys/kernel/debug/regmap/ff840000.vop-vop2/registers` on the M2 Plus, next2 7.3.10-1, hung
+      the box until its watchdog reset it (2026-12-23, seen once). Which register hangs is not
+      measured. Next: read the file in ranges to find it, then mark it unreadable in the driver's
+      regmap config.
+
 - [ ] **The eMMC host refuses a clock at or below 52 MHz in HS400 once a boot**: on the HK1, next2
       7.3.10 released and local (2026-12-22),
       `sdhci-dwcmshc ffbf0000.mmc: Can't reduce the clock below 52MHz in HS200/HS400 mode`,
