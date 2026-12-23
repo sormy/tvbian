@@ -337,6 +337,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **meson-vdec's VP9 takes its whole workspace from CMA at each start**: `codec_vp9_start()`
+      allocates 28.6 MiB contiguous (`SIZE_WORKSPACE`, 24 motion-vector buffers sized for 4K) for
+      every session. On the M20 one start of five YouTube plays logged
+      `page dumped because: migration failure` from `dma_alloc_attrs` in `codec_vp9_start`, the
+      decode going on (6.18.71 with meson-codecs `0092` to `0100`, 2026-12-23). Failing outright
+      would refuse the play. Goal: no fragmentation can fail a start, the MV buffers sized to the
+      stream or kept across sessions.
 - [ ] **meson-vdec's REQBUFS warned once in the page allocator at 4K**: on the M20, 6.18.70
       (2026-12-22), mpv playing 4K through VA near the end of the desktop suite: one WARNING at
       `mm/page_alloc.c:5387` from `vdec_reqbufs`, then `dma alloc of size 8355840 failed` at 30784
