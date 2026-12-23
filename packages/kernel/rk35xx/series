@@ -19,6 +19,7 @@ linux-vendor-rockchip/drm-rockchip-tve-unknown-connector.patch
 linux-vendor-rockchip/drm-rockchip-tve-composite-connector.patch
 linux-vendor-rockchip/drm-rockchip-no-render-node.patch
 linux-vendor-rockchip/drm-rockchip-vop2-esmart-lb-mode-param.patch
+linux-vendor-rockchip/drm-rockchip-vop2-refuse-a-layer-past-its-line-buffer.patch
 linux-vendor-rockchip/drm-rockchip-vop2-rk3528-cluster-refuse-8x-down.patch
 linux-vendor-rockchip/drm-rockchip-dw-hdmi-rk3528-hpd-at-detect.patch
 linux-vendor-rockchip/drm-rockchip-dw-hdmi-max-bpc-deep-colour.patch

@@ -28,6 +28,7 @@ to `rockchip-linux/kernel` `develop-6.1`; `packages/kernel/rk35xx-next` applies 
 | `phy-rockchip-inno-usb2-supplies-before-vbus`                  | a WARN at the USB2 PHY's deferred probe, its OTG VBUS put still on                        |
 | `drm-rockchip-tve-composite-connector`                         | the AV jack as `TV-1`, not `Composite-1` as on every other SoC                            |
 | `drm-rockchip-vop2-esmart-lb-mode-param`                       | the Esmart line buffers' split from the command line, over the tree's                     |
+| `drm-rockchip-vop2-refuse-a-layer-past-its-line-buffer`        | a layer wider than its Esmart window's share of the line buffer refused, not cut at 2048  |
 | `drm-rockchip-dw-hdmi-rk3528-hpd-at-detect`                    | the RK3528's hot-plug read again at each detect, not only at probe                        |
 | `drm-rockchip-dw-hdmi-max-bpc-deep-colour`                     | a player's max bpc 10 gets 10-bit HDMI, BT.2020 as YCbCr                                  |
 | `drm-lima-devfreq-rockchip-opp`                                | the GPU on SCMI: no rate set while it is off, which resets the SoC                        |
