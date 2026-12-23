@@ -46,7 +46,7 @@ a tiny distro on one GitHub account's free runners. It aims to be:
 ```
 src/{name}/                  our code
 patches/<upstream>/          patches to upstream code, README with upstream status
-packages/tvb-build.toml      the tool's settings, each overridden by TVB_BUILD_<KEY>
+packages/settings            the tool's settings, each overridden by TVB_BUILD_<FIELD>
 packages/{group}/{name}/
   recipe                     the source, and what debian/ has no field for
   series                     patches applied, paths under patches/; @debug a kernel's test hook
@@ -195,7 +195,7 @@ A package rebuilds only when its key changes. The key hashes:
 - the builder's build format, a number bumped by hand when its debs would change;
 - a folder source's inputs, all its build gets: every file but those `Ignore-Inputs` names;
 - the key of each recipe of ours it links statically, as `Static-Build-Depends` names them;
-- the architecture, and the settings `suite`, `debug` and `maintainer`.
+- the architecture, and the settings `Suite`, `Debug` and `Maintainer`.
 
 Not in it, for now: the snapshot, the build image, Debian's `-dev` packages; `dpkg-shlibdeps`
 already states the library versions a deb needs. A key matching a published deb reuses it.

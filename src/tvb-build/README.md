@@ -29,8 +29,8 @@ python3 -m tvb_build debs <packages/group/name> <version>
 A recipe is published when a deb in the index carries its input hash as `X-Tvb-Inputs`. The hash
 covers the recipe's folder and its fields but `Held` and `Ccache`, their layout ignored, its source
 (a folder's inputs, a commit, or a `.dsc`), its patches, the hashes of our recipes its
-`Static-Build-Depends` names, this tool's build format, the architecture, and the settings `suite`,
-`debug` and `maintainer`. The build format is a number in `plan.py`, never the tool's code: it is
+`Static-Build-Depends` names, this tool's build format, the architecture, and the settings `Suite`,
+`Debug` and `Maintainer`. The build format is a number in `plan.py`, never the tool's code: it is
 bumped by hand for a change that changes what a deb holds, and only that rebuilds every package. A
 folder's inputs are all its build gets: a file it needs and nobody named fails the build, and one
 nobody named never moves the hash. An untracked file counts unless git ignores it, and editors',
@@ -122,30 +122,30 @@ held recipe's packages are Debian's, never ours.
 
 A recipe's `Ccache` sets its compiler cache: `12G, ci off`. A value alone sets both places; one
 after `ci` or `local` sets that place, overriding it. A value is `off`, or a size: a cache of its
-own, so a large build evicts nothing else's, in `<ccache_dir>/own/<name>`, never the one
+own, so a large build evicts nothing else's, in `<Ccache-Dir>/own/<name>`, never the one
 `CCACHE_DIR` names. A place unset shares the cache: the one `CCACHE_DIR` names where set, which a CI
-keeps, otherwise `ccache_dir`. The `ci` setting says which place a build is in.
+keeps, otherwise `Ccache-Dir`. The `Ci` setting says which place a build is in.
 
 ## Settings
 
-From the repo's `packages/tvb-build.toml`; `TVB_BUILD_<KEY>` overrides a key, `TVB_BUILD_CPUS=4`. A
-boolean is `true`/`false` or `1`/`0`.
+From the repo's `packages/settings`, one deb822 paragraph; `TVB_BUILD_<FIELD>` overrides a field,
+`TVB_BUILD_CPUS=4`, `TVB_BUILD_CCACHE_DIR` its `Ccache-Dir`. A boolean is `true`/`false` or `1`/`0`.
 
-| Key           | Sets                                                    |
+| Field         | Sets                                                    |
 | ------------- | ------------------------------------------------------- |
-| `suite`       | the Debian codename in the changelog and the input hash |
-| `debug`       | part of the input hash                                  |
-| `revision`    | our revision of a build given no version                |
-| `cpus`        | parallel jobs; `all`: every core                        |
-| `cache`       | builds through ccache                                   |
-| `ci`          | a build in CI: a recipe's `Ccache` for `ci` applies     |
-| `ccache_dir`  | its cache, unless `CCACHE_DIR` is set                   |
-| `ccache_size` | its size limit                                          |
-| `stage`       | where a recipe builds, `<stage>/<name>/src`             |
-| `debs`        | where debs go                                           |
-| `index`       | the published repo's `Packages`, which `plan` reads     |
-| `apt_url`     | the published repo, which `plan` fetches from           |
-| `maintainer`  | the changelog's maintainer                              |
+| `Suite`       | the Debian codename in the changelog and the input hash |
+| `Debug`       | part of the input hash                                  |
+| `Revision`    | our revision of a build given no version                |
+| `Cpus`        | parallel jobs; `all`: every core                        |
+| `Cache`       | builds through ccache                                   |
+| `Ci`          | a build in CI: a recipe's `Ccache` for `ci` applies     |
+| `Ccache-Dir`  | its cache, unless `CCACHE_DIR` is set                   |
+| `Ccache-Size` | its size limit                                          |
+| `Stage`       | where a recipe builds, `<Stage>/<name>/src`             |
+| `Debs`        | where debs go                                           |
+| `Index`       | the published repo's `Packages`, which `plan` reads     |
+| `Apt-Url`     | the published repo, which `plan` fetches from           |
+| `Maintainer`  | the changelog's maintainer                              |
 
 ## Checks
 

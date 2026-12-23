@@ -6,19 +6,19 @@ from pathlib import Path
 
 from tvb_build import config
 
-FILE = """suite = "trixie"
-debug = false
-revision = "0+local"
-cpus = "all"
-cache = true
-ci = false
-ccache_dir = "/work/ccache"
-ccache_size = "5G"
-stage = "/build"
-debs = "/out/debs"
-index = "/out/release/Packages.published"
-apt_url = "https://example.org/apt"
-maintainer = "Someone <someone@example.org>"
+FILE = """Suite: trixie
+Debug: false
+Revision: 0+local
+Cpus: all
+Cache: true
+Ci: false
+Ccache-Dir: /work/ccache
+Ccache-Size: 5G
+Stage: /build
+Debs: /out/debs
+Index: /out/release/Packages.published
+Apt-Url: https://example.org/apt
+Maintainer: Someone <someone@example.org>
 """
 
 
@@ -40,12 +40,15 @@ class Load(unittest.TestCase):
 
     def test_the_environment_wins(self) -> None:
         environ = {"TVB_BUILD_SUITE": "forky", "TVB_BUILD_DEBUG": "1", "TVB_BUILD_CPUS": "4"}
+        environ["TVB_BUILD_CCACHE_DIR"] = "/ccache"
         loaded = config.load(self.repo, environ)
         self.assertEqual((loaded.suite, loaded.debug, loaded.cpus), ("forky", True, 4))
+        self.assertEqual(loaded.ccache_dir, Path("/ccache"))
 
     def test_refused(self) -> None:
         cases: list[tuple[str, str, dict[str, str]]] = [
-            ("a key missing", FILE.replace('suite = "trixie"\n', ""), {}),
+            ("a field missing", FILE.replace("Suite: trixie\n", ""), {}),
+            ("two paragraphs", FILE + "\nSuite: forky\n", {}),
             ("not a boolean", FILE, {"TVB_BUILD_CACHE": "yes"}),
             ("not a count", FILE, {"TVB_BUILD_CPUS": "four"}),
             ("no cpus", FILE, {"TVB_BUILD_CPUS": "0"}),

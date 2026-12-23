@@ -1,0 +1,15 @@
+# src/tvb-build's settings, each overridden by TVB_BUILD_<FIELD>, Ccache-Dir by TVB_BUILD_CCACHE_DIR:
+# its README says what each sets
+Suite: trixie
+Debug: false
+Revision: 0+local
+Cpus: all
+Cache: true
+Ci: false
+Ccache-Dir: /work/ccache
+Ccache-Size: 5G
+Stage: /build
+Debs: /out/debs
+Index: /out/release/Packages.published
+Apt-Url: https://github.com/sormy/tvbian/releases/download/apt
+Maintainer: TVBian <archive@tvbian.com>
