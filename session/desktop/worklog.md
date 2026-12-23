@@ -2555,3 +2555,7 @@ composited: 104 of 300 and 276 of 600 dropped in HEVC, 112 and 290 in VP9.
 the writeback: the three with the video whole are right and on a plane, scrolled or not; the five
 with it partly cut off, one by a single pixel, are black and on none. Three of those with
 `TVB_VA_AFBC=0` are right, drawn by the GPU.
+
+`desktop.py` on the H313 (6.18.70, the packages of that night, 2256x1504): the picture right in 9 of
+9 cases, covered and not, at scale 1 and 1.5; mpv drops none of 600 after 3 s in HEVC and VP9 4K60,
+on the plane in AFBC, nor in H.264 and HEVC 1080p60, one in VP9 1080p60.
