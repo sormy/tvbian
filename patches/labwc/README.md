@@ -13,6 +13,7 @@ H96 Max M2 Plus. `packages/desktop/labwc` rebuilds Debian's `labwc` with it.
 | `0004` | `$XDG_RUNTIME_DIR/tvb-video-unseen` while nothing shows an AFBC video | not sent |
 | `0005` | a full-screen page's own buffer shown over its video, not a copy      | not sent |
 | `0006` | a video alone on the display: the composition is not read at all      | not sent |
+| `0008` | a video partly off the screen stays on its plane, cropped             | not sent |
 
 It needs wlroots' libliftoff interface, `WLR_DRM_FORCE_LIBLIFTOFF=1`, the only DRM interface that
 takes output layers, and on the RK3528 a plane search with time to finish (`patches/wlroots`).
@@ -74,3 +75,9 @@ screen, a capture or the magnifier brings it back with the next frame, and so do
 known to be black. `t/scene-shows-only.c` holds those conditions at every package build. The desktop
 is back 37 to 192 ms after what appears was asked for on the M2 Plus, 51 to 238 on the H313
 (2026-12-23).
+
+`0008`: a window larger than the screen, as a 4K video's own size is on most, took its video off the
+plane. The GPU cannot draw a compressed picture, so the video was black for 3.5 s on the M20 as full
+screen was left, until mpv had started its decoder anew. The plane now shows the part in sight. On
+the M2 Plus a 4K AFBC video half off each side, off a corner and past every side, at scale 1 and
+1.5, matches the same window drawn by software (6.1.172, 2026-12-23).
