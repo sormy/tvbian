@@ -26,9 +26,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       the VP9 series, 2026-12-23). All seven captured have `frame_parallel_decoding_mode=0` with
       `refresh_frame_context=1`; the 1280x720 stream that is right in 40 of 40, and every test clip
       of ours, have it at 1. libvpx clips at 854x480 with that flag alone changed: at 0, 0 of 5
-      right with 1 or 2 tile columns; at 1, 5 of 5, so neither tiles nor width matter. Next: the
-      probability table after frames 0, 1 and 2 against libvpx's, for the first wrong entry; the
-      driver's adaptation against vendor's `vp9_adaptation`.
+      right with 1 or 2 tile columns; at 1, 5 of 5, so neither tiles nor width matter. Released
+      6.18.70 breaks the same bytes. Suspect, by reading: `adapt_coef_probs()`'s mode and MV walk
+      ends in a bare `else` (mainline `5e1a33759a57`), so every count past a region's first updates
+      the class0 hp probability instead of its own. Next: meson-codecs `0099` (with `0100`, an
+      intra-only frame adapted as a key frame) on the box, against the seven captures and the libvpx
+      clips.
 - [ ] **meson-vdec's H.264 breaks single pictures in some plays**: on the M20, a 1080p30 clip with 3
       B pictures (x264 veryfast) comes out 150 of 150 with pictures 62, 68, 72, 106 and 110 broken,
       each alone, in 6 of 40 runs on released 6.18.70 by kexec at `cma=768M`, 0 of 30 by a plain
@@ -358,6 +361,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **meson-vdec's VP9 allocates its stop frame from CMA each time** ⚡: meson-codecs `0097`
+      writes the frame it stops the search at through a `dma_alloc_coherent()` per frame; on the M20
+      (6.18.71 with the VP9 series, 2026-12-23) one logged `page dumped because: migration failure`
+      from `esparser_queue_vp9_frame()`. Goal: one buffer per session, allocated at start.
 - [ ] **meson-vdec's REQBUFS warned once in the page allocator at 4K**: on the M20, 6.18.70
       (2026-12-22), mpv playing 4K through VA near the end of the desktop suite: one WARNING at
       `mm/page_alloc.c:5387` from `vdec_reqbufs`, then `dma alloc of size 8355840 failed` at 30784
