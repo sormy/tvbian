@@ -6,6 +6,15 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Critical
 
+- [ ] **The M20 heats past its trips in a YouTube play and switches itself off**: on released
+      6.18.70, YouTube's page in Chromium ramped 67 to 100 °C in 496 s, sampled 10 times a second
+      with no step over 5 °C (2026-12-23), and one play reached the 110 °C critical trip, an orderly
+      HARDWARE PROTECTION poweroff at 21:33:54 UTC. At 95 to 100 °C the CPU still ran 1000 to 1200
+      MHz, cooling state 3 or 4 of 8; four busy cores alone peak at 75. The vendor cools by
+      power_allocator: trips `switch_on` 75 and `control` 85, `sustainable-power` 2150 mW, the CPU's
+      `dyn_coeff` 140 and the GPU's 437 (`factory_board.dts:2806-2913`). Ours runs step_wise,
+      power_allocator is not built, and the tree carries no `dynamic-power-coefficient`. Next: the
+      vendor's model through mainline's power_allocator, then a 30-minute play held under 95 °C.
 - [ ] **The HEVC core never left unusable until a reboot**: on the M20, 6.18.68-1, after VA suite
       runs with `meson_vdec` reloaded between them, every HEVC session aborts at its first header:
       `codec_hevc_process_segment_header` returns `EINVAL`, the firmware's parameters garbage (a POC
@@ -342,17 +351,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
-- [ ] **The M20 switched itself off by its critical trip in a YouTube play**: seen once, 21:33:54
-      UTC on 2026-12-23, Chromium through the VA driver at small sizes, 6.18.71 with meson-codecs
-      `0091` to `0100`: the journal ends with `cpu-thermal: critical temperature reached`, then
-      `reboot: HARDWARE PROTECTION shutdown (Temperature too high)`. Trips: passive 75 and 85 °C,
-      hot 95, critical 110 (mainline's, `kernel-gxl-mainline-6.18.defaults.conf:12`); `cpufreq-cpu0`
-      and the GPU bound at trips 1 and 2, the GPU to 4 at most. A 10-minute `stress-ng --cpu 4`
-      peaked at 86 °C at 1.4 GHz. The core acts on a single reading, and the GXL's legacy SCPI takes
-      the oldest pending reply as the answer (`arm_scpi.c:372`), so a late reply to a timed-out
-      command (30 ms, `:69`) can be read as a temperature, its low 32 bits times 1000
-      (`scpi-hwmon.c:57`). Whether the box was at 110 °C is not known. Next: the temperature, logged
-      several times a second over plays. Closed by a run long enough to have caught it.
 - [ ] **meson-vdec's VP9 takes its whole workspace from CMA at each start**: `codec_vp9_start()`
       allocates 28.6 MiB contiguous (`SIZE_WORKSPACE`, 24 motion-vector buffers sized for 4K) for
       every session. On the M20 one start of five YouTube plays logged
