@@ -267,7 +267,7 @@ static void decoder_put(struct mpp_decoder *d)
         mpp_buffer_group_put(d->group);
     for (unsigned i = 0; i < d->num_committed; i++)
         if (d->committed[i].spare)
-            close(d->committed[i].fd);
+            dmabuf_free(d->committed[i].fd, d->committed[i].layout.size);
     free(d);
 }
 
@@ -442,7 +442,7 @@ static int release_spare(struct mpp_decoder *d, size_t size)
     const struct backing_layout any = { .size = size };
     struct committed *c = commit(d, fd, &any, true);
     if (!c) {
-        close(fd);
+        dmabuf_free(fd, size);
         return -ENOBUFS;
     }
     return release(d, c) ? 0 : -EBUSY;
@@ -523,7 +523,9 @@ static int ensure_mpp_backing(const struct driver *drv, const struct mpp_decoder
     if (s->backing)
         return surface_ensure_backing(s);
     int fd = dmabuf_alloc(d->layout.size);
-    return fd < 0 ? -errno : surface_adopt_backing(s, fd, &d->layout);
+    struct backing_layout layout = d->layout;
+    layout.allocated = true;
+    return fd < 0 ? -errno : surface_adopt_backing(s, fd, &layout);
 }
 
 /* the target's memory left alone free in MPP's group, so MPP decodes into it, where it is laid

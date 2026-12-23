@@ -243,7 +243,11 @@ static void unmap_queue(struct m2m_queue *q)
         for (unsigned p = 0; p < PICTURE_PLANES; p++) {
             if (q->buffers[i].map[p])
                 munmap(q->buffers[i].map[p], q->buffers[i].length[p]);
-            if (q->buffers[i].fds[p] > 0)
+            if (q->buffers[i].fds[p] <= 0)
+                continue;
+            if (q->memory == V4L2_MEMORY_DMABUF)
+                dmabuf_free(q->buffers[i].fds[p], q->buffers[i].length[p]);
+            else
                 close(q->buffers[i].fds[p]);
         }
     }
@@ -791,10 +795,10 @@ static bool setup_imported_input(struct m2m *m)
     size_t size = q->format.fmt.pix.sizeimage;
     for (unsigned i = 0; i < q->count; i++) {
         struct m2m_buffer *b = &q->buffers[i];
+        b->length[0] = size;
         b->fds[0] = dmabuf_alloc(size);
         if (b->fds[0] < 0)
             return false;
-        b->length[0] = size;
         b->map[0] = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, b->fds[0], 0);
         if (b->map[0] == MAP_FAILED)
             return b->map[0] = NULL, false;

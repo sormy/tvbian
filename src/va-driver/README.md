@@ -141,6 +141,12 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   10-bit config lists P010 first, so the target decides: one that shows 10-bit takes the picture as
   it is, one that shows 8-bit asks `VideoProc` to narrow it. GStreamer's `va` decoders take only a
   10-bit format for a 10-bit stream, which every config lists.
+- **Memory is bounded.** A process's surfaces, spare pictures and own input buffers together take at
+  most half the box's memory, and no more than 1.5 GB, three times the largest play measured
+  (Chromium on a linear 4K H.264 video, 521 MB). They are dma-bufs, in no process's own memory, so
+  without a bound a client that never gives a surface back starves the box, which then hangs without
+  a word. Past it a call that needs memory fails with `VA_STATUS_ERROR_ALLOCATION_FAILED`.
+  `TVB_VA_MEMORY`, or `memory =` in `/etc/tvb-va-driver.conf`, sets another, in megabytes.
 - **AFBC:** the request backend asks its HEVC decoder which AFBC CAPTURE lists: Cedrus's
   `AS12`/`AS01` (`DRM_FORMAT_MOD_ARM_AFBC(16x16 | SPARSE | SPLIT)`) or `rkvdec`'s `AN68`/`AN6a`
   (`16x16 | SPARSE`). MPP's is `16x16 | SPARSE` too, for 8-bit H.264, HEVC and VP9 where the SoC's

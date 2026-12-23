@@ -16,6 +16,7 @@
 #include <va/va_drmcommon.h>
 
 #include "driver.h"
+#include "memory.h"
 #include "pixels.h"
 
 #define DMA_HEAP "/dev/dma_heap/system"
@@ -128,11 +129,33 @@ static int heap_alloc(const char *path, size_t size)
 int dmabuf_alloc(size_t size)
 {
     int fd = -1;
+    if (!memory_take(size)) {
+        errno = ENOMEM;
+        return -1;
+    }
     if (size <= CONTIGUOUS_SIZE_MAX && access(CONTIGUOUS_DISPLAY, F_OK) == 0)
         fd = heap_alloc(CONTIGUOUS_HEAP, size);
     if (fd < 0)
         fd = heap_alloc(DMA_HEAP, size);
-    return fd < 0 && errno == ENOENT ? memfd_alloc(size) : fd;
+    if (fd < 0 && errno == ENOENT)
+        fd = memfd_alloc(size);
+    if (fd < 0)
+        memory_give(size);
+    return fd;
+}
+
+void dmabuf_free(int fd, size_t size)
+{
+    close(fd);
+    memory_give(size);
+}
+
+static void memory_close(int fd, size_t size, bool allocated)
+{
+    if (allocated)
+        dmabuf_free(fd, size);
+    else
+        close(fd);
 }
 
 static struct backing *backing_from_fd(int fd, size_t size, unsigned pitch, unsigned chroma_offset)
@@ -159,7 +182,7 @@ static void backing_free(struct backing *b)
         return;
     if (b->map)
         munmap(b->map, b->size);
-    close(b->fd);
+    memory_close(b->fd, b->size, b->allocated);
     free(b);
 }
 
@@ -210,9 +233,10 @@ static int copy_picture_to_backing(struct surface *s, const struct engine_pictur
 int surface_adopt_backing(struct surface *s, int fd, const struct backing_layout *layout)
 {
     if (!(s->backing = backing_from_fd(fd, layout->size, layout->pitch, layout->chroma_offset))) {
-        close(fd);
+        memory_close(fd, layout->size, layout->allocated);
         return -ENOMEM;
     }
+    s->backing->allocated = layout->allocated;
     s->backing->modifier = layout->modifier;
     s->backing->top_offset = layout->top_offset;
     int ret = s->picture ? copy_picture_to_backing(s, s->picture) : 0;
@@ -240,7 +264,9 @@ int surface_ensure_backing(struct surface *s)
         return 0;
     if (s->planned.size) {
         int fd = dmabuf_alloc(s->planned.size);
-        return fd < 0 ? -errno : surface_adopt_backing(s, fd, &s->planned);
+        struct backing_layout layout = s->planned;
+        layout.allocated = true;
+        return fd < 0 ? -errno : surface_adopt_backing(s, fd, &layout);
     }
     unsigned pitch = ALIGN(s->width * bytes_per_sample(s->fourcc), GPU_PLANE_ALIGN);
     unsigned luma_rows = ALIGN(s->height, HEIGHT_ALIGN);
@@ -253,7 +279,8 @@ int surface_ensure_backing(struct surface *s)
     int fd = dmabuf_alloc(size);
     if (fd < 0)
         return -errno;
-    const struct backing_layout layout = { .pitch = pitch, .chroma_offset = pitch * luma_rows, .size = size };
+    const struct backing_layout layout = { .pitch = pitch, .chroma_offset = pitch * luma_rows, .size = size,
+                                           .allocated = true };
     return surface_adopt_backing(s, fd, &layout);
 }
 
@@ -742,6 +769,10 @@ static VAStatus export_packed(struct surface *s, VADRMPRIMESurfaceDescriptor *ou
     size_t size = ALIGN((size_t)pitch * rows * 3 / 2, (size_t)sysconf(_SC_PAGESIZE));
     int fd = dmabuf_alloc(size);
     struct backing *black = fd < 0 ? NULL : backing_from_fd(fd, size, pitch, pitch * rows);
+    if (black)
+        black->allocated = true;
+    else if (fd >= 0)
+        dmabuf_free(fd, size);
     uint8_t *map = black ? backing_map(black) : NULL;
     if (!map) {
         backing_free(black);

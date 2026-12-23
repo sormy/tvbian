@@ -170,6 +170,7 @@ struct engine_picture {
 struct backing {
     int fd;
     size_t size;
+    bool allocated;
     /* mapped on first use: a picture the engine decodes into is seldom read by the CPU */
     uint8_t *map;
     unsigned pitch;
@@ -190,6 +191,8 @@ struct backing_layout {
     uint64_t modifier;
     /* rows the picture starts down its memory: MPP's AFBC */
     unsigned top_offset;
+    /* by dmabuf_alloc, not lent by an engine */
+    bool allocated;
 };
 
 struct surface {
@@ -405,7 +408,9 @@ void surface_give_up(struct surface *s);
 /* each picture still pending in the context, lost to its engine's reset */
 void surfaces_give_up(struct driver *drv, const struct context *c);
 uint64_t monotonic_ms(void);
+/* counted against the driver's share of memory until dmabuf_free: -1 and ENOMEM past it */
 int dmabuf_alloc(size_t size);
+void dmabuf_free(int fd, size_t size);
 /* the memory mapped for the CPU; NULL where it cannot be */
 uint8_t *backing_map(struct backing *b);
 int surface_bind_picture(struct surface *s, struct engine_picture *picture);
