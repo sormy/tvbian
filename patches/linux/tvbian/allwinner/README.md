@@ -102,6 +102,7 @@ A row naming Armbian's or LibreELEC's patch points at `../../armbian/allwinner/`
 | `0830`                                                          | Cedrus: only the picture formats the coded format and its depth produce             |
 | `0837`                                                          | Cedrus: the engine reset before a decode that follows an encode                     |
 | `0838`                                                          | Cedrus: the H.264 encoder's colour range in its VUI                                 |
+| `0841`                                                          | Cedrus: a failed H.264 encode job restarts the stream                               |
 | `0831`                                                          | sun4i: an idle plane's flip done before the planes                                  |
 | `0832`                                                          | sun4i writeback: unscaled RGB past the H616's 2048 pixels, to 297 MHz               |
 | `0833`                                                          | sun4i writeback: its RCQ fetch waited for two of the mode's frames                  |
@@ -387,6 +388,10 @@ shows every stream as full range, so a streamed capture's black (Y 16) read as R
 connector takes `Broadcast RGB`, whose values name the range: `Full` writes full-range YCbCr from an
 RGB or a YCbCr blender output; `Automatic` and `Limited 16:235` keep limited. The H6's writeback,
 without a programmable CSC, gets none. Not yet submitted.
+
+`0841` is Armbian's fix by D.R.racer, ported to our encoder's stream state: a failed job wrote no
+reconstruction and may have carried the only SPS and PPS, yet the next picture was coded as a P
+slice against it. The next job now restarts the stream with SPS, PPS and an IDR. Not yet submitted.
 
 `0284` is ours, a fix to `0251`. `0251` lets the writeback interrupt complete a self-timed CRTC's
 flip from its state's event, but the TCON interrupt took that path too: a vblank between a

@@ -1,0 +1,74 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "D.R.racer" <drracer@seznam.cz>
+Date: Wed, 23 Dec 2026 01:12:18 -0500
+Subject: [PATCH] media: cedrus: h264 enc: restart the stream after a failed
+ job
+
+When a job fails (error interrupt, watchdog or device_run error), the
+encoder returns the CAPTURE buffer without payload. The failed picture
+made no reconstruction, so the next P picture refers to a reference
+that the decoder does not have, and the picture quality drifts until the
+next IDR. If the failed picture carried the only SPS and PPS, the
+decoder cannot decode the stream at all.
+
+After a failed job, restart the stream: the next picture is an IDR
+picture after a new SPS and PPS. The job completion runs in interrupt
+or watchdog context and cannot take the control lock, so it only sets a
+flag, and the next job restarts under the control lock. A control
+update, for example of the entropy mode, can then not undo the restart.
+
+[ported from Armbian's sunxi-7.3 patch to our encoder's stream state]
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ .../staging/media/sunxi/cedrus/cedrus_enc_h264.c  | 15 +++++++++++++++
+ .../staging/media/sunxi/cedrus/cedrus_enc_h264.h  |  2 ++
+ 2 files changed, 17 insertions(+)
+
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_enc_h264.c b/drivers/staging/media/sunxi/cedrus/cedrus_enc_h264.c
+index 9673c793b..efa48cf16 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_enc_h264.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_enc_h264.c
+@@ -762,6 +762,16 @@ static int cedrus_enc_h264_job_prepare(struct cedrus_context *cedrus_ctx)
+ 	/* Sample a coherent state of the controls. */
+ 	mutex_lock(ctrl_handler->lock);
+ 
++	/*
++	 * Restart after a failed job here, under the control lock, so that a
++	 * control update cannot undo the restart: SPS, PPS, then an IDR.
++	 */
++	if (READ_ONCE(h264_ctx->restart_stream)) {
++		WRITE_ONCE(h264_ctx->restart_stream, false);
++		state->step = CEDRUS_ENC_H264_STEP_START;
++		state->gop_index = 0;
++	}
++
+ 	/* Use a single slot for each parameter. */
+ 	job->seq_parameter_set_id = 0;
+ 	job->pic_parameter_set_id = 0;
+@@ -1440,8 +1450,13 @@ static void cedrus_enc_h264_job_finish(struct cedrus_context *ctx, int state)
+ 	struct cedrus_enc_h264_context *h264_ctx = ctx->engine_ctx;
+ 	u32 length;
+ 
++	/*
++	 * The failed picture made no reconstruction and may have carried the
++	 * only SPS and PPS, so the next job restarts the stream.
++	 */
+ 	if (state != VB2_BUF_STATE_DONE) {
+ 		vb2_set_plane_payload(vb2_buffer, 0, 0);
++		WRITE_ONCE(h264_ctx->restart_stream, true);
+ 		return;
+ 	}
+ 
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_enc_h264.h b/drivers/staging/media/sunxi/cedrus/cedrus_enc_h264.h
+index 56d52d95c..4baf779cf 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_enc_h264.h
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_enc_h264.h
+@@ -136,6 +136,8 @@ struct cedrus_enc_h264_context {
+ 	int				gop_size;
+ 	int				gop_open_i_period;
+ 	bool				force_key_frame;
++	/* Set by a failed job; the next job_prepare restarts the stream. */
++	bool				restart_stream;
+ 
+ 	struct v4l2_ctrl		*entropy_mode_ctrl;
+ };

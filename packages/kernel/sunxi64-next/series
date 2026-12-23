@@ -263,6 +263,7 @@ linux/tvbian/allwinner/next/0082-media-cedrus-Keep-the-H.264-encoder-s-reference
 linux/tvbian/allwinner/next/0084-media-cedrus-Rate-control-the-H.264-encoder-by-frame.patch
 linux/tvbian/allwinner/next/0085-media-cedrus-Keep-P010-the-10-bit-H.265-default.patch
 linux/tvbian/allwinner/next/0087-media-cedrus-copy-buffer-metadata-with-7.2-s-two-arg.patch
+linux/tvbian/allwinner/0841-media-cedrus-h264-enc-Restart-the-stream-after-a-fai.patch
 linux/tvbian/allwinner/0094-media-cedrus-Scale-the-decoded-picture-down-through.patch
 linux/tvbian/allwinner/0096-drm-sun4i-Refuse-AFBC-layers-the-scaler-alone-cannot-shrink.patch
 linux/tvbian/allwinner/0097-media-cedrus-Scale-10-bit-H.265-pictures-as-P010.patch
