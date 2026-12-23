@@ -23,6 +23,10 @@ the rest are LibreELEC's own.
 | `0430-media-Documentation-biblio-add-SMPTE-421M-VC-1.patch`                      |        | media: Documentation: biblio: add SMPTE 421M (VC-1)                    |
 | `0522-ASoC-hdmi-codec-Notify-ELD-control-changes.patch`                          |        | ASoC: hdmi-codec: Notify ELD control changes                           |
 | `0621-clk-sunxi-ng-h6-Keep-both-parents-running-while-switching-VP9-clock.patch` |        | clk: sunxi-ng: h6: Keep both parents running while switching VP9 clock |
+| `0277-clk-sunxi-ng-h3-Round-video-clocks-to-the-closest-rate.patch`              |        | clk: sunxi-ng: h3: Round video clocks to the closest rate              |
+| `0725-arm64-dts-allwinner-h616-Add-CPU-cooling-map.patch`                        |        | arm64: dts: allwinner: h616: Add CPU cooling map                       |
+| `0726-arm64-dts-allwinner-orangepi-zero2w-Enable-HDMI.patch`                     |        | arm64: dts: allwinner: orangepi-zero2w: Enable HDMI                    |
+| `0727-arm64-dts-allwinner-yuzukihd-chameleon-Enable-the-GPU.patch`               |        | arm64: dts: allwinner: yuzukihd-chameleon: Enable the GPU              |
 
 ## Not taken
 
@@ -31,13 +35,5 @@ sweep and names any entry gone stale.
 
 ## Fails to build on 7.3
 
-`src/patch-sweep` `check` on 7.3.9 with our series as it stood before 2026-12-18's additions, then
-pruned: the file that failed once the patch was applied with the rest. A todo in
-`docs/todo/allwinner.md`.
-
-| Patch                                                               | Fails in                                                         |
-| ------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `0725-arm64-dts-allwinner-h616-Add-CPU-cooling-map.patch`           | arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi                   |
-| `0726-arm64-dts-allwinner-orangepi-zero2w-Enable-HDMI.patch`        | arch/arm64/boot/dts/allwinner/sun50i-h618-orangepi-zero2w.dts    |
-| `0727-arm64-dts-allwinner-yuzukihd-chameleon-Enable-the-GPU.patch`  | arch/arm64/boot/dts/allwinner/sun50i-h618-yuzukihd-chameleon.dts |
-| `0277-clk-sunxi-ng-h3-Round-video-clocks-to-the-closest-rate.patch` | drivers/clk/sunxi-ng/ccu-sun8i-h3.c                              |
+None: the four `src/patch-sweep` `check` found failing on 7.3.9 build on 7.3.10 with our series
+(2026-12-23).

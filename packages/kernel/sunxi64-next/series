@@ -945,3 +945,7 @@ linux/armbian/allwinner/7.3/add-sun50i-h618-bananapi-m4-zero-rev-2.dts.patch
 linux/armbian/allwinner/7.3/add-sun50i-h618-bananapi-m4-berry.dts.patch
 linux/armbian/allwinner/7.3/add-sun50i-h618-kickpi-k2b.dts.patch
 linux/armbian/allwinner/7.3/add-sun50i-h618-kickpi-k2b-v2.dts.patch
+linux/libreelec/allwinner/0277-clk-sunxi-ng-h3-Round-video-clocks-to-the-closest-rate.patch
+linux/libreelec/allwinner/0725-arm64-dts-allwinner-h616-Add-CPU-cooling-map.patch
+linux/libreelec/allwinner/0726-arm64-dts-allwinner-orangepi-zero2w-Enable-HDMI.patch
+linux/libreelec/allwinner/0727-arm64-dts-allwinner-yuzukihd-chameleon-Enable-the-GPU.patch
