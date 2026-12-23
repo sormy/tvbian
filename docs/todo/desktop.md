@@ -97,10 +97,12 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] ⚡ **Scrolling past a video on the H313** (Low): Chromium's patch 14 keeps a cut-off video on
       its plane, 2 of 221 captures black against 117 of 219 on the 3518D; at rest it is right on the
       H313 too.
-- [ ] **A video Chromium draws itself goes linear, never black** (High): rotated, under a `filter`,
-      blended, half opaque or drawn to a canvas it is black in AFBC on the 3518D (2026-12-23). Mesa
-      refuses the picture as a texture each time; the VA driver told so by hand brings it back in
-      0.6 to 3 s. In work: Mesa telling it, and the decoder staying linear.
+- [ ] ⚡ **The drawn-video cases on a second box** (Medium): a video Chromium draws itself, rotated,
+      filtered, half opaque or in a canvas, shows on the 3518D 1.3 to 4.5 s after its page
+      (2026-12-23), where it stayed black. Next: the H313, with a 4K clip.
+- [ ] **A drawn video shows from its first picture** (Low): it is black until the next key frame, a
+      paused one until it plays, and one of two videos of a size for good, if the other is on a
+      plane.
 - [ ] ⚡ **The picture test on the M20** (Low): `desktop.py` reads a video on its plane by the
       display's writeback, right on the 3518D; the M20 has no writeback yet.
 - [ ] **4K60 on the M20 in the decoder's own compression** (High): shown so by VD1 without a
