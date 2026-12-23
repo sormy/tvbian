@@ -26,9 +26,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       boot at 512M, 2 of 14 on 6.18.71 with the VP9 series (2026-12-23); no kernel line. Nothing
       after a broken picture is wrong, so likely not a reference: perhaps the picture's own buffer
       written again or handed out early. Not VP9's missed header: H.264 decodes each packet by its
-      given size on GXLX2 (`codec_h264_g12a.c:795`). Next: what the five share in the stream (B
-      pictures nothing refers to?), and whether kexec or `cma=` makes the difference, 40 runs a
-      side.
+      given size on GXLX2 (`codec_h264_g12a.c:795`). All five are B pictures nothing refers to, 25.6
+      to 26.3 kB, inside their never-broken neighbours' range; pictures 58 to 60, references among
+      them, broke once. Next: the five's decode order and the CAPTURE buffer each lands in, and
+      whether kexec or `cma=` makes the difference, 40 runs a side.
 - [ ] **meson-vdec's HEVC loses a picture early in some plays**: on the M20, HEVC's clip lost its
       6th or 14th picture, the rest right, in 0 of 40 runs on released 6.18.70 by kexec, 1 of 30 by
       a plain boot, 1 of 12 on 6.18.71 with the VP9 series (2026-12-23); no kernel line. HEVC
