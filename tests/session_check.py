@@ -180,8 +180,8 @@ BANDS = "hevc-2160p-bands.mkv"
 BANDS_LINES, BAND_LINES = 2160, 32
 # one stream that changes its depth at one size, its 10-bit parts mirrored
 DEPTH_PARTS = {
-    "upright-8bit.mp4": 'video/mp4; codecs="hvc1.1.6.L123.B0"',
-    "mirrored-10bit.mp4": 'video/mp4; codecs="hvc1.2.4.L123.B0"',
+    "upright-8bit.m4s": 'video/mp4; codecs="hvc1.1.6.L123.B0"',
+    "mirrored-10bit.m4s": 'video/mp4; codecs="hvc1.2.4.L123.B0"',
 }
 DEPTH_CHANGES = ["8 bits", "10 bits", "8 bits", "10 bits", "8 bits"]
 PART_S = 4

@@ -67,9 +67,10 @@ BANDS_FILTER = (
     "format=yuv420p"
 )
 # the quadrants again for a stream that changes its depth, the 10-bit part mirrored to tell it by
-UPRIGHT, MIRRORED = "upright-8bit.mp4", "mirrored-10bit.mp4"
+UPRIGHT, MIRRORED = "upright-8bit.m4s", "mirrored-10bit.m4s"
 MIRRORED_FILTER = QUADRANTS_FILTER.replace("format=yuv420p", "hflip,format=yuv420p10le")
-SEGMENT = ["-t", "4", "-tag:v", "hvc1", "-movflags", "frag_keyframe+empty_moov+default_base_moof"]
+SEGMENT = ["-t", "4", "-tag:v", "hvc1", "-f", "mp4"]
+SEGMENT += ["-movflags", "frag_keyframe+empty_moov+default_base_moof"]
 BT709 = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
 
 
