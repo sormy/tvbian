@@ -107,6 +107,7 @@ drivers/staging/media/meson:meson-codecs/0098-vdec-vp9-sets-the-deblock-pipeline
 drivers/staging/media/meson:meson-codecs/0099-vdec-vp9-adapts-every-mode-and-mv-context.patch
 drivers/staging/media/meson:meson-codecs/0100-vdec-vp9-an-intra-only-frame-adapts-as-a-key-frame.patch
 drivers/staging/media/meson:meson-codecs/0101-vdec-vp9-a-buffer-given-back-lets-the-input-go-on.patch
+drivers/staging/media/meson:meson-codecs/0102-vdec-vp9-tries-each-free-capture-buffer-once.patch
 drivers/staging/media/meson:meson-codecs/0090-vdec-hevc-test-holds-and-input-waits.patch @debug
 drivers/net/wireless/mediatek/mt76:mt76-mt7668/0001-mt76-sdio-support-a-part-that-counts-transmit-credit-in-frames.patch
 drivers/net/wireless/mediatek/mt76:mt76-mt7668/0002-mt76-sdio-let-a-driver-shorten-the-data-rings.patch

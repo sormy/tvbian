@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 16:45:00 -0500
+Subject: [PATCH] media: meson: vdec: vp9: try each free CAPTURE buffer once
+
+A new frame takes the first ready CAPTURE buffer that holds no picture
+the decoder keeps, putting each that does at the back of the queue. A
+client gives a shown picture back while it is still a reference, so
+the ready buffers can all be such pictures: with two or more of them
+the search never ended, spinning in the interrupt thread with the
+codec's lock held.
+
+Try each ready buffer once, then drop the frame as when none is ready.
+
+Fixes: 00c43088aa68 ("media: meson: vdec: add VP9 decoder support")
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ruN a/vdec/codec_vp9.c b/vdec/codec_vp9.c
+--- a/vdec/codec_vp9.c
++++ b/vdec/codec_vp9.c
+@@ -1273,22 +1273,24 @@
+ 	amvdec_write_dos(core, VP9D_MPP_REF_SCALE_ENBL, scale);
+ }
+ 
+-/* a CAPTURE buffer that holds no picture the decoder keeps */
++/* a CAPTURE buffer holding no kept picture; each ready one is tried once */
+ static struct vb2_v4l2_buffer *codec_vp9_take_capture(struct amvdec_session *sess)
+ {
+ 	struct codec_vp9 *vp9 = sess->priv;
+-	struct vb2_v4l2_buffer *vbuf = v4l2_m2m_dst_buf_remove(sess->m2m_ctx);
+-
+-	while (vbuf && codec_vp9_get_frame_by_idx(vp9, vbuf->vb2_buf.index)) {
+-		struct vb2_v4l2_buffer *old_vbuf = vbuf;
++	unsigned int tries = v4l2_m2m_num_dst_bufs_ready(sess->m2m_ctx);
++	struct vb2_v4l2_buffer *vbuf;
+ 
++	while (tries--) {
+ 		vbuf = v4l2_m2m_dst_buf_remove(sess->m2m_ctx);
+-		v4l2_m2m_buf_queue(sess->m2m_ctx, old_vbuf);
++		if (!vbuf)
++			break;
++		if (!codec_vp9_get_frame_by_idx(vp9, vbuf->vb2_buf.index))
++			return vbuf;
++		v4l2_m2m_buf_queue(sess->m2m_ctx, vbuf);
+ 	}
+-	if (!vbuf)
+-		dev_err(sess->core->dev, "No dst buffer available\n");
++	dev_err(sess->core->dev, "No dst buffer available\n");
+ 
+-	return vbuf;
++	return NULL;
+ }
+ 
+ static struct vp9_frame *codec_vp9_get_new_frame(struct amvdec_session *sess)

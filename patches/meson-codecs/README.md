@@ -107,6 +107,7 @@ in-tree: `patches/linux/tvbian/amlogic/` `0002` puts meson-sm1-codecs's decoder 
 | `0099` | VP9 adapts every mode and MV context                                       |
 | `0100` | VP9 adapts an intra-only frame as a key frame                              |
 | `0101` | VP9 lets held input go on when a buffer comes back                         |
+| `0102` | VP9 tries each free CAPTURE buffer once                                    |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |
