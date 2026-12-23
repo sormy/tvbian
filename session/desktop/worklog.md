@@ -2433,3 +2433,7 @@ thread pool 29 and 67, Chromium's browser process 51 and 39, its GPU process's m
 The session check in a clean Debian had the bar dead all along: waybar 0.12.0 exits there without a
 system bus, and `pgrep` counted what was left of it. It starts a bus now and counts the living; the
 bar draws, and the switch between light and dark passes both ways.
+
+In the logged-in session on the 3518D a bar recoloured as it ran kept Sunshine's tray icon of the
+dark theme, white on the light bar: waybar 0.12.0 loads a tray icon again only as its app changes
+it. So a switch starts the bar anew and recolours the dock alone as it runs.

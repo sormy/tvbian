@@ -74,6 +74,9 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **The dock's window icons sharp after the screen's scale changes** (Low): launchers redraw on
       a waybar signal, which nothing sends yet; waybar 0.12.0's taskbar has no redraw, so open
       windows' icons stay blurred without a waybar patch or a dock restart.
+- [ ] **The top bar kept through a switch of the colour scheme** (Low): `tvb-appearance` starts it
+      anew, a blink, as waybar 0.12.0 keeps tray icons of the old theme. The same waybar patch could
+      redraw these and the dock's icons above; whether to carry waybar is the owner's call.
 - [ ] **The bar's status as icons**: display, Bluetooth and volume drawn as icons; Wi-Fi as its
       signal, without the network's name.
 - [ ] **The desktop fluid at the screen's own resolution on Mali-450**: at 4K, `wdisplays` and a
@@ -271,12 +274,11 @@ decoder driver or in the VA driver.
       74 % of the time. In all, 4 of 21 rounds failed on 2026-12-16, none of the last 9; a failing
       round's samples not yet caught. H.264 and HEVC 4K60 hold 58.8 to 60 in every case of the same
       runs.
-- [ ] **A video at 160 px on 6.1 without a display underrun** (Low): on the M2 Plus (6.1.172,
-      2256x1504 at scale 1.5) a 1080p AFBC video at 160 px is 8× down on Cluster0, the most it
-      takes. VOP2 underran in 4 of 24 plays there and in 0 of 24 at 161 px (2026-12-22, its
-      interrupts counted), in bursts of up to 2 s from 5 to 7 s into a play; the registers match a
-      clean play's but for addresses, the trigger is unknown. Next: the kernel refusing exactly 8×,
-      then as many plays at 160 px.
+- [ ] **A video exactly 8× down on 6.1 without a display underrun** (Low): on the M2 Plus (6.1.172,
+      2256x1504 at scale 1.5) an AFBC video on Cluster0 underruns at exactly 8× down, the most the
+      plane takes, in bursts of up to 2 s: 1080p at 160 px in 12 of 48 plays, at 161 px in 0 of 48;
+      4K at 320 px in 8 of 12, at 322 px in 0 of 6 (2026-12-22, VOP2's interrupts counted). Next:
+      the kernel refusing 8× there, then 24 plays at 160 px and 12 at 320 px.
 - [ ] **Chromium's call shown at its received rate on 6.1**: on the M2 Plus 30 a second sent and
       decoded in hardware, none dropped; presented 29.1 to 29.2 in most runs, 24.9 and 25.8 in one
       run of three or four. Decoded frames come 33.6 ms apart ± 11 to 15 ms, the canvas source's 60

@@ -255,28 +255,34 @@ def bar_is_light(session: Session) -> bool:
     return len(shot.stdout) > 3 and sum(shot.stdout[-3:]) / 3 > 128
 
 
-def restyled(session: Session, before: list[str], light: bool) -> str:
-    if running("waybar") != before:
-        return "failed: the bar and the dock started anew"
+def dock_pid() -> str:
+    """The dock's, which outlives a switch of colours; the bar starts anew."""
+    return run(["pgrep", "-u", "root", "-r", "D,R,S", "-f", "^waybar -c .*/dock.jsonc"])[1].strip()
+
+
+def restyled(session: Session, dock: str, light: bool) -> str:
+    wait_for(lambda: len(running("waybar")) == PANELS["waybar"] and bar_is_light(session) == light)
+    if not dock or dock_pid() != dock:
+        return "failed: the dock started anew"
+    if len(running("waybar")) != PANELS["waybar"]:
+        return "failed: no bar and dock, one each"
     return "pass" if bar_is_light(session) == light else "failed: the bar kept its colours"
 
 
 def appearance(session: Session) -> Iterator[Line]:
     override = Path.home() / ".config/labwc/themerc-override"
-    before = running("waybar")
+    dock = dock_pid()
     rc, log = run(["tvb-appearance", "light"], session.env)
     if rc != 0:
         yield "appearance.light", f"failed: {last_line(log)}"
         return
     yield settings(session.env, LIGHT, "appearance.light")
     yield "appearance.light.labwc", "pass" if override.exists() else "failed: no themerc-override"
-    wait_for(lambda: bar_is_light(session))
-    yield "appearance.light.panels", restyled(session, before, light=True)
+    yield "appearance.light.panels", restyled(session, dock, light=True)
     run(["tvb-appearance", "dark"], session.env)
     yield settings(session.env, DARK, "appearance.dark")
     yield "appearance.dark.labwc", "failed: themerc-override left" if override.exists() else "pass"
-    wait_for(lambda: not bar_is_light(session))
-    yield "appearance.dark.panels", restyled(session, before, light=False)
+    yield "appearance.dark.panels", restyled(session, dock, light=False)
 
 
 def scale(session: Session) -> Line:
