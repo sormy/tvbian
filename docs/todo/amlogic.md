@@ -73,6 +73,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **meson-vdec's VP9 loses references mid-play**: an ordinary 4K VP9 clip, each picture synced
+      before the next, on the M20: 2 of 5 runs wrong from the 17th picture on after the decoder held
+      one back for 340 ms, others 15 wrong from the 112th on without that, once on the old VA driver
+      too (2026-12-23). Unexplained. Next: the run repeated once the hidden-frame fix is in, as it
+      may be the same fault.
 - [ ] **Wrong pictures from the decoder with free memory overwritten**: on the M20, 7.3.11, paused
       seeks while a program overwrites free memory read 2, 0, 2, 2 and 115 wrong pictures in 5 FBC
       runs, and 0, 55 and 1337 in 3 NV12 runs, which `0091` does not touch, one wrong value (252) in
