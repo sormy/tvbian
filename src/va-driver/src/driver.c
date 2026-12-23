@@ -378,6 +378,31 @@ static void free_buffer(struct va_buffer *b)
     free(b);
 }
 
+/* the spare's memory for a new buffer, if it is large enough */
+static bool take_spare(struct driver *drv, struct va_buffer *b, size_t bytes)
+{
+    pthread_mutex_lock(&drv->lock);
+    if (drv->spare_slice_data.bytes >= bytes) {
+        b->data = drv->spare_slice_data.data;
+        b->bytes = drv->spare_slice_data.bytes;
+        drv->spare_slice_data = (struct va_buffer){ 0 };
+    }
+    pthread_mutex_unlock(&drv->lock);
+    return b->data;
+}
+
+/* the larger of a freed buffer's memory and the spare's, kept; the other left to be freed */
+static void keep_spare(struct driver *drv, struct va_buffer *b)
+{
+    pthread_mutex_lock(&drv->lock);
+    struct va_buffer spare = drv->spare_slice_data;
+    if (b->bytes > spare.bytes) {
+        drv->spare_slice_data = *b;
+        *b = spare;
+    }
+    pthread_mutex_unlock(&drv->lock);
+}
+
 static VAStatus create_buffer(VADriverContextP ctx, VAContextID context, VABufferType type,
                               unsigned size, unsigned num_elements, void *data,
                               VABufferID *buf_id)
@@ -385,7 +410,13 @@ static VAStatus create_buffer(VADriverContextP ctx, VAContextID context, VABuffe
     struct va_buffer *b = calloc(1, sizeof(*b));
     size_t bytes = type == VAEncCodedBufferType ? coded_buffer_bytes(size)
                                                 : (size_t)size * num_elements;
-    if (!b || !(b->data = calloc(1, bytes))) {
+    if (!b)
+        return VA_STATUS_ERROR_ALLOCATION_FAILED;
+    if (type != VASliceDataBufferType || !take_spare(DRIVER(ctx), b, bytes)) {
+        b->data = calloc(1, bytes);
+        b->bytes = bytes;
+    }
+    if (!b->data) {
         free(b);
         return VA_STATUS_ERROR_ALLOCATION_FAILED;
     }
@@ -448,6 +479,8 @@ static VAStatus destroy_buffer(VADriverContextP ctx, VABufferID buf_id)
     struct va_buffer *b = handle_take(DRIVER(ctx), &DRIVER(ctx)->buffers, buf_id);
     if (!b)
         return VA_STATUS_ERROR_INVALID_BUFFER;
+    if (b->type == VASliceDataBufferType)
+        keep_spare(DRIVER(ctx), b);
     free_buffer(b);
     return VA_STATUS_SUCCESS;
 }
@@ -735,6 +768,7 @@ static VAStatus terminate(VADriverContextP ctx)
             free_context(drv, drv->contexts.items[i]);
     free(drv->contexts.items);
     free_table(&drv->buffers, free_buffer_item);
+    free(drv->spare_slice_data.data);
     free_table(&drv->surfaces, free_surface_item);
     free_table(&drv->images, free);
     free_table(&drv->configs, free);

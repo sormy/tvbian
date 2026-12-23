@@ -44,7 +44,8 @@ static bool file_path(char *path, const char *runtime_dir)
 /* when the file says the process was last refused; -1 where it says nothing of it */
 static int64_t refused_ms(const char *path, pid_t process)
 {
-    FILE *f = fopen(path, "re");
+    /* asked at each picture and hardly ever there: an open that fails costs three times as much */
+    FILE *f = access(path, F_OK) ? NULL : fopen(path, "re");
     if (!f)
         return -1;
     intmax_t refused;

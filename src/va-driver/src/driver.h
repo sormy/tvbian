@@ -33,6 +33,7 @@ struct va_buffer {
     unsigned element_size;
     unsigned num_elements;
     void *data;
+    size_t bytes;
     /* a derived image's buffer: the surface's own memory, not freed with the buffer */
     struct surface *derived_from;
     /* derived from a surface still without memory, and never read or written through */
@@ -346,6 +347,8 @@ struct driver {
     struct handle_table contexts;
     struct handle_table buffers;
     struct handle_table images;
+    /* the last slice data freed: each picture's is large, and new memory is faulted in page by page */
+    struct va_buffer spare_slice_data;
     /* a surface was exported: a client may take its layout for every surface's */
     bool layout_seen;
     /* a surface was exported again for a later picture: the client reads each export, so a picture

@@ -1436,3 +1436,19 @@ FFmpeg: 1914 of 1914.
   tile columns.
 - The driver threw away pictures the decoder marks with an error. They are shown now, marked
   damaged, as the other backends do: with 3 of every 50 marked, mpv, Chromium and FFmpeg play on.
+
+## 2026-12-23: what a picture costs the client's decoder thread
+
+1080p60 VP9 in Chromium on the H313 (6.18.70, clock held at 1344 MHz) takes its decoder thread 4.6
+ms of CPU a picture; a bare FFmpeg VA loop takes 1.4. By stacks, 0.5 ms of it was the driver's own:
+
+- `tvb-video-drawn` was opened for each picture though it is hardly ever there. A failed open costs
+  0.2 ms, `access` a third of it.
+- Slice data was allocated and freed for each picture. Chromium's allocator gives such memory back
+  to the kernel at once and it is faulted in again. The last one is kept for the next picture.
+- A VP9 picture was gathered into memory of its own before the copy into the V4L2 buffer. It is one
+  slice already, and goes there as it is.
+
+4.55 and 4.57 ms before, 4.07 and 4.02 after, the plays alternating. The rest of the excess is
+Chromium's: its message passing between page and decoder, and telling its GPU thread of each
+picture. YouTube shows no more frames for it: its page takes what is freed.

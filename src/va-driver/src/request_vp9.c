@@ -37,7 +37,6 @@ static int vp9_submit(struct request_ctx *rq, const struct picture *pic)
     struct vp9_persistent *st = rq->codec_state;
     struct v4l2_ctrl_vp9_frame frame;
     struct v4l2_ctrl_vp9_compressed_hdr probabilities;
-    struct annexb data = { 0 };
     int ret;
 
     if (!pp || pic->num_slices != 1)
@@ -58,10 +57,8 @@ static int vp9_submit(struct request_ctx *rq, const struct picture *pic)
           .size = sizeof(probabilities),
           .ptr = &probabilities },
     };
-    if (!(ret = annexb_append_raw(&data, s->data, s->size)))
-        ret = request_queue(rq, controls, NUM_CONTROLS, &data, true, true);
-    annexb_free(&data);
-    return ret;
+    const struct annexb data = { .data = (uint8_t *)s->data, .size = s->size };
+    return request_queue(rq, controls, NUM_CONTROLS, &data, true, true);
 }
 
 static void vp9_picture_size(const struct picture *pic, unsigned *width, unsigned *height)
