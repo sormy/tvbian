@@ -20,6 +20,20 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
+- [ ] **meson-vdec's H.264 breaks single pictures in some plays**: on the M20, a 1080p30 clip with 3
+      B pictures (x264 veryfast) comes out 150 of 150 with pictures 62, 68, 72, 106 and 110 broken,
+      each alone, in 6 of 40 runs on released 6.18.70 by kexec at `cma=768M`, 0 of 30 by a plain
+      boot at 512M, 2 of 14 on 6.18.71 with the VP9 series (2026-12-23); no kernel line. Nothing
+      after a broken picture is wrong, so likely not a reference: perhaps the picture's own buffer
+      written again or handed out early. Not VP9's missed header: H.264 decodes each packet by its
+      given size on GXLX2 (`codec_h264_g12a.c:795`). Next: what the five share in the stream (B
+      pictures nothing refers to?), and whether kexec or `cma=` makes the difference, 40 runs a
+      side.
+- [ ] **meson-vdec's HEVC loses a picture early in some plays**: on the M20, HEVC's clip lost its
+      6th or 14th picture, the rest right, in 0 of 40 runs on released 6.18.70 by kexec, 1 of 30 by
+      a plain boot, 1 of 12 on 6.18.71 with the VP9 series (2026-12-23); no kernel line. HEVC
+      decodes each packet by its given size (`codec_hevc.c:835`). Next: the lost picture's place in
+      the stream and its timestamp, from a run's framemd5 against the packets.
 - [ ] **meson-vdec's VP9 loses references mid-play**: YouTube's 4K60 page in Chromium on the M20
       shows a destroyed picture, 15 "couldn't find VP9 ref" lines a boot, at `cma=640M` and 768M
       (6.18.71 with `0091`, 2026-12-23): smeared blocks and a sharp vertical edge at about 52 % of
@@ -334,12 +348,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
-- [ ] **Wrong H.264 and lost HEVC pictures on the M20, without a word**: on 6.18.71 with
-      meson-codecs `0091`-`0097` (2026-12-23), H.264 had 5 broken pictures in 1 of 13 runs (145 of
-      150 right in another) and HEVC lost its 6th picture in 1 of 12, no kernel line. Neither codec
-      searches the stream on GXLX2 (each packet's size is given, `codec_h264_g12a.c:795`,
-      `codec_hevc.c:835`), so not VP9's missed header. Next: 40 runs each on 6.18.70, on `0091`
-      alone and on today's kernel, to tell old from new.
 - [ ] **meson-vdec's REQBUFS warned once in the page allocator at 4K**: on the M20, 6.18.70
       (2026-12-22), mpv playing 4K through VA near the end of the desktop suite: one WARNING at
       `mm/page_alloc.c:5387` from `vdec_reqbufs`, then `dma alloc of size 8355840 failed` at 30784
