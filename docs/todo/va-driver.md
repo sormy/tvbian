@@ -47,6 +47,8 @@ Highest first: a tier, then its items in order of reach.
       it is still a reference: 89 of 90 pictures wrong without our driver. And a hidden frame shown
       later by show-existing needs the kernel to take that header, which our driver will then add
       (`amlogic.md`).
+- [ ] **`va.damage.mpeg2` holds under load** (Low): one decode gave fewer pictures than software,
+      once in two runs of the host suite on 2026-12-23, on a very busy Mac.
 - [ ] **An ordinary 4K VP9 play keeps its references on the M20** (Medium): with each picture synced
       before the next, 2 of 5 runs went wrong from the 17th picture on and others had 15 wrong from
       the 112th (6.18.70, 2026-12-23), not explained.
