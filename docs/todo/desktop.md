@@ -376,17 +376,16 @@ decoder driver or in the VA driver.
       blocks until the next key frame, on the released 6.18.70 as on 6.18.71 (2026-12-23). The
       kernel's decoder skips a frame's header now and then: of 14 runs of the page's bytes without
       our driver the 7 wrong ones each had one or two too few, the 7 right ones none. Its fix is the
-      kernel's (`amlogic.md`); done is 40 clean runs, then the page by picture. Ours beside it: the
-      VA driver drains a late decoder in mid-stream, and VP9 then goes on without its references; in
-      work.
+      kernel's (`amlogic.md`); done is 40 clean runs, then the page by picture. Our VA driver no
+      longer drains a late decoder in mid-stream, which broke it as well.
 - [ ] **4K 10-bit HEVC on a plane on the M20** (Medium): mpv gets it as P010, it is narrowed to NV12
-      by the CPU and drawn by the GPU, some 150 frames dropped in 14 s (6.18.71, 2026-12-23); the
-      same with the packages of the day before. 4096x2304 HEVC gets no plane either and drops
-      heavily; the plane's limit is not read yet. Next: whether the decoder, meson DRM and our
-      driver each have the 10-bit FBC format.
-- [ ] **A 4K60 decoder on the M20 gets its buffers every time** (Medium): at `cma=768M` 1 of 19
-      plays was refused 12.8 MB, `EBUSY`, some 570 MB in use (6.18.71, 2026-12-23). Next: which lent
-      page blocks it, and for how long.
+      by the CPU and drawn by the GPU, some 150 frames dropped in 14 s (6.18.71, 2026-12-23). The
+      decoder writes 10-bit FBC and the plane lists it, not shown on a screen yet; our VA driver and
+      mpv's `0002` know the 8-bit one alone. In work. 4096x2304 gets no plane as meson DRM takes no
+      framebuffer over 3840x2160.
+- [ ] **A 4K60 decoder on the M20 gets its buffers every time** (Low): at `cma=768M` 1 of 34 plays
+      was refused 12.8 MB, `EBUSY`, some 570 MB in use (6.18.71, 2026-12-23). When it shows again,
+      `func     alloc_contig_dump_pages +p` in dynamic debug names the page that would not move.
 - [ ] **A 4K60 play on the M20 without a stall of a second** (Medium): two were logged, 810 and 1264
       ms (6.18.71, 2026-12-23). Whether the decoder gives nothing or labwc shows nothing is not
       known.
