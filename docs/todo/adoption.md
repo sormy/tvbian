@@ -7,11 +7,11 @@ Resumed 2026-12-22 (owner's call), after the release.
 
 Where it stands, 2026-12-19:
 
-| Family    | Conflicts left | Fail to build | Done                                                          |
-| --------- | -------------- | ------------- | ------------------------------------------------------------- |
-| Rockchip  | 17 of 34       | 36            | 16 adopted (2 since upstream in 7.3.10), 1 in our tree        |
-| Amlogic   | 17 of 55       | 11            | 7 adapted, 30 declined or parked, the 4 TM16xx ours as posted |
-| Allwinner | 80             | 136           | not started                                                   |
+| Family    | Conflicts left | Fail to build | Done                                                                              |
+| --------- | -------------- | ------------- | --------------------------------------------------------------------------------- |
+| Rockchip  | 17 of 34       | 35            | 16 adopted (2 since upstream in 7.3.10), 1 in our tree; PWM v5 carried 2026-12-22 |
+| Amlogic   | 17 of 55       | 11            | 7 adapted, 30 declined or parked, the 4 TM16xx ours as posted                     |
+| Allwinner | 80             | 136           | not started                                                                       |
 
 The 6.18 backports of the imports are not started. The regression on 7.3.9 (M20, H313, R69-1) found
 two regressions, both traced: LibreELEC's `0137` (declined) and FFmpeg's deinterlace abort
@@ -19,23 +19,25 @@ two regressions, both traced: LibreELEC's `0137` (declined) and FFmpeg's deinter
 
 ## Low
 
-- [ ] **Rockchip's 55 patches new in the 2026-12-22 sweep, on next2**: `patch-sweep check` on 7.3.10
-      with next2's committed series (`build/patch-sweep/check-rockchip-7.3+6.18.tsv`): 19 apply (the
-      RK3528 USB controller and PHY nodes, the RK3568 IOMMU and rocket NPU tables below 4 GiB,
-      `gpio: rockchip` input direction on IRQ request, rkvdec's VDPU346 and RK3288 variants, boards
-      we have no box for), 27 conflict (our own RK3528 thermal driver, dw_mmc v2 tuning, PWMv4 and
-      mfpwm, rkvdec's HEVC v3, five Armbian `update to v6.18.x` bumps to decline), 8 upstream. Next:
-      adopt the 19, build next2, kexec it on the HK1; then the 27.
+- [ ] **Armbian's RK3576 NPU v18 and power-domain v17, in place of next2's v14**: Armbian's 7.3 line
+      replaced `rk3576-npu-v14` with `rk3576-npu-v18`, `rk3576-pmdomain-v17` and the node patch
+      `rk3576-npu-15`. On next2's tree (2026-12-22) our adapted v14 does not reverse cleanly and v18
+      rejects in `rocket_core.c`, `rocket_drv.c`, `pm-domains.c` and the IOMMU binding: a port onto
+      7.3.10's `rocket`, beside the `rocket-rk356x` chain's.
+- [ ] **`patch-sweep check` takes a newer version of a multi-mail patch for the one we carry**: it
+      matches a patch by its first subject, and `rk3576-npu-v18` opens with the same mail as our
+      v14, so it was never compared. Compare every mail's subject, or the patch's body.
 
 - [ ] **ophub's two Rockchip vendor trees, first swept 2026-12-22**: 1,338 commits on
       `rockchip-linux/kernel` `develop-6.1` and `develop-6.12`, the base our vendor kernels build
       from. The USB Wi-Fi and Bluetooth dongle drivers wait (owner's call). Adopted: 19 MPP fixes on
       both kernels and the RK3528 `dw_mmc` patch on 6.1 (`patches/linux-vendor-rockchip/ophub/`); 13
       more are in `develop` already, and so is `rkvenc2: Fix u32 overflow` in another form. All 92
-      commits on core platform paths are read. Left, each a closer look before adopting or
-      declining: `sdhci-of-dwcmshc` sync rkr7.2 (the eMMC's HS200/HS400 clock guard), the S/PDIF
-      `maxburst` 8 to 4, 6.12's fbdev hotplug as a `drm_client`, `phy-rockchip-inno-usb2` sync
-      rkr7.2, and the XRGB/XBGR2101010 cluster formats in `drm: sync from k6.1-rkr6.2`.
+      commits on core platform paths are read. Of the five read closer, four are in `develop`
+      already (the `sdhci-of-dwcmshc` clock guard, S/PDIF `maxburst` 4, the `phy-rockchip-inno-usb2`
+      sync, the 2101010 cluster formats); left: 6.12's fbdev as a `drm_client` with a hotplug
+      callback, so a screen connected after boot gets the console, reproduced on 6.12 before
+      adopting.
 
 - [ ] **`tvb-tm16xx`'s stub recipe kept while an upgrade from before it is supported**: a box on a
       release before 6.1.172-12 still has the real `tvb-tm16xx-modules`, pinned to its kernel; the
@@ -116,7 +118,7 @@ two regressions, both traced: LibreELEC's `0137` (declined) and FFmpeg's deinter
       because an earlier one did shows as moved: retry it after that one. Listed in
       `patches/linux/armbian/rockchip/README.md` and `libreelec/rockchip/`'s.
 
-- [ ] **The 36 swept Rockchip patches that fail to build on 7.3, ported to next2**: Armbian's and
+- [ ] **The 35 swept Rockchip patches that fail to build on 7.3, ported to next2**: Armbian's and
       LibreELEC's patches that apply to 7.3.9 but break its build. Each is ported or its line below
       says why not. The RK3568's VDPU346 decoder (LibreELEC `rockchip-0176`, posted upstream) needs
       today's `rkvdec.c`; the RK3562 series lacks an early dependency.
@@ -138,7 +140,6 @@ that failed once the patch was applied with the rest.
 
 | Patch                                                                      | Fails in                                                        |
 | -------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `rk3576-pwm-v5-with-fix-for-v7.2.patch`                                    | no longer applies once others are dropped                       |
 | `rk3588-1301-drm-dw-hdmi-qp-HDMI-2.0-scrambling.patch`                     | no longer applies once others are dropped                       |
 | `board-rk3328-roc-cc-dts-ram-profile.patch`                                | arch/arm64/boot/dts/rockchip/rk3328-dram-renegade-timing.dtsi   |
 | `board-nanopi-r2s.patch`                                                   | arch/arm64/boot/dts/rockchip/rk3328-nanopi-r2.dtsi              |

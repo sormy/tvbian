@@ -496,3 +496,10 @@ linux/libreelec/rockchip/7.3/rockchip-0067-FROMLIST-v12-arm64-defconfig-enable-V
 linux/libreelec/rockchip/7.3/rockchip-0095-FROMLIST-v7-drm-rockchip-vop2-Recognise-10-12-bit-YU.patch
 linux/libreelec/rockchip/7.3/rockchip-0097-FROMLIST-v7-drm-bridge-dw-hdmi-qp-Implement-atomic_g.patch
 linux/libreelec/rockchip/7.3/rockchip-0132-FROMLIST-v7-arm64-dts-rockchip-Sort-nodes-properties.patch
+linux/armbian/rockchip/board-armsom-cm5-io-01-typec-vbus.patch
+linux/armbian/rockchip/board-orangepi5plus-fix-hym8563-irq-pin.patch
+linux/armbian/rockchip/rocket-rk356x-13-iommu-rockchip-Keep-RK3568-v2-IOMMU-page-tables-belo.patch
+linux/armbian/rockchip/board-rock64-mail-supply.patch
+linux/armbian/rockchip/rk3576-0001-gpio-rockchip-set-input-direction-when-request-irq.patch
+linux/armbian/rockchip/rk3576-pwm-v5-with-fix-for-v7.2.patch
+linux/armbian/rockchip/rk3588-1100-arm64-dts-rockchip-opi5-max-add-2nd-hdmi.patch

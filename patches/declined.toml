@@ -3,6 +3,146 @@
 
 # rockchip
 [[declined]]
+subject = "update to linux-6.18"
+reason = "ophub's bump of its tree to 6.18; next2 follows kernel.org's 7.3"
+
+[[declined]]
+subject = "update to v6.18.2"
+reason = "ophub's 6.18 stable bump; next2 follows kernel.org's 7.3"
+
+[[declined]]
+subject = "update to v6.18.4"
+reason = "ophub's 6.18 stable bump; next2 follows kernel.org's 7.3"
+
+[[declined]]
+subject = "update to v6.18.6"
+reason = "ophub's 6.18 stable bump; next2 follows kernel.org's 7.3"
+
+[[declined]]
+subject = "update to v6.18.7"
+reason = "ophub's 6.18 stable bump; next2 follows kernel.org's 7.3"
+
+[[declined]]
+subject = "media: rkvdec: Add HEVC backend"
+reason = "the rkvdec HEVC series as posted; 7.3 has it merged (rkvdec-hevc.c, RKVDEC_QUIRK_DISABLE_QOS)"
+
+[[declined]]
+subject = "FROMLIST(v3): media: rkvdec: Add HEVC backend"
+reason = "the rkvdec HEVC series as posted; 7.3 has it merged (rkvdec-hevc.c, RKVDEC_QUIRK_DISABLE_QOS)"
+
+[[declined]]
+subject = "FROMLIST(v3): media: rkvdec: Add variants support"
+reason = "the rkvdec HEVC series as posted; 7.3 has it merged (rkvdec-hevc.c, RKVDEC_QUIRK_DISABLE_QOS)"
+
+[[declined]]
+subject = "FROMLIST(v3): media: rkvdec: Implement capability filtering"
+reason = "the rkvdec HEVC series as posted; 7.3 has it merged (rkvdec-hevc.c, RKVDEC_QUIRK_DISABLE_QOS)"
+
+[[declined]]
+subject = "FROMLIST(v3): media: rkvdec: Disable QoS for HEVC and VP9 on RK3328"
+reason = "the rkvdec HEVC series as posted; 7.3 has it merged (rkvdec-hevc.c, RKVDEC_QUIRK_DISABLE_QOS)"
+
+[[declined]]
+subject = "Add board Helios64"
+reason = "Armbian's 6.18 board tree; 7.3 has rk3399-kobol-helios64.dts and next2 carries Armbian's 7.3 helios64 patches"
+
+[[declined]]
+subject = "net: stmmac: dwmac-motorcomm: Fix compilation errors and panics on kernel 6.18"
+reason = "a 6.18 backport fix; by its own message 6.19 and later need none"
+
+[[declined]]
+subject = "revert rk3308 analog codec to vendor code for kernel 6.16"
+reason = "replaces mainline's RK3308 codec driver with the vendor's"
+
+[[declined]]
+subject = "usb: typec: altmodes: displayport: Respect DP_CAP_RECEPTACLE bit"
+reason = "Armbian disables it on its 7.3 line (.patch.disabled)"
+
+[[declined]]
+subject = "usb: typec: tcpm: Unregister altmodes before registering new ones"
+reason = "Armbian's 6.18 line only; 7.3's tcpm.c holds its lines"
+
+[[declined]]
+subject = "rockchip64-7.3: rk3528: add thermal driver"
+reason = "next2 carries our own RK3528 thermal driver (tvbian/rockchip/thermal-rk3528)"
+
+[[declined]]
+subject = "mmc: dw_mmc-rockchip: add v2 tuning support"
+reason = "Armbian's 6.18 backport: 7.3's dw_mmc-rockchip has the v2 tuning"
+
+[[declined]]
+subject = "pmdomain: rockchip: Add always on configuration for power domain"
+reason = "next2 carries the same always-on flag from Armbian's rk3562-0016"
+
+[[declined]]
+subject = "FROMLIST(v3): PCI: dw-rockchip: Configure L1sub support"
+reason = "7.3's pcie-dw-rockchip configures L1 substates"
+
+[[declined]]
+subject = 'FROMLIST(v4): drm/rockchip: Implement "color format" DRM property'
+reason = "7.3 has the color format property, attached in dw_hdmi_qp-rockchip"
+
+[[declined]]
+subject = "FROMLIST(v7): arm64: dts: rockchip: Add cd-gpios for sdmmc for Radxa ROCK 5C"
+reason = "7.3's rk3588s-rock-5c.dts has the sdmmc cd-gpios"
+
+[[declined]]
+subject = "mfd: Add Rockchip mfpwm driver"
+reason = "Armbian's 6.18 copy of the PWMv4 series; next2 carries v5 from its 7.3 line (rk3576-pwm-v5-with-fix-for-v7.2)"
+
+[[declined]]
+subject = "pwm: Add rockchip PWMv4 driver"
+reason = "Armbian's 6.18 copy of the PWMv4 series; next2 carries v5 from its 7.3 line (rk3576-pwm-v5-with-fix-for-v7.2)"
+
+[[declined]]
+subject = "counter: Add rockchip-pwm-capture driver"
+reason = "Armbian's 6.18 copy of the PWMv4 series; next2 carries v5 from its 7.3 line (rk3576-pwm-v5-with-fix-for-v7.2)"
+
+[[declined]]
+subject = "arm64: dts: rockchip: add PWM nodes to RK3576 SoC dtsi"
+reason = "Armbian's 6.18 copy of the PWMv4 series; next2 carries v5 from its 7.3 line (rk3576-pwm-v5-with-fix-for-v7.2)"
+
+[[declined]]
+subject = "FROMLIST(v3): media: rkvdec: Add RK3288 variant"
+reason = "7.3 has the RK3288 variant (rk3288_rkvdec_variant)"
+
+[[declined]]
+subject = "FROMLIST(v1.2): media: rkvdec: Add support for the VDPU346 variant"
+reason = "an older posting of LibreELEC rockchip-0176 (v3), which docs/todo/adoption.md ports onto today's rkvdec.c"
+
+[[declined]]
+subject = "media: v4l2-core: Initialize h264 frame_mbs_only_flag as 1"
+reason = "Armbian's 6.18 line only: its 7.3 line dropped it; no Signed-off-by"
+
+[[declined]]
+subject = "arm64: dts: rockchip: rk3528: Add USB controller and PHY nodes"
+reason = "Armbian's 6.18 backport: 7.3 has the RK3528 USB nodes (5f3ae9b12a6, labels usb2phy*) and enables them on these boards"
+
+[[declined]]
+subject = "arm64: dts: rockchip: nanopi-zero2: Enable USB"
+reason = "Armbian's 6.18 backport: 7.3 has the RK3528 USB nodes (5f3ae9b12a6, labels usb2phy*) and enables them on these boards"
+
+[[declined]]
+subject = "rockchip64: rock-2: enable USB and power the Wi-Fi module (6.18)"
+reason = "Armbian's 6.18 backport: 7.3 has the RK3528 USB nodes (5f3ae9b12a6, labels usb2phy*) and enables them on these boards"
+
+[[declined]]
+subject = "rock-2a: add current kernel, U-Boot v2026.10, newer blobs"
+reason = "Armbian's 6.18 backport: 7.3 has the RK3528 USB nodes (5f3ae9b12a6, labels usb2phy*) and enables them on these boards"
+
+[[declined]]
+subject = "fix spreadtrum (sprd) bluetooth broken park link status"
+reason = "keys on the ttyBT devices of the out-of-tree uwe5622 driver, which we don't carry, and edits the core HCI code"
+
+[[declined]]
+subject = "general add panel simple dsi (#3140)"
+reason = "a port of Rockchip's 4.4 panel-simple-dsi with a private binding, built into every kernel with DRM_PANEL_SIMPLE; no box of ours has a DSI panel"
+
+[[declined]]
+subject = 'Revert "drm/rockchip: dw_hdmi_qp: remove now-redundant call to drm_connector_attach_encoder()"'
+reason = "for 6.18.y without dcad6dd16e87; 7.3 has it, so the revert would attach the encoder twice"
+
+[[declined]]
 subject = "rockchip64-edge: add rkvdec2 for rk356x"
 reason = "the same sram node as LibreELEC rockchip-0177, the upstream vdpu346 series for mainline rkvdec"
 
