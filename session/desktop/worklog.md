@@ -2455,3 +2455,15 @@ the plane. Its sound cards read Analog, HDMI and S/PDIF.
 `session.live.sound` checks the outputs' names and HDMI as the default while a screen is connected,
 a user's own choice let be: right on the H313 and the 3518D with the screen on and off, and it fails
 on the H313 without our WirePlumber rules and with HDMI ranked last.
+
+## 2026-12-23: 8× down on 6.12, and the output a stream leaves
+
+The M2 Plus on 6.12.69, by kexec from 6.1, AFBC on Cluster0 at exactly 8× down: released, 7 of 24
+plays at 1080p and 7 of 12 at 4K underran; with 8× refused, 0 of 24 and 0 of 12, all drawn linear by
+the GPU with a right picture, at three refused checks a play. A kexec from 6.12 reset the box once
+more.
+
+Sunshine's sound calls by `pactl` on the H313: a null sink made the default, then the earlier
+default set back, leaves that one in `default.configured.audio.sink`. With no set-back and the null
+sink gone, the default is HDMI as a TV comes on, or the Analog chosen before, after a restart of
+WirePlumber too.

@@ -150,11 +150,11 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **mpv's `--vo=gpu` on the H313 without a GPU fault**: linear HEVC 4K60, Panfrost logged
       `TRANSLATION_FAULT_3`, then `js fault, JOB_BUS_FAULT`, once in one play (6.18.70, 2026-12-22),
       and twice earlier that day, untied to a play. None in the AFBC plays on the plane.
-- [ ] **A stream leaves the desk's sound output as it was** (Low): `wpe` on the H313 had Analog
-      saved as its chosen output beside `sink-sunshine-stereo` (2026-12-22), and a chosen one goes
-      before HDMI. Whether Sunshine saved it, setting the output back after a stream, is not shown.
-      Next: one stream from a user with nothing saved, then `default-nodes` in
-      `~/.local/state/wireplumber`.
+- [ ] **A stream leaves the desk's sound output as it was** (High): Sunshine sets the output back as
+      a stream ends, which PipeWire saves as the user's choice: a box streamed with no TV connected
+      stays silent on a TV connected later (its calls repeated on the H313, 2026-12-23). Left alone,
+      WirePlumber goes back by itself, to the user's own choice or to HDMI. In work: a Sunshine
+      patch.
 - [ ] **Measured on a `lima` box and a `panfrost` box**: frame rate of the desktop, a 1080p video in
       Falkon, memory after login.
 - [ ] **Every window's buttons as Chromium draws them**: its three title buttons, on the left, in
@@ -262,12 +262,16 @@ decoder driver or in the VA driver.
       have none in `src/chromium-gles2/patches/`.
 - [ ] 👤 On the M2 Plus on 6.1, a YouTube video left for another page, as you left it before:
       whether its picture stays on screen. Leaving by a page load or by YouTube's logo clears it.
-- [ ] **A video exactly 8× down on 6.1 without a display underrun** (Low): on the M2 Plus (6.1.172,
-      2256x1504 at scale 1.5) an AFBC video on Cluster0 underruns at exactly 8× down, the most the
-      plane takes, in bursts of up to 2 s: 1080p at 160 px in 12 of 48 plays, at 161 px in 0 of 48;
-      4K at 320 px in 8 of 12, at 322 px in 0 of 6 (2026-12-22, VOP2's interrupts counted). A 6.1
-      kernel that refuses 8× there has none in 36 plays, each drawn by the GPU instead. Next: that
-      kernel released, and the same on 6.12 and next2.
+- [ ] **A video exactly 8× down on next2 without a display underrun** (Low): an AFBC video on the
+      RK3528's Cluster0 underran at exactly 8× down on 6.1 and 6.12, whose kernels now refuse it: on
+      the M2 Plus 0 of 36 plays on each, against 12 of 48 and 7 of 24 at 1080p, 8 and 7 of 12 at 4K
+      (2026-12-23). Next: the same plays on next2, and 8× on one axis alone.
+- [ ] **labwc tries a video's import into the GPU once, not each frame** (Low): with an AFBC video
+      on its plane on the M2 Plus it logs two `eglCreateImageKHR failed` lines a frame, about 120 a
+      second (6.12.69, 2026-12-23). Its CPU cost is not measured.
+- [ ] **Chromium's first 4K play after a boot on 6.12** (Low): one HEVC or VP9 play about 40 s after
+      a boot of a test 6.12.69 on the M2 Plus decoded nothing, six repeats and 42 other plays fine
+      (2026-12-23).
 - [ ] **A 4K60 video in a small window at 60 on the M2 Plus** (Low): past the plane's 8× down it is
       drawn by the GPU, at 47 to 58 of 60 a second at 318 and 320 px (6.1.172, 2026-12-22).
 - [ ] **Chromium's call shown at its received rate on 6.1**: on the M2 Plus 30 a second sent and
