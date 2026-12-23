@@ -35,7 +35,7 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       | Needs                     | Kernel                                            | User space                                  |
       | ------------------------- | ------------------------------------------------- | ------------------------------------------- |
       | 4K60 on the M20 | `meson-codecs/0091`, in on 6.18 and 7.3; `cma=768M` in its board package | `tvb-va-driver`, labwc, wlroots, mpv: in |
-      | VP9 on the M20, YouTube's too | `meson-codecs/0092` to `0094`, `0096` to `0100` in on 6.18; `0101` and `0102` on test; 7.3 to come | `tvb-va-driver`: in; its show-existing header to come |
+      | VP9 on the M20, YouTube's too | `meson-codecs/0092` to `0094`, `0096` to `0100` in on 6.18; `0101` and `0102` too; 7.3 to come | `tvb-va-driver`: in; its show-existing header to come |
 
 | The M20 cool in a play | the vendor's `power_allocator` numbers, to come: it switched itself off
 at 110 °C | none | | Real-time priority under systemd | `CONFIG_RT_GROUP_SCHED` off in `meson64`,
