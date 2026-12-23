@@ -23,17 +23,18 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       set at init) changes nothing: a cold boot of 6.1.172 with it and the 3518's own tree died the
       same way (2026-12-22). Details and logs: `docs/h96max-3518/worklog.md`.
 
-## High
+## Medium
 
-- [ ] **An RK3528 Esmart window refuses a layer past its line buffer**: on the 3518D, 6.1.172,
-      line-buffer mode 2 (4K/2K/2K), Esmart2 scans out only its first 2048 columns and repeats
-      columns 2046 and 2047 to the screen's edge, on every row, with or without a video (a 2256-wide
-      desktop whose colour tells its column, read back by the writeback). A transparent hole for a
-      video at the repeated columns turns that repeat black in the video's rows. Esmart0 is right
-      at 2256. 6.1's check is not read yet; 7.3's `vop2_plane_atomic_check` checks only the SoC's
-      `max_input`, and our `drm-rk3528-vop2-esmart-lb-mode.patch` gives no window its split's width.
-      Next: whether a scaled layer's limit counts the source or the destination, and Esmart1 at
-      2256; then the check in the plane test, 6.1, 6.12 and 7.3, so libliftoff picks Esmart0.
+- [ ] **An RK3528 Esmart window refuses a layer past its line buffer, on 6.12 and 7.3**: at
+      line-buffer split 4K/2K/2K, Esmart2 shows a layer only while the narrower of its source and
+      destination is at most 2048 columns, and repeats its last two columns from the 2049th on (the
+      3518D, by writeback). 6.1's check is in (`drm-rockchip-vop2-refuse-a-layer-past-its-line-buffer`):
+      on the 3518D every case up to 2048 is right and every one past it refused, the desktop moves
+      to Cluster0, and a 4K60 video keeps its plane. Next: one run of the same patch on 6.12. 7.3's
+      check (in `drm-rk3528-vop2-esmart-lb-mode.patch`, held) refuses rightly but costs a full-screen
+      4K60 video its plane (VP9 339 and HEVC 57 of 600 dropped): next2's Cluster0 lists AFBC alone,
+      so a linear desktop wider than 2048 has only Esmart0; Cluster0 needs the linear formats 6.1
+      lists, in the same change.
 
 - [ ] **`display.py` on 6.1.172 passes on the RK3528**: the M2 Plus, 2026-12-18, connector off, 194
       passed and 15 failed. Untracked: AFBC on plane 124 rotated 90 or 270 puts the quadrants in the
