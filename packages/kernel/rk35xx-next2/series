@@ -53,7 +53,7 @@ linux/tvbian/rockchip/devfreq-rockchip-dfi-rk3528.patch
 linux/tvbian/rockchip/devfreq-rockchip-dfi-ddr3.patch
 linux/tvbian/rockchip/devfreq-skip-suspended-device.patch
 linux/tvbian/rockchip/devfreq-rk3528-dmc.patch
-linux/tvbian/rockchip/devfreq-rk3528-dmc-hold-rate.patch
+linux/tvbian/rockchip/devfreq-rk3528-dmc-hold-rate-quirk.patch
 linux/tvbian/rockchip/thermal-rk3528.patch
 linux/tvbian/rockchip/cpufreq-rockchip-pvtm.patch
 linux/tvbian/rockchip/opp-leave-a-table-outliving-its-user-as-new.patch

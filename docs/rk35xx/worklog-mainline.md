@@ -2453,8 +2453,8 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
   driver already holds `rockchip_pmu_block()`), the top rate (the 324/528 run hung too), the MCU
   firmware (Rockchip's own `RK3528TRUST.ini` marks it disabled).
 - The fault is the firmware's change, on any kernel; the vendor never changes the rate in use.
-  `devfreq-rk3528-dmc-hold-rate.patch` offers the loader's rate alone, so no governor or sysfs write
-  reaches the firmware. The DMC driver stays as sent, for a BL31 that changes the rate safely.
+  `devfreq-rk3528-dmc-hold-rate-quirk.patch` offers the loader's rate alone, so no governor or sysfs
+  write reaches the firmware. The DMC driver stays as sent, for a BL31 that changes the rate safely.
 - The 3518's eMMC FIT still names its tree `fdt-rk3528-h96max-h313`: written before the board key's
   rename, harmless.
 
