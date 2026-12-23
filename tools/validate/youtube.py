@@ -46,11 +46,17 @@ UNJUDGED = "measured"
 WINDOW_SIZE = "1280,720"
 LOAD_TIMEOUT_S = 60
 AD_TIMEOUT_S = 90
+BOOT_TIMEOUT_S = 120
+BUFFER_S = 10
+BUFFER_TIMEOUT_S = 60
 WARMUP_S = 10
+SETTLE_S = 15
 WINDOW_S = 15
 CALL_TIMEOUT_S = 20
 PASS_SHARE = browser.PASS_SHARE
-# YouTube reloads its page once on a new profile, after it has started playing
+# the size of a video its player has taken away, as with "An error occurred"
+NO_VIDEO = "0x0"
+# YouTube may reload its page once after it has started playing
 PAGE_LOADS = 2
 RELOADED = "navigated or closed"
 # when the page was loaded: another value later is another page, the quality asked lost with it
@@ -77,6 +83,25 @@ ASK_QUALITY = f"""(() => {{
   p.setPlaybackQualityRange(QUALITY, QUALITY);
   p.playVideo();
   return p.getAvailableQualityLevels().join(' ');
+}})()"""
+# YouTube shows the player in a bare page first, without the rounded corners and the ambient light its
+# app brings about half a minute later: the video waits for that, so a person's page is measured. Its
+# quality is asked first, as a change throws the buffer away, and both again if the page reloads
+HELD_AND_BOOTED = f"""(() => {{
+  if (!window.tvbHold) {{
+    {ASK_QUALITY};
+    window.tvbHold = setInterval(() => document.querySelector('video').pause(), 200);
+  }}
+  const player = document.querySelector('ytd-watch-flexy #movie_player');
+  return !!player && player.getBoundingClientRect().width > 0;
+}})()"""
+RELEASE = f"""(() => {{
+  clearInterval(window.tvbHold);
+  {PLAYER}.seekTo(0, true);
+}})()"""
+BUFFERED = f"""(() => {{
+  const v = document.querySelector('video'), last = v.buffered.length - 1;
+  return !v.paused && last >= 0 && v.buffered.end(last) - v.currentTime >= {BUFFER_S};
 }})()"""
 AD_SHOWING = f"{PLAYER}.classList.contains('ad-showing')"
 # YouTube's own button: a full screen a script asks for, YouTube leaves within seconds
@@ -291,6 +316,15 @@ def play(devtools: Devtools, mode: str, quality: str) -> str:
     raise AssertionError("unreachable")
 
 
+def settle(devtools: Devtools) -> None:
+    """YouTube's first visit on a new profile, which reloads its page and installs its worker: a load
+    no person's browser has at each play."""
+    devtools.attach_page()
+    devtools.wait_for(PLAYING, LOAD_TIMEOUT_S)
+    devtools.wait_for(HELD_AND_BOOTED.replace("QUALITY", json.dumps("small")), BOOT_TIMEOUT_S)
+    time.sleep(SETTLE_S)
+
+
 def verdict(window: Window) -> str:
     """A play passes playing, on the video engine, near the frame rate and the wall's clock."""
     playing = not window.end["paused"] and window.engine_irqs > 0
@@ -302,7 +336,12 @@ def played(devtools: Devtools, mode: str, quality: str) -> str:
     """The video started at the quality asked, past consent and ads, then measured."""
     if not devtools.wait_for(PLAYING, LOAD_TIMEOUT_S):
         return "failed: the player never started"
+    if not devtools.wait_for(
+        HELD_AND_BOOTED.replace("QUALITY", json.dumps(quality)), BOOT_TIMEOUT_S
+    ):
+        return "failed: YouTube's own page never came"
     loaded = devtools.evaluate(PAGE_LOADED)
+    devtools.evaluate(RELEASE)
     ask = ASK_QUALITY.replace("QUALITY", json.dumps(quality))
     offered = devtools.wait_for(ask, LOAD_TIMEOUT_S)
     if not devtools.wait_for(f"!{AD_SHOWING}", AD_TIMEOUT_S):
@@ -310,6 +349,10 @@ def played(devtools: Devtools, mode: str, quality: str) -> str:
     devtools.wait_for(ask, LOAD_TIMEOUT_S)
     if mode == "full":
         devtools.wait_for(FULL_SCREEN, LOAD_TIMEOUT_S)
+        # YouTube hides a pointer some seconds after its last move; until then the desktop draws it
+        devtools.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": 200, "y": 200})
+        devtools.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": 220, "y": 210})
+    devtools.wait_for(BUFFERED, BUFFER_TIMEOUT_S)
     time.sleep(WARMUP_S)
     if devtools.evaluate(PAGE_LOADED) != loaded:
         raise DevtoolsError(f"the page {RELOADED}")
@@ -321,6 +364,8 @@ def played(devtools: Devtools, mode: str, quality: str) -> str:
     if window.decoded < 0:
         return "failed: YouTube restarted the video in each window measured"
     end = window.end
+    if end["size"] == NO_VIDEO:
+        return "failed: YouTube ended the play"
     measured = (
         f"{window.flips:.1f} on screen, {window.decoded:.1f} decoded and {window.dropped:.1f}"
         f" dropped a second, clock {window.clock:.2f}x, {end['quality']} {end['size']}"
@@ -345,12 +390,20 @@ def on_box(args: argparse.Namespace) -> int:
     failed = False
     url = f"https://www.youtube.com/watch?v={args.video}"
     layouts = args.layouts.split(",")
+    profile = run_dir / "profile"
+    profile.mkdir()
+    shutil.chown(profile, user)
+    process, devtools = launch(
+        user, screen, args.env, profile, "window", url, run_dir / "first.log"
+    )
+    try:
+        settle(devtools)
+    finally:
+        browser.stop(process)
+        devtools.close()
     for mode, layout in itertools.product(args.modes.split(","), layouts):
         switch = LAYOUTS[layout]
         key = f"{mode}.{layout}"
-        profile = run_dir / f"profile-{key}"
-        profile.mkdir()
-        shutil.chown(profile, user)
         env = f"{AFBC_SWITCH}={switch},{args.env}"
         process, devtools = launch(user, screen, env, profile, mode, url, run_dir / f"{key}.log")
         try:
