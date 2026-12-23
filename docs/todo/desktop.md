@@ -95,15 +95,15 @@ The order to a desk worth announcing, each step done before the next:
       not tried). Next: a signal from where Chromium draws it.
 - [ ] ⚡ **The picture test on the M20** (Low): `desktop.py` reads a video on its plane by the
       display's writeback, right on the 3518D; the M20 has no writeback yet.
-- [ ] **A 4K video on a display plane on the M20, without a copy** (High): mpv drops 276 to 290 of
-      600 at 4K60 by `desktop.py` (6.18.70, 2026-12-23), decoded at 55 to 65 a second. The VA driver
-      copies each picture from the decoder's buffer into the surface's own memory, as a client keeps
-      what it exported, and that copy by the CPU is the limit: with it in contiguous memory and
-      `cma=768M` the video is on its plane and mpv drops as many as without. Next: the decoder
-      writes the surface's own memory, by `V4L2_MEMORY_DMABUF` on CAPTURE, a surface's buffer queued
-      just before its picture is sent, if meson's decoders take buffers in the order queued. The
-      memory: 23 or 24 buffers of 12 MB and as much again inside the decoder fill the 512 MB of CMA
-      today.
+- [ ] **4K60 on the M20 within its memory's bandwidth** (High): mpv drops 346 to 363 frames of a
+      4K60 play after 3 s (6.18.70, 2026-12-23) with the video on its plane and no copy of it left.
+      The decoder alone makes 64 to 69 a second with the screen off, 52 to 56 with the desktop on
+      it, and the plane reads 750 MB/s of NV12 more. Next: the decoder's own compressed frames (FBC)
+      shown by the plane, as the vendor does, with no NV12 written.
+- [ ] **4K30 on the M20's plane without a copy** (High): the VA driver hands a client that exports
+      each picture the decoder's own buffer, and mpv keys its buffers by their memory: drops after 3
+      s fall from 264 to 0 in HEVC and 162 to 0 in VP9, every picture in order (6.18.70,
+      2026-12-23). In work: the last checks.
 - [ ] **Composited BT.709 video in its own colours on the M20** (Low): drawn by the GPU, pure red
       comes out as 231, on the video plane as 253 (2026-12-23), as if by BT.601's coefficients.
 - [ ] **Chromium's HEVC back on its plane after a screenshot on the M20** (Low): it stays drawn by
