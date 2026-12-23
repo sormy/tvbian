@@ -2,8 +2,8 @@
 
 Debian trixie ships `25.0.7-2+deb13u1`. Each patch applies to it with `git am`. `0000` trims
 Debian's packaging to the drivers a box uses. `0001` and `0002` are upstream commits backported, so
-the shadow ends when Debian ships the release that carries them. The rest are ours: `0003`, `0004`
-and `0006` the desktop's video path to a display plane, `0005` a Lima fix.
+the shadow ends when Debian ships the release that carries them. The rest are ours: `0003`, `0004`,
+`0006` and `0007` the desktop's video path to a display plane, `0005` a Lima fix.
 
 | Patch  | Fixes                                                 | Upstream                 |
 | ------ | ----------------------------------------------------- | ------------------------ |
@@ -14,6 +14,7 @@ and `0006` the desktop's video path to a display plane, `0005` a Lima fix.
 | `0004` | AFBC dma-bufs importable on Lima, for a display plane | ours                     |
 | `0005` | no Lima render target overrunning its buffer          | ours, to propose         |
 | `0006` | AFBC YUV dma-bufs importable on Panfrost, for a plane | ours                     |
+| `0007` | a decoder told of a refused AFBC picture              | TVBian only              |
 
 `0000` builds arm64 without LLVM and with only the Mali drivers, `softpipe` as the software
 fallback, and `virgl`, which Debian's VA and VDPAU packages need to build and no box loads.
@@ -58,3 +59,9 @@ surface is made; the import stays, as a decoder's picture is only sampled.
 refuses the modifier, and the H616's decoder writes VP9 and HEVC 4K60 in AFBC, its linear output
 short of 60. A YUV dma-buf whose AFBC modifier the GPU cannot compress is now imported external
 only, with no layout, and marked compressed: the display reads it, the GPU never samples it.
+
+`0007` is a quirk, TVBian only: Mesa could not take a file in the session's runtime directory as an
+interface between two drivers. A video drawn by its client, not shown on a plane, is black in AFBC,
+and only Mesa sees the refusal. It writes the process and the time to
+`$XDG_RUNTIME_DIR/tvb-video-drawn`, and `tvb-va-driver` in that process decodes the video linear. It
+does nothing without `TVB_VA_RESTARTS`, which `chromium-gles2` sets for Chromium alone.
