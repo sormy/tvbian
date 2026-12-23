@@ -48,10 +48,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **YouTube 2160p in a window on a 4K screen underruns below the read rate**: on the M2 Plus,
       6.1.172, 3840x2160 AFBC on Cluster0 at 767x431 on 4K60 underruns (POST_BUF_EMPTY), clean at
       788x443 and full screen (2026-12-23). It reads 2,598 px/µs, below the 2,765 a lone clip played
-      clean, so memory bandwidth runs short with the desktop on top. A clip that hardly compresses
-      fails sooner alone too: 4K60 clean at 3.62x, not at 3.84x, video and desktop near 4.5 to 5.0
-      GB/s. The vendor kernel widens no margin on this board (appendix). Next: the VOP's QoS
-      priority raised by hand through `/dev/mem` at `qos_vop`'s own offsets, while the VOP is
+      clean, so memory bandwidth runs short with the desktop on top. The same clip alone at 767x431,
+      on the released 6.1.172, decoded 59 to 63 a second with none dropped after the first second
+      and no underrun (2026-12-23): the desktop's traffic is what differs. A clip that hardly
+      compresses fails sooner alone too: 4K60 clean at 3.62x, not at 3.84x, video and desktop near
+      4.5 to 5.0 GB/s. The vendor kernel widens no margin on this board (appendix). Next: the VOP's
+      QoS priority raised by hand through `/dev/mem` at `qos_vop`'s own offsets, while the VOP is
       active, then the same play.
 
 ## Medium
