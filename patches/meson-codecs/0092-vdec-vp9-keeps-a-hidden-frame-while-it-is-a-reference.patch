@@ -1,0 +1,133 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 09:20:00 -0500
+Subject: [PATCH] media: meson: vdec: vp9: keep a hidden frame while it is a
+ reference
+
+A frame not shown, such as an alternate reference, left the reference
+list as soon as the next hidden frame came, its CAPTURE buffer back in
+the queue, whether or not a reference slot or the next frame's motion
+vectors still pointed at it. The frames that referenced it then found no
+reference and decoded wrong, and its buffer could be written again while
+still read.
+
+Release a hidden frame as a shown one is released: once no reference
+slot names it and it is not the previous frame. Only then does its
+buffer go back to the queue.
+
+While held, a hidden frame is no picture still to come out: counted as
+one, it let the parser take in a packet for each such frame held, and
+the decoder could run out of CAPTURE buffers.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ruN a/vdec/codec_vp9.c b/vdec/codec_vp9.c
+--- a/vdec/codec_vp9.c
++++ b/vdec/codec_vp9.c
+@@ -461,6 +461,7 @@
+ 	/* All ref frames used by the HW at a given time */
+ 	struct list_head ref_frames_list;
+ 	u32 frames_num;
++	u32 hidden_num;
+ 
+ 	struct amvdec_session *sess;
+ 	/* polls for the current picture's end, which raises no interrupt */
+@@ -690,6 +691,7 @@
+ 		list_del(&tmp->list);
+ 		kfree(tmp);
+ 	}
++	WRITE_ONCE(vp9->hidden_num, 0);
+ 	/* the frames are gone; do not leave dangling pointers to them */
+ 	vp9->prev_frame = NULL;
+ 	vp9->cur_frame = NULL;
+@@ -721,14 +723,18 @@
+ 	return vp9_eos_pad;
+ }
+ 
++/* pictures still to come out: a hidden one held as a reference never does */
+ static u32 codec_vp9_num_pending_bufs(struct amvdec_session *sess)
+ {
+ 	struct codec_vp9 *vp9 = sess->priv;
++	u32 held, hidden;
+ 
+ 	if (!vp9)
+ 		return 0;
+ 
+-	return vp9->frames_num;
++	held = READ_ONCE(vp9->frames_num);
++	hidden = READ_ONCE(vp9->hidden_num);
++	return held > hidden ? held - hidden : 0;
+ }
+ 
+ static int codec_vp9_alloc_workspace(struct amvdec_core *core,
+@@ -1290,6 +1296,8 @@
+ 	new_frame->height = vp9->height;
+ 	list_add_tail(&new_frame->list, &vp9->ref_frames_list);
+ 	vp9->frames_num++;
++	if (!new_frame->show)
++		WRITE_ONCE(vp9->hidden_num, vp9->hidden_num + 1);
+ 
+ 	return new_frame;
+ }
+@@ -1304,24 +1312,6 @@
+ 	pr_debug("showing frame %u\n", param->p.frame_to_show_idx);
+ }
+ 
+-static void codec_vp9_rm_noshow_frame(struct amvdec_session *sess)
+-{
+-	struct codec_vp9 *vp9 = sess->priv;
+-	struct vp9_frame *tmp;
+-
+-	list_for_each_entry(tmp, &vp9->ref_frames_list, list) {
+-		if (tmp->show)
+-			continue;
+-
+-		pr_debug("rm noshow: %u\n", tmp->index);
+-		v4l2_m2m_buf_queue(sess->m2m_ctx, tmp->vbuf);
+-		list_del(&tmp->list);
+-		kfree(tmp);
+-		vp9->frames_num--;
+-		return;
+-	}
+-}
+-
+ /*
+  * Ask the ucode to decode the current frame. It raises no interrupt when the
+  * picture is done, only at the next frame's header, so the picture is handed
+@@ -1373,9 +1363,6 @@
+ 	union rpm_param *param = &vp9->rpm_param;
+ 	int intra_only;
+ 
+-	if (!param->p.show_frame)
+-		codec_vp9_rm_noshow_frame(sess);
+-
+ 	vp9->cur_frame = codec_vp9_get_new_frame(sess);
+ 	if (!vp9->cur_frame) {
+ 		dev_warn_ratelimited(core->dev,
+@@ -1568,10 +1555,10 @@
+ 	struct vp9_frame *tmp, *n;
+ 
+ 	list_for_each_entry_safe(tmp, n, &vp9->ref_frames_list, list) {
+-		if (!tmp->show || tmp == vp9->cur_frame)
++		if (tmp == vp9->cur_frame)
+ 			continue;
+ 
+-		if (!tmp->done) {
++		if (tmp->show && !tmp->done) {
+ 			pr_debug("Doning %u\n", tmp->index);
+ 			amvdec_dst_buf_done(sess, tmp->vbuf, V4L2_FIELD_NONE, 0);
+ 			tmp->done = 1;
+@@ -1581,6 +1568,13 @@
+ 		if (codec_vp9_is_ref(vp9, tmp) || tmp == vp9->prev_frame)
+ 			continue;
+ 
++		/* a hidden picture no longer referenced gives its buffer back */
++		if (!tmp->done) {
++			v4l2_m2m_buf_queue(sess->m2m_ctx, tmp->vbuf);
++			vp9->frames_num--;
++			WRITE_ONCE(vp9->hidden_num, vp9->hidden_num - 1);
++		}
++
+ 		pr_debug("deleting %d\n", tmp->index);
+ 		list_del(&tmp->list);
+ 		kfree(tmp);

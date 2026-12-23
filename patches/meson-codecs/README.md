@@ -98,6 +98,7 @@ in-tree: `patches/linux/tvbian/amlogic/` `0002` puts meson-sm1-codecs's decoder 
 | `0088` | HEVC writes single-plane NV12 the same way                                 |
 | `0089` | GXLX2 HEVC and VP9 offer single-plane NV12                                 |
 | `0091` | a compressed CAPTURE buffer carries its body after the header              |
+| `0092` | VP9 keeps a hidden frame while it is a reference                           |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |
