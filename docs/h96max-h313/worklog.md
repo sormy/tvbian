@@ -1634,3 +1634,21 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   `power` and `standby` LEDs, three video devices, four thermal zones and six CPU speeds, no failed
   unit and no probe failure, as on the default. The model reads `sun50iw9`. The IR receiver loads
   `rc-empty`, its decoders off: the remote does nothing.
+
+## 2026-12-23 — the cedrus encoder's restart after a failed job, and a reboot that hung
+
+- Probe (host-written `enc_restart.py`, single-planar V4L2 on `cedrus-enc`): 1280x720 NV12, grey,
+  grey, noise, grey, grey, the coded buffer 4 KiB, 64 KiB, 1 MiB. The coded format must be set
+  before the raw one, or `S_FMT` on the raw queue returns `EINVAL`.
+- Released 7.3.10 `#1`: 4 KiB fails every job, a 2743-byte IDR included. 64 KiB fails the noise
+  picture, and the next grey comes back as a P slice (NAL types `[1]`, 4079 bytes): a decoder
+  joining there has no reference. 1 MiB fails nothing.
+- Local 7.3.10 with `next/0088`, same steps: after the failed noise picture the next grey is
+  `[7, 8, 5]`, SPS, PPS and IDR, 2743 bytes.
+- Wrong turn: every reboot out of the local kernel hung after `systemd-shutdown`'s "Journal
+  stopped", with or without the encode jobs, and took a power cycle (port 5), four times over the
+  day. The boot log shows why: `serdev_drv_probe` called `h4_serdev_remove`, a NULL oops at 0x10. A
+  kernel entered by `kexec_once.py --kernel=` runs the release's modules, and `936a1894` added a
+  field before `probe` in `struct serdev_device_driver`, so the released `hci_uart.ko`'s pointers
+  sit one slot off. Not a bug of the tree; the HK1 did the same on next2. A todo filed for the hang
+  is deleted; `AGENTS.md` now says to keep such a module out by `module_blacklist=`.
