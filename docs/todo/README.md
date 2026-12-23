@@ -29,11 +29,6 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
 
 ## Open
 
-- [ ] **A box that hung says why at its next boot**: the journal is in RAM, so a hang takes it
-      along, twice on 2026-12-23 (the 3518D, the M20). The kernel can keep its last log across a
-      watchdog's reset in a small reserved piece of memory (`ramoops`, built in on 6.18's meson; no
-      tree reserves it). It costs each board's tree a region that neither the loader nor DDR
-      training touches: the owner's call.
 - [ ] **Two mainline kernels for every family, named as other distributions name theirs** (owner's
       decision, 2026-12-17):
 
