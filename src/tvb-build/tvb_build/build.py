@@ -193,10 +193,13 @@ def static_only(paths: list[str]) -> bool:
     return archives and not any(SHARED_LIBRARY.search(p) for p in paths)
 
 
-def check_static(recipe: Recipe, ours: set[str], debs: Path, architecture: str) -> None:
-    """Static-Build-Depends names exactly the build dependencies of ours that ship a library only
-    as an archive: one left out would not rebuild what links it."""
-    installed = recipe.build_depends_under(profiles(recipe), architecture)
+def check_ours(
+    recipe: Recipe, ours: set[str], debs: Path, architecture: str, under: list[str]
+) -> None:
+    """Each build dependency of ours is built, or Debian's would take its place unsaid. And
+    Static-Build-Depends names exactly those that ship a library only as an archive: one left out
+    would not rebuild what links it."""
+    installed = recipe.build_depends_under(under, architecture)
     for name in sorted(installed & ours):
         found = sorted(debs.glob(f"{name}_*.deb"))
         if not found:

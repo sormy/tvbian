@@ -92,7 +92,7 @@ def build_all(
                 kernels = r.fields.get(recipe.KERNELS, linux.EVERY_KERNEL)
                 raise recipe.RecipeError(f"{r.relative}: builds with the kernels {kernels}")
         else:
-            build.check_static(r, ours, current.debs, architecture())
+            build.check_ours(r, ours, current.debs, architecture(), build.profiles(r))
             build.build(r, built, keys[r.relative], current)
 
 
@@ -101,11 +101,13 @@ def test_all(repo: Path, folders: list[Path], current: Config) -> None:
     tests run in its package build."""
     recipes = recipe.every(repo)
     keys = plan.keys(recipes, settings(current))
+    ours = recipe.released(recipes)
     named = [recipe.load(repo, f) for f in folders]
     for r in named or [r for r in recipes if r.tested_apart and not r.held]:
         if not r.tested_apart:
             print(f"{r.relative}: not a path source, its tests ran in its build")
             continue
+        build.check_ours(r, ours, current.debs, architecture(), [])
         build.test(r, r.version(current.revision), keys[r.relative], current)
 
 

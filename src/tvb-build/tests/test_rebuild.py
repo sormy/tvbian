@@ -88,7 +88,13 @@ class StaticChecked(RepoTestCase):
     """Static-Build-Depends is the recipe's word; the build checks it against our dependency's
     deb."""
 
-    def check(self, declared: str, shipped: list[str] | None, control: str = APP_CONTROL) -> None:
+    def check(
+        self,
+        declared: str,
+        shipped: list[str] | None,
+        control: str = APP_CONTROL,
+        under: list[str] | None = None,
+    ) -> None:
         self.write(f"{APP}/recipe", APP_RECIPE + declared)
         self.write(f"{APP}/debian/control", control)
         self.write("src/app/Makefile", "VERSION = 1.0\n")
@@ -101,7 +107,13 @@ class StaticChecked(RepoTestCase):
             self.write("debs/liblib-dev_0.3-1_arm64.deb", "deb")
         app = recipe.load(self.root, self.root / APP)
         with mock.patch.object(build, "deb_paths", return_value=shipped):
-            build.check_static(app, {"liblib-dev", "lib-tools"}, debs, "arm64")
+            build.check_ours(
+                app,
+                {"liblib-dev", "lib-tools"},
+                debs,
+                "arm64",
+                build.profiles(app) if under is None else under,
+            )
 
     def test_accepted(self) -> None:
         cases: list[tuple[str, list[str]]] = [
@@ -134,10 +146,12 @@ class StaticChecked(RepoTestCase):
             ["./usr/lib/", "./usr/lib/liblib.a", "./usr/lib/liblib.so", "./usr/share/my file.txt"],
         )
 
-    def test_ours_its_tests_alone_need_may_be_unbuilt(self) -> None:
+    def test_ours_its_tests_alone_need_may_be_unbuilt_but_for_them(self) -> None:
         # as tvb-va-driver's gstreamer1.0-tools <!nocheck>, which our own code's build skips
         tests_only = APP_CONTROL.replace("liblib-dev (>= 0.3) [arm64]", "liblib-dev <!nocheck>")
         self.check("", None, tests_only)
+        with self.assertRaisesRegex(RecipeError, "ours and unbuilt"):
+            self.check("", None, tests_only, under=[])
 
     def test_what_a_build_installs_by_its_profiles(self) -> None:
         control = (

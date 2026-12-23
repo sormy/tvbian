@@ -65,6 +65,10 @@ A recipe's build installs every deb in `build/out/debs/` over Debian's, its buil
 included: a recipe removed or moved to another suite has its debs deleted from there with it, or the
 next build links them, and its packages depend on what Debian does not ship.
 
+A build, and `package-test`, stop where a build dependency of ours has no deb there: Debian's would
+take its place unsaid. `tvb-va-driver`'s tests need `ffmpeg` and `mpv` built too, as its CPU engine
+is our FFmpeg.
+
 `src/rkhdrvivid` tests against the 3518D's stock `libhdr_params_parser.so`, kept in
 `build/vendor-blobs/rk3528-hdr/`. Its package build leaves the tests where `TVB_BUILD_STAGE` says,
 and `make check` runs them on a box:
