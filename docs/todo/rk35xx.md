@@ -38,6 +38,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       refused play's 44 to 46 fps is a dip at the AFBC-to-linear restart or a steady rate, from
       decoded against shown over time; then how far down an Esmart shows linear 4K clean, set by a
       KMS client without `labwc`, on both screens.
+- [ ] **The RK3528's Esmart refuses a linear downscale past its read rate**: on the M2 Plus, the
+      released 6.1.172 (2026-12-23), `modetest` with no compositor, NV12 3840x2160 on Esmart2 over a
+      full-screen primary: at 4K60 clean to 496x279 (7.74x), 2,155 extra VOP interrupts a second at
+      491x276 (7.83x), 3,340 at 486x273 (7.9x); at 2256x1504 clean to 486x273. The VOP pre-scales it
+      by 4 vertically, reading 540 of its 2160 lines: about 1,003 source px/µs clean, 1,014 not. A
+      `labwc` that counts a video's source pixels puts linear 4K on an Esmart down to 8x. Next: the
+      same with a video decoding; then a refusal by that rate, beside the Cluster's.
 - [ ] **YouTube 2160p in a window on a 4K screen underruns below the read rate**: on the M2 Plus,
       6.1.172, 3840x2160 AFBC on Cluster0 at 767x431 on 4K60 underruns (POST_BUF_EMPTY), clean at
       788x443 and full screen (2026-12-23). It reads 2,598 px/µs, below the 2,765 a lone clip played
