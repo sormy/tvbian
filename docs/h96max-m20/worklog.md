@@ -3366,3 +3366,20 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
 - `display.py`'s `Box()` now detaches the CRTC's planes before that mode set, and `detach_planes`
   reads which planes the card has on the CRTC. 0 of 12 failed, and the full run passed 45 of 45 with
   the rating: every offered mode, 480p60 to 4K60, kept pace.
+
+## 2026-12-23 — a first VDIN1 writeback connector, twice
+
+- Draft: five meson-drm patches, a writeback connector on VDIN1 (`meson_writeback.c`), probed when
+  the VPU node has a second interrupt. The M20's tree for the test is its `board.dtb` with
+  `fdtput -t u … /soc/vpu@d0100000 interrupts 0 3 1 0 85 1`, SPI 85 as `factory_board.dts`'s `vdin1`
+  node has it. Entered by `kexec_once.py 7.3.10-tvb-meson64 --kernel= --tree=` from 6.18.70.
+- Run 1, `VDIN_COM_CTRL0` input 0: `card0-Writeback-1` appears, `meson-vdin1` (GIC 117) counts 0
+  before, during and after `display.py --no-ladder`; every job logs "VDIN1 wrote no frame in 200
+  ms"; 63 passed, 5 failed; the box stays up.
+- The vendor's screen capture (`start_tvin_capture_ex`, port 0) uses `TVIN_PORT_VIU1_WB0_VPP`, which
+  `vdin_set_top` maps to `VDIN_MUX_VIU1_WB0`, 7, with `VDIN_ASFIFO_CTRL3` 0xe4 on VDI6, positive
+  vsync; on GXL `viuin` sets only `VPU_VIU_VENC_MUX_CTRL`'s VDIN fields (0x22 for ENCP), as the
+  draft does.
+- Run 2, input 7 and 0xe4: the box reset seconds after `display.py` started, before its log got a
+  line and before the journal flushed; no pstore record. Back on 6.18.70 by itself. What reset it is
+  not measured. Next: a one-shot capture with `dmesg -w` streamed to the host, `drm.debug` on.
