@@ -21,18 +21,23 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       Cluster0 (POST_BUF_EMPTY) past 2,799 source px/µs, 5.62 a VOP clock (2026-12-23, 12 s plays):
       at 4K60, 0 extra interrupts a second at 711x400 (2,799), 1 at 709x399 (2,806), 10 at 706x397
       (2,820); at 2256x1504, none at 485x273 (2,824), nor through 60 s at 489x275 (2,803) with the
-      desktop animating. `drm-rockchip-vop2-rk3528-cluster-refuse-past-read-rate` refuses past 5622
-      per 1000 VOP clocks, `@debug` only: a refused 4K video decodes 44 to 46 fps through the GPU
-      (the next item), so it ships once a refused size plays at 60. Linear at these ratios is
+      desktop animating. `drm-rockchip-vop2-rk3528-cluster-refuse-past-read-rate` refuses AFBC past
+      5622 per 1000 VOP clocks, `@debug` only: a refused 4K video decodes 44 to 46 fps through the
+      GPU (the next item), so it ships once a refused size plays at 60. Linear at these ratios is
       unmeasured.
-- [ ] **4K60 video the Cluster refuses keeps 60 a second.** The GPU composites 4K at about 46 fps,
-      so a video drops frames wherever `labwc` composites it: on the M2 Plus, 6.1.172 with
+- [ ] **4K60 video the Cluster refuses keeps 60 a second.** On the M2 Plus, 6.1.172 with
       `drm-rockchip-vop2-rk3528-cluster-refuse-past-read-rate` kexec'd from the released 6.1.172
       (2026-12-23), a 3840x2160 HEVC 60 fps clip in Chromium decoded 44 to 46 fps once refused
-      (702x395 and 700x394 at 4K60, 482x271 at 2256x1504), 59 to 60 on the plane. Next: whether
-      MPP's linear 4K60 decode (52 a second at best, measured for HEVC) or `labwc`'s GPU drawing
-      takes the time; then whether an Esmart window takes NV12 3840x2160 down to 767x431, its
-      vertical pre-scaling skipping lines at the fetch, from the vendor VOP2 driver and measured.
+      (702x395 and 700x394 at 4K60, 482x271 at 2256x1504), 7 with the page animating, 59 to 60 on
+      the plane. The linear decode is not the cost: linear from the start, it decoded 58 to 60 at
+      every size, composited or on a plane. An Esmart window takes linear NV12 3840x2160: Esmart2 at
+      960x540 (4x) clean at 59 fps; the vendor VOP2 pre-scales a linear source wider than 1920 by
+      skipping lines (`vop2_setup_scale`), where AFBC averages and reads every line. From 768x432
+      (5x) no plane took it, and the kernel was not asked: `labwc`'s 0001 gives no plane to a buffer
+      showing on less than an eighth of the output, by its shown size alone. Next: whether the
+      refused play's 44 to 46 fps is a dip at the AFBC-to-linear restart or a steady rate, from
+      decoded against shown over time; then how far down an Esmart shows linear 4K clean, set by a
+      KMS client without `labwc`, on both screens.
 - [ ] **YouTube 2160p in a window on a 4K screen underruns below the read rate**: on the M2 Plus,
       6.1.172, 3840x2160 AFBC on Cluster0 at 767x431 on 4K60 underruns (POST_BUF_EMPTY), clean at
       788x443 and full screen (2026-12-23). It reads 2,598 px/µs, below the 2,765 a lone clip played
