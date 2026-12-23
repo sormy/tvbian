@@ -14,6 +14,7 @@ its Cr at maximum. `0001` offers `r8` and `rg8` there as sampled, not rendered, 
 | `0003` | VA-API `wl_buffer`s kept by their memory, not by surface        | not sent |
 | `0004` | 10-bit frames shown in 10 bits while a plane takes them         | not sent |
 | `0005` | the lines above a Rockchip AFBC picture skipped                 | not sent |
+| `0006` | 10-bit video in the compressed layouts a plane takes            | not sent |
 
 `0002` reads the video surface's own dmabuf feedback, not the default one, and has the decoder's
 surfaces ask for the layouts it lists for 4:2:0 in Arm's AFBC or Amlogic's scatter FBC. When they
@@ -34,3 +35,8 @@ shown 4 lines low, padding on top and its last 4 lines lost. VA-API cannot say s
 exports the surface as much taller, and mpv now starts below what an AFBC surface is taller by.
 Measured on the M2 Plus: 4.00 lines low before, 0.00 after. Amlogic's pictures begin at the first
 line and are left alone.
+
+`0006`: an Amlogic display shows 10-bit video only as its decoder compresses it. mpv narrowed it to
+8 bits on the CPU, some 35 of a 4K60 film's 60 frames on the M20. It now collects the layouts listed
+for 10-bit 4:2:0 too and, where 10-bit frames cannot go out otherwise, has the decoder's surfaces
+ask for those. Where NV15 goes out, as on Rockchip, nothing changes.
