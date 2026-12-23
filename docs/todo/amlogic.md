@@ -20,6 +20,14 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
+- [ ] **meson-vdec's VP9 shows an existing frame**: `codec_vp9_show_existing_frame()` only logs, and
+      `codec_vp9_process_frame()` goes on as for a new frame: it takes a CAPTURE buffer and starts a
+      decode with no slice data (read 2026-12-23, not yet run). A stateful decoder hands out the
+      picture in that slot with the packet's timestamp, changing no reference. The picture may still
+      be a reference or with the client, so it is copied, or its buffer handed out and kept from
+      being written until both are done. Every client that feeds whole packets meets it: FFmpeg's
+      `v4l2m2m`, Chromium on the M20; any two-pass libvpx encode with alt-refs has it. Next: a 4K
+      clip with 287 show-existing frames against its MD5s, on the M20, before and after.
 - [ ] **FBC's CMA on the M20**: meson-codecs `0091` puts the FBC body in its CAPTURE buffer, so 4K
       VP9 takes 22 buffers of 13 MB. At 512 MB of CMA it was refused once, at 640 MB 22 of 22 with
       140 MB left (2026-12-23). Next: 10-bit HEVC and a 3840x2160 desktop measured, then `cma=` in
