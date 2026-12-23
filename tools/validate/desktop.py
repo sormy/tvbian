@@ -24,10 +24,14 @@ WAYLAND_CLIENTS = (REPO / "tests/screencopy.py", REPO / "tests/covered_window.py
 CLIPS = REPO / "build/validate/desktop/clips"
 CHECK_TIMEOUT = 1800
 CLIP_SECONDS = 10
+X265 = ["-c:v", "libx265", "-preset", "ultrafast", "-x265-params", "log-level=error"]
+VPX = ["-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-row-mt", "1"]
 ENCODERS = {
-    "h264": ["-c:v", "libx264", "-preset", "veryfast"],
-    "hevc": ["-c:v", "libx265", "-preset", "ultrafast", "-x265-params", "log-level=error"],
-    "vp9": ["-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-row-mt", "1"],
+    "h264": ["-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", "veryfast"],
+    "hevc": ["-pix_fmt", "yuv420p", *X265],
+    "vp9": ["-pix_fmt", "yuv420p", *VPX],
+    "hevc10": ["-pix_fmt", "yuv420p10le", *X265],
+    "vp9p2": ["-pix_fmt", "yuv420p10le", "-profile:v", "2", *VPX],
 }
 SIZES = {
     "1080p60": ("1920x1080", "60"),
@@ -49,17 +53,28 @@ QUADRANTS_FILTER = (
     f"color=blue:{QUADRANT}[c];color=white:{QUADRANT}[d];[c][d]hstack[bottom];"
     "[top][bottom]vstack,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p"
 )
+# a 10-bit grey ramp across the picture, each of its codes about two columns wide
+RAMP = "hevc10-ramp.mkv"
+RAMP_FILTER = (
+    "color=black:s=1920x1080:r=60:d=10,format=yuv420p10le,"
+    "geq=lum='64+876*(X+0.5)/W':cb=512:cr=512"
+)
 BT709 = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
 
 
-def make_quadrants() -> None:
-    path = CLIPS / QUADRANTS
-    if path.exists():
-        return
-    encode = [*BT709, "-color_range", "tv", *ENCODERS["h264"], "-g", "120", str(path)]
-    subprocess.run(
-        ["ffmpeg", "-v", "error", "-y", "-filter_complex", QUADRANTS_FILTER, *encode], check=True
-    )
+def make_pictures() -> None:
+    """The still clips a check knows the colours of."""
+    for name, source, encoder in (
+        (QUADRANTS, QUADRANTS_FILTER, "h264"),
+        (RAMP, RAMP_FILTER, "hevc10"),
+    ):
+        path = CLIPS / name
+        if path.exists():
+            continue
+        encode = [*BT709, "-color_range", "tv", *ENCODERS[encoder], "-g", "120", str(path)]
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-y", "-filter_complex", source, *encode], check=True
+        )
 
 
 def make_clips() -> None:
@@ -71,10 +86,7 @@ def make_clips() -> None:
         size, rate = recipe[1], recipe[3]
         source = f"testsrc2=size={size}:rate={rate}:duration={CLIP_SECONDS}"
         subprocess.run(
-            ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", source]
-            + ["-pix_fmt", "yuv420p"]
-            + recipe[4:]
-            + [str(path)],
+            ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", source] + recipe[4:] + [str(path)],
             check=True,
         )
 
@@ -100,7 +112,7 @@ def main() -> int:
     parser.add_argument("--session", default="desktop", help="the session: session/<name>/")
     args = parser.parse_args()
     make_clips()
-    make_quadrants()
+    make_pictures()
     made = remote(args.box, "mktemp -d /var/tmp/tvb-desktop.XXXXXX", capture=True)
     box_dir = made.stdout.strip()
     if made.returncode != 0 or not box_dir:

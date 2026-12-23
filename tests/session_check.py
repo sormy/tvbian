@@ -109,7 +109,9 @@ GST_CLIPS = "*-1080p60.mp4"
 VA_DEVICE = "/dev/dri/va"
 # each DRM device's atomic state, and a YUV buffer in it: a video the display shows itself
 DRM_STATES = Path("/sys/kernel/debug/dri")
-VIDEO_BUFFER = re.compile(r"format=(?:NV|P0|YU).*\n\s*modifier=(0x[0-9a-f]+)")
+VIDEO_BUFFER = re.compile(r"format=((?:NV|P0|YU)\w\w).*\n\s*modifier=(0x[0-9a-f]+)")
+TEN_BIT_BUFFERS = ("NV15", "P010", "YU10")
+TEN_BIT_CLIP = re.compile(r"(hevc10|vp9p2)-")
 # Arm's vendor code, 8, and its AFBC type, 0
 AFBC_MODIFIER = re.compile(r"0x80[0-9a-f]{13}$")
 # into the clip: past going full screen, short of the end
@@ -159,6 +161,9 @@ DRAWN_STYLES = {
     "canvas": "visibility:hidden",
 }
 PAGE_GREY: Colour = (64, 64, 64)
+# a 10-bit grey ramp, black at the left to white at the right: read at so many places
+RAMP = "hevc10-ramp.mkv"
+RAMP_SPOTS = 32
 GREY_TOLERANCE = 12  # a writeback's full range read as limited, and not yet the wallpaper
 UNREAD_GREEN: Colour = (0, 138, 0)  # YUV of zeros: a picture the GPU was let read and could not
 DRAWN_WIDTH = 0.6  # of the screen's
@@ -517,12 +522,29 @@ def decode_rates(live: Live, clip: Path) -> tuple[float, float] | None:
     return float(clip_rate.group(1)), float(decoded[-1])
 
 
-def video_shown() -> str:
-    """How the screen gets the video: from a display plane, and in which layout, or by the GPU."""
+class Shown(NamedTuple):
+    """How the screen gets a video: from a display plane, in a DRM format, or by the GPU."""
+
+    drm_format: str = ""
+    compressed: bool = False
+
+    def __str__(self) -> str:
+        if not self.drm_format:
+            return "composited"
+        return f"on a plane as {self.drm_format}{' in AFBC' if self.compressed else ''}"
+
+
+def video_shown() -> Shown:
     for state in DRM_STATES.glob("*/state"):
         if video := VIDEO_BUFFER.search(state.read_text()):
-            return "on a plane in AFBC" if AFBC_MODIFIER.match(video[1]) else "on a plane"
-    return "composited"
+            return Shown(video[1], bool(AFBC_MODIFIER.match(video[2])))
+    return Shown()
+
+
+def narrowed(clip: Path, shown: Shown) -> bool:
+    """A 10-bit video on a plane in 8 bits, though its decoder writes 10, as meson's does not."""
+    ten_bit = TEN_BIT_CLIP.match(clip.name) and not MESON_DECODER.exists()
+    return bool(ten_bit and shown.drm_format and shown.drm_format not in TEN_BIT_BUFFERS)
 
 
 def drops_before(samples: list[tuple[float, int]], end: float) -> int:
@@ -548,7 +570,7 @@ def live_playback(live: Live, clip: Path, where: str) -> Line:
         return key, f"skipped: the engine decodes {decoded:.0f} fps of the clip's {clip_rate:.0f}"
     status = "STATUS ${=time-pos} ${hwdec-current} ${estimated-frame-count} ${frame-drop-count}"
     status += " ${=duration} ${current-vo}"
-    seen: list[str] = []
+    seen: list[Shown] = []
     sampler = threading.Timer(PLANE_SAMPLE_S, lambda: seen.append(video_shown()))
     started = time.monotonic()
     sampler.start()
@@ -576,7 +598,8 @@ def live_playback(live: Live, clip: Path, where: str) -> Line:
     drops = [(float(s[0]), int(s[3])) for s in samples]
     warm = drops_before(drops, WARMUP_S)
     steady = drops_before(drops, float(position)) - warm
-    verdict = "pass" if steady <= int(frames) * DROP_MAX else "failed"
+    fluent = steady <= int(frames) * DROP_MAX
+    verdict = "pass" if fluent and not (seen and narrowed(clip, seen[0])) else "failed"
     shown = f"{steady} of {frames} dropped, {warm} going full screen"
     shown += f", {seen[0]}" if seen else ", ended before it was looked at"
     return key, f"{verdict}: {shown}, the engine at {decoded:.0f} fps"
@@ -656,6 +679,30 @@ def picture_verdict(live: Live, desktop: Capture | None, covered: bool) -> str:
     where = f"{plane.width}x{plane.height} on {plane.name}, {plane.stacked()}"
     wrong = wrong_colours(picture, plane, desktop, covered)
     return f"failed: {where}: {'; '.join(wrong)}" if wrong else f"pass: {where}"
+
+
+def ramp_picture(live: Live, clip: Path) -> Line:
+    """A 10-bit video reaches its plane in 10 bits where its decoder writes them, its greys right."""
+    key = "live.picture.ten-bit"
+    with live.running(["mpv", "--fs", "--loop", "--ao=null", str(clip)]):
+        wait_for(lambda: bool(video_shown().drm_format) and not narrowed(clip, video_shown()))
+        time.sleep(PICTURE_SETTLE_S)
+        plane, shown, picture = shown_plane(), video_shown(), capture(live.display)
+    if plane is None or picture is None:
+        return key, "failed: the video is not on a plane"
+    if narrowed(clip, shown):
+        return key, f"failed: {shown}, narrowed to 8 bits"
+    shares = [(n + 0.5) / RAMP_SPOTS for n in range(RAMP_SPOTS)]
+    greys = {share: round(255 * share) for share in shares}
+    got = {share: picture.colour(*plane.spot(share, 0.5)) for share in shares}
+    wrong = [
+        f"{got[share]} for {grey}"
+        for share, grey in greys.items()
+        if not near(got[share], (grey, grey, grey), GREY_TOLERANCE)
+    ]
+    if wrong:
+        return key, f"failed: {shown}, {len(wrong)} of {RAMP_SPOTS} greys wrong: {wrong[0]}"
+    return key, f"pass: {shown}, {RAMP_SPOTS} greys right"
 
 
 def mpv_pictures(live: Live, clip: Path, scale: str) -> Iterator[Line]:
@@ -761,7 +808,7 @@ def drawn_picture(live: Live, clip: Path, name: str, style: str) -> Line:
         return key, f"pass: right after {after:.1f} s"
 
 
-def live_picture(live: Live, clip: Path) -> Iterator[Line]:
+def live_picture(live: Live, clip: Path, ramp: Path) -> Iterator[Line]:
     """A video on a display plane, as the display blends it with the desktop: read by its writeback,
     since a flip or a frame counted says nothing of what is seen."""
     key = "live.picture"
@@ -786,6 +833,7 @@ def live_picture(live: Live, clip: Path) -> Iterator[Line]:
             time.sleep(PICTURE_SETTLE_S)
             yield from mpv_pictures(live, clip, scale)
             if scale == PICTURE_SCALES[0]:
+                yield ramp_picture(live, ramp)
                 yield from browser_pictures(live, clip)
     finally:
         live.run([*rescale, str(head["scale"])])
@@ -919,7 +967,7 @@ def live_checks(clips: Path) -> Iterator[Line]:
     yield live_idle(live)
     yield live_sound(live)
     yield live_covered_window(live)
-    yield from live_picture(live, clips / QUADRANTS)
+    yield from live_picture(live, clips / QUADRANTS, clips / RAMP)
     for clip in sorted(clips.glob("*.mp4")):
         yield live_playback(live, clip, "live")
     for clip in sorted(clips.glob(GST_CLIPS)):
