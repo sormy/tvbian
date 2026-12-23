@@ -351,6 +351,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **meson-vdec's VP9 hands out the last picture before a size change**: it is missing in 5 of 60
+      runs of a YouTube stream that goes from 640x360 to 1280x720, the others whole, no picture
+      wrong (FFmpeg's `vp9_v4l2m2m`, 6.18.71 with `0091` to `0100` and with `0102`, 2026-12-23).
+      Whether the kernel or FFmpeg's wrapper drops it is not known. Next: the same bytes through our
+      VA driver, `V4L2_BUF_FLAG_LAST` and the source-change event traced. The stream:
+      `build/tmp/desktop/m20/vp9/b/c2-00.ivf`.
 - [ ] **meson-vdec's VP9 takes its whole workspace from CMA at each start**: `codec_vp9_start()`
       allocates 28.6 MiB contiguous (`SIZE_WORKSPACE`, 24 motion-vector buffers sized for 4K) for
       every session. On the M20 one start of five YouTube plays logged
