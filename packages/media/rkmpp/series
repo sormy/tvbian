@@ -5,3 +5,4 @@ mpp/0004-vp8d-mark-a-picture-the-vdpu2-did-not-decode.patch
 mpp/0005-vdpu382-scale-down-only-an-8-bit-4-2-0-picture.patch
 mpp/0006-h265e-vepu540c-double-the-extra-line-buffer.patch
 mpp/0007-m2vd-mark-a-picture-the-vdpu2-did-not-decode.patch
+mpp/0008-dec-a-thumbnail-mode-that-keeps-its-room.patch

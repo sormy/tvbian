@@ -16,6 +16,7 @@ unchanged. `packages/media/rkmpp` applies the patches to MPP 1.1.0, which `ffmpe
 | `0005` | the RK3528's scaled picture over a 4:2:2 or 4:0:0 one | not sent |
 | `0006` | HEVC encodes 6144 to 7936 wide garbled on the RK3528  | not sent |
 | `0007` | an MPEG-2 picture the VDPU2 did not decode unmarked   | not sent |
+| `0008` | a thumbnail wanted now and then written at all times  | not sent |
 
 `0002`: IEP2 deinterlace gives two pictures for each interlaced one, but stock MPP lost the first
 field, the last picture's two, and the last picture before a format change. The patch deinterlaces
@@ -43,3 +44,11 @@ encodes came out at 5 to 16 dB. The need varies unevenly with width, so the buff
 `0007`: `0004` for the VDPU2's MPEG-2 layer, whose wait never looked at the job's outcome: a job the
 kernel refused gave its picture out unmarked, at 5 dB against software. The picture is now marked
 when the poll fails or the job ends without its ready interrupt.
+
+`0008`: the RK3528's decoder can write each picture at half size as well, uncompressed, behind the
+full one. Turned on between two pictures, it made the buffers grow, which MPP takes for a new size:
+90 of 900 VP9 pictures came out damaged, up to the next key frame. `MPP_FRAME_THUMBNAIL_ROOM` keeps
+the room and writes nothing, so `base:enable_thumbnail` changes at any picture, and each frame says
+whether it has one. Switched on at 300 and off at 600 of 900 pictures in 4K AFBC, H.264, HEVC and
+VP9 come out without an error, as compressed as without it and as fast (3518D, 6.1.172, 2026-12-23).
+Nothing uses it yet.

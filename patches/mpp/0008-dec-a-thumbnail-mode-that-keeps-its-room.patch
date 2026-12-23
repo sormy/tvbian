@@ -1,0 +1,68 @@
+From 751cc9d45b92c3356cea31bcb51de24c096d7326 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 18:32:09 -0500
+Subject: [PATCH] dec: a thumbnail mode that keeps its room and writes nothing
+
+A decoder whose thumbnail, the picture at half size behind the full one, is
+wanted only now and then had to write it always, 187 MB/s at 4K60: turned
+on between two pictures the buffer grows, which counts as a size change,
+and VP9 loses its references until the next key frame.
+
+MPP_FRAME_THUMBNAIL_ROOM sizes buffers as MIXED does and has the engine
+write nothing. Between the two enable_thumbnail changes at any picture, and
+each frame says which it was. The RK3528's vdpu382 follows it; the others
+write no thumbnail for it, as for any mode they do not know.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ inc/mpp_frame.h                    | 2 ++
+ mpp/base/mpp_buf_slot.c            | 3 ++-
+ mpp/hal/rkdec/common/vdpu382_com.c | 5 +++++
+ 3 files changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/inc/mpp_frame.h b/inc/mpp_frame.h
+index 0bb541e..86e519c 100644
+--- a/inc/mpp_frame.h
++++ b/inc/mpp_frame.h
+@@ -361,6 +361,8 @@ typedef enum {
+     MPP_FRAME_THUMBNAIL_NONE,
+     MPP_FRAME_THUMBNAIL_MIXED,
+     MPP_FRAME_THUMBNAIL_ONLY,
++    /* the room of MIXED with nothing written, to switch between the two without a size change */
++    MPP_FRAME_THUMBNAIL_ROOM,
+ } MppFrameThumbnailMode;
+ 
+ #ifdef __cplusplus
+diff --git a/mpp/base/mpp_buf_slot.c b/mpp/base/mpp_buf_slot.c
+index e2a7ae7..b3f36d0 100644
+--- a/mpp/base/mpp_buf_slot.c
++++ b/mpp/base/mpp_buf_slot.c
+@@ -516,7 +516,8 @@ static void generate_info_set(MppBufSlotsImpl *impl, MppFrame frame, RK_U32 forc
+     mpp_frame_set_hor_stride_pixel(frame, info_set_ptr->h_stride_by_pixel);
+     mpp_frame_set_fmt_layout(frame, impl->data_layout);
+     impl->buf_size = info_set_ptr->size_total;
+-    if (mpp_frame_get_thumbnail_en(frame) == MPP_FRAME_THUMBNAIL_MIXED)
++    if (mpp_frame_get_thumbnail_en(frame) == MPP_FRAME_THUMBNAIL_MIXED ||
++        mpp_frame_get_thumbnail_en(frame) == MPP_FRAME_THUMBNAIL_ROOM)
+         impl->buf_size += mpp_buf_slots_setup_thumbnail_frame(frame, NULL, NULL, 0);
+     mpp_frame_set_buf_size(impl->info_set, impl->buf_size);
+     mpp_frame_set_buf_size(frame, impl->buf_size);
+diff --git a/mpp/hal/rkdec/common/vdpu382_com.c b/mpp/hal/rkdec/common/vdpu382_com.c
+index 15b37e0..0481066 100644
+--- a/mpp/hal/rkdec/common/vdpu382_com.c
++++ b/mpp/hal/rkdec/common/vdpu382_com.c
+@@ -205,6 +205,11 @@ void vdpu382_setup_down_scale(MppFrame frame, MppDev dev, Vdpu382RegComm *com)
+         return;
+     }
+ 
++    if (mpp_frame_get_thumbnail_en(frame) == MPP_FRAME_THUMBNAIL_ROOM) {
++        com->reg012.scale_down_en = 0;
++        return;
++    }
++
+     if (MPP_FRAME_FMT_IS_FBC(fmt))
+         down_scale_y_offset = mpp_frame_get_fbc_size(frame);
+     else
+-- 
+2.56.1
+
