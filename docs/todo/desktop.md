@@ -385,12 +385,13 @@ decoder driver or in the VA driver.
       longer drains a late decoder in mid-stream, which broke it as well.
 - [ ] **4K 10-bit HEVC on a plane on the M20** (Medium): mpv gets it as P010, it is narrowed to NV12
       by the CPU and drawn by the GPU, some 150 frames dropped in 14 s (6.18.71, 2026-12-23). The
-      decoder writes 10-bit FBC and the plane lists it, not shown on a screen yet; our VA driver and
-      mpv's `0002` know the 8-bit one alone. In work. 4096x2304 gets no plane as meson DRM takes no
-      framebuffer over 3840x2160.
+      decoder's 10-bit FBC plays on the plane at 4K60 without a missed refresh, its greys right by
+      the display's own pixel probe; our VA driver and mpv's `0002` know the 8-bit one alone. In
+      work. 4096x2304 gets no plane as meson DRM takes no framebuffer over 3840x2160.
 - [ ] **A 4K60 decoder on the M20 gets its buffers every time** (Low): at `cma=768M` 1 of 34 plays
       was refused 12.8 MB, `EBUSY`, some 570 MB in use (6.18.71, 2026-12-23). When it shows again,
-      `func     alloc_contig_dump_pages +p` in dynamic debug names the page that would not move.
+      `func     alloc_contig_dump_pages +p` in dynamic debug names the page that would not move; one
+      seen in the way, without a refusal, was a dirty page of the root file system's metadata.
 - [ ] **A 4K60 play on the M20 without a stall of a second** (Medium): two were logged, 810 and 1264
       ms (6.18.71, 2026-12-23). Whether the decoder gives nothing or labwc shows nothing is not
       known.
