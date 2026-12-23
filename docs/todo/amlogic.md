@@ -25,7 +25,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       pool, freed at STREAMOFF, a size change or close while an exported header may still be on VD1,
       which then reads freed memory. vb2's lifetime is not enough, as an exported dma-buf outlives
       the queue. Next: the body inside the CAPTURE buffer, its `sizeimage` the header plus the
-      largest body, so it lives exactly as long as the dma-buf.
+      largest body, so it lives exactly as long as the dma-buf: vb2 takes one allocator per queue
+      and calls no driver hook at an exported dma-buf's last reference. FBC on VD1 at 4K60 held 60 a
+      second where NV12 gave 49 (2026-12-23, ffmpeg9 `afbc`), so this blocks shipping it. CMA: 24
+      buffers at 4K are about 307 MiB at 8 bits, 391 at 10, against 287 for NV12, in the M20's 512
+      MiB; the decoder's real buffer count at 10-bit 4K is measured first.
+
 - [ ] **A DRM writeback connector on the VPU's VDIN1 loopback**, so a stream captures the whole
       screen, video planes included, with no GPU copy, as the Rockchip and Allwinner boxes do. Next
       in line, the owner's call of 2026-12-23: every check of the M20's picture waits on it too,
