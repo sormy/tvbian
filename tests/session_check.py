@@ -141,6 +141,25 @@ div{position:fixed;top:48%;width:100%;height:4%;background:rgba(0,0,0,.5);color:
 <video autoplay loop muted src="CLIP"></video><div>controls</div>"""
 # whole, and with its top out of view, as a page scrolled: a browser may show only one of them
 PAGE_LAYOUTS = {"page": "height:100vh;object-fit:contain", "page.cut": "margin-top:-9px"}
+# a video no plane can show, which the browser draws: as the style asks, or on a canvas
+DRAWN_PAGE = """<!doctype html><style>body{margin:0;background:#404040;overflow:hidden}
+video,canvas{position:absolute;left:20vw;top:calc(50vh - 16.875vw);width:60vw;height:33.75vw}</style>
+<video autoplay loop muted src="CLIP" style="STYLE"></video>"""
+CANVAS = """<canvas width=960 height=540></canvas><script>
+const video = document.querySelector("video");
+const picture = document.querySelector("canvas").getContext("2d");
+(function draw() { picture.drawImage(video, 0, 0, 960, 540); requestAnimationFrame(draw); })();
+</script>"""
+DRAWN_STYLES = {
+    "rotated": "transform:rotate(8deg)",
+    "filtered": "filter:saturate(.9)",
+    "half-opaque": "opacity:.5",
+    "canvas": "visibility:hidden",
+}
+PAGE_GREY: Colour = (64, 64, 64)
+DRAWN_WIDTH = 0.6  # of the screen's
+# the decoder starts anew at a key frame, two seconds apart in the clip
+DRAWN_WITHIN_S = 6.0
 CHROMIUM = ["chromium", "--ozone-platform=wayland", "--kiosk", "--no-first-run"]
 CHROMIUM += ["--password-store=basic", "--autoplay-policy=no-user-gesture-required"]
 
@@ -647,18 +666,82 @@ def mpv_pictures(live: Live, clip: Path, scale: str) -> Iterator[Line]:
                 yield f"{key}.covered", picture_verdict(live, beside, covered=True)
 
 
-def page_picture(live: Live, clip: Path, name: str, layout: str) -> Line:
-    """A page that draws over its own video, as a player's controls do."""
-    key = f"live.picture.scale-1.{name}"
-    if not shutil.which(CHROMIUM[0]):
-        return key, "skipped: no Chromium"
+@contextmanager
+def browser_page(live: Live, html: str) -> Iterator[None]:
+    """A page of its own in Chromium, full screen, on a new profile."""
     with tempfile.TemporaryDirectory(prefix="tvb-picture.", dir="/var/tmp") as home:
         page = Path(home) / "page.html"
-        page.write_text(PAGE.replace("CLIP", clip.as_uri()).replace("LAYOUT", layout))
+        page.write_text(html)
         run(["chown", "-R", live.user, home])
         with live.running([*CHROMIUM, f"--user-data-dir={home}/profile", page.as_uri()]):
-            wait_for(lambda: shown_plane() is not None)
-            return key, picture_verdict(live, None, covered=False)
+            yield
+
+
+def page_picture(live: Live, clip: Path, name: str, layout: str) -> Line:
+    """A page that draws over its own video, as a player's controls do."""
+    page = PAGE.replace("CLIP", clip.as_uri()).replace("LAYOUT", layout)
+    with browser_page(live, page):
+        wait_for(lambda: shown_plane() is not None)
+        return f"live.picture.scale-1.{name}", picture_verdict(live, None, covered=False)
+
+
+def browser_pictures(live: Live, clip: Path) -> Iterator[Line]:
+    if not shutil.which(CHROMIUM[0]):
+        yield "live.picture.scale-1.page", "skipped: no Chromium"
+        return
+    for name, layout in PAGE_LAYOUTS.items():
+        yield page_picture(live, clip, name, layout)
+    for name, style in DRAWN_STYLES.items():
+        yield drawn_picture(live, clip, name, style)
+
+
+def drawn_colours(name: str, screen: tuple[int, int]) -> dict[tuple[int, int], Colour]:
+    """A drawn video's quadrants on the screen, half way out from its middle, turned or not."""
+    width = screen[0] * DRAWN_WIDTH
+    height = width * 9 / 16
+    left, top = (screen[0] - width) / 2, (screen[1] - height) / 2
+    share = 0.5 if name == "half-opaque" else 1.0
+    colours = {}
+    for colour, (across, down) in QUADRANT_COLOURS.items():
+        red, green, blue = (
+            round(part * share + grey * (1 - share)) for part, grey in zip(colour, PAGE_GREY)
+        )
+        half_out = ((across + 0.5) / 2, (down + 0.5) / 2)
+        spot = (int(left + width * half_out[0]), int(top + height * half_out[1]))
+        colours[spot] = (red, green, blue)
+    return colours
+
+
+def drawn_picture(live: Live, clip: Path, name: str, style: str) -> Line:
+    """A video the browser draws with the GPU, which cannot read a decoder's AFBC."""
+    key = f"live.picture.scale-1.{name}"
+
+    def wrong() -> list[Colour]:
+        picture = capture(live.display)
+        if picture is None:
+            return [BLACK]
+        spots = drawn_colours(name, picture.screen).items()
+        seen = [(picture.colour(x, y), wanted) for (x, y), wanted in spots]
+        return [got for got, wanted in seen if not near(got, wanted)]
+
+    def page_shown() -> bool:
+        picture = capture(live.display)
+        return picture is not None and picture.colour(BESIDE_PX, BESIDE_PX) == PAGE_GREY
+
+    page = DRAWN_PAGE.replace("STYLE", style) + (CANVAS if name == "canvas" else "")
+    with browser_page(live, page.replace("CLIP", clip.as_uri())):
+        if not wait_for(page_shown):
+            return key, "failed: the page never showed"
+        shown = time.monotonic()
+        while (seen := wrong()) and time.monotonic() - shown < DRAWN_WITHIN_S:
+            time.sleep(POLL_S)
+        after = time.monotonic() - shown
+        if seen:
+            return key, f"failed: {seen} after {after:.1f} s"
+        time.sleep(PICTURE_SETTLE_S)
+        if seen := wrong():
+            return key, f"failed: right after {after:.1f} s, then {seen}"
+        return key, f"pass: right after {after:.1f} s"
 
 
 def live_picture(live: Live, clip: Path) -> Iterator[Line]:
@@ -686,8 +769,7 @@ def live_picture(live: Live, clip: Path) -> Iterator[Line]:
             time.sleep(PICTURE_SETTLE_S)
             yield from mpv_pictures(live, clip, scale)
             if scale == PICTURE_SCALES[0]:
-                for name, layout in PAGE_LAYOUTS.items():
-                    yield page_picture(live, clip, name, layout)
+                yield from browser_pictures(live, clip)
     finally:
         live.run([*rescale, str(head["scale"])])
 

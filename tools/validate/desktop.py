@@ -56,7 +56,7 @@ def make_quadrants() -> None:
     path = CLIPS / QUADRANTS
     if path.exists():
         return
-    encode = [*BT709, "-color_range", "tv", *ENCODERS["h264"], str(path)]
+    encode = [*BT709, "-color_range", "tv", *ENCODERS["h264"], "-g", "120", str(path)]
     subprocess.run(
         ["ffmpeg", "-v", "error", "-y", "-filter_complex", QUADRANTS_FILTER, *encode], check=True
     )
