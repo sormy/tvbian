@@ -377,7 +377,10 @@ decoder driver or in the VA driver.
       session may raise its priority: `LimitNICE=0` and `LimitRTPRIO=0`, no `rtkit`, and the user is
       not in the group PipeWire's own limits name (the H313 and the M2 Plus, 2026-12-23). So labwc,
       PipeWire's data loops and whatever Chromium would put ahead run at nice 0 beside the page's
-      threads. Next: YouTube and sound's underruns with the limits raised, five plays a side.
+      threads. With the limits raised Chromium puts its display, media and I/O threads at -8 and
+      PipeWire's loops go real time by themselves; with labwc at -8 too, YouTube 1080p60 on the H313
+      shows 43.7 and 41.7, as shipped 32.7 and 34.4 (2026-12-23, 4 of 10 plays). Next: that nothing
+      starves, sound's underruns, the least that keeps the gain, then `tvb-desktop` sets it.
 - [ ] **YouTube's 4K60 on the M2 Plus as fast as before 2026-12-23's driver** (High): 32.7 shown
       with the VA driver installed at 15:26 UTC, 52.1 with the one of the night before, one play
       each, while a local 4K60 clip runs at 59 with both. A commit between `1074cab4` and
