@@ -69,6 +69,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       GPU in 6.17, its watchdog in 7.2), which the target's dtsi brings. Detection tells the
       vendor's tree from mainline's: `rockchip,pm-rk3528` in every RK3528 factory tree, never
       upstream; `rockchip,rk3528-qos` in every upstream release since 6.15, in no factory tree.
+
+- [ ] **`tvb-config`, an app that sets a box's quirks where its tree is wrong**: a user picks a fix,
+      such as UHS off on the SD card's host (`no-1-8-v`), and it writes a device-tree overlay that
+      U-Boot loads on top of the box's tree (`fdtoverlays` in `extlinux.conf`), kept across kernel
+      and tree upgrades. The unified image boots trees nobody has checked on that box: this is the
+      way out with no rebuild. Each quirk set is a finding for the translator's rules.
+
 - [ ] **The stock tree found on a Linux install too, after Android's layouts**: a box running
       Armbian, LibreELEC, ophub's builds or TVBian itself keeps its tree as a file, named by its
       boot config. U-Boot finds and loads it, in `u-boot-one`'s preboot script; dtx gets the tree
