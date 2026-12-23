@@ -405,14 +405,12 @@ decoder driver or in the VA driver.
       Chromium's drawing for the rest of the play. Not reproduced on demand; the cause is unknown.
       Five that day, all in YouTube plays. The 3518D logged an MMU page fault twice that day, each
       once in a whole `desktop.py` run, and went on drawing.
-- [ ] **Panfrost on the H313 without a scheduler timeout** (Medium): `gpu sched timeout, js=0` four
-      times on 2026-12-23 in YouTube plays, the CPU at 95 to 99 % (6.18.70). One traced: a job of
-      Chromium's ran alone for 520 ms at 600 MHz until the timeout, the job before it 88 ms, where
-      99 % end within 10.5. Why it ran on is unknown. One dumped at 16:12 UTC: 1080p60 on its plane,
-      863 MB free; after it the GPU took neither a soft nor a hard reset at first,
-      `error powering up gpu L2`, so its power or clock is the suspect: the vendor runs it without
-      DVFS, we changed its rate 11,463 times in that boot. Running since 16:37 UTC: held at 600 MHz
-      (`performance`) through about 4 hours of the same plays, against 7 timeouts in 8.5 hours.
+- [ ] **Panfrost on the H313 without a scheduler timeout** (Medium): `gpu sched timeout, js=0` 8
+      times in 9 hours on 2026-12-23 (6.18.70), in YouTube plays: a fragment job of Chromium's still
+      running after 500 ms, where 99 % end within 10.5. Not the GPU's rate changes: one came with it
+      held at 600 MHz. Not memory: 821 and 863 MB were free. After two of the three that were dumped
+      the GPU refused its resets for a while; the dumping itself may do that. Next: what the job
+      draws, from the two dumps (`build/tmp/desktop/panfrost`), as a small client that repeats it.
 - [ ] **`grim` sees the video of a full-screen page** (Low): on the RK3528 its image is black where
       an AFBC video is, the page's text there; right on the H313, whose video was linear
       (2026-12-23).
