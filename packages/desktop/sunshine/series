@@ -7,3 +7,4 @@ sunshine/0007-linux-graphics-attach-a-2D-texture-on-OpenGL-3.0-and-3.1.patch
 sunshine/0008-video-no-flush-of-an-encoder-whose-encode-failed.patch
 sunshine/0009-linux-wlgrab-copy-into-the-capture-buffers-of-earlie.patch
 sunshine/0010-linux-wlgrab-copy-NV12-captures-into-the-buffers-of-earlier-frames.patch
+sunshine/0011-linux-audio-leave-the-default-sink-to-PipeWire-after-a-stream.patch

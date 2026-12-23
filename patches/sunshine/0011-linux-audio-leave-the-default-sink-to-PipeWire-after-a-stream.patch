@@ -1,0 +1,184 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 00:00:00 +0000
+Subject: [PATCH] linux/audio: leave the default sink to PipeWire after a
+ stream
+
+At a stream's end the sink that was the default before it is set as the
+default again. PipeWire's session manager saves each default set as the
+user's own choice, before any it would make: a host streamed while its
+screen was off kept another output, and stayed silent on that screen
+when it came back.
+
+WirePlumber keeps the user's earlier choices, and once the null sink set
+for the stream is unloaded it returns to the last one present, or to the
+best output where there is none. Set nothing back then. A sink from the
+configuration is still set back, as is any on a real PulseAudio server,
+which keeps no such history.
+
+The null sink stays the saved choice while it is gone, so PipeWire makes
+it the default as soon as the next stream creates it. Remove the null
+sinks when that stream keeps the host's audio, which would go silent.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ src/audio.cpp                |  1 +
+ src/platform/common.h        |  9 ++++++++
+ src/platform/linux/audio.cpp | 54 +++++++++++++++++++++++++++++++++++++-------
+ 3 files changed, 56 insertions(+), 8 deletions(-)
+
+diff --git a/src/audio.cpp b/src/audio.cpp
+index d657c41..3648080 100644
+--- a/src/audio.cpp
++++ b/src/audio.cpp
+@@ -224,6 +224,7 @@ namespace audio {
+         if (control->set_sink(*sink)) {
+           return;
+         }
++        ref->restore_sink = !control->is_default_restored_without(*sink);
+       }
+     }
+ 
+diff --git a/src/platform/common.h b/src/platform/common.h
+index fc9c2a6..c01ffc4 100644
+--- a/src/platform/common.h
++++ b/src/platform/common.h
+@@ -999,6 +999,15 @@ namespace platf {
+      */
+     virtual std::optional<sink_t> sink_info() = 0;
+ 
++    /**
++     * @brief Check if the sound server chooses the default sink itself once a sink is gone.
++     * @param sink Sink set as the default for a stream.
++     * @returns True if the sink goes away with this object and needs no host sink set in its place.
++     */
++    virtual bool is_default_restored_without([[maybe_unused]] const std::string &sink) const {
++      return false;
++    }
++
+     /**
+      * @brief Destroy the audio control.
+      */
+diff --git a/src/platform/linux/audio.cpp b/src/platform/linux/audio.cpp
+index 00c04c0..8554710 100644
+--- a/src/platform/linux/audio.cpp
++++ b/src/platform/linux/audio.cpp
+@@ -9,6 +9,7 @@
+ #include <chrono>
+ #include <sstream>
+ #include <thread>
++#include <utility>
+ 
+ // lib includes
+ #include <boost/regex.hpp>
+@@ -340,6 +341,13 @@ namespace platf {
+         std::uint32_t surround71 = PA_INVALID_INDEX;  ///< PulseAudio module index for the 7.1 null sink.
+       } index;  ///< PulseAudio module indexes for Sunshine-created null sinks.
+ 
++      static constexpr auto stereo = "sink-sunshine-stereo";  ///< Name of the stereo null sink.
++      static constexpr auto surround51 = "sink-sunshine-surround51";  ///< Name of the 5.1 null sink.
++      static constexpr auto surround71 = "sink-sunshine-surround71";  ///< Name of the 7.1 null sink.
++
++      std::string host_sink;  ///< Default sink before the null sinks were created.
++      bool on_pipewire = false;  ///< Whether the server is PipeWire's PulseAudio server.
++
+       std::unique_ptr<safe::event_t<ctx_event_e>> events;  ///< Event queue receiving PulseAudio context state changes.
+       std::unique_ptr<std::function<void(ctx_t::pointer)>> events_cb;  ///< Callback that translates PulseAudio context updates into events.
+ 
+@@ -465,10 +473,6 @@ namespace platf {
+        * @return Host and virtual sink names when the backend can report them.
+        */
+       std::optional<sink_t> sink_info() override {
+-        constexpr auto stereo = "sink-sunshine-stereo";
+-        constexpr auto surround51 = "sink-sunshine-surround51";
+-        constexpr auto surround71 = "sink-sunshine-surround71";
+-
+         auto alarm = safe::make_alarm<int>();
+ 
+         sink_t sink;
+@@ -520,6 +524,7 @@ namespace platf {
+ 
+         auto sink_name = get_default_sink_name();
+         sink.host = sink_name;
++        host_sink = sink_name;
+ 
+         if (index.stereo == PA_INVALID_INDEX) {
+           index.stereo = load_null(stereo, speaker::map_stereo.data(), static_cast<int>(speaker::map_stereo.size()));
+@@ -577,6 +582,7 @@ namespace platf {
+           if (server_info->default_sink_name) {
+             sink_name = server_info->default_sink_name;
+           }
++          on_pipewire = server_info->server_name && std::strstr(server_info->server_name, "on PipeWire");
+           alarm->ring(0);
+         };
+ 
+@@ -634,7 +640,7 @@ namespace platf {
+        * @param host_audio_enabled Whether host playback should remain enabled during capture.
+        * @return Microphone capture object for the requested audio layout.
+        */
+-      std::unique_ptr<mic_t> microphone(const std::uint8_t *, int channels, std::uint32_t sample_rate, std::uint32_t frame_size, bool continuous_audio, [[maybe_unused]] bool host_audio_enabled) override {
++      std::unique_ptr<mic_t> microphone(const std::uint8_t *, int channels, std::uint32_t sample_rate, std::uint32_t frame_size, bool continuous_audio, bool host_audio_enabled) override {
+         // Sink choice priority:
+         // 1. Config sink
+         // 2. Last sink swapped to (Usually virtual in this case)
+@@ -646,6 +652,15 @@ namespace platf {
+         if (sink_name.empty()) {
+           sink_name = requested_sink;
+         }
++
++        // PipeWire makes a null sink the default again as soon as it is created, where an earlier
++        // stream left it so. The host is to be heard: remove them.
++        if (on_pipewire && host_audio_enabled && requested_sink.empty() && !is_null_sink(host_sink)) {
++          unload_nulls();
++          if (sink_name.empty()) {
++            sink_name = host_sink;
++          }
++        }
+         if (sink_name.empty()) {
+           sink_name = get_default_sink_name();
+         }
+@@ -653,6 +668,31 @@ namespace platf {
+         return ::platf::microphone(channels, sample_rate, frame_size, get_monitor_name(sink_name));
+       }
+ 
++      /**
++       * @brief Check if a sink is one of the null sinks Sunshine creates.
++       * @param sink Sink name.
++       * @return True if it is one of them.
++       */
++      static bool is_null_sink(const std::string &sink) {
++        return sink == stereo || sink == surround51 || sink == surround71;
++      }
++
++      /**
++       * @brief Unload every null sink Sunshine created.
++       */
++      void unload_nulls() {
++        for (auto *module : {&index.stereo, &index.surround51, &index.surround71}) {
++          unload_null(std::exchange(*module, PA_INVALID_INDEX));
++        }
++      }
++
++      // The default set is saved as the user's choice on PipeWire, above the earlier ones. With a
++      // null sink gone, its session manager takes the one before, or the best output there is.
++      // Setting the host sink would make that the user's choice for good.
++      bool is_default_restored_without(const std::string &sink) const override {
++        return on_pipewire && is_null_sink(sink);
++      }
++
+       bool is_sink_available(const std::string &sink) override {
+         BOOST_LOG(warning) << "audio_control_t::is_sink_available() unimplemented: "sv << sink;
+         return true;
+@@ -695,9 +735,7 @@ namespace platf {
+       }
+ 
+       ~server_t() override {
+-        unload_null(index.stereo);
+-        unload_null(index.surround51);
+-        unload_null(index.surround71);
++        unload_nulls();
+ 
+         if (worker.joinable()) {
+           pa_context_disconnect(ctx.get());
+-- 
+2.51.0

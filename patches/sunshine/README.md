@@ -21,6 +21,7 @@ downloads.
 | `0008` | no flush of an encoder whose encode failed                         | not sent |
 | `0009` | a screencopy's capture buffers kept and copied into again          | not sent |
 | `0010` | the writeback's NV12 buffers kept, reused past the encoder's reads | not sent |
+| `0011` | the default sink left to PipeWire after a stream                   | not sent |
 
 On OpenGL 2.1 the function table's OpenGL 3 calls point at extensions lima has: framebuffer objects
 as `EXT_framebuffer_object`, each plane drawn through the one colour attachment, a clear as
@@ -70,3 +71,10 @@ read. Under lima a 2256x1504 XB24 buffer took 73 ms to create and 32 ms to free,
 stream to 8 or 9 frames a second. The buffers are now kept with their `wl_buffer`; a frame holds a
 lease on its buffer, and the compositor copies into one no frame still reads, never the two handed
 out last, which the encoder may convert again.
+
+`0011`: a stream's end set the sink before it as the default again, which PipeWire saves as the
+user's choice: a box streamed with no screen stayed silent on one plugged in later. On PipeWire
+nothing is set back after one of Sunshine's own null sinks: once it is unloaded, WirePlumber returns
+to the user's last choice, or the best output. The null sink stays the saved choice, so a stream
+that keeps the host's audio on unloads the null sinks as it starts, or they would take it. A sink
+from the configuration is still set back, as is any on real PulseAudio.
