@@ -30,9 +30,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **`u-boot-one` routes every 64-bit Rockchip SoC**, the owner's ask 2026-12-23: mainline has
       generic defconfigs for the RK3328, RK3399, RK3568 (RK3566 too), RK3576 and RK3588, and rkbin a
       BL31 for each. Waits on the owner: how the router tells A55 SoCs apart (an A55 has no
-      `CBAR_EL1`; the L3's size can), whether a row whose registers were not read on a box goes in,
-      and whether boxes whose factory loader loads `trust.img` and `uboot.img`, not a FIT, get a
-      card. The RK32xx are out, 32-bit (the owner, 2026-12-23).
+      `CBAR_EL1`; its DSU's `CLUSTERCFR_EL1` can), whether a row whose registers were not read on a
+      box goes in, and whether boxes whose factory loader loads `trust.img` and `uboot.img`, not a
+      FIT, get a card. The RK32xx are out, 32-bit (the owner, 2026-12-23).
 - [ ] **`./build.sh image unified`, a card for every RK3528 box**: no board's files; the
       `rk35xx-next2` kernel, every radio's firmware, `u-boot-one`'s Rockchip FIT at sectors 16384
       and 20480, the rules blob in `/boot/dtx`, an extlinux entry with no tree line, so it boots the

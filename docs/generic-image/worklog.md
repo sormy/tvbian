@@ -405,6 +405,11 @@ The router keys a SoC on the boot core's `MIDR_EL1` and `CBAR_EL1`. Read from Ar
   on a box; until then two A53 SoCs could read the same value, 0 included.
 - No ID common to every Rockchip SoC exists to read instead: OTP and `GRF_CHIP_ID` sit at a
   different address on each, and `SMCCC_ARCH_SOC_ID` asks BL31, which the router starts.
-- On an A55 the cluster tells the SoCs apart through architected registers: the L3's size from
-  `CLIDR_EL1` and `CCSIDR_EL1` (512 KiB on the RK3566/RK3568, 3 MiB on the RK3588).
+- The L3's size (`CLIDR_EL1`, `CCSIDR_EL1`) is no key: the owner's call, 2026-12-23, as a cache can
+  be configured or fused smaller than the datasheet's.
+- An A55 sits in a DSU, whose `CLUSTERCFR_EL1` (`S3_0_C15_C3_0`, DSU TRM r4p0 B1.7) is read-only and
+  "contains details of the hardware configuration of the cluster": the number of cores in [2:0],
+  PEs, bus interface, ECC, L3 present. Mainline's trees put four cores in the RK3566/RK3568 cluster
+  (`cpu@0`–`cpu@300`) and eight in the RK3588's (`cpu@0`–`cpu@700`, the A76s included), so [2:0]
+  should read `0b011` and `0b111`; both are read on a box before a row goes in.
 - The Cortex-A35 (PX30, RK3326, RK3308) was not checked: its TRM was not read.
