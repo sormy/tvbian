@@ -41,6 +41,9 @@ Highest first: a tier, then its items in order of reach.
 - [ ] **HEVC 1080p60 in WebKit on `rk35xx-next2` now and then decodes nothing**: one Falkon file run
       of several, the others at full rate; GStreamer's `vah265dec` into DMA-BUF alone, 30 runs of 30
       whole.
+- [ ] **HEVC 4K60 on the M20 keeps its references in mid-play** (Low): lost once 10 s into a play,
+      with no new session, dark for half a second (6.18.70, 2026-12-23), after the fix of the losses
+      at the start.
 - [ ] **A damaged H.264 stream on `meson-gxl` recovers within a second of each fault**: the
       `va.damage.h264-*` checks run past 3.5 s on the M20 (header damage 4.7 s and no picture,
       sparse 9.5 to 18 s; clean 0.57 s), the time in `m2m_sync`'s waits, a drain and a new session
