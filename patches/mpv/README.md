@@ -12,6 +12,7 @@ its Cr at maximum. `0001` offers `r8` and `rg8` there as sampled, not rendered, 
 | `0001` | `r8` and `rg8` on GL 2.1 with `ARB_texture_rg` alone      | not sent |
 | `0002` | VA-API surfaces in the AFBC layouts the compositor offers | not sent |
 | `0003` | VA-API `wl_buffer`s kept by their memory, not by surface  | not sent |
+| `0004` | 10-bit frames shown in 10 bits while a plane takes them   | not sent |
 
 `0002` reads the video surface's own dmabuf feedback, not the default one, and has the decoder's
 surfaces ask for the AFBC layouts it lists for 4:2:0. When they change, the decoder starts anew from
@@ -20,3 +21,8 @@ back to software. Our labwc sends the offer (`patches/labwc/0003`).
 
 `0003` lets a VA driver hand out the decoder's own buffer, another for each picture of a surface, in
 place of a copy into the surface's memory: `src/va-driver` does so for the M20's decoder.
+
+`0004`: mpv asks once, as it starts, which formats the compositor takes, and narrows a 10-bit film
+to 8 bits for good where the GPU cannot draw it. It now asks again as the video surface's feedback
+changes, and the output chain starts or stops converting; the decoder goes on. Our labwc offers NV15
+while the video is on a plane (`patches/labwc/0007`).

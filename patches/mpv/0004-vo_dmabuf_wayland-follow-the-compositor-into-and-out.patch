@@ -1,0 +1,192 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 06:28:34 -0500
+Subject: [PATCH] vo_dmabuf_wayland: follow the compositor into and out of 10
+ bits
+
+Which formats a hwdec's frames may have was probed once, as the VO
+starts. A compositor whose GPU cannot draw 10-bit video lists it only for
+a surface that a display plane shows, once it is there, so its frames
+went on being narrowed to 8 bits for good.
+
+Probe the same formats again as the surface's feedback changes, and have
+the output chain look anew at whether it converts. The decoder goes on.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ player/playloop.c             |  3 +++
+ video/hwdec.h                 |  7 ++++++
+ video/out/hwdec/hwdec_vaapi.c | 42 ++++++++++++++++++++++++++++++++---
+ video/out/vo.h                |  4 +++-
+ video/out/vo_dmabuf_wayland.c | 18 +++++++++++++--
+ 5 files changed, 68 insertions(+), 6 deletions(-)
+
+diff --git a/player/playloop.c b/player/playloop.c
+index 23b12e6..c6048be 100644
+--- a/player/playloop.c
++++ b/player/playloop.c
+@@ -891,6 +891,9 @@ static void handle_vo_events(struct MPContext *mpctx)
+         mp_notify(mpctx, MP_EVENT_AMBIENT_LIGHTING_CHANGED, NULL);
+     if (events & VO_EVENT_HWDEC_LAYOUTS)
+         mp_reinit_video_decoder(mpctx);
++    // Convert the frames, or stop converting them.
++    if (events & VO_EVENT_HWDEC_FORMATS && mpctx->vo_chain)
++        mp_output_chain_set_vo(mpctx->vo_chain->filter, mpctx->vo_chain->vo);
+ }
+ 
+ static void handle_sstep(struct MPContext *mpctx)
+diff --git a/video/hwdec.h b/video/hwdec.h
+index c83d207..843c017 100644
+--- a/video/hwdec.h
++++ b/video/hwdec.h
+@@ -36,6 +36,13 @@ struct mp_hwdec_ctx {
+     // Private data for try_upload.
+     void *try_upload_priv;
+ 
++    // Check supported_formats again, once the VO takes other formats than before.
++    // Return whether they changed. NULL if they never do.
++    bool (*refresh_formats)(void *p);
++
++    // Private data for refresh_formats.
++    void *refresh_formats_priv;
++
+     // Getter for conversion filter description, or NULL.
+     // This will be used for hardware conversion of frame formats.
+     // If available the talloc allocated mp_conversion_filter is returned,
+diff --git a/video/out/hwdec/hwdec_vaapi.c b/video/out/hwdec/hwdec_vaapi.c
+index 45ecd53..2fe55f2 100644
+--- a/video/out/hwdec/hwdec_vaapi.c
++++ b/video/out/hwdec/hwdec_vaapi.c
+@@ -102,12 +102,15 @@ static VADisplay *create_native_va_display(struct ra *ra, struct mp_log *log)
+ }
+ 
+ static void determine_working_formats(struct ra_hwdec *hw);
++static bool refresh_formats(void *priv);
+ 
+ struct priv_owner {
+     struct mp_vaapi_ctx *ctx;
+     VADisplay *display;
+-    int *formats;
+-    bool probing_formats; // temporary during init
++    int *formats; // a new list each time, as the player may read the old one
++    enum AVPixelFormat *candidates; // what the driver can hold, to probe again
++    int num_candidates;
++    bool probing_formats; // temporary while probing
+ 
+     struct dmabuf_interop dmabuf_interop;
+ };
+@@ -221,6 +224,8 @@ static int init(struct ra_hwdec *hw)
+     p->ctx->hwctx.try_upload = try_format_upload;
+     p->ctx->hwctx.try_upload_priv = p;
+     p->ctx->hwctx.driver_name = hw->driver->name;
++    p->ctx->hwctx.refresh_formats = refresh_formats;
++    p->ctx->hwctx.refresh_formats_priv = hw;
+     p->ctx->hwctx.get_conversion_filter = get_conversion_filter_desc;
+     p->ctx->hwctx.conversion_config = hwconfig;
+     hwdec_devices_add(hw->devs, &p->ctx->hwctx);
+@@ -528,8 +533,10 @@ static void try_format_config(struct ra_hwdec *hw, AVVAAPIHWConfig *hwconfig)
+     }
+ 
+     for (int n = 0; fmts &&
+-                    fmts[n] != AV_PIX_FMT_NONE; n++)
++                    fmts[n] != AV_PIX_FMT_NONE; n++) {
++        MP_TARRAY_APPEND(p, p->candidates, p->num_candidates, fmts[n]);
+         try_format_pixfmt(hw, fmts[n]);
++    }
+ 
+ err:
+     av_hwframe_constraints_free(&fc);
+@@ -537,6 +544,35 @@ err:
+     av_free(fmts);
+ }
+ 
++static bool same_formats(const int *a, const int *b)
++{
++    int n = 0;
++    while (a[n] && a[n] == b[n])
++        n++;
++    return a[n] == b[n];
++}
++
++static bool refresh_formats(void *priv)
++{
++    struct ra_hwdec *hw = priv;
++    struct priv_owner *p = hw->priv;
++    int *old = p->formats;
++
++    p->formats = NULL;
++    p->probing_formats = true;
++    for (int n = 0; n < p->num_candidates; n++)
++        try_format_pixfmt(hw, p->candidates[n]);
++    p->probing_formats = false;
++
++    if (!p->formats || same_formats(p->formats, old)) {
++        talloc_free(p->formats);
++        p->formats = old;
++        return false;
++    }
++    p->ctx->hwctx.supported_formats = p->formats;
++    return true;
++}
++
+ static void determine_working_formats(struct ra_hwdec *hw)
+ {
+     struct priv_owner *p = hw->priv;
+diff --git a/video/out/vo.h b/video/out/vo.h
+index 460eda7..4d87282 100644
+--- a/video/out/vo.h
++++ b/video/out/vo.h
+@@ -54,11 +54,13 @@ enum {
+ 
+     // The VO takes hwdec frames in other layouts than before
+     VO_EVENT_HWDEC_LAYOUTS              = 1 << 9,
++    // The VO takes hwdec frames in other formats than before
++    VO_EVENT_HWDEC_FORMATS              = 1 << 10,
+ 
+     // Set of events the player core may be interested in.
+     VO_EVENTS_USER = VO_EVENT_RESIZE | VO_EVENT_WIN_STATE | VO_EVENT_DPI |
+                      VO_EVENT_INITIAL_UNBLOCK | VO_EVENT_FOCUS | VO_EVENT_AMBIENT_LIGHTING_CHANGED |
+-                     VO_EVENT_HWDEC_LAYOUTS,
++                     VO_EVENT_HWDEC_LAYOUTS | VO_EVENT_HWDEC_FORMATS,
+ };
+ 
+ enum mp_voctrl {
+diff --git a/video/out/vo_dmabuf_wayland.c b/video/out/vo_dmabuf_wayland.c
+index 9e9e269..f4dd51b 100644
+--- a/video/out/vo_dmabuf_wayland.c
++++ b/video/out/vo_dmabuf_wayland.c
+@@ -783,6 +783,16 @@ static bool update_hwdec_layouts(struct vo *vo)
+     return changed;
+ }
+ 
++// Return whether the hwdec's frames may now be in other formats, as 10-bit ones
++// that only a plane takes.
++static bool update_hwdec_formats(struct vo *vo)
++{
++    struct mp_hwdec_ctx *hwdec = hwdec_devices_get_by_imgfmt_and_type(
++        vo->hwdec_devs, IMGFMT_VAAPI, AV_HWDEVICE_TYPE_VAAPI);
++    return hwdec && hwdec->refresh_formats &&
++           hwdec->refresh_formats(hwdec->refresh_formats_priv);
++}
++
+ static int control(struct vo *vo, uint32_t request, void *data)
+ {
+     struct priv *p = vo->priv;
+@@ -803,8 +813,12 @@ static int control(struct vo *vo, uint32_t request, void *data)
+         resize(vo);
+     if (events & VO_EVENT_EXPOSE)
+         vo->want_redraw = true;
+-    if (events & VO_EVENT_HWDEC_LAYOUTS && !update_hwdec_layouts(vo))
+-        events &= ~VO_EVENT_HWDEC_LAYOUTS;
++    if (events & VO_EVENT_HWDEC_LAYOUTS) {
++        if (update_hwdec_formats(vo))
++            events |= VO_EVENT_HWDEC_FORMATS;
++        if (!update_hwdec_layouts(vo))
++            events &= ~VO_EVENT_HWDEC_LAYOUTS;
++    }
+     vo_event(vo, events);
+ 
+     return ret;
+-- 
+2.56.1
+
