@@ -75,11 +75,18 @@ takes seconds on the box.
     kept its clip, which `CanHandleCandidate` refuses, so a video scrolled one pixel out of view was
     drawn by the GPU, black where it was in AFBC, which the Mali-450 cannot sample. Every NV12 and
     P010 candidate is now cut.
+15. **Nothing redrawn for what an opaque layer hides.** cc skips drawing what lies under an opaque
+    layer, yet counts its damage, so a page animating behind its full-screen video redraws the whole
+    screen: YouTube fades its ambient light in 15 steps a second, each some 60 ms of the Mali-450.
+    `DamageTracker::UpdateDamageTracking` visits layers back to front; it now drops the damage
+    gathered so far as it reaches a layer that wholly covers it: opaque by its frames, on its
+    target's own effect, upright, not 3D sorted. A copy or a cached pass keeps its damage. Where the
+    layer leaves bars, or in a window, the light is seen and redraws as before.
 
 Each binary patch has its source form in `patches/`, against Chromium's tree at the release
 `patch.py` targets: `0001` is patch 3's, the form sent upstream; `0002` is patch 8's, `0003` patch
-9's, `0004` patch 11's, `0005` patch 12's, `0006` patch 13's, `0007` patch 14's; the last three were
-never compiled. Patches 1, 2, 4 to 7 and 10 have none yet.
+9's, `0004` patch 11's, `0005` patch 12's, `0006` patch 13's, `0007` patch 14's, `0008` patch 15's;
+the last four were never compiled. Patches 1, 2, 4 to 7 and 10 have none yet.
 
 ## Use
 
@@ -126,11 +133,13 @@ Each site is found from anchors that survive a rebuild:
 | 7     | `mov w0, #kFailMaskFilterNotSupported` beside a `b`, and the `b.ne` testing the mask bit   |
 | 14    | a call of patch 7's function; the `tbnz`, `cbz` past the clip to `mov w8, #3`              |
 | 9     | `mov w8, #0x101; strh w8, [x0, …]` before the tracker's 0.3f, `mov x8, #0x999a; movk …`    |
+| 15    | the loop's seven words from a layer's target to its tracker; `OcclusionTracker`'s own test |
 
 Struct offsets (the clip, the display rect) are read from the function's own loads. Patch 3's cave
 goes in the longest run of zero words in `.text`, the alignment before V8's embedded blob, once no
-branch is found to land in it. The `brk #0; hlt #0` runs that look like padding elsewhere are the
-targets of failed `CHECK`s.
+branch is found to land in it, and patch 15's after it, which its site is too far from to branch to:
+the three zero words between two functions nearer by jump on. The `brk #0; hlt #0` runs that look
+like padding elsewhere are the targets of failed `CHECK`s.
 
 | Debian build               | Result                                               |
 | -------------------------- | ---------------------------------------------------- |

@@ -29,6 +29,8 @@ found exactly once, or nothing is written.
 13. VP9Decoder::Decode takes a frame its parser refuses as fatal; before the first key frame, skip one that is none.
 14. OverlayCandidateFactory::FromTextureQuad cuts a clipped candidate to its visible part, which a plane can show, only
    for protected video: cut every one, or CanHandleCandidate refuses a video a pixel out of view.
+15. cc draws nothing that lies wholly behind an opaque layer, yet counts its damage: a page animating behind its
+   full-screen video redraws the screen for nothing. DamageTracker::UpdateDamageTracking drops such damage.
 """
 
 import mmap
@@ -109,10 +111,57 @@ MOV_W1_UNSUPPORTED_CODEC = 0x52801921  # mov w1, #DecoderStatus::Codes::kUnsuppo
 LOG_FILE_REGISTER = 1  # a log line's source file, its second argument
 BLOCK_REACH = 12  # words from a block's start to its log line, and from there to its status
 R_AARCH64_RELATIVE = 1027
-EQ, MI, HI, GT = 0x0, 0x4, 0x8, 0xC
+EQ, MI, HI, LT, GT = 0x0, 0x4, 0x8, 0xB, 0xC
 B_REACH, B_COND_REACH = 1 << 27, 1 << 20
 FUNCTION_SEARCH_LIMIT = 4096
-CLIP_CAVE_LENGTH = 33
+CLIP_CAVE_LENGTH, HIDDEN_CAVE_LENGTH = 33, 74
+STONE_LENGTH = 3
+BTI_C, BLR_X16, ADD_X16_X16 = 0xD503245F, 0xD63F0200, 0x91000210
+CBZ_W8_ANY, CBNZ_W0_ANY = 0x34000008, 0x35000000
+# UpdateDamageTracking, a layer at a time: its target's tracker, unless it is the HUD's layer
+LAYER_VISIT = [
+    (0xFFE0FFFF, 0xAA0003E0),  # mov x0, xLayer
+    (0xFC000000, 0x94000000),  # bl LayerImpl::render_target
+    (0xFFC0001F, 0xF9400008),  # ldr x8, [xTree, #hud_layer_]
+    (0xFFFFFC1F, 0xEB08001F),  # cmp xLayer, x8
+    (0xFF00001F, 0x54000000),  # b.eq
+    (0xFFFFFC00, 0xB9400800),  # ldr wId, [xLayer, #8]
+    (0xFFC003E0, 0xF9400000),  # ldr xTracker, [x0, #damage_tracker_]
+]
+# LayerImpl::VisibleOpaqueRegion
+VISIBLE_OPAQUE = [
+    (0xFFFFFFFF, BTI_C),
+    (0xFFC003FF, 0x39400009),  # ldrb w9, [x0, #contents_opaque_'s byte]
+    (0xFF00001F, 0x37000009),  # tbnz w9, #contents_opaque_
+    (0xFFFFFFFF, 0xA9007D1F),  # stp xzr, xzr, [x8]
+    (0xFFFFFFFF, RET),
+    (0xFFC003FF, 0x91000009),  # add x9, x0, #visible_layer_rect
+]
+# LayerImpl::GetSortingContextId, up to its transform tree's nodes, and its end so many words on
+SORTING_CONTEXT = [
+    (0xFFFFFFFF, BTI_C),
+    (0xFFC003FF, 0xF9400008),  # ldr x8, [x0, #layer_tree_impl_]
+    (0xFFE0001F, 0xD280000A),  # mov x10, #
+]
+SORTING_CONTEXT_LOAD = 18
+LDR_W0_X8_MASK, LDR_W0_X8 = 0xFFC003FF, 0xB9400100
+# RenderSurfaceImpl::CopyOfOutputRequired: its effect node's index, then two of the node's flags
+COPY_REQUIRED = [
+    (0xFFFFFFFF, BTI_C),
+    (0xFFC003FF, 0xB9400008),  # ldr w8, [x0, #effect_tree_index_]
+    (0xFFFFFFFF, 0x3100051F),  # cmn w8, #1
+]
+TST_TWO_FLAGS_MASK, TST_TWO_FLAGS = 0xFFFFFC1F, 0x7200041F  # tst wN, #3
+FLAGS_SEARCH, VISIT_SEARCH, TRANSFORM_SEARCH, TRACKER_SEARCH = 28, 60, 24, 600
+LDRB_W8_MASK, LDRB_W8 = 0xFFC003FF, 0x39400008
+TBZ_W8_BIT6_MASK, TBZ_W8_BIT6 = 0xFFF8001F, 0x36300008
+ADD_X8_MASK, ADD_X8 = 0xFFC0001F, 0x91000008
+LDR_W9_X0_MASK, LDR_W9_X0 = 0xFFC003FF, 0xB9400009
+LDRB_MASK, LDRB = 0xFFC00000, 0x39400000
+# LayerImpl's flags in declaration order, from contents_opaque_: draws_content_, contributes_to_drawn_…
+DRAWS_CONTENT_AFTER_OPAQUE, CONTRIBUTES_AFTER_OPAQUE = 3, 4
+# DamageAccumulator: is_valid_rect_, x_, y_, right_, bottom_, reasons_; contributing_surfaces_ follows
+ACCUMULATED_RECT, ACCUMULATED_REASONS, ACCUMULATOR_BYTES = 4, 20, 24
 
 
 def fail(message: str) -> NoReturn:
@@ -336,6 +385,14 @@ class Binary:
             fail(f"no constant {value.hex()}")
         return at - self.offset(start) + start
 
+    def matches(self, pattern: list[tuple[int, int]]) -> list[int]:
+        """Where each of the pattern's (mask, value) holds, a word each."""
+        length = len(self.words) - len(pattern)
+        found = np.ones(length, np.bool_)
+        for i, (mask, value) in enumerate(pattern):
+            found &= self.words[i : i + length] & mask == value
+        return [self.text + 4 * int(i) for i in np.nonzero(found)[0]]
+
     def references(self, *targets: int) -> list[int]:
         """ADRPs that, with an ADD or a load on their register, make one of targets."""
         return [
@@ -380,6 +437,23 @@ class Binary:
         if np.any((self.branch_targets >= start) & (self.branch_targets < end)):
             fail(f"a branch lands in the padding at {start:#x}")
         return start
+
+
+def stepping_stone(binary: Binary, site: int) -> int:
+    """Padding for a jump on, within a branch's reach of the site, which the caves are not: zero words
+    after a function's end that nothing branches to or reads."""
+    zeros = [(0xFFFFFFFF, 0)] * STONE_LENGTH
+    for pc in sorted(binary.matches(zeros), key=lambda pc: abs(pc - site)):
+        words = [pc + 4 * i for i in range(STONE_LENGTH)]
+        if abs(pc - site) >= B_REACH:
+            break
+        if (
+            ends_flow(binary.word(pc - 4))
+            and not np.any(np.isin(binary.branch_targets, words))
+            and not binary.references(*words)
+        ):
+            return pc
+    fail(f"no padding within reach of {site:#x}")
 
 
 def es_fallback(binary: Binary) -> Patches:
@@ -949,10 +1023,177 @@ def restart_decoder(binary: Binary) -> Patches:
     return {pc: (old, new) for pc, (old, new) in patches.items() if old != new}
 
 
+class HiddenDamage:
+    """cc::DamageTracker::UpdateDamageTracking adds up what each layer changes in its target, back to
+    front. What an opaque layer wholly hides is not drawn, as OcclusionTracker has it, so its damage is
+    dropped as that layer is reached: the call for the layer's target, before the layer's own damage is
+    added, goes through a cave."""
+
+    def __init__(self, binary: Binary) -> None:
+        visit = only(binary.matches(LAYER_VISIT), "UpdateDamageTracking's visit to a layer")
+        self.site = visit + 4
+        self.render_target = binary.callee(self.site)
+        self.layer = binary.word(visit) >> 16 & 0x1F
+        self.tracker = (binary.word(visit + 24) >> 10 & 0xFFF) * 8
+        self.stone = stepping_stone(binary, self.site)
+        self.find_flags(binary, visit)
+        self.find_accumulator(binary, visit)
+        self.effect_index = self.w_offset(
+            binary, self.render_target, LDR_W9_X0_MASK, LDR_W9_X0, "effect_tree_index_"
+        )
+        self.find_occlusion_test(binary)
+        self.sorting_context = only(
+            [
+                pc
+                for pc in binary.matches(SORTING_CONTEXT)
+                if binary.word(pc + 4 * SORTING_CONTEXT_LOAD) & LDR_W0_X8_MASK == LDR_W0_X8
+                and binary.word(pc + 4 * SORTING_CONTEXT_LOAD + 4) == RET
+            ],
+            "LayerImpl::GetSortingContextId",
+        )
+        self.copy_required = only(
+            [
+                pc
+                for pc in binary.matches(COPY_REQUIRED)
+                if any(
+                    binary.word(pc + 4 * i) & TST_TWO_FLAGS_MASK == TST_TWO_FLAGS
+                    for i in range(FLAGS_SEARCH)
+                )
+            ],
+            "RenderSurfaceImpl::CopyOfOutputRequired",
+        )
+
+    @staticmethod
+    def w_offset(binary: Binary, start: int, mask: int, value: int, what: str) -> int:
+        return (binary.word(find(binary, start, VISIT_SEARCH, mask, value, what)) >> 10 & 0xFFF) * 4
+
+    def find_flags(self, binary: Binary, visit: int) -> None:
+        """The loop skips a layer that contributes to nothing drawn, then asks for its target's index."""
+        opaque = only(binary.matches(VISIBLE_OPAQUE), "LayerImpl::VisibleOpaqueRegion")
+        bit = binary.word(opaque + 8) >> 19 & 0x1F
+        self.flags = binary.word(opaque + 4) >> 10 & 0xFFF
+        self.opaque_and_drawn = 1 << bit | 1 << bit + DRAWS_CONTENT_AFTER_OPAQUE
+        self.visible_rect = binary.word(opaque + 20) >> 10 & 0xFFF
+        skips = [
+            pc
+            for pc in range(visit - 4 * VISIT_SEARCH, visit, 4)
+            if binary.word(pc) & LDRB_W8_MASK == LDRB_W8 | self.layer << 5
+            and binary.word(pc) >> 10 & 0xFFF == self.flags
+            and binary.word(pc + 4) & TBZ_W8_BIT6_MASK == TBZ_W8_BIT6
+        ]
+        skip = only(skips, "a layer that contributes to nothing")
+        if bit + CONTRIBUTES_AFTER_OPAQUE != 6:
+            fail("LayerImpl's flags moved")
+        self.target_effect_index = next_calls(binary, skip, 1)[0]
+
+    def find_accumulator(self, binary: Binary, visit: int) -> None:
+        """damage_for_this_update_, whose reasons_ and is_valid_rect_ are read as a layer's are added."""
+        register = binary.word(visit + 24) & 0x1F
+        loads = [
+            pc
+            for pc in range(visit, visit + 4 * TRACKER_SEARCH, 4)
+            if all(binary.word(pc + i) & LDRB_MASK == LDRB for i in (0, 4))
+            and all(binary.word(pc + i) >> 5 & 0x1F == register for i in (0, 4))
+        ]
+        found = {
+            valid
+            for reasons, valid in (
+                (binary.word(pc) >> 10 & 0xFFF, binary.word(pc + 4) >> 10 & 0xFFF) for pc in loads
+            )
+            if reasons - valid == ACCUMULATED_REASONS
+        }
+        self.accumulator = only(sorted(found), "damage_for_this_update_")
+
+    def find_occlusion_test(self, binary: Binary) -> None:
+        """OcclusionTracker::MarkOccludedBehindLayer copies the layer's transform, asks whether it keeps
+        rects upright, then for the target, and later maps the opaque rect inward."""
+        tests = [
+            (call, copy)
+            for call in sorted(binary.calls_to(self.render_target))
+            if is_bl(binary.word(call - 12)) and binary.word(call - 8) & 0xFFF8001F == 0x36000000
+            for copy in range(call - 4 * TRANSFORM_SEARCH, call, 4)
+            if binary.word(copy) & ADD_X8_MASK == ADD_X8
+            and binary.word(copy) >> 5 & 0x1F == binary.word(call - 4) >> 16 & 0x1F  # the layer
+        ]
+        target, copy = only(tests, "OcclusionTracker's transform test")
+        self.upright = binary.callee(target - 12)
+        self.transform = binary.word(copy) >> 10 & 0xFFF
+        last = max(call for call in binary.calls_to(self.render_target) if 0 <= call - target < 200)
+        self.map_enclosed = next_calls(binary, last + 4, 2)[1]
+
+    def cave(self, at: int) -> list[int]:
+        code: list[int] = []
+        leave = at + 4 * (HIDDEN_CAVE_LENGTH - 5)
+        rect = self.accumulator + ACCUMULATED_RECT
+
+        def pc() -> int:
+            return at + 4 * len(code)
+
+        def call(function: int) -> None:
+            code.extend([adrp(pc(), 16, function), ADD_X16_X16 | (function & 0xFFF) << 10, BLR_X16])
+
+        def leave_on(condition: int) -> None:
+            code.append(b_cond(pc(), leave, condition))
+
+        code += [BTI_C, 0xA9BD7BFD, 0x910003FD]  # stp x29, x30, [sp, #-0x30]!; mov x29, sp
+        code += [0xA90153F3, 0xA9025BF5, 0xAA0003F3]  # x19..x22 saved; x19 = the layer
+        call(self.render_target)
+        code += [0xAA0003F4]  # x20 = its target, the result
+        code += [0x39400268 | self.flags << 10, 0x52800009 | self.opaque_and_drawn << 5]
+        code += [0x6A28013F]  # bics wzr, w9, w8
+        leave_on(NE)
+        code += [0xF9400295 | self.tracker // 8 << 10]  # ldr x21, [x20, #damage_tracker_]
+        code += [0x394002A8 | self.accumulator << 10]  # ldrb w8, [x21, #is_valid_rect_]
+        code.append(b_cond(pc(), leave, 0) & 0x00FFFFE0 | CBZ_W8_ANY)
+        # w8..w11 = the damage's x, y, right, bottom
+        code += [0x294026A8 | rect // 4 << 15, 0x29402EAA | (rect + 8) // 4 << 15]
+        code += [0x6B0A011F, 0x7A4B1124]  # cmp w8, w10; ccmp w9, w11, #Z, ne: empty
+        leave_on(EQ)
+        code += [MOV_X0_X19]
+        call(self.target_effect_index)
+        # cmp w0, w8: the target's effect and the layer's
+        code += [0xB9400268 | self.effect_index // 4 << 10, 0x6B08001F]
+        leave_on(NE)
+        code += [MOV_X0_X19]
+        call(self.sorting_context)
+        code.append(b_cond(pc(), leave, 0) & 0x00FFFFE0 | CBNZ_W0_ANY)
+        code += [0x91000276 | self.transform << 10, 0xAA1603E0]  # x22 = x0 = the draw transform
+        call(self.upright)
+        code += [0x7200001F]  # tst w0, #1
+        leave_on(EQ)
+        code += [0xAA1603E0, 0x91000261 | self.visible_rect << 10]  # x0; x1 = visible_layer_rect
+        call(self.map_enclosed)
+        code += [0xD360FC08, 0x0B010009]  # w8 = y; w9 = x + width
+        code += [0xD360FC2A, 0x0B0A010A]  # w10 = height; w10 = y + height
+        # w11..w14 = the damage's x, y, right, bottom
+        code += [0x294032AB | rect // 4 << 15, 0x29403AAD | (rect + 8) // 4 << 15]
+        code += [0x6B00017F, 0x7A48A188]  # cmp w11, w0; ccmp w12, w8, #N, ge
+        code += [0x7A4DA128, 0x7A4EA148]  # ccmp w9, w13, #N, ge; ccmp w10, w14, #N, ge
+        leave_on(LT)
+        surfaces = self.accumulator + ACCUMULATOR_BYTES
+        code += [0xA9405AB3 | surfaces // 8 << 15]  # x19, x22 = contributing_surfaces_
+        loop = pc()
+        code += [0xEB16027F, b_cond(pc() + 4, pc() + 36, EQ), 0xF8418660]  # x0 = *x19, 24 bytes on
+        call(self.copy_required)
+        code += [0x7200001F, b_cond(pc() + 4, loop, EQ), b(pc() + 8, leave)]
+        code += [0xF80002BF | rect << 12, 0xF80002BF | rect + 8 << 12]  # stur xzr: no damage
+        code += [0xAA1403E0, 0xA94153F3, 0xA9425BF5, 0xA8C37BFD, RET]
+        assert len(code) == HIDDEN_CAVE_LENGTH
+        return code
+
+    def patches(self, binary: Binary, cave: int) -> Patches:
+        jump = [adrp(self.stone, 16, cave), ADD_X16_X16 | (cave & 0xFFF) << 10, BR_X16]
+        return {self.site: (binary.word(self.site), bl(self.site, self.stone))} | {
+            self.stone + 4 * i: (0, word) for i, word in enumerate(jump)
+        }
+
+
 def main(source: str, destination: str) -> None:
     binary = Binary(source)
     overlay = OverlayCheck(binary)
-    cave = binary.padding(CLIP_CAVE_LENGTH)
+    hidden = HiddenDamage(binary)
+    cave = binary.padding(CLIP_CAVE_LENGTH + HIDDEN_CAVE_LENGTH)
+    hidden_cave = cave + 4 * CLIP_CAVE_LENGTH
     patches = (
         es_fallback(binary)
         | sampler_limit(binary)
@@ -966,12 +1207,14 @@ def main(source: str, destination: str) -> None:
         | render_muted_audio(binary)
         | stateful_hevc(binary)
         | restart_decoder(binary)
+        | hidden.patches(binary, hidden_cave)
     )
     for pc, (instruction, _) in patches.items():
         if binary.word(pc) != instruction:
             fail(f"{pc:#x} changed under the patch")
     words = {pc: replacement for pc, (_, replacement) in patches.items()}
-    words |= {cave + 4 * i: instruction for i, instruction in enumerate(overlay.cave(cave))}
+    caves = overlay.cave(cave) + hidden.cave(hidden_cave)
+    words |= {cave + 4 * i: instruction for i, instruction in enumerate(caves)}
     shutil.copy(source, destination)
     with open(destination, "r+b") as out:
         for pc, word in words.items():
@@ -979,7 +1222,7 @@ def main(source: str, destination: str) -> None:
             out.write(struct.pack("<I", word))
     for pc, (instruction, replacement) in patches.items():
         print(f"{pc:#x}: {instruction:#010x} -> {replacement:#010x}")
-    print(f"cave at {cave:#x}, {CLIP_CAVE_LENGTH} words")
+    print(f"cave at {cave:#x}, {len(caves)} words")
 
 
 if __name__ == "__main__":

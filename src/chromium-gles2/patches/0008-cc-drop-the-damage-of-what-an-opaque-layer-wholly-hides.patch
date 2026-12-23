@@ -1,0 +1,76 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 04:40:00 -0500
+Subject: [PATCH] cc: drop the damage of what an opaque layer wholly hides
+
+A layer changing behind an opaque one damages their target though nothing
+under the opaque one is drawn. A page that animates behind its full-screen
+video, as YouTube's ambient light, so redraws the whole screen at each step:
+on a small GPU that takes the video's frames.
+
+Layers are visited back to front, so as an opaque layer is reached, the
+damage gathered so far is what lies under it: drop it where the layer covers
+all of it, by OcclusionTracker's conditions. Uncovering damages the layer's
+old rect as ever. Keep it where a copy or a cached pass needs it.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/cc/trees/damage_tracker.cc
++++ b/cc/trees/damage_tracker.cc
+@@ -143,6 +143,7 @@
+     // whole frame and (b) we don't want HUD layer damage to be shown by the
+     // HUD damage rect visualization.
+     if (layer != layer_tree_impl->hud_layer()) {
++      target_surface->damage_tracker()->DropDamageHiddenBy(layer);
+       target_surface->damage_tracker()->AccumulateDamageFromLayer(
+           layer, id_to_render_surface_map);
+     }
+@@ -382,6 +383,36 @@
+   return damage;
+ }
+ 
++void DamageTracker::DropDamageHiddenBy(const LayerImpl* layer) {
++  // As OcclusionTracker::MarkOccludedBehindLayer(): what an opaque layer hides
++  // is not drawn. A layer on its target's own effect node has no opacity, blend
++  // mode, mask or filter between the two.
++  if (!layer->contents_opaque() || !layer->draws_content() ||
++      layer->Is3dSorted() ||
++      layer->effect_tree_index() != layer->render_target_effect_tree_index() ||
++      !layer->DrawTransform().NonDegeneratePreserves2dAxisAlignment()) {
++    return;
++  }
++
++  gfx::Rect hidden_damage;
++  if (!damage_for_this_update_.GetAsRect(&hidden_damage) ||
++      hidden_damage.IsEmpty() ||
++      !MathUtil::MapEnclosedRectWith2dAxisAlignedTransform(
++           layer->DrawTransform(), layer->visible_layer_rect())
++           .Contains(hidden_damage)) {
++    return;
++  }
++
++  // A copy or a cached pass needs its surface's damage though it is hidden.
++  for (const auto& contributing_surface : contributing_surfaces_) {
++    if (contributing_surface.render_surface->CopyOfOutputRequired()) {
++      return;
++    }
++  }
++
++  damage_for_this_update_ = DamageAccumulator();
++}
++
+ void DamageTracker::AccumulateDamageFromLayer(
+     LayerImpl* layer,
+     ViewTransitionElementResourceIdToRenderSurfaceMap&
+--- a/cc/trees/damage_tracker.h
++++ b/cc/trees/damage_tracker.h
+@@ -124,6 +124,9 @@
+ 
+   // These helper functions are used only during UpdateDamageTracking().
+   void PrepareForUpdate();
++  // Layers are visited back to front: drops the damage gathered so far where
++  // |layer| hides all of it.
++  void DropDamageHiddenBy(const LayerImpl* layer);
+   // view_transition_content_surface corresponds to the render surface which
+   // produces content drawn by a ViewTransitionContentLayer. Must be provided if
+   // layer has a valid view transition resource id.
