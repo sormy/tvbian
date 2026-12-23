@@ -895,3 +895,323 @@ reason = "the dw-hdmi HPD rework, ported to our tree, makes the M20's boot flap 
 [[declined]]
 subject = "FROMLIST(v1): drm/meson: dw-hdmi: Use dw_hdmi_schedule_hpd_work() helper"
 reason = "the dw-hdmi HPD rework, ported to our tree, makes the M20's boot flap worse: 30 greeter exits, page flips refused from commit 66 (errno 22), against 0 and none without it on 7.3.10 (2026-12-19)"
+
+[[declined]]
+subject = "of: property: Fix allwinner,sram dependency on H616 and H618"
+reason = "our fw_devlink allwinner,sram parser (tvbian/allwinner/of-property-fw_devlink-Support-allwinner-sram-links.patch) walks up to the node on the simple bus, so H616 nesting resolves"
+
+[[declined]]
+subject = "drv:net:stmmac:dwmac-sun8i: second EMAC clock register"
+reason = "tvbian/allwinner/0708 gives the H616 EMAC1 its 0x34 clock register by the allwinner,sun50i-h616-emac1 compatible our trees use"
+
+[[declined]]
+subject = "Feature/sunxi mainline stmmac ac300 (#9952)"
+reason = "superseded by ours: tvbian/allwinner/0721 drives the AC200/AC300 EPHY by the posted ethernet-phy-package binding"
+
+[[declined]]
+subject = "Feature/sunxi mainline stmmac ac300 (#9952)"
+reason = "superseded by ours: EMAC1 via 0708 plus the 0721 EPHY package; its chip-ID MAC breaks our rule that U-Boot sets the SoC's Ethernet address"
+
+[[declined]]
+subject = "drv:mmc:host:sunxi-mmc Disable DDR52 mode on all A20 based boards"
+reason = "the A20 machine never matches an arm64 kernel; olimex,a64-olinuxino-2ge8g is a board only Armbian's dt_64 carries, not in 7.3"
+
+[[declined]]
+subject = "mmc/host/sunxi-mmc: Fix H6 emmc"
+reason = "LibreELEC 0014 already keeps HS DDR off allwinner,sun50i-h6-emmc; the H6 tree falls back to sun50i-a64-emmc, so no match entry is needed"
+
+[[declined]]
+subject = "drm/sun4i: Support taking over display pipeline state from p-boot"
+reason = "needs p-boot, the PinePhone boot loader, to hand its state in /chosen; hardcodes a 720x1440 panel in core fbdev"
+
+[[declined]]
+subject = "backlight: pwm_bl: Allow to change lth_brightness via sysfs"
+reason = "a private sysfs attribute and an undocumented lth-brightness DT property no upstream binding has: no private uAPI"
+
+[[declined]]
+subject = "clk: sunxi-ng: sun50i-a64: Switch parent of MIPI-DSI to periph0(1x)"
+reason = "built on the p-boot /chosen check declined above; a raw register poke at CCU probe where the board tree's assigned-clock-parents on dsi-dphy does it"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sunxi-h3-h5: Add hdmi sound card"
+reason = "LibreELEC 0506 adds the H3/H5 hdmi_sound card (sun8i-a83t-hdmi-audio on i2s2)"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sun8i-r40: Add hdmi sound card"
+reason = "32-bit arch/arm only: nothing our arm64 kernel builds (LibreELEC 0512 carries an R40 card anyway)"
+
+[[declined]]
+subject = "arm64: dts: allwinner: sun50i-h6: Add hdmi sound card"
+reason = "LibreELEC 0507 adds the H6 hdmi_sound card on i2s1"
+
+[[declined]]
+subject = "arm64: dts: allwinner: sun50i-a64: Add hdmi sound card"
+reason = "LibreELEC 0507 adds the A64 hdmi_sound card on i2s2"
+
+[[declined]]
+subject = "arm64: dts: allwinner: sun50i-h6-orangepi-3: Enable ethernet"
+reason = "LibreELEC 0613 enables the Orange Pi 3 EMAC with the same regulators and PHY reset (rgmii-txid, its own delays)"
+
+[[declined]]
+subject = "arm64: dts: allwinner: Move nodes to avoid merge conflicts"
+reason = "no functional change: reorders megous' own sound_hdmi and emac nodes, which we carry from LibreELEC in other places"
+
+[[declined]]
+subject = "drm/sun4i: Add planes driver"
+reason = "LibreELEC 0205 adds the same DE33 shared plane driver (sun50i_planes.c)"
+
+[[declined]]
+subject = "drm/sun4i: switch DE33 to new bindings"
+reason = "LibreELEC 0207 switches the DE33 mixer to the split plane bindings"
+
+[[declined]]
+subject = "sun50i-h616: HDMI audio clocking and analog LINEOUT half-rate"
+reason = "built on Armbian's vendor sound/soc/sunxi_v2 AHUB, which we do not carry; dropping pll-audio-hs's post-divider would retune the clock tree our LibreELEC sun50i-h616-ahub (0518/0519/0522) is set to"
+
+[[declined]]
+subject = "media: cedrus: Implement AFBC YUV420 formats for H265"
+reason = "LibreELEC 0066 implements AFBC YUV420 output for H.265 (cedrus_dec.c, cedrus_dec_h265.c)"
+
+[[declined]]
+subject = "drm/sun4i: support the H3 and H5 TV encoders"
+reason = "LibreELEC 0275 adds the H3/H5 TV encoder quirks, mixer1 config and DCSC RGB-to-YUV"
+
+[[declined]]
+subject = "ARM: dts: sunxi: h3: describe the TV encoder pipeline"
+reason = "LibreELEC 0275 describes mixer1, tcon1 and the TV encoder in sunxi-h3-h5.dtsi and sun8i-h3.dtsi"
+
+[[declined]]
+subject = "clk: sunxi-ng: h3: add the TVE clock"
+reason = "LibreELEC 0275 models tve_clk at 0x120 with the fixed post-divider of 16"
+
+[[declined]]
+subject = "drm/sun4i: add A523 DE33 RCQ display engine and HDMI PHY"
+reason = "a second DE33 stack (sun55i_de.c, own RCQ, TEMP module-parameter knobs) beside the sun8i_rdma RCQ our DE33 runs, changing the shared vblank_quirk; our A523 tree has no display nodes; its 4 GiB IOMMU fold is ours already"
+
+[[declined]]
+subject = "drm/sun4i: sun55i_de: keep overlay and cursor planes in sync"
+reason = "a fix to sun55i_de.c, which only Armbian's A523 display stack (declined) adds"
+
+[[declined]]
+subject = "drm/sun4i: sun55i: honor the pixel blend mode on the RCQ path"
+reason = "a fix to sun55i_de.c, which only Armbian's A523 display stack (declined) adds"
+
+[[declined]]
+subject = "drm/sun4i: sun55i: honor plane alpha and the primary blend mode on the RCQ path"
+reason = "a fix to sun55i_de.c, which only Armbian's A523 display stack (declined) adds"
+
+[[declined]]
+subject = "drm/sun4i: sun55i: reload the primary VSU attr block on page flips"
+reason = "a fix to sun55i_de.c, which only Armbian's A523 display stack (declined) adds"
+
+[[declined]]
+subject = "drm/sun4i: Add pixel blend mode property to DE2/DE3 mixer planes"
+reason = "tvbian/allwinner/0295 adds the pixel blend mode property to the DE2/DE3/DE33 mixer planes"
+
+[[declined]]
+subject = "drm/sun4i: backend: support async page flips"
+reason = "the DE1 backend (DRM_SUN4I_BACKEND depends on ARM) drives only 32-bit SoCs: nothing our arm64 kernel builds"
+
+[[declined]]
+subject = "drm/sun4i: tcon: support the TV encoder as VGA output on A10/A20"
+reason = "A10/A20 only, 32-bit SoCs our arm64 kernels never run; the TCON1 mux it adds binds no arm64 tree"
+
+[[declined]]
+subject = "drm/sun4i: tv: add VGA output for A10/A20"
+reason = "A10/A20 only, 32-bit SoCs our arm64 kernels never run; it reworks sun4i_tv.c our H616 TV encoder (0089) shares"
+
+[[declined]]
+subject = "drivers: pwm: Add pwm-sunxi-enhance driver for h616"
+reason = "superseded by ours: LibreELEC 0713 drives the H616 PWM in mainline's pwm-sun20i (allwinner,sun50i-h616-pwm), the driver our tree binds"
+
+[[declined]]
+subject = "sound:soc:sunxi: Provoke the early load of sun8i-codec-analog"
+reason = "a link-order workaround naming no fault; ASoC defers the codec card until its analog controls register"
+
+[[declined]]
+subject = "phy: sun4i-usb: keep VBUS off after unbind and fix OTG role changes"
+reason = "breaks ours: on dual-route SoCs (H3 to H616) it drops every phy_set_mode but host-on-host, swallowing the same-mode call sunxi_musb_recover() makes to force a session end, which our role-switch set_mode keeps"
+
+[[declined]]
+subject = "drm/panel: add a generic MIPI-DSI/DPI panel driver"
+reason = "carried as armbian/allwinner/drv-drm-panel-add-generic-mipi-dsi-dpi-spi-panel-driver.patch; its only difference is the orientation call our sun4i-rgb orientation patch removes"
+
+[[declined]]
+subject = "media: videobuf2: Fix dmabuf cache sync/flush in dma-contig"
+reason = "tvbian/common/media-videobuf2-dma-contig-dmabuf-cpu-access-sync.patch syncs non-coherent dma-contig dmabufs in begin/end_cpu_access"
+
+[[declined]]
+subject = "media: cedrus: allow cache hints on the A523 CAPTURE queue"
+reason = "tvbian/allwinner/0813 sets allow_cache_hints on every variant's CAPTURE queue (cedrus_context.c)"
+
+[[declined]]
+subject = "drv:staging:media:sunxi:cedrus: add H616/H618 H.264 hardware encoder"
+reason = "our encoder rewrite carries it: tvbian/allwinner/next/0072-0077 add the encoder, H.264 on the V3s and H616 and the H616 register layout"
+
+[[declined]]
+subject = "media: cedrus: Setup secondary output formats"
+reason = "tvbian/allwinner/0803 adds cedrus_dec_picture_secondary_output_set (cedrus_dec.c), which our JPEG decoder writes through"
+
+[[declined]]
+subject = "media: cedrus: Add JPEG decoder"
+reason = "tvbian/allwinner/0803 (cedrus_dec_jpeg.c), the same series ported to our reworked driver, with 0825 and 0828-0830"
+
+[[declined]]
+subject = "media: cedrus: Enable JPEG decoding in various variants"
+reason = "our decoder's limits (6000 a side, 24 MP; 6144 hangs) were measured on the H616's VE only and are global; #58 shows the A20 VE overruns the buffer on 4:2:2, so another VE gets JPEG only with its own limits measured"
+
+[[declined]]
+subject = "media: cedrus: Don't require requests for all codecs"
+reason = "cedrus_context_engine_update requires requests only for a decoder engine that does not parse its own headers (tvbian 0803)"
+
+[[declined]]
+subject = "media: cedrus: accept only 4:2:0 JPEGs on the A10/A20"
+reason = "our JPEG decoder runs on the H616 alone (#55 declined), and the A10/A20 are 32-bit SoCs no arm64 tree of ours carries"
+
+[[declined]]
+subject = "media: cedrus: request the module clock rate at every power-up on A10/A20"
+reason = "A10/A20 only: 32-bit SoCs with no VE node in any arm64 tree, so the variant never probes on our arm64 kernels"
+
+[[declined]]
+subject = "media: cedrus: A10/A20: refuse buffers outside the VE's 256 MB window"
+reason = "A10/A20 only: 32-bit SoCs with no VE node in any arm64 tree, so the variant never probes on our arm64 kernels"
+
+[[declined]]
+subject = "media: cedrus: h264 enc: keep the reference buffers in the context"
+reason = "tvbian/allwinner/next/0082 keeps the H.264 encoder's references out of OUTPUT buffers (h264_ctx->refs[])"
+
+[[declined]]
+subject = "media: cedrus: enable the H.264 encoder on the H3"
+reason = "H3 and H2+ are 32-bit SoCs our arm64 kernels never run; the patch leaves the arm64 H5 out"
+
+[[declined]]
+subject = "media: cedrus: h264 enc: refuse buffers outside the VE window"
+reason = "the window is the A10/A20's alone (#60 declined); no variant of ours sets one"
+
+[[declined]]
+subject = "media: cedrus: h264 enc: fix the frame rate in the VUI"
+reason = "tvbian/allwinner/next/0080 puts the H.264 SPS timing fields in order"
+
+[[declined]]
+subject = "media: cedrus: h264 enc: restart the stream after a failed job"
+reason = "tvbian/allwinner/next/0088 restarts the stream after a failed job"
+
+[[declined]]
+subject = "media: cedrus: h264 enc: add the A10/A20 variant"
+reason = "A10/A20 only: 32-bit SoCs with no VE node in any arm64 tree, so the variant never probes on our arm64 kernels"
+
+[[declined]]
+subject = "arm64: dts: allwinner: h6: tanix: enable Ethernet"
+reason = "libreelec/allwinner/0605 and 0607 enable the AC200 and wire its EPHY to the EMAC on the Tanix H6 boards"
+
+[[declined]]
+subject = "arm64: dts: allwinner: Enable uart1 on Orange Pi PC2"
+reason = "private: \"Useful for me\" (megous private-7.3); enabling the header UART takes GPIO pins from every PC2 user"
+
+[[declined]]
+subject = "arm64: dts: allwinner: sun50i-h6: Enable hdmi sound card on boards with hdmi"
+reason = "LibreELEC 0509 (orangepi-3) and 0510 (beelink-gs1, orangepi.dtsi, pine-h64) enable hdmi_sound + i2s1"
+
+[[declined]]
+subject = "ARM: dts: allwinner: sunxi-h3-h5: Add SCPI protocol"
+reason = "LibreELEC 0009-ARM-dts-sunxi-h3-h5-Add-SCPI-protocol carries the scpi node and sram (scpi-sram@) on H3 and H5"
+
+[[declined]]
+subject = "arm64: dts: allwinner: sun50i-a64-pinephone: Enable internal HMIC bias"
+reason = "v7.3.9 sun50i-a64-pinephone-1.0.dts has &codec_analog allwinner,internal-bias-resistor"
+
+[[declined]]
+subject = "arm64: dts: allwinner: sun50i-a64-pinephone: Set minimum backlight duty cycle to 10%"
+reason = "lth-brightness is read only by \"backlight: pwm_bl: Allow to change lth_brightness via sysfs\", declined (private DT property); dropping the brightness-levels tables without it breaks the low end"
+
+[[declined]]
+subject = "arm64: dts: allwinner: sun50i-a64-pinephone: Enable Pinephone Keyboard power manager"
+reason = "needs the ppkb-manager driver (megi,pinephone-keyboard-power-manager), Armbian sunxi-6.18 ppkb-6.18/0011, dropped for 7.3 and not carried; nothing binds the node"
+
+[[declined]]
+subject = "arm64: dts: allwinner: sun50i-a64-pinephone: Increase backlight lth-brightness to 12"
+reason = "lth-brightness is read only by the declined pwm_bl lth_brightness patch"
+
+[[declined]]
+subject = "arm64: dts: sun50i-h616: Add EMAC1 and RMII pins"
+reason = "LibreELEC 0709 adds emac1 (ethernet@5030000, \"allwinner,sun50i-h616-emac1\") and rmii_pins to sun50i-h616.dtsi"
+
+[[declined]]
+subject = "arm64: dts: allwinner: h6: Add AC200 EPHY nodes"
+reason = "LibreELEC 0604 puts the AC200 (pwm clock, mfd on i2c3, EPHY control) into sun50i-h6.dtsi"
+
+[[declined]]
+subject = "arm64: dts: allwinner: h6: add AC200 codec nodes"
+reason = "LibreELEC 0604/0615 add the AC200 codec and its ac200_sound card to sun50i-h6.dtsi"
+
+[[declined]]
+subject = "arm64: dts: allwinner: h6: enable AC200 codec"
+reason = "LibreELEC 0605/0617 and tvbian 0616 enable the AC200 codec on orangepi-3, pine-h64 and tanix-tx6-mini"
+
+[[declined]]
+subject = "Sound for H616, H618 Allwinner SOCs"
+reason = "superseded: our H616 audio is LibreELEC's audio-hub driver (sound/soc/sunxi/sun50i-h616-ahub.c, dts 0704/0705) with mainline's codec and SPDIF; this adds Armbian's BSP-style sunxi_v2 stack beside it plus an ASoC core change"
+
+[[declined]]
+subject = "arm64:dts: FIXME: a64-olinuxino add regulator audio mmc"
+reason = "self-marked FIXME, untested by its author: adds an eMMC on a fake regulator to the board without one (olinuxino-emmc.dts describes mmc2 on DCDC1/ELDO1) and comment-only duplicate nodes"
+
+[[declined]]
+subject = "arm64: dts: sun50i-a64-pinephone: Fix mailbox wifi power"
+reason = "its only functional line puts keep-power-in-suspend, an MMC host property, on &lradc where nothing reads it (rebase drift of a self-described temporary FIXME); the rest is whitespace"
+
+[[declined]]
+subject = "arm64:dts: sun50i-h5-orangepi-pc2 add spi flash"
+reason = "mainline v7.3.9 sun50i-h5-orangepi-pc2.dts already describes the flash@0 jedec,spi-nor node; the rest renames it against the binding, drops the clock to 10 MHz without a reason and hardcodes a U-Boot/env layout"
+
+[[declined]]
+subject = "h616: add keys"
+reason = "v7.3.9 sun50i-h616.dtsi has lradc@5070800 as \"allwinner,sun50i-h616-lradc\", \"allwinner,sun50i-r329-lradc\"; the r329 variant it binds is the same 3/4 divisor with clock and reset"
+
+[[declined]]
+subject = "arm64: allwinner: Add sun50i-h618-bananapi-m4-berry support"
+reason = "drops PI16, EMAC0's EPHY_CLK (pinctrl-sun50i-h616.c), from the SoC-wide ext_rgmii_pins that orangepi-zero.dtsi and longanpi-3h use, for one board (bananapi-m4-berry, in the dt_64 batch) that wires PI16 to its PHY reset; that board needs its own pin group"
+
+[[declined]]
+subject = "arm64: dts: allwinner: h616: add the cpu-sleep idle state"
+reason = "needs Armbian's TF-A 'offer CPU_SUSPEND natively' patch; our H616 BL31 is TF-A v2.14 with only the watchdog fix (uboot/sunxi-h616.conf), and its latencies are self-described estimates"
+
+[[declined]]
+subject = "arm64: dts: sun50i-h616-orangepi-zero2: Enable the AHUB DAM card"
+reason = "ahub_dam_mach is a node of Armbian's sunxi_v2 audio driver (\"Sound for H616, H618 Allwinner SOCs\", declined); our H616 audio hub (LibreELEC 0704, sun50i-h616-ahub.c) has no DAM card"
+
+[[declined]]
+subject = "arm64: dts: allwinner: h616: Give the CPU thermal zone usable trips and cooling maps"
+reason = "breaks our H616 board trees: renames the cpu_threshold/cpu_target trips that boards/x98h, tanix-tx1-v2 and h96max-h313 board-upstream.dts map and override (dtc: Label cpu_target not found)"
+
+[[declined]]
+subject = "arm64:dts: sun50i-h6.dtsi improve thermals"
+reason = "replaces mainline's H6 CPU trip (85 C, all CPUs, interrupt-driven) with an Armbian ladder from 75 C and polling; thermal policy the hardware leaves open follows mainline"
+
+[[declined]]
+subject = "arm64: dts/allwinner/sun50i-h6: Fix H6 emmc"
+reason = "superseded by ours: LibreELEC 0014-mmc-sunxi-fix-unusuable-eMMC-on-some-H6-boards keeps the a64-emmc fallback; this drops it, and without Armbian's 0503 driver entry (not carried) H6 mmc2 matches no driver"
+
+[[declined]]
+subject = "arm64:dts: sun50i-h6-orangepi-lite2 spi0, usb3phy, dwc3 enable"
+reason = "LibreELEC 0013-arm64-allwinner-h6-Enable-USB3-for-OrangePi-Lite2 adds the same vbus regulator, usb3phy and dwc3; the rest is a disabled &spi0 the dtsi already pins"
+
+[[declined]]
+subject = "arm64:dts: sun50i-h6-pine-h64 add wifi rtl8723cs"
+reason = "adds the optional Wi-Fi module to the Model A file, which Model B includes: Model B, whose own RTL8723CS mainline describes on CLDO3/ALDO1, would gain an always-on CLDO2 and the module's supplies and PM0 host-wake"
+
+[[declined]]
+subject = "arm:dts: h3-nanopi-neo Add regulator, mmc2"
+reason = "32-bit ARM only: an arch/arm H3 board tree no arm64 tree includes; our kernels build arm64"
+
+[[declined]]
+subject = "arm:dts: h3-nanopi-neo-air Add regulator camera wifi otg"
+reason = "32-bit ARM only: an arch/arm H3 board tree no arm64 tree includes; our kernels build arm64"
+
+[[declined]]
+subject = "arm:dts: sun8i-s3-pinecube enable sound codec"
+reason = "32-bit ARM only: an arch/arm S3 board tree no arm64 tree includes; our kernels build arm64"
+
+[[declined]]
+subject = "ASoC: sunxi_v2: mach: bind a DAI without streams as an aux device"
+reason = "fixes Armbian's sunxi_v2 sound stack, which we declined (our H616 audio is LibreELEC's ahub)"

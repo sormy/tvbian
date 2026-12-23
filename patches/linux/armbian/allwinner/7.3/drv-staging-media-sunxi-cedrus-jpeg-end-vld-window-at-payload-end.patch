@@ -1,0 +1,50 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Stefan Dej <meteyou@gmail.com>
+Date: Sun, 13 Dec 2026 20:54:32 +0100
+Subject: [PATCH 18/19] media: cedrus: jpeg: end the VLD window at the end of
+ the payload
+
+VE_DEC_MPEG_VLD_LEN counts from VE_DEC_MPEG_VLD_OFFSET, not from the
+start of the buffer. Programming the full payload size made the read
+window end ecs_offset bytes behind the payload, so for a truncated
+frame the VE decoded the buffer contents behind the payload into the
+last MCUs without reporting an error.
+
+Program the length of the entropy-coded data instead and reject a
+buffer that ends before the entropy-coded data starts. A truncated
+frame without EOI now ends with an error, usually through the
+watchdog, which relies on the decoder reset in the watchdog ("media:
+cedrus: reset the decoder engines after a watchdog timeout") to keep
+the VE usable. Complete frames and frames that only lack the EOI
+marker decode as before.
+
+Signed-off-by: Stefan Dej <meteyou@gmail.com>
+
+[ported to TVBian's 7.3 tree: applied to our cedrus_dec_jpeg.c, which programs VLD_LEN the same way; the empty-segment refusal without a log line, as our other JPEG refusals]
+---
+ drivers/staging/media/sunxi/cedrus/cedrus_dec_jpeg.c | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_dec_jpeg.c b/drivers/staging/media/sunxi/cedrus/cedrus_dec_jpeg.c
+index 370838731..06be31eab 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_dec_jpeg.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_dec_jpeg.c
+@@ -322,6 +322,9 @@ static int cedrus_dec_jpeg_job_program(struct cedrus_context *ctx)
+ 	if (ret)
+ 		return ret;
+ 
++	if (header.ecs_offset >= size)
++		return -EINVAL;
++
+ 	cedrus_dec_jpeg_huffman_default(&header);
+ 
+ 	components = header.frame.component;
+@@ -367,7 +370,7 @@ static int cedrus_dec_jpeg_job_program(struct cedrus_context *ctx)
+ 	coded_addr = vb2_dma_contig_plane_dma_addr(coded, 0);
+ 
+ 	cedrus_write(dev, VE_DEC_MPEG_VLD_OFFSET, header.ecs_offset * 8);
+-	cedrus_write(dev, VE_DEC_MPEG_VLD_LEN, size * 8);
++	cedrus_write(dev, VE_DEC_MPEG_VLD_LEN, (size - header.ecs_offset) * 8);
+ 	cedrus_write(dev, VE_DEC_MPEG_VLD_ADDR,
+ 		     VE_DEC_MPEG_VLD_ADDR_BASE(coded_addr) |
+ 		     VE_DEC_MPEG_VLD_ADDR_VALID_PIC_DATA |

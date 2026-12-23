@@ -1,0 +1,86 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Armbian <info@armbian.com>
+Date: Wed, 23 Dec 2026 01:37:39 -0500
+Subject: [PATCH 29/54] add sun50i-a64-recore-a7.dts
+
+From Armbian's patch/kernel/archive/sunxi-7.3/dt_64/sun50i-a64-recore-a7.dts.
+
+[ported to TVBian's 7.3 tree: unchanged; Makefile line added]
+---
+ arch/arm64/boot/dts/allwinner/Makefile        |  1 +
+ .../dts/allwinner/sun50i-a64-recore-a7.dts    | 54 +++++++++++++++++++
+ 2 files changed, 55 insertions(+)
+ create mode 100644 arch/arm64/boot/dts/allwinner/sun50i-a64-recore-a7.dts
+
+diff --git a/arch/arm64/boot/dts/allwinner/Makefile b/arch/arm64/boot/dts/allwinner/Makefile
+index 90d646cfd..bf00e6b3d 100644
+--- a/arch/arm64/boot/dts/allwinner/Makefile
++++ b/arch/arm64/boot/dts/allwinner/Makefile
+@@ -27,6 +27,7 @@ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-a64-pinetab.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-a64-pinetab-early-adopter.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-a64-recore-a5.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-a64-recore-a6.dtb
++dtb-$(CONFIG_ARCH_SUNXI) += sun50i-a64-recore-a7.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-a64-sopine-baseboard.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-a64-teres-i.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h64-remix-mini-pc.dtb
+diff --git a/arch/arm64/boot/dts/allwinner/sun50i-a64-recore-a7.dts b/arch/arm64/boot/dts/allwinner/sun50i-a64-recore-a7.dts
+new file mode 100644
+index 000000000..8ba67b76e
+--- /dev/null
++++ b/arch/arm64/boot/dts/allwinner/sun50i-a64-recore-a7.dts
+@@ -0,0 +1,54 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++
++/dts-v1/;
++
++#include "sun50i-a64-recore.dtsi"
++#include <dt-bindings/usb/pd.h>
++
++/ {
++	model = "Recore-A7";
++	compatible = "iagent,recore-a7", "allwinner,sun50i-a64";
++
++	reg_usb0_vbus: usb0-vbus {
++		compatible = "regulator-fixed";
++		vin-supply = <&reg_5v>;
++		regulator-name = "usb0-vbus0";
++		regulator-type = "voltage";
++		gpio = <&pio 3 7 GPIO_ACTIVE_HIGH>;
++		regulator-min-microvolt = <5000000>;
++		regulator-max-microvolt = <5000000>;
++		enable-active-high;
++		status = "okay";
++	};
++};
++
++&reg_usb1_vbus3 {
++	gpio = <&pio 3 5 GPIO_ACTIVE_HIGH>; /* PD5 */
++};
++
++&reg_usb1_vbus4 {
++	gpio = <&pio 3 6 GPIO_ACTIVE_HIGH>; /* PD6 */
++};
++
++&reg_aldo1 {
++	regulator-always-on;
++	regulator-min-microvolt = <3300000>;
++	regulator-max-microvolt = <3300000>;
++	regulator-name = "vcc-ext";
++};
++
++/* Set over current to lowest value: 35 A = 700 mV */
++&reg_dldo2 {
++	regulator-min-microvolt = <700000>;
++	regulator-max-microvolt = <700000>;
++};
++
++&usbphy {
++	usb1_vbus-supply = <&reg_5v>;
++};
++
++&uart2 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&uart2_pins>;
++	status = "okay";
++};

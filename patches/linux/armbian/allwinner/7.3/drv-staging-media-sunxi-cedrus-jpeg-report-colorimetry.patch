@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Stefan Dej <meteyou@gmail.com>
+Date: Sun, 13 Dec 2026 17:55:29 +0100
+Subject: [PATCH 16/19] media: cedrus: jpeg: report the JPEG colorimetry
+
+A JPEG decoder has a fixed colorimetry: JFIF data is full range BT.601
+YCbCr with sRGB primaries and transfer function. The JPEG decoder
+passed the colorimetry of the OUTPUT format through to CAPTURE as the
+stateless codecs do, so with the default values G_FMT on CAPTURE
+reported V4L2_COLORSPACE_DEFAULT, and TRY_FMT/S_FMT on CAPTURE
+accepted any colorimetry.
+
+With a JPEG OUTPUT format, G_FMT, TRY_FMT and S_FMT now report
+V4L2_COLORSPACE_SRGB, V4L2_XFER_FUNC_SRGB, V4L2_YCBCR_ENC_601 and
+V4L2_QUANTIZATION_FULL_RANGE on both queues. The other codecs are
+unchanged.
+
+Signed-off-by: Stefan Dej <meteyou@gmail.com>
+
+[ported to TVBian's 7.3 tree: set in our JPEG engine's coded format_prepare; the picture format already copies the coded colorimetry, so both queues report it]
+---
+ .../staging/media/sunxi/cedrus/cedrus_dec_jpeg.c | 16 ++++++++++++----
+ 1 file changed, 12 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_dec_jpeg.c b/drivers/staging/media/sunxi/cedrus/cedrus_dec_jpeg.c
+index e252e8160..370838731 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_dec_jpeg.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_dec_jpeg.c
+@@ -226,11 +226,19 @@ static int cedrus_dec_jpeg_format_prepare(struct cedrus_context *ctx,
+ 	struct v4l2_pix_format *pix_format = &format->fmt.pix;
+ 	int ret = cedrus_dec_format_coded_prepare(ctx, format);
+ 
+-	if (!ret)
+-		pix_format->height = min(pix_format->height,
+-					 CEDRUS_DEC_JPEG_MAX_PIXELS / pix_format->width);
++	if (ret)
++		return ret;
+ 
+-	return ret;
++	pix_format->height = min(pix_format->height,
++				 CEDRUS_DEC_JPEG_MAX_PIXELS / pix_format->width);
++
++	/* JFIF: full range BT.601 YCbCr, sRGB primaries and transfer; the picture copies it. */
++	pix_format->colorspace = V4L2_COLORSPACE_SRGB;
++	pix_format->xfer_func = V4L2_XFER_FUNC_SRGB;
++	pix_format->ycbcr_enc = V4L2_YCBCR_ENC_601;
++	pix_format->quantization = V4L2_QUANTIZATION_FULL_RANGE;
++
++	return 0;
+ }
+ 
+ /* Buffer */

@@ -1,0 +1,68 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Armbian <info@armbian.com>
+Date: Wed, 23 Dec 2026 01:37:39 -0500
+Subject: [PATCH 31/54] add sun50i-a64-recore.dts
+
+From Armbian's patch/kernel/archive/sunxi-7.3/dt_64/sun50i-a64-recore.dts.
+
+[ported to TVBian's 7.3 tree: unchanged; Makefile line added]
+---
+ arch/arm64/boot/dts/allwinner/Makefile        |  1 +
+ .../boot/dts/allwinner/sun50i-a64-recore.dts  | 36 +++++++++++++++++++
+ 2 files changed, 37 insertions(+)
+ create mode 100644 arch/arm64/boot/dts/allwinner/sun50i-a64-recore.dts
+
+diff --git a/arch/arm64/boot/dts/allwinner/Makefile b/arch/arm64/boot/dts/allwinner/Makefile
+index 5f1264ad1..d02d0b5fd 100644
+--- a/arch/arm64/boot/dts/allwinner/Makefile
++++ b/arch/arm64/boot/dts/allwinner/Makefile
+@@ -29,6 +29,7 @@ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-a64-recore-a5.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-a64-recore-a6.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-a64-recore-a7.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-a64-recore-a8.dtb
++dtb-$(CONFIG_ARCH_SUNXI) += sun50i-a64-recore.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-a64-sopine-baseboard.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-a64-teres-i.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h64-remix-mini-pc.dtb
+diff --git a/arch/arm64/boot/dts/allwinner/sun50i-a64-recore.dts b/arch/arm64/boot/dts/allwinner/sun50i-a64-recore.dts
+new file mode 100644
+index 000000000..cb5745f30
+--- /dev/null
++++ b/arch/arm64/boot/dts/allwinner/sun50i-a64-recore.dts
+@@ -0,0 +1,36 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++
++/dts-v1/;
++
++#include "sun50i-a64-recore.dtsi"
++
++/ {
++	model = "Recore-all";
++	compatible = "iagent,recore-all", "allwinner,sun50i-a64";
++
++	reg_usb1_vbus5: usb1-vbus5 {
++		compatible = "regulator-fixed";
++		regulator-name = "usb1-vbus5";
++		gpio = <&pio 3 5 GPIO_ACTIVE_HIGH>; /* PD5 */
++		regulator-min-microvolt = <5000000>;
++		regulator-max-microvolt = <5000000>;
++		regulator-always-on;
++		enable-active-high;
++		vin-supply = <&reg_5v>;
++	};
++	reg_usb1_vbus6: usb1-vbus6 {
++		compatible = "regulator-fixed";
++		regulator-name = "usb1-vbus6";
++		gpio = <&pio 3 6 GPIO_ACTIVE_HIGH>; /* PD6 */
++		regulator-min-microvolt = <5000000>;
++		regulator-max-microvolt = <5000000>;
++		regulator-always-on;
++		enable-active-high;
++		vin-supply = <&reg_5v>;
++	};
++};
++
++&mali {
++	/delete-property/ operating-points-v2;
++	assigned-clock-rates = <120000000>;
++};

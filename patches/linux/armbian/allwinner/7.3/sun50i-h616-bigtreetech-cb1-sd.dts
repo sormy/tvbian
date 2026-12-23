@@ -1,0 +1,67 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Armbian <info@armbian.com>
+Date: Wed, 23 Dec 2026 01:37:59 -0500
+Subject: [PATCH 38/54] add sun50i-h616-bigtreetech-cb1-sd.dts
+
+From Armbian's patch/kernel/archive/sunxi-7.3/dt_64/sun50i-h616-bigtreetech-cb1-sd.dts.
+
+[ported to TVBian's 7.3 tree: unchanged; Makefile line added]
+---
+ arch/arm64/boot/dts/allwinner/Makefile        |  1 +
+ .../sun50i-h616-bigtreetech-cb1-sd.dts        | 35 +++++++++++++++++++
+ 2 files changed, 36 insertions(+)
+ create mode 100644 arch/arm64/boot/dts/allwinner/sun50i-h616-bigtreetech-cb1-sd.dts
+
+diff --git a/arch/arm64/boot/dts/allwinner/Makefile b/arch/arm64/boot/dts/allwinner/Makefile
+index ad06232ba..d3dd41184 100644
+--- a/arch/arm64/boot/dts/allwinner/Makefile
++++ b/arch/arm64/boot/dts/allwinner/Makefile
+@@ -68,6 +68,7 @@ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h313-tanix-tx1.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h313-x96q.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h616-bigtreetech-cb1-emmc.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h616-bigtreetech-cb1-manta.dtb
++dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h616-bigtreetech-cb1-sd.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h616-bigtreetech-pi.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h616-orangepi-zero2.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h616-x96-mate.dtb
+diff --git a/arch/arm64/boot/dts/allwinner/sun50i-h616-bigtreetech-cb1-sd.dts b/arch/arm64/boot/dts/allwinner/sun50i-h616-bigtreetech-cb1-sd.dts
+new file mode 100644
+index 000000000..8470e0982
+--- /dev/null
++++ b/arch/arm64/boot/dts/allwinner/sun50i-h616-bigtreetech-cb1-sd.dts
+@@ -0,0 +1,35 @@
++// SPDX-License-Identifier: (GPL-2.0+ or MIT)
++/*
++ * Copyright (C) 2023 Alan.Ma <tech@biqu3d.com>.
++ */
++
++/dts-v1/;
++
++#include "sun50i-h616-bigtreetech-cb1.dtsi"
++
++&ws2812 {
++	gpios = <&pio 2 14 GPIO_ACTIVE_LOW>; /* PC14 */
++};
++
++&i2c_gpio {
++	sda-gpios = <&pio 2 12 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>; /* PC12 */
++	scl-gpios = <&pio 2 10 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>; /* PC10 */
++};
++
++&can0_pin_irq {
++	pins = "PC9";
++};
++
++&can {
++	interrupts = <2 9 0x08>; /* PC9 IRQ_TYPE_LEVEL_LOW */
++};
++
++&tft_35 {
++	dc-gpios  = <&pio 2 14 GPIO_ACTIVE_HIGH>; /* PC14 */
++};
++
++&spi1 {
++	cs-gpios = <&pio 2 11 GPIO_ACTIVE_HIGH>, /* PC11 */
++			   <&pio 2 7 GPIO_ACTIVE_HIGH>, /* PC7 */
++			   <&pio 2 13 GPIO_ACTIVE_HIGH>; /* PC13 */
++};

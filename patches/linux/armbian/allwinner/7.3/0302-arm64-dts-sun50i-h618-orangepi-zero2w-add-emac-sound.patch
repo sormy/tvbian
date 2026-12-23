@@ -1,0 +1,253 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: chraac <chraac@gmail.com>
+Date: Fri, 15 Mar 2024 12:30:26 +0800
+Subject: [PATCH 19/51] arm64: dts: sun50i-h618-orangepi-zero2w: Add missing
+ nodes
+
+Signed-off-by: The-going <48602507+The-going@users.noreply.github.com>
+Signed-off-by: Exodus <zjemcikolege@protonmail.com>
+
+[ported to TVBian's 7.3 tree: EPHY on our AC200/AC300 nodes as on transpeed-8k618-t (LibreELEC 0723/0724) instead of Armbian's pwm5 clock, internal-emac and mdio-mux; HDMI audio through our ahub and hdmi_sound instead of sunxi_v2's ahub nodes; SID cell is h616.dtsi's ephy_config; no-op ehci0/ohci0 disables dropped; nodes sorted]
+---
+ .../allwinner/sun50i-h618-orangepi-zero2w.dts | 167 ++++++++++++++++++
+ 1 file changed, 167 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/allwinner/sun50i-h618-orangepi-zero2w.dts b/arch/arm64/boot/dts/allwinner/sun50i-h618-orangepi-zero2w.dts
+index ff9b40352..4411d07c6 100644
+--- a/arch/arm64/boot/dts/allwinner/sun50i-h618-orangepi-zero2w.dts
++++ b/arch/arm64/boot/dts/allwinner/sun50i-h618-orangepi-zero2w.dts
+@@ -17,13 +17,29 @@ / {
+ 	compatible = "xunlong,orangepi-zero2w", "allwinner,sun50i-h618";
+ 
+ 	aliases {
++		ethernet0 = &emac1;
+ 		serial0 = &uart0;
++		serial2 = &uart2;
++		serial3 = &uart3;
++		serial4 = &uart4;
++		serial5 = &uart5;
+ 	};
+ 
+ 	chosen {
+ 		stdout-path = "serial0:115200n8";
+ 	};
+ 
++	connector {
++		compatible = "hdmi-connector";
++		type = "d";
++
++		port {
++			hdmi_con_in: endpoint {
++				remote-endpoint = <&hdmi_out_con>;
++			};
++		};
++	};
++
+ 	leds {
+ 		compatible = "gpio-leds";
+ 
+@@ -31,6 +47,19 @@ led-0 {
+ 			function = LED_FUNCTION_STATUS;
+ 			color = <LED_COLOR_ID_GREEN>;
+ 			gpios = <&pio 2 13 GPIO_ACTIVE_HIGH>; /* PC13 */
++			linux,default-trigger = "heartbeat";
++		};
++
++		100m_link {
++			label = "100m_link";
++			gpios = <&pio 2 15 GPIO_ACTIVE_HIGH>; /* PC15 */
++			default-state = "off";
++		};
++
++		100m_act {
++			label = "100m_act";
++			gpios = <&pio 2 16 GPIO_ACTIVE_HIGH>; /* PC16 */
++			default-state = "off";
+ 		};
+ 	};
+ 
+@@ -52,6 +81,50 @@ reg_vcc3v3: vcc3v3 {
+ 		vin-supply = <&reg_vcc5v>;
+ 		regulator-always-on;
+ 	};
++
++	reg_vcc_wifi_io: vcc-wifi-io {
++		/* Always on 1.8V/300mA regulator for WiFi and BT IO */
++		compatible = "regulator-fixed";
++		regulator-name = "vcc-wifi-io";
++		regulator-min-microvolt = <1800000>;
++		regulator-max-microvolt = <1800000>;
++		regulator-always-on;
++		vin-supply = <&reg_vcc3v3>;
++	};
++
++	wifi_pwrseq: wifi-pwrseq {
++		compatible = "mmc-pwrseq-simple";
++		clocks = <&rtc 1>;
++		clock-names = "osc32k-out";
++		reset-gpios = <&pio 6 18 GPIO_ACTIVE_LOW>; /* PG18 */
++		post-power-on-delay-ms = <200>;
++	};
++};
++
++&ac200 {
++	ac-ldoin-supply = <&reg_dldo1>;
++	ephy-vcc-supply = <&reg_dldo1>;
++	rtc-vcc-supply = <&reg_dldo1>;
++	tv-vcc-supply = <&reg_dldo1>;
++	status = "okay";
++};
++
++&ac200_ephy_ctl {
++	phy-mode = "rmii";
++	x-powers,phy-address = <1>;
++	status = "okay";
++};
++
++&ac200_pwm_clk {
++	status = "okay";
++};
++
++&ac300_ephy_package {
++	vcc-supply = <&reg_dldo1>;
++};
++
++&ahub {
++	status = "okay";
+ };
+ 
+ &codec {
+@@ -63,10 +136,41 @@ &cpu0 {
+ 	cpu-supply = <&reg_dcdc2>;
+ };
+ 
++&cpu_critical {
++	temperature = <100000>;
++};
++
++&ddr_temp_critical {
++	temperature = <100000>;
++};
++
++&de {
++	status = "okay";
++};
++
+ &ehci1 {
+ 	status = "okay";
+ };
+ 
++&ehci2 {
++	status = "okay";
++};
++
++&ehci3 {
++	status = "okay";
++};
++
++&emac1 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&rmii_pins>;
++	phy-mode = "rmii";
++	phy-handle = <&rmii_phy>;
++	phy-supply = <&reg_dldo1>;
++	allwinner,rx-delay-ps = <3100>;
++	allwinner,tx-delay-ps = <700>;
++	status = "okay";
++};
++
+ /* USB 2 & 3 are on the FPC connector (or the exansion board) */
+ 
+ &gpu {
+@@ -74,10 +178,57 @@ &gpu {
+ 	status = "okay";
+ };
+ 
++&gpu_temp_critical {
++	temperature = <100000>;
++};
++
++&hdmi {
++	hvcc-supply = <&reg_aldo1>;
++	status = "okay";
++};
++
++&hdmi_out {
++	hdmi_out_con: endpoint {
++		remote-endpoint = <&hdmi_con_in>;
++	};
++};
++
++&hdmi_sound {
++	status = "okay";
++};
++
++&i2c3 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&i2c3_pa_pins>;
++	status = "okay";
++};
++
++&mdio1 {
++	rmii_phy: ethernet-phy@1 {
++		compatible = "ethernet-phy-id0044.1400",
++			     "ethernet-phy-ieee802.3-c22";
++		reg = <1>;
++		clocks = <&ac200_ephy_ctl>;
++		resets = <&ac200_ephy_ctl>;
++		reset-names = "phy";
++	};
++};
++
+ &mmc0 {
+ 	cd-gpios = <&pio 5 6 GPIO_ACTIVE_LOW>;	/* PF6 */
+ 	bus-width = <4>;
++	vmmc-supply = <&reg_dldo1>;
++	max-frequency = <50000000>;
++	status = "okay";
++};
++
++&mmc1 {
+ 	vmmc-supply = <&reg_vcc3v3>;
++	vqmmc-supply = <&reg_vcc_wifi_io>;
++	mmc-pwrseq = <&wifi_pwrseq>;
++	bus-width = <4>;
++	non-removable;
++	mmc-ddr-1_8v;
+ 	status = "okay";
+ };
+ 
+@@ -85,6 +236,14 @@ &ohci1 {
+ 	status = "okay";
+ };
+ 
++&ohci2 {
++	status = "okay";
++};
++
++&ohci3 {
++	status = "okay";
++};
++
+ &pio {
+ 	vcc-pc-supply = <&reg_dldo1>;
+ 	vcc-pf-supply = <&reg_dldo1>;	/* internally via VCC-IO */
+@@ -93,6 +252,10 @@ &pio {
+ 	vcc-pi-supply = <&reg_dldo1>;
+ };
+ 
++&pwm {
++	status = "okay";
++};
++
+ &r_i2c {
+ 	status = "okay";
+ 
+@@ -189,3 +352,7 @@ &usbphy {
+ 	usb1_vbus-supply = <&reg_vcc5v>;
+ 	status = "okay";
+ };
++
++&ve_temp_critical {
++	temperature = <100000>;
++};

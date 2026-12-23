@@ -1,0 +1,261 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Stefan Dej <meteyou@gmail.com>
+Date: Tue, 8 Dec 2026 22:38:12 +0100
+Subject: [PATCH 14/19] media: cedrus: fix and complete the H.264 encoder
+
+Fixes and completes the stateful H.264 encoder on the H616/H618 video
+engine:
+
+- read the new control value in the encoder (QP changes take effect
+  with a single VIDIOC_S_EXT_CTRLS)
+- assign sequence numbers and reset the sequence counters per stream
+- implement VIDIOC_ENCODER_CMD/TRY_ENCODER_CMD with drain
+  (V4L2_BUF_FLAG_LAST), serialize the drain state and resume after
+  START or a CAPTURE restart
+- add V4L2_EVENT_EOS
+- register the encoder device node in the media graph
+- normalize the field of OUTPUT buffers
+- complete the metadata of all encoder CAPTURE buffers
+- reset the H.264 stream on a CAPTURE restart (SPS/PPS are resent)
+- default the coded buffer size to half the NV12 frame and enforce at
+  least 64 KiB: with the old 1 KiB default every frame failed and the
+  engine read outside of buffers of a page or less (IOMMU page faults)
+
+Tested on Orange Pi Zero 3 (H618) and BigTreeTech CB1 (H616):
+v4l2-compliance 55/55 with -s, ffmpeg h264_v4l2m2m and GStreamer.
+
+Signed-off-by: Stefan Dej <meteyou@gmail.com>
+
+[ported to TVBian's 7.3 tree: re-done on our encoder for the three faults it has: controls read from ctrl->val, buffer sequence numbers per queue and stream, and an H.264 coded buffer of at least half the raw picture and 64 KiB; the drain, EOS, media node, field, metadata and CAPTURE-restart items are ours (0076-0088)]
+---
+ .../media/sunxi/cedrus/cedrus_context.c       | 18 ++++++++
+ .../media/sunxi/cedrus/cedrus_context.h       |  4 ++
+ .../staging/media/sunxi/cedrus/cedrus_enc.c   | 12 ++++++
+ .../media/sunxi/cedrus/cedrus_enc_h264.c      | 43 ++++++++++---------
+ .../staging/media/sunxi/cedrus/cedrus_proc.c  |  9 +++-
+ 5 files changed, 63 insertions(+), 23 deletions(-)
+
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_context.c b/drivers/staging/media/sunxi/cedrus/cedrus_context.c
+index 23ca9c07a..f282db053 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_context.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_context.c
+@@ -239,6 +239,14 @@ static void cedrus_context_drain_check(struct cedrus_context *ctx)
+ 	v4l2_m2m_mark_stopped(m2m_ctx);
+ }
+ 
++static void cedrus_context_sequence(struct cedrus_context *ctx)
++{
++	struct v4l2_m2m_ctx *m2m_ctx = ctx->v4l2.fh.m2m_ctx;
++
++	v4l2_m2m_next_src_buf(m2m_ctx)->sequence = ctx->sequence_output++;
++	v4l2_m2m_next_dst_buf(m2m_ctx)->sequence = ctx->sequence_capture++;
++}
++
+ void cedrus_context_job_finish(struct cedrus_context *ctx, int state)
+ {
+ 	struct cedrus_proc *proc = ctx->proc;
+@@ -248,6 +256,9 @@ void cedrus_context_job_finish(struct cedrus_context *ctx, int state)
+ 	cedrus_engine_job_finish(ctx, state);
+ 	memset(&ctx->job, 0, sizeof(ctx->job));
+ 
++	if (proc->role == CEDRUS_ROLE_ENCODER)
++		cedrus_context_sequence(ctx);
++
+ 	if (proc->role == CEDRUS_ROLE_ENCODER || ctx->engine->parses_header)
+ 		cedrus_context_drain_check(ctx);
+ 
+@@ -559,6 +570,8 @@ static void cedrus_context_buffer_queue(struct vb2_buffer *vb2_buffer)
+ 	    vb2_is_streaming(vb2_buffer->vb2_queue) &&
+ 	    v4l2_m2m_dst_buf_is_last(m2m_ctx)) {
+ 		vb2_set_plane_payload(vb2_buffer, 0, 0);
++		if (ctx->proc->role == CEDRUS_ROLE_ENCODER)
++			v4l2_buffer->sequence = ctx->sequence_capture++;
+ 		v4l2_m2m_last_buffer_done(m2m_ctx, v4l2_buffer);
+ 		return;
+ 	}
+@@ -598,6 +611,11 @@ static int cedrus_context_start_streaming(struct vb2_queue *queue,
+ 
+ 	v4l2_m2m_update_start_streaming_state(ctx->v4l2.fh.m2m_ctx, queue);
+ 
++	if (V4L2_TYPE_IS_OUTPUT(queue->type))
++		ctx->sequence_output = 0;
++	else
++		ctx->sequence_capture = 0;
++
+ 	/* Only start the engine from the coded queue. */
+ 	if (format_type != CEDRUS_FORMAT_TYPE_CODED)
+ 		return 0;
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_context.h b/drivers/staging/media/sunxi/cedrus/cedrus_context.h
+index 8a02dbc05..38b330f27 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_context.h
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_context.h
+@@ -60,6 +60,10 @@ struct cedrus_context {
+ 	struct cedrus_job		job;
+ 
+ 	unsigned int			bit_depth_coded;
++
++	/* Buffer sequence numbers of an encoder, per queue and stream. */
++	unsigned int			sequence_output;
++	unsigned int			sequence_capture;
+ };
+ 
+ static inline void cedrus_buffer_picture_dma(struct cedrus_context *ctx,
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_enc.c b/drivers/staging/media/sunxi/cedrus/cedrus_enc.c
+index 3e10b3ac8..cdc200e89 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_enc.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_enc.c
+@@ -6,6 +6,7 @@
+  * Author: Paul Kocialkowski <paul.kocialkowski@bootlin.com>
+  */
+ 
++#include <linux/mm.h>
+ #include <linux/types.h>
+ #include <linux/videodev2.h>
+ 
+@@ -52,6 +53,17 @@ int cedrus_enc_format_coded_prepare(struct cedrus_context *ctx,
+ 			      ALIGN(pix_format->width, 16) *
+ 			      ALIGN(pix_format->height, 16) * 3 + SZ_1K);
+ 
++	/*
++	 * Half the raw 4:2:0 picture holds an H.264 picture. The VE reads
++	 * outside of coded buffers of a page or less, so never less than 64 KiB.
++	 */
++	if (pix_format->pixelformat == V4L2_PIX_FMT_H264)
++		pix_format->sizeimage =
++			max_t(u32, pix_format->sizeimage,
++			      max_t(u32, SZ_64K,
++				    PAGE_ALIGN(pix_format->width *
++					       pix_format->height * 3 / 4)));
++
+ 	pix_format->field = V4L2_FIELD_NONE;
+ 
+ 	/* Coded format information is copied from picture format. */
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_enc_h264.c b/drivers/staging/media/sunxi/cedrus/cedrus_enc_h264.c
+index efa48cf16..be272050f 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_enc_h264.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_enc_h264.c
+@@ -424,24 +424,25 @@ static int cedrus_enc_h264_ctrl_prepare(struct cedrus_context *cedrus_ctx,
+ 	if (!h264_ctx)
+ 		return 0;
+ 
++	/* Called from s_ctrl: ctrl->cur.val still holds the old value. */
+ 	switch (ctrl->id) {
+ 	case V4L2_CID_MPEG_VIDEO_PREPEND_SPSPPS_TO_IDR:
+-		h264_ctx->prepend_sps_pps_idr = ctrl->cur.val;
++		h264_ctx->prepend_sps_pps_idr = ctrl->val;
+ 		break;
+ 	case V4L2_CID_MPEG_VIDEO_H264_VUI_SAR_ENABLE:
+-		h264_ctx->vui_sar_enable = ctrl->cur.val;
++		h264_ctx->vui_sar_enable = ctrl->val;
+ 		break;
+ 	case V4L2_CID_MPEG_VIDEO_H264_VUI_SAR_IDC:
+-		h264_ctx->vui_sar_idc = ctrl->cur.val;
++		h264_ctx->vui_sar_idc = ctrl->val;
+ 		break;
+ 	case V4L2_CID_MPEG_VIDEO_H264_VUI_EXT_SAR_WIDTH:
+-		h264_ctx->vui_ext_sar_width = ctrl->cur.val;
++		h264_ctx->vui_ext_sar_width = ctrl->val;
+ 		break;
+ 	case V4L2_CID_MPEG_VIDEO_H264_VUI_EXT_SAR_HEIGHT:
+-		h264_ctx->vui_ext_sar_height = ctrl->cur.val;
++		h264_ctx->vui_ext_sar_height = ctrl->val;
+ 		break;
+ 	case V4L2_CID_MPEG_VIDEO_H264_PROFILE:
+-		h264_ctx->profile = ctrl->cur.val;
++		h264_ctx->profile = ctrl->val;
+ 
+ 		if (!cedrus_enc_h264_profile_cabac_check(h264_ctx->profile)) {
+ 			unsigned int id = V4L2_CID_MPEG_VIDEO_H264_ENTROPY_MODE;
+@@ -456,57 +457,57 @@ static int cedrus_enc_h264_ctrl_prepare(struct cedrus_context *cedrus_ctx,
+ 			state->step = CEDRUS_ENC_H264_STEP_SPS;
+ 		break;
+ 	case V4L2_CID_MPEG_VIDEO_H264_LEVEL:
+-		h264_ctx->level = ctrl->cur.val;
++		h264_ctx->level = ctrl->val;
+ 
+ 		if (state->step > CEDRUS_ENC_H264_STEP_SPS)
+ 			state->step = CEDRUS_ENC_H264_STEP_SPS;
+ 		break;
+ 	case V4L2_CID_MPEG_VIDEO_H264_ENTROPY_MODE:
+-		h264_ctx->entropy_mode = ctrl->cur.val;
++		h264_ctx->entropy_mode = ctrl->val;
+ 
+ 		if (state->step > CEDRUS_ENC_H264_STEP_PPS)
+ 			state->step = CEDRUS_ENC_H264_STEP_PPS;
+ 		break;
+ 	case V4L2_CID_MPEG_VIDEO_H264_CHROMA_QP_INDEX_OFFSET:
+-		h264_ctx->chroma_qp_index_offset = ctrl->cur.val;
++		h264_ctx->chroma_qp_index_offset = ctrl->val;
+ 		break;
+ 	case V4L2_CID_MPEG_VIDEO_H264_LOOP_FILTER_MODE:
+-		h264_ctx->loop_filter_mode = ctrl->cur.val;
++		h264_ctx->loop_filter_mode = ctrl->val;
+ 		break;
+ 	case V4L2_CID_MPEG_VIDEO_H264_LOOP_FILTER_ALPHA:
+-		h264_ctx->loop_filter_alpha = ctrl->cur.val;
++		h264_ctx->loop_filter_alpha = ctrl->val;
+ 		break;
+ 	case V4L2_CID_MPEG_VIDEO_H264_LOOP_FILTER_BETA:
+-		h264_ctx->loop_filter_beta = ctrl->cur.val;
++		h264_ctx->loop_filter_beta = ctrl->val;
+ 		break;
+ 	case V4L2_CID_MPEG_VIDEO_H264_MIN_QP:
+-		h264_ctx->qp_min = ctrl->cur.val;
++		h264_ctx->qp_min = ctrl->val;
+ 		break;
+ 	case V4L2_CID_MPEG_VIDEO_H264_MAX_QP:
+-		h264_ctx->qp_max = ctrl->cur.val;
++		h264_ctx->qp_max = ctrl->val;
+ 		break;
+ 	case V4L2_CID_MPEG_VIDEO_H264_I_FRAME_QP:
+-		h264_ctx->qp_i = ctrl->cur.val;
++		h264_ctx->qp_i = ctrl->val;
+ 		break;
+ 	case V4L2_CID_MPEG_VIDEO_H264_P_FRAME_QP:
+-		h264_ctx->qp_p = ctrl->cur.val;
++		h264_ctx->qp_p = ctrl->val;
+ 		break;
+ 	case V4L2_CID_MPEG_VIDEO_FRAME_RC_ENABLE:
+-		h264_ctx->rc_enable = ctrl->cur.val;
++		h264_ctx->rc_enable = ctrl->val;
+ 		h264_ctx->rc_qp = h264_ctx->qp_p;
+ 		h264_ctx->rc_fullness = 0;
+ 		break;
+ 	case V4L2_CID_MPEG_VIDEO_BITRATE:
+-		h264_ctx->bitrate = ctrl->cur.val;
++		h264_ctx->bitrate = ctrl->val;
+ 		break;
+ 	case V4L2_CID_MPEG_VIDEO_GOP_CLOSURE:
+-		h264_ctx->gop_closure = ctrl->cur.val;
++		h264_ctx->gop_closure = ctrl->val;
+ 		break;
+ 	case V4L2_CID_MPEG_VIDEO_GOP_SIZE:
+-		h264_ctx->gop_size = ctrl->cur.val;
++		h264_ctx->gop_size = ctrl->val;
+ 		break;
+ 	case V4L2_CID_MPEG_VIDEO_H264_I_PERIOD:
+-		h264_ctx->gop_open_i_period = ctrl->cur.val;
++		h264_ctx->gop_open_i_period = ctrl->val;
+ 		break;
+ 	case V4L2_CID_MPEG_VIDEO_FORCE_KEY_FRAME:
+ 		h264_ctx->force_key_frame = true;
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_proc.c b/drivers/staging/media/sunxi/cedrus/cedrus_proc.c
+index c454a58e8..38d7c572f 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_proc.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_proc.c
+@@ -747,8 +747,13 @@ static void cedrus_proc_stop_empty_prepare(struct cedrus_context *ctx)
+ 	struct v4l2_m2m_ctx *m2m_ctx = ctx->v4l2.fh.m2m_ctx;
+ 	struct vb2_v4l2_buffer *dst = v4l2_m2m_next_dst_buf(m2m_ctx);
+ 
+-	if (dst && !v4l2_m2m_num_src_bufs_ready(m2m_ctx))
+-		vb2_set_plane_payload(&dst->vb2_buf, 0, 0);
++	if (!dst || v4l2_m2m_num_src_bufs_ready(m2m_ctx) ||
++	    m2m_ctx->is_draining || m2m_ctx->has_stopped)
++		return;
++
++	vb2_set_plane_payload(&dst->vb2_buf, 0, 0);
++	if (ctx->proc->role == CEDRUS_ROLE_ENCODER)
++		dst->sequence = ctx->sequence_capture++;
+ }
+ 
+ static int cedrus_proc_encoder_cmd(struct file *file, void *private,

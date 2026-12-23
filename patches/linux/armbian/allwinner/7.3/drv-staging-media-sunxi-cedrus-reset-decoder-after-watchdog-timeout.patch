@@ -1,0 +1,73 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Stefan Dej <meteyou@gmail.com>
+Date: Sun, 13 Dec 2026 20:53:51 +0100
+Subject: [PATCH 17/19] media: cedrus: reset the decoder engines after a
+ watchdog timeout
+
+A JPEG job that runs out of bitstream before the last MCU stops without
+raising an interrupt. The watchdog then asserts and deasserts the VE
+bus reset, but on the H3 that reset does not touch the VE: all engine
+registers keep their values, the MPEG engine stays stuck and every
+later job times out as well until the board is power cycled. Neither a
+runtime PM cycle nor reloading the module helps.
+
+VE_RESET_REG has a decoder reset bit (bit 16) next to the encoder reset
+bit the H.264 encoder already uses. Toggling it clears the decoder
+engine registers including the VLD state. In the watchdog, wait for the
+VE to be idle on the memory side, deselect the engine and toggle the
+decoder reset before the bus reset, as the vendor library does for its
+decoder reset. The next job selects the engine and programs all
+registers again. Encoder contexts are unchanged.
+
+Signed-off-by: Stefan Dej <meteyou@gmail.com>
+
+[ported to TVBian's 7.3 tree: our watchdog's bus and IOMMU reset (0048, 0824) gains the decoder reset for a decoder context; VE_RESET_DECODER_RESET already defined; the engine deselected by writing VE_MODE_DEC_DISABLED, as our encoder's own reset does]
+---
+ drivers/staging/media/sunxi/cedrus/cedrus.c | 20 ++++++++++++++++++++
+ 1 file changed, 20 insertions(+)
+
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus.c b/drivers/staging/media/sunxi/cedrus/cedrus.c
+index dd27bedab..4ebe9ee96 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus.c
+@@ -38,6 +38,7 @@ MODULE_PARM_DESC(afbc_reference,
+ #include "cedrus_enc.h"
+ #include "cedrus_engine.h"
+ #include "cedrus_proc.h"
++#include "cedrus_regs.h"
+ 
+ /* Media */
+ 
+@@ -167,6 +168,18 @@ static void cedrus_engine_reset(struct cedrus_device *cedrus_dev)
+ 	sun50i_iommu_reset_master(cedrus_dev->dev);
+ }
+ 
++static void cedrus_decoder_reset(struct cedrus_device *cedrus_dev)
++{
++	u32 value;
++
++	cedrus_poll(cedrus_dev, VE_RESET_REG, VE_RESET_SYNC_IDLE);
++	cedrus_write(cedrus_dev, VE_MODE_REG, VE_MODE_DEC_DISABLED);
++
++	value = cedrus_read(cedrus_dev, VE_RESET_REG);
++	cedrus_write(cedrus_dev, VE_RESET_REG, value | VE_RESET_DECODER_RESET);
++	cedrus_write(cedrus_dev, VE_RESET_REG, value & ~VE_RESET_DECODER_RESET);
++}
++
+ static void cedrus_watchdog(struct work_struct *work)
+ {
+ 	struct cedrus_device *cedrus_dev =
+@@ -180,6 +193,13 @@ static void cedrus_watchdog(struct work_struct *work)
+ 		return;
+ 
+ 	v4l2_err(v4l2_dev, "frame processing timed out!\n");
++
++	/*
++	 * The bus reset leaves the decoder engines untouched on at least the
++	 * H3, a decoder stuck in the middle of a job never starts another one.
++	 */
++	if (ctx->proc->role == CEDRUS_ROLE_DECODER)
++		cedrus_decoder_reset(cedrus_dev);
+ 	cedrus_engine_reset(cedrus_dev);
+ 
+ 	cedrus_context_job_finish(ctx, VB2_BUF_STATE_ERROR);

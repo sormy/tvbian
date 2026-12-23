@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Stefan Dej <meteyou@gmail.com>
+Date: Mon, 7 Dec 2026 14:28:44 +0100
+Subject: [PATCH 13/19] media: cedrus: allow cache hints on the H616 queues
+
+On H616/H618 the default coherent CMA mapping of the video buffers is
+non-cacheable, so CPU reads from it run at about 110 MB/s. Userspace
+frame consumers (for example a streaming daemon that reads decoded
+frames or encoded NAL units) can get a cached mapping (about 1.3 to
+1.7 GB/s) by requesting non-coherent buffers, but vb2 ignores
+V4L2_MEMORY_FLAG_NON_COHERENT and the V4L2_BUF_FLAG_NO_CACHE_* hints
+unless the queue sets allow_cache_hints.
+
+"media: cedrus: allow cache hints on the A523 CAPTURE queue" added the
+CEDRUS_CAPABILITY_CACHE_HINTS variant flag and sets allow_cache_hints
+on the decoder CAPTURE queue of capable variants. Opt the H616 variant
+(the only one tested here) in and extend the hints to the queues that
+patch does not cover: both H.264 encoder queues, and the decoder
+OUTPUT queue while its buffers are allocated without
+DMA_ATTR_NO_KERNEL_MAPPING (JPEG source). dma_alloc_noncontiguous()
+rejects that attribute with a WARN_ON_ONCE, which userspace could
+otherwise trigger with REQBUFS on a stateless OUTPUT queue.
+
+The queues use vb2_dma_contig_memops, whose prepare and finish ops sync
+non-coherent MMAP buffers for the device at QBUF and for the CPU at
+DQBUF (unless userspace skips that with the NO_CACHE_* flags), and
+"media: videobuf2: Fix dmabuf cache sync/flush in dma-contig" makes
+DMA_BUF_IOCTL_SYNC on exported buffers effective.
+
+Depends on "media: cedrus: Add JPEG decoder" (queue setup context) and
+on the A523 cache hints patch (flag definition). Applications that do
+not request non-coherent buffers are unaffected. Not submitted
+upstream.
+
+Signed-off-by: Stefan Dej <meteyou@gmail.com>
+
+[ported to TVBian's 7.3 tree: every variant's CAPTURE queue takes hints since our 0813; here only an OUTPUT queue with a kernel mapping (a JPEG source) is opted in, the encoder's raw OUTPUT keeps DMA_ATTR_NO_KERNEL_MAPPING]
+---
+ drivers/staging/media/sunxi/cedrus/cedrus_context.c | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_context.c b/drivers/staging/media/sunxi/cedrus/cedrus_context.c
+index c44b8e27f..23ca9c07a 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_context.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_context.c
+@@ -191,6 +191,12 @@ int cedrus_context_engine_update(struct cedrus_context *ctx)
+ 				   ctx->proc->role == CEDRUS_ROLE_DECODER;
+ 	queue->dma_attrs = engine->parses_header ? 0 :
+ 			   DMA_ATTR_NO_KERNEL_MAPPING;
++	/*
++	 * Non-coherent buffers come from dma_alloc_noncontiguous(), which
++	 * rejects DMA_ATTR_NO_KERNEL_MAPPING with a warning.
++	 */
++	queue->allow_cache_hints =
++		!(queue->dma_attrs & DMA_ATTR_NO_KERNEL_MAPPING);
+ 
+ 	if (engine->slice_based)
+ 		queue->subsystem_flags |=

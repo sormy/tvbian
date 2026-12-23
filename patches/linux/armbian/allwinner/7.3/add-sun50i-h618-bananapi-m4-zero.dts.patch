@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Patrick Yavitz <pyavitz@gmail.com>
+Date: Wed, 23 Dec 2026 02:01:14 -0500
+Subject: [PATCH 4/8] add sun50i-h618-bananapi-m4-zero.dts
+
+From Armbian's patch/kernel/archive/sunxi-7.3/dt_64/sun50i-h618-bananapi-m4-zero.dts.
+
+[ported to TVBian's 7.3 tree: unchanged; builds on the ported bananapi-m4 include; Makefile line added]
+---
+ arch/arm64/boot/dts/allwinner/Makefile               |  1 +
+ .../dts/allwinner/sun50i-h618-bananapi-m4-zero.dts   | 12 ++++++++++++
+ 2 files changed, 13 insertions(+)
+ create mode 100644 arch/arm64/boot/dts/allwinner/sun50i-h618-bananapi-m4-zero.dts
+
+diff --git a/arch/arm64/boot/dts/allwinner/Makefile b/arch/arm64/boot/dts/allwinner/Makefile
+index bfff2c3d8..16c10cb08 100644
+--- a/arch/arm64/boot/dts/allwinner/Makefile
++++ b/arch/arm64/boot/dts/allwinner/Makefile
+@@ -79,6 +79,7 @@ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h616-sovol-zero.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h616-tanix-tx6s-axp313.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h616-tanix-tx6s.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h616-x96-mate.dtb
++dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h618-bananapi-m4-zero.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h618-longanpi-3h.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h618-mellow-fly-c5.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h618-orangepi-zero2w.dtb
+diff --git a/arch/arm64/boot/dts/allwinner/sun50i-h618-bananapi-m4-zero.dts b/arch/arm64/boot/dts/allwinner/sun50i-h618-bananapi-m4-zero.dts
+new file mode 100644
+index 000000000..574eff97c
+--- /dev/null
++++ b/arch/arm64/boot/dts/allwinner/sun50i-h618-bananapi-m4-zero.dts
+@@ -0,0 +1,12 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++/*
++ * Copyright (c) 2026 Patrick Yavitz <pyavitz@gmail.com>
++ */
++
++/dts-v1/;
++
++#include "sun50i-h618-bananapi-m4.dtsi"
++
++/ {
++	model = "BananaPi BPI-M4-Zero";
++};

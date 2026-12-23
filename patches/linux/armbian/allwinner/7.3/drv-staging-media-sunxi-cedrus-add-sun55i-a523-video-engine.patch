@@ -1,0 +1,112 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Juan Sanchez <juanesf91@gmail.com>
+Date: Thu, 17 Sep 2026 23:35:04 +0200
+Subject: [PATCH 12/19] media: cedrus: add A523 video engine variant
+
+Add the A523 (sun55iw3) video engine. It shares the H264/H265/MPEG2
+register layout with the H6/D1 family. Start minimal: 8-bit
+H264/H265/MPEG2 only, with the VE module clock at 432 MHz like the D1.
+VP8 and 10-bit HEVC are not yet validated on this SoC.
+
+The A523 has no dedicated VE SRAM region to remap through the system
+control block. The VE does physical DMA from the CMA pool with the
+IOMMU in bypass. The new quirk_no_sram flag skips sunxi_sram_claim(),
+which otherwise fails with -ENOENT (no allwinner,sram).
+
+Origin: https://github.com/armbian/build/pull/10587
+Signed-off-by: Juan Sanchez <juanesf91@gmail.com>
+Assisted-by: opencode:big-pickle
+Co-authored-by: opencode <noreply@opencode.ai>
+
+[ported to TVBian's 7.3 tree: the variant and quirk in our reworked cedrus.c probe]
+---
+ .../allwinner,sun4i-a10-video-engine.yaml     |  1 +
+ drivers/staging/media/sunxi/cedrus/cedrus.c   | 30 ++++++++++++++++---
+ drivers/staging/media/sunxi/cedrus/cedrus.h   |  7 +++++
+ 3 files changed, 34 insertions(+), 4 deletions(-)
+
+diff --git a/Documentation/devicetree/bindings/media/allwinner,sun4i-a10-video-engine.yaml b/Documentation/devicetree/bindings/media/allwinner,sun4i-a10-video-engine.yaml
+index 932043d7f..5ac219223 100644
+--- a/Documentation/devicetree/bindings/media/allwinner,sun4i-a10-video-engine.yaml
++++ b/Documentation/devicetree/bindings/media/allwinner,sun4i-a10-video-engine.yaml
+@@ -24,6 +24,7 @@ properties:
+       - allwinner,sun50i-a64-video-engine
+       - allwinner,sun50i-h5-video-engine
+       - allwinner,sun50i-h6-video-engine
++      - allwinner,sun55i-a523-video-engine
+ 
+   reg:
+     maxItems: 1
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus.c b/drivers/staging/media/sunxi/cedrus/cedrus.c
+index d4dc0557e..6d78afc46 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus.c
+@@ -405,10 +405,12 @@ static int cedrus_resources_setup(struct cedrus_device *cedrus_dev,
+ 
+ 	/* SRAM */
+ 
+-	ret = sunxi_sram_claim(dev);
+-	if (ret) {
+-		dev_err(dev, "failed to claim SRAM\n");
+-		goto error_memory;
++	if (!variant->quirk_no_sram) {
++		ret = sunxi_sram_claim(dev);
++		if (ret) {
++			dev_err(dev, "failed to claim SRAM\n");
++			goto error_memory;
++		}
+ 	}
+ 
+ 	/* Runtime PM */
+@@ -601,6 +603,22 @@ static const struct cedrus_variant cedrus_variant_sun50i_h616 = {
+ 	.clock_mod_rate	= 624000000,
+ };
+ 
++/*
++ * A523 (sun55iw3) shares the H264/H265/MPEG2 register layout with the
++ * H6/D1 family; the per-frame register programming matches cedrus 1:1
++ * (see RE notes). VE module clock parent runs at 432 MHz like the D1.
++ * Start minimal: 8-bit H264/H265/MPEG2 only. VP8 and 10-bit HEVC not
++ * yet validated on this SoC.
++ */
++static const struct cedrus_variant cedrus_variant_sun55i_a523 = {
++	.capabilities	= CEDRUS_CAPABILITY_UNTILED |
++			  CEDRUS_CAPABILITY_MPEG2_DEC |
++			  CEDRUS_CAPABILITY_H264_DEC |
++			  CEDRUS_CAPABILITY_H265_DEC,
++	.clock_mod_rate	= 432000000,
++	.quirk_no_sram	= true,
++};
++
+ static const struct of_device_id cedrus_of_match[] = {
+ 	{
+ 		.compatible	= "allwinner,sun4i-a10-video-engine",
+@@ -650,6 +668,10 @@ static const struct of_device_id cedrus_of_match[] = {
+ 		.compatible	= "allwinner,sun50i-h616-video-engine",
+ 		.data		= &cedrus_variant_sun50i_h616,
+ 	},
++	{
++		.compatible	= "allwinner,sun55i-a523-video-engine",
++		.data		= &cedrus_variant_sun55i_a523,
++	},
+ 	{ /* sentinel */ }
+ };
+ 
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus.h b/drivers/staging/media/sunxi/cedrus/cedrus.h
+index f08f18072..5e5fdb503 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus.h
++++ b/drivers/staging/media/sunxi/cedrus/cedrus.h
+@@ -69,6 +69,13 @@ struct cedrus_context;
+ struct cedrus_variant {
+ 	unsigned int	capabilities;
+ 	unsigned int	clock_mod_rate;
++	/*
++	 * Newer SoCs (e.g. A523/sun55iw3) have no dedicated VE SRAM region to
++	 * remap via the system-control block; the VE does physical DMA from
++	 * the CMA pool with the IOMMU in bypass. Skip sunxi_sram_claim() for
++	 * those, which would otherwise fail with -ENOENT (no allwinner,sram).
++	 */
++	bool		quirk_no_sram;
+ };
+ 
+ struct cedrus_format {

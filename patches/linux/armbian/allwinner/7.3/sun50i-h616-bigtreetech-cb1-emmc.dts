@@ -1,0 +1,76 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Armbian <info@armbian.com>
+Date: Wed, 23 Dec 2026 01:37:59 -0500
+Subject: [PATCH 37/54] add sun50i-h616-bigtreetech-cb1-emmc.dts
+
+From Armbian's patch/kernel/archive/sunxi-7.3/dt_64/sun50i-h616-bigtreetech-cb1-emmc.dts.
+
+[ported to TVBian's 7.3 tree: unchanged; Makefile line added]
+---
+ arch/arm64/boot/dts/allwinner/Makefile        |  1 +
+ .../sun50i-h616-bigtreetech-cb1-emmc.dts      | 44 +++++++++++++++++++
+ 2 files changed, 45 insertions(+)
+ create mode 100644 arch/arm64/boot/dts/allwinner/sun50i-h616-bigtreetech-cb1-emmc.dts
+
+diff --git a/arch/arm64/boot/dts/allwinner/Makefile b/arch/arm64/boot/dts/allwinner/Makefile
+index 5a105b885..ad06232ba 100644
+--- a/arch/arm64/boot/dts/allwinner/Makefile
++++ b/arch/arm64/boot/dts/allwinner/Makefile
+@@ -66,6 +66,7 @@ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h6-tanix-tx6.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h6-tanix-tx6-mini.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h313-tanix-tx1.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h313-x96q.dtb
++dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h616-bigtreetech-cb1-emmc.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h616-bigtreetech-cb1-manta.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h616-bigtreetech-pi.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h616-orangepi-zero2.dtb
+diff --git a/arch/arm64/boot/dts/allwinner/sun50i-h616-bigtreetech-cb1-emmc.dts b/arch/arm64/boot/dts/allwinner/sun50i-h616-bigtreetech-cb1-emmc.dts
+new file mode 100644
+index 000000000..2d73e7e4e
+--- /dev/null
++++ b/arch/arm64/boot/dts/allwinner/sun50i-h616-bigtreetech-cb1-emmc.dts
+@@ -0,0 +1,44 @@
++// SPDX-License-Identifier: (GPL-2.0+ or MIT)
++/*
++ * Copyright (C) 2023 Alan.Ma <tech@biqu3d.com>.
++ */
++
++/dts-v1/;
++
++#include "sun50i-h616-bigtreetech-cb1.dtsi"
++
++&mmc2 {
++	vmmc-supply = <&reg_dldo1>;
++
++	no-1-8-v;
++	bus-width = <8>;
++	non-removable;
++	status = "okay";
++};
++
++&ws2812 {
++	gpios = <&pio 8 15 GPIO_ACTIVE_LOW>; /* PI15 */
++};
++
++&i2c_gpio {
++	sda-gpios = <&pio 8 6 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>; /* PI6 */
++	scl-gpios = <&pio 8 4 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>; /* PI4 */
++};
++
++&can0_pin_irq {
++	pins = "PI3";
++};
++
++&can {
++	interrupts = <8 3 0x08>; /* PI3 IRQ_TYPE_LEVEL_LOW */
++};
++
++&tft_35 {
++	dc-gpios  = <&pio 8 15 GPIO_ACTIVE_HIGH>; /* PI15 */
++};
++
++&spi1 {
++	cs-gpios = <&pio 8 5 GPIO_ACTIVE_HIGH>, /* PI5 */
++			   <&pio 8 14 GPIO_ACTIVE_HIGH>, /* PI14 */
++			   <&pio 8 7 GPIO_ACTIVE_HIGH>; /* PI7 */
++};

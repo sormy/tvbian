@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Ondrej Jirman <megi@xff.cz>
+Date: Fri, 23 Feb 2024 01:53:14 +0100
+Subject: [PATCH 12/51] arm64: dts: allwinner: sun50i-a64-pinephone: Use newer
+ jack detection implementaion
+
+Signed-off-by: Ondrej Jirman <megi@xff.cz>
+
+[ported to TVBian's 7.3 tree: unchanged; it failed only beside the pinephone patches before it]
+---
+ arch/arm64/boot/dts/allwinner/sun50i-a64-pinephone.dtsi | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/allwinner/sun50i-a64-pinephone.dtsi b/arch/arm64/boot/dts/allwinner/sun50i-a64-pinephone.dtsi
+index 835f07f9b..e6bff7af6 100644
+--- a/arch/arm64/boot/dts/allwinner/sun50i-a64-pinephone.dtsi
++++ b/arch/arm64/boot/dts/allwinner/sun50i-a64-pinephone.dtsi
+@@ -467,6 +467,7 @@ vibrator {
+ &codec {
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&aif2_pins>, <&aif3_pins>;
++	jack-type = "headset";
+ 	status = "okay";
+ };
+ 
+@@ -962,7 +963,7 @@ reboot_mode: reboot-mode@4 {
+ &sound {
+ 	status = "okay";
+ 	simple-audio-card,name = "PinePhone";
+-	simple-audio-card,aux-devs = <&codec_analog>, <&speaker_amp>;
++	simple-audio-card,aux-devs = <&codec_analog>, <&codec>, <&speaker_amp>;
+ 	simple-audio-card,widgets = "Microphone", "Headset Microphone",
+ 				    "Microphone", "Internal Microphone",
+ 				    "Headphone", "Headphone Jack",

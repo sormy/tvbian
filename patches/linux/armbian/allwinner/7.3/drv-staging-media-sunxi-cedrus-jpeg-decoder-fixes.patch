@@ -1,0 +1,145 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Stefan Dej <meteyou@gmail.com>
+Date: Tue, 8 Dec 2026 22:38:12 +0100
+Subject: [PATCH 15/19] media: cedrus: jpeg: fixes for the JPEG decoder
+
+Follow-up fixes for the JPEG decoder on H616/H618:
+
+- require requests for the stateless codecs only (JPEG is used
+  without the request API)
+- keep the source buffers kernel-mapped only where needed
+- validate the bitstream before programming the hardware
+- fall back to the standard Huffman tables when a frame has none
+  (MJPEG from UVC webcams)
+- read imported (DMABUF) source buffers in a CPU access window
+- parse the header from a cached copy of the source buffer and upload
+  the tables without a barrier per word (frame setup on H618 about
+  250 us -> 77 us)
+- restrict the capture formats and the frame size limits
+- implement the stateful drain (V4L2_DEC_CMD_STOP/START with
+  V4L2_BUF_FLAG_LAST, V4L2_EVENT_EOS), so that clients such as
+  GStreamer v4l2jpegdec reach the end of the stream
+
+Tested with real UVC webcam MJPEG frames on H618 and H616.
+
+Signed-off-by: Stefan Dej <meteyou@gmail.com>
+
+[ported to TVBian's 7.3 tree: our JPEG decoder (0803, 0825, 0828-0830) already requires requests only for stateless engines, maps only JPEG sources, validates the bitstream, falls back to the standard Huffman tables, restricts formats and sizes and drains; kept here are the two faults it has: an imported source read outside the exporter's CPU access window, and a single-planar DMABUF payload unchecked against the new dmabuf; the cached header copy and relaxed table writes are dropped (0.25 ms a frame, and port 61 lets a client ask for cached OUTPUT memory)]
+---
+ drivers/staging/media/sunxi/cedrus/cedrus.c   |  1 +
+ .../media/sunxi/cedrus/cedrus_context.c       |  9 ++++
+ .../media/sunxi/cedrus/cedrus_dec_jpeg.c      | 43 ++++++++++++++++++-
+ 3 files changed, 52 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus.c b/drivers/staging/media/sunxi/cedrus/cedrus.c
+index 6d78afc46..dd27bedab 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus.c
+@@ -694,3 +694,4 @@ MODULE_AUTHOR("Florent Revest <florent.revest@free-electrons.com>");
+ MODULE_AUTHOR("Paul Kocialkowski <paul.kocialkowski@bootlin.com>");
+ MODULE_AUTHOR("Maxime Ripard <maxime.ripard@bootlin.com>");
+ MODULE_LICENSE("GPL v2");
++MODULE_IMPORT_NS("DMA_BUF");
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_context.c b/drivers/staging/media/sunxi/cedrus/cedrus_context.c
+index f282db053..1219af202 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_context.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_context.c
+@@ -549,6 +549,15 @@ static int cedrus_context_buffer_prepare(struct vb2_buffer *vb2_buffer)
+ 	if (vb2_plane_size(vb2_buffer, 0) < pix_format->sizeimage)
+ 		return -EINVAL;
+ 
++	/*
++	 * vb2 checks the bytesused of a single-planar DMABUF against the
++	 * length of the dmabuf previously attached to this buffer, not the
++	 * new one.
++	 */
++	if (V4L2_TYPE_IS_OUTPUT(queue->type) &&
++	    vb2_get_plane_payload(vb2_buffer, 0) > vb2_plane_size(vb2_buffer, 0))
++		return -EINVAL;
++
+ 	if (format_type == CEDRUS_FORMAT_TYPE_CODED &&
+ 	    ctx->engine->ops->buffer_prepare)
+ 		return ctx->engine->ops->buffer_prepare(ctx, vb2_buffer);
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_dec_jpeg.c b/drivers/staging/media/sunxi/cedrus/cedrus_dec_jpeg.c
+index 7cd61f6c9..e252e8160 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_dec_jpeg.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_dec_jpeg.c
+@@ -5,6 +5,7 @@
+  * Copyright (C) 2022 Emmanuel Gil Peyrot <linkmauve@linkmauve.fr>
+  */
+ 
++#include <linux/dma-buf.h>
+ #include <linux/types.h>
+ #include <linux/unaligned.h>
+ #include <linux/videodev2.h>
+@@ -234,6 +235,25 @@ static int cedrus_dec_jpeg_format_prepare(struct cedrus_context *ctx,
+ 
+ /* Buffer */
+ 
++/*
++ * vb2 does no CPU cache maintenance for imported buffers, so the header and
++ * tables of an imported source buffer must be read inside a CPU access window
++ * of the exporter.
++ */
++static int cedrus_dec_jpeg_read_begin(struct vb2_buffer *buffer)
++{
++	if (buffer->memory != VB2_MEMORY_DMABUF)
++		return 0;
++
++	return dma_buf_begin_cpu_access(buffer->planes[0].dbuf, DMA_FROM_DEVICE);
++}
++
++static void cedrus_dec_jpeg_read_end(struct vb2_buffer *buffer)
++{
++	if (buffer->memory == VB2_MEMORY_DMABUF)
++		dma_buf_end_cpu_access(buffer->planes[0].dbuf, DMA_FROM_DEVICE);
++}
++
+ /* refused at QBUF, before any picture, so that the client takes another route */
+ static int cedrus_dec_jpeg_buffer_prepare(struct cedrus_context *ctx,
+ 					  struct vb2_buffer *buffer)
+@@ -246,7 +266,12 @@ static int cedrus_dec_jpeg_buffer_prepare(struct cedrus_context *ctx,
+ 	if (!data)
+ 		return -EFAULT;
+ 
++	ret = cedrus_dec_jpeg_read_begin(buffer);
++	if (ret)
++		return ret;
++
+ 	ret = v4l2_jpeg_parse_header(data, vb2_get_plane_payload(buffer, 0), &header);
++	cedrus_dec_jpeg_read_end(buffer);
+ 	if (ret < 0)
+ 		return ret;
+ 
+@@ -255,7 +280,7 @@ static int cedrus_dec_jpeg_buffer_prepare(struct cedrus_context *ctx,
+ 
+ /* Job */
+ 
+-static int cedrus_dec_jpeg_job_configure(struct cedrus_context *ctx)
++static int cedrus_dec_jpeg_job_program(struct cedrus_context *ctx)
+ {
+ 	struct cedrus_device *dev = ctx->proc->dev;
+ 	struct cedrus_dec_jpeg_job *job = ctx->engine_job;
+@@ -352,6 +377,22 @@ static int cedrus_dec_jpeg_job_configure(struct cedrus_context *ctx)
+ 	return 0;
+ }
+ 
++static int cedrus_dec_jpeg_job_configure(struct cedrus_context *ctx)
++{
++	struct vb2_buffer *coded =
++		&cedrus_job_buffer_coded(ctx)->m2m_buffer.vb.vb2_buf;
++	int ret;
++
++	ret = cedrus_dec_jpeg_read_begin(coded);
++	if (ret)
++		return ret;
++
++	ret = cedrus_dec_jpeg_job_program(ctx);
++	cedrus_dec_jpeg_read_end(coded);
++
++	return ret;
++}
++
+ static void cedrus_dec_jpeg_job_trigger(struct cedrus_context *ctx)
+ {
+ 	struct cedrus_device *dev = ctx->proc->dev;
