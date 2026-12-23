@@ -142,9 +142,11 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   10-bit format for a 10-bit stream, which every config lists.
 - **AFBC:** the request backend asks its HEVC decoder which AFBC CAPTURE lists: Cedrus's
   `AS12`/`AS01` (`DRM_FORMAT_MOD_ARM_AFBC(16x16 | SPARSE | SPLIT)`) or `rkvdec`'s `AN68`/`AN6a`
-  (`16x16 | SPARSE`). A context whose render targets all listed that modifier in
-  `VASurfaceAttribDRMFormatModifiers` decodes into it where CAPTURE lists it for the stream; linear
-  otherwise. The buffer exports as one `DRM_FORMAT_YUV420_8BIT` or `_10BIT` layer of one plane, or
+  (`16x16 | SPARSE`). MPP's is `16x16 | SPARSE` too, for 8-bit H.264, HEVC and VP9 where the SoC's
+  decoder has it. A context whose render targets all listed that modifier in
+  `VASurfaceAttribDRMFormatModifiers` decodes into it where the decoder writes it for the stream;
+  linear otherwise. A context created without targets, as FFmpeg's is, goes by its first picture's
+  surface. The buffer exports as one `DRM_FORMAT_YUV420_8BIT` or `_10BIT` layer of one plane, or
   with separate layers as the surface's NV12 or P010 layers on that one plane, the second a copy the
   display does not read; derive and images are refused, as the CPU cannot read it.
 - **AFBC for a client that lists no modifier:** `TVB_VA_AFBC=1`, or `afbc=1` in

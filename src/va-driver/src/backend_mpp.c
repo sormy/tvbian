@@ -155,13 +155,18 @@ static const struct mpp_candidate {
 #define JPEG_ALIGN 16
 #define JPEG_BYTES_PER_PIXEL 2
 
-/* the experiment's codecs: 8-bit H.264, HEVC and VP9 as AFBC */
+/* 8-bit H.264, HEVC and VP9: what MPP writes as AFBC a plane was seen to show */
+static bool has_afbc(VAProfile profile)
+{
+    return profile == VAProfileH264ConstrainedBaseline || profile == VAProfileH264Main ||
+           profile == VAProfileH264High || profile == VAProfileHEVCMain ||
+           profile == VAProfileVP9Profile0;
+}
+
+/* by the switch, for a client that lists no modifier */
 static bool afbc_wanted(VAProfile profile)
 {
-    return afbc_chosen() &&
-           (profile == VAProfileH264ConstrainedBaseline || profile == VAProfileH264Main ||
-            profile == VAProfileH264High || profile == VAProfileHEVCMain ||
-            profile == VAProfileVP9Profile0);
+    return afbc_chosen() && has_afbc(profile);
 }
 
 static unsigned align_up(unsigned value, unsigned alignment)
@@ -234,6 +239,9 @@ static int mpp_backend_init(struct driver *drv)
     mpp_set_log_level(MPP_LOG_WARN);
     for (size_t i = 0; soc && i < NUM_CANDIDATES; i++)
         kept += offer_of(soc, &mpp_candidates[i], &offers[kept]);
+    for (size_t i = 0; soc && i < NUM_DEC_CLIENTS; i++)
+        if (soc->dec_caps[i] && soc->dec_caps[i]->cap_fbc)
+            drv->compressed_modifier = MPP_AFBC;
     drv->offers = offers;
     drv->num_offers = kept;
     return kept ? 0 : -ENODEV;
@@ -305,7 +313,8 @@ static int mpp_decoder_open(struct driver *drv, struct context *ctx)
         d->mpi->control(d->ctx, MPP_DEC_SET_EXT_BUF_GROUP, d->group) != MPP_OK)
         return -ENODEV;
     MppFrameFormat afbc = MPP_FRAME_FBC_AFBC_V2;
-    if (afbc_wanted(ctx->config->offer->profile) &&
+    bool asked = ctx->targets_take_compressed && has_afbc(ctx->config->offer->profile);
+    if ((asked || afbc_wanted(ctx->config->offer->profile)) &&
         d->mpi->control(d->ctx, MPP_DEC_SET_OUTPUT_FORMAT, &afbc) != MPP_OK)
         return -ENOTSUP;
     /* a JPEG's 4:2:2 or 4:4:4 converted by the engine to the NV12 a surface takes */
@@ -502,7 +511,9 @@ static bool laid_out_as_mpp(const struct mpp_decoder *d, const struct backing *b
 static int ensure_mpp_backing(const struct driver *drv, const struct mpp_decoder *d,
                               struct surface *s)
 {
-    if (!d->pads_rows || !d->layout.size || drv->layout_seen)
+    /* AFBC has no other layout to be exported in */
+    bool compressed = d->layout.modifier != DRM_FORMAT_MOD_LINEAR;
+    if (!compressed && (!d->pads_rows || !d->layout.size || drv->layout_seen))
         return surface_ensure_backing(s);
     if (s->backing && !laid_out_as_mpp(d, s->backing))
         surface_drop_unseen_backing(s);
@@ -741,6 +752,15 @@ static int place_in_out_order(struct mpp_decoder *d, struct surface *s, bool bid
     return 0;
 }
 
+/* FFmpeg makes its surfaces as it needs them and creates a context with none: its first picture's
+ * says what they take */
+static bool asks_compressed_late(const struct context *ctx, const struct surface *target)
+{
+    const struct mpp_decoder *d = ctx->engine;
+    bool first = !ctx->num_targets && !d->references_sent;
+    return first && target && target->takes_compressed && !ctx->targets_take_compressed;
+}
+
 static int mpp_decode(struct driver *drv, struct context *ctx, const struct annexb *au)
 {
     struct mpp_decoder *d = ctx->engine;
@@ -750,6 +770,13 @@ static int mpp_decode(struct driver *drv, struct context *ctx, const struct anne
 
     if (interlaced(ctx))
         return -ENOTSUP;
+    if (asks_compressed_late(ctx, surface_of(drv, ctx->target))) {
+        ctx->targets_take_compressed = true;
+        mpp_decoder_close(ctx);
+        if ((ret = mpp_decoder_open(drv, ctx)) < 0)
+            return ret;
+        d = ctx->engine;
+    }
     if (ctx->config->codec->kind == CODEC_JPEG)
         return decode_jpeg(drv, d, ctx, au);
     /* failed at once where MPP would drop it without a word, holding less than it predicts from */

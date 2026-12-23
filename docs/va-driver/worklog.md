@@ -1162,3 +1162,33 @@ Each switch froze the picture 0.2 to 3.0 s, mpv decoding again from the last key
 The suite on the H313: 112 passes, and the 7 failures of 2026-12-18, all damage cases. Its speed
 cases are 10 to 15 % under that day's, FFmpeg's own V4L2 path as much: the screen, forced on at
 2256x1504, takes the memory's time. HEVC 4K to null: 57.1 fps with it on, 67.3 off, 55.8 on again.
+
+## 2026-12-22: AFBC for a client that lists it, on MPP
+
+The M2 Plus on 6.1.172, mpv `0002` and labwc `0003`. The MPP backend named no compressed modifier,
+so `vaCreateSurfaces` refused mpv's list and mpv stayed linear. It now names MPP's AFBC where
+`mpp_get_soc_info()` gives a decoder `cap_fbc`, opens MPP in AFBC where the targets or, with none
+given, the first picture's surface list it, and lays unseen surface memory out as MPP then says.
+
+mpv then switched in some sessions and not in others: labwc's test passed over Cluster0, the one
+plane that takes AFBC, where the desktop's own buffer was on it. A labwc built apart, whose test has
+the two planes trade places, offered AFBC in 5 of 5 fresh sessions, 4 with the desktop on Cluster0;
+the packaged one in 0 of 5. Two false leads: a kprobe count of 0 atomic calls, and a pitch of 1.5
+times the width for the scratch framebuffer, which only met sessions of the second kind.
+
+4K60, full screen at 2256x1504, frames dropped of 600, six plays each, interleaved by session:
+
+| Clip | Linear, packaged labwc                     | AFBC, the labwc built apart |
+| ---- | ------------------------------------------ | --------------------------- |
+| VP9  | 104 to 224; after 3 s 0, 0, 12, 25, 55, 67 | 51 to 65; none after 3 s    |
+| HEVC | 38 to 47; none after 3 s                   | 28 to 48; none after 3 s    |
+
+HEVC 4K60 and H.264 4K30 switched too, full screen and at 1152x648, and in a 384x216 window all
+three came back to linear with the picture there, by grim.
+
+The todo "a seek through the lavc backend" had no box behind it: `HAVE_LAVC` is the host's test
+library alone, and the M2 Plus's driver holds nothing of it.
+
+`desktop.py` with that labwc: every case passes, VP9 4K60 0 of 600 and 66 in the first 3 s. The
+suite: 118 pass and `va.damage.mpeg2` fails, as on 2026-12-17; its speeds are 3 to 10 % under that
+day's, MPP's own through FFmpeg as much, with a screen forced on at 2256x1504 now.

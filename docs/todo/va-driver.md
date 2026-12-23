@@ -17,9 +17,6 @@ Highest first: a tier, then its items in order of reach.
 - [ ] **`mpv.export-order` on the M20**: on 7.3.7 frames 5 to 10 show black, then the rest as
       stepped, with the stable export and without. 6.18.70 passes since the m2m backend stamps a
       surface's reuse (2026-12-22).
-- [ ] **A seek through the lavc backend shows the clip's frame**: it stamps a packet with its
-      surface's id alone, as the m2m backend did when a seek on the M20 showed a picture six frames
-      old. Next: `mpv --hwdec=vaapi --pause --start=<t>` on a VC-1 clip, against `vaapi-copy`.
 - [ ] **`meson-gxl` exported surfaces at full rate**: an exported surface keeps memory of its own,
       system heap, each picture copied in by the CPU, and meson-drm cannot scan it out. With a
       screen, mpv drops H.264 1080p60 242 of 600 and every 4K clip over half, where exporting the
@@ -100,9 +97,6 @@ Highest first: a tier, then its items in order of reach.
 - [ ] **MPP's AFBC layout refused when it differs from the plan**: the driver plans it from MPP
       1.1.0's own sizing, checked on the RK3528; a mismatch now lands in spare buffers it cannot
       copy. Reached only under the switch below, and never yet seen: first a size where they differ.
-- [ ] **AFBC for the client that lists it, on MPP**: Cedrus and `rkvdec` give AFBC to a client
-      listing the modifier at `vaCreateSurfaces`; MPP only under `TVB_VA_AFBC`, a box-wide test
-      switch that every 8-bit H.264, HEVC and VP9 client then gets, CPU readers refused.
 - [ ] **Chromium lists the AFBC modifier**, so the switch goes: it creates surfaces with no list.
       With the switch, YouTube 4K60 VP9 on the M2 Plus shows 56.8 of 60 pictures a second.
 - [ ] **GStreamer on `rk35xx`**: an MPP plugin package; AirPlay mirroring (`uxplay`) needs it.
