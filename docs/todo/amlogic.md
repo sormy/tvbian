@@ -89,13 +89,15 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **VP9 on `meson-vdec` misses a frame's header**: the ucode misses a header written while it
       searches the VIFIFO, since `meson-codecs/0054`. A lost shown frame loses its picture; a lost
       reference, hidden or shown, leaves its slot stale, so later pictures are wrong until a key
-      frame, with no "couldn't find VP9 ref" line. Likely YouTube's broken picture on the M20: its
-      720p VP9 stream raw through `vp9_v4l2m2m` is wrong in 6 of 18 runs on 6.18.70, at places that
-      repeat, five at or just after a packet of two frames (2026-12-23); 1080p loses a picture in 1
-      run in 6 through VA and 1 in 30 raw, on 6.18.67 and 7.3.8. Next probe: header interrupts
-      counted per run (977 for that stream's first 900 pictures), fewer in each wrong run. Fixed
-      when 20 runs in a row are clean; a client that waits on each picture must not stall either.
-      See the appendix.
+      frame, with no "couldn't find VP9 ref" line. It is YouTube's broken picture on the M20: its
+      720p VP9 stream raw through `vp9_v4l2m2m` on 6.18.70 raised 997 headers in each of 7 right
+      runs, 996 or 995 in each of 7 wrong ones, each skip where its run breaks (2026-12-23); 1080p
+      loses a picture in 1 run in 6 through VA and 1 in 30 raw, on 6.18.67 and 7.3.8. A client that
+      queues 16 packets broke in 0 of 9 runs, and the same client one packet at a time in 0 of 8,
+      for a reason not known. Next: no search while the parser writes a packet, and a skip counted
+      against the frames queued, marking pictures damaged until the key frame. Fixed when 40 runs in
+      a row are clean with the debug lines on; a client that waits on each picture must not stall
+      either. See the appendix.
 
 ## Medium
 
