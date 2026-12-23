@@ -86,7 +86,9 @@ static const struct afbc_layout *afbc_layout_of(uint64_t modifier)
 static bool afbc_switched_on(const struct driver *drv, const struct context *ctx)
 {
     const struct afbc_layout *afbc = afbc_layout_of(drv->compressed_modifier);
-    return afbc && afbc_chosen() && ctx->width * ctx->height > afbc->linear_pixels_max;
+    /* a compressed P010 no Mesa imports, so Chromium's overlay of one takes its GPU process down */
+    bool ten_bit = ctx->config->rt_format == VA_RT_FORMAT_YUV420_10;
+    return afbc && afbc_chosen() && !ten_bit && ctx->width * ctx->height > afbc->linear_pixels_max;
 }
 
 #define VLD VAEntrypointVLD
