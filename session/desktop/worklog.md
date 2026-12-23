@@ -2319,3 +2319,26 @@ three of testsrc2's bars in a screenshot. Chromium, HEVC, both boxes at 2256x150
 | HEVC 4K60    | 20.6 to 43.0; no picture: 160px, page | 59.8 to 60.0; no picture: 160px      |
 
 The plays without a picture counted 22.5 to 60.0 flips a second.
+
+## 2026-12-22: scale and standby, on the 3518D
+
+6.1.172, synthetic EDIDs. A screen plugged in after login already got its scale: kanshi reruns
+`scale-outputs`. An EDID giving its aspect ratio as its size (160x90 mm) got 2048x1152 at 2.5, now its
+own mode at 1; a 145x95 mm panel, which arrives as 140x100, a 4:3 mode at 2.25, now its own at 3.25.
+
+A drop of the connector for 0.5 s and its return cost 5.0 s of CPU, now 1.9 s. swaybg drew
+`wallpaper.svg` at its declared 3840 px in 3.3 s; declared 960 wide 0.39 s, 480 0.27 s, 240 0.24 s. It is
+480x270 now, 62 dB against the old picture, with 32 MB less memory. A hotplug event without a drop costs
+nothing measurable.
+
+## 2026-12-22: Chromium's decoder started anew in mid-play
+
+The H313, Chromium 156.0.8078.159, 4K60 clips with a key frame every 2 s, a throwaway VA driver that
+fails one decode when a flag file comes or goes and then decodes in the other layout. Unpatched, a decode
+that fails after the first frame ends the video. `DecoderStream<video>::OnDecodeDone`'s last branch sent
+to `ReinitializeDecoder` instead kept the failed decoder, first in the new list, with its old frames:
+HEVC went on over stale pictures, VP9 failed, two pages of four crashed. Sent to `BeginDecoderSelection`
+after `FinalizeDecoderSelection`, a new decoder comes: HEVC and H.264 went on, one page crashed (HEVC to
+AFBC), not again in 13 more. VP9 needed its parser's refusal of a frame between key frames, before the
+first one, taken as a frame to skip. Then 12 of 12: VP9 three times each way, HEVC to AFBC four times,
+VP9 and H.264 in the 160 px player, their pictures in the screenshots, back 0.5 to 2.4 s after the flag.

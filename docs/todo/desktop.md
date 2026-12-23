@@ -54,10 +54,10 @@ The order to a desk worth announcing, each step done before the next:
       crashes it in `layer_surface_set_monitor` (SIGSEGV): 3 of 3 with the hold patch on Debian's
       gtk-layer-shell 0.9.0, 2 of 3 without it on 0.9.1's monitor fixes (2026-12-19). Next:
       gtkgreet's frames with its debug symbols, to name the monitor it passes.
-- [ ] **A screen in standby costs the desktop nothing**: on the M20 an HDMI sink without an EDID
-      sends a hotplug about every 10 s; labwc re-sends the outputs and `swaybg` redraws the SVG in
-      pixman each time, 15 to 21 % of a core at idle. With it, `desktop.py` drops 23 and 7 of 600 in
-      H.264 and VP9 1080p60, none without.
+- [ ] **A screen in standby costs the desktop nothing** (Low): each drop and return of the connector costs
+      1.9 s of CPU on the 3518D (6.1.172, 2026-12-22, simulated by forcing it off for 0.5 s), 18 % of a
+      core at one every 10 s; 5.0 s before the small wallpaper. Left: `scale-outputs` about 0.5 s, labwc
+      and waybar 0.35 s each. Next: measured on the M20 with its real sink.
 - [ ] **mpv plays VP9 4K60 on the RK3528 without drops**: `desktop.py`, the M2 Plus on 6.1, drops
       83, 38 of 600; H.264 4K60, 280, is past the engine at that clip's bitrate. Appendix below.
 - [ ] **The desktop runs at 1080p on every family**, idle CPU under 5 %, no dropped frames moving a
@@ -71,8 +71,6 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **Hardware video in WebKit on `rk35xx`'s vendor kernel**: its sandbox hides `/dev/mpp_service`
       and the device tree that MPP reads, so `cog` decodes in software.
 - [ ] **YouTube in mpv out of the box**: Debian's `yt-dlp` is too old for YouTube.
-- [ ] **A screen plugged in after login gets its scale**: `scale-outputs` runs at login only.
-- [ ] **`scale-outputs` picks the scale by the panel's shape**, not by its pixel count alone.
 - [ ] **A greeter without the session chooser**: one session installed, nothing to choose; the login
       screen in the desktop's own look.
 - [ ] **The dock's icons sharp after the screen's scale changes**: on the M2 Plus they were blurred
@@ -100,8 +98,7 @@ The order to a desk worth announcing, each step done before the next:
       AFBC picture needs a plane, which shrinks it only so far: DE33 4K to about 1127 lines at
       2256x1504 (`linux/tvbian/allwinner/0096`), VOP2's Cluster 8 times. Neither GPU draws AFBC, and
       labwc gives one video a plane. mpv goes linear there since labwc `0003` and mpv `0002`;
-      Chromium asks for no format in mid-play and gets AFBC by a switch. Next: whether Chromium's
-      decoder can be made to start anew as mpv's does.
+      Chromium asks for no format in mid-play and gets AFBC by a switch. In work: Chromium's decoder started anew after a failed decode in mid-play, which a copy of the binary with 20 changed words does for HEVC, VP9 and H.264, and a flag from labwc that has the VA driver fail one decode and go linear, or back.
 - [ ] 👤 **mpv's 4K in AFBC seen by a person on the H313** (Medium): full screen, to a small window
       and back: the picture whole, gone for no more than about 2 s as it shrinks.
 - [ ] **Chromium's 1080p60 on the H313 on every refresh**: H.264 shows 48 to 51 of 60 in each of
