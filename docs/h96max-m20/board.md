@@ -377,7 +377,7 @@ It copies the stick to the eMMC, all but what TVBian does not replace: the facto
 | Bluetooth            | ✅ `btmtksdio-mt7668` in-tree: LE command bitmap, patch-race wait    |
 | BLE remote           | ✅ pairs; keys as printed; 🟡 air-mouse, as on the 3518D             |
 | cpufreq              | ✅ `scpi-cpufreq`, 100 MHz-1.752 GHz, the factory's table            |
-| Thermal              | ✅ `cpu-thermal` on the SCPI sensor; passive 85 °C, hot 90 °C        |
+| Thermal              | ✅ `cpu-thermal`, SCPI sensor; passive 85 °C, hot 95, critical 110   |
 | HDMI                 | ✅ `meson-dw-hdmi` in-tree: KMS; TV, PC monitor, hotplug             |
 | GPU                  | ✅ lima, Mesa `Mali450`, devfreq 125-744 MHz                         |
 | Kernel 7.2 (edge)    | ✅ boots; drivers, codecs, Wi-Fi, BT, HDMI and audio as on 6.18      |

@@ -337,13 +337,17 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
-- [ ] **The M20 went silent in a YouTube play**: about 16:34 on 2026-12-23, Chromium through the VA
-      driver at small sizes, 6.18.71 with meson-codecs `0091` to `0100`: no network, no log read
-      yet. Suspect, by reading: `codec_vp9_take_capture()` (mainline's loop in
-      `codec_vp9_get_new_frame()`) rotates the ready CAPTURE buffers forever when two or more are
-      all still references, in the interrupt thread with the codec's lock held. Next: the pstore or
-      journal of that boot; meson-codecs `0102`, each ready buffer tried once. Closed by a day of
-      plays without it.
+- [ ] **The M20 switched itself off by its critical trip in a YouTube play**: seen once, 21:33:54
+      UTC on 2026-12-23, Chromium through the VA driver at small sizes, 6.18.71 with meson-codecs
+      `0091` to `0100`: the journal ends with `cpu-thermal: critical temperature reached`, then
+      `reboot: HARDWARE PROTECTION shutdown (Temperature too high)`. Trips: passive 75 and 85 °C,
+      hot 95, critical 110 (mainline's, `kernel-gxl-mainline-6.18.defaults.conf:12`); `cpufreq-cpu0`
+      and the GPU bound at trips 1 and 2, the GPU to 4 at most. A 10-minute `stress-ng --cpu 4`
+      peaked at 86 °C at 1.4 GHz. The core acts on a single reading, and the GXL's legacy SCPI takes
+      the oldest pending reply as the answer (`arm_scpi.c:372`), so a late reply to a timed-out
+      command (30 ms, `:69`) can be read as a temperature, its low 32 bits times 1000
+      (`scpi-hwmon.c:57`). Whether the box was at 110 °C is not known. Next: the temperature, logged
+      several times a second over plays. Closed by a run long enough to have caught it.
 - [ ] **meson-vdec's VP9 takes its whole workspace from CMA at each start**: `codec_vp9_start()`
       allocates 28.6 MiB contiguous (`SIZE_WORKSPACE`, 24 motion-vector buffers sized for 4K) for
       every session. On the M20 one start of five YouTube plays logged
