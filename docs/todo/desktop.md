@@ -150,9 +150,14 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **mpv's `--vo=gpu` on the H313 without a GPU fault**: linear HEVC 4K60, Panfrost logged
       `TRANSLATION_FAULT_3`, then `js fault, JOB_BUS_FAULT`, once in one play (6.18.70, 2026-12-22),
       and twice earlier that day, untied to a play. None in the AFBC plays on the plane.
-- [ ] **The desk's sound names checked where there is analog and S/PDIF** (Low): HDMI, Analog and
-      S/PDIF by the card's name, HDMI the default while its screen is connected, run on the 3518D's
-      HDMI alone (2026-12-22). `tools/validate` checks the names and the default on every box.
+- [ ] ⚡ **The desk's sound names checked where there is S/PDIF** (Low): the M2 Plus. HDMI and
+      Analog are right on the H313, HDMI alone on the 3518D (2026-12-22). `tools/validate` checks
+      the names and the default on every box.
+- [ ] **A stream leaves the desk's sound output as it was** (Low): `wpe` on the H313 had Analog
+      saved as its chosen output beside `sink-sunshine-stereo` (2026-12-22), and a chosen one goes
+      before HDMI. Whether Sunshine saved it, setting the output back after a stream, is not shown.
+      Next: one stream from a user with nothing saved, then `default-nodes` in
+      `~/.local/state/wireplumber`.
 - [ ] **Measured on a `lima` box and a `panfrost` box**: frame rate of the desktop, a 1080p video in
       Falkon, memory after login.
 - [ ] **Every window's buttons as Chromium draws them**: its three title buttons, on the left, in

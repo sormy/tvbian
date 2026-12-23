@@ -2442,3 +2442,7 @@ VP9 4K60 in Chromium on the M2 Plus (6.1.172, 2026-12-22): 40 of 40 plays pass, 
 on screen. The shortfall of 2026-12-16, 4 of 21 rounds, was the muted video's null sink, which
 `chromium-gles2`'s patch 10 took out two days later; none of the 80 VP9 plays recorded there since
 fell short.
+
+Sound on the H313 (6.18.70, the packaged `tvb-desktop`): its cards read Analog and HDMI. With
+nothing saved HDMI is the default while the screen is connected and Analog while not, 3 of 3
+replugs; Analog once chosen stays through a replug.
