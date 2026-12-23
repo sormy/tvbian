@@ -624,3 +624,35 @@ The vendor kernel, 6.1: its patches and fixes.
   key on `wlan-platdata`'s `wifi_chip_type`: it reads `ap6275s` on the three Seekwave boards and on
   the H96 Max RK3528, `rtl8822cs` on the HK1, both of which carry an AIC8800. They wait on the
   radio's SDIO ID as a fact.
+
+## 2026-12-23 — the RK3528 Cluster's read rate, and a hang by `/dev/mem`
+
+On the M2 Plus, the vendor 6.1.172 with `drm-rockchip-vop2-rk3528-cluster-refuse-past-read-rate`,
+each kernel entered by `kexec_once.py` from the released 6.1.172 with `drm.debug=0x4`.
+
+- The first limit, 5692 source px per 1000 VOP clocks, came from two 4 to 6 s plays 0.3% apart. It
+  was wrong: at 4K60, 704x396 (2,828 px/µs), which it allowed, underran 13 and 19 times a second.
+  The 4K60 edge on a still page is 711x400 (2,799) clean against 709x399 (2,806) at 1 a second;
+  2256x1504 played clean to 485x273 (2,824). Held 60 s with the page animating, 711x400 underran 7 a
+  second and 720x405 (2,765) was clean.
+- The first patch refused a linear Cluster picture too. The vendor's `vop2_setup_scale` pre-scales a
+  linear source wider than 1920 by skipping lines (`rk3528_cluster0_win_scl`'s gt bits), where AFBC
+  averages and reads every line; the check now covers AFBC alone.
+- A refused AFBC video decoded 44 to 46 fps through the GPU. Linear from the start it decoded 58
+  to 60. `labwc` gave no plane to linear 4K shown on less than an eighth of the screen; with
+  `4ad862b0` it takes one, linear on Esmart0.
+- `modetest`, no compositor: linear NV12 3840x2160 on Esmart2 is clean to 496x279 (7.74x) at 4K60
+  and underruns at 491x276 (7.83x), 2,155 interrupts a second.
+- `qos_vop` (0xff270500), read at the power-domain driver's offsets: PRIORITY 0x303, MODE 0x3,
+  BANDWIDTH 0xcc, SATURATION 0x40, set before the kernel starts. The GPU's `qos_gpu_m0` and `_m1`
+  read PRIORITY 0x0. With the 711x400 animated hold (7 a second untouched): the GPU at 0x101, 6 a
+  second; the VOP's MODE at 2 (bypass), 30,860 a second. Each was put back within the hold.
+- Wrong turn: a check after the bypass run read `qos_gpu_m0` (0xff220000) without first reading the
+  GPU's `runtime_status`. The GPU was most likely suspended, its power domain off: the box locked up
+  and reset. pstore's `dmesg-ramoops-0`:
+  `Kernel panic - not syncing: Watchdog detected hard LOCKUP on cpu 0`. It came back on its default,
+  the released 6.1.172, and its filesystem recovered on mount; the QoS values had been put back
+  before.
+- Two build traps: a `git archive` export fails `tvb-build` at once, as it lists the folder's
+  tracked files, so the export needs `git init` and a commit; a lone `labwc` build pulls Debian's
+  `libwlroots-0.18` and fails to compile `output-planes.c` without our wlroots beside it.
