@@ -73,6 +73,14 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **An FBC body in scattered pages**: a 4K compressed CAPTURE buffer is 13 MB in one piece, so
+      CMA's fragmentation, not its size, refuses it: on the M20 at `cma=640M`, `VIDIOC_REQBUFS` got
+      -16 with 99 MB free, the largest piece 12.0 MB (2026-12-23). VD1 reads a scatter FBC through
+      its header's page addresses alone (`meson_overlay.c`, body base 0), so only the 288 KiB header
+      needs one piece. Two layers ask for all of it: meson DRM imports by `drm_gem_dma`, contiguous
+      whole, and the CAPTURE queue allocates by `vb2-dma-contig`, one allocator a queue, where NV12
+      needs it. Next: whether VD1 or the decoder takes a body base as well, then an import that asks
+      a scatter FBC for its header's piece alone.
 - [ ] **meson-vdec's VP9 loses references mid-play**: an ordinary 4K VP9 clip, each picture synced
       before the next, on the M20: 2 of 5 runs wrong from the 17th picture on after the decoder held
       one back for 340 ms, others 15 wrong from the 112th on without that, once on the old VA driver
