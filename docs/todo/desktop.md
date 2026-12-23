@@ -367,8 +367,10 @@ decoder driver or in the VA driver.
       the first 25 s of a play show 26 to 53, with 3.5 to 3.9 of the 4 cores busy in the slow
       patches, by the page's script or by the video arriving over Wi-Fi; one dip to 26 to 28 at the
       same moment of each play is not explained. It is neither heat nor the network: YouTube sends
-      at 90 to 115 Mbit/s and seconds are buffered; the evening's slow plays are the item on the VA
-      driver below.
+      at 90 to 115 Mbit/s and seconds are buffered; nor the VA driver, whose build of the night
+      before was as slow in a second play. With nothing changed plays show 31 to 52, the slow ones
+      with the clock at 0.85 to 0.95, where a local clip runs at 59. Next: the desktop's priorities,
+      as the CPU is nearly full.
 - [ ] 👤 On the M2 Plus with a 4K60 screen (Medium): whether the display's underrun shows. On the
       box, `python3     /var/tmp/ytl/sweep.py hevc-2160p60.mp4 60 500x281`, then `960x540` for a
       clean one. Three writeback captures during 5,300 underruns a second were right, so only the
@@ -380,28 +382,18 @@ decoder driver or in the VA driver.
       threads. With the limits raised Chromium puts its display, media and I/O threads at -8 by
       themselves, and on the M2 Plus PipeWire's loops go real time; the H313's and the M20's kernels
       refuse that to all (`CONFIG_RT_GROUP_SCHED`), so there it is nice alone; with labwc at -8 too,
-      YouTube 1080p60 on the H313 shows 43.7 and 41.7, as shipped 32.7 and 34.4 (2026-12-23, 4 of 10
-      plays). Next: that nothing starves, sound's underruns, the least that keeps the gain, then
-      `tvb-desktop` sets it.
-- [ ] **YouTube's 4K60 on the M2 Plus as fast as before 2026-12-23's driver** (High): 32.7 shown
-      with the VA driver installed at 15:26 UTC, 52.1 with the one of the night before, one play
-      each, while a local 4K60 clip runs at 59 with both. A commit between `1074cab4` and
-      `54e14889`; not `f4d8a9ba`, as the 4K picture is on its plane in AFBC after YouTube's step up.
-      Nor `399b9bb9`, which reads the display's planes on the decoder's thread: without its restarts
-      31.8. Next: the builds alternating, each play from a cool start. Before the next release.
+      YouTube 1080p60 on the H313 shows 41.7 to 46.2 in four plays, as shipped 32.7 to 34.4 in three
+      (2026-12-23). Next: that nothing starves, sound's underruns, the least that keeps the gain,
+      then `tvb-desktop` sets it.
 - [ ] **A 4K60 play on the H313 keeps to AFBC from its start** (Medium): in 2 of 5 HEVC plays, each
       the first after a session's start, single pictures came in NV12 every tenth of a second or so
       (6.18.70, 2026-12-23). The cause is unknown.
 - [ ] **YouTube in Chromium shows a right picture on the M20** (High): smeared colour and scattered
-      blocks in the first seconds of a play, until a key frame or YouTube's reload, on the released
-      6.18.70 as on 6.18.71 (2026-12-23). One cause is known and cured in the kernel, not released:
-      the decoder skipped a frame's header, and with `meson-codecs/0097` the 1280x720 bytes of one
-      play come right in 40 runs of 40, 7 of 14 before. The other breaks every run: YouTube's
-      854x480 and 640x360 carry `frame_parallel_decoding_mode=0`, so the decoder has to adapt its
-      probabilities from frame to frame, which goes wrong there from the third picture on; every VP9
-      clip we test with has it at 1. Next: the kernel's adaptation against libvpx's, then such a
-      clip in our suites. Our VA driver no longer drains a late decoder in mid-stream, which broke
-      it as well.
+      blocks, on the released 6.18.70 (2026-12-23). Two faults of the kernel's decoder, both cured
+      in one not released yet: it skipped a frame's header now and then (`meson-codecs/0097`: 40
+      runs of 40 right, 7 of 14 before), and it adapted VP9's probabilities wrong, which YouTube's
+      360p and 480p use (`0099`: every captured stream right, all broken before). Left: the page
+      itself, five times by picture.
 - [ ] **4K 10-bit video on a plane on the M20** (Medium): mpv narrows it on the CPU and draws it on
       the GPU, 204 frames dropped a play in HEVC and 14 in VP9 after the first 3 s, with the
       morning's builds. With our driver and mpv taking the decoder's 10-bit FBC, none in either, nor
