@@ -90,7 +90,8 @@ IN_FULL_SCREEN = "document.fullscreenElement !== null"
 SAMPLE = f"""(() => {{
   const p = {PLAYER}, v = document.querySelector('video'), q = v.getVideoPlaybackQuality();
   const nerds = p.getStatsForNerds ? p.getStatsForNerds() : {{}};
-  return {{clock: v.currentTime, decoded: q.totalVideoFrames, dropped: q.droppedVideoFrames,
+  return {{now: (performance.timeOrigin + performance.now()) / 1000,
+    clock: v.currentTime, decoded: q.totalVideoFrames, dropped: q.droppedVideoFrames,
     size: v.videoWidth + 'x' + v.videoHeight, quality: p.getPlaybackQuality(),
     codecs: nerds.codecs || '', format: nerds.resolution || '', paused: v.paused,
     ahead: [...Array(v.buffered.length).keys()]
@@ -224,13 +225,14 @@ def measure(devtools: Devtools) -> Window:
     assert isinstance(last, dict)
     flips = browser.flips_per_second(start, end)
     busy_end = cpu_busy()
-    seconds = end - start
+    # by the page's own clock: a busy page answers seconds late
+    page_seconds = float(last["now"]) - float(first["now"])
 
     def rate(key: str) -> float:
-        return (float(last[key]) - float(first[key])) / seconds
+        return (float(last[key]) - float(first[key])) / page_seconds
 
     cpu = (busy_end[0] - busy[0]) / max(busy_end[1] - busy[1], 1)
-    irq_rate = (browser.irq_count() - irqs) / seconds
+    irq_rate = (browser.irq_count() - irqs) / (end - start)
     return Window(flips, rate("decoded"), rate("dropped"), rate("clock"), irq_rate, cpu, last)
 
 
