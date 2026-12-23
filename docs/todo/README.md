@@ -65,7 +65,7 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       - Transitional metapackages: `linux-image-tvb-meson64` and `-sunxi64` depend on
         `linux-image-tvb-current`; `-rk35xx` on `-tvb-rockchip-current`, `-rk35xx-next` on
         `-tvb-rockchip-edge`, `-rk35xx-next2`, `-meson64-next` and `-sunxi64-next` on `-tvb-edge`
-        (the owner, 2026-12-23). A kernel names them in its recipe's `Transitional`.
+        (the owner, 2026-12-23). `packages/retired` lists them.
       - Old kernels stay installed, their tree links too: a boot menu fallback until `autoremove`.
       - Boards depend on the new names; RK35xx boards on `tvb-rockchip-current` until
         `tvb-current` passes their regression, so a newer mainline never becomes their default
