@@ -44,7 +44,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-WORK=tvb-work   # named volume: a case-sensitive ext4 the builds live in
+WORK=tvb-work   # named volume: a case-sensitive ext4 for caches and trees; a recipe builds with its own
 CPUS=${TVB_BUILD_CPUS:-$(getconf _NPROCESSORS_ONLN)}
 MEMORY=${TVB_BUILD_MEMORY:-8g}   # a -j build without debug info peaks at a few GB
 OUT=build/out
@@ -146,16 +146,15 @@ if [ "$RT" = container ] && ! container system status >/dev/null 2>&1; then
   exit 1
 fi
 
-work_holder() {  # the running container labelled with the work volume, if any
-  if [ "$RT" = podman ]; then
-    podman ps --filter "label=tvbian.work=$WORK" --format '{{.Names}}'
-  else
-    container list --format json | python3 -c '
-import json, sys
+work_holders() {  # <pattern>: the running containers whose work volume matches
+  local list=(container list)
+  [ "$RT" != podman ] || list=(podman ps)
+  "${list[@]}" --format json | python3 -c '
+import fnmatch, json, sys
 for c in json.load(sys.stdin):
-    if c["configuration"].get("labels", {}).get("tvbian.work") == sys.argv[1]:
-        print(c["configuration"]["id"])' "$WORK"
-  fi
+    config = c.get("configuration") or {"id": c["Names"][0], "labels": c["Labels"]}
+    if fnmatch.fnmatchcase((config.get("labels") or {}).get("tvbian.work", ""), sys.argv[1]):
+        print(config["id"])' "$1"
 }
 
 # the unified image's rules blobs, one a SoC: the stock trees' dialect, the kernel it boots. Built
@@ -184,9 +183,9 @@ run() {  # run a command inside the image, the repo read-only at /repo
     mkdir -p "$TVB_BUILD_CCACHE_DIR"
     ccache=(-v "$TVB_BUILD_CCACHE_DIR:/ccache${rel:+:${rel#,}}" -e CCACHE_DIR=/ccache)
   fi
-  # builds share the volume's tree: one at a time
+  # Apple container attaches a volume to one container at a time
   local holder
-  holder=$(work_holder)
+  holder=$(work_holders "$WORK")
   [ -z "$holder" ] || { echo "$holder is building in $WORK: wait for it" >&2; exit 1; }
   # any other TVB_BUILD_<KEY>: one of src/tvb-build's settings
   local settings=() v
@@ -209,6 +208,11 @@ run() {  # run a command inside the image, the repo read-only at /repo
     -w /repo "$IMAGE" "$@" </dev/null
 }
 
+build_recipe() {  # <dir> [<version> [<commit>]]: beside any other recipe's build
+  local WORK=$WORK-${1##*/}
+  run "${TVB_BUILD[@]}" build "$@"
+}
+
 require_plan() {
   [ -s "$OUT/release/plan" ] || { echo "✗ no plan in $OUT/release: ./build.sh plan first" >&2; exit 1; }
 }
@@ -222,10 +226,10 @@ build_new() {
     case $step in
       # a kernel built in its own CI job arrives as debs: skip it
       kernel) [ -f "$OUT/debs/linux-image-tvb-$(basename "$arg")_${version}_arm64.deb" ] ||
-        run "${TVB_BUILD[@]}" build "$arg" "$version" "$commit" ;;
+        build_recipe "$arg" "$version" "$commit" ;;
       board) TVB_BUILD_REVISION=$version board "$arg" ;;
       package)
-        run "${TVB_BUILD[@]}" build "$arg" "$version"
+        build_recipe "$arg" "$version"
         rebuilt+=("$arg") ;;
     esac
   done <"$OUT/release/plan"
@@ -264,14 +268,14 @@ board() {
 case "$1" in
   kernel)
     family=${2:?usage: ./build.sh kernel <family> [<version> <commit>]}
-    run "${TVB_BUILD[@]}" build "packages/kernel/$family" "${@:3}" ;;
+    build_recipe "packages/kernel/$family" "${@:3}" ;;
   uboot) run bash uboot/build.sh "${2:?usage: ./build.sh uboot <board> [boot|loader]}" "${3:-boot}" ;;
   board) board "${2:?usage: ./build.sh board <board>}" ;;
   test)
     run python3 -m unittest discover -s /repo/tests -v
     run python3 -m unittest discover -s /repo/src/tvb-build/tests -t /repo/src/tvb-build -v
     run python3 -m unittest discover -s /repo/src/va-driver/tests -v ;;
-  package) run "${TVB_BUILD[@]}" build ${2:+"$2"} ;;
+  package) if [ -n "${2:-}" ]; then build_recipe "${2%/}"; else run "${TVB_BUILD[@]}" build; fi ;;
   package-test) run "${TVB_BUILD[@]}" test "${@:2}" ;;
   session-check) run python3 tests/session_check.py "${2:?usage: ./build.sh session-check <name>}" ;;
   debs)
@@ -284,6 +288,8 @@ case "$1" in
     esac ;;
   images) for b in $(boards); do run bash image/build.sh "$b"; done ;;
   plan)
+    building=$(work_holders "$WORK*")
+    [ -z "$building" ] || { echo "a plan empties $OUT/debs: wait for" $building >&2; exit 1; }
     rm -rf "$OUT/debs" "$OUT/images" "$OUT/release"
     run bash release/plan.sh ;;
   packages)

@@ -1,10 +1,14 @@
 # Building TVBian
 
 `./build.sh` runs every step in one container image, `build-env/Containerfile` on Debian stable.
-Outputs land in `build/out/`; the kernel tree and caches in the `tvb-work` volume. Builds share its
-tree, so one runs at a time: each container is labelled `project=tvbian` and `tvbian.work=tvb-work`,
-and a step refuses to start while another holds the volume. A tree deleted from the volume frees
-nothing on a macOS host until the volume is trimmed:
+Outputs land in `build/out/`. Each kernel family and each package has a volume of its own for its
+compiler cache, `tvb-work-<name>`, so different ones build at once, as many as the host's disk and
+cores carry: a kernel takes about 6 GB while it builds. Everything else, U-Boot, boards, images and
+the release steps, shares `tvb-work` and runs one at a time. A step refuses to start while another
+holds its volume (each container is labelled `project=tvbian` and `tvbian.work=<volume>`), and
+`./build.sh plan`, which empties `build/out/debs/`, while any build runs. A cache no longer wanted
+goes with `container volume rm tvb-work-<name>`; a tree deleted from a volume frees nothing on a
+macOS host until the volume is trimmed, and then only once Time Machine's local snapshots are gone:
 
 ```sh
 container run --rm --cap-add CAP_SYS_ADMIN -v tvb-work:/work debian:trixie fstrim -v /work   # host

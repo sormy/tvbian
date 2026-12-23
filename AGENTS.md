@@ -48,8 +48,9 @@ Debian. We carry only what upstream can't know.
 **Host tools are ours**: `./build.sh tool <name>`, as stock `dtc`, `e2tools` and Amlogic's tools
 fall short. On macOS the container runtime is Apple's `container`, never Docker.
 
-**Build only in `./build.sh`'s container.** It owns the build volume and waits for another run.
-Every container and volume you make is labelled `project=tvbian`; an unlabelled one is stray.
+**Build only in `./build.sh`'s container.** Different kernels and packages build at once, each with
+its own volume. Every container and volume you make is labelled `project=tvbian`; an unlabelled one
+is stray.
 
 ## Claims and evidence
 
