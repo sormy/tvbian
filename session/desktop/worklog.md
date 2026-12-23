@@ -2386,3 +2386,19 @@ Cluster0, the one plane that takes AFBC, in most sessions, and AFBC was offered 
 of 5. mpv's VP9 4K60 there: 51 to 65 of 600 dropped in six plays, none after 3 s, against 104 to
 224; by `desktop.py` 0 after 3 s. The 33 ms given above for this test came from a trace without a
 test commit in it, and is void.
+
+## 2026-12-22: the dock's own icons, Falkon's look, sound by name
+
+On the 3518D (6.1.172), the desk drawn off screen on wlroots' headless backend.
+
+- The dock's browser button was a compass that started Falkon, on a box without Falkon too. Each
+  launcher now prints its icon only where its app is installed, and waybar hides one without an
+  icon. GTK's own lookup from Python found the same icons, at 1.9 s a login on the M2 Plus.
+- Falkon without `qt6-wayland` and `qt6-svg-plugins` ran on Xwayland with blank buttons and in Qt's
+  theme; with both it has its icons, its tabs' close buttons and the desk's dark and light colours.
+- ACP reads a comma in a jack's name as an index: `rockchip,hdmi` must be quoted.
+- WirePlumber 0.5.8 turned an unplugged card off and found its profile "already set" on its return:
+  HDMI gone after 1 of 24 replugs; with the profile pinned, 0 of 80.
+- With no default sink mpv fails to start or hangs, hence the silent "No output".
+- Stopping greetd leaves the desktop running, and `loginctl terminate-session` then does nothing,
+  the session already closing; `systemctl stop session-<n>.scope` ends it.

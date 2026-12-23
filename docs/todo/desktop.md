@@ -71,28 +71,26 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **YouTube in mpv out of the box**: Debian's `yt-dlp` is too old for YouTube.
 - [ ] **A greeter without the session chooser**: one session installed, nothing to choose; the login
       screen in the desktop's own look.
-- [ ] **The dock's icons sharp after the screen's scale changes**: on the M2 Plus they were blurred
-      after `wlr-randr --scale 1.5` mid-session, and sharp in a session started at 1.5; waybar keeps
-      the scale it started with.
-- [ ] **The colour scheme switched without restarting the bar and dock**: `tvb-appearance` restarts
-      both, and they blink off and back.
+- [ ] **The dock's window icons sharp after the screen's scale changes** (Low): launchers redraw on
+      a waybar signal, which nothing sends yet; waybar 0.12.0's taskbar has no redraw, so open
+      windows' icons stay blurred without a waybar patch or a dock restart.
+- [ ] ⚡ **The colour scheme switched without restarting the bar and dock** (Low): `tvb-appearance`
+      restarts both, and they blink off and back. `reload_style_on_change` and one CSS file a user,
+      which imports the dark or the light one, switched both live on the 3518D (2026-12-22).
 - [ ] **The bar's status as icons**: display, Bluetooth and volume drawn as icons; Wi-Fi as its
       signal, without the network's name.
 - [ ] **The desktop fluid at the screen's own resolution on Mali-450**: at 4K, `wdisplays` and a
       moved window are a slideshow on the M2 Plus.
 - [ ] **Lean on the M2 Plus**: only what the desk needs started at login, measured against the 1080p
       row above.
-- [ ] **Falkon finished as an app**: blank icons (`qt6-svg-plugins` missing), tabs without a close
-      button, 10 s to its first window, Qt's own theme in place of the system's.
+- [ ] **Falkon's first window sooner** (Low): 10 s.
 - [ ] **A video on a display plane on Amlogic** (High): `tvb-desktop` turns wlroots' libliftoff
       interface on for VOP2 and sun4i's DE3, not here: on by default once a person has seen the
-      picture, the item below. On the M20 (6.18.70, 2026-12-22, 2256x1504) `browser.py` passes 29 of
-      30 Chromium plays at 1080p60 with it and Chromium's V4L2 decoder, 6 of 30 as shipped, the rest
-      at 19 to 30 a second; either alone does not do it. mpv needs the VA driver's surfaces from
-      contiguous memory, which its plane takes: drops after 3 s of H.264, HEVC and VP9 1080p60 fall
-      from 211, 30 and 63 to 1, 0 and 0. In work: the driver's half.
-- [ ] 👤 On the M20, with libliftoff on (`WLR_DRM_FORCE_LIBLIFTOFF=1` for labwc), a 1080p video in
-      mpv full screen shows its picture, not black, and the pointer over it.
+      picture, the item below. With it on the M20 (6.18.70, 2026-12-22, 2256x1504) passes 28 of 30
+      Chromium plays at 1080p60, 6 of 30 without, and mpv drops none after 3 s.
+- [ ] 👤 On the M20, `/root/planes-on` as root, then `Videos/test-1080p60.mp4` in mpv in a window
+      and full screen: its picture smooth and not black, the pointer and another window over it.
+      `/root/planes-off` undoes it.
 - [ ] **Chromium's small 4K video smooth on the H313** (Low): shown since 2026-12-22, linear and
       drawn by the GPU, at 10 to 18 of 60 a second in the 160 px player and in a page, where memory
       runs short.
@@ -148,9 +146,9 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **mpv's `--vo=gpu` on the H313 without a GPU fault**: linear HEVC 4K60, Panfrost logged
       `TRANSLATION_FAULT_3`, then `js fault, JOB_BUS_FAULT`, once in one play (6.18.70, 2026-12-22),
       and twice earlier that day, untied to a play. None in the AFBC plays on the plane.
-- [ ] **The desk's sound outputs named, HDMI first**: on the M2 Plus PipeWire lists HDMI, S/PDIF and
-      analog all as "Built-in Audio Stereo" (no ALSA UCM profile for these cards, so the fallback)
-      and `art`'s default was analog; set to HDMI by hand, YouTube plays sound on next2.
+- [ ] **The desk's sound names checked where there is analog and S/PDIF** (Low): HDMI, Analog and
+      S/PDIF by the card's name, HDMI the default while its screen is connected, run on the 3518D's
+      HDMI alone (2026-12-22). `tools/validate` checks the names and the default on every box.
 - [ ] **Measured on a `lima` box and a `panfrost` box**: frame rate of the desktop, a 1080p video in
       Falkon, memory after login.
 - [ ] **Every window's buttons as Chromium draws them**: its three title buttons, on the left, in
@@ -726,10 +724,11 @@ to probe:
       failed with `Device or resource busy`, labwc made no further nonblocking commit in the 5 s the
       trace ran on, and the stream it was capturing stayed black. One refused frame should cost one
       frame.
-- [ ] **A new session starts without waiting on the last one**: on the M20 (6.18.68-1) a session
-      restart came up 92 s late: the old user manager waited out its 90 s stop timeout on BlueZ's
-      `mpris-proxy`, which ignored SIGTERM, before the next session's started. The H313's restart
-      took 12 s, `mpris-proxy` stopping at once.
+- [ ] **A new session starts without waiting on the last one** (Low): on the M20 (6.18.68-1) a
+      session restart came up 92 s late, the old user manager waiting 90 s on BlueZ's `mpris-proxy`.
+      It loses a SIGTERM sent before its main loop runs, 3 of 20 at 10 to 20 ms after its start (the
+      3518D, 2026-12-22); whether that was the M20's case is not shown. Waits on the owner: a BlueZ
+      of ours with that fix, or none.
 - [ ] **The desktop names the libliftoff it needs**: `tvb-desktop` forces libliftoff on VOP2 and
       DE3, where only ours (`0014`) writes a plane's zpos. With Debian's, a video meant over the
       desktop goes on a plane under it, hidden on the screen and in Sunshine's stream. At the
