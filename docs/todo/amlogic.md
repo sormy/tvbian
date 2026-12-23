@@ -25,10 +25,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       (6.18.71 with `0091`, 2026-12-23): smeared blocks and a sharp vertical edge at about 52 % of
       the width, perhaps a tile-column boundary. An ordinary 4K VP9 clip, each picture synced before
       the next: 2 of 5 runs wrong from the 17th picture on after the decoder held one back for 340
-      ms, others 15 wrong from the 112th on, once on the old VA driver too. Unexplained, and whether
-      released 6.18.70 shows it is unknown. Next: the page and the clip on the hidden-frame fix's
-      kernel, then whether a missing reference leaves the frame's segment map, probabilities or
-      above context stale.
+      ms, others 15 wrong from the 112th on, once on the old VA driver too. Released 6.18.70 shows
+      the page broken too (2026-12-23): at 10 s with no such line, right at 60 s with 7, so lost
+      references don't explain it all. Unexplained. Next: the page and the clip on the hidden-frame
+      fix's kernel; whether meson-vdec handles an inter frame of a new size predicting from
+      references of the old one, as YouTube steps its size up mid-stream.
 - [ ] **meson-vdec's VP9 keeps a hidden frame while it is a reference**:
       `codec_vp9_rm_noshow_frame()` frees the first hidden frame as the next one comes and gives its
       buffer back, asking neither `codec_vp9_is_ref()` nor whether it is `prev_frame`, as the other
