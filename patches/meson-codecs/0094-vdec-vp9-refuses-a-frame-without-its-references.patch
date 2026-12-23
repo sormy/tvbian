@@ -1,0 +1,151 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 13:00:00 -0500
+Subject: [PATCH] media: meson: vdec: vp9: refuse a frame without its references
+
+A drain, a decoder restart or a resize frees every picture the driver
+holds, but the reference slots still named their CAPTURE buffers. The
+next inter frame decoded at once: a slot whose buffer a newer picture
+took, the current one included, resolved to that picture with no
+warning, and the picture went out wrong until a key frame.
+
+Clear the slots when the pictures go, and discard an inter frame whose
+references are not all present, as Amlogic's driver discards one
+before a key frame. It refreshes nothing, so the frames after it are
+discarded too until a key or intra-only frame refills the slots, and
+a shown one leaves with its packet's timestamp.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ruN a/vdec/codec_vp9.c b/vdec/codec_vp9.c
+--- a/vdec/codec_vp9.c
++++ b/vdec/codec_vp9.c
+@@ -16,6 +16,7 @@
+ /* HEVC reg mapping */
+ #define VP9_DEC_STATUS_REG	HEVC_ASSIST_SCRATCH_0
+ 	#define VP9_10B_DECODE_SLICE	5
++	#define VP9_10B_DISCARD_NAL	6
+ 	#define VP9_HEAD_PARSER_DONE	0xf0
+ /* past this, a picture is handed out at the next header's interrupt */
+ #define VP9_DECODE_POLL_MS	100
+@@ -488,8 +489,8 @@
+ 
+ 	struct vp9_frame *cur_frame;
+ 	struct vp9_frame *prev_frame;
+-	/* the last header showed an existing frame: it refreshed no reference */
+-	bool showed_existing;
++	/* the last header decoded no frame: it refreshed no reference */
++	bool decoded_none;
+ };
+ 
+ static int div_r32(s64 m, int n)
+@@ -697,7 +698,10 @@
+ 	/* the frames are gone; do not leave dangling pointers to them */
+ 	vp9->prev_frame = NULL;
+ 	vp9->cur_frame = NULL;
+-	vp9->showed_existing = false;
++	vp9->decoded_none = false;
++	/* no slot names a picture any more, nor a buffer the client now holds */
++	memset(vp9->ref_frame_map, -1, sizeof(vp9->ref_frame_map));
++	memset(vp9->next_ref_frame_map, -1, sizeof(vp9->next_ref_frame_map));
+ 	mutex_unlock(&vp9->lock);
+ }
+ 
+@@ -1369,7 +1373,7 @@
+ 		}
+ 	}
+ 
+-	vp9->showed_existing = true;
++	vp9->decoded_none = true;
+ 	/* nothing to decode: the firmware searches the next start code */
+ 	amvdec_write_dos(sess->core, VP9_DEC_STATUS_REG, VP9_10B_DECODE_SLICE);
+ }
+@@ -1415,6 +1419,50 @@
+ 	mutex_unlock(&vp9->lock);
+ }
+ 
++/* intra_only is coded only for a frame not shown */
++static bool codec_vp9_is_intra(const union rpm_param *param)
++{
++	return param->p.frame_type == KEY_FRAME ||
++	       (!param->p.show_frame && param->p.intra_only);
++}
++
++static bool codec_vp9_refs_present(struct codec_vp9 *vp9)
++{
++	union rpm_param *param = &vp9->rpm_param;
++	int i;
++
++	for (i = 0; i < REFS_PER_FRAME; ++i) {
++		const int ref = (param->p.ref_info >>
++				 (((REFS_PER_FRAME - i - 1) * 4) + 1)) & 0x7;
++
++		if (!codec_vp9_get_frame_by_idx(vp9, vp9->ref_frame_map[ref]))
++			return false;
++	}
++
++	return true;
++}
++
++/*
++ * An inter frame whose references are gone (a drain, a restart or a resize
++ * freed them) would decode from whatever its slots hold. It is discarded and
++ * refreshes nothing, so the frames after it follow until a key frame.
++ */
++static void codec_vp9_refuse_frame(struct amvdec_session *sess)
++{
++	struct codec_vp9 *vp9 = sess->priv;
++
++	dev_warn_ratelimited(sess->core->dev,
++			     "VP9: an inter frame without its references, dropped\n");
++	/* the picture before it leaves first, with the timestamp before this one */
++	if (vp9->cur_frame && vp9->cur_frame->show && !vp9->cur_frame->done)
++		codec_vp9_hand_out(sess, vp9->cur_frame);
++	if (vp9->rpm_param.p.show_frame)
++		codec_vp9_drop_packet(sess);
++	vp9->cur_frame = NULL;
++	vp9->decoded_none = true;
++	amvdec_write_dos(sess->core, VP9_DEC_STATUS_REG, VP9_10B_DISCARD_NAL);
++}
++
+ static void codec_vp9_process_frame(struct amvdec_session *sess)
+ {
+ 	struct amvdec_core *core = sess->core;
+@@ -1422,6 +1470,11 @@
+ 	union rpm_param *param = &vp9->rpm_param;
+ 	int intra_only;
+ 
++	if (!codec_vp9_is_intra(param) && !codec_vp9_refs_present(vp9)) {
++		codec_vp9_refuse_frame(sess);
++		return;
++	}
++
+ 	vp9->cur_frame = codec_vp9_get_new_frame(sess);
+ 	if (!vp9->cur_frame) {
+ 		dev_warn_ratelimited(core->dev,
+@@ -1536,13 +1589,6 @@
+ 			vp9->rpm_param.l.data[i + j] = rpm_vaddr[i + 3 - j];
+ }
+ 
+-/* intra_only is coded only for a frame not shown */
+-static bool codec_vp9_is_intra(const union rpm_param *param)
+-{
+-	return param->p.frame_type == KEY_FRAME ||
+-	       (!param->p.show_frame && param->p.intra_only);
+-}
+-
+ static int codec_vp9_process_rpm(struct codec_vp9 *vp9)
+ {
+ 	union rpm_param *param = &vp9->rpm_param;
+@@ -2322,9 +2368,9 @@
+ 		vp9->frame_refs[i] = NULL;
+ 
+ 	vp9->prev_frame = vp9->cur_frame;
+-	if (!vp9->showed_existing)
++	if (!vp9->decoded_none)
+ 		codec_vp9_update_ref(vp9);
+-	vp9->showed_existing = false;
++	vp9->decoded_none = false;
+ 
+ 	codec_vp9_fetch_rpm(sess);
+ 	if (vp9->rpm_param.p.show_existing_frame) {
