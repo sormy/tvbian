@@ -11,6 +11,7 @@ H96 Max M2 Plus. `packages/desktop/labwc` rebuilds Debian's `labwc` with it.
 | `0002` | `$XDG_RUNTIME_DIR/tvb-screen-captured` while a client captures        | not sent |
 | `0003` | a 4K video told the AFBC layouts a plane takes it in                  | not sent |
 | `0004` | `$XDG_RUNTIME_DIR/tvb-video-unseen` while nothing shows an AFBC video | not sent |
+| `0005` | a full-screen page's own buffer shown over its video, not a copy      | not sent |
 
 It needs wlroots' libliftoff interface, `WLR_DRM_FORCE_LIBLIFTOFF=1`, the only DRM interface that
 takes output layers, and on the RK3528 a plane search with time to finish (`patches/wlroots`).
@@ -41,3 +42,11 @@ the RK3528's Cluster0 often does, the test has the two trade places. mpv follows
 is in sight for 200 ms with no plane to take it and no GPU to draw it, labwc makes the file, and
 removes it once that surface is gone or a plane would take a video there in AFBC. The VA driver then
 decodes linear, and has our Chromium change over in mid-play (`src/chromium-gles2`, patch 12).
+
+`0005`: a page over its full-screen video costs a copy of the whole output each time it changes, for
+a picture that is the page's buffer already. Where that buffer is the output pixel for pixel, its
+video fills what it leaves translucent and nothing lies over it, labwc commits it in the
+composition's place. YouTube at 2160p60 with its ambient light, full screen on the M2 Plus at
+1920x1080, then shows 53 to 58 of 60 where the copy leaves 26 to 42; at 3840x2160 it stays at 5 to
+17, short of memory (6.1.172, 2026-12-23). A menu, a notification, the lock screen, a drawn cursor
+or a video that leaves bars brings the composition back. The H313 does not take this path yet.
