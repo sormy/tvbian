@@ -386,3 +386,25 @@ package, the two U-Boot patches and their docs. What holds up, and how it was ch
 - `src/dtx/README.md` called the rules blob format 3, where both sides are 5: the Python translator
   was 3, went to 4 in `ac014963` and to 5, and the C port opened at 2. The doc's number was the
   stale thing, so the sentence now names the `dtx-rules` property instead of a value.
+
+## 2026-12-23 — is CBAR enough to tell every Rockchip SoC apart: no
+
+The router keys a SoC on the boot core's `MIDR_EL1` and `CBAR_EL1`. Read from Arm's TRMs:
+
+| Core       | `CBAR_EL1`                                                                      |
+| ---------- | ------------------------------------------------------------------------------- |
+| Cortex-A53 | `PERIPHBASE[39:18]`, "the base address for the GIC registers", sampled at reset |
+| Cortex-A55 | absent from r1p0 and r2p0; `S3_0_C15_C3_0` is the DSU's `CLUSTERCFR_EL1`        |
+
+- An A55 has no CBAR: reading it at EL3 takes an exception. QEMU models one on the A55 and A76; the
+  TRM does not. So the RK3566/RK3568 and the RK3588, both booting on an A55, share a key.
+- An A53's CBAR is whatever the integrator wired, in 256 KiB steps. The RK3528 reads `0xfed00000`,
+  its GIC-400's distributor less 4 KiB. That rule cannot hold on the RK3328 (`0xff810000`), RK3368
+  (`0xffb70000`) or PX30 (`0xff130000`): none is a multiple of 256 KiB. It may on the RK3562
+  (`0xfe900000`) and RK3576 (`0x2a700000`). The RK3399's GIC-500 leaves its value open. Each is read
+  on a box; until then two A53 SoCs could read the same value, 0 included.
+- No ID common to every Rockchip SoC exists to read instead: OTP and `GRF_CHIP_ID` sit at a
+  different address on each, and `SMCCC_ARCH_SOC_ID` asks BL31, which the router starts.
+- On an A55 the cluster tells the SoCs apart through architected registers: the L3's size from
+  `CLIDR_EL1` and `CCSIDR_EL1` (512 KiB on the RK3566/RK3568, 3 MiB on the RK3588).
+- The Cortex-A35 (PX30, RK3326, RK3308) was not checked: its TRM was not read.
