@@ -3265,7 +3265,8 @@ kernels, the 6.1 remnants and the test kernel gone; `/boot/dtx` and the installe
 - 6.1.172 with `mmc-dw-mmc-rockchip-add-rk3528-compatible-and-fix-f-min`: the same, ending
   `no support for card's volts` and `Card stuck being busy!`. The patch is in effect: the SDIO host
   starts at 375 kHz and reaches SDR104 at 198 MHz. In this boot the SD host was `mmc1` and the SDIO
-  host `mmc2`, the reverse of the released boot; one boot can't say whether the patch or probe
-  timing did that. Log: `/var/tmp/sd61-ophub.log`.
+  host `mmc2`, the reverse of the released boot; the 3518's tree has no `mmc` aliases, so the
+  numbers follow probe order, which the patch's init can shift; roots mount by UUID and nothing in
+  the repo names a host by number. Log: `/var/tmp/sd61-ophub.log`.
 - The default `next2` 7.3.10 boot after them died the same way from cold: the unified image's tree
   keeps `sd-uhs-*` too. Recovered by the U-Boot `fdt rm` of the four modes; the card at high speed.
