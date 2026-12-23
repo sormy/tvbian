@@ -93,9 +93,6 @@ The order to a desk worth announcing, each step done before the next:
       resets that day under a test build were its own memory leak, 230 MB a second, never committed;
       one more, about 11:13 with nothing playing, is not explained. Closed by a night of the same
       rounds.
-- [ ] **No video client takes a box's whole memory** (Medium): our VA driver sets no limit on the
-      buffers it hands out, so a client that never gives them back starves the box within 20 s, and
-      the watchdog doesn't see it. Next: a limit per process, a refused surface beyond it.
 - [ ] **A stream's or a player's first question answered in 10 bits on mainline** (Low): `rkvdec`
       still names P010 for a surface with no picture yet, so mpv would narrow 10-bit video there.
 - [ ] **10-bit video plays in Chromium in hardware, in 10 bits** (High): on the 3518D (2026-12-23)
