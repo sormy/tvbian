@@ -1,0 +1,369 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 14:00:00 -0500
+Subject: [PATCH] media: meson: vdec: vp9: stop the search at the end of the input
+
+After a frame the VP9 ucode searches the stream for the next header.
+Searching past the written data, its stream fetch takes in stale bytes
+where the next packet is about to land, and misses that header when the
+packet is written during the search: a picture lost, and the pictures
+after it wrong until a key frame. Holding each decode until the next
+frame was written avoided it, but stalled a client that waits on each
+picture before sending more.
+
+Write behind the last frame a frame of our own that only shows an
+existing one, with a packet's padding after it. The ucode decodes the
+last frame, stops at that header and waits there with its fetch inside
+the padding; it searches on once more input, or the end of stream, is
+in, so its search never meets a write. The picture also leaves once
+decoded, at that header. A client that sends ahead never reaches it.
+The frame sits in the codec's workspace, so writing it allocates
+nothing.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ruN a/vdec/codec_vp9.c b/vdec/codec_vp9.c
+--- a/vdec/codec_vp9.c
++++ b/vdec/codec_vp9.c
+@@ -12,6 +12,7 @@
+ #include "codec_vp9.h"
+ #include "vdec_helpers.h"
+ #include "codec_hevc_common.h"
++#include "esparser.h"
+ 
+ /* HEVC reg mapping */
+ #define VP9_DEC_STATUS_REG	HEVC_ASSIST_SCRATCH_0
+@@ -104,7 +105,10 @@
+ #define RPM_OFFSET       (MPRED_MV_OFFSET + MPRED_MV_SIZE)
+ #define LMEM_OFFSET      (RPM_OFFSET + RPM_BUF_SIZE)
+ 
+-#define SIZE_WORKSPACE	ALIGN(LMEM_OFFSET + LMEM_SIZE, 64 * SZ_1K)
++#define PARK_OFFSET      ALIGN(LMEM_OFFSET + LMEM_SIZE, SZ_4K)
++#define PARK_SIZE        ESPARSER_VP9_FRAME_SIZE(1)
++
++#define SIZE_WORKSPACE	ALIGN(PARK_OFFSET + PARK_SIZE, 64 * SZ_1K)
+ 
+ #define NONE           -1
+ #define INTRA_FRAME     0
+@@ -493,6 +497,10 @@
+ 	bool decoded_none;
+ 	/* a frame's header was missed: pictures go out damaged until a key frame */
+ 	bool damaged;
++	/* headers met, the park frame's number among them, and the ucode held */
++	u32 headers;
++	u32 park_at;
++	bool parked;
+ };
+ 
+ static int div_r32(s64 m, int n)
+@@ -822,6 +830,7 @@
+ 		return -ENOMEM;
+ 	vp9->sess = sess;
+ 	INIT_DELAYED_WORK(&vp9->decoded_work, codec_vp9_decoded_work);
++	sess->es_frames = 0;
+ 
+ 	ret = codec_vp9_alloc_workspace(core, vp9);
+ 	if (ret)
+@@ -1326,6 +1335,66 @@
+ 		WRITE_ONCE(vp9->hidden_num, vp9->hidden_num - 1);
+ }
+ 
++/*
++ * After a frame the ucode searches the stream for the next header. Searching
++ * past the written data, its fetch takes in stale bytes where the next
++ * packet lands and misses that header. Behind the last frame written goes a
++ * frame that only shows an existing one: the ucode stops at its header, and
++ * goes on once more input is in.
++ */
++static void codec_vp9_search(struct amvdec_session *sess, u32 status)
++{
++	struct codec_vp9 *vp9 = sess->priv;
++	/* frame_marker, the profile, show_existing_frame, slot 0 */
++	const u8 park = vp9->is_10bit ? 0x98 : 0x88;
++
++	if (!sess->should_stop &&
++	    READ_ONCE(sess->es_frames) == vp9->headers &&
++	    esparser_queue_vp9_frame(sess, vp9->workspace_vaddr + PARK_OFFSET,
++				     vp9->workspace_paddr + PARK_OFFSET,
++				     &park, sizeof(park), &vp9->park_at))
++		dev_warn_ratelimited(sess->core->dev,
++				     "VP9: no frame to stop the search at\n");
++	amvdec_write_dos(sess->core, VP9_DEC_STATUS_REG, status);
++}
++
++/* the ucode stopped at the park frame: it goes on once input is behind it */
++static void codec_vp9_park(struct amvdec_session *sess)
++{
++	struct codec_vp9 *vp9 = sess->priv;
++
++	if (vp9->cur_frame && vp9->cur_frame->show && !vp9->cur_frame->done)
++		codec_vp9_hand_out(sess, vp9->cur_frame);
++	vp9->decoded_none = true;
++	vp9->parked = !sess->should_stop &&
++		      READ_ONCE(sess->es_frames) == vp9->headers;
++	if (!vp9->parked)
++		amvdec_write_dos(sess->core, VP9_DEC_STATUS_REG,
++				 VP9_10B_DECODE_SLICE);
++}
++
++static void codec_vp9_input_queued(struct amvdec_session *sess,
++				   u32 payload_size)
++{
++	struct codec_vp9 *vp9 = sess->priv;
++
++	if (!vp9)
++		return;
++
++	mutex_lock(&vp9->lock);
++	if (vp9->parked) {
++		vp9->parked = false;
++		amvdec_write_dos(sess->core, VP9_DEC_STATUS_REG,
++				 VP9_10B_DECODE_SLICE);
++	}
++	mutex_unlock(&vp9->lock);
++}
++
++static void codec_vp9_eos_queued(struct amvdec_session *sess)
++{
++	codec_vp9_input_queued(sess, 0);
++}
++
+ /* a packet that shows no picture leaves with its timestamp */
+ static void codec_vp9_drop_packet(struct amvdec_session *sess)
+ {
+@@ -1378,7 +1447,7 @@
+ 
+ 	vp9->decoded_none = true;
+ 	/* nothing to decode: the firmware searches the next start code */
+-	amvdec_write_dos(sess->core, VP9_DEC_STATUS_REG, VP9_10B_DECODE_SLICE);
++	codec_vp9_search(sess, VP9_10B_DECODE_SLICE);
+ }
+ 
+ /*
+@@ -1390,7 +1459,7 @@
+ {
+ 	struct codec_vp9 *vp9 = sess->priv;
+ 
+-	amvdec_write_dos(sess->core, VP9_DEC_STATUS_REG, VP9_10B_DECODE_SLICE);
++	codec_vp9_search(sess, VP9_10B_DECODE_SLICE);
+ 	/* a drain's end hands out its last pictures and the LAST */
+ 	if (sess->should_stop)
+ 		return;
+@@ -1463,7 +1532,7 @@
+ 		codec_vp9_drop_packet(sess);
+ 	vp9->cur_frame = NULL;
+ 	vp9->decoded_none = true;
+-	amvdec_write_dos(sess->core, VP9_DEC_STATUS_REG, VP9_10B_DISCARD_NAL);
++	codec_vp9_search(sess, VP9_10B_DISCARD_NAL);
+ }
+ 
+ static void codec_vp9_process_frame(struct amvdec_session *sess)
+@@ -2401,6 +2470,12 @@
+ 	vp9->decoded_none = false;
+ 
+ 	codec_vp9_fetch_rpm(sess);
++	if (++vp9->headers == vp9->park_at &&
++	    vp9->rpm_param.p.show_existing_frame) {
++		codec_vp9_park(sess);
++		codec_vp9_show_frame(sess);
++		goto unlock;
++	}
+ 	codec_vp9_count_frame(sess);
+ 	if (vp9->rpm_param.p.show_existing_frame) {
+ 		codec_vp9_show_existing_frame(sess);
+@@ -2469,5 +2544,7 @@
+ 	.downscale = true,
+ 	.drain = codec_vp9_drain,
+ 	.eos_sequence = codec_vp9_eos_sequence,
++	.eos_queued = codec_vp9_eos_queued,
++	.input_queued = codec_vp9_input_queued,
+ 	.resume = codec_vp9_resume,
+ };
+diff -ruN a/vdec/esparser.c b/vdec/esparser.c
+--- a/vdec/esparser.c
++++ b/vdec/esparser.c
+@@ -50,8 +50,6 @@
+ #define PARSER_VIDEO_WP		0x88
+ #define PARSER_VIDEO_HOLE	0x90
+ 
+-#define VP9_HEADER_SIZE		16
+-
+ static irqreturn_t esparser_isr(int irq, void *dev)
+ {
+ 	int int_status;
+@@ -74,6 +72,28 @@
+  * VP9 frame headers need to be appended by a 16-byte long
+  * Amlogic custom header
+  */
++static void vp9_write_header(u8 *fdata, u32 framesize)
++{
++	u32 framesize_header = framesize + 4;
++
++	fdata[0] = (framesize_header >> 24) & 0xff;
++	fdata[1] = (framesize_header >> 16) & 0xff;
++	fdata[2] = (framesize_header >> 8) & 0xff;
++	fdata[3] = (framesize_header >> 0) & 0xff;
++	fdata[4] = ((framesize_header >> 24) & 0xff) ^ 0xff;
++	fdata[5] = ((framesize_header >> 16) & 0xff) ^ 0xff;
++	fdata[6] = ((framesize_header >> 8) & 0xff) ^ 0xff;
++	fdata[7] = ((framesize_header >> 0) & 0xff) ^ 0xff;
++	fdata[8] = 0;
++	fdata[9] = 0;
++	fdata[10] = 0;
++	fdata[11] = 1;
++	fdata[12] = 'A';
++	fdata[13] = 'M';
++	fdata[14] = 'L';
++	fdata[15] = 'V';
++}
++
+ static int vp9_update_header(struct amvdec_core *core, struct vb2_buffer *buf,
+ 			     u8 *frames, u32 *frame_start)
+ {
+@@ -140,7 +160,6 @@
+ 
+ 	for (cur_frame = num_frames - 1; cur_frame >= 0; cur_frame--) {
+ 		int framesize = frame_size[cur_frame];
+-		int framesize_header = framesize + 4;
+ 		int oldframeoff = tot_frame_size[cur_frame] - framesize;
+ 		int outheaderoff =  oldframeoff + cur_frame * VP9_HEADER_SIZE;
+ 		u8 *fdata = dp + outheaderoff;
+@@ -148,23 +167,7 @@
+ 
+ 		frame_start[cur_frame] = outheaderoff;
+ 		memmove(fdata + VP9_HEADER_SIZE, old_framedata, framesize);
+-
+-		fdata[0] = (framesize_header >> 24) & 0xff;
+-		fdata[1] = (framesize_header >> 16) & 0xff;
+-		fdata[2] = (framesize_header >> 8) & 0xff;
+-		fdata[3] = (framesize_header >> 0) & 0xff;
+-		fdata[4] = ((framesize_header >> 24) & 0xff) ^ 0xff;
+-		fdata[5] = ((framesize_header >> 16) & 0xff) ^ 0xff;
+-		fdata[6] = ((framesize_header >> 8) & 0xff) ^ 0xff;
+-		fdata[7] = ((framesize_header >> 0) & 0xff) ^ 0xff;
+-		fdata[8] = 0;
+-		fdata[9] = 0;
+-		fdata[10] = 0;
+-		fdata[11] = 1;
+-		fdata[12] = 'A';
+-		fdata[13] = 'M';
+-		fdata[14] = 'L';
+-		fdata[15] = 'V';
++		vp9_write_header(fdata, framesize);
+ 
+ 		if (!old_header) {
+ 			/* nothing */
+@@ -283,6 +286,33 @@
+ 	return ret;
+ }
+ 
++/*
++ * A VP9 frame of the codec's own behind the input, padded as a packet is
++ * and numbered with the input's frames: number is its count in es_frames.
++ * vaddr holds ESPARSER_VP9_FRAME_SIZE(size) bytes, zeroed, kept for the session.
++ */
++int esparser_queue_vp9_frame(struct amvdec_session *sess, void *vaddr,
++			     dma_addr_t paddr, const u8 *data, u32 size,
++			     u32 *number)
++{
++	struct amvdec_core *core = sess->core;
++	u32 len = VP9_HEADER_SIZE + size + SZ_4K;
++	int ret;
++
++	vp9_write_header(vaddr, size);
++	memcpy(vaddr + VP9_HEADER_SIZE, data, size);
++	memcpy(vaddr + len, search_pattern, sizeof(search_pattern));
++	mutex_lock(&core->parser_lock);
++	ret = esparser_write_data(core, paddr, len) > 0 ? 0 : -ETIMEDOUT;
++	if (!ret) {
++		WRITE_ONCE(sess->es_frames, sess->es_frames + 1);
++		*number = sess->es_frames;
++	}
++	mutex_unlock(&core->parser_lock);
++
++	return ret;
++}
++
+ static u32 esparser_get_offset(struct amvdec_session *sess)
+ {
+ 	struct amvdec_core *core = sess->core;
+@@ -427,6 +457,8 @@
+ 		return 0;
+ 	}
+ 
++	/* before input_queued(), which may let the decoder search on */
++	WRITE_ONCE(sess->es_frames, sess->es_frames + frames);
+ 	atomic_inc(&sess->esparser_queued_bufs);
+ 	*input_queued = true;
+ 	*queued_payload_size = payload_size;
+diff -ruN a/vdec/esparser.h b/vdec/esparser.h
+--- a/vdec/esparser.h
++++ b/vdec/esparser.h
+@@ -22,6 +22,9 @@
+  * @len: length of EOS sequence
+  */
+ int esparser_queue_eos(struct amvdec_core *core, const u8 *data, u32 len);
++int esparser_queue_vp9_frame(struct amvdec_session *sess, void *vaddr,
++			     dma_addr_t paddr, const u8 *data, u32 size,
++			     u32 *number);
+ 
+ /**
+  * esparser_replay_src() - write a retained OUTPUT buffer to the active VIFIFO
+@@ -43,5 +46,8 @@
+ 
+ #define ESPARSER_MIN_PACKET_SIZE SZ_4K
+ #define SEARCH_PATTERN_LEN	512
++#define VP9_HEADER_SIZE		16
++#define ESPARSER_VP9_FRAME_SIZE(size) \
++	(VP9_HEADER_SIZE + (size) + SZ_4K + SEARCH_PATTERN_LEN)
+ 
+ #endif
+diff -ruN a/vdec/vdec.c b/vdec/vdec.c
+--- a/vdec/vdec.c
++++ b/vdec/vdec.c
+@@ -496,6 +496,8 @@
+ 
+ 		/* push the last picture through, then let it decode */
+ 		esparser_queue_eos(sess->core, data, len);
++		if (codec_ops->eos_queued)
++			codec_ops->eos_queued(sess);
+ 		/* the quiet that ends the drain starts now, not at the last interrupt */
+ 		sess->last_irq_jiffies = get_jiffies_64();
+ 		vdec_wait_eos_decoded(sess, len);
+@@ -1553,6 +1555,8 @@
+ 		const u8 *data = codec_ops->eos_sequence(&len);
+ 
+ 		esparser_queue_eos(sess->core, data, len);
++		if (codec_ops->eos_queued)
++			codec_ops->eos_queued(sess);
+ 		vdec_wait_inactive(sess);
+ 	}
+ 
+diff -ruN a/vdec/vdec.h b/vdec/vdec.h
+--- a/vdec/vdec.h
++++ b/vdec/vdec.h
+@@ -232,6 +232,7 @@
+  *		  for flush. Mutually exclusive with @drain, except for
+  *		  @async_drain codecs: it is queued after the last input,
+  *		  before @drain.
++ * @eos_queued: optional call after the @eos_sequence entered the VIFIFO
+  * @drain_keeps_stream: after a drain, DEC_CMD_START decodes on, its references kept
+  * @isr: mandatory call when the ISR triggers
+  * @threaded_isr: mandatory call for the threaded ISR
+@@ -270,6 +271,7 @@
+ 	void (*drain)(struct amvdec_session *sess);
+ 	int (*resume)(struct amvdec_session *sess);
+ 	const u8 * (*eos_sequence)(u32 *len);
++	void (*eos_queued)(struct amvdec_session *sess);
+ 	u32 (*wrap_input)(struct amvdec_session *sess, struct vb2_buffer *vb,
+ 			  u32 size);
+ 	irqreturn_t (*isr)(struct amvdec_session *sess);
+@@ -466,6 +468,8 @@
+ 	bool hardware_stalled;
+ 	u32 last_offset;
+ 	u32 wrap_count;
++	/* VP9 frames in the VIFIFO, superframe parts counted each */
++	u32 es_frames;
+ 	u32 fw_idx_to_vb2_idx[32];
+ 	/* CAPTURE buffers past the firmware's, held for repeated pictures */
+ 	struct list_head repeat_bufs;

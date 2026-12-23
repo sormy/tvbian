@@ -102,6 +102,7 @@ drivers/staging/media/meson:meson-codecs/0092-vdec-vp9-keeps-a-hidden-frame-whil
 drivers/staging/media/meson:meson-codecs/0093-vdec-vp9-shows-an-existing-frame.patch
 drivers/staging/media/meson:meson-codecs/0094-vdec-vp9-refuses-a-frame-without-its-references.patch
 drivers/staging/media/meson:meson-codecs/0096-vdec-vp9-marks-pictures-after-a-missed-header-damaged.patch
+drivers/staging/media/meson:meson-codecs/0097-vdec-vp9-stops-the-search-at-the-end-of-the-input.patch
 drivers/staging/media/meson:meson-codecs/0090-vdec-hevc-test-holds-and-input-waits.patch @debug
 drivers/net/wireless/mediatek/mt76:mt76-mt7668/0001-mt76-sdio-support-a-part-that-counts-transmit-credit-in-frames.patch
 drivers/net/wireless/mediatek/mt76:mt76-mt7668/0002-mt76-sdio-let-a-driver-shorten-the-data-rings.patch
