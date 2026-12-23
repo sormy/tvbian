@@ -37,8 +37,11 @@ Everything else is factory, unchanged. The label is what names the sysfs entry
 ## The uart2 `bluetooth` child
 
 Declaring the child hands `ffa00000` to the serdev bus, where TVBian's kernel binds it
-(`bluetooth-hci-h4-serdev`): no `hciattach` unit. A kernel without that binding gets neither `hci0`
-nor a `ttyS2`. ✅ `hci0` sits on `serial0-0` and `bluetoothctl show` answers.
+(`bluetooth-hci-h4-serdev`): no `hciattach` unit. The child names no chip — serdev creates it for a
+node mainline names `bluetooth` (`tty-serdev-bind-a-port-with-no-compatible`), and `hci_h4` claims
+it once the SDIO radio beside it enumerates, at that radio's rate
+(`bluetooth-hci-h4-rate-from-the-sdio-radio`). A kernel without that binding gets neither `hci0` nor
+a `ttyS2`. ✅ `hci0` sits on `serial0-0` and `bluetoothctl show` answers.
 
 ## Rebuild
 

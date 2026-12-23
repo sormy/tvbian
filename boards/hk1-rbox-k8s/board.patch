@@ -33,7 +33,7 @@
  		bus-supply = <&vdd_logic>;
  		phandle = <0xe4>;
  	};
-@@ -1689,12 +1690,15 @@
+@@ -1689,12 +1690,13 @@
  		clock-names = "baudclk", "apb_pclk";
  		reg-shift = <2>;
  		reg-io-width = <4>;
@@ -45,8 +45,6 @@
  		phandle = <0xf4>;
 +
 +		bluetooth {
-+			compatible = "aicsemi,aic8800-bt"; /* SDIO c8a1:0082, an AIC8800D80, not rtl8822cs */
-+			max-speed = <1500000>;
 +		};
  	};
  

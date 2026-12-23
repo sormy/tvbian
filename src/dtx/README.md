@@ -37,7 +37,7 @@ src/dtx/tests/test_backups record <disk.img> src/dtx/tests/backups/<board>.reads
 tools/dtxpy/rules.py kernel-h616-vendor-4.9 kernel-h616-mainline-6.18 h616.rules
 src/dtx/dtx detect boards/<board>/factory_board.dtb *.rules
 src/dtx/dtx translate h616.rules boards/<board>/factory_board.dtb board.dtb
-src/dtx/dtx translate --config factory_config.dtb --fact sdio=c8a1:0082 h616.rules \
+src/dtx/dtx translate --config factory_config.dtb --fact vcc-pg=1800 h616.rules \
     factory_board.dtb board.dtb            # a 5.4 image's sys_config; a fact about the box
 ```
 

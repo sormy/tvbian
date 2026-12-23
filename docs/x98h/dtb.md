@@ -14,7 +14,7 @@ Translated from the stock Android 12 tree (Allwinner's 5.4 kernel) to mainline 6
 | eMMC       | MMC2, 8-bit HS200 at 100 MHz, enabled              | factory tree; stock U-Boot  |
 | SD         | MMC0, PF0–PF5, detect PF6 pulled up, 30 mA         | factory tree                |
 | Wi-Fi      | MMC1 at 1.8 V, PG18 reset, PG10 32 kHz clock       | factory tree                |
-| Bluetooth  | UART1 PG6–PG9, `aicsemi,aic8800-bt` at 1.5 Mbaud   | the D80 on the R69-1, HK1   |
+| Bluetooth  | UART1 PG6–PG9, no chip or rate named               | factory tree                |
 | Ethernet   | EMAC1 RMII PA0–PA9, the AC300 at MDIO 0            | owner's MDIO scan           |
 | EPHY clock | PWM5, 24 MHz                                       | factory `tv_pwm_ch`         |
 | USB        | one VBUS switch, PH8, on all four PHY ports        | factory `drvvbus-supply`    |

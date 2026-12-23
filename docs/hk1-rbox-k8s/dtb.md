@@ -24,7 +24,7 @@
 | both   | `sdio-pwrseq`: B2 a reset, 2 s off            | B2 low 2 s revives a stalled card      |
 | vendor | `wireless-wlan`: B2's pins dropped            | B2 is the power sequence's             |
 | vendor | UART2: `dmas`, `dma-names` dropped            | interrupt mode, as Rockchip's          |
-| both   | UART2: `aicsemi,aic8800-bt`, 1.5 Mbaud        | SDIO `c8a1:0082`: an AIC8800D80        |
+| both   | UART2: a `bluetooth` child, no chip or rate   | SDIO `c8a1:0082`: an AIC8800D80        |
 | vendor | IR: `remote_support_psci` `1`                 | the remote wakes the box from off      |
 | vendor | IR: every `ir_keyN` canonical                 | whichever remote the box shipped with  |
 | next2  | `ir-receiver`: `rc-hk1-rbox-k8s`              | every remote stock knows               |

@@ -6,8 +6,6 @@
  * Needs, beyond it, found by name and so best-effort: each
  * patch adding a name the tree uses or a dtsi change it keeps, which may in
  * turn need others before it:
- *   patches/linux-vendor-rockchip/6.12/bluetooth-hci-h4-serdev.patch:
- *     "aicsemi,aic8800-bt"
  *   patches/linux/tvbian/rockchip/dt-bindings-rk3528.patch:
  *     "rockchip,rk3528-vdec", "rockchip,rk3528-tsadc", rockchip,grf, rockchip,hw-tshut-mode,
  *     rockchip,hw-tshut-polarity, rockchip,hw-tshut-temp, "rockchip,rk3528-vop", rockchip,pmu,
@@ -125,6 +123,8 @@
  *     "titanmec,tm1650"
  *   patches/linux/armbian/rockchip/7.3/rk3328-add-dmc-driver.patch:
  *     rockchip,grf, rockchip,pmu
+ *   patches/linux/armbian/rockchip/rocket-rk356x-13-iommu-rockchip-Keep-RK3568-v2-IOMMU-page-tables-belo.patch:
+ *     "rockchip,rk3568-iommu"
  * Left out, the distribution's, not the board's:
  *   /reserved-memory/ramoops@110000
  */
@@ -1096,8 +1096,6 @@
 
 	bluetooth {
 		reset-gpios = <&gpio3 RK_PC2 GPIO_ACTIVE_LOW>;
-		compatible = "aicsemi,aic8800-bt";
-		max-speed = <1500000>;
 	};
 };
 

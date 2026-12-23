@@ -20,6 +20,7 @@ folders.
 | `general-dw-wdt-1`, `-2`, `-4` to `-7`                                 | the watchdog's reset held across suspend       | Armbian `rockchip64` |
 | `general-pl330-04-bigger-mcode-buffer`, `-06-fix-buffer-underruns`     | cyclic DMA without underruns                   | Armbian `rockchip64` |
 | `7.3/general-pl330-01`, `-02`, `-05`                                   | periodic and interleaved transfers, runtime PM | Armbian `rockchip64` |
+| `mmc-sdio-find-the-entry-a-present-function-matches`                   | another bus's driver finds the SDIO radio      | ours, TVBian only    |
 
 | Variant                                            | Differs                                                    |
 | -------------------------------------------------- | ---------------------------------------------------------- |
@@ -28,6 +29,7 @@ folders.
 | `6.1/drm-lima-do-not-use-the-scheduler-entity-...` | `strscpy()` with its size, as 6.1 takes it                 |
 | `6.1/general-dw-wdt-2-check-reset-deassert-error`  | 6.1's probe unwinds by `goto out_disable_pclk`             |
 | `general-dw-wdt-6`                                 | its comment: remove, not devres, asserts the reset         |
+| `6.1/mmc-sdio-find-the-entry-a-present-function-…` | 6.1 declares `sdio_register_driver()`, not a macro         |
 
 On 7.3 (`rk35xx-next2`) Armbian's whole series applies: `7.3/general-dw-wdt-3`, which needs
 `devm_reset_control_get_optional_shared_deasserted()`, and Armbian's own `7.3/general-dw-wdt-6`

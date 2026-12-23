@@ -229,13 +229,19 @@ The owner chose hardware alone for the SoC: an ATAG is the loader's word, a regi
 - **SDIO identification in U-Boot, written and dropped.** Two patches passed `checkpatch --strict`:
   the RK3528's SDIO clocks, and CMD5, CMD3, CMD7 and CMD52 reading each function's IDs from its CIS.
   Untried on a box: whether the radio answers before its reset line and 32 kHz clock are driven is
-  unknown. The owner chose the drivers instead: a radio's quirks are its driver's, so `sdio=` facts
-  go (todo). Linux keeps its SDIO bus private (`sdio_bus_type` is static), so a Bluetooth driver
-  names its chip by what the controller reports, not by the SDIO ID.
+  unknown. The owner chose the drivers instead: a radio's quirks are its driver's. Linux keeps its
+  SDIO bus private (`sdio_bus_type` is static), so a Bluetooth driver names its chip by what the
+  controller reports, not by the SDIO ID. The `sdio=` facts were meant to go; 2026-12-21 the owner
+  kept them — a board's tree holds the rate measured for its radio, and the unified card, which
+  states no SDIO ID, lets the driver's baud ladder find it.
 - **What each `sdio=` fact sets**: the AIC8800's Bluetooth `compatible` and `max-speed`; the
   SWT6621S's 200 ms `power-off-delay-us`. The AIC8800's reset and address quirks already key on the
-  compatible in `hci_h4`. The stock tree enables `wireless-bluetooth` only where Bluetooth is on a
-  UART: `okay` on the R69-1 and HK1, `disabled` on the SWT6621S boxes.
+  compatible in `hci_h4`; since 2026-12-22 the compatible is gone, every controller gets the reset
+  wait, and the address step runs only on one that reports AIC's company ID, 2875. The same day the
+  `max-speed` lines went too: `hci_h4` binds beside a radio its own SDIO table names, at that
+  radio's rate, so no `sdio=` fact sets anything (`docs/aic8800/worklog.md`). The stock tree enables
+  `wireless-bluetooth` only where Bluetooth is on a UART: `okay` on the R69-1 and HK1, `disabled` on
+  the SWT6621S boxes.
 - **The antenna is in stock's files.** Each factory image holds three NV files in `vendor`'s
   `/etc/firmware/`: `_ALONE`, `_SHARE`, and `SWT6621S_NV_SDIO.bin`, a byte copy of one. The copy is
   `_ALONE` on the 3518 and M2 Plus, `_SHARE` on the 3518D: each board's `BOARD_FACTS`. The two

@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Tue, 22 Dec 2026 00:00:00 +0000
+Subject: [PATCH] Bluetooth: hci_h4: bind beside a known SDIO radio, at its
+ rate
+
+The port's node names no chip, so the tree cannot say the baud either. The
+radio's Wi-Fi does: bind only once an SDIO function in the table has
+enumerated, and run at the rate measured for it. Until one has, the probe
+is deferred; a radio not in the table binds nothing.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+
+---
+diff --git a/drivers/bluetooth/hci_h4.c b/drivers/bluetooth/hci_h4.c
+--- a/drivers/bluetooth/hci_h4.c
++++ b/drivers/bluetooth/hci_h4.c
+@@ -25,6 +25,7 @@
+ #include <linux/signal.h>
+ #include <linux/ioctl.h>
+ #include <linux/skbuff.h>
++#include <linux/mmc/sdio_func.h>
+ #include <linux/property.h>
+ #include <linux/serdev.h>
+ #include <linux/delay.h>
+@@ -286,11 +287,21 @@ static const struct hci_uart_proto h4_serdev_proto = {
+ 	.setup		= h4_serdev_setup,
+ };
+ 
++/* a UART says nothing of what is on it: the SDIO radio beside it does, and the rate it runs at */
++static const struct sdio_device_id h4_radios[] = {
++	{ SDIO_DEVICE(0xc8a1, 0x0082), .driver_data = 1500000 },	/* AIC8800D80, D40L */
++	{ }
++};
++
+ static int h4_serdev_probe(struct serdev_device *serdev)
+ {
++	const struct sdio_device_id *radio;
+ 	struct gpio_desc *line;
+ 	struct h4_serdev *h4;
+-	u32 speed = 0;
++
++	radio = sdio_find_id(h4_radios);
++	if (!radio)
++		return dev_err_probe(&serdev->dev, -EPROBE_DEFER, "no SDIO radio it knows\n");
+ 
+ 	/* the chip out of reset and awake, held so for as long as it is bound */
+ 	line = devm_gpiod_get_optional(&serdev->dev, "reset", GPIOD_OUT_LOW);
+@@ -307,8 +318,7 @@ static int h4_serdev_probe(struct serdev_device *serdev)
+ 	h4->hu.serdev = serdev;
+ 	serdev_device_set_drvdata(serdev, h4);
+ 
+-	device_property_read_u32(&serdev->dev, "max-speed", &speed);
+-	hci_uart_set_speeds(&h4->hu, speed, speed);
++	hci_uart_set_speeds(&h4->hu, radio->driver_data, radio->driver_data);
+ 
+ 	return hci_uart_register_device(&h4->hu, &h4_serdev_proto);
+ }

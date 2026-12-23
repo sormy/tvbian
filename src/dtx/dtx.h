@@ -36,7 +36,7 @@ int dtx_detect(const void *tree, const void *const *rules, int count);
 struct dtx_input {
 	const void *vendor; /* the stock kernel tree */
 	const void *config; /* sys_config's tree, where the boot package keeps it apart; or NULL */
-	/* facts about the box, key=value as a board's BOARD_FACTS writes them (sdio=c8a1:0082) */
+	/* facts about the box, key=value as a board's BOARD_FACTS writes them (vcc-pg=1800) */
 	const char *const *facts;
 	size_t nfacts;
 };

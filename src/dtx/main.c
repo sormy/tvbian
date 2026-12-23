@@ -4,7 +4,7 @@
  *
  *   dtx translate [--config <config.dtb>] [--fact <key=value>]... <rules> <vendor.dtb>
  *         <out.dtb>          report on stdout: kind, what, where; config is sys_config's tree,
- *                            each fact one about the box (sdio=c8a1:0082)
+ *                            each fact one about the box (vcc-pg=1800)
  *   dtx detect <vendor.dtb> <rules>...             the rules blob that reads the tree
  *   dtx stock <disk> <out.dtb> [<soc> <ram>]       the stock tree on an eMMC or its dump
  *   dtx config <disk> <out.dtb>                    sys_config's tree, where kept apart

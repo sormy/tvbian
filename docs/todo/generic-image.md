@@ -48,11 +48,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       files state (`dtx_stock_facts`), translated by the rules blob `dtx_detect` picks into
       `fdt_addr`, which extlinux boots; `board.dtb` where the box is known. The facts pick the
       chip's defaults (`tools/dtxpy/bases/facts.defaults.conf`), as `BOARD_FACTS` does on the host.
-- [ ] **The radios' `sdio=` facts gone into their drivers**: the unified card reads no SDIO ID. The
-      AIC8800's Bluetooth binds by a compatible only its `sdio=` fact writes, at the `max-speed` the
-      same fact sets. Instead dtx writes the UART Bluetooth node only where the stock tree enables
-      `wireless-bluetooth`, with one generic compatible, and the H4 serdev driver names the chip by
-      what the controller reports, its quirks and speed by that.
 - [ ] **The unified card's own defaults gone**: `image/unified.dtx.defaults.conf`, which only its
       rules blobs carry, sets the 3518's 200 ms `power-off-delay-us` on every box it boots; the M2
       Plus needs it too, the HK1 2 s. Gone once each delay is proved unneeded or its driver resets

@@ -756,7 +756,7 @@ static void bluetooth_uart(struct conversions *c, const struct built *b)
 		     b->path);
 }
 
-/* A UART-attached chip's Bluetooth node on the vendor's UART; the board's patch names the chip. */
+/* A UART-attached chip's Bluetooth node on the vendor's UART; it names no chip. */
 static void bluetooth_node(struct conversions *c)
 {
 	struct node *uart = labelled(c, c->bluetooth_uart);

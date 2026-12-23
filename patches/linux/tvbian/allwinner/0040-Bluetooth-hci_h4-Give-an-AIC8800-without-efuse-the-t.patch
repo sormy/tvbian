@@ -8,39 +8,38 @@ making, with the I/G bit set and under no registered OUI. Then take the
 tree's local-bd-address, written with AIC's vendor command 0xfc70; an
 address from efuse stays.
 
+Only a controller that reports AIC's company identifier is touched.
+
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
 --- a/drivers/bluetooth/hci_h4.c
 +++ b/drivers/bluetooth/hci_h4.c
-@@ -158,21 +158,22 @@
+@@ -158,17 +158,23 @@
  #define H4_SYNC_STEADY		6
- #define H4_SYNC_BEAT_MS		500
+ /* the controller answers within a beat; measured, not guessed */
+ #define H4_SYNC_BEAT_MS		100
  #define H4_SYNC_TRIES		40
-+/* an AIC8800 with nothing in efuse makes up its address */
-+#define H4_QUIRK_AIC_BDADDR	BIT(1)
++
++/* AIC's Bluetooth company identifier, as its controllers report it */
++#define H4_AIC_MANUFACTURER	2875
 +
 +/* AIC's vendor command: the address, least significant byte first, until power-off */
 +#define H4_AIC_WRITE_BDADDR	0xfc70
  
  struct h4_serdev {
  	struct hci_uart hu;
- 	unsigned long quirks;
  };
  
 -static int h4_serdev_setup(struct hci_uart *hu)
 +static int h4_sync_reset(struct hci_uart *hu)
  {
--	struct h4_serdev *h4 = serdev_device_get_drvdata(hu->serdev);
  	struct sk_buff *skb;
  	int i, steady = 0;
  
--	if (!(h4->quirks & H4_QUIRK_SYNC_RESET))
--		return 0;
--
- 	bt_dev_info(hu->hdev, "syncing controller, a command timeout here is expected");
+ 	bt_dev_info(hu->hdev, "syncing controller");
  
  	for (i = 0; i < H4_SYNC_TRIES && steady < H4_SYNC_STEADY; i++) {
-@@ -195,6 +196,64 @@
+@@ -195,6 +201,66 @@
  	return 0;
  }
  
@@ -65,9 +64,21 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 +static int h4_aic_bdaddr(struct hci_uart *hu)
 +{
 +	struct hci_dev *hdev = hu->hdev;
++	struct hci_rp_read_local_version *ver;
 +	struct hci_rp_read_bd_addr *rp;
 +	struct sk_buff *skb;
-+	bool made_up;
++	bool aic, made_up;
++
++	skb = __hci_cmd_sync(hdev, HCI_OP_READ_LOCAL_VERSION, 0, NULL, HCI_INIT_TIMEOUT);
++	if (IS_ERR(skb))
++		return PTR_ERR(skb);
++
++	ver = (struct hci_rp_read_local_version *)skb->data;
++	aic = skb->len >= sizeof(*ver) && !ver->status &&
++	      le16_to_cpu(ver->manufacturer) == H4_AIC_MANUFACTURER;
++	kfree_skb(skb);
++	if (!aic)
++		return 0;
 +
 +	skb = __hci_cmd_sync(hdev, HCI_OP_READ_BD_ADDR, 0, NULL, HCI_INIT_TIMEOUT);
 +	if (IS_ERR(skb))
@@ -87,30 +98,11 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 +
 +static int h4_serdev_setup(struct hci_uart *hu)
 +{
-+	struct h4_serdev *h4 = serdev_device_get_drvdata(hu->serdev);
-+	int err;
++	int err = h4_sync_reset(hu);
 +
-+	if (h4->quirks & H4_QUIRK_SYNC_RESET) {
-+		err = h4_sync_reset(hu);
-+		if (err)
-+			return err;
-+	}
-+
-+	if (h4->quirks & H4_QUIRK_AIC_BDADDR)
-+		return h4_aic_bdaddr(hu);
-+
-+	return 0;
++	return err ? err : h4_aic_bdaddr(hu);
 +}
 +
  /* not h4p: a ->setup there would suppress the tty path's vendor detect */
  static const struct hci_uart_proto h4_serdev_proto = {
  	.id		= HCI_UART_H4,
-@@ -236,7 +295,7 @@
- 
- static const struct of_device_id h4_serdev_of_match[] = {
- 	{ .compatible = "aicsemi,aic8800-bt",
--	  .data = (void *)H4_QUIRK_SYNC_RESET },
-+	  .data = (void *)(H4_QUIRK_SYNC_RESET | H4_QUIRK_AIC_BDADDR) },
- 	{ }
- };
- MODULE_DEVICE_TABLE(of, h4_serdev_of_match);

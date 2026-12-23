@@ -1,0 +1,61 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Tue, 22 Dec 2026 00:00:00 +0000
+Subject: [PATCH] serdev: create and bind a bluetooth child with no compatible
+
+serdev creates a device only for a child node that names a compatible,
+and binds it only to a driver whose table matches. A tree translated from
+a factory one can name the port's Bluetooth but not its chip. Create the
+device for a child named bluetooth, and let a driver that sets
+probe_unnamed claim one with no compatible: such a driver identifies the
+chip another way.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+
+---
+diff --git a/include/linux/serdev.h b/include/linux/serdev.h
+--- a/include/linux/serdev.h
++++ b/include/linux/serdev.h
+@@ -62,4 +62,6 @@
+ struct serdev_device_driver {
+ 	struct device_driver driver;
++	/* claim a port whose node names no chip */
++	bool	probe_unnamed;
+ 	int	(*probe)(struct serdev_device *);
+ 	void	(*remove)(struct serdev_device *);
+
+diff --git a/drivers/tty/serdev/core.c b/drivers/tty/serdev/core.c
+--- a/drivers/tty/serdev/core.c
++++ b/drivers/tty/serdev/core.c
+@@ -88,6 +88,9 @@
+ 
+ static int serdev_device_match(struct device *dev, const struct device_driver *drv)
+ {
++	struct serdev_device_driver *sdrv = to_serdev_device_driver(drv);
++	struct device_node *node = to_of_node(dev->fwnode);
++
+ 	if (!is_serdev_device(dev))
+ 		return 0;
+ 
+@@ -95,7 +98,10 @@
+ 	if (acpi_driver_match_device(dev, drv))
+ 		return 1;
+ 
+-	return of_driver_match_device(dev, drv);
++	if (of_driver_match_device(dev, drv))
++		return 1;
++
++	return sdrv->probe_unnamed && node && !of_property_present(node, "compatible");
+ }
+ 
+ /**
+@@ -542,7 +548,8 @@
+ 	bool found = false;
+ 
+ 	for_each_available_child_of_node(ctrl->dev.of_node, node) {
+-		if (!of_property_present(node, "compatible"))
++		/* the node's name says bluetooth, whatever the chip is */
++		if (!of_property_present(node, "compatible") && !of_node_name_eq(node, "bluetooth"))
+ 			continue;
+ 
+ 		dev_dbg(&ctrl->dev, "adding child %pOF\n", node);

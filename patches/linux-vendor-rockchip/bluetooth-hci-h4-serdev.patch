@@ -16,11 +16,10 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 diff --git a/drivers/bluetooth/hci_h4.c b/drivers/bluetooth/hci_h4.c
 --- a/drivers/bluetooth/hci_h4.c
 +++ b/drivers/bluetooth/hci_h4.c
-@@ -25,6 +25,11 @@
+@@ -25,6 +25,10 @@
  #include <linux/signal.h>
  #include <linux/ioctl.h>
  #include <linux/skbuff.h>
-+#include <linux/mod_devicetable.h>
 +#include <linux/property.h>
 +#include <linux/serdev.h>
 +#include <linux/delay.h>
@@ -40,34 +39,28 @@ diff --git a/drivers/bluetooth/hci_h4.c b/drivers/bluetooth/hci_h4.c
  	return 0;
  }
  
-@@ -138,13 +148,143 @@
+@@ -138,13 +148,132 @@
  	.flush		= h4_flush,
  };
  
 +#ifdef CONFIG_BT_HCIUART_SERDEV
 +
-+/* the controller ignores commands until it has answered one */
-+#define H4_QUIRK_SYNC_RESET	BIT(0)
 +/* the AIC8800 can answer, then fall silent while its Wi-Fi driver powers it up */
 +#define H4_SYNC_STEADY		6
-+#define H4_SYNC_BEAT_MS		500
++/* the controller answers within a beat; measured, not guessed */
++#define H4_SYNC_BEAT_MS		100
 +#define H4_SYNC_TRIES		40
 +
 +struct h4_serdev {
 +	struct hci_uart hu;
-+	unsigned long quirks;
 +};
 +
 +static int h4_serdev_setup(struct hci_uart *hu)
 +{
-+	struct h4_serdev *h4 = serdev_device_get_drvdata(hu->serdev);
 +	struct sk_buff *skb;
 +	int i, steady = 0;
 +
-+	if (!(h4->quirks & H4_QUIRK_SYNC_RESET))
-+		return 0;
-+
-+	bt_dev_info(hu->hdev, "syncing controller, a command timeout here is expected");
++	bt_dev_info(hu->hdev, "syncing controller");
 +
 +	for (i = 0; i < H4_SYNC_TRIES && steady < H4_SYNC_STEADY; i++) {
 +		skb = __hci_cmd_sync(hu->hdev, steady ? HCI_OP_READ_LOCAL_VERSION : HCI_OP_RESET,
@@ -121,7 +114,6 @@ diff --git a/drivers/bluetooth/hci_h4.c b/drivers/bluetooth/hci_h4.c
 +		return -ENOMEM;
 +
 +	h4->hu.serdev = serdev;
-+	h4->quirks = (unsigned long)device_get_match_data(&serdev->dev);
 +	serdev_device_set_drvdata(serdev, h4);
 +
 +	device_property_read_u32(&serdev->dev, "max-speed", &speed);
@@ -137,21 +129,17 @@ diff --git a/drivers/bluetooth/hci_h4.c b/drivers/bluetooth/hci_h4.c
 +	hci_uart_unregister_device(&h4->hu);
 +}
 +
-+static const struct of_device_id h4_serdev_of_match[] = {
-+	{ .compatible = "aicsemi,aic8800-bt",
-+	  .data = (void *)H4_QUIRK_SYNC_RESET },
-+	{ }
-+};
-+MODULE_DEVICE_TABLE(of, h4_serdev_of_match);
-+
 +static struct serdev_device_driver h4_serdev_driver = {
-+	.probe	= h4_serdev_probe,
-+	.remove	= h4_serdev_remove,
++	.probe		= h4_serdev_probe,
++	.remove		= h4_serdev_remove,
++	.probe_unnamed	= true,
 +	.driver = {
 +		.name		= "hci_uart_h4",
-+		.of_match_table	= h4_serdev_of_match,
 +	},
 +};
++
++/* no chip in the tree: the module loads on the port's name */
++MODULE_ALIAS("of:NbluetoothT(null)");
 +
 +static void h4_serdev_register(void)
 +{

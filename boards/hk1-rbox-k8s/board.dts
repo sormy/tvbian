@@ -1582,8 +1582,6 @@
 		pinctrl-0 = <&uart2m0_xfer>, <&uart2m0_ctsn>;
 
 		bluetooth {
-			compatible = "aicsemi,aic8800-bt"; /* SDIO c8a1:0082, an AIC8800D80, not rtl8822cs */
-			max-speed = <1500000>;
 		};
 	};
 

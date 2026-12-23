@@ -223,14 +223,13 @@ out. Unlike a `fix`, a default never stops the build. dtx writes the target's `f
 defaults.
 
 A radio's wiring (its UART, reset and wake pins) comes from the factory tree, where the translation
-writes the `bluetooth` node; only the chip, which an SDIO scan reads, says what that node is. What
-the factory tree cannot say is a fact about the box, `key=value`: `sdio=c8a1:0082`, the radio's SDIO
-function 1 as Linux's `SDIO_ID` reads it. Defaults keyed by a fact, as the Bluetooth's compatible
-and speed, are in `bases/facts.defaults.conf`, read with every target's defaults:
-`<key=value> <node> <prop> [value]`. One applies only where the box has that fact. A board's
-`BOARD_FACTS` in `board.conf` lists its facts, space-separated, for its trees on every kernel;
-`build-dtb.sh` passes them as `--facts` to `translate.py` or `defaults.py`. On a box, U-Boot passes
-what it finds to dtx in `dtx_input`'s `facts`.
+writes the `bluetooth` node, naming no chip: the kernel finds it by the radio's SDIO ID. What the
+factory tree cannot say is a fact about the box, `key=value`: `vcc-pg=1800`, a pin bank's voltage.
+Defaults keyed by a fact, as the SWT6621S's Bluetooth antenna, are in `bases/facts.defaults.conf`,
+read with every target's defaults: `<key=value> <node> <prop> [value]`. One applies only where the
+box has that fact. A board's `BOARD_FACTS` in `board.conf` lists its facts, space-separated, for its
+trees on every kernel; `build-dtb.sh` passes them as `--facts` to `translate.py` or `defaults.py`.
+On a box, U-Boot passes what it finds to dtx in `dtx_input`'s `facts`.
 
 A bank's voltage measured on the box is a fact too, `vcc-p<bank>=<mV>` (`PIO_POW_VAL` on an H616),
 which a conversion reads rather than a default: the bank's supply is the one regulator held at that

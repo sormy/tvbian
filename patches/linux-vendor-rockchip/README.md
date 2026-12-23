@@ -8,8 +8,10 @@ to `rockchip-linux/kernel` `develop-6.1`; `packages/kernel/rk35xx-next` applies 
 | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | `input-remotectl-share-pwm-irq`                                | the IR power key as a wake source; Rockchip fixed the IRQ choice                          |
 | `net-stmmac-skip-absent-mdio-reset-gpio`                       | a WARN + ~416 lines of trace at every boot; Rockchip fixed one call site                  |
-| `bluetooth-hci-h4-serdev`                                      | serdev `hci_h4`: BT with no `hciattach`, once it answers steadily                         |
+| `bluetooth-hci-h4-serdev`                                      | serdev `hci_h4`: BT with no `hciattach`; the wait the same for every controller           |
 | `bluetooth-hci-h4-aic8800-bdaddr`                              | the AIC8800's BT on a made-up address: Wi-Fi's + 1 instead                                |
+| `bluetooth-hci-h4-rate-from-the-sdio-radio`                    | binds beside a known SDIO radio, at its measured rate; after `common/mmc-sdio-find-…`     |
+| `tty-serdev-bind-a-port-with-no-compatible`, `6.12/…`          | serdev creates and binds a port the tree gives no compatible, so a board names no radio   |
 | `auxdisplay-tm16xx-in-tree`, `6.12/…`                          | the front panel by the kernel's TM16xx driver, not `tvb-tm16xx`                           |
 | `device-property-add-scoped-fwnode-child-node-iterators`       | mainline's `448097bbd383`, for the TM16xx driver                                          |
 | `lib-bitmap-add-bitmap-read-write`                             | 6.1 only: mainline's `63c15822b8dd`, for the TM16xx driver                                |
@@ -48,6 +50,8 @@ to `rockchip-linux/kernel` `develop-6.1`; `packages/kernel/rk35xx-next` applies 
 | `net-stmmac-don-t-claim-iff-unicast-flt-without-address-regis` | a core without extra address registers falls back to promiscuous; Armbian                 |
 
 The sunxi kernels apply `6.12/bluetooth-hci-h4-serdev` too, against mainline's `hci_h4`.
+`bluetooth-hci-h4-rate-from-the-sdio-radio` follows the bdaddr patch on all five kernel lines, and
+`linux/tvbian/common/mmc-sdio-find-the-entry-a-present-function-matches` before it (`6.1/` on 6.1).
 
 **`net-stmmac-skip-absent-mdio-reset-gpio` is worth more than the rest combined for log hygiene.**
 One WARN at probe emits its call trace and register dump — ~416 lines, 78% of all err/warn on the
@@ -100,7 +104,10 @@ Sent to `armbian/linux-rockchip`, all closed without merging:
 | `net-stmmac-skip-absent-mdio-reset-gpio` | `#524` |
 | `bluetooth-hci-h4-serdev`                | `#526` |
 
-`bluetooth-hci-h4-aic8800-bdaddr` and `mmc-dw-mmc-rockchip-per-host-inherit`: not submitted.
+`bluetooth-hci-h4-aic8800-bdaddr` and `mmc-dw-mmc-rockchip-per-host-inherit`: not submitted. TVBian
+only: `tty-serdev-bind-a-port-with-no-compatible`, as serdev binds on what the tree names and this
+binds on a node's name; `bluetooth-hci-h4-rate-from-the-sdio-radio`, as a UART's chip is the tree's
+to name, not the SDIO bus's.
 
 ## From ophub's trees
 

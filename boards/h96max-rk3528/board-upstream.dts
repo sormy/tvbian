@@ -6,10 +6,10 @@
  * Needs, beyond it, found by name and so best-effort: each
  * patch adding a name the tree uses or a dtsi change it keeps, which may in
  * turn need others before it:
- *   patches/linux-vendor-rockchip/bluetooth-hci-h4-serdev.patch:
- *     "aicsemi,aic8800-bt"
  *   patches/linux-vendor-rockchip/auxdisplay-tm16xx-in-tree.patch:
  *     "fdhisi,fd6551"
+ *   patches/linux-vendor-rockchip/ophub/mmc-dw-mmc-rockchip-add-rk3528-compatible-and-fix-f-min.patch:
+ *     "rockchip,rk3528-dw-mshc"
  */
 
 #include "rk3528-evb2-ddr3-v10.dts"
@@ -471,8 +471,6 @@
 
 	/* the AIC8800's Bluetooth, bound on the serdev bus by bluetooth-hci-h4-serdev */
 	bluetooth {
-		compatible = "aicsemi,aic8800-bt";
-		max-speed = <1500000>;
 	};
 };
 

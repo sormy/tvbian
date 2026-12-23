@@ -19,7 +19,7 @@ Boots from SD on 6.18.62, and on 7.3.3, the `-next` kernel.
 | USB          | Factory host mode; FEL loader uses peripheral mode |
 | Video, audio | Existing H616 mainline bindings                    |
 | AV           | Mixer1, TCON TV1, the TV encoder; composite off    |
-| Bluetooth    | UART1 PG6–PG9, `aicsemi,aic8800-bt` at 1.5 Mbaud   |
+| Bluetooth    | UART1 PG6–PG9, no chip or rate named               |
 | BT GPIOs     | Hogs: PG19 reset and PG17 wake held high           |
 
 Factory boot0 supplies the loader's DRAM parameters; the factory tree's `/dram` is a DDR3 template.

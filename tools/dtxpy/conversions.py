@@ -277,7 +277,7 @@ class Conversions:
 
     def bluetooth_node(self, labels: list[str], reset: str, path: str) -> None:
         """A UART-attached chip's Bluetooth node on the vendor's UART, its reset and wake lines for
-        its driver to hold; the board's patch names the chip."""
+        its driver to hold. The node names no chip; the driver identifies the controller."""
         uart = self.by_label.get(self.bluetooth_bus[0]) if self.bluetooth_bus else None
         if uart is None or self.bluetooth_bus is None:
             self.report(UNRESOLVED, "bt_rst_n: no UART the vendor's btlpm names", path)
@@ -671,7 +671,7 @@ class Conversions:
         """The vendor rfkill's Bluetooth, where enabled, as a serdev node on the UART its pins name,
         those pins, its RTS, added to the UART's: BT,reset_gpio, the level that runs the chip, as
         reset-gpios of the other polarity, and BT,wake_gpio, high to keep it awake, as
-        device-wakeup-gpios; the board's patch names the chip."""
+        device-wakeup-gpios. The node names no chip; the driver identifies the controller."""
         if not okay(fnode):
             return
         pins, reset = fnode.prop("pinctrl-0"), fnode.prop("BT,reset_gpio")
