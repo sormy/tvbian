@@ -11,3 +11,7 @@ CONFIG_MFD_AC200=y
 CONFIG_CRYPTO_BENCHMARK=m
 # the kernel's self-tests check each algorithm it registers, their verdict in /proc/crypto
 CONFIG_CRYPTO_SELFTESTS=y
+# the swept Allwinner drivers, for boards our boxes are not: built so they compile
+CONFIG_DRM_PANEL_MIPI=m
+CONFIG_INPUT_POLLDEV=m
+CONFIG_ROCKNIX_SINGLEADC_JOYPAD=m

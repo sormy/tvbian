@@ -265,6 +265,18 @@ reason = "an alias to the vRTC node, which only the GX suspend tree patch above 
 
 # allwinner
 [[declined]]
+subject = "arm:dts: h3-nanopi-neo Add regulator, mmc2"
+reason = "a 32-bit ARM board tree: our Allwinner kernels build arm64 only"
+
+[[declined]]
+subject = "arm:dts: h3-nanopi-neo-air Add regulator camera wifi otg"
+reason = "a 32-bit ARM board tree: our Allwinner kernels build arm64 only"
+
+[[declined]]
+subject = "arm:dts: sun8i-s3-pinecube enable sound codec"
+reason = "a 32-bit ARM board tree: our Allwinner kernels build arm64 only"
+
+[[declined]]
 subject = "ARM: sunxi: Add A13 suspend to RAM support"
 reason = "32-bit arch/arm only: nothing our arm64 kernel builds"
 

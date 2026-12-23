@@ -117,6 +117,19 @@ two regressions, both traced: LibreELEC's `0137` (declined) and FFmpeg's deinter
       because an earlier one did shows as moved: retry it after that one. Listed in
       `patches/linux/armbian/rockchip/README.md` and `libreelec/rockchip/`'s.
 
+- [ ] **Armbian's 36 Allwinner patches new in the 2026-12-22 sweep, the rest of them**:
+      `patch-sweep check` on sunxi64-next (`build/patch-sweep/check-allwinner-7.3.tsv`): 18 adopted,
+      3 declined (32-bit board trees). Left: 12 conflict, and
+      `tcon-top: keep the port selection across system suspend`, which builds only on the
+      conflicting `gate the display pipeline across system suspend`. Seven are fixes to Armbian's
+      copy of the cedrus H.264 encoder: the VUI timing and the references out of the OUTPUT buffers
+      are ours already (0080, 0082); the A10/A20 variant, the H3 enable, the A10/A20 VE-window
+      refusal (decoders and encoder) and the restart after a failed job need porting onto ours, and
+      the last could reach the H313's encoder. The others: sun8i thermal's shared reset and two-cell
+      calibration, sun4i DRM's suspend gating and async flips, `sun4i-usb` VBUS after unbind. Also
+      the two Anbernic RG40XX V board trees, `dt_64` files that need a patch adding the file and its
+      Makefile line.
+
 - [ ] **The 35 swept Rockchip patches that fail to build on 7.3, ported to next2**: Armbian's and
       LibreELEC's patches that apply to 7.3.9 but break its build. Each is ported or its line below
       says why not. The RK3568's VDPU346 decoder (LibreELEC `rockchip-0176`, posted upstream) needs

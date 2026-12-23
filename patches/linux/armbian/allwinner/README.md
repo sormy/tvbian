@@ -446,6 +446,24 @@ upstream's, `armbian` Armbian's own.
 | `sun55i-a523-speedbin-0004-arm64-dts-allwinner-a523-Add-CPU-OPP-tables.patch`           | armbian              | arm64: dts: allwinner: a523: Add CPU OPP tables                                                     |
 | `a5e-0002-phy-allwinner-add-a523-usb-phy-config.patch`                                  | armbian              | phy: allwinner: sun4i-usb: add A523 configuration                                                   |
 | `a5e-0005-dt-bindings-phy-sun4i-usb-add-a523-third-port.patch`                          | armbian              | dt-bindings: phy: sun4i-usb: add A523 third USB port                                                |
+| `0903-drv-thermal-sun8i-add-a523-ths0-1-support.patch`                                  | armbian              | thermal/drivers/sun8i: Add support for A523 THS0/1 controllers                                      |
+| `0904-arm64-dts-sun55i-a523-add-thermal-sensors.patch`                                  | armbian              | arm64: dts: allwinner: sun55i: add thermal sensors                                                  |
+| `arm64-dts-sun50i-h616-add-the-lcd0-pin-groups.patch`                                   | armbian              | arm64: dts: allwinner: h616: add the lcd0 pin groups                                                |
+| `arm64-dts-sun50i-h616-cpu-opp-update-the-h700-opps.patch`                              | armbian              | arm64: dts: allwinner: h700: update the CPU OPPs                                                    |
+| `drm-sun4i-backend-expose-the-hardware-cursor-as-a-cursor-plane.patch`                  | armbian              | drm/sun4i: backend: expose the hardware cursor as a cursor plane                                    |
+| `drv-asoc-sunxi-sun4i-codec-add-the-amplifier-supply-and-suspend-handling.patch`        | armbian              | ASoC: sun4i-codec: add the amplifier supply and suspend handling                                    |
+| `drv-drm-panel-add-generic-mipi-dsi-dpi-spi-panel-driver.patch`                         | armbian              | drm/panel: add a generic MIPI-DSI/DPI panel driver                                                  |
+| `drv-drm-sun4i-rgb-set-the-connector-type-to-dpi.patch`                                 | armbian              | drm/sun4i: expose the RGB connector as DPI                                                          |
+| `drv-drm-sun4i-rgb-set-the-panel-orientation-before-register.patch`                     | armbian              | drm/sun4i: set the panel orientation before registering the connector                               |
+| `drv-iio-adc-sun4i-gpadc-unregister-the-thermal-zone-with-the-IIO-device.patch`         | armbian              | iio: adc: sun4i-gpadc: unregister the thermal zone with the IIO device                              |
+| `drv-input-add-input-polldev-driver.patch`                                              | armbian              | Input: add the input-polldev helper                                                                 |
+| `drv-input-axp20x-pek-do-not-report-the-key-press-that-woke-the-system.patch`           | armbian              | Input: axp20x-pek: skip the press that woke the system                                              |
+| `drv-input-joystick-add-rocknix-singleadc-joypad-driver.patch`                          | armbian              | Input: add the Rocknix single-ADC joypad driver                                                     |
+| `drv-pinctrl-sun50i-h616-add-the-lcd0-io-disabled-function.patch`                       | armbian              | pinctrl: sunxi: add an lcd0 suspend state for the H616                                              |
+| `drv-pwm-add-pwm_set_period.patch`                                                      | armbian              | pwm: add pwm_set_period()                                                                           |
+| `dt-bindings-arm-sunxi-add-anbernic-rg40xx-v.patch`                                     | armbian              | dt-bindings: arm: sunxi: add the RG40XX V compatible                                                |
+| `dt-bindings-display-panel-add-generic-mipi-dsi-dpi-panels.patch`                       | armbian              | dt-bindings: display: panel: add generic MIPI-DSI/DPI panels                                        |
+| `dt-bindings-vendor-prefixes-add-hothmi.patch`                                          | armbian              | dt-bindings: vendor-prefixes: Add hothmi vendor prefix                                              |
 
 ## Not taken
 
