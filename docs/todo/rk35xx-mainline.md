@@ -11,6 +11,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **next2's RK3528 Cluster0 scales with its filters**: on the 3518D, 7.3.11, Cluster0's scaling
+      filter fields read 0, nearest neighbour, where 6.1 sets a better filter, for a linear layer
+      scaled and likely a scaled 4K AFBC video (registers, 2026-12-23; not yet seen on screen).
+      Next: whether next2's RK3528 window table lacks the fields (`CTRL1` bits 13:12 and 21:20),
+      against the vendor's.
 - [ ] **Writeback on next2's RK3528**: the 3518D refuses every capture with
       `Writeback-1 driver     check failed`, on released 7.3.10 and on 7.3.11 (2026-12-23), so the
       pictures of a box on next2 cannot be checked. Next: the writeback connector's atomic check
