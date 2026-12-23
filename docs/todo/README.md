@@ -29,6 +29,16 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
 
 ## Open
 
+- [ ] **The next release goes out whole**: the owner releases kernels and user space as one bundle
+      (2026-12-23), so neither side guards against an older other. In it together:
+
+      | Needs                     | Kernel                                            | User space                                  |
+      | ------------------------- | ------------------------------------------------- | ------------------------------------------- |
+      | 4K60 on the M20           | `meson-codecs/0091`, in on 6.18 and 7.3           | `tvb-va-driver`, labwc, wlroots, mpv; FBC's part to come |
+      | VP9's hidden frames there | the early drop, show-existing: to come            | `tvb-va-driver`, its header to come         |
+      | No black beside a video   | VOP2's line-buffer check, in on 6.1, 6.12 and 7.3 | none                                        |
+      | Video in Chromium         | none                                              | `chromium-gles2`, Mesa, `tvb-va-driver`, labwc and wlroots |
+
 - [ ] **Two mainline kernels for every family, named as other distributions name theirs** (owner's
       decision, 2026-12-17):
 
