@@ -1367,3 +1367,6 @@ Before the switch 68 to 140 are dropped in the first 3 s. With the decoder given
 first 4K picture and labwc asking again after 250 ms, 8 of 8 4K plays are on their plane within 3.2
 s, half took 7 before. Not tried: seeks and size changes, unsafe until a picture's memory outlives
 its decoder.
+
+The RK3528's RGA from `NV15` to NV12, on the 3518D (6.1.172), exact: 200 pictures a second at 1080p,
+114 at 1440p, 51 at 4K, under 5 % of the CPU.

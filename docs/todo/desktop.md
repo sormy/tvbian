@@ -92,15 +92,11 @@ The order to a desk worth announcing, each step done before the next:
       VP9 Profile 2 is decoded in hardware and black: Chromium offers its pictures as P010, which no
       VOP2 window takes, and the Mali-450 has no 16-bit textures. In software it is solid white, 7 a
       second at 1080p60. HEVC Main10 is refused with error 4. Next: `NV15` to the plane under
-      Chromium's P010, and the RGA's NV12 for a picture that must be drawn.
+      Chromium's P010, and the RGA's NV12 for a picture that must be drawn. The RGA makes 200 of
+      those a second at 1080p, 51 at 4K.
 - [ ] **AFBC pictures at their own line on the RK3528** (Low): H.264 and HEVC sit 4 source lines low
       in Chromium on the 3518D, VP9 is exact (2026-12-23); the decoder's 4-line offset is likely,
       not shown.
-- [ ] **A 4K video Chromium draws itself shows on the H313** (High): rotated, filtered, half opaque
-      or in a canvas it is solid green in AFBC (6.18.70, 2026-12-23), right with AFBC off. From the
-      source: Chromium imports the two planes one by one, and Panfrost refuses those before Mesa's
-      `0007` sees the picture, so the VA driver is told nothing. In work: `0006` letting them in,
-      never to be sampled.
 - [ ] **A drawn video shows from its first picture** (Low): it is black until the next key frame, a
       paused one until it plays, and one of two videos of a size for good, if the other is on a
       plane.
