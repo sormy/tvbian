@@ -373,6 +373,10 @@ decoder driver or in the VA driver.
       patches, by the page's script or by the video arriving over Wi-Fi; one dip to 26 to 28 at the
       same moment of each play is not explained, and a lower priority for the script's threads does
       not change it.
+- [ ] 👤 On the M2 Plus with a 4K60 screen (Medium): whether the display's underrun shows. On the
+      box, `python3     /var/tmp/ytl/sweep.py hevc-2160p60.mp4 60 500x281`, then `960x540` for a
+      clean one. Three writeback captures during 5,300 underruns a second were right, so only the
+      screen can tell (6.1.172, 2026-12-23).
 - [ ] **A 4K60 play on the H313 keeps to AFBC from its start** (Medium): in 2 of 5 HEVC plays, each
       the first after a session's start, single pictures came in NV12 every tenth of a second or so
       (6.18.70, 2026-12-23). The cause is unknown.
@@ -426,7 +430,10 @@ decoder driver or in the VA driver.
       flags: 35.7 and 38.8 against 37.7 twice. Of the 61 switches 35 hand work over and 24 are
       threads pushed off a busy core. The costliest hops outside the page's script, a decoded frame:
       the decoder's thread 4.6 ms, the browser process to labwc 2.1, Chromium's compositor to the
-      page's 1.8. Next: what the decoder's thread does in 4.6 ms, the engine decoding.
+      page's 1.8. Of the decoder's thread 1.4 ms is the floor, a bare VA loop's; about 0.7 is our VA
+      driver's to save (its flag file opened every frame, its buffers freed and allocated again),
+      0.4 tells the GPU's thread of each picture, and a second thread takes 2.7 to pass messages.
+      Next: the CPU a shown frame by thread, YouTube against a bare page with the same clip.
 - [ ] **YouTube's full screen takes its full-screen layout**: on the M2 Plus on next2 its button
       fills the screen with the watch page, sidebar beside the video, and Chromium composites the
       video, 25 a second for 1080p60. 👤 Whether a person's click shows the same. Its button pressed
