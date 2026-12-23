@@ -2451,3 +2451,7 @@ The M2 Plus on 6.1.172 with Cluster windows refusing exactly 8× down, by kexec:
 24 plays underran and 4K at 320 px 0 of 12, against 12 of 48 and 8 of 12; all fell back to linear
 with a right picture, 59.4 to 59.9 and 53.2 to 57.6 a second. At 161, 322 and 1500 px 11 of 11 kept
 the plane. Its sound cards read Analog, HDMI and S/PDIF.
+
+`session.live.sound` checks the outputs' names and HDMI as the default while a screen is connected,
+a user's own choice let be: right on the H313 and the 3518D with the screen on and off, and it fails
+on the H313 without our WirePlumber rules and with HDMI ranked last.

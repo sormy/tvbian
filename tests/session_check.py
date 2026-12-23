@@ -63,6 +63,9 @@ SESSION_TARGETS = ("tvb-desktop.target", "graphical-session.target")
 # what the check needs beyond the session's own depends
 TOOLS = ["dbus-daemon", "dbus-bin", "debconf-utils", "ffmpeg"]
 SETTLE_S = 10
+DRM = Path("/sys/class/drm")
+# an ALSA card's name, by part, and the output's on the desk
+SOUND_CARDS = {"hdmi": "HDMI", "codec": "Analog", "spdif": "S/PDIF"}
 POLL_S = 0.5
 # regular accounts, as Debian numbers them
 FIRST_UID, LAST_UID = 1000, 60000
@@ -571,6 +574,38 @@ def headless_playback(clips: Path) -> Iterator[Line]:
         session.close()
 
 
+def live_sound(live: Live) -> Line:
+    """The box's outputs named by what they are, and HDMI the default while a screen is connected."""
+    rc, dump = live.run(["pw-dump"])
+    if rc != 0:
+        return "live.sound", f"failed: {last_line(dump)}"
+    names: dict[str, str] = {}
+    chosen = {"default.audio.sink": "", "default.configured.audio.sink": ""}
+    for entry in json.loads(dump[dump.index("[") :]):
+        props = (entry.get("info") or {}).get("props") or {}
+        if props.get("media.class") == "Audio/Sink":
+            names[props["node.name"]] = props.get("node.description", "")
+            card = props.get("alsa.card_name", "")
+            wanted = next(
+                (name for part, name in SOUND_CARDS.items() if part in card.lower()), None
+            )
+            if wanted and names[props["node.name"]] != wanted:
+                return "live.sound", f"failed: {card} is named {names[props['node.name']]}"
+        for item in entry.get("metadata") or []:
+            if item["key"] in chosen:
+                chosen[item["key"]] = item["value"]["name"]
+    got = names.get(chosen["default.audio.sink"], "none")
+    found = f"{', '.join(sorted(names.values()))}; default {got}"
+    if chosen["default.configured.audio.sink"] in names:
+        return "live.sound", f"pass: {found}, the user's choice"
+    screen = any(p.read_text().strip() == "connected" for p in DRM.glob("card*-HDMI-*/status"))
+    # an HDMI output alone may stay the default unplugged: some kernels report no jack
+    others = {"Analog", "S/PDIF"} & set(names.values())
+    if "HDMI" in names.values() and (screen or others) and (got == "HDMI") != screen:
+        return "live.sound", f"failed: {found}, a screen {'' if screen else 'not '}connected"
+    return "live.sound", f"pass: {found}"
+
+
 def live_checks(clips: Path) -> Iterator[Line]:
     live = logged_in()
     if live is None:
@@ -586,6 +621,7 @@ def live_checks(clips: Path) -> Iterator[Line]:
     yield live_renderer(live)
     yield live_scale(live)
     yield live_idle(live)
+    yield live_sound(live)
     for clip in sorted(clips.glob("*.mp4")):
         yield live_playback(live, clip, "live")
     for clip in sorted(clips.glob(GST_CLIPS)):

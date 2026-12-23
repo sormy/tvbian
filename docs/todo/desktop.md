@@ -150,9 +150,6 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **mpv's `--vo=gpu` on the H313 without a GPU fault**: linear HEVC 4K60, Panfrost logged
       `TRANSLATION_FAULT_3`, then `js fault, JOB_BUS_FAULT`, once in one play (6.18.70, 2026-12-22),
       and twice earlier that day, untied to a play. None in the AFBC plays on the plane.
-- [ ] ⚡ **The desk's sound names in `tools/validate`** (Low): HDMI, Analog and S/PDIF by the card,
-      HDMI the default while its screen is connected, on every box; by hand they are right on the M2
-      Plus, the H313 and the 3518D (2026-12-22).
 - [ ] **A stream leaves the desk's sound output as it was** (Low): `wpe` on the H313 had Analog
       saved as its chosen output beside `sink-sunshine-stereo` (2026-12-22), and a chosen one goes
       before HDMI. Whether Sunshine saved it, setting the output back after a stream, is not shown.
