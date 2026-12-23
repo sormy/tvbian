@@ -86,6 +86,16 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       CAPTURE STREAMOFF/ON restarts the codec (`ref_frame_map` reset, 868) and decodes the next
       inter frame with none. Next: after either, inter frames refused, or their pictures marked
       damaged, until a key frame; a clip drained mid-GOP, against its MD5s.
+- [ ] **VP9 on `meson-vdec` misses a frame's header**: the ucode misses a header written while it
+      searches the VIFIFO, since `meson-codecs/0054`. A lost shown frame loses its picture; a lost
+      reference, hidden or shown, leaves its slot stale, so later pictures are wrong until a key
+      frame, with no "couldn't find VP9 ref" line. Likely YouTube's broken picture on the M20: its
+      720p VP9 stream raw through `vp9_v4l2m2m` is wrong in 6 of 18 runs on 6.18.70, at places that
+      repeat, five at or just after a packet of two frames (2026-12-23); 1080p loses a picture in 1
+      run in 6 through VA and 1 in 30 raw, on 6.18.67 and 7.3.8. Next probe: header interrupts
+      counted per run (977 for that stream's first 900 pictures), fewer in each wrong run. Fixed
+      when 20 runs in a row are clean; a client that waits on each picture must not stall either.
+      See the appendix.
 
 ## Medium
 
@@ -282,10 +292,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       comes out at 6 to 9 dB: GStreamer maps each picture before it feeds the next packet, and each
       sync drains. FFmpeg reading 4K H.264 and HEVC back drains the same way, past its reorder
       delay, and ends after 1 to 9 pictures.
-- [ ] **VP9 on `meson-vdec` hands out every picture**: on the M20 a 1080p VP9 stream of 120 pictures
-      comes out 119 in about 1 run in 6 through VA and 1 in 30 through `vp9_v4l2m2m`, on 6.18.67 and
-      7.3.8, since `meson-codecs/0054`. The ucode misses a frame's header written while it searches
-      the VIFIFO; a client that waits on each picture must not stall either. See the appendix.
 - [ ] **Keep an Amlogic board's Ethernet address, as `LAN_MAC` is kept on Rockchip.** It is the
       unifykey `mac` slot, encrypted, so only the vendor U-Boot reads it (`keyman read mac`); the
       stock env hands it to Android as `mac=`. Our `aml_autoscript` runs in that U-Boot: read it,
