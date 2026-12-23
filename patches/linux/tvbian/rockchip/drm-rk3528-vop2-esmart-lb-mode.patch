@@ -8,8 +8,13 @@ that split leaves without a buffer, so a plane offered to userspace could
 not scan out.
 
 Take the split from the tree's esmart_lb_mode, as the vendor driver does,
-overridable by the esmart_lb_mode parameter, 4K/2K/2K without either; and
-register only the Esmart windows the split feeds.
+overridable by the esmart_lb_mode parameter, 4K/2K/2K without either;
+register only the Esmart windows the split feeds; and refuse a layer
+wider than its window's share. The share holds the narrower of the
+source and destination lines: on an RK3528 at 4K/2K/2K, Esmart2 showed
+every column with that narrower width at 2048 (2048 to 2256, 2256 to
+2048), and repeated its last two from the 2049th on, at 2049 to 2049
+and 2256 to 2049.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
@@ -60,32 +65,53 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
  		if (ret)
  			goto err_dma;
  	}
-@@ -2888,6 +2892,24 @@
-  * And RK3566 share the same vop version with Rk3568, so we
-  * need to use soc_id for identification here.
-  */
-+/* The Esmart windows each RK3528 line buffer split feeds: split 2 feeds Esmart1, not Esmart3 */
-+static const u32 rk3528_esmart_lb_wins[RK3528_ESMART_LB_MODES] = {
-+	BIT(ROCKCHIP_VOP2_ESMART0),
-+	BIT(ROCKCHIP_VOP2_ESMART0) | BIT(ROCKCHIP_VOP2_ESMART2),
-+	BIT(ROCKCHIP_VOP2_ESMART0) | BIT(ROCKCHIP_VOP2_ESMART1) | BIT(ROCKCHIP_VOP2_ESMART2),
-+	BIT(ROCKCHIP_VOP2_ESMART0) | BIT(ROCKCHIP_VOP2_ESMART1) | BIT(ROCKCHIP_VOP2_ESMART2) |
-+	BIT(ROCKCHIP_VOP2_ESMART3),
+@@ -1208,6 +1212,31 @@
+ 	}
+ }
+ 
++/* The line buffer each RK3528 split gives an Esmart window, 0 for none: split 2 feeds Esmart1 */
++static const u16 rk3528_esmart_lb_width[RK3528_ESMART_LB_MODES][ROCKCHIP_VOP2_ESMART3 + 1] = {
++	{ [ROCKCHIP_VOP2_ESMART0] = 8192 },
++	{ [ROCKCHIP_VOP2_ESMART0] = 4096, [ROCKCHIP_VOP2_ESMART2] = 4096 },
++	{ [ROCKCHIP_VOP2_ESMART0] = 4096, [ROCKCHIP_VOP2_ESMART1] = 2048,
++	  [ROCKCHIP_VOP2_ESMART2] = 2048 },
++	{ [ROCKCHIP_VOP2_ESMART0] = 2048, [ROCKCHIP_VOP2_ESMART1] = 2048,
++	  [ROCKCHIP_VOP2_ESMART2] = 2048, [ROCKCHIP_VOP2_ESMART3] = 2048 },
 +};
++
++static u32 vop2_win_lb_width(struct vop2_win *win)
++{
++	struct vop2 *vop2 = win->vop2;
++
++	if (vop2->version != VOP_VERSION_RK3528 || vop2_cluster_window(win))
++		return U32_MAX;
++	return rk3528_esmart_lb_width[vop2->esmart_lb_mode][win->data->phys_id];
++}
 +
 +/* An Esmart window the line buffer split leaves without one cannot scan out: not a plane */
 +static bool vop2_win_unbuffered(struct vop2_win *win)
 +{
-+	struct vop2 *vop2 = win->vop2;
-+
-+	return vop2->version == VOP_VERSION_RK3528 && !vop2_cluster_window(win) &&
-+	       !(rk3528_esmart_lb_wins[vop2->esmart_lb_mode] & BIT(win->data->phys_id));
++	return !vop2_win_lb_width(win);
 +}
 +
- static bool vop2_is_mirror_win(struct vop2_win *win)
+ static int vop2_plane_atomic_check(struct drm_plane *plane,
+ 				   struct drm_atomic_commit *astate)
  {
- 	struct vop2 *vop2 = win->vop2;
-@@ -2970,7 +2992,7 @@
+@@ -1275,6 +1304,13 @@
+ 		return -EINVAL;
+ 	}
+ 
++	/* The line buffer holds the narrower of a layer's source and destination lines */
++	if (min_t(u32, src_w, dest_w) > vop2_win_lb_width(win)) {
++		drm_dbg_kms(vop2->drm, "Invalid width: %d->%d, line buffer %u\n",
++			    src_w, dest_w, vop2_win_lb_width(win));
++		return -EINVAL;
++	}
++
+ 	/*
+ 	 * Src.x1 can be odd when do clip, but yuv plane start point
+ 	 * need align with 2 pixel.
+@@ -3039,7 +3075,7 @@
  			if (!(win->data->possible_vp_mask & BIT(vp->id)))
  				continue;
  
@@ -94,7 +120,7 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
  				continue;
  
  			if (win->type == DRM_PLANE_TYPE_PRIMARY) {
-@@ -2999,7 +3021,7 @@
+@@ -3068,7 +3104,7 @@
  		if (win->base.type == DRM_PLANE_TYPE_PRIMARY)
  			continue;
  
@@ -103,7 +129,7 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
  			continue;
  
  		win->type = DRM_PLANE_TYPE_OVERLAY;
-@@ -3227,6 +3249,7 @@
+@@ -3296,6 +3332,7 @@
  	struct vop2 *vop2;
  	struct resource *res;
  	size_t alloc_size;
@@ -111,7 +137,7 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
  	int ret;
  
  	vop2_data = of_device_get_match_data(dev);
-@@ -3268,6 +3291,13 @@
+@@ -3337,6 +3374,13 @@
  	drm->mode_config.max_width = vop2_data->max_input.width;
  	drm->mode_config.max_height = vop2_data->max_input.height;
  

@@ -91,7 +91,7 @@ A row naming Armbian's or LibreELEC's patch points at `../../armbian/rockchip/` 
 | `drm-rockchip-vop2-rk3528-aclk-gating.patch`               | aclk pre auto gating off                                                                                        |
 | `drm-rockchip-vop2-scanout.patch`                          | Lit output for DDR rate changes                                                                                 |
 | `drm-rk3528-vop2-afbc.patch`                               | AFBC and linear scanout on Cluster0, the vendor's formats                                                       |
-| `drm-rk3528-vop2-esmart-lb-mode.patch`                     | Esmart line buffers: tree, cmdline                                                                              |
+| `drm-rk3528-vop2-esmart-lb-mode.patch`                     | Esmart line buffers: tree, cmdline, each window's width                                                         |
 | `drm-rk3528-vop2-cursor-plane.patch`                       | Esmart2 as HDMI's cursor plane                                                                                  |
 | `drm-rockchip-vop2-cluster-mirror-afbc-only.patch`         | Cluster mirroring: AFBC buffers only                                                                            |
 | `dt-bindings-rk3528-vop-gamma-lut.patch`                   | binding: the VOP's gamma LUT window                                                                             |
