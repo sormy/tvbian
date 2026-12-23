@@ -329,7 +329,9 @@ decoder driver or in the VA driver.
       of 60 at 0.79 to 0.84× speed and 96 % CPU, decoded in hardware with 23 s buffered; 2160p60
       full screen stalls. Of four cores at 1080p60 the page's main thread takes 65 to 86 % of one
       and its workers 29 to 67, but Chromium's browser process 39 to 51, its GPU process's main 47
-      to 49, `VizCompositorTh` 21 and labwc 17: work a frame, to be found by `perf` and cut.
+      to 49, `VizCompositorTh` 21 and labwc 17: work a frame, to be found by `perf` and cut. A 240p
+      play at 30 in a window keeps the box above 90 % as well (2026-12-23): the page and its drawing
+      cost it, not the video. In work.
 - [ ] **YouTube's full screen takes its full-screen layout**: on the M2 Plus on next2 its button
       fills the screen with the watch page, sidebar beside the video, and Chromium composites the
       video, 25 a second for 1080p60. 👤 Whether a person's click shows the same.

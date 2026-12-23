@@ -2487,3 +2487,13 @@ next2 7.3.10 on the M2 Plus holds exactly 8× down on Cluster0: 0 of 24 plays at
 4K underran, the interrupt for it enabled and nothing logged, so mainline's VOP2 needs no refusal.
 The first try hung the box, reset by its watchdog: it read the VOP's whole `registers` file under
 `/sys/kernel/debug/regmap`.
+
+The same page on the H313, `perf` 80 s into the play, 2026-12-23:
+
+- V8 with 512 MB of old space to start and semi-spaces of 32 MB: 4 mark-compacts in a play against
+  28, and no smoother, 1080p60 at 7 to 29 shown a second against 5 to 31.
+- A new profile's play carries YouTube's service worker install: Chromium compiles and serializes
+  its scripts whole (`GenerateFullCodeCache`, only while installing), 17 % of the box. On a profile
+  where it was done that thread is idle, and 2160p60 shows 14 to 32 a second all the same.
+- 426x240 at 30 in a window: 91 to 95 % CPU, the page's process 146 to 198 % of a core, the GPU
+  process 77 to 107, the browser 48 to 74.
