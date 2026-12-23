@@ -34,7 +34,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **A DRM writeback connector on the VPU's VDIN1 loopback**, so a stream captures the whole
       screen, video planes included, with no GPU copy, as the Rockchip and Allwinner boxes do. Next
       in line, the owner's call of 2026-12-23: every check of the M20's picture waits on it too,
-      `display.py`'s and `browser.py`'s.
+      `display.py`'s and `browser.py`'s. A draft resets the box the moment VDIN1's writes go on,
+      with the vendor's MIF bits too (`docs/h96max-m20/worklog.md`). Next: the VPU `CLKB` gate, the
+      vendor's order of `req_en` and the datapath enable, `words_swap`.
 - [ ] **meson-vdec's single-buffer NV12 on GXLX2, at the layout it writes**: Chromium's own V4L2
       decoder decodes zero-copy only into `NV12`, and GXLX2 offered `NM12` alone, its single-buffer
       format once reporting the visible height while chroma sat after the coded one. meson-codecs
