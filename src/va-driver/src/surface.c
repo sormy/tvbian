@@ -45,6 +45,9 @@ uint64_t monotonic_ms(void)
 #define SURFACE_SIZE_MIN 16
 #define SURFACE_SIZE_MAX 8192
 #define NUM_SURFACE_ATTRIBS 8
+/* of an AFBC surface's separate layers, the one whose byte offset is the lines above the picture:
+ * no display reads it, and our compositor starts below them */
+#define AFBC_LINES_ABOVE_LAYER 1
 /* four samples in five bytes */
 #define NV15_GROUP_BYTES 5
 #define NV15_PITCH(width) ((width) / 4 * NV15_GROUP_BYTES)
@@ -657,9 +660,10 @@ static void export_picture(const struct engine_picture *p, uint32_t fourcc, bool
  * that takes a layer a plane, the format's layers on that one plane, all but the first copies the
  * display does not read */
 static void export_afbc(int fd, size_t size, uint64_t modifier, uint32_t whole_format,
-                        uint32_t fourcc, bool separate, unsigned pitch,
+                        uint32_t fourcc, bool separate, unsigned pitch, unsigned lines_above,
                         VADRMPRIMESurfaceDescriptor *out)
 {
+    out->height += lines_above;
     out->num_objects = 1;
     out->objects[0].fd = dup(fd);
     out->objects[0].size = size;
@@ -670,6 +674,8 @@ static void export_afbc(int fd, size_t size, uint64_t modifier, uint32_t whole_f
         out->layers[i].num_planes = 1;
         out->layers[i].pitch[0] = pitch;
     }
+    if (separate)
+        out->layers[AFBC_LINES_ABOVE_LAYER].offset[0] = lines_above * pitch;
 }
 
 static void export_backing(struct surface *s, bool separate, VADRMPRIMESurfaceDescriptor *out)
@@ -679,8 +685,8 @@ static void export_backing(struct surface *s, bool separate, VADRMPRIMESurfaceDe
     if (b->modifier != DRM_FORMAT_MOD_LINEAR) {
         uint32_t whole = s->fourcc == VA_FOURCC_P010 ? DRM_FORMAT_YUV420_10BIT
                                                      : DRM_FORMAT_YUV420_8BIT;
-        export_afbc(b->fd, b->size, b->modifier, whole, s->fourcc, separate, b->pitch, out);
-        out->height += b->top_offset;
+        export_afbc(b->fd, b->size, b->modifier, whole, s->fourcc, separate, b->pitch, b->top_offset,
+                    out);
         return;
     }
     const struct plane_layout planes[2] = { { 0, 0, b->pitch }, { 0, b->chroma_offset, b->pitch } };
@@ -701,8 +707,7 @@ static void export_compressed(const struct engine_picture *p, uint32_t fourcc, b
                               VADRMPRIMESurfaceDescriptor *out)
 {
     export_afbc(p->fds[0], p->sizes[0], p->modifier, p->drm_format, fourcc, separate,
-                p->plane_pitch[0], out);
-    out->height += p->top_offset;
+                p->plane_pitch[0], p->top_offset, out);
 }
 
 /* for a display plane: NV15 has no formats a layer a plane, and few GPUs draw it */

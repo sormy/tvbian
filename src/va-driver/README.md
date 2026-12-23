@@ -149,7 +149,10 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   linear otherwise. A context created without targets, as FFmpeg's is, goes by its first picture's
   surface. The buffer exports as one `DRM_FORMAT_YUV420_8BIT` or `_10BIT` layer of one plane, or
   with separate layers as the surface's NV12 or P010 layers on that one plane, the second a copy the
-  display does not read; derive and images are refused, as the CPU cannot read it.
+  display does not read. MPP begins an H.264 or HEVC picture 4 lines down its buffer, which VA-API
+  cannot say: the surface is exported as much taller, and with separate layers the second one's byte
+  offset is that many lines, times the pitch, which our compositor skips; derive and images are
+  refused, as the CPU cannot read it.
 - **AFBC for a client that lists no modifier:** `TVB_VA_AFBC=1`, or `afbc=1` in
   `/etc/tvb-va-driver.conf` for every client, makes every 8-bit H.264, HEVC and VP9 decode larger
   than 1080p AFBC whatever the client listed: up to 1080p memory carries it linear, the GPUs here
