@@ -111,6 +111,15 @@ VA_DEVICE = "/dev/dri/va"
 # each DRM device's atomic state, and a YUV buffer in it: a video the display shows itself
 DRM_STATES = Path("/sys/kernel/debug/dri")
 VIDEO_BUFFER = re.compile(r"format=((?:NV|P0|YU)\w\w).*\n\s*modifier=(0x[0-9a-f]+)")
+# every dma-buf there is: a video's pictures, in no process's own memory
+DMA_BUFS = Path("/sys/kernel/debug/dma_buf/bufinfo")
+DMA_BUF_COUNT = re.compile(r"Total (\d+) objects")
+# a play's pictures are all there by then; from there on a few come and go
+BUFFERS_SETTLE_S, BUFFERS_WATCH_S = 10.0, 10.0
+BUFFERS_MORE_MAX = 10
+# 62 at most on the RK3528, the desktop's five among them; a leak may have met the driver's bound
+BUFFERS_MAX = 100
+BROWSER_CLIPS = ("h264-1080p60", "hevc-2160p60", "vp9p2-1080p60")
 TEN_BIT_BUFFERS = ("NV15", "P010", "YU10")
 TEN_BIT_CLIP = re.compile(r"(hevc10|vp9p2)-")
 # Arm's vendor code, 8, and its AFBC type, 0
@@ -883,6 +892,27 @@ def live_picture(live: Live, clips: Path) -> Iterator[Line]:
         live.run([*rescale, str(head["scale"])])
 
 
+def dma_bufs() -> int:
+    count = DMA_BUF_COUNT.search(DMA_BUFS.read_text())
+    return int(count[1]) if count else 0
+
+
+def browser_buffers(live: Live, clip: Path) -> Line:
+    """A browser gives its pictures' memory back: one that does not starves the box in seconds."""
+    key = f"live.browser.buffers.{clip.stem}"
+    if not DMA_BUFS.exists():
+        return key, "skipped: the kernel lists no dma-bufs"
+    page = PAGE.replace("CLIP", clip.as_uri()).replace("LAYOUT", PAGE_LAYOUTS["page"])
+    with browser_page(live, page):
+        time.sleep(BUFFERS_SETTLE_S)
+        settled = dma_bufs()
+        time.sleep(BUFFERS_WATCH_S)
+        later = dma_bufs()
+    held = later <= BUFFERS_MAX and later - settled <= BUFFERS_MORE_MAX
+    verdict = "pass" if held else "failed"
+    return key, f"{verdict}: {settled} buffers, {later} after {BUFFERS_WATCH_S:.0f} s more"
+
+
 def live_covered_window(live: Live) -> Line:
     """A window wholly under its video, on a plane of its own, still hears when to draw next."""
     key = "live.covered-window"
@@ -1012,6 +1042,8 @@ def live_checks(clips: Path) -> Iterator[Line]:
     yield live_sound(live)
     yield live_covered_window(live)
     yield from live_picture(live, clips)
+    for name in BROWSER_CLIPS:
+        yield browser_buffers(live, clips / f"{name}.mp4")
     for clip in sorted(clips.glob("*.mp4")):
         yield live_playback(live, clip, "live")
     for clip in sorted(clips.glob(GST_CLIPS)):

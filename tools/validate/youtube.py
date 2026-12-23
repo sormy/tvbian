@@ -54,6 +54,8 @@ SETTLE_S = 15
 WINDOW_S = 15
 CALL_TIMEOUT_S = 20
 PASS_SHARE = browser.PASS_SHARE
+# a browser that gives no picture's memory back takes one a frame
+MORE_BUFFERS_MAX = 10
 # the size of a video its player has taken away, as with "An error occurred"
 NO_VIDEO = "0x0"
 # YouTube may reload its page once after it has started playing
@@ -235,13 +237,14 @@ class Window:
     clock: float
     engine_irqs: float
     cpu: float
+    more_buffers: int
     end: dict[str, object]
 
 
 def measure(devtools: Devtools) -> Window:
     first = devtools.wait_for(SAMPLE, LOAD_TIMEOUT_S)
     assert isinstance(first, dict)
-    irqs, busy = browser.irq_count(), cpu_busy()
+    irqs, busy, buffers = browser.irq_count(), cpu_busy(), browser.dma_bufs()
     browser.start_flips()
     start = time.monotonic()
     time.sleep(WINDOW_S)
@@ -258,7 +261,8 @@ def measure(devtools: Devtools) -> Window:
 
     cpu = (busy_end[0] - busy[0]) / max(busy_end[1] - busy[1], 1)
     irq_rate = (browser.irq_count() - irqs) / (end - start)
-    return Window(flips, rate("decoded"), rate("dropped"), rate("clock"), irq_rate, cpu, last)
+    more = browser.dma_bufs() - buffers
+    return Window(flips, rate("decoded"), rate("dropped"), rate("clock"), irq_rate, cpu, more, last)
 
 
 def spare(fd: int) -> int:
@@ -329,7 +333,8 @@ def verdict(window: Window) -> str:
     """A play passes playing, on the video engine, near the frame rate and the wall's clock."""
     playing = not window.end["paused"] and window.engine_irqs > 0
     smooth = window.flips >= FRAME_RATE * PASS_SHARE and window.clock >= PASS_SHARE
-    return "pass" if playing and smooth else "failed"
+    held = window.more_buffers <= MORE_BUFFERS_MAX
+    return "pass" if playing and smooth and held else "failed"
 
 
 def played(devtools: Devtools, mode: str, quality: str) -> str:
@@ -370,7 +375,7 @@ def played(devtools: Devtools, mode: str, quality: str) -> str:
         f"{window.flips:.1f} on screen, {window.decoded:.1f} decoded and {window.dropped:.1f}"
         f" dropped a second, clock {window.clock:.2f}x, {end['quality']} {end['size']}"
         f" {end['format']} {end['codecs']}, engine {window.engine_irqs:.0f} irq/s,"
-        f" CPU {window.cpu:.0%}, {float(str(end['ahead'])):.1f} s buffered ahead,"
+        f" CPU {window.cpu:.0%}, {window.more_buffers:+} dma-bufs, {float(str(end['ahead'])):.1f} s buffered ahead,"
         f" decoder {devtools.media.get('kVideoDecoderName', 'unknown')}; offered {offered}"
     )
     return f"{verdict(window)}: {measured}"

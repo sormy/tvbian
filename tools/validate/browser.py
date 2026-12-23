@@ -646,6 +646,13 @@ def irq_count() -> int:
     return sum(int(n) for line in engine for n in line.split()[1:] if n.isdigit())
 
 
+def dma_bufs() -> int:
+    """Every dma-buf there is: a video's pictures, in no process's own memory."""
+    listed = Path("/sys/kernel/debug/dma_buf/bufinfo")
+    count = re.search(r"Total (\d+) objects", listed.read_text()) if listed.exists() else None
+    return int(count[1]) if count else 0
+
+
 LOCKER = "swaylock"
 # the kernel's process name, as pgrep matches it
 PROCESS_NAME_MAX = 15
