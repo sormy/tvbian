@@ -18,12 +18,21 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       u-boot's E1 toggles. Details and logs: `docs/h96max-3518/worklog.md`.
 - [ ] **The RK3528 Cluster refuses a downscale past its read rate, not past a fixed 8x**: on the M2
       Plus, 6.1.172 (VOP 498 MHz, DDR 786 MHz), 4K AFBC of a clip that compresses well underruns on
-      Cluster0 (POST_BUF_EMPTY) once it reads past about 2,834 source px/µs, 5.69 a VOP clock
-      (2026-12-23): 4K60 clean at 720x405 (2,765), underruns at 701x394 (2,842); 2256x1504 clean at
-      483x272 (2,834), underruns at 480x270 (2,855). The 1080p failure at exactly 8x, at half that
-      rate, stays its own refusal. Next: `drm-rockchip-vop2-rk3528-cluster-refuse-past-read-rate`
-      built and played at 2,834 and 2,842 on the 4K60 and 2256x1504 screens. Linear at these ratios
-      is unmeasured.
+      Cluster0 (POST_BUF_EMPTY) past 2,799 source px/µs, 5.62 a VOP clock (2026-12-23, 12 s plays):
+      at 4K60, 0 extra interrupts a second at 711x400 (2,799), 1 at 709x399 (2,806), 10 at 706x397
+      (2,820); at 2256x1504, none at 485x273 (2,824), nor through 60 s at 489x275 (2,803) with the
+      desktop animating. `drm-rockchip-vop2-rk3528-cluster-refuse-past-read-rate` refuses past 5622
+      per 1000 VOP clocks, `@debug` only: a refused 4K video decodes 44 to 46 fps through the GPU
+      (the next item), so it ships once a refused size plays at 60. Linear at these ratios is
+      unmeasured.
+- [ ] **4K60 video the Cluster refuses keeps 60 a second.** The GPU composites 4K at about 46 fps,
+      so a video drops frames wherever `labwc` composites it: on the M2 Plus, 6.1.172 with
+      `drm-rockchip-vop2-rk3528-cluster-refuse-past-read-rate` kexec'd from the released 6.1.172
+      (2026-12-23), a 3840x2160 HEVC 60 fps clip in Chromium decoded 44 to 46 fps once refused
+      (702x395 and 700x394 at 4K60, 482x271 at 2256x1504), 59 to 60 on the plane. Next: whether
+      MPP's linear 4K60 decode (52 a second at best, measured for HEVC) or `labwc`'s GPU drawing
+      takes the time; then whether an Esmart window takes NV12 3840x2160 down to 767x431, its
+      vertical pre-scaling skipping lines at the fetch, from the vendor VOP2 driver and measured.
 - [ ] **YouTube 2160p in a window on a 4K screen underruns below the read rate**: on the M2 Plus,
       6.1.172, 3840x2160 AFBC on Cluster0 at 767x431 on 4K60 underruns (POST_BUF_EMPTY), clean at
       788x443 and full screen (2026-12-23). It reads 2,598 px/µs, below the 2,765 a lone clip played
@@ -114,8 +123,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       idle box 2 h up, 41.9 at 160 px and 46.1 in the MSE overlay; VP9, H.264 and HEVC at 4K60 and
       H.264 and HEVC at 1080p60 every picture; the DDR at 786 MHz. The short plays move from run to
       run; the 8 times shrink at 160 px holds on its own.
-- [ ] **4K60 video on a display plane in the desktop.** The GPU composites 4K at about 46 fps, so
-      mpv drops frames wherever `labwc` composites the video.
 - [ ] **The GPU on stock's SCMI clock, soaked on the R69-1**: the vendor 6.1 defaults put every
       board's core on SCMI, 800 MHz, soaked where a board's `board.md` says so; and `gpu-bus`
       scaling `vdd_logic` with it, once `rockchip_bus.c` asks for its `bus` regulator, not `pvtm`.
