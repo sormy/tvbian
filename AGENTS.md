@@ -52,6 +52,10 @@ fall short. On macOS the container runtime is Apple's `container`, never Docker.
 its own volume. Every container and volume you make is labelled `project=tvbian`; an unlabelled one
 is stray.
 
+**Host scratch lives in the checkout's `build/tmp/<name>/`**, one folder a session, git-ignored and
+deleted when its work is done: export copies, trees, images, logs. Never in a tool's private
+folders, where the owner can't see it grow.
+
 ## Claims and evidence
 
 | Mark | Means                                                              |
