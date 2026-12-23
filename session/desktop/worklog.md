@@ -2598,3 +2598,7 @@ M2 Plus at 1920x1080, 2160p60: 58.0 and 59.1 shown, 47.6 and 49.9; at 3840x2160:
 and 4.9; the H313 at 1920x1080, 1080p60: 34.1 and 33.9, 27.0. The package as built: 57.5. Uncovering
 the page behind a video, in linear, right by the writeback in every case over three rounds. lima's
 heap grew in 313 of 313 calls, no `gp task error` meanwhile.
+
+The H313 (6.18.70) with `chromium-gles2` 14: scrolling past a 1080p H.264 video, no black in 102
+captures at scale 1 nor in 107 at 1.5; 4K HEVC in AFBC on its plane is right, cut at its top too.
+The same clip drawn by Chromium is solid green, Mesa refusing nothing.

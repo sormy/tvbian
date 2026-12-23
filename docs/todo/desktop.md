@@ -90,12 +90,10 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **AFBC pictures at their own line on the RK3528** (Low): H.264 and HEVC sit 4 source lines low
       in Chromium on the 3518D, VP9 is exact (2026-12-23); the decoder's 4-line offset is likely,
       not shown.
-- [ ] ⚡ **Scrolling past a video on the H313** (Low): Chromium's patch 14 keeps a cut-off video on
-      its plane, 2 of 221 captures black against 117 of 219 on the 3518D; at rest it is right on the
-      H313 too.
-- [ ] ⚡ **The drawn-video cases on a second box** (Medium): a video Chromium draws itself, rotated,
-      filtered, half opaque or in a canvas, shows on the 3518D 1.3 to 4.5 s after its page
-      (2026-12-23), where it stayed black. Next: the H313, with a 4K clip.
+- [ ] **A 4K video Chromium draws itself shows on the H313** (High): rotated, filtered, half opaque
+      or in a canvas it is solid green in AFBC (6.18.70, 2026-12-23), right with AFBC off. Lima
+      refuses such a picture and the VA driver goes linear, right on the 3518D; Panfrost seems to
+      take it, on a GPU built without AFBC. In work, in Mesa.
 - [ ] **A drawn video shows from its first picture** (Low): it is black until the next key frame, a
       paused one until it plays, and one of two videos of a size for good, if the other is on a
       plane.
