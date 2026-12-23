@@ -96,14 +96,9 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **10-bit video plays in Chromium in hardware, in 10 bits** (High): on the 3518D (2026-12-23)
       VP9 Profile 2 is decoded in hardware and black: Chromium offers its pictures as P010, which no
       VOP2 window takes, and the Mali-450 has no 16-bit textures. In software it is solid white, 7 a
-      second at 1080p60. HEVC Main10 is refused with error 4. Next: `NV15` to the plane under
-      Chromium's P010, and the RGA's NV12 for a picture that must be drawn. The RGA makes 200 of
-      those a second at 1080p, 51 at 4K.
-- [ ] **4K HEVC in Chromium at its own line on the RK3528** (High): it is shown 4 lines low, 4 lines
-      of padding on top and the last 4 lost (the 3518D, 2026-12-23): MPP begins its AFBC picture 4
-      lines down, and VA-API has no field to say so. H.264, everything up to 1080p and mpv are
-      right. Linear is no way out: 52 a second at 4K60, 59 in AFBC. Next: a surface 4 lines taller,
-      Chromium's visible rectangle from line 4.
+      second at 1080p60. HEVC Main10 is refused with error 4. In work: where the GPU reads no 10
+      bits, the driver hands out `NV12`, first narrowed by the CPU, then by the RGA (200 a second at
+      1080p, 51 at 4K); then 10 bits to the plane, which 4K60 needs.
 - [ ] **A drawn video shows from its first picture** (Low): it is black until the next key frame, a
       paused one until it plays, and one of two videos of a size for good, if the other is on a
       plane.
