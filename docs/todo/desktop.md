@@ -372,10 +372,15 @@ decoder driver or in the VA driver.
       play at 30 in a window keeps the box above 90 % as well (2026-12-23): the page and its drawing
       cost it, not the video. In work. At 1080p60 a frame takes 34 ms (median) from its draw to the
       display's answer, with two in flight at most: too long for 60, and mostly spent waiting for a
-      CPU, the draw itself 3.4 ms.
+      CPU, the draw itself 3.4 ms. On YouTube's own page (2026-12-23) it shows 12 of 60 at 1080p60
+      and 16 to 24 at 720p60, all it reached when asked for 2160p, with 93 to 99 % CPU, the video on
+      no plane, the glow behind it hidden or not. First: the full-screen layout, the item on it,
+      which keeps the video off its plane.
 - [ ] **YouTube's full screen takes its full-screen layout**: on the M2 Plus on next2 its button
       fills the screen with the watch page, sidebar beside the video, and Chromium composites the
-      video, 25 a second for 1080p60. 👤 Whether a person's click shows the same.
+      video, 25 a second for 1080p60. 👤 Whether a person's click shows the same. The same on the
+      H313 (6.18.70, 2026-12-23), every time of two: the video 1047x589 in a screen of 1504x1002, on
+      no plane, where the M2 Plus on 6.1 takes the full-screen layout.
 - [ ] **YouTube plays past a minute signed out on the M2 Plus**: the player stalls at 60 s and shows
       "Something went wrong", in the patched Chromium and in Firefox ESR alike.
 - [ ] **An EDID override's reset gives the screen its own EDID back**: on the M2 Plus on next2 the

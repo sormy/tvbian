@@ -2559,3 +2559,9 @@ with it partly cut off, one by a single pixel, are black and on none. Three of t
 `desktop.py` on the H313 (6.18.70, the packages of that night, 2256x1504): the picture right in 9 of
 9 cases, covered and not, at scale 1 and 1.5; mpv drops none of 600 after 3 s in HEVC and VP9 4K60,
 on the plane in AFBC, nor in H.264 and HEVC 1080p60, one in VP9 1080p60.
+
+YouTube's own page on the H313 (6.18.70, 2256x1504 at 1.5), full screen by its button, the glow
+shown and hidden in turn, 6 s a row: 1080p60 12.0, 11.5, 12.0 shown a second, 58 to 60 decoded, CPU
+99 %; asked for 2160p it played 720p and 1080p, 21.3, 23.6, 16.4 and 17.3 shown. The button leaves
+the watch page on screen, the video 1047x589 of 1504x1002, on no plane in any row. The page takes 42
+to 69 s to come.
