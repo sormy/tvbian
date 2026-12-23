@@ -41,6 +41,11 @@ Highest first: a tier, then its items in order of reach.
 - [ ] **HEVC 1080p60 in WebKit on `rk35xx-next2` now and then decodes nothing**: one Falkon file run
       of several, the others at full rate; GStreamer's `vah265dec` into DMA-BUF alone, 30 runs of 30
       whole.
+- [ ] **VP9 with two hidden frames in a row is right on a stateful decoder** (High): layered
+      alt-refs, as a two-pass libvpx encode makes them, are shown wrong by mpv on the M20 (6.18.70,
+      2026-12-23). From the source: the VA driver keeps one hidden frame to send with the next shown
+      one, so the first of two is lost, with all predicted from it; a later show-existing of a
+      hidden frame is never sent either. In work.
 - [ ] **HEVC 4K60 on the M20 keeps its references in mid-play** (Low): lost once 10 s into a play,
       with no new session, dark for half a second (6.18.70, 2026-12-23), after the fix of the losses
       at the start.
