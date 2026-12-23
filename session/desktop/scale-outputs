@@ -10,8 +10,7 @@ scale 1, as does anything coarser than the target.
 
 import json
 import subprocess
-from dataclasses import dataclass
-from typing import TypedDict
+from typing import NamedTuple, TypedDict
 
 POINTS_PER_INCH = 128
 SCALE_STEP = 0.25
@@ -41,12 +40,12 @@ class Head(TypedDict):
 
     name: str
     enabled: bool
+    scale: float
     modes: list[Mode]
     physical_size: PhysicalSize
 
 
-@dataclass
-class Output:
+class Output(NamedTuple):
     name: str
     width_px: int
     width_mm: int
@@ -94,6 +93,14 @@ def fitting_mode(head: Head) -> Mode | None:
     )
 
 
+def settings(head: Head, output: Output, mode: Mode) -> list[str]:
+    """What `wlr-randr` is to change: setting an output anew redraws all that is on it."""
+    changes = [] if head["scale"] == output.scale() else ["--scale", str(output.scale())]
+    if not mode["current"]:
+        changes += ["--mode", f"{mode['width']}x{mode['height']}@{mode['refresh']}"]
+    return changes
+
+
 def enabled_outputs(heads: list[Head]) -> list[tuple[Output, Mode]]:
     fitted = [(head, fitting_mode(head)) for head in heads if head["enabled"]]
     return [
@@ -106,11 +113,10 @@ def enabled_outputs(heads: list[Head]) -> list[tuple[Output, Mode]]:
 
 def main() -> None:
     heads: list[Head] = json.loads(subprocess.check_output(["wlr-randr", "--json"]))
+    named = {head["name"]: head for head in heads}
     for output, mode in enabled_outputs(heads):
-        command = ["wlr-randr", "--output", output.name, "--scale", str(output.scale())]
-        if not mode["current"]:
-            command += ["--mode", f"{mode['width']}x{mode['height']}@{mode['refresh']}"]
-        subprocess.run(command, check=True)
+        if changes := settings(named[output.name], output, mode):
+            subprocess.run(["wlr-randr", "--output", output.name, *changes], check=True)
 
 
 if __name__ == "__main__":

@@ -114,6 +114,20 @@ class FittingModeTest(unittest.TestCase):
                 )
 
 
+class SettingsTest(unittest.TestCase):
+    def test_only_what_differs(self) -> None:
+        preferred, fitting = mode(2048, 1152, current=True), mode(1920, 1200, 59.95)
+        for what, shown, modes, expected in [
+            ("as it should be", 1.5, [mode(2256, 1504, current=True)], []),
+            ("just plugged in", 1.0, [mode(2256, 1504, current=True)], ["--scale", "1.5"]),
+            ("letterboxed", 1.25, [preferred, fitting], ["--mode", "1920x1200@59.95"]),
+        ]:
+            with self.subTest(what):
+                screen = {**head(290, 190, modes), "scale": shown}
+                [(output, fitted)] = SCALE_OUTPUTS.enabled_outputs([screen])
+                self.assertEqual(SCALE_OUTPUTS.settings(screen, output, fitted), expected)
+
+
 class OutputsTest(unittest.TestCase):
     def test_enabled_outputs_scaled_at_their_fitting_mode(self) -> None:
         letterboxed = head(290, 190, [mode(2048, 1152, current=True), mode(1920, 1200)])
