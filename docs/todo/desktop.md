@@ -370,12 +370,12 @@ decoder driver or in the VA driver.
 - [ ] **A 4K60 play on the H313 keeps to AFBC from its start** (Medium): in 2 of 5 HEVC plays, each
       the first after a session's start, single pictures came in NV12 every tenth of a second or so
       (6.18.70, 2026-12-23). The cause is unknown.
-- [ ] **YouTube's 4K60 in Chromium shows a right picture on the M20** (High): in the page it is
-      smeared colour and scattered blocks, other in the left part than in the right, with 15 lines
-      `couldn't find VP9 ref` a boot (6.18.71 with `meson-codecs/0091`, 2026-12-23). The kernel
-      drops a hidden frame that is still a reference (`amlogic.md`); whether that is all of it,
-      whether 1080p has it and whether the released 6.18.70 does is not known. Next: the page on
-      6.18.70, then on the kernel with both VP9 fixes.
+- [ ] **YouTube in Chromium shows a right picture on the M20** (High): smeared colour, scattered
+      blocks and a sharp edge down the middle, on the released 6.18.70 ten seconds into the first
+      play (right at 60 s) and on 6.18.71 (2026-12-23). The kernel drops hidden frames that are
+      still references (`amlogic.md`), but the break on 6.18.70 came with none logged as lost, so
+      the cause is not known. Next: the video's size at that moment, 1080p60, and the page on the
+      kernel with both VP9 fixes.
 - [ ] **4K 10-bit HEVC on a plane on the M20** (Medium): mpv gets it as P010, it is narrowed to NV12
       by the CPU and drawn by the GPU, some 150 frames dropped in 14 s (6.18.71, 2026-12-23); the
       same with the packages of the day before. 4096x2304 HEVC gets no plane either and drops
