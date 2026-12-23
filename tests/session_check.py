@@ -157,6 +157,8 @@ DRAWN_STYLES = {
     "canvas": "visibility:hidden",
 }
 PAGE_GREY: Colour = (64, 64, 64)
+GREY_TOLERANCE = 12  # a writeback's full range read as limited, and not yet the wallpaper
+UNREAD_GREEN: Colour = (0, 138, 0)  # YUV of zeros: a picture the GPU was let read and could not
 DRAWN_WIDTH = 0.6  # of the screen's
 # the decoder starts anew at a key frame, two seconds apart in the clip
 DRAWN_WITHIN_S = 6.0
@@ -617,8 +619,8 @@ def shown_plane() -> VideoPlane | None:
     return next((plane for plane in planes if plane), None)
 
 
-def near(got: Colour, wanted: Colour) -> bool:
-    return all(abs(a - b) <= COLOUR_TOLERANCE for a, b in zip(got, wanted))
+def near(got: Colour, wanted: Colour, tolerance: int = COLOUR_TOLERANCE) -> bool:
+    return all(abs(a - b) <= tolerance for a, b in zip(got, wanted))
 
 
 def wrong_colours(
@@ -695,20 +697,29 @@ def browser_pictures(live: Live, clip: Path) -> Iterator[Line]:
         yield drawn_picture(live, clip, name, style)
 
 
+def as_drawn(name: str, colour: Colour) -> Colour:
+    """The colour over the page's grey, through the style's opacity."""
+    share = 0.5 if name == "half-opaque" else 1.0
+    red, green, blue = (
+        round(part * share + grey * (1 - share)) for part, grey in zip(colour, PAGE_GREY)
+    )
+    return red, green, blue
+
+
+def is_unread(name: str, got: Colour) -> bool:
+    return near(got, as_drawn(name, UNREAD_GREEN), GREY_TOLERANCE)
+
+
 def drawn_colours(name: str, screen: tuple[int, int]) -> dict[tuple[int, int], Colour]:
     """A drawn video's quadrants on the screen, half way out from its middle, turned or not."""
     width = screen[0] * DRAWN_WIDTH
     height = width * 9 / 16
     left, top = (screen[0] - width) / 2, (screen[1] - height) / 2
-    share = 0.5 if name == "half-opaque" else 1.0
     colours = {}
     for colour, (across, down) in QUADRANT_COLOURS.items():
-        red, green, blue = (
-            round(part * share + grey * (1 - share)) for part, grey in zip(colour, PAGE_GREY)
-        )
         half_out = ((across + 0.5) / 2, (down + 0.5) / 2)
         spot = (int(left + width * half_out[0]), int(top + height * half_out[1]))
-        colours[spot] = (red, green, blue)
+        colours[spot] = as_drawn(name, colour)
     return colours
 
 
@@ -726,7 +737,9 @@ def drawn_picture(live: Live, clip: Path, name: str, style: str) -> Line:
 
     def page_shown() -> bool:
         picture = capture(live.display)
-        return picture is not None and picture.colour(BESIDE_PX, BESIDE_PX) == PAGE_GREY
+        return picture is not None and near(
+            picture.colour(BESIDE_PX, BESIDE_PX), PAGE_GREY, GREY_TOLERANCE
+        )
 
     page = DRAWN_PAGE.replace("STYLE", style) + (CANVAS if name == "canvas" else "")
     with browser_page(live, page.replace("CLIP", clip.as_uri())):
@@ -734,6 +747,8 @@ def drawn_picture(live: Live, clip: Path, name: str, style: str) -> Line:
             return key, "failed: the page never showed"
         shown = time.monotonic()
         while (seen := wrong()) and time.monotonic() - shown < DRAWN_WITHIN_S:
+            if any(is_unread(name, got) for got in seen):
+                return key, f"failed: {seen}, a picture the GPU cannot read"
             time.sleep(POLL_S)
         after = time.monotonic() - shown
         if seen:

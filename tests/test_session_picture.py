@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 
 from screencopy import Capture, sizes
-from session_check import VideoPlane, video_plane, wrong_colours
+from session_check import VideoPlane, is_unread, video_plane, wrong_colours
 
 SCREEN = (64, 48)
 RED, GREEN, BLUE = (63, 102, 240), (173, 42, 26), (32, 240, 118)
@@ -92,6 +92,23 @@ class SizesTest(unittest.TestCase):
         for size, wanted in self.CASES:
             with self.subTest(size):
                 self.assertEqual(sizes(size), wanted)
+
+
+class Unread(unittest.TestCase):
+    # the green a Mali-G31 drew for AFBC, the page's grey through a writeback, the clip's own green
+    CASES = [
+        ("rotated", (0, 138, 0), True),
+        ("half-opaque", (28, 97, 28), True),
+        ("rotated", (56, 56, 56), False),
+        ("half-opaque", (56, 56, 56), False),
+        ("rotated", (0, 255, 0), False),
+        ("rotated", (0, 0, 0), False),
+    ]
+
+    def test_is_unread(self) -> None:
+        for style, got, wanted in self.CASES:
+            with self.subTest(style=style, got=got):
+                self.assertEqual(is_unread(style, got), wanted)
 
 
 if __name__ == "__main__":
