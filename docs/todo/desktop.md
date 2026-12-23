@@ -461,8 +461,10 @@ decoder driver or in the VA driver.
       behind a playing video, full screen and back (`build/tmp/desktop/ytf/glowpage.html`). It takes
       the glow in the page, a playing video decoded by the engine, and the way out of full screen:
       1, 1 and 5 rounds to a hit, none in 3 times 12 with the CPU decoding. Not the GPU's rate
-      changes, its power-down, memory or `nocrc`. Next: each step alone, then a debug kernel that
-      reads the GPU at the timeout and varies the flush at the job's end.
+      changes, its power-down, memory, `nocrc` or the flush at the job's end: with that cleaned
+      alone or left out it comes too. At the timeout the L2 is ready, nothing in transition, and no
+      job interrupt is raised. Next: what happens in the GPU's address space at that moment, as the
+      old buffers go.
 - [ ] **`grim` sees the video of a full-screen page** (Low): on the RK3528 its image is black where
       an AFBC video is, the page's text there; right on the H313, whose video was linear
       (2026-12-23).
