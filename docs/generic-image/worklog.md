@@ -413,3 +413,31 @@ The router keys a SoC on the boot core's `MIDR_EL1` and `CBAR_EL1`. Read from Ar
   (`cpu@0`–`cpu@300`) and eight in the RK3588's (`cpu@0`–`cpu@700`, the A76s included), so [2:0]
   should read `0b011` and `0b111`; both are read on a box before a row goes in.
 - The Cortex-A35 (PX30, RK3326, RK3308) was not checked: its TRM was not read.
+
+## 2026-12-23 — each SoC's key guessed from public data
+
+The owner has no box of most SoCs, so each route's values are inferred. A wrong guess only parks the
+router (the box boots its eMMC once the card is out); routing to the wrong SoC needs one SoC to read
+another's predicted value, and the packer refuses two equal keys.
+
+- **The A53's GIC field** (`ID_AA64PFR0_EL1[27:24]`) is 1 only where its CPU interface talks to a
+  GICv3 distributor: the A53 TRM says to assert `GICCDISABLE` otherwise, which reads 0. Linux prints
+  "CPU features: detected: GIC system register CPU interface" when it is 1: KernelCI's RK3399 logs
+  (Rock Pi 4B, ROC-RK3399-PC) do; a ROC-RK3328-CC log shows the GICv2 driver; the HK1 on 6.1.172
+  prints neither line, only GICv2's "GIC: Using split EOI/Deactivate mode".
+- **An A53's CBAR** follows the RK3528's one reading: its GIC-400 block's base, `0xfed00000`.
+- **An A55's DSU core count** (`CLUSTERCFR_EL1[2:0]`) follows the tree's cores in one cluster; an
+  RK3588 `lscpu` on OpenBenchmarking reports one cluster, one 3 MiB L3.
+
+| SoC (generic U-Boot) | Core | GIC field | Third value                   | Confidence                     |
+| -------------------- | ---- | --------- | ----------------------------- | ------------------------------ |
+| RK3528               | A53  | 0         | CBAR `0xfed00000`             | ✅ read on the 3518            |
+| RK3399               | A53  | 1         | —, the only GICv3 A53 SoC     | high: public boot logs         |
+| RK3576               | A53  | 0         | CBAR `0x2a700000`             | medium: the RK3528's rule fits |
+| RK3328               | A53  | 0         | CBAR `0xff800000`, if rounded | low: the rule cannot hold      |
+| RK3566/RK3568        | A55  | 1         | `CLUSTERCFR[2:0]` `0b011`     | high: four cores, one cluster  |
+| RK3588               | A55  | 1         | `CLUSTERCFR[2:0]` `0b111`     | high: eight cores, one cluster |
+
+- The RK3328's GIC-400 block starts at `0xff810000`, which CBAR's 256 KiB steps cannot hold; the
+  guess is its address rounded down. RK3368, RK3562 (A53) and PX30, RK3308 (A35) have no generic
+  U-Boot, so no route.
