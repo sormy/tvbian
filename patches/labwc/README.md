@@ -23,6 +23,13 @@ where the only plane taking YUV lies beneath the primary, and one refused both w
 until a retry. A frame where only a plane's buffer changed skips the composition, except while a
 capture waits: screencopy copies only a commit that carries a composited buffer.
 
+A buffer new to a plane is asked for by a test commit first, over the output, then under it, in the
+same frame: committed unasked, a refusal left its place black for some 60 ms. A video refused both
+ways is tried again after 250 ms, then ever later up to 5 s, counted for that video, by a timer
+where nothing on the screen changes: a play's first pictures may lie in memory the display does not
+read. On the M20 half the 4K plays took 7 s to their plane and now all take 2.5 to 3.2 (6.18.70,
+2026-12-23). It needs our wlroots' `0011`; `0000` makes the package depend on it.
+
 `0002`: a capture copies what the GPU composites, and the Mali-450 cannot read a decoder's AFBC
 picture, which stays on its plane and is missing from the capture. While screencopy or dmabuf export
 holds an output's rendering, and for three seconds after its last frame, labwc keeps

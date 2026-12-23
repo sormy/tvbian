@@ -1,4 +1,4 @@
-From 95cbff36f5609b31a97d236fcc76663ca56c2935 Mon Sep 17 00:00:00 2001
+From 08e09e43be0255daa2a46822a0745375f697838f Mon Sep 17 00:00:00 2001
 From: Artem Butusov <art.sormy@gmail.com>
 Date: Tue, 22 Dec 2026 17:56:01 -0500
 Subject: [PATCH] output: tell a large video the AFBC layouts a plane takes it
@@ -462,18 +462,18 @@ index 00000000..0be5d189
 +	free(compressed);
 +}
 diff --git a/src/output-planes.c b/src/output-planes.c
-index 96821142..9aafa472 100644
+index d508602d..9c71f6ac 100644
 --- a/src/output-planes.c
 +++ b/src/output-planes.c
-@@ -17,6 +17,7 @@
- #include <wlr/util/transform.h>
+@@ -18,6 +18,7 @@
+ #include "common/macros.h"
  #include "common/mem.h"
  #include "labwc.h"
 +#include "output-compressed.h"
  
  /* Smaller buffers cost the GPU too little to be worth a plane */
  #define MIN_OUTPUT_FRACTION 8
-@@ -47,6 +48,7 @@ struct plane_layer {
+@@ -58,6 +59,7 @@ struct refusal {
  
  struct output_planes {
  	struct output *output;
@@ -481,24 +481,24 @@ index 96821142..9aafa472 100644
  	struct plane_layer layers[LAYER_COUNT];
  	struct wlr_output_layer_state states[LAYER_COUNT];
  	size_t state_count;
-@@ -407,6 +409,7 @@ output_planes_init(struct output *output)
- 	}
+@@ -448,6 +450,7 @@ output_planes_init(struct output *output)
  	struct output_planes *planes = znew(*planes);
  	planes->output = output;
+ 	planes->retry = wl_event_loop_add_timer(output->server->wl_event_loop, handle_retry, planes);
 +	planes->compressed = output_compressed_create(output);
  	for (int i = 0; i < LAYER_COUNT; i++) {
  		planes->layers[i].planes = planes;
  		planes->layers[i].layer = wlr_output_layer_create(output->wlr_output);
-@@ -426,6 +429,7 @@ output_planes_finish(struct output *output)
- 		drop_stand_in(&planes->layers[i]);
+@@ -468,6 +471,7 @@ output_planes_finish(struct output *output)
  		wlr_output_layer_destroy(planes->layers[i].layer);
  	}
+ 	wl_event_source_remove(planes->retry);
 +	output_compressed_destroy(planes->compressed);
  	free(planes);
  	output->planes = NULL;
  }
-@@ -525,6 +529,19 @@ output_planes_prepare(struct output *output, struct wlr_output_state *state)
- 	wlr_output_state_set_layers(state, planes->states, planes->state_count);
+@@ -588,6 +592,19 @@ forget_refusals(struct output_planes *planes)
+ 	}
  }
  
 +static void
@@ -514,17 +514,17 @@ index 96821142..9aafa472 100644
 +	output_compressed_update(planes->compressed, NULL, NULL);
 +}
 +
- void
- output_planes_committed(struct output *output)
+ static struct wlr_scene_buffer *
+ refused_buffer(struct output_planes *planes, bool *underlay)
  {
-@@ -532,6 +549,7 @@ output_planes_committed(struct output *output)
+@@ -679,6 +696,7 @@ output_planes_committed(struct output *output)
  	if (!planes) {
  		return;
  	}
 +	update_compressed(planes);
- 	struct wlr_scene_buffer *refused = NULL;
  	bool underlay = false;
- 	for (size_t i = 0; i < planes->state_count; i++) {
+ 	struct wlr_scene_buffer *refused = refused_buffer(planes, &underlay);
+ 	if (refused) {
 -- 
 2.56.1
 

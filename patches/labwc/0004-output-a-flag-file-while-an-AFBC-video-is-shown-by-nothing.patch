@@ -1,4 +1,4 @@
-From 00c6751179a3ecbb1577e91d27905d5826a468e1 Mon Sep 17 00:00:00 2001
+From 87fbd94d81c22b9b88b07445b292f871f6333a67 Mon Sep 17 00:00:00 2001
 From: Artem Butusov <art.sormy@gmail.com>
 Date: Tue, 22 Dec 2026 21:02:06 -0500
 Subject: [PATCH] output: a flag file while a client's AFBC video is shown by
@@ -217,17 +217,17 @@ index 0be5d189..e3669eef 100644
  	free(compressed);
  }
 diff --git a/src/output-planes.c b/src/output-planes.c
-index 9aafa472..b2415ec4 100644
+index 9c71f6ac..4914d8da 100644
 --- a/src/output-planes.c
 +++ b/src/output-planes.c
-@@ -550,6 +550,7 @@ output_planes_committed(struct output *output)
+@@ -697,6 +697,7 @@ output_planes_committed(struct output *output)
  		return;
  	}
  	update_compressed(planes);
 +	output_compressed_check_unseen(planes->compressed);
- 	struct wlr_scene_buffer *refused = NULL;
  	bool underlay = false;
- 	for (size_t i = 0; i < planes->state_count; i++) {
+ 	struct wlr_scene_buffer *refused = refused_buffer(planes, &underlay);
+ 	if (refused) {
 -- 
 2.56.1
 

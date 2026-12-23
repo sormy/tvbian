@@ -1,8 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 9e4659320140ab31f21a991682a72df763419746 Mon Sep 17 00:00:00 2001
 From: Artem Butusov <art.sormy@gmail.com>
 Date: Sat, 21 Nov 2026 00:00:00 +0000
-Subject: [PATCH] output: show the largest uncovered client buffer on a hardware
- plane
+Subject: [PATCH] output: show the largest uncovered client buffer on a
+ hardware plane
 
 On a GPU that can barely composite its screen, as the Mali-450 at
 2256x1504, compositing a browser's page every frame costs 17 ms of a
@@ -32,17 +32,17 @@ changes.
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
  include/labwc.h            |   1 +
- include/output-planes.h    |  40 +++
+ include/output-planes.h    |  40 ++
  src/common/scene-helpers.c |  14 +-
  src/meson.build            |   1 +
- src/output-planes.c        | 634 +++++++++++++++++++++++++++++++++++++
+ src/output-planes.c        | 739 +++++++++++++++++++++++++++++++++++++
  src/output.c               |   4 +
- 6 files changed, 693 insertions(+), 1 deletion(-)
+ 6 files changed, 798 insertions(+), 1 deletion(-)
  create mode 100644 include/output-planes.h
  create mode 100644 src/output-planes.c
 
 diff --git a/include/labwc.h b/include/labwc.h
-index d7f4321..a4a2e6b 100644
+index d7f43217..a4a2e6b6 100644
 --- a/include/labwc.h
 +++ b/include/labwc.h
 @@ -423,6 +423,7 @@ struct output {
@@ -55,7 +55,7 @@ index d7f4321..a4a2e6b 100644
  #undef LAB_NR_LAYERS
 diff --git a/include/output-planes.h b/include/output-planes.h
 new file mode 100644
-index 0000000..553ba05
+index 00000000..553ba052
 --- /dev/null
 +++ b/include/output-planes.h
 @@ -0,0 +1,40 @@
@@ -100,7 +100,7 @@ index 0000000..553ba05
 +
 +#endif /* LABWC_OUTPUT_PLANES_H */
 diff --git a/src/common/scene-helpers.c b/src/common/scene-helpers.c
-index cc9e4db..df18692 100644
+index cc9e4db6..df186929 100644
 --- a/src/common/scene-helpers.c
 +++ b/src/common/scene-helpers.c
 @@ -9,6 +9,7 @@
@@ -143,7 +143,7 @@ index cc9e4db..df18692 100644
  			wlr_output_state_finish(&output->pending);
  			wlr_output_state_init(&output->pending);
 diff --git a/src/meson.build b/src/meson.build
-index 40cf0f6..1d3667d 100644
+index 40cf0f69..1d3667dd 100644
 --- a/src/meson.build
 +++ b/src/meson.build
 @@ -14,6 +14,7 @@ labwc_sources = files(
@@ -156,10 +156,10 @@ index 40cf0f6..1d3667d 100644
    'overlay.c',
 diff --git a/src/output-planes.c b/src/output-planes.c
 new file mode 100644
-index 0000000..9682114
+index 00000000..d508602d
 --- /dev/null
 +++ b/src/output-planes.c
-@@ -0,0 +1,634 @@
+@@ -0,0 +1,739 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +#include "output-planes.h"
 +#include <math.h>
@@ -177,6 +177,7 @@ index 0000000..9682114
 +#include <wlr/util/box.h>
 +#include <wlr/util/log.h>
 +#include <wlr/util/transform.h>
++#include "common/macros.h"
 +#include "common/mem.h"
 +#include "labwc.h"
 +
@@ -186,6 +187,8 @@ index 0000000..9682114
 +/* A refusal may be the moment's, as a buffer committed before its surface settles: tried again after */
 +#define REFUSED_SURFACE_RETRY_MS 2000
 +#define REFUSED_UNDERLAY_RETRY_MS 5000
++/* A play's first pictures may lie in memory no plane takes: soon tried again, then ever later */
++#define REFUSED_VIDEO_FIRST_RETRY_MS 250
 +
 +/* A page, and a video beneath it that shows through its hole */
 +enum { LAYER_UNDER, LAYER_TOP, LAYER_COUNT };
@@ -207,6 +210,14 @@ index 0000000..9682114
 +	struct wl_listener stand_in_destroy;
 +};
 +
++/* No plane took a video, over the composited output or under it: not tried so for a while */
++struct refusal {
++	/* Compared alone: it may be gone */
++	struct wlr_surface *video;
++	int64_t at_ms;
++	int wait_ms;
++};
++
 +struct output_planes {
 +	struct output *output;
 +	struct plane_layer layers[LAYER_COUNT];
@@ -216,10 +227,13 @@ index 0000000..9682114
 +	struct wlr_surface *refused;
 +	int refused_width, refused_height;
 +	int64_t refused_at_ms;
-+	/* No plane took a layer under the composited output: the video goes above for a while */
-+	int64_t underlay_refused_at_ms;
-+	/* No plane took a video over the composited output: videos go under it for a while */
-+	int64_t overlay_refused_at_ms;
++	/* Refused under it, the video goes over; refused over it, under */
++	struct refusal under_refused;
++	struct refusal over_refused;
++	/* A frame for the next try, where nothing on the output changes */
++	struct wl_event_source *retry;
++	/* A layer has a buffer, or a place, that no plane has taken yet */
++	bool untried;
 +};
 +
 +static void
@@ -261,6 +275,31 @@ index 0000000..9682114
 +	struct timespec now;
 +	clock_gettime(CLOCK_MONOTONIC, &now);
 +	return (int64_t)now.tv_sec * 1000 + now.tv_nsec / 1000000;
++}
++
++static bool
++is_waiting(const struct refusal *refusal)
++{
++	return refusal->at_ms && now_ms() - refusal->at_ms < refusal->wait_ms;
++}
++
++static void
++refuse(struct output_planes *planes, struct refusal *refusal, struct wlr_surface *video)
++{
++	bool again = refusal->video == video && refusal->wait_ms;
++	refusal->video = video;
++	refusal->at_ms = now_ms();
++	refusal->wait_ms = again ? MIN(2 * refusal->wait_ms, REFUSED_UNDERLAY_RETRY_MS)
++		: REFUSED_VIDEO_FIRST_RETRY_MS;
++	wl_event_source_timer_update(planes->retry, refusal->wait_ms);
++}
++
++static int
++handle_retry(void *data)
++{
++	struct output_planes *planes = data;
++	wlr_output_update_needs_frame(planes->output->wlr_output);
++	return 0;
 +}
 +
 +static bool
@@ -535,6 +574,7 @@ index 0000000..9682114
 +put_on_plane(struct plane_layer *layer, struct wlr_scene_buffer *buffer, bool underlay)
 +{
 +	take_off_plane(layer);
++	layer->planes->untried = true;
 +	layer->shown = buffer;
 +	static const float black[4] = { 0, 0, 0, 1 };
 +	layer->stand_in = wlr_scene_rect_create(buffer->node.parent, 0, 0, black);
@@ -569,6 +609,7 @@ index 0000000..9682114
 +	}
 +	struct output_planes *planes = znew(*planes);
 +	planes->output = output;
++	planes->retry = wl_event_loop_add_timer(output->server->wl_event_loop, handle_retry, planes);
 +	for (int i = 0; i < LAYER_COUNT; i++) {
 +		planes->layers[i].planes = planes;
 +		planes->layers[i].layer = wlr_output_layer_create(output->wlr_output);
@@ -588,6 +629,7 @@ index 0000000..9682114
 +		drop_stand_in(&planes->layers[i]);
 +		wlr_output_layer_destroy(planes->layers[i].layer);
 +	}
++	wl_event_source_remove(planes->retry);
 +	free(planes);
 +	output->planes = NULL;
 +}
@@ -634,13 +676,20 @@ index 0000000..9682114
 +	return false;
 +}
 +
-+void
-+output_planes_prepare(struct output *output, struct wlr_output_state *state)
++/* On its plane under the output, once refused over it: moved, it would miss a frame */
++static bool
++stays_under(struct output_planes *planes)
++{
++	struct plane_layer *under = &planes->layers[LAYER_UNDER];
++	return under->shown && under->layer->underlay && planes->over_refused.video
++		== wlr_scene_surface_try_from_buffer(under->shown)->surface;
++}
++
++static void
++arrange(struct output *output, struct wlr_output_state *state)
 +{
 +	struct output_planes *planes = output->planes;
-+	if (!planes) {
-+		return;
-+	}
++	planes->untried = false;
 +	for (int i = 0; i < LAYER_COUNT; i++) {
 +		if (!planes->layers[i].shown) {
 +			drop_stand_in(&planes->layers[i]);
@@ -653,8 +702,8 @@ index 0000000..9682114
 +			&search.output_box);
 +		search_scene(&output->server->scene->tree.node, 0, 0, &search);
 +	}
-+	bool videos_under = software_cursor_shown(wlr_output) || (planes->overlay_refused_at_ms
-+		&& now_ms() - planes->overlay_refused_at_ms < REFUSED_UNDERLAY_RETRY_MS);
++	bool videos_under = software_cursor_shown(wlr_output)
++		|| is_waiting(&planes->over_refused) || stays_under(planes);
 +	struct candidate *chosen[LAYER_COUNT];
 +	choose(&search, videos_under, &chosen[LAYER_TOP], &chosen[LAYER_UNDER]);
 +	/*
@@ -662,8 +711,7 @@ index 0000000..9682114
 +	 * staying composited over it with whatever it draws over the video;
 +	 * where no plane can stack so, both go on planes over the output
 +	 */
-+	bool underlay = chosen[LAYER_UNDER] && (!planes->underlay_refused_at_ms
-+		|| now_ms() - planes->underlay_refused_at_ms >= REFUSED_UNDERLAY_RETRY_MS);
++	bool underlay = chosen[LAYER_UNDER] && !is_waiting(&planes->under_refused);
 +	/* Refused over the output and under it: composited until a retry */
 +	if (videos_under && !underlay) {
 +		chosen[LAYER_UNDER] = NULL;
@@ -687,32 +735,48 @@ index 0000000..9682114
 +	wlr_output_state_set_layers(state, planes->states, planes->state_count);
 +}
 +
-+void
-+output_planes_committed(struct output *output)
++/* What a plane shows where it was refused is soon tried again if refused anew */
++static void
++forget_refusals(struct output_planes *planes)
 +{
-+	struct output_planes *planes = output->planes;
-+	if (!planes) {
-+		return;
++	for (int i = 0; i < LAYER_COUNT; i++) {
++		struct plane_layer *layer = &planes->layers[i];
++		struct refusal *refusal = layer->layer->underlay
++			? &planes->under_refused : &planes->over_refused;
++		if (layer->shown && refusal->video
++				== wlr_scene_surface_try_from_buffer(layer->shown)->surface) {
++			*refusal = (struct refusal){ 0 };
++		}
 +	}
++}
++
++static struct wlr_scene_buffer *
++refused_buffer(struct output_planes *planes, bool *underlay)
++{
 +	struct wlr_scene_buffer *refused = NULL;
-+	bool underlay = false;
 +	for (size_t i = 0; i < planes->state_count; i++) {
 +		if (planes->states[i].buffer && !planes->states[i].accepted) {
 +			for (int j = 0; j < LAYER_COUNT; j++) {
 +				if (planes->layers[j].layer == planes->states[i].layer) {
 +					refused = planes->layers[j].shown;
-+					underlay |= planes->layers[j].layer->underlay;
++					*underlay |= planes->layers[j].layer->underlay;
 +				}
 +			}
 +		}
 +	}
-+	if (!refused) {
-+		return;
-+	}
++	return refused;
++}
++
++/* Composited again, or over the output where it was under it and the other way round */
++static void
++take_refusal(struct output *output, struct wlr_scene_buffer *refused, bool underlay)
++{
++	struct output_planes *planes = output->planes;
++	struct wlr_surface *video = wlr_scene_surface_try_from_buffer(refused)->surface;
 +	if (underlay) {
 +		wlr_log(WLR_INFO, "no plane took a layer under the composited output: "
 +			"videos go on planes over it for a while");
-+		planes->underlay_refused_at_ms = now_ms();
++		refuse(planes, &planes->under_refused, video);
 +		for (int i = 0; i < LAYER_COUNT; i++) {
 +			take_off_plane(&planes->layers[i]);
 +		}
@@ -723,7 +787,7 @@ index 0000000..9682114
 +	if (is_video(refused)) {
 +		wlr_log(WLR_INFO, "no plane took a video over the composited output: "
 +			"videos go under it for a while");
-+		planes->overlay_refused_at_ms = now_ms();
++		refuse(planes, &planes->over_refused, video);
 +		for (int i = 0; i < LAYER_COUNT; i++) {
 +			take_off_plane(&planes->layers[i]);
 +		}
@@ -733,7 +797,7 @@ index 0000000..9682114
 +	}
 +	wlr_log(WLR_INFO, "planes refused a %dx%d buffer: composited for a while",
 +		refused->buffer_width, refused->buffer_height);
-+	planes->refused = wlr_scene_surface_try_from_buffer(refused)->surface;
++	planes->refused = video;
 +	planes->refused_width = refused->buffer_width;
 +	planes->refused_height = refused->buffer_height;
 +	planes->refused_at_ms = now_ms();
@@ -743,6 +807,47 @@ index 0000000..9682114
 +	}
 +	planes->state_count = 0;
 +	wlr_output_update_needs_frame(output->wlr_output);
++}
++
++void
++output_planes_prepare(struct output *output, struct wlr_output_state *state)
++{
++	struct output_planes *planes = output->planes;
++	if (!planes) {
++		return;
++	}
++	arrange(output, state);
++	/* Asked first: once committed, a refusal leaves the buffer's place black for a frame */
++	while (planes->untried) {
++		struct wlr_output_state layers;
++		wlr_output_state_init(&layers);
++		wlr_output_state_set_layers(&layers, planes->states, planes->state_count);
++		bool tested = wlr_output_test_state(output->wlr_output, &layers);
++		wlr_output_state_finish(&layers);
++		bool underlay = false;
++		struct wlr_scene_buffer *refused = refused_buffer(planes, &underlay);
++		if (!tested || !refused) {
++			break;
++		}
++		take_refusal(output, refused, underlay);
++		arrange(output, state);
++	}
++}
++
++void
++output_planes_committed(struct output *output)
++{
++	struct output_planes *planes = output->planes;
++	if (!planes) {
++		return;
++	}
++	bool underlay = false;
++	struct wlr_scene_buffer *refused = refused_buffer(planes, &underlay);
++	if (refused) {
++		take_refusal(output, refused, underlay);
++	} else {
++		forget_refusals(planes);
++	}
 +}
 +
 +static struct wlr_surface *
@@ -795,7 +900,7 @@ index 0000000..9682114
 +	}
 +}
 diff --git a/src/output.c b/src/output.c
-index 2d0368a..1857fa0 100644
+index 2d0368a8..1857fa05 100644
 --- a/src/output.c
 +++ b/src/output.c
 @@ -26,6 +26,7 @@
@@ -830,3 +935,6 @@ index 2d0368a..1857fa0 100644
  
  	wl_list_insert(&server->outputs, &output->link);
  
+-- 
+2.56.1
+

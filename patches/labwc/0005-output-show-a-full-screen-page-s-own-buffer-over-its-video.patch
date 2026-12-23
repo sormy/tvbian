@@ -1,4 +1,4 @@
-From 048b3708d44ec0c13eaed1f6855d0cb7fbbdf8be Mon Sep 17 00:00:00 2001
+From de1036efa053498577e9cbb7f0af803e230e0936 Mon Sep 17 00:00:00 2001
 From: Artem Butusov <art.sormy@gmail.com>
 Date: Wed, 23 Dec 2026 02:34:46 -0500
 Subject: [PATCH] output: show a full-screen page's own buffer over its video
@@ -20,8 +20,8 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
  include/labwc.h            |  2 ++
  include/output-planes.h    |  9 +++++
  src/common/scene-helpers.c | 17 +++++++--
- src/output-planes.c        | 71 +++++++++++++++++++++++++++++++++++---
- 4 files changed, 92 insertions(+), 7 deletions(-)
+ src/output-planes.c        | 73 ++++++++++++++++++++++++++++++++++----
+ 4 files changed, 93 insertions(+), 8 deletions(-)
 
 diff --git a/include/labwc.h b/include/labwc.h
 index a4a2e6b6..e40c2b1d 100644
@@ -85,21 +85,21 @@ index df186929..9a4c8117 100644
  			wlr_output->name);
  		return false;
 diff --git a/src/output-planes.c b/src/output-planes.c
-index b2415ec4..e41be450 100644
+index 4914d8da..4a588f99 100644
 --- a/src/output-planes.c
 +++ b/src/output-planes.c
-@@ -17,6 +17,7 @@
- #include <wlr/util/transform.h>
+@@ -18,6 +18,7 @@
+ #include "common/macros.h"
  #include "common/mem.h"
  #include "labwc.h"
 +#include "magnifier.h"
  #include "output-compressed.h"
  
  /* Smaller buffers cost the GPU too little to be worth a plane */
-@@ -60,6 +61,10 @@ struct output_planes {
- 	int64_t underlay_refused_at_ms;
- 	/* No plane took a video over the composited output: videos go under it for a while */
- 	int64_t overlay_refused_at_ms;
+@@ -74,6 +75,10 @@ struct output_planes {
+ 	struct wl_event_source *retry;
+ 	/* A layer has a buffer, or a place, that no plane has taken yet */
+ 	bool untried;
 +	/* The page whose own buffer stands in for the composited output, over its video */
 +	struct wlr_scene_buffer *page;
 +	/* The display refused a page's buffer: composited until a retry */
@@ -107,7 +107,7 @@ index b2415ec4..e41be450 100644
  };
  
  static void
-@@ -463,6 +468,19 @@ fill_state(struct plane_layer *layer, struct wlr_output_layer_state *state,
+@@ -505,6 +510,19 @@ fill_state(struct plane_layer *layer, struct wlr_output_layer_state *state,
  	};
  }
  
@@ -127,26 +127,28 @@ index b2415ec4..e41be450 100644
  /* A cursor the composition draws: a plane on top would hide it */
  static bool
  software_cursor_shown(struct wlr_output *output)
-@@ -483,6 +501,8 @@ output_planes_prepare(struct output *output, struct wlr_output_state *state)
- 	if (!planes) {
- 		return;
- 	}
+@@ -532,6 +550,8 @@ arrange(struct output *output, struct wlr_output_state *state)
+ {
+ 	struct output_planes *planes = output->planes;
+ 	planes->untried = false;
 +	/* Chosen anew each frame: its client may be gone */
 +	planes->page = NULL;
  	for (int i = 0; i < LAYER_COUNT; i++) {
  		if (!planes->layers[i].shown) {
  			drop_stand_in(&planes->layers[i]);
-@@ -495,7 +515,8 @@ output_planes_prepare(struct output *output, struct wlr_output_state *state)
+@@ -544,8 +564,9 @@ arrange(struct output *output, struct wlr_output_state *state)
  			&search.output_box);
  		search_scene(&output->server->scene->tree.node, 0, 0, &search);
  	}
--	bool videos_under = software_cursor_shown(wlr_output) || (planes->overlay_refused_at_ms
+-	bool videos_under = software_cursor_shown(wlr_output)
+-		|| is_waiting(&planes->over_refused) || stays_under(planes);
 +	bool cursor_composited = software_cursor_shown(wlr_output);
-+	bool videos_under = cursor_composited || (planes->overlay_refused_at_ms
- 		&& now_ms() - planes->overlay_refused_at_ms < REFUSED_UNDERLAY_RETRY_MS);
++	bool videos_under = cursor_composited || is_waiting(&planes->over_refused)
++		|| stays_under(planes);
  	struct candidate *chosen[LAYER_COUNT];
  	choose(&search, videos_under, &chosen[LAYER_TOP], &chosen[LAYER_UNDER]);
-@@ -511,6 +532,14 @@ output_planes_prepare(struct output *output, struct wlr_output_state *state)
+ 	/*
+@@ -559,6 +580,14 @@ arrange(struct output *output, struct wlr_output_state *state)
  		chosen[LAYER_UNDER] = NULL;
  	}
  	if (underlay) {
@@ -161,8 +163,8 @@ index b2415ec4..e41be450 100644
  		chosen[LAYER_TOP] = NULL;
  		if (wlr_output->render_format != DRM_FORMAT_ARGB8888) {
  			wlr_output_state_set_render_format(state, DRM_FORMAT_ARGB8888);
-@@ -529,6 +558,38 @@ output_planes_prepare(struct output *output, struct wlr_output_state *state)
- 	wlr_output_state_set_layers(state, planes->states, planes->state_count);
+@@ -592,6 +621,38 @@ forget_refusals(struct output_planes *planes)
+ 	}
  }
  
 +bool
@@ -200,7 +202,7 @@ index b2415ec4..e41be450 100644
  static void
  update_compressed(struct output_planes *planes)
  {
-@@ -616,12 +677,12 @@ output_planes_mark_presented(struct output *output)
+@@ -721,12 +782,12 @@ output_planes_mark_presented(struct output *output)
  	if (!planes) {
  		return;
  	}

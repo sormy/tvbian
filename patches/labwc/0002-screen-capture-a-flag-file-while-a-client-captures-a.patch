@@ -1,4 +1,4 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 4945eddd6188a53c6acfc0fa7385c9941ddb2755 Mon Sep 17 00:00:00 2001
 From: Artem Butusov <art.sormy@gmail.com>
 Date: Tue, 8 Dec 2026 00:15:38 -0500
 Subject: [PATCH] screen-capture: a flag file while a client captures an output
@@ -16,7 +16,7 @@ A capture copies what the GPU composites, and a video decoder writing AFBC on th
 
 diff --git a/include/screen-capture.h b/include/screen-capture.h
 new file mode 100644
-index 0000000..752affd
+index 00000000..752affdf
 --- /dev/null
 +++ b/include/screen-capture.h
 @@ -0,0 +1,19 @@
@@ -40,7 +40,7 @@ index 0000000..752affd
 +
 +#endif /* LABWC_SCREEN_CAPTURE_H */
 diff --git a/src/meson.build b/src/meson.build
-index 1d3667d..d390eea 100644
+index 1d3667dd..d390eea0 100644
 --- a/src/meson.build
 +++ b/src/meson.build
 @@ -22,6 +22,7 @@ labwc_sources = files(
@@ -52,7 +52,7 @@ index 1d3667d..d390eea 100644
    'server.c',
    'session-lock.c',
 diff --git a/src/output.c b/src/output.c
-index 1857fa0..72430fd 100644
+index 1857fa05..72430fd0 100644
 --- a/src/output.c
 +++ b/src/output.c
 @@ -31,6 +31,7 @@
@@ -73,7 +73,7 @@ index 1857fa0..72430fd 100644
  	 * skip painting the session when it exists but is not active.
 diff --git a/src/screen-capture.c b/src/screen-capture.c
 new file mode 100644
-index 0000000..b5d9240
+index 00000000..b5d9240e
 --- /dev/null
 +++ b/src/screen-capture.c
 @@ -0,0 +1,81 @@
@@ -159,7 +159,7 @@ index 0000000..b5d9240
 +	wl_event_source_timer_update(hold, CAPTURE_HOLD_MS);
 +}
 diff --git a/src/server.c b/src/server.c
-index 03fd5cd..5ab80ae 100644
+index 03fd5cd0..5ab80ae3 100644
 --- a/src/server.c
 +++ b/src/server.c
 @@ -46,6 +46,7 @@
