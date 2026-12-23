@@ -3523,3 +3523,7 @@ Build 618d: 6.18.71 with meson-codecs `0091` to `0102`, `meson-vdec.ko` sha256 `
 - The headers counted were 996 in 39 runs and 995 once, with every picture right. The suite stops
   reading the log 0.3 s after FFmpeg's 900th picture, so the count past it is timing; a run's own
   log, kept, would show a hole mid-stream if there were one.
+- **SCPI's late reply is ruled out as the switch-off's cause.** The legacy SCPI hands a reply to
+  whichever command heads its channel (`arm_scpi.c:372`), so a reply that came after its command's
+  30 ms timeout could read as a temperature. The 10-a-second log rules it out: no step over 5 °C, no
+  SCPI or timeout line.
