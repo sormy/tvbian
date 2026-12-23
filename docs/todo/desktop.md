@@ -407,15 +407,14 @@ decoder driver or in the VA driver.
       Chromium's drawing for the rest of the play. Not reproduced on demand; the cause is unknown.
       Five that day, all in YouTube plays. The 3518D logged an MMU page fault twice that day, each
       once in a whole `desktop.py` run, and went on drawing.
-- [ ] **Panfrost on the H313 without a scheduler timeout** (Medium): `gpu sched timeout, js=0` 8
-      times in 9 hours on 2026-12-23 (6.18.70), in YouTube plays: a fragment job of Chromium's that
-      never ends. In both dumps it is the same surface, about 380 small quads into 2304x1088 of
-      plain RGBA, no video in it, and the job's own header says it was done while its slot stays
-      active: the end was never signalled. Not the GPU's rate changes (one came at a fixed 600 MHz),
-      not memory (821 and 863 MB free). The suspect, not measured: Arm's erratum TTRX_921, evictions
-      lost when the shader cores power down; Arm's driver flushes the L2 before each power-down,
-      panfrost doesn't, and here the GPU powers down several times a second. Next: plays with it
-      kept on (`power/control`), then `PAN_MESA_DEBUG=nocrc` and `sync`.
+- [ ] **Panfrost on the H313 without a scheduler timeout** (Medium): `gpu sched timeout, js=0` in
+      YouTube plays (6.18.70, 2026-12-23), some 50 s after Chromium's start, about when the page
+      goes full screen. On demand: YouTube in a 1920x1080 window, full screen and back with a pause
+      and a play, times out after 2 or 3 rounds. In four dumps a fragment job into 2304x1088 of
+      plain RGBA is done by its own header and its end is never signalled. Not the GPU's rate
+      changes, not memory, not its power-down (Arm's erratum TTRX_921): with it never suspended, 2
+      rounds twice. Next: `PAN_MESA_DEBUG=nocrc`, each step alone, then the kernel's side: whether
+      the interrupt is raised at all, and the flush at the job's end.
 - [ ] **`grim` sees the video of a full-screen page** (Low): on the RK3528 its image is black where
       an AFBC video is, the page's text there; right on the H313, whose video was linear
       (2026-12-23).
