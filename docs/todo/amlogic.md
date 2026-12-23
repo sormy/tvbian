@@ -78,6 +78,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **A missing VP9 reference leaves the others in their slots**: `codec_vp9_set_refs()` and
+      `codec_vp9_set_mc()` fill the canvas and reference-info tables through auto-incrementing ports
+      and skip a missing reference, so each later reference lands in the slot before its own and the
+      missing one keeps the last frame's entry (read 2026-12-23). The picture then decodes from
+      wrong references and leaves unmarked. Next: a placeholder entry for a missing reference and
+      the picture marked damaged; a clip with one reference slot emptied, against its MD5s.
 - [ ] **An FBC body in scattered pages**: a 4K compressed CAPTURE buffer is 13 MB in one piece, so
       CMA's fragmentation, not its size, refuses it: on the M20 at `cma=640M`, `VIDIOC_REQBUFS` got
       -16 with 99 MB free, the largest piece 12.0 MB (2026-12-23). VD1 reads a scatter FBC through
