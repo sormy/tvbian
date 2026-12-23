@@ -58,11 +58,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       a hidden frame while it is a reference, and the clips with them come out right, but stop
       through `vp9_v4l2m2m` on 6.18.71 with `0092` to `0102` (build 618d, 2026-12-23, five runs
       each): noex after 41 of 180 pictures four times and 33 once, plain8 after 33 to 37, eight
-      after 37, each with one `No dst buffer available` and FFmpeg's error. Suspect, by reading: the
-      input gate counts every ready CAPTURE buffer as free (`esparser.c:376`), a shown picture the
-      client queued back while still a reference included, and a shown reference let go
-      (`codec_vp9_show_frame()`) tries no held input again. Next: the module's dynamic debug over
-      one noex run, to see which picture holds each buffer when the frame is dropped.
+      after 37. The module's debug lines over one noex run show why: a packet of five hidden frames
+      meets all 20 CAPTURE buffers in use, 6 hidden references and 3 shown ones with the decoder, 11
+      with FFmpeg, and the fifth frame is dropped where it should wait. Next: meson-codecs `0103`, a
+      frame waits for a free buffer, the three clips to their end against their MD5s.
 - [ ] **meson-vdec's VP9 shows an existing frame**: `codec_vp9_show_existing_frame()` only logs, and
       `codec_vp9_process_frame()` goes on as for a new frame: it takes a CAPTURE buffer and starts a
       decode with no slice data (read 2026-12-23, not yet run). A stateful decoder hands out the
