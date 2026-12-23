@@ -103,10 +103,13 @@ The order to a desk worth announcing, each step done before the next:
       next key frame, 1.5 to 3 s on a clip with one a second, up to 5 on YouTube (the 3518D,
       2026-12-23). The RK3528's decoder can write a half-size linear copy beside each AFBC picture,
       switched on in mid-play from the next picture on, in VP9, HEVC and H.264, without a cost while
-      it's off (`82b8f296`, a probe). Held for the owner: an agreement between our driver and Mesa
-      on where the copy lies, and a small MPP patch.
-- [ ] **10-bit 4K plays in Chromium on the H313** (High): nothing on its plane, and Chromium's GPU
-      process restarts, as GBM refuses the compressed P010 picture (6.18.70, 2026-12-23).
+      it's off (`82b8f296`, a probe). MPP's part is in (`e032aa77`), used by nothing yet. Held for
+      the owner: the agreement between our driver and Mesa on where the copy lies; if it's a no,
+      that patch goes again.
+- [ ] **10-bit 4K at full rate in Chromium on the H313** (High): right and on its plane since
+      `812628d5`, black before with Chromium's GPU process dying, but 10.2 shown a second in HEVC
+      and 3.0 in VP9 (6.18.70, 2026-12-23). Next: where a frame's time goes, the decoder's linear 10
+      bits or the display.
 - [ ] **A second video of the same size shows in Chromium** (Low): at 4K it stays blank while the
       first is on a plane (the 3518D, 2026-12-23).
 - [ ] **A 4K video that changes its codec or depth in one page shows no old pictures** (Medium): on
