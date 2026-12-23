@@ -4,7 +4,8 @@ an inch, in quarter steps.
 
 A screen whose preferred mode is not its panel's shape, as some monitors' scalers prefer 16:9 on a
 16:10 or 3:2 panel and letterbox it, is given the mode closest to the panel's shape instead. A screen
-whose EDID gives no size keeps its mode at scale 1, as does anything coarser than the target.
+whose EDID gives no size, or its aspect ratio in the size's place as many TVs do, keeps its mode at
+scale 1, as does anything coarser than the target.
 """
 
 import json
@@ -17,6 +18,10 @@ SCALE_STEP = 0.25
 MM_PER_INCH = 25.4
 # how far a mode's shape may stray from the panel's before it is letterboxed enough to replace
 ASPECT_TOLERANCE = 0.05
+# an EDID's size is in whole centimetres: each side is up to this far off
+SIZE_ERROR_MM = 5
+# sizes that are an aspect ratio, 16:9 or 16:10, and no panel's
+ASPECT_AS_SIZE_MM = {(160, 90), (160, 100), (1600, 900), (1600, 1000)}
 
 
 class Mode(TypedDict):
@@ -58,21 +63,30 @@ def aspect(width: float, height: float) -> float:
     return width / height
 
 
+def panel_size(head: Head) -> PhysicalSize | None:
+    """The panel's size, where the EDID gives one."""
+    size = head["physical_size"]
+    if size["width"] <= 0 or size["height"] <= 0:
+        return None
+    return None if (size["width"], size["height"]) in ASPECT_AS_SIZE_MM else size
+
+
 def fitting_mode(head: Head) -> Mode | None:
     """The current mode, unless its shape strays from the panel's: then the closest in shape, the
     largest of those, the fastest of those. None while the output has no mode yet."""
     current = next((mode for mode in head["modes"] if mode["current"]), None)
     if current is None:
         return None
-    size = head["physical_size"]
-    if size["width"] <= 0 or size["height"] <= 0:
+    size = panel_size(head)
+    if size is None:
         return current
+    tolerance = ASPECT_TOLERANCE + SIZE_ERROR_MM / size["width"] + SIZE_ERROR_MM / size["height"]
     panel = aspect(size["width"], size["height"])
 
     def stray(mode: Mode) -> float:
         return abs(aspect(mode["width"], mode["height"]) / panel - 1)
 
-    if stray(current) <= ASPECT_TOLERANCE:
+    if stray(current) <= tolerance:
         return current
     return min(
         head["modes"],
@@ -83,9 +97,10 @@ def fitting_mode(head: Head) -> Mode | None:
 def enabled_outputs(heads: list[Head]) -> list[tuple[Output, Mode]]:
     fitted = [(head, fitting_mode(head)) for head in heads if head["enabled"]]
     return [
-        (Output(head["name"], mode["width"], head["physical_size"]["width"]), mode)
+        (Output(head["name"], mode["width"], size["width"] if size else 0), mode)
         for head, mode in fitted
         if mode is not None
+        for size in [panel_size(head)]
     ]
 
 

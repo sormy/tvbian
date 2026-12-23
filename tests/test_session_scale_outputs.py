@@ -80,6 +80,18 @@ class FittingModeTest(unittest.TestCase):
             (1920, 1080),
         ),
         (
+            "a 145x95 mm 3:2 panel, 140x100 in whole centimetres: kept",
+            (140, 100),
+            [mode(2256, 1504, current=True), mode(1600, 1200)],
+            (2256, 1504),
+        ),
+        (
+            "a TV giving 16:9 for its size, in a 4:3 mode: kept",
+            (160, 90),
+            [mode(1024, 768, current=True), mode(1920, 1080)],
+            (1024, 768),
+        ),
+        (
             "two modes of the panel's shape: the larger, at its faster rate",
             (300, 225),
             [
@@ -117,6 +129,13 @@ class OutputsTest(unittest.TestCase):
             [(output, (fitted["width"], fitted["height"])) for output, fitted in outputs],
             [(SCALE_OUTPUTS.Output("HDMI-A-1", 1920, 290), (1920, 1200))],
         )
+
+    def test_an_aspect_ratio_for_a_size_is_no_density(self) -> None:
+        for size in SCALE_OUTPUTS.ASPECT_AS_SIZE_MM:
+            with self.subTest(size=size):
+                tv = head(*size, [mode(1920, 1080, current=True)])
+                [(output, _)] = SCALE_OUTPUTS.enabled_outputs([tv])
+                self.assertEqual(output.scale(), 1.0)
 
 
 if __name__ == "__main__":
