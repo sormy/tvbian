@@ -84,11 +84,6 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **Lean on the M2 Plus**: only what the desk needs started at login, measured against the 1080p
       row above.
 - [ ] **Falkon's first window sooner** (Low): 10 s.
-- [ ] **VOP2 refuses a layer wider than its window holds** (High): on the RK3528 the driver takes a
-      desktop wider than 2048 on Esmart2, whose line buffer holds 2048. A video that ends past 2048
-      then has black to its right, in its rows: 9 of 9 captures with the desktop on Esmart2, none of
-      4 on Esmart0 (the 3518D, 6.1.172, 2256x1504, 2026-12-23), so on 1440p and 4K screens. Next:
-      the kernel's plane check refuses it.
 - [ ] ⚡ **HEVC Main10 plays in Chromium on the RK3528** (Medium): the page gets error 4, where mpv
       plays the clip right on a plane (the 3518D, 2026-12-23). Likely, from the source: Chromium
       asks for the 8-bit format for it and our VA driver offers 10 bits alone. In work.
