@@ -382,10 +382,12 @@ decoder driver or in the VA driver.
       blocks in the first seconds of a play, until a key frame or YouTube's reload, on the released
       6.18.70 as on 6.18.71 (2026-12-23). One cause is known and cured in the kernel, not released:
       the decoder skipped a frame's header, and with `meson-codecs/0097` the 1280x720 bytes of one
-      play come right in 40 runs of 40, 7 of 14 before. The page still breaks there, 2 plays of 3,
-      from the first picture on: its edge at 52.5 % of the width is the tile split of 854x480. Next:
-      the bytes of a broken play. Our VA driver no longer drains a late decoder in mid-stream, which
-      broke it as well.
+      play come right in 40 runs of 40, 7 of 14 before. The other breaks every run: YouTube's
+      854x480 and 640x360 carry `frame_parallel_decoding_mode=0`, so the decoder has to adapt its
+      probabilities from frame to frame, which goes wrong there from the third picture on; every VP9
+      clip we test with has it at 1. Next: the kernel's adaptation against libvpx's, then such a
+      clip in our suites. Our VA driver no longer drains a late decoder in mid-stream, which broke
+      it as well.
 - [ ] **4K 10-bit HEVC on a plane on the M20** (Medium): mpv gets it as P010, it is narrowed to NV12
       by the CPU and drawn by the GPU, some 150 frames dropped in 14 s (6.18.71, 2026-12-23). The
       decoder's 10-bit FBC plays on the plane at 4K60 without a missed refresh, its greys right by
