@@ -20,6 +20,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
+- [ ] **A DRM writeback connector on the VPU's VDIN1 loopback**, so a stream captures the whole
+      screen, video planes included, with no GPU copy, as the Rockchip and Allwinner boxes do. Next
+      in line, the owner's call of 2026-12-23: every check of the M20's picture waits on it too,
+      `display.py`'s and `browser.py`'s.
 - [ ] **meson-vdec's single-buffer NV12 on GXLX2, at the layout it writes**: Chromium's own V4L2
       decoder decodes zero-copy only into `NV12`, and GXLX2 offered `NM12` alone, its single-buffer
       format once reporting the visible height while chroma sat after the coded one. meson-codecs
@@ -209,8 +213,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **HDMI 4096x2160@60 and YCbCr 4:2:0 on request**: mainline `meson` refuses the DCI 4K mode,
       and offers no colour-format property, so a client cannot ask for 4:2:0 to reach 4K60 at 10
       bits.
-- [ ] **A DRM writeback connector on the VPU's VDIN1 loopback**, so a stream captures the whole
-      screen, video planes included, with no GPU copy, as the Rockchip and Allwinner boxes do.
 - [ ] **`meson-venc`'s H.264 takes a screen capture's RGB**: its MFDIN converts 32-bit RGBX to YUV
       itself, measured on the M20 (`research/meson-venc-rgb-input`): 44.2 dB luma where NV12 gives
       45.6, colours right. The vendor sends every RGBA frame through GE2D instead. The encoder's
