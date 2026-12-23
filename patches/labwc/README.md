@@ -12,6 +12,7 @@ H96 Max M2 Plus. `packages/desktop/labwc` rebuilds Debian's `labwc` with it.
 | `0003` | a 4K video told the AFBC layouts a plane takes it in                  | not sent |
 | `0004` | `$XDG_RUNTIME_DIR/tvb-video-unseen` while nothing shows an AFBC video | not sent |
 | `0005` | a full-screen page's own buffer shown over its video, not a copy      | not sent |
+| `0006` | a video alone on the display: the composition is not read at all      | not sent |
 
 It needs wlroots' libliftoff interface, `WLR_DRM_FORCE_LIBLIFTOFF=1`, the only DRM interface that
 takes output layers, and on the RK3528 a plane search with time to finish (`patches/wlroots`).
@@ -28,7 +29,7 @@ same frame: committed unasked, a refusal left its place black for some 60 ms. A 
 ways is tried again after 250 ms, then ever later up to 5 s, counted for that video, by a timer
 where nothing on the screen changes: a play's first pictures may lie in memory the display does not
 read. On the M20 half the 4K plays took 7 s to their plane and now all take 2.5 to 3.2 (6.18.70,
-2026-12-23). It needs our wlroots' `0011`; `0000` makes the package depend on it.
+2026-12-23). It needs our wlroots' `0011`; `0000` makes the package depend on it and on `0012`.
 
 `0002`: a capture copies what the GPU composites, and the Mali-450 cannot read a decoder's AFBC
 picture, which stays on its plane and is missing from the capture. While screencopy or dmabuf export
@@ -57,3 +58,12 @@ composition's place. YouTube at 2160p60 with its ambient light, full screen on t
 1920x1080, then shows 53 to 58 of 60 where the copy leaves 26 to 42; at 3840x2160 it stays at 5 to
 17, short of memory (6.1.172, 2026-12-23). A menu, a notification, the lock screen, a drawn cursor
 or a video that leaves bars brings the composition back. The H313 does not take this path yet.
+
+`0006`: a full-screen video on a plane hides the composition, which the display still reads each
+refresh. On the M20 that takes a 4K60 NV12 video from 60 frames a second to 49. Where nothing lies
+over the video, all beside it is opaque black and no cursor shows, labwc has wlroots leave the
+composition off the display (`patches/wlroots/0012`). A menu, a notification, the pointer, the lock
+screen, a capture or the magnifier brings it back with the next frame, and so does whatever is not
+known to be black. `t/scene-shows-only.c` holds those conditions at every package build. The desktop
+is back 37 to 192 ms after what appears was asked for on the M2 Plus, 51 to 238 on the H313
+(2026-12-23).

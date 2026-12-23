@@ -1,0 +1,640 @@
+From 8308f49b778cf02ef3e09e4ed0a81d80ea111fef Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 04:24:08 -0500
+Subject: [PATCH] output: a video alone on the display, the composition off
+
+A full-screen video on a plane leaves nothing of the composition to see,
+yet the display reads that whole buffer each refresh. On a box short of
+memory bandwidth it costs the video frames.
+
+Where nothing lies over the video, everything beside it is opaque black
+and no cursor shows, have the display go without the composition: tested
+first, and kept for a while where refused. Whatever appears, a capture or
+the magnifier brings it back with the next frame, composited whole.
+
+What is not known to be black counts as seen, and wlroots forgets the wish
+after each commit, so a doubt leaves the composition on. A test, run with
+every build, holds the conditions.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ include/labwc.h            |   2 +
+ include/output-planes.h    |   9 +++
+ include/scene-shows-only.h |  27 +++++++
+ meson.build                |  10 +++
+ src/common/scene-helpers.c |  20 +++--
+ src/meson.build            |   1 +
+ src/output-planes.c        |  91 +++++++++++++---------
+ src/scene-shows-only.c     | 135 +++++++++++++++++++++++++++++++++
+ t/scene-shows-only.c       | 149 +++++++++++++++++++++++++++++++++++++
+ 9 files changed, 405 insertions(+), 39 deletions(-)
+ create mode 100644 include/scene-shows-only.h
+ create mode 100644 src/scene-shows-only.c
+ create mode 100644 t/scene-shows-only.c
+
+diff --git a/include/labwc.h b/include/labwc.h
+index e40c2b1d..8a7b32c6 100644
+--- a/include/labwc.h
++++ b/include/labwc.h
+@@ -426,6 +426,8 @@ struct output {
+ 	struct output_planes *planes;
+ 	/* The last buffer committed is a page's own, not the composition */
+ 	bool page_alone;
++	/* A video's plane alone is on the display, the composition left off it */
++	bool video_alone;
+ };
+ 
+ #undef LAB_NR_LAYERS
+diff --git a/include/output-planes.h b/include/output-planes.h
+index 9343c031..2ba2a3c7 100644
+--- a/include/output-planes.h
++++ b/include/output-planes.h
+@@ -30,6 +30,15 @@ bool output_planes_has_page(struct output *output);
+  */
+ bool output_planes_show_page(struct output *output, struct wlr_output_state *state);
+ 
++/*
++ * Leaves the composition off the display while a video on its plane is all
++ * there is to see but black; false where it is not, or the display refuses
++ */
++bool output_planes_show_video_alone(struct output *output, struct wlr_output_state *state);
++
++/* The display refused a frame without the composition: it returns with the next one */
++void output_planes_refuse_video_alone(struct output *output);
++
+ /*
+  * After the frame is built: the plane's surface and the windows it sits in,
+  * which a client asks about though they draw nothing, hear when it is shown;
+diff --git a/include/scene-shows-only.h b/include/scene-shows-only.h
+new file mode 100644
+index 00000000..4447be22
+--- /dev/null
++++ b/include/scene-shows-only.h
+@@ -0,0 +1,27 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#ifndef LABWC_SCENE_SHOWS_ONLY_H
++#define LABWC_SCENE_SHOWS_ONLY_H
++
++#include <stdbool.h>
++
++struct wlr_box;
++struct wlr_scene;
++struct wlr_scene_buffer;
++struct wlr_scene_node;
++struct wlr_scene_rect;
++
++void scene_node_get_size(struct wlr_scene_node *node, int *width, int *height);
++
++/* A node that draws anything: an invisible rect only takes input */
++bool scene_node_draws(struct wlr_scene_node *node);
++
++/*
++ * Whether an opaque buffer and black are all the scene shows within the box:
++ * nothing over the buffer, black or not, and opaque black wherever it is not.
++ * Its own node may be disabled, a plane showing it, with stand_in in its place.
++ * What is not known to be black counts as seen.
++ */
++bool scene_shows_only(struct wlr_scene *scene, struct wlr_scene_buffer *buffer,
++	struct wlr_scene_rect *stand_in, const struct wlr_box *within);
++
++#endif /* LABWC_SCENE_SHOWS_ONLY_H */
+diff --git a/meson.build b/meson.build
+index 9a06da77..7ac6348b 100644
+--- a/meson.build
++++ b/meson.build
+@@ -158,6 +158,16 @@ subdir('include')
+ subdir('src')
+ subdir('docs')
+ 
++test(
++  'scene-shows-only',
++  executable(
++    'test_scene_shows_only',
++    sources: files('t/scene-shows-only.c', 'src/scene-shows-only.c'),
++    include_directories: [labwc_inc],
++    dependencies: [wlroots, drm, pixman, wayland_server],
++  ),
++)
++
+ dep_cmocka = dependency('cmocka', required: get_option('test'))
+ if dep_cmocka.found()
+   subdir('t')
+diff --git a/src/common/scene-helpers.c b/src/common/scene-helpers.c
+index 9a4c8117..1dd06b82 100644
+--- a/src/common/scene-helpers.c
++++ b/src/common/scene-helpers.c
+@@ -108,21 +108,28 @@ lab_wlr_scene_output_commit(struct wlr_scene_output *scene_output,
+ 	 * spared a render pass that costs a tiled GPU the whole output. A capture
+ 	 * waits for a composited buffer, so one is committed while it holds the lock
+ 	 */
+-	bool planes_alone = !(state->committed & ~WLR_OUTPUT_STATE_LAYERS)
++	bool video_alone = output_planes_show_video_alone(output, state);
++	bool planes_alone = video_alone || (!output->video_alone
++		&& !(state->committed & ~WLR_OUTPUT_STATE_LAYERS)
+ 		&& !pixman_region32_not_empty(&scene_output->pending_commit_damage)
+ 		&& !wants_magnification && wlr_output->attach_render_locks == 0
+-		&& output->page_alone == output_planes_has_page(output);
++		&& output->page_alone == output_planes_has_page(output));
+ 	bool page_alone = !planes_alone && output_planes_show_page(output, state);
+-	if (output->page_alone && !planes_alone && !page_alone) {
+-		/* What the page's own buffer stood in for was not composited meanwhile */
++	if ((output->page_alone || output->video_alone) && !planes_alone && !page_alone) {
++		/* What a page's own buffer or a video stood in for was not composited meanwhile */
+ 		pixman_region32_t whole;
+ 		pixman_region32_init_rect(&whole, 0, 0, wlr_output->width, wlr_output->height);
+ 		scene_output_damage(scene_output, &whole);
+ 		pixman_region32_fini(&whole);
+ 	}
+-	if (!planes_alone) {
++	if (video_alone) {
++		/* Off the display: composited whole when it returns */
++		pixman_region32_clear(&scene_output->pending_commit_damage);
++	}
++	if (video_alone || !planes_alone) {
+ 		output->page_alone = page_alone;
+ 	}
++	output->video_alone = video_alone;
+ 	if (!planes_alone && !page_alone
+ 			&& !wlr_scene_output_build_state(scene_output, state, NULL)) {
+ 		wlr_log(WLR_ERROR, "Failed to build output state for %s",
+@@ -158,6 +165,9 @@ lab_wlr_scene_output_commit(struct wlr_scene_output *scene_output,
+ 			wlr_output_state_init(&output->pending);
+ 		}
+ 	} else {
++		if (video_alone) {
++			output_planes_refuse_video_alone(output);
++		}
+ 		wlr_log(WLR_INFO, "Failed to commit output %s",
+ 			wlr_output->name);
+ 		return false;
+diff --git a/src/meson.build b/src/meson.build
+index da9215cb..3f8e0a94 100644
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -16,6 +16,7 @@ labwc_sources = files(
+   'output.c',
+   'output-compressed.c',
+   'output-planes.c',
++  'scene-shows-only.c',
+   'output-state.c',
+   'output-virtual.c',
+   'overlay.c',
+diff --git a/src/output-planes.c b/src/output-planes.c
+index 4a588f99..fa890869 100644
+--- a/src/output-planes.c
++++ b/src/output-planes.c
+@@ -20,6 +20,7 @@
+ #include "labwc.h"
+ #include "magnifier.h"
+ #include "output-compressed.h"
++#include "scene-shows-only.h"
+ 
+ /* Smaller buffers cost the GPU too little to be worth a plane */
+ #define MIN_OUTPUT_FRACTION 8
+@@ -79,41 +80,14 @@ struct output_planes {
+ 	struct wlr_scene_buffer *page;
+ 	/* The display refused a page's buffer: composited until a retry */
+ 	int64_t page_refused_at_ms;
++	/* A video on a plane is all there is to see, black around it */
++	bool only_video;
++	/* The last commit had it on that plane: the display may take a frame to show it */
++	bool video_settled;
++	/* The display refused to go without the composition: it stays until a retry */
++	int64_t video_alone_refused_at_ms;
+ };
+ 
+-static void
+-scene_node_size(struct wlr_scene_node *node, int *width, int *height)
+-{
+-	*width = 0;
+-	*height = 0;
+-	if (node->type == WLR_SCENE_NODE_RECT) {
+-		struct wlr_scene_rect *rect = wlr_scene_rect_from_node(node);
+-		*width = rect->width;
+-		*height = rect->height;
+-	} else if (node->type == WLR_SCENE_NODE_BUFFER) {
+-		struct wlr_scene_buffer *buffer = wlr_scene_buffer_from_node(node);
+-		if (buffer->dst_width > 0 && buffer->dst_height > 0) {
+-			*width = buffer->dst_width;
+-			*height = buffer->dst_height;
+-		} else {
+-			*width = buffer->buffer_width;
+-			*height = buffer->buffer_height;
+-			wlr_output_transform_coords(buffer->transform, width, height);
+-		}
+-	}
+-}
+-
+-/* A node that draws anything: an invisible rect only takes input */
+-static bool
+-scene_node_draws(struct wlr_scene_node *node)
+-{
+-	if (node->type == WLR_SCENE_NODE_RECT) {
+-		return wlr_scene_rect_from_node(node)->color[3] > 0;
+-	}
+-	struct wlr_scene_buffer *buffer = wlr_scene_buffer_from_node(node);
+-	return buffer->buffer && buffer->opacity > 0;
+-}
+-
+ static int64_t
+ now_ms(void)
+ {
+@@ -238,7 +212,7 @@ search_scene(struct wlr_scene_node *node, int lx, int ly, struct search *search)
+ 		return;
+ 	}
+ 	struct wlr_box box = { .x = lx, .y = ly }, overlap;
+-	scene_node_size(node, &box.width, &box.height);
++	scene_node_get_size(node, &box.width, &box.height);
+ 	if (scene_node_draws(node) && !is_stand_in(search->planes, node)) {
+ 		for (size_t i = 0; i < search->count; i++) {
+ 			struct candidate *candidate = &search->candidates[i];
+@@ -420,6 +394,7 @@ put_on_plane(struct plane_layer *layer, struct wlr_scene_buffer *buffer, bool un
+ {
+ 	take_off_plane(layer);
+ 	layer->planes->untried = true;
++	layer->planes->video_settled = false;
+ 	layer->shown = buffer;
+ 	static const float black[4] = { 0, 0, 0, 1 };
+ 	layer->stand_in = wlr_scene_rect_create(buffer->node.parent, 0, 0, black);
+@@ -523,6 +498,18 @@ is_whole_output(struct candidate *candidate, const struct wlr_box *output_box,
+ 			&& src->width == output->width && src->height == output->height));
+ }
+ 
++static bool
++cursor_shown(struct wlr_output *output)
++{
++	struct wlr_output_cursor *cursor;
++	wl_list_for_each(cursor, &output->cursors, link) {
++		if (cursor->enabled && cursor->visible) {
++			return true;
++		}
++	}
++	return false;
++}
++
+ /* A cursor the composition draws: a plane on top would hide it */
+ static bool
+ software_cursor_shown(struct wlr_output *output)
+@@ -593,6 +580,9 @@ arrange(struct output *output, struct wlr_output_state *state)
+ 			wlr_output_state_set_render_format(state, DRM_FORMAT_ARGB8888);
+ 		}
+ 	}
++	struct candidate *only = chosen[LAYER_TOP] ? chosen[LAYER_TOP] : chosen[LAYER_UNDER];
++	planes->only_video = only && !(chosen[LAYER_TOP] && chosen[LAYER_UNDER])
++		&& is_video(only->buffer) && !cursor_shown(wlr_output);
+ 	/* Every layer, bottom to top as they stack: an unused one shows nothing */
+ 	for (int i = 0; i < LAYER_COUNT; i++) {
+ 		show(&planes->layers[i], chosen[i], underlay && i == LAYER_UNDER);
+@@ -600,6 +590,8 @@ arrange(struct output *output, struct wlr_output_state *state)
+ 		if (chosen[i]) {
+ 			fill_state(&planes->layers[i], &planes->states[i],
+ 				&chosen[i]->box, &search.output_box, wlr_output->scale);
++			planes->only_video = planes->only_video && scene_shows_only(output->server->scene,
++				chosen[i]->buffer, planes->layers[i].stand_in, &search.output_box);
+ 		}
+ 	}
+ 	planes->state_count = LAYER_COUNT;
+@@ -653,6 +645,36 @@ output_planes_show_page(struct output *output, struct wlr_output_state *state)
+ 	return true;
+ }
+ 
++bool
++output_planes_show_video_alone(struct output *output, struct wlr_output_state *state)
++{
++	struct output_planes *planes = output->planes;
++	struct wlr_output *wlr_output = output->wlr_output;
++	if (!planes) {
++		return false;
++	}
++	bool alone = planes->only_video && planes->video_settled
++		&& !(state->committed & ~WLR_OUTPUT_STATE_LAYERS)
++		&& wlr_output->attach_render_locks == 0 && !is_magnify_on()
++		&& (!planes->video_alone_refused_at_ms || now_ms()
++			- planes->video_alone_refused_at_ms >= REFUSED_UNDERLAY_RETRY_MS);
++	wlr_output_set_composition_hidden(wlr_output, alone);
++	if (alone && !output->video_alone && !wlr_output_test_state(wlr_output, state)) {
++		output_planes_refuse_video_alone(output);
++		return false;
++	}
++	return alone;
++}
++
++void
++output_planes_refuse_video_alone(struct output *output)
++{
++	wlr_log(WLR_INFO, "the display refused a video alone: composited around for a while");
++	output->planes->video_alone_refused_at_ms = now_ms();
++	wlr_output_set_composition_hidden(output->wlr_output, false);
++	wlr_output_update_needs_frame(output->wlr_output);
++}
++
+ static void
+ update_compressed(struct output_planes *planes)
+ {
+@@ -761,6 +783,7 @@ output_planes_committed(struct output *output)
+ 	output_compressed_check_unseen(planes->compressed);
+ 	bool underlay = false;
+ 	struct wlr_scene_buffer *refused = refused_buffer(planes, &underlay);
++	planes->video_settled = planes->only_video && !refused;
+ 	if (refused) {
+ 		take_refusal(output, refused, underlay);
+ 	} else {
+diff --git a/src/scene-shows-only.c b/src/scene-shows-only.c
+new file mode 100644
+index 00000000..6d81e4fd
+--- /dev/null
++++ b/src/scene-shows-only.c
+@@ -0,0 +1,135 @@
++// SPDX-License-Identifier: GPL-2.0-only
++#include "scene-shows-only.h"
++#include <drm_fourcc.h>
++#include <pixman.h>
++#include <wlr/types/wlr_buffer.h>
++#include <wlr/types/wlr_scene.h>
++#include <wlr/util/box.h>
++#include <wlr/util/transform.h>
++
++void
++scene_node_get_size(struct wlr_scene_node *node, int *width, int *height)
++{
++	*width = 0;
++	*height = 0;
++	if (node->type == WLR_SCENE_NODE_RECT) {
++		struct wlr_scene_rect *rect = wlr_scene_rect_from_node(node);
++		*width = rect->width;
++		*height = rect->height;
++	} else if (node->type == WLR_SCENE_NODE_BUFFER) {
++		struct wlr_scene_buffer *buffer = wlr_scene_buffer_from_node(node);
++		if (buffer->dst_width > 0 && buffer->dst_height > 0) {
++			*width = buffer->dst_width;
++			*height = buffer->dst_height;
++		} else {
++			*width = buffer->buffer_width;
++			*height = buffer->buffer_height;
++			wlr_output_transform_coords(buffer->transform, width, height);
++		}
++	}
++}
++
++bool
++scene_node_draws(struct wlr_scene_node *node)
++{
++	if (node->type == WLR_SCENE_NODE_RECT) {
++		return wlr_scene_rect_from_node(node)->color[3] > 0;
++	}
++	struct wlr_scene_buffer *buffer = wlr_scene_buffer_from_node(node);
++	return buffer->buffer && buffer->opacity > 0;
++}
++
++/* An opaque black rect, or a one-pixel black buffer scaled up, as a player's bars */
++static bool
++scene_node_is_black(struct wlr_scene_node *node)
++{
++	if (node->type == WLR_SCENE_NODE_RECT) {
++		const float *color = wlr_scene_rect_from_node(node)->color;
++		return color[0] == 0 && color[1] == 0 && color[2] == 0 && color[3] == 1;
++	}
++	struct wlr_scene_buffer *buffer = wlr_scene_buffer_from_node(node);
++	struct wlr_client_buffer *client = wlr_client_buffer_get(buffer->buffer);
++	struct wlr_buffer *pixel = client ? client->source : buffer->buffer;
++	void *data;
++	uint32_t format;
++	size_t stride;
++	if (buffer->opacity < 1 || buffer->buffer_width != 1 || buffer->buffer_height != 1
++			|| !pixel || !wlr_buffer_begin_data_ptr_access(pixel,
++				WLR_BUFFER_DATA_PTR_ACCESS_READ, &data, &format, &stride)) {
++		return false;
++	}
++	bool black = (format == DRM_FORMAT_ARGB8888 && *(uint32_t *)data == 0xFF000000)
++		|| (format == DRM_FORMAT_XRGB8888 && !(*(uint32_t *)data & 0xFFFFFF));
++	wlr_buffer_end_data_ptr_access(pixel);
++	return black;
++}
++
++struct look {
++	struct wlr_scene_node *shown;
++	struct wlr_scene_node *stand_in;
++	/* The shown buffer's place, once it is met */
++	struct wlr_box box;
++	bool met;
++	bool covered;
++	/* Where anything but black may show beside it */
++	pixman_region32_t lit;
++};
++
++/* Bottom to top, as the scene draws */
++static void
++look_at(struct wlr_scene_node *node, int lx, int ly, struct look *look)
++{
++	if ((!node->enabled && node != look->shown) || node == look->stand_in) {
++		return;
++	}
++	lx += node->x;
++	ly += node->y;
++	if (node->type == WLR_SCENE_NODE_TREE) {
++		struct wlr_scene_node *child;
++		wl_list_for_each(child, &wlr_scene_tree_from_node(node)->children, link) {
++			look_at(child, lx, ly, look);
++		}
++		return;
++	}
++	if (!scene_node_draws(node)) {
++		return;
++	}
++	struct wlr_box box = { .x = lx, .y = ly }, overlap;
++	scene_node_get_size(node, &box.width, &box.height);
++	if (node == look->shown) {
++		look->met = true;
++		look->box = box;
++		return;
++	}
++	look->covered |= look->met && wlr_box_intersection(&overlap, &look->box, &box);
++	pixman_region32_t place;
++	pixman_region32_init_rect(&place, box.x, box.y, box.width, box.height);
++	if (scene_node_is_black(node)) {
++		pixman_region32_subtract(&look->lit, &look->lit, &place);
++	} else {
++		pixman_region32_union(&look->lit, &look->lit, &place);
++	}
++	pixman_region32_fini(&place);
++}
++
++bool
++scene_shows_only(struct wlr_scene *scene, struct wlr_scene_buffer *buffer,
++		struct wlr_scene_rect *stand_in, const struct wlr_box *within)
++{
++	struct look look = {
++		.shown = &buffer->node,
++		.stand_in = stand_in ? &stand_in->node : NULL,
++	};
++	pixman_region32_init(&look.lit);
++	look_at(&scene->tree.node, 0, 0, &look);
++	pixman_region32_t place;
++	pixman_region32_init_rect(&place, look.box.x, look.box.y, look.box.width, look.box.height);
++	pixman_region32_subtract(&look.lit, &look.lit, &place);
++	pixman_region32_intersect_rect(&look.lit, &look.lit,
++		within->x, within->y, within->width, within->height);
++	bool only = look.met && !look.covered && buffer->opacity == 1
++		&& !pixman_region32_not_empty(&look.lit);
++	pixman_region32_fini(&place);
++	pixman_region32_fini(&look.lit);
++	return only;
++}
+diff --git a/t/scene-shows-only.c b/t/scene-shows-only.c
+new file mode 100644
+index 00000000..2b73a242
+--- /dev/null
++++ b/t/scene-shows-only.c
+@@ -0,0 +1,149 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * When the display may go without the composition: a wrong yes leaves the
++ * desktop dark, so each thing that can appear is tried over the same video.
++ */
++#include <drm_fourcc.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <wlr/interfaces/wlr_buffer.h>
++#include <wlr/types/wlr_scene.h>
++#include <wlr/util/box.h>
++#include "scene-shows-only.h"
++
++#define WIDTH 300
++#define HEIGHT 200
++#define BAR 16
++
++struct pixel_buffer {
++	struct wlr_buffer base;
++	uint32_t argb;
++};
++
++static void
++pixel_destroy(struct wlr_buffer *base)
++{
++}
++
++static bool
++pixel_begin(struct wlr_buffer *base, uint32_t flags, void **data, uint32_t *format, size_t *stride)
++{
++	struct pixel_buffer *pixel = wl_container_of(base, pixel, base);
++	*data = &pixel->argb;
++	*format = DRM_FORMAT_ARGB8888;
++	*stride = sizeof(pixel->argb);
++	return true;
++}
++
++static void
++pixel_end(struct wlr_buffer *base)
++{
++}
++
++static const struct wlr_buffer_impl pixel_impl = {
++	.destroy = pixel_destroy,
++	.begin_data_ptr_access = pixel_begin,
++	.end_data_ptr_access = pixel_end,
++};
++
++static const float BLACK[] = { 0, 0, 0, 1 }, SHADE[] = { 0, 0, 0, 0.5 }, GREY[] = { 0.1, 0.1, 0.1, 1 },
++	CLEAR[] = { 0, 0, 0, 0 };
++static const struct wlr_box screen = { .width = WIDTH, .height = HEIGHT };
++static struct wlr_scene *scene;
++static struct wlr_scene_tree *window;
++static struct wlr_scene_buffer *bars, *video;
++static struct wlr_scene_rect *stand_in;
++static struct pixel_buffer black_pixel, video_pixel;
++static int failures;
++
++static struct wlr_scene_rect *
++add_rect(int x, int y, int width, int height, const float *color)
++{
++	struct wlr_scene_rect *rect = wlr_scene_rect_create(&scene->tree, width, height, color);
++	wlr_scene_node_set_position(&rect->node, x, y);
++	return rect;
++}
++
++/* A wallpaper, a full-screen player's black surface, its video on a plane */
++static void
++play(void)
++{
++	scene = wlr_scene_create();
++	add_rect(0, 0, WIDTH, HEIGHT, GREY);
++	window = wlr_scene_tree_create(&scene->tree);
++	bars = wlr_scene_buffer_create(window, &black_pixel.base);
++	wlr_scene_buffer_set_dest_size(bars, WIDTH, HEIGHT);
++	video = wlr_scene_buffer_create(window, &video_pixel.base);
++	wlr_scene_buffer_set_dest_size(video, WIDTH, HEIGHT - 2 * BAR);
++	wlr_scene_node_set_position(&video->node, 0, BAR);
++	stand_in = wlr_scene_rect_create(window, WIDTH, HEIGHT - 2 * BAR, BLACK);
++	wlr_scene_node_set_position(&stand_in->node, 0, BAR);
++	wlr_scene_node_set_enabled(&video->node, false);
++}
++
++static void
++expect(const char *what, bool alone)
++{
++	bool got = scene_shows_only(scene, video, stand_in, &screen);
++	printf("%s: %s: %s\n", got == alone ? "ok" : "FAIL", what,
++		got ? "the video alone" : "the desktop on");
++	failures += got != alone;
++	wlr_scene_node_destroy(&scene->tree.node);
++	play();
++}
++
++int
++main(void)
++{
++	black_pixel.argb = 0xFF000000;
++	video_pixel.argb = 0xFF808080;
++	wlr_buffer_init(&black_pixel.base, &pixel_impl, 1, 1);
++	wlr_buffer_init(&video_pixel.base, &pixel_impl, 1, 1);
++	play();
++
++	expect("a video with black bars", true);
++	wlr_scene_node_set_enabled(&video->node, true);
++	expect("the same before it is on a plane", true);
++	wlr_scene_buffer_set_dest_size(video, WIDTH, HEIGHT);
++	wlr_scene_node_set_position(&video->node, 0, 0);
++	wlr_scene_node_set_enabled(&bars->node, false);
++	expect("a video over the whole screen", true);
++	add_rect(0, 0, WIDTH, HEIGHT, CLEAR);
++	expect("an invisible rect over it", true);
++	wlr_scene_node_set_enabled(&add_rect(5, 50, 9, 9, GREY)->node, false);
++	expect("a hidden window over it", true);
++	add_rect(WIDTH, 0, 50, 50, GREY);
++	expect("a window on the next screen", true);
++
++	add_rect(WIDTH - 1, BAR, 1, 1, GREY);
++	expect("one pixel over the video", false);
++	add_rect(9, 50, 9, 9, BLACK);
++	expect("black over the video", false);
++	add_rect(9, 50, 9, 9, SHADE);
++	expect("a shade over the video", false);
++	add_rect(0, HEIGHT - 1, 1, 1, GREY);
++	expect("one pixel over a bar", false);
++	wlr_scene_node_set_enabled(&bars->node, false);
++	expect("the wallpaper beside the video", false);
++	wlr_scene_buffer_set_opacity(bars, 0.99);
++	expect("bars the wallpaper shows through", false);
++	wlr_scene_buffer_set_dest_size(bars, WIDTH, HEIGHT - 1);
++	expect("bars a row short", false);
++	black_pixel.argb = 0xFF000001;
++	expect("bars not quite black", false);
++	black_pixel.argb = 0xFE000000;
++	expect("bars not quite opaque", false);
++	black_pixel.argb = 0xFF000000;
++	wlr_scene_buffer_set_opacity(video, 0.99);
++	expect("a video faded", false);
++	wlr_scene_node_set_enabled(&window->node, false);
++	expect("a video on a workspace not shown", false);
++	wlr_scene_node_set_enabled(&window->node, false);
++	add_rect(0, 0, WIDTH, HEIGHT, BLACK);
++	expect("the same on a black desktop", false);
++	wlr_scene_node_set_position(&window->node, 1, 0);
++	expect("a window a column off the screen", false);
++
++	wlr_scene_node_destroy(&scene->tree.node);
++	return failures ? 1 : 0;
++}
+-- 
+2.56.1
+
