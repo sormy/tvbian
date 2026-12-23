@@ -20,6 +20,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
+- [ ] **meson-vdec's VP9 keeps a hidden frame while it is a reference**:
+      `codec_vp9_rm_noshow_frame()` frees the first hidden frame as the next one comes and gives its
+      buffer back, asking neither `codec_vp9_is_ref()` nor whether it is `prev_frame`, as the other
+      removal path does; `codec_vp9_sync_ref()` then misses it. FFmpeg's `vp9_v4l2m2m` on 6.18.70, a
+      clip's packets with the show-existing ones taken out: 89 of 90 pictures wrong, 168 "couldn't
+      find VP9 ref"; an ordinary clip, 0 (2026-12-23). Next: keep a hidden frame while it is a
+      reference or `prev_frame`, the same clip against its MD5s.
 - [ ] **meson-vdec's VP9 shows an existing frame**: `codec_vp9_show_existing_frame()` only logs, and
       `codec_vp9_process_frame()` goes on as for a new frame: it takes a CAPTURE buffer and starts a
       decode with no slice data (read 2026-12-23, not yet run). A stateful decoder hands out the
