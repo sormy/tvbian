@@ -52,6 +52,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] ⚡ **meson-drm takes a framebuffer taller than the mode**, so the interface scrolls by moving
+      the plane's source window instead of redrawing (99% of refreshes missed when redrawing at 4K,
+      0 on VOP2 with a 4096-line buffer). `meson_drv.c` caps every framebuffer at 3840x2160; the
+      canvas takes 8191 lines and a 32760-byte stride by its field widths. Next: a 3840x4096 buffer
+      scrolled on the M20 with the cap raised, then the cap set to what OSD1 reads, as modes stay.
 - [ ] **The M20's empty HDMI port stays "disconnected"**: with nothing plugged in it reads connected
       in 5 of 8 looks half a second apart, with no EDID (6.18.70, 2026-12-23). Six uevents a second
       reach udev, each starts `tvb-front-panel.service`, and in 40 min of uptime systemd took 13 min
