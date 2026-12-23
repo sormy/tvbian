@@ -95,12 +95,15 @@ The order to a desk worth announcing, each step done before the next:
       rounds.
 - [ ] **A stream's or a player's first question answered in 10 bits on mainline** (Low): `rkvdec`
       still names P010 for a surface with no picture yet, so mpv would narrow 10-bit video there.
-- [ ] **10-bit video plays in Chromium in hardware, in 10 bits** (High): on the 3518D (2026-12-23)
-      VP9 Profile 2 is decoded in hardware and black: Chromium offers its pictures as P010, which no
-      VOP2 window takes, and the Mali-450 has no 16-bit textures. In software it is solid white, 7 a
-      second at 1080p60. HEVC Main10 is refused with error 4. In work: where the GPU reads no 10
-      bits, the driver hands out `NV12`, first narrowed by the CPU, then by the RGA (200 a second at
-      1080p, 51 at 4K); then 10 bits to the plane, which 4K60 needs.
+- [ ] **10-bit 4K in Chromium at full rate, in 10 bits** (High): right in 8 bits since 2026-12-23
+      (the 3518D, 6.1.172): 1080p60 at 59 a second, 4K30 at 22 to 23, as the RGA narrows 23 pictures
+      a second beside a 4K decode, 50 alone. Next: `YU10`, the decoder's 10-bit AFBC, straight to
+      the plane.
+- [ ] **A 4K video that changes its codec or depth in one page shows no old pictures** (Medium): on
+      the 3518D HEVC to VP9 and 10 to 8 bits do, with the driver and browser from before 2026-12-23
+      too: AFBC pictures never reach the frames carried over from the decoder before.
+- [ ] **A rotated video whole at a change of depth on the H313** (Low): once a picture was half old,
+      half new, not again in 8 runs (6.18.70, 2026-12-23).
 - [ ] **A drawn video shows from its first picture** (Low): it is black until the next key frame, a
       paused one until it plays, and one of two videos of a size for good, if the other is on a
       plane.
