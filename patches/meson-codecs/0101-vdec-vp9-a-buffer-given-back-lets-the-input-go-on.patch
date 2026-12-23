@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 16:20:00 -0500
+Subject: [PATCH] media: meson: vdec: vp9: let the input go on when a buffer
+ comes back
+
+The parser holds input back while too few CAPTURE buffers are free,
+and tries again when a picture is handed out or the client queues a
+buffer. A hidden picture that stops being a reference gives its buffer
+back to the queue, and nothing tried again: with every picture out and
+every buffer back from the client, the decoder waited for input that
+waited for it. Streams with hidden frames stopped after a few dozen
+pictures.
+
+Try the input again when a hidden picture's buffer comes back.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ruN a/vdec/codec_vp9.c b/vdec/codec_vp9.c
+--- a/vdec/codec_vp9.c
++++ b/vdec/codec_vp9.c
+@@ -1770,6 +1770,8 @@
+ 			v4l2_m2m_buf_queue(sess->m2m_ctx, tmp->vbuf);
+ 			vp9->frames_num--;
+ 			WRITE_ONCE(vp9->hidden_num, vp9->hidden_num - 1);
++			/* input held back for want of CAPTURE may go on */
++			amvdec_m2m_retry_job(sess);
+ 		}
+ 
+ 		pr_debug("deleting %d\n", tmp->index);
