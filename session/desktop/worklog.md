@@ -2574,3 +2574,9 @@ labwc showing a full-screen page's own buffer over its video (a build of `0005` 
 Chromium's redraw going from 29 to 317 ms as labwc's 187 ms copy goes. The 2256x1504 panel does not
 gain: the video leaves bars. Read by the writeback the colours are right, under a menu, a terminal
 and the lock screen too.
+
+Chromium's patch 14 cuts every clipped candidate to what shows: on the 3518D, scrolling past a 1080p
+video at 1.5, the video is black in 2 of 221 captures against 117 of 219, at scale 1 in 0 of 220;
+cut at any side or by its box it is right and on its plane in H.264, HEVC, VP9 and 4K60 HEVC, its
+edges within 0.5 px at scale 1 and 2 px at 1.5. Mesa logs `fixed-rate compression not enabled` each
+time Chromium draws an AFBC picture itself.

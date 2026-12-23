@@ -84,15 +84,23 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **Lean on the M2 Plus**: only what the desk needs started at login, measured against the 1080p
       row above.
 - [ ] **Falkon's first window sooner** (Low): 10 s.
-- [ ] **Chromium's video partly out of view is not black** (High): on the 3518D (6.1.172,
-      2026-12-23) a 1080p video cut off by one pixel is: scrolled past its top, below the screen's
-      edge, under a scrollbar or cropped by its own box. Chromium's Wayland overlays refuse a
-      clipped candidate (`wayland_overlay_manager.cc:87`), it draws the video itself, and the
-      Mali-450 reads no AFBC; linear it is right. In work: the candidate cropped to what shows, by
-      Chromium's own `HandleClipAndSubsampling`, which it keeps for protected video.
-- [ ] **A video Chromium draws itself goes linear, never black** (High): rotated, blended or in a
-      pass of its own, it never reaches labwc, so nothing tells the VA driver (read in the source,
-      not tried). Next: a signal from where Chromium draws it.
+- [ ] **No black beside a video on Cluster0** (High): on the 3518D (6.1.172, 2026-12-23, scale 1.5)
+      a 1920x1080 AFBC video shown unscaled at times leaves the screen black to its right, in its
+      own rows, read by the writeback; the desktop's layer holds the right pixels there. Whether the
+      screen shows it or the writeback alone is open. Next: the same scene's registers and another
+      capture path.
+- [ ] **HEVC Main10 plays in Chromium on the RK3528** (Medium): a 10-bit clip showed nothing on the
+      3518D (2026-12-23); not looked into.
+- [ ] **AFBC pictures at their own line on the RK3528** (Low): H.264 and HEVC sit 4 source lines low
+      in Chromium on the 3518D, VP9 is exact (2026-12-23); the decoder's 4-line offset is likely,
+      not shown.
+- [ ] ⚡ **Scrolling past a video on the H313** (Low): Chromium's patch 14 keeps a cut-off video on
+      its plane, 2 of 221 captures black against 117 of 219 on the 3518D; at rest it is right on the
+      H313 too.
+- [ ] **A video Chromium draws itself goes linear, never black** (High): rotated, under a `filter`,
+      blended, half opaque or drawn to a canvas it is black in AFBC on the 3518D (2026-12-23). Mesa
+      refuses the picture as a texture each time; the VA driver told so by hand brings it back in
+      0.6 to 3 s. In work: Mesa telling it, and the decoder staying linear.
 - [ ] ⚡ **The picture test on the M20** (Low): `desktop.py` reads a video on its plane by the
       display's writeback, right on the 3518D; the M20 has no writeback yet.
 - [ ] **4K60 on the M20 within its memory's bandwidth** (High): mpv drops 346 to 363 frames of a
