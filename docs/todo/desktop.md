@@ -369,6 +369,11 @@ decoder driver or in the VA driver.
       box, `python3     /var/tmp/ytl/sweep.py hevc-2160p60.mp4 60 500x281`, then `960x540` for a
       clean one. Three writeback captures during 5,300 underruns a second were right, so only the
       screen can tell (6.1.172, 2026-12-23).
+- [ ] **The desktop's video and sound run ahead of a page's scripts** (High): no process of the
+      session may raise its priority: `LimitNICE=0` and `LimitRTPRIO=0`, no `rtkit`, and the user is
+      not in the group PipeWire's own limits name (the H313 and the M2 Plus, 2026-12-23). So labwc,
+      PipeWire's data loops and whatever Chromium would put ahead run at nice 0 beside the page's
+      threads. Next: YouTube and sound's underruns with the limits raised, five plays a side.
 - [ ] **A 4K60 play on the H313 keeps to AFBC from its start** (Medium): in 2 of 5 HEVC plays, each
       the first after a session's start, single pictures came in NV12 every tenth of a second or so
       (6.18.70, 2026-12-23). The cause is unknown.
@@ -448,11 +453,11 @@ decoder driver or in the VA driver.
       bare page shows the same clip at 58.4 of 60, full screen with sound off, the box 49 % busy
       (2026-12-23): Chromium has room, YouTube's page takes it. Ours to cut there, in per cent of a
       core: sound 27, labwc 19, of it about 5 to bind and unbind the GL context a buffer, the VA
-      driver 4. The GL context's part is gone (wlroots `0014`), the driver's is written: with both,
-      YouTube shows 35.5 and 35.9 against 33.9, 35.3 and 32.3. A larger sound buffer is no way: at
-      2048 samples the sound trails the picture by 36 to 56 ms and a pause takes 208 ms, against 6
-      to 28 and 93 to 110. Next: why one sound period costs eight wakeups, then what makes the
-      page's script dear.
+      driver 4. The GL context's part is gone (wlroots `0014`) and the driver's is written, both
+      measured in the bare page; in YouTube they show no gain: 35.4, 23.3, 35.3, 33.7 and 35.4
+      against 34.3, 35.1 and 34.4. A larger sound buffer is no way: at 2048 samples the sound trails
+      the picture by 36 to 56 ms and a pause takes 208 ms, against 6 to 28 and 93 to 110. Next: why
+      one sound period costs eight wakeups, then what makes the page's script dear.
 - [ ] **YouTube's full screen takes its full-screen layout**: on the M2 Plus on next2 its button
       fills the screen with the watch page, sidebar beside the video, and Chromium composites the
       video, 25 a second for 1080p60. 👤 Whether a person's click shows the same. Its button pressed
