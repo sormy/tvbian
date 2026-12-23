@@ -1351,3 +1351,19 @@ for 0.5 s.
 white, an 8-bit clip by the same decoder right; so keeping the 10-bit profiles from it only trades
 black for white. mpv through the driver's narrowing by the CPU drops 86 of 480 at 1080p60, 116 of
 240 at 4K30, 260 of 480 at 4K60.
+
+## 2026-12-23: 4K60 in Amlogic's compression, in the desktop
+
+The M20 (6.18.70, 2256x1504), builds in review: the VA driver taking `AMF8` from the decoder for a
+client that lists the modifier, labwc offering it to a video that has held its plane for a second,
+mpv full screen. Dropped after the switch, two plays each:
+
+| 4K60 clip                | The desktop's plane off | On       |
+| ------------------------ | ----------------------- | -------- |
+| HEVC and VP9, `testsrc2` | 0, 0                    | 0, 0     |
+| HEVC, noise, 45 Mbit/s   | 0, 0                    | 250, 255 |
+
+Before the switch 68 to 140 are dropped in the first 3 s. With the decoder given 720 ms for its
+first 4K picture and labwc asking again after 250 ms, 8 of 8 4K plays are on their plane within 3.2
+s, half took 7 before. Not tried: seeks and size changes, unsafe until a picture's memory outlives
+its decoder.

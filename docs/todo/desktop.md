@@ -106,13 +106,12 @@ The order to a desk worth announcing, each step done before the next:
       plane.
 - [ ] ⚡ **The picture test on the M20** (Low): `desktop.py` reads a video on its plane by the
       display's writeback, right on the 3518D; the M20 has no writeback yet.
-- [ ] **4K60 on the M20 in the decoder's own compression** (High): shown so by VD1 without a
-      desktop, 4K60 holds 60 a second in HEVC and VP9; a hard clip 53.5, and 60 with the desktop's
-      plane off; NV12 holds 49 and 44 (6.18.70, 2026-12-23). mpv in the desktop drops 346 to 363
-      frames of a play in NV12. With the desktop's plane off under the video, by labwc in review,
-      still 179 to 360: mpv starts half a second late and has no speed to spare to catch up. Next:
-      the kernel keeping a picture's memory while a screen shows it, and the layout in the VA
-      driver, labwc and mpv.
+- [ ] **4K60 on the M20 in the decoder's own compression** (High): mpv in the desktop drops none in
+      HEVC and VP9 once it has switched to it, 3 to 4 s into a play, a hard HEVC clip too with the
+      desktop's plane off behind the video, 250 with it on (6.18.70, 2026-12-23). Written and in
+      review: the VA driver, labwc and mpv. It waits for the kernel to keep a picture's memory while
+      a screen shows it (`meson-codecs/0091`). Then: the first seconds, 68 to 140 dropped, and the
+      moment of black on leaving full screen, as the GPU cannot draw these pictures.
 - [ ] **H.264 4K30 on the M20 as good as before its copy went** (Medium): mpv drops 143 to 150
       frames after 3 s, 52 to 114 with the copy (6.18.70, 2026-12-23), HEVC and VP9 none. The
       decoder makes 25 a second of that clip; the plane's reads probably slow it further. Next: the
