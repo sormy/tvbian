@@ -89,12 +89,15 @@ The order to a desk worth announcing, each step done before the next:
       video black at scale 1, under a page's own controls too, on the 3518D, the H313 and the M20,
       and every test passed: they count frames. Fixed in `eb3b1460`: 88 captures of 88 right
       (2026-12-23).
-- [ ] **A 4K video on a display plane on the M20** (High): mpv draws it by the GPU and drops 104 of
-      300 at 30 and 276 of 600 at 60 in HEVC, 112 and 290 in VP9, decoded at 55 to 65 a second
-      (6.18.70, 2026-12-23). The plane takes contiguous memory alone, and the VA driver takes 4K
-      surfaces from the system heap, as a 4K play leaves 64 MB of the CMA free. 1080p60 is on it by
-      default: 30 of 30 plays in Chromium, 57.7 to 60.0, and none of 600 dropped in mpv. Next: what
-      holds the CMA in a 4K play, and VD1's AFBC.
+- [ ] **A 4K video on a display plane on the M20, without a copy** (High): mpv drops 276 to 290 of
+      600 at 4K60 by `desktop.py` (6.18.70, 2026-12-23), decoded at 55 to 65 a second. The VA driver
+      copies each picture from the decoder's buffer into the surface's own memory, as a client keeps
+      what it exported, and that copy by the CPU is the limit: with it in contiguous memory and
+      `cma=768M` the video is on its plane and mpv drops as many as without. Next: the decoder
+      writes the surface's own memory, by `V4L2_MEMORY_DMABUF` on CAPTURE, a surface's buffer queued
+      just before its picture is sent, if meson's decoders take buffers in the order queued. The
+      memory: 23 or 24 buffers of 12 MB and as much again inside the decoder fill the 512 MB of CMA
+      today.
 - [ ] **Composited BT.709 video in its own colours on the M20** (Low): drawn by the GPU, pure red
       comes out as 231, on the video plane as 253 (2026-12-23), as if by BT.601's coefficients.
 - [ ] **Chromium's HEVC back on its plane after a screenshot on the M20** (Low): it stays drawn by

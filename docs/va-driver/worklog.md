@@ -1234,3 +1234,19 @@ A kernel probe on each heap's allocator showed the surfaces come from the one na
 
 The whole suite on the M20 with `aed62997` (6.18.70, 2026-12-22): 13 FAILs, each one of the 13 of
 the run before it that day, none new.
+
+## 2026-12-23: the M20's 4K pictures and the copy
+
+6.18.70, mpv `dmabuf-wayland` full screen, a 4K60 clip, by kexec with `cma=768M` beside the default
+512 MB:
+
+- `V4L2_CID_MIN_BUFFERS_FOR_CAPTURE` is 16 for VP9 and 7 for HEVC, 24 and 23 buffers granted, so
+  `copies_out` is off; the 8 surfaces of 11.9 MB from the system heap are the backings of exported
+  surfaces, each picture copied into them by `surface_bind_picture`, as mpv keeps a surface's
+  `wl_buffer` by its id.
+- At 512 MB a VP9 play fills the CMA: 2295 pages of 131072 free, `dma alloc of size 8355840 failed`.
+  At 768 MB a play leaves 170 to 200 MB free and nothing fails; the video is composited all the
+  same.
+- With those backings from the CMA heap too (a throwaway build), 82 to 118 MB free and the video on
+  `meson_overlay_plane`. Drops after the first 3 s: VP9 331 and 322 by 9 s, HEVC 168 and 146 by 6 s,
+  as many as composited, 412 and 148. The copy, 746 MB a second at 60, is what is left.
