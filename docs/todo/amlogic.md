@@ -20,17 +20,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
-- [ ] **A compressed CAPTURE picture's body outlives its decoder session**: meson-codecs 0025 hands
-      the client only the FBC header in the CAPTURE buffer; the body pages are the decoder's MMU
-      pool, freed at STREAMOFF, a size change or close while an exported header may still be on VD1,
-      which then reads freed memory. vb2's lifetime is not enough, as an exported dma-buf outlives
-      the queue. Next: the body inside the CAPTURE buffer, its `sizeimage` the header plus the
-      largest body, so it lives exactly as long as the dma-buf: vb2 takes one allocator per queue
-      and calls no driver hook at an exported dma-buf's last reference. FBC on VD1 at 4K60 held 60 a
-      second where NV12 gave 49 (2026-12-23, ffmpeg9 `afbc`), so this blocks shipping it. CMA: 24
-      buffers at 4K are about 307 MiB at 8 bits, 391 at 10, against 287 for NV12, in the M20's 512
-      MiB; the decoder's real buffer count at 10-bit 4K is measured first.
-
+- [ ] **A compressed CAPTURE picture's body outlives its decoder session, on 7.3, and FBC's CMA on
+      the M20**: meson-codecs `0091` puts the FBC body inside its CAPTURE buffer, after the header.
+      On 6.18.71 on the M20 it is in: paused seeks with free memory overwritten read 143 wrong
+      pictures before, 0 of 3275 after, and 4K60 FBC drops none (2026-12-23). Next: meson64-next's
+      run, and `cma=` in the M20's `board.conf`: at 512 MB a 4K VP9 was refused 22 buffers of 13 MB
+      once, at 640 MB 22 of 22 with 140 MB left; 10-bit and a 3840x2160 desktop still to measure.
 - [ ] **A DRM writeback connector on the VPU's VDIN1 loopback**, so a stream captures the whole
       screen, video planes included, with no GPU copy, as the Rockchip and Allwinner boxes do. Next
       in line, the owner's call of 2026-12-23: every check of the M20's picture waits on it too,
