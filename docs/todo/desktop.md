@@ -84,10 +84,21 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **Lean on the M2 Plus**: only what the desk needs started at login, measured against the 1080p
       row above.
 - [ ] **Falkon's first window sooner** (Low): 10 s.
+- [ ] **A video on a plane under the desktop shows, at every scale** (High): on the M20 with
+      libliftoff on (6.18.70, 2026-12-23) mpv's and Chromium's 1080p video is black in full screen,
+      and in a window too at scale 1: labwc's hole for it is a black rect, which wlroots leaves out
+      as if it were the background. wlroots `0004` with one condition more shows it right in every
+      scene, by the display's pixel probe. In work: that fix, and whether VOP2 and the H313, where
+      libliftoff is on already, have it too.
 - [ ] **A video on a display plane on Amlogic** (High): `tvb-desktop` turns wlroots' libliftoff
-      interface on for VOP2 and sun4i's DE3, not here: on by default once its picture is proved
-      right, by the VPP's pixel probe: in work. With it on the M20 (6.18.70, 2026-12-22, 2256x1504)
-      passes 28 of 30 Chromium plays at 1080p60, 6 of 30 without, and mpv drops none after 3 s.
+      interface on for VOP2 and sun4i's DE3, not here: on once the item above is fixed. With it on
+      the M20 (6.18.70, 2026-12-22, 2256x1504) 28 of 30 Chromium plays at 1080p60 keep their rate, 6
+      of 30 without, and mpv drops none after 3 s; those runs counted frames and did not look at the
+      picture.
+- [ ] **Composited BT.709 video in its own colours on the M20** (Low): drawn by the GPU, pure red
+      comes out as 231, on the video plane as 253 (2026-12-23), as if by BT.601's coefficients.
+- [ ] **Chromium's HEVC back on its plane after a screenshot on the M20** (Low): it stays drawn by
+      the GPU (2026-12-23); the cause is not looked into.
 - [ ] 👤 **The M20's 1080p video on its plane, seen once** (Low): with a TV on it, `/root/planes-on`
       as root (the desktop restarts and logs in), then `Videos/test-1080p60.mp4` in mpv in a window
       and full screen: smooth and not black, the pointer and another window over it.

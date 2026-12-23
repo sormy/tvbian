@@ -2497,3 +2497,18 @@ The same page on the H313, `perf` 80 s into the play, 2026-12-23:
   where it was done that thread is idle, and 2160p60 shows 14 to 32 a second all the same.
 - 426x240 at 30 in a window: 91 to 95 % CPU, the page's process 146 to 198 % of a core, the GPU
   process 77 to 107, the browser 48 to 74.
+
+## 2026-12-23: the M20's video plane read back
+
+The GXL's VPP reads one pixel of the blended picture: selector 2 (`VPP_MATRIX_CTRL` = `0x800`), the
+position in `VPP_MATRIX_PROBE_POS` as x<<16 | y, 10-bit limited-range BT.709 in
+`VPP_MATRIX_PROBE_COLOR`; `0x7000` is the reset value. On flat colours within one level, on markers
+within two pixels.
+
+With libliftoff on, a 1080p video in full screen was black: VD1 had it in its place, and the primary
+plane over it alpha 255 there, 0 in a window (`kmsgrab`). wlroots leaves a black rect out of the
+scene as its background is black already, labwc's punched one with it. At scale 1.5 only where
+nothing lies over the video, at scale 1 in a window too. With punched rects let be: mpv and
+Chromium, H.264, HEVC and VP9, windowed, full screen, under a window and under the pointer, 170 to
+300 points a scene right, but for two single points that read right when repeated. The plays counted
+as passes here before counted frames alone.
