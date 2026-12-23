@@ -70,7 +70,8 @@ void *handle_take(struct driver *drv, struct handle_table *t, VAGenericID id)
 
 bool afbc_chosen(void)
 {
-    return setting_is_on(setting(AFBC_ENV, AFBC_KEY)) && !screen_captured() && !video_unseen();
+    return setting_is_on(setting(AFBC_ENV, AFBC_KEY)) && !screen_captured() && !video_unseen() &&
+           !drawn_held();
 }
 
 const struct codec *codec_of(VAProfile profile)
@@ -296,6 +297,9 @@ static void free_context(struct driver *drv, struct context *c)
         encode_free(drv, c);
     else if (c->engine)
         drv->backend->decoder_close(c);
+    if (c->drawn)
+        drawn_release();
+    drawn_forget(&c->drawn_watch);
     annexb_free(&c->bitstream);
     if (c->capture)
         fclose(c->capture);
@@ -340,6 +344,9 @@ static VAStatus create_context(VADriverContextP ctx, VAConfigID config_id, int w
     c->height = height;
     int ret = 0;
     if (!is_encode(config->offer->entrypoint) && !is_video_proc(config->offer->entrypoint)) {
+        c->drawn = c->restarts && drawn_take_over();
+        /* its forerunner's last pictures are still refused */
+        c->drawn_watch.refused = c->drawn;
         c->capture = picture_capture_open();
         c->codec_state = calloc(1, config->codec->state_size ? config->codec->state_size : 1);
         ret = c->codec_state ? drv->backend->decoder_open(drv, c) : -ENOMEM;
@@ -542,9 +549,22 @@ static VAStatus decoded(struct surface *s, int ret)
 }
 
 /* Chromium keeps a decoder's layout for its life, and starts another once a decode fails */
-static bool wants_other_layout(const struct context *c)
+static bool wants_other_layout(struct context *c)
 {
-    return c->restarts && video_unseen() != c->video_unseen;
+    if (!c->restarts)
+        return false;
+    if (c->drawn) {
+        if (!drawn_no_more(&c->drawn_watch, c->width, c->height))
+            return false;
+        c->drawn = false;
+        drawn_release();
+        return true;
+    }
+    if (drawn_by_client(&c->drawn_watch, c->width, c->height)) {
+        drawn_hand_over();
+        return true;
+    }
+    return video_unseen() != c->video_unseen;
 }
 
 static VAStatus decode_end_picture(struct driver *drv, struct context *c)

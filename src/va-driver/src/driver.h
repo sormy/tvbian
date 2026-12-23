@@ -10,6 +10,7 @@
 #include <va/va_vpp.h>
 
 #include "bitstream.h"
+#include "drawn.h"
 
 #define MAX_SLICES 512
 
@@ -247,6 +248,9 @@ struct context {
     bool targets_take_compressed;
     /* an AFBC video nothing showed, when it was created: its layout was chosen by that */
     bool video_unseen;
+    /* its client draws the video itself: linear, and AFBC held off meanwhile */
+    bool drawn;
+    struct drawn_watch drawn_watch;
     /* its client starts another decoder where one fails, and gets AFBC by the switch */
     bool restarts;
     struct picture pic;
