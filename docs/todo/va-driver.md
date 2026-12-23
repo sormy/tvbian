@@ -43,9 +43,13 @@ Highest first: a tier, then its items in order of reach.
       whole.
 - [ ] **VP9 with two hidden frames in a row is right on a stateful decoder** (High): layered
       alt-refs, as a two-pass libvpx encode makes them, are shown wrong by mpv on the M20 (6.18.70,
-      2026-12-23). From the source: the VA driver keeps one hidden frame to send with the next shown
-      one, so the first of two is lost, with all predicted from it; a later show-existing of a
-      hidden frame is never sent either. In work.
+      2026-12-23). Our driver sends every hidden frame now; the kernel drops the first of them while
+      it is still a reference: 89 of 90 pictures wrong without our driver. And a hidden frame shown
+      later by show-existing needs the kernel to take that header, which our driver will then add
+      (`amlogic.md`).
+- [ ] **An ordinary 4K VP9 play keeps its references on the M20** (Medium): with each picture synced
+      before the next, 2 of 5 runs went wrong from the 17th picture on and others had 15 wrong from
+      the 112th (6.18.70, 2026-12-23), not explained.
 - [ ] **HEVC 4K60 on the M20 keeps its references in mid-play** (Low): lost once 10 s into a play,
       with no new session, dark for half a second (6.18.70, 2026-12-23), after the fix of the losses
       at the start.

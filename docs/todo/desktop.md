@@ -120,9 +120,6 @@ The order to a desk worth announcing, each step done before the next:
       that kernel, the VA driver, labwc and mpv in review, and more CMA: at 512 MB the decoder gets
       18 of 22 buffers, at 640 all, 140 MB left. Before: 10-bit and a 3840x2160 desktop measured,
       and Chromium in what is left of 2 GB.
-- [ ] **A 4K video stays in sight on leaving full screen** (High): black for 3.5 s where its window
-      is larger than the screen, as mpv's is for 4K, in AFBC on the H313 and in FBC on the M20
-      (2026-12-23). A labwc patch that shows the part in sight on the plane is in review.
 - [ ] **A screenshot holds a video in the M20's own compression** (Low): the GPU cannot read it; it
       waits on the display's writeback (`amlogic.md`).
 - [ ] **H.264 4K30 on the M20 as good as before its copy went** (Medium): mpv drops 143 to 150
