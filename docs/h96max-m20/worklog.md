@@ -3428,3 +3428,17 @@ before), CMA 768 MiB as before, `wlan0` connected, nothing failed. The previous 
   not show the bits written before the reset; the previous boot's journal is not kept.
 - Next: the write logged by a path that survives the reset, then the VPU `CLKB` gate the vendor
   switches, the vendor's order (`req_en` before the datapath enable), and `words_swap`.
+
+## 2026-12-23 — writeback: what the vendor read rules out, and a log across the reset
+
+- The three candidates, read in CoreELEC's `amlogic-4.9-20` `vdin/`, all match the draft:
+  `vdin_start_dec` opens the VPU `CLKB` gate on GXL, which the draft already does in its setup;
+  `vdin_set_all_regs` writes `VDIN_WR_CTRL` with `req_en` before `vdin_hw_enable` sets the input,
+  the draft's order; `WORDS_SWAP` (bit 19) is 0 under `MEM_ORDER_STD`, as ours. The vendor's
+  `0x0bc01000` also sets `VDIN_WR_CTRL` bits 25:24, which `vdin_regs.h` marks VDIN0 only, and
+  `vdin_write_mif_or_afbce_init` returns at once for VDIN1.
+- Why no reset left a record: the M20's tree reserves ramoops (`0x7400000`, 32 KiB console), but
+  6.18 and 7.3 build `CONFIG_PSTORE_CONSOLE` off, so ramoops keeps a log only on a panic or oops. A
+  hardware reset is neither. The test kernel builds it on.
+- Next run, a test-only `wb-8`: VDIN1 writing a 64x1 window, then the whole frame, ramoops read
+  after each reset.
