@@ -21,6 +21,10 @@ environment => etc/xdg/labwc/environment
 environment-generator => usr/lib/systemd/user-environment-generators/60-tvb-desktop
 # sound: a pulse client's shortest period
 pipewire-pulse.conf => usr/share/pipewire/pipewire-pulse.conf.d/50-tvb-desktop.conf
+# the box's sound outputs, named, HDMI first while its screen is connected
+sound/wireplumber.conf => usr/share/wireplumber/wireplumber.conf.d/50-tvb-desktop.conf
+sound/hdmi.conf => usr/share/alsa-card-profile/mixer/profile-sets/tvb-hdmi.conf
+sound/hdmi-output.conf => usr/share/alsa-card-profile/mixer/paths/tvb-hdmi-output.conf
 # each screen in its preferred mode and scaled to its density, whenever one is plugged in
 scale-outputs => usr/libexec/tvb-desktop/scale-outputs
 kanshi.conf => usr/share/tvb-desktop/kanshi.conf
