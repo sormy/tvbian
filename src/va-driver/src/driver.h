@@ -344,6 +344,8 @@ struct driver {
     unsigned num_offers;
     /* a compressed layout the engine writes and this device's GPU samples; 0 where none */
     uint64_t compressed_modifier;
+    /* and its 10-bit pictures', where they have another */
+    uint64_t compressed_modifier_10bit;
     struct handle_table configs;
     struct handle_table surfaces;
     struct handle_table contexts;

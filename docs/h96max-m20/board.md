@@ -201,7 +201,23 @@ in the desktop, twelve plays in a row without a reboot, by the kernel's `cma` tr
   lent to other memory and some page of it not movable. At 640 MiB one was refused with 99 MiB free,
   the largest piece 12.0.
 - Chromium with YouTube's 4K60 page and four more tabs leaves at least 559 MiB of memory available,
-  swaps 10 MiB and has nothing killed. At 512 MiB of pool it was 517, at 640 it was 496.
+  swaps 10 MiB and has nothing killed. At 512 MiB of pool it was 517, at 640 it was 496. With 4K
+  surfaces in contiguous memory, as the VA driver makes them since 2026-12-23, it leaves 506.
+
+### Reading a pixel off the display
+
+This display has no writeback. The VPP's own probe gives the colour that leaves it at one point, the
+video plane included, which no screenshot shows. By `/dev/mem`, only while the CRTC is active; a
+register is at `0xd0100000 + 4 * index`:
+
+| Register                 | Index    | Holds                                                      |
+| ------------------------ | -------- | ---------------------------------------------------------- |
+| `VPP_MATRIX_PROBE_CTRL`  | `0x1d5f` | `2 << 10` to read after the blend; `0x7000` at rest        |
+| `VPP_MATRIX_PROBE_POS`   | `0x1d5e` | `x << 16 \| y`, in the screen's mode; wait two frames      |
+| `VPP_MATRIX_PROBE_COLOR` | `0x1d5c` | Cr in bits 11:0, Cb in 23:12, the low 8 bits of Y in 31:24 |
+| not in mainline          | `0x1dd7` | the high 4 bits of Y in 3:0                                |
+
+Y is 64 to 940, Cb and Cr 512 at grey, BT.709.
 
 ## eMMC over the OTG port
 

@@ -1452,3 +1452,26 @@ ms of CPU a picture; a bare FFmpeg VA loop takes 1.4. By stacks, 0.5 ms of it wa
 4.55 and 4.57 ms before, 4.07 and 4.02 after, the plays alternating. The rest of the excess is
 Chromium's: its message passing between page and decoder, and telling its GPU thread of each
 picture. YouTube shows no more frames for it: its page takes what is freed.
+
+## 2026-12-23: 10-bit video on the M20's plane
+
+mpv, 4K60, 6.18.71 with the VP9 fixes, `cma=768M`, a 2256x1504 desktop. Dropped frames by 3 s and
+after it, of 600:
+
+| Clip        | Before   | Compressed, 10-bit |
+| ----------- | -------- | ------------------ |
+| HEVC 10-bit | 84 + 204 | 0 + 0              |
+| VP9 10-bit  | 33 + 14  | 0 + 0              |
+| HEVC, 8-bit | 45 + 0   | 0 or 1, + 0        |
+| VP9, 8-bit  | 33 + 0   | 0 + 0              |
+
+- Before, a 10-bit picture was narrowed to NV12 in memory no plane can scan out, so Lima drew it.
+  Now the plane shows the decoder's own, as `YU10`.
+- The 8-bit gain is the memory of the first pictures: a 4K NV12 surface came from `system` memory,
+  which meson's planes refuse, until the compressed layouts were offered. It is contiguous now.
+- The contiguous memory pays for it: Chromium with YouTube's 4K60 page leaves 506 MB available at
+  the least, 559 before. No buffer was refused.
+- Some 10-bit VP9 plays drop 16 to 40 frames in their first 3 s; most drop none.
+- 2 of 31 plays went wrong, both in one run: one never started, one stopped at 3.5 s. Neither came
+  back in 27 more, the same run repeated among them. The cause is unknown.
+- The grey steps on the plane are on their level by the display's pixel probe.

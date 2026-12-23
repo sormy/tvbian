@@ -99,25 +99,25 @@ format and its header says 10 bits. On Cedrus it is sized by the 10-bit headers 
 are rounded up to whole macroblocks, as VA sizes a context. The table is what each family's box
 reports here:
 
-| VA profile, entrypoint   | `sunxi-h616`          | `rk35xx`                 | `meson-gxl`      |
-| ------------------------ | --------------------- | ------------------------ | ---------------- |
-| H.264 CB, Main, High VLD | ✓ request             | ✓                        | ✓                |
-| H.264 High 10 VLD        | ➖ engine             | ✗ not offered            | ➖ engine        |
-| HEVC Main VLD            | ✓ request, AFBC       | ✓                        | ✓, scaled        |
-| HEVC Main 10 VLD         | ✓ request, P010, AFBC | ✓ NV15: CPU, or exported | ✓ 8-bit, widened |
-| VP9 profile 0 VLD        | ✓ request, AFBC       | ✓ RK3518, per MPP        | ✓, scaled        |
-| VP9 profile 2 VLD        | ✓ request, P010, AFBC | ✓ NV15: CPU, or exported | ✓ 8-bit, widened |
-| VP8 VLD                  | ✓ request             | ✓                        | ➖ engine        |
-| MPEG-2 Simple, Main VLD  | ✓ request             | ✓                        | ✓                |
-| MPEG-4 SP, ASP VLD       | ✓ request, H616       | ✓                        | ✓                |
-| H.263 Baseline VLD       | ✓ request, H616       | ✓                        | ➖ engine        |
-| VC-1 Simple VLD          | ✓ request             | ➖ no decoder            | ➖ Annex G only  |
-| VC-1 Main VLD            | ➖ `0065` refuses it  | ➖ no decoder            | ➖ Annex G only  |
-| VC-1 Advanced VLD        | ✓ request             | ➖ no decoder            | ✓                |
-| JPEG Baseline VLD        | ✓ stateful node       | ➖ engine                | ✓                |
-| H.264 EncSlice           | ✓ stateful node       | ✓                        | ✓ Main streams   |
-| HEVC Main EncSlice       | ➖ engine             | ✓                        | ✓                |
-| JPEG EncPicture          | ✓ stateful node       | ➖ engine                | ✗ no encoder     |
+| VA profile, entrypoint   | `sunxi-h616`          | `rk35xx`                 | `meson-gxl`     |
+| ------------------------ | --------------------- | ------------------------ | --------------- |
+| H.264 CB, Main, High VLD | ✓ request             | ✓                        | ✓               |
+| H.264 High 10 VLD        | ➖ engine             | ✗ not offered            | ➖ engine       |
+| HEVC Main VLD            | ✓ request, AFBC       | ✓                        | ✓, FBC, scaled  |
+| HEVC Main 10 VLD         | ✓ request, P010, AFBC | ✓ NV15: CPU, or exported | ✓ 8-bit, or FBC |
+| VP9 profile 0 VLD        | ✓ request, AFBC       | ✓ RK3518, per MPP        | ✓, FBC, scaled  |
+| VP9 profile 2 VLD        | ✓ request, P010, AFBC | ✓ NV15: CPU, or exported | ✓ 8-bit, or FBC |
+| VP8 VLD                  | ✓ request             | ✓                        | ➖ engine       |
+| MPEG-2 Simple, Main VLD  | ✓ request             | ✓                        | ✓               |
+| MPEG-4 SP, ASP VLD       | ✓ request, H616       | ✓                        | ✓               |
+| H.263 Baseline VLD       | ✓ request, H616       | ✓                        | ➖ engine       |
+| VC-1 Simple VLD          | ✓ request             | ➖ no decoder            | ➖ Annex G only |
+| VC-1 Main VLD            | ➖ `0065` refuses it  | ➖ no decoder            | ➖ Annex G only |
+| VC-1 Advanced VLD        | ✓ request             | ➖ no decoder            | ✓               |
+| JPEG Baseline VLD        | ✓ stateful node       | ➖ engine                | ✓               |
+| H.264 EncSlice           | ✓ stateful node       | ✓                        | ✓ Main streams  |
+| HEVC Main EncSlice       | ➖ engine             | ✓                        | ✓               |
+| JPEG EncPicture          | ✓ stateful node       | ➖ engine                | ✗ no encoder    |
 
 Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine or VA cannot.
 
@@ -125,7 +125,7 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
 - **No engine encodes VP8.**
 - **`rk35xx` H.264 High 10:** whether the RK3528's decoder takes it is not known here.
 - **`meson-gxl` 10-bit:** the decoder writes HEVC Main 10 and VP9 profile 2 as 8-bit NV12; a P010
-  surface gets each sample widened, by the CPU, when it is read.
+  surface gets each sample widened, by the CPU, when it is read. All 10 bits come out only in FBC.
 - **H.264 High encode** writes High where the encoder's menu lists it, and Main where the menu ends
   at Main: a Main stream is a High one, and FFmpeg's `h264_vaapi` asks High by default, failing
   where it is not offered.
@@ -170,6 +170,11 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   cannot say: the surface is exported as much taller, and with separate layers the second one's byte
   offset is that many lines, times the pitch, which our compositor skips; derive and images are
   refused, as the CPU cannot read it.
+- **Amlogic's FBC:** the meson decoder writes HEVC and VP9 in its scatter layout, which the GPU
+  cannot read and the display's video plane can. A client that lists the layout's modifier gets it:
+  with memory saving for NV12 surfaces, exported as `DRM_FORMAT_YUV420_8BIT`, without it for P010,
+  as `_10BIT`. A stream of the other depth goes on as NV12. The basic layout is never asked for: it
+  hangs the S905L3.
 - **AFBC for a client that lists no modifier:** `TVB_VA_AFBC=1`, or `afbc=1` in
   `/etc/tvb-va-driver.conf` for every client, makes every 8-bit H.264, HEVC and VP9 decode larger
   than 1080p AFBC whatever the client listed: up to 1080p memory carries it linear, the GPUs here
@@ -430,9 +435,8 @@ VA carries none of these whole.
   picture the engine decodes into and a client never reads costs no mapping.
 - **Owned memory:** a surface gets its own dma-buf, from `/dev/dma_heap/system` or lent by Cedrus
   (see above), when a client needs it fixed. Beside `meson-drm`, whose planes show contiguous memory
-  alone, one of up to 1080p comes from `/dev/dma_heap/default_cma_region`, or from `system` where
-  that has no room; a 4K one from `system`, as the decoder's own 4K pictures fill the contiguous
-  memory:
+  alone, one of up to a 4K NV12 picture's size comes from `/dev/dma_heap/default_cma_region`, or
+  from `system` where that has no room; a larger one from `system`:
   - Kodi's fresh export;
   - VLC's derive and buffer handle;
   - GStreamer's pool export;

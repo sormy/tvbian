@@ -24,8 +24,8 @@
 /* meson's display has no IOMMU: its planes show contiguous memory alone */
 #define CONTIGUOUS_DISPLAY "/sys/bus/platform/drivers/meson-drm"
 #define CONTIGUOUS_HEAP "/dev/dma_heap/default_cma_region"
-/* a 1080p surface, its chroma plane as large as its luma: the decoder's 4K pictures need the rest */
-#define CONTIGUOUS_SIZE_MAX (1920 * 1088 * 2)
+/* the largest NV12 picture: a deeper or larger one leaves the pool to the decoder */
+#define CONTIGUOUS_SIZE_MAX (4096 * 2304 * 3 / 2)
 /* how long a sync waits for a held picture, looking every SYNC_POLL_MS */
 #define SYNC_PATIENCE_MS 1000
 #define SYNC_POLL_MS 5
@@ -519,7 +519,9 @@ static VAStatus create_surfaces2(VADriverContextP ctx, unsigned format, unsigned
         return VA_STATUS_ERROR_UNSUPPORTED_RT_FORMAT;
     if (!c.fourcc)
         c.fourcc = fourcc_for_gpu(ctx, format);
-    uint64_t compressed = DRIVER(ctx)->compressed_modifier;
+    uint64_t compressed = c.fourcc == VA_FOURCC_P010 && DRIVER(ctx)->compressed_modifier_10bit
+                              ? DRIVER(ctx)->compressed_modifier_10bit
+                              : DRIVER(ctx)->compressed_modifier;
     bool takes_linear = !c.modifiers || lists_modifier(c.modifiers, DRM_FORMAT_MOD_LINEAR);
     bool takes_compressed = compressed && lists_modifier(c.modifiers, compressed);
     if (!takes_linear && (!takes_compressed || c.external))
