@@ -84,12 +84,11 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **Lean on the M2 Plus**: only what the desk needs started at login, measured against the 1080p
       row above.
 - [ ] **Falkon's first window sooner** (Low): 10 s.
-- [ ] **A video on a plane under the desktop shows, at every scale** (High): on the M20 with
-      libliftoff on (6.18.70, 2026-12-23) mpv's and Chromium's 1080p video is black in full screen,
-      and in a window too at scale 1: labwc's hole for it is a black rect, which wlroots leaves out
-      as if it were the background. wlroots `0004` with one condition more shows it right in every
-      scene, by the display's pixel probe. In work: that fix, and whether VOP2 and the H313, where
-      libliftoff is on already, have it too.
+- [ ] **A test that looks at a video's picture on its plane** (High): covered and uncovered, at
+      scale 1 and 1.5, by the display's writeback. wlroots `0004` left the hole under a covered
+      video black at scale 1, under a page's own controls too, on the 3518D, the H313 and the M20,
+      and every test passed: they count frames. Fixed in `eb3b1460`: 88 captures of 88 right
+      (2026-12-23).
 - [ ] **A video on a display plane on Amlogic** (High): `tvb-desktop` turns wlroots' libliftoff
       interface on for VOP2 and sun4i's DE3, not here: on once the item above is fixed. With it on
       the M20 (6.18.70, 2026-12-22, 2256x1504) 28 of 30 Chromium plays at 1080p60 keep their rate, 6
@@ -340,8 +339,9 @@ decoder driver or in the VA driver.
       faded in 75 steps over 5 s, redraws the whole screen 15 times a second, a redraw taking the
       Mali-450 about 58 ms, 26 of them labwc's copy of the page. Without it 56 to 59 of 60. In a
       window the video's rounded corners keep it off its plane as well. The page stays whole: the
-      fix is a cheaper redraw. In work: labwc showing a full-screen page's own buffer, and the same
-      on a 16:9 screen, where the video covers the glow.
+      fix is a cheaper redraw. On a 16:9 screen the video covers the glow whole and Chromium redraws
+      all the same: 31 to 42 at 1920x1080, 60 without the glow; 1 to 22 at 3840x2160, 48 to 54
+      without. In work: labwc showing a full-screen page's own buffer.
 - [ ] **lima draws on after a `gp task error`** (High): three YouTube plays in Chromium on the M2
       Plus (6.1.172) logged `gp task error int_state=0 status=2a` within five minutes, one an MMU
       page fault half an hour before (2026-12-23). After the last one the kernel dropped all of

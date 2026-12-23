@@ -2533,3 +2533,14 @@ one play, 6 s a row, after YouTube's own page has come:
 - On the H313 at 1080p60, before that page came: from a draw to the display's answer 34 ms (median),
   55 at the 90th percentile, the draw itself 3.4 ms of CPU; Chromium's display threads at nice -10
   or real-time gave no clear gain.
+- Full screen on 16:9 screens (synthetic EDIDs, scale 1), the video on Cluster0 throughout, as it is
+  and with the glow hidden: 1920x1080 42.4 and 30.6 shown, then 59.8 and 59.7; 3840x2160 22.1 and
+  1.1, then 48.0 and 53.7, where the CPU is 81 to 89 % busy and the GPU nearly idle. A redraw at
+  3840x2160: labwc 182 to 302 ms, Chromium 26 to 147.
+
+The black video of the M20 on boxes that can put a video over the desktop, read by the display's
+writeback with the video on its plane: VOP2 (the 3518D, 6.1.172) and DE33 (the H313, 6.18.70) show
+an uncovered video right, as labwc puts it above the desktop; covered it goes below, and at scale 1
+it was black under a window, the launcher and a page's own bar, 4K HEVC in AFBC on the H313 too. At
+1.5 right. With `0004` fixed 60 of 60 captures right on the 3518D and 28 of 28 on the H313. The
+H313's writeback takes NV12 at 1616x1080, not at 2256x1504.
