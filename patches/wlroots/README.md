@@ -18,6 +18,7 @@ change, so the budget costs little. `packages/desktop/wlroots` rebuilds Debian's
 | `0008` | each GLES2 draw scissored to the region it covers                           | not sent                       |
 | `0009` | a commit of output layers alone made non-blocking                           | not sent                       |
 | `0010` | an NV12 screencopy filled by the display's writeback                        | not sendable as is             |
+| `0011` | a test commit tells which output layers a plane takes                       | not sent                       |
 
 `0005` lets a video decoded to AFBC, which the Mali-450 cannot sample, reach the plane that reads
 it: without it wlroots drops the buffer at commit, and the surface keeps its previous one. A texture
@@ -51,3 +52,7 @@ backend's writeback and its capture, and written for `ext-image-copy-capture-v1`
 
 Debian packages no 0.18.3 (sid went to 0.19 and 0.20, another ABI, which labwc 0.8 does not build
 against), so its DRM fixes are backported onto Debian's 0.18.2.
+
+`0011` fills in `wlr_output_layer_state.accepted` after `wlr_output_test_state()` as its header
+says, not after a commit alone: labwc learnt that no plane takes a video once its place was black on
+the screen. The package provides `wlroots-layer-tests` (`0000`), which our labwc depends on.

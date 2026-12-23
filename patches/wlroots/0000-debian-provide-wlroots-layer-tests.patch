@@ -1,0 +1,19 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] debian: provide wlroots-layer-tests
+
+A test commit tells which output layers the display takes (0011). Our labwc
+depends on it by this name, as the version we build is not known to it.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/debian/control
++++ b/debian/control
+@@ -101,6 +101,8 @@
+ Depends:
+  ${misc:Depends},
+  ${shlibs:Depends},
++Provides:
++ wlroots-layer-tests,
+ Description: Modular wayland compositor library - shared library
+  wlroots is a set of pluggable, composable modules to build a Wayland
+  composior.

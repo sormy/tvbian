@@ -1,0 +1,38 @@
+From 461ba6535e7ce4d844a87a473ae31cdf54f56d63 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 06:30:10 -0500
+Subject: [PATCH] backend/drm: tell which layers a test commit would show
+
+wlr_output_layer_state.accepted is documented as populated after
+wlr_output_test_state() as after a commit, but the libliftoff interface
+sets it after a commit alone: a compositor learns that no plane takes a
+layer only once the frame without it is on the screen.
+
+Set it after a successful test too.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ backend/drm/libliftoff.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/backend/drm/libliftoff.c b/backend/drm/libliftoff.c
+index 22f0996..9c84d0e 100644
+--- a/backend/drm/libliftoff.c
++++ b/backend/drm/libliftoff.c
+@@ -494,10 +494,12 @@ out:
+ 		struct wlr_drm_connector_state *conn_state = &state->connectors[i];
+ 		if (ok && !test_only) {
+ 			drm_atomic_connector_apply_commit(conn_state);
+-			connector_update_layers_feedback(conn_state);
+ 		} else {
+ 			drm_atomic_connector_rollback_commit(conn_state);
+ 		}
++		if (ok) {
++			connector_update_layers_feedback(conn_state);
++		}
+ 	}
+ 
+ 	uint32_t *fb_damage_clips_ptr;
+-- 
+2.56.1
+
