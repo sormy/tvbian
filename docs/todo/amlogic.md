@@ -20,12 +20,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
-- [ ] **A compressed CAPTURE picture's body outlives its decoder session, on 7.3, and FBC's CMA on
-      the M20**: meson-codecs `0091` puts the FBC body inside its CAPTURE buffer, after the header.
-      On 6.18.71 on the M20 it is in: paused seeks with free memory overwritten read 143 wrong
-      pictures before, 0 of 3275 after, and 4K60 FBC drops none (2026-12-23). Next: meson64-next's
-      run, and `cma=` in the M20's `board.conf`: at 512 MB a 4K VP9 was refused 22 buffers of 13 MB
-      once, at 640 MB 22 of 22 with 140 MB left; 10-bit and a 3840x2160 desktop still to measure.
+- [ ] **FBC's CMA on the M20**: meson-codecs `0091` puts the FBC body in its CAPTURE buffer, so 4K
+      VP9 takes 22 buffers of 13 MB. At 512 MB of CMA it was refused once, at 640 MB 22 of 22 with
+      140 MB left (2026-12-23). Next: 10-bit HEVC and a 3840x2160 desktop measured, then `cma=` in
+      the M20's `board.conf`.
 - [ ] **A DRM writeback connector on the VPU's VDIN1 loopback**, so a stream captures the whole
       screen, video planes included, with no GPU copy, as the Rockchip and Allwinner boxes do. Next
       in line, the owner's call of 2026-12-23: every check of the M20's picture waits on it too,
@@ -60,6 +58,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **Wrong pictures from the decoder with free memory overwritten**: on the M20, 7.3.11, paused
+      seeks while a program overwrites free memory read 2, 0, 2, 2 and 115 wrong pictures in 5 FBC
+      runs, and 0, 55 and 1337 in 3 NV12 runs, which `0091` does not touch, one wrong value (252) in
+      both (2026-12-23). With memory left alone, 0 of about 34,000. 6.18.71 had 0 in its one such
+      run. So the decoder itself, not the display, likely writes or reads memory it no longer owns,
+      or an allocation fails without a word. Next: the same series on 6.18.71, then the decoder's
+      reference and workspace allocations' errors logged.
 - [ ] **meson-vdec's VP9 CAPTURE minimum follows the stream**: GXL's and GXLX's VP9 ask 16 buffers
       whatever the stream holds, in two places (`min_buffers` in `vdec_platform.c`, and the DPB of
       16 `codec_vp9.c` reports at the header), and a client adds its own, 22 in all. VP9 holds at
