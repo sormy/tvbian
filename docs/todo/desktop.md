@@ -87,7 +87,13 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **mpv plays 10-bit video on the RK3528 in 10 bits, without drops** (High): our VA driver
       unpacks MPP's `NV15` to 8 bits by the CPU, and mpv drops 86 of 480 at 1080p60, 116 of 240 at
       4K30 and 260 of 480 at 4K60 (the 3518D, 2026-12-23). VOP2's planes take `NV15`, Cluster0
-      `YU10` in AFBC as well. In work: the picture handed over as it is.
+      `YU10` in AFBC as well. In work: the picture handed over as it is. With it so, builds of ours
+      unshipped, HEVC drops none at 1080p60 and 4K30, 173 of 599 at 4K60, mpv's CPU 97 % to 30 at
+      1080p60. On hold: a VP9 1080p60 clip hung the box, and its armed watchdog did not bring it
+      back in 6 minutes, though it does after a crash. Next: that picture's pitch and offsets
+      against what VOP2 reads.
+- [ ] **A stream's or a player's first question answered in 10 bits on mainline** (Low): `rkvdec`
+      still names P010 for a surface with no picture yet, so mpv would narrow 10-bit video there.
 - [ ] **10-bit video plays in Chromium in hardware, in 10 bits** (High): on the 3518D (2026-12-23)
       VP9 Profile 2 is decoded in hardware and black: Chromium offers its pictures as P010, which no
       VOP2 window takes, and the Mali-450 has no 16-bit textures. In software it is solid white, 7 a
