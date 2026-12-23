@@ -233,7 +233,8 @@ The order to a desk worth announcing, each step done before the next:
       150 more and is Low. HEVC 4K60 on the 3518D on the current next2 ✅ passes 20 of 20 plays,
       every placement in both rounds, full screen 58.2 to 59.7 of 60 on screen (2026-12-19). Next:
       Allwinner and Amlogic. On next2 on 2026-12-17 (the HK1, the 3518D): VP9 under 57 in 3 of 50
-      plays, before patch 10.
+      plays, before patch 10. The M2 Plus on 6.1.172 passes 10 of 10 layouts in each codec, one
+      round (2026-12-22).
 - [ ] **A 4K60 video keeps 60 under a page element that changes**: browser.py's `--label`, a text
       updated each second over the player, holds VP9 4K60 at 55.9 to 57.2 in `overlay`,
       `fullscreen`, `page` and MSE on the HK1 (6.1.172, 2026-12-17), 3 to 4 dropped a second, where
@@ -270,18 +271,12 @@ decoder driver or in the VA driver.
       74 % of the time. In all, 4 of 21 rounds failed on 2026-12-16, none of the last 9; a failing
       round's samples not yet caught. H.264 and HEVC 4K60 hold 58.8 to 60 in every case of the same
       runs.
-- [ ] **A video at 160 px on 6.1 without a display underrun**: on the M2 Plus (6.1.172, 2256x1504 at
-      scale 1.5) a 1080p video at 160 px goes on Cluster0 as AFBC, 1920x1080 to 240x135, 8× down. In
-      some plays VOP2 underruns throughout, about 280 times a second
-      (`vop2_isr: 1399 callbacks suppressed` between printed lines), at lines 44 to 90, inside the
-      video's rows; in the rest never: HEVC 1080p60 from a file in 11 of 19 plays (2026-12-16),
-      through MSE at least once, VP9 1080p60 in 1 of 1. 60 on screen in every unpaused play. 4K at
-      160 px is composited, H.264 from a file did not underrun in its one play. Not the DDR rate
-      (786 MHz, its top, throughout) nor the decoder (the underrun goes on with the play paused); a
-      still 1080p AFBC picture on Cluster0, 2× to 8× down, held on the HK1 and on the M2 Plus
-      itself. After that probe (zpos, rotation, blend mode set, two modesets) and a session restart,
-      0 in 38 plays on the same boot; the trigger is unknown. If it returns: the DRM `state`,
-      `summary` and `active_regs` during the failing play.
+- [ ] **A video at 160 px on 6.1 without a display underrun** (Low): on the M2 Plus (6.1.172,
+      2256x1504 at scale 1.5) a 1080p AFBC video at 160 px is 8× down on Cluster0, the most it
+      takes. VOP2 underran in 4 of 24 plays there and in 0 of 24 at 161 px (2026-12-22, its
+      interrupts counted), in bursts of up to 2 s from 5 to 7 s into a play; the registers match a
+      clean play's but for addresses, the trigger is unknown. Next: the kernel refusing exactly 8×,
+      then as many plays at 160 px.
 - [ ] **Chromium's call shown at its received rate on 6.1**: on the M2 Plus 30 a second sent and
       decoded in hardware, none dropped; presented 29.1 to 29.2 in most runs, 24.9 and 25.8 in one
       run of three or four. Decoded frames come 33.6 ms apart ± 11 to 15 ms, the canvas source's 60

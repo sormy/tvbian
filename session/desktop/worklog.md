@@ -2410,3 +2410,7 @@ On the 3518D (6.1.172), the desk drawn off screen on wlroots' headless backend.
   the new decoder got none. With a new converter on each restart, 12 of 12 plays go on, opened at
   140 px or shrunk to it and widened; `browser.py` passes H.264 4K60 in 10 of 10 layouts, 9 of 10
   before. HEVC and VP9 as before.
+- The underrun at 160 px on the M2 Plus, 1080p60 AFBC on Cluster0, 12 s a play, the VOP's interrupts
+  counted: 8× down 4 of 24 plays (HEVC 2 of 11, VP9 2 of 11, H.264 0 of 2), 7.9× 0 of 24, 7.1× and
+  5.3× 0 of 6 each. Counting the kernel log's lines by position missed them all: its buffer wraps.
+- A clip's loop is a seek, which starts a stopped H.264 file again and hides the stop from a test.
