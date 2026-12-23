@@ -373,6 +373,9 @@ decoder driver or in the VA driver.
       patches, by the page's script or by the video arriving over Wi-Fi; one dip to 26 to 28 at the
       same moment of each play is not explained, and a lower priority for the script's threads does
       not change it.
+- [ ] **A 4K60 play on the M20 stays compressed to its end** (Medium): with free memory filled by
+      the page cache, labwc withdrew the FBC layouts mid-play in 1 of 8 VP9 plays, and mpv went on
+      in NV12, dropping frames to the end of the clip (6.18.71, 2026-12-23). The cause is unknown.
 - [ ] **YouTube in a window on the M2 Plus's 4K screen without a display underrun** (High): VOP2
       logs `POST_BUF_EMPTY` hundreds of times (6.1.172, 3840x2160, 2026-12-23), none in a
       full-screen play. Whether it shows, and which planes are on then, is not measured.
