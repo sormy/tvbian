@@ -5,13 +5,13 @@ ophub's kernel patches lives here, not on its family's page. Ranked as everywher
 
 Resumed 2026-12-22 (owner's call), after the release.
 
-Where it stands, 2026-12-19:
+Where it stands, 2026-12-23:
 
-| Family    | Conflicts left | Fail to build | Done                                                                              |
-| --------- | -------------- | ------------- | --------------------------------------------------------------------------------- |
-| Rockchip  | 17 of 34       | 35            | 16 adopted (2 since upstream in 7.3.10), 1 in our tree; PWM v5 carried 2026-12-22 |
-| Amlogic   | 17 of 55       | 11            | 7 adapted, 30 declined or parked, the 4 TM16xx ours as posted                     |
-| Allwinner | 80             | 136           | not started                                                                       |
+| Family    | Conflicts left | Fail to build | Done                                                                         |
+| --------- | -------------- | ------------- | ---------------------------------------------------------------------------- |
+| Rockchip  | 12, LibreELEC  | 35            | Armbian's all decided: 50 adopted (34 on 2026-12-23), 15 declined            |
+| Amlogic   | 13 of 55       | 11            | 10 adapted, 31 declined or parked, the 4 TM16xx ours as posted               |
+| Allwinner | none           | none          | Armbian's 132 adopted and 80 declined, LibreELEC's last 4 adopted 2026-12-23 |
 
 The 6.18 backports of the imports are not started. The regression on 7.3.9 (M20, H313, R69-1) found
 two regressions, both traced: LibreELEC's `0137` (declined) and FFmpeg's deinterlace abort
@@ -64,8 +64,8 @@ two regressions, both traced: LibreELEC's `0137` (declined) and FFmpeg's deinter
       of the 55 is in mainline by subject (2026-12-18), so each is read beside ours. Two need the
       owner's call first, decided 2026-12-18 (below). The dw-hdmi HPD rework (`0064`, `0068`,
       `0075`, `0076`) is declined: ported, it made the M20's boot flap worse. Left: the AIU, AUDIN
-      and S/PDIF audio work (~7) beside our IEC958 patches; rtw88 SDIO (6), retried in order;
-      socinfo and board trees (~7).
+      and S/PDIF audio work (~7) beside our IEC958 patches; rtw88 SDIO (6), retried in order; board
+      trees (~4). The socinfo pair and the T95Z keymap are in since 2026-12-23.
 
 - [ ] **The mainline kernels carry every patch the other trees have for their family** (Armbian,
       LibreELEC, CoreELEC, ophub); Armbian first: every patch in its `patch/kernel/archive/`
@@ -116,19 +116,6 @@ two regressions, both traced: LibreELEC's `0137` (declined) and FFmpeg's deinter
       because an earlier one did shows as moved: retry it after that one. Listed in
       `patches/linux/armbian/rockchip/README.md` and `libreelec/rockchip/`'s.
 
-- [ ] **Armbian's 36 Allwinner patches new in the 2026-12-22 sweep, the rest of them**:
-      `patch-sweep check` on sunxi64-next (`build/patch-sweep/check-allwinner-7.3.tsv`): 18 adopted,
-      3 declined (32-bit board trees). Left: 12 conflict, and
-      `tcon-top: keep the port selection across system suspend`, which builds only on the
-      conflicting `gate the display pipeline across system suspend`. Seven are fixes to Armbian's
-      copy of the cedrus H.264 encoder: the VUI timing and the references out of the OUTPUT buffers
-      are ours already (0080, 0082); the A10/A20 variant, the H3 enable, the A10/A20 VE-window
-      refusal (decoders and encoder) and the restart after a failed job need porting onto ours, and
-      the last could reach the H313's encoder. The others: sun8i thermal's shared reset and two-cell
-      calibration, sun4i DRM's suspend gating and async flips, `sun4i-usb` VBUS after unbind. Also
-      the two Anbernic RG40XX V board trees, `dt_64` files that need a patch adding the file and its
-      Makefile line.
-
 - [ ] **The 35 swept Rockchip patches that fail to build on 7.3, ported to next2**: Armbian's and
       LibreELEC's patches that apply to 7.3.9 but break its build. Each is ported or its line below
       says why not. The RK3568's VDPU346 decoder (LibreELEC `rockchip-0176`, posted upstream) needs
@@ -138,11 +125,6 @@ two regressions, both traced: LibreELEC's `0137` (declined) and FFmpeg's deinter
       and LibreELEC's patches that apply to 7.3.9 but break its build. Each is ported or its line
       below says why not. Most are LibreELEC's HDMI deep colour and 8-channel S/PDIF work; why each
       fails is not yet read.
-
-- [ ] **The 136 swept Allwinner patches that fail to build on 7.3, ported to sunxi64-next**:
-      Armbian's and LibreELEC's patches that apply to 7.3.9 but break its build, listed with the
-      failing file in `patches/linux/armbian/allwinner/README.md` and `libreelec/README.md`. Each is
-      ported or its line there says why not.
 
 ## Appendix: swept Rockchip patches that fail to build on 7.3
 

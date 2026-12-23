@@ -1098,7 +1098,7 @@ reason = "tvbian/allwinner/next/0080 puts the H.264 SPS timing fields in order"
 
 [[declined]]
 subject = "media: cedrus: h264 enc: restart the stream after a failed job"
-reason = "tvbian/allwinner/next/0088 restarts the stream after a failed job"
+reason = "tvbian/allwinner/0841, its port to our encoder, restarts the stream after a failed job"
 
 [[declined]]
 subject = "media: cedrus: h264 enc: add the A10/A20 variant"
