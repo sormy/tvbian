@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 14:20:00 -0500
+Subject: [PATCH] media: meson: vdec: vp9: adapt an intra-only frame as a key frame
+
+Backward adaptation took only a key frame as intra: an intra-only frame
+adapted its coefficients with the inter factor and merged mode and
+motion vector counts it does not code. libvpx and Amlogic's driver
+adapt it as a key frame. Do the same.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ruN a/vdec/codec_vp9.c b/vdec/codec_vp9.c
+--- a/vdec/codec_vp9.c
++++ b/vdec/codec_vp9.c
+@@ -2447,9 +2447,11 @@
+ 		int last_frame_type = vp9->prev_frame ?
+ 						vp9->prev_frame->type :
+ 						KEY_FRAME;
++		struct vp9_frame *cur = vp9->cur_frame;
++		bool cur_intra = cur->type == KEY_FRAME ||
++				 (!cur->show && cur->intra_only);
+ 
+-		adapt_coef_probs(last_frame_type == KEY_FRAME,
+-				 vp9->cur_frame->type == KEY_FRAME ? 1 : 0,
++		adapt_coef_probs(last_frame_type == KEY_FRAME, cur_intra,
+ 				 prob_status >> 8,
+ 				 (unsigned int *)prev_prob_b,
+ 				 (unsigned int *)cur_prob_b,

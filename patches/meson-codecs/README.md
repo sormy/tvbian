@@ -105,6 +105,7 @@ in-tree: `patches/linux/tvbian/amlogic/` `0002` puts meson-sm1-codecs's decoder 
 | `0097` | VP9 stops its search at the end of the input                               |
 | `0098` | VP9 sets the deblock pipeline from the stream's width                      |
 | `0099` | VP9 adapts every mode and MV context                                       |
+| `0100` | VP9 adapts an intra-only frame as a key frame                              |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |
