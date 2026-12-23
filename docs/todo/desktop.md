@@ -383,8 +383,16 @@ decoder driver or in the VA driver.
       themselves, and on the M2 Plus PipeWire's loops go real time; the H313's and the M20's kernels
       refuse that to all (`CONFIG_RT_GROUP_SCHED`), so there it is nice alone; with labwc at -8 too,
       YouTube 1080p60 on the H313 shows 41.7 to 46.2 in four plays, as shipped 32.7 to 34.4 in three
-      (2026-12-23). Next: that nothing starves, sound's underruns, the least that keeps the gain,
-      then `tvb-desktop` sets it.
+      (2026-12-23). That is with Chromium started by the test, in a control group of its own: the
+      kernel shares the CPU between groups first, and a user's Chromium, started from the dock, sits
+      in labwc's. Under a load on all cores the raised side was worse, the clock at 0.73. Next: the
+      same in the session's group, Debian's `pipewire` group alone and with labwc at -8, then what
+      starves.
+- [ ] **The browser tests start a browser as the dock does** (High): `browser.py`, `youtube.py` and
+      `desktop.py` start it over ssh or from a unit, outside the session's control group, so labwc
+      and PipeWire had a group's share of the CPU against it. Every shown rate of a YouTube play up
+      to 2026-12-23 was taken so; two settings compared the same way still compare. Then the H313's
+      and the M2 Plus's rates anew.
 - [ ] **A 4K60 play on the H313 keeps to AFBC from its start** (Medium): in 2 of 5 HEVC plays, each
       the first after a session's start, single pictures came in NV12 every tenth of a second or so
       (6.18.70, 2026-12-23). The cause is unknown.
