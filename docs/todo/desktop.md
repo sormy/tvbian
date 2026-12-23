@@ -353,19 +353,16 @@ decoder driver or in the VA driver.
       `YUV420_8BIT` nor `AMLOGIC_FBC`, and the primary plane takes no FBC (`drm_info`, 2026-12-18).
       So a client's FBC buffer needs labwc to place it on the overlay plane first; Chromium's change
       comes after. Appendix below.
-- [ ] **YouTube 4K60 at 60 fps, windowed and full screen** (High): Big Buck Bunny, `youtube.py`. The
-      M2 Plus on 6.1.172 (2256x1504, 2026-12-23) shows 10 to 14 of 60 full screen and 14 in a window
-      once YouTube's own page has come, about half a minute into a play; the 45 before that are its
-      placeholder's. The glow behind the video, two canvases of 110x75 stretched over the window and
-      faded in 75 steps over 5 s, redraws the whole screen 15 times a second, a redraw taking the
-      Mali-450 about 58 ms, 26 of them labwc's copy of the page. Without it 56 to 59 of 60. In a
-      window the video's rounded corners keep it off its plane as well. The page stays whole: the
-      fix is a cheaper redraw. On a 16:9 screen the video covers the glow whole and Chromium redraws
-      all the same: 31 to 42 at 1920x1080, 60 without the glow; 1 to 22 at 3840x2160, 48 to 54
-      without. labwc `0005` shows a full-screen page's own buffer in place of its copy: 45.7 and
-      48.9 of 60 at 1920x1080 by `youtube.py`, 37.5 before; 3840x2160 stays at 5 to 17, Chromium's
-      own redraw of the glow taking 317 ms there, short of memory. Next: Chromium leaving out what
-      lies wholly behind an opaque video.
+- [ ] **YouTube 4K60 at 60 on the M2 Plus on a 4K screen and in a window** (High): full screen on a
+      1920x1080 screen passes `youtube.py`, 57.5 to 59.1 of 60 (6.1.172, 2026-12-23), since Chromium
+      leaves out what an opaque video hides (`chromium-gles2` 15) and labwc shows the page's own
+      buffer (`0005`). At 3840x2160 it shows 28.5 and 40.1, under 5 before, the CPU at 86 to 97 %.
+      In a window, 27 to 30, and on a 3:2 panel the glow behind the video is in sight and still
+      costs its redraws, and the window's rounded corners keep the video off its plane.
+- [ ] **A paused video keeps its plane** (High): in Chromium on the M2 Plus an AFBC video lost it in
+      3 of 30 pauses and went black (6.1.172, 2026-12-23); the cause is unknown.
+- [ ] **An animation begun while a page loads runs in Chromium** (Low): it stayed frozen in 11 of 16
+      starts on the M2 Plus (2026-12-23); Debian's own build not tried.
 - [ ] **lima draws on after a `gp task error`** (High): three YouTube plays in Chromium on the M2
       Plus (6.1.172) logged `gp task error int_state=0 status=2a` within five minutes, one an MMU
       page fault half an hour before (2026-12-23). After the last one the kernel dropped all of
@@ -395,7 +392,10 @@ decoder driver or in the VA driver.
       display's answer, with two in flight at most: too long for 60, and mostly spent waiting for a
       CPU, the draw itself 3.4 ms. In YouTube's real full screen (2026-12-23), the video on its
       plane, 1080p60 shows 12 to 21 of 60 at 98 % CPU, with the glow hidden 27 to 36: the glow costs
-      half, then the CPU. labwc `0005` is not used here, the cause unknown.
+      half, then the CPU. With `chromium-gles2` 15 it shows 34 on a 1920x1080 screen, 27 before, at
+      95 % CPU. labwc `0005` is not used here: Chromium draws its page in Arm's 16x16 interleaved
+      layout, which the DE33 cannot show. Next: a linear page there, and what the CPU does, by
+      profile.
 - [ ] **YouTube's full screen takes its full-screen layout**: on the M2 Plus on next2 its button
       fills the screen with the watch page, sidebar beside the video, and Chromium composites the
       video, 25 a second for 1080p60. 👤 Whether a person's click shows the same. Its button pressed

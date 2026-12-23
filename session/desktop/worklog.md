@@ -2592,3 +2592,9 @@ The 3518D (6.1.172) with our mpv and labwc `0005`: `desktop.py` passes all it ru
 VP9 0 of 600 dropped in AFBC. The black beside a video there: in every capture with the 2256-wide
 desktop on Esmart2 and the video ending at 2160, never with it on Esmart0; clean with the video
 ending at 2047, black from 2056, linear and AFBC alike.
+
+`chromium-gles2` 15 (`a7429795`), `youtube.py` full screen, the page whole, with it and without: the
+M2 Plus at 1920x1080, 2160p60: 58.0 and 59.1 shown, 47.6 and 49.9; at 3840x2160: 28.5 and 40.1, 4.5
+and 4.9; the H313 at 1920x1080, 1080p60: 34.1 and 33.9, 27.0. The package as built: 57.5. Uncovering
+the page behind a video, in linear, right by the writeback in every case over three rounds. lima's
+heap grew in 313 of 313 calls, no `gp task error` meanwhile.
