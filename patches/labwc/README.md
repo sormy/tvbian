@@ -13,6 +13,7 @@ H96 Max M2 Plus. `packages/desktop/labwc` rebuilds Debian's `labwc` with it.
 | `0004` | `$XDG_RUNTIME_DIR/tvb-video-unseen` while nothing shows an AFBC video | not sent |
 | `0005` | a full-screen page's own buffer shown over its video, not a copy      | not sent |
 | `0006` | a video alone on the display: the composition is not read at all      | not sent |
+| `0007` | a video told that a plane takes it in 10 bits                         | not sent |
 | `0008` | a video partly off the screen stays on its plane, cropped             | not sent |
 
 It needs wlroots' libliftoff interface, `WLR_DRM_FORCE_LIBLIFTOFF=1`, the only DRM interface that
@@ -75,6 +76,12 @@ screen, a capture or the magnifier brings it back with the next frame, and so do
 known to be black. `t/scene-shows-only.c` holds those conditions at every package build. The desktop
 is back 37 to 192 ms after what appears was asked for on the M2 Plus, 51 to 238 on the H313
 (2026-12-23).
+
+`0007`: the Mali-450 cannot draw a 10-bit picture, so no feedback lists one, and a player narrowed
+each to 8 bits by the CPU: on the RK3528 mpv lost 133 of 366 frames at 4K30. A video of any size
+that has kept its place on a plane is now told of NV15 beside the AFBC layouts, by the same test,
+and mpv hands the decoder's picture over uncopied (`patches/mpv/0004`): 0 of 300 lost at 4K30, and
+at 1080p60 30 % of a core in place of 97 (3518D, 6.1.172, 2026-12-23).
 
 `0008`: a window larger than the screen, as a 4K video's own size is on most, took its video off the
 plane. The GPU cannot draw a compressed picture, so the video was black for 3.5 s on the M20 as full
