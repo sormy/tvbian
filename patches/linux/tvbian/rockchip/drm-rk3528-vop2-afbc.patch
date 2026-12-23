@@ -4,24 +4,126 @@ Subject: [PATCH] drm/rockchip: vop2: Scan out AFBC on RK3528's cluster window
 RK3528's Cluster0 decodes AFBC through the RK3568 cluster registers the
 driver already drives, YUV 4:2:0 included, so a video decoder's AFBC
 pictures can be scanned out without being written linear first. Offer
-the AFBC modifiers on it.
+the AFBC modifiers on it beside linear, with the formats the vendor
+driver lists for it: linear RGB and 2-plane YUV, and AFBC's own YUV
+formats, which a cluster window takes compressed only.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
-diff --git a/drivers/gpu/drm/rockchip/rockchip_vop2_reg.c b/drivers/gpu/drm/rockchip/rockchip_vop2_reg.c
-index 216d5e8..184aa4e 100644
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+@@ -402,9 +402,12 @@
+ 		return false;
+ 	}
+ 
+-	/* Linear is otherwise supported everywhere */
++	/* Linear is otherwise supported everywhere but for AFBC's own YUV formats */
+ 	if (modifier == DRM_FORMAT_MOD_LINEAR)
+-		return true;
++		return !vop2_cluster_window(win) || (format != DRM_FORMAT_YUV420_8BIT &&
++						      format != DRM_FORMAT_YUV420_10BIT &&
++						      format != DRM_FORMAT_YUYV &&
++						      format != DRM_FORMAT_Y210);
+ 
+ 	/* Not all format+modifier combinations are allowable */
+ 	if (vop2_convert_afbc_format(format) == VOP2_AFBC_FMT_INVALID)
 --- a/drivers/gpu/drm/rockchip/rockchip_vop2_reg.c
 +++ b/drivers/gpu/drm/rockchip/rockchip_vop2_reg.c
-@@ -2738,7 +2738,7 @@ static const struct vop2_win_data rk3528_vop_win_data[] = {
+@@ -102,6 +102,35 @@
+ 	DRM_FORMAT_NV30, /* yuv444_10bit linear mode, 2 plane, no padding */
+ };
+ 
++/* The RK3528's Cluster0 scans out linear RGB and 2-plane YUV beside AFBC */
++static const u32 formats_rk3528_cluster[] = {
++	DRM_FORMAT_XRGB2101010,
++	DRM_FORMAT_ARGB2101010,
++	DRM_FORMAT_XBGR2101010,
++	DRM_FORMAT_ABGR2101010,
++	DRM_FORMAT_XRGB8888,
++	DRM_FORMAT_ARGB8888,
++	DRM_FORMAT_XBGR8888,
++	DRM_FORMAT_ABGR8888,
++	DRM_FORMAT_RGB888,
++	DRM_FORMAT_BGR888,
++	DRM_FORMAT_RGB565,
++	DRM_FORMAT_BGR565,
++	DRM_FORMAT_NV12,
++	DRM_FORMAT_NV21,
++	DRM_FORMAT_NV16,
++	DRM_FORMAT_NV61,
++	DRM_FORMAT_NV24,
++	DRM_FORMAT_NV42,
++	DRM_FORMAT_NV15,
++	DRM_FORMAT_NV20,
++	DRM_FORMAT_NV30,
++	DRM_FORMAT_YUV420_8BIT, /* yuv420_8bit non-Linear mode only */
++	DRM_FORMAT_YUV420_10BIT, /* yuv420_10bit non-Linear mode only */
++	DRM_FORMAT_YUYV, /* yuv422_8bit non-Linear mode only */
++	DRM_FORMAT_Y210, /* yuv422_10bit non-Linear mode only */
++};
++
+ static const uint32_t formats_esmart[] = {
+ 	DRM_FORMAT_XRGB8888,
+ 	DRM_FORMAT_ARGB8888,
+@@ -243,6 +272,44 @@
+ 	DRM_FORMAT_MOD_INVALID,
+ };
+ 
++static const u64 format_modifiers_rk3528_cluster[] = {
++	DRM_FORMAT_MOD_ARM_AFBC(AFBC_FORMAT_MOD_BLOCK_SIZE_16x16),
++
++	DRM_FORMAT_MOD_ARM_AFBC(AFBC_FORMAT_MOD_BLOCK_SIZE_16x16 |
++				AFBC_FORMAT_MOD_SPARSE),
++
++	DRM_FORMAT_MOD_ARM_AFBC(AFBC_FORMAT_MOD_BLOCK_SIZE_16x16 |
++				AFBC_FORMAT_MOD_YTR),
++
++	DRM_FORMAT_MOD_ARM_AFBC(AFBC_FORMAT_MOD_BLOCK_SIZE_16x16 |
++				AFBC_FORMAT_MOD_CBR),
++
++	DRM_FORMAT_MOD_ARM_AFBC(AFBC_FORMAT_MOD_BLOCK_SIZE_16x16 |
++				AFBC_FORMAT_MOD_YTR |
++				AFBC_FORMAT_MOD_SPARSE),
++
++	DRM_FORMAT_MOD_ARM_AFBC(AFBC_FORMAT_MOD_BLOCK_SIZE_16x16 |
++				AFBC_FORMAT_MOD_CBR |
++				AFBC_FORMAT_MOD_SPARSE),
++
++	DRM_FORMAT_MOD_ARM_AFBC(AFBC_FORMAT_MOD_BLOCK_SIZE_16x16 |
++				AFBC_FORMAT_MOD_YTR |
++				AFBC_FORMAT_MOD_CBR),
++
++	DRM_FORMAT_MOD_ARM_AFBC(AFBC_FORMAT_MOD_BLOCK_SIZE_16x16 |
++				AFBC_FORMAT_MOD_YTR |
++				AFBC_FORMAT_MOD_CBR |
++				AFBC_FORMAT_MOD_SPARSE),
++
++	/* SPLIT mandates SPARSE, RGB modes mandates YTR */
++	DRM_FORMAT_MOD_ARM_AFBC(AFBC_FORMAT_MOD_BLOCK_SIZE_16x16 |
++				AFBC_FORMAT_MOD_YTR |
++				AFBC_FORMAT_MOD_SPARSE |
++				AFBC_FORMAT_MOD_SPLIT),
++	DRM_FORMAT_MOD_LINEAR,
++	DRM_FORMAT_MOD_INVALID,
++};
++
+ /* used from rk3576, afbc 32*8 half mode */
+ static const uint64_t format_modifiers_rk3576_afbc[] = {
+ 	DRM_FORMAT_MOD_ARM_AFBC(AFBC_FORMAT_MOD_BLOCK_SIZE_32x8 |
+@@ -2736,9 +2803,9 @@
+ 		.phys_id = ROCKCHIP_VOP2_CLUSTER0,
+ 		.base = 0x1000,
  		.possible_vp_mask = BIT(0),
- 		.formats = formats_cluster,
- 		.nformats = ARRAY_SIZE(formats_cluster),
+-		.formats = formats_cluster,
+-		.nformats = ARRAY_SIZE(formats_cluster),
 -		.format_modifiers = format_modifiers,
-+		.format_modifiers = format_modifiers_afbc,
++		.formats = formats_rk3528_cluster,
++		.nformats = ARRAY_SIZE(formats_rk3528_cluster),
++		.format_modifiers = format_modifiers_rk3528_cluster,
  		.layer_sel_id = { 0, 0xf, 0xf, 0xf },
  		.supported_rotations = DRM_MODE_REFLECT_X | DRM_MODE_REFLECT_Y,
  		.type = DRM_PLANE_TYPE_OVERLAY,
-@@ -2746,7 +2746,7 @@ static const struct vop2_win_data rk3528_vop_win_data[] = {
+@@ -2746,7 +2813,7 @@
  		.axi_uv_r_id = 3,
  		.max_upscale_factor = 4,
  		.max_downscale_factor = 4,
