@@ -2482,3 +2482,8 @@ throughout, and the profile's cache changes nothing. By `perf` with Chromium's s
 after the start, the page's main thread (21 % of all samples) scans and parses scripts, and its pool
 (17 %) mostly marks and sweeps V8's heap. YouTube fell to 480p to 1080p by itself within a minute
 and stopped the video after about 150 s.
+
+next2 7.3.10 on the M2 Plus holds exactly 8× down on Cluster0: 0 of 24 plays at 1080p and 0 of 12 at
+4K underran, the interrupt for it enabled and nothing logged, so mainline's VOP2 needs no refusal.
+The first try hung the box, reset by its watchdog: it read the VOP's whole `registers` file under
+`/sys/kernel/debug/regmap`.

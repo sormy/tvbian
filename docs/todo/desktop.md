@@ -260,10 +260,6 @@ decoder driver or in the VA driver.
       have none in `src/chromium-gles2/patches/`.
 - [ ] 👤 On the M2 Plus on 6.1, a YouTube video left for another page, as you left it before:
       whether its picture stays on screen. Leaving by a page load or by YouTube's logo clears it.
-- [ ] **A video exactly 8× down on next2 without a display underrun** (Low): an AFBC video on the
-      RK3528's Cluster0 underran at exactly 8× down on 6.1 and 6.12, whose kernels now refuse it: on
-      the M2 Plus 0 of 36 plays on each, against 12 of 48 and 7 of 24 at 1080p, 8 and 7 of 12 at 4K
-      (2026-12-23). Next: the same plays on next2, and 8× on one axis alone.
 - [ ] **labwc tries a video's import into the GPU once, not each frame** (Low): with an AFBC video
       on its plane on the M2 Plus it logs two `eglCreateImageKHR failed` lines a frame, about 120 a
       second (6.12.69, 2026-12-23). Its CPU cost is not measured.

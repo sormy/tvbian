@@ -336,7 +336,8 @@ on a box, and say when it's free. A box vanishing mid-run looks like a hang to t
 - **Name devices by what they are**, never by number: the eMMC by its `boot0`/`boot1`, an SD host by
   its controller path, a sound card by `CARD=<id>`.
 - **`/dev/mem` only at the driver's own offsets**, while the device is runtime-active and its clock
-  enabled; anything else can hang the box.
+  enabled; anything else can hang the box. The same goes for a debugfs regmap: never read a block's
+  whole `registers` file.
 - **A `cma=` in `BOARD_CMDLINE`** covers the measured worst case plus a margin
   (`/sys/kernel/debug/cma/*/used`).
 - **Unlock a locked desktop by restarting its session**, never by signalling `swaylock`.
