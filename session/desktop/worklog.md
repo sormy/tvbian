@@ -2429,3 +2429,7 @@ On the 3518D (6.1.172), the desk drawn off screen on wlroots' headless backend.
 By thread over 10 s, twice, at 1080p in a window, percent of a core: the page's main 86 and 65, its
 thread pool 29 and 67, Chromium's browser process 51 and 39, its GPU process's main 47 and 49 and
 `VizCompositorTh` 21 and 22, labwc 16 and 18.
+
+The session check in a clean Debian had the bar dead all along: waybar 0.12.0 exits there without a
+system bus, and `pgrep` counted what was left of it. It starts a bus now and counts the living; the
+bar draws, and the switch between light and dark passes both ways.
