@@ -9,7 +9,7 @@ H96 Max M2 Plus. `packages/desktop/labwc` rebuilds Debian's `labwc` with it.
 | ------ | --------------------------------------------------------------------- | -------- |
 | `0001` | the largest opaque dmabuf that nothing covers, on an output layer     | not sent |
 | `0002` | `$XDG_RUNTIME_DIR/tvb-screen-captured` while a client captures        | not sent |
-| `0003` | a 4K video told the AFBC layouts a plane takes it in                  | not sent |
+| `0003` | a 4K video told the compressed layouts a plane takes it in            | not sent |
 | `0004` | `$XDG_RUNTIME_DIR/tvb-video-unseen` while nothing shows an AFBC video | not sent |
 | `0005` | a full-screen page's own buffer shown over its video, not a copy      | not sent |
 | `0006` | a video alone on the display: the composition is not read at all      | not sent |
@@ -48,12 +48,24 @@ labwc that crashed leaves it behind, and the next one removes it as it starts.
 
 `0003`: at 4K60 a linear picture is more than the H313's memory carries beside its decoder, and its
 GPU cannot draw AFBC, so the desktop offers AFBC to no one by default. Once a video larger than
-1080p has kept its place on a plane for a second, labwc asks the kernel by
+1080p has kept its place on a plane for a second, at once in full screen, labwc asks the kernel by
 `DRM_MODE_ATOMIC_TEST_ONLY`, with a scratch buffer, which AFBC layouts a plane would take there, and
 sends them in that surface's own dmabuf feedback. It withdraws them when the video is in sight
 without a plane, or a new size fails the test. Where the one plane taking AFBC shows the desktop, as
 the RK3528's Cluster0 often does, the test has the two trade places. mpv follows it
 (`patches/mpv/0002`).
+
+Amlogic's own compression is offered the same way: on the M20 a 4K60 video in it drops nothing after
+the first 3 s, where NV12 shows 49 of 60. Only its scatter layout: the basic one hangs the S905L3,
+whose display lists it all the same. The kernel's decoder needs meson-codecs `0091`.
+
+A refused video is tried on a plane again after 250 ms, so the layouts are taken back only after 350
+ms of frames that find it off its plane: sooner, one refusal would end them. They are offered again
+5 s later, then each time after twice as long. wlroots' scene also ends an offer: it sends a surface
+its own list when a frame first composites it or tries it on the primary plane. labwc sees that and
+sends its list again with the same frame; to have the scene hold back would need new API in wlroots.
+On the M20 a video refused twice in a play was back in 0.2 s each time, mpv's decoder never started
+anew, and an overlay or the pointer over the video caused no further list (6.18.71, 2026-12-23).
 
 `0004`: a browser's decoder writes AFBC by a switch and does not follow the feedback. When its video
 is in sight for 200 ms with no plane to take it and no GPU to draw it, labwc makes the file, and

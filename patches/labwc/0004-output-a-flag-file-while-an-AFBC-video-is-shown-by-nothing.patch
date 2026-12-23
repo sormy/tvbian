@@ -1,4 +1,4 @@
-From 87fbd94d81c22b9b88b07445b292f871f6333a67 Mon Sep 17 00:00:00 2001
+From 1cb3d8a0e7dc0224f0ddba92673ad2ccdffe5212 Mon Sep 17 00:00:00 2001
 From: Artem Butusov <art.sormy@gmail.com>
 Date: Tue, 22 Dec 2026 21:02:06 -0500
 Subject: [PATCH] output: a flag file while a client's AFBC video is shown by
@@ -14,10 +14,10 @@ its new size: the VA driver then decodes linear, which the GPU draws.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
- include/output-compressed.h |   7 +++
- src/output-compressed.c     | 119 ++++++++++++++++++++++++++++++++++--
+ include/output-compressed.h |   7 ++
+ src/output-compressed.c     | 124 +++++++++++++++++++++++++++++++++---
  src/output-planes.c         |   1 +
- 3 files changed, 122 insertions(+), 5 deletions(-)
+ 3 files changed, 124 insertions(+), 8 deletions(-)
 
 diff --git a/include/output-compressed.h b/include/output-compressed.h
 index 863b26c4..36f1378b 100644
@@ -36,7 +36,7 @@ index 863b26c4..36f1378b 100644
 +
  #endif /* LABWC_OUTPUT_COMPRESSED_H */
 diff --git a/src/output-compressed.c b/src/output-compressed.c
-index 0be5d189..e3669eef 100644
+index 7de9b54b..bf89c532 100644
 --- a/src/output-compressed.c
 +++ b/src/output-compressed.c
 @@ -1,15 +1,21 @@
@@ -61,9 +61,9 @@ index 0be5d189..e3669eef 100644
  #include <wlr/types/wlr_scene.h>
  #include <wlr/util/log.h>
  #include <xf86drm.h>
-@@ -27,11 +33,21 @@
- /* Off its plane for longer than a restack takes */
- #define OFF_PLANE_MS 200
+@@ -29,11 +35,21 @@
+ /* What lost its layouts is told them again, each time after twice as long */
+ #define FIRST_OFFER_AGAIN_MS 5000
  
 +#define UNSEEN_FLAG "tvb-video-unseen"
 +
@@ -83,10 +83,10 @@ index 0be5d189..e3669eef 100644
  struct output_compressed {
  	struct output *output;
  	/* The video last on a plane, and where */
-@@ -43,14 +59,101 @@ struct output_compressed {
- 	int64_t seen_on_plane_ms;
- 	bool tested;
- 	bool offered;
+@@ -51,16 +67,14 @@ struct output_compressed {
+ 	struct wlr_linux_dmabuf_feedback_v1_init_options scene_told;
+ 	int64_t withdrawn_ms;
+ 	int offer_again_ms;
 +	/* A video in sight that neither a plane nor the GPU shows, and since when */
 +	struct wlr_scene_buffer *unseen;
 +	int64_t unseen_since_ms;
@@ -97,12 +97,22 @@ index 0be5d189..e3669eef 100644
  
 -static int64_t
 -now_ms(void)
-+static void
-+flag_path(char *path, size_t size)
- {
+-{
 -	struct timespec now;
 -	clock_gettime(CLOCK_MONOTONIC, &now);
 -	return (int64_t)now.tv_sec * 1000 + now.tv_nsec / 1000000;
+-}
+-
+ /* Left its plane while still in sight, as shrunk past what the plane scales */
+ static bool
+ lost_its_plane(const struct output_compressed *compressed)
+@@ -71,6 +85,94 @@ lost_its_plane(const struct output_compressed *compressed)
+ 		&& wlr_scene_node_coords(&compressed->video->node, &x, &y);
+ }
+ 
++static void
++flag_path(char *path, size_t size)
++{
 +	const char *runtime_dir = getenv("XDG_RUNTIME_DIR");
 +	snprintf(path, size, "%s/" UNSEEN_FLAG, runtime_dir ? runtime_dir : "/tmp");
 +}
@@ -175,8 +185,7 @@ index 0be5d189..e3669eef 100644
 +	wlr_output_layout_get_box(output->server->output_layout, output->wlr_output, &search.output_box);
 +	wlr_scene_node_for_each_buffer(&output->server->scene->tree.node, find_unseen, &search);
 +	/* On its plane moments ago: the scene lists it between two placements */
-+	if (search.found == compressed->video
-+			&& now_ms() - compressed->seen_on_plane_ms <= OFF_PLANE_MS) {
++	if (search.found == compressed->video && !lost_its_plane(compressed)) {
 +		search.found = NULL;
 +	}
 +	if (search.found != compressed->unseen) {
@@ -187,18 +196,20 @@ index 0be5d189..e3669eef 100644
 +			&& now_ms() - compressed->unseen_since_ms > OFF_PLANE_MS) {
 +		raise_flag(compressed, search.found);
 +	}
- }
- 
++}
++
  static bool
-@@ -255,6 +358,7 @@ offer(struct output_compressed *compressed, int fd, struct wlr_drm_format_set *l
- 			wlr_scene_surface_try_from_buffer(compressed->video)->surface, &feedback);
+ is_compressed(uint64_t modifier)
+ {
+@@ -296,6 +398,7 @@ offer(struct output_compressed *compressed, int fd, struct wlr_drm_format_set *l
+ 		wlr_linux_dmabuf_feedback_v1_finish(&compressed->offer);
+ 		return;
  	}
- 	wlr_linux_dmabuf_feedback_v1_finish(&feedback);
 +	lower_flag(compressed);
  	wlr_log(WLR_INFO, "a %dx%d video shown at %dx%d: a plane takes it in AFBC",
  		compressed->width, compressed->height, compressed->box.width, compressed->box.height);
  }
-@@ -346,6 +450,10 @@ output_compressed_create(struct output *output)
+@@ -400,6 +503,10 @@ output_compressed_create(struct output *output)
  {
  	struct output_compressed *compressed = znew(*compressed);
  	compressed->output = output;
@@ -209,7 +220,7 @@ index 0be5d189..e3669eef 100644
  	return compressed;
  }
  
-@@ -356,5 +464,6 @@ output_compressed_destroy(struct output_compressed *compressed)
+@@ -410,5 +517,6 @@ output_compressed_destroy(struct output_compressed *compressed)
  		withdraw(compressed);
  	}
  	forget(compressed);
@@ -217,10 +228,10 @@ index 0be5d189..e3669eef 100644
  	free(compressed);
  }
 diff --git a/src/output-planes.c b/src/output-planes.c
-index 9c71f6ac..4914d8da 100644
+index f234c75d..7427e1d5 100644
 --- a/src/output-planes.c
 +++ b/src/output-planes.c
-@@ -697,6 +697,7 @@ output_planes_committed(struct output *output)
+@@ -732,6 +732,7 @@ output_planes_committed(struct output *output)
  		return;
  	}
  	update_compressed(planes);
