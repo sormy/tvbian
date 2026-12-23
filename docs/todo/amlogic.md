@@ -85,6 +85,21 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       missing one keeps the last frame's entry (read 2026-12-23). The picture then decodes from
       wrong references and leaves unmarked. Next: a placeholder entry for a missing reference and
       the picture marked damaged; a clip with one reference slot emptied, against its MD5s.
+- [ ] **meson-vdec's VP9 scales the wrong reference**: `codec_vp9_set_mc()` (`codec_vp9.c:1251`)
+      writes `VP9D_MPP_REF_SCALE_ENBL` as 1 when any reference's size differs, where vendor `vvp9.c`
+      `config_mc_buffer()` (6150, 6166) sets bit `i` for each reference `i` that differs (read
+      2026-12-23). Whether YouTube reaches it is unknown; High if its stream shows an inter frame
+      predicting from a reference of another size. Next: the vendor's per-reference bits; a clip
+      whose inter frames predict from a reference of another size (`vpxenc --resize-mode`), against
+      its MD5s.
+- [ ] **meson-vdec's VP9 decodes across a resize without references**: on a size change the ISR
+      (`codec_vp9.c:2296`) reallocates CAPTURE, `codec_vp9_flush_output()` (673) frees every
+      reference while `ref_frame_map` keeps their indices, and `codec_vp9_save_refs()` (1111) only
+      warns "FIXME"; the first frame of the new size then decodes even as an inter frame, its
+      references missing (`codec_vp9_sync_ref()`, 1180), and goes out unmarked (read 2026-12-23).
+      Medium until YouTube is seen reaching it: an adaptive switch usually starts at a key frame,
+      not yet measured; High if its stream shows an inter frame right after a resize. Next: such a
+      frame refused, or its picture marked damaged, until a key frame; the resize clip.
 - [ ] **An FBC body in scattered pages**: a 4K compressed CAPTURE buffer is 13 MB in one piece, so
       CMA's fragmentation, not its size, refuses it: on the M20 at `cma=640M`, `VIDIOC_REQBUFS` got
       -16 with 99 MB free, the largest piece 12.0 MB (2026-12-23). VD1 reads a scatter FBC through
