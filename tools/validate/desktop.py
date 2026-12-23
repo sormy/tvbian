@@ -20,6 +20,7 @@ from va_driver import SSH, remote
 
 REPO = Path(__file__).resolve().parents[2]
 CHECK = REPO / "tests/session_check.py"
+SCREENCOPY = REPO / "tests/screencopy.py"
 CLIPS = REPO / "build/validate/desktop/clips"
 CHECK_TIMEOUT = 1800
 CLIP_SECONDS = 10
@@ -39,6 +40,26 @@ CLIP_RECIPES = {
     for codec, encoder in ENCODERS.items()
     for tag, (size, rate) in SIZES.items()
 }
+
+# four flat quadrants, to tell by its colours that the screen shows the video, and all of it
+QUADRANTS = "quadrants.mkv"
+QUADRANT = "s=960x540:r=60:d=10"
+QUADRANTS_FILTER = (
+    f"color=red:{QUADRANT}[a];color=lime:{QUADRANT}[b];[a][b]hstack[top];"
+    f"color=blue:{QUADRANT}[c];color=white:{QUADRANT}[d];[c][d]hstack[bottom];"
+    "[top][bottom]vstack,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p"
+)
+BT709 = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
+
+
+def make_quadrants() -> None:
+    path = CLIPS / QUADRANTS
+    if path.exists():
+        return
+    encode = [*BT709, "-color_range", "tv", *ENCODERS["h264"], str(path)]
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-filter_complex", QUADRANTS_FILTER, *encode], check=True
+    )
 
 
 def make_clips() -> None:
@@ -63,6 +84,7 @@ def send(box: str, box_dir: str) -> None:
     assert untar.stdin
     with tarfile.open(fileobj=untar.stdin, mode="w|") as tar:
         tar.add(CHECK, CHECK.name)
+        tar.add(SCREENCOPY, SCREENCOPY.name)
         tar.add(CLIPS, "clips")
     untar.stdin.close()
     if untar.wait() != 0:
@@ -77,6 +99,7 @@ def main() -> int:
     parser.add_argument("--session", default="desktop", help="the session: session/<name>/")
     args = parser.parse_args()
     make_clips()
+    make_quadrants()
     made = remote(args.box, "mktemp -d /var/tmp/tvb-desktop.XXXXXX", capture=True)
     box_dir = made.stdout.strip()
     if made.returncode != 0 or not box_dir:

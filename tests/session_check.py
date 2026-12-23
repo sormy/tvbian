@@ -24,13 +24,18 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import tomllib
 import xml.etree.ElementTree as ElementTree
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from types import ModuleType
+from typing import NamedTuple
+
+from screencopy import Capture, Colour, Refused, capture
 
 DEBS = Path("/out/debs")
 XDG_CONFIG = Path("/etc/xdg/labwc")
@@ -108,6 +113,34 @@ VIDEO_BUFFER = re.compile(r"format=(?:NV|P0|YU).*\n\s*modifier=(0x[0-9a-f]+)")
 AFBC_MODIFIER = re.compile(r"0x80[0-9a-f]{13}$")
 # into the clip: past going full screen, short of the end
 PLANE_SAMPLE_S = 5.0
+# the picture of a video on a plane: flat quadrants, read a fifth in from its corners, where neither
+# the cover over its middle nor the page's bar reaches
+QUADRANTS = "quadrants.mkv"
+QUADRANT_COLOURS: dict[Colour, tuple[float, float]] = {
+    (255, 0, 0): (0.2, 0.2),
+    (0, 255, 0): (0.8, 0.2),
+    (0, 0, 255): (0.2, 0.8),
+    (255, 255, 255): (0.8, 0.8),
+}
+BLACK: Colour = (0, 0, 0)
+# a writeback may give full or limited range, a screen of any size scaled: still far from another's
+COLOUR_TOLERANCE = 60
+PICTURE_SCALES = ("1", "1.5")
+WINDOWED, FULL_SCREEN = "--autofit=50%", "--fs"
+COVER_COLOUR: Colour = (255, 0, 255)
+COVER = ["fuzzel", "--dmenu", "--width=8", "--lines=3", "--prompt= ", "--background=ff00ffff"]
+BESIDE_PX = 16
+# windows, a layer or a page moving between planes
+PICTURE_SETTLE_S = 2.0
+FORCED_PLANES = "WLR_DRM_FORCE_LIBLIFTOFF"
+VIDEO_FORMATS = ("NV", "P0", "YU")
+PLANE_BOX = re.compile(r"crtc-pos=(\d+)x(\d+)\+(\d+)\+(\d+)")
+PAGE = """<!doctype html><style>body{margin:0;background:#000;overflow:hidden}
+video{display:block;width:100vw;height:100vh;object-fit:contain}
+div{position:fixed;top:48%;width:100%;height:4%;background:rgba(0,0,0,.5);color:#fff}</style>
+<video autoplay loop muted src="CLIP"></video><div>controls</div>"""
+CHROMIUM = ["chromium", "--ozone-platform=wayland", "--kiosk", "--no-first-run"]
+CHROMIUM += ["--password-store=basic", "--autoplay-policy=no-user-gesture-required"]
 
 Line = tuple[str, str]
 
@@ -348,6 +381,7 @@ class Live:
         found = dict(e.decode().split("=", 1) for e in environ if b"=" in e)
         runtime = Path(found.get("XDG_RUNTIME_DIR", ""))
         socket = next(iter(sorted(p.name for p in runtime.glob("wayland-?"))), "")
+        self.display = runtime / socket
         self.env = {
             "XDG_RUNTIME_DIR": str(runtime),
             "WAYLAND_DISPLAY": socket,
@@ -356,10 +390,28 @@ class Live:
         }
         # GStreamer's decoders as the session chose them: tvb-va-driver's, or not on meson
         self.env |= {k: v for k, v in found.items() if k.startswith("GST_")}
+        self.forces_planes = FORCED_PLANES in found
+
+    def command(self, cmd: list[str]) -> list[str]:
+        settings = [f"{k}={v}" for k, v in self.env.items()]
+        return ["runuser", "-u", self.user, "--", "env"] + settings + cmd
 
     def run(self, cmd: list[str]) -> tuple[int, str]:
-        settings = [f"{k}={v}" for k, v in self.env.items()]
-        return run(["runuser", "-u", self.user, "--", "env"] + settings + cmd)
+        return run(self.command(cmd))
+
+    @contextmanager
+    def running(self, cmd: list[str]) -> Iterator[None]:
+        """The program, in the session for as long as the block runs."""
+        quiet = subprocess.DEVNULL
+        process = subprocess.Popen(
+            self.command(cmd), stdin=quiet, stdout=quiet, stderr=quiet, start_new_session=True
+        )
+        try:
+            yield
+        finally:
+            with suppress(ProcessLookupError):
+                os.killpg(process.pid, signal.SIGTERM)
+            process.wait(timeout=SETTLE_S)
 
 
 def logged_in() -> Live | None:
@@ -505,6 +557,138 @@ def live_playback(live: Live, clip: Path, where: str) -> Line:
     return key, f"{verdict}: {shown}, the engine at {decoded:.0f} fps"
 
 
+class VideoPlane(NamedTuple):
+    name: str
+    width: int
+    height: int
+    x: int
+    y: int
+    zpos: int
+    # the lowest of the others': the desktop's
+    desktop_zpos: int
+
+    def stacked(self) -> str:
+        return "under the desktop" if self.zpos < self.desktop_zpos else "over the desktop"
+
+    def spot(self, across: float, down: float) -> tuple[int, int]:
+        return self.x + int(self.width * across), self.y + int(self.height * down)
+
+
+def video_plane(state: str) -> VideoPlane | None:
+    """The plane a video is on, in a DRM device's atomic state."""
+    video, others = None, []
+    for block in re.split(r"(?m)^plane\[\d+\]: ", state.split("\ncrtc[")[0])[1:]:
+        shown = re.search(r"format=(\S+)", block)
+        box = PLANE_BOX.search(block)
+        zpos = re.search(r"normalized-zpos=(\d+)", block)
+        if "crtc=(null)" in block or not (shown and box and zpos):
+            continue
+        if shown[1].startswith(VIDEO_FORMATS):
+            width, height, x, y = (int(n) for n in box.groups())
+            video = VideoPlane(block.splitlines()[0], width, height, x, y, int(zpos[1]), 0)
+        else:
+            others.append(int(zpos[1]))
+    return video._replace(desktop_zpos=min(others, default=0)) if video else None
+
+
+def shown_plane() -> VideoPlane | None:
+    planes = (video_plane(state.read_text()) for state in DRM_STATES.glob("*/state"))
+    return next((plane for plane in planes if plane), None)
+
+
+def near(got: Colour, wanted: Colour) -> bool:
+    return all(abs(a - b) <= COLOUR_TOLERANCE for a, b in zip(got, wanted))
+
+
+def wrong_colours(
+    picture: Capture, plane: VideoPlane, desktop: Capture | None, covered: bool
+) -> list[str]:
+    """What the screen shows other than it should: the video's quadrants, the cover over its middle,
+    and beside it the desktop as it was before, or a full screen's black."""
+    wanted = {plane.spot(*share): colour for colour, share in QUADRANT_COLOURS.items()}
+    if covered:
+        wanted[picture.screen[0] // 2, picture.screen[1] // 2] = COVER_COLOUR
+    if desktop and plane.x >= BESIDE_PX:
+        beside = (plane.x - BESIDE_PX, plane.y + plane.height // 2)
+        wanted[beside] = desktop.colour(*beside)
+    if not desktop and plane.y >= BESIDE_PX:
+        wanted[plane.x + plane.width // 2, plane.y - BESIDE_PX] = BLACK
+    return [
+        f"{picture.colour(x, y)} at {x},{y}, not {colour}"
+        for (x, y), colour in wanted.items()
+        if not near(picture.colour(x, y), colour)
+    ]
+
+
+def picture_verdict(live: Live, desktop: Capture | None, covered: bool) -> str:
+    time.sleep(PICTURE_SETTLE_S)
+    plane = shown_plane()
+    picture = capture(live.display)
+    if plane is None or picture is None:
+        return "failed: the video is not on a plane"
+    if shown_plane() != plane:
+        return f"failed: the video left {plane.name} while it was read"
+    where = f"{plane.width}x{plane.height} on {plane.name}, {plane.stacked()}"
+    wrong = wrong_colours(picture, plane, desktop, covered)
+    return f"failed: {where}: {'; '.join(wrong)}" if wrong else f"pass: {where}"
+
+
+def mpv_pictures(live: Live, clip: Path, scale: str) -> Iterator[Line]:
+    desktop = capture(live.display)
+    for layout, option in (("window", WINDOWED), ("full", FULL_SCREEN)):
+        key = f"live.picture.scale-{scale}.{layout}"
+        beside = desktop if option == WINDOWED else None
+        with live.running(["mpv", option, "--loop", "--ao=null", str(clip)]):
+            wait_for(lambda: shown_plane() is not None)
+            yield key, picture_verdict(live, beside, covered=False)
+            with live.running(COVER):
+                yield f"{key}.covered", picture_verdict(live, beside, covered=True)
+
+
+def page_picture(live: Live, clip: Path) -> Line:
+    """A page that draws over its own video, as a player's controls do."""
+    key = "live.picture.scale-1.page"
+    if not shutil.which(CHROMIUM[0]):
+        return key, "skipped: no Chromium"
+    with tempfile.TemporaryDirectory(prefix="tvb-picture.", dir="/var/tmp") as home:
+        page = Path(home) / "page.html"
+        page.write_text(PAGE.replace("CLIP", clip.as_uri()))
+        run(["chown", "-R", live.user, home])
+        with live.running([*CHROMIUM, f"--user-data-dir={home}/profile", page.as_uri()]):
+            wait_for(lambda: shown_plane() is not None)
+            return key, picture_verdict(live, None, covered=False)
+
+
+def live_picture(live: Live, clip: Path) -> Iterator[Line]:
+    """A video on a display plane, as the display blends it with the desktop: read by its writeback,
+    since a flip or a frame counted says nothing of what is seen."""
+    key = "live.picture"
+    if not live.forces_planes:
+        yield key, "skipped: this session puts no video on a plane"
+        return
+    if not any(p.read_text().strip() == "connected" for p in DRM.glob("card*-HDMI-*/status")):
+        yield key, "not run: no screen is connected"
+        return
+    try:
+        if capture(live.display) is None:
+            yield key, "skipped: this display has no writeback"
+            return
+    except Refused as sizes:
+        yield key, f"skipped: the writeback takes none of {sizes}"
+        return
+    head = json.loads(live.run(["wlr-randr", "--json"])[1])[0]
+    rescale = ["wlr-randr", "--output", head["name"], "--scale"]
+    try:
+        for scale in PICTURE_SCALES:
+            live.run([*rescale, scale])
+            time.sleep(PICTURE_SETTLE_S)
+            yield from mpv_pictures(live, clip, scale)
+            if scale == PICTURE_SCALES[0]:
+                yield page_picture(live, clip)
+    finally:
+        live.run([*rescale, str(head["scale"])])
+
+
 def live_gstreamer(live: Live, clip: Path) -> Line:
     """The decoder playbin picks in the session, by GStreamer's own verbose report."""
     key = f"live.gstreamer.{clip.stem}"
@@ -622,6 +806,7 @@ def live_checks(clips: Path) -> Iterator[Line]:
     yield live_scale(live)
     yield live_idle(live)
     yield live_sound(live)
+    yield from live_picture(live, clips / QUADRANTS)
     for clip in sorted(clips.glob("*.mp4")):
         yield live_playback(live, clip, "live")
     for clip in sorted(clips.glob(GST_CLIPS)):
