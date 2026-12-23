@@ -32,6 +32,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **next2's clock subunit built in, for the RK3562 GMAC**: `CONFIG_ROCKCHIP_CSU=m` with
+      `CONFIG_DWMAC_ROCKCHIP=y` (`packages/kernel/rk35xx-next2/config/fragment`), so
+      `rockchip_csu.h`'s `IS_REACHABLE` stubs the calls Armbian's `rk3562-0005` GMAC adds. Set it
+      `=y`; no RK3562 box tests it, a build does.
 - [ ] **Reading the VOP2's whole regmap hangs next2**: reading
       `/sys/kernel/debug/regmap/ff840000.vop-vop2/registers` on the M2 Plus, next2 7.3.10-1, hung
       the box until its watchdog reset it (2026-12-23, seen once). Which register hangs is not
