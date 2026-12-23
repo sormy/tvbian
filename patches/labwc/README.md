@@ -106,7 +106,8 @@ is back 37 to 192 ms after what appears was asked for on the M2 Plus, 51 to 238 
 each to 8 bits by the CPU: on the RK3528 mpv lost 133 of 366 frames at 4K30. A video of any size
 that has kept its place on a plane is now told of NV15 beside the AFBC layouts, by the same test,
 and mpv hands the decoder's picture over uncopied (`patches/mpv/0004`): 0 of 300 lost at 4K30, and
-at 1080p60 30 % of a core in place of 97 (3518D, 6.1.172, 2026-12-23).
+at 1080p60 30 % of a core in place of 97 (3518D, 6.1.172, 2026-12-23). The buffer the test shows has
+a line more in 32, as 10-bit AFBC takes 16.5 bits a pixel: in one of 16 the kernel refused it.
 
 `0008`: a window larger than the screen, as a 4K video's own size is on most, took its video off the
 plane. The GPU cannot draw a compressed picture, so the video was black for 3.5 s on the M20 as full

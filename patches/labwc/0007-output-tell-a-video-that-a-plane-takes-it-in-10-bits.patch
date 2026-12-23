@@ -40,16 +40,17 @@ diff --git a/src/output-compressed.c b/src/output-compressed.c
 index bf89c532..22133526 100644
 --- a/src/output-compressed.c
 +++ b/src/output-compressed.c
-@@ -37,10 +37,10 @@
+@@ -37,10 +37,11 @@
  
  #define UNSEEN_FLAG "tvb-video-unseen"
  
 -/* AFBC's largest superblock, and room for its headers and 4:2:0 bodies */
-+/* AFBC's largest superblock, and room for its headers and 4:2:0 bodies, or for NV15 */
++/* AFBC's largest superblock, and room for NV15 or its headers and 4:2:0 bodies: 16.5 bits a pixel */
  #define AFBC_ALIGN 32
  #define AFBC_ALIGNED(size) (((size) + AFBC_ALIGN - 1) / AFBC_ALIGN * AFBC_ALIGN)
 -#define AFBC_BITS_PER_PIXEL_MAX 16
 +#define SCRATCH_BITS_PER_PIXEL 16
++#define SCRATCH_LINES(height) (AFBC_ALIGNED(height) * 33 / 32)
  
  static int64_t
  now_ms(void)
@@ -127,7 +128,7 @@ index bf89c532..22133526 100644
  	}
  	if (!showing || drmModeCreateDumbBuffer(fd, AFBC_ALIGNED(compressed->width),
 -			AFBC_ALIGNED(compressed->height), AFBC_BITS_PER_PIXEL_MAX, 0,
-+			AFBC_ALIGNED(compressed->height), SCRATCH_BITS_PER_PIXEL, 0,
++			SCRATCH_LINES(compressed->height), SCRATCH_BITS_PER_PIXEL, 0,
  			&handle, &pitch, &size)) {
  		drmModeFreePlaneResources(planes);
  		return;

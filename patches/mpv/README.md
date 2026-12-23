@@ -38,5 +38,7 @@ line and are left alone.
 
 `0006`: an Amlogic display shows 10-bit video only as its decoder compresses it. mpv narrowed it to
 8 bits on the CPU, some 35 of a 4K60 film's 60 frames on the M20. It now collects the layouts listed
-for 10-bit 4:2:0 too and, where 10-bit frames cannot go out otherwise, has the decoder's surfaces
-ask for those. Where NV15 goes out, as on Rockchip, nothing changes.
+for 10-bit 4:2:0 too and has the decoder's surfaces ask for those wherever the driver takes them. On
+the RK3528 it gains as well: its decoder writes AFBC faster than NV15, and a 10-bit VP9 clip at 4K60
+drops 0 of 477 frames where it dropped 316 to 413 of 600 (3518D, 6.1.172, 2026-12-23). labwc offers
+AFBC to a video larger than 1080p alone, so up to 1080p it stays NV15.

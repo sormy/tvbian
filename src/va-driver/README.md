@@ -99,25 +99,25 @@ format and its header says 10 bits. On Cedrus it is sized by the 10-bit headers 
 are rounded up to whole macroblocks, as VA sizes a context. The table is what each family's box
 reports here:
 
-| VA profile, entrypoint   | `sunxi-h616`          | `rk35xx`                 | `meson-gxl`     |
-| ------------------------ | --------------------- | ------------------------ | --------------- |
-| H.264 CB, Main, High VLD | ✓ request             | ✓                        | ✓               |
-| H.264 High 10 VLD        | ➖ engine             | ✗ not offered            | ➖ engine       |
-| HEVC Main VLD            | ✓ request, AFBC       | ✓                        | ✓, FBC, scaled  |
-| HEVC Main 10 VLD         | ✓ request, P010, AFBC | ✓ NV15: CPU, or exported | ✓ 8-bit, or FBC |
-| VP9 profile 0 VLD        | ✓ request, AFBC       | ✓ RK3518, per MPP        | ✓, FBC, scaled  |
-| VP9 profile 2 VLD        | ✓ request, P010, AFBC | ✓ NV15: CPU, or exported | ✓ 8-bit, or FBC |
-| VP8 VLD                  | ✓ request             | ✓                        | ➖ engine       |
-| MPEG-2 Simple, Main VLD  | ✓ request             | ✓                        | ✓               |
-| MPEG-4 SP, ASP VLD       | ✓ request, H616       | ✓                        | ✓               |
-| H.263 Baseline VLD       | ✓ request, H616       | ✓                        | ➖ engine       |
-| VC-1 Simple VLD          | ✓ request             | ➖ no decoder            | ➖ Annex G only |
-| VC-1 Main VLD            | ➖ `0065` refuses it  | ➖ no decoder            | ➖ Annex G only |
-| VC-1 Advanced VLD        | ✓ request             | ➖ no decoder            | ✓               |
-| JPEG Baseline VLD        | ✓ stateful node       | ➖ engine                | ✓               |
-| H.264 EncSlice           | ✓ stateful node       | ✓                        | ✓ Main streams  |
-| HEVC Main EncSlice       | ➖ engine             | ✓                        | ✓               |
-| JPEG EncPicture          | ✓ stateful node       | ➖ engine                | ✗ no encoder    |
+| VA profile, entrypoint   | `sunxi-h616`          | `rk35xx`          | `meson-gxl`     |
+| ------------------------ | --------------------- | ----------------- | --------------- |
+| H.264 CB, Main, High VLD | ✓ request             | ✓                 | ✓               |
+| H.264 High 10 VLD        | ➖ engine             | ✗ not offered     | ➖ engine       |
+| HEVC Main VLD            | ✓ request, AFBC       | ✓                 | ✓, FBC, scaled  |
+| HEVC Main 10 VLD         | ✓ request, P010, AFBC | ✓ NV15, AFBC      | ✓ 8-bit, or FBC |
+| VP9 profile 0 VLD        | ✓ request, AFBC       | ✓ RK3518, per MPP | ✓, FBC, scaled  |
+| VP9 profile 2 VLD        | ✓ request, P010, AFBC | ✓ NV15, AFBC      | ✓ 8-bit, or FBC |
+| VP8 VLD                  | ✓ request             | ✓                 | ➖ engine       |
+| MPEG-2 Simple, Main VLD  | ✓ request             | ✓                 | ✓               |
+| MPEG-4 SP, ASP VLD       | ✓ request, H616       | ✓                 | ✓               |
+| H.263 Baseline VLD       | ✓ request, H616       | ✓                 | ➖ engine       |
+| VC-1 Simple VLD          | ✓ request             | ➖ no decoder     | ➖ Annex G only |
+| VC-1 Main VLD            | ➖ `0065` refuses it  | ➖ no decoder     | ➖ Annex G only |
+| VC-1 Advanced VLD        | ✓ request             | ➖ no decoder     | ✓               |
+| JPEG Baseline VLD        | ✓ stateful node       | ➖ engine         | ✓               |
+| H.264 EncSlice           | ✓ stateful node       | ✓                 | ✓ Main streams  |
+| HEVC Main EncSlice       | ➖ engine             | ✓                 | ✓               |
+| JPEG EncPicture          | ✓ stateful node       | ➖ engine         | ✗ no encoder    |
 
 Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine or VA cannot.
 
@@ -160,8 +160,9 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   `TVB_VA_MEMORY`, or `memory =` in `/etc/tvb-va-driver.conf`, sets another, in megabytes.
 - **AFBC:** the request backend asks its HEVC decoder which AFBC CAPTURE lists: Cedrus's
   `AS12`/`AS01` (`DRM_FORMAT_MOD_ARM_AFBC(16x16 | SPARSE | SPLIT)`) or `rkvdec`'s `AN68`/`AN6a`
-  (`16x16 | SPARSE`). MPP's is `16x16 | SPARSE` too, for 8-bit H.264, HEVC and VP9 where the SoC's
-  decoder has it. A context whose render targets all listed that modifier in
+  (`16x16 | SPARSE`). MPP's is `16x16 | SPARSE` too, for H.264, HEVC and VP9 where the SoC's decoder
+  has it, in 10 bits as well: at 4K the RK3528 decodes 91 VP9 and 117 HEVC pictures a second so, 65
+  and 77 as NV15 (2026-12-23). A context whose render targets all listed that modifier in
   `VASurfaceAttribDRMFormatModifiers` decodes into it where the decoder writes it for the stream;
   linear otherwise. A context created without targets, as FFmpeg's is, goes by its first picture's
   surface. The buffer exports as one `DRM_FORMAT_YUV420_8BIT` or `_10BIT` layer of one plane, or

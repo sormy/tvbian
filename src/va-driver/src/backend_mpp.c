@@ -158,12 +158,17 @@ static const struct mpp_candidate {
 #define JPEG_ALIGN 16
 #define JPEG_BYTES_PER_PIXEL 2
 
-/* 8-bit H.264, HEVC and VP9: what MPP writes as AFBC a plane was seen to show */
+static bool is_ten_bit(VAProfile profile)
+{
+    return profile == VAProfileHEVCMain10 || profile == VAProfileVP9Profile2;
+}
+
+/* H.264, HEVC and VP9: what MPP writes as AFBC a plane was seen to show */
 static bool has_afbc(VAProfile profile)
 {
     return profile == VAProfileH264ConstrainedBaseline || profile == VAProfileH264Main ||
            profile == VAProfileH264High || profile == VAProfileHEVCMain ||
-           profile == VAProfileVP9Profile0;
+           profile == VAProfileVP9Profile0 || is_ten_bit(profile);
 }
 
 static unsigned align_up(unsigned value, unsigned alignment)
@@ -197,11 +202,12 @@ static MppCodingType coding_of(VAProfile profile)
     }
 }
 
-/* by the switch, for a client that lists no modifier: H.264, 40 a second at 4K, keeps up linear */
+/* by the switch, for a client that lists no modifier: H.264, 40 a second at 4K, keeps up linear, and
+ * in 10 bits nobody would tell the decoder that its client draws the video */
 static bool afbc_wanted(VAProfile profile, unsigned width, unsigned height)
 {
-    return afbc_chosen() && has_afbc(profile) && coding_of(profile) != MPP_VIDEO_CodingAVC &&
-           width * height > LINEAR_PIXELS_MAX;
+    return afbc_chosen() && has_afbc(profile) && !is_ten_bit(profile) &&
+           coding_of(profile) != MPP_VIDEO_CodingAVC && width * height > LINEAR_PIXELS_MAX;
 }
 
 static bool takes_coding(uint32_t cap_coding, MppCodingType coding)
@@ -300,9 +306,11 @@ static int mpp_decoder_open(struct driver *drv, struct context *ctx)
     d->refs = 1;
     d->references = B_REFERENCES;
     ctx->engine = d;
-    /* 10-bit comes out as NV15, which no surface takes as it is */
-    d->into_surfaces = ctx->config->offer->profile != VAProfileVP9Profile2 &&
-                       ctx->config->offer->profile != VAProfileHEVCMain10 &&
+    bool asked = ctx->targets_take_compressed && has_afbc(ctx->config->offer->profile);
+    bool compressed =
+        asked || afbc_wanted(ctx->config->offer->profile, ctx->width, ctx->height);
+    /* linear, 10-bit comes out as NV15, which no surface takes as it is */
+    d->into_surfaces = (compressed || !is_ten_bit(ctx->config->offer->profile)) &&
                        ctx->config->offer->profile != VAProfileJPEGBaseline;
     d->pads_rows = coding_of(ctx->config->offer->profile) == MPP_VIDEO_CodingVP9;
     if (mpp_create(&d->ctx, &d->mpi) != MPP_OK ||
@@ -322,9 +330,7 @@ static int mpp_decoder_open(struct driver *drv, struct context *ctx)
         d->mpi->control(d->ctx, MPP_DEC_SET_EXT_BUF_GROUP, d->group) != MPP_OK)
         return -ENODEV;
     MppFrameFormat afbc = MPP_FRAME_FBC_AFBC_V2;
-    bool asked = ctx->targets_take_compressed && has_afbc(ctx->config->offer->profile);
-    if ((asked || afbc_wanted(ctx->config->offer->profile, ctx->width, ctx->height)) &&
-        d->mpi->control(d->ctx, MPP_DEC_SET_OUTPUT_FORMAT, &afbc) != MPP_OK)
+    if (compressed && d->mpi->control(d->ctx, MPP_DEC_SET_OUTPUT_FORMAT, &afbc) != MPP_OK)
         return -ENOTSUP;
     /* a JPEG's 4:2:2 or 4:4:4 converted by the engine to the NV12 a surface takes */
     MppFrameFormat nv12 = MPP_FMT_YUV420SP;
@@ -340,6 +346,11 @@ static void release_mpp_picture(struct engine_picture *picture)
     mpp_frame_deinit(&p->frame);
     decoder_put(p->decoder);
     free(p);
+}
+
+static bool is_ten_bit_frame(MppFrame frame)
+{
+    return (mpp_frame_get_fmt(frame) & MPP_FRAME_FMT_MASK) == MPP_FMT_YUV420SP_10BIT;
 }
 
 static struct engine_picture *picture_of(struct mpp_decoder *d, MppFrame frame, bool ten_bit)
@@ -366,11 +377,11 @@ static struct engine_picture *picture_of(struct mpp_decoder *d, MppFrame frame, 
         .release = release_mpp_picture,
     };
     if (MPP_FRAME_FMT_IS_AFBC(mpp_frame_get_fmt(frame))) {
-        p->base.drm_format = DRM_FORMAT_YUV420_8BIT;
+        p->base.drm_format = ten_bit ? DRM_FORMAT_YUV420_10BIT : DRM_FORMAT_YUV420_8BIT;
         p->base.modifier = MPP_AFBC;
         p->base.top_offset = mpp_frame_get_offset_y(frame);
         p->base.plane_offset[1] = 0;
-        p->base.plane_pitch[0] = mpp_frame_get_fbc_hdr_stride(frame) * AFBC_8_BITS / 8;
+        p->base.plane_pitch[0] = afbc_pitch(mpp_frame_get_fbc_hdr_stride(frame), ten_bit);
         p->base.plane_pitch[1] = 0;
     }
     return &p->base;
@@ -613,7 +624,8 @@ static int take_frame(struct driver *drv, struct mpp_decoder *d, VASurfaceID wan
                                              .size = mpp_frame_get_buf_size(frame) };
         if (MPP_FRAME_FMT_IS_AFBC(mpp_frame_get_fmt(frame)))
             d->layout = (struct backing_layout){
-                .pitch = mpp_frame_get_fbc_hdr_stride(frame) * AFBC_8_BITS / 8,
+                .pitch = afbc_pitch(mpp_frame_get_fbc_hdr_stride(frame),
+                                    is_ten_bit_frame(frame)),
                 .size = mpp_frame_get_buf_size(frame),
                 .modifier = MPP_AFBC,
                 .top_offset = mpp_frame_get_offset_y(frame),
@@ -629,12 +641,13 @@ static int take_frame(struct driver *drv, struct mpp_decoder *d, VASurfaceID wan
     VASurfaceID id = (VASurfaceID)mpp_frame_get_pts(frame);
     struct surface *s = surface_of(drv, id);
     MppFrameFormat format = mpp_frame_get_fmt(frame) & MPP_FRAME_FMT_MASK;
+    bool ten_bit = is_ten_bit_frame(frame);
     /* a picture MPP decoded with errors is shown, marked damaged: its loss would end a client's
      * stream */
     bool damaged = mpp_frame_get_errinfo(frame) != 0;
     bool usable = s && !mpp_frame_get_discard(frame) &&
-                  (format == MPP_FMT_YUV420SP || format == MPP_FMT_YUV420SP_10BIT);
-    struct engine_picture *p = usable ? picture_of(d, frame, format == MPP_FMT_YUV420SP_10BIT) : NULL;
+                  (format == MPP_FMT_YUV420SP || ten_bit);
+    struct engine_picture *p = usable ? picture_of(d, frame, ten_bit) : NULL;
     if (!p) {
         mpp_frame_deinit(&frame);
         return 1;
