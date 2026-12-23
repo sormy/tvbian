@@ -350,7 +350,10 @@ decoder driver or in the VA driver.
       window the video's rounded corners keep it off its plane as well. The page stays whole: the
       fix is a cheaper redraw. On a 16:9 screen the video covers the glow whole and Chromium redraws
       all the same: 31 to 42 at 1920x1080, 60 without the glow; 1 to 22 at 3840x2160, 48 to 54
-      without. In work: labwc showing a full-screen page's own buffer.
+      without. labwc `0005`, showing a full-screen page's own buffer in place of its copy, brings
+      1920x1080 to 53 and 58 of 60 against 26 and 42 (in review); 3840x2160 stays at 5 to 17,
+      Chromium's own redraw of the glow taking 317 ms there, short of memory. Next: Chromium leaving
+      out what lies wholly behind an opaque video.
 - [ ] **lima draws on after a `gp task error`** (High): three YouTube plays in Chromium on the M2
       Plus (6.1.172) logged `gp task error int_state=0 status=2a` within five minutes, one an MMU
       page fault half an hour before (2026-12-23). After the last one the kernel dropped all of
@@ -372,15 +375,14 @@ decoder driver or in the VA driver.
       play at 30 in a window keeps the box above 90 % as well (2026-12-23): the page and its drawing
       cost it, not the video. In work. At 1080p60 a frame takes 34 ms (median) from its draw to the
       display's answer, with two in flight at most: too long for 60, and mostly spent waiting for a
-      CPU, the draw itself 3.4 ms. On YouTube's own page (2026-12-23) it shows 12 of 60 at 1080p60
-      and 16 to 24 at 720p60, all it reached when asked for 2160p, with 93 to 99 % CPU, the video on
-      no plane, the glow behind it hidden or not. First: the full-screen layout, the item on it,
-      which keeps the video off its plane.
+      CPU, the draw itself 3.4 ms. With YouTube's watch page around it (2026-12-23) 1080p60 shows 12
+      of 60 at 99 % CPU, the video on no plane; its real full screen is not measured yet.
 - [ ] **YouTube's full screen takes its full-screen layout**: on the M2 Plus on next2 its button
       fills the screen with the watch page, sidebar beside the video, and Chromium composites the
-      video, 25 a second for 1080p60. 👤 Whether a person's click shows the same. The same on the
-      H313 (6.18.70, 2026-12-23), every time of two: the video 1047x589 in a screen of 1504x1002, on
-      no plane, where the M2 Plus on 6.1 takes the full-screen layout.
+      video, 25 a second for 1080p60. 👤 Whether a person's click shows the same. Its button pressed
+      before YouTube's own page has come does that on the M2 Plus on 6.1 and the H313 too
+      (2026-12-23); pressed after, the M2 Plus takes the real layout. So the first press may have
+      been early here.
 - [ ] **YouTube plays past a minute signed out on the M2 Plus**: the player stalls at 60 s and shows
       "Something went wrong", in the patched Chromium and in Firefox ESR alike.
 - [ ] **An EDID override's reset gives the screen its own EDID back**: on the M2 Plus on next2 the

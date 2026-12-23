@@ -2562,6 +2562,15 @@ on the plane in AFBC, nor in H.264 and HEVC 1080p60, one in VP9 1080p60.
 
 YouTube's own page on the H313 (6.18.70, 2256x1504 at 1.5), full screen by its button, the glow
 shown and hidden in turn, 6 s a row: 1080p60 12.0, 11.5, 12.0 shown a second, 58 to 60 decoded, CPU
-99 %; asked for 2160p it played 720p and 1080p, 21.3, 23.6, 16.4 and 17.3 shown. The button leaves
-the watch page on screen, the video 1047x589 of 1504x1002, on no plane in any row. The page takes 42
-to 69 s to come.
+99 %; asked for 2160p it played 720p and 1080p, 21.3, 23.6, 16.4 and 17.3 shown. The button was
+pressed before YouTube's own page had come, which leaves the watch page on screen, the video
+1047x589 of 1504x1002, on no plane in any row; the M2 Plus does the same so, and takes the real
+layout when it is pressed after: these rows say nothing of a real full screen. The page takes 42 to
+69 s to come.
+
+labwc showing a full-screen page's own buffer over its video (a build of `0005` in review), YouTube
+2160p60 on its own page on the M2 Plus (6.1.172), switched within one play: on a 1920x1080 screen
+52.5 and 57.7 shown a second against 25.6 and 41.5; at 3840x2160 5.4 to 16.9 against 1.1 to 3.8,
+Chromium's redraw going from 29 to 317 ms as labwc's 187 ms copy goes. The 2256x1504 panel does not
+gain: the video leaves bars. Read by the writeback the colours are right, under a menu, a terminal
+and the lock screen too.
