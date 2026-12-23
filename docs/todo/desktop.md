@@ -100,9 +100,11 @@ The order to a desk worth announcing, each step done before the next:
       second at 1080p60. HEVC Main10 is refused with error 4. Next: `NV15` to the plane under
       Chromium's P010, and the RGA's NV12 for a picture that must be drawn. The RGA makes 200 of
       those a second at 1080p, 51 at 4K.
-- [ ] **AFBC pictures at their own line on the RK3528** (Low): H.264 and HEVC sit 4 source lines low
-      in Chromium on the 3518D, VP9 is exact (2026-12-23); the decoder's 4-line offset is likely,
-      not shown.
+- [ ] **AFBC pictures at their own line on the RK3528** (High): H.264 and HEVC, in Chromium on the
+      3518D and in mpv at 4K on the M2 Plus, are shown 4 lines low: 4 lines of padding on top, the
+      last 4 lost, on 288 edges of 288 (2026-12-23); VP9 is exact. MPP begins its AFBC picture 4
+      lines down, and VA-API has no field to say so. Next: MPP asked for a picture that begins at
+      its first line, or the offset carried to the plane.
 - [ ] **A drawn video shows from its first picture** (Low): it is black until the next key frame, a
       paused one until it plays, and one of two videos of a size for good, if the other is on a
       plane.
