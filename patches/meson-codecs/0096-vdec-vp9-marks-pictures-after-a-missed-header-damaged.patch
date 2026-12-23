@@ -1,0 +1,236 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 13:30:00 -0500
+Subject: [PATCH] media: meson: vdec: vp9: mark the pictures after a missed header damaged
+
+The VP9 ucode can miss a frame's header that the parser writes while it
+searches the stream. A shown frame missed loses its picture, and the
+next picture takes its timestamp; any frame missed leaves the reference
+slots it would have refreshed holding older pictures, which the next
+frames predict from without a warning, wrong until a key frame.
+
+Count the frames each packet holds, from its superframe index, and
+place each header by the stream's byte count in the packet it was
+written in. Frames passed without a header were missed: the pictures
+from there to the next key frame leave marked V4L2_BUF_FLAG_ERROR, and
+a packet whose shown frame was missed leaves with its timestamp.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ruN a/vdec/codec_vp9.c b/vdec/codec_vp9.c
+--- a/vdec/codec_vp9.c
++++ b/vdec/codec_vp9.c
+@@ -491,6 +491,8 @@
+ 	struct vp9_frame *prev_frame;
+ 	/* the last header decoded no frame: it refreshed no reference */
+ 	bool decoded_none;
++	/* a frame's header was missed: pictures go out damaged until a key frame */
++	bool damaged;
+ };
+ 
+ static int div_r32(s64 m, int n)
+@@ -699,6 +701,7 @@
+ 	vp9->prev_frame = NULL;
+ 	vp9->cur_frame = NULL;
+ 	vp9->decoded_none = false;
++	vp9->damaged = false;
+ 	/* no slot names a picture any more, nor a buffer the client now holds */
+ 	memset(vp9->ref_frame_map, -1, sizeof(vp9->ref_frame_map));
+ 	memset(vp9->next_ref_frame_map, -1, sizeof(vp9->next_ref_frame_map));
+@@ -1589,6 +1592,31 @@
+ 			vp9->rpm_param.l.data[i + j] = rpm_vaddr[i + 3 - j];
+ }
+ 
++/*
++ * The ucode can miss a frame's header written while it searches the stream:
++ * the pictures after it predict from slots that frame did not refresh.
++ */
++static void codec_vp9_count_frame(struct amvdec_session *sess)
++{
++	struct codec_vp9 *vp9 = sess->priv;
++	union rpm_param *param = &vp9->rpm_param;
++	u32 pos = amvdec_read_dos(sess->core, HEVC_SHIFT_BYTE_COUNT);
++	u32 offset = U32_MAX;
++	u32 skipped = amvdec_count_frame(sess, pos, &offset);
++
++	pr_debug("VP9 header at %08x, its packet at %08x\n", pos, offset);
++	if (skipped) {
++		dev_warn_ratelimited(sess->core->dev,
++				     "VP9: %u frame header(s) missed, damaged until a key frame\n",
++				     skipped);
++		vp9->damaged = true;
++	}
++	if (!param->p.show_existing_frame && param->p.frame_type == KEY_FRAME)
++		vp9->damaged = false;
++	if (vp9->damaged)
++		amvdec_mark_ts_damaged(sess, offset);
++}
++
+ static int codec_vp9_process_rpm(struct codec_vp9 *vp9)
+ {
+ 	union rpm_param *param = &vp9->rpm_param;
+@@ -2373,6 +2401,7 @@
+ 	vp9->decoded_none = false;
+ 
+ 	codec_vp9_fetch_rpm(sess);
++	codec_vp9_count_frame(sess);
+ 	if (vp9->rpm_param.p.show_existing_frame) {
+ 		codec_vp9_show_existing_frame(sess);
+ 		codec_vp9_show_frame(sess);
+diff -ruN a/vdec/esparser.c b/vdec/esparser.c
+--- a/vdec/esparser.c
++++ b/vdec/esparser.c
+@@ -74,7 +74,8 @@
+  * VP9 frame headers need to be appended by a 16-byte long
+  * Amlogic custom header
+  */
+-static int vp9_update_header(struct amvdec_core *core, struct vb2_buffer *buf)
++static int vp9_update_header(struct amvdec_core *core, struct vb2_buffer *buf,
++			     u8 *frames, u32 *frame_start)
+ {
+ 	u8 *dp;
+ 	u8 marker;
+@@ -145,6 +146,7 @@
+ 		u8 *fdata = dp + outheaderoff;
+ 		u8 *old_framedata = dp + oldframeoff;
+ 
++		frame_start[cur_frame] = outheaderoff;
+ 		memmove(fdata + VP9_HEADER_SIZE, old_framedata, framesize);
+ 
+ 		fdata[0] = (framesize_header >> 24) & 0xff;
+@@ -177,6 +179,7 @@
+ 		old_header = fdata;
+ 	}
+ 
++	*frames = num_frames;
+ 	return new_frame_size;
+ }
+ 
+@@ -309,6 +312,9 @@
+ 	u32 num_dst_bufs = 0;
+ 	u32 offset;
+ 	u32 pad_size;
++	u32 frame_start[AMVDEC_PACKET_FRAMES];
++	u8 frames = 0;
++
+ 	if (codec_ops->can_queue_input &&
+ 	    !codec_ops->can_queue_input(sess))
+ 		return -EAGAIN;
+@@ -371,7 +377,9 @@
+ 	vbuf->sequence = sess->sequence_out++;
+ 
+ 	if (sess->fmt_out->pixfmt == V4L2_PIX_FMT_VP9) {
+-		payload_size = vp9_update_header(core, vb);
++		payload_size = vp9_update_header(core, vb, &frames, frame_start);
++		if (payload_size)
++			amvdec_set_last_ts_frames(sess, frames, frame_start);
+ 
+ 		/* If unable to alter buffer to add headers */
+ 		if (payload_size == 0) {
+diff -ruN a/vdec/vdec_helpers.c b/vdec/vdec_helpers.c
+--- a/vdec/vdec_helpers.c
++++ b/vdec/vdec_helpers.c
+@@ -466,6 +466,66 @@
+ }
+ EXPORT_SYMBOL_GPL(amvdec_mark_ts_damaged);
+ 
++/* the last packet holds frames, each at start[i] bytes into it */
++void amvdec_set_last_ts_frames(struct amvdec_session *sess, u8 frames,
++			       const u32 *start)
++{
++	struct amvdec_timestamp *last;
++	unsigned long flags;
++	u8 i;
++
++	spin_lock_irqsave(&sess->ts_spinlock, flags);
++	if (!list_empty(&sess->timestamps)) {
++		last = list_last_entry(&sess->timestamps,
++				       struct amvdec_timestamp, list);
++		last->frames = frames;
++		for (i = 0; i < frames; i++)
++			last->frame_start[i] = last->offset + start[i];
++	}
++	spin_unlock_irqrestore(&sess->ts_spinlock, flags);
++}
++EXPORT_SYMBOL_GPL(amvdec_set_last_ts_frames);
++
++/*
++ * The decoder reached a frame's header at stream position pos. The frames
++ * of earlier packets it never reached, and those before it in its own
++ * packet, were skipped; a packet whose last frame, the shown one, was
++ * skipped leaves with its timestamp. Returns the frames skipped, and in
++ * offset the packet holding pos.
++ */
++u32 amvdec_count_frame(struct amvdec_session *sess, u32 pos, u32 *offset)
++{
++	struct amvdec_timestamp *tmp, *n;
++	unsigned long flags;
++	u32 skipped = 0;
++	u8 i;
++
++	spin_lock_irqsave(&sess->ts_spinlock, flags);
++	list_for_each_entry_safe(tmp, n, &sess->timestamps, list) {
++		if (tmp->offset > pos)
++			break;
++		if (list_entry_is_head(n, &sess->timestamps, list) ||
++		    n->offset > pos) {
++			for (i = tmp->headers; i + 1 < tmp->frames &&
++			     tmp->frame_start[i + 1] <= pos; i++)
++				skipped++;
++			tmp->headers = i + 1;
++			*offset = tmp->offset;
++			break;
++		}
++		if (tmp->headers >= tmp->frames)
++			continue;
++		skipped += tmp->frames - tmp->headers;
++		list_del(&tmp->list);
++		kfree(tmp);
++		atomic_dec(&sess->esparser_queued_bufs);
++	}
++	spin_unlock_irqrestore(&sess->ts_spinlock, flags);
++
++	return skipped;
++}
++EXPORT_SYMBOL_GPL(amvdec_count_frame);
++
+ void amvdec_remove_ts(struct amvdec_session *sess, u64 ts)
+ {
+ 	struct amvdec_timestamp *tmp;
+diff -ruN a/vdec/vdec_helpers.h b/vdec/vdec_helpers.h
+--- a/vdec/vdec_helpers.h
++++ b/vdec/vdec_helpers.h
+@@ -87,6 +87,9 @@
+ void amvdec_remove_ts(struct amvdec_session *sess, u64 ts);
+ void amvdec_mark_last_ts_repeat(struct amvdec_session *sess);
+ void amvdec_mark_ts_damaged(struct amvdec_session *sess, u32 offset);
++void amvdec_set_last_ts_frames(struct amvdec_session *sess, u8 frames,
++			       const u32 *start);
++u32 amvdec_count_frame(struct amvdec_session *sess, u32 pos, u32 *offset);
+ void amvdec_copy_picture(struct vb2_v4l2_buffer *dst, struct vb2_v4l2_buffer *src);
+ void amvdec_copy_picture_idx(struct amvdec_session *sess, u32 dst_idx, u32 src_idx);
+ bool amvdec_capture_returned(struct amvdec_session *sess, struct vb2_v4l2_buffer *vbuf,
+diff -ruN a/vdec/vdec.h b/vdec/vdec.h
+--- a/vdec/vdec.h
++++ b/vdec/vdec.h
+@@ -35,6 +35,9 @@
+ 	struct vb2_buffer *vb;
+ };
+ 
++/* a VP9 superframe holds up to 8 frames */
++#define AMVDEC_PACKET_FRAMES	8
++
+ /**
+  * struct amvdec_timestamp - stores a src timestamp along with a VIFIFO offset
+  *
+@@ -56,6 +59,10 @@
+ 	u32 used_count;
+ 	/* the packet shows the picture before it again: a skipped picture */
+ 	bool repeat;
++	/* the frames the packet holds, where each starts, and those reached */
++	u8 frames;
++	u8 headers;
++	u32 frame_start[AMVDEC_PACKET_FRAMES];
+ };
+ 
+ /* a picture leaving, or a skipped picture shown again after it */

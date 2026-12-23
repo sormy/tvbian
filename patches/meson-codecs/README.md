@@ -101,6 +101,7 @@ in-tree: `patches/linux/tvbian/amlogic/` `0002` puts meson-sm1-codecs's decoder 
 | `0092` | VP9 keeps a hidden frame while it is a reference                           |
 | `0093` | VP9 shows an existing frame, a held one or a copy                          |
 | `0094` | VP9 refuses an inter frame without its references                          |
+| `0096` | VP9 marks pictures after a missed header damaged                           |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |
