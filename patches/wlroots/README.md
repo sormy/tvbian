@@ -26,7 +26,8 @@ it: without it wlroots drops the buffer at commit, and the surface keeps its pre
 holds its buffer until it is no longer shown, so `0005` holds one it keeps without a texture as
 long: else the client has it back at commit and decodes into the picture on screen. `0006` lets
 Chromium's AFBC video, which it can only call NV12, reach mainline VOP2's Cluster0, which reads AFBC
-4:2:0 only as `YUV420_8BIT`; an experiment while AFBC is tried end to end.
+4:2:0 only as `YUV420_8BIT`; an experiment while AFBC is tried end to end. It also counts the AFBC
+formats and NV15 as opaque: a video thought translucent stays off the planes.
 
 `0007` is Kenny Levinsen's, authorship and message kept. A synchronized subsurface's commit is
 cached with only what it changed, so its damage was converted without the viewport set earlier: a

@@ -10,15 +10,16 @@ a second plane, and a display engine that lists YUV420_8BIT under AFBC
 (Rockchip's VOP2 Cluster windows on mainline) has no plane for it.
 
 Take NV12 with an AFBC modifier as YUV420_8BIT, its first plane alone.
-YUV420_8BIT and YUV420_10BIT, 4:2:0 without alpha, join the opaque
+YUV420_8BIT, YUV420_10BIT and NV15, 4:2:0 without alpha, join the opaque
 formats, or the picture counts as translucent and stays off the planes.
 ---
 --- a/render/pixel_format.c
 +++ b/render/pixel_format.c
-@@ -183,6 +183,8 @@
+@@ -183,6 +183,9 @@
  	DRM_FORMAT_VYUY,
  	DRM_FORMAT_NV12,
  	DRM_FORMAT_P010,
++	DRM_FORMAT_NV15,
 +	DRM_FORMAT_YUV420_8BIT,
 +	DRM_FORMAT_YUV420_10BIT,
  };
