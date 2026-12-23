@@ -175,6 +175,9 @@ anything more than 10% worse than last time is a finding, and so is anything sus
 
 ## Code
 
+- **The bar is what the hardware can do; never cut a corner or drop quality to reach it.** A box
+  whose engine and display do 4K60 plays 4K60, YouTube in the browser too. A lower resolution, rate
+  or quality is never the fix, nor offered as one: the cost that stands in the way is found and cut.
 - **Less code. Names over comments**; a comment says only a non-obvious why, shorter than the code.
 - **No wrapper for a trivial thing** unless the owner agrees it is worth having: run the commands; a
   rule, not a script, prevents a misuse.

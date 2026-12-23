@@ -329,10 +329,13 @@ decoder driver or in the VA driver.
 - [ ] **YouTube's script within the CPU**: on the M2 Plus on next2 a 1080p60 play keeps the
       renderer's main thread at 82 to 87% of a core and its `ServiceWorker` thread at 78 to 88%, the
       CPU at 2016 MHz 96% of the time; to try: an ad blocker. YouTube's TV interface serves this
-      video only at 720p30 and takes no quality from a script. On the H313 (6.18.70, 2026-12-22)
-      1080p60 shows 28 to 31 of 60, at 0.79 to 0.84× speed and 96 % CPU, decoded in hardware with 23
-      s buffered: the page's main thread takes 65 to 86 % of a core, its workers 29 to 67 %. 2160p60
-      stalls there.
+      video only at 720p30 and takes no quality from a script.
+- [ ] **YouTube at 4K60 on the H313, in a window and full screen** (High): its engine and display do
+      4K60; the CPU is what runs out. `youtube.py` on 6.18.70 (2026-12-22): 1080p60 shows 28 to 31
+      of 60 at 0.79 to 0.84× speed and 96 % CPU, decoded in hardware with 23 s buffered; 2160p60
+      full screen stalls. Of four cores at 1080p60 the page's main thread takes 65 to 86 % of one
+      and its workers 29 to 67, but Chromium's browser process 39 to 51, its GPU process's main 47
+      to 49, `VizCompositorTh` 21 and labwc 17: work a frame, to be found by `perf` and cut.
 - [ ] **YouTube's full screen takes its full-screen layout**: on the M2 Plus on next2 its button
       fills the screen with the watch page, sidebar beside the video, and Chromium composites the
       video, 25 a second for 1080p60. 👤 Whether a person's click shows the same.
