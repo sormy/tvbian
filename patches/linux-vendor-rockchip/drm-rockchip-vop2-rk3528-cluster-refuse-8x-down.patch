@@ -1,0 +1,27 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] drm/rockchip: vop2: Refuse 8x down on the RK3528's cluster
+
+The RK3528's Cluster0 underruns scaling a plane down exactly 8 times,
+which the plane check allows. On an RK3528 at 2256x1504, 60 frames a
+second, counted by the VOP's interrupts over 12 s plays: 1080p AFBC at
+240x135 underran in 12 of 48 plays, at 242x137 (7.9x) in none of 48;
+4K AFBC at 480x270 in 8 of 12, at 483x272 (7.95x) in none of 6, in
+bursts of up to 2 s.
+
+Allow the RK3528's cluster windows less than 8x down.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+@@ -7688,6 +7688,10 @@
+ 		return 0;
+ 	}
+ 
++	/* the RK3528 cluster underruns at exactly 8x down */
++	if (vop2->version == VOP_VERSION_RK3528 && vop2_cluster_window(win))
++		max_scale = FRAC_16_16(8, 1) - 1;
++
+ 	vp = to_vop2_video_port(crtc);
+ 
+ 	cstate = drm_atomic_get_existing_crtc_state(pstate->state, crtc);

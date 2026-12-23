@@ -21,6 +21,7 @@ to `rockchip-linux/kernel` `develop-6.1`; `packages/kernel/rk35xx-next` applies 
 | `drm-rockchip-vop2-yuv-plane-limited-range-by-default`         | a YUV plane that sets no range read as full range, its levels wrong                       |
 | `drm-rockchip-vop2-writeback-composite-refused`                | RK3528 writeback of the composite output refused: the engine writes none of it            |
 | `drm-rockchip-vop2-blend-none-ignores-pixel-alpha`             | a plane in the "None" blend mode blended by its pixels' alpha                             |
+| `drm-rockchip-vop2-rk3528-cluster-refuse-8x-down`              | RK3528 cluster: exactly 8x down refused, as it underruns; 7.9x still taken                |
 | `drm-rockchip-vop2-rotation-counter-clockwise`                 | rotate-90 and rotate-270 swapped on Cluster windows                                       |
 | `drm-bridge-dw-hdmi-frame-packing`                             | frame-packed 3D: both views' lines, and the 3D InfoFrame to HDMI 2.0 sinks                |
 | `drm-rockchip-tve-unknown-connector`                           | the AV jack, never sensed, seen as connected: the console 720x576 on HDMI                 |
