@@ -334,6 +334,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **Wrong H.264 and lost HEVC pictures on the M20, without a word**: on 6.18.71 with
+      meson-codecs `0091`-`0097` (2026-12-23), H.264 had 5 broken pictures in 1 of 13 runs (145 of
+      150 right in another) and HEVC lost its 6th picture in 1 of 12, no kernel line. Neither codec
+      searches the stream on GXLX2 (each packet's size is given, `codec_h264_g12a.c:795`,
+      `codec_hevc.c:835`), so not VP9's missed header. Next: 40 runs each on 6.18.70, on `0091`
+      alone and on today's kernel, to tell old from new.
 - [ ] **meson-vdec's REQBUFS warned once in the page allocator at 4K**: on the M20, 6.18.70
       (2026-12-22), mpv playing 4K through VA near the end of the desktop suite: one WARNING at
       `mm/page_alloc.c:5387` from `vdec_reqbufs`, then `dma alloc of size 8355840 failed` at 30784
