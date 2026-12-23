@@ -103,6 +103,7 @@ SHIPPED_HWDEC, SHIPPED_VO = "vaapi", "dmabuf-wayland"
 # the decoder playbin builds, as tvb-va-driver ranks them: its own, or on meson GStreamer's V4L2
 GST_DECODER = re.compile(r"\b(va|v4l2)[a-z0-9]*dec\d+\b")
 MESON_DECODER = Path("/sys/bus/platform/drivers/meson-vdec")
+MPP = Path("/dev/mpp_service")  # Rockchip's decoders
 # one clip a codec: the decoder picked does not change with the size
 GST_CLIPS = "*-1080p60.mp4"
 # tvb-va-driver's link to the node its engines' VA driver opens
@@ -723,20 +724,28 @@ def lines_off(picture: Capture, plane: VideoPlane) -> list[float]:
     return [(got - want) / screen_rows for got, want in zip(borders, wanted)]
 
 
-def lines_picture(live: Live, clip: Path) -> Line:
-    """A 4K picture is shown from its first line to its last, wherever its decoder begins it."""
-    key = "live.picture.lines"
-    with live.running(["mpv", "--fs", "--loop", "--ao=null", str(clip)]):
-        wait_for(lambda: video_shown().compressed)
-        time.sleep(PICTURE_SETTLE_S)
-        plane, shown, picture = shown_plane(), video_shown(), capture(live.display)
+def lines_verdict(live: Live) -> str:
+    """Only an AFBC picture begins lower than its buffer: linear proves nothing where MPP decodes."""
+    wait_for(lambda: video_shown().compressed)
+    time.sleep(PICTURE_SETTLE_S)
+    plane, shown, picture = shown_plane(), video_shown(), capture(live.display)
     if plane is None or picture is None:
-        return key, "failed: the video is not on a plane"
+        return "failed: the video is not on a plane"
     off = lines_off(picture, plane)
     if not off:
-        return key, f"failed: {shown}, a band is not in sight"
-    verdict = "pass" if max(abs(lines) for lines in off) < OFF_LINES_MAX else "failed"
-    return key, f"{verdict}: {shown}, its borders {off[0]:+.1f} and {off[1]:+.1f} lines off"
+        return f"failed: {shown}, a band is not in sight"
+    in_place = max(abs(lines) for lines in off) < OFF_LINES_MAX
+    verdict = "pass" if in_place and (shown.compressed or not MPP.exists()) else "failed"
+    return f"{verdict}: {shown}, its borders {off[0]:+.1f} and {off[1]:+.1f} lines off"
+
+
+def lines_pictures(live: Live, clip: Path) -> Iterator[Line]:
+    """A 4K picture is shown from its first line to its last, wherever its decoder begins it."""
+    with live.running(["mpv", "--fs", "--loop", "--ao=null", str(clip)]):
+        yield "live.picture.lines", lines_verdict(live)
+    layout = PAGE_LAYOUTS["page"]
+    with browser_page(live, PAGE.replace("LAYOUT", layout).replace("CLIP", clip.as_uri())):
+        yield "live.picture.page.lines", lines_verdict(live)
 
 
 def mpv_pictures(live: Live, clip: Path, scale: str) -> Iterator[Line]:
@@ -868,7 +877,7 @@ def live_picture(live: Live, clips: Path) -> Iterator[Line]:
             yield from mpv_pictures(live, clips / QUADRANTS, scale)
             if scale == PICTURE_SCALES[0]:
                 yield ramp_picture(live, clips / RAMP)
-                yield lines_picture(live, clips / BANDS)
+                yield from lines_pictures(live, clips / BANDS)
                 yield from browser_pictures(live, clips / QUADRANTS)
     finally:
         live.run([*rescale, str(head["scale"])])
