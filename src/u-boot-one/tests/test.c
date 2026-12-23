@@ -9,11 +9,12 @@
 
 #define BASE 0x0a000000
 #define TABLE_OFFSET 0x1000
-#define MIDR_A53_R0P4 0x410fd034
-#define MIDR_A53_R1P1 0x411fd031
-#define MIDR_A55 0x412fd050
+#define MIDR_A53 0x4100d030
+#define MIDR_A55 0x4100d050
+#define MIDR_A35 0x4100d040
 #define CBAR_RK3528 0xfed00000
 #define CBAR_OTHER 0xff810000
+#define SOCS 5
 #define TEXT_BASE 0x800000
 #define BL31_ENTRY 0x40000
 #define BL31_SRAM 0xfe48d000
@@ -73,9 +74,12 @@ static void make_bl31(void)
 	bl31_size = at;
 }
 
-static struct input rk3528(uint64_t cbar, uint64_t text_base)
+static const struct key RK3528 = { MIDR_A53, 0, CBAR_RK3528, ANY };
+static const char *const socs[SOCS] = { "rk3528", "rk3399", "rk3328", "rk3568", "rk3588" };
+
+static struct input route_for(struct key key, uint64_t text_base)
 {
-	struct input input = { .midr = MIDR_A53_R0P4, .cbar = cbar };
+	struct input input = { .key = key };
 
 	CHECK(!add_bl31(&input, bl31, bl31_size));
 	CHECK(!add_u_boot(&input, nodtb, NODTB_SIZE, dtb, sizeof(dtb), text_base));
@@ -93,7 +97,7 @@ static const struct table *packed(const struct input *inputs, uint32_t count, ui
 
 static void test_one_route(void)
 {
-	struct input input = rk3528(CBAR_RK3528, TEXT_BASE);
+	struct input input = route_for(RK3528, TEXT_BASE);
 	const struct table *table;
 	const struct segment *segment;
 	const uint8_t *data;
@@ -103,8 +107,7 @@ static void test_one_route(void)
 	segment = table_segments(table);
 	CHECK(image[0] == 0x14);
 	CHECK(table->magic == TABLE_MAGIC && table->routes == 1);
-	CHECK(table->route[0].midr == (MIDR_A53_R0P4 & MIDR_CORE_MASK));
-	CHECK(table->route[0].cbar == CBAR_RK3528);
+	CHECK(!memcmp(&table->route[0].key, &RK3528, sizeof(RK3528)));
 	CHECK(table->route[0].bl31_entry == BL31_ENTRY);
 	CHECK(table->route[0].bl33_entry == TEXT_BASE && table->route[0].fdt == TREE);
 	CHECK(table->route[0].segments == 3 && table->route[0].first == 0);
@@ -121,10 +124,12 @@ static void test_one_route(void)
 
 static void test_refusals(void)
 {
-	struct input two[] = { rk3528(CBAR_RK3528, TEXT_BASE), rk3528(CBAR_RK3528, TEXT_BASE) };
-	struct input on_bl31 = rk3528(CBAR_RK3528, BL31_ENTRY);
-	struct input on_atags = rk3528(CBAR_RK3528, ATAGS_START);
-	struct input on_router = rk3528(CBAR_RK3528, BASE + TABLE_OFFSET);
+	struct input two[] = { route_for(RK3528, TEXT_BASE), route_for(RK3528, TEXT_BASE) };
+	struct input wild[] = { route_for(RK3528, TEXT_BASE),
+				route_for((struct key){ MIDR_A53, 0, ANY, ANY }, TEXT_BASE) };
+	struct input on_bl31 = route_for(RK3528, BL31_ENTRY);
+	struct input on_atags = route_for(RK3528, ATAGS_START);
+	struct input on_router = route_for(RK3528, BASE + TABLE_OFFSET);
 	struct input empty = { 0 };
 	uint8_t router[TABLE_OFFSET + 1] = { 0 }, zeros[sizeof(Elf64_Ehdr)] = { 0 }, *image;
 	size_t size;
@@ -132,7 +137,8 @@ static void test_refusals(void)
 	REFUSES(pack(router, sizeof(router), BASE, TABLE_OFFSET, two, 1, &image, &size),
 		"its table starts");
 	REFUSES(pack(router, 1, BASE, TABLE_OFFSET + 1, two, 1, &image, &size), "not 8-aligned");
-	REFUSES(pack(router, 1, BASE, TABLE_OFFSET, two, 2, &image, &size), "share a MIDR and CBAR");
+	REFUSES(pack(router, 1, BASE, TABLE_OFFSET, two, 2, &image, &size), "match two routes");
+	REFUSES(pack(router, 1, BASE, TABLE_OFFSET, wild, 2, &image, &size), "match two routes");
 	REFUSES(pack(router, 1, BASE, TABLE_OFFSET, &on_bl31, 1, &image, &size), "overlaps");
 	REFUSES(pack(router, 1, BASE, TABLE_OFFSET, &on_atags, 1, &image, &size), "overlaps");
 	REFUSES(pack(router, 1, BASE, TABLE_OFFSET, &on_router, 1, &image, &size), "overlaps");
@@ -140,45 +146,67 @@ static void test_refusals(void)
 	REFUSES(add_bl31(&empty, bl31, sizeof(Elf64_Ehdr)), "run past the file");
 }
 
-static void test_config(void)
+static void read_conf(char *conf, size_t size)
 {
 	FILE *file = fopen(CONF, "r");
-	char conf[4096] = { 0 };
-	uint64_t midr = 0, cbar = 0;
 
-	CHECK(file && fread(conf, 1, sizeof(conf) - 1, file) > 0);
+	CHECK(file && fread(conf, 1, size - 1, file) > 0);
 	if (file)
 		fclose(file);
-	CHECK(!find_soc(conf, "rk3528", &midr, &cbar));
-	CHECK(midr == MIDR_A53_R0P4 && cbar == CBAR_RK3528);
-	CHECK(!find_soc("rk3528 0x1 0x2  # a box\n", "rk3528", &midr, &cbar));
-	CHECK(midr == 1 && cbar == 2);
-	REFUSES(find_soc("# rk3399 0x1 0x2\nrk3528 0x1 0x2\n", "rk3399", &midr, &cbar),
+}
+
+static void test_config(void)
+{
+	char conf[4096] = { 0 };
+	struct key key;
+
+	read_conf(conf, sizeof(conf));
+	CHECK(!find_soc(conf, "rk3528", &key));
+	CHECK(!memcmp(&key, &RK3528, sizeof(key)));
+	CHECK(!find_soc("rk3568 0x412fd050 1 - 4  # a box\n", "rk3568", &key));
+	CHECK(key.midr == MIDR_A55 && key.gic == 1 && key.cbar == ANY && key.cluster_cores == 4);
+	REFUSES(find_soc("rk3568 0x412fd050 1 -\n", "rk3568", &key), "not in the SoC config");
+	REFUSES(find_soc("# rk3399 0x1 1 - -\nrk3528 0x1 0 0x2 -\n", "rk3399", &key),
 		"rk3399 is not in the SoC config");
 }
 
+/* every SoC of rockchip.conf packed together, then the chip each would read */
 static void test_lookup(void)
 {
-	struct input inputs[] = { rk3528(CBAR_OTHER, TEXT_BASE), rk3528(CBAR_RK3528, TEXT_BASE) };
-	const uint64_t variants[] = { MIDR_A53_R0P4, MIDR_A53_R1P1 };
-	const uint64_t unknown[][2] = { { MIDR_A53_R0P4, 0xfed10000 },
-					{ MIDR_A55, CBAR_RK3528 },
-					{ MIDR_A55, 0 } };
+	static const struct {
+		struct key chip;
+		int soc;
+	} chips[] = {
+		{ { MIDR_A53, 0, CBAR_RK3528, 0 }, 0 },
+		{ { MIDR_A53, 1, 0xfee00000, 0 }, 1 },
+		{ { MIDR_A53, 0, 0xff800000, 0 }, 2 },
+		{ { MIDR_A55, 1, 0, 4 }, 3 },
+		{ { MIDR_A55, 1, 0, 8 }, 4 },
+		{ { MIDR_A53, 0, 0xfe900000, 0 }, -1 },
+		{ { MIDR_A53, 0, CBAR_OTHER, 0 }, -1 },
+		{ { MIDR_A55, 1, 0, 6 }, -1 },
+		{ { MIDR_A55, 0, 0, 4 }, -1 },
+		{ { MIDR_A35, 0, 0, 0 }, -1 },
+	};
+	char conf[4096] = { 0 };
+	struct input inputs[SOCS];
 	const struct route *route;
 	struct table *table;
 	uint8_t *image;
 	size_t i;
 
-	table = (struct table *)packed(inputs, 2, &image);
-	for (i = 0; i < sizeof(variants) / sizeof(variants[0]); i++) {
-		route = find_route(table, variants[i], CBAR_RK3528);
-		CHECK(route == &table->route[1]);
-		CHECK(route && table_segments(table)[route->first].load == BL31_ENTRY);
+	read_conf(conf, sizeof(conf));
+	for (i = 0; i < SOCS; i++) {
+		CHECK(!find_soc(conf, socs[i], &inputs[i].key));
+		inputs[i] = route_for(inputs[i].key, TEXT_BASE);
 	}
-	for (i = 0; i < sizeof(unknown) / sizeof(unknown[0]); i++)
-		CHECK(!find_route(table, unknown[i][0], unknown[i][1]));
+	table = (struct table *)packed(inputs, SOCS, &image);
+	for (i = 0; i < sizeof(chips) / sizeof(chips[0]); i++) {
+		route = find_route(table, &chips[i].chip);
+		CHECK(chips[i].soc < 0 ? !route : route == &table->route[chips[i].soc]);
+	}
 	table->magic = 0;
-	CHECK(!find_route(table, MIDR_A53_R0P4, CBAR_RK3528));
+	CHECK(!find_route(table, &chips[0].chip));
 	free(image);
 }
 

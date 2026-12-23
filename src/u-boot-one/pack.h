@@ -5,6 +5,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "table.h"
 
 #define MAX_SEGMENTS 8
 #define ATAGS_START 0x1fe000 /* what the box's own loader left for BL31 and U-Boot */
@@ -17,8 +18,7 @@ struct blob {
 };
 
 struct input {
-	uint64_t midr;
-	uint64_t cbar;
+	struct key key;
 	uint64_t bl31_entry;
 	uint64_t bl33_entry;
 	uint64_t fdt;
@@ -27,7 +27,7 @@ struct input {
 };
 
 /* Each returns 0, or what is wrong */
-const char *find_soc(const char *conf, const char *soc, uint64_t *midr, uint64_t *cbar);
+const char *find_soc(const char *conf, const char *soc, struct key *key);
 const char *add_bl31(struct input *input, const uint8_t *elf, size_t size);
 const char *add_u_boot(struct input *input, const uint8_t *nodtb, size_t nodtb_size,
 		       const uint8_t *dtb, size_t dtb_size, uint64_t text_base);

@@ -44,9 +44,9 @@ $(O)/router.elf: $(addprefix $(SRC)/,start.S router.c route.c table.h router.lds
 	@mkdir -p $(O)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(addprefix $(SRC)/,start.S router.c route.c)
 
-$(O)/pack: $(addprefix $(SRC)/,main.c pack.c pack.h table.h)
+$(O)/pack: $(addprefix $(SRC)/,main.c pack.c route.c pack.h table.h)
 	@mkdir -p $(O)
-	$(HOSTCC) $(HOST_CFLAGS) -o $@ $(addprefix $(SRC)/,main.c pack.c)
+	$(HOSTCC) $(HOST_CFLAGS) -o $@ $(addprefix $(SRC)/,main.c pack.c route.c)
 
 $(O)/test: $(addprefix $(SRC)/,tests/test.c pack.c route.c pack.h table.h rockchip.conf)
 	@mkdir -p $(O)
@@ -60,7 +60,7 @@ rockchip.itb: $(O)/rockchip.itb
 $(O)/rockchip.itb: $(O)/router.bin $(O)/pack $(SRC)/rockchip.conf $(SRC)/rockchip.its
 	@test -n "$(UBOOT)" && test -n "$(RKBIN)" || \
 	  { echo "rockchip.itb needs UBOOT=<U-Boot tree> RKBIN=<rkbin checkout>"; exit 1; }
-	$(SOCS) | while read soc midr cbar defconfig bl31; do \
+	$(SOCS) | while read soc midr gic cbar cores defconfig bl31; do \
 	  o=$(O)/$$soc; \
 	  $(MAKE) -C $(UBOOT) O=$$o $$defconfig && \
 	  for c in $(CONFIGS); do $(UBOOT)/scripts/config --file $$o/.config --enable $$c; done && \
@@ -74,7 +74,7 @@ $(O)/rockchip.itb: $(O)/router.bin $(O)/pack $(SRC)/rockchip.conf $(SRC)/rockchi
 	  $(MAKE) -C $(UBOOT) O=$$o BL31=$(RKBIN)/$$bl31 BINMAN_ALLOW_MISSING=1 || exit 1; \
 	done
 	$(O)/pack $(O)/router.bin $(ROUTER_BASE) $(TABLE_OFFSET) $(SRC)/rockchip.conf $(O)/router.img \
-	  $$($(SOCS) | while read soc midr cbar defconfig bl31; do \
+	  $$($(SOCS) | while read soc midr gic cbar cores defconfig bl31; do \
 	    echo $$soc,$(RKBIN)/$$bl31,$(O)/$$soc/u-boot-nodtb.bin,$(O)/$$soc/u-boot.dtb,$$(\
 	      sed -n 's/^CONFIG_TEXT_BASE=//p' $(O)/$$soc/.config); done)
 	cp $(O)/$$($(SOCS) | head -1 | cut -d' ' -f1)/u-boot.dtb $(O)/spl.dtb

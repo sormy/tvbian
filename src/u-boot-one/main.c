@@ -67,7 +67,7 @@ int main(int argc, char **argv)
 				die(USAGE);
 		if (rest)
 			die(USAGE);
-		check(find_soc(conf, field[0], &inputs[i].midr, &inputs[i].cbar));
+		check(find_soc(conf, field[0], &inputs[i].key));
 		data = read_file(field[1], &size);
 		check(add_bl31(&inputs[i], data, size));
 		data = read_file(field[2], &size);

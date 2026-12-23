@@ -5,10 +5,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include "pack.h"
-#include "table.h"
 
 #define ALIGN 8
 #define TEXT 256
+#define ANY_FIELD "-"
 
 static char error[TEXT];
 
@@ -32,17 +32,23 @@ static int overlaps(uint64_t start, uint64_t end, uint64_t other_start, uint64_t
 	return start < other_end && other_start < end;
 }
 
-/* rockchip.conf: soc, midr and cbar a row; # starts a comment */
-const char *find_soc(const char *conf, const char *soc, uint64_t *midr, uint64_t *cbar)
+static uint64_t field(const char *text)
+{
+	return strcmp(text, ANY_FIELD) ? strtoull(text, 0, 0) : ANY;
+}
+
+/* rockchip.conf: soc, midr, gic, cbar and cluster cores a row; # starts a comment */
+const char *find_soc(const char *conf, const char *soc, struct key *key)
 {
 	char *copy = strdup(conf), *rest, *line;
-	char name[TEXT], m[TEXT], c[TEXT];
+	char name[TEXT], midr[TEXT], gic[TEXT], cbar[TEXT], cores[TEXT];
 
 	for (line = strtok_r(copy, "\n", &rest); line; line = strtok_r(0, "\n", &rest)) {
 		line[strcspn(line, "#")] = 0;
-		if (sscanf(line, "%255s %255s %255s", name, m, c) == 3 && !strcmp(name, soc)) {
-			*midr = strtoull(m, 0, 0);
-			*cbar = strtoull(c, 0, 0);
+		if (sscanf(line, "%255s %255s %255s %255s %255s", name, midr, gic, cbar,
+			   cores) == 5 && !strcmp(name, soc)) {
+			*key = (struct key){ strtoull(midr, 0, 0) & MIDR_CORE_MASK, field(gic),
+					     field(cbar), field(cores) };
 			free(copy);
 			return 0;
 		}
@@ -147,9 +153,8 @@ const char *pack(const uint8_t *router, size_t router_size, uint64_t base, uint6
 			    (unsigned long long)table_offset);
 	for (i = 0; i < count; i++) {
 		for (j = 0; j < i; j++)
-			if ((inputs[j].midr & MIDR_CORE_MASK) == (inputs[i].midr & MIDR_CORE_MASK) &&
-			    inputs[j].cbar == inputs[i].cbar)
-				return fail("two routes share a MIDR and CBAR");
+			if (keys_overlap(&inputs[j].key, &inputs[i].key))
+				return fail("one chip would match two routes");
 		for (j = 0; j < inputs[i].segments; j++)
 			data_size += align(inputs[i].segment[j].size);
 		segments += inputs[i].segments;
@@ -172,9 +177,8 @@ const char *pack(const uint8_t *router, size_t router_size, uint64_t base, uint6
 		const struct input *input = &inputs[i];
 
 		table->route[i] = (struct route){
-			.midr = input->midr & MIDR_CORE_MASK,
+			.key = input->key,
 			.segments = input->segments,
-			.cbar = input->cbar,
 			.bl31_entry = input->bl31_entry,
 			.bl33_entry = input->bl33_entry,
 			.fdt = input->fdt,

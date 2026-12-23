@@ -21,18 +21,19 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       step that needs the DDR init reads it from that idbloader, never from the image. First probed
       from an RK3528 box whose eMMC is still stock; the 3518's holds TVBian (worklog, 2026-12-20).
 - [ ] **Boot the Rockchip router on the 3518**: `src/u-boot-one`, the FIT's only firmware, started
-      by the box's own SPL as its BL31. It picks the SoC by the boot core's `MIDR_EL1` and the GIC
-      base in `CBAR_EL1`, copies that SoC's BL31 and U-Boot out of its table, and starts that BL31;
-      an unknown SoC parks it, and the box boots its eMMC once the card is out. Built and checked on
-      the host, RK3528 its only row; each SoC added is a row in `src/u-boot-one/rockchip.conf`, its
-      two registers read on a box of it. Whether the Cortex-A55 has `CBAR_EL1` is unchecked: the
-      router reads it only on an A53 for now, so the RK356x and RK3588 park.
-- [ ] **`u-boot-one` routes every 64-bit Rockchip SoC**, the owner's ask 2026-12-23: mainline has
-      generic defconfigs for the RK3328, RK3399, RK3568 (RK3566 too), RK3576 and RK3588, and rkbin a
-      BL31 for each. Waits on the owner: how the router tells A55 SoCs apart (an A55 has no
-      `CBAR_EL1`; its DSU's `CLUSTERCFR_EL1` can), whether a row whose registers were not read on a
-      box goes in, and whether boxes whose factory loader loads `trust.img` and `uboot.img`, not a
-      FIT, get a card. The RK32xx are out, 32-bit (the owner, 2026-12-23).
+      by the box's own SPL as its BL31. It picks the SoC by what the boot core reads (`MIDR_EL1`,
+      the GIC field of `ID_AA64PFR0_EL1`, an A53's `CBAR_EL1`, an A55's cluster core count), copies
+      that SoC's BL31 and U-Boot out of its table, and starts that BL31; an unknown SoC parks it,
+      and the box boots its eMMC once the card is out. Built and checked on the host. The RK3528's
+      row was read on a box; the RK3328's, RK3399's, RK3568's and RK3588's are guessed from public
+      data.
+- [ ] **⚡ The Rockchip FIT fits its card slot**: five routes make it 5.1 MiB, and the vendor SPL's
+      second copy starts 2 MiB after the first, where `image/unified.sh` writes it over the first's
+      tail. Waits on the owner: one copy, or each route compressed.
+- [ ] **`u-boot-one` for the RK3576, and for boxes whose loader takes no FIT**: the RK3576's DRAM
+      starts at `0x40000000`, where the router's one load address, `0x0a000000`, is not DRAM. RK3328
+      and RK3399 boxes ship the miniloader, which loads `uboot.img` and `trust.img`, not a FIT. The
+      RK32xx are out, 32-bit (the owner, 2026-12-23).
 - [ ] **`./build.sh image unified`, a card for every RK3528 box**: no board's files; the
       `rk35xx-next2` kernel, every radio's firmware, `u-boot-one`'s Rockchip FIT at sectors 16384
       and 20480, the rules blob in `/boot/dtx`, an extlinux entry with no tree line, so it boots the

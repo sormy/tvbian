@@ -441,3 +441,31 @@ another's predicted value, and the packer refuses two equal keys.
 - The RK3328's GIC-400 block starts at `0xff810000`, which CBAR's 256 KiB steps cannot hold; the
   guess is its address rounded down. RK3368, RK3562 (A53) and PX30, RK3308 (A35) have no generic
   U-Boot, so no route.
+
+## 2026-12-23 — the router keys on four values; four guessed rows
+
+The owner's call: the key is MIDR, the GIC field, then CBAR on an A53 or the cluster's core count on
+an A55, and the guessed rows go in. `src/u-boot-one` now reads:
+
+| Value                         | Read on | Register                          |
+| ----------------------------- | ------- | --------------------------------- |
+| implementer and part          | every   | `MIDR_EL1`                        |
+| GIC field `[27:24]`           | every   | `ID_AA64PFR0_EL1`, architectural  |
+| GIC base                      | an A53  | `CBAR_EL1`, `S3_1_C15_C3_0`       |
+| cores in the cluster, `[2:0]` | an A55  | `CLUSTERCFR_EL1`, `S3_0_C15_C3_0` |
+
+- A row's `-` is not compared: the RK3399 is told by its GIC field alone, the A55 SoCs need no CBAR.
+  The packer refuses two rows some chip would match both of, `-` included, and its test packs every
+  row of `rockchip.conf` together.
+- The RK3528's GIC field 0 now rests on two units: the HK1's 6.1.172 dmesg and the 3518's Armbian
+  dmesg (`stock/h96max-3518/armbian-dmesg.txt`) list CPU features and no GIC system register line.
+- **The RK3576 is out of this image**: its DRAM starts at `0x40000000` (U-Boot's `rk3576_common.h`;
+  rkbin's BL31 links at `0x40060000`), and the FIT loads the router at `0x0a000000`, DRAM only where
+  it starts at 0. One FIT has one load address. A todo.
+- rkbin's BL31s fit the table: the RK3568's has 6 load segments, the most, under the 8 a route takes
+  with U-Boot. The RK3328 takes `rk322xh_bl31_v1.49.elf`.
+- **Five routes make a 5.1 MiB FIT, past its 2 MiB slot.** The build: `Data Size: 5245144 Bytes` for
+  the router image. The vendor SPL tries a second copy `SPL_FIT_IMAGE_KB` (2048) after the first
+  (`common/spl/spl_fit.c`, `spl_load_simple_fit`), and `image/unified.sh` writes the two copies 4096
+  sectors apart with no size check: the second overwrites the first's tail. With RK3528 alone the
+  FIT fit its slot.

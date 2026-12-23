@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0+
 /*
  * Started at EL3 by the box's own SPL as if it were BL31: starts the BL31 and U-Boot packed for the
- * SoC whose core (MIDR_EL1) and GIC base (CBAR_EL1) it runs on, or parks.
+ * SoC whose core (MIDR_EL1), GIC CPU interface (ID_AA64PFR0_EL1), GIC base (an A53's CBAR_EL1) and
+ * cluster (an A55's DSU CLUSTERCFR_EL1) it runs on, or parks.
  */
 #include "table.h"
 
@@ -15,6 +16,10 @@
 #define SPSR_EL2H_MASKED 0x3c9
 #define MPIDR_AFFINITY 0xffff
 #define MIDR_CORTEX_A53 0x4100d030
+#define MIDR_CORTEX_A55 0x4100d050
+#define PFR0_GIC_SHIFT 24
+#define PFR0_GIC_MASK 0xf
+#define CLUSTERCFR_CORES_MASK 0x7 /* the number of cores, less one */
 #define WORD 8
 
 #define TABLE ((const struct table *)(ROUTER_BASE + TABLE_OFFSET))
@@ -60,17 +65,35 @@ static uint64_t read_midr(void)
 	uint64_t midr;
 
 	asm volatile("mrs %0, midr_el1" : "=r"(midr));
-	return midr;
+	return midr & MIDR_CORE_MASK;
 }
 
-/* CBAR_EL1 is implementation defined: read only on a core known to have it */
+static uint64_t read_gic(void)
+{
+	uint64_t pfr0;
+
+	asm volatile("mrs %0, id_aa64pfr0_el1" : "=r"(pfr0));
+	return (pfr0 >> PFR0_GIC_SHIFT) & PFR0_GIC_MASK;
+}
+
+/* CBAR_EL1 and CLUSTERCFR_EL1 are implementation defined: each read only on the core that has it */
 static uint64_t read_cbar(uint64_t midr)
 {
 	uint64_t cbar = 0;
 
-	if ((midr & MIDR_CORE_MASK) == MIDR_CORTEX_A53)
+	if (midr == MIDR_CORTEX_A53)
 		asm volatile("mrs %0, s3_1_c15_c3_0" : "=r"(cbar));
 	return cbar;
+}
+
+static uint64_t read_cluster_cores(uint64_t midr)
+{
+	uint64_t clustercfr;
+
+	if (midr != MIDR_CORTEX_A55)
+		return 0;
+	asm volatile("mrs %0, s3_0_c15_c3_0" : "=r"(clustercfr));
+	return (clustercfr & CLUSTERCFR_CORES_MASK) + 1;
 }
 
 static uint64_t read_mpidr(void)
@@ -103,7 +126,8 @@ static void __attribute__((noreturn)) park(void)
 void route(void)
 {
 	uint64_t midr = read_midr();
-	const struct route *route = find_route(TABLE, midr, read_cbar(midr));
+	const struct key chip = { midr, read_gic(), read_cbar(midr), read_cluster_cores(midr) };
+	const struct route *route = find_route(TABLE, &chip);
 	const struct segment *segment;
 	uint32_t i;
 
