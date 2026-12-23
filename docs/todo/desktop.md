@@ -108,12 +108,18 @@ The order to a desk worth announcing, each step done before the next:
       plane.
 - [ ] ⚡ **The picture test on the M20** (Low): `desktop.py` reads a video on its plane by the
       display's writeback, right on the 3518D; the M20 has no writeback yet.
-- [ ] **4K60 on the M20 in the decoder's own compression** (High): mpv in the desktop drops none in
-      HEVC and VP9 once it has switched to it, 3 to 4 s into a play, a hard HEVC clip too with the
-      desktop's plane off behind the video, 250 with it on (6.18.70, 2026-12-23). Written and in
-      review: the VA driver, labwc and mpv. It waits for the kernel to keep a picture's memory while
-      a screen shows it (`meson-codecs/0091`). Then: the first seconds, 68 to 140 dropped, and the
-      moment of black on leaving full screen, as the GPU cannot draw these pictures.
+- [ ] **4K60 on the M20 in the decoder's own compression** (High): in mpv in the desktop none
+      dropped after the first 3 s in HEVC and VP9, a hard clip too, and no wrong picture through
+      seeks, size switches and closing, on a 6.18.71 whose decoder keeps a picture's memory in its
+      buffer (`meson-codecs/0091`, 2026-12-23); 143 of the readings were wrong on 6.18.70. To land:
+      that kernel, the VA driver, labwc and mpv in review, and more CMA: at 512 MB the decoder gets
+      18 of 22 buffers, at 640 all, 140 MB left. Before: 10-bit and a 3840x2160 desktop measured,
+      and Chromium in what is left of 2 GB.
+- [ ] **A 4K video stays in sight on leaving full screen** (High): black for 3.5 s where its window
+      is larger than the screen, as mpv's is for 4K, in AFBC on the H313 and in FBC on the M20
+      (2026-12-23). A labwc patch that shows the part in sight on the plane is in review.
+- [ ] **A screenshot holds a video in the M20's own compression** (Low): the GPU cannot read it; it
+      waits on the display's writeback (`amlogic.md`).
 - [ ] **H.264 4K30 on the M20 as good as before its copy went** (Medium): mpv drops 143 to 150
       frames after 3 s, 52 to 114 with the copy (6.18.70, 2026-12-23), HEVC and VP9 none. The
       decoder makes 25 a second of that clip; the plane's reads probably slow it further. Next: the
@@ -364,9 +370,9 @@ decoder driver or in the VA driver.
       the first 25 s of a play show 26 to 53, with a dip to 33 after 10 s while the CPU has 1.6
       cores to spare, its cause unknown.
 - [ ] **A paused video keeps its plane through a screen capture** (Medium): in Chromium an AFBC or
-      4K video loses it once a capture ends, black: 4 of 10 on the H313, 1 of 12 with labwc's sooner
-      retry, in review (2026-12-23). Without a capture 3 of 30 on the M2 Plus that morning, none of
-      154 since.
+      4K video loses it once a capture ends, black: 4 of 10 on the H313, 3 of 34 with labwc's sooner
+      retry (`eeef268e`), none of them a refused plane, so not its cure (2026-12-23). Without a
+      capture 3 of 30 on the M2 Plus that morning, none of 154 since.
 - [ ] 👤 **The M2 Plus's desktop with a hardware pointer** (Low): `art`'s
       `~/.config/labwc/environment` there, a copy of our settings of 2026-11-23, still has
       `WLR_NO_HARDWARE_CURSORS=1`, so labwc draws the pointer and composes while it shows. If nobody
