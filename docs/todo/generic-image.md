@@ -181,6 +181,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **The unified image's first FIT fails its hash on the 3518**: the factory SPL read the FIT at
+      SD sector `0x4000` with a bad sha256 on its `router` node and booted the copy at `0x5000` (one
+      cold boot, the JC1S5 card, `tvbian-unified-trixie-2026-12-23`, 2026-12-23). Next: the card's
+      sectors `0x4000` on against the image's, to tell a bad write or read from a FIT the SPL cannot
+      check.
 - [ ] **The remote in U-Boot, once the image boots and installs**: nice to have, not required. A
       menu on HDMI, its trade-offs reviewed first; a held key on the remote that enters the boot
       ROM's loader (maskrom, FEL or Amlogic's burning mode) or boots from USB. Mainline U-Boot has
