@@ -772,11 +772,11 @@ linux/armbian/allwinner/sun55i-a523-cpu-ccu-4-dtsi-cpu-clocks.patch
 linux/armbian/allwinner/sun55i-a523-speedbin-0001-dt-bindings-opp-sun50i-Add-A523-operating-points.patch
 linux/armbian/allwinner/sun55i-a523-speedbin-0002-cpufreq-dt-platdev-Blocklist-Allwinner-A523-family.patch
 linux/armbian/allwinner/sun55i-a523-speedbin-0003-cpufreq-sun50i-Add-A523-support.patch
-linux/armbian/allwinner/sun55i-a523-speedbin-0004-arm64-dts-allwinner-a523-Add-CPU-OPP-tables.patch
 linux/armbian/allwinner/a5e-0002-phy-allwinner-add-a523-usb-phy-config.patch
 linux/armbian/allwinner/a5e-0005-dt-bindings-phy-sun4i-usb-add-a523-third-port.patch
 linux/armbian/allwinner/0903-drv-thermal-sun8i-add-a523-ths0-1-support.patch
 linux/armbian/allwinner/0904-arm64-dts-sun55i-a523-add-thermal-sensors.patch
+linux/armbian/allwinner/sun55i-a523-speedbin-0004-arm64-dts-allwinner-a523-Add-CPU-OPP-tables.patch
 linux/armbian/allwinner/arm64-dts-sun50i-h616-add-the-lcd0-pin-groups.patch
 linux/armbian/allwinner/arm64-dts-sun50i-h616-cpu-opp-update-the-h700-opps.patch
 linux/armbian/allwinner/drm-sun4i-backend-expose-the-hardware-cursor-as-a-cursor-plane.patch
