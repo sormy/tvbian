@@ -87,11 +87,15 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **mpv plays 10-bit VP9 at 4K60 on the RK3528 without drops** (Medium): 316 of 600 dropped (the
       3518D, 6.1.172, 2026-12-23): in `NV15` the engine decodes 55 a second. HEVC at 4K60, and both
       at 1080p60 and 4K30, drop none, in 10 bits on the plane. Next: `YU10`, the same in AFBC.
-- [ ] **The 3518D holds through 10-bit video** (High): it went silent for 11 minutes on the fourth
-      10-bit clip in a row, and again in a test on 2026-12-23 (6.1.172, builds of ours unshipped).
-      The second time its memory ran out: 1.6 GB free fell to 30 MB in some 20 s, the box alive but
-      starved, so no watchdog. What takes it is not known, nor whether the first was the same. Next:
-      the same clip with every buffer counted.
+- [ ] **The 3518D holds through 10-bit video** (Low): it went silent once for 11 minutes, on the
+      fourth 10-bit clip in a row (6.1.172, builds of ours unshipped, 2026-12-23); 70 more plays,
+      750 times the plane on and off a size and four boots were clean. The cause is not known. Two
+      resets that day under a test build were its own memory leak, 230 MB a second, never committed;
+      one more, about 11:13 with nothing playing, is not explained. Closed by a night of the same
+      rounds.
+- [ ] **No video client takes a box's whole memory** (Medium): our VA driver sets no limit on the
+      buffers it hands out, so a client that never gives them back starves the box within 20 s, and
+      the watchdog doesn't see it. Next: a limit per process, a refused surface beyond it.
 - [ ] **A stream's or a player's first question answered in 10 bits on mainline** (Low): `rkvdec`
       still names P010 for a surface with no picture yet, so mpv would narrow 10-bit video there.
 - [ ] **10-bit video plays in Chromium in hardware, in 10 bits** (High): on the 3518D (2026-12-23)
