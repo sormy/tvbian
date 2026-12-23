@@ -35,7 +35,7 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       | Needs                     | Kernel                                            | User space                                  |
       | ------------------------- | ------------------------------------------------- | ------------------------------------------- |
       | 4K60 on the M20 | `meson-codecs/0091`, in on 6.18 and 7.3; `cma=768M` in its board package | `tvb-va-driver`, labwc, wlroots, mpv: in |
-      | VP9 on the M20, YouTube's too | `0092`, `0093`: written, to test; the skipped header: to come | `tvb-va-driver`, its header to come |
+      | VP9 on the M20, YouTube's too | `0092` to `0094`, `0096`, `0097`: one of its streams right, the page not yet, nor two hidden frames in a row | `tvb-va-driver`, its header to come |
       | No black beside a video   | VOP2's line-buffer check, in on 6.1, 6.12 and 7.3 | none                                        |
       | Video in Chromium         | none                                              | `chromium-gles2`, Mesa, `tvb-va-driver`, labwc and wlroots |
 

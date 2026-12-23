@@ -379,11 +379,13 @@ decoder driver or in the VA driver.
       the first after a session's start, single pictures came in NV12 every tenth of a second or so
       (6.18.70, 2026-12-23). The cause is unknown.
 - [ ] **YouTube in Chromium shows a right picture on the M20** (High): smeared colour and scattered
-      blocks until the next key frame, on the released 6.18.70 as on 6.18.71 (2026-12-23). The
-      kernel's decoder skips a frame's header now and then: of 14 runs of the page's bytes without
-      our driver the 7 wrong ones each had one or two too few, the 7 right ones none. Its fix is the
-      kernel's (`amlogic.md`); done is 40 clean runs, then the page by picture. Our VA driver no
-      longer drains a late decoder in mid-stream, which broke it as well.
+      blocks in the first seconds of a play, until a key frame or YouTube's reload, on the released
+      6.18.70 as on 6.18.71 (2026-12-23). One cause is known and cured in the kernel, not released:
+      the decoder skipped a frame's header, and with `meson-codecs/0097` the 1280x720 bytes of one
+      play come right in 40 runs of 40, 7 of 14 before. The page still breaks there, 2 plays of 3,
+      from the first picture on: its edge at 52.5 % of the width is the tile split of 854x480. Next:
+      the bytes of a broken play. Our VA driver no longer drains a late decoder in mid-stream, which
+      broke it as well.
 - [ ] **4K 10-bit HEVC on a plane on the M20** (Medium): mpv gets it as P010, it is narrowed to NV12
       by the CPU and drawn by the GPU, some 150 frames dropped in 14 s (6.18.71, 2026-12-23). The
       decoder's 10-bit FBC plays on the plane at 4K60 without a missed refresh, its greys right by
