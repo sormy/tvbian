@@ -329,12 +329,14 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       `browser.py`'s 90 s load, `youtube.py`'s 60 and 90 s) scaled from a clean run or measured.
 - [ ] **Other distributions' kernels as packages**: Ophub's, Armbian's, LibreELEC's and CoreELEC's
       kernels offered beside ours, their binaries as they ship them, not rebuilt (the owner's ask of
-      2026-12-23). A new package kind, so its design waits for the owner's review. To settle in it:
-      where each publishes binaries (Armbian's apt `linux-image-*` debs, Ophub's release tarballs,
-      LibreELEC's and CoreELEC's kernels inside their system images, which ship no debs); which tree
-      boots each (theirs, or our board's); and what of ours no such kernel carries, as our
-      out-of-tree Wi-Fi modules are built per kernel. Each tested on every board through the
-      regression, its gaps against ours written in the board's `board.md`.
+      2026-12-23): a distribution that supports boards generically gives people a choice, and a box
+      ours doesn't yet serve may boot on theirs (`generic-image.md`). A new package kind, so its
+      design waits for the owner's review. To settle in it: where each publishes binaries (Armbian's
+      apt `linux-image-*` debs, Ophub's release tarballs, LibreELEC's and CoreELEC's kernels inside
+      their system images, which ship no debs); which tree boots each (theirs, or our board's); and
+      what of ours no such kernel carries, as our out-of-tree Wi-Fi modules are built per kernel.
+      Each tested on every board through the regression, its gaps against ours written in the
+      board's `board.md`.
 
 ## Bigger todos
 
