@@ -439,7 +439,7 @@ decoder driver or in the VA driver.
       0.4 tells the GPU's thread of each picture, and a second thread takes 2.7 to pass messages. A
       bare page shows the same clip at 58.4 of 60, full screen with sound off, the box 49 % busy
       (2026-12-23): Chromium has room, YouTube's page takes it. Ours to cut there, in per cent of a
-      core: sound 27, labwc 19, of it about 4 to bind and unbind the GL context a buffer, the VA
+      core: sound 27, labwc 19, of it about 5 to bind and unbind the GL context a buffer, the VA
       driver 4. Next: those three, then YouTube again.
 - [ ] **YouTube's full screen takes its full-screen layout**: on the M2 Plus on next2 its button
       fills the screen with the watch page, sidebar beside the video, and Chromium composites the
