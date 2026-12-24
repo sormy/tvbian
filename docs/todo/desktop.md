@@ -139,9 +139,12 @@ The order to a desk worth announcing, each step done before the next:
       its plane and `TVB_VA_RESTARTS=0`, two plays stood still for 14 and 20 s of 75, in five or six
       stops of 2 to 9 s (2026-12-24). The clock stands with film in the buffer, in most of them the
       player says "playing", and no decoder error falls. Linear pictures are worse: 28 s of film in
-      75, 340 to 400 MB left, 68 to 79 MB of swap. Next: the pictures decoded during each stop
-      (`build/tmp/desktop/ytf/ytbuf.py` prints them), and the CPU's clock beside them, which
-      `step_wise` takes down to 600 of 1344 MHz at 68 C; again once the cooling is decided.
+      75, 340 to 400 MB left, 68 to 79 MB of swap. The CPU's clock falls to 600 of 1344 MHz, not by
+      the heat: 4K60 plays at 64 to 69 °C, under the 70 °C trip its coolers act on, alike under
+      `step_wise` and `power_allocator`. That leaves the `ondemand` governor. Next, once the
+      decoder's restart is repaired: the same plays by turns under `performance` and `ondemand`,
+      with the pictures decoded during each stop (`build/tmp/desktop/ytf/ytbuf.py` prints them) and
+      the CPU's clock beside them.
 - [ ] **A stream of open groups plays through Chromium's buffer on a 2 GB box** (Low): there
       Chromium holds about 30 MB of a page's streamed video and refuses more. A refusal at a key
       frame of an open group loses the three pictures shown before it, at 30 a second a hole of 0.1
