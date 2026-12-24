@@ -509,17 +509,12 @@ decoder driver or in the VA driver.
       within some 9 to 34 ms of the hung job's start, in the fourth two unmaps came 250 ms into its
       life. It is no hang: with panfrost's limit at 5000 ms in place of 500 all 4,468 jobs of two
       runs ended, twelve of them after 582 to 767 ms, where a run at 500 had 9 timeouts (6.18.71
-      debug, 2026-12-23). The limit throws away a frame nearly done and resets the GPU. Next:
-      `drm-panfrost-raise-the-job-timeout-to-5-seconds` (`patches/linux/tvbian/common/`, in
-      `sunxi64`, `meson64` and edge) through an evening's plays on the H313 without a timeout, then
-      sent upstream; then what Chromium draws for over half a second in the frame that uncovers the
-      page. Uncommitted in the checkout: the patch, its `7.3/` copy, their two rows in that folder's
-      `README.md`, and its lines in `sunxi64`'s and `meson64`'s series; edge's series takes the
-      `7.3/` line at its landing. No kernel built carries it yet. The test: an evening of plays on
-      the H313 without a timeout, on a `sunxi64` kernel of `HEAD` plus this patch alone
-      (`TVB_BUILD_DEBUG` unset), and one `meson64` build. Then, on the host, with `git diff` showing
-      those three files hold only its lines: `git add` the two patch files, then
-      `git commit --only -m "drm/panfrost: Raise the job timeout to 5 seconds" -- patches/linux/tvbian/common/drm-panfrost-raise-the-job-timeout-to-5-seconds.patch patches/linux/tvbian/common/7.3/drm-panfrost-raise-the-job-timeout-to-5-seconds.patch patches/linux/tvbian/common/README.md packages/kernel/sunxi64/series packages/kernel/meson64/series`
+      debug, 2026-12-23). The limit throws away a frame nearly done and resets the GPU. The long job
+      is a backlog: Chromium draws the glow's pass each frame, also where nothing reads it, and
+      Mesa's `panfrost_clear` keeps a cleared target's draws in one batch, so 16, 35 and 47 passes
+      ran as one job of 100, 261 and 370 ms (6.18.70, our own page, 2026-12-24); on YouTube's page
+      the job is not measured yet. Next: a clear of the whole target drops the draws before it, in
+      Mesa; the longer limit in `sunxi64`, sent upstream.
 - [ ] **`grim` sees the video of a full-screen page** (Low): on the RK3528 its image is black where
       an AFBC video is, the page's text there; right on the H313, whose video was linear
       (2026-12-23). mpv's AFBC video is solid white in it, in a window too (the M2 Plus,
