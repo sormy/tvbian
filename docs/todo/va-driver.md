@@ -117,6 +117,12 @@ Highest first: a tier, then its items in order of reach.
 
 ### 2. Debian's programs playing on the hardware
 
+- [ ] **A seek into an open H.264 group on the M20 as quick as before** (Low): about 145 ms slower
+      since our VA driver opens a new session at the jump: median 394 ms against 247 in Chromium,
+      248 against 104 in mpv (618j, 2026-12-24). Next: STREAMOFF and STREAMON of the decoder's own
+      queues in the same session; or meson-vdec dropping its references at H.264's end-of-sequence
+      NAL unit, type 10, as the standard has it, which today does nothing there. The second serves
+      FFmpeg's `v4l2m2m` too.
 - [ ] **GStreamer's `va` elements and the speed runs pass on `meson-gxl`**: on the M20 (6.18.68-1,
       stock `meson_vdec`, driver at `f8d6709`) the suite fails `va.gstreamer.h264-refs`, `hevc-odd`,
       `hevc-switch` and the MPEG-2 clips, and `va.speed.hevc` and `vp9`.
