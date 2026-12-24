@@ -1,0 +1,115 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 24 Dec 2026 14:32:37 -0500
+Subject: [PATCH] backend/drm: output layers make way for the cursor's plane
+
+A commit needs the cursor on a plane, as nothing composites it by then,
+but libliftoff takes it for one layer among the others: where the planes
+do not take all, a video or a window may be kept and the cursor left out.
+The commit then fails, and so does each after it while the layers stay
+alike.
+
+Once one has failed for that, have the output layers composited in the
+next, and say so in their accepted field: the compositor draws them from
+the frame after, and the output goes on showing frames.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ backend/drm/libliftoff.c  | 53 +++++++++++++++++++++++++++++++--------
+ include/backend/drm/drm.h |  2 ++
+ 2 files changed, 45 insertions(+), 10 deletions(-)
+
+diff --git a/backend/drm/libliftoff.c b/backend/drm/libliftoff.c
+index 8675936..abc32cb 100644
+--- a/backend/drm/libliftoff.c
++++ b/backend/drm/libliftoff.c
+@@ -427,6 +427,42 @@ static int64_t liftoff_timeout_ns(void) {
+ }
+ #endif
+ 
++static int allocate_planes(struct wlr_drm_crtc *crtc, drmModeAtomicReq *req, uint32_t flags) {
++#if HAVE_LIBLIFTOFF_0_5
++	struct liftoff_output_apply_options options = {
++		.timeout_ns = liftoff_timeout_ns(),
++	};
++	return liftoff_output_apply(crtc->liftoff, req, flags, &options);
++#else
++	return liftoff_output_apply(crtc->liftoff, req, flags);
++#endif
++}
++
++// libliftoff counts the cursor as one layer among the others, but nothing
++// composites it in this commit: once a commit has failed for that, the output
++// layers make way
++static int allocate_planes_with_cursor(const struct wlr_drm_connector_state *state,
++		drmModeAtomicReq *req, uint32_t flags) {
++	struct wlr_drm_crtc *crtc = state->connector->crtc;
++	int cursor = drmModeAtomicGetCursor(req);
++	int ret = allocate_planes(crtc, req, flags);
++	if (ret != 0 || crtc->cursor == NULL || !crtc->liftoff_cursor_left_out ||
++			!liftoff_layer_needs_composition(crtc->cursor->liftoff_layer) ||
++			!(state->base->committed & WLR_OUTPUT_STATE_LAYERS)) {
++		return ret;
++	}
++	for (size_t i = 0; i < state->base->layers_len; i++) {
++		const struct wlr_output_layer_state *layer_state = &state->base->layers[i];
++		if (layer_state->buffer != NULL) {
++			struct wlr_drm_layer *layer =
++				get_drm_layer(state->connector->backend, layer_state->layer);
++			liftoff_layer_set_fb_composited(layer->liftoff);
++		}
++	}
++	drmModeAtomicSetCursor(req, cursor);
++	return allocate_planes(crtc, req, flags);
++}
++
+ static bool commit(struct wlr_drm_backend *drm,
+ 		const struct wlr_drm_device_state *state,
+ 		struct wlr_drm_page_flip *page_flip, uint32_t flags, bool test_only) {
+@@ -472,14 +508,7 @@ static bool commit(struct wlr_drm_backend *drm,
+ 		struct wlr_drm_connector *conn = state->connectors[i].connector;
+ 		struct wlr_drm_crtc *crtc = conn->crtc;
+ 
+-#if HAVE_LIBLIFTOFF_0_5
+-		struct liftoff_output_apply_options options = {
+-			.timeout_ns = liftoff_timeout_ns(),
+-		};
+-		int ret = liftoff_output_apply(crtc->liftoff, req, flags, &options);
+-#else
+-		int ret = liftoff_output_apply(crtc->liftoff, req, flags);
+-#endif
++		int ret = allocate_planes_with_cursor(&state->connectors[i], req, flags);
+ 		if (ret != 0) {
+ 			wlr_drm_conn_log(conn, test_only ? WLR_DEBUG : WLR_ERROR,
+ 				"liftoff_output_apply failed: %s", strerror(-ret));
+@@ -492,8 +521,12 @@ static bool commit(struct wlr_drm_backend *drm,
+ 			goto out;
+ 		}
+ 
+-		if (crtc->cursor &&
+-				liftoff_layer_needs_composition(crtc->cursor->liftoff_layer)) {
++		bool cursor_left_out = crtc->cursor &&
++			liftoff_layer_needs_composition(crtc->cursor->liftoff_layer);
++		if (!test_only) {
++			crtc->liftoff_cursor_left_out = cursor_left_out;
++		}
++		if (cursor_left_out) {
+ 			wlr_drm_conn_log(conn, WLR_DEBUG, "Failed to scan-out cursor plane");
+ 			goto out;
+ 		}
+diff --git a/include/backend/drm/drm.h b/include/backend/drm/drm.h
+index 142da16..d2bb74b 100644
+--- a/include/backend/drm/drm.h
++++ b/include/backend/drm/drm.h
+@@ -61,6 +61,8 @@ struct wlr_drm_crtc {
+ 	struct wlr_drm_lease *lease;
+ 	struct liftoff_output *liftoff;
+ 	struct liftoff_layer *liftoff_composition_layer;
++	// The last commit failed as no plane was left for the cursor
++	bool liftoff_cursor_left_out;
+ 	struct wl_list layers; // wlr_drm_layer.link
+ 
+ 	// Atomic modesetting only
+-- 
+2.56.1
+

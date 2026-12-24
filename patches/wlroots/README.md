@@ -22,6 +22,7 @@ change, so the budget costs little. `packages/desktop/wlroots` rebuilds Debian's
 | `0012` | the composited content left off the display for a commit                    | not sent                       |
 | `0013` | the lines above a picture in an AFBC buffer skipped                         | TVBian only                    |
 | `0014` | the GL context left bound where none was before                             | not sent                       |
+| `0015` | output layers make way where the cursor finds no plane                      | not sent                       |
 
 `0005` lets a video decoded to AFBC, which the Mali-450 cannot sample, reach the plane that reads
 it: without it wlroots drops the buffer at commit, and the surface keeps its previous one. A texture
@@ -81,3 +82,10 @@ unmaps buffers, though a video on a plane is never drawn. Left bound, labwc take
 frame where it took 3.4, the H313 playing 1080p60 full screen in Chromium (6.18.70, 2026-12-23).
 Another renderer's context is still restored, and a renderer made anew after a GPU reset binds its
 own: tried on the H313 by a preloaded library that reports the reset, as Mesa reports none there.
+
+`0015`: wlroots cannot commit while the cursor has no plane, and libliftoff takes the cursor for one
+layer among the others. Where the planes do not take all, each frame was given up. After one such
+frame the output layers are composited in the next commit and told so, and it goes out. With the
+cursor refused a plane on purpose as long as a video holds one, the M2 Plus showed no frame in 2 s,
+and shows the first after 33 to 75 ms with the patch, 10 rounds each; refused once, no frame is lost
+either way (6.1.172, labwc `0010`, 2026-12-24).
