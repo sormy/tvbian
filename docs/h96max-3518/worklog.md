@@ -3503,3 +3503,28 @@ every boot cold by the strip, console through the FTDI on the M2 Plus.
 - Recovered by the `fdt rm` boot: 7.3.10, the SH64G at high speed, ssh at 06:36:16, `default old`;
   capture stopped; the box is free. Logs:
   `build/logs/h96max-3518/20261224-sd-wait-{1,5,20,100}.log`.
+
+## 2026-12-24 — a plain reboot hangs on the SH64G; the SD bank's voltage-detect bit never moves
+
+- Fork J's `systemctl reboot` at 06:42:50 (warm, through U-Boot to `old`) left the box silent on
+  serial: an Enter got no echo and no getty. A strip cold boot of the default with UHS in, captured,
+  shows where it stops: `Busy; trying anyway` at 2.131 s, CMD0 timeouts, `error -110`, the ladder,
+  and silence from 12.85 s. So with the SH64G in, every boot of the default hangs; the todo item is
+  now Critical. Recovered by the `fdt rm` boot (06:52:28).
+- The debug kernel rebuilt with `VCCIO2_POC` read through the IOC syscon by regmap
+  (`rockchip,rk3528-ioc-grf`, offset `0x30830`; Rockchip's RK3528 HAL `rk3528.h`:
+  `GPIO2_IOC_VCCIO2_POC` at GPIO2 IOC `0x830`, `VCCIO2_VD` bit 8, `FORCE_JTAG` bit 5), installed
+  (`rc=0`), `sdw20` cold-booted: ❌ DAT0 still low after 20 ms, and `VCCIO2_POC` reads `0x120` (VD
+  set, `FORCE_JTAG` set) at every step: the busy check after CMD11, clock off, `vqmmc set` (UHS_REG
+  `0x1`), clock on, and all 20 busy checks.
+- In U-Boot (strip cold boot, stopped at the prompt), `md.l` of each bank's POC: `VCCIO0`
+  `0xff560810` `0x100`, `VCCIO1` `0xff560820` `0x0`, `VCCIO2` `0xff570830` `0x120`, `VCCIO3`
+  `0xff560840` `0x0`, `VCCIO4` `0xff550850` `0x120`. `gpio clear E14` (`vccio_sd`'s 1.8 V state)
+  then `md.l 0xff570830`: `0x120`; `gpio set E14`: `0x120`. VD differs between banks but does not
+  follow `vccio_sd` on the SD bank.
+- Unknown: which voltage VD reports, and whether VD tracks the bank's supply live at all. Next: VD
+  against a bank of known voltage (the eMMC's runs HS200 at 1.8 V); then whether `vccio_sd` reaches
+  the SD bank. The vendor U-Boot and our pinctrl never touch `FORCE_JTAG`, and the slot runs high
+  speed and the JC1S5's SDR104 with it set.
+- Recovered: 7.3.10, the SH64G at high speed, ssh at 06:59:26, `default old`; capture stopped; the
+  box is free. Logs: `build/logs/h96max-3518/20261224-sd-{default,vd-1,poc}.log`.
