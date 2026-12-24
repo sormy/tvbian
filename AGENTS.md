@@ -166,6 +166,9 @@ Pushing always needs the owner's word.
   `./build.sh plan`, then `./build.sh packages`.
 - **Sweep the diff three times by reading it**, no subagents or review tools: every hunk belongs to
   this change, and nothing it renames is left stale elsewhere. Still unsure after three: ask.
+- **What is not pushed yet ships together.** A change that works with the rest of `main` is
+  committed once it is tested against that; it is neither held back nor given a workaround because
+  it falls short beside a released kernel or package.
 - **One change per commit.** A title; a paragraph only for what the diff can't say.
 - **Sessions share one checkout and index.** Never stage over another session's staged work. Say
   before staging and after committing. Before a push, name any other session's commits it carries.
