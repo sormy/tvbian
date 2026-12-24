@@ -133,8 +133,11 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **A drawn 4K video on the M20 is with its clock within 2 s** (Medium): 7 of 36 starts take
       longer, up to 5 s, filtered or half opaque, none ordinary or turned (6.18.71, 2026-12-24).
 - [ ] **A rotated video whole at a change of depth on the H313** (Medium): pictures of the earlier
-      part come back, 8 and 10 bits alternating 9 times for the 5 wanted, 3 of 3 (6.18.71, HEAD
-      74da65a0, 2026-12-24).
+      part come back, 8 and 10 bits alternating 7 to 9 times for the 5 wanted, and one showed the
+      8-bit part on its left half, the 10-bit one on its right. On 1080p, 3 of 3 before `afef68b5`,
+      1 of 3 with it, 2 of 3 with `44f737de` on top; on its plane, in 4K too, right (6.18.71,
+      2026-12-24). Cause unknown. Next: whether a frame is drawn before its new picture is in, as
+      Chromium waits for none: each one's submit, arrival and first showing.
 - [ ] **A drawn video shows from its first picture** (Low): drawn from its start it is black for the
       first 0.8 to 3.3 s at 4K60, and may run up to 3 s behind its sound, once 5 (the 3518D,
       6.1.172, 2026-12-24); a paused one is black until it plays.
