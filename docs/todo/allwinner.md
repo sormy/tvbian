@@ -53,6 +53,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **H616 writeback each frame, at the refresh rate**: `linux/tvbian/allwinner/0836` writes 59.8
       captures a second at 1080p60 on 7.3.8 and 59.7 on 6.18.67, every `display.py` writeback check
       passing; done once `fuseamp`'s suite passes on it. See the appendix.
+- [ ] **H616 writeback: a screen capture always answers**: two never came back within the client's
+      reply time (H313, 6.18.71-0+local by kexec, 2026-12-24), each while Chromium's full screen
+      page brought a 4K HEVC video of `YU10` or `YU08` in AFBC onto its plane. The kernel logged
+      nothing, the captures after them were right, and the same page in 10 bits was read later.
+      Next: which side waits, labwc or the writeback's commit.
 - [ ] **MJPEG at 4:0:0 on Cedrus**, refused at QBUF today: the engine has a 4:0:0 mode, which ends
       after one MCU without reading the picture's data. See the appendix.
 - [ ] **Reboot into FEL from Linux, parked.** Stock writes "boot efex" to `misc` and its U-Boot
