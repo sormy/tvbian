@@ -1273,3 +1273,48 @@
 - `--mse-video-buffer-size-limit-mb=80`: 599 pictures decoded, none refused, one range. With 30 it
   stops at picture 235 as without the switch.
 - Not measured: why HEVC 4K60, with a gap of 3 pictures too, 0.05 s, does not stop.
+
+## 2026-12-24: passes drawn that nothing reads
+
+The M2 Plus, 6.1.172 and its `lima.ko`, 2256x1504, Mesa with `0008` for Chromium, turns taken. GPU
+jobs from the kernel's own events.
+
+- The cause of the GPU jobs of a second in `docs/rk35xx/worklog.md`: viz's
+  `DirectRenderer::DrawFrame` draws a page's helper passes, then skips the root pass, their reader,
+  where it has no damage. A video on a plane takes its damage from the root, not from the pass it
+  sits in.
+- It takes no glow: a still page with a video playing in a rounded box drew that pass 180 times in 3
+  s, the root never.
+- Proof first, by 51 bytes that skip the passes with the root and mark nothing: YouTube at 1080p,
+  three plays a side, 0 GPU jobs over 100 ms, and 3, 2 and 3 without, the longest 3,373 ms.
+- A first run of it proved nothing: on the box's 16 MB Mesa the plain side's piles overflowed the
+  tile heap in both plays, and lima dropped the rest of Chromium's drawing, long jobs too.
+- 17, as it is, by turns:
+
+  | YouTube | Plays a side | Longest job with 17 | Without           | GP errors without |
+  | ------- | ------------ | ------------------- | ----------------- | ----------------- |
+  | 1080p   | 3            | under 100 ms        | 2,526 to 2,695 ms | 0                 |
+  | 2160p   | 2            | 147 and 155 ms      | 4,044 and 274 ms  | 1, at 64 MB       |
+
+- Chromium's GPU process on that still page: 57 % of a core, 68 without, two runs each.
+- Full screen at 1080p showed fewer pictures with it, 23.8 to 26.5 a second against 26.9 to 28.4.
+  Not a loss: beside a long job, the page standing still, 49 to 58 were shown, and otherwise 26.4
+  without and 24.7 to 29.6 with it.
+- Pictures with known colours, 65 right on both: a helper pass changing behind a cover, a rounded
+  video and a full-screen one, uncovered whole and in part, a backdrop filter, screenshots
+  meanwhile. The rough 51 bytes fail the screenshots, so a frame with a copy request is drawn as
+  before.
+- Not provoked: a stale picture, by the rough bytes either. That a skipped pass is marked undrawn
+  rests on `ComputeScissorRectForRenderPass`, read.
+- Its first jump stone was patch 15's: the only padding in a branch's reach. It took the place of
+  two histograms in the function instead.
+- Tried before it, in Mesa: lima dropping the draws a clear overwrites. Chromium clears by a scissor
+  box, on one target a row and a column smaller than it draws.
+- `browser.py`, Chromium: H.264 and HEVC in 8 bits 60 of 60, VP9 30 of 30; 4K60 at 59.2 to 60.0. Its
+  `hevc10-4k60` fails here, as this morning's bundle holds none of the day's 10-bit work.
+- `desktop.py`: 73 pass, 5 fail, `depth-change.4k` and the four drawn 4K videos, with the installed
+  Chromium alike: those checks came with `afef68b5`, whose driver this box lacks.
+- `live.browser.unread-passes` is new: 625 and 629 passes in a row that nothing read without 17, 1
+  with it. Its first page had no helper pass and passed on both.
+- The GPU's faults in those hours: a page fault as a Chromium is ended, six times, which
+  `drm-lima-end-a-context-s-PP-queue-before-its-GP-queue` ends; one `gp task error`, without 17.

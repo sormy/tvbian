@@ -1,0 +1,61 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 24 Dec 2026 12:00:00 -0500
+Subject: [PATCH] viz: draw no render pass in a frame that skips its reader
+
+DirectRenderer::DrawFrame() draws each non-root render pass, then skips the
+root pass, which reads them, if it has no damage. A video on an overlay takes
+its damage from the root, not from the pass it sits in, so a page with a
+playing video in a rounded box draws that pass for each of its frames, and
+nothing reads it.
+
+A tiler's driver that keeps a job open per target gathers those passes: on a
+Mali-450, YouTube at 1080p made jobs of up to 615 draws, 2.7 s long.
+
+Skip the others with the root, unless one has a copy request or is cached.
+Forget what one that changed had drawn, so that it is drawn whole when it is
+next read, as after its backing is allocated anew.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/components/viz/service/display/direct_renderer.cc
++++ b/components/viz/service/display/direct_renderer.cc
+@@ -420,18 +420,34 @@
+   DecideRenderPassAllocationsForFrame(*render_passes_in_draw_order,
+                                       skip_root_render_pass_allocation);
+ 
++  bool skip_drawing_root_render_pass =
++      current_frame()->root_damage_rect.IsEmpty() && use_partial_swap_ &&
++      !needs_full_frame_redraw;
++
++  // Only the root render pass reads the others, unless one is copied or cached.
++  const bool skip_drawing_unread_render_passes =
++      skip_drawing_root_render_pass &&
++      std::ranges::none_of(*render_passes_in_draw_order, [&](const auto& pass) {
++        return pass.get() != root_render_pass &&
++               (pass->cache_render_pass || !pass->copy_requests.empty());
++      });
++
+   // Draw all non-root render passes except for the root render pass.
+   total_pixels_rendered_this_frame_ = 0;
+   for (const auto& pass : *render_passes_in_draw_order) {
+     if (pass.get() == root_render_pass)
+       break;
++    if (skip_drawing_unread_render_passes) {
++      // Have what changed drawn whole when it is next read.
++      if (!pass->damage_rect.IsEmpty() &&
++          IsRenderPassResourceAllocated(pass->id)) {
++        SetRenderPassBackingDrawnRect(pass->id, gfx::Rect());
++      }
++      continue;
++    }
+     DrawRenderPassAndExecuteCopyRequests(pass.get(), tracked_element_rects);
+   }
+ 
+-  bool skip_drawing_root_render_pass =
+-      current_frame()->root_damage_rect.IsEmpty() && use_partial_swap_ &&
+-      !needs_full_frame_redraw;
+-
+   // If partial swap is not used, and the frame can not be skipped, the whole
+   // frame has to be redrawn.
+   if (!use_partial_swap_ && !skip_drawing_root_render_pass)

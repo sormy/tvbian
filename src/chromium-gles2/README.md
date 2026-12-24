@@ -98,11 +98,20 @@ takes seconds on the box.
     none was reused and each stayed allocated: 4 MB a frame at 1080p60, a 2 GB box out of memory in
     seconds. It now also takes a frame whose lines are as long as those the pool was allocated with.
     What notices a stream's new format, in `Initialize`, is untouched.
+17. **No pass drawn that nothing reads.** Viz draws a page's helper passes, then the root pass that
+    reads them, unless the root has no damage. A video on a plane takes its own damage from the
+    root, not from the pass it sits in: that pass was drawn 60 times a second for nobody. The GPU
+    driver gathered up to 615 draws in one job, 2.7 s of the Mali-450, and its tile heap overflowed.
+    `DirectRenderer::DrawFrame` now skips the helper passes with the root. One that changed is
+    marked never drawn, and `ComputeScissorRectForRenderPass` has it drawn whole when it is next
+    read. With a copy request, a screenshot's, or a cached pass in the frame, all are drawn as
+    before.
 
 Each binary patch has its source form in `patches/`, against Chromium's tree at the release
 `patch.py` targets: `0001` is patch 3's, the form sent upstream; `0002` is patch 8's, `0003` patch
 9's, `0004` patch 11's, `0005` patch 12's, `0006` patch 13's, `0007` patch 14's, `0008` patch 15's,
-`0009` patch 16's; the last five were never compiled. Patches 1, 2, 4 to 7 and 10 have none yet.
+`0009` patch 16's, `0010` patch 17's; the last six were never compiled. Patches 1, 2, 4 to 7 and 10
+have none yet.
 
 ## Use
 
@@ -150,6 +159,7 @@ Each site is found from anchors that survive a rebuild:
 | 14    | a call of patch 7's function; the `tbnz`, `cbz` past the clip to `mov w8, #3`              |
 | 9     | `mov w8, #0x101; strh w8, [x0, …]` before the tracker's 0.3f, `mov x8, #0x999a; movk …`    |
 | 15    | the loop's seven words from a layer's target to its tracker; `OcclusionTracker`'s own test |
+| 17    | `DirectRenderer::DrawFrame`'s trace event; its loop's 21 words; its two pixel histograms   |
 | 12    | the log `decode error!` of the video stream; the 6-word save of a frame beside `Decode()`  |
 | 16    | the trace event `PlatformVideoFramePool::OnFrameReleased`; its caller's 14-word test       |
 
@@ -157,7 +167,8 @@ Struct offsets (the clip, the display rect) are read from the function's own loa
 goes in the longest run of zero words in `.text`, the alignment before V8's embedded blob, once no
 branch is found to land in it, and patch 15's after it, which its site is too far from to branch to:
 the three zero words between two functions nearer by jump on. The `brk #0; hlt #0` runs that look
-like padding elsewhere are the targets of failed `CHECK`s.
+like padding elsewhere are the targets of failed `CHECK`s. Patch 17 needs no cave: it takes the
+place of two histograms in `DrawFrame`, of the pixels it drew.
 
 | Debian build               | Result                                               |
 | -------------------------- | ---------------------------------------------------- |

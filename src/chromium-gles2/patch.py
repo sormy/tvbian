@@ -34,6 +34,9 @@ found exactly once, or nothing is written.
    full-screen video redraws the screen for nothing. DamageTracker::UpdateDamageTracking drops such damage.
 16. PlatformVideoFramePool::OnFrameReleased reuses a frame only in the format the pool asked for, yet the VA driver may
    answer 10 bits in NV12: each frame then stays allocated. Reuse one whose lines are as long as the pool's, too.
+17. DirectRenderer::DrawFrame draws every helper pass, then skips the root pass, their reader, if it has no damage, as
+   beside a video on a plane: the passes pile up in the GPU driver's open job. Skip them with it; one that changed is
+   drawn whole when it is next read.
 """
 
 import mmap
@@ -226,6 +229,72 @@ CMP_X8_X9 = 0xEB09011F
 # DamageAccumulator: is_valid_rect_, x_, y_, right_, bottom_, reasons_; contributing_surfaces_ follows
 ACCUMULATED_RECT, ACCUMULATED_REASONS, ACCUMULATOR_BYTES = 4, 20, 24
 
+# viz::DirectRenderer::DrawFrame: the pixels counted from nothing, each pass but the root drawn, then
+# whether the root is
+PASS_LOOP = [
+    (0xFFC0001F, 0xF900001F),  # str xzr, [xRenderer, #total_pixels_rendered_this_frame_]
+    (0xFFFF8000, 0xA9400000),  # ldp xNext, xEnd, [xPasses]
+    (0xFFE0FC1F, 0xEB00001F),  # cmp xNext, xEnd
+    (0xFF00001F, 0x54000000),  # b.eq
+    (0xFFFFFC1F, 0xF8408401),  # ldr x1, [xNext], #8
+    (0xFFC003FF, 0xF94003E8),  # ldr x8, [sp, #root_render_pass]
+    (0xFFFFFFFF, 0xEB08003F),  # cmp x1, x8
+    (0xFF00001F, 0x54000000),
+    (0xFFC003FF, 0xF94003E2),  # ldr x2, [sp, #tracked_element_rects]
+    (0xFFE0FFFF, 0xAA0003E0),  # mov x0, xRenderer
+    (0xFC000000, 0x94000000),  # bl DrawRenderPassAndExecuteCopyRequests
+    (0xFFE0FC1F, 0xEB00001F),
+    (0xFF00001F, 0x54000001),  # b.ne
+    (0xFFC0001F, 0xB9400008),  # ldr w8, [xRenderer, #root_damage_rect's width]
+    (0xFF00001F, 0x34000008),
+    (0xFFC0001F, 0xB9400008),  # and its height
+    (0xFF00001F, 0x34000008),
+    (0xFFC0001F, 0x39400009),  # ldrb w9, [xRenderer, #use_partial_swap_]
+    (0xFFC003FF, 0xF94003E1),
+    (0xFFFFFFFF, 0x2A1F03E8),  # mov w8, wzr
+    (0xFFC003FF, 0xB94003EA),  # ldr w10, [sp, #!needs_full_frame_redraw]
+]
+# DrawRenderPass's CanSkipRenderPass
+CAN_SKIP_PASS = [
+    (0xFFC003FF, 0x39400109),  # ldrb w9, [x8, #cache_render_pass]
+    (0xFFF8001F, 0x37000009),  # tbnz w9, #0
+    (0xFFC0001F, 0x39400009),  # ldrb w9, [xRenderer, #allow_undamaged_nonroot_render_pass_to_skip_]
+    (0xFFFFFFFF, 0x7100053F),  # cmp w9, #1
+    (0xFF00001F, 0x54000001),
+    (0xFFC003FF, 0x39400109),  # ldrb w9, [x8, #has_damage_from_contributing_content]
+    (0xFFF8001F, 0x37000009),
+    (0xFFC07FFF, 0xA9402909),  # ldp x9, x10, [x8, #copy_requests]
+    (0xFFFFFFFF, 0xEB0A013F),  # cmp x9, x10
+    (0xFF00001F, 0x54000001),
+    (0xFFFFFC1F, 0xF9400009),  # ldr x9, [xRenderer]
+    (0xFFC003FF, 0x91000101),  # add x1, x8, #id
+    (0xFFE0FFFF, 0xAA0003E0),
+    (0xFFC003FF, 0xF9400129),  # ldr x9, [x9, #IsRenderPassResourceAllocated]
+    (0xFFFFFFFF, 0xD63F0120),  # blr x9
+    (0xFFF8001F, 0x36000000),  # tbz w0, #0
+]
+SET_DRAWN_RECT = [
+    (0xFFFFFC1F, 0xF9400008),  # ldr x8, [xRenderer]
+    (0xFFC003FF, 0xF94003E2),  # ldr x2, [sp, #]: the pass, its output_rect first
+    (0xFFE0FFFF, 0xAA0003E0),
+    (0xFFC003FF, 0xF9400108),  # ldr x8, [x8, #SetRenderPassBackingDrawnRect]
+    (0xFFC003FF, 0x91000041),  # add x1, x2, #id
+    (0xFFFFFFFF, 0xD63F0100),  # blr x8
+]
+# ComputeScissorRectForRenderPass, once the pass's backing is whole
+PASS_DAMAGE = [
+    (0xFC000000, 0x94000000),  # bl FeatureList::IsEnabled
+    (0xFFC0001F, 0x3DC00000),  # ldr q0, [xPass, #damage_rect]
+    (0xFFC0001F, 0x3D800000),  # str q0
+    (0xFFF8001F, 0x36000000),  # tbz w0, #0
+]
+UMULL_X8_W8_W9, UMULL_X8_W8_W10 = 0x9BA97D08, 0x9BAA7D08
+AND_W8_W8_W9, CMP_X8_X10, CMP_X12_X13 = 0x0A090108, 0xEB0A011F, 0xEB0D019F
+LDR_X9_X8_POST, BLR_X8 = 0xF8408509, 0xD63F0100
+B, B_EQ = 0x14000000, 0x54000000
+CBZ_X8, CBNZ_X8 = 0xB4000008, 0xB5000008
+TBZ_W0_BIT0, TBZ_W8_BIT0, TBNZ_W11_BIT0 = 0x36000000, 0x36000008, 0x3700000B
+
 
 def fail(message: str) -> NoReturn:
     sys.exit(f"patch.py: {message}; nothing written")
@@ -356,6 +425,38 @@ BRANCH_KINDS = (
     (0x7E000000, 0x34000000, 5, 19),  # cbz, cbnz
     (0x7E000000, 0x36000000, 5, 14),  # tbz, tbnz
 )
+
+
+type Code = list[int | str | tuple[int, str]]  # a word, a label, or a branch to one
+
+
+def branch_to(pc: int, target: int, word: int) -> int:
+    """A branch, its offset in the field of its kind."""
+    for mask, value, shift, bits in BRANCH_KINDS:
+        if word & mask == value:
+            offset = target - pc >> 2
+            if not -(1 << bits - 1) <= offset < 1 << bits - 1:
+                fail(f"{target:#x} is out of {pc:#x}'s reach")
+            return word | (offset & (1 << bits) - 1) << shift
+    fail(f"{word:#010x} is no branch")
+
+
+def lay_out(code: Code, rooms: list[range], labels: dict[str, int]) -> dict[int, int]:
+    """The code word by word into the rooms, the last word of each but the last a jump to the next."""
+    free = [pc for room in rooms[:-1] for pc in room[:-1]] + list(rooms[-1])
+    if sum(not isinstance(item, str) for item in code) > len(free):
+        fail("the code does not fit")
+    placed: list[tuple[int, int | tuple[int, str]]] = []
+    labels = dict(labels)
+    for item in code:
+        if isinstance(item, str):
+            labels[item] = free[len(placed)]
+        else:
+            placed.append((free[len(placed)], item))
+    words = {room[-1]: b(room[-1], after[0]) for room, after in zip(rooms, rooms[1:])}
+    for pc, item in placed:
+        words[pc] = item if isinstance(item, int) else branch_to(pc, labels[item[1]], item[0])
+    return words
 
 
 def section(elf: ELFFile, name: str) -> Section:
@@ -1511,10 +1612,186 @@ class HiddenDamage:
         }
 
 
+class UnreadPasses:
+    """viz::DirectRenderer::DrawFrame draws every helper pass before it asks whether the root pass, which
+    reads them, is drawn. In a frame that skips the root it now skips them too, and marks each that changed
+    as never drawn: ComputeScissorRectForRenderPass has such a pass drawn whole when it is next read. A frame
+    with a copy request or a cached pass is drawn as before. The code goes where two histograms of the
+    pixels drawn were, and their first use's set-up."""
+
+    def __init__(self, binary: Binary) -> None:
+        start = only(
+            sorted(
+                {
+                    binary.function_start(pc)
+                    for pc in binary.references(*binary.strings("DirectRenderer::DrawFrame"))
+                }
+            ),
+            "DirectRenderer::DrawFrame",
+        )
+        loop = only(
+            [pc for pc in binary.matches(PASS_LOOP) if 0 < pc - start < 4 * FUNCTION_SEARCH_LIMIT],
+            "DrawFrame's loop over the passes",
+        )
+        word = [binary.word(loop + 4 * i) for i in range(len(PASS_LOOP))]
+        self.site = loop + 8
+        self.renderer = word[0] >> 5 & 0x1F
+        self.next, self.end = word[1] & 0x1F, word[1] >> 10 & 0x1F
+        self.root_damage_size = immediate(word[13]) * 4
+        if immediate(word[15]) * 4 != self.root_damage_size + 4:
+            fail("the root's damage moved")
+        self.partial_swap = immediate(word[17])
+        self.no_full_redraw = immediate(word[20]) * 4
+        # the vector DrawFrame has just freed: room for an empty rect
+        freed = [
+            pc
+            for pc in binary.branches_to(loop)
+            if binary.word(pc) & 0xFF00001F == 0xB4000000
+            and binary.word(pc - 4) & 0xFFC003FF == 0xF94003E0
+        ]
+        self.empty_rect = immediate(binary.word(only(freed, "a freed vector") - 4)) * 8
+        self.find_rooms(binary, loop)
+        self.find_pass(binary, branch_target(loop + 40, word[10]))
+
+    def find_rooms(self, binary: Binary, loop: int) -> None:
+        after = loop + 4 * len(PASS_LOOP)
+        root_drawn = find(binary, after, LABEL_REACH, 0xFC000000, 0x94000000, "the root's own draw")
+        self.histograms = root_drawn + 4
+        virtual_call = [
+            (0xFFFFFFFF, 0xF9400008 | self.renderer << 5),  # ldr x8, [xRenderer]
+            (0xFFFFFFFF, MOV_X0 | self.renderer << 16),
+            (0xFFC003FF, 0xF9400108),  # ldr x8, [x8, #FinishDrawingFrame]
+            (0xFFFFFFFF, 0xD63F0100),  # blr x8
+        ]
+        self.go_on = next(
+            (
+                pc
+                for pc in range(self.histograms, self.histograms + 4 * LABEL_REACH, 4)
+                if all(binary.word(pc + 4 * i) & m == v for i, (m, v) in enumerate(virtual_call))
+            ),
+            0,
+        )
+        inside = range(self.histograms, self.go_on, 4)
+        set_up = [
+            branch_target(pc, binary.word(pc))
+            for pc in inside
+            if binary.word(pc) & 0xFFF8001F == 0x36000008  # tbz w8, #0: the second one's first use
+        ]
+        self.set_up = only(set_up, "a histogram's set-up")
+        self.set_up_end = 4 + next(
+            (
+                pc
+                for pc in range(self.set_up, self.set_up + 4 * LABEL_REACH, 4)
+                if is_b(binary.word(pc)) and branch_target(pc, binary.word(pc)) in inside
+            ),
+            self.set_up,
+        )
+        rooms = [inside, range(self.set_up, self.set_up_end, 4)]
+        for room, name in zip(rooms, ("TotalPixelsRendered", "TotalPixelsRenderedNarrow")):
+            at = binary.references(*binary.strings(f"Compositing.DirectRenderer.{name}"))
+            if not at or not any(pc in room for pc in at):
+                fail(f"{name} is not drawn where it was")
+        entered = {
+            target
+            for pc, target in zip(binary.branch_pcs.tolist(), binary.branch_targets.tolist())
+            if any(target in room for room in rooms) and not any(pc in room for room in rooms)
+        }
+        if entered != {self.histograms}:
+            fail("the histograms are entered elsewhere")
+
+    def find_pass(self, binary: Binary, draw_pass: int) -> None:
+        def within(pattern: list[tuple[int, int]], what: str) -> list[int]:
+            found = [
+                pc
+                for pc in binary.matches(pattern)
+                if 0 < pc - draw_pass < 4 * FUNCTION_SEARCH_LIMIT
+            ]
+            at = only(found, what)
+            return [binary.word(at + 4 * i) for i in range(len(pattern))]
+
+        skip = within(CAN_SKIP_PASS, "CanSkipRenderPass")
+        self.cached = immediate(skip[0])
+        self.copy_requests = (skip[7] >> 15 & 0x7F) * 8
+        self.id = immediate(skip[11])
+        self.is_allocated = immediate(skip[13]) * 8
+        drawn = within(SET_DRAWN_RECT, "SetRenderPassBackingDrawnRect")
+        self.set_drawn_rect = immediate(drawn[3]) * 8
+        if immediate(drawn[4]) != self.id:
+            fail("a pass's id moved")
+        self.damage_size = immediate(within(PASS_DAMAGE, "a pass's damage")[1]) * 16 + 8
+
+    def code(self) -> Code:
+        this, at, end = self.renderer, self.next, self.end
+        load_table = 0xF9400008 | this << 5  # ldr x8, [xRenderer]
+        renderer_first = MOV_X0 | this << 16
+        cmp_ends = 0xEB00001F | end << 16 | at << 5
+        root = 0xD100200A | end << 5  # sub x10, xEnd, #8: the root is the last pass
+        return [
+            0x29400008 | self.root_damage_size // 4 << 15 | 9 << 10 | this << 5,  # ldp w8, w9
+            UMULL_X8_W8_W9,
+            (CBNZ_X8, "draw"),  # damaged: the root is drawn
+            0x39400008 | self.partial_swap << 10 | this << 5,
+            0xB94003E9 | self.no_full_redraw // 4 << 10,  # ldr w9, [sp, #]
+            AND_W8_W8_W9,
+            (TBZ_W8_BIT0, "draw"),
+            0xAA0003E8 | at << 16,  # mov x8, xNext
+            "look",
+            root,
+            CMP_X8_X10,
+            (B_EQ, "skip"),
+            LDR_X9_X8_POST,
+            0x3940012B | self.cached << 10,  # ldrb w11, [x9, #cache_render_pass]
+            (TBNZ_W11_BIT0, "draw"),
+            0xA940352C | self.copy_requests // 8 << 15,  # ldp x12, x13, [x9, #copy_requests]
+            CMP_X12_X13,
+            (B_EQ, "look"),
+            "draw",
+            cmp_ends,
+            (B, "back"),
+            "skip",
+            root,
+            0xEB0A001F | at << 5,  # cmp xNext, x10
+            (B_EQ, "done"),
+            0xF8408409 | at << 5,  # ldr x9, [xNext], #8
+            0x29402928 | self.damage_size // 4 << 15,  # ldp w8, w10, [x9, #damage_rect's size]
+            UMULL_X8_W8_W10,
+            (CBZ_X8, "skip"),  # nothing changed: its picture stays good
+            load_table,
+            0x91000121 | self.id << 10,  # add x1, x9, #id
+            renderer_first,
+            0xF9400108 | self.is_allocated // 8 << 10,
+            BLR_X8,
+            (TBZ_W0_BIT0, "skip"),
+            0xF85F8009 | at << 5,  # ldur x9, [xNext, #-8]
+            load_table,
+            0xA9007FFF | self.empty_rect // 8 << 15,  # stp xzr, xzr, [sp, #]
+            0x91000121 | self.id << 10,
+            0x910003E2 | self.empty_rect << 10,  # add x2, sp, #
+            renderer_first,
+            0xF9400108 | self.set_drawn_rect // 8 << 10,
+            BLR_X8,
+            (B, "skip"),
+            "done",
+            MOV_X0 | end << 16 | at,  # mov xNext, xEnd
+            (B, "draw"),
+        ]
+
+    def patches(self, binary: Binary) -> Patches:
+        rooms = [
+            range(self.histograms + 4, self.go_on, 4),
+            range(self.set_up, self.set_up_end, 4),
+        ]
+        words = lay_out(self.code(), rooms, {"back": self.site + 4})
+        words[self.histograms] = b(self.histograms, self.go_on)
+        words[self.site] = b(self.site, self.histograms + 4)
+        return {pc: (binary.word(pc), word) for pc, word in words.items()}
+
+
 def main(source: str, destination: str) -> None:
     binary = Binary(source)
     overlay = OverlayCheck(binary)
     hidden = HiddenDamage(binary)
+    unread = UnreadPasses(binary)
     cave = binary.padding(CLIP_CAVE_LENGTH + HIDDEN_CAVE_LENGTH + SEEK_CAVE_LENGTH)
     hidden_cave = cave + 4 * CLIP_CAVE_LENGTH
     restart, seek_cave = restart_decoder(binary, hidden_cave + 4 * HIDDEN_CAVE_LENGTH)
@@ -1533,6 +1810,7 @@ def main(source: str, destination: str) -> None:
         | restart
         | reuse_frames_as_allocated(binary)
         | hidden.patches(binary, hidden_cave)
+        | unread.patches(binary)
     )
     for pc, (instruction, _) in patches.items():
         if binary.word(pc) != instruction:

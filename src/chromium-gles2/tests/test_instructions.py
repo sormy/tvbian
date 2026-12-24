@@ -7,12 +7,14 @@ from patch import (
     B_REACH,
     EQ,
     NE,
+    Code,
     adrp,
     b,
     b_cond,
     branch_target,
     is_b,
     is_branch,
+    lay_out,
     ldur_q0,
     ldur_x,
     low_offset,
@@ -83,6 +85,19 @@ class Instructions(unittest.TestCase):
         ]:
             with self.subTest(word=hex(word)):
                 self.assertEqual(is_branch(word), expected)
+
+    def test_lay_out_joins_its_rooms(self) -> None:
+        first, last = range(PC, PC + 12, 4), range(PC + 0x100, PC + 0x10C, 4)
+        code: Code = ["again", NOP, (CBZ_X1, "out"), RET, (TBNZ_W0_BIT0, "again"), "out", RET]
+        words = lay_out(code, [first, last], {})
+        self.assertEqual(sorted(words), [*first, *last])
+        for pc, target in [(PC + 4, PC + 0x108), (PC + 8, PC + 0x100), (PC + 0x104, PC)]:
+            with self.subTest(pc=hex(pc)):
+                self.assertEqual(branch_target(pc, words[pc]), target)
+
+    def test_lay_out_refuses_what_does_not_fit(self) -> None:
+        with self.assertRaises(SystemExit):
+            lay_out([NOP, NOP, NOP], [range(PC, PC + 8, 4), range(PC + 0x100, PC + 0x104, 4)], {})
 
 
 if __name__ == "__main__":

@@ -30,7 +30,7 @@ import threading
 import time
 import tomllib
 import xml.etree.ElementTree as ElementTree
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager, suppress
 from pathlib import Path
 from types import ModuleType
@@ -120,6 +120,9 @@ BUFFERS_SETTLE_S, BUFFERS_WATCH_S = 10.0, 10.0
 BUFFERS_MORE_MAX = 10
 # 62 at most on the RK3528, the desktop's five among them; a leak may have met the driver's bound
 BUFFERS_MAX = 100
+# viz's root pass, which reads the others; a pass may come ahead of it now and then
+ROOT_PASS, UNREAD_PASSES_MAX = 1, 10
+PASSES_WATCH_S = 15
 BROWSER_CLIPS = ("h264-1080p60", "hevc-2160p60", "vp9p2-1080p60")
 TEN_BIT_BUFFERS = ("NV15", "P010", "YU10")
 TEN_BIT_CLIP = re.compile(r"(hevc10|vp9p2)-")
@@ -182,6 +185,13 @@ DRAWN_STYLES = {
     "canvas": "visibility:hidden",
 }
 PAGE_GREY: Colour = (64, 64, 64)
+# a video in a rounded box over a see-through group, which takes a pass of its own; the page is still
+ROUNDED_PAGE = """<!doctype html><style>body{background:#404040;overflow:hidden}
+div{position:fixed}#group{inset:60px;opacity:.8}#group div{inset:0;background:#246}
+#group div+div{background:#f80;opacity:.5;will-change:opacity}
+#film{left:30vw;top:20vh;width:40vw;border-radius:12px;overflow:hidden}
+video{display:block;width:100%}</style><div id=group><div></div><div></div></div>
+<div id=film><video autoplay loop muted src="CLIP"></video></div>"""
 # a 10-bit grey ramp, black at the left to white at the right: read at so many places
 RAMP = "hevc10-ramp.mkv"
 RAMP_SPOTS = 32
@@ -855,13 +865,13 @@ def mpv_pictures(live: Live, clip: Path, scale: str) -> Iterator[Line]:
 
 
 @contextmanager
-def browser_page(live: Live, html: str) -> Iterator[None]:
+def browser_page(live: Live, html: str, flags: Sequence[str] = ()) -> Iterator[None]:
     """A page of its own in Chromium, full screen, on a new profile."""
     with tempfile.TemporaryDirectory(prefix="tvb-picture.", dir="/var/tmp") as home:
         page = Path(home) / "page.html"
         page.write_text(html)
         run(["chown", "-R", live.user, home])
-        with live.running([*CHROMIUM, f"--user-data-dir={home}/profile", page.as_uri()]):
+        with live.running([*CHROMIUM, *flags, f"--user-data-dir={home}/profile", page.as_uri()]):
             yield
 
 
@@ -1187,6 +1197,45 @@ def headless_playback(clips: Path) -> Iterator[Line]:
         session.close()
 
 
+def unread_passes(trace: Path) -> tuple[int, int]:
+    """Viz's passes drawn, and the most drawn in a row without the root pass that reads them."""
+    events = json.loads(trace.read_text())["traceEvents"]
+    drawn = sorted(
+        (event["ts"], event["args"]["id"])
+        for event in events
+        if event["name"] == "DirectRenderer::DrawRenderPass" and "id" in event.get("args", {})
+    )
+    most = unread = 0
+    for _, render_pass in drawn:
+        unread = 0 if render_pass == ROOT_PASS else unread + 1
+        most = max(most, unread)
+    return len(drawn), most
+
+
+def browser_passes(live: Live, clip: Path) -> Line:
+    """A page beside a video on a plane is not drawn again for each of the video's pictures."""
+    key = "live.browser.unread-passes"
+    if not shutil.which(CHROMIUM[0]):
+        return key, "skipped: no Chromium"
+    with tempfile.TemporaryDirectory(prefix="tvb-trace.", dir="/var/tmp") as folder:
+        run(["chown", live.user, folder])
+        trace = Path(folder) / "viz.json"
+        traced = [
+            "--trace-startup=viz",
+            "--trace-startup-format=json",
+            f"--trace-startup-duration={PASSES_WATCH_S}",
+            f"--trace-startup-file={trace}",
+        ]
+        with browser_page(live, ROUNDED_PAGE.replace("CLIP", clip.as_uri()), traced):
+            if not wait_for(lambda: bool(video_shown().drm_format), BROWSER_START_S):
+                return key, "skipped: the video is on no plane"
+            if not wait_for(trace.exists, PASSES_WATCH_S + BROWSER_START_S):
+                return key, "failed: no trace"
+        passes, unread = unread_passes(trace)
+    verdict = "pass" if passes and unread <= UNREAD_PASSES_MAX else "failed"
+    return key, f"{verdict}: {passes} passes drawn, {unread} in a row that nothing read"
+
+
 def live_sound(live: Live) -> Line:
     """The box's outputs named by what they are, and HDMI the default while a screen is connected."""
     rc, dump = live.run(["pw-dump"])
@@ -1239,6 +1288,7 @@ def live_checks(clips: Path) -> Iterator[Line]:
     yield from live_picture(live, clips)
     for name in BROWSER_CLIPS:
         yield browser_buffers(live, clips / f"{name}.mp4")
+    yield browser_passes(live, clips / f"{BROWSER_CLIPS[0]}.mp4")
     for clip in sorted(clips.glob("*.mp4")):
         yield live_playback(live, clip, "live")
     for clip in sorted(clips.glob(GST_CLIPS)):
