@@ -9,8 +9,14 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       every H616 board's tree when it is next made: about 30 pin groups (`/omit-if-no-ref/`), the
       vendor's `dump_reg`, `sunxi-info` and `addr-mgt` nodes, BL31's reserve raised to 512 KiB, and
       a GPU passive trip at 85 °C with its map. The committed trees carry none (2026-12-23). Each is
-      kept or declined on the H313 first: the reserve against our TF-A's real footprint, the trip
-      beside `power_allocator`'s, and the vendor nodes, which no mainline driver binds.
+      kept or declined on the H313 first. The reserve can be declined: our TF-A v2.14 links BL31
+      into the 256 KiB the trees reserve, as `BL31_LIMIT` is DRAM base + `0x40000` and `bl31.ld.S`
+      fails the link past it, `.bss` and translation tables included; its image in the H313's
+      `u-boot.bin` is 45,164 bytes. The trip only adds cooling, slowly: `cpu-thermal` already cools
+      the GPU from 70 °C; in `gpu-thermal` a single passive trip leaves `power_allocator` no
+      switch-on, so its gains come from 85,000 m°C and only the integral term cuts the GPU's 1100 mW
+      above 85 °C, and a device takes the deepest state its zones ask. The vendor nodes, which no
+      mainline driver binds, are still to judge.
 - [ ] **A 1080p60 video in mpv without drops on the shipped 6.18**: on the H313, 6.18.68-1, mpv
       playing a 1080p60 H.264 clip full screen on an idle box drops about 7.5 frames a second (52 in
       each of three 7 s), none in the decoder; a local build with `linux/tvbian/allwinner/0836` and
