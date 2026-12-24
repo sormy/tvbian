@@ -112,6 +112,7 @@ in-tree: `patches/linux/tvbian/amlogic/` `0002` puts meson-sm1-codecs's decoder 
 | `0104` | VP9 waits for one to show a held picture again too                         |
 | `0105` | a VP9 drain decodes the header waiting for a CAPTURE buffer                |
 | `0106` | HEVC and VP9 references for every CAPTURE buffer, set again when taken     |
+| `0107` | a VP9 CAPTURE buffer still referenced keeps its place in the queue         |
 | `0110` | an HEVC I slice keeps no collocated picture                                |
 | `0111` | H.264 multi: a picture that waited for a buffer keeps its marking          |
 | `0117` | HEVC picture order counts are signed: those below 0 go out                 |

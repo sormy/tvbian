@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 24 Dec 2026 02:00:00 -0500
+Subject: [PATCH] media: meson: vdec: vp9: a referenced CAPTURE buffer
+ keeps its place in the queue
+
+A CAPTURE buffer whose picture is still a reference was taken off the
+queue and put back at its end. A client that queues its buffers in an
+order of its own got them back out of that order.
+
+Take the first buffer in queued order that holds no kept picture, and
+leave the others where they are.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ruN a/vdec/codec_vp9.c b/vdec/codec_vp9.c
+--- a/vdec/codec_vp9.c
++++ b/vdec/codec_vp9.c
+@@ -1299,20 +1299,17 @@ static void codec_vp9_set_mc(struct amvdec_session *sess,
+ 	amvdec_write_dos(core, VP9D_MPP_REF_SCALE_ENBL, scale);
+ }
+ 
+-/* a CAPTURE buffer holding no kept picture; each ready one is tried once */
++/* The first CAPTURE buffer in queued order holding no kept picture: the rest keep their place */
+ static struct vb2_v4l2_buffer *codec_vp9_take_capture(struct amvdec_session *sess)
+ {
+ 	struct codec_vp9 *vp9 = sess->priv;
+-	unsigned int tries = v4l2_m2m_num_dst_bufs_ready(sess->m2m_ctx);
+-	struct vb2_v4l2_buffer *vbuf;
++	struct v4l2_m2m_buffer *buf;
+ 
+-	while (tries--) {
+-		vbuf = v4l2_m2m_dst_buf_remove(sess->m2m_ctx);
+-		if (!vbuf)
+-			break;
+-		if (!codec_vp9_get_frame_by_idx(vp9, vbuf->vb2_buf.index))
+-			return vbuf;
+-		v4l2_m2m_buf_queue(sess->m2m_ctx, vbuf);
++	v4l2_m2m_for_each_dst_buf(sess->m2m_ctx, buf) {
++		if (codec_vp9_get_frame_by_idx(vp9, buf->vb.vb2_buf.index))
++			continue;
++		v4l2_m2m_dst_buf_remove_by_buf(sess->m2m_ctx, &buf->vb);
++		return &buf->vb;
+ 	}
+ 	return NULL;
+ }
