@@ -19,11 +19,6 @@ two regressions, both traced: LibreELEC's `0137` (declined) and FFmpeg's deinter
 
 ## Low
 
-- [ ] **Armbian's RK3576 NPU v18 and power-domain v17, in place of next2's v14**: Armbian's 7.3 line
-      replaced `rk3576-npu-v14` with `rk3576-npu-v18`, `rk3576-pmdomain-v17` and the node patch
-      `rk3576-npu-15`. On next2's tree (2026-12-22) our adapted v14 does not reverse cleanly and v18
-      rejects in `rocket_core.c`, `rocket_drv.c`, `pm-domains.c` and the IOMMU binding: a port onto
-      7.3.10's `rocket`, beside the `rocket-rk356x` chain's.
 - [ ] **`patch-sweep check` takes a newer version of a multi-mail patch for the one we carry**: it
       matches a patch by its first subject, and `rk3576-npu-v18` opens with the same mail as our
       v14, so it was never compared. Compare every mail's subject, or the patch's body.
@@ -40,11 +35,11 @@ two regressions, both traced: LibreELEC's `0137` (declined) and FFmpeg's deinter
 
 - [ ] **next2 on 7.3.10**: kernel.org's stable branch moved to 7.3.10 (2026-12-19); `meson64-next`
       and `sunxi64-next` build on it, three of ours and one of LibreELEC's now upstream. next2's
-      RK3576 power-domain fixes are upstream too and `v9-06` (PCIe) is adapted; `7.3/rk3576-npu-v14`
-      is rebased mail by mail, its first four mails upstream; `rk3588-npu-dvfs-v2` and the
-      `rocket-rk356x` chain (12) are out of next2's series until ported onto 7.3.10's `rocket`
-      (their files kept): `-01`, `-03`, `-04` and the DVFS patch fail there, and the rest build on
-      `-01`.
+      RK3576 power-domain fixes are upstream too and `v9-06` (PCIe) is adapted; Armbian's
+      `rk3576-npu-v18` and `rk3576-pmdomain-v17` replace v14, built on 7.3.11; `rk3588-npu-dvfs-v2`
+      and the `rocket-rk356x` chain (12) are out of next2's series until ported onto 7.3.10's
+      `rocket` (their files kept): `-01`, `-03`, `-04` and the DVFS patch fail there, and the rest
+      build on `-01`.
 
 - [ ] **Every kernel retested on every board of its family, once adoption is done** (owner's call,
       2026-12-18): the last step of this page, after the conflicts, the build failures, the 6.x
