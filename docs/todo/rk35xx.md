@@ -21,9 +21,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       vendor's 6.1 core and Android take our retry path and hang the same way; the host's reader
       runs the card in UHS. So the fix is a switch that succeeds. Our switch's timing reads as the
       spec asks: 400 kHz before and after, CMD11 answered in 277 µs, the clock gated 12.75 ms, vqmmc
-      at 1.8 V before the restart. Next: a longer gate before the restart, since the regulator
-      declares no settling time and the LDO's is unknown. Details and logs:
-      `docs/h96max-3518/worklog.md`.
+      at 1.8 V before the restart. A longer gate does not release it: 51 ms and 200 ms fail as 12.76
+      ms does. Next: the 1.38 ms from CMD11's end to the clock stop, then CMD11's 400 kHz clock.
+      Details and logs: `docs/h96max-3518/worklog.md`.
 
 ## High
 
