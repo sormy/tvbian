@@ -19,6 +19,11 @@ Subject folders at the root, the pipeline's steps beside them; one mechanism per
 
 A board is a folder with a `board.conf`: no loop lists `boards/` by name.
 
+**A board's mainline tree in `boards/<board>/mainline/`**, renamed from `next2/` once `tvb-current`
+and `tvb-edge` both boot it: the name follows what the tree is, not a kernel line that is gone. The
+rule in `AGENTS.md`, `package/board.sh` and `release/inputs.sh` follow; the box's
+`/usr/lib/tvb/board-next2.dtb` keeps its name unless the step moves it. Decided 2026-12-23.
+
 **A package's install files list its paths**, over a tree laid out at install paths: Debian's
 `debian/<package>.install`, renames by `dh-exec`, and `.links`, one flat file each, modes from git.
 They replace `package.list` as each package moves to its recipe, `tvb-base`, the firmware and the
