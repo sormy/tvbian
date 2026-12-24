@@ -530,25 +530,17 @@ decoder driver or in the VA driver.
       2026-12-24). At 64 MB 300 and 600 draw right, 1100 still fail. That YouTube's errors, five on
       2026-12-23, are this one is not measured. Next: Mesa asks for 64 MB; a kprobe on
       `lima_heap_alloc` through some hours of YouTube.
-- [ ] **Panfrost on the H313 without a scheduler timeout** (Medium): `gpu sched timeout, js=0` in
-      YouTube plays (6.18.70, 2026-12-23), about when the page goes full screen: a fragment job
-      drawing the page with its glow is done by its own header, and the GPU never raises its
-      interrupt. On demand in 30 s, without a network: two canvases of 110x75 stretched and fading
-      behind a playing video, full screen and back (`build/tmp/desktop/ytf/glowpage.html`). It takes
-      the glow in the page, a playing video decoded by the engine, and the way out of full screen:
-      1, 1 and 5 rounds to a hit, none in 3 times 12 with the CPU decoding. Not the GPU's rate
-      changes, its power-down, memory, `nocrc` or the flush at the job's end: with that cleaned
-      alone or left out it comes too. At the timeout the L2 is ready, nothing in transition, and no
-      job interrupt is raised. In three of four logged timeouts the MMU's last lock and flush fall
-      within some 9 to 34 ms of the hung job's start, in the fourth two unmaps came 250 ms into its
-      life. It is no hang: with panfrost's limit at 5000 ms in place of 500 all 4,468 jobs of two
-      runs ended, twelve of them after 582 to 767 ms, where a run at 500 had 9 timeouts (6.18.71
-      debug, 2026-12-23). The limit throws away a frame nearly done and resets the GPU. The long job
-      is a backlog: Chromium draws the glow's pass each frame, also where nothing reads it, and
-      Mesa's `panfrost_clear` keeps a cleared target's draws in one batch, so 16, 35 and 47 passes
-      ran as one job of 100, 261 and 370 ms (6.18.70, our own page, 2026-12-24); on YouTube's page
-      the job is not measured yet. Next: a clear of the whole target drops the draws before it, in
-      Mesa; the longer limit in `sunxi64`, sent upstream. The limit,
+- [ ] **YouTube on the H313 without GPU jobs of half a second** (High): each of six 1080p plays had
+      one past 500 ms, the longest 1088 ms, a normal one taking 10 to 20: in the window up to 801
+      ms, as the play enters full screen up to 1027, and just after (6.18.71, 2026-12-24). The page
+      stands still meanwhile, and the released kernel's 500 ms limit cuts the job off:
+      `gpu sched timeout`, the frame lost, the GPU reset. The GPU does not hang. The job is a
+      backlog: while nothing else on the page changes, Chromium draws the glow behind the video 45
+      to 55 times a second for nobody, up to 223 times in a row, and Mesa's `panfrost_clear` keeps a
+      cleared target's draws in one batch, submitted when the page next draws. On demand:
+      `build/tmp/desktop/ytf/glowpage.html`, where 16, 35 and 47 such passes ran as one job of 100,
+      261 and 370 ms. Next: a clear of the whole target drops the draws before it, in Mesa, on
+      trial; the longer limit in `sunxi64`, sent upstream, with 0 timeouts so far. The limit,
       `patches/linux/tvbian/common/drm-panfrost-raise-the-job-timeout-to-5-seconds.patch` and its
       `7.3/` copy, is uncommitted in the checkout with its two rows in that folder's `README.md` and
       its lines in `sunxi64`'s and `meson64`'s series; edge's series takes the `7.3/` line at its
