@@ -1219,3 +1219,40 @@
 - Wrong turns: a first count of the display's steps, 47 with b, held repeated pictures; and with a
   limit of one second on b's wait the video would have stopped with the desktop. A fence held open
   for 5 s: the video goes on with b, everything stands as released.
+
+## 2026-12-24: a video drawn from its start stood still until its next key frame
+
+- The rule: a video starts in AFBC; where Mesa refuses Chromium its picture before any plane showed
+  it, the driver gives way at once, and the next decoder starts from the frames `DecoderStream`
+  holds.
+- The first measure was wrong. It read the screen's colours, "right after 1.4 to 2.7 s", on a clip
+  that looks the same at every moment. The page's own clock (3518D, 6.1.172, 4K60 HEVC, a key frame
+  every 5 s, turned): the picture of 5.00 s at clock 0.63 s, then none until 5.1 s. In 4K30 with a
+  key frame a second it stood until the next one too.
+- Wrong turn: too few frames held. 60 or 120 of them, 10 and 13 tries of 16 and 32 were late, while
+  the driver gave way 2 to 50 pictures after the key frame each time.
+- The cause: a decoder's first picture drops what was saved for the next, so a video's first group
+  was never held, and the restart went on from the next key frame. The first picture drops them now
+  only of a decoder that still takes an earlier one's; dropping none would offer a frame no decoder
+  takes for ever.
+- With it, five clips, six tries each of turned, filtered and half opaque, by the page's clock:
+
+| Clip                      | Longest stand still | Picture with the clock for good from |
+| ------------------------- | ------------------- | ------------------------------------ |
+| HEVC 4K60, key frames 5 s | 0.4 to 1.1 s        | 0.1 to 2.1 s, once 5.2               |
+| VP9 4K60                  | 0.4 to 1.2 s        | 0.2 to 3.1 s                         |
+| HEVC 4K30, key frames 1 s | 0.1 to 0.7 s        | 0.2 to 1.3 s                         |
+| HEVC 4K30, key frames 6 s | 0.3 to 0.8 s        | 0.1 to 1.6 s                         |
+| HEVC 10-bit 4K30          | 0.3 to 0.6 s        | 0.1 to 0.2 s                         |
+
+- All 30 ordinary starts of the same clips on a plane, the 8-bit ones in AFBC.
+- `live.picture.4k.*` now wants the video moving as well as right. A clip with one key frame alone
+  passed with the fault in: the decoder ran to its end and began again. With a second one at 6 s the
+  patch before fails 11 of 12, this one passes 24 of 24, right after 0.8 to 3.3 s.
+- A 4K60 video on a canvas shows 25 to 33 pictures in 8 s, the page drawn 40 to 66 times.
+- The H313 (6.18.71, forced 1080p): `live.picture.4k.*` right and moving after 0.7 to 2.5 s, the
+  ordinary one in AFBC for 8 s 3 of 3, `live.picture.seek-at-layout-change` 3 of 3, no new fault. A
+  second video of one size, turned, was right for good only after 9.3 s in one clip of two.
+- The M20 (6.18.71), where Chromium gets no compressed pictures and the rule never acts, by the
+  page's clock, 36 starts each with these packages and those before: later than 2 s 7 and 7, the
+  longest stand still 1.4 and 1.5 s.

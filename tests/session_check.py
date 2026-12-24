@@ -157,11 +157,21 @@ div{position:fixed;top:48%;width:100%;height:4%;background:rgba(0,0,0,.5);color:
 # whole, and with its top out of view, as a page scrolled: a browser may show only one of them
 PAGE_LAYOUTS = {"page": "height:100vh;object-fit:contain", "page.cut": "margin-top:-9px"}
 # a video no plane can show, which the browser draws: as the style asks, or on a canvas
+# a block that blinks blue and green while the video's pictures change, and is red once they stand
+PULSE_BLOCK = """<div style="position:fixed;left:0;top:40vh;width:10vw;height:20vh"></div><script>
+const video = document.querySelector("video"), pulse = document.querySelector("div").style;
+let pictures = 0, beat = 0;
+(function count() { video.requestVideoFrameCallback(() => { pictures++; count(); }); })();
+setInterval(() => {
+  beat = 1 - beat;
+  pulse.background = pictures ? ["#0000ff", "#00ff00"][beat] : "#ff0000";
+  pictures = 0;
+}, 500);
+</script>"""
 DRAWN_PAGE = """<!doctype html><style>body{margin:0;background:#404040;overflow:hidden}
 video,canvas{position:absolute;left:20vw;top:calc(50vh - 16.875vw);width:60vw;height:33.75vw}</style>
-<video autoplay loop muted src="CLIP" style="STYLE"></video>"""
+<video autoplay loop muted src="CLIP" style="STYLE"></video>""" + PULSE_BLOCK
 CANVAS = """<canvas width=960 height=540></canvas><script>
-const video = document.querySelector("video");
 const picture = document.querySelector("canvas").getContext("2d");
 (function draw() { picture.drawImage(video, 0, 0, 960, 540); requestAnimationFrame(draw); })();
 </script>"""
@@ -178,6 +188,8 @@ RAMP_SPOTS = 32
 # a 4K picture, grey, a red band along its top and a blue one along its bottom
 BANDS = "hevc-2160p-bands.mkv"
 BANDS_LINES, BAND_LINES = 2160, 32
+# the quadrants in 4K, to be AFBC, a second key frame far off
+QUADRANTS_4K = "hevc-2160p-quadrants.mkv"
 # one stream that changes its depth at one size, its 10-bit parts mirrored
 DEPTH_PARTS = {
     "upright-8bit.m4s": 'video/mp4; codecs="hvc1.1.6.L123.B0"',
@@ -204,40 +216,43 @@ source.addEventListener("sourceopen", async () => {
   source.endOfStream();
 });
 </script>"""
-# labwc's word that no plane shows an AFBC video: as it comes or goes the VA driver has Chromium start
-# its decoder anew, in the other layout
-UNSEEN_FLAG = "tvb-video-unseen"
-LAYOUT_CHANGES, LAYOUT_HOLDS_S = 12, 2.5
+# labwc's word on what the planes show, where none takes a video in AFBC: the VA driver then has Chromium
+# start its decoder anew, linear, and again in AFBC once labwc's next word has stood for 3 s
+SHOWN_FILE, UNSEEN = "tvb-video-shown", "unseen\n"
+LINEAR_SPELLS, LINEAR_SPELL_S = 6, 5.0
 # seeks a tenth of a second apart, so that some meet a decoder being chosen, with rests between,
 # through every change and a little after
 SEEK_EVERY_MS = 110
-SEEKS = int((LAYOUT_CHANGES * LAYOUT_HOLDS_S + 3) * 1000 / SEEK_EVERY_MS)
+SEEKS = int((LINEAR_SPELLS * LINEAR_SPELL_S + 3) * 1000 / SEEK_EVERY_MS)
 # a browser's first start on a slow box
 BROWSER_START_S = 30.0
-SEEK_PAGE = """<!doctype html><style>body{margin:0;background:#404040;overflow:hidden}
+SEEK_PAGE = (
+    """<!doctype html><style>body{margin:0;background:#404040;overflow:hidden}
 video{position:absolute;left:20vw;top:calc(50vh - 16.875vw);width:60vw;height:33.75vw}
-div{position:fixed;left:0;top:0;width:10vw;height:100vh}</style>
-<video autoplay loop muted src="CLIP"></video><div></div><script>
-const video = document.querySelector("video"), pulse = document.querySelector("div").style;
-let pictures = 0, beat = 0, seeks = 0;
-(function count() { video.requestVideoFrameCallback(() => { pictures++; count(); }); })();
-setInterval(() => {
-  beat = 1 - beat;
-  pulse.background = pictures ? ["#0000ff", "#00ff00"][beat] : "#ff0000";
-  pictures = 0;
-}, 500);
+</style>
+<video autoplay loop muted src="CLIP"></video>"""
+    + PULSE_BLOCK
+    + """<script>
+let seeks = 0;
 setInterval(() => {
   if (++seeks < SEEKS && seeks % 25 < 12) video.currentTime = seeks % 8;
 }, SEEK_EVERY_MS);
 </script>"""
+)
 PULSE: dict[Colour, str] = {(0, 0, 255): "blue", (0, 255, 0): "green", (255, 0, 0): "red"}
+MOVING = ("blue", "green")
 PULSE_SPOT = (0.05, 0.5)
+PULSE_OVER_S = 1.0  # the block tells no more of the pictures before
 OFF_LINES_MAX = 2.0  # half of what MPP's AFBC starts down, and past what a capture's rows round to
 GREY_TOLERANCE = 12  # a writeback's full range read as limited, and not yet the wallpaper
 UNREAD_GREEN: Colour = (0, 138, 0)  # YUV of zeros: a picture the GPU was let read and could not
 DRAWN_WIDTH = 0.6  # of the screen's
 # the decoder starts anew at a key frame, two seconds apart in the clip
 DRAWN_WITHIN_S = 6.0
+# a decoder that writes AFBC gives way at the first picture its browser is refused, key frame or not
+DRAWN_4K_WITHIN_S = 4.0
+# an ordinary video in AFBC stays so: watched past the 3 s that a linear one waits to return
+PLANE_WATCH_S = 8.0
 CHROMIUM = ["chromium", "--ozone-platform=wayland", "--kiosk", "--no-first-run"]
 CHROMIUM += ["--password-store=basic", "--autoplay-policy=no-user-gesture-required"]
 
@@ -855,7 +870,7 @@ def browser_pictures(live: Live, clip: Path) -> Iterator[Line]:
     for name, layout in PAGE_LAYOUTS.items():
         yield page_picture(live, clip, name, layout)
     for name, style in DRAWN_STYLES.items():
-        yield drawn_picture(live, clip, name, style)
+        yield drawn_picture(live, clip, name, style, f"live.picture.scale-1.{name}")
 
 
 def depth_shown(picture: Capture) -> str:
@@ -908,29 +923,23 @@ def layout_change_under_seeks(live: Live, clip: Path) -> Line:
     """Seeks while the browser changes decoders for another layout: its page still answers and its
     video still moves, both told by a pulse the page draws."""
     key = "live.picture.seek-at-layout-change"
-    flag = live.display.parent / UNSEEN_FLAG
+    shown = live.display.parent / SHOWN_FILE
     page = SEEK_PAGE.replace("CLIP", clip.as_uri()).replace("SEEKS", str(SEEKS))
     with browser_page(live, page.replace("SEEK_EVERY_MS", str(SEEK_EVERY_MS))):
-        if not wait_for(lambda: pulse_seen(live) in ("blue", "green"), BROWSER_START_S):
+        if not wait_for(lambda: pulse_seen(live) in MOVING, BROWSER_START_S):
             return key, "failed: the video never played"
-        try:
-            for change in range(LAYOUT_CHANGES):
-                if change % 2:
-                    flag.unlink(missing_ok=True)
-                else:
-                    flag.touch()
-                time.sleep(LAYOUT_HOLDS_S)
-        finally:
-            flag.unlink(missing_ok=True)
+        for _ in range(LINEAR_SPELLS):
+            shown.write_text(UNSEEN)
+            time.sleep(LINEAR_SPELL_S)
         time.sleep(SETTLE_S / 2)
         end = time.monotonic() + SETTLE_S / 2
         seen = set[str]()
         while time.monotonic() < end:
             seen.add(pulse_seen(live))
-    if seen != {"blue", "green"}:
+    if seen != set(MOVING):
         what = "its video stands" if "red" in seen else "the page answers no more"
-        return key, f"failed: after {LAYOUT_CHANGES} changes {what}"
-    return key, f"pass: {LAYOUT_CHANGES} changes, the page answers and its video moves"
+        return key, f"failed: after {LINEAR_SPELLS} spells in linear {what}"
+    return key, f"pass: {LINEAR_SPELLS} spells in linear, the page answers and its video moves"
 
 
 def as_drawn(name: str, colour: Colour) -> Colour:
@@ -959,9 +968,10 @@ def drawn_colours(name: str, screen: tuple[int, int]) -> dict[tuple[int, int], C
     return colours
 
 
-def drawn_picture(live: Live, clip: Path, name: str, style: str) -> Line:
+def drawn_picture(
+    live: Live, clip: Path, name: str, style: str, key: str, within_s: float = DRAWN_WITHIN_S
+) -> Line:
     """A video the browser draws with the GPU, which cannot read a decoder's AFBC."""
-    key = f"live.picture.scale-1.{name}"
 
     def wrong() -> list[Colour]:
         picture = capture(live.display)
@@ -977,22 +987,43 @@ def drawn_picture(live: Live, clip: Path, name: str, style: str) -> Line:
             picture.colour(BESIDE_PX, BESIDE_PX), PAGE_GREY, GREY_TOLERANCE
         )
 
+    def moves() -> bool:
+        return pulse_seen(live) in MOVING
+
     page = DRAWN_PAGE.replace("STYLE", style) + (CANVAS if name == "canvas" else "")
     with browser_page(live, page.replace("CLIP", clip.as_uri())):
         if not wait_for(page_shown):
             return key, "failed: the page never showed"
         shown = time.monotonic()
-        while (seen := wrong()) and time.monotonic() - shown < DRAWN_WITHIN_S:
+        while (seen := wrong()) and time.monotonic() - shown < within_s:
             if any(is_unread(name, got) for got in seen):
                 return key, f"failed: {seen}, a picture the GPU cannot read"
             time.sleep(POLL_S)
         after = time.monotonic() - shown
         if seen:
             return key, f"failed: {seen} after {after:.1f} s"
-        time.sleep(PICTURE_SETTLE_S)
+        time.sleep(PULSE_OVER_S)
+        if not wait_for(moves, PICTURE_SETTLE_S):
+            return key, f"failed: right after {after:.1f} s, then the video stands"
         if seen := wrong():
             return key, f"failed: right after {after:.1f} s, then {seen}"
-        return key, f"pass: right after {after:.1f} s"
+        return key, f"pass: right and moving after {after:.1f} s"
+
+
+def ordinary_4k(live: Live, clip: Path) -> Line:
+    """A 4K video as most pages show it: on its plane in AFBC from its first picture there on."""
+    key = "live.picture.4k.ordinary"
+    if MESON_DECODER.is_dir():
+        return key, "skipped: a browser gets no compressed pictures on this box"
+    with browser_page(live, PAGE.replace("CLIP", clip.as_uri()).replace("LAYOUT", "")):
+        if not wait_for(lambda: bool(video_shown().drm_format), BROWSER_START_S):
+            return key, "failed: never on a plane"
+        end = time.monotonic() + PLANE_WATCH_S
+        while (shown := video_shown()).compressed and time.monotonic() < end:
+            time.sleep(POLL_S)
+    if not shown.compressed:
+        return key, f"failed: {shown}"
+    return key, f"pass: {shown} for {PLANE_WATCH_S:.0f} s"
 
 
 def live_picture(live: Live, clips: Path) -> Iterator[Line]:
@@ -1026,6 +1057,16 @@ def live_picture(live: Live, clips: Path) -> Iterator[Line]:
                 for name, style in DEPTH_STYLES.items():
                     yield depth_change(live, clips, name, style)
                 yield layout_change_under_seeks(live, clips / BANDS)
+                yield ordinary_4k(live, clips / QUADRANTS_4K)
+                for name, style in DRAWN_STYLES.items():
+                    yield drawn_picture(
+                        live,
+                        clips / QUADRANTS_4K,
+                        name,
+                        style,
+                        f"live.picture.4k.{name}",
+                        DRAWN_4K_WITHIN_S,
+                    )
     finally:
         live.run([*rescale, str(head["scale"])])
 

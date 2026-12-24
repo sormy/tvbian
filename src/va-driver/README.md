@@ -185,18 +185,24 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   decoded into the surfaces in place, laid out from MPP's own sizing when the surface is made. A
   client that reads pictures on the CPU is refused under it. While
   `$XDG_RUNTIME_DIR/tvb-screen-captured` exists, as labwc keeps it during a screen capture, a new
-  decoder writes linear instead: the GPU composites a capture, and cannot read AFBC. So it does
-  while `tvb-video-unseen` exists there, which labwc keeps while an AFBC video has no plane; with
-  `TVB_VA_RESTARTS=1`, set by `chromium-gles2`, a decoder already running fails the next key frame's
-  decode once the file came or went, and Chromium starts another with that frame, in the other
-  layout. A decoder's surfaces keep the layout it opened with, those made later too.
-- **A video its client draws itself**, turned, filtered or on a canvas, never reaches labwc. Our
-  Mesa writes the process and the time to `tvb-video-drawn` there as it refuses the client an AFBC
-  picture as a texture, once for each picture's memory. A video fading in is refused as many, then
-  finds its plane, so the driver asks the display from then on, four times a second: with no plane
-  showing a video of that size for 1 s, the decoder is started anew in linear, and once one has
-  shown it for 3 s, in AFBC again, each at the next key frame. Two videos of one size, one on a
-  plane, are not told apart. A paused one stays black until it plays.
+  decoder writes linear instead: the GPU composites a capture, and cannot read AFBC.
+- **A video no plane shows goes on linear**, for a client that starts another decoder where one
+  fails, `TVB_VA_RESTARTS=1`, set by `chromium-gles2`. It starts in AFBC, and three things change
+  that; a decoder's surfaces keep the layout it opened with.
+  - **Its client draws it from the start**, turned, filtered or on a canvas: our Mesa refuses the
+    picture as a texture and writes the process and the time to `tvb-video-drawn` in
+    `$XDG_RUNTIME_DIR`. The decoder gives way at once, at any picture up to 104 after its key frame,
+    as Chromium holds 120 for the next one, else at the next key frame. An ordinary video is never
+    refused: none of 60 starts on the 3518D was, some 2.6 s before their plane. Drawn from its start
+    a 4K60 HEVC video is right after 0.8 to 3.3 s there and plays on, its longest stand still 1.2 s;
+    an ordinary one is right after 1.0 (6.1.172, 2026-12-24). One that fades in goes linear too.
+  - **It loses its plane in mid-play** for half a second, by labwc's `tvb-video-shown` there, or
+    labwc finds no plane that takes it in AFBC: linear from the next key frame.
+  - **A plane shows it, linear, for 3 s:** AFBC again, from the next key frame.
+
+  Two videos of one size, one on a plane, are not told apart. A paused one stays black until it
+  plays.
+
 - **`meson-gxl` scaled decode:** a `VAProcPipelineParameterBuffer` on an HEVC or VP9 decode context
   (`VAConfigAttribDecProcessing`) asks the decoder's scaled CAPTURE through the COMPOSE selection
   (`meson-codecs/0017`). Only 1/2 and 1/4 in both directions, as the decoder takes; any other size

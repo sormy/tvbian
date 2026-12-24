@@ -66,6 +66,10 @@ BANDS_FILTER = (
     "drawbox=y=ih-32:h=32:color=blue:t=fill,scale=out_color_matrix=bt709:out_range=tv,"
     "format=yuv420p"
 )
+# the quadrants in 4K, to be AFBC, a second key frame far off
+QUADRANTS_4K = "hevc-2160p-quadrants.mkv"
+QUADRANTS_4K_FILTER = QUADRANTS_FILTER.replace(QUADRANT, QUADRANT.replace("960x540", "1920x1080"))
+KEY_FRAME_FAR_OFF = ["-g", "360"]
 # the quadrants again for a stream that changes its depth, the 10-bit part mirrored to tell it by
 UPRIGHT, MIRRORED = "upright-8bit.m4s", "mirrored-10bit.m4s"
 MIRRORED_FILTER = QUADRANTS_FILTER.replace("format=yuv420p", "hflip,format=yuv420p10le")
@@ -80,6 +84,7 @@ def make_pictures() -> None:
         (QUADRANTS, QUADRANTS_FILTER, "h264", []),
         (RAMP, RAMP_FILTER, "hevc10", []),
         (BANDS, BANDS_FILTER, "hevc", []),
+        (QUADRANTS_4K, QUADRANTS_4K_FILTER, "hevc", KEY_FRAME_FAR_OFF),
         (UPRIGHT, QUADRANTS_FILTER, "hevc", SEGMENT),
         (MIRRORED, MIRRORED_FILTER, "hevc10", SEGMENT),
     ):

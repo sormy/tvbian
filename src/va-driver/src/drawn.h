@@ -1,37 +1,55 @@
 /* A video its client draws itself, turned, filtered or on a canvas, and its GPU cannot read in AFBC:
- * our Mesa tells of a refused picture, the display's planes whether they show the video all the same,
- * and one they do not goes on linear, with another decoder, until they do. */
+ * our Mesa tells of the refused picture, our labwc which video a display plane shows, and one no
+ * plane does goes on linear, with another decoder, until one does. */
 #ifndef VAAPI_DRAWN_H
 #define VAAPI_DRAWN_H
 
 #include <stdbool.h>
 #include <stdint.h>
-#include <sys/types.h>
 
-/* in the session's runtime directory, by Mesa: the process refused, and when, by CLOCK_MONOTONIC in
- * milliseconds */
-#define DRAWN_FILE "tvb-video-drawn"
+/* in the session's runtime directory, by labwc: "shown 3840 2160", the size of the video on a plane,
+ * and "unseen", while a plane takes none in AFBC; no file while there is neither */
+#define SHOWN_FILE "tvb-video-shown"
+/* there too, by our Mesa: the process refused an AFBC picture as a texture, and when, by
+ * CLOCK_MONOTONIC in milliseconds */
+#define REFUSED_FILE "tvb-video-drawn"
+
+struct shown_videos {
+    unsigned width, height;
+    bool unseen;
+};
+
+struct shown_videos drawn_shown(const char *runtime_dir);
+
+enum drawn_verdict {
+    DRAWN_AS_DECODED, /* the decoder's layout suits what shows the video */
+    DRAWN_OTHERWISE,  /* it does not: another decoder, at a key frame */
+    DRAWN_FROM_THE_START, /* its client draws it, no plane ever showed it: as soon as can be */
+};
+
+/* what the files say at a moment */
+struct drawn_look {
+    bool on_plane;
+    bool unseen;
+    int64_t refused_ms;
+};
 
 /* what is known of a decoder's video */
 struct drawn_watch {
-    bool refused;
-    bool on_plane;
-    /* on a plane or not since, and last looked at */
+    struct drawn_look last;
+    bool was_on_plane;
+    /* its first picture, on a plane or not since, and last looked at */
+    int64_t first_ms;
     int64_t since_ms;
     int64_t looked_ms;
 };
 
-/* at each picture: whether its client draws the video, which a first picture drawn before its plane
- * is found does not tell */
-bool drawn_by_client(struct drawn_watch *watch, unsigned width, unsigned height);
-/* at each picture of a video gone linear: whether a plane shows it after all */
-bool drawn_no_more(struct drawn_watch *watch, unsigned width, unsigned height);
-/* how long a video has been as it is now, on a plane or not, looked at again at now_ms */
-int64_t drawn_lasting_ms(struct drawn_watch *watch, bool on_plane, int64_t now_ms);
-/* a decoder told of a refusal ends: Mesa's file goes with it */
-void drawn_forget(const struct drawn_watch *watch);
-/* Mesa just refused the process a picture, by the file in runtime_dir */
-bool drawn_refused(const char *runtime_dir, pid_t process, int64_t now_ms);
+/* at each picture of a decoder that writes AFBC, or linear for this */
+enum drawn_verdict drawn_judged(struct drawn_watch *watch, bool linear, unsigned width,
+                                unsigned height);
+/* the same, with what the files say and the time given */
+enum drawn_verdict drawn_judged_at(struct drawn_watch *watch, bool linear, struct drawn_look look,
+                                   int64_t now_ms);
 
 /* a decoder fails so that another takes its video on, linear */
 void drawn_hand_over(void);

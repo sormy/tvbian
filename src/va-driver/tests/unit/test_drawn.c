@@ -1,16 +1,13 @@
-/* drawn.c: whom Mesa's file speaks of and for how long, how long a video is on a plane or off,
- * and a decoder's hand-over to the next. */
+/* drawn.c: what labwc's file says, what a decoder does with it over time, and a decoder's hand-over
+ * to the next. */
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
-#include <time.h>
 #include <unistd.h>
 
 #include "../../src/drawn.h"
 #include "unit.h"
 
-#define PROCESS 4242
-#define REFUSED_MS 100000
+#define LOOKS_MS 100
 
 static void write_file(const char *path, const char *text)
 {
@@ -23,74 +20,73 @@ int main(void)
 {
     char dir[] = "/tmp/tvb-drawn-XXXXXX";
     CHECK(mkdtemp(dir), "mkdtemp");
-    char path[sizeof(dir) + sizeof(DRAWN_FILE)];
-    snprintf(path, sizeof(path), "%s/" DRAWN_FILE, dir);
-    CHECK(!drawn_refused(dir, PROCESS, REFUSED_MS) && !drawn_refused(NULL, PROCESS, REFUSED_MS),
-          "drawn without a file");
+    char path[sizeof(dir) + sizeof(SHOWN_FILE)];
+    snprintf(path, sizeof(path), "%s/" SHOWN_FILE, dir);
+    CHECK(!drawn_shown(dir).width && !drawn_shown(NULL).width, "shown without a file");
 
     const struct {
         const char *text;
-        pid_t process;
-        int64_t now_ms;
-        bool drawn;
-    } cases[] = {
-        { "4242 100000", PROCESS, REFUSED_MS, true },
-        { "4242 100000", PROCESS, REFUSED_MS + 1999, true },
-        { "4242 100000", PROCESS, REFUSED_MS + 2000, false },
-        { "4242 100000", PROCESS + 1, REFUSED_MS, false },
-        { "4242", PROCESS, REFUSED_MS, false },
-        { "", PROCESS, REFUSED_MS, false },
+        unsigned width, height;
+        bool unseen;
+    } files[] = {
+        { "shown 3840 2160\n", 3840, 2160, false },
+        { "unseen\n", 0, 0, true },
+        { "shown 1920 1080\nunseen\n", 1920, 1080, true },
+        { "", 0, 0, false },
     };
-    for (unsigned i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-        write_file(path, cases[i].text);
-        CHECK(drawn_refused(dir, cases[i].process, cases[i].now_ms) == cases[i].drawn,
-              "\"%s\" for %d at %lld", cases[i].text, (int)cases[i].process,
-              (long long)cases[i].now_ms);
+    for (unsigned i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
+        write_file(path, files[i].text);
+        struct shown_videos s = drawn_shown(dir);
+        CHECK(s.width == files[i].width && s.height == files[i].height &&
+                  s.unseen == files[i].unseen,
+              "\"%s\": %ux%u %d", files[i].text, s.width, s.height, s.unseen);
     }
+    unlink(path);
 
-    /* looked at each 250 ms, on a plane or not, 5 s passing at a blank: how long it is as it ends */
+    /* a letter a tenth of a second: "." on no plane, "+" on one, "u" unseen, "d" refused as a
+     * texture, " " 2 s without a picture; the verdict as it ends */
     const struct {
         const char *what;
-        const char *on_plane;
-        int64_t lasting_ms;
+        const char *looks;
+        bool linear;
+        enum drawn_verdict verdict;
     } videos[] = {
-        { "never on a plane", ".......", 1500 },
-        { "just found its plane", ".......+", 0 },
-        { "on it a while", "...+++++", 1000 },
-        { "off it for a moment", "+..+..+..", 250 },
-        { "paused off its plane", ".... ...", 500 },
+        { "long before its plane", ".............................", false, DRAWN_AS_DECODED },
+        { "drawn from its start", "...d", false, DRAWN_FROM_THE_START },
+        { "drawn after its plane", "...++d", false, DRAWN_AS_DECODED },
+        { "on its plane", "...+++++++++++++++", false, DRAWN_AS_DECODED },
+        { "off it for a moment", "+++.....", false, DRAWN_AS_DECODED },
+        { "off it", "+++......", false, DRAWN_OTHERWISE },
+        { "taken by no plane", "+++u", false, DRAWN_OTHERWISE },
+        { "linear, on no plane", "....................", true, DRAWN_AS_DECODED },
+        { "linear, just on a plane", "..++++++++++++++++++++++++++++++", true, DRAWN_AS_DECODED },
+        { "linear, on a plane", "..+++++++++++++++++++++++++++++++", true, DRAWN_OTHERWISE },
     };
     for (unsigned i = 0; i < sizeof(videos) / sizeof(videos[0]); i++) {
         struct drawn_watch watch = { 0 };
-        int64_t now_ms = 1000, lasting_ms = 0;
-        for (const char *look = videos[i].on_plane; *look; look++) {
+        int64_t now_ms = 1000;
+        enum drawn_verdict verdict = DRAWN_AS_DECODED;
+        for (const char *look = videos[i].looks; *look; look++, now_ms += LOOKS_MS) {
             if (*look == ' ')
-                now_ms += 5000;
+                now_ms += 2000;
             else
-                lasting_ms = drawn_lasting_ms(&watch, *look == '+', now_ms);
-            now_ms += 250;
+                verdict = drawn_judged_at(&watch, videos[i].linear,
+                                          (struct drawn_look){ .on_plane = *look == '+',
+                                                               .unseen = *look == 'u',
+                                                               .refused_ms = *look == 'd' ? now_ms
+                                                                                          : 0 },
+                                          now_ms);
         }
-        CHECK(lasting_ms == videos[i].lasting_ms, "%s: %lld", videos[i].what,
-              (long long)lasting_ms);
+        CHECK(verdict == videos[i].verdict, "%s: %d", videos[i].what, verdict);
     }
 
-    setenv("XDG_RUNTIME_DIR", dir, 1);
     CHECK(!drawn_held() && !drawn_take_over(), "held before any hand-over");
     drawn_hand_over();
     CHECK(drawn_held(), "not held between the two decoders");
     CHECK(drawn_take_over() && drawn_held(), "not taken over");
     CHECK(!drawn_take_over(), "taken over twice");
-    char own[64];
-    struct timespec now;
-    clock_gettime(CLOCK_MONOTONIC, &now);
-    snprintf(own, sizeof(own), "%d %lld", (int)getpid(), (long long)now.tv_sec * 1000);
-    write_file(path, own);
     drawn_release();
     CHECK(!drawn_held(), "held after the last decoder");
-    drawn_forget(&(struct drawn_watch){ .refused = false });
-    CHECK(!access(path, F_OK), "another decoder's file removed");
-    drawn_forget(&(struct drawn_watch){ .refused = true });
-    CHECK(access(path, F_OK), "its file left behind");
     rmdir(dir);
     return unit_report("drawn");
 }

@@ -54,7 +54,7 @@ int main(void)
     char flag[sizeof(dir) + 32];
     snprintf(flag, sizeof(flag), "%s/" CAPTURED_FLAG, dir);
     write_config(flag, "");
-    CHECK(flag_in(dir, CAPTURED_FLAG) && !flag_in(dir, UNSEEN_FLAG), "not captured with its flag");
+    CHECK(flag_in(dir, CAPTURED_FLAG) && !flag_in(dir, "another"), "not captured with its flag");
     unlink(flag);
     rmdir(dir);
     return unit_report("settings");

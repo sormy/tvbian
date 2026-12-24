@@ -65,16 +65,18 @@ takes seconds on the box.
     decode fails after its first frame. The block that did now selects a new decoder from a new
     list, and the stream starts a new bitstream converter, as an H.264 file's sends the parameter
     sets once. `DecoderStream` saves frames for the next decoder only until a first picture; now it
-    goes on holding the last key frame and up to 15 after it, and the new decoder starts with them.
-    A seek while a decoder is chosen drops them. Before, a frame still being read or a seek at that
-    moment left the page without an answer for good: 4 of 6 pages on the 3518D with seeks fired
-    through a layout change, none of 12 now; 8 of 30 on the H313 with a looping clip. A decode that
-    fails later than that goes on from the next key frame. The VA driver fails a key frame's decode
-    so to change a video between AFBC and linear, where the display has no plane for it and the GPU
-    cannot draw it: `chromium-flags` tells it with `TVB_VA_RESTARTS=1` that this Chromium goes on.
-    On the 3518D, a 4K60 HEVC video with a key frame every 5 s, kept on its plane by a labwc under
-    test, then has new pictures in every second through the change, where it stood for up to 4.5 s
-    (6.1.172, 2026-12-23).
+    goes on holding the last key frame and up to 119 after it, and the new decoder starts with them;
+    its own first picture then drops them, so that a frame no decoder takes is offered twice at
+    most. Held they are some 10 MB of a 50 Mbit/s video at 60 a second, 25 at its hardest. A seek
+    while a decoder is chosen drops them. Before, a frame still being read or a seek at that moment
+    left the page without an answer for good: 4 of 6 pages on the 3518D with seeks fired through a
+    layout change, none of 12 now; 8 of 30 on the H313 with a looping clip. A decode that fails
+    later than that goes on from the next key frame. The VA driver fails a key frame's decode, or
+    one of the 104 after it, so to change a video between AFBC and linear, where the display has no
+    plane for it and the GPU cannot draw it: `chromium-flags` tells it with `TVB_VA_RESTARTS=1` that
+    this Chromium goes on. On the 3518D, a 4K60 HEVC video with a key frame every 5 s, kept on its
+    plane by a labwc under test, then has new pictures in every second through the change, where it
+    stood for up to 4.5 s (6.1.172, 2026-12-23).
 13. **A VP9 decoder may start between key frames.** `VP9Decoder::Decode` takes a frame its parser
     refuses as fatal; before the first key frame, one that is none now ends the buffer, as the
     decoder would drop it anyway. It sits in what 12 leaves of the old block.

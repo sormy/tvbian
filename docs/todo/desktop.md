@@ -94,29 +94,19 @@ The order to a desk worth announcing, each step done before the next:
       still names P010 for a surface with no picture yet, so mpv would narrow 10-bit video there.
 - [ ] **10-bit 4K in Chromium at full rate, in 10 bits** (High): 57 to 59 a second in `YU10` on the
       3518D (6.1.172, 2026-12-23), 21 to 23 as committed, narrowed to 8 bits by the RGA. Built and
-      tested: labwc tells the driver which video is on a plane, by one file in the session's runtime
-      directory, `tvb-video-shown`. It can replace `tvb-video-unseen`, `tvb-video-drawn` and Mesa's
-      `0007`, as fast or faster in the cases measured. Left before a commit: the page's hang and the
-      order of layouts, both below.
+      tested; its order of layouts is in, by labwc's `tvb-video-shown` and Mesa's `tvb-video-drawn`
+      in the session's runtime directory. Left: the 10-bit surfaces themselves.
 - [ ] **A Chromium page keeps getting frames however its window is switched** (Low): switched
       between normal and full screen several times a second just after its start, a page may get
       none at all while its video decodes on: 3 of 5 starts on the M2 Plus, none of 20 started any
       ordinary way. The blank 10-bit starts on the 3518D, 1 of 20 with the bundle's set, came with
       the same quick switches; none in 16 ordinary starts there (6.1.172, 2026-12-23). Next: whether
       Chromium or labwc drops the frame callback.
-- [ ] **A video Chromium draws from its start is in sight as soon as one on a plane** (High; the
-      owner's rule, 2026-12-23: right first, fast where the conditions hold): turned, filtered or
-      half opaque it shows after 3.2 to 3.6 s, 7 to 7.7 with a key frame every 6 s. In work: the
-      driver leaves AFBC at once where Mesa refused Chromium the picture and no plane ever showed
-      it, 1.4 to 2.7 s, an ordinary start staying in AFBC 50 times of 50 (the 3518D, 4K30 HEVC,
-      2026-12-24). Every start in linear would halve 4K60 there: 23 to 26 shown for 47 to 49. Left:
-      4K60 and VP9, the H313 and the M20.
 - [ ] **A video that Chromium begins to draw stays in sight** (Medium): its place is empty until the
       next key frame, 1.5 to 3 s on a clip with one a second, up to 5 on YouTube (the 3518D,
       2026-12-23). The RK3528's decoder can write a half-size linear copy beside each AFBC picture,
       switched on in mid-play from the next picture on, in VP9, HEVC and H.264, without a cost while
-      it's off (`82b8f296`, a probe). MPP's part is in (`e032aa77`), used by nothing yet. Left out
-      for now: the rule below comes first.
+      it's off (`82b8f296`, a probe). MPP's part is in (`e032aa77`), used by nothing yet.
 - [ ] **HEVC 4K on the H313 is shown from its first line** (High): in AFBC it comes 4 lines low, its
       last 4 lost, by the display's own writeback; the same clip decoded in software is right, VP9
       in AFBC and H.264 too (6.18.71, HEAD 74da65a0, 2026-12-24). The engine starts HEVC 4 lines
@@ -140,9 +130,12 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **A rotated video whole at a change of depth on the H313** (Medium): pictures of the earlier
       part come back, 8 and 10 bits alternating 9 times for the 5 wanted, 3 of 3 (6.18.71, HEAD
       74da65a0, 2026-12-24).
-- [ ] **A drawn video shows from its first picture** (Low): it is black until the next key frame, a
-      paused one until it plays, and one of two videos of a size for good, if the other is on a
-      plane.
+- [ ] **A drawn video shows from its first picture** (Low): drawn from its start it is black for the
+      first 0.8 to 3.3 s at 4K60, and may run up to 3 s behind its sound, once 5 (the 3518D,
+      6.1.172, 2026-12-24); a paused one is black until it plays.
+- [ ] **A 4K60 video on a canvas at more than 3 to 4 pictures a second on the 3518D** (Low): the
+      Mali-450 draws the page 5 to 8 times a second with it, HEVC, the canvas 960x540 (6.1.172,
+      2026-12-24). Next: what a draw costs, the 4K picture read or the canvas's copy.
 - [ ] ⚡ **The picture test on the M20** (Low): `desktop.py` reads a video on its plane by the
       display's writeback, right on the 3518D; the M20 has no writeback yet.
 - [ ] **4K60 on the M20 in the decoder's own compression** (High): in mpv in the desktop none

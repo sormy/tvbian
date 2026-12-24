@@ -62,8 +62,3 @@ bool screen_captured(void)
 {
     return flag_in(getenv("XDG_RUNTIME_DIR"), CAPTURED_FLAG);
 }
-
-bool video_unseen(void)
-{
-    return flag_in(getenv("XDG_RUNTIME_DIR"), UNSEEN_FLAG);
-}

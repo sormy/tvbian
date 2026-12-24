@@ -26,7 +26,7 @@ found exactly once, or nothing is written.
    as every codec but H.264 is, which a stateful decoder takes.
 12. A video whose decode fails after its first frame is given up (DecoderStream<video>::OnDecodeDone): select a new
    decoder instead, as for a new stream; the VA driver fails a key frame to change layout. The new decoder starts from
-   the last key frame, which DecoderStream now holds with the few frames after it, or else from the next.
+   the last key frame, which DecoderStream now holds with up to 119 frames after it, or else from the next.
 13. VP9Decoder::Decode takes a frame its parser refuses as fatal; before the first key frame, skip one that is none.
 14. OverlayCandidateFactory::FromTextureQuad cuts a clipped candidate to its visible part, which a plane can show, only
    for protected video: cut every one, or CanHandleCandidate refuses a video a pixel out of view.
@@ -87,13 +87,31 @@ LDR_X0_X19, LDR_X1_X19, LDR_X2_X19, LDR_X8_X19 = 0xF9400260, 0xF9400261, 0xF9400
 PUSH_FRAME, POP_FRAME = 0xA9BF7BFD, 0xA8C17BFD  # stp|ldp x29, x30 on the stack
 STP_ZEROS_X0, STP_ZEROS_X0_16 = 0xA9007C1F, 0xA9017C1F  # stp xzr, xzr, [x0|x0, #16]
 SUB_X8_1, CMP_X8 = 0xD1000508, 0xF100011F
+# OnDecodeOutputReady: the frames saved are dropped at a decoder's first picture
+FIRST_PICTURE = [
+    (0xFFC003FF, 0x39400288),  # ldrb w8, [x20, #decoder_produced_a_frame_]
+    (0xFFF8001F, 0x37000008),  # tbnz w8, #0, past them
+    (0xFFFFFFFF, 0x52800028),  # mov w8, #1
+    (0xFFC003FF, 0x91000280),  # add x0, x20, #decoder_selector_
+    (0xFFC003FF, 0x39000288),  # strb w8, [x20, #decoder_produced_a_frame_]
+    (0xFC000000, 0x94000000),  # bl DecoderSelector::FinalizeDecoderSelection
+]
+FALLBACK_TAKEN = [  # a frame of an earlier decoder goes to this one, and is counted
+    (0xFFC003FF, 0xF9000268),  # str x8, [x19, #fallback_buffers_' begin]
+    (0xFC000000, 0x94000000),
+    (0xFFC003FF, 0xB9400268),  # ldr w8, [x19, #fallback_buffers_being_decoded_]
+]
+LDR_X1_X20, LDR_X8_X20, LDR_X9_X20, LDR_W10_X20 = 0xF9400281, 0xF9400288, 0xF9400289, 0xB940028A
+STR_X8_X19 = 0xF9000268
+CMP_X8_X9, CCMP_W10_0_EQ = 0xEB09011F, 0x7A400940  # ccmp w10, #0, #0, eq
+MOV_X21_X19, MOV_X19_X20, MOV_X19_X21 = 0xAA1303F5, 0xAA1403F3, 0xAA1503F3
 TBZ_W8_THREE_ON = 0x36000068  # tbz w8, #0, .+12
 B_LO_TWO_ON = 0x54000043  # b.lo .+8
 CBZ_X8_TWO_ON = 0xB4000048  # cbz x8, .+8
 ADD_X1_X19 = 0x91000261
 HS = 0x2
-# a key frame and those after it still in flight: a decoder takes a handful at a time
-FRAMES_HELD = 16
+# a key frame and the 2 s after it, in which the VA driver may learn that Chromium draws the video
+FRAMES_HELD = 120
 CBZ_MASK, CBZ_W8 = 0xFF00001F, 0x34000008
 TBNZ_BIT0_MASK, TBNZ_BIT0 = 0xFFF80000, 0x37000000  # tbnz wN, #0
 MOV_W8_HARDWARE_PROTECTION = 0x52800068  # mov w8, #OverlayPriorityHint::kHardwareProtection
@@ -1009,8 +1027,10 @@ class DecoderRestart:
 class HeldFrames:
     """DecoderStream<video> saves each frame for the next decoder until the first picture, then none.
     From there on it now holds the last key frame and up to FRAMES_HELD - 1 after it. Cleared, the queue
-    begins at 0 again, so its end is its length. A seek while the next decoder is chosen resets neither
-    it nor the queue: the frames from before it are dropped as they would go to that decoder."""
+    begins at 0 again, so its end is its length. The first picture drops them only of a decoder still
+    taking an earlier one's: a frame no decoder takes would be offered for ever. A seek while the next
+    decoder is chosen resets neither it nor the queue: the frames from before it are dropped as they
+    would go to that decoder."""
 
     site: int  # the test that saves no more frames
     save: int
@@ -1022,6 +1042,9 @@ class HeldFrames:
     destroy: int
     free: int
     handed_on: int  # where they go to the next decoder: OnDecoderSelected's copy of the queue
+    first_picture: int  # where a decoder's first picture drops them
+    going_on: int  # past that
+    being_decoded: int  # how many of an earlier decoder's frames this one has in work
 
     @classmethod
     def found(cls, binary: Binary) -> "HeldFrames":
@@ -1075,6 +1098,20 @@ class HeldFrames:
             ],
             "saved frames handed on",
         )
+        first_picture = only(
+            [
+                pc + 4 * len(FIRST_PICTURE)
+                for pc in binary.matches(FIRST_PICTURE)
+                if binary.word(pc + 4 * len(FIRST_PICTURE)) == LDR_X1_X20 | (queue + 16) // 8 << 10
+            ],
+            "first picture",
+        )
+        over = first_picture - 4 * len(FIRST_PICTURE) + 4
+        taken = {
+            4 * immediate(binary.word(pc + 8))
+            for pc in binary.matches(FALLBACK_TAKEN)
+            if binary.word(pc) == STR_X8_X19 | (fallback + 16) // 8 << 10
+        }
         return cls(
             site=start + 8,
             save=start + 12,
@@ -1086,7 +1123,30 @@ class HeldFrames:
             destroy=branch_target(destroy, binary.word(destroy)),
             free=branch_target(free, binary.word(free)),
             handed_on=handed_on,
+            first_picture=first_picture,
+            going_on=branch_target(over, binary.word(over)),
+            being_decoded=only(sorted(taken), "count of an earlier decoder's frames"),
         )
+
+    def keeping(self, drop: int) -> list[int]:
+        """In place of the drop at the first picture."""
+        fallback = self.queue + 32
+        words = [
+            LDR_X8_X20 | (fallback + 16) // 8 << 10,
+            LDR_X9_X20 | (fallback + 24) // 8 << 10,
+            LDR_W10_X20 | self.being_decoded // 4 << 10,
+            CMP_X8_X9,
+            CCMP_W10_0_EQ,
+            b_cond(self.first_picture + 20, self.going_on, EQ),
+            MOV_X21_X19,
+            MOV_X19_X20,
+            bl(self.first_picture + 32, drop),
+            MOV_X19_X21,
+            b(self.first_picture + 40, self.going_on),
+        ]
+        if self.first_picture + 4 * len(words) > self.going_on:
+            fail(f"{len(words)} words do not fit at {self.first_picture:#x}")
+        return words
 
     def seek_cave(self, cave: int, drop: int, reset: int) -> list[int]:
         return [
@@ -1220,8 +1280,12 @@ def restart_decoder(binary: Binary, cave: int) -> tuple[Patches, list[int]]:
     caves = skip + held.cave(holding)
     if len(skip) != VP9_CAVE_LENGTH or restart.unused + 4 * len(caves) > restart.unused_end:
         fail(f"{len(caves)} words do not fit at {restart.unused:#x}")
-    # both blocks are given up: entered at the site, else only from one another
-    ends = [(restart.site, restart.cleanup), (restart.unused, restart.unused_end)]
+    # the blocks are given up: entered at the site, else only from one another
+    ends = [
+        (restart.site, restart.cleanup),
+        (restart.unused, restart.unused_end),
+        (held.first_picture, held.going_on),
+    ]
     if restart.site + 4 * len(restart.words) > restart.cleanup:
         fail(f"{len(restart.words)} words do not fit at {restart.site:#x}")
     pcs, targets = binary.branch_pcs, binary.branch_targets
@@ -1229,7 +1293,11 @@ def restart_decoder(binary: Binary, cave: int) -> tuple[Patches, list[int]]:
     entered = np.any([(targets >= start) & (targets < end) for start, end in ends], axis=0)
     if np.any(entered & (targets != restart.site) & ~inside):
         fail(f"a branch lands in the given-up block at {restart.site:#x}")
-    blocks = ((restart.site, restart.words), (restart.unused, caves))
+    blocks = (
+        (restart.site, restart.words),
+        (restart.unused, caves),
+        (held.first_picture, held.keeping(held.dropping(holding))),
+    )
     patches = {
         start + 4 * i: (binary.word(start + 4 * i), word)
         for start, words in blocks

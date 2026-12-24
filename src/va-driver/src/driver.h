@@ -257,8 +257,10 @@ struct context {
     unsigned scaled_height;
     /* every render target listed the compressed modifier at creation */
     bool targets_take_compressed;
-    /* an AFBC video nothing showed, when it was created: its layout was chosen by that */
-    bool video_unseen;
+    /* its decoder writes AFBC */
+    bool compressed;
+    /* pictures since the last key frame */
+    unsigned since_key;
     /* its client draws the video itself: linear, and AFBC held off meanwhile */
     bool drawn;
     struct drawn_watch drawn_watch;

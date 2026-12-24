@@ -13,10 +13,11 @@ that fails before its first frame falls back as ever, so an undecodable
 stream still ends.
 
 Before the first frame a stream saves what it decodes for the next decoder.
-Go on doing so with the last key frame and the few after it: a decode that
-fails at a key frame, or soon after, then loses no frame. One that fails
-later goes on from the next key frame. The new decoder's first frame drops
-what is saved, so a frame no decoder takes is offered twice at most.
+Go on doing so with the last key frame and those after it, 120 in all, from
+the stream's first on: a decode that fails at a key frame, or soon after,
+then loses no frame. One that fails later goes on from the next key frame.
+The first frame of a decoder still taking those of a failed one drops what
+is saved, so a frame no decoder takes is offered twice at most.
 
 A seek that comes while a decoder is selected resets no frames, as there is no
 decoder to reset: drop those saved before it, or the new decoder shows them
@@ -26,18 +27,18 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
 --- a/media/filters/decoder_stream.cc
 +++ b/media/filters/decoder_stream.cc
-@@ -39,6 +39,10 @@
+@@ -39,6 +39,10 @@ perfetto::NamedTrack GetTracingTrack(
      const DecoderStream<DemuxerStream::AUDIO>* stream) {
    return perfetto::NamedTrack::FromPointer("AudioDecoderStream", stream);
  }
 +
-+// A key frame and those after it that may still be in flight as its decode
-+// fails: a decoder takes a handful at a time.
-+constexpr size_t kMaxFramesHeldInMidPlay = 16;
++// A key frame and the two seconds after it, in which a decoder may learn that its
++// pictures do not suit what shows them.
++constexpr size_t kMaxFramesHeldInMidPlay = 120;
  }  // namespace
  
  #define FUNCTION_DVLOG(level) \
-@@ -436,6 +440,11 @@
+@@ -436,6 +440,11 @@ void DecoderStream<StreamType>::OnDecode
  
    // Attempt to decode buffers from previous decoders (when those decoders have
    // never successfully outputted a frame).
@@ -49,7 +50,7 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
    fallback_buffers_ = pending_buffers_;
  
    if (!decoder_or_error.has_value()) {
-@@ -509,6 +518,15 @@
+@@ -509,6 +518,15 @@ void DecoderStream<StreamType>::Decode(s
    // buffer to feed it to the fallback decoder later if needed.
    if (!decoder_produced_a_frame_) {
      pending_buffers_.push_back(buffer);
@@ -65,11 +66,10 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
    }
  
    // It's possible for a buffer to arrive from the demuxer right after the
-@@ -688,6 +706,29 @@
-         media_log_->NotifyError(status);
+@@ -689,6 +707,29 @@ void DecoderStream<StreamType>::OnDecode
          MEDIA_LOG(ERROR, media_log_)
              << GetStreamTypeString() << " decode error!";
-+
+ 
 +        if constexpr (StreamType == DemuxerStream::VIDEO) {
 +          // A decoder that worked until now may again: select one anew. The
 +          // failed one is not offered, as it would keep its old frames. An
@@ -92,6 +92,21 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 +          BeginDecoderSelection();
 +          return;
 +        }
- 
++
          state_ = State::kStateError;
          ClearOutputs();
+         if (read_cb_)
+@@ -724,7 +765,12 @@ void DecoderStream<StreamType>::OnDecode
+   if (!decoder_produced_a_frame_) {
+     decoder_produced_a_frame_ = true;
+     decoder_selector_.FinalizeDecoderSelection();
+-    pending_buffers_.clear();
++    // For video, go on holding them, unless this decoder still takes those of an
++    // earlier one: a frame no decoder takes would be offered for ever.
++    if (StreamType != DemuxerStream::VIDEO || !fallback_buffers_.empty() ||
++        fallback_buffers_being_decoded_ > 0) {
++      pending_buffers_.clear();
++    }
+   }
+ 
+   // If the frame should be dropped, exit early and decode another frame.

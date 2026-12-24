@@ -310,6 +310,7 @@ static int mpp_decoder_open(struct driver *drv, struct context *ctx)
     bool asked = ctx->targets_take_compressed && has_afbc(ctx->config->offer->profile);
     bool compressed =
         asked || afbc_wanted(drv, ctx->config->offer->profile, ctx->width, ctx->height);
+    ctx->compressed = compressed;
     /* linear, 10-bit comes out as NV15, which no surface takes as it is */
     d->into_surfaces = (compressed || !is_ten_bit(ctx->config->offer->profile)) &&
                        ctx->config->offer->profile != VAProfileJPEGBaseline;

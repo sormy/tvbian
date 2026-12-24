@@ -10,6 +10,9 @@
 #include "driver.h"
 #include "settings.h"
 
+/* chromium-gles2's patch 12 holds 120, a few of them not yet handed on */
+#define FRAMES_HELD_BY_CLIENT 104
+
 #define VENDOR "TVBian VA-API driver: "
 #define VENDOR_SIZE 64
 #define MAX_ATTRIBUTES 8
@@ -70,8 +73,7 @@ void *handle_take(struct driver *drv, struct handle_table *t, VAGenericID id)
 
 bool afbc_chosen(void)
 {
-    return setting_is_on(setting(AFBC_ENV, AFBC_KEY)) && !screen_captured() && !video_unseen() &&
-           !drawn_held();
+    return setting_is_on(setting(AFBC_ENV, AFBC_KEY)) && !screen_captured() && !drawn_held();
 }
 
 const struct codec *codec_of(VAProfile profile)
@@ -301,7 +303,6 @@ static void free_context(struct driver *drv, struct context *c)
         drv->backend->decoder_close(c);
     if (c->drawn)
         drawn_release();
-    drawn_forget(&c->drawn_watch);
     annexb_free(&c->bitstream);
     if (c->capture)
         fclose(c->capture);
@@ -334,7 +335,6 @@ static VAStatus create_context(VADriverContextP ctx, VAConfigID config_id, int w
         return VA_STATUS_ERROR_ALLOCATION_FAILED;
     c->config = config;
     c->num_targets = num_targets;
-    c->video_unseen = video_unseen();
     c->restarts = setting_is_on(setting(RESTARTS_ENV, RESTARTS_KEY)) &&
                   setting_is_on(setting(AFBC_ENV, AFBC_KEY));
     c->targets_take_compressed = num_targets > 0;
@@ -347,8 +347,6 @@ static VAStatus create_context(VADriverContextP ctx, VAConfigID config_id, int w
     int ret = 0;
     if (!is_encode(config->offer->entrypoint) && !is_video_proc(config->offer->entrypoint)) {
         c->drawn = c->restarts && drawn_take_over();
-        /* its forerunner's last pictures are still refused */
-        c->drawn_watch.refused = c->drawn;
         c->capture = picture_capture_open();
         drv->afbc = afbc_chosen();
         c->codec_state = calloc(1, config->codec->state_size ? config->codec->state_size : 1);
@@ -586,21 +584,21 @@ static VAStatus decoded(struct surface *s, int ret)
 }
 
 /* Chromium keeps a decoder's layout for its life, and starts another once a decode fails, from the
- * last key frame: failed there, no picture is lost */
+ * last key frame while it holds every frame since: failed at one, or that soon, no picture is lost */
 static bool gives_way(struct context *c)
 {
-    if (!c->restarts)
-        return false;
-    /* asked at each picture: a pause in the asking counts as one in the video */
-    bool drawn_changed = c->drawn ? drawn_no_more(&c->drawn_watch, c->width, c->height)
-                                  : drawn_by_client(&c->drawn_watch, c->width, c->height);
-    bool unseen_changed = !c->drawn && video_unseen() != c->video_unseen;
     const struct codec *codec = c->config->codec;
-    if ((!drawn_changed && !unseen_changed) || (codec->is_key && !codec->is_key(&c->pic)))
+    bool key = !codec->is_key || codec->is_key(&c->pic);
+    c->since_key = key ? 0 : c->since_key + 1;
+    if (!c->restarts || !(c->compressed || c->drawn))
+        return false;
+    enum drawn_verdict verdict = drawn_judged(&c->drawn_watch, c->drawn, c->width, c->height);
+    bool at_once = verdict == DRAWN_FROM_THE_START && c->since_key < FRAMES_HELD_BY_CLIENT;
+    if (verdict == DRAWN_AS_DECODED || !(key || at_once))
         return false;
     if (c->drawn)
         drawn_release();
-    else if (drawn_changed)
+    else
         drawn_hand_over();
     c->drawn = false;
     return true;

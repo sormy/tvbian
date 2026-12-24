@@ -5,16 +5,16 @@ and the page scrolls at 29 fps. The display hardware can show that buffer on an 
 scale it there; with `0001`, Falkon scrolls a plain page at 57 fps and a rich one at 42 fps on the
 H96 Max M2 Plus. `packages/desktop/labwc` rebuilds Debian's `labwc` with it.
 
-| Patch  | Does                                                                  | Upstream |
-| ------ | --------------------------------------------------------------------- | -------- |
-| `0001` | the largest opaque dmabuf that nothing covers, on an output layer     | not sent |
-| `0002` | `$XDG_RUNTIME_DIR/tvb-screen-captured` while a client captures        | not sent |
-| `0003` | a 4K video told the compressed layouts a plane takes it in            | not sent |
-| `0004` | `$XDG_RUNTIME_DIR/tvb-video-unseen` while nothing shows an AFBC video | not sent |
-| `0005` | a full-screen page's own buffer shown over its video, not a copy      | not sent |
-| `0006` | a video alone on the display: the composition is not read at all      | not sent |
-| `0007` | a video told that a plane takes it in 10 bits                         | not sent |
-| `0008` | a video partly off the screen stays on its plane, cropped             | not sent |
+| Patch  | Does                                                              | Upstream |
+| ------ | ----------------------------------------------------------------- | -------- |
+| `0001` | the largest opaque dmabuf that nothing covers, on an output layer | not sent |
+| `0002` | `$XDG_RUNTIME_DIR/tvb-screen-captured` while a client captures    | not sent |
+| `0003` | a 4K video told the compressed layouts a plane takes it in        | not sent |
+| `0004` | `$XDG_RUNTIME_DIR/tvb-video-shown`: which video a plane shows     | not sent |
+| `0005` | a full-screen page's own buffer shown over its video, not a copy  | not sent |
+| `0006` | a video alone on the display: the composition is not read at all  | not sent |
+| `0007` | a video told that a plane takes it in 10 bits                     | not sent |
+| `0008` | a video partly off the screen stays on its plane, cropped         | not sent |
 
 It needs wlroots' libliftoff interface, `WLR_DRM_FORCE_LIBLIFTOFF=1`, the only DRM interface that
 takes output layers, and on the RK3528 a plane search with time to finish (`patches/wlroots`).
@@ -80,10 +80,12 @@ sends its list again with the same frame; to have the scene hold back would need
 On the M20 a video refused twice in a play was back in 0.2 s each time, mpv's decoder never started
 anew, and an overlay or the pointer over the video caused no further list (6.18.71, 2026-12-23).
 
-`0004`: a browser's decoder writes AFBC by a switch and does not follow the feedback. When its video
-is in sight for 200 ms with no plane to take it and no GPU to draw it, labwc makes the file, and
-removes it once that surface is gone or a plane would take a video there in AFBC. The VA driver then
-decodes linear, and has our Chromium change over in mid-play (`src/chromium-gles2`, patch 12).
+`0004`: a browser's decoder writes AFBC by a switch and does not follow the feedback. labwc keeps
+`$XDG_RUNTIME_DIR/tvb-video-shown` for it: `shown 3840 2160` while a plane shows a video of that
+size, and `unseen` once an AFBC video has been in sight for 350 ms with no plane to take it and no
+GPU to draw it, until its surface is gone or a plane would take a video there in AFBC. The VA driver
+decodes linear meanwhile, and in AFBC again once a plane shows the video, and has our Chromium
+change over in mid-play (`src/chromium-gles2`, patch 12). Two videos of one size are not told apart.
 
 `0005`: a page over its full-screen video costs a copy of the whole output each time it changes, for
 a picture that is the page's buffer already. Where that buffer is the output pixel for pixel, its
