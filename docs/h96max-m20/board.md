@@ -366,6 +366,21 @@ It copies the stick to the eMMC, all but what TVBian does not replace: the facto
 | 237568–253951 | `env`: `bootcmd` loads the image's U-Boot       |
 | 253952–end    | the ext4 rootfs                                 |
 
+### A stick once TVBian is on the eMMC
+
+The stick has booted this box ✅, before the install, by the eMMC's factory loader and the
+environment `aml_autoscript` had pointed at the stick. The install writes that environment anew: ❓
+no stick has booted since. By `image/build.sh` and U-Boot's own settings:
+
+| Stage                       | From                    | With a stick in                           |
+| --------------------------- | ----------------------- | ----------------------------------------- |
+| Factory loader              | eMMC, sectors 1–8191    | the same; a stick has none                |
+| Our U-Boot                  | eMMC, sector 8192       | the same; `env` does not look at USB      |
+| `extlinux.conf`, the kernel | eMMC, by `boot_targets` | the stick only once `mmc0` to `mmc2` fail |
+
+So a stick repairs a broken rootfs, by itself or with `run bootcmd_usb0` on serial. It does not
+repair the loader: that leaves the mask ROM, unproven here.
+
 ## Known gaps
 
 | Item                 | State                                                                |
