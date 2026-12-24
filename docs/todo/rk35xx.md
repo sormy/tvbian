@@ -33,11 +33,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       cycle leaves the SD pins pulled up to 3.3 V, which can feed the card. A dw_mmc recovery that
       parks the pins low with `vcc_sd` off 100 ms changed nothing (7.3.11, 2026-12-23): with
       `dyndbg`, the switch fails at 1.733 s, `vcc_sd` (`regulator-fixed`, GPIO4 PA1 active low) is
-      cut by each of five cycles, and the card still holds DAT0 and ignores CMD8 after each. Next,
-      from the box alone: PA1's pad level and IOMUX against the factory tree; `vcc_sd` held off 5 s
-      and 30 s, then whether the card answers fresh; which rails the vendor's SD node and io-domain
-      name; the order the vendor kernel switches vqmmc and the io-domain. Details and logs:
-      `docs/h96max-3518/worklog.md`.
+      cut by each of five cycles, and the card still holds DAT0 and ignores CMD8 after each. The
+      card stays latched through 200 s with PA1's pad read high and the bus pulled down, and through
+      an SoC reset; only a power cut at the strip clears it. The factory tree names the same two
+      rails. So no driver can reset the card; the socket's VDD is unmeasured, as the owner declined
+      the meter. What remains is a decision: keep UHS, which the JC1S5 runs, or drop it so no card
+      can latch. Details and logs: `docs/h96max-3518/worklog.md`.
 - [ ] **The RK3528 Cluster refuses a downscale past its read rate, not past a fixed 8x**: on the M2
       Plus, 6.1.172 (VOP 498 MHz, DDR 786 MHz), 4K AFBC of a clip that compresses well underruns on
       Cluster0 (POST_BUF_EMPTY) past 2,799 source px/µs, 5.62 a VOP clock (2026-12-23, 12 s plays):
