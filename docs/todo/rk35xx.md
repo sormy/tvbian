@@ -2,26 +2,24 @@
 
 Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
 
-## Critical
-
-- [ ] **A VOP IOMMU page fault leaves the display underrunning until a reboot**: on the 3518D, the
-      released 6.1.172 with an unshipped Chromium and VA driver, twice in a few runs (2026-12-23,
-      21:09 and 21:18, a clean boot between). Cluster0, showing 4K AFBC YU08, read an iova outside
-      every buffer on screen, in a page mapped once and since unmapped (0x0fdcbe80, then 0x18bb1680;
-      valid bit clear). The IOMMU then stays faulted, status 0x10b (paging enabled, page fault
-      active, idle), and holds every VOP read: POST_BUF_EMPTY about 87,000 a second, nearly every
-      line, whatever is on screen. The fault IRQ came once the first time, 7,060 times in 1.2 s the
-      second, then stopped with the fault still active. At the CRTC's disable the stall and
-      paging-disable requests time out (status 0x00010b), the detach fails (`iommu.c:1969`), and
-      every later attach fails with -16 (EBUSY) until a reboot. The cause is unknown. A lead to
-      probe: `rk_pagefault_done`, like mainline 7.3's `rk_iommu_irq`, sends PAGE_FAULT_DONE before
-      INT_CLEAR, so a re-fault in between would be cleared unserved. Next: the IOMMU's STATUS,
-      INT_RAWSTAT, INT_STATUS and INT_MASK read while stuck. The goal: no fault leaves the IOMMU
-      stuck, a faulting window is taken off until the next commit, and the VOP recovers with no
-      modeset. Reached only with unshipped builds so far.
-
 ## High
 
+- [ ] **A VOP IOMMU page fault leaves the display underrunning until a reboot**: on the 3518D, the
+      released 6.1.172 (2026-12-23). A client's malformed AFBC buffer reaches it: tvbian-desktop's
+      unshipped Chromium and VA driver fault at once, the released pair 0 times in 12 runs, so it
+      ranks High, not Critical. Cluster0, showing 4K AFBC YU08, read an iova outside every buffer on
+      screen, in a page mapped once and since unmapped (0x0fdcbe80, then 0x18bb1680); the RK3528's
+      cluster has no AFBC payload range check. The IOMMU then stays faulted, status 0x10b (paging
+      enabled, page fault active, idle), and holds every VOP read: POST_BUF_EMPTY about 87,000 a
+      second, nearly every line, whatever is on screen. The fault IRQ came once the first time,
+      7,060 times in 1.2 s the second, then stopped with the fault still active. At the CRTC's
+      disable the stall and paging-disable requests time out (status 0x00010b), the detach fails
+      (`iommu.c:1969`), and every later attach fails with -16 (EBUSY) until a reboot. The cause is
+      unknown. A lead to probe: `rk_pagefault_done`, like mainline 7.3's `rk_iommu_irq`, sends
+      PAGE_FAULT_DONE before INT_CLEAR, so a re-fault in between would be cleared unserved. Next:
+      the IOMMU's STATUS, INT_RAWSTAT, INT_STATUS and INT_MASK read while stuck, then the reorder
+      under the same client. The goal: no fault leaves the IOMMU stuck, and the VOP recovers with no
+      modeset.
 - [ ] **A card that fails the 1.8 V switch hangs the 3518's SD boot: no fallback to high speed**:
       the slot runs UHS, but nothing recovers a card that cannot switch. With the factory's
       `sd-uhs-*`, the SH64G held DAT0 after CMD11 in 7 of 7 cold boots on 7.3.10, on released
