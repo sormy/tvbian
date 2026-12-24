@@ -406,10 +406,11 @@ decoder driver or in the VA driver.
       takes 7.4 ms beside a 2256x1504 desktop, with 21.1 on screen and no underrun. The glow is two
       110x75 canvases stretched, 15 redraws a second, each three pictures: the canvases into one of
       their own, as Chromium does for any scaled element with two layers, that into the page's, and
-      labwc's copy. Without the first, 18.6 pixel jobs a second in place of 39.0, and 31.6 shown for
-      25.5, one run each. Next: whether the video, a synchronised child of Chromium's window, waits
-      for a page redraw the GPU hasn't finished; then the pass left out where the picture is the
-      same. The glow stays.
+      labwc's copy. Beside a local 4K60 clip 24 are shown with the glow, 32 without the first
+      picture, 52 to 54 without the glow; the first stays, as the page looks slightly different
+      without it. While a redraw is on the GPU the display takes 15 steps a second, 46 otherwise.
+      Next: whether the video, a synchronised child of Chromium's window, waits for a page redraw
+      the GPU hasn't finished, against like GPU work off the screen. The glow stays.
 - [ ] **The 4K60 tests play a clip as hard as a film** (Medium): decoded on the RK3528, a picture of
       our synthetic clip takes 13 % of its linear size in AFBC, a 27 Mbit/s film's 42 % (one place
       each, by the headers' offsets and by the bytes written, 2026-12-23), still noise 99.5 %. On a
@@ -503,7 +504,10 @@ decoder driver or in the VA driver.
       alone or left out it comes too. At the timeout the L2 is ready, nothing in transition, and no
       job interrupt is raised. In three of four logged timeouts the MMU's last lock and flush fall
       within some 9 to 34 ms of the hung job's start, in the fourth two unmaps came 250 ms into its
-      life. Next: a log with each job's start and end beside them.
+      life. With each job's start and end logged, both hangs so far come right after the one
+      geometry job of some 57 with page-table flushes inside its run, 8 and 11 of them; suspected,
+      not proven: the tiler's heap growing on page faults. Next: 14 more runs, then the heap mapped
+      whole at its creation.
 - [ ] **`grim` sees the video of a full-screen page** (Low): on the RK3528 its image is black where
       an AFBC video is, the page's text there; right on the H313, whose video was linear
       (2026-12-23).
