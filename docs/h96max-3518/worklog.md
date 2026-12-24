@@ -3448,3 +3448,21 @@ every boot cold by the strip, console through the FTDI on the M2 Plus.
 - Still unsolved, ours. Next: read CLKENA and STATUS during the switch (a debug print in
   `dw_mci_setup_bus()` and in the core's 1 ms wait), then a longer wait than the core's 1 ms before
   the busy check (the spec's 1 ms is the card's limit, the Mac's wait is unknown).
+
+## 2026-12-24 — the switch's registers and a longer wait, prepared
+
+- Read in the source: our 7.3 tree switches only vqmmc (`vccio_sd`) and UHS_REG's 1.8 V bit. The
+  rockchip io-domain driver has no RK3528 entry, the tree no io-domain node, and `dw_mmc-rockchip.c`
+  no `switch_voltage`, so no GRF pad-voltage select is written. The vendor's 6.1
+  (`armbian/linux-rockchip` `rk-6.1-rkr7.2`) is the same: no RK3528 io-domain, no voltage handling
+  in `dw_mmc-rockchip.c`, and its `dw_mmc.c` restarts the clock with low power on (lines 1313–1314)
+  with no extra delay or clock toggle; its one extra is a `power_off_delay` `msleep` at power-off.
+  That fits stock's Android failing the SH64G alike.
+- Prepared in the export `build/tmp/mmc-g` (uncommitted, scratch):
+  `mmc-uhs-switch-trace.patch @debug` after the clock-gating fix. `dw_mmc` prints CLKENA, CLKDIV,
+  STATUS (busy), RINTSTS (VOLT_SWITCH) and UHS_REG at CMD11's clock-off, `vqmmc set`, `clock on` and
+  every busy check; the core's wait after the 1.8 V clock restart becomes `mmc_core.uhs_release_ms`
+  (default 1), checked every 1 ms. `checkpatch --strict` clean; both patches apply to 7.3.11. Build:
+  `TVB_BUILD_DEBUG=1 ./build.sh kernel rk35xx-next2`, kernel `7.3.11-tvb-rk35xx-next2-debug`.
+- Plan once built: install beside the default; four menu entries, `mmc_core.uhs_release_ms=` 1, 5,
+  20, 100; one strip cold boot each with UHS in (the cycle unlatches the card between tries).
