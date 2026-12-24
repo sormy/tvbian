@@ -3753,3 +3753,77 @@ The same 7.3.11 test kernel (`wb-1` to `wb-8`, `CONFIG_PSTORE_CONSOLE=y`), by `k
   DMC's table, and the address after the first line. Whether 64x1 wrote chroma is unknown
   (`VCONV_MODE` 0 writes even lines' chroma, and line 0 is even). Next: 64x1 to read canvases 4 and
   5 back by `DC_CAV_LUT_RDATAL/H` (meson-canvas's own registers), then 64x2, 64x4, 64x16.
+
+## 2026-12-24 — hand-over: meson-vdec VP9 and FFmpeg's held packet
+
+**Committed:** `2c9716be` `meson-codecs/0103` (VP9 waits for a free CAPTURE buffer), in on 6.18; the
+todos and worklogs since.
+
+**Built, not committed.** Each waits for its runs on the M20. Files are in `build/tmp/vp9-b/`.
+
+| Change                      | File                                                                                               | Waits for                                      |
+| --------------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `meson-codecs/0104`         | `0104-vdec-vp9-a-shown-copy-waits-for-a-free-capture-buffer.patch`                                 | eight-ins ×5 whole on 618f, 887/887            |
+| `meson-codecs/0106`         | `0106-vdec-say-when-a-drain-gives-up-on-the-eos.patch`                                             | 618f's short list (a message only)             |
+| `meson-codecs/0107` @debug  | `0107-vdec-vp9-test-the-state-a-drain-ends-in.patch`                                               | a lost last picture, if `0106` doesn't name it |
+| `ffmpeg` and `ffmpeg9` 0080 | `0080-avcodec-v4l2_m2m_dec-queue-packets-while-the-input-queue-is-full.patch`; 7.1's copy in `q7/` | the hold client, then the clip checks          |
+
+- 618f, the kernel with `0104` and `0106`: fork H's export `build/tmp/thermal-m20` at `52acf47`,
+  debs in its `build/out/debs/` (`meson-vdec.ko` sha256 e4c0bf4ae33dda35).
+- FFmpeg with the queue form of `0080`: `ff-debs/9/` and `ff-debs/7/`; the first form, for the
+  hang's reproduction, `ff-debs-wait/9/`.
+- The hold client: `hold/hold_probe.c`, built as `hold_probe9` and `hold_probe7`.
+- `0105` is not to be committed: nothing we have fails without it.
+
+**Open, on the box:**
+
+1. 618f, by `kexec_once.py --kernel=`: eight-ins ×5 (887/887), eight-once ×10, half with STOP right
+   after the last packet (600/600), with 0106's line on:
+   `echo 'module meson_vdec format "EOS not decoded" +pt' > /sys/kernel/debug/dynamic_debug/control`.
+   On pass, commit `0104` and `0106` to `patches/meson-codecs/` with their series lines after `0103`
+   and README rows, and delete the shown-copy todo.
+2. The hold client on ffmpeg9, `hold_probe9 <clip> vp9_v4l2m2m stop`, then `pause 600` on eight:
+   - the first form of `0080` (expect stop FAIL);
+   - the released ffmpeg9;
+   - the queue form (expect PASS with 0 both-EAGAIN calls);
+   - then `hold_probe7` on 7.1.
+3. Both FFmpegs with the queue form: noex, plain8 and eight through `-c:v vp9_v4l2m2m` against their
+   MD5s, H.264 and HEVC unchanged, Chromium's V4L2 decoder with the VP9 clips. On pass, commit
+   `0080` to `patches/ffmpeg` and `patches/ffmpeg9` with series lines and README rows, and update
+   the High todo on FFmpeg's `v4l2m2m`.
+4. The drain's lost last picture: full eight-once runs until one loses (Low todo).
+
+## 2026-12-24 — hand-over: every kernel cooling as its vendor's
+
+Committed: `8645a9e6` the translator's aml-thermal power models, `9b3f62dd` the M20's tree,
+`c2821402` lima's energy model in `common/`, `d9a92b97` meson64's power allocator and energy model,
+step_wise still the default. Docs: `93b24ea1`, `cd17a1d8`, `92648e45`.
+
+Built, not committed:
+
+| What                                       | Where (host)                         | State                       |
+| ------------------------------------------ | ------------------------------------ | --------------------------- |
+| meson64 default `power_allocator`          | `build/tmp/thermal-m20` (618f)       | boot check not reported yet |
+| meson64 `PSTORE_CONSOLE`                   | same                                 | same                        |
+| H616 GPU power model (`gpu-power`, 750)    | `build/tmp/thermal-sr`, `976adf0`    | not run on a box            |
+| RK3528 GPU coefficient (724), vendor 6.1   | same, `fa6d526`                      | not run on a box            |
+| sunxi64 and rk35xx default governor        | same, `807a3a5`, `e3f8bd8`           | out of this bundle          |
+| H313 trees A (drift) and B (+750), 3518D   | `build/tmp/thermal-sr/trees/`        | not run on a box            |
+
+618f is HEAD `d9a92b97` plus the default, `PSTORE_CONSOLE`, `meson-codecs/0104` and `0106`; its
+debs are in `build/tmp/thermal-m20/build/out/debs/`, vmlinuz sha256 `8a13f2a7…`.
+
+Open, each with its next step:
+
+- The meson64 default and `PSTORE_CONSOLE` land once 618f's boot check passes: `thermal_zone0`'s
+  policy reads `power_allocator` with no hand write, both actors in the trace, and pstore holds the
+  previous boot's console after a reboot. Then `git commit --only` the fragment, as two commits.
+- sunxi64 and rk35xx: on the H313 the released kernel, then the new kernel on tree A with step_wise
+  by hand, then A with `power_allocator`, then B; on the 3518D the released kernel, then the new
+  one. Each 600 s of load b, one 1,800 s for what lands, from the same start temperature. Entered by
+  `tools/validate/kexec_once.py --kernel= --tree=`. Tree A doubles as the boot check of
+  `d79f8ed3`'s tree patches (Medium in `docs/todo/allwinner.md`).
+- mpv dropped 332-383 pictures of a 4K60 HEVC clip on 618e at 82 °C, none on 6.18.70; unexplained.
+  The governor throttles only the CPUs and mali, and keeps an integral built above 85 °C until the
+  zone falls below 75. Probe: cpu0's and the GPU's clocks each second and the trace's
+  `err_integral` beside mpv's drop count, cool and hot, step_wise and `power_allocator`.
