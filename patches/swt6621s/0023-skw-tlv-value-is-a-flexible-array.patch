@@ -1,0 +1,22 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] skw: a TLV's value is a flexible array
+
+struct skw_tlv ends in a zero-length array, which FORTIFY_SOURCE sizes
+as 0 bytes: every skw_tlv_add() memcpy warns "field-spanning write",
+tainting the kernel at probe. Declare it a flexible array member, the
+same layout.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/drivers/swt6621s_wifi/skw_util.h b/drivers/swt6621s_wifi/skw_util.h
+--- a/drivers/swt6621s_wifi/skw_util.h
++++ b/drivers/swt6621s_wifi/skw_util.h
+@@ -191,7 +191,7 @@
+ struct skw_tlv {
+ 	u16 type;
+ 	u16 len;
+-	char value[0];
++	char value[];
+ };
+ 
+ struct skw_tlv_conf {

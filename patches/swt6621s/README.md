@@ -45,6 +45,9 @@ leaves out its `Makefile` hunk, which `0020` carries. The rest fix the driver:
   Wi-Fi, TDD coexistence) and `_ALONE` (its own, FDD), and its driver picks one at build time. The
   tree's `bt_antenna` (1 shared, 2 standalone) picks it instead. Unset or unknown is shared, with a
   warning.
+- `0023` — `struct skw_tlv` ends in a zero-length array, which `FORTIFY_SOURCE` sizes as 0 bytes:
+  each `skw_tlv_add` warned of a field-spanning write and tainted the kernel at probe. A flexible
+  array keeps the layout. Seen only where the kernel has `FORTIFY_SOURCE`.
 
 ## Mainline
 
