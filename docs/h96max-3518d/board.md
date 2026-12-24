@@ -100,6 +100,8 @@ tested and broken · ➖ not on this board. Nothing is inherited from the siblin
 | Bluetooth                | BT 5.4 (HCI/LMP `0xd`), SDIO, `UP RUNNING`                                 |
 | SoC temperature          | **50 °C** idle · **66–68 °C** at 5 min 4-core, no throttling               |
 | Thermal headroom         | first trip point is **95 °C** — 27 °C clear at full load                   |
+| Thermal trips            | 95 °C switch-on, **110 °C** throttle, 120 °C critical: the vendor's        |
+| Hottest load, step_wise  | VP9 page + 4 cores: **100.5 °C** in minute 6, full clocks; 2026-12-24      |
 | CPU throughput           | `stress-ng` 69,481 bogo-ops, 231.4/s                                       |
 | Memory                   | `stress-ng --vm --verify` clean; 1967 MB total, 983 MB swap                |
 | Rootfs                   | 14.9 GB on `/dev/mmcblk1p1`                                                |

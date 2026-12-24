@@ -3630,3 +3630,10 @@ Then every core: the same page with `stress-ng --cpu 4`, 600 s, `hot.py` ending 
   `disconnected`, so labwc had no output. Forced on with `edid-boe-2256x1504.bin` in debugfs
   `edid_override`, it plays. swayidle locks the desktop after 900 s idle, which `desktop_session()`
   reads as no desktop: stopped by `pkill -x swayidle` for the window.
+
+Decided: rk35xx keeps step_wise as shipped. The vendor's trips, 95, 110 and 120 °C, decide when the
+box throttles, and nothing is missing against stock. Landed: the translator's rule giving the RK3528
+GPU the vendor's coefficient 724, and the six RK3528 trees regenerated with it, each one line (the
+3518D's `board.dtb` md5 `ccb95f03…`, the tree run above). Held together in `build/tmp/thermal-rk`,
+until the GPU's `req_power` reads its load and a run past 110 °C shows both actors budgeted: lima's
+energy model on 6.1, rk35xx's `power_allocator` default, and step_wise kept built beside it.
