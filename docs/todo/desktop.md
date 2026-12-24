@@ -392,6 +392,11 @@ decoder driver or in the VA driver.
       beside YouTube's play, 3.9 on a like page without a decoder and 4.4 beside a local 4K60 clip.
       The cause is unknown. Next: the GPU's and the DDR's clocks through a play, as the box passes
       95 °C in these.
+- [ ] **A 4K video shrunk past the display's limit goes on on the RK3528** (Medium): with the
+      kernel's refusal its place is black until the next key frame, 1.9 s with one a second, 4.5
+      with one in five (the 3518D, 6.1.172 with `1e494c83`, which waits for this; 2026-12-23). labwc
+      showing the picture's middle keeps it moving until our decoder's restart, about a second. In
+      work: a restart on the key frame itself, no frame lost.
 - [ ] 👤 On the M2 Plus with a 4K60 screen (Medium): whether the display's underrun shows. On the
       box, `python3     /var/tmp/ytl/sweep.py hevc-2160p60.mp4 60 500x281`, then `960x540` for a
       clean one. Three writeback captures during 5,300 underruns a second were right, so only the
