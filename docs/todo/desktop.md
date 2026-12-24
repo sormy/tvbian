@@ -425,9 +425,10 @@ decoder driver or in the VA driver.
 - [ ] **YouTube at 60 a second on the M20** (High): 720p60 in its page dropped 1926 of 3272 frames
       in 55 s, with nothing beside it (6.18.70, 2026-12-23), about 25 shown; the box is at 88 °C
       within two minutes. 2160p60 gave 27 frames in 25 s, once, with screenshots beside it (6.18.71
-      with the VP9 fixes). That Chromium was patched to `chromium-gles2` 11 alone, so not 15, which
-      spares full screen what the video hides. Next: a quiet play with the day's packages, by thread
-      and by GPU job, against a bare page with the same clip.
+      with the VP9 fixes). It was started outside the desktop's control group, where no user has it,
+      and that Chromium was patched to `chromium-gles2` 11 alone, so not 15, which spares full
+      screen what the video hides. Next: a quiet play with the day's packages, by thread and by GPU
+      job, against a bare page with the same clip.
 - [ ] **Chromium's 4K60 on the M20 in the decoder's own compression** (Medium): `TVB_VA_AFBC` asks
       for Arm's layouts alone, so Chromium gets linear NV12 there, which showed 49 of 60 at best in
       mpv beside the composition; mpv in FBC drops none. By reading, 2026-12-23.
