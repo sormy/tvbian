@@ -1183,5 +1183,7 @@
   passes with this one (3 of 3 on each).
 - The VA driver now gives way at a key frame alone, so nothing is decoded twice or skipped. With key
   frames 5 s apart a 4K60 video had stood for up to 4.5 s.
-- Not the restart's, seen on the way: on the H313 a window minimised and shown again a few times may
-  get no more pictures of its video, with no change of layout too; not looked into.
+- Not the restart's, seen on the way: a page without a single frame, its video decoding on, after
+  the test's own quick switches between normal and full screen at its start: 3 of 5 starts on the M2
+  Plus, 0 of 20 started any ordinary way. Minimised by the browser's button or the taskbar and
+  brought back by the taskbar, a video is on its plane again each time (the 3518D).

@@ -98,20 +98,19 @@ The order to a desk worth announcing, each step done before the next:
       directory, `tvb-video-shown`. It can replace `tvb-video-unseen`, `tvb-video-drawn` and Mesa's
       `0007`, as fast or faster in the cases measured. Left before a commit: the page's hang and the
       order of layouts, both below.
-- [ ] **A video goes on after its Chromium window was minimised** (High): on the H313, minimised and
-      shown again a few times, the page gets no more pictures though it decodes on; 2 of 2, without
-      a change of layout too (the bundle's packages, 2026-12-23). Next: one minimise at a time, on
-      every box.
-- [ ] **10-bit 4K HEVC in Chromium shows from every start on the RK3528** (High): blank in 4 of 22
-      fresh starts on the 3518D, on no plane, while 30 pictures a second are decoded (6.1.172, with
-      Mesa's `0008`, which is not in the bundle, 2026-12-23). Next: 20 starts with the bundle's
-      Mesa.
+- [ ] **A Chromium page keeps getting frames however its window is switched** (Low): switched
+      between normal and full screen several times a second just after its start, a page may get
+      none at all while its video decodes on: 3 of 5 starts on the M2 Plus, none of 20 started any
+      ordinary way. The blank 10-bit starts on the 3518D, 1 of 20 with the bundle's set, came with
+      the same quick switches; none in 16 ordinary starts there (6.1.172, 2026-12-23). Next: whether
+      Chromium or labwc drops the frame callback.
 - [ ] **A video in Chromium starts linear, and is AFBC only while a plane shows it** (High; the
       owner's rule, 2026-12-23: right first, fast where the conditions hold): today a decoder starts
       in AFBC and goes linear after a second without a plane, so a video turned or faded from its
-      start is out of sight till then. The condition is labwc's `tvb-video-shown`. Next: the frames
-      shown and the underruns of 4K60 in linear until the switch, on the 3518D, the H313 and the
-      M20, against today's order.
+      start is out of sight till then. The condition is labwc's `tvb-video-shown`. The 3518D cannot
+      hold 4K60 linear on a 4K screen: its engine alone writes 55 HEVC and 44 VP9 pictures a second,
+      104 and 82 in AFBC; on 2256x1504 85 and 60 (6.1.172, 2026-12-24, `docs/va-driver/worklog.md`).
+      Next: the owner's word on that cost, then the H313 and the M20.
 - [ ] **A video that Chromium begins to draw stays in sight** (Medium): its place is empty until the
       next key frame, 1.5 to 3 s on a clip with one a second, up to 5 on YouTube (the 3518D,
       2026-12-23). The RK3528's decoder can write a half-size linear copy beside each AFBC picture,

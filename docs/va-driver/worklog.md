@@ -1513,3 +1513,38 @@ Chromium of today 0 of 12 before, 0 of 6 after.
   shows the picture asked for each time.
 - Reading pictures while Chromium plays tells little: the reading slows it, and 12 of 132 looks read
   another picture, 5 with this driver and 7 with the one before.
+
+## 2026-12-24: linear 4K60 on the 3518D
+
+Released 6.1.172, main's packages (`50f4b015`), LPDDR3 at 666 MHz. The engine alone, FFmpeg to null
+with nothing shown, 500 pictures of 3840x2160 at 60 a second, pictures a second:
+
+| Desktop    | HEVC linear | HEVC AFBC | VP9 linear | VP9 AFBC |
+| ---------- | ----------- | --------- | ---------- | -------- |
+| 3840x2160  | 55          | 104       | 44         | 82       |
+| 2256x1504  | 85          | 107       | 60         | 84       |
+| no session | not run     | not run   | 60         | 83       |
+
+Chromium in one layout from its start on the 3840x2160 desktop, 14 s, shown a second (decoded):
+
+| Clip                      | Width | Linear  | AFBC    |
+| ------------------------- | ----- | ------- | ------- |
+| HEVC, key frames 1 s      | full  | 23 (37) | 49 (61) |
+| HEVC, key frames 5 s      | full  | 26 (39) | 47 (60) |
+| VP9                       | full  | 19 (31) | 41 (54) |
+| HEVC, key frames 1 s      | 1920  | 26 (39) | 52 (60) |
+| HEVC, key frames 5 s      | 1920  | 33 (38) | 50 (60) |
+| VP9                       | 1920  | 20 (32) | 39 (57) |
+| HEVC, key frames 1 s      | 640   | 40 (43) | 46 (57) |
+| HEVC, key frames 5 s      | 640   | 36 (39) | 49 (59) |
+| VP9                       | 640   | 39 (39) | 40 (58) |
+| HEVC 10-bit, linear alone | full  | 12 (19) | none    |
+| VP9 10-bit, linear alone  | full  | 12 (16) | none    |
+
+- Memory is the limit: the 4K desktop's scan-out takes a third of what the engine writes linear, and
+  no session at all gives no more than the smaller desktop.
+- On 2256x1504 linear HEVC shows 55 to 61 a second after some 7 s, VP9 about 50.
+- On the 4K desktop the linear video was drawn by the GPU, all of it busy, for the first 2 to 12 s,
+  then on a plane, where more pictures come too late.
+- At 640 wide AFBC underruns 5,300 to 6,700 times a second, as this kernel lacks the read-rate
+  limit; otherwise neither layout underran.
