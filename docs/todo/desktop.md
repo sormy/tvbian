@@ -525,6 +525,9 @@ decoder driver or in the VA driver.
       an AFBC video is, the page's text there; right on the H313, whose video was linear
       (2026-12-23). mpv's AFBC video is solid white in it, in a window too (the M2 Plus,
       2026-12-23).
+- [ ] **labwc answers a window wholly under its own video when the GPU draws that video** (Low): it
+      does so only while the video is on a plane; else 5 of 5 commits go unanswered (the M20,
+      2026-12-24).
 - [ ] **Chromium answers a frame before the next one's flip** (Low): `WaylandFrameManager`
       acknowledges a frame once the one before has its buffer released, so not before a flip, and
       two frames in flight leave about one refresh of slack (`MaybeProcessSubmittedFrames`,
