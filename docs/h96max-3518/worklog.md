@@ -3343,3 +3343,28 @@ down as GPIOs plus `off-on-delay-us = <100000>` on `vcc_sd`. Built as 7.3.11-tvb
   turns it off. U-Boot hands over at 3.3 V (it never switches), and `gpio-regulator` drives PB6 high
   at probe (no `gpios-states`). Live under `old`: `vcc_sd` enabled, 1 user, PA1 driven low (on); PB6
   high.
+- The debug boot: `sdtest` with `ignore_loglevel`, `dyndbg` on
+  `drivers/mmc/core/{core,sd,regulator}.c`, `drivers/mmc/host/dw_mmc.c`, `drivers/regulator/core.c`
+  and `drivers/pinctrl/pinmux.c`, plus `trace_event=regulator:* tp_printk`; cold boot by the strip,
+  UHS in. Log: `build/logs/h96max-3518/20261223-sdpark-dyndbg.log` (eMMC traffic made printk drop
+  3381 times).
+  - The switch is tried: ACMD41 answers `c1ff8000` (S18A), CMD11 answers at 1.718 s, `vccio_sd` to
+    1.8 V at 1.719 s, `Signal voltage switch failed, power cycling card` at 1.733 s, `vccio_sd` back
+    to 3.3 V.
+  - The power-off waits on the card: `set_ios` power-off at 1.746 s, `dw_mci_setup_bus`'s clock-off
+    command meets DAT0 low (`Busy; trying anyway` 2.391 s) and times out before vmmc is cut. The
+    disable itself was among the dropped lines; the power-up at 3.212 s waited 101 ms for `vcc_sd`
+    (the off-on delay, which runs only within 100 ms of a disable) and the sleep state's pin
+    requests show at 3.209 s.
+  - The ladder's four cycles are clean (4.470, 5.740, 7.017, 8.295 s): `regulator_disable` of
+    `vcc_sd`, the sleep state's pin requests, `regulator_enable` 1.5 ms later completing 100 ms
+    after the disable, the default state, CMD0, then CMD8 `-110` and `Busy` again.
+- So in software the card is off: `vcc_sd`'s GPIO released for 100 ms (1 s on 2026-12-20) with the
+  bus pulled down, and the card still holds DAT0 low after it. Neither the driver nor the tree can
+  do more. Whether the socket's VDD falls when PA1 is released is unmeasured: the next probe is 👤 a
+  meter on the socket's VDD (pin 4) while U-Boot toggles `gpio set E1` / `gpio clear E1`, with the
+  SH64G latched (a kernel boot with UHS first, then `fdt rm` only after the measurement). If VDD
+  stays up, the board feeds the socket past `vcc_sd`, and the slot can't power-cycle a card.
+- The pin-parking patch helped nothing measurable here; it stays out of the series, in the export
+  only. Recovered by the `fdt rm` boot: 7.3.10, the SH64G at high speed, ssh. The box keeps
+  `default old`, `sdtest` (now with the debug line) and `sdtree` in its menu, and 7.3.11 `0+local`.
