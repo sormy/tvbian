@@ -410,14 +410,13 @@ decoder driver or in the VA driver.
       25.5, one run each. Next: whether the video, a synchronised child of Chromium's window, waits
       for a page redraw the GPU hasn't finished; then the pass left out where the picture is the
       same. The glow stays.
-- [ ] **The 4K60 tests play a clip as hard as a film** (Medium): decoded on the RK3528, our
-      synthetic clip is 26 % of its linear size in AFBC, a 27 Mbit/s film 98 % (six places each,
-      2026-12-23), so a check of rate, window size or bandwidth can pass where a film fails. The
-      sizes are in doubt: the same tool gives still noise 179 %, more than AFBC should take. The
-      need stands without them: on a 4K60 screen the display is clean to 2,765 px/µs with the easy
-      clip and not at 2,074 with still noise. Next: the tool checked on flat and noise pictures; a
-      synthetic clip that compresses as badly, in 8 and 10 bits, HEVC and VP9, and the checks that
-      judge bandwidth run with it on every box.
+- [ ] **The 4K60 tests play a clip as hard as a film** (Medium): decoded on the RK3528, a picture of
+      our synthetic clip takes 13 % of its linear size in AFBC, a 27 Mbit/s film's 42 % (one place
+      each, by the headers' offsets and by the bytes written, 2026-12-23), still noise 99.5 %. On a
+      4K60 screen the display is clean to 2,765 px/µs with the easy clip and not at 2,074 with still
+      noise, so a check of rate, window size or bandwidth can pass where a film fails. Next: a
+      synthetic clip that compresses as the film does, in 8 and 10 bits, HEVC and VP9, and the
+      checks that judge bandwidth run with it on every box.
 - [ ] **A 4K video shrunk past the display's limit goes on on the RK3528** (Medium): with the
       kernel's refusal its place is black until the next key frame, 1.9 s with one a second, 4.5
       with one in five (the 3518D, 6.1.172 with `1e494c83`, which waits for this; 2026-12-23). labwc
