@@ -117,6 +117,13 @@ The order to a desk worth announcing, each step done before the next:
       switched on in mid-play from the next picture on, in VP9, HEVC and H.264, without a cost while
       it's off (`82b8f296`, a probe). MPP's part is in (`e032aa77`), used by nothing yet. Left out
       for now: the rule below comes first.
+- [ ] **HEVC 4K on the H313 is shown from its first line** (High): in AFBC it comes 4 lines low, its
+      last 4 lost, by the display's own writeback; the same clip decoded in software is right, VP9
+      in AFBC and H.264 too (6.18.71, HEAD 74da65a0, 2026-12-24). The engine starts HEVC 4 lines
+      down its buffer, as Rockchip's does, where our driver tells the client so. Next: whether the
+      last 4 lines are in the buffer, which decides between the VA driver and Cedrus.
+- [ ] **`picture.ten-bit` judges the H313's own writeback** (Low): it stretches the range, a plain
+      grey of 20 reads 4 (2026-12-24). The check should compare with greys captured the same way.
 - [ ] **10-bit 4K at full rate in Chromium on the H313** (High): right and on its plane since
       `812628d5`, black before with Chromium's GPU process dying, but 10.2 shown a second in HEVC
       and 3.0 in VP9 (6.18.70, 2026-12-23). By reading, the kernel is not what is missing: Cedrus
@@ -128,8 +135,9 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **A 4K video that changes its codec or depth in one page shows no old pictures** (Medium): on
       the 3518D HEVC to VP9 and 10 to 8 bits do, with the driver and browser from before 2026-12-23
       too: AFBC pictures never reach the frames carried over from the decoder before.
-- [ ] **A rotated video whole at a change of depth on the H313** (Low): once a picture was half old,
-      half new, not again in 8 runs (6.18.70, 2026-12-23).
+- [ ] **A rotated video whole at a change of depth on the H313** (Medium): pictures of the earlier
+      part come back, 8 and 10 bits alternating 9 times for the 5 wanted, 3 of 3 (6.18.71, HEAD
+      74da65a0, 2026-12-24).
 - [ ] **A drawn video shows from its first picture** (Low): it is black until the next key frame, a
       paused one until it plays, and one of two videos of a size for good, if the other is on a
       plane.
