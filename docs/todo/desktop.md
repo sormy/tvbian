@@ -406,11 +406,13 @@ decoder driver or in the VA driver.
       takes 7.4 ms beside a 2256x1504 desktop, with 21.1 on screen and no underrun. The glow is two
       110x75 canvases stretched, 15 redraws a second, each three pictures: the canvases into one of
       their own, as Chromium does for any scaled element with two layers, that into the page's, and
-      labwc's copy. Beside a local 4K60 clip 24 are shown with the glow, 32 without the first
-      picture, 52 to 54 without the glow; the first stays, as the page looks slightly different
-      without it. While a redraw is on the GPU the display takes 15 steps a second, 46 otherwise.
-      Next: whether the video, a synchronised child of Chromium's window, waits for a page redraw
-      the GPU hasn't finished, against like GPU work off the screen. The glow stays.
+      labwc's copy. Beside a local 4K60 film 24 to 27 are shown with the glow, 32 without the first
+      picture, 52 to 55 without the glow; the first stays, as the page looks slightly different
+      without it. The video waits for the page: another program keeping the GPU as busy, with as
+      much memory traffic, leaves it at 52. labwc draws the page's new buffer before Chromium's jobs
+      on it are done, and commits no video picture until its own job is. Next: labwc holds such a
+      page, and its own picture, until the GPU has finished them, the video going on; then
+      Chromium's two frames in flight.
 - [ ] **The 4K60 tests play a clip as hard as a film** (Medium): decoded on the RK3528, a picture of
       our synthetic clip takes 13 % of its linear size in AFBC, a 27 Mbit/s film's 42 % (one place
       each, by the headers' offsets and by the bytes written, 2026-12-23), still noise 99.5 %. On a
