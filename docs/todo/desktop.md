@@ -90,13 +90,6 @@ The order to a desk worth announcing, each step done before the next:
       resets that day under a test build were its own memory leak, 230 MB a second, never committed;
       one more, about 11:13 with nothing playing, is not explained. Closed by a night of the same
       rounds.
-- [ ] **A 4K video changing layout never faults the RK3528's display** (High): with the key-frame
-      switch, not committed, a forced change made the 3518D's display IOMMU fault at the first try,
-      and only a reboot helps then; the committed build did 12 without one (released 6.1.172,
-      2026-12-23). Likely cause: the VA driver copies a linear picture into a surface made in AFBC,
-      unchecked, so pixels lie where the header's offsets belong. The unchecked copy is in the
-      committed driver too. Next: the copy goes by the surface's own layout, then 30 forced changes.
-      The switch waits for it.
 - [ ] **A stream's or a player's first question answered in 10 bits on mainline** (Low): `rkvdec`
       still names P010 for a surface with no picture yet, so mpv would narrow 10-bit video there.
 - [ ] **10-bit 4K in Chromium at full rate, in 10 bits** (High): 57 to 59 a second in `YU10` on the
@@ -106,10 +99,12 @@ The order to a desk worth announcing, each step done before the next:
       `0007`, as fast or faster in the cases measured. Left before a commit: the page's hang and the
       order of layouts, both below.
 - [ ] **A page never hangs after its video was drawn and is back on its plane** (High): on the H313
-      the page stopped answering in 7 of 17 runs with the bundle's packages and in 3 of 30 with
-      `tvb-video-shown` (6.18.71 debug, 2026-12-23), after the decoder's second restart, from linear
-      back to AFBC. Every main thread waits, no GPU timeout, nothing in the kernel's log. The cause
-      is not known. Next: the same runs with one restart a page and with none.
+      the page stopped answering in 8 of 30 runs with the bundle's packages and in 3 of 30 with
+      `tvb-video-shown` (6.18.71 debug, 2026-12-23), after the decoder's restarts; 0 of 16 with
+      `chromium-gles2`'s restart from the held key frame, not committed. Suspected, from the source:
+      a frame still being read takes the normal way while the next decoder is chosen. Next: 30 runs,
+      the drawn list whole on the H313 and the 3518D, then the commit; the renderer's stack for the
+      cause.
 - [ ] **A video in Chromium starts linear, and is AFBC only while a plane shows it** (High; the
       owner's rule, 2026-12-23: right first, fast where the conditions hold): today a decoder starts
       in AFBC and goes linear after a second without a plane, so a video turned or faded from its
