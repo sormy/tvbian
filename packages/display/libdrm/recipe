@@ -1,0 +1,4 @@
+# Debian's own source, a plane's formats past the 32nd read right
+Source: libdrm
+Mode: debian
+Kind: shadow

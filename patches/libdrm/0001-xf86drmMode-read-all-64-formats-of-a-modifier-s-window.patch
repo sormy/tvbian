@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 24 Dec 2026 06:20:16 -0500
+Subject: [PATCH] xf86drmMode: read all 64 formats of a modifier's window
+
+drmModeFormatModifierBlobIterNext() tests a format's bit in a 64-bit mask
+with an int shifted by up to 63. Past 31 the shift is undefined, and on
+arm64 it wraps: on a plane of more than 32 formats, a format from the
+33rd on is given the modifiers of the one 32 before, not its own.
+
+A sun4i-drm video plane has 45. YUV420_10BIT, the 44th, is said to be
+linear, which the plane refuses, and not AFBC, which it takes, so a
+compositor reading the list never puts a 10-bit AFBC video there.
+
+Shift a 64-bit one.
+
+Fixes: e641e2a632d7 ("xf86drm: add iterator API for DRM/KMS IN_FORMATS blobs")
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ xf86drmMode.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/xf86drmMode.c b/xf86drmMode.c
+index 5b5d7053..13f5edc6 100644
+--- a/xf86drmMode.c
++++ b/xf86drmMode.c
+@@ -791,7 +791,7 @@ static bool _drmModeFormatModifierGetNext(const drmModePropertyBlobRes *blob,
+ 		if (iter->fmt_idx < mod->offset ||
+ 		    iter->fmt_idx >= mod->offset + 64)
+ 			continue;
+-		if (!(mod->formats & (1 << (iter->fmt_idx - mod->offset))))
++		if (!(mod->formats & (1ull << (iter->fmt_idx - mod->offset))))
+ 			continue;
+ 
+ 		iter->mod = mod->modifier;
+-- 
+2.56.1
+

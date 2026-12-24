@@ -201,6 +201,11 @@ PropEnum = S("PropEnum", [("value", u64), ("name", ctypes.c_char * 32)])
 CreateBlob = S("CreateBlob", [("data", u64), ("length", u32), ("blob_id", u32)])
 GetBlob = S("GetBlob", [("blob_id", u32), ("length", u32), ("data", u64)])
 BlobId = S("BlobId", [("blob_id", u32)])
+# libdrm's own, as xf86drmMode.h lays them out
+PropertyBlob = S("PropertyBlob", [("id", u32), ("length", u32), ("data", ctypes.c_void_p)])
+FormatModifier = S(
+    "FormatModifier", [("fmt_idx", u32), ("mod_idx", u32), ("fmt", u32), ("mod", u64)]
+)
 CreateDumb = S(
     "CreateDumb",
     [
@@ -1868,6 +1873,33 @@ class Box:
         blob = self.drm.getblob(props["IN_FORMATS"][1])
         count, offset = struct.unpack_from("<2I", blob, 16)
         return [struct.unpack_from("<Q", blob, offset + 16 + 24 * i)[0] for i in range(count)]
+
+    def plane_layouts(self):
+        """The layouts libdrm says a plane takes each of its formats in, as a compositor reads them,
+        against the kernel's list: a mask of 64 formats a modifier."""
+        libdrm = ctypes.CDLL("libdrm.so.2")
+        for plane in self.planes:
+            props = self.plane_info(plane)["props"]
+            if "IN_FORMATS" not in props or not props["IN_FORMATS"][1]:
+                continue
+            blob = self.drm.getblob(props["IN_FORMATS"][1])
+            _, _, formats, formats_at, modifiers, modifiers_at = struct.unpack_from("<6I", blob)
+            fourccs = struct.unpack_from(f"<{formats}I", blob, formats_at)
+            listed = set()
+            for i in range(modifiers):
+                at = modifiers_at + 24 * i
+                mask, first, _, modifier = struct.unpack_from("<QIIQ", blob, at)
+                listed |= {(fourccs[first + n], modifier) for n in range(64) if mask >> n & 1}
+            read, data = FormatModifier(), ctypes.create_string_buffer(blob, len(blob))
+            whole = PropertyBlob(length=len(blob), data=ctypes.addressof(data))
+            told = set()
+            while libdrm.drmModeFormatModifierBlobIterNext(ctypes.byref(whole), ctypes.byref(read)):
+                told.add((read.fmt, read.mod))
+            self.check(
+                f"libdrm reads plane {plane}'s {formats} formats in {modifiers} layouts",
+                told == listed,
+                f"{len(listed)} pairs, {len(told ^ listed)} read wrong",
+            )
 
     def afbc_video(self):
         """A decoder's 4K AFBC picture on each plane taking it, full screen and in each window a
@@ -4169,6 +4201,7 @@ def run(synthetic_sink, only=None):
     box.writeback_formats()
     box.writeback_scale()
     box.rotation()
+    box.plane_layouts()
     box.afbc_video()
     box.writeback_stream()
     box.writeback_order()
