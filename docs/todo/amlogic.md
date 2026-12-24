@@ -127,12 +127,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
-- [ ] **meson-vdec's VP9 hands out the last picture before a drain's LAST**: eight-once on 618e lost
-      its last frame, an ordinary shown one, in 2 of 5 runs (2026-12-23). The record: the last
-      header waited for a CAPTURE buffer at STOP, `codec_vp9_capture_work()` skipped it once
-      `should_stop` was set though 13 buffers came back in the next second, and the drain ended with
-      an empty LAST 2.04 s after STOP. Fix: `meson-codecs/0105`, in 618f. Next: eight-once ×5 on
-      618f, STOP right after the last packet too.
+- [ ] **meson-vdec's VP9 hands out the last picture before a drain's LAST**: eight-once on 618e
+      ended with an empty LAST, sequence 599, picture 599 owed, in 3 of 11 full runs and 0 of 48
+      short ones (2026-12-23). LAST came about 1.1 s after the last activity, 1.13 s after a CAPTURE
+      buffer was free; picture 599 never asked for a buffer. Refuted: a header waiting for a CAPTURE
+      buffer at STOP (the waits before the loss all resumed and delivered). Cause unknown. Next:
+      header lines ("frame N", its ring place) on full runs until one loses.
 - [ ] **A 4096x2304 picture on VD1**: meson DRM takes no framebuffer past 3840x2160
       (`mode_config.max_width`/`max_height`, `meson_drv.c:288`, one limit for every plane), so a
       4096x2304 HEVC clip, which the decoder plays, gets no plane on the M20 and drops heavily
