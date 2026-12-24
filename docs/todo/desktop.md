@@ -98,13 +98,13 @@ The order to a desk worth announcing, each step done before the next:
       directory, `tvb-video-shown`. It can replace `tvb-video-unseen`, `tvb-video-drawn` and Mesa's
       `0007`, as fast or faster in the cases measured. Left before a commit: the page's hang and the
       order of layouts, both below.
-- [ ] **A page never hangs after its video was drawn and is back on its plane** (High): on the H313
-      the page stopped answering in 8 of 30 runs with the bundle's packages and in 3 of 30 with
-      `tvb-video-shown` (6.18.71 debug, 2026-12-23), after the decoder's restarts; 0 of 16 with
-      `chromium-gles2`'s restart from the held key frame, not committed. Suspected, from the source:
-      a frame still being read takes the normal way while the next decoder is chosen. Next: 30 runs,
-      the drawn list whole on the H313 and the 3518D, then the commit; the renderer's stack for the
-      cause.
+- [ ] **A page never hangs when a seek meets a video's change of layout** (High): with
+      `chromium-gles2`'s restart as committed, a seek or a loop while Chromium chooses its next
+      decoder leaves the page without an answer for good: 4 of 6 on the 3518D with seeks on purpose,
+      8 of 30 on the H313 by loops alone (2026-12-23), so on every box that has patch 12. A frame
+      still being read runs on where no decoder can be reset. Fixed, not committed: such a frame
+      waits, and the frames held go when a seek has come; 7 of 7 right. Next: the seeks 12 times,
+      the drawn list and the 30 loops on both boxes, then the commit.
 - [ ] **A video in Chromium starts linear, and is AFBC only while a plane shows it** (High; the
       owner's rule, 2026-12-23: right first, fast where the conditions hold): today a decoder starts
       in AFBC and goes linear after a second without a plane, so a video turned or faded from its
