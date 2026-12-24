@@ -168,15 +168,12 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **A box keeps its name on the network after a reboot** (Low): the M20 called itself
       `h96max-m20-2.local` once, until avahi was started anew (2026-12-24); not after the next
       reboot.
-- [ ] **H.264 4K30 on the M20 as good as before its copy went** (Medium): mpv drops 143 to 150
-      frames after 3 s, 52 to 114 with the copy (6.18.70, 2026-12-23), HEVC and VP9 none. The
-      decoder makes 25 a second of that clip; the plane's reads probably slow it further. By
-      reading, the stock driver decodes into 32x32-tiled references, ours into linear ones, and a 4K
-      picture takes the firmware 32 ms of the 33.3 there are (7.3.8). With tiled references a
-      picture takes 31.3 ms for 36.0, the decode right, but the display can't take tiles (6.18.71,
-      2026-12-24). Next: tiled references of the decoder's own beside a linear picture by its double
-      write, some 34.7 by estimate, and the next packet copied in while a picture decodes; or the
-      compressed mode HEVC and VP9 use.
+- [ ] **H.264 4K30 on the M20 without a drop** (Medium): the decoder is short of memory bandwidth. A
+      picture takes its firmware 31.6 ms with the desktop stopped and 39.2 on screen, where the
+      plane reads 746 MB/s; there are 33.3 (6.18.71, 2026-12-24). So 22.6 to 24.3 a second are
+      decoded in mpv, and no picture waits for a buffer. References tiled as the stock decoder's
+      gain 2 to 3 a second, not enough. Next: the compressed mode HEVC and VP9 use, whether its
+      firmware runs on this chip at all.
 - [ ] **Composited BT.709 video in its own colours on the M20** (Low): drawn by the GPU, pure red
       comes out as 231, on the video plane as 253 (2026-12-23), as if by BT.601's coefficients.
 - [ ] **Chromium's HEVC back on its plane after a screenshot on the M20** (Low): it stays drawn by
