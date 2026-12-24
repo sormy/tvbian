@@ -75,6 +75,8 @@ folders, where the owner can't see it grow.
 - **A guess names the next probe, never the conclusion.** A cause not yet measured is written as
   unknown, with what was measured; a fix, a todo's cause or a message to another session rests only
   on a probe that could have proved it wrong.
+- **What we haven't fixed is ours, unsolved.** A fault we couldn't fix is written as our failure,
+  with what was tried, never as the board's limit: while another host handles it, it isn't one.
 
 ## Documentation
 
