@@ -384,12 +384,13 @@ decoder driver or in the VA driver.
       before was as slow in a second play. With nothing changed plays show 31 to 52, the slow ones
       with the clock at 0.85 to 0.95, where a local clip runs at 59. Next: the desktop's priorities,
       as the CPU is nearly full.
-- [ ] **YouTube's 2160p60 in its window at 60 on a 4K screen on the RK3528** (High): 8.7 to 12.8 on
+- [ ] **YouTube's 2160p60 in its window at 60 on a 4K screen on the RK3528** (High): 8.0 to 12.8 on
       screen a second, some 60 decoded, the quality set by hand, with the day's whole set on the M2
-      Plus (6.1.172, 2026-12-23). Each redraw of the page's glow holds the video's picture back. The
-      area is small, 976x592 of the screen, but the memory is full: labwc's copy of it takes 36 ms
-      beside the play, 3.9 without a decoder, and the display underruns now and then. Next: what
-      YouTube's own choice of quality shows, and who reads and writes how much.
+      Plus (6.1.172, 2026-12-23). Each redraw of the page's glow, 976x592 of the screen, holds the
+      video's picture back, and is dear only there: labwc's copy takes 36 ms beside YouTube's play,
+      3.9 on a like page without a decoder and 4.4 beside a local 4K60 clip. So neither the area nor
+      the decode and scan-out alone. The cause is unknown; next: the GPU's and the memory's clocks
+      in the play, at 96 to 102 °C, and what YouTube shows with the quality left to it.
 - [ ] 👤 On the M2 Plus with a 4K60 screen (Medium): whether the display's underrun shows. On the
       box, `python3     /var/tmp/ytl/sweep.py hevc-2160p60.mp4 60 500x281`, then `960x540` for a
       clean one. Three writeback captures during 5,300 underruns a second were right, so only the
