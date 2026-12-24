@@ -174,6 +174,19 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **A VOP IOMMU page fault leaves the display underrunning until a modeset**: seen once on the
+      3518D, the released 6.1.172 with an unshipped Chromium and VA driver (2026-12-23). While a 4K
+      video switched between linear and AFBC, Cluster0 (3840x2160 YU08 AFBC from 0x019e8000, shown
+      at 2256x1269) read iova 0x0fdcbe80, outside every buffer on screen, in a page mapped once and
+      since unmapped (PTE 0x5c7e4006, valid bit clear). POST_BUF_EMPTY then ran about 87,000 a
+      second, on with Chromium closed and only Esmart windows left, until `labwc` restarted; the
+      IOMMU's attach then failed with -16 (EBUSY), as reported, the line not in the kept log.
+      Neither driver recovers: the vendor's fault handler only sends Rockchip's error event to its
+      own compositor, mainline registers none, and only the VOP's disable stops its DMA, detaches
+      the IOMMU and pulses its AXI reset. The goal: the fault handler stops the VP's DMA, drops the
+      faulting window, resets the IOMMU and the VOP's AXI inside the VO domain's idle request, and
+      re-arms at the next vblank, with no modeset. Closed by a run long enough to have caught it.
+
 - [ ] **The M2 Plus at 102 °C in a YouTube play**: 2160p60 in its window on 3840x2160, the released
       6.1.172 with the bundle (2026-12-23), lima about 80% busy. Its zone throttles at 110 °C and
       its 30-minute combined soak holds 100 to 105 °C, so nothing is cut yet. Next: that play for 30
