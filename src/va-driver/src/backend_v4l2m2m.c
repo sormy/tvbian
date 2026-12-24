@@ -84,8 +84,8 @@ struct m2m {
     /* the client's surfaces list the compressed layout of their depth: CAPTURE in it where the
      * stream has that depth too */
     uint32_t compressed;
-    /* the hidden VP9 frames since the last shown one, sent with the next */
-    struct vp9_superframe superframe;
+    /* a hidden VP9 frame with the header that shows it */
+    struct annexb shown;
     /* when the decoder last took a packet or gave anything back */
     uint64_t active_ms;
     /* CAPTURE gave a picture since it was set up */
@@ -361,7 +361,7 @@ static void m2m_put(struct m2m *m)
     unmap_queue(&m->output);
     unmap_queue(&m->capture);
     close(m->fd);
-    annexb_free(&m->superframe.data);
+    annexb_free(&m->shown);
     free(m);
 }
 
@@ -779,7 +779,7 @@ static int m2m_decode(struct driver *drv, struct context *ctx, const struct anne
     /* taken at the next source change: the first picture's, before CAPTURE exists */
     m->scaled_width = ctx->scaled_width;
     m->scaled_height = ctx->scaled_height;
-    const struct surface *target = surface_of(drv, ctx->target);
+    struct surface *target = surface_of(drv, ctx->target);
     m->compressed = !drv->compressed_modifier || !target || !target->takes_compressed ? 0
                     : target->fourcc == VA_FOURCC_P010 ? V4L2_PIX_FMT_AM_FBC10
                                                        : V4L2_PIX_FMT_AM_FBC8;
@@ -789,16 +789,11 @@ static int m2m_decode(struct driver *drv, struct context *ctx, const struct anne
         return -ENODATA;
     m->lost_references = false;
     bool hidden = ctx->config->codec->kind == CODEC_VP9 && ctx->packet.hidden;
-    if (hidden || m->superframe.frames) {
-        if ((ret = vp9_superframe_add(&m->superframe, au)) < 0) {
-            m->superframe.frames = 0;
-            return ret;
-        }
-        if (hidden)
-            return 0;
-        if ((ret = vp9_superframe_end(&m->superframe)) < 0)
-            return ret;
-        au = &m->superframe.data;
+    if (hidden && !vp9_show_hidden(au, &m->shown)) {
+        au = &m->shown;
+        hidden = false;
+        if (target)
+            target->hidden = false;
     }
     while ((index = free_output(m)) < 0)
         if ((ret = service(drv, m, VA_INVALID_ID, true, OUTPUT_WAIT_MS)) < 0 ||
@@ -814,7 +809,8 @@ static int m2m_decode(struct driver *drv, struct context *ctx, const struct anne
     m->active_ms = monotonic_ms();
     if (m->num_due == MAX_BUFFERS)
         forget_due(m, 1);
-    m->due[(m->first_due + m->num_due++) % MAX_BUFFERS] = ctx->target;
+    if (!hidden)
+        m->due[(m->first_due + m->num_due++) % MAX_BUFFERS] = ctx->target;
     if (!m->announces_size && !m->capture.streaming && (ret = setup_capture(m)) < 0)
         return ret;
     /* what is done already; a picture still held is sync's to wait for */

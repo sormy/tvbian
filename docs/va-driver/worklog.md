@@ -1495,3 +1495,21 @@ where an AFBC header holds its blocks' offsets, and the RK3528's cluster follows
 copy now refuses memory that is not linear, and the client's decode fails. The layout switched back
 while a decoder starts: a fault in the one run before, none in 12 with the refusal; with the
 Chromium of today 0 of 12 before, 0 of 6 after.
+
+## 2026-12-24: a hidden VP9 frame is sent with the header that shows it
+
+- A stream may show a hidden frame later by naming its slot. A VA client answers that by itself: it
+  shows the surface and sends the driver nothing. The surface of a frame sent as hidden never got
+  its picture on V4L2's stateful decoder, which hands out shown frames alone.
+- Each hidden frame now goes in one packet with a one-byte header that shows it: one picture for
+  each frame the client sends. It needs `meson-codecs` 0091 to 0103; on the M20's released kernel,
+  6.18.70, it was not tried.
+- M20, 6.18.71 test build, through FFmpeg's VA path, every picture as software's: three clips with
+  287 hidden frames each (313, 600, 600), three times each; one with frame-parallel decoding off
+  (200); three captured streams (634, 813, 1914); one HEVC and one H.264 clip (600 each). After the
+  merge with `059f176f`, once more: two of the three, a 1080p60 clip with 63 hidden frames (900),
+  the HEVC and the H.264 clip.
+- mpv plays that 1080p60 clip without a drop after its first 3 s. Chromium, sent to 25 places of it,
+  shows the picture asked for each time.
+- Reading pictures while Chromium plays tells little: the reading slows it, and 12 of 132 looks read
+  another picture, 5 with this driver and 7 with the one before.
