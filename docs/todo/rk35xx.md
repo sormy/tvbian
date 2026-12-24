@@ -2,6 +2,23 @@
 
 Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
 
+## Critical
+
+- [ ] **Unsolved: the 3518 does not boot with the SH64G in; our `dw_mmc` path leaves the card
+      latched after a failed UHS switch, and the Mac reads it**: every boot of the default hangs,
+      cold or a plain `systemctl reboot` (2026-12-24: `Busy` at 2.13 s, CMD0 timeouts, silence),
+      because the factory's `sd-uhs-*` make the kernel try the 1.8 V switch, the card holds DAT0 low
+      after CMD11, and the root never appears. The same on 7.3.10, released 6.1.172 and stock's
+      Android 14; the JC1S5 runs SDR104 at 148.5 MHz in the slot, and the SH64G switches in a host's
+      USB reader (92.5 MB/s). Tried, none recovered it: `vcc_sd` cycles of 10 ms to 1 s; a retry at
+      high speed; the pins parked low with `vcc_sd` off 100 ms; `vcc_sd` off 200 s with PA1's pad
+      high; an SoC reset; SDCLK free of low-power gating, DAT0 waited for up to 100 ms (CLKENA
+      `0x1`, UHS_REG `0x1`, busy at every check, while the Wi-Fi's switch releases in 1 ms). Only a
+      power cut clears it. The SD bank's `VCCIO2_POC` reads `0x120` (`VCCIO2_VD` set) at every step
+      of the switch and in U-Boot with `vccio_sd`'s select low or high; banks 1 and 3 read VD clear.
+      Next: which voltage VD reports, from a bank of known voltage; then whether `vccio_sd` reaches
+      the SD bank at all; then what the Mac does. Details and logs: `docs/h96max-3518/worklog.md`.
+
 ## High
 
 - [ ] **A VOP IOMMU page fault leaves the display underrunning until a reboot**: on the 3518D, the
@@ -32,18 +49,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       session restart, 10 min idle and suspend; the reproducer twice in one boot, each recovering
       with no -16; the storm's CPU cost. The idle request panics if the VOP doesn't drain in 10 ms:
       journal synced, pstore read, a panic stops the run.
-- [ ] **Unsolved: our `dw_mmc` path leaves the SH64G latched after a failed UHS switch; the Mac
-      reads it**: with the factory's `sd-uhs-*`, the 3518's SD boot hangs on that card (7 of 7 cold
-      boots on 7.3.10, on released 6.1.172, and on stock's Android 14), while the JC1S5 runs SDR104
-      at 148.5 MHz in the same slot and the SH64G switches in a host's USB reader (92.5 MB/s). After
-      CMD11 the card holds DAT0 low and never releases it. Tried, none recovered it: `vcc_sd` power
-      cycles of 10 ms to 1 s; a retry at high speed (the hang 24 s slower); the SD pins parked low
-      with `vcc_sd` off 100 ms (7.3.11); `vcc_sd` off for 200 s with PA1's pad read high and the bus
-      parked; an SoC reset; SDCLK kept free of low-power gating through the switch, with DAT0 waited
-      for up to 100 ms (7.3.11, 2026-12-24: CLKENA `0x1`, UHS_REG `0x1`, STATUS busy at every check,
-      while the Wi-Fi's same switch releases in 1 ms). Only a power cut at the strip clears it.
-      Next: whether the SD pins' bank reaches 1.8 V (`VCCIO2_VD`, GPIO2 IOC `0x830` bit 8, read
-      during the switch), then what the Mac does. Details and logs: `docs/h96max-3518/worklog.md`.
 - [ ] **The RK3528 Cluster refuses a downscale past its read rate, not past a fixed 8x**: on the M2
       Plus, 6.1.172 (VOP 498 MHz, DDR 786 MHz), 4K AFBC of a clip that compresses well underruns on
       Cluster0 (POST_BUF_EMPTY) past 2,799 source px/µs, 5.62 a VOP clock (2026-12-23, 12 s plays):
