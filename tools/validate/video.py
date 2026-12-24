@@ -1638,6 +1638,9 @@ STEP_CODECS = {
 STEP_REORDERED = {"h264": ("H264", ["-c:v", "libx264", "-x264-params", "aud=1", "-f", "h264"], 2)}
 
 
+ANNOUNCED_CODECS = ("h264", "hevc", "vp9")
+
+
 def coded_stream(ff, codec, enc):
     """DRAIN_FRAMES of the test picture at DRAIN_SIZE, encoded on the box as enc says."""
     width, height = DRAIN_SIZE
@@ -1701,6 +1704,30 @@ def lockstep_case(ff, device, codec, mode):
         "hung": got.hung,
         "kernel": kernel[:3],
         "verdict": "pass" if ok else "broken",
+    }
+
+
+def announced_case(ff, device, codec):
+    """CAPTURE set up only once the decoder announced the picture size, as our VA driver opens
+    one: every picture the software decoder's."""
+    fourcc, enc = DRAIN_CODECS[codec]
+    data = coded_stream(ff, codec, enc)
+    stream = Path(f"{BOX_DIR}/announced.{codec}")
+    stream.write_bytes(data)
+    software = frame_hashes(ff, [], str(stream))
+    stream.unlink()
+    before = dmesg_lines()
+    got = v4l2_drain.announced(device, fourcc, data, DRAIN_SIZE, STEP_WAIT_MS)
+    if not got:
+        return {"verdict": "unoffered"}
+    wrong = sum(a != b for a, b in itertools.zip_longest(got.hashes, software))
+    kernel = kernel_errors(before)
+    return {
+        "sent": got.sent,
+        "wrong": wrong,
+        "hung": got.hung,
+        "kernel": kernel[:3],
+        "verdict": "pass" if software and not (wrong or got.hung or kernel) else "broken",
     }
 
 
@@ -2493,6 +2520,12 @@ def cmd_box(args):
                     size=f"1080-{mode}",
                 )
             )
+    if "announced" in args.suite and "drain_decoder" in eng:
+        device = converter_device(eng["drain_decoder"])
+        for codec in ANNOUNCED_CODECS:
+            start("announced", codec)("1080")
+            rec = announced_case(ff, device, codec) if device else {"verdict": "unoffered"}
+            emit(dict(rec, suite="announced", codec=codec, size="1080"))
     if "switch" in args.suite:
         start("switch", "h264")("1080")
         emit(dict(switch_case(ff, args.engine), suite="switch", codec="h264", size="1080"))
@@ -2797,7 +2830,7 @@ def main():
         p = sub.add_parser(name)
         p.add_argument("--engine", choices=ENGINES, required=True)
         p.add_argument("--ffmpeg", default="ffmpeg")
-        suites = "decode,scale,conceal,failure,encode,input,profile,rate,afbc,deinterlace,refusal,convert,drain,lockstep,switch,fields,readback,hdr"
+        suites = "decode,scale,conceal,failure,encode,input,profile,rate,afbc,deinterlace,refusal,convert,drain,lockstep,announced,switch,fields,readback,hdr"
         p.add_argument("--suite", default=suites)
         p.add_argument("--only", help="a regex over <codec>-<size>")
         p.add_argument(

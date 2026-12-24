@@ -1,10 +1,12 @@
 """A stateful decoder driven as players drive it. Drained and restarted again and again, as a player
 ending a segment or a VA client syncing a picture does: STOP, every picture out to the LAST buffer,
 START, the next pictures; each frame sent comes out once. In lockstep, as GStreamer's VA decoders
-do: a frame, then its picture before the next frame."""
+do: a frame, then its picture before the next frame. Or starved: a client that keeps its pictures,
+so that each next one waits for a CAPTURE buffer."""
 
 import ctypes as C
 import fcntl
+import hashlib
 import mmap
 import os
 import re
@@ -37,6 +39,7 @@ EVENT_SOURCE_CHANGE = 5
 DEC_CMD_START, DEC_CMD_STOP = 0, 1
 BUF_FLAG_LAST = 0x00100000
 NV12M = int.from_bytes(b"NM12", "little")
+STILL_MS = 60  # a decoder quiet this long stands still: a 1080p picture takes 10 to 20
 FMT_FLAG_DYN_RESOLUTION = 0x8
 # where each frame starts: a picture's start code, or H.264's and HEVC's access unit delimiter
 FRAME_START = {
@@ -114,6 +117,14 @@ class Drained:
     sent: int
     pictures: int
     lasts: int
+    hung: str
+
+
+@dataclass
+class Starved:
+    sent: int
+    hashes: list[str]
+    stood_still: int
     hung: str
 
 
@@ -219,6 +230,10 @@ class Decoder:
             self.start_capture()
         self.service()
 
+    def awaited(self, what: str) -> str:
+        """Without the size event there is no CAPTURE queue, so it is what is missing."""
+        return what if self.capture_planes else "V4L2_EVENT_SOURCE_CHANGE"
+
     def reclaim_output(self) -> None:
         plane = Plane()
         buf = Buffer(type=OUTPUT, memory=MMAP, planes=C.addressof(plane), length=1)
@@ -228,7 +243,8 @@ class Decoder:
             self.progress = time.monotonic()
         except BlockingIOError:
             self.service()
-            self.wait(select.POLLOUT | select.POLLIN | select.POLLPRI, "an OUTPUT buffer back")
+            events = select.POLLOUT | select.POLLIN | select.POLLPRI
+            self.wait(events, self.awaited("an OUTPUT buffer back"))
 
     def service(self) -> None:
         """A source change answered, then every picture ready."""
@@ -284,8 +300,11 @@ class Decoder:
             self.stamps.append(buf.timestamp[0])
         self.lasts += bool(buf.flags & BUF_FLAG_LAST)
         self.progress = time.monotonic()
-        self.queue_capture(buf.index)
+        self.taken(buf.index, bool(planes[0].bytesused))
         return True
+
+    def taken(self, index: int, has_picture: bool) -> None:
+        self.queue_capture(index)
 
     def await_pictures(self, count: int) -> bool:
         """Whether count pictures in all came out within the wait."""
@@ -304,9 +323,58 @@ class Decoder:
         fcntl.ioctl(self.fd, DECODER_CMD, DecoderCmd(cmd=DEC_CMD_STOP))
         self.progress = time.monotonic()
         while self.lasts == lasts:
-            self.wait(select.POLLIN | select.POLLPRI, f"LAST {lasts + 1}")
+            self.wait(select.POLLIN | select.POLLPRI, self.awaited(f"LAST {lasts + 1}"))
             self.service()
         fcntl.ioctl(self.fd, DECODER_CMD, DecoderCmd(cmd=DEC_CMD_START))
+
+
+class StarvedDecoder(Decoder):
+    """Its client keeps every buffer from the keep_from-th picture on, and gives one back only once
+    the decoder stands still; each picture's hash, as FFmpeg's framemd5 has it in NV12."""
+
+    def __init__(self, path: str, fourcc: str, size: tuple[int, int], wait_ms: int, keep_from: int):
+        self.luma_bytes = size[0] * size[1]
+        self.keep_from = keep_from
+        self.kept: list[int] = []
+        self.pixels: dict[int, list[mmap.mmap]] = {}
+        self.hashes: list[str] = []
+        self.stood_still = 0
+        super().__init__(path, fourcc, *size, wait_ms, False)
+
+    def close(self) -> None:
+        for plane in (plane for planes in self.pixels.values() for plane in planes):
+            plane.close()
+        super().close()
+
+    def queue_capture(self, index: int) -> None:
+        if index not in self.pixels:
+            buf, planes = self.capture_buffer(index)
+            fcntl.ioctl(self.fd, QUERYBUF, buf)
+            self.pixels[index] = [
+                mmap.mmap(self.fd, plane.length, offset=plane.mem_offset) for plane in planes
+            ]
+        super().queue_capture(index)
+
+    def wait(self, events: int, what: str) -> int:
+        poll = select.poll()
+        poll.register(self.fd, events)
+        ready = poll.poll(STILL_MS)
+        if not ready and self.kept:
+            self.stood_still += 1
+            self.queue_capture(self.kept.pop(0))
+        elif time.monotonic() - self.progress > self.wait_ms / 1000:
+            raise Hung(what)
+        return ready[0][1] if ready else 0
+
+    def taken(self, index: int, has_picture: bool) -> None:
+        if has_picture:
+            luma, chroma = self.pixels[index]
+            picture = luma[: self.luma_bytes] + chroma[: self.luma_bytes // 2]
+            self.hashes.append(hashlib.md5(picture).hexdigest())
+        if self.pictures < self.keep_from:
+            self.queue_capture(index)
+        else:
+            self.kept.append(index)
 
 
 def drain_restart(
@@ -392,3 +460,24 @@ def lockstep(
     out = sorted(dec.stamps) if depth else dec.stamps
     misstamped = sum(got != sent for got, sent in zip(out, stamps))
     return Stepped(len(frames), dec.pictures, late, misstamped, hung)
+
+
+def announced(
+    device: str, fourcc: str, stream: bytes, size: tuple[int, int], wait_ms: int
+) -> Starved | None:
+    """A stream's frames to a client that sets CAPTURE up only at the size event, as a VA driver
+    does, then a drain; None from a decoder that announces no size."""
+    frames = frames_of(stream, fourcc)
+    dec, hung = StarvedDecoder(device, fourcc, size, wait_ms, keep_from=len(frames) + 1), ""
+    if not dec.announces_size:
+        dec.close()
+        return None
+    try:
+        for frame in frames:
+            dec.send(frame)
+        dec.drain()
+    except Hung as wait:
+        hung = str(wait)
+    finally:
+        dec.close()
+    return Starved(len(frames), dec.hashes, dec.stood_still, hung)

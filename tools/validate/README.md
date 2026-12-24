@@ -67,7 +67,7 @@ python3 tools/validate/video.py compare <before>.json <after>.json
 engine's hwaccel stopping the run. `vaapi` runs the same matrix through the box's `tvb-va-driver`,
 `--suite decode,encode`: the package installed, and `vainfo` among its clients. `--only` takes a
 regex over `<codec>-<size>`, `--suite` any of
-`decode,scale,conceal,encode,input,profile,rate,afbc,deinterlace,refusal,convert,drain,lockstep,switch`:
+`decode,scale,conceal,encode,input,profile,rate,afbc,deinterlace,refusal,convert,drain,lockstep,announced,switch`:
 `input` codes the test picture from each source layout FFmpeg hands a V4L2 encoder, against that
 picture through the same layout; `profile` encodes H.264 as Constrained Baseline, Main and High,
 each read back in the profile asked, a lower one a decoder of it plays not offered; `rate` asks an
@@ -80,7 +80,8 @@ codec it takes, CAPTURE set up before the first frame and after it: every frame 
 each stop. `lockstep` sends a frame and waits for its picture before the next, as GStreamer's VA
 decoders do, on streams that reorder nothing, each picture with its frame's timestamp; for H.264 and
 HEVC, `-apart` sends the parameter sets in a packet of their own first and `-bare` drops the AUD and
-SEI, as a VA-API client does; `-synced` sets CAPTURE up first and drains after each frame. `switch`
+SEI, as a VA-API client does; `-synced` sets CAPTURE up first and drains after each frame.
+`announced` sets CAPTURE up only at the decoder's size event, as our VA driver does. `switch`
 decodes an H.264 stream whose SPS turns MBAFF mid-way: each picture the software decoder's, or the
 stream refused at the switch, none damaged. `--skip` takes a regex over `<suite>:<codec>-<size>` for
 the cases known to hang a box its watchdog does not reset: recorded as skipped, never run, so the
