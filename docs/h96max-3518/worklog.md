@@ -3618,3 +3618,24 @@ So the clock rate, its restart rate, the gate's length and CMD11's timing are ou
 The regulator-gpio declares no settling time, so the core's 10 ms gate is all the LDO gets, and
 whether `vccio_sd` reaches 1.8 V inside it is analog: unknown. Recovered by the `fdt rm` boot
 (07:32:49); the box is free.
+
+## 2026-12-24 — a longer clock gate does not release the SH64G
+
+- The gate made a knob: `mmc_core.uhs_gate_ms` replaces the core's fixed 10 ms in
+  `mmc_host_set_uhs_voltage` (the `@debug` trace patch; debug kernel sha256 `fa8f4506…`). The
+  factory tree gives `vccio_sd` no settling time (its one `regulator-settling-time-up-us`, 250, is
+  `vdd_cpu`'s), so there was no vendor value to start from.
+- One strip cold boot per gate, `uhs_release_ms=20`, logs `20261224-sd-gate-{10,50,200}.log`:
+
+  | `uhs_gate_ms` | Clock off → on | DAT0 after 20 ms | SD result    |
+  | ------------- | -------------- | ---------------- | ------------ |
+  | 10 (control)  | 12.76 ms       | still low ❌     | `error -95`  |
+  | 50            | 51.02 ms       | still low ❌     | `error -110` |
+  | 200           | 200.45 ms      | still low ❌     | `error -110` |
+
+- vqmmc reads 1.8 V 126 µs after the clock stops in each. So the LDO's settling is not the
+  difference, and no `regulator-settling-time-us` goes in the tree. The 10 ms run's `-95` came with
+  the SD as `mmc1` that boot; its cause is unread.
+- Not yet varied: the 1.38 ms between CMD11's end and the clock stop (the core's busy check and
+  `set_ios`), and the 400 kHz clock CMD11 runs at. Recovered by the `fdt rm` boot (07:52:00); the
+  box is free.
