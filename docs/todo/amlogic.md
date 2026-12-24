@@ -30,12 +30,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
-- [ ] **mpv leaves its old picture after every seek in HEVC with closed groups on the M20**: in 2 of
-      40 seeks it stays on the picture before, whole and undamaged, for the ten seconds waited: 179
-      instead of 76, 149 instead of 46 (6.18.71 test build 618h, with and without `0117` and `0118`,
-      2026-12-24). Chromium is right at all 40; mpv in software is right on the Mac, not yet run on
-      the box. The cause is unknown. Next: our VA driver's trace of these two seeks, and mpv in
-      software on the box.
 - [ ] **H.264 with open groups shows the right picture after a seek on the M20**: 40 paused seeks
       end on a wrong picture 26 times in Chromium and 29 in mpv on released 6.18.70, 25 and 29 on
       6.18.71 test build 618h, 25 in Chromium on 618i, all with the bundle's VA driver (2026-12-24);
@@ -43,8 +37,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       `Aborting decoding session!`; from there on every picture is black, as our VA driver opens no
       new session: `vaEndPicture` succeeds and `vaSyncSurface` returns an error. By V4L2 alone 10 of
       40 are wrong, drained or not, as the references of the place before stay; a new session begun
-      at an open group is aborted for a missing reference. Next: the kernel marks such a picture
-      damaged and decodes on; our VA driver opens a new session at a jump and after an abort.
+      at an open group is aborted for a missing reference. Next: our VA driver opens a new session
+      at a jump and after an abort; the kernel marks such a picture damaged and decodes on, a patch
+      held for the slip at a drain below.
 - [ ] **HEVC with open groups shows the right picture after a seek on the M20**: with `0117` and
       `0118` 7 of 40 seeks one after another are still wrong in Chromium, and 12 of 40 in mpv (618h,
       2026-12-24). VA has no call for a client's flush, so the decoder's order count runs on; by
@@ -123,6 +118,15 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **meson-vdec's H.264 keeps each picture with its own timestamp past a drain**: on the M20 a
+      drained session, 40 drains a run, slipped by one packet in 2 of 4 runs with the held patch
+      that decodes on past a missing reference: from one drain on every picture carried the next
+      one's stamp. Without it, none of 5 runs (6.18.71, 2026-12-24). Next: 430 drains a turn, both
+      modules in turn, to tell whether the patch causes it.
+- [ ] **meson-vdec's H.264 waits for a key picture instead of ending the session**: by V4L2 on the
+      M20 a stream begun at a P or a B picture gives no picture; the firmware makes no progress for
+      400 ms and the watchdog ends the session (6.18.71, 2026-12-24). Next: what the firmware
+      reports for a packet it skips; the driver takes the packet as done and goes on.
 - [ ] ⚡ **meson-vdec's HEVC decodes on past an end-of-sequence NAL unit**: by V4L2 on the M20 it
       ends the session, `Unrecognized dec_status: 00000009` (6.18.71 with `0117` and `0118`,
       2026-12-24); the firmware reports the unit so, by the vendor's driver. Our VA driver never

@@ -4012,3 +4012,27 @@ sha256 2a7512aa).
   618j's module `8391e920` (618i, `0115` repaired, `0117`–`0120`) is with the box; not yet run.
 - Our `announced` suite in `video.py` sets CAPTURE up only at that event and runs for HEVC on GXLX:
   it should catch this. Asked the box to run it on 618j.
+
+## 2026-12-24 — H.264's missing reference: right in new sessions, held for a slip at the drain
+
+- A patch puts a reference the decoder does hold in the place of a missing one and marks the picture
+  damaged; before, the kernel ended the session. Module `067b408b`, 40 seeks by V4L2 with a new
+  session each: 878 of 878 pictures, all right from each start on, the 38 leading pictures marked.
+- Held. Drained at each jump instead, 40 drains a run, wrong places:
+
+| Module                 | Runs           |
+| ---------------------- | -------------- |
+| without it, `dd98fefe` | 10, 10, 10, 10 |
+| with it, `067b408b`    | 16, 10, 10, 39 |
+
+- The ten are the old references', the same each time. In the run with 39 every picture from the
+  first drain on carries the next one's stamp: stamp 180 holds picture 9, the last before the drain.
+  The run with 16 goes wrong from the 31st jump on. So the packets slip by one at a drain; whether
+  the patch causes it is not known.
+- Refuted: a P picture with no reference held ends the session at the reference check. Begun at a P
+  or a B picture, the firmware makes no progress for 400 ms (`status=0x83`, no slice seen) and the
+  watchdog ends the session. A follow-up patch for that check, `e16f28e1`, changed nothing: dropped.
+- The players' lists after a seek, by a trace of our VA driver: at 38 of 38 open starts in each clip
+  and player none of the references listed is a picture sent before. Chromium lists none; mpv lists
+  stand-ins, in H.264 with count 0 on surfaces used before, in HEVC with the stream's own counts.
+- mpv in software on the box is right at all 40 seeks in the three clips.

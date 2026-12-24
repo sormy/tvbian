@@ -10,6 +10,16 @@ Highest first: a tier, then its items in order of reach.
 
 ### 1. A picture wrong, lost or frozen in a Debian program
 
+- [ ] **H.264 with open groups shows the right picture after a seek on MPP** (High): on the 3518D,
+      6.1.172, 40 paused seeks end wrong 4 times in Chromium and 19 in mpv; HEVC's open groups are
+      right at all 40 in Chromium (2026-12-24). MPP keeps its references past the client's flush, by
+      reading. Next: MPP reset at the jump, then the same 40. The M20's part is in `amlogic.md`.
+- [ ] **mpv leaves its old picture after every seek in HEVC with closed groups** (High): in 2 of 40
+      paused seeks it stays on the one before, whole, for the ten seconds waited: 179 instead of 76,
+      149 instead of 46. The same two on the M20 and on the 3518D, two decoders and two backends of
+      ours; Chromium is right at all 40, and mpv in software on the M20 too (2026-12-24). So it
+      takes mpv's hardware path or what our backends share. Next: which picture mpv got for its
+      seek, from its own log, and `--vo=gpu` in place of `dmabuf-wayland`.
 - [ ] **`meson-gxl` VA decode on 7.3.8 neither wrong nor hung**: on the M20's installed 7.3.8 the VA
       driver's decode of `h264-shades` (640x360 H.264 High, B-frames, flat colour) gave zeros then
       black once, and hung the box at its first decode after a kexec; 7.3.7 decodes it right, and
