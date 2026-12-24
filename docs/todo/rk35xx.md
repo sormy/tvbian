@@ -39,11 +39,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       CMD11 the card holds DAT0 low and never releases it. Tried, none recovered it: `vcc_sd` power
       cycles of 10 ms to 1 s; a retry at high speed (the hang 24 s slower); the SD pins parked low
       with `vcc_sd` off 100 ms (7.3.11); `vcc_sd` off for 200 s with PA1's pad read high and the bus
-      parked; an SoC reset; SDCLK kept free of low-power gating through the switch (7.3.11,
-      2026-12-24: still busy 1.35 ms after the clock restarts). Only a power cut at the strip clears
-      it. Next: CLKENA and STATUS read during the switch, then a longer wait than the core's 1 ms
-      before the busy check, then what the Mac does. Details and logs:
-      `docs/h96max-3518/worklog.md`.
+      parked; an SoC reset; SDCLK kept free of low-power gating through the switch, with DAT0 waited
+      for up to 100 ms (7.3.11, 2026-12-24: CLKENA `0x1`, UHS_REG `0x1`, STATUS busy at every check,
+      while the Wi-Fi's same switch releases in 1 ms). Only a power cut at the strip clears it.
+      Next: whether the SD pins' bank reaches 1.8 V (`VCCIO2_VD`, GPIO2 IOC `0x830` bit 8, read
+      during the switch), then what the Mac does. Details and logs: `docs/h96max-3518/worklog.md`.
 - [ ] **The RK3528 Cluster refuses a downscale past its read rate, not past a fixed 8x**: on the M2
       Plus, 6.1.172 (VOP 498 MHz, DDR 786 MHz), 4K AFBC of a clip that compresses well underruns on
       Cluster0 (POST_BUF_EMPTY) past 2,799 source px/µs, 5.62 a VOP clock (2026-12-23, 12 s plays):
