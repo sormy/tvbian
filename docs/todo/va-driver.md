@@ -27,6 +27,19 @@ Highest first: a tier, then its items in order of reach.
       ours; Chromium is right at all 40, and mpv in software on the M20 too (2026-12-24). So it
       takes mpv's hardware path or what our backends share. Next: which picture mpv got for its
       seek, from its own log, and `--vo=gpu` in place of `dmabuf-wayland`.
+- [ ] **Chromium shows a picture only once it is in its memory** (Medium): Chromium hands a frame on
+      once `vaEndPicture` has returned and never syncs, so a frame drawn too early shows the picture
+      its memory held before. Two engines, both 2026-12-24: - MPP, the M2 Plus, 6.1.172: in 4K60
+      HEVC that changes to 10 bits, 609 of 1,332 frames went to the display early, by up to 108 ms;
+      a 10-bit picture is copied in 131 ms later, median (`docs/va-driver/worklog.md`,
+      `live.picture.depth-change.4k`). Next: whether the driver can wait for its own copy in
+      `vaEndPicture` at the rate of today; else a write fence, whose maker is open, as the RGA gives
+      one for its copy alone. 10 bits written in place, with no copy, may end it. - meson, the M20:
+      2 of 40 paused seeks in open H.264 groups show a picture decoded ahead at the old place, 102
+      for 293 and 255 for 152. A new session begins at the jump, and the decoder is behind. Next:
+      `vaEndPicture` waits until the decoder has caught up, for the first group after a jump alone,
+      while the picture can come without later packets, and for a short time at most; 293 and 152
+      right, and the seek's 394 ms, median, no longer.
 - [ ] **`meson-gxl` VA decode on 7.3.8 neither wrong nor hung**: on the M20's installed 7.3.8 the VA
       driver's decode of `h264-shades` (640x360 H.264 High, B-frames, flat colour) gave zeros then
       black once, and hung the box at its first decode after a kexec; 7.3.7 decodes it right, and

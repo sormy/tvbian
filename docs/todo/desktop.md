@@ -123,14 +123,6 @@ The order to a desk worth announcing, each step done before the next:
       `build/tmp/desktop/h313-10bit/draft/`. Appendix below. Chromium has its 10 bits in AFBC.
 - [ ] **A second video of the same size shows in Chromium** (Low): at 4K it stays blank while the
       first is on a plane (the 3518D, 2026-12-23).
-- [ ] **A 10-bit 4K video is shown only once its picture is in** (Medium): in 4K60 HEVC that changes
-      to 10 bits, 609 of 1,332 frames went to the display before their picture was in the buffer, by
-      up to 108 ms: a frame's last picture shows instead, dark green in a buffer never used (the M2
-      Plus, 6.1.172, 2026-12-24, `docs/va-driver/worklog.md`; `live.picture.depth-change.4k`).
-      Chromium hands a frame on once its decode is submitted and never syncs, and a 10-bit picture
-      is copied in 131 ms later, median. Next: whether the driver can wait for its own copy in
-      `vaEndPicture` at the rate of today; else a write fence, whose maker is open, as the RGA gives
-      one for its copy alone. 10 bits written in place, with no copy, may end it.
 - [ ] **A drawn 4K video on the M20 is with its clock within 2 s** (Medium): 7 of 36 starts take
       longer, up to 5 s, filtered or half opaque, none ordinary or turned (6.18.71, 2026-12-24).
 - [ ] **A rotated video whole at a change of depth on the H313** (Medium): pictures of the earlier
