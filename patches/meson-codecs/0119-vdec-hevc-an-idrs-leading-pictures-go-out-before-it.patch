@@ -1,0 +1,89 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 24 Dec 2026 08:04:55 -0500
+Subject: [PATCH] media: meson: vdec: hevc: an IDR's leading pictures go out
+ before it
+
+Pictures were handed out in order count order, as many held back as the
+stream reorders, but none while the count was 0, an IDR picture's: that
+was to empty the queue of the sequence before it. The IDR picture itself
+left at once too, ahead of leading pictures (RADL) that are shown before
+it.
+
+Empty the queue before a picture that starts a sequence, and hold every
+picture back alike.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ vdec/codec_hevc.c | 22 ++++++++++++++--------
+ 1 file changed, 14 insertions(+), 8 deletions(-)
+
+diff --git a/vdec/codec_hevc.c b/vdec/codec_hevc.c
+index b10d4d9..66dc74c 100644
+--- a/vdec/codec_hevc.c
++++ b/vdec/codec_hevc.c
+@@ -736,15 +736,14 @@ codec_hevc_get_next_ready_frame(struct codec_hevc *hevc)
+ 	return ret;
+ }
+ 
+-/* Try to output as many frames as possible */
+-static void codec_hevc_show_frames(struct amvdec_session *sess)
++/* Output every frame, or those no later one can go ahead of */
++static void codec_hevc_show_frames(struct amvdec_session *sess, bool all)
+ {
+ 	struct hevc_frame *tmp, *n;
+ 	struct codec_hevc *hevc = sess->priv;
+ 
+ 	while ((tmp = codec_hevc_get_next_ready_frame(hevc))) {
+-		if (hevc->curr_poc &&
+-		    (hevc->frames_num <= tmp->num_reorder_pic))
++		if (!all && hevc->frames_num <= tmp->num_reorder_pic)
+ 			break;
+ 
+ 		dev_dbg(sess->core->dev, "DONE frame poc %d; vbuf %u\n",
+@@ -1761,6 +1760,14 @@ static void codec_hevc_update_sequence_start(struct codec_hevc *hevc)
+ 		hevc->irap_starts = true;
+ }
+ 
++static bool codec_hevc_sequence_starts(struct codec_hevc *hevc)
++{
++	u32 nal_unit_type = hevc->rpm_param.p.m_nalUnitType;
++
++	return hevc->irap_starts && nal_unit_type >= NAL_UNIT_CODED_SLICE_BLA &&
++	       nal_unit_type <= NAL_UNIT_CODED_SLICE_CRA;
++}
++
+ /* Its references are from before the sequence: neither decodable nor to be shown. */
+ static bool codec_hevc_picture_skipped(struct codec_hevc *hevc)
+ {
+@@ -1804,8 +1811,7 @@ static void codec_hevc_update_pocs(struct amvdec_session *sess)
+ 	else
+ 		poc_msb = prev_poc_msb;
+ 
+-	if (hevc->irap_starts && nal_unit_type >= NAL_UNIT_CODED_SLICE_BLA &&
+-	    nal_unit_type <= NAL_UNIT_CODED_SLICE_CRA)
++	if (codec_hevc_sequence_starts(hevc))
+ 		poc_msb = 0;
+ 
+ 	hevc->curr_poc = (poc_msb + poc_lsb);
+@@ -1864,7 +1870,7 @@ static int codec_hevc_process_segment(struct amvdec_session *sess,
+ 	if (slice_segment_address == 0) {
+ 		if (!resume_current) {
+ 			codec_hevc_update_referenced(sess);
+-			codec_hevc_show_frames(sess);
++			codec_hevc_show_frames(sess, codec_hevc_sequence_starts(hevc));
+ 
+ 			hevc->cur_frame = codec_hevc_prepare_new_frame(sess);
+ 			if (!hevc->cur_frame)
+@@ -2260,7 +2266,7 @@ static void codec_hevc_finish_job(struct amvdec_session *sess)
+ 	bool last_input;
+ 
+ 	codec_hevc_watchdog_disarm(hevc);
+-	codec_hevc_show_frames(sess);
++	codec_hevc_show_frames(sess, false);
+ 
+ 	/*
+ 	 * Vendor frame-based HEVC stops MPSR/CPSR and drains firmware DMA in
+-- 
+2.56.1
+

@@ -35,9 +35,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       with its own `meson-vdec`, 2026-12-24); software is right at all 40. The cause is unknown, and
       so is whether the released 6.18.70 has it. Next: the same 40 on 6.18.70, on the next test
       build, and in mpv.
-- [ ] **HEVC with open groups plays on after a seek on the M20**: released 6.18.70 goes black, 11 of
-      12 seeks in Chromium. `0117` and `0118` cure it by V4L2 and through FFmpeg by our VA driver
-      (2026-12-24, the M20's worklog). Next: Chromium's and mpv's seeks with both.
+- [ ] **HEVC with open groups shows the right picture after a seek on the M20**: with `0117` and
+      `0118` 7 of 40 seeks one after another are still wrong in Chromium, and 12 of 40 in mpv (618h,
+      2026-12-24); without them 39 of 40 are black in both. Closed groups and software seek right.
+      Cause unknown; the first seek of a session is right by V4L2 and FFmpeg. Next: the same 40 by
+      V4L2, each in a session of its own and all in one.
 - [ ] **meson-vdec's H.264 multi never sleeps while scheduling a job**: v4l2-mem2mem calls
       `job_ready` with its job spinlock held and interrupts off (`__v4l2_m2m_try_queue()`), and
       `codec_h264_multi_job_ready()` takes `h264->lock`, a mutex the decode thread holds while it
@@ -111,14 +113,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
-- [ ] ⚡ **meson-vdec's HEVC hands an IDR's leading pictures out in order**: with `0117`, a stream
-      whose IDR has leading pictures comes out whole but in the wrong order, 6 of 6 cases on the M20
-      (2026-12-24). Clients that sort by timestamp, as VA's do, don't show it. Suspected, by
-      reading: `codec_hevc_show_frames()` empties its queue at count 0, the IDR's own. Next: empty
-      it only before a picture that starts a sequence.
 - [ ] **7.3 carries 6.18's decoder fixes**: `meson64-next`'s `meson-codecs` series stops at `0091`,
       while 6.18's carries `0092` to `0105` (VP9) and `0111` (H.264's reference marking of a picture
-      that waited for a buffer, on the same code as `0057` and `0084`), `0110`, `0117` and `0118`
+      that waited for a buffer, on the same code as `0057` and `0084`), `0110` and `0117` to `0119`
       (HEVC). Each is ported onto 7.3's driver and tested there on the M20, in the kernel
       `meson64-next` merges into.
 - [ ] **A 4096x2304 picture on VD1**: meson DRM takes no framebuffer past 3840x2160
@@ -356,8 +353,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 ## Low
 
 - [ ] **meson-vdec's H.264 marks the pictures before a recovery point**: begun at an open group on
-      the M20, it hands out 1 or 2 pictures that software leaves out (2026-12-24). Next: whether
-      they are the leading ones and are marked damaged.
+      the M20, it hands out 1 or 2 leading pictures, wrong and not marked damaged (2026-12-24); a
+      patch marks exactly those. On hold for the wrong seeks in the same groups, under High.
 - [ ] **meson-vdec's VP9 drain sometimes loses the last picture**: at a drain the last picture is
       sometimes missing, LAST comes empty some 1.1 s later; eight-once lost it in 3 of 19 full runs
       on 618e (2026-12-23), 0 of 10 on 618f and 618g (2026-12-24). Cause unknown: what was ruled out

@@ -3951,3 +3951,25 @@ sha256 2a7512aa).
   buffers of its own 600/600 in each order, one buffer queued a packet among them (618g: 0/600); no
   kernel fault.
 - `0106` to `0109` committed; `0090`'s context follows `0108`. Next: 618i, H.264 and HEVC the same.
+
+## 2026-12-24 — 0119, and what 0117 and 0118 leave
+
+- `0119` empties the HEVC output queue before a picture that starts a sequence, not at every count
+  of 0. On 618h, module `dd98fefe`: IDR with leading pictures 9 of 9, up from 3; open groups 9 of 9
+  still.
+- **`0117` and `0118` do not end the wrong seeks.** 40 seeks one after another in one session, by
+  tvbian-desktop on 618h, right ones:
+
+| Clip          | Client   | 618h's own | `0117`, `0118` |
+| ------------- | -------- | ---------- | -------------- |
+| open groups   | Chromium | 1 of 40    | 33 of 40       |
+| open groups   | mpv      | 1 of 40    | 28 of 40       |
+| closed groups | Chromium | 40 of 40   | 40 of 40       |
+
+- The cases of the entry above seek once a session, so they pass over it.
+- Suspected: a reference found by its order count among old pictures only waiting to be shown. A
+  model of the driver's list over the same 40 seeks gives none wrong. Cause unknown.
+- H.264's extra pictures at an open start are the leading ones, the 1st or the 1st and 2nd in the
+  stream after the I picture; their sums are wrong and they carry no damage mark. A patch, module
+  `b5dbaa3e`, marks exactly them and none in a stream begun at its IDR. Held: Chromium shows a wrong
+  picture after 25 of 40 seeks in such a clip on 618h's own module.
