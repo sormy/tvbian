@@ -656,3 +656,14 @@ each kernel entered by `kexec_once.py` from the released 6.1.172 with `drm.debug
 - Two build traps: a `git archive` export fails `tvb-build` at once, as it lists the folder's
   tracked files, so the export needs `git init` and a commit; a lone `labwc` build pulls Debian's
   `libwlroots-0.18` and fails to compile `output-planes.c` without our wlroots beside it.
+- The limit set at 5552 per 1000 VOP clocks, the animated edge: at 4K60, 720x405 held 60 s animated
+  on Cluster0 with 0 extra interrupts and 59 fps; 718x404 and 711x400 refused 25 times each, then
+  NV12 on Esmart0, clean. At 2256x1504, 496x279 taken and clean, 494x278 refused 28 times, then
+  Esmart0. `drm.debug=0x4`, the build id checked after the kexec.
+- YouTube's window on that kernel: 36 refusals, all at 700x394 while the page settled; the video
+  then on Cluster0 AFBC at 767x431, underrunning 13 of 101 s and 6 of 76 s, against 37 of 111 and 33
+  of 89 on the released kernel.
+- The refused play over time, `sweept.py` taking several sizes in one play: from 1920x1080 AFBC to
+  700x394, 46, 6, 0, 0, 0 decoded a second, then 56 to 61 linear on Esmart0. The 44 to 46 fps of the
+  12 s plays was this stall. Moved on to 767x431, it stayed linear; straight to 767x431 from
+  1920x1080, it stayed AFBC on Cluster0.

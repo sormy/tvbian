@@ -22,10 +22,18 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       at 4K60, 0 extra interrupts a second at 711x400 (2,799), 1 at 709x399 (2,806), 10 at 706x397
       (2,820); at 2256x1504, none at 485x273 (2,824), nor through 60 s at 489x275 (2,803) with the
       desktop animating. `drm-rockchip-vop2-rk3528-cluster-refuse-past-read-rate` refuses AFBC past
-      5622 per 1000 VOP clocks, `@debug` only: a refused 4K video decodes 44 to 46 fps through the
-      GPU (the next item), so it ships once a refused size plays at 60. Linear at these ratios is
-      unmeasured.
-- [ ] **4K60 video the Cluster refuses keeps 60 a second.** On the M2 Plus, 6.1.172 with
+      5552 per 1000 VOP clocks (2,765 px/µs), the edge with the page animating, `@debug` only:
+      720x405 taken and clean through 60 s animated, 718x404 and 711x400 refused at 4K60; 496x279
+      taken, 494x278 refused at 2256x1504 (2026-12-23). A refused video goes linear on Esmart0,
+      clean at 700x394 and 709x399; it ships once the switch keeps 60 a second (the next item).
+- [ ] **4K60 video the Cluster refuses keeps 60 a second through the switch to linear.** The refused
+      play stalls about 4 s, then holds 60: on the M2 Plus, 6.1.172 with the read-rate patch at
+      5552, Chromium and `labwc` `4ad862b0` at 4K60 (2026-12-23), a 3840x2160 HEVC 60 fps clip moved
+      from 1920x1080 AFBC on Cluster0 to 700x394 decoded 46, 6, 0, 0, 0 frames a second, then 56 to
+      61 as NV12 on Esmart0, 0 extra VOP interrupts; 709x399 the same, 30 then 60. Moved on to
+      767x431, it stayed linear on Esmart0 at 60; moved straight from 1920x1080 to 767x431, it
+      stayed AFBC on Cluster0 at 60. Next: what the 4 s stall waits on, Chromium's decoder restart
+      or the VA driver's, from their logs over the switch. Earlier, on 6.1.172 with
       `drm-rockchip-vop2-rk3528-cluster-refuse-past-read-rate` kexec'd from the released 6.1.172
       (2026-12-23), a 3840x2160 HEVC 60 fps clip in Chromium decoded 44 to 46 fps once refused
       (702x395 and 700x394 at 4K60, 482x271 at 2256x1504), 7 with the page animating, 59 to 60 on
@@ -34,10 +42,7 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       960x540 (4x) clean at 59 fps; the vendor VOP2 pre-scales a linear source wider than 1920 by
       skipping lines (`vop2_setup_scale`), where AFBC averages and reads every line. From 768x432
       (5x) no plane took it, and the kernel was not asked: `labwc`'s 0001 gives no plane to a buffer
-      showing on less than an eighth of the output, by its shown size alone. Next: whether the
-      refused play's 44 to 46 fps is a dip at the AFBC-to-linear restart or a steady rate, from
-      decoded against shown over time; then how far down an Esmart shows linear 4K clean, set by a
-      KMS client without `labwc`, on both screens.
+      showing on less than an eighth of the output, by its shown size alone, until `4ad862b0`.
 - [ ] **The RK3528's Esmart refuses a linear downscale past its read rate**: on the M2 Plus, the
       released 6.1.172 (2026-12-23), `modetest` with no compositor, NV12 3840x2160 on Esmart2 over a
       full-screen primary: at 4K60 clean to 496x279 (7.74x), 2,155 extra VOP interrupts a second at
@@ -65,7 +70,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       desktop AR24 on Esmart0 over the AFBC video on Cluster0, the window underran in 14 of 101 s:
       up to 223 extra VOP interrupts a second at 788x443, about 2,530 px/µs, and 261 at 721x406
       while the page settled, 35 POST_BUF_EMPTY lines; lima about 80% busy, Chromium 59%, `labwc`
-      21%, the page at 10 frames a second. Next: the desktop's GPU load cut, then the same window.
+      21%, the page at 10 frames a second. On 6.1.172 with the read-rate patch at 5552 (2026-12-23),
+      every refusal came at 700x394 while the page settled, and the video returned to AFBC on
+      Cluster0 at 767x431: underruns in 13 of 101 s and 6 of 76 s, against 37 of 111 and 33 of 89 on
+      the released kernel, 20 to 23 s of them at 700x394. Next: the desktop's GPU load cut, then the
+      same window.
 
 ## Medium
 
