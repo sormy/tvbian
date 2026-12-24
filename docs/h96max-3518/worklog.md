@@ -3528,3 +3528,32 @@ every boot cold by the strip, console through the FTDI on the M2 Plus.
   speed and the JC1S5's SDR104 with it set.
 - Recovered: 7.3.10, the SH64G at high speed, ssh at 06:59:26, `default old`; capture stopped; the
   box is free. Logs: `build/logs/h96max-3518/20261224-sd-{default,vd-1,poc}.log`.
+
+## 2026-12-24 — VD calibrated on the 1.8 V banks; `vccio_sd`'s select pin moves, the SD bank's VD does not
+
+- The banks' pins, from Radxa's E20C schematic (RK3528A; the pin-to-domain map is the SoC's): VCCIO0
+  SDIO0, I2S0_M1, SPI1; VCCIO1 eMMC, FSPI; VCCIO2 SDMMC, UART0, JTAG_M0 ("Operating
+  Voltage=1.8V/3.3V", fed by `VCCIO_SD`); VCCIO3 RGMII, SDIO1; VCCIO4 I2S1, PWM, I2C0/1. The E20C
+  runs VCCIO0 and VCCIO4 at `VCC_3V3`, VCCIO1 and VCCIO3 at `VCC_1V8`, `VCCIO_SD` from an
+  SGM2036-ADJ LDO off `VCC5V0_SYS`. Here the factory tree puts the eMMC on GPIO1 PC4–PD5 (VCCIO1),
+  the Wi-Fi's `sdio1` on GPIO3 PA4–PB1 (VCCIO3), the SD on GPIO2 PA0–PA6 (VCCIO2).
+- The box's own 1.8 V buses (`/sys/kernel/debug/mmc*/ios`, 7.3.10): the eMMC HS200 at 99 MHz, 1.80
+  V; the Wi-Fi SDR104 at 198 MHz, 1.80 V. Their banks read VD clear (VCCIO1 `0x0`, VCCIO3 `0x0`). So
+  VD set reads as the 3.3 V side, 🟡: banks 0 and 4 read VD set, 3.3 V on the E20C, not measured
+  here. The SD bank reads VD set before, during and after the kernel's 1.8 V switch.
+- `vccio_sd`'s select, GPIO4 PB6, read at the GPIO and IOC drivers' offsets on the running box (SD
+  at 3.3 V): iomux `0xff55008c` bits 8–11 `0` (GPIO), DDR bit 14 set (output), DR and EXT_PORT bit
+  14 set: driven high and reading high.
+- In U-Boot after a strip cold boot (`20261224-sd-pb6.log`): reset leaves PB6 an input reading high
+  (DDR `0x0`, EXT_PORT `0x00d04800`), VCCIO2 `0x120`. `gpio clear E14`, 1 s: DDR `0x4000`, EXT_PORT
+  `0x00d00800`, the pad low; VCCIO2 `0x120`. `gpio set E14`, 1 s: EXT_PORT `0x00d04800`; VCCIO2
+  `0x120`. The select pin follows; the SD bank's VD does not.
+- The vendor's switch path is the one we run: 6.1's `dw_mmc-rockchip` sets no IO voltage, RK3528 has
+  no io-domain, and the factory tree's `vccio_sd` is the same `regulator-gpio`; Android 14 hangs on
+  the SH64G too.
+- Unknown, three readings software here cannot tell apart: `vccio_sd`'s output does not follow PB6;
+  `vccio_sd` does not feed VCCIO2; or VD is sampled once and not live. Next: VCCIO2's VD while the
+  JC1S5 runs SDR104 (👤 a card swap): clear means VD is live and the SH64G's switch leaves the bank
+  at 3.3 V; set means VD is not live, or the slot never sees 1.8 V for any card.
+- Recovered: 7.3.10, the SH64G at high speed, booted 07:09:24, `default old`; capture stopped; the
+  box is free.
