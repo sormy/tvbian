@@ -120,12 +120,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       `0116`. An older sighting, perhaps not the same: on 618h, without them, one play lost its 7th
       picture. Next: Chromium's seeks, then mpv's, on one loaded module, with a build that logs each
       picture's way through the reference list.
-- [ ] **meson-vdec's H.264 decodes on right after a drain**: a client that drains and goes on gets
-      wrong pictures to the end of the play. On the M20 by V4L2, a 1080p clip drained every 7
-      packets goes wrong in 10 of 15 plays without `0120`, each ending in an abort, and in 15 of 15
-      with it, none ending; always from the first packet after a drain (6.18.71, 2026-12-24). By the
-      stateful API a drain loses no reference. Cause unknown; next: the read position the firmware
-      goes on from.
+- [ ] **meson-vdec's HEVC and VP9 decode on right after a drain in mid-group**: by V4L2 on the M20,
+      a 1080p clip of 60 pictures drained every 3 frames gives 57 wrong pictures in HEVC and 22 in
+      VP9, the same in all five plays, with and without `0121` (6.18.71, 2026-12-24); H.264 gives
+      none. By the stateful API a drain loses no reference. By reading, `codec_hevc_drain()` and
+      `codec_vp9_drain()` free every frame, references too; VP9 then refuses inter frames until the
+      next key frame. None of our players goes on after a drain. Next: a drain hands the waiting
+      pictures out and keeps the references; then both codecs join `MIDWAY_CODECS` in `video.py`.
 - [ ] **meson-vdec's H.264 waits for a key picture instead of ending the session**: by V4L2 on the
       M20 a stream begun at a P or a B picture gives no picture; the firmware makes no progress for
       400 ms and the watchdog ends the session (6.18.71, 2026-12-24). Next: what the firmware
@@ -138,9 +139,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **7.3 carries 6.18's decoder fixes**: `meson64-next`'s `meson-codecs` series stops at `0091`,
       while 6.18's carries `0092` to `0109` (VP9), `0112` to `0116` (CAPTURE buffers taken in the
       client's order) and `0111` (H.264's reference marking of a picture that waited for a buffer,
-      on the same code as `0057` and `0084`), `0120` (H.264's missing reference), `0110` and `0117`
-      to `0119` (HEVC). Each is ported onto 7.3's driver and tested there on the M20, in the kernel
-      `meson64-next` merges into.
+      on the same code as `0057` and `0084`), `0120` (H.264's missing reference), `0121` (H.264's
+      drain), `0110` and `0117` to `0119` (HEVC). Each is ported onto 7.3's driver and tested there
+      on the M20, in the kernel `meson64-next` merges into.
 - [ ] **A 4096x2304 picture on VD1**: meson DRM takes no framebuffer past 3840x2160
       (`mode_config.max_width`/`max_height`, `meson_drv.c:288`, one limit for every plane), so a
       4096x2304 HEVC clip, which the decoder plays, gets no plane on the M20 and drops heavily

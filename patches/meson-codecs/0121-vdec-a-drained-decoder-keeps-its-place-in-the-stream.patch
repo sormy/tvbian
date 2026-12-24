@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 24 Dec 2026 12:29:23 -0500
+Subject: [PATCH] media: meson: vdec: a drained decoder keeps its place in the
+ stream
+
+A drain that catches the last packet still decoding ends in that
+packet's interrupt: the stream counts as stopped before the hardware is
+let go, which then took the way of a session that ends and powered the
+decoder off without saving its read position. After the drain it went on
+from the position saved one packet earlier, decoded that packet again,
+and every later picture came one packet late, with the wrong references.
+A drain that comes after the last packet's interrupt saved it.
+
+Let a drained decoder go as an idle one. An abort still ends without
+saving, as it does not mark the stream stopped.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ vdec/vdec.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/vdec/vdec.c b/vdec/vdec.c
+index d9b5bf7..2fa7737 100644
+--- a/vdec/vdec.c
++++ b/vdec/vdec.c
+@@ -458,7 +458,7 @@ static void vdec_m2m_release_hardware(struct amvdec_session *sess,
+ 			else
+ 				vdec_stop_suspended_hardware(sess);
+ 			*hw_slot = NULL;
+-		} else if (sess->should_stop) {
++		} else if (sess->should_stop && !v4l2_m2m_has_stopped(sess->m2m_ctx)) {
+ 			vdec_stop_hardware(sess);
+ 			*hw_slot = NULL;
+ 		} else {
+-- 
+2.56.1
+

@@ -4070,3 +4070,21 @@ sha256 2a7512aa).
   in pictures 62, 68, 72, 106 and 110. Those are the five that lose a reference if the first picture
   to wait for a CAPTURE buffer is the 60th decoded, by calculation from the stream's markings.
 - `starve` on 618j: every picture right from each of the four places; on 618h it was broken.
+
+## 2026-12-24 — The slip at H.264's drain: the read position was not saved
+
+- The cause, by reading: a drain that catches the last packet still decoding ends in that packet's
+  interrupt. `vdec_m2m_release_hardware()` then powers the decoder off as for a session that ends,
+  without saving its read position, and the packet before is decoded again. `0121` saves it.
+- A 300-picture 1080p H.264 clip drained every 7 packets by V4L2, five plays a pass, three passes;
+  wrong plays:
+
+| Module                 | Wrong plays | Drains |
+| ---------------------- | ----------- | ------ |
+| with `0121`            | 0 of 15     | 630    |
+| a second build with it | 0 of 15     | 630    |
+| without                | 1 of 5      | 210    |
+
+- The drain suite with a drain every 3 frames in mid-group, five plays of 60 pictures, wrong in each
+  play, the same with and without `0121`: H.264 0, HEVC 57, VP9 22. The suite's 12 other cases pass
+  on both. HEVC's and VP9's fault is another one, filed.

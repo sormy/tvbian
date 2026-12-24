@@ -126,6 +126,7 @@ drivers/staging/media/meson:meson-codecs/0117-vdec-hevc-a-picture-order-count-is
 drivers/staging/media/meson:meson-codecs/0118-vdec-hevc-a-cra-picture-can-start-a-sequence.patch
 drivers/staging/media/meson:meson-codecs/0119-vdec-hevc-an-idrs-leading-pictures-go-out-before-it.patch
 drivers/staging/media/meson:meson-codecs/0120-vdec-h264-multi-a-missing-reference-damages-one-picture.patch
+drivers/staging/media/meson:meson-codecs/0121-vdec-a-drained-decoder-keeps-its-place-in-the-stream.patch
 drivers/staging/media/meson:meson-codecs/0090-vdec-hevc-test-holds-and-input-waits.patch @debug
 drivers/net/wireless/mediatek/mt76:mt76-mt7668/0001-mt76-sdio-support-a-part-that-counts-transmit-credit-in-frames.patch
 drivers/net/wireless/mediatek/mt76:mt76-mt7668/0002-mt76-sdio-let-a-driver-shorten-the-data-rings.patch
