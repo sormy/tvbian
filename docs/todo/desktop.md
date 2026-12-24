@@ -384,12 +384,12 @@ decoder driver or in the VA driver.
       before was as slow in a second play. With nothing changed plays show 31 to 52, the slow ones
       with the clock at 0.85 to 0.95, where a local clip runs at 59. Next: the desktop's priorities,
       as the CPU is nearly full.
-- [ ] **YouTube's 2160p60 in its window at 60 on a 4K screen on the RK3528** (High): 10.2 on screen
-      a second, 57.6 decoded, with the day's whole set on the M2 Plus (6.1.172, 2026-12-23),
-      Chromium started in the desktop's group. The video is on its plane; lima is busy at 59 % for
-      Chromium and 21 % for labwc, drawing the page over it, and the display underruns now and then,
-      below the Cluster's limit, for want of memory bandwidth. Next: how much of the screen each
-      frame redraws, and the same window on smaller screens.
+- [ ] **YouTube's 2160p60 in its window at 60 on a 4K screen on the RK3528** (High): 8.7 to 12.8 on
+      screen a second, some 60 decoded, the quality set by hand, with the day's whole set on the M2
+      Plus (6.1.172, 2026-12-23). Each redraw of the page's glow holds the video's picture back. The
+      area is small, 976x592 of the screen, but the memory is full: labwc's copy of it takes 36 ms
+      beside the play, 3.9 without a decoder, and the display underruns now and then. Next: what
+      YouTube's own choice of quality shows, and who reads and writes how much.
 - [ ] 👤 On the M2 Plus with a 4K60 screen (Medium): whether the display's underrun shows. On the
       box, `python3     /var/tmp/ytl/sweep.py hevc-2160p60.mp4 60 500x281`, then `960x540` for a
       clean one. Three writeback captures during 5,300 underruns a second were right, so only the
