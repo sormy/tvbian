@@ -25,7 +25,8 @@ found exactly once, or nothing is written.
 11. V4L2StatefulVideoDecoder::Decode answers HEVC NOTIMPLEMENTED with kUnsupportedCodec: queue it in whole frames,
    as every codec but H.264 is, which a stateful decoder takes.
 12. A video whose decode fails after its first frame is given up (DecoderStream<video>::OnDecodeDone): select a new
-   decoder instead, as for a new stream, which goes on from the next key frame; the VA driver fails one to change layout.
+   decoder instead, as for a new stream; the VA driver fails a key frame to change layout. The new decoder starts from
+   the last key frame, which DecoderStream now holds with the few frames after it, or else from the next.
 13. VP9Decoder::Decode takes a frame its parser refuses as fatal; before the first key frame, skip one that is none.
 14. OverlayCandidateFactory::FromTextureQuad cuts a clipped candidate to its visible part, which a plane can show, only
    for protected video: cut every one, or CanHandleCandidate refuses a video a pixel out of view.
@@ -72,6 +73,27 @@ CMP_W0_1, CMP_W0_2 = 0x7100041F, 0x7100081F
 LDR_W8_X19, LDR_W8_VP9_STATE = 0xB9400268, 0xB9400A68  # ldr w8, [x19, #8]
 CBZ_W8_THREE_ON = 0x34000068  # cbz w8, three words on: a key frame's type is 0
 CBNZ_W0 = 0x35000000
+# OnBuffersReady's inlined Decode(): a frame saved for the next decoder until this one's first picture
+SAVE_FRAME = [
+    (0xFFC003FF, 0x39400268),  # ldrb w8, [x19, #decoder_produced_a_frame_]
+    (0xFFC003E0, 0xF90003E0),  # str xBuffer, [sp, #]
+    (0xFFFFFFFF, 0x37000088),  # tbnz w8, #0, .+16
+    (0xFFC003FF, ADD_X0_X19),  # add x0, x19, #pending_buffers_
+    (0xFFC003FF, 0x910003E1),  # add x1, sp, #
+    (0xFC000000, 0x94000000),  # bl circular_deque::push_back
+]
+LDRB_W8_X19_MASK, LDRB_W8_X19, TBNZ_W8_BIT1 = 0xFFC003FF, 0x39400268, 0x37080008
+LDR_X0_X19, LDR_X1_X19, LDR_X2_X19, LDR_X8_X19 = 0xF9400260, 0xF9400261, 0xF9400262, 0xF9400268
+PUSH_FRAME, POP_FRAME = 0xA9BF7BFD, 0xA8C17BFD  # stp|ldp x29, x30 on the stack
+STP_ZEROS_X0, STP_ZEROS_X0_16 = 0xA9007C1F, 0xA9017C1F  # stp xzr, xzr, [x0|x0, #16]
+SUB_X8_1, CMP_X8 = 0xD1000508, 0xF100011F
+TBZ_W8_THREE_ON = 0x36000068  # tbz w8, #0, .+12
+B_LO_TWO_ON = 0x54000043  # b.lo .+8
+CBZ_X8_TWO_ON = 0xB4000048  # cbz x8, .+8
+ADD_X1_X19 = 0x91000261
+HS = 0x2
+# a key frame and those after it still in flight: a decoder takes a handful at a time
+FRAMES_HELD = 16
 CBZ_MASK, CBZ_W8 = 0xFF00001F, 0x34000008
 TBNZ_BIT0_MASK, TBNZ_BIT0 = 0xFFF80000, 0x37000000  # tbnz wN, #0
 MOV_W8_HARDWARE_PROTECTION = 0x52800068  # mov w8, #OverlayPriorityHint::kHardwareProtection
@@ -116,8 +138,9 @@ R_AARCH64_RELATIVE = 1027
 EQ, MI, HI, LT, GT = 0x0, 0x4, 0x8, 0xB, 0xC
 B_REACH, B_COND_REACH = 1 << 27, 1 << 20
 FUNCTION_SEARCH_LIMIT = 4096
-CLIP_CAVE_LENGTH, HIDDEN_CAVE_LENGTH = 33, 74
+CLIP_CAVE_LENGTH, HIDDEN_CAVE_LENGTH, SEEK_CAVE_LENGTH = 33, 74, 5
 STONE_LENGTH = 3
+VP9_CAVE_LENGTH, HOLD_LENGTH = 9, 9
 BTI_C, BLR_X16, ADD_X16_X16 = 0xD503245F, 0xD63F0200, 0x91000210
 CBZ_W8_ANY, CBNZ_W0_ANY = 0x34000008, 0x35000000
 # UpdateDamageTracking, a layer at a time: its target's tracker, unless it is the HUD's layer
@@ -214,6 +237,13 @@ def b_cond(pc: int, target: int, condition: int) -> int:
     if not -B_COND_REACH <= target - pc < B_COND_REACH:
         fail(f"{pc:#x} cannot branch conditionally to {target:#x}")
     return 0x54000000 | (((target - pc) >> 2) & 0x7FFFF) << 5 | condition
+
+
+def tbnz_w8_bit0(pc: int, target: int) -> int:
+    offset = (target - pc) // 4
+    if not -(1 << 13) <= offset < 1 << 13:
+        fail(f"{target:#x} is out of a test's reach from {pc:#x}")
+    return TBNZ_BIT0 | (offset & 0x3FFF) << 5 | 8
 
 
 def ldur_x(register: int, base: int, offset: int) -> int:
@@ -890,16 +920,19 @@ def labels(binary: Binary, log: int, stream: str) -> bool:
 class DecoderRestart:
     """DecoderStream<video>::OnDecodeDone's last branch, where a decode failed after the first frame:
     it logs the error and gives the video up. It now drops the failed decoder's work, as the branch
-    above it does before the first frame, and selects a decoder from a new list. The stream's bitstream
-    converter starts anew with it: an H.264 file's parameter sets go out once a converter."""
+    above it does before the first frame, and selects a decoder from a new list, which is given the
+    frames held since the last key frame. The stream's bitstream converter starts anew with it: an H.264
+    file's parameter sets go out once a converter."""
 
     site: int
     words: list[int]
     cleanup: int
     unused: int
+    unused_end: int
+    reset: int  # the callback of a seek's reset, beside the reader's
 
     @classmethod
-    def found(cls, binary: Binary) -> "DecoderRestart":
+    def found(cls, binary: Binary, held: "HeldFrames") -> "DecoderRestart":
         log = only(
             [
                 pc
@@ -938,7 +971,11 @@ class DecoderRestart:
         )
         selector = find(binary, tail, LABEL_REACH, 0xFFC003FF, ADD_X0_X0, "decoder selector")
         finalize, _, begin = next_calls(binary, selector, 3)
+        # the end of the error result's cleanup by its kind, given up too: room for the caves
+        kinds = find(binary, done, LABEL_REACH, 0xFF00001F, B_GT, "the error result's cleanup")
+        unused = branch_target(kinds, binary.word(kinds))
         words = converter_restart(binary)
+        words += held.offer(site + 4 * len(words), held.dropping(unused + 4 * VP9_CAVE_LENGTH))
         drop_site = site + 4 * len(words)
         words += [
             binary.word(drop),
@@ -953,18 +990,160 @@ class DecoderRestart:
             bl(drop_site + 36, begin),
         ]
         words.append(b(site + 4 * len(words), branch_target(done, binary.word(done))))
-        # the error result's cleanup by its kind, a chain of branches the block ends in
-        kinds = find(binary, done, LABEL_REACH, 0xFF00001F, B_GT, "the error result's cleanup")
         end = 4 + next(
             pc for pc in range(kinds, kinds + 4 * LABEL_REACH, 4) if is_b(binary.word(pc))
         )
-        return cls(site, words, end, branch_target(kinds, binary.word(kinds)))
+        unused_end = 4 + next(
+            pc
+            for pc in range(unused, unused + 4 * LABEL_REACH, 4)
+            if is_b(binary.word(pc)) and branch_target(pc, binary.word(pc)) < site
+        )
+        reader = binary.word(done - 4)
+        if reader & 0xFFC003FF != LDR_X8_X19:
+            fail(f"no reader loaded at {done - 4:#x}")
+        reset = 8 * immediate(reader) + 8
+        return cls(site, words, end, unused, unused_end, reset)
 
 
-def converter_restart(binary: Binary) -> list[int]:
-    """The end of DecoderStream<video>::OnDecoderSelected: a new bitstream converter where the decoder
-    needs one, in code that runs anywhere, without the state stored between its loads."""
-    log = only(
+@dataclass
+class HeldFrames:
+    """DecoderStream<video> saves each frame for the next decoder until the first picture, then none.
+    From there on it now holds the last key frame and up to FRAMES_HELD - 1 after it. Cleared, the queue
+    begins at 0 again, so its end is its length. A seek while the next decoder is chosen resets neither
+    it nor the queue: the frames from before it are dropped as they would go to that decoder."""
+
+    site: int  # the test that saves no more frames
+    save: int
+    skip: int
+    buffer: int
+    produced: int
+    queue: int
+    key_frame: int
+    destroy: int
+    free: int
+    handed_on: int  # where they go to the next decoder: OnDecoderSelected's copy of the queue
+
+    @classmethod
+    def found(cls, binary: Binary) -> "HeldFrames":
+        decode = only(
+            [
+                binary.function_start(pc)
+                for pc in binary.references(*binary.strings("VideoDecoderStream::Decode"))
+            ],
+            "DecoderStream<video>::DecodeInternal",
+        )
+        callers = {binary.function_start(pc) for pc in binary.calls_to(decode)}
+        start = only(
+            [pc for pc in binary.matches(SAVE_FRAME) if binary.function_start(pc) in callers],
+            "saved frame",
+        )
+        queue = immediate(binary.word(start + 12))
+        # cleared where the stream's configuration changes: destroyed one by one, then their memory freed
+        load = find(
+            binary,
+            binary.function_start(start),
+            FUNCTION_SEARCH_LIMIT,
+            0xFFFFFFFF,
+            LDR_X1_X19 | (queue + 16) // 8 << 10,
+            "cleared queue",
+        )
+        destroy = find(binary, load, LABEL_REACH, 0xFC000000, 0x94000000, "destroyed frames")
+        free = find(binary, destroy + 4, LABEL_REACH, 0xFC000000, 0x94000000, "freed queue")
+        # a buffer's flags: is_key_frame_, then is_end_of_stream_
+        flags = only(
+            [
+                pc
+                for pc in range(decode, decode + 4 * LABEL_REACH, 4)
+                if binary.word(pc) & LDRB_W8_X19_MASK == LDRB_W8_X19
+                and binary.word(pc + 4) & 0xFFF8001F == TBNZ_W8_BIT1
+            ],
+            "end of stream's flag",
+        )
+        fallback = queue + 32
+        handed_on = only(
+            [
+                pc
+                for pc in binary.matches(
+                    [
+                        (0xFFFFFFFF, ADD_X0_X19 | fallback << 10),
+                        (0xFFFFFFFF, ADD_X1_X19 | queue << 10),
+                        (0xFC000000, 0x94000000),
+                    ]
+                )
+                if binary.function_start(pc)
+                == binary.function_start(selected_video_decoder(binary))
+            ],
+            "saved frames handed on",
+        )
+        return cls(
+            site=start + 8,
+            save=start + 12,
+            skip=start + 24,
+            buffer=binary.word(start + 4) & 0x1F,
+            produced=immediate(binary.word(start)),
+            queue=queue,
+            key_frame=immediate(binary.word(flags)),
+            destroy=branch_target(destroy, binary.word(destroy)),
+            free=branch_target(free, binary.word(free)),
+            handed_on=handed_on,
+        )
+
+    def seek_cave(self, cave: int, drop: int, reset: int) -> list[int]:
+        return [
+            LDR_X8_X19 | reset // 8 << 10,
+            CBZ_X8_TWO_ON,
+            bl(cave + 8, drop),
+            ADD_X0_X19 | (self.queue + 32) << 10,
+            b(cave + 16, self.handed_on + 4),
+        ]
+
+    def dropping(self, cave: int) -> int:
+        """Where cave() has the call that drops the held frames."""
+        return cave + 4 * HOLD_LENGTH
+
+    def cave(self, cave: int) -> list[int]:
+        drop = self.dropping(cave)
+        end = self.queue + 24
+        hold = [
+            LDRB | self.key_frame << 10 | self.buffer << 5 | 8,
+            TBZ_W8_THREE_ON,
+            bl(cave + 8, drop),
+            b(cave + 12, self.save),
+            LDR_X8_X19 | end // 8 << 10,
+            SUB_X8_1,
+            CMP_X8 | (FRAMES_HELD - 1) << 10,
+            b_cond(cave + 28, self.skip, HS),  # none held, or as many as may be
+            b(cave + 32, self.save),
+        ]
+        return hold + [
+            PUSH_FRAME,
+            LDR_X1_X19 | (self.queue + 16) // 8 << 10,
+            LDR_X2_X19 | end // 8 << 10,
+            ADD_X0_X19 | self.queue << 10,
+            bl(drop + 16, self.destroy),
+            LDR_X0_X19 | self.queue // 8 << 10,
+            bl(drop + 24, self.free),
+            ADD_X0_X19 | self.queue << 10,
+            STP_ZEROS_X0,
+            STP_ZEROS_X0_16,
+            POP_FRAME,
+            RET,
+        ]
+
+    def offer(self, pc: int, drop: int) -> list[int]:
+        """The held frames left for the next decoder, unless some after them were not held; a frame
+        still being read then joins them, as before the first picture."""
+        return [
+            LDR_X8_X19 | (self.queue + 24) // 8 << 10,
+            CMP_X8 | FRAMES_HELD << 10,
+            B_LO_TWO_ON,
+            bl(pc + 12, drop),
+            STRB_WZR_X19 | self.produced << 10,
+        ]
+
+
+def selected_video_decoder(binary: Binary) -> int:
+    return only(
         [
             pc
             for pc in binary.references(*binary.strings(" decoding, config: "))
@@ -972,6 +1151,12 @@ def converter_restart(binary: Binary) -> list[int]:
         ],
         "the selected video decoder's log",
     )
+
+
+def converter_restart(binary: Binary) -> list[int]:
+    """The end of DecoderStream<video>::OnDecoderSelected: a new bitstream converter where the decoder
+    needs one, in code that runs anywhere, without the state stored between its loads."""
+    log = selected_video_decoder(binary)
     skip = find(binary, log, SELECTED_REACH, 0xFFFFFFFF, TBZ_W0_FIVE_ON, "converter's condition")
     if binary.word(skip - 16) != STR_W8_STATE:
         fail(f"no state stored at {skip - 16:#x}")
@@ -1027,11 +1212,16 @@ def skip_unparsed_vp9(binary: Binary, cave: int) -> tuple[int, list[int]]:
     ]
 
 
-def restart_decoder(binary: Binary) -> Patches:
-    restart = DecoderRestart.found(binary)
+def restart_decoder(binary: Binary, cave: int) -> tuple[Patches, list[int]]:
+    held = HeldFrames.found(binary)
+    restart = DecoderRestart.found(binary, held)
     invalid, skip = skip_unparsed_vp9(binary, restart.unused)
+    holding = restart.unused + 4 * VP9_CAVE_LENGTH
+    caves = skip + held.cave(holding)
+    if len(skip) != VP9_CAVE_LENGTH or restart.unused + 4 * len(caves) > restart.unused_end:
+        fail(f"{len(caves)} words do not fit at {restart.unused:#x}")
     # both blocks are given up: entered at the site, else only from one another
-    ends = [(restart.site, restart.cleanup), (restart.unused, restart.unused + 4 * len(skip))]
+    ends = [(restart.site, restart.cleanup), (restart.unused, restart.unused_end)]
     if restart.site + 4 * len(restart.words) > restart.cleanup:
         fail(f"{len(restart.words)} words do not fit at {restart.site:#x}")
     pcs, targets = binary.branch_pcs, binary.branch_targets
@@ -1039,14 +1229,17 @@ def restart_decoder(binary: Binary) -> Patches:
     entered = np.any([(targets >= start) & (targets < end) for start, end in ends], axis=0)
     if np.any(entered & (targets != restart.site) & ~inside):
         fail(f"a branch lands in the given-up block at {restart.site:#x}")
-    blocks = ((restart.site, restart.words), (restart.unused, skip))
+    blocks = ((restart.site, restart.words), (restart.unused, caves))
     patches = {
         start + 4 * i: (binary.word(start + 4 * i), word)
         for start, words in blocks
         for i, word in enumerate(words)
     }
     patches[invalid] = (MOV_X0_X19, b(invalid, restart.unused))
-    return {pc: (old, new) for pc, (old, new) in patches.items() if old != new}
+    patches[held.site] = (binary.word(held.site), tbnz_w8_bit0(held.site, holding))
+    patches[held.handed_on] = (binary.word(held.handed_on), b(held.handed_on, cave))
+    seek = held.seek_cave(cave, held.dropping(holding), restart.reset)
+    return {pc: (old, new) for pc, (old, new) in patches.items() if old != new}, seek
 
 
 def reuse_frames_as_allocated(binary: Binary) -> Patches:
@@ -1254,8 +1447,9 @@ def main(source: str, destination: str) -> None:
     binary = Binary(source)
     overlay = OverlayCheck(binary)
     hidden = HiddenDamage(binary)
-    cave = binary.padding(CLIP_CAVE_LENGTH + HIDDEN_CAVE_LENGTH)
+    cave = binary.padding(CLIP_CAVE_LENGTH + HIDDEN_CAVE_LENGTH + SEEK_CAVE_LENGTH)
     hidden_cave = cave + 4 * CLIP_CAVE_LENGTH
+    restart, seek_cave = restart_decoder(binary, hidden_cave + 4 * HIDDEN_CAVE_LENGTH)
     patches = (
         es_fallback(binary)
         | sampler_limit(binary)
@@ -1268,7 +1462,7 @@ def main(source: str, destination: str) -> None:
         | keep_composited_videos(binary)
         | render_muted_audio(binary)
         | stateful_hevc(binary)
-        | restart_decoder(binary)
+        | restart
         | reuse_frames_as_allocated(binary)
         | hidden.patches(binary, hidden_cave)
     )
@@ -1276,7 +1470,7 @@ def main(source: str, destination: str) -> None:
         if binary.word(pc) != instruction:
             fail(f"{pc:#x} changed under the patch")
     words = {pc: replacement for pc, (_, replacement) in patches.items()}
-    caves = overlay.cave(cave) + hidden.cave(hidden_cave)
+    caves = overlay.cave(cave) + hidden.cave(hidden_cave) + seek_cave
     words |= {cave + 4 * i: instruction for i, instruction in enumerate(caves)}
     shutil.copy(source, destination)
     with open(destination, "r+b") as out:

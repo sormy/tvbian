@@ -471,9 +471,16 @@ static void hevc_restart(void *state)
     st->sent_pps_id = -1;
 }
 
+static bool hevc_is_key(const struct picture *pic)
+{
+    const VAPictureParameterBufferHEVC *pp = pic->picture_param;
+    return pp && pp->slice_parsing_fields.bits.RapPicFlag;
+}
+
 const struct codec codec_hevc = {
     .kind = CODEC_HEVC,
     .state_size = sizeof(struct hevc_state),
     .build_packet = hevc_build_packet,
     .restart = hevc_restart,
+    .is_key = hevc_is_key,
 };

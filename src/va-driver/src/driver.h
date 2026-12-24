@@ -84,6 +84,8 @@ struct codec {
     /* the engine was drained or reset: every header goes out again; NULL where each picture
      * carries its own */
     void (*restart)(void *state);
+    /* a picture that begins the stream anew; NULL where none is told from the rest */
+    bool (*is_key)(const struct picture *pic);
 };
 
 extern const struct codec codec_h264, codec_hevc, codec_vp9, codec_vp8, codec_mpeg2, codec_jpeg,
@@ -322,7 +324,7 @@ struct backend {
     bool packs_ten_bit;
     /* a new surface's layout as the engine writes the profile the client last set up to decode,
      * so its pictures land in place even in memory the client sees; false where none */
-    bool (*plan_layout)(VAProfile decoding, uint32_t fourcc, unsigned width, unsigned height,
+    bool (*plan_layout)(const struct driver *drv, uint32_t fourcc, unsigned width, unsigned height,
                         struct backing_layout *out);
     /* memory of a decoder's the surface's pictures will decode into, lent as its own before its
      * first picture; NULL, or negative where none */
@@ -361,6 +363,8 @@ struct driver {
     /* the profile of the newest config if it decodes, which surfaces made next are for; none after
      * an encode or video-processing config, whose surfaces a decoder's layout would not suit */
     VAProfile decoding;
+    /* the switch as that decoder found it: its surfaces are laid out as it decodes */
+    bool afbc;
 };
 
 #define DRIVER(ctx) ((struct driver *)(ctx)->pDriverData)

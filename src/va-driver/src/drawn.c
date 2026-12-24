@@ -119,10 +119,9 @@ static bool lasts(struct drawn_watch *watch, bool on_plane, int64_t for_ms, unsi
                   unsigned height)
 {
     int64_t now_ms = clock_ms();
-    if (now_ms - watch->looked_ms < LOOK_EVERY_MS)
-        return false;
-    return drawn_lasting_ms(watch, plane_shows(width, height), now_ms) >= for_ms &&
-           watch->on_plane == on_plane;
+    if (now_ms - watch->looked_ms >= LOOK_EVERY_MS)
+        drawn_lasting_ms(watch, plane_shows(width, height), now_ms);
+    return watch->looked_ms - watch->since_ms >= for_ms && watch->on_plane == on_plane;
 }
 
 bool drawn_by_client(struct drawn_watch *watch, unsigned width, unsigned height)

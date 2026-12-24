@@ -187,15 +187,16 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   `$XDG_RUNTIME_DIR/tvb-screen-captured` exists, as labwc keeps it during a screen capture, a new
   decoder writes linear instead: the GPU composites a capture, and cannot read AFBC. So it does
   while `tvb-video-unseen` exists there, which labwc keeps while an AFBC video has no plane; with
-  `TVB_VA_RESTARTS=1`, set by `chromium-gles2`, a decoder already running fails one decode as the
-  file comes or goes, and Chromium starts another in the other layout.
+  `TVB_VA_RESTARTS=1`, set by `chromium-gles2`, a decoder already running fails the next key frame's
+  decode once the file came or went, and Chromium starts another with that frame, in the other
+  layout. A decoder's surfaces keep the layout it opened with, those made later too.
 - **A video its client draws itself**, turned, filtered or on a canvas, never reaches labwc. Our
   Mesa writes the process and the time to `tvb-video-drawn` there as it refuses the client an AFBC
   picture as a texture, once for each picture's memory. A video fading in is refused as many, then
   finds its plane, so the driver asks the display from then on, four times a second: with no plane
   showing a video of that size for 1 s, the decoder is started anew in linear, and once one has
-  shown it for 3 s, in AFBC again. Two videos of one size, one on a plane, are not told apart. A
-  paused one stays black until it plays.
+  shown it for 3 s, in AFBC again, each at the next key frame. Two videos of one size, one on a
+  plane, are not told apart. A paused one stays black until it plays.
 - **`meson-gxl` scaled decode:** a `VAProcPipelineParameterBuffer` on an HEVC or VP9 decode context
   (`VAConfigAttribDecProcessing`) asks the decoder's scaled CAPTURE through the COMPOSE selection
   (`meson-codecs/0017`). Only 1/2 and 1/4 in both directions, as the decoder takes; any other size

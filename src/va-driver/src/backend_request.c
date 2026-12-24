@@ -88,7 +88,7 @@ static bool afbc_switched_on(const struct driver *drv, const struct context *ctx
     const struct afbc_layout *afbc = afbc_layout_of(drv->compressed_modifier);
     /* a compressed P010 no Mesa imports, so Chromium's overlay of one takes its GPU process down */
     bool ten_bit = ctx->config->rt_format == VA_RT_FORMAT_YUV420_10;
-    return afbc && afbc_chosen() && !ten_bit && ctx->width * ctx->height > afbc->linear_pixels_max;
+    return afbc && drv->afbc && !ten_bit && ctx->width * ctx->height > afbc->linear_pixels_max;
 }
 
 #define VLD VAEntrypointVLD
@@ -1176,9 +1176,10 @@ static void request_encoder_close(struct context *ctx)
 
 /* the layout the decoder writes a picture of this size in, asked of the device on a handle of its
  * own with OUTPUT at that size: a client may read one surface's layout and take it for all */
-static bool plan_request_layout(VAProfile decoding, uint32_t fourcc, unsigned width,
+static bool plan_request_layout(const struct driver *drv, uint32_t fourcc, unsigned width,
                                 unsigned height, struct backing_layout *out)
 {
+    VAProfile decoding = drv->decoding;
     static struct {
         VAProfile profile;
         unsigned width, height;

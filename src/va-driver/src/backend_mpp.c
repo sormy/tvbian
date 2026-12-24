@@ -204,9 +204,10 @@ static MppCodingType coding_of(VAProfile profile)
 
 /* by the switch, for a client that lists no modifier: H.264, 40 a second at 4K, keeps up linear, and
  * in 10 bits nobody would tell the decoder that its client draws the video */
-static bool afbc_wanted(VAProfile profile, unsigned width, unsigned height)
+static bool afbc_wanted(const struct driver *drv, VAProfile profile, unsigned width,
+                        unsigned height)
 {
-    return afbc_chosen() && has_afbc(profile) && !is_ten_bit(profile) &&
+    return drv->afbc && has_afbc(profile) && !is_ten_bit(profile) &&
            coding_of(profile) != MPP_VIDEO_CodingAVC && width * height > LINEAR_PIXELS_MAX;
 }
 
@@ -308,7 +309,7 @@ static int mpp_decoder_open(struct driver *drv, struct context *ctx)
     ctx->engine = d;
     bool asked = ctx->targets_take_compressed && has_afbc(ctx->config->offer->profile);
     bool compressed =
-        asked || afbc_wanted(ctx->config->offer->profile, ctx->width, ctx->height);
+        asked || afbc_wanted(drv, ctx->config->offer->profile, ctx->width, ctx->height);
     /* linear, 10-bit comes out as NV15, which no surface takes as it is */
     d->into_surfaces = (compressed || !is_ten_bit(ctx->config->offer->profile)) &&
                        ctx->config->offer->profile != VAProfileJPEGBaseline;
@@ -495,12 +496,13 @@ static struct backing_layout afbc_layout(VAProfile profile, unsigned width, unsi
                                                                                   : AFBC_TOP_ROWS };
 }
 
-static bool plan_mpp_layout(VAProfile decoding, uint32_t fourcc, unsigned width, unsigned height,
+static bool plan_mpp_layout(const struct driver *drv, uint32_t fourcc, unsigned width, unsigned height,
                             struct backing_layout *out)
 {
+    VAProfile decoding = drv->decoding;
     if (fourcc != VA_FOURCC_NV12)
         return false;
-    if (afbc_wanted(decoding, width, height)) {
+    if (afbc_wanted(drv, decoding, width, height)) {
         *out = afbc_layout(decoding, width, height);
         return true;
     }

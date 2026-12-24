@@ -56,7 +56,14 @@ static int vp9_build_packet(void *state, const struct picture *pic, struct annex
     return 0;
 }
 
+static bool vp9_is_key(const struct picture *pic)
+{
+    const VADecPictureParameterBufferVP9 *pp = pic->picture_param;
+    return pp && !pp->pic_fields.bits.frame_type;
+}
+
 const struct codec codec_vp9 = {
     .kind = CODEC_VP9,
     .build_packet = vp9_build_packet,
+    .is_key = vp9_is_key,
 };

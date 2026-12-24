@@ -241,6 +241,7 @@ static VAStatus create_config(VADriverContextP ctx, VAProfile profile, VAEntrypo
         return VA_STATUS_ERROR_ALLOCATION_FAILED;
     }
     DRIVER(ctx)->decoding = entrypoint == VAEntrypointVLD ? profile : VAProfileNone;
+    DRIVER(ctx)->afbc = afbc_chosen();
     return VA_STATUS_SUCCESS;
 }
 
@@ -349,6 +350,7 @@ static VAStatus create_context(VADriverContextP ctx, VAConfigID config_id, int w
         /* its forerunner's last pictures are still refused */
         c->drawn_watch.refused = c->drawn;
         c->capture = picture_capture_open();
+        drv->afbc = afbc_chosen();
         c->codec_state = calloc(1, config->codec->state_size ? config->codec->state_size : 1);
         ret = c->codec_state ? drv->backend->decoder_open(drv, c) : -ENOMEM;
     }
@@ -583,28 +585,30 @@ static VAStatus decoded(struct surface *s, int ret)
     return VA_STATUS_SUCCESS;
 }
 
-/* Chromium keeps a decoder's layout for its life, and starts another once a decode fails */
-static bool wants_other_layout(struct context *c)
+/* Chromium keeps a decoder's layout for its life, and starts another once a decode fails, from the
+ * last key frame: failed there, no picture is lost */
+static bool gives_way(struct context *c)
 {
     if (!c->restarts)
         return false;
-    if (c->drawn) {
-        if (!drawn_no_more(&c->drawn_watch, c->width, c->height))
-            return false;
-        c->drawn = false;
+    /* asked at each picture: a pause in the asking counts as one in the video */
+    bool drawn_changed = c->drawn ? drawn_no_more(&c->drawn_watch, c->width, c->height)
+                                  : drawn_by_client(&c->drawn_watch, c->width, c->height);
+    bool unseen_changed = !c->drawn && video_unseen() != c->video_unseen;
+    const struct codec *codec = c->config->codec;
+    if ((!drawn_changed && !unseen_changed) || (codec->is_key && !codec->is_key(&c->pic)))
+        return false;
+    if (c->drawn)
         drawn_release();
-        return true;
-    }
-    if (drawn_by_client(&c->drawn_watch, c->width, c->height)) {
+    else if (drawn_changed)
         drawn_hand_over();
-        return true;
-    }
-    return video_unseen() != c->video_unseen;
+    c->drawn = false;
+    return true;
 }
 
 static VAStatus decode_end_picture(struct driver *drv, struct context *c)
 {
-    if (wants_other_layout(c))
+    if (gives_way(c))
         return VA_STATUS_ERROR_DECODING_ERROR;
     struct surface *s = handle_get(drv, &drv->surfaces, c->target);
     struct packet_info info = { 0 };

@@ -7,27 +7,83 @@ A decode that fails after the first frame ends the video, though the same
 stream may well decode on: a hardware decoder can fail on one picture, or
 its driver need another picture layout. Before the first frame DecoderStream
 falls back to the next decoder. Do as much after it, for video: drop what the
-failed decoder still owes and select a decoder from a new list. The new one
-skips to the next key frame, with a new bitstream converter, as an H.264
-file's sends the parameter sets once; and one that fails before its first frame falls
-back as ever, so an undecodable stream still ends.
+failed decoder still owes and select a decoder from a new list, with a new
+bitstream converter, as an H.264 file's sends the parameter sets once. One
+that fails before its first frame falls back as ever, so an undecodable
+stream still ends.
+
+Before the first frame a stream saves what it decodes for the next decoder.
+Go on doing so with the last key frame and the few after it: a decode that
+fails at a key frame, or soon after, then loses no frame. One that fails
+later goes on from the next key frame. The new decoder's first frame drops
+what is saved, so a frame no decoder takes is offered twice at most.
+
+A seek that comes while a decoder is selected resets no frames, as there is no
+decoder to reset: drop those saved before it, or the new decoder shows them
+and the renderer waits for their time.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
 --- a/media/filters/decoder_stream.cc
 +++ b/media/filters/decoder_stream.cc
-@@ -689,6 +689,23 @@
+@@ -39,6 +39,10 @@
+     const DecoderStream<DemuxerStream::AUDIO>* stream) {
+   return perfetto::NamedTrack::FromPointer("AudioDecoderStream", stream);
+ }
++
++// A key frame and those after it that may still be in flight as its decode
++// fails: a decoder takes a handful at a time.
++constexpr size_t kMaxFramesHeldInMidPlay = 16;
+ }  // namespace
+ 
+ #define FUNCTION_DVLOG(level) \
+@@ -436,6 +440,11 @@
+ 
+   // Attempt to decode buffers from previous decoders (when those decoders have
+   // never successfully outputted a frame).
++  // A seek meanwhile reset neither of them, and frames from before it must not
++  // follow it.
++  if (reset_cb_) {
++    pending_buffers_.clear();
++  }
+   fallback_buffers_ = pending_buffers_;
+ 
+   if (!decoder_or_error.has_value()) {
+@@ -509,6 +518,15 @@
+   // buffer to feed it to the fallback decoder later if needed.
+   if (!decoder_produced_a_frame_) {
+     pending_buffers_.push_back(buffer);
++  } else if constexpr (StreamType == DemuxerStream::VIDEO) {
++    // Nor whether it goes on: hold the last key frame and the few after it.
++    if (!buffer->end_of_stream() && buffer->is_key_frame()) {
++      pending_buffers_.clear();
++      pending_buffers_.push_back(buffer);
++    } else if (!pending_buffers_.empty() &&
++               pending_buffers_.size() < kMaxFramesHeldInMidPlay) {
++      pending_buffers_.push_back(buffer);
++    }
+   }
+ 
+   // It's possible for a buffer to arrive from the demuxer right after the
+@@ -688,6 +706,29 @@
+         media_log_->NotifyError(status);
          MEDIA_LOG(ERROR, media_log_)
              << GetStreamTypeString() << " decode error!";
- 
++
 +        if constexpr (StreamType == DemuxerStream::VIDEO) {
-+          // A decoder that worked until now may again: select one anew, which
-+          // goes on from the next key frame. The failed one is not offered, as
-+          // it would keep its old frames. An H.264 file's parameter sets go out
-+          // once a bitstream converter, so the stream starts a new one too.
++          // A decoder that worked until now may again: select one anew. The
++          // failed one is not offered, as it would keep its old frames. An
++          // H.264 file's parameter sets go out once a bitstream converter, so
++          // the stream starts a new one too.
 +          if (StreamTraits::NeedsBitstreamConversion(decoder_.get())) {
 +            stream_->EnableBitstreamConverter();
 +          }
++          // It goes on from the last key frame, where every frame since is
++          // held, or else from the next. A frame still being read joins them.
++          if (pending_buffers_.size() >= kMaxFramesHeldInMidPlay) {
++            pending_buffers_.clear();
++          }
++          decoder_produced_a_frame_ = false;
 +          fallback_weak_factory_.InvalidateWeakPtrs();
 +          pending_decode_requests_ = 0;
 +          decoding_eos_ = false;
@@ -36,7 +92,6 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 +          BeginDecoderSelection();
 +          return;
 +        }
-+
+ 
          state_ = State::kStateError;
          ClearOutputs();
-         if (read_cb_)

@@ -272,9 +272,15 @@ static void h264_restart(void *state)
     st->sent_pps_id = -1;
 }
 
+static bool h264_is_key(const struct picture *pic)
+{
+    return pic->num_slices && (pic->slices[0].data[0] & NAL_TYPE_MASK) == NAL_IDR_SLICE;
+}
+
 const struct codec codec_h264 = {
     .kind = CODEC_H264,
     .state_size = sizeof(struct h264_state),
     .build_packet = h264_build_packet,
     .restart = h264_restart,
+    .is_key = h264_is_key,
 };

@@ -539,7 +539,7 @@ static VAStatus create_surfaces2(VADriverContextP ctx, unsigned format, unsigned
                                    .takes_linear = takes_linear,
                                    .takes_compressed = takes_compressed };
             if (!c.external && engine && engine->plan_layout)
-                engine->plan_layout(DRIVER(ctx)->decoding, c.fourcc, width, height, &s->planned);
+                engine->plan_layout(DRIVER(ctx), c.fourcc, width, height, &s->planned);
             if (c.memory_type == VA_SURFACE_ATTRIB_MEM_TYPE_DRM_PRIME)
                 s->backing = import_external(c.external, i);
             else if (c.memory_type == VA_SURFACE_ATTRIB_MEM_TYPE_DRM_PRIME_2)

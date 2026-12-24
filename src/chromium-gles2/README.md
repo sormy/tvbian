@@ -63,10 +63,18 @@ takes seconds on the box.
 
 12. **A video goes on after a decode error.** `DecoderStream::OnDecodeDone` gives a video up when a
     decode fails after its first frame. The block that did now selects a new decoder from a new
-    list, which goes on from the next key frame. The VA driver fails one decode so to change a video
-    between AFBC and linear, where the display has no plane for it and the GPU cannot draw it:
-    `chromium-flags` tells it with `TVB_VA_RESTARTS=1` that this Chromium goes on. The stream starts
-    a new bitstream converter too, as an H.264 file's sends the parameter sets once.
+    list, and the stream starts a new bitstream converter, as an H.264 file's sends the parameter
+    sets once. `DecoderStream` saves frames for the next decoder only until a first picture; now it
+    goes on holding the last key frame and up to 15 after it, and the new decoder starts with them.
+    A seek while a decoder is chosen drops them. Before, a frame still being read or a seek at that
+    moment left the page without an answer for good: 4 of 6 pages on the 3518D with seeks fired
+    through a layout change, none of 12 now; 8 of 30 on the H313 with a looping clip. A decode that
+    fails later than that goes on from the next key frame. The VA driver fails a key frame's decode
+    so to change a video between AFBC and linear, where the display has no plane for it and the GPU
+    cannot draw it: `chromium-flags` tells it with `TVB_VA_RESTARTS=1` that this Chromium goes on.
+    On the 3518D, a 4K60 HEVC video with a key frame every 5 s, kept on its plane by a labwc under
+    test, then has new pictures in every second through the change, where it stood for up to 4.5 s
+    (6.1.172, 2026-12-23).
 13. **A VP9 decoder may start between key frames.** `VP9Decoder::Decode` takes a frame its parser
     refuses as fatal; before the first key frame, one that is none now ends the buffer, as the
     decoder would drop it anyway. It sits in what 12 leaves of the old block.
@@ -140,6 +148,7 @@ Each site is found from anchors that survive a rebuild:
 | 14    | a call of patch 7's function; the `tbnz`, `cbz` past the clip to `mov w8, #3`              |
 | 9     | `mov w8, #0x101; strh w8, [x0, …]` before the tracker's 0.3f, `mov x8, #0x999a; movk …`    |
 | 15    | the loop's seven words from a layer's target to its tracker; `OcclusionTracker`'s own test |
+| 12    | the log `decode error!` of the video stream; the 6-word save of a frame beside `Decode()`  |
 | 16    | the trace event `PlatformVideoFramePool::OnFrameReleased`; its caller's 14-word test       |
 
 Struct offsets (the clip, the display rect) are read from the function's own loads. Patch 3's cave
@@ -151,7 +160,7 @@ like padding elsewhere are the targets of failed `CHECK`s.
 | Debian build               | Result                                               |
 | -------------------------- | ---------------------------------------------------- |
 | `156.0.8078.159-1~deb13u1` | every site                                           |
-| `156.0.8078.129-1~deb13u1` | every site                                           |
+| `156.0.8078.129-1~deb13u1` | refused: no padding near patch 15's site             |
 | `156.0.8078.114-1~deb13u1` | every site                                           |
 | `156.0.8078.108-1~deb13u1` | patches 1–6; 7 not tried                             |
 | `156.0.8078.79-1~deb13u1`  | patches 1–6; 7 not tried                             |

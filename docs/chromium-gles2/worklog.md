@@ -1072,8 +1072,8 @@
 
 ## 2026-12-11 — the M20's H.264 1080p60: not the GPU's clock
 
-- 7.3.8 with `linux/tvbian/amlogic/0014` by kexec, 2256x1504 EDID forced, test login, `--only h264-1080p60`,
-  file and MSE plays:
+- 7.3.8 with `linux/tvbian/amlogic/0014` by kexec, 2256x1504 EDID forced, test login,
+  `--only h264-1080p60`, file and MSE plays:
   - `simple_ondemand`: full 19.2, overlay 19.8, fullscreen 18.7, page 24.2 on screen; 160px 44.4,
     MSE 160px 57.3; 51 to 61 decoded.
   - `performance`, 744 MHz: full 17.6, overlay 16.8, fullscreen 16.0, page 21.5; 160px 45.5, MSE
@@ -1165,3 +1165,23 @@
 - 6.1.172, nobody on the box, `--only call` four times: shown 28.4, 28.5, 29.9 and 29.7 a second,
   sent 29.9 to 30.1, decoded 29.8 to 30.1, none dropped, by `VaapiVideoEncodeAccelerator` and
   `VaapiVideoDecoder`. One run below the 28.5 pass mark. The shortfall was not the owner's load.
+
+## 2026-12-23: a page frozen by a seek at a change of layout
+
+- The H313 (6.18.71 debug, 6.18.70's packages): a looping 4K video drawn, then back on its plane,
+  left the page without an answer in 8 of 30 rounds. No GPU timeout, no thread in a driver.
+- The cause is patch 12's restart. A seek, here the loop's, that meets a decoder being chosen has no
+  decoder to reset, and a frame still being read went on as if there were one. Seeks fired through a
+  forced change on the 3518D (6.1.172): 4 of 6 pages frozen.
+- Wrong turn: with that frame saved, and the frames since the last key frame held for the next
+  decoder, the page answered, yet 1 page of 5 had its video standing: the frames held from before
+  the seek went to the new decoder. They are dropped now where a seek came in.
+- With both, seeks through a change: 12 of 12 pages right on each box; the looping case 30 of 30 on
+  the H313; a source changed, its quality changed within one `MediaSource`, pause, full screen,
+  hiding by style and speed at the same moment, one page each, `MediaSource` 4: right.
+  `live.picture.seek-at-layout-change` fails with the pair before (3518D 3 of 3, H313 2 of 2) and
+  passes with this one (3 of 3 on each).
+- The VA driver now gives way at a key frame alone, so nothing is decoded twice or skipped. With key
+  frames 5 s apart a 4K60 video had stood for up to 4.5 s.
+- Not the restart's, seen on the way: on the H313 a window minimised and shown again a few times may
+  get no more pictures of its video, with no change of layout too; not looked into.

@@ -204,6 +204,34 @@ source.addEventListener("sourceopen", async () => {
   source.endOfStream();
 });
 </script>"""
+# labwc's word that no plane shows an AFBC video: as it comes or goes the VA driver has Chromium start
+# its decoder anew, in the other layout
+UNSEEN_FLAG = "tvb-video-unseen"
+LAYOUT_CHANGES, LAYOUT_HOLDS_S = 12, 2.5
+# seeks a tenth of a second apart, so that some meet a decoder being chosen, with rests between,
+# through every change and a little after
+SEEK_EVERY_MS = 110
+SEEKS = int((LAYOUT_CHANGES * LAYOUT_HOLDS_S + 3) * 1000 / SEEK_EVERY_MS)
+# a browser's first start on a slow box
+BROWSER_START_S = 30.0
+SEEK_PAGE = """<!doctype html><style>body{margin:0;background:#404040;overflow:hidden}
+video{position:absolute;left:20vw;top:calc(50vh - 16.875vw);width:60vw;height:33.75vw}
+div{position:fixed;left:0;top:0;width:10vw;height:100vh}</style>
+<video autoplay loop muted src="CLIP"></video><div></div><script>
+const video = document.querySelector("video"), pulse = document.querySelector("div").style;
+let pictures = 0, beat = 0, seeks = 0;
+(function count() { video.requestVideoFrameCallback(() => { pictures++; count(); }); })();
+setInterval(() => {
+  beat = 1 - beat;
+  pulse.background = pictures ? ["#0000ff", "#00ff00"][beat] : "#ff0000";
+  pictures = 0;
+}, 500);
+setInterval(() => {
+  if (++seeks < SEEKS && seeks % 25 < 12) video.currentTime = seeks % 8;
+}, SEEK_EVERY_MS);
+</script>"""
+PULSE: dict[Colour, str] = {(0, 0, 255): "blue", (0, 255, 0): "green", (255, 0, 0): "red"}
+PULSE_SPOT = (0.05, 0.5)
 OFF_LINES_MAX = 2.0  # half of what MPP's AFBC starts down, and past what a capture's rows round to
 GREY_TOLERANCE = 12  # a writeback's full range read as limited, and not yet the wallpaper
 UNREAD_GREEN: Colour = (0, 138, 0)  # YUV of zeros: a picture the GPU was let read and could not
@@ -231,8 +259,8 @@ def last_line(text: str) -> str:
     return lines[-1][:160] if lines else "no output"
 
 
-def wait_for(ready: Callable[[], bool]) -> bool:
-    deadline = time.monotonic() + SETTLE_S
+def wait_for(ready: Callable[[], bool], timeout_s: float = SETTLE_S) -> bool:
+    deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
         if ready():
             return True
@@ -863,6 +891,43 @@ def depth_change(live: Live, clips: Path, name: str, style: str) -> Line:
     return key, f"{verdict}: {', then '.join(shown)}"
 
 
+def pulse_seen(live: Live) -> str:
+    picture = capture(live.display)
+    if picture is None:
+        return "nothing"
+    got = picture.colour(*(int(size * at) for size, at in zip(picture.screen, PULSE_SPOT)))
+    return next((name for colour, name in PULSE.items() if near(got, colour)), "nothing")
+
+
+def layout_change_under_seeks(live: Live, clip: Path) -> Line:
+    """Seeks while the browser changes decoders for another layout: its page still answers and its
+    video still moves, both told by a pulse the page draws."""
+    key = "live.picture.seek-at-layout-change"
+    flag = live.display.parent / UNSEEN_FLAG
+    page = SEEK_PAGE.replace("CLIP", clip.as_uri()).replace("SEEKS", str(SEEKS))
+    with browser_page(live, page.replace("SEEK_EVERY_MS", str(SEEK_EVERY_MS))):
+        if not wait_for(lambda: pulse_seen(live) in ("blue", "green"), BROWSER_START_S):
+            return key, "failed: the video never played"
+        try:
+            for change in range(LAYOUT_CHANGES):
+                if change % 2:
+                    flag.unlink(missing_ok=True)
+                else:
+                    flag.touch()
+                time.sleep(LAYOUT_HOLDS_S)
+        finally:
+            flag.unlink(missing_ok=True)
+        time.sleep(SETTLE_S / 2)
+        end = time.monotonic() + SETTLE_S / 2
+        seen = set[str]()
+        while time.monotonic() < end:
+            seen.add(pulse_seen(live))
+    if seen != {"blue", "green"}:
+        what = "its video stands" if "red" in seen else "the page answers no more"
+        return key, f"failed: after {LAYOUT_CHANGES} changes {what}"
+    return key, f"pass: {LAYOUT_CHANGES} changes, the page answers and its video moves"
+
+
 def as_drawn(name: str, colour: Colour) -> Colour:
     """The colour over the page's grey, through the style's opacity."""
     share = 0.5 if name == "half-opaque" else 1.0
@@ -955,6 +1020,7 @@ def live_picture(live: Live, clips: Path) -> Iterator[Line]:
                 yield from browser_pictures(live, clips / QUADRANTS)
                 for name, style in DEPTH_STYLES.items():
                     yield depth_change(live, clips, name, style)
+                yield layout_change_under_seeks(live, clips / BANDS)
     finally:
         live.run([*rescale, str(head["scale"])])
 
