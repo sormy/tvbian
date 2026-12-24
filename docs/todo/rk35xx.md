@@ -158,6 +158,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       scaling `vdd_logic` with it, once `rockchip_bus.c` asks for its `bus` regulator, not `pvtm`.
 - [ ] 👤 The M2 Plus on next2: a 4K video scaled 2.58 times down in Chromium's watch page, whole on
       screen, with no stripes or garbage.
+- [ ] **The M2 Plus at 102 °C in a YouTube play**: 2160p60 in its window on 3840x2160, the released
+      6.1.172 with the bundle (2026-12-23), lima about 80% busy. Its zone throttles at 110 °C and
+      its 30-minute combined soak holds 100 to 105 °C, so nothing is cut yet. Next: that play for 30
+      min, its peak and clocks, once the desktop's GPU load is cut.
 - [ ] **The 6.1 line-buffer refusal logs nothing**: on the 3518D, 6.1.172 with
       `drm-rockchip-vop2-refuse-a-layer-past-its-line-buffer`, a refused layer returned errno 22 but
       no "wider than its line buffer" line came with `drm.debug=0x4` (2026-12-23), though the config
