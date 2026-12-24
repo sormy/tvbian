@@ -518,7 +518,8 @@ decoder driver or in the VA driver.
       second in the frame that uncovers the page.
 - [ ] **`grim` sees the video of a full-screen page** (Low): on the RK3528 its image is black where
       an AFBC video is, the page's text there; right on the H313, whose video was linear
-      (2026-12-23).
+      (2026-12-23). mpv's AFBC video is solid white in it, in a window too (the M2 Plus,
+      2026-12-23).
 - [ ] **Chromium answers a frame before the next one's flip** (Low): `WaylandFrameManager`
       acknowledges a frame once the one before has its buffer released, so not before a flip, and
       two frames in flight leave about one refresh of slack (`MaybeProcessSubmittedFrames`,

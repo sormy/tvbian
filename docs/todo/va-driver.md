@@ -41,12 +41,6 @@ Highest first: a tier, then its items in order of reach.
 - [ ] **HEVC 1080p60 in WebKit on `rk35xx-next2` now and then decodes nothing**: one Falkon file run
       of several, the others at full rate; GStreamer's `vah265dec` into DMA-BUF alone, 30 runs of 30
       whole.
-- [ ] **VP9 with two hidden frames in a row is right on a stateful decoder** (High): the M20's
-      kernel decodes such streams whole and right since `meson-codecs/0103` (6.18.71, 5 runs of 5 on
-      three clips, 2026-12-23). Our driver has to send a show-existing header after each hidden
-      frame, so that a client gets its picture; written, not committed: with the header in the
-      hidden frame's packet the kernel gives 826 and 832 of 887 pictures, and logs nothing. Next:
-      the same headers in packets of their own.
 - [ ] **`va.damage.mpeg2` gives as many pictures as software** (Low): 11 of 17 on `dense 2`, the
       same in three runs of the host suite on 2026-12-23, plain main (`f2ea3237`) among them; two
       runs that day passed. Next: that decode alone, with FFmpeg's log, to see what differs.
