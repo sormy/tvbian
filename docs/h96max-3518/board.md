@@ -273,12 +273,24 @@ warm reboots of 10 with `wlan0`.
 ✅ **The SD slot runs UHS-I SDR104**: the JC1S5 card at 148.5 MHz, 4 bits, 1.80 V, reading 63.4 MB/s
 (`dd … bs=4M count=128 iflag=direct`), a cold boot of the unified image (2026-12-23).
 
-❌ **A card that fails the 1.8 V switch is not recovered**: nothing falls back to high speed, so the
-boot hangs. The SH64G card shows it: after CMD11 it held DAT0 low, in 7 of 7 boots on next2 7.3.10,
-on released 6.1.172 and on stock's Android 14 alike (2026-12-20). A fallback patch that power-cycled
-`vcc_sd` and retried at high speed never got an answer from it, through ten-plus cycles of 10 ms to
-1 s; the leading reading is that `vcc_sd`'s GPIO does not cut the socket's VDD. With `sd-uhs-*`
-removed it boots at high speed, 8 of 8. Logs and probe details are in `worklog.md`.
+❌ **A card that fails the 1.8 V switch hangs the boot**, unsolved: nothing falls back to high
+speed. The SH64G card shows it: after CMD11 it holds DAT0 low, on next2 7.3.10 and 7.3.11, released
+6.1.172 and stock's Android 14, cold boot or `systemctl reboot` (2026-12-24: `Busy` at 2.13 s, then
+silence). A host's USB reader runs it at 92.5 MB/s. `vcc_sd`'s GPIO does switch (PA1 reads high when
+off), yet the card stays latched through 200 s off and an SoC reset; only a power cut clears it.
+With `sd-uhs-*` removed it boots at high speed, 8 of 8. What was tried is in `docs/todo/rk35xx.md`,
+logs in `worklog.md`.
+
+| IO bank `VCCIOn_POC` (U-Boot, 2026-12-24) | Value   | VD  |
+| ----------------------------------------- | ------- | --- |
+| VCCIO0 `0xff560810`                       | `0x100` | 1   |
+| VCCIO1 `0xff560820`                       | `0x0`   | 0   |
+| VCCIO2, SD, `0xff570830`                  | `0x120` | 1   |
+| VCCIO3 `0xff560840`                       | `0x0`   | 0   |
+| VCCIO4 `0xff550850`                       | `0x120` | 1   |
+
+VCCIO2 reads `0x120` with `vccio_sd`'s select (GPIO4 PB6) low or high, and through the kernel's
+switch.
 
 ## Serial console
 
