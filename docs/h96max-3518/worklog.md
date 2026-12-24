@@ -3425,3 +3425,10 @@ every boot cold by the strip, console through the FTDI on the M2 Plus.
 - Next, host: `cd build/tmp/mmc-g && ./build.sh kernel rk35xx-next2` once a build slot is free; box:
   install it and cold-boot it with UHS in (dtx's tree, no `fdt rm`). Pass: the SH64G as
   `new UHS-I speed SDR104`, and the JC1S5 still at SDR104.
+
+## 2026-12-24 — the clock-gating fix built for the SH64G
+
+- `./build.sh kernel rk35xx-next2` in the export `build/tmp/mmc-g`, its series carrying
+  `mmc-dw-mmc-keep-the-clock-running-through-the-voltage-switch.patch` alone (pin parking and its
+  tree changes out). The export's commit of it was blocked, so the build reads the working tree
+  (`tvb-build` lists cached and untracked files).
