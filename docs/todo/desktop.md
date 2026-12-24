@@ -540,10 +540,18 @@ decoder driver or in the VA driver.
       there the glow is cleared by a rectangle, which Mesa draws above the driver (seen on the M2
       Plus). Next: what the second kind draws, by Mesa's decoder on one play; then where the glow's
       draws can be dropped.
-- [ ] **No Chromium GPU job of a second on `lima`** (Medium): in each of three YouTube plays at
-      1080p, single jobs took 0.7 to 1.06 s, where a normal one takes 40 to 70 ms (the M2 Plus,
-      6.1.172, 2026-12-24). They come after at most one pass of the page's glow, so the glow's pile
-      is not them. The cause is unknown. Next: such a job's draws and tile heap, by a count in Mesa.
+- [ ] **Chromium draws no pass its page never reads** (Medium): it draws a page's helper passes even
+      in frames that skip the page's own pass, their only reader, and the GPU driver gathers them in
+      one open job. On YouTube at 1080p every Chromium job over some 80 ms was such a pile, up to
+      315 draws and 1.6 s while measured and 615 draws and 2.7 s outside it, 4 to 17 % of Chromium's
+      GPU time in four plays (the M2 Plus, 6.1.172, 2026-12-24). A pile also fills lima's tile heap:
+      400 draws passed the 16 MB of Mesa before `0008`, 615 took the heap to its 64 MB, so a longer
+      one can still end in a `gp task error`. On demand without a network: the glow page, on leaving
+      full screen, 78 draws and 666 ms. The cause is the order in viz's `DirectRenderer::DrawFrame`,
+      read, not yet shown by a fix. Next: with the root pass skipped, skip its passes too, but for a
+      copy request or an overlay, and mark their backing undrawn, so that the next frame that reads
+      one draws it whole. Not in Mesa: Chromium draws one row and column past what it clears on the
+      target of the longest piles, so the driver must keep them.
 - [ ] **`grim` sees the video of a full-screen page** (Low): on the RK3528 its image is black where
       an AFBC video is, the page's text there; right on the H313, whose video was linear
       (2026-12-23). mpv's AFBC video is solid white in it, in a window too (the M2 Plus,

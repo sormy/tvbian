@@ -769,3 +769,37 @@ stores.
 - What dropping every one would save, from the three traces without it: 1.5 to 3.0 % of the time in
   the window, 3.4 to 6.9 % in full screen. Not worth a scissored clear in the driver.
 - Not explained: single Chromium jobs of 0.7 to 1.06 s, after no more than one glow pass.
+
+## 2026-12-24 — Chromium's GPU jobs of a second are passes nobody reads, piled up
+
+On the M2 Plus, the released 6.1.172 and `lima.ko`, YouTube at 1080p. Mesa wrote a line a job, its
+target, draws, pixels and age, matched by time to lima's submit, run and done.
+
+- It takes back two claims of the entry above: the long jobs are the pile, and what a drop would
+  save was too low. Both rested on counting the passes since Chromium's last submit, but lima keeps
+  a job open per target while others are submitted.
+- Work, not waiting: 222 draws, 686 Mpx, open for 1.5 s, took 839 ms at 818 Mpx/s and 800 MHz. The
+  median of the jobs over 3 Mpx is 648 to 651.
+
+  | Play | Jobs of 40 draws or more | Of Chromium's PP time | Longest |
+  | ---- | ------------------------ | --------------------- | ------- |
+  | 1    | 1                        | 4 %                   | 839 ms  |
+  | 2    | 5                        | 12 %                  | 583 ms  |
+  | 3    | 6                        | 17 %                  | 871 ms  |
+  | 4    | 5                        | 11 %                  | 1615 ms |
+
+- Outside the measured part one pile a play took 1.9 to 2.7 s, up to 615 draws, the tile heap at 64
+  MB. 400 piled draws of 1024x512 overflow the installed Mesa's 16 MB: `gp task error`, a black
+  picture. So a pile fills the heap as well.
+- `DirectRenderer::DrawFrame` draws all other passes, then decides whether the root pass is drawn.
+- Without `chromium-gles2`'s patch 15 YouTube piles as well, 3 to 5 jobs a play, up to 2,655 ms. The
+  glow page in full screen does not, but draws its root all the time: 20 pictures a second, not 59.
+- Tried in Mesa: the state tracker names the box of a scissored clear, and lima drops the job if all
+  it drew lies inside. 27 pixels right, 200 scissored passes 1 job, and the 2,312 ms pile still
+  there. Mesa's clear quad is booked as the whole target, which could be mended; on the 2304x1536
+  target Chromium draws to 2257x1388 and clears to 2256x1387, which could not.
+- Debian's own binary was no comparison: it uses no GPU on GLES 2.
+
+The 3518D's page faults that day, 08:44:35, 08:50:35 and 08:51:44 EST: each within 0.2 s of two
+Chromiums killed by SIGKILL, on the released `lima.ko`. That is the fault that
+`drm-lima-end-a-context-s-PP-queue-before-its-GP-queue` ends on the M2 Plus; not tried on the 3518D.
