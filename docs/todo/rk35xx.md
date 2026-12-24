@@ -45,7 +45,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       5552 per 1000 VOP clocks (2,765 px/µs), the edge with the page animating, `@debug` only:
       720x405 taken and clean through 60 s animated, 718x404 and 711x400 refused at 4K60; 496x279
       taken, 494x278 refused at 2256x1504 (2026-12-23). A refused video goes linear on Esmart0,
-      clean at 700x394 and 709x399; it ships once the switch keeps 60 a second (the next item).
+      clean at 700x394 and 709x399; it ships once the switch keeps 60 a second (the next item). That
+      limit is an easy picture's: `hevc-2160p60.mp4`, 37% of linear as fetched in AFBC. A held noise
+      picture, `still4k.mp4`, 188% by `afbcsize.py` (above linear, to be checked), underran at 4K60
+      on the released 6.1.172 from 960x540 (2,074 px/µs, 42 to 284 extra interrupts a second) and
+      was clean to 1100x619 (1,809), about 3,630 per 1000 VOP clocks (2026-12-23). Next: a moving
+      clip in a film's AFBC ratio, whether the edge follows the bytes fetched or the pixels.
 - [ ] **4K60 video the Cluster refuses keeps 60 a second through the switch to linear.** The refused
       play stalls about 4 s, then holds 60: on the M2 Plus, 6.1.172 with the read-rate patch at
       5552, Chromium and `labwc` `4ad862b0` at 4K60 (2026-12-23), a 3840x2160 HEVC 60 fps clip moved
