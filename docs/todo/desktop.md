@@ -406,6 +406,11 @@ decoder driver or in the VA driver.
       an underrun, and Chromium's pixel jobs are busy 4 % in place of 52 to 61. The same redraw
       takes 7.4 ms beside a 2256x1504 desktop, with 21.1 on screen and no underrun. Next: what a
       redraw of the glow does, pass by pass, and what of it is waste; the glow stays.
+- [ ] **The 4K60 tests play a clip as hard as a film** (Medium): decoded on the RK3528, our
+      synthetic clip is 26 % of its linear size in AFBC, a 27 Mbit/s film 98 % (six places each,
+      2026-12-23), so a check of rate, window size or bandwidth can pass where a film fails. Next: a
+      synthetic clip that compresses as badly, in 8 and 10 bits, HEVC and VP9, and the checks that
+      judge bandwidth run with it on every box.
 - [ ] **A 4K video shrunk past the display's limit goes on on the RK3528** (Medium): with the
       kernel's refusal its place is black until the next key frame, 1.9 s with one a second, 4.5
       with one in five (the 3518D, 6.1.172 with `1e494c83`, which waits for this; 2026-12-23). labwc
