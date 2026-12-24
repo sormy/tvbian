@@ -534,6 +534,11 @@ decoder driver or in the VA driver.
       ran as one job of 100, 261 and 370 ms (6.18.70, our own page, 2026-12-24); on YouTube's page
       the job is not measured yet. Next: a clear of the whole target drops the draws before it, in
       Mesa; the longer limit in `sunxi64`, sent upstream.
+- [ ] **Lima finishes a dying client's jobs without a page fault** (Low): on the M2 Plus and the
+      3518D the GPU's MMU faults on a read now and then, 6 and 4 times on 2026-12-24 (6.1.172), lima
+      recovering each time; the two in the bundle's `desktop.py` came in the second a Chromium
+      ended. Suspected, not read through: a closed handle's pages are unmapped while a job still
+      reads them. Next: a client killed in mid-job, in a loop, on 6.1 and 7.3.
 - [ ] **`grim` sees the video of a full-screen page** (Low): on the RK3528 its image is black where
       an AFBC video is, the page's text there; right on the H313, whose video was linear
       (2026-12-23). mpv's AFBC video is solid white in it, in a window too (the M2 Plus,
