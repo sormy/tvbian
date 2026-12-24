@@ -3557,3 +3557,28 @@ every boot cold by the strip, console through the FTDI on the M2 Plus.
   at 3.3 V; set means VD is not live, or the slot never sees 1.8 V for any card.
 - Recovered: 7.3.10, the SH64G at high speed, booted 07:09:24, `default old`; capture stopped; the
   box is free.
+
+## 2026-12-24 — the voltage lead dropped; the socket's VDD most likely not switched
+
+- VD's meaning: no source says. Rockchip's RK3528 HAL and U-Boot's `ioc_rk3528.h` give only the bit;
+  no vendor kernel or U-Boot code reads any `VCCIOn_POC`; no TRM found. At every reset PB6 is an
+  input reading high (pull-up), so `vccio_sd` starts at 3.3 V and VD set fits either a live detector
+  or one sampled at power-on.
+- The voltage lead dropped, 🟡 by inference: the JC1S5 reads at SDR104 (63.4 MB/s, 148.5 MHz), so
+  the host's pads take the card's 1.8 V highs, and the bank follows PB6 for it; the SH64G's switch
+  drives PB6 the same way, read back on the pad, while VD stays set. So VD does not track the bank
+  live, and says nothing about the switch.
+- The socket's VDD: on Radxa's E20C (an RK3528A sibling) `3V3_SD` comes from `VCC_3V3` through R2314
+  (0 Ω), no switch, and mainline's `rk3528-radxa-e20c.dts` says so (`vmmc-supply = <&vcc_3v3>`,
+  `sd-uhs-sdr104`, the same `vccio_sd` on GPIO4 PB6). The 3518's `vcc_sd` is GPIO4 PA1, the SoC's
+  `SDMMC0_PWREN` (unconnected on the E20C); 200 s with PA1 off left the SH64G latched. So this
+  board's switch most likely does not cut the socket, 🟡; the board photo does not resolve the parts
+  by the slot.
+- The vendor's failed switch: 6.1's `mmc_sd_get_cid` is mainline's (only SDUC's `SD_OCR_2T`
+  differs): `mmc_set_uhs_voltage` power-cycles and returns `-EAGAIN`, ten retries, then
+  `Skipping voltage switch` at 3.3 V. Android 14 hung on the SH64G (2026-12-20), as ours does.
+- The host's USB reader runs the SH64G in UHS: 1 GiB at 92.5 MB/s (2026-12-21), past 3.3 V high
+  speed's ~25 MB/s.
+- So a failed switch cannot be undone on this board; the fix is a switch that succeeds. What the
+  card sees from us and not from the reader is unknown. Next: the card clock's rate around the
+  switch, in the debug trace (a rebuild).
