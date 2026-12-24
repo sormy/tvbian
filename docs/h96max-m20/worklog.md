@@ -3833,3 +3833,19 @@ Open, each with its next step:
   The governor throttles only the CPUs and mali, and keeps an integral built above 85 °C until the
   zone falls below 75. Probe: cpu0's and the GPU's clocks each second and the trace's `err_integral`
   beside mpv's drop count, cool and hot, step_wise and `power_allocator`.
+
+## 2026-12-24 — 0104 on 618f, and 0105 back for the shown copy
+
+Runs by tvbian-desktop on 618f (HEAD with `0104`, `0106`, the `power_allocator` default and
+`PSTORE_CONSOLE`).
+
+- eight-ins ×5: none lost mid-stream (618e lost 43 and 51), but at the drain 885 and 886 lost in
+  three runs and 886 alone in one, every one a second show; one run whole.
+- eight-once: none lost in 5 full runs and 10 short.
+- Correction to the last entry: `0105` was right, for a case I had not tested. A shown copy that
+  waits for a CAPTURE buffer (`0104`) when the drain sets `should_stop` is, by reading, never
+  resumed. That is the hole `0105` closes, and eight-ins now fails without it 4 of 5. Eight-once's
+  loss stays refuted as that case: its picture 599 never waited.
+- 618g: HEAD (`0104` in, `057777b6`), then `CONFIG_THERMAL_GOV_STEP_WISE=y` in meson64's fragment
+  (618f had none: `echo step_wise` gave `EINVAL`), then `0105`; export `build/tmp/vp9-b/x618g`,
+  volume `tvb-work-vp9-meson64`. Next: eight-ins ×5 at 887/887 there, then `0105` is committed.
