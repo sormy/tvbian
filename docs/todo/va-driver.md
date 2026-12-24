@@ -42,9 +42,11 @@ Highest first: a tier, then its items in order of reach.
       of several, the others at full rate; GStreamer's `vah265dec` into DMA-BUF alone, 30 runs of 30
       whole.
 - [ ] **VP9 with two hidden frames in a row is right on a stateful decoder** (High): the M20's
-      kernel decodes such streams whole and right since `meson-codecs/0103` (6.18.71, 2026-12-23, by
-      a V4L2 client of our own). Our driver has yet to send a show-existing header after each hidden
-      frame, so that a client gets its picture. In work.
+      kernel decodes such streams whole and right since `meson-codecs/0103` (6.18.71, 5 runs of 5 on
+      three clips, 2026-12-23). Our driver has to send a show-existing header after each hidden
+      frame, so that a client gets its picture; written, not committed: with the header in the
+      hidden frame's packet the kernel gives 826 and 832 of 887 pictures, and logs nothing. Next:
+      the same headers in packets of their own.
 - [ ] **`va.damage.mpeg2` holds under load** (Low): one decode gave fewer pictures than software,
       once in two runs of the host suite on 2026-12-23, on a very busy Mac.
 - [ ] **An ordinary 4K VP9 play keeps its references on the M20** (Medium): with each picture synced
