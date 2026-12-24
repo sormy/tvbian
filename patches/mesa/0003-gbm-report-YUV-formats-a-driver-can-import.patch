@@ -14,12 +14,16 @@ process restarts.
 For a format without a visual, answer from the driver's dma-buf format
 list, as for any other format, unless the use includes rendering or
 the cursor, which need a visual.
+
+gbm_device_get_format_modifier_plane_count() refuses a format without a
+visual too, so nobody can ask in which layouts the driver imports one.
+The driver answers it for any format it knows, and none for others.
 ---
- src/gbm/backends/dri/gbm_dri.c | 6 +++++-
- 1 file changed, 5 insertions(+), 1 deletion(-)
+ src/gbm/backends/dri/gbm_dri.c | 9 +++++----
+ 1 file changed, 5 insertions(+), 4 deletions(-)
 
 diff --git a/src/gbm/backends/dri/gbm_dri.c b/src/gbm/backends/dri/gbm_dri.c
-index 316b251..91f2be4 100644
+index 316b251dd74..3c033c7f331 100644
 --- a/src/gbm/backends/dri/gbm_dri.c
 +++ b/src/gbm/backends/dri/gbm_dri.c
 @@ -353,7 +353,11 @@ gbm_dri_is_format_supported(struct gbm_device *gbm,
@@ -35,3 +39,13 @@ index 316b251..91f2be4 100644
        return 0;
  
     /* If there is no query, fall back to the small table which was originally
+@@ -389,9 +393,6 @@ gbm_dri_get_format_modifier_plane_count(struct gbm_device *gbm,
+       return -1;
+ 
+    format = core->v0.format_canonicalize(format);
+-   if (gbm_format_to_pipe_format(format) == 0)
+-      return -1;
+-
+    if (!dri2_query_dma_buf_format_modifier_attribs(dri->screen, format, modifier,
+          __DRI_IMAGE_FORMAT_MODIFIER_ATTRIB_PLANE_COUNT, &plane_count))
+       return -1;

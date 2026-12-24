@@ -13,7 +13,8 @@ Runs dEQP's GLES 2, 3 and 3.1 and Khronos lists through deqp-runner on 256x256 p
 Mesa's CI does, every --fraction'th case. The baseline is Mesa's own CI expectations for --gpu
 (fails, flakes, skips) at the Mesa version the box runs: a failure Mesa expects passes, any other
 fails the run. glmark2's --validate is no check here: on DRM its surface is always fullscreen, and
-llvmpipe fails the same scenes. Exit 0 nothing unexpected, 1 otherwise.
+llvmpipe fails the same scenes. Before it layouts.py, there: a video's layouts the GPU says it
+imports, and does. Exit 0 nothing unexpected, 1 otherwise.
 """
 
 import argparse
@@ -28,6 +29,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "build" / "out" / "debs"
 DEQP_DIR = "/usr/lib/deqp"
 BOX_DIR = "/var/tmp/tvb-gpu"
+IMPORTS = Path(__file__).with_name("layouts.py")
 MESA_CI = "https://gitlab.freedesktop.org/mesa/mesa/-/raw/mesa-{version}/{path}"
 SSH = ["-o", "BatchMode=yes", *shlex.split(os.environ.get("SSH_OPTIONS", ""))]
 SURFACE = [
@@ -83,6 +85,11 @@ def suite_toml(suite, fraction):
     return "\n".join(entries)
 
 
+def imports_as_said(box: str) -> bool:
+    done = subprocess.run(["ssh", *SSH, box, "python3 -"], input=IMPORTS.read_text(), text=True)
+    return done.returncode == 0
+
+
 def installed_deqp(box: str) -> str:
     """Its version as its file name has it: dpkg leaves the epoch out."""
     version = ssh(box, "dpkg-query -W -f '${Version}' deqp 2>/dev/null", check=False)
@@ -105,6 +112,7 @@ def main():
     deb = debs[-1]
 
     version = ssh(args.box, "dpkg-query -W -f '${Version}' libgbm1").split("-")[0]
+    imported = imports_as_said(args.box)
     print(f"Mesa {version}, baseline {args.gpu}, every {args.fraction}th case")
     want = deb.name.split("_")[1]
     if installed_deqp(args.box) != want:
@@ -149,7 +157,7 @@ def main():
         f"{BOX_DIR}/results/failures.csv 2>/dev/null || true",
         check=False,
     ).strip()
-    failed = bool(unexpected) or "Error:" in out
+    failed = bool(unexpected) or "Error:" in out or not imported
     if unexpected:
         print("unexpected:\n" + unexpected)
     print("FAIL" if failed else "PASS")

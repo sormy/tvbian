@@ -16,6 +16,7 @@ screen, a speaker or a cable, is the list in the same doc.
 | `display.py`    | the display: planes, composition, pacing, colour stages, HDMI, composite    |
 | `probe.py`      | each datasheet option, by the kernel's interfaces: works or not, no verdict |
 | `gpu.py`        | GLES conformance: dEQP against Mesa CI's expectations, from the host        |
+| `layouts.py`    | on the box, by `gpu.py`: the layouts a GPU says it imports, imported        |
 | `screen.py`     | the GPU's frames at 1080p and 4K, by writeback, against llvmpipe's          |
 | `tiles.py`      | no render target whose last 16-row tile runs into the buffer after it       |
 | `va_driver.py`  | the VA driver's suite on a box: every clip, both clients, its speed         |

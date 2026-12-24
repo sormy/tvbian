@@ -39,7 +39,9 @@ object, `DRM_RDWR` or not, returns the same file. A CPU writing a GBM buffer thr
 unsupported even where the driver imports NV12 dma-bufs, as EGL does. Chromium on Wayland asks it
 before importing a VA-API frame for a hardware overlay, so no decoded frame becomes an overlay: the
 import is refused, the swap fails and the GPU process restarts. A format without a visual is now
-answered from the driver's dma-buf list unless the use includes rendering or the cursor.
+answered from the driver's dma-buf list unless the use includes rendering or the cursor. So is
+`gbm_device_get_format_modifier_plane_count()`, by which a client asks whether one layout of such a
+format can be imported.
 
 `0004` is ours. A 4K60 picture linear is 12 MB a frame, written by the decoder and read by the
 display: more than the RK3528's memory carries beside the desktop, so 4K60 needs AFBC. Chromium
@@ -60,8 +62,9 @@ surface is made; the import stays, as a decoder's picture is only sampled.
 refuses the modifier, and the H616's decoder writes VP9 and HEVC 4K60 in AFBC, its linear output
 short of 60. A YUV dma-buf whose AFBC modifier the GPU cannot compress is now imported external
 only, with no layout, and marked compressed: the display reads it, the GPU never samples it. An NV12
-import is sampled as `R8_G8B8_420_UNORM`, which Mesa counts as RGB: a format of several planes is
-refused too, or a drawn 4K video is green on the H313.
+import is sampled as `R8_G8B8_420_UNORM`, which Mesa counts as RGB, and a P010 one a plane at a
+time, as `R16` and `R16G16`: what is imported so is any format without an AFBC mode, or a drawn 4K
+video is green on the H313.
 
 `0007` is a quirk, TVBian only: Mesa could not take a file in the session's runtime directory as an
 interface between two drivers. A video drawn by its client, not shown on a plane, is black in AFBC,
