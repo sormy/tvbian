@@ -1652,3 +1652,44 @@ Each lesson is now a rule in `docs/bring-up/` or `AGENTS.md`; this is what happe
   field before `probe` in `struct serdev_device_driver`, so the released `hci_uart.ko`'s pointers
   sit one slot off. Not a bug of the tree; the HK1 did the same on next2. A todo filed for the hang
   is deleted; `AGENTS.md` now says to keep such a module out by `module_blacklist=`.
+
+## 2026-12-23 — Panfrost's fragment timeout: a page-table flush under the running fragment job ruled out
+
+Box: H313, 6.18.71-tvb-sunxi64-debug entered by kexec, with the debug patch
+`drm-panfrost-test-job-timeout` (`@debug` in `packages/kernel/sunxi64/series`). Load:
+`ownpage.py 12 C`, the page in kiosk mode at 1920x1080, the playing video's box stretched by CSS and
+back.
+
+- The suspect: a LOCK + FLUSH_PT issued while slot 0, the fragment slot, has a job. Four timeouts on
+  the MMU-ring kernel showed the last MMU commands within 9–34 ms of the hung job's start, and in
+  one run 250 ms into it.
+- The probe: `panfrost.test_flush_hold_us`, a page-table flush waits while slot 0 has a job, up to
+  that many µs, each wait a ring line.
+- With 600000 µs, past the 500 ms job timeout: every run hung, five of five.
+
+| Runs              | Timeouts | Waits held | MMU command inside the hung job |
+| ----------------- | -------- | ---------- | ------------------------------- |
+| hold 600000 µs, 5 | 5        | 2          | none                            |
+| hold 0, 4         | 4        | 0          | none                            |
+
+- The two waits: `hold-600000-3` at 0xa004000, 10.6 ms, 2,253 ms before the dump; `hold-600000-5` at
+  0xa1fe000, 5.1 ms, 581 ms before it. Each time the flush went out as slot 0's job ended, no slot
+  busy.
+- So the hold works, and the hang comes without any flush under a running fragment job.
+- Wrong turn: the first dump printed every ring entry with a code from 0x101 up as a job line, so a
+  hold printed as `js 0 done`. Checked on all nine blocks: each `js 0 done` has its submit with the
+  same head, apart from the two waits above.
+- What every hang has instead, over a whole run (165 s, 4,575 fragment jobs, 3 timeouts), by the
+  geometry job before each fragment job:
+
+| Geometry job before it | Fragment jobs | Hung | Its median length |
+| ---------------------- | ------------- | ---- | ----------------- |
+| a page fault inside    | 11            | 3    | 51.5 ms           |
+| a buffer map, no fault | 30            | 0    | 1.7 ms            |
+| neither                | 4,534         | 0    | 0.4 ms            |
+
+- The next probe: a fault on a 2 MiB heap chunk already mapped returns at `out:` in
+  `panfrost_mmu_map_fault_addr()` with no AS command, no flush and no UNLOCK (6.18.71 and 7.3
+  alike). The next debug kernel logs each fault, each such bail-out and each fault served. Its
+  `test_fault_flush` flushes in that path, and `test_heap_whole` maps a heap whole at its first
+  fault.
