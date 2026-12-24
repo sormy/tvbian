@@ -30,6 +30,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
+- [ ] **mpv leaves its old picture after every seek in HEVC with closed groups on the M20**: in 2 of
+      40 seeks it stays on the picture before, whole and undamaged, for the ten seconds waited: 179
+      instead of 76, 149 instead of 46 (6.18.71 test build 618h, with and without `0117` and `0118`,
+      2026-12-24). Chromium is right at all 40; mpv in software is right on the Mac, not yet run on
+      the box. The cause is unknown. Next: our VA driver's trace of these two seeks, and mpv in
+      software on the box.
 - [ ] **H.264 with open groups shows the right picture after a seek on the M20**: in Chromium 25 of
       40 seeks end on a wrong picture, seven of the nine looked at black (6.18.71 test build 618h
       with its own `meson-vdec`, 2026-12-24); software is right at all 40. The cause is unknown, and
