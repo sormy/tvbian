@@ -527,18 +527,20 @@ decoder driver or in the VA driver.
       wants it so, the file can go: the package sets the rest.
 - [ ] **An animation begun while a page loads runs in Chromium** (Low): it stayed frozen in 11 of 16
       starts on the M2 Plus (2026-12-23); Debian's own build not tried.
-- [ ] **YouTube on the H313 without GPU jobs of half a second** (High): each of six 1080p plays had
+- [ ] **YouTube on the H313 without GPU jobs of half a second** (High): each of nine 1080p plays had
       one past 500 ms, the longest 1088 ms, a normal one taking 10 to 20: in the window up to 801
       ms, as the play enters full screen up to 1027, and just after (6.18.71, 2026-12-24). The page
-      stands still meanwhile, and the released kernel's 500 ms limit cuts the job off:
-      `gpu sched timeout`, the frame lost, the GPU reset. The GPU does not hang. The job is a
-      backlog: while nothing else on the page changes, Chromium draws the glow behind the video 45
-      to 55 times a second for nobody, up to 223 times in a row, and Mesa's `panfrost_clear` keeps a
-      cleared target's draws in one batch, submitted when the page next draws. On demand:
-      `build/tmp/desktop/ytf/glowpage.html`, where 16, 35 and 47 such passes ran as one job of 100,
-      261 and 370 ms. Next: a clear of the whole target drops the draws before it, in Mesa, on
-      trial. The kernel no longer cuts such a job: Panfrost's limit is 5 s (`1471a0aa`, to send
-      upstream), with 0 timeouts in 5 h 19 min on the H313 (2026-12-24).
+      stands still meanwhile. The GPU does not hang, and the kernel no longer cuts such a job:
+      Panfrost's limit is 5 s (`1471a0aa`, to send upstream), with 0 timeouts in 5 h 19 min. Three
+      plays read job by job show two kinds. One is a backlog: while nothing else on the page
+      changes, Chromium draws the glow behind the video for nobody, and Mesa keeps those draws in
+      one batch until the page next draws: 124 and 122 passes ran as 716 and 520 ms. The other, 859,
+      654 and 419 ms, follows at most one such pass: its cause is unknown. A clear of the whole
+      target that drops the draws before it, in Panfrost's driver, fits our own page
+      (`build/tmp/desktop/ytf/glowpage.html`; built, not run) but would miss most of YouTube's:
+      there the glow is cleared by a rectangle, which Mesa draws above the driver (seen on the M2
+      Plus). Next: what the second kind draws, by Mesa's decoder on one play; then where the glow's
+      draws can be dropped.
 - [ ] **No Chromium GPU job of a second on `lima`** (Medium): in each of three YouTube plays at
       1080p, single jobs took 0.7 to 1.06 s, where a normal one takes 40 to 70 ms (the M2 Plus,
       6.1.172, 2026-12-24). They come after at most one pass of the page's glow, so the glow's pile
