@@ -3247,5 +3247,13 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
 - The whole series on a fresh 7.3.11 applies without a failure, and its tree is the same as the one
   built mail by mail. Export `build/tmp/npu-j/repo`, built by `./build.sh kernel rk35xx-next2`:
   exit 0. `rocket.ko` carries the `rockchip,rk3576-rknn-core` alias, and `rk3576-rock-4d.dtb`
-  enables `npu@27700000` with its six clocks and `npu-supply`. Not yet booted on the 3518.
+  enables `npu@27700000` with its six clocks and `npu-supply`.
+- On the 3518 (generic image on its SD card), entered by `kexec_once.py` from `old` (7.3.10) with
+  the tree it booted, the installed 7.3.11 initrd and `module_blacklist=rocket`, since those modules
+  are another build's: `uname -r` 7.3.11-tvb-rk35xx-next2, the banner the build's own; up in 21 s.
+  No oops or call trace. eMMC at HS200, the SD card root at high speed, the SDIO Wi-Fi at SDR104,
+  `eth0` up and resolving; `card0-HDMI-A-1` present, disconnected. The power domains bind, none
+  deferred; their one `-517` at 0.064 s is in `old`'s boot too.
+- The generic image lacks `kexec-tools` and `device-tree-compiler`, which `kexec_once.py` needs
+  (`kexec`, `fdtput`), and had no apt lists: both installed by `apt-get` before the run.
   `rk3588-npu-dvfs-v2` and the `rocket-rk356x` chain stay out of the series.
