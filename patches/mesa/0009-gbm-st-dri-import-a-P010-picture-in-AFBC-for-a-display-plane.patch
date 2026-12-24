@@ -1,0 +1,84 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 14:40:00 -0500
+Subject: [PATCH] gbm, st/dri: import a P010 picture in AFBC for a display
+ plane
+
+A decoder's 10-bit AFBC picture reaches a display plane through clients
+that wrap every dma-buf in a GBM buffer first, as Chromium does on
+Wayland. The Mali-450 samples no 16-bit planes, so GBM reports P010
+unsupported and refuses the import, though the GPU need never read it.
+The overlay's swap fails and Chromium's GPU process restarts.
+
+Import a YUV dma-buf none of whose planes the GPU reads, bound for scanout
+alone, where the driver takes its AFBC modifier: such a resource is marked
+compressed and refused as a texture. GBM answers so for P010, for scanout
+and nothing else. EGL goes on leaving P010 out of its dma-buf formats.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/src/gbm/backends/dri/gbm_dri.c
++++ b/src/gbm/backends/dri/gbm_dri.c
+@@ -341,6 +341,10 @@
+    return 0;
+ }
+ 
++/* What video decoders write */
++#define DECODER_AFBC DRM_FORMAT_MOD_ARM_AFBC(AFBC_FORMAT_MOD_BLOCK_SIZE_16x16 | \
++                                             AFBC_FORMAT_MOD_SPARSE)
++
+ static int
+ gbm_dri_is_format_supported(struct gbm_device *gbm,
+                             uint32_t format,
+@@ -374,11 +378,17 @@
+    }
+ 
+    /* This returns false if the format isn't supported */
+-   if (!dri_query_dma_buf_modifiers(dri->screen, format, 0, NULL, NULL,
++   if (dri_query_dma_buf_modifiers(dri->screen, format, 0, NULL, NULL,
+                                          &count))
+-      return 0;
++      return 1;
+ 
+-   return 1;
++   /* A GPU that draws no P010 may still import a decoder's in AFBC, for a
++    * display plane alone. */
++   uint64_t planes;
++   return format == DRM_FORMAT_P010 && usage == GBM_BO_USE_SCANOUT &&
++          dri2_query_dma_buf_format_modifier_attribs(
++             dri->screen, format, DECODER_AFBC,
++             __DRI_IMAGE_FORMAT_MODIFIER_ATTRIB_PLANE_COUNT, &planes);
+ }
+ 
+ static int
+--- a/src/gallium/frontends/dri/dri2.c
++++ b/src/gallium/frontends/dri/dri2.c
+@@ -841,6 +841,13 @@
+    }
+ }
+ 
++static bool
++is_arm_afbc(uint64_t modifier)
++{
++   return modifier >> 52 ==
++          (DRM_FORMAT_MOD_ARM_TYPE_AFBC | DRM_FORMAT_MOD_VENDOR_ARM << 4);
++}
++
+ static struct dri_image *
+ dri_create_image_from_winsys(struct dri_screen *screen,
+                               int width, int height, const struct dri2_format_mapping *map,
+@@ -960,6 +967,14 @@
+          tex_usage |= PIPE_BIND_SAMPLER_VIEW;
+    }
+ 
++   /* The GPU reads none of its planes, yet takes it in this AFBC layout, for a
++    * display plane: as a texture it is refused. */
++   if (!tex_usage && util_format_is_yuv(map->pipe_format) &&
++       is_arm_afbc(whandle[0].modifier) && pscreen->is_dmabuf_modifier_supported &&
++       pscreen->is_dmabuf_modifier_supported(pscreen, whandle[0].modifier,
++                                             map->pipe_format, NULL))
++      tex_usage |= PIPE_BIND_SCANOUT;
++
+    if (!tex_usage)
+       return NULL;
+ 

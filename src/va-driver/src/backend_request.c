@@ -83,23 +83,13 @@ static const struct afbc_layout *afbc_layout_of(uint64_t modifier)
     return NULL;
 }
 
-/* an import its Mesa refuses takes Chromium's GPU process down */
-static bool gpu_takes_ten_bit_afbc(const struct driver *drv)
-{
-    static enum { UNASKED, TAKES, TAKES_NOT } ten_bit = UNASKED;
-    if (ten_bit == UNASKED)
-        ten_bit = gpu_takes(drv->render_fd, DRM_FORMAT_P010, drv->compressed_modifier) ? TAKES
-                                                                                      : TAKES_NOT;
-    return ten_bit == TAKES;
-}
-
 /* a client that lists no modifier gets AFBC by the switch, past the size its decoder's stays linear */
 static bool afbc_switched_on(const struct driver *drv, const struct context *ctx)
 {
     const struct afbc_layout *afbc = afbc_layout_of(drv->compressed_modifier);
     bool ten_bit = ctx->config->rt_format == VA_RT_FORMAT_YUV420_10;
     return afbc && drv->afbc && ctx->width * ctx->height > afbc->linear_pixels_max &&
-           (!ten_bit || gpu_takes_ten_bit_afbc(drv));
+           (!ten_bit || gpu_takes_ten_bit_afbc(drv->render_fd, drv->compressed_modifier));
 }
 
 #define VLD VAEntrypointVLD

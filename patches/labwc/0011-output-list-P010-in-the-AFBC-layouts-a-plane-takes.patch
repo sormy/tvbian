@@ -1,0 +1,128 @@
+From 2743bcaaf9f824d57bfe9fc353fcbc590d2928b0 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 14:28:25 -0500
+Subject: [PATCH] output: list P010 in the AFBC layouts a plane takes
+
+A GPU that reads no P010, as the Mali-450, leaves it out of the formats
+clients are told, and Chromium puts a video on an overlay only in a format
+listed. Its 10-bit videos were drawn, which that GPU cannot either.
+
+List P010 with the AFBC layouts in which a plane shows YUV420_10BIT, which
+wlroots takes such a buffer as. Nothing else is claimed for it: a linear
+P010 stays unlisted, and where the GPU reads P010 nothing changes.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ include/output-compressed.h | 11 +++++++++++
+ src/output-compressed.c     | 42 ++++++++++++++++++++++++++++++++++++++++++
+ src/server.c                |  6 ++----
+ 3 files changed, 55 insertions(+), 4 deletions(-)
+
+diff --git a/include/output-compressed.h b/include/output-compressed.h
+index 52edc92..653b680 100644
+--- a/include/output-compressed.h
++++ b/include/output-compressed.h
+@@ -2,8 +2,12 @@
+ #ifndef LABWC_OUTPUT_COMPRESSED_H
+ #define LABWC_OUTPUT_COMPRESSED_H
+ 
++#include <stdint.h>
++
+ struct output;
+ struct output_compressed;
++struct server;
++struct wlr_linux_dmabuf_v1;
+ struct wlr_output_layer_state;
+ struct wlr_scene_buffer;
+ 
+@@ -24,6 +28,13 @@ void output_compressed_destroy(struct output_compressed *compressed);
+ void output_compressed_update(struct output_compressed *compressed,
+ 	struct wlr_scene_buffer *video, const struct wlr_output_layer_state *state);
+ 
++/*
++ * The formats any client may send: what the GPU draws, and where it draws no
++ * P010, that in the AFBC layouts a plane shows as YUV420_10BIT. Chromium puts a
++ * video on an overlay only in a format listed so
++ */
++struct wlr_linux_dmabuf_v1 *linux_dmabuf_create(struct server *server, uint32_t version);
++
+ /*
+  * $XDG_RUNTIME_DIR/tvb-video-shown says "unseen" while a client shows an AFBC
+  * video that no plane takes and the GPU cannot draw, until it is gone or a
+diff --git a/src/output-compressed.c b/src/output-compressed.c
+index cca7b04..9b5cda5 100644
+--- a/src/output-compressed.c
++++ b/src/output-compressed.c
+@@ -392,6 +392,48 @@ taken_layouts(int fd, const struct output_compressed *compressed, struct wlr_drm
+ 	drmModeFreePlaneResources(planes);
+ }
+ 
++/* A plane's AFBC of 10 bits, for a client that knows its 4:2:0 only as P010 */
++static void
++add_compressed_p010(int fd, struct wlr_drm_format_set *formats)
++{
++	drmModePlaneRes *planes = drmModeGetPlaneResources(fd);
++	for (uint32_t i = 0; planes && i < planes->count_planes; i++) {
++		uint64_t blob_id = 0;
++		drmModePropertyBlobRes *blob =
++			plane_property(fd, planes->planes[i], "IN_FORMATS", &blob_id)
++			? drmModeGetPropertyBlob(fd, blob_id) : NULL;
++		drmModeFormatModifierIterator iter = { 0 };
++		while (blob && drmModeFormatModifierBlobIterNext(blob, &iter)) {
++			if (iter.fmt == DRM_FORMAT_YUV420_10BIT && fourcc_mod_is_vendor(iter.mod, ARM)) {
++				wlr_drm_format_set_add(formats, DRM_FORMAT_P010, iter.mod);
++			}
++		}
++		drmModeFreePropertyBlob(blob);
++	}
++	drmModeFreePlaneResources(planes);
++}
++
++struct wlr_linux_dmabuf_v1 *
++linux_dmabuf_create(struct server *server, uint32_t version)
++{
++	const struct wlr_linux_dmabuf_feedback_v1_init_options options = {
++		.main_renderer = server->renderer,
++	};
++	struct wlr_linux_dmabuf_feedback_v1 feedback;
++	if (!wlr_linux_dmabuf_feedback_v1_init_with_options(&feedback, &options)) {
++		return NULL;
++	}
++	int fd = wlr_backend_get_drm_fd(server->backend);
++	struct wlr_linux_dmabuf_feedback_v1_tranche *drawn = feedback.tranches.data;
++	if (fd >= 0 && !wlr_drm_format_set_get(&drawn->formats, DRM_FORMAT_P010)) {
++		add_compressed_p010(fd, &drawn->formats);
++	}
++	struct wlr_linux_dmabuf_v1 *created = wlr_linux_dmabuf_v1_create(server->wl_display,
++		version, &feedback);
++	wlr_linux_dmabuf_feedback_v1_finish(&feedback);
++	return created;
++}
++
+ static void
+ withdraw(struct output_compressed *compressed)
+ {
+diff --git a/src/server.c b/src/server.c
+index 5ab80ae..37f4bab 100644
+--- a/src/server.c
++++ b/src/server.c
+@@ -42,6 +42,7 @@
+ #include "layers.h"
+ #include "magnifier.h"
+ #include "menu/menu.h"
++#include "output-compressed.h"
+ #include "output-state.h"
+ #include "output-virtual.h"
+ #include "regions.h"
+@@ -520,10 +521,7 @@ server_init(struct server *server)
+ 		if (wlr_renderer_get_drm_fd(server->renderer) >= 0) {
+ 			wlr_drm_create(server->wl_display, server->renderer);
+ 		}
+-		server->linux_dmabuf = wlr_linux_dmabuf_v1_create_with_renderer(
+-			server->wl_display,
+-			LAB_WLR_LINUX_DMABUF_VERSION,
+-			server->renderer);
++		server->linux_dmabuf = linux_dmabuf_create(server, LAB_WLR_LINUX_DMABUF_VERSION);
+ 	} else {
+ 		wlr_log(WLR_DEBUG, "unable to initialize dmabuf");
+ 	}

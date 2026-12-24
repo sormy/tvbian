@@ -43,6 +43,28 @@ int main(void)
     }
     unlink(path);
 
+    /* in a format no GPU here has nothing is refused: a plane shows it or nothing does, a client's
+     * first video later than its next ones */
+    const struct {
+        const char *what;
+        unsigned pictures;
+        bool on_plane;
+        enum drawn_verdict verdict;
+    } untried[] = {
+        { "the first, its plane not found yet", 100, false, DRAWN_AS_DECODED },
+        { "the first, on none", 101, false, DRAWN_FROM_THE_START },
+        { "on its plane", 101, true, DRAWN_AS_DECODED },
+        { "the next, its plane not found yet", 36, false, DRAWN_AS_DECODED },
+        { "the next, on none", 37, false, DRAWN_FROM_THE_START },
+    };
+    for (unsigned i = 0; i < sizeof(untried) / sizeof(untried[0]); i++) {
+        struct drawn_watch watch = { .for_planes_alone = true, .pictures = untried[i].pictures };
+        enum drawn_verdict verdict =
+            drawn_judged_at(&watch, false, (struct drawn_look){ .on_plane = untried[i].on_plane },
+                            1000);
+        CHECK(verdict == untried[i].verdict, "%s: %d", untried[i].what, verdict);
+    }
+
     /* read again while pictures come faster than the files are */
     setenv("XDG_RUNTIME_DIR", dir, 1);
     struct drawn_watch playing = { 0 };

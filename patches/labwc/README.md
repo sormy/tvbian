@@ -17,6 +17,7 @@ H96 Max M2 Plus. `packages/desktop/labwc` rebuilds Debian's `labwc` with it.
 | `0008` | a video partly off the screen stays on its plane, cropped         | not sent                                      |
 | `0009` | a popup goes before the window it belongs to                      | upstream, `30248e1ba3`; the 0.8 branch, #2958 |
 | `0010` | a refused commit costs one frame, not the screen                  | not sent                                      |
+| `0011` | P010 listed in the AFBC layouts a plane takes                     | not sent                                      |
 
 It needs wlroots' libliftoff interface, `WLR_DRM_FORCE_LIBLIFTOFF=1`, the only DRM interface that
 takes output layers, and on the RK3528 a plane search with time to finish (`patches/wlroots`).
@@ -130,3 +131,8 @@ preloaded into labwc, a video over a still page stood until the test stopped wai
 times of 10; with the patch it lost one frame, 33 ms between two flips, 10 of 10. A refusal that
 lasts costs 54 tries a second and no more CPU than the video did, 11 % of a core (M2 Plus, 6.1.172,
 2026-12-24).
+
+`0011`: Chromium puts a video on a plane only in a format a client is told of, and a GPU that reads
+no P010 leaves it out, as the Mali-450. Its 10-bit videos were then drawn, which that GPU cannot
+either: 58 decoded a second and nothing on the plane (3518D, 6.1.172, 2026-12-24). P010 is listed
+with the AFBC layouts in which a plane takes `YUV420_10BIT`, and only where the GPU lists none.

@@ -23,6 +23,7 @@ WIDTH, HEIGHT, SIZE = 64, 64, 1 << 20
 # bytes a sample, and tvb-va-driver's pitch of an AFBC picture this wide
 FORMATS = {"NV12": (1, 96), "P010": (2, 120)}
 ARM_AFBC, SPLIT, SPARSE, YTR, TILED, SC = 0x08 << 56, 1 << 5, 1 << 6, 1 << 4, 1 << 8, 1 << 9
+ARM_AFBC_MASK = 0xFFF << 52  # the vendor, and which of its kinds
 BLOCK_16, BLOCK_32 = 1, 2
 LAYOUTS = {
     "linear": 0,
@@ -122,7 +123,9 @@ class Gpu:
         self.name = (self.gles.glGetString(GL_RENDERER) or b"?").decode()
 
     def says(self, fourcc: int, modifier: int) -> bool:
-        listed = self.gbm.gbm_device_is_format_supported(self.device, fourcc, 0)
+        """As tvb-va-driver asks: a GPU may import a compressed picture for a plane that it cannot draw."""
+        use = SCANOUT if modifier & ARM_AFBC_MASK == ARM_AFBC else 0
+        listed = self.gbm.gbm_device_is_format_supported(self.device, fourcc, use)
         planes = self.gbm.gbm_device_get_format_modifier_plane_count(
             self.device, fourcc, C.c_uint64(modifier)
         )

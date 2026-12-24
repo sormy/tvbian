@@ -11,6 +11,10 @@
 
 #define LOST_MS 500
 #define SHOWN_MS 3000
+/* decoded before an ordinary start is on its plane, at most, with every core busy; a browser's first
+ * video takes longer, and waits for as long as a client holds the pictures since its first */
+#define PICTURES_AHEAD 36
+#define PICTURES_AHEAD_OF_THE_FIRST 100
 #define LOOK_EVERY_MS 50
 /* pictures this far apart are of a video that was paused or hidden */
 #define PAUSED_MS 1000
@@ -21,6 +25,7 @@
 #define LINE_SIZE 64
 
 static atomic_uint linear_decoders;
+static atomic_bool plane_seen;
 static _Atomic int64_t handed_over_until_ms;
 
 static int64_t clock_ms(void)
@@ -78,6 +83,7 @@ enum drawn_verdict drawn_judged_at(struct drawn_watch *watch, bool linear, struc
         now_ms - watch->looked_ms > PAUSED_MS)
         watch->since_ms = now_ms;
     watch->was_on_plane |= look.on_plane;
+    plane_seen |= look.on_plane;
     watch->last = look;
     watch->looked_ms = now_ms;
     int64_t for_ms = now_ms - watch->since_ms;
@@ -85,7 +91,10 @@ enum drawn_verdict drawn_judged_at(struct drawn_watch *watch, bool linear, struc
         return look.on_plane && !look.unseen && for_ms >= SHOWN_MS ? DRAWN_OTHERWISE
                                                                   : DRAWN_AS_DECODED;
     /* an ordinary start is never drawn: its first picture shown is on its plane */
-    if (!watch->was_on_plane && look.refused_ms >= watch->first_ms)
+    unsigned ahead = plane_seen ? PICTURES_AHEAD : PICTURES_AHEAD_OF_THE_FIRST;
+    bool drawn = look.refused_ms >= watch->first_ms ||
+                 (watch->for_planes_alone && watch->pictures > ahead);
+    if (!watch->was_on_plane && drawn)
         return DRAWN_FROM_THE_START;
     bool lost = watch->was_on_plane && !look.on_plane && for_ms >= LOST_MS;
     return lost || look.unseen ? DRAWN_OTHERWISE : DRAWN_AS_DECODED;
@@ -96,6 +105,7 @@ enum drawn_verdict drawn_judged(struct drawn_watch *watch, bool linear, unsigned
 {
     int64_t now_ms = clock_ms();
     struct drawn_look look = watch->last;
+    watch->pictures++;
     if (now_ms - watch->read_ms >= LOOK_EVERY_MS) {
         watch->read_ms = now_ms;
         struct shown_videos shown = drawn_shown(getenv("XDG_RUNTIME_DIR"));

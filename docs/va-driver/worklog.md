@@ -1624,3 +1624,38 @@ Chromium in one layout from its start on the 3840x2160 desktop, 14 s, shown a se
   whose count can go on from the old place's.
 - Plays without a seek: no jump taken, on the 3518D in seven, on the M20 as many sessions as before.
 - A seek into an open H.264 group on the M20 takes about 145 ms longer, for the new session. Filed.
+
+## 2026-12-24: 10-bit 4K in Chromium in AFBC on the RK3528
+
+- 10-bit HEVC and VP9 past 1080p now go out as the decoder writes them, `YU10` in AFBC, to a plane.
+  Before, each picture was narrowed to 8 bits by the RGA, at a later decode.
+- What it took: Mesa `0009` (Lima imports P010 in AFBC for scan-out alone), labwc `0011` (P010
+  listed in a plane's AFBC layouts) and AFBC for 10 bits in the MPP backend. Without the second
+  Chromium decoded 58 a second and never tried a plane.
+- The 3518D, 6.1.172, 2256x1504, 4K60 clips of 25 Mbit/s HEVC and 5 VP9, three starts each:
+
+| Case                                      | Narrowed          | In AFBC      |
+| ----------------------------------------- | ----------------- | ------------ |
+| Decoded a second                          | 21 to 23          | 58 to 59     |
+| New pictures on the plane a second        | 19 to 23          | 51 to 57     |
+| Shown before their picture, depth changes | 179 of 399        | 0 of 1,356   |
+| Shown before their picture, starts        | 188 of 1,035      | 11 of 2,569  |
+| `live.picture.depth-change.4k`            | fails, dark green | 3 of 3       |
+| Drawn from the start, longest stand still | 0.4 to 0.8 s      | 1.2 to 2.0 s |
+
+- The 11 came by 2 to 77 ms. In AFBC MPP writes in place and the driver learns of it at a later
+  decode, so whether they were early is not known.
+- Drawn, turned, filtered or half opaque, such a video goes linear as an 8-bit one does, but nobody
+  refuses it: Chromium's Skia fails at "create the promise sk image", before Mesa. The sign is
+  pictures decoded with none on a plane.
+- That count, plane by plane, with 0, 4 and 8 busy processes: 2 to 33 where the browser had shown a
+  video before, 5 to 214 for its first. The limits are 36 and 100, the last by the 104 pictures a
+  new decoder can take over.
+- Wrong turns: 1.5 s of waiting left 2.8 to 3.7 s of black; 24 pictures sent ordinary starts linear,
+  as did 36, until the driver's timer was found: it was to read labwc's file each 50 ms and began
+  anew at every picture, so at 30 or 60 a second it read only when decoding paused. In since
+  `afef68b5`, for 8 bits too.
+- Linear for one of these reasons, and then on a plane, it is in AFBC again after 7.5 to 16 s, 6 of
+  6, and decodes 60 a second: the 3 s wait, then a key frame, which comes late at 22 decoded a
+  second.
+- mpv, the same clips: `YU10` in AFBC before and after, none dropped in 15 s.

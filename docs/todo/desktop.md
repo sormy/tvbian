@@ -92,10 +92,21 @@ The order to a desk worth announcing, each step done before the next:
       rounds.
 - [ ] **A stream's or a player's first question answered in 10 bits on mainline** (Low): `rkvdec`
       still names P010 for a surface with no picture yet, so mpv would narrow 10-bit video there.
-- [ ] **10-bit 4K in Chromium at full rate, in 10 bits** (High): 57 to 59 a second in `YU10` on the
-      3518D (6.1.172, 2026-12-23), 21 to 23 as committed, narrowed to 8 bits by the RGA. Built and
-      tested; its order of layouts is in, by labwc's `tvb-video-shown` and Mesa's `tvb-video-drawn`
-      in the session's runtime directory. Left: the 10-bit surfaces themselves.
+- [ ] **A 10-bit 4K video that went linear is back in full rate within a few seconds** (Medium): on
+      the 3518D it is in AFBC again 7.5 to 16 s after a plane has it, at about 20 a second until
+      then (6.1.172, 2026-12-24). So plays a busy box's first 10-bit video in a fresh browser. The
+      time: the plane is noticed within 0.05 s, 3 s are waited on it, the rest is the next key
+      frame, 5 s of the film away and three times that at 22 decoded a second. Next: the restart
+      from the pictures Chromium holds since the last key frame, as the way to linear has it.
+- [ ] **A drawn 10-bit 4K video is in sight within a second** (Medium): turned, filtered or half
+      opaque from its start it is black for 1.2 to 2.0 s on the 3518D, narrowed to 8 bits it was for
+      0.4 to 0.8 (6.1.172, 2026-12-24). Of that some 0.6 s are the 36 pictures decoded before it
+      counts as drawn, the rest decoding them again, at 22 a second. Next: an earlier sign, as
+      Chromium's own failure to draw it, or a faster narrowing.
+- [ ] **A small 10-bit 4K60 video plays at its rate** (Medium): 160 pixels wide it shows 3 of 60 a
+      second at a quarter of its speed on the 3518D, as a file and by MSE, HEVC (6.1.172,
+      2026-12-24). It lies on no plane, so the GPU draws it and the RGA narrows each picture to 8
+      bits first. Next: where a picture's time goes, the narrowing timed alone.
 - [ ] **A Chromium page keeps getting frames however its window is switched** (Low): switched
       between normal and full screen several times a second just after its start, a page may get
       none at all while its video decodes on: 3 of 5 starts on the M2 Plus, none of 20 started any

@@ -36,8 +36,11 @@ struct drawn_look {
 
 /* what is known of a decoder's video */
 struct drawn_watch {
+    /* no GPU here has its pictures' format: Chromium shows them on a plane or, untried, not at all */
+    bool for_planes_alone;
     struct drawn_look last;
     bool was_on_plane;
+    unsigned pictures;
     /* its first picture, on a plane or not since, and last looked at */
     int64_t first_ms;
     int64_t since_ms;

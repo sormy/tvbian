@@ -16,6 +16,7 @@ the shadow ends when Debian ships the release that carries them. The rest are ou
 | `0006` | AFBC YUV dma-bufs importable on Panfrost, for a plane | ours                     |
 | `0007` | a decoder told of a refused AFBC picture              | TVBian only              |
 | `0008` | Lima frames of up to 64 MB of tile lists, not 16      | ours, to propose         |
+| `0009` | 10-bit AFBC importable on Lima, for a display plane   | ours                     |
 
 `0000` builds arm64 without LLVM and with only the Mali drivers, `softpipe` as the software
 fallback, and `virgl`, which Debian's VA and VDPAU packages need to build and no box loads.
@@ -78,3 +79,8 @@ kernel ended the job with `gp task error` and the frame was lost; on 6.1 without
 `drm-lima-remove-guilty-drm-sched-context-handling`, every later one too. At 64 MB 600 quads draw,
 1100 do not. A frame that fitted in 16 MB takes no more memory than before; a context that drew the
 600 holds 128 MB in its two heaps, not 32, until it closes.
+
+`0009` is ours: `0004` for 10 bits. The Mali-450 samples no 16-bit plane, so Mesa finds nothing to
+use a P010 import for and refuses it, and Chromium's overlay of one takes its GPU process down. One
+in Arm AFBC is now imported for scan-out alone, marked compressed as in `0004`, and GBM says so for
+scan-out and no other use. EGL goes on leaving P010 out of what the GPU draws.

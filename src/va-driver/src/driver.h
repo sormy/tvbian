@@ -419,6 +419,8 @@ void picture_capture_end(FILE *capture, VAProfile profile);
 
 /* surface.c */
 uint32_t surface_fourcc_of(unsigned rt_format);
+/* the client's GPU reads its linear pictures */
+bool surface_gpu_draws(VADriverContextP ctx, unsigned rt_format);
 /* the family's engine, whose layout and copier surfaces use */
 void surface_set_engine(const struct backend *backend);
 int surface_ensure_backing(struct surface *s);

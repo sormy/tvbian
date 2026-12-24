@@ -30,12 +30,15 @@ Highest first: a tier, then its items in order of reach.
       a 10-bit picture is copied in 131 ms later, median (`docs/va-driver/worklog.md`,
       `live.picture.depth-change.4k`). Next: whether the driver can wait for its own copy in
       `vaEndPicture` at the rate of today; else a write fence, whose maker is open, as the RGA gives
-      one for its copy alone. 10 bits written in place, with no copy, may end it. - meson, the M20:
-      2 of 40 paused seeks in open H.264 groups show a picture decoded ahead at the old place, 102
-      for 293 and 255 for 152. A new session begins at the jump, and the decoder is behind. Next:
-      `vaEndPicture` waits until the decoder has caught up, for the first group after a jump alone,
-      while the picture can come without later packets, and for a short time at most; 293 and 152
-      right, and the seek's 394 ms, median, no longer.
+      one for its copy alone. Past 1080p 10 bits are written in place since 2026-12-24, 0 of 1,356
+      early at the same change; the copy is left for a video Chromium draws, and up to 1080p. A wait
+      brought the picture in 1,808 of 1,845 times, 44 ms median, at 21 decoded a second for 23 in
+      HEVC and 18 to 19 for 22 in VP9 (the 3518D). - meson, the M20: 2 of 40 paused seeks in open
+      H.264 groups show a picture decoded ahead at the old place, 102 for 293 and 255 for 152. A new
+      session begins at the jump, and the decoder is behind. Next: `vaEndPicture` waits until the
+      decoder has caught up, for the first group after a jump alone, while the picture can come
+      without later packets, and for a short time at most; 293 and 152 right, and the seek's 394 ms,
+      median, no longer.
 - [ ] **A video plays on after the kernel ended its decoding session on `meson-gxl`** (Medium): the
       driver opens a new session at once, and nothing comes out of it, neither pictures nor errors,
       a stream's first IDR picture among them. On released 6.18.70, which aborts at the leading

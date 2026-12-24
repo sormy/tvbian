@@ -67,6 +67,12 @@ ENCODERS = {
         + ["-x265-params", "log-level=error", "-c:a", "aac"],
     ),
 }
+# in 10 bits, at 4K60 alone: the most a decoder, the memory and the display carry
+TEN_BIT, TEN_BIT_SIZE = ["-pix_fmt", "yuv420p10le"], "4k60"
+TEN_BIT_ENCODERS = {
+    "vp9p2": ("webm", ENCODERS["vp9"][1] + ["-profile:v", "2"] + TEN_BIT),
+    "hevc10": ("mp4", ENCODERS["hevc"][1] + TEN_BIT),
+}
 KEYFRAME_FRAMES = "120"
 # each clip as Media Source Extensions take it, as video sites stream: its video and audio apart, in
 # buffers of their own, MP4 in fragments; the types of each, by codec
@@ -77,6 +83,11 @@ MSE_TYPES = {
     "h264": {"video": 'video/mp4; codecs="avc1.640033"', "audio": 'audio/mp4; codecs="mp4a.40.2"'},
     "hevc": {
         "video": 'video/mp4; codecs="hvc1.1.6.L153.90"',
+        "audio": 'audio/mp4; codecs="mp4a.40.2"',
+    },
+    "vp9p2": {"video": 'video/webm; codecs="vp09.02.51.10"', "audio": 'audio/webm; codecs="opus"'},
+    "hevc10": {
+        "video": 'video/mp4; codecs="hvc1.2.4.L153.90"',
         "audio": 'audio/mp4; codecs="mp4a.40.2"',
     },
 }
@@ -447,8 +458,10 @@ def encode(arguments: list[str], clip: Path) -> None:
 
 def make_clips() -> None:
     (CLIPS / "mse").mkdir(parents=True, exist_ok=True)
-    for codec, (container, encoder) in ENCODERS.items():
+    for codec, (container, encoder) in (ENCODERS | TEN_BIT_ENCODERS).items():
         for tag, (size, rate) in SIZES.items():
+            if codec in TEN_BIT_ENCODERS and tag != TEN_BIT_SIZE:
+                continue
             path = CLIPS / f"{codec}-{tag}.{container}"
             # a file as sites serve one, its index first; the parts as MSE takes them, in fragments
             faststart = ["-movflags", "+faststart"] if container == "mp4" else []

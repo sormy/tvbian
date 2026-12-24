@@ -352,6 +352,7 @@ static VAStatus create_context(VADriverContextP ctx, VAConfigID config_id, int w
         drv->afbc = afbc_chosen();
         c->codec_state = calloc(1, config->codec->state_size ? config->codec->state_size : 1);
         ret = c->codec_state ? drv->backend->decoder_open(drv, c) : -ENOMEM;
+        c->drawn_watch.for_planes_alone = c->compressed && !surface_gpu_draws(ctx, config->rt_format);
     }
     if (ret < 0 || (*context_id = handle_add(drv, &drv->contexts, c)) == VA_INVALID_ID) {
         free_context(drv, c);

@@ -518,6 +518,21 @@ static uint32_t fourcc_for_gpu(VADriverContextP ctx, unsigned rt_format)
     return ten_bit == READS ? fourcc : VA_FOURCC_NV12;
 }
 
+bool surface_gpu_draws(VADriverContextP ctx, unsigned rt_format)
+{
+    return fourcc_for_gpu(ctx, rt_format) == surface_fourcc_of(rt_format);
+}
+
+/* written compressed, a picture is for a display plane: what the GPU reads has no say */
+static bool planned_compressed(VADriverContextP ctx, uint32_t fourcc, unsigned width,
+                               unsigned height)
+{
+    struct backing_layout layout;
+    return engine && engine->plan_layout &&
+           engine->plan_layout(DRIVER(ctx), fourcc, width, height, &layout) &&
+           layout.modifier != DRM_FORMAT_MOD_LINEAR;
+}
+
 static VAStatus create_surfaces2(VADriverContextP ctx, unsigned format, unsigned width,
                                  unsigned height, VASurfaceID *ids, unsigned num_surfaces,
                                  VASurfaceAttrib *attribs, unsigned num_attribs)
@@ -529,7 +544,9 @@ static VAStatus create_surfaces2(VADriverContextP ctx, unsigned format, unsigned
     if (format != VA_RT_FORMAT_YUV420 && format != VA_RT_FORMAT_YUV420_10)
         return VA_STATUS_ERROR_UNSUPPORTED_RT_FORMAT;
     if (!c.fourcc)
-        c.fourcc = fourcc_for_gpu(ctx, format);
+        c.fourcc = planned_compressed(ctx, surface_fourcc_of(format), width, height)
+                       ? surface_fourcc_of(format)
+                       : fourcc_for_gpu(ctx, format);
     uint64_t compressed = c.fourcc == VA_FOURCC_P010 && DRIVER(ctx)->compressed_modifier_10bit
                               ? DRIVER(ctx)->compressed_modifier_10bit
                               : DRIVER(ctx)->compressed_modifier;

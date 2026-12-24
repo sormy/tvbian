@@ -179,10 +179,10 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   hangs the S905L3.
 - **AFBC for a client that lists no modifier:** `TVB_VA_AFBC=1`, or `afbc=1` in
   `/etc/tvb-va-driver.conf` for every client, makes every 8-bit H.264, HEVC and VP9 decode larger
-  than 1080p AFBC whatever the client listed, on the request backend a 10-bit one too where the
-  GPU's driver takes P010 so (`gbm_device_get_format_modifier_plane_count`, asked once): up to 1080p
-  memory carries it linear, the GPUs here cannot draw AFBC, and a display may have no plane for a
-  small player or a second video; the package sets it for Chromium, whose 4K60 needs it: the request
+  than 1080p AFBC whatever the client listed, a 10-bit one too where the GPU's driver imports P010
+  so for scan-out (`gbm_device_get_format_modifier_plane_count`, asked once): up to 1080p memory
+  carries it linear, the GPUs here cannot draw AFBC, and a display may have no plane for a small
+  player or a second video; the package sets it for Chromium, whose 4K60 needs it: the request
   backend's CAPTURE, and MPP's `MPP_FRAME_FBC_AFBC_V2`, not for H.264, whose 4K30 linear drops none
   in Chromium on the 3518D, decoded into the surfaces in place, laid out from MPP's own sizing when
   the surface is made. A client that reads pictures on the CPU is refused under it. While
@@ -197,7 +197,11 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
     as Chromium holds 120 for the next one, else at the next key frame. An ordinary video is never
     refused: none of 60 starts on the 3518D was, some 2.6 s before their plane. Drawn from its start
     a 4K60 HEVC video is right after 0.8 to 3.3 s there and plays on, its longest stand still 1.2 s;
-    an ordinary one is right after 1.0 (6.1.172, 2026-12-24). One that fades in goes linear too.
+    an ordinary one is right after 1.0 (6.1.172, 2026-12-24). One that fades in goes linear too. A
+    10-bit picture where the GPU reads no P010 is refused by nobody: Chromium's drawing gives it up
+    before Mesa. There the sign is 36 pictures decoded with none on a plane, and 100 for a browser's
+    first video. An ordinary one took 33 at most with eight busy processes beside it, a first one 86
+    on an idle box, and up to 214 on a busy one, where it then starts linear (3518D, 2026-12-24).
   - **It loses its plane in mid-play** for half a second, by labwc's `tvb-video-shown` there, or
     labwc finds no plane that takes it in AFBC: linear from the next key frame.
   - **A plane shows it, linear, for 3 s:** AFBC again, from the next key frame.

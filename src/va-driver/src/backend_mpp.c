@@ -22,6 +22,7 @@
 #include <rockchip/mpp_soc.h>
 
 #include "driver.h"
+#include "gpu.h"
 #include "rga.h"
 #include "settings.h"
 
@@ -43,8 +44,9 @@
 #define AFBC_HEADER_BYTES 16
 /* up to 1080p memory carries every picture linear, which the GPU can draw too */
 #define LINEAR_PIXELS_MAX (1920 * 1088)
-/* an 8-bit 4:2:0 block's slot, 128-byte aligned */
+/* a 4:2:0 block's slot, 128-byte aligned */
 #define AFBC_BLOCK_BYTES 384
+#define AFBC_10_BIT_BLOCK_BYTES 512
 /* H.264's and HEVC's pictures start 4 rows down, 16 rows past the picture for deblocking */
 #define AFBC_TOP_ROWS 4
 #define AFBC_EXTRA_ROWS 16
@@ -207,8 +209,9 @@ static MppCodingType coding_of(VAProfile profile)
 static bool afbc_wanted(const struct driver *drv, VAProfile profile, unsigned width,
                         unsigned height)
 {
-    return drv->afbc && has_afbc(profile) && !is_ten_bit(profile) &&
-           coding_of(profile) != MPP_VIDEO_CodingAVC && width * height > LINEAR_PIXELS_MAX;
+    return drv->afbc && has_afbc(profile) && coding_of(profile) != MPP_VIDEO_CodingAVC &&
+           width * height > LINEAR_PIXELS_MAX &&
+           (!is_ten_bit(profile) || gpu_takes_ten_bit_afbc(drv->render_fd, MPP_AFBC));
 }
 
 static bool takes_coding(uint32_t cap_coding, MppCodingType coding)
@@ -489,24 +492,28 @@ static struct backing_layout afbc_layout(VAProfile profile, unsigned width, unsi
     unsigned stride = align_up(width, AFBC_HDR_ALIGN);
     unsigned rows = align_up(height, AFBC_ROW_ALIGN) + AFBC_EXTRA_ROWS;
     unsigned blocks = stride * rows / AFBC_BLOCK_PIXELS;
-    unsigned size = align_up(blocks * AFBC_HEADER_BYTES, AFBC_HDR_ALIGN) + blocks * AFBC_BLOCK_BYTES;
-    return (struct backing_layout){ .pitch = afbc_pitch(width, false),
+    bool ten_bit = is_ten_bit(profile);
+    unsigned size = align_up(blocks * AFBC_HEADER_BYTES, AFBC_HDR_ALIGN) +
+                    blocks * (ten_bit ? AFBC_10_BIT_BLOCK_BYTES : AFBC_BLOCK_BYTES);
+    return (struct backing_layout){ .pitch = afbc_pitch(width, ten_bit),
                                     .size = align_up(size, (unsigned)sysconf(_SC_PAGESIZE)),
                                     .modifier = MPP_AFBC,
-                                    .top_offset = profile == VAProfileVP9Profile0 ? 0
-                                                                                  : AFBC_TOP_ROWS };
+                                    .top_offset = coding_of(profile) == MPP_VIDEO_CodingVP9
+                                                      ? 0
+                                                      : AFBC_TOP_ROWS };
 }
 
 static bool plan_mpp_layout(const struct driver *drv, uint32_t fourcc, unsigned width, unsigned height,
                             struct backing_layout *out)
 {
     VAProfile decoding = drv->decoding;
-    if (fourcc != VA_FOURCC_NV12)
-        return false;
-    if (afbc_wanted(drv, decoding, width, height)) {
+    uint32_t as_decoded = is_ten_bit(decoding) ? VA_FOURCC_P010 : VA_FOURCC_NV12;
+    if (fourcc == as_decoded && afbc_wanted(drv, decoding, width, height)) {
         *out = afbc_layout(decoding, width, height);
         return true;
     }
+    if (fourcc != VA_FOURCC_NV12)
+        return false;
     if (decoding == VAProfileJPEGBaseline) {
         *out = jpeg_layout(width, height);
         return true;
