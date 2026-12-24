@@ -3936,3 +3936,18 @@ sha256 2a7512aa).
 - H.264: 1 or 2 pictures too many, alike on all three modules. Software leaves out as many at the
   start, those before the recovery point. That the box's extra ones are the same is not checked.
 - The same open clip seeks right in Chromium on the M2 Plus and the H313, 12 of 12 each.
+
+## 2026-12-24 — 618h: VP9 takes CAPTURE buffers as they come
+
+- 618h: 6.18.71, HEAD `5143198f` with `meson-codecs/0106` to `0110`. `0106`: references for every
+  CAPTURE index, set again when a buffer is taken; `0107`: a referenced buffer keeps its place;
+  `0108`: no reserve of three for VP9 input; `0109`: VP9 starts streaming with one buffer queued.
+  Module `7c0e3760`, each patch seen in its symbols against 618g's.
+- By reading: on the M20 VP9's references are FBC pictures in driver memory, one for each CAPTURE
+  index; the CAPTURE buffer holds only the NV12 copy. Each listed picture owns a distinct buffer, so
+  the index stays the reference's slot and no pool of its own is needed.
+- Runs by tvbian-desktop on the M20: HEVC seeks 120/120; eight-ins, eight-once, noex 3/3; plain8
+  1/1; 12/12 through the VA driver; `fbc_reference=0` at 1920 wide right; their client with 24
+  buffers of its own 600/600 in each order, one buffer queued a packet among them (618g: 0/600); no
+  kernel fault.
+- `0106` to `0109` committed; `0090`'s context follows `0108`. Next: 618i, H.264 and HEVC the same.
