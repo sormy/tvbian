@@ -16,6 +16,7 @@ H96 Max M2 Plus. `packages/desktop/labwc` rebuilds Debian's `labwc` with it.
 | `0007` | a video told that a plane takes it in 10 bits                     | not sent                                      |
 | `0008` | a video partly off the screen stays on its plane, cropped         | not sent                                      |
 | `0009` | a popup goes before the window it belongs to                      | upstream, `30248e1ba3`; the 0.8 branch, #2958 |
+| `0010` | a refused commit costs one frame, not the screen                  | not sent                                      |
 
 It needs wlroots' libliftoff interface, `WLR_DRM_FORCE_LIBLIFTOFF=1`, the only DRM interface that
 takes output layers, and on the RK3528 a plane search with time to finish (`patches/wlroots`).
@@ -121,3 +122,11 @@ the M2 Plus a 4K AFBC video half off each side, off a corner and past every side
 `0009`: a client that dies with a menu or bubble open had its window freed first, and labwc then
 read the popup's window: a crash, and the session with it. Two browsers killed at once ended it at
 the first try, three times of three; 8 rounds with the patch (3518D, 6.1.172, 2026-12-24).
+
+`0010`: after a commit the kernel refused, labwc asked for no other frame, and a video on its plane,
+a capture or the pointer asked in vain: the screen stood still until something composited changed.
+It now tries again a refresh later. With one commit refused on purpose, by a `drmModeAtomicCommit`
+preloaded into labwc, a video over a still page stood until the test stopped waiting at 1.5 s, 10
+times of 10; with the patch it lost one frame, 33 ms between two flips, 10 of 10. A refusal that
+lasts costs 54 tries a second and no more CPU than the video did, 11 % of a core (M2 Plus, 6.1.172,
+2026-12-24).

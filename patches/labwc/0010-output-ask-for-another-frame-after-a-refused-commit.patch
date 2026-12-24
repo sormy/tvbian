@@ -1,0 +1,120 @@
+From d46f541c4ffb5fa163c89abd504608cba71c1d80 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 24 Dec 2026 12:17:42 -0500
+Subject: [PATCH] output: ask for another frame after a refused commit
+
+A display may refuse a commit it took in a test, as the kernel does with
+EBUSY while an earlier commit has not finished. No page flip follows
+then, so no frame event does. wlr_output->needs_frame
+stays set, and wlr_output_update_needs_frame() returns at once while it
+is: a video on a plane, a screen capture or a moved hardware cursor ask
+in vain, and the screen stands still until something composited changes.
+
+Schedule a frame a refresh after the refusal, by a timer, so that a
+passing refusal costs one frame and a lasting one no busy loop.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ include/labwc.h |  3 +++
+ src/output.c    | 36 +++++++++++++++++++++++++++++++++++-
+ 2 files changed, 38 insertions(+), 1 deletion(-)
+
+diff --git a/include/labwc.h b/include/labwc.h
+index 8a7b32c6..de69b94f 100644
+--- a/include/labwc.h
++++ b/include/labwc.h
+@@ -421,6 +421,9 @@ struct output {
+ 	struct wl_listener frame;
+ 	struct wl_listener request_state;
+ 
++	/* Asks for the next frame where a refused commit brings no flip to do so */
++	struct wl_event_source *refused_commit;
++
+ 	bool leased;
+ 	bool gamma_lut_changed;
+ 	struct output_planes *planes;
+diff --git a/src/output.c b/src/output.c
+index 72430fd0..a6ed6a64 100644
+--- a/src/output.c
++++ b/src/output.c
+@@ -35,6 +35,10 @@
+ #include "view.h"
+ #include "xwayland.h"
+ 
++/* A nested or headless output may name no refresh rate */
++#define DEFAULT_REFRESH_MHZ 60000
++#define MHZ_PERIOD_MS 1000000
++
+ bool
+ output_get_tearing_allowance(struct output *output)
+ {
+@@ -76,6 +80,30 @@ output_get_tearing_allowance(struct output *output)
+ 	return view->force_tearing == LAB_STATE_ENABLED;
+ }
+ 
++static int
++handle_refused_commit(void *data)
++{
++	struct output *output = data;
++	wlr_output_schedule_frame(output->wlr_output);
++	return 0;
++}
++
++/*
++ * The display goes on showing the last frame, and only new damage would ask
++ * for another: wlr_output->needs_frame stays set, which silences whatever else
++ * asks through it. Tried again a refresh later, however long the refusal lasts
++ */
++static void
++output_retry_commit(struct output *output)
++{
++	int refresh_mhz = output->wlr_output->refresh;
++	if (refresh_mhz <= 0) {
++		refresh_mhz = DEFAULT_REFRESH_MHZ;
++	}
++	wl_event_source_timer_update(output->refused_commit,
++		MHZ_PERIOD_MS / refresh_mhz + 1);
++}
++
+ static void
+ output_apply_gamma(struct output *output)
+ {
+@@ -101,6 +129,7 @@ output_apply_gamma(struct output *output)
+ 
+ 	if (!lab_wlr_scene_output_commit(scene_output, &pending)) {
+ 		wlr_gamma_control_v1_send_failed_and_destroy(gamma_control);
++		output_retry_commit(output);
+ 	}
+ 
+ 	wlr_output_state_finish(&pending);
+@@ -152,7 +181,9 @@ output_frame_notify(struct wl_listener *listener, void *data)
+ 
+ 		pending->tearing_page_flip = output_get_tearing_allowance(output);
+ 
+-		lab_wlr_scene_output_commit(scene_output, pending);
++		if (!lab_wlr_scene_output_commit(scene_output, pending)) {
++			output_retry_commit(output);
++		}
+ 	}
+ 
+ 	struct timespec now = { 0 };
+@@ -169,6 +200,7 @@ output_destroy_notify(struct wl_listener *listener, void *data)
+ 	regions_evacuate_output(output);
+ 	regions_destroy(seat, &output->regions);
+ 	output_planes_finish(output);
++	wl_event_source_remove(output->refused_commit);
+ 	if (seat->overlay.active.output == output) {
+ 		overlay_hide(seat);
+ 	}
+@@ -480,6 +512,8 @@ new_output_notify(struct wl_listener *listener, void *data)
+ 	output->server = server;
+ 	output_state_init(output);
+ 	output_planes_init(output);
++	output->refused_commit = wl_event_loop_add_timer(server->wl_event_loop,
++		handle_refused_commit, output);
+ 
+ 	wl_list_insert(&server->outputs, &output->link);
+ 
+-- 
+2.56.1
+

@@ -1793,3 +1793,17 @@ driver of the same day. Debian's libdrm in both.
 - mpv keeps linear `P010`: libdrm's `drmModeFormatModifierBlobIterNext()` shifts an `int` over a
   64-bit mask, and `YUV420_10BIT` is format 43 of plane 33's 45. With one line changed there its
   list is the kernel's on all six planes.
+
+## 2026-12-24 — a capture that never answers: not reproduced, no commit refused
+
+6.18.71 `0+local`, a forced 1920x1080 screen, labwc to `0009`. The check that hung three times in
+about ten starts earlier in the day is the 4K HEVC bands clip in Chromium, one capture once it is on
+its plane.
+
+- 6 starts of that check: right each time, no commit of labwc's refused, by a kprobe on
+  `drm_mode_atomic_ioctl`.
+- A capture every 50 ms while the video goes on and off its plane twice a second: 599 of 599
+  answered with a window of ours, 2,171 of 2,171 in four Chromium starts, no ioctl of labwc's
+  refused as busy.
+- What stops the capture is unknown. A refused commit would (`patches/labwc/0010`), but none was
+  seen here.

@@ -987,10 +987,6 @@ to probe:
       `wlr-randr` off and on before each stream: 17 of 18 live at 23.5 to 35.4 new pictures a
       second, one at 0.2, no commit refused in any. Left: that one stream, and `0831` in an
       installed kernel.
-- [ ] **labwc commits again after a refused commit**: on the H313, after one nonblocking commit
-      failed with `Device or resource busy`, labwc made no further nonblocking commit in the 5 s the
-      trace ran on, and the stream it was capturing stayed black. One refused frame should cost one
-      frame.
 - [ ] **A new session starts without waiting on the last one** (Low): on the M20 (6.18.68-1) a
       session restart came up 92 s late, the old user manager waiting 90 s on BlueZ's `mpris-proxy`.
       It loses a SIGTERM sent before its main loop runs, 3 of 20 at 10 to 20 ms after its start (the

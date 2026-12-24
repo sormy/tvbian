@@ -8,3 +8,4 @@ labwc/0006-output-a-video-alone-on-the-display-the-composition-off.patch
 labwc/0007-output-tell-a-video-that-a-plane-takes-it-in-10-bits.patch
 labwc/0008-output-a-video-partly-off-the-screen-stays-on-its-plane-cropped.patch
 labwc/0009-Destroy-xdg_popups-when-its-parent-is-destroyed.patch
+labwc/0010-output-ask-for-another-frame-after-a-refused-commit.patch

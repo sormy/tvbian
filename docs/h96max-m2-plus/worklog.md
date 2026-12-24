@@ -1081,3 +1081,20 @@ MPP 1.1.0's `osal/mpp_soc.c`, the `rk3528` entry, against `patches/ffmpeg/`; not
 - Wrong turn: the first next2 entry unpacked only `linux-image`'s modules, not the `tvb-*-modules`
   packages. No Wi-Fi driver, so no network, and the released `tvb-base` has no trial guard: the box
   sat unreachable until a power cycle. With the module packages it came up at once.
+
+## 2026-12-24 — a commit refused on purpose: the screen stood, and with labwc `0010` loses a frame
+
+6.1.172. `drmModeAtomicCommit` preloaded into labwc answers `EBUSY` to a real commit, tests left
+alone. A window of ours shows an `NV12` video on a plane over a page that draws nothing, a picture
+on each frame callback; the kernel's flip events are counted.
+
+| labwc            | Longest gap, none refused | One refused, 10 times | 300 refused in a row       |
+| ---------------- | ------------------------- | --------------------- | -------------------------- |
+| main, to `0009`  | 17 ms                     | 1506 to 1509 ms       | one try, then none in 15 s |
+| the same, `0010` | 17 ms                     | 33 ms, each time      | 54 tries a second          |
+
+- The 1.5 s is where the test stops waiting. In a first run, where it changed one pixel of the page
+  in place of taking the video away, the screen did not come back at all in 41 s.
+- 300 refused in a row cost labwc 11 % of a core, the video alone 13 %. It plays on after them.
+- By reading: `wlr_output_update_needs_frame()` returns at once while `needs_frame` is set, and only
+  a commit that succeeds clears it. A video's commit, a capture and the cursor all ask through it.
