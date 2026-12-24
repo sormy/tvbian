@@ -14,10 +14,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       high speed; the pins parked low with `vcc_sd` off 100 ms; `vcc_sd` off 200 s with PA1's pad
       high; an SoC reset; SDCLK free of low-power gating, DAT0 waited for up to 100 ms (CLKENA
       `0x1`, UHS_REG `0x1`, busy at every check, while the Wi-Fi's switch releases in 1 ms). Only a
-      power cut clears it. The SD bank's `VCCIO2_POC` reads `0x120` (`VCCIO2_VD` set) at every step
-      of the switch and in U-Boot with `vccio_sd`'s select low or high; banks 1 and 3 read VD clear.
-      Next: which voltage VD reports, from a bank of known voltage; then whether `vccio_sd` reaches
-      the SD bank at all; then what the Mac does. Details and logs: `docs/h96max-3518/worklog.md`.
+      power cut clears it. The SD bank's voltage-detect bit (`VCCIO2_VD`) stays set, read as the 3.3
+      V side, through the kernel's switch and in U-Boot with `vccio_sd`'s select pin (GPIO4 PB6)
+      driven low and high, read back on the pad; the eMMC's and Wi-Fi's 1.8 V banks read it clear.
+      Unknown: whether `vccio_sd`'s output follows PB6, whether it feeds the SD bank, or whether VD
+      is not live. Next: VD while the JC1S5 runs SDR104 (👤 a card swap); then what the Mac does.
+      Details and logs: `docs/h96max-3518/worklog.md`.
 
 ## High
 
