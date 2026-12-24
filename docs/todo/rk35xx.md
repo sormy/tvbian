@@ -25,23 +25,17 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       (2026-12-23). The goal: the faulting window off and the master quiesced (DMA stop, standby,
       AXI reset inside the VO idle request), the IOMMU force-reset even when its stall fails, and
       the VOP back with no modeset.
-- [ ] **A card that fails the 1.8 V switch hangs the 3518's SD boot: no fallback to high speed**:
-      the slot runs UHS, but nothing recovers a card that cannot switch. With the factory's
-      `sd-uhs-*`, the SH64G held DAT0 after CMD11 in 7 of 7 cold boots on 7.3.10, on released
-      6.1.172, and on stock's Android 14 alike; ten-plus `vcc_sd` power cycles of 10 ms to 1 s never
-      revived it, and a fallback patch retrying at high speed only made the hang 24 s slower. The
-      slot itself does UHS: the JC1S5 runs SDR104 at 148.5 MHz there (2026-12-23), and the SH64G
-      switches in a host's USB reader (92.5 MB/s). The owner suspects the driver: after the failed
-      switch the core's power cycle never turns `vcc_sd` off, later ones hold it off 4 ms, and every
-      cycle leaves the SD pins pulled up to 3.3 V, which can feed the card. A dw_mmc recovery that
-      parks the pins low with `vcc_sd` off 100 ms changed nothing (7.3.11, 2026-12-23): with
-      `dyndbg`, the switch fails at 1.733 s, `vcc_sd` (`regulator-fixed`, GPIO4 PA1 active low) is
-      cut by each of five cycles, and the card still holds DAT0 and ignores CMD8 after each. The
-      card stays latched through 200 s with PA1's pad read high and the bus pulled down, and through
-      an SoC reset; only a power cut at the strip clears it. The factory tree names the same two
-      rails. So no driver can reset the card; the socket's VDD is unmeasured, as the owner declined
-      the meter. What remains is a decision: keep UHS, which the JC1S5 runs, or drop it so no card
-      can latch. Details and logs: `docs/h96max-3518/worklog.md`.
+- [ ] **Unsolved: our `dw_mmc` path leaves the SH64G latched after a failed UHS switch; the Mac
+      reads it**: with the factory's `sd-uhs-*`, the 3518's SD boot hangs on that card (7 of 7 cold
+      boots on 7.3.10, on released 6.1.172, and on stock's Android 14), while the JC1S5 runs SDR104
+      at 148.5 MHz in the same slot and the SH64G switches in a host's USB reader (92.5 MB/s). After
+      CMD11 the card holds DAT0 low and never releases it. Tried, none recovered it: `vcc_sd` power
+      cycles of 10 ms to 1 s; a retry at high speed (the hang 24 s slower); the SD pins parked low
+      with `vcc_sd` off 100 ms (7.3.11); `vcc_sd` off for 200 s with PA1's pad read high and the bus
+      parked; an SoC reset. Only a power cut at the strip clears it. Next: the clock the card gets
+      at 1.8 V, as `dw_mci_setup_bus()` restarts it with low-power gating on mid-switch; then the
+      switch sequence against the SD spec and the JC1S5's; then what the Mac does. Details and logs:
+      `docs/h96max-3518/worklog.md`.
 - [ ] **The RK3528 Cluster refuses a downscale past its read rate, not past a fixed 8x**: on the M2
       Plus, 6.1.172 (VOP 498 MHz, DDR 786 MHz), 4K AFBC of a clip that compresses well underruns on
       Cluster0 (POST_BUF_EMPTY) past 2,799 source px/µs, 5.62 a VOP clock (2026-12-23, 12 s plays):
