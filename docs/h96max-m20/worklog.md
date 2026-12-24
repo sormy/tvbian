@@ -3578,3 +3578,36 @@ trips; the half gains are what trips 20 °C apart would derive.
   to 582 s, then 4.8 and 1.2 to the end, the page playing, the box at 84 °C. No kernel line in the
   run. The kernel lacks `0101` to `0103`, and the load is a looped VP9 clip: likely the VP9 stall
   they fix, to be seen on 6.18.71 with them. The heat after 600 s is a lighter load's.
+
+## 2026-12-23 — VP9 waits for a free CAPTURE buffer, and FFmpeg's wrapper is what stops
+
+- **The first reading was wrong.** The input gate counts every ready CAPTURE buffer as free
+  (`esparser.c:376`), a shown reference the client queued back included, so a draft held such
+  buffers out of the ready queue by `hold_capture_buf`, as HEVC does. The noex debug run on 618d
+  showed no reference waiting in the queue: the draft would have changed nothing, and was dropped.
+- **What the log showed:** noex packs five frames into a packet, four hidden. At the fifth, all 20
+  CAPTURE buffers were in use: 6 hidden references and 3 shown ones with the decoder, 11 with
+  FFmpeg, whose threads queue frames between decoder and muxer. The frame was dropped, and the clip
+  stopped.
+- **`0103`:** a frame with no free buffer leaves its header parsed and waits; a CAPTURE buffer
+  queued back, or a hidden frame's buffer given back, decodes it from a work item. Nothing is
+  scheduled once the block is quiesced, by a flag under its own spinlock, since quiesce runs under
+  `hw_lock` and must not take the codec's lock.
+- **On 618e:** 13 waits in a noex run, each woken by the next buffer. `vp9_v4l2m2m` still stops noex
+  at picture 146 of 313 every run, plain8 at 46 to 259 of 600, eight at 35 to 62: while the decoder
+  waits, sending and receiving both return `EAGAIN`, which FFmpeg's wrapper calls "Internal bug,
+  should not have happened". A client feeding and taking as the queues allow decodes noex 313 of
+  313, plain8 and eight 600 of 600, every picture right by software's MD5s.
+- **Picture 147 is ordinary:** an inter frame on slots 6, 1 and 5, right after a superframe of four
+  hidden frames; no key frame, no shown existing frame. The slots first hold eight distinct pictures
+  at frame 30, so a full reference set alone is not the cause.
+- **plain8's 259 pictures were not handed out twice:** the runs set no frame limit, the clip holds
+  600, and the check compares the first 180.
+- **618e's whole suite passed:** the 720p reproducer 40 of 40; through our VA driver 8 of 8, one at
+  a time and 16 ahead 900 of 900, the whole file 1914 of 1914; the flag-0 clips and six captures
+  right twice; c2-00's size step 20 of 20 with no picture lost, where 5 in 60 were lost before
+  `0101` to `0103`; MPEG-2, H.264 and HEVC as before. The boot's journal holds no throttling, no
+  `No dst buffer`, no page dump, no missed header, no oops, no SCPI timeout.
+- **FFmpeg's stop reaches a player:** Fuseamp decodes through `*_v4l2m2m` on the M20, and every
+  decode path we ship plays what the VA driver plays, so the wrapper's `EAGAIN` on both queues is
+  High, fixed in both FFmpegs.
