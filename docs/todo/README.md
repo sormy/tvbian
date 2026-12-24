@@ -105,14 +105,14 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
 - [ ] **Every kernel cools as its vendor's does** (High; the owner's word, 2026-12-23: the
       translator and the kernels are fixed): the stock kernels of the 3518D and the Tanix TX1
       default to `power_allocator` (`stock/*/kernel-config.txt`), and every factory tree carries its
-      power budget. `sunxi64` and `meson64` build neither it nor the energy model; `rk35xx` builds
-      both and defaults to `step_wise`. The governor leaves a cooling device without an energy model
-      uncooled, and two GPUs had none: the H616 translation dropped the vendor's power model
-      (`dynamic-coefficient` 750), and the RK3528's vendor tree gives its GPU only a `power-model`
-      (724), which 6.1's devfreq cooling does not budget. Fixed in the translator and the RK3528's
-      base, each kernel defaulting to `power_allocator`, in builds under test. `meson64` goes first,
-      for the M20. Next for the others: one load run a family on each governor, the frames shown
-      beside the temperature, before the defaults are committed.
+      power budget. `meson64` builds it and the energy model and defaults to it; `sunxi64` and
+      `rk35xx` build both and default to `step_wise`. The governor leaves a cooling device without
+      an energy model uncooled, and two GPUs had none: the H616 translation dropped the vendor's
+      power model (`dynamic-coefficient` 750), and the RK3528's vendor tree gives its GPU only a
+      `power-model` (724), which 6.1's devfreq cooling does not budget. Fixed in the translator and
+      the RK3528's base, each kernel defaulting to `power_allocator`, in builds under test.
+      `meson64` goes first, for the M20. Next for the others: one load run a family on each
+      governor, the frames shown beside the temperature, before the defaults are committed.
 - [ ] **`display.py` takes the display from a running session**: on the M2 Plus (7.3.9, 2026-12-17),
       in a session started by greetd's autologin, `systemctl stop greetd` left labwc running in the
       user's login session, so `display_free` ran its checks beside it: every writeback commit
