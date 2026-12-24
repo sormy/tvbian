@@ -1667,15 +1667,18 @@ back.
   that many µs, each wait a ring line.
 - With 600000 µs, past the 500 ms job timeout: every run hung, five of five.
 
-| Runs              | Timeouts | Waits held | MMU command inside the hung job |
-| ----------------- | -------- | ---------- | ------------------------------- |
-| hold 600000 µs, 5 | 5        | 2          | none                            |
-| hold 0, 4         | 4        | 0          | none                            |
+| Runs              | Timeouts | Waits held | MMU commands inside the hung job |
+| ----------------- | -------- | ---------- | -------------------------------- |
+| hold 600000 µs, 5 | 5        | 2          | 0 in each                        |
+| hold 0, 4         | 4        | 0          | 2, 2, 10, 0                      |
 
 - The two waits: `hold-600000-3` at 0xa004000, 10.6 ms, 2,253 ms before the dump; `hold-600000-5` at
   0xa1fe000, 5.1 ms, 581 ms before it. Each time the flush went out as slot 0's job ended, no slot
   busy.
-- So the hold works, and the hang comes without any flush under a running fragment job.
+- So the hold works, and six of the nine hung with no MMU command inside the hung job, all five
+  hold-on runs among them: a flush under the running fragment job isn't needed for the hang.
+- Common to all nine: one geometry job with 2–11 flushes inside, 61–85 ms long, right before the
+  hung fragment job.
 - Wrong turn: the first dump printed every ring entry with a code from 0x101 up as a job line, so a
   hold printed as `js 0 done`. Checked on all nine blocks: each `js 0 done` has its submit with the
   same head, apart from the two waits above.
