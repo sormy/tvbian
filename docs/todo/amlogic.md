@@ -31,6 +31,14 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
+- [ ] **meson-vdec's VP9 shows a hidden frame by a header in its own superframe right**: eight-ins,
+      eight.ivf with a one-byte show-existing header after each of its 287 hidden frames in the same
+      superframe, as our VA driver sends YouTube's VP9, came out 832 and 826 of 887 pictures, the
+      first wrong at 57 and 38, all packets taken, the kernel silent (6.18.71 with meson-codecs
+      `0103`, 2026-12-23, a client feeding and taking as the queues allow). Unknown: whether the
+      missing pictures are the added ones, and whether the rest are right but shifted. Next: one
+      run's sums aligned against software's, one with the module's debug lines, and the same headers
+      in packets of their own.
 - [ ] **VP9 with hidden frames plays to its end through FFmpeg's `v4l2m2m` on the M20**: while
       meson-vdec waits for a free CAPTURE buffer, sending and receiving both return `EAGAIN`, and
       the wrapper stops with "Internal bug, should not have happened": `vp9_v4l2m2m` ends noex at
