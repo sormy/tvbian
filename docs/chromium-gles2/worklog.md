@@ -1187,3 +1187,35 @@
   the test's own quick switches between normal and full screen at its start: 3 of 5 starts on the M2
   Plus, 0 of 20 started any ordinary way. Minimised by the browser's button or the taskbar and
   brought back by the taskbar, a video is on its plane again each time (the 3518D).
+
+## 2026-12-24: a video that waits for its page's redraw, five builds, none kept
+
+- YouTube's glow, two 110x75 canvases stretched large, redraws the page 15 times a second. The M2
+  Plus (6.1.172, 3840x2160), a copy of that page with a 4K60 film in a window: 24 to 27 shown a
+  second, 52 to 54 without the glow.
+- It is the tie, not the load: 52 to 54 too while another program keeps the GPU as busy (70 to 82 %
+  against 74) off the screen. The display's next commit waits for the redraw's GPU jobs, the video's
+  picture with it; Chromium allows two frames in flight and counts one as done when the pictures of
+  the one before have come back.
+- Tried, three plays each, means. b: labwc keeps its unfinished composition off the display while a
+  video plays on a plane, and commits the video alone. a: the page's new picture waits for its fence
+  as well. Buffers are Chromium's page buffers, one more than the frames in flight.
+
+| labwc       | Chromium                            | Shown | Redraw finished, median and 90 % | Redraws composited |
+| ----------- | ----------------------------------- | ----- | -------------------------------- | ------------------ |
+| as released | 3 buffers, as released              | 25.4  | 58 and 82 ms                     | 14.3 a second      |
+| b           | 3 buffers                           | 30.2  | 72 and 120 ms                    | 11.3               |
+| a and b     | 3 buffers                           | 24.2  | 53 and 84 ms                     | 11.6               |
+| b           | 5 buffers                           | 36.7  | 136 and 233 ms                   | 6.7                |
+| a and b     | 5 buffers                           | 30.6  | 54 and 92 ms                     | 12.2               |
+| as released | 3 buffers, the last series          | 26.9  | 57 and 78 ms                     | 14.5               |
+| a and b     | 5 in flight, while a buffer is free | 25.8  | 56 and 88 ms                     | 12.1               |
+
+- The lesson: what lets the video pass also lets the redraws pile up in the GPU's queue, or lands
+  them later or in fewer steps. What is left is the redraw's own cost.
+- That cost, not cut: Chromium draws the scaled canvases into a picture of their own first, for any
+  2D scale over two or more layers. Without that pass 32.2 are shown, but the picture differs, by up
+  to 10 of 255 inside and one pixel row at the edge.
+- Wrong turns: a first count of the display's steps, 47 with b, held repeated pictures; and with a
+  limit of one second on b's wait the video would have stopped with the desktop. A fence held open
+  for 5 s: the video goes on with b, everything stands as released.
