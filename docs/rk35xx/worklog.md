@@ -691,3 +691,15 @@ On the 3518D, tvbian-desktop's reproducer: an unshipped Chromium and VA driver b
 - A session restart then timed out the stall and paging-disable requests (status 0x10b), and every
   attach failed with -16, 22 times: the planes off, the screen dark, a reboot needed. The reorder
   alone does not recover the VOP; its outstanding reads have to stop first.
+
+- Recovery written, not built or run. The vendor RK3528 tree gives the VOP no `resets` and no
+  `power-domains`, and `rockchip_vop2_reg.c` sets `dma_stop` for no VOP2: `vop2_disable`'s AXI
+  reset, meant for an IOMMU fault, is a no-op here, and `rockchip_pmu_idle_request` has no domain. A
+  dtxpy `fix` on `rockchip,rk3528-vop` adds `PD_VO` and `SRST_ARESETN_VOP`, `SRST_HRESETN_VOP` as
+  `axi`, `ahb`; every RK3528 tree regenerated, each gaining only those three lines. The IOMMU stays
+  out of the domain: `rockchip_pmu_set_idle_request` sets only the domain's PMU bit.
+  `drm-rockchip-vop2-rk3528-reset-after-an-iommu-fault` (checkpatch `--strict` clean): on a fault a
+  work, under `ovl_lock`, turns off the cluster windows with `afbc_enable`, waits a frame, then
+  pulses the AXI reset inside the idle request. Both, with the reorder, are in the export
+  `build/tmp/vop-f/fault`, a copy of `3658a768`: re-export from HEAD before building.
+- On the way, `73381259` regenerated three upstream trees left stale by `fa3ce44e`.

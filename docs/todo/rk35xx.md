@@ -22,9 +22,16 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       INT_CLEAR. With INT_CLEAR first, the faults stay served and the display fed (one
       POST_BUF_EMPTY), but the VOP faults on without end, over a million in minutes, with no window
       on a bad address, and the stall still times out at the CRTC's disable: -16, a reboot
-      (2026-12-23). The goal: the faulting window off and the master quiesced (DMA stop, standby,
-      AXI reset inside the VO idle request), the IOMMU force-reset even when its stall fails, and
-      the VOP back with no modeset.
+      (2026-12-23). The goal: the faulting window off and the master quiesced, and the VOP back with
+      no modeset. The vendor tree gives the VOP no reset and no power domain, so `vop2_disable`'s
+      AXI reset has never run here, and RK3528 sets no `dma_stop`. Written, not built (export
+      `build/tmp/vop-f/fault`): the reorder; `drm-rockchip-vop2-rk3528-reset-after-an-iommu-fault`
+      (on a fault, AFBC windows off, a frame, then the AXI reset inside the VO idle request; refuses
+      without reset or domain); and a dtxpy `fix` giving the VOP `PD_VO` and its AXI and AHB resets.
+      Next: build it, then on the 3518D by `--kernel=` and `--tree=`: PD_VO stays on through DPMS, a
+      session restart, 10 min idle and suspend; the reproducer twice in one boot, each recovering
+      with no -16; the storm's CPU cost. The idle request panics if the VOP doesn't drain in 10 ms:
+      journal synced, pstore read, a panic stops the run.
 - [ ] **Unsolved: our `dw_mmc` path leaves the SH64G latched after a failed UHS switch; the Mac
       reads it**: with the factory's `sd-uhs-*`, the 3518's SD boot hangs on that card (7 of 7 cold
       boots on 7.3.10, on released 6.1.172, and on stock's Android 14), while the JC1S5 runs SDR104
