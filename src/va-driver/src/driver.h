@@ -337,6 +337,8 @@ struct backend {
 
 struct driver {
     pthread_mutex_t lock;
+    /* the client's node of the GPU that takes the pictures; -1 where it opened none */
+    int render_fd;
     const struct backend *backend;
     /* the backend's offers, narrowed by its init to what this SoC takes */
     const struct offer *offers;

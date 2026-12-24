@@ -6,6 +6,7 @@
 #include <sys/ioctl.h>
 
 #include <linux/dma-buf.h>
+#include <va/va_drmcommon.h>
 
 #include "driver.h"
 #include "settings.h"
@@ -835,6 +836,8 @@ VA_INIT_NAME(VA_MAJOR_VERSION, VA_MINOR_VERSION)(VADriverContextP ctx)
     if (!drv)
         return VA_STATUS_ERROR_ALLOCATION_FAILED;
     drv->decoding = VAProfileNone;
+    const struct drm_state *drm = ctx->drm_state;
+    drv->render_fd = drm ? drm->fd : -1;
     drv->backend = backend_open(drv);
     if (!drv->backend) {
         free(drv);

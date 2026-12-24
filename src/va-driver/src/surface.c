@@ -514,7 +514,7 @@ static uint32_t fourcc_for_gpu(VADriverContextP ctx, unsigned rt_format)
     if (fourcc != VA_FOURCC_P010 || !drm || drm->fd < 0)
         return fourcc;
     if (ten_bit == UNASKED)
-        ten_bit = gpu_reads(drm->fd, DRM_FORMAT_P010) ? READS : READS_NOT;
+        ten_bit = gpu_takes(drm->fd, DRM_FORMAT_P010, DRM_FORMAT_MOD_LINEAR) ? READS : READS_NOT;
     return ten_bit == READS ? fourcc : VA_FOURCC_NV12;
 }
 

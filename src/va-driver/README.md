@@ -178,12 +178,13 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   hangs the S905L3.
 - **AFBC for a client that lists no modifier:** `TVB_VA_AFBC=1`, or `afbc=1` in
   `/etc/tvb-va-driver.conf` for every client, makes every 8-bit H.264, HEVC and VP9 decode larger
-  than 1080p AFBC whatever the client listed: up to 1080p memory carries it linear, the GPUs here
-  cannot draw AFBC, and a display may have no plane for a small player or a second video; the
-  package sets it for Chromium, whose 4K60 needs it: the request backend's CAPTURE, and MPP's
-  `MPP_FRAME_FBC_AFBC_V2`, not for H.264, whose 4K30 linear drops none in Chromium on the 3518D,
-  decoded into the surfaces in place, laid out from MPP's own sizing when the surface is made. A
-  client that reads pictures on the CPU is refused under it. While
+  than 1080p AFBC whatever the client listed, on the request backend a 10-bit one too where the
+  GPU's driver takes P010 so (`gbm_device_get_format_modifier_plane_count`, asked once): up to 1080p
+  memory carries it linear, the GPUs here cannot draw AFBC, and a display may have no plane for a
+  small player or a second video; the package sets it for Chromium, whose 4K60 needs it: the request
+  backend's CAPTURE, and MPP's `MPP_FRAME_FBC_AFBC_V2`, not for H.264, whose 4K30 linear drops none
+  in Chromium on the 3518D, decoded into the surfaces in place, laid out from MPP's own sizing when
+  the surface is made. A client that reads pictures on the CPU is refused under it. While
   `$XDG_RUNTIME_DIR/tvb-screen-captured` exists, as labwc keeps it during a screen capture, a new
   decoder writes linear instead: the GPU composites a capture, and cannot read AFBC.
 - **A video no plane shows goes on linear**, for a client that starts another decoder where one
@@ -212,8 +213,8 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   is refused. The other codecs run on cores without the scaler. Neither FFmpeg nor the browsers ask
   for it.
 - **4K through a client:** on `sunxi-h616` WebKit plays linear 8-bit 4K VP9 and HEVC at 24 fps, the
-  pictures in Cedrus's buffers end to end; linear P010 at 4K about 8 fps, which AFBC, only for a
-  client that lists the modifier and only on Panfrost, may carry. On Lima AFBC pays on a display
+  pictures in Cedrus's buffers end to end; linear P010 at 4K about 8 fps. In AFBC Chromium shows 30
+  of 4K30 and 40 to 49 of 4K60 in 10 bits (the H313, 2026-12-24). On Lima AFBC pays on a display
   plane alone.
 - **How clients reach it:** FFmpeg picks no hardware itself: a program asks for a decoder by name
   (`h264_rkmpp`) or opens a hwaccel device (`vaapi`, `v4l2request`). Firefox opens VA-API only.
