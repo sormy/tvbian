@@ -49,7 +49,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       491x276 (7.83x), 3,340 at 486x273 (7.9x); at 2256x1504 clean to 486x273. The VOP pre-scales it
       by 4 vertically, reading 540 of its 2160 lines: about 1,003 source px/µs clean, 1,014 not. A
       `labwc` that counts a video's source pixels puts linear 4K on an Esmart down to 8x. Next: the
-      same with a video decoding; then a refusal by that rate, beside the Cluster's.
+      same with a video decoding; then a refusal by that rate, beside the Cluster's. Past it, on the
+      3518D with a local 6.1.172 carrying the AFBC read-rate refusal at 4K60, linear NV12 3840x2160
+      shown at 480x270 (8x) comes out striped, every line the same source line, by the VOP's own
+      writeback, with either `labwc` (2026-12-23): a wrong picture, not only underruns. The released
+      kernel not yet checked.
 - [ ] **YouTube 2160p in a window on a 4K screen underruns below the read rate**: on the M2 Plus,
       6.1.172, 3840x2160 AFBC on Cluster0 at 767x431 on 4K60 underruns (POST_BUF_EMPTY), clean full
       screen (2026-12-23). It reads 2,598 px/µs, below the 2,765 a lone clip played clean, so memory
