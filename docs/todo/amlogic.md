@@ -32,14 +32,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 - [ ] **meson-vdec's VP9 shows a hidden frame by a header in its own superframe right**: eight-ins,
       eight.ivf with a one-byte show-existing header after each of its 287 hidden frames in the same
-      superframe, as our VA driver sends YouTube's VP9, came out 832 and 826 of 887 pictures, the
-      first wrong at 57 and 38, all packets taken, the kernel silent (6.18.71 with meson-codecs
-      `0103`, 2026-12-23, a client feeding and taking as the queues allow). Suspect, by reading:
-      eight.ivf already shows each hidden frame later, so the added header shows it first and the
-      later one shows a picture handed out, which `codec_vp9_show_existing_frame()` copies into a
-      free CAPTURE buffer and, with none free, drops without a word: 287 such copies, 55 and 61
-      pictures missing. Next: the aligned run, the missing pictures at those second shows; then
-      meson-codecs `0104`, a shown copy waits for a buffer as a new frame does.
+      superframe, as our VA driver sends YouTube's VP9. With meson-codecs `0104` (618f, 2026-12-24)
+      none is lost mid-stream (618e lost 43 and 51, every one a second show), but 4 of 5 runs lose
+      885 or 886, second shows, at the drain; by reading, a shown copy waiting for a CAPTURE buffer
+      when the drain sets `should_stop` is skipped by `codec_vp9_capture_work()`. Next: meson-codecs
+      `0105` (618g), eight-ins ×5 at 887/887.
 - [ ] **VP9 with hidden frames plays to its end through FFmpeg's `v4l2m2m` on the M20**: while
       meson-vdec waits for a free CAPTURE buffer, sending and receiving both return `EAGAIN`, and
       the wrapper stops with "Internal bug, should not have happened": `vp9_v4l2m2m` ends noex at
@@ -708,11 +705,13 @@ Read in the vendor's `vdin/` and matching the draft: the VPU `CLKB` gate, `req_e
 - 618e, eight-once, a losing run: no "waits for a CAPTURE buffer" for picture 599, and LAST went out
   empty about 1.1 s after the last activity, the length of the drain's EOS-wait timeout
   (`VDEC_INACTIVE_TIMEOUT_MS`, 1000 ms). Whether 599's header came is not logged yet.
-- Refuted: a header waiting for a CAPTURE buffer at STOP, skipped once `should_stop` is set (`0105`,
-  not applied). By reading, `should_stop` is set only once every packet is written, after STOP;
-  every wait before the loss resumed and delivered, and the provoked short runs (100 packets, the
-  last 16 at once, STOP straight after, the client idle 1.5 s or one picture each 150 ms) lost none,
-  16 to 28 pictures owed at STOP.
+- Refuted for eight-once: a header waiting for a CAPTURE buffer at STOP. By reading, `should_stop`
+  is set only once every packet is written, after STOP; every wait before the loss resumed and
+  delivered, and the provoked short runs (100 packets, the last 16 at once, STOP straight after, the
+  client idle 1.5 s or one picture each 150 ms) lost none, 16 to 28 pictures owed at STOP.
+- The hole is real for a header still waiting when `should_stop` is set: eight-ins on 618f lost
+  second shows at the drain, 4 of 5, the case `0105` closes by reading; eight-once's loss never
+  waited.
 - A lost header would match the mid-play loss above: the next probe says which.
 - Probes: `0106` logs where the EOS wait gives up, with the VIFIFO level; `0107` (`@debug`) the
   decoder's status, stream pointers and the codec's header and park counts as the drain ends.
