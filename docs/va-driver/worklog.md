@@ -1581,3 +1581,24 @@ Chromium in one layout from its start on the 3840x2160 desktop, 14 s, shown a se
 - Tried and dropped: the decoder's buffers mapped cached (`V4L2_MEMORY_FLAG_NON_COHERENT`), 1 to 2
   %.
 - Left: the copy itself, by decoding into the client's memory.
+
+## 2026-12-24: frames shown before their picture is in
+
+- The M2 Plus (6.1.172, Chromium in full screen), one clock over three logs by the buffer's inode:
+  the driver at a decode's submit and as its picture is in the buffer, labwc at the commit that
+  first shows the buffer.
+
+| Case                               | Shown | Before its picture | By at most |
+| ---------------------------------- | ----- | ------------------ | ---------- |
+| 4K60 HEVC, the 10-bit parts        | 1,332 | 609                | 108 ms     |
+| the same, the 8-bit parts, AFBC    | 1,946 | 0                  |            |
+| 10-bit 4K30 HEVC, 5 starts         | 395   | 8                  | 28 ms      |
+| the same, 6 seeks                  | 78    | 5                  | 105 ms     |
+| 4K60 HEVC and VP9, AFBC, 10 starts | 1,583 | 0                  |            |
+| the same, 12 seeks                 | 565   | 12                 | 27 ms      |
+
+- 588 of the 609 by more than a refresh. 596 were in buffers used before, so an older picture was
+  shown; 13 in new ones, and the check read dark green in 2 of 4 runs.
+- From submit to the buffer: 10 bits 131 ms median, 220 at most, as MPP's picture is taken and
+  narrowed at a later decode; 8-bit HEVC 19 and 137. In AFBC MPP writes in place, so those are the
+  driver's knowledge of it, not the write itself, and the 12 at seeks may have been whole.

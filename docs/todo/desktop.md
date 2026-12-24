@@ -124,14 +124,14 @@ The order to a desk worth announcing, each step done before the next:
       misreads the layouts of a plane of more than 32 formats: a new package, for the owner's word.
 - [ ] **A second video of the same size shows in Chromium** (Low): at 4K it stays blank while the
       first is on a plane (the 3518D, 2026-12-23).
-- [ ] **A 10-bit 4K video never shows a dark green moment** (Medium): in 4K60 that goes from 8 to 10
-      bits in one page the screen is green, all or half of it, in a 10-bit part or as it starts, in
-      1 to 2 plays of 3: memory nothing wrote (the 3518D, 6.1.172, 2026-12-24;
-      `live.picture.depth-change.4k`). Cause unknown. By reading, Chromium hands a frame on once its
-      decode is submitted and never syncs, and a 10-bit picture lands in the frame only after its
-      copy, 68 to 222 ms after a new frame was made. Next: each frame's submit, arrival and first
-      showing in one log. If shown before it arrives, it needs a write fence, whose maker is open:
-      the RGA gives one for its copy alone, which starts after the decode.
+- [ ] **A 10-bit 4K video is shown only once its picture is in** (Medium): in 4K60 HEVC that changes
+      to 10 bits, 609 of 1,332 frames went to the display before their picture was in the buffer, by
+      up to 108 ms: a frame's last picture shows instead, dark green in a buffer never used (the M2
+      Plus, 6.1.172, 2026-12-24, `docs/va-driver/worklog.md`; `live.picture.depth-change.4k`).
+      Chromium hands a frame on once its decode is submitted and never syncs, and a 10-bit picture
+      is copied in 131 ms later, median. Next: whether the driver can wait for its own copy in
+      `vaEndPicture` at the rate of today; else a write fence, whose maker is open, as the RGA gives
+      one for its copy alone. 10 bits written in place, with no copy, may end it.
 - [ ] **A drawn 4K video on the M20 is with its clock within 2 s** (Medium): 7 of 36 starts take
       longer, up to 5 s, filtered or half opaque, none ordinary or turned (6.18.71, 2026-12-24).
 - [ ] **A rotated video whole at a change of depth on the H313** (Medium): pictures of the earlier
