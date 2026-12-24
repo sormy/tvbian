@@ -139,7 +139,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] `tvb-install` from the generic image writes the box's whole tree: `dtx stock` on the eMMC,
       with the facts Linux reads (the radio's SDIO ID, `PIO_POW_VAL`, the Ethernet PHY's ID); a
       known box gets `tvb-<board>`. It saves stock's trees and boot package into the new system
-      before it overwrites them.
+      before it overwrites them. The card's FIT, 5.1 MiB, outgrows the eMMC's 4 MiB `uboot`
+      partition: the install spans the empty `trust` too, or the generator moves the rootfs start,
+      on the card and the eMMC alike.
 - [ ] Remote keymaps out of the kernel, as mainline's rc-core loads them: every tree's
       `linux,rc-map-name` is `rc-tvbian`, a default; `src/remote-mapper` writes each board's map as
       an `ir-keytable` TOML, which `tvb-<board>` installs with its `rc_maps.cfg` line; the keymap
