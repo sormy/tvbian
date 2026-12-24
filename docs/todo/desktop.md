@@ -398,13 +398,12 @@ decoder driver or in the VA driver.
       screen can tell (6.1.172, 2026-12-23).
 - [ ] **The desktop's video and sound run ahead of a page's scripts** (High): no process of the
       session may raise its priority, so labwc, PipeWire and what Chromium would put ahead run at
-      nice 0 beside the page's threads. YouTube 1080p60 on the H313, Chromium started in the
-      session's own group, five plays each (6.18.70, 2026-12-23): as shipped 32.1 shown a second,
-      with the limits raised 37.8, with labwc at -8 as well 40.1. Under a load on all cores 20 to 27
-      against 35. But labwc answers in 8 ms instead of 4 without its own -8, and the sound had
-      errors in 3 of 3 runs against 1 of 4. Next: the same with PipeWire in real time, which the
-      released H313 and M20 kernels refuse to all; then a limits file in `tvb-desktop`, for the
-      owner to see.
+      nice 0 beside the page's threads. YouTube 1080p60 on the H313, Chromium in the session's own
+      group (2026-12-23): as shipped 30.5 to 35.9 shown a second, with the limits raised and labwc
+      at -8 38.3 to 43.5. With PipeWire in real time, which its kernel allows from the next release,
+      sound errors in 0 of 14 runs against 5 of 10, and labwc answers in half the time. Open: with
+      all four cores loaded beside it the video's clock falls to 0.84 to 0.98, as shipped 0.98 to
+      1.00. Then a limits file and one line in `session.sh`, for the owner to see.
 - [ ] **The browser tests start a browser as the dock does** (High): `browser.py`, `youtube.py` and
       `desktop.py` start it over ssh or from a unit, outside the session's control group, so labwc
       and PipeWire had a group's share of the CPU against it. Every shown rate of a YouTube play up
