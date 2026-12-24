@@ -408,8 +408,13 @@ decoder driver or in the VA driver.
       beside YouTube's play, 3.9 on a like page without a decoder and 4.4 beside a local 4K60 clip.
       The glow is the cause: with its two canvases taken out of the page 36.4 are on screen, without
       an underrun, and Chromium's pixel jobs are busy 4 % in place of 52 to 61. The same redraw
-      takes 7.4 ms beside a 2256x1504 desktop, with 21.1 on screen and no underrun. Next: what a
-      redraw of the glow does, pass by pass, and what of it is waste; the glow stays.
+      takes 7.4 ms beside a 2256x1504 desktop, with 21.1 on screen and no underrun. The glow is two
+      110x75 canvases stretched, 15 redraws a second, each three pictures: the canvases into one of
+      their own, as Chromium does for any scaled element with two layers, that into the page's, and
+      labwc's copy. Without the first, 18.6 pixel jobs a second in place of 39.0, and 31.6 shown for
+      25.5, one run each. Next: whether the video, a synchronised child of Chromium's window, waits
+      for a page redraw the GPU hasn't finished; then the pass left out where the picture is the
+      same. The glow stays.
 - [ ] **The 4K60 tests play a clip as hard as a film** (Medium): decoded on the RK3528, our
       synthetic clip is 26 % of its linear size in AFBC, a 27 Mbit/s film 98 % (six places each,
       2026-12-23), so a check of rate, window size or bandwidth can pass where a film fails. Next: a
