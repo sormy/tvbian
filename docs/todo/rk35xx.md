@@ -2,6 +2,24 @@
 
 Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
 
+## Critical
+
+- [ ] **A VOP IOMMU page fault leaves the display underrunning until a reboot**: on the 3518D, the
+      released 6.1.172 with an unshipped Chromium and VA driver, twice in a few runs (2026-12-23,
+      21:09 and 21:18, a clean boot between). Cluster0, showing 4K AFBC YU08, read an iova outside
+      every buffer on screen, in a page mapped once and since unmapped (0x0fdcbe80, then 0x18bb1680;
+      valid bit clear). The IOMMU then stays faulted, status 0x10b (paging enabled, page fault
+      active, idle), and holds every VOP read: POST_BUF_EMPTY about 87,000 a second, nearly every
+      line, whatever is on screen. The fault IRQ came once the first time, 7,060 times in 1.2 s the
+      second, then stopped with the fault still active. At the CRTC's disable the stall and
+      paging-disable requests time out (status 0x00010b), the detach fails (`iommu.c:1969`), and
+      every later attach fails with -16 (EBUSY) until a reboot. The cause is unknown. A lead to
+      probe: `rk_pagefault_done`, like mainline 7.3's `rk_iommu_irq`, sends PAGE_FAULT_DONE before
+      INT_CLEAR, so a re-fault in between would be cleared unserved. Next: the IOMMU's STATUS,
+      INT_RAWSTAT, INT_STATUS and INT_MASK read while stuck. The goal: no fault leaves the IOMMU
+      stuck, a faulting window is taken off until the next commit, and the VOP recovers with no
+      modeset. Reached only with unshipped builds so far.
+
 ## High
 
 - [ ] **A card that fails the 1.8 V switch hangs the 3518's SD boot: no fallback to high speed**:
@@ -173,19 +191,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       screen, with no stripes or garbage.
 
 ## Low
-
-- [ ] **A VOP IOMMU page fault leaves the display underrunning until a modeset**: seen once on the
-      3518D, the released 6.1.172 with an unshipped Chromium and VA driver (2026-12-23). While a 4K
-      video switched between linear and AFBC, Cluster0 (3840x2160 YU08 AFBC from 0x019e8000, shown
-      at 2256x1269) read iova 0x0fdcbe80, outside every buffer on screen, in a page mapped once and
-      since unmapped (PTE 0x5c7e4006, valid bit clear). POST_BUF_EMPTY then ran about 87,000 a
-      second, on with Chromium closed and only Esmart windows left, until `labwc` restarted; the
-      IOMMU's attach then failed with -16 (EBUSY), as reported, the line not in the kept log.
-      Neither driver recovers: the vendor's fault handler only sends Rockchip's error event to its
-      own compositor, mainline registers none, and only the VOP's disable stops its DMA, detaches
-      the IOMMU and pulses its AXI reset. The goal: the fault handler stops the VP's DMA, drops the
-      faulting window, resets the IOMMU and the VOP's AXI inside the VO domain's idle request, and
-      re-arms at the next vblank, with no modeset. Closed by a run long enough to have caught it.
 
 - [ ] **The M2 Plus at 102 °C in a YouTube play**: 2160p60 in its window on 3840x2160, the released
       6.1.172 with the bundle (2026-12-23), lima about 80% busy. Its zone throttles at 110 °C and
