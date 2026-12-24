@@ -361,6 +361,15 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **meson-vdec's HEVC ends a resolution change with its LAST buffer while the client holds every
+      CAPTURE buffer**: `codec_hevc_signal_source_change()` only warns "No capture buffer available
+      for source change" and sends none, where `amvdec_dst_buf_done_empty_last()` lets the next
+      queued buffer carry it. By reading, not seen. Next: a 4K HEVC size step with the client
+      holding all its buffers at the step, through a client that takes as the queues allow.
+- [ ] **meson-vdec's stream-based HEVC waits for a CAPTURE buffer**: on GXBB, `codec_hevc_ops` gates
+      no job on a ready buffer, so a picture finding none aborts the session
+      (`codec_hevc_prepare_new_frame()`); GXLX2, G12 and SM1 start each picture's job only with one
+      (`codec_hevc_job_ready()`). By reading; no GXBB box to test it.
 - [ ] **The M20's VP9 decode fell tenfold at about 600 s into a looped play**: seen once,
       2026-12-23, on a local 6.18.71 build with the power_allocator tree (VP9 `0091` to `0100`,
       without `0101` to `0103`), a looped VP9 1080p60 clip full screen in Chromium: 37.9 decoded and
