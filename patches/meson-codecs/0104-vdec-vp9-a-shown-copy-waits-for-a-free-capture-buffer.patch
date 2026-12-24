@@ -1,0 +1,71 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 21:45:00 -0500
+Subject: [PATCH] media: meson: vdec: vp9: a shown copy waits for a free
+ CAPTURE buffer
+
+A frame that shows a picture the client already holds goes out as a
+copy in a CAPTURE buffer of its own. With none free, the packet was
+dropped without a word: a stream showing each hidden frame twice lost
+pictures where the client was slow to give buffers back.
+
+Leave the header parsed instead, as a new frame does, and copy the
+picture once a buffer comes back.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ruN a/vdec/codec_vp9.c b/vdec/codec_vp9.c
+--- a/vdec/codec_vp9.c
++++ b/vdec/codec_vp9.c
+@@ -497,7 +497,7 @@
+ 	bool decoded_none;
+ 	/* a frame's header was missed: pictures go out damaged until a key frame */
+ 	bool damaged;
+-	/* a header waits for a free CAPTURE buffer; capture_work decodes it */
++	/* a header waits for a free CAPTURE buffer; capture_work goes on with it */
+ 	bool capture_wait;
+ 	struct work_struct capture_work;
+ 	/* no capture_work once the block is quiesced, until it resumes */
+@@ -1440,6 +1440,7 @@
+ 	struct vb2_v4l2_buffer *copy;
+ 	struct vp9_frame *frame;
+ 
++	vp9->capture_wait = false;
+ 	/* the picture before it is done: the firmware reached this header */
+ 	if (vp9->cur_frame && vp9->cur_frame->show && !vp9->cur_frame->done)
+ 		codec_vp9_hand_out(sess, vp9->cur_frame);
+@@ -1460,12 +1461,15 @@
+ 		codec_vp9_drop_packet(sess);
+ 	} else {
+ 		copy = codec_vp9_take_capture(sess);
+-		if (copy) {
+-			amvdec_copy_picture(copy, frame->vbuf);
+-			amvdec_dst_buf_done(sess, copy, V4L2_FIELD_NONE, 0);
+-		} else {
+-			codec_vp9_drop_packet(sess);
++		if (!copy) {
++			/* the header waits; capture_work copies the picture */
++			pr_debug("copy waits for a CAPTURE buffer\n");
++			vp9->capture_wait = true;
++			vp9->decoded_none = true;
++			return;
+ 		}
++		amvdec_copy_picture(copy, frame->vbuf);
++		amvdec_dst_buf_done(sess, copy, V4L2_FIELD_NONE, 0);
+ 	}
+ 
+ 	vp9->decoded_none = true;
+@@ -2451,7 +2455,10 @@
+ 
+ 	mutex_lock(&vp9->lock);
+ 	if (vp9->capture_wait && !sess->should_stop) {
+-		codec_vp9_process_frame(sess);
++		if (vp9->rpm_param.p.show_existing_frame)
++			codec_vp9_show_existing_frame(sess);
++		else
++			codec_vp9_process_frame(sess);
+ 		codec_vp9_show_frame(sess);
+ 	}
+ 	mutex_unlock(&vp9->lock);
+-- 
+2.47.3
