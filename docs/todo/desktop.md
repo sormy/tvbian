@@ -517,12 +517,12 @@ decoder driver or in the VA driver.
       wants it so, the file can go: the package sets the rest.
 - [ ] **An animation begun while a page loads runs in Chromium** (Low): it stayed frozen in 11 of 16
       starts on the M2 Plus (2026-12-23); Debian's own build not tried.
-- [ ] **lima draws on after a `gp task error`** (High): three YouTube plays in Chromium on the M2
-      Plus (6.1.172) logged `gp task error int_state=0 status=2a` within five minutes, one an MMU
-      page fault half an hour before (2026-12-23). After the last one the kernel dropped all of
-      Chromium's drawing for the rest of the play. Not reproduced on demand; the cause is unknown.
-      Five that day, all in YouTube plays. The 3518D logged an MMU page fault twice that day, each
-      once in a whole `desktop.py` run, and went on drawing.
+- [ ] **Chromium's frames fit lima's tile heap** (Medium): a frame whose tile lists pass 16 MB,
+      Mesa's cap, loses its GP job: `gp task error int_state=0 status=2a`, `lima_heap_alloc()` out
+      of space. At 3840x2160 that is between 280 and 300 full-screen quads (the M2 Plus, 6.1.172,
+      2026-12-24). At 64 MB 300 and 600 draw right, 1100 still fail. That YouTube's errors, five on
+      2026-12-23, are this one is not measured. Next: Mesa asks for 64 MB; a kprobe on
+      `lima_heap_alloc` through some hours of YouTube.
 - [ ] **Panfrost on the H313 without a scheduler timeout** (Medium): `gpu sched timeout, js=0` in
       YouTube plays (6.18.70, 2026-12-23), about when the page goes full screen: a fragment job
       drawing the page with its glow is done by its own header, and the GPU never raises its

@@ -48,6 +48,7 @@ to `rockchip-linux/kernel` `develop-6.1`; `packages/kernel/rk35xx-next` applies 
 | `6.12/soc-rockchip-mmc-vendor-storage`                         | 6.12 only: vendor storage on the eMMC, as 6.1 reads it                                    |
 | `6.1/drm-lima-spurious-timeouts`                               | 6.1 only: upstream's check for a GPU job done while its timeout ran                       |
 | `6.1/drm-lima-increase-default-job-timeout-to-10s`             | 6.1 only: upstream's 10 s job limit, not 500 ms; imported as upstream wrote it            |
+| `6.1/drm-lima-remove-guilty-drm-sched-context-handling`        | 6.1 only, upstream `e721d1cc8101`: one GPU error ended all of a client's drawing          |
 | `mmc-dw-mmc-rockchip-per-host-inherit`                         | `static bool inherit` in `dw_mci_v2_execute_tuning()` — **not needed here**               |
 | `drm-dw-hdmi-guard-optional-cec-adapter-in-hpd-worker`         | the hotplug worker with no CEC adapter; Armbian `rk-6.1-rkr7.2`                           |
 | `net-stmmac-don-t-claim-iff-unicast-flt-without-address-regis` | a core without extra address registers falls back to promiscuous; Armbian                 |
