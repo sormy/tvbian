@@ -83,7 +83,7 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
         `tvb-rockchip-edge`), its footer names them for `apt install` in place of `<family>-next`;
         `release/plan.sh` reads the new `BOARD_KERNEL`; the release workflow's ccache keys are the
         four kernels'.
-      - The `tvb-edge` merge, prepared, waiting on two boots (2026-12-23): prepared in the export
+      - The `tvb-edge` merge, prepared, waiting on two boots (2026-12-23): in the export
         `build/tmp/fork-c/clean`, its `docs/tvb-edge/worklog.md` the hand-over. Step 4, the three
         recipes retired into `packages/kernel/edge`, is export commit `489ab6f`: the release guard
         and `./build.sh kernel edge` pass, its stubs checked, the packaging session has read it.
