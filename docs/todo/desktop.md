@@ -114,14 +114,13 @@ The order to a desk worth announcing, each step done before the next:
       last 4 lines are in the buffer, which decides between the VA driver and Cedrus.
 - [ ] **`picture.ten-bit` judges the H313's own writeback** (Low): it stretches the range, a plain
       grey of 20 reads 4 (2026-12-24). The check should compare with greys captured the same way.
-- [ ] **10-bit 4K at full rate in Chromium and mpv on the H313** (High): 2.5 to 10.5 shown a second
-      in Chromium, and mpv drops 265 and 316 of 600 at 4K60 (6.18.71, 2026-12-24). Memory is what
-      runs out, not the display, which never underruns: a linear 10-bit picture's buffer takes 42
-      MB, up to 208 of the decoder's allocations fail in a run and the box swaps. Compressed, with 0
-      failed, Chromium shows 42.6 to 49.1 at 4K60, short of 60 as in 8 bits, and 29.6 at 4K30, and
-      mpv drops none. Tested on the H313, waiting to land: Mesa `0003` and `0006`, wlroots `0006`
-      and `0013`, the VA driver, labwc `0007`. mpv's part also needs a one-line fix to libdrm, which
-      misreads the layouts of a plane of more than 32 formats: a new package, for the owner's word.
+- [ ] **10-bit 4K in mpv at full rate on the H313** (High): it plays linear P010 and drops 176 to
+      317 of 600 at 4K60, 0 to 151 of 300 at 4K30 (6.18.71, 2026-12-24). Memory runs out, not the
+      display: a picture's buffer takes 42 MB. In AFBC it drops none, with two changes held back
+      together: labwc `0007` offering AFBC to a video that starts as P010, and one line in libdrm,
+      which misreads the layouts of a plane of more than 32 formats. A libdrm of our own is a new
+      package: the owner's word. Both drafts and the patch for upstream are in
+      `build/tmp/desktop/h313-10bit/draft/`. Appendix below. Chromium has its 10 bits in AFBC.
 - [ ] **A second video of the same size shows in Chromium** (Low): at 4K it stays blank while the
       first is on a plane (the 3518D, 2026-12-23).
 - [ ] **A 10-bit 4K video is shown only once its picture is in** (Medium): in 4K60 HEVC that changes
@@ -1214,6 +1213,21 @@ having no driver for the VPU's VDIN loopback. Mainline VOP2 on next2 is unchecke
   null through VA, the session idle: H.264 43 fps, VP9 73, HEVC 91; with a paused 4K frame on the
   plane 41, 69 and 85. `h264_rkmpp` reads the same 43, so neither VA nor FFmpeg holds H.264 back:
   this clip is past the engine at 60 fps. VP9 has 9 fps of headroom with the plane busy.
+
+## Appendix: mpv's 10-bit 4K on the H313
+
+- Frames dropped after the first 3 s, linear P010, 6.18.71, a 1080p screen, 2026-12-24. Main at
+  `c672f502` and the set that gave Chromium AFBC by turns, four rounds, Debian's libdrm:
+
+| Clip              | Main                               | The set                            |
+| ----------------- | ---------------------------------- | ---------------------------------- |
+| VP9 4K30, of 300  | 151, 101, 55, 60, 94, 59, 116, 105 | 143, 134, 29, 20, 22, 143, 140, 69 |
+| HEVC 4K60, of 600 | 237, 235, 176, 300                 | 308, 241, 304, 214                 |
+
+- So a single play says little. Two single runs of the set dropped 85 of 300 at VP9 4K30, one with
+  labwc's change and one without, against 0, 43, 46 and 65 in main's: chance, not the change.
+- With labwc's change alone mpv is offered 8-bit AFBC only and stays on P010. With libdrm's too: 0
+  of 600, 0 of 600 and 0 of 300, one play each.
 
 ## Appendix: the cursor behind a client's GPU jobs
 

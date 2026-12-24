@@ -88,14 +88,15 @@ playback, not playback itself.
 | H.264         | 31   | 61     | 62      | 30     |
 | H.264 10-bit  | ➖   | 57     | 55      | ➖     |
 | HEVC Main     | 61   | 117    | 116     | 47     |
-| HEVC Main10   | 33   | 106    | 103     | 64 ¹   |
+| HEVC Main10   | 48 ² | 106    | 103     | 64 ¹   |
 | VP9 profile 0 | 43   | 76     | 85      | 58     |
-| VP9 profile 2 | 25   | 67     | ❓      | 75 ¹   |
+| VP9 profile 2 | 41 ² | 67     | ❓      | 75 ¹   |
 | VP8           | 45   | ➖     | ➖      | ➖     |
 | MPEG-4        | 32   | ➖     | ➖      | ➖     |
 | JPEG          | 28   | 66     | 64      | ❓     |
 
 1. Timed as 8-bit pictures, the S905L3's plain output for a 10-bit stream.
+2. Written linear, as P010. In AFBC 74 HEVC Main10 and 78 VP9 profile 2 pictures (2026-12-24).
 
 ## Hardware encode
 

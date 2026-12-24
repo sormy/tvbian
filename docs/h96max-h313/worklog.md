@@ -1761,3 +1761,35 @@ Box: H313, 6.18.71-tvb-sunxi64-debug entered by kexec, with only `panfrost.ko` s
 - Every long job ended by itself. The Cedrus faults are its shortage of memory for 42 MB pictures, a
   known matter by `tvbian-desktop`. Committed as `1471a0aa`; it builds in `meson64` too (rc 0, 1500
   jiffies at `HZ=300` in `panfrost_job_init`).
+
+## 2026-12-24 — 10-bit 4K in Chromium: memory ran out, not the display
+
+6.18.71 `0+local`, entered by kexec, a forced 1920x1080 screen. Synthetic clips, one play each.
+Before is main at `c672f502`; after is Mesa `0003` and `0006`, wlroots `0006` and `0013` and the VA
+driver of the same day. Debian's libdrm in both.
+
+| Clip      | Chromium shown a second, before | After | Its layout, before and after |
+| --------- | ------------------------------- | ----- | ---------------------------- |
+| HEVC 4K60 | 4.8                             | 41.2  | `P010`, then `YU10` in AFBC  |
+| VP9 4K60  | 17.1                            | 40.2  | `P010`, then `YU10` in AFBC  |
+| VP9 4K30  | 9.9                             | 29.9  | `P010`, then `YU10` in AFBC  |
+
+- Earlier runs of the day: 2.5 to 10.5 before; after, 42.6 to 49.1 at 4K60 and 29.6 to 30.0 at 4K30.
+- 8 bits, two plays each: HEVC 4K60 53.9 and 54.8 before, 46.3 and 54.7 after; VP9 45.8 and 43.4,
+  then 41.7 and 48.0. In an earlier run, three each, no difference either.
+- The wrong turn: linear scan-out was thought to starve the display, as on the Tanix. The TCON's
+  underrun count stayed 0 in every play, before too.
+- The cause: Cedrus's `P010` buffer is 42,119,168 bytes, the hidden AFBC reference in it. A run of
+  linear plays logged 44 and 208 failed allocations of that size, `failed to map scatterlist`,
+  timeouts and Cedrus page faults, with `kswapd0` the busiest thread. In AFBC the log is quiet.
+- The engine alone, to null, pictures a second: HEVC 47 to 49 linear and 73 to 75 in AFBC, VP9 41 to
+  42 and 78 to 79.
+- Chromium had linear pictures because Panfrost refused `P010` in AFBC with "rejecting image due to
+  invalid row stride" and its GPU process died, so the driver kept 10 bits linear.
+- After the change: quadrants right on the page and turned, HEVC and VP9; a change between 8 and 10
+  bits right four times of four, at 4K and 1080p.
+- `layouts.py`: Panfrost imports each layout of NV12 and P010 it says it takes, and draws no
+  compressed one. On Mesa's `drm-shim`, a pretended Mali-450 gives no false yes either.
+- mpv keeps linear `P010`: libdrm's `drmModeFormatModifierBlobIterNext()` shifts an `int` over a
+  64-bit mask, and `YUV420_10BIT` is format 43 of plane 33's 45. With one line changed there its
+  list is the kernel's on all six planes.
