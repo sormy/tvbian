@@ -530,16 +530,15 @@ decoder driver or in the VA driver.
       one past 500 ms, the longest 1088 ms, a normal one taking 10 to 20: in the window up to 801
       ms, as the play enters full screen up to 1027, and just after (6.18.71, 2026-12-24). The page
       stands still meanwhile. The GPU does not hang, and the kernel no longer cuts such a job:
-      Panfrost's limit is 5 s (`1471a0aa`, to send upstream), with 0 timeouts in 5 h 19 min. Three
-      plays read job by job show two kinds. One is a backlog: while nothing else on the page
-      changes, Chromium draws the glow behind the video for nobody, and Mesa keeps those draws in
-      one batch until the page next draws: 124 and 122 passes ran as 716 and 520 ms. The other, 859,
-      654 and 419 ms, follows at most one such pass: its cause is unknown. A clear of the whole
-      target that drops the draws before it, in Panfrost's driver, fits our own page
-      (`build/tmp/desktop/ytf/glowpage.html`; built, not run) but would miss most of YouTube's:
-      there the glow is cleared by a rectangle, which Mesa draws above the driver (seen on the M2
-      Plus). Next: what the second kind draws, by Mesa's decoder on one play; then where the glow's
-      draws can be dropped.
+      Panfrost's limit is 5 s (`1471a0aa`, to send upstream), with 0 timeouts in 5 h 19 min. Such a
+      job is the glow behind the video, drawn over and over for nobody: Chromium draws it first and
+      only then decides whether the page that shows it is drawn, and Mesa keeps the draws in one
+      batch until something reads them. Decoded in three more plays, all six jobs past 200 ms were
+      this: 786 ms held 114 passes, 748 ms 124, 219 ms 46. Dropping all but the last would save
+      about a third of Chromium's GPU time there. The GPU's clock, 504 to 600 MHz, is not the cause.
+      A patch in Panfrost's driver that drops draws before a clear (built, tried) caught 15 and 24
+      small ones a play and none of these, as the driver is not asked for the clear between them.
+      Next: Chromium skips the glow's pass where it skips its page, which serves `lima` too.
 - [ ] **Chromium draws no pass its page never reads** (Medium): it draws a page's helper passes even
       in frames that skip the page's own pass, their only reader, and the GPU driver gathers them in
       one open job. On YouTube at 1080p every Chromium job over some 80 ms was such a pile, up to
