@@ -688,8 +688,9 @@ Read in the vendor's `vdin/` and matching the draft: the VPU `CLKB` gate, `req_e
   second shows at the drain, 4 of 5; with `0105` (618g) 887/887 in 5 of 5. Eight-once's loss never
   waited.
 - A lost header would match the mid-play loss above: the next probe says which.
-- Probes: `0106` logs where the EOS wait gives up, with the VIFIFO level; `0107` (`@debug`) the
-  decoder's status, stream pointers and the codec's header and park counts as the drain ends.
+- Probes, not committed: `0110` logs where the EOS wait gives up, with the VIFIFO level; `0111`
+  (`@debug`) the decoder's status, stream pointers and the codec's header and park counts as the
+  drain ends.
 
 ## Appendix: LibreELEC's `amvdec`, measured
 
