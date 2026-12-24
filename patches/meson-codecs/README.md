@@ -110,6 +110,7 @@ in-tree: `patches/linux/tvbian/amlogic/` `0002` puts meson-sm1-codecs's decoder 
 | `0102` | VP9 tries each free CAPTURE buffer once                                    |
 | `0103` | VP9 waits for a free CAPTURE buffer                                        |
 | `0104` | VP9 waits for one to show a held picture again too                         |
+| `0105` | a VP9 drain decodes the header waiting for a CAPTURE buffer                |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |

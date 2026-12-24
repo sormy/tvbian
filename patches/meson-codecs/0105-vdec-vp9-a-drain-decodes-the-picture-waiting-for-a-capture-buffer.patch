@@ -1,0 +1,62 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 23:10:00 -0500
+Subject: [PATCH] media: meson: vdec: vp9: a drain decodes the picture
+ waiting for a CAPTURE buffer
+
+A header that waits for a free CAPTURE buffer, a new frame or the copy
+of a picture shown again, resumes when one is queued, but not once a
+drain has set should_stop. A stream ending in hidden frames' second
+shows lost the last of them at STOP when the client was slow with
+buffers.
+
+Let it resume while the drain's end-of-stream sequence is queued, so
+the picture goes out ahead of LAST.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ruN a/vdec/codec_vp9.c b/vdec/codec_vp9.c
+--- a/vdec/codec_vp9.c
++++ b/vdec/codec_vp9.c
+@@ -499,6 +499,8 @@
+ 	bool damaged;
+ 	/* a header waits for a free CAPTURE buffer; capture_work goes on with it */
+ 	bool capture_wait;
++	/* a drain's EOS is in: a waiting header still decodes ahead of it */
++	bool eos_queued;
+ 	struct work_struct capture_work;
+ 	/* no capture_work once the block is quiesced, until it resumes */
+ 	spinlock_t capture_lock;
+@@ -712,6 +714,7 @@
+ 	}
+ 	WRITE_ONCE(vp9->hidden_num, 0);
+ 	vp9->capture_wait = false;
++	vp9->eos_queued = false;
+ 	/* the frames are gone; do not leave dangling pointers to them */
+ 	vp9->prev_frame = NULL;
+ 	vp9->cur_frame = NULL;
+@@ -1415,7 +1418,15 @@
+ 
+ static void codec_vp9_eos_queued(struct amvdec_session *sess)
+ {
++	struct codec_vp9 *vp9 = sess->priv;
++
+ 	codec_vp9_input_queued(sess, 0);
++	if (!vp9)
++		return;
++	mutex_lock(&vp9->lock);
++	vp9->eos_queued = true;
++	mutex_unlock(&vp9->lock);
++	codec_vp9_wake_capture(vp9);
+ }
+ 
+ /* a packet that shows no picture leaves with its timestamp */
+@@ -2454,7 +2465,7 @@
+ 	struct amvdec_session *sess = vp9->sess;
+ 
+ 	mutex_lock(&vp9->lock);
+-	if (vp9->capture_wait && !sess->should_stop) {
++	if (vp9->capture_wait && (!sess->should_stop || vp9->eos_queued)) {
+ 		if (vp9->rpm_param.p.show_existing_frame)
+ 			codec_vp9_show_existing_frame(sess);
+ 		else
