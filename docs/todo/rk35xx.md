@@ -28,10 +28,14 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       slot itself does UHS: the JC1S5 runs SDR104 at 148.5 MHz there (2026-12-23), and the SH64G
       switches in a host's USB reader (92.5 MB/s). The owner suspects the driver: after the failed
       switch the core's power cycle never turns `vcc_sd` off, later ones hold it off 4 ms, and every
-      cycle leaves the SD pins pulled up to 3.3 V, which can feed the card. Next: a recovery in
-      dw_mmc that drives the SD pins low (their GPIO state) with `vcc_sd` off for 100 ms, then
-      retries at high speed; if the SH64G still stays silent, the socket's VDD measured through
-      u-boot's E1 toggles. Details and logs: `docs/h96max-3518/worklog.md`.
+      cycle leaves the SD pins pulled up to 3.3 V, which can feed the card. A dw_mmc recovery that
+      parks the pins low with `vcc_sd` off 100 ms changed nothing (7.3.11, 2026-12-23): with
+      `dyndbg`, the switch fails at 1.733 s, `vcc_sd` (`regulator-fixed`, GPIO4 PA1 active low) is
+      cut by each of five cycles, and the card still holds DAT0 and ignores CMD8 after each. 👤
+      Next: with the card latched by a UHS boot and stopped in U-Boot, the socket's VDD (pin 4)
+      metered while `gpio set E1` and `gpio clear E1` toggle it. If VDD stays up, the board powers
+      the slot around `vcc_sd`, and no driver can reset a card there. Details and logs:
+      `docs/h96max-3518/worklog.md`.
 - [ ] **The RK3528 Cluster refuses a downscale past its read rate, not past a fixed 8x**: on the M2
       Plus, 6.1.172 (VOP 498 MHz, DDR 786 MHz), 4K AFBC of a clip that compresses well underruns on
       Cluster0 (POST_BUF_EMPTY) past 2,799 source px/µs, 5.62 a VOP clock (2026-12-23, 12 s plays):
