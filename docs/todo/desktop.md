@@ -130,6 +130,8 @@ The order to a desk worth announcing, each step done before the next:
       `live.picture.depth-change.4k`). Cause unknown. Chromium exports each surface before its first
       decode. Next: whether the green picture's surface was ever delivered, by the driver's log; one
       nothing wrote is never to be reported done.
+- [ ] **A drawn 4K video on the M20 is with its clock within 2 s** (Medium): 7 of 36 starts take
+      longer, up to 5 s, filtered or half opaque, none ordinary or turned (6.18.71, 2026-12-24).
 - [ ] **A rotated video whole at a change of depth on the H313** (Medium): pictures of the earlier
       part come back, 8 and 10 bits alternating 9 times for the 5 wanted, 3 of 3 (6.18.71, HEAD
       74da65a0, 2026-12-24).
