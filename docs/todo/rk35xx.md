@@ -93,8 +93,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       21%, the page at 10 frames a second. On 6.1.172 with the read-rate patch at 5552 (2026-12-23),
       every refusal came at 700x394 while the page settled, and the video returned to AFBC on
       Cluster0 at 767x431: underruns in 13 of 101 s and 6 of 76 s, against 37 of 111 and 33 of 89 on
-      the released kernel, 20 to 23 s of them at 700x394. Next: the desktop's GPU load cut, then the
-      same window.
+      the released kernel, 20 to 23 s of them at 700x394. The page's glow is the load: with today's
+      packages at 3840x2160 it underran in 2 to 9 of 17 s, 8 to 13 shown a second; its two blurred
+      canvases taken out, none, 36.4 shown, Chromium's GPU jobs 4% busy against 52 to 61%; beside a
+      2256x1504 desktop with the glow, none, 21.1 shown (2026-12-23). The glow's cost is cut in user
+      space (`desktop.md`). Next, the kernel's part: whether the DMC holds DDR at its top rate
+      through the play, as the vendor never raises it for the VOP (appendix).
 
 ## Medium
 
