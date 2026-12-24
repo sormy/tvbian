@@ -45,15 +45,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       full input queue holds the packet back. Next: `0080`, which waits there, in both FFmpegs, the
       three clips whole against their MD5s, and Chromium's V4L2 decoder with the same clips.
 - [ ] **meson-vdec's H.264 breaks single pictures in some plays**: on the M20, a 1080p30 clip with 3
-      B pictures (x264 veryfast) comes out 150 of 150 with pictures 62, 68, 72, 106 and 110 broken,
-      each alone, in 6 of 40 runs on released 6.18.70 by kexec at `cma=768M`, 0 of 30 by a plain
-      boot at 512M, 2 of 14 on 6.18.71 with the VP9 series (2026-12-23); no kernel line. Nothing
-      after a broken picture is wrong, so likely not a reference: perhaps the picture's own buffer
-      written again or handed out early. Not VP9's missed header: H.264 decodes each packet by its
-      given size on GXLX2 (`codec_h264_g12a.c:795`). All five are B pictures nothing refers to, 25.6
-      to 26.3 kB, inside their never-broken neighbours' range; pictures 58 to 60, references among
-      them, broke once. Next: the five's decode order and the CAPTURE buffer each lands in, and
-      whether kexec or `cma=` makes the difference, 40 runs a side.
+      B pictures (x264 veryfast) comes out with pictures 62, 68, 72, 106 and 110 broken, each alone,
+      in 6 of 40 runs on released 6.18.70 by kexec at `cma=768M` (2026-12-23). `0111` fixes one bug
+      that breaks B pictures: one that waited for a CAPTURE buffer lost its reference marking. That
+      one breaks three pictures of four from there on, so whether it is this one is not known. Next:
+      40 runs of the clip on a kernel with `0111`.
 - [ ] **meson-vdec's HEVC loses a picture early in some plays**: on the M20, HEVC's clip lost its
       6th or 14th picture, the rest right, in 0 of 40 runs on released 6.18.70 by kexec, 1 of 30 by
       a plain boot, 1 of 12 on 6.18.71 with the VP9 series (2026-12-23); no kernel line. HEVC

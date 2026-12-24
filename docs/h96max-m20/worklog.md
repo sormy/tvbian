@@ -3869,3 +3869,27 @@ sha256 2a7512aa).
   `meson-codecs/0105`.
 - Left: eight-once's rare lost last picture, 3 of 19 full runs on 618e, 0 of 10 on 618f and 618g; a
   Low todo, closed by 40 full runs without a loss. FFmpeg's `0080` waits for its runs.
+
+## 2026-12-24 — H.264 loses the reference marking of a picture that waited
+
+- An x264 veryfast 1080p clip of 150 pictures, 3 B pictures, through `h264_v4l2m2m` on 618g by kexec
+  at `cma=768M`, a probe module of the same H.264 code: 10 of 40 runs broken, from one picture
+  between 112 and 124 to the end, the B pictures alone, all 68 macroblock rows. Runs that break at
+  the same picture are byte-identical.
+- Refuted by the trace: a picture finished early (every one ended with status 0x2 at the last
+  macroblock), handed out before its writes landed (waiting for the pipelines, 6 of 20 broken), a
+  byte count short (by 8 in good and bad runs alike).
+- In all 16 traced bad runs the first broken picture is the one decoded after the first reference
+  that waited for a CAPTURE buffer. `SLICE_HEAD_DONE` stored `pic_marking` only for a picture begun
+  at once; one begun from QBUF was finished with the marking before it.
+- A reader slowed to 25 ms a picture did not show it on 618g's module, 0 of 10. A client that gives
+  a buffer back only once the decoder stands still, from its nth picture on, n 16 to 31, does:
+
+| Module, by build ID     | Places that broke a picture |
+| ----------------------- | --------------------------- |
+| 618g's, `0e5ac0a0`      | 4 of 16: 16, 20, 24 and 28  |
+| with `0111`, `01f0952b` | 0 of 16                     |
+| 618g's again            | the same 4 of 16            |
+
+- With `0111` as well: 40 soak runs, the four-slice clip and a 4K clip, 60 pictures each, none
+  broken.

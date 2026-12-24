@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 24 Dec 2026 04:26:30 -0500
+Subject: [PATCH] media: meson: vdec: h264 multi: a picture that waited keeps
+ its marking
+
+A picture whose slice header arrives with no CAPTURE buffer free waits
+for one and is begun from the client's QBUF. Its reference marking was
+stored only when it began at once, so it was finished with the marking
+of the picture before it: a P picture's memory management commands were
+lost, the DPB kept the wrong references, and the B pictures after it
+predicted from them. Every picture that waited lost it, so a client slow
+to give buffers back broke three pictures of four.
+
+Store the marking once the picture before it is finished.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ vdec/codec_h264_g12a.c | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/vdec/codec_h264_g12a.c b/vdec/codec_h264_g12a.c
+index a0f4658..e9779f7 100644
+--- a/vdec/codec_h264_g12a.c
++++ b/vdec/codec_h264_g12a.c
+@@ -1856,12 +1856,13 @@ static irqreturn_t codec_h264_multi_threaded_isr(struct amvdec_session *sess)
+ 			if (!ret)
+ 				h264->pic_done_pending = true;
+ 		}
++		/* kept for a picture still waiting for its CAPTURE buffer too */
++		if (!ret && !picture.first_mb_in_slice)
++			h264->pic_marking = marking;
+ 		if (!ret) {
+ 			operation = "process picture";
+ 			ret = codec_h264_multi_process_picture(sess, &picture);
+ 		}
+-		if (!ret && !picture.first_mb_in_slice)
+-			h264->pic_marking = marking;
+ 		if (ret == -ENOBUFS) {
+ 			dev_dbg(sess->core->dev,
+ 				"H.264 picture waits for capture: frame_num=%u first_mb=%u active=%u pic_done_pending=%u\n",
+-- 
+2.56.1
+
