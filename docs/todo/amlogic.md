@@ -101,6 +101,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **7.3 carries 6.18's decoder fixes**: `meson64-next`'s `meson-codecs` series stops at `0091`,
+      while 6.18's carries `0092` to `0105` (VP9) and `0111` (H.264's reference marking of a picture
+      that waited for a buffer, on the same code as `0057` and `0084`). Each is ported onto 7.3's
+      driver and tested there on the M20, in the kernel `meson64-next` merges into.
 - [ ] **A 4096x2304 picture on VD1**: meson DRM takes no framebuffer past 3840x2160
       (`mode_config.max_width`/`max_height`, `meson_drv.c:288`, one limit for every plane), so a
       4096x2304 HEVC clip, which the decoder plays, gets no plane on the M20 and drops heavily
