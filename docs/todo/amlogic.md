@@ -31,6 +31,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
+- [ ] **VP9 with hidden frames plays to its end through FFmpeg's `v4l2m2m` on the M20**: while
+      meson-vdec waits for a free CAPTURE buffer, sending and receiving both return `EAGAIN`, and
+      the wrapper stops with "Internal bug, should not have happened": `vp9_v4l2m2m` ends noex at
+      picture 146 of 313 every run, plain8 at 46 to 259 of 600, eight at 35 to 62 (6.18.71 with
+      meson-codecs `0103`, 2026-12-23). A client feeding and taking as the queues allow decodes all
+      of them right. Fuseamp decodes through `*_v4l2m2m`, and `video.py`'s `meson` engine too. Next:
+      why both return `EAGAIN` in `v4l2_m2m_dec.c`'s `receive_frame`, fixed in our FFmpeg.
 - [ ] **meson-vdec's H.264 breaks single pictures in some plays**: on the M20, a 1080p30 clip with 3
       B pictures (x264 veryfast) comes out 150 of 150 with pictures 62, 68, 72, 106 and 110 broken,
       each alone, in 6 of 40 runs on released 6.18.70 by kexec at `cma=768M`, 0 of 30 by a plain
@@ -56,14 +63,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       references don't explain it all. Unexplained. Next: the page and the clip on the hidden-frame
       fix's kernel; whether meson-vdec handles an inter frame of a new size predicting from
       references of the old one, as YouTube steps its size up mid-stream.
-- [ ] **meson-vdec's VP9 decodes a stream with hidden frames to its end**: meson-codecs `0092` keeps
-      a hidden frame while it is a reference, and the clips with them come out right, but stop
-      through `vp9_v4l2m2m` on 6.18.71 with `0092` to `0102` (build 618d, 2026-12-23, five runs
-      each): noex after 41 of 180 pictures four times and 33 once, plain8 after 33 to 37, eight
-      after 37. The module's debug lines over one noex run show why: a packet of five hidden frames
-      meets all 20 CAPTURE buffers in use, 6 hidden references and 3 shown ones with the decoder, 11
-      with FFmpeg, and the fifth frame is dropped where it should wait. Next: meson-codecs `0103`, a
-      frame waits for a free buffer, the three clips to their end against their MD5s.
 - [ ] **meson-vdec's VP9 shows an existing frame**: `codec_vp9_show_existing_frame()` only logs, and
       `codec_vp9_process_frame()` goes on as for a new frame: it takes a CAPTURE buffer and starts a
       decode with no slice data (read 2026-12-23, not yet run). A stateful decoder hands out the
@@ -356,10 +355,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       playing and the kernel silent. A repeat on the same build passed 1,166 s without it. Closed by
       three 1800 s runs on `618e` that keep their rate: seen once in two runs, three clean ones
       leave one chance in eight it was missed.
-- [ ] **meson-vdec's VP9 lost the last picture before a size step once**: the c2-00 clip came out
-      812 of 813 pictures in one of ten runs through `vp9_v4l2m2m`, the picture before the step
-      missing, on 6.18.71 with meson-codecs `0092` to `0102` (build 618d, 2026-12-23); the other
-      nine were whole. Closed by a run long enough to have caught it.
 - [ ] **meson-vdec's VP9 takes its whole workspace from CMA at each start**: `codec_vp9_start()`
       allocates 28.6 MiB contiguous (`SIZE_WORKSPACE`, 24 motion-vector buffers sized for 4K) for
       every session. On the M20 one start of five YouTube plays logged
