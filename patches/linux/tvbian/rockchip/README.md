@@ -71,7 +71,6 @@ A row naming Armbian's or LibreELEC's patch points at `../../armbian/rockchip/` 
 | `cpufreq-rockchip-pvtm.patch`                              | CPU OPPs at the chip's PVTM bin                                                                                 |
 | `opp-leave-a-table-outliving-its-user-as-new.patch`        | OPP: a table outliving its user keeps no current OPP nor enabled supply; Lima loads again                       |
 | `bluetooth-hci-h4-aic8800-bdaddr.patch`                    | The AIC8800's BT at Wi-Fi's + 1                                                                                 |
-| `drm-lima-devfreq-cooling-energy-model.patch`              | GPU throttled by the power allocator                                                                            |
 | `drm-lima-leave-the-gpu-out-of-reset-at-shutdown.patch`    | Lima: the GPU out of reset at shutdown, for a kernel kexec'd into that knows no GPU reset                       |
 | `drm-rk3528.patch`                                         | VOP2, HDMI, PHY                                                                                                 |
 | `drm-dw-hdmi-dblclk.patch`                                 | dw-hdmi takes 480i/576i on opt-in                                                                               |
@@ -272,7 +271,7 @@ from the series order and confirmed when the patch is prepared.
 - IOMMU: `iommu-rockchip-reset-a-bank-stuck-on-a-fault`, `iommu-rockchip-attach-only` with
   `dt-bindings-rockchip-iommu-dlr`
 - Power, clocks, devfreq: `devfreq-skip-suspended-device`, `devfreq-rockchip-dfi-ddr3`,
-  `drm-lima-devfreq-cooling-energy-model`, `regulator-pwm-reach-the-requested-minimum`
+  `regulator-pwm-reach-the-requested-minimum`
 - Sound: `asoc-hdmi-codec-jack-type`, `asoc-simple-card-link-jacks`, `asoc-rockchip-sai-tdm-lanes`,
   `asoc-rockchip-sai-12k-24k`
 - RK3528 blocks mainline already describes: `arm64-dts-rk3528-reboot-mode`,

@@ -17,6 +17,7 @@ folders.
 | `drm-lima-do-not-handle-a-GP-MMU-fault-as-an-out-of-heap-condition`    | an MMU fault not taken for heap exhaustion     | Armbian `sunxi`      |
 | `drm-lima-cancel-a-pending-heap-recovery-in-the-timeout-handler`       | no heap recovery on a reset core               | Armbian `sunxi`      |
 | `drm-lima-do-not-use-the-scheduler-entity-when-saving-an-error-task`   | an error task's name from the task             | Armbian `sunxi`      |
+| `drm-lima-devfreq-cooling-energy-model`                                | the GPU a power actor for the power allocator  | ours                 |
 | `general-dw-wdt-1`, `-2`, `-4` to `-7`                                 | the watchdog's reset held across suspend       | Armbian `rockchip64` |
 | `general-pl330-04-bigger-mcode-buffer`, `-06-fix-buffer-underruns`     | cyclic DMA without underruns                   | Armbian `rockchip64` |
 | `7.3/general-pl330-01`, `-02`, `-05`                                   | periodic and interleaved transfers, runtime PM | Armbian `rockchip64` |

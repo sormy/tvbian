@@ -57,7 +57,7 @@ linux/tvbian/rockchip/devfreq-rk3528-dmc-hold-rate-quirk.patch
 linux/tvbian/rockchip/thermal-rk3528.patch
 linux/tvbian/rockchip/cpufreq-rockchip-pvtm.patch
 linux/tvbian/rockchip/opp-leave-a-table-outliving-its-user-as-new.patch
-linux/tvbian/rockchip/drm-lima-devfreq-cooling-energy-model.patch
+linux/tvbian/common/drm-lima-devfreq-cooling-energy-model.patch
 linux/tvbian/rockchip/drm-lima-leave-the-gpu-out-of-reset-at-shutdown.patch
 linux/tvbian/rockchip/drm-rk3528.patch
 linux/tvbian/rockchip/drm-dw-hdmi-dblclk.patch
