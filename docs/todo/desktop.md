@@ -165,9 +165,11 @@ The order to a desk worth announcing, each step done before the next:
       frames after 3 s, 52 to 114 with the copy (6.18.70, 2026-12-23), HEVC and VP9 none. The
       decoder makes 25 a second of that clip; the plane's reads probably slow it further. By
       reading, the stock driver decodes into 32x32-tiled references, ours into linear ones, and a 4K
-      picture takes the firmware 32 ms of the 33.3 there are (7.3.8). Next: the same clip with tiled
-      references by a probe module, then references in the decoder's own memory beside a linear
-      picture.
+      picture takes the firmware 32 ms of the 33.3 there are (7.3.8). With tiled references a
+      picture takes 31.3 ms for 36.0, the decode right, but the display can't take tiles (6.18.71,
+      2026-12-24). Next: tiled references of the decoder's own beside a linear picture by its double
+      write, some 34.7 by estimate, and the next packet copied in while a picture decodes; or the
+      compressed mode HEVC and VP9 use.
 - [ ] **Composited BT.709 video in its own colours on the M20** (Low): drawn by the GPU, pure red
       comes out as 231, on the video plane as 253 (2026-12-23), as if by BT.601's coefficients.
 - [ ] **Chromium's HEVC back on its plane after a screenshot on the M20** (Low): it stays drawn by
