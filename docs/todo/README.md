@@ -37,12 +37,13 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       | 4K60 on the M20 | `meson-codecs/0091`, in on 6.18 and 7.3; `cma=768M` in its board package | `tvb-va-driver`, labwc, wlroots, mpv: in |
       | VP9 on the M20, YouTube's too | `meson-codecs/0092` to `0094`, `0096` to `0100` in on 6.18; `0101` and `0102` too; 7.3 to come | `tvb-va-driver`: in; its show-existing header to come |
 
-| The M20 cool in a play | the vendor's `power_allocator` numbers, to come: it switched itself off
-at 110 °C | none | | Real-time priority under systemd | `CONFIG_RT_GROUP_SCHED` off in `meson64`,
-`sunxi64`, `rk35xx-next2` and `tvb-edge`, as `rk35xx` has it | none | | No black beside a video | |
-A 4K video in a small window on the RK3528 | the read-rate refusal for AFBC alone, to come | labwc
-`0001` by the source's size: in | VOP2's line-buffer check, in on 6.1, 6.12 and 7.3 | none | | Video
-in Chromium | none | `chromium-gles2`, Mesa, `tvb-va-driver`, labwc and wlroots |
+| The M20 cool in a play | `power_allocator` with the vendor's numbers: 83 to 87 °C over 30 minutes,
+100 in 4 before; to come in `meson64` | none | | Real-time priority under systemd |
+`CONFIG_RT_GROUP_SCHED` off in `meson64`, `sunxi64`, `rk35xx-next2` and `tvb-edge`, as `rk35xx` has
+it | none | | No black beside a video | | A 4K video in a small window on the RK3528 | the read-rate
+refusal for AFBC alone, to come | labwc `0001` by the source's size: in | VOP2's line-buffer check,
+in on 6.1, 6.12 and 7.3 | none | | Video in Chromium | none | `chromium-gles2`, Mesa,
+`tvb-va-driver`, labwc and wlroots |
 
 - [ ] **Two mainline kernels for every family, named as other distributions name theirs** (owner's
       decision, 2026-12-17):
