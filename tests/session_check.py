@@ -492,8 +492,13 @@ class Live:
         self.forces_planes = FORCED_PLANES in found
 
     def command(self, cmd: list[str]) -> list[str]:
+        """The program in the session's control group, as the dock starts one: a thread's nice
+        counts only within its group."""
+        group = Path(f"/proc/{self.pid}/cgroup").read_text().strip().removeprefix("0::")
+        join = f'echo $$ >/sys/fs/cgroup{group}/cgroup.procs && exec "$@"'
         settings = [f"{k}={v}" for k, v in self.env.items()]
-        return ["runuser", "-u", self.user, "--", "env"] + settings + cmd
+        as_user = ["runuser", "-u", self.user, "--", "env", *settings]
+        return ["sh", "-c", join, "sh", *as_user, *cmd]
 
     def run(self, cmd: list[str]) -> tuple[int, str]:
         return run(self.command(cmd))

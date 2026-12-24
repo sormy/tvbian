@@ -503,7 +503,7 @@ class Server(ThreadingHTTPServer):
         self.keys_wanted: set[str] = set()
         self.reported_at: dict[str, float] = {}
         # the logged-in desktop the browsers open in, on its real screen; None: a headless labwc
-        self.screen: dict[str, str] | None = None
+        self.screen: Session | None = None
         super().__init__(("127.0.0.1", 0), partial(Handler, directory=str(root)))
         threading.Thread(target=self.serve_forever, daemon=True).start()
 
@@ -726,25 +726,50 @@ def desktop_hidden(user: str) -> str:
     return f"{user} is not logged in: the screen shows {DISPLAY_MANAGER}'s login"
 
 
-def desktop_session(user: str) -> dict[str, str] | None:
-    """The user's labwc on a real screen, unlocked, as its own programs see it; None without one."""
+@dataclass
+class Session:
+    """The user's desktop: its labwc, and the environment labwc gives a program it starts."""
+
+    labwc: int
+    env: dict[str, str]
+
+    def command(self, user: str, env: dict[str, str], program: list[str]) -> list[str]:
+        """The program started as the dock starts one, in the session's control group: a thread's
+        nice counts only within its group, and Chromium's renderer stays where it was started."""
+        join = f'echo $$ >/sys/fs/cgroup{control_group(self.labwc)}/cgroup.procs && exec "$@"'
+        variables = [f"{k}={v}" for k, v in {**self.env, **env}.items()]
+        as_user = ["runuser", "-u", user, "--", "env", "-i", *variables]
+        return ["sh", "-c", join, "sh", *as_user, *program]
+
+
+def control_group(pid: int) -> str:
+    return Path(f"/proc/{pid}/cgroup").read_text().strip().removeprefix("0::")
+
+
+def renderers_outside(session: Session) -> list[str]:
+    """The control groups of Chromium's renderers other than the session's."""
+    listing = subprocess.run(["pgrep", "-f", "type=renderer"], capture_output=True, text=True)
+    groups = {control_group(int(pid)) for pid in listing.stdout.split()}
+    return sorted(groups - {control_group(session.labwc)})
+
+
+def desktop_session(user: str) -> Session | None:
+    """The user's labwc on a real screen, unlocked; None without one."""
     if desktop_locked(user):
         return None
-    listing = subprocess.run(["pgrep", "-x", "-u", user, "labwc"], capture_output=True, text=True)
-    for pid in listing.stdout.split():
-        environ = Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
-        env = dict(e.decode(errors="replace").split("=", 1) for e in environ if b"=" in e)
-        runtime = env.get("XDG_RUNTIME_DIR")
-        if not runtime or env.get("WLR_BACKENDS") == "headless":
+    listing = subprocess.run(["pgrep", "-u", user], capture_output=True, text=True)
+    for pid in map(int, listing.stdout.split()):
+        try:
+            environ = Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
+        except OSError:
             continue
-        sockets = sorted(Path(runtime).glob("wayland-[0-9]"))
-        if sockets:
-            bus = env.get("DBUS_SESSION_BUS_ADDRESS", f"unix:path={runtime}/bus")
-            return {
-                "XDG_RUNTIME_DIR": runtime,
-                "WAYLAND_DISPLAY": sockets[0].name,
-                "DBUS_SESSION_BUS_ADDRESS": bus,
-            }
+        env = dict(e.decode(errors="replace").split("=", 1) for e in environ if b"=" in e)
+        labwc = env.get("LABWC_PID", "")
+        if not labwc or not Path(f"/proc/{labwc}").exists():
+            continue
+        # Xwayland's socket is its own
+        if "WAYLAND_SOCKET" not in env and env.get("WLR_BACKENDS") != "headless":
+            return Session(int(labwc), env)
     return None
 
 
@@ -784,7 +809,7 @@ def open_page(
     until it reports (or until() holds) or the time runs out."""
     url = f"http://127.0.0.1:{server.port}/{page}?{urlencode({'tag': tag, **query})}"
     if server.screen:
-        env = {**browser.env, **server.screen, "HOME": f"/home/{user}"}
+        env = {**server.screen.env, **browser.env}
     else:
         runtime = home / f"runtime-{tag}"
         runtime.mkdir(mode=0o700)
@@ -797,11 +822,12 @@ def open_page(
     # --demote ranks decoders down after the profile ranks its own, to try another
     shell = f'[ -f {VA_PROFILE} ] && . {VA_PROFILE}; [ -z "$TVB_DEMOTE" ] || '
     shell += 'export GST_PLUGIN_FEATURE_RANK="$GST_PLUGIN_FEATURE_RANK,$TVB_DEMOTE"; exec "$@"'
-    command = ["runuser", "-u", user, "--", "env", "-u", "DBUS_SESSION_BUS_ADDRESS"]
-    command += [f"{k}={v}" for k, v in env.items()]
     if server.screen:
-        command += ["sh", "-c", shell, "sh", *browser.command, url]
+        program = ["sh", "-c", shell, "sh", *browser.command, url]
+        command = server.screen.command(user, env, program)
     else:
+        command = ["runuser", "-u", user, "--", "env", "-u", "DBUS_SESSION_BUS_ADDRESS"]
+        command += [f"{k}={v}" for k, v in env.items()]
         command += ["sh", "-c", shell, "sh", "dbus-run-session", "--", "labwc", "-s"]
         command += [shlex.join(browser.command + [url])]
     log_path = home / f"{tag}.log"
@@ -905,7 +931,7 @@ def play(
         if tag not in server.reports:
             return False
         if server.screen and "error" not in server.reports[tag]:
-            shown.append(picture_shown(user, server.screen))
+            shown.append(picture_shown(user, server.screen.env))
         return True
 
     opened = open_page(server, user, home, browser, tag, "page.html", query, looked_at)
@@ -982,8 +1008,8 @@ def picture_shown(user: str, screen: dict[str, str]) -> bool:
 
 def capture(server: Server, user: str, home: Path, browser: Browser, clip: Path) -> str:
     """A screenshot while the clip plays, as a stream or a screen recorder takes one."""
-    screen = server.screen
-    if screen is None:
+    session = server.screen
+    if session is None:
         return "UNTESTED: no screen"
     tag = f"{browser.name}-{clip.stem}-{CAPTURE}"
     shot: list[str] = []
@@ -994,7 +1020,7 @@ def capture(server: Server, user: str, home: Path, browser: Browser, clip: Path)
         planes = plane_modifiers()
         start = time.monotonic()
         done = subprocess.run(
-            grim(user, screen), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True
+            grim(user, session.env), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True
         )
         took = time.monotonic() - start
         if done.returncode == 0:

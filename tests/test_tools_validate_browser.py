@@ -99,6 +99,26 @@ class DesktopHiddenTest(unittest.TestCase):
                     self.assertEqual(browser.desktop_hidden("art"), hidden)
 
 
+class SessionTest(unittest.TestCase):
+    def test_started_as_the_dock_starts_a_program(self) -> None:
+        session = browser.Session(7, {"WAYLAND_DISPLAY": "wayland-0", "LANG": "C"})
+        with mock.patch.object(browser, "control_group", return_value="/s.scope"):
+            command = session.command("art", {"LANG": "de_DE"}, ["chromium"])
+        self.assertIn("/sys/fs/cgroup/s.scope/cgroup.procs", command[2])
+        self.assertEqual(
+            command[-4:], ["-i", "WAYLAND_DISPLAY=wayland-0", "LANG=de_DE", "chromium"]
+        )
+
+    def test_a_renderer_outside_is_named(self) -> None:
+        for renderer, outside in [("/s.scope", []), ("/root.scope", ["/root.scope"])]:
+            groups = {7: "/s.scope", 8: renderer}
+            listed = subprocess.CompletedProcess([], 0, stdout="8\n")
+            with self.subTest(renderer=renderer), mock.patch.object(
+                browser.subprocess, "run", return_value=listed
+            ), mock.patch.object(browser, "control_group", side_effect=groups.get):
+                self.assertEqual(browser.renderers_outside(browser.Session(7, {})), outside)
+
+
 class LockedMidRunTest(unittest.TestCase):
     def test_a_lock_ends_the_run_and_says_so(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -111,7 +131,7 @@ class LockedMidRunTest(unittest.TestCase):
             with mock.patch.multiple(
                 browser,
                 Server=mock.Mock(return_value=mock.Mock(label=False)),
-                desktop_session=mock.Mock(return_value={"WAYLAND_DISPLAY": "wayland-0"}),
+                desktop_session=mock.Mock(return_value=browser.Session(7, {})),
                 browsers=mock.Mock(return_value=found),
                 close_own_browsers=mock.Mock(),
                 play=mock.Mock(return_value="pass: 60.0 on screen"),
@@ -150,7 +170,7 @@ class CaptureTest(unittest.TestCase):
     PLANES = "0x800000000000041"
 
     def verdict(self, reported: bool, rc: int, seconds: float, stderr: str = "") -> str:
-        server = mock.Mock(screen={"WAYLAND_DISPLAY": "wayland-0"}, reports={})
+        server = mock.Mock(screen=browser.Session(7, {}), reports={})
         found = mock.Mock()
         found.name = "chromium"
 

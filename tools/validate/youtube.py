@@ -272,7 +272,13 @@ def spare(fd: int) -> int:
 
 
 def launch(
-    user: str, screen: dict[str, str], extra_env: str, profile: Path, mode: str, url: str, log: Path
+    user: str,
+    session: browser.Session,
+    extra_env: str,
+    profile: Path,
+    mode: str,
+    url: str,
+    log: Path,
 ) -> tuple[subprocess.Popen[bytes], Devtools]:
     """Chromium in the user's desktop on its own profile, its DevTools on a pipe."""
     command = [
@@ -286,17 +292,14 @@ def launch(
     from_browser, from_browser_write = os.pipe()
     to_browser_read = spare(to_browser_read)
     from_browser_write = spare(from_browser_write)
-    env = {**screen, "HOME": f"/home/{user}"}
-    env |= dict(e.split("=", 1) for e in extra_env.split(",") if "=" in e)
+    env = dict(e.split("=", 1) for e in extra_env.split(",") if "=" in e)
     # the pipe's ends moved to the fds Chromium reads, after the profile names the VA driver
     shell = f"[ -f {browser.VA_PROFILE} ] && . {browser.VA_PROFILE}; "
     shell += f"exec {DEVTOOLS_IN}<&{to_browser_read} {DEVTOOLS_OUT}>&{from_browser_write} "
     shell += f'{to_browser_read}<&- {from_browser_write}>&-; exec "$@"'
-    runner = ["runuser", "-u", user, "--", "env", "-u", "DBUS_SESSION_BUS_ADDRESS"]
-    runner += [f"{k}={v}" for k, v in env.items()]
     with log.open("w") as output:
         process = subprocess.Popen(
-            [*runner, "sh", "-c", shell, "sh", *command],
+            session.command(user, env, ["sh", "-c", shell, "sh", *command]),
             stdout=output,
             stderr=output,
             pass_fds=(to_browser_read, from_browser_write),
@@ -384,11 +387,11 @@ def played(devtools: Devtools, mode: str, quality: str) -> str:
 def on_box(args: argparse.Namespace) -> int:
     run_dir = Path(args.dir)
     user = args.user or browser.logged_in_user()
-    screen = browser.desktop_session(user) if user else None
+    session = browser.desktop_session(user) if user else None
     if user and browser.desktop_locked(user):
         print(f"{REPORT_PREFIX}desktop UNTESTED: {user}'s desktop is locked")
         return 0
-    if not user or not screen:
+    if not user or not session:
         print(f"{REPORT_PREFIX}desktop UNTESTED: nobody is logged into a desktop on a screen")
         return 0
     os.chmod(run_dir, 0o755)
@@ -399,10 +402,13 @@ def on_box(args: argparse.Namespace) -> int:
     profile.mkdir()
     shutil.chown(profile, user)
     process, devtools = launch(
-        user, screen, args.env, profile, "window", url, run_dir / "first.log"
+        user, session, args.env, profile, "window", url, run_dir / "first.log"
     )
     try:
         settle(devtools)
+        if strays := browser.renderers_outside(session):
+            print(f"{REPORT_PREFIX}desktop UNTESTED: Chromium's renderer runs in {strays[0]}")
+            return 1
     finally:
         browser.stop(process)
         devtools.close()
@@ -410,7 +416,7 @@ def on_box(args: argparse.Namespace) -> int:
         switch = LAYOUTS[layout]
         key = f"{mode}.{layout}"
         env = f"{AFBC_SWITCH}={switch},{args.env}"
-        process, devtools = launch(user, screen, env, profile, mode, url, run_dir / f"{key}.log")
+        process, devtools = launch(user, session, env, profile, mode, url, run_dir / f"{key}.log")
         try:
             result = play(devtools, mode, args.quality)
         except DevtoolsError as error:
