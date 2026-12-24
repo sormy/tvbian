@@ -30,6 +30,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
+- [ ] **H.264 with open groups shows the right picture after a seek on the M20**: in Chromium 25 of
+      40 seeks end on a wrong picture, seven of the nine looked at black (6.18.71 test build 618h
+      with its own `meson-vdec`, 2026-12-24); software is right at all 40. The cause is unknown, and
+      so is whether the released 6.18.70 has it. Next: the same 40 on 6.18.70, on the next test
+      build, and in mpv.
 - [ ] **HEVC with open groups plays on after a seek on the M20**: released 6.18.70 goes black, 11 of
       12 seeks in Chromium. `0117` and `0118` cure it by V4L2 and through FFmpeg by our VA driver
       (2026-12-24, the M20's worklog). Next: Chromium's and mpv's seeks with both.
