@@ -481,3 +481,20 @@ def announced(
     finally:
         dec.close()
     return Starved(len(frames), dec.hashes, dec.stood_still, hung)
+
+
+def starve(
+    device: str, fourcc: str, stream: bytes, size: tuple[int, int], wait_ms: int, keep_from: int
+) -> Starved:
+    """A stream's frames to a client that keeps its pictures, then a drain."""
+    frames = frames_of(stream, fourcc)
+    dec, hung = StarvedDecoder(device, fourcc, size, wait_ms, keep_from), ""
+    try:
+        for frame in frames:
+            dec.send(frame)
+        dec.drain()
+    except Hung as wait:
+        hung = str(wait)
+    finally:
+        dec.close()
+    return Starved(len(frames), dec.hashes, dec.stood_still, hung)

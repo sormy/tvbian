@@ -1638,16 +1638,29 @@ STEP_CODECS = {
 STEP_REORDERED = {"h264": ("H264", ["-c:v", "libx264", "-x264-params", "aud=1", "-f", "h264"], 2)}
 
 
+# a client that keeps its pictures from one of these on, one for each place in a group of four
+STARVED_FROM = range(16, 20)
+STARVE_FRAMES = 48
+# a reference among the B pictures, dropped by a marking of its own: wrong markings show
+STARVE_CODECS = {
+    "h264": (
+        "H264",
+        ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"]
+        + ["-x264-params", "aud=1:bframes=3:b-adapt=0:b-pyramid=normal:scenecut=0", "-f", "h264"],
+    )
+}
+
+
 ANNOUNCED_CODECS = ("h264", "hevc", "vp9")
 
 
-def coded_stream(ff, codec, enc):
-    """DRAIN_FRAMES of the test picture at DRAIN_SIZE, encoded on the box as enc says."""
+def coded_stream(ff, codec, enc, frames=DRAIN_FRAMES):
+    """frames of the test picture at DRAIN_SIZE, encoded on the box as enc says."""
     width, height = DRAIN_SIZE
     stream = Path(f"{BOX_DIR}/stream.{codec}")
     sh(
         [ff, "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=size={width}x{height}:rate=30"]
-        + ["-frames:v", str(DRAIN_FRAMES)]
+        + ["-frames:v", str(frames)]
         + enc
         + [str(stream)]
     )
@@ -1702,6 +1715,36 @@ def lockstep_case(ff, device, codec, mode):
         "late": got.late,
         "misstamped": got.misstamped,
         "hung": got.hung,
+        "kernel": kernel[:3],
+        "verdict": "pass" if ok else "broken",
+    }
+
+
+def starve_case(ff, device, codec):
+    """Each picture waiting for the CAPTURE buffer its client gives back only once the decoder
+    stands still, from each of STARVED_FROM on: every picture the software decoder's."""
+    fourcc, enc = STARVE_CODECS[codec]
+    data = coded_stream(ff, codec, enc, STARVE_FRAMES)
+    stream = Path(f"{BOX_DIR}/starve.{codec}")
+    stream.write_bytes(data)
+    software = frame_hashes(ff, [], str(stream))
+    stream.unlink()
+    before = dmesg_lines()
+    broken, hung, stood_still = {}, [], 0
+    for keep_from in STARVED_FROM:
+        got = v4l2_drain.starve(device, fourcc, data, DRAIN_SIZE, STEP_WAIT_MS, keep_from)
+        wrong = sum(a != b for a, b in itertools.zip_longest(got.hashes, software))
+        if wrong:
+            broken[keep_from] = wrong
+        hung += [got.hung] if got.hung else []
+        stood_still += got.stood_still
+    kernel = kernel_errors(before)
+    ok = len(software) == STARVE_FRAMES and stood_still and not (broken or hung or kernel)
+    return {
+        "sent": STARVE_FRAMES,
+        "stood_still": stood_still,
+        "broken": broken,
+        "hung": hung,
         "kernel": kernel[:3],
         "verdict": "pass" if ok else "broken",
     }
@@ -2520,6 +2563,12 @@ def cmd_box(args):
                     size=f"1080-{mode}",
                 )
             )
+    if "starve" in args.suite and "drain_decoder" in eng:
+        device = converter_device(eng["drain_decoder"])
+        for codec in STARVE_CODECS:
+            start("starve", codec)("1080")
+            rec = starve_case(ff, device, codec) if device else {"verdict": "unoffered"}
+            emit(dict(rec, suite="starve", codec=codec, size="1080"))
     if "announced" in args.suite and "drain_decoder" in eng:
         device = converter_device(eng["drain_decoder"])
         for codec in ANNOUNCED_CODECS:
@@ -2830,7 +2879,7 @@ def main():
         p = sub.add_parser(name)
         p.add_argument("--engine", choices=ENGINES, required=True)
         p.add_argument("--ffmpeg", default="ffmpeg")
-        suites = "decode,scale,conceal,failure,encode,input,profile,rate,afbc,deinterlace,refusal,convert,drain,lockstep,announced,switch,fields,readback,hdr"
+        suites = "decode,scale,conceal,failure,encode,input,profile,rate,afbc,deinterlace,refusal,convert,drain,lockstep,starve,announced,switch,fields,readback,hdr"
         p.add_argument("--suite", default=suites)
         p.add_argument("--only", help="a regex over <codec>-<size>")
         p.add_argument(
