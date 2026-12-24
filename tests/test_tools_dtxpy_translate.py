@@ -1916,6 +1916,41 @@ class RockchipTest(unittest.TestCase):
                 )
                 self.assertEqual(bool(report), not gives)
 
+    def test_aml_thermal_s_power_models_give_each_actor_a_dynamic_power_coefficient(self) -> None:
+        def device(kind: str, coefficient: str) -> Node:
+            props = [Prop.of("device_type", f'"{kind}"'), Prop.of("dyn_coeff", f"<{coefficient}>")]
+            return Node(f"{kind}_cool", props=props)
+
+        for volts, gpu_gives in ((("<950000>",), "<946>"), (("<950000>", "<1000000>"), None)):
+            with self.subTest(volts=volts):
+                cpus = [Node(f"cpu@{n}", props=[Prop.of("device_type", '"cpu"')]) for n in range(2)]
+                opps = [
+                    Node(f"opp-{n}", props=[Prop.of("opp-microvolt", v)])
+                    for n, v in enumerate(volts)
+                ]
+                table = Node("opp-table", ["gpu_opp_table"], children=opps)
+                names = '"gp", "gpmmu", "pp", "pmu", "pp0", "ppmmu0", "pp1", "ppmmu1"'
+                gpu = Node(
+                    "gpu@c0000",
+                    ["mali"],
+                    props=[
+                        Prop.of("interrupt-names", names),
+                        Prop.of("operating-points-v2", "<&gpu_opp_table>"),
+                    ],
+                )
+                models = [
+                    device("cpufreq", "140"),
+                    device("cpucore", "0"),
+                    device("gpufreq", "437"),
+                ]
+                sensor = Node("aml-sensor@0", children=[Node("cooling_devices", children=models)])
+                root = Node("/", children=[*cpus, gpu, table])
+                report = self.converted(root, "aml-cooling-power", sensor, ["mali"])
+                for cpu in cpus:
+                    self.assertEqual(values(cpu)["dynamic-power-coefficient"], "<140>")
+                self.assertEqual(values(gpu).get("dynamic-power-coefficient"), gpu_gives)
+                self.assertEqual(len(report), 0 if gpu_gives else 1)
+
     def test_a_withheld_property_leaves_mainline_s_node_too(self) -> None:
         nodes, _ = rockchip()
         self.assertNotIn("operating-points-v2", values(nodes["/gpu@ff700000"]))

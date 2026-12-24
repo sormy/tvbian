@@ -88,6 +88,7 @@ BUILT = (
     "shared-reset",
     "radio-pcm",
     "gpu-power",
+    "aml-cooling-power",
     "rk-bluetooth",
     "rk-wlan",
     "panel-bus",

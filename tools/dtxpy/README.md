@@ -172,12 +172,12 @@ by its name, given to an `i2c-gpio` bus on those lines), `bluetooth-reset <prope
 `bluetooth-uart`, `bank-bias`, `recovery-key <level>`, `cec <controller> <hdmi>`, `rk-sound-card`,
 `pwm-ir` (with the power key at power-off), `init-voltage`, `hdmi-ddc-i2c`,
 `led-roles <name>:<role>…`, `adc-recovery <key>`, `shared-reset` and `host-vbus` (each an `also`),
-`console`, `radio-pcm`, `gpu-power`, `rk-bluetooth`, `rk-wlan`, `panel-bus <clock> <data>`,
-`supply <consumer> <property> <rail>` (an `also`), and for Amlogic `aml-slot <host>`,
-`aml-pwrseq <host>`, `aml-32k`. OPP rows sharing a frequency merge into one row with
-`opp-microvolt-speed<bin>` per speed bin, from a row's own per-bin voltages or its one voltage. An
-OPP table keeps the vendor's rows, and of mainline's only an `opp-suspend` row below them all. Pin
-states without pin groups are not written. A pin state a node takes from mainline's, where the
+`console`, `radio-pcm`, `gpu-power`, `aml-cooling-power <GPU label>`, `rk-bluetooth`, `rk-wlan`,
+`panel-bus <clock> <data>`, `supply <consumer> <property> <rail>` (an `also`), and for Amlogic
+`aml-slot <host>`, `aml-pwrseq <host>`, `aml-32k`. OPP rows sharing a frequency merge into one row
+with `opp-microvolt-speed<bin>` per speed bin, from a row's own per-bin voltages or its one voltage.
+An OPP table keeps the vendor's rows, and of mainline's only an `opp-suspend` row below them all.
+Pin states without pin groups are not written. A pin state a node takes from mainline's, where the
 vendor's has none, is dropped when an enabled node's own state muxes one of its pins: the board runs
 that pin as something else (`none`, `mainline pin state`). Rockchip and sunxi groups name their
 pins; Amlogic's do not, so theirs always stay.

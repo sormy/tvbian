@@ -38,6 +38,10 @@ WIFI_DRIVER = {"dev_name", "dhd_static_buf", "interrupt_pin", "interrupts", "irq
 PWM_TURN = {"pwms", "times", "duty-cycle"}
 POLARITY = {"GPIO_ACTIVE_HIGH": "GPIO_ACTIVE_LOW", "GPIO_ACTIVE_LOW": "GPIO_ACTIVE_HIGH"}
 GPIO_ACTIVE = {"high": "GPIO_ACTIVE_HIGH", "low": "GPIO_ACTIVE_LOW"}
+CPU_TYPE = '"cpu"'
+GPU_PP = re.compile(r'"pp\d+"')  # a Mali-4xx pixel processor's interrupt
+MICROVOLT_PER_MILLIVOLT = 1000
+AML_GPU_SCALE = 10**9 / 1024  # aml-thermal's GPU model, per PP and MHz, over mainline's mV² / 10⁹
 PWM_BLOCK_MASK = 0xFF  # a Rockchip PWM block's four channels, 0x10 each
 PWM_CHANNEL_SIZE = 0x10
 PWM_POWER_KEYS = 10  # the block's power-key match slots
@@ -106,6 +110,11 @@ def named_state(node: Node, name: str | None) -> Prop | None:
     names = node.prop("pinctrl-names")
     spelled = re.findall(r'"([^"]*)"', names.value) if names else []
     return node.prop(f"pinctrl-{spelled.index(name)}") if name in spelled else None
+
+
+def is_cpu(node: Node) -> bool:
+    kind = node.prop("device_type")
+    return kind is not None and kind.value == CPU_TYPE
 
 
 def okay(node: Node) -> bool:
@@ -192,6 +201,7 @@ class Conversions:
             "shared-reset": self.shared_reset,
             "radio-pcm": self.radio_pcm,
             "gpu-power": self.gpu_power,
+            "aml-cooling-power": self.aml_cooling_power,
             "rk-bluetooth": self.rk_bluetooth,
             "rk-wlan": self.rk_wlan,
             "panel-bus": self.panel_bus,
@@ -719,6 +729,48 @@ class Conversions:
             self.report(UNRESOLVED, f"node {fnode.name}: no dynamic coefficient or GPU", path)
             return
         put(gpu, Prop.of("dynamic-power-coefficient", coefficient.value))
+
+    def aml_cooling_power(self, fnode: Node, path: str, args: list[str]) -> None:
+        """aml-thermal's power models as each actor's dynamic-power-coefficient, the GPU by its
+        label in args. The CPU's model is mainline's, c × MHz × mV² / 10⁹ mW, in the same units.
+        The GPU's is linear in frequency, c × PPs × MHz / 1024 mW: at its rail's one voltage,
+        mainline's with c × PPs × 10⁹ / (1024 × mV²), the PPs those mainline's node names. A
+        hot-unplug device's model is 0: mainline cools by frequency alone."""
+        devices = next((n for n in fnode.children if n.name == "cooling_devices"), Node(""))
+        for device in devices.children:
+            kind, model = device.prop("device_type"), device.prop("dyn_coeff")
+            coefficient = number(model.value.strip("<>")) if model else 0
+            if kind is None or not coefficient:
+                continue
+            if kind.value == '"cpufreq"':
+                for cpu in filter(is_cpu, self.nodes):
+                    put(cpu, Prop.of("dynamic-power-coefficient", f"<{coefficient}>"))
+            elif kind.value == '"gpufreq"' and (gpu := self.by_label.get(args[0])):
+                scaled = self.gpu_coefficient(gpu, coefficient)
+                if scaled:
+                    put(gpu, Prop.of("dynamic-power-coefficient", f"<{scaled}>"))
+                else:
+                    self.report(
+                        UNRESOLVED, f"node {device.name}: the GPU runs at many voltages", path
+                    )
+            else:
+                self.report(UNRESOLVED, f"node {device.name}: no actor for its power model", path)
+
+    def gpu_coefficient(self, gpu: Node, coefficient: int) -> int | None:
+        """The vendor GPU's coefficient in mainline's terms, where its OPPs share one voltage."""
+        table = gpu.prop("operating-points-v2")
+        opps = self.by_label.get(REFERENCE.findall(table.value)[0]) if table else None
+        volts = {
+            volt.value
+            for opp in (opps.children if opps else [])
+            if (volt := opp.prop("opp-microvolt"))
+        }
+        names = gpu.prop("interrupt-names")
+        if len(volts) != 1 or names is None:
+            return None
+        millivolt = number(volts.pop().strip("<>")) // MICROVOLT_PER_MILLIVOLT
+        pps = len(GPU_PP.findall(names.value))
+        return round(coefficient * pps * AML_GPU_SCALE / millivolt**2)
 
     def pin_group(self, node: Node) -> Node | None:
         """The node's default pin group, where it names one with rockchip,pins."""
