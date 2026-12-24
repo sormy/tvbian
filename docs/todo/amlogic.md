@@ -349,6 +349,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **The M20's VP9 decode fell tenfold at about 600 s into a looped play**: seen once,
+      2026-12-23, on a local 6.18.71 build with the power_allocator tree (VP9 `0091` to `0100`,
+      without `0101` to `0103`), a looped VP9 1080p60 clip full screen in Chromium: 37.9 decoded and
+      12.4 shown a second to 582 s, then 4.8 and 1.2 to the end of 1800 s, at 83 to 87 °C, the page
+      playing and the kernel silent. A repeat on the same build passed 1,166 s without it. Closed by
+      three 1800 s runs on `618e` that keep their rate: seen once in two runs, three clean ones
+      leave one chance in eight it was missed.
 - [ ] **meson-vdec's VP9 hands out the last picture before a size change**: it is missing in 5 of 60
       runs of a YouTube stream that goes from 640x360 to 1280x720, the others whole, no picture
       wrong (FFmpeg's `vp9_v4l2m2m`, 6.18.71 with `0091` to `0100` and with `0102`, 2026-12-23).
