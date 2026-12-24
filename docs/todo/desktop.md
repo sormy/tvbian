@@ -118,11 +118,6 @@ The order to a desk worth announcing, each step done before the next:
       2026-12-23). The RK3528's decoder can write a half-size linear copy beside each AFBC picture,
       switched on in mid-play from the next picture on, in VP9, HEVC and H.264, without a cost while
       it's off (`82b8f296`, a probe). MPP's part is in (`e032aa77`), used by nothing yet.
-- [ ] **HEVC 4K on the H313 is shown from its first line** (High): in AFBC it comes 4 lines low, its
-      last 4 lost, by the display's own writeback; the same clip decoded in software is right, VP9
-      in AFBC and H.264 too (6.18.71, HEAD 74da65a0, 2026-12-24). The engine starts HEVC 4 lines
-      down its buffer, as Rockchip's does, where our driver tells the client so. Next: whether the
-      last 4 lines are in the buffer, which decides between the VA driver and Cedrus.
 - [ ] **`picture.ten-bit` judges the H313's own writeback** (Low): it stretches the range, a plain
       grey of 20 reads 4 (2026-12-24). The check should compare with greys captured the same way.
 - [ ] **10-bit 4K in mpv at full rate on the H313** (High): it plays linear P010 and drops 176 to
@@ -168,7 +163,8 @@ The order to a desk worth announcing, each step done before the next:
       Chromium waits for none: each one's submit, arrival and first showing.
 - [ ] **A drawn video shows from its first picture** (Low): drawn from its start it is black for the
       first 0.8 to 3.3 s at 4K60, and may run up to 3 s behind its sound, once 5 (the 3518D,
-      6.1.172, 2026-12-24); a paused one is black until it plays.
+      6.1.172, 2026-12-24), 1.4 to 6.4 s on the H313 (6.18.71, 2026-12-24); a paused one is black
+      until it plays.
 - [ ] **A 4K60 video on a canvas at more than 3 to 4 pictures a second on the 3518D** (Low): the
       Mali-450 draws the page 5 to 8 times a second with it, HEVC, the canvas 960x540 (6.1.172,
       2026-12-24). Next: what a draw costs, the 4K picture read or the canvas's copy.
