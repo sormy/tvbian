@@ -20,6 +20,8 @@
  *     "amlogic,meson-gpio-intc"
  *   patches/linux/libreelec/amlogic/amlogic-0189-dt-bindings-media-add-the-Amlogic-G12A-video-deinter.patch:
  *     "amlogic,canvas", amlogic,canvas
+ *   patches/linux/armbian/amlogic/7.3/general-soc-0002-soc-amlogic-meson-gx-socinfo-sm-Add-Amlogic-secure-m.patch:
+ *     "amlogic,meson-gx-ao-secure", amlogic,has-chip-id
  *   patches/meson-codecs/0004-venc-h264-gxlx2.patch:
  *     "amlogic,amvenc_avc", "amlogic,gxlx-vdec"
  *   patches/meson-codecs/0005-venc-hevc-gxlx2.patch:
@@ -198,11 +200,26 @@
 	status = "okay";
 };
 
+&cpu0 {
+	dynamic-power-coefficient = <140>;
+};
+
+&cpu1 {
+	dynamic-power-coefficient = <140>;
+};
+
+&cpu2 {
+	dynamic-power-coefficient = <140>;
+};
+
+&cpu3 {
+	dynamic-power-coefficient = <140>;
+};
+
 &cpu_cooling_maps {
 	map-gpu {
 		trip = <&cpu_passive>;
 		cooling-device = <&mali 0 4>;
-		contribution = <1024>;
 	};
 };
 
@@ -247,6 +264,7 @@
 
 &mali {
 	#cooling-cells = <2>;
+	dynamic-power-coefficient = <946>;
 };
 
 &pinctrl_aobus {

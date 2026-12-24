@@ -59,6 +59,7 @@
 			next-level-cache = <&l2>;
 			clocks = <&scpi_dvfs 0>;
 			#cooling-cells = <2>;
+			dynamic-power-coefficient = <140>;
 		};
 
 		cpu1: cpu@1 {
@@ -75,6 +76,7 @@
 			next-level-cache = <&l2>;
 			clocks = <&scpi_dvfs 0>;
 			#cooling-cells = <2>;
+			dynamic-power-coefficient = <140>;
 		};
 
 		cpu2: cpu@2 {
@@ -91,6 +93,7 @@
 			next-level-cache = <&l2>;
 			clocks = <&scpi_dvfs 0>;
 			#cooling-cells = <2>;
+			dynamic-power-coefficient = <140>;
 		};
 
 		cpu3: cpu@3 {
@@ -107,6 +110,7 @@
 			next-level-cache = <&l2>;
 			clocks = <&scpi_dvfs 0>;
 			#cooling-cells = <2>;
+			dynamic-power-coefficient = <140>;
 		};
 
 		l2: l2-cache0 {
@@ -1703,6 +1707,7 @@
 				assigned-clocks = <&clkc CLKID_GP0_PLL>;
 				assigned-clock-rates = <744000000>;
 				#cooling-cells = <2>;
+				dynamic-power-coefficient = <946>;
 			};
 
 			sd_emmc_c: mmc@74000 {
@@ -2105,7 +2110,6 @@
 				map-gpu {
 					trip = <&cpu_passive>;
 					cooling-device = <&mali 0 4>;
-					contribution = <1024>;
 				};
 
 				map0 {
