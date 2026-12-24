@@ -16,12 +16,15 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       line, whatever is on screen. The fault IRQ came once the first time, 7,060 times in 1.2 s the
       second, then stopped with the fault still active. At the CRTC's disable the stall and
       paging-disable requests time out (status 0x00010b), the detach fails (`iommu.c:1969`), and
-      every later attach fails with -16 (EBUSY) until a reboot. Why the IOMMU stays faulted is
-      unknown. A lead to probe: `rk_pagefault_done`, like mainline 7.3's `rk_iommu_irq`, sends
-      PAGE_FAULT_DONE before INT_CLEAR, so a re-fault in between would be cleared unserved. Next:
-      the IOMMU's STATUS, INT_RAWSTAT, INT_STATUS and INT_MASK read while stuck, then the reorder
-      under the same client. The goal: no fault leaves the IOMMU stuck, and the VOP recovers with no
-      modeset.
+      every later attach fails with -16 (EBUSY) until a reboot. Stuck, the IOMMU reads STATUS 0x10b
+      with INT_RAWSTAT and INT_STATUS 0 and INT_MASK 0x3: the fault cleared unserved, as
+      `rk_pagefault_done` (and mainline 7.3's `rk_iommu_irq`) sends PAGE_FAULT_DONE before
+      INT_CLEAR. With INT_CLEAR first, the faults stay served and the display fed (one
+      POST_BUF_EMPTY), but the VOP faults on without end, over a million in minutes, with no window
+      on a bad address, and the stall still times out at the CRTC's disable: -16, a reboot
+      (2026-12-23). The goal: the faulting window off and the master quiesced (DMA stop, standby,
+      AXI reset inside the VO idle request), the IOMMU force-reset even when its stall fails, and
+      the VOP back with no modeset.
 - [ ] **A card that fails the 1.8 V switch hangs the 3518's SD boot: no fallback to high speed**:
       the slot runs UHS, but nothing recovers a card that cannot switch. With the factory's
       `sd-uhs-*`, the SH64G held DAT0 after CMD11 in 7 of 7 cold boots on 7.3.10, on released

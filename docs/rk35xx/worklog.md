@@ -674,3 +674,20 @@ each kernel entered by `kexec_once.py` from the released 6.1.172 with `drm.debug
   1080p included. Wrong turn: the first ratios, 188% and the easy clip's 37%, came from a tool that
   summed the headers' sub-block sizes; a block's size is the distance to the next one's offset, and
   no block exceeds its raw 384 bytes.
+
+## 2026-12-23 — the VOP's stuck IOMMU on the 3518D
+
+On the 3518D, tvbian-desktop's reproducer: an unshipped Chromium and VA driver bind-mounted,
+`mix.py`, the first run faulting each time.
+
+- The released 6.1.172 (#12): a fault at 0x0c6dfd40, 65,465 fault IRQs served, then none. IRQ 44,
+  the IOMMU's and VOP's, at 97,230 a second. The IOMMU, read once at 0xff847e00 with the VOP, the
+  IOMMU, `aclk_vop` and `hclk_vop` on: STATUS 0x10b (paging, page fault active, idle), INT_RAWSTAT
+  0, INT_STATUS 0, INT_MASK 0x3. The fault is active and nothing pending: cleared unserved.
+- 6.1.172 with `iommu-rockchip-clear-before-fault-done` (INT_CLEAR before PAGE_FAULT_DONE), by kexec
+  from the released one: a fault at 0x10290f40, the faults served on, over 1.5 million in minutes,
+  3,000 to 11,000 logged a second, IRQ 44 at about 50,000 a second, one POST_BUF_EMPTY. They went on
+  with Chromium gone and only Esmart0 and Esmart2 on, at valid addresses.
+- A session restart then timed out the stall and paging-disable requests (status 0x10b), and every
+  attach failed with -16, 22 times: the planes off, the screen dark, a reboot needed. The reorder
+  alone does not recover the VOP; its outstanding reads have to stop first.
