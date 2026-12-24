@@ -254,7 +254,8 @@ anything more than 10% worse than last time is a finding, and so is anything sus
   library report. Enforcing an engine's limit is the kernel's job.
 - **Every decode path we ship plays what the VA driver plays**: `ffmpeg` and `ffmpeg9` through
   `v4l2m2m` and `v4l2request`, and Chromium through V4L2 directly. A case one plays and another
-  fails is a bug in the failing one, fixed in its source and tested through it.
+  fails is a bug in the failing one, fixed in its source and tested through it. Our tests decode
+  through FFmpeg too, so its bug fakes or hides a kernel result.
 - **Nothing needs a reboot to recover.** A job that times out resets its block and IOMMU; an
   unrecoverable case is refused. Pulse a busy block's CRU reset only inside the PMU idle request.
 
