@@ -476,8 +476,9 @@ decoder driver or in the VA driver.
       1, 1 and 5 rounds to a hit, none in 3 times 12 with the CPU decoding. Not the GPU's rate
       changes, its power-down, memory, `nocrc` or the flush at the job's end: with that cleaned
       alone or left out it comes too. At the timeout the L2 is ready, nothing in transition, and no
-      job interrupt is raised. In three of four logged timeouts the MMU's last command came 868 to
-      980 ms before, so before the job began. Next: the job's own start and what ran just before it.
+      job interrupt is raised. In three of four logged timeouts the MMU's last lock and flush fall
+      within some 9 to 34 ms of the hung job's start, in the fourth two unmaps came 250 ms into its
+      life. Next: a log with each job's start and end beside them.
 - [ ] **`grim` sees the video of a full-screen page** (Low): on the RK3528 its image is black where
       an AFBC video is, the page's text there; right on the H313, whose video was linear
       (2026-12-23).
