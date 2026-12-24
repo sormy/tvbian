@@ -4,6 +4,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **7.3 shows an H.265 AFBC picture where it begins**: `0842`, Cedrus reporting that the engine
+      writes an H.265 AFBC picture 4 lines down its buffer, is in `sunxi64` (6.18) alone; it applies
+      to 7.3.11 but has not been built or run there. It goes into `sunxi64-next`, or the kernel that
+      replaces it, with a 4K HEVC play on the H313 at 8 and 10 bits.
 - [ ] **The H616 boards' trees lag their generator by four device-tree patches of Armbian's**: the
       translator takes the SoC tree from `sunxi64-next`'s series, so `d79f8ed3`'s adoption reaches
       every H616 board's tree when it is next made: about 30 pin groups (`/omit-if-no-ref/`), the
