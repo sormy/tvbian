@@ -36,7 +36,7 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       | ------------------------- | ------------------------------------------------- | ------------------------------------------- |
       | 4K60 on the M20 | `meson-codecs/0091`, in on 6.18 and 7.3; `cma=768M` in its board package | `tvb-va-driver`, labwc, wlroots, mpv: in |
       | VP9 on the M20, YouTube's too | `meson-codecs/0092` to `0094`, `0096` to `0103` in on 6.18; 7.3 to come | `tvb-va-driver`: in; its show-existing header to come |
-      | The M20 cool in a play | `power_allocator` with the vendor's numbers: 77 to 88 °C for 10 minutes at full load, 100 in 4 before; 30 minutes to come; to come in `meson64` | the governor's udev rule, waiting for the owner |
+      | The M20 cool in a play | `power_allocator` with the vendor's numbers: 83 to 87 °C for 30 minutes at full load, 100 in 4 before; on test in `meson64` with the VP9 fixes | the translator's power models: to come; a udev rule only if the kernel's default cannot do it |
       | Real-time priority under systemd | `CONFIG_RT_GROUP_SCHED` off: in on `sunxi64` and `meson64`; `rk35xx-next2` by its merge into `tvb-edge`, which has it | none |
       | A 4K video in a small window on the RK3528 | the read-rate refusal for AFBC alone, in as `@debug` until its switch shows no freeze | labwc `0001` by the source's size: in |
       | No black beside a video | VOP2's line-buffer check, in on 6.1, 6.12 and 7.3 | none |
@@ -84,6 +84,13 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
         `release/plan.sh` reads the new `BOARD_KERNEL`; the release workflow's ccache keys are the
         four kernels'.
 
+- [ ] **Every kernel cools as its vendor's does** (High; the owner's word, 2026-12-23: the
+      translator and the kernels are fixed): the stock kernels of the 3518D and the Tanix TX1
+      default to `power_allocator` (`stock/*/kernel-config.txt`), and every factory tree carries its
+      power budget. `sunxi64` and `meson64` build neither it nor the energy model; `rk35xx` builds
+      both and defaults to `step_wise`. `meson64` goes first, for the M20. Next for the others: one
+      load run a family on each governor, the frames shown beside the temperature, before the
+      default changes.
 - [ ] **`display.py` takes the display from a running session**: on the M2 Plus (7.3.9, 2026-12-17),
       in a session started by greetd's autologin, `systemctl stop greetd` left labwc running in the
       user's login session, so `display_free` ran its checks beside it: every writeback commit
