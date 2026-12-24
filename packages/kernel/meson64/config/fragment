@@ -51,8 +51,9 @@ CONFIG_MEDIA_CEC_RC=y
 # front-panel LED controllers: the TM16xx auxdisplay driver, upstream-posted
 CONFIG_TM16XX_I2C=m
 CONFIG_TM16XX_SPI=m
-# the power allocator, for a zone its tree tunes for it: the CPUs' and GPU's energy models within
-# its sustainable-power. step_wise stays the default, as the allocator leaves a cooling device
-# without an energy model uncooled
+# the vendor's governor, power_allocator: the CPUs' and GPU's energy models within the zone's
+# sustainable-power. It leaves a cooling device without an energy model uncooled: every board's
+# zone binds only devices its tree gives a dynamic-power-coefficient
 CONFIG_ENERGY_MODEL=y
 CONFIG_THERMAL_GOV_POWER_ALLOCATOR=y
+CONFIG_THERMAL_DEFAULT_GOV_POWER_ALLOCATOR=y
