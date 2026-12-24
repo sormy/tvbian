@@ -77,7 +77,8 @@ decoder's; `refusal` sends what a driver must refuse, a header that hangs the en
 past its limits, and `convert` puts a frame through each mem2mem converter, a 1:1 copy exact and a
 scale near FFmpeg's. `drain` stops and restarts a stateful decoder 15 times over 10 frames of each
 codec it takes, CAPTURE set up before the first frame and after it: every frame out once, a LAST
-each stop. `lockstep` sends a frame and waits for its picture before the next, as GStreamer's VA
+each stop; `-mid-group` stops H.264 every 3 frames and plays on, every picture the software
+decoder's. `lockstep` sends a frame and waits for its picture before the next, as GStreamer's VA
 decoders do, on streams that reorder nothing, each picture with its frame's timestamp; for H.264 and
 HEVC, `-apart` sends the parameter sets in a packet of their own first and `-bare` drops the AUD and
 SEI, as a VA-API client does; `-synced` sets CAPTURE up first and drains after each frame. `starve`

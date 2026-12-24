@@ -234,6 +234,13 @@ class Decoder:
         """Without the size event there is no CAPTURE queue, so it is what is missing."""
         return what if self.capture_planes else "V4L2_EVENT_SOURCE_CHANGE"
 
+    def await_capture(self) -> None:
+        """CAPTURE set up at the size event: a STOP before it streams starts no drain."""
+        self.progress = time.monotonic()
+        while not self.capture_planes:
+            self.wait(select.POLLIN | select.POLLPRI, self.awaited("CAPTURE"))
+            self.service()
+
     def reclaim_output(self) -> None:
         plane = Plane()
         buf = Buffer(type=OUTPUT, memory=MMAP, planes=C.addressof(plane), length=1)
@@ -478,6 +485,27 @@ def announced(
         dec.drain()
     except Hung as wait:
         hung = str(wait)
+    finally:
+        dec.close()
+    return Starved(len(frames), dec.hashes, dec.stood_still, hung)
+
+
+def drained_midway(
+    device: str, fourcc: str, stream: bytes, size: tuple[int, int], wait_ms: int, every: int
+) -> Starved:
+    """A stream played through with a STOP and a START after every so many frames, anywhere in a
+    group of pictures: a drain costs the decoder no reference."""
+    frames = frames_of(stream, fourcc)
+    dec, hung = StarvedDecoder(device, fourcc, size, wait_ms, keep_from=len(frames) + 1), ""
+    try:
+        for sent, frame in enumerate(frames, 1):
+            dec.send(frame)
+            if sent % every == 0:
+                dec.await_capture()
+                dec.drain()
+        dec.drain()
+    except (Hung, OSError) as why:
+        hung = str(why)
     finally:
         dec.close()
     return Starved(len(frames), dec.hashes, dec.stood_still, hung)

@@ -23,6 +23,7 @@ import struct
 import sys
 import time
 import urllib.request
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -1652,6 +1653,9 @@ STARVE_CODECS = {
 
 
 ANNOUNCED_CODECS = ("h264", "hevc", "vp9")
+# drains in mid-group, 100 in all: a fault that strikes one in twenty shows in 99 runs of 100
+MIDWAY_CODECS = ("h264",)
+MIDWAY_FRAMES, MIDWAY_EVERY, MIDWAY_PLAYS = 60, 3, 5
 
 
 def coded_stream(ff, codec, enc, frames=DRAIN_FRAMES):
@@ -1686,6 +1690,36 @@ def drain_case(ff, device, codec, capture_first):
         "pictures": got.pictures,
         "lasts": got.lasts,
         "hung": got.hung,
+        "kernel": kernel[:3],
+        "verdict": "pass" if ok else "broken",
+    }
+
+
+def midway_case(ff, device, codec):
+    """Drained every MIDWAY_EVERY frames and played on, MIDWAY_PLAYS times: every picture the
+    software decoder's."""
+    fourcc, enc = DRAIN_CODECS[codec]
+    data = coded_stream(ff, codec, enc, MIDWAY_FRAMES)
+    stream = Path(f"{BOX_DIR}/midway.{codec}")
+    stream.write_bytes(data)
+    software = sorted(frame_hashes(ff, [], str(stream)))
+    stream.unlink()
+    before = dmesg_lines()
+    wrong, hung = [], []
+    for _ in range(MIDWAY_PLAYS):
+        got = v4l2_drain.drained_midway(
+            device, fourcc, data, DRAIN_SIZE, STEP_WAIT_MS, MIDWAY_EVERY
+        )
+        # a drain hands out what waits for later pictures: the order is not the software decoder's
+        missing = Counter(software) - Counter(got.hashes)
+        wrong.append(sum(missing.values()))
+        hung += [got.hung] if got.hung else []
+    kernel = kernel_errors(before)
+    ok = len(software) == MIDWAY_FRAMES and not (any(wrong) or hung or kernel)
+    return {
+        "sent": MIDWAY_FRAMES * MIDWAY_PLAYS,
+        "wrong": wrong,
+        "hung": hung,
         "kernel": kernel[:3],
         "verdict": "pass" if ok else "broken",
     }
@@ -2539,6 +2573,10 @@ def cmd_box(args):
                 start("drain", codec)(size)
                 rec = drain_case(ff, device, codec, capture_first) if device else {}
                 emit(dict(rec or {"verdict": "unoffered"}, suite="drain", codec=codec, size=size))
+        for codec in MIDWAY_CODECS:
+            start("drain", codec)("1080-mid-group")
+            rec = midway_case(ff, device, codec) if device else {"verdict": "unoffered"}
+            emit(dict(rec, suite="drain", codec=codec, size="1080-mid-group"))
     if "lockstep" in args.suite and "drain_decoder" in eng:
         device = converter_device(eng["drain_decoder"])
         for codec in STEP_CODECS:
