@@ -410,8 +410,10 @@ decoder driver or in the VA driver.
       picture, 52 to 55 without the glow; the first stays, as the page looks slightly different
       without it. The video waits for the page: another program keeping the GPU as busy, with as
       much memory traffic, leaves it at 52. labwc draws the page's new buffer before Chromium's jobs
-      on it are done, and commits no video picture until its own job is. Next: labwc holds such a
-      page, and its own picture, until the GPU has finished them, the video going on; then
+      on it are done, and commits no video picture until its own job is. With labwc holding its own
+      picture until the GPU has finished it, on test, a small client's video keeps 60 steps a second
+      beside a page of any weight, 3 to 45 before, and the glow page's display takes 47 for 21;
+      Chromium counts 31 shown for 26, one play each. Next: the held picture's hard cases, then
       Chromium's two frames in flight.
 - [ ] **The 4K60 tests play a clip as hard as a film** (Medium): decoded on the RK3528, a picture of
       our synthetic clip takes 13 % of its linear size in AFBC, a 27 Mbit/s film's 42 % (one place
