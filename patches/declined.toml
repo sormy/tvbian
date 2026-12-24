@@ -1219,3 +1219,7 @@ reason = "32-bit ARM only: an arch/arm S3 board tree no arm64 tree includes; our
 [[declined]]
 subject = "ASoC: sunxi_v2: mach: bind a DAI without streams as an aux device"
 reason = "fixes Armbian's sunxi_v2 sound stack, which we declined (our H616 audio is LibreELEC's ahub)"
+
+[[declined]]
+subject = "drm/edid: Fix sync polarity of DMT 1920x1080@60Hz"
+reason = "LibreELEC Allwinner 0293; 7.3.11 stable has it merged (drm_dmt_modes 0x52, PHSYNC | PVSYNC)"

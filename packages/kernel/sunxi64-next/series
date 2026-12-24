@@ -802,7 +802,6 @@ linux/libreelec/allwinner/0288-drm-bridge-dw-hdmi-Decimate-chroma-without-filter
 linux/libreelec/allwinner/0290-drm-sun4i-mixer-Run-the-H6-display-engine-at-696-MHz.patch
 linux/libreelec/allwinner/0291-drm-bridge-dw-hdmi-Signal-Default_Phase-only-for-aligned-timings.patch
 linux/libreelec/allwinner/0292-drm-bridge-dw-hdmi-scale-CSC-offsets-to-the-output-c.patch
-linux/libreelec/allwinner/0293-drm-edid-Fix-sync-polarity-of-DMT-1920x1080-60Hz.patch
 linux/libreelec/allwinner/0427-media-sun8i-di-Don-t-sleep-while-waiting-for-coefficient-access.patch
 linux/libreelec/allwinner/0430-media-Documentation-biblio-add-SMPTE-421M-VC-1.patch
 linux/libreelec/allwinner/0522-ASoC-hdmi-codec-Notify-ELD-control-changes.patch

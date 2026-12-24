@@ -18,7 +18,6 @@ the rest are LibreELEC's own.
 | `0290-drm-sun4i-mixer-Run-the-H6-display-engine-at-696-MHz.patch`                |        | drm/sun4i: mixer: Run the H6 display engine at 696 MHz                 |
 | `0291-drm-bridge-dw-hdmi-Signal-Default_Phase-only-for-aligned-timings.patch`    |        | drm/bridge: dw-hdmi: Signal Default_Phase only for aligned timings     |
 | `0292-drm-bridge-dw-hdmi-scale-CSC-offsets-to-the-output-c.patch`                |        | drm/bridge: dw-hdmi: scale CSC offsets to the output color depth       |
-| `0293-drm-edid-Fix-sync-polarity-of-DMT-1920x1080-60Hz.patch`                    |        | drm/edid: Fix sync polarity of DMT 1920x1080@60Hz                      |
 | `0427-media-sun8i-di-Don-t-sleep-while-waiting-for-coefficient-access.patch`     |        | media: sun8i-di: Don't sleep while waiting for coefficient access      |
 | `0430-media-Documentation-biblio-add-SMPTE-421M-VC-1.patch`                      |        | media: Documentation: biblio: add SMPTE 421M (VC-1)                    |
 | `0522-ASoC-hdmi-codec-Notify-ELD-control-changes.patch`                          |        | ASoC: hdmi-codec: Notify ELD control changes                           |
