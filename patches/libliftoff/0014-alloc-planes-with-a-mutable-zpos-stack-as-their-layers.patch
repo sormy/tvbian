@@ -14,14 +14,14 @@ overlap.
 ---
  alloc.c           |  31 ++++++++++++-
  include/private.h |   7 +++
- layer.c           |  31 +++++++++++++
+ layer.c           |  38 +++++++++++++++
  plane.c           |  17 +++++--
  test/meson.build  |   2 +
- test/test_prop.c  | 110 ++++++++++++++++++++++++++++++++++++++++++++++
- 6 files changed, 193 insertions(+), 5 deletions(-)
+ test/test_prop.c  | 115 ++++++++++++++++++++++++++++++++++++++++++++++
+ 6 files changed, 205 insertions(+), 5 deletions(-)
 
 diff --git a/alloc.c b/alloc.c
-index c722eec..0276ffc 100644
+index 1a59841..92599c1 100644
 --- a/alloc.c
 +++ b/alloc.c
 @@ -220,6 +220,7 @@ has_composited_layer_over(struct liftoff_output *output,
@@ -117,15 +117,22 @@ index 14839e9..9d3a66b 100644
  layer_cache_fb_info(struct liftoff_layer *layer);
  
 diff --git a/layer.c b/layer.c
-index 54a0b15..dd69271 100644
+index 54a0b15..eb492c9 100644
 --- a/layer.c
 +++ b/layer.c
-@@ -293,6 +293,37 @@ layer_has_fb(struct liftoff_layer *layer)
+@@ -293,6 +293,44 @@ layer_has_fb(struct liftoff_layer *layer)
  	return fb_id_prop != NULL && fb_id_prop->value != 0;
  }
  
-+/* The distinct zpos values the output's visible layers hold under this one:
-+ * the same stacking in the fewest values, as a plane's zpos range allows */
++static bool
++layer_may_take_plane(struct liftoff_layer *layer)
++{
++	return layer_is_visible(layer) && !layer->force_composition;
++}
++
++/* The distinct zpos values held under this one by the output's layers that may
++ * take a plane: the same stacking in the fewest values, as a plane's zpos range
++ * allows */
 +uint64_t
 +layer_zpos_rank(struct liftoff_layer *layer, uint64_t zpos)
 +{
@@ -136,7 +143,7 @@ index 54a0b15..dd69271 100644
 +
 +	liftoff_list_for_each(other, &layer->output->layers, link) {
 +		other_zpos = layer_get_core_property(other, LIFTOFF_PROP_ZPOS);
-+		if (!layer_is_visible(other) || other_zpos == NULL ||
++		if (!layer_may_take_plane(other) || other_zpos == NULL ||
 +		    other_zpos->value >= zpos) {
 +			continue;
 +		}
@@ -146,7 +153,7 @@ index 54a0b15..dd69271 100644
 +				break;
 +			}
 +			earlier_zpos = layer_get_core_property(earlier, LIFTOFF_PROP_ZPOS);
-+			counted |= layer_is_visible(earlier) && earlier_zpos != NULL &&
++			counted |= layer_may_take_plane(earlier) && earlier_zpos != NULL &&
 +				   earlier_zpos->value == other_zpos->value;
 +		}
 +		rank += !counted;
@@ -229,10 +236,10 @@ index 1b22bef..69eae5b 100644
  		'unset',
  		'in-formats',
 diff --git a/test/test_prop.c b/test/test_prop.c
-index 093b581..5f32f92 100644
+index 093b581..1d83b3f 100644
 --- a/test/test_prop.c
 +++ b/test/test_prop.c
-@@ -209,6 +209,112 @@ test_immutable_zpos(void)
+@@ -209,6 +209,117 @@ test_immutable_zpos(void)
  	return 0;
  }
  
@@ -285,6 +292,11 @@ index 093b581..5f32f92 100644
 +
 +	commit(drm_fd, output);
 +	assert(liftoff_mock_plane_get_layer(mock_overlay) == video);
++	assert(liftoff_mock_plane_get_layer(mock_cursor) == cursor);
++
++	/* Composited in place of hidden, it still takes none of the range */
++	liftoff_layer_set_fb_composited(hidden);
++	commit(drm_fd, output);
 +	assert(liftoff_mock_plane_get_layer(mock_cursor) == cursor);
 +
 +	liftoff_device_destroy(device);
@@ -345,7 +357,7 @@ index 093b581..5f32f92 100644
  static int
  test_unmatched_prop(void)
  {
-@@ -525,6 +631,10 @@ main(int argc, char *argv[])
+@@ -525,6 +636,10 @@ main(int argc, char *argv[])
  		return test_ignore_alpha();
  	} else if (strcmp(test_name, "immutable-zpos") == 0) {
  		return test_immutable_zpos();
@@ -356,3 +368,6 @@ index 093b581..5f32f92 100644
  	} else if (strcmp(test_name, "unmatched") == 0) {
  		return test_unmatched_prop();
  	} else if (strcmp(test_name, "unset") == 0) {
+-- 
+2.56.1
+

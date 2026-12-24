@@ -1807,3 +1807,24 @@ its plane.
   refused as busy.
 - What stops the capture is unknown. A refused commit would (`patches/labwc/0010`), but none was
   seen here.
+
+## 2026-12-24 — the standing screen: the pointer had no plane
+
+A uprobe on wlroots' log function, with labwc `0010` running, beside Chromium plays and a session
+start. Each frame given up said "Failed to scan-out cursor plane"; the kernel refused no commit.
+
+| At (UTC) | Frames lost in a row | For    | Before it                                         |
+| -------- | -------------------- | ------ | ------------------------------------------------- |
+| 18:45:44 | 12                   | 0.23 s | a pause of 52 ms in the search                    |
+| 18:52:41 | 54                   | 1.5 s  | one test of 32 ms, the search cut short           |
+| 18:56:48 | 7                    | 0.16 s | one test of 23 ms, the search cut short           |
+| 19:09:46 | 75                   | 1.8 s  | the search cut short                              |
+| 19:11:21 | 13                   | 0.24 s | a whole search: "incompatible properties", zpos 3 |
+| 19:16:28 | 1                    |        | the same                                          |
+
+- libliftoff's search has 16 ms on our desktop. Cut short before the pointer, its answer was reused
+  while the layers stayed alike. A search not held up took 2 to 3 ms.
+- The other cause is ours: `patches/libliftoff/0014` ranked a page's buffer that no plane takes, so
+  the pointer asked for a zpos of 3 where the planes take 0 to 2.
+- Wrong turn: labwc's last ioctl before a freeze was a test that returned 0. That is a test passed,
+  not refused.

@@ -1,0 +1,145 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 24 Dec 2026 14:10:24 -0500
+Subject: [PATCH] alloc: a deadline neither loses the first allocation nor
+ keeps a poor one
+
+The search for an allocation ends at a deadline, 1 ms by default. One test
+commit that waits longer, for a lock or for the CPU, uses it up before the
+next layer is looked at, and that answer is then re-used for as long as
+the layers stay alike. On an Allwinner H616 one took 32 ms as a browser
+started: the primary plane alone was found, the cursor got none, and
+wlroots, which cannot commit without it, dropped each frame from then on.
+
+Wait for a first allocation: it takes a few tests, and the number of them
+is bounded where there is none to find. Search again the next time after
+a search that was cut short.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ alloc.c             | 21 ++++++++++++++++++++-
+ test/meson.build    |  1 +
+ test/test_dynamic.c | 26 ++++++++++++++++++++++++++
+ 3 files changed, 47 insertions(+), 1 deletion(-)
+
+diff --git a/alloc.c b/alloc.c
+index 0082181..bc5348c 100644
+--- a/alloc.c
++++ b/alloc.c
+@@ -80,6 +80,7 @@ struct alloc_result {
+ 
+ 	struct timespec started_at;
+ 	int64_t timeout_ns;
++	bool cut_short;
+ 
+ 	/* per-output */
+ 	bool has_composition_layer;
+@@ -121,6 +122,7 @@ timespec_to_nsec(struct timespec ts)
+ }
+ 
+ static const int64_t DEFAULT_ALLOC_TIMEOUT_NSEC = 1000 * 1000; // 1ms
++static const int FIRST_ALLOC_TESTS_PER_PLANE = 2;
+ 
+ static bool
+ check_deadline(struct timespec start, int64_t timeout_ns)
+@@ -135,6 +137,19 @@ check_deadline(struct timespec start, int64_t timeout_ns)
+ 	return timespec_to_nsec(now) - timeout_ns < timespec_to_nsec(start);
+ }
+ 
++/* A first allocation is waited for: without one the user has no frame to show.
++ * One is found within a few tests, so one test held up does not lose it, and
++ * where there is none to find the search still ends. */
++static bool
++is_out_of_time(struct liftoff_device *device, struct alloc_result *result)
++{
++	if (result->best_score < 0 &&
++	    device->test_commit_counter < FIRST_ALLOC_TESTS_PER_PLANE * (int)result->planes_len) {
++		return false;
++	}
++	return !check_deadline(result->started_at, result->timeout_ns);
++}
++
+ static bool
+ check_plane_output_compatible(struct liftoff_plane *plane, struct liftoff_output *output)
+ {
+@@ -527,9 +542,10 @@ output_choose_layers(struct liftoff_output *output, struct alloc_result *result,
+ 			continue;
+ 		}
+ 
+-		if (!check_deadline(result->started_at, result->timeout_ns)) {
++		if (is_out_of_time(device, result)) {
+ 			liftoff_log(LIFTOFF_DEBUG, "%s Deadline exceeded",
+ 				    step->log_prefix);
++			result->cut_short = true;
+ 			break;
+ 		}
+ 
+@@ -1199,6 +1215,9 @@ liftoff_output_apply(struct liftoff_output *output, drmModeAtomicReq *req,
+ 	free(step.layer_allocated);
+ 
+ 	mark_layers_clean(output);
++	/* A search the deadline cut short may have missed a better allocation:
++	 * search again the next time */
++	output->layers_changed = result.cut_short;
+ 
+ 	return 0;
+ 
+diff --git a/test/meson.build b/test/meson.build
+index 82a1ffb..d4d8170 100644
+--- a/test/meson.build
++++ b/test/meson.build
+@@ -69,6 +69,7 @@ tests = {
+ 		'unset-alpha-to-transparent',
+ 		'change-in-fence-fd',
+ 		'change-fb-damage-clips',
++		'deadline-exceeded',
+ 	],
+ 	'priority': [
+ 		'basic',
+diff --git a/test/test_dynamic.c b/test/test_dynamic.c
+index 8c1049d..08123c0 100644
+--- a/test/test_dynamic.c
++++ b/test/test_dynamic.c
+@@ -353,6 +353,31 @@ run_change_fb_damage_clips(struct context *ctx)
+ 	assert(liftoff_mock_plane_get_layer(ctx->mock_plane) == ctx->layer);
+ }
+ 
++static void
++run_deadline_exceeded(struct context *ctx)
++{
++	drmModeAtomicReq *req;
++	int ret;
++
++	req = drmModeAtomicAlloc();
++	ret = liftoff_output_apply(ctx->output, req, 0, &(struct liftoff_output_apply_options){
++		.timeout_ns = 1,
++	});
++	assert(ret == 0);
++	/* The library should find a first allocation, however late */
++	assert(liftoff_layer_get_plane(ctx->layer) != NULL);
++	ret = drmModeAtomicCommit(ctx->drm_fd, req, 0, NULL);
++	assert(ret == 0);
++	drmModeAtomicFree(req);
++	ctx->commit_count = liftoff_mock_commit_count;
++
++	/* It should look for a better one the next time, and keep that */
++	second_commit(ctx, false);
++	assert(liftoff_mock_plane_get_layer(ctx->mock_plane) == ctx->layer);
++	ctx->commit_count = liftoff_mock_commit_count;
++	second_commit(ctx, true);
++}
++
+ static const struct test_case tests[] = {
+ 	{ .name = "same", .run = run_same },
+ 	{ .name = "change-fb", .run = run_change_fb },
+@@ -371,6 +396,7 @@ static const struct test_case tests[] = {
+ 	{ .name = "unset-alpha-to-transparent", .run = run_unset_alpha_to_transparent },
+ 	{ .name = "change-in-fence-fd", .run = run_change_in_fence_fd },
+ 	{ .name = "change-fb-damage-clips", .run = run_change_fb_damage_clips },
++	{ .name = "deadline-exceeded", .run = run_deadline_exceeded },
+ };
+ 
+ static void
+-- 
+2.56.1
+

@@ -13,3 +13,4 @@ libliftoff/0012-readme-drop-CI-badge.patch
 libliftoff/0013-Document-why-HOTSPOT_-X-Y-properties-can-t-be-discarded.patch
 libliftoff/0014-alloc-planes-with-a-mutable-zpos-stack-as-their-layers.patch
 libliftoff/0015-alloc-a-plane-under-the-primary-takes-a-layer-under-the-composition-layer.patch
+libliftoff/0016-alloc-a-deadline-neither-loses-the-first-allocation-nor-keeps-a-poor-one.patch

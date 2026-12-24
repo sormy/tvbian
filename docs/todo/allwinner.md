@@ -8,10 +8,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       tests, asked for no other, and nothing flipped until the page drew again. In one `browser.py`
       on the H313 ten of 90 plays froze so for 27 to 36 s, a whole play, the video decoding and its
       clock running on; a screen capture asked for meanwhile never came either (6.18.71-0+local by
-      kexec, 2026-12-24). `patches/labwc/0010` asks again a refresh later: with it none of the 20
-      HEVC 4K plays froze, 6 of the same 20 without it, and labwc still gave 12 frames up in 8.5
-      minutes, a frame each. To close: all 90 plays with `0010`. Then why the tests give frames up
-      at all.
+      kexec, 2026-12-24). The pointer had found no plane, and wlroots makes no commit then.
+      `patches/labwc/0010` asks again a refresh later: with it none of the 20 HEVC 4K plays froze, 6
+      of the same 20 without it, but 1 to 75 frames in a row were still lost. `patches/libliftoff`
+      `0014` and `0016` give the pointer its plane. To close: the same 20 plays with them, then
+      all 90.
 
 ## Medium
 
@@ -52,6 +53,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **A plane test does not wait 23 to 32 ms as Chromium starts**: on the H313 a test-only atomic
+      commit, 0.5 ms as a rule, took so long before each search libliftoff cut short (6.18.71,
+      2026-12-24). Unknown whether it waits for a lock, for memory or for the CPU. Next: the ioctl's
+      time with `sched_switch` beside it, over a few starts.
 - [ ] **`linux/tvbian/allwinner/0021-mmc-sunxi-Unwind-probe-failures.patch`, in a series or gone**:
       neither Allwinner series names it, though the folder README says it "stays out of `-next`",
       implying 6.18 takes it. `patch-sweep ours` lists it unused (2026-12-18). Next: whether
