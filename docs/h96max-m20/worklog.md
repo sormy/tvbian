@@ -4053,3 +4053,20 @@ sha256 2a7512aa).
   the neighbour's: picture 56 is 58, 97 is 95.
 - So `0120` does not cause it, and goes in. The slips come sooner with it, 15 in 210 drains against
   10 in 351: more often, or chance.
+
+## 2026-12-24 — `0112` to `0116` in; `0111` proved on the filed clip
+
+- 618j's module `8c7e8702` (618i with `0115` repaired, `0117` to `0120`) against 618h's source with
+  `0117` and `0118`, `5a6c052c`: mpv's 40 seeks in the closed HEVC clip, ten runs each, in turn. All
+  20 alike: 38 right and the two known places, no lost reference, no other kernel line.
+- HEVC through the VA driver, 1080p and 4K: 60 of 60, three times each. `announced`: three passes;
+  on 618i's own module HEVC broken, waiting for `V4L2_EVENT_SOURCE_CHANGE`.
+- A client with 24 buffers of its own: VP9, H.264 and HEVC, one buffer a packet or all queued ahead,
+  either end free first: 600 of 600 pictures, each in the buffer queued for it.
+- Two losses stay open, both on this module: a seek run in Chromium, then one in mpv, each lost an
+  HEVC reference. Filed.
+- HEAD's series, compiled, is this module instruction for instruction.
+- The 1080p H.264 clip with 3 B pictures, 40 plays: 0 broken on 618j, 6 on 618h without `0111`, each
+  in pictures 62, 68, 72, 106 and 110. Those are the five that lose a reference if the first picture
+  to wait for a CAPTURE buffer is the 60th decoded, by calculation from the stream's markings.
+- `starve` on 618j: every picture right from each of the four places; on 618h it was broken.

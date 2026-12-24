@@ -60,12 +60,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       cause is ours: `patches/ffmpeg` and `ffmpeg9` `0009` bound the wait for a frame even while the
       full input queue holds the packet back. Next: `0080`, which waits there, in both FFmpegs, the
       three clips whole against their MD5s, and Chromium's V4L2 decoder with the same clips.
-- [ ] **meson-vdec's H.264 breaks single pictures in some plays**: on the M20, a 1080p30 clip with 3
-      B pictures (x264 veryfast) comes out with pictures 62, 68, 72, 106 and 110 broken, each alone,
-      in 6 of 40 runs on released 6.18.70 by kexec at `cma=768M` (2026-12-23). `0111` fixes one bug
-      that breaks B pictures: one that waited for a CAPTURE buffer lost its reference marking. That
-      one breaks three pictures of four from there on, so whether it is this one is not known. Next:
-      40 runs of the clip on a kernel with `0111`.
 - [ ] **meson-vdec's HEVC loses a picture early in some plays**: on the M20, HEVC's clip lost its
       6th or 14th picture, the rest right, in 0 of 40 runs on released 6.18.70 by kexec, 1 of 30 by
       a plain boot, 1 of 12 on 6.18.71 with the VP9 series (2026-12-23); no kernel line. HEVC
@@ -117,6 +111,15 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **HEVC keeps every reference on the M20**: now and then the decoder loses a picture, and the
+      pictures after it are damaged. Seen twice on 2026-12-24, in a 1080p60 clip with closed groups,
+      40 paused seeks each, on test build 618j with `0112` to `0116` in: at 17:11:11 UTC in Chromium
+      ("Missing L1 reference POC 6", 7 lines), all 40 pictures sought right, and at 17:11:52 UTC in
+      mpv, right after it on the same loaded module ("Missing L1 reference POC 20", 5 lines), where
+      picture 293 came out damaged. Not in 20 runs of mpv alone, ten of them without `0112` to
+      `0116`. An older sighting, perhaps not the same: on 618h, without them, one play lost its 7th
+      picture. Next: Chromium's seeks, then mpv's, on one loaded module, with a build that logs each
+      picture's way through the reference list.
 - [ ] **meson-vdec's H.264 decodes on right after a drain**: a client that drains and goes on gets
       wrong pictures to the end of the play. On the M20 by V4L2, a 1080p clip drained every 7
       packets goes wrong in 10 of 15 plays without `0120`, each ending in an abort, and in 15 of 15
@@ -133,10 +136,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       sends one; a client that passes the stream as it is does. Next: handle the status, the next
       picture starting a sequence.
 - [ ] **7.3 carries 6.18's decoder fixes**: `meson64-next`'s `meson-codecs` series stops at `0091`,
-      while 6.18's carries `0092` to `0105` (VP9) and `0111` (H.264's reference marking of a picture
-      that waited for a buffer, on the same code as `0057` and `0084`), `0120` (H.264's missing
-      reference), `0110` and `0117` to `0119` (HEVC). Each is ported onto 7.3's driver and tested
-      there on the M20, in the kernel `meson64-next` merges into.
+      while 6.18's carries `0092` to `0109` (VP9), `0112` to `0116` (CAPTURE buffers taken in the
+      client's order) and `0111` (H.264's reference marking of a picture that waited for a buffer,
+      on the same code as `0057` and `0084`), `0120` (H.264's missing reference), `0110` and `0117`
+      to `0119` (HEVC). Each is ported onto 7.3's driver and tested there on the M20, in the kernel
+      `meson64-next` merges into.
 - [ ] **A 4096x2304 picture on VD1**: meson DRM takes no framebuffer past 3840x2160
       (`mode_config.max_width`/`max_height`, `meson_drv.c:288`, one limit for every plane), so a
       4096x2304 HEVC clip, which the decoder plays, gets no plane on the M20 and drops heavily
