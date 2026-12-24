@@ -1141,3 +1141,31 @@ nothing under test installed. The pstore's `dmesg-ramoops-0` (2026-12-20) is a s
   remaining processes", then nothing for 6 min; the 2026-12-19 kexec after the same oops failed too.
   Where it stops is unmeasured (no serial). Recovered by a power cycle (strip port 0, 08:56:38):
   6.1.172 up, `rk-crypto` bound; the box is free.
+
+## 2026-12-24 — the crypto fix: unbind, rebind and reboot clean on 6.1
+
+- Host: `./build.sh kernel rk35xx` with the fix in the 6.1 series, 12:23, exit 0;
+  `rk_crypto_unregister_algs` in its `System.map`. rk-crypto is built in (`=y`), so `--kernel=` runs
+  the fix without its modules.
+- Box: `kexec_once.py 6.1.172-tvb-rk35xx --kernel=/var/tmp/vmlinuz-6.1.172-crypto` from the default
+  6.1.172-12, then `/proc/crypto`'s `-rk` drivers counted at each step, the journal synced every 2 s
+  (log `build/logs/hk1-rbox-k8s/20261224-crypto-fix.log`):
+
+  | Step          | Exit | Algorithms | Self-tests passed | AEAD |
+  | ------------- | ---- | ---------- | ----------------- | ---- |
+  | boot          |      | 30         | 30                | 2    |
+  | unbind        | 0    | 0          | 0                 | 0    |
+  | bind          | 0    | 30         | 30                | 2    |
+  | second unbind | 0    | 0          | 0                 | 0    |
+
+  No oops in `dmesg`; the rebind logs "CRYPTO V3.0.0.0 multi Accelerator successfully registered".
+
+- `box.py --suite crypto` printed only `crypto.bench none`: its engine pattern `^rk|-rk2$` misses
+  the vendor's `-rk` drivers, and the vendor marks each hash and cipher internal, so it tests
+  nothing here. The same on the released kernel before the test. Filed in `docs/todo/rk35xx.md`.
+- `systemctl reboot` with the engine unbound, 12:23:49: back at 12:24:33 on the default 6.1.172-12,
+  rk-crypto bound. The journal again ends at "Sending SIGTERM to remaining processes", so that line
+  marks where journald stops, not the hang; the hung reboot followed the oops (one run each).
+- Vendor 6.12's `rk_crypto_core.c` (`develop-6.12`) has the same unregister path; the patch applies
+  to it as is, and is in `rk35xx-next`'s series, not yet built.
+- The box is free.

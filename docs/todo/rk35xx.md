@@ -221,16 +221,19 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       no "wider than its line buffer" line came with `drm.debug=0x4` (2026-12-23), though the config
       routes DRM debug outside dynamic debug. Next: `cat /sys/module/drm/parameters/debug` and the
       refusing commit with the plane check's other debug lines in `dmesg`.
-- [ ] **Unbinding the RK3528's crypto engine oopses 6.1, as rk-crypto unregisters algorithms it
-      never registered**: on the HK1, 6.1.172-12 (2026-12-24), the unbind writes through NULL in
-      `__list_del_entry` from `crypto_unregister_ahash` in `rk_crypto_remove_wrap`, and a reboot
-      after it hangs in shutdown. `rk_crypto_unregister()` ignores the `valid_flag`
-      `rk_crypto_register()` sets only on what it registered, and never unregisters AEAD. The fix,
+- [ ] **Vendor 6.12 carries the crypto unbind oops fixed on 6.1**: `develop-6.12`'s rk-crypto
+      unregisters algorithms it never registered, the path that oopsed 6.1's unbind (HK1,
+      2026-12-24). The fix,
       `patches/linux-vendor-rockchip/crypto-rockchip-unregister-only-the-registered-algorithms.patch`,
-      is in the 6.1 series, not yet built. Next: 6.1 built with it, entered by
-      `kexec_once.py --kernel=` on the HK1, the journal flushed and synced: the unbind, a rebind,
-      `box.py`'s crypto suite, a second unbind, then a reboot, which shows whether the hung one was
-      the oops's doing.
+      applies as is and is in `rk35xx-next`'s series, not yet built. Next: 6.12 built with it, on
+      the HK1 by `kexec_once.py --kernel=`: an unbind, a rebind, a second unbind, then a reboot.
+
+- [ ] ⚡ **`box.py`'s crypto checks never see vendor 6.1's engine**: its engine pattern `^rk|-rk2$`
+      misses the vendor's `-rk` drivers, so `crypto.selftests` reads `none` beside 30 passed
+      algorithms (HK1, 6.1.172-12, 2026-12-24). The vendor marks every hash and cipher internal,
+      leaving `rsa-rk` as the one algorithm a caller can pick; `crypto_bench` returns before its RSA
+      check when no cipher or hash is served. Next: the pattern takes `-rk`, and the RSA check runs
+      without a served cipher.
 
 - [ ] **A GPU rate chosen while the RK3528's GPU sleeps is lost at its power-up**: on 6.1 and 6.12,
       `performance` and `userspace` 800 chosen while the GPU is runtime-suspended render at 700 MHz

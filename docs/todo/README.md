@@ -141,7 +141,9 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       M20's `gxl` and the H313's `sun8i-ce`. On next2 7.3.9, whose `AF_ALG` binds no asynchronous
       driver, the `rk2` RSA holds it and all 27 `rk2` drivers pass the kernel's full self-tests
       (`CRYPTO_SELFTESTS_FULL`, fuzzed against the generic drivers; CCM's comparison has no generic
-      to run), 2026-12-15.
+      to run), 2026-12-15. On the vendor 6.1.172-12 the run reaches nothing (HK1, 2026-12-24):
+      `box.py`'s engine pattern misses the vendor's `-rk` drivers, and the vendor marks each hash
+      and cipher internal, out of `AF_ALG`'s reach.
 - [ ] **A film's audio, tested on every box**: AC-3, E-AC-3, TrueHD, DTS and DTS-HD MA decoded by
       our FFmpeg in real time with CPU to spare, Atmos and DTS:X as their base channels; and each
       passed through to HDMI bit-exact, framed by FFmpeg's `spdif` muxer, where the HDMI path offers
