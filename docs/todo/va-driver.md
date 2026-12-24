@@ -14,6 +14,12 @@ Highest first: a tier, then its items in order of reach.
       6.1.172, 40 paused seeks end wrong 4 times in Chromium and 19 in mpv; HEVC's open groups are
       right at all 40 in Chromium (2026-12-24). MPP keeps its references past the client's flush, by
       reading. Next: MPP reset at the jump, then the same 40. The M20's part is in `amlogic.md`.
+- [ ] **mpv shows the picture sought in H.264 on MPP** (High): on the 3518D, 6.1.172, 10 of 40
+      paused seeks in open groups end wrong with MPP reset at each jump, most of them without the
+      reset too (2026-12-24). Eight of the ten are the last B picture of a group of four, which
+      nothing refers to: the screen shows the picture five before it, whole, or black. Suspected: a
+      seek stops the feed, the picture waits in MPP for a packet that never comes, and our backend
+      calls it lost. Next: a trace of which it was, and the same seeks in closed groups.
 - [ ] **mpv leaves its old picture after every seek in HEVC with closed groups** (High): in 2 of 40
       paused seeks it stays on the one before, whole, for the ten seconds waited: 179 instead of 76,
       149 instead of 46. The same two on the M20 and on the 3518D, two decoders and two backends of
