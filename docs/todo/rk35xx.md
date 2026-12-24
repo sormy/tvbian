@@ -4,26 +4,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Critical
 
-- [ ] **Unsolved: the 3518 does not boot with the SH64G in; our `dw_mmc` path leaves the card
-      latched after a failed UHS switch, and the Mac reads it**: every boot of the default hangs,
-      cold or a plain `systemctl reboot` (2026-12-24: `Busy` at 2.13 s, CMD0 timeouts, silence),
-      because the factory's `sd-uhs-*` make the kernel try the 1.8 V switch, the card holds DAT0 low
-      after CMD11, and the root never appears. The same on 7.3.10, released 6.1.172 and stock's
-      Android 14; the JC1S5 runs SDR104 at 148.5 MHz in the slot, and the SH64G switches in a host's
-      USB reader (92.5 MB/s). Tried, none recovered it: `vcc_sd` cycles of 10 ms to 1 s; a retry at
-      high speed; the pins parked low with `vcc_sd` off 100 ms; `vcc_sd` off 200 s with PA1's pad
-      high; an SoC reset; SDCLK free of low-power gating, DAT0 waited for up to 100 ms (CLKENA
-      `0x1`, UHS_REG `0x1`, busy at every check, while the Wi-Fi's switch releases in 1 ms). Only a
-      power cut clears it. The SD bank's voltage is not the lead: the JC1S5 runs SDR104, so the pads
-      switch, and the bank's voltage-detect bit, which never moves, is not live. The socket's VDD is
-      most likely not switched: `vcc_sd` (GPIO4 PA1, the SoC's `SDMMC0_PWREN`) off 200 s changes
-      nothing, and Radxa's E20C, an RK3528A sibling, feeds its socket straight from 3.3 V. The
-      vendor's 6.1 core and Android take our retry path and hang the same way; the host's reader
-      runs the card in UHS. So the fix is a switch that succeeds. Our switch's timing reads as the
-      spec asks: 400 kHz before and after, CMD11 answered in 277 µs, the clock gated 12.75 ms, vqmmc
-      at 1.8 V before the restart. A longer gate does not release it: 51 ms and 200 ms fail as 12.76
-      ms does. Next: the 1.38 ms from CMD11's end to the clock stop, then CMD11's 400 kHz clock.
-      Details and logs: `docs/h96max-3518/worklog.md`.
+- [ ] **Unsolved: the 3518 does not boot with the SH64G in** (on hold: the owner keeps hands off
+      this one): every boot of the default hangs, cold or a plain `systemctl reboot`, because the
+      card holds DAT0 low after CMD11 and only a power cut releases it. The card switches in a
+      host's USB reader (92.5 MB/s), and the JC1S5 runs SDR104 in this slot. Everything a trace can
+      read or vary in our switch is ruled out (appendix). Left are two analog questions: the level
+      `vccio_sd` really reaches at the switch, and the card's VDD under it. An oscilloscope on
+      `vccio_sd`'s output and the socket's VDD pin, triggered on CMD11, answers both.
 
 ## High
 
@@ -434,6 +421,38 @@ with `FDT_ERR_NOSPACE`.
 - Other cards pass the switch on this slot from a cold boot: the JC1S5 at SDR104, 148.5 MHz, 1.80 V
   (2026-12-23); and earlier from a kexec out of 6.1 (the regression runs) and a reboot from vendor
   6.12 (2026-11-16).
+
+On the 3518, 2026-12-20 to 12-24, cold boots (power strip) of rk35xx-next2; from the DAT0 wait on,
+7.3.11 `@debug` builds with SDCLK kept free of low-power gating, each card init traced:
+
+| Tried                                                    | The SH64G              |
+| -------------------------------------------------------- | ---------------------- |
+| `vcc_sd` (GPIO4 PA1) cycles of 10 ms to 1 s, then HS     | ❌ no answer           |
+| the pins parked low, `vcc_sd` off 100 ms                 | ❌ latched             |
+| `vcc_sd` off ~120 s, the pins pulled up, PA1's pad high  | ❌ latched             |
+| `vcc_sd` off ~200 s, the pins parked low                 | ❌ latched             |
+| an SoC reset                                             | ❌ latched             |
+| SDCLK free of low-power gating through the switch        | ❌                     |
+| DAT0 waited for 1, 5, 20 and 100 ms                      | ❌ busy at every check |
+| the clock gated 12.76, 51.0 and 200.45 ms                | ❌                     |
+| CMD11's end to the clock stop 0.12, 1.38 and 5.26 ms     | ❌                     |
+| CMD11 at 187.5 kHz, the controller's floor, stop 0.14 ms | ❌                     |
+| the clock restarted at 187.5 kHz                         | ❌                     |
+
+- Read in every run: CMD11 answered in 277 µs at 400 kHz, DAT busy at once; vqmmc at 1.8 V 126 µs
+  after the clock stops; the regulator declares no settling time; the Wi-Fi's SDIO, switched the
+  same way, comes up SDR104 each boot.
+- The SD bank's `VCCIO2_POC` voltage-detect bit reads `0x120` (set) throughout; the eMMC's and the
+  Wi-Fi's 1.8 V banks read it clear, and the JC1S5's SDR104 needs the pads at 1.8 V, so the bit is
+  not live.
+- The socket's VDD is most likely not switched: Radxa's E20C, an RK3528A sibling, feeds it from 3.3
+  V through 0 Ω (`3V3_SD`), as mainline's `rk3528-radxa-e20c.dts` says; PA1 is the SoC's
+  `SDMMC0_PWREN`. The core's power cycle after a failed switch then cuts nothing.
+- The vendor's 6.1 `mmc_sd_get_cid` is mainline's: ten power-cycled retries, then the switch
+  skipped. Android 14 hangs on the card too.
+- `error -95` in some runs is the same latch: CMD0 times out, then CMD55 is answered without
+  `R1_APP_CMD`, which `mmc_app_cmd` returns as `-EOPNOTSUPP`. The SD is `mmc1` or `mmc2` by probe
+  order.
 
 ## Appendix: the VOP's memory bandwidth on vendor 6.1
 
