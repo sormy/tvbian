@@ -47,7 +47,7 @@ diff --git a/vdec/esparser.c b/vdec/esparser.c
 index f46735a..9b61e86 100644
 --- a/vdec/esparser.c
 +++ b/vdec/esparser.c
-@@ -329,8 +329,12 @@ esparser_queue_locked(struct amvdec_session *sess,
+@@ -329,7 +329,11 @@ esparser_queue_locked(struct amvdec_session *sess,
  	if (codec_ops->can_queue_input &&
  	    sess->fmt_out->pixfmt == V4L2_PIX_FMT_HEVC && sess->streamon_cap) {
  		if (!v4l2_m2m_num_dst_bufs_ready(sess->m2m_ctx) ||
@@ -58,7 +58,6 @@ index f46735a..9b61e86 100644
 +				codec_ops->num_pending_bufs(sess));
  			return -EAGAIN;
 +		}
- 	} else if ((sess->fmt_out->pixfmt == V4L2_PIX_FMT_VP9 ||
- 		    sess->fmt_out->pixfmt == V4L2_PIX_FMT_HEVC) &&
+ 	} else if (sess->fmt_out->pixfmt == V4L2_PIX_FMT_HEVC &&
  		   sess->streamon_cap) {
 
