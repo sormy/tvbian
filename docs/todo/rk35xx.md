@@ -14,12 +14,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       high speed; the pins parked low with `vcc_sd` off 100 ms; `vcc_sd` off 200 s with PA1's pad
       high; an SoC reset; SDCLK free of low-power gating, DAT0 waited for up to 100 ms (CLKENA
       `0x1`, UHS_REG `0x1`, busy at every check, while the Wi-Fi's switch releases in 1 ms). Only a
-      power cut clears it. The SD bank's voltage-detect bit (`VCCIO2_VD`) stays set, read as the 3.3
-      V side, through the kernel's switch and in U-Boot with `vccio_sd`'s select pin (GPIO4 PB6)
-      driven low and high, read back on the pad; the eMMC's and Wi-Fi's 1.8 V banks read it clear.
-      Unknown: whether `vccio_sd`'s output follows PB6, whether it feeds the SD bank, or whether VD
-      is not live. Next: VD while the JC1S5 runs SDR104 (👤 a card swap); then what the Mac does.
-      Details and logs: `docs/h96max-3518/worklog.md`.
+      power cut clears it. The SD bank's voltage is not the lead: the JC1S5 runs SDR104, so the pads
+      switch, and the bank's voltage-detect bit, which never moves, is not live. The socket's VDD is
+      most likely not switched: `vcc_sd` (GPIO4 PA1, the SoC's `SDMMC0_PWREN`) off 200 s changes
+      nothing, and Radxa's E20C, an RK3528A sibling, feeds its socket straight from 3.3 V. The
+      vendor's 6.1 core and Android take our retry path and hang the same way; the host's reader
+      runs the card in UHS. So the fix is a switch that succeeds. Next: the card clock's rate around
+      the switch, in the debug trace. Details and logs: `docs/h96max-3518/worklog.md`.
 
 ## High
 
