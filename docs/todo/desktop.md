@@ -121,6 +121,15 @@ The order to a desk worth announcing, each step done before the next:
       which misreads the layouts of a plane of more than 32 formats. A libdrm of our own is a new
       package: the owner's word. Both drafts and the patch for upstream are in
       `build/tmp/desktop/h313-10bit/draft/`. Appendix below. Chromium has its 10 bits in AFBC.
+- [ ] **A stream of open groups plays through Chromium's buffer on a 2 GB box** (Low): there
+      Chromium holds about 30 MB of a page's streamed video and refuses more. A refusal at a key
+      frame of an open group loses the three pictures shown before it, at 30 a second a hole of 0.1
+      s, and the play stops for up to 4 s. Seen in `browser.py`'s HEVC 4K30 by MSE, 30 Mbit/s: all
+      five layouts stall on the H313 and the 3518D, none on the M2 Plus with 4 GB; with
+      `--mse-video-buffer-size-limit-mb=80` the clip plays whole on the 3518D (2026-12-24). A site
+      sends less a second and smaller pieces: none was seen to stall so. Next: our clip in closed
+      groups, so that the suite tests decoding; the higher limit costs RAM and is the owner's
+      choice.
 - [ ] **A second video of the same size shows in Chromium** (Low): at 4K it stays blank while the
       first is on a plane (the 3518D, 2026-12-23).
 - [ ] **A drawn 4K video on the M20 is with its clock within 2 s** (Medium): 7 of 36 starts take
