@@ -1,0 +1,137 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 24 Dec 2026 04:00:00 -0500
+Subject: [PATCH] media: meson: vdec: vp9: start streaming with one
+ CAPTURE buffer queued
+
+Streaming waited for every CAPTURE buffer to be queued, as the table
+of reference pictures was written once at start. On GXL and later,
+VP9 now sets a buffer's reference when it takes it, and its downsampled
+references live in driver memory for every index.
+
+Let VP9 start with one CAPTURE buffer queued there. GXBB still needs
+them all.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ruN a/vdec/codec_vp9.c b/vdec/codec_vp9.c
+--- a/vdec/codec_vp9.c
++++ b/vdec/codec_vp9.c
+@@ -1555,6 +1555,7 @@ static void codec_vp9_process_frame(struct amvdec_session *sess)
+ 	struct amvdec_core *core = sess->core;
+ 	struct codec_vp9 *vp9 = sess->priv;
+ 	union rpm_param *param = &vp9->rpm_param;
++	struct vb2_buffer *vb;
+ 	int intra_only;
+ 
+ 	if (!codec_vp9_is_intra(param) && !codec_vp9_refs_present(vp9)) {
+@@ -1578,11 +1579,10 @@ static void codec_vp9_process_frame(struct amvdec_session *sess)
+ 		codec_vp9_sync_ref(vp9);
+ 	codec_vp9_update_next_ref(vp9);
+ 
+-	if (codec_hevc_use_mmu(core->platform->revision, sess,
+-			       vp9->is_10bit) &&
+-	    codec_hevc_fill_mmu_map(sess, &vp9->common,
+-				    &vp9->cur_frame->vbuf->vb2_buf,
+-				    vp9->is_10bit)) {
++	vb = &vp9->cur_frame->vbuf->vb2_buf;
++	if (codec_hevc_take_buffer(sess, &vp9->common, vb, vp9->is_10bit) ||
++	    (codec_hevc_use_mmu(core->platform->revision, sess, vp9->is_10bit) &&
++	     codec_hevc_fill_mmu_map(sess, &vp9->common, vb, vp9->is_10bit))) {
+ 		amvdec_abort(sess);
+ 		return;
+ 	}
+@@ -1600,7 +1600,7 @@ static void codec_vp9_process_frame(struct amvdec_session *sess)
+ 	amvdec_write_dos(core, HEVC_PARSER_PICTURE_SIZE,
+ 			 (vp9->height << 16) | vp9->width);
+ 	codec_vp9_set_mcrcc(sess);
+-	codec_vp9_set_sao(sess, &vp9->cur_frame->vbuf->vb2_buf);
++	codec_vp9_set_sao(sess, vb);
+ 
+ 	vp9_loop_filter_frame_init(core, &vp9->seg_4lf,
+ 				   &vp9->lfi, &vp9->lf,
+diff -ruN a/vdec/vdec.c b/vdec/vdec.c
+--- a/vdec/vdec.c
++++ b/vdec/vdec.c
+@@ -632,13 +632,13 @@ static void process_num_buffers(struct vb2_queue *q,
+ 	buffers_total = min(buffers_total, fmt_out->max_buffers);
+ 	*num_buffers = buffers_total - q_num_bufs;
+ 
+-	/* We need to program the complete CAPTURE buffer list
+-	 * in registers during start_streaming, and the firmwares
+-	 * are free to choose any of them to write frames to. As such,
+-	 * we need all of them to be queued into the driver
++	/* Unless the codec takes each buffer as it decodes into it, the complete
++	 * CAPTURE list is programmed at start_streaming, and the firmware is free
++	 * to choose any of them to write frames to: all must be queued.
+ 	 */
+ 	sess->num_dst_bufs = buffers_total;
+-	q->min_queued_buffers = max(fmt_out->min_buffers, sess->num_dst_bufs);
++	q->min_queued_buffers = fmt_out->takes_capture_late ? 1 :
++				max(fmt_out->min_buffers, sess->num_dst_bufs);
+ }
+ 
+ static int vdec_queue_setup(struct vb2_queue *q, unsigned int *num_buffers,
+diff -ruN a/vdec/vdec.h b/vdec/vdec.h
+--- a/vdec/vdec.h
++++ b/vdec/vdec.h
+@@ -288,6 +288,8 @@ struct amvdec_codec_ops {
+  * @max_height: maximum picture height supported
+  * @max_mbs: most 16x16 macroblocks a picture may have, 0 for no limit past the size's
+  * @flags: enum flags associated with this pixfmt
++ * @takes_capture_late: the codec takes each CAPTURE buffer as it decodes into
++ *	it, so streaming starts with one queued
+  * @vdec_ops: the VDEC operations that support this format
+  * @codec_ops: the codec operations that support this format
+  * @firmware_path: Path to the firmware that supports this format
+@@ -301,6 +303,7 @@ struct amvdec_format {
+ 	u32 max_height;
+ 	u32 max_mbs;
+ 	u32 flags;
++	bool takes_capture_late;
+ 
+ 	struct amvdec_ops *vdec_ops;
+ 	struct amvdec_codec_ops *codec_ops;
+diff -ruN a/vdec/vdec_platform.c b/vdec/vdec_platform.c
+--- a/vdec/vdec_platform.c
++++ b/vdec/vdec_platform.c
+@@ -87,6 +87,7 @@ static const struct amvdec_format vdec_formats_gxl[] = {
+ 		.pixfmt = V4L2_PIX_FMT_VP9,
+ 		.min_buffers = 16,
+ 		.max_buffers = 24,
++		.takes_capture_late = true,
+ 		.max_width = 3840,
+ 		.max_height = 2160,
+ 		.vdec_ops = &vdec_hevc_ops,
+@@ -150,6 +151,7 @@ static const struct amvdec_format vdec_formats_gxlx[] = {
+ 		.pixfmt = V4L2_PIX_FMT_VP9,
+ 		.min_buffers = 16,
+ 		.max_buffers = 24,
++		.takes_capture_late = true,
+ 		.max_width = 3840,
+ 		.max_height = 2160,
+ 		.vdec_ops = &vdec_hevc_ops,
+@@ -236,6 +238,7 @@ static const struct amvdec_format vdec_formats_gxm[] = {
+ 		.pixfmt = V4L2_PIX_FMT_VP9,
+ 		.min_buffers = 16,
+ 		.max_buffers = 24,
++		.takes_capture_late = true,
+ 		.max_width = 3840,
+ 		.max_height = 2160,
+ 		.vdec_ops = &vdec_hevc_ops,
+@@ -287,6 +290,7 @@ static const struct amvdec_format vdec_formats_g12ab[] = {
+ 		.pixfmt = V4L2_PIX_FMT_VP9,
+ 		.min_buffers = 16,
+ 		.max_buffers = 24,
++		.takes_capture_late = true,
+ 		.max_width = 3840,
+ 		.max_height = 2160,
+ 		.vdec_ops = &vdec_hevc_ops,
+@@ -349,6 +353,7 @@ static const struct amvdec_format vdec_formats_sm1[] = {
+ 		.pixfmt = V4L2_PIX_FMT_VP9,
+ 		.min_buffers = 16,
+ 		.max_buffers = 24,
++		.takes_capture_late = true,
+ 		.max_width = 3840,
+ 		.max_height = 2160,
+ 		.vdec_ops = &vdec_hevc_ops,

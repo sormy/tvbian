@@ -114,6 +114,7 @@ drivers/staging/media/meson:meson-codecs/0105-vdec-vp9-a-drain-decodes-the-pictu
 drivers/staging/media/meson:meson-codecs/0106-vdec-hevc-references-for-every-capture-buffer-set-again-when-taken.patch
 drivers/staging/media/meson:meson-codecs/0107-vdec-vp9-a-referenced-capture-buffer-keeps-its-place-in-the-queue.patch
 drivers/staging/media/meson:meson-codecs/0108-vdec-vp9-no-reserve-of-capture-buffers-for-the-input.patch
+drivers/staging/media/meson:meson-codecs/0109-vdec-vp9-start-streaming-with-one-capture-buffer-queued.patch
 drivers/staging/media/meson:meson-codecs/0110-vdec-hevc-an-i-slice-keeps-no-collocated-picture.patch
 drivers/staging/media/meson:meson-codecs/0111-vdec-h264-multi-a-picture-that-waited-keeps-its-marking.patch
 drivers/staging/media/meson:meson-codecs/0117-vdec-hevc-a-picture-order-count-is-signed.patch
