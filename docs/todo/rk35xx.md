@@ -227,8 +227,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       after it hangs in shutdown. `rk_crypto_unregister()` ignores the `valid_flag`
       `rk_crypto_register()` sets only on what it registered, and never unregisters AEAD. The fix,
       `patches/linux-vendor-rockchip/crypto-rockchip-unregister-only-the-registered-algorithms.patch`,
-      is not yet built or in the series. Next: 6.1 built with it; then the unbind and a rebind on
-      the HK1.
+      is in the 6.1 series, not yet built. Next: 6.1 built with it, entered by
+      `kexec_once.py --kernel=` on the HK1, the journal flushed and synced: the unbind, a rebind,
+      `box.py`'s crypto suite, a second unbind, then a reboot, which shows whether the hung one was
+      the oops's doing.
 
 - [ ] **A GPU rate chosen while the RK3528's GPU sleeps is lost at its power-up**: on 6.1 and 6.12,
       `performance` and `userspace` 800 chosen while the GPU is runtime-suspended render at 700 MHz
