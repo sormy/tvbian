@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 19:31:29 -0500
+Subject: [PATCH 18/18] atbm6031: get_sta_info returns its success
+
+atbm_ioctl_get_sta_info ends without a return, which compiles only
+where the kernel has CONFIG_WIRELESS_EXT and fails there under
+-Werror=return-type. It returns 0, as its sibling ioctls do.
+---
+ hal_apollo/mac80211/wext_cfg.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/hal_apollo/mac80211/wext_cfg.c b/hal_apollo/mac80211/wext_cfg.c
+index 1e55580..14b071b 100644
+--- a/hal_apollo/mac80211/wext_cfg.c
++++ b/hal_apollo/mac80211/wext_cfg.c
+@@ -7187,7 +7187,7 @@ static int atbm_ioctl_get_sta_info(struct net_device *dev, struct iw_request_inf
+     if(p_info != NULL)
+         atbm_kfree(p_info);
+ 
+-
++	return 0;
+ }
+ 
+ static int atbm_ioctl_get_ap_info(struct net_device *dev, struct iw_request_info *info, union iwreq_data *wrqu, char *extra)
+-- 
+2.56.1
+

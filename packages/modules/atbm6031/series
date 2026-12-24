@@ -15,3 +15,4 @@ atbm6031/0014-atbm6031-restore-the-firmware-s-setup-after-a-restart.patch
 atbm6031/0015-atbm6031-restart-the-firmware-when-it-latches-rx-at-dsss-cck.patch
 atbm6031/0016-atbm6031-log-routine-events-at-debug-level.patch
 atbm6031/0017-atbm6031-drop-a-flush-s-frames-when-joined-to-nothing.patch
+atbm6031/0018-atbm6031-get_sta_info-returns-its-success.patch

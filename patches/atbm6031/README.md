@@ -3,25 +3,26 @@
 `packages/modules/atbm6031` builds AltoBeam's vendor driver as gtxaspec/atbm-wifi publishes it, at
 `380838e`, with these on top, in order.
 
-| Patch  | Source                                                                   |
-| ------ | ------------------------------------------------------------------------ |
-| `0001` | NoNamedCat/armbian-tanix-tx1-6031: the 603x on SDIO, the 6.18 API ported |
-| `0002` | ours: AltoBeam's SDIO IDs only                                           |
-| `0003` | ours: build paths relative to the driver, not `/tmp/wifi-test`           |
-| `0004` | ours: `<asm/unaligned.h>` forwarded, the driver's bridging off           |
-| `0005` | ours: SAE authentication on, for WPA3                                    |
-| `0006` | ours: the MAC set through `eth_hw_addr_set`                              |
-| `0007` | ours: TX buffer polls sleep 100–200 µs, not a jiffy                      |
-| `0008` | ours: the SDIO bus released between TX buffer polls                      |
-| `0009` | ours: 488-byte SDIO blocks, as the stock driver                          |
-| `0010` | ours: cfg80211's 6.19 ops, on the `wireless_dev`                         |
-| `0011` | ours: BLE through BlueZ, chosen by `wifi_bt_comb`                        |
-| `0012` | ours: received frames through NAPI and GRO, as AltoBeam's newer SDK      |
-| `0013` | ours: a firmware that rebooted itself reloaded at once                   |
-| `0014` | ours: the probe's per-rate power and auto-CFO sent again on a restart    |
-| `0015` | ours: DSSS/CCK on a strong link restarts the firmware                    |
-| `0016` | ours: routine events at debug level, masked by default                   |
-| `0017` | ours: a flush with nothing joined drops, not waits 7 s                   |
+| Patch  | Source                                                                         |
+| ------ | ------------------------------------------------------------------------------ |
+| `0001` | NoNamedCat/armbian-tanix-tx1-6031: the 603x on SDIO, the 6.18 API ported       |
+| `0002` | ours: AltoBeam's SDIO IDs only                                                 |
+| `0003` | ours: build paths relative to the driver, not `/tmp/wifi-test`                 |
+| `0004` | ours: `<asm/unaligned.h>` forwarded, the driver's bridging off                 |
+| `0005` | ours: SAE authentication on, for WPA3                                          |
+| `0006` | ours: the MAC set through `eth_hw_addr_set`                                    |
+| `0007` | ours: TX buffer polls sleep 100–200 µs, not a jiffy                            |
+| `0008` | ours: the SDIO bus released between TX buffer polls                            |
+| `0009` | ours: 488-byte SDIO blocks, as the stock driver                                |
+| `0010` | ours: cfg80211's 6.19 ops, on the `wireless_dev`                               |
+| `0011` | ours: BLE through BlueZ, chosen by `wifi_bt_comb`                              |
+| `0012` | ours: received frames through NAPI and GRO, as AltoBeam's newer SDK            |
+| `0013` | ours: a firmware that rebooted itself reloaded at once                         |
+| `0014` | ours: the probe's per-rate power and auto-CFO sent again on a restart          |
+| `0015` | ours: DSSS/CCK on a strong link restarts the firmware                          |
+| `0016` | ours: routine events at debug level, masked by default                         |
+| `0017` | ours: a flush with nothing joined drops, not waits 7 s                         |
+| `0018` | ours: `atbm_ioctl_get_sta_info` returns; built only with `CONFIG_WIRELESS_EXT` |
 
 `0001` is that repo's `atbm6031_driver_linux6.18.patch` reduced to its substance: the same 214 added
 and 63 removed lines in 13 files, without its line-ending and whitespace churn across 132 more. It
