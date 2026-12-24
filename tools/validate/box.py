@@ -292,7 +292,7 @@ class Profile:
 PROFILES = {
     "short": Profile(
         ram_verify_s=5,
-        stream_s=2,
+        stream_s=5,
         iommu_s=2,
         load_s=15,
         fio_s=3,
