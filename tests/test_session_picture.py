@@ -5,7 +5,14 @@ from __future__ import annotations
 import unittest
 
 from screencopy import Capture, sizes
-from session_check import VideoPlane, is_unread, lines_off, video_plane, wrong_colours
+from session_check import (
+    UHD_LINES,
+    VideoPlane,
+    is_unread,
+    lines_off,
+    video_plane,
+    wrong_colours,
+)
 
 SCREEN = (64, 48)
 RED, GREEN, BLUE = (63, 102, 240), (173, 42, 26), (32, 240, 118)
@@ -131,7 +138,7 @@ class LinesOff(unittest.TestCase):
     def test_lines_off(self) -> None:
         for rows_down, wanted in ((0, [0.0, 0.0]), (2, [4.0, 4.0])):
             with self.subTest(rows_down):
-                self.assertEqual(lines_off(self.shown(rows_down), self.PLANE), wanted)
+                self.assertEqual(lines_off(self.shown(rows_down), self.PLANE, UHD_LINES), wanted)
 
 
 if __name__ == "__main__":

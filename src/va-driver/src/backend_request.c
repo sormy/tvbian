@@ -318,6 +318,17 @@ static int one_plane(const struct request_ctx *rq, const struct v4l2_format *f,
     return 0;
 }
 
+/* rows an AFBC picture starts down its buffer, by the decoder's compose rectangle; 0 where it
+ * reports none */
+static unsigned reported_top_offset(const struct request_ctx *rq)
+{
+    struct v4l2_selection compose = { .type = V4L2_BUF_TYPE_VIDEO_CAPTURE,
+                                      .target = V4L2_SEL_TGT_COMPOSE };
+    if (!rq->compressed_modifier || ioctl(rq->video_fd, VIDIOC_G_SELECTION, &compose) < 0)
+        return 0;
+    return (unsigned)compose.r.top;
+}
+
 /* a buffer of the queue, its one plane given where the queue is multi-planar */
 static struct v4l2_buffer buffer_of(const struct request_ctx *rq, enum v4l2_buf_type type,
                                     unsigned index, struct v4l2_plane *plane)
@@ -427,7 +438,8 @@ static int lend_capture(struct request_ctx *rq, const struct capture_buffer *c, 
     const struct backing_layout layout = { .pitch = picture_pitch(rq),
                                            .chroma_offset = f->bytesperline * f->height,
                                            .size = c->size,
-                                           .modifier = rq->compressed_modifier };
+                                           .modifier = rq->compressed_modifier,
+                                           .top_offset = rq->top_offset };
     struct stat st;
     int ret;
     surface_drop_unseen_backing(s);
@@ -897,6 +909,7 @@ static int configure_session(struct request_ctx *rq, const struct request_codec 
         return -ENOTSUP;
     if (rq->picture.width < width || rq->picture.height < height)
         return -ERANGE;
+    rq->top_offset = reported_top_offset(rq);
     rq->width = width;
     rq->height = height;
     if (ioctl(rq->video_fd, VIDIOC_REQBUFS, &outputs) < 0 ||
@@ -1044,6 +1057,7 @@ static struct engine_picture *picture_of(struct request_ctx *rq, unsigned index)
         p->drm_format = ten_bit ? DRM_FORMAT_YUV420_10BIT : DRM_FORMAT_YUV420_8BIT;
         p->modifier = rq->compressed_modifier;
         p->plane_pitch[0] = picture_pitch(rq);
+        p->top_offset = rq->top_offset;
     } else {
         p->drm_format = f->pixelformat == V4L2_PIX_FMT_NV15 ? DRM_FORMAT_NV15
                         : ten_bit                              ? DRM_FORMAT_P010

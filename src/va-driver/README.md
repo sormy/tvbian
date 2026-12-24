@@ -167,8 +167,9 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   linear otherwise. A context created without targets, as FFmpeg's is, goes by its first picture's
   surface. The buffer exports as one `DRM_FORMAT_YUV420_8BIT` or `_10BIT` layer of one plane, or
   with separate layers as the surface's NV12 or P010 layers on that one plane, the second a copy the
-  display does not read. MPP begins an H.264 or HEVC picture 4 lines down its buffer, which VA-API
-  cannot say: the surface is exported as much taller, and with separate layers the second one's byte
+  display does not read. An engine may begin a picture some lines down its buffer: MPP says it by
+  the frame's offset, a request decoder by its `CAPTURE` queue's compose rectangle. VA-API cannot
+  say it: the surface is exported as much taller, and with separate layers the second one's byte
   offset is that many lines, times the pitch, which our compositor skips; derive and images are
   refused, as the CPU cannot read it.
 - **Amlogic's FBC:** the meson decoder writes HEVC and VP9 in its scatter layout, which the GPU

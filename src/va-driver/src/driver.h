@@ -158,7 +158,7 @@ struct engine_picture {
     unsigned plane_object[PICTURE_PLANES];
     unsigned plane_offset[PICTURE_PLANES];
     unsigned plane_pitch[PICTURE_PLANES];
-    /* rows the picture starts down its buffer: MPP's AFBC */
+    /* rows the picture starts down its buffer, in AFBC */
     unsigned top_offset;
     void (*release)(struct engine_picture *picture);
     void *engine_data;
@@ -189,7 +189,7 @@ struct backing_layout {
     unsigned chroma_offset;
     size_t size;
     uint64_t modifier;
-    /* rows the picture starts down its memory: MPP's AFBC */
+    /* rows the picture starts down its memory, in AFBC */
     unsigned top_offset;
     /* by dmabuf_alloc, not lent by an engine */
     bool allocated;

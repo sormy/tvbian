@@ -59,10 +59,10 @@ RAMP_FILTER = (
     "color=black:s=1920x1080:r=60:d=10,format=yuv420p10le,"
     "geq=lum='64+876*(X+0.5)/W':cb=512:cr=512"
 )
-# grey, its top 32 lines red and its bottom 32 blue, 4K to be AFBC
-BANDS = "hevc-2160p-bands.mkv"
+# grey, its top 32 lines red and its bottom 32 blue: 4K to be AFBC, 1080p whose coded picture is taller
+BANDS = {"hevc-2160p-bands.mkv": "3840x2160", "hevc-1080p-bands.mkv": "1920x1080"}
 BANDS_FILTER = (
-    "color=gray:s=3840x2160:r=30:d=10,drawbox=h=32:color=red:t=fill,"
+    "color=gray:s=SIZE:r=30:d=10,drawbox=h=32:color=red:t=fill,"
     "drawbox=y=ih-32:h=32:color=blue:t=fill,scale=out_color_matrix=bt709:out_range=tv,"
     "format=yuv420p"
 )
@@ -86,7 +86,7 @@ def make_pictures() -> None:
     for name, source, encoder, muxing in (
         (QUADRANTS, QUADRANTS_FILTER, "h264", []),
         (RAMP, RAMP_FILTER, "hevc10", []),
-        (BANDS, BANDS_FILTER, "hevc", []),
+        *((name, BANDS_FILTER.replace("SIZE", size), "hevc", []) for name, size in BANDS.items()),
         (QUADRANTS_4K, QUADRANTS_4K_FILTER, "hevc", KEY_FRAME_FAR_OFF),
         (UPRIGHT, QUADRANTS_FILTER, "hevc", SEGMENT),
         (MIRRORED, MIRRORED_FILTER, "hevc10", SEGMENT),

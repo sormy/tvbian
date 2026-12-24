@@ -185,9 +185,11 @@ PAGE_GREY: Colour = (64, 64, 64)
 # a 10-bit grey ramp, black at the left to white at the right: read at so many places
 RAMP = "hevc10-ramp.mkv"
 RAMP_SPOTS = 32
-# a 4K picture, grey, a red band along its top and a blue one along its bottom
-BANDS = "hevc-2160p-bands.mkv"
-BANDS_LINES, BAND_LINES = 2160, 32
+# a picture, grey, a red band along its top and a blue one along its bottom, by its lines: 4K, and
+# 1080p, whose coded picture has 8 more
+BANDS = {2160: "hevc-2160p-bands.mkv", 1080: "hevc-1080p-bands.mkv"}
+BAND_LINES = 32
+UHD_LINES = 2160
 # the quadrants in 4K, to be AFBC, a second key frame far off
 QUADRANTS_4K = "hevc-2160p-quadrants.mkv"
 # one stream that changes its depth at one size, its 10-bit parts mirrored
@@ -798,10 +800,10 @@ def ramp_picture(live: Live, clip: Path) -> Line:
     return key, f"pass: {shown}, {RAMP_SPOTS} greys right"
 
 
-def lines_off(picture: Capture, plane: VideoPlane) -> list[float]:
+def lines_off(picture: Capture, plane: VideoPlane, lines: int) -> list[float]:
     """How many of its own lines low the video's two band borders are shown."""
     x, _ = plane.spot(0.5, 0)
-    screen_rows = plane.height / BANDS_LINES
+    screen_rows = plane.height / lines
     rows = range(plane.y, plane.y + plane.height)
     red = [y for y in rows if near(picture.colour(x, y), (255, 0, 0))]
     blue = [y for y in rows if near(picture.colour(x, y), (0, 0, 255))]
@@ -812,28 +814,32 @@ def lines_off(picture: Capture, plane: VideoPlane) -> list[float]:
     return [(got - want) / screen_rows for got, want in zip(borders, wanted)]
 
 
-def lines_verdict(live: Live) -> str:
-    """Only an AFBC picture begins lower than its buffer: linear proves nothing where MPP decodes."""
-    wait_for(lambda: video_shown().compressed)
+def lines_verdict(live: Live, lines: int) -> str:
+    """Only an AFBC picture begins lower than its buffer: a linear 4K one proves nothing where MPP
+    decodes. A 1080p one may be either."""
+    wait_for(lambda: video_shown().compressed if lines == UHD_LINES else shown_plane() is not None)
     time.sleep(PICTURE_SETTLE_S)
     plane, shown, picture = shown_plane(), video_shown(), capture(live.display)
     if plane is None or picture is None:
         return "failed: the video is not on a plane"
-    off = lines_off(picture, plane)
+    off = lines_off(picture, plane, lines)
     if not off:
         return f"failed: {shown}, a band is not in sight"
     in_place = max(abs(lines) for lines in off) < OFF_LINES_MAX
-    verdict = "pass" if in_place and (shown.compressed or not MPP.exists()) else "failed"
+    proves = shown.compressed or lines != UHD_LINES or not MPP.exists()
+    verdict = "pass" if in_place and proves else "failed"
     return f"{verdict}: {shown}, its borders {off[0]:+.1f} and {off[1]:+.1f} lines off"
 
 
-def lines_pictures(live: Live, clip: Path) -> Iterator[Line]:
-    """A 4K picture is shown from its first line to its last, wherever its decoder begins it."""
-    with live.running(["mpv", "--fs", "--loop", "--ao=null", str(clip)]):
-        yield "live.picture.lines", lines_verdict(live)
-    layout = PAGE_LAYOUTS["page"]
-    with browser_page(live, PAGE.replace("LAYOUT", layout).replace("CLIP", clip.as_uri())):
-        yield "live.picture.page.lines", lines_verdict(live)
+def lines_pictures(live: Live, clips: Path) -> Iterator[Line]:
+    """A picture is shown from its first line to its last, wherever its decoder begins it."""
+    page = PAGE.replace("LAYOUT", PAGE_LAYOUTS["page"])
+    for lines, name in BANDS.items():
+        clip = clips / name
+        with live.running(["mpv", "--fs", "--loop", "--ao=null", str(clip)]):
+            yield f"live.picture.lines.{lines}p", lines_verdict(live, lines)
+        with browser_page(live, page.replace("CLIP", clip.as_uri())):
+            yield f"live.picture.page.lines.{lines}p", lines_verdict(live, lines)
 
 
 def mpv_pictures(live: Live, clip: Path, scale: str) -> Iterator[Line]:
@@ -1061,12 +1067,12 @@ def live_picture(live: Live, clips: Path) -> Iterator[Line]:
             yield from mpv_pictures(live, clips / QUADRANTS, scale)
             if scale == PICTURE_SCALES[0]:
                 yield ramp_picture(live, clips / RAMP)
-                yield from lines_pictures(live, clips / BANDS)
+                yield from lines_pictures(live, clips)
                 yield from browser_pictures(live, clips / QUADRANTS)
                 for name, style in DEPTH_STYLES.items():
                     yield depth_change(live, clips, DEPTH_PARTS, name, style)
                 yield depth_change(live, clips, DEPTH_PARTS_4K, "4k", "")
-                yield layout_change_under_seeks(live, clips / BANDS)
+                yield layout_change_under_seeks(live, clips / BANDS[UHD_LINES])
                 yield ordinary_4k(live, clips / QUADRANTS_4K)
                 for name, style in DRAWN_STYLES.items():
                     yield drawn_picture(

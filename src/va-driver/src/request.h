@@ -67,6 +67,8 @@ struct request_ctx {
     struct v4l2_format capture;
     /* CAPTURE's format as set, one plane, whichever API the queue speaks */
     struct v4l2_pix_format picture;
+    /* rows a compressed picture starts down its buffer */
+    unsigned top_offset;
     /* the picture size the session is set up for */
     unsigned width;
     unsigned height;
