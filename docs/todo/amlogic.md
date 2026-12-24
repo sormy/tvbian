@@ -30,13 +30,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
-- [ ] **meson-vdec's VP9 shows a hidden frame by a header in its own superframe right**: eight-ins,
-      eight.ivf with a one-byte show-existing header after each of its 287 hidden frames in the same
-      superframe, as our VA driver sends YouTube's VP9. With meson-codecs `0104` (618f, 2026-12-24)
-      none is lost mid-stream (618e lost 43 and 51, every one a second show), but 4 of 5 runs lose
-      885 or 886, second shows, at the drain; by reading, a shown copy waiting for a CAPTURE buffer
-      when the drain sets `should_stop` is skipped by `codec_vp9_capture_work()`. Next: meson-codecs
-      `0105` (618g), eight-ins ×5 at 887/887.
 - [ ] **VP9 with hidden frames plays to its end through FFmpeg's `v4l2m2m` on the M20**: while
       meson-vdec waits for a free CAPTURE buffer, sending and receiving both return `EAGAIN`, and
       the wrapper stops with "Internal bug, should not have happened": `vp9_v4l2m2m` ends noex at
@@ -359,9 +352,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 ## Low
 
 - [ ] **meson-vdec's VP9 drain sometimes loses the last picture**: at a drain the last picture is
-      sometimes missing, LAST comes empty some 1.1 s later; 3 of 19 full eight-once runs, 0 of 48
-      short, on 618e (2026-12-23). Cause unknown: what was ruled out is in the appendix. Closed by
-      40 full runs without a loss.
+      sometimes missing, LAST comes empty some 1.1 s later; eight-once lost it in 3 of 19 full runs
+      on 618e (2026-12-23), 0 of 10 on 618f and 618g (2026-12-24). Cause unknown: what was ruled out
+      is in the appendix. Closed by 40 full runs without a loss.
 - [ ] **Does the vendor's kernel split the M20's budget as ours does?** Under the 1,799 s load, ours
       ran the CPU at 250 MHz or below two fifths of the time (100 MHz 8 %, 250 MHz 33 %), the GPU at
       744 MHz a fifth. The vendor's tree cools the CPU by frequency only down to `min_state` 1 GHz,
@@ -710,7 +703,7 @@ Read in the vendor's `vdin/` and matching the draft: the VPU `CLKB` gate, `req_e
   delivered, and the provoked short runs (100 packets, the last 16 at once, STOP straight after, the
   client idle 1.5 s or one picture each 150 ms) lost none, 16 to 28 pictures owed at STOP.
 - The hole is real for a header still waiting when `should_stop` is set: eight-ins on 618f lost
-  second shows at the drain, 4 of 5, the case `0105` closes by reading; eight-once's loss never
+  second shows at the drain, 4 of 5; with `0105` (618g) 887/887 in 5 of 5. Eight-once's loss never
   waited.
 - A lost header would match the mid-play loss above: the next probe says which.
 - Probes: `0106` logs where the EOS wait gives up, with the VIFIFO level; `0107` (`@debug`) the

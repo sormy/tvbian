@@ -35,7 +35,7 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       | Needs                     | Kernel                                            | User space                                  |
       | ------------------------- | ------------------------------------------------- | ------------------------------------------- |
       | 4K60 on the M20 | `meson-codecs/0091`, in on 6.18 and 7.3; `cma=768M` in its board package | `tvb-va-driver`, labwc, wlroots, mpv: in |
-      | VP9 on the M20, YouTube's too | `meson-codecs/0092` to `0094`, `0096` to `0104` in on 6.18; 7.3 to come | `tvb-va-driver`: in, its show-existing header too, `c72a62e1` |
+      | VP9 on the M20, YouTube's too | `meson-codecs/0092` to `0094`, `0096` to `0105` in on 6.18; 7.3 to come | `tvb-va-driver`: in, its show-existing header too, `c72a62e1` |
       | The M20 cool in a play | `power_allocator` with the vendor's numbers, `meson64`'s default: 83 to 87 °C for 30 minutes at full load, 100 in 4 before: in on 6.18 | the tree and the translator: in |
       | Real-time priority under systemd | `CONFIG_RT_GROUP_SCHED` off: in on `sunxi64` and `meson64`; `rk35xx-next2` by its merge into `tvb-edge`, which has it | none |
       | A 4K video in a small window on the RK3528 | the read-rate refusal for AFBC alone, in as `@debug` until its switch shows no freeze | labwc `0001` by the source's size: in |
