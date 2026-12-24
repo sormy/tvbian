@@ -3801,29 +3801,35 @@ step_wise still the default. Docs: `93b24ea1`, `cd17a1d8`, `92648e45`.
 
 Built, not committed:
 
-| What                                       | Where (host)                         | State                       |
-| ------------------------------------------ | ------------------------------------ | --------------------------- |
-| meson64 default `power_allocator`          | `build/tmp/thermal-m20` (618f)       | boot check not reported yet |
-| meson64 `PSTORE_CONSOLE`                   | same                                 | same                        |
-| H616 GPU power model (`gpu-power`, 750)    | `build/tmp/thermal-sr`, `976adf0`    | not run on a box            |
-| RK3528 GPU coefficient (724), vendor 6.1   | same, `fa6d526`                      | not run on a box            |
-| sunxi64 and rk35xx default governor        | same, `807a3a5`, `e3f8bd8`           | out of this bundle          |
-| H313 trees A (drift) and B (+750), 3518D   | `build/tmp/thermal-sr/trees/`        | not run on a box            |
+| What                                     | Where (host)                               | State                              |
+| ---------------------------------------- | ------------------------------------------ | ---------------------------------- |
+| meson64 default `power_allocator`        | `build/tmp/thermal-handover/meson64.patch` | waits on the hot 4K60 HEVC play    |
+| meson64 `PSTORE_CONSOLE`                 | same patch                                 | waits on 618f's pstore check       |
+| H616 GPU power model (`gpu-power`, 750)  | `build/tmp/thermal-sr`, `976adf0`          | not run on a box                   |
+| RK3528 GPU coefficient (724), vendor 6.1 | same, `fa6d526`                            | not run on a box                   |
+| sunxi64 and rk35xx default governor      | same, `807a3a5`, `e3f8bd8`                 | out of this bundle; builds stopped |
+| H313 trees A (drift) and B (+750), 3518D | `build/tmp/thermal-sr/trees/`              | not run on a box                   |
 
-618f is HEAD `d9a92b97` plus the default, `PSTORE_CONSOLE`, `meson-codecs/0104` and `0106`; its
-debs are in `build/tmp/thermal-m20/build/out/debs/`, vmlinuz sha256 `8a13f2a7…`.
+618f is HEAD `d9a92b97` plus the default, `PSTORE_CONSOLE`, `meson-codecs/0104` and `0106`; its debs
+are in `build/tmp/thermal-m20/build/out/debs/`, vmlinuz sha256 `8a13f2a7…`. On 618f (2026-12-23,
+tvbian-desktop): `thermal_zone0` reads `power_allocator` at boot with no hand write, and
+`energy_model` lists cpu0 and `d00c0000.gpu`. The patch's README says what each hunk waits on.
+
+The bundle's sunxi64 is HEAD plus fork I's `drm-panfrost-raise-the-job-timeout-to-5-seconds`, built
+by the release, with its governor as it is.
 
 Open, each with its next step:
 
-- The meson64 default and `PSTORE_CONSOLE` land once 618f's boot check passes: `thermal_zone0`'s
-  policy reads `power_allocator` with no hand write, both actors in the trace, and pstore holds the
-  previous boot's console after a reboot. Then `git commit --only` the fragment, as two commits.
+- The meson64 default lands if a hot 4K60 HEVC play on 618f drops no more pictures under
+  `power_allocator` than under step_wise, with both actors in the trace; `PSTORE_CONSOLE` once
+  pstore holds the previous boot's console after a reboot. Then `git apply` the patch and
+  `git commit --only` the fragment, as two commits.
 - sunxi64 and rk35xx: on the H313 the released kernel, then the new kernel on tree A with step_wise
   by hand, then A with `power_allocator`, then B; on the 3518D the released kernel, then the new
   one. Each 600 s of load b, one 1,800 s for what lands, from the same start temperature. Entered by
-  `tools/validate/kexec_once.py --kernel= --tree=`. Tree A doubles as the boot check of
-  `d79f8ed3`'s tree patches (Medium in `docs/todo/allwinner.md`).
+  `tools/validate/kexec_once.py --kernel= --tree=`. Tree A doubles as the boot check of `d79f8ed3`'s
+  tree patches (Medium in `docs/todo/allwinner.md`).
 - mpv dropped 332-383 pictures of a 4K60 HEVC clip on 618e at 82 °C, none on 6.18.70; unexplained.
   The governor throttles only the CPUs and mali, and keeps an integral built above 85 °C until the
-  zone falls below 75. Probe: cpu0's and the GPU's clocks each second and the trace's
-  `err_integral` beside mpv's drop count, cool and hot, step_wise and `power_allocator`.
+  zone falls below 75. Probe: cpu0's and the GPU's clocks each second and the trace's `err_integral`
+  beside mpv's drop count, cool and hot, step_wise and `power_allocator`.
