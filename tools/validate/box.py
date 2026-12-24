@@ -1919,6 +1919,9 @@ def display() -> Iterator[Line]:
 
 
 def audio() -> Iterator[Line]:
+    if not have("aplay"):
+        yield "audio", "no aplay"
+        return
     for card in sorted(glob.glob("/proc/asound/card[0-9]*")):
         number, name = card.removeprefix("/proc/asound/card"), read(f"{card}/id")
         rates = offered_rates(number)
