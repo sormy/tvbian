@@ -402,8 +402,10 @@ decoder driver or in the VA driver.
       set on the M2 Plus (6.1.172, 2026-12-23). Each redraw of the page's glow, 976x592 of the
       screen, holds the video's picture back, and is dear only there: labwc's copy takes 36 ms
       beside YouTube's play, 3.9 on a like page without a decoder and 4.4 beside a local 4K60 clip.
-      The cause is unknown. Next: the GPU's and the DDR's clocks through a play, as the box passes
-      95 °C in these.
+      The glow is the cause: with its two canvases taken out of the page 36.4 are on screen, without
+      an underrun, and Chromium's pixel jobs are busy 4 % in place of 52 to 61. The same redraw
+      takes 7.4 ms beside a 2256x1504 desktop, with 21.1 on screen and no underrun. Next: what a
+      redraw of the glow does, pass by pass, and what of it is waste; the glow stays.
 - [ ] **A 4K video shrunk past the display's limit goes on on the RK3528** (Medium): with the
       kernel's refusal its place is black until the next key frame, 1.9 s with one a second, 4.5
       with one in five (the 3518D, 6.1.172 with `1e494c83`, which waits for this; 2026-12-23). labwc
