@@ -106,6 +106,11 @@ The order to a desk worth announcing, each step done before the next:
       `0007`, as fast or faster in the cases measured. Left before a commit: on the H313 the page
       hung once after a video had gone back to its plane, not again in the same case nor in the
       whole list. And the order below.
+- [ ] **A page never hangs after its video was drawn and is back on its plane** (High): on the H313
+      the page stopped answering in 7 of 17 runs with the bundle's packages and in 3 of 30 with
+      `tvb-video-shown` (6.18.71 debug, 2026-12-23), after the decoder's second restart, from linear
+      back to AFBC. Every main thread waits, no GPU timeout, nothing in the kernel's log. The cause
+      is not known. Next: the same runs with one restart a page and with none.
 - [ ] **A video in Chromium starts linear, and is AFBC only while a plane shows it** (High; the
       owner's rule, 2026-12-23: right first, fast where the conditions hold): today a decoder starts
       in AFBC and goes linear after a second without a plane, so a video turned or faded from its

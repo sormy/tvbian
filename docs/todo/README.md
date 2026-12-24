@@ -40,7 +40,7 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       | Real-time priority under systemd | `CONFIG_RT_GROUP_SCHED` off: in on `sunxi64` and `meson64`; `rk35xx-next2` by its merge into `tvb-edge`, which has it | none |
       | A 4K video in a small window on the RK3528 | the read-rate refusal for AFBC alone, in as `@debug` until its switch shows no freeze | labwc `0001` by the source's size: in |
       | No black beside a video | VOP2's line-buffer check, in on 6.1, 6.12 and 7.3 | none |
-      | Video in Chromium | none | `chromium-gles2`, Mesa, `tvb-va-driver`, labwc and wlroots |
+      | Video in Chromium | none | `chromium-gles2`, Mesa, `tvb-va-driver`, labwc and wlroots; held by a page's hang on the H313, `desktop.md` |
 
 - [ ] **Two mainline kernels for every family, named as other distributions name theirs** (owner's
       decision, 2026-12-17):
