@@ -3909,3 +3909,30 @@ sha256 2a7512aa).
   taken the caller's last packet. A call that fed the device from the queue took none of the
   caller's, and a hidden picture gave no frame within the 100 ms wait. Revision 2 takes the caller's
   packets before every wait. Next: 27 runs of the three clips on 7.1, none to stop.
+
+## 2026-12-24 — HEVC begun at a CRA: signed counts, and the pictures it leaves out
+
+- An open GOP begins at a CRA picture. x265's order count wraps at 256, so a stream begun at 150 or
+  210 of it gives counts below 0. They were compared as unsigned and never went out. The leading
+  pictures that refer to ones before the CRA (RASL) were decoded as well.
+- 618h, 720p clips of our own against software's sums, each begun at counts 60, 150 and 210: alone,
+  after a drain, and as a VA client seeks. Then two clips through FFmpeg by our VA driver from 1.0,
+  2.5 and 3.5 s. Cases right:
+
+| Clip                            | 618h's, `84fe7a01` | `0117`, `8eb1a01d` | and `0118`, `5a6c052c` |
+| ------------------------------- | ------------------ | ------------------ | ---------------------- |
+| HEVC, open groups               | 2 of 9             | 3 of 9             | 9 of 9                 |
+| HEVC, IDR with leading pictures | 0 of 9             | 3 of 9             | 3 of 9                 |
+| H.264, open groups              | 0 of 9             | 0 of 9             | 0 of 9                 |
+| HEVC, open groups, by VA        | 1 of 3             | 3 of 3             | 3 of 3                 |
+| HEVC, closed groups, by VA      | 3 of 3             | 3 of 3             | 3 of 3                 |
+
+- 618h's module lost pictures or stopped in the cases below 0. With `0117` all come, and 4 RASL
+  pictures too many in the 6 open cases that send them; `0118` drops those.
+- IDR with leading pictures: the 6 left have every picture and none too many, so their order is
+  wrong. The 3 right ones compare sorted sums and cannot see it. By reading:
+  `codec_hevc_show_frames()` empties its queue at count 0, so the IDR goes out before its leading
+  pictures.
+- H.264: 1 or 2 pictures too many, alike on all three modules. Software leaves out as many at the
+  start, those before the recovery point. That the box's extra ones are the same is not checked.
+- The same open clip seeks right in Chromium on the M2 Plus and the H313, 12 of 12 each.
