@@ -96,7 +96,8 @@ enum drawn_verdict drawn_judged(struct drawn_watch *watch, bool linear, unsigned
 {
     int64_t now_ms = clock_ms();
     struct drawn_look look = watch->last;
-    if (now_ms - watch->looked_ms >= LOOK_EVERY_MS) {
+    if (now_ms - watch->read_ms >= LOOK_EVERY_MS) {
+        watch->read_ms = now_ms;
         struct shown_videos shown = drawn_shown(getenv("XDG_RUNTIME_DIR"));
         look = (struct drawn_look){ .on_plane = is_size(&shown, width, height),
                                     .unseen = shown.unseen,

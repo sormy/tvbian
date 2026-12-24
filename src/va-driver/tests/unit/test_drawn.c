@@ -43,6 +43,18 @@ int main(void)
     }
     unlink(path);
 
+    /* read again while pictures come faster than the files are */
+    setenv("XDG_RUNTIME_DIR", dir, 1);
+    struct drawn_watch playing = { 0 };
+    drawn_judged(&playing, false, 3840, 2160);
+    write_file(path, "shown 3840 2160\n");
+    for (int picture = 0; picture < 20 && !playing.last.on_plane; picture++) {
+        usleep(16000);
+        drawn_judged(&playing, false, 3840, 2160);
+    }
+    CHECK(playing.last.on_plane, "its plane not seen at 60 pictures a second");
+    unlink(path);
+
     /* a letter a tenth of a second: "." on no plane, "+" on one, "u" unseen, "d" refused as a
      * texture, " " 2 s without a picture; the verdict as it ends */
     const struct {

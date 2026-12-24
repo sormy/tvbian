@@ -42,6 +42,8 @@ struct drawn_watch {
     int64_t first_ms;
     int64_t since_ms;
     int64_t looked_ms;
+    /* the files last read, not at each picture */
+    int64_t read_ms;
 };
 
 /* at each picture of a decoder that writes AFBC, or linear for this */
