@@ -41,13 +41,15 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       6.18.71 test build 618h, 25 in Chromium on 618i, all with the bundle's VA driver (2026-12-24);
       software is right at all 40. On 6.18.70 the kernel cannot configure the references and says
       `Aborting decoding session!`; from there on every picture is black, as our VA driver opens no
-      new session: `vaEndPicture` succeeds and `vaSyncSurface` returns an error. Next: a new session
-      after an abort; and the jump itself, by V4L2 alone and by a trace of our driver.
+      new session: `vaEndPicture` succeeds and `vaSyncSurface` returns an error. By V4L2 alone 10 of
+      40 are wrong, drained or not, as the references of the place before stay; a new session begun
+      at an open group is aborted for a missing reference. Next: the kernel marks such a picture
+      damaged and decodes on; our VA driver opens a new session at a jump and after an abort.
 - [ ] **HEVC with open groups shows the right picture after a seek on the M20**: with `0117` and
       `0118` 7 of 40 seeks one after another are still wrong in Chromium, and 12 of 40 in mpv (618h,
-      2026-12-24); without them 39 of 40 are black in both. Closed groups and software seek right.
-      Cause unknown; the first seek of a session is right by V4L2 and FFmpeg. Next: the same 40 by
-      V4L2, each in a session of its own and all in one.
+      2026-12-24). VA has no call for a client's flush, so the decoder's order count runs on; by
+      V4L2 alone the same seeks are wrong from the first count below -256, and all right with the
+      CRA picture sent as a BLA one. Next: our VA driver does so at a jump, then the players' 40.
 - [ ] **meson-vdec's H.264 multi never sleeps while scheduling a job**: v4l2-mem2mem calls
       `job_ready` with its job spinlock held and interrupts off (`__v4l2_m2m_try_queue()`), and
       `codec_h264_multi_job_ready()` takes `h264->lock`, a mutex the decode thread holds while it
@@ -121,6 +123,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] ⚡ **meson-vdec's HEVC decodes on past an end-of-sequence NAL unit**: by V4L2 on the M20 it
+      ends the session, `Unrecognized dec_status: 00000009` (6.18.71 with `0117` and `0118`,
+      2026-12-24); the firmware reports the unit so, by the vendor's driver. Our VA driver never
+      sends one; a client that passes the stream as it is does. Next: handle the status, the next
+      picture starting a sequence.
 - [ ] **7.3 carries 6.18's decoder fixes**: `meson64-next`'s `meson-codecs` series stops at `0091`,
       while 6.18's carries `0092` to `0105` (VP9) and `0111` (H.264's reference marking of a picture
       that waited for a buffer, on the same code as `0057` and `0084`), `0110` and `0117` to `0119`

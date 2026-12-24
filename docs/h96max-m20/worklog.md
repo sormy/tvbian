@@ -3973,3 +3973,27 @@ sha256 2a7512aa).
   stream after the I picture; their sums are wrong and they carry no damage mark. A patch, module
   `b5dbaa3e`, marks exactly them and none in a stream begun at its IDR. Held: Chromium shows a wrong
   picture after 25 of 40 seeks in such a clip on 618h's own module.
+
+## 2026-12-24 — Seeks into open groups by V4L2: what outlives the jump
+
+- 40 seeks one after another in the open-group clips, 1080p, by V4L2 on 618i with `0117` and `0118`,
+  each picture against software's sums. Places wrong:
+
+| At each jump                   | HEVC     | H.264                      |
+| ------------------------------ | -------- | -------------------------- |
+| nothing                        | 33 of 40 | 10 of 40                   |
+| a drain                        | 0        | the same 10                |
+| a new session                  | 0        | aborted in the second seek |
+| an end-of-sequence NAL unit    | aborted  | the same 10                |
+| the CRA picture renamed to BLA | 0        | no such type               |
+
+- HEVC is right for 7 seeks and wrong from the 8th on, where the kernel's order count, by our
+  arithmetic, first falls below -256. Why the engine fails there is unknown. A client that flushes
+  counts anew from the CRA picture's low bits; VA has no call to say so, and the kernel counts on.
+- A BLA picture starts the count and drops the old references: 840 of 840 pictures right in one
+  session.
+- H.264's drain keeps the old references in the kernel's list. A new session ends at
+  `unable to reorder H.264 L0 references: -22`: the leading pictures after the first I picture ask
+  for references it never got.
+- After an abort our VA driver sends on into the dead session: every later picture is black,
+  `vaEndPicture` succeeds and `vaSyncSurface` fails. Seen on 6.18.70, 618h and 618i.
