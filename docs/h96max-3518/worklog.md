@@ -3473,3 +3473,33 @@ every boot cold by the strip, console through the FTDI on the M2 Plus.
   a select field, and no vendor driver writes one. So no GRF write can be the fix. The probe left is
   reading `VCCIO2_VD` at each step of the switch, through the IOC syscon's regmap in the debug patch
   (a rebuild), to see whether the bank detects 1.8 V.
+- Built (`TVB_BUILD_DEBUG=1`, exit 0, `7.3.11-tvb-rk35xx-next2-debug`). The first install stalled
+  (the box dropped off the network during the copy at 02:23; the ssh hung for four hours, nothing
+  installed); recovered by the strip and `fdt rm`, then copied in 5 s and installed by a detached
+  `dpkg` (`rc=0`). Menu: `default old`, `sdw1`, `sdw5`, `sdw20`, `sdw100`, `sdshell`. A first batch
+  of runs started with garbled arguments (zsh does not split an unquoted word) and was stopped; its
+  boots showed nothing.
+- ❌ All four cold boots, UHS in, the card unlatched by the strip before each:
+
+  | `mmc_core.uhs_release_ms` | SH64G (`mmc2`)         | busy checks | Wi-Fi (`mmc1`, same boot) |
+  | ------------------------- | ---------------------- | ----------- | ------------------------- |
+  | 1                         | still low after 1 ms   | 2           | released after 1 ms       |
+  | 5                         | still low after 5 ms   | 6           | released after 1 ms       |
+  | 20                        | still low after 20 ms  | 21          | released after 1 ms       |
+  | 100                       | still low after 100 ms | 101         | released after 1 ms       |
+
+- The registers, the same on every run: the busy check after CMD11 reads busy (the card drives DAT
+  low, as the spec says); `clock off` CLKENA `0x0`; `vqmmc set` UHS_REG `0x1`; `clock on` CLKENA
+  `0x1` (no low-power gating, CLKDIV `0x0`, the CIU clock set to the bus rate); then STATUS `0x5a06`
+  (busy) at every check. RINTSTS shows no pending VOLT_SWITCH. The Wi-Fi's identical sequence reads
+  STATUS `0x5906` (released) at its first check.
+- So the card has a running clock and the host's 1.8 V setting for 100 ms and never releases DAT0;
+  the wait and the clock gating are ruled out. Left unmeasured: whether the SD pins' bank reaches
+  1.8 V at all. On 2026-12-20 toggling `vccio_sd`'s select (E14) under a 3.3 V card at 50 MHz
+  changed nothing the card showed, which a bank falling to 1.8 V should have broken. Next: read
+  `VCCIO2_VD` (GPIO2 IOC `0x830` bit 8) at each step, through the IOC syscon in the debug patch (a
+  rebuild); then the bank's voltage under `vccio_sd`'s two states from the box, e.g. the SoC's ADC
+  if one is wired to it.
+- Recovered by the `fdt rm` boot: 7.3.10, the SH64G at high speed, ssh at 06:36:16, `default old`;
+  capture stopped; the box is free. Logs:
+  `build/logs/h96max-3518/20261224-sd-wait-{1,5,20,100}.log`.
