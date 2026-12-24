@@ -87,7 +87,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       in line, the owner's call of 2026-12-23: every check of the M20's picture waits on it too,
       `display.py`'s and `browser.py`'s. A draft resets the box with no oops once VDIN1 writes a
       second line (appendix). Next: the canvases read back from the DMC's table after a 64x1 frame,
-      then 64x2, 64x4, 64x16.
+      then 64x2, 64x4, 64x16: on the host, `build/tmp/m20-wb/m20-wb10.sh` (git-ignored, with the
+      test kernel beside it), one kexec boot, about 10 min, the M20 asked of the session sharing it
+      first; never a power cycle, as its outlet feeds another box.
 - [ ] **meson-vdec's single-buffer NV12 on GXLX2, at the layout it writes**: Chromium's own V4L2
       decoder decodes zero-copy only into `NV12`, and GXLX2 offered `NM12` alone, its single-buffer
       format once reporting the visible height while chroma sat after the coded one. meson-codecs
