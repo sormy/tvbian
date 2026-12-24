@@ -41,12 +41,13 @@ Highest first: a tier, then its items in order of reach.
 - [ ] **HEVC 1080p60 in WebKit on `rk35xx-next2` now and then decodes nothing**: one Falkon file run
       of several, the others at full rate; GStreamer's `vah265dec` into DMA-BUF alone, 30 runs of 30
       whole.
-- [ ] **VP9 with two hidden frames in a row is right on a stateful decoder** (High): layered
-      alt-refs, as a two-pass libvpx encode makes them, are shown wrong by mpv on the M20 (6.18.70,
-      2026-12-23). Our driver sends every hidden frame now; the kernel drops the first of them while
-      it is still a reference: 89 of 90 pictures wrong without our driver. And a hidden frame shown
-      later by show-existing needs the kernel to take that header, which our driver will then add
-      (`amlogic.md`).
+- [ ] **VP9 with two hidden frames in a row is right on a stateful decoder** (High): the M20's
+      kernel decodes such streams whole and right since `meson-codecs/0103` (6.18.71, 2026-12-23, by
+      a V4L2 client of our own). Our driver has yet to send a show-existing header after each hidden
+      frame, so that a client gets its picture. In work.
+- [ ] **FFmpeg's `v4l2m2m` waits where a decoder is full both ways** (Low): it ends such a VP9
+      stream with "Internal bug", as neither queue has room for a moment (the M20, 618e's kernel,
+      2026-12-23). No player of ours uses it; a patch upstream can take.
 - [ ] **`va.damage.mpeg2` holds under load** (Low): one decode gave fewer pictures than software,
       once in two runs of the host suite on 2026-12-23, on a very busy Mac.
 - [ ] **An ordinary 4K VP9 play keeps its references on the M20** (Medium): with each picture synced

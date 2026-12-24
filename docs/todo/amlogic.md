@@ -356,12 +356,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       playing and the kernel silent. A repeat on the same build passed 1,166 s without it. Closed by
       three 1800 s runs on `618e` that keep their rate: seen once in two runs, three clean ones
       leave one chance in eight it was missed.
-- [ ] **meson-vdec's VP9 hands out the last picture before a size change**: it is missing in 5 of 60
-      runs of a YouTube stream that goes from 640x360 to 1280x720, the others whole, no picture
-      wrong (FFmpeg's `vp9_v4l2m2m`, 6.18.71 with `0091` to `0100` and with `0102`, 2026-12-23).
-      Whether the kernel or FFmpeg's wrapper drops it is not known. Next: the same bytes through our
-      VA driver, `V4L2_BUF_FLAG_LAST` and the source-change event traced. The stream:
-      `build/tmp/desktop/m20/vp9/b/c2-00.ivf`.
 - [ ] **meson-vdec's VP9 lost the last picture before a size step once**: the c2-00 clip came out
       812 of 813 pictures in one of ten runs through `vp9_v4l2m2m`, the picture before the step
       missing, on 6.18.71 with meson-codecs `0092` to `0102` (build 618d, 2026-12-23); the other
