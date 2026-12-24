@@ -19,8 +19,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       most likely not switched: `vcc_sd` (GPIO4 PA1, the SoC's `SDMMC0_PWREN`) off 200 s changes
       nothing, and Radxa's E20C, an RK3528A sibling, feeds its socket straight from 3.3 V. The
       vendor's 6.1 core and Android take our retry path and hang the same way; the host's reader
-      runs the card in UHS. So the fix is a switch that succeeds. Next: the card clock's rate around
-      the switch, in the debug trace. Details and logs: `docs/h96max-3518/worklog.md`.
+      runs the card in UHS. So the fix is a switch that succeeds. Our switch's timing reads as the
+      spec asks: 400 kHz before and after, CMD11 answered in 277 µs, the clock gated 12.75 ms, vqmmc
+      at 1.8 V before the restart. Next: a longer gate before the restart, since the regulator
+      declares no settling time and the LDO's is unknown. Details and logs:
+      `docs/h96max-3518/worklog.md`.
 
 ## High
 
