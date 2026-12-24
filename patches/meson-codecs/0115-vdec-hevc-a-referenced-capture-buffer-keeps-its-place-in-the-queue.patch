@@ -1,0 +1,285 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 24 Dec 2026 12:00:00 -0500
+Subject: [PATCH] media: meson: vdec: hevc: a referenced CAPTURE buffer
+ keeps its place in the queue
+
+A CAPTURE buffer queued while its picture was still a reference was
+held off the queue, and put back at its end once the picture was no
+longer one. A client that queues its buffers in an order of its own got
+them back out of that order.
+
+Leave every buffer on the queue as the client queued it. Keep a mask of
+the buffers a listed picture holds: a picture takes the first buffer in
+queued order outside it, and a job waits for such a buffer, as does
+input once CAPTURE streams: before, input finds the stream's size.
+The mask is read without the codec's lock, as job_ready runs under
+v4l2-mem2mem's spinlock.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ruN a/vdec/codec_hevc.c b/vdec/codec_hevc.c
+--- a/vdec/codec_hevc.c
++++ b/vdec/codec_hevc.c
+@@ -253,7 +253,6 @@ struct hevc_frame {
+ 
+ 	int referenced;
+ 	int show;
+-	bool requeued;
+ 	u32 num_reorder_pic;
+ 
+ 	u32 cur_slice_idx;
+@@ -300,6 +299,8 @@ struct codec_hevc {
+ 
+ 	/* All ref frames used by the HW at a given time */
+ 	struct list_head ref_frames_list;
++	/* the CAPTURE indices a listed frame holds, read without the lock */
++	u32 kept;
+ 	u32 frames_num;
+ 
+ 	/* Coded resolution reported by the hardware */
+@@ -462,7 +463,6 @@ static void codec_hevc_watchdog_work(struct work_struct *work)
+ static u32 codec_hevc_num_pending_bufs(struct amvdec_session *sess)
+ {
+ 	struct codec_hevc *hevc;
+-	struct hevc_frame *frame;
+ 	u32 ret;
+ 
+ 	hevc = sess->priv;
+@@ -471,42 +471,11 @@ static u32 codec_hevc_num_pending_bufs(struct amvdec_session *sess)
+ 
+ 	mutex_lock(&hevc->lock);
+ 	ret = hevc->frames_num;
+-	list_for_each_entry(frame, &hevc->ref_frames_list, list) {
+-		if (frame->requeued)
+-			ret++;
+-	}
+ 	mutex_unlock(&hevc->lock);
+ 
+ 	return ret;
+ }
+ 
+-static bool
+-codec_hevc_hold_capture_buf(struct amvdec_session *sess,
+-			    struct vb2_v4l2_buffer *vbuf)
+-{
+-	struct codec_hevc *hevc = sess->priv;
+-	struct hevc_frame *frame;
+-	bool hold = false;
+-
+-	if (!hevc)
+-		return false;
+-
+-	mutex_lock(&hevc->lock);
+-	list_for_each_entry(frame, &hevc->ref_frames_list, list) {
+-		if (frame->vbuf != vbuf)
+-			continue;
+-
+-		if (frame->referenced) {
+-			frame->requeued = true;
+-			hold = true;
+-		}
+-		break;
+-	}
+-	mutex_unlock(&hevc->lock);
+-
+-	return hold;
+-}
+-
+ static struct codec_hevc *
+ codec_hevc_get_context(struct amvdec_session *sess)
+ {
+@@ -709,10 +678,6 @@ static void codec_hevc_update_referenced(struct amvdec_session *sess)
+ 		}
+ 
+ 		frame->referenced = is_referenced;
+-		if (!is_referenced && frame->requeued) {
+-			frame->requeued = false;
+-			v4l2_m2m_buf_queue(sess->m2m_ctx, frame->vbuf);
+-		}
+ 	}
+ }
+ 
+@@ -732,6 +697,14 @@ codec_hevc_get_next_ready_frame(struct codec_hevc *hevc)
+ 	return ret;
+ }
+ 
++static void codec_hevc_free_frame(struct codec_hevc *hevc,
++				  struct hevc_frame *frame)
++{
++	WRITE_ONCE(hevc->kept, hevc->kept & ~BIT(frame->vbuf->vb2_buf.index));
++	list_del(&frame->list);
++	kfree(frame);
++}
++
+ /* Try to output as many frames as possible */
+ static void codec_hevc_show_frames(struct amvdec_session *sess)
+ {
+@@ -761,8 +734,7 @@ static void codec_hevc_show_frames(struct amvdec_session *sess)
+ 		if (tmp->referenced || tmp->show)
+ 			continue;
+ 
+-		list_del(&tmp->list);
+-		kfree(tmp);
++		codec_hevc_free_frame(hevc, tmp);
+ 	}
+ }
+ 
+@@ -952,8 +924,7 @@ free_hevc:
+ 	return ret;
+ }
+ 
+-static void codec_hevc_flush_output_mode(struct amvdec_session *sess,
+-					 bool recycle_held)
++static void codec_hevc_flush_output(struct amvdec_session *sess)
+ {
+ 	struct codec_hevc *hevc = sess->priv;
+ 	struct hevc_frame *tmp, *n;
+@@ -968,28 +939,13 @@ static void codec_hevc_flush_output_mode(struct amvdec_session *sess,
+ 		hevc->frames_num--;
+ 	}
+ 
+-	list_for_each_entry_safe(tmp, n, &hevc->ref_frames_list, list) {
+-		if (tmp->requeued) {
+-			if (recycle_held)
+-				v4l2_m2m_buf_queue(sess->m2m_ctx, tmp->vbuf);
+-			else
+-				v4l2_m2m_buf_done(tmp->vbuf,
+-						  VB2_BUF_STATE_ERROR);
+-		}
+-
+-		list_del(&tmp->list);
+-		kfree(tmp);
+-	}
++	list_for_each_entry_safe(tmp, n, &hevc->ref_frames_list, list)
++		codec_hevc_free_frame(hevc, tmp);
+ 
+ 	hevc->frames_num = 0;
+ 	hevc->cur_frame = NULL;
+ }
+ 
+-static void codec_hevc_flush_output(struct amvdec_session *sess)
+-{
+-	codec_hevc_flush_output_mode(sess, false);
+-}
+-
+ /*
+  * End of stream (should_stop set): dst_buf_done() flags LAST on the output
+  * that drops the queued count to 0. When every picture went out before the
+@@ -1005,12 +961,6 @@ static void codec_hevc_drain(struct amvdec_session *sess)
+ 		amvdec_dst_buf_done_empty_last(sess);
+ }
+ 
+-static void codec_hevc_flush_source_change(struct amvdec_session *sess)
+-{
+-	/* Held reference-only buffers remain queued; they are not decoded frames. */
+-	codec_hevc_flush_output_mode(sess, true);
+-}
+-
+ static void codec_hevc_signal_source_change(struct amvdec_session *sess)
+ {
+ 	struct vb2_v4l2_buffer *vbuf;
+@@ -1219,6 +1169,21 @@ static void codec_hevc_conceal_missing_refs(struct amvdec_session *sess,
+ 	}
+ }
+ 
++/* The first CAPTURE buffer in queued order no listed frame holds: the rest keep their place */
++static struct vb2_v4l2_buffer *codec_hevc_take_capture(struct amvdec_session *sess)
++{
++	struct codec_hevc *hevc = sess->priv;
++	struct v4l2_m2m_buffer *buf;
++
++	v4l2_m2m_for_each_dst_buf(sess->m2m_ctx, buf) {
++		if (hevc->kept & BIT(buf->vb.vb2_buf.index))
++			continue;
++		v4l2_m2m_dst_buf_remove_by_buf(sess->m2m_ctx, &buf->vb);
++		return &buf->vb;
++	}
++	return NULL;
++}
++
+ static struct hevc_frame *
+ codec_hevc_prepare_new_frame(struct amvdec_session *sess)
+ {
+@@ -1232,7 +1197,7 @@ codec_hevc_prepare_new_frame(struct amvdec_session *sess)
+ 	if (!new_frame)
+ 		return NULL;
+ 
+-	vbuf = v4l2_m2m_dst_buf_remove(sess->m2m_ctx);
++	vbuf = codec_hevc_take_capture(sess);
+ 	if (!vbuf) {
+ 		dev_err(sess->core->dev, "No dst buffer available\n");
+ 		kfree(new_frame);
+@@ -1262,6 +1227,7 @@ codec_hevc_prepare_new_frame(struct amvdec_session *sess)
+ 	}
+ 
+ 	list_add_tail(&new_frame->list, &hevc->ref_frames_list);
++	WRITE_ONCE(hevc->kept, hevc->kept | BIT(vbuf->vb2_buf.index));
+ 	hevc->frames_num++;
+ 
+ 	return new_frame;
+@@ -2205,11 +2171,36 @@ codec_hevc_input_queued(struct amvdec_session *sess,
+ 	mutex_unlock(&hevc->lock);
+ }
+ 
++/* A ready CAPTURE buffer no listed frame holds; runs under v4l2-mem2mem's spinlock */
++static bool codec_hevc_has_free_capture(struct amvdec_session *sess)
++{
++	struct v4l2_m2m_queue_ctx *queue = &sess->m2m_ctx->cap_q_ctx;
++	struct codec_hevc *hevc = sess->priv;
++	struct v4l2_m2m_buffer *buf;
++	unsigned long flags;
++	bool free = false;
++
++	if (!hevc)
++		return false;
++
++	spin_lock_irqsave(&queue->rdy_spinlock, flags);
++	list_for_each_entry(buf, &queue->rdy_queue, list) {
++		if (!(READ_ONCE(hevc->kept) & BIT(buf->vb.vb2_buf.index))) {
++			free = true;
++			break;
++		}
++	}
++	spin_unlock_irqrestore(&queue->rdy_spinlock, flags);
++
++	return free;
++}
++
+ static bool codec_hevc_can_queue_input(struct amvdec_session *sess)
+ {
+ 	struct codec_hevc *hevc = sess->priv;
+ 
+-	return hevc && !READ_ONCE(hevc->input_pending);
++	return hevc && !READ_ONCE(hevc->input_pending) &&
++	       (!sess->streamon_cap || codec_hevc_has_free_capture(sess));
+ }
+ 
+ static bool codec_hevc_has_pending_job(struct amvdec_session *sess)
+@@ -2222,8 +2213,7 @@ static bool codec_hevc_has_pending_job(struct amvdec_session *sess)
+ 
+ static bool codec_hevc_job_ready(struct amvdec_session *sess)
+ {
+-	return sess->streamon_cap &&
+-		v4l2_m2m_num_dst_bufs_ready(sess->m2m_ctx) > 0;
++	return sess->streamon_cap && codec_hevc_has_free_capture(sess);
+ }
+ 
+ static void codec_hevc_finish_job(struct amvdec_session *sess)
+@@ -2329,7 +2319,7 @@ static irqreturn_t codec_hevc_threaded_isr(struct amvdec_session *sess)
+ 		bool capture_streaming = sess->streamon_cap;
+ 
+ 		if (capture_streaming)
+-			codec_hevc_flush_source_change(sess);
++			codec_hevc_flush_output(sess);
+ 
+ 		/* The source-change helper updates session state and may resume us. */
+ 		mutex_unlock(&hevc->lock);
+@@ -2402,7 +2392,6 @@ struct amvdec_codec_ops codec_hevc_g12a_ops = {
+ 	.isr = codec_hevc_isr,
+ 	.threaded_isr = codec_hevc_threaded_isr,
+ 	.num_pending_bufs = codec_hevc_num_pending_bufs,
+-	.hold_capture_buf = codec_hevc_hold_capture_buf,
+ 	.drain = codec_hevc_drain,
+ 	.resume = codec_hevc_resume,
+ };

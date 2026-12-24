@@ -15,15 +15,11 @@ picture back alike.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
- vdec/codec_hevc.c | 22 ++++++++++++++--------
- 1 file changed, 14 insertions(+), 8 deletions(-)
-
-diff --git a/vdec/codec_hevc.c b/vdec/codec_hevc.c
-index b10d4d9..66dc74c 100644
+diff -ruN a/vdec/codec_hevc.c b/vdec/codec_hevc.c
 --- a/vdec/codec_hevc.c
 +++ b/vdec/codec_hevc.c
-@@ -736,15 +736,14 @@ codec_hevc_get_next_ready_frame(struct codec_hevc *hevc)
- 	return ret;
+@@ -709,15 +709,14 @@ static void codec_hevc_free_frame(struct codec_hevc *hevc,
+ 	kfree(frame);
  }
  
 -/* Try to output as many frames as possible */
@@ -41,7 +37,7 @@ index b10d4d9..66dc74c 100644
  			break;
  
  		dev_dbg(sess->core->dev, "DONE frame poc %d; vbuf %u\n",
-@@ -1761,6 +1760,14 @@ static void codec_hevc_update_sequence_start(struct codec_hevc *hevc)
+@@ -1727,6 +1726,14 @@ static void codec_hevc_update_sequence_start(struct codec_hevc *hevc)
  		hevc->irap_starts = true;
  }
  
@@ -56,7 +52,7 @@ index b10d4d9..66dc74c 100644
  /* Its references are from before the sequence: neither decodable nor to be shown. */
  static bool codec_hevc_picture_skipped(struct codec_hevc *hevc)
  {
-@@ -1804,8 +1811,7 @@ static void codec_hevc_update_pocs(struct amvdec_session *sess)
+@@ -1770,8 +1777,7 @@ static void codec_hevc_update_pocs(struct amvdec_session *sess)
  	else
  		poc_msb = prev_poc_msb;
  
@@ -66,7 +62,7 @@ index b10d4d9..66dc74c 100644
  		poc_msb = 0;
  
  	hevc->curr_poc = (poc_msb + poc_lsb);
-@@ -1864,7 +1870,7 @@ static int codec_hevc_process_segment(struct amvdec_session *sess,
+@@ -1830,7 +1836,7 @@ static int codec_hevc_process_segment(struct amvdec_session *sess,
  	if (slice_segment_address == 0) {
  		if (!resume_current) {
  			codec_hevc_update_referenced(sess);
@@ -75,7 +71,7 @@ index b10d4d9..66dc74c 100644
  
  			hevc->cur_frame = codec_hevc_prepare_new_frame(sess);
  			if (!hevc->cur_frame)
-@@ -2260,7 +2266,7 @@ static void codec_hevc_finish_job(struct amvdec_session *sess)
+@@ -2257,7 +2263,7 @@ static void codec_hevc_finish_job(struct amvdec_session *sess)
  	bool last_input;
  
  	codec_hevc_watchdog_disarm(hevc);
@@ -84,6 +80,3 @@ index b10d4d9..66dc74c 100644
  
  	/*
  	 * Vendor frame-based HEVC stops MPSR/CPSR and drains firmware DMA in
--- 
-2.56.1
-
