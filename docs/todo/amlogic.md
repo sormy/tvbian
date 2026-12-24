@@ -61,17 +61,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       the next: 2 of 5 runs wrong from the 17th picture on after the decoder held one back for 340
       ms, others 15 wrong from the 112th on, once on the old VA driver too. Released 6.18.70 shows
       the page broken too (2026-12-23): at 10 s with no such line, right at 60 s with 7, so lost
-      references don't explain it all. Unexplained. Next: the page and the clip on the hidden-frame
-      fix's kernel; whether meson-vdec handles an inter frame of a new size predicting from
-      references of the old one, as YouTube steps its size up mid-stream.
-- [ ] **meson-vdec's VP9 shows an existing frame**: `codec_vp9_show_existing_frame()` only logs, and
-      `codec_vp9_process_frame()` goes on as for a new frame: it takes a CAPTURE buffer and starts a
-      decode with no slice data (read 2026-12-23, not yet run). A stateful decoder hands out the
-      picture in that slot with the packet's timestamp, changing no reference. The picture may still
-      be a reference or with the client, so it is copied, or its buffer handed out and kept from
-      being written until both are done. Every client that feeds whole packets meets it: FFmpeg's
-      `v4l2m2m`, Chromium on the M20; any two-pass libvpx encode with alt-refs has it. Next: a 4K
-      clip with 287 show-existing frames against its MD5s, on the M20, before and after.
+      references don't explain it all. On 618g (2026-12-24) the clip gave 0 of 180 wrong in 5 of 5:
+      too few runs to rule out a 2-in-5 fault. Unexplained. Next: the page on 618g, and the clip to
+      20 runs.
 - [ ] **A DRM writeback connector on the VPU's VDIN1 loopback**, so a stream captures the whole
       screen, video planes included, with no GPU copy, as the Rockchip and Allwinner boxes do. Next
       in line, the owner's call of 2026-12-23: every check of the M20's picture waits on it too,
@@ -105,16 +97,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       Chromium HEVC play stopped with both OUTPUT buffers queued, no CAPTURE buffer ready and 2 of 4
       holding pictures for display order. Next probe: the 4K60 plays again on meson-codecs 0090
       (@debug), which prints holds and input waits.
-- [ ] **meson-vdec's VP9 decodes on after a drain without its references**: a VP9 drain
-      (`V4L2_DEC_CMD_STOP`, `async_drain`) ends in `codec_vp9_flush_output()` (`codec_vp9.c:673`),
-      which frees every picture but leaves `ref_frame_map` naming their CAPTURE indices; START keeps
-      the stream (`drain_keeps_stream`, `vdec.c:1503`), so the next inter frame decodes at once.
-      `codec_vp9_sync_ref()` (1168) then finds a reference only where a picture decoded since the
-      drain reuses that index, the current one included (`codec_vp9_get_new_frame()` lists it first,
-      1291): a wrong reference, silently; elsewhere "couldn't find VP9 ref" (read 2026-12-23). A
-      CAPTURE STREAMOFF/ON restarts the codec (`ref_frame_map` reset, 868) and decodes the next
-      inter frame with none. Next: after either, inter frames refused, or their pictures marked
-      damaged, until a key frame; a clip drained mid-GOP, against its MD5s.
 
 ## Medium
 
