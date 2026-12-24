@@ -151,8 +151,11 @@ The order to a desk worth announcing, each step done before the next:
       cool start, and `step_wise` against the `power_allocator`, with the time by thread.
 - [ ] **H.264 4K30 on the M20 as good as before its copy went** (Medium): mpv drops 143 to 150
       frames after 3 s, 52 to 114 with the copy (6.18.70, 2026-12-23), HEVC and VP9 none. The
-      decoder makes 25 a second of that clip; the plane's reads probably slow it further. Next: the
-      same with the desktop's plane off.
+      decoder makes 25 a second of that clip; the plane's reads probably slow it further. By
+      reading, the stock driver decodes into 32x32-tiled references, ours into linear ones, and a 4K
+      picture takes the firmware 32 ms of the 33.3 there are (7.3.8). Next: the same clip with tiled
+      references by a probe module, then references in the decoder's own memory beside a linear
+      picture.
 - [ ] **Composited BT.709 video in its own colours on the M20** (Low): drawn by the GPU, pure red
       comes out as 231, on the video plane as 253 (2026-12-23), as if by BT.601's coefficients.
 - [ ] **Chromium's HEVC back on its plane after a screenshot on the M20** (Low): it stays drawn by
