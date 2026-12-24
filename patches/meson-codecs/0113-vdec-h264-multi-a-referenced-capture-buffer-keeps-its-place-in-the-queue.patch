@@ -1,0 +1,69 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 24 Dec 2026 12:00:00 -0500
+Subject: [PATCH] media: meson: vdec: h264-multi: a referenced CAPTURE
+ buffer keeps its place in the queue
+
+A CAPTURE buffer that a DPB position still keeps was taken off the
+queue and put back at its end. A client that queues its buffers in an
+order of its own got them back out of that order.
+
+Take the first buffer in queued order that no position keeps, and leave
+the others where they are.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ruN a/vdec/codec_h264_g12a.c b/vdec/codec_h264_g12a.c
+--- a/vdec/codec_h264_g12a.c
++++ b/vdec/codec_h264_g12a.c
+@@ -1375,34 +1375,32 @@ static bool codec_h264_multi_buffer_free(struct amvdec_session *sess,
+ 	return true;
+ }
+ 
++/* The first CAPTURE buffer in queued order no position keeps: the rest keep their place */
+ static int codec_h264_multi_get_buffer(struct amvdec_session *sess,
+ 				       struct vb2_v4l2_buffer **vbuf,
+ 				       u32 *buffer_index)
+ {
+ 	struct codec_h264_multi *h264 = sess->priv;
+-	struct vb2_v4l2_buffer *candidate;
+-	unsigned int attempts, index;
++	struct v4l2_m2m_buffer *buf;
++	unsigned int index;
+ 	int position = codec_h264_multi_free_position(h264);
+ 
+ 	if (position < 0)
+ 		return position;
+-	for (attempts = 0; attempts < sess->num_dst_bufs; attempts++) {
+-		candidate = v4l2_m2m_dst_buf_remove(sess->m2m_ctx);
+-		if (!candidate)
+-			break;
+-		index = candidate->vb2_buf.index;
+-		if (codec_h264_multi_buffer_free(sess, index)) {
+-			amvdec_set_canvas_buffer(sess, &candidate->vb2_buf,
+-						 h264->buf_canvas[index]);
+-			amvdec_write_dos(sess->core, sess->canvas_regs[position],
++	v4l2_m2m_for_each_dst_buf(sess->m2m_ctx, buf) {
++		index = buf->vb.vb2_buf.index;
++		if (!codec_h264_multi_buffer_free(sess, index))
++			continue;
++		v4l2_m2m_dst_buf_remove_by_buf(sess->m2m_ctx, &buf->vb);
++		amvdec_set_canvas_buffer(sess, &buf->vb.vb2_buf,
+ 					 h264->buf_canvas[index]);
+-			sess->canvas_values[position] = h264->buf_canvas[index];
+-			sess->fw_idx_to_vb2_idx[position] = index;
+-			*vbuf = candidate;
+-			*buffer_index = position;
+-			return 0;
+-		}
+-		v4l2_m2m_buf_queue(sess->m2m_ctx, candidate);
++		amvdec_write_dos(sess->core, sess->canvas_regs[position],
++				 h264->buf_canvas[index]);
++		sess->canvas_values[position] = h264->buf_canvas[index];
++		sess->fw_idx_to_vb2_idx[position] = index;
++		*vbuf = &buf->vb;
++		*buffer_index = position;
++		return 0;
+ 	}
+ 
+ 	return -ENOBUFS;
