@@ -4,6 +4,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **The H616 boards' trees lag their generator by four device-tree patches of Armbian's**: the
+      translator takes the SoC tree from `sunxi64-next`'s series, so `d79f8ed3`'s adoption reaches
+      every H616 board's tree when it is next made: about 30 pin groups (`/omit-if-no-ref/`), the
+      vendor's `dump_reg`, `sunxi-info` and `addr-mgt` nodes, BL31's reserve raised to 512 KiB, and
+      a GPU passive trip at 85 °C with its map. The committed trees carry none (2026-12-23). Each is
+      kept or declined on the H313 first: the reserve against our TF-A's real footprint, the trip
+      beside `power_allocator`'s, and the vendor nodes, which no mainline driver binds.
 - [ ] **A 1080p60 video in mpv without drops on the shipped 6.18**: on the H313, 6.18.68-1, mpv
       playing a 1080p60 H.264 clip full screen on an idle box drops about 7.5 frames a second (52 in
       each of three 7 s), none in the decoder; a local build with `linux/tvbian/allwinner/0836` and
