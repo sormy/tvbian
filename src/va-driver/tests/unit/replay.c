@@ -2,6 +2,7 @@
  * The rebuilds replayed: a capture of the VA buffers a client rendered (VAAPI_CAPTURE) through
  * the same picture assembly and codec rebuild the driver runs, each access unit written out
  * length-prefixed for vaapi_test.py to compare with the clip's own headers.
+ * Prints the pictures and, of them, those taken for a client's jump.
  *   replay CAPTURE OUT
  */
 #include <errno.h>
@@ -18,6 +19,7 @@ struct replay {
     struct context ctx;
     struct config config;
     struct offer offer;
+    unsigned jumps;
 };
 
 static void drop_buffers(struct replay *r)
@@ -43,7 +45,7 @@ static int read_buffer(struct replay *r, FILE *in, const struct capture_record *
 /* the picture's buffers in render order, then its access unit rebuilt */
 static int rebuild(struct replay *r, VAProfile profile, FILE *out)
 {
-    struct packet_info info;
+    struct packet_info info = { 0 };
     if (!r->ctx.config) {
         r->offer = (struct offer){ .profile = profile, .entrypoint = VAEntrypointVLD };
         r->config = (struct config){ .offer = &r->offer, .codec = codec_of(profile) };
@@ -63,6 +65,7 @@ static int rebuild(struct replay *r, VAProfile profile, FILE *out)
         r->config.codec->build_packet(r->ctx.codec_state, &r->ctx.pic, &r->ctx.bitstream, &info);
     if (ret)
         return ret;
+    r->jumps += info.jumped;
     /* a first field held for its second */
     if (!r->ctx.bitstream.size)
         return 0;
@@ -107,6 +110,6 @@ int main(int argc, char **argv)
     if (ret)
         fprintf(stderr, "replay: picture %u: %s\n", pictures, strerror(-ret));
     else
-        printf("%u\n", pictures);
+        printf("%u pictures, %u jumps\n", pictures, r.jumps);
     return ret ? 1 : 0;
 }

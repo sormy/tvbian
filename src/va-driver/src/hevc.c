@@ -11,6 +11,7 @@
 enum {
     NAL_IDR_W_RADL = 19,
     NAL_IDR_N_LP = 20,
+    NAL_CRA = 21,
     NAL_BLA_W_LP = 16,
     NAL_IRAP_LAST = 23,
     NAL_VPS = 32,
@@ -42,6 +43,7 @@ struct hevc_state {
     struct bit_writer sent_sps;
     struct bit_writer sent_pps;
     int sent_pps_id;
+    struct sent_pictures sent;
 };
 
 static unsigned ceil_log2(unsigned value)
@@ -410,6 +412,15 @@ static int append_parameter_set(struct annexb *out, unsigned type, const struct 
     return annexb_append_rbsp(out, header, NAL_HEADER_SIZE, bw);
 }
 
+static bool lists_sent(const struct sent_pictures *sent, const VAPictureParameterBufferHEVC *pp)
+{
+    for (unsigned i = 0; i < sizeof(pp->ReferenceFrames) / sizeof(pp->ReferenceFrames[0]); i++)
+        if (!(pp->ReferenceFrames[i].flags & VA_PICTURE_HEVC_INVALID) &&
+            was_sent(sent, pp->ReferenceFrames[i].picture_id, pp->ReferenceFrames[i].pic_order_cnt))
+            return true;
+    return false;
+}
+
 static int hevc_build_packet(void *state, const struct picture *pic, struct annexb *out,
                              struct packet_info *info)
 {
@@ -461,7 +472,18 @@ static int hevc_build_packet(void *state, const struct picture *pic, struct anne
             return ret;
     }
     info->hidden = first.hidden;
+    info->needs_earlier = !is_irap(first.nal_unit_type);
+    info->jumped = first.nal_unit_type == NAL_CRA && st->sent.count && !lists_sent(&st->sent, pp);
+    add_sent(&st->sent, pp->CurrPic.picture_id, pp->CurrPic.pic_order_cnt);
     return 0;
+}
+
+/* a BLA picture starts the count anew and keeps no earlier reference */
+static void hevc_mark_jump(struct annexb *packet)
+{
+    for (size_t at = 0; (at = annexb_next_nal(packet, at)) < packet->size;)
+        if (((packet->data[at] >> 1) & 0x3f) == NAL_CRA)
+            packet->data[at] = NAL_BLA_W_LP << 1;
 }
 
 static void hevc_restart(void *state)
@@ -469,6 +491,7 @@ static void hevc_restart(void *state)
     struct hevc_state *st = state;
     st->sent_vps.bits = st->sent_sps.bits = st->sent_pps.bits = 0;
     st->sent_pps_id = -1;
+    st->sent.count = 0;
 }
 
 static bool hevc_is_key(const struct picture *pic)
@@ -482,5 +505,6 @@ const struct codec codec_hevc = {
     .state_size = sizeof(struct hevc_state),
     .build_packet = hevc_build_packet,
     .restart = hevc_restart,
+    .mark_jump = hevc_mark_jump,
     .is_key = hevc_is_key,
 };

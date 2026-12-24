@@ -440,6 +440,13 @@ VA carries none of these whole.
   the decoder's own buffers, uncopied. Six CAPTURE buffers are never lent, a picture past them is
   copied, and one lent goes back to the decoder once the GPU has read it. A picture is read in place
   where nothing was exported, and copied when it is read in another layout.
+- **A client's seek,** which VA has no call for: a decoder that parses the stream itself keeps its
+  references and its order count past it. The driver sees it at an I or CRA picture, where the
+  client lists no reference it was sent, by surface and order count.
+  - HEVC: the CRA picture goes out as a BLA one, which starts the count and drops the references.
+  - H.264 has no such mark: meson's decoder gets a new session, MPP a reset, what they held out
+    first.
+  - Cedrus and `rkvdec` take their references from VA with each picture, so they get nothing else.
 - **A context closed** first drains the pictures its surfaces still wait for: FFmpeg closes one at a
   size change, and a site's player switches size mid-stream.
 
@@ -549,12 +556,14 @@ Exit status 1 on any FAIL.
 | ---------------- | ------------------------------------------------------------------- |
 | `unit.*`         | bit writer and VP9 header, under ASan and UBSan                     |
 | `unit.rebuild.*` | each rebuilt header element against the clip's own                  |
+| `unit.jump.*`    | a client's seeks seen as such, and none in a clip played through    |
 | `decode.*`       | ffmpeg through VA against its software decode, frame by frame       |
 | `mapping.*`      | host: the Cedrus controls against FFmpeg's or `headers.py`'s parse  |
 | `encode.*`       | `*_vaapi`, decoded back: every frame, Y PSNR ≥ 30 dB, its size      |
 | `mpv.*`          | `--hwdec=vaapi-copy`; `--hwdec=vaapi` on a headless `labwc`         |
 | `gstreamer.*`    | Debian's `va` elements on every `decode.*` clip and encode          |
 | `damage.*`       | damaged clips: none slow or crashing; a recovery like software's    |
+| `seek.*`         | seeks into open groups like software's; by mpv, 40 in one session   |
 | `probe.*`        | `tools/va_probe.c`: players' surface calls; a GPU's render into one |
 | `node.*`         | box: `/dev/dri/va` is the GPU's render node, and `renderD128`       |
 | `package.*`      | box: the heap open to `video`; the browsers' VA defaults            |

@@ -611,12 +611,37 @@ static bool cannot_fill(const struct context *c, const struct surface *target)
     return c->compressed && target->backing && target->backing->imported;
 }
 
+static int send_packet_once(struct driver *drv, struct context *c, const struct backend *parser)
+{
+    const struct codec *codec = c->config->codec;
+    struct surface *s = surface_of(drv, c->target);
+    c->packet = (struct packet_info){ 0 };
+    c->bitstream.size = 0;
+    int ret = codec->build_packet(c->codec_state, &c->pic, &c->bitstream, &c->packet);
+    /* none from a first field, which the codec holds for its second */
+    if (ret || !c->bitstream.size)
+        return ret;
+    if (c->packet.jumped && codec->mark_jump) {
+        codec->mark_jump(&c->bitstream);
+        c->packet.jumped = false;
+    }
+    s->submitted = true;
+    s->hidden = c->packet.hidden;
+    s->context = c;
+    return parser->decode(drv, c, &c->bitstream);
+}
+
+int send_as_packet(struct driver *drv, struct context *c, const struct backend *parser)
+{
+    int ret = send_packet_once(drv, c, parser);
+    return ret == -ERESTART ? send_packet_once(drv, c, parser) : ret;
+}
+
 static VAStatus decode_end_picture(struct driver *drv, struct context *c)
 {
     if (gives_way(c))
         return VA_STATUS_ERROR_DECODING_ERROR;
     struct surface *s = handle_get(drv, &drv->surfaces, c->target);
-    struct packet_info info = { 0 };
     if (!s)
         return VA_STATUS_ERROR_INVALID_SURFACE;
     if (cannot_fill(c, s))
@@ -634,23 +659,8 @@ static VAStatus decode_end_picture(struct driver *drv, struct context *c)
         pthread_mutex_unlock(&drv->lock);
         return status;
     }
-    c->bitstream.size = 0;
-    int ret = c->config->codec->build_packet(c->codec_state, &c->pic, &c->bitstream, &info);
-    if (ret) {
-        pthread_mutex_lock(&drv->lock);
-        VAStatus status = decoded(s, ret);
-        pthread_mutex_unlock(&drv->lock);
-        return status;
-    }
-    /* a first field the codec holds for its second */
-    if (!c->bitstream.size)
-        return VA_STATUS_SUCCESS;
     pthread_mutex_lock(&drv->lock);
-    s->submitted = true;
-    s->hidden = info.hidden;
-    s->context = c;
-    c->packet = info;
-    VAStatus status = decoded(s, drv->backend->decode(drv, c, &c->bitstream));
+    VAStatus status = decoded(s, send_as_packet(drv, c, drv->backend));
     pthread_mutex_unlock(&drv->lock);
     return status;
 }

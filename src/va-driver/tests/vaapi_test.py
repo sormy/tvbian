@@ -26,9 +26,17 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from common import DRIVER_SUFFIX, ENCODES, Line, Setup, verdict
-from clips import CLIPS, RECOVERY_CLIPS, SPEED_CLIPS, VPX9_TOOLS, make_clips
+from clips import (
+    CLIPS,
+    CLOSED_SEEK_CLIPS,
+    RECOVERY_CLIPS,
+    SEEK_CLIPS,
+    SPEED_CLIPS,
+    VPX9_TOOLS,
+    make_clips,
+)
 from vainfo import node_case, offered, package_case, vainfo
-from decode import damage_case, decode_case, recovery_case, vpp_case
+from decode import damage_case, decode_case, recovery_case, seek_case, vpp_case
 from encode import NAL_RULES, encode_case, idr_headers_case
 from clients import (
     gst_plugin_case,
@@ -36,6 +44,7 @@ from clients import (
     gstreamer_encode_case,
     mpv_case,
     mpv_export_case,
+    mpv_seek_case,
     probe_case,
     speed_case,
 )
@@ -78,6 +87,8 @@ def suite(setup: Setup) -> Iterator[Line]:
         yield from damage_case(setup, name, CLIPS[name], offers)
     for name, clip in RECOVERY_CLIPS.items():
         yield from recovery_case(setup, name, clip, offers)
+    for name, clip in {**SEEK_CLIPS, **CLOSED_SEEK_CLIPS}.items():
+        yield from seek_case(setup, name, clip, offers)
     yield from vpp_case(setup, offers)
     for name in ENCODES:
         yield from encode_case(setup, name, offers, [])
@@ -88,6 +99,7 @@ def suite(setup: Setup) -> Iterator[Line]:
         yield from mpv_case(setup, offers)
         if setup.on_box and shutil.which("grim"):
             yield from mpv_export_case(setup, offers)
+            yield from mpv_seek_case(setup, offers)
     if "gst-launch-1.0" not in missing:
         yield from gst_plugin_case(setup)
         for name, clip in CLIPS.items():

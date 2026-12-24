@@ -7,8 +7,8 @@ from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 import headers
-from common import Line, Setup, last_line, run
-from clips import CLIPS, Clip, ivf, ivf_frames
+from common import CLIP_RATE, Line, Setup, last_line, run
+from clips import CLIPS, CLOSED_SEEK_CLIPS, Clip, SEEK_CLIPS, SEEK_GOP, ivf, ivf_frames
 from elementary import ELEMENTARY, PARSED_OTHERWISE, TRACE_ELEMENT
 from decode import decode_args
 
@@ -151,12 +151,12 @@ def passed_through(
     return None
 
 
-def capture(setup: Setup, clip: Path, out: Path) -> str:
+def capture(setup: Setup, clip: Path, out: Path, part: Sequence[str] = ()) -> str:
     out.unlink(missing_ok=True)
     rc, log = run(
         ["ffmpeg", "-nostdin", "-v", "error"]
         + decode_args(setup)
-        + ["-i", str(clip), "-f", "null", "-"],
+        + [*part, "-i", str(clip), "-f", "null", "-"],
         env=dict(setup.env(), VAAPI_CAPTURE=str(out)),
     )
     return "" if out.exists() else f"no capture: {last_line(log)}"
@@ -336,6 +336,38 @@ def compare_traced(codec: str, rebuilt: Path, original: Path, demuxer: str, pict
     return f"pass: {pictures} pictures, {compared} elements bit-exact"
 
 
+# groups far enough apart that an order count wrapping at 256 cannot run on from one to the next
+JUMPS = (0, 7 * SEEK_GOP, SEEK_GOP)
+JUMP_SECONDS = 0.5
+
+
+def jump_verdict(setup: Setup, unit_dir: Path, name: str, clip: Clip, seen: int) -> str:
+    """No jump seen where the clip plays through, and as many as are due where a client flushes and
+    goes on from another place: its captures from each, joined."""
+    path = setup.clips / f"{name}.{clip.container}"
+    if not path.exists():
+        return "no clip"
+    played, joined = setup.work / f"{name}.played", setup.work / f"{name}.joined"
+    failure = capture(setup, path, played)
+    joined.unlink(missing_ok=True)
+    for start in JUMPS:
+        part = setup.work / f"{name}.part"
+        sought = ["-ss", f"{start / CLIP_RATE:.6f}", "-t", str(JUMP_SECONDS)]
+        failure = failure or capture(setup, path, part, sought)
+        if failure:
+            return f"failed: {failure}"
+        with joined.open("ab") as file:
+            file.write(part.read_bytes())
+    replay = str(unit_dir / "replay")
+    counts = [
+        run([replay, str(file), str(setup.work / "replayed")])[1] for file in (played, joined)
+    ]
+    jumps = [int(found[1]) if (found := re.search(r"(\d+) jumps", log)) else -1 for log in counts]
+    if jumps != [0, seen]:
+        return f"failed: {jumps[0]} jumps played through, {jumps[1]} of {seen} sought"
+    return f"pass: none played through, {seen} in {len(JUMPS) - 1} seeks"
+
+
 def unit_suite(setup: Setup, unit_dir: Path) -> Iterator[Line]:
     for test in sorted(unit_dir.glob("test_*")):
         rc, log = run([str(test)])
@@ -348,3 +380,7 @@ def unit_suite(setup: Setup, unit_dir: Path) -> Iterator[Line]:
     for name, clip in CLIPS.items():
         if not clip.switch:
             yield from rebuild_case(setup, unit_dir, name, clip)
+    for name, clip in SEEK_CLIPS.items():
+        yield f"unit.jump.{name}", jump_verdict(setup, unit_dir, name, clip, len(JUMPS) - 1)
+    for name, clip in CLOSED_SEEK_CLIPS.items():
+        yield f"unit.jump.{name}", jump_verdict(setup, unit_dir, name, clip, 0)

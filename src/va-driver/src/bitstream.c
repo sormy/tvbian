@@ -197,6 +197,14 @@ int annexb_append_nal(struct annexb *out, const uint8_t *nal, size_t size)
     return ret ? ret : annexb_append_raw(out, nal, size);
 }
 
+size_t annexb_next_nal(const struct annexb *out, size_t from)
+{
+    for (size_t at = from; at + sizeof(START_CODE) < out->size; at++)
+        if (!memcmp(out->data + at, START_CODE, sizeof(START_CODE)))
+            return at + sizeof(START_CODE);
+    return out->size;
+}
+
 int annexb_append_escaped(struct annexb *out, const uint8_t *data, size_t size)
 {
     /* the worst case: an emulation prevention byte after every two */

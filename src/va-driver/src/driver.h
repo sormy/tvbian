@@ -67,11 +67,28 @@ struct packet_info {
     bool hidden;
     /* predicted from earlier pictures: an engine that lost its references cannot decode it */
     bool predicted;
+    /* no decoder starts at it: H.264 but for an I or IDR picture, HEVC but for an IRAP one */
+    bool needs_earlier;
+    /* the client flushed: the references a decoder keeps by itself are from elsewhere in the stream */
+    bool jumped;
     /* carries no sequence header: an engine learns no picture size from it */
     bool headerless;
     /* predicted from a picture either side: an engine holding fewer than two cannot decode it */
     bool bidirectional;
 };
+
+#define SENT_PICTURES 32
+
+/* The last pictures sent. After a client's flush, which VA has no call for, none is among the
+ * references it lists: it has none, or stand-ins it made for those it never got. */
+struct sent_pictures {
+    VASurfaceID ids[SENT_PICTURES];
+    int32_t order_counts[SENT_PICTURES];
+    unsigned count;
+};
+
+void add_sent(struct sent_pictures *sent, VASurfaceID id, int32_t order_count);
+bool was_sent(const struct sent_pictures *sent, VASurfaceID id, int32_t order_count);
 
 /* A codec's VA parameter buffers turned back into the bitstream an engine takes. */
 struct codec {
@@ -84,6 +101,9 @@ struct codec {
     /* the engine was drained or reset: every header goes out again; NULL where each picture
      * carries its own */
     void (*restart)(void *state);
+    /* says in the packet that the client jumped to it; NULL where the codec cannot, and the decoder
+     * begins a new session */
+    void (*mark_jump)(struct annexb *packet);
     /* a picture that begins the stream anew; NULL where none is told from the rest */
     bool (*is_key)(const struct picture *pic);
 };
@@ -417,6 +437,10 @@ void surface_mark_decoded(struct surface *s);
 bool surface_give_up(struct surface *s);
 /* each picture still pending in the context, lost to its engine's reset */
 void surfaces_give_up(struct driver *drv, const struct context *c);
+
+/* the picture in hand, rebuilt for a decoder that parses the stream itself, a client's jump marked;
+ * once more where decode answers -ERESTART, for a new session wants the headers again */
+int send_as_packet(struct driver *drv, struct context *c, const struct backend *parser);
 uint64_t monotonic_ms(void);
 /* counted against the driver's share of memory until dmabuf_free: -1 and ENOMEM past it */
 int dmabuf_alloc(size_t size);

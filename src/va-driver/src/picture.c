@@ -100,3 +100,18 @@ void picture_capture_end(FILE *capture, VAProfile profile)
     if (capture)
         capture_record(capture, CAPTURE_END_PICTURE, (uint32_t)profile, 0, 0, NULL);
 }
+
+void add_sent(struct sent_pictures *sent, VASurfaceID id, int32_t order_count)
+{
+    unsigned at = sent->count++ % SENT_PICTURES;
+    sent->ids[at] = id;
+    sent->order_counts[at] = order_count;
+}
+
+bool was_sent(const struct sent_pictures *sent, VASurfaceID id, int32_t order_count)
+{
+    for (unsigned i = 0; i < SENT_PICTURES && i < sent->count; i++)
+        if (sent->ids[i] == id && sent->order_counts[i] == order_count)
+            return true;
+    return false;
+}

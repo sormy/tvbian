@@ -30,20 +30,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
-- [ ] **H.264 with open groups shows the right picture after a seek on the M20**: 40 paused seeks
-      end on a wrong picture 26 times in Chromium and 29 in mpv on released 6.18.70, 25 and 29 on
-      6.18.71 test build 618h, 25 in Chromium on 618i, all with the bundle's VA driver (2026-12-24);
-      software is right at all 40. On 6.18.70 the kernel cannot configure the references and says
-      `Aborting decoding session!`; from there on every picture is black, as our VA driver opens no
-      new session: `vaEndPicture` succeeds and `vaSyncSurface` returns an error. By V4L2 alone 10 of
-      40 are wrong, drained or not, as the references of the place before stay; a new session begun
-      at an open group is aborted for a missing reference. `0120` marks such a picture damaged and
-      decodes on. Next: our VA driver opens a new session at a jump and after an abort.
-- [ ] **HEVC with open groups shows the right picture after a seek on the M20**: with `0117` and
-      `0118` 7 of 40 seeks one after another are still wrong in Chromium, and 12 of 40 in mpv (618h,
-      2026-12-24). VA has no call for a client's flush, so the decoder's order count runs on; by
-      V4L2 alone the same seeks are wrong from the first count below -256, and all right with the
-      CRA picture sent as a BLA one. Next: our VA driver does so at a jump, then the players' 40.
 - [ ] **meson-vdec's H.264 multi never sleeps while scheduling a job**: v4l2-mem2mem calls
       `job_ready` with its job spinlock held and interrupts off (`__v4l2_m2m_try_queue()`), and
       `codec_h264_multi_job_ready()` takes `h264->lock`, a mutex the decode thread holds while it
@@ -378,7 +364,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 - [ ] **meson-vdec's H.264 marks the pictures before a recovery point**: begun at an open group on
       the M20, it hands out 1 or 2 leading pictures, wrong and not marked damaged (2026-12-24); a
-      patch marks exactly those. On hold for the wrong seeks in the same groups, under High.
+      patch marks exactly those. Next: the patch, renumbered, on today's series, and the 40 seeks
+      with it.
 - [ ] **meson-vdec's VP9 drain sometimes loses the last picture**: at a drain the last picture is
       sometimes missing, LAST comes empty some 1.1 s later; eight-once lost it in 3 of 19 full runs
       on 618e (2026-12-23), 0 of 10 on 618f and 618g (2026-12-24). Cause unknown: what was ruled out

@@ -158,6 +158,33 @@ RECOVERY_CLIPS: dict[str, Clip] = {
     ),
     "vp9-recover": Clip("VP9Profile0", "webm", VPX9 + ["-g", *GOP, "-keyint_min", *GOP]),
 }
+# open GOPs: a seek begins at a CRA picture, the pictures before it in output order left out. The
+# order count wraps at 256, so the starts fall in both halves of its range
+SEEK_GOP = 30
+OPEN_X264 = X264 + ["-bf", "3", "-x264-params"]
+OPEN_X264 += [f"open-gop=1:keyint={SEEK_GOP}:min-keyint={SEEK_GOP}:scenecut=0:b-adapt=0"]
+SEEK_CLIPS: dict[str, Clip] = {
+    "hevc-open-gop": Clip(
+        "HEVCMain",
+        "mp4",
+        X265[:-1]
+        + [
+            f"log-level=0:keyint={SEEK_GOP}:min-keyint={SEEK_GOP}:scenecut=0:open-gop=1"
+            ":bframes=4"
+        ],
+        frames=8 * SEEK_GOP,
+    ),
+    "h264-open-gop": Clip("H264High", "mp4", OPEN_X264, frames=8 * SEEK_GOP),
+    # each picture an I picture and none an IDR but the first
+    "h264-intra": Clip(
+        "H264High", "mp4", OPEN_X264 + ["-force_key_frames", "expr:1"], frames=8 * SEEK_GOP
+    ),
+}
+# closed ones, the same way: an IDR picture starts anew by itself
+CLOSED_X264 = [option.replace("open-gop=1", "open-gop=0") for option in OPEN_X264]
+CLOSED_SEEK_CLIPS: dict[str, Clip] = {
+    "h264-closed-gop": Clip("H264High", "mp4", CLOSED_X264, frames=8 * SEEK_GOP),
+}
 # 4K clips each client decodes as fast as it can: frames a second and CPU time a frame, to compare
 # run to run
 SPEED_SIZE = "3840x2160"
@@ -173,6 +200,8 @@ SPEED_CLIPS: dict[str, Clip] = {
 # each frame one flat colour of its own, luma and blue chroma stepped apart: the colours of frames
 # a stale picture could show differ by far more than a picture's coding error
 SHADE_LUMAS = 8
+SHADE_CHROMAS = 8
+SHADES = SHADE_LUMAS * SHADE_CHROMAS
 LUMA_FIRST = 32
 LUMA_STEP = 24
 CHROMA_FIRST = 72
@@ -188,7 +217,28 @@ SHADE_CLIPS = {
         frames=SHADE_FRAMES,
         source=f"color=size={SIZE}:rate={CLIP_RATE},"
         f"geq=lum='{LUMA_FIRST}+{LUMA_STEP}*mod(N,{SHADE_LUMAS})'"
-        f":cb='{CHROMA_FIRST}+{CHROMA_STEP}*floor(N/{SHADE_LUMAS})':cr={NEUTRAL_CHROMA}",
+        f":cb='{CHROMA_FIRST}+{CHROMA_STEP}*mod(floor(N/{SHADE_LUMAS}),{SHADE_CHROMAS})'"
+        f":cr={NEUTRAL_CHROMA}",
+    ),
+}
+
+
+SHADE_SOURCE = SHADE_CLIPS["h264-shades"].source
+SEEK_SHADE_FRAMES = 8 * SEEK_GOP
+SEEK_SHADE_CLIPS = {
+    "hevc-open-shades": Clip(
+        "HEVCMain",
+        "mp4",
+        SEEK_CLIPS["hevc-open-gop"].encoder,
+        frames=SEEK_SHADE_FRAMES,
+        source=SHADE_SOURCE,
+    ),
+    "h264-open-shades": Clip(
+        "H264High",
+        "mp4",
+        OPEN_X264,
+        frames=SEEK_SHADE_FRAMES,
+        source=SHADE_SOURCE,
     ),
 }
 
@@ -196,7 +246,8 @@ SHADE_CLIPS = {
 def shade_of(frame: int) -> tuple[int, int, int]:
     """Frame n's Y, Cb, Cr."""
     luma = LUMA_FIRST + LUMA_STEP * (frame % SHADE_LUMAS)
-    return luma, CHROMA_FIRST + CHROMA_STEP * (frame // SHADE_LUMAS), NEUTRAL_CHROMA
+    step = frame // SHADE_LUMAS % SHADE_CHROMAS
+    return luma, CHROMA_FIRST + CHROMA_STEP * step, NEUTRAL_CHROMA
 
 
 # clips
@@ -204,7 +255,15 @@ def shade_of(frame: int) -> tuple[int, int, int]:
 
 def make_clips(out: Path) -> Iterator[Line]:
     out.mkdir(parents=True, exist_ok=True)
-    for name, clip in {**CLIPS, **SPEED_CLIPS, **RECOVERY_CLIPS, **SHADE_CLIPS}.items():
+    for name, clip in {
+        **CLIPS,
+        **SPEED_CLIPS,
+        **RECOVERY_CLIPS,
+        **SEEK_CLIPS,
+        **CLOSED_SEEK_CLIPS,
+        **SHADE_CLIPS,
+        **SEEK_SHADE_CLIPS,
+    }.items():
         path = out / f"{name}.{clip.container}"
         if path.exists():
             continue

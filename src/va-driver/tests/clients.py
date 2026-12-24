@@ -26,7 +26,7 @@ from common import (
     last_line,
     run,
 )
-from clips import SHADE_CLIPS, SHADE_FRAMES, Clip, shade_of
+from clips import SEEK_SHADE_CLIPS, SHADE_CLIPS, SHADE_FRAMES, SHADES, Clip, shade_of
 from decode import decode_args, framemd5, irq_count, judged, psnr_y, sample_format, software_frames
 from encode import compare_with_source
 
@@ -42,6 +42,9 @@ COMPOSITOR_START_S = 10
 # mpv's start, its IPC socket up, and one frame step reaching the compositor's output
 MPV_START_S = 10
 FRAME_SHOWN_S = 1.0
+SEEK_SHOWN_S = 3.0
+# places far apart, forward and back, each group visited again
+SEEKS, SEEK_STEP, SEEK_FIRST = 40, 157, 5
 CHANNEL_MAX = 255
 # BT.601's limited range to RGB, as a GPU samples NV12 by default
 LUMA_SCALE = 1.164
@@ -162,10 +165,10 @@ def clip_channel(value: float) -> int:
     return min(CHANNEL_MAX, max(0, round(value)))
 
 
-def nearest_frame(pixel: tuple[int, int, int]) -> int:
-    """The shades clip's frame whose colour the pixel is closest to."""
+def nearest_shade(pixel: tuple[int, int, int]) -> int:
+    """The shade the pixel is closest to."""
     return min(
-        range(SHADE_FRAMES),
+        range(SHADES),
         key=lambda n: sum((a - b) ** 2 for a, b in zip(pixel, rgb_of(*shade_of(n)))),
     )
 
@@ -204,31 +207,27 @@ class MpvIpc:
 
 
 def shown_frame(ipc: MpvIpc, env: dict[str, str], patience_s: float) -> tuple[int, int]:
-    """The frame mpv says it shows, and the one the output does once it settles."""
+    """The frame mpv says it shows, and the shade the output does once it settles."""
     wanted = seen = -1
     deadline = time.monotonic() + patience_s
-    while time.monotonic() < deadline and (seen != wanted or wanted < 0):
+    while time.monotonic() < deadline and (seen != wanted % SHADES or wanted < 0):
         number = ipc.command("get_property", "estimated-frame-number")
         wanted = number if isinstance(number, int) else -1
         pixel = centre_pixel(env)
-        seen = nearest_frame(pixel) if pixel else -1
+        seen = nearest_shade(pixel) if pixel else -1
     return wanted, seen
 
 
-def mpv_export_case(setup: Setup, offers: set[str]) -> Iterator[Line]:
-    """mpv's dmabuf-wayland keeps one wl_buffer a surface from its first export: each frame stepped
-    to must be the one the compositor shows."""
-    if "H264High/VLD" not in offers:
-        yield "mpv.export-order", "unoffered"
-        return
+@contextlib.contextmanager
+def paused_mpv(setup: Setup, clip: Path) -> Iterator[tuple[MpvIpc, dict[str, str]] | str]:
+    """mpv on a headless desktop, its first frame shown, and the environment it runs in; or why it
+    is not there."""
     with headless_wayland() as wayland, tempfile.TemporaryDirectory(prefix="tvb-mpv-") as work:
         if wayland is None:
-            yield "mpv.export-order", f"not run: no {COMPOSITOR} to show it on"
+            yield f"not run: no {COMPOSITOR} to show it on"
             return
         env = dict(setup.env(), **wayland)
         sock = Path(work) / "ipc"
-        name = next(iter(SHADE_CLIPS))
-        clip = setup.clips / f"{name}.{SHADE_CLIPS[name].container}"
         mpv = subprocess.Popen(
             ["mpv", "--no-config", "--vo=dmabuf-wayland", "--hwdec=vaapi", "--fs", "--pause"]
             + ["--keep-open=always", "--ao=null", f"--input-ipc-server={sock}", str(clip)],
@@ -241,26 +240,71 @@ def mpv_export_case(setup: Setup, offers: set[str]) -> Iterator[Line]:
             while time.monotonic() < deadline and not sock.exists():
                 time.sleep(0.1)
             if not sock.exists():
-                yield "mpv.export-order", "failed: mpv's IPC socket never came"
+                yield "failed: mpv's IPC socket never came"
                 return
             ipc = MpvIpc(sock)
             if shown_frame(ipc, env, MPV_START_S) != (0, 0):
-                yield "mpv.export-order", "failed: the first frame never showed"
+                yield "failed: the first frame never showed"
                 return
-            wrong = []
-            for _ in range(SHADE_FRAMES - 1):
-                ipc.command("frame-step")
-                wanted, seen = shown_frame(ipc, env, FRAME_SHOWN_S)
-                if wanted != seen:
-                    wrong.append(f"{wanted} showed {seen}")
+            yield ipc, env
         finally:
             mpv.kill()
             mpv.wait()
-    yield "mpv.export-order", (
-        f"pass: {SHADE_FRAMES} frames, each shown as stepped"
-        if not wrong
-        else f"failed: {len(wrong)} of {SHADE_FRAMES - 1}, " + ", ".join(wrong[:5])
-    )
+
+
+def export_order_verdict(setup: Setup, offers: set[str]) -> str:
+    if "H264High/VLD" not in offers:
+        return "unoffered"
+    name = next(iter(SHADE_CLIPS))
+    with paused_mpv(setup, setup.clips / f"{name}.{SHADE_CLIPS[name].container}") as started:
+        if isinstance(started, str):
+            return started
+        ipc, env = started
+        wrong = []
+        for _ in range(SHADE_FRAMES - 1):
+            ipc.command("frame-step")
+            wanted, seen = shown_frame(ipc, env, FRAME_SHOWN_S)
+            if wanted != seen:
+                wrong.append(f"{wanted} showed {seen}")
+    if wrong:
+        return f"failed: {len(wrong)} of {SHADE_FRAMES - 1}, " + ", ".join(wrong[:5])
+    return f"pass: {SHADE_FRAMES} frames, each shown as stepped"
+
+
+def mpv_export_case(setup: Setup, offers: set[str]) -> Iterator[Line]:
+    """mpv's dmabuf-wayland keeps one wl_buffer a surface from its first export: each frame stepped
+    to must be the one the compositor shows."""
+    yield "mpv.export-order", export_order_verdict(setup, offers)
+
+
+def seeks_verdict(setup: Setup, name: str, clip: Clip, offers: set[str]) -> str:
+    if f"{clip.profile}/VLD" not in offers:
+        return "unoffered"
+    with paused_mpv(setup, setup.clips / f"{name}.{clip.container}") as started:
+        if isinstance(started, str):
+            return started
+        ipc, env = started
+        wrong = []
+        for k in range(SEEKS):
+            target = (k * SEEK_STEP + SEEK_FIRST) % clip.frames
+            # between two pictures' times, the later one is shown
+            ipc.command("seek", (target - 0.5) / CLIP_RATE, "absolute+exact")
+            wanted = seen = -1
+            deadline = time.monotonic() + SEEK_SHOWN_S
+            # the frame before the seek may still be there
+            while (wanted, seen) != (target, target % SHADES) and time.monotonic() < deadline:
+                wanted, seen = shown_frame(ipc, env, FRAME_SHOWN_S)
+            if (wanted, seen) != (target, target % SHADES):
+                wrong.append(f"{target} at {wanted} showed {seen}")
+    if wrong:
+        return f"failed: {len(wrong)} of {SEEKS}, " + ", ".join(wrong[:5])
+    return f"pass: {SEEKS} seeks one after another, each frame shown"
+
+
+def mpv_seek_case(setup: Setup, offers: set[str]) -> Iterator[Line]:
+    """Seeks in one decoding session, from open group to open group."""
+    for name, clip in SEEK_SHADE_CLIPS.items():
+        yield f"seek.{name}", seeks_verdict(setup, name, clip, offers)
 
 
 def gst_element(setup: Setup, element: str) -> bool:

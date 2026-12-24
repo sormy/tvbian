@@ -56,6 +56,8 @@ struct annexb {
 
 int annexb_append_raw(struct annexb *out, const uint8_t *data, size_t size);
 int annexb_append_nal(struct annexb *out, const uint8_t *nal, size_t size);
+/* where the next NAL unit's header is, past its start code; the size where none is left */
+size_t annexb_next_nal(const struct annexb *out, size_t from);
 /* a start code, the NAL header as is, then the RBSP escaped */
 int annexb_append_rbsp(struct annexb *out, const uint8_t *nal_header, size_t header_size,
                        const struct bit_writer *bw);

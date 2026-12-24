@@ -45,6 +45,7 @@ struct h264_state {
     struct bit_writer sent_sps;
     struct bit_writer sent_pps;
     int sent_pps_id;
+    struct sent_pictures sent;
 };
 
 struct slice_header {
@@ -216,6 +217,16 @@ static bool same_rbsp(const struct bit_writer *a, const struct bit_writer *b)
     return a->bits == b->bits && !memcmp(a->data, b->data, bw_bytes(a));
 }
 
+static bool lists_sent(const struct sent_pictures *sent, const VAPictureParameterBufferH264 *pp)
+{
+    for (unsigned i = 0; i < sizeof(pp->ReferenceFrames) / sizeof(pp->ReferenceFrames[0]); i++)
+        if (!(pp->ReferenceFrames[i].flags & VA_PICTURE_H264_INVALID) &&
+            was_sent(sent, pp->ReferenceFrames[i].picture_id,
+                     pp->ReferenceFrames[i].TopFieldOrderCnt))
+            return true;
+    return false;
+}
+
 static int h264_build_packet(void *state, const struct picture *pic, struct annexb *out,
                              struct packet_info *info)
 {
@@ -238,6 +249,7 @@ static int h264_build_packet(void *state, const struct picture *pic, struct anne
             return -EINVAL;
         if (!i)
             first = sh;
+        info->needs_earlier |= is_inter(sh.slice_type);
         if (is_inter(sh.slice_type) && !sh.overrides_num_ref_idx)
             st->num_ref_idx_l0_default[sh.pps_id] = sp->num_ref_idx_l0_active_minus1;
         if (sh.slice_type == SLICE_B && !sh.overrides_num_ref_idx)
@@ -245,6 +257,10 @@ static int h264_build_packet(void *state, const struct picture *pic, struct anne
     }
 
     bool idr = first.nal_unit_type == NAL_IDR_SLICE;
+    info->jumped = !idr && !info->needs_earlier && st->sent.count && !lists_sent(&st->sent, pp);
+    /* the pictures none refers to would only push out those listed */
+    if (pp->pic_fields.bits.reference_pic_flag)
+        add_sent(&st->sent, pp->CurrPic.picture_id, pp->CurrPic.TopFieldOrderCnt);
     write_sps(&sps, pp);
     info->headerless = !idr && same_rbsp(&sps, &st->sent_sps);
     if (!info->headerless) {
@@ -270,6 +286,7 @@ static void h264_restart(void *state)
     struct h264_state *st = state;
     st->sent_sps.bits = st->sent_pps.bits = 0;
     st->sent_pps_id = -1;
+    st->sent.count = 0;
 }
 
 static bool h264_is_key(const struct picture *pic)

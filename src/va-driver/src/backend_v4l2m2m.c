@@ -93,8 +93,10 @@ struct m2m {
     /* surfaces whose pictures are still to come, in the order sent */
     VASurfaceID due[MAX_BUFFERS];
     unsigned first_due, num_due;
-    /* opened after a drain: the old session's references are gone */
+    /* opened after a drain or an abort: the old session's references are gone */
     bool lost_references;
+    /* the kernel gave the session up: its queues answer every call with EIO */
+    bool aborted;
     bool announces_size;
     /* the encoder takes dma-bufs: a surface laid out as it reads goes in as it is */
     bool imports_input;
@@ -303,7 +305,14 @@ static int setup_queue(const struct m2m *m, struct m2m_queue *q, unsigned count,
 
 static const struct timeval NO_STAMP;
 
-static int queue_buffer(const struct m2m *m, struct m2m_queue *q, unsigned index, size_t bytes,
+static int queue_error(struct m2m *m)
+{
+    int error = errno;
+    m->aborted |= error == EIO;
+    return -error;
+}
+
+static int queue_buffer(struct m2m *m, struct m2m_queue *q, unsigned index, size_t bytes,
                         struct timeval stamp)
 {
     unsigned planes_used = num_planes(m, q);
@@ -323,13 +332,13 @@ static int queue_buffer(const struct m2m *m, struct m2m_queue *q, unsigned index
         buffer.bytesused = bytes == WHOLE_PLANES ? b->length[0] : bytes;
     }
     if (ioctl(m->fd, VIDIOC_QBUF, &buffer) < 0)
-        return -errno;
+        return queue_error(m);
     q->buffers[index].queued = true;
     return 0;
 }
 
 /* planes[0].bytesused says what came back, single-planar or not */
-static int dequeue_buffer(const struct m2m *m, struct m2m_queue *q, struct v4l2_buffer *buffer,
+static int dequeue_buffer(struct m2m *m, struct m2m_queue *q, struct v4l2_buffer *buffer,
                           struct v4l2_plane *planes)
 {
     *buffer = (struct v4l2_buffer){ .type = q->type, .memory = q->memory };
@@ -338,7 +347,7 @@ static int dequeue_buffer(const struct m2m *m, struct m2m_queue *q, struct v4l2_
         buffer->m.planes = planes;
     }
     if (ioctl(m->fd, VIDIOC_DQBUF, buffer) < 0)
-        return -errno;
+        return queue_error(m);
     if (!m->mplane)
         planes[0].bytesused = buffer->bytesused;
     q->buffers[buffer->index].queued = false;
@@ -683,6 +692,17 @@ static int take_pictures(struct driver *drv, struct m2m *m, VASurfaceID wanted)
     return !m->capture.streaming || ret == -EAGAIN ? got : ret;
 }
 
+/* finished OUTPUT buffers, true if any; an aborted session shows here */
+static bool take_back_output(struct m2m *m)
+{
+    struct v4l2_plane planes[VIDEO_MAX_PLANES];
+    struct v4l2_buffer buffer;
+    bool any = false;
+    while (!dequeue_buffer(m, &m->output, &buffer, planes))
+        any = true;
+    return any;
+}
+
 /* events, finished OUTPUT buffers and decoded pictures: 1 once the wanted surface has its
  * picture, -EPIPE once a drain has ended, 0 when nothing came for timeout_ms or, for a caller
  * waiting to queue a packet, once an OUTPUT buffer is free. Pictures of the old size come out
@@ -693,16 +713,12 @@ static int service(struct driver *drv, struct m2m *m, VASurfaceID wanted, bool f
     struct pollfd pfd = { .fd = m->fd, .events = POLLIN | POLLPRI };
     while (poll(&pfd, 1, timeout_ms) > 0) {
         m->active_ms = monotonic_ms();
-        struct v4l2_plane planes[VIDEO_MAX_PLANES];
-        struct v4l2_buffer buffer;
         struct v4l2_event event;
+        bool freed = take_back_output(m);
         if (pfd.revents & POLLERR)
             return -EIO;
         bool changed = pfd.revents & POLLPRI && !ioctl(m->fd, VIDIOC_DQEVENT, &event) &&
                        event.type == V4L2_EVENT_SOURCE_CHANGE;
-        bool freed = false;
-        while (!dequeue_buffer(m, &m->output, &buffer, planes))
-            freed = true;
         int ret = pfd.revents & POLLIN || changed ? take_pictures(drv, m, wanted) : 0;
         int set_up = changed ? setup_capture(m) : 0;
         if (ret || set_up < 0)
@@ -772,7 +788,48 @@ static int free_output(struct m2m *m)
     return -EAGAIN;
 }
 
-static int m2m_decode(struct driver *drv, struct context *ctx, const struct annexb *au)
+static void m2m_close(struct context *ctx)
+{
+    struct m2m *m = ctx->engine;
+    if (!m)
+        return;
+    if (m->fd >= 0) {
+        stream(m->fd, &m->output, false);
+        release_capture(m);
+    }
+    m->capture.streaming = false;
+    m2m_put(m);
+    ctx->engine = NULL;
+}
+
+/* the session closed, its pictures staying with their surfaces, and a new one begun */
+static int reopen(struct driver *drv, struct context *ctx)
+{
+    m2m_close(ctx);
+    int ret = m2m_decoder_open(drv, ctx);
+    struct m2m *m = ctx->engine;
+    if (m) {
+        m->lost_references = true;
+        /* tried again at the next picture */
+        m->aborted = ret < 0;
+    }
+    if (ctx->config->codec->restart)
+        ctx->config->codec->restart(ctx->codec_state);
+    return ret;
+}
+
+/* what an aborted session still owed is lost; the picture in hand goes to the new one */
+static int restart_aborted(struct driver *drv, struct context *ctx)
+{
+    struct surface *target = surface_of(drv, ctx->target);
+    if (target)
+        target->submitted = false;
+    surfaces_give_up(drv, ctx);
+    int ret = reopen(drv, ctx);
+    return ret < 0 ? ret : -ERESTART;
+}
+
+static int send_packet(struct driver *drv, struct context *ctx, const struct annexb *au)
 {
     struct m2m *m = ctx->engine;
     int index, ret;
@@ -785,7 +842,8 @@ static int m2m_decode(struct driver *drv, struct context *ctx, const struct anne
                     : target->fourcc == VA_FOURCC_P010 ? V4L2_PIX_FMT_AM_FBC10
                                                        : V4L2_PIX_FMT_AM_FBC8;
     /* refused rather than decoded wrong, until a picture that predicts from nothing */
-    bool predicted = ctx->packet.predicted || (!reorders(ctx) && ctx->packet.headerless);
+    bool predicted = ctx->packet.predicted || ctx->packet.needs_earlier ||
+                     (!reorders(ctx) && ctx->packet.headerless);
     if (m->lost_references && predicted && held_pictures == HELD_REFUSE)
         return -ENODATA;
     m->lost_references = false;
@@ -819,18 +877,49 @@ static int m2m_decode(struct driver *drv, struct context *ctx, const struct anne
     return ret < 0 ? ret : 0;
 }
 
-static void m2m_close(struct context *ctx)
+static int decoder_command(const struct m2m *m, uint32_t cmd)
+{
+    struct v4l2_decoder_cmd command = { .cmd = cmd };
+    return ioctl(m->fd, VIDIOC_DECODER_CMD, &command) < 0 ? -errno : 0;
+}
+
+/* every picture of this session a surface holds, copied into the surface's own memory so its
+ * CAPTURE buffer goes back: each picture a drain still decodes waits for one, and its LAST too.
+ * One the client may be showing stays: the reserve serves the drain. */
+static int free_capture(struct driver *drv, const struct m2m *m)
+{
+    int ret = 0;
+    for (unsigned i = 0; i < drv->surfaces.capacity && !ret; i++) {
+        struct surface *s = drv->surfaces.items[i];
+        const struct m2m_picture *p = s && s->picture && s->picture->release == release_m2m_picture
+                                          ? (const struct m2m_picture *)s->picture
+                                          : NULL;
+        if (p && !is_fbc(m) && !s->picture_exported && p->m == m && p->generation == m->generation)
+            ret = surface_ensure_backing(s);
+    }
+    return ret;
+}
+
+/* a stateful decoder keeps its references past the client's flush: what it still owes comes out, and
+ * a new session begins */
+static int begin_anew(struct driver *drv, struct context *ctx)
 {
     struct m2m *m = ctx->engine;
-    if (!m)
-        return;
-    if (m->fd >= 0) {
-        stream(m->fd, &m->output, false);
-        release_capture(m);
-    }
-    m->capture.streaming = false;
-    m2m_put(m);
-    ctx->engine = NULL;
+    if (free_capture(drv, m) == 0 && decoder_command(m, V4L2_DEC_CMD_STOP) == 0)
+        service(drv, m, VA_INVALID_ID, false, SYNC_WAIT_MS);
+    int ret = reopen(drv, ctx);
+    return ret < 0 ? ret : -ERESTART;
+}
+
+static int m2m_decode(struct driver *drv, struct context *ctx, const struct annexb *au)
+{
+    struct m2m *m = ctx->engine;
+    /* the packets before may have ended the session since */
+    take_back_output(m);
+    if (!m->aborted && ctx->packet.jumped && m->capture.streaming)
+        return begin_anew(drv, ctx);
+    int ret = m->aborted ? -EIO : send_packet(drv, ctx, au);
+    return m->aborted ? restart_aborted(drv, ctx) : ret;
 }
 
 /* OUTPUT as dma-bufs, each with memory of our own for a surface laid out otherwise; false where
@@ -1003,29 +1092,6 @@ static int m2m_encode(struct context *ctx, struct surface *input, bool idr, stru
     return ret;
 }
 
-static int decoder_command(const struct m2m *m, uint32_t cmd)
-{
-    struct v4l2_decoder_cmd command = { .cmd = cmd };
-    return ioctl(m->fd, VIDIOC_DECODER_CMD, &command) < 0 ? -errno : 0;
-}
-
-/* every picture of this session a surface holds, copied into the surface's own memory so its
- * CAPTURE buffer goes back: each picture a drain still decodes waits for one, and its LAST too.
- * One the client may be showing stays: the reserve serves the drain. */
-static int free_capture(struct driver *drv, const struct m2m *m)
-{
-    int ret = 0;
-    for (unsigned i = 0; i < drv->surfaces.capacity && !ret; i++) {
-        struct surface *s = drv->surfaces.items[i];
-        const struct m2m_picture *p = s && s->picture && s->picture->release == release_m2m_picture
-                                          ? (const struct m2m_picture *)s->picture
-                                          : NULL;
-        if (p && !is_fbc(m) && !s->picture_exported && p->m == m && p->generation == m->generation)
-            ret = surface_ensure_backing(s);
-    }
-    return ret;
-}
-
 /* a larger picture takes longer: a 4K one, four times a 1080p one's */
 static uint64_t quiet_ms(const struct context *ctx)
 {
@@ -1043,7 +1109,10 @@ static int m2m_sync(struct driver *drv, struct context *ctx, VASurfaceID id, boo
     int ret;
     if (!m)
         return -ENODEV;
-    if ((ret = service(drv, m, id, false, 0)) != 0)
+    ret = service(drv, m, id, false, 0);
+    if (m->aborted)
+        return -ENODATA;
+    if (ret)
         return ret < 0 ? ret : 0;
     if (!reorders(ctx) && place_in_due(m, id) == m->num_due)
         return -ENODATA;
@@ -1058,12 +1127,7 @@ static int m2m_sync(struct driver *drv, struct context *ctx, VASurfaceID id, boo
         return (ret = service(drv, m, id, false, SYNC_WAIT_MS)) > 0 ? 0 : ret ? ret : -ETIMEDOUT;
     ret = service(drv, m, VA_INVALID_ID, false, SYNC_WAIT_MS);
     /* the old session stays while surfaces hold its pictures */
-    m2m_close(ctx);
-    int reopened = m2m_decoder_open(drv, ctx);
-    if (ctx->engine)
-        ((struct m2m *)ctx->engine)->lost_references = true;
-    if (ctx->config->codec->restart)
-        ctx->config->codec->restart(ctx->codec_state);
+    int reopened = reopen(drv, ctx);
     if (ret != -EPIPE)
         return ret < 0 ? ret : -ETIMEDOUT;
     return reopened;

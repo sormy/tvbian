@@ -1602,3 +1602,25 @@ Chromium in one layout from its start on the 3840x2160 desktop, 14 s, shown a se
 - From submit to the buffer: 10 bits 131 ms median, 220 at most, as MPP's picture is taken and
   narrowed at a later decode; 8-bit HEVC 19 and 137. In AFBC MPP writes in place, so those are the
   driver's knowledge of it, not the write itself, and the 12 at seeks may have been whole.
+
+## 2026-12-24: a client's seek into an open group
+
+- VA has no call for a client's flush, and a decoder that parses the stream itself keeps its
+  references and its order count past it. The driver sees the jump now: an I or CRA picture whose
+  client lists no reference it was sent. HEVC goes on with the CRA picture sent as a BLA one,
+  meson's H.264 in a new session, MPP's after a reset.
+- 40 paused seeks a run, places that end on a wrong picture, before and after:
+
+| Box and kernel                  | Clip        | Chromium | mpv     |
+| ------------------------------- | ----------- | -------- | ------- |
+| M20, 6.18.71 with `0110`–`0120` | open H.264  | 4 → 2    | 2 → 0   |
+| the same                        | open HEVC   | 7 → 0    | 12 → 0  |
+| the same                        | closed HEVC | 0 → 0    | 2 → 2   |
+| 3518D, 6.1.172                  | open H.264  | 4 → 0    | 19 → 10 |
+
+- Chromium's two are pictures shown before they are in, mpv's two in closed groups its own path's,
+  mpv's ten on MPP two older faults in our MPP backend; each filed.
+- A first rule, by the order count alone, missed FFmpeg's jumps: after a flush it makes stand-ins,
+  whose count can go on from the old place's.
+- Plays without a seek: no jump taken, on the 3518D in seven, on the M20 as many sessions as before.
+- A seek into an open H.264 group on the M20 takes about 145 ms longer, for the new session. Filed.

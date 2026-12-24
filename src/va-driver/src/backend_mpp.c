@@ -806,6 +806,11 @@ static int mpp_decode(struct driver *drv, struct context *ctx, const struct anne
     }
     if (ctx->config->codec->kind == CODEC_JPEG)
         return decode_jpeg(drv, d, ctx, au);
+    /* MPP keeps its references past the client's flush */
+    if (ctx->packet.jumped) {
+        mpp_sync(drv, ctx, VA_INVALID_ID, true);
+        return -ERESTART;
+    }
     /* failed at once where MPP would drop it without a word, holding less than it predicts from */
     if (ctx->packet.predicted && d->references < (ctx->packet.bidirectional ? B_REFERENCES : 1))
         return -ENODATA;

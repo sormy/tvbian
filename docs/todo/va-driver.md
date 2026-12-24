@@ -10,10 +10,6 @@ Highest first: a tier, then its items in order of reach.
 
 ### 1. A picture wrong, lost or frozen in a Debian program
 
-- [ ] **H.264 with open groups shows the right picture after a seek on MPP** (High): on the 3518D,
-      6.1.172, 4 of 40 paused seeks end wrong in Chromium (2026-12-24). MPP keeps its references
-      past the client's flush. A driver that resets MPP at the jump gives 0 of 40, and no reset in
-      seven plays without a seek. Closed by its commit, which waits for the M20's run.
 - [ ] ⚡ **mpv shows the picture sought in H.264 on MPP** (High): on the 3518D, 6.1.172, 11 and 12
       of 40 paused seeks in open groups end wrong and 19 in closed ones, an older picture or black
       (2026-12-24). By a trace of `backend_mpp.c`, two faults. `mpp_sync()` calls a picture lost
@@ -40,6 +36,14 @@ Highest first: a tier, then its items in order of reach.
       `vaEndPicture` waits until the decoder has caught up, for the first group after a jump alone,
       while the picture can come without later packets, and for a short time at most; 293 and 152
       right, and the seek's 394 ms, median, no longer.
+- [ ] **A video plays on after the kernel ended its decoding session on `meson-gxl`** (Medium): the
+      driver opens a new session at once, and nothing comes out of it, neither pictures nor errors,
+      a stream's first IDR picture among them. On released 6.18.70, which aborts at the leading
+      pictures of open H.264 groups, one abort leaves 39 of 40 seeks black in Chromium and in mpv
+      (2026-12-24). On 6.18.71 with `0120` those don't abort; a stream begun at a P picture still
+      does. By reading, headers built for pictures refused after the abort count as sent, so the
+      next I picture goes out without them; that leaves the IDR picture unexplained. Next: the
+      decoder's interrupts after the abort, and the old session's file closed at once.
 - [ ] **`meson-gxl` VA decode on 7.3.8 neither wrong nor hung**: on the M20's installed 7.3.8 the VA
       driver's decode of `h264-shades` (640x360 H.264 High, B-frames, flat colour) gave zeros then
       black once, and hung the box at its first decode after a kexec; 7.3.7 decodes it right, and

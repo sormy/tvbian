@@ -10,7 +10,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 from common import CLIP_RATE, Line, REFUSED, Setup, TIMED_OUT, last_line, run
-from clips import CLIPS, Clip, RECOVERY_GOP
+from clips import CLIPS, Clip, RECOVERY_GOP, SEEK_GOP
 
 LOSSY_FLOOR_DB = 50.0
 # per engine, the interrupts that prove the hardware decoded
@@ -468,3 +468,35 @@ def held_case(setup: Setup, key: str, path: Path) -> Iterator[Line]:
         f"{verdict}: {len(hardware)} of {len(software)} out, the rest refused; "
         f"worst Y PSNR {worst:.1f} dB"
     )
+
+
+def seek_verdict(setup: Setup, name: str, clip: Clip, offers: set[str]) -> str:
+    """The clip sought to each key frame but the first: every picture from there on as software
+    decodes it from the same seek."""
+    path = setup.clips / f"{name}.{clip.container}"
+    if f"{clip.profile}/VLD" not in offers or name in REFUSED.get(setup.family, set()):
+        return "unoffered"
+    if not path.exists():
+        return "no clip"
+    starts = range(SEEK_GOP, clip.frames, SEEK_GOP)
+    broken = []
+    for start in starts:
+        ffmpeg = ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error"]
+        sought = ["-ss", f"{start / CLIP_RATE:.6f}", "-i", str(path), "-fps_mode", "passthrough"]
+        hardware, _ = framemd5(
+            ffmpeg + decode_args(setup) + [*sought, "-vf", "hwdownload,format=nv12,format=yuv420p"],
+            setup.env(),
+        )
+        software, _ = framemd5([*ffmpeg, *sought, "-vf", "format=yuv420p"], setup.env())
+        if len(software) != clip.frames - start:
+            return f"not run: software gives {len(software)} pictures from {start}"
+        same = sum(h == w for h, w in zip(hardware, software))
+        if hardware != software:
+            broken.append(f"{same} of {len(software)} from {start}")
+    if broken:
+        return f"failed: identical {', '.join(broken)}"
+    return f"pass: identical from each of {len(starts)} key frames"
+
+
+def seek_case(setup: Setup, name: str, clip: Clip, offers: set[str]) -> Iterator[Line]:
+    yield f"seek.{name}", seek_verdict(setup, name, clip, offers)

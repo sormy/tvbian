@@ -1083,14 +1083,10 @@ static int request_decode_picture(struct driver *drv, struct context *ctx,
 {
     struct request_ctx *rq = ctx->engine;
     struct surface *target = surface_of(drv, ctx->target);
-    struct packet_info info;
     int ret, in_place = 0;
 
-    if (is_stateful(ctx)) {
-        ctx->bitstream.size = 0;
-        ret = ctx->config->codec->build_packet(ctx->codec_state, pic, &ctx->bitstream, &info);
-        return ret ? ret : backend_v4l2m2m.decode(drv, ctx, &ctx->bitstream);
-    }
+    if (is_stateful(ctx))
+        return send_as_packet(drv, ctx, &backend_v4l2m2m);
     if (!target)
         return -EINVAL;
     /* a key frame of another size, as a VP9 stream may send in one context: a session anew at it,
