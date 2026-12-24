@@ -2544,6 +2544,9 @@ def soak(seconds: int, iperf: str) -> Iterator[Line]:
     if seconds <= 0:
         yield "soak", "not run"
         return
+    if not have("stress-ng"):
+        yield "soak", "no stress-ng"
+        return
     # the step before, a sleep, may leave a radio still rejoining
     if iperf and have("ping") and not reachable(iperf, SOAK_SETTLE_S):
         yield "soak.server", f"failed: {iperf} not answering after {SOAK_SETTLE_S} s"
