@@ -3432,3 +3432,19 @@ every boot cold by the strip, console through the FTDI on the M2 Plus.
   `mmc-dw-mmc-keep-the-clock-running-through-the-voltage-switch.patch` alone (pin parking and its
   tree changes out). The export's commit of it was blocked, so the build reads the working tree
   (`tvb-build` lists cached and untracked files).
+- Built (exit 0, `7.3.11-0+local`; the box's `vmlinuz` matches the deb, sha256 `c39c47ea…`),
+  installed with its three module packages; `extlinux.conf`: `default old`, `sdfix` (7.3.11, dtx's
+  tree, UHS in), `sdshell`; the pin-parking tree `dtb-sdtest.dtb` removed.
+- ❌ `sdfix`, cold boot by the strip: `Busy; trying anyway` at 2.192 s, CMD0 timeouts and
+  `error -110` at 400, 300, 200 and 187.5 kHz, as without the fix.
+- The switch trace, a second cold boot with `dyndbg` on `mmc_set_ios`, the switch and `sd.c`: clock
+  0 at 1.622016 s, `vccio_sd` 1.8 V at 1.622153 s, clock 400 kHz at 1.634691 s,
+  `Signal voltage switch failed` at 1.636039 s, the same timing as without the fix. Keeping
+  `SDMMC_CLKEN_LOW_PWR` off through the restart does not make the card release DAT0 within the
+  core's 1 ms; whether the clock actually runs then (CLKENA, the pad) is unmeasured. The patch stays
+  in the export only.
+- Recovered by the `fdt rm` boot: 7.3.10, the SH64G at high speed, ssh at 01:26:45, `default old`;
+  capture stopped. Logs: `build/logs/h96max-3518/20261224-sd-clock-fix-{1,2}.log`.
+- Still unsolved, ours. Next: read CLKENA and STATUS during the switch (a debug print in
+  `dw_mci_setup_bus()` and in the core's 1 ms wait), then a longer wait than the core's 1 ms before
+  the busy check (the spec's 1 ms is the card's limit, the Mac's wait is unknown).
