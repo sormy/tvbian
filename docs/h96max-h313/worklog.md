@@ -1721,6 +1721,16 @@ Box: H313, 6.18.71-tvb-sunxi64-debug entered by kexec, with only `panfrost.ko` s
 | 5000 ms | 2    | 4,468         | 0        | 12, from 582 to 767 |
 | 500 ms  | 1    | 2,217         | 9        | none ended past 456 |
 
+- Sixteen more runs, by `tvbian-desktop`: one 1080p page, the GPU at 61–63 °C under the shipped
+  governor.
+
+| Timeout | Runs | Fragment jobs | Timeouts               | 500 ms or more | Longest that ended |
+| ------- | ---- | ------------- | ---------------------- | -------------- | ------------------ |
+| 5000 ms | 8    | 17,940        | 0                      | 51             | 785, 767, 755 ms   |
+| 500 ms  | 8    |               | 62, from 3 to 10 a run |                | 511 ms             |
+
+- No job came near 1 s. 785 ms is no upper bound: a 4K screen and a throttled GPU are not measured.
+
 - So it is no hang: a job let run ends. Every earlier reading fits a busy job killed mid-work: no
   fault, the L2 ready, no cache, clock or flush setting mattering.
 - By reading (7.3 `drivers/gpu/drm/scheduler/sched_main.c`): the timer is re-armed whenever a job

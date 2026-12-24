@@ -513,9 +513,9 @@ decoder driver or in the VA driver.
       runs ended, twelve of them after 582 to 767 ms, where a run at 500 had 9 timeouts (6.18.71
       debug, 2026-12-23). The limit throws away a frame nearly done and resets the GPU. Next:
       `drm-panfrost-raise-the-job-timeout-to-5-seconds` (`patches/linux/tvbian/common/`, in
-      `sunxi64`, `meson64`, their `-next` kernels and `rk35xx-next2`) through an evening's plays on
-      the H313 without a timeout, then sent upstream; then what Chromium draws for over half a
-      second in the frame that uncovers the page.
+      `sunxi64`, `meson64` and edge) through an evening's plays on the H313 without a timeout, then
+      sent upstream; then what Chromium draws for over half a second in the frame that uncovers the
+      page.
 - [ ] **`grim` sees the video of a full-screen page** (Low): on the RK3528 its image is black where
       an AFBC video is, the page's text there; right on the H313, whose video was linear
       (2026-12-23). mpv's AFBC video is solid white in it, in a window too (the M2 Plus,
