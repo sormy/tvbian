@@ -15,6 +15,8 @@ CONFIG_DMABUF_HEAPS_SYSTEM=y
 CONFIG_DMABUF_HEAPS_CMA=y
 # every family: a panic reboots, and leaves its log in pstore
 CONFIG_PSTORE_RAM=y
+# every family: a reset that is no panic leaves its console in pstore too
+CONFIG_PSTORE_CONSOLE=y
 CONFIG_PANIC_TIMEOUT=10
 # every family: a device stuck in suspend or resume panics, its stack in pstore, before
 # base/watchdog.conf's 80 s hardware watchdog resets the box without one
