@@ -151,12 +151,16 @@ The order to a desk worth announcing, each step done before the next:
       release that carries it whole (`README.md`).
 - [ ] **A screenshot holds a video in the M20's own compression** (Low): the GPU cannot read it; it
       waits on the display's writeback (`amlogic.md`).
-- [ ] **YouTube on the M20 is fluent, and its page there in seconds** (High): with the whole bundle
-      (6.18.71, HEAD 74da65a0, 2026-12-24) the page is whole after 126 to 148 s in a new profile,
-      and while it loads the video shows 21 to 22 of 30 at 480p30 and 27 of 61 at 720p60, the box at
-      83 to 86 °C and the CPU held to 1.0 to 1.4 GHz in the mean. A play with the page at rest is
-      not measured, as YouTube ends each after 60 s. The cause is not known. Next: a warm profile, a
-      cool start, and `step_wise` against the `power_allocator`, with the time by thread.
+- [ ] **YouTube on the M20 is fluent, and its page answers in seconds** (High): in a profile that
+      knows the page the film plays after 21 to 24 s, but mute and pause are answered after 87 to 96
+      s, when the page is whole; 50 to 52 with the film paused at once (6.18.71, bundle of 74da65a0,
+      2026-12-24). The main thread stands 89 s in all, 78 of it YouTube's script; neither the
+      cooling, a hot start nor memory. The film, 720p60 by YouTube's choice, half its pictures
+      dropped, costs the page 37 s: one thread of Chromium's GPU process takes 32 CPU seconds, 3
+      with the film paused. Next: `perf` on that thread.
+- [ ] **A box keeps its name on the network after a reboot** (Low): the M20 called itself
+      `h96max-m20-2.local` once, until avahi was started anew (2026-12-24); not after the next
+      reboot.
 - [ ] **H.264 4K30 on the M20 as good as before its copy went** (Medium): mpv drops 143 to 150
       frames after 3 s, 52 to 114 with the copy (6.18.70, 2026-12-23), HEVC and VP9 none. The
       decoder makes 25 a second of that clip; the plane's reads probably slow it further. By
