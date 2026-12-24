@@ -3527,3 +3527,54 @@ Build 618d: 6.18.71 with meson-codecs `0091` to `0102`, `meson-vdec.ko` sha256 `
   whichever command heads its channel (`arm_scpi.c:372`), so a reply that came after its command's
   30 ms timeout could read as a temperature. The 10-a-second log rules it out: no step over 5 °C, no
   SCPI or timeout line.
+
+## 2026-12-23 — the vendor's power_allocator on mainline
+
+The vendor cools by power_allocator with an energy model per CPU and GPU; ours ran step_wise, which
+never got past cooling state 4 and let the box reach 100 °C. A meson64 6.18.71 build with the
+allocator and the energy model, `drm-lima-devfreq-cooling-energy-model`, and a tree with the
+vendor's coefficients (CPU 140, GPU 946) went on the M20 by `kexec_once.py --tree=`, the zone
+switched to `power_allocator` by hand. The export it came from is not committed yet.
+
+- **The coefficients.** The vendor's CPU model is c × MHz × mV² / 10⁹ mW, mainline's the same in µW
+  over 10⁶: 140 stays 140. The vendor's GPU model is linear, c × PPs × MHz / 1024 mW; at the GPU
+  rail's one 950 mV and the tree's 2 PPs that is mainline's 946. Both give 635 mW at 744 MHz.
+- **The weights.** The vendor weights each map 1024; the translation kept it on the GPU's map alone,
+  which would have left the CPU no share of the budget. All maps now carry none, so they share
+  alike.
+- **The vendor's floors, tried and dropped.** The vendor never runs the CPU below 1 GHz or the GPU
+  below 400 MHz, with hot-unplug beside them. Under the load below, step_wise sat at 1000 MHz and
+  285 MHz and still reached 100 °C, so the floors would fail; mainline has no hot-unplug to stand
+  in. The CPU's map runs to its lowest OPP, the GPU's is the vendor's 0 to 4 (285 MHz).
+- **YouTube's own page does not make the load.** It stops a signed-out play after about 60 s: on
+  6.18.70 the page played 55 s of 720p60, 1926 of 3272 frames dropped, peak 88 °C at 122 s.
+- **The load.** A page with YouTube's glow, `step-vp91k.webm` (VP9 1080p60, 10 s) looped full screen
+  in Chromium through our VA driver, and `stress-ng --cpu 1 --cpu-load 70` for the page's script.
+  Logged ten times a second: temperature, CPU and GPU clock; the video's frames every 10 s.
+
+| Run, 600 s unless said      | Gains k_po k_pu k_i | Temperature after 120 s | Frames shown, 240-545 s |
+| --------------------------- | ------------------- | ----------------------- | ----------------------- |
+| step_wise, released 6.18.70 | —                   | 100 °C at 243 s         | 9.5 /s to 231 s         |
+| power_allocator             | 220 440 44          | 79-87 °C                | 12.6 /s                 |
+| power_allocator, again      | 220 440 44          | 77-88 °C                | 13.4 /s                 |
+| power_allocator, half gains | 110 220 22          | 76-87 °C                | 9.3 /s                  |
+| power_allocator, 1800 s     | 220 440 44          | 83-87 °C                | 12.4 /s, 120-582 s      |
+
+The gains 220, 440 and 44 are those the tree derives from `sustainable-power` and its two passive
+trips; the half gains are what trips 20 °C apart would derive.
+
+| Run, readings after 120 s | CPU 100 | 250 | 500 | 667 | 1000 | 1752 | GPU 250 | 400 | 500 | 744 |
+| ------------------------- | ------- | --- | --- | --- | ---- | ---- | ------- | --- | --- | --- |
+| power_allocator           | 18 %    | 25  | 12  | 27  | 15   | 2    | 41 %    | 14  | 9   | 34  |
+| again                     | 20 %    | 23  | 13  | 26  | 14   | 2    | 42 %    | 14  | 8   | 32  |
+| half gains                | 7 %     | 27  | 27  | 18  | 19   | 1    | 33 %    | 13  | 41  | 9   |
+| 1800 s                    | 7 %     | 12  | 16  | 14  | 46   | 6    | 28 %    | 13  | 21  | 37  |
+
+- **The budget follows the sensor's flicker.** Its reading moves a degree between polls; at k_pu 440
+  the budget goes 860 mW at 84 °C, 431 at 85 and 216 at 86, 100 ms apart. The step's median is 429
+  mW at full gains and 215 at half. Half gains steadied the clocks and cost a third of the frames,
+  so the tree's own gains stay.
+- **The 1800 s run's decoding fell at about 600 s**: 37.9 frames decoded and 12.4 shown a second up
+  to 582 s, then 4.8 and 1.2 to the end, the page playing, the box at 84 °C. No kernel line in the
+  run. The kernel lacks `0101` to `0103`, and the load is a looped VP9 clip: likely the VP9 stall
+  they fix, to be seen on 6.18.71 with them. The heat after 600 s is a lighter load's.

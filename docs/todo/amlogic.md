@@ -7,14 +7,16 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 ## Critical
 
 - [ ] **The M20 heats past its trips in a YouTube play and switches itself off**: on released
-      6.18.70, YouTube's page in Chromium ramped 67 to 100 °C in 496 s, sampled 10 times a second
-      with no step over 5 °C (2026-12-23), and one play reached the 110 °C critical trip, an orderly
-      HARDWARE PROTECTION poweroff at 21:33:54 UTC. At 95 to 100 °C the CPU still ran 1000 to 1200
-      MHz, cooling state 3 or 4 of 8; four busy cores alone peak at 75. The vendor cools by
-      power_allocator: trips `switch_on` 75 and `control` 85, `sustainable-power` 2150 mW, the CPU's
-      `dyn_coeff` 140 and the GPU's 437 (`factory_board.dts:2806-2913`). Ours runs step_wise,
-      power_allocator is not built, and the tree carries no `dynamic-power-coefficient`. Next: the
-      vendor's model through mainline's power_allocator, then a 30-minute play held under 95 °C.
+      6.18.70, step_wise never passes cooling state 4 (CPU 1000 MHz, GPU 285 MHz); a looped VP9
+      1080p60 page with one busy core reaches 100 °C in 243 s, and one YouTube play reached the 110
+      °C critical trip, an orderly HARDWARE PROTECTION poweroff (2026-12-23). The vendor's
+      power_allocator, built into meson64 with the energy model, lima's energy model and the
+      vendor's coefficients in the tree, holds that page at 77-88 °C for 600 s in three runs, with
+      12.6-13.4 frames shown a second against step_wise's 9.5. Its 1800 s run held 83-87 °C, but the
+      decoding fell at about 600 s, likely the VP9 stall `0101` to `0103` fix, which the kernel
+      lacked. Not committed: the translator's coefficients, meson64's fragment, the lima patch's
+      move to `common/`, and the udev rule that selects the governor (for the owner's review). Next:
+      the same page for 1800 s on 6.18.71 with the VP9 fixes and this tree, under 95 °C throughout.
 - [ ] **The HEVC core never left unusable until a reboot**: on the M20, 6.18.68-1, after VA suite
       runs with `meson_vdec` reloaded between them, every HEVC session aborts at its first header:
       `codec_hevc_process_segment_header` returns `EINVAL`, the firmware's parameters garbage (a POC
