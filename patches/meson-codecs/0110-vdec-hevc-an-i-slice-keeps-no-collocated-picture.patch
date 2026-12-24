@@ -1,0 +1,110 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 24 Dec 2026 05:17:01 -0500
+Subject: [PATCH] media: meson: vdec: hevc: an I slice keeps no collocated
+ picture
+
+An I slice left the collocated picture as the slice before it had set
+it, and codec_hevc_set_mpred_mv() took its motion vectors' address from
+there. The picture before an I picture is often no longer referenced
+then and its frame freed, so the address came out of freed memory:
+
+  Unable to handle kernel NULL pointer dereference at 0000000000000008
+  pc : codec_hevc_process_segment+0x590/0x1588 [meson_vdec]
+
+The oops ends the interrupt thread with the codec's lock held, and no
+HEVC decodes until a reboot.
+
+Look the picture up for each slice and keep no pointer to it between
+slices. An I slice reads no motion vectors: it gets the current
+picture, as one without a collocated picture does already.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ vdec/codec_hevc.c | 25 +++++++++----------------
+ 1 file changed, 9 insertions(+), 16 deletions(-)
+
+diff --git a/vdec/codec_hevc.c b/vdec/codec_hevc.c
+index 3ac54c7..ebc7720 100644
+--- a/vdec/codec_hevc.c
++++ b/vdec/codec_hevc.c
+@@ -296,7 +296,6 @@ struct codec_hevc {
+ 	struct hevc_frame *cur_frame;
+ 	u32 curr_poc;
+ 	/* Collocated Reference Picture */
+-	struct hevc_frame *col_frame;
+ 	u32 col_poc;
+ 
+ 	/* All ref frames used by the HW at a given time */
+@@ -984,7 +983,6 @@ static void codec_hevc_flush_output_mode(struct amvdec_session *sess,
+ 
+ 	hevc->frames_num = 0;
+ 	hevc->cur_frame = NULL;
+-	hevc->col_frame = NULL;
+ }
+ 
+ static void codec_hevc_flush_output(struct amvdec_session *sess)
+@@ -1718,9 +1716,11 @@ static void codec_hevc_set_mc(struct amvdec_session *sess,
+ 				frame->ref_poc_list[1][frame->cur_slice_idx]);
+ }
+ 
+-static void codec_hevc_update_col_frame(struct codec_hevc *hevc)
++/* The picture motion vectors are read from: the current one for an I slice, which reads none. */
++static struct hevc_frame *codec_hevc_find_col_frame(struct codec_hevc *hevc)
+ {
+ 	struct hevc_frame *cur_frame = hevc->cur_frame;
++	struct hevc_frame *col_frame = NULL;
+ 	union rpm_param *param = &hevc->rpm_param;
+ 	u32 list_no = 0;
+ 	u32 col_ref = param->p.collocated_ref_idx;
+@@ -1737,18 +1737,10 @@ static void codec_hevc_update_col_frame(struct codec_hevc *hevc)
+ 						       [cur_slice_idx]
+ 						       [col_ref];
+ 
+-	if (cur_frame->cur_slice_type == I_SLICE)
+-		goto end;
+-
+-	if (hevc->col_poc != INVALID_POC)
+-		hevc->col_frame = codec_hevc_get_frame_by_poc(hevc,
+-							      hevc->col_poc);
+-	else
+-		hevc->col_frame = hevc->cur_frame;
++	if (cur_frame->cur_slice_type != I_SLICE && hevc->col_poc != INVALID_POC)
++		col_frame = codec_hevc_get_frame_by_poc(hevc, hevc->col_poc);
+ 
+-end:
+-	if (!hevc->col_frame)
+-		hevc->col_frame = hevc->cur_frame;
++	return col_frame ?: cur_frame;
+ }
+ 
+ static void codec_hevc_update_pocs(struct amvdec_session *sess)
+@@ -1838,6 +1830,7 @@ static int codec_hevc_process_segment(struct amvdec_session *sess,
+ 	struct amvdec_core *core = sess->core;
+ 	union rpm_param *param = &hevc->rpm_param;
+ 	u32 slice_segment_address = param->p.slice_segment_address;
++	struct hevc_frame *col_frame;
+ 	int ret;
+ 
+ 	/* First slice: new frame */
+@@ -1863,7 +1856,7 @@ static int codec_hevc_process_segment(struct amvdec_session *sess,
+ 	if (codec_hevc_update_frame_refs(sess, hevc->cur_frame))
+ 		return -EINVAL;
+ 	codec_hevc_conceal_missing_refs(sess, hevc->cur_frame);
+-	codec_hevc_update_col_frame(hevc);
++	col_frame = codec_hevc_find_col_frame(hevc);
+ 	codec_hevc_update_ldc_flag(hevc);
+ 	if (codec_hevc_use_mmu(core->platform->revision, sess,
+ 			       hevc->is_10bit)) {
+@@ -1877,7 +1870,7 @@ static int codec_hevc_process_segment(struct amvdec_session *sess,
+ 	}
+ 	codec_hevc_set_mc(sess, hevc->cur_frame);
+ 	codec_hevc_set_mcrcc(sess);
+-	codec_hevc_set_mpred(sess, hevc->cur_frame, hevc->col_frame);
++	codec_hevc_set_mpred(sess, hevc->cur_frame, col_frame);
+ 	codec_hevc_set_sao(sess, hevc->cur_frame);
+ 
+ 	amvdec_write_dos_bits(core, HEVC_WAIT_FLAG, BIT(1));
+-- 
+2.56.1
+
