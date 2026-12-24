@@ -515,7 +515,12 @@ decoder driver or in the VA driver.
       `drm-panfrost-raise-the-job-timeout-to-5-seconds` (`patches/linux/tvbian/common/`, in
       `sunxi64`, `meson64` and edge) through an evening's plays on the H313 without a timeout, then
       sent upstream; then what Chromium draws for over half a second in the frame that uncovers the
-      page.
+      page. Uncommitted in the checkout: the patch, its `7.3/` copy, their two rows in that folder's
+      `README.md`, and its lines in `sunxi64`'s and `meson64`'s series; fork H's `sunxi64` kernel
+      carries it, and edge's series takes the `7.3/` line at its landing. After that kernel's
+      evening on the H313 without a timeout, on the host, with `git diff` showing those three files
+      hold only its lines: `git add` the two patch files, then
+      `git commit --only -m "drm/panfrost: Raise the job timeout to 5 seconds" -- patches/linux/tvbian/common/drm-panfrost-raise-the-job-timeout-to-5-seconds.patch patches/linux/tvbian/common/7.3/drm-panfrost-raise-the-job-timeout-to-5-seconds.patch patches/linux/tvbian/common/README.md packages/kernel/sunxi64/series packages/kernel/meson64/series`
 - [ ] **`grim` sees the video of a full-screen page** (Low): on the RK3528 its image is black where
       an AFBC video is, the page's text there; right on the H313, whose video was linear
       (2026-12-23). mpv's AFBC video is solid white in it, in a window too (the M2 Plus,
