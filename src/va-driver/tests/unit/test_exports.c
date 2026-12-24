@@ -35,10 +35,9 @@ static void close_picture(struct engine_picture *p)
     free(p);
 }
 
-/* the surface decoded into again: a picture of one value, in a buffer of the engine's */
-static ino_t decode(VASurfaceID id, uint8_t value)
+/* a linear picture of one value, in a buffer of the engine's */
+static struct engine_picture *picture_of(uint8_t value)
 {
-    struct surface *s = handle_get(&drv, &drv.surfaces, id);
     struct engine_picture *p = calloc(1, sizeof(*p));
     *p = (struct engine_picture){ .drm_format = DRM_FORMAT_NV12, .width = WIDTH, .height = HEIGHT,
                                   .num_objects = 1, .fds = { memfd_create("picture", 0), -1 },
@@ -47,6 +46,14 @@ static ino_t decode(VASurfaceID id, uint8_t value)
     uint8_t pixels[PICTURE_SIZE];
     memset(pixels, value, sizeof(pixels));
     CHECK(write(p->fds[0], pixels, sizeof(pixels)) == sizeof(pixels), "write");
+    return p;
+}
+
+/* the surface decoded into again */
+static ino_t decode(VASurfaceID id, uint8_t value)
+{
+    struct surface *s = handle_get(&drv, &drv.surfaces, id);
+    struct engine_picture *p = picture_of(value);
     surface_bind_picture(s, NULL);
     s->begun++;
     s->delivered = false;
@@ -132,6 +139,24 @@ static void test_engine_that_lends_none(void)
     CHECK(export(id, 3) == kept, "memory changed");
 }
 
+/* laid out compressed before its decoder turned out to write linear */
+static void test_linear_picture_for_compressed_memory(void)
+{
+    VASurfaceID id;
+    new_client(&keeping, &id, 1);
+    struct surface *s = handle_get(&drv, &drv.surfaces, id);
+    int memory = memfd_create("compressed", 0);
+    CHECK(ftruncate(memory, PICTURE_SIZE) == 0, "ftruncate");
+    const uint8_t *map = mmap(NULL, PICTURE_SIZE, PROT_READ, MAP_SHARED, memory, 0);
+    const struct backing_layout layout = { .pitch = WIDTH, .chroma_offset = WIDTH * HEIGHT,
+                                           .size = PICTURE_SIZE,
+                                           .modifier = DRM_FORMAT_MOD_ARM_AFBC(
+                                               AFBC_FORMAT_MOD_BLOCK_SIZE_16x16) };
+    CHECK(surface_adopt_backing(s, memory, &layout) == 0, "adopt");
+    CHECK(surface_bind_picture(s, picture_of(1)) < 0, "pixels taken for compressed blocks");
+    CHECK(map[0] == 0, "holds %d", map[0]);
+}
+
 static void test_brought_by_the_client(void)
 {
     int memory = memfd_create("client", 0);
@@ -176,6 +201,7 @@ int main(void)
     test_exported_each();
     test_exported_before_its_picture();
     test_engine_that_lends_none();
+    test_linear_picture_for_compressed_memory();
     test_brought_by_the_client();
     return unit_report("exports");
 }

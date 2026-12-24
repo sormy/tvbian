@@ -217,6 +217,9 @@ static void release_picture(struct surface *s)
 
 static int copy_picture_to_backing(struct surface *s, const struct engine_picture *picture)
 {
+    /* a display follows an AFBC header anywhere, and pixels in its place wedge it */
+    if (s->backing->modifier != DRM_FORMAT_MOD_LINEAR)
+        return -ENOTSUP;
     struct nv12_planes dst = planes_of_backing(s);
     dst.width = min_of(dst.width, picture->width);
     dst.height = min_of(dst.height, picture->height);

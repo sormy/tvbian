@@ -1484,3 +1484,14 @@ after it, of 600:
 - So the linear runs of `tools/validate/youtube.py` from that day on measured AFBC twice. The two
   linear YouTube figures in `docs/chromium-gles2/worklog.md`, 4.5 flips a second and 20.2 on screen,
   were written down on 2026-12-07 and 2026-12-09, before it.
+
+## 2026-12-23: a linear picture in compressed memory wedged the display
+
+The 3518D, released 6.1.172, Chromium in a layout change under test: one `rk_iommu` page fault of
+the display, then `POST_BUF_EMPTY` 90,000 times a second with the browser closed too, until labwc
+was started anew; its IOMMU could not be attached again (-16) until a reboot. A surface was laid out
+as AFBC, its decoder wrote linear, and `copy_picture_to_backing()` copied the pixels in: they lay
+where an AFBC header holds its blocks' offsets, and the RK3528's cluster follows those anywhere. The
+copy now refuses memory that is not linear, and the client's decode fails. The layout switched back
+while a decoder starts: a fault in the one run before, none in 12 with the refusal; with the
+Chromium of today 0 of 12 before, 0 of 6 after.
