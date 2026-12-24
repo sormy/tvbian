@@ -289,8 +289,10 @@ logs in `worklog.md`.
 | VCCIO3 `0xff560840`                       | `0x0`   | 0   |
 | VCCIO4 `0xff550850`                       | `0x120` | 1   |
 
-VCCIO2 reads `0x120` with `vccio_sd`'s select (GPIO4 PB6) low or high, and through the kernel's
-switch.
+VD reads clear on the two banks whose buses run 1.8 V here (eMMC HS200, Wi-Fi SDR104), so set reads
+as the 3.3 V side, 🟡: no 3.3 V bank is measured here. VCCIO2 reads `0x120` through the kernel's
+switch and in U-Boot with `vccio_sd`'s select, GPIO4 PB6, driven low and high and read back on the
+pad (2026-12-24).
 
 ## Serial console
 
