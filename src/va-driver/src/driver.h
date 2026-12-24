@@ -409,8 +409,8 @@ void surface_drop_replaced_backing(const struct driver *drv, struct surface *s);
 /* its picture decoded straight into its own memory */
 void surface_mark_decoded(struct surface *s);
 /* a picture lost: black, marked damaged, so that a client reads neither a failure nor what the
- * surface held before */
-void surface_give_up(struct surface *s);
+ * surface held before; false where its memory is compressed and cannot be painted */
+bool surface_give_up(struct surface *s);
 /* each picture still pending in the context, lost to its engine's reset */
 void surfaces_give_up(struct driver *drv, const struct context *c);
 uint64_t monotonic_ms(void);

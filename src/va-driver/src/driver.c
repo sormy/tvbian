@@ -573,14 +573,13 @@ static VAStatus apply_scaling(struct driver *drv, struct context *c, const struc
 }
 
 /* a picture the engine failed: out black, marked damaged, for the client to judge rather than its
- * stream ended; one the driver does not take at all is refused */
+ * stream ended; one the driver does not take at all is refused, and so is one in memory it cannot
+ * paint black, compressed: a client that never syncs would show what was there before */
 static VAStatus decoded(struct surface *s, int ret)
 {
     if (ret == -ENOTSUP)
         return VA_STATUS_ERROR_UNIMPLEMENTED;
-    if (ret < 0)
-        surface_give_up(s);
-    return VA_STATUS_SUCCESS;
+    return ret >= 0 || surface_give_up(s) ? VA_STATUS_SUCCESS : VA_STATUS_ERROR_DECODING_ERROR;
 }
 
 /* Chromium keeps a decoder's layout for its life, and starts another once a decode fails, from the

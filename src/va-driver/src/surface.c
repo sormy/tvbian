@@ -355,10 +355,11 @@ static int surface_show_black(struct surface *s)
     return 0;
 }
 
-void surface_give_up(struct surface *s)
+bool surface_give_up(struct surface *s)
 {
-    if (surface_show_black(s) == 0)
-        s->damaged = true;
+    if (surface_show_black(s) != 0)
+        return false;
+    return s->damaged = true;
 }
 
 void surfaces_give_up(struct driver *drv, const struct context *c)

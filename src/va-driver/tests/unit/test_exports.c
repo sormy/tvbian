@@ -16,6 +16,7 @@
 #define WIDTH 64
 #define HEIGHT 32
 #define PICTURE_SIZE (WIDTH * HEIGHT * 3 / 2)
+#define BLACK 16
 
 static struct driver drv;
 static struct VADriverContext ctx = { .pDriverData = &drv };
@@ -157,6 +158,29 @@ static void test_linear_picture_for_compressed_memory(void)
     CHECK(map[0] == 0, "holds %d", map[0]);
 }
 
+/* a lost picture is black, or its surface says that nothing wrote it */
+static void test_lost_picture(void)
+{
+    const uint64_t modifiers[] = { DRM_FORMAT_MOD_LINEAR,
+                                   DRM_FORMAT_MOD_ARM_AFBC(AFBC_FORMAT_MOD_BLOCK_SIZE_16x16) };
+    for (unsigned i = 0; i < sizeof(modifiers) / sizeof(modifiers[0]); i++) {
+        bool paintable = modifiers[i] == DRM_FORMAT_MOD_LINEAR;
+        VASurfaceID id;
+        new_client(&keeping, &id, 1);
+        struct surface *s = handle_get(&drv, &drv.surfaces, id);
+        int memory = memfd_create("lost", 0);
+        CHECK(ftruncate(memory, PICTURE_SIZE) == 0, "ftruncate");
+        const uint8_t *map = mmap(NULL, PICTURE_SIZE, PROT_READ, MAP_SHARED, memory, 0);
+        const struct backing_layout layout = { .pitch = WIDTH, .chroma_offset = WIDTH * HEIGHT,
+                                               .size = PICTURE_SIZE, .modifier = modifiers[i] };
+        CHECK(surface_adopt_backing(s, memory, &layout) == 0, "adopt");
+        CHECK(surface_give_up(s) == paintable, "modifier %u: reported otherwise", i);
+        CHECK(s->delivered == paintable && s->damaged == paintable, "modifier %u: %d %d", i,
+              s->delivered, s->damaged);
+        CHECK(map[0] == (paintable ? BLACK : 0), "modifier %u: holds %d", i, map[0]);
+    }
+}
+
 static void test_brought_by_the_client(void)
 {
     int memory = memfd_create("client", 0);
@@ -202,6 +226,7 @@ int main(void)
     test_exported_before_its_picture();
     test_engine_that_lends_none();
     test_linear_picture_for_compressed_memory();
+    test_lost_picture();
     test_brought_by_the_client();
     return unit_report("exports");
 }

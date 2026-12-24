@@ -48,9 +48,9 @@ MPP, beside any GPU Mesa drives. A rule the code does not meet yet is an open to
 - **A damaged picture is shown, marked, never lost**: one the engine decoded with errors is handed
   out, its `vaSyncSurface` returning `VA_STATUS_ERROR_DECODING_ERROR`. One the engine failed or
   lost, or MPP would drop after a reset for want of its references, comes out black, marked the
-  same; `vaEndPicture` fails only a picture the driver does not take. A surface a client reads
-  undecoded reads black. Garbage is the last resort, and better than a client that crashes, hangs,
-  or freezes longer than a viewer accepts.
+  same; `vaEndPicture` fails only a picture the driver does not take, or a lost one in AFBC, which
+  cannot be painted black. A surface a client reads undecoded reads black. Garbage is the last
+  resort, and better than a client that crashes, hangs, or freezes longer than a viewer accepts.
 - **Mainline interfaces first.** Stateless controls and stateful mem2mem as the kernel documents
   them. A control not yet upstream (MPEG-4, VC-1, Cedrus's AFBC) is detected at run time, and its
   header names the kernel patch it needs.
