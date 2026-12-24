@@ -5,16 +5,17 @@ and the page scrolls at 29 fps. The display hardware can show that buffer on an 
 scale it there; with `0001`, Falkon scrolls a plain page at 57 fps and a rich one at 42 fps on the
 H96 Max M2 Plus. `packages/desktop/labwc` rebuilds Debian's `labwc` with it.
 
-| Patch  | Does                                                              | Upstream |
-| ------ | ----------------------------------------------------------------- | -------- |
-| `0001` | the largest opaque dmabuf that nothing covers, on an output layer | not sent |
-| `0002` | `$XDG_RUNTIME_DIR/tvb-screen-captured` while a client captures    | not sent |
-| `0003` | a 4K video told the compressed layouts a plane takes it in        | not sent |
-| `0004` | `$XDG_RUNTIME_DIR/tvb-video-shown`: which video a plane shows     | not sent |
-| `0005` | a full-screen page's own buffer shown over its video, not a copy  | not sent |
-| `0006` | a video alone on the display: the composition is not read at all  | not sent |
-| `0007` | a video told that a plane takes it in 10 bits                     | not sent |
-| `0008` | a video partly off the screen stays on its plane, cropped         | not sent |
+| Patch  | Does                                                              | Upstream                                      |
+| ------ | ----------------------------------------------------------------- | --------------------------------------------- |
+| `0001` | the largest opaque dmabuf that nothing covers, on an output layer | not sent                                      |
+| `0002` | `$XDG_RUNTIME_DIR/tvb-screen-captured` while a client captures    | not sent                                      |
+| `0003` | a 4K video told the compressed layouts a plane takes it in        | not sent                                      |
+| `0004` | `$XDG_RUNTIME_DIR/tvb-video-shown`: which video a plane shows     | not sent                                      |
+| `0005` | a full-screen page's own buffer shown over its video, not a copy  | not sent                                      |
+| `0006` | a video alone on the display: the composition is not read at all  | not sent                                      |
+| `0007` | a video told that a plane takes it in 10 bits                     | not sent                                      |
+| `0008` | a video partly off the screen stays on its plane, cropped         | not sent                                      |
+| `0009` | a popup goes before the window it belongs to                      | upstream, `30248e1ba3`; the 0.8 branch, #2958 |
 
 It needs wlroots' libliftoff interface, `WLR_DRM_FORCE_LIBLIFTOFF=1`, the only DRM interface that
 takes output layers, and on the RK3528 a plane search with time to finish (`patches/wlroots`).
@@ -116,3 +117,7 @@ plane. The GPU cannot draw a compressed picture, so the video was black for 3.5 
 screen was left, until mpv had started its decoder anew. The plane now shows the part in sight. On
 the M2 Plus a 4K AFBC video half off each side, off a corner and past every side, at scale 1 and
 1.5, matches the same window drawn by software (6.1.172, 2026-12-23).
+
+`0009`: a client that dies with a menu or bubble open had its window freed first, and labwc then
+read the popup's window: a crash, and the session with it. Two browsers killed at once ended it at
+the first try, three times of three; 8 rounds with the patch (3518D, 6.1.172, 2026-12-24).
