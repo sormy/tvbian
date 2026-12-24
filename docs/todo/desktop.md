@@ -104,13 +104,13 @@ The order to a desk worth announcing, each step done before the next:
       ordinary way. The blank 10-bit starts on the 3518D, 1 of 20 with the bundle's set, came with
       the same quick switches; none in 16 ordinary starts there (6.1.172, 2026-12-23). Next: whether
       Chromium or labwc drops the frame callback.
-- [ ] **A video in Chromium starts linear, and is AFBC only while a plane shows it** (High; the
-      owner's rule, 2026-12-23: right first, fast where the conditions hold): today a decoder starts
-      in AFBC and goes linear after a second without a plane, so a video turned or faded from its
-      start is out of sight till then. The condition is labwc's `tvb-video-shown`. The 3518D cannot
-      hold 4K60 linear on a 4K screen: its engine alone writes 55 HEVC and 44 VP9 pictures a second,
-      104 and 82 in AFBC; on 2256x1504 85 and 60 (6.1.172, 2026-12-24, `docs/va-driver/worklog.md`).
-      Next: the owner's word on that cost, then the H313 and the M20.
+- [ ] **A video Chromium draws from its start is in sight as soon as one on a plane** (High; the
+      owner's rule, 2026-12-23: right first, fast where the conditions hold): turned, filtered or
+      half opaque it shows after 3.2 to 3.6 s, 7 to 7.7 with a key frame every 6 s. In work: the
+      driver leaves AFBC at once where Mesa refused Chromium the picture and no plane ever showed
+      it, 1.4 to 2.7 s, an ordinary start staying in AFBC 50 times of 50 (the 3518D, 4K30 HEVC,
+      2026-12-24). Every start in linear would halve 4K60 there: 23 to 26 shown for 47 to 49. Left:
+      4K60 and VP9, the H313 and the M20.
 - [ ] **A video that Chromium begins to draw stays in sight** (Medium): its place is empty until the
       next key frame, 1.5 to 3 s on a clip with one a second, up to 5 on YouTube (the 3518D,
       2026-12-23). The RK3528's decoder can write a half-size linear copy beside each AFBC picture,
