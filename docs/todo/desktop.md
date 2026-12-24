@@ -157,7 +157,9 @@ The order to a desk worth announcing, each step done before the next:
       2026-12-24). The main thread stands 89 s in all, 78 of it YouTube's script; neither the
       cooling, a hot start nor memory. The film, 720p60 by YouTube's choice, half its pictures
       dropped, costs the page 37 s: one thread of Chromium's GPU process takes 32 CPU seconds, 3
-      with the film paused. Next: `perf` on that thread.
+      with the film paused. Two thirds of that thread is our VA driver copying each picture into the
+      memory Chromium holds, some 4 of 6.3 ms a picture, on a bare page too. Next: the decoder
+      writing into that memory itself.
 - [ ] **A box keeps its name on the network after a reboot** (Low): the M20 called itself
       `h96max-m20-2.local` once, until avahi was started anew (2026-12-24); not after the next
       reboot.
