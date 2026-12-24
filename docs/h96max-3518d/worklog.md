@@ -2270,9 +2270,10 @@ Two rules out of it:
 
 - **Check whether a layer is executing before tuning it.** One `modetest`-style look at
   `le_accept_list` would have redirected the whole effort on day one.
-- **A DKMS driver is shippable here; a kernel patch is not.** `patches/linux-vendor-rockchip/README.md`
-  says as much, and it makes the driver the _first_ place to look for a fix on this family, not the
-  last. The user pointed this out; it should have been obvious from the repo's own layout.
+- **A DKMS driver is shippable here; a kernel patch is not.**
+  `patches/linux-vendor-rockchip/README.md` says as much, and it makes the driver the _first_ place
+  to look for a fix on this family, not the last. The user pointed this out; it should have been
+  obvious from the repo's own layout.
 
 Removed as redundant: `rk35xx-bt-wake` and its drop-in, `rk35xx-resuspend`, `rk35xx-remote-settle`,
 `/etc/default/rk35xx-suspend`. With no suspend notifier the accept list is never consulted, so the
@@ -3560,3 +3561,19 @@ driver loads, brings in `skw_sdio_lite`, and the devices it creates bring in the
   `step_wise`, beside `cpufreq-cpu0`; critical at 120 °C. Its table holds 700 and 800 MHz alone, so
   one step: `cur_state` 1 by hand took the GPU to 700 MHz, the draw 40.0 ms, and 0 back to 800.
   `emul_temp` is refused: the kernel has no thermal emulation.
+
+## 2026-12-24 — power_allocator on 6.1.172: a build not run
+
+The vendor's stock kernel defaults to `power_allocator` (`stock/h96max-3518d/kernel-config.txt`);
+ours to step_wise. A test build of `rk35xx` with `power_allocator` the default, step_wise still
+built, and a tree whose GPU carries `dynamic-power-coefficient = <724>` (the RK3528 base's `fix`,
+the vendor `power-model`'s value) was built (6.1.172, vmlinuz sha256 `62c44c75…`) and not run:
+
+- lima registers its cooling device by `of_devfreq_cooling_register()` (vendor
+  `drivers/gpu/drm/lima/lima_devfreq.c:169`), with no energy model, and 6.1's devfreq cooling
+  budgets a device only by its energy model. On that build `power_allocator` would throttle the CPU
+  alone, the GPU unbudgeted: a run would not test what lands.
+- `linux/tvbian/common/drm-lima-devfreq-cooling-energy-model.patch` applies to vendor 6.1's lima
+  after `drm-lima-devfreq-rockchip-opp`. The next build carries it, from `build/tmp/thermal-rk`.
+- Next, on that build by `kexec_once.py --kernel= --tree=`: `energy_model` lists `ff700000.gpu`
+  beside cpu0; load b for 600 s under step_wise, then `power_allocator`, from one start temperature.
