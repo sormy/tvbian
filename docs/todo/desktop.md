@@ -511,9 +511,11 @@ decoder driver or in the VA driver.
       within some 9 to 34 ms of the hung job's start, in the fourth two unmaps came 250 ms into its
       life. It is no hang: with panfrost's limit at 5000 ms in place of 500 all 4,468 jobs of two
       runs ended, twelve of them after 582 to 767 ms, where a run at 500 had 9 timeouts (6.18.71
-      debug, 2026-12-23). The limit throws away a frame nearly done and resets the GPU. Next: a
-      longer limit in `sunxi64`, sent upstream; then what Chromium draws for over half a second in
-      the frame that uncovers the page.
+      debug, 2026-12-23). The limit throws away a frame nearly done and resets the GPU. Next:
+      `drm-panfrost-raise-the-job-timeout-to-5-seconds` (`patches/linux/tvbian/common/`, in
+      `sunxi64`, `meson64`, their `-next` kernels and `rk35xx-next2`) through an evening's plays on
+      the H313 without a timeout, then sent upstream; then what Chromium draws for over half a
+      second in the frame that uncovers the page.
 - [ ] **`grim` sees the video of a full-screen page** (Low): on the RK3528 its image is black where
       an AFBC video is, the page's text there; right on the H313, whose video was linear
       (2026-12-23).

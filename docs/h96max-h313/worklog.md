@@ -1696,3 +1696,42 @@ back.
   alike). The next debug kernel logs each fault, each such bail-out and each fault served. Its
   `test_fault_flush` flushes in that path, and `test_heap_whole` maps a heap whole at its first
   fault.
+
+## 2026-12-23 — Panfrost's fragment "hang" is a long job cut at 500 ms
+
+Box: H313, 6.18.71-tvb-sunxi64-debug entered by kexec, with only `panfrost.ko` swapped for one with
+`test_job_timeout_ms` (the scheduler's timeout, read at probe).
+
+- The trace (24 timeouts) overturned the page-fault reading of its first 165 s: 16 of the 24
+  timeouts had no fault in the geometry job before them.
+- What predicts a timeout is the length of the geometry job before the fragment job:
+
+| Geometry job | Fragment jobs | Timed out |
+| ------------ | ------------- | --------- |
+| 0–5 ms       | 22,182        | 0         |
+| 50–60 ms     | 21            | 3         |
+| 60–70 ms     | 15            | 8         |
+| 70–80 ms     | 12            | 10        |
+| over 80 ms   | 3             | 3         |
+
+- The timed-out jobs were stopped 503–524 ms after they began, by `JOB_TIMEOUT_MS` = 500.
+
+| Timeout | Runs | Fragment jobs | Timeouts | Over 500 ms         |
+| ------- | ---- | ------------- | -------- | ------------------- |
+| 5000 ms | 2    | 4,468         | 0        | 12, from 582 to 767 |
+| 500 ms  | 1    | 2,217         | 9        | none ended past 456 |
+
+- So it is no hang: a job let run ends. Every earlier reading fits a busy job killed mid-work: no
+  fault, the L2 ready, no cache, clock or flush setting mattering.
+- By reading (7.3 `drivers/gpu/drm/scheduler/sched_main.c`): the timer is re-armed whenever a job
+  begins (`drm_sched_job_begin()`, before `run_job()`) or ends on the slot, so the timeout is the
+  longest a slot may go without a job starting or ending. Panfrost's only user of `JOB_TIMEOUT_MS`
+  is that timeout.
+- Panfrost's reset soft-stops each slot for at most 10 ms; a job that reports STOPPED resumes from
+  its tail, one still running is hard-stopped and lost.
+- Panthor allows 5000 ms (`panthor_sched.c:93`). Arm's Bifrost kbase (Rockchip's `g25p0-00eac0`,
+  `mali_kbase_config_defaults.h:117-155`) soft-stops for time slicing after one or two 100 ms ticks,
+  hard-stops after 5 s and resets after 5.5 s.
+- The fix, `drm-panfrost-raise-the-job-timeout-to-5-seconds`, raises the limit to 5 s, kbase's and
+  Panthor's. Its cost: a true hang holds the GPU 5 s before the reset, not 0.5 s.
+- The debug patch and its test parameters leave the series with it.
