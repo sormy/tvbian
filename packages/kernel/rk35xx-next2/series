@@ -447,7 +447,9 @@ linux/armbian/rockchip/rk35xx-1232-phy-rockchip-usbdp-apply-pending-DP-HPD-state
 linux/armbian/rockchip/rk35xx-panthor-1GHz.patch
 linux/armbian/rockchip/rk35xx-usb-host-fix-suspend-freeze-usbphy1-clock.patch
 linux/armbian/rockchip/rockchip-inno-usb2-keep-peripheral-phy-active-on-dcp.patch
-linux/armbian/rockchip/7.3/rk3576-npu-v14.patch
+linux/armbian/rockchip/7.3/rk3576-npu-v18.patch
+linux/armbian/rockchip/rk3576-pmdomain-v17.patch
+linux/armbian/rockchip/rk3576-npu-15-arm64-dts-rockchip-enable-the-NPU-on-rk3576-rock.patch
 linux/armbian/rockchip/wifi-4003-add-bcm43342-chip.patch
 linux/libreelec/rockchip/rockchip-0003-LOCAL-drm-rockchip-vop2-rk3588-change-Esmart-Cluster.patch
 linux/libreelec/rockchip/rockchip-0004-LOCAL-drm-rockchip-vop2-rk3568-change-Esmart-Cluster.patch
