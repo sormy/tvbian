@@ -703,3 +703,36 @@ On the 3518D, tvbian-desktop's reproducer: an unshipped Chromium and VA driver b
   pulses the AXI reset inside the idle request. Both, with the reorder, are in the export
   `build/tmp/vop-f/fault`, a copy of `3658a768`: re-export from HEAD before building.
 - On the way, `73381259` regenerated three upstream trees left stale by `fa3ce44e`.
+
+## 2026-12-24 — lima: Chromium frozen by one GP error, page faults at a client's end
+
+On the M2 Plus, the released 6.1.172, `lima.ko` alone swapped. Errors counted by kprobes on
+`lima_pp_task_error` and `lima_gp_task_error`.
+
+- `gp task error int_state=0 status=2a` on demand: a 3840x2160 frame of 300 full-screen quads, where
+  280 draw. `lima_heap_alloc()` doubles the tile heap to 16 MB, Mesa's cap, then returns -28.
+- After it every later frame of the client was lost, 0 of 5 small ones right. In Chromium, a local
+  page with one such WebGL frame froze the whole window, 6 of 6 pictures alike. lima shares one
+  `guilty` flag between a context's GP and PP entities, and the scheduler cancels all jobs of a
+  guilty entity. The client learns of it only by its fence's `sync_file` status.
+- With upstream's `e721d1cc8101`, 5 of 5 right, and Chromium goes on drawing. The failed frame's PP
+  job fails too, recovered at once.
+- The page faults: at a context's end its GP entity goes first, its killed jobs signal, and their PP
+  jobs run on tile lists nobody wrote. The todo's suspicion, a closed handle's pages unmapped under
+  a job, was wrong: a job holds its own references.
+
+  | `lima.ko`                     | PP errors, 100 kills, 3 frames in flight | 10 kills, no bound | Exit, 3 frames | Exit, no bound |
+  | ----------------------------- | ---------------------------------------- | ------------------ | -------------- | -------------- |
+  | released                      | 1                                        | 10                 | 148 ms         | 0.2 s          |
+  | upstream's two                | 0                                        | 11,363             | 216 ms         | 1.4 s          |
+  | and the PP entity ended first | 0                                        | 0                  | 217 ms         | 11 s           |
+
+- The 11 s: 6.1 waits for each queued job's dependencies while it kills an entity. Only a client
+  that never waits for its frames meets it. Mainline's kill is asynchronous, by its source, not
+  measured.
+- Wrong turn: the errors were first counted in `dmesg` after a mark. A flood of faults pushed the
+  mark out of the log, and the count read 0.
+- With all three, `desktop.py` passes, its `h264-2160p60` skipped (43 fps decoded of 60), and
+  `gpu.py --gpu lima --fraction 20`: 832 pass, 22 expected failures; no lima error in either.
+- `drm-lima-end-a-context-s-PP-queue-before-its-GP-queue` builds on 6.1, 6.12, 6.18 and 7.3; it ran
+  on 6.1 alone.

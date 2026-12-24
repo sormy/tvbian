@@ -131,6 +131,7 @@ linux/armbian/common/drm-lima-do-not-handle-a-GP-MMU-fault-as-an-out-of-heap-con
 linux/armbian/common/drm-lima-cancel-a-pending-heap-recovery-in-the-timeout-handler.patch
 linux/armbian/common/drm-lima-do-not-use-the-scheduler-entity-when-saving-an-error-task.patch
 linux/tvbian/common/drm-lima-devfreq-cooling-energy-model.patch
+linux/tvbian/common/drm-lima-end-a-context-s-PP-queue-before-its-GP-queue.patch
 linux/tvbian/common/media-videobuf2-dma-contig-dmabuf-cpu-access-sync.patch
 linux/armbian/common/drv-media-v4l2-core-v4l2-jpeg-fix-segment-length-handling-in-the-header-parser.patch
 linux/armbian/amlogic/general-drm-dw-hdmi-call-hdmi_set_cts_n-after-clock.patch

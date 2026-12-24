@@ -1,0 +1,40 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] drm/lima: end a context's PP queue before its GP queue
+
+A PP job reads the tile lists its GP job writes and depends on that
+job's fence. lima_ctx_do_release() ends the scheduler entities in pipe
+order, GP first. GP jobs still queued there are killed, which signals
+their fences, and the PP then runs the jobs waiting on them, on tile
+lists nobody wrote:
+
+  lima ff700000.gpu: mmu page fault at 0x50fc000 [...] read on ppmmu1
+  lima ff700000.gpu: pp task error 0 int_state=0 status=1
+  lima ff700000.gpu: mmu resume
+
+drm_sched_entity_destroy() waits up to a second for the queue to empty,
+so it takes a client killed with a longer queue than that. Killing one
+that queues frames without waiting for them, ten times on a Mali-450
+MP2 under 6.1 with commit 6eea63c7090b ("drm/lima: fix sched context
+destroy"), gave 11363 PP errors, and none with this change.
+
+End the PP entity first, so that no PP job outlives its GP job.
+
+Fixes: a1d2a6339961 ("drm/lima: driver for ARM Mali4xx GPUs")
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ drivers/gpu/drm/lima/lima_ctx.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/gpu/drm/lima/lima_ctx.c b/drivers/gpu/drm/lima/lima_ctx.c
+--- a/drivers/gpu/drm/lima/lima_ctx.c
++++ b/drivers/gpu/drm/lima/lima_ctx.c
+@@ -47,7 +47,8 @@ static void lima_ctx_do_release(struct kref *ref)
+ 	struct lima_ctx *ctx = container_of(ref, struct lima_ctx, refcnt);
+ 	int i;
+ 
+-	for (i = 0; i < lima_pipe_num; i++)
++	/* a PP job must not run after its GP job was killed */
++	for (i = lima_pipe_num - 1; i >= 0; i--)
+ 		lima_sched_context_fini(ctx->dev->pipe + i, ctx->context + i);
+ 	kfree(ctx);
+ }

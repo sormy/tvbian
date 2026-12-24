@@ -46,6 +46,7 @@ linux/armbian/common/6.1/drm-lima-cancel-a-pending-heap-recovery-in-the-timeout-
 linux/armbian/common/6.1/drm-lima-do-not-use-the-scheduler-entity-when-saving-an-error-task.patch
 linux-vendor-rockchip/6.1/drm-lima-remove-guilty-drm-sched-context-handling.patch
 linux-vendor-rockchip/6.1/drm-lima-fix-sched-context-destroy.patch
+linux/tvbian/common/drm-lima-end-a-context-s-PP-queue-before-its-GP-queue.patch
 linux/armbian/common/general-pl330-04-bigger-mcode-buffer.patch
 linux/armbian/common/general-pl330-06-fix-buffer-underruns.patch
 linux/armbian/common/general-dw-wdt-1-deassert-reset-before-register-access.patch
