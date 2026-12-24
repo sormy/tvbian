@@ -127,12 +127,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
-- [ ] **meson-vdec's VP9 hands out the last picture before a drain's LAST**: eight-once on 618e
-      ended with an empty LAST, sequence 599, picture 599 owed, in 3 of 11 full runs and 0 of 48
-      short ones (2026-12-23). LAST came about 1.1 s after the last activity, 1.13 s after a CAPTURE
-      buffer was free; picture 599 never asked for a buffer. Refuted: a header waiting for a CAPTURE
-      buffer at STOP (the waits before the loss all resumed and delivered). Cause unknown. Next:
-      header lines ("frame N", its ring place) on full runs until one loses.
 - [ ] **A 4096x2304 picture on VD1**: meson DRM takes no framebuffer past 3840x2160
       (`mode_config.max_width`/`max_height`, `meson_drv.c:288`, one limit for every plane), so a
       4096x2304 HEVC clip, which the decoder plays, gets no plane on the M20 and drops heavily
@@ -366,6 +360,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **meson-vdec's VP9 drain sometimes loses the last picture**: at a drain the last picture is
+      sometimes missing, LAST comes empty some 1.1 s later; 3 of 19 full eight-once runs, 0 of 48
+      short, on 618e (2026-12-23). Cause unknown: what was ruled out is in the appendix. Closed by
+      40 full runs without a loss.
 - [ ] **Does the vendor's kernel split the M20's budget as ours does?** Under the 1,799 s load, ours
       ran the CPU at 250 MHz or below two fifths of the time (100 MHz 8 %, 250 MHz 33 %), the GPU at
       744 MHz a fifth. The vendor's tree cools the CPU by frequency only down to `min_state` 1 GHz,
@@ -688,6 +686,20 @@ commit, after the mode.
   `HEVC_STREAM_FIFO_CTL` 0x2000xxxx: bit 29 alone above the low 16 bits, which move with the fetch's
   fill (0x0808 to 0x4848). No hole size field shows beside bit 29 to widen; a guess at its bits is
   the next probe only with a register description.
+
+## Appendix: VP9's lost last picture at a drain
+
+- 618e, eight-once, a losing run: no "waits for a CAPTURE buffer" for picture 599, and LAST went out
+  empty about 1.1 s after the last activity, the length of the drain's EOS-wait timeout
+  (`VDEC_INACTIVE_TIMEOUT_MS`, 1000 ms). Whether 599's header came is not logged yet.
+- Refuted: a header waiting for a CAPTURE buffer at STOP, skipped once `should_stop` is set (`0105`,
+  not applied). By reading, `should_stop` is set only once every packet is written, after STOP;
+  every wait before the loss resumed and delivered, and the provoked short runs (100 packets, the
+  last 16 at once, STOP straight after, the client idle 1.5 s or one picture each 150 ms) lost none,
+  16 to 28 pictures owed at STOP.
+- A lost header would match the mid-play loss above: the next probe says which.
+- Probes: `0106` logs where the EOS wait gives up, with the VIFIFO level; `0107` (`@debug`) the
+  decoder's status, stream pointers and the codec's header and park counts as the drain ends.
 
 ## Appendix: LibreELEC's `amvdec`, measured
 
