@@ -1,0 +1,293 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 24 Dec 2026 12:00:00 -0500
+Subject: [PATCH] media: meson: vdec: h264-multi points a picture's canvas at
+ its buffer when it takes it
+
+Every CAPTURE buffer's canvas was written once, at setup, from the
+buffer's memory then. A DMABUF queued anew with other memory was
+decoded into the memory it had before, and a buffer never queued by
+then had none to write, so streaming waited for every buffer.
+
+Split the canvases' allocation from their addresses. Setup allocates a
+picture's canvases for every buffer and points them at the memory of
+those that have it; amvdec_set_canvas_buffer() points them at a
+buffer's memory again, and the multi-instance H.264 codec calls it when
+it takes a buffer for a picture.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ruN a/vdec/codec_h264_g12a.c b/vdec/codec_h264_g12a.c
+--- a/vdec/codec_h264_g12a.c
++++ b/vdec/codec_h264_g12a.c
+@@ -1392,6 +1392,8 @@ static int codec_h264_multi_get_buffer(struct amvdec_session *sess,
+ 			break;
+ 		index = candidate->vb2_buf.index;
+ 		if (codec_h264_multi_buffer_free(sess, index)) {
++			amvdec_set_canvas_buffer(sess, &candidate->vb2_buf,
++						 h264->buf_canvas[index]);
+ 			amvdec_write_dos(sess->core, sess->canvas_regs[position],
+ 					 h264->buf_canvas[index]);
+ 			sess->canvas_values[position] = h264->buf_canvas[index];
+diff -ruN a/vdec/vdec_helpers.c b/vdec/vdec_helpers.c
+--- a/vdec/vdec_helpers.c
++++ b/vdec/vdec_helpers.c
+@@ -179,126 +179,68 @@ static int canvas_alloc(struct amvdec_session *sess, u8 *canvas_id)
+ 	return 0;
+ }
+ 
+-static int set_canvas_yuv420m(struct amvdec_session *sess,
+-			      struct vb2_buffer *vb, u32 width,
+-			      u32 height, u32 reg)
++/* A picture's canvases, packed as the microcode reads them: Y, then U and V */
++static int canvas_alloc_picture(struct amvdec_session *sess, u32 *value)
+ {
+-	struct amvdec_core *core = sess->core;
+-	u8 canvas_id[NUM_CANVAS_YUV420]; /* Y U V */
+-	dma_addr_t buf_paddr[NUM_CANVAS_YUV420]; /* Y U V */
++	u8 id[NUM_CANVAS_YUV420];
++	int planes = sess->pixfmt_cap == V4L2_PIX_FMT_YUV420M ?
++		     NUM_CANVAS_YUV420 : NUM_CANVAS_NV12;
+ 	int ret, i;
+ 
+-	for (i = 0; i < NUM_CANVAS_YUV420; ++i) {
+-		ret = canvas_alloc(sess, &canvas_id[i]);
++	for (i = 0; i < planes; i++) {
++		ret = canvas_alloc(sess, &id[i]);
+ 		if (ret)
+ 			return ret;
+-
+-		buf_paddr[i] =
+-		    vb2_dma_contig_plane_dma_addr(vb, i);
+ 	}
+ 
+-	/* Y plane */
+-	meson_canvas_config(core->canvas, canvas_id[0], buf_paddr[0],
+-			    width, height, MESON_CANVAS_WRAP_NONE,
+-			    MESON_CANVAS_BLKMODE_LINEAR,
+-			    MESON_CANVAS_ENDIAN_SWAP64);
+-
+-	/* U plane */
+-	meson_canvas_config(core->canvas, canvas_id[1], buf_paddr[1],
+-			    width / 2, height / 2, MESON_CANVAS_WRAP_NONE,
+-			    MESON_CANVAS_BLKMODE_LINEAR,
+-			    MESON_CANVAS_ENDIAN_SWAP64);
+-
+-	/* V plane */
+-	meson_canvas_config(core->canvas, canvas_id[2], buf_paddr[2],
+-			    width / 2, height / 2, MESON_CANVAS_WRAP_NONE,
+-			    MESON_CANVAS_BLKMODE_LINEAR,
+-			    MESON_CANVAS_ENDIAN_SWAP64);
+-
+-	amvdec_write_dos(core, reg,
+-			 ((canvas_id[2]) << 16) |
+-			 ((canvas_id[1]) << 8)  |
+-			 (canvas_id[0]));
+-
++	*value = id[planes - 1] << 16 | id[1] << 8 | id[0];
+ 	return 0;
+ }
+ 
+-static int set_canvas_nv12m(struct amvdec_session *sess,
+-			    struct vb2_buffer *vb, u32 width,
+-			    u32 height, u32 reg)
++static void canvas_config(struct amvdec_session *sess, u8 id, dma_addr_t paddr,
++			  u32 width, u32 height)
+ {
+-	struct amvdec_core *core = sess->core;
+-	u8 canvas_id[NUM_CANVAS_NV12]; /* Y U/V */
+-	dma_addr_t buf_paddr[NUM_CANVAS_NV12]; /* Y U/V */
+-	int ret, i;
+-
+-	for (i = 0; i < NUM_CANVAS_NV12; ++i) {
+-		ret = canvas_alloc(sess, &canvas_id[i]);
+-		if (ret)
+-			return ret;
+-
+-		buf_paddr[i] =
+-		    vb2_dma_contig_plane_dma_addr(vb, i);
+-	}
+-
+-	/* Y plane */
+-	meson_canvas_config(core->canvas, canvas_id[0], buf_paddr[0],
+-			    width, height, MESON_CANVAS_WRAP_NONE,
+-			    MESON_CANVAS_BLKMODE_LINEAR,
+-			    MESON_CANVAS_ENDIAN_SWAP64);
+-
+-	/* U/V plane */
+-	meson_canvas_config(core->canvas, canvas_id[1], buf_paddr[1],
+-			    width, height / 2, MESON_CANVAS_WRAP_NONE,
+-			    MESON_CANVAS_BLKMODE_LINEAR,
++	meson_canvas_config(sess->core->canvas, id, paddr, width, height,
++			    MESON_CANVAS_WRAP_NONE, MESON_CANVAS_BLKMODE_LINEAR,
+ 			    MESON_CANVAS_ENDIAN_SWAP64);
+-
+-	amvdec_write_dos(core, reg,
+-			 ((canvas_id[1]) << 16) |
+-			 ((canvas_id[1]) << 8)  |
+-			 (canvas_id[0]));
+-
+-	return 0;
+ }
+ 
+-static int set_canvas_nv12(struct amvdec_session *sess,
+-			   struct vb2_buffer *vb, u32 width,
+-			   u32 height, u32 reg)
++void amvdec_set_canvas_buffer(struct amvdec_session *sess,
++			      struct vb2_buffer *vb, u32 value)
+ {
+-	struct amvdec_core *core = sess->core;
+-	dma_addr_t buf_paddr;
+-	u8 canvas_id[NUM_CANVAS_NV12]; /* Y U/V */
+-	int ret, i;
++	u32 height_align = sess->fmt_out->codec_ops->canvas_height_align ?: 64;
++	u32 width = ALIGN(sess->width, 64);
++	u32 height = ALIGN(sess->height, height_align);
++	dma_addr_t luma = vb2_dma_contig_plane_dma_addr(vb, 0);
++	u8 y = value & 0xff;
++	u8 u = (value >> 8) & 0xff;
++	u8 v = (value >> 16) & 0xff;
+ 
+-	for (i = 0; i < NUM_CANVAS_NV12; i++) {
+-		ret = canvas_alloc(sess, &canvas_id[i]);
+-		if (ret)
+-			return ret;
++	canvas_config(sess, y, luma, width, height);
++	switch (sess->pixfmt_cap) {
++	case V4L2_PIX_FMT_NV12:
++		canvas_config(sess, u, luma + amvdec_get_output_size(sess),
++			      width, height / 2);
++		break;
++	case V4L2_PIX_FMT_NV12M:
++		canvas_config(sess, u, vb2_dma_contig_plane_dma_addr(vb, 1),
++			      width, height / 2);
++		break;
++	case V4L2_PIX_FMT_YUV420M:
++		canvas_config(sess, u, vb2_dma_contig_plane_dma_addr(vb, 1),
++			      width / 2, height / 2);
++		canvas_config(sess, v, vb2_dma_contig_plane_dma_addr(vb, 2),
++			      width / 2, height / 2);
++		break;
+ 	}
+-
+-	buf_paddr = vb2_dma_contig_plane_dma_addr(vb, 0);
+-	meson_canvas_config(core->canvas, canvas_id[0], buf_paddr,
+-			    width, height, MESON_CANVAS_WRAP_NONE,
+-			    MESON_CANVAS_BLKMODE_LINEAR,
+-			    MESON_CANVAS_ENDIAN_SWAP64);
+-	meson_canvas_config(core->canvas, canvas_id[1],
+-			    buf_paddr + amvdec_get_output_size(sess),
+-			    width, height / 2, MESON_CANVAS_WRAP_NONE,
+-			    MESON_CANVAS_BLKMODE_LINEAR,
+-			    MESON_CANVAS_ENDIAN_SWAP64);
+-
+-	amvdec_write_dos(core, reg,
+-			 canvas_id[1] << 16 |
+-			 canvas_id[1] << 8 |
+-			 canvas_id[0]);
+-
+-	return 0;
+ }
++EXPORT_SYMBOL_GPL(amvdec_set_canvas_buffer);
+ 
+ /*
+  * Every CAPTURE buffer gets its canvas, queued or held by the client: the
+  * microcode numbers them as vb2 does, which recycling relies on. They last
+- * as long as the CAPTURE buffers, across a seek's restart.
++ * as long as the CAPTURE buffers, across a seek's restart. A buffer with no
++ * memory yet, a DMABUF never queued, gets its addresses when it is taken.
+  */
+ int amvdec_set_canvases(struct amvdec_session *sess,
+ 			u32 reg_base[], u32 reg_num[])
+@@ -306,17 +248,21 @@ int amvdec_set_canvases(struct amvdec_session *sess,
+ 	struct vb2_queue *q = v4l2_m2m_get_dst_vq(sess->m2m_ctx);
+ 	struct vb2_buffer *vb;
+ 	u32 pixfmt = sess->pixfmt_cap;
+-	u32 height_align = sess->fmt_out->codec_ops->canvas_height_align ?: 64;
+-	u32 width = ALIGN(sess->width, 64);
+-	u32 height = ALIGN(sess->height, height_align);
+ 	u32 reg_cur;
+ 	u32 reg_num_cur = 0;
+ 	u32 reg_base_cur = 0;
++	u32 value;
+ 	int i;
+ 	int ret;
+ 
+ 	amvdec_free_canvases(sess);
+ 
++	if (pixfmt != V4L2_PIX_FMT_NV12 && pixfmt != V4L2_PIX_FMT_NV12M &&
++	    pixfmt != V4L2_PIX_FMT_YUV420M) {
++		dev_err(sess->core->dev, "Unsupported pixfmt %08X\n", pixfmt);
++		return -EINVAL;
++	}
++
+ 	for (i = 0; i < vb2_get_num_buffers(q); i++) {
+ 		vb = vb2_get_buffer(q, i);
+ 		/* buffers past the slots are not the firmware's */
+@@ -329,31 +275,12 @@ int amvdec_set_canvases(struct amvdec_session *sess,
+ 
+ 		reg_cur = reg_base[reg_base_cur] + reg_num_cur * 4;
+ 
+-		switch (pixfmt) {
+-		case V4L2_PIX_FMT_NV12:
+-			ret = set_canvas_nv12(sess, vb, width,
+-					      height, reg_cur);
+-			if (ret)
+-				goto free_canvases;
+-			break;
+-		case V4L2_PIX_FMT_NV12M:
+-			ret = set_canvas_nv12m(sess, vb, width,
+-					       height, reg_cur);
+-			if (ret)
+-				goto free_canvases;
+-			break;
+-		case V4L2_PIX_FMT_YUV420M:
+-			ret = set_canvas_yuv420m(sess, vb, width,
+-						 height, reg_cur);
+-			if (ret)
+-				goto free_canvases;
+-			break;
+-		default:
+-			dev_err(sess->core->dev, "Unsupported pixfmt %08X\n",
+-				pixfmt);
+-			ret = -EINVAL;
++		ret = canvas_alloc_picture(sess, &value);
++		if (ret)
+ 			goto free_canvases;
+-		}
++		if (vb && vb2_plane_cookie(vb, 0))
++			amvdec_set_canvas_buffer(sess, vb, value);
++		amvdec_write_dos(sess->core, reg_cur, value);
+ 
+ 		reg_num_cur++;
+ 		if (reg_num_cur >= reg_num[reg_base_cur]) {
+@@ -363,8 +290,7 @@ int amvdec_set_canvases(struct amvdec_session *sess,
+ 
+ 		sess->fw_idx_to_vb2_idx[i] = i;
+ 		sess->canvas_regs[sess->canvas_reg_count] = reg_cur;
+-		sess->canvas_values[sess->canvas_reg_count] =
+-			amvdec_read_dos(sess->core, reg_cur);
++		sess->canvas_values[sess->canvas_reg_count] = value;
+ 		sess->canvas_reg_count++;
+ 	}
+ 
+diff -ruN a/vdec/vdec_helpers.h b/vdec/vdec_helpers.h
+--- a/vdec/vdec_helpers.h
++++ b/vdec/vdec_helpers.h
+@@ -22,6 +22,16 @@
+  */
+ int amvdec_set_canvases(struct amvdec_session *sess,
+ 			u32 reg_base[], u32 reg_num[]);
++
++/**
++ * amvdec_set_canvas_buffer() - Point a picture's canvases at a CAPTURE buffer
++ *
++ * @sess: current session
++ * @vb: the buffer, its memory attached
++ * @value: the picture's canvases, as amvdec_set_canvases() wrote them
++ */
++void amvdec_set_canvas_buffer(struct amvdec_session *sess,
++			      struct vb2_buffer *vb, u32 value);
+ int amvdec_reboot_firmware(struct amvdec_session *sess);
+ void amvdec_free_canvases(struct amvdec_session *sess);
+ void amvdec_restore_canvases(struct amvdec_session *sess);

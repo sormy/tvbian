@@ -117,6 +117,7 @@ drivers/staging/media/meson:meson-codecs/0108-vdec-vp9-no-reserve-of-capture-buf
 drivers/staging/media/meson:meson-codecs/0109-vdec-vp9-start-streaming-with-one-capture-buffer-queued.patch
 drivers/staging/media/meson:meson-codecs/0110-vdec-hevc-an-i-slice-keeps-no-collocated-picture.patch
 drivers/staging/media/meson:meson-codecs/0111-vdec-h264-multi-a-picture-that-waited-keeps-its-marking.patch
+drivers/staging/media/meson:meson-codecs/0112-vdec-h264-multi-points-a-picture-s-canvas-at-its-buffer-when-taken.patch
 drivers/staging/media/meson:meson-codecs/0117-vdec-hevc-a-picture-order-count-is-signed.patch
 drivers/staging/media/meson:meson-codecs/0118-vdec-hevc-a-cra-picture-can-start-a-sequence.patch
 drivers/staging/media/meson:meson-codecs/0119-vdec-hevc-an-idrs-leading-pictures-go-out-before-it.patch
