@@ -127,6 +127,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **meson-vdec's VP9 hands out the last picture before a drain's LAST**: eight-once on 618e lost
+      its last frame, an ordinary shown one, in 2 of 5 runs (2026-12-23), the kernel silent.
+      Suspect, by reading: the last header waits for a CAPTURE buffer (0103) when STOP comes;
+      `codec_vp9_capture_work()` skips it once `should_stop` is set, the EOS wait times out after 1
+      s and `flush_output` sends an empty LAST. Next: six runs with the debug line "waits for a
+      CAPTURE buffer" on, timing STOP, each CAPTURE QBUF and the LAST.
 - [ ] **A 4096x2304 picture on VD1**: meson DRM takes no framebuffer past 3840x2160
       (`mode_config.max_width`/`max_height`, `meson_drv.c:288`, one limit for every plane), so a
       4096x2304 HEVC clip, which the decoder plays, gets no plane on the M20 and drops heavily
