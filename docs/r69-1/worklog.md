@@ -2370,5 +2370,46 @@ nothing failed. The previous tree is kept at `/root/board.dtb.known-good`.
 - Why stock looked right: its own `/sys/kernel/debug/gpio` (`stock/r69-1/gpio.txt`) has `normal`
   active-high yet driven `lo`, though its trigger is `default-on`; `standby` active-low, driven
   `hi`, though its trigger is `timer`. Both are in their "off" state, so something under Android
-  turned both triggers off after boot, and "off" on the wrongly active-high `normal` lights it
-  blue. What wrote them is unknown: stock's init scripts and lights HAL were not dumped.
+  turned both triggers off after boot, and "off" on the wrongly active-high `normal` lights it blue.
+  What wrote them is unknown: stock's init scripts and lights HAL were not dumped.
+
+## 2026-12-24 — the GPU's clock on 6.1, read from the firmware at each devfreq step
+
+Baseline: `linux-image-6.1.172-tvb-rk35xx` 6.1.172-12, up 2 days from a cold boot, the installed
+tree (GPU `clock-names` `core bus`, the core on `SCMI_CLK_GPU`); nothing under test installed. The
+GPU is lima; its OPPs are 700 and 800 MHz. `scmi_clk_gpu` has `CLK_GET_RATE_NOCACHE`, so each
+`clk_rate` read asks the firmware. glmark2 ran off-screen with the HDMI connector forced on by
+`edid-boe-2256x1504.bin`; without a connected connector `glmark2-es2-drm` fails ("Failed to find a
+suitable connector"). Samples once a second; logs `build/logs/r69-1/20261224-gpu-clock.tgz`.
+
+| Tree                 | devfreq set          | `cur_freq` | Core clock read         | glmark2 |
+| -------------------- | -------------------- | ---------- | ----------------------- | ------- |
+| installed (SCMI)     | idle, before any job | 700 MHz    | `scmi_clk_gpu` 300 MHz  | —       |
+| installed (SCMI)     | `simple_ondemand`    | 800 MHz    | `scmi_clk_gpu` 800 MHz  | 71      |
+| installed (SCMI)     | 700, set under load  | 700 MHz    | `scmi_clk_gpu` 700 MHz  | 67      |
+| installed (SCMI)     | 800, set under load  | 800 MHz    | `scmi_clk_gpu` 800 MHz  | 73      |
+| installed (SCMI)     | `performance`        | 800 MHz    | `scmi_clk_gpu` 800 MHz  | 73      |
+| pre-SCMI (34e66a4b^) | 800, set under load  | 800 MHz    | `aclk_gpu_mali` 498 MHz | 52      |
+| pre-SCMI (34e66a4b^) | 700, set under load  | 700 MHz    | `aclk_gpu_mali` 498 MHz | 53      |
+
+Scenes: the regression's default (`-b build -b texture -b shading -b effect2d -b desktop`);
+`-b build` alone scores 108 at 700 MHz and 110 at 800 MHz.
+
+- The GPU runs the rate devfreq asks for on the SCMI tree, 800 MHz included: the firmware reports
+  700 and 800 under load as set.
+- "Stops at 700" is a rate chosen while the GPU is runtime-suspended: it does not hold, as devfreq's
+  resume restores the rate saved at suspend (the reading from lima's `lima_devfreq_resume` →
+  `devfreq_resume_device`, not yet probed). The first runs here set it that way and ran at 800 for a
+  700 request. The regression's `gpu.follows` requires a rate chosen idle to reach the GPU at
+  power-up, and fails on 6.1 and 6.12 alike: a real miss, on the todo page.
+- Before the first job after boot, devfreq reports 700 MHz while the clock is at 300 MHz, the tree's
+  `assigned-clock-rates`: lima seeds devfreq from `clk_get_rate` (300 MHz), rounds it up to the 700
+  MHz OPP, and has no `get_cur_freq`. The first job's resume sets the clock.
+- On the pre-SCMI tree (entered once by `kexec_once.py --tree=`, the same kernel) the core is the
+  CRU's `aclk_gpu_mali`, which stays at 498 MHz whatever devfreq says. So then the GPU ran at 498
+  MHz, now at 700–800: 52 → 73 (+40%) here. The regression's 55 → 111 doubling ran under other
+  conditions (its screen and mode are not recorded here); that part is not explained by the clock.
+- The factory kernel: `stock/r69-1` shows Android's Mali driver (`vendor.gmali.version`
+  r7p0-00rel1-8), no clock readings, so no factory rate to compare.
+- Back on the default by a reboot (09:11:35): 6.1.172, no `tvb.trial`, the SCMI tree, cncjs active;
+  the box is free.
