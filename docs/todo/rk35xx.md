@@ -5,16 +5,18 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 ## High
 
 - [ ] **A VOP IOMMU page fault leaves the display underrunning until a reboot**: on the 3518D, the
-      released 6.1.172 (2026-12-23). A client's malformed AFBC buffer reaches it: tvbian-desktop's
-      unshipped Chromium and VA driver fault at once, the released pair 0 times in 12 runs, so it
-      ranks High, not Critical. Cluster0, showing 4K AFBC YU08, read an iova outside every buffer on
-      screen, in a page mapped once and since unmapped (0x0fdcbe80, then 0x18bb1680); the RK3528's
-      cluster has no AFBC payload range check. The IOMMU then stays faulted, status 0x10b (paging
-      enabled, page fault active, idle), and holds every VOP read: POST_BUF_EMPTY about 87,000 a
-      second, nearly every line, whatever is on screen. The fault IRQ came once the first time,
-      7,060 times in 1.2 s the second, then stopped with the fault still active. At the CRTC's
-      disable the stall and paging-disable requests time out (status 0x00010b), the detach fails
-      (`iommu.c:1969`), and every later attach fails with -16 (EBUSY) until a reboot. The cause is
+      released 6.1.172 (2026-12-23). A client's malformed AFBC buffer reaches it: an unshipped VA
+      driver copied a linear picture into a surface laid out in AFBC, so pixels sat where the
+      headers' offsets belong, and faulted in 1 run; guarded (`dd9a683b`) 0 in 12, its layout fixed
+      0 in 30. Nothing shipped reaches it, so it ranks High, not Critical; any client still can.
+      Cluster0, showing 4K AFBC YU08, read an iova outside every buffer on screen, in a page mapped
+      once and since unmapped (0x0fdcbe80, then 0x18bb1680); the RK3528's cluster has no AFBC
+      payload range check. The IOMMU then stays faulted, status 0x10b (paging enabled, page fault
+      active, idle), and holds every VOP read: POST_BUF_EMPTY about 87,000 a second, nearly every
+      line, whatever is on screen. The fault IRQ came once the first time, 7,060 times in 1.2 s the
+      second, then stopped with the fault still active. At the CRTC's disable the stall and
+      paging-disable requests time out (status 0x00010b), the detach fails (`iommu.c:1969`), and
+      every later attach fails with -16 (EBUSY) until a reboot. Why the IOMMU stays faulted is
       unknown. A lead to probe: `rk_pagefault_done`, like mainline 7.3's `rk_iommu_irq`, sends
       PAGE_FAULT_DONE before INT_CLEAR, so a re-fault in between would be cleared unserved. Next:
       the IOMMU's STATUS, INT_RAWSTAT, INT_STATUS and INT_MASK read while stuck, then the reorder
@@ -46,11 +48,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       720x405 taken and clean through 60 s animated, 718x404 and 711x400 refused at 4K60; 496x279
       taken, 494x278 refused at 2256x1504 (2026-12-23). A refused video goes linear on Esmart0,
       clean at 700x394 and 709x399; it ships once the switch keeps 60 a second (the next item). That
-      limit is an easy picture's: `hevc-2160p60.mp4`, 37% of linear as fetched in AFBC. A held noise
-      picture, `still4k.mp4`, 188% by `afbcsize.py` (above linear, to be checked), underran at 4K60
-      on the released 6.1.172 from 960x540 (2,074 px/µs, 42 to 284 extra interrupts a second) and
-      was clean to 1100x619 (1,809), about 3,630 per 1000 VOP clocks (2026-12-23). Next: a moving
-      clip in a film's AFBC ratio, whether the edge follows the bytes fetched or the pixels.
+      limit is an easy picture's: `hevc-2160p60.mp4`. A held noise picture, `still4k.mp4`, underran
+      at 4K60 on the released 6.1.172 from 960x540 (2,074 px/µs, 42 to 284 extra interrupts a
+      second) and was clean to 1100x619 (1,809), about 3,630 per 1000 VOP clocks (2026-12-23). By
+      `afbcsize.py` the two fetch 37% and 188% of linear, unverified: above linear puts its header
+      reading in doubt. Next: a moving hard clip, a point between the two, once the tool is checked.
 - [ ] **4K60 video the Cluster refuses keeps 60 a second through the switch to linear.** The refused
       play stalls about 4 s, then holds 60: on the M2 Plus, 6.1.172 with the read-rate patch at
       5552, Chromium and `labwc` `4ad862b0` at 4K60 (2026-12-23), a 3840x2160 HEVC 60 fps clip moved

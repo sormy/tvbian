@@ -667,3 +667,8 @@ each kernel entered by `kexec_once.py` from the released 6.1.172 with `drm.debug
   700x394, 46, 6, 0, 0, 0 decoded a second, then 56 to 61 linear on Esmart0. The 44 to 46 fps of the
   12 s plays was this stall. Moved on to 767x431, it stayed linear; straight to 767x431 from
   1920x1080, it stayed AFBC on Cluster0.
+- A hard picture, on the released 6.1.172 at 4K60: `still4k.mp4`, one noise picture held, 188% of
+  linear as fetched against the easy clip's 37%, both by `afbcsize.py`, its header reading
+  unverified. Clean at 1280x720 and 1100x619 (1,809 px/µs); underruns from 960x540 (2,074), 42 to
+  284 a second, and 2,100 to 3,250 at 720x405, the easy clip's clean edge. It decoded 46 to 50 a
+  second at every size, every sixth second about 33, the clean 1080p included.
