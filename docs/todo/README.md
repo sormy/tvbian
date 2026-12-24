@@ -42,6 +42,18 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       | No black beside a video | VOP2's line-buffer check, in on 6.1, 6.12 and 7.3 | none |
       | Video in Chromium | none | `chromium-gles2`, Mesa, `tvb-va-driver`, labwc and wlroots: in, `059f176f` with them; two findings open, `desktop.md` |
 
+      Built and waiting for a proof, each left out of the bundle without it:
+
+      | Change                                      | Where                                        | Proof |
+      | ------------------------------------------- | -------------------------------------------- | ----- |
+      | `power_allocator` the default in `meson64` | `build/tmp/thermal-handover/meson64.patch` | a hot 4K60 HEVC play drops no more than under `step_wise` |
+      | `PSTORE_CONSOLE` in `meson64` | the same patch | the last boot's console after a reboot from 618f |
+      | `meson-codecs/0104`, shown copies wait | `build/tmp/vp9-b/` | `eight-ins` 887 of 887, five times on 618f |
+      | FFmpeg `0080`, no early stop on a full queue | `build/tmp/vp9-b/ff-debs/` | `hold_probe` stop and pause, the VP9 clips by sums |
+      | Panfrost's 5 s limit | uncommitted in the checkout: its patch, `7.3/` copy, README row and `series` lines | an evening's plays on the H313 |
+
+      Then the whole bundle on the M20: `desktop.py`, 4K60 drops, YouTube five times.
+
 - [ ] **Two mainline kernels for every family, named as other distributions name theirs** (owner's
       decision, 2026-12-17):
 
