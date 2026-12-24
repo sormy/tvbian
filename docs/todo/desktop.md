@@ -509,11 +509,11 @@ decoder driver or in the VA driver.
       alone or left out it comes too. At the timeout the L2 is ready, nothing in transition, and no
       job interrupt is raised. In three of four logged timeouts the MMU's last lock and flush fall
       within some 9 to 34 ms of the hung job's start, in the fourth two unmaps came 250 ms into its
-      life. Probably no hang: over 22,353 fragment jobs their length grows with the geometry job's
-      before them, 10 ms after one under 5 ms to 372 after 50 to 60, up to 518 for those that ended,
-      and the 24 timed out were stopped at 503 to 524, where panfrost's limit is 500. Next: the
-      limit at 5000 ms, to see them end; then what Chromium draws in the frame that uncovers the
-      page, as half a second is a freeze with or without the reset.
+      life. It is no hang: with panfrost's limit at 5000 ms in place of 500 all 4,468 jobs of two
+      runs ended, twelve of them after 582 to 767 ms, where a run at 500 had 9 timeouts (6.18.71
+      debug, 2026-12-23). The limit throws away a frame nearly done and resets the GPU. Next: a
+      longer limit in `sunxi64`, sent upstream; then what Chromium draws for over half a second in
+      the frame that uncovers the page.
 - [ ] **`grim` sees the video of a full-screen page** (Low): on the RK3528 its image is black where
       an AFBC video is, the page's text there; right on the H313, whose video was linear
       (2026-12-23).
