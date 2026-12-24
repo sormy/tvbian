@@ -94,18 +94,23 @@ The order to a desk worth announcing, each step done before the next:
       still names P010 for a surface with no picture yet, so mpv would narrow 10-bit video there.
 - [ ] **10-bit 4K in Chromium at full rate, in 10 bits** (High): 57 to 59 a second in `YU10` on the
       3518D (6.1.172, 2026-12-23), 21 to 23 as committed, narrowed to 8 bits by the RGA. Built and
-      tested, held for the owner: labwc has to tell the driver which video is on a plane, by one
-      file in the session's runtime directory, `tvb-video-shown`. It can replace `tvb-video-unseen`,
-      `tvb-video-drawn` and Mesa's `0007`, as fast or faster in the cases measured. Left before a
-      commit: on the H313 the page hung once after a video had gone back to its plane, not again in
-      the same case nor in the whole list.
+      tested: labwc tells the driver which video is on a plane, by one file in the session's runtime
+      directory, `tvb-video-shown`. It can replace `tvb-video-unseen`, `tvb-video-drawn` and Mesa's
+      `0007`, as fast or faster in the cases measured. Left before a commit: on the H313 the page
+      hung once after a video had gone back to its plane, not again in the same case nor in the
+      whole list. And the order below.
+- [ ] **A video in Chromium starts linear, and is AFBC only while a plane shows it** (High; the
+      owner's rule, 2026-12-23: right first, fast where the conditions hold): today a decoder starts
+      in AFBC and goes linear after a second without a plane, so a video turned or faded from its
+      start is out of sight till then. The condition is labwc's `tvb-video-shown`. Next: the frames
+      shown and the underruns of 4K60 in linear until the switch, on the 3518D, the H313 and the
+      M20, against today's order.
 - [ ] **A video that Chromium begins to draw stays in sight** (Medium): its place is empty until the
       next key frame, 1.5 to 3 s on a clip with one a second, up to 5 on YouTube (the 3518D,
       2026-12-23). The RK3528's decoder can write a half-size linear copy beside each AFBC picture,
       switched on in mid-play from the next picture on, in VP9, HEVC and H.264, without a cost while
-      it's off (`82b8f296`, a probe). MPP's part is in (`e032aa77`), used by nothing yet. Held for
-      the owner: the agreement between our driver and Mesa on where the copy lies; if it's a no,
-      that patch goes again.
+      it's off (`82b8f296`, a probe). MPP's part is in (`e032aa77`), used by nothing yet. Left out
+      for now: the rule below comes first.
 - [ ] **10-bit 4K at full rate in Chromium on the H313** (High): right and on its plane since
       `812628d5`, black before with Chromium's GPU process dying, but 10.2 shown a second in HEVC
       and 3.0 in VP9 (6.18.70, 2026-12-23). Next: where a frame's time goes, the decoder's linear 10
