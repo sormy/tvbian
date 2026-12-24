@@ -58,6 +58,7 @@ linux/armbian/common/general-dw-wdt-7-fail-suspend-if-reset-assert-fails.patch
 linux-vendor-rockchip/lib-bitmap-add-bitmap-read-write.patch
 linux-vendor-rockchip/device-property-add-scoped-fwnode-child-node-iterators.patch
 linux-vendor-rockchip/auxdisplay-tm16xx-in-tree.patch
+linux-vendor-rockchip/crypto-rockchip-unregister-only-the-registered-algorithms.patch
 linux-vendor-rockchip/ophub/video-rockchip-mpp-fix-oob-access-in-mpp-check-req.patch
 linux-vendor-rockchip/ophub/video-rockchip-mpp-fix-oob-in-mpp-extract-reg-offset-info.patch
 linux-vendor-rockchip/ophub/video-rockchip-mpp-iep2-fix-unbounded-copy-of-user-requests.patch

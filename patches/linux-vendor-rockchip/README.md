@@ -42,6 +42,7 @@ to `rockchip-linux/kernel` `develop-6.1`; `packages/kernel/rk35xx-next` applies 
 | `video-rockchip-mpp-rkvenc2-job-timeout-past-the-frame`        | an encode past 73 Mpx reset mid-frame, the encoder dead until a reboot                    |
 | `video-rockchip-mpp-vdpu2-rk3528-past-its-size-refused`        | an RK3528 VP8, MPEG-1, MPEG-2 or MPEG-4 picture past 120x127 macroblocks or 8160, refused |
 | `video-rockchip-mpp-rkvenc2-niu-reset`                         | the encoder dead until a reboot after a reset its safe clear failed                       |
+| `crypto-rockchip-unregister-only-the-registered-algorithms`    | the crypto engine's unbind oopsed; AEAD left registered                                   |
 | `6.12/devfreq-event-rockchip-dfi-rk3528`                       | 6.12 only: no RK3528 DFI, so the DDR never scales                                         |
 | `6.12/regulator-pwm-init-voltage-over-boot-on-duty`            | a PWM rail starts at its init voltage, not its maximum                                    |
 | `6.12/iommu-rockchip-identity-domain-is-no-rk-domain`          | a detached IOMMU's identity domain read as a Rockchip one: a stray pointer called         |
@@ -109,10 +110,11 @@ Sent to `armbian/linux-rockchip`, all closed without merging:
 | `net-stmmac-skip-absent-mdio-reset-gpio` | `#524` |
 | `bluetooth-hci-h4-serdev`                | `#526` |
 
-`bluetooth-hci-h4-aic8800-bdaddr` and `mmc-dw-mmc-rockchip-per-host-inherit`: not submitted. TVBian
-only: `tty-serdev-bind-a-port-with-no-compatible`, as serdev binds on what the tree names and this
-binds on a node's name; `bluetooth-hci-h4-rate-from-the-sdio-radio`, as a UART's chip is the tree's
-to name, not the SDIO bus's.
+`bluetooth-hci-h4-aic8800-bdaddr`, `mmc-dw-mmc-rockchip-per-host-inherit` and
+`crypto-rockchip-unregister-only-the-registered-algorithms` (a vendor-kernel bug fix): not
+submitted. TVBian only: `tty-serdev-bind-a-port-with-no-compatible`, as serdev binds on what the
+tree names and this binds on a node's name; `bluetooth-hci-h4-rate-from-the-sdio-radio`, as a UART's
+chip is the tree's to name, not the SDIO bus's.
 
 ## From ophub's trees
 

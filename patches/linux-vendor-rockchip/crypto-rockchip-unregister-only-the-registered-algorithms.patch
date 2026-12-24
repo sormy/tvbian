@@ -1,0 +1,107 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] crypto: rockchip: unregister only the algorithms registered
+
+rk_crypto_register() skips the algorithms hw_is_algo_valid() rejects and
+marks the rest valid_flag, but rk_crypto_unregister() and the register
+error path unregister every matched algorithm. Unbinding the RK3528's
+engine then unregisters a hash it never registered, whose list head is
+zeroed, and oopses in __list_del_entry() at address 0x8. Remove also
+leaves the AEAD algorithms registered after hw_deinit().
+
+Unregister in one place: each algorithm marked valid, AEAD included,
+clearing its mark so a rebind starts clean.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/drivers/crypto/rockchip/rkcrypto/rk_crypto_core.c
++++ b/drivers/crypto/rockchip/rkcrypto/rk_crypto_core.c
+@@ -503,9 +503,35 @@
+ 	return NULL;
+ }
+ 
++static void rk_crypto_unregister_algs(struct rk_crypto_dev *rk_dev)
++{
++	unsigned int i;
++	char **algs_name;
++	struct rk_crypto_algt *tmp_algs;
++
++	algs_name = rk_dev->soc_data->valid_algs_name;
++
++	for (i = 0; i < rk_dev->soc_data->valid_algs_num; i++, algs_name++) {
++		tmp_algs = rk_crypto_find_algs(rk_dev, *algs_name);
++		if (!tmp_algs || !tmp_algs->valid_flag)
++			continue;
++
++		if (tmp_algs->type == ALG_TYPE_CIPHER)
++			crypto_unregister_skcipher(&tmp_algs->alg.crypto);
++		else if (tmp_algs->type == ALG_TYPE_HASH || tmp_algs->type == ALG_TYPE_HMAC)
++			crypto_unregister_ahash(&tmp_algs->alg.hash);
++		else if (tmp_algs->type == ALG_TYPE_ASYM)
++			crypto_unregister_akcipher(&tmp_algs->alg.asym);
++		else if (tmp_algs->type == ALG_TYPE_AEAD)
++			crypto_unregister_aead(&tmp_algs->alg.aead);
++
++		tmp_algs->valid_flag = false;
++	}
++}
++
+ static int rk_crypto_register(struct rk_crypto_dev *rk_dev)
+ {
+-	unsigned int i, k;
++	unsigned int i;
+ 	char **algs_name;
+ 	struct rk_crypto_algt *tmp_algs;
+ 	struct rk_crypto_soc_data *soc_data;
+@@ -576,22 +602,7 @@
+ 	return 0;
+ 
+ err_cipher_algs:
+-	algs_name = soc_data->valid_algs_name;
+-
+-	for (k = 0; k < i; k++, algs_name++) {
+-		tmp_algs = rk_crypto_find_algs(rk_dev, *algs_name);
+-		if (!tmp_algs)
+-			continue;
+-
+-		if (tmp_algs->type == ALG_TYPE_CIPHER)
+-			crypto_unregister_skcipher(&tmp_algs->alg.crypto);
+-		else if (tmp_algs->type == ALG_TYPE_HASH || tmp_algs->type == ALG_TYPE_HMAC)
+-			crypto_unregister_ahash(&tmp_algs->alg.hash);
+-		else if (tmp_algs->type == ALG_TYPE_ASYM)
+-			crypto_unregister_akcipher(&tmp_algs->alg.asym);
+-		else if (tmp_algs->type == ALG_TYPE_AEAD)
+-			crypto_unregister_aead(&tmp_algs->alg.aead);
+-	}
++	rk_crypto_unregister_algs(rk_dev);
+ 
+ 	rk_dev->release_crypto(rk_dev, __func__);
+ 
+@@ -600,27 +611,8 @@
+ 
+ static void rk_crypto_unregister(struct rk_crypto_dev *rk_dev)
+ {
+-	unsigned int i;
+-	char **algs_name;
+-	struct rk_crypto_algt *tmp_algs;
+-
+-	algs_name = rk_dev->soc_data->valid_algs_name;
+-
+ 	rk_dev->request_crypto(rk_dev, __func__);
+-
+-	for (i = 0; i < rk_dev->soc_data->valid_algs_num; i++, algs_name++) {
+-		tmp_algs = rk_crypto_find_algs(rk_dev, *algs_name);
+-		if (!tmp_algs)
+-			continue;
+-
+-		if (tmp_algs->type == ALG_TYPE_CIPHER)
+-			crypto_unregister_skcipher(&tmp_algs->alg.crypto);
+-		else if (tmp_algs->type == ALG_TYPE_HASH || tmp_algs->type == ALG_TYPE_HMAC)
+-			crypto_unregister_ahash(&tmp_algs->alg.hash);
+-		else if (tmp_algs->type == ALG_TYPE_ASYM)
+-			crypto_unregister_akcipher(&tmp_algs->alg.asym);
+-	}
+-
++	rk_crypto_unregister_algs(rk_dev);
+ 	rk_dev->release_crypto(rk_dev, __func__);
+ }
+ 
