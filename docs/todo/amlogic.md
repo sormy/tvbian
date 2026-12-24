@@ -30,6 +30,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
+- [ ] **HEVC with open groups plays on after a seek on the M20**: sought or begun in mid-stream it
+      goes black, in Chromium and through FFmpeg, by V4L2 and our VA driver: 11 of 12 seeks, 46 to
+      60 of 60 pictures; with IDR groups 12 of 12 are right (the released 6.18.70 and 6.18.71 alike,
+      2026-12-24). x265 makes open groups by default. Suspected, by reading: the pictures after a
+      CRA that refer to ones before it, and the picture order count taken from the place before the
+      seek. Next: which, then the kernel or the driver.
 - [ ] **meson-vdec's H.264 multi never sleeps while scheduling a job**: v4l2-mem2mem calls
       `job_ready` with its job spinlock held and interrupts off (`__v4l2_m2m_try_queue()`), and
       `codec_h264_multi_job_ready()` takes `h264->lock`, a mutex the decode thread holds while it
