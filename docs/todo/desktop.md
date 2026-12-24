@@ -450,9 +450,14 @@ decoder driver or in the VA driver.
       checks that judge bandwidth run with it on every box.
 - [ ] **A 4K video shrunk past the display's limit goes on on the RK3528** (Medium): with the
       kernel's refusal its place is black until the next key frame, 1.9 s with one a second, 4.5
-      with one in five (the 3518D, 6.1.172 with `1e494c83`, which waits for this; 2026-12-23). labwc
-      showing the picture's middle keeps it moving until our decoder's restart, about a second. In
-      work: a restart on the key frame itself, no frame lost.
+      with one in five (the 3518D, 6.1.172 with `1e494c83`, 2026-12-23), so the refusal stays off.
+      Weighed, and neither right for a viewer. labwc showing the picture's middle: moving, but
+      wrongly framed until the key frame, up to 6 s. A new decoder at once, from the frames Chromium
+      holds since the key frame: they are whole for 104 of them, a third of the time at 60 a second
+      with a key frame every 5 s; decoding them again cost 0.4 to 1.2 s of standing and a lag of up
+      to 3 s at a video's start (2026-12-24); it works once a group; and a false sign would stop a
+      good video, where the wait for a key frame costs nothing. Next: a change of layout that needs
+      no key frame, as the half-size linear copy the decoder can write beside AFBC (`82b8f296`).
 - [ ] 👤 On the M2 Plus with a 4K60 screen (Medium): whether the display's underrun shows. On the
       box, `python3     /var/tmp/ytl/sweep.py hevc-2160p60.mp4 60 500x281`, then `960x540` for a
       clean one. Three writeback captures during 5,300 underruns a second were right, so only the
