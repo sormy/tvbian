@@ -3582,3 +3582,39 @@ every boot cold by the strip, console through the FTDI on the M2 Plus.
 - So a failed switch cannot be undone on this board; the fix is a switch that succeeds. What the
   card sees from us and not from the reader is unknown. Next: the card clock's rate around the
   switch, in the debug trace (a rebuild).
+
+## 2026-12-24 — one trace for every way our switch could differ from the reader's
+
+What the host's reader gives the SH64G that we may not, each read by the rebuilt `@debug` trace
+(`mmc-uhs-switch-trace`, rk35xx-next2 7.3.11 with the clock-gating fix), from the printk stamps and
+one line a step:
+
+| Difference                                | Read as                                                                   |
+| ----------------------------------------- | ------------------------------------------------------------------------- |
+| the card clock during CMD11               | `cmd11 sent`: CLKDIV and `bus_hz`, so the card clock                      |
+| CMD11's response to the clock stop        | stamps of `volt_switch irq`, `cmd11 done`, `clock off`                    |
+| the clock gated as long as the spec says  | stamps of `clock off` to `clock on` (the core gates 10 ms)                |
+| vqmmc's settle time                       | `vqmmc start` to `vqmmc set` stamps; the regulator's `settle` time        |
+| vqmmc's voltage when the clock restarts   | `vqmmc` at `clock on`, the regulator's view                               |
+| the restart rate: 400 kHz or the old rate | `clock on`: the clock framework's source rate, `bus_hz`, CLKDIV, the card |
+| how soon DAT0 is first checked            | `clock on` to the first `busy check`                                      |
+
+Not readable by a trace: the pads' and VDD's analog levels and edges (a meter, declined).
+
+Run (`sdw20`, the debug kernel sha256 `fc49b298…`, strip cold boot, `20261224-sd-clk.log`): ❌, DAT0
+still low after 20 ms, then `error -110` at 2.94 s. Every step reads as the spec asks:
+
+| Step              | Stamp (s) | Read                                                     |
+| ----------------- | --------- | -------------------------------------------------------- |
+| `cmd11 sent`      | 1.620649  | card clock 400 kHz (ciu 800 kHz, `bus_hz` 400 kHz), idle |
+| `volt_switch irq` | 1.620926  | 277 µs later; DAT busy                                   |
+| `cmd11 done`      | 1.620964  | busy                                                     |
+| `clock off`       | 1.622346  | 1.38 ms after CMD11's end; vqmmc 3.3 V                   |
+| `vqmmc set`       | 1.622472  | 126 µs for the switch; 1.8 V; the regulator's settle 0   |
+| `clock on`        | 1.635101  | gated 12.75 ms; back at 400 kHz, the rate before         |
+| first busy check  | 1.636433  | 1.33 ms after the restart; busy, and at all 20 checks    |
+
+So the clock rate, its restart rate, the gate's length and CMD11's timing are ours as the spec says.
+The regulator-gpio declares no settling time, so the core's 10 ms gate is all the LDO gets, and
+whether `vccio_sd` reaches 1.8 V inside it is analog: unknown. Recovered by the `fdt rm` boot
+(07:32:49); the box is free.
