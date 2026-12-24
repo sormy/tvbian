@@ -132,15 +132,17 @@ def entry_under_test(args: list[str], lines: dict[str, str]) -> tuple[dict[str, 
 def main() -> None:
     release = sys.argv[1]
     lines = entry_of(MENU.read_text(), release)
-    if lines is None or "fdt" not in lines:
-        sys.exit(f"no entry boots {release} with its own tree")
+    if lines is None:
+        sys.exit(f"no entry boots {release}")
+    lines, extra = entry_under_test(sys.argv[2:], lines)
+    if "fdt" not in lines:
+        sys.exit(f"the entry for {release} names no tree: give one with --tree=")
     if not shutil.which("fdtput"):
         sys.exit("no fdtput: install device-tree-compiler")
     if not kexec_watchdog_armed():
         sys.exit(
             "systemd stops the watchdog before a kexec: a hang would not reset; set KExecWatchdogSec"
         )
-    lines, extra = entry_under_test(sys.argv[2:], lines)
     shutil.copyfile(lines["fdt"], KEXEC_TREE)
     for put in boot_fixups(LIVE_TREE, node_paths(KEXEC_TREE)):
         subprocess.run(fdtput_command(KEXEC_TREE, *put), check=True)
