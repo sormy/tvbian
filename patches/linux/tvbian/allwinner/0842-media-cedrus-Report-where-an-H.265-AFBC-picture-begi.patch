@@ -1,0 +1,63 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 24 Dec 2026 03:23:06 -0500
+Subject: [PATCH] media: cedrus: Report where an H.265 AFBC picture begins
+
+The H616's engine writes an H.265 picture 4 lines down its AFBC buffer,
+in 8 and 10 bits, where a VP9 one begins at the top. Allwinner's library
+crops them for the display: topCrop is 4 in HevcSetNewRef() of
+libcedarc's h265_ref.c. The buffer is sized for the 4 lines already.
+
+Shown from its top, the picture has 4 lines of padding first and its
+last 4 are lost. Report where it begins by the picture queue's compose
+rectangle.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ drivers/staging/media/sunxi/cedrus/cedrus.h      |  3 +++
+ drivers/staging/media/sunxi/cedrus/cedrus_proc.c | 13 +++++++++++--
+ 2 files changed, 14 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus.h b/drivers/staging/media/sunxi/cedrus/cedrus.h
+index f08f180..063c3e0 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus.h
++++ b/drivers/staging/media/sunxi/cedrus/cedrus.h
+@@ -239,6 +239,9 @@ static inline bool cedrus_recon_is_afbc(struct cedrus_context *ctx)
+ 	return cedrus_picture_is_afbc(ctx) || cedrus_picture_recon_is_afbc(ctx);
+ }
+ 
++/* The engine begins an H.265 picture this far down its AFBC buffer. */
++#define CEDRUS_H265_AFBC_TOP_LINES	4
++
+ /* An AFBC picture: a 16-byte header and a body per 16x16 block. */
+ static inline unsigned int cedrus_afbc_size(unsigned int width,
+ 					    unsigned int height, bool ten_bit)
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_proc.c b/drivers/staging/media/sunxi/cedrus/cedrus_proc.c
+index c454a58..d3e068c 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_proc.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_proc.c
+@@ -526,13 +526,22 @@ static int cedrus_proc_compose_get(struct cedrus_context *ctx,
+ 	struct v4l2_pix_format *pix_format_coded =
+ 		&ctx->v4l2.format_coded.fmt.pix;
+ 	struct v4l2_pix_format *pix_format = &ctx->v4l2.format_picture.fmt.pix;
++	unsigned int top = 0;
+ 
+-	selection->r.top = 0;
++	if (pix_format_coded->pixelformat == V4L2_PIX_FMT_HEVC_SLICE &&
++	    cedrus_picture_is_afbc(ctx))
++		top = CEDRUS_H265_AFBC_TOP_LINES;
++
++	selection->r.top = top;
+ 	selection->r.left = 0;
+ 
+ 	switch (selection->target) {
+-	case V4L2_SEL_TGT_COMPOSE_DEFAULT:
+ 	case V4L2_SEL_TGT_COMPOSE_BOUNDS:
++		selection->r.top = 0;
++		selection->r.width = pix_format_coded->width;
++		selection->r.height = pix_format_coded->height + top;
++		return 0;
++	case V4L2_SEL_TGT_COMPOSE_DEFAULT:
+ 		selection->r.width = pix_format_coded->width;
+ 		selection->r.height = pix_format_coded->height;
+ 		return 0;

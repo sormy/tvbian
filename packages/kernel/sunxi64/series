@@ -279,6 +279,7 @@ linux/tvbian/allwinner/0830-media-cedrus-List-only-the-picture-formats-the-coded
 linux/tvbian/allwinner/0837-media-cedrus-Reset-the-engine-before-a-decode-that-follows-an-encode.patch
 linux/tvbian/allwinner/0838-media-cedrus-Signal-the-H.264-encoder-s-colour-range.patch
 linux/tvbian/allwinner/0841-media-cedrus-h264-enc-Restart-the-stream-after-a-fai.patch
+linux/tvbian/allwinner/0842-media-cedrus-Report-where-an-H.265-AFBC-picture-begi.patch
 linux/tvbian/allwinner/0831-drm-sun4i-Complete-an-idle-plane-s-flip-before-the-planes.patch
 linux/tvbian/allwinner/0832-drm-sun4i-wb-Capture-unscaled-RGB-past-the-H616-s-2048-pixels.patch
 linux/tvbian/allwinner/0833-drm-sun4i-wb-Wait-a-frame-s-time-for-the-H616-s-RCQ-fetch.patch
