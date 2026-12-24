@@ -33,10 +33,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       cycle leaves the SD pins pulled up to 3.3 V, which can feed the card. A dw_mmc recovery that
       parks the pins low with `vcc_sd` off 100 ms changed nothing (7.3.11, 2026-12-23): with
       `dyndbg`, the switch fails at 1.733 s, `vcc_sd` (`regulator-fixed`, GPIO4 PA1 active low) is
-      cut by each of five cycles, and the card still holds DAT0 and ignores CMD8 after each. 👤
-      Next: with the card latched by a UHS boot and stopped in U-Boot, the socket's VDD (pin 4)
-      metered while `gpio set E1` and `gpio clear E1` toggle it. If VDD stays up, the board powers
-      the slot around `vcc_sd`, and no driver can reset a card there. Details and logs:
+      cut by each of five cycles, and the card still holds DAT0 and ignores CMD8 after each. Next,
+      from the box alone: PA1's pad level and IOMUX against the factory tree; `vcc_sd` held off 5 s
+      and 30 s, then whether the card answers fresh; which rails the vendor's SD node and io-domain
+      name; the order the vendor kernel switches vqmmc and the io-domain. Details and logs:
       `docs/h96max-3518/worklog.md`.
 - [ ] **The RK3528 Cluster refuses a downscale past its read rate, not past a fixed 8x**: on the M2
       Plus, 6.1.172 (VOP 498 MHz, DDR 786 MHz), 4K AFBC of a clip that compresses well underruns on
