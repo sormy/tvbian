@@ -141,16 +141,16 @@ The order to a desk worth announcing, each step done before the next:
       brings it about by its seek to 0 while the video is still small. On main since `afef68b5`, in
       no release. Next: no such error before a decoder's first picture; then whether a higher limit
       for streamed video helps, as three appends a play are refused at 33 MB.
-- [ ] **YouTube at 4K on the H313 without short stops** (Medium): with the hardware decoder, AFBC on
-      its plane and `TVB_VA_RESTARTS=0`, two plays stood still for 14 and 20 s of 75, in five or six
-      stops of 2 to 9 s (2026-12-24). The clock stands with film in the buffer, in most of them the
-      player says "playing", and no decoder error falls. Linear pictures are worse: 28 s of film in
-      75, 340 to 400 MB left, 68 to 79 MB of swap. The CPU's clock falls to 600 of 1344 MHz, not by
-      the heat: 4K60 plays at 64 to 69 °C, under the 70 °C trip its coolers act on, alike under
-      `step_wise` and `power_allocator`. That leaves the `ondemand` governor. Next, once the
-      decoder's restart is repaired: the same plays by turns under `performance` and `ondemand`,
-      with the pictures decoded during each stop (`build/tmp/desktop/ytf/ytbuf.py` prints them) and
-      the CPU's clock beside them.
+- [ ] **YouTube at 4K on the H313 without stops** (High): with the restart repaired, in no release
+      or on main yet, four of four plays keep the hardware decoder but stand still for 14 to 29 s of
+      59 to 75 with film in the buffer, and YouTube gives 4K up for 1080 or 720 lines (6.18.71,
+      2026-12-24). With `TVB_VA_RESTARTS=0` two plays stood still for 14 and 20 s of 75, in stops of
+      2 to 9 s. Linear pictures are worse: 28 s of film in 75. The cause is unknown. At a play's
+      first stop the decoder gives about 34 pictures a second, nearly all dropped as late. Next:
+      from which key frame it decodes there, and what restarts it in mid-play. The CPU's clock falls
+      to 600 of 1344 MHz, not by the heat: 4K60 plays at 64 to 69 °C, under the 70 °C trip its
+      coolers act on, alike under `step_wise` and `power_allocator`. That leaves the `ondemand`
+      governor: the same plays by turns under it and `performance` (`build/tmp/desktop/ytf/gov.sh`).
 - [ ] **A stream of open groups plays through Chromium's buffer on a 2 GB box** (Low): there
       Chromium holds about 30 MB of a page's streamed video and refuses more. A refusal at a key
       frame of an open group loses the three pictures shown before it, at 30 a second a hole of 0.1
