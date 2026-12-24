@@ -47,8 +47,9 @@ Highest first: a tier, then its items in order of reach.
       frame, so that a client gets its picture; written, not committed: with the header in the
       hidden frame's packet the kernel gives 826 and 832 of 887 pictures, and logs nothing. Next:
       the same headers in packets of their own.
-- [ ] **`va.damage.mpeg2` holds under load** (Low): one decode gave fewer pictures than software,
-      once in two runs of the host suite on 2026-12-23, on a very busy Mac.
+- [ ] **`va.damage.mpeg2` gives as many pictures as software** (Low): 11 of 17 on `dense 2`, the
+      same in three runs of the host suite on 2026-12-23, plain main (`f2ea3237`) among them; two
+      runs that day passed. Next: that decode alone, with FFmpeg's log, to see what differs.
 - [ ] **An ordinary 4K VP9 play keeps its references on the M20** (Medium): with each picture synced
       before the next, 2 of 5 runs went wrong from the 17th picture on and others had 15 wrong from
       the 112th (6.18.70, 2026-12-23), not explained.
