@@ -383,6 +383,7 @@
 	#cooling-cells = <2>;
 	operating-points-v2 = <&gpu_opp_table>;
 	mali-supply = <&reg_dcdc1>;
+	dynamic-power-coefficient = <750>;
 	status = "okay";
 };
 

@@ -1888,6 +1888,7 @@
 			operating-points-v2 = <&gpu_opp_table>;
 			status = "okay";
 			mali-supply = <&reg_dcdc1>;
+			dynamic-power-coefficient = <750>;
 		};
 	};
 
