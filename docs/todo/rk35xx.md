@@ -99,10 +99,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 ## Medium
 
 - [ ] **tvb-edge's RK35xx thermal zones lose `power_allocator`**: the merged kernel defaults to
-      `step_wise`, where rk35xx-next2 defaults to `power_allocator`, because `power_allocator` cools
-      no zone whose cooling devices lack an energy model, as on the Amlogic and Allwinner boards the
-      same kernel serves. On hold: a per-zone choice by udev rule waits for the owner's review of
-      `base/thermal-governor.rules`, drafted in `build/tmp/thermal-h/`.
+      `step_wise`, where rk35xx-next2 defaults to `power_allocator`, because `power_allocator`
+      leaves a cooling device without an energy model uncooled. It can default to `power_allocator`
+      once every family's trees give each cooled device a `dynamic-power-coefficient`, as `meson64`,
+      `sunxi64` and `rk35xx` will by their own defaults: the M20's CPU and GPU, the H616's GPU and
+      the RK3528's GPU, under test.
 - [ ] **`display.py` on 6.1.172 passes on the RK3528**: the M2 Plus, 2026-12-18, connector off, 194
       passed and 15 failed. Untracked: AFBC on plane 124 rotated 90 or 270 puts the quadrants in the
       wrong places (cropped or not); `writeback-self-timed` refused (errno 22) with no screen;
