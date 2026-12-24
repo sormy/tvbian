@@ -1,4 +1,4 @@
-From 0f4dfd4a8810c703383f29bc396079731fdf9263 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Artem Butusov <art.sormy@gmail.com>
 Date: Wed, 23 Dec 2026 06:28:34 -0500
 Subject: [PATCH] output: tell a video that a plane takes it in 10 bits
@@ -9,17 +9,18 @@ film dropped, for a display plane that takes the decoder's NV15 as it is.
 
 Test NV15 with the AFBC layouts, and for a video of any size, as its cost
 is not in the memory it is read from. A client whose video is of 8 bits
-has nothing to change. Include AFBC of 10 bits for the large ones.
+has nothing to change. Include AFBC of 10 bits for the large ones,
+also for a video that starts as P010, where the GPU draws that.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
- include/output-compressed.h |  7 ++---
- src/output-compressed.c     | 63 ++++++++++++++++++++++++++++++++-------------
+ include/output-compressed.h |  7 ++--
+ src/output-compressed.c     | 71 +++++++++++++++++++++++++++----------
  src/output-planes.c         |  1 +
- 3 files changed, 50 insertions(+), 21 deletions(-)
+ 3 files changed, 57 insertions(+), 22 deletions(-)
 
 diff --git a/include/output-compressed.h b/include/output-compressed.h
-index 4632926..38789dc 100644
+index 9aa8ddd5..52edc923 100644
 --- a/include/output-compressed.h
 +++ b/include/output-compressed.h
 @@ -8,9 +8,10 @@ struct wlr_output_layer_state;
@@ -37,7 +38,7 @@ index 4632926..38789dc 100644
  struct output_compressed *output_compressed_create(struct output *output);
  void output_compressed_destroy(struct output_compressed *compressed);
 diff --git a/src/output-compressed.c b/src/output-compressed.c
-index 63e955e..cca7b04 100644
+index 63e955ef..adafa10c 100644
 --- a/src/output-compressed.c
 +++ b/src/output-compressed.c
 @@ -37,10 +37,11 @@
@@ -54,10 +55,17 @@ index 63e955e..cca7b04 100644
  
  static int64_t
  now_ms(void)
-@@ -210,6 +211,17 @@ is_compressed(uint64_t modifier)
+@@ -210,6 +211,24 @@ is_compressed(uint64_t modifier)
  		&& ((modifier >> 52) & 0xf) == DRM_FORMAT_MOD_ARM_TYPE_AFBC;
  }
  
++/* A video in a layout every client knows, which may have a better one */
++static bool
++is_plain(uint32_t format)
++{
++	return format == DRM_FORMAT_NV12 || format == DRM_FORMAT_P010;
++}
++
 +static bool
 +is_worth_offering(uint32_t format, uint64_t modifier, bool large)
 +{
@@ -72,17 +80,16 @@ index 63e955e..cca7b04 100644
  static uint32_t
  plane_property(int fd, uint32_t plane, const char *name, uint64_t *value)
  {
-@@ -250,7 +262,8 @@ plane_shows_video(int fd, uint32_t plane, const struct wlr_box *box)
+@@ -250,7 +269,7 @@ plane_shows_video(int fd, uint32_t plane, const struct wlr_box *box)
  	}
  	/* The primary may fill the same box: a video is not RGB */
  	drmModeFB2 *info = drmModeGetFB2(fd, fb);
 -	bool video = info && info->pixel_format == DRM_FORMAT_NV12;
-+	bool video = info && (info->pixel_format == DRM_FORMAT_NV12
-+		|| info->pixel_format == DRM_FORMAT_NV15);
++	bool video = info && (is_plain(info->pixel_format) || info->pixel_format == DRM_FORMAT_NV15);
  	for (int i = 0; info && i < 4; i++) {
  		bool repeated = false;
  		for (int j = 0; j < i; j++) {
-@@ -306,27 +319,35 @@ plane_takes(int fd, uint32_t plane, uint32_t showing, uint32_t fb, uint32_t widt
+@@ -306,27 +325,35 @@ plane_takes(int fd, uint32_t plane, uint32_t showing, uint32_t fb, uint32_t widt
  }
  
  static uint32_t
@@ -123,7 +130,7 @@ index 63e955e..cca7b04 100644
  	drmModePlaneRes *planes = drmModeGetPlaneResources(fd);
  	for (uint32_t i = 0; planes && !showing && i < planes->count_planes; i++) {
  		if (plane_shows_video(fd, planes->planes[i], &compressed->box)) {
-@@ -334,7 +355,7 @@ taken_layouts(int fd, const struct output_compressed *compressed, struct wlr_drm
+@@ -334,7 +361,7 @@ taken_layouts(int fd, const struct output_compressed *compressed, struct wlr_drm
  		}
  	}
  	if (!showing || drmModeCreateDumbBuffer(fd, AFBC_ALIGNED(compressed->width),
@@ -132,7 +139,7 @@ index 63e955e..cca7b04 100644
  			&handle, &pitch, &size)) {
  		drmModeFreePlaneResources(planes);
  		return;
-@@ -351,12 +372,12 @@ taken_layouts(int fd, const struct output_compressed *compressed, struct wlr_drm
+@@ -351,12 +378,12 @@ taken_layouts(int fd, const struct output_compressed *compressed, struct wlr_drm
  		drmModePropertyBlobRes *blob = drmModeGetPropertyBlob(fd, blob_id);
  		drmModeFormatModifierIterator iter = { 0 };
  		while (blob && drmModeFormatModifierBlobIterNext(blob, &iter)) {
@@ -148,7 +155,7 @@ index 63e955e..cca7b04 100644
  			if (fb && plane_takes(fd, plane, showing, fb, compressed->width,
  					compressed->height)) {
  				wlr_drm_format_set_add(layouts, iter.fmt, iter.mod);
-@@ -375,7 +396,8 @@ static void
+@@ -375,7 +402,8 @@ static void
  withdraw(struct output_compressed *compressed)
  {
  	if (compressed->offered) {
@@ -158,7 +165,7 @@ index 63e955e..cca7b04 100644
  		wlr_linux_dmabuf_v1_set_surface_feedback(compressed->output->server->linux_dmabuf,
  			wlr_scene_surface_try_from_buffer(compressed->video)->surface, NULL);
  		wlr_linux_dmabuf_feedback_v1_finish(&compressed->offer);
-@@ -406,6 +428,8 @@ offer(struct output_compressed *compressed, int fd, struct wlr_drm_format_set *l
+@@ -406,6 +434,8 @@ offer(struct output_compressed *compressed, int fd, struct wlr_drm_format_set *l
  			|| !wlr_linux_dmabuf_feedback_v1_init_with_options(&compressed->offer, &options)) {
  		return;
  	}
@@ -167,7 +174,7 @@ index 63e955e..cca7b04 100644
  	struct wlr_linux_dmabuf_feedback_v1_tranche *last =
  		wlr_linux_dmabuf_feedback_add_tranche(&compressed->offer);
  	if (last) {
-@@ -424,9 +448,12 @@ offer(struct output_compressed *compressed, int fd, struct wlr_drm_format_set *l
+@@ -424,9 +454,12 @@ offer(struct output_compressed *compressed, int fd, struct wlr_drm_format_set *l
  		wlr_linux_dmabuf_feedback_v1_finish(&compressed->offer);
  		return;
  	}
@@ -183,7 +190,16 @@ index 63e955e..cca7b04 100644
  }
  
  static void
-@@ -508,8 +535,8 @@ output_compressed_update(struct output_compressed *compressed, struct wlr_scene_
+@@ -495,7 +528,7 @@ output_compressed_update(struct output_compressed *compressed, struct wlr_scene_
+ 		compressed->width = 0;
+ 	}
+ 	compressed->off_plane_since_ms = 0;
+-	bool linear = dmabuf.format == DRM_FORMAT_NV12;
++	bool linear = is_plain(dmabuf.format);
+ 	/* An AFBC buffer is wider and taller than its video by up to a block: the same size still */
+ 	bool resized = linear && (dmabuf.width != compressed->width || dmabuf.height != compressed->height);
+ 	if (resized || !wlr_box_equal(&state->dst_box, &compressed->box)) {
+@@ -508,8 +541,8 @@ output_compressed_update(struct output_compressed *compressed, struct wlr_scene_
  		}
  	}
  	bool waits = now_ms() - compressed->withdrawn_ms < compressed->offer_again_ms;
@@ -195,7 +211,7 @@ index 63e955e..cca7b04 100644
  	}
  	compressed->tested = true;
 diff --git a/src/output-planes.c b/src/output-planes.c
-index 239c6d4..841e5e6 100644
+index 239c6d49..841e5e60 100644
 --- a/src/output-planes.c
 +++ b/src/output-planes.c
 @@ -139,6 +139,7 @@ is_video(struct wlr_scene_buffer *buffer)

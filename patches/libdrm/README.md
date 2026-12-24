@@ -11,4 +11,6 @@ offered it. `packages/display/libdrm` rebuilds Debian's `libdrm` with the patch.
 | `0001` | all 64 formats of a layout's mask are read rightly | not sent, to be sent |
 
 Every other file of the eleven packages is as in Debian's `2.4.124-2`, compared 2026-12-24.
-`display.py`'s `plane_layouts` reads each plane's list by libdrm and compares it with the kernel's.
+`display.py`'s `plane_layouts` reads each plane's list by libdrm and compares it with the kernel's:
+on the H313's plane 33, Debian's read 23 of the 68 pairs of format and layout wrong, ours none
+(2026-12-24).

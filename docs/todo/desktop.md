@@ -126,13 +126,6 @@ The order to a desk worth announcing, each step done before the next:
       it's off (`82b8f296`, a probe). MPP's part is in (`e032aa77`), used by nothing yet.
 - [ ] **`picture.ten-bit` judges the H313's own writeback** (Low): it stretches the range, a plain
       grey of 20 reads 4 (2026-12-24). The check should compare with greys captured the same way.
-- [ ] **10-bit 4K in mpv at full rate on the H313** (High): it plays linear P010 and drops 176 to
-      317 of 600 at 4K60, 0 to 151 of 300 at 4K30 (6.18.71, 2026-12-24). Memory runs out, not the
-      display: a picture's buffer takes 42 MB. In AFBC it drops none, with two changes held back
-      together: labwc `0007` offering AFBC to a video that starts as P010, and one line in libdrm,
-      which misreads the layouts of a plane of more than 32 formats. A libdrm of our own is a new
-      package: the owner's word. Both drafts and the patch for upstream are in
-      `build/tmp/desktop/h313-10bit/draft/`. Appendix below. Chromium has its 10 bits in AFBC.
 - [ ] **YouTube at 4K keeps the hardware decoder** (High): on the H313 four of four plays got stuck
       at 7 to 9 s of film, two of two with `TVB_VA_RESTARTS=0` played on to 50 s (2026-12-24). The
       rule that changes a video's layout restarts Chromium's decoder by an error of ours. Where that
@@ -1239,21 +1232,6 @@ having no driver for the VPU's VDIN loopback. Mainline VOP2 on next2 is unchecke
   null through VA, the session idle: H.264 43 fps, VP9 73, HEVC 91; with a paused 4K frame on the
   plane 41, 69 and 85. `h264_rkmpp` reads the same 43, so neither VA nor FFmpeg holds H.264 back:
   this clip is past the engine at 60 fps. VP9 has 9 fps of headroom with the plane busy.
-
-## Appendix: mpv's 10-bit 4K on the H313
-
-- Frames dropped after the first 3 s, linear P010, 6.18.71, a 1080p screen, 2026-12-24. Main at
-  `c672f502` and the set that gave Chromium AFBC by turns, four rounds, Debian's libdrm:
-
-| Clip              | Main                               | The set                            |
-| ----------------- | ---------------------------------- | ---------------------------------- |
-| VP9 4K30, of 300  | 151, 101, 55, 60, 94, 59, 116, 105 | 143, 134, 29, 20, 22, 143, 140, 69 |
-| HEVC 4K60, of 600 | 237, 235, 176, 300                 | 308, 241, 304, 214                 |
-
-- So a single play says little. Two single runs of the set dropped 85 of 300 at VP9 4K30, one with
-  labwc's change and one without, against 0, 43, 46 and 65 in main's: chance, not the change.
-- With labwc's change alone mpv is offered 8-bit AFBC only and stays on P010. With libdrm's too: 0
-  of 600, 0 of 600 and 0 of 300, one play each.
 
 ## Appendix: Chromium's two frames in flight, by reading
 

@@ -1870,3 +1870,25 @@ Medians of five plays; the GPU at 504 MHz throughout, every turn.
   `/var/tmp`.
 - Wrong turns. The first export regenerated nothing new: `git apply` in a folder not yet a
   repository applied nothing, silently, and the trees came out without the coefficient.
+
+## 2026-12-24 — mpv's 10-bit 4K in AFBC: no frame dropped
+
+6.18.71 `0+local`, a 1080p screen, three rounds by turns: as installed, and with labwc `0007` and
+our own libdrm by mounts. Frames dropped once playing, of 600 at 4K60 and 300 at 4K30.
+
+| Clip               | As installed, linear `P010` | With both, `YU10` in AFBC |
+| ------------------ | --------------------------- | ------------------------- |
+| HEVC 10 bits, 4K60 | 232, 307, 248               | 0, 0, 0                   |
+| HEVC 10 bits, 4K30 | 0, 0, 0                     | 0, 0, 0                   |
+| VP9 10 bits, 4K60  | 322, 316, 315               | 0, 0, 0                   |
+| VP9 10 bits, 4K30  | 25, 99, 0                   | 0, 0, 0                   |
+| VP9 8 bits, 4K60   | 0, 0, 0                     | 0, 0, 0 (AFBC in both)    |
+
+- Going full screen cost 14 to 137 more in linear, 0 to 23 in AFBC.
+- Chromium's 10-bit 4K60, one play each: HEVC 45.7 shown as installed and 46.3 with both, VP9 35.7
+  and 44.7. It has had AFBC on its own.
+- `display.py`'s `plane_layouts`: Debian's libdrm reads 23 of plane 33's 68 pairs wrong, ours none.
+
+The standing screen, after `patches/libliftoff` `0014` and `0016` and `patches/wlroots/0015`: 20
+HEVC 4K plays, 9 minutes, no frame given up and the pointer never without a plane; with labwc `0010`
+alone 12 frames and 20 times.
