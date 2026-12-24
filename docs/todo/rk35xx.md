@@ -46,22 +46,26 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       `labwc` that counts a video's source pixels puts linear 4K on an Esmart down to 8x. Next: the
       same with a video decoding; then a refusal by that rate, beside the Cluster's.
 - [ ] **YouTube 2160p in a window on a 4K screen underruns below the read rate**: on the M2 Plus,
-      6.1.172, 3840x2160 AFBC on Cluster0 at 767x431 on 4K60 underruns (POST_BUF_EMPTY), clean at
-      788x443 and full screen (2026-12-23). It reads 2,598 px/µs, below the 2,765 a lone clip played
-      clean, so memory bandwidth runs short with the desktop on top. The same clip alone at 767x431,
-      on the released 6.1.172, decoded 59 to 63 a second with none dropped after the first second
-      and no underrun (2026-12-23): the desktop's traffic is what differs. The clip on an animated
-      page held 767x431 60 s clean too: only the real page reproduces it. That window had the glow,
-      the GPU drawing the whole 4K desktop beside it; Chromium 15 and `labwc` `4ad862b0` change that
-      load, so it is measured again with today's packages first. A clip that hardly compresses fails
-      sooner alone too: 4K60 clean at 3.62x, not at 3.84x, video and desktop near 4.5 to 5.0 GB/s.
-      The vendor kernel widens no margin on this board (appendix). The AFBC clip held 60 s with its
-      page animating underruns sooner than on a still page: 711x400 (2,799) 7 a second, 720x405
-      (2,765), 729x410 and 738x415 clean (6.1.172 with the read-rate patch, 2026-12-23). The VOP's
-      QoS already sits at its top priority before the kernel starts: `qos_vop` reads PRIORITY 0x303,
+      6.1.172, 3840x2160 AFBC on Cluster0 at 767x431 on 4K60 underruns (POST_BUF_EMPTY), clean full
+      screen (2026-12-23). It reads 2,598 px/µs, below the 2,765 a lone clip played clean, so memory
+      bandwidth runs short with the desktop on top. The same clip alone at 767x431, on the released
+      6.1.172, decoded 59 to 63 a second with none dropped after the first second and no underrun
+      (2026-12-23): the desktop's traffic is what differs. The clip on an animated page held 767x431
+      60 s clean too: only the real page reproduces it. That window had the glow, the GPU drawing
+      the whole 4K desktop beside it; Chromium 15 and `labwc` `4ad862b0` change that load, so it is
+      measured again with today's packages first. A clip that hardly compresses fails sooner alone
+      too: 4K60 clean at 3.62x, not at 3.84x, video and desktop near 4.5 to 5.0 GB/s. The vendor
+      kernel widens no margin on this board (appendix). The AFBC clip held 60 s with its page
+      animating underruns sooner than on a still page: 711x400 (2,799) 7 a second, 720x405 (2,765),
+      729x410 and 738x415 clean (6.1.172 with the read-rate patch, 2026-12-23). The VOP's QoS
+      already sits at its top priority before the kernel starts: `qos_vop` reads PRIORITY 0x303,
       MODE 0x3, BANDWIDTH 0xcc, SATURATION 0x40. No QoS setting widens it: the GPU's priority is
       already the lowest, 0x0, and the VOP's mode in bypass underran 30,860 a second at 711x400
-      (`docs/rk35xx/worklog.md`). Next: YouTube's 767x431 window on 4K60 with today's packages.
+      (`docs/rk35xx/worklog.md`). With today's packages on the released 6.1.172 (2026-12-23), the
+      desktop AR24 on Esmart0 over the AFBC video on Cluster0, the window underran in 14 of 101 s:
+      up to 223 extra VOP interrupts a second at 788x443, about 2,530 px/µs, and 261 at 721x406
+      while the page settled, 35 POST_BUF_EMPTY lines; lima about 80% busy, Chromium 59%, `labwc`
+      21%, the page at 10 frames a second. Next: the desktop's GPU load cut, then the same window.
 
 ## Medium
 
