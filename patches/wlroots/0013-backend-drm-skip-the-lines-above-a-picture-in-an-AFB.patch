@@ -27,7 +27,7 @@ diff --git a/backend/drm/fb.c b/backend/drm/fb.c
 index 575f32d..f077f01 100644
 --- a/backend/drm/fb.c
 +++ b/backend/drm/fb.c
-@@ -140,6 +140,22 @@ static void poison_buffer(struct wlr_drm_backend *drm,
+@@ -140,6 +140,24 @@ static void poison_buffer(struct wlr_drm_backend *drm,
  	wlr_log(WLR_DEBUG, "Poisoning buffer");
  }
  
@@ -40,7 +40,9 @@ index 575f32d..f077f01 100644
 +static uint32_t afbc_lines_above(const struct wlr_dmabuf_attributes *attribs) {
 +	uint32_t offset = attribs->offset[AFBC_LINES_ABOVE_PLANE];
 +	uint32_t stride = attribs->stride[0];
-+	if (attribs->format != DRM_FORMAT_YUV420_8BIT || attribs->n_planes != 1 ||
++	bool yuv420 = attribs->format == DRM_FORMAT_YUV420_8BIT ||
++		attribs->format == DRM_FORMAT_YUV420_10BIT;
++	if (!yuv420 || attribs->n_planes != 1 ||
 +			offset % stride != 0 || offset / stride > AFBC_LINES_ABOVE_MAX) {
 +		return 0;
 +	}
@@ -50,7 +52,7 @@ index 575f32d..f077f01 100644
  static struct wlr_drm_fb *drm_fb_create(struct wlr_drm_backend *drm,
  		struct wlr_buffer *buf, const struct wlr_drm_format_set *formats) {
  	struct wlr_dmabuf_attributes attribs;
-@@ -185,6 +201,11 @@ static struct wlr_drm_fb *drm_fb_create(struct wlr_drm_backend *drm,
+@@ -185,6 +203,11 @@ static struct wlr_drm_fb *drm_fb_create(struct wlr_drm_backend *drm,
  		}
  	}
  
@@ -95,13 +97,13 @@ index 788dc79..a907f76 100644
 @@ -233,7 +233,8 @@ static bool is_arm_afbc(uint64_t modifier) {
  }
  
- /* Arm's AFBC holds 4:2:0 in one plane, as YUV420_8BIT; a client that knows only
-- * NV12, such as a video decoder's exported surface, lists a second plane too. */
-+ * NV12, such as a video decoder's exported surface, lists a second plane too. The
+ /* Arm's AFBC holds 4:2:0 in one plane, as YUV420_8BIT or YUV420_10BIT; a client that
+- * knows only NV12 and P010, as for a video decoder's surface, lists a second plane too. */
++ * knows only NV12 and P010, as for a video decoder's surface, lists a second plane too. The
 + * second plane's offset stays: AFBC_LINES_ABOVE_PLANE in the DRM backend. */
- static void fold_afbc_nv12(struct wlr_dmabuf_attributes *attribs) {
- 	if (attribs->format != DRM_FORMAT_NV12 || !is_arm_afbc(attribs->modifier)) {
- 		return;
+ static void fold_afbc(struct wlr_dmabuf_attributes *attribs) {
+ 	if ((attribs->format != DRM_FORMAT_NV12 && attribs->format != DRM_FORMAT_P010) ||
+ 			!is_arm_afbc(attribs->modifier)) {
 @@ -242,7 +243,6 @@ static void fold_afbc_nv12(struct wlr_dmabuf_attributes *attribs) {
  		close(attribs->fd[i]);
  		attribs->fd[i] = -1;
@@ -109,7 +111,7 @@ index 788dc79..a907f76 100644
 -		attribs->offset[i] = 0;
  	}
  	attribs->n_planes = 1;
- 	attribs->format = DRM_FORMAT_YUV420_8BIT;
+ 	attribs->format = attribs->format == DRM_FORMAT_P010 ?
 -- 
 2.56.1
 

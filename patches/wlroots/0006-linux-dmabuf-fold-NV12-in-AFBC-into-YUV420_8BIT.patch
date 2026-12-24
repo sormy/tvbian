@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Artem Butusov <art.sormy@gmail.com>
 Date: Mon, 23 Nov 2026 00:00:00 +0000
-Subject: [PATCH] linux-dmabuf: fold NV12 in AFBC into YUV420_8BIT
+Subject: [PATCH] linux-dmabuf: fold NV12 and P010 in AFBC into YUV420_*BIT
 
 Arm's AFBC stores 4:2:0 video in one plane, which DRM names
 DRM_FORMAT_YUV420_8BIT. A client knowing only NV12, as Chromium does for
@@ -9,7 +9,8 @@ a VA-API decoder's exported surface, sends an AFBC picture as NV12 with
 a second plane, and a display engine that lists YUV420_8BIT under AFBC
 (Rockchip's VOP2 Cluster windows on mainline) has no plane for it.
 
-Take NV12 with an AFBC modifier as YUV420_8BIT, its first plane alone.
+Take NV12 with an AFBC modifier as YUV420_8BIT, and P010 as YUV420_10BIT,
+their first plane alone.
 YUV420_8BIT, YUV420_10BIT and NV15, 4:2:0 without alpha, join the opaque
 formats, or the picture counts as translucent and stays off the planes.
 ---
@@ -27,7 +28,7 @@ formats, or the picture counts as translucent and stays off the planes.
  static const size_t pixel_format_info_size =
 --- a/types/wlr_linux_dmabuf_v1.c
 +++ b/types/wlr_linux_dmabuf_v1.c
-@@ -226,6 +226,28 @@
+@@ -226,6 +226,30 @@
  	return true;
  }
  
@@ -37,10 +38,11 @@ formats, or the picture counts as translucent and stays off the planes.
 +		DRM_FORMAT_MOD_ARM_CODE(DRM_FORMAT_MOD_ARM_TYPE_AFBC, 0);
 +}
 +
-+/* Arm's AFBC holds 4:2:0 in one plane, as YUV420_8BIT; a client that knows only
-+ * NV12, such as a video decoder's exported surface, lists a second plane too. */
-+static void fold_afbc_nv12(struct wlr_dmabuf_attributes *attribs) {
-+	if (attribs->format != DRM_FORMAT_NV12 || !is_arm_afbc(attribs->modifier)) {
++/* Arm's AFBC holds 4:2:0 in one plane, as YUV420_8BIT or YUV420_10BIT; a client that
++ * knows only NV12 and P010, as for a video decoder's surface, lists a second plane too. */
++static void fold_afbc(struct wlr_dmabuf_attributes *attribs) {
++	if ((attribs->format != DRM_FORMAT_NV12 && attribs->format != DRM_FORMAT_P010) ||
++			!is_arm_afbc(attribs->modifier)) {
 +		return;
 +	}
 +	for (int i = 1; i < attribs->n_planes; i++) {
@@ -50,17 +52,18 @@ formats, or the picture counts as translucent and stays off the planes.
 +		attribs->offset[i] = 0;
 +	}
 +	attribs->n_planes = 1;
-+	attribs->format = DRM_FORMAT_YUV420_8BIT;
++	attribs->format = attribs->format == DRM_FORMAT_P010 ?
++		DRM_FORMAT_YUV420_10BIT : DRM_FORMAT_YUV420_8BIT;
 +}
 +
  static void params_create_common(struct wl_resource *params_resource,
  		uint32_t buffer_id, int32_t width, int32_t height, uint32_t format,
  		uint32_t flags) {
-@@ -286,6 +308,7 @@
+@@ -286,6 +310,7 @@
  	attribs.width = width;
  	attribs.height = height;
  	attribs.format = format;
-+	fold_afbc_nv12(&attribs);
++	fold_afbc(&attribs);
  
  	if (width < 1 || height < 1) {
  		wl_resource_post_error(params_resource,

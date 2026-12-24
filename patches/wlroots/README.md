@@ -13,7 +13,7 @@ change, so the budget costs little. `packages/desktop/wlroots` rebuilds Debian's
 | `0003` | libliftoff's allocation timeout from the environment                        | not sent                       |
 | `0004` | output layers can stack under the composited output                         | not sent                       |
 | `0005` | a client buffer the renderer cannot sample is kept, for a plane to scan out | not sent                       |
-| `0006` | NV12 in AFBC taken as YUV420_8BIT, one plane                                | experiment                     |
+| `0006` | NV12 and P010 in AFBC taken as YUV420_8BIT and _10BIT, one plane            | experiment                     |
 | `0007` | a synchronized subsurface's damage scaled by its viewport                   | master, `fba00c4a`, backported |
 | `0008` | each GLES2 draw scissored to the region it covers                           | not sent                       |
 | `0009` | a commit of output layers alone made non-blocking                           | not sent                       |
@@ -27,9 +27,9 @@ change, so the budget costs little. `packages/desktop/wlroots` rebuilds Debian's
 it: without it wlroots drops the buffer at commit, and the surface keeps its previous one. A texture
 holds its buffer until it is no longer shown, so `0005` holds one it keeps without a texture as
 long: else the client has it back at commit and decodes into the picture on screen. `0006` lets
-Chromium's AFBC video, which it can only call NV12, reach mainline VOP2's Cluster0, which reads AFBC
-4:2:0 only as `YUV420_8BIT`; an experiment while AFBC is tried end to end. It also counts the AFBC
-formats and NV15 as opaque: a video thought translucent stays off the planes.
+Chromium's AFBC video, which it can only call NV12 or P010, reach mainline VOP2's Cluster0, which
+reads AFBC 4:2:0 only as `YUV420_8BIT` or `_10BIT`; an experiment while AFBC is tried end to end. It
+also counts the AFBC formats and NV15 as opaque: a video thought translucent stays off the planes.
 
 `0007` is Kenny Levinsen's, authorship and message kept. A synchronized subsurface's commit is
 cached with only what it changed, so its damage was converted without the viewport set earlier: a
