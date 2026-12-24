@@ -90,11 +90,14 @@ The order to a desk worth announcing, each step done before the next:
       resets that day under a test build were its own memory leak, 230 MB a second, never committed;
       one more, about 11:13 with nothing playing, is not explained. Closed by a night of the same
       rounds.
-- [ ] **The RK3528's display recovers from a page fault** (Low): once on the 3518D, as a 4K video
-      changed between linear and AFBC, the display's IOMMU faulted at an address outside every
-      buffer on screen; the display then underran some 90,000 times a second until labwc was
-      restarted (released 6.1.172, Chromium and VA driver of ours unshipped, 2026-12-23). The cause
-      is not known. Next: the same change 8 times with that build and 8 with the committed one.
+- [ ] **A 4K video changing layout never faults the RK3528's display** (High): twice within 10
+      minutes on the 3518D, as a video in Chromium changed between linear and AFBC, the display's
+      IOMMU faulted on a page unmapped since, a freed buffer's. The display underruns from then on
+      and the IOMMU can't be detached, so only a reboot helps (released 6.1.172, Chromium and VA
+      driver of ours unshipped, 2026-12-23). Which buffer it was is not known, nor whether the
+      committed build does it too. Next: the address ranges of the buffers logged at export and
+      free; the same change 8 times on each build. The kernel's recovery is an item on the RK35xx
+      page.
 - [ ] **A stream's or a player's first question answered in 10 bits on mainline** (Low): `rkvdec`
       still names P010 for a surface with no picture yet, so mpv would narrow 10-bit video there.
 - [ ] **10-bit 4K in Chromium at full rate, in 10 bits** (High): 57 to 59 a second in `YU10` on the
