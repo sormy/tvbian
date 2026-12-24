@@ -3673,3 +3673,53 @@ in `build/tmp/desktop/m20/load18/`.
 - Committed: `8645a9e6` the translator, `9b3f62dd` the tree (HEAD regenerates its `board.dtb` byte
   for byte, b2b6bd1a), `c2821402` lima's patch in `common/`, `d9a92b97` meson64's governor and
   energy model. Next: the default and `PSTORE_CONSOLE`, built with `0104`, booted.
+
+## 2026-12-23 — VP9's shown copies wait, a drain's lost last picture, and FFmpeg's held packet
+
+All runs by tvbian-desktop on the M20, 618e (6.18.71 with `meson-codecs/0103`), entered by
+`kexec_once.py`.
+
+**Shown copies.** eight-ins (887 pictures, 287 a hidden frame's second show) gave 832 and 826. The
+aligned runs listed each missing picture: 43 and 51 lost, every one a second show, none a first
+show, no wrong picture. The suspect held: `codec_vp9_show_existing_frame()` drops a copy without a
+word when no CAPTURE buffer is free. `0104` waits there as `0103` does for a new frame; it is in
+618f. eight-once (each hidden frame shown once, as the VA driver sends) gave 287 of 287 right in 5.
+
+**Other take-buffer sites, read:** H.264 multi-instance parks its picture on `-ENOBUFS`; HEVC on
+GXLX2, G12 and SM1 starts a job only with a free buffer. Two HEVC gaps by reading are Low todos:
+GXBB's stream mode aborts, and a resolution change sends no LAST with every buffer held.
+
+**A drain's lost last picture.** eight-once in full: 3 of 19 runs end at 599 of 600, LAST empty
+about 1.1 s after the last activity; 0 of 48 short runs.
+
+- Wrong turn: I read it as the last header waiting for a CAPTURE buffer at STOP, skipped by
+  `codec_vp9_capture_work()` once `should_stop` is set, and wrote `0105` to let it resume while the
+  EOS is queued. The todo said "cause measured" (86fff613) before any run had tested it.
+- The record refuted it. With the "waits for a CAPTURE buffer" line on, the losing run's last four
+  waits each resumed when a buffer came back, and delivered pictures 595 to 598. Picture 599 never
+  waited, though buffers 10, 9, 6 and 3 were free from 4168.774 on. Provoked short runs (100
+  packets, STOP straight after, the client idle 1.5 s or one picture each 150 ms) lost none, 16 to
+  28 pictures owed at STOP.
+- `should_stop`, read again: STOP only sets `draining` (`vdec.c:1536`). `vdec_m2m_finish_drain()`
+  sets `should_stop` once the job is idle and no source buffer is ready, so after every packet is
+  written. The waits I blamed come before it.
+- The six waits after STOP are one cause: `codec_vp9_take_capture()` skips a returned buffer VP9
+  still references, so each one queued back woke the header and found nothing it could use.
+- 1.1 s matches the drain's EOS wait: `vdec_wait_eos_decoded()` gives up after
+  `VDEC_INACTIVE_TIMEOUT_MS`, 1000 ms without the FIFO level falling, then `flush_output` sends an
+  empty LAST when nothing is owed.
+- `0105` stays out: the hole is in the source, but nothing we have fails for want of it.
+- `0106`, in 618f: a `dev_dbg` "EOS not decoded: VIFIFO level %u, no progress in %d ms" where that
+  wait gives up. `0107` (`@debug`, kept for later): the decoder's status, stream pointers, bytes
+  taken and the codec's header, park and wait state as the drain ends.
+- Cause unknown; a Low todo, closed by 40 full runs without a loss.
+
+**FFmpeg's held packet.** `0080`, first form: with the input queue full and a packet held, `v4l2m2m`
+waited for a frame without bound, as `0009`'s bounded wait otherwise made send and receive both say
+`EAGAIN` and ffmpeg stop with "Internal bug". The coordinator read the cost: a player that holds
+every frame and joins its decoding thread before freeing them would hang for good, `0009`'s own
+case. Second form, built for 7.1 and 9: packets queue inside the wrapper while one waits for room,
+so send always has room and receive keeps `0009`'s 100 ms bound; a flush drops them. 7.1 needs its
+own copy of the patch, for one context line in `v4l2_m2m.c`. A small client
+(`build/tmp/vp9-b/hold/`) holds every DRM PRIME frame, then stops or pauses; it waits for the box,
+to show the hang on the first form and none on the second.
