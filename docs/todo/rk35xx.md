@@ -221,16 +221,22 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       no "wider than its line buffer" line came with `drm.debug=0x4` (2026-12-23), though the config
       routes DRM debug outside dynamic debug. Next: `cat /sys/module/drm/parameters/debug` and the
       refusing commit with the plane check's other debug lines in `dmesg`.
-- [ ] **Unbinding the RK3528's crypto engine oopses 6.1**: on the HK1, 6.1.172 built 2026-12-19,
-      `echo ffc40000.crypto > /sys/bus/platform/drivers/rk-crypto/unbind` oopsed the kernel
-      (2026-12-19), which then failed to kexec. Next: the oops's trace, from the same unbind.
+- [ ] **Unbinding the RK3528's crypto engine oopses 6.1, as rk-crypto unregisters algorithms it
+      never registered**: on the HK1, 6.1.172-12 (2026-12-24), the unbind writes through NULL in
+      `__list_del_entry` from `crypto_unregister_ahash` in `rk_crypto_remove_wrap`, and a reboot
+      after it hangs in shutdown. `rk_crypto_unregister()` ignores the `valid_flag`
+      `rk_crypto_register()` sets only on what it registered, and never unregisters AEAD. The fix,
+      `patches/linux-vendor-rockchip/crypto-rockchip-unregister-only-the-registered-algorithms.patch`,
+      is not yet built or in the series. Next: 6.1 built with it; then the unbind and a rebind on
+      the HK1.
 
-- [ ] **The RK3528's GPU stops at 700 MHz on 6.1, its glmark2 score doubled**: on the R69-1,
-      6.1.172-12 with the tree that clocks the GPU core by SCMI (2026-12-19 regression), devfreq
-      offers 700 and 800 MHz but the performance governor gets 700, while `clk_summary` shows
-      `scmi_clk_gpu` at 300 MHz; glmark2 went from 55 (2026-11-27) to 111. Which clock the GPU runs
-      at, then and now, is not measured. Next: the GPU's rate read from the CRU and SCMI at each
-      devfreq step, against the factory kernel's.
+- [ ] **A GPU rate chosen while the RK3528's GPU sleeps is lost at its power-up**: on 6.1 and 6.12,
+      `performance` and `userspace` 800 chosen while the GPU is runtime-suspended render at 700 MHz
+      (R69-1, 2026-12-19 regression); chosen under load, 700 and 800 apply, read from the firmware's
+      `scmi_clk_gpu` (2026-12-24). The GPU reaches 800 MHz. lima's runtime resume calls
+      `devfreq_resume_device`, which restores the rate saved at suspend, the reading from the
+      source, not yet probed. Next: the rate devfreq sets at a resume after a choice made while
+      suspended.
 
 - [ ] **`linux-vendor-rockchip/mmc-dw-mmc-rockchip-per-host-inherit.patch`, in a series or gone**:
       no kernel's series has named it since series exist (2026-12-16); it came in with the August
