@@ -3245,5 +3245,7 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
 - v18 keeps v14's node labels (`pd_npu`, `rknn_core_0`/`_1`, `rknn_mmu_0`/`_1`), so the armsom-cm5,
   lckfb-tspi-3m and rock-4d trees reference them unchanged.
 - The whole series on a fresh 7.3.11 applies without a failure, and its tree is the same as the one
-  built mail by mail. Export `build/tmp/npu-j/repo`; not built yet. `rk3588-npu-dvfs-v2` and the
-  `rocket-rk356x` chain stay out of the series.
+  built mail by mail. Export `build/tmp/npu-j/repo`, built by `./build.sh kernel rk35xx-next2`:
+  exit 0. `rocket.ko` carries the `rockchip,rk3576-rknn-core` alias, and `rk3576-rock-4d.dtb`
+  enables `npu@27700000` with its six clocks and `npu-supply`. Not yet booted on the 3518.
+  `rk3588-npu-dvfs-v2` and the `rocket-rk356x` chain stay out of the series.
