@@ -3577,3 +3577,56 @@ the vendor `power-model`'s value) was built (6.1.172, vmlinuz sha256 `62c44c75�
   after `drm-lima-devfreq-rockchip-opp`. The next build carries it, from `build/tmp/thermal-rk`.
 - Next, on that build by `kexec_once.py --kernel= --tree=`: `energy_model` lists `ff700000.gpu`
   beside cpu0; load b for 600 s under step_wise, then `power_allocator`, from one start temperature.
+
+## 2026-12-24 — step_wise against power_allocator on 6.1.172, by load b
+
+On the box, by `kexec_once.py --kernel= --tree=` from released 6.1.172-12: the `rk35xx` test build
+from `build/tmp/thermal-rk` (`31f01ba`: `power_allocator` the default, step_wise still built, lima's
+energy model; vmlinuz sha256 `62c44c75…`) and HEAD's regenerated tree (md5 `ccb95f03…`, the GPU's
+`dynamic-power-coefficient = <724>`). Nothing installed. Lima swapped in the running kernel:
+`systemctl stop greetd`, `rmmod lima`, `insmod /var/tmp/th/lima.ko`, `systemctl start greetd`.
+`tvbian-desktop`'s driver, labwc, Chromium patch and held Mesa on in every run.
+
+| Check                       | Value                                                      |
+| --------------------------- | ---------------------------------------------------------- |
+| `thermal_zone0` at boot     | `power_allocator`, no hand write                           |
+| lima                        | srcversion `559FFDBD…`, build-id `4c4f2c73…`               |
+| `energy_model`              | cpu0: 1200 MHz 143 mW, 1416 169; GPU: 700 MHz 411, 800 469 |
+| Zone                        | switch-on 95 °C, control 110, critical 120; 638 mW         |
+| Cooling devices on the zone | `cpufreq-cpu0`, `devfreq-ff700000.gpu`, both at 110 °C     |
+
+The kernel marks the CPU's 1200 MHz and the GPU's 700 MHz inefficient: each runs at its OPP table's
+one voltage.
+
+Load b: `glowpage.html` with a looped VP9 1080p60 clip full screen in Chromium
+(`VaapiVideoDecoder`), `stress-ng --cpu 1 --cpu-load 70`; 600 s from at most 55 °C.
+
+| Run               | Start   | From 120 s | Over 90 °C | Peak    | Clocks from 120 s     | Shown a second |
+| ----------------- | ------- | ---------- | ---------- | ------- | --------------------- | -------------- |
+| step_wise         | 54.9 °C | 76-91 °C   | 160        | 91.6 °C | CPU 1416, GPU 800 MHz | 13.1           |
+| `power_allocator` | 55.5 °C | 77-94 °C   | 1,318      | 94.5 °C | CPU 1416, GPU 800 MHz | 13.0           |
+
+- Neither run reaches the 95 °C switch-on, so neither governor acted: same clocks, same frames, no
+  `thermal_power_allocator` trace. The rate is the box's own at this page, 12 a second even cool.
+
+Then every core: the same page with `stress-ng --cpu 4`, 600 s, `hot.py` ending the load at 100 °C.
+
+| Run               | Start   | Peak by minute 0-5 (°C)             | Load ended | Clocks     | Shown a second |
+| ----------------- | ------- | ----------------------------------- | ---------- | ---------- | -------------- |
+| step_wise         | 55.5 °C | 78.8, 86.1, 90.5, 94.5, 98.3, 100.5 | at 338 s   | full, 100% | 12.5           |
+| `power_allocator` | 56.1 °C | 79.4, 86.1, 91.1, 94.5, 98.3, 100.5 | at 340 s   | full, 100% | 12.4           |
+
+- Both governors let the box pass 100 °C alike. step_wise binds its devices at the 110 °C trip
+  alone. `power_allocator`'s trace has both actors and grants each its maximum, CPU 672 mW and GPU
+  469 mW, 1141 in all, at 95.2 °C: its control point is the 110 °C trip, 14.8 °C above, so the
+  budget, 638 mW plus 43 a degree, exceeds what both draw.
+- So on this tree the default changes nothing below 100 °C. The vendor's own trips, 95 and 110 °C,
+  decide that, not the governor.
+- The GPU's requested power reads 0 under the page (`req_power={0x299,0x0}`), so a throttling budget
+  would give it only what is left. Unknown why: lima's devfreq busy time, next to read.
+- Back after a real reboot: `#12` released, no `tvb.trial`, lima's build-id `b6346307…`,
+  `step_wise`, `energy_model` cpu0 alone; `/var/tmp/th` and `/var/tmp/ytl` removed.
+- Wrong turns. The first try's Chromium never answered DevTools: after the kexec `HDMI-A-1` was
+  `disconnected`, so labwc had no output. Forced on with `edid-boe-2256x1504.bin` in debugfs
+  `edid_override`, it plays. swayidle locks the desktop after 900 s idle, which `desktop_session()`
+  reads as no desktop: stopped by `pkill -x swayidle` for the window.
