@@ -131,12 +131,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
-- [ ] **tvb-edge's RK35xx thermal zones lose `power_allocator`**: the merged kernel defaults to
-      `step_wise`, where rk35xx-next2 defaults to `power_allocator`, because `power_allocator`
-      leaves a cooling device without an energy model uncooled. It can default to `power_allocator`
-      once every family's trees give each cooled device a `dynamic-power-coefficient`, as `meson64`,
-      `sunxi64` and `rk35xx` will by their own defaults: the M20's CPU and GPU, the H616's GPU and
-      the RK3528's GPU, under test.
 - [ ] **`display.py` on 6.1.172 passes on the RK3528**: the M2 Plus, 2026-12-18, connector off, 194
       passed and 15 failed. Untracked: AFBC on plane 124 rotated 90 or 270 puts the quadrants in the
       wrong places (cropped or not); `writeback-self-timed` refused (errno 22) with no screen;
@@ -227,7 +221,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **lima's requested power reads 0 under load on Rockchip's 6.1**: on the 3518D, with lima's
       energy model, `power_allocator`'s trace shows the GPU's `req_power` 0 while a VP9 page plays
       at 800 MHz (2026-12-24), so a throttling budget would give the GPU only what the CPU leaves.
-      Next: lima's devfreq busy time (`trans_stat`, `load`) under the same page.
+      Held on it, to land as one set: lima's energy model on 6.1, rk35xx's `power_allocator` default
+      and `CONFIG_THERMAL_GOV_STEP_WISE=y` (`build/tmp/thermal-rk`), once a run past 110 °C shows
+      both actors budgeted. Next: lima's devfreq busy time (`trans_stat`, `load`) under the same
+      page.
 - [ ] **The M2 Plus at 102 °C in a YouTube play**: 2160p60 in its window on 3840x2160, the released
       6.1.172 with the bundle (2026-12-23), lima about 80% busy. Its zone throttles at 110 °C and
       its 30-minute combined soak holds 100 to 105 °C, so nothing is cut yet. Next: that play for 30
