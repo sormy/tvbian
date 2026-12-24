@@ -1256,3 +1256,20 @@
 - The M20 (6.18.71), where Chromium gets no compressed pictures and the rule never acts, by the
   page's clock, 36 starts each with these packages and those before: later than 2 s 7 and 7, the
   longest stand still 1.4 and 1.5 s.
+
+## 2026-12-24: HEVC 4K30 by MSE stops at 8 s on the boxes with 2 GB
+
+- `browser.py`'s five `hevc-4k30.mse` cases on the 3518D (6.1.172) and the H313: clock 0.61 to 0.63,
+  9 pictures decoded a second, one wait of 3.7 to 3.9 s. From a file they play at 30; the M2 Plus,
+  with 4 GB, plays them by MSE too.
+- Wrong turn: the restart that changes a video's layout. With `TVB_VA_RESTARTS=0` it stalls alike,
+  the plane stays in AFBC through the stall, and packages from before the rule stall on the H313.
+- A page that logs its feeding (3518D): from 31 MB fed on `appendBuffer` throws
+  `QuotaExceededError`. The buffered range, whole until then, splits at the next key frame, 7.97 and
+  8.07 s; picture 235, the last before the gap, is the last decoded.
+- The clip has open groups: 3 pictures shown before each later key frame follow it in the stream
+  (`RASL` after a `CRA`), and are lost where a range begins at it. H.264 4K30 has none: refused 21
+  times, it plays all 600 pictures.
+- `--mse-video-buffer-size-limit-mb=80`: 599 pictures decoded, none refused, one range. With 30 it
+  stops at picture 235 as without the switch.
+- Not measured: why HEVC 4K60, with a gap of 3 pictures too, 0.05 s, does not stop.
