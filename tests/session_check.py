@@ -195,6 +195,10 @@ DEPTH_PARTS = {
     "upright-8bit.m4s": 'video/mp4; codecs="hvc1.1.6.L123.B0"',
     "mirrored-10bit.m4s": 'video/mp4; codecs="hvc1.2.4.L123.B0"',
 }
+DEPTH_PARTS_4K = {
+    "upright-8bit-4k.m4s": 'video/mp4; codecs="hvc1.1.6.L153.B0"',
+    "mirrored-10bit-4k.m4s": 'video/mp4; codecs="hvc1.2.4.L153.B0"',
+}
 DEPTH_CHANGES = ["8 bits", "10 bits", "8 bits", "10 bits", "8 bits"]
 PART_S = 4
 DEPTH_STYLES = {"page": "", "rotated": "transform:rotate(3deg)"}
@@ -885,13 +889,13 @@ def depth_shown(picture: Capture) -> str:
     return f"neither: {seen}"
 
 
-def depth_change(live: Live, clips: Path, name: str, style: str) -> Line:
+def depth_change(live: Live, clips: Path, parts_of: dict[str, str], name: str, style: str) -> Line:
     """A stream goes to 10 bits and back at one size: no picture of another part comes back in the
     frames the browser keeps across the change."""
     key = f"live.picture.depth-change.{name}"
     parts = [
         [kind, base64.b64encode((clips / part).read_bytes()).decode()]
-        for part, kind in DEPTH_PARTS.items()
+        for part, kind in parts_of.items()
     ]
     page = DEPTH_PAGE.replace("STYLE", style).replace("PARTS", json.dumps(parts))
     page = page.replace("CHANGES", str(len(DEPTH_CHANGES))).replace("PART_S", str(PART_S))
@@ -902,11 +906,16 @@ def depth_change(live: Live, clips: Path, name: str, style: str) -> Line:
         )
         if not started:
             return key, "failed: the stream never showed"
-        end = time.monotonic() + PART_S * len(DEPTH_CHANGES) + PICTURE_SETTLE_S
-        while time.monotonic() < end:
+        # a box may play the 10-bit parts slower than they last
+        give_up = time.monotonic() + 2 * PART_S * len(DEPTH_CHANGES)
+        changed = time.monotonic()
+        while time.monotonic() < give_up and (
+            len(shown) < len(DEPTH_CHANGES) or time.monotonic() - changed < PICTURE_SETTLE_S
+        ):
             picture = capture(live.display)
             if picture and (part := depth_shown(picture)) != (shown[-1] if shown else ""):
                 shown.append(part)
+                changed = time.monotonic()
     verdict = "pass" if shown == DEPTH_CHANGES else "failed"
     return key, f"{verdict}: {', then '.join(shown)}"
 
@@ -1055,7 +1064,8 @@ def live_picture(live: Live, clips: Path) -> Iterator[Line]:
                 yield from lines_pictures(live, clips / BANDS)
                 yield from browser_pictures(live, clips / QUADRANTS)
                 for name, style in DEPTH_STYLES.items():
-                    yield depth_change(live, clips, name, style)
+                    yield depth_change(live, clips, DEPTH_PARTS, name, style)
+                yield depth_change(live, clips, DEPTH_PARTS_4K, "4k", "")
                 yield layout_change_under_seeks(live, clips / BANDS)
                 yield ordinary_4k(live, clips / QUADRANTS_4K)
                 for name, style in DRAWN_STYLES.items():

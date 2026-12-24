@@ -187,7 +187,7 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   `$XDG_RUNTIME_DIR/tvb-screen-captured` exists, as labwc keeps it during a screen capture, a new
   decoder writes linear instead: the GPU composites a capture, and cannot read AFBC.
 - **A video no plane shows goes on linear**, for a client that starts another decoder where one
-  fails, `TVB_VA_RESTARTS=1`, set by `chromium-gles2`. It starts in AFBC, and three things change
+  fails, `TVB_VA_RESTARTS=1`, set by `chromium-gles2`. It starts in AFBC, and four things change
   that; a decoder's surfaces keep the layout it opened with.
   - **Its client draws it from the start**, turned, filtered or on a canvas: our Mesa refuses the
     picture as a texture and writes the process and the time to `tvb-video-drawn` in
@@ -199,6 +199,9 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   - **It loses its plane in mid-play** for half a second, by labwc's `tvb-video-shown` there, or
     labwc finds no plane that takes it in AFBC: linear from the next key frame.
   - **A plane shows it, linear, for 3 s:** AFBC again, from the next key frame.
+  - **Its target is the client's own memory**, as Chromium hands a new decoder the frames of the one
+    before at a change of codec or depth: refused at once, as AFBC goes only where the driver laid
+    it out, and Chromium takes new frames.
 
   Two videos of one size, one on a plane, are not told apart. A paused one stays black until it
   plays.

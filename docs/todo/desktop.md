@@ -124,9 +124,12 @@ The order to a desk worth announcing, each step done before the next:
       misreads the layouts of a plane of more than 32 formats: a new package, for the owner's word.
 - [ ] **A second video of the same size shows in Chromium** (Low): at 4K it stays blank while the
       first is on a plane (the 3518D, 2026-12-23).
-- [ ] **A 4K video that changes its codec or depth in one page shows no old pictures** (Medium): on
-      the 3518D HEVC to VP9 and 10 to 8 bits do, with the driver and browser from before 2026-12-23
-      too: AFBC pictures never reach the frames carried over from the decoder before.
+- [ ] **A 10-bit 4K video never shows a dark green moment** (Medium): in 4K60 that goes from 8 to 10
+      bits in one page the screen is green, all or half of it, in a 10-bit part or as it starts, in
+      1 to 2 plays of 3: memory nothing wrote (the 3518D, 6.1.172, 2026-12-24;
+      `live.picture.depth-change.4k`). Cause unknown. Chromium exports each surface before its first
+      decode. Next: whether the green picture's surface was ever delivered, by the driver's log; one
+      nothing wrote is never to be reported done.
 - [ ] **A rotated video whole at a change of depth on the H313** (Medium): pictures of the earlier
       part come back, 8 and 10 bits alternating 9 times for the 5 wanted, 3 of 3 (6.18.71, HEAD
       74da65a0, 2026-12-24).

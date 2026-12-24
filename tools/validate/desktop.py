@@ -73,6 +73,9 @@ KEY_FRAME_FAR_OFF = ["-g", "360"]
 # the quadrants again for a stream that changes its depth, the 10-bit part mirrored to tell it by
 UPRIGHT, MIRRORED = "upright-8bit.m4s", "mirrored-10bit.m4s"
 MIRRORED_FILTER = QUADRANTS_FILTER.replace("format=yuv420p", "hflip,format=yuv420p10le")
+# in 4K too, whose 8 bits a decoder writes as AFBC and its 10 may not
+UPRIGHT_4K, MIRRORED_4K = "upright-8bit-4k.m4s", "mirrored-10bit-4k.m4s"
+MIRRORED_4K_FILTER = QUADRANTS_4K_FILTER.replace("format=yuv420p", "hflip,format=yuv420p10le")
 SEGMENT = ["-t", "4", "-tag:v", "hvc1", "-f", "mp4"]
 SEGMENT += ["-movflags", "frag_keyframe+empty_moov+default_base_moof"]
 BT709 = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
@@ -87,6 +90,8 @@ def make_pictures() -> None:
         (QUADRANTS_4K, QUADRANTS_4K_FILTER, "hevc", KEY_FRAME_FAR_OFF),
         (UPRIGHT, QUADRANTS_FILTER, "hevc", SEGMENT),
         (MIRRORED, MIRRORED_FILTER, "hevc10", SEGMENT),
+        (UPRIGHT_4K, QUADRANTS_4K_FILTER, "hevc", SEGMENT),
+        (MIRRORED_4K, MIRRORED_4K_FILTER, "hevc10", SEGMENT),
     ):
         path = CLIPS / name
         if path.exists():

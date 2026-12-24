@@ -604,6 +604,13 @@ static bool gives_way(struct context *c)
     return true;
 }
 
+/* Chromium hands the frames of the decoder before to the next, as memory of its own: AFBC goes only
+ * where the driver laid it out, and the frame would show its old picture */
+static bool cannot_fill(const struct context *c, const struct surface *target)
+{
+    return c->compressed && target->backing && target->backing->imported;
+}
+
 static VAStatus decode_end_picture(struct driver *drv, struct context *c)
 {
     if (gives_way(c))
@@ -612,6 +619,8 @@ static VAStatus decode_end_picture(struct driver *drv, struct context *c)
     struct packet_info info = { 0 };
     if (!s)
         return VA_STATUS_ERROR_INVALID_SURFACE;
+    if (cannot_fill(c, s))
+        return VA_STATUS_ERROR_DECODING_ERROR;
     picture_capture_end(c->capture, c->config->offer->profile);
     VAStatus scaling = apply_scaling(drv, c, s);
     if (scaling != VA_STATUS_SUCCESS)

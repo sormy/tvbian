@@ -1548,3 +1548,19 @@ Chromium in one layout from its start on the 3840x2160 desktop, 14 s, shown a se
   then on a plane, where more pictures come too late.
 - At 640 wide AFBC underruns 5,300 to 6,700 times a second, as this kernel lacks the read-rate
   limit; otherwise neither layout underran.
+
+## 2026-12-24: old pictures after a change of depth or codec
+
+- The 3518D (6.1.172), one element whose stream goes HEVC 8, 10, 8, 10, 8 bits at 4K: after 10 to 8
+  bits single 10-bit pictures came back, seconds later still. HEVC to VP9: the last HEVC picture
+  twice, for 1 to 2.5 s. Turned, and so drawn by the GPU in linear, none.
+- Logged per surface: Chromium keeps its frames across the change and hands their memory to the new
+  decoder as imported buffers, 6 of 10-bit linear into HEVC, 12 of HEVC's AFBC into VP9, told as
+  linear. A decoder that writes AFBC did so into spare memory, and the driver reported the picture
+  done: the frame shown never got it.
+- Such a target is refused now. Chromium goes on with another decoder and frames of its own, from
+  the ones it saved: 8, 10, 8, 10, 8 and one change to VP9, 3 of 3 each, each 8-bit part on its
+  plane in AFBC again. Turned, neither part shows for 0.8 to 1.4 s at a change back to 8 bits.
+- The check at 1080p never met it, as 1080p is linear there. In 4K60 it fails 3 of 3 without this
+  and shows no old picture with it, yet passed 1 of 3: dark green moments, seen before too, are
+  another fault (`docs/todo/desktop.md`).
