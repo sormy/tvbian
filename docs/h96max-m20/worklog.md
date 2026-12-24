@@ -3611,3 +3611,31 @@ trips; the half gains are what trips 20 °C apart would derive.
 - **FFmpeg's stop reaches a player:** Fuseamp decodes through `*_v4l2m2m` on the M20, and every
   decode path we ship plays what the VA driver plays, so the wrapper's `EAGAIN` on both queues is
   High, fixed in both FFmpegs.
+
+## 2026-12-24 — writeback at a 64x1 window and at the whole frame
+
+Test kernel 7.3.11 with `wb-1` to `wb-8` and `CONFIG_PSTORE_CONSOLE=y`, entered by
+`kexec_once.py --kernel= --tree=` (the tree adds VDIN1's interrupt) from 6.18.70, the desktop
+stopped, `display.py --no-ladder`, 02:08 to 02:13 UTC.
+
+| VDIN1's write window            | Seen                                                          |
+| ------------------------------- | ------------------------------------------------------------- |
+| 64x1 (`wb_width=64 wb_lines=1`) | no reset; 20 s of commits, `meson-vdin1` 750 interrupts, rc 0 |
+| 1920x1080                       | reset within ms of the first `wb: input on`                   |
+
+- **The reset follows the size written**, not the input switch: both runs set the same input, the
+  same canvases (luma pitch 1920, 1080 lines; chroma 540) and the same `WR_CTRL` `88c42704`.
+- **ramoops now keeps the log across the reset**: `console-ramoops-0` (02:12) ends at
+  `wb: input on`, nothing after it. `dmesg-ramoops-0` is from 13:55 the day before: no oops or
+  panic, so the kernel saw nothing, as a bus hang or a hardware reset would leave it.
+- **No reserved region of the tree** overlaps the buffer, 0x60500000 to 0x607f7600.
+- **Read since, in the vendor's `vdin_ctl.c`, all matching the draft**: the canvas is the buffer's
+  size; `WR_CTRL2` bit 8 is written 0 on GXL by both (the vendor names it "discard data before line
+  fifo"; its reset path uses the same bit as VDIN1's `VCP_WR_EN`); the VPU write arbiter's request
+  enable `VPU_WRARB_REQEN_SLV_L1C2` (0x27af) the vendor only assumes is 0x3, never writes on a
+  normal start.
+- Not shown: whether the 64x1 window wrote memory at all. The run kept only the last lines of
+  `display.py`.
+- Next: one boot stepping the window 64x64, 1920x1, 64x1080, 1920x64, 1920x540, 1920x1080, each size
+  logged to `/dev/kmsg` and synced before its writes, with `display.py --only writeback_stream`'s
+  whole output.
