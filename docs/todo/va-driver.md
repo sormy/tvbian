@@ -45,9 +45,6 @@ Highest first: a tier, then its items in order of reach.
       kernel decodes such streams whole and right since `meson-codecs/0103` (6.18.71, 2026-12-23, by
       a V4L2 client of our own). Our driver has yet to send a show-existing header after each hidden
       frame, so that a client gets its picture. In work.
-- [ ] **FFmpeg's `v4l2m2m` waits where a decoder is full both ways** (Low): it ends such a VP9
-      stream with "Internal bug", as neither queue has room for a moment (the M20, 618e's kernel,
-      2026-12-23). No player of ours uses it; a patch upstream can take.
 - [ ] **`va.damage.mpeg2` holds under load** (Low): one decode gave fewer pictures than software,
       once in two runs of the host suite on 2026-12-23, on a very busy Mac.
 - [ ] **An ordinary 4K VP9 play keeps its references on the M20** (Medium): with each picture synced
