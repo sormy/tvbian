@@ -284,6 +284,8 @@ on a box, and say when it's free. A box vanishing mid-run looks like a hang to t
   👤 item on its todo page. A timed ask (a button held through a reboot) starts only when the person
   says they're ready.
 - **A question blocks only its own item**; everything else goes on.
+- **Ask once.** A question the owner has answered is not asked again, in any wording; work on from
+  the answer.
 
 ### Testing
 
