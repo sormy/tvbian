@@ -333,23 +333,24 @@ static void sync_objects(const struct engine_picture *p, uint64_t flags)
 int pixels_from_engine(const struct engine_picture *p, unsigned x, unsigned y,
                        const struct nv12_planes *dst)
 {
-    void *maps[PICTURE_PLANES] = { 0 };
+    const uint8_t *maps[PICTURE_PLANES] = { 0 };
     struct source s = { 0 };
     int ret = layout_of_drm(p->drm_format, &s.layout);
 
     if (!ret && p->modifier != DRM_FORMAT_MOD_LINEAR && p->modifier != DRM_FORMAT_MOD_INVALID)
         ret = -ENOSYS;
     for (unsigned i = 0; !ret && i < p->num_objects; i++) {
-        maps[i] = mmap(NULL, p->sizes[i], PROT_READ, MAP_SHARED, p->fds[i], 0);
-        if (maps[i] == MAP_FAILED) {
-            maps[i] = NULL;
+        void *map = p->maps[i] ? (void *)p->maps[i]
+                               : mmap(NULL, p->sizes[i], PROT_READ, MAP_SHARED, p->fds[i], 0);
+        if (map == MAP_FAILED)
             ret = -errno;
-        }
+        else
+            maps[i] = map;
     }
     if (!ret) {
         unsigned planes = s.layout == LAYOUT_I420 ? PICTURE_PLANES : PICTURE_PLANES - 1;
         for (unsigned plane = 0; plane < planes; plane++) {
-            s.data[plane] = (const uint8_t *)maps[p->plane_object[plane]] + p->plane_offset[plane];
+            s.data[plane] = maps[p->plane_object[plane]] + p->plane_offset[plane];
             s.pitch[plane] = p->plane_pitch[plane];
         }
         sync_objects(p, DMA_BUF_SYNC_START);
@@ -357,8 +358,8 @@ int pixels_from_engine(const struct engine_picture *p, unsigned x, unsigned y,
         sync_objects(p, DMA_BUF_SYNC_END);
     }
     for (unsigned i = 0; i < p->num_objects; i++)
-        if (maps[i])
-            munmap(maps[i], p->sizes[i]);
+        if (maps[i] && !p->maps[i])
+            munmap((void *)maps[i], p->sizes[i]);
     return ret;
 }
 

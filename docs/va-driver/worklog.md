@@ -1564,3 +1564,20 @@ Chromium in one layout from its start on the 3840x2160 desktop, 14 s, shown a se
 - The check at 1080p never met it, as 1080p is linear there. In 4K60 it fails 3 of 3 without this
   and shows no old picture with it, yet passed 1 of 3: dark green moments, seen before too, are
   another fault (`docs/todo/desktop.md`).
+
+## 2026-12-24: the copy into a client's own memory, a tenth cheaper
+
+- Chromium keeps the first export of a surface, so on the M20 each decoded picture is copied into
+  it. On YouTube's page that thread of the GPU process took 32 CPU seconds a load, two thirds of it
+  this copy.
+- A 720p picture, by `perf` on 6.18.71: the reads of the decoder's uncached buffer 34 %, the caches
+  of the client's memory cleaned and invalidated 15 %, the decoder's buffer mapped and unmapped each
+  time about 14 %.
+- The decoder's own mapping is read now, and memory that is overwritten whole is no longer
+  invalidated first: 5.24 ms a picture against 5.79, three pairs of 30 s in Chromium. Merged with
+  `afef68b5`: 4.98 against 5.93, one pair.
+- Every picture as software's: three VP9 clips, HEVC 4K and H.264 1080p (313 to 900 each). Chromium
+  sent to 25 places: VP9 right 25 times, H.264 24, the last place wrong with the driver before too.
+- Tried and dropped: the decoder's buffers mapped cached (`V4L2_MEMORY_FLAG_NON_COHERENT`), 1 to 2
+  %.
+- Left: the copy itself, by decoding into the client's memory.

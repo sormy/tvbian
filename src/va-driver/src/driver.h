@@ -153,6 +153,8 @@ struct engine_picture {
     unsigned num_objects;
     int fds[PICTURE_PLANES];
     size_t sizes[PICTURE_PLANES];
+    /* mapped by the engine for as long as it lends the picture; NULL where it maps none */
+    const uint8_t *maps[PICTURE_PLANES];
     unsigned plane_object[PICTURE_PLANES];
     unsigned plane_offset[PICTURE_PLANES];
     unsigned plane_pitch[PICTURE_PLANES];

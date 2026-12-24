@@ -104,6 +104,13 @@ static void sync_backing(const struct backing *b, uint64_t flags)
     ioctl(b->fd, DMA_BUF_IOCTL_SYNC, &sync);
 }
 
+/* all of it written and none read: what the cache holds of it needs no invalidating before */
+static void sync_backing_written(const struct backing *b, uint64_t flags)
+{
+    struct dma_buf_sync sync = { .flags = flags | DMA_BUF_SYNC_WRITE };
+    ioctl(b->fd, DMA_BUF_IOCTL_SYNC, &sync);
+}
+
 static int memfd_alloc(size_t size)
 {
     int fd = memfd_create("tvb-va-surface", MFD_CLOEXEC);
@@ -228,9 +235,9 @@ static int copy_picture_to_backing(struct surface *s, const struct engine_pictur
         return 0;
     if (!dst.luma)
         return -ENOMEM;
-    sync_backing(s->backing, DMA_BUF_SYNC_START);
+    sync_backing_written(s->backing, DMA_BUF_SYNC_START);
     int ret = pixels_from_engine(picture, 0, 0, &dst);
-    sync_backing(s->backing, DMA_BUF_SYNC_END);
+    sync_backing_written(s->backing, DMA_BUF_SYNC_END);
     return ret;
 }
 
