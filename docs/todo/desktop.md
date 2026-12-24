@@ -124,12 +124,14 @@ The order to a desk worth announcing, each step done before the next:
       last 4 lines are in the buffer, which decides between the VA driver and Cedrus.
 - [ ] **`picture.ten-bit` judges the H313's own writeback** (Low): it stretches the range, a plain
       grey of 20 reads 4 (2026-12-24). The check should compare with greys captured the same way.
-- [ ] **10-bit 4K at full rate in Chromium on the H313** (High): right and on its plane since
-      `812628d5`, black before with Chromium's GPU process dying, but 10.2 shown a second in HEVC
-      and 3.0 in VP9 (6.18.70, 2026-12-23). By reading, the kernel is not what is missing: Cedrus
-      writes 10-bit pictures in AFBC and DE33 shows them; our driver gives Chromium linear ones, as
-      our Mesa can't import P010 in AFBC. In work: Mesa `0006` and wlroots `0006` with it, then the
-      driver, one set; then the engine's own rate in 10-bit AFBC.
+- [ ] **10-bit 4K at full rate in Chromium and mpv on the H313** (High): 2.5 to 10.5 shown a second
+      in Chromium, and mpv drops 265 and 316 of 600 at 4K60 (6.18.71, 2026-12-24). Memory is what
+      runs out, not the display, which never underruns: a linear 10-bit picture's buffer takes 42
+      MB, up to 208 of the decoder's allocations fail in a run and the box swaps. Compressed, with 0
+      failed, Chromium shows 42.6 to 49.1 at 4K60, short of 60 as in 8 bits, and 29.6 at 4K30, and
+      mpv drops none. Tested on the H313, waiting to land: Mesa `0003` and `0006`, wlroots `0006`
+      and `0013`, the VA driver, labwc `0007`. mpv's part also needs a one-line fix to libdrm, which
+      misreads the layouts of a plane of more than 32 formats: a new package, for the owner's word.
 - [ ] **A second video of the same size shows in Chromium** (Low): at 4K it stays blank while the
       first is on a plane (the 3518D, 2026-12-23).
 - [ ] **A 4K video that changes its codec or depth in one page shows no old pictures** (Medium): on
