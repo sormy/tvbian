@@ -1102,7 +1102,42 @@
 
 ## 2026-12-19 — the panel's clock on the kernel's TM16xx driver, seen
 
-- 👤 After the TM16xx migration test (6.1.172 with the in-tree driver and the empty
-  `tvb-tm16xx` stub, rebooted through U-Boot): the front panel shows the correct time. Only a
-  person can see that the segments form the right digits; the driver's `message` reads what was
-  sent, not what lit.
+- 👤 After the TM16xx migration test (6.1.172 with the in-tree driver and the empty `tvb-tm16xx`
+  stub, rebooted through U-Boot): the front panel shows the correct time. Only a person can see that
+  the segments form the right digits; the driver's `message` reads what was sent, not what lit.
+
+## 2026-12-24 — unbinding the crypto engine oopses 6.1: rk-crypto unregisters what it never registered
+
+Baseline: `linux-image-6.1.172-tvb-rk35xx` 6.1.172-12 (`#12`), up 1 day 6 h from a cold boot,
+nothing under test installed. The pstore's `dmesg-ramoops-0` (2026-12-20) is a sysrq crash on
+7.3.10, not this.
+
+- Box: `journalctl --flush`, `journalctl --sync` every 2 s, then
+  `echo ffc40000.crypto > /sys/bus/platform/drivers/rk-crypto/unbind`. The write never returned; the
+  box stayed up (log `build/logs/hk1-rbox-k8s/20261224-crypto-unbind.log`):
+
+  ```
+  Unable to handle kernel NULL pointer dereference at virtual address 0000000000000008
+  ESR = 0x96000044 (DABT, WnR = 1)
+  pc : __list_del_entry+0xc/0x18
+  lr : crypto_unregister_alg+0x70/0x118
+  x0 : 0000000000000000
+  Call trace: __list_del_entry ← crypto_unregister_ahash ← rk_crypto_remove_wrap ← platform_remove
+  ← device_release_driver_internal ← unbind_store
+  ```
+
+- Cause, from `drivers/crypto/rockchip/rkcrypto/rk_crypto_core.c` on Rockchip's `develop-6.1` (last
+  change 5ee8042fb5a7, 2026-06-03): `rk_crypto_register()` skips each algorithm `hw_is_algo_valid()`
+  rejects and sets `valid_flag` only on those it registers; `rk_crypto_unregister()` ignores
+  `valid_flag` and unregisters every matched algorithm. A hash never registered has a zeroed
+  `cra_list`, so `list_del` writes `next->prev` at `0x8`: the fault address, with `next` (x0) NULL.
+  The same function never unregisters AEAD algorithms, and the register error path has the same
+  missing check.
+- Fix written, not yet built or in a series:
+  `patches/linux-vendor-rockchip/crypto-rockchip-unregister-only-the-registered-algorithms.patch`,
+  one `rk_crypto_unregister_algs()` for both paths that unregisters only what `valid_flag` marks,
+  AEAD included, and clears the mark (checkpatch `--strict` clean; applies to `develop-6.1`).
+- `systemctl reboot` after the oops hung: the journal ends at systemd-shutdown's "Sending SIGTERM to
+  remaining processes", then nothing for 6 min; the 2026-12-19 kexec after the same oops failed too.
+  Where it stops is unmeasured (no serial). Recovered by a power cycle (strip port 0, 08:56:38):
+  6.1.172 up, `rk-crypto` bound; the box is free.
