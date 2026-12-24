@@ -37,9 +37,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       `Aborting decoding session!`; from there on every picture is black, as our VA driver opens no
       new session: `vaEndPicture` succeeds and `vaSyncSurface` returns an error. By V4L2 alone 10 of
       40 are wrong, drained or not, as the references of the place before stay; a new session begun
-      at an open group is aborted for a missing reference. Next: our VA driver opens a new session
-      at a jump and after an abort; the kernel marks such a picture damaged and decodes on, a patch
-      held for the slip at a drain below.
+      at an open group is aborted for a missing reference. `0120` marks such a picture damaged and
+      decodes on. Next: our VA driver opens a new session at a jump and after an abort.
 - [ ] **HEVC with open groups shows the right picture after a seek on the M20**: with `0117` and
       `0118` 7 of 40 seeks one after another are still wrong in Chromium, and 12 of 40 in mpv (618h,
       2026-12-24). VA has no call for a client's flush, so the decoder's order count runs on; by
@@ -118,11 +117,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
-- [ ] **meson-vdec's H.264 keeps each picture with its own timestamp past a drain**: on the M20 a
-      drained session, 40 drains a run, slipped by one packet in 2 of 4 runs with the held patch
-      that decodes on past a missing reference: from one drain on every picture carried the next
-      one's stamp. Without it, none of 5 runs (6.18.71, 2026-12-24). Next: 430 drains a turn, both
-      modules in turn, to tell whether the patch causes it.
+- [ ] **meson-vdec's H.264 decodes on right after a drain**: a client that drains and goes on gets
+      wrong pictures to the end of the play. On the M20 by V4L2, a 1080p clip drained every 7
+      packets goes wrong in 10 of 15 plays without `0120`, each ending in an abort, and in 15 of 15
+      with it, none ending; always from the first packet after a drain (6.18.71, 2026-12-24). By the
+      stateful API a drain loses no reference. Cause unknown; next: the read position the firmware
+      goes on from.
 - [ ] **meson-vdec's H.264 waits for a key picture instead of ending the session**: by V4L2 on the
       M20 a stream begun at a P or a B picture gives no picture; the firmware makes no progress for
       400 ms and the watchdog ends the session (6.18.71, 2026-12-24). Next: what the firmware
@@ -134,9 +134,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       picture starting a sequence.
 - [ ] **7.3 carries 6.18's decoder fixes**: `meson64-next`'s `meson-codecs` series stops at `0091`,
       while 6.18's carries `0092` to `0105` (VP9) and `0111` (H.264's reference marking of a picture
-      that waited for a buffer, on the same code as `0057` and `0084`), `0110` and `0117` to `0119`
-      (HEVC). Each is ported onto 7.3's driver and tested there on the M20, in the kernel
-      `meson64-next` merges into.
+      that waited for a buffer, on the same code as `0057` and `0084`), `0120` (H.264's missing
+      reference), `0110` and `0117` to `0119` (HEVC). Each is ported onto 7.3's driver and tested
+      there on the M20, in the kernel `meson64-next` merges into.
 - [ ] **A 4096x2304 picture on VD1**: meson DRM takes no framebuffer past 3840x2160
       (`mode_config.max_width`/`max_height`, `meson_drv.c:288`, one limit for every plane), so a
       4096x2304 HEVC clip, which the decoder plays, gets no plane on the M20 and drops heavily

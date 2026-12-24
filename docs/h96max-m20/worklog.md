@@ -4036,3 +4036,20 @@ sha256 2a7512aa).
   and player none of the references listed is a picture sent before. Chromium lists none; mpv lists
   stand-ins, in H.264 with count 0 on surfaces used before, in HEVC with the stream's own counts.
 - mpv in software on the box is right at all 40 seeks in the three clips.
+
+## 2026-12-24 — The slip at H.264's drain is older than `0120`
+
+- The held patch is `0120`. Two modules in turn, three turns each, by V4L2: 40 seeks drained at each
+  jump, twice, and a 300-picture clip played through with a drain every 7 packets, five times.
+
+|                                  | without, `dd98fefe` | with `0120`, `067b408b` |
+| -------------------------------- | ------------------- | ----------------------- |
+| plays through that go wrong      | 10 of 15            | 15 of 15                |
+| of them, ended by an abort       | 10                  | 0                       |
+| drained seeks, runs that slipped | 1 of 6, an abort    | 1 of 6                  |
+| drains up to the first slips     | 351                 | 210                     |
+
+- Every play goes wrong at the first packet after a drain, and stays so. Pictures there are often
+  the neighbour's: picture 56 is 58, 97 is 95.
+- So `0120` does not cause it, and goes in. The slips come sooner with it, 15 in 210 drains against
+  10 in 351: more often, or chance.

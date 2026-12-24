@@ -121,6 +121,7 @@ in-tree: `patches/linux/tvbian/amlogic/` `0002` puts meson-sm1-codecs's decoder 
 | `0117` | HEVC picture order counts are signed: those below 0 go out                 |
 | `0118` | HEVC starts at a CRA picture, its undecodable leading pictures left out    |
 | `0119` | an HEVC IDR's leading pictures go out before it                            |
+| `0120` | H.264 multi: a missing reference damages one picture, not the session      |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |
