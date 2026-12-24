@@ -119,8 +119,10 @@ The order to a desk worth announcing, each step done before the next:
       for now: the rule below comes first.
 - [ ] **10-bit 4K at full rate in Chromium on the H313** (High): right and on its plane since
       `812628d5`, black before with Chromium's GPU process dying, but 10.2 shown a second in HEVC
-      and 3.0 in VP9 (6.18.70, 2026-12-23). Next: where a frame's time goes, the decoder's linear 10
-      bits or the display.
+      and 3.0 in VP9 (6.18.70, 2026-12-23). By reading, the kernel is not what is missing: Cedrus
+      writes 10-bit pictures in AFBC and DE33 shows them; our driver gives Chromium linear ones, as
+      our Mesa can't import P010 in AFBC. In work: Mesa `0006` and wlroots `0006` with it, then the
+      driver, one set; then the engine's own rate in 10-bit AFBC.
 - [ ] **A second video of the same size shows in Chromium** (Low): at 4K it stays blank while the
       first is on a plane (the 3518D, 2026-12-23).
 - [ ] **A 4K video that changes its codec or depth in one page shows no old pictures** (Medium): on
