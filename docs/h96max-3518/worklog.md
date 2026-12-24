@@ -3639,3 +3639,32 @@ whether `vccio_sd` reaches 1.8 V inside it is analog: unknown. Recovered by the 
 - Not yet varied: the 1.38 ms between CMD11's end and the clock stop (the core's busy check and
   `set_ios`), and the 400 kHz clock CMD11 runs at. Recovered by the `fdt rm` boot (07:52:00); the
   box is free.
+
+## 2026-12-24 — the last knobs: CMD11's clock, its stop, the restart rate; the item on hold
+
+- The control run's `error -95` read: after the failed switch, CMD0 times out four times ("Busy;
+  trying anyway"), then a CMD55 is answered without `R1_APP_CMD`, which `mmc_app_cmd` returns as
+  `-EOPNOTSUPP`; "Card stuck being busy" follows. The same latch, not a second fault. The SD was
+  `mmc1` that boot by the two dw_mmc hosts' probe order.
+- Three more knobs in the `@debug` patch (debug kernel sha256 `32f98bdd…`): `mmc_core.uhs_stop_ms`
+  (CMD11's response to the clock stop, default 1), `uhs_cmd11_hz` (CMD11's clock), `uhs_restart_hz`
+  (the clock after the gate). 100 kHz is below the controller's `f_min`, so the core clamps it:
+  187.5 kHz is the floor. One strip cold boot each, `uhs_release_ms=20`, each kernel cmdline
+  checked, logs `20261224-sd-knob-*.log`:
+
+  | Run                     | CMD11 clock | CMD11 end → clock stop | Restart   | SD result |
+  | ----------------------- | ----------- | ---------------------- | --------- | --------- |
+  | `uhs_stop_ms=0`         | 400 kHz     | 0.12 ms                | 400 kHz   | ❌ `-110` |
+  | `uhs_stop_ms=5`         | 400 kHz     | 5.26 ms                | 400 kHz   | ❌ `-95`  |
+  | `uhs_cmd11_hz=187500`   | 187.5 kHz   | 5.42 ms                | 187.5 kHz | ❌ `-110` |
+  | the same, `stop_ms=0`   | 187.5 kHz   | 0.14 ms                | 187.5 kHz | ❌ `-95`  |
+  | `uhs_restart_hz=187500` | 400 kHz     | 1.39 ms                | 187.5 kHz | ❌ `-110` |
+
+- DAT0 still low after 20 ms in all five; CMD11's interrupt 279 µs after it at 400 kHz, 606 µs at
+  187.5 kHz; the Wi-Fi's SDIO came up SDR104 in each.
+- Everything a trace can read or vary in our switch is now ruled out. The item is rewritten as on
+  hold with two analog questions: the level `vccio_sd` really reaches at the switch, and the card's
+  VDD under it; an oscilloscope on both, triggered on CMD11, answers them. The owner keeps hands off
+  this one, so it is not asked for.
+- Recovered by the `fdt rm` boot (08:12:16): 7.3.10, the SH64G at high speed, `default old`; the
+  menu keeps the debug entries; capture stopped; the box is free.
