@@ -113,6 +113,12 @@ The order to a desk worth announcing, each step done before the next:
       ordinary way. The blank 10-bit starts on the 3518D, 1 of 20 with the bundle's set, came with
       the same quick switches; none in 16 ordinary starts there (6.1.172, 2026-12-23). Next: whether
       Chromium or labwc drops the frame callback.
+- [ ] **A video no plane takes is not tried again and again** (Medium): the H313's display refuses
+      to shrink a 4K picture to 160 pixels, and labwc asks anew after 0.25 to 5 s for as long as it
+      plays, over the desktop and under it, each time with a search of 3 to 30 ms and the video off
+      its place: 87 refusals in 20 HEVC 4K plays, 52 of them in the 4 plays of a 160 pixel video
+      (6.18.71, 2026-12-24). A refusal remembered while size, place and layout stay alike would end
+      it, and may give small videos back some of the pictures they lack: 24 to 28 of 60 a second.
 - [ ] **A video that Chromium begins to draw stays in sight** (Medium): its place is empty until the
       next key frame, 1.5 to 3 s on a clip with one a second, up to 5 on YouTube (the 3518D,
       2026-12-23). The RK3528's decoder can write a half-size linear copy beside each AFBC picture,

@@ -9,10 +9,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       on the H313 ten of 90 plays froze so for 27 to 36 s, a whole play, the video decoding and its
       clock running on; a screen capture asked for meanwhile never came either (6.18.71-0+local by
       kexec, 2026-12-24). The pointer had found no plane, and wlroots makes no commit then.
-      `patches/labwc/0010` asks again a refresh later: with it none of the 20 HEVC 4K plays froze, 6
-      of the same 20 without it, but 1 to 75 frames in a row were still lost. `patches/libliftoff`
-      `0014` and `0016` give the pointer its plane. To close: the same 20 plays with them, then
-      all 90.
+      `patches/labwc/0010` asks again a refresh later; `patches/libliftoff` `0014` and `0016` give
+      the pointer its plane, and `patches/wlroots/0015` shows the frame where there is none. In the
+      20 HEVC 4K plays, 6 froze without them, none with `0010`, which still gave up 12 frames; with
+      all of them none was given up. To close: all 90 plays.
 
 ## Medium
 
