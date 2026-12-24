@@ -3,6 +3,11 @@
 /*
  * Written by tools/dtxpy/upstream.py from board.dts: a view, not edited.
  * Over rockchip-linux/kernel at 77168c8d5ab8.
+ * Needs, beyond it, found by name and so best-effort: each
+ * patch adding a name the tree uses or a dtsi change it keeps, which may in
+ * turn need others before it:
+ *   patches/linux-vendor-rockchip/ophub/mmc-dw-mmc-rockchip-add-rk3528-compatible-and-fix-f-min.patch:
+ *     "rockchip,rk3528-dw-mshc"
  */
 
 #include "rk3528-evb1-ddr4-v10.dts"
