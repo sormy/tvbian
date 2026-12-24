@@ -1,0 +1,118 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 24 Dec 2026 07:32:56 -0500
+Subject: [PATCH] media: meson: vdec: hevc: a picture order count is signed
+
+Picture order counts were kept and compared as unsigned. A negative one,
+of a picture ahead of its IDR in output order or of any after a stream
+is begun at a CRA picture in the upper half of the count's range, was
+larger than every other: the picture never went out, and as a reference
+it counted as a later picture, not an earlier one. A stream with open
+GOPs begun at count 210 of 256 gave no picture until the count reached
+0, 46 later.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ vdec/codec_hevc.c | 23 +++++++++++------------
+ 1 file changed, 11 insertions(+), 12 deletions(-)
+
+diff --git a/vdec/codec_hevc.c b/vdec/codec_hevc.c
+index ebc7720..19a839e 100644
+--- a/vdec/codec_hevc.c
++++ b/vdec/codec_hevc.c
+@@ -249,7 +249,7 @@ struct hevc_frame {
+ 	u32 offset;
+ 	struct amvdec_timestamp_info timestamp;
+ 	bool timestamp_valid;
+-	u32 poc;
++	s32 poc;
+ 
+ 	int referenced;
+ 	int show;
+@@ -260,7 +260,7 @@ struct hevc_frame {
+ 	u32 cur_slice_type;
+ 
+ 	/* 2 lists (L0/L1) ; 800 slices ; 16 refs */
+-	u32 ref_poc_list[2][MAX_SLICE_NUM][MAX_REF_ACTIVE];
++	s32 ref_poc_list[2][MAX_SLICE_NUM][MAX_REF_ACTIVE];
+ 	u32 ref_num[2];
+ };
+ 
+@@ -625,7 +625,7 @@ end:
+ 	frame->ref_num[1] = num_ref_idx_l1_active;
+ 
+ 	dev_dbg(sess->core->dev,
+-		"Frame %u; slice %u; slice_type %u; num_l0 %u; num_l1 %u\n",
++		"Frame %d; slice %u; slice_type %u; num_l0 %u; num_l1 %u\n",
+ 		frame->poc, frame->cur_slice_idx, params->p.slice_type,
+ 		frame->ref_num[0], frame->ref_num[1]);
+ 
+@@ -720,7 +720,7 @@ static struct hevc_frame *
+ codec_hevc_get_next_ready_frame(struct codec_hevc *hevc)
+ {
+ 	struct hevc_frame *tmp, *ret = NULL;
+-	u32 poc = INT_MAX;
++	s32 poc = INT_MAX;
+ 
+ 	list_for_each_entry(tmp, &hevc->ref_frames_list, list) {
+ 		if ((tmp->poc < poc) && tmp->show) {
+@@ -743,7 +743,7 @@ static void codec_hevc_show_frames(struct amvdec_session *sess)
+ 		    (hevc->frames_num <= tmp->num_reorder_pic))
+ 			break;
+ 
+-		dev_dbg(sess->core->dev, "DONE frame poc %u; vbuf %u\n",
++		dev_dbg(sess->core->dev, "DONE frame poc %d; vbuf %u\n",
+ 			tmp->poc, tmp->vbuf->vb2_buf.index);
+ 		if (tmp->timestamp_valid)
+ 			amvdec_dst_buf_done_ts(sess, tmp->vbuf, V4L2_FIELD_NONE,
+@@ -1168,7 +1168,7 @@ codec_hevc_nearest_frame(struct codec_hevc *hevc, u32 poc, bool prefer_past)
+ 		if (tmp == hevc->cur_frame)
+ 			continue;
+ 
+-		delta = (s64)(s32)tmp->poc - target;
++		delta = (s64)tmp->poc - target;
+ 		if (delta < 0 && -delta < past_delta) {
+ 			past_delta = -delta;
+ 			past = tmp;
+@@ -1197,7 +1197,7 @@ static void codec_hevc_conceal_missing_refs(struct amvdec_session *sess,
+ 	list_count = frame->cur_slice_type == B_SLICE ? 2 : 1;
+ 
+ 	for (list = 0; list < list_count; list++) {
+-		u32 *ref_poc_list = frame->ref_poc_list[list][slice_idx];
++		s32 *ref_poc_list = frame->ref_poc_list[list][slice_idx];
+ 		u32 i;
+ 
+ 		for (i = 0; i < frame->ref_num[list]; i++) {
+@@ -1212,8 +1212,7 @@ static void codec_hevc_conceal_missing_refs(struct amvdec_session *sess,
+ 				ref_frame = frame;
+ 			dev_warn_ratelimited(sess->core->dev,
+ 					     "Missing L%u reference POC %d, using POC %d\n",
+-					     list, (s32)ref_poc_list[i],
+-					     (s32)ref_frame->poc);
++					     list, ref_poc_list[i], ref_frame->poc);
+ 			ref_poc_list[i] = ref_frame->poc;
+ 		}
+ 	}
+@@ -1573,8 +1572,8 @@ static void codec_hevc_set_mpred(struct amvdec_session *sess,
+ 	struct amvdec_core *core = sess->core;
+ 	struct codec_hevc *hevc = sess->priv;
+ 	u32 *ref_num = frame->ref_num;
+-	u32 *ref_poc_l0 = frame->ref_poc_list[0][frame->cur_slice_idx];
+-	u32 *ref_poc_l1 = frame->ref_poc_list[1][frame->cur_slice_idx];
++	s32 *ref_poc_l0 = frame->ref_poc_list[0][frame->cur_slice_idx];
++	s32 *ref_poc_l1 = frame->ref_poc_list[1][frame->cur_slice_idx];
+ 	u32 val;
+ 	int i;
+ 
+@@ -1665,7 +1664,7 @@ static void codec_hevc_set_mcrcc(struct amvdec_session *sess)
+ }
+ 
+ static void codec_hevc_set_ref_list(struct amvdec_session *sess,
+-				    u32 ref_num, u32 *ref_poc_list)
++				    u32 ref_num, s32 *ref_poc_list)
+ {
+ 	struct codec_hevc *hevc = sess->priv;
+ 	struct hevc_frame *ref_frame;
+-- 
+2.56.1
+
