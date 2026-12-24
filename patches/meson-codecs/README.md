@@ -122,6 +122,7 @@ in-tree: `patches/linux/tvbian/amlogic/` `0002` puts meson-sm1-codecs's decoder 
 | `0113` | H.264 multi: a referenced CAPTURE buffer keeps its place in the queue      |
 | `0114` | H.264 multi starts streaming with one CAPTURE buffer queued                |
 | `0115` | an HEVC CAPTURE buffer still referenced keeps its place in the queue       |
+| `0116` | HEVC starts streaming with one CAPTURE buffer queued                       |
 | `0117` | HEVC picture order counts are signed: those below 0 go out                 |
 | `0118` | HEVC starts at a CRA picture, its undecodable leading pictures left out    |
 | `0119` | an HEVC IDR's leading pictures go out before it                            |

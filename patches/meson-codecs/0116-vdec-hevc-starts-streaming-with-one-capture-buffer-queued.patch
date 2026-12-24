@@ -1,0 +1,57 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 24 Dec 2026 12:00:00 -0500
+Subject: [PATCH] media: meson: vdec: hevc starts streaming with one CAPTURE
+ buffer queued
+
+Streaming waited for every CAPTURE buffer to be queued, as the table of
+reference pictures was written once at start. Set a buffer's reference
+when a picture takes it, as VP9 does, and let frame-based HEVC start
+with one CAPTURE buffer queued.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ruN a/vdec/codec_hevc.c b/vdec/codec_hevc.c
+--- a/vdec/codec_hevc.c
++++ b/vdec/codec_hevc.c
+@@ -1825,6 +1825,13 @@ static int codec_hevc_process_segment(struct amvdec_session *sess,
+ 	codec_hevc_conceal_missing_refs(sess, hevc->cur_frame);
+ 	col_frame = codec_hevc_find_col_frame(hevc);
+ 	codec_hevc_update_ldc_flag(hevc);
++	if (slice_segment_address == 0 && !resume_current) {
++		ret = codec_hevc_take_buffer(sess, &hevc->common,
++					     &hevc->cur_frame->vbuf->vb2_buf,
++					     hevc->is_10bit);
++		if (ret)
++			return ret;
++	}
+ 	if (codec_hevc_use_mmu(core->platform->revision, sess,
+ 			       hevc->is_10bit)) {
+ 		ret = codec_hevc_fill_mmu_map(sess, &hevc->common,
+diff -ruN a/vdec/vdec_platform.c b/vdec/vdec_platform.c
+--- a/vdec/vdec_platform.c
++++ b/vdec/vdec_platform.c
+@@ -138,6 +138,7 @@ static const struct amvdec_format vdec_formats_gxlx[] = {
+ 		.pixfmt = V4L2_PIX_FMT_HEVC,
+ 		.min_buffers = 4,
+ 		.max_buffers = 24,
++		.takes_capture_late = true,
+ 		.max_width = 4096,
+ 		.max_height = 2304,
+ 		.vdec_ops = &vdec_hevc_ops,
+@@ -304,6 +305,7 @@ static const struct amvdec_format vdec_formats_g12ab[] = {
+ 		.pixfmt = V4L2_PIX_FMT_HEVC,
+ 		.min_buffers = 4,
+ 		.max_buffers = 24,
++		.takes_capture_late = true,
+ 		.max_width = 3840,
+ 		.max_height = 2160,
+ 		.vdec_ops = &vdec_hevc_ops,
+@@ -368,6 +370,7 @@ static const struct amvdec_format vdec_formats_sm1[] = {
+ 		.pixfmt = V4L2_PIX_FMT_HEVC,
+ 		.min_buffers = 4,
+ 		.max_buffers = 24,
++		.takes_capture_late = true,
+ 		.max_width = 3840,
+ 		.max_height = 2160,
+ 		.vdec_ops = &vdec_hevc_ops,
