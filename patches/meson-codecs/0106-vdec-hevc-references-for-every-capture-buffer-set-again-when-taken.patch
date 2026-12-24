@@ -1,0 +1,227 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 24 Dec 2026 01:00:00 -0500
+Subject: [PATCH] media: meson: vdec: hevc: references for every CAPTURE
+ buffer, set again when taken
+
+The table of reference pictures was filled at setup from the CAPTURE
+buffers then queued, and so was the driver's memory for downsampled
+references. A buffer queued later had neither.
+
+Allocate the downsampled references for every allocated CAPTURE index,
+and fill their table entries at setup. Add codec_hevc_take_buffer(),
+for a codec to call when it takes a buffer: it sets that buffer's entry
+again, so a buffer queued after setup, or a DMABUF queued anew with
+other memory, is referenced where it is. GXBB keeps its table as set
+at setup.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ruN a/vdec/codec_hevc_common.c b/vdec/codec_hevc_common.c
+--- a/vdec/codec_hevc_common.c
++++ b/vdec/codec_hevc_common.c
+@@ -12,6 +12,12 @@
+ #include "vdec_helpers.h"
+ #include "hevc_regs.h"
+ 
++/* An allocated CAPTURE buffer, queued or not; NULL for a free index */
++static struct vb2_buffer *codec_hevc_capture_buf(struct amvdec_session *sess,
++						 u32 idx)
++{
++	return vb2_get_buffer(v4l2_m2m_get_dst_vq(sess->m2m_ctx), idx);
++}
+ 
+ const u16 vdec_hevc_parser_cmd[] = {
+ 	0x0401,	0x8401,	0x0800,	0x0402,
+@@ -121,41 +127,35 @@ static void codec_hevc_setup_buffers_gxbb(struct amvdec_session *sess,
+ 		amvdec_write_dos(core, HEVCD_MPP_ANC_CANVAS_DATA_ADDR, 0);
+ }
+ 
+-static void codec_hevc_setup_buffers_gxl(struct amvdec_session *sess,
+-					 struct codec_hevc_common *comm,
+-					 int is_10bit)
++/* The reference picture of CAPTURE index vb->index: driver memory when downsampled, else vb */
++static void codec_hevc_set_ref(struct amvdec_session *sess,
++			       struct codec_hevc_common *comm,
++			       struct vb2_buffer *vb, int is_10bit)
++{
++	const u32 revision = sess->core->platform->revision;
++	u32 idx = vb->index;
++
++	if (!codec_hevc_use_downsample(sess, is_10bit))
++		comm->ref_buffer_paddr[idx][0] = vb2_dma_contig_plane_dma_addr(vb, 0);
++	else if (codec_hevc_use_mmu(revision, sess, is_10bit))
++		comm->ref_buffer_paddr[idx][0] = comm->mmu_header_paddr[idx];
++	else
++		comm->ref_buffer_paddr[idx][0] = comm->fbc_buffer_paddr[idx];
++
++	if (!codec_hevc_use_fbc(sess, is_10bit))
++		comm->ref_buffer_paddr[idx][1] = vb2_dma_contig_plane_dma_addr(vb, 1);
++	comm->ref_buffer_count = max(comm->ref_buffer_count, idx + 1);
++}
++
++static void codec_hevc_write_refs(struct amvdec_session *sess,
++				  struct codec_hevc_common *comm,
++				  int is_10bit)
+ {
+ 	struct amvdec_core *core = sess->core;
+-	struct v4l2_m2m_buffer *buf;
+-	const u32 revision = core->platform->revision;
+ 	int i;
+ 
+ 	amvdec_write_dos(core, HEVCD_MPP_ANC2AXI_TBL_CONF_ADDR,
+ 			 BIT(2) | BIT(1));
+-
+-	v4l2_m2m_for_each_dst_buf(sess->m2m_ctx, buf) {
+-		struct vb2_buffer *vb = &buf->vb.vb2_buf;
+-		dma_addr_t buf_y_paddr = 0;
+-		dma_addr_t buf_uv_paddr = 0;
+-		u32 idx = vb->index;
+-
+-		if (codec_hevc_use_downsample(sess, is_10bit)) {
+-			if (codec_hevc_use_mmu(revision, sess, is_10bit))
+-				buf_y_paddr = comm->mmu_header_paddr[idx];
+-			else
+-				buf_y_paddr = comm->fbc_buffer_paddr[idx];
+-		} else {
+-			buf_y_paddr = vb2_dma_contig_plane_dma_addr(vb, 0);
+-		}
+-		comm->ref_buffer_paddr[idx][0] = buf_y_paddr;
+-
+-		if (!codec_hevc_use_fbc(sess, is_10bit)) {
+-			buf_uv_paddr = vb2_dma_contig_plane_dma_addr(vb, 1);
+-			comm->ref_buffer_paddr[idx][1] = buf_uv_paddr;
+-		}
+-		comm->ref_buffer_count = max(comm->ref_buffer_count, idx + 1);
+-	}
+-
+ 	for (i = 0; i < comm->ref_buffer_count; i++) {
+ 		amvdec_write_dos(core, HEVCD_MPP_ANC2AXI_TBL_DATA,
+ 				 comm->ref_buffer_paddr[i][0] >> 5);
+@@ -163,8 +163,36 @@ static void codec_hevc_setup_buffers_gxl(struct amvdec_session *sess,
+ 			amvdec_write_dos(core, HEVCD_MPP_ANC2AXI_TBL_DATA,
+ 					 comm->ref_buffer_paddr[i][1] >> 5);
+ 	}
+-
+ 	amvdec_write_dos(core, HEVCD_MPP_ANC2AXI_TBL_CONF_ADDR, 1);
++}
++
++/*
++ * Downsampled references live in driver memory, known for every index: the
++ * rest are CAPTURE buffers, known once queued and set again when taken.
++ */
++static void codec_hevc_setup_buffers_gxl(struct amvdec_session *sess,
++					 struct codec_hevc_common *comm,
++					 int is_10bit)
++{
++	struct amvdec_core *core = sess->core;
++	struct v4l2_m2m_buffer *buf;
++	struct vb2_buffer *vb;
++	u32 idx;
++	int i;
++
++	if (codec_hevc_use_downsample(sess, is_10bit)) {
++		for (idx = 0; idx < MAX_REF_PIC_NUM; idx++) {
++			vb = codec_hevc_capture_buf(sess, idx);
++			if (vb)
++				codec_hevc_set_ref(sess, comm, vb, is_10bit);
++		}
++	} else {
++		v4l2_m2m_for_each_dst_buf(sess->m2m_ctx, buf)
++			codec_hevc_set_ref(sess, comm, &buf->vb.vb2_buf,
++					   is_10bit);
++	}
++	codec_hevc_write_refs(sess, comm, is_10bit);
++
+ 	amvdec_write_dos(core, HEVCD_MPP_ANC_CANVAS_ACCCONFIG_ADDR, 1);
+ 	for (i = 0; i < 32; ++i)
+ 		amvdec_write_dos(core, HEVCD_MPP_ANC_CANVAS_DATA_ADDR, 0);
+@@ -202,14 +230,14 @@ static int codec_hevc_alloc_mmu_headers(struct amvdec_session *sess,
+ 					struct codec_hevc_common *comm)
+ {
+ 	struct device *dev = sess->core->dev;
+-	struct v4l2_m2m_buffer *buf;
++	u32 idx;
+ 
+-	v4l2_m2m_for_each_dst_buf(sess->m2m_ctx, buf) {
+-		u32 idx = buf->vb.vb2_buf.index;
++	for (idx = 0; idx < MAX_REF_PIC_NUM; idx++) {
+ 		dma_addr_t paddr;
+ 		void *vaddr;
+ 
+-		if (comm->mmu_header_vaddr[idx])
++		if (!codec_hevc_capture_buf(sess, idx) ||
++		    comm->mmu_header_vaddr[idx])
+ 			continue;
+ 
+ 		vaddr = dma_alloc_coherent(dev, AMVDEC_FBC_HEADER_SIZE,
+@@ -334,7 +362,7 @@ static int codec_hevc_alloc_fbc_buffers(struct amvdec_session *sess,
+ 					int is_10bit)
+ {
+ 	struct device *dev = sess->core->dev;
+-	struct v4l2_m2m_buffer *buf;
++	u32 idx;
+ 	u32 use_mmu;
+ 	u32 am21_size;
+ 	const u32 revision = sess->core->platform->revision;
+@@ -348,12 +376,13 @@ static int codec_hevc_alloc_fbc_buffers(struct amvdec_session *sess,
+ 				      is_10bit, use_mmu);
+ 	comm->fbc_buffer_size = am21_size;
+ 
+-	v4l2_m2m_for_each_dst_buf(sess->m2m_ctx, buf) {
+-		u32 idx = buf->vb.vb2_buf.index;
++	for (idx = 0; idx < MAX_REF_PIC_NUM; idx++) {
+ 		struct sg_table *sgt;
+ 		dma_addr_t paddr;
+ 		void *vaddr;
+ 
++		if (!codec_hevc_capture_buf(sess, idx))
++			continue;
+ 		if (use_mmu && comm->mmu_body_sgt[idx])
+ 			continue;
+ 		if (!use_mmu && comm->fbc_buffer_vaddr[idx])
+@@ -435,6 +464,30 @@ int codec_hevc_setup_buffers(struct amvdec_session *sess,
+ }
+ EXPORT_SYMBOL_GPL(codec_hevc_setup_buffers);
+ 
++/*
++ * A CAPTURE buffer taken for a picture: queued after setup, or anew with other
++ * memory, its reference is set now. GXBB's buffers are all set at setup.
++ */
++int codec_hevc_take_buffer(struct amvdec_session *sess,
++			   struct codec_hevc_common *comm,
++			   struct vb2_buffer *vb, int is_10bit)
++{
++	int ret;
++
++	if (sess->core->platform->revision == VDEC_REVISION_GXBB)
++		return 0;
++
++	if (codec_hevc_use_downsample(sess, is_10bit)) {
++		ret = codec_hevc_alloc_fbc_buffers(sess, comm, is_10bit);
++		if (ret)
++			return ret;
++	}
++	codec_hevc_set_ref(sess, comm, vb, is_10bit);
++	codec_hevc_write_refs(sess, comm, is_10bit);
++	return 0;
++}
++EXPORT_SYMBOL_GPL(codec_hevc_take_buffer);
++
+ static u32 codec_hevc_mmu_body_pages(struct sg_table *sgt)
+ {
+ 	struct sg_dma_page_iter dma_iter;
+diff -ruN a/vdec/codec_hevc_common.h b/vdec/codec_hevc_common.h
+--- a/vdec/codec_hevc_common.h
++++ b/vdec/codec_hevc_common.h
+@@ -113,6 +113,10 @@ void codec_hevc_restore_buffers(struct amvdec_session *sess,
+ 				struct codec_hevc_common *comm,
+ 				int is_10bit);
+ 
++int codec_hevc_take_buffer(struct amvdec_session *sess,
++			   struct codec_hevc_common *comm,
++			   struct vb2_buffer *vb, int is_10bit);
++
+ int codec_hevc_fill_mmu_map(struct amvdec_session *sess,
+ 			    struct codec_hevc_common *comm,
+ 			    struct vb2_buffer *vb,
