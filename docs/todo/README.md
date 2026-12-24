@@ -83,6 +83,15 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
         `tvb-rockchip-edge`), its footer names them for `apt install` in place of `<family>-next`;
         `release/plan.sh` reads the new `BOARD_KERNEL`; the release workflow's ccache keys are the
         four kernels'.
+      - The `tvb-edge` merge, prepared, waiting on two boots (2026-12-23): prepared in the export
+        `build/tmp/fork-c/clean`, its `docs/tvb-edge/worklog.md` the hand-over. Step 4, the three
+        recipes retired into `packages/kernel/edge`, is export commit `489ab6f`: the release guard
+        and `./build.sh kernel edge` pass, its stubs checked, the packaging session has read it.
+        It lands once edge boots on the M20 and the H313 by `kexec_once.py`. At landing, `Since` is
+        that day, the export's six `declined.toml` entries are appended to the checkout's, and
+        Panfrost's `common/7.3/` job-timeout line joins edge's series unless its own commit did;
+        then the packaging session commits `image/unified.sh` and `release/notes.sh`, and step 5
+        follows (`regression.py`, the dtxpy conf, `board.md`, the READMEs, the VA tests' engine).
 
 - [ ] **Every kernel cools as its vendor's does** (High; the owner's word, 2026-12-23: the
       translator and the kernels are fixed): the stock kernels of the 3518D and the Tanix TX1
