@@ -3405,3 +3405,23 @@ every boot cold by the strip, console through the FTDI on the M2 Plus.
 - Recovered by the `fdt rm` boot (7.3.10, high speed, ssh at 23:10:42). Logs:
   `build/logs/h96max-3518/20261223-sd-latch-probe{1,2,3}.log`. The menu keeps `default old`, plus
   `sdtest`, `sdtree`, `sdshell` and `sdshell2`.
+
+## 2026-12-23 — hand-over: the clock at 1.8 V, untested
+
+- The lead, by reading only: `dw_mci_setup_bus()` restarts SDCLK mid-switch with
+  `SDMMC_CLKEN_LOW_PWR` set (`dw_mmc.c:1176`, while `host->state` is `STATE_WAITING_CMD11_DONE`), so
+  the controller gates the clock as soon as the bus is idle, and the card may never get the ≥1 ms of
+  clock at 1.8 V it needs to release DAT[3:0]. The dyndbg trace fits: the clock comes back at
+  1.731561 s and the core finds DAT0 still low 1.35 ms later (1.732913 s).
+- The fix, written, built nowhere yet:
+  `mmc-dw-mmc-keep-the-clock-running-through-the-voltage-switch.patch` in the export
+  `build/tmp/mmc-g` (uncommitted there; `checkpatch --strict` clean, applies to 7.3.11). It keeps
+  low power off while the switch is in progress. The export's series carries it alone: the
+  pin-parking patch and its tree changes are out.
+- Probe 1, a continuous clock at 1.8 V on the latched card from U-Boot, did not run: `sysrq-b` from
+  the `sdshell` initramfs left the card latched (SPL and U-Boot CMD0, CMD8, CMD55 `-110`), but the
+  capture missed autoboot and U-Boot booted the eMMC's Android. Logs on the M2 Plus:
+  `/var/tmp/g3518-shell-4.log`, `-5.log`.
+- Next, host: `cd build/tmp/mmc-g && ./build.sh kernel rk35xx-next2` once a build slot is free; box:
+  install it and cold-boot it with UHS in (dtx's tree, no `fdt rm`). Pass: the SH64G as
+  `new UHS-I speed SDR104`, and the JC1S5 still at SDR104.
