@@ -97,8 +97,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       packages at 3840x2160 it underran in 2 to 9 of 17 s, 8 to 13 shown a second; its two blurred
       canvases taken out, none, 36.4 shown, Chromium's GPU jobs 4% busy against 52 to 61%; beside a
       2256x1504 desktop with the glow, none, 21.1 shown (2026-12-23). The glow's cost is cut in user
-      space (`desktop.md`). Next, the kernel's part: whether the DMC holds DDR at its top rate
-      through the play, as the vendor never raises it for the VOP (appendix).
+      space (`desktop.md`). The DMC held DDR at its top, 786 MHz, through every play: `trans_stat`
+      4,931 s there, 0 transitions (`dmc_ondemand`, 2026-12-23), so the kernel has no margin left to
+      give. Next: the glow's cost cut, then the same window.
 
 ## Medium
 
