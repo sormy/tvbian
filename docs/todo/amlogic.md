@@ -36,8 +36,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       the wrapper stops with "Internal bug, should not have happened": `vp9_v4l2m2m` ends noex at
       picture 146 of 313 every run, plain8 at 46 to 259 of 600, eight at 35 to 62 (6.18.71 with
       meson-codecs `0103`, 2026-12-23). A client feeding and taking as the queues allow decodes all
-      of them right. Fuseamp decodes through `*_v4l2m2m`, and `video.py`'s `meson` engine too. Next:
-      why both return `EAGAIN` in `v4l2_m2m_dec.c`'s `receive_frame`, fixed in our FFmpeg.
+      of them right. Fuseamp decodes through `*_v4l2m2m`, and `video.py`'s `meson` engine too. The
+      cause is ours: `patches/ffmpeg` and `ffmpeg9` `0009` bound the wait for a frame even while the
+      full input queue holds the packet back. Next: `0080`, which waits there, in both FFmpegs, the
+      three clips whole against their MD5s, and Chromium's V4L2 decoder with the same clips.
 - [ ] **meson-vdec's H.264 breaks single pictures in some plays**: on the M20, a 1080p30 clip with 3
       B pictures (x264 veryfast) comes out 150 of 150 with pictures 62, 68, 72, 106 and 110 broken,
       each alone, in 6 of 40 runs on released 6.18.70 by kexec at `cma=768M`, 0 of 30 by a plain
