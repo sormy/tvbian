@@ -1,0 +1,159 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Wed, 23 Dec 2026 18:30:00 -0500
+Subject: [PATCH] media: meson: vdec: vp9: a frame waits for a free CAPTURE
+ buffer
+
+A VP9 packet can carry several hidden frames, each needing a CAPTURE
+buffer of its own, while the decoder keeps up to eight references and
+the client holds pictures it has not given back. All buffers can be in
+use for a moment: the frame was then dropped, and with it every frame
+that refers to it.
+
+Leave the frame's header parsed instead, and decode it once a buffer
+comes back: from the client, or from a hidden frame no longer
+referenced. Nothing is scheduled once the block is quiesced.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff -ruN a/vdec/codec_vp9.c b/vdec/codec_vp9.c
+--- a/vdec/codec_vp9.c
++++ b/vdec/codec_vp9.c
+@@ -497,6 +497,12 @@
+ 	bool decoded_none;
+ 	/* a frame's header was missed: pictures go out damaged until a key frame */
+ 	bool damaged;
++	/* a header waits for a free CAPTURE buffer; capture_work decodes it */
++	bool capture_wait;
++	struct work_struct capture_work;
++	/* no capture_work once the block is quiesced, until it resumes */
++	spinlock_t capture_lock;
++	bool quiesced;
+ 	/* headers met, the park frame's number among them, and the ucode held */
+ 	u32 headers;
+ 	u32 park_at;
+@@ -705,6 +711,7 @@
+ 		kfree(tmp);
+ 	}
+ 	WRITE_ONCE(vp9->hidden_num, 0);
++	vp9->capture_wait = false;
+ 	/* the frames are gone; do not leave dangling pointers to them */
+ 	vp9->prev_frame = NULL;
+ 	vp9->cur_frame = NULL;
+@@ -816,6 +823,7 @@
+ }
+ 
+ static void codec_vp9_decoded_work(struct work_struct *work);
++static void codec_vp9_capture_work(struct work_struct *work);
+ 
+ static int codec_vp9_start(struct amvdec_session *sess)
+ {
+@@ -830,6 +838,8 @@
+ 		return -ENOMEM;
+ 	vp9->sess = sess;
+ 	INIT_DELAYED_WORK(&vp9->decoded_work, codec_vp9_decoded_work);
++	INIT_WORK(&vp9->capture_work, codec_vp9_capture_work);
++	spin_lock_init(&vp9->capture_lock);
+ 	sess->es_frames = 0;
+ 
+ 	ret = codec_vp9_alloc_workspace(core, vp9);
+@@ -907,7 +917,20 @@
+ {
+ 	struct codec_vp9 *vp9 = sess->priv;
+ 
++	spin_lock(&vp9->capture_lock);
++	vp9->quiesced = true;
++	spin_unlock(&vp9->capture_lock);
+ 	cancel_delayed_work_sync(&vp9->decoded_work);
++	cancel_work_sync(&vp9->capture_work);
++}
++
++/* a header waiting for a CAPTURE buffer is tried again */
++static void codec_vp9_wake_capture(struct codec_vp9 *vp9)
++{
++	spin_lock(&vp9->capture_lock);
++	if (!vp9->quiesced)
++		schedule_work(&vp9->capture_work);
++	spin_unlock(&vp9->capture_lock);
+ }
+ 
+ static int codec_vp9_stop(struct amvdec_session *sess)
+@@ -1288,8 +1311,6 @@
+ 			return vbuf;
+ 		v4l2_m2m_buf_queue(sess->m2m_ctx, vbuf);
+ 	}
+-	dev_err(sess->core->dev, "No dst buffer available\n");
+-
+ 	return NULL;
+ }
+ 
+@@ -1550,9 +1571,9 @@
+ 	}
+ 
+ 	vp9->cur_frame = codec_vp9_get_new_frame(sess);
+-	if (!vp9->cur_frame) {
+-		dev_warn_ratelimited(core->dev,
+-				     "VP9: no CAPTURE buffer, frame dropped\n");
++	vp9->capture_wait = !vp9->cur_frame;
++	if (vp9->capture_wait) {
++		pr_debug("frame waits for a CAPTURE buffer\n");
+ 		return;
+ 	}
+ 
+@@ -1630,6 +1651,10 @@
+ 	struct codec_vp9 *vp9 = sess->priv;
+ 	int ret;
+ 
++	spin_lock(&vp9->capture_lock);
++	vp9->quiesced = false;
++	spin_unlock(&vp9->capture_lock);
++
+ 	mutex_lock(&vp9->lock);
+ 	ret = codec_hevc_setup_buffers(sess, &vp9->common, vp9->is_10bit);
+ 	if (ret) {
+@@ -1774,6 +1799,7 @@
+ 			WRITE_ONCE(vp9->hidden_num, vp9->hidden_num - 1);
+ 			/* input held back for want of CAPTURE may go on */
+ 			amvdec_m2m_retry_job(sess);
++			codec_vp9_wake_capture(vp9);
+ 		}
+ 
+ 		pr_debug("deleting %d\n", tmp->index);
+@@ -2417,6 +2443,28 @@
+ 	}
+ }
+ 
++static void codec_vp9_capture_work(struct work_struct *work)
++{
++	struct codec_vp9 *vp9 = container_of(work, struct codec_vp9,
++					     capture_work);
++	struct amvdec_session *sess = vp9->sess;
++
++	mutex_lock(&vp9->lock);
++	if (vp9->capture_wait && !sess->should_stop) {
++		codec_vp9_process_frame(sess);
++		codec_vp9_show_frame(sess);
++	}
++	mutex_unlock(&vp9->lock);
++}
++
++static void codec_vp9_capture_queued(struct amvdec_session *sess)
++{
++	struct codec_vp9 *vp9 = sess->priv;
++
++	if (vp9)
++		codec_vp9_wake_capture(vp9);
++}
++
+ static irqreturn_t codec_vp9_threaded_isr(struct amvdec_session *sess)
+ {
+ 	struct amvdec_core *core = sess->core;
+@@ -2551,5 +2599,6 @@
+ 	.eos_sequence = codec_vp9_eos_sequence,
+ 	.eos_queued = codec_vp9_eos_queued,
+ 	.input_queued = codec_vp9_input_queued,
++	.capture_queued = codec_vp9_capture_queued,
+ 	.resume = codec_vp9_resume,
+ };
+-- 
+2.47.3
