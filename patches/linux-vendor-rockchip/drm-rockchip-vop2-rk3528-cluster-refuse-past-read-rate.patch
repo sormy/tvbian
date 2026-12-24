@@ -1,0 +1,74 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] drm/rockchip: vop2: Refuse the RK3528 cluster a downscale past its read rate
+
+The RK3528's Cluster0 underruns once a downscale makes it read more
+source pixels per output line than it can fetch: src_w * src_h / dst_h
+pixels in one line time. The plane check allows anything under 8x down.
+
+Counted by the VOP's interrupts beyond its 60 a second on an RK3528,
+VOP clock 498 MHz, DDR 786 MHz, 4K AFBC of a clip that compresses
+well, 12 s on a still page or 60 s on an animated one:
+
+  screen      dst        px/us   still     animated
+  3840x2160   720x405    2765    0         0
+  3840x2160   711x400    2799    0, 0      7
+  3840x2160   709x399    2806    1, 1
+  3840x2160   706x397    2820    10, 11
+  2256x1504   485x273    2824    0
+  2256x1504   489x275    2803              0
+
+Refuse an AFBC cluster window reading past 5552 source pixels per 1000
+VOP clocks, 2765 px/us at 498 MHz, the edge with the desktop busy:
+720x405 is taken at 4K60, 718x404 and 711x400 refused.
+
+A linear picture is left alone: from 1.54x down a source wider than
+1920 is pre-scaled by skipping every other line at the fetch, from
+2.86x three lines in four, where AFBC averages and reads every line.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+@@ -7656,6 +7656,27 @@ static int vop3_msmart_grid_check(struct drm_plane *plane, struct drm_atomic_sta
+ 	return 0;
+ }
+ 
++/* AFBC source pixels an RK3528 cluster reads in 1000 VOP clocks, measured */
++#define RK3528_CLUSTER_READ_PX_PER_KCLK	5552
++
++/*
++ * An AFBC window scaled down reads src_h / dst_h source lines in each output
++ * line's time, skipping none; the RK3528 cluster underruns once that outpaces
++ * its read rate.
++ */
++static bool vop2_rk3528_cluster_reads_too_fast(struct vop2 *vop2,
++					       const struct drm_display_mode *mode,
++					       const struct drm_rect *src,
++					       const struct drm_rect *dest)
++{
++	u64 src_px = (u64)(drm_rect_width(src) >> 16) * (drm_rect_height(src) >> 16);
++	u64 read_px_per_ms = div_u64(src_px * mode->clock, drm_rect_height(dest) * mode->htotal);
++	u64 max_px_per_ms = div_u64((u64)clk_get_rate(vop2->aclk) * RK3528_CLUSTER_READ_PX_PER_KCLK,
++				    1000 * 1000);
++
++	return read_px_per_ms > max_px_per_ms;
++}
++
+ static int vop2_plane_atomic_check(struct drm_plane *plane, struct drm_atomic_state *state)
+ {
+ 	struct drm_plane_state *pstate = drm_atomic_get_new_plane_state(state, plane);
+@@ -7797,6 +7818,14 @@ static int vop2_plane_atomic_check(struct drm_plane *plane, struct drm_atomic_st
+ 		return -EINVAL;
+ 	}
+ 
++	if (vop2->version == VOP_VERSION_RK3528 && rockchip_afbc(plane, fb->modifier) &&
++	    vop2_rk3528_cluster_reads_too_fast(vop2, mode, src, dest)) {
++		drm_dbg_kms(vop2->drm_dev, "%s: %dx%d->%dx%d at %d kHz reads past its rate\n",
++			    win->name, drm_rect_width(src) >> 16, drm_rect_height(src) >> 16,
++			    drm_rect_width(dest), drm_rect_height(dest), mode->clock);
++		return -EINVAL;
++	}
++
+ 	if (vop2_msmart_window(win)) {
+ 		if (vpstate->msmart_data && vpstate->msmart_data->data) {
+ 			ret = vop3_msmart_min_width_check(plane, fb->format->format,
