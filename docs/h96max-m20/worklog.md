@@ -3723,3 +3723,33 @@ so send always has room and receive keeps `0009`'s 100 ms bound; a flush drops t
 own copy of the patch, for one context line in `v4l2_m2m.c`. A small client
 (`build/tmp/vp9-b/hold/`) holds every DRM PRIME frame, then stops or pauses; it waits for the box,
 to show the hang on the first form and none on the second.
+
+## 2026-12-24 — writeback: a second line resets the box, the write arbiter does not matter
+
+The same 7.3.11 test kernel (`wb-1` to `wb-8`, `CONFIG_PSTORE_CONSOLE=y`), by `kexec_once.py` from
+6.18.70, `cma=512M` on this boot's command line, 03:46 to 03:53 UTC. The window steps by
+`/sys/module/meson_drm/parameters/wb_width` and `wb_lines`, each check
+`display.py --only writeback_stream`. VPU registers read by `/dev/mem` at meson-drm's own block.
+
+| Boot | VDIN1's write window | `VPU_WRARB_MODE_L2C1`  | Seen                              |
+| ---- | -------------------- | ---------------------- | --------------------------------- |
+| 1    | 64x64, the first     | `00020000`, mainline's | reset at the first `wb: input on` |
+| 2    | 1920x1080            | `00000000`, set first  | reset at the first `wb: input on` |
+
+- **Two lines reset the box where one never did** (64x1 ran 20 s, the entry before). Width is not
+  it: 64 pixels both times.
+- **The write arbiter is not it**: with write slave 1 back on master port 0 the whole frame still
+  resets. Before any write, on mainline: `VPU_WRARB_REQEN_SLV_L1C2` `00000007` (VDIN1's request on),
+  `VPU_ARB_URG_CTRL` 0, `VPU_VDIN_ASYNC_HOLD_CTRL` 0, `VPU_RDARB_MODE_L1C1` `00210000`,
+  `VPU_ARB_DBG_STAT_L1C2` `0002bf7f`. The vendor 4.9 tree writes none of the arbiter's modes;
+  mainline's `meson_vpu_init` writes all four on every probe.
+- ramoops: each record ends at `wb: input on`; the `/dev/kmsg` step marks never reach the console
+  record, the `wb: window` line names the size instead.
+- **Read since, all matching the vendor's**: `VDIN_WR_CTRL` bit for bit (`vdin_set_wr_ctrl`: hconv,
+  vconv 0 for even lines' chroma, swap_cbcr, pause, urgent, req_en); the canvases' size, wrap and
+  block mode (`vdin_canvas.c`); mainline's canvas encoding (`meson_canvas_config`) for a 1920 stride
+  and 1080 lines.
+- What only a second line uses is unread on the box: the canvas entry's stride and height in the
+  DMC's table, and the address after the first line. Whether 64x1 wrote chroma is unknown
+  (`VCONV_MODE` 0 writes even lines' chroma, and line 0 is even). Next: 64x1 to read canvases 4 and
+  5 back by `DC_CAV_LUT_RDATAL/H` (meson-canvas's own registers), then 64x2, 64x4, 64x16.

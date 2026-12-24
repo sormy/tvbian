@@ -85,10 +85,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **A DRM writeback connector on the VPU's VDIN1 loopback**, so a stream captures the whole
       screen, video planes included, with no GPU copy, as the Rockchip and Allwinner boxes do. Next
       in line, the owner's call of 2026-12-23: every check of the M20's picture waits on it too,
-      `display.py`'s and `browser.py`'s. A draft resets the box with no oops when VDIN1 writes the
-      whole 1080p frame, not at a 64x1 window (`docs/h96max-m20/worklog.md`, 2026-12-24); its gate,
-      order, swap, canvases and arbiter match the vendor's. Next: one boot stepping the window
-      (64x64, 1920x1, 64x1080, 1920x64, 1920x540) to tell width from lines from area.
+      `display.py`'s and `browser.py`'s. A draft resets the box with no oops once VDIN1 writes a
+      second line (appendix). Next: the canvases read back from the DMC's table after a 64x1 frame,
+      then 64x2, 64x4, 64x16.
 - [ ] **meson-vdec's single-buffer NV12 on GXLX2, at the layout it writes**: Chromium's own V4L2
       decoder decodes zero-copy only into `NV12`, and GXLX2 offered `NM12` alone, its single-buffer
       format once reporting the visible height while chroma sat after the coded one. meson-codecs
@@ -647,6 +646,21 @@ whether a 4K60 screen can be captured unhalved on the GXL (the vendor always hal
 a limit or a choice). Mainline's `meson_vpp_setup_mux` writes the whole `VPU_VIU_VENC_MUX_CTRL`
 (`meson_vpp.c`), clearing VDIN's bits at every mode set: a writeback connector sets them in its own
 commit, after the mode.
+
+The draft's reset, 7.3.11 with `wb-1` to `wb-8`, on the M20 (`docs/h96max-m20/worklog.md`,
+2026-12-23 and 24):
+
+| Tried                                         | Seen                       |
+| --------------------------------------------- | -------------------------- |
+| VDIN's writes off (`req_en` 0)                | no reset                   |
+| the vendor's `VDIN_MISC_CTRL` MIF bits        | reset                      |
+| a 64x1 window                                 | no reset, 20 s of commits  |
+| a 64x64 window                                | reset at the first frame   |
+| the whole frame, write slave 1 back on port 0 | reset at the first frame   |
+| ramoops' console record across it             | ends at the input, no oops |
+
+Read in the vendor's `vdin/` and matching the draft: the VPU `CLKB` gate, `req_en` before the input,
+`WORDS_SWAP`, `VDIN_WR_CTRL` bit for bit, `VDIN_WR_CTRL2`, the canvases' size and mode.
 
 ## Appendix: VP9's lost picture
 
