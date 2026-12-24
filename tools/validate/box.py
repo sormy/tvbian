@@ -2603,7 +2603,9 @@ def soak(seconds: int, iperf: str) -> Iterator[Line]:
     yield "soak.warnings", f"{len(new)}: {'; '.join(new[:3])}" if new else "0"
     yield "soak.jobs", " ".join(str(code) for code in codes)
     yield "soak.cpu.ops", stressor_ops(outputs[0], "cpu")
-    if iperf:
+    if iperf and not have("ping"):
+        yield "soak.ping.loss", "no ping"
+    elif iperf:
         yield "soak.ping.loss", f"{loss.group(1)} %" if loss else "failed"
 
 
