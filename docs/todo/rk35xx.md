@@ -225,8 +225,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       unregisters algorithms it never registered, the path that oopsed 6.1's unbind (HK1,
       2026-12-24). The fix,
       `patches/linux-vendor-rockchip/crypto-rockchip-unregister-only-the-registered-algorithms.patch`,
-      applies as is and is in `rk35xx-next`'s series, not yet built. Next: 6.12 built with it, on
-      the HK1 by `kexec_once.py --kernel=`: an unbind, a rebind, a second unbind, then a reboot.
+      applies as is; it joins `rk35xx-next`'s series once a 6.12 build with it passes. Next: that
+      build, on the HK1 by `kexec_once.py --kernel=`: an unbind, a rebind, a second unbind, then a
+      reboot.
 
 - [ ] ⚡ **`box.py`'s crypto checks never see vendor 6.1's engine**: its engine pattern `^rk|-rk2$`
       misses the vendor's `-rk` drivers, so `crypto.selftests` reads `none` beside 30 passed

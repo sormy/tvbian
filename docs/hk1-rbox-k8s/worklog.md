@@ -1167,5 +1167,5 @@ nothing under test installed. The pstore's `dmesg-ramoops-0` (2026-12-20) is a s
   rk-crypto bound. The journal again ends at "Sending SIGTERM to remaining processes", so that line
   marks where journald stops, not the hang; the hung reboot followed the oops (one run each).
 - Vendor 6.12's `rk_crypto_core.c` (`develop-6.12`) has the same unregister path; the patch applies
-  to it as is, and is in `rk35xx-next`'s series, not yet built.
+  to it as is, and joins `rk35xx-next`'s series once a 6.12 build with it passes.
 - The box is free.
