@@ -369,6 +369,11 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       what of ours no such kernel carries, as our out-of-tree Wi-Fi modules are built per kernel.
       Each tested on every board through the regression, its gaps against ours written in the
       board's `board.md`.
+- [ ] **A box's files survive its power cuts** (Low): on the 3518D `/etc/logrotate.conf` was all
+      zeros and `/etc/locale.gen` began with them (seen 2026-12-24; 978 mounts, many of them after a
+      hard cut), so `logrotate.service` failed; the first restored from its package. When it
+      happened is not known. Next: `dpkg --verify` and a search for zeroed files on every box, then
+      cuts in mid-write on a test box.
 - [ ] **Panfrost carries Arm's errata for our Malis** (Low): Arm's kbase lists 12 hardware issues
       for a G31 r0p0 (`mali_base_hwconfig_issues.h`, `armbian/linux-rockchip` `rk-6.1-rkr7.2`),
       where `panfrost_issues.h` lists one; each checked for what kbase does about it, and the ones
