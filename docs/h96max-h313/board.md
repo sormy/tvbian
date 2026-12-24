@@ -65,6 +65,7 @@ In the bring-up checklist's order, each kernel's mark side by side; numbers read
 | OPP table                 | ✅  | ✅  | stock's ladder: 480–1344 MHz, 1120 mV top          |
 | crypto engine             | ✅  | ✅  | every mode Linux offers; AES CTR 250 MB/s at 4 KiB |
 | 4-core heat               | 🟠  | 🟠  | 70 °C trip: 1200–1320 MHz, 73 °C peak              |
+| 4K60 play heat            | ✅  | ❓  | 64–69 °C, under the trip; both governors alike     |
 | Ethernet 10/100           | ✅  | ✅  | both rates link; AC300 EPHY driver                 |
 | Ethernet rate             | ✅  | ✅  | 93.9 / 93.3 idle, 93.8 / 89.4 loaded               |
 | Wi-Fi bands               | ✅  | ✅  | scan: 9 on 2.4 GHz, 20 on 5 GHz                    |

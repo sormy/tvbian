@@ -1828,3 +1828,45 @@ start. Each frame given up said "Failed to scan-out cursor plane"; the kernel re
   the pointer asked for a zpos of 3 where the planes take 0 to 2.
 - Wrong turn: labwc's last ioctl before a freeze was a test that returned 0. That is a test passed,
   not refused.
+
+## 2026-12-24 — step_wise against power_allocator in a 4K60 play
+
+The bundle's 6.18.71 (image `4ecf248c…`), entered by `kexec_once.py`, both governors built, switched
+at runtime on `cpu-thermal` alone. Load: `rates.py 5 hevc-2160p60.mp4 vp9-2160p60.mp4`, Chromium
+full screen at 1920x1080, each turn from the zone at 60 °C or below.
+
+- The shipped tree refuses `power_allocator`: writing it to `cpu-thermal`'s `policy` fails, the zone
+  stays `step_wise`, and dmesg says `power_allocator: devfreq-1800000.gpu is not a power actor`,
+  then `binding failed`. Panfrost has no energy model: the translator dropped the factory GPU's
+  `arm,mali-simple-power-model`, whose `dynamic-coefficient` is 750.
+- A probe tree, the installed one plus `dynamic-power-coefficient = <750>` on `gpu@1800000` (md5
+  `a5c743eb…`), entered by `--tree=`: `energy_model` lists `1800000.gpu` at 341, 366, 390 and 406 mW
+  from 504 to 600 MHz, and `power_allocator` binds both actors, its own gains `k_po` 102, `k_pu`
+  204, `k_i` 20 (the factory's are 20, 40, 0).
+
+| Turn                               | HEVC shown a second | VP9 shown a second | Hottest |
+| ---------------------------------- | ------------------- | ------------------ | ------- |
+| step_wise                          | 57.3                | 52.4               | 67 °C   |
+| `power_allocator`                  | 57.5                | 52.5               | 67 °C   |
+| step_wise                          | 57.9                | 52.9               | 69 °C   |
+| `power_allocator`                  | 57.3                | 52.4               | 68 °C   |
+| `power_allocator`, factory's gains | 57.3                | 52.7               | 69 °C   |
+
+Medians of five plays; the GPU at 504 MHz throughout, every turn.
+
+- No turn reaches the 70 °C trip, so step_wise never cools. `power_allocator`'s trace grants 1078
+  mW, or at least 1055 with the factory's gains, against at most 802 asked: it cuts nothing either.
+  The CPU's dips to 600 and 792 MHz come in every turn alike, its cooling state 0 at each start:
+  ondemand's own choices, not cooling.
+- So the default stays step_wise: `power_allocator` shows no more pictures at this load. The
+  coefficient lands anyway, the vendor's own number translated, inert under step_wise.
+- The translator: `gpu-power` looked for the GPU by the power model's parent name, `gpu@0x01800000`
+  in the vendor's spelling, which no translated node has; it now takes the GPU's label. The trees
+  are not regenerated whole: on today's generator they also take Armbian's and LibreELEC's
+  device-tree changes, still being judged. The coefficient line is grafted where the generator puts
+  it, and `board.dtb` compiled by `build-dtb.sh`'s own steps, which give the committed `board.dtb`
+  back byte for byte from the committed `board.dts`.
+- Back after the runs: the installed tree by `kexec_once.py`, the session restarted, nothing left in
+  `/var/tmp`.
+- Wrong turns. The first export regenerated nothing new: `git apply` in a folder not yet a
+  repository applied nothing, silently, and the trees came out without the coefficient.

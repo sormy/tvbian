@@ -16,13 +16,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
-- [ ] ⚡ **The H616 trees drop the GPU's power model**: the factory GPU node's
-      `arm,mali-simple-power-model` child gives `dynamic-coefficient` 750 (the H313 and the TX1 v2),
-      and `kernel-h616-vendor-4.9.translate.conf` maps that node to `none`. Without it Panfrost has
-      no energy model, and `power_allocator` refuses `cpu-thermal`, logging `binding failed` after
-      `devfreq-1800000.gpu is not a power actor` (the H313, 6.18.71, 2026-12-24). A tree with
-      `dynamic-power-coefficient = <750>` on the GPU binds both actors, the GPU at 341 to 406 mW
-      from 504 to 600 MHz. Next: the rule in the translator, the H616 trees regenerated.
 - [ ] **7.3 shows an H.265 AFBC picture where it begins**: `0842`, Cedrus reporting that the engine
       writes an H.265 AFBC picture 4 lines down its buffer, is in `sunxi64` (6.18) alone; it applies
       to 7.3.11 but has not been built or run there. It goes into `sunxi64-next`, or the kernel that

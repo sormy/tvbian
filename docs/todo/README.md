@@ -102,11 +102,6 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
         then the packaging session commits `image/unified.sh` and `release/notes.sh`, and step 5
         follows (`regression.py`, the dtxpy conf, `board.md`, the READMEs, the VA tests' engine).
 
-- [ ] **Every kernel cools as its vendor's does** (Medium; the owner's word, 2026-12-23: the
-      translator and the kernels are fixed): `meson64` does, by default. On the RK3528 the vendor's
-      `power_allocator` gains nothing: 94.5 °C against 91.6 under one busy core and the page, both
-      past 100 under four, 13 shown a second alike (the 3518D, 2026-12-24), so `rk35xx` keeps
-      `step_wise`. Left: `sunxi64` builds both next; a load run on the H313 with each.
 - [ ] **`display.py` takes the display from a running session**: on the M2 Plus (7.3.9, 2026-12-17),
       in a session started by greetd's autologin, `systemctl stop greetd` left labwc running in the
       user's login session, so `display_free` ran its checks beside it: every writeback commit
