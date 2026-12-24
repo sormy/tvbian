@@ -110,6 +110,12 @@ FFmpeg's, and what no chip has measured yet.
       unharmed. `0032` refuses it for the encoders.
 - [ ] `*_v4l2m2m` decoders decode nothing after an end of stream: a seek back from the end or a
       looped input gets no frames. The restart command goes out; the capture queue stays done.
+- [ ] `*_v4l2m2m` decoders wait while the driver holds every buffer, Low: when a decoder waits for a
+      free CAPTURE buffer, sending and receiving both return `EAGAIN`, and FFmpeg's wrapper stops
+      with "Internal bug, should not have happened". `vp9_v4l2m2m` stops noex at picture 146 of 313
+      on the M20 (6.18.71 with meson-codecs `0103`, 2026-12-23), where a client feeding and taking
+      as the queues allow decodes all 313 right. No player uses it, but `video.py`'s `meson` engine
+      decodes through it, so its VP9 cases can stop early.
 - [ ] `hevc_v4l2m2m` at least as fast as VA through the same decoder: on the M20, HEVC 1080p decodes
       at 165 fps through it and 189 through `tvb-va-driver`, both by `ffmpeg9`, decode only.
 - [ ] fuseamp asks for compressed frames: `afbc` on `v4l2request` and `*_rkmpp`, `-afbc` on
