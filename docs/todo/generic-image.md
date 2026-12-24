@@ -27,9 +27,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       and the box boots its eMMC once the card is out. Built and checked on the host. The RK3528's
       row was read on a box; the RK3328's, RK3399's, RK3568's and RK3588's are guessed from public
       data.
-- [ ] **⚡ The Rockchip FIT fits its card slot**: five routes make it 5.1 MiB, and the vendor SPL's
-      second copy starts 2 MiB after the first, where `image/unified.sh` writes it over the first's
-      tail. Waits on the owner: one copy, or each route compressed.
 - [ ] **`u-boot-one` for the RK3576, and for boxes whose loader takes no FIT**: the RK3576's DRAM
       starts at `0x40000000`, where the router's one load address, `0x0a000000`, is not DRAM. RK3328
       and RK3399 boxes ship the miniloader, which loads `uboot.img` and `trust.img`, not a FIT. The

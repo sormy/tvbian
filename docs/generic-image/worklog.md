@@ -469,3 +469,18 @@ an A55, and the guessed rows go in. `src/u-boot-one` now reads:
   (`common/spl/spl_fit.c`, `spl_load_simple_fit`), and `image/unified.sh` writes the two copies 4096
   sectors apart with no size check: the second overwrites the first's tail. With RK3528 alone the
   FIT fit its slot.
+
+## 2026-12-24 — the unified card writes its FIT once, and refuses one past the rootfs
+
+The five-route FIT is 5,314,048 bytes. The vendor SPL tries a second copy 2 MiB after the first
+(`SPL_FIT_IMAGE_KB`), so `image/unified.sh`'s second copy, at sector 20480, overwrote the first's
+tail, breaking the first copy. Whether the SPL falls back to the second was never tested. Each route
+compressed was the other way out; the owner chose one copy.
+
+- `image/unified.sh` writes the FIT once, at sector 16384, and stops the build when it is larger
+  than the 8 MiB before the rootfs at sector 32768.
+- The guard, run with fake FITs (host): 8,388,608 bytes written, 8,388,609 refused, 5,245,144
+  written.
+- `./build.sh image unified` (host): the card's bytes at 8 MiB match the `u-boot-one` deb's
+  `rockchip.itb`; the 3 MiB after it up to 16 MiB are zero; the GPT's rootfs starts at LBA 32768.
+- Not yet booted on a box: the card goes in the 3518 with the router's boot test.

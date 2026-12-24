@@ -18,8 +18,10 @@ CMDLINE="earlycon=uart8250,mmio32,0xff9f0000 console=ttyFIQ0 cma=16M video=Compo
 RULES=/out/dtxpy
 # no per-kernel folder there, so the menu names no tree and extlinux boots dtx's, $fdt_addr
 FDT_DIR=/usr/lib/tvb/fdt/
-# the RK3528 layout: U-Boot's FIT in both slots, the rootfs above; the idbloader is the eMMC's
-FIT_SEEK=16384 FIT_SLOT=4096 FIT_COPIES=2 ROOT_SEEK=32768 GPT_BACKUP=34
+# the RK3528 layout: U-Boot's FIT once, where the factory SPL reads it, the rootfs above; the
+# idbloader is the eMMC's. A second copy would overlap the first: the SPL's 2 MiB slot is too small
+FIT_SEEK=16384 ROOT_SEEK=32768 GPT_BACKUP=34
+FIT_ROOM=$(((ROOT_SEEK - FIT_SEEK) * 512))
 rm -rf "$WORK" && mkdir -p "$WORK" /out/images
 # shellcheck source=/dev/null
 . /repo/image/rootfs.sh
@@ -47,9 +49,9 @@ IMG=$WORK/$NAME.img
 truncate -s $(((ROOT_SEEK + ROOT_COUNT + GPT_BACKUP) * 512)) "$IMG"
 printf 'label: gpt\nstart=%s, size=%s, type=linux, name=rootfs, attrs=LegacyBIOSBootable\n' \
   "$ROOT_SEEK" "$ROOT_COUNT" | sfdisk -q "$IMG"
-for i in $(seq 0 $((FIT_COPIES - 1))); do
-  dd if="$ROOT$FIT" of="$IMG" bs=512 seek=$((FIT_SEEK + i * FIT_SLOT)) conv=notrunc status=none
-done
+[ "$(stat -c %s "$ROOT$FIT")" -le "$FIT_ROOM" ] ||
+  { echo "✗ $FIT: $(stat -c %s "$ROOT$FIT") bytes, past the $FIT_ROOM before the rootfs"; exit 1; }
+dd if="$ROOT$FIT" of="$IMG" bs=512 seek="$FIT_SEEK" conv=notrunc status=none
 dd if="$WORK/root.ext4" of="$IMG" bs=1M seek=$((ROOT_SEEK / 2048)) conv=notrunc status=none
 
 xz -T0 -6 -c "$IMG" >"/out/images/$NAME.img.xz"
