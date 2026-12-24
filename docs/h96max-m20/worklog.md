@@ -3893,3 +3893,19 @@ sha256 2a7512aa).
 
 - With `0111` as well: 40 soak runs, the four-slice clip and a 4K clip, 60 pictures each, none
   broken.
+
+## 2026-12-24 — VP9 across a size change; FFmpeg's packet queue, revision 2
+
+- A libvpx clip of 120 pictures, one key frame: 1080p, 720p from picture 40, 1080p from 80. On 618g
+  through `ffmpeg9`'s `vp9_v4l2m2m`, 3 runs: 0–39 right, 40–119 no picture; through the VA driver
+  its black for a lost picture. Journal: "VP9: an inter frame without its references, dropped". The
+  todo said such frames went out wrong and unmarked: refuted. They are refused, as the references
+  are freed at the reallocation.
+- FFmpeg's `0080` on `ffmpeg9`, a client holding every frame until the decoder stalls: the first
+  form blocked its stop 1000 ms; the queue form stopped in 100 ms, released and played on 600 of
+  600, no call where send and receive both said EAGAIN; noex, plain8, eight right in 6 of 6.
+- On 7.1 the queue form still ended VP9 early with "Internal bug" in 3 of 9 runs: plain8 at 61 of
+  600, eight at 473 and 281; noex 3 of 3 right. By reading: send says EAGAIN while the codec has not
+  taken the caller's last packet. A call that fed the device from the queue took none of the
+  caller's, and a hidden picture gave no frame within the 100 ms wait. Revision 2 takes the caller's
+  packets before every wait. Next: 27 runs of the three clips on 7.1, none to stop.
