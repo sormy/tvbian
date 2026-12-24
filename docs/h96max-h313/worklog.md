@@ -1745,3 +1745,19 @@ Box: H313, 6.18.71-tvb-sunxi64-debug entered by kexec, with only `panfrost.ko` s
 - The fix, `drm-panfrost-raise-the-job-timeout-to-5-seconds`, raises the limit to 5 s, kbase's and
   Panthor's. Its cost: a true hang holds the GPU 5 s before the reset, not 0.5 s.
 - The debug patch and its test parameters leave the series with it.
+- The fix on the H313, by `tvbian-desktop` (2026-12-24): kernel `6.18.71-tvb-sunxi64` `0+local`,
+  built `2026-12-23 09:42:46 UTC` by its version line, from HEAD `6b2e123f` plus the patch and the
+  governors, entered by kexec. In 5 h 19 min, counted from a journal holding the boot's first line:
+
+| Check                                  | Result                      |
+| -------------------------------------- | --------------------------- |
+| `gpu sched timeout`                    | 0                           |
+| 1080p YouTube plays, a job past 500 ms | 9 of 9, the longest 1088 ms |
+| 4K plays measured, a job past 500 ms   | 0 of 4                      |
+| 4K plays stalled before measured       | 5                           |
+| oops, other GPU fault                  | none                        |
+| Cedrus IOMMU page faults               | 2, 09:21 and 10:01 UTC      |
+
+- Every long job ended by itself. The Cedrus faults are its shortage of memory for 42 MB pictures, a
+  known matter by `tvbian-desktop`. Committed as `1471a0aa`; it builds in `meson64` too (rc 0, 1500
+  jiffies at `HZ=300` in `panfrost_job_init`).

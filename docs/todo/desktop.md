@@ -534,16 +534,8 @@ decoder driver or in the VA driver.
       cleared target's draws in one batch, submitted when the page next draws. On demand:
       `build/tmp/desktop/ytf/glowpage.html`, where 16, 35 and 47 such passes ran as one job of 100,
       261 and 370 ms. Next: a clear of the whole target drops the draws before it, in Mesa, on
-      trial; the longer limit in `sunxi64`, sent upstream, with 0 timeouts so far. The limit,
-      `patches/linux/tvbian/common/drm-panfrost-raise-the-job-timeout-to-5-seconds.patch` and its
-      `7.3/` copy, is uncommitted in the checkout with its two rows in that folder's `README.md` and
-      its lines in `sunxi64`'s and `meson64`'s series; edge's series takes the `7.3/` line at its
-      landing. Built in `sunxi64` (HEAD `6b2e123f` plus the patch and the governors, 2026-12-24) for
-      an evening on the H313. It builds in `meson64` (HEAD `8f699383` plus the patch, 2026-12-24: rc
-      0, `panfrost_job_init` loads 1500 jiffies, 5000 ms at `HZ=300`). That evening clean, on the
-      host, with `git diff` showing those three files hold only its lines: `git add` the two patch
-      files, then
-      `git commit --only -m "drm/panfrost: Raise the job timeout to 5 seconds" -- patches/linux/tvbian/common/drm-panfrost-raise-the-job-timeout-to-5-seconds.patch patches/linux/tvbian/common/7.3/drm-panfrost-raise-the-job-timeout-to-5-seconds.patch patches/linux/tvbian/common/README.md packages/kernel/sunxi64/series packages/kernel/meson64/series`
+      trial. The kernel no longer cuts such a job: Panfrost's limit is 5 s (`1471a0aa`, to send
+      upstream), with 0 timeouts in 5 h 19 min on the H313 (2026-12-24).
 - [ ] **`grim` sees the video of a full-screen page** (Low): on the RK3528 its image is black where
       an AFBC video is, the page's text there; right on the H313, whose video was linear
       (2026-12-23). mpv's AFBC video is solid white in it, in a window too (the M2 Plus,
