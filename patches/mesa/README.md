@@ -3,7 +3,7 @@
 Debian trixie ships `25.0.7-2+deb13u1`. Each patch applies to it with `git am`. `0000` trims
 Debian's packaging to the drivers a box uses. `0001` and `0002` are upstream commits backported, so
 the shadow ends when Debian ships the release that carries them. The rest are ours: `0003`, `0004`,
-`0006` and `0007` the desktop's video path to a display plane, `0005` a Lima fix.
+`0006` and `0007` the desktop's video path to a display plane, `0005` and `0008` Lima fixes.
 
 | Patch  | Fixes                                                 | Upstream                 |
 | ------ | ----------------------------------------------------- | ------------------------ |
@@ -15,6 +15,7 @@ the shadow ends when Debian ships the release that carries them. The rest are ou
 | `0005` | no Lima render target overrunning its buffer          | ours, to propose         |
 | `0006` | AFBC YUV dma-bufs importable on Panfrost, for a plane | ours                     |
 | `0007` | a decoder told of a refused AFBC picture              | TVBian only              |
+| `0008` | Lima frames of up to 64 MB of tile lists, not 16      | ours, to propose         |
 
 `0000` builds arm64 without LLVM and with only the Mali drivers, `softpipe` as the software
 fallback, and `virgl`, which Debian's VA and VDPAU packages need to build and no box loads.
@@ -67,3 +68,10 @@ interface between two drivers. A video drawn by its client, not shown on a plane
 and only Mesa sees the refusal. It writes the process and the time to
 `$XDG_RUNTIME_DIR/tvb-video-drawn`, and `tvb-va-driver` in that process decodes the video linear. It
 does nothing without `TVB_VA_RESTARTS`, which `chromium-gles2` sets for Chromium alone.
+
+`0008` is ours. Lima's tile lists go to a heap the kernel doubles from 32 KB as a frame fills it, up
+to the size Mesa asked for. Past 16 MB, between 280 and 300 full-screen quads at 3840x2160, the
+kernel ended the job with `gp task error` and the frame was lost; on 6.1 without
+`drm-lima-remove-guilty-drm-sched-context-handling`, every later one too. At 64 MB 600 quads draw,
+1100 do not. A frame that fitted in 16 MB takes no more memory than before; a context that drew the
+600 holds 128 MB in its two heaps, not 32, until it closes.

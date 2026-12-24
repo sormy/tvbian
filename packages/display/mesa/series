@@ -6,3 +6,4 @@ mesa/0004-lima-import-AFBC-dma-bufs-for-a-display-plane.patch
 mesa/0005-lima-refuse-a-render-target-whose-tiles-run-past-its-buffer.patch
 mesa/0006-panfrost-import-AFBC-YUV-dma-bufs-for-a-display-plane.patch
 mesa/0007-quirk-st-tell-a-decoder-in-the-process-of-a-refused-AFBC-picture.patch
+mesa/0008-lima-let-a-tile-heap-grow-to-64-MB.patch

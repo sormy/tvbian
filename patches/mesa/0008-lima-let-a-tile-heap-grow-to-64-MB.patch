@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 24 Dec 2026 00:00:00 +0000
+Subject: [PATCH] lima: let a tile heap grow to 64 MB
+
+A frame's tile lists go to a heap the kernel doubles on demand, up to the
+size asked for here. At 3840x2160 between 280 and 300 full-screen quads
+fill the 16 MB, long before a job reaches MAX_DRAWS_PER_JOB. The kernel
+then fails the GP job, "gp task error int_state=0 status=2a", and the
+frame is lost.
+
+Ask for 64 MB. Memory is still taken only as a frame needs it.
+---
+ src/gallium/drivers/lima/lima_context.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/gallium/drivers/lima/lima_context.c b/src/gallium/drivers/lima/lima_context.c
+--- a/src/gallium/drivers/lima/lima_context.c
++++ b/src/gallium/drivers/lima/lima_context.c
+@@ -239,9 +239,9 @@
+    if (screen->has_growable_heap_buffer) {
+       /* growable size buffer, initially will allocate 32K (by default)
+        * backup memory in kernel driver, and will allocate more when GP
+-       * get out of memory interrupt. Max to 16M set here.
++       * get out of memory interrupt. Max to 64M set here.
+        */
+-      ctx->gp_tile_heap_size = 0x1000000;
++      ctx->gp_tile_heap_size = 0x4000000;
+       heap_flags = LIMA_BO_FLAG_HEAP;
+    } else {
+       /* fix size buffer */

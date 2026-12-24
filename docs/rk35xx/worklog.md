@@ -736,3 +736,17 @@ On the M2 Plus, the released 6.1.172, `lima.ko` alone swapped. Errors counted by
   `gpu.py --gpu lima --fraction 20`: 832 pass, 22 expected failures; no lima error in either.
 - `drm-lima-end-a-context-s-PP-queue-before-its-GP-queue` builds on 6.1, 6.12, 6.18 and 7.3; it ran
   on 6.1 alone.
+
+## 2026-12-24 — lima: YouTube's GP errors are Mesa's 16 MB tile heap
+
+On the M2 Plus, the released 6.1.172 and its `lima.ko`, `youtube.py` at 2160p60 on 2256x1504 over
+and over, a kprobe on `lima_heap_alloc` and on its return.
+
+- With the bundle's Mesa, some 63 minutes: 6 GP errors. One's cause is on record: the heap at 16,384
+  KB, -28 returned, `lima_gp_task_error` 0.1 ms later. The others' went with the trace buffer, which
+  `youtube.py` clears; the next watch had a trace instance of its own.
+- With Mesa's `0008`, 63 minutes: 0 GP errors. 8 of the 59 heaps used grew past 16 MB, none past 32.
+- Shared memory held by a context after two frames at 3840x2160, at 16 and at 64 MB: 38 MB each
+  after 1 quad, 70 each after 280; after 600, 169 at 64 MB, where at 16 the frame fails.
+- 300 and 600 quads draw, 1100 fail. `gpu.py --gpu lima --fraction 20` and `desktop.py` pass as
+  before it, 832 and 70 passes.

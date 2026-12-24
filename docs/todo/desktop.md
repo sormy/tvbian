@@ -524,12 +524,6 @@ decoder driver or in the VA driver.
       wants it so, the file can go: the package sets the rest.
 - [ ] **An animation begun while a page loads runs in Chromium** (Low): it stayed frozen in 11 of 16
       starts on the M2 Plus (2026-12-23); Debian's own build not tried.
-- [ ] **Chromium's frames fit lima's tile heap** (Medium): a frame whose tile lists pass 16 MB,
-      Mesa's cap, loses its GP job: `gp task error int_state=0 status=2a`, `lima_heap_alloc()` out
-      of space. At 3840x2160 that is between 280 and 300 full-screen quads (the M2 Plus, 6.1.172,
-      2026-12-24). At 64 MB 300 and 600 draw right, 1100 still fail. That YouTube's errors, five on
-      2026-12-23, are this one is not measured. Next: Mesa asks for 64 MB; a kprobe on
-      `lima_heap_alloc` through some hours of YouTube.
 - [ ] **YouTube on the H313 without GPU jobs of half a second** (High): each of six 1080p plays had
       one past 500 ms, the longest 1088 ms, a normal one taking 10 to 20: in the window up to 801
       ms, as the play enters full screen up to 1027, and just after (6.18.71, 2026-12-24). The page
