@@ -146,6 +146,7 @@
 	clocks = <&scmi_clk SCMI_CLK_GPU>, <&cru ACLK_GPU_MALI>;
 	clock-names = "core", "bus";
 	mali-supply = <&vdd_cpu>;
+	dynamic-power-coefficient = <724>;
 };
 
 &gpu_bus_opp_table {

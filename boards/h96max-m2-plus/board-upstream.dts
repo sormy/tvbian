@@ -107,6 +107,7 @@
 	interrupt-names = "gp", "gpmmu", "pp", "pp0", "ppmmu0", "pp1", "ppmmu1";
 	clocks = <&scmi_clk SCMI_CLK_GPU>, <&cru ACLK_GPU_MALI>;
 	clock-names = "core", "bus";
+	dynamic-power-coefficient = <724>;
 };
 
 &gpu_bus {
