@@ -3849,3 +3849,23 @@ Runs by tvbian-desktop on 618f (HEAD with `0104`, `0106`, the `power_allocator` 
 - 618g: HEAD (`0104` in, `057777b6`), then `CONFIG_THERMAL_GOV_STEP_WISE=y` in meson64's fragment
   (618f had none: `echo step_wise` gave `EINVAL`), then `0105`; export `build/tmp/vp9-b/x618g`,
   volume `tvb-work-vp9-meson64`. Next: eight-ins ×5 at 887/887 there, then `0105` is committed.
+
+## 2026-12-24 — 618g: 0105 and step_wise in
+
+Runs by tvbian-desktop on 618g (HEAD with `0104`, then step_wise kept, then `0105`; `meson-vdec.ko`
+sha256 2a7512aa).
+
+| Run                                          | Result                        |
+| -------------------------------------------- | ----------------------------- |
+| eight-ins ×5                                 | 887/887 in 5, 885 and 886 out |
+| eight-once ×5                                | 600 in 5                      |
+| eight-once, STOP right after the last packet | 10 of 10                      |
+| VA decodes                                   | 12 of 12 right                |
+| step_wise                                    | writable on the zone          |
+| hot 4K60 pair under step_wise                | 1 and 0 dropped               |
+
+- No kernel complaint in the journal.
+- Committed: `93c34df9` meson64 keeps step_wise beside `power_allocator`, `6d67763b`
+  `meson-codecs/0105`.
+- Left: eight-once's rare lost last picture, 3 of 19 full runs on 618e, 0 of 10 on 618f and 618g; a
+  Low todo, closed by 40 full runs without a loss. FFmpeg's `0080` waits for its runs.
