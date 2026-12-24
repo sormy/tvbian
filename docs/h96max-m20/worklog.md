@@ -3997,3 +3997,18 @@ sha256 2a7512aa).
   for references it never got.
 - After an abort our VA driver sends on into the dead session: every later picture is black,
   `vaEndPicture` succeeds and `vaSyncSurface` fails. Seen on 6.18.70, 618h and 618i.
+
+## 2026-12-24 — 618i: HEVC through the VA driver gives no picture; 0115 repaired
+
+- 618i's module `5226eec6` gives 0 of 60 HEVC pictures through our VA driver, 1080p and 4K, every
+  try; `hevc_v4l2m2m` gives 60 of 60, and 618h's module on the same boot 60 of 60. H.264 and VP9
+  right.
+- By strace: OUTPUT set up, started and fed; the VA driver waits for `V4L2_EVENT_SOURCE_CHANGE`
+  before it sets CAPTURE up; no event comes, and the interrupt counters stand still.
+- Cause, by reading: `0115` made HEVC's `can_queue_input` want a free CAPTURE buffer, where the
+  check used to wait in `esparser_queue` for CAPTURE to stream. Before CAPTURE streams no buffer is
+  free, so every packet is turned away and the size is never found.
+- Repaired in `0115`: input wants a free buffer only once CAPTURE streams, as its `job_ready` does.
+  618j's module `8391e920` (618i, `0115` repaired, `0117`–`0120`) is with the box; not yet run.
+- Our `announced` suite in `video.py` sets CAPTURE up only at that event and runs for HEVC on GXLX:
+  it should catch this. Asked the box to run it on 618j.
