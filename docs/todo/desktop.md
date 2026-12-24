@@ -539,6 +539,10 @@ decoder driver or in the VA driver.
       261 and 370 ms. Next: a clear of the whole target drops the draws before it, in Mesa, on
       trial. The kernel no longer cuts such a job: Panfrost's limit is 5 s (`1471a0aa`, to send
       upstream), with 0 timeouts in 5 h 19 min on the H313 (2026-12-24).
+- [ ] **No Chromium GPU job of a second on `lima`** (Medium): in each of three YouTube plays at
+      1080p, single jobs took 0.7 to 1.06 s, where a normal one takes 40 to 70 ms (the M2 Plus,
+      6.1.172, 2026-12-24). They come after at most one pass of the page's glow, so the glow's pile
+      is not them. The cause is unknown. Next: such a job's draws and tile heap, by a count in Mesa.
 - [ ] **`grim` sees the video of a full-screen page** (Low): on the RK3528 its image is black where
       an AFBC video is, the page's text there; right on the H313, whose video was linear
       (2026-12-23). mpv's AFBC video is solid white in it, in a window too (the M2 Plus,

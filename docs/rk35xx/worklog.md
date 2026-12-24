@@ -750,3 +750,22 @@ and over, a kprobe on `lima_heap_alloc` and on its return.
   after 1 quad, 70 each after 280; after 600, 169 at 64 MB, where at 16 the frame fails.
 - 300 and 600 quads draw, 1100 fail. `gpu.py --gpu lima --fraction 20` and `desktop.py` pass as
   before it, 832 and 70 passes.
+
+## 2026-12-24 — lima: a job dropped at a full clear, tried and not taken
+
+Chromium redraws the glow behind YouTube's video in passes the page never reads, up to 137 in a row
+(1080p, the M2 Plus, 6.1.172). A Mesa patch dropped lima's job where a clear covers every buffer it
+stores.
+
+- It works by itself: 200 hidden passes made 1 GP and 1 PP job, not 200 each, and 18 pixels with
+  known answers were right, depth, stencil, scissor, mask and a target sampled before its clear
+  among them.
+- On YouTube it does nothing to speak of: 78 of 3,678 jobs dropped in a play. Three plays with it
+  and three without, taken in turn: 1,288 to 1,459 Chromium jobs in the window's 25 s and 1,351 to
+  1,371.
+- The cause, by a count in Mesa's `st_Clear`: the glow's 2624x1472 target is cleared by a scissor
+  box, 2072x874 at 32,102, which Mesa draws as a quad above the driver. The passes gather in one
+  job, 243 draws at most.
+- What dropping every one would save, from the three traces without it: 1.5 to 3.0 % of the time in
+  the window, 3.4 to 6.9 % in full screen. Not worth a scissored clear in the driver.
+- Not explained: single Chromium jobs of 0.7 to 1.06 s, after no more than one glow pass.
