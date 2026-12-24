@@ -720,11 +720,10 @@ class Conversions:
 
     def gpu_power(self, fnode: Node, path: str, args: list[str]) -> None:
         """The vendor GPU's simple power model as the energy model mainline's power allocator
-        budgets: its dynamic coefficient, in the same pW/(Hz V²), on the GPU it sits in. Mainline
-        models no leakage, so the static coefficient has no counterpart."""
+        budgets: its dynamic coefficient, in the same pW/(Hz V²), on the GPU its label in args
+        names. Mainline models no leakage, so the static coefficient has no counterpart."""
         coefficient = fnode.prop("dynamic-coefficient")
-        parent = path.rsplit("/", 2)[-2] if path.count("/") > 1 else ""
-        gpu = next((n for n in self.nodes if parent and n.name == parent), None)
+        gpu = self.by_label.get(args[0])
         if coefficient is None or gpu is None:
             self.report(UNRESOLVED, f"node {fnode.name}: no dynamic coefficient or GPU", path)
             return

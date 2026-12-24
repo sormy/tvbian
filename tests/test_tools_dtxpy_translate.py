@@ -1907,10 +1907,10 @@ class RockchipTest(unittest.TestCase):
 
     def test_the_gpu_s_power_model_gives_it_a_dynamic_power_coefficient(self) -> None:
         model = Node("power-model", props=[Prop.of("dynamic-coefficient", "<724>")])
-        for path, gives in (("/gpu@ff700000/power-model", True), ("/power-model", False)):
-            with self.subTest(path=path):
-                gpu = Node("gpu@ff700000")
-                report = self.converted(Node("/", children=[gpu]), "gpu-power", model, [], path)
+        for label, gives in (("gpu", True), ("mali", False)):
+            with self.subTest(label=label):
+                gpu = Node("gpu@ff700000", ["gpu"])
+                report = self.converted(Node("/", children=[gpu]), "gpu-power", model, [label])
                 self.assertEqual(
                     values(gpu).get("dynamic-power-coefficient"), "<724>" if gives else None
                 )
