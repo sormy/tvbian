@@ -3398,12 +3398,10 @@ every boot cold by the strip, console through the FTDI on the M2 Plus.
   supplied. SPL: CMD0 `-110`, `Card did not respond to voltage select!`, boot from the eMMC; U-Boot:
   CMD8 and CMD55 `-110`. The state survives an SoC reset, so it lives in the card.
 - So the card keeps its latched state through 200 s with PA1's pad high and the bus pulled down, and
-  loses it only at the strip's power cut. Either the socket is supplied past the `vcc_sd` switch, by
-  something PA1 does not cut, or the card survives a supply cut; the box cannot tell these apart, as
-  the socket's VDD was not measured. Either way no driver or tree can reset the card, and a card
-  that fails the switch can only be avoided, not recovered.
-- The vendor's order of vqmmc and io-domain at the switch is moot here: stock's Android fails the
-  SH64G the same way (2026-12-21).
+  loses it only at the strip's power cut; cutting `vcc_sd` does not recover it. Unsolved: our
+  `dw_mmc` path leaves the SH64G latched after a failed UHS switch, and the Mac reads the card, so
+  the path is ours to make work. Next: the switch itself, starting with the clock the card gets at
+  1.8 V.
 - Recovered by the `fdt rm` boot (7.3.10, high speed, ssh at 23:10:42). Logs:
   `build/logs/h96max-3518/20261223-sd-latch-probe{1,2,3}.log`. The menu keeps `default old`, plus
   `sdtest`, `sdtree`, `sdshell` and `sdshell2`.
