@@ -417,7 +417,10 @@ decoder driver or in the VA driver.
       same. The glow stays.
 - [ ] **The 4K60 tests play a clip as hard as a film** (Medium): decoded on the RK3528, our
       synthetic clip is 26 % of its linear size in AFBC, a 27 Mbit/s film 98 % (six places each,
-      2026-12-23), so a check of rate, window size or bandwidth can pass where a film fails. Next: a
+      2026-12-23), so a check of rate, window size or bandwidth can pass where a film fails. The
+      sizes are in doubt: the same tool gives still noise 179 %, more than AFBC should take. The
+      need stands without them: on a 4K60 screen the display is clean to 2,765 px/µs with the easy
+      clip and not at 2,074 with still noise. Next: the tool checked on flat and noise pictures; a
       synthetic clip that compresses as badly, in 8 and 10 bits, HEVC and VP9, and the checks that
       judge bandwidth run with it on every box.
 - [ ] **A 4K video shrunk past the display's limit goes on on the RK3528** (Medium): with the
