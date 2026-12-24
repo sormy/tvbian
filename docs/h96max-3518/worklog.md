@@ -3301,3 +3301,45 @@ stock's Android fails it too.
 
 The drop of `sd-uhs-*` from both trees, held until this test, is undone: the trees keep the
 factory's UHS modes, and the SH64G's hang is a todo of its own.
+
+## 2026-12-23 — the SD pins parked while the card is off, against the SH64G
+
+The hypothesis, unmeasured: with `vcc_sd` off, the SD pins' pull-ups still run on `vccio_sd`, which
+`dw_mmc` leaves at 3.3 V, and feed the SH64G through its I/O pins, so a failed switch never resets.
+Under test: `mmc-dw-mmc-park-the-pins-while-the-card-is-off.patch` (the pins' `sleep` state at power
+off, `default` at power up) and, in `next2/board.patch`, a `sleep` state pulling clk, cmd and d0–d3
+down as GPIOs plus `off-on-delay-us = <100000>` on `vcc_sd`. Built as 7.3.11-tvb-rk35xx-next2
+`7.3.11-0+local` from an export (not in the checkout yet).
+
+- The SH64G with its unified image, cold boot by the strip, console through the FTDI on the M2 Plus
+  (`/var/tmp/g3518.log` there). U-Boot stopped; dtx's tree at `0x12000000` has `/soc/mmc@ffc30000`
+  with the four `sd-uhs-*`; `fdt rm` of each, one line at a time (five lines sent at once lost
+  characters), then `bootflow scan -lb`: 7.3.10 came up,
+  `mmc2: new high speed SDXC card at address aaaa`, `tvbian login:`.
+- Box: the Mac's key already logged in; model `Rockchip RK3518 EVB1 DDR4 V10 Board`, `mmcblk2` is
+  `SH64G`. `dpkg -i` the 7.3.11 kernel, its metapackage and the three module packages; the next2
+  `board.dtb` as `/boot/dtb-sdtest.dtb` (sha256 `56269c79…`, the export's). `extlinux.conf`
+  rewritten: `old` (7.3.10, dtx's tree) stays the default, `sdtest` (7.3.11, next2 tree) and
+  `sdtree` (7.3.10, next2 tree) are picked at the menu. The generated menu is in
+  `/var/tmp/extlinux.conf.before`.
+- `sdtest`, cold boot by the strip with UHS in, `2` at the menu: U-Boot loaded 7.3.11 and
+  `/boot/dtb-sdtest.dtb`. `mmc2` probed at 400 kHz at 1.575 s; 0.73 s later
+  `ffc30000.mmc: Busy; trying anyway` (2.305 s), then CMD0 timeouts and `error -110` at 400, 300,
+  200 and 187.5 kHz; no `Skipping voltage switch`, no root. ❌
+- `old` (control), the same cold boot, the menu's default: 400 kHz at 1.473 s, `Busy` at 2.189 s
+  (0.72 s later), the same CMD0 timeouts. ❌ as before.
+- So parking the pins and a 100 ms off time on `vcc_sd` change nothing seen at the default log
+  level. Not shown by this log: whether the switch was tried (the core logs its failure only at
+  debug level), and whether `vcc_sd` went off at all (2026-12-21: the core's first power cycle after
+  the failure never disabled it, and a parked bus cannot reset a card whose supply stays on). The
+  next probe: `sdtest` with `dyndbg` on `drivers/mmc/core/core.c` and the regulator core, to see
+  CMD11, the power cycle and `vcc_sd`'s disable with times.
+- Recovered with step 1's `fdt rm` boot: 7.3.10 at high speed, login over ssh. The box stays on
+  `default old`, with `sdtest` and `sdtree` in its menu, and 7.3.11 `0+local` installed.
+- Read before the debug boot, both trees (next2's `board.dts`, dtx's live `/proc/device-tree`): vmmc
+  is `vcc_sd`, a `regulator-fixed` on GPIO4 PA1 active low from `vcc_3v3_s3`, neither always-on nor
+  boot-on, so `fixed.c` drives it off at probe and the core can disable it; vqmmc is `vccio_sd`, a
+  `regulator-gpio` select on GPIO4 PB6 (high 3.3 V) from `vcc5v0_sys` with no enable, so nothing
+  turns it off. U-Boot hands over at 3.3 V (it never switches), and `gpio-regulator` drives PB6 high
+  at probe (no `gpios-states`). Live under `old`: `vcc_sd` enabled, 1 user, PA1 driven low (on); PB6
+  high.
