@@ -3368,3 +3368,42 @@ down as GPIOs plus `off-on-delay-us = <100000>` on `vcc_sd`. Built as 7.3.11-tvb
 - The pin-parking patch helped nothing measurable here; it stays out of the series, in the export
   only. Recovered by the `fdt rm` boot: 7.3.10, the SH64G at high speed, ssh. The box keeps
   `default old`, `sdtest` (now with the debug line) and `sdtree` in its menu, and 7.3.11 `0+local`.
+
+## 2026-12-23 — the latched SH64G keeps its state with `vcc_sd` off for minutes
+
+The owner declined the meter, so the question of whether the socket loses power is asked of the box
+alone. Box: the SH64G with the unified image, 7.3.10 (dtx's tree) and 7.3.11 `0+local` (next2 tree);
+every boot cold by the strip, console through the FTDI on the M2 Plus.
+
+- The pad, read under `old` by `/dev/mem` at the drivers' own offsets (`/var/tmp/pads.py` on the
+  box): GPIO4 `DR_L` `0x00007800`, `DDR_L` `0x00007802`, `EXT_PORT` `0x01c1f800`. PA1 is an output
+  driven 0 and reads back 0 at the pad (`vcc_sd` on); PB6 is driven and reads 1 (`vccio_sd` at 3.3
+  V). IOC: GPIO4 A IOMUX `0x00000001` (PA1 function 0, GPIO), pull `0x0000aaa8` (PA1 pull-down),
+  drive `0x00000101`; GPIO2 A IOMUX `0x00001111`/`0x00000111` (A0–A6 function 1, sdmmc), pull
+  `0x00001555` (A0–A6 pull-up). With PA1 an input (reset, or U-Boot not claiming it) the pull-down
+  holds the active-low switch on.
+- The factory tree's `vcc_sd` and `vccio_sd` are ours exactly: the same GPIOs and levels, no
+  `startup-delay-us`, no `off-on-delay-us`, `vqmmc` the select regulator, no io-domain node, no
+  separate LDO named for the slot.
+- A menu entry `sdshell` (7.3.10, dtx's tree, `console=tty1` dropped so the initramfs shell reaches
+  `ttyS0`) cold-booted with UHS in: the card latched, the ladder gave up about 13 s in and powered
+  the slot off, and `Dropping to a shell!`. There `vcc_sd` read `disabled` and debugfs `gpio`
+  (`rockchip_gpio_get` reads `EXT_PORT`) `gpio-1 (vcc-sd) out hi ACTIVE LOW`: the pad high, switch
+  off. Unbind and bind of `ffc30000.mmc` at 134.5 s, after about 120 s off: `Busy; trying anyway`
+  0.55 s after power-up, then the same timeouts down to 187.5 kHz.
+- `sdshell2` (7.3.11, the next2 tree: pins parked while off, 100 ms off-on delay): the same boot; in
+  the shell the SD bus pins read `group sdmmc-sleep` and PA1 `out hi`. Bind at 212.6 s, after about
+  200 s with no supply and no pull-ups: `Busy` 0.55 s after power-up, the same ladder.
+- `sysrq-b` from that shell with the card latched: the SoC resets and PA1's pull-down keeps the card
+  supplied. SPL: CMD0 `-110`, `Card did not respond to voltage select!`, boot from the eMMC; U-Boot:
+  CMD8 and CMD55 `-110`. The state survives an SoC reset, so it lives in the card.
+- So the card keeps its latched state through 200 s with PA1's pad high and the bus pulled down, and
+  loses it only at the strip's power cut. Either the socket is supplied past the `vcc_sd` switch, by
+  something PA1 does not cut, or the card survives a supply cut; the box cannot tell these apart, as
+  the socket's VDD was not measured. Either way no driver or tree can reset the card, and a card
+  that fails the switch can only be avoided, not recovered.
+- The vendor's order of vqmmc and io-domain at the switch is moot here: stock's Android fails the
+  SH64G the same way (2026-12-21).
+- Recovered by the `fdt rm` boot (7.3.10, high speed, ssh at 23:10:42). Logs:
+  `build/logs/h96max-3518/20261223-sd-latch-probe{1,2,3}.log`. The menu keeps `default old`, plus
+  `sdtest`, `sdtree`, `sdshell` and `sdshell2`.
