@@ -438,6 +438,13 @@ SOFTWARE_ENCODERS = ("openh264", "libvpx", "x264", "libaom", "ffmpeg software", 
 Line = tuple[str, str]
 
 
+def encode(arguments: list[str], clip: Path) -> None:
+    """The clip under its name only once it is whole: an encode cut short leaves none."""
+    unfinished = CLIPS.parent / f"unfinished-{clip.name}"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *arguments, str(unfinished)], check=True)
+    unfinished.rename(clip)
+
+
 def make_clips() -> None:
     (CLIPS / "mse").mkdir(parents=True, exist_ok=True)
     for codec, (container, encoder) in ENCODERS.items():
@@ -448,23 +455,19 @@ def make_clips() -> None:
             fragmented = FRAGMENTED_MP4 if container == "mp4" else []
             if not path.exists():
                 video = f"testsrc2=size={size}:rate={rate}:duration={CLIP_SECONDS}"
-                subprocess.run(
-                    ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", video]
+                encode(
+                    ["-f", "lavfi", "-i", video]
                     + ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-shortest"]
                     + ["-pix_fmt", "yuv420p", "-g", KEYFRAME_FRAMES]
                     + faststart
-                    + encoder
-                    + [str(path)],
-                    check=True,
+                    + encoder,
+                    path,
                 )
             for part, stream in MSE_PARTS.items():
                 if not mse_part(path, part).exists():
-                    subprocess.run(
-                        ["ffmpeg", "-v", "error", "-y", "-i", str(path), "-map", stream]
-                        + ["-c", "copy"]
-                        + fragmented
-                        + [str(mse_part(path, part))],
-                        check=True,
+                    encode(
+                        ["-i", str(path), "-map", stream, "-c", "copy", *fragmented],
+                        mse_part(path, part),
                     )
 
 

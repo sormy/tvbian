@@ -81,6 +81,13 @@ SEGMENT += ["-movflags", "frag_keyframe+empty_moov+default_base_moof"]
 BT709 = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
 
 
+def encode(arguments: list[str], clip: Path) -> None:
+    """The clip under its name only once it is whole: an encode cut short leaves none."""
+    unfinished = CLIPS.parent / f"unfinished-{clip.name}"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *arguments, str(unfinished)], check=True)
+    unfinished.rename(clip)
+
+
 def make_pictures() -> None:
     """The still clips a check knows the colours of."""
     for name, source, encoder, muxing in (
@@ -96,11 +103,8 @@ def make_pictures() -> None:
         path = CLIPS / name
         if path.exists():
             continue
-        encode = [*BT709, "-color_range", "tv", *ENCODERS[encoder], "-g", "120"]
-        subprocess.run(
-            ["ffmpeg", "-v", "error", "-y", "-filter_complex", source, *encode, *muxing, str(path)],
-            check=True,
-        )
+        coding = [*BT709, "-color_range", "tv", *ENCODERS[encoder], "-g", "120"]
+        encode(["-filter_complex", source, *coding, *muxing], path)
 
 
 def make_clips() -> None:
@@ -111,10 +115,7 @@ def make_clips() -> None:
             continue
         size, rate = recipe[1], recipe[3]
         source = f"testsrc2=size={size}:rate={rate}:duration={CLIP_SECONDS}"
-        subprocess.run(
-            ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", source] + recipe[4:] + [str(path)],
-            check=True,
-        )
+        encode(["-f", "lavfi", "-i", source, *recipe[4:]], path)
 
 
 def send(box: str, box_dir: str) -> None:
