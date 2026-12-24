@@ -23,12 +23,14 @@ folders.
 | `general-pl330-04-bigger-mcode-buffer`, `-06-fix-buffer-underruns`     | cyclic DMA without underruns                   | Armbian `rockchip64` |
 | `7.3/general-pl330-01`, `-02`, `-05`                                   | periodic and interleaved transfers, runtime PM | Armbian `rockchip64` |
 | `mmc-sdio-find-the-entry-a-present-function-matches`                   | another bus's driver finds the SDIO radio      | ours, TVBian only    |
+| `drm-panfrost-raise-the-job-timeout-to-5-seconds`                      | a long fragment job not reset at 500 ms        | ours                 |
 
 | Variant                                            | Differs                                                    |
 | -------------------------------------------------- | ---------------------------------------------------------- |
 | `6.1/drm-lima-let-a-faulted-core-finish-...`       | 6.1's `mmu resume` log line in its context                 |
 | `6.1/drm-lima-cancel-a-pending-heap-recovery-...`  | `cancel_work_sync()` twice: 6.1 has no `disable_work_sync` |
 | `6.1/drm-lima-do-not-use-the-scheduler-entity-...` | `strscpy()` with its size, as 6.1 takes it                 |
+| `7.3/drm-panfrost-raise-the-job-timeout-to-5-...`  | 7.3's `MAX_JM_CTX_PER_FILE` line in its context            |
 | `6.1/general-dw-wdt-2-check-reset-deassert-error`  | 6.1's probe unwinds by `goto out_disable_pclk`             |
 | `general-dw-wdt-6`                                 | its comment: remove, not devres, asserts the reset         |
 | `6.1/mmc-sdio-find-the-entry-a-present-function-…` | 6.1 declares `sdio_register_driver()`, not a macro         |

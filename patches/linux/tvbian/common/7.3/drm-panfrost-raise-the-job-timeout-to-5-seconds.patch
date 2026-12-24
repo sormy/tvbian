@@ -1,0 +1,43 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] drm/panfrost: Raise the job timeout to 5 seconds
+
+On a Mali-G31 (Allwinner H313) playing video in a browser, a fragment
+job that follows a heavy geometry job runs past 500 ms. Over a trace of
+some 22,000 fragment jobs, a fragment job's length grew with that of
+the geometry job before it: all 24 timeouts followed a geometry job of
+50 ms or more, and were stopped 503-524 ms after the job began, most
+with no MMU fault and the L2 ready. With the timeout at 5 s, the same
+load ran 4,468 fragment jobs with no timeout; twelve took over 500 ms,
+the longest 767 ms.
+
+The long jobs are legal work batched by userspace: the browser draws a
+hidden pass each frame, and Mesa keeps a cleared target's draws in one
+batch, so 16, 35 and 47 passes ran as one fragment job of 100, 261 and
+370 ms. Userspace can split such a batch, but a long job stays legal.
+
+Each such timeout resets the GPU and drops a frame that would have been
+drawn: the reset soft-stops the slot for at most 10 ms, then hard-stops
+it and loses the job's work.
+
+Panthor allows a job 5 s, and Arm's kbase hard-stops a Bifrost job only
+after 5 s, soft-stopping it for time slicing at 100-200 ms and resuming
+it. Use the same 5 s. The scheduler re-arms the timer whenever a job
+begins or ends on the slot, so this is the longest a slot may go
+without a job starting or ending.
+
+The cost: a job that truly hangs now holds the GPU up to 5 s, rather
+than 0.5 s, before the reset recovers it.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/drivers/gpu/drm/panfrost/panfrost_job.c
++++ b/drivers/gpu/drm/panfrost/panfrost_job.c
+@@ -23,7 +23,7 @@
+ #include "panfrost_dump.h"
+ 
+ #define MAX_JM_CTX_PER_FILE 64
+-#define JOB_TIMEOUT_MS 500
++#define JOB_TIMEOUT_MS 5000
+ 
+ #define job_write(dev, reg, data) writel(data, dev->iomem + (reg))
+ #define job_read(dev, reg) readl(dev->iomem + (reg))
