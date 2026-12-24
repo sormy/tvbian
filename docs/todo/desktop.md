@@ -121,6 +121,15 @@ The order to a desk worth announcing, each step done before the next:
       which misreads the layouts of a plane of more than 32 formats. A libdrm of our own is a new
       package: the owner's word. Both drafts and the patch for upstream are in
       `build/tmp/desktop/h313-10bit/draft/`. Appendix below. Chromium has its 10 bits in AFBC.
+- [ ] **YouTube at 4K keeps the hardware decoder** (High): on the H313 four of four plays got stuck
+      at 7 to 9 s of film, two of two with `TVB_VA_RESTARTS=0` played on to 50 s (2026-12-24). The
+      rule that changes a video's layout restarts Chromium's decoder by an error of ours. Where that
+      error meets a decoder before its first picture, Chromium logs "video decoder fallback after
+      initial decode error" and decodes by the CPU from then on, 8 to 10 pictures a second. YouTube
+      brings it about by its seek to 0 while the video is still small. On main since `afef68b5`, in
+      no release. Next: no such error before a decoder's first picture. Then measure again: the
+      short stops left without restarts, 14 and 20 s in 75, and whether a higher limit for streamed
+      video helps.
 - [ ] **A stream of open groups plays through Chromium's buffer on a 2 GB box** (Low): there
       Chromium holds about 30 MB of a page's streamed video and refuses more. A refusal at a key
       frame of an open group loses the three pictures shown before it, at 30 a second a hole of 0.1
