@@ -10,13 +10,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       6.18.70, step_wise never passes cooling state 4 (CPU 1000 MHz, GPU 285 MHz); a looped VP9
       1080p60 page with one busy core reaches 100 °C in 243 s, and one YouTube play reached the 110
       °C critical trip, an orderly HARDWARE PROTECTION poweroff (2026-12-23). The vendor's
-      power_allocator, built into meson64 with the energy model, lima's energy model and the
-      vendor's coefficients in the tree, holds that page at 77-88 °C for 600 s in three runs, with
-      12.6-13.4 frames shown a second against step_wise's 9.5. Its 1800 s run held 83-87 °C, but the
-      decoding fell at about 600 s, likely the VP9 stall `0101` to `0103` fix, which the kernel
-      lacked. Not committed: the translator's coefficients, meson64's fragment, the lima patch's
-      move to `common/`, and the udev rule that selects the governor (for the owner's review). Next:
-      the same page for 1800 s on 6.18.71 with the VP9 fixes and this tree, under 95 °C throughout.
+      power_allocator, with its coefficients in the tree and lima's energy model, holds that page at
+      83-87 °C for 1,799 s on 6.18.71 with the VP9 fixes, never over 90, with 32.2 frames decoded
+      and 10.7 shown a second and no fall, against step_wise's 9.5 shown (2026-12-23). The tree, the
+      translator's rule, lima's patch and meson64's governor are in; the governor is still chosen by
+      hand. Closed by meson64 defaulting to `power_allocator`, built with `0104`, once a boot shows
+      the zone on it with no hand write and both the CPU and the GPU in its trace.
 - [ ] **The HEVC core never left unusable until a reboot**: on the M20, 6.18.68-1, after VA suite
       runs with `meson_vdec` reloaded between them, every HEVC session aborts at its first header:
       `codec_hevc_process_segment_header` returns `EINVAL`, the firmware's parameters garbage (a POC
@@ -360,6 +359,15 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       decoder back.
 
 ## Low
+
+- [ ] **Does the vendor's kernel split the M20's budget as ours does?** Under the 1,799 s load, ours
+      ran the CPU at 250 MHz or below two fifths of the time (100 MHz 8 %, 250 MHz 33 %), the GPU at
+      744 MHz a fifth. The vendor's tree cools the CPU by frequency only down to `min_state` 1 GHz,
+      then by taking cores off (`cpucore_cool_cluster0`, map `0 3`); mainline has no core cooling,
+      so ours goes on down in frequency. Shown frames were the same at a third of full clock, so
+      this page doesn't need the CPU, but a desktop in use might feel 250 MHz. Probe: the same load
+      on the stock Android image (`backup/h96max-m20-stock.img.xz`, which needs an eMMC restore),
+      reading cpufreq's `time_in_state` and the online cores.
 
 - [ ] **meson-vdec's HEVC ends a resolution change with its LAST buffer while the client holds every
       CAPTURE buffer**: `codec_hevc_signal_source_change()` only warns "No capture buffer available

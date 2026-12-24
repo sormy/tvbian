@@ -3639,3 +3639,37 @@ stopped, `display.py --no-ladder`, 02:08 to 02:13 UTC.
 - Next: one boot stepping the window 64x64, 1920x1, 64x1080, 1920x64, 1920x540, 1920x1080, each size
   logged to `/dev/kmsg` and synced before its writes, with `display.py --only writeback_stream`'s
   whole output.
+
+## 2026-12-23 — power_allocator for 1,799 s with the VP9 fixes
+
+The 1800 s run on the bundle's kernel, 618e: 6.18.71 with `meson-codecs/0101` to `0103`, the tree
+with the vendor's coefficients, lima's energy model, `power_allocator` set by hand on
+`thermal_zone0`, gains 220/440/44 from the tree's 2150 mW. Load b: the looped VP9 1080p60 page full
+screen at 2256x1504, `stress-ng --cpu 1 --cpu-load 70`. Run by tvbian-desktop; table and `judge.py`
+in `build/tmp/desktop/m20/load18/`.
+
+| Measure          | Value                                               |
+| ---------------- | --------------------------------------------------- |
+| Temperature      | 83-87 °C from the third minute, mean 85; never > 90 |
+| Over 85 °C       | 3 % of readings                                     |
+| Drift            | none: the last 12 minutes as minutes 3-9            |
+| Frames a second  | 32.2 decoded, 10.7 shown, whole run                 |
+| Fall in decoding | none; my kernel's at 590 s did not come back        |
+| Boot log         | no throttling, oops, page dump or missed header     |
+
+| Clock | Shares                                                       |
+| ----- | ------------------------------------------------------------ |
+| CPU   | 100 MHz 8 %, 250 33, 500 20, 667 24, 1000 11, 1752 4, idle 9 |
+| GPU   | 125 MHz 3 %, 250 41, 400 7, 500 25, 744 23                   |
+
+- The CPU's mean was 532 MHz. Shown frames in the first three minutes, at a third of the CPU's full
+  clock, were as later: the page does not need the CPU.
+- divvy_up_power, read in 6.18: each actor gets the budget in proportion to its request, its power
+  at its current state times its load, capped at its maximum, with the rest handed on. With no
+  `contribution`, every weight is 1024, so the vendor's 1024 on both maps would change nothing; the
+  levers are the coefficients and `sustainable-power`.
+- The vendor stops CPU frequency cooling at `min_state` 1 GHz and takes cores off beyond it, which
+  mainline cannot; whether its split differs is a Low todo, measured only on the stock image.
+- Committed: `8645a9e6` the translator, `9b3f62dd` the tree (HEAD regenerates its `board.dtb` byte
+  for byte, b2b6bd1a), `c2821402` lima's patch in `common/`, `d9a92b97` meson64's governor and
+  energy model. Next: the default and `PSTORE_CONSOLE`, built with `0104`, booted.
