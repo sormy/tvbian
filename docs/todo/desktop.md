@@ -103,9 +103,8 @@ The order to a desk worth announcing, each step done before the next:
       3518D (6.1.172, 2026-12-23), 21 to 23 as committed, narrowed to 8 bits by the RGA. Built and
       tested: labwc tells the driver which video is on a plane, by one file in the session's runtime
       directory, `tvb-video-shown`. It can replace `tvb-video-unseen`, `tvb-video-drawn` and Mesa's
-      `0007`, as fast or faster in the cases measured. Left before a commit: on the H313 the page
-      hung once after a video had gone back to its plane, not again in the same case nor in the
-      whole list. And the order below.
+      `0007`, as fast or faster in the cases measured. Left before a commit: the page's hang and the
+      order of layouts, both below.
 - [ ] **A page never hangs after its video was drawn and is back on its plane** (High): on the H313
       the page stopped answering in 7 of 17 runs with the bundle's packages and in 3 of 30 with
       `tvb-video-shown` (6.18.71 debug, 2026-12-23), after the decoder's second restart, from linear
