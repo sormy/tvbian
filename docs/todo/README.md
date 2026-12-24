@@ -375,6 +375,11 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       panfrost lacks written as a sendable series, each tied to the GPU ids kbase names. The same
       for each Mali a box of ours has. `TTRX_921`, an L2 clean before a shader power-off, is on the
       H313's GPU-timeout item.
+- [ ] **A kernel builds only drivers a box of its family can use** (Low): `meson64` builds VMware's
+      `vmwgfx` (`CONFIG_DRM_VMWGFX=m`) and `rk35xx-next2` Nvidia's `nouveau`, from the arm64
+      defconfig. Each family's config is swept for drivers no SoC of the family can reach, and those
+      are dropped in its fragment; a `meson64` build took over two hours on 2026-12-24 under a
+      shared host's load.
 
 ## Bigger todos
 
