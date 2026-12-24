@@ -920,7 +920,10 @@ to probe:
       flat: the allocator's two top functions 2.45 %, task scheduling's and Mojo IPC's each under 1
       %, no function a fix. `--in-process-gpu` is worse: 16.7 to 18.3 on screen. The factory tree's
       top CPU point is 1344 MHz too (`opp-1344000000`, `factory_board_translated.dts`): no clock to
-      add.
+      add. By reading, not measured: Chromium lets two frames be on their way at once and one is
+      done only when the display has turned to it, so 35 ms or more from draw to done rules 60 out
+      whatever the CPU does (appendix, two frames in flight). In AFBC 10-bit 4K60 shows 40 to 49
+      (2026-12-24). Next: one traced play of it, and the same with one frame allowed.
 - [ ] **Chromium's 4K60 on the H313 holds its rate through a boot**: on 6.18.68, VP9 4K60 full
       screen showed 35 to 42 on screen early in a boot, then 24.6 to 27.9 in each of six later
       rounds (2026-12-16, some under `perf` or a `/proc` sampler), decoding 55 to 60 and the video
@@ -1236,6 +1239,37 @@ having no driver for the VPU's VDIN loopback. Mainline VOP2 on next2 is unchecke
   labwc's change and one without, against 0, 43, 46 and 65 in main's: chance, not the change.
 - With labwc's change alone mpv is offered 8-bit AFBC only and stays on P010. With libdrm's too: 0
   of 600, 0 of 600 and 0 of 300, one play each.
+
+## Appendix: Chromium's two frames in flight, by reading
+
+Chromium 156.0.8078.159, wlroots 0.18.2, labwc 0.8.3; read on 2026-12-24, nothing here is measured.
+
+- **The limit** is a constant: `number_of_buffers = 3`, `max_pending_swaps` one less, in
+  `components/viz/service/display_embedder/skia_output_device_buffer_queue.cc`.
+  `DisplayScheduler::DesiredBeginFrameDeadlineMode()` skips a frame at the limit, which a trace
+  shows as `Swap throttled`.
+- **No switch raises it.** `--double-buffer-compositing` lowers it to one. Five buffers and
+  deadlines that move the limit are Android's alone. Neither the compositor nor the GPU's driver is
+  asked. Raising it means a patch of the binary, one instruction.
+- **When a frame is done:** `WaylandFrameManager::MaybeProcessSubmittedFrames()` answers for a frame
+  once every buffer of the frame before it is released: not at `wp_presentation`, not at the frame
+  callback. Each frame also waits for the callback of the one before it to be sent at all.
+- **When labwc releases:** wlroots gives a plane's old buffer back in its page flip handler, so a
+  frame is done as the display turns to it. A frame that comes while a flip is pending waits for
+  that flip, then for its own at the next refresh: 17 to 33 ms from its commit at 60 Hz, before the
+  time Chromium takes to draw and send it.
+- **What could shorten it without a patch of Chromium:** `wp_linux_drm_syncobj_v1`. Offered it,
+  Chromium takes a release as soon as its fence exists (`DRM_SYNCOBJ_WAIT_FLAGS_WAIT_AVAILABLE`),
+  not when it has signalled, so a compositor that hands out the flip's fence at its commit answers
+  up to a refresh sooner. labwc 0.8.3 does not offer it; wlroots 0.18 has the protocol and leaves
+  the release to the compositor.
+- **What a third frame would cost:** a page buffer, 8 MB at 1920x1080 or 32 MB at 3840x2160, and a
+  video picture held longer, 17 MB in AFBC of 10-bit 4K, 20 MB in HEVC. A redraw waits one refresh
+  more where the GPU is behind: with five buffers beside YouTube's glow on the M2 Plus the slowest
+  tenth of redraws took 233 ms, for 78 (`docs/chromium-gles2/worklog.md`). Three in flight once
+  crashed the H313's GPU process at 1080p60.
+- **The test:** a 10-bit 4K60 play with `--double-buffer-compositing` beside a plain one. If the
+  limit is what holds it, one frame in flight shows about half as many; if not, about the same.
 
 ## Appendix: the cursor behind a client's GPU jobs
 
