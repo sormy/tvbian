@@ -30,6 +30,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
+- [ ] **meson-vdec's H.264 multi never sleeps while scheduling a job**: v4l2-mem2mem calls
+      `job_ready` with its job spinlock held and interrupts off (`__v4l2_m2m_try_queue()`), and
+      `codec_h264_multi_job_ready()` takes `h264->lock`, a mutex the decode thread holds while it
+      handles a picture. A QBUF that meets it held sleeps in atomic context; with `CONFIG_PREEMPT=y`
+      that is `scheduling while atomic`. By reading (2026-12-24); never seen in a log. Next: a build
+      with `CONFIG_DEBUG_ATOMIC_SLEEP`, which flags every call at once, then `job_ready` reading
+      only what needs no sleeping lock.
 - [ ] **VP9 with hidden frames plays to its end through FFmpeg's `v4l2m2m` on the M20**: while
       meson-vdec waits for a free CAPTURE buffer, sending and receiving both return `EAGAIN`, and
       the wrapper stops with "Internal bug, should not have happened": `vp9_v4l2m2m` ends noex at
