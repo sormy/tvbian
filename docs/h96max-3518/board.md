@@ -292,7 +292,9 @@ logs in `worklog.md`.
 VD reads clear on the two banks whose buses run 1.8 V here (eMMC HS200, Wi-Fi SDR104), so set reads
 as the 3.3 V side, 🟡: no 3.3 V bank is measured here. VCCIO2 reads `0x120` through the kernel's
 switch and in U-Boot with `vccio_sd`'s select, GPIO4 PB6, driven low and high and read back on the
-pad (2026-12-24).
+pad (2026-12-24). VD is not live, 🟡: the JC1S5's SDR104 needs the pads at 1.8 V. Cutting `vcc_sd`
+(GPIO4 PA1, the SoC's `SDMMC0_PWREN`) most likely leaves the socket powered, 🟡: 200 s off left the
+SH64G latched.
 
 ## Serial console
 
