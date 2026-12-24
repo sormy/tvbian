@@ -3466,3 +3466,10 @@ every boot cold by the strip, console through the FTDI on the M2 Plus.
   `TVB_BUILD_DEBUG=1 ./build.sh kernel rk35xx-next2`, kernel `7.3.11-tvb-rk35xx-next2-debug`.
 - Plan once built: install beside the default; four menu entries, `mmc_core.uhs_release_ms=` 1, 5,
   20, 100; one strip cold boot each with UHS in (the cycle unlatches the card between tries).
+- The pad-voltage lead, read: the RK3528 has no software IO voltage select. Rockchip's RK3528 HAL
+  (`lib/CMSIS/Device/RK3528/Include/rk3528.h`, e.g. `khadas/external_hal`) and the vendor U-Boot's
+  `ioc_rk3528.h` give each bank one `VCCIOn_POC` register, the SD pins' bank `VCCIO2_POC` at GPIO2
+  IOC + `0x830` (`0xff570830`), with only `FORCE_JTAG` (bit 5) and `VCCIO2_VD` (bit 8); no bank has
+  a select field, and no vendor driver writes one. So no GRF write can be the fix. The probe left is
+  reading `VCCIO2_VD` at each step of the switch, through the IOC syscon's regmap in the debug patch
+  (a rebuild), to see whether the bank detects 1.8 V.
