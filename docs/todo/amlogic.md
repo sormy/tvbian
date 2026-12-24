@@ -16,6 +16,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       translator's rule, lima's patch and meson64's governor are in; the governor is still chosen by
       hand. Closed by meson64 defaulting to `power_allocator`, built with `0104`, once a boot shows
       the zone on it with no hand write and both the CPU and the GPU in its trace.
+- [ ] **meson-vdec's HEVC never reads a freed picture**: on the M20, 6.18.71 (HEAD with 0105), HEVC
+      in Chromium, a NULL dereference in `codec_hevc_process_segment` with the decoder's lock held
+      (2026-12-24, once): HEVC is gone until a reboot and its player can't be ended. By reading, an
+      I slice keeps the co-located picture of an earlier one, freed since, so any I picture after
+      others can meet it. In work: the fix, and a build that poisons freed pictures as its test.
 - [ ] **The HEVC core never left unusable until a reboot**: on the M20, 6.18.68-1, after VA suite
       runs with `meson_vdec` reloaded between them, every HEVC session aborts at its first header:
       `codec_hevc_process_segment_header` returns `EINVAL`, the firmware's parameters garbage (a POC
@@ -688,7 +693,7 @@ Read in the vendor's `vdin/` and matching the draft: the VPU `CLKB` gate, `req_e
   second shows at the drain, 4 of 5; with `0105` (618g) 887/887 in 5 of 5. Eight-once's loss never
   waited.
 - A lost header would match the mid-play loss above: the next probe says which.
-- Probes, not committed: `0110` logs where the EOS wait gives up, with the VIFIFO level; `0111`
+- Probes, not committed: one logs where the EOS wait gives up, with the VIFIFO level; another
   (`@debug`) the decoder's status, stream pointers and the codec's header and park counts as the
   drain ends.
 
