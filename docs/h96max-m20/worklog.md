@@ -4181,3 +4181,6 @@ sha256 2a7512aa).
   decoder anew (`docs/chromium-gles2/worklog.md`).
 - HEVC decodes in 16 of 16 cases from 1080p to 4096x2304, 10 bits by picture count alone, and the
   `announced` suite passes, 6 of 6.
+- VC-1, the eight FATE samples against software, is the same without `0123` to `0125` and with them:
+  SA10091, SA20021 and `ilaced_twomv` exact; SA00040, SA00050, SA10143, SMM0005 and SMM0015 not, as
+  filed.

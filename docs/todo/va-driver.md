@@ -107,12 +107,11 @@ Highest first: a tier, then its items in order of reach.
 - [ ] **mpv lands on the picture sought in an open HEVC group** (Low): at 209 it shows 210, at 117
       it shows 120, decoding in software too (the 3518D, 2026-12-24). 210 and 120 are CRA pictures;
       those sought come just before them in output, after them in the stream. Next: filed upstream.
-- [ ] **10-bit VP9 through VA the same as software's on the M20** (Low): each picture of
-      `vp9p2-1080p60` differs a little, a mean squared error of 0.2 in 10-bit steps, 67 to 68 dB; 8
-      bits are exact (6.18.71, 2026-12-24, with `meson-codecs` `0122` and `0125` alike). By V4L2 the
-      suite only counts 10-bit pictures, as they come out in 8 bits, so which layer rounds is not
-      known. Next: whether VA's values are software's cut to 8 bits, and then a clip whose lowest
-      two bits are in use.
+- [ ] **A 10-bit video keeps its 10 bits on the M20 where it is not compressed** (Low): meson-vdec
+      gives a 10-bit stream out as 8-bit NV12, and 10 bits in Amlogic's FBC alone. Against software,
+      300 pictures of HEVC 1080p average 59.9 dB, by VA and by V4L2 alike, about what rounding to 8
+      bits costs; VP9 averages 66.6 by VA (6.18.71, 2026-12-25). Next: the lowest two bits of the VA
+      surface read, 0 throughout if so; then whether the engine writes P010.
 - [ ] **A seek into an open H.264 group on the M20 as quick as before** (Low): about 145 ms slower
       since our VA driver opens a new session at the jump: median 394 ms against 247 in Chromium,
       248 against 104 in mpv (618j, 2026-12-24). Next: STREAMOFF and STREAMON of the decoder's own
