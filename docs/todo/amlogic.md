@@ -310,8 +310,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       untouched), where the same box passed 60 of 60 exact hours earlier. Again, the same 13.5 dB,
       on 7.3.9 with the day's Amlogic imports, in 1 of its 2 runs; 2 later 6.18 debug runs, 1 of
       7.3.9 with 0085/0086 alone and 2 of 7.3.9 without either passed exact. Seen twice in 9 runs,
-      on both kernels. Next: the case alone in a loop, to count how often and catch the first frame
-      that differs.
+      on both kernels, all before `92cd2242`, whose driver gives the same 13.5 dB in 2 of 2
+      (`va-driver.md`, "never reads unmapped memory"): perhaps the same picture lost for another
+      reason. Next: the case alone in a loop, to count how often and catch the first frame that
+      differs.
 - [ ] **Aborted H.264 sessions never hang the box**: Medium: it takes hours of decoding stalled and
       aborted H.264 sessions, which normal playback does not do. Twice on 2026-12-15 the M20
       (6.18.68-1) reset by its watchdog mid-way through the VA suite, once after
@@ -399,7 +401,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **VC-1 Advanced profile with slices decodes exact**: on the M20, 6.18.68-1, `vc1_v4l2m2m` on
       FATE's SA10143 gives 29 of 30 pictures, none exact (Y 33.6, 17.3, 36.9 dB for the first
       three), as on 2026-12-07; SA20021 (one slice) 60 of 60 and `ilaced_twomv` 13 of 13 exact
-      (2026-12-17). The fix MPEG had, its picture ended by its own packet, needs multi-instance
+      (2026-12-17). Through VA, `vc1-ap-slices` is at 3.3 dB with every driver tried (6.18.71,
+      2026-12-25). The fix MPEG had, its picture ended by its own packet, needs multi-instance
       microcode in frame mode: `gxl_vc1_multi` is in CoreELEC's 2025 pack alone, and the vendor tree
       drives it nowhere: its `vvc1.c` is single-instance and stream-fed.
 - [ ] **Every VC-1 decode gives its pictures**: on 6.18.66 with `0055`, SA00040 once gave none, in
@@ -535,7 +538,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       every session. On the M20 one start of five YouTube plays logged
       `page dumped because: migration failure` from `dma_alloc_attrs` in `codec_vp9_start`, the
       decode going on (6.18.71 with meson-codecs `0092` to `0100`, 2026-12-23). Failing outright
-      would refuse the play. HEVC is refused so where CMA has 324 MiB free in pieces
+      would refuse the play. VP9's start was refused 3 times late in a VA suite, `ENOMEM` for 7344
+      pages where CMA had 170,000 of 196,608 free, 153,614 of them in one run, and one warning at
+      `mm/page_alloc.c:5423` (M20, 7.3.11, `cma=768M`, 2026-12-25): so not for want of a free run;
+      why is not known. HEVC is refused where CMA has 324 MiB free in pieces
       (`build/tmp/desktop/m20/mv/holes.py`, M20, 6.18.71, 2026-12-25). Goal: no fragmentation can
       fail a start. `0126` gives each picture a motion-vector buffer of its own
       (`build/tmp/desktop/m20-h264/k0126`): the same session then plays 60 of 60, 546 guarded

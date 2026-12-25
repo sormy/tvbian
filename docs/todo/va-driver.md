@@ -14,12 +14,14 @@ Highest first: a tier, then its items in order of reach.
       bundle's `350eda45` has the fault, no released driver does): on the M20, 7.3.11, 2026-12-25,
       the VA suite's `vp9-switch` gives 55 of 90 pictures, `h264-switch` and `hevc-switch` 18 of 90,
       `mpeg2` and `mpeg2-odd` one at 5.0 dB; all five passed on December 22. The damage case of
-      `vp9-p0` crashed on 9 of 20 clips. By the code, since `92cd2242` a picture carries a pointer
+      `vp9-p0` crashed on 9 of 20 clips. Since `92cd2242`, by the code, a picture carries a pointer
       into the decoder's own mapping (`maps`), and `m2m_close()` and `setup_capture()` unmap it by
       `release_capture()` while surfaces still hold pictures (`5c3aec25`): the next copy reads a
-      dead pointer, or what a new session has mapped there. The kernel and FFmpeg should not matter.
-      Every client that changes size or drains on `backend_v4l2m2m.c` is exposed. Probes, the repair
-      and what stays unexplained: the appendix, "Pictures read after their session".
+      dead pointer, or what a new session has mapped there. The parent of `92cd2242` passes all five
+      on the final 6.18.71, on the same FFmpeg; `92cd2242` and the bundle's driver crash FFmpeg
+      there too, exit 139. Every client that changes size or drains on `backend_v4l2m2m.c` is
+      exposed. Probes, the repair and what stays unexplained: the appendix, "Pictures read after
+      their session".
 - [ ] **Chromium shows a picture only once it is in its memory** (Medium): Chromium hands a frame on
       once `vaEndPicture` has returned and never syncs, so a frame drawn too early shows the picture
       its memory held before. Two engines, both 2026-12-24: - MPP, the M2 Plus, 6.1.172: in 4K60
@@ -117,6 +119,11 @@ Highest first: a tier, then its items in order of reach.
 
 ### 2. Debian's programs playing on the hardware
 
+- [ ] **GStreamer plays MPEG-2 through VA on the M20** (Medium): `va.gstreamer.mpeg2`, `mpeg2-odd`
+      and `mpeg2-interlaced` give no picture, "pipeline doesn't want to preroll" (in the suites of
+      2026-12-22 and, on 7.3.11, 2026-12-25), where FFmpeg decodes the same clips. Next:
+      `gst-launch-1.0` with `GST_DEBUG=va*:6` on `build/validate/va-driver/clips/mpeg2.mpg`, once
+      the item on unmapped memory is repaired.
 - [ ] **mpv lands on the picture sought in an open HEVC group** (Low): at 209 it shows 210, at 117
       it shows 120, decoding in software too (the 3518D, 2026-12-24). 210 and 120 are CRA pictures;
       those sought come just before them in output, after them in the stream. Next: filed upstream.
@@ -234,14 +241,28 @@ The item "A video that changes its size never reads unmapped memory".
 **Probes** on the M20's final 6.18.71, by `build/tmp/desktop/m20/step-iso.sh`, the drivers as files,
 nothing installed:
 
-| Probe                                                     | Expected     | Result  |
-| --------------------------------------------------------- | ------------ | ------- |
-| FFmpeg's exit code, `h264-switch` and `mpeg2`, `350eda45` | 139, a crash | not yet |
-| the five cases, `92cd2242`                                | fail         | not yet |
-| the five cases, its parent `a67c7640`                     | pass         | not yet |
+| Driver                  | `h264-switch`, exit | `mpeg2`, exit | Size changes, pictures of 90 | MPEG-2       | `vc1-ap`        |
+| ----------------------- | ------------------- | ------------- | ---------------------------- | ------------ | --------------- |
+| `350eda45`, the bundle  | 139, 3 of 3         | 0, 3 of 3     | 15 to 55, 6 of 6 fail        | 1 of 4 fails | 54 of 60        |
+| `92cd2242`              | 139, 3 of 3         | 139, 2 of 3   | 16 to 54, 6 of 6 fail        | 1 of 4 fails | 13.5 dB, 2 of 2 |
+| `a67c7640`, its parent  | 0, 3 of 3           | 0, 3 of 3     | 90, 6 of 6 exact             | 4 of 4 pass  | 60 of 60 exact  |
+| `c72a62e1`, 23 December | 0, 3 of 3           | 0, 3 of 3     | 90, 6 of 6 exact             | 4 of 4 pass  | 60 of 60 exact  |
 
-Exit 0 with pictures missing, or a parent that fails, speaks against the reading: then older
-drivers, FFmpeg and the kernel by turns.
+✅ on the M20, 2026-12-25, kernel 6.18.71 (`7cf368db`), FFmpeg `5baf8c68`: the fault came with
+`92cd2242`, and the crash is FFmpeg's, exit 139. FFmpeg and the kernel are the same in all four
+rows. A failing MPEG-2 run gives all 30 pictures with one at 5.0 dB; a passing one with the two
+newer drivers has 29 of 30, the last one lost. Lists: `build/tmp/desktop/m20/iso/out/*.txt`; wrong
+pictures beside software's: `build/tmp/desktop/m20/iso/out/kept/`.
+
+The whole suite on 7.3.11 with `350eda45` (`build/tmp/desktop/m20/after/next/va.txt`), against the
+one of December 22: 98 pass, 20 fail; 99 and 13 then. New:
+
+- `vp9-switch`, `h264-switch`, `hevc-switch`, `mpeg2` and `mpeg2-odd`
+- `damage.mpeg4-sp`, crashed on most of its 20 clips
+- crashes in `damage.vp9-p0`, `vp9-p2`, `mpeg2` and `vc1-ap`, which were only too slow before
+- `gstreamer.vp9-switch` (30 of 90 pictures) and `gstreamer.vp9-tools` (5.3 dB), not played with
+  another driver. VP9's start was refused its memory 3 times in that part of the run, which may be a
+  second cause (`amlogic.md`, "VP9 takes its whole workspace from CMA at each start").
 
 **Repair:** `maps` comes out, and each copy maps the picture itself again:
 
@@ -260,10 +281,9 @@ Keeping the mapping alive with its picture can win that back later.
 with the driver of today the five cases must then say that FFmpeg crashed. A unit test under the
 sanitizers, a picture read after its session has closed, would find it without a box.
 
-**Not explained:** VC-1 loses more than its last picture: `vc1-ap` 54 of 60, `vc1-ap-slices` 15 of
-30, `vc1-ap-interlaced` 8 of 13, where December 22 had all. If they stay short with the repair,
-there is a second cause. `mpeg4-interlaced` (38.7 dB) and `vc1-ap-slices` (3.3 dB) were as wrong
-then.
+**VC-1's missing pictures** have the same cause: with the parent `vc1-ap` gives 60 of 60 and
+`vc1-ap-slices` 30 of 30. The latter's 3.3 dB is older, the same with all four drivers, and so is
+`mpeg4-interlaced`'s 38.7 dB.
 
 **Closed by** the whole VA suite on the M20 with the repaired driver, on 6.18.71 and 7.3.11, and the
 bundle's driver package built again.
