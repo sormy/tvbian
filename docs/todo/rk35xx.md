@@ -209,6 +209,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **A cache flush of the eMMC never times out**: on the 3518D, 6.1.172 of the next release
+      (2026-12-25), one `mmc1: cache flush error -110` 31 s into the regression's CPU step, 29 s
+      after its `stress-ng --cpu 0` began; ext4 logged nothing, the box went on and `fio` passed.
+      Once in 5 regression boots of that day. The M2 Plus logged the same once, `mmc2`, 6.1.172,
+      2026-11-27. By mainline's code the core waits 30 s for a flush, so writes may have stood still
+      that long: not measured. Next: `mmc` trace events and `fsync` in a loop under
+      `stress-ng --cpu 0`, for the flush's length and what the card answers.
 - [ ] **HDR goes out as BT.2020 every time**: once, on the 3518D, 6.1.172 of the next release
       (2026-12-25), `display.py`'s whole run sent PQ and HLG with the InfoFrame's extended
       colorimetry 0 in place of 6, at 8 and 10 bits; never in some 40 runs before on five boards,
