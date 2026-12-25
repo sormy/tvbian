@@ -1204,7 +1204,8 @@ driver without its rule that keeps H.264 linear, built with the released MPP; no
 - On the 4K screen the CPU is 44 % busy in AFBC, 72 linear.
 - The lines, by the writeback, in mpv and in Chromium's page, on both screens: coded 2160, 2176,
   1440 and 1600 lines, cropped below, above and both, 0.0 lines off and none of the cropped ones in
-  sight; but 2560x1432 on 1920x1080 1.3 at its lower border, linear and in HEVC too. 1080 and 1088
+  sight. 2560x1432 on 1920x1080 read 1.3 low by its colours, with a grey first line, and 0.1 by
+  luma: the capture's NV12 has one colour for two lines, and the film began at line 3. 1080 and 1088
   stay linear, at most 1 off. The fault of 2026-12-23, a picture lines low, is gone since a surface
   tells its first line.
 - Worse: a 160 px player from a file, on no plane, stands from 2.2 s of the clip to 4.0, as the
@@ -1216,6 +1217,7 @@ driver without its rule that keeps H.264 linear, built with the released MPP; no
   it never read the file's configuration. H.265 and MSE have them at each key frame.
 - Tried: the sets at each key frame, two instructions, and no converter renewed. The small player
   decodes 59.8 a second, no stand, two of two; not in either.
+- On the 3840x2160 screen, with both trials: 10 of 10 H.264 4K60 cases, 58.4 to 60.0 of 60.
 - Whole, with both trials, at 2256x1504: `desktop.py` 82 pass; `browser.py` all 30 H.264 cases, and
   as before the 10-bit 4K60 at 160 px and the call fail.
 - `video.py --suite beside` passes, 24 of 24 with `rkmpp` and with `vaapi`. Its first run called all

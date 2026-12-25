@@ -136,9 +136,6 @@ The order to a desk worth announcing, each step done before the next:
       2026-12-23). The RK3528's decoder can write a half-size linear copy beside each AFBC picture,
       switched on in mid-play from the next picture on, in VP9, HEVC and H.264, without a cost while
       it's off (`82b8f296`, a probe). MPP's part is in (`e032aa77`), used by nothing yet.
-- [ ] **The first line of a video shrunk to an odd line has its colour on the RK3528** (Low): a
-      2560x1432 film shown 1920x1074 at line 3 has a grey first line in the writeback, red in the
-      film; H.264, HEVC, AFBC and linear alike, not at even lines (the M2 Plus, 2026-12-25).
 - [ ] **`picture.ten-bit` judges the H313's own writeback** (Low): it stretches the range, a plain
       grey of 20 reads 4 (2026-12-24). The check should compare with greys captured the same way.
 - [ ] **YouTube at 4K on the H313 without stops** (High): on the hardware decoder a play stands
