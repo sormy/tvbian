@@ -30,26 +30,50 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
 ## Open
 
 - [ ] **The next release goes out whole**: the owner releases kernels and user space as one bundle
-      (2026-12-23), so neither side guards against an older other. In it together:
+      (2026-12-23), so neither side guards against an older other. One build of it, 2026-12-24 and
+      25, is what the boxes ran for their verdicts; a package's commit is the last that changed it:
 
-      | Needs                     | Kernel                                            | User space                                  |
-      | ------------------------- | ------------------------------------------------- | ------------------------------------------- |
-      | 4K60 on the M20 | `meson-codecs/0091`, in on 6.18 and 7.3; `cma=768M` in its board package | `tvb-va-driver`, labwc, wlroots, mpv: in |
-      | VP9 on the M20, YouTube's too | `meson-codecs/0092` to `0094`, `0096` to `0105` in on 6.18; 7.3 to come | `tvb-va-driver`: in, its show-existing header too, `c72a62e1` |
-      | The M20 cool in a play | `power_allocator` with the vendor's numbers, `meson64`'s default: 83 to 87 °C for 30 minutes at full load, 100 in 4 before: in on 6.18 | the tree and the translator: in |
-      | Real-time priority under systemd | `CONFIG_RT_GROUP_SCHED` off: in on `sunxi64` and `meson64`; `rk35xx-next2` by its merge into `tvb-edge`, which has it | none |
-      | A 4K video in a small window on the RK3528 | the read-rate refusal for AFBC alone, in as `@debug` until its switch shows no freeze | labwc `0001` by the source's size: in |
-      | No black beside a video | VOP2's line-buffer check, in on 6.1, 6.12 and 7.3 | none |
-      | Video in Chromium | none | `chromium-gles2`, Mesa, `tvb-va-driver`, labwc and wlroots: in, `059f176f` with them; two findings open, `desktop.md` |
+      | Package                  | Commit                 | Ran on                                      |
+      | ------------------------ | ---------------------- | ------------------------------------------- |
+      | `libdrm`                 | `43da51f4`             | all four boxes                              |
+      | Mesa                     | `b0992e12`             | all four boxes                              |
+      | `libliftoff`             | `ba5696e2`             | all four boxes                              |
+      | wlroots                  | `0b86e46f`             | all four boxes                              |
+      | labwc                    | `8eb0d723`             | all four boxes                              |
+      | `tvb-desktop`            | `21129bff`             | all four boxes                              |
+      | mpv                      | `8cae396d`             | all four boxes                              |
+      | FFmpeg 7.1               | `f298e50a`             | all four boxes                              |
+      | `tvb-va-driver`          | `4a36d1ae`             | H313, M20                                   |
+      | `tvb-va-driver`          | `622028fc`, MPP's part | 3518D, M2 Plus                              |
+      | `chromium-gles2`         | `0bb14889`             | M20, still running; the others an older one |
+      | kernel `rk35xx` 6.1.172  | `e39baa24`             | 3518D, M2 Plus                              |
+      | kernel `meson64` 6.18.71 | `22ccb063`             | M20, still running                          |
+      | kernel `sunxi64` 6.18.71 | open                   | open                                        |
 
-      Built and waiting for a proof, each left out of the bundle without it:
+      The boxes are the 3518D, the M2 Plus, the H313 and the M20, whose verdict is not in yet.
+      `sunxi64` is built again with a repair of Cedrus, which refuses HEVC after VP9; the build before
+      it, of `b513c571`, ran on the H313. The verdicts:
 
-      | Change                                      | Where                                        | Proof |
-      | ------------------------------------------- | -------------------------------------------- | ----- |
+      | Box     | `desktop.py`    | `browser.py`     | The failures                                          |
+      | ------- | --------------- | ---------------- | ----------------------------------------------------- |
+      | 3518D   | 79 pass, 1 fail | 85 pass, 27 fail | the test's own, one old clip, filed, or late 4K60     |
+      | M2 Plus | 80 pass         | 107 pass, 4 fail | filed before                                          |
+      | H313    | 74 pass, 4 fail | 26 pass, 84 fail | 64 there before, 20 in 10 bits run for the first time |
+      | M20     | running         | running          | not in yet                                            |
+
+      Before it goes out:
+
+      - The recipes of the desktop, the browser, Mesa and the VA driver still say `Held:`, so a plan
+        leaves them out. The owner lifts it for what ships.
+      - The four `-next` kernels, the boards' packages, `gtkgreet`, Sunshine and `whitesur-theme` can
+        go out with it and are not in this build.
+
+      Left out of the bundle until its proof is in:
+
+      | Change                                       | Where                      | Proof                                              |
+      | -------------------------------------------- | -------------------------- | -------------------------------------------------- |
       | FFmpeg `0080`, no early stop on a full queue | `build/tmp/vp9-b/ff-debs/` | `hold_probe` stop and pause, the VP9 clips by sums |
-      | Panfrost's 5 s limit | uncommitted in the checkout: its patch, `7.3/` copy, README row and `series` lines | an evening's plays on the H313 |
-
-      Then the whole bundle on the M20: `desktop.py`, 4K60 drops, YouTube five times.
+      | The RK3528's read-rate refusal for AFBC      | `rk35xx`, as `@debug`      | its switch shows no freeze                         |
 
 - [ ] **Two mainline kernels for every family, named as other distributions name theirs** (owner's
       decision, 2026-12-17):
