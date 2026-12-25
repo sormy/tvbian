@@ -1424,7 +1424,7 @@ def ascii_only(text: str) -> str:
 
 
 def report(args: argparse.Namespace) -> int:
-    run = Path(args.dir).resolve()
+    run = Path(args.dir).absolute()
     commit = subprocess.run(
         ["git", "-C", str(ROOT), "describe", "--always", "--dirty"],
         capture_output=True,
