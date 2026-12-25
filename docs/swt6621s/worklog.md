@@ -351,3 +351,12 @@ Candidates, and what would prove each wrong in a gap:
 - Wrong turn: five pings a second keep the chip awake, so a gap that comes of its sleep could not
   show. The long run takes turns on the 3518D: 15 minutes of traffic, 5 quiet with those pings, 20
   quiet with a ping every 5 s. The M2 Plus pings every 2 s beside its own work.
+- The long run's first 88 minutes, 05:51 to 07:19 UTC: neither box had a silence. The longest wait
+  for the router or the server was 2.0 s on the M2 Plus, a ping every 2 s, and 5.0 s on the 3518D, a
+  ping every 5 s in its quiet turns: no ping lost for longer than one interval.
+- `setup TXBA failed` came 7 times on the M2 Plus and once on the 3518D in it, none with a silence:
+  not the cause.
+- The host's side is no witness. In the same minutes it lost the router 5 times and the M2 Plus 3
+  times, for 20 to 45 s each, while that box answered the router, the server and the 3518D. At
+  05:50:57 the box's `icmp` line named the host's address, as the 3518D's did on 2026-12-23. The
+  host's own Wi-Fi stands at -69 dBm, the boxes at -34 to -43, the channel 82 % busy in the traffic.
