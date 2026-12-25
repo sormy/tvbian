@@ -281,3 +281,15 @@
   hung with one of those CPUs, so the timeout and the reset came of the hang. By reading.
 - The reset path, read: it sleeps throughout, takes no spinlock, and the chip's GPIO interrupt is an
   edge one, which cannot hold a CPU. The driver's `assert` file in debugfs forces a reset.
+
+## 2026-12-24: the chip's own reset, forced ten times
+
+- The 3518D, 6.1.172 as the next release builds it, entered by kexec, on its own Wi-Fi with no
+  Ethernet. Each round wrote 1 to the driver's `assert` file in debugfs: the firmware asserts, the
+  driver dumps it, power cycles the card and loads the firmware again.
+- Wi-Fi was back in 10 of 10, 6 to 7 s after the assert, by a ping through the chip to the gateway.
+  Bluetooth in 10 of 10 as well, by a scan the chip answers, in 4 s more.
+- The kernel's log has no oops or warning. Each round logs `register rx callback failed, ret: -16`
+  once and `skw_remove_key: failed, ret: -3` twice.
+- Forced by command: a firmware that stops answering by itself takes the same path by the driver's
+  source, and was not seen here.
