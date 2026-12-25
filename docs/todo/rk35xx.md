@@ -208,6 +208,14 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **HDR goes out as BT.2020 every time**: once, on the 3518D, 6.1.172 of the next release
+      (2026-12-25), `display.py`'s whole run sent PQ and HLG with the InfoFrame's extended
+      colorimetry 0 in place of 6, at 8 and 10 bits; never in some 40 runs before on five boards,
+      nor in 6 repeats of `--only hdmi` after it, 3 of them after a boot. `dw_hdmi-rockchip` falls
+      back so where it holds no BT.2020 from the sink's EDID, and logs
+      `colorimetry … is not supported in edid`. Next: that line and the EDID as the kernel holds it,
+      kept by the check when it fails; then what in a whole run, each with its own forced EDIDs,
+      leaves the old one in place.
 - [ ] **lima's requested power reads 0 under load on Rockchip's 6.1**: on the 3518D, with lima's
       energy model, `power_allocator`'s trace shows the GPU's `req_power` 0 while a VP9 page plays
       at 800 MHz (2026-12-24), so a throttling budget would give the GPU only what the CPU leaves.
