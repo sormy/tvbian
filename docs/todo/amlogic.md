@@ -13,9 +13,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       power_allocator, with its coefficients in the tree and lima's energy model, holds that page at
       83-87 °C for 1,799 s on 6.18.71 with the VP9 fixes, never over 90, with 32.2 frames decoded
       and 10.7 shown a second and no fall, against step_wise's 9.5 shown (2026-12-23). The tree, the
-      translator's rule, lima's patch and meson64's governor are in; the governor is still chosen by
-      hand. Closed by meson64 defaulting to `power_allocator`, built with `0104`, once a boot shows
-      the zone on it with no hand write and both the CPU and the GPU in its trace.
+      translator's rule, lima's patch and meson64's governor are in, `power_allocator` as the
+      kernel's default (`e190b0e4`); the M20's verdict boot of 2026-12-25 came up on it with no hand
+      write. Closed by a trace of it with both the CPU and the GPU in it.
 - [ ] **The HEVC core never left unusable until a reboot**: on the M20, 6.18.68-1, after VA suite
       runs with `meson_vdec` reloaded between them, every HEVC session aborts at its first header:
       `codec_hevc_process_segment_header` returns `EINVAL`, the firmware's parameters garbage (a POC
@@ -44,7 +44,7 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       meson-codecs `0103`, 2026-12-23). A client feeding and taking as the queues allow decodes all
       of them right. Fuseamp decodes through `*_v4l2m2m`, and `video.py`'s `meson` engine too. The
       cause is ours: `patches/ffmpeg` and `ffmpeg9` `0009` bound the wait for a frame even while the
-      full input queue holds the packet back. Next: `0080`, which waits there, in both FFmpegs, the
+      full input queue holds the packet back. Next: a patch that waits there, in both FFmpegs, the
       three clips whole against their MD5s, and Chromium's V4L2 decoder with the same clips.
 - [ ] **meson-vdec's HEVC loses a picture early in some plays**: on the M20, HEVC's clip lost its
       6th or 14th picture, the rest right, in 0 of 40 runs on released 6.18.70 by kexec, 1 of 30 by

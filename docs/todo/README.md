@@ -307,11 +307,11 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       route with its commands: only `README_ROCKCHIP.md` spells out the OTG install today;
       `README_AMLOGIC.md` and `README_ALLWINNER.md` defer or leave steps out.
 
-- [ ] **`patches/linux/tvbian/allwinner/`: folders by subsystem.** 255 patches in one list, ours
-      squeezed into the gaps of LibreELEC's numbering, `0099` against its `0100`. Split by the files
-      a patch touches into `soc/`, `mmc/`, `sound/`, `drm/`, `media/`, `dts/`, numbered per folder,
-      applied in that order, a patch spanning two in the later. Origin goes in each folder's README.
-      A move-only commit: the patched tree byte-identical before and after.
+- [ ] **`patches/linux/tvbian/allwinner/`: folders by subsystem.** 178 patches, 151 of them in one
+      list, ours squeezed into the gaps of LibreELEC's numbering, `0099` against its `0100`. Split
+      by the files a patch touches into `soc/`, `mmc/`, `sound/`, `drm/`, `media/`, `dts/`, numbered
+      per folder, applied in that order, a patch spanning two in the later. Origin goes in each
+      folder's README. A move-only commit: the patched tree byte-identical before and after.
 
 - [ ] **Every board's Test report has a row for every check, by name**, so a line never run shows.
 

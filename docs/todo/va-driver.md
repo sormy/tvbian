@@ -205,8 +205,8 @@ Highest first: a tier, then its items in order of reach.
       surface creation.
 - [ ] **A matrix**: program by codec by family, in `tools/validate/`.
 - [ ] **A test suite a person can maintain**: a module a concern now; still, shared steps once and
-      each case short enough to read whole: `vaapi_test.py`'s `suite` runs 43 lines, a list of the
-      cases, and `cedrus.py`'s `mapping_case` 40.
+      each case short enough to read whole: `vaapi_test.py`'s `suite` runs 52 lines, a list of the
+      cases, and `cedrus.py`'s `mapping_case` 42.
 - [ ] **Standalone build**: `build.sh` reads repo paths, and the host engine needs
       `patches/ffmpeg9/0039`; a meson build of its own, and no licence yet.
 
