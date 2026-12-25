@@ -112,6 +112,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **VP9 keeps its last picture at a size change**: in 12 of 40 runs on the M20 a stream that
+      goes from 640x384 to 1280x704 lost one picture there, through FFmpeg's `v4l2m2m` (6.18.71 with
+      `0127`, 2026-12-25; 4 of 20 with `0129` too). HEVC lost two in 1 of 60. Cause not shown. By
+      the code HEVC and H.264 end the old size with a LAST buffer, and VP9 announces the change
+      without one, so a client may stop CAPTURE before it took the last picture. Next: VP9 handing
+      out that picture as LAST before the change is announced, then 40 runs of such a stream.
 - [ ] **A 4K VP9 picture the decoder scales to 960x540 keeps its height**: in 1 of 60 sessions on
       the M20 the whole picture sits in the top 135 rows, green below (each fourth row of the right
       one), for the whole session. The released decoder does it as the next one does, with the same
