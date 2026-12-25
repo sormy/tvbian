@@ -4474,5 +4474,7 @@ sha256 2a7512aa).
   hung and reset itself. Its last line is the start of an HEVC session; no oops, nothing more in
   `ramoops`. The port was busy at 0 of 3,600 resets.
 - So a reset with memory requests open is not shown, and closing the port alone does not stop the
-  hang. The clock around the power switch is left, not proven; several failed allocations of 8 and
-  12 MB came before the hang, the last 9 s earlier.
+  hang. The clock around the power switch is left, not proven; CMA was not short: all 15 allocations
+  that failed were cut short by the signal that ended their session (`ret: -4`), with 381 MiB or
+  more free in one piece. The last came 9 s before the hang, so what such a start leaves behind is a
+  second candidate.
