@@ -112,7 +112,14 @@ The order to a desk worth announcing, each step done before the next:
       none at all while its video decodes on: 3 of 5 starts on the M2 Plus, none of 20 started any
       ordinary way. The blank 10-bit starts on the 3518D, 1 of 20 with the bundle's set, came with
       the same quick switches; none in 16 ordinary starts there (6.1.172, 2026-12-23). Next: whether
-      Chromium or labwc drops the frame callback.
+      Chromium or labwc drops the frame callback. Perhaps the same, on the 3518D: H.264 4K60 at 160
+      pixels, started the ordinary way, showed 0 of 60 while 59.9 a second were decoded, once in 22
+      plays, none in 21 with the packages before (2026-12-24).
+- [ ] **H.264 4K60 in Chromium at 60 on the 3518D** (Medium): `browser.py` shows 51.7 to 57.8 of 60
+      from a file and 54.6 to 59.6 by MSE, all decoded, 7 of 10 cases short; HEVC 1080p60 from a
+      file 56.3 to 59.1, HEVC 4K60 at 160 pixels 30 to 37 (6.1.172, 2026-12-24). The M2 Plus passes
+      them all at 59.3 to 60: the same SoC, 4 GB for 2, faster memory, and `chromium-gles2`'s
+      patch 17. Next: the 3518D with patch 17, then the memory's load during a play.
 - [ ] **A video no plane takes is not tried again and again** (Medium): the H313's display refuses
       to shrink a 4K picture to 160 pixels, and labwc asks anew after 0.25 to 5 s for as long as it
       plays, over the desktop and under it, each time with a search of 3 to 30 ms and the video off
@@ -126,24 +133,20 @@ The order to a desk worth announcing, each step done before the next:
       it's off (`82b8f296`, a probe). MPP's part is in (`e032aa77`), used by nothing yet.
 - [ ] **`picture.ten-bit` judges the H313's own writeback** (Low): it stretches the range, a plain
       grey of 20 reads 4 (2026-12-24). The check should compare with greys captured the same way.
-- [ ] **YouTube at 4K keeps the hardware decoder** (High): on the H313 four of four plays got stuck
-      at 7 to 9 s of film, two of two with `TVB_VA_RESTARTS=0` played on to 50 s (2026-12-24). The
-      rule that changes a video's layout restarts Chromium's decoder by an error of ours. Where that
-      error meets a decoder before its first picture, Chromium logs "video decoder fallback after
-      initial decode error" and decodes by the CPU from then on, 8 to 10 pictures a second. YouTube
-      brings it about by its seek to 0 while the video is still small. On main since `afef68b5`, in
-      no release. Next: no such error before a decoder's first picture; then whether a higher limit
-      for streamed video helps, as three appends a play are refused at 33 MB.
 - [ ] **YouTube at 4K on the H313 without stops** (High): with the restart repaired, in no release
-      or on main yet, four of four plays keep the hardware decoder but stand still for 14 to 29 s of
-      59 to 75 with film in the buffer, and YouTube gives 4K up for 1080 or 720 lines (6.18.71,
-      2026-12-24). With `TVB_VA_RESTARTS=0` two plays stood still for 14 and 20 s of 75, in stops of
-      2 to 9 s. Linear pictures are worse: 28 s of film in 75. The cause is unknown. At a play's
-      first stop the decoder gives about 34 pictures a second, nearly all dropped as late. Next:
-      from which key frame it decodes there, and what restarts it in mid-play. The CPU's clock falls
-      to 600 of 1344 MHz, not by the heat: 4K60 plays at 64 to 69 °C, under the 70 °C trip its
-      coolers act on, alike under `step_wise` and `power_allocator`. That leaves the `ondemand`
-      governor: the same plays by turns under it and `performance` (`build/tmp/desktop/ytf/gov.sh`).
+      yet, four of four plays keep the hardware decoder but stand still for 14 to 29 s of 59 to 75
+      with film in the buffer, and YouTube gives 4K up for 1080 or 720 lines (6.18.71, 2026-12-24).
+      With `TVB_VA_RESTARTS=0` two plays stood still for 14 and 20 s of 75, in stops of 2 to 9 s.
+      Linear pictures are worse: 28 s of film in 75. The cause is unknown. At a play's first stop
+      the decoder gives about 34 pictures a second, nearly all dropped as late. The second restart
+      in three of the four is the rule's way back to AFBC. It is not the main cause, as plays
+      without it stop too, but it may add to it: by turns, two plays a side, still for 8 and 11 s
+      with restarts off, 11 and 13 with 60 s in place of the rule's 3, 19 and 20 as committed, 13
+      and 13 so under `performance` (`build/tmp/desktop/ytf/turns-1.txt`). Next: more turns with the
+      60 s, and from which key frame the decoder begins there. The CPU's clock falls to 600 of 1344
+      MHz, not by the heat: 4K60 plays at 64 to 69 °C, under the 70 °C trip its coolers act on,
+      alike under `step_wise` and `power_allocator`. That leaves the `ondemand` governor: the same
+      plays by turns under it and `performance` (`build/tmp/desktop/ytf/gov.sh`).
 - [ ] **A stream of open groups plays through Chromium's buffer on a 2 GB box** (Low): there
       Chromium holds about 30 MB of a page's streamed video and refuses more. A refusal at a key
       frame of an open group loses the three pictures shown before it, at 30 a second a hole of 0.1

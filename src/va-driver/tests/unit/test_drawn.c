@@ -1,5 +1,6 @@
 /* drawn.c: what labwc's file says, what a decoder does with it over time, and a decoder's hand-over
  * to the next. */
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -14,6 +15,11 @@ static void write_file(const char *path, const char *text)
     FILE *f = fopen(path, "w");
     fputs(text, f);
     fclose(f);
+}
+
+static bool wrote(const void *decoder, ino_t buffer)
+{
+    return buffer == *(const ino_t *)decoder;
 }
 
 int main(void)
@@ -68,14 +74,28 @@ int main(void)
     /* read again while pictures come faster than the files are */
     setenv("XDG_RUNTIME_DIR", dir, 1);
     struct drawn_watch playing = { 0 };
-    drawn_judged(&playing, false, 3840, 2160);
+    drawn_judged(&playing, false, 3840, 2160, wrote, &(ino_t){ 7 });
     write_file(path, "shown 3840 2160\n");
     for (int picture = 0; picture < 20 && !playing.last.on_plane; picture++) {
         usleep(16000);
-        drawn_judged(&playing, false, 3840, 2160);
+        drawn_judged(&playing, false, 3840, 2160, wrote, &(ino_t){ 7 });
     }
     CHECK(playing.last.on_plane, "its plane not seen at 60 pictures a second");
     unlink(path);
+
+    /* a refusal counts for the decoder whose picture it was */
+    char refused_path[sizeof(dir) + sizeof(REFUSED_FILE)];
+    snprintf(refused_path, sizeof(refused_path), "%s/" REFUSED_FILE, dir);
+    for (ino_t mine = 7; mine < 9; mine++) {
+        char refusal[64];
+        snprintf(refusal, sizeof(refusal), "%d 7\n", (int)getpid());
+        write_file(refused_path, refusal);
+        struct drawn_watch watch = { 0 };
+        enum drawn_verdict verdict = drawn_judged(&watch, false, 3840, 2160, wrote, &mine);
+        CHECK(verdict == (mine == 7 ? DRAWN_FROM_THE_START : DRAWN_AS_DECODED),
+              "buffer 7 refused, %ju decoded: %d", (uintmax_t)mine, verdict);
+    }
+    unlink(refused_path);
 
     /* a letter a tenth of a second: "." on no plane, "+" on one, "u" unseen, "d" refused as a
      * texture, " " 2 s without a picture; the verdict as it ends */
@@ -107,8 +127,7 @@ int main(void)
                 verdict = drawn_judged_at(&watch, videos[i].linear,
                                           (struct drawn_look){ .on_plane = *look == '+',
                                                                .unseen = *look == 'u',
-                                                               .refused_ms = *look == 'd' ? now_ms
-                                                                                          : 0 },
+                                                               .refused = *look == 'd' },
                                           now_ms);
         }
         CHECK(verdict == videos[i].verdict, "%s: %d", videos[i].what, verdict);

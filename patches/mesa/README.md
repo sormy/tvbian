@@ -69,9 +69,10 @@ video is green on the H313.
 
 `0007` is a quirk, TVBian only: Mesa could not take a file in the session's runtime directory as an
 interface between two drivers. A video drawn by its client, not shown on a plane, is black in AFBC,
-and only Mesa sees the refusal. It writes the process and the time to
-`$XDG_RUNTIME_DIR/tvb-video-drawn`, and `tvb-va-driver` in that process decodes the video linear. It
-does nothing without `TVB_VA_RESTARTS`, which `chromium-gles2` sets for Chromium alone.
+and only Mesa sees the refusal. It writes the process and the picture's dma-buf, by its inode, to
+`$XDG_RUNTIME_DIR/tvb-video-drawn`, and the decoder of `tvb-va-driver` in that process whose picture
+it is goes on linear. It does nothing without `TVB_VA_RESTARTS`, which `chromium-gles2` sets for
+Chromium alone.
 
 `0008` is ours. Lima's tile lists go to a heap the kernel doubles from 32 KB as a frame fills it, up
 to the size Mesa asked for. Past 16 MB, between 280 and 300 full-screen quads at 3840x2160, the

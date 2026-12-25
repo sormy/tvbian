@@ -235,6 +235,9 @@ source.addEventListener("sourceopen", async () => {
 # labwc's word on what the planes show, where none takes a video in AFBC: the VA driver then has Chromium
 # start its decoder anew, linear, and again in AFBC once labwc's next word has stood for 3 s
 SHOWN_FILE, UNSEEN = "tvb-video-shown", "unseen\n"
+# our Mesa's word there: the process it refused a picture, and the inode of that picture's buffer
+REFUSED_FILE = "tvb-video-drawn"
+REFUSED_EVERY_S = 0.01
 LINEAR_SPELLS, LINEAR_SPELL_S = 6, 5.0
 # seeks a tenth of a second apart, so that some meet a decoder being chosen, with rests between,
 # through every change and a little after
@@ -1051,6 +1054,34 @@ def ordinary_4k(live: Live, clip: Path) -> Line:
     return key, f"pass: {shown} for {PLANE_WATCH_S:.0f} s"
 
 
+def refuse_another_picture(live: Live) -> None:
+    """As Mesa tells the browser's decoders that it refused a picture, here none of theirs."""
+    for command in Path("/proc").glob("[0-9]*/cmdline"):
+        with suppress(OSError):
+            if b"--type=gpu-process" in command.read_bytes():
+                # no buffer's inode, and a refusal just now to a driver that reads a time there
+                now_ms = time.monotonic_ns() // 1_000_000
+                word = f"{command.parent.name} {now_ms}\n"
+                (live.display.parent / REFUSED_FILE).write_text(word)
+
+
+def ordinary_beside_a_refused(live: Live, clip: Path) -> Line:
+    """A 4K video starts as another one of the browser is refused to its GPU, as a page's player
+    before it: its decoder is not restarted, which before its first picture ends in software."""
+    key = "live.picture.4k.beside-a-refused"
+    if MESON_DECODER.is_dir():
+        return key, "skipped: a browser gets no compressed pictures on this box"
+    try:
+        with browser_page(live, PAGE.replace("CLIP", clip.as_uri()).replace("LAYOUT", "")):
+            give_up = time.monotonic() + BROWSER_START_S
+            while not (shown := video_shown()).drm_format and time.monotonic() < give_up:
+                refuse_another_picture(live)
+                time.sleep(REFUSED_EVERY_S)
+    finally:
+        (live.display.parent / REFUSED_FILE).unlink(missing_ok=True)
+    return key, f"{'pass' if shown.compressed else 'failed'}: {shown}"
+
+
 def live_picture(live: Live, clips: Path) -> Iterator[Line]:
     """A video on a display plane, as the display blends it with the desktop: read by its writeback,
     since a flip or a frame counted says nothing of what is seen."""
@@ -1084,6 +1115,7 @@ def live_picture(live: Live, clips: Path) -> Iterator[Line]:
                 yield depth_change(live, clips, DEPTH_PARTS_4K, "4k", "")
                 yield layout_change_under_seeks(live, clips / BANDS[UHD_LINES])
                 yield ordinary_4k(live, clips / QUADRANTS_4K)
+                yield ordinary_beside_a_refused(live, clips / QUADRANTS_4K)
                 for name, style in DRAWN_STYLES.items():
                     yield drawn_picture(
                         live,

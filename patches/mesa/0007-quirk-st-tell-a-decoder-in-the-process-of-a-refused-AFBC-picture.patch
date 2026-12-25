@@ -9,36 +9,31 @@ plane alone. A client that draws the video instead, turned, filtered or
 on a canvas, is refused it as a texture and shows black, and its
 decoder has no way to know.
 
-Write the process and the time to a file in the session's runtime
-directory at each refusal. TVBian's VA driver, in the same process,
-decodes the video linear where no plane shows it either. Only a client
-that sets TVB_VA_RESTARTS, whose decoder can change layout, writes it.
+Write the process and the picture's buffer, by its dma-buf's inode, to
+a file in the session's runtime directory at each refusal. TVBian's VA
+driver, in the same process, decodes the video linear where no plane
+shows it either. Only a client that sets TVB_VA_RESTARTS, whose decoder
+can change layout, writes it.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
 --- a/src/mesa/state_tracker/st_cb_eglimage.c
 +++ b/src/mesa/state_tracker/st_cb_eglimage.c
-@@ -25,6 +25,11 @@
+@@ -25,6 +25,13 @@
   *    Chia-I Wu <olv@lunarg.com>
   */
  
 +#include <inttypes.h>
 +#include <limits.h>
 +#include <stdio.h>
++#include <sys/stat.h>
 +#include <unistd.h>
 +
++#include "frontend/winsys_handle.h"
  #include "mesa_interface.h"
  #include "main/errors.h"
  #include "main/texobj.h"
-@@ -38,6 +43,7 @@
- #include "st_format.h"
- #include "st_manager.h"
- #include "st_sampler_view.h"
-+#include "util/os_time.h"
- #include "util/u_surface.h"
- 
- static bool
-@@ -262,6 +268,26 @@
+@@ -262,6 +269,33 @@
     return false;
  }
  
@@ -47,29 +42,36 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 + * set for a client whose decoder can change layout.
 + */
 +static void
-+tell_decoder_of_refusal(void)
++tell_decoder_of_refusal(struct pipe_resource *picture)
 +{
 +   const char *runtime_dir = getenv("XDG_RUNTIME_DIR");
-+   if (!runtime_dir || !getenv("TVB_VA_RESTARTS"))
++   struct pipe_screen *screen = picture->screen;
++   struct winsys_handle buffer = { .type = WINSYS_HANDLE_TYPE_FD };
++   if (!runtime_dir || !getenv("TVB_VA_RESTARTS") ||
++       !screen->resource_get_handle(screen, NULL, picture, &buffer, 0))
 +      return;
++
++   struct stat st;
++   int ret = fstat((int)buffer.handle, &st);
++   close((int)buffer.handle);
 +
 +   char path[PATH_MAX];
 +   snprintf(path, sizeof(path), "%s/tvb-video-drawn", runtime_dir);
-+   FILE *file = fopen(path, "we");
++   FILE *file = ret ? NULL : fopen(path, "we");
 +   if (!file)
 +      return;
-+   fprintf(file, "%d %" PRId64 "\n", (int)getpid(), os_time_get_nano() / 1000000);
++   fprintf(file, "%d %ju\n", (int)getpid(), (uintmax_t)st.st_ino);
 +   fclose(file);
 +}
 +
  /**
   * Return the gallium texture of an EGLImage.
   */
-@@ -299,6 +325,7 @@
+@@ -299,6 +333,7 @@
     if (out->texture->compression_rate != PIPE_COMPRESSION_FIXED_RATE_NONE &&
         !tex_compression) {
        /* texture is fixed-rate compressed but a uncompressed one is expected */
-+      tell_decoder_of_refusal();
++      tell_decoder_of_refusal(out->texture);
        pipe_resource_reference(&out->texture, NULL);
        _mesa_error(ctx, GL_INVALID_OPERATION, "%s(fixed-rate compression not enabled)", error);
        return false;

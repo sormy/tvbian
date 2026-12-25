@@ -192,22 +192,28 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   fails, `TVB_VA_RESTARTS=1`, set by `chromium-gles2`. It starts in AFBC, and four things change
   that; a decoder's surfaces keep the layout it opened with.
   - **Its client draws it from the start**, turned, filtered or on a canvas: our Mesa refuses the
-    picture as a texture and writes the process and the time to `tvb-video-drawn` in
-    `$XDG_RUNTIME_DIR`. The decoder gives way at once, at any picture up to 104 after its key frame,
-    as Chromium holds 120 for the next one, else at the next key frame. An ordinary video is never
-    refused: none of 60 starts on the 3518D was, some 2.6 s before their plane. Drawn from its start
-    a 4K60 HEVC video is right after 0.8 to 3.3 s there and plays on, its longest stand still 1.2 s;
-    an ordinary one is right after 1.0 (6.1.172, 2026-12-24). One that fades in goes linear too. A
-    10-bit picture where the GPU reads no P010 is refused by nobody: Chromium's drawing gives it up
-    before Mesa. There the sign is 36 pictures decoded with none on a plane, and 100 for a browser's
-    first video. An ordinary one took 33 at most with eight busy processes beside it, a first one 86
-    on an idle box, and up to 214 on a busy one, where it then starts linear (3518D, 2026-12-24).
+    picture as a texture and writes the process and the picture's dma-buf, by its inode, to
+    `tvb-video-drawn` in `$XDG_RUNTIME_DIR`. The decoder whose picture it is gives way at once, at
+    any picture up to 104 after its key frame, as Chromium holds 120 for the next one, else at the
+    next key frame. An ordinary video is never refused: none of 60 starts on the 3518D was, some 2.6
+    s before their plane. Drawn from its start a 4K60 HEVC video is right after 0.8 to 3.3 s there
+    and plays on, its longest stand still 1.2 s; an ordinary one is right after 1.0 (6.1.172,
+    2026-12-24). One that fades in goes linear too. A 10-bit picture where the GPU reads no P010 is
+    refused by nobody: Chromium's drawing gives it up before Mesa. There the sign is 36 pictures
+    decoded with none on a plane, and 100 for a browser's first video. An ordinary one took 33 at
+    most with eight busy processes beside it, a first one 86 on an idle box, and up to 214 on a busy
+    one, where it then starts linear (3518D, 2026-12-24).
   - **It loses its plane in mid-play** for half a second, by labwc's `tvb-video-shown` there, or
     labwc finds no plane that takes it in AFBC: linear from the next key frame.
   - **A plane shows it, linear, for 3 s:** AFBC again, from the next key frame.
   - **Its target is the client's own memory**, as Chromium hands a new decoder the frames of the one
     before at a change of codec or depth: refused at once, as AFBC goes only where the driver laid
     it out, and Chromium takes new frames.
+
+  In the first three none gives way before it has put out a picture: Chromium then takes the
+  hardware for broken and decodes on the CPU to the end. At a key frame that is after 16 pictures,
+  the most a codec holds back; at once, only for a picture of its own, which Chromium must have had
+  to draw it.
 
   Two videos of one size, one on a plane, are not told apart. A paused one stays black until it
   plays.

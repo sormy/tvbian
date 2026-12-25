@@ -6,12 +6,13 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <sys/types.h>
 
 /* in the session's runtime directory, by labwc: "shown 3840 2160", the size of the video on a plane,
  * and "unseen", while a plane takes none in AFBC; no file while there is neither */
 #define SHOWN_FILE "tvb-video-shown"
-/* there too, by our Mesa: the process refused an AFBC picture as a texture, and when, by
- * CLOCK_MONOTONIC in milliseconds */
+/* there too, by our Mesa: the process last refused an AFBC picture as a texture, and the inode of the
+ * picture's dma-buf */
 #define REFUSED_FILE "tvb-video-drawn"
 
 struct shown_videos {
@@ -31,7 +32,9 @@ enum drawn_verdict {
 struct drawn_look {
     bool on_plane;
     bool unseen;
-    int64_t refused_ms;
+    /* one of this decoder's pictures, so it has put one out: an earlier video's may be drawn first
+     * just as this one starts */
+    bool refused;
 };
 
 /* what is known of a decoder's video */
@@ -41,17 +44,19 @@ struct drawn_watch {
     struct drawn_look last;
     bool was_on_plane;
     unsigned pictures;
-    /* its first picture, on a plane or not since, and last looked at */
-    int64_t first_ms;
+    /* on a plane or not since, and last looked at */
     int64_t since_ms;
     int64_t looked_ms;
     /* the files last read, not at each picture */
     int64_t read_ms;
 };
 
+/* whether a decoder wrote a picture into the dma-buf of that inode */
+typedef bool drawn_wrote(const void *decoder, ino_t buffer);
+
 /* at each picture of a decoder that writes AFBC, or linear for this */
 enum drawn_verdict drawn_judged(struct drawn_watch *watch, bool linear, unsigned width,
-                                unsigned height);
+                                unsigned height, drawn_wrote *wrote, const void *decoder);
 /* the same, with what the files say and the time given */
 enum drawn_verdict drawn_judged_at(struct drawn_watch *watch, bool linear, struct drawn_look look,
                                    int64_t now_ms);

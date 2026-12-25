@@ -1,6 +1,5 @@
 #include "drawn.h"
 
-#include <inttypes.h>
 #include <limits.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -57,8 +56,8 @@ static bool is_size(const struct shown_videos *shown, unsigned width, unsigned h
            abs((int)shown->height - (int)height) < BLOCK;
 }
 
-/* when Mesa last refused this process a picture as a texture, in clock_ms(); 0 for never */
-static int64_t refused_ms(void)
+/* the dma-buf Mesa last refused this process as a texture; 0 for none */
+static ino_t refused_buffer(void)
 {
     const char *runtime_dir = getenv("XDG_RUNTIME_DIR");
     char path[PATH_MAX];
@@ -68,17 +67,21 @@ static int64_t refused_ms(void)
     if (!f)
         return 0;
     intmax_t process;
-    int64_t at_ms;
-    int fields = fscanf(f, "%jd %" SCNd64, &process, &at_ms);
+    uintmax_t buffer;
+    int fields = fscanf(f, "%jd %ju", &process, &buffer);
     fclose(f);
-    return fields == 2 && process == getpid() ? at_ms : 0;
+    return fields == 2 && process == getpid() ? (ino_t)buffer : 0;
+}
+
+static bool refused(drawn_wrote *wrote, const void *decoder)
+{
+    ino_t buffer = refused_buffer();
+    return buffer && wrote(decoder, buffer);
 }
 
 enum drawn_verdict drawn_judged_at(struct drawn_watch *watch, bool linear, struct drawn_look look,
                                    int64_t now_ms)
 {
-    if (!watch->first_ms)
-        watch->first_ms = now_ms;
     if (!watch->looked_ms || look.on_plane != watch->last.on_plane ||
         now_ms - watch->looked_ms > PAUSED_MS)
         watch->since_ms = now_ms;
@@ -92,8 +95,7 @@ enum drawn_verdict drawn_judged_at(struct drawn_watch *watch, bool linear, struc
                                                                   : DRAWN_AS_DECODED;
     /* an ordinary start is never drawn: its first picture shown is on its plane */
     unsigned ahead = plane_seen ? PICTURES_AHEAD : PICTURES_AHEAD_OF_THE_FIRST;
-    bool drawn = look.refused_ms >= watch->first_ms ||
-                 (watch->for_planes_alone && watch->pictures > ahead);
+    bool drawn = look.refused || (watch->for_planes_alone && watch->pictures > ahead);
     if (!watch->was_on_plane && drawn)
         return DRAWN_FROM_THE_START;
     bool lost = watch->was_on_plane && !look.on_plane && for_ms >= LOST_MS;
@@ -101,7 +103,7 @@ enum drawn_verdict drawn_judged_at(struct drawn_watch *watch, bool linear, struc
 }
 
 enum drawn_verdict drawn_judged(struct drawn_watch *watch, bool linear, unsigned width,
-                                unsigned height)
+                                unsigned height, drawn_wrote *wrote, const void *decoder)
 {
     int64_t now_ms = clock_ms();
     struct drawn_look look = watch->last;
@@ -111,8 +113,8 @@ enum drawn_verdict drawn_judged(struct drawn_watch *watch, bool linear, unsigned
         struct shown_videos shown = drawn_shown(getenv("XDG_RUNTIME_DIR"));
         look = (struct drawn_look){ .on_plane = is_size(&shown, width, height),
                                     .unseen = shown.unseen,
-                                    .refused_ms = linear || watch->was_on_plane ? 0
-                                                                               : refused_ms() };
+                                    .refused = !linear && !watch->was_on_plane &&
+                                               refused(wrote, decoder) };
     }
     return drawn_judged_at(watch, linear, look, now_ms);
 }

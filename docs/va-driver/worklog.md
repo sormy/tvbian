@@ -1659,3 +1659,31 @@ Chromium in one layout from its start on the 3840x2160 desktop, 14 s, shown a se
   6, and decodes 60 a second: the 3 s wait, then a key frame, which comes late at 22 decoded a
   second.
 - mpv, the same clips: `YU10` in AFBC before and after, none dropped in 15 s.
+
+## 2026-12-24: a decoder gave way before its first picture, and Chromium went to software
+
+- The H313, YouTube at 4K: 4 of 4 plays stuck at 7 to 9 s of film, none of 2 with
+  `TVB_VA_RESTARTS=0`. Chromium's log: `VaapiVideoDecoder` selected, "video decoder fallback after
+  initial decode error", `VpxVideoDecoder` selected, 9 to 10 pictures a second from then on. A
+  decode error after a picture is out starts another decoder, one before it ends the hardware's use.
+- The cause: Mesa told only that the process was refused a picture, and when. A decoder took any
+  refusal since its own first picture for its own. YouTube's earlier player, held in pause, is drawn
+  first just as the next one starts.
+- Forced on the 3518D (6.1.172): a 1440p video on its plane gets a filter 0 to 400 ms after an
+  ordinary 4K one began beside it. The ordinary one was restarted in 12 of 18 plays, always with a
+  picture out by then, so never in software there.
+- Mesa writes the refused picture's dma-buf now, by its inode, and a decoder gives way at once for
+  one of its own alone. At a key frame it does after 16 pictures, the most a codec holds back.
+- With it 0 of 18 restarted. A video drawn from its start, held and sought: 9 of 9 linear and back
+  in AFBC, `VaapiVideoDecoder` throughout, no stop of a second.
+- The H313 (6.18.71), YouTube at 4K with both: `VaapiVideoDecoder` to the end in 4 of 4 plays, no
+  fallback. The plays still stand still for 14 to 29 s of 59 to 75, and YouTube gives 4K up: filed.
+  Their second restart, in three of four, is the way back to AFBC, 3 s after a linear video is on a
+  plane.
+- `live.picture.4k.beside-a-refused` writes another picture's refusal while an ordinary video
+  starts: 1 of 3 before, the others on no plane, 6 of 6 now.
+- Wrong turns: linear 4K left by the restart was thought too slow, yet it plays from its plane on
+  the H313. A standing picture was thought refused at each repaint; Mesa's file is written once, as
+  it is first drawn. The restart alone, by MSE and held in pause, sticks in none of 24 plays.
+- By reading, not seen: a decoder begun while labwc says `unseen` gave way at its first picture, a
+  key frame. The 16 pictures end that too.

@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/stat.h>
 
 #include <linux/dma-buf.h>
 #include <va/va_drmcommon.h>
@@ -13,6 +14,8 @@
 
 /* chromium-gles2's patch 12 holds 120, a few of them not yet handed on */
 #define FRAMES_HELD_BY_CLIENT 104
+/* the most pictures a codec holds back for their order: past them one is out */
+#define PICTURES_HELD_BACK 16
 
 #define VENDOR "TVBian VA-API driver: "
 #define VENDOR_SIZE 64
@@ -584,16 +587,40 @@ static VAStatus decoded(struct surface *s, int ret)
     return ret >= 0 || surface_give_up(s) ? VA_STATUS_SUCCESS : VA_STATUS_ERROR_DECODING_ERROR;
 }
 
+struct decoder {
+    struct driver *drv;
+    const struct context *context;
+};
+
+static bool wrote(const void *decoder, ino_t buffer)
+{
+    const struct decoder *d = decoder;
+    bool found = false;
+    pthread_mutex_lock(&d->drv->lock);
+    for (unsigned i = 0; i < d->drv->surfaces.capacity && !found; i++) {
+        const struct surface *s = d->drv->surfaces.items[i];
+        struct stat st;
+        found = s && s->context == d->context && s->backing && !fstat(s->backing->fd, &st) &&
+                st.st_ino == buffer;
+    }
+    pthread_mutex_unlock(&d->drv->lock);
+    return found;
+}
+
 /* Chromium keeps a decoder's layout for its life, and starts another once a decode fails, from the
- * last key frame while it holds every frame since: failed at one, or that soon, no picture is lost */
-static bool gives_way(struct context *c)
+ * last key frame while it holds every frame since: failed at one, or that soon, no picture is lost.
+ * One that fails before it has put out a picture it takes for broken, and decodes on the CPU */
+static bool gives_way(struct driver *drv, struct context *c)
 {
     const struct codec *codec = c->config->codec;
     bool key = !codec->is_key || codec->is_key(&c->pic);
     c->since_key = key ? 0 : c->since_key + 1;
     if (!c->restarts || !(c->compressed || c->drawn))
         return false;
-    enum drawn_verdict verdict = drawn_judged(&c->drawn_watch, c->drawn, c->width, c->height);
+    enum drawn_verdict verdict =
+        drawn_judged(&c->drawn_watch, c->drawn, c->width, c->height, wrote,
+                     &(struct decoder){ .drv = drv, .context = c });
+    key &= c->drawn_watch.pictures > PICTURES_HELD_BACK;
     bool at_once = verdict == DRAWN_FROM_THE_START && c->since_key < FRAMES_HELD_BY_CLIENT;
     if (verdict == DRAWN_AS_DECODED || !(key || at_once))
         return false;
@@ -640,7 +667,7 @@ int send_as_packet(struct driver *drv, struct context *c, const struct backend *
 
 static VAStatus decode_end_picture(struct driver *drv, struct context *c)
 {
-    if (gives_way(c))
+    if (gives_way(drv, c))
         return VA_STATUS_ERROR_DECODING_ERROR;
     struct surface *s = handle_get(drv, &drv->surfaces, c->target);
     if (!s)
