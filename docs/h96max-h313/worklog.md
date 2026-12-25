@@ -2057,3 +2057,31 @@ file and by MSE:
   needs 1.5.
 - `desktop.py`'s decoder rate for HEVC 4K60 with the 4K desktop idle: 39 a second, 64 on the 1080p
   screen.
+
+## 2026-12-25 — a 4K screen: the memory's budget
+
+6.18.71 `0+local`, 3840x2160 at 60 Hz by a synthetic EDID; `mbus` 400 MHz, `dram` 1200, `pll-ve`
+624, `de` 696, as stock. The bare decoder to AFBC, pictures a second, each side's one plane set by
+`modetest`, no session running:
+
+| On the display                          | HEVC | VP9 | HEVC 10 bits | VP9 10 bits |
+| --------------------------------------- | ---- | --- | ------------ | ----------- |
+| 64x64                                   | 83   | 84  | 80           | 80          |
+| 3840x2160 XR24, the desktop's           | 52   | 55  | 48           | 51          |
+| 1920x1080 XR24, scaled up to the screen | 76   | 77  | 72           | 73          |
+| 3840x2160 NV12                          | 64   | 66  | 59           | 60          |
+| 64x64, at 30 Hz                         | 82   | 84  | 80           | 80          |
+| 3840x2160 XR24, at 30 Hz                | 72   | 73  | 67           | 68          |
+
+- mpv full screen, each clip twice from 2 s of film: 0 of about 470 dropped, labwc having taken the
+  desktop's plane off. In a window, HEVC 303 of 477 dropped, VP9 278 of 453.
+- Wrong turn: that mpv could not keep it either, concluded from the decoder's rate beside the
+  desktop.
+- Chromium, the video as wide as the screen: 13.6 to 21.6 shown a second with the page's 3840x2160
+  plane above it, 52.5 to 58.9 with a throwaway labwc that leaves the page off, by turns in one
+  play, all four formats.
+- The pointer is not what keeps it on: without that condition of `patches/labwc/0006` nothing
+  changes. The page lies above the video, and labwc cannot tell that it is transparent.
+- Stock's tree gives its interface a 1280x720 buffer (`fb0_width`) and names the bus controller,
+  `mbus0`. Allwinner's `sunxi_mbus.c` sets nothing at start, and `cedar_ve.c`'s priority for port 26
+  is commented out (BSP 5.4).
