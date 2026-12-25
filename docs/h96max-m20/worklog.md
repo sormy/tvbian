@@ -4307,3 +4307,23 @@ sha256 2a7512aa).
 - Each stop is at the key frame of a change of size, packet 249 to 1280x720 and 471 to 960x540, and
   in none of the 8 plays at another place. The same file plays whole the next time, so it is timing
   at that point, not the content alone; and it is no step back.
+
+## 2026-12-25 — The bundle's kernel through U-Boot, by a marker
+
+- 6.18.71, the decoder without `0108`, main's `board.dtb` and `cma=768M`, once by the installed
+  U-Boot 2026.10. The box's way back has never been tried, so a hang must not repeat at the next
+  power-on.
+- U-Boot runs `boot.scr.uimg` on the FAT before `boot.scr`. That script starts the test kernel only
+  where raw sector 13000 of the eMMC holds `TVB-ONCE-MARKER!`: it writes the same content back,
+  reads it, writes zeros, reads them, and only then runs `sysboot` with a menu of its own. In every
+  other case the normal menu follows. The sector lies in U-Boot's slot, behind the 0x695 sectors the
+  factory loader reads. 14 cases in U-Boot's sandbox first, on a copy of the FAT.
+- Sectors 0 to 253951, all before the root partition, compared from Linux: after the rehearsal with
+  6.18.70 and after the test, only sector 13000 differed from the state armed, and it was zero.
+- On the network 31 s after the reboot, by `u-boot,version` in the running tree; that tree is main's
+  but for what U-Boot adds. No failed unit, no kernel fault, no error line that 6.18.70 lacks.
+- Wi-Fi on 5 GHz 0 of 20 lost, Bluetooth finds 11 devices, sound's `hw_ptr` at 48 kHz on HDMI,
+  `power_allocator` in charge. mpv: 4K60 in HEVC, VP9 and HEVC 10-bit, none dropped after 3 s, each
+  on its plane. Chromium: HEVC, VP9 and H.264 1080p60 by V4L2 decode 58 to 59 a second.
+- Back by a plain reboot, 32 s: the marker already zero, U-Boot wrote nothing and ran the normal
+  menu. The script is off the FAT, the menu file untouched.
