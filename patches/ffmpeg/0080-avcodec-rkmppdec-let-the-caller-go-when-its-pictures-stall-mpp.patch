@@ -1,0 +1,76 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 25 Dec 2026 00:00:00 +0000
+Subject: [PATCH] avcodec/rkmppdec: let the caller go when its pictures stall MPP
+
+With MPP's input full, receive waited for a frame without end. A player
+holding pictures for its display keeps MPP's buffers out of reach, so MPP
+neither decodes nor sends its end, and receive never returned: the holder
+could not release, stop, or join its decoding thread (fuseamp's player
+hung at a clip's end on the HK1). Count the pictures handed out and not
+yet released; with the input full and some held, ask MPP once and return
+EAGAIN — the holder releases, and MPP goes on. With none held the wait
+stands: that caller is a slow decoder, and EAGAIN would let it send ahead
+into a full buffer_pkt, which send_packet answers EAGAIN and fftools
+calls a bug. Past the end of stream sent, still wait for MPP's end: a
+receive there must not answer with EAGAIN.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ libavcodec/rkmppdec.c | 12 +++++++++++-
+ 1 file changed, 10 insertions(+), 2 deletions(-)
+
+diff --git a/libavcodec/rkmppdec.c b/libavcodec/rkmppdec.c
+index ed0dfe5..e35e27b 100644
+--- a/libavcodec/rkmppdec.c
++++ b/libavcodec/rkmppdec.c
+@@ -23,6 +23,7 @@
+ #include <pthread.h>
+ #include <rockchip/mpp_buffer.h>
+ #include <rockchip/rk_mpi.h>
++#include <stdatomic.h>
+ #include <time.h>
+ #include <unistd.h>
+
+@@ -60,6 +61,7 @@ typedef struct {
+     char eos_sent;
+     char eos_reached;
+     int jpeg_pending;               ///< JPEG packets MPP holds until their picture is done
++    atomic_int frames_out;          ///< pictures handed to the caller, not yet released
+
+     AVBufferRef *frames_ref;
+     AVBufferRef *device_ref;
+@@ -569,7 +571,10 @@ static void rkmpp_release_frame(void *opaque, uint8_t *data)
+ {
+     AVDRMFrameDescriptor *desc = (AVDRMFrameDescriptor *)data;
+     RKMPPFrameContext *framecontext = opaque;
++    // the reference this frame holds keeps the decoder, and its count, alive
++    RKMPPDecoder *decoder = (RKMPPDecoder *)framecontext->decoder_ref;
+
++    atomic_fetch_sub(&decoder->frames_out, 1);
+     mpp_frame_deinit(&framecontext->frame);
+     ff_refstruct_unref(&framecontext->decoder_ref);
+
+@@ -733,6 +738,7 @@ static int rkmpp_retrieve_frame(AVCodecContext *avctx, AVFrame *frame)
+                 goto fail;
+             }
+             framecontext->decoder_ref = ff_refstruct_ref(rk_context->decoder);
++            atomic_fetch_add(&decoder->frames_out, 1);
+
+             if (!decoder->frames_ref &&
+                 (ret = rkmpp_init_frames(avctx, frame->width, frame->height - frame->crop_top,
+@@ -814,10 +820,12 @@ static int rkmpp_receive_frame(AVCodecContext *avctx, AVFrame *frame)
+         return AVERROR(EAGAIN);
+
+     // past the end of stream sent, MPP may still be setting up: wait for its end of stream; with
+-    // its input full, wait for a frame
++    // the input full, wait for a frame unless pictures handed out are still held: they may be
++    // what MPP waits for, and returning is the only way they come back
+     do {
+         ret = rkmpp_retrieve_frame(avctx, frame);
+-    } while ((decoder->eos_sent || input_full) && ret == AVERROR(EAGAIN));
++    } while (ret == AVERROR(EAGAIN) &&
++             (decoder->eos_sent || (input_full && !atomic_load(&decoder->frames_out))));
+
+     return ret;
+ }

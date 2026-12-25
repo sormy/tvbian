@@ -90,14 +90,14 @@ FFmpeg's, and what no chip has measured yet.
 
 ## FFmpeg
 
-- [ ] **`*_rkmpp` decoders end a stream instead of waiting for ever**: after end of stream,
-      `rkmpp_receive_frame` retries `rkmpp_retrieve_frame` while it answers `EAGAIN`, with no limit.
-      fuseamp's player hung at a clip's end on the HK1 (6.1.172-12, 2026-12-24): 100 ms timeouts, no
-      end-of-stream frame from MPP, likely every CAPTURE buffer held by the player. Reported by
-      fuseamp, not yet reproduced here. Next: the same end of stream with every frame held, by
-      `ffmpeg`, then a bound that returns `AVERROR_EOF`, or why MPP never sends its end. fuseamp
-      keeps the hung process's core, binary and libraries in its checkout's `build/tmp/k8s-core`
-      until the fix lands; tell it when they can go.
+- [ ] **`*_rkmpp`'s drain waits for ever while the caller holds pictures** (Low): past an end of
+      stream sent, receive waits for MPP's end without a limit — a receive there must not answer
+      `EAGAIN`, which the CLI asserts on while flushing. A caller holding 14 or more pictures at the
+      end keeps MPP's 16-buffer group exhausted and the wait never ends: holding up to 13 of a
+      100-frame 1080p clip completed it in 0.6 s, holding 14 hung (HK1, 2026-12-25). A bound wants a
+      hard error to return, and a time bound would refuse 0035's slow 8K setup; the shape is open
+      work. Feeding, a CLI holding pictures through such a stall gets `EAGAIN` and stops on its next
+      send, where it hung before.
 
 - [ ] **Our `ffmpeg` aborts on two inputs through a V4L2 deinterlacer**: `video.py`'s `deinterlace`
       graph, the hardware-decoded input through `deinterlace_v4l2m2m` and the same clip through
