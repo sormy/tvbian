@@ -1786,3 +1786,26 @@ by `grim`, 1 s apart.
   run it.
 - `desktop.py` on the 3518D with the same driver: 81 pass; `autostart` fails, as the test's set-up
   had stopped `swayidle`.
+
+## 2026-12-25: the repaired driver's package, and three failures that were the suite's own
+
+The package of `c74c77da`, driver md5 `f1efc7d6`, whole suite, 6.1.172, FFmpeg of `5baf8c68`: the
+3518D and the M2 Plus 124 pass each, `damage.mpeg2` fails as filed. `desktop.py` on the 3518D: 81
+pass; `autostart` fails by the test's set-up, `config.browser` by a check of the checkout's that the
+bundle does not carry yet.
+
+`mpv.export-order` and the two `open-shades` seeks failed in three runs today, "the first frame
+never showed" or one picture read again and again. By turns on the M2 Plus, three cases a run:
+
+| Run from        | Driver installed | Driver in a folder |
+| --------------- | ---------------- | ------------------ |
+| a shell         | 3 pass           | 3 pass             |
+| systemd service | 3 fail           | 3 fail             |
+
+- The suite's headless labwc read the desktop's own autostart. In a service `lxpolkit` finds no
+  login session and shows "No session for pid …" over the centre, the one pixel the check reads:
+  (51, 51, 50) for the clip's (19, 41, 0). The film under it was right.
+- Wrong turn: the missing `HOME`. With it set the service still failed, without it the shell still
+  passed.
+- labwc now starts with an empty configuration folder: 9 of 9 in a service. The regression runs in
+  one, so its step would have failed each time: it did on the 3518D with the suite before.

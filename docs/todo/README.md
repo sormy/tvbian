@@ -33,21 +33,21 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       (2026-12-23), so neither side guards against an older other. Everything in it is on `main`,
       not pushed. A package's commit is the last that changed it:
 
-  | Package                  | Commit     | Ran on                         |
-  | ------------------------ | ---------- | ------------------------------ |
-  | `libdrm`                 | `43da51f4` | all four boxes                 |
-  | Mesa                     | `b0992e12` | all four boxes                 |
-  | `libliftoff`             | `ba5696e2` | all four boxes                 |
-  | wlroots                  | `0b86e46f` | all four boxes                 |
-  | labwc                    | `1d7276e0` | all four boxes                 |
-  | `tvb-desktop`            | `21129bff` | all four boxes                 |
-  | mpv                      | `8cae396d` | all four boxes                 |
-  | FFmpeg 7.1               | `5baf8c68` | all four boxes                 |
-  | `tvb-va-driver`          | `350eda45` | all four boxes; repaired since |
-  | `chromium-gles2`         | `245e6254` | all four boxes                 |
-  | kernel `rk35xx` 6.1.172  | `e39baa24` | 3518D, M2 Plus                 |
-  | kernel `meson64` 6.18.71 | `87ddc988` | M20                            |
-  | kernel `sunxi64` 6.18.71 | `c0fe92d1` | H313                           |
+  | Package                  | Commit     | Ran on         |
+  | ------------------------ | ---------- | -------------- |
+  | `libdrm`                 | `43da51f4` | all four boxes |
+  | Mesa                     | `b0992e12` | all four boxes |
+  | `libliftoff`             | `ba5696e2` | all four boxes |
+  | wlroots                  | `0b86e46f` | all four boxes |
+  | labwc                    | `1d7276e0` | all four boxes |
+  | `tvb-desktop`            | `21129bff` | all four boxes |
+  | mpv                      | `8cae396d` | all four boxes |
+  | FFmpeg 7.1               | `5baf8c68` | all four boxes |
+  | `tvb-va-driver`          | `c74c77da` | 3518D, M2 Plus |
+  | `chromium-gles2`         | `245e6254` | all four boxes |
+  | kernel `rk35xx` 6.1.172  | `e39baa24` | 3518D, M2 Plus |
+  | kernel `meson64` 6.18.71 | `87ddc988` | M20            |
+  | kernel `sunxi64` 6.18.71 | `c0fe92d1` | H313           |
 
   The boxes are the 3518D, the M2 Plus, the H313 and the M20, one or two a family; each has booted
   its kernel by U-Boot. What is proven where, the push day's steps, the sources that move by
@@ -58,10 +58,10 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
   1. **The M20's HEVC core, stuck again on the bundle's 6.18.71** (2026-12-25): after one VA suite,
      and minutes after the next boot, when the box left the network. `amlogic.md`, "The HEVC core
      never left unusable until a reboot": Critical, its trigger not known.
-  2. **`tvb-va-driver` built again.** The crash of the bundle's `350eda45` at a size change is
-     repaired on main (`va-driver.md`, first item). The VA suite then runs whole on one box a
-     family, as the repair touches the copy every backend uses; on the M20 `desktop.py` and
-     `browser.py` too.
+  2. **The repaired `tvb-va-driver` on the H313 and the M20.** `c74c77da` ends the crash at a size
+     change and is in the bundle. The VA suite whole, on the package: ✅ the 3518D and the M2 Plus
+     on 6.1.172, 124 pass each and damaged MPEG-2 as filed. Open: the H313, in tonight's `extended`,
+     and the M20, with `desktop.py` and `browser.py`.
   3. The regression's `extended` profile on the H313 and the M20, unattended, 2 h 10 min on the
      3518D. The H313's kernel log of its `default` run is lost, so a warning in it would be unknown;
      this run closes that.
@@ -489,22 +489,21 @@ again from `main`.
 
 ### Proven, by box
 
-| Check                                      | 3518D                            | M2 Plus                                    | H313      | M20                 |
-| ------------------------------------------ | -------------------------------- | ------------------------------------------ | --------- | ------------------- |
-| Regression, `default`                      | ✅                               | ✅                                         | ✅        | ✅ on `87ddc988`    |
-| Regression, `extended`                     | ✅                               | not planned                                | open      | open                |
-| `-next` kernel, `short`                    | ✅ 6.12.69; 7.3.11 of `30833971` | ✅ 7.3.11 of `3cc2aa02`, display and video | ✅ 7.3.11 | open                |
-| `desktop.py`, pass and fail                | 81, 1                            | 82, 0                                      | 74, 4     | 48, 3               |
-| `browser.py`, pass and fail                | 85, 27                           | 107, 5                                     | 26, 84    | 42, 38              |
-| VA suite, driver `350eda45`, pass and fail | 124, 1                           | 122, 0 on 7.3.11                           | 119, 6    | ❌ 98, 20 on 7.3.11 |
-| Boot by U-Boot                             | ✅                               | ✅                                         | ✅        | ✅ by the marker    |
+| Check                                      | 3518D                            | M2 Plus                                    | H313      | M20              |
+| ------------------------------------------ | -------------------------------- | ------------------------------------------ | --------- | ---------------- |
+| Regression, `default`                      | ✅                               | ✅                                         | ✅        | ✅ on `87ddc988` |
+| Regression, `extended`                     | ✅                               | not planned                                | open      | open             |
+| `-next` kernel, `short`                    | ✅ 6.12.69; 7.3.11 of `30833971` | ✅ 7.3.11 of `3cc2aa02`, display and video | ✅ 7.3.11 | open             |
+| `desktop.py`, pass and fail                | 81, 1                            | 82, 0                                      | 74, 4     | 48, 3            |
+| `browser.py`, pass and fail                | 85, 27                           | 107, 5                                     | 26, 84    | 42, 38           |
+| VA suite, driver `c74c77da`, pass and fail | 124, 1                           | 124, 1                                     | open      | open             |
+| Boot by U-Boot                             | ✅                               | ✅                                         | ✅        | ✅ by the marker |
 
 - The failures of `browser.py` and `desktop.py` were read one by one: the tests' own faults, or
   filed. 64 of the H313's were there before, 20 are 10-bit cases run for the first time. The 3518D's
-  one in `desktop.py` is `swayidle`, stopped by the test's own set-up. In the VA suite the 3518D's
-  and the H313's are damaged streams, filed; 13 of the M20's were there on 2026-12-22.
-- `desktop.py` with the driver of `350eda45` ran on the 3518D alone; elsewhere with the one before,
-  the same but for Rockchip's part and Chromium's settings file.
+  one in `desktop.py` is `swayidle`, stopped by the test's own set-up. In the VA suite the one
+  failure on each is damaged MPEG-2, filed.
+- `desktop.py` with the driver of `c74c77da` ran on the 3518D alone.
 - `sunxi64` carries a repair of Cedrus for streams that share the engine. `desktop.py`, `browser.py`
   and the half hour of plays ran on the build before it.
 - `meson64` is without `meson-codecs/0108`, which took VP9 1080p60 in Chromium from 58 to 55 of 60.
@@ -526,15 +525,18 @@ again from `main`.
    `Matching-Pattern: refs/tags/v(6\.18\.71)`, in the three 7.3 recipes `Follow: stable` becomes
    `Matching-Pattern: refs/tags/v(7\.3\.11)`. Tried: the same commits as tested. Taken back after
    the release.
-4. In a clean clone, as `plan` empties `build/out/debs`: `./build.sh plan`, each version read
+4. The desk's guide, `docs/desktop.md`, linked from the family READMEs (`README_ROCKCHIP.md`,
+   `README_ALLWINNER.md`, `README_AMLOGIC.md`), in the commit that lifts the lines: its
+   `apt install tvb-desktop` works only once the packages are published.
+5. In a clean clone, as `plan` empties `build/out/debs`: `./build.sh plan`, each version read
    against the table above, then `./build.sh packages`, which ends with the guard. On `a199c166`
    with the lines lifted it built 13 recipes in 18.5 min on 8 CPUs and passed; the rebuilt code was
    the tested code, instruction by instruction. `meson64`, `rk35xx-next2` and `tvb-va-driver` have
    moved since: run it again.
-5. Look at `git status` and `git log origin/main..`: other sessions' work goes along.
-6. Push on the owner's word. A release begun by hand (`workflow_dispatch`) right after resolves the
+6. Look at `git status` and `git log origin/main..`: other sessions' work goes along.
+7. Push on the owner's word. A release begun by hand (`workflow_dispatch`) right after resolves the
    sources of that minute; Monday's run brings what has moved since.
-7. After it: a box of each family upgraded from the published repo (the boxes' local builds sort
+8. After it: a box of each family upgraded from the published repo (the boxes' local builds sort
    below it), the pins taken back, this item and its appendix deleted.
 
 GitHub's runner has 4 CPUs and an empty compiler cache; the job's limit is 6 h, its time not known.
@@ -559,15 +561,16 @@ ships unrun.
 
 - mpv's volume display over a full-screen film on a 4K screen comes sooner than in the last release,
   which runs Debian's labwc: 226 ms against 665 on the H313, 65 against 208 on the M2 Plus, median.
-- Known fault: seldom, something new over a full-screen film lies behind it for up to half a second,
-  0.9 s once under full load.
+- Known fault: seldom, mpv's volume display or a new window over a full-screen film lies behind it
+  for up to half a second, 0.9 s once under full load.
 - Known fault of the optional `linux-image-tvb-rk35xx-next2` alone, older than this release: a
   second video beginning or ending beside an HEVC one can hang the decoder until a restart.
 
 ### The boxes on 2026-12-25
 
-Each carries the bundle's packages, `0+local` builds, `tvb-va-driver` of `350eda45` and its own
-`tvb-<board>`. Nothing is mounted, forced or running on them.
+Each carries the bundle's packages, `0+local` builds, and its own `tvb-<board>`; `tvb-va-driver` is
+`c74c77da`'s on the 3518D and the M2 Plus, still `350eda45`'s on the H313 and the M20. Nothing is
+mounted, forced or running on them.
 
 | Box     | Runs    | Menu default     | Bundle's kernel                  | Its `-next` kernels                                            |
 | ------- | ------- | ---------------- | -------------------------------- | -------------------------------------------------------------- |

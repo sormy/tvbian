@@ -13,7 +13,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says.
       change or a drain, and FFmpeg crashed on the Amlogic boxes. The pointer is out again
       (2026-12-25): on the M20's 6.18.71 the size changes, MPEG-2 and `vc1-ap` pass 12 of 12, where
       the bundle's `350eda45` fails 12 of 12, 9 by a crash; the whole suite there runs without a
-      crash. Next: the whole suite on 7.3.11, and the bundle's driver package built again.
+      crash. The package is built again and passes whole on the 3518D and the M2 Plus. Next: the
+      whole suite with the package on the M20, 6.18.71 and 7.3.11.
 
 ## Medium
 
@@ -73,14 +74,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says.
 
 ## Low
 
-- [ ] **`va.mpv.export-order` gives one verdict however the driver is loaded**: on 2026-12-25, with
-      `c74c77da`, it passes on the M2 Plus and the 3518D (6.1.172) with the driver installed, and
-      fails on the M2 Plus, the H313 and the M20's 6.18.71 with the driver in a folder of its own
-      (`--driver-dir`): 57 of 59 readings wrong, one picture read again and again, or "the first
-      frame never showed". `vainfo.by-node-name` fails in those runs too. With `350eda45` installed
-      the H313 passes, and with the driver before it the M20 on 7.3.11. So the run's set-up is the
-      suspect, not the picture; not shown. Next: the installed driver on the M20's 6.18.71, then
-      which driver mpv loads in a run by folder.
 - [ ] **The copy into Chromium's memory a tenth cheaper, safely**: `92cd2242` read the decoder's own
       mapping, 5.24 ms a picture against 5.79, and was taken out for the crash above. Next: one
       counted mapping a buffer, held by the queue and by each picture made from it, with a unit test
@@ -230,10 +223,11 @@ of 2 each, `mpeg2` crashes once and shows one picture at 5.0 dB once, `mpeg2-odd
 
 **The whole suite** on 6.18.71 with the repaired driver, 2026-12-25: 98 pass, 19 fail, no crash
 (`build/tmp/kernel-va/suite-618.txt`). Eleven fail in the earlier runs too. Two are the driver
-loaded from a folder (`vainfo.by-node-name`, `node.va-link`), and three want the desktop, which was
-stopped (`mpv.export-order`, the two `open-shades` seeks). Three came with the HEVC core stuck,
-FFmpeg's own decoder failing too: `gstreamer.vp9-switch`, `speed.native.hevc` and `vp9`
-(`amlogic.md`, "The HEVC core never left unusable until a reboot").
+loaded from a folder (`vainfo.by-node-name`, `node.va-link`), and three were the suite's own,
+`lxpolkit`'s error box over the video in a service, repaired since (`mpv.export-order`, the two
+`open-shades` seeks). Three came with the HEVC core stuck, FFmpeg's own decoder failing too:
+`gstreamer.vp9-switch`, `speed.native.hevc` and `vp9` (`amlogic.md`, "The HEVC core never left
+unusable until a reboot").
 
 ## Appendix: a lost picture out without a second's wait
 
