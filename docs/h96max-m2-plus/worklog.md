@@ -1188,3 +1188,27 @@ Chromium's plays.
 - Two starts of the regression failed first: FFmpeg's released `-dev` packages pinned the released
   libraries, and the bundle's modules were still mounted, read-only, over the installed ones, so
   `dpkg` stopped half-way. Such a kernel's box is rebooted before a package goes on.
+
+## 2026-12-25: H.264 in AFBC in Chromium, tried
+
+The bundle's packages and kernel, Chromium's 4K60 H.264 clip by `browser.py`. The trial is the VA
+driver without its rule that keeps H.264 linear, built with the released MPP; not in.
+
+- On screen of 60, the lowest and the highest of the eight cases larger than 160 px:
+
+  | Screen    | Linear, as shipped | AFBC         |
+  | --------- | ------------------ | ------------ |
+  | 3840x2160 | 23.5 to 38.8       | 57.9 to 60.0 |
+  | 1920x1080 | 59.6 to 60.0       | 59.8 to 60.0 |
+
+- On the 4K screen the CPU is 44 % busy in AFBC, 72 linear.
+- The lines, by the writeback, in mpv and in Chromium's page, on both screens: coded 2160, 2176,
+  1440 and 1600 lines, cropped below, above and both, 0.0 lines off and none of the cropped ones in
+  sight; but 2560x1432 on 1920x1080 1.3 at its lower border, linear and in HEVC too. 1080 and 1088
+  stay linear, at most 1 off. The fault of 2026-12-23, a picture lines low,
+  is gone since a surface tells its first line.
+- Worse: a 160 px player from a file, on no plane, stands from 2.2 s of the clip to 4.0, as the
+  driver gives AFBC up at the key frame at 2.0 and H.264 goes on only at the one after. HEVC goes on
+  at once. In the ten seconds counted 50 to 52 of 60, linear 60, in four runs. By MSE 60.
+- `video.py --suite beside` passes, 24 of 24 with `rkmpp` and with `vaapi`. Its first run called all
+  48 broken: it compared no picture where the engine hands out hardware frames, repaired since.

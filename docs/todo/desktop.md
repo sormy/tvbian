@@ -136,6 +136,14 @@ The order to a desk worth announcing, each step done before the next:
       2026-12-23). The RK3528's decoder can write a half-size linear copy beside each AFBC picture,
       switched on in mid-play from the next picture on, in VP9, HEVC and H.264, without a cost while
       it's off (`82b8f296`, a probe). MPP's part is in (`e032aa77`), used by nothing yet.
+- [ ] **The first line of a video shrunk to an odd line has its colour on the RK3528** (Low): a
+      2560x1432 film shown 1920x1074 at line 3 has a grey first line in the writeback, red in the
+      film; H.264, HEVC, AFBC and linear alike, not at even lines (the M2 Plus, 2026-12-25).
+- [ ] **A 4K HEVC picture's lines in their place on the H313** (Low): `desktop.py`'s
+      `picture.lines.2160p` finds the borders 2.0 and 1.4 lines low in mpv, 0.3 and 4.8 in
+      Chromium's page, the same in each of 17 runs, on 2256x1504 from AFBC; 1080p is right (6.18.71,
+      2026-12-25). Next: whether the display's scaler or its writeback shifts them, by a picture
+      without the writeback's own scaling.
 - [ ] **`picture.ten-bit` judges the H313's own writeback** (Low): it stretches the range, a plain
       grey of 20 reads 4 (2026-12-24). The check should compare with greys captured the same way.
 - [ ] **YouTube at 4K on the H313 without stops** (High): on the hardware decoder a play stands
@@ -485,13 +493,11 @@ decoder driver or in the VA driver.
       So a client's FBC buffer needs labwc to place it on the overlay plane first; Chromium's change
       comes after. Appendix below.
 - [ ] **H.264 4K60 in Chromium at 60 on a 4K screen on the RK3528** (High): on the M2 Plus, a
-      3840x2160 screen at 60 Hz, 26 to 38 of 60 are on screen, 50 to 54 decoded, by file and by MSE;
-      HEVC and VP9, 8 and 10 bits, show 56 to 60, and on a 2256x1504 screen H.264 does too (6.1.172
-      of the next release, 2026-12-25). It lies on its plane as linear NV12, where the others, and
-      mpv's H.264 without a drop, are in AFBC. No underrun. The VA driver keeps it linear, as an
-      H.264 picture in AFBC once lay some lines low; HEVC has the same offset now and lies right.
-      Next: a driver without that rule, on 1920x1080 and 3840x2160, its lines by the writeback at
-      coded heights of 1080, 1088 and 2160 and with a cropped stream.
+      3840x2160 screen at 60 Hz, 24 to 39 of 60 are on screen, HEVC and VP9 56 to 60 (6.1.172 of the
+      next release, 2026-12-25). It is the VA driver's rule that keeps H.264 linear: without it 58
+      to 60, every line in its place, on both screens. Left before it goes in: a small player on no
+      plane then stands 3.8 s, as H.264 goes on linear only from the second key frame, where HEVC
+      does from the first. Next: what Chromium decodes between the two.
 - [ ] **YouTube 4K60 at 60 on the M2 Plus on a 4K screen and in a window** (High): full screen on a
       1920x1080 screen passes `youtube.py`, 57.5 to 59.1 of 60 (6.1.172, 2026-12-23), since Chromium
       leaves out what an opaque video hides (`chromium-gles2` 15) and labwc shows the page's own
