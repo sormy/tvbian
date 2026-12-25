@@ -362,3 +362,9 @@ Candidates, and what would prove each wrong in a gap:
   host's own Wi-Fi stands at -69 dBm, the boxes at -34 to -43, the channel 82 % busy in the traffic.
 - The M2 Plus's run to its end, 05:51 to 10:34 UTC, beside a morning of Chromium's tests: no silence
   in 4 h 43 min, 5.0 s the longest wait at a ping every 2 s, 12 `setup TXBA failed`.
+- The 3518D's run to its end, 05:51 to 10:45 UTC: no silence of the router or the server in 4 h 54
+  min, 102 minutes of `iperf3` in it, 288 to 429 Mbit/s, 390 on average, none failed. Quiet turns
+  with a ping every 5 s passed as well, so the chip's sleep did not cost an answer either.
+- So the gap of 2026-12-24 did not come back in 9 h 37 min over the two boxes, nor the short
+  silences of 05:30. The M2 Plus was on the released kernel in the first, on the next release's in
+  the others.
