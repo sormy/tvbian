@@ -1158,12 +1158,12 @@ def copy_mbs(size, kept, copied):
     return round(width * height * 3 // 2 / extra / 1e6) if extra > 0 else None
 
 
-def frame_hashes(ff, opts, clip, pix_fmt="nv12"):
+def frame_hashes(ff, opts, clip, pix_fmt="nv12", download=""):
     """Each frame's hash as the CPU reads it: a stale cache line would change one."""
     out = sh(
         [ff, "-hide_banner", "-nostdin", "-v", "error"]
         + opts
-        + ["-i", clip, "-pix_fmt", pix_fmt, "-f", "framemd5", "-"]
+        + ["-i", clip, "-vf", f"{download}format={pix_fmt}", "-f", "framemd5", "-"]
     )[1]
     return md5_lines(out)
 
@@ -1890,6 +1890,16 @@ def decoder_held(ff, opts, clip):
             player.kill()
 
 
+def beside_pictures(ff, engine, codec, opts, clip):
+    """Each picture's hash, or a mark for each where the engine hands out none to compare."""
+    eng = ENGINES[engine]
+    if codec in eng.get("count_only", ()):
+        counted = [ff, "-nostdin", "-v", "error", "-stats", *opts, "-i", clip, "-f", "null", "-"]
+        return ["counted"] * frames_of(sh(counted)[1])
+    pix_fmt = "p010le" if codec in TEN_BIT else "nv12"
+    return frame_hashes(ff, opts, clip, pix_fmt, download_filter(eng, codec) if opts else "")
+
+
 def beside_record(hw, sw, before, **fields):
     """Every picture the software decoder's, and the kernel logs nothing."""
     kernel = kernel_errors(before)
@@ -1914,19 +1924,19 @@ def beside_cases(ff, engine):
         if decode(other) is None or decode(codec) is None:
             yield held, codec, {"verdict": "unoffered"}
             continue
-        clip, pix_fmt = str(clips[codec]), "p010le" if codec in TEN_BIT else "nv12"
-        sw = frame_hashes(ff, [], clip, pix_fmt)
+        clip = str(clips[codec])
+        sw = beside_pictures(ff, engine, codec, [], clip)
         before = dmesg_lines()
         with decoder_held(ff, decode(other), str(clips[other])) as decoding:
-            hw = frame_hashes(ff, decode(codec), clip, pix_fmt)
+            hw = beside_pictures(ff, engine, codec, decode(codec), clip)
         yield held, codec, beside_record(hw, sw, before, held=decoding)
         before = dmesg_lines()
         closed = 0
         with ThreadPoolExecutor() as pool:
             repeated = ["-stream_loop", str(BESIDE_LOOPS), *decode(codec)]
-            stream = pool.submit(frame_hashes, ff, repeated, clip, pix_fmt)
+            stream = pool.submit(beside_pictures, ff, engine, codec, repeated, clip)
             while not stream.done():
-                frame_hashes(ff, decode(other), str(clips[other]))
+                beside_pictures(ff, engine, other, decode(other), str(clips[other]))
                 closed += 1
         yield closing, codec, beside_record(
             stream.result(), sw * (BESIDE_LOOPS + 1), before, closed=closed
