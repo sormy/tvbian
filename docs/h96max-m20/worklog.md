@@ -4209,3 +4209,36 @@ sha256 2a7512aa).
 - 10-bit 1080p60 against software, 300 pictures, the same by the VA driver and by V4L2: HEVC with B
   pictures 59.9 dB on average, 59.1 at the lowest; VP9 66.6 and 64.4. The decoder gives 10-bit video
   out in 8 bits in linear NV12, and HEVC's figure fits the rounding.
+
+## 2026-12-25 — VP9 1080p60 in Chromium: 55 of 60, and `0108`
+
+- `browser.py` on the next release's kernel showed VP9 1080p60 at 54 to 55 of 60, all of it decoded;
+  the released 6.18.70 59.7. The module alone was exchanged on one running kernel, 6.18.71, the mean
+  of four layouts each:
+
+| Decoder up to         | Shown of 60 |
+| --------------------- | ----------- |
+| `0089`, the released  | 58.4        |
+| `0100`                | 57.7        |
+| `0105`                | 57.9        |
+| `0107`                | 57.9        |
+| `0108`                | 54.8        |
+| `0109`                | 54.1        |
+| `0125`                | 54.5        |
+| `0125` without `0108` | 57.9        |
+
+- `0108` let VP9 take packets without three CAPTURE buffers in reserve, for a client that queues
+  them one by one. None we ship does, so it goes.
+- Three repairs that failed: the reserve kept, but one packet taken always, 54.9; a packet taken
+  only for a buffer that holds no reference, 55.0; `0109`'s reference table written only when it
+  changes, 54.8.
+- So VP9 shows its rate only while three CAPTURE buffers stay empty. Why is not known: HEVC takes a
+  packet with one ready and shows 58.8 to 60. `video.py`'s suite `ahead` checks for the three.
+- `video.py`'s suite `ahead`, a client that keeps every picture, tells them apart: without `0108`
+  VP9 makes 13 pictures in 16 buffers of 13 packets, with it 16 of 49.
+- VP9 4K60 shows the same with either decoder, 13 to 15 of 60.
+- The series without `0108`, played on 6.18.71: decode, conceal, drain, starve and `announced` pass;
+  40 of 40 VP9 seeks right in Chromium, HEVC 1080p60 at 59.3 to 60.0. In lockstep VP9 drained after
+  every picture is broken, the drain's filed fault.
+- The client that hands its own buffers over one a packet: H.264 and HEVC 600 of 600 in every mode;
+  VP9 stops after 130 to 598 pictures, on the released decoder after 0 to 17.

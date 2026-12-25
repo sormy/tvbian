@@ -110,8 +110,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       VP9, the same in all five plays, with and without `0121` (6.18.71, 2026-12-24); H.264 gives
       none. By the stateful API a drain loses no reference. By reading, `codec_hevc_drain()` and
       `codec_vp9_drain()` free every frame, references too; VP9 then refuses inter frames until the
-      next key frame. None of our players goes on after a drain. Next: a drain hands the waiting
-      pictures out and keeps the references; then both codecs join `MIDWAY_CODECS` in `video.py`.
+      next key frame. `video.py`'s lockstep `vp9 1080-synced`, a drain after each picture, shows it:
+      10 pictures of 10 on the released decoder, not compared with software's; 1 of 10 since `0094`,
+      each drain still ending; with the series to `0125` the third drain gives no LAST in the
+      suite's 2 s, a hang or a late one (2026-12-25). None of our players goes on after a drain.
+      Next: the patch that lost the LAST, `0105` first; a drain that hands the waiting pictures out
+      and keeps the references; then both codecs join `MIDWAY_CODECS` in `video.py`.
 - [ ] **meson-vdec's H.264 waits for a key picture instead of ending the session**: by V4L2 on the
       M20 a stream begun at a P or a B picture gives no picture; the firmware makes no progress for
       400 ms and the watchdog ends the session (6.18.71, 2026-12-24). Next: what the firmware
@@ -359,6 +363,14 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       cache syncs included, exact (earlier 53 with them, 62 without). Handing each picture out after
       the next decode starts changed nothing (58 to 59 both ways): the sync no longer holds the
       decoder back.
+- [ ] **meson-vdec's VP9 for a client that queues one CAPTURE buffer at a time**: it stands still,
+      as VP9 takes no packet with three buffers or fewer. Nothing we ship does so; the VA driver
+      decoding into Chromium's pictures would (`desktop.md`). `0108` had cured it and cost Chromium
+      3 of 60 pictures a second at 1080p60, so it was dropped (2026-12-25, the worklog). Two repairs
+      that filled the last three buffers in other ways cost the same; why is not known. Next: the
+      packets each of the three takes, by `video.py`'s suite `ahead`, where `0108` took 49 for 16
+      pictures; one and two buffers kept empty; then a trace of a play, when a buffer comes back,
+      when it is written and when its picture is shown, with three kept and with none.
 
 ## Low
 

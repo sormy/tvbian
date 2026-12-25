@@ -97,7 +97,7 @@ in-tree: `patches/linux/tvbian/amlogic/` `0002` puts meson-sm1-codecs's decoder 
 | `0087` | VP9 writes single-plane NV12, its chroma where the format reports it       |
 | `0088` | HEVC writes single-plane NV12 the same way                                 |
 | `0089` | GXLX2 HEVC and VP9 offer single-plane NV12                                 |
-| `0090` | debug: HEVC logs input turned away; uncompiled since 0108                  |
+| `0090` | debug: HEVC logs input turned away; its last edit not compiled             |
 | `0091` | a compressed CAPTURE buffer carries its body after the header              |
 | `0092` | VP9 keeps a hidden frame while it is a reference                           |
 | `0093` | VP9 shows an existing frame, a held one or a copy                          |
@@ -114,7 +114,6 @@ in-tree: `patches/linux/tvbian/amlogic/` `0002` puts meson-sm1-codecs's decoder 
 | `0105` | a VP9 drain decodes the header waiting for a CAPTURE buffer                |
 | `0106` | HEVC and VP9 references for every CAPTURE buffer, set again when taken     |
 | `0107` | a VP9 CAPTURE buffer still referenced keeps its place in the queue         |
-| `0108` | no reserve of CAPTURE buffers for VP9 input                                |
 | `0109` | VP9 starts streaming with one CAPTURE buffer queued                        |
 | `0110` | an HEVC I slice keeps no collocated picture                                |
 | `0111` | H.264 multi: a picture that waited for a buffer keeps its marking          |

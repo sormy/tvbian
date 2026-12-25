@@ -227,7 +227,7 @@ The order to a desk worth announcing, each step done before the next:
       with the film paused. Two thirds of that thread is our VA driver copying each picture into the
       memory Chromium holds, some 4 of 6.3 ms a picture, on a bare page too. The kernel's half is in
       for VP9: meson-vdec starts with one CAPTURE buffer queued and keeps the client's order
-      (`meson-codecs/0106` to `0109`; a client with its own buffers decoded 600 of 600 in each
+      (`meson-codecs/0106`, `0107`, `0109`; a client with its own buffers decoded 600 of 600 in each
       order, 6.18.71, 2026-12-24); for H.264 and HEVC it is under test. V4L2 directly, without that
       copy, is no faster: with a new profile the page is whole after 118 and 126 s, by the VA driver
       after 123 and 142 s; the film drops 43 to 44 % of its pictures at 480p by either, 56 % at
@@ -1364,8 +1364,8 @@ video plane alone reads, can reach Chromium by two ways:
 
 - V4L2 fits the buffers as they are: they are the decoder's own, exported once.
 - Lending works on Cedrus (`backend_request.c`). It needs a decoder that writes into the buffers in
-  the client's order, as meson-vdec does since `0106` to `0116`, and a session with CAPTURE set up
-  before its first packet.
+  the client's order, as meson-vdec does since `0106` to `0116`, that takes VP9 with few CAPTURE
+  buffers queued (`amlogic.md`), and a session with CAPTURE set up before its first packet.
 - A linear picture decoded in place saves the copy alone, not the memory traffic.
 - The kernel looks ready for lending: CAPTURE takes `AMF8` or `AMFA` at the coded size before the
   first packet, and where the stream then has that size and depth, and buffers enough for its
