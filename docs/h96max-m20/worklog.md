@@ -4108,3 +4108,41 @@ sha256 2a7512aa).
   the VA driver and V4L2, 1080p and 4K.
 - H.264 lets the hardware go between jobs too, but saves its place in the buffer. VP9 and MPEG keep
   the hardware for the whole session. By reading.
+
+## 2026-12-24 — Chromium by V4L2 and by the VA driver, side by side: V4L2 stays
+
+- 6.18.71 with `0102` to `0122`, entered by kexec; Chromium 156.0.8078.159 with `chromium-gles2` 11
+  asking for 8 input buffers. A bare page plays each clip for 30 s, both paths in turn, two rounds.
+  Pictures a second by the page's own count, decoded / shown:
+
+| Clip                                 | V4L2                     | VA driver                |
+| ------------------------------------ | ------------------------ | ------------------------ |
+| H.264 1080p60                        | 58.2 / 55.8, 58.5 / 56.2 | 59.2 / 55.4, 59.4 / 56.0 |
+| HEVC 1080p60                         | 36.7 / 35.9, 58.2 / 56.3 | 58.5 / 54.2, 58.6 / 54.5 |
+| VP9 1080p60                          | 58.5 / 52.9, 58.4 / 52.2 | 59.2 / 57.4, 59.5 / 57.1 |
+| HEVC 4K60, 35.4 Mbit/s               | 30.4 / 9.0, 30.5 / 8.4   | 20.2 / 10.4, 20.9 / 11.0 |
+| HEVC 4K60, 10 bits, 18.4 Mbit/s      | 29.3 / 7.9, 28.9 / 7.8   | 18.2 / 8.5, 20.7 / 10.2  |
+| VP9 4K60, 30.4 Mbit/s                | 42.1 / 16.8, 42.0 / 16.4 | 23.6 / 14.4, 23.5 / 14.7 |
+| VP9 4K60, 10 bits, 20.0 Mbit/s       | 7.8 / 2.1, 7.7 / 2.3     | 22.1 / 12.8, 23.4 / 14.5 |
+| CPU of 400 % at 1080p60, both rounds | 196 to 246               | 251 to 281               |
+
+- 10-bit VP9 by V4L2 was decoded in software: no decoder interrupt. The driver doesn't tell which
+  VP9 profiles it takes.
+- HEVC's 36.7 was one bad play of five; the others showed 56.0 to 56.3. It fits a play that stopped
+  for good at the clip's loop: 1100 pictures are 18.9 s at the usual 58.2, and an allocation of 28.7
+  MiB, the size of an HEVC session's workspace, failed some 19 s into the 30 counted. The play's own
+  log was not kept.
+- YouTube's page, a new profile, two loads each: whole after 118 and 126 s by V4L2, 123 and 142 s by
+  the VA driver; 43 to 44 % of the film dropped at 480p by both, 56 % in the VA driver's one load at
+  720p.
+- More capture buffers change nothing by V4L2. 16 in place of 10 for HEVC and 24 in place of 18 for
+  VP9: 4K60 decodes within half a picture of before, VP9 1080p60 shows 52.3, 52.5 and 52.2, HEVC
+  1080p60 54.3 to 55.0. They take 72 MiB more at 4K.
+- What fills up at HEVC 4K60, one play each, the CPU at its full 1752 MHz throughout: by the VA
+  driver one thread of Chromium's GPU process, at 104 % of a core, four fifths of it copying the
+  picture into Chromium's memory; by V4L2 no thread, but all four CPUs together.
+- V4L2 stays the default, for its lower CPU at 1080p60, HEVC's 2 pictures more and a path without a
+  copy at 4K60, once 10-bit VP9 decodes on the engine there. The VA driver shows 5 pictures of VP9
+  1080p60 more; filed.
+- A first run of these plays was no measure: the waits of the test logged in to the box every 3 to 6
+  s, and each login takes up to a third of a core.
