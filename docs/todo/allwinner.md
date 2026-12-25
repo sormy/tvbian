@@ -10,8 +10,12 @@ Nothing is open.
 
 - [ ] **FFmpeg says when the kernel refused a picture**: Cedrus refused every picture of an HEVC
       stream with -22, and FFmpeg through the VA driver counted them all as decoded and exited with
-      0 (the H313, 6.18.71, 2026-12-25). A refused picture is to be an error or marked damaged.
-      Next: whether the VA driver or FFmpeg's hwaccel loses it.
+      0 (the H313, 6.18.71, 2026-12-25). A refused picture is to be an error or marked damaged. By
+      the code the VA driver returns success for it and tells only the client that syncs the
+      surface, which FFmpeg decoding to nothing never does. A second case: the driver gives a
+      compressed picture 4 MiB, and a 4K HEVC stream whose key frames are larger loses all its
+      pictures as silently. Next: the driver's answer at the picture's end, and the buffer sized by
+      the picture or grown.
 - [ ] **7.3's Cedrus decodes streams side by side**: `0843`, `0844` and `0845`, which keep one
       stream from spoiling another on the shared engine, are in `sunxi64` (6.18) alone; they apply
       to 7.3's Cedrus as they are. With them `0842` below, and `0279`, whose absence from

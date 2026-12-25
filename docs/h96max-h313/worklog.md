@@ -2008,7 +2008,11 @@ The bundle of `4a36d1ae`, its FFmpeg from `f298e50a`, on the same kernel and tre
   (`0843`).
 - `video.py`'s new `beside` suite then found 8-bit HEVC and VP9 wrong beside 10-bit HEVC: the 10-bit
   output settings, `0x584` and `0x58c`, were never cleared (`0845`).
-- The suite: 24 of 24 with the three. The shipped driver fails 8, the ones above.
+- The suite: 24 of 24 with the three. The shipped driver fails 8, the ones above, and so does the
+  released 6.18.70: the faults are old.
+- What the reset costs, 4K60 in AFBC, three rounds: HEVC and VP9 side by side 80.8 to 81.0 pictures
+  a second together, two of either kind 78.3 and 81.7. 200 streams opened and closed beside a long
+  one: 10,200 pictures, no kernel line.
 
 `0842`'s kernel through U-Boot 2026.10, with the tree of `19c85f08`: on the network within 50 s, the
 menu restored by `boot_once.py`'s hook, no error line but `cma=`'s.
@@ -2017,3 +2021,16 @@ Half size, the reference kept in AFBC, by a trial module: 4K60 decoded a second,
 runs each, full linear and half: HEVC 63, 62 and 74, 74; VP9 55, 55 and 75, 75; HEVC 10 bits 50, 50
 and 67, 67; VP9 10 bits 40, 41 and 65, 65. `docs/video-support.md` says VP9 cannot be shrunk: the
 driver never asked.
+
+Its quality: the decoder's half against FFmpeg's decode shrunk by area, 30 pictures: HEVC 63.3 dB,
+VP9 64.3, HEVC 10 bits 74.8, VP9 10 bits 75.8. On the screen at 1265x712, luma by the writeback
+against the 4K still shrunk exactly:
+
+| Still            | Full linear, as today | Half size            |
+| ---------------- | --------------------- | -------------------- |
+| text and texture | 27.4 dB, 95 % detail  | 30.4 dB, 96 % detail |
+| fine rings       | 19.8 dB, 73 % detail  | 22.5 dB, 76 % detail |
+
+The finest rings keep about 58 % of their contrast in half size; as today they keep it, with false
+patterns. Beside a linear 4K picture on a plane half size decodes at 64, 65, 58 and 56 a second,
+full linear at 53, 47, 42 and 35.
