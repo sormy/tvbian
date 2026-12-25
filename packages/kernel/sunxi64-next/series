@@ -335,6 +335,7 @@ linux/armbian/common/7.3/drm-lima-cancel-a-pending-heap-recovery-in-the-timeout-
 linux/armbian/common/7.3/drm-lima-do-not-use-the-scheduler-entity-when-saving-an-error-task.patch
 linux/tvbian/common/drm-lima-end-a-context-s-PP-queue-before-its-GP-queue.patch
 linux/tvbian/common/media-videobuf2-dma-contig-dmabuf-cpu-access-sync.patch
+linux/tvbian/common/7.3/drm-panfrost-raise-the-job-timeout-to-5-seconds.patch
 linux/armbian/common/7.3/drv-media-v4l2-core-v4l2-jpeg-fix-segment-length-handling-in-the-header-parser.patch
 linux/tvbian/allwinner/of-property-fw_devlink-Support-allwinner-sram-links.patch
 linux/armbian/allwinner/drv-mmc-sunxi-mask-data0-when-updating-the-clock-on-h616-emmc.patch
