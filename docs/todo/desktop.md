@@ -119,11 +119,12 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **4K60 in Chromium at 60 on the 3518D** (Medium): H.264 shows 52.9 to 57.9 of 60 from a file
       and 54.5 to 59.3 by MSE in the four larger layouts, all decoded, some pictures too late; HEVC
       and VP9 38 to 49 at 160 pixels; 10-bit from a file down to 55.6 (6.1.172, 2026-12-24). The M2
-      Plus, the same SoC with the same kernel and packages, shows 59 to 60 in 8 bits, 160 pixels
-      too. Ruled out: the packages, the released kernel, throttling, and most of the memory clock,
-      as the M2 Plus held at the 3518D's 666 MHz loses 1 to 2.4 from a file and at most 1 by MSE.
-      Next: one memory bandwidth test on both at 666 MHz, then what its 2 GB make it reclaim or swap
-      in a play (`docs/h96max-3518d/worklog.md`).
+      Plus shows 59 to 60 in 8 bits with the same kernel and packages, 160 pixels too. Its RK3528
+      runs its CPU at 2016 MHz, this box's RK3518 at 1416, and in a play here something waits for a
+      CPU 10 to 16 of 50 s. Ruled out: the packages, throttling, swap; the memory explains a small
+      part, 3 to 12 % slower at the same clock. Next: the clip on the M2 Plus with its CPU held at
+      1416 MHz, then with its memory at 666 too; if it falls short there, what the CPU spends each
+      picture on (`docs/h96max-3518d/worklog.md`).
 - [ ] **A video no plane takes is not tried again and again** (Medium): the H313's display refuses
       to shrink a 4K picture to 160 pixels, and labwc asks anew after 0.25 to 5 s for as long as it
       plays, over the desktop and under it, each time with a search of 3 to 30 ms and the video off

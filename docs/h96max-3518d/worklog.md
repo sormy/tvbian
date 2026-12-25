@@ -3655,9 +3655,10 @@ energy model on 6.1, rk35xx's `power_allocator` default, and step_wise kept buil
 - 30 minutes of 4K60 in Chromium, 30 plays of a minute: 59.2 to 59.5 decoded a second, 0.1 to 1.5
   dropped but for one of 5.1 while the disk was scanned; 71 to 76 °C, 756 to 978 MB available, no
   fault.
-- `browser.py`: 85 pass, 27 fail. Five are the HEVC 4K30 clip's open groups at Chromium's 30 MB
-  (closed since `a462fd77`), four 10-bit ones at 160 pixels, one the call at 28.1 of 30; all filed.
-  The other 17 are this box's lateness.
+- `browser.py`: 85 pass, 27 fail. Five are the HEVC 4K30 clip's open groups at Chromium's 30 MB (the
+  box held the old clip; with the closed one of `a462fd77` all ten pass, by MSE at 30.0 to 33.9),
+  four 10-bit ones at 160 pixels, one the call at 28.1 of 30; all filed. The other 17 are this box's
+  lateness.
 
 H.264 4K60, on screen of 60:
 
@@ -3678,3 +3679,30 @@ H.264 4K60, on screen of 60:
   87 MB in swap.
 - `desktop.py` took 19 minutes, 13 this afternoon. Not explained; no check of it is slower by its
   own numbers.
+
+The memory, `build/tmp/desktop/membw/membw 2`, one run each, `dmc` held at the clock:
+
+| Test             | 3518D, 666 MHz | M2 Plus, 666 MHz | M2 Plus, 786 MHz |
+| ---------------- | -------------- | ---------------- | ---------------- |
+| Read, 1 thread   | 1621 MB/s      | 1835 MB/s        | 2149 MB/s        |
+| Read, 4 threads  | 3798 MB/s      | 4005 MB/s        | 4811 MB/s        |
+| Write, 4 threads | 3663 MB/s      | 3770 MB/s        | 4447 MB/s        |
+| Copy, 4 threads  | 1608 MB/s      | 1708 MB/s        | 2056 MB/s        |
+| Latency          | 240 ns         | 209 ns           | 188 ns           |
+
+- 3 to 12 % less than the M2 Plus at the same clock, 15 % more latency. The clock's own step of 14
+  to 22 % cost the M2 Plus 1 to 2.4 pictures, so this is a small part too.
+- The kernel over 50 s of a play, twice each by turns:
+
+| Clip       | Dropped a second | Reclaimed pages | Swapped | Waited for memory | Waited for a CPU |
+| ---------- | ---------------- | --------------- | ------- | ----------------- | ---------------- |
+| H.264 4K60 | 2.7, 5.0         | 17,988, 20,608  | 0       | 0.26, 0.31 s      | 14.2, 16.1 s     |
+| HEVC 4K60  | 1.8, 0.3         | 19,189, 3,291   | 0       | 0.23, 0.05 s      | 12.0, 10.0 s     |
+
+- So neither swap nor a wait for memory of half a percent; the CPU is what the play waits for, and
+  most in the clip that is late. The M2 Plus's own waits are not measured.
+- Wrong turn: this box was compared as "the same SoC". It is an RK3518, 1200 and 1416 MHz; the M2
+  Plus's RK3528 goes to 2016. Not yet shown to be the cause.
+- Fuseamp on the bundle: pictures held too long or too short in 1080p24, 1080p60, 2160p24, 2160p60,
+  2160p24 and 2160p60 in 10 bits: 0, 0, 0, 0, 0, 1. The four 4K ones had 2, 1, 2 and 3 this morning
+  on the released packages.
