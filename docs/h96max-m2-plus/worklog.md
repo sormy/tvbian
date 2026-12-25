@@ -1258,3 +1258,17 @@ the desktop's:
   keeps under a full-screen window, and nothing showed in 1.5 s.
 - A trial counts only where the film was alone before: 13 and 15 of Chromium's 50 were not.
 - Not measured: Chromium's controls in the last release.
+
+## 2026-12-25: H.264 in AFBC again, on the repaired VA driver
+
+6.1.172, the bundle with `tvb-va-driver` of `c74c77da`. The trial: that driver without its rule that
+keeps H.264 linear, and `chromium-gles2` with patch 20, Chromium `c15cd880` for `e4bf2931`, both by
+bind mounts.
+
+- 3840x2160, H.264 4K60 in `browser.py`, on screen of 60, the ten cases: 57.6 to 60.0 with the
+  trial. As shipped 29.3 to 44.0 in the larger layouts, about 52 decoded.
+- 40 seeks each in H.264 clips whose grey names the picture, at 3840x2160: closed groups 40 right,
+  open groups 38, at 1080p and 4K. At 1080p the same as shipped, the same two wrong: 357 shows 360
+  and 118 shows 120, the next key frame. A seek takes 0.23 s at 1080p and 0.93 at 4K; as shipped
+  0.23, and 4K was cut off at 120 s with as many pictures decoded by then.
+- 2256x1504: all 30 H.264 cases and the call pass, `desktop.py` 82 pass, none failed.

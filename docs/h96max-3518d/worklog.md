@@ -3797,3 +3797,25 @@ The memory, `build/tmp/desktop/membw/membw 2`, one run each, `dmc` held at the c
   | Cluster0 | Esmart2   | refused, errno 22 |
 
   The test now tries the next window: 4K60 and 1080p120 are held, 0 underruns.
+
+## 2026-12-25: H.264 in AFBC in Chromium, tried
+
+6.1.172, the bundle with `tvb-va-driver` of `c74c77da`, 2256x1504. The trial as on the M2 Plus: the
+driver without its rule that keeps H.264 linear, `chromium-gles2` with patch 20, by bind mounts.
+
+- H.264 4K60 by `browser.py`, on screen of 60:
+
+  | Case, from a file and by MSE | As shipped | Trial      |
+  | ---------------------------- | ---------- | ---------- |
+  | full width                   | 56.5, 59.5 | 59.8, 60.0 |
+  | control bar                  | 53.7, 55.8 | 59.6, 59.8 |
+  | full screen                  | 52.7, 55.9 | 59.2, 60.0 |
+  | page                         | 53.2, 55.8 | 59.5, 59.9 |
+  | 160 px                       | 58.4, 59.7 | 48.0, 59.2 |
+
+- The 48.0 stopped once for 0.5 s. Not again in four more by turns, from a file: 57.3, 58.4, 56.7
+  and 56.4 with the trial, 57.1, 55.6, 56.4 and 56.0 as shipped.
+- The other 20 H.264 cases pass with both. 40 seeks each as on the M2 Plus: closed 40 right, open
+  38, the same two.
+- `desktop.py`: 81 pass; once mpv's 1080p window left its plane while another window over it was
+  read. Not again in 128 such readings, half with each pair.

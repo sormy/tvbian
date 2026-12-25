@@ -107,9 +107,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says.
       gets them. For MPEG-2, Armbian's edge 7.3 (2026-12-17) carries
       `general-meson-vdec-parse-queued-mpeg12-eos.patch`: three picture start codes after the
       sequence end, for the firmware to give its last pictures; ours sends the sequence end alone.
-- [ ] **mpv lands on the picture sought in an open HEVC group**: at 209 it shows 210, at 117 it
-      shows 120, decoding in software too (the 3518D, 2026-12-24). 210 and 120 are CRA pictures;
-      those sought come just before them in output, after them in the stream. Next: filed upstream.
+- [ ] **mpv lands on the picture sought in an open group**: at 209 it shows 210, at 117 it shows
+      120, decoding in software too (the 3518D, 2026-12-24). 210 and 120 are CRA pictures; those
+      sought come just before them in output, after them in the stream. Chromium does so in H.264,
+      357 shows 360 and 118 shows 120 (the M2 Plus and the 3518D, 2026-12-25). Next: filed upstream.
 - [ ] **A 10-bit video keeps its 10 bits on the M20 where it is not compressed**: meson-vdec gives a
       10-bit stream out as 8-bit NV12, and 10 bits in Amlogic's FBC alone. Against software, 300
       pictures of HEVC 1080p average 59.9 dB, by VA and by V4L2 alike, about what rounding to 8 bits
