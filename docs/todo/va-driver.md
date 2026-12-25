@@ -135,9 +135,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says.
       queues in the same session; or meson-vdec dropping its references at H.264's end-of-sequence
       NAL unit, type 10, as the standard has it, which today does nothing there. The second serves
       FFmpeg's `v4l2m2m` too.
-- [ ] **`va.speed.native` runs to its end on the M20's 6.18.71**: for HEVC and VP9 `hevc_v4l2m2m`
-      and `vp9_v4l2m2m` end with an error of the decoder's (2026-12-25); on 7.3.11 both pass.
-      GStreamer's MPEG-2 is an item of its own under Medium.
 - [ ] **Chromium's sandbox**: every engine's device opened in `vaInitialize`, before the sandbox
       closes; today each opens at its first context. Not yet reproduced: the appendix.
 - [ ] **4K in Debian's programs**: linear frames carry 1080p; 4K needs AFBC end to end, which a
