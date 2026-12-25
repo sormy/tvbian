@@ -492,9 +492,10 @@ decoder driver or in the VA driver.
 - [ ] **H.264 4K60 in Chromium at 60 on a 4K screen on the RK3528** (High): on the M2 Plus, a
       3840x2160 screen at 60 Hz, 24 to 39 of 60 are on screen, HEVC and VP9 56 to 60 (6.1.172 of the
       next release, 2026-12-25). It is the VA driver's rule that keeps H.264 linear: without it 58
-      to 60, every line in its place, on both screens. Left before it goes in: a small player on no
-      plane then stands 3.8 s, as H.264 goes on linear only from the second key frame, where HEVC
-      does from the first. Next: what Chromium decodes between the two.
+      to 60, every line in its place, on both screens. A small player on no plane then stood 3.8 s,
+      as a file's H.264 has its parameter sets once; with them at each key frame, two instructions
+      in Chromium, it does not. Both pass whole on the M2 Plus. Left: Chromium's part on the M20,
+      whose decoder is given those sets too, then both in, after the release.
 - [ ] **YouTube 4K60 at 60 on the M2 Plus on a 4K screen and in a window** (High): full screen on a
       1920x1080 screen passes `youtube.py`, 57.5 to 59.1 of 60 (6.1.172, 2026-12-23), since Chromium
       leaves out what an opaque video hides (`chromium-gles2` 15) and labwc shows the page's own
