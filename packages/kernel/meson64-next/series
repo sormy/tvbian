@@ -119,6 +119,7 @@ linux/armbian/common/7.3/drm-lima-do-not-use-the-scheduler-entity-when-saving-an
 linux/tvbian/common/drm-lima-devfreq-cooling-energy-model.patch
 linux/tvbian/common/drm-lima-end-a-context-s-PP-queue-before-its-GP-queue.patch
 linux/tvbian/common/media-videobuf2-dma-contig-dmabuf-cpu-access-sync.patch
+linux/tvbian/common/7.3/drm-panfrost-raise-the-job-timeout-to-5-seconds.patch
 linux/armbian/common/7.3/drv-media-v4l2-core-v4l2-jpeg-fix-segment-length-handling-in-the-header-parser.patch
 linux/armbian/amlogic/7.3/general-drm-dw-hdmi-call-hdmi_set_cts_n-after-clock.patch
 linux/armbian/amlogic/7.3/general-irqchip-meson-gpio-allow-wakeup.patch
