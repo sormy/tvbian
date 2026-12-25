@@ -178,10 +178,11 @@ The order to a desk worth announcing, each step done before the next:
       wide as the screen (6.18.71, a synthetic EDID, 2026-12-25). The memory runs out: a 3840x2160
       desktop plane takes the decoder from 83 HEVC pictures a second to 52, a 1920x1080 one scaled
       up by its plane to 76. Under mpv labwc takes the desktop's plane off; Chromium's page stays
-      above its video, transparent. With the page's plane forced off, Chromium shows 53 to 59 in all
-      four formats. Next: whether Chromium sends the page anew with each picture of the film, and
-      YouTube full screen with its controls hidden; then labwc finding by the GPU that a page at
-      rest is transparent over its video, and taking it off the display until it changes.
+      above its video, transparent. With the desktop's plane forced off, Chromium shows 53 to 59 in
+      all four formats. Chromium takes its page off a video that covers the window after about 3 s
+      by itself, but never with a 4K60 clip on this screen; why is unknown. Next: the plane forced
+      off for the first 5 s, to see whether the page then goes; YouTube full screen with its
+      controls hidden.
 - [ ] **A stream of open groups plays through Chromium's buffer on a 2 GB box** (Low): there
       Chromium holds about 30 MB of a page's streamed video and refuses more. A refusal at a key
       frame of an open group loses the three pictures shown before it, at 30 a second a hole of 0.1

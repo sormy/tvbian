@@ -2077,11 +2077,16 @@ file and by MSE:
   desktop's plane off. In a window, HEVC 303 of 477 dropped, VP9 278 of 453.
 - Wrong turn: that mpv could not keep it either, concluded from the decoder's rate beside the
   desktop.
-- Chromium, the video as wide as the screen: 13.6 to 21.6 shown a second with the page's 3840x2160
-  plane above it, 52.5 to 58.9 with a throwaway labwc that leaves the page off, by turns in one
-  play, all four formats.
-- The pointer is not what keeps it on: without that condition of `patches/labwc/0006` nothing
-  changes. The page lies above the video, and labwc cannot tell that it is transparent.
+- Chromium, the video as wide as the screen: 13.6 to 21.6 shown a second with the desktop's
+  3840x2160 plane above it, 52.5 to 58.9 with a throwaway labwc that leaves it off, by turns in one
+  play, all four formats. `chromium-gles2` was not the release's build.
+- Chromium's Wayland requests: its page lies above the video, drawn once and not again. It takes the
+  page off by itself 2.7 to 4.2 s after the start: 4K60 at 1920x1080 and at 3840x2160 30 Hz, 1080p60
+  and 4K30 at 3840x2160 60 Hz. With 4K60 at 3840x2160 60 Hz it never did, in 31 s of VP9 and 17 s of
+  HEVC. Why is unknown.
+- Without the pointer's condition of `patches/labwc/0006` the desktop's plane stays while the page
+  lies above. Once the page is gone, at 1920x1080, it stayed too, the pointer showing; not tried
+  without it.
 - Stock's tree gives its interface a 1280x720 buffer (`fb0_width`) and names the bus controller,
   `mbus0`. Allwinner's `sunxi_mbus.c` sets nothing at start, and `cedar_ve.c`'s priority for port 26
   is commented out (BSP 5.4).
