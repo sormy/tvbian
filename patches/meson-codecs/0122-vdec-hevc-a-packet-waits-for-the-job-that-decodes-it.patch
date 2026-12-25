@@ -1,0 +1,50 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 24 Dec 2026 16:19:19 -0500
+Subject: [PATCH] media: meson: vdec: hevc: a packet waits for the job that
+ decodes it
+
+A job's end marks its packet as decoded, then lets the hardware go. The
+input worker, still around from that job, could write the next packet
+between the two, into a stream buffer the next job sets up anew. That
+job then started on an empty buffer: the firmware reported no input, the
+picture was lost, and those that predict from it came out damaged. On
+the M20 four of some 5200 HEVC packets went so in 240 seeks.
+
+Take a packet only while a job runs that still has none. Such a job
+cannot end before its packet is in: the worker holds the lock that
+letting the hardware go takes.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ vdec/codec_hevc.c | 7 +++++--
+ 1 file changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/vdec/codec_hevc.c b/vdec/codec_hevc.c
+index 292598c..bd0acf6 100644
+--- a/vdec/codec_hevc.c
++++ b/vdec/codec_hevc.c
+@@ -2239,7 +2239,9 @@ static bool codec_hevc_can_queue_input(struct amvdec_session *sess)
+ {
+ 	struct codec_hevc *hevc = sess->priv;
+ 
+-	return hevc && !READ_ONCE(hevc->input_pending) &&
++	/* a job's end opens the input before the next one sets the stream buffer up anew */
++	return hevc && !smp_load_acquire(&hevc->input_pending) &&
++	       atomic_read(&sess->m2m_job_running) == AMVDEC_M2M_JOB_RUNNING &&
+ 	       (!sess->streamon_cap || codec_hevc_has_free_capture(sess));
+ }
+ 
+@@ -2273,7 +2275,8 @@ static void codec_hevc_finish_job(struct amvdec_session *sess)
+ 	 */
+ 	vdec_hevc_quiesce(sess);
+ 
+-	WRITE_ONCE(hevc->input_pending, false);
++	/* only after the job's state, which codec_hevc_can_queue_input() reads next */
++	smp_store_release(&hevc->input_pending, false);
+ 	if (hevc->input_vbuf) {
+ 		v4l2_m2m_buf_done(hevc->input_vbuf, VB2_BUF_STATE_DONE);
+ 		hevc->input_vbuf = NULL;
+-- 
+2.56.1
+

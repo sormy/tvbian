@@ -49,8 +49,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **meson-vdec's HEVC loses a picture early in some plays**: on the M20, HEVC's clip lost its
       6th or 14th picture, the rest right, in 0 of 40 runs on released 6.18.70 by kexec, 1 of 30 by
       a plain boot, 1 of 12 on 6.18.71 with the VP9 series (2026-12-23); no kernel line. HEVC
-      decodes each packet by its given size (`codec_hevc.c:835`). Next: the lost picture's place in
-      the stream and its timestamp, from a run's framemd5 against the packets.
+      decodes each packet by its given size (`codec_hevc.c:835`). Perhaps what `0122` repairs, a
+      packet written into a job that is ending. Next: 60 runs on a kernel with it.
 - [ ] **meson-vdec's VP9 loses references mid-play**: YouTube's 4K60 page in Chromium on the M20
       shows a destroyed picture, 15 "couldn't find VP9 ref" lines a boot, at `cma=640M` and 768M
       (6.18.71 with `0091`, 2026-12-23): smeared blocks and a sharp vertical edge at about 52 % of
@@ -97,15 +97,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
-- [ ] **HEVC keeps every reference on the M20**: now and then the decoder loses a picture, and the
-      pictures after it are damaged. Seen twice on 2026-12-24, in a 1080p60 clip with closed groups,
-      40 paused seeks each, on test build 618j with `0112` to `0116` in: at 17:11:11 UTC in Chromium
-      ("Missing L1 reference POC 6", 7 lines), all 40 pictures sought right, and at 17:11:52 UTC in
-      mpv, right after it on the same loaded module ("Missing L1 reference POC 20", 5 lines), where
-      picture 293 came out damaged. Not in 20 runs of mpv alone, ten of them without `0112` to
-      `0116`. An older sighting, perhaps not the same: on 618h, without them, one play lost its 7th
-      picture. Next: Chromium's seeks, then mpv's, on one loaded module, with a build that logs each
-      picture's way through the reference list.
 - [ ] **meson-vdec's HEVC and VP9 decode on right after a drain in mid-group**: by V4L2 on the M20,
       a 1080p clip of 60 pictures drained every 3 frames gives 57 wrong pictures in HEVC and 22 in
       VP9, the same in all five plays, with and without `0121` (6.18.71, 2026-12-24); H.264 gives
@@ -126,8 +117,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       while 6.18's carries `0092` to `0109` (VP9), `0112` to `0116` (CAPTURE buffers taken in the
       client's order) and `0111` (H.264's reference marking of a picture that waited for a buffer,
       on the same code as `0057` and `0084`), `0120` (H.264's missing reference), `0121` (H.264's
-      drain), `0110` and `0117` to `0119` (HEVC). Each is ported onto 7.3's driver and tested there
-      on the M20, in the kernel `meson64-next` merges into.
+      drain), `0110`, `0117` to `0119` and `0122` (HEVC). Each is ported onto 7.3's driver and
+      tested there on the M20, in the kernel `meson64-next` merges into.
 - [ ] **A 4096x2304 picture on VD1**: meson DRM takes no framebuffer past 3840x2160
       (`mode_config.max_width`/`max_height`, `meson_drv.c:288`, one limit for every plane), so a
       4096x2304 HEVC clip, which the decoder plays, gets no plane on the M20 and drops heavily

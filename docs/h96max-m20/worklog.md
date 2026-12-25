@@ -4088,3 +4088,23 @@ sha256 2a7512aa).
 - The drain suite with a drain every 3 frames in mid-group, five plays of 60 pictures, wrong in each
   play, the same with and without `0121`: H.264 0, HEVC 57, VP9 22. The suite's 12 other cases pass
   on both. HEVC's and VP9's fault is another one, filed.
+
+## 2026-12-24 — The lost HEVC picture: a packet written into a job that is ending
+
+- Four of some 5,200 packets gave no picture while Chromium and mpv sought in a closed HEVC clip,
+  and the pictures after it missed a reference. By a log in meson-vdec, each time: status `0x22`, no
+  input, some 20 us after the job's start, the stream buffer empty and both pointers at its base.
+- Ruled out in turn, each by its own module: a late interrupt of the job before; the firmware let go
+  on after such an end, as the vendor's 4.9 driver does; the parser not writing the packet; the
+  core's write pointer not following the parser's.
+- The cause, by a log of every step on the stream buffer, four times of four: a job's end marks its
+  packet decoded, then lets the hardware go. The input worker wrote the next packet between the two,
+  1 to 7 us from the stop, and the set-up for the next job wiped the buffer.
+- `0122` takes a packet only while a job runs that has none yet. With a log of each packet held back
+  so: 10 in 13 rounds of 40 seeks in Chromium and in mpv, no empty start, no lost picture, no
+  missing reference. Before it, 4 in one round, all lost.
+- Without the logs: the drain, announced and starve suites pass; a client with one buffer a packet
+  or all queued ahead gets 600 of 600 in VP9, H.264 and HEVC; HEVC right to the last picture through
+  the VA driver and V4L2, 1080p and 4K.
+- H.264 lets the hardware go between jobs too, but saves its place in the buffer. VP9 and MPEG keep
+  the hardware for the whole session. By reading.

@@ -128,6 +128,7 @@ in-tree: `patches/linux/tvbian/amlogic/` `0002` puts meson-sm1-codecs's decoder 
 | `0119` | an HEVC IDR's leading pictures go out before it                            |
 | `0120` | H.264 multi: a missing reference damages one picture, not the session      |
 | `0121` | a drained H.264 decoder goes on from its place in the stream               |
+| `0122` | HEVC: no packet is written into a job that is ending, and lost             |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |
