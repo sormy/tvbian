@@ -1515,6 +1515,8 @@ def storage() -> Iterator[Line]:
     if not have("fio"):
         yield "fio", "no fio"
         return
+    # flash written to since its weekly trim writes at a fraction of its speed
+    yield "storage.trimmed", sh("fstrim -v /").strip() or "refused"
     path = "/var/tmp/box.fio"
     for name, mode, block in (
         ("seq.read", "read", "1M"),

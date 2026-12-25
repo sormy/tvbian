@@ -2090,3 +2090,25 @@ file and by MSE:
 - Stock's tree gives its interface a 1280x720 buffer (`fb0_width`) and names the bus controller,
   `mbus0`. Allwinner's `sunxi_mbus.c` sets nothing at start, and `cedar_ve.c`'s priority for port 26
   is commented out (BSP 5.4).
+
+## 2026-12-25 — the next release's regression, and the eMMC untrimmed
+
+- 6.18.71 of `c0fe92d1` with main's tree, `default`, by `regression.py`: 1081 checks in 63 min, 26
+  failed, 27 untested, none new against 6.18.69 of 2026-12-19; `cpu.load.cooling` and the bench of
+  `cts(cbc(aes))` pass now. 7.3.11 of `4ede1c27`, `short`: none new but the audio step, cut off by
+  the suite's 120 s where this box needs 131, since raised.
+- Wi-Fi 207 to 224 Mbit/s, 164 to 167 then; the slowest CPU clock under load 1344 MHz, 1008 then.
+- The eMMC's writes read 10.8 MB/s and 3.5 at random, 32.2 and 12.1 then. Not the kernel but flash
+  not trimmed since Monday, after gigabytes of packages and clips; the regression's own `fio` job:
+
+  | Kernel, in this order       | Sequential, MB/s | Random, MB/s |
+  | --------------------------- | ---------------- | ------------ |
+  | released 6.18.70, as it was | 6.9              | 4.1          |
+  | the same, 3.8 GiB trimmed   | 48.3, 39.1       | 16.3, 11.0   |
+  | 6.18.71 of this release     | 31.3, 22.2       | 12.3, 10.1   |
+  | released 6.18.70 again      | 31.8, 29.7       | 10.7, 9.8    |
+  | the same, trimmed again     | 47.4             | 15.9         |
+
+- Nine decode sizes read 11 to 82 % slower than on 2026-12-19. Three times each on both kernels, and
+  HEVC, VP9 and H.263 with the released FFmpeg too, they are alike: HEVC 1080p 268 to 278 a second,
+  332 then. So nothing in this release; what differed then is unknown.

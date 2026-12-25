@@ -74,7 +74,7 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
 
       | Change                                       | Where                      | Proof                                              |
       | -------------------------------------------- | -------------------------- | -------------------------------------------------- |
-      | FFmpeg `0080`, no early stop on a full queue | `build/tmp/vp9-b/ff-debs/` | `hold_probe` stop and pause, the VP9 clips by sums |
+      | FFmpeg's `v4l2m2m` waits on a full queue     | `build/tmp/vp9-b/ff-debs/` | `hold_probe` stop and pause, the VP9 clips by sums |
       | The RK3528's read-rate refusal for AFBC      | `rk35xx`, as `@debug`      | its switch shows no freeze                         |
 
 - [ ] **Two mainline kernels for every family, named as other distributions name theirs** (owner's
@@ -148,6 +148,11 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       only while a marker stands in a free raw sector, and clears it first. All 14 cases passed in
       U-Boot's sandbox, failed writes among them (2026-12-25); on the box U-Boot has never written
       the eMMC. The H616 and RK3528 boxes have no FAT and no such way yet.
+- [ ] **The eMMC keeps its speed between weekly trims** (Low): Debian's `fstrim.timer` runs on
+      Mondays, and after some gigabytes of writes the H313's eMMC wrote at 6.9 MB/s, 48.3 right
+      after a trim (2026-12-25). An `apt upgrade` or a download meets that. Next: the same on the
+      RK3528's and the M20's eMMC, then a daily timer or `discard` at mount, by `fio` before and
+      after 4 GB.
 - [ ] **A box's default kernel survives a kernel install**: the default the regression restores
       holds after `u-boot-update` runs, which today makes the newest kernel the default.
 - [ ] **The players light the panel's play and pause icons**: `tvb-front-panel` with `play`, `pause`
