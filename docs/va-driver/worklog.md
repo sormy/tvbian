@@ -1731,3 +1731,13 @@ Chromium in one layout from its start on the 3840x2160 desktop, 14 s, shown a se
   40 old pictures without it.
 - Damage, the slowest of 20 decodes: within 0.1 s of the driver without it in all nine cases.
   `damage.mpeg2` and `seek.hevc-open-shades` fail with both drivers alike, both filed.
+
+## 2026-12-24: which decoder those Chromium numbers were on
+
+- The M20's Chromium numbers above, for seeks in open groups and after an ended session, were
+  measured without the desktop's `WLR_DRM_FORCE_LIBLIFTOFF=1`, so on the VA driver. In the desktop
+  session `clients/chromium` prefers V4L2 there, and H.264, VP9 and HEVC go to the kernel directly.
+  They stand for the driver, not for what a user of the M20's desktop sees. mpv's are on the driver.
+- Read in Chromium 156.0.8078.129: at a seek its V4L2 decoder closes the video node and opens it
+  again; it drains only at a video's end or a track change, where it stops both queues before going
+  on. So it keeps no reference of the old place. To be shown by the same seeks run the user's way.

@@ -21,11 +21,12 @@ Highest first: a tier, then its items in order of reach.
       early at the same change; the copy is left for a video Chromium draws, and up to 1080p. A wait
       brought the picture in 1,808 of 1,845 times, 44 ms median, at 21 decoded a second for 23 in
       HEVC and 18 to 19 for 22 in VP9 (the 3518D). - meson, the M20: 2 of 40 paused seeks in open
-      H.264 groups show a picture decoded ahead at the old place, 102 for 293 and 255 for 152. A new
-      session begins at the jump, and the decoder is behind. Next: `vaEndPicture` waits until the
-      decoder has caught up, for the first group after a jump alone, while the picture can come
-      without later packets, and for a short time at most; 293 and 152 right, and the seek's 394 ms,
-      median, no longer.
+      H.264 groups show a picture decoded ahead at the old place, 102 for 293 and 255 for 152. That
+      is without the desktop's own setting, on the VA driver; with it Chromium decodes through V4L2
+      and does not come here. A new session begins at the jump, and the decoder is behind. Next:
+      `vaEndPicture` waits until the decoder has caught up, for the first group after a jump alone,
+      while the picture can come without later packets, and for a short time at most; 293 and 152
+      right, and the seek's 394 ms, median, no longer.
 - [ ] **`meson-gxl` VA decode on 7.3.8 neither wrong nor hung**: on the M20's installed 7.3.8 the VA
       driver's decode of `h264-shades` (640x360 H.264 High, B-frames, flat colour) gave zeros then
       black once, and hung the box at its first decode after a kexec; 7.3.7 decodes it right, and
