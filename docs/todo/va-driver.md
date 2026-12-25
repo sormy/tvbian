@@ -17,12 +17,6 @@ Highest first: a tier, then its items in order of reach.
       picture by its surface's number alone, so a late one lands where the client began another.
       Next: no loss by order for H.264 and HEVC, and `begun` in the timestamp, as meson's has it;
       then the same seeks. After the AFBC set for 10 bits is in, as it changes the same file.
-- [ ] **mpv leaves its old picture after every seek in HEVC with closed groups** (High): in 2 of 40
-      paused seeks it stays on the one before, whole, for the ten seconds waited: 179 instead of 76,
-      149 instead of 46. The same two on the M20 and on the 3518D, two decoders and two backends of
-      ours; Chromium is right at all 40, and mpv in software on the M20 too (2026-12-24). So it
-      takes mpv's hardware path or what our backends share. Next: which picture mpv got for its
-      seek, from its own log, and `--vo=gpu` in place of `dmabuf-wayland`.
 - [ ] **Chromium shows a picture only once it is in its memory** (Medium): Chromium hands a frame on
       once `vaEndPicture` has returned and never syncs, so a frame drawn too early shows the picture
       its memory held before. Two engines, both 2026-12-24: - MPP, the M2 Plus, 6.1.172: in 4K60

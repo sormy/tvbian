@@ -1700,3 +1700,18 @@ Chromium in one layout from its start on the 3840x2160 desktop, 14 s, shown a se
   the next open group, 44 in the run. With `0120` it ends none there.
 - Clips with one packet left out, played through, came back alike with and without the change: an
   IDR picture carries its headers, and in the one clip with plain I pictures nothing was aborted.
+
+## 2026-12-24: mpv kept its old picture after a seek: FFmpeg's flush
+
+- In HEVC with closed groups mpv, sent from 177 to 76, stood at 179, and from 147 to 46 at 149, on
+  the M20 and on the 3518D. mpv's own clock said 179 too, so it had been given an old frame.
+- An IDR picture makes every earlier frame due. FFmpeg's HEVC decoder moves them all into a queue at
+  once, and its flush emptied the picture list alone. The frames left came out first after the seek.
+- A small program shows it without a box, on 7.1.6 and 9.0.2, by software in one thread: 178 taken,
+  flush, seek to 76, and out come 179, 60, 61. With four threads it does not, which hid it in mpv's
+  software decoding.
+- FFmpeg fixed it on 2026-12-04, `c707d0ca31`; neither release branch has it. Carried for 7.1 as
+  `0000-12`. FATE's HEVC tests: 182 of 183 with and without it, `hevc-afd-tc-sei` failing alike.
+- M20, 6.18.71, mpv, 40 closed seeks: 38 right before, 40 and 40 after.
+- Wrong turns: my script was blamed for reading mpv's place too early, then the driver for lending a
+  surface twice. The trace showed both seeks decoded in order.

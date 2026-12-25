@@ -16,6 +16,7 @@ differently. They ship as the `ffmpeg` shadow, Debian's packages at a version ab
 | `0000-01`–`0000-06` | `rkmpp` from upstream since 7.1: decoder fixes, the encoders; `-04`, `-05` now in 7.1.6      | FFmpeg    |
 | `0000-07`–`0000-10` | HEVC drops a picture whose reference is lost, unless `output_corrupt` or `showall` asks      | FFmpeg    |
 | `0000-11`           | VP9: a hwaccel error ends the frame, never a frame thread waiting on it for ever             | FFmpeg    |
+| `0000-12`           | HEVC: a seek near a group's end no longer hands out a picture from before it                 | FFmpeg    |
 | `0001-01`–`0001-13` | `v4l2request`: MPEG-2, H.264, HEVC, VP8, VP9, AV1 hwaccels                                   | LibreELEC |
 | `0002`              | `v4l2request` VC-1                                                                           | LibreELEC |
 | `0003`              | raw elementary streams: unstamped packets came back all at pts 0                             | ours      |

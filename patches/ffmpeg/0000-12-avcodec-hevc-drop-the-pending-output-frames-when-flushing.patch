@@ -1,0 +1,57 @@
+From c707d0ca3164d6abd6dca3df97304d6feef0faf4 Mon Sep 17 00:00:00 2001
+From: "Ronald S. Bultje" <rsbultje@gmail.com>
+Date: Fri, 4 Dec 2026 12:54:05 -0500
+Subject: [PATCH] avcodec/hevc: drop the pending output frames when flushing
+
+At the end of the stream, all remaining frames are moved to the output FIFO
+at once. If the caller flushes the decoder (e.g. to seek) before it has
+received all of them, they were still returned after the flush.
+
+(cherry picked from commit c707d0ca3164d6abd6dca3df97304d6feef0faf4)
+[7.1's queue is libavcodec's own and has no drain: added]
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/libavcodec/container_fifo.c b/libavcodec/container_fifo.c
+--- a/libavcodec/container_fifo.c
++++ b/libavcodec/container_fifo.c
+@@ -156,6 +156,14 @@ fail:
+     return ret;
+ }
+ 
++void ff_container_fifo_drain(ContainerFifo *cf)
++{
++    void **obj;
++
++    while (av_fifo_read(cf->fifo, &obj, 1) >= 0)
++        ff_refstruct_unref(&obj);
++}
++
+ size_t ff_container_fifo_can_read(ContainerFifo *cf)
+ {
+     return av_fifo_can_read(cf->fifo);
+diff --git a/libavcodec/container_fifo.h b/libavcodec/container_fifo.h
+--- a/libavcodec/container_fifo.h
++++ b/libavcodec/container_fifo.h
+@@ -82,6 +82,11 @@ int ff_container_fifo_write(ContainerFif
+ int ff_container_fifo_read(ContainerFifo *pf, void *obj);
+ 
+ /**
++ * Discard every object in the FIFO.
++ */
++void ff_container_fifo_drain(ContainerFifo *pf);
++
++/**
+  * @return number of objects available for reading
+  */
+ size_t ff_container_fifo_can_read(ContainerFifo *pf);
+diff --git a/libavcodec/hevc/hevcdec.c b/libavcodec/hevc/hevcdec.c
+--- a/libavcodec/hevc/hevcdec.c
++++ b/libavcodec/hevc/hevcdec.c
+@@ -4101,6 +4101,7 @@ static void hevc_decode_flush(AVCodecCon
+ {
+     HEVCContext *s = avctx->priv_data;
+     ff_hevc_flush_dpb(s);
++    ff_container_fifo_drain(s->output_fifo);
+     ff_hevc_reset_sei(&s->sei);
+     ff_dovi_ctx_flush(&s->dovi_ctx);
+     av_buffer_unref(&s->rpu_buf);

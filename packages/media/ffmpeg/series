@@ -9,6 +9,7 @@ ffmpeg/0000-08-avcodec-hevc-Add-support-for-output-corrupt-showall-flags.patch
 ffmpeg/0000-09-avcodec-hevc-refs-don-t-unconditionally-discard-non-IRAP-fra.patch
 ffmpeg/0000-10-lavc-hevc-Always-generate-missing-refs-for-foll-pictures.patch
 ffmpeg/0000-11-avcodec-vp9-reset-the-CBS-fragment-on-every-error-after-reading-the-packet.patch
+ffmpeg/0000-12-avcodec-hevc-drop-the-pending-output-frames-when-flushing.patch
 ffmpeg/0001-01-avutil-hwcontext-Add-hwdevice-type-for-V4L2-Request-API.patch
 ffmpeg/0001-02-avutil-hwcontext-v4l2request-Probe-for-a-capable-media-and-video-devic.patch
 ffmpeg/0001-03-avcodec-Add-common-V4L2-Request-API-code.patch
