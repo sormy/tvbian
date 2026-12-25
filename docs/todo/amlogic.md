@@ -212,6 +212,15 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       `debs/`, `box/`), built, never run. Next: `build/tmp/desktop/m20/step-resize.sh`, which runs
       them unpacked beside the installed one, once the decoder no longer stops at a size change (the
       item above): 404 pictures of 404, none wrong.
+- [ ] **An encoder that starts never undoes a decoder's power switch**: read, not seen (2026-12-25).
+      Both `meson-venc` drivers change `AO_RTI_GEN_PWR_SLEEP0` and `AO_RTI_GEN_PWR_ISO0` by a read
+      and a write apart, each under a lock of its own, where meson-vdec changes the same registers
+      by `regmap_update_bits()`. One that starts or stops between the two loses the other's change:
+      a decoder left isolated or without power, a bus hang at its next register. `DOS_GCLK_EN0` and
+      `DOS_GEN_CTRL0` are shared so too, and the HEVC encoder's start pulses `RESET0` bit 21, the
+      whole DOS's register bus. Decoding and encoding at once meets it: a call, a stream of a film.
+      Next: `regmap_update_bits()` in both encoders, then 200 starts and stops of each beside a
+      running decode.
 - [ ] **meson-vdec's H.264 waits for a key picture instead of ending the session**: by V4L2 on the
       M20 a stream begun at a P or a B picture gives no picture; the firmware makes no progress for
       400 ms and the watchdog ends the session (6.18.71, 2026-12-24). Next: what the firmware
@@ -503,6 +512,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       are checked by reading alone (2026-12-25), the wait `0129` adds to STREAMOFF too. The next
       bundle's decoder changes run under it as well. Built, never booted: the appendix, "The debug
       kernel".
+- [ ] **meson-vdec's VP9 frees its memory after a stall too**: read, not seen (2026-12-25). A stop
+      that finds the decoder still busy after a second leaves the codec's own stop out, and VP9 has
+      no `release` to free its workspace and reference pictures later: some 28 MiB of CMA are lost
+      until a restart. VC-1 and the MPEG codecs on VDEC1 read alike. Next: the frees moved into a
+      `release`, as HEVC's, and `CmaFree` before and after 10 such stops.
 - [ ] **A clip looped by FFmpeg's `v4l2m2m` on meson plays on**: `-stream_loop` gives the first
       round alone, in H.264, HEVC and VP9, with "capture VIDIOC_DQEVENT" and exit 0 (the M20,
       6.18.71, 2026-12-25). `beside` loops its streams that way, so 12 of its cases say nothing
@@ -907,7 +921,7 @@ The vendor's code is `media_modules-aml`, `5.15.196_20260225`: `vdec_power_ctrl.
 | ------------------------------------ | ------------------------------------------------------------------ | ----------------------------------------------------------------------------- | --------------------------------- |
 | 1. The clock across power switches   | HEVC's runs before power-up and after power-down                   | on after power-up, off before power-down                                      | the hang; perhaps the stuck core  |
 | 2. A reset with memory requests open | `vdec_hevc_init()` resets for each HEVC picture, the DMC port open | `hevc_reset_core()` stops the fetch, closes the port, waits, resets, opens it | the stuck core; perhaps the hang  |
-| 3. Memory freed under a running core | VP9's stop frees its buffers, then the DMC port is closed          | not compared                                                                  | wrong data anywhere, a hang later |
+| 3. Memory freed under a running core | VP9's stop frees its buffers, then the DMC port is closed          | `vdec_release()` closes the port, waits, then removes the decoder and frees   | wrong data anywhere, a hang later |
 
 - Suspect 1 is what `0083` repaired for VDEC1 alone: the bus hung in four boots of four within 3.5
   minutes, and not in three boots of 50 minutes with the vendor's order.
@@ -938,8 +952,30 @@ Probes, modules for 6.18.71 in `build/tmp/desktop/m20-h264/nb/mod/`, sources in
 2. `hevcport.ko`'s line first: a port never busy at a reset speaks against suspect 2.
 3. The stuck core, met again: `hevcboth.ko` loaded onto it. Right again would mean the driver can
    clear it; a warning `HEVC reset left LMEM responses` or `DMC port` names the place.
-4. Suspect 3: VP9 sessions killed in mid-play with a guard pattern in the freed buffers.
+4. Suspect 3, the weakest, as such writes last microseconds: VP9 sessions killed in mid-play on
+   `hevc-guard.ko`, which leaves a pattern in what a stop frees and looks at it once the block is
+   off. It prints `PROBE:` lines: each write found, every 20th stop, and the longest wait for the
+   port. It does not cover reference pictures in scattered pages. `hevc-guardfix.ko` has the four
+   patches below and the same check.
 5. The same decode with the clock at a quarter rate: gone then, it is a matter of load or timing.
+
+The repairs, written as patches, not committed before a probe holds. They apply in this order behind
+`0129`, `checkpatch` is clean, and all are in `build/tmp/desktop/m20-h264/k0133/`; `make.py` and
+`patches.py` there make the sources and the patches anew. The modules hold a patch and those before
+it:
+
+| Patch  | Does as the vendor                                          | Module, in `nb/mod/`       |
+| ------ | ----------------------------------------------------------- | -------------------------- |
+| `0133` | suspect 1                                                   | `hevcorder.ko`, `ca586764` |
+| `0134` | suspect 2, for HEVC and VP9                                 | `hevc-port.ko`, `6af9f59f` |
+| `0135` | suspect 3                                                   | `hevc-stop.ko`, `5f40e893` |
+| `0136` | suspect 2 on VDEC1, reset at each H.264 job in the same way | `hevc-all.ko`, `c69edd42`  |
+
+`hevcport.ko` and `hevcboth.ko` differ from `0134`: they count, and clear all of
+`HEVC_STREAM_CONTROL` where the patch stops the fetch alone.
+
+The power order of the other blocks, against the vendor's: VDEC1 right since `0083`, for every codec
+on it; the H.264 encoder (HCodec) and the HEVC encoder (WAVE420L) right. HEVC's was the last.
 
 ## Appendix: the next decoder patches
 
