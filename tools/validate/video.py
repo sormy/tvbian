@@ -1653,6 +1653,7 @@ STARVE_CODECS = {
 
 
 ANNOUNCED_CODECS = ("h264", "hevc", "vp9")
+ANNOUNCED_CLIENTS = {"1080": v4l2_drain.announced, "1080-refilled": v4l2_drain.refilled}
 # drains in mid-group, 100 in all: a fault that strikes one in twenty shows in 99 runs of 100
 MIDWAY_CODECS = ("h264",)
 MIDWAY_FRAMES, MIDWAY_EVERY, MIDWAY_PLAYS = 60, 3, 5
@@ -1784,9 +1785,9 @@ def starve_case(ff, device, codec):
     }
 
 
-def announced_case(ff, device, codec):
-    """CAPTURE set up only once the decoder announced the picture size, as our VA driver opens
-    one: every picture the software decoder's."""
+def announced_case(ff, device, codec, play):
+    """CAPTURE set up only once the decoder announced the picture size, as our VA driver and
+    Chromium open one: every picture the software decoder's."""
     fourcc, enc = DRAIN_CODECS[codec]
     data = coded_stream(ff, codec, enc)
     stream = Path(f"{BOX_DIR}/announced.{codec}")
@@ -1794,7 +1795,7 @@ def announced_case(ff, device, codec):
     software = frame_hashes(ff, [], str(stream))
     stream.unlink()
     before = dmesg_lines()
-    got = v4l2_drain.announced(device, fourcc, data, DRAIN_SIZE, STEP_WAIT_MS)
+    got = play(device, fourcc, data, DRAIN_SIZE, STEP_WAIT_MS)
     if not got:
         return {"verdict": "unoffered"}
     wrong = sum(a != b for a, b in itertools.zip_longest(got.hashes, software))
@@ -2609,10 +2610,10 @@ def cmd_box(args):
             emit(dict(rec, suite="starve", codec=codec, size="1080"))
     if "announced" in args.suite and "drain_decoder" in eng:
         device = converter_device(eng["drain_decoder"])
-        for codec in ANNOUNCED_CODECS:
-            start("announced", codec)("1080")
-            rec = announced_case(ff, device, codec) if device else {"verdict": "unoffered"}
-            emit(dict(rec, suite="announced", codec=codec, size="1080"))
+        for codec, (size, play) in itertools.product(ANNOUNCED_CODECS, ANNOUNCED_CLIENTS.items()):
+            start("announced", codec)(size)
+            rec = announced_case(ff, device, codec, play) if device else {"verdict": "unoffered"}
+            emit(dict(rec, suite="announced", codec=codec, size=size))
     if "switch" in args.suite:
         start("switch", "h264")("1080")
         emit(dict(switch_case(ff, args.engine), suite="switch", codec="h264", size="1080"))

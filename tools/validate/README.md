@@ -84,10 +84,11 @@ HEVC, `-apart` sends the parameter sets in a packet of their own first and `-bar
 SEI, as a VA-API client does; `-synced` sets CAPTURE up first and drains after each frame. `starve`
 keeps an H.264 decoder's pictures until it stands still, so each next one waits for a CAPTURE
 buffer: every picture the software decoder's. `announced` sets CAPTURE up only at the decoder's size
-event, as our VA driver does. `switch` decodes an H.264 stream whose SPS turns MBAFF mid-way: each
-picture the software decoder's, or the stream refused at the switch, none damaged. `--skip` takes a
-regex over `<suite>:<codec>-<size>` for the cases known to hang a box its watchdog does not reset:
-recorded as skipped, never run, so the pass finishes.
+event, as our VA driver does; `-refilled` streams it before a buffer is queued and sends more only
+once a picture came out, as Chromium. `switch` decodes an H.264 stream whose SPS turns MBAFF
+mid-way: each picture the software decoder's, or the stream refused at the switch, none damaged.
+`--skip` takes a regex over `<suite>:<codec>-<size>` for the cases known to hang a box its watchdog
+does not reset: recorded as skipped, never run, so the pass finishes.
 
 `report` gives the largest passing size per codec, its frame rate, the largest that runs at 24 fps,
 and what failed past it; `matrix` the whole grid, the table a board's `board.md` publishes with its

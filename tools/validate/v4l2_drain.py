@@ -1,8 +1,9 @@
 """A stateful decoder driven as players drive it. Drained and restarted again and again, as a player
 ending a segment or a VA client syncing a picture does: STOP, every picture out to the LAST buffer,
 START, the next pictures; each frame sent comes out once. In lockstep, as GStreamer's VA decoders
-do: a frame, then its picture before the next frame. Or starved: a client that keeps its pictures,
-so that each next one waits for a CAPTURE buffer."""
+do: a frame, then its picture before the next frame. Starved: a client that keeps its pictures, so
+that each next one waits for a CAPTURE buffer. Or refilled: one that sends more only once a picture
+came out, as Chromium does."""
 
 import ctypes as C
 import fcntl
@@ -12,6 +13,7 @@ import os
 import re
 import select
 import time
+from collections import deque
 from dataclasses import dataclass
 
 from v4l2_request import (
@@ -241,14 +243,19 @@ class Decoder:
             self.wait(select.POLLIN | select.POLLPRI, self.awaited("CAPTURE"))
             self.service()
 
-    def reclaim_output(self) -> None:
+    def take_back_output(self) -> bool:
         plane = Plane()
         buf = Buffer(type=OUTPUT, memory=MMAP, planes=C.addressof(plane), length=1)
         try:
             fcntl.ioctl(self.fd, DQBUF, buf)
-            self.free.append(buf.index)
-            self.progress = time.monotonic()
         except BlockingIOError:
+            return False
+        self.free.append(buf.index)
+        self.progress = time.monotonic()
+        return True
+
+    def reclaim_output(self) -> None:
+        if not self.take_back_output():
             self.service()
             events = select.POLLOUT | select.POLLIN | select.POLLPRI
             self.wait(events, self.awaited("an OUTPUT buffer back"))
@@ -275,6 +282,12 @@ class Decoder:
             return False
 
     def start_capture(self) -> None:
+        buffers = self.allocate_capture()
+        for i in range(buffers):
+            self.queue_capture(i)
+        fcntl.ioctl(self.fd, STREAMON, C.c_int(CAPTURE))
+
+    def allocate_capture(self) -> int:
         f = Format(type=CAPTURE)
         fcntl.ioctl(self.fd, G_FMT, f)
         f.fmt.pix_mp.pixelformat = NV12M
@@ -282,9 +295,7 @@ class Decoder:
         self.capture_planes = f.fmt.pix_mp.num_planes
         granted = ReqBufs(count=CAPTURE_BUFFERS, type=CAPTURE, memory=MMAP)
         fcntl.ioctl(self.fd, REQBUFS, granted)
-        for i in range(granted.count):
-            self.queue_capture(i)
-        fcntl.ioctl(self.fd, STREAMON, C.c_int(CAPTURE))
+        return granted.count
 
     def capture_buffer(self, index: int = 0) -> tuple[Buffer, C.Array[Plane]]:
         planes = (Plane * self.capture_planes)()
@@ -382,6 +393,16 @@ class StarvedDecoder(Decoder):
             self.queue_capture(index)
         else:
             self.kept.append(index)
+
+
+class StreamingFirstDecoder(StarvedDecoder):
+    """CAPTURE streams before a buffer is queued to it, as in Chromium."""
+
+    def start_capture(self) -> None:
+        buffers = self.allocate_capture()
+        fcntl.ioctl(self.fd, STREAMON, C.c_int(CAPTURE))
+        for i in range(buffers):
+            self.queue_capture(i)
 
 
 def drain_restart(
@@ -488,6 +509,35 @@ def announced(
     finally:
         dec.close()
     return Starved(len(frames), dec.hashes, dec.stood_still, hung)
+
+
+def refilled(
+    device: str, fourcc: str, stream: bytes, size: tuple[int, int], wait_ms: int
+) -> Starved | None:
+    """A stream's frames to a client that takes its OUTPUT buffers back only once a picture came
+    out, as Chromium: a decoder that holds back more than the stream reorders stands still. None
+    from a decoder that announces no size."""
+    waiting = deque(frames_of(stream, fourcc))
+    sent = len(waiting)
+    dec, hung = StreamingFirstDecoder(device, fourcc, size, wait_ms, keep_from=sent + 1), ""
+    if not dec.announces_size:
+        dec.close()
+        return None
+    try:
+        while waiting:
+            seen = dec.pictures
+            while dec.free and waiting:
+                dec.send(waiting.popleft())
+            if not dec.await_pictures(seen + 1):
+                raise Hung(f"a picture, {sent - len(waiting)} frames in")
+            while dec.take_back_output():
+                pass
+        dec.drain()
+    except Hung as wait:
+        hung = str(wait)
+    finally:
+        dec.close()
+    return Starved(sent, dec.hashes, dec.stood_still, hung)
 
 
 def drained_midway(
