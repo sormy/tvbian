@@ -3730,3 +3730,25 @@ The memory, `build/tmp/desktop/membw/membw 2`, one run each, `dmc` held at the c
   memory and GPU as its cooling devices, none in use at 67 to 76 °C, the GPU at 800 MHz. Radio and
   sound as before, mpv's 4K60 in HEVC 8 and 10 bits none dropped. Chromium's 4K60, a minute each of
   HEVC, VP9, HEVC 10-bit and H.264: 59.2 to 59.5 decoded a second, 0.9 to 3.1 dropped.
+
+## 2026-12-25: the clocks explain only a part of the late 4K60
+
+- The M2 Plus with the same kernel and packages, H.264 4K60, pictures on screen of 60, one round
+  each. `time_in_state` shows no time above 1416 MHz in the first two columns; 68 to 75 °C, no
+  cooling:
+
+  | Layout           | CPU 1416 MHz | CPU 1416, memory 666 | CPU 2016, memory 786 |
+  | ---------------- | ------------ | -------------------- | -------------------- |
+  | File, full       | 59.9         | 59.7                 | 59.8                 |
+  | File, 160 px     | 59.7         | 59.9                 | 59.8                 |
+  | File, overlay    | 59.3         | 57.4                 | 59.6                 |
+  | File, fullscreen | 58.5         | 57.4                 | 59.9                 |
+  | File, page       | 59.6         | 57.8                 | 59.8                 |
+  | MSE, full        | 60.0         | 60.0                 | 59.9                 |
+  | MSE, 160 px      | 60.0         | 59.9                 | 60.0                 |
+  | MSE, overlay     | 59.9         | 58.0                 | 60.0                 |
+  | MSE, fullscreen  | 59.9         | 58.6                 | 60.0                 |
+  | MSE, page        | 60.0         | 58.9                 | 60.0                 |
+
+- At both of this box's clocks the M2 Plus falls short by up to 2.6, where this box does by up to
+  7.1. The CPU's clock was the suspect here and costs at most 1.5 by itself; the rest is unknown.
