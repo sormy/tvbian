@@ -1670,6 +1670,7 @@ STARVE_CODECS = {
 
 
 ANNOUNCED_CODECS = ("h264", "hevc", "vp9")
+AHEAD_LEFT = {"vp9": 3}  # CAPTURE buffers
 ANNOUNCED_CLIENTS = {"1080": v4l2_drain.announced, "1080-refilled": v4l2_drain.refilled}
 # drains in mid-group, 100 in all: a fault that strikes one in twenty shows in 99 runs of 100
 MIDWAY_CODECS = ("h264",)
@@ -1823,6 +1824,24 @@ def announced_case(ff, device, codec, play):
         "hung": got.hung,
         "kernel": kernel[:3],
         "verdict": "pass" if software and not (wrong or got.hung or kernel) else "broken",
+    }
+
+
+def ahead_case(ff, device, codec):
+    """A client that keeps every picture. VP9 must leave AHEAD_LEFT CAPTURE buffers undecoded: a
+    decoder that fills them all cost Chromium 3 of 60 pictures a second on the M20."""
+    fourcc, enc = DRAIN_CODECS[codec]
+    data = coded_stream(ff, codec, enc)
+    before = dmesg_lines()
+    got = v4l2_drain.ahead(device, fourcc, data, DRAIN_SIZE, STEP_WAIT_MS)
+    kernel = kernel_errors(before)
+    ok = 0 < got.pictures <= got.buffers - AHEAD_LEFT.get(codec, 0) and not kernel
+    return {
+        "buffers": got.buffers,
+        "packets": got.packets,
+        "pictures": got.pictures,
+        "kernel": kernel[:3],
+        "verdict": "pass" if ok else "broken",
     }
 
 
@@ -2685,6 +2704,12 @@ def cmd_box(args):
             start("starve", codec)("1080")
             rec = starve_case(ff, device, codec) if device else {"verdict": "unoffered"}
             emit(dict(rec, suite="starve", codec=codec, size="1080"))
+    if "ahead" in args.suite and "drain_decoder" in eng:
+        device = converter_device(eng["drain_decoder"])
+        for codec in ANNOUNCED_CODECS:
+            start("ahead", codec)("1080")
+            rec = ahead_case(ff, device, codec) if device else {"verdict": "unoffered"}
+            emit(dict(rec, suite="ahead", codec=codec, size="1080"))
     if "announced" in args.suite and "drain_decoder" in eng:
         device = converter_device(eng["drain_decoder"])
         for codec, (size, play) in itertools.product(ANNOUNCED_CODECS, ANNOUNCED_CLIENTS.items()):
@@ -2999,7 +3024,7 @@ def main():
         p = sub.add_parser(name)
         p.add_argument("--engine", choices=ENGINES, required=True)
         p.add_argument("--ffmpeg", default="ffmpeg")
-        suites = "decode,scale,conceal,failure,encode,input,profile,rate,afbc,deinterlace,refusal,convert,drain,lockstep,starve,announced,switch,beside,fields,readback,hdr"
+        suites = "decode,scale,conceal,failure,encode,input,profile,rate,afbc,deinterlace,refusal,convert,drain,lockstep,starve,ahead,announced,switch,beside,fields,readback,hdr"
         p.add_argument("--suite", default=suites)
         p.add_argument("--only", help="a regex over <codec>-<size>")
         p.add_argument(

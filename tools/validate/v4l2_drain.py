@@ -2,12 +2,13 @@
 ending a segment or a VA client syncing a picture does: STOP, every picture out to the LAST buffer,
 START, the next pictures; each frame sent comes out once. In lockstep, as GStreamer's VA decoders
 do: a frame, then its picture before the next frame. Starved: a client that keeps its pictures, so
-that each next one waits for a CAPTURE buffer. Or refilled: one that sends more only once a picture
-came out, as Chromium does."""
+that each next one waits for a CAPTURE buffer. Hoarded: a client that gives none back. Or refilled:
+one that sends more only once a picture came out, as Chromium does."""
 
 import ctypes as C
 import fcntl
 import hashlib
+import itertools
 import mmap
 import os
 import re
@@ -37,11 +38,13 @@ from v4l2_request import (
 OUTPUT, CAPTURE = 10, 9  # V4L2_BUF_TYPE_VIDEO_{OUTPUT,CAPTURE}_MPLANE
 OUTPUT_BUFFERS, CAPTURE_BUFFERS = 4, 12
 OUTPUT_BYTES = 4 << 20
+AHEAD_ENOUGH = 4  # times its CAPTURE buffers in packets: a decoder that takes them all
 EVENT_SOURCE_CHANGE = 5
 DEC_CMD_START, DEC_CMD_STOP = 0, 1
 BUF_FLAG_LAST = 0x00100000
 NV12M = int.from_bytes(b"NM12", "little")
 STILL_MS = 60  # a decoder quiet this long stands still: a 1080p picture takes 10 to 20
+QUIET_MS = 500  # and one this long takes no packet of itself any more
 FMT_FLAG_DYN_RESOLUTION = 0x8
 # where each frame starts: a picture's start code, or H.264's and HEVC's access unit delimiter
 FRAME_START = {
@@ -128,6 +131,13 @@ class Starved:
     hashes: list[str]
     stood_still: int
     hung: str
+
+
+@dataclass
+class Ahead:
+    buffers: int
+    packets: int
+    pictures: int
 
 
 @dataclass
@@ -405,6 +415,31 @@ class StreamingFirstDecoder(StarvedDecoder):
             self.queue_capture(i)
 
 
+class HoardedDecoder(Decoder):
+    """Its client gives no picture's buffer back."""
+
+    buffers = 0
+
+    def allocate_capture(self) -> int:
+        self.buffers = super().allocate_capture()
+        return self.buffers
+
+    def taken(self, index: int, has_picture: bool) -> None:
+        pass
+
+    def takes_a_packet(self) -> bool:
+        """Whether an OUTPUT buffer came back before the decoder went quiet."""
+        poll = select.poll()
+        poll.register(self.fd, select.POLLOUT | select.POLLIN | select.POLLPRI)
+        end = time.monotonic() + QUIET_MS / 1000
+        while time.monotonic() < end:
+            self.service()
+            if self.take_back_output():
+                return True
+            poll.poll(STILL_MS)
+        return False
+
+
 def drain_restart(
     device: str,
     fourcc: str,
@@ -509,6 +544,26 @@ def announced(
     finally:
         dec.close()
     return Starved(len(frames), dec.hashes, dec.stood_still, hung)
+
+
+def ahead(device: str, fourcc: str, stream: bytes, size: tuple[int, int], wait_ms: int) -> Ahead:
+    """A stream sent over and over to a client that keeps every picture: the packets the decoder
+    took and the pictures it gave until it went quiet."""
+    dec = HoardedDecoder(device, fourcc, *size, wait_ms, False)
+    packets = 0
+    try:
+        for frame in itertools.cycle(frames_of(stream, fourcc)):
+            if packets > AHEAD_ENOUGH * CAPTURE_BUFFERS:
+                break
+            if not dec.free and not dec.takes_a_packet():
+                break
+            dec.send(frame)
+            packets += 1
+        while dec.takes_a_packet():
+            pass
+        return Ahead(dec.buffers, packets - OUTPUT_BUFFERS + len(dec.free), dec.pictures)
+    finally:
+        dec.close()
 
 
 def refilled(
