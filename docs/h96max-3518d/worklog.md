@@ -3723,3 +3723,10 @@ The memory, `build/tmp/desktop/membw/membw 2`, one run each, `dmc` held at the c
 - One more reboot: the released `#12` after 31 s, the menu as before.
 - Not covered by this: a hang before the initramfs leaves the menu on the test entry. The log every
   3 s from a unit before `sysinit.target`, and `ramoops`, were there for it and not needed.
+- The bundle's checks above ran with the installed tree, `a42ce790`. Main's, `ccb95f03`, differs by
+  the GPU's `dynamic-power-coefficient` alone, 724. So the same kernel booted through U-Boot once
+  more with it, on the network after 31 s, the coefficient in `/proc/device-tree`.
+- With it: no fault, no error line more than the released kernel's; soc-thermal on `step_wise`, CPU,
+  memory and GPU as its cooling devices, none in use at 67 to 76 °C, the GPU at 800 MHz. Radio and
+  sound as before, mpv's 4K60 in HEVC 8 and 10 bits none dropped. Chromium's 4K60, a minute each of
+  HEVC, VP9, HEVC 10-bit and H.264: 59.2 to 59.5 decoded a second, 0.9 to 3.1 dropped.
