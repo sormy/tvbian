@@ -4327,3 +4327,10 @@ sha256 2a7512aa).
   on its plane. Chromium: HEVC, VP9 and H.264 1080p60 by V4L2 decode 58 to 59 a second.
 - Back by a plain reboot, 32 s: the marker already zero, U-Boot wrote nothing and ran the normal
   menu. The script is off the FAT, the menu file untouched.
+
+## 2026-12-25 — The bundle's last labwc and Chromium patches, after the verdict
+
+- The verdict ran on the labwc and the `chromium-gles2` before the last ones. With the final two
+  (`/usr/bin/labwc` 991e95a7, Chromium e4bf2931), on the same boot of 6.18.71: `desktop.py` without
+  its plays fails `covered-window` alone, as before, and `autostart` passes with swayidle running;
+  H.264 1080p60 in Chromium 10 of 10, 58.4 to 60.0 of 60. HEVC and VP9 were not played again.
