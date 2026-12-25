@@ -110,8 +110,9 @@ Highest first: a tier, then its items in order of reach.
 - [ ] **10-bit VP9 through VA the same as software's on the M20** (Low): each picture of
       `vp9p2-1080p60` differs a little, a mean squared error of 0.2 in 10-bit steps, 67 to 68 dB; 8
       bits are exact (6.18.71, 2026-12-24, with `meson-codecs` `0122` and `0125` alike). By V4L2 the
-      decode suite's 10-bit case is exact. Next: the same clip by V4L2 and by VA, one picture's
-      values side by side, to tell the decoder's picture from what the download makes of it.
+      suite only counts 10-bit pictures, as they come out in 8 bits, so which layer rounds is not
+      known. Next: whether VA's values are software's cut to 8 bits, and then a clip whose lowest
+      two bits are in use.
 - [ ] **A seek into an open H.264 group on the M20 as quick as before** (Low): about 145 ms slower
       since our VA driver opens a new session at the jump: median 394 ms against 247 in Chromium,
       248 against 104 in mpv (618j, 2026-12-24). Next: STREAMOFF and STREAMON of the decoder's own
