@@ -146,14 +146,14 @@ The order to a desk worth announcing, each step done before the next:
       Not the cause by itself, by turns: the decoder's restarts, the governor, the glow, Chromium's
       30 MB of buffer. With 80 MB YouTube stays at 2160 lines in four of four, where it goes down to
       1440 or 1080 without, but shows fewer pictures, so the higher limit waits for a CPU with room.
-      In a window one play showed 4.3 a second, the video linear: to be repeated. Numbers:
-      `docs/h96max-h313/worklog.md`.
+      In a window it is worse, the next item. Numbers: `docs/h96max-h313/worklog.md`.
 - [ ] **4K60 in a web page at its rate on the H313** (High): `browser.py`'s watch page, the video
       two thirds of a 1080p screen wide under a control bar, shows 12.9 to 14.6 of 60 a second in
       HEVC, 8.9 and 9.0 in VP9, 3.9 to 7.7 in 10 bits; full width shows 41 to 56 (6.18.71,
-      2026-12-24). The clock falls to 0.48 to 0.81 of its rate. At 160 pixels it is 9 to 27. The
-      same was there on 2026-12-22. The cause is unknown. Next: one play of each layout with the
-      plane's state, the GPU's load and labwc's refused commits side by side.
+      2026-12-24). The clock falls to 0.48 to 0.81 of its rate. YouTube at 2160 in a window showed
+      at most 2.2 a second in five plays of five, its clock at 0.24 or less. At 160 pixels it is 9
+      to 27. The same was there on 2026-12-22. The cause is unknown. Next: one play of each layout
+      with the plane's state, the GPU's load and labwc's refused commits side by side.
 - [ ] **A stream of open groups plays through Chromium's buffer on a 2 GB box** (Low): there
       Chromium holds about 30 MB of a page's streamed video and refuses more. A refusal at a key
       frame of an open group loses the three pictures shown before it, at 30 a second a hole of 0.1
