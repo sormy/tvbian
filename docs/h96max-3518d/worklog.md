@@ -3752,3 +3752,19 @@ The memory, `build/tmp/desktop/membw/membw 2`, one run each, `dmc` held at the c
 
 - At both of this box's clocks the M2 Plus falls short by up to 2.6, where this box does by up to
   7.1. The CPU's clock was the suspect here and costs at most 1.5 by itself; the rest is unknown.
+
+## 2026-12-25: the next release's regression, on three kernels
+
+- 6.1.172 of the bundle, `default`, against 6.1.172-12 of 2026-12-20: new were the four HDR checks,
+  PQ and HLG sent with extended colorimetry 0 in place of 6. Not on demand: right in 6 of 6 repeats,
+  3 of them after a boot; filed. A picture fault with 4K AFBC at 480x270 is gone.
+- 6.12.69 of `b0eeab27` and 7.3.11 of `943c0b6f`, `short`: none new that holds. 6.12 lost 8.7 % of
+  the soak's pings in its 30 s, other boxes busy on the channel; in 6 runs of 2 min it lost 0.01 %
+  at most, 6.1 0.02 % in 6 by turns.
+- Warmer than on 2026-12-20, 52.7 °C idle and 68.9 under load, 45.5 and 61.1 then: heat left from a
+  night of work. Untouched, the box was at 46.1 °C after 12 min and 44.9 after 25, its CPU 0.1 %
+  busy. The regression waited 5 min for it at most, 15 since.
+- eMMC writes 28.6 MB/s, 36.9 then, not trimmed before that run; 31.1 and 35.2 on the other two,
+  trimmed.
+- FFmpeg 7.1 of `5baf8c68`: mpv in the desktop plays five 4K60 clips, 8 and 10 bits, 60 a second on
+  their plane, none dropped.
