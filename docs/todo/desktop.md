@@ -161,14 +161,23 @@ The order to a desk worth announcing, each step done before the next:
       with the limit lifted the page shows 41 to 49, and the display underruns at every refresh. The
       G31 cannot read AFBC (`AFBC_FEATURES` 0x10001). The bus priorities are stock's already. A
       half-size picture from the decoder, its reference kept in AFBC, comes at 74 a second in HEVC,
-      75 in VP9, 67 and 65 in 10 bits (a trial module, 2026-12-25). Next: its quality against what
-      the display makes of the full picture today, then when the VA driver may ask for it.
+      75 in VP9, 67 and 65 in 10 bits (a trial module, 2026-12-25). On a 1080p screen it is closer
+      to the exact picture than today's path, in luma and colour, still and moving, and the engine
+      writes it into the top left of the client's full-size buffer as well. How the compositor is
+      told is the owner's to decide. On a 4K60 screen the page is linear too, by the shorter line,
+      and too large for half size.
 - [ ] **YouTube at 4K60 gets its second piece in time on the H313** (Medium): a play stops at 13.2 s
       of film, where the first piece of video ends. The next one, 22.8 MB for 6.9 s, joins it
       without a gap, but came 15 to 51 s after the one before in four plays of four (6.18.71,
       2026-12-25). Two of thirteen other plays never got it. Unknown whether the network, Chromium's
       network process or the page's script is late. Next: the requests' own times beside the
       appends.
+- [ ] **4K60 on a 4K screen on the H313** (High): on a 3840x2160 screen at 60 Hz the desktop alone
+      leaves the decoder 39 HEVC pictures a second, 64 on a 1080p one, so a 4K60 film cannot keep
+      its rate in mpv either. Chromium shows 5.3 to 9.3 of 60 with the video full width, in AFBC on
+      its plane, and 3.6 to 6.8 in the watch page, linear, with 60 underruns a second (6.18.71, a
+      synthetic EDID, 2026-12-25). Next: the same with the desktop's plane off, 2 GB/s of the
+      memory's traffic by its size, and with the display at 4K30.
 - [ ] **A stream of open groups plays through Chromium's buffer on a 2 GB box** (Low): there
       Chromium holds about 30 MB of a page's streamed video and refuses more. A refusal at a key
       frame of an open group loses the three pictures shown before it, at 30 a second a hole of 0.1

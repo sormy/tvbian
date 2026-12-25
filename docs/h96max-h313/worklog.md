@@ -2034,3 +2034,26 @@ against the 4K still shrunk exactly:
 The finest rings keep about 58 % of their contrast in half size; as today they keep it, with false
 patterns. Beside a linear 4K picture on a plane half size decodes at 64, 65, 58 and 56 a second,
 full linear at 53, 47, 42 and 35.
+
+Half size into the corner: a trial module sets the engine's scale bits alone, with the addresses and
+the pitch of the full 3840x2160 picture. The picture lands in the buffer's top left quarter, luma
+and chroma each where a full-size NV12 or P010 has them. 4K60 decoded a second, full and corner, and
+the corner against the exact half: HEVC 62, 69 and 77, 79, 63.3 dB; VP9 60, 61 and 79, 79, 64.4 dB;
+HEVC 10 bits 55, 55 and 72, 71, 74.9 dB; VP9 10 bits 45, 45 and 68, 68, 75.9 dB.
+
+A coloured picture passing by, six of its frames on the screen at 1265x712 against the exact shrink:
+luma 26.0 dB full linear and 26.9 half size, Cb 35.8 and 38.9, Cr 35.4 and 39.4.
+
+A 3840x2160 screen at 60 Hz, by `edid-qemu-3840x2160.bin`, Chromium's 4K60 shown a second, from a
+file and by MSE:
+
+| Clip | Full width | Page     |
+| ---- | ---------- | -------- |
+| HEVC | 5.8, 5.3   | 6.3, 6.8 |
+| VP9  | 9.3, 8.0   | 3.9, 3.6 |
+
+- Full width the video is in AFBC at 1:1; in the page linear NV12, about 60 underruns a second. A
+  line lasts half as long as at 1080p60, so the display shrinks AFBC 1.3 times at most and the page
+  needs 1.5.
+- `desktop.py`'s decoder rate for HEVC 4K60 with the 4K desktop idle: 39 a second, 64 on the 1080p
+  screen.
