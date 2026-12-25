@@ -53,8 +53,9 @@ order of reach.
 - [ ] **The desktop installs Chromium, its browser**: `tvb-desktop` recommends `falkon`, and the
       menu's "Browser" starts it, while nothing brings `chromium` or `chromium-gles2`. With our
       `falkon` held, that is Debian's, which decodes on the CPU. A box set up from `apt` so gets no
-      video in hardware in its browser. Next, the owner's word: `chromium` and `chromium-gles2`
-      recommended in Falkon's place, and the menu's entry.
+      video in hardware in its browser. Prepared, not committed, for the owner's word:
+      `chromium-gles2`, which brings `chromium`, recommended in Falkon's place, the menu's entry,
+      links opened in Chromium for a user who chose no browser, `session-check` on it.
 - [ ] **H.264 4K60 in Chromium at 60 on a 4K screen on the RK3528**: on the M2 Plus, a 3840x2160
       screen at 60 Hz, 24 to 39 of 60 are on screen, HEVC and VP9 56 to 60 (6.1.172 of the next
       release, 2026-12-25). Done and not in: two patches in `build/tmp/desktop/lima/next-bundle/`,
@@ -143,42 +144,46 @@ order of reach.
       (6.18.71, undisturbed, 2026-12-24). The memory is what is short: the decoder writes linear
       NV12 all the time it runs, and a plain copy on a CPU falls from 1085 to 395 MiB/s beside it.
       mpv, in the decoder's own compression, drops 1 picture in 34 s. By VA one thread also copies
-      each picture, 34 ms. Ruled out: heat, the clock, more CAPTURE buffers. On a screen of
-      3840x2160 full screen it shows 8 to 10, where mpv drops none (2026-12-25). Next: Chromium's
-      pictures compressed, decoded by the VA driver into buffers lent to it; the kernel's part is
-      proven, 120 of 120 pictures each in its buffer. It is a new way for the VA driver, so it waits
-      for the owner's yes: the two ways side by side in the appendix "4K60 in Chromium on the M20".
+      each picture, 34 ms. Ruled out: heat, the clock, more CAPTURE buffers. With the next release's
+      kernel and packages (2026-12-25) `browser.py` shows VP9 at 11.3 to 19.0 and in 10 bits 7.8 to
+      14.9, HEVC at 12.3 to 22.9 on a kernel that still had `meson-codecs/0108`; full screen at
+      3840x2160 7.8 to 10.3, where mpv drops none. Next: Chromium's pictures compressed, decoded by
+      the VA driver into buffers lent to it; the kernel's part is proven, 120 of 120 pictures each
+      in its buffer. It is a new way for the VA driver, so it waits for the owner's yes: the two
+      ways side by side in the appendix "4K60 in Chromium on the M20".
 - [ ] **YouTube on the M20 is fluent, and its page answers in seconds**: in a profile that knows the
       page the film plays after 21 to 24 s, but mute and pause are answered after 87 to 96 s, when
       the page is whole; 50 to 52 with the film paused at once (6.18.71, bundle of 74da65a0,
-      2026-12-24). The main thread stands 89 s in all, 78 of it YouTube's script; neither the
-      cooling, a hot start nor memory. The film, 720p60 by YouTube's choice, half its pictures
-      dropped, costs the page 37 s: one thread of Chromium's GPU process takes 32 CPU seconds, 3
-      with the film paused. Two thirds of that thread is our VA driver copying each picture into the
-      memory Chromium holds, some 4 of 6.3 ms a picture, on a bare page too. The kernel's half is in
-      for VP9: meson-vdec starts with one CAPTURE buffer queued and keeps the client's order
-      (`meson-codecs/0106`, `0107`, `0109`; a client with its own buffers decoded 600 of 600 in each
-      order, 6.18.71, 2026-12-24); for H.264 and HEVC it is under test. V4L2 directly, without that
-      copy, is no faster: with a new profile the page is whole after 118 and 126 s, by the VA driver
-      after 123 and 142 s; the film drops 43 to 44 % of its pictures at 480p by either, 56 % at
-      720p, which one load by the VA driver got (two loads each, 2026-12-24). The CPU is 89 to 93 %
-      busy until the page is whole: the renderer's main thread 89 to 101 CPU seconds, its worker
-      pool 48 to 58. Next: the film's codec and decoder from `chrome://media-internals` or the log,
-      whether part of it is decoded in software, and what that worker pool runs; then the VA driver
-      decoding into Chromium's memory.
+      2026-12-24, before the next release's: its meson-vdec `0106` to `0129`, `chromium-gles2` 17 to
+      19 and the VA driver of `c74c77da` came after; to be measured again on them). The main thread
+      stands 89 s in all, 78 of it YouTube's script; neither the cooling, a hot start nor memory.
+      The film, 720p60 by YouTube's choice, half its pictures dropped, costs the page 37 s: one
+      thread of Chromium's GPU process takes 32 CPU seconds, 3 with the film paused. Two thirds of
+      that thread is our VA driver copying each picture into the memory Chromium holds, some 4 of
+      6.3 ms a picture, on a bare page too. The kernel's half is in for VP9: meson-vdec starts with
+      one CAPTURE buffer queued and keeps the client's order (`meson-codecs/0106`, `0107`, `0109`; a
+      client with its own buffers decoded 600 of 600 in each order, 6.18.71, 2026-12-24); for H.264
+      and HEVC it is under test. V4L2 directly, without that copy, is no faster: with a new profile
+      the page is whole after 118 and 126 s, by the VA driver after 123 and 142 s; the film drops 43
+      to 44 % of its pictures at 480p by either, 56 % at 720p, which one load by the VA driver got
+      (two loads each, 2026-12-24). The CPU is 89 to 93 % busy until the page is whole: the
+      renderer's main thread 89 to 101 CPU seconds, its worker pool 48 to 58. Next: the film's codec
+      and decoder from `chrome://media-internals` or the log, whether part of it is decoded in
+      software, and what that worker pool runs; then the VA driver decoding into Chromium's memory.
 - [ ] **YouTube in Chromium shows a right picture on the M20**: smeared colour and scattered blocks,
       on the released 6.18.70 (2026-12-23). Two faults of the kernel's decoder, both cured in one
       not released yet: it skipped a frame's header now and then (`meson-codecs/0097`: 40 runs of 40
       right, 7 of 14 before), and it adapted VP9's probabilities wrong, which YouTube's 360p and
       480p use (`0099`: every captured stream right, all broken before). Left: the page itself, five
       times by picture.
-- [ ] **Sunshine streams the M20's desktop at full rate**: on 6.18.68-1, 2256x1504 (test EDID), HEVC
-      by VA, mpv playing a 1080p60 clip, Sunshine with `0009`: 11.0 to 11.4 received a second, 5.6
-      to 6.3 new pictures, host latency 229 to 241 ms. lima's fragment pipe 98 % busy, but not its
-      clock: pinned at 285 MHz 9.8 received and 5.0 new pictures, at 500 MHz 11.0 to 11.4 and 5.5 to
-      5.8, at 744 MHz 11.3 and 6.4. Over 4 s of a stream Sunshine's capture thread waits 2.97 s on
-      lima's fragment interrupt and its encode thread 2.23 s: both wait on the GPU's jobs. A capture
-      without the GPU needs the VPU's VDIN1 loopback as a writeback connector (`amlogic.md`).
+- [ ] **Sunshine streams the M20's desktop at full rate**: not measured on the next release's kernel
+      and packages; on 6.18.68-1 (2026-12-15), 2256x1504 (test EDID), HEVC by VA, mpv playing a
+      1080p60 clip, Sunshine with `0009`: 11.0 to 11.4 received a second, 5.6 to 6.3 new pictures,
+      host latency 229 to 241 ms. lima's fragment pipe 98 % busy, but not its clock: pinned at 285
+      MHz 9.8 received and 5.0 new pictures, at 500 MHz 11.0 to 11.4 and 5.5 to 5.8, at 744 MHz 11.3
+      and 6.4. Over 4 s of a stream Sunshine's capture thread waits 2.97 s on lima's fragment
+      interrupt and its encode thread 2.23 s: both wait on the GPU's jobs. A capture without the GPU
+      needs the VPU's VDIN1 loopback as a writeback connector (`amlogic.md`).
 
 ## Medium
 

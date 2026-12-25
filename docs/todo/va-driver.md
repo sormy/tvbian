@@ -73,6 +73,14 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says.
 
 ## Low
 
+- [ ] **`va.mpv.export-order` gives one verdict however the driver is loaded**: on 2026-12-25, with
+      `c74c77da`, it passes on the M2 Plus and the 3518D (6.1.172) with the driver installed, and
+      fails on the M2 Plus, the H313 and the M20's 6.18.71 with the driver in a folder of its own
+      (`--driver-dir`): 57 of 59 readings wrong, one picture read again and again, or "the first
+      frame never showed". `vainfo.by-node-name` fails in those runs too. With `350eda45` installed
+      the H313 passes, and with the driver before it the M20 on 7.3.11. So the run's set-up is the
+      suspect, not the picture; not shown. Next: the installed driver on the M20's 6.18.71, then
+      which driver mpv loads in a run by folder.
 - [ ] **The copy into Chromium's memory a tenth cheaper, safely**: `92cd2242` read the decoder's own
       mapping, 5.24 ms a picture against 5.79, and was taken out for the crash above. Next: one
       counted mapping a buffer, held by the queue and by each picture made from it, with a unit test
