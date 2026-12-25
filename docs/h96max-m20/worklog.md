@@ -4170,3 +4170,14 @@ sha256 2a7512aa).
 - The decode suite passes with both on MPEG-1, MPEG-2, MPEG-4, MJPEG and VP9.
 - VP9 goes on past 2 GiB: the firmware limit LibreELEC works around is not met here.
 - MPEG-2 loses pictures on long streams with and without `0124`, 59 and 66 of 19080; filed.
+
+## 2026-12-25 — HEVC's workspace refused
+
+- HEVC allocated its workspace, 28.7 MiB in one piece, in the session's first job. Refused, the
+  driver aborted the session: both queues in error, and nothing at STREAMON.
+- `0125` allocates it beside the VIFIFO, at STREAMON. A refusal there is `-ENOMEM` for the client.
+- On the M20 (6.18.71), the refusal forced at the loop of an HEVC clip in Chromium by V4L2: before,
+  picture and sound stand until a seek; with `0125` the clip goes on, as Chromium selects its
+  decoder anew (`docs/chromium-gles2/worklog.md`).
+- HEVC decodes in 16 of 16 cases from 1080p to 4096x2304, 10 bits by picture count alone, and the
+  `announced` suite passes, 6 of 6.

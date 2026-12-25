@@ -1,0 +1,281 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 24 Dec 2026 22:30:00 -0500
+Subject: [PATCH] media: meson: vdec: hevc: ask for the workspace at STREAMON
+
+HEVC allocates its workspace, 28.7 MiB in one piece, as its first job
+starts. CMA may refuse it, and the job can only put both queues in error
+then: the client, told by STREAMON that all is well, gets EIO at a later
+DQBUF, or a poll() that says nothing but POLLERR.
+
+Allocate the workspace beside the VIFIFO, at STREAMON, where the client
+gets ENOMEM and can close the session or try another decoder. It lives as
+long as the VIFIFO does.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ vdec/codec_hevc.c | 59 +++++++++++--------------------------------------------
+ vdec/vdec.c       | 22 ++++++++++++++++++++-
+ vdec/vdec.h       |  8 ++++++++
+ 3 files changed, 40 insertions(+), 49 deletions(-)
+
+diff --git a/vdec/codec_hevc.c b/vdec/codec_hevc.c
+index bd0acf6..4398b7b 100644
+--- a/vdec/codec_hevc.c
++++ b/vdec/codec_hevc.c
+@@ -275,10 +275,6 @@ struct codec_hevc {
+ 	/* Common part of the HEVC decoder */
+ 	struct codec_hevc_common common;
+ 
+-	/* Buffer for the HEVC Workspace */
+-	void      *workspace_vaddr;
+-	dma_addr_t workspace_paddr;
+-
+ 	/* AUX buffer */
+ 	void      *aux_vaddr;
+ 	dma_addr_t aux_paddr;
+@@ -741,26 +737,13 @@ static void codec_hevc_show_frames(struct amvdec_session *sess, bool all)
+ 	}
+ }
+ 
+-static int
++static void
+ codec_hevc_setup_workspace(struct amvdec_session *sess,
+ 			   struct codec_hevc *hevc)
+ {
+ 	struct amvdec_core *core = sess->core;
+ 	u32 revision = core->platform->revision;
+-	dma_addr_t wkaddr;
+-
+-	if (!hevc->workspace_vaddr) {
+-		hevc->workspace_vaddr = dma_alloc_coherent(core->dev,
+-							   SIZE_WORKSPACE,
+-							   &wkaddr, GFP_KERNEL);
+-		if (!hevc->workspace_vaddr)
+-			return -ENOMEM;
+-
+-		memset(hevc->workspace_vaddr, 0, SIZE_WORKSPACE);
+-		hevc->workspace_paddr = wkaddr;
+-	} else {
+-		wkaddr = hevc->workspace_paddr;
+-	}
++	dma_addr_t wkaddr = sess->workspace_paddr;
+ 
+ 	amvdec_write_dos(core, HEVCD_IPP_LINEBUFF_BASE, wkaddr + IPP_OFFSET);
+ 	amvdec_write_dos(core, HEVC_RPM_BUFFER, wkaddr + RPM_OFFSET);
+@@ -797,8 +780,6 @@ codec_hevc_setup_workspace(struct amvdec_session *sess,
+ 				 wkaddr + DBLK_DATA2_OFFSET);
+ 
+ 	amvdec_write_dos(core, LMEM_DUMP_ADR, wkaddr + LMEM_OFFSET);
+-
+-	return 0;
+ }
+ 
+ static int codec_hevc_start(struct amvdec_session *sess)
+@@ -820,9 +801,7 @@ static int codec_hevc_start(struct amvdec_session *sess)
+ 		hevc->rps_used_bit = multi ? RPS_USED_BIT_MULTI :
+ 						 RPS_USED_BIT_LEGACY;
+ 
+-	ret = codec_hevc_setup_workspace(sess, hevc);
+-	if (ret)
+-		goto free_hevc;
++	codec_hevc_setup_workspace(sess, hevc);
+ 	if (multi && !hevc->reset_buffers && hevc->width &&
+ 	    hevc->common.ref_buffer_count) {
+ 		codec_hevc_restore_buffers(sess, &hevc->common,
+@@ -916,10 +895,6 @@ static int codec_hevc_start(struct amvdec_session *sess)
+ 
+ free_hevc:
+ 	if (new_session) {
+-		if (hevc->workspace_vaddr)
+-			dma_free_coherent(core->dev, SIZE_WORKSPACE,
+-					  hevc->workspace_vaddr,
+-					  hevc->workspace_paddr);
+ 		mutex_destroy(&hevc->lock);
+ 		kfree(hevc);
+ 		sess->priv = NULL;
+@@ -1041,11 +1016,6 @@ static int codec_hevc_stop(struct amvdec_session *sess)
+ 	mutex_lock(&hevc->lock);
+ 	codec_hevc_flush_output(sess);
+ 
+-	if (hevc->workspace_vaddr)
+-		dma_free_coherent(core->dev, SIZE_WORKSPACE,
+-				  hevc->workspace_vaddr,
+-				  hevc->workspace_paddr);
+-
+ 	if (hevc->aux_vaddr)
+ 		dma_free_coherent(core->dev, SIZE_AUX,
+ 				  hevc->aux_vaddr, hevc->aux_paddr);
+@@ -1069,10 +1039,6 @@ static void codec_hevc_release(struct amvdec_session *sess)
+ 	mutex_lock(&hevc->lock);
+ 	codec_hevc_flush_output(sess);
+ 
+-	if (hevc->workspace_vaddr)
+-		dma_free_coherent(core->dev, SIZE_WORKSPACE,
+-				  hevc->workspace_vaddr,
+-				  hevc->workspace_paddr);
+ 	if (hevc->aux_vaddr)
+ 		dma_free_coherent(core->dev, SIZE_AUX,
+ 				  hevc->aux_vaddr, hevc->aux_paddr);
+@@ -1435,16 +1401,16 @@ codec_hevc_set_sao(struct amvdec_session *sess, struct hevc_frame *frame)
+ 
+ 	amvdec_write_dos(core, HEVC_sao_mem_unit, sao_mem_unit);
+ 	amvdec_write_dos(core, HEVC_SAO_ABV,
+-			 hevc->workspace_paddr + SAO_ABV_OFFSET);
++			 hevc->sess->workspace_paddr + SAO_ABV_OFFSET);
+ 	amvdec_write_dos(core, HEVC_sao_vb_size, sao_vb_size);
+ 	amvdec_write_dos(core, HEVC_SAO_VB,
+-			 hevc->workspace_paddr + SAO_VB_OFFSET);
++			 hevc->sess->workspace_paddr + SAO_VB_OFFSET);
+ }
+ 
+ static dma_addr_t codec_hevc_get_frame_mv_paddr(struct codec_hevc *hevc,
+ 						struct hevc_frame *frame)
+ {
+-	return hevc->workspace_paddr + MPRED_MV_OFFSET +
++	return hevc->sess->workspace_paddr + MPRED_MV_OFFSET +
+ 		(frame->vbuf->vb2_buf.index * MPRED_MV_BUF_SIZE);
+ }
+ 
+@@ -1522,7 +1488,7 @@ static void codec_hevc_set_mpred_mv(struct amvdec_core *core,
+ 
+ 	if (param->p.slice_segment_address == 0) {
+ 		amvdec_write_dos(core, HEVC_MPRED_ABV_START_ADDR,
+-				 hevc->workspace_paddr + MPRED_ABV_OFFSET);
++				 hevc->sess->workspace_paddr + MPRED_ABV_OFFSET);
+ 		amvdec_write_dos(core, HEVC_MPRED_MV_WPTR, mpred_mv_wr_ptr);
+ 		amvdec_write_dos(core, HEVC_MPRED_MV_RPTR,
+ 				 col_mv_rd_start_addr);
+@@ -1998,7 +1964,7 @@ static int codec_hevc_process_rpm(struct amvdec_session *sess)
+ static void codec_hevc_fetch_rpm(struct amvdec_session *sess)
+ {
+ 	struct codec_hevc *hevc = sess->priv;
+-	u16 *rpm_vaddr = hevc->workspace_vaddr + RPM_OFFSET;
++	u16 *rpm_vaddr = hevc->sess->workspace_vaddr + RPM_OFFSET;
+ 	u16 raw[RPM_SIZE];
+ 	int i, j;
+ 
+@@ -2099,12 +2065,7 @@ static int codec_hevc_resume_context(struct amvdec_session *sess,
+ 		return ret;
+ 	}
+ 	hevc->reset_buffers = false;
+-	ret = codec_hevc_setup_workspace(sess, hevc);
+-	if (ret) {
+-		amvdec_abort(sess);
+-		mutex_unlock(&hevc->lock);
+-		return ret;
+-	}
++	codec_hevc_setup_workspace(sess, hevc);
+ 
+ 	codec_hevc_setup_decode_head(sess, hevc->is_10bit);
+ 	if (restart_input) {
+@@ -2417,6 +2378,7 @@ static irqreturn_t codec_hevc_isr(struct amvdec_session *sess)
+ }
+ 
+ struct amvdec_codec_ops codec_hevc_ops = {
++	.workspace_size = SIZE_WORKSPACE,
+ 	.start = codec_hevc_start,
+ 	.stop = codec_hevc_stop,
+ 	.isr = codec_hevc_isr,
+@@ -2427,6 +2389,7 @@ struct amvdec_codec_ops codec_hevc_ops = {
+ };
+ 
+ struct amvdec_codec_ops codec_hevc_g12a_ops = {
++	.workspace_size = SIZE_WORKSPACE,
+ 	.start = codec_hevc_start,
+ 	.run = codec_hevc_run,
+ 	.input_queued_buf = codec_hevc_input_queued,
+diff --git a/vdec/vdec.c b/vdec/vdec.c
+index b82cd53..ea73a0c 100644
+--- a/vdec/vdec.c
++++ b/vdec/vdec.c
+@@ -846,6 +846,9 @@ static void vdec_stop_decoder(struct amvdec_session *sess)
+ 	else
+ 		core->exclusive_sess = NULL;
+ 
++	if (codec_ops->workspace_size)
++		dma_free_coherent(sess->core->dev, codec_ops->workspace_size,
++				  sess->workspace_vaddr, sess->workspace_paddr);
+ 	dma_free_coherent(sess->core->dev, sess->vififo_size,
+ 			  sess->vififo_vaddr, sess->vififo_paddr);
+ 	vdec_reset_timestamps(sess);
+@@ -880,6 +883,19 @@ static int vdec_start_decoder(struct amvdec_session *sess)
+ 	}
+ 	sess->vififo_context_valid = false;
+ 
++	if (codec_ops->workspace_size) {
++		sess->workspace_vaddr =
++			dma_alloc_coherent(sess->core->dev,
++					   codec_ops->workspace_size,
++					   &sess->workspace_paddr, GFP_KERNEL);
++		if (!sess->workspace_vaddr) {
++			dev_err(sess->core->dev,
++				"Failed to request codec workspace\n");
++			ret = -ENOMEM;
++			goto free_vififo;
++		}
++	}
++
+ 	sess->should_stop = 0;
+ 	sess->last_pending = false;
+ 	sess->keyframe_found = 0;
+@@ -915,7 +931,7 @@ static int vdec_start_decoder(struct amvdec_session *sess)
+ 			vdec_set_current_session(core, NULL);
+ 			enable_irq(irq);
+ 			sess->status = STATUS_STOPPED;
+-			goto free_vififo;
++			goto free_workspace;
+ 		}
+ 		*hw_slot = sess;
+ 		enable_irq(irq);
+@@ -931,6 +947,10 @@ static int vdec_start_decoder(struct amvdec_session *sess)
+ 		core->exclusive_sess = sess;
+ 	return 0;
+ 
++free_workspace:
++	if (codec_ops->workspace_size)
++		dma_free_coherent(sess->core->dev, codec_ops->workspace_size,
++				  sess->workspace_vaddr, sess->workspace_paddr);
+ free_vififo:
+ 	kfree(sess->priv);
+ 	sess->priv = NULL;
+diff --git a/vdec/vdec.h b/vdec/vdec.h
+index e08209f..9ba21c9 100644
+--- a/vdec/vdec.h
++++ b/vdec/vdec.h
+@@ -197,6 +197,8 @@ struct amvdec_ops {
+ /**
+  * struct amvdec_codec_ops - codec operations
+  *
++ * @workspace_size: memory the codec needs in one piece for the whole session,
++ *		    allocated at STREAMON, where the client hears of a refusal
+  * @start: mandatory call when the codec needs to initialize
+  * @run: optional call after the decoder and parser hardware have started
+  * @input_queued: optional call after compressed input has entered the VIFIFO
+@@ -238,6 +240,7 @@ struct amvdec_ops {
+  * @threaded_isr: mandatory call for the threaded ISR
+  */
+ struct amvdec_codec_ops {
++	u32 workspace_size;
+ 	int (*start)(struct amvdec_session *sess);
+ 	int (*run)(struct amvdec_session *sess);
+ 	void (*input_queued)(struct amvdec_session *sess, u32 payload_size);
+@@ -366,6 +369,8 @@ enum amvdec_m2m_job_state {
+  * @canvas_regs: DOS registers containing the session canvas mappings
+  * @canvas_values: values restored to the session canvas registers
+  * @canvas_reg_count: number of saved canvas registers
++ * @workspace_vaddr: virtual address for the codec's workspace
++ * @workspace_paddr: physical address for the codec's workspace
+  * @vififo_vaddr: virtual address for the VIFIFO
+  * @vififo_paddr: physical address for the VIFIFO
+  * @vififo_size: size of the VIFIFO dma alloc
+@@ -450,6 +455,9 @@ struct amvdec_session {
+ 	u32 canvas_values[MAX_CANVAS_REGS];
+ 	u32 canvas_reg_count;
+ 
++	void *workspace_vaddr;
++	dma_addr_t workspace_paddr;
++
+ 	void *vififo_vaddr;
+ 	dma_addr_t vififo_paddr;
+ 	u32 vififo_size;

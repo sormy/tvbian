@@ -98,10 +98,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **An HEVC session starts however scattered the memory is**: its work area, 28.7 MiB in one
       piece, was refused once (`-ENOMEM`, 6.18.71, 2026-12-24) in some hours of Chromium plays, each
       loop or seek a new session, though CMA had 159502 pages free in one range. The play of that
-      time stood still, by its counts; Chromium now selects its decoder anew after a refusal
-      (`chromium-gles2` 18). Next: reproduced by sessions opened and closed while Chromium holds its
-      4K pictures; then the motion vectors, 27 of those MiB, in one small buffer a picture, for HEVC
-      and VP9.
+      time stood still, by its counts; since `0125` the client is told, and Chromium selects its
+      decoder anew (`chromium-gles2` 18). Next: reproduced by sessions opened and closed while
+      Chromium holds its 4K pictures; then the motion vectors, 27 of those MiB, in one small buffer
+      a picture, for HEVC and VP9.
 
 ## Medium
 
@@ -126,8 +126,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       client's order) and `0111` (H.264's reference marking of a picture that waited for a buffer,
       on the same code as `0057` and `0084`), `0120` (H.264's missing reference), `0121` (H.264's
       drain), `0110`, `0117` to `0119` and `0122` (HEVC), `0123` (VP9's profiles), `0124` (streams
-      past 4 GiB). Each is ported onto 7.3's driver and tested there on the M20, in the kernel
-      `meson64-next` merges into.
+      past 4 GiB), `0125` (HEVC's workspace). Each is ported onto 7.3's driver and tested there on
+      the M20, in the kernel `meson64-next` merges into.
 - [ ] **A 4096x2304 picture on VD1**: meson DRM takes no framebuffer past 3840x2160
       (`mode_config.max_width`/`max_height`, `meson_drv.c:288`, one limit for every plane), so a
       4096x2304 HEVC clip, which the decoder plays, gets no plane on the M20 and drops heavily
