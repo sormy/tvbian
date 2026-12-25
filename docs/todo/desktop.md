@@ -56,11 +56,6 @@ order of reach.
       `build/tmp/desktop/lima/next-bundle/tvb-desktop-chromium.patch`: `chromium-gles2`, which
       brings `chromium`, recommended in Falkon's place, the menu's entry, links opened in Chromium
       for a user who chose no browser, `session-check` on it.
-- [ ] ⚡ **A guide says how the desktop is installed**: `tvb-base` turns recommends off, so a plain
-      `apt install tvb-desktop` brings no browser, terminal, file manager or player, and the menu's
-      entries start nothing (323 packages, 663 MB; with `--install-recommends` 849 and 1.8 GB,
-      simulated in a clean Debian, 2026-12-25). The right command stands only in a comment of its
-      `control` and on this page.
 - [ ] **H.264 4K60 in Chromium at 60 on a 4K screen on the RK3528**: on the M2 Plus, a 3840x2160
       screen at 60 Hz, 24 to 39 of 60 are on screen, HEVC and VP9 56 to 60 (6.1.172 of the next
       release, 2026-12-25). Done and not in: two patches in `build/tmp/desktop/lima/next-bundle/`,
@@ -192,6 +187,10 @@ order of reach.
 
 ## Medium
 
+- [ ] ⚡ **The login screen starts by itself once the desktop is released**: `tvb-desktop`'s
+      postinst turns `greetd` off, "while it is experimental", so `docs/desktop.md` has its user run
+      `systemctl enable --now greetd`. The owner's word: keep it so, or drop those lines and that
+      command. At the release the family READMEs link the guide.
 - [ ] **4K60 in Chromium at 60 on the 3518D**: H.264 shows 52.9 to 57.9 of 60 from a file and 54.5
       to 59.3 by MSE in the four larger layouts, all decoded, some pictures too late; HEVC and VP9
       38 to 49 at 160 pixels; 10-bit from a file down to 55.6 (6.1.172, 2026-12-24). The M2 Plus
