@@ -13,24 +13,23 @@ source resolves at build time; the release notes name what it resolved to.
 | `meson64-next` | kernel.org stable     | newest stable tag; opt-in                     |
 | `sunxi64`      | kernel.org stable     | newest longterm tag (`FOLLOW`)                |
 | `sunxi64-next` | kernel.org stable     | newest stable tag, LibreELEC's series; opt-in |
-| `rk35xx`       | rockchip-linux/kernel | tip of `develop-6.1`, soaked                  |
-| `rk35xx-next`  | rockchip-linux/kernel | tip of the newest `develop-*`, soaked; opt-in |
+| `rk35xx`       | rockchip-linux/kernel | tip of `develop-6.1`                          |
+| `rk35xx-next`  | rockchip-linux/kernel | tip of the newest `develop-*`; opt-in         |
 | `rk35xx-next2` | kernel.org stable     | newest stable tag; opt-in                     |
 
 Mainline floats to tags: kernel.org's own releases. Rockchip tags nothing, so the vendor kernels
-follow a branch tip, **soaked**: the newest commit at least 7 days old, so a commit pushed and
-reverted within the week never ships. The vendor tip is worth following: the RK3528's HDMI PHY fix
+follow a branch tip, whatever its age. The vendor tip is worth following: the RK3528's HDMI PHY fix
 reached `develop-6.1` and no tagged kernel. Moving a kernel to another series is a change in
 `packages/kernel/`, by hand.
 
 ## Out-of-tree drivers
 
-| Driver       | Upstream                     | Follows            | Why                                 |
-| ------------ | ---------------------------- | ------------------ | ----------------------------------- |
-| `aic8800`    | radxa-pkg/aic8800            | newest release tag | how Radxa ships its own package     |
-| `swt6621s`   | sormy/swt6621s               | pinned `COMMIT`    | KickPi's SDK copy, kept pristine    |
-| `meson-venc` | ray38080289/meson-sm1-codecs | pinned `COMMIT`    | the kernel imports a snapshot of it |
-| `atbm6031`   | gtxaspec/atbm-wifi           | pinned `COMMIT`    | one maintainer, untagged            |
+| Driver       | Upstream                     | Follows         | Why                                 |
+| ------------ | ---------------------------- | --------------- | ----------------------------------- |
+| `aic8800`    | radxa-pkg/aic8800            | pinned `COMMIT` | how Radxa ships its own package     |
+| `swt6621s`   | sormy/swt6621s               | pinned `COMMIT` | KickPi's SDK copy, kept pristine    |
+| `meson-venc` | ray38080289/meson-sm1-codecs | pinned `COMMIT` | the kernel imports a snapshot of it |
+| `atbm6031`   | gtxaspec/atbm-wifi           | pinned `COMMIT` | one maintainer, untagged            |
 
 Seekwave publishes no driver: `sormy/swt6621s` holds the copy in KickPi's Linux SDK, checked against
 KickPi's checksum, each SDK commit as KickPi made it. A newer drop is a new branch there, made daily
@@ -64,7 +63,7 @@ AIC8800 set comes from Radxa's tree at the driver's commit and moves with the dr
 | FFmpeg, for `ffmpeg9`                    | pinned release, by its SHA-256           |
 | Rockchip MPP, for `ffmpeg` and `ffmpeg9` | pinned release tag                       |
 | VK-GL-CTS and deqp-runner, for `deqp`    | pinned release tag and version           |
-| Sunshine                                 | its newest release tag, prereleases too  |
+| Sunshine                                 | its newest tag: prereleases, soon gone   |
 | the build container                      | `debian:<stable>`, rebuilt as it changes |
 | `dtc`, `e2tools` on the host             | pinned release tag                       |
 | `rkdeveloptool`, `gxlimg`, `sunxi-fel`   | pinned commit                            |
