@@ -97,7 +97,10 @@ The order to a desk worth announcing, each step done before the next:
       then (6.1.172, 2026-12-24). So plays a busy box's first 10-bit video in a fresh browser. The
       time: the plane is noticed within 0.05 s, 3 s are waited on it, the rest is the next key
       frame, 5 s of the film away and three times that at 22 decoded a second. Next: the restart
-      from the pictures Chromium holds since the last key frame, as the way to linear has it.
+      from the pictures Chromium holds since the last key frame, as the way to linear has it. A
+      first try, `build/tmp/desktop/ten-bit-back.patch`, was back after 3.6 to 10.8 s, 6.6 on
+      average, against 7.0 to 11.1 and 9.8, six plays each (the 3518D, 2026-12-25): better, not
+      enough.
 - [ ] **A drawn 10-bit 4K video is in sight within a second** (Medium): turned, filtered or half
       opaque from its start it is black for 1.2 to 2.0 s on the 3518D, narrowed to 8 bits it was for
       0.4 to 0.8 (6.1.172, 2026-12-24). Of that some 0.6 s are the 36 pictures decoded before it
@@ -992,6 +995,11 @@ to probe:
 
 ### Release
 
+- [ ] **Sunshine built from a tag that stays** (Low): the recipe takes upstream's newest tag, a
+      daily prerelease that upstream deletes later, and a tag gone stops the whole plan. Its last
+      full release is `2026.914.233613` (2026-09-14). Next: whether our patches fit that one; else
+      one tag named in the recipe, moved by hand after `tools/validate/stream.py`, from a copy of
+      the repository that keeps it, as `swt6621s` has one.
 - [ ] **Packages**: `packages/desktop/qtwpewebkit` and `packages/desktop/falkon` build
       `libqtwpewebkit0`, `libqtwpewebkit-dev` and Falkon as Debian's `falkon` on them; shipped once
       YouTube plays on every family, before the desktop that recommends Falkon.

@@ -196,6 +196,12 @@ Highest first: a tier, then its items in order of reach.
 
 ### 4. The suite and maintenance
 
+- [ ] **The regression runs the VA suite unasked** (Medium): it is off by default since 2026-11-27
+      (`OFF_BY_DEFAULT` in `tools/validate/regression.py`), from when the driver was not released,
+      and no report says it was left out. After 2026-12-22 it ran whole on the 3518D alone, over
+      some 30 changes of the driver, and the M20's fault with a change of size, the first item of
+      this page, was found on 2026-12-25 by hand. It takes about 10 min a box. Until then:
+      `--enable va`. The bundled driver has to pass it on every family first.
 - [ ] **The suite as a player drives VA**: each decode call's time, its slowest against one frame's
       interval. A real-time sink does not show it, as GStreamer decodes ahead of the sink: no late
       picture at 4K60 VP9 before the stall fix or after. Nor does libvpx's test pattern, which MPP

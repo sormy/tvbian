@@ -259,6 +259,20 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
 
 - [ ] **A `tools/validate/` test shows decoded AFBC and scaled frames on a plane**, unattended.
 
+- [ ] **`video.py`'s rates repeat** (Low): `decode_rate()` takes the difference of a short and a
+      longer run of a 3-picture clip, and one decoder build read 203 to 575 pictures a second for
+      VP9 at 1080p in six tries (the M20, 6.18.71, 2026-12-25), so a report's 40 % loss means
+      nothing. Over 600 pictures of one clip two builds agreed within 2 %. Next: a clip of some
+      hundred pictures a size.
+
+- [ ] **`video.py --skip` reaches each case of `beside`** (Low): the suite is one unit to it,
+      `beside:all-1080`, so a pattern naming a codec skips nothing, and `rk35xx-next2`'s decoder
+      hangs in its HEVC cases (2026-12-25).
+
+- [ ] **Four tests of `tests/test_tools_validate_onbox.py` pass on a Mac** (Low): they read
+      `/proc/uptime` and `/proc/sys/kernel/random/boot_id`, which macOS lacks; CI's Linux passes
+      them.
+
 - [ ] **Blu-ray 3D plays in 3D on a 3D TV.** Today only its 2D view.
 
 - [ ] **Three uses on one image**: server (the minimal image as it ships), desk (`tvb-desktop`,
