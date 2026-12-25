@@ -11,6 +11,7 @@ On the box, started by run:
 """
 
 import argparse
+import contextlib
 import hashlib
 import itertools
 import json
@@ -18,6 +19,7 @@ import math
 import os
 import re
 import shutil
+import signal
 import subprocess
 import struct
 import sys
@@ -25,6 +27,7 @@ import time
 import urllib.request
 from collections import Counter
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import v4l2_drain
@@ -1155,12 +1158,12 @@ def copy_mbs(size, kept, copied):
     return round(width * height * 3 // 2 / extra / 1e6) if extra > 0 else None
 
 
-def frame_hashes(ff, opts, clip):
+def frame_hashes(ff, opts, clip, pix_fmt="nv12"):
     """Each frame's hash as the CPU reads it: a stale cache line would change one."""
     out = sh(
         [ff, "-hide_banner", "-nostdin", "-v", "error"]
         + opts
-        + ["-i", clip, "-pix_fmt", "nv12", "-f", "framemd5", "-"]
+        + ["-i", clip, "-pix_fmt", pix_fmt, "-f", "framemd5", "-"]
     )[1]
     return md5_lines(out)
 
@@ -1610,6 +1613,20 @@ SWITCH_HALVES = (
     ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-x264-params", "interlaced=1", "-f", "h264"],
 )
 
+# two streams at once, each held open in turn and the others decoded beside it: a codec may leave a
+# shared engine in a state of its own
+BESIDE_CODECS = {
+    "vp9": ["-c:v", "libvpx-vp9", "-deadline", "realtime", "-pix_fmt", "yuv420p"],
+    "hevc": ["-c:v", "libx265", "-pix_fmt", "yuv420p", *X265],
+    "hevc10": ["-c:v", "libx265", "-pix_fmt", "yuv420p10le", *X265],
+    "h264": ["-c:v", "libx264", "-pix_fmt", "yuv420p"],
+}
+# FFmpeg plays no raw stream a second time
+BESIDE_CONTAINER = ["-f", "matroska"]
+
+# plays of the stream decoded while the others close: enough for a dozen of them to
+BESIDE_LOOPS = 11
+
 # a picture's wait in lockstep: a 1080p picture decodes in well under it
 STEP_WAIT_MS = 2000
 # the same streams in lockstep, nothing reordered: no B pictures, no hidden VP9 frames
@@ -1837,6 +1854,66 @@ def switch_case(ff, engine):
         "kernel": kernel[:3],
         "verdict": switch_verdict(hw, sw, kernel),
     }
+
+
+@contextlib.contextmanager
+def decoder_held(ff, opts, clip):
+    """A decoder with clip open, stopped once it has given pictures, as a paused player's is."""
+    command = [ff, "-nostdin", "-v", "error", *opts, "-stream_loop", "-1", "-i", clip]
+    command += ["-progress", "pipe:1", "-f", "null", "-"]
+    with subprocess.Popen(command, stdout=subprocess.PIPE, text=True) as player:
+        assert player.stdout
+        try:
+            decoding = any(re.match(r"frame=\s*[1-9]", line) for line in player.stdout)
+            player.send_signal(signal.SIGSTOP)
+            yield decoding and player.poll() is None
+        finally:
+            player.kill()
+
+
+def beside_record(hw, sw, before, **fields):
+    """Every picture the software decoder's, and the kernel logs nothing."""
+    kernel = kernel_errors(before)
+    return {
+        "pictures": len(hw),
+        "wrong": sum(a != b for a, b in itertools.zip_longest(hw, sw)),
+        "kernel": kernel[:3],
+        "verdict": "pass" if sw and hw == sw and not kernel and all(fields.values()) else "broken",
+        **fields,
+    }
+
+
+def beside_cases(ff, engine):
+    """(size, codec, record): a stream decoded beside another codec's held one, and while others of
+    it open, decode and close."""
+    decode = ENGINES[engine]["decode"]
+    clips = {codec: Path(f"{BOX_DIR}/beside.{codec}") for codec in BESIDE_CODECS}
+    for codec, clip in clips.items():
+        clip.write_bytes(coded_stream(ff, codec, BESIDE_CODECS[codec] + BESIDE_CONTAINER))
+    for other, codec in itertools.permutations(clips, 2):
+        held, closing = f"1080-by-{other}", f"1080-as-{other}-closes"
+        if decode(other) is None or decode(codec) is None:
+            yield held, codec, {"verdict": "unoffered"}
+            continue
+        clip, pix_fmt = str(clips[codec]), "p010le" if codec in TEN_BIT else "nv12"
+        sw = frame_hashes(ff, [], clip, pix_fmt)
+        before = dmesg_lines()
+        with decoder_held(ff, decode(other), str(clips[other])) as decoding:
+            hw = frame_hashes(ff, decode(codec), clip, pix_fmt)
+        yield held, codec, beside_record(hw, sw, before, held=decoding)
+        before = dmesg_lines()
+        closed = 0
+        with ThreadPoolExecutor() as pool:
+            repeated = ["-stream_loop", str(BESIDE_LOOPS), *decode(codec)]
+            stream = pool.submit(frame_hashes, ff, repeated, clip, pix_fmt)
+            while not stream.done():
+                frame_hashes(ff, decode(other), str(clips[other]))
+                closed += 1
+        yield closing, codec, beside_record(
+            stream.result(), sw * (BESIDE_LOOPS + 1), before, closed=closed
+        )
+    for clip in clips.values():
+        clip.unlink()
 
 
 def encode_refusal_case(ff, engine, codec, size, pix_fmt):
@@ -2617,6 +2694,10 @@ def cmd_box(args):
     if "switch" in args.suite:
         start("switch", "h264")("1080")
         emit(dict(switch_case(ff, args.engine), suite="switch", codec="h264", size="1080"))
+    if "beside" in args.suite:
+        start("beside", "all")("1080")
+        for size, codec, rec in beside_cases(ff, args.engine):
+            emit(dict(rec, suite="beside", codec=codec, size=size))
     if "fields" in args.suite:
         for device in frame_per_frame_devices():
             start("fields", os.path.basename(device))("1080")
@@ -2918,7 +2999,7 @@ def main():
         p = sub.add_parser(name)
         p.add_argument("--engine", choices=ENGINES, required=True)
         p.add_argument("--ffmpeg", default="ffmpeg")
-        suites = "decode,scale,conceal,failure,encode,input,profile,rate,afbc,deinterlace,refusal,convert,drain,lockstep,starve,announced,switch,fields,readback,hdr"
+        suites = "decode,scale,conceal,failure,encode,input,profile,rate,afbc,deinterlace,refusal,convert,drain,lockstep,starve,announced,switch,beside,fields,readback,hdr"
         p.add_argument("--suite", default=suites)
         p.add_argument("--only", help="a regex over <codec>-<size>")
         p.add_argument(
