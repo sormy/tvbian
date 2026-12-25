@@ -1098,3 +1098,41 @@ on each frame callback; the kernel's flip events are counted.
 - 300 refused in a row cost labwc 11 % of a core, the video alone 13 %. It plays on after them.
 - By reading: `wlr_output_update_needs_frame()` returns at once while `needs_frame` is set, and only
   a commit that succeeds clears it. A video's commit, a capture and the cursor all ask through it.
+
+## 2026-12-25: the next release's packages and 6.1 kernel, whole
+
+6.1.172-0+local by kexec with its own modules, lima `EA4F1AEB`; 31 packages of `4a36d1ae`, FFmpeg of
+`f298e50a`, `tvb-va-driver` of `622028fc`, every file by its sum. The screen forced on at 2256x1504.
+In 2 h 11 min the kernel logged no GPU error, warning, oops or lack of memory, and 10 times the
+Wi-Fi driver's `setup TXBA failed`.
+
+| Check                                  | Result                                                                      |
+| -------------------------------------- | --------------------------------------------------------------------------- |
+| 30 browsers killed while drawing       | 0 GPU errors; released kernel 30 of 30                                      |
+| GPU jobs a second, two pages           | 20 and 43 on both kernels                                                   |
+| `gpu.py --gpu lima`                    | pass                                                                        |
+| `desktop.py`                           | 80 pass, 1 skipped                                                          |
+| `browser.py`, 111 cases                | 107 pass, 4 fail                                                            |
+| Browser plays without a break, 31 min  | no fault; in the first 19, all 4K60, 74 to 84 °C, no cooling, memory steady |
+| YouTube, longest GPU job, 3 plays each | 1080p under 100 ms; 4K 147, 164, 155 ms                                     |
+| Wi-Fi up, 3 rounds                     | 184 to 211 Mbit/s; released 213 to 215                                      |
+| Wi-Fi down, 3 rounds                   | 310 to 346 Mbit/s; released 209 to 220                                      |
+
+- The four failures: 10-bit 4K60 at 160 px, HEVC and VP9, 4 to 5 of 60. Filed before, in
+  `docs/todo/desktop.md`.
+- Skipped: mpv's H.264 4K60, as the engine decodes 43 a second there. Chromium shows the same clip
+  at 59 to 60.
+- Wi-Fi: one build of the driver on both kernels. The link was 80 MHz wide in the bundle's rounds,
+  40 in the released ones, so the two say nothing of the kernels but that neither is slow.
+- YouTube in full screen on this 3:2 screen, no trace: 22 of 60 at 1080p, 12 at 4K, by its glow in
+  the black bars; hidden, 57 to 60 and 52 to 56. In either order of the two at 1080p.
+- The memory held at 666 MHz in place of 786, H.264 4K60 in Chromium: 56.9 to 59.7 of 60 from a
+  file, 58.7 to 60.0 at 786; by MSE 59.0 to 60.0 and 59.9 to 60.0. One round each.
+- `chromium-gles2` was replaced by `eaaee652`'s near the end: after it the call and H.264 1080p60
+  alone ran.
+- Wrong turn: a kill test with a light page passed 30 of 30 on the released kernel as well. Only
+  with the GPU behind, by three blurred full-screen layers, does a kill leave jobs waiting, and the
+  released kernel an error each time.
+- Wrong turn: the first kexec ran the released `lima.ko`, as the initrd's `mount` knows `-o bind`,
+  not `--bind`. The two kernels share a version string, so only the module's `srcversion` told.
+- Not tested: a boot through U-Boot with this kernel, and a real screen.
