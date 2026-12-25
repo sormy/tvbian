@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Fri, 25 Dec 2026 10:00:00 -0500
+Subject: [PATCH] media: meson: vdec: vp9: one LAST for a drain
+
+The last picture leaves once the ucode reaches the frame written behind
+it. When a STOP comes while that picture decodes, it leaves with the
+LAST, and the drain's end then sent another, as it only looked at what
+it handed out itself. A client that decodes on after a drain took the
+second LAST for its next one: its CAPTURE queue gave nothing more.
+
+End the drain with an empty LAST only if none has gone out.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ vdec/codec_vp9.c | 13 ++-----------
+ 1 file changed, 2 insertions(+), 11 deletions(-)
+
+diff --git a/vdec/codec_vp9.c b/vdec/codec_vp9.c
+index f7bc4d4..9ebdde6 100644
+--- a/vdec/codec_vp9.c
++++ b/vdec/codec_vp9.c
+@@ -728,18 +728,9 @@ static void codec_vp9_flush_output(struct amvdec_session *sess)
+ 
+ static void codec_vp9_drain(struct amvdec_session *sess)
+ {
+-	int q0 = atomic_read(&sess->esparser_queued_bufs);
+-
+ 	codec_vp9_flush_output(sess);
+-	if (!sess->eos_drain)
+-		return;
+-	/*
+-	 * Decoder STOP: dst_buf_done() flags LAST on the output that drops the
+-	 * queued count to 0. If none did, end with an empty LAST buffer.
+-	 */
+-	if (!(atomic_read(&sess->esparser_queued_bufs) < q0 &&
+-	      atomic_read(&sess->esparser_queued_bufs) <= 0))
+-		amvdec_dst_buf_done_empty_last(sess);
++	/* the last picture may have brought the LAST while the drain waited */
++	amvdec_drain_empty_last(sess);
+ }
+ 
+ /* zeros push the tail of the last frame past the stream prefetch */

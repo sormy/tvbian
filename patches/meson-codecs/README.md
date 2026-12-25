@@ -131,6 +131,7 @@ in-tree: `patches/linux/tvbian/amlogic/` `0002` puts meson-sm1-codecs's decoder 
 | `0123` | VP9 names the profiles it decodes, 8 and 10 bits                           |
 | `0124` | pictures keep their own timestamps past 4 GiB of stream                    |
 | `0125` | HEVC asks for its workspace at STREAMON, so the client hears a refusal     |
+| `0127` | VP9 ends a drain with one LAST, where a late STOP got it two               |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |

@@ -4334,3 +4334,30 @@ sha256 2a7512aa).
   (`/usr/bin/labwc` 991e95a7, Chromium e4bf2931), on the same boot of 6.18.71: `desktop.py` without
   its plays fails `covered-window` alone, as before, and `autostart` passes with swayidle running;
   H.264 1080p60 in Chromium 10 of 10, 58.4 to 60.0 of 60. HEVC and VP9 were not played again.
+
+## 2026-12-25 — VP9's drain ended twice, and a scaled picture a quarter high
+
+- The regression on 6.18.71 found two VP9 faults once each: the 1080p drain with CAPTURE first hung
+  at "LAST 10", 80 pictures of 90, and 4K scaled to 960x540 gave 6.59 dB. Three repeats of both
+  passed.
+- The drain: since `0097` the last picture leaves when the ucode reaches the frame written behind
+  it. If STOP comes while it decodes, it leaves with the LAST, and the drain's end sent another. The
+  client takes that one in its next round, and its CAPTURE queue then gives nothing more.
+- 130 drains each, STOP 0 to 12 ms after the ninth picture of ten came out:
+
+| Decoder          | Two LASTs |
+| ---------------- | --------- |
+| shipping         | 19        |
+| `0094`           | 0         |
+| `0097`           | 20        |
+| shipping, `0127` | 0         |
+
+- All of them within 0 and 1 ms. `video.py`'s drain case `1080-late-stop` stops in that window: VP9
+  broken without `0127`, hung at LAST 3, and right with it; HEVC, H.264, MPEG-4, MPEG-2 and MJPEG
+  right on both.
+- The scaled picture: 1 of 60 sessions wrong, on 6.18.70's decoder too, the same bytes, and 2 of the
+  13 in one run of the suite. The whole picture sits in the top 135 rows of 540, row y the right
+  one's row 4y, zeros below. So the decoder wrote its 540 rows 960 bytes apart and the client read
+  them 3840 apart.
+- By the code, `S_SELECTION` and the stream's first header set the size at once, and the header's
+  full size wins while the ratio stays. Not shown on the box yet.
