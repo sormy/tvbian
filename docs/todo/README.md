@@ -69,10 +69,11 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
      decoder fixes") and the repair of `rk35xx-next2`'s decoder hang (`rk35xx-mainline.md`, High).
      Both are optional kernels, the hang is in the released one too: neither holds the push.
 
-  The owner's to decide, none answered on 2026-12-25:
+  The owner's to decide; the first is answered, the others are open (2026-12-25):
 
-  1. **The `Held:` lines.** Nine recipes keep the desktop, the browser, Mesa, the VA driver and
-     Sunshine out of a plan. Unlifted, a push ships half the bundle.
+  1. **The `Held:` lines** stay until the owner has tested the bundle end to end, by hand, and says
+     so. Nine recipes keep the desktop, the browser, Mesa, the VA driver and Sunshine out of a plan;
+     unlifted, a push ships half the bundle.
   2. **The kernels of the build's minute**: pinned to the tested versions for this release, or
      whatever kernel.org's newest is then.
   3. **Sunshine**, in or out.
@@ -515,7 +516,7 @@ again from `main`.
 
 ### The push day
 
-1. The blocker closed, and the owner's four decisions.
+1. The blockers closed, the owner's own test of the bundle passed, and the open decisions.
 2. Lift the lines: delete `Held:` in the recipes of `chromium-gles2`, `labwc`, `libliftoff`,
    `wlroots`, `tvb-desktop`, `whitesur`, `mesa`, `tvb-va-driver` and, if it goes, `sunshine`. Ready
    as `build/tmp/desktop/regress/lift-held.patch`, its message in `lift-held.msg`; it applied on
