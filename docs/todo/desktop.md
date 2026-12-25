@@ -172,12 +172,14 @@ The order to a desk worth announcing, each step done before the next:
       2026-12-25). Two of thirteen other plays never got it. Unknown whether the network, Chromium's
       network process or the page's script is late. Next: the requests' own times beside the
       appends.
-- [ ] **4K60 on a 4K screen on the H313** (High): on a 3840x2160 screen at 60 Hz the desktop alone
-      leaves the decoder 39 HEVC pictures a second, 64 on a 1080p one, so a 4K60 film cannot keep
-      its rate in mpv either. Chromium shows 5.3 to 9.3 of 60 with the video full width, in AFBC on
-      its plane, and 3.6 to 6.8 in the watch page, linear, with 60 underruns a second (6.18.71, a
-      synthetic EDID, 2026-12-25). Next: the same with the desktop's plane off, 2 GB/s of the
-      memory's traffic by its size, and with the display at 4K30.
+- [ ] **4K60 in the browser and in a window on a 4K screen on the H313** (High): on a 3840x2160
+      screen at 60 Hz mpv plays 4K60 full screen without a drop once it runs, in HEVC and VP9, 8 and
+      10 bits; in a window it drops 303 of 477, and Chromium shows 12 to 18 of 60 with the video as
+      wide as the screen (6.18.71, a synthetic EDID, 2026-12-25). The memory runs out: a 3840x2160
+      desktop plane takes the decoder from 83 HEVC pictures a second to 52, a 1920x1080 one scaled
+      up by its plane to 76. Under mpv labwc takes the desktop's plane off; Chromium's page stays
+      above its video, transparent. Next: the display at 30 Hz, stock's clocks and its desktop's
+      size, then which plane can go.
 - [ ] **A stream of open groups plays through Chromium's buffer on a 2 GB box** (Low): there
       Chromium holds about 30 MB of a page's streamed video and refuses more. A refusal at a key
       frame of an open group loses the three pictures shown before it, at 30 a second a hole of 0.1
