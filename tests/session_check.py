@@ -36,7 +36,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import NamedTuple
 
-from covered_window import unanswered
+from covered_window import unanswered, withheld
 from screencopy import Capture, Colour, Refused, capture
 
 DEBS = Path("/out/debs")
@@ -142,7 +142,9 @@ QUADRANT_COLOURS: dict[Colour, tuple[float, float]] = {
 BLACK: Colour = (0, 0, 0)
 # a writeback may give full or limited range, a screen of any size scaled: still far from another's
 COLOUR_TOLERANCE = 60
-PICTURE_SCALES = ("1", "1.5")
+LIST_SCREENS = ["wlr-randr", "--json"]
+PIXEL_FOR_PIXEL = "1"
+PICTURE_SCALES = (PIXEL_FOR_PIXEL, "1.5")
 WINDOWED, FULL_SCREEN = "--autofit=50%", "--fs"
 COVER_COLOUR: Colour = (255, 0, 255)
 COVER = ["fuzzel", "--dmenu", "--width=8", "--lines=3", "--prompt= ", "--background=ff00ffff"]
@@ -568,7 +570,7 @@ def scale_outputs() -> ModuleType:
 
 
 def live_scale(live: Live) -> Line:
-    rc, listing = live.run(["wlr-randr", "--json"])
+    rc, listing = live.run(LIST_SCREENS)
     if rc != 0:
         return "live.scale", f"failed: {last_line(listing)}"
     rule = scale_outputs()
@@ -1082,6 +1084,22 @@ def ordinary_beside_a_refused(live: Live, clip: Path) -> Line:
     return key, f"{'pass' if shown.compressed else 'failed'}: {shown}"
 
 
+@contextmanager
+def rescaling(live: Live) -> Iterator[Callable[[str], None]]:
+    """Sets the screens' scale, back to each one's own in the end."""
+    own = {head["name"]: str(head["scale"]) for head in json.loads(live.run(LIST_SCREENS)[1])}
+
+    def rescale(scales: dict[str, str]) -> None:
+        for name, scale in scales.items():
+            live.run(["wlr-randr", "--output", name, "--scale", scale])
+        time.sleep(PICTURE_SETTLE_S)
+
+    try:
+        yield lambda scale: rescale(dict.fromkeys(own, scale))
+    finally:
+        rescale(own)
+
+
 def live_picture(live: Live, clips: Path) -> Iterator[Line]:
     """A video on a display plane, as the display blends it with the desktop: read by its writeback,
     since a flip or a frame counted says nothing of what is seen."""
@@ -1099,14 +1117,11 @@ def live_picture(live: Live, clips: Path) -> Iterator[Line]:
     except Refused as sizes:
         yield key, f"skipped: the writeback takes none of {sizes}"
         return
-    head = json.loads(live.run(["wlr-randr", "--json"])[1])[0]
-    rescale = ["wlr-randr", "--output", head["name"], "--scale"]
-    try:
+    with rescaling(live) as rescale:
         for scale in PICTURE_SCALES:
-            live.run([*rescale, scale])
-            time.sleep(PICTURE_SETTLE_S)
+            rescale(scale)
             yield from mpv_pictures(live, clips / QUADRANTS, scale)
-            if scale == PICTURE_SCALES[0]:
+            if scale == PIXEL_FOR_PIXEL:
                 yield ramp_picture(live, clips / RAMP)
                 yield from lines_pictures(live, clips)
                 yield from browser_pictures(live, clips / QUADRANTS)
@@ -1125,8 +1140,6 @@ def live_picture(live: Live, clips: Path) -> Iterator[Line]:
                         f"live.picture.4k.{name}",
                         DRAWN_4K_WITHIN_S,
                     )
-    finally:
-        live.run([*rescale, str(head["scale"])])
 
 
 def dma_bufs() -> int:
@@ -1158,6 +1171,18 @@ def live_covered_window(live: Live) -> Line:
     missed = unanswered(live.display, PICTURE_SETTLE_S, WINDOW_COMMITS)
     asked = f"{WINDOW_COMMITS} commits of the window alone"
     return key, f"failed: {missed} of {asked} unanswered" if missed else f"pass: {asked} answered"
+
+
+def live_barred_window(live: Live) -> Line:
+    """A page changed only beneath its film gets back each picture it replaced."""
+    key = "live.barred-window"
+    if not live.forces_planes:
+        return key, "skipped: this session puts no video on a plane"
+    with rescaling(live) as rescale:
+        rescale(PIXEL_FOR_PIXEL)
+        kept, shown = withheld(live.display, PICTURE_SETTLE_S, WINDOW_COMMITS)
+    asked = f"{WINDOW_COMMITS} pictures of the page, {'on a plane' if shown else 'copied'}"
+    return key, f"failed: {kept} kept of {asked}" if kept else f"pass: back came {asked}"
 
 
 def live_gstreamer(live: Live, clip: Path) -> Line:
@@ -1317,6 +1342,7 @@ def live_checks(clips: Path) -> Iterator[Line]:
     yield live_idle(live)
     yield live_sound(live)
     yield live_covered_window(live)
+    yield live_barred_window(live)
     yield from live_picture(live, clips)
     for name in BROWSER_CLIPS:
         yield browser_buffers(live, clips / f"{name}.mp4")

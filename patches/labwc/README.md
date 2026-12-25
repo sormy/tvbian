@@ -18,6 +18,7 @@ H96 Max M2 Plus. `packages/desktop/labwc` rebuilds Debian's `labwc` with it.
 | `0009` | a popup goes before the window it belongs to                      | upstream, `30248e1ba3`; the 0.8 branch, #2958 |
 | `0010` | a refused commit costs one frame, not the screen                  | not sent                                      |
 | `0011` | P010 listed in the AFBC layouts a plane takes                     | not sent                                      |
+| `0012` | `0005` beside a film's bars, too, and with the video on top       | not sent                                      |
 
 It needs wlroots' libliftoff interface, `WLR_DRM_FORCE_LIBLIFTOFF=1`, the only DRM interface that
 takes output layers, and on the RK3528 a plane search with time to finish (`patches/wlroots`).
@@ -95,8 +96,8 @@ a picture that is the page's buffer already. Where that buffer is the output pix
 video fills what it leaves translucent and nothing lies over it, labwc commits it in the
 composition's place. YouTube at 2160p60 with its ambient light, full screen on the M2 Plus at
 1920x1080, then shows 53 to 58 of 60 where the copy leaves 26 to 42; at 3840x2160 it stays at 5 to
-17, short of memory (6.1.172, 2026-12-23). A menu, a notification, the lock screen, a drawn cursor
-or a video that leaves bars brings the composition back. The H313 does not take this path yet.
+17, short of memory (6.1.172, 2026-12-23). A menu, a notification, the lock screen or a drawn cursor
+brings the composition back. The H313 does not take this path yet.
 
 `0006`: a full-screen video on a plane hides the composition, which the display still reads each
 refresh. On the M20 that takes a 4K60 NV12 video from 60 frames a second to 49. Where nothing lies
@@ -139,3 +140,10 @@ lasts costs 54 tries a second and no more CPU than the video did, 11 % of a core
 no P010 leaves it out, as the Mali-450. Its 10-bit videos were then drawn, which that GPU cannot
 either: 58 decoded a second and nothing on the plane (3518D, 6.1.172, 2026-12-24). P010 is listed
 with the AFBC layouts in which a plane takes `YUV420_10BIT`, and only where the GPU lists none.
+
+`0012`: the page's own buffer is shown where the film leaves bars as well, and where the browser
+puts the video over its page. What the page may let through must be black beneath it; Chromium's
+window there is one clear pixel declared opaque, under which the scene draws nothing. Beside a glow
+that fades in the bars, a 2.4:1 film at 60 on a 1920x1080 screen goes from 40 of 60 to 53, with
+`chromium-gles2`'s 19 to 59 (the M2 Plus, 6.1.172, 2026-12-25). Where the scale does not divide the
+screen's size, as 1504 lines at 1.5, the page is not the output pixel for pixel and is copied still.
