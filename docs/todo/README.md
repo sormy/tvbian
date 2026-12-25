@@ -47,7 +47,7 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
   | `tvb-va-driver`          | `622028fc`, MPP's part | 3518D, M2 Plus                               |
   | `chromium-gles2`         | `245e6254`             | M2 Plus, H313, M20; the 3518D an older one   |
   | kernel `rk35xx` 6.1.172  | `e39baa24`             | 3518D, M2 Plus                               |
-  | kernel `meson64` 6.18.71 | `9408ad26`             | M20; to be replaced                          |
+  | kernel `meson64` 6.18.71 | `324c2236`             | M20; its regression to run                   |
   | kernel `sunxi64` 6.18.71 | `c0fe92d1`             | H313                                         |
 
   The boxes are the 3518D, the M2 Plus, the H313 and the M20. Each has booted its kernel by U-Boot.
