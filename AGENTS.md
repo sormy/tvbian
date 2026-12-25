@@ -329,8 +329,8 @@ on a box, and say when it's free. A box vanishing mid-run looks like a hang to t
   structure a module shares crashes that module and hangs the reboot (a field added to
   `struct serdev_device_driver` oopsed `hci_uart`): keep such a module out of every run compared by
   `module_blacklist=<module>`, or install the build's modules.
-- **kexec doesn't test a boot through U-Boot.** Boot a new kernel through U-Boot once on a box with
-  serial attached, before any other box does.
+- **kexec doesn't test a boot through U-Boot.** Boot a new kernel through U-Boot once on one box, by
+  `boot_once.py`, before any other box does. Serial helps to debug a hang; it isn't required.
 - **A kernel line comes up on one board first**, every bring-up phase, before a risky change reaches
   its siblings.
 - **Installing a kernel moves the menu default to it.** Point `default` in `extlinux.conf` back at
