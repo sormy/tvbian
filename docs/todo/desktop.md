@@ -531,14 +531,14 @@ decoder driver or in the VA driver.
       and that Chromium was patched to `chromium-gles2` 11 alone, so not 15, which spares full
       screen what the video hides. Next: a quiet play with the day's packages, by thread and by GPU
       job, against a bare page with the same clip.
-- [ ] **HEVC and VP9 by V4L2 in the M20's Chromium as fast as on 2026-12-18** (Medium): 6.18.71 with
-      `0122`, one play each, 2026-12-24. HEVC 1080p60 shows 47.3 a second in 8 bits and 51.8 in 10,
-      VP9 50.6 and 52.7; "hard" 4K60 clips show 8.6 and 7.5 in HEVC, 28 decoded, and 13.1 in VP9, 37
-      decoded. The CPU takes 245 to 338 % of 400. On 2026-12-18, on 6.18.68 by `browser.py`, both
-      codecs showed 59.2 to 60.0 at 1080p60 and 16.8 to 40.9 at 4K60, 47 to 59.8 decoded; another
-      harness and other clips, so how much is lost is not known. Cause unknown; 2 or 8 input buffers
-      made no clear difference to VP9 at 1080p60. Next: today's clips by `browser.py`, the busiest
-      threads and `perf`, whether the video is on a plane, and the engine alone on the hard clips.
+- [ ] **HEVC and VP9 by V4L2 in the M20's Chromium at their rate** (Medium): at 1080p60 not known to
+      fall short, at 4K60 it did. On 2026-12-18, on 6.18.68 by `browser.py`, both codecs showed 59.2
+      to 60.0 at 1080p60 and 16.8 to 40.9 at 4K60, 47 to 59.8 decoded. The figures of 2026-12-24 on
+      6.18.71, 47 to 53 at 1080p60 and 8 to 13 with "hard" 4K60 clips, are no measure: `ssh` logins
+      every 3 to 6 s took CPU from the plays, the test page drops H.264 1080p60 too, and the SoC
+      stood at 80 to 82 °C, past its 75 °C trip. The video was on the overlay plane at 1080p60.
+      Next: both codecs by `browser.py` undisturbed, with the CPU's clock and temperature; if 4K60
+      falls short again, the busiest threads, `perf`, and the engine alone on the same clips.
 - [ ] **Chromium's 4K60 on the M20 in the decoder's own compression** (Medium): `TVB_VA_AFBC` asks
       for Arm's layouts alone, so Chromium gets linear NV12 there, which showed 49 of 60 at best in
       mpv beside the composition; mpv in FBC drops none. By reading, 2026-12-23.
