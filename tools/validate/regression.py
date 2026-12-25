@@ -1027,14 +1027,19 @@ def first_line(path: Path) -> str:
     return path.read_text().split("\n", 1)[0] if path.exists() else ""
 
 
+def kernel_line(kernel: str) -> str:
+    """A kernel's name without its patch level: 6.18-tvb-sunxi64 for every 6.18.x of the family."""
+    return re.sub(r"^(\d+\.\d+)\.\d+", r"\1", kernel)
+
+
 def last_run(board: str, kernel: str, before: Path) -> Path | None:
-    """The board's newest earlier results for this kernel."""
-    found = sorted(
+    """The board's newest earlier results for a kernel of this line."""
+    found = [
         p.parent
-        for p in RESULTS.glob(f"*/{board}/{kernel}/system.txt")
-        if p.parents[2].name < before.name
-    )
-    return found[-1] if found else None
+        for p in RESULTS.glob(f"*/{board}/*/system.txt")
+        if p.parents[2].name < before.name and kernel_line(p.parent.name) == kernel_line(kernel)
+    ]
+    return max(found, key=lambda p: (p.parents[1].name, release_order(p)), default=None)
 
 
 def step_seconds(log: Path, kernel: str) -> list[tuple[str, int]]:

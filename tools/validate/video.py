@@ -2869,7 +2869,7 @@ def cmd_report(args):
     head, cases = load(args.run)
     print(f"{head['engine']} on {head['kernel']}, {head['ffmpeg']}\n")
     for suite in ("decode", "scale", "encode"):
-        rows = [c for c in cases if c["suite"] == suite]
+        rows = [c for c in cases if c["suite"] == suite and c["verdict"] != "skipped"]
         if not rows:
             continue
         useful = "Beats the CPU" if suite == "encode" else f"At {PLAYABLE_FPS} fps"

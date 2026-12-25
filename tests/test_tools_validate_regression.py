@@ -552,6 +552,35 @@ class ResultsTest(unittest.TestCase):
         self.assertEqual([r["codec"] for r in video_records(self.dir)], ["h264"])
 
 
+class LastRun(unittest.TestCase):
+    """The run a report compares with: the newest earlier one of the same kernel line."""
+
+    def test_the_line_not_the_patch_level(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            results = Path(tmp)
+            for run in (
+                "2026-11-15/box/6.18.63-tvb-sunxi64",
+                "2026-12-19-1750/box/6.18.69-tvb-sunxi64",
+                "2026-12-19-1750/box/7.3.10-tvb-sunxi64",
+                "2026-12-20/other/6.18.70-tvb-sunxi64",
+                "2026-12-25/box/6.18.71-tvb-sunxi64",
+            ):
+                (results / run).mkdir(parents=True)
+                (results / run / "system.txt").touch()
+            now = results / "2026-12-25"
+            cases = {
+                "6.18.71-tvb-sunxi64": "2026-12-19-1750/box/6.18.69-tvb-sunxi64",
+                "7.3.11-tvb-sunxi64": "2026-12-19-1750/box/7.3.10-tvb-sunxi64",
+                "7.3.11-tvb-sunxi64-next2": None,
+                "6.1.172-tvb-sunxi64": None,
+            }
+            with mock.patch.object(regression, "RESULTS", results):
+                for kernel, expected in cases.items():
+                    with self.subTest(kernel):
+                        found = regression.last_run("box", kernel, now)
+                        self.assertEqual(found, results / expected if expected else None)
+
+
 def results_tar(first: str) -> bytes:
     """A box's results as fetch receives them: a run log and its done marker."""
     buffer = io.BytesIO()
