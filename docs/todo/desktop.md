@@ -417,6 +417,10 @@ decoder driver or in the VA driver.
 - [ ] **Chromium's own settings in a package of their own**: `--disable-quic`, a browser policy, out
       of `tvb-va-driver`'s Chromium file into a `chromium-prefs` package.
 - [ ] **The patched Chromium as a desk browser**: `chromium-gles2` out of held.
+- [ ] **`chromium-gles2` installs in seconds** (Low): its postinst patches Debian's binary on the
+      box, about 5 minutes on the H313 (2026-12-25), one core full and 0.97 of its 2 GB taken, and
+      again at each of Debian's Chromium updates, while `apt` says nothing. Next: what `patch.py`
+      spends it on, by `cProfile` on the host, and the time and memory on each box.
 - [ ] **Consider renaming `chromium-gles2` to `chromium-tvb-prefs`**: it carries flags and settings
       for Chromium on a TV box as much as its GLES 2 patches.
 - [ ] **Each of `chromium-gles2`'s binary patches with its source form**: patches 1, 2 and 4 to 7
