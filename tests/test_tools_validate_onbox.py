@@ -195,6 +195,7 @@ class OnboxTest(unittest.TestCase):
             mock.patch.object(onbox.os, "uname", return_value=running),
             mock.patch.object(onbox, "boot_id", return_value="boot-a"),
             mock.patch.object(onbox, "reboot"),
+            mock.patch.object(onbox, "taint", return_value=0),
             mock.patch.object(onbox.subprocess, "run"),
         ):
             onbox.step()
@@ -254,6 +255,33 @@ class CmaPeakTest(unittest.TestCase):
             self.assertEqual(cma.peak, 2048)
 
 
+class TaintTest(unittest.TestCase):
+    WARNED = 1 << 9
+
+    def ran(self, *values: int) -> str:
+        with tempfile.TemporaryDirectory() as tmp:
+            with (
+                mock.patch.object(onbox, "RESULTS", Path(tmp)),
+                mock.patch.object(onbox, "CMA", Path(tmp) / "cma"),
+                mock.patch.object(onbox, "taint", side_effect=values),
+            ):
+                onbox.run(onbox.Step("video", ["true"], 10), Path(tmp) / "k")
+            return (Path(tmp) / "k" / "video.txt").read_text()
+
+    def test_a_warning_in_a_step_fails_it(self) -> None:
+        self.assertIn("FAIL kernel.tainted: video added 512", self.ran(0, self.WARNED))
+
+    def test_a_warning_before_the_step_is_not_its_failure(self) -> None:
+        self.assertNotIn("FAIL", self.ran(self.WARNED, self.WARNED))
+
+    def test_our_own_modules_are_no_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tainted = Path(tmp) / "tainted"
+            tainted.write_text(f"{onbox.TAINT_BY_DESIGN | self.WARNED}\n")
+            with mock.patch.object(onbox, "TAINTED", tainted):
+                self.assertEqual(onbox.taint(), self.WARNED)
+
+
 class EngineSlotTest(unittest.TestCase):
     def test_a_step_s_engine_word_is_the_running_kernel_s(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -262,6 +290,7 @@ class EngineSlotTest(unittest.TestCase):
             with (
                 mock.patch.object(onbox, "RESULTS", Path(tmp)),
                 mock.patch.object(onbox, "CMA", Path(tmp) / "cma"),
+                mock.patch.object(onbox, "taint", return_value=0),
             ):
                 onbox.run(step, out, "rkvdec")
             self.assertIn("--engine rkvdec", (out / "video.txt").read_text())

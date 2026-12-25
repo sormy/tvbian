@@ -25,6 +25,7 @@ import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from box import TAINT_OOT, TAINT_STAGING, TAINT_UNSIGNED
 from results import Known, crash, skipped
 
 HERE = Path(__file__).resolve().parent
@@ -43,6 +44,8 @@ WDIOC_SETTIMEOUT = 0xC0045706
 WATCHDOG_TEST_S = 10  # the unpinged watchdog's timeout: systemd's 80 s proves nothing more
 CMA = Path("/sys/kernel/debug/cma")
 CMA_SAMPLE_S = 0.05  # a decoder holds a frame's buffers longer than this
+TAINTED = Path("/proc/sys/kernel/tainted")
+TAINT_BY_DESIGN = TAINT_STAGING | TAINT_OOT | TAINT_UNSIGNED
 CMA_HEADROOM = 0.9  # a step's peak share of the pool: a seek or a resolution change needs the rest
 
 
@@ -185,6 +188,12 @@ def record(out: Path, name: str, lines: list[str]) -> None:
         f.write("\n".join(lines) + "\n")
 
 
+def taint() -> int:
+    """What went wrong in the kernel since its boot, as its taint tells: a warning, an oops, a bad
+    page, a lockup; less the module kinds we ship by design."""
+    return int(TAINTED.read_text()) & ~TAINT_BY_DESIGN
+
+
 class CmaPeak:
     """The CMA pools' peak allocation while a step runs, sampled. debugfs counts what cma_alloc
     handed out, unlike CmaFree, which movable pages borrowing the pool also lower."""
@@ -229,6 +238,7 @@ def run(step: Step, out: Path, engine: str = "") -> None:
     ENGINE_SLOT the running kernel's video engine."""
     out.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
+    before = taint()
     with (out / f"{step.name}.txt").open("w") as f, CmaPeak() as cma:
         command = [engine if word == ENGINE_SLOT else word for word in step.command]
         process = subprocess.Popen(
@@ -242,6 +252,8 @@ def run(step: Step, out: Path, engine: str = "") -> None:
             status = f"KILLED past {step.seconds} s"
             f.write(f"FAIL {step.name}: {status}\n")
         f.write("".join(f"{line}\n" for line in cma.lines(step.name)))
+        if added := taint() & ~before:
+            f.write(f"FAIL kernel.tainted: {step.name} added {added}, its cause is in dmesg\n")
         f.write(f"exit {status}\n")
     log(f"{out.name}: {step.name} exit {status}, {time.monotonic() - started:.0f} s")
 
