@@ -21,7 +21,9 @@ runs its formatters, linters and tests.
    `patches/<upstream>/<source>/` otherwise, one copy a patch, a series line in every kernel of the
    family that has the code, backported to the 6.x kernels. A patch not taken gets an entry in
    `patches/declined.toml` with its reason: `report` never offers it again, and prints an entry gone
-   stale, its patch dropped by every source or merged upstream since.
+   stale, its patch dropped by every source or merged upstream since. A file that holds a series is
+   judged by every mail's subject, so one folded from several keeps each mail's `Subject:` line, and
+   a mail left out is declined by its own subject.
 
 ## Sources
 
@@ -31,11 +33,11 @@ those whose subject its `base` lacks, exported one patch a commit. ophub's trees
 Rockchip vendor tree are of that kind. A source's `family = "all"` is sorted by the files each patch
 touches.
 
-| Column   | Holds                                                                                                                                                                                                                                                |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `status` | `ours` when `patches/` carries it by subject or added lines; `upstream` when mainline has its subject, a distribution's mark taken off; `in-tree` when a `check` found our tree has it; `declined` when `patches/declined.toml` names it; else `new` |
-| `family` | `rockchip`, `amlogic`, `allwinner`, or `kernel` when it touches none                                                                                                                                                                                 |
-| `line`   | the source's kernel line: `6.18`, `7.3`, `mainline`, `vendor-6.1`                                                                                                                                                                                    |
-| `kind`   | `board-dts`, `soc-dtsi`, `bindings`, or the driver area it touches                                                                                                                                                                                   |
-| `origin` | every source that carries it, the first with its path                                                                                                                                                                                                |
-| `key`    | a hash of the lines it adds, the same patch's key in every source                                                                                                                                                                                    |
+| Column   | Holds                                                                                                                                                                                                                                                               |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `status` | `ours` when `patches/` carries it by added lines or every mail's subject; `upstream` when mainline has every subject, a distribution's mark taken off; `in-tree` when a `check` found our tree has it; `declined` when `patches/declined.toml` names it; else `new` |
+| `family` | `rockchip`, `amlogic`, `allwinner`, or `kernel` when it touches none                                                                                                                                                                                                |
+| `line`   | the source's kernel line: `6.18`, `7.3`, `mainline`, `vendor-6.1`                                                                                                                                                                                                   |
+| `kind`   | `board-dts`, `soc-dtsi`, `bindings`, or the driver area it touches                                                                                                                                                                                                  |
+| `origin` | every source that carries it, the first with its path                                                                                                                                                                                                               |
+| `key`    | a hash of the lines it adds, the same patch's key in every source                                                                                                                                                                                                   |

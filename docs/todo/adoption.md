@@ -19,9 +19,16 @@ two regressions, both traced: LibreELEC's `0137` (declined) and FFmpeg's deinter
 
 ## Low
 
-- [ ] **`patch-sweep check` takes a newer version of a multi-mail patch for the one we carry**: it
-      matches a patch by its first subject, and `rk3576-npu-v18` opens with the same mail as our
-      v14, so it was never compared. Compare every mail's subject, or the patch's body.
+- [ ] **Mails of a series we carry only in part**, unseen until `patch-sweep` compared every mail
+      (2026-12-25), after the release's push. Armbian's: the TM16xx SPI ids for `fd628` and three
+      more, without which udev never loads the driver on such a box; the T95Z Plus's blue remote;
+      `rkvdec`'s stride aligned to 64 bytes, to be measured first (ours aligns the width alone, so a
+      10-bit stride is a multiple of 80); its 6.18 VP9 frame limits; the E24C's two `dwmac-rk`
+      delay-line patches; the RK3588 AV1 decoder's IOMMU context restored before each frame, in
+      neither mainline nor next2, where two AV1 streams at once may mix.
+
+- [ ] **The HDMI 2.0 scrambling patch names each mail it holds**, after the release's push: it folds
+      Armbian's 34 and keeps one `Subject:`, so `patch-sweep` offers the series as new.
 
 - [ ] **ophub's two Rockchip vendor trees, first swept 2026-12-22**: 1,338 commits on
       `rockchip-linux/kernel` `develop-6.1` and `develop-6.12`, the base our vendor kernels build

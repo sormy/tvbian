@@ -90,6 +90,7 @@ class Patch:
     subject: str
     files: tuple[str, ...]
     key: str
+    mails: tuple[str, ...] = ()  # every mail's subject, where a file carries a series
 
 
 @dataclass(frozen=True)
@@ -145,29 +146,35 @@ class Known:
 
 
 def status_of(patch: Patch, known: Known) -> str:
-    """ours where we carry it, upstream where mainline has it, in-tree where a check found our tree
-    has it, declined where we chose not to, else new."""
-    if patch.key in known.keys or norm(patch.subject) in known.subjects:
+    """ours where we carry its added lines, or some of its mails and the rest is upstream or
+    declined; upstream where mainline has every mail; in-tree where a check found our tree has it;
+    declined where we chose not to; else new."""
+    mails = patch.mails or (patch.subject,)
+    others = [bare_subject(mail) for mail in mails if norm(mail) not in known.subjects]
+    settled = known.mainline | known.declined
+    if patch.key in known.keys or (len(others) < len(mails) and settled.issuperset(others)):
         return "ours"
-    bare = bare_subject(patch.subject)
-    if bare in known.mainline:
+    if known.mainline.issuperset(others):
         return "upstream"
     if patch.key in known.in_tree:
         return "in-tree"
-    return "declined" if bare in known.declined else "new"
+    return "declined" if bare_subject(patch.subject) in known.declined else "new"
 
 
-def stale(declined: list[Declined], rows: list[Row]) -> list[tuple[Declined, str]]:
-    """Each declined entry no longer needed: no source carries it, or it is ours or upstream now."""
+def stale(
+    declined: list[Declined], rows: list[Row], later_mails: set[str]
+) -> list[tuple[Declined, str]]:
+    """Each declined entry no longer needed: no source carries it, as a patch of its own or as a
+    later mail of one, or it is ours or upstream now."""
     statuses: dict[str, set[str]] = {}
     for row in rows:
         statuses.setdefault(bare_subject(row.subject), set()).add(row.status)
     found: list[tuple[Declined, str]] = []
     for entry in declined:
         status = statuses.get(bare_subject(entry["subject"]), set())
-        if not status:
+        if not status and bare_subject(entry["subject"]) not in later_mails:
             found.append((entry, "no source carries it"))
-        elif "declined" not in status:
+        elif status and "declined" not in status:
             found.append((entry, f"it is {'/'.join(sorted(status))} now"))
     return found
 
@@ -179,13 +186,16 @@ def added_lines_key(text: str) -> str:
     return hashlib.sha1(body.encode()).hexdigest()[:KEY_LENGTH]
 
 
+def subjects_of(text: str) -> tuple[str, ...]:
+    """Each mail's subject in a patch, its MIME-encoded words decoded."""
+    joined = (re.sub(r"\s+", " ", found).strip() for found in SUBJECT.findall(text))
+    return tuple(str(make_header(decode_header(subject))) for subject in joined)
+
+
 def subject_of(text: str, fallback: str) -> str:
-    """A patch's subject, its MIME-encoded words decoded, as a mail header may carry them."""
-    found = SUBJECT.search(text)
-    if not found:
-        return fallback
-    joined = re.sub(r"\s+", " ", found.group(1)).strip()
-    return str(make_header(decode_header(joined)))
+    """A patch's first subject, or fallback where it has none."""
+    subjects = subjects_of(text)
+    return subjects[0] if subjects else fallback
 
 
 def kind_of(files: tuple[str, ...]) -> str:
@@ -369,7 +379,9 @@ class Sweep:
             if path.relative_to(self.ours).as_posix() not in used:
                 continue
             text = path.read_text(errors="replace")
-            subjects |= {norm(subject_of(text, "")), norm(re.sub(r"^\d+-", "", path.stem))}
+            subjects |= {norm(s) for s in subjects_of(text)} | {
+                norm(re.sub(r"^\d+-", "", path.stem))
+            }
             keys.add(added_lines_key(text))
         return subjects - {""}, keys - {added_lines_key("")}
 
@@ -380,7 +392,9 @@ class Sweep:
         refused = {bare_subject(entry["subject"]) for entry in declined}
         known = Known(subjects, keys, mainline, refused, self.in_tree())
         rows: dict[str, Row] = {}
+        later_mails: set[str] = set()
         for patch in self.candidates():
+            later_mails |= {bare_subject(mail) for mail in patch.mails[1:]}
             if patch.key in rows:
                 first = rows[patch.key]
                 rows[patch.key] = replace(first, origin=f"{first.origin},{patch.origin}")
@@ -406,7 +420,7 @@ class Sweep:
         for (family, status), count in sorted(summary.items()):
             print(f"{family:10} {status:5} {count}")
         print(f"new since the last report: {len(fresh)}")
-        for entry, why in stale(declined, list(rows.values())):
+        for entry, why in stale(declined, list(rows.values()), later_mails):
             print(f"stale in {self.declined_file}: {entry['subject']}: {why}")
 
     def carried_report(self) -> None:
@@ -461,8 +475,9 @@ def patch_of(origin: str, path: Path, entry: PathEntry | CommitEntry) -> Patch:
     text = path.read_text(errors="replace")
     files = tuple(sorted(set(TARGET.findall(text))))
     family = family_of(files, entry["family"])
-    subject = subject_of(text, path.stem)
-    return Patch(origin, path, family, entry["line"], subject, files, added_lines_key(text))
+    mails = subjects_of(text)
+    subject = mails[0] if mails else path.stem
+    return Patch(origin, path, family, entry["line"], subject, files, added_lines_key(text), mails)
 
 
 def dts_files(origin: str, folder: Path, entry: PathEntry) -> list[Patch]:

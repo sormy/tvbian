@@ -40,6 +40,16 @@ class Subject(unittest.TestCase):
         text = "Subject: =?UTF-8?q?tm16xx=20driver=20from=20Jean-Fran=C3=A7ois?=\n"
         self.assertEqual(sweep.subject_of(text, "x"), "tm16xx driver from Jean-François")
 
+    def test_every_mail_of_a_series(self) -> None:
+        series = PATCH + PATCH.replace("drm/lima: flush the L2 cache", "drm/lima: a second mail")
+        self.assertEqual(
+            sweep.subjects_of(series),
+            (
+                "drm/lima: flush the L2 cache after growing the heap",
+                "drm/lima: a second mail after growing the heap",
+            ),
+        )
+
     def test_falls_back_to_the_name(self) -> None:
         self.assertEqual(sweep.subject_of("no header", "file-name"), "file-name")
 
@@ -77,6 +87,30 @@ class Upstream(unittest.TestCase):
                 status = sweep.status_of(patch, known)
                 self.assertEqual(status, expected)
 
+    def test_a_series_is_judged_by_every_mail(self) -> None:
+        carried, merged, refused, unseen = "a: carried", "a: merged", "a: refused", "a: unseen"
+        known = sweep.Known(
+            {sweep.norm(carried)},
+            set(),
+            {sweep.bare_subject(merged)},
+            {sweep.bare_subject(refused)},
+            set(),
+        )
+        cases = [
+            ((carried, carried), "ours"),
+            ((carried, merged, refused), "ours"),
+            ((carried, unseen), "new"),
+            ((merged, merged), "upstream"),
+            ((merged, unseen), "new"),
+            ((refused, unseen), "declined"),
+        ]
+        for mails, expected in cases:
+            with self.subTest(mails=mails):
+                patch = sweep.Patch(
+                    "src", Path("x.patch"), "rockchip", "7.3", mails[0], (), "k", mails
+                )
+                self.assertEqual(sweep.status_of(patch, known), expected)
+
     def test_stale_declined_entries(self) -> None:
         def row(subject: str, status: str) -> sweep.Row:
             return sweep.Row(status, "rockchip", "7.3", "x", subject, "src", "", subject)
@@ -86,8 +120,10 @@ class Upstream(unittest.TestCase):
             {"subject": "drm: still declined", "reason": "r"},
             {"subject": "drm: merged since", "reason": "r"},
             {"subject": "drm: gone from every source", "reason": "r"},
+            {"subject": "drm: a later mail", "reason": "r"},
         ]
-        found = {entry["subject"]: why for entry, why in sweep.stale(declined, rows)}
+        later = {sweep.bare_subject("drm: a later mail")}
+        found = {entry["subject"]: why for entry, why in sweep.stale(declined, rows, later)}
         self.assertEqual(
             found,
             {

@@ -67,6 +67,14 @@ subject = "rockchip64-7.3: rk3528: add thermal driver"
 reason = "next2 carries our own RK3528 thermal driver (tvbian/rockchip/thermal-rk3528)"
 
 [[declined]]
+subject = "thermal/drivers/rockchip: Support RK3528 SoC in the thermal driver"
+reason = "a later mail of rk3528-thermal; next2 carries our own driver and node (tvbian/rockchip/thermal-rk3528)"
+
+[[declined]]
+subject = "arm64: dts: rockchip: Add TSADC node and thermal zones for RK3528"
+reason = "a later mail of rk3528-thermal; next2 carries our own driver and node (tvbian/rockchip/thermal-rk3528)"
+
+[[declined]]
 subject = "mmc: dw_mmc-rockchip: add v2 tuning support"
 reason = "Armbian's 6.18 backport: 7.3's dw_mmc-rockchip has the v2 tuning"
 
@@ -85,22 +93,6 @@ reason = "7.3 has the color format property, attached in dw_hdmi_qp-rockchip"
 [[declined]]
 subject = "FROMLIST(v7): arm64: dts: rockchip: Add cd-gpios for sdmmc for Radxa ROCK 5C"
 reason = "7.3's rk3588s-rock-5c.dts has the sdmmc cd-gpios"
-
-[[declined]]
-subject = "mfd: Add Rockchip mfpwm driver"
-reason = "Armbian's 6.18 copy of the PWMv4 series; next2 carries v5 from its 7.3 line (rk3576-pwm-v5-with-fix-for-v7.2)"
-
-[[declined]]
-subject = "pwm: Add rockchip PWMv4 driver"
-reason = "Armbian's 6.18 copy of the PWMv4 series; next2 carries v5 from its 7.3 line (rk3576-pwm-v5-with-fix-for-v7.2)"
-
-[[declined]]
-subject = "counter: Add rockchip-pwm-capture driver"
-reason = "Armbian's 6.18 copy of the PWMv4 series; next2 carries v5 from its 7.3 line (rk3576-pwm-v5-with-fix-for-v7.2)"
-
-[[declined]]
-subject = "arm64: dts: rockchip: add PWM nodes to RK3576 SoC dtsi"
-reason = "Armbian's 6.18 copy of the PWMv4 series; next2 carries v5 from its 7.3 line (rk3576-pwm-v5-with-fix-for-v7.2)"
 
 [[declined]]
 subject = "FROMLIST(v3): media: rkvdec: Add RK3288 variant"
