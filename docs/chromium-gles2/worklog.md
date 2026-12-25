@@ -1318,3 +1318,17 @@ jobs from the kernel's own events.
   with it. Its first page had no helper pass and passed on both.
 - The GPU's faults in those hours: a page fault as a Chromium is ended, six times, which
   `drm-lima-end-a-context-s-PP-queue-before-its-GP-queue` ends; one `gp task error`, without 17.
+
+## 2026-12-24 — HEVC stood still by V4L2: two input buffers
+
+- On the M20 with `meson-codecs` `0119`, HEVC in Chromium by V4L2 stopped at `loadedmetadata`: by
+  `strace`, two packets queued, then nothing; five to ten decoder interrupts.
+- By Chromium's source, 156.0.8078.129: every codec but H.264 gets 2 input buffers, refilled only as
+  a picture comes out. `0119` holds an IDR picture back for reordering like any other, so a stream
+  that reorders by 2 gives its first picture after the third packet. Before, the IDR left at once.
+- Shown: the last module without `0119` plays, the first with it does not, 2 of 2 each; on main's
+  the same clip encoded without B pictures plays, 2 of 2.
+- 8 input buffers, one word more in patch 11: HEVC plays in 4 of 4 clips, 1080p60 and 4K60 in 8 and
+  10 bits, on the same module. 80 seeks, 40 each in open and closed groups, end on the right
+  picture, 316 and 313 ms median: each opens a new session, so each meets the fault anew.
+- The rate those plays reached is not known: the runs were disturbed (`docs/todo/desktop.md`).

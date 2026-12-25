@@ -61,6 +61,10 @@ takes seconds on the box.
     `PreferV4L2VideoAcceleration`. On the M20, HEVC 1080p60 reached CAPTURE's setup in 10 of 10
     plays, 0 of 10 before (2026-12-18).
 
+    `Initialize` gives every codec but H.264 8 input buffers, not 2: Chromium refills them only as a
+    picture comes out, so a stream that reorders by 2 pictures stood still on its first two packets
+    once meson-vdec held an IDR picture back like any other (2026-12-24).
+
 12. **A video goes on after a decode error.** `DecoderStream::OnDecodeDone` gives a video up when a
     decode fails after its first frame. The block that did now selects a new decoder from a new
     list, and the stream starts a new bitstream converter, as an H.264 file's sends the parameter

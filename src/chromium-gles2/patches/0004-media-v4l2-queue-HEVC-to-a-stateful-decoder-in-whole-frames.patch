@@ -7,15 +7,34 @@ V4L2StatefulVideoDecoder answered every HEVC buffer NOTIMPLEMENTED with
 kUnsupportedCodec, though a stateful decoder takes HEVC as it takes VP8
 and VP9: whole frames, each in its own OUTPUT buffer. Queue HEVC as
 those are; only H.264 goes through the frame reassembler.
+
+Give those codecs 8 OUTPUT buffers, not 2. The decoder is polled for
+pictures alone, so OUTPUT is refilled only as one comes out: with 2
+buffers a stream that reorders by 2 pictures has the decoder wait for a
+third packet and the client for a first picture.
 ---
- media/gpu/v4l2/v4l2_stateful_video_decoder.cc | 5 -----
- 1 file changed, 5 deletions(-)
+ media/gpu/v4l2/v4l2_stateful_video_decoder.cc | 11 ++++-------
+ 1 file changed, 4 insertions(+), 7 deletions(-)
 
 diff --git a/media/gpu/v4l2/v4l2_stateful_video_decoder.cc b/media/gpu/v4l2/v4l2_stateful_video_decoder.cc
-index e262ad22..7f995018 100644
+index e262ad2..e6606bf 100644
 --- a/media/gpu/v4l2/v4l2_stateful_video_decoder.cc
 +++ b/media/gpu/v4l2/v4l2_stateful_video_decoder.cc
-@@ -510,11 +510,6 @@ void V4L2StatefulVideoDecoder::Decode(scoped_refptr<DecoderBuffer> buffer,
+@@ -403,9 +403,11 @@ void V4L2StatefulVideoDecoder::Initialize(const VideoDecoderConfig& config,
+   const bool is_h264 =
+       VideoCodecProfileToVideoCodec(config.profile()) == VideoCodec::kH264;
+   constexpr size_t kNumInputBuffersH264 = 16;
+-  constexpr size_t kNumInputBuffersVPx = 2;
++  // A decoder holds pictures back for reordering, and these buffers are refilled
++  // only as one comes out: enough for the deepest reordering in use and one more.
++  constexpr size_t kNumInputBuffersOther = 8;
+   const auto num_input_buffers =
+-      is_h264 ? kNumInputBuffersH264 : kNumInputBuffersVPx;
++      is_h264 ? kNumInputBuffersH264 : kNumInputBuffersOther;
+   if (OUTPUT_queue_->AllocateBuffers(num_input_buffers, V4L2_MEMORY_MMAP,
+                                      /*incoherent=*/false) <
+       num_input_buffers) {
+@@ -510,11 +512,6 @@ void V4L2StatefulVideoDecoder::Decode(scoped_refptr<DecoderBuffer> buffer,
        decoder_buffer_and_callbacks_.push(std::move(a));
      }
  

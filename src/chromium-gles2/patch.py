@@ -23,7 +23,8 @@ found exactly once, or nothing is written.
    and skips the next. AudioRendererImpl's constructor starts render_muted_audio_ true, so a muted video keeps its
    real sink at volume 0 and the sink's clock.
 11. V4L2StatefulVideoDecoder::Decode answers HEVC NOTIMPLEMENTED with kUnsupportedCodec: queue it in whole frames,
-   as every codec but H.264 is, which a stateful decoder takes.
+   as every codec but H.264 is, which a stateful decoder takes. Those get 2 input buffers, refilled only as a picture
+   comes out, so a decoder holding two back for reordering waits for good: give them 8.
 12. A video whose decode fails after its first frame is given up (DecoderStream<video>::OnDecodeDone): select a new
    decoder instead, as for a new stream; the VA driver fails a key frame to change layout. The new decoder starts from
    the last key frame, which DecoderStream now holds with up to 119 frames after it, or else from the next.
@@ -153,6 +154,15 @@ ATTRIBUTES_WITHOUT_FALLBACK = bytes.fromhex("0000000100010001")
 ATTRIBUTES_WITH_FALLBACK = bytes.fromhex("0100000100010001")
 VIDEO_CODEC_AV1 = 10
 MOV_W1_UNSUPPORTED_CODEC = 0x52801921  # mov w1, #DecoderStatus::Codes::kUnsupportedCodec
+# V4L2StatefulVideoDecoder::Initialize: is_h264 and the input buffers it asks for, H.264's at the branch's target
+INPUT_BUFFERS = [
+    (0xFFFFFFE0, 0x2A1F03E0),  # mov wIsH264, wzr
+    (0xFFFFFFE0, 0x52800040),  # mov wCount, #kNumInputBuffersVPx
+    (0xFC000000, 0x14000000),  # b past H.264's
+]
+MOV_W_1, MOV_W_16 = 0x52800020, 0x52800200
+# one more than the most pictures a stream holds back in practice, and one being decoded
+INPUT_BUFFERS_REORDERING = 8
 LOG_FILE_REGISTER = 1  # a log line's source file, its second argument
 BLOCK_REACH = 12  # words from a block's start to its log line, and from there to its status
 R_AARCH64_RELATIVE = 1027
@@ -1003,7 +1013,19 @@ def stateful_hevc(binary: Binary) -> Patches:
                 if binary.word(pc) & 0xFF00001F == 0x54000000 | EQ
             ]
     site = only(sites, "V4L2StatefulVideoDecoder::Decode's HEVC branch")
-    return {site: (binary.word(site), NOP)}
+    return {site: (binary.word(site), NOP)} | reordering_inputs(binary)
+
+
+def reordering_inputs(binary: Binary) -> Patches:
+    sites = []
+    for pc in binary.matches(INPUT_BUFFERS):
+        flag, count = binary.word(pc) & 0x1F, binary.word(pc + 4) & 0x1F
+        past = branch_target(pc + 8, binary.word(pc + 8))
+        if binary.word(past - 8) == MOV_W_1 | flag and binary.word(past - 4) == MOV_W_16 | count:
+            sites.append(pc + 4)
+    site = only(sites, "V4L2StatefulVideoDecoder::Initialize's input buffers")
+    word = binary.word(site)
+    return {site: (word, word & ~(0xFFFF << 5) | INPUT_BUFFERS_REORDERING << 5)}
 
 
 def immediate(word: int) -> int:
