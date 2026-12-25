@@ -64,9 +64,12 @@ ENCODERS = {
     "hevc": (
         "mp4",
         ["-c:v", "libx265", "-preset", "ultrafast", "-b:v", "30M", "-tag:v", "hvc1"]
-        + ["-x265-params", "log-level=error", "-c:a", "aac"],
+        + ["-x265-params", "log-level=error:open-gop=0", "-c:a", "aac"],
     ),
 }
+# many streams have open groups, whose pictures reach across a keyframe: one clip keeps them
+OPEN_GROUPS_CLIP = "hevc-1080p60"
+OPEN_GROUPS = ["-x265-params", "log-level=error"]
 # in 10 bits, at 4K60 alone: the most a decoder, the memory and the display carry
 TEN_BIT, TEN_BIT_SIZE = ["-pix_fmt", "yuv420p10le"], "4k60"
 TEN_BIT_ENCODERS = {
@@ -473,7 +476,8 @@ def make_clips() -> None:
                     + ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-shortest"]
                     + ["-pix_fmt", "yuv420p", "-g", KEYFRAME_FRAMES]
                     + faststart
-                    + encoder,
+                    + encoder
+                    + (OPEN_GROUPS if path.stem == OPEN_GROUPS_CLIP else []),
                     path,
                 )
             for part, stream in MSE_PARTS.items():
