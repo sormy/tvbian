@@ -31,6 +31,7 @@ linux/tvbian/rockchip/media-rkvdec-vdpu381-h264-vp9-afbc.patch
 linux/tvbian/rockchip/media-rkvdec-vdpu381-colmv-compress.patch
 linux/tvbian/rockchip/media-videobuf2-dma-contig-noncoherent-attrs.patch
 linux/tvbian/common/media-videobuf2-dma-contig-dmabuf-cpu-access-sync.patch
+linux/tvbian/common/7.3/drm-panfrost-raise-the-job-timeout-to-5-seconds.patch
 linux/tvbian/rockchip/media-rkvdec-cache-hints.patch
 linux/tvbian/rockchip/media-hantro-rk3528-bindings.patch
 linux/tvbian/rockchip/media-hantro-rk3528.patch
