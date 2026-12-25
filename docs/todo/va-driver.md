@@ -106,9 +106,9 @@ Highest first: a tier, then its items in order of reach.
 - [ ] **`seek.hevc-open-shades` passes on the 3518D** (Low): mpv lands 1 and 3 pictures late, at 210
       for 209 and at 120 for 117, and shows the picture it stands at; the same two with and without
       the driver's stamp change (2026-12-24). 210 and 120 are CRA pictures, and those sought come
-      just before them in output, after them in the stream. Perhaps mpv or its demuxer starts at the
-      later group. Next: the case in software; if it lands there too, the test leaves such targets
-      out.
+      just before them in output, after them in the stream. mpv decoding in software lands at the
+      same two, so it is mpv's or its demuxer's, not the driver's. Next: the test leaves such
+      targets out, and mpv's own seek at them is filed upstream.
 - [ ] **A seek into an open H.264 group on the M20 as quick as before** (Low): about 145 ms slower
       since our VA driver opens a new session at the jump: median 394 ms against 247 in Chromium,
       248 against 104 in mpv (618j, 2026-12-24). Next: STREAMOFF and STREAMON of the decoder's own
