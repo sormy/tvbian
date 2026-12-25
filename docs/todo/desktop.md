@@ -484,6 +484,12 @@ decoder driver or in the VA driver.
       `YUV420_8BIT` nor `AMLOGIC_FBC`, and the primary plane takes no FBC (`drm_info`, 2026-12-18).
       So a client's FBC buffer needs labwc to place it on the overlay plane first; Chromium's change
       comes after. Appendix below.
+- [ ] **H.264 4K60 in Chromium at 60 on a 4K screen on the RK3528** (High): on the M2 Plus, a
+      3840x2160 screen at 60 Hz, 26 to 38 of 60 are on screen, 50 to 54 decoded, by file and by MSE;
+      HEVC and VP9, 8 and 10 bits, show 56 to 60, and on a 2256x1504 screen H.264 does too (6.1.172
+      of the next release, 2026-12-25). It lies on its plane as linear NV12, where the others, and
+      mpv's H.264 without a drop, are in AFBC. No underrun. Next: H.264 in AFBC in Chromium too, the
+      VA driver's choice, and the same clips.
 - [ ] **YouTube 4K60 at 60 on the M2 Plus on a 4K screen and in a window** (High): full screen on a
       1920x1080 screen passes `youtube.py`, 57.5 to 59.1 of 60 (6.1.172, 2026-12-23), since Chromium
       leaves out what an opaque video hides (`chromium-gles2` 15) and labwc shows the page's own
@@ -495,8 +501,9 @@ decoder driver or in the VA driver.
       same moment of each play is not explained. It is neither heat nor the network: YouTube sends
       at 90 to 115 Mbit/s and seconds are buffered; nor the VA driver, whose build of the night
       before was as slow in a second play. With nothing changed plays show 31 to 52, the slow ones
-      with the clock at 0.85 to 0.95, where a local clip runs at 59. Next: the desktop's priorities,
-      as the CPU is nearly full.
+      with the clock at 0.85 to 0.95, where a local clip runs at 59. The next release's packages and
+      kernel show 28.9 and 24.8 full screen at 3840x2160, the CPU 89 and 93 % busy (2026-12-25).
+      Next: the desktop's priorities, as the CPU is nearly full.
 - [ ] **YouTube in full screen at its rate where its glow shows beside the film** (High): on the M2
       Plus a 60-a-second video on a 3:2 screen, 2256x1504, shows 22 of 60 at 1080p and 12 at 4K,
       decoded at 60; with the glow's canvases hidden 57 to 60 and 52 to 56 (6.1.172 of the next

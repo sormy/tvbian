@@ -1135,4 +1135,33 @@ Wi-Fi driver's `setup TXBA failed`.
   released kernel an error each time.
 - Wrong turn: the first kexec ran the released `lima.ko`, as the initrd's `mount` knows `-o bind`,
   not `--bind`. The two kernels share a version string, so only the module's `srcversion` told.
+- This ran on the released tree, `a85b13df`. With main's, `e22688a6`, on the same kernel, briefly:
+  the desktop, Wi-Fi, mpv's HEVC 4K60 0 of 600 dropped, Chromium's H.264 4K60 30 of 30 cases, 68 to
+  75 °C, no fault.
 - Not tested: a boot through U-Boot with this kernel, and a real screen.
+
+## 2026-12-25: 4K60 on a 3840x2160 screen
+
+The bundle's packages and 6.1.172 by kexec with main's tree `e22688a6`, the screen forced on by
+`edid-qemu-3840x2160.bin`. At rest 60 °C, CPU and GPU idle. No display underrun in 20 minutes of
+Chromium's plays.
+
+- mpv, in a window and full screen: H.264, HEVC and VP9, HEVC in 10 bits without a drop in 8 s each;
+  VP9 in 10 bits so in a window, full screen not counted. Full screen the video alone is on a plane.
+- Chromium, `browser.py --only 4k60`, on screen of 60, from a file and by MSE:
+
+  | Clip         | Full width | Control bar | Full screen | Page       | 160 px     |
+  | ------------ | ---------- | ----------- | ----------- | ---------- | ---------- |
+  | HEVC         | 59.6, 60.0 | 59.1, 59.8  | 57.0, 59.4  | 58.5, 59.8 | 40.8, 32.7 |
+  | HEVC 10 bits | 59.5, 59.9 | 58.2, 58.7  | 56.5, 59.6  | 57.9, 59.8 | 3.4, 2.3   |
+  | VP9          | 59.7, 60.0 | 59.1, 59.0  | 56.3, 57.9  | 59.0, 59.4 | 42.5, 46.4 |
+  | VP9 10 bits  | 59.3, 59.7 | 57.0, 58.2  | 55.7, 56.1  | 57.2, 58.2 | 3.3, 3.2   |
+  | H.264        | 37.6, 34.0 | 31.8, 26.2  | 30.4, 31.2  | 29.5, 28.3 | 59.8, 59.6 |
+
+- H.264 lies on its plane as linear NV12, the others and mpv's H.264 in AFBC. It decodes 50 to 54 a
+  second, the CPU 72 % busy against 54 to 59. That the layout is the cause is not proved.
+- YouTube 2160p60 full screen, two plays: 28.9 and 24.8 on screen, 56 decoded, the clock at 0.94
+  and 0.91, the CPU 89 and 93 % busy, no GPU work to speak of. The film covers the screen.
+- Heat: 82 to 92 °C in the plays, up to 101 in YouTube, the CPU at 2016 MHz. The zone's trips are
+  the factory tree's, 95, 110 and 120 °C, and CPU and GPU cooling are bound to the 110 one, so
+  nothing is to throttle yet.
