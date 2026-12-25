@@ -30,6 +30,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
+- [ ] **A VP9 video plays past 2 GiB on the M20**: by reading, never tried. LibreELEC's `amvdec`
+      (its `0145`, `0151`) starts the HEVC core anew, for VP9 at a key frame, before the firmware's
+      stream counter reaches `0x80000000`, where it says the firmware takes no more input. Our HEVC
+      sets the counter back each packet; our VP9 never does (`codec_vp9.c:1691` only reads it). At
+      25 Mbit/s that is 11 minutes into a 4K video. Next: 2.2 GiB of a looped VP9 clip through one
+      session of `v4l2_drain.py`'s decoder, and whether the pictures stop at 2 GiB; if so, the core
+      set up anew at the last key frame before it.
 - [ ] **meson-vdec's H.264 multi never sleeps while scheduling a job**: v4l2-mem2mem calls
       `job_ready` with its job spinlock held and interrupts off (`__v4l2_m2m_try_queue()`), and
       `codec_h264_multi_job_ready()` takes `h264->lock`, a mutex the decode thread holds while it
