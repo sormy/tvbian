@@ -95,7 +95,9 @@ FFmpeg's, and what no chip has measured yet.
       fuseamp's player hung at a clip's end on the HK1 (6.1.172-12, 2026-12-24): 100 ms timeouts, no
       end-of-stream frame from MPP, likely every CAPTURE buffer held by the player. Reported by
       fuseamp, not yet reproduced here. Next: the same end of stream with every frame held, by
-      `ffmpeg`, then a bound that returns `AVERROR_EOF`, or why MPP never sends its end.
+      `ffmpeg`, then a bound that returns `AVERROR_EOF`, or why MPP never sends its end. fuseamp
+      keeps the hung process's core, binary and libraries in its checkout's `build/tmp/k8s-core`
+      until the fix lands; tell it when they can go.
 
 - [ ] **Our `ffmpeg` aborts on two inputs through a V4L2 deinterlacer**: `video.py`'s `deinterlace`
       graph, the hardware-decoded input through `deinterlace_v4l2m2m` and the same clip through
