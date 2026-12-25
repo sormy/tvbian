@@ -33,35 +33,35 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       (2026-12-23), so neither side guards against an older other. One build of it, 2026-12-24 and
       25, is what the boxes ran for their verdicts; a package's commit is the last that changed it:
 
-      | Package                  | Commit                 | Ran on                              |
-      | ------------------------ | ---------------------- | ----------------------------------- |
-      | `libdrm`                 | `43da51f4`             | all four boxes                      |
-      | Mesa                     | `b0992e12`             | all four boxes                      |
-      | `libliftoff`             | `ba5696e2`             | all four boxes                      |
-      | wlroots                  | `0b86e46f`             | all four boxes                      |
-      | labwc                    | `1d7276e0`             | M2 Plus; the others the one before  |
-      | `tvb-desktop`            | `21129bff`             | all four boxes                      |
-      | mpv                      | `8cae396d`             | all four boxes                      |
-      | FFmpeg 7.1               | `5baf8c68`             | M2 Plus; all four boxes ran `f298e50a`      |
-      | `tvb-va-driver`          | `4a36d1ae`             | H313, M20                           |
-      | `tvb-va-driver`          | `622028fc`, MPP's part | 3518D, M2 Plus                      |
-      | `chromium-gles2`         | `245e6254`             | M2 Plus; the others an older one    |
-      | kernel `rk35xx` 6.1.172  | `e39baa24`             | 3518D, M2 Plus                      |
-      | kernel `meson64` 6.18.71 | `9408ad26`             | M20, still running                  |
-      | kernel `sunxi64` 6.18.71 | `c0fe92d1`             | H313                                |
+      | Package                  | Commit                 | Ran on                                   |
+      | ------------------------ | ---------------------- | ---------------------------------------- |
+      | `libdrm`                 | `43da51f4`             | all four boxes                           |
+      | Mesa                     | `b0992e12`             | all four boxes                           |
+      | `libliftoff`             | `ba5696e2`             | all four boxes                           |
+      | wlroots                  | `0b86e46f`             | all four boxes                           |
+      | labwc                    | `1d7276e0`             | M2 Plus, H313; the others the one before |
+      | `tvb-desktop`            | `21129bff`             | all four boxes                           |
+      | mpv                      | `8cae396d`             | all four boxes                           |
+      | FFmpeg 7.1               | `5baf8c68`             | 3518D, M2 Plus, H313; the M20 `f298e50a` |
+      | `tvb-va-driver`          | `4a36d1ae`             | H313, M20                                |
+      | `tvb-va-driver`          | `622028fc`, MPP's part | 3518D, M2 Plus                           |
+      | `chromium-gles2`         | `245e6254`             | M2 Plus, H313; the others an older one   |
+      | kernel `rk35xx` 6.1.172  | `e39baa24`             | 3518D, M2 Plus                           |
+      | kernel `meson64` 6.18.71 | `9408ad26`             | M20                                      |
+      | kernel `sunxi64` 6.18.71 | `c0fe92d1`             | H313                                     |
 
-      The boxes are the 3518D, the M2 Plus, the H313 and the M20, whose verdict is not in yet.
+      The boxes are the 3518D, the M2 Plus, the H313 and the M20. Each has booted its kernel by U-Boot.
       `sunxi64` carries a repair of Cedrus, for streams that share the engine: the decode suites and
       4K60 ran on it on the H313, `desktop.py`, `browser.py` and the half hour of plays on the build
       before it. `meson64` is without `meson-codecs/0108`, which took VP9 1080p60 in Chromium from 58
       to 55 of 60 on the M20. The verdicts:
 
-      | Box     | `desktop.py`    | `browser.py`     | The failures                                          |
-      | ------- | --------------- | ---------------- | ----------------------------------------------------- |
-      | 3518D   | 79 pass, 1 fail | 85 pass, 27 fail | the test's own, one old clip, filed, or late 4K60     |
-      | M2 Plus | 82 pass         | 107 pass, 5 fail | four filed before; a call short of its rate, old too  |
-      | H313    | 74 pass, 4 fail | 26 pass, 84 fail | 64 there before, 20 in 10 bits run for the first time |
-      | M20     | running         | running          | not in yet                                            |
+      | Box     | `desktop.py`    | `browser.py`     | The failures                                                                 |
+      | ------- | --------------- | ---------------- | ---------------------------------------------------------------------------- |
+      | 3518D   | 79 pass, 1 fail | 85 pass, 27 fail | the test's own, one old clip, filed, or late 4K60                            |
+      | M2 Plus | 82 pass         | 107 pass, 5 fail | four filed before; a call short of its rate, old too                         |
+      | H313    | 74 pass, 4 fail | 26 pass, 84 fail | 64 there before, 20 in 10 bits run for the first time                        |
+      | M20     | 48 pass, 3 fail | 42 pass, 38 fail | 4K at too low a rate, a call that goes on in software: filed; the test's own |
 
       Before it goes out:
 
@@ -72,10 +72,10 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
 
       Left out of the bundle until its proof is in:
 
-      | Change                                       | Where                      | Proof                                              |
-      | -------------------------------------------- | -------------------------- | -------------------------------------------------- |
-      | FFmpeg's `v4l2m2m` waits on a full queue     | `build/tmp/vp9-b/ff-debs/` | `hold_probe` stop and pause, the VP9 clips by sums |
-      | The RK3528's read-rate refusal for AFBC      | `rk35xx`, as `@debug`      | its switch shows no freeze                         |
+      | Change                                   | Where                      | Proof                                              |
+      | ---------------------------------------- | -------------------------- | -------------------------------------------------- |
+      | FFmpeg's `v4l2m2m` waits on a full queue | `build/tmp/vp9-b/ff-debs/` | `hold_probe` stop and pause, the VP9 clips by sums |
+      | The RK3528's read-rate refusal for AFBC  | `rk35xx`, as `@debug`      | its switch shows no freeze                         |
 
 - [ ] **Two mainline kernels for every family, named as other distributions name theirs** (owner's
       decision, 2026-12-17):
@@ -146,8 +146,9 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       Our U-Boot only; each board's first try with serial attached. The M20 needs no new U-Boot: the
       installed one runs a `boot.scr.uimg` on its FAT before `boot.scr`. That boots the test kernel
       only while a marker stands in a free raw sector, and clears it first. All 14 cases passed in
-      U-Boot's sandbox, failed writes among them (2026-12-25); on the box U-Boot has never written
-      the eMMC. The H616 and RK3528 boxes have no FAT and no such way yet.
+      U-Boot's sandbox, failed writes among them, and a rehearsal and a test kernel on the box,
+      where only that sector changed (2026-12-25). Next: `boot_once.py` takes this way on the M20.
+      The H616 and RK3528 boxes have no FAT and no such way yet.
 - [ ] **The eMMC keeps its speed between weekly trims** (Low): Debian's `fstrim.timer` runs on
       Mondays, and after some gigabytes of writes the H313's eMMC wrote at 6.9 MB/s, 48.3 right
       after a trim (2026-12-25). An `apt upgrade` or a download meets that. Next: the same on the
