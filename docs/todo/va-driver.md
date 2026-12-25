@@ -4,11 +4,9 @@ Debian's programs, unpatched, decode and encode on the box's video hardware: Fir
 VLC, Kodi, GStreamer's players, WebRTC. We ship only what sits beneath them: drivers, plugins,
 settings.
 
-## Open
+Ranked by what a user of a deployed box meets, as `AGENTS.md` says.
 
-Highest first: a tier, then its items in order of reach.
-
-### 1. A picture wrong, lost or frozen in a Debian program
+## High
 
 - [ ] **A video that changes its size never reads unmapped memory** (High, blocked the release):
       since `92cd2242` a picture carried a pointer into the decoder's own mapping, dead after a size
@@ -16,15 +14,14 @@ Highest first: a tier, then its items in order of reach.
       (2026-12-25): on the M20's 6.18.71 the size changes, MPEG-2 and `vc1-ap` pass 12 of 12, where
       the bundle's `350eda45` fails 12 of 12, 9 by a crash; the whole suite there runs without a
       crash. Next: the whole suite on 7.3.11, and the bundle's driver package built again.
-- [ ] **The copy into Chromium's memory a tenth cheaper, safely** (Low): `92cd2242` read the
-      decoder's own mapping, 5.24 ms a picture against 5.79, and was taken out for the crash above.
-      Next: one counted mapping a buffer, held by the queue and by each picture made from it, with a
-      unit test under the sanitizers that reads a picture after its session.
-- [ ] **Chromium shows a picture only once it is in its memory** (Medium): Chromium hands a frame on
-      once `vaEndPicture` has returned and never syncs, so a frame drawn too early shows the picture
-      its memory held before. Two engines, both 2026-12-24: - MPP, the M2 Plus, 6.1.172: in 4K60
-      HEVC that changes to 10 bits, 609 of 1,332 frames went to the display early, by up to 108 ms;
-      a 10-bit picture is copied in 131 ms later, median (`docs/va-driver/worklog.md`,
+
+## Medium
+
+- [ ] **Chromium shows a picture only once it is in its memory**: Chromium hands a frame on once
+      `vaEndPicture` has returned and never syncs, so a frame drawn too early shows the picture its
+      memory held before. Two engines, both 2026-12-24: - MPP, the M2 Plus, 6.1.172: in 4K60 HEVC
+      that changes to 10 bits, 609 of 1,332 frames went to the display early, by up to 108 ms; a
+      10-bit picture is copied in 131 ms later, median (`docs/va-driver/worklog.md`,
       `live.picture.depth-change.4k`). Next: whether the driver can wait for its own copy in
       `vaEndPicture` at the rate of today; else a write fence, whose maker is open, as the RGA gives
       one for its copy alone. Past 1080p 10 bits are written in place since 2026-12-24, 0 of 1,356
@@ -40,46 +37,59 @@ Highest first: a tier, then its items in order of reach.
       `build/tmp/desktop/m20-h264/nb/va-driver-a-seek-waits-for-the-new-session.patch` waits up to
       100 ms a picture there until one comes too late. It waits for the owner's word on 4K60 in
       Chromium through this driver, and its last form has not run on a box.
-- [ ] **`meson-gxl` VA decode on 7.3.8 neither wrong nor hung**: on the M20's installed 7.3.8 the VA
-      driver's decode of `h264-shades` (640x360 H.264 High, B-frames, flat colour) gave zeros then
-      black once, and hung the box at its first decode after a kexec; 7.3.7 decodes it right, and
-      `h264_v4l2m2m` did on 7.3.8.
-- [ ] **`mpv.export-order` on the M20**: on 7.3.7 frames 5 to 10 show black, then the rest as
-      stepped, with the stable export and without. 6.18.70 passes since the m2m backend stamps a
-      surface's reuse (2026-12-22).
-- [ ] **`meson-gxl` exported surfaces at full rate**: an exported surface keeps memory of its own,
-      system heap, each picture copied in by the CPU, and meson-drm cannot scan it out. With a
-      screen, mpv drops H.264 1080p60 242 of 600 and every 4K clip over half, where exporting the
-      engine's buffers dropped none but showed stale pictures.
-- [ ] **An AFBC picture exported stays its surface's**: a compressed picture still goes out as the
-      engine's buffer, which later pictures of the surface do not land in on MPP.
-- [ ] **`meson-gxl` HEVC 4K60 from the engine's own buffers at full rate**: kept in one session
-      (`QUIET_MS` 60), mpv drops 330–400 of 600 whether the picture is composited or on a plane;
-      copied out of the engine, 14–26.
-- [ ] **`meson-gxl` 4K60 in one decoder session**: mpv's HEVC 4K60 reopens the decoder about once a
-      second. Quiet past `quiet_ms`, then 80 ms at 4K, the m2m backend drains and opens a new
-      session; the old one's 23 capture buffers stay in CMA while surfaces hold its pictures, so the
-      new one gets 4, and with no spare its pictures are copied into the system heap, which
-      meson-drm cannot import: composited. Not draining a session whose CAPTURE is not streaming,
-      where STOP starts no drain, took the opens in 10 s from about 10 to 4–6; the drains left came
-      from a decoder quiet past `quiet_ms`, below its slowest picture (30 ms at 1080p, 110 at 4K).
-      `quiet_ms` is now 60 at 1080p, 240 at 4K; 4K60 not measured since.
-- [ ] **`meson-gxl` H.264 1080p60 in Chromium at 60 a second**: on the M20, 7.3.8, Chromium decodes
-      51 to 61 a second, from a file 51 to 59, where FFmpeg into surfaces does 64.
+- [ ] **`meson-gxl` VA decode on 7.3 neither wrong nor hung**: on 7.3.8 the M20's first decode of
+      `h264-shades` after a kexec hung the box, and once gave zeros then black. Not seen since: on
+      7.3.11 the two clips in shades pass, 40 seeks each (2026-12-25).
 - [ ] **A Moonlight stream recovers from a loss on MPP, on 6.1 and 6.12**: the IDR it asks for comes
       with its parameter sets, and the picture is back within a second or two.
+- [ ] **An ordinary 4K VP9 play keeps its references on the M20**: with each picture synced before
+      the next, 2 of 5 runs went wrong from the 17th picture on and others had 15 wrong from the
+      112th (6.18.70, 2026-12-23), not explained.
+- [ ] **Smooth from the first picture**: decoders stutter for the first seconds of a play, seen by
+      eye, not measured; a warm-up before the first picture shows, a short delay in place of drops.
+      On `rk35xx` the decoder keeps pace from its first picture, both kernels: the appendix.
+- [ ] **`meson-gxl` interlaced VC-1 through VA as exact as the kernel's**: `vc1-ap-interlaced`
+      (FATE's `ilaced_twomv`) is 13 of 13 out at 13.2 dB Y on the M20's 6.18.71 (2026-12-25), as
+      since 2026-12-16; `vc1_v4l2m2m` there gives 13 of 13 exact. On 7.3.11 8 come out exact and the
+      rest are refused. Next: what 7.3's decoder tells the driver that 6.18's does not.
+- [ ] **`meson-gxl` VC-1 with slices refuses every wrong picture**: `vc1-ap-slices` is 30 of 30 out
+      at 3.3 dB Y since 2026-12-16, where 2026-12-05 gave 8 of 30 at 17 dB; the kernel's own
+      pictures for it are inexact (`amlogic.md`).
+- [ ] **GStreamer plays MPEG-2 through VA on the M20**: `va.gstreamer.mpeg2`, `mpeg2-odd` and
+      `mpeg2-interlaced` give no picture, "pipeline doesn't want to preroll" (in the suites of
+      2026-12-22 and, on 7.3.11, 2026-12-25), where FFmpeg decodes the same clips. Next:
+      `gst-launch-1.0` with `GST_DEBUG=va*:6` on `build/validate/va-driver/clips/mpeg2.mpg`, once
+      the item on unmapped memory is repaired.
+- [ ] **GStreamer on `rk35xx`**: an MPP plugin package; AirPlay mirroring (`uxplay`) needs it.
+- [ ] **Firefox shows what VA decodes on `sunxi-h616`**: HEVC 1080p60 decodes at 60 fps through VA
+      and 4 are shown, the rest dropped; as few with its CPU decoder, so its drawing on Panfrost.
+- [ ] **The regression runs the VA suite unasked**: it is off by default since 2026-11-27
+      (`OFF_BY_DEFAULT` in `tools/validate/regression.py`), from when the driver was not released,
+      and no report says it was left out. After 2026-12-22 it ran whole on the 3518D alone, over
+      some 30 changes of the driver, and the M20's fault with a change of size, "A video that
+      changes its size never reads unmapped memory", was found on 2026-12-25 by hand. It takes about
+      10 min a box. Until then: `--enable va`. The bundled driver has to pass it on every family
+      first.
+
+## Low
+
+- [ ] **The copy into Chromium's memory a tenth cheaper, safely**: `92cd2242` read the decoder's own
+      mapping, 5.24 ms a picture against 5.79, and was taken out for the crash above. Next: one
+      counted mapping a buffer, held by the queue and by each picture made from it, with a unit test
+      under the sanitizers that reads a picture after its session.
+- [ ] **An AFBC picture exported stays its surface's**: a compressed picture still goes out as the
+      engine's buffer, which later pictures of the surface do not land in on MPP.
+- [ ] **`meson-gxl` H.264 1080p60 in Chromium at 60 a second**: on the M20, 7.3.8, Chromium decodes
+      51 to 61 a second, from a file 51 to 59, where FFmpeg into surfaces does 64.
 - [ ] **HEVC 1080p60 in WebKit on `rk35xx-next2` now and then decodes nothing**: one Falkon file run
       of several, the others at full rate; GStreamer's `vah265dec` into DMA-BUF alone, 30 runs of 30
       whole.
-- [ ] **`va.damage.mpeg2` gives as many pictures as software** (Low): 11 of 17 on `dense 2`, the
-      same in three runs of the host suite on 2026-12-23, plain main (`f2ea3237`) among them; two
-      runs that day passed. Next: that decode alone, with FFmpeg's log, to see what differs.
-- [ ] **An ordinary 4K VP9 play keeps its references on the M20** (Medium): with each picture synced
-      before the next, 2 of 5 runs went wrong from the 17th picture on and others had 15 wrong from
-      the 112th (6.18.70, 2026-12-23), not explained.
-- [ ] **HEVC 4K60 on the M20 keeps its references in mid-play** (Low): lost once 10 s into a play,
-      with no new session, dark for half a second (6.18.70, 2026-12-23), after the fix of the losses
-      at the start.
+- [ ] **`va.damage.mpeg2` gives as many pictures as software**: 11 of 17 on `dense 2`, the same in
+      three runs of the host suite on 2026-12-23, plain main (`f2ea3237`) among them; two runs that
+      day passed. Next: that decode alone, with FFmpeg's log, to see what differs.
+- [ ] **HEVC 4K60 on the M20 keeps its references in mid-play**: lost once 10 s into a play, with no
+      new session, dark for half a second (6.18.70, 2026-12-23), after the fix of the losses at the
+      start.
 - [ ] **A damaged H.264 stream on `meson-gxl` recovers within a second of each fault**: the
       `va.damage.h264-*` checks run past 3.5 s on the M20 (header damage 4.7 s and no picture,
       sparse 9.5 to 18 s; clean 0.57 s), the time in `m2m_sync`'s waits, a drain and a new session
@@ -90,9 +100,6 @@ Highest first: a tier, then its items in order of reach.
 - [ ] **A lost picture out without a second's wait**: with MPP, a picture lost when nothing later
       has come out yet waits the sync's full second before it is given up black. Known so far: the
       appendix.
-- [ ] **Smooth from the first picture**: decoders stutter for the first seconds of a play, seen by
-      eye, not measured; a warm-up before the first picture shows, a short delay in place of drops.
-      On `rk35xx` the decoder keeps pace from its first picture, both kernels: the appendix.
 - [ ] **`meson-gxl` VP9 read back exact on 6.18**: on the M20 on 6.18.67 inexact in 1 or 2 runs of
       10, with or without `meson-codecs/0059`; 7.3.8 0 of 10.
 - [ ] **`meson-gxl` VP9 pictures lent, not copied**: `meson-vdec`'s VP9 CAPTURE queue grants what is
@@ -101,56 +108,30 @@ Highest first: a tier, then its items in order of reach.
       the CPU. A few above it, as for H.264 and HEVC, lets it lend them.
 - [ ] **`meson-gxl` MPEG-4 Simple now and then wrong**: `mpeg4-sp` gives one picture at 22.8 dB in
       about one run in three, on either driver build.
-- [ ] **`meson-gxl` interlaced VC-1 through VA as exact as the kernel's**: `vc1-ap-interlaced`
-      (FATE's `ilaced_twomv`) is 13 of 13 out at 13.2 dB Y through VA on the M20, 6.18.68-1, every
-      run since 2026-12-16; `vc1_v4l2m2m` on the same kernel gives 13 of 13 exact (2026-12-17). On
-      2026-12-05 VA gave 5 of 13, exact. The M20's `tvb-va-driver` was a `0+local` build: next, the
-      release's driver against the same clip, then the commits between.
-- [ ] **`meson-gxl` VC-1 with slices refuses every wrong picture**: `vc1-ap-slices` is 30 of 30 out
-      at 3.3 dB Y since 2026-12-16, where 2026-12-05 gave 8 of 30 at 17 dB; the kernel's own
-      pictures for it are inexact (`amlogic.md`).
 - [ ] **`ffmpeg9 -hwaccel vaapi` on `meson-gxl` ends MPEG-2 and MPEG-4 with every picture**: the
       last 2 are lost at the end of the stream, at any `-hwaccel_output_delay`; Debian's FFmpeg 7.1
       gets them. For MPEG-2, Armbian's edge 7.3 (2026-12-17) carries
       `general-meson-vdec-parse-queued-mpeg12-eos.patch`: three picture start codes after the
       sequence end, for the firmware to give its last pictures; ours sends the sequence end alone.
-
-### 2. Debian's programs playing on the hardware
-
-- [ ] **GStreamer plays MPEG-2 through VA on the M20** (Medium): `va.gstreamer.mpeg2`, `mpeg2-odd`
-      and `mpeg2-interlaced` give no picture, "pipeline doesn't want to preroll" (in the suites of
-      2026-12-22 and, on 7.3.11, 2026-12-25), where FFmpeg decodes the same clips. Next:
-      `gst-launch-1.0` with `GST_DEBUG=va*:6` on `build/validate/va-driver/clips/mpeg2.mpg`, once
-      the item on unmapped memory is repaired.
-- [ ] **mpv lands on the picture sought in an open HEVC group** (Low): at 209 it shows 210, at 117
-      it shows 120, decoding in software too (the 3518D, 2026-12-24). 210 and 120 are CRA pictures;
+- [ ] **mpv lands on the picture sought in an open HEVC group**: at 209 it shows 210, at 117 it
+      shows 120, decoding in software too (the 3518D, 2026-12-24). 210 and 120 are CRA pictures;
       those sought come just before them in output, after them in the stream. Next: filed upstream.
-- [ ] **A 10-bit video keeps its 10 bits on the M20 where it is not compressed** (Low): meson-vdec
-      gives a 10-bit stream out as 8-bit NV12, and 10 bits in Amlogic's FBC alone. Against software,
-      300 pictures of HEVC 1080p average 59.9 dB, by VA and by V4L2 alike, about what rounding to 8
-      bits costs; VP9 averages 66.6 by VA (6.18.71, 2026-12-25). Next: the lowest two bits of the VA
+- [ ] **A 10-bit video keeps its 10 bits on the M20 where it is not compressed**: meson-vdec gives a
+      10-bit stream out as 8-bit NV12, and 10 bits in Amlogic's FBC alone. Against software, 300
+      pictures of HEVC 1080p average 59.9 dB, by VA and by V4L2 alike, about what rounding to 8 bits
+      costs; VP9 averages 66.6 by VA (6.18.71, 2026-12-25). Next: the lowest two bits of the VA
       surface read, 0 throughout if so; then whether the engine writes P010.
-- [ ] **A seek into an open H.264 group on the M20 as quick as before** (Low): about 145 ms slower
-      since our VA driver opens a new session at the jump: median 394 ms against 247 in Chromium,
-      248 against 104 in mpv (618j, 2026-12-24). Next: STREAMOFF and STREAMON of the decoder's own
+- [ ] **A seek into an open H.264 group on the M20 as quick as before**: about 145 ms slower since
+      our VA driver opens a new session at the jump: median 394 ms against 247 in Chromium, 248
+      against 104 in mpv (618j, 2026-12-24). Next: STREAMOFF and STREAMON of the decoder's own
       queues in the same session; or meson-vdec dropping its references at H.264's end-of-sequence
       NAL unit, type 10, as the standard has it, which today does nothing there. The second serves
       FFmpeg's `v4l2m2m` too.
-- [ ] **GStreamer's `va` elements and the speed runs pass on `meson-gxl`**: on the M20 (6.18.68-1,
-      stock `meson_vdec`, driver at `f8d6709`) the suite fails `va.gstreamer.h264-refs`, `hevc-odd`,
-      `hevc-switch` and the MPEG-2 clips, and `va.speed.hevc` and `vp9`.
-- [ ] **`mpv --hwdec=vaapi` on `rk35xx` and `meson-gxl`**: through Wayland, as on `sunxi-h616`. On
-      the M20 (6.18.70, the stack of 2026-12-22, 2256x1504 test EDID) H.264 High 1080p60 with B
-      frames no longer stops: `vaapi-copy` headless decodes 600 frames in 7.9 s, none damaged, and
-      `--vo=dmabuf-wayland` keeps the clip's clock (763 frames in 12 s) but drops about 15 a second
-      at the display. `--vo=gpu` shows the clip's colours on lima since `packages/media/mpv`: the M2
-      Plus 46.1 dB against software, as `vaapi-copy`; the M20 right by eye, its frame six old
-      (`mpv.export-order`). The drops are the GPU's compositing: the display plane refuses surfaces
-      from the system heap (`desktop.md`).
+- [ ] **`va.speed.native` runs to its end on the M20's 6.18.71**: for HEVC and VP9 `hevc_v4l2m2m`
+      and `vp9_v4l2m2m` end with an error of the decoder's (2026-12-25); on 7.3.11 both pass.
+      GStreamer's MPEG-2 is an item of its own under Medium.
 - [ ] **Chromium's sandbox**: every engine's device opened in `vaInitialize`, before the sandbox
       closes; today each opens at its first context. Not yet reproduced: the appendix.
-- [ ] **Chromium's linear YouTube 4K60 VP9 on the M2 Plus**: decode calls p99 216 ms, 10 pictures a
-      second shown, where AFBC shows 56.8.
 - [ ] **4K in Debian's programs**: linear frames carry 1080p; 4K needs AFBC end to end, which a
       program gets only by listing the modifier at surface creation, and no GPU of ours is known to
       sample: not Mali-450, nor the H313's Mali-G31.
@@ -159,27 +140,18 @@ Highest first: a tier, then its items in order of reach.
       copy. Reached only under the switch below, and never yet seen: first a size where they differ.
 - [ ] **Chromium lists the AFBC modifier**, so the switch goes: it creates surfaces with no list.
       With the switch, YouTube 4K60 VP9 on the M2 Plus shows 56.8 of 60 pictures a second.
-- [ ] **GStreamer on `rk35xx`**: an MPP plugin package; AirPlay mirroring (`uxplay`) needs it.
 - [ ] **Every family at our `ffmpeg`'s native rate through VA-API**, decoding only, frames left on
       the GPU: `rk35xx` HEVC Main 10 with MPP at 94%: the appendix.
 - [ ] **AV1 ranked `NONE` for the browser alone**: `tvb-va-driver` hides GStreamer's software AV1
       box-wide, so YouTube in WebKit picks VP9, and AV1 files play in no GStreamer player; the line
       moves to the browser's launcher once it is packaged.
-- [ ] **Chromium off software AV1**: YouTube in Chromium on `sunxi-h616` decoded on the CPU, the
-      engine idle; no box decodes AV1 in hardware, and Chromium 156 reports AV1 supported with or
-      without `Dav1dVideoDecoder`, so only the page's codec checks can steer it to VP9.
-- [ ] **Firefox shows what VA decodes on `sunxi-h616`**: HEVC 1080p60 decodes at 60 fps through VA
-      and 4 are shown, the rest dropped; as few with its CPU decoder, so its drawing on Panfrost.
 - [ ] **Interlaced MPEG-4 through `tvb-va-driver`** on `sunxi-h616`, `rk35xx` and `rk35xx-next2`,
       and interlaced MPEG-2 on `rk35xx` with MPP: refused now, as `ffmpeg9` fails them too.
 - [ ] **`VideoProc` scaling**: for Jellyfin's `scale_vaapi`, and NV12 to ARGB where Chromium's GL
       cannot import NV12; it converts 8-bit and 10-bit at one size today.
 - [ ] **The two-layer AFBC export only where asked**: NV12's second layer is a copy of the first,
       for Chromium; another client may read it as a plane.
-- [ ] **10-bit AFBC** (`AN6a`, MPP's 10-bit FBC): offered, never shown on a plane.
 - [ ] **GStreamer's `va` offers AFBC downstream**: it offers the modifier a plain surface exports.
-- [ ] **Zero copy to the screen on Lima**: a VA-API frame imported without a CPU copy, as Panfrost
-      does.
 - [ ] **VC-1 Main on Cedrus** once `linux/tvbian/allwinner` `0815` ships: offered, B pictures
       included.
 - [ ] **Held pictures detected**: `backend_v4l2m2m.c` assumes them by codec; a decoder seen holding
@@ -187,26 +159,10 @@ Highest first: a tier, then its items in order of reach.
 - [ ] **A damaged JPEG through VA as through software**: FFmpeg's MJPEG decoder, its Huffman tables
       not parsing, ends a picture before `vaBeginPicture` that its software path still decodes; the
       damage test exempts JPEG's count (`SHORT_BY_FFMPEG`) until our FFmpeg hands it to VA.
-
-### 3. Encoding
-
-- [ ] **Encode** for WebRTC and screen capture, through `tvb-va-driver`'s H.264, HEVC and JPEG
-      encoders in a browser.
-- [ ] **Firefox's calls on the box's encoder**: ESR 153's FFmpeg encoder opens `libx264` alone.
+- [ ] **Firefox's calls on the box's encoder**: ESR 153's FFmpeg encoder opens `libx264` alone, even
+      with hardware encoding forced, so its calls stay on the CPU.
 - [ ] **CBR from the first second on `sunxi-h616`**: Cedrus-enc's first frame is ten times its
       share, its first second 2.7 times the target.
-- [ ] **CBR on `meson-gxl`**: its encoder lists VBR alone, and WebKit asks for CBR.
-- [ ] **Constrained Baseline on `meson-gxl`**: its encoder lists Main and High alone, and WebKit's
-      call asks for Constrained Baseline.
-
-### 4. The suite and maintenance
-
-- [ ] **The regression runs the VA suite unasked** (Medium): it is off by default since 2026-11-27
-      (`OFF_BY_DEFAULT` in `tools/validate/regression.py`), from when the driver was not released,
-      and no report says it was left out. After 2026-12-22 it ran whole on the 3518D alone, over
-      some 30 changes of the driver, and the M20's fault with a change of size, the first item of
-      this page, was found on 2026-12-25 by hand. It takes about 10 min a box. Until then:
-      `--enable va`. The bundled driver has to pass it on every family first.
 - [ ] **The suite as a player drives VA**: each decode call's time, its slowest against one frame's
       interval. A real-time sink does not show it, as GStreamer decodes ahead of the sink: no late
       picture at 4K60 VP9 before the stall fix or after. Nor does libvpx's test pattern, which MPP
@@ -220,11 +176,6 @@ Highest first: a tier, then its items in order of reach.
       and Chromium playing 4K60 through `tvb-va-driver`.
 - [ ] **GStreamer in the host check**: its `va` plugin opens only a DRM render node, which the build
       container lacks; a Linux host or CI could pass `vgem`'s node in.
-- [ ] **Cedrus's AFBC by its own probe**: the driver now asks which AFBC CAPTURE lists, where it
-      named Cedrus's; not run on the H313 since.
-- [ ] **Survey, one box a family**: what Debian's GStreamer and FFmpeg 7.1 already decode; whether
-      Debian's arm64 Chromium is built with VA-API; whether Firefox and Chromium list modifiers at
-      surface creation.
 - [ ] **A matrix**: program by codec by family, in `tools/validate/`.
 - [ ] **A test suite a person can maintain**: a module a concern now; still, shared steps once and
       each case short enough to read whole: `vaapi_test.py`'s `suite` runs 52 lines, a list of the
@@ -348,3 +299,25 @@ FFmpeg's own decoder failing too: `gstreamer.vp9-switch`, `speed.native.hevc` an
   59.5 to 60.2 a second, file and MSE alike, no screen to show it. CPU readback still fails at the
   first picture (142 bytes queued, the session aborted after 10 s); into surfaces 20 s of it took
   33.4 s, where the first version of the patch took 6.2 s.
+
+## Appendix: `meson-gxl` 4K60 before the decoder's own compression
+
+Overtaken by `meson-codecs/0091`: mpv shows the decoder's own compression and drops none.
+
+**`meson-gxl` exported surfaces at full rate**: an exported surface keeps memory of its own, system
+heap, each picture copied in by the CPU, and meson-drm cannot scan it out. With a screen, mpv drops
+H.264 1080p60 242 of 600 and every 4K clip over half, where exporting the engine's buffers dropped
+none but showed stale pictures.
+
+**`meson-gxl` HEVC 4K60 from the engine's own buffers at full rate**: kept in one session
+(`QUIET_MS` 60), mpv drops 330–400 of 600 whether the picture is composited or on a plane; copied
+out of the engine, 14–26.
+
+**`meson-gxl` 4K60 in one decoder session**: mpv's HEVC 4K60 reopens the decoder about once a
+second. Quiet past `quiet_ms`, then 80 ms at 4K, the m2m backend drains and opens a new session; the
+old one's 23 capture buffers stay in CMA while surfaces hold its pictures, so the new one gets 4,
+and with no spare its pictures are copied into the system heap, which meson-drm cannot import:
+composited. Not draining a session whose CAPTURE is not streaming, where STOP starts no drain, took
+the opens in 10 s from about 10 to 4–6; the drains left came from a decoder quiet past `quiet_ms`,
+below its slowest picture (30 ms at 1080p, 110 at 4K). `quiet_ms` is now 60 at 1080p, 240 at 4K;
+4K60 not measured since.
