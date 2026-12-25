@@ -1557,6 +1557,7 @@ class Box:
         self.maps = set()
         self.synthetic_sink = False
         self.video_plane = self.ui_plane = None
+        self.ui_planes: list[int] = []
 
     def prop(self, obj, kind, name):
         return self.drm.props(obj, kind)[name][0]
@@ -1731,14 +1732,14 @@ class Box:
         video = [p for p, i in info.items() if NV12 in i["formats"]]
         if video:
             self.video_plane = video[0]
-            ui = [
+            self.ui_planes = [
                 p
                 for p, i in info.items()
                 if p != self.video_plane
                 and ARGB8888 in i["formats"]
                 and i["zpos"][1] > info[self.video_plane]["zpos"][0]
             ]
-            self.ui_plane = ui[0] if ui else None
+            self.ui_plane = next(iter(self.ui_planes), None)
         self.check(
             "planes: a YUV video plane and an interface plane above it",
             bool(self.video_plane and self.ui_plane),
@@ -2698,11 +2699,13 @@ class Box:
             log, counter = kernel_log(), underrun_count()
             error = self.detach_planes() or self.set_mode(mode)
             time.sleep(0.5)
-            r = (
-                self.pace(RUNG_SECONDS, (min(ha, 3840), min(va, 2160)))
-                if not error
-                else {"error": error}
-            )
+            r = {"error": error}
+            # a plane's share of the line buffer can be short of the mode's width
+            for self.ui_plane in self.ui_planes if not error else ():
+                r = self.pace(RUNG_SECONDS, (min(ha, 3840), min(va, 2160)))
+                if not r["error"]:
+                    break
+            error = r["error"]
             new = [line for line in kernel_log()[len(log) :]]
             glitches = [
                 line
@@ -2712,7 +2715,6 @@ class Box:
             underruns = None if counter is None else underrun_count() - counter
             ok = (
                 not error
-                and not r["error"]
                 and not r["refused"]
                 and not r["failed"]
                 and not r["late"]
@@ -4129,6 +4131,7 @@ def main(sinks, ladder):
 
     def rating(sink_box):
         sink_box.video_plane, sink_box.ui_plane = box.video_plane, box.ui_plane
+        sink_box.ui_planes = box.ui_planes
         sink_box.rating()
 
     if ladder:
