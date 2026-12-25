@@ -94,8 +94,11 @@ def headless_wayland() -> Iterator[dict[str, str] | None]:
     with tempfile.TemporaryDirectory(prefix="tvb-wayland-") as runtime:
         os.chmod(runtime, 0o700)
         env = dict(os.environ, XDG_RUNTIME_DIR=runtime, WLR_BACKENDS="headless")
+        # the desktop's autostart stays out: lxpolkit covers the video with an error in a service
+        bare = Path(runtime) / "labwc"
+        bare.mkdir()
         compositor = subprocess.Popen(
-            [COMPOSITOR, "-s", "true"],
+            [COMPOSITOR, "--config-dir", str(bare), "-s", "true"],
             env=env,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
