@@ -3637,3 +3637,44 @@ GPU the vendor's coefficient 724, and the six RK3528 trees regenerated with it, 
 3518D's `board.dtb` md5 `ccb95f03…`, the tree run above). Held together in `build/tmp/thermal-rk`,
 until the GPU's `req_power` reads its load and a run past 110 °C shows both actors budgeted: lima's
 energy model on 6.1, rk35xx's `power_allocator` default, and step_wise kept built beside it.
+
+## 2026-12-24: the bundle, kernel and packages, on the 3518D
+
+- The kernel: 6.1.172 `#0+local` by `kexec_once.py`, an initrd mounting its own modules over the
+  installed ones for that boot, as lima and Wi-Fi are modules and the version string is the released
+  one's. Packages: one build of `4a36d1ae`, FFmpeg 7.1 of `f298e50a`, the VA driver of `622028fc`,
+  `chromium-gles2` of `eaaee652` for the last starts.
+- Two faults of that initrd, both found by the M2 Plus's session: our own modules lie under
+  `usr/lib/modules`, the kernel's under `lib/modules`, so the first one had no Wi-Fi driver; and
+  klibc's `mount` takes `-o bind`, not `--bind`, and says nothing. lima's `srcversion` tells.
+- 30 browsers killed while three blurred layers wait on the GPU: an MMU fault and a failed job in 30
+  of 30 on the released kernel, in 0 of 30 here, 11,005 jobs meanwhile. A lighter page faults on
+  neither, and proves nothing.
+- `desktop.py`: 79 pass, `autostart` fails as the test's own script had ended swayidle. mpv drops
+  none in 11 clips, 10-bit 4K60 in HEVC and VP9 among them.
+- 30 minutes of 4K60 in Chromium, 30 plays of a minute: 59.2 to 59.5 decoded a second, 0.1 to 1.5
+  dropped but for one of 5.1 while the disk was scanned; 71 to 76 °C, 756 to 978 MB available, no
+  fault.
+- `browser.py`: 85 pass, 27 fail. Five are the HEVC 4K30 clip's open groups at Chromium's 30 MB
+  (closed since `a462fd77`), four 10-bit ones at 160 pixels, one the call at 28.1 of 30; all filed.
+  The other 17 are this box's lateness.
+
+H.264 4K60, on screen of 60:
+
+| Layout           | Main's packages | Bundle, whole run | Bundle, alone | M2 Plus, 666 MHz | M2 Plus, 786 MHz |
+| ---------------- | --------------- | ----------------- | ------------- | ---------------- | ---------------- |
+| File, full width | 51.7            | 56.9              | 56.4, 57.9    | 59.7             | 59.7             |
+| File, overlay    | 53.0            | 54.0              | 54.3, 53.7    | 56.9             | 59.1             |
+| File, fullscreen | 52.5            | 43.6              | 53.7, 52.9    | 57.5             | 59.9             |
+| File, page       | 52.7            | 52.7              | 54.2, 54.3    | 57.9             | 58.7             |
+| MSE, full width  | 59.5            | 55.1              | 59.3, 59.3    | 60.0             | 60.0             |
+| MSE, overlay     | 55.2            | 55.9              | 56.2, 55.8    | 59.6             | 60.0             |
+| MSE, fullscreen  | 55.4            | 55.6              | 55.6, 54.5    | 59.3             | 59.9             |
+| MSE, page        | 54.6            | 55.9              | 55.3, 56.2    | 59.0             | 59.9             |
+
+- Wrong turn: the memory's clock, 666 MHz here and 786 there. The M2 Plus held at 666 (`trans_stat`:
+  no other step) loses far less than this box lacks.
+- In mid-run here: no cooling device above 0, CPU 1416 and GPU 800 MHz allowed, 1028 MB available,
+  87 MB in swap.
+- `desktop.py` took 19 minutes, 13 this afternoon. Not explained; no check of it is slower by its
+  own numbers.
