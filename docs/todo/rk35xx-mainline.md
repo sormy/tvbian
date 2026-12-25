@@ -16,10 +16,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       scaled and likely a scaled 4K AFBC video (registers, 2026-12-23; not yet seen on screen).
       Next: whether next2's RK3528 window table lacks the fields (`CTRL1` bits 13:12 and 21:20),
       against the vendor's.
-- [ ] **Writeback on next2's RK3528**: the 3518D refuses every capture with
-      `Writeback-1 driver     check failed`, on released 7.3.10 and on 7.3.11 (2026-12-23), so the
-      pictures of a box on next2 cannot be checked. Next: the writeback connector's atomic check
-      under `drm.debug=0x6`, to name the refusing condition.
+- [ ] **Writeback on next2's 3518D**: the 3518D refuses every capture with
+      `Writeback-1 driver     check failed`, on released 7.3.10 and on 7.3.11 (2026-12-23). The HK1
+      on released 7.3.10, entered by `kexec_once.py` from 6.1.172, captures right: `display.py`'s
+      `writeback_formats`, `writeback_scale` and `writeback_ladder` pass, 4K60 to 720p60 at the mode
+      or 1920x1080, 3840x2160 refused (2026-12-25). Next: on the 3518D, after the release's push,
+      `display.py --only writeback_formats` under `drm.debug=0x6`, to name the refusing condition.
 - [ ] DDR rate changes that never hang the SoC, and a cooling device on them. BL31 v1.21, rkbin's
       newest, hangs within a few changes on both kernels, so the driver offers the loader's rate
       alone.
