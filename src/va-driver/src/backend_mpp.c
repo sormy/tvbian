@@ -56,6 +56,7 @@
 #define MAX_TAKES 64
 /* a JPEG decoded, or the engine is gone */
 #define JPEG_WAIT_MS 2000
+#define STAMP_BEGUN_SHIFT 32
 #define PACKET_TIMEOUT_MS 2000
 #define H264_LEVEL_5_1 51
 #define H264_PROFILE_BASELINE 66
@@ -619,6 +620,20 @@ static int release_when_laid_out(struct driver *drv, struct mpp_decoder *d, stru
     return ret;
 }
 
+/* a packet's timestamp, which its picture brings back: the surface, and which picture begun on it */
+static RK_S64 stamp_of(VASurfaceID id, const struct surface *s)
+{
+    return (RK_S64)((uint64_t)s->begun << STAMP_BEGUN_SHIFT | id);
+}
+
+/* the surface a picture was sent for, unless a later picture was begun on it since */
+static struct surface *surface_stamped(struct driver *drv, RK_S64 stamp)
+{
+    VASurfaceID id = (VASurfaceID)stamp;
+    struct surface *s = surface_of(drv, id);
+    return s && stamp_of(id, s) == stamp ? s : NULL;
+}
+
 /* one picture out of MPP, bound to the surface it was decoded for, got once the wanted surface's
  * came; a size change acknowledged: 1 when something came out, 0 when nothing did */
 static int take_frame(struct driver *drv, struct mpp_decoder *d, VASurfaceID wanted, bool *got)
@@ -648,8 +663,7 @@ static int take_frame(struct driver *drv, struct mpp_decoder *d, VASurfaceID wan
         mpp_buffer_inc_ref(d->released->buffer);
         d->released = NULL;
     }
-    VASurfaceID id = (VASurfaceID)mpp_frame_get_pts(frame);
-    struct surface *s = surface_of(drv, id);
+    struct surface *s = surface_stamped(drv, mpp_frame_get_pts(frame));
     MppFrameFormat format = mpp_frame_get_fmt(frame) & MPP_FRAME_FMT_MASK;
     bool ten_bit = is_ten_bit_frame(frame);
     /* a picture MPP decoded with errors is shown, marked damaged: its loss would end a client's
@@ -662,7 +676,7 @@ static int take_frame(struct driver *drv, struct mpp_decoder *d, VASurfaceID wan
         mpp_frame_deinit(&frame);
         return 1;
     }
-    *got |= id == wanted;
+    *got |= s == surface_of(drv, wanted);
     s->damaged = damaged;
     if (s->out_order > d->latest_out)
         d->latest_out = s->out_order;
@@ -845,7 +859,7 @@ static int mpp_decode(struct driver *drv, struct context *ctx, const struct anne
         return ret;
     if (mpp_packet_init(&packet, au->data, au->size) != MPP_OK)
         return -ENOMEM;
-    mpp_packet_set_pts(packet, ctx->target);
+    mpp_packet_set_pts(packet, stamp_of(ctx->target, target));
     /* a full input queue drains as pictures come out */
     set_wait(d, OUTPUT_TIMEOUT_MS);
     for (int tries = 0; ret >= 0 && d->mpi->decode_put_packet(d->ctx, packet) != MPP_OK; tries++)

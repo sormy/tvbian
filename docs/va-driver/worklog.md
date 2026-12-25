@@ -1715,3 +1715,19 @@ Chromium in one layout from its start on the 3840x2160 desktop, 14 s, shown a se
 - M20, 6.18.71, mpv, 40 closed seeks: 38 right before, 40 and 40 after.
 - Wrong turns: my script was blamed for reading mpv's place too early, then the driver for lending a
   surface twice. The trace showed both seeks decoded in order.
+
+## 2026-12-24: old pictures after a seek on MPP
+
+- On the 3518D mpv ended on an older picture, or black, after 11 and 12 of 40 seeks in open H.264
+  groups and after 19 in closed ones. Two faults were filed; the trace shows one.
+- MPP's pictures were known by their surface's number alone. One that came out after the client had
+  begun another on its surface landed there, and with that one's place in the send order. All sent
+  before it then looked passed and lost: 32 of 32 pictures called lost in the traces were so, and
+  none had been passed. MPP hands H.264's pictures out in the order sent, so that rule stays.
+- The packet's timestamp now says which picture begun on the surface it is, as with meson's decoder,
+  and a picture of an earlier one is dropped.
+- With it, 40 seeks each, wrong ones: open and closed H.264 and open HEVC 0 in Chromium and mpv;
+  closed HEVC 0 and 2, the two FFmpeg gets wrong. The suite's `seek.h264-open-shades` passes, 3 of
+  40 old pictures without it.
+- Damage, the slowest of 20 decodes: within 0.1 s of the driver without it in all nine cases.
+  `damage.mpeg2` and `seek.hevc-open-shades` fail with both drivers alike, both filed.

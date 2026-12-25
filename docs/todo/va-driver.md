@@ -10,13 +10,6 @@ Highest first: a tier, then its items in order of reach.
 
 ### 1. A picture wrong, lost or frozen in a Debian program
 
-- [ ] ⚡ **mpv shows the picture sought in H.264 on MPP** (High): on the 3518D, 6.1.172, 11 and 12
-      of 40 paused seeks in open groups end wrong and 19 in closed ones, an older picture or black
-      (2026-12-24). By a trace of `backend_mpp.c`, two faults. `mpp_sync()` calls a picture lost
-      once a later-sent one came out, and MPP hands it out right after. `take_frame()` knows a
-      picture by its surface's number alone, so a late one lands where the client began another.
-      Next: no loss by order for H.264 and HEVC, and `begun` in the timestamp, as meson's has it;
-      then the same seeks. After the AFBC set for 10 bits is in, as it changes the same file.
 - [ ] **Chromium shows a picture only once it is in its memory** (Medium): Chromium hands a frame on
       once `vaEndPicture` has returned and never syncs, so a frame drawn too early shows the picture
       its memory held before. Two engines, both 2026-12-24: - MPP, the M2 Plus, 6.1.172: in 4K60
@@ -110,6 +103,12 @@ Highest first: a tier, then its items in order of reach.
 
 ### 2. Debian's programs playing on the hardware
 
+- [ ] **`seek.hevc-open-shades` passes on the 3518D** (Low): mpv lands 1 and 3 pictures late, at 210
+      for 209 and at 120 for 117, and shows the picture it stands at; the same two with and without
+      the driver's stamp change (2026-12-24). 210 and 120 are CRA pictures, and those sought come
+      just before them in output, after them in the stream. Perhaps mpv or its demuxer starts at the
+      later group. Next: the case in software; if it lands there too, the test leaves such targets
+      out.
 - [ ] **A seek into an open H.264 group on the M20 as quick as before** (Low): about 145 ms slower
       since our VA driver opens a new session at the jump: median 394 ms against 247 in Chromium,
       248 against 104 in mpv (618j, 2026-12-24). Next: STREAMOFF and STREAMON of the decoder's own
