@@ -105,8 +105,9 @@ The order to a desk worth announcing, each step done before the next:
       Chromium's own failure to draw it, or a faster narrowing.
 - [ ] **A small 10-bit 4K60 video plays at its rate** (Medium): 160 pixels wide it shows 3 of 60 a
       second at a quarter of its speed on the 3518D, as a file and by MSE, HEVC (6.1.172,
-      2026-12-24). It lies on no plane, so the GPU draws it and the RGA narrows each picture to 8
-      bits first. Next: where a picture's time goes, the narrowing timed alone.
+      2026-12-24), and 4 to 5 on the M2 Plus, HEVC and VP9 (2026-12-25). It lies on no plane, so the
+      GPU draws it and the RGA narrows each picture to 8 bits first. Next: where a picture's time
+      goes, the narrowing timed alone.
 - [ ] **A Chromium page keeps getting frames however its window is switched** (Low): switched
       between normal and full screen several times a second just after its start, a page may get
       none at all while its video decodes on: 3 of 5 starts on the M2 Plus, none of 20 started any
@@ -460,6 +461,14 @@ decoder driver or in the VA driver.
       before was as slow in a second play. With nothing changed plays show 31 to 52, the slow ones
       with the clock at 0.85 to 0.95, where a local clip runs at 59. Next: the desktop's priorities,
       as the CPU is nearly full.
+- [ ] **YouTube in full screen at its rate where its glow shows beside the film** (High): on the M2
+      Plus a 60-a-second video on a 3:2 screen, 2256x1504, shows 22 of 60 at 1080p and 12 at 4K,
+      decoded at 60; with the glow's canvases hidden 57 to 60 and 52 to 56 (6.1.172 of the next
+      release, no trace, 2026-12-25). The film is on its plane throughout, in AFBC at 4K. The GPU
+      draws the glow in the black bars: 33 to 47 jobs a second against 1. On 1920x1080, where the
+      film covers the screen, 56 of 60. A film wider than 16:9 has the glow there too, 46 jobs a
+      second; two at 24 a second kept their rate, none at 60 was tried. Next: the redraw's own cost,
+      as for the window below.
 - [ ] **YouTube's 2160p60 in its window at 60 on a 4K screen on the RK3528** (Medium, as it takes a
       quality set by hand: left alone YouTube plays 480p30 there without a drop to speak of, in the
       window and full screen): 8.0 to 12.8 on screen a second, some 60 decoded, with the day's whole
