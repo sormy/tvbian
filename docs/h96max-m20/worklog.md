@@ -4410,3 +4410,20 @@ sha256 2a7512aa).
 - The decoder gave 59.8 to 60.2 a second in the three later runs; the display lost the rest. Another
   layout falls below the pass line of 57 each time. Heat is not the cause; what is was not looked
   for.
+
+## 2026-12-25 — The release's regression on the final meson64
+
+- The default profile, 48 min, 6.18.71, decoder `7cf368db`, FFmpeg `5baf8c68`, `tvb-va-driver` of
+  `4a36d1ae`. No failure that the run of this morning (decoder `0a539797`) or of 2026-12-19 did not
+  have; each step's taint unchanged, by the check new today.
+- Worse by more than 10 %: random writes to the eMMC, 9.3 MB/s, against 11.0 on 2026-12-19 and 9.4
+  this morning, trimmed before; the M20's earlier runs gave 6.8 to 15.1.
+- `beside vp9 1080-by-hevc` gave no picture, the filed fault; this morning's pass was the exception.
+- `video.py`'s rates looked lower, VP9 1080p 175 a second against 302. That is the measure's swing:
+  six readings each gave 203 to 575 with the decoder before and 238 to 328 with this one. 600
+  pictures by turns, four rounds:
+
+| Decoder              | 1080p, s     | 4K, s        |
+| -------------------- | ------------ | ------------ |
+| `0a539797`, before   | 2.01 to 2.11 | 7.19 to 7.40 |
+| `7cf368db`, this one | 1.97 to 2.07 | 7.20 to 7.21 |
