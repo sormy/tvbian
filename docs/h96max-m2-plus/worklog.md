@@ -1248,8 +1248,10 @@ the desktop's:
 | 1920x1080 | Chromium | the page's controls    | 37      | 12 ms  | 86 ms  | 5          |
 | both      | both     | a notification, window | 400     | 12 ms  | 28 ms  | 0          |
 
-- 9 of the 172 with the player's own display. The cause was found on the H313: libliftoff's search
+- With mpv's own display 2 of 100, both real. The cause was found on the H313: libliftoff's search
   for planes cut short at 16 ms, taken for a refusal.
+- Chromium's 2 and 5 are not proven: the test's page hid its bar after 1.5 s, at the end of the time
+  watched, and the film then goes back on top rightly. Two such cases traced on the H313 were that.
 - The gap counts a commit, not what it shows: a film above the new thing is not in it.
 - The planes say whether something lies behind the film, not whether its frame came late.
 - For the notification mako ran with `--layer=overlay`: in the session it uses `top`, which labwc
