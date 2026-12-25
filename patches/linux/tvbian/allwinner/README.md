@@ -104,6 +104,9 @@ A row naming Armbian's or LibreELEC's patch points at `../../armbian/allwinner/`
 | `0838`                                                          | Cedrus: the H.264 encoder's colour range in its VUI                                 |
 | `0841`                                                          | Cedrus: a failed H.264 encode job restarts the stream                               |
 | `0842`                                                          | Cedrus: where an H.265 AFBC picture begins, by the compose rectangle                |
+| `0843`                                                          | Cedrus: closing a VP9 stream leaves the engine on for the others                    |
+| `0844`                                                          | Cedrus: the engine reset before another codec follows VP9                           |
+| `0845`                                                          | Cedrus: the 10-bit output settings cleared for an 8-bit picture                     |
 | `0831`                                                          | sun4i: an idle plane's flip done before the planes                                  |
 | `0832`                                                          | sun4i writeback: unscaled RGB past the H616's 2048 pixels, to 297 MHz               |
 | `0833`                                                          | sun4i writeback: its RCQ fetch waited for two of the mode's frames                  |

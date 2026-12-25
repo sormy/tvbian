@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Fri, 25 Dec 2026 01:13:13 -0500
+Subject: [PATCH] media: cedrus: Clear the 10-bit output settings for an 8-bit
+ picture
+
+The H.265 engine, which VP9 shares, takes the place and the pitch of a
+10-bit picture's low 2 bits and the P010 output from two registers that
+only a 10-bit picture writes. An 8-bit H.265 or VP9 stream decoded while
+a 10-bit H.265 one keeps the engine on finds that stream's settings, and
+its pictures come out wrong.
+
+Write zeros for an 8-bit picture.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ drivers/staging/media/sunxi/cedrus/cedrus_dec_h265.c | 3 +++
+ drivers/staging/media/sunxi/cedrus/cedrus_dec_vp9.c  | 3 +++
+ 2 files changed, 6 insertions(+)
+
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_dec_h265.c b/drivers/staging/media/sunxi/cedrus/cedrus_dec_h265.c
+index dd57784..e0478f1 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_dec_h265.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_dec_h265.c
+@@ -1069,6 +1069,9 @@ static int cedrus_dec_h265_job_configure(struct cedrus_context *cedrus_ctx)
+ 		if (cedrus_picture_is_p010(cedrus_ctx))
+ 			value |= VE_DEC_10BIT_CFG_P010;
+ 		cedrus_write(dev, VE_DEC_H265_10BIT_CONFIGURE, value);
++	} else {
++		cedrus_write(dev, VE_DEC_H265_OFFSET_ADDR_FIRST_OUT, 0);
++		cedrus_write(dev, VE_DEC_H265_10BIT_CONFIGURE, 0);
+ 	}
+ 
+ 	/*
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_dec_vp9.c b/drivers/staging/media/sunxi/cedrus/cedrus_dec_vp9.c
+index fd8631b..e89609a 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_dec_vp9.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_dec_vp9.c
+@@ -1056,6 +1056,9 @@ static int cedrus_vp9_job_configure(struct cedrus_context *ctx)
+ 		/* The P010 picture behind an AFBC reconstruction: no 2-bit plane. */
+ 		cedrus_write(dev, VE_DEC_VP9_FIRST_OUT_OFFSET, 0);
+ 		cedrus_write(dev, VE_DEC_VP9_10BIT_CFG, VE_DEC_10BIT_CFG_P010);
++	} else {
++		cedrus_write(dev, VE_DEC_VP9_FIRST_OUT_OFFSET, 0);
++		cedrus_write(dev, VE_DEC_VP9_10BIT_CFG, 0);
+ 	}
+ 
+ 	/* Side buffers and segment feature register. */

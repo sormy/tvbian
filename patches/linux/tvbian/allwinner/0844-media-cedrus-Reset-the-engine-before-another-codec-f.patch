@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Fri, 25 Dec 2026 01:04:19 -0500
+Subject: [PATCH] media: cedrus: Reset the engine before another codec follows
+ VP9
+
+VP9 runs on the H.265 engine and shares its registers. As long as any
+stream keeps the engine on, an H.265 one finds VP9's state there: its
+enable bit makes the byte before the slice data read as zero, so every
+picture is refused with -EINVAL, and with that bit cleared alone, 8-bit
+pictures written as NV12 still time out. A paused VP9 video is enough
+for an H.265 one beside it to lose all its pictures.
+
+Reset the engine when the mode register says VP9 ran last, as is done
+after the encoder. On an H313, beside a VP9 stream held open, H.265
+decodes every picture in 8 and 10 bits, to NV12, P010 and AFBC.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ drivers/staging/media/sunxi/cedrus/cedrus_dec.c | 11 +++++++++--
+ 1 file changed, 9 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_dec.c b/drivers/staging/media/sunxi/cedrus/cedrus_dec.c
+index 14da489..8b4e503 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_dec.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_dec.c
+@@ -153,6 +153,7 @@ int cedrus_dec_format_coded_configure(struct cedrus_context *ctx)
+ 	struct v4l2_pix_format *pix_format = &ctx->v4l2.format_coded.fmt.pix;
+ 	unsigned int width_picture = cedrus_picture_recon_format(ctx).width;
+ 	u32 value = 0;
++	u32 last;
+ 
+ 	/*
+ 	 * FIXME: This is only valid on 32-bits DDR's, we should test
+@@ -211,8 +212,14 @@ int cedrus_dec_format_coded_configure(struct cedrus_context *ctx)
+ 			 VE_MODE_BODYBUF_1K_ALIGNED |
+ 			 VE_MODE_COMPRESS_MODE_AFBC;
+ 
+-	/* A decode can hang on an engine the encoder ran last. */
+-	if (cedrus_read(dev, VE_MODE_REG) & VE_MODE_ENC_ENABLE)
++	/*
++	 * A decode can hang on an engine the encoder ran last, or VP9, whose
++	 * state H.265 would find in the registers they share.
++	 */
++	last = cedrus_read(dev, VE_MODE_REG);
++	if (last & VE_MODE_ENC_ENABLE ||
++	    (last & VE_MODE_H616_VP9_RESERVED &&
++	     pix_format->pixelformat != V4L2_PIX_FMT_VP9_FRAME))
+ 		reset_control_reset(dev->reset);
+ 
+ 	cedrus_write(dev, VE_MODE_REG, value);
