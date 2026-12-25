@@ -9,6 +9,17 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
+- [ ] **Two videos at once never hang the RK3528's decoder on next2**: an HEVC stream plays while
+      VP9 ones open and close, and one VP9 job is never finished: its player and the HEVC one hang
+      for good, and all of `rkvdec` with them until a restart. On the M2 Plus, 2026-12-25: the
+      released 7.3.10-1 in round 3 of `video.py`'s `beside` case `1080-as-vp9-closes`, 7.3.11 in its
+      first. Traced on 7.3.10-1: the VP9 job starts while an HEVC job is in the link ring, HEVC's
+      interrupt is the last, 429 for 430 jobs, and the watchdog never runs. The hung players also
+      hold up a `reboot` for minutes: `echo s`, `u`, `b` to `/proc/sysrq-trigger` from a shell held
+      open. By the code `media-rkvdec-rk3528-link-queue` lets such a job start and HEVC's interrupt
+      cancel the one watchdog both share. The repair is in work. Closed by 20 rounds of the case
+      without a hang.
+
 ## Medium
 
 - [ ] **Writeback on next2's 3518D**: the 3518D refuses every capture with

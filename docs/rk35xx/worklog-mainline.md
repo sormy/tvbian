@@ -3277,3 +3277,23 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
 
 - On the patched kernel `display.py --only afbc_video,writeback_scale,compose_check`: 30 passed,
   none failed, 0 underruns, 4K AFBC at 1920x1080 and 1536x864 included.
+
+## 2026-12-25: two videos at once hang rkvdec, on the released 7.3.10 too
+
+- The M2 Plus, 7.3.11 of the next release, `video.py`'s suite `beside`, new today: HEVC looped while
+  VP9 streams open, decode and close. The first run of the case hung: the VP9 player in
+  `v4l2_m2m_cancel_job` from STREAMOFF, HEVC's in `v4l2_m2m_fop_poll`. No oops, no timeout logged,
+  `rkvdec` runtime active, its interrupt count standing still.
+- The released `7.3.10-1`, its own modules, entered by `kexec_once.py`: the same case in a loop hung
+  in round 3, with the same stacks. So it is not new in 7.3.11.
+- Kprobes on `rkvdec_device_run`, `vdpu381_irq_handler` and `rkvdec_watchdog_func`, `n` the jobs in
+  the link ring: 430 runs, 429 interrupts, no watchdog. The end of it:
+
+  | Time, s   | Event     | Stream | `n` |
+  | --------- | --------- | ------ | --- |
+  | 72.479205 | job run   | HEVC   | 0   |
+  | 72.479362 | job run   | VP9    | 1   |
+  | 72.480344 | interrupt | HEVC   | 1   |
+
+- `systemctl reboot` could not end the hung players: the box was away from 13:13 to 13:19. By sysrq
+  `s`, `u`, `b` from a shell opened before, it was back within a minute or two.
