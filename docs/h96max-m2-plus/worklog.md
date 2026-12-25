@@ -368,8 +368,8 @@
   at the second clock, 300 kHz, one at the first (`sdio-cycles-next-poweroff200.log`); without it 11
   of 20 failed.
 - 6.12's `rockchip-dfi` has no RK3528 entry, so the DMC waited on its devfreq event forever. Ported
-  as `patches/linux-vendor-rockchip/6.12/devfreq-event-rockchip-dfi-rk3528.patch`: `dmc` probes as on 6.1.
-  It stays at 786 MHz with no transition, as on 6.1: the factory's `auto-freq-en = <0>`.
+  as `patches/linux-vendor-rockchip/6.12/devfreq-event-rockchip-dfi-rk3528.patch`: `dmc` probes as
+  on 6.1. It stays at 786 MHz with no transition, as on 6.1: the factory's `auto-freq-en = <0>`.
 - DDR at idle, 6.12 with the DFI port, `max_freq` capped through sysfs: 48.1 °C averaged over 5 min
   at 786 MHz after 5 min settling, 46.3 °C over the next 5 min at 324 MHz (`ddr-idle-next.log`). The
   factory's `auto-freq-en = <0>` pins 786 MHz on both kernels.
@@ -1160,8 +1160,31 @@ Chromium's plays.
 
 - H.264 lies on its plane as linear NV12, the others and mpv's H.264 in AFBC. It decodes 50 to 54 a
   second, the CPU 72 % busy against 54 to 59. That the layout is the cause is not proved.
-- YouTube 2160p60 full screen, two plays: 28.9 and 24.8 on screen, 56 decoded, the clock at 0.94
-  and 0.91, the CPU 89 and 93 % busy, no GPU work to speak of. The film covers the screen.
+- YouTube 2160p60 full screen, two plays: 28.9 and 24.8 on screen, 56 decoded, the clock at 0.94 and
+  0.91, the CPU 89 and 93 % busy, no GPU work to speak of. The film covers the screen.
 - Heat: 82 to 92 °C in the plays, up to 101 in YouTube, the CPU at 2016 MHz. The zone's trips are
   the factory tree's, 95, 110 and 120 °C, and CPU and GPU cooling are bound to the 110 one, so
   nothing is to throttle yet.
+
+## 2026-12-25: the next release's regression, and FFmpeg's `0080` and `0081`
+
+- The bundle's 6.1.172 and main's tree, installed: booted by U-Boot 2026.10, no failed unit, lima
+  `EA4F1AEB`. `regression.py`, `default`, 57 min: no failure new against 2026-12-20, nine of the
+  cursor's gone. Its `rating` line names one mode fewer.
+- Warmer: 53.9 °C idle and 77.7 under load, 45.5 and 68.9 then, the box in use all night before it,
+  its wait to cool run out at 280 s. The 3518D, too, 52.7 and 68.9 against 45.5 and 61.1. Open.
+- FFmpeg 7.1 of `5baf8c68`, linked with our MPP's `0008`, against `f298e50a` with the released MPP,
+  on synthetic 1080p clips of 300 pictures:
+
+  | Case                                        | Before                | After                  |
+  | ------------------------------------------- | --------------------- | ---------------------- |
+  | A client keeping every picture, H.264       | hung with 15 kept     | let go at 15, all 300  |
+  | The same, HEVC                              | hung with 15 kept     | let go at 15, all 300  |
+  | H.264 4:4:4 160x90, MP4 and raw             | hung in `send_packet` | refused at open, 0.1 s |
+  | H.264 and HEVC whole, against software      | alike                 | alike                  |
+  | 40 seeks in each, 3 pictures                | not run               | 40 of 40, 40 of 40     |
+  | mpv's five 4K60 clips by `rkmpp`, no screen | none lost by decoding | none lost by decoding  |
+
+- Two starts of the regression failed first: FFmpeg's released `-dev` packages pinned the released
+  libraries, and the bundle's modules were still mounted, read-only, over the installed ones, so
+  `dpkg` stopped half-way. Such a kernel's box is rebooted before a package goes on.

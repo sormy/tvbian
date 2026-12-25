@@ -42,7 +42,7 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       | labwc                    | `1d7276e0`             | M2 Plus; the others the one before  |
       | `tvb-desktop`            | `21129bff`             | all four boxes                      |
       | mpv                      | `8cae396d`             | all four boxes                      |
-      | FFmpeg 7.1               | `5baf8c68`             | open; all four boxes ran `f298e50a` |
+      | FFmpeg 7.1               | `5baf8c68`             | M2 Plus; all four boxes ran `f298e50a`      |
       | `tvb-va-driver`          | `4a36d1ae`             | H313, M20                           |
       | `tvb-va-driver`          | `622028fc`, MPP's part | 3518D, M2 Plus                      |
       | `chromium-gles2`         | `245e6254`             | M2 Plus; the others an older one    |
