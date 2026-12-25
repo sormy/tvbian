@@ -70,6 +70,9 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
 
   - The recipes of the desktop, the browser, Mesa and the VA driver still say `Held:`, so a plan
     leaves them out. The owner lifts it for what ships.
+  - `rk35xx-next2` 7.3.11 is built again: the build the 3518D ran is older than main, without the
+    cluster windows' scaling filters (`3cc2aa02`, 2026-12-25). Then a short run on an RK3528 box by
+    kexec: the display and video suites and the plays of `desktop.py`.
   - The four `-next` kernels, the boards' packages, `gtkgreet`, Sunshine and `whitesur-theme` can go
     out with it and are not in this build.
 
