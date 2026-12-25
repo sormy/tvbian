@@ -239,12 +239,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       after the self-tests settle is clean. Next: the same unbind on 6.1 right after its bind, and
       whether any `rsa-rk` user does the same.
 
-- [ ] ⚡ **`box.py`'s crypto checks never see vendor 6.1's engine**: its engine pattern `^rk|-rk2$`
-      misses the vendor's `-rk` drivers, so `crypto.selftests` reads `none` beside 30 passed
-      algorithms (HK1, 6.1.172-12, 2026-12-24). The vendor marks every hash and cipher internal,
-      leaving `rsa-rk` as the one algorithm a caller can pick; `crypto_bench` returns before its RSA
-      check when no cipher or hash is served. Next: the pattern takes `-rk`, and the RSA check runs
-      without a served cipher.
+- [ ] **Vendor 6.1's RSA engine goes untested: the kernel has no `CRYPTO_USER`**: `box.py`'s RSA
+      check routes RSA between the engine and the CPU by `NETLINK_CRYPTO`, which 6.1's config leaves
+      out, so it reports `not run` (HK1, 6.1.172-12, 2026-12-25). Next: `CONFIG_CRYPTO_USER=m` in
+      the vendor config, after the release's push, then the check on the HK1.
 
 - [ ] **A GPU rate chosen while the RK3528's GPU sleeps is lost at its power-up**: on 6.1 and 6.12,
       `performance` and `userspace` 800 chosen while the GPU is runtime-suspended render at 700 MHz

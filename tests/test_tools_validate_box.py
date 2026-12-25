@@ -257,6 +257,18 @@ class CryptoBenchTest(unittest.TestCase):
         )
     )
 
+    def test_an_engine_is_told_from_the_cpu_by_its_driver(self) -> None:
+        for driver, engine in (
+            ("rsa-rk", True),
+            ("cbc-aes-rk2", True),
+            ("ecb-aes-sun8i-ce", True),
+            ("cbc-aes-ce", False),
+            ("sha256-arm64", False),
+            ("rsa-generic", False),
+        ):
+            with self.subTest(driver=driver):
+                self.assertEqual(box.is_engine(driver), engine)
+
     def test_only_self_tested_callable_algorithms_in_order(self) -> None:
         drivers = [a.driver for a in box.crypto_algs(self.PROC)]
         self.assertEqual(drivers, ["cbc-aes-rk2", "cbc-aes-ce", "ofb-sm4-rk2", "sm4-generic"])

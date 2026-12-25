@@ -129,7 +129,7 @@ TEST_TOOLS = {
 # tree nodes that never get a driver of their own: register banks, buses' QoS, the arch timer
 DRIVERLESS = ("syscon", "qos", "timer", "opp-", "psci", "shmem", "debug")
 # a SoC's crypto engine, not the CPU's instructions (the -ce drivers alone)
-CRYPTO_ENGINE = r"sun8i-ce|^rk|-rk2$|meson|gxl-crypto|-gxl$"
+CRYPTO_ENGINE = r"sun8i-ce|^rk|-rk2?$|meson|gxl-crypto|-gxl$"
 # RSA through an engine: fresh keys a size, each one's PKCS#1 SHA-256 signature verified by
 # OpenSSL, then signs timed at one size beside the CPU's; routed by priority, generic's being 100
 RSA_BITS = (1024, 2048, 4096)
@@ -750,6 +750,15 @@ def crypto_msg(driver: str, priority: int | None) -> bytes:
     return header + alg + attr
 
 
+def crypto_user() -> bool:
+    """Whether the kernel takes NETLINK_CRYPTO, by which an algorithm's priority changes."""
+    try:
+        socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_CRYPTO).close()
+    except OSError:
+        return False
+    return True
+
+
 def crypto_update(driver: str, priority: int | None) -> int:
     """The kernel's answer to crypto_msg: 0, or a negative errno."""
     with socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_CRYPTO) as s:
@@ -946,6 +955,9 @@ def crypto_rsa() -> Iterator[Line]:
     if not have("openssl"):
         yield "crypto.rsa", "not run: no openssl"
         return
+    if not crypto_user():
+        yield "crypto.rsa", "not run: the kernel has no crypto_user to route RSA"
+        return
     sh("modprobe pkcs8_key_parser")
     digest = os.urandom(RSA_DIGEST_BYTES)
     for engine in engines:
@@ -972,6 +984,13 @@ def crypto_bench() -> Iterator[Line]:
     """Every algorithm an engine serves: each driver against the CPU's, which one is used, and
     the engine recovering from a failed job."""
     algs = crypto_algs(read("/proc/crypto"))
+    yield from crypto_served(algs)
+    yield from crypto_rsa()
+    yield from crypto_ecdsa()
+
+
+def crypto_served(algs: list[CryptoAlg]) -> Iterator[Line]:
+    """The ciphers and hashes an engine serves a caller, each against the CPU's."""
     served = sorted({a.name for a in algs if is_engine(a.driver) and a.kind in TCRYPT_MODES})
     if not served:
         yield "crypto.bench", NONE
@@ -984,8 +1003,6 @@ def crypto_bench() -> Iterator[Line]:
         yield f"crypto.bench.{name}", bench_line(algs, name)
     yield from crypto_dmcrypt(algs)
     yield from crypto_recovery(algs)
-    yield from crypto_rsa()
-    yield from crypto_ecdsa()
 
 
 # damaged requests: a block-cipher mode refuses a length off its block, an AEAD a wrong or cut
