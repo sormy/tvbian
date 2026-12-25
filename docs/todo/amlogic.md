@@ -153,7 +153,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       each drain still ending; with the series to `0125` the third drain gives no LAST in the
       suite's 2 s, a hang or a late one (2026-12-25). None of our players goes on after a drain.
       Next: the patch that lost the LAST, `0105` first; a drain that hands the waiting pictures out
-      and keeps the references; then both codecs join `MIDWAY_CODECS` in `video.py`.
+      and keeps the references; then both codecs join `MIDWAY_CODECS` in `video.py`, and lockstep
+      compares its pictures: today it counts them and their stamps, and so passes
+      `hevc 1080-synced`.
 - [ ] **A video call's H.264 decodes on the M20's engine to its end**: in a Chromium call,
       OpenH264's stream changes its size a few times, and at or shortly after a change the firmware
       stops: its own timeout, status 0x21, or the driver's 400 ms. The driver aborts the session,
@@ -427,6 +429,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **VP9 1080p60 in Chromium passes `browser.py` in every layout on the M20**: 24 of 30 plays do,
+      57.7 of 60 pictures a second on average, the pass line 57, another layout below it each run
+      (6.18.71 with `0129`, labwc `991e95a7`, Chromium `e4bf2931`, 2026-12-25); at 03:54, before
+      `0127` and with an older labwc and Chromium, 10 of 10 at 57.9. The decoder gives 60. Not heat.
+      Next: the older labwc and Chromium by turns with these, ten layouts each, three times.
 - [ ] **meson-vdec never decodes into CAPTURE buffers too small for the picture**: read, not seen
       (2026-12-25). A new size is compared with the format's, not with the one the buffers were made
       for, and no buffer's length is checked before the engine writes. A client that sets a larger
