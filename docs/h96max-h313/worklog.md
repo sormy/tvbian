@@ -2184,3 +2184,8 @@ whole-screen plane over the film's. labwc 991e95a7, 50 trials each:
 - The layer Chromium keeps over a video (the entry "what keeps the desktop's plane on") is its cast
   button, 48x48 at (8, 8), not an empty layer: `hide_media_controls_timer_`, 2.5 s, starts anew at
   each `playing`.
+- The proof of the cause, a window over the film, `WLR_DRM_LIBLIFTOFF_TIMEOUT_MS=1`: the film above
+  it in 58 of 60. With wlroots under test that lets only the search at the desktop's return run to
+  its end: 8 of 60, so later searches are cut short too.
+- That search's length with all four cores busy: test commits 1.8 ms median, 22 worst, real ones 1.2
+  and 9.7, 162 each.

@@ -188,9 +188,9 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **What appears over a film is never put under it** (Low): on the H313 at 3840x2160, a film
       alone on the screen in mpv, labwc showed the film above a new window or mpv's volume display
       in 2 of 150 trials, the thing seen 0.2 and 0.5 s late (6.18.71, labwc 991e95a7, 2026-12-25).
-      As the desktop's plane returns, libliftoff has 16 ms to share out the planes; one test commit
-      took 12, the search was cut short, and labwc took the film without a plane for a refusal.
-      Next: no deadline for that one search.
+      The M2 Plus shows it with a player's own controls. The cause is libliftoff's search for
+      planes, cut short at 16 ms, which leaves the film without one: with a deadline of 1 ms it is
+      58 of 60. Next: a layer that had a plane is searched for to the end, in wlroots.
 - [ ] **mpv's volume display at once on a 4K screen** (Medium): on the H313 at 3840x2160 labwc shows
       nothing new for 226 ms after it appears, median of 12, 318 at worst; with Debian's labwc 665
       and 986 (2026-12-25). mpv hands it over as a picture of the whole screen in ordinary memory,
