@@ -3297,3 +3297,17 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
 
 - `systemctl reboot` could not end the hung players: the box was away from 13:13 to 13:19. By sysrq
   `s`, `u`, `b` from a shell opened before, it was back within a minute or two.
+
+## 2026-12-25: 7.3.11 with the cluster's scaling filters, the short run on the M2 Plus
+
+- `rk35xx-next2` of `5423c4f9`. Against the build of `30833971`, `rockchipdrm.ko` alone differs, in
+  `vop2_plane_atomic_update`. The regression's `system`, `display`, `screen`, `display-full` and
+  `video` steps, entered by kexec; the loaded module's build ID checked.
+- `display.py` whole: no failure that 7.3.10 did not have on 2026-12-20, but the rating's 4K modes,
+  the test's fault, repaired since (`6af0af3a`). `video.py`: 351 cases, none worse than on 7.3.10;
+  `conformance` and `fields` as then.
+- `beside` with HEVC hangs the decoder, the entry above. This build hung in round 1 of the case,
+  with the same end of the trace: 8 runs, 7 interrupts, no watchdog. The control, H.264 looped while
+  VP9 closes, ran 20 rounds, and the pairs of H.264 and VP9 pass.
+- `video.py --skip` does not reach the cases of `beside`: it is one unit to it.
+- Not run: the VA suite.

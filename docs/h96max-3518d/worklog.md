@@ -3768,3 +3768,32 @@ The memory, `build/tmp/desktop/membw/membw 2`, one run each, `dmc` held at the c
   trimmed.
 - FFmpeg 7.1 of `5baf8c68`: mpv in the desktop plays five 4K60 clips, 8 and 10 bits, 60 a second on
   their plane, none dropped.
+
+## 2026-12-25: the release's regression, `extended`, on 6.1.172
+
+- 2 h 10 min, every step through; a panic, a watchdog reset and five reboots came back. The kernel's
+  taint, read once a minute from the Mac from 11:39 on, stayed our own modules' alone.
+- New against this morning's run and 2026-12-20's: one `mmc1: cache flush error -110`, filed. HDR's
+  colorimetry, wrong once this morning, is right in this run.
+- The soak of 30 min, every core, memory, the eMMC and the GPU loaded, from 66 °C: 105.5 °C at most,
+  no job lost. The same soak on 2026-11-20 reached 104.9 on 6.1.172, its first temperature not kept;
+  both runs' CPU step held 1416 MHz. The 91.6 and 94.5 °C of the thermal governors' table above are
+  another load, a page and one busy core for 10 min; with four busy cores that table has 100.5 after
+  338 s. The first trip is at 110.
+- `glmark2` 79 against 100: `extended` averages every scene; those both profiles draw are as fast.
+- MJPEG encode at 720p read 64 a second once, 101 to 112 in four repeats.
+- `display.py`'s rating had 4K60 and every other 4K mode at 0 commits, this morning too, on the M2
+  Plus as well, and that was missed then. The test's fault: it put the interface on Esmart2, whose
+  share of the line buffer is 2048 columns, and since
+  `drm-rockchip-vop2-refuse-a-layer-past-its-line-buffer` the kernel refuses that. Before, it took
+  the layer and showed it wrong from column 2049 on, so 2026-12-20's pass was false. By pairs of
+  windows, NV12 video under a full-screen interface at 4K60, 3 s each:
+
+  | Video    | Interface | Result            |
+  | -------- | --------- | ----------------- |
+  | Esmart0  | Esmart2   | refused, errno 22 |
+  | Esmart0  | Cluster0  | 60.3 a second     |
+  | Cluster0 | Esmart0   | 60.3 a second     |
+  | Cluster0 | Esmart2   | refused, errno 22 |
+
+  The test now tries the next window: 4K60 and 1080p120 are held, 0 underruns.
