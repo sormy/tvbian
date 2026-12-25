@@ -362,6 +362,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **The suite compares 10-bit pictures on the Amlogic decoder**: `video.py` counts them alone
+      there (`count_only`), as they come out in 8 bits, so a wrong picture passes. Compare them with
+      software's by PSNR, 55 dB at least for each picture: on the M20 the lowest of 300 was 59.1 in
+      HEVC with B pictures and 64.4 in VP9 (6.18.71, 2026-12-25).
 - [ ] **meson-vdec's H.264 marks the pictures before a recovery point**: begun at an open group on
       the M20, it hands out 1 or 2 leading pictures, wrong and not marked damaged (2026-12-24); a
       patch marks exactly those. Next: the patch, renumbered, on today's series, and the 40 seeks

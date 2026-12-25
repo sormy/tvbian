@@ -4184,3 +4184,28 @@ sha256 2a7512aa).
 - VC-1, the eight FATE samples against software, is the same without `0123` to `0125` and with them:
   SA10091, SA20021 and `ilaced_twomv` exact; SA00040, SA00050, SA10143, SMM0005 and SMM0015 not;
   filed.
+
+## 2026-12-25 — 4K60 in Chromium: the memory; 10-bit video against software
+
+- 6.18.71 with `0102` to `0122`, Chromium 156 by V4L2, 8 s of the decoder's jobs traced in a play:
+
+| Clip                   | Decoded / shown a second | Decoder busy / idle | A job, median |
+| ---------------------- | ------------------------ | ------------------- | ------------- |
+| HEVC 4K60, 35.4 Mbit/s | 30.6 / 8.8               | 7.93 / 0.04 s       | 33.4 ms       |
+| HEVC 4K60, 25.4 Mbit/s | 37.5 / 15.6              | 7.43 / 0.81 s       | 24.1 ms       |
+| HEVC 1080p60           | 58.2 / 56.4              | 7.94 / 0.06 s       | 12.2 ms       |
+
+- Busy is a job's whole length, so at 1080p60 it holds waits as well. On the hard 4K60 clip packets
+  and picture buffers were there whenever the decoder was idle.
+- The decoder alone in linear NV12, the desktop stopped: 67 pictures a second on the hard VP9 4K60
+  clip, 52 on the hard HEVC one.
+- A plain copy on one CPU: 1085 MiB/s alone, 395 beside the decoder on the hard HEVC clip in linear
+  NV12, 1100 alone again.
+- mpv on that clip, on its plane in the decoder's compression: 1 picture dropped in 34 s at 59 % CPU
+  of 400; Chromium takes 379 %. `perf` over the system shows no hot spot there: 53 % of the busy
+  time in Chromium's code, 37 % in the kernel, 8 % in the largest function.
+- So the memory is the likely limit of uncompressed 4K60. The CPUs' instructions a cycle, which
+  would prove it, are not measured.
+- 10-bit 1080p60 against software, 300 pictures, the same by the VA driver and by V4L2: HEVC with B
+  pictures 59.9 dB on average, 59.1 at the lowest; VP9 66.6 and 64.4. The decoder gives 10-bit video
+  out in 8 bits in linear NV12, and HEVC's figure fits the rounding.
