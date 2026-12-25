@@ -13,7 +13,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       change unanswered: STOP, then CAPTURE stopped 30 ms later (2026-12-25). With `0129`, 100
       rounds each in VP9, HEVC and H.264 without one. By the code also in the released 6.18.70, not
       run there. 6.18 has `0129` since `87ddc988`. Closed by `0129` in `meson64-next`'s series, with
-      the same rounds.
+      the same rounds: 7.3.11 with it (decoder `f88256cb`,
+      `build/tmp/m20-kernel/tree-stop/build/out/debs`) ran 20 of that client and 60 of the one that
+      leaves in mid-drain, VP9 alone, without a kernel line. Next:
+      `build/tmp/desktop/m20/quit/quitall.py vp9,hevc,h264 100` on that build, which counts HEVC's
+      filed `videobuf2` warning apart; the kernel log streamed and a root shell open, as
+      `build/tmp/desktop/m20/step-pair.sh` does on 6.18.71.
 - [ ] **The M20 heats past its trips in a YouTube play and switches itself off**: on released
       6.18.70, step_wise never passes cooling state 4 (CPU 1000 MHz, GPU 285 MHz); a looped VP9
       1080p60 page with one busy core reaches 100 °C in 243 s, and one YouTube play reached the 110
@@ -73,9 +78,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       screen stood at picture 58, damaged, while the page counted from 106 to 380 pictures, past a
       key frame; one line was added between the two captures, nothing erased (6.18.71 with `0129`,
       under Debian's labwc, first round, no seek, no kernel line, 2026-12-25). Which layer stood is
-      not known. Next: ten plays under our labwc, then Debian's on 6.18.71 and 6.18.70, each capture
-      matched by program against the clip, some beside the film read back through a canvas; then a
-      V4L2 client that holds CAPTURE buffers for a varying time.
+      not known. Next: ten plays under our labwc, then Debian's on 6.18.71 and 6.18.70:
+      `build/tmp/desktop/m20/step-remains.sh <label> our|debian 10 [canvas]`, written, never run, a
+      capture every 2 s, each matched against the clip (`build/tmp/desktop/m20/remains/match`, 1 of
+      82,944 pixels off in the right captures, 418 and 805 in the wrong ones,
+      `build/tmp/desktop/m20/blackfilm/pkg/old-vp9-4k60-a.png` and `-b.png`); then a V4L2 client
+      that holds CAPTURE buffers for a varying time.
 - [ ] **A DRM writeback connector on the VPU's VDIN1 loopback**, so a stream captures the whole
       screen, video planes included, with no GPU copy, as the Rockchip and Allwinner boxes do. Next
       in line, the owner's call of 2026-12-23: every check of the M20's picture waits on it too,
@@ -141,9 +149,14 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       one), for the whole session. The released decoder does it as the next one does, with the same
       bytes (6.18.71, 2026-12-25). Each row is the right picture's row 4y: written 960 bytes apart,
       read 3840 apart. By the code the client's `S_SELECTION` and the stream's first header set the
-      size at the same moment, and the header's full size wins; not shown. Next: the two held apart
-      by 30 ms, with and without the selection waiting for the header; then `0128`, which has it
-      wait.
+      size at the same moment, and the header's full size wins; not shown. Next:
+      `build/tmp/desktop/m20/vp9why/pixels.py 20 vp9-3840x2160.webm` on
+      `build/tmp/desktop/m20-h264/nb/mod/meet.ko` (`3e406346`, the header waits up to 50 ms for the
+      selection), all wrong if so, and on `meetfix.ko` (`c30281f8`, with the repair), none; then
+      `0128`, which has the selection wait (`build/tmp/desktop/m20-h264/k0128`). In a scope of its
+      own with 500 MB, the kernel log streamed: an earlier module that slept there took the box
+      down. `meet.ko` and `meetfix.ko` may lack `0129`, whose fault takes the box down: check, or
+      rebuild with it first.
 - [ ] **VP9 decodes beside another codec's stream**: with an HEVC or H.264 session held open, VP9 by
       V4L2 gives no picture; beside a held VP9 one H.264 and 10-bit HEVC give none, 8-bit HEVC is
       right; HEVC and H.264 beside each other are right (the M20, `video.py`'s `beside`, the same on
@@ -170,14 +183,22 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       through FFmpeg stop at a change in 3 of 8 plays, the released decoder too. By the kernel's
       lines the picture before each stop in a call ended with 1.2 and 1.9 KB of its packet unread.
       Suspected, not shown: on a new size the driver lets the firmware go on and stops it a moment
-      later, where the vendor holds back the DPB's sizes. Next: the recordings ten times each on the
-      decoder that leaves the firmware waiting there; then the call itself, five times.
+      later, where the vendor holds back the DPB's sizes. A stream of 100 size changes stops on it
+      in 10 of 10 plays, after 8 to 96 of 404 pictures (6.18.71, decoder `0a539797`). Next:
+      `build/tmp/desktop/m20/step-cfg2.sh repair`, written, never run: that stream 20 times and both
+      recordings 5 times on `cfg/cfgfix.ko`, which leaves the firmware waiting there (404 of 404,
+      none wrong, no abort wanted). `cfgfix.ko` is older than `0129`: play its newer form instead,
+      `0132`, `build/tmp/desktop/m20-h264/nb/mod/h264size.ko` (`488a768a`). Then the call itself by
+      `build/tmp/desktop/m20/callrec/callrec.py`, five times on each decoder.
 - [ ] ⚡ **FFmpeg's `v4l2m2m` keeps the visible size at a change of size**: a stream that goes from
       640x360 to 960x540 comes out as 960x544, 4 lines too many at the bottom; the 540 are exact
       (M20, 6.18.71, 2026-12-25). `v4l2_handle_event()` takes the size from `G_FMT`, the coded one,
       and asks for no selection, as `v4l2_m2m_dec.c` does at the start. By the source every size
-      whose height is not a multiple of 16 is hit, 1080p too. Next: the selection asked for there,
-      in `ffmpeg` and `ffmpeg9`; a test whose stream changes to 960x540.
+      whose height is not a multiple of 16 is hit, 1080p too. A trial of both FFmpegs asks for the
+      selection there and has the test, suite `resize`: `build/tmp/ffsize` (`d7.diff`, `d9.diff`,
+      `debs/`, `box/`), built, never run. Next: `build/tmp/desktop/m20/step-resize.sh`, which runs
+      them unpacked beside the installed one, once the decoder no longer stops at a size change (the
+      item above): 404 pictures of 404, none wrong.
 - [ ] **meson-vdec's H.264 waits for a key picture instead of ending the session**: by V4L2 on the
       M20 a stream begun at a P or a B picture gives no picture; the firmware makes no progress for
       400 ms and the watchdog ends the session (6.18.71, 2026-12-24). Next: what the firmware
@@ -436,11 +457,18 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **A VP9 seek in Chromium on the M20 ends within half a second**: 40 seeks in a 1080p60 clip
+      take 1.2 s each at the median, 2.0 s the slowest, all right; H.264 takes 0.4 s (by V4L2,
+      6.18.71, 2026-12-25). Not looked into. Next:
+      `build/tmp/desktop/m20/seeks_user.py own step-hid.webm 40` with the drains and the pictures
+      decoded per seek counted, against the clip's key-frame distance.
 - [ ] **VP9 1080p60 in Chromium passes `browser.py` in every layout on the M20**: 24 of 30 plays do,
       57.7 of 60 pictures a second on average, the pass line 57, another layout below it each run
       (6.18.71 with `0129`, labwc `991e95a7`, Chromium `e4bf2931`, 2026-12-25); at 03:54, before
       `0127` and with an older labwc and Chromium, 10 of 10 at 57.9. The decoder gives 60. Not heat.
-      Next: the older labwc and Chromium by turns with these, ten layouts each, three times.
+      On 7.3.11 with the same labwc and Chromium 10 of 10, 58.4 on average, one run: chance gives
+      that one time in ten. Next: the older labwc and Chromium by turns with these on 6.18.71, ten
+      layouts each, three times.
 - [ ] **meson-vdec never decodes into CAPTURE buffers too small for the picture**: read, not seen
       (2026-12-25). A new size is compared with the format's, not with the one the buffers were made
       for, and no buffer's length is checked before the engine writes. A client that sets a larger
@@ -502,8 +530,15 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       every session. On the M20 one start of five YouTube plays logged
       `page dumped because: migration failure` from `dma_alloc_attrs` in `codec_vp9_start`, the
       decode going on (6.18.71 with meson-codecs `0092` to `0100`, 2026-12-23). Failing outright
-      would refuse the play. Goal: no fragmentation can fail a start, the MV buffers sized to the
-      stream or kept across sessions.
+      would refuse the play. HEVC is refused so where CMA has 324 MiB free in pieces
+      (`build/tmp/desktop/m20/mv/holes.py`, M20, 6.18.71, 2026-12-25). Goal: no fragmentation can
+      fail a start. `0126` gives each picture a motion-vector buffer of its own
+      (`build/tmp/desktop/m20-h264/k0126`): the same session then plays 60 of 60, 546 guarded
+      sessions wrote past none, long plays are as fast; its form that takes the buffers first,
+      `build/tmp/desktop/m20/mv/setup0126.ko` (`ee8f70e5`), is level in short clips too. Next: that
+      form, rebuilt over `0129`: the VA suite whole, `holes.py` with
+      `build/tmp/desktop/m20/twog/dense.hevc`, HEVC and VP9 1080p60 and 4K60 in Chromium, 40 HEVC
+      seeks.
 - [ ] **meson-vdec's REQBUFS warned once in the page allocator at 4K**: on the M20, 6.18.70
       (2026-12-22), mpv playing 4K through VA near the end of the desktop suite: one WARNING at
       `mm/page_alloc.c:5387` from `vdec_reqbufs`, then `dma alloc of size 8355840 failed` at 30784
