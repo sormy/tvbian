@@ -4281,3 +4281,23 @@ sha256 2a7512aa).
     one beside VP9 gives no picture.
   - VP9 beside HEVC, HEVC 10-bit or H.264, and H.264 beside VP9: no picture; filed. HEVC and H.264
     beside each other are right.
+
+## 2026-12-25 — A Chromium call's H.264: the decoder stops at a change of size
+
+- Two calls of `browser.py`'s kind on 6.18.71, a 720p30 canvas from OpenH264 to Chromium's V4L2
+  decoder, each encoded picture kept before it was decoded: 786 and 761 packets, Constrained
+  Baseline, one slice a picture. Chromium moves between 640x360, 960x540 and 1280x720 by itself, 3
+  times in each, with a key frame and new headers.
+- Both calls lost the decoder: "H.264 firmware made no progress for 400 ms", the session aborted,
+  the motion compensation stuck. In the first call 1 picture after its first key frame, in the
+  second 3 after the one that brought 960x540, by `frame_num` and Chromium's count.
+- The recordings through FFmpeg's `h264_v4l2m2m`, pictures out:
+
+| Recording, software's pictures | 6.18.70's decoder | today's  |
+| ------------------------------ | ----------------- | -------- |
+| first, 779                     | 779, 779          | 779, 249 |
+| second, 755                    | 471, 755          | 755, 471 |
+
+- Each stop is at the key frame of a change of size, packet 249 to 1280x720 and 471 to 960x540, and
+  in none of the 8 plays at another place. The same file plays whole the next time, so it is timing
+  at that point, not the content alone; and it is no step back.
