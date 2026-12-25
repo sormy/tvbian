@@ -149,12 +149,22 @@ The order to a desk worth announcing, each step done before the next:
       1440 or 1080 without, but shows fewer pictures, so the higher limit waits for a CPU with room.
       In a window it is worse, the next item. Numbers: `docs/h96max-h313/worklog.md`.
 - [ ] **4K60 in a web page at its rate on the H313** (High): `browser.py`'s watch page, the video
-      two thirds of a 1080p screen wide under a control bar, shows 12.9 to 14.6 of 60 a second in
-      HEVC, 8.9 and 9.0 in VP9, 3.9 to 7.7 in 10 bits; full width shows 41 to 56 (6.18.71,
-      2026-12-24). The clock falls to 0.48 to 0.81 of its rate. YouTube at 2160 in a window showed
-      at most 2.2 a second in five plays of five, its clock at 0.24 or less. At 160 pixels it is 9
-      to 27. The same was there on 2026-12-22. The cause is unknown. Next: one play of each layout
-      with the plane's state, the GPU's load and labwc's refused commits side by side.
+      two thirds of a 1080p screen wide under a control bar, shows 11.9 to 14.6 of 60 a second in
+      HEVC, 8.9 and 9.0 in VP9, 3.9 to 7.7 in 10 bits; full width shows 41 to 57 (6.18.71,
+      2026-12-25). YouTube at 2160 in a window shows 4 to 5 by the same fault. The video is on its
+      plane, but linear, and the decoder alone writes linear 4K at 62 pictures a second in HEVC, 55
+      in VP9, 50 and 40 in 10 bits, against 72 to 79 in AFBC. AFBC is refused because the display
+      cannot shrink it to 713 lines in a line's time, 113 % of it (`linux/tvbian/allwinner/0096`):
+      with the limit lifted the page shows 41 to 49, and the display underruns at every refresh. The
+      G31 cannot read AFBC (`AFBC_FEATURES` 0x10001). Next: what makes the linear write dear, the
+      engine's bus priority against stock's first; then a half-size picture from the decoder, which
+      Cedrus writes for H.264 and HEVC, and whether the engine can for VP9.
+- [ ] **YouTube at 4K60 gets its second piece in time on the H313** (Medium): a play stops at 13.2 s
+      of film, where the first piece of video ends. The next one, 22.8 MB for 6.9 s, joins it
+      without a gap, but came 15 to 51 s after the one before in four plays of four (6.18.71,
+      2026-12-25). Two of thirteen other plays never got it. Unknown whether the network, Chromium's
+      network process or the page's script is late. Next: the requests' own times beside the
+      appends.
 - [ ] **A stream of open groups plays through Chromium's buffer on a 2 GB box** (Low): there
       Chromium holds about 30 MB of a page's streamed video and refuses more. A refusal at a key
       frame of an open group loses the three pictures shown before it, at 30 a second a hole of 0.1

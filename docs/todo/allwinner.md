@@ -4,15 +4,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
-- [ ] **The screen never stands still under a playing video**: labwc gave a frame up after its own
-      tests, asked for no other, and nothing flipped until the page drew again. In one `browser.py`
-      on the H313 ten of 90 plays froze so for 27 to 36 s, a whole play, the video decoding and its
-      clock running on; a screen capture asked for meanwhile never came either (6.18.71-0+local by
-      kexec, 2026-12-24). The pointer had found no plane, and wlroots makes no commit then.
-      `patches/labwc/0010` asks again a refresh later; `patches/libliftoff` `0014` and `0016` give
-      the pointer its plane, and `patches/wlroots/0015` shows the frame where there is none. In the
-      20 HEVC 4K plays, 6 froze without them, none with `0010`, which still gave up 12 frames; with
-      all of them none was given up. To close: all 90 plays.
+- [ ] **Cedrus decodes a 10-bit HEVC video beside an open 8-bit one**: on the H313, with mpv holding
+      a 4K HEVC video paused, every picture of a second, 10-bit one was refused in 8 runs of 8,
+      "cedrus: failed to configure engine job: -22" in the kernel's log (6.18.71-0+local,
+      2026-12-25). FFmpeg reports no error and counts them all as decoded. Alone the clip decodes at
+      72 a second; 8-bit HEVC and VP9 decode beside the paused video. High until it is known whether
+      a player shows the loss. Next: the same on the released 6.18.70; which check in the H.265
+      engine's configuration returns it; why FFmpeg hands the pictures out unmarked.
 
 ## Medium
 

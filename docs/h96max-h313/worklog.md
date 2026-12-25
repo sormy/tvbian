@@ -1939,3 +1939,54 @@ of our own that feeds a 4K60 VP9 clip by MSE:
 - Not measured: the glow's cost in a window. With ambient mode turned off in the player's menu one
   play never moved, in the other Chromium stopped answering.
 - `perf`'s idle share says nothing of the load: it counts cycles, and an idle core has none.
+
+## 2026-12-25 — 4K60 in a page: the linear picture
+
+6.18.71 `0+local` by kexec, the tree of `19c85f08`, a 1080p60 screen. HEVC 4K60 in Chromium by
+`browser.py`, pictures shown a second from a file and by MSE, `sun8i_mixer.afbc_shrink_margin` as
+shipped and lifted, by turns:
+
+| Margin | Page       | Clock      | Full width | Underruns in the page |
+| ------ | ---------- | ---------- | ---------- | --------------------- |
+| 98     | 12.9, 13.0 | 0.76, 0.78 | 47.0, 56.6 | 0                     |
+| 120    | 42.1, 48.7 | 1.00, 1.00 | 46.7, 55.9 | 1805                  |
+| 120    | 41.4, 46.9 | 1.00, 1.00 | 47.5, 55.3 | 1791                  |
+| 98     | 12.2, 11.9 | 0.78, 0.73 | 46.7, 52.9 | 0                     |
+
+- At 98 the plane has linear NV12, 3840x2160 onto 1267x713; at 120 AFBC, 113 % of a line's time at
+  the engine's 696 MHz.
+- YouTube at 2160 in a window, the same turns: 4.6, 10.7, 8.4 and 4.0 shown a second, about 4300
+  underruns a play when lifted.
+- `cat /sys/kernel/debug/dri/0/crtc-0/underruns` counts them.
+
+Decoding alone, FFmpeg through the VA driver to a null sink, pictures a second, two runs each:
+
+| 4K60 clip    | AFBC, screen idle | Linear, idle | AFBC, linear 4K on a plane | Linear, the same |
+| ------------ | ----------------- | ------------ | -------------------------- | ---------------- |
+| HEVC         | 72, 77            | 62, 62       | 67, 67                     | 52, 52           |
+| VP9          | 79, 79            | 55, 56       | 69, 70                     | 47, 47           |
+| HEVC 10 bits | 72, 72            | 50, 50       | refused                    | refused          |
+| VP9 10 bits  | 73, 72            | 41, 40       | 64, 63                     | 35, 35           |
+
+- Refused: beside the paused HEVC video every 10-bit HEVC job failed with
+  `failed to configure engine job: -22`, and FFmpeg counted the pictures all the same.
+- Read on the box: `pll-ve` 624 MHz, `mbus` 400, `dram` 1200, `de` 696.
+- YouTube's stops at 13.2 s are no gap in its stream: the next video append, 22.8 MB in one piece,
+  comes 15 to 51 s after the one before.
+
+## 2026-12-25 — the desktop stack's verdict
+
+The bundle of `4a36d1ae`, its FFmpeg from `f298e50a`, on the same kernel and tree.
+
+| Check                                     | Before             | With the bundle |
+| ----------------------------------------- | ------------------ | --------------- |
+| `desktop.py`                              | 71 pass, 5 fail    | 74 pass, 4 fail |
+| `browser.py`, its 90 shared cases         | 11 pass, 12 frozen | 26 pass, none   |
+| `browser.py`, 20 new 10-bit cases         | -                  | none passes     |
+| 4K60 shown a second, HEVC and VP9         | 56.4, 51.6         | 57.4, 52.6      |
+| the same in 10 bits                       | 56.1, 50.5         | 56.5, 49.9      |
+| the longest GPU job beside YouTube's glow | 1088 ms            | 26 ms           |
+
+- All 64 failures the 90 cases still have were there before; every one is a rate short of the
+  clip's.
+- 30 minutes of YouTube with its glow, then 4 hours up: no GPU timeout.
