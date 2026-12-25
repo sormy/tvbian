@@ -67,11 +67,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       ms, others 15 wrong from the 112th on, once on the old VA driver too. Released 6.18.70 shows
       the page broken too (2026-12-23): at 10 s with no such line, right at 60 s with 7, so lost
       references don't explain it all. On 618g (2026-12-24) the clip gave 0 of 180 wrong in 5 of 5:
-      too few runs to rule out a 2-in-5 fault. On 6.18.71 with `0129`, Chromium by V4L2 under
-      Debian's labwc, 1 of 3 plays of the 4K60 test clip kept faint remains of earlier lines for
-      over a second, 301 of 380 pictures dropped, no kernel line (2026-12-25;
-      `build/tmp/desktop/m20/blackfilm/pkg/zoom.png`). Unexplained. Next: that clip ten times under
-      each labwc, captured and looked at; then the page, and the clip to 20 runs.
+      too few runs to rule out a 2-in-5 fault. Perhaps the same: on 6.18.71 with `0129`, Chromium
+      under Debian's labwc, 1 of 3 plays of the 4K60 test clip showed faint remains of earlier
+      lines, the same in two captures a second apart, 6.5 s into its first round, no seek, 301 of
+      380 pictures dropped, no kernel line (2026-12-25); not played so on 6.18.70. Picture:
+      `build/tmp/desktop/m20/blackfilm/pkg/zoom.png`. Unexplained. Next: that clip ten times under
+      each labwc on one boot, with the drops; a V4L2 client that holds CAPTURE buffers for a varying
+      time, its pictures against software's; then the page, and the clip to 20 runs.
 - [ ] **A DRM writeback connector on the VPU's VDIN1 loopback**, so a stream captures the whole
       screen, video planes included, with no GPU copy, as the Rockchip and Allwinner boxes do. Next
       in line, the owner's call of 2026-12-23: every check of the M20's picture waits on it too,
