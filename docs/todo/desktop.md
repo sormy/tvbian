@@ -171,7 +171,10 @@ The order to a desk worth announcing, each step done before the next:
       to the exact picture than today's path, in luma and colour, still and moving, and the engine
       writes it into the top left of the client's full-size buffer as well. How the compositor is
       told is the owner's to decide. On a 4K60 screen the page is linear too, by the shorter line,
-      and too large for half size.
+      and too large for half size. Two trials of the driver, each alone for `git apply` in a tree of
+      `packages/kernel/sunxi64/series` at `64e3cf73`: `half-size.diff` and `corner.diff` in
+      `build/tmp/desktop/ytf/after-push/half-size/`, measured by `half.py` and `corner.py` in
+      `tests/` beside it. Neither is to be sent: the corner one is switched by a module parameter.
 - [ ] **YouTube at 4K60 gets its second piece in time on the H313** (Medium): a play stops at 13.2 s
       of film, where the first piece of video ends. The next one, 22.8 MB for 6.9 s, joins it
       without a gap, but came 15 to 51 s after the one before in four plays of four (6.18.71,
@@ -189,19 +192,28 @@ The order to a desk worth announcing, each step done before the next:
       second with it, 56 without, at 720 lines), Chromium's 48x48 cast button, which each new
       `playing` event keeps in sight, and the pointer, for which `patches/labwc/0006` keeps the
       composition. Without button and pointer HEVC shows 51 to 60 from the third second on, with
-      either of them 4 to 24. Next: the pointer left on its own plane with the composition off; of a
-      page at rest only the drawn part on a plane.
+      either of them 4 to 24. A prototype of labwc shows only the drawn part of a page at rest on a
+      plane: 45 to 60 a second with a mark on the page, no picture without the page's things in 2709
+      captures. Next: its cost where nothing is gained, and YouTube with its watermark. Appendix "A
+      film under a page on a 4K screen".
 - [ ] **What appears over a film is never put under it** (Low): on the H313 at 3840x2160, a film
       alone on the screen in mpv, labwc showed the film above a new window or mpv's volume display
       in 2 of 150 trials, the thing seen 0.2 and 0.5 s late (6.18.71, labwc 991e95a7, 2026-12-25).
-      The M2 Plus shows it with a player's own controls. The cause is libliftoff's search for
+      The M2 Plus shows it with a player's own controls. The cause in mpv is libliftoff's search for
       planes, cut short at 16 ms, which leaves the film without one: with a deadline of 1 ms it is
-      58 of 60. Next: a layer that had a plane is searched for to the end, in wlroots.
+      58 of 60. A repair is written, not in: with it 0 of 260 in mpv. In Chromium 4 of 232 are left,
+      cause unknown; the two traced were not by that search. Next: the repair committed, then the
+      probe for those 4. Appendix "A film under a page on a 4K screen".
+- [ ] **Chromium's controls over a film seen at once with busy cores** (Low): on the H313 at
+      3840x2160 a page's bar over a 4K60 film came more than 1.5 s after its first buffer in 1 of 29
+      trials beside four busy loops, 0.23 s at worst in the other 28; idle never in 154 (6.18.71,
+      2026-12-25). Cause unknown. Next: `hidden.py chromium controls` beside the loops with labwc's
+      debug log on, until it comes again. Appendix as above.
 - [ ] **mpv's volume display at once on a 4K screen** (Medium): on the H313 at 3840x2160 labwc shows
       nothing new for 226 ms after it appears, median of 12, 318 at worst; with Debian's labwc 665
       and 986 (2026-12-25). mpv hands it over as a picture of the whole screen in ordinary memory,
       which costs labwc 320 to 730 ms of CPU. Next: whether mpv can hand over the drawn part alone,
-      or a dmabuf.
+      or a dmabuf. The measure: `gap.py` in `build/tmp/desktop/ytf/after-push/tests/`.
 - [ ] **A stream of open groups plays through Chromium's buffer on a 2 GB box** (Low): there
       Chromium holds about 30 MB of a page's streamed video and refuses more. A refusal at a key
       frame of an open group loses the three pictures shown before it, at 30 a second a hole of 0.1
@@ -1419,6 +1431,81 @@ Chromium 156.0.8078.159, wlroots 0.18.2, labwc 0.8.3; read on 2026-12-24, nothin
   JM contexts, Mesa offering `EGL_IMG_context_priority`, labwc given `CAP_SYS_NICE`) gave the same
   numbers with and without, stalled runs and good ones alike. Not kept.
 - The M20 cannot show it: its HDMI's hotplugs every 10 s make gaps of 177 ms idle as under load.
+
+## Appendix: A film under a page on a 4K screen
+
+The H313 at 3840x2160 and 60 Hz, 6.18.71, 2026-12-25. Measurements: `docs/h96max-h313/worklog.md`.
+All files are in `build/tmp/desktop/ytf/after-push/`, on the host that builds, not in git. The
+patches apply to the sources as `64e3cf73` patches them, in this order:
+
+| File                                                                       | Goes to                                          |
+| -------------------------------------------------------------------------- | ------------------------------------------------ |
+| `0017-alloc-try-the-layout-there-was-before-searching.patch`               | `patches/libliftoff`, after `0016`               |
+| `0006-output-a-video-alone-on-the-display-the-composition-off.patch`       | `patches/labwc`, in place of `0006`              |
+| `0012-output-a-page-s-own-buffer-beside-bars-too.patch`                    | `patches/labwc`, in place of `0012`, with `0006` |
+| `0013-output-PROTOTYPE-the-drawn-part-of-a-still-page-alon.patch`          | on the two above, never as it stands             |
+| `upstream/0001-media-controls-Do-not-restart-the-hide-timer-on-ever.patch` | Chromium's source, for upstream                  |
+
+**libliftoff's repair, `0017`.** Before its search it tries each layer on the plane it had last, a
+new layer on any, without the composition layer. Where all fit there is nothing better, and the
+deadline cannot end that try before its first answer. Its test, `underlay-deadline`, fails without
+it.
+
+- Film put above the new thing: with a deadline of 1 ms 0 of 203 trials in mpv and Chromium, where
+  the released one has 58 of 60; with 16 ms 0 of 80 in mpv with busy cores.
+- A search: 3.5 ms median idle, 64 worst; 2.0 and 89 with busy cores under Chromium; 0.8 and 15
+  under mpv. At most 3 tests; one test commit alone took up to 58.
+- **Open:** in Chromium with 16 ms, 2 of 49 and 2 of 39 trials, 0 of 144 in the other four runs. The
+  second run was traced: libliftoff gave every layer a plane in all its 285 searches, so its search
+  is not the cause there; the first is not traced. Next: `hidden.py` printing each trial's time, and
+  labwc's `take_refusal()`, `refused_buffer()` and each real commit's return code in the same clock.
+- Not measured: a film the display really refuses. labwc asks again after 0.25 to 5 s as before.
+
+**The pointer, `0006` and `0012`.** The composition goes off with the pointer in sight, on its own
+plane: 4K60 shows 45 to 60 from the fourth second on, 6 to 25 before. Not tried: the pointer moving.
+
+**The drawn part alone, `0013`.** The page of Chromium is a transparent buffer of the whole screen
+in a layout no plane of the H313 reads. After 250 ms without a change labwc looks where it is drawn,
+in strips of 128 lines on the GPU, copies that part into a linear buffer for a plane and takes the
+composition off. Any change brings the whole page back in the same commit, by `0017`'s way back.
+
+- Captures by the writeback at each change without the page's things: 0 of 865 with a deadline of 1
+  ms, 0 of 1844 with 16. Before `0017`: 11 of 808.
+- Shown a second: a still mark of 40x40 50 to 60, longest wait 0.53 s; a bar every 5 s 46 to 60, 6
+  to 15 in the second after each change; a glow that never rests 0 to 16, as without it.
+- Decoder beside a plane, HEVC and VP9 a second: 40x40 83.2 and 84.0, the bar 81.8 and 83.1, the
+  whole page 51.0 and 55.6.
+
+Missing:
+
+- what the look costs a film that is not short of memory, on a 1920x1080 screen; it holds up labwc's
+  one thread, 22 ms a step in one log and 168 at most;
+- YouTube with its watermark on this version: 48 to 58 a second at 720 lines on an earlier one, 27
+  without it;
+- the M2 Plus: its GPU's look missed 5 of 44 single pixels in 19 ms, its samples need to overlap;
+- the M20: its driver refuses a page's plane smaller than the screen (`EINVAL`, 6.18.70);
+- the debug log to `/tmp/look.log` and the settings read from `/tmp` taken out, a test, then the
+  owner's review.
+
+**Chromium's cast button.** Each `playing` event starts its hide timer anew, so a film that runs
+short keeps it. The patch is neither compiled nor run; it has a unit test.
+
+**Tests**, `tests/` in the same folder; most run on the box from `/var/tmp/ae66frame/hid`, beside
+`tests/session_check.py` of this repo:
+
+| File                                            | Does                                                                                                         |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `uselab.sh`, `screen.sh`, `autologin.sh`        | the labwc under test mounted, the screen forced, a login                                                     |
+| `hidden.py`                                     | something new over a film: how long hidden, put behind or not                                                |
+| `load5.sh`, `probe.sh`, `libliftoff-probe.diff` | its runs; the trace of each search, on `0017`; `lift.log` is its last                                        |
+| `gap.py`                                        | labwc's pause after mpv's volume display                                                                     |
+| `phase2.py`, `switch.py`, `cutrun.sh`           | the prototype: captures at each change, the rates                                                            |
+| `drmcut.py`, `look.py`, `faint.py`              | which cut-outs a plane takes, the look's time, single pixels                                                 |
+| `ytcut.py`, `ytover.py`, `ytlayers.py`          | YouTube with its watermark                                                                                   |
+| `liftoff-test.sh`, `bl.sh`, `mk.sh`             | libliftoff's tests; both packages built, from the clones `lo`, `lw`, `repo-lo`, `repo-cut` beside the folder |
+| `grey-2160p60.mp4`, `tv1080.bin`                | the film, the EDID at 1920x1080                                                                              |
+
+The EDID at 3840x2160 is `tools/validate/edid-qemu-3840x2160.bin`, `tv2160.bin` to the scripts.
 
 ## Appendix: 4K60 in Chromium on the M20
 

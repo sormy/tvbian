@@ -2189,3 +2189,29 @@ whole-screen plane over the film's. labwc 991e95a7, 50 trials each:
   its end: 8 of 60, so later searches are cut short too.
 - That search's length with all four cores busy: test commits 1.8 ms median, 22 worst, real ones 1.2
   and 9.7, 162 each.
+
+## 2026-12-25 — a page's drawn part alone over a film, and libliftoff's way back
+
+6.18.71 `0+local`, 3840x2160 at 60 Hz by a synthetic EDID, a 4K60 film. The design, what is missing
+and the files: `docs/todo/desktop.md`, appendix "A film under a page on a 4K screen".
+
+- Three planes, 33 (also NV12), 42 and 47, take any cut-out of a screen-sized AR24 or AB24 buffer,
+  by test commits from 1x1 up; the M2 Plus's three, too. The M20's one refuses anything smaller than
+  the screen.
+- The bare decoder beside a plane, HEVC and VP9 a second: a 64x64 buffer 83.2 and 84.1, the whole
+  page 51.0 and 55.6, two boxes on two planes 83.3 and 84.0, the lower half 67.1 and 68.8.
+- Where a page is drawn, found on the G31: 48 ms the whole page, 69 beside a 4K60 decode, 3.1 for
+  128 lines. `glReadPixels` waits 30 to 60 ms on Panfrost; a linear target read by the CPU 4 to 10.
+- The prototype without libliftoff's repair: 11 of 808 captures without the page's things. A test
+  before each commit: 1 of 1247. With the repair: 0 of 865 at a deadline of 1 ms, 0 of 1844 at 16.
+- Wrong turns, for the film put above a new thing: labwc trying again; wlroots' search at the
+  composition's return without a deadline, 8 of 60 at 1 ms; wlroots searching again to the end where
+  a layer lost its plane, 51 of 60, as the reuse check answers first.
+- libliftoff's repair at 1 ms: 0 of 203. At 16 ms: mpv with busy cores 0 of 80. Chromium's bar,
+  trials counted and film above it: idle 49 and 2, 38 and 0, 38 and 0, 39 and 2, 39 and 0; busy 29
+  and 0.
+- The last three runs, and an mpv run ended early, traced each search: every layer had a plane in
+  all 1218, so the two of 39 are not a search cut short, as was thought before. In the busy run one
+  bar was not seen for 1.5 s.
+- The searches' length, median and worst: Chromium idle 3.6 and 60, then 3.4 and 65; busy 2.0 and
+  89; mpv busy, 415 searches before the run was ended, 0.8 and 15.
