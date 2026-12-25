@@ -3706,3 +3706,20 @@ The memory, `build/tmp/desktop/membw/membw 2`, one run each, `dmc` held at the c
 - Fuseamp on the bundle: pictures held too long or too short in 1080p24, 1080p60, 2160p24, 2160p60,
   2160p24 and 2160p60 in 10 bits: 0, 0, 0, 0, 0, 1. The four 4K ones had 2, 1, 2 and 3 this morning
   on the released packages.
+
+## 2026-12-25: the bundle's kernel through U-Boot
+
+- 6.1.172 `#0+local` with its own modules, once, by U-Boot 2026.10's menu; on the network 34 s after
+  the reboot. Entered by U-Boot: `/proc/device-tree/chosen/u-boot,version`, which a kexec leaves
+  out.
+- `boot_once.py` finds a kernel by its version, and this one's is the installed one's. So its hook
+  and menu functions were used for an entry of its own, the installed files untouched; the hook put
+  the menu back before root was mounted (`tvb-boot-once: the menu before restored`).
+- Error lines in the kernel's log: the released kernel's 28 but for the watchdog's, with other line
+  numbers. No failed unit.
+- Desktop at 2256x1504 (EDID override), Wi-Fi 0 of 3 lost, Bluetooth finds devices, sound's `hw_ptr`
+  runs at 48 kHz on HDMI. mpv 15 s each of 4K60 in HEVC, VP9 and HEVC 10-bit: none dropped, each on
+  its plane in AFBC.
+- One more reboot: the released `#12` after 31 s, the menu as before.
+- Not covered by this: a hang before the initramfs leaves the menu on the test entry. The log every
+  3 s from a unit before `sysinit.target`, and `ramoops`, were there for it and not needed.
