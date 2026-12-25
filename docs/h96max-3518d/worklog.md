@@ -3816,6 +3816,6 @@ driver without its rule that keeps H.264 linear, `chromium-gles2` with patch 20,
 - The 48.0 stopped once for 0.5 s. Not again in four more by turns, from a file: 57.3, 58.4, 56.7
   and 56.4 with the trial, 57.1, 55.6, 56.4 and 56.0 as shipped.
 - The other 20 H.264 cases pass with both. 40 seeks each as on the M2 Plus: closed 40 right, open
-  38, the same two.
+  38, the same two; linear too.
 - `desktop.py`: 81 pass; once mpv's 1080p window left its plane while another window over it was
   read. Not again in 128 such readings, half with each pair.

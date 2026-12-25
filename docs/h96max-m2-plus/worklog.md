@@ -1271,4 +1271,7 @@ bind mounts.
   open groups 38, at 1080p and 4K. At 1080p the same as shipped, the same two wrong: 357 shows 360
   and 118 shows 120, the next key frame. A seek takes 0.23 s at 1080p and 0.93 at 4K; as shipped
   0.23, and 4K was cut off at 120 s with as many pictures decoded by then.
+- These seeks ran linear at 4K too: my script started Chromium without the session's `LABWC_PID`, by
+  which its settings ask for AFBC. So they test the parameter sets, not a seek in AFBC;
+  `desktop.py`'s `seek-at-layout-change` does, but in HEVC.
 - 2256x1504: all 30 H.264 cases and the call pass, `desktop.py` 82 pass, none failed.
