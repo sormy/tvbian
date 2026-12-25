@@ -1,0 +1,67 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] drm/rockchip: vop2: Give the cluster windows their scaling filters
+
+The RK3528's Cluster0 scales a picture with nearest neighbour: on the
+H96 Max 3518D at 7.3.11 the scaling filter fields of its window's
+CTRL1 — bits 13:12 vertical, 21:20 horizontal — read 0, where the
+vendor's kernel sets bilinear or bicubic. Two omissions leave them at
+their reset value: the setup scale returns for a cluster window before
+the YRGB filter modes are written, and the RK3576 cluster register
+table, which the RK3528 shares, leaves both fields unmapped. The
+vendor's tables carry them for the RK3528 and the RK3576 alike,
+supported from vop3 on.
+
+Write the YRGB filter modes before the cluster's return, and map the
+two fields in the shared table. The selection above already picks what
+the vendor picks: bicubic horizontally and bilinear vertically on the
+way up, bilinear on the way down. The RK3568 and RK3588 cluster tables
+leave the fields unmapped, so their cluster windows are unaffected.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ drivers/gpu/drm/rockchip/rockchip_drm_vop2.c | 5 ++---
+ drivers/gpu/drm/rockchip/rockchip_vop2_reg.c | 4 ++--
+ 2 files changed, 4 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+index c5f40e8..55f9266 100644
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+@@ -701,13 +701,12 @@ static void vop2_setup_scale(struct vop2 *vop2, const struct vop2_win *win,
+
+ 	vop2_win_write(win, VOP2_WIN_YRGB_HOR_SCL_MODE, hor_scl_mode);
+ 	vop2_win_write(win, VOP2_WIN_YRGB_VER_SCL_MODE, ver_scl_mode);
++	vop2_win_write(win, VOP2_WIN_YRGB_HSCL_FILTER_MODE, hscl_filter_mode);
++	vop2_win_write(win, VOP2_WIN_YRGB_VSCL_FILTER_MODE, vscl_filter_mode);
+
+ 	if (vop2_cluster_window(win))
+ 		return;
+
+-	vop2_win_write(win, VOP2_WIN_YRGB_HSCL_FILTER_MODE, hscl_filter_mode);
+-	vop2_win_write(win, VOP2_WIN_YRGB_VSCL_FILTER_MODE, vscl_filter_mode);
+-
+ 	if (info->is_yuv) {
+ 		cbcr_src_w /= info->hsub;
+ 		cbcr_src_h /= info->vsub;
+diff --git a/drivers/gpu/drm/rockchip/rockchip_vop2_reg.c b/drivers/gpu/drm/rockchip/rockchip_vop2_reg.c
+index a68478e..3277a76 100644
+--- a/drivers/gpu/drm/rockchip/rockchip_vop2_reg.c
++++ b/drivers/gpu/drm/rockchip/rockchip_vop2_reg.c
+@@ -448,6 +448,8 @@ static const struct reg_field rk3576_vop_cluster_regs[VOP2_WIN_MAX_REG] = {
+ 	[VOP2_WIN_BIC_COE_SEL] = REG_FIELD(RK3568_CLUSTER_WIN_CTRL1, 2, 3),
+ 	[VOP2_WIN_YRGB_VER_SCL_MODE] = REG_FIELD(RK3568_CLUSTER_WIN_CTRL1, 14, 15),
+ 	[VOP2_WIN_YRGB_HOR_SCL_MODE] = REG_FIELD(RK3568_CLUSTER_WIN_CTRL1, 22, 23),
++	[VOP2_WIN_YRGB_HSCL_FILTER_MODE] = REG_FIELD(RK3568_CLUSTER_WIN_CTRL1, 20, 21),
++	[VOP2_WIN_YRGB_VSCL_FILTER_MODE] = REG_FIELD(RK3568_CLUSTER_WIN_CTRL1, 12, 13),
+ 	[VOP2_WIN_VSD_YRGB_GT2] = REG_FIELD(RK3568_CLUSTER_WIN_CTRL1, 28, 28),
+ 	[VOP2_WIN_VSD_YRGB_GT4] = REG_FIELD(RK3568_CLUSTER_WIN_CTRL1, 29, 29),
+ 	[VOP2_WIN_VSD_AVG2] = REG_FIELD(RK3568_CLUSTER_WIN_CTRL1, 18, 18),
+@@ -485,8 +487,6 @@ static const struct reg_field rk3576_vop_cluster_regs[VOP2_WIN_MAX_REG] = {
+ 	[VOP2_WIN_COLOR_KEY_EN] = { .reg = 0xffffffff },
+ 	[VOP2_WIN_SCALE_CBCR_X] = { .reg = 0xffffffff },
+ 	[VOP2_WIN_SCALE_CBCR_Y] = { .reg = 0xffffffff },
+-	[VOP2_WIN_YRGB_HSCL_FILTER_MODE] = { .reg = 0xffffffff },
+-	[VOP2_WIN_YRGB_VSCL_FILTER_MODE] = { .reg = 0xffffffff },
+ 	[VOP2_WIN_CBCR_VER_SCL_MODE] = { .reg = 0xffffffff },
+ 	[VOP2_WIN_CBCR_HSCL_FILTER_MODE] = { .reg = 0xffffffff },
+ 	[VOP2_WIN_CBCR_HOR_SCL_MODE] = { .reg = 0xffffffff },

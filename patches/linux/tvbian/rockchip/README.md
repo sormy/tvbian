@@ -99,6 +99,7 @@ A row naming Armbian's or LibreELEC's patch points at `../../armbian/rockchip/` 
 | `drm-rockchip-vop2-lut-port-sel-fields.patch`              | gamma port select keeps the line-buffer split                                                                   |
 | `drm-rockchip-vop2-rk3528-cluster-rotate.patch`            | Cluster0 rotates AFBC by 90 and 270                                                                             |
 | `drm-rockchip-vop2-rk3528-cluster-prescale.patch`          | Cluster0 pre-scales a wide source, as its scaler needs                                                          |
+| `7.3/drm-rockchip-vop2-cluster-scaling-filters.patch`      | the cluster windows' scaling filters set, as the vendor's kernel does                                           |
 | `media-rkvenc-rk3528-source-formats.patch`                 | rkvenc: YUV and RGB sources on the RK3528; grey refused                                                         |
 | `media-rkvenc-rk3528-more-sources.patch`                   | rkvenc: 4:4:4 sources; its 16-bit RGB hangs, refused                                                            |
 | `media-rkvenc-h264-constrained-baseline.patch`             | rkvenc: H.264 Constrained Baseline offered, the stream its Baseline already is                                  |

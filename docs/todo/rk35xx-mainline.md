@@ -11,11 +11,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
-- [ ] **next2's RK3528 Cluster0 scales with its filters**: on the 3518D, 7.3.11, Cluster0's scaling
-      filter fields read 0, nearest neighbour, where 6.1 sets a better filter, for a linear layer
-      scaled and likely a scaled 4K AFBC video (registers, 2026-12-23; not yet seen on screen).
-      Next: whether next2's RK3528 window table lacks the fields (`CTRL1` bits 13:12 and 21:20),
-      against the vendor's.
 - [ ] **Writeback on next2's 3518D**: the 3518D refuses every capture with
       `Writeback-1 driver     check failed`, on released 7.3.10 and on 7.3.11 (2026-12-23). The HK1
       on released 7.3.10, entered by `kexec_once.py` from 6.1.172, captures right: `display.py`'s
@@ -43,6 +38,14 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **next2's cluster scale factor without the vendor's calibration**: `vop2_scale_factor` is a
+      plain ratio, where the vendor's takes the filter mode, a bilinear-down formula and a 100-step
+      calibration (`rockchip_drm_vop2.c`, vendor 6.1 `:3447`-`:3490`). Next: a scaled capture
+      against a reference by PSNR at heavy downscales, before and after the vendor's math.
+- [ ] **next2's cluster windows never prescale chroma**: the vendor's RK3528 cluster table carries
+      `vsd_cbcr_gt2` and `gt4` (`CTRL1` bits 30, 31); mainline's leaves them unmapped and writes the
+      chroma block only for other windows. Next: a heavily downscaled NV12 picture on Cluster0, its
+      chroma against the luma's.
 - [ ] **NV15 on the RK3399's RGA in tvb-edge**: the merged kernel keeps our RGA NV15 and leaves out
       megi's `0052`, which implements it too, with another workaround for unscaled 10-bit, and would
       override ours on the RK3528. That drops NV15 on the RK3399, a SoC we have no box for, and

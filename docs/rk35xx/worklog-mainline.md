@@ -3257,3 +3257,23 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
 - The generic image lacks `kexec-tools` and `device-tree-compiler`, which `kexec_once.py` needs
   (`kexec`, `fdtput`), and had no apt lists: both installed by `apt-get` before the run.
   `rk3588-npu-dvfs-v2` and the `rocket-rk356x` chain stay out of the series.
+
+## 2026-12-25: Cluster0's scaling filters on next2
+
+- The filter fields of Cluster0's `CTRL1` read 0 on next2: `rk3576_vop_cluster_regs`, which the
+  RK3528 shares, leaves both unmapped, and `vop2_setup_scale` returns for a cluster window before
+  writing them. `drm-rockchip-vop2-cluster-scaling-filters` maps them and moves the writes up.
+- The HK1, entered by `kexec_once.py`; a 1-pixel black and white stripe pattern on plane 199,
+  captured by writeback at 1920x1080 in AR24 (the probe's first runs asked XR24, which this
+  writeback does not list, errno 22). Grey is the share of captured pixels between the stripes'
+  colours:
+
+  | Kernel                | Scale     | `CTRL1`      | Vertical, horizontal filter | Grey  |
+  | --------------------- | --------- | ------------ | --------------------------- | ----- |
+  | released 7.3.10       | 4x up     | `0x00404000` | 0, 0                        | 0.000 |
+  | released 7.3.10       | 1.5x down | `0x00808000` | 0, 0                        | 0.000 |
+  | 7.3.11 with the patch | 4x up     | `0x00605000` | 1, 2                        | 0.684 |
+  | 7.3.11 with the patch | 1.5x down | `0x00909000` | 1, 1                        | 0.896 |
+
+- On the patched kernel `display.py --only afbc_video,writeback_scale,compose_check`: 30 passed,
+  none failed, 0 underruns, 4K AFBC at 1920x1080 and 1536x864 included.
