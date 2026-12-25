@@ -39,13 +39,13 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       | Mesa                     | `b0992e12`             | all four boxes                              |
       | `libliftoff`             | `ba5696e2`             | all four boxes                              |
       | wlroots                  | `0b86e46f`             | all four boxes                              |
-      | labwc                    | `8eb0d723`             | all four boxes                              |
+      | labwc                    | `1d7276e0`             | M2 Plus; the others the one before          |
       | `tvb-desktop`            | `21129bff`             | all four boxes                              |
       | mpv                      | `8cae396d`             | all four boxes                              |
       | FFmpeg 7.1               | `f298e50a`             | all four boxes                              |
       | `tvb-va-driver`          | `4a36d1ae`             | H313, M20                                   |
       | `tvb-va-driver`          | `622028fc`, MPP's part | 3518D, M2 Plus                              |
-      | `chromium-gles2`         | `0bb14889`             | M20, still running; the others an older one |
+      | `chromium-gles2`         | `245e6254`             | M2 Plus; the others an older one            |
       | kernel `rk35xx` 6.1.172  | `e39baa24`             | 3518D, M2 Plus                              |
       | kernel `meson64` 6.18.71 | `9408ad26`             | M20, still running                          |
       | kernel `sunxi64` 6.18.71 | `c0fe92d1`             | H313                                        |
@@ -59,7 +59,7 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       | Box     | `desktop.py`    | `browser.py`     | The failures                                          |
       | ------- | --------------- | ---------------- | ----------------------------------------------------- |
       | 3518D   | 79 pass, 1 fail | 85 pass, 27 fail | the test's own, one old clip, filed, or late 4K60     |
-      | M2 Plus | 80 pass         | 107 pass, 4 fail | filed before                                          |
+      | M2 Plus | 82 pass         | 107 pass, 5 fail | four filed before; a call short of its rate, old too  |
       | H313    | 74 pass, 4 fail | 26 pass, 84 fail | 64 there before, 20 in 10 bits run for the first time |
       | M20     | running         | running          | not in yet                                            |
 

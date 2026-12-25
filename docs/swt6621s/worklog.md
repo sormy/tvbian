@@ -360,3 +360,5 @@ Candidates, and what would prove each wrong in a gap:
   times, for 20 to 45 s each, while that box answered the router, the server and the 3518D. At
   05:50:57 the box's `icmp` line named the host's address, as the 3518D's did on 2026-12-23. The
   host's own Wi-Fi stands at -69 dBm, the boxes at -34 to -43, the channel 82 % busy in the traffic.
+- The M2 Plus's run to its end, 05:51 to 10:34 UTC, beside a morning of Chromium's tests: no silence
+  in 4 h 43 min, 5.0 s the longest wait at a ping every 2 s, 12 `setup TXBA failed`.
