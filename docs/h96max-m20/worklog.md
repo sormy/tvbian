@@ -4236,6 +4236,12 @@ sha256 2a7512aa).
   packet with one ready and shows 58.8 to 60. `video.py`'s suite `ahead` checks for the three.
 - `video.py`'s suite `ahead`, a client that keeps every picture, tells them apart: without `0108`
   VP9 makes 13 pictures in 16 buffers of 13 packets, with it 16 of 49.
+- The first two of those repairs in the suite `ahead`: 16 pictures in 16 buffers of 17 and of 16
+  packets. So packets taken ahead are not what costs the rate; the slow decoders share only that
+  they fill every buffer.
+- H.264's first 60 pictures after a fresh load of the module, 6.18.71: 1200 of 1200 as software's,
+  two files, 10 loads each. Armbian's second reset of the VLD, in the 7.3 series, has nothing to
+  repair here: our `vdec_1_start()` powers the memories on before its reset.
 - VP9 4K60 shows the same with either decoder, 13 to 15 of 60.
 - The series without `0108`, played on 6.18.71: decode, conceal, drain, starve and `announced` pass;
   40 of 40 VP9 seeks right in Chromium, HEVC 1080p60 at 59.3 to 60.0. In lockstep VP9 drained after

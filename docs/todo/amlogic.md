@@ -122,13 +122,15 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       suite's 2 s, a hang or a late one (2026-12-25). None of our players goes on after a drain.
       Next: the patch that lost the LAST, `0105` first; a drain that hands the waiting pictures out
       and keeps the references; then both codecs join `MIDWAY_CODECS` in `video.py`.
-- [ ] **A video call's H.264 decodes on the M20's engine to its end**: in `browser.py`'s call, H.264
-      by Chromium's OpenH264, the firmware gives status 0x21 once, its decode timeout, the driver
-      aborts the session, and Chromium goes on in software (6.18.71, both runs, with and without
-      `0108`, 2026-12-25). Whether the released decoder does so too is not known. The vendor's
-      driver ends that packet alone on 0x21: it marks it damaged, stops the firmware and goes on.
-      Next: the stream recorded and played on the released decoder and on today's; the packet it
-      stops at, its slices and whether the size changes there; then 0x21 handled as the vendor does.
+- [ ] **A video call's H.264 decodes on the M20's engine to its end**: in a Chromium call,
+      OpenH264's stream changes its size a few times, and at or shortly after a change the firmware
+      stops: its own timeout, status 0x21, or the driver's 400 ms. The driver aborts the session,
+      and Chromium goes on in software (6.18.71, 4 calls of 4, 2026-12-25). Two recorded calls
+      through FFmpeg stop at a change in 3 of 8 plays, the released decoder too. By the kernel's
+      lines the picture before each stop in a call ended with 1.2 and 1.9 KB of its packet unread.
+      Suspected, not shown: on a new size the driver lets the firmware go on and stops it a moment
+      later, where the vendor holds back the DPB's sizes. Next: the recordings ten times each on the
+      decoder that leaves the firmware waiting there; then the call itself, five times.
 - [ ] **meson-vdec's H.264 waits for a key picture instead of ending the session**: by V4L2 on the
       M20 a stream begun at a P or a B picture gives no picture; the firmware makes no progress for
       400 ms and the watchdog ends the session (6.18.71, 2026-12-24). Next: what the firmware
