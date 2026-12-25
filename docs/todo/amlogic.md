@@ -39,7 +39,16 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       session write past its workspace; with `0081`'s module the same soak ran 2 h 35 min (5 full
       suite runs, 2 cut short) with HEVC whole and no reset. Likely `0081`: a 6 h 15 min soak of 15
       whole suite runs with `0082` over it, no reset (2026-12-16, its worklog); both are in
-      meson64's series, not yet released. Closed by such a soak on the release that carries them.
+      meson64's series, not yet released. **They are not the whole of it**: on the bundle's 6.18.71
+      (decoder `7cf368db`), 2026-12-25, one VA suite left the core stuck: from
+      `gstreamer.vp9-switch` on, VP9 comes out wrong, HEVC "decodes" at 205 frames a second for the
+      usual 80, and FFmpeg's own `hevc_v4l2m2m` fails. A kexec does not clear it, a boot through
+      U-Boot does. On that fresh boot the suite's speed cases alone, no damaged clip among them,
+      took the box off the network at the native HEVC one; it was still off at 16:31 local, minutes
+      later. The VA driver was the repaired one both times; the bundle's was not run as a control.
+      Next: the same cases from a fresh boot with the kernel log streamed to the host,
+      `hevc_v4l2m2m` alone first, on 6.18.71 and on 6.18.70 (`build/tmp/kernel-va/speed.py`). Closed
+      by such a soak on the release that carries the repair.
 
 ## High
 

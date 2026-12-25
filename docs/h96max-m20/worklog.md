@@ -4446,3 +4446,19 @@ sha256 2a7512aa).
 - Chromium under Debian's labwc, six films with the bundle's `/etc/chromium.d/tvb-va-driver`: none
   black. One of three plays of VP9 4K60 stood at one damaged picture while the page counted on
   (`docs/todo/amlogic.md`, "VP9 4K60 in Chromium on the M20 moves on to its end").
+
+## 2026-12-25: the repaired VA driver on 6.18.71, and the HEVC core stuck again
+
+- 6.18.71, decoder `7cf368db`, by kexec from 6.18.70, FFmpeg `5baf8c68`, the drivers as files,
+  greetd stopped. The bundle's driver fails the size changes, MPEG-2 and `vc1-ap` 12 of 12, 9 by
+  signal 11; the repaired one, its pointer into the decoder's mapping out, passes 12 of 12.
+- The whole VA suite with it: 98 pass, 19 fail, no crash, no kernel oops. Its last part ran on a
+  stuck HEVC core: `gstreamer.vp9-switch` with 1 picture wrong, then `speed.ffmpeg.vp9` at 6.1 fps
+  for the usual 63 to 72, and `hevc_v4l2m2m` and `vp9_v4l2m2m` ending in an error.
+- 10 minutes later on the same boot: VP9 with 90 of 90 pictures wrong, HEVC at 205 fps. H.264 whole
+  at 30. After a kexec into the same kernel VP9 is as wrong. After a boot through U-Boot and a kexec
+  it is right, 3 of 3.
+- On that boot the speed cases alone: H.264 right, HEVC by VA 81.5 fps, then nothing: off the
+  network during `hevc_v4l2m2m`, and still off at 16:31 local, minutes later, the watchdog
+  notwithstanding. The kernel log was not streamed.
+- Open: whether the bundle's driver meets it too, and 6.18.70.

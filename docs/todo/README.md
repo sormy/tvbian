@@ -43,7 +43,7 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
   | `tvb-desktop`            | `21129bff` | all four boxes                 |
   | mpv                      | `8cae396d` | all four boxes                 |
   | FFmpeg 7.1               | `5baf8c68` | all four boxes                 |
-  | `tvb-va-driver`          | `350eda45` | all four boxes; to be repaired |
+  | `tvb-va-driver`          | `350eda45` | all four boxes; repaired since |
   | `chromium-gles2`         | `245e6254` | all four boxes                 |
   | kernel `rk35xx` 6.1.172  | `e39baa24` | 3518D, M2 Plus                 |
   | kernel `meson64` 6.18.71 | `87ddc988` | M20                            |
@@ -55,16 +55,17 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
 
   Missing before the push, in this order:
 
-  1. **`tvb-va-driver` repaired: it blocks the release.** The bundle's `350eda45` crashes a player
-     on the Amlogic boxes when a video changes its size, since `92cd2242`; its parent does not. The
-     cause, the repair and what closes it: `va-driver.md`, first item, and its appendix "Pictures
-     read after their session". Then the driver is built again, and the VA suite runs whole on one
-     box a family, as the repair touches the copy every backend uses; on the M20 `desktop.py` and
+  1. **The M20's HEVC core, stuck again on the bundle's 6.18.71** (2026-12-25): after one VA suite,
+     and minutes after the next boot, when the box left the network. `amlogic.md`, "The HEVC core
+     never left unusable until a reboot": Critical, its trigger not known.
+  2. **`tvb-va-driver` built again.** The crash of the bundle's `350eda45` at a size change is
+     repaired on main (`va-driver.md`, first item). The VA suite then runs whole on one box a
+     family, as the repair touches the copy every backend uses; on the M20 `desktop.py` and
      `browser.py` too.
-  2. The regression's `extended` profile on the H313 and the M20, unattended, 2 h 10 min on the
+  3. The regression's `extended` profile on the H313 and the M20, unattended, 2 h 10 min on the
      3518D. The H313's kernel log of its `default` run is lost, so a warning in it would be unknown;
      this run closes that.
-  3. If wanted in this release: `meson64-next`'s decoder fixes (`amlogic.md`, "7.3 carries 6.18's
+  4. If wanted in this release: `meson64-next`'s decoder fixes (`amlogic.md`, "7.3 carries 6.18's
      decoder fixes") and the repair of `rk35xx-next2`'s decoder hang (`rk35xx-mainline.md`, High).
      Both are optional kernels, the hang is in the released one too: neither holds the push.
 
