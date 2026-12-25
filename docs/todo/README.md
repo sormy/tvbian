@@ -33,100 +33,99 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       (2026-12-23), so neither side guards against an older other. One build of it, 2026-12-24 and
       25, is what the boxes ran for their verdicts; a package's commit is the last that changed it:
 
-      | Package                  | Commit                 | Ran on                                   |
-      | ------------------------ | ---------------------- | ---------------------------------------- |
-      | `libdrm`                 | `43da51f4`             | all four boxes                           |
-      | Mesa                     | `b0992e12`             | all four boxes                           |
-      | `libliftoff`             | `ba5696e2`             | all four boxes                           |
-      | wlroots                  | `0b86e46f`             | all four boxes                           |
-      | labwc                    | `1d7276e0`             | M2 Plus, H313; the others the one before |
-      | `tvb-desktop`            | `21129bff`             | all four boxes                           |
-      | mpv                      | `8cae396d`             | all four boxes                           |
-      | FFmpeg 7.1               | `5baf8c68`             | 3518D, M2 Plus, H313; the M20 `f298e50a` |
-      | `tvb-va-driver`          | `4a36d1ae`             | H313, M20                                |
-      | `tvb-va-driver`          | `622028fc`, MPP's part | 3518D, M2 Plus                           |
-      | `chromium-gles2`         | `245e6254`             | M2 Plus, H313; the others an older one   |
-      | kernel `rk35xx` 6.1.172  | `e39baa24`             | 3518D, M2 Plus                           |
-      | kernel `meson64` 6.18.71 | `9408ad26`             | M20; to be replaced                      |
-      | kernel `sunxi64` 6.18.71 | `c0fe92d1`             | H313                                     |
+  | Package                  | Commit                 | Ran on                                       |
+  | ------------------------ | ---------------------- | -------------------------------------------- |
+  | `libdrm`                 | `43da51f4`             | all four boxes                               |
+  | Mesa                     | `b0992e12`             | all four boxes                               |
+  | `libliftoff`             | `ba5696e2`             | all four boxes                               |
+  | wlroots                  | `0b86e46f`             | all four boxes                               |
+  | labwc                    | `1d7276e0`             | M2 Plus, H313, M20; the 3518D the one before |
+  | `tvb-desktop`            | `21129bff`             | all four boxes                               |
+  | mpv                      | `8cae396d`             | all four boxes                               |
+  | FFmpeg 7.1               | `5baf8c68`             | all four boxes                               |
+  | `tvb-va-driver`          | `4a36d1ae`             | H313, M20                                    |
+  | `tvb-va-driver`          | `622028fc`, MPP's part | 3518D, M2 Plus                               |
+  | `chromium-gles2`         | `245e6254`             | M2 Plus, H313, M20; the 3518D an older one   |
+  | kernel `rk35xx` 6.1.172  | `e39baa24`             | 3518D, M2 Plus                               |
+  | kernel `meson64` 6.18.71 | `9408ad26`             | M20; to be replaced                          |
+  | kernel `sunxi64` 6.18.71 | `c0fe92d1`             | H313                                         |
 
-      The boxes are the 3518D, the M2 Plus, the H313 and the M20. Each has booted its kernel by U-Boot.
-      `sunxi64` carries a repair of Cedrus, for streams that share the engine: the decode suites and
-      4K60 ran on it on the H313, `desktop.py`, `browser.py` and the half hour of plays on the build
-      before it. `meson64` is without `meson-codecs/0108`, which took VP9 1080p60 in Chromium from 58
-      to 55 of 60 on the M20. Its regression found VP9's drain ending twice, a hang in 19 of 130, new since 6.18.70; `meson-codecs/0127` repairs it, 0 of 130, and the kernel is built again with it. The verdicts:
+  The boxes are the 3518D, the M2 Plus, the H313 and the M20. Each has booted its kernel by U-Boot.
+  `sunxi64` carries a repair of Cedrus, for streams that share the engine: the decode suites and
+  4K60 ran on it on the H313, `desktop.py`, `browser.py` and the half hour of plays on the build
+  before it. `meson64` is without `meson-codecs/0108`, which took VP9 1080p60 in Chromium from 58 to
+  55 of 60 on the M20. Its regression found VP9's drain ending twice, a hang in 19 of 130, new since
+  6.18.70; `meson-codecs/0127` repairs it, 0 of 130, and the kernel is built again with it. The
+  verdicts:
 
-      | Box     | `desktop.py`    | `browser.py`     | The failures                                                                 |
-      | ------- | --------------- | ---------------- | ---------------------------------------------------------------------------- |
-      | 3518D   | 79 pass, 1 fail | 85 pass, 27 fail | the test's own, one old clip, filed, or late 4K60                            |
-      | M2 Plus | 82 pass         | 107 pass, 5 fail | four filed before; a call short of its rate, old too                         |
-      | H313    | 74 pass, 4 fail | 26 pass, 84 fail | 64 there before, 20 in 10 bits run for the first time                        |
-      | M20     | 48 pass, 3 fail | 42 pass, 38 fail | 4K at too low a rate, a call that goes on in software: filed; the test's own |
+  | Box     | `desktop.py`    | `browser.py`     | The failures                                                                 |
+  | ------- | --------------- | ---------------- | ---------------------------------------------------------------------------- |
+  | 3518D   | 79 pass, 1 fail | 85 pass, 27 fail | the test's own, one old clip, filed, or late 4K60                            |
+  | M2 Plus | 82 pass         | 107 pass, 5 fail | four filed before; a call short of its rate, old too                         |
+  | H313    | 74 pass, 4 fail | 26 pass, 84 fail | 64 there before, 20 in 10 bits run for the first time                        |
+  | M20     | 48 pass, 3 fail | 42 pass, 38 fail | 4K at too low a rate, a call that goes on in software: filed; the test's own |
 
-      Before it goes out:
+  Before it goes out:
 
-      - The recipes of the desktop, the browser, Mesa and the VA driver still say `Held:`, so a plan
-        leaves them out. The owner lifts it for what ships.
-      - The four `-next` kernels, the boards' packages, `gtkgreet`, Sunshine and `whitesur-theme` can
-        go out with it and are not in this build.
+  - The recipes of the desktop, the browser, Mesa and the VA driver still say `Held:`, so a plan
+    leaves them out. The owner lifts it for what ships.
+  - The four `-next` kernels, the boards' packages, `gtkgreet`, Sunshine and `whitesur-theme` can go
+    out with it and are not in this build.
 
-      Left out of the bundle until its proof is in:
+  Left out of the bundle until its proof is in:
 
-      | Change                                   | Where                      | Proof                                              |
-      | ---------------------------------------- | -------------------------- | -------------------------------------------------- |
-      | FFmpeg's `v4l2m2m` waits on a full queue | `build/tmp/vp9-b/ff-debs/` | `hold_probe` stop and pause, the VP9 clips by sums |
-      | The RK3528's read-rate refusal for AFBC  | `rk35xx`, as `@debug`      | its switch shows no freeze                         |
+  | Change                                   | Where                      | Proof                                              |
+  | ---------------------------------------- | -------------------------- | -------------------------------------------------- |
+  | FFmpeg's `v4l2m2m` waits on a full queue | `build/tmp/vp9-b/ff-debs/` | `hold_probe` stop and pause, the VP9 clips by sums |
+  | The RK3528's read-rate refusal for AFBC  | `rk35xx`, as `@debug`      | its switch shows no freeze                         |
 
 - [ ] **Two mainline kernels for every family, named as other distributions name theirs** (owner's
       decision, 2026-12-17):
 
-      | Kernel                 | From today's                                   | Base          |
-      | ---------------------- | ---------------------------------------------- | ------------- |
-      | `tvb-current`          | `meson64`, `sunxi64`, and Rockchip backported  | mainline 6.18 |
-      | `tvb-edge`             | `meson64-next`, `sunxi64-next`, `rk35xx-next2` | mainline 7.3  |
-      | `tvb-rockchip-current` | `rk35xx`                                       | Rockchip 6.1  |
-      | `tvb-rockchip-edge`    | `rk35xx-next`                                  | Rockchip 6.12 |
+  | Kernel                 | From today's                                   | Base          |
+  | ---------------------- | ---------------------------------------------- | ------------- |
+  | `tvb-current`          | `meson64`, `sunxi64`, and Rockchip backported  | mainline 6.18 |
+  | `tvb-edge`             | `meson64-next`, `sunxi64-next`, `rk35xx-next2` | mainline 7.3  |
+  | `tvb-rockchip-current` | `rk35xx`                                       | Rockchip 6.1  |
+  | `tvb-rockchip-edge`    | `rk35xx-next`                                  | Rockchip 6.12 |
 
-      Release names follow: `7.3.9-tvb-edge`, `6.1.172-tvb-rockchip-current`: every kernel we build
-      is `tvb-`, and a vendor's source tree names its vendor, as a second vendor's would. One series
-      and one config per mainline kernel; a choice one family made alone moves to its boards'
-      command line or tree. `tvb-edge` first, as no box ships it, proven on one box per family; then
-      `tvb-current`, with transitional packages (`Replaces`, `Breaks`) for the family metapackages.
-      The RK35xx boards default to `tvb-current` once it passes their regression; the Rockchip
-      kernels stay installable. Four kernels in all, their caches kept across the rename: ccache's
-      base is the kernel's own tree, not `/build`, so a renamed or merged kernel, and its debug
-      build, hit the same entries; the Rockchip git caches (`/build/cache/rk35xx.git`) move to the
-      new names, not refetched.
+  Release names follow: `7.3.9-tvb-edge`, `6.1.172-tvb-rockchip-current`: every kernel we build is
+  `tvb-`, and a vendor's source tree names its vendor, as a second vendor's would. One series and
+  one config per mainline kernel; a choice one family made alone moves to its boards' command line
+  or tree. `tvb-edge` first, as no box ships it, proven on one box per family; then `tvb-current`,
+  with transitional packages (`Replaces`, `Breaks`) for the family metapackages. The RK35xx boards
+  default to `tvb-current` once it passes their regression; the Rockchip kernels stay installable.
+  Four kernels in all, their caches kept across the rename: ccache's base is the kernel's own tree,
+  not `/build`, so a renamed or merged kernel, and its debug build, hit the same entries; the
+  Rockchip git caches (`/build/cache/rk35xx.git`) move to the new names, not refetched.
 
-      A box moves by a plain `apt upgrade`, nothing done by hand:
+  A box moves by a plain `apt upgrade`, nothing done by hand:
 
-      - Transitional metapackages: `linux-image-tvb-meson64` and `-sunxi64` depend on
-        `linux-image-tvb-current`; `-rk35xx` on `-tvb-rockchip-current`, `-rk35xx-next` on
-        `-tvb-rockchip-edge`, `-rk35xx-next2`, `-meson64-next` and `-sunxi64-next` on `-tvb-edge`
-        (the owner, 2026-12-23). `packages/retired` lists them.
-      - Old kernels stay installed, their tree links too: a boot menu fallback until `autoremove`.
-      - Boards depend on the new names; RK35xx boards on `tvb-rockchip-current` until
-        `tvb-current` passes their regression, so a newer mainline never becomes their default
-        unasked.
-      - `package/board-fdt.postinst` picks the tree by name: `-tvb-rockchip-*` the board's Rockchip
-        tree, `-tvb-current` and `-tvb-edge` its mainline tree; `*-next2` still maps for old
-        installs.
-      - Proven by the release guard, then a box on today's release upgraded by apt on each family,
-        booting the new kernel and its tree.
-      - The release follows the names: `release/notes.sh`'s rows show each board's default kernel
-        and the opt-in ones its trees boot (`tvb-edge`; on RK35xx boards also `tvb-current` and
-        `tvb-rockchip-edge`), its footer names them for `apt install` in place of `<family>-next`;
-        `release/plan.sh` reads the new `BOARD_KERNEL`; the release workflow's ccache keys are the
-        four kernels'.
-      - The `tvb-edge` merge, prepared, waiting on two boots (2026-12-23): in the export
-        `build/tmp/fork-c/clean`, its `docs/tvb-edge/worklog.md` the hand-over. Step 4, the three
-        recipes retired into `packages/kernel/edge`, is export commit `489ab6f`: the release guard
-        and `./build.sh kernel edge` pass, its stubs checked, the packaging session has read it.
-        It lands once edge boots on the M20 and the H313 by `kexec_once.py`. At landing, `Since` is
-        that day, the export's six `declined.toml` entries are appended to the checkout's, and
-        Panfrost's `common/7.3/` job-timeout line joins edge's series unless its own commit did;
-        then the packaging session commits `image/unified.sh` and `release/notes.sh`, and step 5
-        follows (`regression.py`, the dtxpy conf, `board.md`, the READMEs, the VA tests' engine).
+  - Transitional metapackages: `linux-image-tvb-meson64` and `-sunxi64` depend on
+    `linux-image-tvb-current`; `-rk35xx` on `-tvb-rockchip-current`, `-rk35xx-next` on
+    `-tvb-rockchip-edge`, `-rk35xx-next2`, `-meson64-next` and `-sunxi64-next` on `-tvb-edge` (the
+    owner, 2026-12-23). `packages/retired` lists them.
+  - Old kernels stay installed, their tree links too: a boot menu fallback until `autoremove`.
+  - Boards depend on the new names; RK35xx boards on `tvb-rockchip-current` until `tvb-current`
+    passes their regression, so a newer mainline never becomes their default unasked.
+  - `package/board-fdt.postinst` picks the tree by name: `-tvb-rockchip-*` the board's Rockchip
+    tree, `-tvb-current` and `-tvb-edge` its mainline tree; `*-next2` still maps for old installs.
+  - Proven by the release guard, then a box on today's release upgraded by apt on each family,
+    booting the new kernel and its tree.
+  - The release follows the names: `release/notes.sh`'s rows show each board's default kernel and
+    the opt-in ones its trees boot (`tvb-edge`; on RK35xx boards also `tvb-current` and
+    `tvb-rockchip-edge`), its footer names them for `apt install` in place of `<family>-next`;
+    `release/plan.sh` reads the new `BOARD_KERNEL`; the release workflow's ccache keys are the four
+    kernels'.
+  - The `tvb-edge` merge, prepared, waiting on two boots (2026-12-23): in the export
+    `build/tmp/fork-c/clean`, its `docs/tvb-edge/worklog.md` the hand-over. Step 4, the three
+    recipes retired into `packages/kernel/edge`, is export commit `489ab6f`: the release guard and
+    `./build.sh kernel edge` pass, its stubs checked, the packaging session has read it. It lands
+    once edge boots on the M20 and the H313 by `kexec_once.py`. At landing, `Since` is that day, the
+    export's six `declined.toml` entries are appended to the checkout's, and Panfrost's
+    `common/7.3/` job-timeout line joins edge's series unless its own commit did; then the packaging
+    session commits `image/unified.sh` and `release/notes.sh`, and step 5 follows (`regression.py`,
+    the dtxpy conf, `board.md`, the READMEs, the VA tests' engine).
 
 - [ ] **`display.py` takes the display from a running session**: on the M2 Plus (7.3.9, 2026-12-17),
       in a session started by greetd's autologin, `systemctl stop greetd` left labwc running in the
