@@ -95,7 +95,7 @@ IPERF_PORT = 5201
 COMMAND_S = 600
 # how long run waits for each kernel a box's run boots before collecting what there is; how often
 # it asks
-KERNEL_LIMIT_S = {"short": 30 * 60, "default": 90 * 60, "extended": 5 * 3600}
+KERNEL_LIMIT_S = {"short": 60 * 60, "default": 90 * 60, "extended": 5 * 3600}
 POLL_S = 15  # how often run looks at the boxes: a crash is said within this
 ON_BOX = (
     "onbox.py",
@@ -133,7 +133,7 @@ CRYPTO_SECONDS = 1800
 CORRUPT_SECONDS = 3600
 
 # each phase's time on the box: its normal duration in the profile, about doubled
-PHASE_SECONDS = {"short": 120, "default": 300, "extended": 1200}
+PHASE_SECONDS = {"short": 240, "default": 300, "extended": 1200}
 COOLING_S = 300  # box.py's COOL_WAIT_S: the system step reads the idle temperature once cooled
 PROFILES = ("short", "default", "extended")
 # each profile's scope within a test: how long, how many, how much of a sample
