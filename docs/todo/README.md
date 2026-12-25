@@ -569,8 +569,12 @@ ships unrun.
 ### The boxes on 2026-12-25
 
 Each carries the bundle's packages, `0+local` builds, and its own `tvb-<board>`; `tvb-va-driver` is
-`c74c77da`'s on the 3518D and the M2 Plus, still `350eda45`'s on the H313 and the M20. Nothing is
-mounted, forced or running on them.
+`c74c77da`'s on the 3518D and the M2 Plus, still `350eda45`'s on the H313 and the M20.
+
+**The M2 Plus and the 3518D are set up for the owner's own test** since 18:45 EST: the bundle
+exactly, `greetd` enabled, test clips in `~/Videos`; what to try is in
+`build/tmp/desktop/owner-test.md`. Nobody installs, mounts or restarts anything on them, and outlet
+port 1, which the 3518D shares with the M20, is not switched without the owner's word.
 
 | Box     | Runs    | Menu default     | Bundle's kernel                  | Its `-next` kernels                                            |
 | ------- | ------- | ---------------- | -------------------------------- | -------------------------------------------------------------- |
