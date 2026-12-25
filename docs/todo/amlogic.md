@@ -219,8 +219,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       a decoder left isolated or without power, a bus hang at its next register. `DOS_GCLK_EN0` and
       `DOS_GEN_CTRL0` are shared so too, and the HEVC encoder's start pulses `RESET0` bit 21, the
       whole DOS's register bus. Decoding and encoding at once meets it: a call, a stream of a film.
-      Next: `regmap_update_bits()` in both encoders, then 200 starts and stops of each beside a
-      running decode.
+      Next: `regmap_update_bits()` in both encoders, no `vpu_clk_config(1)` in the HEVC one's probe,
+      then 200 starts and stops of each beside a running decode.
 - [ ] **meson-vdec's H.264 waits for a key picture instead of ending the session**: by V4L2 on the
       M20 a stream begun at a P or a B picture gives no picture; the firmware makes no progress for
       400 ms and the watchdog ends the session (6.18.71, 2026-12-24). Next: what the firmware
@@ -975,7 +975,28 @@ it:
 `HEVC_STREAM_CONTROL` where the patch stops the fetch alone.
 
 The power order of the other blocks, against the vendor's: VDEC1 right since `0083`, for every codec
-on it; the H.264 encoder (HCodec) and the HEVC encoder (WAVE420L) right. HEVC's was the last.
+on it, and the H.264 encoder (HCodec) right. The HEVC encoder (WAVE420L) is right at each start and
+stop, but its probe starts the clock with the power off, as the vendor's does, so the first encode
+of a boot powers up under a running clock.
+
+After a watchdog reset, by reading:
+
+- `meson_vdec`'s probe maps, takes clocks and interrupts, and touches no register of the block. The
+  HEVC encoder's writes only its own clock register in `HHI`. The block is first touched when a
+  client starts to decode, so a stuck one should not hang a boot before that.
+- The watchdog resets the EE domain, `GXBB_WDT_CTRL_EE_RESET` by U-Boot's driver, where the decoders
+  are. Its power switches, `AO_RTI_GEN_PWR_SLEEP0` and `_ISO0`, are in the always-on domain; whether
+  they are reset is not known. Next: both read at 0xc81000e8 and 0xc81000ec after a cold boot, a
+  reboot and a watchdog reset, before any decode: HEVC is off with bits 7:6 and 11:10 set.
+- Left on by a reset, the block is still brought up in the vendor's order by `0133` and `0134`,
+  reset whole behind a closed port, but not without power for a moment. If the reading shows it on,
+  the probe isolates it and switches it off first.
+- The boot of 6.18.70 after the hang of 2026-12-25 left its first 3 s and no network. Every boot
+  leaves only its first seconds until its journal is spilled, so they don't show where it ended. A
+  boot that hangs once systemd runs is reset after 80 s, and would leave another boot in the
+  journal. Without one, a box alive without Wi-Fi is as likely: its MT7668 once came back by a power
+  cut alone (the worklog, September). Next time: ping over another network, or the HDMI screen,
+  before the power is cut.
 
 ## Appendix: the next decoder patches
 
