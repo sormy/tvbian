@@ -410,6 +410,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **meson-vdec runs under lockdep**: a 6.18 kernel with `CONFIG_PROVE_LOCKING` and
+      `CONFIG_DEBUG_ATOMIC_SLEEP`, its own modules installed on the M20 beside it, plays the VA
+      suite and `video.py`'s drain, starve and announced cases. The driver's seven locks and three
+      workers are checked by reading alone (2026-12-25), the wait `0129` adds to STREAMOFF too. The
+      next bundle's decoder changes run under it as well.
 - [ ] **A clip looped by FFmpeg's `v4l2m2m` on meson plays on**: `-stream_loop` gives the first
       round alone, in H.264, HEVC and VP9, with "capture VIDIOC_DQEVENT" and exit 0 (the M20,
       6.18.71, 2026-12-25). `beside` loops its streams that way, so 12 of its cases say nothing
