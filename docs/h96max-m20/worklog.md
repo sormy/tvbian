@@ -4156,3 +4156,17 @@ sha256 2a7512aa).
   4.9 driver registers VP9 as 10-bit on all of them.
 - On the M20 (6.18.71) Chromium plays 10-bit VP9 on the engine: at 1080p60, 1735 and 1737 pictures
   in 30 s, 129 and 134 dropped; 8 bits as before, 1751 and 1760, 160 and 148 dropped.
+
+## 2026-12-24 — A stream past 4 GiB
+
+- meson-vdec matches a picture to its packet by a stream position of 32 bits, for MPEG-1, MPEG-2,
+  MPEG-4, VC-1 and MJPEG. By a host model of the driver's list, each picture after the wrap takes
+  another packet's timestamp, to the end of the stream. HEVC and H.264 take theirs in order.
+- VP9 does too, but drops a packet whose header the decoder passed unseen, by the same positions.
+- `0124` compares the distance of two positions instead.
+- On the M20 (6.18.71), one VP9 1080p session of 4517 MiB: without `0124`, 39 packets lost their
+  timestamps as the count neared 4 GiB, each later picture took that of a packet 39 further on, and
+  the last 39 had none. With it all 11340 are right. HEVC is right to 4581 MiB without it.
+- The decode suite passes with both on MPEG-1, MPEG-2, MPEG-4, MJPEG and VP9.
+- VP9 goes on past 2 GiB: the firmware limit LibreELEC works around is not met here.
+- MPEG-2 loses pictures on long streams with and without `0124`, 59 and 66 of 19080; filed.

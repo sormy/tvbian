@@ -1,0 +1,74 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 24 Dec 2026 21:40:00 -0500
+Subject: [PATCH] media: meson: vdec: match packets past 4 GiB of stream
+
+The hardware counts the bytes of a stream in 32 bits. The codecs of the
+first core match a picture to its packet by that count, compared as a
+plain number: as it wraps, a picture takes the timestamp of the last
+packet queued, and each one after it that of an older packet, to the end
+of the stream. An MPEG-2 stream of 8 Mbit/s gets there after 70 minutes.
+VP9 drops the packets whose header lies behind the decoder and was never
+seen: as the count wraps, all those queued ahead look so. Some 40 lose
+their timestamps at once, and each later picture takes that of a packet
+40 further on.
+
+Compare the distance between two counts instead. The packets queued lie
+far within half its range.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ vdec/vdec_helpers.c | 16 +++++++++++-----
+ 1 file changed, 11 insertions(+), 5 deletions(-)
+
+diff --git a/vdec/vdec_helpers.c b/vdec/vdec_helpers.c
+index d928a28..ef4d92a 100644
+--- a/vdec/vdec_helpers.c
++++ b/vdec/vdec_helpers.c
+@@ -375,6 +375,12 @@ void amvdec_mark_last_ts_repeat(struct amvdec_session *sess)
+ }
+ EXPORT_SYMBOL_GPL(amvdec_mark_last_ts_repeat);
+ 
++/* a stream position wraps after 4 GiB: one within 2 GiB ahead is past the other */
++static bool amvdec_pos_past(u32 pos, u32 other)
++{
++	return (s32)(pos - other) > 0;
++}
++
+ /* the picture of the packet at offset leaves marked damaged */
+ void amvdec_mark_ts_damaged(struct amvdec_session *sess, u32 offset)
+ {
+@@ -428,12 +434,12 @@ u32 amvdec_count_frame(struct amvdec_session *sess, u32 pos, u32 *offset)
+ 
+ 	spin_lock_irqsave(&sess->ts_spinlock, flags);
+ 	list_for_each_entry_safe(tmp, n, &sess->timestamps, list) {
+-		if (tmp->offset > pos)
++		if (amvdec_pos_past(tmp->offset, pos))
+ 			break;
+ 		if (list_entry_is_head(n, &sess->timestamps, list) ||
+-		    n->offset > pos) {
++		    amvdec_pos_past(n->offset, pos)) {
+ 			for (i = tmp->headers; i + 1 < tmp->frames &&
+-			     tmp->frame_start[i + 1] <= pos; i++)
++			     !amvdec_pos_past(tmp->frame_start[i + 1], pos); i++)
+ 				skipped++;
+ 			tmp->headers = i + 1;
+ 			*offset = tmp->offset;
+@@ -882,12 +888,12 @@ void amvdec_dst_buf_done_offset(struct amvdec_session *sess,
+ 
+ 	/* Look for our vififo offset to get the corresponding timestamp. */
+ 	list_for_each_entry_safe(tmp, n, &sess->timestamps, list) {
+-		if (tmp->offset > offset) {
++		if (amvdec_pos_past(tmp->offset, offset)) {
+ 			/*
+ 			 * The decoder can report an offset in the padding
+ 			 * behind the previous packet: it is this packet's.
+ 			 */
+-			if (!match || offset >= match->end) {
++			if (!match || !amvdec_pos_past(match->end, offset)) {
+ 				match = tmp;
+ 				break;
+ 			}
+-- 
+2.56.1
+

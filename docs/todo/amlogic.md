@@ -30,13 +30,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
-- [ ] **A VP9 video plays past 2 GiB on the M20**: by reading, never tried. LibreELEC's `amvdec`
-      (its `0145`, `0151`) starts the HEVC core anew, for VP9 at a key frame, before the firmware's
-      stream counter reaches `0x80000000`, where it says the firmware takes no more input. Our HEVC
-      sets the counter back each packet; our VP9 never does (`codec_vp9.c:1691` only reads it). At
-      25 Mbit/s that is 11 minutes into a 4K video. Next: 2.2 GiB of a looped VP9 clip through one
-      session of `v4l2_drain.py`'s decoder, and whether the pictures stop at 2 GiB; if so, the core
-      set up anew at the last key frame before it.
 - [ ] **meson-vdec's H.264 multi never sleeps while scheduling a job**: v4l2-mem2mem calls
       `job_ready` with its job spinlock held and interrupts off (`__v4l2_m2m_try_queue()`), and
       `codec_h264_multi_job_ready()` takes `h264->lock`, a mutex the decode thread holds while it
@@ -139,8 +132,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       while 6.18's carries `0092` to `0109` (VP9), `0112` to `0116` (CAPTURE buffers taken in the
       client's order) and `0111` (H.264's reference marking of a picture that waited for a buffer,
       on the same code as `0057` and `0084`), `0120` (H.264's missing reference), `0121` (H.264's
-      drain), `0110`, `0117` to `0119` and `0122` (HEVC), `0123` (VP9's profiles). Each is ported
-      onto 7.3's driver and tested there on the M20, in the kernel `meson64-next` merges into.
+      drain), `0110`, `0117` to `0119` and `0122` (HEVC), `0123` (VP9's profiles), `0124` (streams
+      past 4 GiB). Each is ported onto 7.3's driver and tested there on the M20, in the kernel
+      `meson64-next` merges into.
 - [ ] **A 4096x2304 picture on VD1**: meson DRM takes no framebuffer past 3840x2160
       (`mode_config.max_width`/`max_height`, `meson_drv.c:288`, one limit for every plane), so a
       4096x2304 HEVC clip, which the decoder plays, gets no plane on the M20 and drops heavily
@@ -509,6 +503,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       display-management cores is open, and Amlogic's driver wants Dolby's `dovi.ko`, which only a
       box's own firmware may supply. Meanwhile `video.py` checks Dolby Vision profile 8.1 as its
       HDR10 base layer and refuses or flags profile 5, whose base is IPTPQc2.
+- [ ] **MPEG-2 keeps every picture of a long stream on the M20**: of 19080 packets, 4.5 GiB in one
+      session at 119 Mbit/s, 59 gave no picture on `0122` and 66 on `0124` (6.18.71, 2026-12-24). On
+      `0122` the first skip came after 0.15 GiB, later ones were not kept; on `0124` 8 were skipped
+      near 3 GiB, the other 58 missing at the end. The first 726 MiB alone lost none on either. No
+      kernel line names it. Next: the last pictures after a drain at 1 GiB and at 4.2, then the
+      position the firmware reports for the picture at a skip.
 
 ## Appendix: H.264 encode's floor
 
