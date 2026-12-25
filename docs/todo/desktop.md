@@ -58,11 +58,11 @@ order of reach.
 - [ ] **H.264 4K60 in Chromium at 60 on a 4K screen on the RK3528**: on the M2 Plus, a 3840x2160
       screen at 60 Hz, 24 to 39 of 60 are on screen, HEVC and VP9 56 to 60 (6.1.172 of the next
       release, 2026-12-25). Done and not in: two patches in `build/tmp/desktop/lima/next-bundle/`,
-      for `git apply` on `7f9dd3d0`. `tvb-va-driver-h264-afbc.patch` has the VA driver no longer
+      for `git apply` on `2b8e6413`. `tvb-va-driver-h264-afbc.patch` has the VA driver no longer
       keep H.264 linear in Chromium; alone it makes a small player on no plane stand for 3.8 s.
       `chromium-gles2-20.patch` ends that: a file's H.264 has its parameter sets at each key frame,
       not once, so a decoder started in mid-play finds them; with it `patch.py` gives a Chromium of
-      md5 `c15cd880` from 156.0.8078.129. Both together show 58 to 60, every line in its place, and
+      md5 `c15cd880` from 156.0.8078.159. Both together show 58 to 60, every line in its place, and
       pass `desktop.py` and `browser.py` whole on the M2 Plus. The picture that stood for 2.0 to 3.8
       s as a player shrank to or grew from a tiny one had the same cause. Next: the second on the
       M20, whose V4L2 decoder is given those sets too, some 20 minutes of `browser.py`'s H.264 cases
