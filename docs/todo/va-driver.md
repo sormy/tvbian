@@ -20,8 +20,10 @@ Highest first: a tier, then its items in order of reach.
       dead pointer, or what a new session has mapped there. The parent of `92cd2242` passes all five
       on the final 6.18.71, on the same FFmpeg; `92cd2242` and the bundle's driver crash FFmpeg
       there too, exit 139. Every client that changes size or drains on `backend_v4l2m2m.c` is
-      exposed. Probes, the repair and what stays unexplained: the appendix, "Pictures read after
-      their session".
+      exposed, so the Amlogic boxes alone: no other backend sets `maps`, and the five cases pass
+      with `350eda45` on the 3518D (MPP) and on the H313 and the M2 Plus on 7.3.11 (the request
+      API). Probes, the repair and what stays unexplained: the appendix, "Pictures read after their
+      session".
 - [ ] **Chromium shows a picture only once it is in its memory** (Medium): Chromium hands a frame on
       once `vaEndPicture` has returned and never syncs, so a frame drawn too early shows the picture
       its memory held before. Two engines, both 2026-12-24: - MPP, the M2 Plus, 6.1.172: in 4K60

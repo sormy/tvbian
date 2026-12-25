@@ -58,6 +58,15 @@ Nothing is open.
 
 ## Low
 
+- [ ] **A damaged stream on Cedrus leaves the kernel quiet and costs no wait**: the VA suite's
+      damage cases of `hevc-main`, `hevc-main10`, `vp9-p0`, `vp9-p2`, `mpeg2` and `mpeg4-sp` fail on
+      `frame processing timed out!`, `mpeg4-sp` also past its 3.4 s in all ten sparse and dense
+      damages (the H313, 6.18.71, `tvb-va-driver` of `350eda45`, 2026-12-25; 119 other checks pass).
+      HEVC and VP9 have done so in `video.py`'s `corrupt` since 2026-12-07, MPEG-2 then under dense
+      damage alone, MPEG-4 not at all; on 2026-12-18 and 22 seven damage cases of the VA suite
+      failed here, their names not kept. Next: `mpeg4-sp` on 6.18.70, whether its timeouts are new;
+      then which syntax error leaves the engine without an interrupt, and the job ended by it
+      instead of the watchdog.
 - [ ] **A plane test does not wait 23 to 32 ms as Chromium starts**: on the H313 a test-only atomic
       commit, 0.5 ms as a rule, took so long before each search libliftoff cut short (6.18.71,
       2026-12-24). Unknown whether it waits for a lock, for memory or for the CPU. Next: the ioctl's

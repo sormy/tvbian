@@ -1769,3 +1769,20 @@ by `grim`, 1 s apart.
 - The M20, 6.18.71: H.264, HEVC and VP9 at 1080p and 4K right with either file, so its choice of
   V4L2 stays as it is.
 - Wrong turn: the fault was first reported as every film missing, from one HEVC 4K clip.
+
+## 2026-12-25: the whole suite with the release's driver, on three boxes
+
+`vaapi_test.py box`, `tvb-va-driver` of `350eda45`, FFmpeg 7.1 of `5baf8c68`, no desktop running:
+
+| Box     | Kernel                | Backend     | Pass | Fail | What fails                               |
+| ------- | --------------------- | ----------- | ---- | ---- | ---------------------------------------- |
+| 3518D   | `rk35xx` 6.1.172      | MPP         | 124  | 1    | `damage.mpeg2`, the kernel's line, filed |
+| M2 Plus | `rk35xx-next2` 7.3.11 | request API | 122  | 0    |                                          |
+| H313    | `sunxi64` 6.18.71     | request API | 119  | 6    | damage cases, Cedrus's timeout, filed    |
+
+- The M20's failures at a change of size and in MPEG-2 pass on all three: only `backend_v4l2m2m.c`
+  hands out its own mapping (`maps`); for the others the copy maps the picture itself.
+- The regression leaves this suite out unless `--enable va` is given, so none of this release's had
+  run it.
+- `desktop.py` on the 3518D with the same driver: 81 pass; `autostart` fails, as the test's set-up
+  had stopped `swayidle`.
