@@ -560,7 +560,9 @@ decoder driver or in the VA driver.
       24 for 18: the same). Next: `perf` of the whole system, instructions a cycle, and the
       decoder's busy time.
 - [ ] **VP9 1080p60 by V4L2 in the M20's Chromium at 60** (Medium): it shows 52 a second, by the VA
-      driver 57; both decode 58 to 59. HEVC shows 56 and 54 (6.18.71, 2026-12-24).
+      driver 57; both decode 58 to 59. HEVC shows 56 and 54 (6.18.71, 2026-12-24). Six more CAPTURE
+      buffers change nothing. Next: the decoder's jobs and queues traced in a VP9 play and in an
+      HEVC one, for what VP9 waits for and HEVC does not.
 - [ ] **Chromium's 4K60 on the M20 in the decoder's own compression** (Medium): `TVB_VA_AFBC` asks
       for Arm's layouts alone, so Chromium gets linear NV12 there, which showed 49 of 60 at best in
       mpv beside the composition; mpv in FBC drops none. By reading, 2026-12-23.
