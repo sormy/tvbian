@@ -552,14 +552,15 @@ decoder driver or in the VA driver.
       and that Chromium was patched to `chromium-gles2` 11 alone, so not 15, which spares full
       screen what the video hides. Next: a quiet play with the day's packages, by thread and by GPU
       job, against a bare page with the same clip.
-- [ ] **HEVC and VP9 by V4L2 in the M20's Chromium at their rate** (Medium): at 1080p60 not known to
-      fall short, at 4K60 it did. On 2026-12-18, on 6.18.68 by `browser.py`, both codecs showed 59.2
-      to 60.0 at 1080p60 and 16.8 to 40.9 at 4K60, 47 to 59.8 decoded. The figures of 2026-12-24 on
-      6.18.71, 47 to 53 at 1080p60 and 8 to 13 with "hard" 4K60 clips, are no measure: `ssh` logins
-      every 3 to 6 s took CPU from the plays, the test page drops H.264 1080p60 too, and the SoC
-      stood at 80 to 82 °C, past its 75 °C trip. The video was on the overlay plane at 1080p60.
-      Next: both codecs by `browser.py` undisturbed, with the CPU's clock and temperature; if 4K60
-      falls short again, the busiest threads, `perf`, and the engine alone on the same clips.
+- [ ] **4K60 in the M20's Chromium at its rate** (High): by V4L2, the desktop's path, a hard HEVC
+      clip decodes 30 a second and shows 9, VP9 42 and 16; by the VA driver 20 and 11, 23 and 14
+      (6.18.71, undisturbed, 2026-12-24). The VA driver is held by one thread, which copies each
+      picture, 34 ms. V4L2 copies nothing and takes about 300 % of the four CPUs' 400, at what is
+      not known. Ruled out: heat, the CPU's clock, and too few CAPTURE buffers (HEVC 16 for 10, VP9
+      24 for 18: the same). Next: `perf` of the whole system, instructions a cycle, and the
+      decoder's busy time.
+- [ ] **VP9 1080p60 by V4L2 in the M20's Chromium at 60** (Medium): it shows 52 a second, by the VA
+      driver 57; both decode 58 to 59. HEVC shows 56 and 54 (6.18.71, 2026-12-24).
 - [ ] **Chromium's 4K60 on the M20 in the decoder's own compression** (Medium): `TVB_VA_AFBC` asks
       for Arm's layouts alone, so Chromium gets linear NV12 there, which showed 49 of 60 at best in
       mpv beside the composition; mpv in FBC drops none. By reading, 2026-12-23.

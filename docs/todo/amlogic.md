@@ -102,6 +102,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       holding pictures for display order. Next probe: the 4K60 plays again on meson-codecs 0090
       (@debug), which prints holds and input waits.
 
+- [ ] **An HEVC session starts however scattered the memory is**: its work area, 28.7 MiB in one
+      piece, was refused once (`-ENOMEM`, 6.18.71, 2026-12-24) in some hours of Chromium plays, each
+      loop or seek a new session, though CMA had 159502 pages free in one range. By the order of the
+      plays it fell into an HEVC 1080p60 one that decoded 37 a second, 58 in its other plays; the
+      log is to confirm it. Next: reproduced by sessions opened and closed while Chromium holds its
+      4K pictures; then the motion vectors, 27 of those MiB, in one small buffer a picture.
+
 ## Medium
 
 - [ ] **meson-vdec's HEVC and VP9 decode on right after a drain in mid-group**: by V4L2 on the M20,
