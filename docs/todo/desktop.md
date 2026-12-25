@@ -196,8 +196,14 @@ The order to a desk worth announcing, each step done before the next:
       memory Chromium holds, some 4 of 6.3 ms a picture, on a bare page too. The kernel's half is in
       for VP9: meson-vdec starts with one CAPTURE buffer queued and keeps the client's order
       (`meson-codecs/0106` to `0109`; a client with its own buffers decoded 600 of 600 in each
-      order, 6.18.71, 2026-12-24); for H.264 and HEVC it is under test. Next: the VA driver decoding
-      into Chromium's memory.
+      order, 6.18.71, 2026-12-24); for H.264 and HEVC it is under test. V4L2 directly, without that
+      copy, is no faster: with a new profile the page is whole after 118 and 126 s, by the VA driver
+      after 123 and 142 s; the film drops 43 to 44 % of its pictures at 480p by either, 56 % at
+      720p, which one load by the VA driver got (two loads each, 2026-12-24). The CPU is 89 to 93 %
+      busy until the page is whole: the renderer's main thread 89 to 101 CPU seconds, its worker
+      pool 48 to 58. Next: the film's codec and decoder from `chrome://media-internals` or the log,
+      whether part of it is decoded in software, and what that worker pool runs; then the VA driver
+      decoding into Chromium's memory.
 - [ ] **A box keeps its name on the network after a reboot** (Low): the M20 called itself
       `h96max-m20-2.local` once, until avahi was started anew (2026-12-24); not after the next
       reboot.
