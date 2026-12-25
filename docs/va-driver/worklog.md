@@ -1687,3 +1687,16 @@ Chromium in one layout from its start on the 3840x2160 desktop, 14 s, shown a se
   it is first drawn. The restart alone, by MSE and held in pause, sticks in none of 24 plays.
 - By reading, not seen: a decoder begun while labwc says `unseen` gave way at its first picture, a
   key frame. The 16 pictures end that too.
+
+## 2026-12-24: a video goes on after the kernel ended its session
+
+- On 6.18.70 the kernel ends an H.264 session at an open group begun anew. The driver opened a new
+  one 64 ms later, by strace, and nothing came out of it: 39 of 40 seeks black in Chromium and mpv.
+- By reading: pictures refused until the next I picture counted their SPS and PPS as sent, so an I
+  picture that is no IDR one went out without them, and the decoder's job never ended. Refused
+  pictures send their headers again now.
+- 40 seeks in open H.264 groups on 6.18.71 without `0120`, which ends sessions alike: mpv 39 right
+  against 1, 1,440 decoder interrupts. Chromium stays at 1: the kernel ends each of its sessions at
+  the next open group, 44 in the run. With `0120` it ends none there.
+- Clips with one packet left out, played through, came back alike with and without the change: an
+  IDR picture carries its headers, and in the one clip with plain I pictures nothing was aborted.

@@ -802,6 +802,13 @@ static void m2m_close(struct context *ctx)
     ctx->engine = NULL;
 }
 
+/* none of the headers built so far reached the session: they go out again */
+static void resend_headers(const struct context *ctx)
+{
+    if (ctx->config->codec->restart)
+        ctx->config->codec->restart(ctx->codec_state);
+}
+
 /* the session closed, its pictures staying with their surfaces, and a new one begun */
 static int reopen(struct driver *drv, struct context *ctx)
 {
@@ -813,8 +820,7 @@ static int reopen(struct driver *drv, struct context *ctx)
         /* tried again at the next picture */
         m->aborted = ret < 0;
     }
-    if (ctx->config->codec->restart)
-        ctx->config->codec->restart(ctx->codec_state);
+    resend_headers(ctx);
     return ret;
 }
 
@@ -844,8 +850,10 @@ static int send_packet(struct driver *drv, struct context *ctx, const struct ann
     /* refused rather than decoded wrong, until a picture that predicts from nothing */
     bool predicted = ctx->packet.predicted || ctx->packet.needs_earlier ||
                      (!reorders(ctx) && ctx->packet.headerless);
-    if (m->lost_references && predicted && held_pictures == HELD_REFUSE)
+    if (m->lost_references && predicted && held_pictures == HELD_REFUSE) {
+        resend_headers(ctx);
         return -ENODATA;
+    }
     m->lost_references = false;
     bool hidden = ctx->config->codec->kind == CODEC_VP9 && ctx->packet.hidden;
     if (hidden && !vp9_show_hidden(au, &m->shown)) {
