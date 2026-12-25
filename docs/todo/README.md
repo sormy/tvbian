@@ -33,22 +33,21 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       (2026-12-23), so neither side guards against an older other. One build of it, 2026-12-24 and
       25, is what the boxes ran for their verdicts; a package's commit is the last that changed it:
 
-  | Package                  | Commit                 | Ran on           |
-  | ------------------------ | ---------------------- | ---------------- |
-  | `libdrm`                 | `43da51f4`             | all four boxes   |
-  | Mesa                     | `b0992e12`             | all four boxes   |
-  | `libliftoff`             | `ba5696e2`             | all four boxes   |
-  | wlroots                  | `0b86e46f`             | all four boxes   |
-  | labwc                    | `1d7276e0`             | all four boxes   |
-  | `tvb-desktop`            | `21129bff`             | all four boxes   |
-  | mpv                      | `8cae396d`             | all four boxes   |
-  | FFmpeg 7.1               | `5baf8c68`             | all four boxes   |
-  | `tvb-va-driver`          | `4a36d1ae`             | H313, M20        |
-  | `tvb-va-driver`          | `622028fc`, MPP's part | 3518D, M2 Plus   |
-  | `chromium-gles2`         | `245e6254`             | all four boxes   |
-  | kernel `rk35xx` 6.1.172  | `e39baa24`             | 3518D, M2 Plus   |
-  | kernel `meson64` 6.18.71 | `87ddc988`             | M20, short proof |
-  | kernel `sunxi64` 6.18.71 | `c0fe92d1`             | H313             |
+  | Package                  | Commit     | Ran on                       |
+  | ------------------------ | ---------- | ---------------------------- |
+  | `libdrm`                 | `43da51f4` | all four boxes               |
+  | Mesa                     | `b0992e12` | all four boxes               |
+  | `libliftoff`             | `ba5696e2` | all four boxes               |
+  | wlroots                  | `0b86e46f` | all four boxes               |
+  | labwc                    | `1d7276e0` | all four boxes               |
+  | `tvb-desktop`            | `21129bff` | all four boxes               |
+  | mpv                      | `8cae396d` | all four boxes               |
+  | FFmpeg 7.1               | `5baf8c68` | all four boxes               |
+  | `tvb-va-driver`          | `350eda45` | its driver on 3518D, M2 Plus |
+  | `chromium-gles2`         | `245e6254` | all four boxes               |
+  | kernel `rk35xx` 6.1.172  | `e39baa24` | 3518D, M2 Plus               |
+  | kernel `meson64` 6.18.71 | `87ddc988` | M20, short proof             |
+  | kernel `sunxi64` 6.18.71 | `c0fe92d1` | H313                         |
 
   The boxes are the 3518D, the M2 Plus, the H313 and the M20. Each has booted its kernel by U-Boot.
   `sunxi64` carries a repair of Cedrus, for streams that share the engine: the decode suites and
