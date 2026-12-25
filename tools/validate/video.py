@@ -1006,9 +1006,13 @@ def dmesg_since(before):
     return now
 
 
+# KASAN's reports begin "BUG:"; the bound keeps "debug:" out
+KERNEL_ERROR = re.compile(r"error|fault|timed out|oops|warn|\bbug:|out of memory", re.IGNORECASE)
+
+
 def kernel_errors(before):
     new = dmesg_since(before)
-    return [l for l in new if re.search(r"error|fault|timed out|oops|warn|out of memory", l, re.I)]
+    return [l for l in new if KERNEL_ERROR.search(l)]
 
 
 def scaled(seconds, share=1.0):

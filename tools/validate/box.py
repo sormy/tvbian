@@ -1012,7 +1012,7 @@ DAMAGE_BYTES = 64
 DAMAGE_TIMEOUT_S = 5
 AEAD_TAG_BYTES = 16
 CCM_IV_LENGTH_FIELD = 3  # CCM's first IV byte: its length field's bytes less one
-KERNEL_FAULT = re.compile(r"Oops|BUG:|Unable to handle|timed out|timeout", re.IGNORECASE)
+KERNEL_FAULT = re.compile(r"Oops|\bBUG:|WARNING:|Unable to handle|timed out|timeout", re.IGNORECASE)
 # lengths around a hash's 64- and 128-byte blocks and a page, each digested against the CPU's
 HASH_EDGE_BYTES = (0, 1, 63, 64, 65, 127, 129, 4097)
 HASH_MAX_DIGEST_BYTES = 64

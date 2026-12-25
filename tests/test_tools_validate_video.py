@@ -275,10 +275,16 @@ class MemoryTest(unittest.TestCase):
     def test_a_decode_short_of_frames_for_another_reason_is_broken(self) -> None:
         self.assertEqual(self.verdict([])["verdict"], "broken")
 
-    def test_the_oom_killer_s_line_is_a_kernel_error(self) -> None:
-        line = "Out of memory: Killed process 4242 (ffmpeg)"
-        with mock.patch.object(video, "dmesg_lines", return_value=[line]):
-            self.assertEqual(video.kernel_errors([]), [line])
+    def test_what_the_kernel_logs_of_a_fault_is_an_error(self) -> None:
+        faults = [
+            "Out of memory: Killed process 4242 (ffmpeg)",
+            "BUG: KASAN: slab-use-after-free in codec_hevc_release+0xa0/0xe0",
+            "BUG: sleeping function called from invalid context at kernel/locking/mutex.c:591",
+            "WARNING: possible circular locking dependency detected",
+        ]
+        lines = [*faults, "usb 1-1: debug: new device"]
+        with mock.patch.object(video, "dmesg_lines", return_value=lines):
+            self.assertEqual(video.kernel_errors([]), faults)
 
 
 class ClampedTest(unittest.TestCase):
