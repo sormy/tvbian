@@ -47,14 +47,14 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       | `tvb-va-driver`          | `622028fc`, MPP's part | 3518D, M2 Plus                           |
       | `chromium-gles2`         | `245e6254`             | M2 Plus, H313; the others an older one   |
       | kernel `rk35xx` 6.1.172  | `e39baa24`             | 3518D, M2 Plus                           |
-      | kernel `meson64` 6.18.71 | `9408ad26`             | M20; two VP9 faults open                 |
+      | kernel `meson64` 6.18.71 | `9408ad26`             | M20; to be replaced                      |
       | kernel `sunxi64` 6.18.71 | `c0fe92d1`             | H313                                     |
 
       The boxes are the 3518D, the M2 Plus, the H313 and the M20. Each has booted its kernel by U-Boot.
       `sunxi64` carries a repair of Cedrus, for streams that share the engine: the decode suites and
       4K60 ran on it on the H313, `desktop.py`, `browser.py` and the half hour of plays on the build
       before it. `meson64` is without `meson-codecs/0108`, which took VP9 1080p60 in Chromium from 58
-      to 55 of 60 on the M20. Its regression left two VP9 faults open: a drained stream hung once, and a 4K picture scaled to 540 lines by the decoder came out wrong once. The verdicts:
+      to 55 of 60 on the M20. Its regression found VP9's drain ending twice, a hang in 19 of 130, new since 6.18.70; `meson-codecs/0127` repairs it, 0 of 130, and the kernel is built again with it. The verdicts:
 
       | Box     | `desktop.py`    | `browser.py`     | The failures                                                                 |
       | ------- | --------------- | ---------------- | ---------------------------------------------------------------------------- |
