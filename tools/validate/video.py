@@ -128,6 +128,8 @@ CORRUPT_LINES = {
 }
 # the scaled picture's lines asked of SCALE_FROM: a half, a quarter and an eighth
 SCALE_LINES = (1080, 540, 270)
+SCALE_ROUNDS = 10  # each after a decoder closed in mid-decode, to SCALE_CLOSED_LINES
+SCALE_CLOSED_LINES = 540
 AFBC_SIZES = ["1920x1080", "3840x2160"]
 TEN_BIT = {"h264p10", "hevc10", "hevc10hdr", "vp9p2"}
 # HDR10 as a player gets it: BT.2020, PQ, a 1000-nit mastering display, MaxCLL and MaxFALL
@@ -1287,6 +1289,29 @@ def scale_case(ff, engine, codec, clip, lines):
     return {"verdict": "pass" if ok else "broken", "asked": lines, "out": out, "psnr_y": y}
 
 
+def scale_after_close_case(ff, engine, codec, clip, lines):
+    """SCALE_ROUNDS times the scaled pictures, each time after a decoder closed at its first one,
+    in mid-decode: every picture right in every round."""
+    eng = ENGINES[engine]
+    if eng["decode"](codec) is None or codec in eng.get("count_only", ()):
+        return {"verdict": "unoffered"}
+    first = scale_case(ff, engine, codec, clip, lines)
+    if first["verdict"] != "pass":
+        return first
+    opts = eng["scale"](codec, lines)
+    worst, wrong = first["psnr_y"], 0
+    for _ in range(SCALE_ROUNDS - 1):
+        sh(
+            [ff, "-nostdin", "-v", "error"]
+            + opts
+            + ["-i", clip, "-frames:v", "1", "-f", "null", "-"]
+        )
+        y, _, n = psnr(ff, opts, clip, download_filter(eng, codec), scale=first["out"])
+        wrong += y is None or y < SCALE_FLOOR_DB or n != FRAMES
+        worst = min(worst, y or 0)
+    return dict(first, verdict="broken" if wrong else "pass", wrong=wrong, psnr_y=worst)
+
+
 def damaged(clip):
     """A copy of clip with CONCEAL_SPAN bytes zeroed from its middle."""
     data = bytearray(Path(clip).read_bytes())
@@ -1693,17 +1718,30 @@ def coded_stream(ff, codec, enc, frames=DRAIN_FRAMES):
 
 
 def drain_case(ff, device, codec, capture_first):
-    """DRAIN_ROUNDS times the stream from its start, a STOP and a START: every frame comes out
-    once, a LAST ends each drain, and the kernel logs nothing; CAPTURE set up before the first
-    frame, or as FFmpeg does."""
+    """DRAIN_ROUNDS times the stream from its start, a STOP and a START; CAPTURE set up before the
+    first frame, or as FFmpeg does."""
     fourcc, enc = DRAIN_CODECS[codec]
     data = coded_stream(ff, codec, enc)
     before = dmesg_lines()
     got = v4l2_drain.drain_restart(
         device, fourcc, data, DRAIN_SIZE, DRAIN_ROUNDS, DRAIN_WAIT_MS, capture_first
     )
+    return drain_verdict(got, DRAIN_ROUNDS, before)
+
+
+def late_stop_case(ff, device, codec):
+    """The STOP while the last picture decodes, nothing reordered in the stream."""
+    fourcc, enc = STEP_CODECS[codec]
+    data = coded_stream(ff, codec, enc)
+    before = dmesg_lines()
+    got = v4l2_drain.drain_late(device, fourcc, data, DRAIN_SIZE, STEP_WAIT_MS)
+    return drain_verdict(got, len(v4l2_drain.LATE_STOPS_MS), before)
+
+
+def drain_verdict(got, rounds, before):
+    """Every frame comes out once, one LAST ends each drain, and the kernel logs nothing."""
     kernel = kernel_errors(before)
-    ok = not got.hung and got.pictures == got.sent and got.lasts == DRAIN_ROUNDS and not kernel
+    ok = not got.hung and got.pictures == got.sent and got.lasts == rounds and not kernel
     return {
         "sent": got.sent,
         "pictures": got.pictures,
@@ -2534,6 +2572,12 @@ def cmd_box(args):
                         size=SCALE_FROM,
                     )
                 )
+            start("scale", codec)(SCALE_FROM)
+            rec = scale_after_close_case(
+                ff, args.engine, codec, clip(SCALE_FROM), SCALE_CLOSED_LINES
+            )
+            after_close = f"{codec}:{SCALE_CLOSED_LINES}-after-close"
+            emit(dict(rec, suite="scale", codec=after_close, size=SCALE_FROM))
     if "conformance" in args.suite:
         for name, (codec, _, _) in CONFORMANCE.items():
             if name not in manifest:
@@ -2680,6 +2724,10 @@ def cmd_box(args):
                 start("drain", codec)(size)
                 rec = drain_case(ff, device, codec, capture_first) if device else {}
                 emit(dict(rec or {"verdict": "unoffered"}, suite="drain", codec=codec, size=size))
+        for codec in STEP_CODECS:
+            start("drain", codec)("1080-late-stop")
+            rec = late_stop_case(ff, device, codec) if device else {"verdict": "unoffered"}
+            emit(dict(rec, suite="drain", codec=codec, size="1080-late-stop"))
         for codec in MIDWAY_CODECS:
             start("drain", codec)("1080-mid-group")
             rec = midway_case(ff, device, codec) if device else {"verdict": "unoffered"}

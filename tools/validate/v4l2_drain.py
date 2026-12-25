@@ -44,6 +44,7 @@ DEC_CMD_START, DEC_CMD_STOP = 0, 1
 BUF_FLAG_LAST = 0x00100000
 NV12M = int.from_bytes(b"NM12", "little")
 STILL_MS = 60  # a decoder quiet this long stands still: a 1080p picture takes 10 to 20
+LATE_STOPS_MS = range(13)  # a 1080p picture's decode, a STOP each millisecond of it
 QUIET_MS = 500  # and one this long takes no packet of itself any more
 FMT_FLAG_DYN_RESOLUTION = 0x8
 # where each frame starts: a picture's start code, or H.264's and HEVC's access unit delimiter
@@ -460,6 +461,31 @@ def drain_restart(
                 dec.send(frame)
                 sent += 1
             dec.drain()
+    except Hung as wait:
+        hung = str(wait)
+    finally:
+        dec.close()
+    return Drained(sent, dec.pictures, dec.lasts, hung)
+
+
+def drain_late(
+    device: str, fourcc: str, stream: bytes, size: tuple[int, int], wait_ms: int
+) -> Drained:
+    """A round for each of LATE_STOPS_MS: the stream's frames, a STOP that long after all but the
+    last picture came out, so while that one decodes, and a restart. A LAST too many ends the
+    round after it with none."""
+    frames = frames_of(stream, fourcc)
+    dec = Decoder(device, fourcc, *size, wait_ms, True)
+    sent, hung = 0, ""
+    try:
+        for late_ms in LATE_STOPS_MS:
+            for frame in frames:
+                dec.send(frame)
+                sent += 1
+            dec.await_pictures(sent - 1)
+            time.sleep(late_ms / 1000)
+            dec.drain()
+        dec.service()
     except Hung as wait:
         hung = str(wait)
     finally:
