@@ -182,10 +182,11 @@ Key: ✓ offered, ✗ the engine can but this driver cannot yet, ➖ the engine 
   than 1080p AFBC whatever the client listed, a 10-bit one too where the GPU's driver imports P010
   so for scan-out (`gbm_device_get_format_modifier_plane_count`, asked once): up to 1080p memory
   carries it linear, the GPUs here cannot draw AFBC, and a display may have no plane for a small
-  player or a second video; the package sets it for Chromium, whose 4K60 needs it: the request
-  backend's CAPTURE, and MPP's `MPP_FRAME_FBC_AFBC_V2`, not for H.264, whose 4K30 linear drops none
-  in Chromium on the 3518D, decoded into the surfaces in place, laid out from MPP's own sizing when
-  the surface is made. A client that reads pictures on the CPU is refused under it. While
+  player or a second video; the package sets it for Chromium, whose 4K60 needs it, under our labwc
+  alone, as another desktop shows such a picture black: the request backend's CAPTURE, and MPP's
+  `MPP_FRAME_FBC_AFBC_V2`, not for H.264, whose 4K30 linear drops none in Chromium on the 3518D,
+  decoded into the surfaces in place, laid out from MPP's own sizing when the surface is made. A
+  client that reads pictures on the CPU is refused under it. While
   `$XDG_RUNTIME_DIR/tvb-screen-captured` exists, as labwc keeps it during a screen capture, a new
   decoder writes linear instead: the GPU composites a capture, and cannot read AFBC.
 - **A video no plane shows goes on linear**, for a client that starts another decoder where one

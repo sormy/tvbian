@@ -18,5 +18,8 @@ unset tvb_features
 # over TCP leaves that work to the kernel
 export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --disable-quic"
 # Chromium's pictures in AFBC where the decoder writes it: a 4K60 picture linear is more than the
-# memory carries to the display, and Chromium lists no modifier to ask for it; 0 given is kept
-export TVB_VA_AFBC="${TVB_VA_AFBC:-1}"
+# memory carries to the display, and Chromium lists no modifier to ask for it; 0 given is kept. The
+# GPUs here cannot draw AFBC: only under a labwc that tells the decoder what its planes show
+if grep -qs tvb-video-shown "/proc/$LABWC_PID/exe"; then
+    export TVB_VA_AFBC="${TVB_VA_AFBC:-1}"
+fi

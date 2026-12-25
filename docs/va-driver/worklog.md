@@ -1749,3 +1749,23 @@ Chromium in one layout from its start on the 3840x2160 desktop, 14 s, shown a se
 - Some targets were a group's last pictures, where mpv lands on the next group's first, in software
   too. The step between targets is 155 now, 157 before, and meets none of them.
 - On the 3518D both clips give 40 of 40.
+
+## 2026-12-25 — Chromium's 4K films black under a labwc of Debian's
+
+On the M2 Plus, 6.1.172 of the next release, its Chromium and VA driver, 1920x1080, each film twice
+by `grim`, 1 s apart.
+
+- Under Debian's labwc 0.8.3-1 with Debian's wlroots, libliftoff and libdrm, HEVC and VP9 at 4K in 8
+  bits are black, the page counting pictures; HEVC in 10 bits is black for some seconds, then right.
+  H.264 at 1080p and 4K and HEVC at 1080p are right, drawn.
+- `clients/chromium` asked for AFBC on every desktop. Chromium hands the pictures to the compositor
+  as they are; no GPU here draws AFBC, and only our labwc puts them on a plane or tells the driver
+  that none took one. The 10-bit ones went linear by the count of pictures with none on a plane.
+- With `TVB_VA_AFBC=0` all are right. The file now asks for AFBC only where the running labwc's
+  program names `tvb-video-shown`: all four 4K films right under Debian's labwc.
+- Under ours nothing changes: 28 of 30 of `browser.py`'s 4K60 cases in HEVC, HEVC 10 bits and VP9
+  pass, the two at 160 px in 10 bits fail as before; `desktop.py`'s 4K film is in AFBC on its plane.
+- The H313, 6.18.71, the same two films black and right, by twelve captures.
+- The M20, 6.18.71: H.264, HEVC and VP9 at 1080p and 4K right with either file, so its choice of
+  V4L2 stays as it is.
+- Wrong turn: the fault was first reported as every film missing, from one HEVC 4K clip.

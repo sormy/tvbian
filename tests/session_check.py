@@ -538,6 +538,7 @@ class Live:
             "WAYLAND_DISPLAY": socket,
             "DBUS_SESSION_BUS_ADDRESS": found.get("DBUS_SESSION_BUS_ADDRESS", ""),
             "HOME": f"/home/{self.user}",
+            "LABWC_PID": str(pid),
         }
         # GStreamer's decoders as the session chose them: tvb-va-driver's, or not on meson
         self.env |= {k: v for k, v in found.items() if k.startswith("GST_")}
