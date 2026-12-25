@@ -46,10 +46,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       U-Boot does. On that fresh boot the suite's speed cases alone, no damaged clip among them,
       took the box off the network at the native HEVC one; it was still off at 16:31 local, minutes
       later. The VA driver was the repaired one both times; the bundle's was not run as a control.
-      Next: the same cases from a fresh boot with the kernel log streamed to the host,
-      `hevc_v4l2m2m` alone first, on 6.18.71 and on 6.18.70 (`build/tmp/kernel-va/speed.py`); then
-      the two places where the driver leaves the vendor's order, power and reset, by the modules in
-      the appendix, "The stuck HEVC core". Closed by such a soak on the release that carries the
+      Plain playback does not bring it: 11 rounds of the speed cases, HEVC at 73 to 75. Sessions
+      ended in mid-play seem to: with them the box hung without a kernel line and reset itself, 243
+      s into its first run (`hevcport.ko` on 6.18.71, the worklog). Next: such sessions alone
+      (`build/tmp/kernel-va/loop.sh <label> <minutes> quits [<module>]`), the shipping decoder twice
+      for a time to compare with, then `hevcorder.ko` and `hevc-all.ko` for three times that (the
+      appendix, "The stuck HEVC core"). Closed by such a soak on the release that carries the
       repair.
 
 ## High
@@ -949,7 +951,9 @@ Probes, modules for 6.18.71 in `build/tmp/desktop/m20-h264/nb/mod/`, sources in
 
 1. The shipping decoder from a boot through U-Boot, the kernel log streamed, until it hangs or gets
    stuck, for a time to compare with. Then each module from a boot of its own, for three times that.
-2. `hevcport.ko`'s line first: a port never busy at a reset speaks against suspect 2.
+2. `hevcport.ko`'s line first: a port never busy at a reset speaks against suspect 2. ✅ measured
+   2026-12-25: busy at 0 of 3,600 resets, the longest wait 54 µs, over size changes, sessions ended
+   in mid-play and damaged streams, and the box hung all the same.
 3. The stuck core, met again: `hevcboth.ko` loaded onto it. Right again would mean the driver can
    clear it; a warning `HEVC reset left LMEM responses` or `DMC port` names the place.
 4. Suspect 3, the weakest, as such writes last microseconds: VP9 sessions killed in mid-play on

@@ -4462,3 +4462,17 @@ sha256 2a7512aa).
   network during `hevc_v4l2m2m`, and still off at 16:31 local, minutes later, the watchdog
   notwithstanding. The kernel log was not streamed.
 - Open: whether the bundle's driver meets it too, and 6.18.70.
+- It had reset itself: the journal has a boot of 6.18.70 at 21:23 UTC, which never came to the
+  network and left no other boot after it, so it was perhaps alive without Wi-Fi. A power cycle
+  brought it back.
+- 6.18.70 from that power-on, the speed cases: one round right, cut short by my own timeout.
+- 6.18.71's shipping decoder from a boot through U-Boot, the same cases: 11 rounds, 70 minutes,
+  native HEVC at 73 to 75 fps, VP9 90 of 90 after each, no kernel line.
+- 6.18.71 with `hevcport.ko` (`ea15f43e`) under a rougher load, `build/tmp/kernel-va/mix.py`: size
+  changes, 40 HEVC and VP9 sessions ended after 0.25 to 1.6 s and damaged HEVC, each with right
+  pictures after it. Early in the next 40 such sessions, 243 s after the kernel's start, the box
+  hung and reset itself. Its last line is the start of an HEVC session; no oops, nothing more in
+  `ramoops`. The port was busy at 0 of 3,600 resets.
+- So a reset with memory requests open is not shown, and closing the port alone does not stop the
+  hang. The clock around the power switch is left, not proven; several failed allocations of 8 and
+  12 MB came before the hang, the last 9 s earlier.
