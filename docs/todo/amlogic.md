@@ -505,6 +505,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       but it is no sticky flag: a screen, to tie it to what shows, or the register's documentation.
 - [ ] **A DMA engine on the GXL**: `probe.py` finds no DMA channel on the M20; the SoC's DMA block,
       which the vendor's `aml-dma.c` (`amlogic,aml_gxl_dma`) drives, has no mainline driver.
+- [ ] **The graphics plane takes a buffer smaller than the screen**: on the M20 each smaller size
+      and each position was refused with `EINVAL` in test commits (6.18.70, 2026-12-25). Next: what
+      `meson_plane.c` asks of the plane's state, then a smaller buffer at an offset on a test
+      kernel.
 - [ ] **A hardware cursor plane**: the second graphics layer, OSD2, as a cursor plane, if the S905L3
       has one usable; mainline `meson` drives OSD1 only.
 - [ ] **A JPEG encoder on the S905L3**: the factory `video_ucode.bin` carries `gxl_jpeg_enc`.
