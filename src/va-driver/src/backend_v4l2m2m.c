@@ -618,7 +618,6 @@ static struct engine_picture *picture_of(struct m2m *m, unsigned index)
     for (unsigned i = 0; i < p->base.num_objects; i++) {
         p->base.fds[i] = dup(b->fds[i]);
         p->base.sizes[i] = b->length[i];
-        p->base.maps[i] = b->map[i];
     }
     m->refs++;
     m->held++;

@@ -9,7 +9,7 @@ import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
-from common import CLIP_RATE, Line, REFUSED, Setup, TIMED_OUT, last_line, run
+from common import CLIP_RATE, CRASHED, Line, REFUSED, Setup, TIMED_OUT, crash, last_line, run
 from clips import CLIPS, Clip, RECOVERY_GOP, SEEK_GOP
 
 LOSSY_FLOOR_DB = 50.0
@@ -79,8 +79,10 @@ def decode_args(setup: Setup) -> list[str]:
 
 
 def framemd5(cmd: list[str], env: dict[str, str]) -> tuple[list[str], str]:
+    """Each picture's checksum, and the log; a crash gives no picture, and its verdict as the log."""
     rc, out = run(cmd + ["-f", "framemd5", "-"], env=env)
-    return FRAME_MD5.findall(out), out
+    crashed = crash(cmd, rc)
+    return ([], crashed) if crashed else (FRAME_MD5.findall(out), out)
 
 
 def black_frame(setup: Setup, path: Path) -> str | None:
@@ -111,7 +113,8 @@ def refusal_case(setup: Setup, key: str, path: Path) -> Iterator[Line]:
     yield key, (
         f"pass: refused, {len(frames)} black pictures out"
         if refused and not shown
-        else f"failed: {len(shown)} pictures out not black, {'refused' if refused else 'not refused'}"
+        else f"failed: {len(shown)} pictures out not black,"
+        f" {'refused' if refused else f'not refused: {last_line(log)}'}"
     )
 
 
@@ -126,12 +129,12 @@ def psnr_and_log(
     # one timebase for both, as psnr pairs pictures by time and the inputs' timebases differ
     pace = "settb=AVTB,setpts=N"
     graph = f"[0:v]{chain}format={sample},{pace}[a];[1:v]format={sample},{pace}[b];[a][b]psnr"
-    rc, log = run(
-        ["ffmpeg", "-nostdin", "-hide_banner"]
-        + decoded
-        + ["-i", str(clip), "-filter_complex", graph, "-f", "null", "-"],
-        env=setup.env(),
-    )
+    cmd = ["ffmpeg", "-nostdin", "-hide_banner"] + decoded
+    cmd += ["-i", str(clip), "-filter_complex", graph, "-f", "null", "-"]
+    rc, log = run(cmd, env=setup.env())
+    crashed = crash(cmd, rc)
+    if crashed:
+        return None, crashed
     found = re.search(r"PSNR y:(inf|[\d.]+)", log)
     if not found:
         return None, log
@@ -184,7 +187,7 @@ def hardware_frames(setup: Setup, path: Path, clip: Clip) -> tuple[list[str], st
             + ["-i", str(path), "-vf", f"{download},format={sample}", "-noautoscale"],
             setup.env(),
         )
-        if hardware:
+        if hardware or log.startswith(CRASHED):
             break
     return hardware, log, download
 
@@ -211,6 +214,8 @@ def damage_verdict(setup: Setup, name: str, clip: Clip, offers: set[str]) -> str
     if not path.exists():
         return "no clip"
     clean, log, download = hardware_frames(setup, path, clip)
+    if log.startswith(CRASHED):
+        return f"failed: the clean clip {log}"
     if not clean:
         return f"not run: the clean clip decodes no picture: {last_line(log)}"
     _, clean_s, _, _ = read_back(setup, path, download)
@@ -240,7 +245,7 @@ DamagedDecode = tuple[int, float, str, int, int]
 def decode_problems(decodes: dict[str, DamagedDecode], name: str, limit: float) -> list[str]:
     """Each way the damaged decodes failed: too slow, crashed, or short of software's pictures."""
     slow = [d for d, (rc, took, *_) in decodes.items() if rc == TIMED_OUT or took > limit]
-    crashed = [d for d, (rc, *_) in decodes.items() if rc < 0 and rc != TIMED_OUT]
+    crashed = [d for d, (rc, *_) in decodes.items() if crash(["ffmpeg"], rc)]
     short = [
         d
         for d, (rc, _, _, out, software) in decodes.items()
@@ -412,28 +417,20 @@ def judged(
 
 def luma_by_pts(
     setup: Setup, decode: list[str], path: Path, chain: str, size: int
-) -> dict[str, bytes]:
-    """Each picture's luma, keyed by its timestamp, as showinfo saw it go out."""
+) -> tuple[dict[str, bytes], str]:
+    """Each picture's luma, keyed by its timestamp, as showinfo saw it go out, and the log; a crash
+    gives no picture, and its verdict as the log."""
     raw = setup.work / "luma.raw"
     raw.unlink(missing_ok=True)
-    rc, log = run(
-        ["ffmpeg", "-nostdin", "-hide_banner", "-v", "info"]
-        + decode
-        + [
-            "-i",
-            str(path),
-            "-vf",
-            f"{chain}format=gray,showinfo",
-            "-f",
-            "rawvideo",
-            "-y",
-            str(raw),
-        ],
-        env=setup.env(),
-    )
+    cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-v", "info"] + decode + ["-i", str(path)]
+    cmd += ["-vf", f"{chain}format=gray,showinfo", "-f", "rawvideo", "-y", str(raw)]
+    rc, log = run(cmd, env=setup.env())
+    crashed = crash(cmd, rc)
+    if crashed:
+        return {}, crashed
     data = raw.read_bytes() if raw.exists() else b""
     stamps = re.findall(r"\bn:\s*\d+\s+pts:\s*(-?\d+)", log)
-    return {pts: data[i * size : (i + 1) * size] for i, pts in enumerate(stamps)}
+    return {pts: data[i * size : (i + 1) * size] for i, pts in enumerate(stamps)}, log
 
 
 def luma_psnr(a: bytes, b: bytes) -> float:
@@ -451,12 +448,12 @@ def held_case(setup: Setup, key: str, path: Path) -> Iterator[Line]:
         yield key, f"failed: no size from ffprobe: {last_line(probe)}"
         return
     width, height = int(size.group(1)), int(size.group(2))
-    software = luma_by_pts(setup, ["-threads", "1"], path, "", width * height)
-    hardware = luma_by_pts(
+    software, _ = luma_by_pts(setup, ["-threads", "1"], path, "", width * height)
+    hardware, log = luma_by_pts(
         setup, decode_args(setup), path, "hwdownload,format=nv12,", width * height
     )
     if not hardware:
-        yield key, "failed: no frames"
+        yield key, f"failed: no frames: {last_line(log)}"
         return
     unknown = [pts for pts in hardware if pts not in software]
     if unknown:
@@ -483,7 +480,7 @@ def seek_verdict(setup: Setup, name: str, clip: Clip, offers: set[str]) -> str:
     for start in starts:
         ffmpeg = ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error"]
         sought = ["-ss", f"{start / CLIP_RATE:.6f}", "-i", str(path), "-fps_mode", "passthrough"]
-        hardware, _ = framemd5(
+        hardware, log = framemd5(
             ffmpeg + decode_args(setup) + [*sought, "-vf", "hwdownload,format=nv12,format=yuv420p"],
             setup.env(),
         )
@@ -492,7 +489,8 @@ def seek_verdict(setup: Setup, name: str, clip: Clip, offers: set[str]) -> str:
             return f"not run: software gives {len(software)} pictures from {start}"
         same = sum(h == w for h, w in zip(hardware, software))
         if hardware != software:
-            broken.append(f"{same} of {len(software)} from {start}")
+            why = f" ({log})" if log.startswith(CRASHED) else ""
+            broken.append(f"{same} of {len(software)} from {start}{why}")
     if broken:
         return f"failed: identical {', '.join(broken)}"
     return f"pass: identical from each of {len(starts)} key frames"

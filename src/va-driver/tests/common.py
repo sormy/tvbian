@@ -12,6 +12,9 @@ HERE = Path(__file__).resolve().parent
 CASE_TIMEOUT = 120
 # run()'s exit status for a command that outlived its timeout
 TIMED_OUT = -1000
+# and for one that is not installed
+NOT_FOUND = -1001
+CRASHED = "crashed"
 CLIP_RATE = 30
 SIZE = "640x360"
 DRIVER_SUFFIX = "_drv_video.so"
@@ -74,8 +77,15 @@ def run(
     except subprocess.TimeoutExpired:
         return TIMED_OUT, "timed out"
     except FileNotFoundError:
-        return -2, f"no {cmd[0]}"
+        return NOT_FOUND, f"no {cmd[0]}"
     return done.returncode, done.stdout.decode(errors="replace")
+
+
+def crash(cmd: list[str], rc: int) -> str | None:
+    """A killed command's verdict, by its signal; None for any other exit status."""
+    if rc >= 0 or rc in (TIMED_OUT, NOT_FOUND):
+        return None
+    return f"{CRASHED}: {cmd[0]} by signal {-rc}"
 
 
 def last_line(text: str) -> str:

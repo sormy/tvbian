@@ -23,6 +23,7 @@ from common import (
     REFUSED,
     SIZE,
     Setup,
+    crash,
     last_line,
     run,
 )
@@ -396,11 +397,12 @@ def gst_decode(
 
 def gst_checksums(setup: Setup, decoder: str, path: Path) -> tuple[list[str], str]:
     """Each picture's MD5, at its own size, as the decoder hands it out: FFmpeg's framemd5's."""
-    rc, log = run(
-        ["gst-launch-1.0", "-q", "filesrc", f"location={path}", "!", "parsebin", "!", decoder]
-        + ["!", "videoconvert", "!", "video/x-raw,format=I420", "!", "checksumsink", "hash=md5"],
-        env=setup.env(),
-    )
+    cmd = ["gst-launch-1.0", "-q", "filesrc", f"location={path}", "!", "parsebin", "!", decoder]
+    cmd += ["!", "videoconvert", "!", "video/x-raw,format=I420", "!", "checksumsink", "hash=md5"]
+    rc, log = run(cmd, env=setup.env())
+    crashed = crash(cmd, rc)
+    if crashed:
+        return [], crashed
     return re.findall(r"\b([0-9a-f]{32})\b", log), log
 
 

@@ -10,20 +10,16 @@ Highest first: a tier, then its items in order of reach.
 
 ### 1. A picture wrong, lost or frozen in a Debian program
 
-- [ ] **A video that changes its size never reads unmapped memory** (High, blocks the release: the
-      bundle's `350eda45` has the fault, no released driver does): on the M20, 7.3.11, 2026-12-25,
-      the VA suite's `vp9-switch` gives 55 of 90 pictures, `h264-switch` and `hevc-switch` 18 of 90,
-      `mpeg2` and `mpeg2-odd` one at 5.0 dB; all five passed on December 22. The damage case of
-      `vp9-p0` crashed on 9 of 20 clips. Since `92cd2242`, by the code, a picture carries a pointer
-      into the decoder's own mapping (`maps`), and `m2m_close()` and `setup_capture()` unmap it by
-      `release_capture()` while surfaces still hold pictures (`5c3aec25`): the next copy reads a
-      dead pointer, or what a new session has mapped there. The parent of `92cd2242` passes all five
-      on the final 6.18.71, on the same FFmpeg; `92cd2242` and the bundle's driver crash FFmpeg
-      there too, exit 139. Every client that changes size or drains on `backend_v4l2m2m.c` is
-      exposed, so the Amlogic boxes alone: no other backend sets `maps`, and the five cases pass
-      with `350eda45` on the 3518D (MPP) and on the H313 and the M2 Plus on 7.3.11 (the request
-      API). Probes, the repair and what stays unexplained: the appendix, "Pictures read after their
-      session".
+- [ ] **A video that changes its size never reads unmapped memory** (High, blocked the release):
+      since `92cd2242` a picture carried a pointer into the decoder's own mapping, dead after a size
+      change or a drain, and FFmpeg crashed on the Amlogic boxes. The pointer is out again
+      (2026-12-25): on the M20's 6.18.71 the size changes, MPEG-2 and `vc1-ap` pass 12 of 12, where
+      the bundle's `350eda45` fails 12 of 12, 9 by a crash; the whole suite there runs without a
+      crash. Next: the whole suite on 7.3.11, and the bundle's driver package built again.
+- [ ] **The copy into Chromium's memory a tenth cheaper, safely** (Low): `92cd2242` read the
+      decoder's own mapping, 5.24 ms a picture against 5.79, and was taken out for the crash above.
+      Next: one counted mapping a buffer, held by the queue and by each picture made from it, with a
+      unit test under the sanitizers that reads a picture after its session.
 - [ ] **Chromium shows a picture only once it is in its memory** (Medium): Chromium hands a frame on
       once `vaEndPicture` has returned and never syncs, so a frame drawn too early shows the picture
       its memory held before. Two engines, both 2026-12-24: - MPP, the M2 Plus, 6.1.172: in 4K60
@@ -266,29 +262,22 @@ one of December 22: 98 pass, 20 fail; 99 and 13 then. New:
   another driver. VP9's start was refused its memory 3 times in that part of the run, which may be a
   second cause (`amlogic.md`, "VP9 takes its whole workspace from CMA at each start").
 
-**Repair:** `maps` comes out, and each copy maps the picture itself again:
-
-- `backend_v4l2m2m.c`: `picture_of()`'s line `p->base.maps[i] = b->map[i];`
-- `driver.h`: `engine_picture`'s field `maps` and its comment
-- `pixels.c`: `pixels_from_engine()` as in `a67c7640`; nothing has changed the file since
-
-`92cd2242`'s other part, `sync_backing_written()` in `surface.c`, stays. Later commits changed
-`backend_v4l2m2m.c` and `driver.h` (`46bd2e10`, `1550d3c6`, `1c8fc411`, `4a36d1ae` among them), not
-these lines, so a plain revert is not needed. A copy for Chromium costs its tenth more again.
-Keeping the mapping alive with its picture can win that back later.
-
-**Test:** a crash has to fail by name. `luma_by_pts()` and `framemd5()` in
-`src/va-driver/tests/decode.py` drop FFmpeg's exit code, so a crash shows as missing pictures, and
-`held_case()` passes MPEG-4 at 29 of 30 and VC-1 at 54 of 60. The exit code belongs in each verdict;
-with the driver of today the five cases must then say that FFmpeg crashed. A unit test under the
-sanitizers, a picture read after its session has closed, would find it without a box.
+**The repair** took `maps` out: each copy maps the picture itself again. `92cd2242`'s other part,
+`sync_backing_written()` in `surface.c`, stays. A crash now fails by name in every verdict, as
+`crashed: ffmpeg by signal 11`. With the bundle's driver on the same boot, by
+`build/tmp/kernel-va/iso-618.txt`: `vp9-switch`, `h264-switch`, `hevc-switch` and `vc1-ap` crash 2
+of 2 each, `mpeg2` crashes once and shows one picture at 5.0 dB once, `mpeg2-odd` shows it twice.
 
 **VC-1's missing pictures** have the same cause: with the parent `vc1-ap` gives 60 of 60 and
 `vc1-ap-slices` 30 of 30. The latter's 3.3 dB is older, the same with all four drivers, and so is
 `mpeg4-interlaced`'s 38.7 dB.
 
-**Closed by** the whole VA suite on the M20 with the repaired driver, on 6.18.71 and 7.3.11, and the
-bundle's driver package built again.
+**The whole suite** on 6.18.71 with the repaired driver, 2026-12-25: 98 pass, 19 fail, no crash
+(`build/tmp/kernel-va/suite-618.txt`). Eleven fail in the earlier runs too. Two are the driver
+loaded from a folder (`vainfo.by-node-name`, `node.va-link`), and three want the desktop, which was
+stopped (`mpv.export-order`, the two `open-shades` seeks). Three came with the HEVC core stuck,
+FFmpeg's own decoder failing too: `gstreamer.vp9-switch`, `speed.native.hevc` and `vp9`
+(`amlogic.md`, "The HEVC core never left unusable until a reboot").
 
 ## Appendix: a lost picture out without a second's wait
 

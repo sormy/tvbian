@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import os
 import sys
 import tempfile
 import unittest
@@ -9,6 +10,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import clients  # noqa: E402
+import common  # noqa: E402
 import decode  # noqa: E402
 import encode  # noqa: E402
 import vaapi_test  # noqa: E402
@@ -65,6 +67,42 @@ class DamageTest(unittest.TestCase):
         for case, (decodes, name, problems) in cases.items():
             with self.subTest(case):
                 self.assertEqual(decode.decode_problems(decodes, name, self.LIMIT_S), problems)
+
+
+class CrashTest(unittest.TestCase):
+    """A client that gave pictures and then crashed: its verdict is the crash, not the pictures."""
+
+    LINE = "0, 0, 0, 1, 100, " + "a" * 32
+
+    def crashing(self, folder: str, out: str) -> dict[str, str]:
+        ffmpeg = Path(folder) / "ffmpeg"
+        ffmpeg.write_text(f"#!/bin/sh\necho '{out}'\nkill -SEGV $$\n")
+        ffmpeg.chmod(0o755)
+        return {"PATH": f"{folder}:{os.environ['PATH']}"}
+
+    def test_checksums(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            mock.patch.dict(os.environ, self.crashing(folder, self.LINE)),
+        ):
+            found = decode.framemd5(["ffmpeg"], dict(os.environ))
+        self.assertEqual(found, ([], "crashed: ffmpeg by signal 11"))
+
+    def test_a_held_clip(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            mock.patch.dict(os.environ, self.crashing(folder, "n: 0 pts: 0")),
+        ):
+            work = Path(folder)
+            (work / "luma.raw").write_bytes(b"0000")
+            setup = Setup(work, work, "tvb", "", "", work, work, True)
+            found = decode.luma_by_pts(setup, [], work / "clip", "", 4)
+        self.assertEqual(found, ({}, "crashed: ffmpeg by signal 11"))
+
+    def test_only_a_signal_is_a_crash(self) -> None:
+        for rc in (0, 1, common.TIMED_OUT, common.NOT_FOUND):
+            with self.subTest(rc):
+                self.assertIsNone(common.crash(["ffmpeg"], rc))
 
 
 class IdrHeadersTest(unittest.TestCase):
