@@ -6,13 +6,14 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Critical
 
-- [ ] **Stopping a VP9 stream during its drain never takes the box down**: on the M20, 6.18.71 with
-      a test build of the decoder (`e42e0bd8`), one oops (2026-12-25): `mutex_lock` of address 0 in
-      `codec_vp9_drain`, called by `vdec_m2m_drain_work`. The player then hung in `vdec_close`, and
-      the box took no login until a restart. STREAMOFF frees the codec's state while the drain's
-      worker still uses it; the worker is cancelled at close alone. By the code also in 6.18.70, not
-      shown there. Closed by `meson-codecs/0129`, in 6.18 and 7.3, on a client that hits the race
-      without it.
+- [ ] **Stopping a stream during its drain never takes the box down on 7.3 either**: STREAMOFF freed
+      the codec's state while the drain's worker still used it: an oops in `codec_vp9_drain`, then
+      the player hangs in `vdec_close` and the box takes no login until a restart. On the M20,
+      6.18.71 without `meson-codecs/0129`, the first round of a VP9 client that leaves with a size
+      change unanswered: STOP, then CAPTURE stopped 30 ms later (2026-12-25). With `0129`, 100
+      rounds each in VP9, HEVC and H.264 without one. By the code also in the released 6.18.70, not
+      run there. 6.18 has `0129` since `87ddc988`. Closed by `0129` in `meson64-next`'s series, with
+      the same rounds.
 - [ ] **The M20 heats past its trips in a YouTube play and switches itself off**: on released
       6.18.70, step_wise never passes cooling state 4 (CPU 1000 MHz, GPU 285 MHz); a looped VP9
       1080p60 page with one busy core reaches 100 °C in 243 s, and one YouTube play reached the 110
