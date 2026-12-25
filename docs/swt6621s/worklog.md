@@ -293,3 +293,61 @@
   once and `skw_remove_key: failed, ret: -3` twice.
 - Forced by command: a firmware that stops answering by itself takes the same path by the driver's
   source, and was not seen here.
+
+## 2026-12-25: the hunt for the silent gaps
+
+What the driver's source says, chip code 20260307 with our patches:
+
+- `skw_set_power_mgmt` is empty, its comment `firmware trigger legacy ps automatically`:
+  `iw dev wlan0 get power_save` says `off` and proves nothing about the chip's sleep.
+- The driver hands the box's IPv4 and IPv6 addresses to the firmware (`SKW_CMD_SET_IP`), at each new
+  address and each association, never at an address's removal. What the firmware does with them,
+  such as answering ARP itself, is unknown.
+- The driver's replay check skips every broadcast and multicast frame: a group key gone wrong is the
+  firmware's to drop, and the driver logs nothing.
+- `setup TXBA failed` clears the session's bit, and the next frame asks again.
+
+Candidates, and what would prove each wrong in a gap:
+
+| Candidate                    | Proved wrong by                                                     |
+| ---------------------------- | ------------------------------------------------------------------- |
+| the air, or the access point | a second box beside it answering all through the gap                |
+| the chip's sleep             | a gap under full traffic, when the chip has no idle time to doze    |
+| a scan or a roam             | no scan, channel change or association line within the gap          |
+| TXBA failures                | a gap without the line, or the line without a gap                   |
+| the SDIO bus or the credits  | credits above 0 and the ring's `avail` and `used` moving in the gap |
+| lost broadcasts, so no ARP   | broadcasts counted on the box in the gap                            |
+
+- The run: the 3518D, 6.1.172 as the next release builds it, main's tree, entered by kexec, 5 GHz 80
+  MHz at -42 dBm. `iperf3` with a server on the network, a minute each way with 15 s of rest. From
+  the box five pings a second to the router, the server and the M2 Plus, the driver's counters every
+  second, ARP and EAPOL frames counted from the wire. From a host two pings a second to both boxes
+  and the router; the host is itself on Wi-Fi, so its silence counts only while the router answers
+  it.
+- Under traffic of 323 to 424 Mbit/s, 05:26 to 05:49 UTC, the 3518D never waited over 0.4 s for the
+  router or the server.
+- The M2 Plus, playing H.264 4K60 from its own disk, fell silent to the 3518D at 05:30:19.8 for 3.8
+  s, 05:30:24.6 for 1.3 s and 05:30:41.0 for 1.1 s; the host lost it at the first as well. The
+  router and the server answered the 3518D throughout: that box, not the air. Its own log had no
+  driver line then; the monitor ran there only from 05:38:57.
+- Tried as the cause of those three; how often each passed without a silence over 0.5 s:
+
+  | Tried                                                      | Times          |
+  | ---------------------------------------------------------- | -------------- |
+  | the 3518D sending at full rate                             | 8 of 9 minutes |
+  | a scan forced on the 3518D in traffic                      | 3 of 3         |
+  | Chromium started on the 3518D, in traffic and without      | 5 of 5, twice  |
+  | Chromium started on the M2 Plus                            | 5 of 5         |
+  | the M2 Plus's round of 05:30 again, CPU and memory as slow | 1 of 1         |
+
+- `icmp: detected local route for <box> during ICMP sending, src X` is the box's own ARP for X gone
+  unanswered: ✅ a ping to an address nobody holds writes it, X being that address. So in the M2
+  Plus's gap of 2026-12-24 the box and the router did not reach each other; which of them failed is
+  unknown. In the 3518D's gap of 2026-12-23 X was the host, and on 2026-12-19 the router answered
+  the box all along: those two may have been the host's Wi-Fi, which today lost the router itself
+  for 2.5 s at a time.
+- The band is not what sets the M2 Plus's gap of 2026-12-24 apart: it was on this 5 GHz access
+  point.
+- Wrong turn: five pings a second keep the chip awake, so a gap that comes of its sleep could not
+  show. The long run takes turns on the 3518D: 15 minutes of traffic, 5 quiet with those pings, 20
+  quiet with a ping every 5 s. The M2 Plus pings every 2 s beside its own work.
