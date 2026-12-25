@@ -43,8 +43,9 @@ COMPOSITOR_START_S = 10
 MPV_START_S = 10
 FRAME_SHOWN_S = 1.0
 SEEK_SHOWN_S = 3.0
-# places far apart, forward and back, each group visited again
-SEEKS, SEEK_STEP, SEEK_FIRST = 40, 157, 5
+# places far apart, forward and back, each group visited again; none among a group's last pictures,
+# where mpv, in software too, lands on the next group's first
+SEEKS, SEEK_STEP, SEEK_FIRST = 40, 155, 5
 CHANNEL_MAX = 255
 # BT.601's limited range to RGB, as a GPU samples NV12 by default
 LUMA_SCALE = 1.164
@@ -287,8 +288,8 @@ def seeks_verdict(setup: Setup, name: str, clip: Clip, offers: set[str]) -> str:
         wrong = []
         for k in range(SEEKS):
             target = (k * SEEK_STEP + SEEK_FIRST) % clip.frames
-            # between two pictures' times, the later one is shown
-            ipc.command("seek", (target - 0.5) / CLIP_RATE, "absolute+exact")
+            # between two pictures' times, the later one is shown; a negative one is from the end
+            ipc.command("seek", max(target - 0.5, 0) / CLIP_RATE, "absolute+exact")
             wanted = seen = -1
             deadline = time.monotonic() + SEEK_SHOWN_S
             # the frame before the seek may still be there

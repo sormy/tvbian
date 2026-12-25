@@ -1741,3 +1741,11 @@ Chromium in one layout from its start on the 3840x2160 desktop, 14 s, shown a se
 - Read in Chromium 156.0.8078.129: at a seek its V4L2 decoder closes the video node and opens it
   again; it drains only at a video's end or a track change, where it stops both queues before going
   on. So it keeps no reference of the old place. To be shown by the same seeks run the user's way.
+
+## 2026-12-24: two faults of the seek suite's own
+
+- `seek.*-open-shades` sought target 0 at -0.5 pictures, which mpv takes from the clip's end. It now
+  seeks 0.
+- Some targets were a group's last pictures, where mpv lands on the next group's first, in software
+  too. The step between targets is 155 now, 157 before, and meets none of them.
+- On the 3518D both clips give 40 of 40.
