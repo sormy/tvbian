@@ -133,20 +133,17 @@ The order to a desk worth announcing, each step done before the next:
       it's off (`82b8f296`, a probe). MPP's part is in (`e032aa77`), used by nothing yet.
 - [ ] **`picture.ten-bit` judges the H313's own writeback** (Low): it stretches the range, a plain
       grey of 20 reads 4 (2026-12-24). The check should compare with greys captured the same way.
-- [ ] **YouTube at 4K on the H313 without stops** (High): with the restart repaired, in no release
-      yet, four of four plays keep the hardware decoder but stand still for 14 to 29 s of 59 to 75
-      with film in the buffer, and YouTube gives 4K up for 1080 or 720 lines (6.18.71, 2026-12-24).
-      With `TVB_VA_RESTARTS=0` two plays stood still for 14 and 20 s of 75, in stops of 2 to 9 s.
-      Linear pictures are worse: 28 s of film in 75. The cause is unknown. At a play's first stop
-      the decoder gives about 34 pictures a second, nearly all dropped as late. The second restart
-      in three of the four is the rule's way back to AFBC. It is not the main cause, as plays
-      without it stop too, but it may add to it: by turns, two plays a side, still for 8 and 11 s
-      with restarts off, 11 and 13 with 60 s in place of the rule's 3, 19 and 20 as committed, 13
-      and 13 so under `performance` (`build/tmp/desktop/ytf/turns-1.txt`). Next: more turns with the
-      60 s, and from which key frame the decoder begins there. The CPU's clock falls to 600 of 1344
-      MHz, not by the heat: 4K60 plays at 64 to 69 °C, under the 70 °C trip its coolers act on,
-      alike under `step_wise` and `power_allocator`. That leaves the `ondemand` governor: the same
-      plays by turns under it and `performance` (`build/tmp/desktop/ytf/gov.sh`).
+- [ ] **YouTube at 4K on the H313 without stops** (High): on the hardware decoder a play stands
+      still for 8 to 29 s of 59 to 76 and shows 11 to 35 pictures a second (6.18.71, 2026-12-24).
+      The four cores are full: 363 to 395 % of 400 beside YouTube's page, where our own page needs
+      313 to decode 4K60 at its rate. The largest block to spare is V8's garbage collection in
+      YouTube's page, 13 % of all CPU time: every 2 to 10 s it goes through the whole heap to free
+      1.8 of 55 MB. Next: the same plays with `--memory-pressure-off`, and with a higher heap limit.
+      Not the cause by itself, by turns: the decoder's restarts, the governor, the glow, Chromium's
+      30 MB of buffer. With 80 MB YouTube stays at 2160 lines in four of four, where it goes down to
+      1440 or 1080 without, but shows fewer pictures, so the higher limit waits for a CPU with room.
+      In a window one play showed 4.3 a second, the video linear: to be repeated. Numbers:
+      `docs/h96max-h313/worklog.md`.
 - [ ] **A stream of open groups plays through Chromium's buffer on a 2 GB box** (Low): there
       Chromium holds about 30 MB of a page's streamed video and refuses more. A refusal at a key
       frame of an open group loses the three pictures shown before it, at 30 a second a hole of 0.1

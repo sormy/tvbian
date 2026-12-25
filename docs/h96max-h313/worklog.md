@@ -1892,3 +1892,49 @@ our own libdrm by mounts. Frames dropped once playing, of 600 at 4K60 and 300 at
 The standing screen, after `patches/libliftoff` `0014` and `0016` and `patches/wlroots/0015`: 20
 HEVC 4K plays, 9 minutes, no frame given up and the pointer never without a plane; with labwc `0010`
 alone 12 frames and 20 times.
+
+## 2026-12-24 — YouTube at 4K60: the four cores are full
+
+6.18.71 `0+local`, a 1080p screen, full screen by YouTube's own button, a 4K60 film in VP9 at 18.5
+Mbit/s, played to 50 s. Chromium's hardware decoder throughout, but in the release's plays.
+
+| Side, two plays each             | Stood still, s | Shown a second | Lines at the end |
+| -------------------------------- | -------------- | -------------- | ---------------- |
+| `TVB_VA_RESTARTS=0`              | 8.0, 11.1      | 17.7, 18.1     | 1440, 1440       |
+| as committed in `b0992e12`       | 18.5, 19.9     | 20.1, 18.9     | 1440, 1080       |
+| the same, `performance`          | 13.1, 13.0     | 22.4, 27.1     | 1080, 1440       |
+| the same, no way back to AFBC    | 12.8, 10.8     | 21.4, 18.2     | 1080, 1080       |
+| the same, 80 MB of stream buffer | 11.7, 26.1     | 12.3, 11.1     | 2160, 2160       |
+| 80 MB, `performance`, patch 17   | 8.0, 11.7      | 14.8, 12.3     | 2160, 2160       |
+| as released: software, by dav1d  | 60.0, 61.1     | 0, 0           | 2160, 2160       |
+
+- The first four rows are worse than a user would see: the logger took 42 to 60 % of a core, and
+  swap was off. The others had swap, and a logger of 16 to 19 %.
+- As released means Debian's Chromium, labwc, wlroots and libliftoff, our Mesa `+tvb4` and no VA
+  driver, by bind mounts, on this kernel.
+- Without the 80 MB, three appends are refused at 31 to 33 MB in every play, and YouTube goes on at
+  fewer lines. With them none is refused; 599 MB or more stayed available.
+
+CPU in % of one core, beside a play at 2160 lines with 80 MB and patch 17; the last column is a page
+of our own that feeds a 4K60 VP9 clip by MSE:
+
+| Process         | 4K60, full screen | 4K60, window | 4K30, full screen | Our page                |
+| --------------- | ----------------- | ------------ | ----------------- | ----------------------- |
+| all of 400      | 395               | 363          | 378               | 313                     |
+| page            | 184               | 134          | 173               | 90                      |
+| its workers     | 72                | 41           | 58                | 0                       |
+| its main thread | 45                | 56           | 63                | 19                      |
+| GPU process     | 77                | 64           | 64                | 107                     |
+| browser process | 19                | 43           | 47                | 76                      |
+| labwc           | 7                 | 7            | 12                | 22                      |
+| shown a second  | 12.6              | 4.3          | 15.2              | not counted, 60 decoded |
+
+- By `perf`, with Debian's debug symbols: garbage collection is 13, 9 and 11 % of all busy time
+  beside YouTube, 0 on our page. The VA driver is 0.2 to 0.8 %, the kernel 30 to 37 %, mostly thread
+  switches.
+- By `--js-flags=--trace-gc`: 14 full collections in 78 s, each in V8's memory-saving mode, asked
+  for by the old space's limit, each freeing 1.8 MB of 55. Marking was on for 48 % of the time, the
+  main thread stopped for 9 %, once for 0.86 s.
+- Not measured: the glow's cost in a window. With ambient mode turned off in the player's menu one
+  play never moved, in the other Chromium stopped answering.
+- `perf`'s idle share says nothing of the load: it counts cycles, and an idle core has none.
