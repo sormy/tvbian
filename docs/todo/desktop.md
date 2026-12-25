@@ -804,15 +804,16 @@ decodes video, and encodes a call's, in hardware on every family. What it still 
 ### Calls
 
 - [ ] **A call in Chromium stays on the box's encoder** (Low): 2 of 46 calls on the M2 Plus were
-      encoded by OpenH264, 1 of 6 on 2026-12-10, though the driver offers the encode (6.1.172 of the
-      next release, 2026-12-25). The earlier one began below 360p, where WebRTC goes to software by
-      its own rule, and stayed there; the two of today were not looked at for it. Next: the call's
-      first frame sizes, from `chrome://webrtc-internals`' statistics, in a call that falls back.
+      encoded by OpenH264, 1 of 22 on the 3518D, 1 of 6 on the M2 Plus on 2026-12-10, though the
+      driver offers the encode (6.1.172 of the next release, 2026-12-25). The earlier one began
+      below 360p, where WebRTC goes to software by its own rule, and stayed there; the three of
+      today were not looked at for it. Next: the call's first frame sizes, from
+      `chrome://webrtc-internals`' statistics, in a call that falls back.
 - [ ] **A 720p30 call shows each picture it decodes on the RK3528** (Low): Chromium decodes 29.7 to
       30.2 a second on the M2 Plus and shows 28.8 in the median, 23.9 at worst, so `browser.py`'s
-      call fails in 16 of 42 at its mark of 28.5 (2026-12-25). Pictures come in bursts, two in one
-      frame of the screen, by the suspicion of 2026-12-10. Next: their times at the decoder and at
-      the page, in one call.
+      call fails in 16 of 42 at its mark of 28.5; on the 3518D 28.0 and 24.3, 15 of 18 (2026-12-25).
+      Pictures come in bursts, two in one frame of the screen, by the suspicion of 2026-12-10. Next:
+      their times at the decoder and at the page, in one call.
 - [ ] **A camera in a call**: with `vivid` on the M20 as a camera (1280x720, GStreamer captures it),
       WebKit lists no device: its web process enumerates inside the sandbox, which binds
       `/dev/video*` but not `/sys/class` or `/run/udev`, so GStreamer's V4L2 provider finds none.
