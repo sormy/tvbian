@@ -47,8 +47,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       took the box off the network at the native HEVC one; it was still off at 16:31 local, minutes
       later. The VA driver was the repaired one both times; the bundle's was not run as a control.
       Next: the same cases from a fresh boot with the kernel log streamed to the host,
-      `hevc_v4l2m2m` alone first, on 6.18.71 and on 6.18.70 (`build/tmp/kernel-va/speed.py`). Closed
-      by such a soak on the release that carries the repair.
+      `hevc_v4l2m2m` alone first, on 6.18.71 and on 6.18.70 (`build/tmp/kernel-va/speed.py`); then
+      the two places where the driver leaves the vendor's order, power and reset, by the modules in
+      the appendix, "The stuck HEVC core". Closed by such a soak on the release that carries the
+      repair.
 
 ## High
 
@@ -891,6 +893,53 @@ Read in the vendor's `vdin/` and matching the draft: the VPU `CLKB` gate, `req_e
 - Probes, not committed: one logs where the EOS wait gives up, with the VIFIFO level; another
   (`@debug`) the decoder's status, stream pointers and the codec's header and park counts as the
   drain ends.
+
+## Appendix: the stuck HEVC core
+
+By reading (2026-12-25), nothing below shown on a box. What is stuck outlives a new session, a
+module load and a kexec, and all of those reset the block. On 2026-12-15 each register read alike,
+stuck and healthy; only what the firmware read from memory differed. So the likely place is the way
+between the block and the memory, which only a reset of the SoC clears.
+
+The vendor's code is `media_modules-aml`, `5.15.196_20260225`: `vdec_power_ctrl.c` and `vdec.c`.
+
+| Suspect                              | Ours                                                               | The vendor's                                                                  | Fits                              |
+| ------------------------------------ | ------------------------------------------------------------------ | ----------------------------------------------------------------------------- | --------------------------------- |
+| 1. The clock across power switches   | HEVC's runs before power-up and after power-down                   | on after power-up, off before power-down                                      | the hang; perhaps the stuck core  |
+| 2. A reset with memory requests open | `vdec_hevc_init()` resets for each HEVC picture, the DMC port open | `hevc_reset_core()` stops the fetch, closes the port, waits, resets, opens it | the stuck core; perhaps the hang  |
+| 3. Memory freed under a running core | VP9's stop frees its buffers, then the DMC port is closed          | not compared                                                                  | wrong data anywhere, a hang later |
+
+- Suspect 1 is what `0083` repaired for VDEC1 alone: the bus hung in four boots of four within 3.5
+  minutes, and not in three boots of 50 minutes with the vendor's order.
+- `vdec_hevc_quiesce()` waits for the firmware's own DMA, not for the picture's writes.
+- All three are in the released 6.18.70 as well, so it can meet the fault too. A clean run of it
+  lowers the odds and proves nothing.
+- New in 6.18.71: `0124` touches timestamps alone, `0127` VP9's LAST. `0125` moves an allocation.
+  `0129` ends a drain's wait early, so a STREAMOFF then meets a core still at work more often, and
+  `0122` moves when a packet is taken: both can shift the timing of 2 and 3.
+- The stuck boot's kernel log has no "did not become idle" and no "DMC port did not go idle". The
+  driver asks the port only at a power-off, never at a reset.
+- The saved pstore (`build/tmp/kernel-va/pstore`) shows no cause. `dmesg-ramoops-1`, a hard lockup
+  on CPU 1, is older: the same bytes were saved at 10:44. `console-ramoops-0` is a 6.18.71 entered
+  by kexec that ends at 7.4 s with no panic and no power-off line. If that is the boot that left the
+  network, neither a lockup detector nor the thermal power-off ended it.
+
+Probes, modules for 6.18.71 in `build/tmp/desktop/m20-h264/nb/mod/`, sources in
+`build/tmp/desktop/m20-h264/in/<name>/`, made by `hevcprobe.py` beside `in/`:
+
+| Module         | Build ID   | Does                                                                           |
+| -------------- | ---------- | ------------------------------------------------------------------------------ |
+| `hevcorder.ko` | `ca586764` | suspect 1 alone, the vendor's order                                            |
+| `hevcport.ko`  | `ea15f43e` | suspect 2 alone, and a `PROBE:` line every 200 resets: port busy, longest wait |
+| `hevcboth.ko`  | `f25748d3` | both                                                                           |
+
+1. The shipping decoder from a boot through U-Boot, the kernel log streamed, until it hangs or gets
+   stuck, for a time to compare with. Then each module from a boot of its own, for three times that.
+2. `hevcport.ko`'s line first: a port never busy at a reset speaks against suspect 2.
+3. The stuck core, met again: `hevcboth.ko` loaded onto it. Right again would mean the driver can
+   clear it; a warning `HEVC reset left LMEM responses` or `DMC port` names the place.
+4. Suspect 3: VP9 sessions killed in mid-play with a guard pattern in the freed buffers.
+5. The same decode with the clock at a quarter rate: gone then, it is a matter of load or timing.
 
 ## Appendix: the next decoder patches
 
