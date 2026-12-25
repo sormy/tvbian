@@ -34,14 +34,15 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       on a bad address, and the stall still times out at the CRTC's disable: -16, a reboot
       (2026-12-23). The goal: the faulting window off and the master quiesced, and the VOP back with
       no modeset. The vendor tree gives the VOP no reset and no power domain, so `vop2_disable`'s
-      AXI reset has never run here, and RK3528 sets no `dma_stop`. Written, not built (export
-      `build/tmp/vop-f/fault`): the reorder; `drm-rockchip-vop2-rk3528-reset-after-an-iommu-fault`
-      (on a fault, AFBC windows off, a frame, then the AXI reset inside the VO idle request; refuses
-      without reset or domain); and a dtxpy `fix` giving the VOP `PD_VO` and its AXI and AHB resets.
-      Next: build it, then on the 3518D by `--kernel=` and `--tree=`: PD_VO stays on through DPMS, a
-      session restart, 10 min idle and suspend; the reproducer twice in one boot, each recovering
-      with no -16; the storm's CPU cost. The idle request panics if the VOP doesn't drain in 10 ms:
-      journal synced, pstore read, a panic stops the run.
+      AXI reset has never run here, and RK3528 sets no `dma_stop`. Built on `b5918a5`, ported onto
+      the current trees, linux-image sha256 `14cda325` (2026-12-25, export `build/tmp/qwen2-vop`):
+      the reorder; `drm-rockchip-vop2-rk3528-reset-after-an-iommu-fault` (on a fault, AFBC windows
+      off, a frame, then the AXI reset inside the VO idle request; refuses without reset or domain);
+      and a dtxpy `fix` giving the VOP `PD_VO` and its AXI and AHB resets. Next, after the release's
+      push: on the 3518D by `--kernel=` and `--tree=`: PD_VO stays on through DPMS, a session
+      restart, 10 min idle and suspend; the reproducer twice in one boot, each recovering with no
+      -16; the storm's CPU cost. The idle request panics if the VOP doesn't drain in 10 ms: journal
+      synced, pstore read, a panic stops the run.
 - [ ] **The RK3528 Cluster refuses a downscale past its read rate, not past a fixed 8x**: on the M2
       Plus, 6.1.172 (VOP 498 MHz, DDR 786 MHz), 4K AFBC of a clip that compresses well underruns on
       Cluster0 (POST_BUF_EMPTY) past 2,799 source px/µs, 5.62 a VOP clock (2026-12-23, 12 s plays):
