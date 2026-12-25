@@ -2137,3 +2137,25 @@ The check now reads the borders by luma, between the rows. Film lines low, top a
 On 1920x1080, captured row by row, 35 black and white borders over the height sit 0.44 lines low
 full screen, AFBC and software alike, and 0.56 in AFBC at 1600x900: a quarter of a screen row, no
 drift.
+
+## 2026-12-25 — 4K60 on a 4K screen: what keeps the desktop's plane on in Chromium
+
+6.18.71 `0+local`, labwc 991e95a7, Chromium e4bf2931, 3840x2160 at 60 Hz by a synthetic EDID, a page
+with the video alone, as wide as the screen. HEVC 4K60, shown a second from the third second of play
+on:
+
+| The page's style                          | Shown    | Planes                  |
+| ----------------------------------------- | -------- | ----------------------- |
+| as it is                                  | 5 to 21  | video, desktop, pointer |
+| `video::-webkit-media-controls` not shown | 4 to 24  | video, desktop, pointer |
+| `cursor: none`                            | 5 to 20  | video, desktop          |
+| both                                      | 51 to 60 | video                   |
+
+- Chromium's trace (`viz.quads`, layer snapshots) names the layer over the video: its own controls'
+  `DIV class='phase-pre-ready state-no-source'`, transparent, the video's size, though the element
+  has no `controls`. While it is drawn Chromium cannot hand out the video alone.
+- With 1080p60 the layer went 2.6 s after the video's first picture, with 4K60 it never did in 14 s.
+  What takes it away is not known; the 4K60 video stood at `readyState` 2, waiting for pictures,
+  most of the time.
+- Taking the pointer's condition out of `patches/labwc/0006` alone did nothing earlier because this
+  layer was still there.

@@ -182,10 +182,12 @@ The order to a desk worth announcing, each step done before the next:
       desktop plane takes the decoder from 83 HEVC pictures a second to 52, a 1920x1080 one scaled
       up by its plane to 76. Under mpv labwc takes the desktop's plane off; Chromium's page stays
       above its video, transparent. With the desktop's plane forced off, Chromium shows 53 to 59 in
-      all four formats. Chromium takes its page off a video that covers the window after about 3 s
-      by itself, but never with a 4K60 clip on this screen; why is unknown. Next: the plane forced
-      off for the first 5 s, to see whether the page then goes; YouTube full screen with its
-      controls hidden.
+      all four formats. Two things keep that plane on: a transparent control layer Chromium lays
+      over every video, with `controls` or not, which goes after about 3 s but never with a 4K60
+      clip here; and the pointer, for which `patches/labwc/0006` keeps the composition. Without
+      both, by the page's style, HEVC shows 51 to 60 from the third second on, without one of them 4
+      to 24. Next: the pointer left on its own plane with the composition off; the control layer not
+      drawn for a video without `controls`; YouTube full screen.
 - [ ] **A stream of open groups plays through Chromium's buffer on a 2 GB box** (Low): there
       Chromium holds about 30 MB of a page's streamed video and refuses more. A refusal at a key
       frame of an open group loses the three pictures shown before it, at 30 a second a hole of 0.1
