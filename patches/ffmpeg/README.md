@@ -97,4 +97,5 @@ differently. They ship as the `ffmpeg` shadow, Debian's packages at a version ab
 | `0078`              | `mjpeg_rkmpp` encoder: quality from `-q:v`, full range                                       | ours      |
 | `0079`              | `h264_rkmpp`: H.264 4:2:2 in MBAFF refused on the RK3528, its chroma wrong                   | ours      |
 | `0080`              | `rkmpp`: a full input waits for a frame only while the caller holds none                     | ours      |
+| `0081`              | `rkmpp`: H.264 4:4:4 refused at open, which MPP drops without a word                         | ours      |
 | `9999`              | the series' code on 7.1's internals: refstruct, hwaccel and filter types, decoder fields     | ours      |

@@ -1,0 +1,64 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 25 Dec 2026 00:00:00 +0000
+Subject: [PATCH] avcodec/rkmppdec: refuse H.264 4:4:4 at open, which MPP drops without a word
+
+MPP's H.264 parser refuses chroma 4:4:4 on every SoC: it logs the SPS
+error and drops every packet, sending no picture, no error and no end of
+stream, so a client waits for frames that can never come (fuseamp's
+160x90 clip hung its player on the HK1). The stream declares its chroma
+in the extradata at open, as the other refusals read it: refuse with
+ENOSYS so the client takes a decoder the stream plays on. A raw file
+whose SPS arrives in band is refused at open as well, and the client no
+longer waits for frames that can never come.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ libavcodec/rkmppdec.c | 27 +++++++++++++++++++++++++++
+ 1 file changed, 27 insertions(+)
+
+diff --git a/libavcodec/rkmppdec.c b/libavcodec/rkmppdec.c
+index e35e27b..0a1d02a 100644
+--- a/libavcodec/rkmppdec.c
++++ b/libavcodec/rkmppdec.c
+@@ -132,6 +132,27 @@ static int rkmpp_h264_mbaff_422(AVCodecContext *avctx)
+     return found;
+ }
+
++/* MPP's H.264 parser refuses chroma 4:4:4 on every SoC and drops the stream
++ * without a word, so the open refuses it and the client takes another decoder. */
++static int rkmpp_h264_444(AVCodecContext *avctx)
++{
++    H264ParamSets ps = { 0 };
++    int is_avc, nal_length_size, found = 0;
++
++    if (avctx->codec_id != AV_CODEC_ID_H264 || !avctx->extradata_size)
++        return 0;
++    if (ff_h264_decode_extradata(avctx->extradata, avctx->extradata_size, &ps,
++                                 &is_avc, &nal_length_size, 0, avctx) >= 0) {
++        for (int i = 0; i < FF_ARRAY_ELEMS(ps.sps_list); i++) {
++            const SPS *sps = ps.sps_list[i];
++            if (sps && sps->chroma_format_idc == 3) // 4:4:4
++                found = 1;
++        }
++    }
++    ff_h264_ps_uninit(&ps);
++    return found;
++}
++
+ static uint32_t rkmpp_get_frameformat(MppFrameFormat mppformat)
+ {
+     int afbc = MPP_FRAME_FMT_IS_AFBC(mppformat);
+@@ -404,6 +425,12 @@ static av_cold int rkmpp_init_decoder(AVCodecContext *avctx)
+         goto fail;
+     }
+
++    if (rkmpp_h264_444(avctx)) {
++        av_log(avctx, AV_LOG_ERROR, "H.264 4:4:4 is unsupported by MPP\n");
++        ret = AVERROR(ENOSYS);
++        goto fail;
++    }
++
+     ret = mpp_check_support_format(MPP_CTX_DEC, codectype);
+     if (ret != MPP_OK) {
+         av_log(avctx, AV_LOG_ERROR, "Codec type (%d) unsupported by MPP\n", avctx->codec_id);
