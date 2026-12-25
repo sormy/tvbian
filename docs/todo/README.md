@@ -47,13 +47,14 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       | `tvb-va-driver`          | `622028fc`, MPP's part | 3518D, M2 Plus                              |
       | `chromium-gles2`         | `0bb14889`             | M20, still running; the others an older one |
       | kernel `rk35xx` 6.1.172  | `e39baa24`             | 3518D, M2 Plus                              |
-      | kernel `meson64` 6.18.71 | open                   | open                                        |
-      | kernel `sunxi64` 6.18.71 | `c0fe92d1` | H313 |
+      | kernel `meson64` 6.18.71 | `9408ad26`             | M20, still running                          |
+      | kernel `sunxi64` 6.18.71 | `c0fe92d1`             | H313                                        |
 
       The boxes are the 3518D, the M2 Plus, the H313 and the M20, whose verdict is not in yet.
-      `sunxi64` carries a repair of Cedrus, for streams that share the engine: the decode suites and 4K60 ran on it on the H313, `desktop.py`, `browser.py` and the half hour of plays on the build before it. `meson64` waits for a repair of its decoder: of `22ccb063`,
-      VP9 1080p60 in Chromium shows 54.5 of 60 on the M20, and 58.4 with 6.18.70's `meson-vdec` in the
-      same running kernel (2026-12-25), so one of `meson-codecs/0091` to `0125` costs it. The verdicts:
+      `sunxi64` carries a repair of Cedrus, for streams that share the engine: the decode suites and
+      4K60 ran on it on the H313, `desktop.py`, `browser.py` and the half hour of plays on the build
+      before it. `meson64` is without `meson-codecs/0108`, which took VP9 1080p60 in Chromium from 58
+      to 55 of 60 on the M20. The verdicts:
 
       | Box     | `desktop.py`    | `browser.py`     | The failures                                          |
       | ------- | --------------- | ---------------- | ----------------------------------------------------- |
@@ -71,11 +72,10 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
 
       Left out of the bundle until its proof is in:
 
-      | Change                                                                                         | Where                      | Proof                                                                         |
-      | ---------------------------------------------------------------------------------------------- | -------------------------- | ----------------------------------------------------------------------------- |
-      | FFmpeg `0080`, no early stop on a full queue                                                   | `build/tmp/vp9-b/ff-debs/` | `hold_probe` stop and pause, the VP9 clips by sums                            |
-      | The RK3528's read-rate refusal for AFBC                                                        | `rk35xx`, as `@debug`      | its switch shows no freeze                                                    |
-      | labwc `0012`, on `main` but faulty: a still full-screen page's last change shows late, 4 of 10 | `2835c383`                 | repaired, or taken out of the `series`, before the release builds from `main` |
+      | Change                                       | Where                      | Proof                                              |
+      | -------------------------------------------- | -------------------------- | -------------------------------------------------- |
+      | FFmpeg `0080`, no early stop on a full queue | `build/tmp/vp9-b/ff-debs/` | `hold_probe` stop and pause, the VP9 clips by sums |
+      | The RK3528's read-rate refusal for AFBC      | `rk35xx`, as `@debug`      | its switch shows no freeze                         |
 
 - [ ] **Two mainline kernels for every family, named as other distributions name theirs** (owner's
       decision, 2026-12-17):
