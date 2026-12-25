@@ -136,14 +136,16 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       seen: a client that frees its buffers between the two stops lets the driver read a freed one,
       and Chromium's `Reset()`, on a seek, stops and frees the input queue first; one that restarts
       only the input queue there, as a seek does, may get the old packet decoded from a buffer it
-      has filled anew. Next: the packet dropped in the input queue's stop, a resume without one
-      starting afresh, and a test that seeks while a size change is pending.
+      has filled anew. Next: `0130`, written and built, never run, by the appendix, "The next
+      decoder patches".
 - [ ] **VP9 keeps its last picture at a size change**: in 12 of 40 runs on the M20 a stream that
       goes from 640x384 to 1280x704 lost one picture there, through FFmpeg's `v4l2m2m` (6.18.71 with
       `0127`, 2026-12-25; 4 of 20 with `0129` too). HEVC lost two in 1 of 60. Cause not shown. By
       the code HEVC and H.264 end the old size with a LAST buffer, and VP9 announces the change
-      without one, so a client may stop CAPTURE before it took the last picture. Next: VP9 handing
-      out that picture as LAST before the change is announced, then 40 runs of such a stream.
+      without one, so a client may stop CAPTURE before it took the last picture. Next: `0131`, which
+      hands that picture out before the change is announced, written and built, never run:
+      `build/tmp/desktop/m20/quit/middrain.py 40`, by the appendix, "The next decoder patches". The
+      LAST itself waits for FFmpeg, which takes an empty one in a drain for the stream's end.
 - [ ] **A 4K VP9 picture the decoder scales to 960x540 keeps its height**: in 1 of 60 sessions on
       the M20 the whole picture sits in the top 135 rows, green below (each fourth row of the right
       one), for the whole session. The released decoder does it as the next one does, with the same
@@ -155,8 +157,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       selection), all wrong if so, and on `meetfix.ko` (`c30281f8`, with the repair), none; then
       `0128`, which has the selection wait (`build/tmp/desktop/m20-h264/k0128`). In a scope of its
       own with 500 MB, the kernel log streamed: an earlier module that slept there took the box
-      down. `meet.ko` and `meetfix.ko` may lack `0129`, whose fault takes the box down: check, or
-      rebuild with it first.
+      down. Both are older than `0129`, whose fault takes the box down: build them again with it
+      first.
 - [ ] **VP9 decodes beside another codec's stream**: with an HEVC or H.264 session held open, VP9 by
       V4L2 gives no picture; beside a held VP9 one H.264 and 10-bit HEVC give none, 8-bit HEVC is
       right; HEVC and H.264 beside each other are right (the M20, `video.py`'s `beside`, the same on
@@ -209,12 +211,14 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       sends one; a client that passes the stream as it is does. Next: handle the status, the next
       picture starting a sequence.
 - [ ] **7.3 carries 6.18's decoder fixes**: `meson64-next`'s `meson-codecs` series stops at `0091`,
-      while 6.18's carries `0092` to `0109` (VP9), `0112` to `0116` (CAPTURE buffers taken in the
-      client's order) and `0111` (H.264's reference marking of a picture that waited for a buffer,
-      on the same code as `0057` and `0084`), `0120` (H.264's missing reference), `0121` (H.264's
-      drain), `0110`, `0117` to `0119` and `0122` (HEVC), `0123` (VP9's profiles), `0124` (streams
-      past 4 GiB), `0125` (HEVC's workspace). Each is ported onto 7.3's driver and tested there on
-      the M20, in the kernel `meson64-next` merges into.
+      6.18's goes on to `0129`. Ported, built and prepared, not committed: the packages of 7.3.11 in
+      `build/tmp/m20-kernel/tree-stop/build/out/debs`, decoder `f88256cb`. On the M20 (2026-12-25)
+      1200 first pictures, `ahead`, `drain` and 1080p60 of three codecs in Chromium passed. It waits
+      for the VA suite with a repaired driver (`va-driver.md`, "A video that changes its size never
+      reads unmapped memory"), nothing worse than on the kernel before, and for a short regression.
+      Then `python3 build/tmp/m20-kernel/land-next.py` from the repo's root writes the series, moves
+      Armbian's GXM VP9 patch to `patches/declined.toml` and deletes this item; it stops where the
+      series has changed since `9da38be7`. Read the diff, prettier, commit.
 - [ ] **A 4096x2304 picture on VD1**: meson DRM takes no framebuffer past 3840x2160
       (`mode_config.max_width`/`max_height`, `meson_drv.c:288`, one limit for every plane), so a
       4096x2304 HEVC clip, which the decoder plays, gets no plane on the M20 and drops heavily
@@ -483,7 +487,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       and leave cases, and a few hundred rounds in HEVC of a client that stops and frees its input
       queue before the other, a size change unanswered. The driver's seven locks and three workers
       are checked by reading alone (2026-12-25), the wait `0129` adds to STREAMOFF too. The next
-      bundle's decoder changes run under it as well.
+      bundle's decoder changes run under it as well. Built, never booted: the appendix, "The debug
+      kernel".
 - [ ] **A clip looped by FFmpeg's `v4l2m2m` on meson plays on**: `-stream_loop` gives the first
       round alone, in H.264, HEVC and VP9, with "capture VIDIOC_DQEVENT" and exit 0 (the M20,
       6.18.71, 2026-12-25). `beside` loops its streams that way, so 12 of its cases say nothing
@@ -871,6 +876,79 @@ Read in the vendor's `vdin/` and matching the draft: the VPU `CLKB` gate, `req_e
 - Probes, not committed: one logs where the EOS wait gives up, with the VIFIFO level; another
   (`@debug`) the decoder's status, stream pointers and the codec's header and park counts as the
   drain ends.
+
+## Appendix: the next decoder patches
+
+Five patches on `meson-codecs` behind `0129`, for 6.18 and 7.3 alike, as both have the same decoder.
+`checkpatch` is clean. Built on 6.18.71, none run on a box but `0126`'s earlier form. In this order
+they give `build/tmp/desktop/m20-h264/nb/mod/next.ko` (`d026144a`).
+
+| Patch  | Repairs                                                      | Where                               | Alone         |
+| ------ | ------------------------------------------------------------ | ----------------------------------- | ------------- |
+| `0126` | HEVC and VP9 refused in scattered memory                     | `build/tmp/desktop/m20-h264/k0126/` |               |
+| `0128` | a scaled picture a quarter high                              | `build/tmp/desktop/m20-h264/k0128/` | `meetfix.ko`  |
+| `0130` | HEVC's packet handed back twice; a seek during a size change | `build/tmp/desktop/m20-h264/nb/`    | `seek.ko`     |
+| `0131` | VP9's picture lost at a size change                          | `build/tmp/desktop/m20-h264/nb/`    | `vp9size.ko`  |
+| `0132` | H.264 stops at a size change                                 | `build/tmp/desktop/m20-h264/nb/`    | `h264size.ko` |
+
+- `0130` stops the decoder on a seek, as while it runs, instead of taking HEVC's packet away alone:
+  H.264 and VP9 would keep the old place's packets too.
+- By the code, with both queues restarted there the shipping driver takes no packet again. That
+  stall alone keeps it from the old, smaller CAPTURE buffers, so `0130` also compares a new size
+  with the one they were made for.
+
+The clients: `video.py` with the suite `leave`, `reseek.py` and `leave_rounds.py` in
+`build/tmp/desktop/m20-h264/nb/suite/box/`; `pixels.py` and `lasts.py` in
+`build/tmp/desktop/m20/vp9why/`; `middrain.py` in `build/tmp/desktop/m20/quit/`; `plays.sh` and
+`changes.h264` in `build/tmp/desktop/m20/cfg/`; `holes.py` in `build/tmp/desktop/m20-h264/nb/`.
+`make_leave.py` in `build/tmp/desktop/m20-h264/nb/suite/` writes `leave` anew from `tools/validate`.
+
+`leave` is a client that goes away during a drain, in four orders of stopping its queues. It is not
+in `tools/validate` yet: step 1 comes first.
+
+`meet.ko` and `meetfix.ko` are older than `0129`: before steps 2 and 3 the patch goes into their
+sources, `meet/` and `meetfix/` in `build/tmp/desktop/m20-h264/in/`, and
+`build-bundle.sh meet meetfix`, beside `in/`, builds them in the build container (`/m` the
+checkout). The others have it.
+
+On the M20, one after the other, a root shell open and the kernel log streamed. A step that fails
+stops its patch alone.
+
+| Step | Module    | Run                                                                  | Passes when                                                   |
+| ---- | --------- | -------------------------------------------------------------------- | ------------------------------------------------------------- |
+| 1    | shipping  | `video.py`'s `leave`                                                 | all but HEVC `1080-size-changed`, which warns; then commit it |
+| 2    | `meet`    | `pixels.py 20 vp9-3840x2160.webm`                                    | nearly all wrong: the cause of `0128`                         |
+| 3    | `meetfix` | the same                                                             | none wrong                                                    |
+| 4    | `next`    | `reseek.py vp9,hevc,h264 40`                                         | 40 of 40 each                                                 |
+| 5    | `next`    | `leave`                                                              | all, HEVC too                                                 |
+| 6    | `next`    | `middrain.py 40`                                                     | VP9 and H.264 40 of 40; HEVC lost pictures once in 60 before  |
+| 7    | `next`    | `plays.sh 20 changes.h264`                                           | 404 of 404 pictures, none wrong, in all 20                    |
+| 8    | `next`    | a call in Chromium, 5 times; 3 more on shipping                      | H.264 on the engine to its end                                |
+| 9    | `next`    | `holes.py`, `pixels.py 60`                                           | 60 of 60; none wrong                                          |
+| 10   | `next`    | `video.py`'s `drain`, `ahead`, `starve`, `announced`; `lasts.py 130` | as on shipping                                                |
+| 11   | `next`    | 40 seeks and 1080p60 in Chromium, in VP9, H.264 and HEVC             | right pictures, the shipping rates                            |
+| 12   | `next`    | the VA suite                                                         | as on shipping                                                |
+| 13   | shipping  | `reseek.py vp9,hevc,h264 10`: it may take the box down               | it shows what a seek there does today                         |
+
+Then a kernel package each for 6.18 and 7.3, with their usual proof.
+
+## Appendix: the debug kernel
+
+`6.18.71-tvb-meson64-kasan`, of `695f2527`, so with `0127` and `0129`: lockdep, atomic sleep and
+KASAN. Never booted. Packages: `build/tmp/m20-kernel/tree-debug/build/out/debs`, made by
+`build/tmp/m20-kernel/start-debug.sh`. Its decoders with `0130` alone and with all five:
+`build/tmp/desktop/m20-h264/nb/mod/kasan/`, `seek.ko` and `next.ko`.
+
+- It has no metapackage. The build makes one that would pull this kernel in on `apt upgrade`; delete
+  it after each build.
+- Installing it moves the menu's default to it. Point `default` back at the release at once, and
+  enter it by `kexec_once.py` alone.
+- Its modules take 331 MB on the eMMC, its image 61 MB, and KASAN keeps an eighth of the RAM.
+- Nothing timed on it counts.
+
+Runs: `leave_rounds.py hevc 300`, Chromium's order on a seek, expected to name the freed packet on
+the shipping decoder and nothing with `next`; then `video.py`'s `drain`, `starve`, `announced` and
+`leave`, and the VA suite.
 
 ## Appendix: LibreELEC's `amvdec`, measured
 

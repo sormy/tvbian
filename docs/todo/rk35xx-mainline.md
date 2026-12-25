@@ -17,8 +17,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       interrupt is the last, 429 for 430 jobs, and the watchdog never runs. The hung players also
       hold up a `reboot` for minutes: `echo s`, `u`, `b` to `/proc/sysrq-trigger` from a shell held
       open. By the code `media-rkvdec-rk3528-link-queue` lets such a job start and HEVC's interrupt
-      cancel the one watchdog both share. The repair is in work. Closed by 20 rounds of the case
-      without a hang.
+      cancel the one watchdog both share. The repair: a job that is not linked never starts while
+      the ring holds one, asked again as it runs, not only in `job_ready`. By the code a second
+      fault goes with it: a context refused while the ring was busy is not queued again when it
+      empties, as `rkvdec_link_complete()` retries HEVC's alone; and a run that fails then ends
+      HEVC's job, not its own. Closed by 20 rounds of the case without a hang.
 
 ## Medium
 

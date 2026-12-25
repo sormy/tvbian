@@ -10,6 +10,16 @@ Highest first: a tier, then its items in order of reach.
 
 ### 1. A picture wrong, lost or frozen in a Debian program
 
+- [ ] **A video that changes its size never reads unmapped memory** (High, blocks the release: the
+      bundle's `350eda45` has the fault, no released driver does): on the M20, 7.3.11, 2026-12-25,
+      the VA suite's `vp9-switch` gives 55 of 90 pictures, `h264-switch` and `hevc-switch` 18 of 90,
+      `mpeg2` and `mpeg2-odd` one at 5.0 dB; all five passed on December 22. The damage case of
+      `vp9-p0` crashed on 9 of 20 clips. By the code, since `92cd2242` a picture carries a pointer
+      into the decoder's own mapping (`maps`), and `m2m_close()` and `setup_capture()` unmap it by
+      `release_capture()` while surfaces still hold pictures (`5c3aec25`): the next copy reads a
+      dead pointer, or what a new session has mapped there. The kernel and FFmpeg should not matter.
+      Every client that changes size or drains on `backend_v4l2m2m.c` is exposed. Probes, the repair
+      and what stays unexplained: the appendix, "Pictures read after their session".
 - [ ] **Chromium shows a picture only once it is in its memory** (Medium): Chromium hands a frame on
       once `vaEndPicture` has returned and never syncs, so a frame drawn too early shows the picture
       its memory held before. Two engines, both 2026-12-24: - MPP, the M2 Plus, 6.1.172: in 4K60
@@ -26,7 +36,10 @@ Highest first: a tier, then its items in order of reach.
       and does not come here. A new session begins at the jump, and the decoder is behind. Next:
       `vaEndPicture` waits until the decoder has caught up, for the first group after a jump alone,
       while the picture can come without later packets, and for a short time at most; 293 and 152
-      right, and the seek's 394 ms, median, no longer.
+      right, and the seek's 394 ms, median, no longer. Written, not in:
+      `build/tmp/desktop/m20-h264/nb/va-driver-a-seek-waits-for-the-new-session.patch` waits up to
+      100 ms a picture there until one comes too late. It waits for the owner's word on 4K60 in
+      Chromium through this driver, and its last form has not run on a box.
 - [ ] **`meson-gxl` VA decode on 7.3.8 neither wrong nor hung**: on the M20's installed 7.3.8 the VA
       driver's decode of `h264-shades` (640x360 H.264 High, B-frames, flat colour) gave zeros then
       black once, and hung the box at its first decode after a kexec; 7.3.7 decodes it right, and
@@ -207,6 +220,47 @@ Highest first: a tier, then its items in order of reach.
       cases, and `cedrus.py`'s `mapping_case` 42.
 - [ ] **Standalone build**: `build.sh` reads repo paths, and the host engine needs
       `patches/ffmpeg9/0039`; a meson build of its own, and no licence yet.
+
+## Appendix: pictures read after their session
+
+The item "A video that changes its size never reads unmapped memory".
+
+**Probes** on the M20's final 6.18.71, by `build/tmp/desktop/m20/step-iso.sh`, the drivers as files,
+nothing installed:
+
+| Probe                                                     | Expected     | Result  |
+| --------------------------------------------------------- | ------------ | ------- |
+| FFmpeg's exit code, `h264-switch` and `mpeg2`, `350eda45` | 139, a crash | not yet |
+| the five cases, `92cd2242`                                | fail         | not yet |
+| the five cases, its parent `a67c7640`                     | pass         | not yet |
+
+Exit 0 with pictures missing, or a parent that fails, speaks against the reading: then older
+drivers, FFmpeg and the kernel by turns.
+
+**Repair:** `maps` comes out, and each copy maps the picture itself again:
+
+- `backend_v4l2m2m.c`: `picture_of()`'s line `p->base.maps[i] = b->map[i];`
+- `driver.h`: `engine_picture`'s field `maps` and its comment
+- `pixels.c`: `pixels_from_engine()` as in `a67c7640`; nothing has changed the file since
+
+`92cd2242`'s other part, `sync_backing_written()` in `surface.c`, stays. Later commits changed
+`backend_v4l2m2m.c` and `driver.h` (`46bd2e10`, `1550d3c6`, `1c8fc411`, `4a36d1ae` among them), not
+these lines, so a plain revert is not needed. A copy for Chromium costs its tenth more again.
+Keeping the mapping alive with its picture can win that back later.
+
+**Test:** a crash has to fail by name. `luma_by_pts()` and `framemd5()` in
+`src/va-driver/tests/decode.py` drop FFmpeg's exit code, so a crash shows as missing pictures, and
+`held_case()` passes MPEG-4 at 29 of 30 and VC-1 at 54 of 60. The exit code belongs in each verdict;
+with the driver of today the five cases must then say that FFmpeg crashed. A unit test under the
+sanitizers, a picture read after its session has closed, would find it without a box.
+
+**Not explained:** VC-1 loses more than its last picture: `vc1-ap` 54 of 60, `vc1-ap-slices` 15 of
+30, `vc1-ap-interlaced` 8 of 13, where December 22 had all. If they stay short with the repair,
+there is a second cause. `mpeg4-interlaced` (38.7 dB) and `vc1-ap-slices` (3.3 dB) were as wrong
+then.
+
+**Closed by** the whole VA suite on the M20 with the repaired driver, on 6.18.71 and 7.3.11, and the
+bundle's driver package built again.
 
 ## Appendix: a lost picture out without a second's wait
 

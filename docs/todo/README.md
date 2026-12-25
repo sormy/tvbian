@@ -68,6 +68,8 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
 
   Before it goes out:
 
+  - `tvb-va-driver` is repaired and built again: a video that changes its size, or an MPEG-2 one at
+    its end, reads memory the driver has given back (`va-driver.md`, first item).
   - The recipes of the desktop, the browser, Mesa and the VA driver still say `Held:`, so a plan
     leaves them out. The owner lifts it for what ships.
   - `rk35xx-next2` 7.3.11 is built again: the build the 3518D ran is older than main, without the
