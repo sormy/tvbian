@@ -119,26 +119,48 @@ class Unread(unittest.TestCase):
 
 
 class LinesOff(unittest.TestCase):
-    """A 4K video's bands on a 1080-line plane, half a row a line."""
+    """A 4K video's bands on a plane, as a capture of the screen's or of fewer rows has them."""
 
-    HEIGHT = 1080
-    PLANE = VideoPlane("plane-0", 16, HEIGHT, 0, 0, 0, 1)
+    WIDTH = 16
+    CASES = [
+        # (screen's rows, captured, plane's first row, plane's rows)
+        (1080, 1080, 0, 1080),
+        (1504, 1504, 117, 1269),
+        (1504, 1080, 117, 1269),
+        (1504, 1080, 118, 1269),
+    ]
 
-    def shown(self, rows_down: int) -> Capture:
-        def code(y: int) -> tuple[int, int, int]:
-            line = y - rows_down
-            return RED if 0 <= line < 16 else BLUE if line >= self.HEIGHT - 16 else (126, 128, 128)
+    def shown(self, screen: int, captured: int, plane: VideoPlane, lines_down: int) -> Capture:
+        def code(row: float) -> tuple[int, int, int]:
+            line = (row * screen / captured - plane.y) * UHD_LINES / plane.height
+            if not 0 <= line < UHD_LINES:
+                return BLACK
+            line -= lines_down
+            return RED if line < 32 else BLUE if line >= UHD_LINES - 32 else (126, 128, 128)
 
-        luma = bytes(code(y)[0] for y in range(self.HEIGHT) for _ in range(16))
-        chroma = bytes(
-            part for y in range(0, self.HEIGHT, 2) for _ in range(8) for part in code(y)[1:]
+        parts = [(n + 0.5) / 20 for n in range(20)]
+        luma = [round(sum(code(y + part)[0] for part in parts) / 20) for y in range(captured)]
+        chroma = [code(y + 1)[1:] for y in range(0, captured, 2)]
+        return Capture(
+            (self.WIDTH, screen),
+            (self.WIDTH, captured),
+            b"".join(bytes([row]) * self.WIDTH for row in luma)
+            + b"".join(bytes(pair) * (self.WIDTH // 2) for pair in chroma),
         )
-        return Capture((16, self.HEIGHT), (16, self.HEIGHT), luma + chroma)
 
     def test_lines_off(self) -> None:
-        for rows_down, wanted in ((0, [0.0, 0.0]), (2, [4.0, 4.0])):
-            with self.subTest(rows_down):
-                self.assertEqual(lines_off(self.shown(rows_down), self.PLANE, UHD_LINES), wanted)
+        for screen, captured, first, rows in self.CASES:
+            plane = VideoPlane("plane-0", self.WIDTH, rows, 0, first, 0, 1)
+            for down in (0, 4):
+                with self.subTest(screen=screen, captured=captured, first=first, down=down):
+                    off = lines_off(self.shown(screen, captured, plane, down), plane, UHD_LINES)
+                    self.assertEqual(len(off), 2)
+                    for got in off:
+                        self.assertAlmostEqual(got, down, delta=0.2)
+
+    def test_band_out_of_sight(self) -> None:
+        plane = VideoPlane("plane-0", self.WIDTH, 1080, 0, 0, 0, 1)
+        self.assertEqual(lines_off(self.shown(1080, 1080, plane, 40), plane, UHD_LINES), [])
 
 
 if __name__ == "__main__":

@@ -19,6 +19,7 @@ import base64
 import importlib.machinery
 import importlib.util
 import json
+import math
 import os
 import re
 import shutil
@@ -279,7 +280,7 @@ PULSE: dict[Colour, str] = {(0, 0, 255): "blue", (0, 255, 0): "green", (255, 0, 
 MOVING = ("blue", "green")
 PULSE_SPOT = (0.05, 0.5)
 PULSE_OVER_S = 1.0  # the block tells no more of the pictures before
-OFF_LINES_MAX = 2.0  # half of what MPP's AFBC starts down, and past what a capture's rows round to
+OFF_LINES_MAX = 2.0  # half of the 4 lines a decoder's AFBC picture starts down
 GREY_TOLERANCE = 12  # a writeback's full range read as limited, and not yet the wallpaper
 UNREAD_GREEN: Colour = (0, 138, 0)  # YUV of zeros: a picture the GPU was let read and could not
 DRAWN_WIDTH = 0.6  # of the screen's
@@ -831,17 +832,33 @@ def ramp_picture(live: Live, clip: Path) -> Line:
 
 
 def lines_off(picture: Capture, plane: VideoPlane, lines: int) -> list[float]:
-    """How many of its own lines low the video's two band borders are shown."""
+    """How many of its own lines low the video's two band borders are shown, by luma: a capture has
+    half as many rows of colour, and fewer rows than a screen its writeback refuses."""
     x, _ = plane.spot(0.5, 0)
     screen_rows = plane.height / lines
-    rows = range(plane.y, plane.y + plane.height)
-    red = [y for y in rows if near(picture.colour(x, y), (255, 0, 0))]
-    blue = [y for y in rows if near(picture.colour(x, y), (0, 0, 255))]
-    if not red or not blue:
+    bands = {BAND_LINES // 2: (255, 0, 0), lines - BAND_LINES // 2: (0, 0, 255)}
+    if not all(
+        near(picture.colour(x, plane.y + int(line * screen_rows)), colour)
+        for line, colour in bands.items()
+    ):
         return []
-    borders = (max(red) + 1 - plane.y, min(blue) - plane.y)
-    wanted = (BAND_LINES * screen_rows, plane.height - BAND_LINES * screen_rows)
-    return [(got - want) / screen_rows for got, want in zip(borders, wanted)]
+    luma = picture.luma(x)
+    captured = len(luma) / picture.screen[1]
+    return [
+        border_off(luma, (plane.y + border * screen_rows) * captured, screen_rows * captured)
+        for border in (BAND_LINES, lines - BAND_LINES)
+    ]
+
+
+def border_off(luma: bytes, wanted: float, rows_a_line: float) -> float:
+    """How many lines below its row a border is, by the share each row has of either side."""
+    reach = BAND_LINES // 2 * rows_a_line
+    start, end = round(wanted - reach), round(wanted + reach)
+    above, below = luma[start], luma[end - 1]
+    if above == below:
+        return math.inf
+    rows_above = sum((row - below) / (above - below) for row in luma[start:end])
+    return (start + rows_above - wanted) / rows_a_line
 
 
 def lines_verdict(live: Live, lines: int) -> str:

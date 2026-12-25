@@ -72,6 +72,11 @@ class Capture(NamedTuple):
         red, green, blue = (min(255, max(0, round(part * 255))) for part in rgb)
         return red, green, blue
 
+    def luma(self, x: int) -> bytes:
+        """The luma of the captured rows, top to bottom, at a column of the screen."""
+        width, height = self.size
+        return self.nv12[x * width // self.screen[0] : width * height : width]
+
 
 def words(*values: int) -> bytes:
     return struct.pack(f"{len(values)}I", *values)

@@ -2112,3 +2112,28 @@ file and by MSE:
 - Nine decode sizes read 11 to 82 % slower than on 2026-12-19. Three times each on both kernels, and
   HEVC, VP9 and H.263 with the released FFmpeg too, they are alike: HEVC 1080p 268 to 278 a second,
   332 then. So nothing in this release; what differed then is unknown.
+
+## 2026-12-25 — 4K HEVC lines on a 2256x1504 screen: the check was off, not the picture
+
+6.18.71 `0+local` (`vmlinuz` c2eea339), labwc 991e95a7, Chromium e4bf2931. `desktop.py`'s
+`picture.lines.2160p` read the borders 2.0 and 1.4 film lines low in mpv, 0.3 and 4.8 in Chromium's
+page.
+
+- The plane is right: `src-pos` 3840x2160 from line 4, where the decoder's picture begins,
+  `crtc-pos` 2256x1269.
+- The writeback captures this screen in 1616x1080: a captured row is 2.4 film lines, a row of colour
+  4.7. The check looked for pure red and blue.
+- A still drawn by the GPU, no video plane on, has its borders on the same rows, 136 and 1368.
+- The same Chromium page two rows lower: 3.7 and 3.1 by that check, 0.5 and 0.5 by luma.
+
+The check now reads the borders by luma, between the rows. Film lines low, top and bottom border:
+
+| Picture                            | 2256x1504   | 1920x1080   |
+| ---------------------------------- | ----------- | ----------- |
+| 2160p in AFBC, mpv and Chromium    | 1.0 and 0.8 | 0.4 and 0.4 |
+| 1080p, mpv and Chromium            | 0.2 and 0.3 | 0.0 and 0.2 |
+| 2160p, its bands drawn 4 lines low | 4.5 and 4.8 | 4.4 and 4.4 |
+
+On 1920x1080, captured row by row, 35 black and white borders over the height sit 0.44 lines low
+full screen, AFBC and software alike, and 0.56 in AFBC at 1600x900: a quarter of a screen row, no
+drift.
