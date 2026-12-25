@@ -142,7 +142,11 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       back (the HK1, 2026-12-15). The once moves to U-Boot, which runs before any kernel: its boot
       count (`CONFIG_BOOTCOUNT_LIMIT`) in a writable environment, reset by the test kernel once up,
       `altbootcmd` booting the default past the limit, so a strip's power cycle recovers the box.
-      Our U-Boot only; each board's first try with serial attached.
+      Our U-Boot only; each board's first try with serial attached. The M20 needs no new U-Boot: the
+      installed one runs a `boot.scr.uimg` on its FAT before `boot.scr` and has `fatrm`, so a
+      one-time script deletes itself and then boots the test kernel. It passed in U-Boot's sandbox
+      on a copy of that FAT, the second power-on back at the normal menu (2026-12-25); on the box
+      U-Boot has never written the eMMC. The H616 and RK3528 boxes have no FAT and no such way yet.
 - [ ] **A box's default kernel survives a kernel install**: the default the regression restores
       holds after `u-boot-update` runs, which today makes the newest kernel the default.
 - [ ] **The players light the panel's play and pause icons**: `tvb-front-panel` with `play`, `pause`
