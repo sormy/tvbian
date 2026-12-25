@@ -105,6 +105,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **VP9 decodes beside another codec's stream**: with an HEVC or H.264 session held open, VP9 by
+      V4L2 gives no picture; beside a held VP9 one H.264 and 10-bit HEVC give none, 8-bit HEVC is
+      right; HEVC and H.264 beside each other are right (the M20, `video.py`'s `beside`, the same on
+      6.18.70's decoder and today's, 2026-12-25). Two videos of two codecs on a page would meet it;
+      what Chromium does then is not known. Next: two such videos in Chromium; then VP9 giving the
+      hardware back between pictures, as HEVC does.
 - [ ] **meson-vdec's HEVC and VP9 decode on right after a drain in mid-group**: by V4L2 on the M20,
       a 1080p clip of 60 pictures drained every 3 frames gives 57 wrong pictures in HEVC and 22 in
       VP9, the same in all five plays, with and without `0121` (6.18.71, 2026-12-24); H.264 gives
@@ -381,6 +387,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **A clip looped by FFmpeg's `v4l2m2m` on meson plays on**: `-stream_loop` gives the first
+      round alone, in H.264, HEVC and VP9, with "capture VIDIOC_DQEVENT" and exit 0 (the M20,
+      6.18.71, 2026-12-25). `beside` loops its streams that way, so 12 of its cases say nothing
+      here.
 - [ ] **The suite compares 10-bit pictures on the Amlogic decoder**: `video.py` counts them alone
       there (`count_only`), as they come out in 8 bits, so a wrong picture passes. Compare them with
       software's by PSNR, 55 dB at least for each picture: on the M20 the lowest of 300 was 59.1 in

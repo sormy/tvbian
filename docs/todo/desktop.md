@@ -597,11 +597,12 @@ decoder driver or in the VA driver.
       (6.18.71, undisturbed, 2026-12-24). The memory is what is short: the decoder writes linear
       NV12 all the time it runs, and a plain copy on a CPU falls from 1085 to 395 MiB/s beside it.
       mpv, in the decoder's own compression, drops 1 picture in 34 s. By VA one thread also copies
-      each picture, 34 ms. Ruled out: heat, the clock, more CAPTURE buffers. Next: Chromium's
+      each picture, 34 ms. Ruled out: heat, the clock, more CAPTURE buffers. On a screen of
+      3840x2160 full screen it shows 8 to 10, where mpv drops none (2026-12-25). Next: Chromium's
       pictures compressed; the ways: the appendix "4K60 in Chromium on the M20".
-- [ ] **VP9 1080p60 by V4L2 in the M20's Chromium at 60** (Medium): it shows 52 a second, by the VA
-      driver 57; both decode 58 to 59. HEVC shows 56 and 54 (6.18.71, 2026-12-24). Six more CAPTURE
-      buffers change nothing. Next: the decoder's jobs and queues traced in a VP9 play and in an
+- [ ] **VP9 1080p60 by V4L2 in the M20's Chromium at 59 to 60** (Low): it passes `browser.py` 10 of
+      10 at 57.0 to 58.9 (6.18.71 without `meson-codecs/0108`, 2026-12-25), and showed 59.2 to 60.0
+      on 2026-12-18 on 6.18.68. Next: the decoder's jobs and queues traced in a VP9 play and in an
       HEVC one, for what VP9 waits for and HEVC does not.
 - [ ] **Every 4K60 play in mpv starts and ends on the M20** (Low): one never started and the next
       stopped at 3.5 s, once, 2 of 31 plays (6.18.71 with the VP9 patches, the driver at `3104e8bd`

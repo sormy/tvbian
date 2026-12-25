@@ -4242,3 +4242,42 @@ sha256 2a7512aa).
   every picture is broken, the drain's filed fault.
 - The client that hands its own buffers over one a packet: H.264 and HEVC 600 of 600 in every mode;
   VP9 stops after 130 to 598 pictures, on the released decoder after 0 to 17.
+
+## 2026-12-25 — The bundle's verdict
+
+- 6.18.71 with `0102` to `0125` but `0108`, main's tree, entered by kexec from 6.18.70; the bundle's
+  packages, Chromium with `chromium-gles2` 18. No kernel fault, GPU error or refused CMA allocation
+  from the start to the end of it.
+- `browser.py` by V4L2, on screen a second:
+
+| Clip                   | Passed   | On screen    |
+| ---------------------- | -------- | ------------ |
+| H.264 1080p60          | 10 of 10 | 58.3 to 60.0 |
+| HEVC 1080p60           | 10 of 10 | 58.7 to 60.0 |
+| VP9 1080p60            | 10 of 10 | 57.0 to 58.9 |
+| VP9 4K30               | 3 of 10  | 25.2 to 30.0 |
+| VP9 4K60               | 0 of 10  | 11.3 to 19.0 |
+| VP9 4K60, 10 bits      | 0 of 10  | 7.8 to 14.9  |
+| HEVC 4K30, with `0108` | 9 of 10  | 27.8 to 32.1 |
+| HEVC 4K60, with `0108` | 0 of 10  | 12.3 to 22.9 |
+
+- 40 of 40 seeks each in Chromium: VP9 and H.264 with closed groups; with `0108` still in, H.264
+  with open groups, twice, and HEVC with open and with closed ones. HEVC looped for 590 s: no second
+  without a picture.
+- mpv, 21 plays of 33 s, 4K60 in HEVC and VP9, 8 and 10 bits: none dropped after 3 s, each on its
+  plane in the decoder's compression, 85 °C at most. `desktop.py`: 48 pass; `covered-window` and
+  H.264 4K30 fail, both filed, and `autostart`, as the test's own script had ended swayidle.
+- A screen of 3840x2160 at 60 Hz, by EDID: mpv the same in five clips. Chromium full screen shows
+  7.8 to 10.3 of 60, on 2256x1504 10.9 to 15.2.
+- The call: the decoder gives up on Chromium's H.264 with status `0x21` in 2 of 2 runs, and Chromium
+  goes on in software, 13.7 of 30 pictures a second captured; filed.
+- lima: clients killed with up to 100 jobs in flight, two rounds, 0 errors; the desktop started anew
+  after it without a reboot. The released kernel was not tried here.
+- FFmpeg's client that pauses: 600 of 600 frames, 3 of 3.
+- `beside`, two streams at once: 19 of 24 broken, the same 19 on 6.18.70's decoder. Of them:
+  - 12, one codec looped while the other opens and closes: FFmpeg's `v4l2m2m` gives nothing after
+    the first round of `-stream_loop`, with no other stream too ("capture VIDIOC_DQEVENT").
+  - HEVC 10-bit beside a held stream, 3: two by the decoder's 8 bits against the software's 10; the
+    one beside VP9 gives no picture.
+  - VP9 beside HEVC, HEVC 10-bit or H.264, and H.264 beside VP9: no picture; filed. HEVC and H.264
+    beside each other are right.
