@@ -1,0 +1,97 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Fri, 25 Dec 2026 11:00:00 -0500
+Subject: [PATCH] media: meson: vdec: a stop ends the drain's worker first
+
+A drain runs in a worker that waits for the last pictures, then hands
+them out from the codec's state. STREAMOFF stops the decoder and frees
+that state under hw_lock, which the worker does not take: a client that
+sent STOP and stopped streaming before the drain's end left the worker
+with a NULL state:
+
+  Unable to handle kernel NULL pointer dereference
+  Workqueue: events vdec_m2m_drain_work
+  pc : mutex_lock
+  lr : codec_vp9_drain
+
+The close() after that oops waited for the worker for good.
+
+End the worker before the decoder stops, and keep it from starting until
+the stop is done. It no longer waits for input to be decoded then. The
+stop holds the queues' lock alone while it waits, which the worker never
+takes. A CAPTURE restart for a new picture size stops no decoder, and
+the drain goes on across it.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ vdec/vdec.c | 15 +++++++++++++--
+ vdec/vdec.h |  2 ++
+ 2 files changed, 15 insertions(+), 2 deletions(-)
+
+diff --git a/vdec/vdec.c b/vdec/vdec.c
+index ea73a0c..f26acf7 100644
+--- a/vdec/vdec.c
++++ b/vdec/vdec.c
+@@ -300,7 +300,7 @@ static void vdec_wait_eos_decoded(struct amvdec_session *sess, u32 eos_len)
+ 	u32 level = vdec_ops->vififo_level(sess);
+ 	u64 progress = get_jiffies_64();
+ 
+-	while (level > eos_len &&
++	while (level > eos_len && !READ_ONCE(sess->stopping) &&
+ 	       time_before64(get_jiffies_64(), progress +
+ 			     msecs_to_jiffies(VDEC_INACTIVE_TIMEOUT_MS))) {
+ 		u32 last_level = level;
+@@ -1073,6 +1073,12 @@ static void vdec_stop_streaming(struct vb2_queue *q)
+ 			 sess->status == STATUS_INIT ||
+ 			 (sess->status == STATUS_NEEDS_RESUME &&
+ 			  (!sess->streamon_out || !sess->streamon_cap));
++	/* a drain uses the block and the codec's state, both gone below */
++	if (decoder_active) {
++		WRITE_ONCE(sess->stopping, true);
++		disable_work_sync(&sess->drain_work);
++		WRITE_ONCE(sess->draining, 0);
++	}
+ 	/* A shared IRQ is synchronized only when this session currently owns it. */
+ 	irq_disabled = decoder_active &&
+ 		(!codec_ops->context_switching ||
+@@ -1095,7 +1101,8 @@ lock_hardware:
+ 		goto lock_hardware;
+ 	}
+ 
+-	if (decoder_active)
++	/* a START that waited for the same drain may have failed to restart it */
++	if (decoder_active && sess->status != STATUS_STOPPED)
+ 		vdec_stop_decoder(sess);
+ 
+ 	if (q->type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE) {
+@@ -1125,6 +1132,10 @@ lock_hardware:
+ 
+ 	sess->output_flush = false;
+ 	mutex_unlock(&core->hw_lock);
++	if (decoder_active) {
++		WRITE_ONCE(sess->stopping, false);
++		enable_work(&sess->drain_work);
++	}
+ 	if (irq_disabled)
+ 		enable_irq(irq);
+ }
+diff --git a/vdec/vdec.h b/vdec/vdec.h
+index 9ba21c9..004ee22 100644
+--- a/vdec/vdec.h
++++ b/vdec/vdec.h
+@@ -359,6 +359,7 @@ enum amvdec_m2m_job_state {
+  *		 or empty buffer
+  * @draining: queued input is being drained before decoder stop
+  * @eos_drain: @drain runs for a decoder stop command (not a teardown)
++ * @stopping: the decoder is being stopped: a drain waits for no more input
+  * @last_pending: EOS reached with no CAPTURE buffer free for the empty LAST
+  * @keyframe_found: flag set once a keyframe has been parsed
+  * @num_dst_bufs: number of destination buffers
+@@ -443,6 +444,7 @@ struct amvdec_session {
+ 	unsigned int should_stop;
+ 	unsigned int draining;
+ 	bool eos_drain;
++	bool stopping;
+ 	bool last_pending;
+ 	unsigned int keyframe_found;
+ 	unsigned int num_dst_bufs;

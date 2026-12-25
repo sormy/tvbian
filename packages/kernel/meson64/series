@@ -131,6 +131,7 @@ drivers/staging/media/meson:meson-codecs/0123-vdec-vp9-names-the-profiles-it-dec
 drivers/staging/media/meson:meson-codecs/0124-vdec-a-stream-goes-on-past-4-GiB.patch
 drivers/staging/media/meson:meson-codecs/0125-vdec-hevc-asks-for-its-workspace-at-STREAMON.patch
 drivers/staging/media/meson:meson-codecs/0127-vdec-vp9-sends-one-LAST-for-a-drain.patch
+drivers/staging/media/meson:meson-codecs/0129-vdec-a-stop-ends-the-drain-s-worker-first.patch
 drivers/staging/media/meson:meson-codecs/0090-vdec-hevc-test-holds-and-input-waits.patch @debug
 drivers/net/wireless/mediatek/mt76:mt76-mt7668/0001-mt76-sdio-support-a-part-that-counts-transmit-credit-in-frames.patch
 drivers/net/wireless/mediatek/mt76:mt76-mt7668/0002-mt76-sdio-let-a-driver-shorten-the-data-rings.patch

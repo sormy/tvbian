@@ -4361,3 +4361,25 @@ sha256 2a7512aa).
   them 3840 apart.
 - By the code, `S_SELECTION` and the stream's first header set the size at once, and the header's
   full size wins while the ratio stays. Not shown on the box yet.
+
+## 2026-12-25 — A STREAMOFF during a drain: the driver's worker on freed state
+
+- A test module that held VP9's first header back for 30 ms (0127 in it) crashed 6.18.71 at 341 s: a
+  NULL pointer in `mutex_lock`, from `codec_vp9_drain` in the worker `vdec_m2m_drain_work`. FFmpeg's
+  close then waited for that worker for good, and new logins behind it. `echo b` to
+  `/proc/sysrq-trigger` brought the box back.
+- The drain's worker hands out the last pictures from the codec's state; STREAMOFF frees that state
+  under another lock. By the code 6.18.70 has it too; not seen there.
+- An ordinary drain is not hit: a client that sends STOP and leaves 0 to 200 ms later, 300 rounds in
+  VP9 on the decoder without `0129`, none crashed. The stop waits for 50 ms of quiet itself, and the
+  worker is done by then.
+- The worker waits up to 1 s for input nobody decodes. A size change the client leaves unanswered
+  does that: six pictures, a key picture of another size, STOP, and gone after 30 ms crashed the
+  decoder without `0129` in the first round, the same trace.
+- `0129` ends the worker before the decoder stops. With it: that client 100 rounds each in VP9, HEVC
+  and H.264, the other 300 each, no crash; 130 timed drains with one LAST each; `video.py`'s drain,
+  ahead, starve and announced pass; 40 of 40 seeks in Chromium in VP9 and in H.264.
+- Leaving with the size change unanswered, HEVC gives a kernel warning in each round that stops the
+  input queue first, with `0129` (48 rounds) and without (4): it hands its packet back twice.
+- A size change after STOP, through FFmpeg, 60 runs each with `0129` and 40 without: VP9 loses a
+  picture in 12 and in 12, HEVC in none and in 1, H.264 stops at the change in 8 and in 5. Old.
