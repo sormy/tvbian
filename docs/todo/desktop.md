@@ -150,8 +150,8 @@ The order to a desk worth announcing, each step done before the next:
       s, and the play stops for up to 4 s. Seen in `browser.py`'s HEVC 4K30 by MSE, 30 Mbit/s: all
       five layouts stall on the H313 and the 3518D, none on the M2 Plus with 4 GB; with
       `--mse-video-buffer-size-limit-mb=80` the clip plays whole on the 3518D (2026-12-24). A site
-      sends less a second and smaller pieces: none was seen to stall so. Next: our clip in closed
-      groups, so that the suite tests decoding; the higher limit costs RAM and is the owner's
+      sends less a second and smaller pieces: none was seen to stall so. In closed groups the clip
+      plays whole on the H313, five of five layouts. The higher limit costs RAM and is the owner's
       choice.
 - [ ] **A second video of the same size shows in Chromium** (Low): at 4K it stays blank while the
       first is on a plane (the 3518D, 2026-12-23).
