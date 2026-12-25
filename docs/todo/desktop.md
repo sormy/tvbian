@@ -488,8 +488,10 @@ decoder driver or in the VA driver.
       3840x2160 screen at 60 Hz, 26 to 38 of 60 are on screen, 50 to 54 decoded, by file and by MSE;
       HEVC and VP9, 8 and 10 bits, show 56 to 60, and on a 2256x1504 screen H.264 does too (6.1.172
       of the next release, 2026-12-25). It lies on its plane as linear NV12, where the others, and
-      mpv's H.264 without a drop, are in AFBC. No underrun. Next: H.264 in AFBC in Chromium too, the
-      VA driver's choice, and the same clips.
+      mpv's H.264 without a drop, are in AFBC. No underrun. The VA driver keeps it linear, as an
+      H.264 picture in AFBC once lay some lines low; HEVC has the same offset now and lies right.
+      Next: a driver without that rule, on 1920x1080 and 3840x2160, its lines by the writeback at
+      coded heights of 1080, 1088 and 2160 and with a cropped stream.
 - [ ] **YouTube 4K60 at 60 on the M2 Plus on a 4K screen and in a window** (High): full screen on a
       1920x1080 screen passes `youtube.py`, 57.5 to 59.1 of 60 (6.1.172, 2026-12-23), since Chromium
       leaves out what an opaque video hides (`chromium-gles2` 15) and labwc shows the page's own
@@ -796,6 +798,16 @@ decodes video, and encodes a call's, in hardware on every family. What it still 
 
 ### Calls
 
+- [ ] **A call in Chromium stays on the box's encoder** (Low): 2 of 46 calls on the M2 Plus were
+      encoded by OpenH264, 1 of 6 on 2026-12-10, though the driver offers the encode (6.1.172 of the
+      next release, 2026-12-25). The earlier one began below 360p, where WebRTC goes to software by
+      its own rule, and stayed there; the two of today were not looked at for it. Next: the call's
+      first frame sizes, from `chrome://webrtc-internals`' statistics, in a call that falls back.
+- [ ] **A 720p30 call shows each picture it decodes on the RK3528** (Low): Chromium decodes 29.7 to
+      30.2 a second on the M2 Plus and shows 28.8 in the median, 23.9 at worst, so `browser.py`'s
+      call fails in 16 of 42 at its mark of 28.5 (2026-12-25). Pictures come in bursts, two in one
+      frame of the screen, by the suspicion of 2026-12-10. Next: their times at the decoder and at
+      the page, in one call.
 - [ ] **A camera in a call**: with `vivid` on the M20 as a camera (1280x720, GStreamer captures it),
       WebKit lists no device: its web process enumerates inside the sandbox, which binds
       `/dev/video*` but not `/sys/class` or `/run/udev`, so GStreamer's V4L2 provider finds none.
