@@ -2159,3 +2159,28 @@ on:
   most of the time.
 - Taking the pointer's condition out of `patches/labwc/0006` alone did nothing earlier because this
   layer was still there.
+
+## 2026-12-25 — something new over a film alone on a 4K screen
+
+6.18.71 `0+local`, 3840x2160 at 60 Hz by a synthetic EDID, a grey 4K60 HEVC film full screen in mpv,
+the only plane on. Hidden: from the client's first buffer until the display's state shows a
+whole-screen plane over the film's. labwc 991e95a7, 50 trials each:
+
+| New thing                   | Hidden, median | Worst  | Film put above it |
+| --------------------------- | -------------- | ------ | ----------------- |
+| notification, layer overlay | 13 ms          | 50 ms  | 0                 |
+| window                      | 13 ms          | 212 ms | 1                 |
+| mpv's volume display        | 224 ms         | 461 ms | 1                 |
+
+- The film above: libliftoff's search has 16 ms (`WLR_DRM_LIBLIFTOFF_TIMEOUT_MS`), one test commit
+  took 12, "Deadline exceeded" left the film without a plane, and labwc's `take_refusal` put it over
+  the output. Seen in labwc's debug log with a labwc under test that takes the desktop's plane off
+  more often.
+- The volume display: the longest gap between labwc's atomic commits in the second after it, 12
+  trials: 226 ms median, 318 worst; Debian's labwc 0.8.3 with its own wlroots and libliftoff 665
+  and 986. labwc's CPU time in that second: 320 to 730 ms.
+- Wrong turn: the display's state cannot judge Debian's labwc, which puts no film on a plane and so
+  always reads as seen.
+- The layer Chromium keeps over a video (the entry "what keeps the desktop's plane on") is its cast
+  button, 48x48 at (8, 8), not an empty layer: `hide_media_controls_timer_`, 2.5 s, starts anew at
+  each `playing`.

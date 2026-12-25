@@ -179,12 +179,23 @@ The order to a desk worth announcing, each step done before the next:
       desktop plane takes the decoder from 83 HEVC pictures a second to 52, a 1920x1080 one scaled
       up by its plane to 76. Under mpv labwc takes the desktop's plane off; Chromium's page stays
       above its video, transparent. With the desktop's plane forced off, Chromium shows 53 to 59 in
-      all four formats. Two things keep that plane on: a transparent control layer Chromium lays
-      over every video, with `controls` or not, which goes after about 3 s but never with a 4K60
-      clip here; and the pointer, for which `patches/labwc/0006` keeps the composition. Without
-      both, by the page's style, HEVC shows 51 to 60 from the third second on, without one of them 4
-      to 24. Next: the pointer left on its own plane with the composition off; the control layer not
-      drawn for a video without `controls`; YouTube full screen.
+      all four formats. Small things on the page keep that plane on: YouTube's 40x40 watermark (27 a
+      second with it, 56 without, at 720 lines), Chromium's 48x48 cast button, which each new
+      `playing` event keeps in sight, and the pointer, for which `patches/labwc/0006` keeps the
+      composition. Without button and pointer HEVC shows 51 to 60 from the third second on, with
+      either of them 4 to 24. Next: the pointer left on its own plane with the composition off; of a
+      page at rest only the drawn part on a plane.
+- [ ] **What appears over a film is never put under it** (Low): on the H313 at 3840x2160, a film
+      alone on the screen in mpv, labwc showed the film above a new window or mpv's volume display
+      in 2 of 150 trials, the thing seen 0.2 and 0.5 s late (6.18.71, labwc 991e95a7, 2026-12-25).
+      As the desktop's plane returns, libliftoff has 16 ms to share out the planes; one test commit
+      took 12, the search was cut short, and labwc took the film without a plane for a refusal.
+      Next: no deadline for that one search.
+- [ ] **mpv's volume display at once on a 4K screen** (Medium): on the H313 at 3840x2160 labwc shows
+      nothing new for 226 ms after it appears, median of 12, 318 at worst; with Debian's labwc 665
+      and 986 (2026-12-25). mpv hands it over as a picture of the whole screen in ordinary memory,
+      which costs labwc 320 to 730 ms of CPU. Next: whether mpv can hand over the drawn part alone,
+      or a dmabuf.
 - [ ] **A stream of open groups plays through Chromium's buffer on a 2 GB box** (Low): there
       Chromium holds about 30 MB of a page's streamed video and refuses more. A refusal at a key
       frame of an open group loses the three pictures shown before it, at 30 a second a hole of 0.1
