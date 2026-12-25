@@ -67,13 +67,15 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       ms, others 15 wrong from the 112th on, once on the old VA driver too. Released 6.18.70 shows
       the page broken too (2026-12-23): at 10 s with no such line, right at 60 s with 7, so lost
       references don't explain it all. On 618g (2026-12-24) the clip gave 0 of 180 wrong in 5 of 5:
-      too few runs to rule out a 2-in-5 fault. Perhaps the same: on 6.18.71 with `0129`, Chromium
-      under Debian's labwc, 1 of 3 plays of the 4K60 test clip showed faint remains of earlier
-      lines, the same in two captures a second apart, 6.5 s into its first round, no seek, 301 of
-      380 pictures dropped, no kernel line (2026-12-25); not played so on 6.18.70. Picture:
-      `build/tmp/desktop/m20/blackfilm/pkg/zoom.png`. Unexplained. Next: that clip ten times under
-      each labwc on one boot, with the drops; a V4L2 client that holds CAPTURE buffers for a varying
-      time, its pictures against software's; then the page, and the clip to 20 runs.
+      too few runs to rule out a 2-in-5 fault. Unexplained. Next: the page on 618g, and the clip to
+      20 runs.
+- [ ] **VP9 4K60 in Chromium on the M20 moves on to its end**: in 1 of 3 plays of the test clip the
+      screen stood at picture 58, damaged, while the page counted from 106 to 380 pictures, past a
+      key frame; one line was added between the two captures, nothing erased (6.18.71 with `0129`,
+      under Debian's labwc, first round, no seek, no kernel line, 2026-12-25). Which layer stood is
+      not known. Next: ten plays under our labwc, then Debian's on 6.18.71 and 6.18.70, each capture
+      matched by program against the clip, some beside the film read back through a canvas; then a
+      V4L2 client that holds CAPTURE buffers for a varying time.
 - [ ] **A DRM writeback connector on the VPU's VDIN1 loopback**, so a stream captures the whole
       screen, video planes included, with no GPU copy, as the Rockchip and Allwinner boxes do. Next
       in line, the owner's call of 2026-12-23: every check of the M20's picture waits on it too,
