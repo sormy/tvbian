@@ -4427,3 +4427,22 @@ sha256 2a7512aa).
 | -------------------- | ------------ | ------------ |
 | `0a539797`, before   | 2.01 to 2.11 | 7.19 to 7.40 |
 | `7cf368db`, this one | 1.97 to 2.07 | 7.20 to 7.21 |
+
+## 2026-12-25 — meson64-next 7.3.11 with 0129, and the VA driver's crash
+
+- 7.3.11, decoder `f88256cb`, by kexec from 6.18.70, main's tree, `cma=768M`, `tvb-va-driver`
+  `350eda45`, FFmpeg `5baf8c68`, labwc `991e95a7`, Chromium `e4bf2931`. 20 loads of first pictures,
+  1200 right. `video.py`'s ahead and all 19 drain cases pass. The client that leaves a size change
+  unanswered, 20 rounds, and the one that leaves in mid-drain, 60, both VP9: no kernel line.
+  Chromium 1080p60 by V4L2: H.264, HEVC and VP9 10 of 10 layouts each, VP9 58.4 of 60 on average.
+- The VA suite there: 98 pass, 20 fail, where 2026-12-22 had 99 and 13. FFmpeg crashes, exit 139. On
+  6.18.71 with the release's driver and FFmpeg the same. By four drivers as files, same kernel, same
+  FFmpeg: `92cd2242` brought it, its parent passes. The table and the repair:
+  `docs/todo/va-driver.md`, "Pictures read after their session". It blocks the release.
+- That suite was not run on this box between 2026-12-22 and today, so neither the bundle's proof nor
+  the regression saw it.
+- One warning in it: VP9's start got no 28.7 MiB from CMA, `mm/page_alloc.c:5423`, with 600 MiB free
+  in one run (`docs/todo/amlogic.md`).
+- Chromium under Debian's labwc, six films with the bundle's `/etc/chromium.d/tvb-va-driver`: none
+  black. One of three plays of VP9 4K60 stood at one damaged picture while the page counted on
+  (`docs/todo/amlogic.md`, "VP9 4K60 in Chromium on the M20 moves on to its end").
