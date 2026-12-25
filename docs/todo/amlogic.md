@@ -105,6 +105,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **A 4K VP9 picture the decoder scales to 960x540 keeps its height**: in 1 of 60 sessions on
+      the M20 the whole picture sits in the top 135 rows, green below (each fourth row of the right
+      one), for the whole session. The released decoder does it as the next one does, with the same
+      bytes (6.18.71, 2026-12-25). Each session followed one closed in mid-decode. Cause unknown.
+      Next: the scaler's registers in a good and in a wrong session.
 - [ ] **VP9 decodes beside another codec's stream**: with an HEVC or H.264 session held open, VP9 by
       V4L2 gives no picture; beside a held VP9 one H.264 and 10-bit HEVC give none, 8-bit HEVC is
       right; HEVC and H.264 beside each other are right (the M20, `video.py`'s `beside`, the same on
