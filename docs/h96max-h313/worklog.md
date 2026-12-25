@@ -1934,7 +1934,8 @@ of our own that feeds a 4K60 VP9 clip by MSE:
   switches.
 - By `--js-flags=--trace-gc`: 14 full collections in 78 s, each in V8's memory-saving mode, asked
   for by the old space's limit, each freeing 1.8 MB of 55. Marking was on for 48 % of the time, the
-  main thread stopped for 9 %, once for 0.86 s.
+  main thread stopped for 9 %, once for 0.86 s. This play ran with ambient mode off, which YouTube
+  had kept from an earlier one.
 - Not measured: the glow's cost in a window. With ambient mode turned off in the player's menu one
   play never moved, in the other Chromium stopped answering.
 - `perf`'s idle share says nothing of the load: it counts cycles, and an idle core has none.
