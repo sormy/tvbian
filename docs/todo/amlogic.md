@@ -959,8 +959,8 @@ Probes, modules for 6.18.71 in `build/tmp/desktop/m20-h264/nb/mod/`, sources in
 4. Suspect 3, the weakest, as such writes last microseconds: VP9 sessions killed in mid-play on
    `hevc-guard.ko`, which leaves a pattern in what a stop frees and looks at it once the block is
    off. It prints `PROBE:` lines: each write found, every 20th stop, and the longest wait for the
-   port. It does not cover reference pictures in scattered pages. `hevc-guardfix.ko` has the four
-   patches below and the same check.
+   port. It does not cover reference pictures in scattered pages. `hevc-guardfix.ko` has the first
+   four patches below and the same check.
 5. The same decode with the clock at a quarter rate: gone then, it is a matter of load or timing.
 
 The repairs, written as patches, not committed before a probe holds. They apply in this order behind
@@ -968,15 +968,34 @@ The repairs, written as patches, not committed before a probe holds. They apply 
 `patches.py` there make the sources and the patches anew. The modules hold a patch and those before
 it:
 
-| Patch  | Does as the vendor                                          | Module, in `nb/mod/`       |
-| ------ | ----------------------------------------------------------- | -------------------------- |
-| `0133` | suspect 1                                                   | `hevcorder.ko`, `ca586764` |
-| `0134` | suspect 2, for HEVC and VP9                                 | `hevc-port.ko`, `6af9f59f` |
-| `0135` | suspect 3                                                   | `hevc-stop.ko`, `5f40e893` |
-| `0136` | suspect 2 on VDEC1, reset at each H.264 job in the same way | `hevc-all.ko`, `c69edd42`  |
+| Patch  | Does as the vendor                                          | Module, in `nb/mod/`                                                            |
+| ------ | ----------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `0133` | suspect 1                                                   | `hevcorder.ko`, `ca586764`                                                      |
+| `0134` | suspect 2, for HEVC and VP9                                 | `hevc-port.ko`, `6af9f59f`                                                      |
+| `0135` | suspect 3                                                   | `hevc-stop.ko`, `5f40e893`                                                      |
+| `0136` | suspect 2 on VDEC1, reset at each H.264 job in the same way | none of its own                                                                 |
+| `0137` | not the vendor's: a killed client waits for the parser too  | `hevc-all.ko`, `d16afd5d`, all five; `hevc-wait.ko`, `beb0cabf`, this one alone |
 
 `hevcport.ko` and `hevcboth.ko` differ from `0134`: they count, and clear all of
 `HEVC_STREAM_CONTROL` where the patch stops the fetch alone.
+
+What `hevcport.ko` showed (2026-12-25): the port idle at each of 3600 resets, and the box hung all
+the same, so suspect 2 was not at work there. No warning came from a power-off's wait for the port
+either, which leaves suspect 1 the first.
+
+A start whose client is killed, by reading:
+
+- A failed start undoes itself: power, clock, port and memory, each once, under `hw_lock`. The next
+  start finds no block half on.
+- The CMA lines with `ret: -4` are the signal. Up to 4 MiB the kernel then takes other memory and
+  the start goes on; larger CAPTURE buffers fail, and `REQBUFS` returns the error before any start.
+- What does break off is the wait for the parser. VP9's frame that stops its search (`0097`, new in
+  6.18.71) and HEVC's packet written again are written from the client's own STREAMON. Killed, it
+  goes on at once and takes the frame for unwritten: the two lines at 234.39 s. `0137` repairs it.
+  The write itself lasts microseconds and the hang came 9 s later, so it is the weaker suspect.
+- A stop before the first interrupt skips the wait for a quiet decoder, as there is no interrupt to
+  count from. It stops the firmware, waits for its DMA, closes the port and powers off as any other.
+- No leak shows in the log's CMA counts: what is taken fits one 4K session each time.
 
 The power order of the other blocks, against the vendor's: VDEC1 right since `0083`, for every codec
 on it, and the H.264 encoder (HCodec) right. The HEVC encoder (WAVE420L) is right at each start and
