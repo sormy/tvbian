@@ -1380,11 +1380,13 @@ video plane alone reads, can reach Chromium by two ways:
   the client's order, as meson-vdec does since `0106` to `0116`, that takes VP9 with few CAPTURE
   buffers queued (`amlogic.md`), and a session with CAPTURE set up before its first packet.
 - A linear picture decoded in place saves the copy alone, not the memory traffic.
-- The kernel is ready for lending as far as seen: CAPTURE takes `AMF8` or `AMFA` before the first
-  packet, and the decoder goes on without a size event; HEVC gave 120 of 120 pictures in 8 and 10
-  bits, 1080p and 2160p, one buffer lent a packet (6.18.71, 2026-12-25). VP9 needs its buffers three
-  packets ahead, or its reserve of three repaired (`amlogic.md`). Next: each picture in the buffer
-  lent for it, its compressed bytes those of an ordinary session.
+- The kernel is ready for lending (6.18.71, HEVC and VP9, 8 and 10 bits, 1080p and 2160p,
+  2026-12-25): CAPTURE takes `AMF8` or `AMFA` before the first packet, and the decoder goes on
+  without a size event. With one buffer lent a packet, in an order of the client's own, 120 of 120
+  pictures each landed in the buffer lent for them. The compressed pictures are an ordinary
+  session's to the byte, but for the addresses of their own pages.
+- VP9 needs its buffers three packets ahead, or its reserve of three repaired (`amlogic.md`), and
+  either codec a spare one at a drain, for the empty buffer with LAST.
 - What both ways need outside, three small changes, each beside the one for Arm's AFBC:
   - Mesa `0004`: lima imports `DRM_FORMAT_MOD_AMLOGIC_FBC` in the scatter layout, for a plane alone;
     never the basic layout, which hangs the S905L3.
