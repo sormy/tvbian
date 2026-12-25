@@ -48,11 +48,10 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       | `chromium-gles2`         | `0bb14889`             | M20, still running; the others an older one |
       | kernel `rk35xx` 6.1.172  | `e39baa24`             | 3518D, M2 Plus                              |
       | kernel `meson64` 6.18.71 | open                   | open                                        |
-      | kernel `sunxi64` 6.18.71 | open                   | open                                        |
+      | kernel `sunxi64` 6.18.71 | `c0fe92d1` | H313 |
 
       The boxes are the 3518D, the M2 Plus, the H313 and the M20, whose verdict is not in yet.
-      `sunxi64` is built again with a repair of Cedrus, which refuses HEVC after VP9; the build before
-      it, of `b513c571`, ran on the H313. `meson64` waits for a repair of its decoder: of `22ccb063`,
+      `sunxi64` carries a repair of Cedrus, for streams that share the engine: the decode suites and 4K60 ran on it on the H313, `desktop.py`, `browser.py` and the half hour of plays on the build before it. `meson64` waits for a repair of its decoder: of `22ccb063`,
       VP9 1080p60 in Chromium shows 54.5 of 60 on the M20, and 58.4 with 6.18.70's `meson-vdec` in the
       same running kernel (2026-12-25), so one of `meson-codecs/0091` to `0125` costs it. The verdicts:
 
