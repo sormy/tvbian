@@ -134,7 +134,7 @@ CORRUPT_SECONDS = 3600
 
 # each phase's time on the box: its normal duration in the profile, about doubled
 PHASE_SECONDS = {"short": 240, "default": 300, "extended": 1200}
-COOLING_S = 300  # box.py's COOL_WAIT_S: the system step reads the idle temperature once cooled
+COOLING_S = 900  # box.py's COOL_WAIT_S: the system step reads the idle temperature once cooled
 PROFILES = ("short", "default", "extended")
 # each profile's scope within a test: how long, how many, how much of a sample
 REBOOTS = {"short": 1, "default": 2, "extended": 5}

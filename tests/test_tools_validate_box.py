@@ -294,10 +294,11 @@ class CryptoBenchTest(unittest.TestCase):
     ]
 
     def test_the_idle_temperature_is_read_once_it_stops_falling(self) -> None:
+        most = box.COOL_WAIT_S // box.COOL_SAMPLE_S  # the readings a box still cooling gets
         for readings, expected in (
             ([53.3, 51.6, 49.9, 48.1, 48.1, 48.1, 48.1, 48.1, 48.1, 48.1], (48.1, 90)),
             ([44.4] * 8, (44.4, 60)),
-            ([60.0 - n for n in range(40)], (30.0, 300)),
+            ([200.0 - n for n in range(200)], (200.0 - most, box.COOL_WAIT_S)),
         ):
             with self.subTest(first=readings[0]):
                 temps = iter(readings)

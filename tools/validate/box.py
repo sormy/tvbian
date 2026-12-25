@@ -101,7 +101,7 @@ DISPLAY_MANAGERS = ("greetd.service", "gdm.service", "lightdm.service", "sddm.se
 STARTUP_WAIT_S = 300  # how long the system step waits for systemd's startup to finish
 COOL_SAMPLE_S = 10  # how often the idle temperature is read while the box cools
 COOL_STEADY_S = 60  # the idle temperature counts once this long passes with no lower reading
-COOL_WAIT_S = 300  # the longest the box is given to cool from the step before
+COOL_WAIT_S = 900  # the longest the box is given to cool from the step before
 LOAD_SAMPLE_S = 5  # how often the load check reads the clock and the heat
 # the DDR controller's devfreq, as each kernel names it
 DDR_DEVFREQ = ("dmc", "memory-controller")
