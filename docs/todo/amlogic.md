@@ -97,18 +97,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 - [ ] **An HEVC session starts however scattered the memory is**: its work area, 28.7 MiB in one
       piece, was refused once (`-ENOMEM`, 6.18.71, 2026-12-24) in some hours of Chromium plays, each
-      loop or seek a new session, though CMA had 159502 pages free in one range. An HEVC 1080p60
-      play of that time has 1100 pictures and 2401 interrupts in 30 s, as if it stood still after
-      19, where its clip loops; the log is to confirm it is that play. Next: a module that refuses
-      the area on demand, in a looped play; then sessions opened and closed while Chromium holds its
-      4K pictures; then the motion vectors, 27 of those MiB, in one small buffer a picture.
-- [ ] **Chromium goes on after meson-vdec gives a session up**: by reading (156.0.8078.129,
-      2026-12-24), the picture stands until the user seeks. The driver allocates in the session's
-      first job, past STREAMON, and `amvdec_abort()` then fails both queues. Chromium's V4L2 decoder
-      ignores the poll's `POLLERR` and leaves its waiting packets unanswered, so `chromium-gles2`'s
-      restart after a decode error never starts. Any other abort ends alike. Next: seen with the
-      module above; then the area allocated at STREAMON, which can return the error, and `POLLERR`
-      made a decode error in Chromium, for its upstream too.
+      loop or seek a new session, though CMA had 159502 pages free in one range. The play of that
+      time stood still, by its counts; Chromium now selects its decoder anew after a refusal
+      (`chromium-gles2` 18). Next: reproduced by sessions opened and closed while Chromium holds its
+      4K pictures; then the motion vectors, 27 of those MiB, in one small buffer a picture, for HEVC
+      and VP9.
 
 ## Medium
 

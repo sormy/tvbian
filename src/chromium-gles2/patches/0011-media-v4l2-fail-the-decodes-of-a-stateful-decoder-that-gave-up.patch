@@ -1,0 +1,131 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 24 Dec 2026 22:30:00 -0500
+Subject: [PATCH] media: v4l2: fail the decodes of a stateful decoder that gave up
+
+A driver that gives a stream up, for want of memory or after a hang, puts
+both queues in error. poll() then answers POLLERR and nothing else, which
+V4L2StatefulVideoDecoder ignores: it waits no more, the packets still
+waiting are never answered, and the video stands still for good.
+
+Dequeue after POLLERR and POLLHUP too, before the first configuration
+event as well. If that fails, run every waiting callback with
+kPlatformDecodeFailure, so that a new decoder is selected. Stop polling
+when no buffer is queued: poll() answers that with POLLERR, too.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/media/gpu/v4l2/v4l2_stateful_video_decoder.cc b/media/gpu/v4l2/v4l2_stateful_video_decoder.cc
+index e6606bf..b712a12 100644
+--- a/media/gpu/v4l2/v4l2_stateful_video_decoder.cc
++++ b/media/gpu/v4l2/v4l2_stateful_video_decoder.cc
+@@ -80,11 +80,13 @@ void WaitOnceForEvents(int device_fd,
+   const auto events_from_device = pollfds[0].revents;
+   const auto other_events = pollfds[1].revents;
+   // At least Qualcomm Venus likes to bundle events.
+-  const auto pollin_or_pollpri_event = events_from_device & (POLLIN | POLLPRI);
+-  if (pollin_or_pollpri_event) {
++  // POLLERR alone tells that a driver gave the stream up, or that no buffer is
++  // queued: only dequeueing tells which.
++  constexpr auto kDequeueEvents = POLLIN | POLLERR | POLLHUP;
++  if (events_from_device & (kDequeueEvents | POLLPRI)) {
+     // "POLLIN There is data to read."
+     //  https://man7.org/linux/man-pages/man2/poll.2.html
+-    if (events_from_device & POLLIN) {
++    if (events_from_device & kDequeueEvents) {
+       std::move(dequeue_callback).Run();
+     }
+     // "If an event occurred (see ioctl VIDIOC_DQEVENT) then POLLPRI will be set
+@@ -919,7 +921,15 @@ void V4L2StatefulVideoDecoder::RearmCAPTUREQueueMonitoring() {
+ 
+ void V4L2StatefulVideoDecoder::TryAndDequeueCAPTUREQueueBuffers() {
+   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+-  DCHECK(CAPTURE_queue_) << "|CAPTURE_queue_| must be created at this point";
++
++  if (!TryAndEnqueueOUTPUTQueueBuffers()) {
++    return;
++  }
++  if (!CAPTURE_queue_) {
++    // The driver may give the stream up before its first configuration event.
++    RearmMonitoringWhileQueued();
++    return;
++  }
+ 
+   const v4l2_memory queue_type = CAPTURE_queue_->GetMemoryType();
+   DCHECK(queue_type == V4L2_MEMORY_MMAP || queue_type == V4L2_MEMORY_DMABUF);
+@@ -1035,16 +1045,41 @@ void V4L2StatefulVideoDecoder::TryAndDequeueCAPTUREQueueBuffers() {
+       }
+     }
+   }
+-  LOG_IF(ERROR, !success) << "Failed dequeueing from |CAPTURE_queue_|";
++  if (!success) {
++    LOG(ERROR) << "Failed dequeueing from |CAPTURE_queue_|";
++    FailPendingDecodes();
++    return;
++  }
+   // Not an error if |dequeued_buffer| is empty, it's just an empty queue.
+ 
+   // There might be available resources for |CAPTURE_queue_| from previous
+   // cycles; try and make them available for the driver.
+   TryAndEnqueueCAPTUREQueueBuffers();
+ 
+-  TryAndEnqueueOUTPUTQueueBuffers();
++  if (TryAndEnqueueOUTPUTQueueBuffers()) {
++    RearmMonitoringWhileQueued();
++  }
++}
+ 
+-  RearmCAPTUREQueueMonitoring();
++void V4L2StatefulVideoDecoder::RearmMonitoringWhileQueued() {
++  // With no buffer queued poll() returns POLLERR at once, again and again.
++  if (OUTPUT_queue_->QueuedBuffersCount() ||
++      (CAPTURE_queue_ && CAPTURE_queue_->QueuedBuffersCount())) {
++    RearmCAPTUREQueueMonitoring();
++  }
++}
++
++void V4L2StatefulVideoDecoder::FailPendingDecodes() {
++  if (flush_cb_) {
++    std::move(flush_cb_).Run(DecoderStatus::Codes::kPlatformDecodeFailure);
++  }
++  while (!decoder_buffer_and_callbacks_.empty()) {
++    auto media_decode_cb =
++        std::move(decoder_buffer_and_callbacks_.front().second);
++    decoder_buffer_and_callbacks_.pop();
++    std::move(media_decode_cb)
++        .Run(DecoderStatus::Codes::kPlatformDecodeFailure);
++  }
+ }
+ 
+ void V4L2StatefulVideoDecoder::TryAndEnqueueCAPTUREQueueBuffers() {
+@@ -1123,6 +1158,7 @@ bool V4L2StatefulVideoDecoder::TryAndEnqueueOUTPUTQueueBuffers() {
+   // First try to recover some free slots in |OUTPUT_queue_|.
+   if (!DrainOUTPUTQueue()) {
+     PLOG(ERROR) << "Failed to drain resources from |OUTPUT_queue_|.";
++    FailPendingDecodes();
+     return false;
+   }
+ 
+diff --git a/media/gpu/v4l2/v4l2_stateful_video_decoder.h b/media/gpu/v4l2/v4l2_stateful_video_decoder.h
+index b0e85f0..1c0807e 100644
+--- a/media/gpu/v4l2/v4l2_stateful_video_decoder.h
++++ b/media/gpu/v4l2/v4l2_stateful_video_decoder.h
+@@ -104,6 +104,8 @@ class MEDIA_GPU_EXPORT V4L2StatefulVideoDecoder : public VideoDecoderMixin {
+   // callbacks pointing to TryAndDequeueCAPTUREQueueBuffers() (for data
+   // available) and InitializeCAPTUREQueue() (for re/configuration events).
+   void RearmCAPTUREQueueMonitoring();
++  // As above, unless no buffer is queued: poll() then fails at once.
++  void RearmMonitoringWhileQueued();
+   // Dequeues all the available |CAPTURE_queue_| buffers and sends their
+   // associated VideoFrames to |output_cb_|. If all goes well, it will
+   // RearmCAPTUREQueueMonitoring().
+@@ -124,6 +126,9 @@ class MEDIA_GPU_EXPORT V4L2StatefulVideoDecoder : public VideoDecoderMixin {
+   // in |OUTPUT_queue_|, Run()nning their respective DecodeCBs. Returns false if
+   // any enqueueing operation's ioctl fails, true otherwise.
+   bool TryAndEnqueueOUTPUTQueueBuffers();
++  // The driver gave the stream up: Run()s |flush_cb_| and all waiting DecodeCBs
++  // with an error, so that |client_| selects another decoder.
++  void FailPendingDecodes();
+ 
+   // Prints a VLOG with the state of |OUTPUT_queue| and |CAPTURE_queue_| for
+   // debugging, preceded with |from_here|s function name. Also TRACEs the

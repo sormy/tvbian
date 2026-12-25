@@ -1332,3 +1332,18 @@ jobs from the kernel's own events.
   10 bits, on the same module. 80 seeks, 40 each in open and closed groups, end on the right
   picture, 316 and 313 ms median: each opens a new session, so each meets the fault anew.
 - The rate those plays reached is not known: the runs were disturbed (`docs/todo/desktop.md`).
+
+## 2026-12-25 — A video stood still for good once its V4L2 decoder gave up
+
+- An HEVC 1080p60 play on the M20 gave 1100 pictures in 30 s and stopped near its clip's loop, about
+  when meson-vdec was refused the memory for a new session.
+- Reproduced with a meson-vdec that refuses it on demand, a 10 s clip with sound, looped: at the
+  loop picture, sound and clock stand for 30 s, with no error event, until a seek. By VA the session
+  outlives the loop, so nothing was refused.
+- By source, 156.0.8078.129: the driver puts both queues in error, `poll()` answers `POLLERR` alone,
+  and `WaitOnceForEvents` ignores it.
+- Patch 18 makes it a decode error, and 12 selects a new decoder: the clip goes on in the same
+  second, refused once or twice in a row.
+- Beside the binary without it, on the M20 by V4L2: H.264, HEVC and VP9 1080p60 show 55.4, 55.9 and
+  53.5 a second against 55.8, 55.7 and 51.6, on the same CPU. 40 of 40 seeks right in open groups of
+  H.264 and of HEVC. In a pause the GPU process takes 0.2 % of a core.

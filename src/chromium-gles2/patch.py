@@ -38,6 +38,9 @@ found exactly once, or nothing is written.
 17. DirectRenderer::DrawFrame draws every helper pass, then skips the root pass, their reader, if it has no damage, as
    beside a video on a plane: the passes pile up in the GPU driver's open job. Skip them with it; one that changed is
    drawn whole when it is next read.
+18. A V4L2 decoder that gives its session up fails both queues, and poll() answers POLLERR alone, which
+   V4L2StatefulVideoDecoder ignores: the video stands still. Look at the queues then too, and fail a decode still
+   waiting, or the next, so that 12 selects a new decoder.
 """
 
 import mmap
@@ -166,6 +169,66 @@ INPUT_BUFFERS_REORDERING = 8
 LOG_FILE_REGISTER = 1  # a log line's source file, its second argument
 BLOCK_REACH = 12  # words from a block's start to its log line, and from there to its status
 R_AARCH64_RELATIVE = 1027
+# V4L2StatefulVideoDecoder::TryAndEnqueueOUTPUTQueueBuffers, x21 its decoder: the oldest waiting packet
+# taken, x20 its buffer and x28 its callback; and a callback run with a failure once QBUF fails
+CMP_W8_2, POLLIN_OR_POLLPRI = 0x7100091F, 0x720006DF  # tst w22, #3
+ANY_WAITING = [
+    (0xFFC003FF, 0xF94002A8),  # ldr x8, [x21, #the deque's begin]
+    (0xFFC003FF, 0xF94002A9),  # ldr x9, [x21, #its end]
+    (0xFFFFFFFF, CMP_X8_X9),
+    (0xFF00001F, 0x54000000),  # b.eq
+]
+NO_WRITABLE_BUFFER = (0xFFC07FFF, 0xA9007FFF)  # stp xzr, xzr, [sp, #]
+KEEP_FLUSH_CALLBACK = (0xFFC003FF, 0xF90002BC)  # str x28, [x21, #flush_cb_]
+MOV_W1_PLATFORM_DECODE_FAILURE = 0x52800CE1
+MOV_W19_WZR, MOV_X20_XZR, ADD_X1_X20_8 = 0x2A1F03F3, 0xAA1F03F4, 0x91002281
+CBZ_X20, CBZ_X28, LDR_X28_X21, STR_XZR_X21 = 0xB4000014, 0xB400001C, 0xF94002BC, 0xF90002BF
+RELEASE_WRITABLE = [(LDRB_W8_X19_MASK, 0x394003E8), (0xFFFFFFFF, CMP_W8_1)]
+# TryAndDequeueCAPTUREQueueBuffers' start, and its end
+CAPTURE_READ = [
+    (0xFFC003FF, 0xF9400009),  # ldr x9, [x0, #CAPTURE_queue_]
+    (0xFFFFFFFF, 0x91001108),  # add x8, x8, #4
+    (0xFFFFFFFF, 0xAA0003F3),  # mov x19, x0
+    (0xFFFFFFFF, 0xB9400929),  # ldr w9, [x9, #memory_]
+]
+CAPTURE_LOG = [
+    (0xFFC003FF, 0xB94002A8),  # ldr w8, [x21, #the log level]
+    (0xFFFFFFFF, CMP_W8_2),
+    (0xFF00001F, 0x5400000C),  # b.gt
+    (0xFFF8001F, 0x3700001C),  # tbnz w28, #0: DequeueBuffer() succeeded
+]
+MOV_X20_X27, CBZ_X9 = 0xAA1B03F4, 0xB4000009
+CAPTURE_END = [
+    (0xFFFFFFFF, MOV_X0_X19),
+    (0xFC000000, 0x94000000),  # bl TryAndEnqueueOUTPUTQueueBuffers
+    (0xFFFFFFFF, MOV_X0_X19),
+    (0xFC000000, 0x94000000),  # bl RearmCAPTUREQueueMonitoring
+    (0xFFFFFFFF, MOV_X20_X27),
+    (0xFF00001F, CBZ_X20),
+]
+# has_pending_OUTPUT_queue_work: V4L2Queue::QueuedBuffersCount(), then flush_cb_
+QUEUED_COUNT = [
+    (0xFFC003FF, 0xF9400269),  # ldr x9, [x19, #OUTPUT_queue_]
+    (0xFFC003FF, 0xF9400128),  # ldr x8, [x9, #]
+    (0xFFFFFFFF, 0xB100051F),  # cmn x8, #1
+    (0xFFFFFFFF, 0x54000041),  # b.ne .+8
+    (0xFFC003FF, 0xF9400128),
+    (0xFF00001F, 0xB5000008),  # cbnz x8
+]
+LDR_X9_X19, LDR_W9_X9_MEMORY, ADD_X8_4 = 0xF9400269, 0xB9400929, 0x91001108
+# WaitOnceForEvents: w22 the poll's answer for the device
+POLL_ANSWERED = [
+    (0xFFFFFFFF, POLLIN_OR_POLLPRI),
+    (0xFF00001F, 0x54000000),
+    (0xFFF8001F, 0x36000016),  # tbz w22, #0
+]
+TST_ANY_ANSWER = 0x7201EADF  # tst w22, #0xbb: POLLIN, POLLPRI, POLLERR, POLLHUP, POLLNVAL
+TST_TO_READ = 0x7201E6DF  # tst w22, #0x99: POLLIN, POLLERR, POLLHUP
+NOTHING_ANSWERED = [
+    (0xFFFFFFFF, 0x721D091F),  # tst w8, #0x38
+    (0xFF00001F, 0x54000000),
+    (0xFFFFFFFF, 0xC8DFFEE0),  # ldar x0, [x23]: VLOG's module
+]
 EQ, MI, HI, LT, GT = 0x0, 0x4, 0x8, 0xB, 0xC
 B_REACH, B_COND_REACH = 1 << 27, 1 << 20
 FUNCTION_SEARCH_LIMIT = 4096
@@ -467,6 +530,12 @@ def lay_out(code: Code, rooms: list[range], labels: dict[str, int]) -> dict[int,
     for pc, item in placed:
         words[pc] = item if isinstance(item, int) else branch_to(pc, labels[item[1]], item[0])
     return words
+
+
+def label_pcs(code: Code, room: range) -> dict[str, int]:
+    """Where lay_out puts the code's labels in one room."""
+    before = [i - sum(isinstance(c, str) for c in code[:i]) for i in range(len(code))]
+    return {item: room[at] for item, at in zip(code, before) if isinstance(item, str)}
 
 
 def section(elf: ELFFile, name: str) -> Section:
@@ -1026,6 +1095,209 @@ def reordering_inputs(binary: Binary) -> Patches:
     site = only(sites, "V4L2StatefulVideoDecoder::Initialize's input buffers")
     word = binary.word(site)
     return {site: (word, word & ~(0xFFFF << 5) | INPUT_BUFFERS_REORDERING << 5)}
+
+
+class LostDecoder:
+    """V4L2StatefulVideoDecoder hears of a decoder that gave its session up. Its log lines on the way
+    give their room."""
+
+    def __init__(self, binary: Binary) -> None:
+        self.binary = binary
+        self.enqueue = self.function("Error while queuing input |media_buffer|!")
+        self.dequeue = self.function("Failed dequeueing from |CAPTURE_queue_|")
+        self.wait = self.function("Poll()ing for events failed")
+
+    def function(self, log: str) -> int:
+        binary = self.binary
+        found = {binary.function_start(pc) for pc in binary.references(*binary.strings(log))}
+        return only(sorted(found), f"the function of {log!r}")
+
+    def within(self, function: int, pattern: list[tuple[int, int]]) -> list[int]:
+        end = function + 4 * FUNCTION_SEARCH_LIMIT
+        return [
+            pc
+            for pc in self.binary.matches(pattern)
+            if function <= pc < end and self.binary.function_start(pc) == function
+        ]
+
+    def one(self, function: int, pattern: list[tuple[int, int]], what: str) -> int:
+        return only(self.within(function, pattern), what)
+
+    def target(self, pc: int) -> int:
+        return branch_target(pc, self.binary.word(pc))
+
+    def given_up(self, room: range) -> range:
+        """A log line's block, entered at its start alone."""
+        pcs, targets = self.binary.branch_pcs, self.binary.branch_targets
+        into = (targets > room.start) & (targets < room.stop)
+        if np.any(into & ~((pcs >= room.start) & (pcs < room.stop))):
+            fail(f"a branch lands in the log line at {room.start:#x}")
+        return room
+
+    def failed_input(self) -> dict[int, int]:
+        """A failed DQBUF of OUTPUT fails the flush, or else the oldest packet still waiting, by the
+        way a failed QBUF takes."""
+        binary, function = self.binary, self.enqueue
+        word = binary.word
+        drained = find(binary, function, LABEL_REACH, 0xFFF8001F, 0x36000000, "drained input")
+        log = self.target(drained)
+        given_up = find(binary, log, LABEL_REACH, 0xFFFFFFFF, MOV_W19_WZR, "end of the log")
+        given_up = find(binary, given_up + 4, LABEL_REACH, 0xFFFFFFFF, MOV_W19_WZR, "log's end")
+        room = self.given_up(range(log, given_up + 8, 4))
+        writable = word(find(binary, drained, LABEL_REACH, *NO_WRITABLE_BUFFER, "writable buffer"))
+        _, take = self.within(function, ANY_WAITING)[:2]
+        taken = find(binary, take, 2 * LABEL_REACH, 0xFF00001F, CBZ_X20, "packet taken")
+        flush = immediate(word(self.one(function, [KEEP_FLUSH_CALLBACK], "flush_cb_")))
+        status = self.one(
+            function, [(0xFFFFFFFF, MOV_W1_PLATFORM_DECODE_FAILURE)], "platform decode failure"
+        )
+        failing = only(
+            sorted(
+                {
+                    self.target(pc)
+                    for pc in self.within(function, [(0xFF00001F, 0x5400000C)])
+                    if status - 4 * BLOCK_REACH <= self.target(pc) < status
+                }
+            ),
+            "failed QBUF",
+        )
+        ended = self.one(
+            function,
+            [(0xFFFFFFFF, MOV_W19_WZR), (0xFFFFFFFF, ADD_X1_X20_8)],
+            "packet's release",
+        )
+        release = find(binary, ended, LABEL_REACH, *RELEASE_WRITABLE[0], "writable's release")
+        code: Code = [
+            writable,
+            LDR_X28_X21 | flush << 10,
+            (CBZ_X28, "waiting"),
+            STR_XZR_X21 | flush << 10,
+            MOV_X20_XZR,
+            (B, "failing"),
+            "waiting",
+            *(word(take + 4 * i) for i in range(3)),
+            (0x54000001, "take"),  # b.ne
+            MOV_W19_WZR,
+            (B, "exit"),
+            "taken",
+            word(release),  # no writable buffer: from here
+            (TBZ_W8_BIT0, "failing"),
+            (CBZ_X20, "no packet"),
+            (B, "queue"),
+            "ended",
+            MOV_W19_WZR,
+            (CBZ_X20, "release"),
+            (B, "packet's release"),
+        ]
+        labels = {
+            "failing": failing,
+            "take": take,
+            "exit": self.target(given_up + 4),
+            "no packet": self.target(taken),
+            "queue": taken + 4,
+            "release": release,
+            "packet's release": ended + 4,
+        }
+        words = lay_out(code, [room], labels)
+        at = label_pcs(code, room)
+        return words | {taken: b(taken, at["taken"]), ended: b(ended, at["ended"])}
+
+    def failed_poll(self) -> dict[int, int]:
+        """Any answer for the device is acted on: an error as if there were a picture to read."""
+        binary, function = self.binary, self.wait
+        answered = self.one(function, POLL_ANSWERED, "poll's answer")
+        nothing = self.one(function, NOTHING_ANSWERED, "poll's other answers") + 8
+        done = find(binary, nothing, BLOCK_REACH, 0xFF00001F, 0x5400000B, "VLOG's level")
+        code: Code = [
+            (B, "done"),
+            "read",
+            TST_TO_READ,
+            (0x54000000, "no picture"),  # b.eq
+            (B, "picture"),
+        ]
+        labels = {
+            "done": self.target(done),
+            "no picture": self.target(answered + 8),
+            "picture": answered + 12,
+        }
+        room = self.given_up(range(nothing, done, 4))
+        read = label_pcs(code, room)["read"]
+        return lay_out(code, [room], labels) | {
+            answered: TST_ANY_ANSWER,
+            answered + 8: b(answered + 8, read),
+        }
+
+    def failed_output(self) -> dict[int, int]:
+        """The input first: once it failed there is nothing more to do. CAPTURE may not exist yet. A
+        failed CAPTURE ends a flush. The poll goes on only while a buffer is queued: with none it
+        answers POLLERR at once."""
+        binary, function = self.binary, self.dequeue
+        word = binary.word
+        read = self.one(function, CAPTURE_READ, "CAPTURE's memory")
+        log = self.one(function, CAPTURE_LOG, "CAPTURE's log")
+        end = self.one(function, CAPTURE_END, "CAPTURE's end")
+        count = self.one(function, QUEUED_COUNT, "OUTPUT's count")
+        flush = find(binary, count + 24, 2, 0xFFC003FF, LDR_X8_X19, "flush_cb_")
+        capture = immediate(word(read))
+        client = immediate(word(find(binary, function, LABEL_REACH, 0xFFC003FF, 0xF9400008, "")))
+        rearm = self.target(end + 12)
+        if self.target(end + 4) != self.enqueue or self.target(log + 8) > end:
+            fail("CAPTURE's end has another shape")
+        code: Code = [
+            (0x3700001C, "read"),  # tbnz w28, #0
+            MOV_X0_X19,
+            (0x94000000, "enqueue"),
+            MOV_X20_X27,
+            (B, "flush"),
+            "start",
+            (0x94000000, "enqueue"),
+            (TBZ_W0_BIT0, "exit"),
+            LDR_X9_X19 | capture << 10,
+            (CBZ_X9, "no capture"),
+            LDR_X8_X19 | client << 10,
+            ADD_X8_4,
+            LDR_W9_X9_MEMORY,
+            (B, "started"),
+            "no capture",
+            word(count),
+            *(word(count + 4 * i) for i in range(1, 5)),
+            (CBZ_X8, "exit"),
+            MOV_X0_X19,
+            (0x94000000, "rearm"),
+            (B, "exit"),
+            "end",
+            (TBZ_W0_BIT0, "ended"),
+            word(count),
+            *(word(count + 4 * i) for i in range(1, 5)),
+            (CBNZ_X8, "go on"),
+            LDR_X9_X19 | capture << 10,
+            *(word(count + 4 * i) for i in range(1, 5)),
+            (CBZ_X8, "ended"),
+            "go on",
+            MOV_X0_X19,
+            (B, "poll"),
+        ]
+        labels = {
+            "read": self.target(log + 8),
+            "enqueue": self.enqueue,
+            "flush": flush,
+            "exit": self.target(end + 20),
+            "started": read + 16,
+            "rearm": rearm,
+            "ended": end + 16,
+            "poll": end + 12,
+        }
+        room = self.given_up(range(log, labels["read"], 4))
+        at = label_pcs(code, room)
+        return lay_out(code, [room], labels) | {
+            read + 12: b(read + 12, at["start"]),
+            end + 8: b(end + 8, at["end"]),
+        }
+
+    def patches(self) -> Patches:
+        words = self.failed_input() | self.failed_poll() | self.failed_output()
+        old = {pc: self.binary.word(pc) for pc in words}
+        return {pc: (old[pc], word) for pc, word in words.items() if old[pc] != word}
 
 
 def immediate(word: int) -> int:
@@ -1829,6 +2101,7 @@ def main(source: str, destination: str) -> None:
         | keep_composited_videos(binary)
         | render_muted_audio(binary)
         | stateful_hevc(binary)
+        | LostDecoder(binary).patches()
         | restart
         | reuse_frames_as_allocated(binary)
         | hidden.patches(binary, hidden_cave)

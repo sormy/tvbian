@@ -1,7 +1,7 @@
 # Chromium on GLES 2, video on Wayland overlays
 
 Debian's arm64 Chromium draws in software on a GLES 2 GPU such as the Mali-450 (`lima`), and puts no
-video on a hardware plane. `patch.py` rewrites a copy of the binary in sixteen places, rather than
+video on a hardware plane. `patch.py` rewrites a copy of the binary in eighteen places, rather than
 rebuilding Chromium: a build with Debian's profile-guided optimisation takes hours on a large
 machine, compute a small distribution cannot spend on each upgrade, and without it the binary loses
 that optimisation. Patching keeps Debian's build, its optimisation and its security updates, and
@@ -110,12 +110,18 @@ takes seconds on the box.
     marked never drawn, and `ComputeScissorRectForRenderPass` has it drawn whole when it is next
     read. With a copy request, a screenshot's, or a cached pass in the frame, all are drawn as
     before.
+18. **A video goes on after its V4L2 decoder gave up.** A driver that aborts a session, for want of
+    memory or after a hang, puts both queues in error, and `poll()` answers `POLLERR` alone.
+    `V4L2StatefulVideoDecoder` ignores that, so the video stands still for good. It now looks at the
+    queues then too. Where a buffer cannot be dequeued it fails the end of stream it waits for, or
+    else the oldest packet still waiting, or else the next to come, and 12 selects a new decoder. It
+    polls only while a buffer is queued, as `poll()` answers `POLLERR` at once with none.
 
 Each binary patch has its source form in `patches/`, against Chromium's tree at the release
 `patch.py` targets: `0001` is patch 3's, the form sent upstream; `0002` is patch 8's, `0003` patch
 9's, `0004` patch 11's, `0005` patch 12's, `0006` patch 13's, `0007` patch 14's, `0008` patch 15's,
-`0009` patch 16's, `0010` patch 17's; the last six were never compiled. Patches 1, 2, 4 to 7 and 10
-have none yet.
+`0009` patch 16's, `0010` patch 17's, `0011` patch 18's; the last seven were never compiled. Patches
+1, 2, 4 to 7 and 10 have none yet.
 
 ## Use
 
@@ -165,6 +171,7 @@ Each site is found from anchors that survive a rebuild:
 | 15    | the loop's seven words from a layer's target to its tracker; `OcclusionTracker`'s own test |
 | 17    | `DirectRenderer::DrawFrame`'s trace event; its loop's 21 words; its two pixel histograms   |
 | 12    | the log `decode error!` of the video stream; the 6-word save of a frame beside `Decode()`  |
+| 18    | three logs of `V4L2StatefulVideoDecoder`; in each function its queues' own words           |
 | 16    | the trace event `PlatformVideoFramePool::OnFrameReleased`; its caller's 14-word test       |
 
 Struct offsets (the clip, the display rect) are read from the function's own loads. Patch 3's cave
@@ -172,7 +179,8 @@ goes in the longest run of zero words in `.text`, the alignment before V8's embe
 branch is found to land in it, and patch 15's after it, which its site is too far from to branch to:
 the three zero words between two functions nearer by jump on. The `brk #0; hlt #0` runs that look
 like padding elsewhere are the targets of failed `CHECK`s. Patch 17 needs no cave: it takes the
-place of two histograms in `DrawFrame`, of the pixels it drew.
+place of two histograms in `DrawFrame`, of the pixels it drew. Nor does 18: it takes that of the log
+lines of the failures it handles.
 
 | Debian build               | Result                                               |
 | -------------------------- | ---------------------------------------------------- |
