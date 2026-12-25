@@ -1350,5 +1350,17 @@ video plane alone reads, can reach Chromium by two ways:
   the client's order, as meson-vdec does since `0106` to `0116`, and a session with CAPTURE set up
   before its first packet.
 - A linear picture decoded in place saves the copy alone, not the memory traffic.
+- The kernel looks ready for lending: CAPTURE takes `AMF8` or `AMFA` at the coded size before the
+  first packet, and where the stream then has that size and depth, and buffers enough for its
+  references, `amvdec_src_change()` decodes on without an event. Next: this shown on the M20, HEVC
+  and VP9 in 8 and 10 bits: each picture in the buffer lent for it, its compressed bytes those of an
+  ordinary session.
+- What both ways need outside, three small changes, each beside the one for Arm's AFBC:
+  - Mesa `0004`: lima imports `DRM_FORMAT_MOD_AMLOGIC_FBC` in the scatter layout, for a plane alone;
+    never the basic layout, which hangs the S905L3.
+  - Mesa `0009`: P010 in it as well, asked for by that modifier.
+  - wlroots `0006`: NV12 with it taken as `YUV420_8BIT`, P010 as `YUV420_10BIT`.
+- Mesa `0007`, which tells the decoder that its picture is drawn, then works as it is, and labwc
+  knows the layout already, for mpv.
 - `AMF8` and `AMFA` are ours. Mainline has the display's modifier only; for a decoder it takes one
   format code a layout, as Qualcomm's `QC08C`.
