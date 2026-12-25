@@ -1222,3 +1222,37 @@ driver without its rule that keeps H.264 linear, built with the released MPP; no
   as before the 10-bit 4K60 at 160 px and the call fail.
 - `video.py --suite beside` passes, 24 of 24 with `rkmpp` and with `vaapi`. Its first run called all
   48 broken: it compared no picture where the engine hands out hardware frames, repaired since.
+
+## 2026-12-25: something new over a film alone on the screen, against the last release
+
+6.1.172 of the next release, a 4K60 HEVC film alone in full screen. The bundle's labwc `991e95a7`,
+and Debian's 0.8.3-1, which the last release ran, both on the bundle's wlroots and libliftoff.
+
+By the longest gap between labwc's atomic commits in the second after mpv's volume display, by
+`strace`, 30 each:
+
+| Screen    | Bundle, median and worst | Debian's, median and worst |
+| --------- | ------------------------ | -------------------------- |
+| 3840x2160 | 65, 133 ms               | 208, 458 ms                |
+| 1920x1080 | 26, 71 ms                | 53, 113 ms                 |
+
+By the display's planes, read from debugfs 82 times a second, the bundle: how long the new thing is
+hidden after its first frame in the client's Wayland log, and how often the film's plane goes above
+the desktop's:
+
+| Screen    | Film     | New over it            | Counted | Median | Worst  | Film above |
+| --------- | -------- | ---------------------- | ------- | ------ | ------ | ---------- |
+| 3840x2160 | mpv      | the volume display     | 50      | 49 ms  | 183 ms | 1          |
+| 3840x2160 | Chromium | the page's controls    | 35      | 0 ms   | 307 ms | 2          |
+| 1920x1080 | mpv      | the volume display     | 50      | 24 ms  | 97 ms  | 1          |
+| 1920x1080 | Chromium | the page's controls    | 37      | 12 ms  | 86 ms  | 5          |
+| both      | both     | a notification, window | 400     | 12 ms  | 28 ms  | 0          |
+
+- 9 of the 172 with the player's own display. The cause was found on the H313: libliftoff's search
+  for planes cut short at 16 ms, taken for a refusal.
+- The gap counts a commit, not what it shows: a film above the new thing is not in it.
+- The planes say whether something lies behind the film, not whether its frame came late.
+- For the notification mako ran with `--layer=overlay`: in the session it uses `top`, which labwc
+  keeps under a full-screen window, and nothing showed in 1.5 s.
+- A trial counts only where the film was alone before: 13 and 15 of Chromium's 50 were not.
+- Not measured: Chromium's controls in the last release.
