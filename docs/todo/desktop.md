@@ -504,14 +504,14 @@ decoder driver or in the VA driver.
       with the clock at 0.85 to 0.95, where a local clip runs at 59. The next release's packages and
       kernel show 28.9 and 24.8 full screen at 3840x2160, the CPU 89 and 93 % busy (2026-12-25).
       Next: the desktop's priorities, as the CPU is nearly full.
-- [ ] **YouTube in full screen at its rate where its glow shows beside the film** (High): on the M2
-      Plus a 60-a-second video on a 3:2 screen, 2256x1504, shows 22 of 60 at 1080p and 12 at 4K,
-      decoded at 60; with the glow's canvases hidden 57 to 60 and 52 to 56 (6.1.172 of the next
-      release, no trace, 2026-12-25). The film is on its plane throughout, in AFBC at 4K. The GPU
-      draws the glow in the black bars: 33 to 47 jobs a second against 1. On 1920x1080, where the
-      film covers the screen, 56 of 60. A film wider than 16:9 has the glow there too, 46 jobs a
-      second; two at 24 a second kept their rate, none at 60 was tried. Next: the redraw's own cost,
-      as for the window below.
+- [ ] **YouTube in full screen at its rate where its glow shows beside the film** (Medium): since
+      `chromium-gles2` 19 and labwc `0012` a film keeps 59 of 60 beside its glow, 40 before, where
+      the glow and its film lie on whole pixels (the M2 Plus, a local page, 2026-12-25). Else the
+      glow is still drawn twice: 2.35:1 and 2.39:1 films on 1920x1080, 53 of 60, and 16:9 ones on
+      the 3:2 screen, 45; YouTube there showed 36 at 1080p. Its page must look the same, so the
+      looser rule, up to 3 of 255 off, is not in. labwc copies the page still where the scale does
+      not divide the screen, as 1504 lines at 1.5. YouTube at 4K was not measured with this rule.
+      Next: the first picture kept, but only as large as the canvases need.
 - [ ] **YouTube's 2160p60 in its window at 60 on a 4K screen on the RK3528** (Medium, as it takes a
       quality set by hand: left alone YouTube plays 480p30 there without a drop to speak of, in the
       window and full screen): 8.0 to 12.8 on screen a second, some 60 decoded, with the day's whole

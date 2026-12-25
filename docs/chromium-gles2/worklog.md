@@ -1347,3 +1347,37 @@ jobs from the kernel's own events.
 - Beside the binary without it, on the M20 by V4L2: H.264, HEVC and VP9 1080p60 show 55.4, 55.9 and
   53.5 a second against 55.8, 55.7 and 51.6, on the same CPU. 40 of 40 seeks right in open groups of
   H.264 and of HEVC. In a pause the GPU process takes 0.2 % of a core.
+
+## 2026-12-25 — A glow beside a film drawn twice
+
+On the M2 Plus, 6.1.172 of the next release. A local page stands in for YouTube: two 110x75 canvases
+stretched over the screen behind a film, one fading in over the other in 75 steps of 5 s.
+
+- By a trace each step made three pictures of the screen: the canvases into one of their own, that
+  into the page, labwc's copy. The first comes of
+  `PropertyTreeManager::UpdateConditionalRenderSurfaceReasons`, reason
+  `k2DScaleTransformWithCompositedDescendants`; a still glow makes none. The glow is drawn under the
+  film as well: viz leaves out what is hidden within one pass, never of a quad that draws another.
+- The film's pictures on screen of 60, labwc's copy gone by its `0012`:
+
+  | Film, screen             | Shipped | labwc `0012` | and patch 19 |
+  | ------------------------ | ------- | ------------ | ------------ |
+  | 1080p 2.4:1, 1920x1080   | 40      | 53           | 59 to 60     |
+  | 4K 2.4:1, 1920x1080      | 44      | 54           | 59           |
+  | 4K 16:9, 2256x1504       | 29      | 44           | 45           |
+  | YouTube 1080p, 2256x1504 | 22      | not taken    | 36           |
+
+- The rule takes whole pixels only. On 1920x1080 a film 800 or 960 lines high gains, one of 803 or
+  817 lies at half a pixel and does not; at a scale of 2 all four do. On 2256x1504 a 16:9 film's box
+  lies at half a pixel.
+- Tried and left: the layers of one corner and size anywhere, 59 there, and 55 of YouTube. Where the
+  box lies at a fraction its pictures were at most 3 of 255 from the shipped ones, and a hair
+  farther from software drawing in every case, 1.065 against 1.061 on average.
+- The pictures of the rule taken: 12 glows at a fraction and 6 pages with groups of their own are
+  the shipped ones to the bit. 12 pages it changes are at most 8 of 255 off the shipped, and nearer
+  to software drawing in 11, 1 % farther in one.
+- `live.browser.glow` is new: the page drawn some 220 times with none beside it; without 19 it
+  fails. Its cave shares one stepping stone with 15's, told apart by the register each sets.
+- With labwc `0012` as well: `desktop.py` 82 pass; `browser.py`'s 10-bit 4K60 at 160 px fails as
+  before, and once the call. That is not of these patches: of 21 calls each, 9 failed without them
+  and 7 with, 28.8 and 28.9 of 30 shown in the median.

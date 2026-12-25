@@ -1,7 +1,7 @@
 # Chromium on GLES 2, video on Wayland overlays
 
 Debian's arm64 Chromium draws in software on a GLES 2 GPU such as the Mali-450 (`lima`), and puts no
-video on a hardware plane. `patch.py` rewrites a copy of the binary in eighteen places, rather than
+video on a hardware plane. `patch.py` rewrites a copy of the binary in nineteen places, rather than
 rebuilding Chromium: a build with Debian's profile-guided optimisation takes hours on a large
 machine, compute a small distribution cannot spend on each upgrade, and without it the binary loses
 that optimisation. Patching keeps Debian's build, its optimisation and its security updates, and
@@ -116,12 +116,20 @@ takes seconds on the box.
     queues then too. Where a buffer cannot be dequeued it fails the end of stream it waits for, or
     else the oldest packet still waiting, or else the next to come, and 12 selects a new decoder. It
     polls only while a buffer is queued, as `poll()` answers `POLLERR` at once with none.
+19. **No picture of its own for a scaled element on whole pixels.** Blink has the layers of an
+    element scaled in 2D drawn into a picture of their own first, so that no seam shows where two
+    meet: `PropertyTreeManager::UpdateConditionalRenderSurfaceReasons`. YouTube's glow in full
+    screen is one canvas fading in over another, 15 steps a second, each a whole picture more, drawn
+    under the film as well, since viz leaves out what an opaque layer hides only within one pass.
+    Where the element's origin and each layer's edges lie on whole pixels nothing is blended or
+    resampled, so the layers now go straight into the page's pass. Else, and with a child blended or
+    filtered by itself, the picture stays.
 
 Each binary patch has its source form in `patches/`, against Chromium's tree at the release
 `patch.py` targets: `0001` is patch 3's, the form sent upstream; `0002` is patch 8's, `0003` patch
 9's, `0004` patch 11's, `0005` patch 12's, `0006` patch 13's, `0007` patch 14's, `0008` patch 15's,
-`0009` patch 16's, `0010` patch 17's, `0011` patch 18's; the last seven were never compiled. Patches
-1, 2, 4 to 7 and 10 have none yet.
+`0009` patch 16's, `0010` patch 17's, `0011` patch 18's, `0012` patch 19's; the last eight were
+never compiled. Patches 1, 2, 4 to 7 and 10 have none yet.
 
 ## Use
 
@@ -172,6 +180,7 @@ Each site is found from anchors that survive a rebuild:
 | 17    | `DirectRenderer::DrawFrame`'s trace event; its loop's 21 words; its two pixel histograms   |
 | 12    | the log `decode error!` of the video stream; the 6-word save of a frame beside `Decode()`  |
 | 18    | three logs of `V4L2StatefulVideoDecoder`; in each function its queues' own words           |
+| 19    | the store of the surface's reason before its test of ids; the parent frame a node takes    |
 | 16    | the trace event `PlatformVideoFramePool::OnFrameReleased`; its caller's 14-word test       |
 
 Struct offsets (the clip, the display rect) are read from the function's own loads. Patch 3's cave

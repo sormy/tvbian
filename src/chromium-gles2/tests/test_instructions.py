@@ -14,6 +14,7 @@ from patch import (
     branch_target,
     is_b,
     is_branch,
+    junction_cave,
     lay_out,
     ldur_q0,
     ldur_x,
@@ -98,6 +99,13 @@ class Instructions(unittest.TestCase):
     def test_lay_out_refuses_what_does_not_fit(self) -> None:
         with self.assertRaises(SystemExit):
             lay_out([NOP, NOP, NOP], [range(PC, PC + 8, 4), range(PC + 0x100, PC + 0x104, 4)], {})
+
+    def test_junction_tells_its_callers_apart(self) -> None:
+        site, cave = PC + 0x8000, PC + 0x400
+        words = junction_cave(PC, site, cave)
+        self.assertEqual(page(PC + 4, words[1]) + (low_offset(words[2], 17) or 0), site + 4)
+        last = PC + 4 * (len(words) - 1)
+        self.assertEqual(branch_target(last, words[-1]), cave)
 
 
 if __name__ == "__main__":

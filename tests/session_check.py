@@ -194,6 +194,21 @@ div{position:fixed}#group{inset:60px;opacity:.8}#group div{inset:0;background:#2
 #film{left:30vw;top:20vh;width:40vw;border-radius:12px;overflow:hidden}
 video{display:block;width:100%}</style><div id=group><div></div><div></div></div>
 <div id=film><video autoplay loop muted src="CLIP"></video></div>"""
+# YouTube's glow in full screen: two small canvases stretched behind the film, one fading in over the
+# other in 15 steps a second, seen in the bars a wide film leaves
+GLOW_PAGE = """<!doctype html><style>body{background:#000;overflow:hidden;cursor:none}
+#glow,video{position:absolute;left:0;top:calc(50vh - 100vw/4.8);width:100vw;height:calc(100vw/2.4)}
+#glow>div{position:relative;width:100%;height:100%;transform:scale(2)}
+canvas{position:absolute;left:0;top:0;width:100%;height:100%}video{object-fit:cover}</style>
+<div id=glow><div><canvas width=110 height=75></canvas><canvas width=110 height=75></canvas></div></div>
+<video autoplay loop muted src="CLIP"></video><script>
+const canvases=[...document.querySelectorAll('canvas')];let hue=0;
+const step=()=>{const c=canvases.reverse()[0],g=c.getContext('2d');c.parentElement.append(c);
+for(let x=0;x<7;x++){g.fillStyle=`hsl(${hue+=47} 70% 50%)`;g.fillRect(x*16,0,16,75)}
+c.animate([{opacity:0},{opacity:1}],{duration:5000,easing:'steps(75)'})};
+step();step();setInterval(step,5000)</script>"""
+# in the trace's time, most of its 15 steps a second
+GLOW_STEPS_MIN = 60
 # a 10-bit grey ramp, black at the left to white at the right: read at so many places
 RAMP = "hevc10-ramp.mkv"
 RAMP_SPOTS = 32
@@ -1254,26 +1269,10 @@ def headless_playback(clips: Path) -> Iterator[Line]:
         session.close()
 
 
-def unread_passes(trace: Path) -> tuple[int, int]:
-    """Viz's passes drawn, and the most drawn in a row without the root pass that reads them."""
-    events = json.loads(trace.read_text())["traceEvents"]
-    drawn = sorted(
-        (event["ts"], event["args"]["id"])
-        for event in events
-        if event["name"] == "DirectRenderer::DrawRenderPass" and "id" in event.get("args", {})
-    )
-    most = unread = 0
-    for _, render_pass in drawn:
-        unread = 0 if render_pass == ROOT_PASS else unread + 1
-        most = max(most, unread)
-    return len(drawn), most
-
-
-def browser_passes(live: Live, clip: Path) -> Line:
-    """A page beside a video on a plane is not drawn again for each of the video's pictures."""
-    key = "live.browser.unread-passes"
+def drawn_passes(live: Live, html: str) -> list[int] | str:
+    """The passes viz draws for a page with a video on a plane, in order; else why there are none."""
     if not shutil.which(CHROMIUM[0]):
-        return key, "skipped: no Chromium"
+        return "skipped: no Chromium"
     with tempfile.TemporaryDirectory(prefix="tvb-trace.", dir="/var/tmp") as folder:
         run(["chown", live.user, folder])
         trace = Path(folder) / "viz.json"
@@ -1283,14 +1282,44 @@ def browser_passes(live: Live, clip: Path) -> Line:
             f"--trace-startup-duration={PASSES_WATCH_S}",
             f"--trace-startup-file={trace}",
         ]
-        with browser_page(live, ROUNDED_PAGE.replace("CLIP", clip.as_uri()), traced):
+        with browser_page(live, html, traced):
             if not wait_for(lambda: bool(video_shown().drm_format), BROWSER_START_S):
-                return key, "skipped: the video is on no plane"
+                return "skipped: the video is on no plane"
             if not wait_for(trace.exists, PASSES_WATCH_S + BROWSER_START_S):
-                return key, "failed: no trace"
-        passes, unread = unread_passes(trace)
-    verdict = "pass" if passes and unread <= UNREAD_PASSES_MAX else "failed"
-    return key, f"{verdict}: {passes} passes drawn, {unread} in a row that nothing read"
+                return "failed: no trace"
+        events = json.loads(trace.read_text())["traceEvents"]
+    drawn = sorted(
+        (event["ts"], event["args"]["id"])
+        for event in events
+        if event["name"] == "DirectRenderer::DrawRenderPass" and "id" in event.get("args", {})
+    )
+    return [render_pass for _, render_pass in drawn]
+
+
+def browser_passes(live: Live, clip: Path) -> Line:
+    """A page beside a video on a plane is not drawn again for each of the video's pictures."""
+    key = "live.browser.unread-passes"
+    drawn = drawn_passes(live, ROUNDED_PAGE.replace("CLIP", clip.as_uri()))
+    if isinstance(drawn, str):
+        return key, drawn
+    most = unread = 0
+    for render_pass in drawn:
+        unread = 0 if render_pass == ROOT_PASS else unread + 1
+        most = max(most, unread)
+    verdict = "pass" if drawn and most <= UNREAD_PASSES_MAX else "failed"
+    return key, f"{verdict}: {len(drawn)} passes drawn, {most} in a row that nothing read"
+
+
+def browser_glow(live: Live, clip: Path) -> Line:
+    """A glow fading behind a film is drawn once a step, straight into the page."""
+    key = "live.browser.glow"
+    drawn = drawn_passes(live, GLOW_PAGE.replace("CLIP", clip.as_uri()))
+    if isinstance(drawn, str):
+        return key, drawn
+    pages = drawn.count(ROOT_PASS)
+    others = len(drawn) - pages
+    verdict = "pass" if pages >= GLOW_STEPS_MIN and others <= UNREAD_PASSES_MAX else "failed"
+    return key, f"{verdict}: the page drawn {pages} times, {others} pictures drawn for it"
 
 
 def live_sound(live: Live) -> Line:
@@ -1347,6 +1376,7 @@ def live_checks(clips: Path) -> Iterator[Line]:
     for name in BROWSER_CLIPS:
         yield browser_buffers(live, clips / f"{name}.mp4")
     yield browser_passes(live, clips / f"{BROWSER_CLIPS[0]}.mp4")
+    yield browser_glow(live, clips / f"{BROWSER_CLIPS[0]}.mp4")
     for clip in sorted(clips.glob("*.mp4")):
         yield live_playback(live, clip, "live")
     for clip in sorted(clips.glob(GST_CLIPS)):

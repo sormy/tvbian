@@ -1,0 +1,99 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Fri, 25 Dec 2026 03:00:00 -0500
+Subject: [PATCH] blink: no surface for a scaled element that lies on whole pixels
+
+An element scaled in 2D that holds two composited layers or more gets a
+render surface, so that no seam shows where two of them meet. A seam comes
+of edges blended at a fraction of a pixel. Where the element and the edges
+of all its layers lie on whole pixels there are none, and nothing is
+resampled: drawn into the target the pixels are the same.
+
+The surface is dear where such an element changes. YouTube's ambient light
+in full screen, one canvas fading in over another, costs a second full
+picture at each of its 15 steps a second. The surface also keeps the opaque
+video over it from hiding what lies beneath: occlusion is culled within a
+render pass, and never for a quad that draws another pass.
+
+Leave the surface out there, unless a child has one of its own.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/third_party/blink/renderer/platform/graphics/compositing/property_tree_manager.cc
++++ b/third_party/blink/renderer/platform/graphics/compositing/property_tree_manager.cc
+@@ -1379,6 +1379,62 @@
+       viz::SubtreeCaptureId(*effect.ElementCaptureId());
+ }
+ 
++// Whether a rect in the space of a transform node has its edges on whole
++// pixels of the screen, by scales and translations alone.
++static bool IsOnWholePixels(const cc::TransformTree& transform_tree,
++                            int transform_id,
++                            gfx::RectF rect) {
++  while (transform_id != cc::kInvalidPropertyNodeId) {
++    const cc::TransformNode& node = transform_tree.Node(transform_id);
++    if (!node.local.IsScaleOrTranslation() ||
++        // cc moves these by itself.
++        node.sticky_position_constraint_id != cc::kInvalidPropertyNodeId ||
++        node.anchor_position_scroll_data_id != cc::kInvalidPropertyNodeId) {
++      return false;
++    }
++    rect.Offset(-node.origin.OffsetFromOrigin().x(),
++                -node.origin.OffsetFromOrigin().y());
++    rect = node.local.MapRect(rect);
++    rect.Offset(node.origin.x(), node.origin.y());
++    rect.Offset(node.post_translation);
++    rect.Offset(-node.scroll_offset().OffsetFromOrigin());
++    transform_id = node.parent_id;
++  }
++  constexpr float kTolerance = 1.f / 512;
++  return gfx::IsNearestRectWithinDistance(rect, kTolerance);
++}
++
++// Whether a scaled element and all the layers its effect controls are on whole
++// pixels. Drawn straight into the target, their pixels are then those they
++// would have in a render surface: no edge is blended, nothing is resampled.
++static bool AreLayersOnWholePixels(const cc::LayerList& layers,
++                                   const cc::EffectTree& effect_tree,
++                                   const cc::TransformTree& transform_tree,
++                                   const cc::EffectNode& effect) {
++  if (!IsOnWholePixels(transform_tree, effect.transform_id, gfx::RectF())) {
++    return false;
++  }
++  for (const auto& layer : layers) {
++    if (!layer->draws_content()) {
++      continue;
++    }
++    // A parent's id is always lower than its children's.
++    int id = layer->effect_tree_index();
++    while (id > effect.id) {
++      id = effect_tree.Node(id).parent_id;
++    }
++    if (id == effect.id &&
++        !IsOnWholePixels(
++            transform_tree, layer->transform_tree_index(),
++            gfx::RectF(gfx::PointAtOffsetFromOrigin(
++                           layer->offset_to_transform_parent()),
++                       gfx::SizeF(layer->bounds())))) {
++      return false;
++    }
++  }
++  return true;
++}
++
+ void PropertyTreeManager::UpdateConditionalRenderSurfaceReasons(
+     const cc::LayerList& layers,
+     const HashSet<int>& layers_having_text,
+@@ -1409,7 +1465,11 @@
+ 
+     if (effect.render_surface_reason == cc::RenderSurfaceReason::kNone &&
+         effect.needs_effect_for_2d_scale_transform &&
+-        effect_layer_counts[id] >= 2 && !has_text[id] && !has_video[id]) {
++        effect_layer_counts[id] >= 2 && !has_text[id] && !has_video[id] &&
++        // A child with a surface of its own may read what is behind it.
++        (has_child_surface[id] ||
++         !AreLayersOnWholePixels(layers, effect_tree_, transform_tree_,
++                                 effect))) {
+       effect.render_surface_reason =
+           cc::RenderSurfaceReason::k2DScaleTransformWithCompositedDescendants;
+     }

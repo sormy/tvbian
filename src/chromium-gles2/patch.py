@@ -41,6 +41,8 @@ found exactly once, or nothing is written.
 18. A V4L2 decoder that gives its session up fails both queues, and poll() answers POLLERR alone, which
    V4L2StatefulVideoDecoder ignores: the video stands still. Look at the queues then too, and fail a decode still
    waiting, or the next, so that 12 selects a new decoder.
+19. Blink has a scaled element's layers drawn into a picture of their own first, against seams between them. Where it and
+   all their edges lie on whole pixels none can show: leave that picture out, a whole screen for each step of a glow.
 """
 
 import mmap
@@ -233,7 +235,8 @@ EQ, MI, HI, LT, GT = 0x0, 0x4, 0x8, 0xB, 0xC
 B_REACH, B_COND_REACH = 1 << 27, 1 << 20
 FUNCTION_SEARCH_LIMIT = 4096
 CLIP_CAVE_LENGTH, HIDDEN_CAVE_LENGTH, SEEK_CAVE_LENGTH = 33, 74, 5
-STONE_LENGTH = 3
+STONE_LENGTH, JUNCTION_LENGTH = 3, 5
+ADD_X17_X17, CMP_X30_X17 = 0x91000231, 0xEB1103DF
 VP9_CAVE_LENGTH, HOLD_LENGTH = 9, 9
 BTI_C, BLR_X16, ADD_X16_X16 = 0xD503245F, 0xD63F0200, 0x91000210
 CBZ_W8_ANY, CBNZ_W0_ANY = 0x34000008, 0x35000000
@@ -361,10 +364,72 @@ PASS_DAMAGE = [
     (0xFFC0001F, 0x3D800000),  # str q0
     (0xFFF8001F, 0x36000000),  # tbz w0, #0
 ]
+# blink::PropertyTreeManager::UpdateConditionalRenderSurfaceReasons: an effect's reason for a surface
+# is a scaled element of two layers or more
+SCALED_REASON = [
+    (0xFFFFFC1F, 0x5280000D),  # mov w13, #k2DScaleTransformWithCompositedDescendants
+    (0xFFE00FFF, 0x3800018D),  # sturb w13, [x12, #render_surface_reason, from the node's end]
+    (0xFFFFFFFF, 0xEB15011F),  # cmp x8, x21: the effect's id, their count
+    (0xFF00001F, 0x54000003),  # b.lo
+]
+# its first loop, over the layers
+COUNTED_LAYER = [
+    (0xFFFFFFFF, 0xF940010A),  # ldr x10, [x8]
+    (0xFFC003FF, 0x3940014B),  # ldrb w11, [x10, #bitflags_]
+    (0xFFF8001F, 0x3600000B),  # tbz w11, #kDrawsContent
+    (0xFFC003FF, 0xF940014B),  # ldr x11, [x10, #layer_tree_host_]
+    (0xFF00001F, 0xB400000B),
+    (0xFFC003FF, 0xB940016B),  # ldr w11, [x11, #property_trees' sequence number]
+    (0xFFC003FF, 0xB940014C),  # ldr w12, [x10, #property_tree_sequence_number_]
+    (0xFFFFFFFF, 0x6B0C017F),  # cmp w11, w12
+    (0xFF00001F, 0x54000001),
+    (0xFFC003FF, 0xB940014A),  # ldr w10, [x10, #effect_tree_index_]
+]
+LAYERS_OF_X27 = 0xA9402768  # ldp x8, x9, [x27]
+# cc::Layer's fields in their order: transform_tree_index_, effect_tree_index_, clip_, scroll_ and
+# property_tree_sequence_number_, a word each, offset_to_transform_parent_, two floats, two flags, bitflags_
+TRANSFORM_BEFORE_EFFECT, SEQUENCE_AFTER_EFFECT = 4, 12
+OFFSET_AFTER_SEQUENCE, FLAGS_AFTER_SEQUENCE = 4, 14
+EFFECT_NODE_SIZE = [
+    (0xFFE0001F, 0x52800009),  # mov w9, #sizeof(EffectNode)
+    (0xFFFFFFFF, 0x5280002A),  # mov w10, #1
+    (0xFFFFFFFF, 0x9BA97D09),  # umull x9, w8, w9
+    (0xFFC003FF, 0x91000129),  # add x9, x9, #sizeof(EffectNode) - 1
+]
+PARENT_OF_EFFECT = [
+    (0xFFFFFFFF, 0x8B09016C),  # add x12, x11, x9
+    (0xFFC003FF, 0xD100018C),  # sub x12, x12, #parent_id, from the node's end
+    (0xFFFFFFFF, 0xB940018D),  # ldr w13, [x12]
+]
+# EnsureCompositorTransformNode, once the parent's frame is known
+PARENT_FRAME = [
+    (0xFFE0001F, 0x52800009),  # mov w9, #sizeof(TransformNode)
+    (0xFFFFFFFF, 0x9BA92148),  # umaddl x8, w10, w9, x8
+    (0xFFC003FF, 0xB940010A),  # ldr w10, [x8, #parent_frame_id]
+    (0xFC000000, 0x14000000),
+    (0xFFFFFFFF, 0x1280000A),  # mov w10, #-1
+    (0xFFC003FF, 0xB900038A),  # str w10, [x28, #parent_frame_id]
+    (0xFFC003FF, 0xF9400268),  # ldr x8, [x19, #transform_tree_]
+]
+# cc::Layer::SetBounds, past its test for the same size
+STORE_BOUNDS = [
+    (0xFFFFFFFF, 0xF9400289),  # ldr x9, [x20]
+    (0xFFC003FF, 0xF9400268),  # ldr x8, [x19, #layer_tree_host_]
+    (0xFFC003FF, 0xF9000269),  # str x9, [x19, #inputs_.bounds]
+    (0xFF00001F, 0xB4000008),
+    (0xFFC003FF, 0x39400108),  # ldrb w8, [x8, #IsUsingLayerLists]
+]
+# cc::TransformNode: element_id; local, a flag for a whole matrix, then scale and translation, two floats
+# each; origin, post_translation; to_parent; id, parent_id, parent_frame_id, two ids of what cc moves by
+# itself, sorting_context_id, flags, scroll_offset_
+LOCAL_IS_WHOLE, LOCAL_SCALE, ORIGIN, POST_TRANSLATION = 8, 16, 144, 156
+PARENT_ID, PARENT_FRAME_ID, MOVED_BY_CC, SCROLL_OFFSET = 308, 312, 316, 332
+WHOLE_CAVE_LENGTH, WHOLE_REACH, WHOLE_SPAN = 64, 16, 400
 UMULL_X8_W8_W9, UMULL_X8_W8_W10 = 0x9BA97D08, 0x9BAA7D08
 AND_W8_W8_W9, CMP_X8_X10, CMP_X12_X13 = 0x0A090108, 0xEB0A011F, 0xEB0D019F
 LDR_X9_X8_POST, BLR_X8 = 0xF8408509, 0xD63F0100
-B, B_EQ = 0x14000000, 0x54000000
+B, B_EQ, B_NE, B_LT = 0x14000000, 0x54000000, 0x54000001, 0x5400000B
+CBZ_W14, CBNZ_W14, TBNZ_W14_BIT0, TBZ_W5_BIT31 = 0x3400000E, 0x3500000E, 0x3700000E, 0x36F80005
 CBZ_X8, CBNZ_X8 = 0xB4000008, 0xB5000008
 TBZ_W0_BIT0, TBZ_W8_BIT0, TBNZ_W11_BIT0 = 0x36000000, 0x36000008, 0x3700000B
 
@@ -1753,7 +1818,6 @@ class HiddenDamage:
         self.render_target = binary.callee(self.site)
         self.layer = binary.word(visit) >> 16 & 0x1F
         self.tracker = (binary.word(visit + 24) >> 10 & 0xFFF) * 8
-        self.stone = stepping_stone(binary, self.site)
         self.find_flags(binary, visit)
         self.find_accumulator(binary, visit)
         self.effect_index = self.w_offset(
@@ -1898,12 +1962,6 @@ class HiddenDamage:
         code += [0xAA1403E0, 0xA94153F3, 0xA9425BF5, 0xA8C37BFD, RET]
         assert len(code) == HIDDEN_CAVE_LENGTH
         return code
-
-    def patches(self, binary: Binary, cave: int) -> Patches:
-        jump = [adrp(self.stone, 16, cave), ADD_X16_X16 | (cave & 0xFFF) << 10, BR_X16]
-        return {self.site: (binary.word(self.site), bl(self.site, self.stone))} | {
-            self.stone + 4 * i: (0, word) for i, word in enumerate(jump)
-        }
 
 
 class UnreadPasses:
@@ -2081,14 +2139,185 @@ class UnreadPasses:
         return {pc: (binary.word(pc), word) for pc, word in words.items()}
 
 
+class WholePixels:
+    """blink::PropertyTreeManager::UpdateConditionalRenderSurfaceReasons asks for a surface for each element
+    scaled in 2D with two layers or more: the edges of two that meet could let the background through. Where
+    the element's origin and all its layers' edges lie on whole pixels none are blended, and the surface
+    changes no pixel. The constant the function stores is now asked of a cave: 0 there. The layers' quads
+    then lie in the page's own pass, where viz leaves out what an opaque layer hides."""
+
+    def __init__(self, binary: Binary) -> None:
+        self.site = only(binary.matches(SCALED_REASON), "a scaled element's reason for a surface")
+        start = binary.function_start(self.site)
+        self.reason = binary.word(self.site) >> 5 & 0xFFFF
+
+        def within(pattern: list[tuple[int, int]], what: str) -> int:
+            found = [pc for pc in binary.matches(pattern) if 0 < pc - start < 4 * WHOLE_SPAN]
+            return found[0] if found else fail(f"no {what}")
+
+        counted = within(COUNTED_LAYER, "layer counted for its effect")
+        if not any(
+            binary.word(pc) == LAYERS_OF_X27 for pc in range(counted - 4 * WHOLE_REACH, counted, 4)
+        ):
+            fail("the layers moved")
+        self.flags = immediate(binary.word(counted + 4))
+        self.drawn_bit = binary.word(counted + 8) >> 19 & 0x1F
+        sequence = immediate(binary.word(counted + 24)) * 4
+        self.effect = immediate(binary.word(counted + 36)) * 4
+        if (sequence - self.effect, self.flags - sequence) != (
+            SEQUENCE_AFTER_EFFECT,
+            FLAGS_AFTER_SEQUENCE,
+        ):
+            fail("cc::Layer's fields moved")
+        self.transform = self.effect - TRANSFORM_BEFORE_EFFECT
+        self.offset = sequence + OFFSET_AFTER_SEQUENCE
+        stored = only(binary.matches(STORE_BOUNDS), "cc::Layer::SetBounds")
+        self.bounds = immediate(binary.word(stored + 8)) * 8
+        size = within(EFFECT_NODE_SIZE, "size of an EffectNode")
+        self.node_size = binary.word(size) >> 5 & 0xFFFF
+        parent = within(PARENT_OF_EFFECT, "effect's parent")
+        self.parent = immediate(binary.word(size + 12)) - immediate(binary.word(parent + 4))
+        self.find_transforms(binary)
+
+    def find_transforms(self, binary: Binary) -> None:
+        frame = only(binary.matches(PARENT_FRAME), "a transform's parent frame")
+        self.transform_tree = immediate(binary.word(frame + 24)) * 8
+        offsets = {immediate(binary.word(frame + at)) * 4 for at in (8, 20)}
+        if offsets != {PARENT_FRAME_ID} or binary.word(frame) >> 5 & 0xFFFF != self.node_size:
+            fail("cc::TransformNode's fields moved")
+        # EnsureCompositorTransformNode's answer, stored in each effect made
+        stores = [
+            immediate(binary.word(call + 4)) * 4
+            for call in binary.calls_to(binary.function_start(frame))
+            if binary.word(call + 4) & 0xFFC0001F == 0xB9000000
+        ]
+        self.effect_transform = only(
+            sorted({offset for offset in stores if stores.count(offset) > 1}),
+            "an effect's transform",
+        )
+
+    def cave(self, at: int) -> list[int]:
+        def load_w(register: int, base: int, offset: int) -> int:
+            return 0xB9400000 | offset // 4 << 10 | base << 5 | register
+
+        def field(offset: int) -> int:
+            return 0x910000CE | offset << 10  # add x14, x6, #
+
+        # x8 = the effect's id, x11 = the effects, x19 = this, x24 = has_child_surface, x27 = the layers;
+        # w17 = a node's size, x7 = the transforms, v0 = two points on their way to the screen
+        code: Code = [
+            BTI_C,
+            0x38686B0E,  # ldrb w14, [x24, x8]: blended or filtered by itself
+            (CBNZ_W14, "apart"),
+            0xF9400267 | self.transform_tree // 8 << 10,  # ldr x7, [x19, #]
+            0xF94000E7,  # ldr x7, [x7]
+            0xA9400760,  # ldp x0, x1, [x27]
+            0x52800011 | self.node_size << 5,  # mov w17, #
+            0x9BB12D05,  # umaddl x5, w8, w17, x11
+            load_w(5, 5, self.effect_transform),
+            0x6F00E400,  # movi v0.2d, #0: the element's origin
+            "up",
+            0x9BB11CA6,  # umaddl x6, w5, w17, x7
+            field(MOVED_BY_CC),
+            0xF94001CE,  # ldr x14, [x14]
+            0xB10005DF,  # cmn x14, #1: both none
+            (B_NE, "apart"),
+            0x394000CE | LOCAL_IS_WHOLE << 10,  # ldrb w14, [x6, #]
+            (TBNZ_W14_BIT0, "apart"),
+            field(ORIGIN),
+            0x4D40CDC2,  # ld1r {v2.2d}, [x14]
+            field(LOCAL_SCALE),
+            0x4DDFCDC3,  # ld1r {v3.2d}, [x14], #8
+            0x4D40CDC4,  # ld1r {v4.2d}, [x14]: translation
+            field(POST_TRANSLATION),
+            0x4D40CDC5,  # ld1r {v5.2d}, [x14]
+            field(SCROLL_OFFSET),
+            0x4D40CDC6,  # ld1r {v6.2d}, [x14]
+            0x4EA2D400,  # fsub v0.4s, v0.4s, v2.4s
+            0x6E23DC00,  # fmul v0.4s, v0.4s, v3.4s
+            0x4E24D400,  # fadd v0.4s, v0.4s, v4.4s
+            0x4E22D400,  # fadd v0.4s, v0.4s, v2.4s
+            0x4E25D400,  # fadd v0.4s, v0.4s, v5.4s
+            0x4EA6D400,  # fsub v0.4s, v0.4s, v6.4s
+            load_w(5, 6, PARENT_ID),
+            (TBZ_W5_BIT31, "up"),
+            0x6E218801,  # frinta v1.4s, v0.4s
+            0x6EA0D421,  # fabd v1.4s, v1.4s, v0.4s
+            0x4F016762,  # movi v2.4s, #0x3b, lsl #24: 1/512 of a pixel
+            0x6E21E441,  # fcmge v1.4s, v2.4s, v1.4s
+            0x6EB1A821,  # uminv s1, v1.4s
+            0x1E26002E,  # fmov w14, s1
+            (CBZ_W14, "apart"),
+            "next",
+            0xEB01001F,  # cmp x0, x1
+            (B_EQ, "whole"),
+            0xF8408403,  # ldr x3, [x0], #8
+            0x39400064 | self.flags << 10,  # ldrb w4, [x3, #]
+            (0x36000004 | self.drawn_bit << 19, "next"),  # tbz w4
+            load_w(4, 3, self.effect),
+            "climb",
+            0x6B08009F,  # cmp w4, w8
+            (B_EQ, "mine"),
+            (B_LT, "next"),  # a parent's id is below its children's
+            0x9BB12C85,  # umaddl x5, w4, w17, x11
+            load_w(4, 5, self.parent),
+            (B, "climb"),
+            "mine",
+            0xFC400060 | self.offset << 12,  # ldur d0, [x3, #]
+            0xFD400061 | self.bounds // 8 << 10,  # ldr d1, [x3, #]
+            0x0E21D821,  # scvtf v1.2s, v1.2s
+            0x0E20D421,  # fadd v1.2s, v1.2s, v0.2s
+            0x6E180420,  # mov v0.d[1], v1.d[0]: two opposite corners
+            load_w(5, 3, self.transform),
+            (B, "up"),
+            "apart",
+            0x5280000D | self.reason << 5,
+            RET,
+            "whole",
+            0x2A1F03ED,  # mov w13, wzr
+            RET,
+        ]
+        room = range(at, at + 4 * WHOLE_CAVE_LENGTH, 4)
+        words = lay_out(code, [room], {})
+        assert len(words) == WHOLE_CAVE_LENGTH
+        return [words[pc] for pc in room]
+
+
+def way_to_caves(
+    binary: Binary, hidden: HiddenDamage, whole: WholePixels, junction: int
+) -> Patches:
+    """Both sites call the one stepping stone within their reach, which jumps on to the junction."""
+    stone = stepping_stone(binary, hidden.site)
+    jump = [adrp(stone, 16, junction), ADD_X16_X16 | (junction & 0xFFF) << 10, BR_X16]
+    return {site: (binary.word(site), bl(site, stone)) for site in (hidden.site, whole.site)} | {
+        stone + 4 * i: (0, word) for i, word in enumerate(jump)
+    }
+
+
+def junction_cave(at: int, site: int, cave: int) -> list[int]:
+    """The cave for the call that came from the site; any other goes on to the words that follow."""
+    back = site + 4
+    code = [BTI_C, adrp(at + 4, 17, back), ADD_X17_X17 | (back & 0xFFF) << 10, CMP_X30_X17]
+    return [*code, b_cond(at + 4 * len(code), cave, EQ)]
+
+
 def main(source: str, destination: str) -> None:
     binary = Binary(source)
     overlay = OverlayCheck(binary)
     hidden = HiddenDamage(binary)
     unread = UnreadPasses(binary)
-    cave = binary.padding(CLIP_CAVE_LENGTH + HIDDEN_CAVE_LENGTH + SEEK_CAVE_LENGTH)
-    hidden_cave = cave + 4 * CLIP_CAVE_LENGTH
-    restart, seek_cave = restart_decoder(binary, hidden_cave + 4 * HIDDEN_CAVE_LENGTH)
+    whole = WholePixels(binary)
+    cave = binary.padding(
+        CLIP_CAVE_LENGTH
+        + JUNCTION_LENGTH
+        + HIDDEN_CAVE_LENGTH
+        + WHOLE_CAVE_LENGTH
+        + SEEK_CAVE_LENGTH
+    )
+    junction = cave + 4 * CLIP_CAVE_LENGTH
+    hidden_cave = junction + 4 * JUNCTION_LENGTH
+    whole_cave = hidden_cave + 4 * HIDDEN_CAVE_LENGTH
+    restart, seek_cave = restart_decoder(binary, whole_cave + 4 * WHOLE_CAVE_LENGTH)
     patches = (
         es_fallback(binary)
         | sampler_limit(binary)
@@ -2104,14 +2333,20 @@ def main(source: str, destination: str) -> None:
         | LostDecoder(binary).patches()
         | restart
         | reuse_frames_as_allocated(binary)
-        | hidden.patches(binary, hidden_cave)
+        | way_to_caves(binary, hidden, whole, junction)
         | unread.patches(binary)
     )
     for pc, (instruction, _) in patches.items():
         if binary.word(pc) != instruction:
             fail(f"{pc:#x} changed under the patch")
     words = {pc: replacement for pc, (_, replacement) in patches.items()}
-    caves = overlay.cave(cave) + hidden.cave(hidden_cave) + seek_cave
+    caves = (
+        overlay.cave(cave)
+        + junction_cave(junction, whole.site, whole_cave)
+        + hidden.cave(hidden_cave)
+        + whole.cave(whole_cave)
+        + seek_cave
+    )
     words |= {cave + 4 * i: instruction for i, instruction in enumerate(caves)}
     shutil.copy(source, destination)
     with open(destination, "r+b") as out:
