@@ -4383,3 +4383,30 @@ sha256 2a7512aa).
   input queue first, with `0129` (48 rounds) and without (4): it hands its packet back twice.
 - A size change after STOP, through FFmpeg, 60 runs each with `0129` and 40 without: VP9 loses a
   picture in 12 and in 12, HEVC in none and in 1, H.264 stops at the change in 8 and in 5. Old.
+
+## 2026-12-25 — The release's meson64 with 0129: boot through U-Boot and the short proof
+
+- 6.18.71, decoder `7cf368db`, main's tree, `cma=768M`, FFmpeg `5baf8c68`, labwc `991e95a7`,
+  Chromium `e4bf2931`. By the marker, as this morning: back after 33 s, only sector 13000 changed
+  and zero. No failed unit, no kernel warning by the log and the taint; Wi-Fi 0 of 20 lost,
+  Bluetooth finds 15 devices, sound's `hw_ptr` at 48,070 a second.
+- mpv, 4K60 in HEVC, HEVC 10-bit and VP9: none dropped after 3 s.
+- 130 timed drains with one LAST each. The client that leaves a size change unanswered, 20 rounds,
+  and the one that leaves in mid-drain, 60 rounds, both VP9: no crash.
+- `video.py`: VP9's decode, conceal and scale, and every codec's drain, starve, ahead, announced and
+  lockstep pass; the one broken case is VP9 drained after each picture, as before.
+- The kernel log's other lines have a cause: six aborts are VP9 clips 4096 wide, refused; ten
+  "Missing L0 reference" come from HEVC drained after each picture, the filed fault.
+- Chromium, VP9: 40 of 40 seeks right. 1080p60, ten layouts, against the run at 03:54 with the
+  decoder before `0127` and an older labwc and Chromium:
+
+| Run                                  | Passed | Mean of 60 | Lowest |
+| ------------------------------------ | ------ | ---------- | ------ |
+| 03:54                                | 10     | 57.9       | 57.0   |
+| 11:41, after 20 min of suites, 77 °C | 8      | 57.7       | 55.4   |
+| begun at 56 °C                       | 8      | 57.7       | 55.7   |
+| begun at 57 °C                       | 8      | 57.7       | 56.6   |
+
+- The decoder gave 59.8 to 60.2 a second in the three later runs; the display lost the rest. Another
+  layout falls below the pass line of 57 each time. Heat is not the cause; what is was not looked
+  for.
