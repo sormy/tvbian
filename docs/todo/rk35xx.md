@@ -224,6 +224,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       `colorimetry … is not supported in edid`. Next: that line and the EDID as the kernel holds it,
       kept by the check when it fails; then what in a whole run, each with its own forced EDIDs,
       leaves the old one in place.
+- [ ] **Chromium's 4K film shows on the 3518D under Debian's labwc** (Low): HEVC and VP9 at 4K were
+      black on the M2 Plus and the H313 until `/etc/chromium.d/tvb-va-driver` asked for AFBC under
+      our labwc alone (`350eda45`, 2026-12-25). The 3518D has the M2 Plus's chip and was not tried.
+      Next, ten minutes: `build/tmp/desktop/lima/black-film/` copied to `/var/tmp/black-film` on the
+      box, `./run.sh new` as root with a screen forced on; it captures six films twice, a black one
+      some 4 KB, a right one 30.
 - [ ] **lima's requested power reads 0 under load on Rockchip's 6.1**: on the 3518D, with lima's
       energy model, `power_allocator`'s trace shows the GPU's `req_power` 0 while a VP9 page plays
       at 800 MHz (2026-12-24), so a throttling budget would give the GPU only what the CPU leaves.

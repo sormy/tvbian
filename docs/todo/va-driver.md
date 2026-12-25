@@ -174,8 +174,6 @@ Highest first: a tier, then its items in order of reach.
 
 - [ ] **Encode** for WebRTC and screen capture, through `tvb-va-driver`'s H.264, HEVC and JPEG
       encoders in a browser.
-- [ ] **Chromium's call on the box's encoder**: its VA encoder runs, but WebRTC drops to software
-      below 360p, where a 3.5 fps canvas sends it.
 - [ ] **Firefox's calls on the box's encoder**: ESR 153's FFmpeg encoder opens `libx264` alone.
 - [ ] **CBR from the first second on `sunxi-h616`**: Cedrus-enc's first frame is ten times its
       share, its first second 2.7 times the target.

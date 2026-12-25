@@ -141,16 +141,19 @@ The order to a desk worth announcing, each step done before the next:
 - [ ] **YouTube at 4K on the H313 without stops** (High): on the hardware decoder a play stands
       still for 8 to 29 s of 59 to 76 and shows 11 to 35 pictures a second (6.18.71, 2026-12-24).
       The four cores are full: 363 to 395 % of 400 beside YouTube's page, where our own page needs
-      313 to decode 4K60 at its rate. The largest block to spare is V8's garbage collection in
-      YouTube's page, 13 % of all CPU time: every 2 to 10 s it goes through the whole heap to free
-      1.8 of 55 MB. With V8's old space from 256 MB on (`--js-flags=--initial-old-space-size=256`)
-      two plays showed 15.6 and 18.6 a second for 11.5 and 14.0, one full collection for 8 to 10,
-      and left 405 MB of RAM for 571; `--memory-pressure-off` changes nothing. Next: what that limit
-      does to three tabs on a 2 GB box, and on the M20. Not the cause by itself, by turns: the
-      decoder's restarts, the governor, the glow, Chromium's 30 MB of buffer. With 80 MB YouTube
+      313 to decode 4K60 at its rate. The largest block to spare is V8's garbage collection, an item
+      of its own below; `--memory-pressure-off` changes nothing. Not the cause by itself, by turns:
+      the decoder's restarts, the governor, the glow, Chromium's 30 MB of buffer. With 80 MB YouTube
       stays at 2160 lines in four of four, where it goes down to 1440 or 1080 without, but shows
       fewer pictures, so the higher limit waits for a CPU with room. In a window it is worse, the
       next item. Numbers: `docs/h96max-h313/worklog.md`.
+- [ ] **YouTube's 4K in Chromium with a larger old space in V8** (Medium): on the H313 V8's
+      collections take 13 % of all CPU time in YouTube's page, every 2 to 10 s through the whole
+      heap to free 1.8 of 55 MB. With `--js-flags=--initial-old-space-size=256` two plays showed
+      15.6 and 18.6 pictures a second for 11.5 and 14.0, one full collection for 8 to 10, and left
+      405 MB of RAM for 571 (6.18.71, 2026-12-24). Next: what that limit does to three tabs on a 2
+      GB box, the H313 and the M20; only if none is lost or swaps does
+      `src/chromium-gles2/chromium-flags` get it.
 - [ ] **4K60 in a web page at its rate on the H313** (High): `browser.py`'s watch page, the video
       two thirds of a 1080p screen wide under a control bar, shows 11.9 to 14.6 of 60 a second in
       HEVC, 8.9 and 9.0 in VP9, 3.9 to 7.7 in 10 bits; full width shows 41 to 57 (6.18.71,
@@ -452,10 +455,6 @@ decoder driver or in the VA driver.
       (2026-12-23).
 - [ ] **A 4K60 video in a small window at 60 on the M2 Plus** (Low): past the plane's 8× down it is
       drawn by the GPU, at 47 to 58 of 60 a second at 318 and 320 px (6.1.172, 2026-12-22).
-- [ ] **Chromium's call shown at its received rate on 6.1**: on the M2 Plus 30 a second sent and
-      decoded in hardware, none dropped; presented 29.1 to 29.2 in most runs, 24.9 and 25.8 in one
-      run of three or four. Decoded frames come 33.6 ms apart ± 11 to 15 ms, the canvas source's 60
-      Hz steps; the dips show no wider spread. Not the GPU's clock or a saturated thread.
 - [ ] **The desktop keeps moving while a video plays**: on the M2 Plus on next2, labwc's frames wait
       up to 200 ms behind a page's GPU jobs on the Mali-450, the cursor with them; on 6.1 glmark2's
       `refract` full screen showed no stall: it hides the pointer. Appendix below.
@@ -503,11 +502,16 @@ decoder driver or in the VA driver.
       comes after. Appendix below.
 - [ ] **H.264 4K60 in Chromium at 60 on a 4K screen on the RK3528** (High): on the M2 Plus, a
       3840x2160 screen at 60 Hz, 24 to 39 of 60 are on screen, HEVC and VP9 56 to 60 (6.1.172 of the
-      next release, 2026-12-25). It is the VA driver's rule that keeps H.264 linear: without it 58
-      to 60, every line in its place, on both screens. A small player on no plane then stood 3.8 s,
-      as a file's H.264 has its parameter sets once; with them at each key frame, two instructions
-      in Chromium, it does not. Both pass whole on the M2 Plus. Left: Chromium's part on the M20,
-      whose decoder is given those sets too, then both in, after the release.
+      next release, 2026-12-25). Done and not in: two patches in
+      `build/tmp/desktop/lima/next-bundle/`, for `git apply` on `7f9dd3d0`.
+      `tvb-va-driver-h264-afbc.patch` has the VA driver no longer keep H.264 linear in Chromium;
+      alone it makes a small player on no plane stand for 3.8 s. `chromium-gles2-20.patch` ends
+      that: a file's H.264 has its parameter sets at each key frame, not once, so a decoder started
+      in mid-play finds them; with it `patch.py` gives a Chromium of md5 `c15cd880` from
+      156.0.8078.129. Both together show 58 to 60, every line in its place, and pass `desktop.py`
+      and `browser.py` whole on the M2 Plus. Next: the second on the M20, whose V4L2 decoder is
+      given those sets too, some 20 minutes of `browser.py`'s H.264 cases and a seek in an H.264
+      file; then both committed, one each. Numbers: `docs/h96max-m2-plus/worklog.md`, 2026-12-25.
 - [ ] **YouTube 4K60 at 60 on the M2 Plus on a 4K screen and in a window** (High): full screen on a
       1920x1080 screen passes `youtube.py`, 57.5 to 59.1 of 60 (6.1.172, 2026-12-23), since Chromium
       leaves out what an opaque video hides (`chromium-gles2` 15) and labwc shows the page's own
@@ -617,7 +621,9 @@ decoder driver or in the VA driver.
       mpv, in the decoder's own compression, drops 1 picture in 34 s. By VA one thread also copies
       each picture, 34 ms. Ruled out: heat, the clock, more CAPTURE buffers. On a screen of
       3840x2160 full screen it shows 8 to 10, where mpv drops none (2026-12-25). Next: Chromium's
-      pictures compressed; the ways: the appendix "4K60 in Chromium on the M20".
+      pictures compressed, decoded by the VA driver into buffers lent to it; the kernel's part is
+      proven, 120 of 120 pictures each in its buffer. It is a new way for the VA driver, so it waits
+      for the owner's yes: the two ways side by side in the appendix "4K60 in Chromium on the M20".
 - [ ] **VP9 1080p60 by V4L2 in the M20's Chromium at 59 to 60** (Low): it passes `browser.py` 10 of
       10 at 57.0 to 58.9 (6.18.71 without `meson-codecs/0108`, 2026-12-25), and showed 59.2 to 60.0
       on 2026-12-18 on 6.18.68. Next: the decoder's jobs and queues traced in a VP9 play and in an
@@ -823,8 +829,9 @@ decodes video, and encodes a call's, in hardware on every family. What it still 
 - [ ] **A 720p30 call shows each picture it decodes on the RK3528** (Low): Chromium decodes 29.7 to
       30.2 a second on the M2 Plus and shows 28.8 in the median, 23.9 at worst, so `browser.py`'s
       call fails in 16 of 42 at its mark of 28.5; on the 3518D 28.0 and 24.3, 15 of 18 (2026-12-25).
-      Pictures come in bursts, two in one frame of the screen, by the suspicion of 2026-12-10. Next:
-      their times at the decoder and at the page, in one call.
+      Not Chromium's or labwc's patches: by turns with those of a day before it fails as often. Nor
+      the GPU's clock or a full thread (2026-12-10). Pictures come in bursts, two in one frame of
+      the screen, is the suspicion. Next: their times at the decoder and at the page, in one call.
 - [ ] **A camera in a call**: with `vivid` on the M20 as a camera (1280x720, GStreamer captures it),
       WebKit lists no device: its web process enumerates inside the sandbox, which binds
       `/dev/video*` but not `/sys/class` or `/run/udev`, so GStreamer's V4L2 provider finds none.
@@ -1141,6 +1148,21 @@ to probe:
       `docs/sunshine.md` beside Sunshine.
 - [ ] **Sunshine's keyboard and mouse work right after it is installed** where `uinput` is a module,
       `sunxi64` and `rk35xx-next2`: the postinst loads it now, checked only where it is built in.
+- [ ] **A frame of more than 64 MB of tile lists on lima** (Low): Mesa's `0008` lets the heap grow
+      to 64 MB, and at 3840x2160 a frame of 600 full-screen quads draws, one of 1100 loses its GP
+      job and shows nothing (the M2 Plus, 6.1.172, 2026-12-24). No program seen to need it. Next:
+      the frame split in two jobs where its lists near the limit.
+- [ ] **A program killed with many jobs waiting ends at once on lima** (Low): a test client that
+      never waits for its frames took 11 s to go on 6.1 (the M2 Plus, 2026-12-24), whose kill waits
+      for each queued job's dependencies, and 2 s on 6.18.71 (the M20, 2026-12-25), not looked into;
+      with three frames in flight 0.2 s on both. Both with
+      `drm-lima-end-a-context-s-PP-queue-before-its-GP-queue`. Next: mainline's asynchronous kill of
+      an entity, for 6.1.
+- [ ] **Our lima repairs offered upstream** (Low, sending is the owner's): Mesa `0005`, a render
+      target overrunning its buffer, and `0008`, the tile heap up to 64 MB; the kernel's
+      `drm-lima-end-a-context-s-PP-queue-before-its-GP-queue`, a PP job run after its GP job was
+      killed. Each is written to be sent. Next: rebased on `drm-misc-next` and Mesa's `main`,
+      `checkpatch.pl --strict`, then the owner.
 - [ ] **labwc draws again after another client's GPU fault**: after Sunshine's jobs faulted lima,
       labwc stayed up but completed no capture, and the screen stayed black until restarted.
 - [ ] **A captured screen shows the video on a plane**: labwc composites while a capture holds the
