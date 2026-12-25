@@ -752,3 +752,14 @@ Its stateless decoder, tried 2026-12-18/19 on the M20 (`7.3.9-tvb-amvdec`, by ke
   decodes.
 - Its own uAPI patches `0140`–`0144` are needed for the driver to compile.
 - Its only output format is `NM12`.
+
+What a stateless driver of ours would change, by reading (2026-12-25):
+
+- It is no way to 4K60: LibreELEC's loads the same firmware and writes the same linear NV12.
+- The client names each picture's references and its output buffer. Faults of the stateful driver's
+  own bookkeeping fall away: a missing or a wrong reference (`0117` to `0120`), references lost over
+  a drain. A packet written into a job that is ending (`0122`) is not of that kind.
+- The firmware still parses headers, so the kernel builds them from the controls.
+- Amlogic's own series, "Add Amlogic stateless H.264 video decoder for S4", was at v11 on
+  2026-10-12: H.264 progressive alone, NV12 and NV21, its firmware loaded by the secure world, GXL,
+  G12B and SM1 named as later work.

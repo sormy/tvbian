@@ -555,18 +555,15 @@ decoder driver or in the VA driver.
       job, against a bare page with the same clip.
 - [ ] **4K60 in the M20's Chromium at its rate** (High): by V4L2, the desktop's path, a hard HEVC
       clip decodes 30 a second and shows 9, VP9 42 and 16; by the VA driver 20 and 11, 23 and 14
-      (6.18.71, undisturbed, 2026-12-24). The VA driver is held by one thread, which copies each
-      picture, 34 ms. V4L2 copies nothing and takes about 300 % of the four CPUs' 400, at what is
-      not known. Ruled out: heat, the CPU's clock, and too few CAPTURE buffers (HEVC 16 for 10, VP9
-      24 for 18: the same). Next: `perf` of the whole system, instructions a cycle, and the
-      decoder's busy time.
+      (6.18.71, undisturbed, 2026-12-24). The memory is what is short: the decoder writes linear
+      NV12 all the time it runs, and a plain copy on a CPU falls from 1085 to 395 MiB/s beside it.
+      mpv, in the decoder's own compression, drops 1 picture in 34 s. By VA one thread also copies
+      each picture, 34 ms. Ruled out: heat, the clock, more CAPTURE buffers. Next: Chromium's
+      pictures compressed; the ways: the appendix "4K60 in Chromium on the M20".
 - [ ] **VP9 1080p60 by V4L2 in the M20's Chromium at 60** (Medium): it shows 52 a second, by the VA
       driver 57; both decode 58 to 59. HEVC shows 56 and 54 (6.18.71, 2026-12-24). Six more CAPTURE
       buffers change nothing. Next: the decoder's jobs and queues traced in a VP9 play and in an
       HEVC one, for what VP9 waits for and HEVC does not.
-- [ ] **Chromium's 4K60 on the M20 in the decoder's own compression** (Medium): `TVB_VA_AFBC` asks
-      for Arm's layouts alone, so Chromium gets linear NV12 there, which showed 49 of 60 at best in
-      mpv beside the composition; mpv in FBC drops none. By reading, 2026-12-23.
 - [ ] **Every 4K60 play in mpv starts and ends on the M20** (Low): one never started and the next
       stopped at 3.5 s, once, 2 of 31 plays (6.18.71 with the VP9 patches, the driver at `3104e8bd`
       with the 10-bit work, 2026-12-23); the same run twice again and 16 more plays were good. In
@@ -1323,3 +1320,25 @@ Chromium 156.0.8078.159, wlroots 0.18.2, labwc 0.8.3; read on 2026-12-24, nothin
   JM contexts, Mesa offering `EGL_IMG_context_priority`, labwc given `CAP_SYS_NICE`) gave the same
   numbers with and without, stalled runs and good ones alike. Not kept.
 - The M20 cannot show it: its HDMI's hotplugs every 10 s make gaps of 177 ms idle as under load.
+
+## Appendix: 4K60 in Chromium on the M20
+
+By reading, 2026-12-25 (Chromium 156.0.8078.129); nothing built. Amlogic's FBC, which the display's
+video plane alone reads, can reach Chromium by two ways:
+
+| Part                         | V4L2 directly                                           | The VA driver, decoding in place                     |
+| ---------------------------- | ------------------------------------------------------- | ---------------------------------------------------- |
+| Kernel                       | CAPTURE `AMF8`, `AMFA` (`meson-codecs` `0025`), in tree | the same                                             |
+| Chromium                     | the format, its modifier and a second plane, patched    | nothing                                              |
+| VA driver                    | –                                                       | a CAPTURE buffer lent to a surface before its decode |
+| Mesa (lima), wlroots         | take Arm's AFBC from Chromium alone; Amlogic's too      | the same                                             |
+| A video no plane shows       | a rule to write, in Chromium                            | the VA driver's rule for AFBC                        |
+| Who asks for our own formats | the VA driver, FFmpeg and Chromium                      | the VA driver and FFmpeg, as today                   |
+
+- V4L2 fits the buffers as they are: they are the decoder's own, exported once.
+- Lending works on Cedrus (`backend_request.c`). It needs a decoder that writes into the buffers in
+  the client's order, as meson-vdec does since `0106` to `0116`, and a session with CAPTURE set up
+  before its first packet.
+- A linear picture decoded in place saves the copy alone, not the memory traffic.
+- `AMF8` and `AMFA` are ours. Mainline has the display's modifier only; for a decoder it takes one
+  format code a layout, as Qualcomm's `QC08C`.
