@@ -1990,3 +1990,30 @@ The bundle of `4a36d1ae`, its FFmpeg from `f298e50a`, on the same kernel and tre
 - All 64 failures the 90 cases still have were there before; every one is a rate short of the
   clip's.
 - 30 minutes of YouTube with its glow, then 4 hours up: no GPU timeout.
+
+## 2026-12-25 — Cedrus: streams that spoil each other
+
+6.18.71 `0+local`, Cedrus as a trial module in the built-in one's place.
+
+- Found by the bare decode loop: beside a paused video every 10-bit HEVC picture was refused,
+  `failed to configure engine job: -22`. The 10 bits were not it: VP9 had decoded just before.
+  Beside a held VP9 stream every HEVC one is refused, 67 pictures of 67.
+- VP9 runs on the H.265 engine. Its enable bit, bit 31 of `0x504`, stays set, and the byte H.265
+  reads back before it writes that register reads as zero.
+- Wrong turn: clearing that bit alone. It was tested with AFBC out and passed; to NV12 every 8-bit
+  HEVC picture then timed out. `0844` resets the whole engine instead, as after the encoder.
+- That missed HEVC right after a VP9 stream had closed: VP9's cleanup wrote `VE_MODE_DEC_DISABLED`,
+  which hid that VP9 ran last. The same write switched the engine off under other streams: HEVC
+  beside 77 VP9 streams opening and closing had 287 pictures of 300 wrong, 0 beside 78 without it
+  (`0843`).
+- `video.py`'s new `beside` suite then found 8-bit HEVC and VP9 wrong beside 10-bit HEVC: the 10-bit
+  output settings, `0x584` and `0x58c`, were never cleared (`0845`).
+- The suite: 24 of 24 with the three. The shipped driver fails 8, the ones above.
+
+`0842`'s kernel through U-Boot 2026.10, with the tree of `19c85f08`: on the network within 50 s, the
+menu restored by `boot_once.py`'s hook, no error line but `cma=`'s.
+
+Half size, the reference kept in AFBC, by a trial module: 4K60 decoded a second, screen idle, two
+runs each, full linear and half: HEVC 63, 62 and 74, 74; VP9 55, 55 and 75, 75; HEVC 10 bits 50, 50
+and 67, 67; VP9 10 bits 40, 41 and 65, 65. `docs/video-support.md` says VP9 cannot be shrunk: the
+driver never asked.

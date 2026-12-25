@@ -4,16 +4,19 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## High
 
-- [ ] **Cedrus decodes a 10-bit HEVC video beside an open 8-bit one**: on the H313, with mpv holding
-      a 4K HEVC video paused, every picture of a second, 10-bit one was refused in 8 runs of 8,
-      "cedrus: failed to configure engine job: -22" in the kernel's log (6.18.71-0+local,
-      2026-12-25). FFmpeg reports no error and counts them all as decoded. Alone the clip decodes at
-      72 a second; 8-bit HEVC and VP9 decode beside the paused video. High until it is known whether
-      a player shows the loss. Next: the same on the released 6.18.70; which check in the H.265
-      engine's configuration returns it; why FFmpeg hands the pictures out unmarked.
+Nothing is open.
 
 ## Medium
 
+- [ ] **FFmpeg says when the kernel refused a picture**: Cedrus refused every picture of an HEVC
+      stream with -22, and FFmpeg through the VA driver counted them all as decoded and exited with
+      0 (the H313, 6.18.71, 2026-12-25). A refused picture is to be an error or marked damaged.
+      Next: whether the VA driver or FFmpeg's hwaccel loses it.
+- [ ] **7.3's Cedrus decodes streams side by side**: `0843`, `0844` and `0845`, which keep one
+      stream from spoiling another on the shared engine, are in `sunxi64` (6.18) alone; they apply
+      to 7.3's Cedrus as they are. With them `0842` below, and `0279`, whose absence from
+      `sunxi64-next` has no reason on record. Closed by a build of it and `video.py`'s `beside`
+      suite on 7.3.
 - [ ] **7.3 shows an H.265 AFBC picture where it begins**: `0842`, Cedrus reporting that the engine
       writes an H.265 AFBC picture 4 lines down its buffer, is in `sunxi64` (6.18) alone; it applies
       to 7.3.11 but has not been built or run there. It goes into `sunxi64-next`, or the kernel that

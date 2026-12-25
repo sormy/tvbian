@@ -143,11 +143,14 @@ The order to a desk worth announcing, each step done before the next:
       The four cores are full: 363 to 395 % of 400 beside YouTube's page, where our own page needs
       313 to decode 4K60 at its rate. The largest block to spare is V8's garbage collection in
       YouTube's page, 13 % of all CPU time: every 2 to 10 s it goes through the whole heap to free
-      1.8 of 55 MB. Next: the same plays with `--memory-pressure-off`, and with a higher heap limit.
-      Not the cause by itself, by turns: the decoder's restarts, the governor, the glow, Chromium's
-      30 MB of buffer. With 80 MB YouTube stays at 2160 lines in four of four, where it goes down to
-      1440 or 1080 without, but shows fewer pictures, so the higher limit waits for a CPU with room.
-      In a window it is worse, the next item. Numbers: `docs/h96max-h313/worklog.md`.
+      1.8 of 55 MB. With V8's old space from 256 MB on (`--js-flags=--initial-old-space-size=256`)
+      two plays showed 15.6 and 18.6 a second for 11.5 and 14.0, one full collection for 8 to 10,
+      and left 405 MB of RAM for 571; `--memory-pressure-off` changes nothing. Next: what that limit
+      does to three tabs on a 2 GB box, and on the M20. Not the cause by itself, by turns: the
+      decoder's restarts, the governor, the glow, Chromium's 30 MB of buffer. With 80 MB YouTube
+      stays at 2160 lines in four of four, where it goes down to 1440 or 1080 without, but shows
+      fewer pictures, so the higher limit waits for a CPU with room. In a window it is worse, the
+      next item. Numbers: `docs/h96max-h313/worklog.md`.
 - [ ] **4K60 in a web page at its rate on the H313** (High): `browser.py`'s watch page, the video
       two thirds of a 1080p screen wide under a control bar, shows 11.9 to 14.6 of 60 a second in
       HEVC, 8.9 and 9.0 in VP9, 3.9 to 7.7 in 10 bits; full width shows 41 to 57 (6.18.71,
@@ -156,9 +159,10 @@ The order to a desk worth announcing, each step done before the next:
       in VP9, 50 and 40 in 10 bits, against 72 to 79 in AFBC. AFBC is refused because the display
       cannot shrink it to 713 lines in a line's time, 113 % of it (`linux/tvbian/allwinner/0096`):
       with the limit lifted the page shows 41 to 49, and the display underruns at every refresh. The
-      G31 cannot read AFBC (`AFBC_FEATURES` 0x10001). Next: what makes the linear write dear, the
-      engine's bus priority against stock's first; then a half-size picture from the decoder, which
-      Cedrus writes for H.264 and HEVC, and whether the engine can for VP9.
+      G31 cannot read AFBC (`AFBC_FEATURES` 0x10001). The bus priorities are stock's already. A
+      half-size picture from the decoder, its reference kept in AFBC, comes at 74 a second in HEVC,
+      75 in VP9, 67 and 65 in 10 bits (a trial module, 2026-12-25). Next: its quality against what
+      the display makes of the full picture today, then when the VA driver may ask for it.
 - [ ] **YouTube at 4K60 gets its second piece in time on the H313** (Medium): a play stops at 13.2 s
       of film, where the first piece of video ends. The next one, 22.8 MB for 6.9 s, joins it
       without a gap, but came 15 to 51 s after the one before in four plays of four (6.18.71,
