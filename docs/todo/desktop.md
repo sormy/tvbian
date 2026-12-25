@@ -419,6 +419,10 @@ decoder driver or in the VA driver.
 - [ ] **Chromium's own settings in a package of their own**: `--disable-quic`, a browser policy, out
       of `tvb-va-driver`'s Chromium file into a `chromium-prefs` package.
 - [ ] **The patched Chromium as a desk browser**: `chromium-gles2` out of held.
+- [ ] **mpv plays `--hwdec=rkmpp` in the desktop** (Low): on the 3518D, 6.1.172 (2026-12-25), it
+      gives up with `vaExportSurfaceHandle() failed`, no video: `vo_dmabuf_wayland` asks the VA
+      driver for a picture `rkmppdec` made. No setting of ours uses it, VA-API plays the same clips.
+      Next: the output's choice between VA-API and DRM PRIME by the picture's own type.
 - [ ] **`chromium-gles2` installs in seconds** (Low): its postinst patches Debian's binary on the
       box, about 5 minutes on the H313 (2026-12-25), one core full and 0.97 of its 2 GB taken, and
       again at each of Debian's Chromium updates, while `apt` says nothing. Next: what `patch.py`

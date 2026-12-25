@@ -2627,3 +2627,20 @@ Esmart0, the pointer on Esmart2, the video on Cluster0 throughout. On the H313 a
 36.6 as shipped; one play each: 36.2 with `--disable-low-end-device-mode`, which left 100 MB less
 free, 37.1 with IPC straight to the compositor, 34.6 with `NoCompositorFrameAcks`. YouTube ends a
 play signed out about 25 s after its own page has started.
+
+## 2026-12-25: Sunshine 2026.1225 against 2026.1222
+
+The recipe takes upstream's newest tag, and that moved before the release; upstream has deleted the
+tag of 2026.1222. The H313 on 6.18.71 at 1920x1080, `stream.py --seconds 60` to the host, which was
+building FFmpeg beside it:
+
+| Version         | Runs | New pictures a second         | Received     | Host latency    |
+| --------------- | ---- | ----------------------------- | ------------ | --------------- |
+| 2026.1222.2918  | 6    | 42.1 to 56.9, 50.9 on average | 59.0 to 59.5 | 46.1 to 48.6 ms |
+| 2026.1225.24740 | 4    | 36.6 to 56.4, 47.4 on average | 57.3 to 59.4 | 46.1 to 48.7 ms |
+
+- No difference beyond the runs' own spread. `h264_vaapi` in both, no import failure, no rebuild, a
+  stream refused while the output is off. `stream.order` fails in all ten, 24 to 56 pictures of
+  about 3554 older than the one before.
+- Wrong turn: four of the old version's six runs were meant to be two of each; the old binary was
+  bind-mounted, and a running Sunshine held the mount, which its sum showed.
