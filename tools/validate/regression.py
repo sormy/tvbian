@@ -19,8 +19,8 @@ kernel is entered again; a guard reboots a kernel that brings no network up; and
 profile's steps:
 
     every profile runs every step: box.py's phases, a soak, display.py, screen.py, video decode,
-    dEQP, a panic, an unpinged watchdog and warm reboots. short samples; default runs it all;
-    extended soaks longer:
+    the VA driver's suite, dEQP, a panic, an unpinged watchdog and warm reboots. short samples and
+    leaves out the VA driver's; default runs it all; extended soaks longer:
 
                     short          default            extended
     soak            30 s           2 min              30 min
@@ -156,7 +156,7 @@ DISPLAY_ARGS = {
     "extended": [],
 }
 # a box's whole run as it usually takes, boots in it; past it, the report flags the run
-BUDGET_MIN = {"short": 12, "default": 40, "extended": 105}  # a kernel's minutes
+BUDGET_MIN = {"short": 12, "default": 50, "extended": 115}  # a kernel's minutes
 STEP_SECONDS = {
     "short": 600,
     "default": 7200,
@@ -367,7 +367,8 @@ def engine(family: str, release: str) -> str:
 
 def steps(profile: str, family: str, iperf: str, board_family_name: str) -> list[Step]:
     """The plan's steps for each kernel, in order: a name, a command run in BOX_DIR, its time.
-    Every profile runs every step but short, which skips conformance; it sets how much of each.
+    Every profile runs every step but short, which skips conformance and va; it sets how much of
+    each.
     """
     soak = SCOPES[profile].soak_s
     phase = ["python3", "box.py", "--profile", profile, "--iperf", iperf, "--suite"]
@@ -410,26 +411,22 @@ def steps(profile: str, family: str, iperf: str, board_family_name: str) -> list
         VA_PROBE,
     ]
     va += ["--clips", f"{BOX_DIR}/va-clips", "--family", board_family_name]
-    out.append(Step("va", va, long))
+    if profile != "short":
+        out.append(Step("va", va, long))
     out.append(Step("deqp", ["sh", "deqp/run.sh"], long))
     out.append(Step("recovery", [], 0))
     out.append(Step("reboots", [], 0))
     return out
 
 
-# experimental suites, run only when enabled by name
-OFF_BY_DEFAULT = ("va",)
-
-
-def scope_of(profile: str, enable: list[str], disable: list[str]) -> frozenset[str]:
-    """The steps a run runs: the profile's, less those off by default, plus those enabled, less
-    those disabled. A name no step has is a ValueError."""
+def scope_of(profile: str, disable: list[str]) -> frozenset[str]:
+    """The steps a run runs: the profile's, less those disabled. A name no step has is a
+    ValueError."""
     names = [step.name for step in steps(profile, "", "", "")]
-    unknown = sorted(set(enable + disable) - set(names))
+    unknown = sorted(set(disable) - set(names))
     if unknown:
         raise ValueError(f"no step {', '.join(unknown)}; the steps: {', '.join(names)}")
-    on = (set(names) - set(OFF_BY_DEFAULT)) | set(enable)
-    return frozenset(on - set(disable))
+    return frozenset(set(names) - set(disable))
 
 
 SSH_FAILED = 255  # ssh's own exit status, as opposed to the command's
@@ -827,7 +824,7 @@ def started(args: argparse.Namespace) -> bool:
     """The box's run started; when it could not build, install or start, it says why."""
     profile, spec, iperf = args.profile, args.box, args.iperf
     try:
-        scope = scope_of(profile, args.enable, args.disable)
+        scope = scope_of(profile, args.disable)
         if iperf is None:
             serve_iperf()
         target = spec.partition("=")[2]
@@ -1525,14 +1522,6 @@ def report(args: argparse.Namespace) -> int:
 
 
 def add_scope(parser: argparse.ArgumentParser) -> None:
-    off = ", ".join(OFF_BY_DEFAULT)
-    parser.add_argument(
-        "--enable",
-        action="append",
-        default=[],
-        metavar="STEP",
-        help=f"run a step; off: {off}",
-    )
     parser.add_argument(
         "--disable", action="append", default=[], metavar="STEP", help="skip a step"
     )

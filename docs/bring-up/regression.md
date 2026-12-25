@@ -18,8 +18,7 @@ tools: a line that differs from the board's last run is a finding.
      on or off. After the on-box run, the host enters each tested kernel by kexec and holds the box
      asleep, then off. A kernel that answers before the hold ends fails. The host then power-cycles
      the box back.
-   - `--disable STEP` skips a step; `--enable STEP` runs one that is off by default, such as the
-     experimental `va`.
+   - `--disable STEP` skips a step.
 
    It refuses a box at once if the run could not finish there: a command a step needs is missing (it
    prints the `apt install` line), the `iperf3` server is out of reach, `/var/lib` has under 2 GB
@@ -41,12 +40,12 @@ tools: a line that differs from the board's last run is a finding.
      through FFmpeg and GStreamer, dEQP against Mesa CI's lists, a panic, an unpinged watchdog and
      warm reboots.
 
-   `short` samples the checks, `default` runs them all, and `extended` soaks longer. The decode
-   suite's clips come from the host's FFmpeg. `video.py`'s conformance streams, pinned from FFmpeg's
-   FATE suite, add what its encoders never produce: VC-1, slices, odd widths. Each must decode
-   exactly, the same twice, in a `conformance` step of its own that `short` skips. `extended` adds a
-   `corrupt` step: each codec's clip damaged 25 ways, none of which may hang, crash or log a fault,
-   the clean clip decoding as before after them.
+   `short` samples the checks and leaves out the VA driver's suite, `default` runs them all, and
+   `extended` soaks longer. The decode suite's clips come from the host's FFmpeg. `video.py`'s
+   conformance streams, pinned from FFmpeg's FATE suite, add what its encoders never produce: VC-1,
+   slices, odd widths. Each must decode exactly, the same twice, in a `conformance` step of its own
+   that `short` skips. `extended` adds a `corrupt` step: each codec's clip damaged 25 ways, none of
+   which may hang, crash or log a fault, the clean clip decoding as before after them.
 
    | Scope       | `short`               | `default`              | `extended`               |
    | ----------- | --------------------- | ---------------------- | ------------------------ |

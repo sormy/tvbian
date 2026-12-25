@@ -247,14 +247,16 @@ class StepsTest(unittest.TestCase):
                 )
                 self.assertGreater(system.seconds, box.COOL_WAIT_S)
 
-    def test_every_profile_runs_every_step_but_short_conformance(self) -> None:
+    def test_every_profile_runs_every_step_but_short_conformance_and_va(self) -> None:
         names = {p: [s.name for s in steps(p, "sunxi64", "plex", "sunxi-h616")] for p in PROFILES}
-        self.assertEqual(names["short"], [n for n in names["default"] if n != "conformance"])
+        self.assertEqual(
+            names["short"], [n for n in names["default"] if n not in ("conformance", "va")]
+        )
         self.assertEqual(names["default"], [n for n in names["extended"] if n != "corrupt"])
         self.assertIn("corrupt", names["extended"])
         self.assertNotIn("corrupt", names["default"])
         self.assertIn("conformance", names["default"])
-        for check in ("throughput", "soak", "display-full", "screen", "video", "va"):
+        for check in ("throughput", "soak", "display-full", "screen", "video"):
             self.assertIn(check, names["short"])
         for check in ("deqp", "reboots"):
             self.assertIn(check, names["short"])
@@ -723,22 +725,21 @@ START = argparse.Namespace(
     iperf="plex",
     kernels="both",
     released=False,
-    enable=[],
     disable=[],
 )
 
 
 class StartedTest(unittest.TestCase):
-    def test_a_run_s_steps_are_the_profile_s_less_the_experimental_ones(self) -> None:
+    def test_a_run_s_steps_are_the_profile_s_less_the_disabled_ones(self) -> None:
         every = {step.name for step in regression.steps("default", "", "", "")}
-        self.assertEqual(regression.scope_of("default", [], []), every - {"va"})
-        self.assertIn("va", regression.scope_of("default", ["va"], []))
-        self.assertNotIn("video", regression.scope_of("default", [], ["video"]))
-        self.assertNotIn("conformance", regression.scope_of("short", [], []))
+        self.assertEqual(regression.scope_of("default", []), every)
+        self.assertIn("va", every)
+        self.assertEqual(regression.scope_of("default", ["video"]), every - {"video"})
+        self.assertEqual(regression.scope_of("short", []), every - {"conformance", "va"})
 
     def test_a_step_no_run_has_is_refused_by_name(self) -> None:
         with self.assertRaisesRegex(ValueError, "no step vidoe"):
-            regression.scope_of("default", [], ["vidoe"])
+            regression.scope_of("default", ["vidoe"])
 
     def test_a_box_whose_build_fails_is_not_started_and_says_why(self) -> None:
         failed = subprocess.CalledProcessError(1, ["build.sh", "board", "a"])

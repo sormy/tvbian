@@ -583,5 +583,5 @@ mounted, forced or running on them.
   or `-tvb-meson64`, on the box.
 - The 3518D and the M20 share a switched outlet: before one is power cycled, the other is shut down.
 - The regression runs from a clean clone whose `build/out/debs` holds the bundle's packages alone:
-  `python3 tools/validate/regression.py run --profile extended --kernels own --enable va h96max-h313=root@h96max-h313`
+  `python3 tools/validate/regression.py run --profile extended --kernels own h96max-h313=root@h96max-h313`
   on the Mac.

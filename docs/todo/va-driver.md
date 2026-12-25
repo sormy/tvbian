@@ -64,13 +64,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says.
 - [ ] **GStreamer on `rk35xx`**: an MPP plugin package; AirPlay mirroring (`uxplay`) needs it.
 - [ ] **Firefox shows what VA decodes on `sunxi-h616`**: HEVC 1080p60 decodes at 60 fps through VA
       and 4 are shown, the rest dropped; as few with its CPU decoder, so its drawing on Panfrost.
-- [ ] **The regression runs the VA suite unasked**: it is off by default since 2026-11-27
-      (`OFF_BY_DEFAULT` in `tools/validate/regression.py`), from when the driver was not released,
-      and no report says it was left out. After 2026-12-22 it ran whole on the 3518D alone, over
-      some 30 changes of the driver, and the M20's fault with a change of size, "A video that
-      changes its size never reads unmapped memory", was found on 2026-12-25 by hand. It takes about
-      10 min a box. Until then: `--enable va`. The bundled driver has to pass it on every family
-      first.
 
 ## Low
 
