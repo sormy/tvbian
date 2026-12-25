@@ -131,6 +131,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       Suspected, not shown: on a new size the driver lets the firmware go on and stops it a moment
       later, where the vendor holds back the DPB's sizes. Next: the recordings ten times each on the
       decoder that leaves the firmware waiting there; then the call itself, five times.
+- [ ] ⚡ **FFmpeg's `v4l2m2m` keeps the visible size at a change of size**: a stream that goes from
+      640x360 to 960x540 comes out as 960x544, 4 lines too many at the bottom; the 540 are exact
+      (M20, 6.18.71, 2026-12-25). `v4l2_handle_event()` takes the size from `G_FMT`, the coded one,
+      and asks for no selection, as `v4l2_m2m_dec.c` does at the start. By the source every size
+      whose height is not a multiple of 16 is hit, 1080p too. Next: the selection asked for there,
+      in `ffmpeg` and `ffmpeg9`; a test whose stream changes to 960x540.
 - [ ] **meson-vdec's H.264 waits for a key picture instead of ending the session**: by V4L2 on the
       M20 a stream begun at a P or a B picture gives no picture; the firmware makes no progress for
       400 ms and the watchdog ends the session (6.18.71, 2026-12-24). Next: what the firmware
