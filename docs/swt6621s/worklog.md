@@ -265,3 +265,19 @@
   Plus) or `=shared` (the 3518D), from the file each one's stock ran; `facts.defaults.conf` writes
   `bt_antenna` `<2>` or `<1>`. The per-board NV links are gone; `tvb-firmware-swt6621s` installs
   both files under their own names. The 3518 is untested here: same chip and file as the M2 Plus.
+
+## 2026-12-24 — The lockup beside a chip reset was not Wi-Fi's
+
+- The M2 Plus's record of 2026-12-23, 23:45 UTC: a Wi-Fi command timed out, the chip was power
+  cycled, 15 s later `Watchdog detected hard LOCKUP on cpu 0`. It was filed as the reset's fault.
+- The same record says otherwise. CPUs 0 and 1 did not stop at the panic. CPU 1 stood in user code
+  at `0x5d972c`; in Debian's `python3.13`, linked at a fixed address, the next instruction reads one
+  32-bit word from a buffer. CPU 0 stood in `ptep_set_access_flags`, which flushes the TLB and waits
+  for every CPU.
+- That is the read of `qos_gpu_m0` through `/dev/mem` with the GPU suspended, which
+  `docs/rk35xx/worklog.md` has under 2026-12-23. The record also holds that run's flood of VOP
+  underruns: over 200,000 messages held back in 5 to 8 s.
+- The timed-out command was never sent: its `xmit` time is 0. Likely the driver's transmit worker
+  hung with one of those CPUs, so the timeout and the reset came of the hang. By reading.
+- The reset path, read: it sleeps throughout, takes no spinlock, and the chip's GPIO interrupt is an
+  edge one, which cannot hold a CPU. The driver's `assert` file in debugfs forces a reset.
