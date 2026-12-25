@@ -112,6 +112,15 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] **meson-vdec's HEVC hands no input buffer back twice**: a client that leaves with a size
+      change unanswered and stops the input queue first gets a kernel warning each time,
+      `videobuf2-core.c:1233` from `codec_hevc_release()`; the decoder plays on. 4 of 4 such rounds
+      without `0129`, 48 of 48 with it (the M20, 6.18.71, 2026-12-25). By the code the input queue's
+      stop hands the current packet back, and `hevc->input_vbuf` keeps pointing to it. Read, not
+      seen: a client that frees its buffers between the two stops lets the driver read a freed one;
+      one that restarts only the input queue there, as a seek does, may get the old packet decoded
+      from a buffer it has filled anew. Next: the packet dropped in the input queue's stop, a resume
+      without one starting afresh, and a test that seeks while a size change is pending.
 - [ ] **VP9 keeps its last picture at a size change**: in 12 of 40 runs on the M20 a stream that
       goes from 640x384 to 1280x704 lost one picture there, through FFmpeg's `v4l2m2m` (6.18.71 with
       `0127`, 2026-12-25; 4 of 20 with `0129` too). HEVC lost two in 1 of 60. Cause not shown. By
@@ -416,12 +425,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
-- [ ] **meson-vdec's HEVC hands no input buffer back twice**: a client that leaves with a size
-      change unanswered and stops the input queue first gets a kernel warning each time,
-      `videobuf2-core.c:1233` from `codec_hevc_release()`; the decoder plays on. 4 of 4 such rounds
-      without `0129`, 48 of 48 with it (the M20, 6.18.71, 2026-12-25). By the code it hands back
-      `input_vbuf`, which the queue's stop has already returned. Next: `input_vbuf` cleared where
-      the buffer goes back, then those rounds again.
 - [ ] **meson-vdec runs under lockdep**: a 6.18 kernel with `CONFIG_PROVE_LOCKING` and
       `CONFIG_DEBUG_ATOMIC_SLEEP`, its own modules installed on the M20 beside it, plays the VA
       suite and `video.py`'s drain, starve and announced cases. The driver's seven locks and three
