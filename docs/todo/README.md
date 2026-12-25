@@ -47,7 +47,7 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
   | `tvb-va-driver`          | `622028fc`, MPP's part | 3518D, M2 Plus     |
   | `chromium-gles2`         | `245e6254`             | all four boxes     |
   | kernel `rk35xx` 6.1.172  | `e39baa24`             | 3518D, M2 Plus     |
-  | kernel `meson64` 6.18.71 | `324c2236`             | M20; open, an oops |
+  | kernel `meson64` 6.18.71 | `0127` and `0129`      | none yet; to build |
   | kernel `sunxi64` 6.18.71 | `c0fe92d1`             | H313               |
 
   The boxes are the 3518D, the M2 Plus, the H313 and the M20. Each has booted its kernel by U-Boot.
@@ -55,10 +55,9 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
   4K60 ran on it on the H313, `desktop.py`, `browser.py` and the half hour of plays on the build
   before it. `meson64` is without `meson-codecs/0108`, which took VP9 1080p60 in Chromium from 58 to
   55 of 60 on the M20. Its regression found VP9's drain ending twice, a hang in 19 of 130, new since
-  6.18.70; `meson-codecs/0127` repairs it, 0 of 130, and the kernel is built again with it. Open
-  since 2026-12-25: the M20 took no session for minutes, and its log holds an oops in the decoder's
-  drain code, which 0127 changes. A test build of the decoder was loaded then; the cause is not
-  known. The kernel's regression waits for it. The verdicts:
+  6.18.70; `meson-codecs/0127` repairs it, 0 of 130. A test build of the decoder then showed an old
+  race of the drain, an oops, which the shipping build has too by its code (2026-12-25; Critical in
+  `amlogic.md`): the kernel is built once more, with `meson-codecs/0129`. The verdicts:
 
   | Box     | `desktop.py`    | `browser.py`     | The failures                                                                 |
   | ------- | --------------- | ---------------- | ---------------------------------------------------------------------------- |
