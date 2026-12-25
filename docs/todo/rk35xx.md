@@ -224,13 +224,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       no "wider than its line buffer" line came with `drm.debug=0x4` (2026-12-23), though the config
       routes DRM debug outside dynamic debug. Next: `cat /sys/module/drm/parameters/debug` and the
       refusing commit with the plane check's other debug lines in `dmesg`.
-- [ ] **Vendor 6.12 carries the crypto unbind oops fixed on 6.1**: `develop-6.12`'s rk-crypto
-      unregisters algorithms it never registered, the path that oopsed 6.1's unbind (HK1,
-      2026-12-24). The fix,
-      `patches/linux-vendor-rockchip/crypto-rockchip-unregister-only-the-registered-algorithms.patch`,
-      applies as is; it joins `rk35xx-next`'s series once a 6.12 build with it passes. Next: that
-      build, on the HK1 by `kexec_once.py --kernel=`: an unbind, a rebind, a second unbind, then a
-      reboot.
+- [ ] **Unbinding the RK3528's crypto engine during its own self-test faults on 6.12**: on the HK1,
+      6.12.69 with the unregister fix (2026-12-24), an unbind 0.75 s after a rebind, while
+      `rsa-rk`'s self-test still ran, warned at `crypto/algapi.c:467` and faulted in
+      `rk_pka_expt_mod`: the remove takes the engine from under a user of its algorithm. An unbind
+      after the self-tests settle is clean. Next: the same unbind on 6.1 right after its bind, and
+      whether any `rsa-rk` user does the same.
 
 - [ ] ⚡ **`box.py`'s crypto checks never see vendor 6.1's engine**: its engine pattern `^rk|-rk2$`
       misses the vendor's `-rk` drivers, so `crypto.selftests` reads `none` beside 30 passed

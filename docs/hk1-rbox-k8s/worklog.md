@@ -1169,3 +1169,30 @@ nothing under test installed. The pstore's `dmesg-ramoops-0` (2026-12-20) is a s
 - Vendor 6.12's `rk_crypto_core.c` (`develop-6.12`) has the same unregister path; the patch applies
   to it as is, and joins `rk35xx-next`'s series once a 6.12 build with it passes.
 - The box is free.
+
+## 2026-12-24 — the crypto fix on 6.12, and an unbind racing a self-test
+
+- Host: `./build.sh kernel rk35xx-next` from an export with the fix in the 6.12 series, 19:47, exit
+  0; `rk_crypto_unregister_algs` in its `System.map`, rk-crypto built in (`=y`).
+- Box: each kernel entered from the default 6.1.172-12 by `kexec_once.py 6.12.69-tvb-rk35xx`, with
+  `--kernel=` for the build; `/proc/crypto`'s `-rk` drivers counted, the journal synced every 2 s:
+
+  | Kernel              | Run                                        | Result                                                     |
+  | ------------------- | ------------------------------------------ | ---------------------------------------------------------- |
+  | released 6.12.69-12 | unbind                                     | oops at `0x8`, `list_del_init` ← `crypto_unregister_ahash` |
+  | released 6.12.69-12 | reboot after it                            | hung 6 min; power cycle, strip port 0, 20:03               |
+  | 6.12.69 + fix       | unbind, rebind, unbind 0.75 s later        | 30, 0, 31, then a fault; 1 left                            |
+  | 6.12.69 + fix       | reboot after it                            | back in 60 s                                               |
+  | 6.12.69 + fix       | unbind, rebind, self-tests settled, unbind | 30, 0, 30, 0; no warning                                   |
+  | 6.12.69 + fix       | reboot after it                            | back in 45 s                                               |
+
+  Logs `build/logs/hk1-rbox-k8s/20261224-crypto-unbind-6.12.log`, `20261224-crypto-fix-6.12.log`,
+  `20261224-crypto-fix-6.12-settled.log`.
+
+- The fault: the rebind leaves `rsa-rk` `larval` while `cryptomgr_test` runs its self-test. The
+  unbind's `crypto_unregister_akcipher` warns at `crypto/algapi.c:467` (the algorithm still held),
+  the remove takes the engine away, and the test faults in `readl_relaxed` ← `rk_pka_expt_mod` ←
+  `rk_rsa_calc`. Waiting until no `-rk` algorithm is `larval` (0.2 s here) avoids it. On 6.1 the
+  bind returned with all 30 tested, so its window is unmeasured.
+- The reboot hangs after the unregister oops on both kernels, not after the self-test fault.
+- The series line is committed; the HK1 is free on its default.
