@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Thu, 24 Dec 2026 21:50:00 -0500
+Subject: [PATCH] media: meson: vdec: vp9: name the profiles it decodes
+
+A client asks a stateful decoder for its profiles by the codec's profile
+control. The driver has none, and a client then assumes what every
+decoder does: Chromium takes VP9 at 8 bits here and decodes 10 bits in
+software, although the decoder takes both.
+
+Offer V4L2_CID_MPEG_VIDEO_VP9_PROFILE with profiles 0 and 2 where the
+SoC has VP9. The codec sets up both depths on each of them, and the
+vendor's driver registers 10 bits from GXL on, the first with VP9.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ vdec/vdec.c | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/vdec/vdec.c b/vdec/vdec.c
+index 2fd13a9..b82cd53 100644
+--- a/vdec/vdec.c
++++ b/vdec/vdec.c
+@@ -1741,10 +1741,11 @@ static int m2m_queue_init(void *priv, struct vb2_queue *src_vq,
+ 
+ static int vdec_init_ctrls(struct amvdec_session *sess)
+ {
++	const struct vdec_platform *platform = sess->core->platform;
+ 	struct v4l2_ctrl_handler *ctrl_handler = &sess->ctrl_handler;
+ 	int ret;
+ 
+-	ret = v4l2_ctrl_handler_init(ctrl_handler, 1);
++	ret = v4l2_ctrl_handler_init(ctrl_handler, 2);
+ 	if (ret)
+ 		return ret;
+ 
+@@ -1752,6 +1753,15 @@ static int vdec_init_ctrls(struct amvdec_session *sess)
+ 		v4l2_ctrl_new_std(ctrl_handler, NULL,
+ 				  V4L2_CID_MIN_BUFFERS_FOR_CAPTURE, 1, 32, 1,
+ 				  1);
++	/* 4:2:0 at 8 and at 10 bits, on every SoC that decodes VP9 */
++	if (find_format(platform->formats, platform->num_formats,
++			V4L2_PIX_FMT_VP9))
++		v4l2_ctrl_new_std_menu(ctrl_handler, NULL,
++				       V4L2_CID_MPEG_VIDEO_VP9_PROFILE,
++				       V4L2_MPEG_VIDEO_VP9_PROFILE_2,
++				       ~(BIT(V4L2_MPEG_VIDEO_VP9_PROFILE_0) |
++					 BIT(V4L2_MPEG_VIDEO_VP9_PROFILE_2)),
++				       V4L2_MPEG_VIDEO_VP9_PROFILE_0);
+ 
+ 	ret = ctrl_handler->error;
+ 	if (ret) {
+-- 
+2.56.1
+

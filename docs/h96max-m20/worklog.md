@@ -4146,3 +4146,13 @@ sha256 2a7512aa).
   1080p60 more; filed.
 - A first run of these plays was no measure: the waits of the test logged in to the box every 3 to 6
   s, and each login takes up to a third of a core.
+
+## 2026-12-24 — A decoder that names its VP9 profiles
+
+- By V4L2, Chromium decoded 10-bit VP9 in software on the M20. By its source, it asks the decoder
+  for its profiles by `V4L2_CID_MPEG_VIDEO_VP9_PROFILE`, and without that control takes 8 bits
+  alone.
+- `0123` offers the control with profiles 0 and 2 on each SoC whose table lists VP9. The vendor's
+  4.9 driver registers VP9 as 10-bit on all of them.
+- On the M20 (6.18.71) Chromium plays 10-bit VP9 on the engine: at 1080p60, 1735 and 1737 pictures
+  in 30 s, 129 and 134 dropped; 8 bits as before, 1751 and 1760, 160 and 148 dropped.

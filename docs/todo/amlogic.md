@@ -139,8 +139,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       while 6.18's carries `0092` to `0109` (VP9), `0112` to `0116` (CAPTURE buffers taken in the
       client's order) and `0111` (H.264's reference marking of a picture that waited for a buffer,
       on the same code as `0057` and `0084`), `0120` (H.264's missing reference), `0121` (H.264's
-      drain), `0110`, `0117` to `0119` and `0122` (HEVC). Each is ported onto 7.3's driver and
-      tested there on the M20, in the kernel `meson64-next` merges into.
+      drain), `0110`, `0117` to `0119` and `0122` (HEVC), `0123` (VP9's profiles). Each is ported
+      onto 7.3's driver and tested there on the M20, in the kernel `meson64-next` merges into.
 - [ ] **A 4096x2304 picture on VD1**: meson DRM takes no framebuffer past 3840x2160
       (`mode_config.max_width`/`max_height`, `meson_drv.c:288`, one limit for every plane), so a
       4096x2304 HEVC clip, which the decoder plays, gets no plane on the M20 and drops heavily
