@@ -51,10 +51,15 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       hangs without a kernel line at 243 s (`hevcport.ko`) and 643 s (the shipping decoder), none in
       another 1,260 s; the box resets itself. None in 840 ended sessions alone, nor in 10,000 power
       cycles of the core, nor in 10,000 HEVC sessions of one frame, so suspect 1 is unlikely to be
-      all of it (the worklog, 2026-12-25). Next: a decoder that keeps its last register accesses in
-      `ramoops`' unused memory, under `build/tmp/kernel-va/loop-hurt.sh <label> 60 rough`, until it
-      hangs twice; then the repair of what it names. Closed by such a soak on the release that
-      carries the repair.
+      all of it (the worklog, 2026-12-25). A decoder that logs its register accesses to `ramoops`'
+      unused memory ran the mix 3,269 s without a hang; it slows the driver, so that proves nothing.
+      **A lead, 2026-12-25**: with the disk read and the page cache dropped in a loop, the first
+      `hevc-main` after a boot (U-Boot, then kexec to 6.18.71) came out wrong, twice of twice;
+      without that load the first one after a boot was right, three of three. Minutes later on the
+      same boot, 8 of 8 were right under each load tried, that one included. Not known: whether it
+      is the cause of the hang. Next: that first decode after a boot, with and without the load, on
+      6.18.71 and 6.18.70; then the size-change test (`mix.py switch`), which has not run, as its
+      first check stops on this. Closed by a soak on the release that carries the repair.
 
 ## High
 
