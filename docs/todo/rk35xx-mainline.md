@@ -17,11 +17,15 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       interrupt is the last, 429 for 430 jobs, and the watchdog never runs. The hung players also
       hold up a `reboot` for minutes: `echo s`, `u`, `b` to `/proc/sysrq-trigger` from a shell held
       open. By the code `media-rkvdec-rk3528-link-queue` lets such a job start and HEVC's interrupt
-      cancel the one watchdog both share. The repair: a job that is not linked never starts while
-      the ring holds one, asked again as it runs, not only in `job_ready`. By the code a second
-      fault goes with it: a context refused while the ring was busy is not queued again when it
-      empties, as `rkvdec_link_complete()` retries HEVC's alone; and a run that fails then ends
-      HEVC's job, not its own. Closed by 20 rounds of the case without a hang.
+      cancel the one watchdog both share. By the code two more faults go with it: a context refused
+      while the ring was busy is not queued again when it empties, and a run that fails then ends
+      HEVC's job, not its own. The repair is written and read, not proven on a box, not in the
+      series: `build/tmp/qwen2-fix/out/`, four patches in place of ours. `job_ready` is gone; a job
+      that cannot start is parked and started as the ring empties, one lock over run, interrupt and
+      watchdog; STREAMOFF waits for its own jobs. Next, on the HK1, then the M2 Plus: 100 rounds of
+      `closes.py`; the race widened by a sleep, where today's patch must hang and the repair must
+      not; a job made to time out, to stall and to fail; HEVC 4K60 no slower than 119.6 a second,
+      its pictures equal.
 
 ## Medium
 

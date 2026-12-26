@@ -3298,6 +3298,18 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
 - `systemctl reboot` could not end the hung players: the box was away from 13:13 to 13:19. By sysrq
   `s`, `u`, `b` from a shell opened before, it was back within a minute or two.
 
+## 2026-12-25: the repair for two videos at once, written
+
+- `build/tmp/qwen2-fix/out/`: `media-rkvdec-rk3528-link-queue`, `rk3562-0030`,
+  `grow-row-buffers-a-stream-outgrows` and `test-failure`, the fourth form. The earlier ones asked
+  again in `job_ready` or at the run; the last parks the job and starts it as the ring empties.
+- Built with a sleep in the interrupt handler, to widen the race, over today's patch and over the
+  repair: `build-v0-widen.log`, `build-v4-widen.log`.
+- The HK1, before the repair: `hevc` 3840x2160 at 119.6 a second, the figure to keep.
+- The HK1 fell off the network after a debug build was entered and took a power cycle. Perhaps not a
+  hang: such a build's version has no module of the box's Wi-Fi.
+- Nothing of the repair is proven on a box by a log yet.
+
 ## 2026-12-25: 7.3.11 with the cluster's scaling filters, the short run on the M2 Plus
 
 - `rk35xx-next2` of `5423c4f9`. Against the build of `30833971`, `rockchipdrm.ko` alone differs, in

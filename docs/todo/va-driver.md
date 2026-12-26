@@ -13,8 +13,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says.
       change or a drain, and FFmpeg crashed on the Amlogic boxes. The pointer is out again
       (2026-12-25): on the M20's 6.18.71 the size changes, MPEG-2 and `vc1-ap` pass 12 of 12, where
       the bundle's `350eda45` fails 12 of 12, 9 by a crash; the whole suite there runs without a
-      crash. The package is built again and passes whole on the 3518D and the M2 Plus. Next: the
-      whole suite with the package on the M20, 6.18.71 and 7.3.11.
+      crash, 98 pass and 19 fail, its last part on the stuck HEVC core (`amlogic.md`). The package
+      is built again and passes whole on the 3518D and the M2 Plus. Next: the whole suite with the
+      package on the M20, on 6.18.71 from a fresh boot and on 7.3.11 with `0129`.
 
 ## Medium
 
@@ -68,9 +69,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says.
 ## Low
 
 - [ ] **The copy into Chromium's memory a tenth cheaper, safely**: `92cd2242` read the decoder's own
-      mapping, 5.24 ms a picture against 5.79, and was taken out for the crash above. Next: one
-      counted mapping a buffer, held by the queue and by each picture made from it, with a unit test
-      under the sanitizers that reads a picture after its session.
+      mapping, 5.24 ms a picture against 5.79, and was taken out for the crash above. In work since
+      2026-12-25, in `build/tmp/qwen1-va`: one mapping a buffer, counted, held by the queue and by
+      each picture made from it. Next: its unit test under the sanitizers, which reads a picture
+      after its session and must fail on `92cd2242`; then the copy measured on the M20.
 - [ ] **`meson-gxl` H.264 1080p60 in Chromium at 60 a second**: on the M20, 7.3.8, Chromium decodes
       51 to 61 a second, from a file 51 to 59, where FFmpeg into surfaces does 64.
 - [ ] **HEVC 1080p60 in WebKit on `rk35xx-next2` now and then decodes nothing**: one Falkon file run

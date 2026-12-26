@@ -1810,6 +1810,17 @@ never showed" or one picture read again and again. By turns on the M2 Plus, thre
 - labwc now starts with an empty configuration folder: 9 of 9 in a service. The regression runs in
   one, so its step would have failed each time: it did on the 3518D with the suite before.
 
+## 2026-12-25: the repaired driver as a file, on two more kernels
+
+`881c1dd7`, before its package, loaded from a folder; the M20's run is in its own worklog:
+
+| Box     | Kernel            | Pass | Fail | What fails                                                              |
+| ------- | ----------------- | ---- | ---- | ----------------------------------------------------------------------- |
+| H313    | `sunxi64` 6.18.70 | 113  | 11   | 6 filed, 2 by the folder, 3 without a desktop                           |
+| M2 Plus | `rk35xx` 6.1.172  | 118  | 6    | 2 by the folder, `damage.mpeg2` filed, 3 by the suite's labwc, as above |
+
+No crash and no kernel oops on either.
+
 ## 2026-12-25: 4K jumps in Chromium showed another picture
 
 M2 Plus, 6.1.172, driver `f1efc7d6`, HEVC 4K in AFBC, paused, each picture its own grey, read off

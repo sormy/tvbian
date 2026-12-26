@@ -5,7 +5,7 @@ ophub's kernel patches lives here, not on its family's page. Ranked as everywher
 
 Resumed 2026-12-22 (owner's call), after the release.
 
-Where it stands, 2026-12-23:
+Where it stands, 2026-12-25:
 
 | Family    | Conflicts left | Fail to build | Done                                                                         |
 | --------- | -------------- | ------------- | ---------------------------------------------------------------------------- |
@@ -15,7 +15,8 @@ Where it stands, 2026-12-23:
 
 The 6.18 backports of the imports are not started. The regression on 7.3.9 (M20, H313, R69-1) found
 two regressions, both traced: LibreELEC's `0137` (declined) and FFmpeg's deinterlace abort
-(`video.md`). next2 does not build on 7.3.10 yet; `meson64-next` and `sunxi64-next` do.
+(`video.md`). `rk35xx-next2` and `meson64-next` run on 7.3.11; `sunxi64-next` was last built alone
+on 7.3.10.
 
 ## Low
 
@@ -40,13 +41,10 @@ two regressions, both traced: LibreELEC's `0137` (declined) and FFmpeg's deinter
       sync, the 2101010 cluster formats); the fifth, 6.12's fbdev as a `drm_client` with a hotplug
       callback, is adopted.
 
-- [ ] **next2 on 7.3.10**: kernel.org's stable branch moved to 7.3.10 (2026-12-19); `meson64-next`
-      and `sunxi64-next` build on it, three of ours and one of LibreELEC's now upstream. next2's
-      RK3576 power-domain fixes are upstream too and `v9-06` (PCIe) is adapted; Armbian's
-      `rk3576-npu-v18` and `rk3576-pmdomain-v17` replace v14, built on 7.3.11; `rk3588-npu-dvfs-v2`
-      and the `rocket-rk356x` chain (12) are out of next2's series until ported onto 7.3.10's
-      `rocket` (their files kept): `-01`, `-03`, `-04` and the DVFS patch fail there, and the rest
-      build on `-01`.
+- [ ] **Armbian's RK356x and RK3588 NPU patches on next2's 7.3.11**: of the `rocket-rk356x` chain,
+      `-13` and 7.3's own `-08` and `-12` (the NPU's reset, a submit's error) are in next2's series.
+      The rest and `rk3588-npu-dvfs-v2` are out, their files kept: `-01`, `-04` and the DVFS patch
+      fail on 7.3's `rocket`, and the others build on `-01`. Next: `-01` ported, then the rest.
 
 - [ ] **Every kernel retested on every board of its family, once adoption is done** (owner's call,
       2026-12-18): the last step of this page, after the conflicts, the build failures, the 6.x

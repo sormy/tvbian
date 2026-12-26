@@ -4479,6 +4479,35 @@ sha256 2a7512aa).
   more free in one piece. The last came 9 s before the hang, so what such a start leaves behind is a
   second candidate.
 
+- The shipping decoder on 6.18.71, from boots through U-Boot, both `cycles.py` loads on one of them:
+
+  | Load                                                    | Ran                        | Hang |
+  | ------------------------------------------------------- | -------------------------- | ---- |
+  | HEVC and VP9 sessions ended after 0.25 to 1.6 s         | 840 sessions, 26 minutes   | no   |
+  | the whole mix                                           | 643 s after kernel's start | yes  |
+  | the whole mix again                                     | 1,260 s, stopped by me     | no   |
+  | `cycles.py empty`, power, clock and firmware on and off | 10,000 at 63 a second      | no   |
+  | `cycles.py hevc`, one frame a session                   | 10,000 at 13.5 a second    | no   |
+
+- The hang at 643 s came 0.4 s into a native 4K HEVC session, right after the health check; the one
+  at 243 s during the health check. The three short HEVC sessions of that check are what both share,
+  not the damaged streams, as I first read it.
+- Neither lockup detector nor a panic left a line in `ramoops`, though both are on and set to panic:
+  every CPU stops at once, as on a bus access that never returns.
+- Free CMA after each of the 840 sessions was 654 to 741 MiB, with no fall.
+- `hevctrace.ko` (`bff9967d`), which logs each register access to `ramoops`' unused memory, under
+  the whole mix: 3,269 s and 49 health checks right, no hang; stopped by me. It slows the driver, so
+  this neither clears nor names anything.
+- A new load, `mix.py switch`: short sessions of changing size, with Chromium's and the libraries'
+  files read and the page cache dropped in a loop. It never got to the sessions. The first health
+  check, done 15 and 19 s into the run, had `hevc-main` with 8 of 30 pictures right, on the shipping
+  decoder and, after another boot, on `hevc-guard.ko`; VP9 and both size changes were right in it.
+  The same first check without that load was right in three of three boots.
+- Later on the second of those boots, `hevc-main` and `h264-high`, 8 runs each beside nothing, the
+  reads, the cache drops, both, and four busy cores: all right. `hevc-switch` gave 30 of 90 in every
+  run, idle too: my script compared it without the suite's scaling, so that says nothing.
+- Open: whether the wrong first clip and the hang are one fault, and whether 6.18.70 has either.
+
 ## 2026-12-25: `chromium-gles2`'s patch 20 changes nothing by V4L2
 
 6.18.71 by kexec from 6.18.70, the bundle, 2256x1504 by EDID, HDMI not plugged in. Patch 20 sends a
@@ -4497,19 +4526,3 @@ mount. H.264 alone, as the HEVC core's state was not checked.
   1080p and 4K, with it and without, the same two wrong, 357 for 360 and 118 for 120. A seek takes
   0.48 s at 1080p and 1.8 to 2.1 at 4K, both ways.
 - No line of the decoder's in the kernel's log in 44 minutes.
-- The shipping decoder on 6.18.71, from boots through U-Boot, both `cycles.py` loads on one of them:
-
-  | Load                                                    | Ran                        | Hang |
-  | ------------------------------------------------------- | -------------------------- | ---- |
-  | HEVC and VP9 sessions ended after 0.25 to 1.6 s         | 840 sessions, 26 minutes   | no   |
-  | the whole mix                                           | 643 s after kernel's start | yes  |
-  | the whole mix again                                     | 1,260 s, stopped by me     | no   |
-  | `cycles.py empty`, power, clock and firmware on and off | 10,000 at 63 a second      | no   |
-  | `cycles.py hevc`, one frame a session                   | 10,000 at 13.5 a second    | no   |
-
-- The hang at 643 s came 0.4 s into a native 4K HEVC session, right after the health check; the one
-  at 243 s during the health check. The three short HEVC sessions of that check are what both share,
-  not the damaged streams, as I first read it.
-- Neither lockup detector nor a panic left a line in `ramoops`, though both are on and set to panic:
-  every CPU stops at once, as on a bus access that never returns.
-- Free CMA after each of the 840 sessions was 654 to 741 MiB, with no fall.
