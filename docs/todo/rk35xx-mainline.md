@@ -126,6 +126,9 @@ medium, low.
 
 ## Findings
 
+- `rkvdec`'s watchdog writes the RK3399's interrupt register, 0x004, on the RK3528 too, where our
+  register map names nothing at that offset. By reading (2026-12-26); what it does there is not
+  known.
 - Composite cable detection through the VDAC, which the datasheet lists, low priority: ❌ `0x288`
   follows no cable with `CAB_EN`, or with `CAB_REF` too; the enable sequence is unknown.
 - On hold: HEVC on VDPU381 and VDPU382 refused where the SPS carries reference picture sets the
