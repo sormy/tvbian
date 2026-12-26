@@ -3,19 +3,64 @@
 One SD image that boots a box we have never seen: U-Boot reads the box's stock tree, translates it
 into the kernel's dialect, and boots one kernel for every family.
 
-Once it boots every board we have, it replaces the per-board images; board directories and their
-`tvb-<board>` packages stay, installed on the boxes it knows.
-
 Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
+
+## What it becomes
+
+Decided by the owner, 2026-12-25. Every per-board image goes; this is the only one.
+
+- **Our board configs, mostly device-tree patches, become quirks in `tvb-config`**, which a user
+  turns on or off: UHS off on the SD card, for one.
+- **`tvb-install` installs it to the eMMC**, and writes beside the system: the box's facts as a
+  file, its original device tree, the translated tree, and its family's U-Boot.
+- **`tvb-config` can translate again**, from the facts file and the original tree, when `dtx` has
+  gained rules.
+- **`apt upgrade` leaves the tree and U-Boot alone.** A box that boots and works well keeps what it
+  has; only its user asks for a new translation.
 
 ## Medium
 
 - [ ] **One card boots any Rockchip, Allwinner or Amlogic box**: each family's loader where its boot
-      path looks (Rockchip's FIT at sector 16384, Allwinner's SPL at sector 16, Amlogic's
-      `aml_autoscript` on a FAT), each routing to its SoC's U-Boot: Rockchip by a FIT configuration
-      per SoC or a router at EL3, Amlogic by the stock U-Boot's `soc`, Allwinner by an SPL per SoC
-      that reads the box's DRAM settings from `boot0`. Nothing writes the eMMC's idbloader, boot
-      package, vendor storage or secure storage; they are only read.
+      path looks, each routing to its SoC's U-Boot. Nothing writes the eMMC's idbloader, boot
+      package, vendor storage or secure storage; they are only read. Built 2026-12-24 and booted on
+      no box; the Rockchip FIT's one-route version booted the 3518 (2026-12-20). The card's MBR
+      holds the H616 SPL at sector 16, the FIT at 16384, a FAT at 32768 with `aml_autoscript` and
+      the GXL U-Boot, the rootfs at 65536 (`src/u-boot-one/README.md`). Left: each family's first
+      boot, below, and the `edge` kernel.
+- [ ] 👤 **The H616 SPL's first run, on the H313**: `u-boot-one`'s SPL takes the DRAM settings from
+      the eMMC's factory boot0 (`patches/u-boot` 0011), read before DRAM is up through an SRAM BSS.
+      Built, never run. Serial on, the card in the slot; the H313's own system is on its card, so it
+      needs a second card. Its `DRAM:` line and size against the board's own SPL.
+- [ ] **The H616 SPL on a box whose eMMC holds TVBian**: the install writes mainline's SPL over
+      boot0 at sector 16, and the card's SPL then stops. The install could keep stock's boot0 header
+      where the card's SPL finds it, or the SPL could carry the settings it came up with.
+- [ ] 👤 **The GXL U-Boot's first chain, on the M20**, in the same sitting as `tvb-usbboot`'s:
+      `aml_autoscript` from a USB stick, run by the stock U-Boot, saves an env whose `bootcmd` tries
+      the card and a stick before Android. The M20 has no SD slot fitted, so the card's image goes
+      on a stick. `mmc 1` is the eMMC by U-Boot's bind order (`libretech-cc`'s tree has no `mmc`
+      aliases; `sd_emmc_b` binds before `sd_emmc_c`), read from the source, not yet on a box.
+- [ ] **The factory OP-TEE's memory reserved, where our U-Boot is chained from the factory one**:
+      `0x08400000` to `0x08bfffff` on the RK3528 and RK3518. Without it Linux dies in its first
+      second (the 3518, 2026-12-25). Read the range from the running OP-TEE or the loader's tags, in
+      U-Boot's memory map and in the tree it hands on.
+- [ ] 👤 **`tvb-usbboot` on a real box** (`docs/unified-image.md`, the design;
+      `docs/unified-image-install.md`, the draft guide). It works on eMMC dumps and against
+      stand-ins for `amlcmd`, `rkdeveloptool` and `sunxi-fel`. On the M20 first: factory Android
+      restored to its eMMC, which holds TVBian now; then, on the OTG cable, `enable`, a boot from
+      the stick, a boot without it, `undo`. Then the HK1.
+- [ ] **`tvb-usbboot` for a 32-bit Rockchip box**: the stub and its loader out of scratch into
+      `src/tvb-usbboot`, built with it; `enable` puts them in the first FIT's `uboot` image with the
+      env that loads our U-Boot. The chain is proven on the 3518 from a card (worklog, 2026-12-25).
+- [ ] 👤 **Android over the EL2 stub, on the 3518**: cold boots, sleep by its remote, a factory
+      reset. Its eMMC asks for recovery with `--wipe_all`, so a first boot wipes Android's data: the
+      owner's word first. Then the same FIT on the eMMC, once maskrom recovery is shown on that box.
+- [ ] 👤 **`booti` into our U-Boot from a 64-bit factory U-Boot, on the HK1**, and a serial log of
+      its stock boot: which exception level its kernel starts at.
+- [ ] **The factory Allwinner U-Boot's commands, for `tvb-usbboot`**: `help` at its prompt on the
+      H313 with its card out: are `itest` and `mw` there.
+- [ ] **Amlogic routed by SoC**: the card has a GXL U-Boot only, and `aml_autoscript` starts it on
+      any Amlogic box. The stock env names no SoC; a G12 or SM1 box needs its own U-Boot and a test
+      the stock U-Boot can make safely, as a read of the chip ID at GXL's address faults elsewhere.
 - [ ] **One U-Boot for every RK3528 box, `uboot/rk3528-dtx.conf`**: mainline's `generic-rk3528`, no
       board tree, no DDR blob. The eMMC's factory idbloader trains DRAM and loads the card's FIT; a
       step that needs the DDR init reads it from that idbloader, never from the image. First probed
@@ -32,10 +77,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       and RK3399 boxes ship the miniloader, which loads `uboot.img` and `trust.img`, not a FIT. The
       RK32xx are out, 32-bit (the owner, 2026-12-23).
 - [ ] **`./build.sh image unified`, a card for every RK3528 box**: no board's files; the
-      `rk35xx-next2` kernel, every radio's firmware, `u-boot-one`'s Rockchip FIT at sectors 16384
-      and 20480, the rules blob in `/boot/dtx`, an extlinux entry with no tree line, so it boots the
-      tree `dtx` left at `$fdt_addr`, and the RK3528 boards' command line. No idbloader: the eMMC's
-      factory one runs first.
+      `rk35xx-next2` kernel, every radio's firmware, `u-boot-one`'s loaders, the rules blobs in
+      `/boot/dtx`, an extlinux entry with no tree line, so it boots the tree `dtx` left at
+      `$fdt_addr`, and the RK3528 boards' command line. No idbloader: the eMMC's factory one runs
+      first. The H616 and GXL boxes wait for the `edge` kernel and one command line.
 - [ ] **A box with no board package names itself by what it has**, in the login banner where
       `board-name` goes:
       `Rockchip RK3528, 2 GB DDR3, 16 GB eMMC HS400, Wi-Fi AIC8800, Ethernet 100M`. Each value read
@@ -67,11 +112,15 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       vendor's tree from mainline's: `rockchip,pm-rk3528` in every RK3528 factory tree, never
       upstream; `rockchip,rk3528-qos` in every upstream release since 6.15, in no factory tree.
 
-- [ ] **`tvb-config`, an app that sets a box's quirks where its tree is wrong**: a user picks a fix,
-      such as UHS off on the SD card's host (`no-1-8-v`), and it writes a device-tree overlay that
-      U-Boot loads on top of the box's tree (`fdtoverlays` in `extlinux.conf`), kept across kernel
-      and tree upgrades. The unified image boots trees nobody has checked on that box: this is the
-      way out with no rebuild. Each quirk set is a finding for the translator's rules.
+- [ ] **`tvb-config`, quirks and a new translation**: a user picks a fix, such as UHS off on the SD
+      card's host (`no-1-8-v`), and it writes a device-tree overlay that U-Boot loads on top of the
+      box's tree (`fdtoverlays` in `extlinux.conf`), kept across kernel upgrades. Its second job
+      runs `dtx` again on the box's facts file and original tree, shows what changes, and keeps the
+      old tree to go back to. Each quirk set is a finding for the translator's rules.
+- [ ] **Every `board.patch` line sorted into a rule, a fact or a quirk**, from the appendix's table:
+      what a box can't tell becomes a `tvb-config` quirk, with the boards that need it. The board
+      directories' trees and `tvb-<board>` packages then go. Each board we have boots the unified
+      image with its quirks and passes the regression first.
 
 - [ ] **The stock tree found on a Linux install too, after Android's layouts**: a box running
       Armbian, LibreELEC, ophub's builds or TVBian itself keeps its tree as a file, named by its
@@ -103,7 +152,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       marks the S905L only, and the S905X's vendor compatible is mainline's too.
 - [ ] A box no rule covers boots degraded, never wrong: a vendor node without a proven rule is left
       out and reported, not guessed.
-- [ ] One kernel for every family: mainline arm64, the families' drivers and patches as modules.
+- [ ] **The image on `tvb-edge`**, once it lands (`README.md`, the four kernels): `image/unified.sh`
+      still installs `rk35xx-next2`, and `UNIFIED_RULES` translates for 6.18 on GXL and the H616,
+      where edge is 7.3.
 - [ ] The image saves an unknown box's stock trees and logs to the card, the start of its board
       directory.
 - [ ] GXL's first boot without the cable: the button held at power-on runs `update`, which runs a
@@ -129,19 +180,21 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       GPU supply, the M2 Plus's `pvtm`, the RK3528 UARTs' `dma-names`, the SoC compatible.
 - [ ] `tvb-generic`, a package in `packages/`, not a board: every family's shared files, each used
       where `/proc/device-tree/compatible` names its family; every radio's firmware; `board-id` from
-      the stock tree's `model`. On a box U-Boot knows, a first boot installs `tvb-<board>` in its
-      place, by the board ID U-Boot leaves in the tree.
+      the stock tree's `model`.
 - [ ] One command line for every family: plain `earlycon` and no `cma=`. Every target's defaults now
       name the console (`stdout-path`) and carry the CMA pool `cma=` sets (16 MiB; GXL's 512 MiB,
       the M20's), which the kernel skips while `cma=` is given. With no board-level command line
       left, `/chosen`'s rule is revisited: the RK3528 vendor defaults drop its `bootargs` today
       because U-Boot writes them from `extlinux.conf`.
-- [ ] `tvb-install` from the generic image writes the box's whole tree: `dtx stock` on the eMMC,
-      with the facts Linux reads (the radio's SDIO ID, `PIO_POW_VAL`, the Ethernet PHY's ID); a
-      known box gets `tvb-<board>`. It saves stock's trees and boot package into the new system
-      before it overwrites them. The card's FIT, 5.1 MiB, outgrows the eMMC's 4 MiB `uboot`
-      partition: the install spans the empty `trust` too, or the generator moves the rootfs start,
-      on the card and the eMMC alike.
+- [ ] **`tvb-install` installs the unified image to the eMMC.** It writes a facts file (what `dtx`
+      found, and what Linux reads: the radio's SDIO ID, `PIO_POW_VAL`, the Ethernet PHY's ID), the
+      original tree, the translated tree and the family's U-Boot. It saves stock's trees and boot
+      package into the new system before it overwrites them. The card's FIT, 5.1 MiB, outgrows the
+      eMMC's 4 MiB `uboot` partition, and the card's rootfs starts at 65536, past the FAT: the
+      install writes each family's layout, not the card's sectors.
+- [ ] **No package upgrade replaces an installed box's tree or U-Boot.** Today `tvb-<board>` ships
+      `/usr/lib/tvb/board.dtb` and a kernel upgrade may bring another; the unified system's files
+      belong to no package. Test: an upgrade over an install leaves both checksums as they were.
 - [ ] Remote keymaps out of the kernel, as mainline's rc-core loads them: every tree's
       `linux,rc-map-name` is `rc-tvbian`, a default; `src/remote-mapper` writes each board's map as
       an `ir-keytable` TOML, which `tvb-<board>` installs with its `rc_maps.cfg` line; the keymap
@@ -190,9 +243,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       ROM's loader (maskrom, FEL or Amlogic's burning mode) or boots from USB. Mainline U-Boot has
       no IR input: a NEC decoder per family's IR block, its map from `/boot/tvb/remote.conf`.
 - [ ] The per-board images retired, once: every family ships a mainline kernel (RK3528's is the
-      vendor's 6.1 today), H616's first stage reads the box's DRAM settings, and known boxes switch
-      to their own package. Until then `./build.sh image <board>` is the generic image with that
-      board's package installed.
+      vendor's 6.1 today), H616's first stage reads the box's DRAM settings, and `tvb-install` and
+      `tvb-config` do what the board packages did. A box installed from a per-board image needs a
+      way over that keeps it booting.
 - [ ] The import route deprecated (`docs/bring-up/import.md`, `docs/board-import.local.md`) once the
       generic image boots a box we have never seen; its loader and DRAM items go with it.
 - [ ] A guideline in `AGENTS.md`'s Kernel and drivers, then each radio driver checked against it: a
@@ -344,3 +397,32 @@ Both factory trees of every RK3528 board here carry an `adc-keys` node:
   `rockchip_dnl_key_pressed()`.
 - Allwinner states its key in `sys_config`'s `[key_boot_recovery]`; Amlogic's source is not looked
   at.
+
+### USB boot over OTG, by family (2026-12-24)
+
+The design and its state: `docs/unified-image.md`. What is open or was found, by family:
+
+| Family    | USB ID      | Factory U-Boot (read from)                                  |
+| --------- | ----------- | ----------------------------------------------------------- |
+| Amlogic   | `1b8e:c003` | `aml_autoscript` from USB (`README_AMLOGIC.md`)             |
+| Rockchip  | `2207`      | `usb`, `fatload`, `go`; `booti` on the 64-bit variant alone |
+| Allwinner | `1f3a:efe8` | `fatload`, `go`; no USB host storage (`u-boot.bin` strings) |
+
+- **Rockchip, the env.** The new default env has to fit the old one's bytes: dropping the `mtd`,
+  `pxe` and `dhcp` targets made the room on the 3518. The probe's `bootcmd` used `booti`, which the
+  32-bit variant lacks: there it is `go` on the stub's trampoline. Every `usb start` costs boot time
+  with no stick in, not measured yet.
+- **Rockchip, the stub.** The `uboot` image holds a small loader, the stub, the factory U-Boot and
+  its tree; the loader puts each where it runs. The code is in scratch:
+  `build/tmp/tvbian-packaging/`, `stub/` and `el2fit/`.
+- **Rockchip, our U-Boot.** v2026.10's `rk3528.dtsi` has no USB controller nodes. Added in scratch
+  from our kernel trees (`usb2phy@ffdf0000`, EHCI `ff100000`, OHCI `ff140000`, DWC3 `fe500000`):
+  built, never run. It becomes a `patches/u-boot` patch once it reads a stick. The preboot loads the
+  rules from the card only (`mmc 1:2`); a stick needs `usb 0:2` too, as GXL's has.
+- **Allwinner.** The factory U-Boot cannot see a stick, so its env always chain-loads ours, kept on
+  the eMMC; ours, with no stick, has to hand back to Android. A flag that survives a reset (an RTC
+  general-purpose register), read by the factory env, is the candidate. Its `itest` and `mw` show
+  only as names in the binary, no help text: next probe, `help` at its prompt. FEL's loader can be
+  `sunxi-h616.bin`, which takes DRAM from the eMMC's boot0 (`patches/u-boot` 0011).
+- **Any port.** `aml_autoscript`'s `tvb_boot` and the GXL preboot try `usb 0` only; each has to try
+  every USB storage device in turn.

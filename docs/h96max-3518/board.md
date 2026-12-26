@@ -303,6 +303,20 @@ SH64G latched.
 - **Level**: 3.3 V.
 - **Console**: `ttyFIQ0`, 1500000 8N1.
 
+## Factory U-Boot
+
+Read at its prompt on 2026-12-24 (`docs/generic-image/worklog.md`; the serial log was not kept).
+
+| Fact          | Value                                                            |
+| ------------- | ---------------------------------------------------------------- |
+| version       | U-Boot 2017.09, built Dec 24 2025, `evb_rk3528`                  |
+| env           | ✅ `saveenv` prints `Saving Environment to nowhere...`: RAM only |
+| `bootcmd`     | `boot_android`, `boot_fit`, `bootrkp`, then `distro_bootcmd`     |
+| `mmc` devices | 0 the eMMC (`mmc@ffbf0000`), 1 the SD (`mmc@ffc30000`)           |
+| FIT check     | SPL `Verified-boot: 0`: hashes only, the signature not checked   |
+| a disk's GPT  | rewrites the backup GPT, card or eMMC, when its CRC is wrong     |
+| OP-TEE's RAM  | ✅ `0x08400000` to `0x08bfffff`; Linux dies on touching it       |
+
 ## Recovery
 
 ✅ **The recovery button reaches `Maskrom`**, held before power. It is an `adc-keys` entry read by
