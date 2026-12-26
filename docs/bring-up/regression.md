@@ -149,6 +149,10 @@ Once the recovery path is proven on a board, its unattended pass may install to 
 - **A reboot is a new `boot_id`**, not an answered ping: a box that never went down answers too.
 - **A refused reboot is not a lost box**: `systemctl reboot` as a user is refused without a word;
   `reboots.sh` reboots through `sudo -n`.
+- **Ending a run early takes two steps**: the run goes on by itself on the box at each boot, so
+  after `regression.py` on the Mac, on the box
+  `systemctl disable --now tvb-regress.service tvb-regress-guard.service`, then the menu's default
+  looked at. Left on, it took the H313 out of another session's test (2026-12-25).
 - **A box that stops answering by `.local` may be up**: avahi that loses a name race renames the box
   (`h96max-m20-2.local`); try the bare name before calling it lost.
 
