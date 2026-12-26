@@ -220,6 +220,30 @@ BAND_LINES = 32
 UHD_LINES = 2160
 # the quadrants in 4K, to be AFBC, a second key frame far off
 QUADRANTS_4K = "hevc-2160p-quadrants.mkv"
+# a grey a picture, eight in turn; the page's corner names the grey of the picture it sought
+GREYS_4K = "hevc-2160p-greys.mp4"
+STEPS = 30
+STEP_S = 0.7
+STEPS_PAGE = """<!doctype html><style>body{margin:0;background:#000;overflow:hidden}
+video{display:block;width:100vw}#sought{position:fixed;left:0;top:0;width:64px;height:64px}</style>
+<video muted preload=auto src="CLIP"></video><div id=sought></div><script>
+const video = document.querySelector('video'), sought = document.getElementById('sought');
+const once = name => new Promise(done => video.addEventListener(name, done, {once: true}));
+const wait = ms => new Promise(done => setTimeout(done, ms));
+(async () => {
+  if (video.readyState < 3) await once('canplay');
+  await video.play(); await wait(2000); video.pause();
+  const pictures = Math.round(video.duration * 60);
+  for (let step = 0; ; step++) {
+    const picture = (step * 197 + 5) % (pictures - 2), seeked = once('seeked');
+    sought.style.background = '#f00';
+    video.currentTime = (picture + 0.5) / 60;
+    await seeked; await wait(200);
+    const grey = Math.round((8 + 26 * (picture % 8)) * 255 / 219);
+    sought.style.background = `rgb(${grey},${grey},${grey})`;
+    await wait(STEP_MS);
+  }
+})();</script>"""
 # one stream that changes its depth at one size, its 10-bit parts mirrored
 DEPTH_PARTS = {
     "upright-8bit.m4s": 'video/mp4; codecs="hvc1.1.6.L123.B0"',
@@ -1073,6 +1097,43 @@ def drawn_picture(
         return key, f"pass: right and moving after {after:.1f} s"
 
 
+def grey_step(colour: Colour) -> int | None:
+    """Which of the clip's eight greys, 26 of its luma apart; none for a colour."""
+    red, green, blue = colour
+    if max(red, blue) - min(red, blue) > GREY_TOLERANCE or abs(red - green) > 2 * GREY_TOLERANCE:
+        return None
+    return round((green * 219 / 255 - 8) / 26)
+
+
+def sought_4k(live: Live, clip: Path) -> Line:
+    """A paused 4K video shows the picture sought, not one its buffer held before."""
+    key = "live.picture.4k.sought"
+    page = STEPS_PAGE.replace("CLIP", clip.as_uri()).replace("STEP_MS", str(int(STEP_S * 1000)))
+    right, wrong = 0, list[str]()
+    last: int | None = None
+    with browser_page(live, page):
+        if not wait_for(lambda: bool(video_shown().drm_format), BROWSER_START_S):
+            return key, "failed: never on a plane"
+        end = time.monotonic() + STEPS * 2 * STEP_S + SETTLE_S
+        while right + len(wrong) < STEPS and time.monotonic() < end:
+            time.sleep(POLL_S / 2)
+            picture = capture(live.display)
+            sought = grey_step(picture.colour(BESIDE_PX, BESIDE_PX)) if picture else None
+            if picture is None or sought is None or sought == last:
+                continue
+            last = sought
+            got = grey_step(picture.colour(picture.screen[0] // 2, picture.screen[1] // 2))
+            if got == sought:
+                right += 1
+            else:
+                wrong.append(f"{got} for {sought}")
+    if right + len(wrong) < STEPS:
+        return key, f"failed: {right + len(wrong)} of {STEPS} seeks came"
+    if wrong:
+        return key, f"failed: {len(wrong)} of {STEPS} seeks show another picture: {wrong[:4]}"
+    return key, f"pass: {STEPS} seeks, each its own picture"
+
+
 def ordinary_4k(live: Live, clip: Path) -> Line:
     """A 4K video as most pages show it: on its plane in AFBC from its first picture there on."""
     key = "live.picture.4k.ordinary"
@@ -1163,6 +1224,7 @@ def live_picture(live: Live, clips: Path) -> Iterator[Line]:
                 yield depth_change(live, clips, DEPTH_PARTS_4K, "4k", "")
                 yield layout_change_under_seeks(live, clips / BANDS[UHD_LINES])
                 yield ordinary_4k(live, clips / QUADRANTS_4K)
+                yield sought_4k(live, clips / GREYS_4K)
                 yield ordinary_beside_a_refused(live, clips / QUADRANTS_4K)
                 for name, style in DRAWN_STYLES.items():
                     yield drawn_picture(

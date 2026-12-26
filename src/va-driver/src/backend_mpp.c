@@ -1066,6 +1066,31 @@ static int narrow_picture(const struct engine_picture *p, const struct backing *
     return rga_narrow_nv15(narrower, &src, &dst, width, height);
 }
 
+/* its header names each block's place from its own start, so the bytes are the picture anywhere */
+static int copy_compressed(const struct engine_picture *p, struct backing *b, const uint8_t *src)
+{
+    uint8_t *map = src && p->sizes[0] <= b->size ? backing_map(b) : NULL;
+    if (!map)
+        return -ENOMEM;
+    size_t half = p->sizes[0] / 2;
+    struct row_copy first = { map, src, half, half, half, 1 };
+    struct row_copy rest = { map + half, src + half, p->sizes[0] - half, p->sizes[0] - half,
+                             p->sizes[0] - half, 1 };
+    pthread_t worker;
+
+    sync_dmabuf(p->fds[0], DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ);
+    sync_dmabuf(b->fd, DMA_BUF_SYNC_START | DMA_BUF_SYNC_WRITE);
+    bool threaded = pthread_create(&worker, NULL, copy_rows, &first) == 0;
+    if (!threaded)
+        copy_rows(&first);
+    copy_rows(&rest);
+    if (threaded)
+        pthread_join(worker, NULL);
+    sync_dmabuf(b->fd, DMA_BUF_SYNC_END | DMA_BUF_SYNC_WRITE);
+    sync_dmabuf(p->fds[0], DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ);
+    return 0;
+}
+
 /*
  * NV12 into an NV12 surface's memory by the CPU, from MPP's own mapping, unless MPP decoded into
  * the surface's memory itself: two threads copy a 4K picture in about 8 ms. NV15 goes to the
@@ -1079,6 +1104,8 @@ static int cpu_copy_picture(const struct engine_picture *p, struct backing *b, u
     unsigned src_pitch = p->plane_pitch[0];
     if (p->fds[0] == b->fd)
         return 0;
+    if (p->modifier != DRM_FORMAT_MOD_LINEAR)
+        return copy_compressed(p, b, src);
     if (fourcc == VA_FOURCC_NV12 && p->drm_format == DRM_FORMAT_NV15)
         return narrow_picture(p, b, width, height);
     if (!src || fourcc != VA_FOURCC_NV12 || p->drm_format != DRM_FORMAT_NV12)

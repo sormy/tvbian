@@ -222,11 +222,20 @@ static void release_picture(struct surface *s)
     s->picture_exported = false;
 }
 
+static bool copies_compressed(const struct backing *b, const struct engine_picture *p)
+{
+    return engine && engine->copy_picture && b->modifier == p->modifier &&
+           b->pitch == p->plane_pitch[0] && b->top_offset == p->top_offset;
+}
+
 static int copy_picture_to_backing(struct surface *s, const struct engine_picture *picture)
 {
-    /* a display follows an AFBC header anywhere, and pixels in its place wedge it */
+    /* a display follows an AFBC header anywhere, and pixels in its place wedge it: the same layout's
+     * bytes alone */
     if (s->backing->modifier != DRM_FORMAT_MOD_LINEAR)
-        return -ENOTSUP;
+        return copies_compressed(s->backing, picture)
+                   ? engine->copy_picture(picture, s->backing, s->fourcc, s->width, s->height)
+                   : -ENOTSUP;
     struct nv12_planes dst = planes_of_backing(s);
     dst.width = min_of(dst.width, picture->width);
     dst.height = min_of(dst.height, picture->height);
@@ -389,13 +398,17 @@ static bool is_compressed_picture(const struct engine_picture *p)
 }
 
 /* held as is, converted only when read in another layout; copied into the surface's own memory
- * where it has some. A compressed picture, which the CPU cannot read, is held always. */
+ * where it has some. A compressed picture, which the CPU cannot read, is held, unless it landed
+ * beside the memory the client may already show for it. */
 int surface_bind_picture(struct surface *s, struct engine_picture *picture)
 {
     release_picture(s);
     s->picture = picture;
     s->delivered |= picture != NULL;
-    if (!picture || is_compressed_picture(picture) || !s->backing)
+    if (!picture || !s->backing)
+        return 0;
+    if (is_compressed_picture(picture) &&
+        (picture->fds[0] == s->backing->fd || !copies_compressed(s->backing, picture)))
         return 0;
     int ret = copy_picture_to_backing(s, picture);
     release_picture(s);

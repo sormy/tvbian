@@ -71,8 +71,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says.
       mapping, 5.24 ms a picture against 5.79, and was taken out for the crash above. Next: one
       counted mapping a buffer, held by the queue and by each picture made from it, with a unit test
       under the sanitizers that reads a picture after its session.
-- [ ] **An AFBC picture exported stays its surface's**: a compressed picture still goes out as the
-      engine's buffer, which later pictures of the surface do not land in on MPP.
 - [ ] **`meson-gxl` H.264 1080p60 in Chromium at 60 a second**: on the M20, 7.3.8, Chromium decodes
       51 to 61 a second, from a file 51 to 59, where FFmpeg into surfaces does 64.
 - [ ] **HEVC 1080p60 in WebKit on `rk35xx-next2` now and then decodes nothing**: one Falkon file run

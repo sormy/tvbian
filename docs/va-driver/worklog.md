@@ -1809,3 +1809,19 @@ never showed" or one picture read again and again. By turns on the M2 Plus, thre
   passed.
 - labwc now starts with an empty configuration folder: 9 of 9 in a service. The regression runs in
   one, so its step would have failed each time: it did on the 3518D with the suite before.
+
+## 2026-12-25: 4K jumps in Chromium showed another picture
+
+M2 Plus, 6.1.172, driver `f1efc7d6`, HEVC 4K in AFBC, paused, each picture its own grey, read off
+the display: 8 to 14 of 30 seeks show a picture other than the one sought, and it stays so 2.6 s
+later. In linear all are right. The driver is held, so no release had it.
+
+- After a flush MPP still holds its references. A target among them is not free, so the picture is
+  decoded into a spare. A linear one is then copied into the surface's memory; an AFBC one was only
+  held, while Chromium shows the memory it exported once.
+- Now the spare's bytes are copied where both are laid out alike: AFBC's header names each block
+  from its own start. 30 of 30, three runs; H.264 in AFBC with the held patches 30 of 30, 17 before.
+- `desktop.py` has the check, `live.picture.4k.sought`: the page's corner names the grey sought.
+- One wrong of 30 was the clip's: a picture just before an open group's key frame shows that one, in
+  linear too. The clip has closed groups.
+- Not run: the VA suite, and the 3518D.

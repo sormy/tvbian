@@ -70,6 +70,13 @@ BANDS_FILTER = (
 QUADRANTS_4K = "hevc-2160p-quadrants.mkv"
 QUADRANTS_4K_FILTER = QUADRANTS_FILTER.replace(QUADRANT, QUADRANT.replace("960x540", "1920x1080"))
 KEY_FRAME_FAR_OFF = ["-g", "360"]
+# one grey a picture, eight in turn, to tell a picture from its neighbours: 4K to be AFBC
+GREYS_4K = "hevc-2160p-greys.mp4"
+# a picture sought just before an open group's key frame shows that one, a fault of its own
+CLOSED_GROUPS = ["-g", "60", "-tag:v", "hvc1", "-x265-params", "log-level=error:open-gop=0"]
+GREYS_4K_FILTER = (
+    "color=black:s=3840x2160:r=60:d=5,format=yuv420p,geq=lum='24+26*mod(N,8)':cb=128:cr=128"
+)
 # the quadrants again for a stream that changes its depth, the 10-bit part mirrored to tell it by
 UPRIGHT, MIRRORED = "upright-8bit.m4s", "mirrored-10bit.m4s"
 MIRRORED_FILTER = QUADRANTS_FILTER.replace("format=yuv420p", "hflip,format=yuv420p10le")
@@ -95,6 +102,7 @@ def make_pictures() -> None:
         (RAMP, RAMP_FILTER, "hevc10", []),
         *((name, BANDS_FILTER.replace("SIZE", size), "hevc", []) for name, size in BANDS.items()),
         (QUADRANTS_4K, QUADRANTS_4K_FILTER, "hevc", KEY_FRAME_FAR_OFF),
+        (GREYS_4K, GREYS_4K_FILTER, "hevc", CLOSED_GROUPS),
         (UPRIGHT, QUADRANTS_FILTER, "hevc", SEGMENT),
         (MIRRORED, MIRRORED_FILTER, "hevc10", SEGMENT),
         (UPRIGHT_4K, QUADRANTS_4K_FILTER, "hevc", SEGMENT),
