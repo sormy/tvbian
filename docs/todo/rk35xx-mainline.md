@@ -119,6 +119,10 @@ medium, low.
       RK3528 dtsi changes among them, one change each, checkpatch `--strict` clean, each property in
       a binding. Not there yet: PVTM binning, vendor properties, and a cpufreq module that measures
       the GPU. Board trees stay downstream.
+- [ ] The RK3528's decoder is reset after a time-out: today only its IOMMU is restored and nothing
+      stops the core. Rockchip's node lists three resets, mainline's header has them
+      (`SRST_A_RKVDEC`, `SRST_H_RKVDEC`, `SRST_HEVC_CA_RKVDEC`), our tree and driver use none.
+      Pulsed only inside the PMU's idle request.
 - [ ] No MPP once every Rockchip board runs mainline: video through `rkvdec` and Hantro by V4L2, and
       what exists only for MPP retired: `tvb-va-driver`'s MPP backend and its `libmpp`,
       `patches/mpp`, `patches/wpewebkit` `0001`, and our FFmpeg's `*_rkmpp` decoders.
