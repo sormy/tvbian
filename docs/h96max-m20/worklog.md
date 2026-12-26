@@ -4478,3 +4478,22 @@ sha256 2a7512aa).
   that failed were cut short by the signal that ended their session (`ret: -4`), with 381 MiB or
   more free in one piece. The last came 9 s before the hang, so what such a start leaves behind is a
   second candidate.
+
+## 2026-12-25: `chromium-gles2`'s patch 20 changes nothing by V4L2
+
+6.18.71 by kexec from 6.18.70, the bundle, 2256x1504 by EDID, HDMI not plugged in. Patch 20 sends a
+file's H.264 parameter sets with each key frame; Chromium `c15cd880` for `e4bf2931`, by a bind
+mount. H.264 alone, as the HEVC core's state was not checked.
+
+| `browser.py`, on screen a second | As shipped   | With patch 20 |
+| -------------------------------- | ------------ | ------------- |
+| 1080p60, 10 cases                | 57.2 to 60.0 | 58.5 to 60.0  |
+| 4K30, the 8 larger               | 16.7 to 22.5 | 17.4 to 22.3  |
+| 4K30, 160 px                     | 30.1, 30.1   | 29.7, 30.2    |
+| 4K60, the 8 larger               | 7.5 to 12.0  | 7.6 to 12.1   |
+| 4K60, 160 px                     | 17.3, 17.7   | 16.6, 17.9    |
+
+- 40 seeks each in clips whose grey names the picture, by V4L2: closed groups 40 right, open 38, at
+  1080p and 4K, with it and without, the same two wrong, 357 for 360 and 118 for 120. A seek takes
+  0.48 s at 1080p and 1.8 to 2.1 at 4K, both ways.
+- No line of the decoder's in the kernel's log in 44 minutes.

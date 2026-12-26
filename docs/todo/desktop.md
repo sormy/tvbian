@@ -68,10 +68,9 @@ order of reach.
       Plus; on the 3518D the larger layouts show 59.2 to 60.0, as shipped 52.7 to 59.5. The picture
       that stood for 2.0 to 3.8 s as a player shrank to or grew from a tiny one had the same cause.
       Untested on Rockchip: a seek in 4K H.264 in AFBC; the trial's seeks ran linear.
-      `build/tmp/desktop/lima/trial/afbcseek.py` is ready for it. Next: that, and the second on the
-      M20, whose V4L2 decoder is given those sets too, some 20 minutes of `browser.py`'s H.264 cases
-      and a seek in an H.264 file; then both committed, one each. Numbers: the M2 Plus's and the
-      3518D's worklogs, 2026-12-25.
+      `build/tmp/desktop/lima/trial/afbcseek.py` is ready for it. On the M20 the second changes
+      nothing, right or wrong. Next: those seeks on the M2 Plus, once the owner's test is over; then
+      both committed, one each. Numbers: the three boxes' worklogs, 2026-12-25.
 - [ ] **YouTube 4K60 at 60 on the M2 Plus on a 4K screen and in a window**: full screen on a
       1920x1080 screen passes `youtube.py`, 57.5 to 59.1 of 60 (6.1.172, 2026-12-23), since Chromium
       leaves out what an opaque video hides (`chromium-gles2` 15) and labwc shows the page's own
