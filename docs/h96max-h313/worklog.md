@@ -2215,3 +2215,38 @@ and the files: `docs/todo/desktop.md`, appendix "A film under a page on a 4K scr
   bar was not seen for 1.5 s.
 - The searches' length, median and worst: Chromium idle 3.6 and 60, then 3.4 and 65; busy 2.0 and
   89; mpv busy, 415 searches before the run was ended, 0.8 and 15.
+
+## 2026-12-25 — the page's drawn part alone, finished; Chromium's bar was never under its film
+
+A build under test, not in: labwc 05a146b2, libliftoff with a repair of its search, both in the
+patch set that `docs/todo/desktop.md` names; the bundle is labwc 991e95a7 with its own libliftoff.
+Both with tvb-va-driver f1efc7d6, otherwise as above. Shown a second in Chromium at 3840x2160,
+median from the sixth second of a play of about 30 on, bundle and build:
+
+| Page over the film              | 4K60 film            | 1080p60 film         |
+| ------------------------------- | -------------------- | -------------------- |
+| a still mark of 40x40           | 15, 57               | 33, 59               |
+| a bar every 5 s                 | 36, 55               | 37, 59               |
+| a clock with seconds, two plays | 11 and 14, 13 and 14 | 29 and 35, 33 and 33 |
+| a glow, 15 changes a second     | 6, 7                 | 15, 15               |
+| YouTube's watermark, 720 lines  |                      | 26, 52               |
+
+- On a 1920x1080 screen nothing changes: a mark and a bar over 4K60 52 and 52, 51 and 52.
+- Captures at changes that lacked the page's things: 0 of 707 with a deadline of 1 ms, 0 of 1193 and
+  0 of 930 at 16.
+- `desktop.py` whole on the 1920x1080 screen, build and bundle by turns: 75 pass on both. Both fail
+  the ten-bit greys, the rotated depth change, H.264 4K30 (120 and 118 of 300 dropped) and swayidle,
+  which the screen's script had ended; the bundle once `4k.half-opaque`, too.
+- **Corrects the entry before:** the film above Chromium's bar, 4 of 232, was the test's. Its page
+  hid the bar after 1.5 s, as the test stopped watching, and the film then rightly returned on top:
+  in three traced runs it was under the bar at all 127 showings, and above it only as the bar went.
+  Two of the four are traced to that; the others are of an untraced run by the same script.
+- The one bar "not seen for 1.5 s" was most likely the test's as well: it read its log, up to 40 MB,
+  within that time and took no samples, and took any buffer of the page for the bar. With the page
+  telling when it shows the bar: 0 behind and none lost, 50 of 50 idle, 40 of 40 busy, 32 of 40 with
+  the bundle's labwc on the repair. On the screen at most 528, 298 and 318 ms after the page's next
+  buffer, 127, 192 and 142 in the median. The bundle whole: 1 of 30 counted, no word on it.
+- A clock with seconds first lost pictures to the look, 31 a second for the bundle's 35 of a 1080p60
+  film; since then a page that changes soon after a look waits longer for the next.
+- Wrong turn: the first rates in linear pictures, as an old copy of `session_check.py` gave Chromium
+  no `LABWC_PID`, by which `tvb-va-driver` now knows our labwc.

@@ -119,13 +119,14 @@ order of reach.
       `packages/kernel/sunxi64/series` at `64e3cf73`: `half-size.diff` and `corner.diff` in
       `build/tmp/desktop/ytf/after-push/half-size/`, measured by `half.py` and `corner.py` in
       `tests/` beside it. Neither is to be sent: the corner one is switched by a module parameter.
-- [ ] **4K60 in a window, and beside a page that keeps moving, on a 4K screen on the H313**: on a
-      3840x2160 screen at 60 Hz a full-screen film shows 55 to 58 of 60 in Chromium with the page at
-      rest (6.18.71, 2026-12-25), but 7 to 14 beside a glow or a clock with seconds, a 1080p60 film
-      15 to 33, and mpv in a window drops 303 of 477. The memory runs out: the desktop's plane takes
-      the decoder from 83 HEVC pictures a second to 52, a 1920x1080 one scaled up by its plane
-      to 76. Next: whether a desktop drawn at 1920x1080 and scaled up by its plane, while a film
-      plays, is sharp enough to be shown. Appendix "A film under a page on a 4K screen".
+- [ ] **4K60 in the browser and in a window on a 4K screen on the H313**: on a 3840x2160 screen at
+      60 Hz mpv plays 4K60 full screen without a drop once it runs; in a window it drops 303 of 477,
+      and Chromium shows 15 of 60 with a small mark on the page, 36 beside a bar every 5 s, 26 of
+      YouTube at 720 lines with its watermark (6.18.71, 2026-12-25). The memory runs out: the
+      desktop's plane takes the decoder from 83 HEVC pictures a second to 52, a 1920x1080 one scaled
+      up by its plane to 76, and whatever the page draws keeps it on. Done and not in, the owner's
+      to decide: labwc shows only the part a page at rest draws, 57, 55 and 52 for the three. Next:
+      the patch set of the appendix "A film under a page on a 4K screen".
 - [ ] **The desktop's video and sound run ahead of a page's scripts**: no process of the session may
       raise its priority, so labwc, PipeWire and what Chromium would put ahead run at nice 0 beside
       the page's threads. YouTube 1080p60 on the H313, Chromium in the session's own group
@@ -427,6 +428,13 @@ order of reach.
       none in 21 with the packages before (2026-12-24).
 - [ ] **`picture.ten-bit` judges the H313's own writeback**: it stretches the range, a plain grey of
       20 reads 4 (2026-12-24). The check should compare with greys captured the same way.
+- [ ] **What appears over a film is never put under it**: on the H313 at 3840x2160, a film alone on
+      the screen in mpv, labwc showed the film above a new window or mpv's volume display in 2 of
+      150 trials, the thing seen 0.2 and 0.5 s late (6.18.71, labwc 991e95a7, 2026-12-25). The cause
+      is libliftoff's search for planes, cut short at 16 ms, which leaves the film without one: with
+      a deadline of 1 ms it is 58 of 60. Chromium's bar was never under its film: those counts were
+      the test's fault. Done and not in: with the repair 0 of 260. Next: the patch set of the
+      appendix "A film under a page on a 4K screen".
 - [ ] **A stream of open groups plays through Chromium's buffer on a 2 GB box**: there Chromium
       holds about 30 MB of a page's streamed video and refuses more. A refusal at a key frame of an
       open group loses the three pictures shown before it, at 30 a second a hole of 0.1 s, and the
@@ -1158,22 +1166,26 @@ Chromium 156.0.8078.159, wlroots 0.18.2, labwc 0.8.3; read on 2026-12-24, nothin
 
 ## Appendix: A film under a page on a 4K screen
 
-The H313 at 3840x2160 and 60 Hz. The way it works and its numbers: `patches/labwc/README.md`, `0013`
-and `0006`, and `patches/libliftoff/README.md`, `0017`; measurements: `docs/h96max-h313/worklog.md`,
+Two patches of this repo, not in, for `git am` in this order on the commit named in their
+`README.md`, in `build/tmp/desktop/ytf/after-push/set/`, on the host that builds and not in git. The
+`README.md` there says what is untested; the measurements are in `docs/h96max-h313/worklog.md`,
 2026-12-25.
+
+| File                                  | Holds                                                               | Waits for                                                          |
+| ------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `0001-films-keep-their-plane.patch`   | repairs: libliftoff `0017`, labwc `0006` and `0012`                 | the owner's test of the bundle, `desktop.py` on an RK3528, the M20 |
+| `0002-still-page-only-its-part.patch` | labwc `0013`, only the part a still page draws on a plane; its test | the owner's yes to this new way, then as above                     |
 
 - The decoder beside a plane, HEVC and VP9 a second: 40x40 83.2 and 84.0, a bar 81.8 and 83.1, the
   whole page 51.0 and 55.6.
 - Not tried: the pointer moving over a film; a film the display really refuses, which labwc offers
   again after 0.25 to 5 s.
 - Chromium's cast button: each `playing` event starts its hide timer anew, so a film that runs short
-  keeps it in sight, which now costs little. A patch for Chromium's own project, with a unit test,
-  neither compiled nor run, is in
-  `build/tmp/desktop/ytf/after-push/upstream/0001-media-controls-Do-not-restart-the-hide-timer-on-ever.patch`.
-- The scripts that measured it, `tests/` in `after-push/`, on the host that builds and not in git:
-  `polish.sh` and `polish2.sh` run the rates and the captures, `probe3.sh` the time something new
-  stays hidden (`hidden.py`), `ytcut.py` YouTube with its watermark, `gap.py` labwc's pause after
-  mpv's volume display.
+  keeps it in sight. A patch for Chromium's own project, with a unit test, neither compiled nor run,
+  is `after-push/upstream/0001-media-controls-Do-not-restart-the-hide-timer-on-ever.patch`.
+- The scripts that measured it, in `after-push/tests/`: `polish.sh` and `polish2.sh` run the rates
+  and the captures, `probe3.sh` the time something new stays hidden (`hidden.py`), `ytcut.py`
+  YouTube with its watermark, `gap.py` labwc's pause after mpv's volume display.
 
 ## Appendix: 4K60 in Chromium on the M20
 
