@@ -66,9 +66,10 @@ Issues are ranked by what a user of a deployed box meets, as `AGENTS.md` says.
       together with a cheaper cache sync, which stayed in, so less than that is left to win.
       `build/tmp/qwen1-va` counts one mapping a buffer, held by the queue and by each picture made
       from it: its unit test passes under the sanitizers and fails on `92cd2242`, at a size change
-      and at a close (2026-12-26). Whole decodes on the M20 show no gain outside the spread, 21.2 to
-      21.6 ms a picture at 1080p (2026-12-26). Next: the copy call timed alone; dropped if it saves
-      under 5 % at 1080p.
+      and at a close (2026-12-26). The copy call alone, on the M20, 6.18.70: 1.98 ms for 2.29 at
+      720p, 4.31 for 4.69 at 1080p, 20.4 for 21.1 at 4K, five runs each without overlap; the
+      pictures of six clips that change size equal (2026-12-26). Next: the VA suite on the M20, then
+      in.
 - [ ] **`meson-gxl` VP9 pictures lent, not copied**: `meson-vdec`'s VP9 CAPTURE queue grants what is
       asked past its 16-buffer minimum (20 asked, 20 given at 1080p and 4K, on the M20, 6.18.68-1,
       419 MiB CMA free), but the driver asks for the minimum alone and copies every picture out on

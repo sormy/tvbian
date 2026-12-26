@@ -53,8 +53,11 @@ medium, low.
       meson-codecs `0103`, 2026-12-23). A client feeding and taking as the queues allow decodes all
       of them right. Fuseamp decodes through `*_v4l2m2m`, and `video.py`'s `meson` engine too. The
       cause is ours: `patches/ffmpeg` and `ffmpeg9` `0009` bound the wait for a frame even while the
-      full input queue holds the packet back. Next: a patch that waits there, in both FFmpegs, the
-      three clips whole against their MD5s, and Chromium's V4L2 decoder with the same clips.
+      full input queue holds the packet back. A patch that lets it wait there held a player's stop
+      for 1000 ms; one that queues packets passed on 9 and failed 3 of 9 runs on 7.1, and its
+      revision 2, `build/tmp/vp9-b/0080-*-queue-packets-*`, has never run (2026-12-24). Next: that
+      revision, as `0082` in both FFmpegs, 27 runs of the three clips on 7.1 against their MD5s, and
+      Chromium's V4L2 decoder with the same clips.
 - [ ] **meson-vdec's VP9 loses references mid-play**: YouTube's 4K60 page in Chromium on the M20
       shows a destroyed picture, 15 "couldn't find VP9 ref" lines a boot, at `cma=640M` and 768M
       (6.18.71 with `0091`, 2026-12-23): smeared blocks and a sharp vertical edge at about 52 % of
