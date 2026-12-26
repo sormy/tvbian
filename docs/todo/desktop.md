@@ -50,12 +50,6 @@ order of reach.
 
 ## High
 
-- [ ] **The desktop installs Chromium, its browser**: `tvb-desktop` recommends `falkon`, and the
-      menu's "Browser" starts it, while nothing brings `chromium` or `chromium-gles2`. With our
-      `falkon` held, that is Debian's, which decodes on the CPU. For the owner's word,
-      `build/tmp/desktop/lima/next-bundle/tvb-desktop-chromium.patch`: `chromium-gles2`, which
-      brings `chromium`, recommended in Falkon's place, the menu's entry, links opened in Chromium
-      for a user who chose no browser, `session-check` on it.
 - [ ] **H.264 4K60 in Chromium at 60 on a 4K screen on the RK3528**: on the M2 Plus, a 3840x2160
       screen at 60 Hz, 24 to 39 of 60 are on screen, HEVC and VP9 56 to 60 (6.1.172 of the next
       release, 2026-12-25). Done and not in: two patches in `build/tmp/desktop/lima/next-bundle/`,
@@ -386,6 +380,12 @@ order of reach.
 
 ## Low
 
+- [ ] **To consider: the desktop installs Chromium, its browser** (the owner's word, 2026-12-25):
+      `tvb-desktop` recommends `falkon`, and the menu's "Browser" starts it, while nothing brings
+      `chromium` or `chromium-gles2`. With our `falkon` held, that is Debian's, which decodes on the
+      CPU. Ready if wanted, `build/tmp/desktop/lima/next-bundle/tvb-desktop-chromium.patch`:
+      `chromium-gles2`, which brings `chromium`, recommended in Falkon's place, the menu's entry,
+      links opened in Chromium for a user who chose no browser, `session-check` on it.
 - [ ] **The greeter outlives a screen gone in its first instant**: on the M20 (6.18.70, 2026-12-22),
       with HDMI flapping at boot and nothing plugged in, `packages/desktop/gtkgreet` exits 1 or 2
       times a boot before it holds, in 6 boots (2 by power cycle), greetd restarting it each time;
@@ -644,7 +644,8 @@ order of reach.
 
 Falkon on WPE WebKit through `qtwpewebkit` is a browser that draws on a GLES 2 GPU, `lima`'s, where
 Firefox and Debian's own Chromium paint on the CPU. Chromium, patched, has taken its place on the
-desk, so no gap here ranks above Medium. What it still lacks:
+desk, so no gap here ranks above Medium. All of this section is to consider, by the owner's word of
+2026-12-25: nothing is worked on, nothing is dropped. What it still lacks:
 
 ### Falkon, medium
 
