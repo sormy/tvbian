@@ -205,13 +205,12 @@ static MppCodingType coding_of(VAProfile profile)
     }
 }
 
-/* by the switch, for a client that lists no modifier: H.264, 40 a second at 4K, keeps up linear, and
- * in 10 bits nobody would tell the decoder that its client draws the video */
+/* by the switch, for a client that lists no modifier: in 10 bits nobody would tell the decoder that
+ * its client draws the video */
 static bool afbc_wanted(const struct driver *drv, VAProfile profile, unsigned width,
                         unsigned height)
 {
-    return drv->afbc && has_afbc(profile) && coding_of(profile) != MPP_VIDEO_CodingAVC &&
-           width * height > LINEAR_PIXELS_MAX &&
+    return drv->afbc && has_afbc(profile) && width * height > LINEAR_PIXELS_MAX &&
            (!is_ten_bit(profile) || gpu_takes_ten_bit_afbc(drv->render_fd, MPP_AFBC));
 }
 

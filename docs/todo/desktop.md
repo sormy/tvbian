@@ -50,21 +50,6 @@ order of reach.
 
 ## High
 
-- [ ] **H.264 4K60 in Chromium at 60 on a 4K screen on the RK3528**: on the M2 Plus, a 3840x2160
-      screen at 60 Hz, 24 to 39 of 60 are on screen, HEVC and VP9 56 to 60 (6.1.172 of the next
-      release, 2026-12-25). Done and not in: two patches in `build/tmp/desktop/lima/next-bundle/`,
-      for `git apply` on `2b8e6413`. `tvb-va-driver-h264-afbc.patch` has the VA driver no longer
-      keep H.264 linear in Chromium; alone it makes a small player on no plane stand for 3.8 s.
-      `chromium-gles2-20.patch` ends that: a file's H.264 has its parameter sets at each key frame,
-      not once, so a decoder started in mid-play finds them; with it `patch.py` gives a Chromium of
-      md5 `c15cd880` from 156.0.8078.159. On the VA driver of `c74c77da` both together show 57.6 to
-      60.0, every line in its place, and pass `desktop.py` and `browser.py`'s H.264 cases on the M2
-      Plus; on the 3518D the larger layouts show 59.2 to 60.0, as shipped 52.7 to 59.5. The picture
-      that stood for 2.0 to 3.8 s as a player shrank to or grew from a tiny one had the same cause.
-      Seeks in 4K H.264 in AFBC on the M2 Plus: 30 of 30 right on the driver that copies a picture
-      decoded beside its surface, 13 of 30 wrong before it (2026-12-25). On the M20 the second
-      changes nothing, right or wrong. Next: both committed, one each, the packages built and put on
-      the boxes. Numbers: the three boxes' worklogs, 2026-12-25.
 - [ ] **YouTube 4K60 at 60 on the M2 Plus on a 4K screen and in a window**: full screen on a
       1920x1080 screen passes `youtube.py`, 57.5 to 59.1 of 60 (6.1.172, 2026-12-23), since Chromium
       leaves out what an opaque video hides (`chromium-gles2` 15) and labwc shows the page's own

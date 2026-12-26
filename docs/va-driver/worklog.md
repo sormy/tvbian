@@ -1825,3 +1825,7 @@ later. In linear all are right. The driver is held, so no release had it.
 - One wrong of 30 was the clip's: a picture just before an open group's key frame shows that one, in
   linear too. The clip has closed groups.
 - Not run: the VA suite, and the 3518D.
+
+H.264 in AFBC is in now, with `chromium-gles2` 20. The build of both on this repair, driver
+`44c11a99`, Chromium `c15cd880`: 15 of 15 seeks in 4K H.264 on the M2 Plus. The 3518D's plays ran
+before this repair, its seeks not at all.
