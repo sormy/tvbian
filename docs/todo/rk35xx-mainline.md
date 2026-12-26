@@ -22,14 +22,17 @@ medium, low.
       open. By the code `media-rkvdec-rk3528-link-queue` lets such a job start and HEVC's interrupt
       cancel the one watchdog both share. By the code two more faults go with it: a context refused
       while the ring was busy is not queued again when it empties, and a run that fails then ends
-      HEVC's job, not its own. The repair is written and read, not proven on a box, not in the
-      series: `build/tmp/qwen2-fix/out/`, four patches in place of ours. `job_ready` is gone; a job
-      that cannot start is parked and started as the ring empties, one lock over run, interrupt and
-      watchdog; STREAMOFF waits for its own jobs. The HK1 hangs the same way in the first run of
-      `closes.py hevc vp9` (a local 7.3.11, 2026-12-26); HEVC alone does not, with its interrupt
-      held back 5 ms either. Next, on the HK1, then the M2 Plus: `closes.py`, where today's patch
-      must hang within 5 rounds and the repair must run 100; a job made to time out, to stall and to
-      fail; HEVC 4K60 no slower than 119.6 a second, its pictures equal.
+      HEVC's job, not its own. The repair, `build/tmp/qwen2-fix/out/`, four patches in place of
+      ours, parks a job that cannot start, holds one lock over run, interrupt and watchdog, and lets
+      STREAMOFF wait for its own jobs. On the HK1, a local 7.3.11, `closes.py hevc vp9`
+      (2026-12-26): today's patch hangs within 2 rounds on 3 of 3 boots, the repair runs 60 of 60
+      without a wrong picture or a time-out. **A second fault, in both**: an interrupt completes one
+      job however many have ended, so with the handler held back 1 to 5 ms two end behind one status
+      and the last waits for the 2 s watchdog, 14 to 18 pictures of 120 lost; without the delay none
+      in 240 interrupts. Next: each job completed by the status the decoder writes into its own
+      table, as the vendor's driver does; then a job made to time out, to stall and to fail, HEVC
+      4K60 no slower than 119.6 a second with its pictures equal, 100 rounds, and the same on the M2
+      Plus.
 
 ### Medium
 
