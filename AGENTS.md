@@ -101,9 +101,14 @@ folders, where the owner can't see it grow.
   | High     | a feature on the target path does not work, or shows a wrong picture           |
   | Medium   | a feature off the target path does not work; a target feature measurably short |
   | Low      | polish: a few percent behind the vendor, a log line, a test, a photo           |
+  | Finding  | a real fault that no user would notice, and nobody plans to work on            |
 
   A 👤 check of a target feature not yet seen working on that board is Medium, any other Low. An
   item on hold keeps its rank and says so.
+
+  A finding is a plain bullet without a checkbox, under `## Findings` at the page's end: what is
+  wrong, where and when it was seen, in a line or two. It is not counted as open work. It is fixed
+  when work passes by it, and ranked again once a user could meet it.
 
   A rank weighs how likely a user is to meet the gap: a reset that only hours of a stress test reach
   is not Critical.
@@ -112,7 +117,8 @@ folders, where the owner can't see it grow.
   longer work. A defect that does not reproduce on demand is Low, says when it was seen and on which
   build, and is closed by a run long enough to have caught it.
 
-- **A defect found, or an ask made mid-work, is a todo at once**, before the next step.
+- **A defect found, or an ask made mid-work, is written on its todo page at once**, before the next
+  step: as ranked work, or as a finding.
 - **A changed todo is cross-checked** against the board's `board.md` and `dtb.md`, the READMEs, and
   `tools/validate/known.conf`.
 - **A check is never a todo** unless it waits on a person (👤).
