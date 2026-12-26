@@ -4497,3 +4497,19 @@ mount. H.264 alone, as the HEVC core's state was not checked.
   1080p and 4K, with it and without, the same two wrong, 357 for 360 and 118 for 120. A seek takes
   0.48 s at 1080p and 1.8 to 2.1 at 4K, both ways.
 - No line of the decoder's in the kernel's log in 44 minutes.
+- The shipping decoder on 6.18.71, from boots through U-Boot, both `cycles.py` loads on one of them:
+
+  | Load                                                    | Ran                        | Hang |
+  | ------------------------------------------------------- | -------------------------- | ---- |
+  | HEVC and VP9 sessions ended after 0.25 to 1.6 s         | 840 sessions, 26 minutes   | no   |
+  | the whole mix                                           | 643 s after kernel's start | yes  |
+  | the whole mix again                                     | 1,260 s, stopped by me     | no   |
+  | `cycles.py empty`, power, clock and firmware on and off | 10,000 at 63 a second      | no   |
+  | `cycles.py hevc`, one frame a session                   | 10,000 at 13.5 a second    | no   |
+
+- The hang at 643 s came 0.4 s into a native 4K HEVC session, right after the health check; the one
+  at 243 s during the health check. The three short HEVC sessions of that check are what both share,
+  not the damaged streams, as I first read it.
+- Neither lockup detector nor a panic left a line in `ramoops`, though both are on and set to panic:
+  every CPU stops at once, as on a bus access that never returns.
+- Free CMA after each of the 840 sessions was 654 to 741 MiB, with no fall.

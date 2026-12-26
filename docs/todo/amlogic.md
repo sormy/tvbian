@@ -46,13 +46,15 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       U-Boot does. On that fresh boot the suite's speed cases alone, no damaged clip among them,
       took the box off the network at the native HEVC one; it was still off at 16:31 local, minutes
       later. The VA driver was the repaired one both times; the bundle's was not run as a control.
-      Plain playback does not bring it: 11 rounds of the speed cases, HEVC at 73 to 75. Sessions
-      ended in mid-play seem to: with them the box hung without a kernel line and reset itself, 243
-      s into its first run (`hevcport.ko` on 6.18.71, the worklog). Next: such sessions alone
-      (`build/tmp/kernel-va/loop.sh <label> <minutes> quits [<module>]`), the shipping decoder twice
-      for a time to compare with, then `hevcorder.ko` and `hevc-all.ko` for three times that (the
-      appendix, "The stuck HEVC core"). Closed by such a soak on the release that carries the
-      repair.
+      Plain playback does not bring it: 11 rounds of the speed cases, HEVC at 73 to 75. A mix of
+      sessions ended in mid-play, damaged streams, size changes and short clips does, now and then:
+      hangs without a kernel line at 243 s (`hevcport.ko`) and 643 s (the shipping decoder), none in
+      another 1,260 s; the box resets itself. None in 840 ended sessions alone, nor in 10,000 power
+      cycles of the core, nor in 10,000 HEVC sessions of one frame, so suspect 1 is unlikely to be
+      all of it (the worklog, 2026-12-25). Next: a decoder that keeps its last register accesses in
+      `ramoops`' unused memory, under `build/tmp/kernel-va/loop-hurt.sh <label> 60 rough`, until it
+      hangs twice; then the repair of what it names. Closed by such a soak on the release that
+      carries the repair.
 
 ## High
 
