@@ -126,15 +126,15 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
     `tvb-rockchip-edge`), its footer names them for `apt install` in place of `<family>-next`;
     `release/plan.sh` reads the new `BOARD_KERNEL`; the release workflow's ccache keys are the four
     kernels'.
-  - The `tvb-edge` merge, prepared, waiting on two boots (2026-12-23): in the export
-    `build/tmp/fork-c/clean`, its `docs/tvb-edge/worklog.md` the hand-over. Step 4, the three
-    recipes retired into `packages/kernel/edge`, is export commit `489ab6f`: the release guard and
-    `./build.sh kernel edge` pass, its stubs checked, the packaging session has read it. It lands
-    once edge boots on the M20 and the H313 by `kexec_once.py`. At landing, `Since` is that day, the
-    export's six `declined.toml` entries are appended to the checkout's, and Panfrost's
-    `common/7.3/` job-timeout line joins edge's series unless its own commit did; then the packaging
-    session commits `image/unified.sh` and `release/notes.sh`, and step 5 follows (`regression.py`,
-    the dtxpy conf, `board.md`, the READMEs, the VA tests' engine).
+  - The `tvb-edge` merge, built, waiting on two boots (2026-12-25): the tree is
+    `build/tmp/tvbian-packaging/edge`, `main` of that day with edge on top; its
+    `docs/tvb-edge/worklog.md` is the hand-over. 1,817 patches apply, none fails, meson64's `0104`
+    to `0129` and Cedrus's `0842` to `0845` and `0279` among them; no driver of the three kernels is
+    missing from its config. It passed on the 3518 on 2026-12-23's build. It lands once it boots on
+    the M20 and the H313 by `kexec_once.py` with `box.py`'s suites passed, the release guard passes,
+    and tvbian-kernel has read it. `Since` is that day. In the same pass: `image/unified.sh`,
+    `release/notes.sh`, `regression.py`, the dtxpy conf, `board.md`, the READMEs, and the VA tests'
+    engine.
 
 - [ ] **`display.py` takes the display from a running session**: on the M2 Plus (7.3.9, 2026-12-17),
       in a session started by greetd's autologin, `systemctl stop greetd` left labwc running in the
