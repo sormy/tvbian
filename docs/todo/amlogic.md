@@ -1022,8 +1022,9 @@ show.
   reading: a 10-bit picture that decodes a part twice may use more pages than the map lists, and an
   entry past them is 0, the RAM's first page.
 
-The test that parts the suspects, `cycles.py` in `build/tmp/desktop/m20-h264/nb/suite/box/`, never
-run. Each hundredth cycle goes to the kernel's log.
+The test that parts the suspects, `cycles.py` in `build/tmp/desktop/m20-h264/nb/suite/box/`. Each
+hundredth cycle goes to the kernel's log. On the shipping decoder neither `empty` nor `hevc` hung in
+10,000, nor `vp9` in 1,800, where it was stopped (2026-12-25).
 
 | Run                     | The block                                    | A hang on the shipping decoder says       |
 | ----------------------- | -------------------------------------------- | ----------------------------------------- |
@@ -1031,8 +1032,8 @@ run. Each hundredth cycle goes to the kernel's log.
 | `cycles.py hevc 10000`  | the same, one header parsed                  | a stop at work is needed                  |
 | `cycles.py vp9 10000`   | the same                                     | the same                                  |
 
-After a hang in `empty`, `hevcorder.ko` has to pass three times as many cycles. No hang in 10,000 of
-`empty` speaks against suspect 1: the mixed load hung within some hundred sessions.
+No hang in 10,000 of `empty` speaks against suspect 1: the mixed load hung within some hundred
+sessions.
 
 The power order of the other blocks, against the vendor's: VDEC1 right since `0083`, for every codec
 on it, and the H.264 encoder (HCodec) right. The HEVC encoder (WAVE420L) is right at each start and

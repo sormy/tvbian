@@ -33,21 +33,21 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       (2026-12-23), so neither side guards against an older other. Everything in it is on `main`,
       not pushed. A package's commit is the last that changed it:
 
-  | Package                  | Commit     | Ran on         |
-  | ------------------------ | ---------- | -------------- |
-  | `libdrm`                 | `43da51f4` | all four boxes |
-  | Mesa                     | `b0992e12` | all four boxes |
-  | `libliftoff`             | `ba5696e2` | all four boxes |
-  | wlroots                  | `0b86e46f` | all four boxes |
-  | labwc                    | `1d7276e0` | all four boxes |
-  | `tvb-desktop`            | `21129bff` | all four boxes |
-  | mpv                      | `8cae396d` | all four boxes |
-  | FFmpeg 7.1               | `5baf8c68` | all four boxes |
-  | `tvb-va-driver`          | `c74c77da` | 3518D, M2 Plus |
-  | `chromium-gles2`         | `245e6254` | all four boxes |
-  | kernel `rk35xx` 6.1.172  | `e39baa24` | 3518D, M2 Plus |
-  | kernel `meson64` 6.18.71 | `87ddc988` | M20            |
-  | kernel `sunxi64` 6.18.71 | `c0fe92d1` | H313           |
+  | Package                  | Commit     | Ran on                     |
+  | ------------------------ | ---------- | -------------------------- |
+  | `libdrm`                 | `43da51f4` | all four boxes             |
+  | Mesa                     | `b0992e12` | all four boxes             |
+  | `libliftoff`             | `ba5696e2` | all four boxes             |
+  | wlroots                  | `0b86e46f` | all four boxes             |
+  | labwc                    | `1d7276e0` | all four boxes             |
+  | `tvb-desktop`            | `21129bff` | all four boxes             |
+  | mpv                      | `8cae396d` | all four boxes             |
+  | FFmpeg 7.1               | `5baf8c68` | all four boxes             |
+  | `tvb-va-driver`          | `888014bc` | M2 Plus, 4K seeks alone    |
+  | `chromium-gles2`         | `a62d6f38` | M2 Plus, 3518D, M20, H.264 |
+  | kernel `rk35xx` 6.1.172  | `e39baa24` | 3518D, M2 Plus             |
+  | kernel `meson64` 6.18.71 | `87ddc988` | M20                        |
+  | kernel `sunxi64` 6.18.71 | `c0fe92d1` | H313                       |
 
   The boxes are the 3518D, the M2 Plus, the H313 and the M20, one or two a family; each has booted
   its kernel by U-Boot. What is proven where, the push day's steps, the sources that move by
@@ -58,10 +58,11 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
   1. **The M20's HEVC core, stuck again on the bundle's 6.18.71** (2026-12-25): after one VA suite,
      and minutes after the next boot, when the box left the network. `amlogic.md`, "The HEVC core
      never left unusable until a reboot": Critical, its trigger not known.
-  2. **The repaired `tvb-va-driver` on the H313 and the M20.** `c74c77da` ends the crash at a size
-     change and is in the bundle. The VA suite whole, on the package: ✅ the 3518D and the M2 Plus
-     on 6.1.172, 124 pass each and damaged MPEG-2 as filed. Open: the H313, in tonight's `extended`,
-     and the M20, with `desktop.py` and `browser.py`.
+  2. **`tvb-va-driver` of `888014bc` and `chromium-gles2` of `a62d6f38`, built and put on all four
+     boxes.** They bring H.264 4K60 to its rate on a 4K screen and the right picture after a 4K
+     seek; both ran by bind mounts. Then the VA suite whole on one box a family, `desktop.py` and
+     `browser.py`'s 4K cases. The suite on the driver before, `c74c77da`: 124 pass on the 3518D and
+     on the M2 Plus, damaged MPEG-2 as filed; not yet on the H313 and the M20.
   3. The regression's `extended` profile on the H313 and the M20, unattended, 2 h 10 min on the
      3518D. The H313's kernel log of its `default` run is lost, so a warning in it would be unknown;
      this run closes that.
@@ -531,8 +532,8 @@ again from `main`.
 5. In a clean clone, as `plan` empties `build/out/debs`: `./build.sh plan`, each version read
    against the table above, then `./build.sh packages`, which ends with the guard. On `a199c166`
    with the lines lifted it built 13 recipes in 18.5 min on 8 CPUs and passed; the rebuilt code was
-   the tested code, instruction by instruction. `meson64`, `rk35xx-next2` and `tvb-va-driver` have
-   moved since: run it again.
+   the tested code, instruction by instruction. `meson64`, `rk35xx-next2`, `tvb-va-driver` and
+   `chromium-gles2` have moved since: run it again.
 6. Look at `git status` and `git log origin/main..`: other sessions' work goes along.
 7. Push on the owner's word. A release begun by hand (`workflow_dispatch`) right after resolves the
    sources of that minute; Monday's run brings what has moved since.
@@ -570,13 +571,15 @@ ships unrun.
 
 Each carries the bundle's packages, `0+local` builds, and its own `tvb-<board>`; `tvb-va-driver` is
 `c74c77da`'s on the 3518D and the M2 Plus, still `350eda45`'s on the H313 and the M20. All older
-than `3756b622`, the 4K jumps' repair: built again before the owner's test. The H313's `extended`
-was stopped after a quarter, nothing new in it: it runs once, at the end.
+than `3756b622`, the 4K jumps' repair: built again, step 2 above. The H313's `extended` was stopped
+after a quarter, nothing new in it: it runs once, at the end.
 
-**The M2 Plus and the 3518D are set up for the owner's own test** since 18:45 EST: the bundle
-exactly, `greetd` enabled, test clips in `~/Videos`; what to try is in
-`build/tmp/desktop/owner-test.md`. Nobody installs, mounts or restarts anything on them, and outlet
-port 1, which the 3518D shares with the M20, is not switched without the owner's word.
+The owner isn't testing yet (2026-12-25, 21:10 EST), so no box is set aside. For that test the M2
+Plus and the 3518D get the packages of step 2; `greetd` is enabled there and test clips lie in
+`~/Videos`. On the M2 Plus `art` has old copies of our settings, `labwc/environment` and
+`waybar/config` in `~/.config`, which override the package's. What to try:
+`build/tmp/desktop/owner-test.md`. Outlet port 1, shared by the 3518D and the M20: the one not
+cycled is shut down first.
 
 | Box     | Runs    | Menu default     | Bundle's kernel                  | Its `-next` kernels                                            |
 | ------- | ------- | ---------------- | -------------------------------- | -------------------------------------------------------------- |
