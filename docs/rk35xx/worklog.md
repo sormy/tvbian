@@ -6,8 +6,8 @@ The vendor kernel, 6.1: its patches and fixes.
 
 - next2's `watchdog-dw-wdt-stop-at-power-off.patch` ported to the vendor 6.1 `dw_wdt.c`, from
   `rockchip-linux/kernel` `develop-6.1`, as
-  `patches/linux-vendor-rockchip/watchdog-dw-wdt-stop-at-power-off.patch` in `kernel/rk35xx.conf`: the same
-  added lines; the vendor tree has the sys-off API and the optional `pclk`.
+  `patches/linux-vendor-rockchip/watchdog-dw-wdt-stop-at-power-off.patch` in `kernel/rk35xx.conf`:
+  the same added lines; the vendor tree has the sys-off API and the optional `pclk`.
   `patch -p1 --dry-run -F0` against the fetched file: clean. Not yet built or tested on a box: the
   HK1's session was building vendor 6.1.
 - Built in `kernel/rk35xx.conf` (12 patches) and installed on the 3518 with its own module packages:
@@ -624,6 +624,27 @@ The vendor kernel, 6.1: its patches and fixes.
   key on `wlan-platdata`'s `wifi_chip_type`: it reads `ap6275s` on the three Seekwave boards and on
   the H96 Max RK3528, `rtl8822cs` on the HK1, both of which carry an AIC8800. They wait on the
   radio's SDIO ID as a fact.
+
+## 2026-12-20 — 6.12.69 and a kexec into itself
+
+- Measuring Bluetooth's setup across kernels, both 6.12 rounds died at their second boot, and the
+  running kernel is the cause, not the target: a kexec out of a kexec'd 6.12.69 leaves the box on
+  its menu default 6.1.172, into 6.12.69 three times and into 7.3.10 once. The same kernels entered
+  from 6.1.172 come up in 20 s and serve, five consecutive kexecs into 7.3.10 on the R69-1 all came
+  up, and four warm reboots out of a kexec'd 6.12.69 each reached the default.
+- Every `kexec -l` reported success, and the box answered as the default about 20 s after the
+  command — too soon for the 1min 20s watchdog or the trial guard's 300 s. `/sys/fs/pstore` stayed
+  empty and no serial was attached, so which step fails is unknown. `docs/todo/rk35xx.md` holds it.
+- The same tree carries the kernel it replaced into the new one's `dmesg`: 250 s, 271 s, 360 s and
+  762 s for events the journal puts seconds into the boot, each by about the kernel it replaced.
+  6.1's warm reboots and 7.3.10's kexecs read their own uptime.
+- These boxes have no RTC, so the journal's wall time is the weaker of the two readings: `uptime -s`
+  put one boot 20 s after its own first kernel line. Across a kexec here, only the delta between two
+  printk timestamps means anything.
+- A 6.12 round therefore cycles back through the default between its boots, which the reboots above
+  make safe: all four reached it, and the R69-1's five cycled boots measured 0.545 to 0.559 s. A
+  round started right after one leaves the box in that kernel, where the next kexec lands on the
+  default: it cost two rounds tonight.
 
 ## 2026-12-23 — the RK3528 Cluster's read rate, and a hang by `/dev/mem`
 

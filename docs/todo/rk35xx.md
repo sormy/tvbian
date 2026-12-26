@@ -206,6 +206,17 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       scaling `vdd_logic` with it, once `rockchip_bus.c` asks for its `bus` regulator, not `pvtm`.
 - [ ] 👤 The M2 Plus on next2: a 4K video scaled 2.58 times down in Chromium's watch page, whole on
       screen, with no stripes or garbage.
+- [ ] **A kexec'd 6.12.69 cannot kexec**: from one, into 6.12.69 three times and into 7.3.10 once,
+      the box lands on its menu default 6.1.172 about 20 s after the command (2026-12-20, the R69-1
+      and the HK1) — too soon for the 1min 20s watchdog or the trial guard's 300 s. The same kernels
+      entered from 6.1.172 boot and serve Bluetooth, five consecutive kexecs into 7.3.10 on the
+      R69-1 all came up, and four warm reboots out of a kexec'd 6.12.69 each reached the default.
+      Every `kexec -l` reported success, so either the jump or the new kernel's first seconds fail,
+      and which is unknown: `/sys/fs/pstore` stayed empty and no serial is attached. The same tree
+      also carries the kernel it replaced into the new one's `dmesg` — 250 s, 271 s, 360 s and 762 s
+      for events the journal puts seconds into the boot, where 6.1 and 7.3.10 read their own uptime.
+      These boxes have no RTC, so the journal is the weaker reading, but the two disagree by more
+      than any skew. Next: a 6.12.69 without our patches; then 👤 on serial.
 
 ## Low
 
