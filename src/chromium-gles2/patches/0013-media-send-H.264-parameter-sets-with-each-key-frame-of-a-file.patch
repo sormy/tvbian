@@ -1,0 +1,60 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Fri, 25 Dec 2026 07:50:00 -0500
+Subject: [PATCH] media: send H.264 parameter sets with each key frame of a file
+
+The H.264 bitstream converter puts a file's parameter sets before the first
+packet alone. A decoder selected later, after a decode error in mid-play,
+starts from a key frame that has none and drops what follows, until a new
+converter's first packet, and then a key frame, come by: seconds in most
+files. The H.265 converter puts them before each key frame, and a Media
+Source stream carries them there.
+
+Send them with each key frame here too. The flag that they were sent has no
+other use.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/media/filters/ffmpeg_h264_to_annex_b_bitstream_converter.cc
++++ b/media/filters/ffmpeg_h264_to_annex_b_bitstream_converter.cc
+@@ -15,8 +15,7 @@
+ 
+ FFmpegH264ToAnnexBBitstreamConverter::FFmpegH264ToAnnexBBitstreamConverter(
+     AVCodecParameters* stream_codec_parameters)
+-    : configuration_processed_(false),
+-      stream_codec_parameters_(stream_codec_parameters) {
++    : stream_codec_parameters_(stream_codec_parameters) {
+   CHECK(stream_codec_parameters_);
+ }
+ 
+@@ -32,7 +31,7 @@
+   }
+ 
+   // Calculate the needed output buffer size.
+-  if (!configuration_processed_) {
++  if (packet->flags & AV_PKT_FLAG_KEY) {
+     if (!stream_codec_parameters_->extradata ||
+         stream_codec_parameters_->extradata_size <= 0) {
+       DVLOG(2) << __func__ << ": Empty extra data";
+@@ -83,9 +82,6 @@
+   // allocation size.
+   dest_packet.size = io_size;
+ 
+-  if (avc_config)
+-    configuration_processed_ = true;
+-
+   // At the end we must destroy the old packet.
+   av_packet_unref(packet);
+ 
+--- a/media/filters/ffmpeg_h264_to_annex_b_bitstream_converter.h
++++ b/media/filters/ffmpeg_h264_to_annex_b_bitstream_converter.h
+@@ -59,9 +59,6 @@
+   // Actual converter class.
+   H264ToAnnexBBitstreamConverter converter_;
+ 
+-  // Flag for indicating whether global parameter sets have been processed.
+-  bool configuration_processed_;
+-
+   // Variable to hold a pointer to memory where we can access the global
+   // data from the FFmpeg file format's global headers.
+   raw_ptr<AVCodecParameters, AcrossTasksDanglingUntriaged>

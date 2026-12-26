@@ -43,6 +43,8 @@ found exactly once, or nothing is written.
    waiting, or the next, so that 12 selects a new decoder.
 19. Blink has a scaled element's layers drawn into a picture of their own first, against seams between them. Where it and
    all their edges lie on whole pixels none can show: leave that picture out, a whole screen for each step of a glow.
+20. FFmpegH264ToAnnexBBitstreamConverter sends a file's parameter sets once, with its first packet, so the decoder 12
+   selects cannot start at a later key frame: send them with each, as with H.265.
 """
 
 import mmap
@@ -77,7 +79,6 @@ ADD_X0_X19, ADD_X0_X0, ADD_X1 = 0x91000260, 0x91000000, 0x91000001
 LDR_X8_X21_PRE, STR_WZR_X21, STRB_WZR_X21 = 0xF8400EA8, 0xB90002BF, 0x390002BF
 STR_WZR_X19, STRB_WZR_X19 = 0xB900027F, 0x3900027F
 STR_W8_STATE = 0xB9002268  # str w8, [x19, #0x20]
-TBZ_W0_FIVE_ON = 0x360000A0  # tbz w0, #0, .+20
 CMP_W0_1, CMP_W0_2 = 0x7100041F, 0x7100081F
 LDR_W8_X19, LDR_W8_VP9_STATE = 0xB9400268, 0xB9400A68  # ldr w8, [x19, #8]
 CBZ_W8_THREE_ON = 0x34000068  # cbz w8, three words on: a key frame's type is 0
@@ -127,7 +128,7 @@ MOV_W8_HARDWARE_PROTECTION = 0x52800068  # mov w8, #OverlayPriorityHint::kHardwa
 CLIP_TEST_REACH = 8  # words from the call of FromDrawQuadResource to the test of requires_overlay
 B_GT = 0x5400000C
 MOV_X0, MOV_W2 = 0xAA0003E0, 0x52800002
-LABEL_REACH, SELECTED_REACH, PARSER_REACH = 40, 100, 1200
+LABEL_REACH, PARSER_REACH = 40, 1200
 MOV_W0_MASK_FILTER_NOT_SUPPORTED = (
     0x528001E0  # mov w0, #CandidateStatus::kFailMaskFilterNotSupported
 )
@@ -358,6 +359,17 @@ SET_DRAWN_RECT = [
     (0xFFFFFFFF, 0xD63F0100),  # blr x8
 ]
 # ComputeScissorRectForRenderPass, once the pass's backing is whole
+PACKET_CONVERTED = [
+    (0xFFFFFFFF, 0xF9400C36),  # ldr x22, [x1, #data]
+    (0xFFFFFFFF, 0xAA0103F4),  # mov x20, x1
+    (0xFF00001F, 0xB4000016),  # cbz x22
+    (0xFFC003FF, 0x39400008),  # ldrb w8, [x0, #configuration_processed_]
+    (0xFFFFFFFF, 0xAA0003F5),  # mov x21, x0
+    (0xFFF8001F, 0x36000008),  # tbz w8, #0
+]
+# AVPacket: size, stream_index, flags, a word each; the flags' bit 0 a key frame's
+FLAGS_AFTER_SIZE = 2
+LDR_W_X20, LDR_W8_X20, TBNZ_NOT_TBZ = 0xB9400280, 0xB9400288, 0x01000000
 PASS_DAMAGE = [
     (0xFC000000, 0x94000000),  # bl FeatureList::IsEnabled
     (0xFFC0001F, 0x3DC00000),  # ldr q0, [xPass, #damage_rect]
@@ -1399,8 +1411,7 @@ class DecoderRestart:
     """DecoderStream<video>::OnDecodeDone's last branch, where a decode failed after the first frame:
     it logs the error and gives the video up. It now drops the failed decoder's work, as the branch
     above it does before the first frame, and selects a decoder from a new list, which is given the
-    frames held since the last key frame. The stream's bitstream converter starts anew with it: an H.264
-    file's parameter sets go out once a converter."""
+    frames held since the last key frame."""
 
     site: int
     words: list[int]
@@ -1452,8 +1463,7 @@ class DecoderRestart:
         # the end of the error result's cleanup by its kind, given up too: room for the caves
         kinds = find(binary, done, LABEL_REACH, 0xFF00001F, B_GT, "the error result's cleanup")
         unused = branch_target(kinds, binary.word(kinds))
-        words = converter_restart(binary)
-        words += held.offer(site + 4 * len(words), held.dropping(unused + 4 * VP9_CAVE_LENGTH))
+        words = held.offer(site, held.dropping(unused + 4 * VP9_CAVE_LENGTH))
         drop_site = site + 4 * len(words)
         words += [
             binary.word(drop),
@@ -1673,14 +1683,20 @@ def selected_video_decoder(binary: Binary) -> int:
     )
 
 
-def converter_restart(binary: Binary) -> list[int]:
-    """The end of DecoderStream<video>::OnDecoderSelected: a new bitstream converter where the decoder
-    needs one, in code that runs anywhere, without the state stored between its loads."""
-    log = selected_video_decoder(binary)
-    skip = find(binary, log, SELECTED_REACH, 0xFFFFFFFF, TBZ_W0_FIVE_ON, "converter's condition")
-    if binary.word(skip - 16) != STR_W8_STATE:
-        fail(f"no state stored at {skip - 16:#x}")
-    return [binary.word(skip - 20), *(binary.word(pc) for pc in range(skip - 12, skip + 20, 4))]
+def parameter_sets_at_key_frames(binary: Binary) -> Patches:
+    """FFmpegH264ToAnnexBBitstreamConverter::ConvertPacket sends a file's parameter sets with its first
+    packet, by a flag of its own, so no decoder starts at a later key frame. It now asks the packet's
+    flags in the place of its own, as the converter of H.265 sends them with each key frame."""
+    data = only(binary.matches(PACKET_CONVERTED), "the H.264 converter's test of its flag")
+    size = binary.word(data + 28)
+    if size & 0xFFC003E0 != LDR_W_X20:
+        fail(f"no packet's size loaded at {data + 28:#x}")
+    asked, turned = data + 12, data + 20
+    flags = LDR_W8_X20 | (immediate(size) + FLAGS_AFTER_SIZE) << 10
+    return {
+        asked: (binary.word(asked), flags),
+        turned: (binary.word(turned), binary.word(turned) | TBNZ_NOT_TBZ),
+    }
 
 
 def skip_unparsed_vp9(binary: Binary, cave: int) -> tuple[int, list[int]]:
@@ -2332,6 +2348,7 @@ def main(source: str, destination: str) -> None:
         | stateful_hevc(binary)
         | LostDecoder(binary).patches()
         | restart
+        | parameter_sets_at_key_frames(binary)
         | reuse_frames_as_allocated(binary)
         | way_to_caves(binary, hidden, whole, junction)
         | unread.patches(binary)

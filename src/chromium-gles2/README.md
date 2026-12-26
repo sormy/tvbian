@@ -1,7 +1,7 @@
 # Chromium on GLES 2, video on Wayland overlays
 
 Debian's arm64 Chromium draws in software on a GLES 2 GPU such as the Mali-450 (`lima`), and puts no
-video on a hardware plane. `patch.py` rewrites a copy of the binary in nineteen places, rather than
+video on a hardware plane. `patch.py` rewrites a copy of the binary in twenty places, rather than
 rebuilding Chromium: a build with Debian's profile-guided optimisation takes hours on a large
 machine, compute a small distribution cannot spend on each upgrade, and without it the binary loses
 that optimisation. Patching keeps Debian's build, its optimisation and its security updates, and
@@ -67,20 +67,19 @@ takes seconds on the box.
 
 12. **A video goes on after a decode error.** `DecoderStream::OnDecodeDone` gives a video up when a
     decode fails after its first frame. The block that did now selects a new decoder from a new
-    list, and the stream starts a new bitstream converter, as an H.264 file's sends the parameter
-    sets once. `DecoderStream` saves frames for the next decoder only until a first picture; now it
-    goes on holding the last key frame and up to 119 after it, and the new decoder starts with them;
-    its own first picture then drops them, so that a frame no decoder takes is offered twice at
-    most. Held they are some 10 MB of a 50 Mbit/s video at 60 a second, 25 at its hardest. A seek
-    while a decoder is chosen drops them. Before, a frame still being read or a seek at that moment
-    left the page without an answer for good: 4 of 6 pages on the 3518D with seeks fired through a
-    layout change, none of 12 now; 8 of 30 on the H313 with a looping clip. A decode that fails
-    later than that goes on from the next key frame. The VA driver fails a key frame's decode, or
-    one of the 104 after it, so to change a video between AFBC and linear, where the display has no
-    plane for it and the GPU cannot draw it: `chromium-flags` tells it with `TVB_VA_RESTARTS=1` that
-    this Chromium goes on. On the 3518D, a 4K60 HEVC video with a key frame every 5 s, kept on its
-    plane by a labwc under test, then has new pictures in every second through the change, where it
-    stood for up to 4.5 s (6.1.172, 2026-12-23).
+    list. `DecoderStream` saves frames for the next decoder only until a first picture; now it goes
+    on holding the last key frame and up to 119 after it, and the new decoder starts with them; its
+    own first picture then drops them, so that a frame no decoder takes is offered twice at most.
+    Held they are some 10 MB of a 50 Mbit/s video at 60 a second, 25 at its hardest. A seek while a
+    decoder is chosen drops them. Before, a frame still being read or a seek at that moment left the
+    page without an answer for good: 4 of 6 pages on the 3518D with seeks fired through a layout
+    change, none of 12 now; 8 of 30 on the H313 with a looping clip. A decode that fails later than
+    that goes on from the next key frame. The VA driver fails a key frame's decode, or one of the
+    104 after it, so to change a video between AFBC and linear, where the display has no plane for
+    it and the GPU cannot draw it: `chromium-flags` tells it with `TVB_VA_RESTARTS=1` that this
+    Chromium goes on. On the 3518D, a 4K60 HEVC video with a key frame every 5 s, kept on its plane
+    by a labwc under test, then has new pictures in every second through the change, where it stood
+    for up to 4.5 s (6.1.172, 2026-12-23).
 13. **A VP9 decoder may start between key frames.** `VP9Decoder::Decode` takes a frame its parser
     refuses as fatal; before the first key frame, one that is none now ends the buffer, as the
     decoder would drop it anyway. It sits in what 12 leaves of the old block.
@@ -124,12 +123,18 @@ takes seconds on the box.
     Where the element's origin and each layer's edges lie on whole pixels nothing is blended or
     resampled, so the layers now go straight into the page's pass. Else, and with a child blended or
     filtered by itself, the picture stays.
+20. **A file's H.264 can start at any key frame.** `FFmpegH264ToAnnexBBitstreamConverter` sends a
+    file's parameter sets with its first packet alone, so the decoder 12 selects had none and waited
+    for a later key frame. The converter now asks whether the packet is a key frame, in the place of
+    its flag for having sent them, and sends them with each, as its H.265 sibling does. On the M2
+    Plus a small 4K60 player that goes from AFBC to linear stood for 3.8 s, now not at all (6.1.172,
+    2026-12-25).
 
 Each binary patch has its source form in `patches/`, against Chromium's tree at the release
 `patch.py` targets: `0001` is patch 3's, the form sent upstream; `0002` is patch 8's, `0003` patch
 9's, `0004` patch 11's, `0005` patch 12's, `0006` patch 13's, `0007` patch 14's, `0008` patch 15's,
-`0009` patch 16's, `0010` patch 17's, `0011` patch 18's, `0012` patch 19's; the last eight were
-never compiled. Patches 1, 2, 4 to 7 and 10 have none yet.
+`0009` patch 16's, `0010` patch 17's, `0011` patch 18's, `0012` patch 19's, `0013` patch 20's; the
+last nine were never compiled. Patches 1, 2, 4 to 7 and 10 have none yet.
 
 ## Use
 
@@ -181,6 +186,7 @@ Each site is found from anchors that survive a rebuild:
 | 12    | the log `decode error!` of the video stream; the 6-word save of a frame beside `Decode()`  |
 | 18    | three logs of `V4L2StatefulVideoDecoder`; in each function its queues' own words           |
 | 19    | the store of the surface's reason before its test of ids; the parent frame a node takes    |
+| 20    | the converter's tests of the packet, its data and its flag; the load of the packet's size  |
 | 16    | the trace event `PlatformVideoFramePool::OnFrameReleased`; its caller's 14-word test       |
 
 Struct offsets (the clip, the display rect) are read from the function's own loads. Patch 3's cave

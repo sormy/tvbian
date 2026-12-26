@@ -7,10 +7,9 @@ A decode that fails after the first frame ends the video, though the same
 stream may well decode on: a hardware decoder can fail on one picture, or
 its driver need another picture layout. Before the first frame DecoderStream
 falls back to the next decoder. Do as much after it, for video: drop what the
-failed decoder still owes and select a decoder from a new list, with a new
-bitstream converter, as an H.264 file's sends the parameter sets once. One
-that fails before its first frame falls back as ever, so an undecodable
-stream still ends.
+failed decoder still owes and select a decoder from a new list. One that
+fails before its first frame falls back as ever, so an undecodable stream
+still ends.
 
 Before the first frame a stream saves what it decodes for the next decoder.
 Go on doing so with the last key frame and those after it, 120 in all, from
@@ -66,18 +65,13 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
    }
  
    // It's possible for a buffer to arrive from the demuxer right after the
-@@ -689,6 +707,29 @@ void DecoderStream<StreamType>::OnDecode
+@@ -689,6 +707,24 @@ void DecoderStream<StreamType>::OnDecode
          MEDIA_LOG(ERROR, media_log_)
              << GetStreamTypeString() << " decode error!";
  
 +        if constexpr (StreamType == DemuxerStream::VIDEO) {
 +          // A decoder that worked until now may again: select one anew. The
-+          // failed one is not offered, as it would keep its old frames. An
-+          // H.264 file's parameter sets go out once a bitstream converter, so
-+          // the stream starts a new one too.
-+          if (StreamTraits::NeedsBitstreamConversion(decoder_.get())) {
-+            stream_->EnableBitstreamConverter();
-+          }
++          // failed one is not offered, as it would keep its old frames.
 +          // It goes on from the last key frame, where every frame since is
 +          // held, or else from the next. A frame still being read joins them.
 +          if (pending_buffers_.size() >= kMaxFramesHeldInMidPlay) {
@@ -96,7 +90,7 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
          state_ = State::kStateError;
          ClearOutputs();
          if (read_cb_)
-@@ -724,7 +765,12 @@ void DecoderStream<StreamType>::OnDecode
+@@ -724,7 +760,12 @@ void DecoderStream<StreamType>::OnDecode
    if (!decoder_produced_a_frame_) {
      decoder_produced_a_frame_ = true;
      decoder_selector_.FinalizeDecoderSelection();
