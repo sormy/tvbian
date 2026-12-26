@@ -85,21 +85,22 @@ order of reach.
       with the clock at 0.85 to 0.95, where a local clip runs at 59. The next release's packages and
       kernel show 28.9 and 24.8 full screen at 3840x2160, the CPU 89 and 93 % busy (2026-12-25).
       Next: the desktop's priorities, as the CPU is nearly full.
-- [ ] **YouTube at 4K on the H313 without stops**: on the hardware decoder a play stands still for 8
-      to 29 s of 59 to 76 and shows 11 to 35 pictures a second (6.18.71, 2026-12-24). The four cores
-      are full: 363 to 395 % of 400 beside YouTube's page, where our own page needs 313 to decode
-      4K60 at its rate. The largest block to spare is V8's garbage collection, an item of its own
-      below; `--memory-pressure-off` changes nothing. Not the cause by itself, by turns: the
-      decoder's restarts, the governor, the glow, Chromium's 30 MB of buffer. With 80 MB YouTube
-      stays at 2160 lines in four of four, where it goes down to 1440 or 1080 without, but shows
-      fewer pictures, so the higher limit waits for a CPU with room. In a window it is worse, as
-      "4K60 in a web page at its rate on the H313" says. Numbers: `docs/h96max-h313/worklog.md`.
+- [ ] **YouTube at 4K on the H313 without stops**: on the hardware decoder a play stands still for
+      13 to 28 s of its first 60, shows 23 to 30 pictures a second and goes down to 1080 lines, five
+      of five (6.18.71, the next release's packages, 2026-12-25). The four cores are full: 363 to
+      395 % of 400 beside YouTube's page, where our own page needs 313 to decode 4K60 at its rate.
+      The largest block to spare is V8's garbage collection, an item of its own below;
+      `--memory-pressure-off` changes nothing. Not the cause by itself, by turns: the decoder's
+      restarts, the governor, the glow, Chromium's 30 MB of buffer. With 80 MB YouTube stays at 2160
+      lines in four of four, where it goes down to 1440 or 1080 without, but shows fewer pictures,
+      so the higher limit waits for a CPU with room. In a window it is worse, as "4K60 in a web page
+      at its rate on the H313" says. Numbers: `docs/h96max-h313/worklog.md`.
 - [ ] **YouTube at 1080p60 at its rate on the H313, in a window and full screen**: on a 1920x1080
-      screen full screen shows 34 to 38 of 60 with the CPU at 95 %, the video on its plane; in a
-      window, or with the glow in sight, fewer (6.18.70, 2026-12-23). A bare page shows the same
-      clip at 58.4 with the box half idle: YouTube's page takes the CPU, and a frame waits for one
-      34 ms, two in flight at most. Next: why one sound period costs eight wakeups, then what makes
-      the page's script dear. Tried: appendix "YouTube on the H313".
+      screen full screen shows 33 to 37 of 60 and a window 21 to 24, the CPU at 92 to 96 % (6.18.71,
+      the next release's packages, 2026-12-25). A bare page shows the same clip at 58.4 with the box
+      half idle: YouTube's page takes the CPU, and a frame waits for one 34 ms, two in flight at
+      most. Next: why one sound period costs eight wakeups, then what makes the page's script dear.
+      Tried: appendix "YouTube on the H313".
 - [ ] **4K60 in a web page at its rate on the H313**: `browser.py`'s watch page, the video two
       thirds of a 1080p screen wide under a control bar, shows 11.9 to 14.6 of 60 a second in HEVC,
       8.9 and 9.0 in VP9, 3.9 to 7.7 in 10 bits; full width shows 41 to 57 (6.18.71, 2026-12-25).

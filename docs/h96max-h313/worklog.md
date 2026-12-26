@@ -2250,3 +2250,25 @@ median from the sixth second of a play of about 30 on, bundle and build:
   film; since then a page that changes soon after a look waits longer for the next.
 - Wrong turn: the first rates in linear pictures, as an old copy of `session_check.py` gave Chromium
   no `LABWC_PID`, by which `tvb-va-driver` now knows our labwc.
+
+## 2026-12-25 — YouTube on the next release's packages
+
+6.18.71 `0+local` by kexec, the bundle (Chromium e4bf2931, labwc 991e95a7) with `tvb-va-driver` of
+`c74c77da`, 1920x1080 by EDID. Big Buck Bunny in 4K60, a new profile each round, `VaapiVideoDecoder`
+in every play. `youtube.py`, which waits for 10 s of buffer and measures 15 s, four rounds, shown a
+second of 60:
+
+| Asked | In a window            | Full screen           | YouTube played                           |
+| ----- | ---------------------- | --------------------- | ---------------------------------------- |
+| 1080  | 20.5, 22.4, 23.6, 21.9 | 33.4, -, 36.8, 36.0   | 1080p60                                  |
+| 2160  | 33.3, 40.4, 22.3, 22.6 | 41.8, 37.5, 8.5, 40.5 | 720p60 or 1080p60; the 8.5 in 2160 lines |
+
+- The clock keeps 1.00 and all 60 are decoded but in the 8.5, at 0.46 with an empty buffer. The CPU
+  is 82 to 97 % busy. The missing one: YouTube ended the play.
+- 1080p60 full screen was 34.1 and 33.9 with `chromium-gles2` 15 (2026-12-23): no gain by 16 to 19
+  or labwc `0012`.
+- From the play's start, full screen, 2160 asked, about 60 s each, five plays: it stands still for
+  12.9, 16.4, 13.7, 28.2 and 13.1 s, shows 30.3, 29.8, 27.4, 23.3 and 27.0 a second, and YouTube
+  goes from 2160 lines to 1080 in each, once then to 1440. On 2026-12-24: 8.0 to 19.9 s and 17.7 to
+  27.1, by another script.
+- The kernel's log: no GPU timeout; once the notice that Panfrost's shrinker freed memory.
