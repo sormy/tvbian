@@ -64,8 +64,8 @@ Issues are ranked by what a user of a deployed box meets, as `AGENTS.md` says.
 - [ ] **The copy into Chromium's memory a tenth cheaper, safely**: `92cd2242` read the decoder's own
       mapping, 5.24 ms a picture against 5.79, and was taken out for the crash above. In work since
       2026-12-25, in `build/tmp/qwen1-va`: one mapping a buffer, counted, held by the queue and by
-      each picture made from it. Next: its unit test under the sanitizers, which reads a picture
-      after its session and must fail on `92cd2242`; then the copy measured on the M20.
+      each picture made from it. Its unit test passes under the sanitizers and fails on `92cd2242`,
+      at a size change and at a close (2026-12-26). Next: the copy measured on the M20.
 - [ ] **`meson-gxl` VP9 pictures lent, not copied**: `meson-vdec`'s VP9 CAPTURE queue grants what is
       asked past its 16-buffer minimum (20 asked, 20 given at 1080p and 4K, on the M20, 6.18.68-1,
       419 MiB CMA free), but the driver asks for the minimum alone and copies every picture out on
