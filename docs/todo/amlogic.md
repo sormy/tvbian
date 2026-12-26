@@ -997,6 +997,36 @@ A start whose client is killed, by reading:
   count from. It stops the firmware, waits for its DMA, closes the port and powers off as any other.
 - No leak shows in the log's CMA counts: what is taken fits one 4K session each time.
 
+Damaged HEVC before a hang, by the logs and the code (2026-12-25): not the cause, as far as they
+show.
+
+- `loop-probe1` hung 56 s and 40 ended sessions after the damaged clips, not right after them: its
+  last three "ucode RPM layout" lines, 242.6 to 243.3 s, are the health check's `hevc-switch`, the
+  same spacing as at each check before. `loop-ship-rough1` hung after damage, a health check and 0.4
+  s of a 4K session. `loop-ship-rough2` went through the same steps twice without a hang. The hang
+  of 16:11 had no damaged clip before it.
+- What the two share is a health check just before: three short HEVC sessions in 0.7 s.
+- None of these 40 damaged decodes is aborted: no abort, no timeout in the log. The firmware reports
+  each picture done, and the port is idle at every reset after them.
+- Outside the block: HEVC uses no canvas; the parser is reset and pointed anew at each job; the
+  workspace has one size, for 4096 pixels of width; the picture map (10 bits) is made with each
+  session. The vendor does nothing for a damaged picture that would clear more: it counts its
+  blocks, marks it, and resets the block before the next picture as before any. Not covered by
+  reading: a 10-bit picture that decodes a part twice may use more pages than the map lists, and an
+  entry past them is 0, the RAM's first page.
+
+The test that parts the suspects, `cycles.py` in `build/tmp/desktop/m20-h264/nb/suite/box/`, never
+run. Each hundredth cycle goes to the kernel's log.
+
+| Run                     | The block                                    | A hang on the shipping decoder says       |
+| ----------------------- | -------------------------------------------- | ----------------------------------------- |
+| `cycles.py empty 10000` | power, clock, firmware, off: nothing decoded | the power switch alone does it: suspect 1 |
+| `cycles.py hevc 10000`  | the same, one header parsed                  | a stop at work is needed                  |
+| `cycles.py vp9 10000`   | the same                                     | the same                                  |
+
+After a hang in `empty`, `hevcorder.ko` has to pass three times as many cycles. No hang in 10,000 of
+`empty` speaks against suspect 1: the mixed load hung within some hundred sessions.
+
 The power order of the other blocks, against the vendor's: VDEC1 right since `0083`, for every codec
 on it, and the H.264 encoder (HCodec) right. The HEVC encoder (WAVE420L) is right at each start and
 stop, but its probe starts the clock with the power off, as the vendor's does, so the first encode
