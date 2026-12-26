@@ -25,10 +25,11 @@ medium, low.
       HEVC's job, not its own. The repair is written and read, not proven on a box, not in the
       series: `build/tmp/qwen2-fix/out/`, four patches in place of ours. `job_ready` is gone; a job
       that cannot start is parked and started as the ring empties, one lock over run, interrupt and
-      watchdog; STREAMOFF waits for its own jobs. Next, on the HK1, then the M2 Plus: 100 rounds of
-      `closes.py`; the race widened by a sleep, where today's patch must hang and the repair must
-      not; a job made to time out, to stall and to fail; HEVC 4K60 no slower than 119.6 a second,
-      its pictures equal.
+      watchdog; STREAMOFF waits for its own jobs. The HK1 hangs the same way in the first run of
+      `closes.py hevc vp9` (a local 7.3.11, 2026-12-26); HEVC alone does not, with its interrupt
+      held back 5 ms either. Next, on the HK1, then the M2 Plus: `closes.py`, where today's patch
+      must hang within 5 rounds and the repair must run 100; a job made to time out, to stall and to
+      fail; HEVC 4K60 no slower than 119.6 a second, its pictures equal.
 
 ### Medium
 
