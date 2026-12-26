@@ -310,6 +310,9 @@ on a box, and say when it's free. A box vanishing mid-run looks like a hang to t
 - **Hunt a rare bug with a sharper test, not a longer one.** If a run of minutes doesn't bring it,
   change the test: do more of what the failures had in common, or check for the cause instead of
   waiting for the crash. A long soak only proves a fix.
+- **Short runs while iterating**: minutes, on the one case that answers the question. A run of an
+  hour or more needs a reason: a fault nothing shorter reaches, or the release's one regression at
+  its end.
 - **Unattended and fast.** Synthetic EDIDs, emulators and writeback stand in for screens and people.
 - **Wait on events, not sleeps**, each wait with a timeout a few times the measured work, that says
   which wait hung.
