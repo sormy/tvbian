@@ -3305,10 +3305,14 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
   again in `job_ready` or at the run; the last parks the job and starts it as the ring empties.
 - Built with a sleep in the interrupt handler, to widen the race, over today's patch and over the
   repair: `build-v0-widen.log`, `build-v4-widen.log`.
-- The HK1, before the repair: `hevc` 3840x2160 at 119.6 a second, the figure to keep.
-- The HK1 fell off the network after a debug build was entered and took a power cycle. Perhaps not a
-  hang: such a build's version has no module of the box's Wi-Fi.
-- Nothing of the repair is proven on a box by a log yet.
+- The HK1 on a local 7.3.11, before the repair: `hevc` 3840x2160 at 119.6 a second, the figure to
+  keep.
+- Two debug builds entered there by `kexec_once.py`, neither reached the network. The first, 20:33,
+  left no log and took a power cycle. The second, 21:39, with `panic=10` and `rockchip_vdec` kept
+  out, stopped with a NULL dereference at 0x580 1.21 s after its start, before any module, and came
+  back by itself on the default. Its record is damaged, so the place is not known, nor the cause.
+- None of the repair's tests has run. Next: the plain 7.3.11, with `rockchip-vdec.ko` alone swapped,
+  as the repair, the sleep and the injected failures are all in that module.
 
 ## 2026-12-25: 7.3.11 with the cluster's scaling filters, the short run on the M2 Plus
 
