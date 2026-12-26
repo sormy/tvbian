@@ -130,11 +130,12 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
     `build/tmp/tvbian-packaging/edge`, `main` of that day with edge on top; its
     `docs/tvb-edge/worklog.md` is the hand-over. 1,817 patches apply, none fails, meson64's `0104`
     to `0129` and Cedrus's `0842` to `0845` and `0279` among them; no driver of the three kernels is
-    missing from its config. It passed on the 3518 on 2026-12-23's build. It lands once it boots on
-    the M20 and the H313 by `kexec_once.py` with `box.py`'s suites passed, the release guard passes,
-    and tvbian-kernel has read it. `Since` is that day. In the same pass: `image/unified.sh`,
-    `release/notes.sh`, `regression.py`, the dtxpy conf, `board.md`, the READMEs, and the VA tests'
-    engine.
+    missing from its config. Both boxes boot it; the H313 had no Ethernet, as Rockchip's PHY driver
+    claimed its AC300 by their shared ID: fixed there, the rebuild not booted yet. It passed on the
+    3518 on 2026-12-23's build. It lands once it boots on the M20 and the H313 by `kexec_once.py`
+    with `box.py`'s suites passed, the release guard passes, and tvbian-kernel has read it. `Since`
+    is that day. In the same pass: `image/unified.sh`, `release/notes.sh`, `regression.py`, the
+    dtxpy conf, `board.md`, the READMEs, and the VA tests' engine.
 
 - [ ] **`display.py` takes the display from a running session**: on the M2 Plus (7.3.9, 2026-12-17),
       in a session started by greetd's autologin, `systemctl stop greetd` left labwc running in the
