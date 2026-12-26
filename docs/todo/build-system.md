@@ -10,7 +10,22 @@ a tiny distro on one GitHub account's free runners. It aims to be:
 - **Scalable to the box zoo**: a new board is data, a new package a recipe; neither rebuilds the
   rest.
 
-## Low
+## Issues
+
+### Low
+
+- [ ] A rebuild that changes nothing a box gets is not published: same installed files, same control
+      fields but `Version`. Today an edit to a build script that leaves the packages alone, a
+      `BUILD_FORMAT` bump that changes nothing, or a group's move to a recipe, publishes a new
+      version of the same packages.
+- [ ] **`./build.sh boards` rebuilds the loaders byte-identical.** On 2026-12-19, on `c88a2be7` with
+      no loader input changed, it rewrote four: the M2 Plus's and HK1's `maskrom_loader.bin` (from
+      byte 17) and the H313's and TX1's `fel_loader.bin` (from byte 13), the 3518s' not. Both are
+      header bytes, so likely the stamps: the idbloader's `git log --follow --diff-filter=AM` time,
+      the U-Boot tag's. The guard's full run on `6786676d` rewrote none. Next probe: the stamp each
+      run used against the committed loader's.
+
+## Features
 
 - [ ] A package rebuilds when its own inputs change, not when only Debian or the build image moved.
 - [ ] A shadow wins over Debian's same version while published; Debian's next upload once we stop.
@@ -18,10 +33,6 @@ a tiny distro on one GitHub account's free runners. It aims to be:
 - [ ] Every release rehearses the upgrade from the last one.
 - [ ] Nothing builds on a box; a doc installs a package instead. Built on boxes today: MPP's
       `mpi_dec_test` and `mpi_enc_test`, and `gstreamer-rockchip` (`docs/mpp.md`).
-- [ ] A rebuild that changes nothing a box gets is not published: same installed files, same control
-      fields but `Version`. Today an edit to a build script that leaves the packages alone, a
-      `BUILD_FORMAT` bump that changes nothing, or a group's move to a recipe, publishes a new
-      version of the same packages.
 - [ ] A vendor kernel's branch tip is taken once soaked 7 days, as `docs/sources.md` says: the plan
       takes the tip.
 - [ ] A recipe too long for the packages job builds in a job of its own, as a kernel does, with the
@@ -30,12 +41,6 @@ a tiny distro on one GitHub account's free runners. It aims to be:
       arm64 runner has 4 cores and 16 GB.
 - [ ] A shadow whose patches Debian's version carries, every one applying in reverse, fails the
       plan: "retired: Debian's <version> carries its patches; delete the recipe"
-- [ ] **`./build.sh boards` rebuilds the loaders byte-identical.** On 2026-12-19, on `c88a2be7` with
-      no loader input changed, it rewrote four: the M2 Plus's and HK1's `maskrom_loader.bin` (from
-      byte 17) and the H313's and TX1's `fel_loader.bin` (from byte 13), the 3518s' not. Both are
-      header bytes, so likely the stamps: the idbloader's `git log --follow --diff-filter=AM` time,
-      the U-Boot tag's. The guard's full run on `6786676d` rewrote none. Next probe: the stamp each
-      run used against the committed loader's.
 
 ## Appendix: the design
 

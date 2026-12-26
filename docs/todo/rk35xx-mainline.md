@@ -5,9 +5,12 @@ What the RK3528 and RK3518 still need on mainline before it replaces the vendor 
 On hold until the owner says, like AVS: HDCP (no keys on any box here), VC-1 (no vendor code drives
 it) and H.264 MVC (its second view is only for 3D).
 
-Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
+Issues are ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high,
+medium, low.
 
-## High
+## Issues
+
+### High
 
 - [ ] **Two videos at once never hang the RK3528's decoder on next2**: an HEVC stream plays while
       VP9 ones open and close, and one VP9 job is never finished: its player and the HEVC one hang
@@ -27,15 +30,14 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       not; a job made to time out, to stall and to fail; HEVC 4K60 no slower than 119.6 a second,
       its pictures equal.
 
-## Medium
+### Medium
 
-- [ ] The TV's power key over CEC waking the box, as the vendor's `hdmi_cec_key` does.
 - [ ] 👤 The 3518 on next2 wakes on its remote: `systemctl suspend`, then a key;
       `systemctl poweroff`, then the power key starts it.
 - [ ] 👤 Bluetooth on next2 with a real device: audio streamed and a keyboard on the HK1 and the
       R69-1, now that UART2 has RTS; no H4 errors in the log.
 
-## Low
+### Low
 
 - [ ] **Writeback on next2's 3518D**: the 3518D refuses every capture with
       `Writeback-1 driver     check failed`, on released 7.3.10 and on 7.3.11 (2026-12-23). The HK1
@@ -43,30 +45,17 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       `writeback_formats`, `writeback_scale` and `writeback_ladder` pass, 4K60 to 720p60 at the mode
       or 1920x1080, 3840x2160 refused (2026-12-25). Next: on the 3518D, after the release's push,
       `display.py --only writeback_formats` under `drm.debug=0x6`, to name the refusing condition.
-- [ ] DDR rate changes that never hang the SoC, and a cooling device on them. BL31 v1.21, rkbin's
-      newest, hangs within a few changes on both kernels, so the driver offers the loader's rate
-      alone.
 - [ ] The H96 Max RK3528 booting with the VOP IOMMU on, which next2's `cma=16M` assumes; the box is
       away.
-- [ ] HDMI audio's SAI clocks kept running between streams, as the vendor's are; whether a stream's
-      start is clipped is untested.
 - [ ] **next2's cluster scale factor without the vendor's calibration**: `vop2_scale_factor` is a
       plain ratio, where the vendor's takes the filter mode, a bilinear-down formula and a 100-step
       calibration (`rockchip_drm_vop2.c`, vendor 6.1 `:3447`-`:3490`). Next: a scaled capture
       against a reference by PSNR at heavy downscales, before and after the vendor's math.
-- [ ] **next2's cluster windows never prescale chroma**: the vendor's RK3528 cluster table carries
-      `vsd_cbcr_gt2` and `gt4` (`CTRL1` bits 30, 31); mainline's leaves them unmapped and writes the
-      chroma block only for other windows. Next: a heavily downscaled NV12 picture on Cluster0, its
-      chroma against the luma's.
 - [ ] **NV15 on the RK3399's RGA in tvb-edge**: the merged kernel keeps our RGA NV15 and leaves out
       megi's `0052`, which implements it too, with another workaround for unscaled 10-bit, and would
       override ours on the RK3528. That drops NV15 on the RK3399, a SoC we have no box for, and
       `0052`'s tolerance of imported buffers larger than the frame. Next: the RK3399's NV15 added to
       our patch, the size tolerance weighed against mainline's checks.
-- [ ] **next2's clock subunit built in, for the RK3562 GMAC**: `CONFIG_ROCKCHIP_CSU=m` with
-      `CONFIG_DWMAC_ROCKCHIP=y` (`packages/kernel/rk35xx-next2/config/fragment`), so
-      `rockchip_csu.h`'s `IS_REACHABLE` stubs the calls Armbian's `rk3562-0005` GMAC adds. Set it
-      `=y`; no RK3562 box tests it, a build does.
 - [ ] **A kexec from 6.12 kills any 7.3 before its console**: on the HK1 (2026-12-20), 7.3.10-1 and
       7.3.9 entered by `kexec_once.py` from 6.12.69-12, from the released 6.12.69-11, and from
       6.12.69-12 built without MMC vendor storage leave no pstore record and the box resets about 90
@@ -91,20 +80,7 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       freeze. Low by the owner's call (hard to reproduce). Every play was on that day's next2 build,
       `0418`; next2 has been rebuilt since, and no newer build has been run. Next: those logs from a
       frozen play on the current next2.
-- [ ] **`display.py`'s AFBC video checks the picture it scales**, a decoder's own AFBC frame of a
-      known colour read back by writeback at each size: today it counts underruns and interrupts, on
-      an all-zero picture writeback reads as black. See the appendix.
-- [ ] A test kernel's boot through U-Boot checked unattended on every board, its default untouched;
-      today only the HK1's, picked at U-Boot's menu over its serial console.
 - [ ] SDR104 working with the M2 Plus's SD card; the vendor uses `rockchip,use-v2-tuning`.
-- [ ] Every mainline patch sendable upstream as it stands: `patches/linux/tvbian/rockchip`, the
-      RK3528 dtsi changes among them, one change each, checkpatch `--strict` clean, each property in
-      a binding. Not there yet: PVTM binning, vendor properties, and a cpufreq module that measures
-      the GPU. Board trees stay downstream.
-- [ ] No MPP once every Rockchip board runs mainline: video through `rkvdec` and Hantro by V4L2, and
-      what exists only for MPP retired: `tvb-va-driver`'s MPP backend and its `libmpp`,
-      `patches/mpp`, `patches/wpewebkit` `0001`, and our FFmpeg's `*_rkmpp` decoders.
-- [ ] On hold: `regression.py` deploys `tvb-base` built fresh, never an older one over a box's.
 - [ ] 👤 Esmart regions on a screen: next2's `display.py` regions on the M2 Plus's HDMI show four
       strips, or black as on the vendor kernel; writeback is taken before HDMI's stages.
 - [ ] 👤 The analog codec on next2 heard on the M2 Plus's AV jack at 12, 96 and 192 kHz: a clean
@@ -113,6 +89,36 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       and TSO on.
 - [ ] 👤 The M2 Plus's SD card back in its slot, for next2's SDR104 tuning: the card that failed
       there, its root on the eMMC since.
+
+## Features
+
+- [ ] The TV's power key over CEC waking the box, as the vendor's `hdmi_cec_key` does.
+- [ ] DDR rate changes that never hang the SoC, and a cooling device on them. BL31 v1.21, rkbin's
+      newest, hangs within a few changes on both kernels, so the driver offers the loader's rate
+      alone.
+- [ ] HDMI audio's SAI clocks kept running between streams, as the vendor's are; whether a stream's
+      start is clipped is untested.
+- [ ] **next2's cluster windows never prescale chroma**: the vendor's RK3528 cluster table carries
+      `vsd_cbcr_gt2` and `gt4` (`CTRL1` bits 30, 31); mainline's leaves them unmapped and writes the
+      chroma block only for other windows. Next: a heavily downscaled NV12 picture on Cluster0, its
+      chroma against the luma's.
+- [ ] **next2's clock subunit built in, for the RK3562 GMAC**: `CONFIG_ROCKCHIP_CSU=m` with
+      `CONFIG_DWMAC_ROCKCHIP=y` (`packages/kernel/rk35xx-next2/config/fragment`), so
+      `rockchip_csu.h`'s `IS_REACHABLE` stubs the calls Armbian's `rk3562-0005` GMAC adds. Set it
+      `=y`; no RK3562 box tests it, a build does.
+- [ ] **`display.py`'s AFBC video checks the picture it scales**, a decoder's own AFBC frame of a
+      known colour read back by writeback at each size: today it counts underruns and interrupts, on
+      an all-zero picture writeback reads as black. See the appendix.
+- [ ] A test kernel's boot through U-Boot checked unattended on every board, its default untouched;
+      today only the HK1's, picked at U-Boot's menu over its serial console.
+- [ ] Every mainline patch sendable upstream as it stands: `patches/linux/tvbian/rockchip`, the
+      RK3528 dtsi changes among them, one change each, checkpatch `--strict` clean, each property in
+      a binding. Not there yet: PVTM binning, vendor properties, and a cpufreq module that measures
+      the GPU. Board trees stay downstream.
+- [ ] No MPP once every Rockchip board runs mainline: video through `rkvdec` and Hantro by V4L2, and
+      what exists only for MPP retired: `tvb-va-driver`'s MPP backend and its `libmpp`,
+      `patches/mpp`, `patches/wpewebkit` `0001`, and our FFmpeg's `*_rkmpp` decoders.
+- [ ] On hold: `regression.py` deploys `tvb-base` built fresh, never an older one over a box's.
 
 ## Findings
 

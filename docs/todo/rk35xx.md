@@ -1,8 +1,11 @@
 # Rockchip: what is left, every board
 
-Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
+Issues are ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high,
+medium, low.
 
-## Medium
+## Issues
+
+### Medium
 
 - [ ] **Unsolved: the 3518 does not boot with the SH64G in** (on hold: the owner keeps hands off
       this one): every boot of the default hangs, cold or a plain `systemctl reboot`, because the
@@ -160,7 +163,7 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       the right, then that a 1080p display still comes up clean.
 - [ ] **HDR on a real HDR screen**, the picture checked by eye.
 
-## Low
+### Low
 
 - [ ] **`display.py` on 6.1.172 passes on the RK3528**: the M2 Plus, 2026-12-18, connector off, 194
       passed and 15 failed. Untracked: AFBC on plane 124 rotated 90 or 270 puts the quadrants in the
@@ -168,19 +171,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       `writeback-no-modeset` refuses a capture leaving the CRTC (errno 22); `blend` shows (255,
       112, 0) for (200, 100, 0); the rating loses 4K50, 1080p50, 1080i60, 1080i50, 720p50, 576p50
       and 576i50 of the broadcast modes. Next: each on the HK1, to tell the board from the kernel.
-- [ ] **`rk35xx-next` on Rockchip's newest 6.12**: `armbian/linux-rockchip`'s `rk-6.12-rkr1.1`
-      carries 389 commits by Rockchip, to 2026-09-29, missing from `rockchip-linux/kernel`'s
-      `develop-6.12` (June), which `rk35xx-next` follows: VOP2 writeback, dw-hdmi, DMC devfreq, MPP
-      and RGA fixes, and the RK3528's PWM clock source. Where Rockchip publishes them is the owner's
-      call (`docs/sources.md`).
 - [ ] **6.1: every decoded picture of a 1080p60 video reaches the screen.** On the M2 Plus booted
       cold the decoder keeps 60 a second, but VP9 at 1080p shows fewer: in Chromium, 2026-12-11, an
       idle box 2 h up, 41.9 at 160 px and 46.1 in the MSE overlay; VP9, H.264 and HEVC at 4K60 and
       H.264 and HEVC at 1080p60 every picture; the DDR at 786 MHz. The short plays move from run to
       run; the 8 times shrink at 160 px holds on its own.
-- [ ] **The GPU on stock's SCMI clock, soaked on the R69-1**: the vendor 6.1 defaults put every
-      board's core on SCMI, 800 MHz, soaked where a board's `board.md` says so; and `gpu-bus`
-      scaling `vdd_logic` with it, once `rockchip_bus.c` asks for its `bus` regulator, not `pvtm`.
 - [ ] 👤 The M2 Plus on next2: a 4K video scaled 2.58 times down in Chromium's watch page, whole on
       screen, with no stripes or garbage.
 - [ ] **A kexec'd 6.12.69 cannot kexec**: from one, into 6.12.69 three times and into 7.3.10 once,
@@ -209,9 +204,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       `colorimetry … is not supported in edid`. Next: that line and the EDID as the kernel holds it,
       kept by the check when it fails; then what in a whole run, each with its own forced EDIDs,
       leaves the old one in place.
-- [ ] **Chromium's 4K film shows on the 3518D under Debian's labwc** (Low): HEVC and VP9 at 4K were
-      black on the M2 Plus and the H313 until `/etc/chromium.d/tvb-va-driver` asked for AFBC under
-      our labwc alone (`350eda45`, 2026-12-25). The 3518D has the M2 Plus's chip and was not tried.
+- [ ] **Chromium's 4K film shows on the 3518D under Debian's labwc**: HEVC and VP9 at 4K were black
+      on the M2 Plus and the H313 until `/etc/chromium.d/tvb-va-driver` asked for AFBC under our
+      labwc alone (`350eda45`, 2026-12-25). The 3518D has the M2 Plus's chip and was not tried.
       Next, ten minutes: `build/tmp/desktop/lima/black-film/` copied to `/var/tmp/black-film` on the
       box, `./run.sh new` as root with a screen forced on; it captures six films twice, a black one
       some 4 KB, a right one 30.
@@ -222,17 +217,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       and `CONFIG_THERMAL_GOV_STEP_WISE=y` (`build/tmp/thermal-rk`), once a run past 110 °C shows
       both actors budgeted. Next: lima's devfreq busy time (`trans_stat`, `load`) under the same
       page.
-- [ ] **Vendor 6.1's RSA engine goes untested: the kernel has no `CRYPTO_USER`**: `box.py`'s RSA
-      check routes RSA between the engine and the CPU by `NETLINK_CRYPTO`, which 6.1's config leaves
-      out, so it reports `not run` (HK1, 6.1.172-12, 2026-12-25). Next: `CONFIG_CRYPTO_USER=m` in
-      the vendor config, after the release's push, then the check on the HK1.
-- [ ] **`linux-vendor-rockchip/mmc-dw-mmc-rockchip-per-host-inherit.patch`, in a series or gone**:
-      no kernel's series has named it since series exist (2026-12-16); it came in with the August
-      collection under `patches/`. `patch-sweep ours` lists it unused (2026-12-18). Next: read what
-      it does, and whether 6.1 and 6.12 need it.
-- [ ] **The front panel's USB icon on the vendor kernels**: 6.1 and 6.12 build no
-      `CONFIG_USB_LEDS_TRIGGER_USBPORT`, so `tvb-base`'s icon script leaves a panel's `usb` icon
-      dark; next2 builds it as a module.
 - [ ] **next2's writeback captures each frame, so a stream reaches 60**: on the M2 Plus, 7.3.9 by
       kexec from 6.1.172, a Sunshine stream of the 2256x1504 test screen receives 21.97 a second,
       15.0 new pictures, at 98 % idle, encoding HEVC by VA; 6.12.69 streams 60. `display.py`'s
@@ -251,6 +235,28 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **`display.py` passes with a real screen attached**, HDR or not.
 - [ ] **Check the `ttyFIQ0` login on a serial header.** Every Rockchip board's console is `ttyFIQ0`,
       seen in `/proc/consoles` with its getty running, but never tried on a cable.
+
+## Features
+
+- [ ] **`rk35xx-next` on Rockchip's newest 6.12**: `armbian/linux-rockchip`'s `rk-6.12-rkr1.1`
+      carries 389 commits by Rockchip, to 2026-09-29, missing from `rockchip-linux/kernel`'s
+      `develop-6.12` (June), which `rk35xx-next` follows: VOP2 writeback, dw-hdmi, DMC devfreq, MPP
+      and RGA fixes, and the RK3528's PWM clock source. Where Rockchip publishes them is the owner's
+      call (`docs/sources.md`).
+- [ ] **The GPU on stock's SCMI clock, soaked on the R69-1**: the vendor 6.1 defaults put every
+      board's core on SCMI, 800 MHz, soaked where a board's `board.md` says so; and `gpu-bus`
+      scaling `vdd_logic` with it, once `rockchip_bus.c` asks for its `bus` regulator, not `pvtm`.
+- [ ] **Vendor 6.1's RSA engine goes untested: the kernel has no `CRYPTO_USER`**: `box.py`'s RSA
+      check routes RSA between the engine and the CPU by `NETLINK_CRYPTO`, which 6.1's config leaves
+      out, so it reports `not run` (HK1, 6.1.172-12, 2026-12-25). Next: `CONFIG_CRYPTO_USER=m` in
+      the vendor config, after the release's push, then the check on the HK1.
+- [ ] **`linux-vendor-rockchip/mmc-dw-mmc-rockchip-per-host-inherit.patch`, in a series or gone**:
+      no kernel's series has named it since series exist (2026-12-16); it came in with the August
+      collection under `patches/`. `patch-sweep ours` lists it unused (2026-12-18). Next: read what
+      it does, and whether 6.1 and 6.12 need it.
+- [ ] **The front panel's USB icon on the vendor kernels**: 6.1 and 6.12 build no
+      `CONFIG_USB_LEDS_TRIGGER_USBPORT`, so `tvb-base`'s icon script leaves a panel's `usb` icon
+      dark; next2 builds it as a module.
 - [ ] **AIC8800 Bluetooth address as on sunxi**: the chip's eFuse first, then the Wi-Fi's own
       address plus one, wherever that came from. Today a tree address beats the eFuse, and the
       fallback is derived from the SoC serial.

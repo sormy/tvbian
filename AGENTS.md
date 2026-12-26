@@ -91,37 +91,45 @@ folders, where the owner can't see it grow.
 - **A theme the owner selects gets its own page**, `docs/todo/<theme>.md`, listed under Themes in
   `README.md`: every item of that theme lives there, ranked as everywhere, not on its scope's page.
   Unselecting a theme folds its items back into their scope pages.
-- **A todo is ranked when filed**, under its rank's heading on a family, chip or board page, by what
-  a user of a deployed box meets. The target path is booting, staying up, the network, the remote,
-  HDMI picture and sound, video in the players and the browser, the desktop and its stream.
+- **Issues and features are kept apart**, each page under `## Issues`, `## Features`, `## Findings`:
+
+  | Section  | Holds                                                                               |
+  | -------- | ----------------------------------------------------------------------------------- |
+  | Issues   | what we ship is broken, falls short, or waits on a 👤 check; under a rank's heading |
+  | Features | what we don't have yet, tests, docs, tools and cleanup too; most wanted first       |
+  | Findings | a fault or a gap that no user would notice, and nobody plans to work on             |
+
+- **An issue is ranked when filed**, by what a user of a deployed box meets. The target path is
+  booting, staying up, the network, the remote, HDMI picture and sound, video in the players and the
+  browser, the desktop and its stream.
 
   | Rank     | The gap                                                                        |
   | -------- | ------------------------------------------------------------------------------ |
   | Critical | the box fails to boot, hangs, resets or needs a reboot: noticed at once        |
   | High     | a feature on the target path does not work, or shows a wrong picture           |
   | Medium   | a feature off the target path does not work; a target feature measurably short |
-  | Low      | polish: a few percent behind the vendor, a log line, a test, a photo           |
-  | Finding  | a fault or a gap that no user would notice, and nobody plans to work on        |
+  | Low      | polish: a few percent behind the vendor, a log line                            |
 
   A 👤 check of a target feature not yet seen working on that board is Medium, any other Low. An
   item on hold keeps its rank and says so.
 
-  A finding is a plain bullet without a checkbox, under `## Findings`, after the ranks: what is
-  wrong, where and when it was seen, in a line or two. It is not counted as open work. It is fixed
-  when work passes by it, and ranked again once a user could meet it.
+  A finding is a plain bullet without a checkbox, without a rank: what is wrong, where and when it
+  was seen, in a line or two. It is not counted as open work. It is fixed when work passes by it,
+  and ranked again once a user could meet it.
 
   A rank weighs how likely a user is to meet the gap: a reset that only hours of a stress test reach
   is not Critical.
 
-  Work follows the ranks, Critical first, across every page; a lower item is taken before a higher
-  one only on the owner's explicit word, when the higher ones wait on something, or as a ⚡.
+  Work follows the issues' ranks, Critical first, across every page, then the features; a lower item
+  is taken before a higher one only on the owner's explicit word, when the higher ones wait on
+  something, or as a ⚡.
 
   An item one session can close in about an hour is marked ⚡ and taken before a higher rank's
   longer work. A defect that does not reproduce on demand is Low, says when it was seen and on which
   build, and is closed by a run long enough to have caught it.
 
 - **A defect found, or an ask made mid-work, is written on its todo page at once**, before the next
-  step: as ranked work, or as a finding.
+  step: as an issue, a feature or a finding.
 - **A changed todo is cross-checked** against the board's `board.md` and `dtb.md`, the READMEs, and
   `tools/validate/known.conf`.
 - **A check is never a todo** unless it waits on a person (👤).

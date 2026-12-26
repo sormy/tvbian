@@ -1,8 +1,11 @@
 # Allwinner: what is left, every board
 
-Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
+Issues are ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high,
+medium, low.
 
-## Medium
+## Issues
+
+### Medium
 
 - [ ] **FFmpeg says when the kernel refused a picture**: Cedrus refused every picture of an HEVC
       stream with -22, and FFmpeg through the VA driver counted them all as decoded and exited with
@@ -18,33 +21,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       path and `dw-hdmi-cec.c` (read 2026-12-17). Next: on the screen, whether 6.18 calls
       `hpd_notify` with the screen connected (`/sys/kernel/debug/cec/cec0/status` after a replug).
 
-## Low
+### Low
 
 - [ ] **7.3's Cedrus decodes streams side by side**: `0842` (an H.265 AFBC picture shown where it
       begins), `0843` to `0845` (one stream never spoils another on the shared engine) and `0279`
       are in `sunxi64` (6.18) and in `tvb-edge`, not in `sunxi64-next`. Closed on edge by
       `video.py`'s `beside` suite and a 4K HEVC play at 8 and 10 bits on the H313.
-- [ ] **The H616 boards' trees lag their generator by four device-tree patches of Armbian's**: the
-      translator takes the SoC tree from `sunxi64-next`'s series, so `d79f8ed3`'s adoption reaches
-      every H616 board's tree when it is next made: about 30 pin groups (`/omit-if-no-ref/`), the
-      vendor's `dump_reg`, `sunxi-info` and `addr-mgt` nodes, BL31's reserve raised to 512 KiB, and
-      a GPU passive trip at 85 °C with its map. The committed trees carry none (2026-12-23). Each is
-      kept or declined on the H313 first. The reserve can be declined: our TF-A v2.14 links BL31
-      into the 256 KiB the trees reserve, as `BL31_LIMIT` is DRAM base + `0x40000` and `bl31.ld.S`
-      fails the link past it, `.bss` and translation tables included; its image in the H313's
-      `u-boot.bin` is 45,164 bytes. The trip only adds cooling, slowly: `cpu-thermal` already cools
-      the GPU from 70 °C; in `gpu-thermal` a single passive trip leaves `power_allocator` no
-      switch-on, so its gains come from 85,000 m°C and only the integral term cuts the GPU's 1100 mW
-      above 85 °C, and a device takes the deepest state its zones ask. The vendor nodes, which no
-      mainline driver binds, are still to judge.
-- [ ] **HDMI YCbCr 4:2:0 on request on 6.18**: its connector offers no colour-format property. 7.3
-      offers RGB, 4:2:2 and 4:2:0 with `linux/tvbian/allwinner/0299`, each sent as asked
-      (`display.py`'s `color_format` on the H313, 2026-12-16). 6.18's DRM core lacks the property
-      itself (`drm_connector_attach_color_format_property`, its atomic state and the bridges' format
-      choice from it, in `drm_connector.c`, `drm_atomic_uapi.c`, `drm_atomic_helper.c`,
-      `drm_bridge.c` and `drm_edid.c` on 7.3): a core backport, for the owner's review.
-- [ ] **H616: deep suspend, parked.** The H616 has no SCPI core, so TF-A needs its own
-      `SYSTEM_SUSPEND`: DRAM self-refresh and a wake path from EL3. Large; s2idle meanwhile.
 - [ ] **A damaged stream on Cedrus leaves the kernel quiet and costs no wait**: the VA suite's
       damage cases of `hevc-main`, `hevc-main10`, `vp9-p0`, `vp9-p2`, `mpeg2` and `mpeg4-sp` fail on
       `frame processing timed out!`, `mpeg4-sp` also past its 3.4 s in all ten sparse and dense
@@ -67,13 +49,37 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       microseconds and the display's buffers beside it: whose address the display read after it was
       unmapped. Clip and page: `build/tmp/desktop/ytf/after-push/tests/`, `phase2.py`; the log:
       `build/tmp/desktop/regress/h313-before-night.log`.
+- [ ] **H616 writeback each frame, at the refresh rate**: `linux/tvbian/allwinner/0836` writes 59.8
+      captures a second at 1080p60 on 7.3.8 and 59.7 on 6.18.67, every `display.py` writeback check
+      passing; done once `fuseamp`'s suite passes on it. See the appendix.
+
+## Features
+
+- [ ] **The H616 boards' trees lag their generator by four device-tree patches of Armbian's**: the
+      translator takes the SoC tree from `sunxi64-next`'s series, so `d79f8ed3`'s adoption reaches
+      every H616 board's tree when it is next made: about 30 pin groups (`/omit-if-no-ref/`), the
+      vendor's `dump_reg`, `sunxi-info` and `addr-mgt` nodes, BL31's reserve raised to 512 KiB, and
+      a GPU passive trip at 85 °C with its map. The committed trees carry none (2026-12-23). Each is
+      kept or declined on the H313 first. The reserve can be declined: our TF-A v2.14 links BL31
+      into the 256 KiB the trees reserve, as `BL31_LIMIT` is DRAM base + `0x40000` and `bl31.ld.S`
+      fails the link past it, `.bss` and translation tables included; its image in the H313's
+      `u-boot.bin` is 45,164 bytes. The trip only adds cooling, slowly: `cpu-thermal` already cools
+      the GPU from 70 °C; in `gpu-thermal` a single passive trip leaves `power_allocator` no
+      switch-on, so its gains come from 85,000 m°C and only the integral term cuts the GPU's 1100 mW
+      above 85 °C, and a device takes the deepest state its zones ask. The vendor nodes, which no
+      mainline driver binds, are still to judge.
+- [ ] **HDMI YCbCr 4:2:0 on request on 6.18**: its connector offers no colour-format property. 7.3
+      offers RGB, 4:2:2 and 4:2:0 with `linux/tvbian/allwinner/0299`, each sent as asked
+      (`display.py`'s `color_format` on the H313, 2026-12-16). 6.18's DRM core lacks the property
+      itself (`drm_connector_attach_color_format_property`, its atomic state and the bridges' format
+      choice from it, in `drm_connector.c`, `drm_atomic_uapi.c`, `drm_atomic_helper.c`,
+      `drm_bridge.c` and `drm_edid.c` on 7.3): a core backport, for the owner's review.
+- [ ] **H616: deep suspend, parked.** The H616 has no SCPI core, so TF-A needs its own
+      `SYSTEM_SUSPEND`: DRAM self-refresh and a wake path from EL3. Large; s2idle meanwhile.
 - [ ] **`linux/tvbian/allwinner/0021-mmc-sunxi-Unwind-probe-failures.patch`, in a series or gone**:
       neither Allwinner series names it, though the folder README says it "stays out of `-next`",
       implying 6.18 takes it. `patch-sweep ours` lists it unused (2026-12-18). Next: whether
       6.18.68's stable branch carries the same unwinding, as 7.3.7's does.
-- [ ] **H616 writeback each frame, at the refresh rate**: `linux/tvbian/allwinner/0836` writes 59.8
-      captures a second at 1080p60 on 7.3.8 and 59.7 on 6.18.67, every `display.py` writeback check
-      passing; done once `fuseamp`'s suite passes on it. See the appendix.
 - [ ] **Reboot into FEL from Linux, parked.** Stock writes "boot efex" to `misc` and its U-Boot
       jumps to the boot ROM's FEL; ours needs a flag Linux leaves and our U-Boot reads.
 - [ ] **G2D, the 2D blit, rotation and format engine**, through V4L2 mem2mem: no mainline driver.

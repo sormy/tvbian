@@ -27,7 +27,71 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
 5. **The weekly sweep scheduled**: `patch-sweep` run each week, its `new-since-last.tsv` read and
    acted on (`adoption.md`).
 
-## High
+## Issues
+
+### Medium
+
+- [ ] **The eMMC keeps its speed between weekly trims**: Debian's `fstrim.timer` runs on Mondays,
+      and after some gigabytes of writes the H313's eMMC wrote at 6.9 MB/s, 48.3 right after a trim
+      (2026-12-25). An `apt upgrade` or a download meets that. Next: the same on the RK3528's and
+      the M20's eMMC, then a daily timer or `discard` at mount, by `fio` before and after 4 GB.
+- [ ] **A film's audio, tested on every box**: AC-3, E-AC-3, TrueHD, DTS and DTS-HD MA decoded by
+      our FFmpeg in real time with CPU to spare, Atmos and DTS:X as their base channels; and each
+      passed through to HDMI bit-exact, framed by FFmpeg's `spdif` muxer, where the HDMI path offers
+      IEC 61937, so a receiver renders Atmos and DTS:X. Only passthrough keeps them.
+- [ ] **The BLE remote wakes every box from sleep.** Today only IR does; it matters most where there
+      is no IR receiver.
+- [ ] **A package's install keeps the boot menu's default**: installing a board package regenerates
+      `extlinux.conf` and its default goes back to the first entry, next2's. A kernel's install does
+      the same: `u-boot-update` makes the newest the default.
+- [ ] **A program starts at once while the eMMC writes**: a write in progress delays every cold read
+      behind it, a program's first start the most. See the appendix.
+- [ ] **A box's files survive its power cuts**: on the 3518D `/etc/logrotate.conf` was all zeros and
+      `/etc/locale.gen` began with them (seen 2026-12-24; 978 mounts, many of them after a hard
+      cut), so `logrotate.service` failed; the first restored from its package. When it happened is
+      not known. Next: `dpkg --verify` and a search for zeroed files on every box, then cuts in
+      mid-write on a test box.
+
+### Low
+
+- [ ] **`display.py` takes the display from a running session**: on the M2 Plus (7.3.9, 2026-12-17),
+      in a session started by greetd's autologin, `systemctl stop greetd` left labwc running in the
+      user's login session, so `display_free` ran its checks beside it: every writeback commit
+      failed, 40 without a flip. Unmeasured on a box's own session.
+- [ ] **`boot_once.py` recovers a kernel that stops before its initramfs**: the restored menu is
+      written there, so such a kernel is retried at every power-up, and only hands bring the box
+      back (the HK1, 2026-12-15). The once moves to U-Boot, which runs before any kernel: its boot
+      count (`CONFIG_BOOTCOUNT_LIMIT`) in a writable environment, reset by the test kernel once up,
+      `altbootcmd` booting the default past the limit, so a strip's power cycle recovers the box.
+      Our U-Boot only; each board's first try with serial attached. The M20 needs no new U-Boot: the
+      installed one runs a `boot.scr.uimg` on its FAT before `boot.scr`. That boots the test kernel
+      only while a marker stands in a free raw sector, and clears it first. All 14 cases passed in
+      U-Boot's sandbox, failed writes among them, and a rehearsal and a test kernel on the box,
+      where only that sector changed (2026-12-25). Next: `boot_once.py` takes this way on the M20.
+      The H616 and RK3528 boxes have no FAT and no such way yet.
+- [ ] **One remote's IR power suspends only its box**: every RK35xx tree takes 9–11 remotes' codes,
+      most shared, so one press suspends every box in sight. A per-box setting, off by default.
+- [ ] **Every board: answer the TV's CEC queries.** The TV asks for the box's power status and gets
+      `FEATURE_ABORT`: nothing on the box speaks CEC's follower side. The TV's remote reaches the
+      box.
+- [ ] **`video.py`'s rates repeat**: `decode_rate()` takes the difference of a short and a longer
+      run of a 3-picture clip, and one decoder build read 203 to 575 pictures a second for VP9 at
+      1080p in six tries (the M20, 6.18.71, 2026-12-25), so a report's 40 % loss means nothing. Over
+      600 pictures of one clip two builds agreed within 2 %. Next: a clip of some hundred pictures a
+      size.
+- [ ] **Four tests of `tests/test_tools_validate_onbox.py` pass on a Mac**: they read `/proc/uptime`
+      and `/proc/sys/kernel/random/boot_id`, which macOS lacks; CI's Linux passes them.
+- [ ] **A test's desktop never locks under it**: `swayidle` locks a session after 15 idle minutes,
+      and `browser.py` then reports "the desktop is locked" for every run until a person unlocks it.
+      A test holds an idle inhibitor while it runs, or a test session runs without the lock.
+- [ ] **Panfrost carries Arm's errata for our Malis**: Arm's kbase lists 12 hardware issues for a
+      G31 r0p0 (`mali_base_hwconfig_issues.h`, `armbian/linux-rockchip` `rk-6.1-rkr7.2`), where
+      `panfrost_issues.h` lists one; each checked for what kbase does about it, and the ones
+      panfrost lacks written as a sendable series, each tied to the GPU ids kbase names. The same
+      for each Mali a box of ours has. `TTRX_921`, an L2 clean before a shader power-off, is on the
+      H313's GPU-timeout item.
+
+## Features
 
 - [ ] **The next release goes out whole**: the owner releases kernels and user space as one bundle
       (2026-12-23), so neither side guards against an older other. Everything in it is on `main`,
@@ -88,8 +152,6 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
   | FFmpeg's `v4l2m2m` waits on a full queue | `build/tmp/vp9-b/ff-debs/` | `hold_probe` stop and pause, the VP9 clips by sums |
   | The RK3528's read-rate refusal for AFBC  | `rk35xx`, as `@debug`      | its switch shows no freeze                         |
 
-## Medium
-
 - [ ] **Two mainline kernels for every family, named as other distributions name theirs** (owner's
       decision, 2026-12-17):
 
@@ -139,15 +201,6 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
     is that day. In the same pass: `image/unified.sh`, `release/notes.sh`, `regression.py`, the
     dtxpy conf, `board.md`, the READMEs, and the VA tests' engine.
 
-- [ ] **The eMMC keeps its speed between weekly trims** (Low): Debian's `fstrim.timer` runs on
-      Mondays, and after some gigabytes of writes the H313's eMMC wrote at 6.9 MB/s, 48.3 right
-      after a trim (2026-12-25). An `apt upgrade` or a download meets that. Next: the same on the
-      RK3528's and the M20's eMMC, then a daily timer or `discard` at mount, by `fio` before and
-      after 4 GB.
-- [ ] **A film's audio, tested on every box**: AC-3, E-AC-3, TrueHD, DTS and DTS-HD MA decoded by
-      our FFmpeg in real time with CPU to spare, Atmos and DTS:X as their base channels; and each
-      passed through to HDMI bit-exact, framed by FFmpeg's `spdif` muxer, where the HDMI path offers
-      IEC 61937, so a receiver renders Atmos and DTS:X. Only passthrough keeps them.
 - [ ] **U-Boot updatable on a running box, by an optional command**: an upgrade installs the board's
       new `/usr/lib/tvb/u-boot.bin` but writes no sector, so the disk keeps its image's U-Boot, and
       `tvb-install` copies the source disk's sectors on (issue #10: the H313's eMMC fix never
@@ -160,50 +213,18 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       `CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y` in each family's fragment and in `family.md`'s
       baseline; `regression.py` on one box per family against its last run, soak temperatures
       included.
-- [ ] **The BLE remote wakes every box from sleep.** Today only IR does; it matters most where there
-      is no IR receiver.
-- [ ] **A package's install keeps the boot menu's default**: installing a board package regenerates
-      `extlinux.conf` and its default goes back to the first entry, next2's. A kernel's install does
-      the same: `u-boot-update` makes the newest the default.
 - [ ] **Ethernet first, in `tvb-base`**: with a cable in, everything to and from the box goes over
       Ethernet, Wi-Fi idle, as on an Apple TV and most TV boxes; the cable out, Wi-Fi takes over in
       seconds. Known so far: the appendix.
-- [ ] **A program starts at once while the eMMC writes**: a write in progress delays every cold read
-      behind it, a program's first start the most. See the appendix.
-- [ ] **A box's files survive its power cuts** (Low): on the 3518D `/etc/logrotate.conf` was all
-      zeros and `/etc/locale.gen` began with them (seen 2026-12-24; 978 mounts, many of them after a
-      hard cut), so `logrotate.service` failed; the first restored from its package. When it
-      happened is not known. Next: `dpkg --verify` and a search for zeroed files on every box, then
-      cuts in mid-write on a test box.
-
-## Low
-
-- [ ] **`display.py` takes the display from a running session**: on the M2 Plus (7.3.9, 2026-12-17),
-      in a session started by greetd's autologin, `systemctl stop greetd` left labwc running in the
-      user's login session, so `display_free` ran its checks beside it: every writeback commit
-      failed, 40 without a flip. Unmeasured on a box's own session.
 - [ ] **DDC/CI on every board, from one mechanism**: each board's own patch carries its DDC bus, and
       the HK1's lacked it unnoticed; a `display.py` check reaching the monitor at 0x37, no
       `ddcutil`.
-- [ ] **`boot_once.py` recovers a kernel that stops before its initramfs**: the restored menu is
-      written there, so such a kernel is retried at every power-up, and only hands bring the box
-      back (the HK1, 2026-12-15). The once moves to U-Boot, which runs before any kernel: its boot
-      count (`CONFIG_BOOTCOUNT_LIMIT`) in a writable environment, reset by the test kernel once up,
-      `altbootcmd` booting the default past the limit, so a strip's power cycle recovers the box.
-      Our U-Boot only; each board's first try with serial attached. The M20 needs no new U-Boot: the
-      installed one runs a `boot.scr.uimg` on its FAT before `boot.scr`. That boots the test kernel
-      only while a marker stands in a free raw sector, and clears it first. All 14 cases passed in
-      U-Boot's sandbox, failed writes among them, and a rehearsal and a test kernel on the box,
-      where only that sector changed (2026-12-25). Next: `boot_once.py` takes this way on the M20.
-      The H616 and RK3528 boxes have no FAT and no such way yet.
 - [ ] **The players light the panel's play and pause icons**: `tvb-front-panel` with `play`, `pause`
       or `stop` sets them, and the `video` group may run it; no player runs it yet. Low.
 - [ ] **The canonical keymap takes the TV keys stock names**: `INFO`, `SUBTITLE`, `ZOOM_IN`/`OUT`,
       `TV_INPUT`, `AUDIO`, `PAGE_UP`/`DOWN`, `STAR`, `POUND` and the like, each traced to a Kodi
       action as the keymap's keys are, then `remote-mapper` maps them on every board. Each board's
       `board.md` lists what is left. Low.
-- [ ] **One remote's IR power suspends only its box**: every RK35xx tree takes 9–11 remotes' codes,
-      most shared, so one press suspends every box in sight. A per-box setting, off by default.
 - [ ] **Our patches upstream before new ones**: what we carry we rebuild, keep warm and bump.
       WebKit's (`docs/todo/desktop.md`) first, its builds the dearest; then Falkon's, FFmpeg's
       request decoders and the kernels' codec patches, each as its upstream takes them.
@@ -233,9 +254,6 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
 - [ ] **Every board in one folder**: `docs/<board>/`, its `board.md`, worklog, `dtb.md` and photos,
       merged into `boards/<board>/` beside its `board.conf` and trees, an alias's too; every link,
       the site's and the release's readers followed.
-- [ ] **Every board: answer the TV's CEC queries.** The TV asks for the box's power status and gets
-      `FEATURE_ABORT`: nothing on the box speaks CEC's follower side. The TV's remote reaches the
-      box.
 - [ ] **A board names its radio's driver, not its kernel's every driver**: one `tvb-<chip>-modules`
       package per out-of-tree driver, Debian's naming, carrying its build for each kernel and
       depending on its `tvb-firmware-<chip>`; a board's `BOARD_DEPENDS` names it, and the kernel
@@ -254,17 +272,9 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       `h96max-rk3528`) or by code (`nec-04`…), one notation either way.
 - [ ] **Every script reads as `AGENTS.md` asks**: settings named at the top, one step a line, Python
       where it parses.
-- [ ] **`video.py`'s rates repeat** (Low): `decode_rate()` takes the difference of a short and a
-      longer run of a 3-picture clip, and one decoder build read 203 to 575 pictures a second for
-      VP9 at 1080p in six tries (the M20, 6.18.71, 2026-12-25), so a report's 40 % loss means
-      nothing. Over 600 pictures of one clip two builds agreed within 2 %. Next: a clip of some
-      hundred pictures a size.
-- [ ] **`video.py --skip` reaches each case of `beside`** (Low): the suite is one unit to it,
+- [ ] **`video.py --skip` reaches each case of `beside`**: the suite is one unit to it,
       `beside:all-1080`, so a pattern naming a codec skips nothing, and `rk35xx-next2`'s decoder
       hangs in its HEVC cases (2026-12-25).
-- [ ] **Four tests of `tests/test_tools_validate_onbox.py` pass on a Mac** (Low): they read
-      `/proc/uptime` and `/proc/sys/kernel/random/boot_id`, which macOS lacks; CI's Linux passes
-      them.
 - [ ] **Three uses on one image**: server (the minimal image as it ships), desk (`tvb-desktop`,
       `desktop.md`) and TV (`tvb-kodi`, `kodi.md`). Switching use is installing another session, the
       old one removed with no leftover service; each session's install is tested by the regression
@@ -343,9 +353,6 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
 - [ ] **Sealed TVBian:** image-based A/B updates, an option for any flavour, plain or Kodi. Levels:
       a read-only root, a volatile root, then A/B with `systemd-sysupdate`, two roots plus a data
       partition and a fallback at boot.
-- [ ] **A test's desktop never locks under it**: `swayidle` locks a session after 15 idle minutes,
-      and `browser.py` then reports "the desktop is locked" for every run until a person unlocks it.
-      A test holds an idle inhibitor while it runs, or a test session runs without the lock.
 - [ ] **`tools/validate/`: JSON out.** `box.py`'s sub-suites and `regression.py`, the one runner,
       are done; left: each line tied to its `docs/bring-up/` check ID, JSON out with `report` and
       `matrix` for a board's `board.md`, as `video.py` has.
@@ -376,13 +383,7 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       what of ours no such kernel carries, as our out-of-tree Wi-Fi modules are built per kernel.
       Each tested on every board through the regression, its gaps against ours written in the
       board's `board.md`.
-- [ ] **Panfrost carries Arm's errata for our Malis** (Low): Arm's kbase lists 12 hardware issues
-      for a G31 r0p0 (`mali_base_hwconfig_issues.h`, `armbian/linux-rockchip` `rk-6.1-rkr7.2`),
-      where `panfrost_issues.h` lists one; each checked for what kbase does about it, and the ones
-      panfrost lacks written as a sendable series, each tied to the GPU ids kbase names. The same
-      for each Mali a box of ours has. `TTRX_921`, an L2 clean before a shader power-off, is on the
-      H313's GPU-timeout item.
-- [ ] **A kernel builds only drivers a box of its family can use** (Low): `meson64` builds VMware's
+- [ ] **A kernel builds only drivers a box of its family can use**: `meson64` builds VMware's
       `vmwgfx` (`CONFIG_DRM_VMWGFX=m`) and `rk35xx-next2` Nvidia's `nouveau`, from the arm64
       defconfig. Each family's config is swept for drivers no SoC of the family can reach, and those
       are dropped in its fragment; a `meson64` build took over two hours on 2026-12-24 under a

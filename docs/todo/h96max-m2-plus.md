@@ -2,9 +2,12 @@
 
 The board's open items.
 
-Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
+Issues are ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high,
+medium, low.
 
-## Medium
+## Issues
+
+### Medium
 
 - [ ] **Chromium's 4K YouTube on a 4K screen with all four CPUs**: in plays back to back it takes
       the SoC to 105 °C, where Rockchip's system monitor takes CPUs 2 and 3 offline: 8 times on
@@ -14,7 +17,7 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       throttles at 110 °C, and the 30-minute combined soak holds 100 to 105 °C.
 - [ ] **A TV at 4K60.** Picture and sound, replugged, the TV remote's mute and volume over CEC.
 
-## Low
+## Features
 
 - [ ] **`rk35xx-next`: the combined soak and hours of traffic.** 30 minutes of CPU, RAM, eMMC and
       Wi-Fi load, then hours of Wi-Fi traffic, on 6.12.

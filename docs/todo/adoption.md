@@ -1,7 +1,7 @@
 # Adoption: other distributions' patches, every family
 
 A selected theme (`AGENTS.md`): every item of adopting Armbian's, LibreELEC's, CoreELEC's and
-ophub's kernel patches lives here, not on its family's page. Ranked as everywhere.
+ophub's kernel patches lives here, not on its family's page.
 
 Resumed 2026-12-22 (owner's call), after the release.
 
@@ -18,7 +18,7 @@ two regressions, both traced: LibreELEC's `0137` (declined) and FFmpeg's deinter
 (`video.md`). `rk35xx-next2` and `meson64-next` run on 7.3.11; `sunxi64-next` was last built alone
 on 7.3.10.
 
-## Low
+## Features
 
 - [ ] **Mails of a series we carry only in part**, unseen until `patch-sweep` compared every mail
       (2026-12-25), after the release's push. Armbian's: the TM16xx SPI ids for `fd628` and three
@@ -27,10 +27,8 @@ on 7.3.10.
       10-bit stride is a multiple of 80); its 6.18 VP9 frame limits; the E24C's two `dwmac-rk`
       delay-line patches; the RK3588 AV1 decoder's IOMMU context restored before each frame, in
       neither mainline nor next2, where two AV1 streams at once may mix.
-
 - [ ] **The HDMI 2.0 scrambling patch names each mail it holds**, after the release's push: it folds
       Armbian's 34 and keeps one `Subject:`, so `patch-sweep` offers the series as new.
-
 - [ ] **ophub's two Rockchip vendor trees, first swept 2026-12-22**: 1,338 commits on
       `rockchip-linux/kernel` `develop-6.1` and `develop-6.12`, the base our vendor kernels build
       from. The USB Wi-Fi and Bluetooth dongle drivers wait (owner's call). Adopted: 19 MPP fixes on
@@ -40,17 +38,14 @@ on 7.3.10.
       already (the `sdhci-of-dwcmshc` clock guard, S/PDIF `maxburst` 4, the `phy-rockchip-inno-usb2`
       sync, the 2101010 cluster formats); the fifth, 6.12's fbdev as a `drm_client` with a hotplug
       callback, is adopted.
-
 - [ ] **Armbian's RK356x and RK3588 NPU patches on next2's 7.3.11**: of the `rocket-rk356x` chain,
       `-13` and 7.3's own `-08` and `-12` (the NPU's reset, a submit's error) are in next2's series.
       The rest and `rk3588-npu-dvfs-v2` are out, their files kept: `-01`, `-04` and the DVFS patch
       fail on 7.3's `rocket`, and the others build on `-01`. Next: `-01` ported, then the rest.
-
 - [ ] **Every kernel retested on every board of its family, once adoption is done** (owner's call,
       2026-12-18): the last step of this page, after the conflicts, the build failures, the 6.x
       backports and the TM16xx switch. Each kernel by `kexec_once.py` on each of its family's boxes,
       its bring-up checks and suites, and every number set against its last run.
-
 - [ ] **Amlogic's 17 swept patches that conflict on 7.3, ported to meson64-next**: of the 55, the
       four TM16xx are ours as posted, 13 of LibreELEC's `amvdec` stack wait on its Low item and
       Armbian's 9 staging-decoder fixes are superseded by `meson-codecs` (`declined.toml`), and 7
@@ -60,7 +55,6 @@ on 7.3.10.
       `0075`, `0076`) is declined: ported, it made the M20's boot flap worse. Left: the AIU, AUDIN
       and S/PDIF audio work (~7) beside our IEC958 patches; rtw88 SDIO (6), retried in order; board
       trees (~4). The socinfo pair and the T95Z keymap are in since 2026-12-23.
-
 - [ ] **The mainline kernels carry every patch the other trees have for their family** (Armbian,
       LibreELEC, CoreELEC, ophub); Armbian first: every patch in its `patch/kernel/archive/`
       `rockchip64`, `meson64` and `sunxi` lines that our `rk35xx-next2`, `meson64(-next)` and
@@ -71,16 +65,13 @@ on 7.3.10.
       in `rk35xx-next2`, Amlogic's 199 in `meson64-next`, Allwinner's 451 in `sunxi64-next`; those
       that fail to build are each family's todo page's. Left: those that conflict (Rockchip's 109,
       Rocket's NPU among them; Amlogic's 55; Allwinner's 81), then the 6.x backports.
-
 - [ ] **Armbian's whole device trees for Rockchip and Amlogic, seen first 2026-12-25**:
       `patch-sweep` reads each source's `dts-directories` now and lists 154 for Rockchip and 44 for
       Amlogic, each 6.18 and 7.3 file on its own; it had offered Allwinner's alone. Next: the next
       `report`, then each board adopted or declined, after the release's push.
-
 - [ ] **What the imports fix, measured**: for each open Amlogic, Allwinner and Rockchip todo, the
       imported patches that touch its code, then its own probe before and after on the same box.
       None measured yet (2026-12-18).
-
 - [ ] **Rockchip's 17 swept patches that conflict on 7.3, ported to next2 by hand**: of the 34 open,
       16 are in next2 since 2026-12-19, 13 of them adapted where only their added lines' place had
       moved, and `0059` (PCI BARs) is in our tree. Left, each changing lines our tree has otherwise,
@@ -102,12 +93,10 @@ on 7.3.10.
       skipped on 6.x for its helper, is in `next2` with Armbian's 7.3 `-6`. A patch that fails only
       because an earlier one did shows as moved: retry it after that one. Listed in
       `patches/linux/armbian/rockchip/README.md` and `libreelec/rockchip/`'s.
-
 - [ ] **The 35 swept Rockchip patches that fail to build on 7.3, ported to next2**: Armbian's and
       LibreELEC's patches that apply to 7.3.9 but break its build. Each is ported or its line below
       says why not. The RK3568's VDPU346 decoder (LibreELEC `rockchip-0176`, posted upstream) needs
       today's `rkvdec.c`; the RK3562 series lacks an early dependency.
-
 - [ ] **The 11 swept Amlogic patches that fail to build on 7.3, ported to meson64-next**: Armbian's
       and LibreELEC's patches that apply to 7.3.9 but break its build. Each is ported or its line
       below says why not. Most are LibreELEC's HDMI deep colour and 8-channel S/PDIF work; why each

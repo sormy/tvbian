@@ -1,8 +1,11 @@
 # Tanix TX1 V2.0: what is left
 
-Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
+Issues are ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high,
+medium, low.
 
-## Low
+## Issues
+
+### Low
 
 - [ ] The ATBM6031 driver keeps its own regulatory domain: `iw reg set` DE, US or JP is not taken.
 

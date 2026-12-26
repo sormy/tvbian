@@ -3,13 +3,15 @@
 Kodi 22 built on Debian stable, our FFmpeg 9.0.2 linked in statically, drawing through GBM and
 decoding to DRM PRIME frames scaled to the screen and compressed where the plane takes them.
 
-## Medium
+## Issues
+
+### Medium
 
 - [ ] 👤 trixie's `kodi` 21.2 through `tvb-va-driver` watched on a TV, the `libva` shadow installed:
       films in H.264, HEVC and VP9 play smooth and clean, seeking included. Then `libva`'s `Held:`
       goes.
 
-## Low
+## Features
 
 - [ ] **`tvb-kodi`, Kodi 22 on our FFmpeg, as the box's TV session**: one project, not begun; its
       goals and steps are below, under `tvb-kodi` and Plan.

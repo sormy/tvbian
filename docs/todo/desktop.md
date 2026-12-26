@@ -45,10 +45,12 @@ The order to a desk worth announcing, each step done before the next:
 4. Sunshine on every family, the box's encoder streaming and its decoder playing in one loop: the VA
    driver's encode side tested with its decode.
 
-Ranked by what a user of the desktop meets, as `AGENTS.md` says. The order inside a rank is the
-order of reach.
+Issues are ranked by what a user of the desktop meets, as `AGENTS.md` says. The order inside a rank
+is the order of reach.
 
-## High
+## Issues
+
+### High
 
 - [ ] **YouTube at 4K on the H313 without stops**: on the hardware decoder a play stands still for
       13 to 28 s of its first 60, shows 23 to 30 pictures a second and goes down to 1080 lines, five
@@ -124,7 +126,7 @@ order of reach.
       interrupt and its encode thread 2.23 s: both wait on the GPU's jobs. A capture without the GPU
       needs the VPU's VDIN1 loopback as a writeback connector (`amlogic.md`).
 
-## Medium
+### Medium
 
 - [ ] **YouTube 4K60 at 60 on the M2 Plus on a 4K screen and in a window**: full screen on a
       1920x1080 screen passes `youtube.py`, 57.5 to 59.1 of 60 (6.1.172, 2026-12-23), since Chromium
@@ -249,21 +251,9 @@ order of reach.
       takes 9.5 ms of the engine a frame, so 60 decodes and 55 encodes ask for more than a second
       each second; the decoder first would move the drops into the stream (`allwinner.md`, the
       encoder's time a frame). Untried: a lower stream rate or size while a video plays.
-- [ ] **The desktop names the libliftoff it needs**: `tvb-desktop` forces libliftoff on VOP2 and
-      DE3, where only ours (`0014`) writes a plane's zpos. With Debian's, a video meant over the
-      desktop goes on a plane under it, hidden on the screen and in Sunshine's stream. At the
-      desktop stack's release, `tvb-desktop` depends on `libliftoff0 (>= 0.5.0-1.1+tvb1)`. Until
-      then, a local install of the stack takes our libliftoff with it: a local build sorts below
-      Debian's.
 - [ ] **YouTube in mpv out of the box**: Debian's `yt-dlp` is too old for YouTube.
 - [ ] **labwc draws again after another client's GPU fault**: after Sunshine's jobs faulted lima,
       labwc stayed up but completed no capture, and the screen stayed black until restarted.
-- [ ] **To consider: the desktop installs Chromium, its browser** (the owner's word, 2026-12-25):
-      `tvb-desktop` recommends `falkon`, and the menu's "Browser" starts it, while nothing brings
-      `chromium` or `chromium-gles2`. With our `falkon` held, that is Debian's, which decodes on the
-      CPU. Ready if wanted, `build/tmp/desktop/lima/next-bundle/tvb-desktop-chromium.patch`:
-      `chromium-gles2`, which brings `chromium`, recommended in Falkon's place, the menu's entry,
-      links opened in Chromium for a user who chose no browser, `session-check` on it.
 - [ ] **Chromium starts in a few seconds**: what it loads (`ldd`, `LD_DEBUG=statistics`) and what it
       does at start on a box, network calls, a first run, component updates and services nothing on
       a TV box uses, measured and cut. Appendix below.
@@ -277,13 +267,8 @@ order of reach.
       only with `MOZ_DISABLE_RDD_SANDBOX=1`, which `tvb-va-driver`'s generator now sets where the
       engine is MPP, Cedrus, rkvdec or Hantro: a sandbox around untrusted media given up. Decide:
       keep it, or find what the sandbox blocks (a device node, an ioctl) and allow only that.
-- [ ] **Sunshine built from a tag that stays**: the recipe takes upstream's newest tag, a daily
-      prerelease that upstream deletes later, and a tag gone stops the whole plan. Its last full
-      release is `2026.914.233613` (2026-09-14). Next: whether our patches fit that one; else one
-      tag named in the recipe, moved by hand after `tools/validate/stream.py`, from a copy of the
-      repository that keeps it, as `swt6621s` has one.
 
-## Low
+### Low
 
 - [ ] **4K60 in Chromium at 60 on the 3518D**: H.264 shows 52.9 to 57.9 of 60 from a file and 54.5
       to 59.3 by MSE in the four larger layouts, all decoded, some pictures too late; HEVC and VP9
@@ -298,13 +283,6 @@ order of reach.
       `python3     /var/tmp/ytl/sweep.py hevc-2160p60.mp4 60 500x281`, then `960x540` for a clean
       one. Three writeback captures during 5,300 underruns a second were right, so only the screen
       can tell (6.1.172, 2026-12-23).
-- [ ] **The 4K60 tests play a clip as hard as a film**: decoded on the RK3528, a picture of our
-      synthetic clip takes 13 % of its linear size in AFBC, a 27 Mbit/s film's 42 % (one place each,
-      by the headers' offsets and by the bytes written, 2026-12-23), still noise 99.5 %. On a 4K60
-      screen the display is clean to 2,765 px/µs with the easy clip and not at 2,074 with still
-      noise, so a check of rate, window size or bandwidth can pass where a film fails. Next: a
-      synthetic clip that compresses as the film does, in 8 and 10 bits, HEVC and VP9, and the
-      checks that judge bandwidth run with it on every box.
 - [ ] **A 4K video shrunk past the display's limit goes on on the RK3528**: with the kernel's
       refusal its place is black until the next key frame, 1.9 s with one a second, 4.5 with one in
       five (the 3518D, 6.1.172 with `1e494c83`, 2026-12-23), so the refusal stays off. Weighed, and
@@ -358,20 +336,12 @@ order of reach.
       `layer_surface_set_monitor` (SIGSEGV): 3 of 3 with the hold patch on Debian's gtk-layer-shell
       0.9.0, 2 of 3 without it on 0.9.1's monitor fixes (2026-12-19). Next: gtkgreet's frames with
       its debug symbols, to name the monitor it passes.
-- [ ] **The desktop runs at 1080p on every family**, idle CPU under 5 %, no dropped frames moving a
-      window; 4K output only where the GPU holds it.
-- [ ] **A greeter without the session chooser**: one session installed, nothing to choose; the login
-      screen in the desktop's own look.
 - [ ] **The dock's window icons sharp after the screen's scale changes**: launchers redraw on a
       waybar signal, which nothing sends yet; waybar 0.12.0's taskbar has no redraw, so open
       windows' icons stay blurred without a waybar patch or a dock restart.
 - [ ] **The top bar kept through a switch of the colour scheme**: `tvb-appearance` starts it anew, a
       blink, as waybar 0.12.0 keeps tray icons of the old theme. The same waybar patch could redraw
       these and the dock's icons above; whether to carry waybar is the owner's call.
-- [ ] **The bar's status as icons**: display, Bluetooth and volume drawn as icons; Wi-Fi as its
-      signal, without the network's name.
-- [ ] **Lean on the M2 Plus**: only what the desk needs started at login, measured against the 1080p
-      row above.
 - [ ] **The 3518D holds through 10-bit video**: it went silent once for 11 minutes, on the fourth
       10-bit clip in a row (6.1.172, builds of ours unshipped, 2026-12-23); 70 more plays, 750 times
       the plane on and off a size and four boots were clean. The cause is not known. Two resets that
@@ -409,8 +379,6 @@ order of reach.
       0.8 to 3.3 s at 4K60, and may run up to 3 s behind its sound, once 5 (the 3518D, 6.1.172,
       2026-12-24), 1.4 to 6.4 s on the H313 (6.18.71, 2026-12-24); a paused one is black until it
       plays.
-- [ ] ⚡ **The picture test on the M20**: `desktop.py` reads a video on its plane by the display's
-      writeback, right on the 3518D; the M20 has no writeback yet.
 - [ ] **A screenshot holds a video in the M20's own compression**: the GPU cannot read it; it waits
       on the display's writeback (`amlogic.md`).
 - [ ] **A box keeps its name on the network after a reboot**: the M20 called itself
@@ -423,21 +391,9 @@ order of reach.
 - [ ] 👤 **The M20's 1080p video on its plane, seen once**: with a TV on it,
       `Videos/test-1080p60.mp4` of `art` in mpv in a window and full screen: smooth and not black,
       the pointer and another window over it. The display's pixel probe reads it right.
-- [ ] 👤 **The desk's look chosen**: WhiteSur, macOS's, as now, or a neutral one from Debian,
-      Adwaita with Papirus icons: dark and light either way, title bars and dock with it. The owner
-      does not need macOS copied (2026-12-22). For Adwaita: no theme package of ours, icons of 187
-      MB; on the 3518D GTK and Qt apps draw alike in both.
 - [ ] 👤 **A Moonlight stream with the TV off, then the TV on**: the sound comes from the TV, and in
       a stream after it. Sunshine `0011` leaves the output alone at a stream's end, tested with
       Sunshine's own audio code and no client (the 3518D, 2026-12-23).
-- [ ] **Every window's buttons as Chromium draws them**: its three title buttons, on the left, in
-      labwc's frames, in place of our hand-drawn `session/desktop/labwc-theme/*.svg`.
-- [ ] **Chromium's own settings in one package**: `--disable-quic`, a browser policy, sits in
-      `tvb-va-driver`'s Chromium file. Either it moves to `chromium-gles2`, renamed
-      `chromium-tvb-prefs` as it carries settings as much as patches, or into a `chromium-prefs` of
-      its own: the owner's choice.
-- [ ] **Each of `chromium-gles2`'s binary patches with its source form**: patches 1, 2 and 4 to 7
-      have none in `src/chromium-gles2/patches/`.
 - [ ] 👤 On the M2 Plus on 6.1, a YouTube video left for another page, as you left it before:
       whether its picture stays on screen. Leaving by a page load or by YouTube's logo clears it.
 - [ ] **labwc tries a video's import into the GPU once, not each frame**: with an AFBC video on its
@@ -477,6 +433,63 @@ order of reach.
       where WebRTC goes to software by its own rule, and stayed there; the three of today were not
       looked at for it. Next: the call's first frame sizes, from `chrome://webrtc-internals`'
       statistics, in a call that falls back.
+- [ ] **A stream stays live after its output is turned off and on**: on the H313, `wlr-randr` off
+      and on before each stream, 17 of 18 live at 23.5 to 35.4 new pictures a second, one at 0.2, no
+      commit refused in any (6.18.68 with `0831`). Left: that one stream.
+- [ ] **A new session starts without waiting on the last one**: on the M20 (6.18.68-1) a session
+      restart came up 92 s late, the old user manager waiting 90 s on BlueZ's `mpris-proxy`. It
+      loses a SIGTERM sent before its main loop runs, 3 of 20 at 10 to 20 ms after its start (the
+      3518D, 2026-12-22); whether that was the M20's case is not shown. Waits on the owner: a BlueZ
+      of ours with that fix, or none.
+
+## Features
+
+- [ ] **The desktop names the libliftoff it needs**: `tvb-desktop` forces libliftoff on VOP2 and
+      DE3, where only ours (`0014`) writes a plane's zpos. With Debian's, a video meant over the
+      desktop goes on a plane under it, hidden on the screen and in Sunshine's stream. At the
+      desktop stack's release, `tvb-desktop` depends on `libliftoff0 (>= 0.5.0-1.1+tvb1)`. Until
+      then, a local install of the stack takes our libliftoff with it: a local build sorts below
+      Debian's.
+- [ ] **To consider: the desktop installs Chromium, its browser** (the owner's word, 2026-12-25):
+      `tvb-desktop` recommends `falkon`, and the menu's "Browser" starts it, while nothing brings
+      `chromium` or `chromium-gles2`. With our `falkon` held, that is Debian's, which decodes on the
+      CPU. Ready if wanted, `build/tmp/desktop/lima/next-bundle/tvb-desktop-chromium.patch`:
+      `chromium-gles2`, which brings `chromium`, recommended in Falkon's place, the menu's entry,
+      links opened in Chromium for a user who chose no browser, `session-check` on it.
+- [ ] **Sunshine built from a tag that stays**: the recipe takes upstream's newest tag, a daily
+      prerelease that upstream deletes later, and a tag gone stops the whole plan. Its last full
+      release is `2026.914.233613` (2026-09-14). Next: whether our patches fit that one; else one
+      tag named in the recipe, moved by hand after `tools/validate/stream.py`, from a copy of the
+      repository that keeps it, as `swt6621s` has one.
+- [ ] **The 4K60 tests play a clip as hard as a film**: decoded on the RK3528, a picture of our
+      synthetic clip takes 13 % of its linear size in AFBC, a 27 Mbit/s film's 42 % (one place each,
+      by the headers' offsets and by the bytes written, 2026-12-23), still noise 99.5 %. On a 4K60
+      screen the display is clean to 2,765 px/µs with the easy clip and not at 2,074 with still
+      noise, so a check of rate, window size or bandwidth can pass where a film fails. Next: a
+      synthetic clip that compresses as the film does, in 8 and 10 bits, HEVC and VP9, and the
+      checks that judge bandwidth run with it on every box.
+- [ ] **The desktop runs at 1080p on every family**, idle CPU under 5 %, no dropped frames moving a
+      window; 4K output only where the GPU holds it.
+- [ ] **A greeter without the session chooser**: one session installed, nothing to choose; the login
+      screen in the desktop's own look.
+- [ ] **The bar's status as icons**: display, Bluetooth and volume drawn as icons; Wi-Fi as its
+      signal, without the network's name.
+- [ ] **Lean on the M2 Plus**: only what the desk needs started at login, measured against the 1080p
+      row above.
+- [ ] ⚡ **The picture test on the M20**: `desktop.py` reads a video on its plane by the display's
+      writeback, right on the 3518D; the M20 has no writeback yet.
+- [ ] 👤 **The desk's look chosen**: WhiteSur, macOS's, as now, or a neutral one from Debian,
+      Adwaita with Papirus icons: dark and light either way, title bars and dock with it. The owner
+      does not need macOS copied (2026-12-22). For Adwaita: no theme package of ours, icons of 187
+      MB; on the 3518D GTK and Qt apps draw alike in both.
+- [ ] **Every window's buttons as Chromium draws them**: its three title buttons, on the left, in
+      labwc's frames, in place of our hand-drawn `session/desktop/labwc-theme/*.svg`.
+- [ ] **Chromium's own settings in one package**: `--disable-quic`, a browser policy, sits in
+      `tvb-va-driver`'s Chromium file. Either it moves to `chromium-gles2`, renamed
+      `chromium-tvb-prefs` as it carries settings as much as patches, or into a `chromium-prefs` of
+      its own: the owner's choice.
+- [ ] **Each of `chromium-gles2`'s binary patches with its source form**: patches 1, 2 and 4 to 7
+      have none in `src/chromium-gles2/patches/`.
 - [ ] **A webcam's MJPEG decoded in hardware in a call**: a USB camera sends MJPEG at 720p and up,
       and Chromium and Firefox decode it on the CPU.
 - [ ] **`browser.py` plays Chromium in a window**, the panel's bar visible, as a person uses it;
@@ -486,14 +499,6 @@ order of reach.
       YouTube's codecs and bitrates; the owner's YouTube shows faults the page does not.
 - [ ] **`browser.py` fails a play whose buffer comes back while shown**: Chromium's `WAYLAND_DEBUG`
       read for a release before the next commit, as wlroots `0005` once allowed.
-- [ ] **A stream stays live after its output is turned off and on**: on the H313, `wlr-randr` off
-      and on before each stream, 17 of 18 live at 23.5 to 35.4 new pictures a second, one at 0.2, no
-      commit refused in any (6.18.68 with `0831`). Left: that one stream.
-- [ ] **A new session starts without waiting on the last one**: on the M20 (6.18.68-1) a session
-      restart came up 92 s late, the old user manager waiting 90 s on BlueZ's `mpris-proxy`. It
-      loses a SIGTERM sent before its main loop runs, 3 of 20 at 10 to 20 ms after its start (the
-      3518D, 2026-12-22); whether that was the M20's case is not shown. Waits on the owner: a BlueZ
-      of ours with that fix, or none.
 - [ ] **A stream from an HDR screen shown right in SDR**: streams are SDR only, as no encoder takes
       10-bit (MPP refuses HEVC Main 10 on the M2 Plus, VA on the M20). labwc 0.20's `<core><hdr>`
       puts a screen in HDR on wlroots 0.20's Vulkan renderer; once a desktop does, its writeback
@@ -1321,9 +1326,9 @@ dma-buf count, unreclaimable slab and labwc's files flat.
 
 ## Appendix: YouTube on the H313
 
-**YouTube at 4K60 on the H313, in a window and full screen** (High): its engine and display do 4K60;
-the CPU is what runs out. `youtube.py` on 6.18.70 (2026-12-22): 1080p60 shows 28 to 31 of 60 at 0.79
-to 0.84× speed and 96 % CPU, decoded in hardware with 23 s buffered; 2160p60 full screen stalls. Of
+**YouTube at 4K60 on the H313, in a window and full screen**: its engine and display do 4K60; the
+CPU is what runs out. `youtube.py` on 6.18.70 (2026-12-22): 1080p60 shows 28 to 31 of 60 at 0.79 to
+0.84× speed and 96 % CPU, decoded in hardware with 23 s buffered; 2160p60 full screen stalls. Of
 four cores at 1080p60 the page's main thread takes 65 to 86 % of one and its workers 29 to 67, but
 Chromium's browser process 39 to 51, its GPU process's main 47 to 49, `VizCompositorTh` 21 and labwc
 17: work a frame, to be found by `perf` and cut. A 240p play at 30 in a window keeps the box above
@@ -1394,13 +1399,13 @@ to 35.4 new pictures a second, one at 0.2, no commit refused in any. Left: that 
 
 ## Appendix: YouTube at 60 on the M20, before the bundle
 
-**YouTube at 60 a second on the M20** (High): 720p60 in its page dropped 1926 of 3272 frames in 55
-s, with nothing beside it (6.18.70, 2026-12-23), about 25 shown; the box is at 88 °C within two
-minutes. 2160p60 gave 27 frames in 25 s, once, with screenshots beside it (6.18.71 with the VP9
-fixes). It was started outside the desktop's control group, where no user has it, and that Chromium
-was patched to `chromium-gles2` 11 alone, so not 15, which spares full screen what the video hides.
-Next: a quiet play with the day's packages, by thread and by GPU job, against a bare page with the
-same clip.
+**YouTube at 60 a second on the M20**: 720p60 in its page dropped 1926 of 3272 frames in 55 s, with
+nothing beside it (6.18.70, 2026-12-23), about 25 shown; the box is at 88 °C within two minutes.
+2160p60 gave 27 frames in 25 s, once, with screenshots beside it (6.18.71 with the VP9 fixes). It
+was started outside the desktop's control group, where no user has it, and that Chromium was patched
+to `chromium-gles2` 11 alone, so not 15, which spares full screen what the video hides. Next: a
+quiet play with the day's packages, by thread and by GPU job, against a bare page with the same
+clip.
 
 ## Appendix: a page's start-up in WebKit
 

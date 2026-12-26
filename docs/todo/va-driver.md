@@ -4,9 +4,11 @@ Debian's programs, unpatched, decode and encode on the box's video hardware: Fir
 VLC, Kodi, GStreamer's players, WebRTC. We ship only what sits beneath them: drivers, plugins,
 settings.
 
-Ranked by what a user of a deployed box meets, as `AGENTS.md` says.
+Issues are ranked by what a user of a deployed box meets, as `AGENTS.md` says.
 
-## Medium
+## Issues
+
+### Medium
 
 - [ ] **Chromium shows a picture only once it is in its memory**: Chromium hands a frame on once
       `vaEndPicture` has returned and never syncs, so a frame drawn too early shows the picture its
@@ -33,21 +35,15 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says.
 - [ ] **Smooth from the first picture**: decoders stutter for the first seconds of a play, seen by
       eye, not measured; a warm-up before the first picture shows, a short delay in place of drops.
       On `rk35xx` the decoder keeps pace from its first picture, both kernels: the appendix.
-- [ ] **GStreamer on `rk35xx`**: an MPP plugin package; AirPlay mirroring (`uxplay`) needs it.
 - [ ] **Firefox shows what VA decodes on `sunxi-h616`**: HEVC 1080p60 decodes at 60 fps through VA
       and 4 are shown, the rest dropped; as few with its CPU decoder, so its drawing on Panfrost.
 
-## Low
+### Low
 
 - [ ] **GStreamer plays MPEG-2 through VA on the M20**: `va.gstreamer.mpeg2`, `mpeg2-odd` and
       `mpeg2-interlaced` give no picture, "pipeline doesn't want to preroll" (in the suites of
       2026-12-22 and, on 7.3.11, 2026-12-25), where FFmpeg decodes the same clips. Next:
       `gst-launch-1.0` with `GST_DEBUG=va*:6` on `build/validate/va-driver/clips/mpeg2.mpg`.
-- [ ] **The copy into Chromium's memory a tenth cheaper, safely**: `92cd2242` read the decoder's own
-      mapping, 5.24 ms a picture against 5.79, and was taken out for the crash above. In work since
-      2026-12-25, in `build/tmp/qwen1-va`: one mapping a buffer, counted, held by the queue and by
-      each picture made from it. Next: its unit test under the sanitizers, which reads a picture
-      after its session and must fail on `92cd2242`; then the copy measured on the M20.
 - [ ] **A damaged H.264 stream on `meson-gxl` recovers within a second of each fault**: the
       `va.damage.h264-*` checks run past 3.5 s on the M20 (header damage 4.7 s and no picture,
       sparse 9.5 to 18 s; clean 0.57 s), the time in `m2m_sync`'s waits, a drain and a new session
@@ -55,14 +51,25 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says.
       packets it cannot configure from; the VA driver could reopen at the abort, not after its
       waits. Measured in `docs/h96max-m20/worklog.md`, 2026-12-17, and the same with surfaces from
       the CMA heap, 2026-12-22.
-- [ ] **`meson-gxl` VP9 pictures lent, not copied**: `meson-vdec`'s VP9 CAPTURE queue grants what is
-      asked past its 16-buffer minimum (20 asked, 20 given at 1080p and 4K, on the M20, 6.18.68-1,
-      419 MiB CMA free), but the driver asks for the minimum alone and copies every picture out on
-      the CPU. A few above it, as for H.264 and HEVC, lets it lend them.
 - [ ] **mpv lands on the picture sought in an open group**: at 209 it shows 210, at 117 it shows
       120, decoding in software too (the 3518D, 2026-12-24). 210 and 120 are CRA pictures; those
       sought come just before them in output, after them in the stream. Chromium does so in H.264,
       357 shows 360 and 118 shows 120 (the M2 Plus and the 3518D, 2026-12-25). Next: filed upstream.
+- [ ] **CBR from the first second on `sunxi-h616`**: Cedrus-enc's first frame is ten times its
+      share, its first second 2.7 times the target.
+
+## Features
+
+- [ ] **GStreamer on `rk35xx`**: an MPP plugin package; AirPlay mirroring (`uxplay`) needs it.
+- [ ] **The copy into Chromium's memory a tenth cheaper, safely**: `92cd2242` read the decoder's own
+      mapping, 5.24 ms a picture against 5.79, and was taken out for the crash above. In work since
+      2026-12-25, in `build/tmp/qwen1-va`: one mapping a buffer, counted, held by the queue and by
+      each picture made from it. Next: its unit test under the sanitizers, which reads a picture
+      after its session and must fail on `92cd2242`; then the copy measured on the M20.
+- [ ] **`meson-gxl` VP9 pictures lent, not copied**: `meson-vdec`'s VP9 CAPTURE queue grants what is
+      asked past its 16-buffer minimum (20 asked, 20 given at 1080p and 4K, on the M20, 6.18.68-1,
+      419 MiB CMA free), but the driver asks for the minimum alone and copies every picture out on
+      the CPU. A few above it, as for H.264 and HEVC, lets it lend them.
 - [ ] **Chromium's sandbox**: every engine's device opened in `vaInitialize`, before the sandbox
       closes; today each opens at its first context. Not yet reproduced: the appendix.
 - [ ] **Chromium lists the AFBC modifier**, so the switch goes: it creates surfaces with no list.
@@ -74,8 +81,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says.
       cannot import NV12; it converts 8-bit and 10-bit at one size today.
 - [ ] **Firefox's calls on the box's encoder**: ESR 153's FFmpeg encoder opens `libx264` alone, even
       with hardware encoding forced, so its calls stay on the CPU.
-- [ ] **CBR from the first second on `sunxi-h616`**: Cedrus-enc's first frame is ten times its
-      share, its first second 2.7 times the target.
 - [ ] **The suite as a player drives VA**: each decode call's time, its slowest against one frame's
       interval. A real-time sink does not show it, as GStreamer decodes ahead of the sink: no late
       picture at 4K60 VP9 before the stall fix or after. Nor does libvpx's test pattern, which MPP

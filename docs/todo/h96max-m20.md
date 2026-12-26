@@ -2,9 +2,12 @@
 
 The board's open items.
 
-Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
+Issues are ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high,
+medium, low.
 
-## Medium
+## Issues
+
+### Medium
 
 - [ ] **Wi-Fi stays on 2.4 GHz.** Not mt76: both bands join, and `0013` reloads the firmware for a
       switch between the access point's two BSSIDs. The box's network pins `bssid=` to the 2.4 GHz
@@ -17,7 +20,7 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       keys ignore suspend and poweroff. For the GPIO route, `irq-meson-gpio` now lets a GPIO
       interrupt wake (`linux/tvbian/amlogic/general-irqchip-meson-gpio-allow-wakeup`, in `meson64`).
 
-## Low
+### Low
 
 - [ ] **A hang nothing recovers**: `cap-sdio-irq` on the MT7668's host (as the factory caps ask)
       hangs the box at boot, and neither the soft and hard lockup detectors nor `tvb-base`'s trial
@@ -27,16 +30,19 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] 👤 **A sink that answers DDC on the HDMI port**, to read the EDID and DDC/CI through `i2c-ddc`
       now that it has no pin group of its own: on 2026-12-18 the attached sink answered neither at
       0x50 nor at 0x37, on the old tree or the new.
+- [ ] 👤 **The LED asleep and off, against stock**: `power` lit while up matches stock's level
+      (`dtb.md`). Asleep (`systemctl suspend`) and after `poweroff`, neither ours nor stock's was
+      looked at; ours should go dark, with no LED hook and no `retain-state-shutdown`. Seen as
+      wanted, nothing to do; else the board's LED hooks.
+
+## Features
+
 - [ ] **Unbrick from the mask ROM.** Needed only once the eMMC's bootloader is gone; the factory
       U-Boot's burning gadget covers every other path. A USB-boot BL2 from
       `stock/h96max-m20/loader-stages/bl2.sign` and `acs.bin` (format v3), repacked with `gxlimg`
       and committed beside the board as Rockchip's `maskrom_loader.bin` is; then `amlcmd` loads it
       and U-Boot, which takes bulk writes and BL2's USB stage — `pyamlboot` has both. Safe to try:
       `amlcmd set_usb_boot 2` enters the ROM, a power cut leaves it.
-- [ ] 👤 **The LED asleep and off, against stock**: `power` lit while up matches stock's level
-      (`dtb.md`). Asleep (`systemctl suspend`) and after `poweroff`, neither ours nor stock's was
-      looked at; ours should go dark, with no LED hook and no `retain-state-shutdown`. Seen as
-      wanted, nothing to do; else the board's LED hooks.
 
 ## Findings
 

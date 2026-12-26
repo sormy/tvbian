@@ -3,19 +3,17 @@
 Every open item for hardware decode, encode, decoder scaling and compressed frames, ranked as
 `AGENTS.md` says; an item of one chip begins with its name.
 
-## Medium
+## Issues
+
+### Medium
 
 - [ ] H313: An area no layer covers shows green on a YCbCr output (HDR10, 10-bit 4:2:2 or 4:2:0),
       and a half-transparent ARGB shadow comes out solid black. Not the background value: RGB black,
       8-bit and 10-bit YUV black in `BKCOLOR` all show the same green.
 - [ ] H313: Root-cause the flicker of a full-screen 3840x2160 `AR24` plane over a 3840x2160 `YU10`
       AFBC video, even at 30 Hz, where either plane alone is clean.
-- [ ] **mpv's `drm` output tone-maps HDR on an RK3528's SDR screen:** the PQ to SDR color pipeline's
-      "1D LUT Luminance" from `src/rkhdrvivid` per film, and per frame for HDR Vivid, from the side
-      data our FFmpeg attaches to each frame. With its test, an HDR10 film played and read back by
-      writeback.
 
-## Low
+### Low
 
 - [ ] H313: **FFmpeg's `v4l2m2m` encoders pass the frame's colorimetry**: they set the OUTPUT format
       with `colorspace` default and nothing else, so an RGB source asked BT.709 is converted by
@@ -25,6 +23,40 @@ Every open item for hardware decode, encode, decoder scaling and compressed fram
 - [ ] H313: FFmpeg's software VC-1 decoder pulls an anchor's vectors back before direct mode buffers
       them, in Main profile, as SMPTE 421M's figure 68 has it: in our FFmpeg, and sent upstream.
       Without it SMPTE's SMM0005 decodes 7 B pictures off.
+- [ ] M20: Decoding after a drain: `V4L2_DEC_CMD_START`, or a seek (OUTPUT off and on), decodes
+      nothing more once a drain's end code has ended the microcode's session; START must restart the
+      session, as streaming on does.
+- [ ] M20: `meson_vdec`'s MPEG-1/2/4, VC-1 and JPEG take their size from the client's format,
+      clamped to 1920x1080: a bigger picture decodes broken until the client refuses the clamp,
+      below. H.264, VP9 and HEVC refuse past their size, `meson-codecs/0030`.
+- [ ] M20: FBC body pages live as long as the decoder's CAPTURE buffers: a plane still showing the
+      last frame after the decoder closes reads freed pages.
+- [ ] **`*_rkmpp`'s drain waits for ever while the caller holds pictures**: past an end of stream
+      sent, receive waits for MPP's end without a limit — a receive there must not answer `EAGAIN`,
+      which the CLI asserts on while flushing. A caller holding 14 or more pictures at the end keeps
+      MPP's 16-buffer group exhausted and the wait never ends: holding up to 13 of a 100-frame 1080p
+      clip completed it in 0.6 s, holding 14 hung (HK1, 2026-12-25). A bound wants a hard error to
+      return, and a time bound would refuse 0035's slow 8K setup; the shape is open work. Feeding, a
+      CLI holding pictures through such a stall gets `EAGAIN` and stops on its next send, where it
+      hung before.
+- [ ] **Our `ffmpeg` aborts on two inputs through a V4L2 deinterlacer**: `video.py`'s `deinterlace`
+      graph, the hardware-decoded input through `deinterlace_v4l2m2m` and the same clip through
+      `bwdif` into `psnr`, stops at
+      `Assertion best_input >= 0 failed at     src/fftools/ffmpeg_filter.c:2125` (7.1.6+tvb2, the
+      3518D on next2, 2026-12-19); it passed on 2026-12-03. The filter alone gives its frames, so
+      players are untouched, but the RK3528's deinterlace check measures nothing. Next: the same
+      graph on our FFmpeg as of 2026-12-03, then each FFmpeg commit since.
+- [ ] Playback end to end, every chip: a real 4K60 stream per codec, at the datasheet's rate,
+      decoded and shown with no dropped frames; the suite's rates are the decoder's alone.
+- [ ] On a screen, Rockchip and Amlogic: 10-bit and compressed frames shown, the display shrinking
+      them, decoder to display with no copy, HDR signalled. All three: 10-bit HDMI.
+
+## Features
+
+- [ ] **mpv's `drm` output tone-maps HDR on an RK3528's SDR screen:** the PQ to SDR color pipeline's
+      "1D LUT Luminance" from `src/rkhdrvivid` per film, and per frame for HDR Vivid, from the side
+      data our FFmpeg attaches to each frame. With its test, an HDR10 film played and read back by
+      writeback.
 - [ ] H313: Consider: the HDMI colour format (Auto, RGB, 4:2:2) a kernel option changeable at
       runtime, as Apple TV's Chroma setting; the color-format property once upstream. Apps offering
       it is theirs.
@@ -39,35 +71,12 @@ Every open item for hardware decode, encode, decoder scaling and compressed fram
       stalled on 2026-10-31. In 10 bits our MPP patch `0005` leaves the ½ picture out.
 - [ ] RK3528: RGA in FFmpeg: `jellyfin-ffmpeg`'s `scale_rkrga`, `vpp_rkrga` and `overlay_rkrga`
       scale and convert on the RGA, not the CPU, for a player the decoder's ½ picture does not fit.
-- [ ] M20: Decoding after a drain: `V4L2_DEC_CMD_START`, or a seek (OUTPUT off and on), decodes
-      nothing more once a drain's end code has ended the microcode's session; START must restart the
-      session, as streaming on does.
-- [ ] M20: `meson_vdec`'s MPEG-1/2/4, VC-1 and JPEG take their size from the client's format,
-      clamped to 1920x1080: a bigger picture decodes broken until the client refuses the clamp,
-      below. H.264, VP9 and HEVC refuse past their size, `meson-codecs/0030`.
 - [ ] M20: H.264 decoder scaling: only through the multi-instance microcode, `MDEC_DOUBLEW_CFG0`.
       `codec_h264_g12a` with `g12a_h264_multi` or `gxl_h264_multi` from the factory
       `video_ucode.bin` takes the sequence (`CONFIG_REQUEST` twice, `CONFIG_DONE`), then raises no
       interrupt.
 - [ ] M20: FBC for H.264 and the other codecs; HEVC and VP9 have it.
-- [ ] M20: FBC body pages live as long as the decoder's CAPTURE buffers: a plane still showing the
-      last frame after the decoder closes reads freed pages.
 - [ ] M20: Every size past 3840x2160.
-- [ ] **`*_rkmpp`'s drain waits for ever while the caller holds pictures** (Low): past an end of
-      stream sent, receive waits for MPP's end without a limit — a receive there must not answer
-      `EAGAIN`, which the CLI asserts on while flushing. A caller holding 14 or more pictures at the
-      end keeps MPP's 16-buffer group exhausted and the wait never ends: holding up to 13 of a
-      100-frame 1080p clip completed it in 0.6 s, holding 14 hung (HK1, 2026-12-25). A bound wants a
-      hard error to return, and a time bound would refuse 0035's slow 8K setup; the shape is open
-      work. Feeding, a CLI holding pictures through such a stall gets `EAGAIN` and stops on its next
-      send, where it hung before.
-- [ ] **Our `ffmpeg` aborts on two inputs through a V4L2 deinterlacer**: `video.py`'s `deinterlace`
-      graph, the hardware-decoded input through `deinterlace_v4l2m2m` and the same clip through
-      `bwdif` into `psnr`, stops at
-      `Assertion best_input >= 0 failed at     src/fftools/ffmpeg_filter.c:2125` (7.1.6+tvb2, the
-      3518D on next2, 2026-12-19); it passed on 2026-12-03. The filter alone gives its frames, so
-      players are untouched, but the RK3528's deinterlace check measures nothing. Next: the same
-      graph on our FFmpeg as of 2026-12-03, then each FFmpeg commit since.
 - [ ] `ffmpeg9` floats to FFmpeg's newest release, its signature checked, held or not: its recipe
       pins 9.0.2 by its SHA-256, where LizardByte's Sunshine already builds on 9.1.
 - [ ] The patches sent upstream, from `patches/ffmpeg9/`.
@@ -80,10 +89,6 @@ Every open item for hardware decode, encode, decoder scaling and compressed fram
       decoded frame. Shipped untested; one `v4l2request` run with a stream the driver refuses
       mid-way (Cedrus on the H313, or `rkvdec` on `next2`) shows the flag and no change to clean
       streams.
-- [ ] Playback end to end, every chip: a real 4K60 stream per codec, at the datasheet's rate,
-      decoded and shown with no dropped frames; the suite's rates are the decoder's alone.
-- [ ] On a screen, Rockchip and Amlogic: 10-bit and compressed frames shown, the display shrinking
-      them, decoder to display with no copy, HDR signalled. All three: 10-bit HDMI.
 - [ ] Every chip: the ceiling past the largest size tested, where a table reads ≥.
 
 ## Findings
