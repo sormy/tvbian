@@ -13,11 +13,24 @@ runs its formatters, linters and tests.
    its `[mainline]` tag, trees left out: what mainline has merged.
 2. `patch-sweep report`: `report.tsv`, every patch, and `new-since-last.tsv`, the new ones since the
    last report. Read the second.
-3. For each family with new patches, prepare a git tree with our series applied, then
-   `patch-sweep check --tree <tree> --family <family> --line <lines>`. It applies the line's new
-   patches in the source's order, commits each that applies, and writes
+3. For each family with new patches, prepare a git tree with our series applied — a tree made from
+   today's series: the build volume's `linux` trees can lag it, and a patch judged against a lagging
+   tree is judged wrong — then `patch-sweep check --tree <tree> --family <family> --line <lines>`.
+   It applies the line's new patches in the source's order, commits each that applies, retries the
+   conflicts after a full pass until a pass applies none more, and writes
    `check-<family>-<lines>.tsv`: `applies`, `upstream` (already in the tree) or `conflict`.
-4. Adopt what applies, as `AGENTS.md` says: into `patches/linux/<source>/<family>/` for mainline,
+4. `patch-sweep classify --tree <tree> --check check-<family>-<lines>.tsv --kernel-series packages/kernel/<kernel>/series`,
+   and `--upstream <tree>` where a pristine one is at hand: the conflicts sorted into present,
+   upstream, ours, moved, by whether git can take the patch back out of the tree's root commit or of
+   the pristine tree. `conflicts-<family>-<lines>.tsv` in `--work`.
+5. `patch-sweep prune --tree <tree> --check check-<family>-<lines>.tsv --config packages/kernel/<family>/config`,
+   the build command by `--build`, in the build container, on a tree made there (one committed on
+   macOS lacks the kernel's `.S` files) and with `python3-yaml` installed: the applying patches cut
+   down to a set that builds. Each round the tree goes back to its root, the kept patches are
+   applied for real, each committed as a reset anchor, and the patch blamed for a failing file is
+   dropped with it; the rounds are printed. `kept-` and `dropped-<family>-<lines>.txt` in `--work`;
+   it fails if what is kept does not build.
+6. Adopt what builds, as `AGENTS.md` says: into `patches/linux/<source>/<family>/` for mainline,
    `patches/<upstream>/<source>/` otherwise, one copy a patch, a series line in every kernel of the
    family that has the code, backported to the 6.x kernels. A patch not taken gets an entry in
    `patches/declined.toml` with its reason: `report` never offers it again, and prints an entry gone

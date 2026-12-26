@@ -4,6 +4,10 @@ fetch   each source of sources.toml into <work>/src, its commits exported as pat
 report  every patch indexed against <ours>, mainline and <declined>: <work>/report.tsv, and
         new-since-last.tsv; a declined entry no source still needs is printed as stale
 check   a family line's new patches applied in order to a git tree: check-<family>-<line>.tsv
+classify a check's conflicts sorted into present, upstream, ours, moved:
+        conflicts-<family>-<line>.tsv
+prune   the patches a check found to apply, cut down to a set that builds: kept- and
+        dropped-<family>-<line>.txt
 ours    every patch in <ours>: the kernels whose series use it, the sources that carry it: ours.tsv
 """
 
@@ -11,20 +15,31 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import re
 import shutil
-import subprocess
 import tomllib
 from dataclasses import dataclass, fields, replace
 from email.header import decode_header, make_header
 from pathlib import Path
 from typing import NotRequired, TypedDict, cast
 
+import yaml
+
+from patch_sweep.classify import classify, our_files
+from patch_sweep.common import (
+    SUBJECT_SHOWN,
+    TARGET,
+    Row,
+    apply,
+    read,
+    run,
+    series_paths,
+)
+from patch_sweep.prune import prune
+
 SOURCES = Path(__file__).with_name("sources.toml")
 SUBJECT = re.compile(r"^Subject: (?:\[[^\]]*\] ?)*(.*(?:\n[ \t]+.*)*)", re.MULTILINE)
-TARGET = re.compile(r"^\+\+\+ b/(\S+)", re.MULTILINE)
-# a source's folder of whole dts files, copied into the tree rather than patched
-DTS_DIRS = {"dt_64": "arch/arm64/boot/dts"}
 FAMILIES = ("rockchip", "amlogic", "allwinner")
 FAMILY_OF_FILE = (
     ("rockchip", re.compile(r"rockchip|/rk3\d|/rk35|rkvdec|hantro|vop2|/rk8")),
@@ -37,8 +52,9 @@ DRIVER_DEPTH = {"gpu", "media", "staging", "net", "phy", "clk", "soc", "pmdomain
 # how far back a branch is fetched when its source names no date
 SINCE_DEFAULT = "2025-01-01"
 KEY_LENGTH = 16
-SWEEP_IDENTITY = ("-c", "user.name=patch-sweep", "-c", "user.email=patch-sweep@localhost")
 FILES_SHOWN = 200
+# arm64 only: a 32-bit dts target adds rows nobody can take
+ARM64_DTS = "arch/arm64/"
 # check's verdicts for a patch our tree already has: it applies in reverse, or its file exists
 IN_TREE_VERDICTS = {"upstream", "present"}
 # a distribution's mark before an upstream subject: "FROMGIT(6.20): ", "[WIP-HDR]: ", "LOCAL: "
@@ -46,7 +62,6 @@ DISTRIBUTION_MARK = re.compile(
     r"^(?:\[[^\]]*\]\s*:?\s*|(?:FROMGIT|FROMLIST|BACKPORT|UPSTREAM)\([^)]*\)\s*:\s*|(?:WIP|LOCAL|HACK)\s*:\s*)+",
     re.IGNORECASE,
 )
-SUBJECT_SHOWN = 100
 
 
 class PathEntry(TypedDict):
@@ -81,6 +96,19 @@ class Source(TypedDict):
     commits: NotRequired[list[CommitEntry]]
 
 
+class DtsDirectory(TypedDict):
+    source: str
+    target: str
+
+
+# a dashed key needs the functional form
+ConfigSection = TypedDict("ConfigSection", {"dts-directories": list[DtsDirectory]}, total=False)
+
+
+class PatchingConfig(TypedDict, total=False):
+    config: ConfigSection
+
+
 @dataclass(frozen=True)
 class Patch:
     origin: str
@@ -93,18 +121,6 @@ class Patch:
     mails: tuple[str, ...] = ()  # every mail's subject, where a file carries a series
 
 
-@dataclass(frozen=True)
-class Row:
-    status: str
-    family: str
-    line: str
-    kind: str
-    subject: str
-    origin: str
-    files: str
-    key: str
-
-
 REPORT_FIELDS = tuple(f.name for f in fields(Row))
 
 
@@ -113,16 +129,6 @@ class Carried:
     path: str
     kernels: str
     origins: str
-
-
-def series_paths(text: str) -> list[str]:
-    """The patch paths a series lists, its folder prefix and flags taken off."""
-    paths: list[str] = []
-    for line in text.splitlines():
-        entry = line.split("#", 1)[0].split()
-        if entry:
-            paths.append(entry[0].split(":", 1)[-1])
-    return paths
 
 
 def norm(text: str) -> str:
@@ -234,11 +240,6 @@ def ordered(folder: Path) -> list[Path]:
     return sorted(folder.rglob("*.patch"), key=lambda p: p.relative_to(folder).as_posix())
 
 
-def run(*command: str, cwd: Path | None = None) -> str:
-    done = subprocess.run(command, cwd=cwd, check=True, capture_output=True)
-    return done.stdout.decode(errors="replace")
-
-
 def sources() -> list[Source]:
     return cast(list[Source], tomllib.loads(SOURCES.read_text())["source"])
 
@@ -252,10 +253,6 @@ def write(path: Path, rows: list[Row]) -> None:
     lines = ["\t".join(REPORT_FIELDS)]
     lines += ["\t".join(str(getattr(row, field)) for field in REPORT_FIELDS) for row in rows]
     path.write_text("\n".join(lines) + "\n")
-
-
-def read(path: Path) -> list[Row]:
-    return [Row(*line.split("\t")) for line in path.read_text().splitlines()[1:]]
 
 
 @dataclass(frozen=True)
@@ -352,8 +349,8 @@ class Sweep:
             listing = run("git", "-C", str(git), "log", "--reverse", "--no-merges",
                           "--format=%H %s", f"refs/src/{line}")  # fmt: skip
             own = [c.split(" ", 1) for c in listing.splitlines()]
-            for number, (commit, subject) in enumerate(c for c in own if c[1] not in base):
-                text = run("git", "-C", str(git), "format-patch", "-1", "--stdout", commit)
+            for number, (sha, subject) in enumerate(c for c in own if c[1] not in base):
+                text = run("git", "-C", str(git), "format-patch", "-1", "--stdout", sha)
                 (out / f"{number:05d}-{norm(subject)[:60]}.patch").write_text(text)
 
     def candidates(self) -> list[Patch]:
@@ -457,18 +454,32 @@ class Sweep:
             print(f"  unused {r.path}")
 
     def check(self, tree: Path, family: str, lines: list[str]) -> None:
-        """A line's new patches applied in order to a git tree, each one committed that applies."""
+        """A line's new patches applied in order to a git tree, each one committed that applies.
+        Conflicts are retried after a full pass, until a pass applies none more: one can fail
+        only because a later patch in the order had not landed yet."""
         wanted = [
             r
             for r in read(self.work / "report.tsv")
             if r.status == "new" and r.family in (family, "kernel") and r.line in lines
         ]
-        results: list[Row] = []
-        for row in wanted:
-            source = self.work / row.origin.split(",")[0].split(":", 1)[1]
-            results.append(replace(row, status=apply(tree, source, row.files.split(",")[0])))
-            print(f"{results[-1].status:10} {row.subject[:SUBJECT_SHOWN]}")
+        results = [self.attempt(tree, row) for row in wanted]
+        landed = True
+        while landed:
+            landed = False
+            for index, row in enumerate(results):
+                if row.status == "conflict":
+                    fresh = self.attempt(tree, row)
+                    if fresh.status != "conflict":
+                        results[index] = fresh
+                        landed = True
         write(self.work / f"check-{family}-{'+'.join(lines)}.tsv", results)
+
+    def attempt(self, tree: Path, row: Row) -> Row:
+        """One patch tried on the tree as it stands."""
+        source = self.work / row.origin.split(",")[0].split(":", 1)[1]
+        status = apply(tree, source, row.files.split(",")[0])
+        print(f"{status:10} {row.subject[:SUBJECT_SHOWN]}")
+        return replace(row, status=status)
 
 
 def patch_of(origin: str, path: Path, entry: PathEntry | CommitEntry) -> Patch:
@@ -480,43 +491,41 @@ def patch_of(origin: str, path: Path, entry: PathEntry | CommitEntry) -> Patch:
     return Patch(origin, path, family, entry["line"], subject, files, added_lines_key(text), mails)
 
 
+def dts_directories(folder: Path) -> list[tuple[str, str]]:
+    """A source's folders of whole dts files, from its patching config: each target as it is, and
+    only arm64's. A folder without the config has none."""
+    config = folder / "0000.patching_config.yaml"
+    if not config.exists():
+        return []
+    parsed = cast(PatchingConfig, yaml.safe_load(config.read_text()) or {})
+    section = parsed.get("config")
+    if section is None:
+        return []
+    entries = section.get("dts-directories")
+    if entries is None:
+        return []
+    return [
+        (entry["source"], entry["target"])
+        for entry in entries
+        if entry["target"].startswith(ARM64_DTS)
+    ]
+
+
 def dts_files(origin: str, folder: Path, entry: PathEntry) -> list[Patch]:
-    """A source's whole dts files, as patches that would add them."""
+    """A source's whole dts files, as patches that would add them: each at the target its patching
+    config names, its place within the source folder kept."""
     found: list[Patch] = []
-    for directory, target in DTS_DIRS.items():
-        for path in sorted((folder / directory).rglob("*.dts*")):
-            files = (f"{target}/{entry['family']}/{path.name}",)
+    for source, target in dts_directories(folder):
+        root = folder / source
+        for path in sorted(root.rglob("*.dts*")):
+            if path.suffix not in (".dts", ".dtsi"):
+                continue  # a .dts.disabled is the source's own way of disabling a board
+            files = (f"{target}/{path.relative_to(root).as_posix()}",)
             key = hashlib.sha1(path.read_bytes()).hexdigest()[:KEY_LENGTH]
             found.append(
                 Patch(origin, path, entry["family"], entry["line"], f"add {path.name}", files, key)
             )
     return found
-
-
-def apply(tree: Path, source: Path, first_file: str) -> str:
-    """applies, upstream (already in the tree), present (a dts file there), or conflict."""
-    # patch runs in the tree: a path relative to here would find no file there
-    source = source.resolve()
-    if source.suffix != ".patch":
-        target = tree / first_file
-        if target.exists():
-            return "present"
-        target.write_bytes(source.read_bytes())
-        return commit(tree, source.name)
-    forward = ["patch", "-p1", "--forward", "--batch", "-s", "-i", str(source)]
-    if subprocess.run(forward, check=False, cwd=tree, capture_output=True).returncode == 0:
-        return commit(tree, source.name)
-    run("git", "checkout", "-q", "--", ".", cwd=tree)
-    run("git", "clean", "-qfd", cwd=tree)
-    reverse = ["patch", "-p1", "-R", "--dry-run", "--batch", "-s", "-i", str(source)]
-    inside = subprocess.run(reverse, check=False, cwd=tree, capture_output=True).returncode == 0
-    return "upstream" if inside else "conflict"
-
-
-def commit(tree: Path, name: str) -> str:
-    run("git", "add", "-A", cwd=tree)
-    run("git", *SWEEP_IDENTITY, "commit", "-qm", name, cwd=tree)
-    return "applies"
 
 
 def main() -> None:
@@ -546,6 +555,31 @@ def main() -> None:
     checking.add_argument("--tree", type=Path, required=True, help="a git tree, our series applied")
     checking.add_argument("--family", required=True, choices=FAMILIES)
     checking.add_argument("--line", required=True, help="the source lines, comma-separated")
+    classifying = commands.add_parser("classify")
+    classifying.add_argument(
+        "--tree", type=Path, required=True, help="a git tree, our series applied"
+    )
+    classifying.add_argument("--check", type=Path, required=True, help="a check's tsv")
+    classifying.add_argument(
+        "--kernel-series",
+        type=Path,
+        required=True,
+        help="one kernel's series: the files its patches change are ours",
+    )
+    classifying.add_argument(
+        "--upstream", type=Path, help="a pristine upstream tree, read the same way, without git"
+    )
+    pruning = commands.add_parser("prune")
+    pruning.add_argument("--tree", type=Path, required=True, help="a git tree, our series applied")
+    pruning.add_argument("--check", type=Path, required=True, help="a check's tsv")
+    pruning.add_argument(
+        "--config", type=Path, required=True, help="the recipe's config: its defconfig and fragment"
+    )
+    pruning.add_argument(
+        "--build",
+        default=f"make -k -s -j{os.cpu_count()} ARCH=arm64 Image modules dtbs",
+        help="the build command, split by shlex",
+    )
     args = parser.parse_args()
     sweep = Sweep(
         work=args.work, ours=args.ours, declined_file=args.declined, series=tuple(args.series)
@@ -556,8 +590,18 @@ def main() -> None:
         sweep.report()
     elif args.command == "ours":
         sweep.carried_report()
-    else:
+    elif args.command == "check":
         sweep.check(args.tree, args.family, args.line.split(","))
+    elif args.command == "classify":
+        overlap = our_files(args.kernel_series, args.ours)
+        classify(args.work, args.tree, args.check, overlap, args.upstream)
+    else:
+        try:
+            builds = prune(args.work, args.tree, args.check, args.config, args.build)
+        except ValueError as refused:
+            parser.exit(2, f"prune: {refused}\n")
+        if not builds:
+            parser.exit(1, "prune: what is kept does not build\n")
 
 
 if __name__ == "__main__":

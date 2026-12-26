@@ -74,17 +74,10 @@ two regressions, both traced: LibreELEC's `0137` (declined) and FFmpeg's deinter
       that fail to build are each family's todo page's. Left: those that conflict (Rockchip's 109,
       Rocket's NPU among them; Amlogic's 55; Allwinner's 81), then the 6.x backports.
 
-- [ ] **`patch-sweep` does the whole adoption, not just `check`**: since 2026-12-18 its `report`
-      marks a patch mainline has merged (by subject) `upstream` and one `patches/declined.toml`
-      names `declined`, and never offers either; today pruning a family's applying patches to a set
-      that builds, and sorting its conflicts, ran from helpers outside the repo
-      (`build/patch-sweep/prune.py`, `classify.py`, `upstream-check.sh`). Move them into
-      `src/patch-sweep` as commands, with tests, and their lessons into its README: a dry run
-      misjudges a patch that edits one file twice, so apply for real and reset; a patch that fails
-      only because an earlier one did looks like a conflict, so retry it after; the build volume's
-      `linux` trees can lag the series, so check against a tree made from today's. Also read each
-      source's `dts-directories` from its `0000.patching_config.yaml` in place of the hard-coded
-      `dt_64`.
+- [ ] **Armbian's whole device trees for Rockchip and Amlogic, seen first 2026-12-25**:
+      `patch-sweep` reads each source's `dts-directories` now and lists 154 for Rockchip and 44 for
+      Amlogic, each 6.18 and 7.3 file on its own; it had offered Allwinner's alone. Next: the next
+      `report`, then each board adopted or declined, after the release's push.
 
 - [ ] **What the imports fix, measured**: for each open Amlogic, Allwinner and Rockchip todo, the
       imported patches that touch its code, then its own probe before and after on the same box.

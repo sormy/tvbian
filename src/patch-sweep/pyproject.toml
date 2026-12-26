@@ -3,7 +3,9 @@ name = "patch-sweep"
 version = "0.1"
 description = "List the kernel patches other trees carry and a patch folder lacks"
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "pyyaml>=6.0.5",
+]
 
 [project.scripts]
 patch-sweep = "patch_sweep.sweep:main"
@@ -13,7 +15,12 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [dependency-groups]
-dev = ["black", "pyright", "ruff"]
+dev = [
+    "black",
+    "pyright",
+    "ruff",
+    "types-pyyaml>=6.0.12.20261223",
+]
 
 [tool.black]
 line-length = 100
