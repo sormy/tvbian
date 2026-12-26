@@ -569,7 +569,9 @@ ships unrun.
 ### The boxes on 2026-12-25
 
 Each carries the bundle's packages, `0+local` builds, and its own `tvb-<board>`; `tvb-va-driver` is
-`c74c77da`'s on the 3518D and the M2 Plus, still `350eda45`'s on the H313 and the M20.
+`c74c77da`'s on the 3518D and the M2 Plus, still `350eda45`'s on the H313 and the M20. All older
+than `3756b622`, the 4K jumps' repair: built again before the owner's test. The H313's `extended`
+was stopped after a quarter, nothing new in it: it runs once, at the end.
 
 **The M2 Plus and the 3518D are set up for the owner's own test** since 18:45 EST: the bundle
 exactly, `greetd` enabled, test clips in `~/Videos`; what to try is in
