@@ -74,6 +74,15 @@ $(OUT)/host/unit/%: tests/unit/%.c $(call sources,$(FRONT_END) vp9_header) tests
 		$(call sources,$(FRONT_END) vp9_header) tests/unit/no_backend.c \
 		$(shell $(PKG_CONFIG) --libs $(VA)) -lm -lpthread
 
+# the v4l2m2m backend's own test: it includes the backend's source, the device behind it is a
+# wrapped ioctl, so the v4l2 sources join and no backend is linked
+$(OUT)/host/unit/test_v4l2m2m_maps: tests/unit/test_v4l2m2m_maps.c \
+		$(call sources,$(FRONT_END) vp9_header) src/v4l2.c tests/unit/no_backend.c $(HEADERS)
+	mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(SANITIZE) -Wl,--wrap=ioctl $(shell $(PKG_CONFIG) --cflags $(VA)) -o $@ $< \
+		$(call sources,$(FRONT_END) vp9_header) src/v4l2.c tests/unit/no_backend.c \
+		$(shell $(PKG_CONFIG) --libs $(VA)) -lm -lpthread
+
 unit: $(UNIT_TESTS)
 
 clips:

@@ -1840,3 +1840,28 @@ later. In linear all are right. The driver is held, so no release had it.
 H.264 in AFBC is in now, with `chromium-gles2` 20. The build of both on this repair, driver
 `44c11a99`, Chromium `c15cd880`: 15 of 15 seeks in 4K H.264 on the M2 Plus. The 3518D's plays ran
 before this repair, its seeks not at all.
+
+## 2026-12-26: a copied picture is read through the decoder's own mapping again
+
+`92cd2242`'s pointer was taken out by `c74c77da`, as a size change or a close left it dead. Now each
+CAPTURE buffer's plane has one counted mapping, held by the queue and by every picture made from it;
+the last to let go unmaps it. The driver on file is `9d30ef78`, against `f1efc7d6` without the
+change.
+
+- `tests/unit/test_v4l2m2m_maps.c`, a fake device under the sanitizers, reads a picture after a size
+  change and after a close. It passes, and fails on `92cd2242`: wrong pictures at the size change, a
+  crash at the close.
+- `vaGetImage` alone, on the M20, 6.18.70, by turns, medians of five runs of 300 pictures, no
+  overlap:
+
+| Size  | Without | With    |
+| ----- | ------- | ------- |
+| 720p  | 2.29 ms | 1.98 ms |
+| 1080p | 4.69 ms | 4.31 ms |
+| 4K    | 21.1 ms | 20.4 ms |
+
+- Timed as whole decodes it shows nothing: runs differ by as much as the copy saves.
+- Six clips that change size or are interlaced: every picture as without it.
+- The VA suite on that box: 148 checks, 15 fail; without the change 14, `seek.hevc-open-gop` in
+  both. The one more is `gstreamer.h264-mbaff`, looped 40 times each: it failed once without the
+  change and never with it (`docs/todo/amlogic.md`).

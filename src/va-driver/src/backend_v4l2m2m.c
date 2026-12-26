@@ -7,6 +7,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -56,9 +57,37 @@
 /* a raw picture's bytesused: every plane full */
 #define WHOLE_PLANES ((size_t)-1)
 
+/* one mapping of a CAPTURE buffer's plane: the queue's hold plus every picture lent from it, the
+ * last to let go munmaps and frees. */
+struct buffer_map {
+    void *addr;
+    size_t length;
+    atomic_uint refs;
+};
+
+static struct buffer_map *buffer_map_new(void *addr, size_t length)
+{
+    struct buffer_map *map = malloc(sizeof(*map));
+    if (!map)
+        return NULL;
+    *map = (struct buffer_map){ .addr = addr, .length = length };
+    atomic_init(&map->refs, 1);
+    return map;
+}
+
+static void buffer_map_put(struct buffer_map *map)
+{
+    if (map && atomic_fetch_sub(&map->refs, 1) == 1) {
+        munmap(map->addr, map->length);
+        free(map);
+    }
+}
+
 struct m2m_buffer {
     void *map[PICTURE_PLANES];
     size_t length[PICTURE_PLANES];
+    /* CAPTURE only: the plane's counted mapping, NULL where the queue maps none */
+    struct buffer_map *maps[PICTURE_PLANES];
     int fds[PICTURE_PLANES];
     bool queued;
 };
@@ -117,6 +146,8 @@ struct m2m_picture {
     struct m2m *m;
     unsigned index;
     unsigned generation;
+    /* the queue's counted mappings this picture holds, one per object plane */
+    struct buffer_map *maps[PICTURE_PLANES];
 };
 
 #define VLD VAEntrypointVLD
@@ -250,7 +281,9 @@ static void unmap_queue(struct m2m_queue *q)
 {
     for (unsigned i = 0; i < q->count; i++) {
         for (unsigned p = 0; p < PICTURE_PLANES; p++) {
-            if (q->buffers[i].map[p])
+            if (q->buffers[i].maps[p])
+                buffer_map_put(q->buffers[i].maps[p]);
+            else if (q->buffers[i].map[p])
                 munmap(q->buffers[i].map[p], q->buffers[i].length[p]);
             if (q->buffers[i].fds[p] <= 0)
                 continue;
@@ -293,6 +326,12 @@ static int setup_queue(const struct m2m *m, struct m2m_queue *q, unsigned count,
                              planes[p].m.mem_offset);
             if (b->map[p] == MAP_FAILED)
                 return b->map[p] = NULL, -errno;
+            if (export) {
+                struct buffer_map *map = buffer_map_new(b->map[p], planes[p].length);
+                if (!map)
+                    return munmap(b->map[p], planes[p].length), b->map[p] = NULL, -ENOMEM;
+                b->maps[p] = map;
+            }
             struct v4l2_exportbuffer exported = { .type = q->type, .index = i, .plane = p,
                                                   .flags = O_RDONLY | O_CLOEXEC };
             if (export && ioctl(fd, VIDIOC_EXPBUF, &exported) < 0)
@@ -579,8 +618,10 @@ static void release_m2m_picture(struct engine_picture *picture)
         if (m->capture.streaming)
             queue_buffer(m, &m->capture, p->index, 0, NO_STAMP);
     }
-    for (unsigned i = 0; i < p->base.num_objects; i++)
+    for (unsigned i = 0; i < p->base.num_objects; i++) {
+        buffer_map_put(p->maps[i]);
         close(p->base.fds[i]);
+    }
     free(p);
     m2m_put(m);
 }
@@ -618,6 +659,9 @@ static struct engine_picture *picture_of(struct m2m *m, unsigned index)
     for (unsigned i = 0; i < p->base.num_objects; i++) {
         p->base.fds[i] = dup(b->fds[i]);
         p->base.sizes[i] = b->length[i];
+        p->maps[i] = b->maps[i];
+        p->base.maps[i] = b->maps[i]->addr;
+        atomic_fetch_add(&b->maps[i]->refs, 1);
     }
     m->refs++;
     m->held++;
@@ -675,7 +719,7 @@ static int take_pictures(struct driver *drv, struct m2m *m, VASurfaceID wanted)
 {
     struct v4l2_plane planes[VIDEO_MAX_PLANES];
     struct v4l2_buffer buffer;
-    int got = 0, ret;
+    int got = 0, ret = 0;
     while (m->capture.streaming && !(ret = dequeue_buffer(m, &m->capture, &buffer, planes))) {
         m->started = true;
         if ((ret = deliver(drv, m, &buffer, planes[0].bytesused)) < 0)

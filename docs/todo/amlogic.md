@@ -480,6 +480,10 @@ medium, low.
 
 ## Findings
 
+- An MBAFF H.264 clip through GStreamer's va decoder has a few wrong luma rows now and then: 2 of
+  about 40 runs with each of two drivers, in one of them pictures 3 to 8, 2 to 5 rows each around
+  row 150 (the M20, 6.18.70, 2026-12-26). Through FFmpeg it was right in 3 of 3, too few to tell.
+  The cause is unknown.
 - **meson-vdec's HEVC and VP9 decode on right after a drain in mid-group**: by V4L2 on the M20, a
   1080p clip of 60 pictures drained every 3 frames gives 57 wrong pictures in HEVC and 22 in VP9,
   the same in all five plays, with and without `0121` (6.18.71, 2026-12-24); H.264 gives none. By
