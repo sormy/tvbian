@@ -67,6 +67,19 @@ Nothing is open.
       failed here, their names not kept. Next: `mpeg4-sp` on 6.18.70, whether its timeouts are new;
       then which syntax error leaves the engine without an interrupt, and the job ended by it
       instead of the watchdog.
+- [ ] **A sound 4K film starts without Cedrus timing out on the H313**: once, at 23:13:31 UTC on
+      2026-12-25, as Chromium began `grey-2160p60.mp4`, HEVC 4K60, full screen under a page with a
+      bar that comes and goes, on a 3840x2160 screen: ten read faults of IOMMU master 0, the
+      display, in one second, then `frame processing timed out!` seven times in 3 s, the 0.4 s
+      watchdog of one 4K picture after the other. No seek, no damage, the player before it closed
+      some 9 s earlier. The test looks at the page alone, so what the film showed is unknown.
+      6.18.71, `tvb-va-driver` `f1efc7d6`, and labwc and libliftoff of the held set (`desktop.md`,
+      "A film under a page on a 4K screen"), so whether the bundle does it is unknown. Two other
+      whole runs of the page and dozens of film starts in the same boot logged none. Cause unknown.
+      Next: the same start 50 times each with the bundle's labwc and the set's, the kernel log with
+      microseconds and the display's buffers beside it: whose address the display read after it was
+      unmapped. Clip and page: `build/tmp/desktop/ytf/after-push/tests/`, `phase2.py`; the log:
+      `build/tmp/desktop/regress/h313-before-night.log`.
 - [ ] **A plane test does not wait 23 to 32 ms as Chromium starts**: on the H313 a test-only atomic
       commit, 0.5 ms as a rule, took so long before each search libliftoff cut short (6.18.71,
       2026-12-24). Unknown whether it waits for a lock, for memory or for the CPU. Next: the ioctl's
