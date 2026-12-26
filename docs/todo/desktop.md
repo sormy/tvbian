@@ -68,9 +68,9 @@ order of reach.
       Plus; on the 3518D the larger layouts show 59.2 to 60.0, as shipped 52.7 to 59.5. The picture
       that stood for 2.0 to 3.8 s as a player shrank to or grew from a tiny one had the same cause.
       Untested on Rockchip: a seek in 4K H.264 in AFBC; the trial's seeks ran linear.
-      `build/tmp/desktop/lima/trial/afbcseek.py` is ready for it. On the M20 the second changes
-      nothing, right or wrong. Next: those seeks on the M2 Plus, once the owner's test is over; then
-      both committed, one each. Numbers: the three boxes' worklogs, 2026-12-25.
+      `build/tmp/desktop/lima/trial/seek-afbc.sh` is written for it and has not run. On the M20 the
+      second changes nothing, right or wrong. Next: those seeks on the M2 Plus, once the owner's
+      test is over; then both committed, one each. Numbers: the three boxes' worklogs, 2026-12-25.
 - [ ] **YouTube 4K60 at 60 on the M2 Plus on a 4K screen and in a window**: full screen on a
       1920x1080 screen passes `youtube.py`, 57.5 to 59.1 of 60 (6.1.172, 2026-12-23), since Chromium
       leaves out what an opaque video hides (`chromium-gles2` 15) and labwc shows the page's own
@@ -170,8 +170,9 @@ order of reach.
       on the released 6.18.70 (2026-12-23). Two faults of the kernel's decoder, both cured in one
       not released yet: it skipped a frame's header now and then (`meson-codecs/0097`: 40 runs of 40
       right, 7 of 14 before), and it adapted VP9's probabilities wrong, which YouTube's 360p and
-      480p use (`0099`: every captured stream right, all broken before). Left: the page itself, five
-      times by picture.
+      480p use (`0099`: every captured stream right, all broken before). The page itself was right
+      in three plays of a fresh profile, 97 screenshots, on 6.18.71 with both (2026-12-23). Left:
+      two more on the next release's packages, by picture.
 - [ ] **Sunshine streams the M20's desktop at full rate**: not measured on the next release's kernel
       and packages; on 6.18.68-1 (2026-12-15), 2256x1504 (test EDID), HEVC by VA, mpv playing a
       1080p60 clip, Sunshine with `0009`: 11.0 to 11.4 received a second, 5.6 to 6.3 new pictures,
