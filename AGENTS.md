@@ -307,6 +307,9 @@ on a box, and say when it's free. A box vanishing mid-run looks like a hang to t
   the baseline, it is reproduced on the baseline first; one seen only on a stale kernel or after an
   odd kexec is that, not a bug in today's tree.
 - **A fix starts from its bug reproduced**, and the same steps confirm it's gone. No blind fixes.
+- **Hunt a rare bug with a sharper test, not a longer one.** If a run of minutes doesn't bring it,
+  change the test: do more of what the failures had in common, or check for the cause instead of
+  waiting for the crash. A long soak only proves a fix.
 - **Unattended and fast.** Synthetic EDIDs, emulators and writeback stand in for screens and people.
 - **Wait on events, not sleeps**, each wait with a timeout a few times the measured work, that says
   which wait hung.
