@@ -101,7 +101,7 @@ folders, where the owner can't see it grow.
   | High     | a feature on the target path does not work, or shows a wrong picture           |
   | Medium   | a feature off the target path does not work; a target feature measurably short |
   | Low      | polish: a few percent behind the vendor, a log line, a test, a photo           |
-  | Finding  | a real fault that no user would notice, and nobody plans to work on            |
+  | Finding  | a fault or a gap that no user would notice, and nobody plans to work on        |
 
   A 👤 check of a target feature not yet seen working on that board is Medium, any other Low. An
   item on hold keeps its rank and says so.
@@ -112,6 +112,9 @@ folders, where the owner can't see it grow.
 
   A rank weighs how likely a user is to meet the gap: a reset that only hours of a stress test reach
   is not Critical.
+
+  Work follows the ranks, Critical first, across every page; a lower item is taken before a higher
+  one only on the owner's explicit word, when the higher ones wait on something, or as a ⚡.
 
   An item one session can close in about an hour is marked ⚡ and taken before a higher rank's
   longer work. A defect that does not reproduce on demand is Low, says when it was seen and on which
