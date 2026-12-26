@@ -50,20 +50,6 @@ order of reach.
 
 ## High
 
-- [ ] **YouTube 4K60 at 60 on the M2 Plus on a 4K screen and in a window**: full screen on a
-      1920x1080 screen passes `youtube.py`, 57.5 to 59.1 of 60 (6.1.172, 2026-12-23), since Chromium
-      leaves out what an opaque video hides (`chromium-gles2` 15) and labwc shows the page's own
-      buffer (`0005`). At 3840x2160 it shows 28.5 and 40.1, under 5 before, the CPU at 86 to 97 %.
-      In a window, 27 to 30, and on a 3:2 panel the glow behind the video is in sight and still
-      costs its redraws, and the window's rounded corners keep the video off its plane. At 3840x2160
-      the first 25 s of a play show 26 to 53, with 3.5 to 3.9 of the 4 cores busy in the slow
-      patches, by the page's script or by the video arriving over Wi-Fi; one dip to 26 to 28 at the
-      same moment of each play is not explained. It is neither heat nor the network: YouTube sends
-      at 90 to 115 Mbit/s and seconds are buffered; nor the VA driver, whose build of the night
-      before was as slow in a second play. With nothing changed plays show 31 to 52, the slow ones
-      with the clock at 0.85 to 0.95, where a local clip runs at 59. The next release's packages and
-      kernel show 28.9 and 24.8 full screen at 3840x2160, the CPU 89 and 93 % busy (2026-12-25).
-      Next: the desktop's priorities, as the CPU is nearly full.
 - [ ] **YouTube at 4K on the H313 without stops**: on the hardware decoder a play stands still for
       13 to 28 s of its first 60, shows 23 to 30 pictures a second and goes down to 1080 lines, five
       of five (6.18.71, the next release's packages, 2026-12-25). The four cores are full: 363 to
@@ -98,22 +84,6 @@ order of reach.
       `packages/kernel/sunxi64/series` at `64e3cf73`: `half-size.diff` and `corner.diff` in
       `build/tmp/desktop/ytf/after-push/half-size/`, measured by `half.py` and `corner.py` in
       `tests/` beside it. Neither is to be sent: the corner one is switched by a module parameter.
-- [ ] **4K60 in the browser and in a window on a 4K screen on the H313**: on a 3840x2160 screen at
-      60 Hz mpv plays 4K60 full screen without a drop once it runs; in a window it drops 303 of 477,
-      and Chromium shows 15 of 60 with a small mark on the page, 36 beside a bar every 5 s, 26 of
-      YouTube at 720 lines with its watermark (6.18.71, 2026-12-25). The memory runs out: the
-      desktop's plane takes the decoder from 83 HEVC pictures a second to 52, a 1920x1080 one scaled
-      up by its plane to 76, and whatever the page draws keeps it on. Done and not in, the owner's
-      to decide: labwc shows only the part a page at rest draws, 57, 55 and 52 for the three. Next:
-      the patch set of the appendix "A film under a page on a 4K screen".
-- [ ] **The desktop's video and sound run ahead of a page's scripts**: no process of the session may
-      raise its priority, so labwc, PipeWire and what Chromium would put ahead run at nice 0 beside
-      the page's threads. YouTube 1080p60 on the H313, Chromium in the session's own group
-      (2026-12-23): as shipped 30.5 to 35.9 shown a second, with the limits raised and labwc at -8
-      38.3 to 43.5. With PipeWire in real time, which its kernel allows from the next release, sound
-      errors in 0 of 14 runs against 5 of 10, and labwc answers in half the time. Open: with all
-      four cores loaded beside it the video's clock falls to 0.84 to 0.98, as shipped 0.98 to 1.00.
-      Then a limits file and one line in `session.sh`, for the owner to see.
 - [ ] **4K60 in the M20's Chromium at its rate**: by V4L2, the desktop's path, a hard HEVC clip
       decodes 30 a second and shows 9, VP9 42 and 16; by the VA driver 20 and 11, 23 and 14
       (6.18.71, undisturbed, 2026-12-24). The memory is what is short: the decoder writes linear
@@ -145,13 +115,6 @@ order of reach.
       renderer's main thread 89 to 101 CPU seconds, its worker pool 48 to 58. Next: the film's codec
       and decoder from `chrome://media-internals` or the log, whether part of it is decoded in
       software, and what that worker pool runs; then the VA driver decoding into Chromium's memory.
-- [ ] **YouTube in Chromium shows a right picture on the M20**: smeared colour and scattered blocks,
-      on the released 6.18.70 (2026-12-23). Two faults of the kernel's decoder, both cured in one
-      not released yet: it skipped a frame's header now and then (`meson-codecs/0097`: 40 runs of 40
-      right, 7 of 14 before), and it adapted VP9's probabilities wrong, which YouTube's 360p and
-      480p use (`0099`: every captured stream right, all broken before). The page itself was right
-      in three plays of a fresh profile, 97 screenshots, on 6.18.71 with both (2026-12-23). Left:
-      two more on the next release's packages, by picture.
 - [ ] **Sunshine streams the M20's desktop at full rate**: not measured on the next release's kernel
       and packages; on 6.18.68-1 (2026-12-15), 2256x1504 (test EDID), HEVC by VA, mpv playing a
       1080p60 clip, Sunshine with `0009`: 11.0 to 11.4 received a second, 5.6 to 6.3 new pictures,
@@ -163,30 +126,40 @@ order of reach.
 
 ## Medium
 
+- [ ] **YouTube 4K60 at 60 on the M2 Plus on a 4K screen and in a window**: full screen on a
+      1920x1080 screen passes `youtube.py`, 57.5 to 59.1 of 60 (6.1.172, 2026-12-23), since Chromium
+      leaves out what an opaque video hides (`chromium-gles2` 15) and labwc shows the page's own
+      buffer (`0005`). At 3840x2160 it shows 28.5 and 40.1, under 5 before, the CPU at 86 to 97 %.
+      In a window, 27 to 30, and on a 3:2 panel the glow behind the video is in sight and still
+      costs its redraws, and the window's rounded corners keep the video off its plane. At 3840x2160
+      the first 25 s of a play show 26 to 53, with 3.5 to 3.9 of the 4 cores busy in the slow
+      patches, by the page's script or by the video arriving over Wi-Fi; one dip to 26 to 28 at the
+      same moment of each play is not explained. It is neither heat nor the network: YouTube sends
+      at 90 to 115 Mbit/s and seconds are buffered; nor the VA driver, whose build of the night
+      before was as slow in a second play. With nothing changed plays show 31 to 52, the slow ones
+      with the clock at 0.85 to 0.95, where a local clip runs at 59. The next release's packages and
+      kernel show 28.9 and 24.8 full screen at 3840x2160, the CPU 89 and 93 % busy (2026-12-25).
+      Next: the desktop's priorities, as the CPU is nearly full.
+- [ ] **4K60 in the browser and in a window on a 4K screen on the H313**: on a 3840x2160 screen at
+      60 Hz mpv plays 4K60 full screen without a drop once it runs; in a window it drops 303 of 477,
+      and Chromium shows 15 of 60 with a small mark on the page, 36 beside a bar every 5 s, 26 of
+      YouTube at 720 lines with its watermark (6.18.71, 2026-12-25). The memory runs out: the
+      desktop's plane takes the decoder from 83 HEVC pictures a second to 52, a 1920x1080 one scaled
+      up by its plane to 76, and whatever the page draws keeps it on. Done and not in, the owner's
+      to decide: labwc shows only the part a page at rest draws, 57, 55 and 52 for the three. Next:
+      the patch set of the appendix "A film under a page on a 4K screen".
+- [ ] **The desktop's video and sound run ahead of a page's scripts**: no process of the session may
+      raise its priority, so labwc, PipeWire and what Chromium would put ahead run at nice 0 beside
+      the page's threads. YouTube 1080p60 on the H313, Chromium in the session's own group
+      (2026-12-23): as shipped 30.5 to 35.9 shown a second, with the limits raised and labwc at -8
+      38.3 to 43.5. With PipeWire in real time, which its kernel allows from the next release, sound
+      errors in 0 of 14 runs against 5 of 10, and labwc answers in half the time. Open: with all
+      four cores loaded beside it the video's clock falls to 0.84 to 0.98, as shipped 0.98 to 1.00.
+      Then a limits file and one line in `session.sh`, for the owner to see.
 - [ ] ⚡ **The login screen starts by itself once the desktop is released**: `tvb-desktop`'s
       postinst turns `greetd` off, "while it is experimental", so `docs/desktop.md` has its user run
       `systemctl enable --now greetd`. The owner's word: keep it so, or drop those lines and that
       command. At the release the family READMEs link the guide.
-- [ ] **4K60 in Chromium at 60 on the 3518D**: H.264 shows 52.9 to 57.9 of 60 from a file and 54.5
-      to 59.3 by MSE in the four larger layouts, all decoded, some pictures too late; HEVC and VP9
-      38 to 49 at 160 pixels; 10-bit from a file down to 55.6 (6.1.172, 2026-12-24). The M2 Plus
-      shows 59 to 60 in 8 bits with the same kernel and packages, 160 pixels too. In a play here
-      something waits for a CPU 10 to 16 of 50 s. Ruled out: the packages, throttling, swap. The
-      clocks explain a part: the M2 Plus held at this box's 1416 MHz CPU and 666 MHz memory falls
-      short by up to 2.6. Next: the same count of CPU waits on the M2 Plus so held, then what else
-      differs between the RK3518 and the RK3528: caches, bus and decoder clocks, 2 GB against 4, the
-      DDR firmware's settings (`docs/h96max-3518d/worklog.md`).
-- [ ] 👤 On the M2 Plus with a 4K60 screen: whether the display's underrun shows. On the box,
-      `python3     /var/tmp/ytl/sweep.py hevc-2160p60.mp4 60 500x281`, then `960x540` for a clean
-      one. Three writeback captures during 5,300 underruns a second were right, so only the screen
-      can tell (6.1.172, 2026-12-23).
-- [ ] **The 4K60 tests play a clip as hard as a film**: decoded on the RK3528, a picture of our
-      synthetic clip takes 13 % of its linear size in AFBC, a 27 Mbit/s film's 42 % (one place each,
-      by the headers' offsets and by the bytes written, 2026-12-23), still noise 99.5 %. On a 4K60
-      screen the display is clean to 2,765 px/µs with the easy clip and not at 2,074 with still
-      noise, so a check of rate, window size or bandwidth can pass where a film fails. Next: a
-      synthetic clip that compresses as the film does, in 8 and 10 bits, HEVC and VP9, and the
-      checks that judge bandwidth run with it on every box.
 - [ ] **YouTube in full screen at its rate where its glow shows beside the film**: since
       `chromium-gles2` 19 and labwc `0012` a film keeps 59 of 60 beside its glow, 40 before, where
       the glow and its film lie on whole pixels (the M2 Plus, a local page, 2026-12-25). Else the
@@ -214,16 +187,6 @@ order of reach.
       redraw, in labwc or in Chromium, gains only where the glow lands later or in fewer steps, by
       five builds (three plays each, 2026-12-24; `build/tmp/desktop/ytf/HANDOVER.md`), so none is
       in. Next: the redraw's own cost.
-- [ ] **A 4K video shrunk past the display's limit goes on on the RK3528**: with the kernel's
-      refusal its place is black until the next key frame, 1.9 s with one a second, 4.5 with one in
-      five (the 3518D, 6.1.172 with `1e494c83`, 2026-12-23), so the refusal stays off. Weighed, and
-      neither right for a viewer. labwc showing the picture's middle: moving, but wrongly framed
-      until the key frame, up to 6 s. A new decoder at once, from the frames Chromium holds since
-      the key frame: they are whole for 104 of them, a third of the time at 60 a second with a key
-      frame every 5 s; decoding them again cost 0.4 to 1.2 s of standing and a lag of up to 3 s at a
-      video's start (2026-12-24); it works once a group; and a false sign would stop a good video,
-      where the wait for a key frame costs nothing. Next: a change of layout that needs no key
-      frame, as the half-size linear copy the decoder can write beside AFBC (`82b8f296`).
 - [ ] **A 10-bit 4K video that went linear is back in full rate within a few seconds**: on the 3518D
       it is in AFBC again 7.5 to 16 s after a plane has it, at about 20 a second until then
       (6.1.172, 2026-12-24). So plays a busy box's first 10-bit video in a fresh browser. The time:
@@ -232,22 +195,6 @@ order of reach.
       pictures Chromium holds since the last key frame, as the way to linear has it. A first try,
       `build/tmp/desktop/ten-bit-back.patch`, was back after 3.6 to 10.8 s, 6.6 on average, against
       7.0 to 11.1 and 9.8, six plays each (the 3518D, 2026-12-25): better, not enough.
-- [ ] **A drawn 10-bit 4K video is in sight within a second**: turned, filtered or half opaque from
-      its start it is black for 1.2 to 2.0 s on the 3518D, narrowed to 8 bits it was for 0.4 to 0.8
-      (6.1.172, 2026-12-24). Of that some 0.6 s are the 36 pictures decoded before it counts as
-      drawn, the rest decoding them again, at 22 a second. Next: an earlier sign, as Chromium's own
-      failure to draw it, or a faster narrowing.
-- [ ] **A small 10-bit 4K60 video plays at its rate**: 160 pixels wide it shows 3 of 60 a second at
-      a quarter of its speed on the 3518D, as a file and by MSE, HEVC (6.1.172, 2026-12-24), and 4
-      to 5 on the M2 Plus, HEVC and VP9 (2026-12-25). It lies on no plane, so the GPU draws it and
-      the RGA narrows each picture to 8 bits first. Next: where a picture's time goes, the narrowing
-      timed alone.
-- [ ] **A video no plane takes is not tried again and again**: the H313's display refuses to shrink
-      a 4K picture to 160 pixels, and labwc asks anew after 0.25 to 5 s for as long as it plays,
-      over the desktop and under it, each time with a search of 3 to 30 ms and the video off its
-      place: 87 refusals in 20 HEVC 4K plays, 52 of them in the 4 plays of a 160 pixel video
-      (6.18.71, 2026-12-24). A refusal remembered while size, place and layout stay alike would end
-      it, and may give small videos back some of the pictures they lack: 24 to 28 of 60 a second.
 - [ ] **A video that Chromium begins to draw stays in sight**: its place is empty until the next key
       frame, 1.5 to 3 s on a clip with one a second, up to 5 on YouTube (the 3518D, 2026-12-23). The
       RK3528's decoder can write a half-size linear copy beside each AFBC picture, switched on in
@@ -264,13 +211,6 @@ order of reach.
       but came 15 to 51 s after the one before in four plays of four (6.18.71, 2026-12-25). Two of
       thirteen other plays never got it. Unknown whether the network, Chromium's network process or
       the page's script is late. Next: the requests' own times beside the appends.
-- [ ] **Chromium shows the H313's 4K60 at 60**: full screen on a 1920x1080 screen HEVC shows 57.4
-      and VP9 52.6, in 10 bits 56.5 and 49.9 (6.18.71, the next release's bundle, 2026-12-25); the
-      video is on its plane in AFBC and the engine keeps 60. The CPU is short, with no hot spot, and
-      a page's `requestVideoFrameCallback` costs about 10 a second. H.264 is decoded to 4K30 only,
-      as the H616 is specified. `--audio-buffer-size=4096` gives more pictures at 85 ms of sound
-      latency, which games and calls would feel: the owner's choice. Next: one traced 10-bit play,
-      and the same with one frame allowed in flight. Tried: appendix "Chromium's 4K60 on the H313".
 - [ ] **Chromium's 1080p60 on the H313 on every refresh**: H.264 shows 48 to 51 of 60 in each of
       `browser.py`'s ten layouts (6.18.70, 2026-12-22), all 60 decoded, where mpv shows 59.8 on the
       same screen. About 7 frames a second come one refresh late, with 31 % of the CPU idle.
@@ -283,57 +223,18 @@ order of reach.
       54, VP9 56, and HEVC 4K60 50 where 2256x1504 gives 34. By MSE, as sites stream, HEVC 1080p60
       shows 58 to 60 there in all five layouts where the file shows 51 to 54, unexplained. Next:
       whether Chromium can draw earlier in the refresh, its draw now ending a few ms before it.
-- [ ] **A 4K60 play on the H313 keeps to AFBC from its start**: in 2 of 5 HEVC plays, each the first
-      after a session's start, single pictures came in NV12 every tenth of a second or so (6.18.70,
-      2026-12-23). The cause is unknown.
-- [ ] **A rotated video whole at a change of depth on the H313**: pictures of the earlier part come
-      back, 8 and 10 bits alternating 7 to 9 times for the 5 wanted, and one showed the 8-bit part
-      on its left half, the 10-bit one on its right. On 1080p, 3 of 3 before `afef68b5`, 1 of 3 with
-      it, 2 of 3 with `44f737de` on top; on its plane, in 4K too, right (6.18.71, 2026-12-24). Cause
-      unknown. Next: whether a frame is drawn before its new picture is in, as Chromium waits for
-      none: each one's submit, arrival and first showing.
-- [ ] **mpv's volume display at once on a 4K screen**: on the H313 at 3840x2160 labwc shows nothing
-      new for 226 ms after it appears, median of 12, 318 at worst; with Debian's labwc 665 and 986
-      (2026-12-25). mpv hands it over as a picture of the whole screen in ordinary memory, which
-      costs labwc 320 to 730 ms of CPU. Next: whether mpv can hand over the drawn part alone, or a
-      dmabuf. The measure: `gap.py` in `build/tmp/desktop/ytf/after-push/tests/`.
-- [ ] 👤 **mpv's 4K in AFBC seen by a person on the H313**: full screen, to a small window and back:
-      the picture whole, gone for no more than about 2 s as it shrinks.
 - [ ] **H.264 4K30 on the M20 without a drop**: the decoder is short of memory bandwidth. A picture
       takes its firmware 31.6 ms with the desktop stopped and 39.2 on screen, where the plane reads
       746 MB/s; there are 33.3 (6.18.71, 2026-12-24). So 22.6 to 24.3 a second are decoded in mpv,
       and no picture waits for a buffer. References tiled as the stock decoder's gain 2 to 3 a
       second, not enough. Next: the compressed mode HEVC and VP9 use, whether its firmware runs on
       this chip at all.
-- [ ] 👤 On the M20: 10-bit video by eye, a grey ramp smooth without steps and its colours as on
-      another screen. On the box, in the desktop's terminal: `mpv --fs --loop hevc10-ramp.mkv`, the
-      clip from `build/validate/desktop/clips/`. By the numbers 10-bit 4K60 drops none there since
-      2026-12-23.
-- [ ] **10-bit 1080p in mpv on the M20 without drops, in 10 bits**: 30 to 78 frames lost in the
-      first 3 s, none after, and shown in 8 bits (6.18.71, 2026-12-23): labwc offers the compressed
-      layouts above 1080p alone, the only way to 10 bits there. Next: offered to 10-bit video at any
-      size.
-- [ ] **4096x2304 video on a plane on the M20**: meson DRM takes no framebuffer over 3840x2160, so
-      mpv draws it and drops heavily (6.18.71, 2026-12-23); the kernel's side is on `amlogic.md`.
-- [ ] **A 4K60 play on the M20 without a stall of a second**: two were logged, 810 and 1264 ms
-      (6.18.71, 2026-12-23). Whether the decoder gives nothing or labwc shows nothing is not known.
-- [ ] **A drawn 4K video on the M20 is with its clock within 2 s**: 7 of 36 starts take longer, up
-      to 5 s, filtered or half opaque, none ordinary or turned (6.18.71, 2026-12-24).
 - [ ] **The desktop fluid at the screen's own resolution on Mali-450**: at 4K, `wdisplays` and a
       moved window are a slideshow on the M2 Plus.
 - [ ] **The desktop keeps moving while a video plays**: on the M2 Plus on next2, labwc's frames wait
       up to 200 ms behind a page's GPU jobs on the Mali-450, the cursor with them, and the owner has
       seen the cursor and a video stutter at once; on 6.1 glmark2's `refract` full screen showed no
       stall: it hides the pointer. Appendix "the cursor behind a client's GPU jobs".
-- [ ] **A 4K60 video keeps 60 under a page element that changes**: browser.py's `--label`, a text
-      updated each second over the player, holds VP9 4K60 at 55.9 to 57.2 in `overlay`,
-      `fullscreen`, `page` and MSE on the HK1 (6.1.172, 2026-12-17), 3 to 4 dropped a second, where
-      without it they reach 59.6 to 60; a player's controls do the same on a site. Until then
-      `--label` numbers measure the label: its plays are no baseline.
-- [ ] **YouTube's script within the CPU**: on the M2 Plus on next2 a 1080p60 play keeps the
-      renderer's main thread at 82 to 87% of a core and its `ServiceWorker` thread at 78 to 88%, the
-      CPU at 2016 MHz 96% of the time; to try: an ad blocker. YouTube's TV interface serves this
-      video only at 720p30 and takes no quality from a script.
 - [ ] **A stream from the H313 shows 60 new pictures a second**: 47.4 and 50.9 on average, of 59
       received, at 1920x1080 (6.18.71, Sunshine 2026.1225 and 2026.1222, 2026-12-25). `stream.order`
       fails in all ten runs, 24 to 56 pictures of about 3554 older than the one before. Next: the
@@ -348,11 +249,6 @@ order of reach.
       takes 9.5 ms of the engine a frame, so 60 decodes and 55 encodes ask for more than a second
       each second; the decoder first would move the drops into the stream (`allwinner.md`, the
       encoder's time a frame). Untried: a lower stream rate or size while a video plays.
-- [ ] **Moonlight shows a writeback stream's black as black**: its Vulkan renderer shows every
-      stream as full range, so the writeback writes full range for a stream (`Broadcast RGB` on its
-      connector, asked by wlroots `0010`) and Sunshine `0004` labels it so. On the H313 with
-      `linux/tvbian/allwinner` `0839` black reads 0 (was 28); the RK3528's writeback waits for its
-      own.
 - [ ] **The desktop names the libliftoff it needs**: `tvb-desktop` forces libliftoff on VOP2 and
       DE3, where only ours (`0014`) writes a plane's zpos. With Debian's, a video meant over the
       desktop goes on a plane under it, hidden on the screen and in Sunshine's stream. At the
@@ -362,15 +258,98 @@ order of reach.
 - [ ] **YouTube in mpv out of the box**: Debian's `yt-dlp` is too old for YouTube.
 - [ ] **labwc draws again after another client's GPU fault**: after Sunshine's jobs faulted lima,
       labwc stayed up but completed no capture, and the screen stayed black until restarted.
-
-## Low
-
 - [ ] **To consider: the desktop installs Chromium, its browser** (the owner's word, 2026-12-25):
       `tvb-desktop` recommends `falkon`, and the menu's "Browser" starts it, while nothing brings
       `chromium` or `chromium-gles2`. With our `falkon` held, that is Debian's, which decodes on the
       CPU. Ready if wanted, `build/tmp/desktop/lima/next-bundle/tvb-desktop-chromium.patch`:
       `chromium-gles2`, which brings `chromium`, recommended in Falkon's place, the menu's entry,
       links opened in Chromium for a user who chose no browser, `session-check` on it.
+- [ ] **Chromium starts in a few seconds**: what it loads (`ldd`, `LD_DEBUG=statistics`) and what it
+      does at start on a box, network calls, a first run, component updates and services nothing on
+      a TV box uses, measured and cut. Appendix below.
+- [ ] **`chromium-gles2` installs in seconds**: its postinst patches Debian's binary on the box,
+      about 5 minutes on the H313 (2026-12-25), one core full and 0.97 of its 2 GB taken, and again
+      at each of Debian's Chromium updates, while `apt` says nothing. Next: what `patch.py` spends
+      it on, by `cProfile` on the host, and the time and memory on each box.
+- [ ] **An animation begun while a page loads runs in Chromium**: it stayed frozen in 11 of 16
+      starts on the M2 Plus (2026-12-23); Debian's own build not tried.
+- [ ] **Firefox's media sandbox, off for hardware decoding**: Firefox ESR 153 decodes through VA
+      only with `MOZ_DISABLE_RDD_SANDBOX=1`, which `tvb-va-driver`'s generator now sets where the
+      engine is MPP, Cedrus, rkvdec or Hantro: a sandbox around untrusted media given up. Decide:
+      keep it, or find what the sandbox blocks (a device node, an ioctl) and allow only that.
+- [ ] **Sunshine built from a tag that stays**: the recipe takes upstream's newest tag, a daily
+      prerelease that upstream deletes later, and a tag gone stops the whole plan. Its last full
+      release is `2026.914.233613` (2026-09-14). Next: whether our patches fit that one; else one
+      tag named in the recipe, moved by hand after `tools/validate/stream.py`, from a copy of the
+      repository that keeps it, as `swt6621s` has one.
+
+## Low
+
+- [ ] **4K60 in Chromium at 60 on the 3518D**: H.264 shows 52.9 to 57.9 of 60 from a file and 54.5
+      to 59.3 by MSE in the four larger layouts, all decoded, some pictures too late; HEVC and VP9
+      38 to 49 at 160 pixels; 10-bit from a file down to 55.6 (6.1.172, 2026-12-24). The M2 Plus
+      shows 59 to 60 in 8 bits with the same kernel and packages, 160 pixels too. In a play here
+      something waits for a CPU 10 to 16 of 50 s. Ruled out: the packages, throttling, swap. The
+      clocks explain a part: the M2 Plus held at this box's 1416 MHz CPU and 666 MHz memory falls
+      short by up to 2.6. Next: the same count of CPU waits on the M2 Plus so held, then what else
+      differs between the RK3518 and the RK3528: caches, bus and decoder clocks, 2 GB against 4, the
+      DDR firmware's settings (`docs/h96max-3518d/worklog.md`).
+- [ ] 👤 On the M2 Plus with a 4K60 screen: whether the display's underrun shows. On the box,
+      `python3     /var/tmp/ytl/sweep.py hevc-2160p60.mp4 60 500x281`, then `960x540` for a clean
+      one. Three writeback captures during 5,300 underruns a second were right, so only the screen
+      can tell (6.1.172, 2026-12-23).
+- [ ] **The 4K60 tests play a clip as hard as a film**: decoded on the RK3528, a picture of our
+      synthetic clip takes 13 % of its linear size in AFBC, a 27 Mbit/s film's 42 % (one place each,
+      by the headers' offsets and by the bytes written, 2026-12-23), still noise 99.5 %. On a 4K60
+      screen the display is clean to 2,765 px/µs with the easy clip and not at 2,074 with still
+      noise, so a check of rate, window size or bandwidth can pass where a film fails. Next: a
+      synthetic clip that compresses as the film does, in 8 and 10 bits, HEVC and VP9, and the
+      checks that judge bandwidth run with it on every box.
+- [ ] **A 4K video shrunk past the display's limit goes on on the RK3528**: with the kernel's
+      refusal its place is black until the next key frame, 1.9 s with one a second, 4.5 with one in
+      five (the 3518D, 6.1.172 with `1e494c83`, 2026-12-23), so the refusal stays off. Weighed, and
+      neither right for a viewer. labwc showing the picture's middle: moving, but wrongly framed
+      until the key frame, up to 6 s. A new decoder at once, from the frames Chromium holds since
+      the key frame: they are whole for 104 of them, a third of the time at 60 a second with a key
+      frame every 5 s; decoding them again cost 0.4 to 1.2 s of standing and a lag of up to 3 s at a
+      video's start (2026-12-24); it works once a group; and a false sign would stop a good video,
+      where the wait for a key frame costs nothing. Next: a change of layout that needs no key
+      frame, as the half-size linear copy the decoder can write beside AFBC (`82b8f296`).
+- [ ] **A drawn 10-bit 4K video is in sight within a second**: turned, filtered or half opaque from
+      its start it is black for 1.2 to 2.0 s on the 3518D, narrowed to 8 bits it was for 0.4 to 0.8
+      (6.1.172, 2026-12-24). Of that some 0.6 s are the 36 pictures decoded before it counts as
+      drawn, the rest decoding them again, at 22 a second. Next: an earlier sign, as Chromium's own
+      failure to draw it, or a faster narrowing.
+- [ ] **A video no plane takes is not tried again and again**: the H313's display refuses to shrink
+      a 4K picture to 160 pixels, and labwc asks anew after 0.25 to 5 s for as long as it plays,
+      over the desktop and under it, each time with a search of 3 to 30 ms and the video off its
+      place: 87 refusals in 20 HEVC 4K plays, 52 of them in the 4 plays of a 160 pixel video
+      (6.18.71, 2026-12-24). A refusal remembered while size, place and layout stay alike would end
+      it, and may give small videos back some of the pictures they lack: 24 to 28 of 60 a second.
+- [ ] **Chromium shows the H313's 4K60 at 60**: full screen on a 1920x1080 screen HEVC shows 57.4
+      and VP9 52.6, in 10 bits 56.5 and 49.9 (6.18.71, the next release's bundle, 2026-12-25); the
+      video is on its plane in AFBC and the engine keeps 60. The CPU is short, with no hot spot, and
+      a page's `requestVideoFrameCallback` costs about 10 a second. H.264 is decoded to 4K30 only,
+      as the H616 is specified. `--audio-buffer-size=4096` gives more pictures at 85 ms of sound
+      latency, which games and calls would feel: the owner's choice. Next: one traced 10-bit play,
+      and the same with one frame allowed in flight. Tried: appendix "Chromium's 4K60 on the H313".
+- [ ] **mpv's volume display at once on a 4K screen**: on the H313 at 3840x2160 labwc shows nothing
+      new for 226 ms after it appears, median of 12, 318 at worst; with Debian's labwc 665 and 986
+      (2026-12-25). mpv hands it over as a picture of the whole screen in ordinary memory, which
+      costs labwc 320 to 730 ms of CPU. Next: whether mpv can hand over the drawn part alone, or a
+      dmabuf. The measure: `gap.py` in `build/tmp/desktop/ytf/after-push/tests/`.
+- [ ] 👤 **mpv's 4K in AFBC seen by a person on the H313**: full screen, to a small window and back:
+      the picture whole, gone for no more than about 2 s as it shrinks.
+- [ ] 👤 On the M20: 10-bit video by eye, a grey ramp smooth without steps and its colours as on
+      another screen. On the box, in the desktop's terminal: `mpv --fs --loop hevc10-ramp.mkv`, the
+      clip from `build/validate/desktop/clips/`. By the numbers 10-bit 4K60 drops none there since
+      2026-12-23.
+- [ ] **10-bit 1080p in mpv on the M20 without drops, in 10 bits**: 30 to 78 frames lost in the
+      first 3 s, none after, and shown in 8 bits (6.18.71, 2026-12-23): labwc offers the compressed
+      layouts above 1080p alone, the only way to 10 bits there. Next: offered to 10-bit video at any
+      size.
+- [ ] **A 4K60 play on the M20 without a stall of a second**: two were logged, 810 and 1264 ms
+      (6.18.71, 2026-12-23). Whether the decoder gives nothing or labwc shows nothing is not known.
 - [ ] **The greeter outlives a screen gone in its first instant**: on the M20 (6.18.70, 2026-12-22),
       with HDMI flapping at boot and nothing plugged in, `packages/desktop/gtkgreet` exits 1 or 2
       times a boot before it holds, in 6 boots (2 by power cycle), greetd restarting it each time;
@@ -379,10 +358,6 @@ order of reach.
       `layer_surface_set_monitor` (SIGSEGV): 3 of 3 with the hold patch on Debian's gtk-layer-shell
       0.9.0, 2 of 3 without it on 0.9.1's monitor fixes (2026-12-19). Next: gtkgreet's frames with
       its debug symbols, to name the monitor it passes.
-- [ ] **A screen in standby costs the desktop nothing**: each drop and return of the connector costs
-      1.9 s of CPU on the 3518D (6.1.172, 2026-12-22, simulated by forcing it off for 0.5 s), 18 %
-      of a core at one every 10 s; 5.0 s before the small wallpaper. Left: `scale-outputs` about 0.5
-      s, labwc and waybar 0.35 s each. Next: measured on the M20 with its real sink.
 - [ ] **The desktop runs at 1080p on every family**, idle CPU under 5 %, no dropped frames moving a
       window; 4K output only where the GPU holds it.
 - [ ] **A greeter without the session chooser**: one session installed, nothing to choose; the login
@@ -402,8 +377,6 @@ order of reach.
       the plane on and off a size and four boots were clean. The cause is not known. Two resets that
       day under a test build were its own memory leak, 230 MB a second, never committed; one more,
       about 11:13 with nothing playing, is not explained. Closed by a night of the same rounds.
-- [ ] **A stream's or a player's first question answered in 10 bits on mainline**: `rkvdec` still
-      names P010 for a surface with no picture yet, so mpv would narrow 10-bit video there.
 - [ ] **A Chromium page keeps getting frames however its window is switched**: switched between
       normal and full screen several times a second just after its start, a page may get none at all
       while its video decodes on: 3 of 5 starts on the M2 Plus, none of 20 started any ordinary way.
@@ -436,9 +409,6 @@ order of reach.
       0.8 to 3.3 s at 4K60, and may run up to 3 s behind its sound, once 5 (the 3518D, 6.1.172,
       2026-12-24), 1.4 to 6.4 s on the H313 (6.18.71, 2026-12-24); a paused one is black until it
       plays.
-- [ ] **A 4K60 video on a canvas at more than 3 to 4 pictures a second on the 3518D**: the Mali-450
-      draws the page 5 to 8 times a second with it, HEVC, the canvas 960x540 (6.1.172, 2026-12-24).
-      Next: what a draw costs, the 4K picture read or the canvas's copy.
 - [ ] ⚡ **The picture test on the M20**: `desktop.py` reads a video on its plane by the display's
       writeback, right on the 3518D; the M20 has no writeback yet.
 - [ ] **A screenshot holds a video in the M20's own compression**: the GPU cannot read it; it waits
@@ -457,33 +427,15 @@ order of reach.
       Adwaita with Papirus icons: dark and light either way, title bars and dock with it. The owner
       does not need macOS copied (2026-12-22). For Adwaita: no theme package of ours, icons of 187
       MB; on the 3518D GTK and Qt apps draw alike in both.
-- [ ] **Chromium's page kept when its decoder starts anew**: one page crashed as HEVC 4K60 went from
-      linear to AFBC in mid-play (the H313, 2026-12-22, a throwaway VA driver), not again in 25 more
-      by hand nor in the 60 plays of `browser.py` after. Closed by a week of use without it.
-- [ ] **mpv's `--vo=gpu` on the H313 without a GPU fault**: linear HEVC 4K60, Panfrost logged
-      `TRANSLATION_FAULT_3`, then `js fault, JOB_BUS_FAULT`, once in one play (6.18.70, 2026-12-22),
-      and twice earlier that day, untied to a play. None in the AFBC plays on the plane, which is
-      what mpv does by default.
 - [ ] 👤 **A Moonlight stream with the TV off, then the TV on**: the sound comes from the TV, and in
       a stream after it. Sunshine `0011` leaves the output alone at a stream's end, tested with
       Sunshine's own audio code and no client (the 3518D, 2026-12-23).
 - [ ] **Every window's buttons as Chromium draws them**: its three title buttons, on the left, in
       labwc's frames, in place of our hand-drawn `session/desktop/labwc-theme/*.svg`.
-- [ ] **Chromium starts in a few seconds**: what it loads (`ldd`, `LD_DEBUG=statistics`) and what it
-      does at start on a box, network calls, a first run, component updates and services nothing on
-      a TV box uses, measured and cut. Appendix below.
 - [ ] **Chromium's own settings in one package**: `--disable-quic`, a browser policy, sits in
       `tvb-va-driver`'s Chromium file. Either it moves to `chromium-gles2`, renamed
       `chromium-tvb-prefs` as it carries settings as much as patches, or into a `chromium-prefs` of
       its own: the owner's choice.
-- [ ] **mpv plays `--hwdec=rkmpp` in the desktop**: on the 3518D, 6.1.172 (2026-12-25), it gives up
-      with `vaExportSurfaceHandle() failed`, no video: `vo_dmabuf_wayland` asks the VA driver for a
-      picture `rkmppdec` made. No setting of ours uses it, VA-API plays the same clips. Next: the
-      output's choice between VA-API and DRM PRIME by the picture's own type.
-- [ ] **`chromium-gles2` installs in seconds**: its postinst patches Debian's binary on the box,
-      about 5 minutes on the H313 (2026-12-25), one core full and 0.97 of its 2 GB taken, and again
-      at each of Debian's Chromium updates, while `apt` says nothing. Next: what `patch.py` spends
-      it on, by `cProfile` on the host, and the time and memory on each box.
 - [ ] **Each of `chromium-gles2`'s binary patches with its source form**: patches 1, 2 and 4 to 7
       have none in `src/chromium-gles2/patches/`.
 - [ ] 👤 On the M2 Plus on 6.1, a YouTube video left for another page, as you left it before:
@@ -491,15 +443,6 @@ order of reach.
 - [ ] **labwc tries a video's import into the GPU once, not each frame**: with an AFBC video on its
       plane on the M2 Plus it logs two `eglCreateImageKHR failed` lines a frame, about 120 a second
       (6.12.69, 2026-12-23). Its CPU cost is not measured.
-- [ ] **Chromium's first 4K play after a boot on 6.12**: one HEVC or VP9 play about 40 s after a
-      boot of a test 6.12.69 on the M2 Plus decoded nothing, six repeats and 42 other plays fine
-      (2026-12-23).
-- [ ] **A 4K60 video in a small window at 60 on the M2 Plus**: past the plane's 8× down it is drawn
-      by the GPU, at 47 to 58 of 60 a second at 318 and 320 px (6.1.172, 2026-12-22).
-- [ ] **VP9 1080p60 by V4L2 in the M20's Chromium at 59 to 60**: it passes `browser.py` 10 of 10 at
-      57.0 to 58.9 (6.18.71 without `meson-codecs/0108`, 2026-12-25), and showed 59.2 to 60.0 on
-      2026-12-18 on 6.18.68. Next: the decoder's jobs and queues traced in a VP9 play and in an HEVC
-      one, for what VP9 waits for and HEVC does not.
 - [ ] **Every 4K60 play in mpv starts and ends on the M20**: one never started and the next stopped
       at 3.5 s, once, 2 of 31 plays (6.18.71 with the VP9 patches, the driver at `3104e8bd` with the
       10-bit work, 2026-12-23); the same run twice again and 16 more plays were good. In the first
@@ -512,18 +455,9 @@ order of reach.
       there, a copy of our settings of 2026-11-23, still has `WLR_NO_HARDWARE_CURSORS=1`, so labwc
       draws the pointer and composes while it shows. If nobody wants it so, the file can go: the
       package sets the rest.
-- [ ] **An animation begun while a page loads runs in Chromium**: it stayed frozen in 11 of 16
-      starts on the M2 Plus (2026-12-23); Debian's own build not tried.
 - [ ] **`grim` sees the video of a full-screen page**: on the RK3528 its image is black where an
       AFBC video is, the page's text there; right on the H313, whose video was linear (2026-12-23).
       mpv's AFBC video is solid white in it, in a window too (the M2 Plus, 2026-12-23).
-- [ ] **labwc answers a window wholly under its own video when the GPU draws that video**: it does
-      so only while the video is on a plane; else 5 of 5 commits go unanswered (the M20,
-      2026-12-24).
-- [ ] **Chromium answers a frame before the next one's flip**: `WaylandFrameManager` acknowledges a
-      frame once the one before has its buffer released, so not before a flip, and two frames in
-      flight leave about one refresh of slack (`MaybeProcessSubmittedFrames`, 156.0.8078.159). Not
-      the M2 Plus's limit on YouTube; to check on the H313.
 - [ ] **YouTube's full screen takes its full-screen layout**: on the M2 Plus on next2 its button
       fills the screen with the watch page, sidebar beside the video, and Chromium composites the
       video, 25 a second for 1080p60. 👤 Whether a person's click shows the same. Its button pressed
@@ -533,10 +467,6 @@ order of reach.
 - [ ] **YouTube plays past a minute signed out** (on hold: its viewer checks are not worked round):
       on the M2 Plus the player stalls before 60 s and shows "Something went wrong", in the patched
       Chromium and in Firefox ESR alike (2026-12-11).
-- [ ] **An EDID override's reset gives the screen its own EDID back**: on the M2 Plus on next2 the
-      connector once kept no EDID after `reset` (2026-12-06), ran 1024x768 under a 2256x1504
-      desktop, and stayed dark. Not reproduced in four sequences on 7.3.8 (2026-12-08); only a test
-      sets an override.
 - [ ] **Chromium's full-screen bubble whole over the video**: a video whose plane starts after the
       bubble shows covers the bubble's lower part. Appendix below.
 - [ ] 👤 On the M2 Plus on next2, Big Buck Bunny's VP9 4K60 in Chromium, inline and full screen:
@@ -547,23 +477,8 @@ order of reach.
       where WebRTC goes to software by its own rule, and stayed there; the three of today were not
       looked at for it. Next: the call's first frame sizes, from `chrome://webrtc-internals`'
       statistics, in a call that falls back.
-- [ ] **A 720p30 call shows each picture it decodes on the RK3528**: Chromium decodes 29.7 to 30.2 a
-      second on the M2 Plus and shows 28.8 in the median, 23.9 at worst, so `browser.py`'s call
-      fails in 16 of 42 at its mark of 28.5; on the 3518D 28.0 and 24.3, 15 of 18 (2026-12-25). Not
-      Chromium's or labwc's patches: by turns with those of a day before it fails as often. Nor the
-      GPU's clock or a full thread (2026-12-10). Pictures come in bursts, two in one frame of the
-      screen, is the suspicion. Next: their times at the decoder and at the page, in one call.
-- [ ] **Firefox's media sandbox, off for hardware decoding**: Firefox ESR 153 decodes through VA
-      only with `MOZ_DISABLE_RDD_SANDBOX=1`, which `tvb-va-driver`'s generator now sets where the
-      engine is MPP, Cedrus, rkvdec or Hantro: a sandbox around untrusted media given up. Decide:
-      keep it, or find what the sandbox blocks (a device node, an ioctl) and allow only that.
 - [ ] **A webcam's MJPEG decoded in hardware in a call**: a USB camera sends MJPEG at 720p and up,
       and Chromium and Firefox decode it on the CPU.
-- [ ] **Sunshine built from a tag that stays**: the recipe takes upstream's newest tag, a daily
-      prerelease that upstream deletes later, and a tag gone stops the whole plan. Its last full
-      release is `2026.914.233613` (2026-09-14). Next: whether our patches fit that one; else one
-      tag named in the recipe, moved by hand after `tools/validate/stream.py`, from a copy of the
-      repository that keeps it, as `swt6621s` has one.
 - [ ] **`browser.py` plays Chromium in a window**, the panel's bar visible, as a person uses it;
       `--kiosk` stays for the full-screen layouts.
 - [ ] **`browser.py`'s page plays as YouTube does**: MSE switching resolution mid-play (1080p to 4K
@@ -571,18 +486,6 @@ order of reach.
       YouTube's codecs and bitrates; the owner's YouTube shows faults the page does not.
 - [ ] **`browser.py` fails a play whose buffer comes back while shown**: Chromium's `WAYLAND_DEBUG`
       read for a release before the next commit, as wlroots `0005` once allowed.
-- [ ] **A 4K60 desktop streams 60 new pictures a second** (Low, the owner's call 2026-12-18: 40 at
-      4K is acceptable; the stock firmware caps its capture at 1080p, by the owner): the M2 Plus on
-      6.1.172, forced to 3840x2160@60 (`tools/validate/edid-qemu-3840x2160.bin`), Sunshine capturing
-      NV12 at 1920x1080 through the display's writeback, `hevc_vaapi`: 53 to 59 received (0 to 6.8 %
-      of frames lost to the network, not the box: its socket, queue and driver drop 0.03 %), 42.8 to
-      50.1 new pictures a second, while the box's `mpv` drops 12 in 30 s (`stream.py`, 2026-12-18).
-      The writeback is the limit: `research/writeback-capture-rate`'s `wbcopy`, NV12 1920x1080 from
-      the 4K screen, 39.3 to 40.1 captures a second, 15.7 ms a copy, one or two in flight; the whole
-      3840x2160 the same, 40.0, 13.0 ms a copy, so the rate is not bandwidth; 960x540 and 2560x1440
-      are refused. A copy fits one refresh, so the rate may be a commit taking two refreshes, as on
-      the H313 before `0836`, rather than the hardware: labwc's flips during a capture would show
-      it.
 - [ ] **A stream stays live after its output is turned off and on**: on the H313, `wlr-randr` off
       and on before each stream, 17 of 18 live at 23.5 to 35.4 new pictures a second, one at 0.2, no
       commit refused in any (6.18.68 with `0831`). Left: that one stream.
@@ -591,9 +494,6 @@ order of reach.
       loses a SIGTERM sent before its main loop runs, 3 of 20 at 10 to 20 ms after its start (the
       3518D, 2026-12-22); whether that was the M20's case is not shown. Waits on the owner: a BlueZ
       of ours with that fix, or none.
-- [ ] **Panfrost refuses a dma-buf it cannot import**: given a `memfd`, `panfrost_bo_import` gets no
-      GEM handle and dereferences the missing buffer (`pan_bo.c:494`): Sunshine crashed on the H313,
-      where lima returns `EGL_BAD_ALLOC`. A Mesa patch upstream can take.
 - [ ] **A stream from an HDR screen shown right in SDR**: streams are SDR only, as no encoder takes
       10-bit (MPP refuses HEVC Main 10 on the M2 Plus, VA on the M20). labwc 0.20's `<core><hdr>`
       puts a screen in HDR on wlroots 0.20's Vulkan renderer; once a desktop does, its writeback
@@ -609,266 +509,342 @@ order of reach.
       downloaded unverified at configure; reevaluate building it on ours, `ffmpeg9` with `libcbs`.
 - [ ] **wayvnc for using the desk remotely**: Debian's, reachable only through SSH, in
       `docs/sunshine.md` beside Sunshine.
-- [ ] **A frame of more than 64 MB of tile lists on lima**: Mesa's `0008` lets the heap grow to 64
-      MB, and at 3840x2160 a frame of 600 full-screen quads draws, one of 1100 loses its GP job and
-      shows nothing (the M2 Plus, 6.1.172, 2026-12-24). No program seen to need it. Next: the frame
-      split in two jobs where its lists near the limit.
-- [ ] **A program killed with many jobs waiting ends at once on lima**: a test client that never
-      waits for its frames took 11 s to go on 6.1 (the M2 Plus, 2026-12-24), whose kill waits for
-      each queued job's dependencies, and 2 s on 6.18.71 (the M20, 2026-12-25), not looked into;
-      with three frames in flight 0.2 s on both. Both with
-      `drm-lima-end-a-context-s-PP-queue-before-its-GP-queue`. Next: mainline's asynchronous kill of
-      an entity, for 6.1.
 - [ ] **Our lima repairs offered upstream** (Low, sending is the owner's): Mesa `0005`, a render
       target overrunning its buffer, and `0008`, the tile heap up to 64 MB; the kernel's
       `drm-lima-end-a-context-s-PP-queue-before-its-GP-queue`, a PP job run after its GP job was
       killed. Each is written to be sent. Next: rebased on `drm-misc-next` and Mesa's `main`,
       `checkpatch.pl --strict`, then the owner.
+- [ ] **Falkon on WPE dropped if the patched Chromium plays well**: a 1080p video watchable and the
+      desk moving beside it, on `lima` and `panfrost`. Then `falkon`, `qtwpewebkit`, `wpewebkit` and
+      this section go, and the work below with them.
+
+## Findings
+
+- **A small 10-bit 4K60 video plays at its rate**: 160 pixels wide it shows 3 of 60 a second at a
+  quarter of its speed on the 3518D, as a file and by MSE, HEVC (6.1.172, 2026-12-24), and 4 to 5 on
+  the M2 Plus, HEVC and VP9 (2026-12-25). It lies on no plane, so the GPU draws it and the RGA
+  narrows each picture to 8 bits first. Next: where a picture's time goes, the narrowing timed
+  alone.
+- **A 4K60 play on the H313 keeps to AFBC from its start**: in 2 of 5 HEVC plays, each the first
+  after a session's start, single pictures came in NV12 every tenth of a second or so (6.18.70,
+  2026-12-23). The cause is unknown.
+- **A rotated video whole at a change of depth on the H313**: pictures of the earlier part come
+  back, 8 and 10 bits alternating 7 to 9 times for the 5 wanted, and one showed the 8-bit part on
+  its left half, the 10-bit one on its right. On 1080p, 3 of 3 before `afef68b5`, 1 of 3 with it, 2
+  of 3 with `44f737de` on top; on its plane, in 4K too, right (6.18.71, 2026-12-24). Cause unknown.
+  Next: whether a frame is drawn before its new picture is in, as Chromium waits for none: each
+  one's submit, arrival and first showing.
+- **A drawn 4K video on the M20 is with its clock within 2 s**: 7 of 36 starts take longer, up to 5
+  s, filtered or half opaque, none ordinary or turned (6.18.71, 2026-12-24).
+- **A 4K60 video keeps 60 under a page element that changes**: browser.py's `--label`, a text
+  updated each second over the player, holds VP9 4K60 at 55.9 to 57.2 in `overlay`, `fullscreen`,
+  `page` and MSE on the HK1 (6.1.172, 2026-12-17), 3 to 4 dropped a second, where without it they
+  reach 59.6 to 60; a player's controls do the same on a site. Until then `--label` numbers measure
+  the label: its plays are no baseline.
+- **YouTube's script within the CPU**: on the M2 Plus on next2 a 1080p60 play keeps the renderer's
+  main thread at 82 to 87% of a core and its `ServiceWorker` thread at 78 to 88%, the CPU at 2016
+  MHz 96% of the time; to try: an ad blocker. YouTube's TV interface serves this video only at
+  720p30 and takes no quality from a script.
+- **A screen in standby costs the desktop nothing**: each drop and return of the connector costs 1.9
+  s of CPU on the 3518D (6.1.172, 2026-12-22, simulated by forcing it off for 0.5 s), 18 % of a core
+  at one every 10 s; 5.0 s before the small wallpaper. Left: `scale-outputs` about 0.5 s, labwc and
+  waybar 0.35 s each. Next: measured on the M20 with its real sink.
+- **A stream's or a player's first question answered in 10 bits on mainline**: `rkvdec` still names
+  P010 for a surface with no picture yet, so mpv would narrow 10-bit video there.
+- **A 4K60 video on a canvas at more than 3 to 4 pictures a second on the 3518D**: the Mali-450
+  draws the page 5 to 8 times a second with it, HEVC, the canvas 960x540 (6.1.172, 2026-12-24).
+  Next: what a draw costs, the 4K picture read or the canvas's copy.
+- **Chromium's page kept when its decoder starts anew**: one page crashed as HEVC 4K60 went from
+  linear to AFBC in mid-play (the H313, 2026-12-22, a throwaway VA driver), not again in 25 more by
+  hand nor in the 60 plays of `browser.py` after. Closed by a week of use without it.
+- **mpv's `--vo=gpu` on the H313 without a GPU fault**: linear HEVC 4K60, Panfrost logged
+  `TRANSLATION_FAULT_3`, then `js fault, JOB_BUS_FAULT`, once in one play (6.18.70, 2026-12-22), and
+  twice earlier that day, untied to a play. None in the AFBC plays on the plane, which is what mpv
+  does by default.
+- **mpv plays `--hwdec=rkmpp` in the desktop**: on the 3518D, 6.1.172 (2026-12-25), it gives up with
+  `vaExportSurfaceHandle() failed`, no video: `vo_dmabuf_wayland` asks the VA driver for a picture
+  `rkmppdec` made. No setting of ours uses it, VA-API plays the same clips. Next: the output's
+  choice between VA-API and DRM PRIME by the picture's own type.
+- **Chromium's first 4K play after a boot on 6.12**: one HEVC or VP9 play about 40 s after a boot of
+  a test 6.12.69 on the M2 Plus decoded nothing, six repeats and 42 other plays fine (2026-12-23).
+- **A 4K60 video in a small window at 60 on the M2 Plus**: past the plane's 8× down it is drawn by
+  the GPU, at 47 to 58 of 60 a second at 318 and 320 px (6.1.172, 2026-12-22).
+- **labwc answers a window wholly under its own video when the GPU draws that video**: it does so
+  only while the video is on a plane; else 5 of 5 commits go unanswered (the M20, 2026-12-24).
+- **Chromium answers a frame before the next one's flip**: `WaylandFrameManager` acknowledges a
+  frame once the one before has its buffer released, so not before a flip, and two frames in flight
+  leave about one refresh of slack (`MaybeProcessSubmittedFrames`, 156.0.8078.159). Not the M2
+  Plus's limit on YouTube; to check on the H313.
+- **An EDID override's reset gives the screen its own EDID back**: on the M2 Plus on next2 the
+  connector once kept no EDID after `reset` (2026-12-06), ran 1024x768 under a 2256x1504 desktop,
+  and stayed dark. Not reproduced in four sequences on 7.3.8 (2026-12-08); only a test sets an
+  override.
+- **A 720p30 call shows each picture it decodes on the RK3528**: Chromium decodes 29.7 to 30.2 a
+  second on the M2 Plus and shows 28.8 in the median, 23.9 at worst, so `browser.py`'s call fails in
+  16 of 42 at its mark of 28.5; on the 3518D 28.0 and 24.3, 15 of 18 (2026-12-25). Not Chromium's or
+  labwc's patches: by turns with those of a day before it fails as often. Nor the GPU's clock or a
+  full thread (2026-12-10). Pictures come in bursts, two in one frame of the screen, is the
+  suspicion. Next: their times at the decoder and at the page, in one call.
+- **A 4K60 desktop streams 60 new pictures a second** (Low, the owner's call 2026-12-18: 40 at 4K is
+  acceptable; the stock firmware caps its capture at 1080p, by the owner): the M2 Plus on 6.1.172,
+  forced to 3840x2160@60 (`tools/validate/edid-qemu-3840x2160.bin`), Sunshine capturing NV12 at
+  1920x1080 through the display's writeback, `hevc_vaapi`: 53 to 59 received (0 to 6.8 % of frames
+  lost to the network, not the box: its socket, queue and driver drop 0.03 %), 42.8 to 50.1 new
+  pictures a second, while the box's `mpv` drops 12 in 30 s (`stream.py`, 2026-12-18). The writeback
+  is the limit: `research/writeback-capture-rate`'s `wbcopy`, NV12 1920x1080 from the 4K screen,
+  39.3 to 40.1 captures a second, 15.7 ms a copy, one or two in flight; the whole 3840x2160 the
+  same, 40.0, 13.0 ms a copy, so the rate is not bandwidth; 960x540 and 2560x1440 are refused. A
+  copy fits one refresh, so the rate may be a commit taking two refreshes, as on the H313 before
+  `0836`, rather than the hardware: labwc's flips during a capture would show it.
+- **Panfrost refuses a dma-buf it cannot import**: given a `memfd`, `panfrost_bo_import` gets no GEM
+  handle and dereferences the missing buffer (`pan_bo.c:494`): Sunshine crashed on the H313, where
+  lima returns `EGL_BAD_ALLOC`. A Mesa patch upstream can take.
+- **A frame of more than 64 MB of tile lists on lima**: Mesa's `0008` lets the heap grow to 64 MB,
+  and at 3840x2160 a frame of 600 full-screen quads draws, one of 1100 loses its GP job and shows
+  nothing (the M2 Plus, 6.1.172, 2026-12-24). No program seen to need it. Next: the frame split in
+  two jobs where its lists near the limit.
+- **A program killed with many jobs waiting ends at once on lima**: a test client that never waits
+  for its frames took 11 s to go on 6.1 (the M2 Plus, 2026-12-24), whose kill waits for each queued
+  job's dependencies, and 2 s on 6.18.71 (the M20, 2026-12-25), not looked into; with three frames
+  in flight 0.2 s on both. Both with `drm-lima-end-a-context-s-PP-queue-before-its-GP-queue`. Next:
+  mainline's asynchronous kill of an entity, for 6.1.
 
 ## Falkon on WPE WebKit
 
 Falkon on WPE WebKit through `qtwpewebkit` is a browser that draws on a GLES 2 GPU, `lima`'s, where
 Firefox and Debian's own Chromium paint on the CPU. Chromium, patched, has taken its place on the
 desk, so no gap here ranks above Medium. All of this section is to consider, by the owner's word of
-2026-12-25: nothing is worked on, nothing is dropped. What it still lacks:
+2026-12-25: nothing is worked on, nothing is dropped, so its gaps are findings, not open work. What
+it still lacks:
 
 ### Falkon, medium
 
-- [ ] **Falkon on WPE dropped if the patched Chromium plays well**: a 1080p video watchable and the
-      desk moving beside it, on `lima` and `panfrost`. Then `falkon`, `qtwpewebkit`, `wpewebkit` and
-      this section go, and the work below with them.
-- [ ] **Hardware decoding in Falkon on every family, for every codec a site sends**: H.264, HEVC and
-      VP9, as a file and through Media Source Extensions as video sites stream it.
-      `tools/validate/browser.py` plays each clip both ways and names the decoder WebKit made. The
-      M20, first run, files only: all nine clips decoded on the engine, presented at 0.63 to 0.90 of
-      their rate at 1080p60, under 1 fps at 4K60. The H313 and the M2 Plus are still to run.
-- [ ] **Falkon showing what it decodes on the H313**: H.264 1080p60 as a file decodes 34 frames a
-      second and shows 12, where Chromium shows every frame at 1.00x; WPE's MiniBrowser never
-      reports. On 18 November, with WPE 2.54.3: VP9 1080p60 as a file decodes 49 a second and shows
-      0.1.
-- [ ] **WebKit picking `tvb-va-driver`'s decoders**: on the M20 it takes GStreamer's stateful
-      `v4l2vp9dec`, ranked as `vavp9dec`, which stalls; the driver's profile demotes only the
-      stateless `v4l2sl*` ones. On 18 November, through GStreamer's V4L2 decoders: H.264 presents
-      nothing, HEVC as a file fails with "Could not read from resource", and only VP9 1080p plays,
-      0.88x as a file, 0.76x through MSE.
-- [ ] **YouTube at 2160p60 for a whole video**: on the M2 Plus, chosen in the player's menu, it
-      plays VP9 3840x2160@60 (itag 315) through `vavp9dec`, the web process at 38% of a core, then
-      after about a minute stops with "Something went wrong" and an empty buffer while the box
-      downloads at 178 Mbit/s. On the H313, with Panfrost's alignment fixed, Falkon decodes and gets
-      the same cut-off (403s on itag 18) while Chromium plays the same video two minutes through.
-      Not the user agent: a genuine Chrome one played once and was cut off the next run, as was
-      WebKit's own Chrome quirk. Tallied on 19 November, eight runs a box: a run plays its three
-      minutes or stops about 33 seconds after play, half and half, AdBlock on (5 of 8) or off (4 of
-      8), with the 403s on itag 18 in full plays and stopped ones alike. In a stopped run the page
-      itself closes its MediaSource, no WebKit or GStreamer error before it: YouTube's script ends
-      it, at the same point each time, as a check it makes of the viewer would. Untried: a person's
-      session on a screen, which a headless one with a synthetic click may not pass for.
-- [ ] **YouTube playing in Falkon, every time and on every family**: on 19 November it plays on the
-      M2 Plus, VP9 through `vavp9dec` across six size switches, played by the check's click
-      (`wlrctl`) with the page's console on (`FALKON_ENABLE_JS_OUTPUT`). Earlier runs there and on
-      the H313 ended in "Something went wrong" after a 403 on the player's fallback stream (itag
-      18); on the H313 the page also takes a minute, its web process at 160% of a core. On the H313
-      `vavp9dec` decodes, but Panfrost rejects its pictures ("unsupported offset or stride
-      alignment") at YouTube's small sizes, and the player gives up.
-- [ ] **YouTube on the M20**: its VP9 through MSE stops after a few frames on `v4l2vp9dec`; with the
-      V4L2 decoders demoted, WebKit makes no decoder at all. Meson's VP9 hands a picture over a
-      packet late. And the box has 2 GB with 512 MB of CMA: Falkon and its web process swap. On 18
-      November the video never starts: 0:00 after the play key, the web process at 80% of a core. On
-      19 November, clicked: `v4l2vp9dec` decodes (2639 interrupts in two minutes), then its CAPTURE
-      pool fails to allocate at the player's size switch, with CMA 390 of 512 MB free and nothing in
-      the kernel log; the player shows "Something went wrong".
-- [ ] **YouTube above 480p on `rk35xx`**: its player switches VP9 size mid-stream, which MPP fails;
-      the player stops with an error.
-- [ ] **VP9 4K60 at its rate on `rk35xx`**: 44 fps presented with the sandbox on.
-- [ ] **4K30 on `sunxi-h616`**: VP9 and HEVC stall at about 2 fps where `gst-launch` keeps up; 4K24
-      plays. On 18 November Falkon plays H.264, HEVC and VP9 4K at 0 to 0.3x on the H313, files and
-      MSE, where Chromium plays 4K30 at 0.9 to 1.0x. On 19 November GStreamer alone keeps up at 4K30
-      there: VA into DMABuf decodes HEVC at 66, VP9 at 69 and H.264 at 41 frames a second, and into
-      `glimagesink` HEVC presents 37 and VP9 56, into `waylandsink` 51 and 53. So the decoder,
-      Panfrost's import and the display keep 4K; the stall is in WebKit's or `qtwpewebkit`'s
-      presentation, holding pictures the decoder then waits for. Falkon's own HEVC 4K30 there runs
-      0.28x, 0.54x and 0.84x from one run to the next, and Chromium's 0.75x to 1.00x, with
-      `avahi-daemon` at a fifth of the box in one: a 4K verdict wants repeated runs on a quiet box.
-      With AdBlock's cache warm, three runs: HEVC 4K30 as a file 0.41x, 0.15x, 0.15x, through MSE
-      0.77x, 0.82x, 0.72x (Chromium's file 1.00x, MSE 0.74x to 0.78x). The file player pauses for
-      buffering again and again ("Pausing stream for buffering"), on a clip of 30 Mbit/s that HEVC
-      1080p60 has too and plays: WebKit's HTTP source, which hands its data over on the web
-      process's main thread, falling behind at 4K, is the suspect. It was its download's pause: 2%
-      of the clip, resumed at 80 ms of media. With `0009` (no pause below 32 MiB) HEVC and VP9 4K30
-      files play at 1.00x there, twice over. H.264 4K30 plays at 0 to 0.35x, 12.6 decoded a second,
-      where GStreamer alone presents it at 33 (`glimagesink`) and 34 (`waylandsink`): the Cedrus
-      engine's own edge, H.264 4K at 30 being the H616's stated limit, with WebKit's cost on top.
-- [ ] **A camera in a call**: with `vivid` on the M20 as a camera (1280x720, GStreamer captures it),
-      WebKit lists no device: its web process enumerates inside the sandbox, which binds
-      `/dev/video*` but not `/sys/class` or `/run/udev`, so GStreamer's V4L2 provider finds none.
-      WebKit expects cameras through the camera portal and PipeWire, which the test's session does
-      not run: `browser.py`'s `call-camera` to run in a session with PipeWire and the portal.
-- [ ] **A canvas captured at 30 frames a second in WebKit**: a 720p30 call from a canvas sends 15 to
-      19 frames a second on the H313 and the M2 Plus, in Falkon and MiniBrowser alike, where
-      Chromium sends 29 on the H313. Every frame captured is encoded, and the encoder makes 53 a
-      second. The capture is the cap: WebKit reads the whole canvas back on the main thread, 14 ms
-      at 720p, in a zero-delay timer that waits behind the page's own rendering, so it runs about 19
-      times a second while the page paints 54. A camera's frames come through GStreamer and miss it;
-      untried without a camera.
-- [ ] **A page's screen wake lock**: `navigator.wakeLock.request("screen")` is refused with
-      `NotAllowedError` (seen in Speedometer), so a video site cannot keep the screen from blanking
-      while it plays; QtWebEngine grants it, and `swayidle` would need the inhibit passed on.
-- [ ] **Printing**, built on nested event loops WebKit's API does not run.
+- **Hardware decoding in Falkon on every family, for every codec a site sends**: H.264, HEVC and
+  VP9, as a file and through Media Source Extensions as video sites stream it.
+  `tools/validate/browser.py` plays each clip both ways and names the decoder WebKit made. The M20,
+  first run, files only: all nine clips decoded on the engine, presented at 0.63 to 0.90 of their
+  rate at 1080p60, under 1 fps at 4K60. The H313 and the M2 Plus are still to run.
+- **Falkon showing what it decodes on the H313**: H.264 1080p60 as a file decodes 34 frames a second
+  and shows 12, where Chromium shows every frame at 1.00x; WPE's MiniBrowser never reports. On 18
+  November, with WPE 2.54.3: VP9 1080p60 as a file decodes 49 a second and shows 0.1.
+- **WebKit picking `tvb-va-driver`'s decoders**: on the M20 it takes GStreamer's stateful
+  `v4l2vp9dec`, ranked as `vavp9dec`, which stalls; the driver's profile demotes only the stateless
+  `v4l2sl*` ones. On 18 November, through GStreamer's V4L2 decoders: H.264 presents nothing, HEVC as
+  a file fails with "Could not read from resource", and only VP9 1080p plays, 0.88x as a file, 0.76x
+  through MSE.
+- **YouTube at 2160p60 for a whole video**: on the M2 Plus, chosen in the player's menu, it plays
+  VP9 3840x2160@60 (itag 315) through `vavp9dec`, the web process at 38% of a core, then after about
+  a minute stops with "Something went wrong" and an empty buffer while the box downloads at 178
+  Mbit/s. On the H313, with Panfrost's alignment fixed, Falkon decodes and gets the same cut-off
+  (403s on itag 18) while Chromium plays the same video two minutes through. Not the user agent: a
+  genuine Chrome one played once and was cut off the next run, as was WebKit's own Chrome quirk.
+  Tallied on 19 November, eight runs a box: a run plays its three minutes or stops about 33 seconds
+  after play, half and half, AdBlock on (5 of 8) or off (4 of 8), with the 403s on itag 18 in full
+  plays and stopped ones alike. In a stopped run the page itself closes its MediaSource, no WebKit
+  or GStreamer error before it: YouTube's script ends it, at the same point each time, as a check it
+  makes of the viewer would. Untried: a person's session on a screen, which a headless one with a
+  synthetic click may not pass for.
+- **YouTube playing in Falkon, every time and on every family**: on 19 November it plays on the M2
+  Plus, VP9 through `vavp9dec` across six size switches, played by the check's click (`wlrctl`) with
+  the page's console on (`FALKON_ENABLE_JS_OUTPUT`). Earlier runs there and on the H313 ended in
+  "Something went wrong" after a 403 on the player's fallback stream (itag 18); on the H313 the page
+  also takes a minute, its web process at 160% of a core. On the H313 `vavp9dec` decodes, but
+  Panfrost rejects its pictures ("unsupported offset or stride alignment") at YouTube's small sizes,
+  and the player gives up.
+- **YouTube on the M20**: its VP9 through MSE stops after a few frames on `v4l2vp9dec`; with the
+  V4L2 decoders demoted, WebKit makes no decoder at all. Meson's VP9 hands a picture over a packet
+  late. And the box has 2 GB with 512 MB of CMA: Falkon and its web process swap. On 18 November the
+  video never starts: 0:00 after the play key, the web process at 80% of a core. On 19 November,
+  clicked: `v4l2vp9dec` decodes (2639 interrupts in two minutes), then its CAPTURE pool fails to
+  allocate at the player's size switch, with CMA 390 of 512 MB free and nothing in the kernel log;
+  the player shows "Something went wrong".
+- **YouTube above 480p on `rk35xx`**: its player switches VP9 size mid-stream, which MPP fails; the
+  player stops with an error.
+- **VP9 4K60 at its rate on `rk35xx`**: 44 fps presented with the sandbox on.
+- **4K30 on `sunxi-h616`**: VP9 and HEVC stall at about 2 fps where `gst-launch` keeps up; 4K24
+  plays. On 18 November Falkon plays H.264, HEVC and VP9 4K at 0 to 0.3x on the H313, files and MSE,
+  where Chromium plays 4K30 at 0.9 to 1.0x. On 19 November GStreamer alone keeps up at 4K30 there:
+  VA into DMABuf decodes HEVC at 66, VP9 at 69 and H.264 at 41 frames a second, and into
+  `glimagesink` HEVC presents 37 and VP9 56, into `waylandsink` 51 and 53. So the decoder,
+  Panfrost's import and the display keep 4K; the stall is in WebKit's or `qtwpewebkit`'s
+  presentation, holding pictures the decoder then waits for. Falkon's own HEVC 4K30 there runs
+  0.28x, 0.54x and 0.84x from one run to the next, and Chromium's 0.75x to 1.00x, with
+  `avahi-daemon` at a fifth of the box in one: a 4K verdict wants repeated runs on a quiet box. With
+  AdBlock's cache warm, three runs: HEVC 4K30 as a file 0.41x, 0.15x, 0.15x, through MSE 0.77x,
+  0.82x, 0.72x (Chromium's file 1.00x, MSE 0.74x to 0.78x). The file player pauses for buffering
+  again and again ("Pausing stream for buffering"), on a clip of 30 Mbit/s that HEVC 1080p60 has too
+  and plays: WebKit's HTTP source, which hands its data over on the web process's main thread,
+  falling behind at 4K, is the suspect. It was its download's pause: 2% of the clip, resumed at 80
+  ms of media. With `0009` (no pause below 32 MiB) HEVC and VP9 4K30 files play at 1.00x there,
+  twice over. H.264 4K30 plays at 0 to 0.35x, 12.6 decoded a second, where GStreamer alone presents
+  it at 33 (`glimagesink`) and 34 (`waylandsink`): the Cedrus engine's own edge, H.264 4K at 30
+  being the H616's stated limit, with WebKit's cost on top.
+- **A camera in a call**: with `vivid` on the M20 as a camera (1280x720, GStreamer captures it),
+  WebKit lists no device: its web process enumerates inside the sandbox, which binds `/dev/video*`
+  but not `/sys/class` or `/run/udev`, so GStreamer's V4L2 provider finds none. WebKit expects
+  cameras through the camera portal and PipeWire, which the test's session does not run:
+  `browser.py`'s `call-camera` to run in a session with PipeWire and the portal.
+- **A canvas captured at 30 frames a second in WebKit**: a 720p30 call from a canvas sends 15 to 19
+  frames a second on the H313 and the M2 Plus, in Falkon and MiniBrowser alike, where Chromium sends
+  29 on the H313. Every frame captured is encoded, and the encoder makes 53 a second. The capture is
+  the cap: WebKit reads the whole canvas back on the main thread, 14 ms at 720p, in a zero-delay
+  timer that waits behind the page's own rendering, so it runs about 19 times a second while the
+  page paints 54. A camera's frames come through GStreamer and miss it; untried without a camera.
+- **A page's screen wake lock**: `navigator.wakeLock.request("screen")` is refused with
+  `NotAllowedError` (seen in Speedometer), so a video site cannot keep the screen from blanking
+  while it plays; QtWebEngine grants it, and `swayidle` would need the inhibit passed on.
+- **Printing**, built on nested event loops WebKit's API does not run.
 
 ### Falkon, low
 
-- [ ] **Hardware video in WebKit on `rk35xx`'s vendor kernel**: its sandbox hides `/dev/mpp_service`
-      and the device tree that MPP reads, so `cog` decodes in software.
-- [ ] **Falkon's first window sooner**: 10 s.
-- [ ] **Falkon on WPE as the desk's `falkon`**: Debian's, on Qt WebEngine, draws on Lima yet decodes
-      video on the CPU.
-- [ ] **A file that sometimes shows nothing**: Falkon played HEVC 1080p60 at 0 frames once on the M2
-      Plus, where every other H.264 and HEVC file plays at 1.00x at 1080p and 4K, and VP9 1080p60 at
-      0 once on the H313, 0.92x the next run.
-- [ ] **Falkon losing its compositor on the M20**: an HEVC 1080p60 MSE play on 20 November ended
-      "Error reading events from display: Broken pipe", the file play before it fine. Once; watch
-      whether it repeats, and what labwc logged.
-- [ ] **The check's file numbers that do not add up**: VP9 4K60 as a file on the H313 reported a
-      media rate of 1.04x to 1.14x from 16 to 40 pictures decoded a second, and H.264 1080p60
-      "failed" at 54 fps shown with 60 decoded and the clock at 1.00x. Find what
-      `requestVideoFrameCallback` counts on WebKit's file player, and judge a play on the clock and
-      the frames decoded and shown together.
-- [ ] **YouTube's first minute at full quality**: the page's start-up load holds its bandwidth
-      estimate near 1 Mbit/s for about 70 s, then 25 to 35.
-- [ ] **Every clip at its rate**: 1080p60 and 4K presented at 91 to 93% of the clip's rate on the M2
-      Plus, at 30 fps as at 60.
-- [ ] **The media download's floor found, not fixed at 32 MiB**: WebKit pauses a file's download at
-      2% of its size and resumes below 1%, which for a small 4K file left the decoder starving on
-      the H313; `0009` sets a floor of 32 MiB under both. Fixed bytes are wrong at both ends: a
-      high-bitrate stream can drain 32 MiB in seconds, a low one holds minutes. Find it instead:
-      from the stream's bitrate (its size over its duration, or the demuxer's), keep some seconds of
-      media ahead, bounded by the box's memory; then send that, not the constant, upstream.
-- [ ] **Chromium's time on the same box, as the target**: YouTube cold and warm in Debian's Chromium
-      or in Falkon on QtWebEngine, so the gap to V8 is a number, and how much of it its code cache
-      closes.
-- [ ] **A bytecode cache for a page's scripts**: V8 keeps a script's compiled bytecode with the HTTP
-      cache from about its second load, so a warm start skips most parsing and compiling; JSC
-      compiles every script anew each visit. It has the machinery (Apple's `JSScript` caches
-      bytecode), not the plumbing into the network cache. Parsing and bytecode generation were about
-      a seventh of the main thread's time on YouTube's boot.
-- [ ] **A script parsed off the main thread**: V8 streams a large script's parse and compile to
-      other cores as it downloads; JSC parses on the main thread once it has it all.
-- [ ] **WebKit built with profile-guided and link-time optimization**: an instrumented build run on
-      YouTube and other heavy sites on a box, then a rebuild with the profile, as browsers ship;
-      worth perhaps a tenth to a fifth on the engine's own code: parser, runtime, DOM, style.
-- [ ] **YouTube kept resident**: a page already booted, throttled in the background, opens at once;
-      a preload at idle after login would hide even the first boot. Costs a few hundred MB of the 4
-      GB and a design for where the page lives.
-- [ ] **The ad-blocker's generic hiding at its cost**: EasyList's 13,636 `##selector` rules become
-      `css-display-none` on every page and frame, one stylesheet each style recalculation checks;
-      Speedometer 3.1 on the M2 Plus scores 0.72 with it and 0.79 without, plain WebKit 0.82. To
-      choose: drop generic hiding (network and site rules stay), or apply only the selectors whose
-      classes and ids the page has, as uBlock Origin does.
-- [ ] **Inspect Element at the clicked node**: Falkon's panel holds WebKit's own Web Inspector,
-      Safari's: `setInspectedPage` shows it in the devtools page's view
-      (`webkit_web_view_toggle_inspector`, the view WebKit makes taken into a `WebWidget`), tested
-      against QtWebEngine and seen in Falkon on the H313 (Ctrl+Shift+I). Inspect Element opens the
-      panel; selecting the clicked node has no call in WebKit's API.
-- [ ] **Chrome extensions**: WPE 2.54's API reads an extension's manifest, permissions and icons
-      only; running one needs WebKit's extension controller in its GLib API.
-- [ ] **Downloads paused and resumed, and Save Page's complete HTML**: WebKit's downloads do
-      neither, and it saves a page as MHTML only.
-- [ ] **Speed-dial thumbnails**, rendered through QtWebEngineQuick's QML today.
-- [ ] **PyFalkon's plugins**, bound to PySide's WebEngine types.
-- [ ] **A page frame on screen without a copy of its own**: `WebWidget` is a `QOpenGLWidget`, so
-      each frame WebKit composited is drawn again into the widget's framebuffer, and Qt composes
-      that into the window: a full-size pass on the GPU per frame that MiniBrowser does not make.
-      WPE keeps each buffer's EGLImage (`WPEBufferDMABuf.cpp`); only the texture is rebound per
-      frame.
-- [ ] **AFBC for the page's buffers**: `qtwpewebkit` offers WebKit no formats or modifiers, so its
-      buffers are linear; on Panfrost, AFBC would cut the bandwidth of each pass after.
-- [ ] **Video on its own plane**: decoded pictures go through `glupload` and `glcolorconvert` (NV12
-      to RGBA), WebKit's compositing, `qtwpewebkit`'s pass and the compositor's; WPE's hole-punch
-      would put them on a display plane and spare every pass. In progress: `tvbvideoplanesink` hands
-      the decoder's dma-buf to a subsurface under the page, labwc puts it on a plane; 4K60 at 48 to
-      55 fps on the M2 Plus, and about one start in five freezes the video.
-- [ ] **Video in AFBC on its plane**: `tvb-va-driver` can offer each decoder's own AFBC
-      (`research/va-driver/afbc-detect.patch`), but GStreamer's `va` offers downstream only the
-      linear modifier a plain surface exports (`sys/va/gstvacaps.c`); then `tvbvideoplanesink`
-      taking `DMA_DRM` caps with it, and labwc putting it on the one plane that reads it (Cluster0
-      on the RK3528). Less memory traffic at 4K60;
-- [ ] **A texture per page buffer**: `WebWidget::paintGL` binds each frame's EGLImage to its one
-      texture with `glEGLImageTargetTexture2DOES`; WPE keeps the EGLImage per buffer already, so a
-      texture per buffer would leave nothing to rebind.
-- [ ] **A scheme handler's reply read as it arrives**: `QWebEngineUrlRequestJob::reply()` reads its
-      device once with `readAll()`; QtWebEngine reads as data comes, so a `QNetworkReply`, a process
-      or a pipe not yet complete is cut short. Hand WebKit a stream fed by the device's `readyRead`
-      instead.
-- [ ] **A redirected main frame told on plain HTTP**: without fetch metadata a request is the main
-      frame when its URL is the page's, which a redirect's target is not yet; a block on it then
-      neither shows as the main frame's nor fails the load. Tell it by the navigation in flight.
-- [ ] **The faster colour conversion, per board**: WebKit's GL sink turns each NV12 picture into an
-      RGBA texture on the GPU (`glupload`, `glcolorconvert`); `WEBKIT_GST_DISABLE_GL_SINK=1` gives
-      its fallback sink, `videoconvert` on the CPU with ORC's NEON. A weak GPU (Mali-450 on the M20)
-      may lose to NEON, if the decoder's buffers are cached. Measure both on each board, 1080p60 and
-      4K60, file and MSE, and set the faster in the session's environment. The CPU's cost is the
-      read: fuseamp's NEON pass over Cedrus's uncached CAPTURE on the H313 takes 127 ms a 1080p
-      picture, so the CPU path needs the decoder's buffers cacheable (its FFmpeg `0036`, `0037`; for
-      WebKit, `tvb-va-driver`'s), and then a NEON NV12-to-RGB loop of its own if `videoconvert` is
-      short. On the GPU, one full-frame pass is dear: fuseamp's measures 11.8 ms a 1080p picture on
-      the H313's Mali-G31, 17.8 ms on the M20's Mali-450, so at 4K a second pass alone outruns a 60
-      Hz frame. First find whether WebKit's `glcolorconvert` converts or passes NV12 through to its
-      compositor's YUV shader; if it converts, fold the conversion into the compositor's draw, each
-      plane imported as its own image (fuseamp's `GpuPictures.cpp`: luma and chroma at their own
-      offsets and pitches in bytes, YUV to RGB in the shader), one pass. H313, 20 November, MSE: the
-      GL sink shows 56.4 of 57.5 decoded at H.264 1080p60 and 47.2 of 60 at VP9 4K60; `videoconvert`
-      13.1 and 0.6, its reads of the uncached CAPTURE: the H313 keeps the GPU.
-- [ ] **AdBlock's first compile off the critical path**: on a profile without its cache, WebKit
-      compiles Falkon's filter lists into content rules on one core for 40 seconds on the H313, from
-      about 25 seconds after start (`ListStore Queue`); cached after, in
-      `~/.cache/falkon/qtwpewebkit-content-filters`. Every list update pays it again.
-      `qtwpewebkit`'s conversion now writes its JSON directly instead of through Qt's JSON objects:
-      EasyList, 77,464 rules, in 2.4 s instead of 9.2 s on the M20, the same rules; WebKit's own
-      compile after it remains.
-- [ ] **AdBlock compiled per subscription, kept until it changes**: `qtwpewebkit` hashes all of
-      Falkon's lists into one identifier and keeps only the latest compiled list, so any change, a
-      custom rule even, recompiles EasyList's 77,000 rules, and a profile that applies its small
-      lists before EasyList arrives deletes EasyList's compiled list. One compiled list per
-      subscription, each kept until its text changes, compiles only what changed.
-- [ ] **Shorter patterns for WebKit's content-rule compile**: every `||` rule starts with
-      `^[a-z][a-z0-9+.-]*://([^/]*\.)?`, and `^` becomes a character class; WebKit builds its state
-      machines from these, about 40 s of a core for EasyList on the H313. Measure the compile with
-      simpler equivalent prefixes, as Safari's converters write them, before changing any.
-- [ ] **A console message's line**: `javaScriptConsoleMessage` gets a page's messages with
-      QtWebEngine's levels and texts, through the web process's `console-message-sent`, but line 0:
-      without an inspector attached WebKit finds no caller frame for `console.log`. An
-      off-the-record profile's page sends none, by WebKit's design.
-- [ ] **Falkon rebuilt when `qtwpewebkit`'s ABI changes**: a member added to `QWebEnginePage` left
-      the Falkon built before it unable to start against the new library, at the same `0.1.0`. Until
-      1.0, Falkon needs an exact `libqtwpewebkit0` and a rebuild with it.
-- [ ] **A stable ABI on QtWebEngine's Qt 6 API, as 1.0**: each public class's state behind a
-      d-pointer, as Qt keeps it, so a fix never changes a class's size; soname 1 frozen, and the
-      tests checking the exported symbols and class sizes against it.
-- [ ] **Packages**: `packages/desktop/qtwpewebkit` and `packages/desktop/falkon` build
-      `libqtwpewebkit0`, `libqtwpewebkit-dev` and Falkon as Debian's `falkon` on them; shipped once
-      YouTube plays on every family, before the desktop that recommends Falkon.
-- [ ] **`patches/wpewebkit` upstream, first of all**: each one carried is a WebKit build ours to
-      keep; the recipe retires with the last. `0001` and `0003` to `0009`, so it retires once Debian
-      ships them; `0002` is WebKit 2.56's already. Each first checked against WebKit's main branch,
-      then sent as a bug with a layout or API test. Likely taken: `0001` (MPP's devices bound as the
-      sandbox binds `/dev/mali`), `0005` and `0006` (they tighten security), `0007` and `0008` (one
-      window per user activation, as the spec and Chromium). A new API needs its use: `0004`.
-      Doubtful: `0003`, a script's DOM node as an empty object, QtWebEngine's behaviour rather than
-      a bug. `0009` goes as a bug report, its fix the floor found from the stream (above), not 32
-      MiB. Falkon's own (`patches/falkon`: the `FALKON_WPE` build switch, AdBlock through content
-      blockers) go to KDE next, so Debian's Falkon builds on qtwpewebkit without ours. Against
-      WebKit's main, 20 November 2026: `0009` is fixed upstream another way, pause at 20 MiB and
-      resume at 2 MiB (bug 322499, PR 72408): drop ours, backport it, check the H313's 4K. `0008` is
-      half fixed by PR 75999 (a forced gesture no longer revokes the user's): backport it, then see
-      whether ours is still needed. `0001` goes as a follow-up to bug 311007 (V4L2 in the sandbox),
-      rebased. `0004` as "is-popup too late in create", after bug 325290, with a `TestUIClient.cpp`
-      test. `0007` with a layout test on bug 248767. `0003`, `0005`, `0006` reverse upstream choices
-      (JS handles; bug 271345; Apple's reverted CORS enforcement): opt-in API, or kept in
-      qtwpewebkit instead.
-- [ ] **Falkon on Qt WebEngine against Chromium on the M2 Plus**: frames shown and decoder, file and
-      MSE, with Qt WebEngine's VA-API on and off.
-- [ ] **Debian's Falkon on Qt WebEngine decoding through our VA driver**: its Qt WebEngine 6.8.2 is
-      built without VA-API, so only a rebuild of `qt6-webengine` with it brings the driver in.
+- **Hardware video in WebKit on `rk35xx`'s vendor kernel**: its sandbox hides `/dev/mpp_service` and
+  the device tree that MPP reads, so `cog` decodes in software.
+- **Falkon's first window sooner**: 10 s.
+- **Falkon on WPE as the desk's `falkon`**: Debian's, on Qt WebEngine, draws on Lima yet decodes
+  video on the CPU.
+- **A file that sometimes shows nothing**: Falkon played HEVC 1080p60 at 0 frames once on the M2
+  Plus, where every other H.264 and HEVC file plays at 1.00x at 1080p and 4K, and VP9 1080p60 at 0
+  once on the H313, 0.92x the next run.
+- **Falkon losing its compositor on the M20**: an HEVC 1080p60 MSE play on 20 November ended "Error
+  reading events from display: Broken pipe", the file play before it fine. Once; watch whether it
+  repeats, and what labwc logged.
+- **The check's file numbers that do not add up**: VP9 4K60 as a file on the H313 reported a media
+  rate of 1.04x to 1.14x from 16 to 40 pictures decoded a second, and H.264 1080p60 "failed" at 54
+  fps shown with 60 decoded and the clock at 1.00x. Find what `requestVideoFrameCallback` counts on
+  WebKit's file player, and judge a play on the clock and the frames decoded and shown together.
+- **YouTube's first minute at full quality**: the page's start-up load holds its bandwidth estimate
+  near 1 Mbit/s for about 70 s, then 25 to 35.
+- **Every clip at its rate**: 1080p60 and 4K presented at 91 to 93% of the clip's rate on the M2
+  Plus, at 30 fps as at 60.
+- **The media download's floor found, not fixed at 32 MiB**: WebKit pauses a file's download at 2%
+  of its size and resumes below 1%, which for a small 4K file left the decoder starving on the H313;
+  `0009` sets a floor of 32 MiB under both. Fixed bytes are wrong at both ends: a high-bitrate
+  stream can drain 32 MiB in seconds, a low one holds minutes. Find it instead: from the stream's
+  bitrate (its size over its duration, or the demuxer's), keep some seconds of media ahead, bounded
+  by the box's memory; then send that, not the constant, upstream.
+- **Chromium's time on the same box, as the target**: YouTube cold and warm in Debian's Chromium or
+  in Falkon on QtWebEngine, so the gap to V8 is a number, and how much of it its code cache closes.
+- **A bytecode cache for a page's scripts**: V8 keeps a script's compiled bytecode with the HTTP
+  cache from about its second load, so a warm start skips most parsing and compiling; JSC compiles
+  every script anew each visit. It has the machinery (Apple's `JSScript` caches bytecode), not the
+  plumbing into the network cache. Parsing and bytecode generation were about a seventh of the main
+  thread's time on YouTube's boot.
+- **A script parsed off the main thread**: V8 streams a large script's parse and compile to other
+  cores as it downloads; JSC parses on the main thread once it has it all.
+- **WebKit built with profile-guided and link-time optimization**: an instrumented build run on
+  YouTube and other heavy sites on a box, then a rebuild with the profile, as browsers ship; worth
+  perhaps a tenth to a fifth on the engine's own code: parser, runtime, DOM, style.
+- **YouTube kept resident**: a page already booted, throttled in the background, opens at once; a
+  preload at idle after login would hide even the first boot. Costs a few hundred MB of the 4 GB and
+  a design for where the page lives.
+- **The ad-blocker's generic hiding at its cost**: EasyList's 13,636 `##selector` rules become
+  `css-display-none` on every page and frame, one stylesheet each style recalculation checks;
+  Speedometer 3.1 on the M2 Plus scores 0.72 with it and 0.79 without, plain WebKit 0.82. To choose:
+  drop generic hiding (network and site rules stay), or apply only the selectors whose classes and
+  ids the page has, as uBlock Origin does.
+- **Inspect Element at the clicked node**: Falkon's panel holds WebKit's own Web Inspector,
+  Safari's: `setInspectedPage` shows it in the devtools page's view
+  (`webkit_web_view_toggle_inspector`, the view WebKit makes taken into a `WebWidget`), tested
+  against QtWebEngine and seen in Falkon on the H313 (Ctrl+Shift+I). Inspect Element opens the
+  panel; selecting the clicked node has no call in WebKit's API.
+- **Chrome extensions**: WPE 2.54's API reads an extension's manifest, permissions and icons only;
+  running one needs WebKit's extension controller in its GLib API.
+- **Downloads paused and resumed, and Save Page's complete HTML**: WebKit's downloads do neither,
+  and it saves a page as MHTML only.
+- **Speed-dial thumbnails**, rendered through QtWebEngineQuick's QML today.
+- **PyFalkon's plugins**, bound to PySide's WebEngine types.
+- **A page frame on screen without a copy of its own**: `WebWidget` is a `QOpenGLWidget`, so each
+  frame WebKit composited is drawn again into the widget's framebuffer, and Qt composes that into
+  the window: a full-size pass on the GPU per frame that MiniBrowser does not make. WPE keeps each
+  buffer's EGLImage (`WPEBufferDMABuf.cpp`); only the texture is rebound per frame.
+- **AFBC for the page's buffers**: `qtwpewebkit` offers WebKit no formats or modifiers, so its
+  buffers are linear; on Panfrost, AFBC would cut the bandwidth of each pass after.
+- **Video on its own plane**: decoded pictures go through `glupload` and `glcolorconvert` (NV12 to
+  RGBA), WebKit's compositing, `qtwpewebkit`'s pass and the compositor's; WPE's hole-punch would put
+  them on a display plane and spare every pass. In progress: `tvbvideoplanesink` hands the decoder's
+  dma-buf to a subsurface under the page, labwc puts it on a plane; 4K60 at 48 to 55 fps on the M2
+  Plus, and about one start in five freezes the video.
+- **Video in AFBC on its plane**: `tvb-va-driver` can offer each decoder's own AFBC
+  (`research/va-driver/afbc-detect.patch`), but GStreamer's `va` offers downstream only the linear
+  modifier a plain surface exports (`sys/va/gstvacaps.c`); then `tvbvideoplanesink` taking `DMA_DRM`
+  caps with it, and labwc putting it on the one plane that reads it (Cluster0 on the RK3528). Less
+  memory traffic at 4K60;
+- **A texture per page buffer**: `WebWidget::paintGL` binds each frame's EGLImage to its one texture
+  with `glEGLImageTargetTexture2DOES`; WPE keeps the EGLImage per buffer already, so a texture per
+  buffer would leave nothing to rebind.
+- **A scheme handler's reply read as it arrives**: `QWebEngineUrlRequestJob::reply()` reads its
+  device once with `readAll()`; QtWebEngine reads as data comes, so a `QNetworkReply`, a process or
+  a pipe not yet complete is cut short. Hand WebKit a stream fed by the device's `readyRead`
+  instead.
+- **A redirected main frame told on plain HTTP**: without fetch metadata a request is the main frame
+  when its URL is the page's, which a redirect's target is not yet; a block on it then neither shows
+  as the main frame's nor fails the load. Tell it by the navigation in flight.
+- **The faster colour conversion, per board**: WebKit's GL sink turns each NV12 picture into an RGBA
+  texture on the GPU (`glupload`, `glcolorconvert`); `WEBKIT_GST_DISABLE_GL_SINK=1` gives its
+  fallback sink, `videoconvert` on the CPU with ORC's NEON. A weak GPU (Mali-450 on the M20) may
+  lose to NEON, if the decoder's buffers are cached. Measure both on each board, 1080p60 and 4K60,
+  file and MSE, and set the faster in the session's environment. The CPU's cost is the read:
+  fuseamp's NEON pass over Cedrus's uncached CAPTURE on the H313 takes 127 ms a 1080p picture, so
+  the CPU path needs the decoder's buffers cacheable (its FFmpeg `0036`, `0037`; for WebKit,
+  `tvb-va-driver`'s), and then a NEON NV12-to-RGB loop of its own if `videoconvert` is short. On the
+  GPU, one full-frame pass is dear: fuseamp's measures 11.8 ms a 1080p picture on the H313's
+  Mali-G31, 17.8 ms on the M20's Mali-450, so at 4K a second pass alone outruns a 60 Hz frame. First
+  find whether WebKit's `glcolorconvert` converts or passes NV12 through to its compositor's YUV
+  shader; if it converts, fold the conversion into the compositor's draw, each plane imported as its
+  own image (fuseamp's `GpuPictures.cpp`: luma and chroma at their own offsets and pitches in bytes,
+  YUV to RGB in the shader), one pass. H313, 20 November, MSE: the GL sink shows 56.4 of 57.5
+  decoded at H.264 1080p60 and 47.2 of 60 at VP9 4K60; `videoconvert` 13.1 and 0.6, its reads of the
+  uncached CAPTURE: the H313 keeps the GPU.
+- **AdBlock's first compile off the critical path**: on a profile without its cache, WebKit compiles
+  Falkon's filter lists into content rules on one core for 40 seconds on the H313, from about 25
+  seconds after start (`ListStore Queue`); cached after, in
+  `~/.cache/falkon/qtwpewebkit-content-filters`. Every list update pays it again. `qtwpewebkit`'s
+  conversion now writes its JSON directly instead of through Qt's JSON objects: EasyList, 77,464
+  rules, in 2.4 s instead of 9.2 s on the M20, the same rules; WebKit's own compile after it
+  remains.
+- **AdBlock compiled per subscription, kept until it changes**: `qtwpewebkit` hashes all of Falkon's
+  lists into one identifier and keeps only the latest compiled list, so any change, a custom rule
+  even, recompiles EasyList's 77,000 rules, and a profile that applies its small lists before
+  EasyList arrives deletes EasyList's compiled list. One compiled list per subscription, each kept
+  until its text changes, compiles only what changed.
+- **Shorter patterns for WebKit's content-rule compile**: every `||` rule starts with
+  `^[a-z][a-z0-9+.-]*://([^/]*\.)?`, and `^` becomes a character class; WebKit builds its state
+  machines from these, about 40 s of a core for EasyList on the H313. Measure the compile with
+  simpler equivalent prefixes, as Safari's converters write them, before changing any.
+- **A console message's line**: `javaScriptConsoleMessage` gets a page's messages with QtWebEngine's
+  levels and texts, through the web process's `console-message-sent`, but line 0: without an
+  inspector attached WebKit finds no caller frame for `console.log`. An off-the-record profile's
+  page sends none, by WebKit's design.
+- **Falkon rebuilt when `qtwpewebkit`'s ABI changes**: a member added to `QWebEnginePage` left the
+  Falkon built before it unable to start against the new library, at the same `0.1.0`. Until 1.0,
+  Falkon needs an exact `libqtwpewebkit0` and a rebuild with it.
+- **A stable ABI on QtWebEngine's Qt 6 API, as 1.0**: each public class's state behind a d-pointer,
+  as Qt keeps it, so a fix never changes a class's size; soname 1 frozen, and the tests checking the
+  exported symbols and class sizes against it.
+- **Packages**: `packages/desktop/qtwpewebkit` and `packages/desktop/falkon` build
+  `libqtwpewebkit0`, `libqtwpewebkit-dev` and Falkon as Debian's `falkon` on them; shipped once
+  YouTube plays on every family, before the desktop that recommends Falkon.
+- **`patches/wpewebkit` upstream, first of all**: each one carried is a WebKit build ours to keep;
+  the recipe retires with the last. `0001` and `0003` to `0009`, so it retires once Debian ships
+  them; `0002` is WebKit 2.56's already. Each first checked against WebKit's main branch, then sent
+  as a bug with a layout or API test. Likely taken: `0001` (MPP's devices bound as the sandbox binds
+  `/dev/mali`), `0005` and `0006` (they tighten security), `0007` and `0008` (one window per user
+  activation, as the spec and Chromium). A new API needs its use: `0004`. Doubtful: `0003`, a
+  script's DOM node as an empty object, QtWebEngine's behaviour rather than a bug. `0009` goes as a
+  bug report, its fix the floor found from the stream (above), not 32 MiB. Falkon's own
+  (`patches/falkon`: the `FALKON_WPE` build switch, AdBlock through content blockers) go to KDE
+  next, so Debian's Falkon builds on qtwpewebkit without ours. Against WebKit's main, 20 November
+  2026: `0009` is fixed upstream another way, pause at 20 MiB and resume at 2 MiB (bug 322499, PR
+  72408): drop ours, backport it, check the H313's 4K. `0008` is half fixed by PR 75999 (a forced
+  gesture no longer revokes the user's): backport it, then see whether ours is still needed. `0001`
+  goes as a follow-up to bug 311007 (V4L2 in the sandbox), rebased. `0004` as "is-popup too late in
+  create", after bug 325290, with a `TestUIClient.cpp` test. `0007` with a layout test on
+  bug 248767. `0003`, `0005`, `0006` reverse upstream choices (JS handles; bug 271345; Apple's
+  reverted CORS enforcement): opt-in API, or kept in qtwpewebkit instead.
+- **Falkon on Qt WebEngine against Chromium on the M2 Plus**: frames shown and decoder, file and
+  MSE, with Qt WebEngine's VA-API on and off.
+- **Debian's Falkon on Qt WebEngine decoding through our VA driver**: its Qt WebEngine 6.8.2 is
+  built without VA-API, so only a rebuild of `qt6-webengine` with it brings the driver in.
 
 ## Appendix: YouTube 4K60 on the M2 Plus
 

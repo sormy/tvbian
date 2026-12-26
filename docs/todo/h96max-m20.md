@@ -4,30 +4,12 @@ The board's open items.
 
 Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
 
-## High
-
 ## Medium
 
-- [ ] **HDMI reports no phantom connects with nothing plugged in**: at boot the M20's HDMI-A-1 flips
-      between connected and disconnected about every 0.27 s with no EDID, about 10 times per greeter
-      run, then settles to disconnected (2026-12-18, 6.18.68 released and debug, cold boots and
-      after a kexec; the owner confirms no sink is attached). After boot, 100 status reads 0.1 s
-      apart all read disconnected; the kernel logs nothing about the hotplugs. Our gtkgreet holds
-      through it, restarted 1 or 2 times a boot (`desktop.md`). Next: the HPD source's filter and
-      pin setup in `meson_dw_hdmi`, set against the vendor 4.9 kernel's; then the same boot on the
-      vendor kernel.
-
-- [ ] **A hang nothing recovers**: `cap-sdio-irq` on the MT7668's host (as the factory caps ask)
-      hangs the box at boot, and neither the soft and hard lockup detectors nor `tvb-base`'s trial
-      guard reset it; pstore stays empty (2026-12-19, its worklog). The tree ships without it; the
-      hang itself breaks "nothing needs a reboot to recover". Next: the meson watchdog armed by
-      systemd (`RuntimeWatchdogSec`) and the same kexec, then serial to see where it stops.
 - [ ] **Wi-Fi stays on 2.4 GHz.** Not mt76: both bands join, and `0013` reloads the firmware for a
       switch between the access point's two BSSIDs. The box's network pins `bssid=` to the 2.4 GHz
       radio, and with no `bgscan` nothing re-picks once joined. Next: the SSID alone plus `bgscan`,
       then time a band switch, which `0013` costs about 6 s.
-- [ ] **Sluggish.** Idle, zram and CMA sat unused for 8 h 26 min, 2026-10-20, which says nothing
-      about load. Play 4K and watch `vmstat 1` and `CmaFree` together.
 - [ ] **Wake the H96 Max M20 from `s2idle` on its Bluetooth remote**, its only remote. The SDIO
       interrupt carries the wake but `meson-gx-mmc` never arms it as a wake source, and `btmtksdio`
       keeps the card powered only in runtime suspend. The other route is the combo chip's host-wake
@@ -37,6 +19,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Low
 
+- [ ] **A hang nothing recovers**: `cap-sdio-irq` on the MT7668's host (as the factory caps ask)
+      hangs the box at boot, and neither the soft and hard lockup detectors nor `tvb-base`'s trial
+      guard reset it; pstore stays empty (2026-12-19, its worklog). The tree ships without it; the
+      hang itself breaks "nothing needs a reboot to recover". Next: the meson watchdog armed by
+      systemd (`RuntimeWatchdogSec`) and the same kexec, then serial to see where it stops.
 - [ ] 👤 **A sink that answers DDC on the HDMI port**, to read the EDID and DDC/CI through `i2c-ddc`
       now that it has no pin group of its own: on 2026-12-18 the attached sink answered neither at
       0x50 nor at 0x37, on the old tree or the new.
@@ -50,7 +37,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       (`dtb.md`). Asleep (`systemctl suspend`) and after `poweroff`, neither ours nor stock's was
       looked at; ours should go dark, with no LED hook and no `retain-state-shutdown`. Seen as
       wanted, nothing to do; else the board's LED hooks.
-- [ ] **The MT7668S's known gaps** in mainline mt76, as its patches list them.
+
+## Findings
+
+- **The MT7668S's known gaps** in mainline mt76, as its patches list them.
 
 ## Appendix: SCPI after a kexec
 

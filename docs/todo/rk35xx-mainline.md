@@ -29,6 +29,14 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Medium
 
+- [ ] The TV's power key over CEC waking the box, as the vendor's `hdmi_cec_key` does.
+- [ ] 👤 The 3518 on next2 wakes on its remote: `systemctl suspend`, then a key;
+      `systemctl poweroff`, then the power key starts it.
+- [ ] 👤 Bluetooth on next2 with a real device: audio streamed and a keyboard on the HK1 and the
+      R69-1, now that UART2 has RTS; no H4 errors in the log.
+
+## Low
+
 - [ ] **Writeback on next2's 3518D**: the 3518D refuses every capture with
       `Writeback-1 driver     check failed`, on released 7.3.10 and on 7.3.11 (2026-12-23). The HK1
       on released 7.3.10, entered by `kexec_once.py` from 6.1.172, captures right: `display.py`'s
@@ -40,22 +48,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       alone.
 - [ ] The H96 Max RK3528 booting with the VOP IOMMU on, which next2's `cma=16M` assumes; the box is
       away.
-- [ ] The TV's power key over CEC waking the box, as the vendor's `hdmi_cec_key` does.
-- [ ] A Bluetooth remote's key waking the box, as the vendor's `bt-powerkey` does.
 - [ ] HDMI audio's SAI clocks kept running between streams, as the vendor's are; whether a stream's
       start is clipped is untested.
-- [ ] Composite cable detection through the VDAC, which the datasheet lists, low priority: ❌
-      `0x288` follows no cable with `CAB_EN`, or with `CAB_REF` too; the enable sequence is unknown.
-- [ ] On hold: HEVC on VDPU381 and VDPU382 refused where the SPS carries reference picture sets the
-      player did not send (`EXT_SPS_ST_RPS`/`LT_RPS`), as the VDPU383 does; today it runs and
-      decodes wrong.
-- [ ] 👤 The 3518 on next2 wakes on its remote: `systemctl suspend`, then a key;
-      `systemctl poweroff`, then the power key starts it.
-- [ ] 👤 Bluetooth on next2 with a real device: audio streamed and a keyboard on the HK1 and the
-      R69-1, now that UART2 has RTS; no H4 errors in the log.
-
-## Low
-
 - [ ] **next2's cluster scale factor without the vendor's calibration**: `vop2_scale_factor` is a
       plain ratio, where the vendor's takes the filter mode, a bilinear-down formula and a 100-step
       calibration (`rockchip_drm_vop2.c`, vendor 6.1 `:3447`-`:3490`). Next: a scaled capture
@@ -69,28 +63,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       override ours on the RK3528. That drops NV15 on the RK3399, a SoC we have no box for, and
       `0052`'s tolerance of imported buffers larger than the frame. Next: the RK3399's NV15 added to
       our patch, the size tolerance weighed against mainline's checks.
-- [ ] **rocket keeps a core's slot across unbind and rebind**: `rocket_probe()` puts a core at
-      `num_cores` and `rocket_remove()` only decrements it, so on a multi-core NPU (RK3588)
-      unbinding core 0 and binding it again overwrites a live core's slot and a second unbind oopses
-      in `drm_sched_fini` (Armbian's `rk3588-npu-dvfs-v2`, mail 1, which also stops `rocket_open()`
-      using a stale `cores[0].dev`). In next2 since mainline's rocket; the fix rides on the NPU v18
-      port in `adoption.md`, or is ported alone onto v14.
 - [ ] **next2's clock subunit built in, for the RK3562 GMAC**: `CONFIG_ROCKCHIP_CSU=m` with
       `CONFIG_DWMAC_ROCKCHIP=y` (`packages/kernel/rk35xx-next2/config/fragment`), so
       `rockchip_csu.h`'s `IS_REACHABLE` stubs the calls Armbian's `rk3562-0005` GMAC adds. Set it
       `=y`; no RK3562 box tests it, a build does.
-- [ ] **Reading the VOP2's whole regmap hangs next2**: reading
-      `/sys/kernel/debug/regmap/ff840000.vop-vop2/registers` on the M2 Plus, next2 7.3.10-1, hung
-      the box until its watchdog reset it (2026-12-23, seen once). Which register hangs is not
-      measured. Next: read the file in ranges to find it, then mark it unreadable in the driver's
-      regmap config.
-
-- [ ] **The eMMC host refuses a clock at or below 52 MHz in HS400 once a boot**: on the HK1, next2
-      7.3.10 released and local (2026-12-22),
-      `sdhci-dwcmshc ffbf0000.mmc: Can't reduce the clock below 52MHz in HS200/HS400 mode`,
-      mainline's guard (3009738a855); the eMMC runs on. Its tree has HS400 with enhanced strobe, so
-      which core step asks is unknown. Next probe: a stack dump at the guard.
-
 - [ ] **A kexec from 6.12 kills any 7.3 before its console**: on the HK1 (2026-12-20), 7.3.10-1 and
       7.3.9 entered by `kexec_once.py` from 6.12.69-12, from the released 6.12.69-11, and from
       6.12.69-12 built without MMC vendor storage leave no pstore record and the box resets about 90
@@ -98,8 +74,9 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       out `rk-crypto`, pl330, lima, TM16xx, `dw_wdt` or stmmac changes nothing. On 2026-11-27 the
       regression entered 7.3.6 from 6.12 on the HK1 and the R69-1, so what changed is on 7.3's side.
       It breaks the regression's way into next2, which follows 6.12; a box booting next2 through
-      U-Boot never meets it. Next: bisect next2 between 7.3.6 and 7.3.9.
-
+      U-Boot never meets it. Next: bisect next2 between 7.3.6 and 7.3.9. The same on the R69-1, the
+      3518, the 3518D and the M2 Plus, with 6.12's display unbound first too; its `earlycon` over
+      serial would show where it dies.
 - [ ] **The screen keeps moving while Chromium plays.** Seen once, 2026-12-17, the 3518D on next2
       7.3.9 by kexec: HEVC 4K60 at 160 px, 0 flips in the 10 s window while Chromium decoded 60.2 a
       second; the page's frame callback never ran. The plays before and after showed 59.5 to 60; no
@@ -114,46 +91,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       freeze. Low by the owner's call (hard to reproduce). Every play was on that day's next2 build,
       `0418`; next2 has been rebuilt since, and no newer build has been run. Next: those logs from a
       frozen play on the current next2.
-
-- [ ] next2 commits a mode whose HDMI PHY power-on then fails, the link left as it was: dw-hdmi
-      stops its setup silently. The encoder's atomic check calls `phy_validate`, but the inno PHY's
-      validate only asks whether any pre-PLL row has the TMDS rate, while power-on needs the exact
-      pixel and TMDS pair, and `phy_configure_opts_hdmi` carries no pixel clock. One such failure is
-      left in `display.py`'s `color_format` run on the HK1 (2026-12-16), its rate not yet known.
-- [ ] **A decode refused where its buffers would fill the memory**: only 8K on a box under 2 GB (4K
-      takes about a quarter of 8K's 1.4 GB); no process is charged a decode's buffers, so the OOM
-      killer cannot take the decoder; a stream whose buffers leave too little is refused at
-      allocation instead. On the R69-1, next2 7.3.8, 1.4 GB, an 8K decode holding most of it left
-      other processes' allocations to the killer, which took a systemd user instance, then `cncjs`'s
-      `node`. Not reproduced on the 4 GB HK1, 2026-12-15, swap off: an 8K HEVC 10-bit decode beside
-      a hog left `MemAvailable` at 113 MiB, yet a process growing 50 MiB at a time took 2 GiB with
-      nobody killed, and a hog first made the decoder's own allocation fail (FFmpeg fell back to
-      software). A refusal waits for the R69-1's case reproduced.
 - [ ] **`display.py`'s AFBC video checks the picture it scales**, a decoder's own AFBC frame of a
       known colour read back by writeback at each size: today it counts underruns and interrupts, on
       an all-zero picture writeback reads as black. See the appendix.
-- [ ] A `TVB_BUILD_DEBUG=1` next2 boots through U-Boot: on the HK1, 2026-12-15, the debug kernel
-      booted once by `boot_once.py` stayed dark before its initramfs, where kexec boots it.
 - [ ] A test kernel's boot through U-Boot checked unattended on every board, its default untouched;
       today only the HK1's, picked at U-Boot's menu over its serial console.
-- [ ] next2 entered by kexec from vendor 6.12: today the box resets to its menu's default, on the
-      R69-1, the 3518, the 3518D and the M2 Plus; from vendor 6.1 and from next2 it boots. 6.12
-      hands over cleanly, its `pstore` console ending at the watchdog's close, no oops; with its
-      display unbound first, next2 still resets. next2 dies before its own `pstore`: its `earlycon`
-      over serial is the next look.
 - [ ] SDR104 working with the M2 Plus's SD card; the vendor uses `rockchip,use-v2-tuning`.
-- [ ] The encoder's ARGB1555 and ARGB4444 sources, as MPP sets them. Each so set stops the SoC's
-      buses, the MMC hosts with them, past the watchdog, so both are refused.
-- [ ] RSA on the engine faster than the CPU's: PKCS#1 SHA-256 signing at 2048 bits, 17.8 a second
-      against generic's 36.8 on the HK1, next2 7.3.9 (`box.py`'s `crypto.rsa`, 2026-12-15); 24.1
-      against 28.9 on the 3518 when the CRT patch landed. Nothing in next2 signs or verifies with
-      RSA at boot (`MODULE_SIG` is off), so its rank costs nothing yet.
-- [ ] AES CMAC on the engine. On 7.x nothing would reach it: `AF_ALG` binds no asynchronous driver,
-      and Bluetooth's SMP asks for a synchronous one.
-- [ ] PVTM's floor below 10 °C (900 mV). It changes nothing where the GPU shares `vdd_cpu`; on a
-      board where the GPU has its own rail, the GPU runs at 875 mV.
-- [ ] PVTM's per-chip floor (`mbist-vmin`) and OTP's voltage offset (`opp-info`) applied; both are
-      no-ops on every chip read here.
 - [ ] Every mainline patch sendable upstream as it stands: `patches/linux/tvbian/rockchip`, the
       RK3528 dtsi changes among them, one change each, checkpatch `--strict` clean, each property in
       a binding. Not there yet: PVTM binning, vendor properties, and a cpufreq module that measures
@@ -161,19 +104,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] No MPP once every Rockchip board runs mainline: video through `rkvdec` and Hantro by V4L2, and
       what exists only for MPP retired: `tvb-va-driver`'s MPP backend and its `libmpp`,
       `patches/mpp`, `patches/wpewebkit` `0001`, and our FFmpeg's `*_rkmpp` decoders.
-- [ ] H.264 4:2:2 field pictures (PAFF) tested; no encoder at hand writes them.
-- [ ] JPEG decode by region, as the datasheet lists; its register is unknown.
-- [ ] What the GRF memory bits for VDPU2, RGA and VDPP that Android sets do; they stay unset. No
-      open source reads them and no TRM is at hand.
-- [ ] Idle temperature compared with the vendor beside an idle reference box; shelf drift hides the
-      difference today.
-- [ ] 4K HEVC as fast as the vendor's MPP: 8460 µs a frame against 8327 on the 3518, with jobs
-      linked. Clocks, every non-address register, the decoder's QoS and the SRAM's choice are the
-      vendor's; the buffers' placement in DDR and their IOMMU mapping are what remain.
-- [ ] On hold: PVTM's GPU bin as the vendor's on the HK1: 813 for L4 against the vendor's 807 for
-      bin 3, the boundary at 810, so next2 runs the GPU a step under the vendor's voltage; the CPU
-      matches, 1415 and 1413 for bin 4. The rail, the method, the moment and the clock are ruled
-      out; the PVTPLL's ring setting at the read is not.
 - [ ] On hold: `regression.py` deploys `tvb-base` built fresh, never an older one over a box's.
 - [ ] 👤 Esmart regions on a screen: next2's `display.py` regions on the M2 Plus's HDMI show four
       strips, or black as on the vendor kernel; writeback is taken before HDMI's stages.
@@ -183,6 +113,70 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       and TSO on.
 - [ ] 👤 The M2 Plus's SD card back in its slot, for next2's SDR104 tuning: the card that failed
       there, its root on the eMMC since.
+
+## Findings
+
+- Composite cable detection through the VDAC, which the datasheet lists, low priority: ❌ `0x288`
+  follows no cable with `CAB_EN`, or with `CAB_REF` too; the enable sequence is unknown.
+- On hold: HEVC on VDPU381 and VDPU382 refused where the SPS carries reference picture sets the
+  player did not send (`EXT_SPS_ST_RPS`/`LT_RPS`), as the VDPU383 does; today it runs and decodes
+  wrong.
+- **rocket keeps a core's slot across unbind and rebind**: `rocket_probe()` puts a core at
+  `num_cores` and `rocket_remove()` only decrements it, so on a multi-core NPU (RK3588) unbinding
+  core 0 and binding it again overwrites a live core's slot and a second unbind oopses in
+  `drm_sched_fini` (Armbian's `rk3588-npu-dvfs-v2`, mail 1, which also stops `rocket_open()` using a
+  stale `cores[0].dev`). In next2 since mainline's rocket; the fix rides on the NPU v18 port in
+  `adoption.md`, or is ported alone onto v14.
+- **Reading the VOP2's whole regmap hangs next2**: reading
+  `/sys/kernel/debug/regmap/ff840000.vop-vop2/registers` on the M2 Plus, next2 7.3.10-1, hung the
+  box until its watchdog reset it (2026-12-23, seen once). Which register hangs is not measured.
+  Next: read the file in ranges to find it, then mark it unreadable in the driver's regmap config.
+- **The eMMC host refuses a clock at or below 52 MHz in HS400 once a boot**: on the HK1, next2
+  7.3.10 released and local (2026-12-22),
+  `sdhci-dwcmshc ffbf0000.mmc: Can't reduce the clock below 52MHz in HS200/HS400 mode`, mainline's
+  guard (3009738a855); the eMMC runs on. Its tree has HS400 with enhanced strobe, so which core step
+  asks is unknown. Next probe: a stack dump at the guard.
+- next2 commits a mode whose HDMI PHY power-on then fails, the link left as it was: dw-hdmi stops
+  its setup silently. The encoder's atomic check calls `phy_validate`, but the inno PHY's validate
+  only asks whether any pre-PLL row has the TMDS rate, while power-on needs the exact pixel and TMDS
+  pair, and `phy_configure_opts_hdmi` carries no pixel clock. One such failure is left in
+  `display.py`'s `color_format` run on the HK1 (2026-12-16), its rate not yet known.
+- **A decode refused where its buffers would fill the memory**: only 8K on a box under 2 GB (4K
+  takes about a quarter of 8K's 1.4 GB); no process is charged a decode's buffers, so the OOM killer
+  cannot take the decoder; a stream whose buffers leave too little is refused at allocation instead.
+  On the R69-1, next2 7.3.8, 1.4 GB, an 8K decode holding most of it left other processes'
+  allocations to the killer, which took a systemd user instance, then `cncjs`'s `node`. Not
+  reproduced on the 4 GB HK1, 2026-12-15, swap off: an 8K HEVC 10-bit decode beside a hog left
+  `MemAvailable` at 113 MiB, yet a process growing 50 MiB at a time took 2 GiB with nobody killed,
+  and a hog first made the decoder's own allocation fail (FFmpeg fell back to software). A refusal
+  waits for the R69-1's case reproduced.
+- A `TVB_BUILD_DEBUG=1` next2 boots through U-Boot: on the HK1, 2026-12-15, the debug kernel booted
+  once by `boot_once.py` stayed dark before its initramfs, where kexec boots it.
+- The encoder's ARGB1555 and ARGB4444 sources, as MPP sets them. Each so set stops the SoC's buses,
+  the MMC hosts with them, past the watchdog, so both are refused.
+- RSA on the engine faster than the CPU's: PKCS#1 SHA-256 signing at 2048 bits, 17.8 a second
+  against generic's 36.8 on the HK1, next2 7.3.9 (`box.py`'s `crypto.rsa`, 2026-12-15); 24.1 against
+  28.9 on the 3518 when the CRT patch landed. Nothing in next2 signs or verifies with RSA at boot
+  (`MODULE_SIG` is off), so its rank costs nothing yet.
+- AES CMAC on the engine. On 7.x nothing would reach it: `AF_ALG` binds no asynchronous driver, and
+  Bluetooth's SMP asks for a synchronous one.
+- PVTM's floor below 10 °C (900 mV). It changes nothing where the GPU shares `vdd_cpu`; on a board
+  where the GPU has its own rail, the GPU runs at 875 mV.
+- PVTM's per-chip floor (`mbist-vmin`) and OTP's voltage offset (`opp-info`) applied; both are
+  no-ops on every chip read here.
+- H.264 4:2:2 field pictures (PAFF) tested; no encoder at hand writes them.
+- JPEG decode by region, as the datasheet lists; its register is unknown.
+- What the GRF memory bits for VDPU2, RGA and VDPP that Android sets do; they stay unset. No open
+  source reads them and no TRM is at hand.
+- Idle temperature compared with the vendor beside an idle reference box; shelf drift hides the
+  difference today.
+- 4K HEVC as fast as the vendor's MPP: 8460 µs a frame against 8327 on the 3518, with jobs linked.
+  Clocks, every non-address register, the decoder's QoS and the SRAM's choice are the vendor's; the
+  buffers' placement in DDR and their IOMMU mapping are what remain.
+- On hold: PVTM's GPU bin as the vendor's on the HK1: 813 for L4 against the vendor's 807 for bin 3,
+  the boundary at 810, so next2 runs the GPU a step under the vendor's voltage; the CPU matches,
+  1415 and 1413 for bin 4. The rail, the method, the moment and the clock are ruled out; the
+  PVTPLL's ring setting at the read is not.
 
 ## Appendix: decoder link mode
 

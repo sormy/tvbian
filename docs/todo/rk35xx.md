@@ -2,7 +2,7 @@
 
 Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
 
-## Critical
+## Medium
 
 - [ ] **Unsolved: the 3518 does not boot with the SH64G in** (on hold: the owner keeps hands off
       this one): every boot of the default hangs, cold or a plain `systemctl reboot`, because the
@@ -11,9 +11,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       read or vary in our switch is ruled out (appendix). Left are two analog questions: the level
       `vccio_sd` really reaches at the switch, and the card's VDD under it. An oscilloscope on
       `vccio_sd`'s output and the socket's VDD pin, triggered on CMD11, answers both.
-
-## High
-
 - [ ] **A VOP IOMMU page fault leaves the display underrunning until a reboot**: on the 3518D, the
       released 6.1.172 (2026-12-23). A client's malformed AFBC buffer reaches it: an unshipped VA
       driver copied a linear picture into a surface laid out in AFBC, so pixels sat where the
@@ -116,23 +113,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       space (`desktop.md`). The DMC held DDR at its top, 786 MHz, through every play: `trans_stat`
       4,931 s there, 0 transitions (`dmc_ondemand`, 2026-12-23), so the kernel has no margin left to
       give. Next: the glow's cost cut, then the same window.
-
-## Medium
-
-- [ ] **`display.py` on 6.1.172 passes on the RK3528**: the M2 Plus, 2026-12-18, connector off, 194
-      passed and 15 failed. Untracked: AFBC on plane 124 rotated 90 or 270 puts the quadrants in the
-      wrong places (cropped or not); `writeback-self-timed` refused (errno 22) with no screen;
-      `writeback-no-modeset` refuses a capture leaving the CRTC (errno 22); `blend` shows (255,
-      112, 0) for (200, 100, 0); the rating loses 4K50, 1080p50, 1080i60, 1080i50, 720p50, 576p50
-      and 576i50 of the broadcast modes. Next: each on the HK1, to tell the board from the kernel.
-- [ ] **A damaged MPEG-2 stream through VA leaves the kernel quiet on 6.1**: `va.damage.mpeg2` fails
-      on `rk_vcodec: mpp_process_task_default:589: alloc_task failed.` on the 3518D's released
-      6.1.172 and on the M2 Plus's 6.1 and 6.12 debug builds (2026-12-17), where the M2 Plus passed
-      it on 2026-12-10. Both boxes run a `0+local` `tvb-va-driver`. On the 3518D 10 of 12 runs
-      failed on 2026-12-24, by the same line, with two builds of the driver: all 6 with
-      `622028fc`'s, 4 of 6 with the one before. No task is left over: one session open after 472,098
-      tasks. Next: the released driver on the same case, and which of its 20 damages the kernel
-      refuses.
 - [ ] **Every RK35xx box comes back from a device-suspend test on 6.1**: `pm_test=devices`, three
       suspends, then the box answers. Seen failing once, on the M2 Plus (6.1.172-tvb-rk35xx-debug
       with the adopted `dw_wdt`, `pl330` and `lima` fixes, 2026-12-17, by `kexec_once.py`): SSH
@@ -144,14 +124,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       entries), and the R69-1 on its default, 7.3.9 `next2` (2026-12-18, the same). Cause unknown.
       Next: the same test on each other RK35xx box; then 👤 the M2 Plus again on the released 6.1,
       on serial if attached, which only a person can power-cycle.
-- [ ] **`rk35xx-next` on Rockchip's newest 6.12**: `armbian/linux-rockchip`'s `rk-6.12-rkr1.1`
-      carries 389 commits by Rockchip, to 2026-09-29, missing from `rockchip-linux/kernel`'s
-      `develop-6.12` (June), which `rk35xx-next` follows: VOP2 writeback, dw-hdmi, DMC devfreq, MPP
-      and RGA fixes, and the RK3528's PWM clock source. Where Rockchip publishes them is the owner's
-      call (`docs/sources.md`).
-- [ ] **The 3518D's display does not underrun under a 4K60 video.** Seen once, 2026-12-17, on
-      6.1.172: Chromium's H.264 4K60 through MSE, full screen at 2256x1504 (test EDID), 10 underrun
-      messages, 59.9 on screen; not in 89 other 4K60 plays on it that night.
 - [ ] **The GPU keeps 800 MHz's speed after its clock has moved**: on the M2 Plus, 6.1, the core on
       SCMI, a fragment-heavy 1080p draw takes 28.9 ms fresh from boot and 40.0 ms at the same 800
       MHz once devfreq has set any lower rate, pinned back or not, devfreq and `scmi_clk_gpu`
@@ -169,16 +141,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       PVTPLL's tuning is SCMI firmware's, with no node in the factory tree. Next, 👤: a GPU
       benchmark on the M2 Plus's own Android, before and after a rate change, to see whether stock
       falls short the same way; our boxes carry no Mali userspace of the vendor's.
-- [ ] **The film plane in the mixed mode is black.** Only a client filling Rockchip's own
-      `HDR_EXT_DATA` blob reaches it, as Android's composer does; nothing on TVBian does, only
-      `display.py`. An HDR film at zpos 0 under SDR planes (`HDR_BYPASS`): the SDR planes map
-      exactly, but the film comes out black with `POST_BUF_EMPTY`, with Rockchip's own blob too. The
-      register image is at fault, not the screen. The VOP then underruns until a reboot.
-- [ ] **The encoder recovers from a job it cannot finish, without a reboot.** Only a test kernel
-      timing every frame out reaches it now: the job timeout gives a real frame its time. With its
-      bus interface reset too it recovers from each reset its safe clear failed; but frames cut
-      short by the job timeout dozens of times in a row hang the SoC, on 6.1 and 6.12. See the
-      appendix.
 - [ ] **A stream's black as black in Moonlight**: the RK3528's writeback converts to limited range
       only, so Sunshine `0004` labels the stream limited, and Moonlight's Vulkan renderer, showing
       every stream as full range, shows black grey. No `WB_CTRL` bit chooses the range: on the M2
@@ -196,6 +158,21 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       `esmart_lb_mode = [02]`, a 4K line buffer for Esmart0; the factory's `[03]` corrupts the right
       third of a 4K frame. ✅ on the 3518D only. Check `3840x2160p60` full-screen with no fringe on
       the right, then that a 1080p display still comes up clean.
+- [ ] **HDR on a real HDR screen**, the picture checked by eye.
+
+## Low
+
+- [ ] **`display.py` on 6.1.172 passes on the RK3528**: the M2 Plus, 2026-12-18, connector off, 194
+      passed and 15 failed. Untracked: AFBC on plane 124 rotated 90 or 270 puts the quadrants in the
+      wrong places (cropped or not); `writeback-self-timed` refused (errno 22) with no screen;
+      `writeback-no-modeset` refuses a capture leaving the CRTC (errno 22); `blend` shows (255,
+      112, 0) for (200, 100, 0); the rating loses 4K50, 1080p50, 1080i60, 1080i50, 720p50, 576p50
+      and 576i50 of the broadcast modes. Next: each on the HK1, to tell the board from the kernel.
+- [ ] **`rk35xx-next` on Rockchip's newest 6.12**: `armbian/linux-rockchip`'s `rk-6.12-rkr1.1`
+      carries 389 commits by Rockchip, to 2026-09-29, missing from `rockchip-linux/kernel`'s
+      `develop-6.12` (June), which `rk35xx-next` follows: VOP2 writeback, dw-hdmi, DMC devfreq, MPP
+      and RGA fixes, and the RK3528's PWM clock source. Where Rockchip publishes them is the owner's
+      call (`docs/sources.md`).
 - [ ] **6.1: every decoded picture of a 1080p60 video reaches the screen.** On the M2 Plus booted
       cold the decoder keeps 60 a second, but VP9 at 1080p shows fewer: in Chromium, 2026-12-11, an
       idle box 2 h up, 41.9 at 160 px and 46.1 in the MSE overlay; VP9, H.264 and HEVC at 4K60 and
@@ -217,9 +194,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       for events the journal puts seconds into the boot, where 6.1 and 7.3.10 read their own uptime.
       These boxes have no RTC, so the journal is the weaker reading, but the two disagree by more
       than any skew. Next: a 6.12.69 without our patches; then 👤 on serial.
-
-## Low
-
 - [ ] **A cache flush of the eMMC never times out**: on the 3518D, 6.1.172 of the next release
       (2026-12-25), one `mmc1: cache flush error -110` 31 s into the regression's CPU step, 29 s
       after its `stress-ng --cpu 0` began; ext4 logged nothing, the box went on and `fio` passed.
@@ -248,45 +222,14 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       and `CONFIG_THERMAL_GOV_STEP_WISE=y` (`build/tmp/thermal-rk`), once a run past 110 °C shows
       both actors budgeted. Next: lima's devfreq busy time (`trans_stat`, `load`) under the same
       page.
-- [ ] **The M2 Plus at 102 °C in a YouTube play**: 2160p60 in its window on 3840x2160, the released
-      6.1.172 with the bundle (2026-12-23), lima about 80% busy. Its zone throttles at 110 °C and
-      its 30-minute combined soak holds 100 to 105 °C, so nothing is cut yet. Next: that play for 30
-      min, its peak and clocks, once the desktop's GPU load is cut.
-- [ ] **The 6.1 line-buffer refusal logs nothing**: on the 3518D, 6.1.172 with
-      `drm-rockchip-vop2-refuse-a-layer-past-its-line-buffer`, a refused layer returned errno 22 but
-      no "wider than its line buffer" line came with `drm.debug=0x4` (2026-12-23), though the config
-      routes DRM debug outside dynamic debug. Next: `cat /sys/module/drm/parameters/debug` and the
-      refusing commit with the plane check's other debug lines in `dmesg`.
-- [ ] **Unbinding the RK3528's crypto engine during its own self-test faults on 6.12**: on the HK1,
-      6.12.69 with the unregister fix (2026-12-24), an unbind 0.75 s after a rebind, while
-      `rsa-rk`'s self-test still ran, warned at `crypto/algapi.c:467` and faulted in
-      `rk_pka_expt_mod`: the remove takes the engine from under a user of its algorithm. An unbind
-      after the self-tests settle is clean. Next: the same unbind on 6.1 right after its bind, and
-      whether any `rsa-rk` user does the same.
-
 - [ ] **Vendor 6.1's RSA engine goes untested: the kernel has no `CRYPTO_USER`**: `box.py`'s RSA
       check routes RSA between the engine and the CPU by `NETLINK_CRYPTO`, which 6.1's config leaves
       out, so it reports `not run` (HK1, 6.1.172-12, 2026-12-25). Next: `CONFIG_CRYPTO_USER=m` in
       the vendor config, after the release's push, then the check on the HK1.
-
-- [ ] **A GPU rate chosen while the RK3528's GPU sleeps is lost at its power-up**: on 6.1 and 6.12,
-      `performance` and `userspace` 800 chosen while the GPU is runtime-suspended render at 700 MHz
-      (R69-1, 2026-12-19 regression); chosen under load, 700 and 800 apply, read from the firmware's
-      `scmi_clk_gpu` (2026-12-24). The GPU reaches 800 MHz. lima's runtime resume calls
-      `devfreq_resume_device`, which restores the rate saved at suspend, the reading from the
-      source, not yet probed. Next: the rate devfreq sets at a resume after a choice made while
-      suspended.
-
 - [ ] **`linux-vendor-rockchip/mmc-dw-mmc-rockchip-per-host-inherit.patch`, in a series or gone**:
       no kernel's series has named it since series exist (2026-12-16); it came in with the August
       collection under `patches/`. `patch-sweep ours` lists it unused (2026-12-18). Next: read what
       it does, and whether 6.1 and 6.12 need it.
-
-- [ ] **The vendor IR driver's power-key wake codes fit the PWM**: `rockchip_pwm_remotectl` writes
-      each table's `KEY_POWER` to the PWM's capture registers, 10 of them, 16 on PWM v4, and checks
-      the limit only after a write. The HK1's tree holds 12 across 11 tables. Probe: the RK3528
-      PWM's version, as the driver reads it; on v4 all 12 fit.
-
 - [ ] **The front panel's USB icon on the vendor kernels**: 6.1 and 6.12 build no
       `CONFIG_USB_LEDS_TRIGGER_USBPORT`, so `tvb-base`'s icon script leaves a panel's `usb` icon
       dark; next2 builds it as a module.
@@ -305,54 +248,95 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       one, so it can overwrite a job still counting: that job's completion is lost and later ones
       signal one off. Next: a job takes a free slot, and the hardware says which frame start latched
       it, so one ends each frame. Ranked Low while no box ships 7.3.
-- [ ] **H.264 4:2:2 MBAFF decodes right on the RK3528**: luma exact, chroma wrong, U 17 and V 9 dB,
-      on both drivers. next2 refuses it, and FFmpeg's `h264_rkmpp` on vendor 6.1 (`0079`).
-- [ ] **VDPU2 refuses an H.263 picture past its size, in the kernel.** No client sends one: MPP and
-      our FFmpeg stop H.263 at 16CIF, inside the engine's size, so its H.263 limit is unmeasured.
-      See the appendix.
-- [ ] **MPP and FFmpeg leave VDPU2's size to the kernel**: MPP's MPEG-2 parser, which takes MPEG-1
-      too, its MPEG-4 parser and FFmpeg's `0031` refuse past 1920x1088, though the engine decodes
-      1360x1536 and 1024x2032 and the kernel refuses past its size. Then `video.py`'s decode suite
-      reaches the kernel's refusal.
-- [ ] **VDPU2 and rkvdec in their power domains**, `PD_VPU` and `PD_RKVDEC`, as the encoder is:
-      their CRU reset is unfenced too, though no soft reset has failed on them yet. `PD_RKVDEC` is
-      an idle-only domain, as `PD_RKVENC`; `PD_VPU` also holds the eMMC, SD, Ethernet and UARTs,
-      whose bus an idle request would stall.
-- [ ] **Composite writeback captures the picture on the vendor kernels.** The RK3528's engine writes
-      nothing of VP1 there, at a field's height or a frame's, so they refuse it; next2 captures it.
-      See the appendix.
-- [ ] **No `_regulator_put` WARNING when the USB2 PHY is unbound**: its removal puts the OTG port's
-      VBUS still enabled, on 6.1 with the probe's fix too. Its power must stay on where a board is
-      fed through that socket. Switching it off first needs every board's wiring checked.
-- [ ] **AFBC through a size change.** Only Cluster0 takes AFBC; check whether it refuses an AFBC
-      frame mid-play when the stream changes size.
-- [ ] **HDR on a real HDR screen**, the picture checked by eye.
 - [ ] **`display.py` passes with a real screen attached**, HDR or not.
 - [ ] **Check the `ttyFIQ0` login on a serial header.** Every Rockchip board's console is `ttyFIQ0`,
       seen in `/proc/consoles` with its getty running, but never tried on a cable.
-- [ ] **4:1:1 and 4:4:0 JPEGs decode in hardware through our FFmpeg.** MPP decodes them; neither DRM
-      nor FFmpeg has a semi-planar format to hand them out in, so `mjpeg_rkmpp` refuses them.
 - [ ] **AIC8800 Bluetooth address as on sunxi**: the chip's eFuse first, then the Wi-Fi's own
       address plus one, wherever that came from. Today a tree address beats the eFuse, and the
       fallback is derived from the SoC serial.
 - [ ] **DDC/CI on `rk35xx-next`**, on one RK3528 box for them all.
-- [ ] **Name the DDR parameters a vendor tunes.** The H96 Max 3518's factory DDR init is rkbin's
-      `rk3528_ddr_1056MHz_4BIT_PCB_v1.11.bin` with three bytes changed in its parameter table. Read
-      which fields they are with `ddrbin_tool`, and whether rkbin's blob with them set equals a
-      factory loader, so an imported board's DRAM need not wait for its dump.
-- [ ] **Optional: every codec the hardware decodes or encodes reaches our FFmpeg**, AVS, AVS+ and
-      AVS2 included where the chip has them. For completeness more than use.
 - [ ] **`display.py`'s AFBC check holds a 1080p picture, to the plane's largest shrink**: it holds a
       4K one down to a quarter of the screen's width, where Chromium's 160 px asks 8 times.
-- [ ] **8K in real time on the DDR3 boxes**: decode and display together at 8K, fps and dropped
-      frames, against an LPDDR3 box. The 8K line today is the engine alone; bandwidth is what DDR3
-      lacks.
-- [ ] **power_allocator leaves a late cooling device uncooled, silently**: on a kernel whose zones
-      run it (next2, by default), a cooling device without an energy model is refused only if it is
-      bound when the governor binds (`gov_power_allocator.c:595-606`, 6.18.70); one bound after is
-      skipped by every step (`:430`, `:554`, `:677`), no line logged. Lima was such a device until
-      `drm-lima-devfreq-cooling-energy-model`. No box seen hurt. Next: on each next2 board, every
-      `cooling_device*` its zone binds against `/sys/kernel/debug/energy_model/`.
+
+## Findings
+
+- **A damaged MPEG-2 stream through VA leaves the kernel quiet on 6.1**: `va.damage.mpeg2` fails on
+  `rk_vcodec: mpp_process_task_default:589: alloc_task failed.` on the 3518D's released 6.1.172 and
+  on the M2 Plus's 6.1 and 6.12 debug builds (2026-12-17), where the M2 Plus passed it on
+  2026-12-10. Both boxes run a `0+local` `tvb-va-driver`. On the 3518D 10 of 12 runs failed on
+  2026-12-24, by the same line, with two builds of the driver: all 6 with `622028fc`'s, 4 of 6 with
+  the one before. No task is left over: one session open after 472,098 tasks. Next: the released
+  driver on the same case, and which of its 20 damages the kernel refuses.
+- **The 3518D's display does not underrun under a 4K60 video.** Seen once, 2026-12-17, on 6.1.172:
+  Chromium's H.264 4K60 through MSE, full screen at 2256x1504 (test EDID), 10 underrun messages,
+  59.9 on screen; not in 89 other 4K60 plays on it that night.
+- **The film plane in the mixed mode is black.** Only a client filling Rockchip's own `HDR_EXT_DATA`
+  blob reaches it, as Android's composer does; nothing on TVBian does, only `display.py`. An HDR
+  film at zpos 0 under SDR planes (`HDR_BYPASS`): the SDR planes map exactly, but the film comes out
+  black with `POST_BUF_EMPTY`, with Rockchip's own blob too. The register image is at fault, not the
+  screen. The VOP then underruns until a reboot.
+- **The encoder recovers from a job it cannot finish, without a reboot.** Only a test kernel timing
+  every frame out reaches it now: the job timeout gives a real frame its time. With its bus
+  interface reset too it recovers from each reset its safe clear failed; but frames cut short by the
+  job timeout dozens of times in a row hang the SoC, on 6.1 and 6.12. See the appendix.
+- **The 6.1 line-buffer refusal logs nothing**: on the 3518D, 6.1.172 with
+  `drm-rockchip-vop2-refuse-a-layer-past-its-line-buffer`, a refused layer returned errno 22 but no
+  "wider than its line buffer" line came with `drm.debug=0x4` (2026-12-23), though the config routes
+  DRM debug outside dynamic debug. Next: `cat /sys/module/drm/parameters/debug` and the refusing
+  commit with the plane check's other debug lines in `dmesg`.
+- **Unbinding the RK3528's crypto engine during its own self-test faults on 6.12**: on the HK1,
+  6.12.69 with the unregister fix (2026-12-24), an unbind 0.75 s after a rebind, while `rsa-rk`'s
+  self-test still ran, warned at `crypto/algapi.c:467` and faulted in `rk_pka_expt_mod`: the remove
+  takes the engine from under a user of its algorithm. An unbind after the self-tests settle is
+  clean. Next: the same unbind on 6.1 right after its bind, and whether any `rsa-rk` user does the
+  same.
+- **A GPU rate chosen while the RK3528's GPU sleeps is lost at its power-up**: on 6.1 and 6.12,
+  `performance` and `userspace` 800 chosen while the GPU is runtime-suspended render at 700 MHz
+  (R69-1, 2026-12-19 regression); chosen under load, 700 and 800 apply, read from the firmware's
+  `scmi_clk_gpu` (2026-12-24). The GPU reaches 800 MHz. lima's runtime resume calls
+  `devfreq_resume_device`, which restores the rate saved at suspend, the reading from the source,
+  not yet probed. Next: the rate devfreq sets at a resume after a choice made while suspended.
+- **The vendor IR driver's power-key wake codes fit the PWM**: `rockchip_pwm_remotectl` writes each
+  table's `KEY_POWER` to the PWM's capture registers, 10 of them, 16 on PWM v4, and checks the limit
+  only after a write. The HK1's tree holds 12 across 11 tables. Probe: the RK3528 PWM's version, as
+  the driver reads it; on v4 all 12 fit.
+- **H.264 4:2:2 MBAFF decodes right on the RK3528**: luma exact, chroma wrong, U 17 and V 9 dB, on
+  both drivers. next2 refuses it, and FFmpeg's `h264_rkmpp` on vendor 6.1 (`0079`).
+- **VDPU2 refuses an H.263 picture past its size, in the kernel.** No client sends one: MPP and our
+  FFmpeg stop H.263 at 16CIF, inside the engine's size, so its H.263 limit is unmeasured. See the
+  appendix.
+- **MPP and FFmpeg leave VDPU2's size to the kernel**: MPP's MPEG-2 parser, which takes MPEG-1 too,
+  its MPEG-4 parser and FFmpeg's `0031` refuse past 1920x1088, though the engine decodes 1360x1536
+  and 1024x2032 and the kernel refuses past its size. Then `video.py`'s decode suite reaches the
+  kernel's refusal.
+- **VDPU2 and rkvdec in their power domains**, `PD_VPU` and `PD_RKVDEC`, as the encoder is: their
+  CRU reset is unfenced too, though no soft reset has failed on them yet. `PD_RKVDEC` is an
+  idle-only domain, as `PD_RKVENC`; `PD_VPU` also holds the eMMC, SD, Ethernet and UARTs, whose bus
+  an idle request would stall.
+- **Composite writeback captures the picture on the vendor kernels.** The RK3528's engine writes
+  nothing of VP1 there, at a field's height or a frame's, so they refuse it; next2 captures it. See
+  the appendix.
+- **No `_regulator_put` WARNING when the USB2 PHY is unbound**: its removal puts the OTG port's VBUS
+  still enabled, on 6.1 with the probe's fix too. Its power must stay on where a board is fed
+  through that socket. Switching it off first needs every board's wiring checked.
+- **AFBC through a size change.** Only Cluster0 takes AFBC; check whether it refuses an AFBC frame
+  mid-play when the stream changes size.
+- **4:1:1 and 4:4:0 JPEGs decode in hardware through our FFmpeg.** MPP decodes them; neither DRM nor
+  FFmpeg has a semi-planar format to hand them out in, so `mjpeg_rkmpp` refuses them.
+- **Name the DDR parameters a vendor tunes.** The H96 Max 3518's factory DDR init is rkbin's
+  `rk3528_ddr_1056MHz_4BIT_PCB_v1.11.bin` with three bytes changed in its parameter table. Read
+  which fields they are with `ddrbin_tool`, and whether rkbin's blob with them set equals a factory
+  loader, so an imported board's DRAM need not wait for its dump.
+- **Optional: every codec the hardware decodes or encodes reaches our FFmpeg**, AVS, AVS+ and AVS2
+  included where the chip has them. For completeness more than use.
+- **8K in real time on the DDR3 boxes**: decode and display together at 8K, fps and dropped frames,
+  against an LPDDR3 box. The 8K line today is the engine alone; bandwidth is what DDR3 lacks.
+- **power_allocator leaves a late cooling device uncooled, silently**: on a kernel whose zones run
+  it (next2, by default), a cooling device without an energy model is refused only if it is bound
+  when the governor binds (`gov_power_allocator.c:595-606`, 6.18.70); one bound after is skipped by
+  every step (`:430`, `:554`, `:677`), no line logged. Lima was such a device until
+  `drm-lima-devfreq-cooling-energy-model`. No box seen hurt. Next: on each next2 board, every
+  `cooling_device*` its zone binds against `/sys/kernel/debug/energy_model/`.
 
 ## Appendix: the encoder after a job it cannot finish
 

@@ -106,7 +106,7 @@ folders, where the owner can't see it grow.
   A 👤 check of a target feature not yet seen working on that board is Medium, any other Low. An
   item on hold keeps its rank and says so.
 
-  A finding is a plain bullet without a checkbox, under `## Findings` at the page's end: what is
+  A finding is a plain bullet without a checkbox, under `## Findings`, after the ranks: what is
   wrong, where and when it was seen, in a line or two. It is not counted as open work. It is fixed
   when work passes by it, and ranked again once a user could meet it.
 

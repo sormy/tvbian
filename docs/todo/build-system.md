@@ -10,20 +10,18 @@ a tiny distro on one GitHub account's free runners. It aims to be:
 - **Scalable to the box zoo**: a new board is data, a new package a recipe; neither rebuilds the
   rest.
 
-- [ ] Every package a Debian source package under `packages/{group}/{name}/`.
-- [ ] Our code in `src/{name}`, each buildable alone; patches stay in `patches/<upstream>/`.
+## Low
+
 - [ ] A package rebuilds when its own inputs change, not when only Debian or the build image moved.
 - [ ] A shadow wins over Debian's same version while published; Debian's next upload once we stop.
 - [ ] A failing package is carried; everything else still builds.
 - [ ] Every release rehearses the upgrade from the last one.
 - [ ] Nothing builds on a box; a doc installs a package instead. Built on boxes today: MPP's
       `mpi_dec_test` and `mpi_enc_test`, and `gstreamer-rockchip` (`docs/mpp.md`).
-- [ ] No shell but `debian/rules` and maintainer scripts.
 - [ ] A rebuild that changes nothing a box gets is not published: same installed files, same control
       fields but `Version`. Today an edit to a build script that leaves the packages alone, a
       `BUILD_FORMAT` bump that changes nothing, or a group's move to a recipe, publishes a new
       version of the same packages.
-- [ ] A recipe builds the commit or `.dsc` its plan resolved, as a kernel builds its plan's ref.
 - [ ] A vendor kernel's branch tip is taken once soaked 7 days, as `docs/sources.md` says: the plan
       takes the tip.
 - [ ] A recipe too long for the packages job builds in a job of its own, as a kernel does, with the

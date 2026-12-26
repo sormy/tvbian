@@ -6,29 +6,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 
 ## Critical
 
-- [ ] **Stopping a stream during its drain never takes the box down on 7.3 either**: STREAMOFF freed
-      the codec's state while the drain's worker still used it: an oops in `codec_vp9_drain`, then
-      the player hangs in `vdec_close` and the box takes no login until a restart. On the M20,
-      6.18.71 without `meson-codecs/0129`, the first round of a VP9 client that leaves with a size
-      change unanswered: STOP, then CAPTURE stopped 30 ms later (2026-12-25). With `0129`, 100
-      rounds each in VP9, HEVC and H.264 without one. By the code also in the released 6.18.70, not
-      run there. 6.18 has `0129` since `87ddc988`. Closed by `0129` in `meson64-next`'s series, with
-      the same rounds: 7.3.11 with it (decoder `f88256cb`,
-      `build/tmp/m20-kernel/tree-stop/build/out/debs`) ran 20 of that client and 60 of the one that
-      leaves in mid-drain, VP9 alone, without a kernel line. Next:
-      `build/tmp/desktop/m20/quit/quitall.py vp9,hevc,h264 100` on that build, which counts HEVC's
-      filed `videobuf2` warning apart; the kernel log streamed and a root shell open, as
-      `build/tmp/desktop/m20/step-pair.sh` does on 6.18.71.
-- [ ] **The M20 heats past its trips in a YouTube play and switches itself off**: on released
-      6.18.70, step_wise never passes cooling state 4 (CPU 1000 MHz, GPU 285 MHz); a looped VP9
-      1080p60 page with one busy core reaches 100 °C in 243 s, and one YouTube play reached the 110
-      °C critical trip, an orderly HARDWARE PROTECTION poweroff (2026-12-23). The vendor's
-      power_allocator, with its coefficients in the tree and lima's energy model, holds that page at
-      83-87 °C for 1,799 s on 6.18.71 with the VP9 fixes, never over 90, with 32.2 frames decoded
-      and 10.7 shown a second and no fall, against step_wise's 9.5 shown (2026-12-23). The tree, the
-      translator's rule, lima's patch and meson64's governor are in, `power_allocator` as the
-      kernel's default (`e190b0e4`); the M20's verdict boot of 2026-12-25 came up on it with no hand
-      write. Closed by a trace of it with both the CPU and the GPU in it.
 - [ ] **The HEVC core never left unusable until a reboot**: on the M20, 6.18.68-1, after VA suite
       runs with `meson_vdec` reloaded between them, every HEVC session aborts at its first header:
       `codec_hevc_process_segment_header` returns `EINVAL`, the firmware's parameters garbage (a POC
@@ -59,17 +36,13 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       same boot, 8 of 8 were right under each load tried, that one included. Not known: whether it
       is the cause of the hang. Next: that first decode after a boot, with and without the load, on
       6.18.71 and 6.18.70; then the size-change test (`mix.py switch`), which has not run, as its
-      first check stops on this. Closed by a soak on the release that carries the repair.
+      first check stops on this. Closed by a soak on the release that carries the repair. Perhaps
+      the same fault: VP9 at about 5 pictures a second with `VP9: no CAPTURE buffer, frame dropped`,
+      kept through a kexec and cleared by a boot through U-Boot, after hours of plays and a VA suite
+      (6.18.70, 2026-12-15 and 22).
 
 ## High
 
-- [ ] **meson-vdec's H.264 multi never sleeps while scheduling a job**: v4l2-mem2mem calls
-      `job_ready` with its job spinlock held and interrupts off (`__v4l2_m2m_try_queue()`), and
-      `codec_h264_multi_job_ready()` takes `h264->lock`, a mutex the decode thread holds while it
-      handles a picture. A QBUF that meets it held sleeps in atomic context; with `CONFIG_PREEMPT=y`
-      that is `scheduling while atomic`. By reading (2026-12-24); never seen in a log. Next: a build
-      with `CONFIG_DEBUG_ATOMIC_SLEEP`, which flags every call at once, then `job_ready` reading
-      only what needs no sleeping lock.
 - [ ] **VP9 with hidden frames plays to its end through FFmpeg's `v4l2m2m` on the M20**: while
       meson-vdec waits for a free CAPTURE buffer, sending and receiving both return `EAGAIN`, and
       the wrapper stops with "Internal bug, should not have happened": `vp9_v4l2m2m` ends noex at
@@ -79,11 +52,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       cause is ours: `patches/ffmpeg` and `ffmpeg9` `0009` bound the wait for a frame even while the
       full input queue holds the packet back. Next: a patch that waits there, in both FFmpegs, the
       three clips whole against their MD5s, and Chromium's V4L2 decoder with the same clips.
-- [ ] **meson-vdec's HEVC loses a picture early in some plays**: on the M20, HEVC's clip lost its
-      6th or 14th picture, the rest right, in 0 of 40 runs on released 6.18.70 by kexec, 1 of 30 by
-      a plain boot, 1 of 12 on 6.18.71 with the VP9 series (2026-12-23); no kernel line. HEVC
-      decodes each packet by its given size (`codec_hevc.c:835`). Perhaps what `0122` repairs, a
-      packet written into a job that is ending. Next: 60 runs on a kernel with it.
 - [ ] **meson-vdec's VP9 loses references mid-play**: YouTube's 4K60 page in Chromium on the M20
       shows a destroyed picture, 15 "couldn't find VP9 ref" lines a boot, at `cma=640M` and 768M
       (6.18.71 with `0091`, 2026-12-23): smeared blocks and a sharp vertical edge at about 52 % of
@@ -112,22 +80,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       then 64x2, 64x4, 64x16: on the host, `build/tmp/m20-wb/m20-wb10.sh` (git-ignored, with the
       test kernel beside it), one kexec boot, about 10 min, the M20 asked of the session sharing it
       first; never a power cycle, as its outlet feeds another box.
-- [ ] **meson-vdec's single-buffer NV12 on GXLX2, at the layout it writes**: Chromium's own V4L2
-      decoder decodes zero-copy only into `NV12`, and GXLX2 offered `NM12` alone, its single-buffer
-      format once reporting the visible height while chroma sat after the coded one. meson-codecs
-      0085 (the coded height in the format) and 0086 (H.264 offers `NV12`) are in meson64, not yet
-      in meson64-next; 0087 and 0088 give VP9 and HEVC the same write and 0089 offers it for both,
-      held on `@debug` lines until built and tested.
-- [ ] **4K60 video on the M20's screen without glitches**: 4K30 plays clean, 4K60 glitches (watched
-      2026-10-16), the scanout buffer whole. That the video plane cannot read 750 MB/s of NV12 is a
-      guess, never measured. Untried: HEVC and VP9 on the plane as Amlogic FBC, which passes the
-      atomic checks but was never watched. VD1 already reads urgent in mainline: `VD_URGENT_LUMA`
-      and `_CHROMA` for linear formats, `AFBC_MIF_URGENT(3)` for FBC (`meson_overlay.c`). Through
-      the desktop the video plane gets only NV12: the VA driver has no Amlogic FBC export, and at 4K
-      copies each picture when CMA grants the decoder too few buffers; mpv on the plane dropped 297
-      of 600 at VP9 4K60 (7.3.8, 2026-12-13). FBC through VA needs the compositor to put it on the
-      plane, since the GPU cannot read it.
-
 - [ ] **Chromium's HEVC 4K60 by MSE decodes nothing in 2 of 10 plays**: on the M20, 6.18.70
       (2026-12-22), its own V4L2 decoder, full screen and in a page: two back-to-back plays held the
       clock at 0.00x for the whole 10 s window; the other 8 decoded 25 to 48 pictures a second. The
@@ -138,6 +90,32 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       holding pictures for display order. Next probe: the 4K60 plays again on meson-codecs 0090
       (@debug), which prints holds and input waits.
 
+## Medium
+
+- [ ] **Stopping a stream during its drain never takes the box down on 7.3 either**: STREAMOFF freed
+      the codec's state while the drain's worker still used it: an oops in `codec_vp9_drain`, then
+      the player hangs in `vdec_close` and the box takes no login until a restart. On the M20,
+      6.18.71 without `meson-codecs/0129`, the first round of a VP9 client that leaves with a size
+      change unanswered: STOP, then CAPTURE stopped 30 ms later (2026-12-25). With `0129`, 100
+      rounds each in VP9, HEVC and H.264 without one. By the code also in the released 6.18.70, not
+      run there. 6.18 has `0129` since `87ddc988`. Closed by `0129` in `meson64-next`'s series, with
+      the same rounds: 7.3.11 with it (decoder `f88256cb`,
+      `build/tmp/m20-kernel/tree-stop/build/out/debs`) ran 20 of that client and 60 of the one that
+      leaves in mid-drain, VP9 alone, without a kernel line. Next:
+      `build/tmp/desktop/m20/quit/quitall.py vp9,hevc,h264 100` on that build, which counts HEVC's
+      filed `videobuf2` warning apart; the kernel log streamed and a root shell open, as
+      `build/tmp/desktop/m20/step-pair.sh` does on 6.18.71.
+- [ ] **meson-vdec's H.264 multi never sleeps while scheduling a job**: v4l2-mem2mem calls
+      `job_ready` with its job spinlock held and interrupts off (`__v4l2_m2m_try_queue()`), and
+      `codec_h264_multi_job_ready()` takes `h264->lock`, a mutex the decode thread holds while it
+      handles a picture. A QBUF that meets it held sleeps in atomic context; with `CONFIG_PREEMPT=y`
+      that is `scheduling while atomic`. By reading (2026-12-24); never seen in a log. Next: a build
+      with `CONFIG_DEBUG_ATOMIC_SLEEP`, which flags every call at once, then `job_ready` reading
+      only what needs no sleeping lock.
+- [ ] **4K60 video on the M20's screen without glitches**: 4K60 glitched to the eye (2026-10-16), in
+      linear NV12. Since then mpv plays it in the decoder's own compression and drops 1 picture in
+      34 s (6.18.71, 2026-12-24). 👤 Next: HEVC and VP9 4K60 in mpv, full screen, watched for a
+      minute each.
 - [ ] **An HEVC session starts however scattered the memory is**: its work area, 28.7 MiB in one
       piece, was refused once (`-ENOMEM`, 6.18.71, 2026-12-24) in some hours of Chromium plays, each
       loop or seek a new session, though CMA had 159502 pages free in one range. The play of that
@@ -145,9 +123,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       decoder anew (`chromium-gles2` 18). Next: reproduced by sessions opened and closed while
       Chromium holds its 4K pictures; then the motion vectors, 27 of those MiB, in one small buffer
       a picture, for HEVC and VP9.
-
-## Medium
-
 - [ ] **meson-vdec's HEVC hands no input buffer back twice**: a client that leaves with a size
       change unanswered and stops the input queue first gets a kernel warning each time,
       `videobuf2-core.c:1233` from `codec_hevc_release()`; the decoder plays on. 4 of 4 such rounds
@@ -158,46 +133,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       only the input queue there, as a seek does, may get the old packet decoded from a buffer it
       has filled anew. Next: `0130`, written and built, never run, by the appendix, "The next
       decoder patches".
-- [ ] **VP9 keeps its last picture at a size change**: in 12 of 40 runs on the M20 a stream that
-      goes from 640x384 to 1280x704 lost one picture there, through FFmpeg's `v4l2m2m` (6.18.71 with
-      `0127`, 2026-12-25; 4 of 20 with `0129` too). HEVC lost two in 1 of 60. Cause not shown. By
-      the code HEVC and H.264 end the old size with a LAST buffer, and VP9 announces the change
-      without one, so a client may stop CAPTURE before it took the last picture. Next: `0131`, which
-      hands that picture out before the change is announced, written and built, never run:
-      `build/tmp/desktop/m20/quit/middrain.py 40`, by the appendix, "The next decoder patches". The
-      LAST itself waits for FFmpeg, which takes an empty one in a drain for the stream's end.
-- [ ] **A 4K VP9 picture the decoder scales to 960x540 keeps its height**: in 1 of 60 sessions on
-      the M20 the whole picture sits in the top 135 rows, green below (each fourth row of the right
-      one), for the whole session. The released decoder does it as the next one does, with the same
-      bytes (6.18.71, 2026-12-25). Each row is the right picture's row 4y: written 960 bytes apart,
-      read 3840 apart. By the code the client's `S_SELECTION` and the stream's first header set the
-      size at the same moment, and the header's full size wins; not shown. Next:
-      `build/tmp/desktop/m20/vp9why/pixels.py 20 vp9-3840x2160.webm` on
-      `build/tmp/desktop/m20-h264/nb/mod/meet.ko` (`3e406346`, the header waits up to 50 ms for the
-      selection), all wrong if so, and on `meetfix.ko` (`c30281f8`, with the repair), none; then
-      `0128`, which has the selection wait (`build/tmp/desktop/m20-h264/k0128`). In a scope of its
-      own with 500 MB, the kernel log streamed: an earlier module that slept there took the box
-      down. Both are older than `0129`, whose fault takes the box down: build them again with it
-      first.
 - [ ] **VP9 decodes beside another codec's stream**: with an HEVC or H.264 session held open, VP9 by
       V4L2 gives no picture; beside a held VP9 one H.264 and 10-bit HEVC give none, 8-bit HEVC is
       right; HEVC and H.264 beside each other are right (the M20, `video.py`'s `beside`, the same on
       6.18.70's decoder and today's, 2026-12-25). Two videos of two codecs on a page would meet it;
       what Chromium does then is not known. Next: two such videos in Chromium; then VP9 giving the
       hardware back between pictures, as HEVC does.
-- [ ] **meson-vdec's HEVC and VP9 decode on right after a drain in mid-group**: by V4L2 on the M20,
-      a 1080p clip of 60 pictures drained every 3 frames gives 57 wrong pictures in HEVC and 22 in
-      VP9, the same in all five plays, with and without `0121` (6.18.71, 2026-12-24); H.264 gives
-      none. By the stateful API a drain loses no reference. By reading, `codec_hevc_drain()` and
-      `codec_vp9_drain()` free every frame, references too; VP9 then refuses inter frames until the
-      next key frame. `video.py`'s lockstep `vp9 1080-synced`, a drain after each picture, shows it:
-      10 pictures of 10 on the released decoder, not compared with software's; 1 of 10 since `0094`,
-      each drain still ending; with the series to `0125` the third drain gives no LAST in the
-      suite's 2 s, a hang or a late one (2026-12-25). None of our players goes on after a drain.
-      Next: the patch that lost the LAST, `0105` first; a drain that hands the waiting pictures out
-      and keeps the references; then both codecs join `MIDWAY_CODECS` in `video.py`, and lockstep
-      compares its pictures: today it counts them and their stamps, and so passes
-      `hevc 1080-synced`.
 - [ ] **A video call's H.264 decodes on the M20's engine to its end**: in a Chromium call,
       OpenH264's stream changes its size a few times, and at or shortly after a change the firmware
       stops: its own timeout, status 0x21, or the driver's 400 ms. The driver aborts the session,
@@ -219,8 +160,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       whose height is not a multiple of 16 is hit, 1080p too. A trial of both FFmpegs asks for the
       selection there and has the test, suite `resize`: `build/tmp/ffsize` (`d7.diff`, `d9.diff`,
       `debs/`, `box/`), built, never run. Next: `build/tmp/desktop/m20/step-resize.sh`, which runs
-      them unpacked beside the installed one, once the decoder no longer stops at a size change (the
-      item above): 404 pictures of 404, none wrong.
+      them unpacked beside the installed one, once the decoder no longer stops at a size change ("A
+      video call's H.264 decodes"): 404 pictures of 404, none wrong.
 - [ ] **An encoder that starts never undoes a decoder's power switch**: read, not seen (2026-12-25).
       Both `meson-venc` drivers change `AO_RTI_GEN_PWR_SLEEP0` and `AO_RTI_GEN_PWR_ISO0` by a read
       and a write apart, each under a lock of its own, where meson-vdec changes the same registers
@@ -230,6 +171,123 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       whole DOS's register bus. Decoding and encoding at once meets it: a call, a stream of a film.
       Next: `regmap_update_bits()` in both encoders, no `vpu_clk_config(1)` in the HEVC one's probe,
       then 200 starts and stops of each beside a running decode.
+- [ ] **7.3 carries 6.18's decoder fixes**: `meson64-next`'s `meson-codecs` series stops at `0091`,
+      6.18's goes on to `0129`. Ported, built and prepared, not committed: the packages of 7.3.11 in
+      `build/tmp/m20-kernel/tree-stop/build/out/debs`, decoder `f88256cb`. On the M20 (2026-12-25)
+      1200 first pictures, `ahead`, `drain` and 1080p60 of three codecs in Chromium passed.
+      `tvb-edge` carries them already (`README.md`), so this is needed only if edge comes later than
+      `meson64-next`'s next release. It waits for the VA suite with the driver of `c74c77da` or
+      later, nothing worse than on the kernel before, and for a short regression. Then
+      `python3 build/tmp/m20-kernel/land-next.py` from the repo's root writes the series, moves
+      Armbian's GXM VP9 patch to `patches/declined.toml` and deletes this item; it stops where the
+      series has changed since `9da38be7`. Read the diff, prettier, commit.
+- [ ] **Wrong pictures from the decoder with free memory overwritten**: on the M20, 7.3.11, paused
+      seeks while a program overwrites free memory read 2, 0, 2, 2 and 115 wrong pictures in 5 FBC
+      runs, and 0, 55 and 1337 in 3 NV12 runs, which `0091` does not touch, one wrong value (252) in
+      both (2026-12-23). With memory left alone, 0 of about 34,000. 6.18.71 had 0 in its one such
+      run. So the decoder itself, not the display, likely writes or reads memory it no longer owns,
+      or an allocation fails without a word. Next: the same series on 6.18.71, then the decoder's
+      reference and workspace allocations' errors logged.
+- [ ] **The M20's empty HDMI port stays "disconnected"**: with nothing plugged in it reads connected
+      in 5 of 8 looks half a second apart, with no EDID (6.18.70, 2026-12-23). Six uevents a second
+      reach udev, each starts `tvb-front-panel.service`, and in 40 min of uptime systemd took 13 min
+      of CPU, 32 % of a core, udev and labwc 8 to 9 % each; the log takes three
+      `Unknown ELD version 0` lines a second. Next: what the hot-plug pin reads, and its pull
+      against the factory tree's. The dw-hdmi rework in `declined.toml` made the flapping at boot
+      worse. At boot the port flips every 0.27 s or so, about 10 times, then settles (6.18.68,
+      2026-12-18). Next too: the HPD source's filter and pin setup in `meson_dw_hdmi` against the
+      vendor 4.9 kernel's.
+- [ ] **`meson-codecs` as a stateless decoder** (owner's call, 2026-12-19): the same engines behind
+      V4L2's request API, as Allwinner's and Rockchip's mainline decoders, so FFmpeg's `v4l2request`
+      and the VA driver drive Amlogic as every other chip; every codec it decodes today kept,
+      mainline uAPI only. LibreELEC's `amvdec` as it stands: the appendix.
+- [ ] **H.264 on the multi-instance microcode as fast as the legacy one**: on the M20 (`0057`) 1080p
+      decodes at 87 fps against the legacy microcode's 116 to 169, and 4K at 26.7 against 30, so a
+      4K30 film drops pictures. See the appendix.
+- [ ] **Pictures in decode order on request**, so GStreamer's va decoders run on the M20:
+      `V4L2_CID_MPEG_VIDEO_DEC_DISPLAY_DELAY` 0 in `codec_hevc`'s and `codec_h264_g12a`'s output,
+      which the driver decides. H.264 on the GXLX2 hands each picture out once decoded (`0057`).
+      Through `tvb-va-driver` today, GStreamer's `vah264dec` times out with no frame and `vah265dec`
+      comes out at 6 to 9 dB: GStreamer maps each picture before it feeds the next packet, and each
+      sync drains. FFmpeg reading 4K H.264 and HEVC back drains the same way, past its reorder
+      delay, and ends after 1 to 9 pictures.
+- [ ] **Keep an Amlogic board's Ethernet address, as `LAN_MAC` is kept on Rockchip.** It is the
+      unifykey `mac` slot, encrypted, so only the vendor U-Boot reads it (`keyman read mac`); the
+      stock env hands it to Android as `mac=`. Our `aml_autoscript` runs in that U-Boot: read it,
+      then `env export -t` `ethaddr` to fixed RAM for `boot.scr` to `env import` in the chained
+      U-Boot, which sets `local-mac-address`. ❓ `env export` in this U-Boot; a RAM address neither
+      relocates over.
+- [ ] 👤 **A TV remote's keys over HDMI CEC as input events.** The M20 registers `rc0`
+      (`meson_ao_cec`, keymap `rc-cec`, an input device) on 6.18 and 7.3. With a TV attached and the
+      box a CEC playback device (`cec-ctl --playback`), the TV remote's arrows and OK show in
+      `evtest` on that device.
+- [ ] **6-channel LPCM to HDMI**, as the vendor offers it: the I2S encoder takes 2 or 8 channels.
+      See the appendix.
+- [ ] **meson-vdec runs under lockdep and KASAN**: one 6.18 debug kernel with
+      `CONFIG_PROVE_LOCKING`, `CONFIG_DEBUG_ATOMIC_SLEEP` and `CONFIG_KASAN`, its own modules
+      installed on the M20 beside it, plays the VA suite and `video.py`'s drain, starve, announced
+      and leave cases, and a few hundred rounds in HEVC of a client that stops and frees its input
+      queue before the other, a size change unanswered. The driver's seven locks and three workers
+      are checked by reading alone (2026-12-25), the wait `0129` adds to STREAMOFF too. The next
+      bundle's decoder changes run under it as well. Built, never booted: the appendix, "The debug
+      kernel".
+- [ ] **meson-vdec's VP9 takes its whole workspace from CMA at each start**: `codec_vp9_start()`
+      allocates 28.6 MiB contiguous (`SIZE_WORKSPACE`, 24 motion-vector buffers sized for 4K) for
+      every session. On the M20 one start of five YouTube plays logged
+      `page dumped because: migration failure` from `dma_alloc_attrs` in `codec_vp9_start`, the
+      decode going on (6.18.71 with meson-codecs `0092` to `0100`, 2026-12-23). Failing outright
+      would refuse the play. VP9's start was refused 3 times late in a VA suite, `ENOMEM` for 7344
+      pages where CMA had 170,000 of 196,608 free, 153,614 of them in one run, and one warning at
+      `mm/page_alloc.c:5423` (M20, 7.3.11, `cma=768M`, 2026-12-25): so not for want of a free run;
+      why is not known. HEVC is refused where CMA has 324 MiB free in pieces
+      (`build/tmp/desktop/m20/mv/holes.py`, M20, 6.18.71, 2026-12-25). Goal: no fragmentation can
+      fail a start. `0126` gives each picture a motion-vector buffer of its own
+      (`build/tmp/desktop/m20-h264/k0126`): the same session then plays 60 of 60, 546 guarded
+      sessions wrote past none, long plays are as fast; its form that takes the buffers first,
+      `build/tmp/desktop/m20/mv/setup0126.ko` (`ee8f70e5`), is level in short clips too. Next: that
+      form, rebuilt over `0129`: the VA suite whole, `holes.py` with
+      `build/tmp/desktop/m20/twog/dense.hevc`, HEVC and VP9 1080p60 and 4K60 in Chromium, 40 HEVC
+      seeks.
+
+## Low
+
+- [ ] **The M20 heats past its trips in a YouTube play and switches itself off**: on released
+      6.18.70, step_wise never passes cooling state 4 (CPU 1000 MHz, GPU 285 MHz); a looped VP9
+      1080p60 page with one busy core reaches 100 °C in 243 s, and one YouTube play reached the 110
+      °C critical trip, an orderly HARDWARE PROTECTION poweroff (2026-12-23). The vendor's
+      power_allocator, with its coefficients in the tree and lima's energy model, holds that page at
+      83-87 °C for 1,799 s on 6.18.71 with the VP9 fixes, never over 90, with 32.2 frames decoded
+      and 10.7 shown a second and no fall, against step_wise's 9.5 shown (2026-12-23). The tree, the
+      translator's rule, lima's patch and meson64's governor are in, `power_allocator` as the
+      kernel's default (`e190b0e4`); the M20's verdict boot of 2026-12-25 came up on it with no hand
+      write. Closed by a trace of it with both the CPU and the GPU in it. Low: the repair is in and
+      held for 30 minutes; only that trace is left.
+- [ ] **meson-vdec's HEVC loses a picture early in some plays**: on the M20, HEVC's clip lost its
+      6th or 14th picture, the rest right, in 0 of 40 runs on released 6.18.70 by kexec, 1 of 30 by
+      a plain boot, 1 of 12 on 6.18.71 with the VP9 series (2026-12-23); no kernel line. HEVC
+      decodes each packet by its given size (`codec_hevc.c:835`). Perhaps what `0122` repairs, a
+      packet written into a job that is ending. Next: 60 runs on a kernel with it.
+- [ ] **VP9 keeps its last picture at a size change**: in 12 of 40 runs on the M20 a stream that
+      goes from 640x384 to 1280x704 lost one picture there, through FFmpeg's `v4l2m2m` (6.18.71 with
+      `0127`, 2026-12-25; 4 of 20 with `0129` too). HEVC lost two in 1 of 60. Cause not shown. By
+      the code HEVC and H.264 end the old size with a LAST buffer, and VP9 announces the change
+      without one, so a client may stop CAPTURE before it took the last picture. Next: `0131`, which
+      hands that picture out before the change is announced, written and built, never run:
+      `build/tmp/desktop/m20/quit/middrain.py 40`, by the appendix, "The next decoder patches". The
+      LAST itself waits for FFmpeg, which takes an empty one in a drain for the stream's end.
+- [ ] **A 4K VP9 picture the decoder scales to 960x540 keeps its height**: in 1 of 60 sessions on
+      the M20 the whole picture sits in the top 135 rows, green below (each fourth row of the right
+      one), for the whole session. The released decoder does it as the next one does, with the same
+      bytes (6.18.71, 2026-12-25). Each row is the right picture's row 4y: written 960 bytes apart,
+      read 3840 apart. By the code the client's `S_SELECTION` and the stream's first header set the
+      size at the same moment, and the header's full size wins; not shown. Next:
+      `build/tmp/desktop/m20/vp9why/pixels.py 20 vp9-3840x2160.webm` on
+      `build/tmp/desktop/m20-h264/nb/mod/meet.ko` (`3e406346`, the header waits up to 50 ms for the
+      selection), all wrong if so, and on `meetfix.ko` (`c30281f8`, with the repair), none; then
+      `0128`, which has the selection wait (`build/tmp/desktop/m20-h264/k0128`). In a scope of its
+      own with 500 MB, the kernel log streamed: an earlier module that slept there took the box
+      down. Both are older than `0129`, whose fault takes the box down: build them again with it
+      first.
 - [ ] **meson-vdec's H.264 waits for a key picture instead of ending the session**: by V4L2 on the
       M20 a stream begun at a P or a B picture gives no picture; the firmware makes no progress for
       400 ms and the watchdog ends the session (6.18.71, 2026-12-24). Next: what the firmware
@@ -239,28 +297,12 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       2026-12-24); the firmware reports the unit so, by the vendor's driver. Our VA driver never
       sends one; a client that passes the stream as it is does. Next: handle the status, the next
       picture starting a sequence.
-- [ ] **7.3 carries 6.18's decoder fixes**: `meson64-next`'s `meson-codecs` series stops at `0091`,
-      6.18's goes on to `0129`. Ported, built and prepared, not committed: the packages of 7.3.11 in
-      `build/tmp/m20-kernel/tree-stop/build/out/debs`, decoder `f88256cb`. On the M20 (2026-12-25)
-      1200 first pictures, `ahead`, `drain` and 1080p60 of three codecs in Chromium passed. It waits
-      for the VA suite with a repaired driver (`va-driver.md`, "A video that changes its size never
-      reads unmapped memory"), nothing worse than on the kernel before, and for a short regression.
-      Then `python3 build/tmp/m20-kernel/land-next.py` from the repo's root writes the series, moves
-      Armbian's GXM VP9 patch to `patches/declined.toml` and deletes this item; it stops where the
-      series has changed since `9da38be7`. Read the diff, prettier, commit.
 - [ ] **A 4096x2304 picture on VD1**: meson DRM takes no framebuffer past 3840x2160
       (`mode_config.max_width`/`max_height`, `meson_drv.c:288`, one limit for every plane), so a
       4096x2304 HEVC clip, which the decoder plays, gets no plane on the M20 and drops heavily
       (2026-12-23). That is the driver's figure, not a measured one. Next: the vendor's VD1 and
       scaler limits on GXLX2, then a test kernel with the video plane's limit raised past 4096 and
       the clip played, at the limit and one step past.
-- [ ] **meson-vdec's VP9 holds a decoded picture until the next packet**: the firmware raises no
-      interrupt at a picture's end (`codec_vp9.c:1325`), and `codec_vp9_decoded_work()` polls its
-      status only for `VP9_DECODE_POLL_MS`, 100 ms (`:1352`), then gives up without a word. A
-      picture not done by then goes out at the next packet's header interrupt, so a gap in the input
-      holds it back; a player that drains on a late picture then meets the drain fault above. Read
-      in the 6.18 tree (2026-12-23), not measured. Next: ftrace of `v4l2`/`vb2` events on YouTube's
-      720p page, a packet's queueing against the last picture's hand-out.
 - [ ] **A missing VP9 reference leaves the others in their slots**: `codec_vp9_set_refs()` and
       `codec_vp9_set_mc()` fill the canvas and reference-info tables through auto-incrementing ports
       and skip a missing reference, so each later reference lands in the slot before its own and the
@@ -291,13 +333,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       whole, and the CAPTURE queue allocates by `vb2-dma-contig`, one allocator a queue, where NV12
       needs it. Next: whether VD1 or the decoder takes a body base as well, then an import that asks
       a scatter FBC for its header's piece alone.
-- [ ] **Wrong pictures from the decoder with free memory overwritten**: on the M20, 7.3.11, paused
-      seeks while a program overwrites free memory read 2, 0, 2, 2 and 115 wrong pictures in 5 FBC
-      runs, and 0, 55 and 1337 in 3 NV12 runs, which `0091` does not touch, one wrong value (252) in
-      both (2026-12-23). With memory left alone, 0 of about 34,000. 6.18.71 had 0 in its one such
-      run. So the decoder itself, not the display, likely writes or reads memory it no longer owns,
-      or an allocation fails without a word. Next: the same series on 6.18.71, then the decoder's
-      reference and workspace allocations' errors logged.
 - [ ] **meson-vdec's VP9 CAPTURE minimum follows the stream**: GXL's and GXLX's VP9 ask 16 buffers
       whatever the stream holds, in two places (`min_buffers` in `vdec_platform.c`, and the DPB of
       16 `codec_vp9.c` reports at the header), and a client adds its own, 22 in all. VP9 holds at
@@ -309,163 +344,30 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       M20 went silent past its watchdog (2026-12-23, after two failed plays in that boot). The
       minimum never goes under the stream's references plus one, and 16 stays until the checksums
       pass.
-- [ ] **The M20's empty HDMI port stays "disconnected"**: with nothing plugged in it reads connected
-      in 5 of 8 looks half a second apart, with no EDID (6.18.70, 2026-12-23). Six uevents a second
-      reach udev, each starts `tvb-front-panel.service`, and in 40 min of uptime systemd took 13 min
-      of CPU, 32 % of a core, udev and labwc 8 to 9 % each; the log takes three
-      `Unknown ELD version 0` lines a second. Next: what the hot-plug pin reads, and its pull
-      against the factory tree's. The dw-hdmi rework in `declined.toml` made the flapping at boot
-      worse.
-
 - [ ] **The OSD planes' pixel blend mode, exposed without breaking page flips**: LibreELEC's `0137`
       offers None and Coverage, but with it `display.py`'s `pacing` on the M20 refuses every commit
       from the 134th with errno 22 (7.3.9, 2026-12-19), so it is declined. Next: the failing
       commit's atomic check, traced (`drm.debug=0x10`) with the patch back.
-
-- [ ] **`meson-codecs` as a stateless decoder** (owner's call, 2026-12-19): the same engines behind
-      V4L2's request API, as Allwinner's and Rockchip's mainline decoders, so FFmpeg's `v4l2request`
-      and the VA driver drive Amlogic as every other chip; every codec it decodes today kept,
-      mainline uAPI only. LibreELEC's `amvdec` as it stands: the appendix.
-
 - [ ] **GStreamer's 8-bit HEVC exact in every run on 7.3**: on the M20, 7.3.9 by `kexec_once.py`
       with neither the 2026-12-18 imports nor `meson-codecs` 0085/0086, one of two VA suite runs
       decoded `va.gstreamer.hevc-main`, `-slices` and `-scaling` at 9.5–9.7 dB, all 30 frames; the
       other passed them exact, as `-odd` and `-main10` did in both. The M20's 6.18 runs of
-      2026-12-17 and 18 passed them. Medium while no box ships 7.3; High once `tvb-edge` does.
-      Probe: the three alone in a loop, the CAPTURE format and buffer count each run picks, then the
-      first frame that differs.
+      2026-12-17 and 18 passed them. The failure moves between HEVC cases: `hevc-main` on
+      2026-12-17, `hevc-scaling` later that day. Higher once `tvb-edge` ships. Probe: the three
+      alone in a loop, the CAPTURE format and buffer count each run picks, then the first frame that
+      differs.
 - [ ] **VC-1 Advanced through VA exact in every run**: `va.decode.vc1-ap` fell to 13.5 dB once on
       the M20 (2026-12-18, 6.18.68 debug with `meson-codecs` 0085/0086, which leave VC-1's NM12
       untouched), where the same box passed 60 of 60 exact hours earlier. Again, the same 13.5 dB,
       on 7.3.9 with the day's Amlogic imports, in 1 of its 2 runs; 2 later 6.18 debug runs, 1 of
       7.3.9 with 0085/0086 alone and 2 of 7.3.9 without either passed exact. Seen twice in 9 runs,
       on both kernels, all before `92cd2242`, whose driver gives the same 13.5 dB in 2 of 2
-      (`va-driver.md`, "never reads unmapped memory"): perhaps the same picture lost for another
-      reason. Next: the case alone in a loop, to count how often and catch the first frame that
-      differs.
-- [ ] **Aborted H.264 sessions never hang the box**: Medium: it takes hours of decoding stalled and
-      aborted H.264 sessions, which normal playback does not do. Twice on 2026-12-15 the M20
-      (6.18.68-1) reset by its watchdog mid-way through the VA suite, once after
-      `H.264 firmware made no progress for     2000 ms` (status 0x83, mpc 0x5d). Not reproduced on
-      the same kernel since: 48 decodes of `h264-high` and `h264-baseline` through each path,
-      `h264-slices` through VA with 13 064 aborts, and the whole VA suite with eight such stalls,
-      each ending in an abort, the box up. A third reset that night, 98 s into a VA suite run, with
-      the module of today's tree (`0078` to `0081` over 6.18.68) loaded: the suite past its package
-      checks, no log kept (the journal is in RAM). The same module through a whole suite at once
-      after: no reset. Four suite runs on the released module: no reset. A fourth reset on
-      2026-12-16, 6.18.68-1 up 4 h, the kernel log streamed to the host: in the VA suite's
-      damaged-clip cases, three H.264 stalls in 30 s (status 0x83), the second and third followed by
-      VDEC1's deblock, motion-compensation and picture-write pipelines reset as stuck; the log stops
-      0 s after the third abort, no oops, and the box is back a minute later. The damaged H.264
-      clips alone, 240 decodes in 40 min (161 stalls, 206 pipeline resets), did not reset it. A
-      fifth on 2026-12-16 between 16:26 and 16:29 UTC, in another session's VA suite run on
-      6.18.68-1 just after `h264-high`, `h264-main-cavlc` and `h264-baseline` passed: next came
-      `h264-slices`, which this module decodes to 6 dB through aborts. Its journal was in RAM. The
-      sixth, logged (18:16 UTC), ended the same way, in `h264-recover`: a stalled session's abort,
-      whose teardown skipped the pipeline drain. `0082` drains them there too, as the vendor does: 6
-      h of the suite with no reset, loaded 22 min after boot; but another session's two runs with it
-      reset the box minutes after a fresh boot, once in the decode stage after `h264-mbaff`, once
-      before `h264-recover` (2026-12-17). So `0082` is not the fix. The cause, by a module logging
-      each teardown step (2026-12-17): the box hangs at VDEC1's power-off, whatever ended the
-      session; VDEC1's clock ran across its power transitions, where the vendor's sequence powers up
-      before starting it and stops it before powering down. `0083` does the same: three fresh boots
-      of 50 min each, no reset, where four of four had reset within 3.5 min. On 7.3.9 too: three
-      fresh boots of 50 min, no reset. Closed by the release that carries it, checked on it.
-- [ ] **A damaged H.264 stream through VA within the damage check's 3.5 s**: the time is not the
-      kernel's stalls. On the M20, HEAD (2026-12-17), the 640x360 `h264-high` clip through VA,
-      damaged as the check does: header damage 4.7 s and no picture, sparse damage 9.5 to 18 s for
-      29 or 30, with no stall logged and at most one abort (firmware status 0x21); clean 0.57 s. The
-      times step by about 4.6 s, the VA driver's waits (`SYNC_WAIT_MS`, a drain and a new session
-      each) for pictures the decoder never hands out. Traced (`v4l2` events, `header0`): the client
-      queued 8 OUTPUT packets (frames 2 to 9) and no CAPTURE, since no source change came from the
-      damaged first packet's SPS; in 4.7 s not one OUTPUT buffer came back. Why (kprobes): the first
-      packet is taken, then `codec_h264_multi_can_queue_input` refuses every next one while
-      `input_pending` holds; `codec_h264_multi_input_queued` arms the stall watchdog only when the
-      firmware already waits for input, which needs the decode started by CAPTURE, so the watchdog
-      never runs. Arming it there regardless (a debug build): each stuck packet now ends in a
-      session abort, and the client's reopen costs as much (`header1` 18.0 s, sparse 15.6 to 16.7
-      s). A build skipping such a chunk within the session and dropping packets with no SPS until
-      configured did both, but the times stayed: the client's reopen after each abort, mid-stream,
-      costs the seconds. Moved to the VA driver (`docs/todo/va-driver.md`); the kernel's abort is
-      the intended refusal.
-- [ ] **`meson-vdec` keeps its pace beside `meson-venc`**: on the M20, 6.18.68-1, a 1080p60 H.264 VA
-      decode's job (`amvdec_m2m_job_start` to `dst_buf_done`) takes a median 10.1 ms and at most
-      12.4 alone, and a median 11.0, p99 19.3 and at most 20.5 beside an unpaced 1080p HEVC or H.264
-      VA encode (about 57 pictures a second). Neither kernel programs the DMC's arbitration: the
-      vendor's `amvdec.c` writes no DMC register, ours only `DMC_REQ_CTRL`'s enables, so the boot
-      loader's settings rule both. Parked until the stock image is measured beside it.
-- [ ] **H.264 on the multi-instance microcode as fast as the legacy one**: on the M20 (`0057`) 1080p
-      decodes at 87 fps against the legacy microcode's 116 to 169, and 4K at 26.7 against 30, so a
-      4K30 film drops pictures. See the appendix.
-- [ ] **`meson-vdec`'s first HEVC decode after idle at its rate**: twice, 51 ms a picture for the
-      first 20 seconds and normal after, not from the page cache; a clock or the firmware's load is
-      to look at. On a fresh boot with `0041` (no abort) the first 1080p24 HEVC play still drops 230
-      of 498, and the next clip, 1080p60, none. Not CMA: on a fresh boot the first two decodes to
-      null make 82 CMA allocations each, 103 and 95 ms in all, none over 10 ms, and decode at 116
-      and 142 frames a second, well above the clip's rate; the first play's drops come after the
-      decoder, at the display's first use, as the overlay's refusal does. Traced on a fresh boot
-      (V4L2 QBUF/DQBUF, 19 November): in a bad play the decoder holds most CAPTURE buffers yet gives
-      out 7.5 pictures a second, a buffer's round trip 191 to 341 ms at the median, where a later
-      play's is 30 ms: the decoder is slow then, not starved by the player, while decoding to null
-      right after boot runs at 116 frames a second with its clocks at 500 MHz. The display at work
-      beside it, early in a boot, is what differs. A later fresh boot: plays at 120 and 420 s ran 83
-      and 41 ms a picture, then straight after one decode to null run to its end 7.3 ms, nothing
-      dropped, the same 20 CAPTURE buffers each time. The decode to null ends drained at end of
-      stream; the slow sessions came after boot or after plays stopped mid-stream, some leaving
-      buffers active on stop (below): that leak, a stop leaving state the next session pays for, is
-      fixed by `0042` and retested: not the cause. On the `0042` kernel a play beside the display at
-      150 s still ran 61 ms a picture with every commit refused, after a decode to null run to its
-      end at 100 s, so that warm-up does not reliably help either. In that play the decoder always
-      had input queued (16 on average) and free CAPTURE buffers (25), and gave 6.5 pictures a
-      second, with the display not scanning out (2 vblanks a second). No clock, power domain or
-      devfreq rate differs before and after a warm-up. Sampled and traced further, the decoder is
-      not slow but stalls: full speed for 1 to 3 s, then no interrupt for up to 3.3 s with input
-      queued and no CAPTURE buffer free. The player collects pictures, and gives buffers back, only
-      as the display shows them, and early in a boot the display gives no vblank. The "Missing L0
-      reference" ending each stall is the player's: over 0.5 s behind it skips to the next CRA,
-      whose RASL pictures reference what it skipped (fuseamp fixes that). So the decoder is sound
-      here; the cause is the display not scanning out after its first mode set, the item below.
-      2026-12-08, fresh boots, a 1080p HEVC clip of 960 pictures to null: 8.2 s first, 5.7 s next;
-      FFmpeg and the clip read first, 6.1 s then 5.7. A minute idle later, cached: 5.7 s.
-- [ ] **VC-1 Advanced profile with slices decodes exact**: on the M20, 6.18.68-1, `vc1_v4l2m2m` on
-      FATE's SA10143 gives 29 of 30 pictures, none exact (Y 33.6, 17.3, 36.9 dB for the first
-      three), as on 2026-12-07; SA20021 (one slice) 60 of 60 and `ilaced_twomv` 13 of 13 exact
-      (2026-12-17). Through VA, `vc1-ap-slices` is at 3.3 dB with every driver tried (6.18.71,
-      2026-12-25). The fix MPEG had, its picture ended by its own packet, needs multi-instance
-      microcode in frame mode: `gxl_vc1_multi` is in CoreELEC's 2025 pack alone, and the vendor tree
-      drives it nowhere: its `vvc1.c` is single-instance and stream-fed.
-- [ ] **Every VC-1 decode gives its pictures**: on 6.18.66 with `0055`, SA00040 once gave none, in
-      the first `video.py` run after a kexec; not in 13 decodes since.
-- [ ] **A clean HEVC decode is bit-exact after any damaged run on 6.18**: once on the M20, late in a
-      full `video.py --suite corrupt`, clean HEVC failed 4 of 5 and MPEG-4 once; not reproduced
-      since.
-- [ ] **HEVC 4K wrong once, then never again**: `hevc_v4l2m2m` on `hevc-4k30.mp4` (Main, B-frames)
-      gave 0 of 60 frames right with "Missing L0 reference POC 8, using POC 10/12", after a run of
-      VA and native HEVC 4K decodes and speed tests; fresh, and after VP9 4K decodes, 60 of 60 with
-      CMA near 400 MB free. When it shows again: the CMA free, the CAPTURE count and what ran
-      before.
-- [ ] **Pictures in decode order on request**, so GStreamer's va decoders run on the M20:
-      `V4L2_CID_MPEG_VIDEO_DEC_DISPLAY_DELAY` 0 in `codec_hevc`'s and `codec_h264_g12a`'s output,
-      which the driver decides. H.264 on the GXLX2 hands each picture out once decoded (`0057`).
-      Through `tvb-va-driver` today, GStreamer's `vah264dec` times out with no frame and `vah265dec`
-      comes out at 6 to 9 dB: GStreamer maps each picture before it feeds the next packet, and each
-      sync drains. FFmpeg reading 4K H.264 and HEVC back drains the same way, past its reorder
-      delay, and ends after 1 to 9 pictures.
-- [ ] **Keep an Amlogic board's Ethernet address, as `LAN_MAC` is kept on Rockchip.** It is the
-      unifykey `mac` slot, encrypted, so only the vendor U-Boot reads it (`keyman read mac`); the
-      stock env hands it to Android as `mac=`. Our `aml_autoscript` runs in that U-Boot: read it,
-      then `env export -t` `ethaddr` to fixed RAM for `boot.scr` to `env import` in the chained
-      U-Boot, which sets `local-mac-address`. ❓ `env export` in this U-Boot; a RAM address neither
-      relocates over.
-- [ ] 👤 **A TV remote's keys over HDMI CEC as input events.** The M20 registers `rc0`
-      (`meson_ao_cec`, keymap `rc-cec`, an input device) on 6.18 and 7.3. With a TV attached and the
-      box a CEC playback device (`cec-ctl --playback`), the TV remote's arrows and OK show in
-      `evtest` on that device.
+      (`va-driver.md`, the appendix on pictures read after their session): perhaps the same picture
+      lost for another reason. Next: the case alone in a loop, to count how often and catch the
+      first frame that differs.
 - [ ] **`meson-venc`'s H.264 reaches low bitrates**: `testsrc2` 1080p30 at QP 51 is 2.97 Mbit/s, 2
       Mbit/s asked comes out at 3.15, where libx264 `ultrafast` at QP 51 is 1.26. Its P pictures are
       coded as intra: 7155 of 8160 macroblocks I16 or I4, 929 skipped. See the appendix.
-- [ ] **6-channel LPCM to HDMI**, as the vendor offers it: the I2S encoder takes 2 or 8 channels.
-      See the appendix.
 - [ ] **HDMI 4096x2160@60 and YCbCr 4:2:0 on request**: mainline `meson` refuses the DCI 4K mode,
       and offers no colour-format property, so a client cannot ask for 4:2:0 to reach 4K60 at 10
       bits.
@@ -474,14 +376,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       45.6, colours right. The vendor sends every RGBA frame through GE2D instead. The encoder's
       limit is 1920x1088, so a larger screen needs scaling first. Open: its matrix and range, the
       HEVC encoder, and a VA-API path that hands it Sunshine's capture as a dma-buf.
-- [ ] **GE2D on the GXL**: the M20's factory tree has `amlogic, ge2d-gxl`, which the vendor encoder
-      scales its input through; mainline's `meson-ge2d` matches `amlogic,axg-ge2d` alone and
-      converts between RGB formats only. A scaled, converted capture would need both widened.
-- [ ] **The S905L3 decodes HEVC 4K60 for a CPU reader**: 58 to 59 frames a second on 6.18.68-1,
-      2026-12-15, a 4K60 `testsrc2` HEVC clip through `ffmpeg9`'s `hevc_v4l2m2m` to null, CAPTURE
-      cache syncs included, exact (earlier 53 with them, 62 without). Handing each picture out after
-      the next decode starts changed nothing (58 to 59 both ways): the sync no longer holds the
-      decoder back.
 - [ ] **meson-vdec's VP9 for a client that queues one CAPTURE buffer at a time**: it stands still,
       as VP9 takes no packet with three buffers or fewer. Nothing we ship does so; the VA driver
       decoding into Chromium's pictures would (`desktop.md`). `0108` had cured it and cost Chromium
@@ -490,21 +384,11 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       packets each of the three takes, by `video.py`'s suite `ahead`, where `0108` took 49 for 16
       pictures; one and two buffers kept empty; then a trace of a play, when a buffer comes back,
       when it is written and when its picture is shown, with three kept and with none.
-
-## Low
-
 - [ ] **A VP9 seek in Chromium on the M20 ends within half a second**: 40 seeks in a 1080p60 clip
       take 1.2 s each at the median, 2.0 s the slowest, all right; H.264 takes 0.4 s (by V4L2,
       6.18.71, 2026-12-25). Not looked into. Next:
       `build/tmp/desktop/m20/seeks_user.py own step-hid.webm 40` with the drains and the pictures
       decoded per seek counted, against the clip's key-frame distance.
-- [ ] **VP9 1080p60 in Chromium passes `browser.py` in every layout on the M20**: 24 of 30 plays do,
-      57.7 of 60 pictures a second on average, the pass line 57, another layout below it each run
-      (6.18.71 with `0129`, labwc `991e95a7`, Chromium `e4bf2931`, 2026-12-25); at 03:54, before
-      `0127` and with an older labwc and Chromium, 10 of 10 at 57.9. The decoder gives 60. Not heat.
-      On 7.3.11 with the same labwc and Chromium 10 of 10, 58.4 on average, one run: chance gives
-      that one time in ten. Next: the older labwc and Chromium by turns with these on 6.18.71, ten
-      layouts each, three times.
 - [ ] **meson-vdec never decodes into CAPTURE buffers too small for the picture**: read, not seen
       (2026-12-25). A new size is compared with the format's, not with the one the buffers were made
       for, and no buffer's length is checked before the engine writes. A client that sets a larger
@@ -513,14 +397,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       Chromium opens the device anew for a seek. After a size change left unanswered the driver
       takes no packet instead, and the session stands. Next: the size compared with the buffers'
       own, and a test that restarts both queues with the old buffers.
-- [ ] **meson-vdec runs under lockdep and KASAN**: one 6.18 debug kernel with
-      `CONFIG_PROVE_LOCKING`, `CONFIG_DEBUG_ATOMIC_SLEEP` and `CONFIG_KASAN`, its own modules
-      installed on the M20 beside it, plays the VA suite and `video.py`'s drain, starve, announced
-      and leave cases, and a few hundred rounds in HEVC of a client that stops and frees its input
-      queue before the other, a size change unanswered. The driver's seven locks and three workers
-      are checked by reading alone (2026-12-25), the wait `0129` adds to STREAMOFF too. The next
-      bundle's decoder changes run under it as well. Built, never booted: the appendix, "The debug
-      kernel".
 - [ ] **meson-vdec's VP9 frees its memory after a stall too**: read, not seen (2026-12-25). A stop
       that finds the decoder still busy after a second leaves the codec's own stop out, and VP9 has
       no `release` to free its workspace and reference pictures later: some 28 MiB of CMA are lost
@@ -529,7 +405,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
 - [ ] **A clip looped by FFmpeg's `v4l2m2m` on meson plays on**: `-stream_loop` gives the first
       round alone, in H.264, HEVC and VP9, with "capture VIDIOC_DQEVENT" and exit 0 (the M20,
       6.18.71, 2026-12-25). `beside` loops its streams that way, so 12 of its cases say nothing
-      here.
+      here. A seek back from the end gives no frames either: the restart command goes out, and the
+      capture queue stays done.
 - [ ] **The suite compares 10-bit pictures on the Amlogic decoder**: `video.py` counts them alone
       there (`count_only`), as they come out in 8 bits, so a wrong picture passes. Compare them with
       software's by PSNR, 55 dB at least for each picture: on the M20 the lowest of 300 was 59.1 in
@@ -538,28 +415,6 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       the M20, it hands out 1 or 2 leading pictures, wrong and not marked damaged (2026-12-24); a
       patch marks exactly those. Next: the patch, renumbered, on today's series, and the 40 seeks
       with it.
-- [ ] **meson-vdec's VP9 drain sometimes loses the last picture**: at a drain the last picture is
-      sometimes missing, LAST comes empty some 1.1 s later; eight-once lost it in 3 of 19 full runs
-      on 618e (2026-12-23), 0 of 10 on 618f and 618g (2026-12-24). Cause unknown: what was ruled out
-      is in the appendix. Closed by 40 full runs without a loss.
-- [ ] **Does the vendor's kernel split the M20's budget as ours does?** Under the 1,799 s load, ours
-      ran the CPU at 250 MHz or below two fifths of the time (100 MHz 8 %, 250 MHz 33 %), the GPU at
-      744 MHz a fifth. The vendor's tree cools the CPU by frequency only down to `min_state` 1 GHz,
-      then by taking cores off (`cpucore_cool_cluster0`, map `0 3`); mainline has no core cooling,
-      so ours goes on down in frequency. Shown frames were the same at a third of full clock, so
-      this page doesn't need the CPU, but a desktop in use might feel 250 MHz. Probe: the same load
-      on the stock Android image (`backup/h96max-m20-stock.img.xz`, which needs an eMMC restore),
-      reading cpufreq's `time_in_state` and the online cores.
-
-- [ ] **meson-vdec's HEVC ends a resolution change with its LAST buffer while the client holds every
-      CAPTURE buffer**: `codec_hevc_signal_source_change()` only warns "No capture buffer available
-      for source change" and sends none, where `amvdec_dst_buf_done_empty_last()` lets the next
-      queued buffer carry it. By reading, not seen. Next: a 4K HEVC size step with the client
-      holding all its buffers at the step, through a client that takes as the queues allow.
-- [ ] **meson-vdec's stream-based HEVC waits for a CAPTURE buffer**: on GXBB, `codec_hevc_ops` gates
-      no job on a ready buffer, so a picture finding none aborts the session
-      (`codec_hevc_prepare_new_frame()`); GXLX2, G12 and SM1 start each picture's job only with one
-      (`codec_hevc_job_ready()`). By reading; no GXBB box to test it.
 - [ ] **The M20's VP9 decode fell tenfold at about 600 s into a looped play**: seen once,
       2026-12-23, on a local 6.18.71 build with the power_allocator tree (VP9 `0091` to `0100`,
       without `0101` to `0103`), a looped VP9 1080p60 clip full screen in Chromium: 37.9 decoded and
@@ -567,39 +422,10 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       playing and the kernel silent. A repeat on the same build passed 1,166 s without it. Closed by
       three 1800 s runs on `618e` that keep their rate: seen once in two runs, three clean ones
       leave one chance in eight it was missed.
-- [ ] **meson-vdec's VP9 takes its whole workspace from CMA at each start**: `codec_vp9_start()`
-      allocates 28.6 MiB contiguous (`SIZE_WORKSPACE`, 24 motion-vector buffers sized for 4K) for
-      every session. On the M20 one start of five YouTube plays logged
-      `page dumped because: migration failure` from `dma_alloc_attrs` in `codec_vp9_start`, the
-      decode going on (6.18.71 with meson-codecs `0092` to `0100`, 2026-12-23). Failing outright
-      would refuse the play. VP9's start was refused 3 times late in a VA suite, `ENOMEM` for 7344
-      pages where CMA had 170,000 of 196,608 free, 153,614 of them in one run, and one warning at
-      `mm/page_alloc.c:5423` (M20, 7.3.11, `cma=768M`, 2026-12-25): so not for want of a free run;
-      why is not known. HEVC is refused where CMA has 324 MiB free in pieces
-      (`build/tmp/desktop/m20/mv/holes.py`, M20, 6.18.71, 2026-12-25). Goal: no fragmentation can
-      fail a start. `0126` gives each picture a motion-vector buffer of its own
-      (`build/tmp/desktop/m20-h264/k0126`): the same session then plays 60 of 60, 546 guarded
-      sessions wrote past none, long plays are as fast; its form that takes the buffers first,
-      `build/tmp/desktop/m20/mv/setup0126.ko` (`ee8f70e5`), is level in short clips too. Next: that
-      form, rebuilt over `0129`: the VA suite whole, `holes.py` with
-      `build/tmp/desktop/m20/twog/dense.hevc`, HEVC and VP9 1080p60 and 4K60 in Chromium, 40 HEVC
-      seeks.
-- [ ] **meson-vdec's REQBUFS warned once in the page allocator at 4K**: on the M20, 6.18.70
-      (2026-12-22), mpv playing 4K through VA near the end of the desktop suite: one WARNING at
-      `mm/page_alloc.c:5387` from `vdec_reqbufs`, then `dma alloc of size 8355840 failed` at 30784
-      s; the play went on, and CMA showed 466 of 512 MB free shortly after. Closed by a desktop
-      suite long enough to have caught it.
-- [ ] **meson-vdec's VP9 recovers without a reboot**: seen on the M20 on 6.18.70 (2026-12-22), after
-      hours of mpv plays and seeks and then the VA suite, and in the suite of 2026-12-15: every VP9
-      clip decoded at about 5 pictures a second through VA with
-      `VP9: no CAPTURE buffer, frame dropped`, and `vp9_v4l2m2m` failed at once with -22; kexec into
-      6.18.69 or 6.18.68 kept it, a reboot through U-Boot cleared it (300 pictures in 1.0 s). The
-      suite from a fresh boot left it well. Closed by a day of plays without it.
 - [ ] **LibreELEC's `amvdec` considered again, reworked, not as it stands** (owner's call,
       2026-12-19): ours decodes more today. Its engine code is a reference for the stateless
       `meson-codecs`; any of it taken needs mainline uAPI only and every codec ours has kept. What
       was measured: the appendix.
-
 - [ ] **Deep suspend, woken by a remote**: the GXLX2 offers `s2idle` only. With Armbian's
       `general-add-Amlogic-Meson-GX-PM-Suspend` and a tree with `system-suspend` and
       `amlogic,meson-vrtc` (2026-12-18, 6.18.68 debug by `kexec_once.py`), `mem_sleep` offers `deep`
@@ -610,49 +436,15 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       hands BL30 more than the PSCI call. The M20 has no IR receiver and no button Linux sees: its
       wakes are the vRTC alarm and the BLE remote through the MT7668's host-wake GPIO 100. Next: the
       vendor's GX `pm.c` for what it writes before `CPU_SUSPEND`, then the alarm again.
-- [ ] **`meson-gx-mmc` waits out an R1b command's busy time**: it programs a fixed 1024 ms and
-      reports no `max_busy_timeout` (6.18.44, 7.3.6), so an erase or cache flush with a longer
-      timeout ends `-110`. Armbian's 6.12 carries `general-mmc-meson-gx-honour-busy-timeout.patch`.
-      Next: `fstrim` on the M20's eMMC, its log read for `erase error -110`. Measured on the M20,
-      6.18.68-1 (2026-12-17): `fstrim` trims 3.6 GiB in 3.2 s, no error; the core caps a discard at
-      17.5 MiB, which stays within the 1024 ms. Low: the patch would only lift that cap.
-- [ ] **HEVC on 7.3.9 as on 6.18**: on the M20, 7.3.9 `meson64-next` (2026-12-17), the VA suite's
-      `ffmpeg.hevc` speed is 70.7 fps against 79.3 on 6.18.68 the same day, and
-      `va.gstreamer.hevc-main` fails where 6.18 passes; seen in one run each. Again on 7.3.9 with
-      Armbian's fixes (2026-12-17): `va.gstreamer.hevc-scaling` at 9.5 dB where `hevc-main` passed;
-      the failure moves between HEVC cases, the same 9.5 dB, and the speed check passed (74.7 fps).
-- [ ] **A 704x396 MPEG-2 clip decodes exact**: a `testsrc2` clip of that size, `mpeg2video`
-      `-g 12 -bf 2 -q:v 4`, comes out of `mpeg2_v4l2m2m` with 449 8-pixel runs past ±16 in picture
-      19 on the M20, 6.18.68-1 (2026-12-15), the same on a fresh boot; 704x400, 704x480, 704x576,
-      720x576 and 640x396 decode exact.
-- [ ] **Interlaced H.264 decodes bit-exact**: MBAFF B pictures with implicit weighted bi-prediction
-      differ from FFmpeg's, 68.4 dB luma, on the M20, 6.18.68-1. From an interlaced source
-      (`testsrc2` 60 fps, `tinterlace=interleave_top`), x264 `veryfast` `+ildct+ilme`: every B
-      picture differs with `weightb=1`, its default; with `weightb=0`, `bframes=0` or a progressive
-      source, every picture is exact. The driver writes the vendor's POC set; next, the vendor
-      kernel on the same clip, to tell the firmware from the driver.
-- [ ] **VC-1 and interlaced MPEG-4 decode exact**: SMPTE's SA00040 (176×144) and SA00050 differ from
-      software at the bottom of every picture, SA00040's first from row 120; SA10143 (interlaced
-      fields) comes out one picture short; interlaced MPEG-4's worst picture through VA is at 38.7
-      dB (6.18.70). SMM0005 and SMM0015 differ too (6.18.71, 2026-12-25), not looked into.
-- [ ] **Interlaced H.264 conceals a damaged picture**: `video.py`'s `conceal` on the M20, 6.18.68-1,
-      gives 2 pictures of 3 where software gives 3. The damage falls in the P picture's packet; the
-      I and the P come out, the B between them never does: no slice header for it reaches the
-      driver, and no error is logged on the multi-instance path.
-- [ ] **MPEG-4 on the multi-instance microcode as fast as the single-instance one**: `0060` decodes
-      1080p at 127 to 176 fps on the M20, the old codec 199; a run per packet.
 - [ ] **An underrun count for the VPU.** Without one the rating's 4K60 is unmeasured, and 4K60 NV12
       video is known to glitch. `VIU_OSD1_FIFO_CTRL_STAT` bit 20 moves only when memory is starved,
       but it is no sticky flag: a screen, to tie it to what shows, or the register's documentation.
-- [ ] **A DMA engine on the GXL**: `probe.py` finds no DMA channel on the M20; the SoC's DMA block,
-      which the vendor's `aml-dma.c` (`amlogic,aml_gxl_dma`) drives, has no mainline driver.
 - [ ] **The graphics plane takes a buffer smaller than the screen**: on the M20 each smaller size
       and each position was refused with `EINVAL` in test commits (6.18.70, 2026-12-25). Next: what
       `meson_plane.c` asks of the plane's state, then a smaller buffer at an offset on a test
       kernel.
 - [ ] **A hardware cursor plane**: the second graphics layer, OSD2, as a cursor plane, if the S905L3
       has one usable; mainline `meson` drives OSD1 only.
-- [ ] **A JPEG encoder on the S905L3**: the factory `video_ucode.bin` carries `gxl_jpeg_enc`.
 - [ ] **GE2D, the 2D blit and scaling engine**, through V4L2 mem2mem: mainline's `meson-ge2d` drives
       the AXG's only. The GXL's is the same block: the vendor's 4.9 `ge2d_io.h` reaches
       `GE2D_GEN_CTRL0` (0x18a0) at `0xd0160000 + 0x280`, mainline at its base `+ 0x2280`, so a node
@@ -665,14 +457,8 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       byte 0, with VAPB alone and with VAPB and `CLKID_G2D` both enabled (2026-12-16). The AXG's
       driver writes buffer addresses to `GE2D_*_BADDR_CTRL`; the GXL's older block addresses buffers
       by canvas, so it needs a canvas path (`meson-canvas`, the canvas index registers) in the
-      driver.
-- [ ] **The factory microcode our decoder does not drive**: the M20's `video_ucode.bin` also holds
-      `gxl_h263` (an H.263 decoder), `gxl_mjpeg_multi` and the AVS builds. Whether `0060`'s
-      multi-instance MPEG-4 decodes interlaced and quarter-pel MPEG-4 closer to software.
-- [ ] **The crypto engine in full, as the S905X's datasheet lists it**: mainline's `gxl-crypto`
-      offers `ecb(aes)` and `cbc(aes)` only, of AES ECB/CBC/CTR, DES/TDES, HMAC
-      SHA-1/SHA-224/SHA-256 and CRC. The S905L3 has no public datasheet, and its vendor kernel
-      drives no crypto engine at all.
+      driver. The vendor encoder scales its input through it, so a screen capture could too;
+      mainline's driver converts between RGB formats only.
 - [ ] **Every decoder the vendor drives on the GXLX2**: AVS and AVS+, AVS2, RealVideo 8/9/10, H.264
       MVC, and VC-1 Simple and Main have no V4L2 driver here. The vendor's chip table gives the
       GXLX2 AVS, MVC and AVS2, and the stock kernel loads `amvdec_real`.
@@ -682,12 +468,156 @@ Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, hi
       display-management cores is open, and Amlogic's driver wants Dolby's `dovi.ko`, which only a
       box's own firmware may supply. Meanwhile `video.py` checks Dolby Vision profile 8.1 as its
       HDR10 base layer and refuses or flags profile 5, whose base is IPTPQc2.
-- [ ] **MPEG-2 keeps every picture of a long stream on the M20**: of 19080 packets, 4.5 GiB in one
-      session at 119 Mbit/s, 59 gave no picture on `0122` and 66 on `0124` (6.18.71, 2026-12-24). On
-      `0122` the first skip came after 0.15 GiB, later ones were not kept; on `0124` 8 were skipped
-      near 3 GiB, the other 58 missing at the end. The first 726 MiB alone lost none on either. No
-      kernel line names it. Next: the last pictures after a drain at 1 GiB and at 4.2, then the
-      position the firmware reports for the picture at a skip.
+
+## Findings
+
+- **meson-vdec's HEVC and VP9 decode on right after a drain in mid-group**: by V4L2 on the M20, a
+  1080p clip of 60 pictures drained every 3 frames gives 57 wrong pictures in HEVC and 22 in VP9,
+  the same in all five plays, with and without `0121` (6.18.71, 2026-12-24); H.264 gives none. By
+  the stateful API a drain loses no reference. By reading, `codec_hevc_drain()` and
+  `codec_vp9_drain()` free every frame, references too; VP9 then refuses inter frames until the next
+  key frame. `video.py`'s lockstep `vp9 1080-synced`, a drain after each picture, shows it: 10
+  pictures of 10 on the released decoder, not compared with software's; 1 of 10 since `0094`, each
+  drain still ending; with the series to `0125` the third drain gives no LAST in the suite's 2 s, a
+  hang or a late one (2026-12-25). None of our players goes on after a drain. Next: the patch that
+  lost the LAST, `0105` first; a drain that hands the waiting pictures out and keeps the references;
+  then both codecs join `MIDWAY_CODECS` in `video.py`, and lockstep compares its pictures: today it
+  counts them and their stamps, and so passes `hevc 1080-synced`.
+- **meson-vdec's VP9 holds a decoded picture until the next packet**: the firmware raises no
+  interrupt at a picture's end (`codec_vp9.c:1325`), and `codec_vp9_decoded_work()` polls its status
+  only for `VP9_DECODE_POLL_MS`, 100 ms (`:1352`), then gives up without a word. A picture not done
+  by then goes out at the next packet's header interrupt, so a gap in the input holds it back; a
+  player that drains on a late picture then meets the drain fault above. Read in the 6.18 tree
+  (2026-12-23), not measured. Next: ftrace of `v4l2`/`vb2` events on YouTube's 720p page, a packet's
+  queueing against the last picture's hand-out.
+- **`meson-vdec` keeps its pace beside `meson-venc`**: on the M20, 6.18.68-1, a 1080p60 H.264 VA
+  decode's job (`amvdec_m2m_job_start` to `dst_buf_done`) takes a median 10.1 ms and at most 12.4
+  alone, and a median 11.0, p99 19.3 and at most 20.5 beside an unpaced 1080p HEVC or H.264 VA
+  encode (about 57 pictures a second). Neither kernel programs the DMC's arbitration: the vendor's
+  `amvdec.c` writes no DMC register, ours only `DMC_REQ_CTRL`'s enables, so the boot loader's
+  settings rule both. Parked until the stock image is measured beside it.
+- **`meson-vdec`'s first HEVC decode after idle at its rate**: twice, 51 ms a picture for the first
+  20 seconds and normal after, not from the page cache; a clock or the firmware's load is to look
+  at. On a fresh boot with `0041` (no abort) the first 1080p24 HEVC play still drops 230 of 498, and
+  the next clip, 1080p60, none. Not CMA: on a fresh boot the first two decodes to null make 82 CMA
+  allocations each, 103 and 95 ms in all, none over 10 ms, and decode at 116 and 142 frames a
+  second, well above the clip's rate; the first play's drops come after the decoder, at the
+  display's first use, as the overlay's refusal does. Traced on a fresh boot (V4L2 QBUF/DQBUF, 19
+  November): in a bad play the decoder holds most CAPTURE buffers yet gives out 7.5 pictures a
+  second, a buffer's round trip 191 to 341 ms at the median, where a later play's is 30 ms: the
+  decoder is slow then, not starved by the player, while decoding to null right after boot runs at
+  116 frames a second with its clocks at 500 MHz. The display at work beside it, early in a boot, is
+  what differs. A later fresh boot: plays at 120 and 420 s ran 83 and 41 ms a picture, then straight
+  after one decode to null run to its end 7.3 ms, nothing dropped, the same 20 CAPTURE buffers each
+  time. The decode to null ends drained at end of stream; the slow sessions came after boot or after
+  plays stopped mid-stream, some leaving buffers active on stop (below): that leak, a stop leaving
+  state the next session pays for, is fixed by `0042` and retested: not the cause. On the `0042`
+  kernel a play beside the display at 150 s still ran 61 ms a picture with every commit refused,
+  after a decode to null run to its end at 100 s, so that warm-up does not reliably help either. In
+  that play the decoder always had input queued (16 on average) and free CAPTURE buffers (25), and
+  gave 6.5 pictures a second, with the display not scanning out (2 vblanks a second). No clock,
+  power domain or devfreq rate differs before and after a warm-up. Sampled and traced further, the
+  decoder is not slow but stalls: full speed for 1 to 3 s, then no interrupt for up to 3.3 s with
+  input queued and no CAPTURE buffer free. The player collects pictures, and gives buffers back,
+  only as the display shows them, and early in a boot the display gives no vblank. The "Missing L0
+  reference" ending each stall is the player's: over 0.5 s behind it skips to the next CRA, whose
+  RASL pictures reference what it skipped (fuseamp fixes that). So the decoder is sound here; the
+  cause is the display not scanning out after its first mode set. 2026-12-08, fresh boots, a 1080p
+  HEVC clip of 960 pictures to null: 8.2 s first, 5.7 s next; FFmpeg and the clip read first, 6.1 s
+  then 5.7. A minute idle later, cached: 5.7 s.
+- **VC-1 Advanced profile with slices decodes exact**: on the M20, 6.18.68-1, `vc1_v4l2m2m` on
+  FATE's SA10143 gives 29 of 30 pictures, none exact (Y 33.6, 17.3, 36.9 dB for the first three), as
+  on 2026-12-07; SA20021 (one slice) 60 of 60 and `ilaced_twomv` 13 of 13 exact (2026-12-17).
+  Through VA, `vc1-ap-slices` is at 3.3 dB with every driver tried (6.18.71, 2026-12-25). The fix
+  MPEG had, its picture ended by its own packet, needs multi-instance microcode in frame mode:
+  `gxl_vc1_multi` is in CoreELEC's 2025 pack alone, and the vendor tree drives it nowhere: its
+  `vvc1.c` is single-instance and stream-fed.
+- **Every VC-1 decode gives its pictures**: on 6.18.66 with `0055`, SA00040 once gave none, in the
+  first `video.py` run after a kexec; not in 13 decodes since.
+- **A clean HEVC decode is bit-exact after any damaged run on 6.18**: once on the M20, late in a
+  full `video.py --suite corrupt`, clean HEVC failed 4 of 5 and MPEG-4 once; not reproduced since.
+- **HEVC 4K wrong once, then never again**: `hevc_v4l2m2m` on `hevc-4k30.mp4` (Main, B-frames) gave
+  0 of 60 frames right with "Missing L0 reference POC 8, using POC 10/12", after a run of VA and
+  native HEVC 4K decodes and speed tests; fresh, and after VP9 4K decodes, 60 of 60 with CMA near
+  400 MB free. When it shows again: the CMA free, the CAPTURE count and what ran before.
+- **The S905L3 decodes HEVC 4K60 for a CPU reader**: 58 to 59 frames a second on 6.18.68-1,
+  2026-12-15, a 4K60 `testsrc2` HEVC clip through `ffmpeg9`'s `hevc_v4l2m2m` to null, CAPTURE cache
+  syncs included, exact (earlier 53 with them, 62 without). Handing each picture out after the next
+  decode starts changed nothing (58 to 59 both ways): the sync no longer holds the decoder back.
+- **VP9 1080p60 in Chromium passes `browser.py` in every layout on the M20**: 24 of 30 plays do,
+  57.7 of 60 pictures a second on average, the pass line 57, another layout below it each run
+  (6.18.71 with `0129`, labwc `991e95a7`, Chromium `e4bf2931`, 2026-12-25); at 03:54, before `0127`
+  and with an older labwc and Chromium, 10 of 10 at 57.9. The decoder gives 60. Not heat. On 7.3.11
+  with the same labwc and Chromium 10 of 10, 58.4 on average, one run: chance gives that one time in
+  ten. Next: the older labwc and Chromium by turns with these on 6.18.71, ten layouts each, three
+  times.
+- **meson-vdec's VP9 drain sometimes loses the last picture**: at a drain the last picture is
+  sometimes missing, LAST comes empty some 1.1 s later; eight-once lost it in 3 of 19 full runs on
+  618e (2026-12-23), 0 of 10 on 618f and 618g (2026-12-24). Cause unknown: what was ruled out is in
+  the appendix. Closed by 40 full runs without a loss.
+- **Does the vendor's kernel split the M20's budget as ours does?** Under the 1,799 s load, ours ran
+  the CPU at 250 MHz or below two fifths of the time (100 MHz 8 %, 250 MHz 33 %), the GPU at 744 MHz
+  a fifth. The vendor's tree cools the CPU by frequency only down to `min_state` 1 GHz, then by
+  taking cores off (`cpucore_cool_cluster0`, map `0 3`); mainline has no core cooling, so ours goes
+  on down in frequency. Shown frames were the same at a third of full clock, so this page doesn't
+  need the CPU, but a desktop in use might feel 250 MHz. Probe: the same load on the stock Android
+  image (`backup/h96max-m20-stock.img.xz`, which needs an eMMC restore), reading cpufreq's
+  `time_in_state` and the online cores.
+- **meson-vdec's HEVC ends a resolution change with its LAST buffer while the client holds every
+  CAPTURE buffer**: `codec_hevc_signal_source_change()` only warns "No capture buffer available for
+  source change" and sends none, where `amvdec_dst_buf_done_empty_last()` lets the next queued
+  buffer carry it. By reading, not seen. Next: a 4K HEVC size step with the client holding all its
+  buffers at the step, through a client that takes as the queues allow.
+- **meson-vdec's stream-based HEVC waits for a CAPTURE buffer**: on GXBB, `codec_hevc_ops` gates no
+  job on a ready buffer, so a picture finding none aborts the session
+  (`codec_hevc_prepare_new_frame()`); GXLX2, G12 and SM1 start each picture's job only with one
+  (`codec_hevc_job_ready()`). By reading; no GXBB box to test it.
+- **meson-vdec's REQBUFS warned once in the page allocator at 4K**: on the M20, 6.18.70
+  (2026-12-22), mpv playing 4K through VA near the end of the desktop suite: one WARNING at
+  `mm/page_alloc.c:5387` from `vdec_reqbufs`, then `dma alloc of size 8355840 failed` at 30784 s;
+  the play went on, and CMA showed 466 of 512 MB free shortly after. Closed by a desktop suite long
+  enough to have caught it.
+- **`meson-gx-mmc` waits out an R1b command's busy time**: it programs a fixed 1024 ms and reports
+  no `max_busy_timeout` (6.18.44, 7.3.6), so an erase or cache flush with a longer timeout ends
+  `-110`. Armbian's 6.12 carries `general-mmc-meson-gx-honour-busy-timeout.patch`. Next: `fstrim` on
+  the M20's eMMC, its log read for `erase error -110`. Measured on the M20, 6.18.68-1 (2026-12-17):
+  `fstrim` trims 3.6 GiB in 3.2 s, no error; the core caps a discard at 17.5 MiB, which stays within
+  the 1024 ms. Low: the patch would only lift that cap.
+- **A 704x396 MPEG-2 clip decodes exact**: a `testsrc2` clip of that size, `mpeg2video`
+  `-g 12 -bf 2 -q:v 4`, comes out of `mpeg2_v4l2m2m` with 449 8-pixel runs past ±16 in picture 19 on
+  the M20, 6.18.68-1 (2026-12-15), the same on a fresh boot; 704x400, 704x480, 704x576, 720x576 and
+  640x396 decode exact.
+- **Interlaced H.264 decodes bit-exact**: MBAFF B pictures with implicit weighted bi-prediction
+  differ from FFmpeg's, 68.4 dB luma, on the M20, 6.18.68-1. From an interlaced source (`testsrc2`
+  60 fps, `tinterlace=interleave_top`), x264 `veryfast` `+ildct+ilme`: every B picture differs with
+  `weightb=1`, its default; with `weightb=0`, `bframes=0` or a progressive source, every picture is
+  exact. The driver writes the vendor's POC set; next, the vendor kernel on the same clip, to tell
+  the firmware from the driver.
+- **VC-1 and interlaced MPEG-4 decode exact**: SMPTE's SA00040 (176×144) and SA00050 differ from
+  software at the bottom of every picture, SA00040's first from row 120; SA10143 (interlaced fields)
+  comes out one picture short; interlaced MPEG-4's worst picture through VA is at 38.7 dB (6.18.70).
+  SMM0005 and SMM0015 differ too (6.18.71, 2026-12-25), not looked into.
+- **Interlaced H.264 conceals a damaged picture**: `video.py`'s `conceal` on the M20, 6.18.68-1,
+  gives 2 pictures of 3 where software gives 3. The damage falls in the P picture's packet; the I
+  and the P come out, the B between them never does: no slice header for it reaches the driver, and
+  no error is logged on the multi-instance path.
+- **MPEG-4 on the multi-instance microcode as fast as the single-instance one**: `0060` decodes
+  1080p at 127 to 176 fps on the M20, the old codec 199; a run per packet.
+- **A DMA engine on the GXL**: `probe.py` finds no DMA channel on the M20; the SoC's DMA block,
+  which the vendor's `aml-dma.c` (`amlogic,aml_gxl_dma`) drives, has no mainline driver.
+- **A JPEG encoder on the S905L3**: the factory `video_ucode.bin` carries `gxl_jpeg_enc`.
+- **The factory microcode our decoder does not drive**: the M20's `video_ucode.bin` also holds
+  `gxl_h263` (an H.263 decoder), `gxl_mjpeg_multi` and the AVS builds. Whether `0060`'s
+  multi-instance MPEG-4 decodes interlaced and quarter-pel MPEG-4 closer to software.
+- **The crypto engine in full, as the S905X's datasheet lists it**: mainline's `gxl-crypto` offers
+  `ecb(aes)` and `cbc(aes)` only, of AES ECB/CBC/CTR, DES/TDES, HMAC SHA-1/SHA-224/SHA-256 and CRC.
+  The S905L3 has no public datasheet, and its vendor kernel drives no crypto engine at all.
+- **MPEG-2 keeps every picture of a long stream on the M20**: of 19080 packets, 4.5 GiB in one
+  session at 119 Mbit/s, 59 gave no picture on `0122` and 66 on `0124` (6.18.71, 2026-12-24). On
+  `0122` the first skip came after 0.15 GiB, later ones were not kept; on `0124` 8 were skipped near
+  3 GiB, the other 58 missing at the end. The first 726 MiB alone lost none on either. No kernel
+  line names it. Next: the last pictures after a drain at 1 GiB and at 4.2, then the position the
+  firmware reports for the picture at a skip.
 
 ## Appendix: H.264 encode's floor
 

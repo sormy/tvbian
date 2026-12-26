@@ -2,6 +2,8 @@
 
 What the page still lacks.
 
+## Low
+
 - [ ] **The page follows `README.md`**: the README holds every word the page says, the system and
       contact sections and the ways to help included, and `site/build.py` renders them by heading;
       the template keeps the design alone.

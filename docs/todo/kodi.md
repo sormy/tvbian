@@ -3,6 +3,17 @@
 Kodi 22 built on Debian stable, our FFmpeg 9.0.2 linked in statically, drawing through GBM and
 decoding to DRM PRIME frames scaled to the screen and compressed where the plane takes them.
 
+## Medium
+
+- [ ] 👤 trixie's `kodi` 21.2 through `tvb-va-driver` watched on a TV, the `libva` shadow installed:
+      films in H.264, HEVC and VP9 play smooth and clean, seeking included. Then `libva`'s `Held:`
+      goes.
+
+## Low
+
+- [ ] **`tvb-kodi`, Kodi 22 on our FFmpeg, as the box's TV session**: one project, not begun; its
+      goals and steps are below, under `tvb-kodi` and Plan.
+
 ## Why our own
 
 - trixie ships `kodi` 21.2 on Debian's FFmpeg 7.1, which our shadow carries `patches/ffmpeg/` onto;
@@ -108,15 +119,13 @@ installs only where Kodi's own API versions call it compatible.
 
 ## Debian's Kodi meanwhile
 
-- [ ] 👤 trixie's `kodi` 21.2 through `tvb-va-driver` watched on a TV, the `libva` shadow installed:
-      films in H.264, HEVC and VP9 play smooth and clean, seeking included. Then `libva`'s `Held:`
-      goes.
+The TV check of trixie's `kodi` is under Medium, above.
 
 ## `tvb-kodi`, the TV session
 
-- [ ] Installing it boots the box straight into Kodi, on every family.
-- [ ] The remote drives it from boot: IR, BLE, and the TV's own remote over CEC.
-- [ ] 4K HDR plays in hardware on each family that decodes it.
+- Installing it boots the box straight into Kodi, on every family.
+- The remote drives it from boot: IR, BLE, and the TV's own remote over CEC.
+- 4K HDR plays in hardware on each family that decodes it.
 
 ## Plan
 
@@ -124,58 +133,58 @@ Each phase ends in something that runs; the next starts from it.
 
 ### 1. tvb-build takes Kodi's source
 
-- [ ] `watch`'s `Uversion-Mangle` on the pattern's group: tag `22.0rc1-Piers` is `22.0~rc1`.
-- [ ] Kodi's internal libraries, which its CMake downloads, each pinned by SHA-512 in its `VERSION`
-      file: fetched with the source, so the build runs offline.
-- [ ] A series line's `dir:` prefix: `patches/ffmpeg9/` reach Kodi's internal FFmpeg through `0002`.
+- `watch`'s `Uversion-Mangle` on the pattern's group: tag `22.0rc1-Piers` is `22.0~rc1`.
+- Kodi's internal libraries, which its CMake downloads, each pinned by SHA-512 in its `VERSION`
+  file: fetched with the source, so the build runs offline.
+- A series line's `dir:` prefix: `patches/ffmpeg9/` reach Kodi's internal FFmpeg through `0002`.
 
 ### 2. `packages/media/kodi`, built
 
-- [ ] `recipe`: `Mode: git`, `Matching-Pattern: refs/tags/(22\.0rc1)-Piers`, `Kind: own`,
-      `Epoch: 2`, as Debian's `kodi`, to sort above trixie's 21; `series` `0001`–`0004`.
-- [ ] `debian/control`: the packages above; Build-Depends Debian's own plus `meson`, `ninja-build`,
-      `bison`, `libshairplay-dev`, `libdav1d-dev`; `kodi` provides `kodi-api-*` from `versions.h`.
-- [ ] `debian/rules`: the configure line above, internal FFmpeg with its flags,
-      `-DENABLE_VAAPI=OFF -DENABLE_VDPAU=OFF`, `-DCMAKE_BUILD_TYPE=Release`, the split by path. Kodi
-      22's VAAPI code needs pixel formats Debian's FFmpeg 7.1 lacks; these boxes have none.
-- [ ] `./build.sh package packages/media/kodi`: build time and the debs' installed size here.
-- [ ] Build time on CI's arm64 runner: past the release job's share, a job of its own, as WebKit.
-- [ ] Installs on a box over `image/packages.list`; `kodi --windowing=gbm` reaches the home screen;
-      the remote moves it.
-- [ ] FFmpeg in `kodi-bin` lists `v4l2request` among its hwaccels.
-- [ ] `appliance.xml` in `kodi-data`: DRM PRIME decode on, direct to a plane; AirPlay on.
-- [ ] `service.xbmc.versioncheck` out of the addon manifest; `kodi` recommends `python3-pil` and
-      `python3-pycryptodome`.
+- `recipe`: `Mode: git`, `Matching-Pattern: refs/tags/(22\.0rc1)-Piers`, `Kind: own`, `Epoch: 2`, as
+  Debian's `kodi`, to sort above trixie's 21; `series` `0001`–`0004`.
+- `debian/control`: the packages above; Build-Depends Debian's own plus `meson`, `ninja-build`,
+  `bison`, `libshairplay-dev`, `libdav1d-dev`; `kodi` provides `kodi-api-*` from `versions.h`.
+- `debian/rules`: the configure line above, internal FFmpeg with its flags,
+  `-DENABLE_VAAPI=OFF -DENABLE_VDPAU=OFF`, `-DCMAKE_BUILD_TYPE=Release`, the split by path. Kodi
+  22's VAAPI code needs pixel formats Debian's FFmpeg 7.1 lacks; these boxes have none.
+- `./build.sh package packages/media/kodi`: build time and the debs' installed size here.
+- Build time on CI's arm64 runner: past the release job's share, a job of its own, as WebKit.
+- Installs on a box over `image/packages.list`; `kodi --windowing=gbm` reaches the home screen; the
+  remote moves it.
+- FFmpeg in `kodi-bin` lists `v4l2request` among its hwaccels.
+- `appliance.xml` in `kodi-data`: DRM PRIME decode on, direct to a plane; AirPlay on.
+- `service.xbmc.versioncheck` out of the addon manifest; `kodi` recommends `python3-pil` and
+  `python3-pycryptodome`.
 
 ### 3. The video path
 
-- [ ] `0004` on an Allwinner box: 4K HEVC on the plane from Kodi, `capture_max_*` from the GUI mode.
-- [ ] Plane reads measured against fuseamp's.
-- [ ] A failed plane commit reopens the decoder linear, as fuseamp does; `0004` predicts the refusal
-      from the picture's size instead.
-- [ ] `0005`, `0006` on an Amlogic box: `*_v4l2m2m` picked, FBC to the plane at 10 bits.
-- [ ] `0005`, `0006` on a Rockchip box: `*_rkmpp` picked, AFBC to the plane.
-- [ ] `0003`: the TV's remote moves Kodi; Kodi turns the TV on and off.
+- `0004` on an Allwinner box: 4K HEVC on the plane from Kodi, `capture_max_*` from the GUI mode.
+- Plane reads measured against fuseamp's.
+- A failed plane commit reopens the decoder linear, as fuseamp does; `0004` predicts the refusal
+  from the picture's size instead.
+- `0005`, `0006` on an Amlogic box: `*_v4l2m2m` picked, FBC to the plane at 10 bits.
+- `0005`, `0006` on a Rockchip box: `*_rkmpp` picked, AFBC to the plane.
+- `0003`: the TV's remote moves Kodi; Kodi turns the TV on and off.
 
 ### 4. Binary addons
 
-- [ ] `packages/media/kodi-inputstream-adaptive` and `packages/media/kodi-peripheral-joystick`:
-      `own` recipes on their `Piers` tags, `Build-Depends: kodi-addons-dev`, Debian's package names.
-- [ ] YouTube through `plugin.video.youtube` on VP9; a gamepad drives the menus.
+- `packages/media/kodi-inputstream-adaptive` and `packages/media/kodi-peripheral-joystick`: `own`
+  recipes on their `Piers` tags, `Build-Depends: kodi-addons-dev`, Debian's package names.
+- YouTube through `plugin.video.youtube` on VP9; a gamepad drives the menus.
 
 ### 5. The Kodi image
 
-- [ ] `./build.sh image <board> kodi` → `tvbian-<board>-<suite>-kodi-<date>.img.xz`: our Kodi debs
-      from `/out/debs` beside the `tvb-*` ones, as `packages.list` would take Debian's 21.
-- [ ] A `kodi` user in `video render audio input`, and a unit starting Kodi on GBM at boot.
-- [ ] `udisks2`, for removable media.
-- [ ] The release builds both images per board: CI time and the release's size checked.
+- `./build.sh image <board> kodi` → `tvbian-<board>-<suite>-kodi-<date>.img.xz`: our Kodi debs from
+  `/out/debs` beside the `tvb-*` ones, as `packages.list` would take Debian's 21.
+- A `kodi` user in `video render audio input`, and a unit starting Kodi on GBM at boot.
+- `udisks2`, for removable media.
+- The release builds both images per board: CI time and the release's size checked.
 
 ### 6. The media stick on it
 
-- [ ] `0001` on a box: Firefox up under `cage`, Kodi back with its remote, no stray keys.
-- [ ] The NetworkManager addon: Wi-Fi, and the hotspot a phone completes a portal through.
-- [ ] The Firefox wrapper: ends itself once NetworkManager reports full connectivity.
+- `0001` on a box: Firefox up under `cage`, Kodi back with its remote, no stray keys.
+- The NetworkManager addon: Wi-Fi, and the hotspot a phone completes a portal through.
+- The Firefox wrapper: ends itself once NetworkManager reports full connectivity.
 
 ## Appendix: Debian's Kodi and VA-API
 

@@ -2,10 +2,6 @@
 
 Ranked by what a user of a deployed box meets, as `AGENTS.md` says: critical, high, medium, low.
 
-## High
-
-Nothing is open.
-
 ## Medium
 
 - [ ] **FFmpeg says when the kernel refused a picture**: Cedrus refused every picture of an HEVC
@@ -16,15 +12,18 @@ Nothing is open.
       compressed picture 4 MiB, and a 4K HEVC stream whose key frames are larger loses all its
       pictures as silently. Next: the driver's answer at the picture's end, and the buffer sized by
       the picture or grown.
-- [ ] **7.3's Cedrus decodes streams side by side**: `0843`, `0844` and `0845`, which keep one
-      stream from spoiling another on the shared engine, are in `sunxi64` (6.18) alone; they apply
-      to 7.3's Cedrus as they are. With them `0842` below, and `0279`, whose absence from
-      `sunxi64-next` has no reason on record. Closed by a build of it and `video.py`'s `beside`
-      suite on 7.3.
-- [ ] **7.3 shows an H.265 AFBC picture where it begins**: `0842`, Cedrus reporting that the engine
-      writes an H.265 AFBC picture 4 lines down its buffer, is in `sunxi64` (6.18) alone; it applies
-      to 7.3.11 but has not been built or run there. It goes into `sunxi64-next`, or the kernel that
-      replaces it, with a 4K HEVC play on the H313 at 8 and 10 bits.
+- [ ] **H616 on 6.18: CEC reads no physical address** where 7.3 reads `1.0.0.0` from the same
+      monitor. 👤 a real screen: an EDID override reaches neither kernel's CEC. The code that sets
+      it is the same on both: `0103`'s `sun8i_hdmi_enc_hpd_notify`, the bridge connector's hotplug
+      path and `dw-hdmi-cec.c` (read 2026-12-17). Next: on the screen, whether 6.18 calls
+      `hpd_notify` with the screen connected (`/sys/kernel/debug/cec/cec0/status` after a replug).
+
+## Low
+
+- [ ] **7.3's Cedrus decodes streams side by side**: `0842` (an H.265 AFBC picture shown where it
+      begins), `0843` to `0845` (one stream never spoils another on the shared engine) and `0279`
+      are in `sunxi64` (6.18) and in `tvb-edge`, not in `sunxi64-next`. Closed on edge by
+      `video.py`'s `beside` suite and a 4K HEVC play at 8 and 10 bits on the H313.
 - [ ] **The H616 boards' trees lag their generator by four device-tree patches of Armbian's**: the
       translator takes the SoC tree from `sunxi64-next`'s series, so `d79f8ed3`'s adoption reaches
       every H616 board's tree when it is next made: about 30 pin groups (`/omit-if-no-ref/`), the
@@ -38,15 +37,6 @@ Nothing is open.
       switch-on, so its gains come from 85,000 m°C and only the integral term cuts the GPU's 1100 mW
       above 85 °C, and a device takes the deepest state its zones ask. The vendor nodes, which no
       mainline driver binds, are still to judge.
-- [ ] **A 1080p60 video in mpv without drops on the shipped 6.18**: on the H313, 6.18.68-1, mpv
-      playing a 1080p60 H.264 clip full screen on an idle box drops about 7.5 frames a second (52 in
-      each of three 7 s), none in the decoder; a local build with `linux/tvbian/allwinner/0836` and
-      `0296`, by kexec, drops 0 (2026-12-16). Closed by the next sunxi64 release, checked on it.
-- [ ] **H616 on 6.18: CEC reads no physical address** where 7.3 reads `1.0.0.0` from the same
-      monitor. 👤 a real screen: an EDID override reaches neither kernel's CEC. The code that sets
-      it is the same on both: `0103`'s `sun8i_hdmi_enc_hpd_notify`, the bridge connector's hotplug
-      path and `dw-hdmi-cec.c` (read 2026-12-17). Next: on the screen, whether 6.18 calls
-      `hpd_notify` with the screen connected (`/sys/kernel/debug/cec/cec0/status` after a replug).
 - [ ] **HDMI YCbCr 4:2:0 on request on 6.18**: its connector offers no colour-format property. 7.3
       offers RGB, 4:2:2 and 4:2:0 with `linux/tvbian/allwinner/0299`, each sent as asked
       (`display.py`'s `color_format` on the H313, 2026-12-16). 6.18's DRM core lacks the property
@@ -55,9 +45,6 @@ Nothing is open.
       `drm_bridge.c` and `drm_edid.c` on 7.3): a core backport, for the owner's review.
 - [ ] **H616: deep suspend, parked.** The H616 has no SCPI core, so TF-A needs its own
       `SYSTEM_SUSPEND`: DRAM self-refresh and a wake path from EL3. Large; s2idle meanwhile.
-
-## Low
-
 - [ ] **A damaged stream on Cedrus leaves the kernel quiet and costs no wait**: the VA suite's
       damage cases of `hevc-main`, `hevc-main10`, `vp9-p0`, `vp9-p2`, `mpeg2` and `mpeg4-sp` fail on
       `frame processing timed out!`, `mpeg4-sp` also past its 3.4 s in all ten sparse and dense
@@ -80,35 +67,37 @@ Nothing is open.
       microseconds and the display's buffers beside it: whose address the display read after it was
       unmapped. Clip and page: `build/tmp/desktop/ytf/after-push/tests/`, `phase2.py`; the log:
       `build/tmp/desktop/regress/h313-before-night.log`.
-- [ ] **A plane test does not wait 23 to 32 ms as Chromium starts**: on the H313 a test-only atomic
-      commit, 0.5 ms as a rule, took so long before each search libliftoff cut short (6.18.71,
-      2026-12-24). Unknown whether it waits for a lock, for memory or for the CPU. Next: the ioctl's
-      time with `sched_switch` beside it, over a few starts.
 - [ ] **`linux/tvbian/allwinner/0021-mmc-sunxi-Unwind-probe-failures.patch`, in a series or gone**:
       neither Allwinner series names it, though the folder README says it "stays out of `-next`",
       implying 6.18 takes it. `patch-sweep ours` lists it unused (2026-12-18). Next: whether
       6.18.68's stable branch carries the same unwinding, as 7.3.7's does.
-
-- [ ] **H616: H.264 4K30 in real time**, as the H616 manual lists ("HP@L4.2 up to 4K@30fps"; H313
-      boxes' listings say the same, no H313 datasheet found), about 35 fps for headroom: 29 fps, so
-      a 4K24 film plays in real time and only 4K30 H.264 falls short; with tiled references, a B
-      picture 38.7 ms. The engine runs at stock's 624 MHz, above the manual's 600 MHz `PLL_VE`
-      range; the factory boot0 sets the MBUS as stock.
-- [ ] **H616 display: no `RCQ sync timed out`.** `sun50i-planes` logs it on 7.3.7 now and then at
-      1080i60, the mode otherwise kept at pace (`display.py`'s `rating`), and on 2026-12-06 alone.
-      The self-timed case is fixed by `linux/tvbian/allwinner/0297`. See the appendix.
 - [ ] **H616 writeback each frame, at the refresh rate**: `linux/tvbian/allwinner/0836` writes 59.8
       captures a second at 1080p60 on 7.3.8 and 59.7 on 6.18.67, every `display.py` writeback check
       passing; done once `fuseamp`'s suite passes on it. See the appendix.
-- [ ] **MJPEG at 4:0:0 on Cedrus**, refused at QBUF today: the engine has a 4:0:0 mode, which ends
-      after one MCU without reading the picture's data. See the appendix.
 - [ ] **Reboot into FEL from Linux, parked.** Stock writes "boot efex" to `misc` and its U-Boot
       jumps to the boot ROM's FEL; ours needs a flag Linux leaves and our U-Boot reads.
 - [ ] **G2D, the 2D blit, rotation and format engine**, through V4L2 mem2mem: no mainline driver.
 - [ ] **AVS and AVS+, AVS2 and H.264 MVC decode**, as the datasheet lists: Linux has no stateless
       interface for them.
-- [ ] **The display engine's SmartColor**: detail, colour and contrast enhancement and de-noise, as
-      plane or CRTC properties.
+
+## Findings
+
+- **A plane test does not wait 23 to 32 ms as Chromium starts**: on the H313 a test-only atomic
+  commit, 0.5 ms as a rule, took so long before each search libliftoff cut short (6.18.71,
+  2026-12-24). Unknown whether it waits for a lock, for memory or for the CPU. Next: the ioctl's
+  time with `sched_switch` beside it, over a few starts.
+- **H616: H.264 4K30 in real time**, as the H616 manual lists ("HP@L4.2 up to 4K@30fps"; H313 boxes'
+  listings say the same, no H313 datasheet found), about 35 fps for headroom: 29 fps, so a 4K24 film
+  plays in real time and only 4K30 H.264 falls short; with tiled references, a B picture 38.7 ms.
+  The engine runs at stock's 624 MHz, above the manual's 600 MHz `PLL_VE` range; the factory boot0
+  sets the MBUS as stock.
+- **H616 display: no `RCQ sync timed out`.** `sun50i-planes` logs it on 7.3.7 now and then at
+  1080i60, the mode otherwise kept at pace (`display.py`'s `rating`), and on 2026-12-06 alone. The
+  self-timed case is fixed by `linux/tvbian/allwinner/0297`. See the appendix.
+- **MJPEG at 4:0:0 on Cedrus**, refused at QBUF today: the engine has a 4:0:0 mode, which ends after
+  one MCU without reading the picture's data. See the appendix.
+- **The display engine's SmartColor**: detail, colour and contrast enhancement and de-noise, as
+  plane or CRTC properties.
 
 ## Appendix: Allwinner's BSP as the reference
 
