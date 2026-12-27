@@ -824,3 +824,41 @@ target, draws, pixels and age, matched by time to lima's submit, run and done.
 The 3518D's page faults that day, 08:44:35, 08:50:35 and 08:51:44 EST: each within 0.2 s of two
 Chromiums killed by SIGKILL, on the released `lima.ko`. That is the fault that
 `drm-lima-end-a-context-s-PP-queue-before-its-GP-queue` ends on the M2 Plus; not tried on the 3518D.
+
+## 2026-12-27 — the Esmart at exactly 8x down: one source line for the whole picture
+
+On the M2 Plus, linear NV12 3840x2160 on Esmart2 over a full-screen background, a pattern that
+changes down and across, read back by the VOP's writeback; `build/tmp/qwen2-esmart/`.
+
+- The released 6.1.172 at 480x270, 4K60 and 1080p60: every line the same, 60 interrupts a second.
+- `vop3_scale_factor()` gives `((src - 1) << 12) / (dst - 1)` after the pre-scale by 4: 8207
+  (0x200f) down and 8200 (0x2008) across, the first past 13 bits. At 7.9x it gives 8146, and the
+  picture is right.
+- First repair, the factor held to 0x1fff: the picture whole, but 65,004 and 36,835 interrupts a
+  second at 1080p60 on two builds, where 484x271 has 60. Dropped. The same clamp left the Cluster,
+  its refusal lifted, reading back all zero at 8x.
+- Second, kept: `drm-rockchip-vop2-rk3528-refuse-8x-down`, the Cluster's refusal widened to every
+  window. 480x270 is refused with ERANGE in both modes, 484x271 taken; every other size as before
+  (`build/tmp/k-esmart8/result.log`).
+- A refusal by read rate, 2015 source pixels per 1000 VOP clocks: 491x276 and smaller and 1900x1090
+  refused at 4K60, 496x279 and 1920x1200 taken. A first version compared the source's own width with
+  1920, where `vop2_setup_scale()` compares the pre-scaled one, and let 1900x1090 through at 13,651
+  interrupts a second. Held: what a refused window costs on the GPU is not measured.
+- `display.py` whole on the build with the clamp and the rate refusal: 205 passed, 5 groups failed,
+  the same 5 as on the installed kernel.
+
+## 2026-12-27 — M2 Plus: every CRTC enable fails its IOMMU attach, -16, and the display goes black
+
+After a test script crashed inside its display context and greetd restarted, from 21:07:47 UTC every
+CRTC enable logged `rockchip_drm_dma_attach_device` failing "Failed to attach iommu device" and
+`vp0 failed to attach dma mapping, -16` — 12,613 of them in the 12 minutes after, with
+POST_BUF_EMPTY storming. Commits still reported success; scanout and writeback were black; audio
+stayed fine; plane-check refusals kept their errnos. `display.py` whole on that boot ran 129 passed,
+85 failed, every pixel check black (`display-build1-contaminated.log`). A warm reboot cleared it: 0
+attach failures after, on the installed kernel and on both test builds.
+
+The 2026-12-23 entry above is the same state on the 3518D: every attach -16, the screen dark, a
+reboot needed, after the VOP's IOMMU was left with a fault active and unserved. What faulted first
+here was not caught — the journal lives in RAM and the boot that saw it ended by reboot. Next: the
+fault's own lines, from a serial capture or a flushed journal next time; the recovery the 12-23
+entry wrote is not built or run yet.

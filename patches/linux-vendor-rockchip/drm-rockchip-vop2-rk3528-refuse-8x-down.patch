@@ -1,5 +1,5 @@
 From: Artem Butusov <art.sormy@gmail.com>
-Subject: [PATCH] drm/rockchip: vop2: Refuse 8x down on the RK3528's cluster
+Subject: [PATCH] drm/rockchip: vop2: Refuse 8x down on the RK3528
 
 The RK3528's Cluster0 underruns scaling a plane down exactly 8 times,
 which the plane check allows. On an RK3528 at 2256x1504, 60 frames a
@@ -8,7 +8,14 @@ second, counted by the VOP's interrupts over 12 s plays: 1080p AFBC at
 4K AFBC at 480x270 in 8 of 12, at 483x272 (7.95x) in none of 6, in
 bursts of up to 2 s.
 
-Allow the RK3528's cluster windows less than 8x down.
+An esmart shows one source line for all of them: NV12 3840x2160 at
+480x270, 4K60 and 1080p60, read back by the VOP's writeback. After the
+pre-scale by 4 the factors are 8207 down and 8200 across; the scaler
+seems to keep 13 bits of them. Held to 8191, the picture is whole but
+the VOP raises 36,000 to 65,000 interrupts a second. At 484x271, whose
+factors fit, it is right at 1080p60, 60 interrupts a second.
+
+Allow the RK3528's windows less than 8x down.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
@@ -18,9 +25,9 @@ Signed-off-by: Artem Butusov <art.sormy@gmail.com>
  		return 0;
  	}
  
-+	/* the RK3528 cluster underruns at exactly 8x down */
-+	if (vop2->version == VOP_VERSION_RK3528 && vop2_cluster_window(win))
-+		max_scale = FRAC_16_16(8, 1) - 1;
++	/* at exactly 8x down the RK3528's cluster underruns, its esmarts repeat one line */
++	if (vop2->version == VOP_VERSION_RK3528)
++		max_scale = min(max_scale, FRAC_16_16(8, 1) - 1);
 +
  	vp = to_vop2_video_port(crtc);
  

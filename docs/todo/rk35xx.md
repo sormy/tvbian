@@ -75,17 +75,15 @@ medium, low.
       skipping lines (`vop2_setup_scale`), where AFBC averages and reads every line. From 768x432
       (5x) no plane took it, and the kernel was not asked: `labwc`'s 0001 gives no plane to a buffer
       showing on less than an eighth of the output, by its shown size alone, until `4ad862b0`.
-- [ ] **The RK3528's Esmart refuses a linear downscale past its read rate**: on the M2 Plus, the
-      released 6.1.172 (2026-12-23), `modetest` with no compositor, NV12 3840x2160 on Esmart2 over a
-      full-screen primary: at 4K60 clean to 496x279 (7.74x), 2,155 extra VOP interrupts a second at
-      491x276 (7.83x), 3,340 at 486x273 (7.9x); at 2256x1504 clean to 486x273. The VOP pre-scales it
-      by 4 vertically, reading 540 of its 2160 lines: about 1,003 source px/µs clean, 1,014 not. A
-      `labwc` that counts a video's source pixels puts linear 4K on an Esmart down to 8x. Next: the
-      same with a video decoding; then a refusal by that rate, beside the Cluster's. Past it, on the
-      3518D with a local 6.1.172 carrying the AFBC read-rate refusal at 4K60, linear NV12 3840x2160
-      shown at 480x270 (8x) comes out striped, every line the same source line, by the VOP's own
-      writeback, with either `labwc` (2026-12-23): a wrong picture, not only underruns. The released
-      kernel not yet checked.
+- [ ] **The RK3528's Esmart shows a linear downscale past its read rate without underruns**: on the
+      M2 Plus, 6.1.172 (2026-12-27), linear NV12 3840x2160 on Esmart2 at 4K60, by writeback: every
+      picture whole, 60 interrupts a second at 496x279, 1,800 to 2,800 from 491x276 to 484x271, and
+      13,700 at 1900x1090, where the VOP pre-scales nothing vertically; 1920x1200 and every size at
+      1080p60 clean. The limit, 2015 source pixels per 1000 VOP clocks, is in
+      `drm-rockchip-vop2-rk3528-esmart-refuse-past-read-rate`, right at each of those sizes, and
+      held (`@debug`): a refused window goes to the GPU. Next: `labwc`'s rate with a 4K60 video at
+      1900x1090 and at 485x272, drawn by the GPU against the underrunning plane, and the switch's 4
+      s stall (above).
 - [ ] **YouTube 2160p in a window on a 4K screen underruns below the read rate**: on the M2 Plus,
       6.1.172, 3840x2160 AFBC on Cluster0 at 767x431 on 4K60 underruns (POST_BUF_EMPTY), clean full
       screen (2026-12-23). It reads 2,598 px/µs, below the 2,765 a lone clip played clean, so memory
@@ -343,6 +341,12 @@ medium, low.
   every step (`:430`, `:554`, `:677`), no line logged. Lima was such a device until
   `drm-lima-devfreq-cooling-energy-model`. No box seen hurt. Next: on each next2 board, every
   `cooling_device*` its zone binds against `/sys/kernel/debug/energy_model/`.
+- The M2 Plus's display stayed black, 6.1.172 (2026-12-27), after a test client crashed and greetd
+  restarted: every CRTC enable logged `vp0 failed to attach dma mapping, -16`, commits reported
+  success, a warm reboot cleared it. Seen once on the 3518D too (2026-12-23), after a fault of the
+  VOP's IOMMU was left unserved; what came first here was not caught.
+- Mainline 7.3.10's `vop2_scale_factor()` computes 8207 at exactly 8x down as the vendor's does, by
+  reading; whether the RK3528 on 7.3 shows one line repeated there is not yet seen.
 
 ## Appendix: the encoder after a job it cannot finish
 
