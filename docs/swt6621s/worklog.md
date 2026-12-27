@@ -388,3 +388,15 @@ Candidates, and what would prove each wrong in a gap:
   is not known.
 - After a reboot, on the same access point and channel: 286 Mbit/s both ways by the driver, 10 pings
   of 10.
+- The host's part ends here: against Plex the released module receives 402 and 444 Mbit/s and sends
+  215 to 225, in rounds of 60 s without a lost ping. One round fell to 32, 25 router pings of 37
+  lost.
+- `0024` with a counter in its branch, 6.1.172: at the real limit, 768, never reached in six rounds,
+  218 to 390 and 221 to 223 Mbit/s; the longest list in two hours was 160. At a limit of 4, a round
+  of 60 s reached it 84528 times and ran on, 228 Mbit/s.
+- Six pairs, 1 and 15 minutes idle, then 30 s of receiving: one fell, a 15-minute one, 10.6 Mbit/s.
+  So the pause alone is not the cause.
+- That round, second by second: 40 MHz and HE-MCS 0, up to MCS 4 in bursts of 4000 packets a second
+  and down again, pings lost from its first seconds, the signal at -31 to -35 dBm throughout; at its
+  end 80 MHz, and every later round there, 336 to 430 Mbit/s without a loss.
+- The box itself sends at 40 MHz, 286.7 Mbit/s, also while it receives at 80 MHz, 600.4.

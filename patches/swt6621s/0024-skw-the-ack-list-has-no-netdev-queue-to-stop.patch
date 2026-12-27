@@ -1,0 +1,27 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] skw: the ACK list has no netdev queue to stop
+
+A pure TCP ACK goes to the driver's fifth TX list, one index past the
+netdev's four queues. At the list's high threshold the transmit path
+stops that queue through the netdev, which writes a stopped bit into
+memory beside the queue array. The list is internal — it drains with the
+BE pass and the stack never sends to a fifth queue — so the stop is
+skipped for it. What does not change: an overflowing ACK list still has
+no bound, as before.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/drivers/swt6621s_wifi/skw_core.c b/drivers/swt6621s_wifi/skw_core.c
+index f5e7772..83314b4 100755
+--- a/drivers/swt6621s_wifi/skw_core.c
++++ b/drivers/swt6621s_wifi/skw_core.c
+@@ -689,7 +689,8 @@ _ok:
+ 			  do_csum, ac_idx, skb_queue_len(qlist));
+
+ 	txq_len = skb_queue_len(qlist) + skb_queue_len(&iface->tx_cache[ac_idx]);
+-	if (txq_len >= SKW_TXQ_HIGH_THRESHOLD) {
++	/* the ACK list is internal: the netdev's queues stop at SKW_WMM_AC_MAX */
++	if (ac_idx != SKW_ACK_TXQ && txq_len >= SKW_TXQ_HIGH_THRESHOLD) {
+ 		txq = netdev_get_tx_queue(dev, ac_idx);
+ 		if (!netif_tx_queue_stopped(txq))
+ 			netif_tx_stop_queue(txq);

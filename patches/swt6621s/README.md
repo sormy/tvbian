@@ -48,6 +48,10 @@ leaves out its `Makefile` hunk, which `0020` carries. The rest fix the driver:
 - `0023` — `struct skw_tlv` ends in a zero-length array, which `FORTIFY_SOURCE` sizes as 0 bytes:
   each `skw_tlv_add` warned of a field-spanning write and tainted the kernel at probe. A flexible
   array keeps the layout. Seen only where the kernel has `FORTIFY_SOURCE`.
+- `0024` — a pure TCP ACK goes to the driver's fifth TX list, one index past the netdev's four
+  queues; at the list's high threshold the transmit path stopped "that queue" through the netdev and
+  wrote a stopped bit into memory beside the queue array. The list is internal — it drains with the
+  BE pass — so the stop is skipped for it. An overflowing list keeps no bound, as before.
 
 ## Mainline
 

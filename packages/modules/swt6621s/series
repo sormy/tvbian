@@ -18,3 +18,4 @@ external/rkwifibt/drivers/ea6x21qx:swt6621s/0015-skw-quiet-optional-board-firmwa
 external/rkwifibt/drivers/ea6x21qx:swt6621s/0016-skw-short-get-sta-reply.patch
 external/rkwifibt/drivers/ea6x21qx:swt6621s/0022-skw-nv-file-for-the-antenna-layout.patch
 external/rkwifibt/drivers/ea6x21qx:swt6621s/0023-skw-tlv-value-is-a-flexible-array.patch
+external/rkwifibt/drivers/ea6x21qx:swt6621s/0024-skw-the-ack-list-has-no-netdev-queue-to-stop.patch
