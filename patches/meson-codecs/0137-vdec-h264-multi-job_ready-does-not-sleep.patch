@@ -1,0 +1,109 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] vdec: h264 multi's job_ready does not sleep
+
+codec_h264_multi_job_ready() takes the codec's mutex. The v4l2 mem2mem core
+calls job_ready with its job spinlock held and interrupts off. The decode
+thread holds the same mutex while it handles a picture. A QBUF that meets
+the decode thread's lock sleeps in atomic context there: scheduling while
+atomic under CONFIG_PREEMPT=y.
+
+The mutex comes out. The pending flags and the DPB state are read with
+READ_ONCE, as has_pending_job() already reads them. The queue's ready
+spinlock stays: the list walk needs a spinlock.
+
+What job_ready reads is advisory. It decides only whether the job is
+scheduled now. A stale answer schedules it early or late. The run
+re-checks everything under the mutex.
+
+The capture hook keeps the mutex where job_ready drops it: a QBUF meeting
+the ISR's deferral blocks on it until the ISR unlocks, so the hook always
+sees the deferral whole.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+diff --git a/vdec/codec_h264_g12a.c b/vdec/codec_h264_g12a.c
+index 414533b..a064940 100644
+--- a/vdec/codec_h264_g12a.c
++++ b/vdec/codec_h264_g12a.c
+@@ -1334,8 +1334,8 @@ codec_h264_multi_find_buffer(struct codec_h264_multi *h264,
+ 	unsigned int i;
+ 
+ 	for (i = 0; i < H264_MULTI_DPB_SIZE; i++) {
+-		if (h264->dpb.slots[i].active &&
+-		    h264->dpb.slots[i].buffer_index == buffer_index)
++		if (READ_ONCE(h264->dpb.slots[i].active) &&
++		    READ_ONCE(h264->dpb.slots[i].buffer_index) == buffer_index)
+ 			return &h264->dpb.slots[i];
+ 	}
+ 
+@@ -1346,9 +1346,11 @@ codec_h264_multi_find_buffer(struct codec_h264_multi *h264,
+ static int codec_h264_multi_free_position(struct codec_h264_multi *h264)
+ {
+ 	unsigned int i;
++	unsigned int count = READ_ONCE(h264->capture_buf_count);
+ 
+-	for (i = 0; i < h264->capture_buf_count; i++) {
+-		if (h264->pic_state.active && h264->pic_state.buffer_index == i)
++	for (i = 0; i < count; i++) {
++		if (READ_ONCE(h264->pic_state.active) &&
++		    READ_ONCE(h264->pic_state.buffer_index) == i)
+ 			continue;
+ 		if (!codec_h264_multi_find_buffer(h264, i))
+ 			return i;
+@@ -1363,14 +1365,16 @@ static bool codec_h264_multi_buffer_free(struct amvdec_session *sess,
+ {
+ 	struct codec_h264_multi *h264 = sess->priv;
+ 	unsigned int i;
++	unsigned int count = READ_ONCE(h264->capture_buf_count);
+ 
+-	if (vb2_index >= h264->buf_canvas_count)
++	if (vb2_index >= READ_ONCE(h264->buf_canvas_count))
+ 		return false;
+-	for (i = 0; i < h264->capture_buf_count; i++) {
+-		if (sess->fw_idx_to_vb2_idx[i] != vb2_index)
++	for (i = 0; i < count; i++) {
++		if (READ_ONCE(sess->fw_idx_to_vb2_idx[i]) != vb2_index)
+ 			continue;
+ 		if (codec_h264_multi_find_buffer(h264, i) ||
+-		    (h264->pic_state.active && h264->pic_state.buffer_index == i))
++		    (READ_ONCE(h264->pic_state.active) &&
++		     READ_ONCE(h264->pic_state.buffer_index) == i))
+ 			return false;
+ 	}
+ 
+@@ -1419,20 +1423,17 @@ static bool codec_h264_multi_job_ready(struct amvdec_session *sess)
+ 	if (!h264)
+ 		return false;
+ 
+-	mutex_lock(&h264->lock);
+-	if (h264->resume_pending) {
+-		mutex_unlock(&h264->lock);
++	/*
++	 * The core calls this in atomic context: a stale read only schedules
++	 * the job early or late, and the run re-checks under the lock.
++	 */
++	if (READ_ONCE(h264->resume_pending))
+ 		return true;
+-	}
+-	if (!h264->slice_pending && !h264->input_pending) {
+-		mutex_unlock(&h264->lock);
++	if (!READ_ONCE(h264->slice_pending) && !READ_ONCE(h264->input_pending))
+ 		return false;
+-	}
+ 	/* The first run must parse the sequence before the DPB size is known. */
+-	if (!h264->config_valid) {
+-		mutex_unlock(&h264->lock);
++	if (!READ_ONCE(h264->config_valid))
+ 		return true;
+-	}
+ 
+ 	spin_lock_irqsave(&queue->rdy_spinlock, flags);
+ 	list_for_each_entry(buffer, &queue->rdy_queue, list) {
+@@ -1443,7 +1444,6 @@ static bool codec_h264_multi_job_ready(struct amvdec_session *sess)
+ 	spin_unlock_irqrestore(&queue->rdy_spinlock, flags);
+ 	if (codec_h264_multi_free_position(h264) < 0)
+ 		free_buffers = 0;
+-	mutex_unlock(&h264->lock);
+ 
+ 	return free_buffers >= H264_MULTI_RUN_READY_MIN_BUFS;
+ }

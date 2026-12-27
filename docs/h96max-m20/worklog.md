@@ -4555,3 +4555,27 @@ pictures. All on 6.18.71 by kexec; 6.18.70 loses VP9 references on these clips b
 - On 9 it is no slower than the same series without it: noex 8.68 s against 8.82, five runs each
   (revision 4).
 - Not run: Chromium, which has a V4L2 decoder of its own.
+
+## 2026-12-27 — the visit: job_ready's fixed decoder and the encoders' power bits
+
+Phases 1 to 4 in one visit; raw logs in `build/tmp/qwen2-jobready/raw-logs/` (visit12.log,
+visit34.log).
+
+- The fixed decoder: pictures pass at 320x180, 1080p and 4K beside software's; 200 starts/stops, 40
+  seeks and two streams at once, 0 fails; kernel lines since start: 1, the staging warning at module
+  load. This boot's dmesg holds the installed module's job_ready WARN from earlier testing (1414 s,
+  `irq/33-vdec-mbo`, `codec_h264_g12a.c:1425`) — the bug the fixed module ends, seen here on the
+  installed one. The decode-rate case returned None fps on both modules: video.py's rate parse found
+  nothing in runs that were otherwise clean.
+- The encoders' power bits (0135/0136), not proven: 400 start/stops on the installed encoders and
+  400 on the patched builds, 0 fails, 0 kernel lines across the visit; pictures pass on the
+  references and on the patched builds' files. hevc patched-vs-installed: 300 of 300 pictures'
+  hashes alike. h264: 290 of 300 — and the installed encoder is deterministic (a second
+  installed-encode matched the first 300 of 300), so the 10 frames are the patched build's, and
+  every one still decodes right beside software's.
+- The decodes meant to run beside the encoders had all ended by start 50 of 200, on both builds
+  (h264, hevc and vp9: rc 0, then 69, 69 and 0): no start was tried beside a running decode, the
+  case the patches are for.
+- The box's v4l2m2m encoders take NV12 only: a source without `format=nv12` is refused by the device
+  scan as "Could not find a valid device" — which cost the first visit34 attempt its whole run. The
+  suite's clips (h264-baseline.mp4, hevc-main.mp4, speed-vp9.webm) decode clean for the side loops.

@@ -54,13 +54,6 @@ medium, low.
       `build/tmp/desktop/m20/quit/quitall.py vp9,hevc,h264 100` on that build, which counts HEVC's
       filed `videobuf2` warning apart; the kernel log streamed and a root shell open, as
       `build/tmp/desktop/m20/step-pair.sh` does on 6.18.71.
-- [ ] **meson-vdec's H.264 multi never sleeps while scheduling a job**: v4l2-mem2mem calls
-      `job_ready` with its job spinlock held and interrupts off (`__v4l2_m2m_try_queue()`), and
-      `codec_h264_multi_job_ready()` takes `h264->lock`, a mutex the decode thread holds while it
-      handles a picture. A QBUF that meets it held sleeps in atomic context; with `CONFIG_PREEMPT=y`
-      that is `scheduling while atomic`. By reading (2026-12-24); never seen in a log. Next: a build
-      with `CONFIG_DEBUG_ATOMIC_SLEEP`, which flags every call at once, then `job_ready` reading
-      only what needs no sleeping lock.
 - [ ] **4K60 video on the M20's screen without glitches**: 4K60 glitched to the eye (2026-10-16), in
       linear NV12. Since then mpv plays it in the decoder's own compression and drops 1 picture in
       34 s (6.18.71, 2026-12-24). 👤 Next: HEVC and VP9 4K60 in mpv, full screen, watched for a

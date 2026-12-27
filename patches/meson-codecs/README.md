@@ -133,6 +133,7 @@ in-tree: `patches/linux/tvbian/amlogic/` `0002` puts meson-sm1-codecs's decoder 
 | `0125` | HEVC asks for its workspace at STREAMON, so the client hears a refusal     |
 | `0127` | VP9 ends a drain with one LAST, where a late STOP got it two               |
 | `0129` | a STREAMOFF ends the drain first: its worker used the state just freed     |
+| `0137` | H.264 multi: `job_ready`, called in atomic context, took a mutex           |
 
 | Overlay package     | Module        | Device                |
 | ------------------- | ------------- | --------------------- |
