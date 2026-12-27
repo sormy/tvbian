@@ -7,14 +7,10 @@ medium, low.
 
 ### Medium
 
-- [ ] **FFmpeg says when the kernel refused a picture**: Cedrus refused every picture of an HEVC
-      stream with -22, and FFmpeg through the VA driver counted them all as decoded and exited with
-      0 (the H313, 6.18.71, 2026-12-25). A refused picture is to be an error or marked damaged. By
-      the code the VA driver returns success for it and tells only the client that syncs the
-      surface, which FFmpeg decoding to nothing never does. A second case: the driver gives a
-      compressed picture 4 MiB, and a 4K HEVC stream whose key frames are larger loses all its
-      pictures as silently. Next: the driver's answer at the picture's end, and the buffer sized by
-      the picture or grown.
+- [ ] **A 4K HEVC film whose key frames pass 4 MiB plays through the VA driver**: by the code the
+      driver gives a compressed picture 4 MiB and drops a larger one, and every picture that builds
+      on it is lost, without a word. Not yet seen on a box. Next: a clip with such a key frame on
+      the H313, then the buffer sized by the picture, `max(4 MiB, width × height)`.
 - [ ] **H616 on 6.18: CEC reads no physical address** where 7.3 reads `1.0.0.0` from the same
       monitor. 👤 a real screen: an EDID override reaches neither kernel's CEC. The code that sets
       it is the same on both: `0103`'s `sun8i_hdmi_enc_hpd_notify`, the bridge connector's hotplug
@@ -88,6 +84,11 @@ medium, low.
 
 ## Findings
 
+- FFmpeg that decodes to nothing (`-f null`) through the VA driver counts pictures the engine
+  refused or damaged as decoded and exits with 0: Cedrus takes the picture and marks it when it is
+  done, the driver tells the client that syncs or reads the surface, and this one does neither. Seen
+  on the H313, 6.18.71, 2026-12-25; no call that submits a picture failed in 16 damaged clips of
+  four codecs (6.18.70, 2026-12-26). A player sees black, marked damaged.
 - **A plane test does not wait 23 to 32 ms as Chromium starts**: on the H313 a test-only atomic
   commit, 0.5 ms as a rule, took so long before each search libliftoff cut short (6.18.71,
   2026-12-24). Unknown whether it waits for a lock, for memory or for the CPU. Next: the ioctl's
