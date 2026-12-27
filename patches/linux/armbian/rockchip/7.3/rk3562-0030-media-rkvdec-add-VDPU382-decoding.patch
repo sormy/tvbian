@@ -13,16 +13,8 @@ Preserve other decoder variants.
 
 [ported to TVBian's 7.3 tree: onto our rkvdec: the prepare step before run in rkvdec_device_run(), the IRQ branch as vdpu382_irq_handler() inside ours (run_done wait and run_next kept), HEVC link mode off on the VDPU382, rcb_sram_order as the VDPU381's]
 ---
- .../rockchip/rkvdec/rkvdec-vdpu381-h264.c     |  17 ++
- .../rockchip/rkvdec/rkvdec-vdpu381-hevc.c     |  10 +-
- .../rockchip/rkvdec/rkvdec-vdpu381-regs.h     |   3 +-
- .../rockchip/rkvdec/rkvdec-vdpu381-vp9.c      |  47 +++-
- .../media/platform/rockchip/rkvdec/rkvdec.c   | 206 +++++++++++++++++-
- .../media/platform/rockchip/rkvdec/rkvdec.h   |   5 +
- 6 files changed, 279 insertions(+), 9 deletions(-)
-
 diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-h264.c b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-h264.c
-index eeb33154f..2967071ec 100644
+index f438b1f..4d6fb66 100644
 --- a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-h264.c
 +++ b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-h264.c
 @@ -15,6 +15,9 @@
@@ -48,7 +40,7 @@ index eeb33154f..2967071ec 100644
  }
  
  static void config_registers(struct rkvdec_ctx *ctx,
-@@ -456,6 +465,14 @@ static int rkvdec_h264_run(struct rkvdec_ctx *ctx)
+@@ -458,6 +467,14 @@ static int rkvdec_h264_run(struct rkvdec_ctx *ctx)
  
  static int rkvdec_h264_try_ctrl(struct rkvdec_ctx *ctx, struct v4l2_ctrl *ctrl)
  {
@@ -64,7 +56,7 @@ index eeb33154f..2967071ec 100644
  		return rkvdec_h264_validate_sps(ctx, ctrl->p_new.p_h264_sps);
  
 diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-hevc.c b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-hevc.c
-index 811dcfc52..47acabc16 100644
+index a45dd29..308543e 100644
 --- a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-hevc.c
 +++ b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-hevc.c
 @@ -628,7 +628,7 @@ static int rkvdec_hevc_start(struct rkvdec_ctx *ctx)
@@ -76,7 +68,7 @@ index 811dcfc52..47acabc16 100644
  	if (ctx->link) {
  		unsigned int i;
  
-@@ -761,6 +761,14 @@ static int rkvdec_hevc_run(struct rkvdec_ctx *ctx)
+@@ -765,6 +765,14 @@ static int rkvdec_hevc_run(struct rkvdec_ctx *ctx)
  
  static int rkvdec_hevc_try_ctrl(struct rkvdec_ctx *ctx, struct v4l2_ctrl *ctrl)
  {
@@ -92,10 +84,10 @@ index 811dcfc52..47acabc16 100644
  		return rkvdec_hevc_validate_sps(ctx, ctrl->p_new.p_hevc_sps);
  
 diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-regs.h b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-regs.h
-index 667735cf8..849ec653f 100644
+index 8e166d8..42ebfaa 100644
 --- a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-regs.h
 +++ b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-regs.h
-@@ -441,7 +441,8 @@ struct rkvdec_vdpu381_regs_vp9_params {
+@@ -442,7 +442,8 @@ struct rkvdec_vdpu381_regs_vp9_params {
  
  	struct rkvdec_vdpu381_vp9_info_lastframe {
  		u32 vp9_mode_deltas_lastframe : 14;
@@ -106,7 +98,7 @@ index 667735cf8..849ec653f 100644
  		u32 vp9_last_showframe : 1;
  		u32 vp9_last_intra_only : 1;
 diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-vp9.c b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-vp9.c
-index b65963811..04f1d23cd 100644
+index 8f670c5..4e6d7fb 100644
 --- a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-vp9.c
 +++ b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-vp9.c
 @@ -466,6 +466,8 @@ static void config_registers(struct rkvdec_ctx *ctx,
@@ -173,7 +165,7 @@ index b65963811..04f1d23cd 100644
  	run->decode_params = dec_params;
  
  	ctrl = v4l2_ctrl_find(&ctx->ctrl_hdl, V4L2_CID_STATELESS_VP9_COMPRESSED_HDR);
-@@ -969,8 +1005,13 @@ static void rkvdec_init_v4l2_vp9_count_tbl(struct rkvdec_ctx *ctx)
+@@ -971,8 +1007,13 @@ static void rkvdec_init_v4l2_vp9_count_tbl(struct rkvdec_ctx *ctx)
  #undef INNERMOST_LOOP
  }
  
@@ -188,7 +180,7 @@ index b65963811..04f1d23cd 100644
  	if (frame->profile == 1 || frame->profile == 3)
  		return -EINVAL;
  
-@@ -983,7 +1024,7 @@ static int rkvdec_vp9_validate_frame(const struct v4l2_ctrl_vp9_frame *frame)
+@@ -985,7 +1026,7 @@ static int rkvdec_vp9_validate_frame(const struct v4l2_ctrl_vp9_frame *frame)
  static int rkvdec_vp9_try_ctrl(struct rkvdec_ctx *ctx, struct v4l2_ctrl *ctrl)
  {
  	if (ctrl->id == V4L2_CID_STATELESS_VP9_FRAME)
@@ -197,7 +189,7 @@ index b65963811..04f1d23cd 100644
  
  	return 0;
  }
-@@ -1002,7 +1043,7 @@ static int rkvdec_vp9_start(struct rkvdec_ctx *ctx)
+@@ -1004,7 +1045,7 @@ static int rkvdec_vp9_start(struct rkvdec_ctx *ctx)
  	if (!ctrl)
  		return -EINVAL;
  
@@ -207,7 +199,7 @@ index b65963811..04f1d23cd 100644
  		return ret;
  
 diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec.c b/drivers/media/platform/rockchip/rkvdec/rkvdec.c
-index 2156431e1..a5b99568d 100644
+index f864680..faa561a 100644
 --- a/drivers/media/platform/rockchip/rkvdec/rkvdec.c
 +++ b/drivers/media/platform/rockchip/rkvdec/rkvdec.c
 @@ -11,6 +11,7 @@
@@ -367,7 +359,7 @@ index 2156431e1..a5b99568d 100644
  static const struct rkvdec_coded_fmt_desc vdpu383_coded_fmts[] = {
  	{
  		.fourcc = V4L2_PIX_FMT_HEVC_SLICE,
-@@ -1449,6 +1578,8 @@ static void rkvdec_device_run(void *priv)
+@@ -1552,6 +1681,8 @@ static void rkvdec_run_job(struct rkvdec_ctx *ctx)
  	reinit_completion(&rkvdec->run_done);
  	pm = pm_runtime_resume_and_get(rkvdec->dev);
  	ret = pm < 0 ? pm : rkvdec_rcb_regrow(ctx);
@@ -376,7 +368,7 @@ index 2156431e1..a5b99568d 100644
  	if (!ret)
  		ret = desc->ops->run(ctx);
  	if (!ret && pm >= 0 && rkvdec_link_this(ctx)) {
-@@ -1546,9 +1677,20 @@ static int rkvdec_add_ctrls(struct rkvdec_ctx *ctx,
+@@ -1687,9 +1818,20 @@ static int rkvdec_add_ctrls(struct rkvdec_ctx *ctx,
  	unsigned int i;
  
  	for (i = 0; i < ctrls->num_ctrls; i++) {
@@ -399,13 +391,12 @@ index 2156431e1..a5b99568d 100644
  		if (ctx->ctrl_hdl.error)
  			return ctx->ctrl_hdl.error;
  	}
-@@ -1828,6 +1970,24 @@ static irqreturn_t vdpu383_irq_handler(struct rkvdec_ctx *ctx)
+@@ -2049,6 +2191,23 @@ static irqreturn_t vdpu383_irq_handler(struct rkvdec_dev *rkvdec, struct rkvdec_
  	return IRQ_HANDLED;
  }
  
-+static irqreturn_t vdpu382_irq_handler(struct rkvdec_ctx *ctx)
++static irqreturn_t vdpu382_irq_handler(struct rkvdec_dev *rkvdec, struct rkvdec_ctx *ctx)
 +{
-+	struct rkvdec_dev *rkvdec = ctx->dev;
 +	u32 status = readl(rkvdec->regs + VDPU381_REG_STA_INT);
 +	enum vb2_buffer_state state = VB2_BUF_STATE_ERROR;
 +
@@ -424,21 +415,21 @@ index 2156431e1..a5b99568d 100644
  static irqreturn_t rkvdec_irq_handler(int irq, void *priv)
  {
  	struct rkvdec_dev *rkvdec = priv;
-@@ -1838,7 +1998,10 @@ static irqreturn_t rkvdec_irq_handler(int irq, void *priv)
- 	wait_for_completion(&rkvdec->run_done);
- 	if (rkvdec->link_count)
- 		ctx = rkvdec->link_jobs[rkvdec->link_head].ctx;
--	ret = variant->ops->irq_handler(ctx);
+@@ -2065,7 +2224,10 @@ static irqreturn_t rkvdec_irq_handler(int irq, void *priv)
+ 	else
+ 		ctx = rkvdec->running;
+ 	/* NULL reaches the handler: the watchdog ended the job while this thread waited */
+-	ret = variant->ops->irq_handler(rkvdec, ctx);
 +	if (variant->is_vdpu382)
-+		ret = ctx ? vdpu382_irq_handler(ctx) : IRQ_HANDLED;
++		ret = vdpu382_irq_handler(rkvdec, ctx);
 +	else
-+		ret = variant->ops->irq_handler(ctx);
++		ret = variant->ops->irq_handler(rkvdec, ctx);
+ 	mutex_unlock(&rkvdec->run_lock);
  	/* The decoder idles until the next job: start it here, not from a worker */
  	v4l2_m2m_run_next(rkvdec->m2m_dev);
- 	return ret;
-@@ -1928,7 +2091,10 @@ static void rkvdec_watchdog_func(struct work_struct *work)
- 				   v4l2_m2m_get_curr_priv(rkvdec->m2m_dev);
- 	if (ctx) {
+@@ -2187,7 +2349,10 @@ static void rkvdec_watchdog_func(struct work_struct *work)
+ 		rkvdec_link_recover(rkvdec, false);
+ 	} else if (ctx) {
  		dev_err(rkvdec->dev, "Frame processing timed out!\n");
 -		writel(RKVDEC_IRQ_DIS, rkvdec->regs + RKVDEC_REG_INTERRUPT);
 +		if (rkvdec->variant->is_vdpu382)
@@ -447,8 +438,8 @@ index 2156431e1..a5b99568d 100644
 +			writel(RKVDEC_IRQ_DIS, rkvdec->regs + RKVDEC_REG_INTERRUPT);
  		rkvdec_job_finish(ctx, VB2_BUF_STATE_ERROR);
  	}
- }
-@@ -2049,6 +2215,16 @@ static const struct rkvdec_variant vdpu381_variant = {
+ 	mutex_unlock(&rkvdec->run_lock);
+@@ -2311,6 +2476,16 @@ static const struct rkvdec_variant vdpu381_variant = {
  	.ops = &vdpu381_variant_ops,
  };
  
@@ -465,7 +456,7 @@ index 2156431e1..a5b99568d 100644
  static const struct rkvdec_variant rk3528_variant = {
  	.coded_fmts = vdpu381_coded_fmts,
  	.num_coded_fmts = ARRAY_SIZE(vdpu381_coded_fmts),
-@@ -2089,6 +2265,10 @@ static const struct rkvdec_variant vdpu383_variant = {
+@@ -2351,6 +2526,10 @@ static const struct rkvdec_variant vdpu383_variant = {
  };
  
  static const struct of_device_id of_rkvdec_match[] = {
@@ -476,7 +467,7 @@ index 2156431e1..a5b99568d 100644
  	{
  		.compatible = "rockchip,rk3288-vdec",
  		.data = &rk3288_rkvdec_variant,
-@@ -2155,6 +2335,17 @@ static int rkvdec_probe(struct platform_device *pdev)
+@@ -2418,6 +2597,17 @@ static int rkvdec_probe(struct platform_device *pdev)
  
  	rkvdec->num_clocks = ret;
  	rkvdec->axi_clk = devm_clk_get(&pdev->dev, "axi");
@@ -494,7 +485,7 @@ index 2156431e1..a5b99568d 100644
  
  	if (rkvdec->variant->has_single_reg_region) {
  		rkvdec->regs = devm_platform_ioremap_resource(pdev, 0);
-@@ -2211,6 +2402,11 @@ static int rkvdec_probe(struct platform_device *pdev)
+@@ -2474,6 +2664,11 @@ static int rkvdec_probe(struct platform_device *pdev)
  			dev_warn(rkvdec->dev, "cannot alloc new empty domain\n");
  		}
  	}
@@ -506,7 +497,7 @@ index 2156431e1..a5b99568d 100644
  	rkvdec_sram_map(rkvdec);
  
  	return 0;
-@@ -2249,6 +2445,8 @@ static int rkvdec_runtime_suspend(struct device *dev)
+@@ -2512,6 +2707,8 @@ static int rkvdec_runtime_suspend(struct device *dev)
  {
  	struct rkvdec_dev *rkvdec = dev_get_drvdata(dev);
  
@@ -516,10 +507,10 @@ index 2156431e1..a5b99568d 100644
  	return 0;
  }
 diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec.h b/drivers/media/platform/rockchip/rkvdec/rkvdec.h
-index 668a45192..84d4c222b 100644
+index 693c579..8a92533 100644
 --- a/drivers/media/platform/rockchip/rkvdec/rkvdec.h
 +++ b/drivers/media/platform/rockchip/rkvdec/rkvdec.h
-@@ -99,6 +99,7 @@ struct rkvdec_variant {
+@@ -100,6 +100,7 @@ struct rkvdec_variant {
  	const enum rkvdec_rcb *rcb_sram_order;
  	const struct rkvdec_variant_ops *ops;
  	bool has_single_reg_region;
@@ -527,7 +518,7 @@ index 668a45192..84d4c222b 100644
  	unsigned int quirks;
  	/* the largest scale-down shift each way, 0 where it cannot scale */
  	unsigned int scale_shift_max;
-@@ -176,6 +177,10 @@ struct rkvdec_dev {
+@@ -188,6 +189,10 @@ struct rkvdec_dev {
  	struct clk *axi_clk;
  	void __iomem *regs;
  	void __iomem *link;

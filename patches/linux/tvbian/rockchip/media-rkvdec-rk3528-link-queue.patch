@@ -1,36 +1,36 @@
 From: Artem Butusov <art.sormy@gmail.com>
 Subject: [PATCH] media: rkvdec: queue RK3528 HEVC jobs in the decoder's link mode
 
-The RK3528's VDPU382 can walk a list of jobs in memory, each a table of
-its registers, and start the next the moment one ends. Started one at a
-time, the decoder idles between jobs while the interrupt is handled and
-the next job written: on 4K HEVC that idle time is a few percent of the
-frame rate. Rockchip's driver links them, and with that switched off
-its decode slows by as much.
+The RK3528's VDPU382 walks a list of jobs in memory and starts the next
+the moment one ends; started one at a time the decoder idles between
+jobs, and Rockchip's own driver slows with link mode off. So HEVC jobs
+queue two at a time, each with its own register table.
 
-Queue HEVC jobs in link mode where the decoder has its link block: two
-jobs at a time, each with its own register table and parameter table.
-A job's buffers come off the m2m queues when it is queued, and the m2m
-job ends at once so the next can be prepared; the interrupt completes
-the oldest job. Registers go into the table alone, never to the busy
-decoder; a job done before the list's last reports done without ready.
-A job holding its capture buffer for the next slice runs as before. Each
-parameter table keeps its own scaling list and reference sets, each
-written when it differs from what that table holds.
+Two clients share one decoder, and the m2m core dispatches its queue's
+head without asking the driver: a job that cannot start now, the ring
+being another's or full, is parked rather than stomping the running
+list. The completion that frees the ring starts it, and a parked job's
+close ends it at once, holding nothing.
+
+One status clear can cover every job the list ended while the thread
+ran late, and the masked line loses the edge: each job's table word
+says how its job ended, so the interrupt and the watchdog both drain
+the ring from the words, in ring order. An error status says the list
+stopped — WAIT_RESET in every table holds a faulted list until a
+fresh start: a head no word carried ends as an error, and the list
+starts again from the one job that remains. The watchdog does the same
+when the head is still not done. The job the decoder started outside
+the ring lives in a field of its own. An interrupt or a timeout ends
+that job or the ring's head, never the core's current job, which may
+be a parked one that never started.
 
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
-  .../rockchip/rkvdec/rkvdec-vdpu381-hevc.c       | 129 +++++++++++++++++--
-  .../rockchip/rkvdec/rkvdec-vdpu381-regs.h       |  16 +++
-  drivers/media/platform/rockchip/rkvdec/rkvdec.c |  63 ++++++++-
-  drivers/media/platform/rockchip/rkvdec/rkvdec.h |  29 +++++
-  4 files changed, 226 insertions(+), 11 deletions(-)
-
 diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-hevc.c b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-hevc.c
-index 484164b..60b7b38 100644
+index 484164b..5c969c5 100644
 --- a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-hevc.c
 +++ b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-hevc.c
-@@ -114,20 +114,50 @@ struct rkvdec_hevc_priv_tbl {
+@@ -114,20 +114,48 @@ struct rkvdec_hevc_priv_tbl {
  	u8 cabac_table[27456];
  };
  
@@ -40,11 +40,9 @@ index 484164b..60b7b38 100644
 +	{ 164, 256, 16 },
 +};
 +
-+#define RKVDEC_LINK_TB_WORDS	222
-+/* the table's words: the next table's address, where the decoder writes back, and from 180 that */
++/* the table's words: the next table's address, where the decoder writes back */
 +#define RKVDEC_LINK_TB_NEXT	0
 +#define RKVDEC_LINK_TB_READBACK	1
-+#define RKVDEC_LINK_TB_READ	180
 +/* the register file the table's slices are copied from, by register number */
 +#define RKVDEC_LINK_REGS	288
 +
@@ -85,7 +83,7 @@ index 484164b..60b7b38 100644
  	struct rkvdec_sps_pps_packet *hw_ps;
  	bool tiles_enabled;
  	s32 max_cu_width;
-@@ -385,7 +415,7 @@ static void config_registers(struct rkvdec_ctx *ctx,
+@@ -385,7 +413,7 @@ static void config_registers(struct rkvdec_ctx *ctx,
  	const struct v4l2_hevc_dpb_entry *dpb = dec_params->dpb;
  	struct rkvdec_hevc_ctx *hevc_ctx = ctx->priv;
  	struct rkvdec_vdpu381_regs_hevc *regs = &hevc_ctx->regs;
@@ -94,7 +92,7 @@ index 484164b..60b7b38 100644
  	const struct v4l2_pix_format_mplane *dst_fmt;
  	struct vb2_v4l2_buffer *src_buf = run->base.bufs.src;
  	struct vb2_v4l2_buffer *dst_buf = run->base.bufs.dst;
-@@ -511,7 +541,9 @@ static void config_registers(struct rkvdec_ctx *ctx,
+@@ -511,7 +539,9 @@ static void config_registers(struct rkvdec_ctx *ctx,
  	offset = offsetof(struct rkvdec_hevc_priv_tbl, scaling_list);
  	regs->hevc_addr.reg181_scanlist_addr = priv_start_addr + offset;
  
@@ -105,7 +103,7 @@ index 484164b..60b7b38 100644
  }
  
  static int rkvdec_hevc_validate_sps(struct rkvdec_ctx *ctx,
-@@ -569,6 +601,27 @@ static int rkvdec_hevc_start(struct rkvdec_ctx *ctx)
+@@ -569,6 +599,27 @@ static int rkvdec_hevc_start(struct rkvdec_ctx *ctx)
  	memcpy(priv_tbl->cabac_table, rkvdec_hevc_cabac_table,
  	       sizeof(rkvdec_hevc_cabac_table));
  
@@ -133,7 +131,7 @@ index 484164b..60b7b38 100644
  	ctx->priv = hevc_ctx;
  	return 0;
  
-@@ -581,23 +634,76 @@ static void rkvdec_hevc_stop(struct rkvdec_ctx *ctx)
+@@ -581,23 +632,71 @@ static void rkvdec_hevc_stop(struct rkvdec_ctx *ctx)
  {
  	struct rkvdec_hevc_ctx *hevc_ctx = ctx->priv;
  	struct rkvdec_dev *rkvdec = ctx->dev;
@@ -178,6 +176,8 @@ index 484164b..60b7b38 100644
 +		       rkvdec_link_w[i].n * sizeof(u32));
 +	t[RKVDEC_LINK_TB_NEXT] = hevc_ctx->link_tb[(slot + 1) % RKVDEC_LINK_JOBS].dma;
 +	t[RKVDEC_LINK_TB_READBACK] = tb->dma + RKVDEC_LINK_TB_READ * sizeof(u32);
++	rkvdec->link_jobs[slot].status = &t[RKVDEC_LINK_TB_READ];
++	rkvdec->link_jobs[slot].tb = tb->dma;
 +
 +	/* a running list takes the job on; an idle one starts from it, as Rockchip's driver */
 +	if (rkvdec->link_count) {
@@ -185,14 +185,7 @@ index 484164b..60b7b38 100644
 +		writel(VDPU382_LINK_CFG_DONE, rkvdec->link + VDPU382_LINK_CFG_CTRL);
 +		return;
 +	}
-+	writel(0, rkvdec->link + VDPU382_LINK_EN);
-+	writel(0, rkvdec->link + VDPU382_LINK_MODE);
-+	writel(VDPU382_LINK_CFG_DONE, rkvdec->link + VDPU382_LINK_CFG_CTRL);
-+	writel(VDPU382_LINK_EN_BIT, rkvdec->link + VDPU382_LINK_EN);
-+	writel(tb->dma, rkvdec->link + VDPU382_LINK_CFG_ADDR);
-+	writel(1, rkvdec->link + VDPU382_LINK_MODE);
-+	writel(VDPU382_LINK_CFG_DONE, rkvdec->link + VDPU382_LINK_CFG_CTRL);
-+	writel(VDPU382_LINK_EN_BIT, rkvdec->link + VDPU382_LINK_EN);
++	rkvdec_link_start(rkvdec, tb->dma);
 +}
 +
  static int rkvdec_hevc_run(struct rkvdec_ctx *ctx)
@@ -212,7 +205,7 @@ index 484164b..60b7b38 100644
  	assemble_hw_pps(ctx, &run);
  
  	/*
-@@ -608,7 +714,7 @@ static int rkvdec_hevc_run(struct rkvdec_ctx *ctx)
+@@ -608,7 +707,7 @@ static int rkvdec_hevc_run(struct rkvdec_ctx *ctx)
  	    (!ctx->has_sps_st_rps && run.sps->num_short_term_ref_pic_sets)) {
  		dev_warn_ratelimited(rkvdec->dev, "Long and short term RPS not set\n");
  	} else {
@@ -221,7 +214,7 @@ index 484164b..60b7b38 100644
  	}
  
  	config_registers(ctx, &run);
-@@ -616,7 +722,10 @@ static int rkvdec_hevc_run(struct rkvdec_ctx *ctx)
+@@ -616,7 +715,10 @@ static int rkvdec_hevc_run(struct rkvdec_ctx *ctx)
  	rkvdec_schedule_watchdog(rkvdec, hevc_ctx->regs.common.reg032_timeout_threshold);
  
  	/* Start decoding! */
@@ -234,15 +227,14 @@ index 484164b..60b7b38 100644
  	rkvdec_run_postamble(ctx, &run.base);
  
 diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-regs.h b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-regs.h
-index a832c76..ee2f783 100644
+index a832c76..cb0ad9f 100644
 --- a/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-regs.h
 +++ b/drivers/media/platform/rockchip/rkvdec/rkvdec-vdpu381-regs.h
-@@ -41,10 +41,26 @@
+@@ -41,10 +41,25 @@
  
  #define VDPU381_REG_STA_INT		0x380
  #define VDPU381_STA_INT_DEC_RDY_STA	BIT(2)
 +/* in link mode, a job done before the list's last: this bit without ready */
-+#define VDPU381_STA_INT_LINK_DONE	BIT(0)
  #define VDPU381_STA_INT_ERROR		BIT(4)
  #define VDPU381_STA_INT_TIMEOUT		BIT(5)
  #define VDPU381_STA_INT_SOFTRESET_RDY	BIT(9)
@@ -265,57 +257,123 @@ index a832c76..ee2f783 100644
  struct rkvdec_vdpu381_regs_common {
  	struct {
 diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec.c b/drivers/media/platform/rockchip/rkvdec/rkvdec.c
-index 4de3295..6a15ba0 100644
+index 4de3295..acbf828 100644
 --- a/drivers/media/platform/rockchip/rkvdec/rkvdec.c
 +++ b/drivers/media/platform/rockchip/rkvdec/rkvdec.c
-@@ -1280,6 +1280,9 @@ static void rkvdec_stop_streaming(struct vb2_queue *q)
+@@ -1280,6 +1280,10 @@ static void rkvdec_stop_streaming(struct vb2_queue *q)
  {
  	struct rkvdec_ctx *ctx = vb2_get_drv_priv(q);
  
 +	/* the jobs still in the decoder hold this context's tables and buffers */
-+	wait_event_timeout(ctx->dev->link_wq, !ctx->dev->link_count, msecs_to_jiffies(2000));
++	wait_event_timeout(ctx->dev->link_wq, !atomic_read(&ctx->ring_jobs),
++			   msecs_to_jiffies(RKVDEC_RING_WAIT_MS));
 +
  	if (V4L2_TYPE_IS_OUTPUT(q->type)) {
  		const struct rkvdec_coded_fmt_desc *desc = ctx->coded_fmt_desc;
  
-@@ -1338,11 +1341,36 @@ static void rkvdec_job_finish_no_pm(struct rkvdec_ctx *ctx,
+@@ -1326,6 +1330,9 @@ static const struct media_device_ops rkvdec_media_ops = {
+ static void rkvdec_job_finish_no_pm(struct rkvdec_ctx *ctx,
+ 				    enum vb2_buffer_state result)
+ {
++	if (ctx->dev->running == ctx)
++		ctx->dev->running = NULL;
++
+ 	if (ctx->coded_fmt_desc->ops->done) {
+ 		struct vb2_v4l2_buffer *src_buf, *dst_buf;
+ 
+@@ -1338,11 +1345,52 @@ static void rkvdec_job_finish_no_pm(struct rkvdec_ctx *ctx,
  					 result);
  }
  
-+/* The oldest queued job is done: its buffers back, its power reference dropped */
++/*
++ * The oldest queued job is done: its buffers back, its power reference dropped.
++ * Called with run_lock held; the count it drops at the end is what STREAMOFF
++ * waits for, and the wake comes after the context's last use of it.
++ */
 +static void rkvdec_link_complete(struct rkvdec_dev *rkvdec, enum vb2_buffer_state result)
 +{
 +	struct rkvdec_link_job *job = &rkvdec->link_jobs[rkvdec->link_head];
 +	struct rkvdec_ctx *ctx = job->ctx;
++	struct vb2_v4l2_buffer *src = job->src, *dst = job->dst;
++	bool ring_empty;
 +
-+	if (ctx->coded_fmt_desc->ops->done)
-+		ctx->coded_fmt_desc->ops->done(ctx, job->src, job->dst, result);
-+	v4l2_m2m_buf_done(job->src, result);
-+	v4l2_m2m_buf_done(job->dst, result);
 +	rkvdec->link_head = (rkvdec->link_head + 1) % RKVDEC_LINK_JOBS;
-+	if (!--rkvdec->link_count)
++	rkvdec->link_count--;
++	ring_empty = !rkvdec->link_count;
++
++	if (ring_empty)
 +		writel(0, rkvdec->link + VDPU382_LINK_EN);
 +	else
-+		schedule_delayed_work(&rkvdec->watchdog_work, msecs_to_jiffies(2000));
++		mod_delayed_work(system_wq, &rkvdec->watchdog_work,
++				 msecs_to_jiffies(RKVDEC_WATCHDOG_MS));
++
++	if (ctx->coded_fmt_desc->ops->done)
++		ctx->coded_fmt_desc->ops->done(ctx, src, dst, result);
++	v4l2_m2m_buf_done(src, result);
++	v4l2_m2m_buf_done(dst, result);
 +	pm_runtime_put_autosuspend(rkvdec->dev);
-+	wake_up(&rkvdec->link_wq);
-+	/* a context job_ready refused while the ring was full is queued again */
-+	v4l2_m2m_try_schedule(ctx->fh.m2m_ctx);
++
++	/* the context's last use is behind: drop its count, and wake if none is left */
++	if (atomic_dec_and_test(&ctx->ring_jobs))
++		wake_up(&rkvdec->link_wq);
 +}
 +
++/*
++ * Ends a job, called with run_lock held: the ring's own job completes here;
++ * one that never reached the ring ends itself.
++ */
  static void rkvdec_job_finish(struct rkvdec_ctx *ctx,
  			      enum vb2_buffer_state result)
  {
  	struct rkvdec_dev *rkvdec = ctx->dev;
  
-+	if (rkvdec->link_count) {
++	if (rkvdec->link_count && rkvdec->link_jobs[rkvdec->link_head].ctx == ctx) {
 +		rkvdec_link_complete(rkvdec, result);
 +		return;
 +	}
  	pm_runtime_put_autosuspend(rkvdec->dev);
  	rkvdec_job_finish_no_pm(ctx, result);
  }
-@@ -1421,6 +1449,18 @@ static void rkvdec_device_run(void *priv)
+@@ -1407,30 +1455,118 @@ void rkvdec_schedule_watchdog(struct rkvdec_dev *rkvdec, u32 timeout_threshold)
+ 	schedule_delayed_work(&rkvdec->watchdog_work, msecs_to_jiffies(watchdog_time));
+ }
+ 
+-static void rkvdec_device_run(void *priv)
++/*
++ * Whether the decoder can take this job now: free, or this context's ring has
++ * room. Called with run_lock held.
++ */
++static bool rkvdec_can_start(struct rkvdec_dev *rkvdec, struct rkvdec_ctx *ctx)
++{
++	if (!rkvdec->link_count)
++		return true;
++	return rkvdec_link_this(ctx) && rkvdec->link_count < RKVDEC_LINK_JOBS &&
++	       rkvdec->link_jobs[rkvdec->link_head].ctx == ctx;
++}
++
++/*
++ * Runs a job the decoder can take, run_lock held over the whole of it: one job
++ * starts, registers and arms the watchdog as one, against a completion or a
++ * claim. A job that cannot start now is parked: it keeps the core's slot,
++ * nothing is written to the decoder, and the completion that frees the ring
++ * starts it.
++ */
++static void rkvdec_run_job(struct rkvdec_ctx *ctx)
+ {
+-	struct rkvdec_ctx *ctx = priv;
+ 	struct rkvdec_dev *rkvdec = ctx->dev;
+ 	const struct rkvdec_coded_fmt_desc *desc = ctx->coded_fmt_desc;
+ 	int pm, ret;
+ 
+-	if (WARN_ON(!desc))
++	mutex_lock(&rkvdec->run_lock);
++	if (!rkvdec_can_start(rkvdec, ctx)) {
++		rkvdec->parked = ctx;
++		mutex_unlock(&rkvdec->run_lock);
+ 		return;
++	}
+ 
+ 	/* A run may start the decoder before it is done: its IRQ waits for it */
  	reinit_completion(&rkvdec->run_done);
  	pm = pm_runtime_resume_and_get(rkvdec->dev);
  	ret = pm < 0 ? pm : desc->ops->run(ctx);
@@ -326,107 +384,382 @@ index 4de3295..6a15ba0 100644
 +		job->src = v4l2_m2m_src_buf_remove(ctx->fh.m2m_ctx);
 +		job->dst = v4l2_m2m_dst_buf_remove(ctx->fh.m2m_ctx);
 +		rkvdec->link_count++;
++		atomic_inc(&ctx->ring_jobs);
++		mutex_unlock(&rkvdec->run_lock);
 +		complete_all(&rkvdec->run_done);
 +		/* queued in hardware: the next job may be prepared behind it */
 +		v4l2_m2m_job_queued(rkvdec->m2m_dev, ctx->fh.m2m_ctx);
 +		return;
 +	}
++	if (!ret && pm >= 0)
++		rkvdec->running = ctx;
  	complete_all(&rkvdec->run_done);
++	mutex_unlock(&rkvdec->run_lock);
  
  	if (pm < 0)
-@@ -1429,8 +1469,21 @@ static void rkvdec_device_run(void *priv)
- 		rkvdec_job_finish(ctx, VB2_BUF_STATE_ERROR);
- }
- 
-+/* A queued context waits while the ring is full, any other while it holds jobs */
-+static int rkvdec_job_ready(void *priv)
+ 		rkvdec_job_finish_no_pm(ctx, VB2_BUF_STATE_ERROR);
+-	else if (ret)
+-		rkvdec_job_finish(ctx, VB2_BUF_STATE_ERROR);
++	else if (ret) {
++		/* it never reached the ring: end this job, not the ring's oldest */
++		pm_runtime_put_autosuspend(rkvdec->dev);
++		rkvdec_job_finish_no_pm(ctx, VB2_BUF_STATE_ERROR);
++	}
++}
++
++static void rkvdec_device_run(void *priv)
++{
++	struct rkvdec_ctx *ctx = priv;
++
++	if (WARN_ON(!ctx->coded_fmt_desc))
++		return;
++
++	rkvdec_run_job(ctx);
++}
++
++/*
++ * Claims the parked job and runs it where sleeping is safe; run_job checks
++ * again and parks it anew if the decoder is not free after all.
++ */
++static void rkvdec_start_parked(struct rkvdec_dev *rkvdec)
++{
++	struct rkvdec_ctx *ctx;
++
++	mutex_lock(&rkvdec->run_lock);
++	ctx = rkvdec->parked;
++	rkvdec->parked = NULL;
++	mutex_unlock(&rkvdec->run_lock);
++
++	if (ctx)
++		rkvdec_run_job(ctx);
++}
++
++/* The close of a parked job: it holds nothing in the decoder, so it ends now */
++static void rkvdec_job_abort(void *priv)
 +{
 +	struct rkvdec_ctx *ctx = priv;
 +	struct rkvdec_dev *rkvdec = ctx->dev;
 +
-+	if (!rkvdec->link_count)
-+		return 1;
-+	return ctx->link && rkvdec->link_count < RKVDEC_LINK_JOBS &&
-+	       rkvdec->link_jobs[rkvdec->link_head].ctx == ctx;
-+}
++	mutex_lock(&rkvdec->run_lock);
++	if (rkvdec->parked != ctx) {
++		mutex_unlock(&rkvdec->run_lock);
++		return;
++	}
++	rkvdec->parked = NULL;
++	mutex_unlock(&rkvdec->run_lock);
 +
++	/* streamoff returns its buffers; job_finish would warn where they are held */
++	v4l2_m2m_job_queued(rkvdec->m2m_dev, ctx->fh.m2m_ctx);
+ }
+ 
  static const struct v4l2_m2m_ops rkvdec_m2m_ops = {
  	.device_run = rkvdec_device_run,
-+	.job_ready = rkvdec_job_ready,
++	.job_abort = rkvdec_job_abort,
  };
  
  static int rkvdec_queue_init(void *priv,
-@@ -1717,6 +1770,10 @@ static irqreturn_t vdpu381_irq_handler(struct rkvdec_ctx *ctx)
+@@ -1685,9 +1821,68 @@ static void rkvdec_iommu_restore(struct rkvdec_dev *rkvdec)
+ 	}
+ }
  
+-static irqreturn_t rk3399_irq_handler(struct rkvdec_ctx *ctx)
++/*
++ * Ends the ring jobs whose words say done, in ring order: one status clear
++ * can cover several, and a late thread must lose none of them. Says whether
++ * one of them ended in error.
++ */
++static bool rkvdec_link_drain(struct rkvdec_dev *rkvdec)
++{
++	bool failed = false;
++
++	while (rkvdec->link_count) {
++		struct rkvdec_link_job *job = &rkvdec->link_jobs[rkvdec->link_head];
++		u32 word = READ_ONCE(*job->status);
++		enum vb2_buffer_state state;
++
++		dma_rmb();
++		if (!word)
++			break;
++		state = (word & RKVDEC_LINK_ERR_MASK) ? VB2_BUF_STATE_ERROR
++						      : VB2_BUF_STATE_DONE;
++		if (state == VB2_BUF_STATE_ERROR)
++			failed = true;
++		rkvdec_job_finish(job->ctx, state);
++	}
++	return failed;
++}
++
++/* Starts the list afresh from one table: an idle block, as Rockchip's driver */
++void rkvdec_link_start(struct rkvdec_dev *rkvdec, dma_addr_t tb)
++{
++	writel(0, rkvdec->link + VDPU382_LINK_EN);
++	writel(0, rkvdec->link + VDPU382_LINK_MODE);
++	writel(VDPU382_LINK_CFG_DONE, rkvdec->link + VDPU382_LINK_CFG_CTRL);
++	writel(VDPU382_LINK_EN_BIT, rkvdec->link + VDPU382_LINK_EN);
++	writel(tb, rkvdec->link + VDPU382_LINK_CFG_ADDR);
++	writel(1, rkvdec->link + VDPU382_LINK_MODE);
++	writel(VDPU382_LINK_CFG_DONE, rkvdec->link + VDPU382_LINK_CFG_CTRL);
++	writel(VDPU382_LINK_EN_BIT, rkvdec->link + VDPU382_LINK_EN);
++}
++
++/* An error stopped the list: stop, restore, end a head no word carried, start afresh */
++static void rkvdec_link_recover(struct rkvdec_dev *rkvdec, bool failed)
++{
++	struct rkvdec_link_job *job;
++
++	writel(0, rkvdec->link + VDPU382_LINK_EN);
++	rkvdec_iommu_restore(rkvdec);
++
++	if (!failed && rkvdec->link_count) {
++		job = &rkvdec->link_jobs[rkvdec->link_head];
++		rkvdec_job_finish(job->ctx, VB2_BUF_STATE_ERROR);
++	}
++
++	if (rkvdec->link_count) {
++		job = &rkvdec->link_jobs[rkvdec->link_head];
++
++		memset(job->status, 0, RKVDEC_LINK_TB_WRITEBACK * sizeof(u32));
++		rkvdec_link_start(rkvdec, job->tb);
++	}
++}
++
++static irqreturn_t rk3399_irq_handler(struct rkvdec_dev *rkvdec, struct rkvdec_ctx *ctx)
+ {
+-	struct rkvdec_dev *rkvdec = ctx->dev;
+ 	enum vb2_buffer_state state;
+ 	u32 status;
+ 
+@@ -1702,15 +1897,14 @@ static irqreturn_t rk3399_irq_handler(struct rkvdec_ctx *ctx)
+ 			rkvdec_iommu_restore(rkvdec);
+ 	}
+ 
+-	if (cancel_delayed_work(&rkvdec->watchdog_work))
++	if (ctx && cancel_delayed_work(&rkvdec->watchdog_work))
+ 		rkvdec_job_finish(ctx, state);
+ 
+ 	return IRQ_HANDLED;
+ }
+ 
+-static irqreturn_t vdpu381_irq_handler(struct rkvdec_ctx *ctx)
++static irqreturn_t vdpu381_irq_handler(struct rkvdec_dev *rkvdec, struct rkvdec_ctx *ctx)
+ {
+-	struct rkvdec_dev *rkvdec = ctx->dev;
+ 	enum vb2_buffer_state state;
+ 	bool need_reset = 0;
+ 	u32 status;
+@@ -1718,6 +1912,23 @@ static irqreturn_t vdpu381_irq_handler(struct rkvdec_ctx *ctx)
  	status = readl(rkvdec->regs + VDPU381_REG_STA_INT);
  	writel(0, rkvdec->regs + VDPU381_REG_STA_INT);
-+	/* in link mode a job done before the list's last reads bit 0 alone, without ready */
-+	if (rkvdec->link_count && (status & VDPU381_STA_INT_LINK_DONE) &&
-+	    !(status & (VDPU381_STA_INT_ERROR | VDPU381_STA_INT_TIMEOUT)))
-+		status |= VDPU381_STA_INT_DEC_RDY_STA;
  
++	if (rkvdec->link_count) {
++		bool failed = rkvdec_link_drain(rkvdec);
++
++		/*
++		 * every table's WAIT_RESET holds the list until a fresh start:
++		 * an error status recovers it, with a word or without
++		 */
++		if (status & (VDPU381_STA_INT_ERROR | VDPU381_STA_INT_TIMEOUT)) {
++			dev_dbg(rkvdec->dev, "Decoder error, list restarted, status %#x\n",
++				status);
++			rkvdec_link_recover(rkvdec, failed);
++		}
++		if (!rkvdec->link_count)
++			cancel_delayed_work(&rkvdec->watchdog_work);
++		return IRQ_HANDLED;
++	}
++
  	if (status & VDPU381_STA_INT_DEC_RDY_STA) {
  		state = VB2_BUF_STATE_DONE;
-@@ -1774,6 +1831,8 @@ static irqreturn_t rkvdec_irq_handler(int irq, void *priv)
+ 	} else {
+@@ -1731,15 +1942,14 @@ static irqreturn_t vdpu381_irq_handler(struct rkvdec_ctx *ctx)
+ 	if (need_reset)
+ 		rkvdec_iommu_restore(rkvdec);
+ 
+-	if (cancel_delayed_work(&rkvdec->watchdog_work))
++	if (ctx && cancel_delayed_work(&rkvdec->watchdog_work))
+ 		rkvdec_job_finish(ctx, state);
+ 
+ 	return IRQ_HANDLED;
+ }
+ 
+-static irqreturn_t vdpu383_irq_handler(struct rkvdec_ctx *ctx)
++static irqreturn_t vdpu383_irq_handler(struct rkvdec_dev *rkvdec, struct rkvdec_ctx *ctx)
+ {
+-	struct rkvdec_dev *rkvdec = ctx->dev;
+ 	enum vb2_buffer_state state;
+ 	bool need_reset = 0;
+ 	u32 status;
+@@ -1760,7 +1970,7 @@ static irqreturn_t vdpu383_irq_handler(struct rkvdec_ctx *ctx)
+ 	if (need_reset)
+ 		rkvdec_iommu_restore(rkvdec);
+ 
+-	if (cancel_delayed_work(&rkvdec->watchdog_work))
++	if (ctx && cancel_delayed_work(&rkvdec->watchdog_work))
+ 		rkvdec_job_finish(ctx, state);
+ 
+ 	return IRQ_HANDLED;
+@@ -1769,17 +1979,33 @@ static irqreturn_t vdpu383_irq_handler(struct rkvdec_ctx *ctx)
+ static irqreturn_t rkvdec_irq_handler(int irq, void *priv)
+ {
+ 	struct rkvdec_dev *rkvdec = priv;
+-	struct rkvdec_ctx *ctx = v4l2_m2m_get_curr_priv(rkvdec->m2m_dev);
++	struct rkvdec_ctx *ctx;
+ 	const struct rkvdec_variant *variant = rkvdec->variant;
  	irqreturn_t ret;
  
  	wait_for_completion(&rkvdec->run_done);
+-	ret = variant->ops->irq_handler(ctx);
++	mutex_lock(&rkvdec->run_lock);
 +	if (rkvdec->link_count)
 +		ctx = rkvdec->link_jobs[rkvdec->link_head].ctx;
- 	ret = variant->ops->irq_handler(ctx);
++	else
++		ctx = rkvdec->running;
++	/* NULL reaches the handler: the watchdog ended the job while this thread waited */
++	ret = variant->ops->irq_handler(rkvdec, ctx);
++	mutex_unlock(&rkvdec->run_lock);
  	/* The decoder idles until the next job: start it here, not from a worker */
  	v4l2_m2m_run_next(rkvdec->m2m_dev);
-@@ -1860,7 +1919,8 @@ static void rkvdec_watchdog_func(struct work_struct *work)
+ 	return ret;
+ }
+ 
++static irqreturn_t rkvdec_irq_thread(int irq, void *priv)
++{
++	irqreturn_t ret = rkvdec_irq_handler(irq, priv);
++
++	/* The handler is done with the finished job: a parked one starts now */
++	rkvdec_start_parked(priv);
++	return ret;
++}
++
+ /*
+  * Flip one or more matrices along their main diagonal and flatten them
+  * before writing it to the memory.
+@@ -1856,16 +2082,41 @@ static void rkvdec_watchdog_func(struct work_struct *work)
+ {
+ 	struct rkvdec_dev *rkvdec;
+ 	struct rkvdec_ctx *ctx;
++	unsigned int count;
+ 
  	rkvdec = container_of(to_delayed_work(work), struct rkvdec_dev,
  			      watchdog_work);
  	wait_for_completion(&rkvdec->run_done);
 -	ctx = v4l2_m2m_get_curr_priv(rkvdec->m2m_dev);
+-	if (ctx) {
++	mutex_lock(&rkvdec->run_lock);
 +	ctx = rkvdec->link_count ? rkvdec->link_jobs[rkvdec->link_head].ctx :
-+				   v4l2_m2m_get_curr_priv(rkvdec->m2m_dev);
- 	if (ctx) {
++				   rkvdec->running;
++	/* re-armed while we waited: a new job is in, this firing is stale */
++	if (delayed_work_pending(&rkvdec->watchdog_work)) {
++		mutex_unlock(&rkvdec->run_lock);
++		return;
++	}
++	/* words first: the interrupt may have been lost, the word is not */
++	count = rkvdec->link_count;
++	rkvdec_link_drain(rkvdec);
++	if (rkvdec->link_count != count) {
++		if (!rkvdec->link_count)
++			cancel_delayed_work(&rkvdec->watchdog_work);
++		mutex_unlock(&rkvdec->run_lock);
++		rkvdec_start_parked(rkvdec);
++		return;
++	}
++	if (rkvdec->link_count) {
++		/* the list stood still: a freed head may still be written */
++		dev_err(rkvdec->dev, "Frame processing timed out!\n");
++		rkvdec_link_recover(rkvdec, false);
++	} else if (ctx) {
  		dev_err(rkvdec->dev, "Frame processing timed out!\n");
  		writel(RKVDEC_IRQ_DIS, rkvdec->regs + RKVDEC_REG_INTERRUPT);
-@@ -2078,6 +2138,7 @@ static int rkvdec_probe(struct platform_device *pdev)
+ 		rkvdec_job_finish(ctx, VB2_BUF_STATE_ERROR);
+ 	}
++	mutex_unlock(&rkvdec->run_lock);
++	/* the timed-out job is out of the decoder: a parked one starts now */
++	rkvdec_start_parked(rkvdec);
+ }
+ 
+ /*
+@@ -2078,6 +2329,8 @@ static int rkvdec_probe(struct platform_device *pdev)
  	INIT_DELAYED_WORK(&rkvdec->watchdog_work, rkvdec_watchdog_func);
  	init_completion(&rkvdec->run_done);
  	complete_all(&rkvdec->run_done);
++	mutex_init(&rkvdec->run_lock);
 +	init_waitqueue_head(&rkvdec->link_wq);
  
  	ret = rkvdec_disable_multicore(rkvdec);
  	if (ret)
+@@ -2117,7 +2370,7 @@ static int rkvdec_probe(struct platform_device *pdev)
+ 		return irq;
+ 
+ 	ret = devm_request_threaded_irq(&pdev->dev, irq, NULL,
+-					rkvdec_irq_handler, IRQF_ONESHOT,
++					rkvdec_irq_thread, IRQF_ONESHOT,
+ 					dev_name(&pdev->dev), rkvdec);
+ 	if (ret) {
+ 		dev_err(&pdev->dev, "Could not request vdec IRQ\n");
 diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec.h b/drivers/media/platform/rockchip/rkvdec/rkvdec.h
-index 04a7549..c0f3799 100644
+index 04a7549..cdc5546 100644
 --- a/drivers/media/platform/rockchip/rkvdec/rkvdec.h
 +++ b/drivers/media/platform/rockchip/rkvdec/rkvdec.h
-@@ -154,6 +154,15 @@ struct rkvdec_coded_fmt_desc {
+@@ -83,7 +83,8 @@ vb2_to_rkvdec_decoded_buf(struct vb2_buffer *buf)
+ }
+ 
+ struct rkvdec_variant_ops {
+-	irqreturn_t (*irq_handler)(struct rkvdec_ctx *ctx);
++	/* ctx may be NULL: the job ended while the IRQ thread waited for the lock */
++	irqreturn_t (*irq_handler)(struct rkvdec_dev *rkvdec, struct rkvdec_ctx *ctx);
+ 	u32 (*colmv_size)(u16 width, u16 height);
+ 	void (*flatten_matrices)(u8 *output, const u8 *input, int matrices, int row_length);
+ };
+@@ -154,6 +155,29 @@ struct rkvdec_coded_fmt_desc {
  	u32 subsystem_flags;
  };
  
 +/* Jobs the decoder's link mode holds at once: one decoding, the next waiting behind it */
 +#define RKVDEC_LINK_JOBS	2
++/* The watchdog a ring job is re-armed with; STREAMOFF waits past a ring's worth of them */
++#define RKVDEC_WATCHDOG_MS	2000
++#define RKVDEC_RING_WAIT_MS	((RKVDEC_LINK_JOBS + 1) * RKVDEC_WATCHDOG_MS)
++/* the bits of a job's word that say it ended in error, as Rockchip's err_mask */
++#define RKVDEC_LINK_ERR_MASK	0xf0
++/* a job's table: its word count, and where the decoder writes back from */
++#define RKVDEC_LINK_TB_WORDS	222
++#define RKVDEC_LINK_TB_READ	180
++/* the words a job's table gives back, from its status word on */
++#define RKVDEC_LINK_TB_WRITEBACK	(RKVDEC_LINK_TB_WORDS - RKVDEC_LINK_TB_READ)
 +
 +struct rkvdec_link_job {
 +	struct rkvdec_ctx *ctx;
 +	struct vb2_v4l2_buffer *src;
 +	struct vb2_v4l2_buffer *dst;
++	/* its table's word: the decoder writes back how the job ended */
++	u32 *status;
++	/* its table's dma address, for a fresh start */
++	dma_addr_t tb;
 +};
 +
  struct rkvdec_dev {
  	struct v4l2_device v4l2_dev;
  	struct media_device mdev;
-@@ -175,6 +184,10 @@ struct rkvdec_dev {
+@@ -175,6 +199,14 @@ struct rkvdec_dev {
  	struct iommu_domain *iommu_domain;
  	struct iommu_domain *empty_domain;
  	const struct rkvdec_variant *variant;
++	struct mutex run_lock; /* one run, one completion, one claim at a time */
 +	struct rkvdec_link_job link_jobs[RKVDEC_LINK_JOBS];
 +	unsigned int link_head;
 +	unsigned int link_count;
++	struct rkvdec_ctx *parked;
++	/* the job the decoder started outside the ring */
++	struct rkvdec_ctx *running;
 +	wait_queue_head_t link_wq;
  };
  
  /*
-@@ -233,6 +246,8 @@ struct rkvdec_ctx {
+@@ -231,8 +263,11 @@ struct rkvdec_ctx {
+ 	/* COMPOSE: the client's picture scaled down by 1 << scale_shift */
+ 	unsigned int scale_shift;
  	void *priv;
++	atomic_t ring_jobs; /* its jobs in the ring: STREAMOFF waits for them */
  	u8 has_sps_st_rps: 1;
  	u8 has_sps_lt_rps: 1;
 +	/* its jobs go through the decoder's link mode, queued */
@@ -434,7 +767,7 @@ index 04a7549..c0f3799 100644
  };
  
  /* The shift the capture buffers are scaled down by, 0 when they hold the full picture */
-@@ -241,6 +256,20 @@ static inline unsigned int rkvdec_scaled_shift(const struct rkvdec_ctx *ctx)
+@@ -241,6 +276,20 @@ static inline unsigned int rkvdec_scaled_shift(const struct rkvdec_ctx *ctx)
  	return ctx->layout.picture_offset ? ctx->scale_shift : 0;
  }
  
@@ -455,3 +788,11 @@ index 04a7549..c0f3799 100644
  static inline struct rkvdec_ctx *file_to_rkvdec_ctx(struct file *filp)
  {
  	return container_of(file_to_v4l2_fh(filp), struct rkvdec_ctx, fh);
+@@ -262,6 +311,7 @@ void rkvdec_run_preamble(struct rkvdec_ctx *ctx, struct rkvdec_run *run);
+ void rkvdec_run_postamble(struct rkvdec_ctx *ctx, struct rkvdec_run *run);
+ void rkvdec_memcpy_toio(void __iomem *dst, void *src, size_t len);
+ void rkvdec_schedule_watchdog(struct rkvdec_dev *rkvdec, u32 timeout_threshold);
++void rkvdec_link_start(struct rkvdec_dev *rkvdec, dma_addr_t tb);
+ 
+ void rkvdec_quirks_disable_qos(struct rkvdec_ctx *ctx);
+ 

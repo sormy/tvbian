@@ -10,30 +10,6 @@ medium, low.
 
 ## Issues
 
-### High
-
-- [ ] **Two videos at once never hang the RK3528's decoder on next2**: an HEVC stream plays while
-      VP9 ones open and close, and one VP9 job is never finished: its player and the HEVC one hang
-      for good, and all of `rkvdec` with them until a restart. On the M2 Plus, 2026-12-25: the
-      released 7.3.10-1 in round 3 of `video.py`'s `beside` case `1080-as-vp9-closes`, 7.3.11 in its
-      first. Traced on 7.3.10-1: the VP9 job starts while an HEVC job is in the link ring, HEVC's
-      interrupt is the last, 429 for 430 jobs, and the watchdog never runs. The hung players also
-      hold up a `reboot` for minutes: `echo s`, `u`, `b` to `/proc/sysrq-trigger` from a shell held
-      open. By the code `media-rkvdec-rk3528-link-queue` lets such a job start and HEVC's interrupt
-      cancel the one watchdog both share. By the code two more faults go with it: a context refused
-      while the ring was busy is not queued again when it empties, and a run that fails then ends
-      HEVC's job, not its own. The repair, `build/tmp/qwen2-fix/out/`, four patches in place of
-      ours, parks a job that cannot start, holds one lock over run, interrupt and watchdog, and lets
-      STREAMOFF wait for its own jobs. On the HK1, a local 7.3.11, `closes.py hevc vp9`
-      (2026-12-26): today's patch hangs within 2 rounds on 3 of 3 boots, the repair runs 60 of 60
-      without a wrong picture or a time-out. **A second fault, in both**: an interrupt completes one
-      job however many have ended, so with the handler held back 1 to 5 ms two end behind one status
-      and the last waits for the 2 s watchdog, 14 to 18 pictures of 120 lost; without the delay none
-      in 240 interrupts. Next: each job completed by the status the decoder writes into its own
-      table, as the vendor's driver does; then a job made to time out, to stall and to fail, HEVC
-      4K60 no slower than 119.6 a second with its pictures equal, 100 rounds, and the same on the M2
-      Plus.
-
 ### Medium
 
 - [ ] 👤 The 3518 on next2 wakes on its remote: `systemctl suspend`, then a key;

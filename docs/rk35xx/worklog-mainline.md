@@ -3327,3 +3327,33 @@ change a second, each step logged and synced before its write (`/var/tmp/ddrstep
   VP9 closes, ran 20 rounds, and the pairs of H.264 and VP9 pass.
 - `video.py --skip` does not reach the cases of `beside`: it is one unit to it.
 - Not run: the VA suite.
+
+## 2026-12-26: two videos at once, repaired and tested
+
+- Two faults. A job of another stream started while the HEVC link ring ran, and the ring's interrupt
+  cancelled the watchdog both share. And one interrupt ended one job, however many had ended.
+- The repair: a job that cannot start is parked and starts as the ring empties; one lock over run,
+  interrupt and watchdog; each job ends by the word the decoder writes back into its own table.
+- Wrong turns, each found in a trace. The status used only where no word was there: a done job and a
+  failed one behind one interrupt left the list stopped, 2.05 s. The status dropped after an error
+  word: 2.01 s. Every table sets `WAIT_RESET`, so any error stops the list: each one now restarts
+  it.
+- A job that timed out or met a page fault leaves word 0, status 0x3123; a damaged slice writes an
+  error word, 0x11a3 or 0x1123.
+- The HK1 ran a build with the test's trace points and delays, the M2 Plus the module as shipped,
+  both on a local 7.3.11 entered by `kexec_once.py`:
+
+  | Test                                      | HK1                                  | M2 Plus                              |
+  | ----------------------------------------- | ------------------------------------ | ------------------------------------ |
+  | HEVC plays, VP9 opens and closes          | 20 rounds of 20, none wrong          | 60 of 60, none wrong                 |
+  | HEVC beside HEVC, HEVC beside H.264       | not run                              | 5 of 5 each, none wrong              |
+  | one damaged slice, 300 pictures           | 1 wrong, longest gap 3.9 ms          | 1 wrong, no time-out                 |
+  | ten damaged slices, 300 pictures          | 170 wrong, to each GOP's end, no gap | the same 170, no time-out            |
+  | 4K60 HEVC, pictures a second, 3 runs each | 118.2, before 117.0                  | 119.7, before 116.3                  |
+  | `video.py`'s `decode`                     | not run                              | 112 pass, 9 refused, 6 out of memory |
+  | `video.py`'s `corrupt`                    | HEVC, 100 decodes, no hang           | H.264, HEVC, VP9, 300, no hang       |
+
+- The old patch on the HK1 hung within 2 rounds on 3 of 3 boots, and ran its watchdog 286 times over
+  the ten damaged slices.
+- A stalled job, by `fail_next_job` 3, still waits for the 2 s watchdog, then the rest plays on.
+- The resets of the decoder itself stay unused: `docs/todo/rk35xx-mainline.md`.
