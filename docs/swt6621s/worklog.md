@@ -404,3 +404,6 @@ Candidates, and what would prove each wrong in a gap:
   receiving at 80 is what is new, and 40 is no fault by itself.
 - An hour of 60 s of receiving and 60 s of rest, the HK1 beside it pinging the router: 30 rounds,
   336 to 422 Mbit/s, 391 on average, not a ping lost in 3172 on the M2 Plus nor 3224 on the HK1.
+- Twenty fresh joins, each at 40 MHz, each followed at once by 30 s of receiving: 173 to 371 Mbit/s,
+  2 pings lost in one round, no silence. The hunt ends here. If it comes back, the driver's events
+  under `/sys/kernel/tracing/events/skwifi/` need no build.
