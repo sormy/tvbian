@@ -119,18 +119,15 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
 
   Missing before the push, in this order:
 
-  1. **The M20's HEVC core, stuck again on the bundle's 6.18.71** (2026-12-25): after one VA suite,
-     and minutes after the next boot, when the box left the network. `amlogic.md`, "The HEVC core
-     never left unusable until a reboot": Low, as its trigger is not known.
-  2. **`tvb-va-driver` of `888014bc` and `chromium-gles2` of `a62d6f38`, built and put on all four
+  1. **`tvb-va-driver` of `888014bc` and `chromium-gles2` of `a62d6f38`, built and put on all four
      boxes.** They bring H.264 4K60 to its rate on a 4K screen and the right picture after a 4K
      seek; both ran by bind mounts. Then the VA suite whole on one box a family, `desktop.py` and
      `browser.py`'s 4K cases. The suite on the driver before, `c74c77da`: 124 pass on the 3518D and
      on the M2 Plus, damaged MPEG-2 as filed; not yet on the H313 and the M20.
-  3. The regression's `extended` profile on the H313 and the M20, unattended, 2 h 10 min on the
+  2. The regression's `extended` profile on the H313 and the M20, unattended, 2 h 10 min on the
      3518D. The H313's kernel log of its `default` run is lost, so a warning in it would be unknown;
      this run closes that.
-  4. If wanted in this release: `meson64-next`'s decoder fixes (`amlogic.md`, "7.3 carries 6.18's
+  3. If wanted in this release: `meson64-next`'s decoder fixes (`amlogic.md`, "7.3 carries 6.18's
      decoder fixes") and the repair of `rk35xx-next2`'s decoder hang (`rk35xx-mainline.md`, High).
      Both are optional kernels, the hang is in the released one too: neither holds the push.
 
@@ -541,11 +538,11 @@ ships unrun.
 
 Each carries the bundle's packages, `0+local` builds, and its own `tvb-<board>`; `tvb-va-driver` is
 `c74c77da`'s on the 3518D and the M2 Plus, still `350eda45`'s on the H313 and the M20. All older
-than `3756b622`, the 4K jumps' repair: built again, step 2 above. The H313's `extended` was stopped
+than `3756b622`, the 4K jumps' repair: built again, step 1 above. The H313's `extended` was stopped
 after a quarter, nothing new in it: it runs once, at the end.
 
 The owner isn't testing yet (2026-12-25, 21:10 EST), so no box is set aside. For that test the M2
-Plus and the 3518D get the packages of step 2; `greetd` is enabled there and test clips lie in
+Plus and the 3518D get the packages of step 1; `greetd` is enabled there and test clips lie in
 `~/Videos`. On the M2 Plus `art` has old copies of our settings, `labwc/environment` and
 `waybar/config` in `~/.config`, which override the package's. What to try:
 `build/tmp/desktop/owner-test.md`. Outlet port 1, shared by the 3518D and the M20: the one not

@@ -223,7 +223,8 @@ medium, low.
       first check stops on this. Closed by a soak on the release that carries the repair. Perhaps
       the same fault: VP9 at about 5 pictures a second with `VP9: no CAPTURE buffer, frame dropped`,
       kept through a kexec and cleared by a boot through U-Boot, after hours of plays and a VA suite
-      (6.18.70, 2026-12-15 and 22).
+      (6.18.70, 2026-12-15 and 22). The VA suite whole, on 6.18.71, 2026-12-27: no hang and no stuck
+      core.
 - [ ] **The M20 heats past its trips in a YouTube play and switches itself off**: on released
       6.18.70, step_wise never passes cooling state 4 (CPU 1000 MHz, GPU 285 MHz); a looped VP9
       1080p60 page with one busy core reaches 100 °C in 243 s, and one YouTube play reached the 110
