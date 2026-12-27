@@ -379,7 +379,12 @@ Candidates, and what would prove each wrong in a gap:
 - An SSH login got in at the 14th try, at 09:33. The driver: associated, -35 dBm, sending at HE-MCS
   11 with no failure, receiving at HE-MCS 0 to 1; all four queues empty, none stopped. The kernel's
   log: `setup TXBA failed` 19 and 104 minutes after the load, nothing else.
-- So what fails is the way to the box, and it was slow before `0024`, which cannot show there: it
-  touches the box's own ACK list alone. `0024` still wants its runs on a sound link.
+- What fails is the way to the box. `0024` touches the box's own ACK list alone and can't show
+  there; it still wants its runs on a sound link.
+- The rates above are against the Mac, whose own Wi-Fi is weak: they say nothing of the box. The
+  partner is Plex, on a cable.
+- On the released module, 30 minutes after a boot, the host lost the box again, about 10:04 to
+  10:35; at 10:35:58 the router answered 20 pings of 20. Whether the box lost the router in between
+  is not known.
 - After a reboot, on the same access point and channel: 286 Mbit/s both ways by the driver, 10 pings
   of 10.
