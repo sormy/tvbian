@@ -145,11 +145,12 @@ medium, low.
       and asks for no selection, as `v4l2_m2m_dec.c` does at the start. By the source every size
       whose height is not a multiple of 16 is hit, 1080p too; VP9 and HEVC round to 64, so 1280x720
       comes out as 1280x768. The visible part is exact against software's, and the VA driver's
-      pictures are whole (switch clips, M20, 6.18.71, 2026-12-26). A trial of both FFmpegs asks for
-      the selection there and has the test, suite `resize`: `build/tmp/ffsize` (`d7.diff`,
-      `d9.diff`, `debs/`, `box/`), built, never run. Next: `build/tmp/desktop/m20/step-resize.sh`,
-      which runs them unpacked beside the installed one, once the decoder no longer stops at a size
-      change ("A video call's H.264 decodes"): 404 pictures of 404, none wrong.
+      pictures are whole (switch clips, M20, 6.18.71, 2026-12-26). A trial of both FFmpegs that asks
+      for the selection there (`build/tmp/ffsize`, `d7.diff` and `d9.diff`) gives every picture of
+      the switch clips exact, H.264, HEVC and VP9, where the installed ones differ from the first or
+      second change on (M20, 6.18.71, 2026-12-27). Next: a patch in both packages, and its suite
+      `resize` in `video.py`, which passes once the decoder no longer stops at a size change ("A
+      video call's H.264 decodes").
 - [ ] **An encoder that starts never undoes a decoder's power switch**: read, not seen (2026-12-25).
       Both `meson-venc` drivers change `AO_RTI_GEN_PWR_SLEEP0` and `AO_RTI_GEN_PWR_ISO0` by a read
       and a write apart, each under a lock of its own, where meson-vdec and the power domains change
