@@ -76,6 +76,14 @@ def fetch_text(address: str) -> str:
     return text
 
 
+def file_address(repository: str, commit: str, path: str) -> str:
+    """One file of a repository at a commit: GitHub's raw file, or cgit's plain one."""
+    if repository.startswith(GITHUB):
+        project = repository.removeprefix(GITHUB).removesuffix(".git")
+        return f"{GITHUB_RAW}{project}/{commit}/{path}"
+    return f"{repository}/plain/{path}?id={commit}"
+
+
 @cache
 def followed(moniker: str) -> str:
     """The pattern matching kernel.org's newest release of that kind, longterm or stable, alone."""
@@ -228,7 +236,7 @@ class GitSource:
     subdirs: tuple[str, ...] = ()
     # kernel.org's release kind, longterm or stable, in place of a pattern
     follow: str | None = None
-    # the same repository elsewhere, tried in order when url cannot be listed
+    # the same repository elsewhere, tried in order when url cannot be listed or read
     mirrors: tuple[str, ...] = ()
 
     @cached_property
@@ -269,14 +277,15 @@ class GitSource:
         return [f"source={self.ref.commit}", *([SUBMODULES_INPUT] if self.submodules else [])]
 
     def read(self, path: str) -> str:
-        """One file at the ref's commit, fetched alone: GitHub's raw file, or cgit's plain one."""
-        commit, origin = self.ref.commit, self.listing[0]
-        if origin.startswith(GITHUB):
-            project = origin.removeprefix(GITHUB).removesuffix(".git")
-            address = f"{GITHUB_RAW}{project}/{commit}/{path}"
-        else:
-            address = f"{origin}/plain/{path}?id={commit}"
-        return fetch_text(address)
+        """One file at the ref's commit, from the address listed, else from the others."""
+        commit, listed = self.ref.commit, self.listing[0]
+        failed: list[str] = []
+        for address in dict.fromkeys((listed, self.url, *self.mirrors)):
+            try:
+                return fetch_text(file_address(address, commit, path))
+            except SourceError as error:
+                failed.append(str(error))
+        raise SourceError("; ".join(failed))
 
     def unpack(self, into: Path) -> None:
         """The ref's tree, its files dated by its commit, as a release tarball's are."""

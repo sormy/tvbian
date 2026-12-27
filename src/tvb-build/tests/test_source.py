@@ -155,6 +155,19 @@ class Git(unittest.TestCase):
         with self.assertRaisesRegex(source.SourceError, "127.0.0.1:9"):
             closed.read("Makefile")
 
+    def test_a_file_the_source_refuses_comes_from_its_mirror(self) -> None:
+        mirror = "https://github.com/someone/linux.git"
+        mirrored = GitSource(self.url, r"refs/tags/v(0\.9)", mirrors=(mirror,))
+        raw = f"https://raw.githubusercontent.com/someone/linux/{self.commits['v0.9']}/Makefile"
+
+        def limited(address: str) -> str:
+            if address != raw:
+                raise SourceError(f"{address}: HTTP Error 403: Forbidden")
+            return "VERSION = 6"
+
+        with mock.patch("tvb_build.source.fetch_text", side_effect=limited):
+            self.assertEqual(mirrored.read("Makefile"), "VERSION = 6")
+
     def test_follows_kernel_org_s_newest_release_of_its_kind(self) -> None:
         listing = (
             '{"releases": [{"moniker": "mainline", "version": "0.11-rc1"},'
