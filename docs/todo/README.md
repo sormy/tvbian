@@ -147,10 +147,9 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
 
   Left out of the bundle until its proof is in:
 
-  | Change                                   | Where                      | Proof                                              |
-  | ---------------------------------------- | -------------------------- | -------------------------------------------------- |
-  | FFmpeg's `v4l2m2m` waits on a full queue | `build/tmp/vp9-b/ff-debs/` | `hold_probe` stop and pause, the VP9 clips by sums |
-  | The RK3528's read-rate refusal for AFBC  | `rk35xx`, as `@debug`      | its switch shows no freeze                         |
+  | Change                                  | Where                 | Proof                      |
+  | --------------------------------------- | --------------------- | -------------------------- |
+  | The RK3528's read-rate refusal for AFBC | `rk35xx`, as `@debug` | its switch shows no freeze |
 
 - [ ] **Two mainline kernels for every family, named as other distributions name theirs** (owner's
       decision, 2026-12-17):
