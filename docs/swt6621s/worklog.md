@@ -399,4 +399,6 @@ Candidates, and what would prove each wrong in a gap:
 - That round, second by second: 40 MHz and HE-MCS 0, up to MCS 4 in bursts of 4000 packets a second
   and down again, pings lost from its first seconds, the signal at -31 to -35 dBm throughout; at its
   end 80 MHz, and every later round there, 336 to 430 Mbit/s without a loss.
-- The box itself sends at 40 MHz, 286.7 Mbit/s, also while it receives at 80 MHz, 600.4.
+- The box itself sends at 40 MHz, 286.7 Mbit/s, also while it receives at 80 MHz, 600.4. 40 MHz both
+  ways is what it has always joined at (`docs/h96max-m2-plus/worklog.md`, 2026-12-13 and 14), so
+  receiving at 80 is what is new, and 40 is no fault by itself.
