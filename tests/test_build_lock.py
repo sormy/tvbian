@@ -26,7 +26,7 @@ exit 0
 PODMAN = """#!/bin/sh
 echo "$@" >> "$CALLS"
 case "$1" in
-  ps) [ -n "$HOLDER" ] && echo "$HOLDER" ;;
+  ps) [ -n "$HOLDER" ] && printf '[{"Names": ["%s"], "Labels": {"tvbian.work": "tvb-work"}}]' "$HOLDER" || echo '[]' ;;
 esac
 exit 0
 """
