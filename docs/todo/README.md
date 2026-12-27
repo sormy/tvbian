@@ -46,14 +46,14 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
       the same: `u-boot-update` makes the newest the default.
 - [ ] **A program starts at once while the eMMC writes**: a write in progress delays every cold read
       behind it, a program's first start the most. See the appendix.
+
+### Low
+
 - [ ] **A box's files survive its power cuts**: on the 3518D `/etc/logrotate.conf` was all zeros and
       `/etc/locale.gen` began with them (seen 2026-12-24; 978 mounts, many of them after a hard
       cut), so `logrotate.service` failed; the first restored from its package. When it happened is
       not known. Next: `dpkg --verify` and a search for zeroed files on every box, then cuts in
       mid-write on a test box.
-
-### Low
-
 - [ ] **`display.py` takes the display from a running session**: on the M2 Plus (7.3.9, 2026-12-17),
       in a session started by greetd's autologin, `systemctl stop greetd` left labwc running in the
       user's login session, so `display_free` ran its checks beside it: every writeback commit
@@ -121,7 +121,7 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
 
   1. **The M20's HEVC core, stuck again on the bundle's 6.18.71** (2026-12-25): after one VA suite,
      and minutes after the next boot, when the box left the network. `amlogic.md`, "The HEVC core
-     never left unusable until a reboot": Critical, its trigger not known.
+     never left unusable until a reboot": Low, as its trigger is not known.
   2. **`tvb-va-driver` of `888014bc` and `chromium-gles2` of `a62d6f38`, built and put on all four
      boxes.** They bring H.264 4K60 to its rate on a 4K screen and the right picture after a 4K
      seek; both ran by bind mounts. Then the VA suite whole on one box a family, `desktop.py` and

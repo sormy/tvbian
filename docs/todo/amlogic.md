@@ -7,43 +7,6 @@ medium, low.
 
 ## Issues
 
-### Critical
-
-- [ ] **The HEVC core never left unusable until a reboot**: on the M20, 6.18.68-1, after VA suite
-      runs with `meson_vdec` reloaded between them, every HEVC session aborts at its first header:
-      `codec_hevc_process_segment_header` returns `EINVAL`, the firmware's parameters garbage (a POC
-      length past 12 or no slice type), on a clip a healthy box decodes. MPEG-2 decodes on;
-      reloading `meson_vdec` or stopping Sunshine changes nothing; a reboot clears it. Seen twice on
-      2026-12-15, the second time after 4 suite runs, 1 h 50 min. Every register read of a stuck
-      session matches a healthy one's; only memory differs. The released module lets each MPEG-2
-      session write past its workspace; with `0081`'s module the same soak ran 2 h 35 min (5 full
-      suite runs, 2 cut short) with HEVC whole and no reset. Likely `0081`: a 6 h 15 min soak of 15
-      whole suite runs with `0082` over it, no reset (2026-12-16, its worklog); both are in
-      meson64's series, not yet released. **They are not the whole of it**: on the bundle's 6.18.71
-      (decoder `7cf368db`), 2026-12-25, one VA suite left the core stuck: from
-      `gstreamer.vp9-switch` on, VP9 comes out wrong, HEVC "decodes" at 205 frames a second for the
-      usual 80, and FFmpeg's own `hevc_v4l2m2m` fails. A kexec does not clear it, a boot through
-      U-Boot does. On that fresh boot the suite's speed cases alone, no damaged clip among them,
-      took the box off the network at the native HEVC one; it was still off at 16:31 local, minutes
-      later. The VA driver was the repaired one both times; the bundle's was not run as a control.
-      Plain playback does not bring it: 11 rounds of the speed cases, HEVC at 73 to 75. A mix of
-      sessions ended in mid-play, damaged streams, size changes and short clips does, now and then:
-      hangs without a kernel line at 243 s (`hevcport.ko`) and 643 s (the shipping decoder), none in
-      another 1,260 s; the box resets itself. None in 840 ended sessions alone, nor in 10,000 power
-      cycles of the core, nor in 10,000 HEVC sessions of one frame, so suspect 1 is unlikely to be
-      all of it (the worklog, 2026-12-25). A decoder that logs its register accesses to `ramoops`'
-      unused memory ran the mix 3,269 s without a hang; it slows the driver, so that proves nothing.
-      **A lead, 2026-12-25**: with the disk read and the page cache dropped in a loop, the first
-      `hevc-main` after a boot (U-Boot, then kexec to 6.18.71) came out wrong, twice of twice;
-      without that load the first one after a boot was right, three of three. Minutes later on the
-      same boot, 8 of 8 were right under each load tried, that one included. Not known: whether it
-      is the cause of the hang. Next: that first decode after a boot, with and without the load, on
-      6.18.71 and 6.18.70; then the size-change test (`mix.py switch`), which has not run, as its
-      first check stops on this. Closed by a soak on the release that carries the repair. Perhaps
-      the same fault: VP9 at about 5 pictures a second with `VP9: no CAPTURE buffer, frame dropped`,
-      kept through a kexec and cleared by a boot through U-Boot, after hours of plays and a VA suite
-      (6.18.70, 2026-12-15 and 22).
-
 ### High
 
 - [ ] **meson-vdec's VP9 loses references mid-play**: YouTube's 4K60 page in Chromium on the M20
@@ -102,13 +65,6 @@ medium, low.
       linear NV12. Since then mpv plays it in the decoder's own compression and drops 1 picture in
       34 s (6.18.71, 2026-12-24). 👤 Next: HEVC and VP9 4K60 in mpv, full screen, watched for a
       minute each.
-- [ ] **An HEVC session starts however scattered the memory is**: its work area, 28.7 MiB in one
-      piece, was refused once (`-ENOMEM`, 6.18.71, 2026-12-24) in some hours of Chromium plays, each
-      loop or seek a new session, though CMA had 159502 pages free in one range. The play of that
-      time stood still, by its counts; since `0125` the client is told, and Chromium selects its
-      decoder anew (`chromium-gles2` 18). Next: reproduced by sessions opened and closed while
-      Chromium holds its 4K pictures; then the motion vectors, 27 of those MiB, in one small buffer
-      a picture, for HEVC and VP9.
 - [ ] **meson-vdec's HEVC hands no input buffer back twice**: a client that leaves with a size
       change unanswered and stops the input queue first gets a kernel warning each time,
       `videobuf2-core.c:1233` from `codec_hevc_release()`; the decoder plays on. 4 of 4 such rounds
@@ -227,6 +183,47 @@ medium, low.
 
 ### Low
 
+- [ ] **An HEVC session starts however scattered the memory is**: its work area, 28.7 MiB in one
+      piece, was refused once (`-ENOMEM`, 6.18.71, 2026-12-24) in some hours of Chromium plays, each
+      loop or seek a new session, though CMA had 159502 pages free in one range. The play of that
+      time stood still, by its counts; since `0125` the client is told, and Chromium selects its
+      decoder anew (`chromium-gles2` 18). Next: reproduced by sessions opened and closed while
+      Chromium holds its 4K pictures; then the motion vectors, 27 of those MiB, in one small buffer
+      a picture, for HEVC and VP9.
+- [ ] **The HEVC core never left unusable until a reboot**: on the M20, 6.18.68-1, after VA suite
+      runs with `meson_vdec` reloaded between them, every HEVC session aborts at its first header:
+      `codec_hevc_process_segment_header` returns `EINVAL`, the firmware's parameters garbage (a POC
+      length past 12 or no slice type), on a clip a healthy box decodes. MPEG-2 decodes on;
+      reloading `meson_vdec` or stopping Sunshine changes nothing; a reboot clears it. Seen twice on
+      2026-12-15, the second time after 4 suite runs, 1 h 50 min. Every register read of a stuck
+      session matches a healthy one's; only memory differs. The released module lets each MPEG-2
+      session write past its workspace; with `0081`'s module the same soak ran 2 h 35 min (5 full
+      suite runs, 2 cut short) with HEVC whole and no reset. Likely `0081`: a 6 h 15 min soak of 15
+      whole suite runs with `0082` over it, no reset (2026-12-16, its worklog); both are in
+      meson64's series, not yet released. **They are not the whole of it**: on the bundle's 6.18.71
+      (decoder `7cf368db`), 2026-12-25, one VA suite left the core stuck: from
+      `gstreamer.vp9-switch` on, VP9 comes out wrong, HEVC "decodes" at 205 frames a second for the
+      usual 80, and FFmpeg's own `hevc_v4l2m2m` fails. A kexec does not clear it, a boot through
+      U-Boot does. On that fresh boot the suite's speed cases alone, no damaged clip among them,
+      took the box off the network at the native HEVC one; it was still off at 16:31 local, minutes
+      later. The VA driver was the repaired one both times; the bundle's was not run as a control.
+      Plain playback does not bring it: 11 rounds of the speed cases, HEVC at 73 to 75. A mix of
+      sessions ended in mid-play, damaged streams, size changes and short clips does, now and then:
+      hangs without a kernel line at 243 s (`hevcport.ko`) and 643 s (the shipping decoder), none in
+      another 1,260 s; the box resets itself. None in 840 ended sessions alone, nor in 10,000 power
+      cycles of the core, nor in 10,000 HEVC sessions of one frame, so suspect 1 is unlikely to be
+      all of it (the worklog, 2026-12-25). A decoder that logs its register accesses to `ramoops`'
+      unused memory ran the mix 3,269 s without a hang; it slows the driver, so that proves nothing.
+      **A lead, 2026-12-25**: with the disk read and the page cache dropped in a loop, the first
+      `hevc-main` after a boot (U-Boot, then kexec to 6.18.71) came out wrong, twice of twice;
+      without that load the first one after a boot was right, three of three. Minutes later on the
+      same boot, 8 of 8 were right under each load tried, that one included. Not known: whether it
+      is the cause of the hang. Next: that first decode after a boot, with and without the load, on
+      6.18.71 and 6.18.70; then the size-change test (`mix.py switch`), which has not run, as its
+      first check stops on this. Closed by a soak on the release that carries the repair. Perhaps
+      the same fault: VP9 at about 5 pictures a second with `VP9: no CAPTURE buffer, frame dropped`,
+      kept through a kexec and cleared by a boot through U-Boot, after hours of plays and a VA suite
+      (6.18.70, 2026-12-15 and 22).
 - [ ] **The M20 heats past its trips in a YouTube play and switches itself off**: on released
       6.18.70, step_wise never passes cooling state 4 (CPU 1000 MHz, GPU 285 MHz); a looped VP9
       1080p60 page with one busy core reaches 100 °C in 243 s, and one YouTube play reached the 110

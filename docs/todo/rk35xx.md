@@ -116,17 +116,6 @@ medium, low.
       space (`desktop.md`). The DMC held DDR at its top, 786 MHz, through every play: `trans_stat`
       4,931 s there, 0 transitions (`dmc_ondemand`, 2026-12-23), so the kernel has no margin left to
       give. Next: the glow's cost cut, then the same window.
-- [ ] **Every RK35xx box comes back from a device-suspend test on 6.1**: `pm_test=devices`, three
-      suspends, then the box answers. Seen failing once, on the M2 Plus (6.1.172-tvb-rk35xx-debug
-      with the adopted `dw_wdt`, `pl330` and `lima` fixes, 2026-12-17, by `kexec_once.py`): SSH
-      dropped at once and the box stayed unreachable past 12 min, the watchdog (89 s) and the trial
-      guard both silent; the new `dw_wdt` holds its reset across suspend, so a hang there leaves no
-      watchdog. The 3518D, the same RK3528 and the same SWT6621S on SDIO, passes the same three on
-      the released 6.1.172 and on that debug build (2026-12-18: `rc=0`, same boot, 3 counted). The
-      HK1 passes them too, on its released 6.1.172 (2026-12-18: `rc=0` each, same boot, 3 suspend
-      entries), and the R69-1 on its default, 7.3.9 `next2` (2026-12-18, the same). Cause unknown.
-      Next: the same test on each other RK35xx box; then 👤 the M2 Plus again on the released 6.1,
-      on serial if attached, which only a person can power-cycle.
 - [ ] **The GPU keeps 800 MHz's speed after its clock has moved**: on the M2 Plus, 6.1, the core on
       SCMI, a fragment-heavy 1080p draw takes 28.9 ms fresh from boot and 40.0 ms at the same 800
       MHz once devfreq has set any lower rate, pinned back or not, devfreq and `scmi_clk_gpu`
@@ -165,6 +154,17 @@ medium, low.
 
 ### Low
 
+- [ ] **Every RK35xx box comes back from a device-suspend test on 6.1**: `pm_test=devices`, three
+      suspends, then the box answers. Seen failing once, on the M2 Plus (6.1.172-tvb-rk35xx-debug
+      with the adopted `dw_wdt`, `pl330` and `lima` fixes, 2026-12-17, by `kexec_once.py`): SSH
+      dropped at once and the box stayed unreachable past 12 min, the watchdog (89 s) and the trial
+      guard both silent; the new `dw_wdt` holds its reset across suspend, so a hang there leaves no
+      watchdog. The 3518D, the same RK3528 and the same SWT6621S on SDIO, passes the same three on
+      the released 6.1.172 and on that debug build (2026-12-18: `rc=0`, same boot, 3 counted). The
+      HK1 passes them too, on its released 6.1.172 (2026-12-18: `rc=0` each, same boot, 3 suspend
+      entries), and the R69-1 on its default, 7.3.9 `next2` (2026-12-18, the same). Cause unknown.
+      Next: the same test on each other RK35xx box; then 👤 the M2 Plus again on the released 6.1,
+      on serial if attached, which only a person can power-cycle.
 - [ ] **`display.py` on 6.1.172 passes on the RK3528**: the M2 Plus, 2026-12-18, connector off, 194
       passed and 15 failed. Untracked: AFBC on plane 124 rotated 90 or 270 puts the quadrants in the
       wrong places (cropped or not); `writeback-self-timed` refused (errno 22) with no screen;

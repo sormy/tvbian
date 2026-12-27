@@ -402,3 +402,5 @@ Candidates, and what would prove each wrong in a gap:
 - The box itself sends at 40 MHz, 286.7 Mbit/s, also while it receives at 80 MHz, 600.4. 40 MHz both
   ways is what it has always joined at (`docs/h96max-m2-plus/worklog.md`, 2026-12-13 and 14), so
   receiving at 80 is what is new, and 40 is no fault by itself.
+- An hour of 60 s of receiving and 60 s of rest, the HK1 beside it pinging the router: 30 rounds,
+  336 to 422 Mbit/s, 391 on average, not a ping lost in 3172 on the M2 Plus nor 3224 on the HK1.
