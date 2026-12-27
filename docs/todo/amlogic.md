@@ -155,11 +155,13 @@ medium, low.
       640x360 to 960x540 comes out as 960x544, 4 lines too many at the bottom; the 540 are exact
       (M20, 6.18.71, 2026-12-25). `v4l2_handle_event()` takes the size from `G_FMT`, the coded one,
       and asks for no selection, as `v4l2_m2m_dec.c` does at the start. By the source every size
-      whose height is not a multiple of 16 is hit, 1080p too. A trial of both FFmpegs asks for the
-      selection there and has the test, suite `resize`: `build/tmp/ffsize` (`d7.diff`, `d9.diff`,
-      `debs/`, `box/`), built, never run. Next: `build/tmp/desktop/m20/step-resize.sh`, which runs
-      them unpacked beside the installed one, once the decoder no longer stops at a size change ("A
-      video call's H.264 decodes"): 404 pictures of 404, none wrong.
+      whose height is not a multiple of 16 is hit, 1080p too; VP9 and HEVC round to 64, so 1280x720
+      comes out as 1280x768. The visible part is exact against software's, and the VA driver's
+      pictures are whole (switch clips, M20, 6.18.71, 2026-12-26). A trial of both FFmpegs asks for
+      the selection there and has the test, suite `resize`: `build/tmp/ffsize` (`d7.diff`,
+      `d9.diff`, `debs/`, `box/`), built, never run. Next: `build/tmp/desktop/m20/step-resize.sh`,
+      which runs them unpacked beside the installed one, once the decoder no longer stops at a size
+      change ("A video call's H.264 decodes"): 404 pictures of 404, none wrong.
 - [ ] **An encoder that starts never undoes a decoder's power switch**: read, not seen (2026-12-25).
       Both `meson-venc` drivers change `AO_RTI_GEN_PWR_SLEEP0` and `AO_RTI_GEN_PWR_ISO0` by a read
       and a write apart, each under a lock of its own, where meson-vdec changes the same registers
@@ -225,6 +227,12 @@ medium, low.
       form, rebuilt over `0129`: the VA suite whole, `holes.py` with
       `build/tmp/desktop/m20/twog/dense.hevc`, HEVC and VP9 1080p60 and 4K60 in Chromium, 40 HEVC
       seeks.
+- [ ] **An H.264 stream keeps every picture where it changes size, through FFmpeg's `v4l2m2m`**: a
+      clip of 30 pictures each of 640x360, 1280x720 and 640x360 loses its 60th, the last before the
+      second change, in 21 of 40 runs on `ffmpeg9`, with and without `0082` alike; nothing is
+      printed (M20, 6.18.71, 2026-12-26). VP9 and HEVC gave all 90, and the VA driver all 90 of
+      H.264, one run each. Cause unknown. Next: one short run traced, whether the decoder hands the
+      picture out and whether FFmpeg takes it.
 
 ### Low
 
