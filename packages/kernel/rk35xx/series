@@ -22,6 +22,7 @@ linux-vendor-rockchip/drm-rockchip-vop2-esmart-lb-mode-param.patch
 linux-vendor-rockchip/drm-rockchip-vop2-refuse-a-layer-past-its-line-buffer.patch
 linux-vendor-rockchip/drm-rockchip-vop2-rk3528-refuse-8x-down.patch
 linux-vendor-rockchip/drm-rockchip-vop2-rk3528-cluster-refuse-past-read-rate.patch @debug
+linux-vendor-rockchip/drm-rockchip-vop2-rk3528-esmart-refuse-past-read-rate.patch @debug
 linux-vendor-rockchip/drm-rockchip-dw-hdmi-rk3528-hpd-at-detect.patch
 linux-vendor-rockchip/drm-rockchip-dw-hdmi-max-bpc-deep-colour.patch
 linux-vendor-rockchip/drm-lima-devfreq-rockchip-opp.patch

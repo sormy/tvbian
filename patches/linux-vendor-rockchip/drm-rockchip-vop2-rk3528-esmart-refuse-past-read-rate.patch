@@ -1,0 +1,98 @@
+From: Artem Butusov <art.sormy@gmail.com>
+Subject: [PATCH] drm/rockchip: vop2: Refuse the RK3528 esmart a downscale past its read rate
+
+The RK3528's esmart windows scale a linear picture down by pre-scaling
+it vertically: the fetch skips lines, a quarter of them from 2.86x down
+and half from 1.54x once the horizontally pre-scaled width is past
+1920, from 4x and 2x elsewhere. The fetched source pixels in each
+output line's time are what the window reads, and past its read rate
+the esmarts underrun. On the M2 Plus, the released 6.1.172, NV12
+3840x2160 on Esmart2 over a full-screen primary, by the VOP's own
+writeback and its interrupts: at 4K60 clean to 496x279 (7.74x) and
+underrunning from 491x276 (7.83x, 2,155 extra interrupts a second);
+490x275 gave 1,814 and 485x272, 2,764. At 1080p60 the same sizes read
+clean, a longer line giving the fetch its time.
+
+Refuse an esmart window reading past 2015 linear source pixels per
+1000 VOP clocks, between the clean 496x279 at 4K60 (2014) and the
+underrunning 491x276 (2036). At 1080p60 the rate check leaves 490x275
+taken (1022). A refused window the compositor draws by its GPU instead
+comes out right, after a stall the cluster's refused 4K also showed.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+@@ -7657,4 +7657,57 @@
+ }
+ 
++/* Linear source pixels an RK3528 esmart reads in 1000 VOP clocks, measured */
++#define RK3528_ESMART_READ_PX_PER_KCLK	2015
++
++/*
++ * An esmart window scaled down pre-scales its linear source vertically: the
++ * RK3528 fetches a quarter of the lines from 2.86x down and half from 1.54x
++ * once the horizontally pre-scaled width is past 1920, else from 4x and 2x.
++ * The fetched source pixels in each output line's time are what the window
++ * reads; past its read rate the RK3528's esmarts underrun.
++ */
++static bool vop2_rk3528_esmart_reads_too_fast(struct vop2 *vop2,
++					      const struct drm_display_mode *mode,
++					      const struct drm_rect *src,
++					      const struct drm_rect *dest)
++{
++	u32 src_w = drm_rect_width(src) >> 16;
++	u32 src_h = drm_rect_height(src) >> 16;
++	u32 dst_w = drm_rect_width(dest);
++	u32 dst_h = drm_rect_height(dest);
++	u32 fetch_w = src_w;
++	u64 src_px, read_px_per_ms, max_px_per_ms;
++
++	if (!dst_h || !mode->htotal)
++		return false;
++
++	/* vop2_setup_scale()'s steps in its order: the horizontal pre-scale
++	 * decides the width the vertical thresholds read; the count keeps the
++	 * source's width, that step averaging its columns, not skipping them
++	 */
++	if (fetch_w >= 4 * dst_w)
++		fetch_w >>= 2;
++	else if (fetch_w >= 2 * dst_w)
++		fetch_w >>= 1;
++
++	if (fetch_w > 1920) {
++		if (src_h >= 100 * dst_h / 35)
++			src_h >>= 2;
++		else if (src_h >= 100 * dst_h / 65)
++			src_h >>= 1;
++	} else if (src_h >= 4 * dst_h) {
++		src_h >>= 2;
++	} else if (src_h >= 2 * dst_h) {
++		src_h >>= 1;
++	}
++
++	src_px = (u64)src_w * src_h;
++	read_px_per_ms = div_u64(src_px * mode->clock, dst_h * mode->htotal);
++	max_px_per_ms = div_u64((u64)clk_get_rate(vop2->aclk) * RK3528_ESMART_READ_PX_PER_KCLK,
++				1000 * 1000);
++
++	return read_px_per_ms > max_px_per_ms;
++}
++
+ static int vop2_plane_atomic_check(struct drm_plane *plane, struct drm_atomic_state *state)
+ {
+@@ -7797,6 +7850,14 @@
+ 		return -EINVAL;
+ 	}
+ 
++	if (vop2->version == VOP_VERSION_RK3528 && !vop2_cluster_window(win) &&
++	    vop2_rk3528_esmart_reads_too_fast(vop2, mode, src, dest)) {
++		drm_dbg_kms(vop2->drm_dev, "%s: %dx%d->%dx%d at %d kHz reads past its rate\n",
++			    win->name, drm_rect_width(src) >> 16, drm_rect_height(src) >> 16,
++			    drm_rect_width(dest), drm_rect_height(dest), mode->clock);
++		return -EINVAL;
++	}
++
+ 	if (vop2_msmart_window(win)) {
+ 		if (vpstate->msmart_data && vpstate->msmart_data->data) {
+ 			ret = vop3_msmart_min_width_check(plane, fb->format->format,
