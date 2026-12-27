@@ -176,6 +176,11 @@ medium, low.
 
 ### Low
 
+- [ ] **H.264 on the M20 keeps every picture at a size change**: in 3 of 40 plays of the 100-change
+      stream, with the repair of the stop at a size change, the second picture of a new size was
+      missing, the rest right (6.18.71, module `7b13e357`, 2026-12-27); in none of 32 with trace
+      points. Whether the driver or FFmpeg loses it is unknown. Next: a play that shows it, its
+      missing pts from `framemd5`.
 - [ ] **An HEVC session starts however scattered the memory is**: its work area, 28.7 MiB in one
       piece, was refused once (`-ENOMEM`, 6.18.71, 2026-12-24) in some hours of Chromium plays, each
       loop or seek a new session, though CMA had 159502 pages free in one range. The play of that
