@@ -164,13 +164,15 @@ medium, low.
       change ("A video call's H.264 decodes"): 404 pictures of 404, none wrong.
 - [ ] **An encoder that starts never undoes a decoder's power switch**: read, not seen (2026-12-25).
       Both `meson-venc` drivers change `AO_RTI_GEN_PWR_SLEEP0` and `AO_RTI_GEN_PWR_ISO0` by a read
-      and a write apart, each under a lock of its own, where meson-vdec changes the same registers
-      by `regmap_update_bits()`. One that starts or stops between the two loses the other's change:
-      a decoder left isolated or without power, a bus hang at its next register. `DOS_GCLK_EN0` and
-      `DOS_GEN_CTRL0` are shared so too, and the HEVC encoder's start pulses `RESET0` bit 21, the
-      whole DOS's register bus. Decoding and encoding at once meets it: a call, a stream of a film.
-      Next: `regmap_update_bits()` in both encoders, no `vpu_clk_config(1)` in the HEVC one's probe,
-      then 200 starts and stops of each beside a running decode.
+      and a write apart, each under a lock of its own, where meson-vdec and the power domains change
+      the same registers by `regmap_update_bits()`. One that starts or stops between the two loses
+      the other's change: a decoder left isolated or without power, a bus hang at its next register.
+      The window is microseconds wide. No bit has two owners: each driver's writes traced on the M20
+      (6.18.71, 2026-12-26). `DOS_GCLK_EN0` and `DOS_GEN_CTRL0` are shared so too, written straight
+      to memory by both sides, and the HEVC encoder's start pulses `RESET0` bit 21, the whole DOS's
+      register bus. Next: `regmap_update_bits()` in both encoders, an answer for the two DOS
+      registers and the pulse, no `vpu_clk_config(1)` in the HEVC one's probe, then 200 starts and
+      stops of each encoder beside a running decode.
 - [ ] **7.3 carries 6.18's decoder fixes**: `meson64-next`'s `meson-codecs` series stops at `0091`,
       6.18's goes on to `0129`. Ported, built and prepared, not committed: the packages of 7.3.11 in
       `build/tmp/m20-kernel/tree-stop/build/out/debs`, decoder `f88256cb`. On the M20 (2026-12-25)
