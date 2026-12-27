@@ -89,6 +89,7 @@ Debian's FFmpeg: `./build.sh package packages/media/ffmpeg9`.
 | `0077`              | `rkmpp`: 4:4:4 frames as `NV24`                                                              | ours      |
 | `0078`              | `mjpeg_rkmpp` encoder: quality from `-q:v`, full range                                       | ours      |
 | `0079`              | `h264_rkmpp`: H.264 4:2:2 in MBAFF refused on the RK3528, its chroma wrong                   | ours      |
+| `0082`              | mem2mem decoders queue the caller's packets, 64 deep, while the input queue is full          | ours      |
 
 `0001`, `0002` and `0014` are LibreELEC's `packages/multimedia/ffmpeg/patches/v4l2-request` and
 `vf-deinterlace-v4l2m2m` at LibreELEC.tv `96d9f0f`: Jonas Karlman's request-API series, posted to

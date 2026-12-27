@@ -1,0 +1,252 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sat, 26 Dec 2026 13:00:00 -0500
+Subject: [PATCH] avcodec/v4l2_m2m_dec: queue packets while the input queue is
+ full
+
+When the OUTPUT queue was full, the packet was kept for the next call
+and receive returned EAGAIN after its bounded wait for a frame. The
+decode API's own packet slot was full too, so send returned EAGAIN as
+well and ffmpeg stopped with "Internal bug, should not have happened":
+a VP9 stream with hidden frames, whose decoder waits for a CAPTURE
+buffer, ended early.
+
+Before each wait for a frame, take the caller's packets into a queue of
+the decoder's own, 64 deep, and feed the device from it first, so send
+always has room and EAGAIN from receive keeps its meaning. Full, the
+queue takes no more and send says EAGAIN as it did before; receive does
+not answer it then — full and the caller's end mean the same thing here,
+nothing more can be taken — but goes round, feeding what is held, until
+something moves. A flush drops the held and queued packets.
+
+Once the caller has sent its last packet, EAGAIN can no longer be
+answered: it asks for one more than the caller has, and ffmpeg's CLI
+aborts on an EAGAIN from receive during its flush. What is held is fed —
+the extradata ahead of the first packet — and the decoder waits for a
+frame, the end or an error. Two seconds pass without a picture out or a
+packet fed and it answers EAGAIN anyway: the API forbids that in a
+drain, and ffmpeg would abort there; but EOF would drop the film's last
+pictures without a word, a player that resumes just calls again, and a
+hang is the worst of the three. A caller that stops its thread then
+waits at most two seconds, holding everything it has.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ libavcodec/v4l2_context.c |  2 --
+ libavcodec/v4l2_m2m.c     | 10 ++++++++
+ libavcodec/v4l2_m2m.h     | 11 ++++++++
+ libavcodec/v4l2_m2m_dec.c | 65 +++++++++++++++++++++++++++++++++++++++++++++--
+ 4 files changed, 84 insertions(+), 4 deletions(-)
+
+diff --git a/libavcodec/v4l2_context.c b/libavcodec/v4l2_context.c
+index ca81fdb..303a5d1 100644
+--- a/libavcodec/v4l2_context.c
++++ b/libavcodec/v4l2_context.c
+@@ -36,8 +36,6 @@
+ #include "v4l2_fmt.h"
+ #include "v4l2_m2m.h"
+ 
+-#define V4L2_DRAIN_WAIT_MS 2000
+-
+ struct v4l2_format_update {
+     uint32_t v4l2_fmt;
+     int update_v4l2;
+diff --git a/libavcodec/v4l2_m2m.c b/libavcodec/v4l2_m2m.c
+index ea9294c..40c3a05 100644
+--- a/libavcodec/v4l2_m2m.c
++++ b/libavcodec/v4l2_m2m.c
+@@ -328,7 +328,17 @@ static void v4l2_m2m_destroy_context(AVRefStructOpaque unused, void *context)
+     if (s->fd >= 0)
+         close(s->fd);
+     av_frame_free(&s->frame);
++    ff_v4l2_m2m_drop_packets(s);
++    av_fifo_freep2(&s->pkt_queue);
++}
++
++void ff_v4l2_m2m_drop_packets(V4L2m2mContext *s)
++{
++    AVPacket *pkt;
++
+     av_packet_unref(&s->buf_pkt);
++    while (s->pkt_queue && av_fifo_read(s->pkt_queue, &pkt, 1) >= 0)
++        av_packet_free(&pkt);
+ }
+ 
+ av_cold int ff_v4l2_m2m_codec_end(V4L2m2mPriv *priv)
+diff --git a/libavcodec/v4l2_m2m.h b/libavcodec/v4l2_m2m.h
+index 0431add..bddb04f 100644
+--- a/libavcodec/v4l2_m2m.h
++++ b/libavcodec/v4l2_m2m.h
+@@ -29,9 +29,13 @@
+ #include <linux/videodev2.h>
+ 
+ #include "libavcodec/avcodec.h"
++#include "libavutil/fifo.h"
+ #include "libavutil/pixfmt.h"
+ #include "v4l2_context.h"
+ 
++/* How long without progress the decoder waits before it lets the caller go */
++#define V4L2_DRAIN_WAIT_MS 2000
++
+ /* the meson decoder's compressed frames, its own formats */
+ #ifndef V4L2_PIX_FMT_AM_FBC8
+ #define V4L2_PIX_FMT_AM_FBC8  v4l2_fourcc('A', 'M', 'F', '8')
+@@ -71,6 +75,8 @@ typedef struct V4L2m2mContext {
+     /* the driver ended the session: no frame will come */
+     int failed;
+     AVPacket buf_pkt;
++    /* decoder: packets taken before a wait for a frame, so a send always has room */
++    AVFifo *pkt_queue;
+ 
+     /* the stream's packets carry no pts: number them, return frames unstamped */
+     int no_pts;
+@@ -128,6 +134,11 @@ uint32_t ff_v4l2_m2m_fbc_format(V4L2m2mContext *s);
+  */
+ int ff_v4l2_m2m_create_context(V4L2m2mPriv *priv, V4L2m2mContext **s);
+ 
++/**
++ * Drop the decoder's held and queued packets.
++ */
++void ff_v4l2_m2m_drop_packets(V4L2m2mContext *s);
++
+ 
+ /**
+  * Probes the video nodes looking for the required codec capabilities.
+diff --git a/libavcodec/v4l2_m2m_dec.c b/libavcodec/v4l2_m2m_dec.c
+index 2ce89a0..c627f72 100644
+--- a/libavcodec/v4l2_m2m_dec.c
++++ b/libavcodec/v4l2_m2m_dec.c
+@@ -29,6 +29,7 @@
+ #include "libavutil/pixfmt.h"
+ #include "libavutil/pixdesc.h"
+ #include "libavutil/opt.h"
++#include "libavutil/time.h"
+ #include "libavcodec/avcodec.h"
+ #include "codec_internal.h"
+ #include "libavcodec/decode.h"
+@@ -45,6 +46,9 @@
+  * is let go (EAGAIN) to send more or to stop. */
+ #define V4L2_RECEIVE_WAIT_MS 100
+ 
++/* How many of the caller's packets the decoder holds while the device cannot take them */
++#define V4L2_PACKET_QUEUE 64
++
+ /* How often a drain that met a resolution change is tried again before it ends */
+ #define V4L2_DRAIN_RETRIES 3
+ 
+@@ -200,14 +204,48 @@ end:
+     return ret;
+ }
+ 
++/**
++ * Returns 1 when nothing more can be taken: the queue is full, or the caller has sent its last.
++ */
++static int v4l2_queue_packets(AVCodecContext *avctx, V4L2m2mContext *s)
++{
++    AVPacket *pkt;
++    int ret;
++
++    for (;;) {
++        /* full: the packet waits in the caller's own slot, and its send says EAGAIN as before */
++        if (!av_fifo_can_write(s->pkt_queue))
++            return 1;
++        pkt = av_packet_alloc();
++        if (!pkt)
++            return AVERROR(ENOMEM);
++        ret = ff_decode_get_packet(avctx, pkt);
++        if (ret >= 0)
++            ret = av_fifo_write(s->pkt_queue, &pkt, 1);
++        if (ret < 0) {
++            av_packet_free(&pkt);
++            if (ret == AVERROR(EAGAIN))
++                return 0;
++            if (ret == AVERROR_EOF)
++                return 1;
++            return ret;
++        }
++    }
++}
++
+ static int v4l2_receive_frame(AVCodecContext *avctx, AVFrame *frame)
+ {
+     V4L2m2mContext *s = ((V4L2m2mPriv*)avctx->priv_data)->context;
+     V4L2Context *const capture = &s->capture;
+     V4L2Context *const output = &s->output;
++    AVPacket *queued;
+     int draining;
++    int end_or_full;
++    int64_t last_progress;
+     int ret;
+ 
++    last_progress = av_gettime_relative();
++top:
+     /* each packet an error, then the input's end */
+     if (s->failed) {
+         av_packet_unref(&s->buf_pkt);
+@@ -216,7 +254,10 @@ static int v4l2_receive_frame(AVCodecContext *avctx, AVFrame *frame)
+         return ret < 0 ? ret : AVERROR(EIO);
+     }
+ 
+-    if (!s->buf_pkt.size) {
++    if (!s->buf_pkt.size && av_fifo_read(s->pkt_queue, &queued, 1) >= 0) {
++        av_packet_move_ref(&s->buf_pkt, queued);
++        av_packet_free(&queued);
++    } else if (!s->buf_pkt.size) {
+         ret = ff_decode_get_packet(avctx, &s->buf_pkt);
+         if (ret < 0) {
+             /* a resolution change left the capture queue off; its frames need it on */
+@@ -248,8 +289,10 @@ static int v4l2_receive_frame(AVCodecContext *avctx, AVFrame *frame)
+         goto fail;
+ 
+     /* if EAGAIN don't unref packet and try to enqueue in the next iteration */
+-    if (ret != AVERROR(EAGAIN))
++    if (ret != AVERROR(EAGAIN)) {
+         av_packet_unref(&s->buf_pkt);
++        last_progress = av_gettime_relative();
++    }
+ 
+     if (!s->draining) {
+         ret = v4l2_try_start(avctx);
+@@ -262,10 +305,24 @@ static int v4l2_receive_frame(AVCodecContext *avctx, AVFrame *frame)
+     }
+ 
+ dequeue:
++    /* EAGAIN asks for a packet: the caller's last one must be taken, or its send fails */
++    ret = v4l2_queue_packets(avctx, s);
++    if (ret < 0)
++        goto fail;
++    end_or_full = ret;
+     draining = s->draining;
+     for (int tries = 0;; tries++) {
+         ret = ff_v4l2_context_dequeue_frame(capture, frame,
+                                             draining ? -1 : V4L2_RECEIVE_WAIT_MS);
++        /* EAGAIN would ask the caller for one more packet than it has, or the queue can take:
++         * feed from the top — the extradata, the start and the end marker included */
++        if (ret == AVERROR(EAGAIN) && !draining && end_or_full) {
++            /* V4L2_DRAIN_WAIT_MS without a picture out or a packet fed: the caller takes
++             * EAGAIN back — EOF would drop its last pictures without a word, a hang is worse */
++            if (av_gettime_relative() - last_progress >= (int64_t)V4L2_DRAIN_WAIT_MS * 1000)
++                return AVERROR(EAGAIN);
++            goto top;
++        }
+         if (ret != AVERROR(EAGAIN) || !draining)
+             return ret;
+         /* a resolution change met while draining reinits the context, which forgets the drain
+@@ -289,6 +346,9 @@ static av_cold int v4l2_decode_init(AVCodecContext *avctx)
+     ret = ff_v4l2_m2m_create_context(priv, &s);
+     if (ret < 0)
+         return ret;
++    s->pkt_queue = av_fifo_alloc2(V4L2_PACKET_QUEUE, sizeof(AVPacket *), 0);
++    if (!s->pkt_queue)
++        return AVERROR(ENOMEM);
+ 
+     capture = &s->capture;
+     output = &s->output;
+@@ -361,6 +421,7 @@ static void v4l2_decode_flush(AVCodecContext *avctx)
+         .flags = 0,
+     };
+ 
++    ff_v4l2_m2m_drop_packets(s);
+     ret = ff_v4l2_context_set_status(output, VIDIOC_STREAMOFF);
+     if (ret < 0)
+         av_log(avctx, AV_LOG_ERROR, "VIDIOC_STREAMOFF %s error: %d\n", output->name, ret);

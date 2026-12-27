@@ -4526,3 +4526,32 @@ mount. H.264 alone, as the HEVC core's state was not checked.
   1080p and 4K, with it and without, the same two wrong, 357 for 360 and 118 for 120. A seek takes
   0.48 s at 1080p and 1.8 to 2.1 at 4K, both ways.
 - No line of the decoder's in the kernel's log in 44 minutes.
+
+## 2026-12-26: VP9 with hidden frames plays to its end through FFmpeg's `v4l2m2m`
+
+`0082` in both FFmpegs, six revisions; the clips noex, plain8 and eight, 4K, 313, 600 and 600
+pictures. All on 6.18.71 by kexec; 6.18.70 loses VP9 references on these clips by itself.
+
+- The fault: the device's input was full and no frame came within the 100 ms wait, so sending and
+  receiving both answered `EAGAIN`, and `ffmpeg` stopped. The installed 7.1 ends noex at 146, eight
+  at 142.
+- What made the last revision, each found by a fake V4L2 device or by a player that holds every
+  frame: an unbounded queue read the whole film into memory while paused; a stop after the last
+  packet never returned; a full queue gave up after 100 ms, which ends a slow consumer's play and a
+  flush.
+- Now the queue holds 64 packets, and a wait ends 2 s after the last progress.
+
+| Test                                             | 7.1              | 9                |
+| ------------------------------------------------ | ---------------- | ---------------- |
+| noex, plain8, eight, 9 runs each; noex on 9      | 27 of 27 right   | 9 of 9 right     |
+| stop, every frame held; near the clip's end      | 1105 ms, 1004 ms | 1105 ms, 1005 ms |
+| pause of 60 s, every frame held                  | 600 of 600       | 600 of 600       |
+| one picture a second through `ffmpeg`            | 60 of 60         | not run          |
+| H.264, HEVC, MPEG-2, MPEG-4, MJPEG, 720p         | as installed     | as installed     |
+| both encoders, 150 pictures                      | 150              | 150              |
+| peak memory of the paused player, 24 KB a packet | 34 MB            | 48 MB            |
+
+- plain8 and eight are compared with software over their first 180 pictures, noex whole.
+- On 9 it is no slower than the same series without it: noex 8.68 s against 8.82, five runs each
+  (revision 4).
+- Not run: Chromium, which has a V4L2 decoder of its own.

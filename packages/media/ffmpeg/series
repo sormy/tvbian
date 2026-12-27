@@ -111,4 +111,5 @@ ffmpeg/0078-avcodec-rkmppenc-add-an-MJPEG-encoder.patch
 ffmpeg/0079-avcodec-rkmppdec-refuse-H.264-4-2-2-in-MBAFF-on-the-RK3528.patch
 ffmpeg/0080-avcodec-rkmppdec-let-the-caller-go-when-its-pictures-stall-mpp.patch
 ffmpeg/0081-avcodec-rkmppdec-refuse-H.264-4-4-4-at-open-which-MPP-drops.patch
+ffmpeg/0082-avcodec-v4l2_m2m_dec-queue-packets-while-the-input-queue-is-full.patch
 ffmpeg/9999-avcodec-avfilter-build-the-V4L2-and-MPP-codecs-on-FFmpeg-7.1.patch
