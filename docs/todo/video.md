@@ -115,6 +115,8 @@ Every open item for hardware decode, encode, decoder scaling and compressed fram
   picture itself now shows the one before it (`meson-codecs/0055`).
 - M20: The first HEVC 1080p decode after a 7.3.1 boot gave no frame in 60 s, nothing logged; three
   repeats passed.
+- M20: the VA suite's `gstreamer.hevc-bigkey`, one 4K picture, came out wrong once, 4.85 dB
+  (6.18.71, 2026-12-27); right in 60 of 60 after.
 - `v4l2request` passes the driver's `ENOMEM` on: a buffer the memory cannot hold reads as "Invalid
   data found when processing input".
 - `*_v4l2m2m` decoders take a coded size the driver clamped: the H313's JPEG past 24 Mpixel fails
