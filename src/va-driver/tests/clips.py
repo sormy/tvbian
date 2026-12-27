@@ -73,6 +73,16 @@ CLIPS: dict[str, Clip] = {
     "hevc-slices": Clip("HEVCMain", "mp4", X265[:-1] + ["log-level=0:slices=4"]),
     "hevc-scaling": Clip("HEVCMain", "mp4", X265[:-1] + ["log-level=0:scaling-list=default"]),
     "hevc-main10": Clip("HEVCMain10", "mp4", X265, ten_bit=True),
+    # 4K HEVC whose first key frame passes the 4 MiB floor and fits the coded area: a driver that
+    # gives every picture a fixed 4 MiB drops it, one that sizes the buffer by the picture decodes it
+    "hevc-bigkey": Clip(
+        "HEVCMain",
+        "mp4",
+        X265 + ["-crf", "24"],
+        size="3840x2160",
+        frames=1,
+        source=f"testsrc2=size=3840x2160:rate={CLIP_RATE},noise=alls=100",
+    ),
     "vp9-p0": Clip("VP9Profile0", "webm", VPX9),
     "vp9-odd": Clip("VP9Profile0", "webm", VPX9, size=ODD_SIZE),
     "vp9-p2": Clip("VP9Profile2", "webm", VPX9 + ["-profile:v", "2"], ten_bit=True),

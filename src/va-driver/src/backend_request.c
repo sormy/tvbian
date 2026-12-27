@@ -26,7 +26,6 @@
 #include "settings.h"
 
 #define MEDIA_NODES "/sys/bus/media/devices"
-#define CODED_BUFFER_SIZE (4 << 20)
 #define REQUEST_TIMEOUT_MS 1000
 #define USEC_TO_NSEC 1000
 #define DUMP_ENV "VAAPI_REQUEST_DUMP"
@@ -852,7 +851,8 @@ static int configure_session(struct request_ctx *rq, const struct request_codec 
                              const struct context *ctx, unsigned width, unsigned height)
 {
     struct v4l2_format output =
-        format_of(rq, output_type(rq), codec->pixelformat, width, height, CODED_BUFFER_SIZE);
+        format_of(rq, output_type(rq), codec->pixelformat, width, height,
+                  coded_buffer_size(width, height));
     struct v4l2_requestbuffers outputs = { .count = REQUEST_SLOTS, .type = output_type(rq),
                                            .memory = V4L2_MEMORY_MMAP };
     /* one a render target the client named, made before streaming as rkvdec readies its buffers

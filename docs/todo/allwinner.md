@@ -7,10 +7,6 @@ medium, low.
 
 ### Medium
 
-- [ ] **A 4K HEVC film whose key frames pass 4 MiB plays through the VA driver**: by the code the
-      driver gives a compressed picture 4 MiB and drops a larger one, and every picture that builds
-      on it is lost, without a word. Not yet seen on a box. Next: a clip with such a key frame on
-      the H313, then the buffer sized by the picture, `max(4 MiB, width × height)`.
 - [ ] **H616 on 6.18: CEC reads no physical address** where 7.3 reads `1.0.0.0` from the same
       monitor. 👤 a real screen: an EDID override reaches neither kernel's CEC. The code that sets
       it is the same on both: `0103`'s `sun8i_hdmi_enc_hpd_notify`, the bridge connector's hotplug

@@ -36,7 +36,6 @@
 
 #define MAX_BUFFERS 32
 #define OUTPUT_BUFFERS 8
-#define CODED_BUFFER_SIZE (4 << 20)
 /* pictures surfaces hold beyond the decoder's own: VA has no call that hands one back, so a
  * picture stays bound to its surface until the surface is decoded into again */
 #define EXTRA_CAPTURE 16
@@ -812,7 +811,8 @@ static int m2m_decoder_open(struct driver *drv, struct context *ctx)
         m->fd = open_device(m, true, pixelformat = V4L2_PIX_FMT_JPEG);
     if (m->fd < 0)
         return m->fd;
-    set_format(m, &m->output, pixelformat, ctx->width, ctx->height, CODED_BUFFER_SIZE);
+    set_format(m, &m->output, pixelformat, ctx->width, ctx->height,
+               coded_buffer_size(ctx->width, ctx->height));
     if (ioctl(m->fd, VIDIOC_S_FMT, &m->output.format) < 0)
         return -errno;
     if (clamped(m, &m->output, ctx->width, ctx->height))

@@ -1865,3 +1865,18 @@ change.
 - The VA suite on that box: 148 checks, 15 fail; without the change 14, `seek.hevc-open-gop` in
   both. The one more is `gstreamer.h264-mbaff`, looped 40 times each: it failed once without the
   change and never with it (`docs/todo/amlogic.md`).
+
+## 2026-12-27: a compressed picture past 4 MiB
+
+Each compressed picture had a buffer of 4 MiB, and a larger one was dropped without a word. The
+buffer is now a byte a pixel, 4 MiB at least; a picture past that is told as a decoding error.
+
+- H313, 6.18.70, a 4K key frame of 7.75 MB: with 4 MiB, 4 pictures of the stream spoilt; now exact.
+  At 8.36 MB, past the new size too, FFmpeg prints an error for it and plays on.
+- The suite's clip for it, `hevc-bigkey`, has a key frame of 5.5 MB: fails before, passes now.
+- The suite: H313 111 of 141 pass, 6 fail, all damaged streams the engine times out on.
+- M20, 6.18.71: the kernel grants the size; its 8 buffers take 63 MiB at 4K, from 32. CMA free at
+  the worst of 4K60: 119 MB.
+- Wrong turn: 4 buffers on the M20 to save that. No rate drops (4K60 HEVC 77 pictures a second, VP9
+  70, 1080p H.264 109, encoders 43 and 46), but GStreamer decodes `h264-refs` wrong, 29.4 dB, where
+  8 are exact. Its suite with 4: 14 fail, the other 13 as on 2026-12-25.

@@ -14,6 +14,15 @@
 
 #define MAX_SLICES 512
 
+#define CODED_BUFFER_SIZE (4 << 20)
+
+/* room for one compressed picture: a byte a pixel, and never less than CODED_BUFFER_SIZE */
+static inline size_t coded_buffer_size(unsigned width, unsigned height)
+{
+    size_t area = (size_t)width * height;
+    return area > CODED_BUFFER_SIZE ? area : CODED_BUFFER_SIZE;
+}
+
 enum codec_kind {
     CODEC_H264,
     CODEC_HEVC,

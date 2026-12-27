@@ -478,6 +478,9 @@ medium, low.
 
 ## Findings
 
+- **GStreamer decodes `h264-refs` wrong with 4 coded buffers in the VA driver** (`OUTPUT_BUFFERS`),
+  29.4 dB, the same at each run; with the 8 we ship it is exact, and FFmpeg is exact with 4 too (the
+  M20, 6.18.71, 2026-12-27). A count should cost speed, not pictures: the cause is unknown.
 - An MBAFF H.264 clip through GStreamer's va decoder has a few wrong luma rows now and then: 2 of
   about 40 runs with each of two drivers, in one of them pictures 3 to 8, 2 to 5 rows each around
   row 150 (the M20, 6.18.70, 2026-12-26). Through FFmpeg it was right in 3 of 3, too few to tell.
