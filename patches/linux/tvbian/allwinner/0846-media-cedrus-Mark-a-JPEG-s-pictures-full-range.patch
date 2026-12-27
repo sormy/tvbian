@@ -1,0 +1,37 @@
+From 97f608382da08beb6fd369aa18f5d987099a99bd Mon Sep 17 00:00:00 2001
+From: Artem Butusov <art.sormy@gmail.com>
+Date: Sun, 27 Dec 2026 06:43:38 -0500
+Subject: [PATCH] media: cedrus: Mark a JPEG's pictures full range
+
+Cedrus copies the coded format's colour fields onto its pictures, and a
+JPEG's coded format carries none: they stay at the default, which V4L2
+reads as limited for YCbCr, where a JPEG is full. A client that takes
+the range from the driver shows it 5 to 6 of 255 off.
+
+Stamp a JPEG engine's pictures with what mainline's JPEG decoders set:
+SRGB's colour space, 601's encoding, SRGB's transfer and full range.
+
+Signed-off-by: Artem Butusov <art.sormy@gmail.com>
+---
+ drivers/staging/media/sunxi/cedrus/cedrus_dec.c | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/drivers/staging/media/sunxi/cedrus/cedrus_dec.c b/drivers/staging/media/sunxi/cedrus/cedrus_dec.c
+index 8b4e50390..d44d60700 100644
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_dec.c
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_dec.c
+@@ -321,6 +321,14 @@ static int cedrus_dec_format_picture_prepare(struct cedrus_context *ctx,
+ 	pix_format->ycbcr_enc = pix_format_coded->ycbcr_enc;
+ 	pix_format->quantization = pix_format_coded->quantization;
+ 
++	/* A JPEG picture is full range, as mainline's JPEG decoders mark it. */
++	if (ctx->engine && ctx->engine->codec == CEDRUS_CODEC_JPEG) {
++		pix_format->colorspace = V4L2_COLORSPACE_SRGB;
++		pix_format->xfer_func = V4L2_XFER_FUNC_SRGB;
++		pix_format->ycbcr_enc = V4L2_YCBCR_ENC_601;
++		pix_format->quantization = V4L2_QUANTIZATION_FULL_RANGE;
++	}
++
+ 	return cedrus_engine_format_picture_prepare(ctx, format);
+ }
+ 

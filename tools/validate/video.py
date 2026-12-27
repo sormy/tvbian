@@ -2012,6 +2012,53 @@ def converter_device(name):
     return None
 
 
+# A JPEG's pictures are full range, and only the decoder can say so: a client that takes the
+# range from the format reads a default as limited, while ffmpeg's own range comes from the file
+# and hides it.
+RANGE_SIZE = "640x480"
+RANGE_FOURCCS = ("MJPG", "JPEG")
+
+
+def jpeg_nodes():
+    """The video nodes whose output formats list a JPEG fourcc, each with those fourccs."""
+    found = []
+    for node in sorted(Path("/sys/class/video4linux").glob("video*")):
+        device = f"/dev/{node.name}"
+        rc, out, _ = sh(["v4l2-ctl", "-d", device, "--list-formats-out"])
+        fourccs = [f for f in RANGE_FOURCCS if f"'{f}'" in out]
+        if rc == 0 and fourccs:
+            found.append((device, fourccs))
+    return found
+
+
+def range_case(device, fourcc):
+    """The picture format's quantization after the node is set to a JPEG: full range."""
+    width, height = (int(n) for n in RANGE_SIZE.split("x"))
+    rc, out, _ = sh(
+        [
+            "v4l2-ctl",
+            "-d",
+            device,
+            f"--set-fmt-video-out=width={width},height={height},pixelformat={fourcc}",
+            "--get-fmt-video",
+        ]
+    )
+    quant = next(
+        (
+            line.split(":", 1)[1].strip()
+            for line in out.splitlines()
+            if line.strip().startswith("Quantization")
+        ),
+        "none",
+    )
+    if rc != 0:
+        return {"verdict": "broken", "why": out.strip().splitlines()[-1][:120]}
+    return {
+        "verdict": "pass" if quant.startswith("Full Range") else "broken",
+        "quantization": quant,
+    }
+
+
 # a deinterlacer's one-frame-a-frame control: frames in, and the PSNR, visually identical, its
 # frames keep to the two-frame run's first-field frames and not to the second's
 FRAME_PER_FRAME_CTRL = "frame_per_frame"
@@ -2790,6 +2837,22 @@ def cmd_box(args):
             start("fields", os.path.basename(device))("1080")
             rec = frame_per_frame_case(ff, device)
             emit(dict(rec, suite="fields", codec=os.path.basename(device), size="1080"))
+    if "range" in args.suite:
+        nodes = jpeg_nodes()
+        if not nodes:
+            start("range", "jpeg")(RANGE_SIZE)
+            emit({"verdict": "unoffered", "suite": "range", "codec": "jpeg", "size": RANGE_SIZE})
+        for device, fourccs in nodes:
+            for fourcc in fourccs:
+                start("range", fourcc.lower())(RANGE_SIZE)
+                emit(
+                    dict(
+                        range_case(device, fourcc),
+                        suite="range",
+                        codec=fourcc.lower(),
+                        size=RANGE_SIZE,
+                    )
+                )
     emit({"done": True})
 
 
@@ -3086,7 +3149,7 @@ def main():
         p = sub.add_parser(name)
         p.add_argument("--engine", choices=ENGINES, required=True)
         p.add_argument("--ffmpeg", default="ffmpeg")
-        suites = "decode,scale,conceal,failure,encode,input,profile,rate,afbc,deinterlace,refusal,convert,drain,lockstep,starve,ahead,announced,switch,beside,fields,readback,hdr"
+        suites = "decode,scale,conceal,failure,encode,input,profile,rate,afbc,deinterlace,refusal,convert,drain,lockstep,starve,ahead,announced,switch,beside,fields,readback,hdr,range"
         p.add_argument("--suite", default=suites)
         p.add_argument("--only", help="a regex over <codec>-<size>")
         p.add_argument(

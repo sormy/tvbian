@@ -107,6 +107,7 @@ A row naming Armbian's or LibreELEC's patch points at `../../armbian/allwinner/`
 | `0843`                                                          | Cedrus: closing a VP9 stream leaves the engine on for the others                    |
 | `0844`                                                          | Cedrus: the engine reset before another codec follows VP9                           |
 | `0845`                                                          | Cedrus: the 10-bit output settings cleared for an 8-bit picture                     |
+| `0846`                                                          | Cedrus: a JPEG's pictures marked full range, as mainline's JPEG decoders mark them  |
 | `0831`                                                          | sun4i: an idle plane's flip done before the planes                                  |
 | `0832`                                                          | sun4i writeback: unscaled RGB past the H616's 2048 pixels, to 297 MHz               |
 | `0833`                                                          | sun4i writeback: its RCQ fetch waited for two of the mode's frames                  |
