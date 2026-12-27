@@ -15,6 +15,12 @@ Every open item for hardware decode, encode, decoder scaling and compressed fram
 
 ### Low
 
+- [ ] **A JPEG our drivers decode is marked full range**: Cedrus and meson-vdec leave the format's
+      quantization at its default, which V4L2 reads as limited for YCbCr, where a JPEG is full. The
+      `ffmpeg` command hides it, taking the range from the file; a program that opens
+      `mjpeg_v4l2m2m` alone gets none, and `fuseamp` saw its pictures 5 to 6 of 255 off (H313 and
+      M20, 6.18.70, 2026-12-27). Next: `V4L2_QUANTIZATION_FULL_RANGE` on the decoded side in both,
+      as mainline's JPEG decoders do, with a check in `video.py`.
 - [ ] H313: **FFmpeg's `v4l2m2m` encoders pass the frame's colorimetry**: they set the OUTPUT format
       with `colorspace` default and nothing else, so an RGB source asked BT.709 is converted by
       BT.601 and a grey one asked limited is taken as full (`video.py`'s `input`, 22 dB). next2's
