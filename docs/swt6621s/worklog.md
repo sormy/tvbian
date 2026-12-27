@@ -368,3 +368,18 @@ Candidates, and what would prove each wrong in a gap:
 - So the gap of 2026-12-24 did not come back in 9 h 37 min over the two boxes, nor the short
   silences of 05:30. The M2 Plus was on the released kernel in the first, on the next release's in
   the others.
+
+## 2026-12-27: a silence of two hours on the M2 Plus, read from inside
+
+- Released modules on 6.1.172, 5 GHz channel 52: six `iperf3` runs of 60 s, from the box 58 Mbit/s,
+  to the box 5.9 to 8.4. On 2026-12-19 it gave 100 to 256.
+- `0024` loaded in place of the released module at 07:23 UTC; one run to the box at 9.7, then at
+  07:24 one from the box, and it was silent. From 09:04 it answered 7 of 20 pings by IPv6, 1 of 20
+  by IPv4; the HK1 and the H313 got 0 and 1 of 16.
+- An SSH login got in at the 14th try, at 09:33. The driver: associated, -35 dBm, sending at HE-MCS
+  11 with no failure, receiving at HE-MCS 0 to 1; all four queues empty, none stopped. The kernel's
+  log: `setup TXBA failed` 19 and 104 minutes after the load, nothing else.
+- So what fails is the way to the box, and it was slow before `0024`, which cannot show there: it
+  touches the box's own ACK list alone. `0024` still wants its runs on a sound link.
+- After a reboot, on the same access point and channel: 286 Mbit/s both ways by the driver, 10 pings
+  of 10.
