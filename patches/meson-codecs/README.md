@@ -17,7 +17,7 @@ in-tree: `patches/linux/tvbian/amlogic/` `0002` puts meson-sm1-codecs's decoder 
 | `0007` | CAPTURE formats other than NV12M                                           |
 | `0008` | helpers to reboot a microcode and end a drain with LAST                    |
 | `0009` | MPEG-4 Part 2                                                              |
-| `0010` | MJPEG                                                                      |
+| `0010` | MJPEG, its pictures marked full range                                      |
 | `0011` | `wrap_input`: a codec frames its input before the parser                   |
 | `0012` | VC-1, Advanced profile                                                     |
 | `0013` | the VIFIFO level read while the VLD is reset                               |

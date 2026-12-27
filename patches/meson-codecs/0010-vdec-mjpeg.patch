@@ -9,13 +9,18 @@ interleave (Amlogic's own V4L2 driver converts with GE2D), so CAPTURE is
 YUV420M only. It has four canvas slots, so four buffers. At STOP, 4 KiB
 of zeros push the last frame past the stream prefetch.
 
+A JPEG picture is full range: the session takes its colour from the coded
+format, which carries none, so MJPG's pictures are marked here, as
+mainline's JPEG decoders mark them.
+
 Signed-off-by: Artem Butusov <art.sormy@gmail.com>
 ---
  vdec/codec_mjpeg.c   |  173 ++++++++++++++++++++++++++++++++++++++++++++++++++
  vdec/codec_mjpeg.h   |   13 ++++
  vdec/Makefile        |    2 -
+ vdec/vdec.c          |    8 +++++++++
  vdec/vdec_platform.c |   12 +++
- 4 files changed, 199 insertions(+), 1 deletion(-)
+ 5 files changed, 207 insertions(+), 1 deletion(-)
 
 diff -ruN a/vdec/codec_mjpeg.c b/vdec/codec_mjpeg.c
 --- a/vdec/codec_mjpeg.c
@@ -223,6 +228,22 @@ diff -ruN a/vdec/Makefile b/vdec/Makefile
  meson-vdec-objs += codec_h264_g12a_dpb.o
  meson-vdec-objs += codec_hevc_common.o codec_vp9.o codec_hevc.o
  meson-vdec-$(CONFIG_VIDEO_MESON_VDEC_KUNIT_TEST) += codec_h264_g12a_dpb_test.o
+diff -ruN a/vdec/vdec.c b/vdec/vdec.c
+--- a/vdec/vdec.c
++++ b/vdec/vdec.c
+@@ -1114,4 +1114,12 @@
+ 		sess->quantization = pixmp->quantization;
+ 		sess->xfer_func = pixmp->xfer_func;
++
++		/* A JPEG picture is full range, as mainline's JPEG decoders mark it. */
++		if (pixfmt_out == V4L2_PIX_FMT_MJPEG) {
++			sess->colorspace = V4L2_COLORSPACE_SRGB;
++			sess->ycbcr_enc = V4L2_YCBCR_ENC_601;
++			sess->xfer_func = V4L2_XFER_FUNC_SRGB;
++			sess->quantization = V4L2_QUANTIZATION_FULL_RANGE;
++		}
+ 		sess->src_buffer_size = pixmp->plane_fmt[0].sizeimage;
+ 	}
 diff -ruN a/vdec/vdec_platform.c b/vdec/vdec_platform.c
 --- a/vdec/vdec_platform.c
 +++ b/vdec/vdec_platform.c
