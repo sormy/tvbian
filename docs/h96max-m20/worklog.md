@@ -4613,8 +4613,10 @@ visit34.log).
   | both drafts | 40    | 0                | 0                     |
 
   With the visit before, a picture is lost in 19 of 80 plays by the stop draft, 9 of 80 without it.
-  One play before these 40, on both drafts, ended after 2 s without a picture: its files were
-  overwritten, its cause is not known, and 16 of 17 plays after it were whole.
+  Looped, 150 plays each: 2 of 150 on both drafts ended at the change, FFmpeg refused its packet
+  (`EAGAIN`), none of 150 on the stop draft alone; one more was seen before the 40. The box's FFmpeg
+  is of 25 December and lacks `0082`, which queues packets while the input is full: likely the
+  cause, to be shown by the same loop on a package that has it.
 
 - Why a picture is lost, by the code: FFmpeg takes ready pictures before it handles the event, but
   the driver sent the event with the last picture still held. FFmpeg set its queue up anew, and
