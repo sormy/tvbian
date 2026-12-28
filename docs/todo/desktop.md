@@ -94,10 +94,12 @@ is the order of reach.
       each picture, 34 ms. Ruled out: heat, the clock, more CAPTURE buffers. With the next release's
       kernel and packages (2026-12-25) `browser.py` shows VP9 at 11.3 to 19.0 and in 10 bits 7.8 to
       14.9, HEVC at 12.3 to 22.9 on a kernel that still had `meson-codecs/0108`; full screen at
-      3840x2160 7.8 to 10.3, where mpv drops none. Next: Chromium's pictures compressed, decoded by
-      the VA driver into buffers lent to it; the kernel's part is proven, 120 of 120 pictures each
-      in its buffer. It is a new way for the VA driver, so it waits for the owner's yes: the two
-      ways side by side in the appendix "4K60 in Chromium on the M20".
+      3840x2160 7.8 to 10.3, where mpv drops none. Chosen by the owner (2026-12-28): Chromium's
+      pictures compressed, decoded by the VA driver into buffers lent to it, the second way in the
+      appendix "4K60 in Chromium on the M20". HEVC first: written, with its Mesa and wlroots
+      patches, not yet run. VP9 waits for meson-vdec to decode with one CAPTURE buffer queued
+      ("meson-vdec's VP9 for a client that queues one CAPTURE buffer at a time" on `amlogic.md`).
+      H.264 has no compressed mode here.
 - [ ] **YouTube on the M20 is fluent, and its page answers in seconds**: in a profile that knows the
       page the film plays after 21 to 24 s, but mute and pause are answered after 87 to 96 s, when
       the page is whole; 50 to 52 with the film paused at once (6.18.71, bundle of 74da65a0,

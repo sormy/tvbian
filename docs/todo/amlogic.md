@@ -332,12 +332,13 @@ medium, low.
       coded as intra: 7155 of 8160 macroblocks I16 or I4, 929 skipped. See the appendix.
 - [ ] **meson-vdec's VP9 for a client that queues one CAPTURE buffer at a time**: it stands still,
       as VP9 takes no packet with three buffers or fewer. Nothing we ship does so; the VA driver
-      decoding into Chromium's pictures would (`desktop.md`). `0108` had cured it and cost Chromium
-      3 of 60 pictures a second at 1080p60, so it was dropped (2026-12-25, the worklog). Two repairs
-      that filled the last three buffers in other ways cost the same; why is not known. Next: the
-      packets each of the three takes, by `video.py`'s suite `ahead`, where `0108` took 49 for 16
-      pictures; one and two buffers kept empty; then a trace of a play, when a buffer comes back,
-      when it is written and when its picture is shown, with three kept and with none.
+      decoding into Chromium's pictures will, and 4K60 VP9 in Chromium waits for it (`desktop.md`).
+      `0108` had cured it and cost Chromium 3 of 60 pictures a second at 1080p60, so it was dropped
+      (2026-12-25, the worklog). Two repairs that filled the last three buffers in other ways cost
+      the same; why is not known. Next: the packets each of the three takes, by `video.py`'s suite
+      `ahead`, where `0108` took 49 for 16 pictures; one and two buffers kept empty; then a trace of
+      a play, when a buffer comes back, when it is written and when its picture is shown, with three
+      kept and with none.
 - [ ] **A VP9 seek in Chromium on the M20 ends within half a second**: 40 seeks in a 1080p60 clip
       take 1.2 s each at the median, 2.0 s the slowest, all right; H.264 takes 0.4 s (by V4L2,
       6.18.71, 2026-12-25). Not looked into. Next:
