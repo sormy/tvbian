@@ -93,10 +93,11 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
 
 ## Features
 
-- [ ] **The desktop stack goes out**: the browser, the desktop, Mesa's last two patches, the VA
+- [ ] **The desktop stack goes out**: the browser, the desktop, mpv, Mesa's last two patches, the VA
       driver and Sunshine, held by `Held:` lines until the owner has tested them end to end, by
-      hand, and says so. What they stand on is out in the release of 2026-12-28: the kernels,
-      FFmpeg, libdrm and mpv. A package's commit is the last that changed it:
+      hand, and says so. What they stand on is out in the release of 2026-12-28: the kernels, FFmpeg
+      and libdrm. mpv went out with them and is held since: the released `+tvb1` stays in the repo.
+      A package's commit is the last that changed it:
 
   | Package          | Commit     | Ran on                     |
   | ---------------- | ---------- | -------------------------- |
@@ -105,6 +106,7 @@ The order work resumes in, from 2026-12-18; each step's own item holds its detai
   | wlroots          | `0b86e46f` | all four boxes             |
   | labwc            | `1d7276e0` | all four boxes             |
   | `tvb-desktop`    | `21129bff` | all four boxes             |
+  | mpv              | `8cae396d` | all four boxes             |
   | `tvb-va-driver`  | `888014bc` | M2 Plus, 4K seeks alone    |
   | `chromium-gles2` | `a62d6f38` | M2 Plus, 3518D, M20, H.264 |
 
@@ -468,10 +470,10 @@ again from `main`.
 
 1. The packages above on the boxes, the owner's own test passed, and Sunshine decided.
 2. Lift the lines: delete `Held:` in the recipes of `chromium-gles2`, `labwc`, `libliftoff`,
-   `wlroots`, `tvb-desktop`, `whitesur`, `mesa`, `tvb-va-driver` and, if it goes, `sunshine`. Ready
-   as `build/tmp/desktop/regress/lift-held.patch`, its message in `lift-held.msg`; it applied on
-   2026-12-25. Held stay `libva`, `falkon`, `qtwpewebkit`, `wpewebkit`, `librice`, `gstreamer`,
-   `ffmpeg9` and `u-boot-one`.
+   `wlroots`, `tvb-desktop`, `whitesur`, `mesa`, `mpv`, `tvb-va-driver` and, if it goes, `sunshine`.
+   Ready but for `mpv` as `build/tmp/desktop/regress/lift-held.patch`, its message in
+   `lift-held.msg`; it applied on 2026-12-25. Held stay `libva`, `falkon`, `qtwpewebkit`,
+   `wpewebkit`, `librice`, `gstreamer`, `ffmpeg9` and `u-boot-one`.
 3. The desk's guide, `docs/desktop.md`, linked from the family READMEs (`README_ROCKCHIP.md`,
    `README_ALLWINNER.md`, `README_AMLOGIC.md`), in the commit that lifts the lines: its
    `apt install tvb-desktop` works only once the packages are published.

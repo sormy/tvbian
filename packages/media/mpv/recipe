@@ -2,3 +2,4 @@
 Source: mpv
 Mode: debian
 Kind: shadow
+Held: part of the desktop, held itself: its planes need our labwc and tvb-va-driver
