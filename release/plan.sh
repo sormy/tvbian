@@ -76,7 +76,7 @@ plan() {
   echo "$1 $2 $((${next:-0} + 1)) new" >>"$REL/plan"
 }
 
-[ $# -gt 0 ] || boards=(boards/*)
+[ $# -gt 0 ] || for c in boards/*/board.conf; do boards+=("${c%/board.conf}"); done
 for dir in ${boards[@]+"${boards[@]}"}; do
   c=$dir/board.conf b=$(basename "$dir")
   k=$(sed -n 's/^BOARD_KERNEL=//p' "$c")
