@@ -234,6 +234,10 @@ medium, low.
 
 ## Features
 
+- [ ] **Every window of the RK3528's display as a plane**: the boxes offer four, `Cluster0`,
+      `Esmart0`, `Esmart2` and `Esmart3` (6.1.172, the 3518D and the HK1, 2026-12-27); no `Esmart1`.
+      Next: whether the 4K line-buffer mode (`esmart_lb_mode`) takes it, by the driver and a boot
+      with another mode, and whether the mode can follow the screen's size instead.
 - [ ] **`rk35xx-next` on Rockchip's newest 6.12**: `armbian/linux-rockchip`'s `rk-6.12-rkr1.1`
       carries 389 commits by Rockchip, to 2026-09-29, missing from `rockchip-linux/kernel`'s
       `develop-6.12` (June), which `rk35xx-next` follows: VOP2 writeback, dw-hdmi, DMC devfreq, MPP

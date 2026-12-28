@@ -47,6 +47,10 @@ medium, low.
 
 ## Features
 
+- [ ] **All six of the H616's planes for HDMI while TV out is off**: `sun50i-planes` splits them
+      three and three between the two outputs once, at probe, so HDMI never has more than one video
+      and two graphics layers (the H313, 6.18.70, 2026-12-27). Next: which channels a mixer takes at
+      run time, by the vendor's driver, then the split moved on a test kernel.
 - [ ] **The H616 boards' trees lag their generator by four device-tree patches of Armbian's**: the
       translator takes the SoC tree from `sunxi64-next`'s series, so `d79f8ed3`'s adoption reaches
       every H616 board's tree when it is next made: about 30 pin groups (`/omit-if-no-ref/`), the

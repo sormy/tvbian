@@ -247,7 +247,8 @@ anything more than 10% worse than last time is a finding, and so is anything sus
 ### Kernel and drivers
 
 - **Patching the kernel is the main job.** Mainline matches the vendor kernel block for block, then
-  adds what the datasheet offers. A tree value short of vendor is a named stopgap.
+  adds what the datasheet offers: each display and video layer the chip has is a plane a client can
+  take. A tree value short of vendor is a named stopgap.
 - **Sweep other trees for patches, every kernel line of a family**: Armbian's
   `patch/kernel/archive/` (`rockchip64`, `meson64`, `sunxi`) and its vendor tree
   `armbian/linux-rockchip`; LibreELEC's `projects/*/patches/linux`; CoreELEC's; ophub's trees
